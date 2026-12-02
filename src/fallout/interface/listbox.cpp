@@ -2674,7 +2674,7 @@ struct FUN_007a6310_Elem8
     FUN_007a6310_Elem8();
 };
 
-void* __cdecl operator new(unsigned int size, void* where);
+void* __cdecl operator new(size_t size, void* where);
 void __cdecl operator delete(void* p, void* where);
 
 struct FUN_007a6310_cls
@@ -6335,7 +6335,9 @@ bool D7580ListBox::ListBox_StartMenu_Option_IsEnabled()
 }
 
 namespace fnv_007d7da0 {
-void* __cdecl operator new(unsigned int);
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
+void* __cdecl operator new(size_t);
+#endif
 struct ItemTile;
 struct ItemValue
 {
