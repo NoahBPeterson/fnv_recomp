@@ -1101,7 +1101,6 @@ void FUN_00482f40_t::TESDescription_LoadDescription(TESForm* apForm, unsigned in
     }
 }
 
-extern unsigned int DAT_01187014;
 namespace fnv_00471400 {
 struct _ULARGE_INTEGER
 {
@@ -1125,7 +1124,7 @@ struct SoundListView
 };
 
 
-using ::DAT_01187014;
+extern unsigned int DAT_01187014;
 extern int DAT_00ffffff;
 
 }  // namespace fnv_00471400

@@ -501,9 +501,8 @@ float CombatActionAttackMelee::GetCost_0097b4a0(CombatController* apCombatContro
     return GetCost_00979e40(apCombatController, aiActionValue) + fnv_0097b4a0::GetWeaponDPSDeficit(apCombatController, 2);
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097b5a0 {
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 float __cdecl GetWeaponDPSDeficit(CombatController*, int);
 }  // namespace fnv_0097b5a0
 
@@ -555,9 +554,8 @@ unsigned char CombatState::GetByte76()
     return *(reinterpret_cast<unsigned char*>(this) + 0x76);
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097b980 {
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 float __cdecl GetWeaponDPSDeficit(CombatController*, int);
 }  // namespace fnv_0097b980
 
@@ -670,9 +668,8 @@ bool CombatActionMoveAndAttackRangedExplosive::CombatActionMove_CanExecute(Comba
     return CombatController_FindCombatLocation(apCombatController, apWorldStateArray, aiActionValue);
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097c4d0 {
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 float __cdecl GetWeaponDPSDeficit(CombatController*, int);
 }  // namespace fnv_0097c4d0
 
@@ -699,9 +696,8 @@ void CombatActionMoveAndAttackRangedExplosive::CombatActionActivateCombatItem_Ge
     _sprintf_s(apDebugText, aiMaxLength, "%s: %s", GetCombatActionName(), DAT_011a5700[aiActionValue & 0xffff]);
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097c6b0 {
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 float __cdecl GetWeaponDPSDeficit(CombatController*, int);
 }  // namespace fnv_0097c6b0
 
@@ -786,13 +782,12 @@ void CombatActionSearch::Execute_0097caf0(CombatController* apCombatController, 
     apCombatController->SetMovementProcedure(reinterpret_cast<CombatProcedure*>(new FUN_009d8b60));
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097ae00 {
 
 
 float __cdecl GetWeaponDPSDeficit(CombatController*, int);
 
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 
 
 }  // namespace fnv_0097ae00
@@ -1035,13 +1030,12 @@ void CombatActionMoveAndAttackRanged::AddProcedureToController_0097c280(CombatCo
     fnv_0097c280::CombatActionMove_StartMovementProcedure(apCombatController, aiActionValue);
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097c310 {
 
 
 float __cdecl GetWeaponDPSDeficit(CombatController*, int);
 
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 
 
 }  // namespace fnv_0097c310
@@ -1119,10 +1113,9 @@ void CombatActionDrawWeapon::AddProcedureToController_0097c790(CombatController*
     static_cast<CombatControllerAccess*>(apCombatController)->SetWeapon((int)pweapon);
 }
 
-extern float DAT_0108cb10;
 namespace fnv_0097c8e0 {
 
-using ::DAT_0108cb10;
+extern float DAT_0108cb10;
 
 bool __fastcall TESObjectWEAP_IsMeleeWeapon(TESObjectWEAP*);
 
