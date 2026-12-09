@@ -218,7 +218,7 @@ def group_chart(group, names, hist):
 
 def page(body, meta):
     return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fallout: New Vegas; from matching decomp to recomp</title><meta name="description" content="Fallout: New Vegas, from a byte-exact decompilation to readable source that a modern compiler builds and links.">
+<title>Fallout: New Vegas, from matching decomp to recomp</title><meta name="description" content="Fallout: New Vegas, from a byte-exact decompilation to readable source that a modern compiler builds and links.">
 <style>%s</style></head><body>
 <header><a class="brand" href="index.html">fnv_recomp</a><nav><a href="https://github.com/%s">GitHub</a>
 <a href="https://github.com/%s/blob/main/CONTRIBUTING.md">Contributing</a></nav></header>
@@ -243,9 +243,10 @@ def build(out, repo, prs_path=None, credit_cache=None, jobs=None):
         nfun = sum(len(u["functions"]) for u in json.load(open(os.path.join(ROOT, "build", "units.json")))["units"])
     except (OSError, ValueError, KeyError):
         nfun = 0
-    b = ['<h1>Fallout: New Vegas; from matching decomp to recomp</h1><p class="lede">%s already compile to the '
-         'game\'s exact bytes. Next: source a person can read, that a modern compiler builds and that links into a '
-         'program of its own.</p>' % ('All %s functions' % format(nfun, ",") if nfun else 'All functions')]
+    b = ['<h1>Fallout: New Vegas, from matching decomp to recomp</h1><p class="lede">%s compile to the game\'s '
+         'exact bytes. Now comes the recompilation: source that reads like it was written by hand, builds with a modern '
+         'compiler and links into a working game. Below is everything still in the way, and how fast it is going.</p>'
+         % ('All %s functions' % format(nfun, ",") if nfun else 'All functions')]
     since = ' since %s' % first[0] if first else ""
     b.append('<div class="grid">')
     for g, cs in GROUPS:
