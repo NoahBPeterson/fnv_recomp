@@ -17,13 +17,20 @@ contributors' work here (README.md, "Legal").
 
 ## When a pull request is merged
 
-Pull requests are merged automatically once every check passes. The checks are:
+Pull requests are merged automatically, oldest first, once both checks pass against the current `main`
+(`tools/ci/automerge.py`; when `main` moves on, the checks run again). Nobody reviews them first. The checks are:
 
-1. **`match`**: every function the change can affect still compiles to exactly what `main` compiles to, with the
-   Microsoft compilers the game was built with (README.md, "The automatic check"). Data must stay identical too: new
-   data definitions (globals the source did not define before) wait for the maintainer for now.
-2. **Progress**: the change makes at least one burndown counter go down, and no counter goes up in any file. A change
-   that only moves counts around, or trades one kind for another, is not merged automatically.
+1. **`match`**: every function and every data item the change can affect still compiles to exactly what `main`
+   compiles to, with the Microsoft compilers the game was built with (README.md, "The automatic check"). A data
+   definition `main` does not have (a global the source did not define before) passes only when it is exactly the
+   game's bytes, or zeros where the game has zeros (`tools/ci/data_fingerprints.json`); otherwise it waits for the
+   maintainer.
+2. **`gate`** (`tools/ci/gate.py`): the change makes at least one burndown counter go down, no counter goes up in
+   total, and none goes up in any one file (except a file that gains functions moved into it). It also refuses what
+   is listed below, binary files and files over 1 MiB, and paths outside `src/`, `include/` and `build/units.json`.
+
+A pull request that fails `gate` but passes `match` (portability work the counters do not measure, say) is not
+rejected: it waits for the maintainer. Label a pull request `hold`, or keep it a draft, to stop it being merged.
 
 ## What is not accepted
 
