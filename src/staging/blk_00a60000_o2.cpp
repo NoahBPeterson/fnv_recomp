@@ -2443,7 +2443,7 @@ void ConvertPixelsToBytes(unsigned int count, unsigned int rows, unsigned int au
 
 namespace fnv_00a77460 {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" unsigned char DAT_00ff0000;
+extern "C++" unsigned char DAT_00ff0000 __asm__("_DAT_00ff0000");
 #else
 extern "C" unsigned char DAT_00ff0000;
 #endif

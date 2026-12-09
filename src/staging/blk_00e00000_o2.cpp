@@ -82,7 +82,7 @@ void finishLoadedObjecthkpSphereShape(int* pObject, int flag)
 
 namespace fnv_00e009e0 {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* DAT_010305a8;
+extern "C++" void* DAT_010305a8 __asm__("_DAT_010305a8");
 #else
 extern "C" void* DAT_010305a8;
 #endif

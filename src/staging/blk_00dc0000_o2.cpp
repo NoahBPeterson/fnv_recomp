@@ -1342,7 +1342,7 @@ struct FUN_00dd9160_Global
 };
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" FUN_00dd9160_Global* DAT_01268364;  // game global (0x01268364)
+extern "C++" FUN_00dd9160_Global* DAT_01268364 __asm__("_DAT_01268364");  // game global (0x01268364)
 #else
 extern "C" FUN_00dd9160_Global* DAT_01268364;  // game global (0x01268364)
 #endif

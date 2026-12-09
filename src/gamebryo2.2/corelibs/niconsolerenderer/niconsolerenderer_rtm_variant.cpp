@@ -23218,7 +23218,7 @@ namespace RendererReset {
 extern "C" void* __cdecl FUN_00ec61c0(void*,int,unsigned int);extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-typedef InitPoint Vec;extern "C++" unsigned char DAT_0126efd8[118];
+typedef InitPoint Vec;extern "C++" unsigned char DAT_0126efd8[118] __asm__("_DAT_0126efd8");
 #else
 typedef InitPoint Vec;extern "C" unsigned char DAT_0126efd8[118];
 #endif

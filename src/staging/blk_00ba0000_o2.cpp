@@ -16643,7 +16643,7 @@ struct PoolHeap
 };
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" PoolHeap DAT_011f6238;
+extern "C++" PoolHeap DAT_011f6238 __asm__("_DAT_011f6238");
 #else
 extern "C" PoolHeap DAT_011f6238;
 #endif

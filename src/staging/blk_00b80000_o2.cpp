@@ -6322,7 +6322,7 @@ extern "C" const char str_010a93cc[];
 extern "C" const char str_010a93ec[];
 extern "C" const char str_010b4dbc[];
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" int DAT_01011584;
+extern "C++" int DAT_01011584 __asm__("_DAT_01011584");
 #else
 extern "C" int DAT_01011584;
 #endif
@@ -6876,7 +6876,7 @@ void B91AB0ImageSpaceEffect::ImageSpaceShaderMenuUnpack_ReloadShaders()
 namespace fnv_00b91bf0 {
 extern "C" void* __cdecl FUN_00ec61c0(void* destination, int value, unsigned int size);
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" int DAT_01011584;
+extern "C++" int DAT_01011584 __asm__("_DAT_01011584");
 #else
 extern "C" int DAT_01011584;
 #endif
@@ -7469,14 +7469,14 @@ namespace fnv_00b92390 {
 extern "C" char DAT_010b5ad4;
 extern "C" char DAT_010b33c4;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_01011584;
+extern "C++" char DAT_01011584 __asm__("_DAT_01011584");
 #else
 extern "C" char DAT_01011584;
 #endif
 extern "C" char DAT_010b0820;
 extern "C" char DAT_010b5acc;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_010a93ec;
+extern "C++" char DAT_010a93ec __asm__("_DAT_010a93ec");
 #else
 extern "C" char DAT_010a93ec;
 #endif
@@ -10730,7 +10730,7 @@ extern "C" EventHandler* DAT_011ffe2c;
 extern "C" unsigned int DAT_011ffe30;
 extern "C" unsigned char DAT_011ad8ec;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* DAT_011f4748;
+extern "C++" void* DAT_011f4748 __asm__("_DAT_011f4748");
 #else
 extern "C" void* DAT_011f4748;
 #endif

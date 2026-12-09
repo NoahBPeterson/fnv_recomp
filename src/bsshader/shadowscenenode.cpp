@@ -3412,7 +3412,7 @@ struct LocalLock
     }
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" LocalLock DAT_011f9ea0, DAT_011f9ec0;
+extern "C++" LocalLock DAT_011f9ea0 __asm__("_DAT_011f9ea0"); extern "C++" LocalLock DAT_011f9ec0 __asm__("_DAT_011f9ec0");
 #else
 extern "C" LocalLock DAT_011f9ea0, DAT_011f9ec0;
 #endif
@@ -4547,7 +4547,7 @@ struct GlobalObject_0096a2d0
     }
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" GlobalObject_0096a2d0 DAT_011f9ea0;
+extern "C++" GlobalObject_0096a2d0 DAT_011f9ea0 __asm__("_DAT_011f9ea0");
 #else
 extern "C" GlobalObject_0096a2d0 DAT_011f9ea0;
 #endif

@@ -469,7 +469,7 @@ void FUN_005a7b00_Class::InitializeFromRecord(unsigned int apCopy)
 namespace fnv_005a8660 {
 extern "C" char DAT_011864b0;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_01183028;
+extern "C++" char DAT_01183028 __asm__("_DAT_01183028");
 #else
 extern "C" char DAT_01183028;
 #endif
@@ -560,7 +560,7 @@ void CopyForm::CopyFrom(void* apCopy)
 namespace fnv_005a8910 {
 extern "C" char DAT_011864b0;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_01183028;
+extern "C++" char DAT_01183028 __asm__("_DAT_01183028");
 #else
 extern "C" char DAT_01183028;
 #endif

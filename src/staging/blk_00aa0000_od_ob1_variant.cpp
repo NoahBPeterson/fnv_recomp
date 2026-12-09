@@ -19437,19 +19437,19 @@ struct GlobalObject_00aa8410
 };
 namespace IoTaskGlobals {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" IOSemaphore* DAT_011f6bf8;
+extern "C++" IOSemaphore* DAT_011f6bf8 __asm__("_DAT_011f6bf8");
 #else
 extern "C" IOSemaphore* DAT_011f6bf8;
 #endif
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" IOThread* DAT_011f6bf0;
+extern "C++" IOThread* DAT_011f6bf0 __asm__("_DAT_011f6bf0");
 #else
 extern "C" IOThread* DAT_011f6bf0;
 #endif
 }
 namespace IoTaskGlobals {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" GlobalObject_0078d3b0* DAT_011f6c08;
+extern "C++" GlobalObject_0078d3b0* DAT_011f6c08 __asm__("_DAT_011f6c08");
 #else
 extern "C" GlobalObject_0078d3b0* DAT_011f6c08;
 #endif

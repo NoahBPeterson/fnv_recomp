@@ -7181,7 +7181,7 @@ struct RandomData
 };
 extern "C" SingletonData DAT_011e0e80;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" RandomData DAT_011de7b8;
+extern "C++" RandomData DAT_011de7b8 __asm__("_DAT_011de7b8");
 #else
 extern "C" RandomData DAT_011de7b8;
 #endif
@@ -11135,12 +11135,12 @@ void ProcessLists::UpdateTheCrimeList()
 
 namespace fnv_0096dcb0 {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011dea3c;
+extern "C++" char DAT_011dea3c __asm__("_DAT_011dea3c");
 #else
 extern "C" char DAT_011dea3c;
 #endif
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011de7b8;
+extern "C++" char DAT_011de7b8 __asm__("_DAT_011de7b8");
 #else
 extern "C" char DAT_011de7b8;
 #endif

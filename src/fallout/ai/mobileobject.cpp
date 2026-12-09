@@ -9730,12 +9730,12 @@ struct GlobalLock_011f11a0
 };
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" GlobalLock_011f11a0 DAT_011f11a0;
+extern "C++" GlobalLock_011f11a0 DAT_011f11a0 __asm__("_DAT_011f11a0");
 #else
 extern "C" GlobalLock_011f11a0 DAT_011f11a0;
 #endif
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* DAT_011e0e80;
+extern "C++" void* DAT_011e0e80 __asm__("_DAT_011e0e80");
 #else
 extern "C" void* DAT_011e0e80;
 #endif

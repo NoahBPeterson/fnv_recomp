@@ -1789,7 +1789,7 @@ extern "C" float DAT_010162c0;
 extern "C" float DAT_01017b78;
 extern "C" float DAT_01012054;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" LocalM128 DAT_01267e30;
+extern "C++" LocalM128 DAT_01267e30 __asm__("_DAT_01267e30");
 #else
 extern "C" LocalM128 DAT_01267e30;
 #endif
@@ -2932,7 +2932,7 @@ struct FxRTTI
 extern const FxRTTI DAT_012043f8, bhkLimitedHingeConstraint_ms_RTTI, DAT_01268310, DAT_0126864c; // src: XBOX_RETAIL_PDB 0x0126831c (old: DAT_0126831c/g_0126831c)
 extern const float DAT_01011d78, DAT_01017718, DAT_01016248;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C" const double DAT_0102f248, DAT_01066808, DAT_01020758, DAT_0102fc70, DAT_01023128;
+extern "C" const double DAT_0102f248 __asm__("?DAT_0102f248@@3NB"); extern "C" const double DAT_01066808 __asm__("?DAT_01066808@@3NB"); extern "C" const double DAT_01020758 __asm__("?DAT_01020758@@3NB"); extern "C" const double DAT_0102fc70 __asm__("?DAT_0102fc70@@3NB"); extern "C" const double DAT_01023128;
 #else
 extern const double DAT_0102f248, DAT_01066808, DAT_01020758, DAT_0102fc70, DAT_01023128;
 #endif
@@ -3412,7 +3412,7 @@ struct FUN_00ce14b0
 
 extern Glob_c7 DAT_011b02f0;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* DAT_0109b220;
+extern "C++" void* DAT_0109b220 __asm__("_DAT_0109b220");
 #else
 extern "C" void* DAT_0109b220;
 #endif

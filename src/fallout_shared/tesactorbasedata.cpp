@@ -1038,7 +1038,7 @@ struct InvShell
     bool InventoryChanges_IsEmpty();
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011ddf38;
+extern "C++" char DAT_011ddf38 __asm__("_DAT_011ddf38");
 #else
 extern "C" char DAT_011ddf38;
 #endif

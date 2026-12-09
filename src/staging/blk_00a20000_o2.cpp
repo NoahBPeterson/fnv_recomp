@@ -1137,7 +1137,7 @@ void __cdecl NiBezPosKey_InterpolateD1(float fTime, TCBKeyS* pKey0, unsigned int
 namespace fnv_00a27e40 {
 extern "C" const double DAT_01034208;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" const double DAT_01011590;
+extern "C++" const double DAT_01011590 __asm__("_DAT_01011590");
 #else
 extern "C" const double DAT_01011590;
 #endif
@@ -4551,7 +4551,7 @@ namespace fnv_00a29e00 {
 typedef void (__cdecl *FUN_00a29e00_Callback)(int, int, unsigned char);
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" FUN_00a29e00_Callback DAT_011f3780[];
+extern "C++" FUN_00a29e00_Callback DAT_011f3780[] __asm__("_DAT_011f3780");
 #else
 extern "C" FUN_00a29e00_Callback DAT_011f3780[];
 #endif
