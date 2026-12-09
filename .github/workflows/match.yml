@@ -77,8 +77,9 @@ jobs:
           INPUT_BASE: ${{ inputs.base }}
           INPUT_HEAD: ${{ inputs.head }}
         run: |
-          check/.github/ci/fetch.sh resolve work | tee -a "$GITHUB_OUTPUT"
-          . <(grep -E '^(base|head)=' "$GITHUB_OUTPUT" | tail -2)
+          check/.github/ci/fetch.sh resolve work > refs.txt
+          cat refs.txt | tee -a "$GITHUB_OUTPUT"
+          . ./refs.txt
           git -C work worktree add -q --detach ../base "$base"
           git -C work worktree add -q --detach ../head "$head"
       - name: Plan
@@ -197,6 +198,7 @@ jobs:
         env:
           BASE: ${{ needs.plan.outputs.base }}
           HEAD: ${{ needs.plan.outputs.head }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           check/.github/ci/fetch.sh get work "$BASE" "$HEAD"
           git -C work worktree add -q --detach ../base "$BASE"
@@ -276,6 +278,7 @@ jobs:
         env:
           BASE: ${{ needs.plan.outputs.base }}
           HEAD: ${{ needs.plan.outputs.head }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           check/.github/ci/fetch.sh get work "$BASE" "$HEAD"
           git -C work worktree add -q --detach ../base "$BASE"

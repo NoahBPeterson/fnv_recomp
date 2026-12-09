@@ -9,7 +9,8 @@ A pull request into main is merged (squashed) when all of these hold:
   the maintainer gives, `match` alone: the maintainer has waived the gate, never identity);
 - that run checked GitHub's test merge of the pull request's current head with main's current tip (the commits
   artifact of the run's latest attempt): when main has moved on since, the run is started again (one pull request at
-  a time) and the pull request waits for it;
+  a time) and the pull request waits for it; a check that failed is started again once when main has moved since it
+  ran;
 - the last check of main itself (match.yml on main) did not fail: when it did, nothing is merged until it is fixed.
 One pull request is merged per run (the oldest first): every other one is then checked again against the new main,
 so two changes that each pass alone but not together cannot both land. The merge names the head it was checked at
@@ -91,7 +92,8 @@ def main():
     if main_ok(repo) is False:
         print("the last check of main failed: nothing is merged until main passes again")
         return 0
-    tip = api("repos/%s/commits/main" % repo)["sha"]
+    t = api("repos/%s/commits/main" % repo)
+    tip, tip_time = t["sha"], t["commit"]["committer"]["date"]
     prs = json.loads(gh("pr", "list", "--repo", repo, "--base", "main", "--state", "open", "--limit", "200", "--json",
                         "number,isDraft,labels,headRefOid,mergeable,createdAt,statusCheckRollup,title"))
     busy = False  # a check is running: start no other one again (each merge makes them stale anyway)
@@ -105,6 +107,7 @@ def main():
         elif pr["mergeable"] == "CONFLICTING":
             why = "conflicts with main"
         c = checks(pr)
+        failed = None
         approved = any(l["name"] == "approved" for l in pr["labels"])
         if not why:
             running = ("", "QUEUED", "IN_PROGRESS", "PENDING", "WAITING")
@@ -114,7 +117,9 @@ def main():
                 why = "checks still running"
                 busy = True
             elif any(s != "SUCCESS" for s in states.values()):
-                why = "checks: %s" % ", ".join("%s %s" % kv for kv in sorted(states.items()))
+                failed = "checks: %s" % ", ".join("%s %s" % kv for kv in sorted(states.items()))
+                if c.get("match", (None, None))[1] is None:
+                    why = failed
             elif not approved and c["match"][1] != c["gate"][1]:
                 why = "match and gate come from different runs"
         if why:
@@ -126,6 +131,19 @@ def main():
             print("#%d: checks still running" % n)
             busy = True
             continue
+        if failed:
+            # a check that failed against an older main is started again once (main may have fixed it): once it has
+            # run since main's tip was made, its failure stands until main or the pull request moves
+            if since >= tip_time:
+                print("#%d: %s" % (n, failed))
+                continue
+            print("#%d: %s, against an older main: checking again" % (n, failed))
+            if busy:
+                print("  (another check is running: this one waits)")
+                continue
+            if not a.dry_run:
+                gh("run", "rerun", str(run_id), "--repo", repo, check=False)
+            return 0
         commits = run_commits(repo, run_id, since)
         if not commits or commits.get("pr_head") != pr["headRefOid"]:
             print("#%d: the check was not made at the current head" % n)
