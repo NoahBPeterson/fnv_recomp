@@ -53,15 +53,19 @@ def run_commits(repo, run_id, since):
 
 
 def checks(pr):
-    """{check name: (conclusion, run id)} of the latest check runs on the pull request"""
-    out = {}
+    """{check name: (conclusion, run id, started)} of the newest match.yml run on the pull request. Its checks only:
+    for a while after a new run starts, the list still holds the checks of the one before it."""
+    seen = []
     for c in pr.get("statusCheckRollup") or []:
         if c.get("__typename") != "CheckRun" or c.get("workflowName") != "match":
             continue
         m = re.search(r"/actions/runs/(\d+)", c.get("detailsUrl") or "")
-        out[c["name"]] = ((c.get("conclusion") or c.get("status") or "").upper(), int(m.group(1)) if m else None,
-                          c.get("startedAt") or "")
-    return out
+        seen.append((c["name"], (c.get("conclusion") or c.get("status") or "").upper(), int(m.group(1)) if m else 0,
+                     c.get("startedAt") or ""))
+    if not seen:
+        return {}
+    newest = max(seen, key=lambda x: (x[3], x[2]))[2]
+    return {name: (state, run, started) for name, state, run, started in seen if run == newest}
 
 
 def main_ok(repo):
@@ -90,6 +94,7 @@ def main():
     tip = api("repos/%s/commits/main" % repo)["sha"]
     prs = json.loads(gh("pr", "list", "--repo", repo, "--base", "main", "--state", "open", "--limit", "200", "--json",
                         "number,isDraft,labels,headRefOid,mergeable,createdAt,statusCheckRollup,title"))
+    busy = False  # a check is running: start no other one again (each merge makes them stale anyway)
     for pr in sorted(prs, key=lambda p: p["createdAt"]):
         n = pr["number"]
         why = None
@@ -107,6 +112,7 @@ def main():
             if any(s in running for s in states.values()) or (
                     "MISSING" in states.values() and any(v[0] in running for v in c.values())):
                 why = "checks still running"
+                busy = True
             elif any(s != "SUCCESS" for s in states.values()):
                 why = "checks: %s" % ", ".join("%s %s" % kv for kv in sorted(states.items()))
             elif not approved and c["match"][1] != c["gate"][1]:
@@ -118,6 +124,7 @@ def main():
         status, since = run_info(repo, run_id)
         if status != "completed":
             print("#%d: checks still running" % n)
+            busy = True
             continue
         commits = run_commits(repo, run_id, since)
         if not commits or commits.get("pr_head") != pr["headRefOid"]:
@@ -126,6 +133,9 @@ def main():
         if commits.get("base") != tip:
             # one at a time: the merge that follows makes every other check stale again anyway
             print("#%d: checked against %s, main is now %s: checking again" % (n, (commits.get("base") or "?")[:10], tip[:10]))
+            if busy:
+                print("  (another check is running: this one waits)")
+                continue
             if not a.dry_run:
                 gh("run", "rerun", str(run_id), "--repo", repo, check=False)
             return 0
