@@ -5326,7 +5326,7 @@ bool __cdecl Cmd_GetVampire_Execute(const ScriptParameter*, const char*, TESObje
 
 namespace fnv_005c6990 {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* g_thePlayer;
+extern "C++" void* g_thePlayer __asm__("_g_thePlayer");
 #else
 extern "C" void* g_thePlayer;
 #endif
@@ -8932,7 +8932,7 @@ namespace fnv_005bc0d0 {
 extern "C" void __cdecl _DebugLog(const char*, ...);
 struct TLSStandIn { unsigned char bCombatAILog; };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" __declspec(thread) TLSStandIn g_tlsStandIn;
+extern "C++" __declspec(thread) TLSStandIn g_tlsStandIn __asm__("_g_tlsStandIn");
 #else
 extern "C" __declspec(thread) TLSStandIn g_tlsStandIn;
 #endif
@@ -18366,7 +18366,7 @@ namespace fnv_005d11b0 {
 struct ValueStore { virtual int Read(unsigned int index); };
 struct GameManager { void PlayerCharacter_SetActorBaseValue(unsigned int index, int value); };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" GameManager* DAT_011dea3c;
+extern "C++" GameManager* DAT_011dea3c __asm__("_DAT_011dea3c");
 #else
 extern "C" GameManager* DAT_011dea3c;
 #endif
@@ -22657,7 +22657,7 @@ struct FNV_ScriptResult {
     void* TESCasino_GetData();
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" FNV_ListOwner* DAT_011dea3c;
+extern "C++" FNV_ListOwner* DAT_011dea3c __asm__("_DAT_011dea3c");
 #else
 extern "C" FNV_ListOwner* DAT_011dea3c;
 #endif
@@ -23067,7 +23067,7 @@ struct HelpersB {
 extern "C" char DAT_01039358;
 extern "C" char DAT_010231e0;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011dea3c;
+extern "C++" char DAT_011dea3c __asm__("_DAT_011dea3c");
 #else
 extern "C" char DAT_011dea3c;
 #endif
@@ -27245,7 +27245,7 @@ namespace fnv_005be900 {
 #include <intrin.h>
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" unsigned long _tls_index;
+extern "C++" unsigned long _tls_index __asm__("__tls_index");
 #else
 extern "C" unsigned long _tls_index;
 #endif
@@ -33907,7 +33907,7 @@ extern "C" char DAT_0126fd98;
 extern "C" char DAT_0103a598;
 extern "C" char DAT_0103a538;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011c3f2c;
+extern "C++" char DAT_011c3f2c __asm__("_DAT_011c3f2c");
 #else
 extern "C" char DAT_011c3f2c;
 #endif
@@ -44751,7 +44751,7 @@ struct DbgCheck {
 };
 namespace FUN_005c09c0_ns {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" DbgCheck* DAT_011c3f2c;
+extern "C++" DbgCheck* DAT_011c3f2c __asm__("_DAT_011c3f2c");
 #else
 extern "C" DbgCheck* DAT_011c3f2c;
 #endif
@@ -45426,7 +45426,7 @@ public:
 };
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" TESObjectREFR* g_thePlayer;
+extern "C++" TESObjectREFR* g_thePlayer __asm__("_g_thePlayer");
 #else
 extern "C" TESObjectREFR* g_thePlayer;
 #endif

@@ -354,7 +354,7 @@ namespace fnv_00d5dae0 {
 extern "C" unsigned long DAT_0126835c;
 extern "C" const char str_010d1084[];
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" const char str_010c41f8[];
+extern "C++" const char str_010c41f8[] __asm__("_str_010c41f8");
 #else
 extern "C" const char str_010c41f8[];
 #endif

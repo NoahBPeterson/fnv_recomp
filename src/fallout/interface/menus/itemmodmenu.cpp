@@ -293,7 +293,7 @@ struct ItemListBoxCalls
     virtual void Method7();
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" int DAT_011d9f58;
+extern "C++" int DAT_011d9f58 __asm__("_DAT_011d9f58");
 #else
 extern "C" int DAT_011d9f58;
 #endif

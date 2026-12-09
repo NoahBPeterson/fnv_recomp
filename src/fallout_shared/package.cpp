@@ -10490,12 +10490,12 @@ struct Obj : Slots64
 };
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011ca248;
+extern "C++" char DAT_011ca248 __asm__("_DAT_011ca248");
 #else
 extern "C" char DAT_011ca248;
 #endif
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" char DAT_011ca244;
+extern "C++" char DAT_011ca244 __asm__("_DAT_011ca244");
 #else
 extern "C" char DAT_011ca244;
 #endif
@@ -11521,14 +11521,14 @@ class TESPackageExt : public TESPackage
     bool __thiscall FUN_00674d40();
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" V* _g_thePlayer;
+extern "C++" V* _g_thePlayer __asm__("__g_thePlayer");
 #else
 extern "C" V* _g_thePlayer;
 #endif
 extern "C" V* DAT_011d6580;
 extern "C" Setting originalRuntimeFloatSetting1307;
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" Handler* g_dataHandler;
+extern "C++" Handler* g_dataHandler __asm__("_g_dataHandler");
 #else
 extern "C" Handler* g_dataHandler;
 #endif

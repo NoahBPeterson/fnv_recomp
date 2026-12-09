@@ -73,7 +73,7 @@ void __cdecl Object_UpdateFields_009fa040(int* a)
 
 namespace fnv_009fa180 {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* __cdecl DAT_00fdf1c0;
+extern "C++" void* __cdecl DAT_00fdf1c0 __asm__("_DAT_00fdf1c0");
 #else
 extern "C" void* __cdecl DAT_00fdf1c0;
 #endif

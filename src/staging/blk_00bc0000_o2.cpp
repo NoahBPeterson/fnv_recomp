@@ -8439,7 +8439,7 @@ struct AllocationManager
     void* Game_DoHeapAlloc(unsigned int count);
 };
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" AllocationManager DAT_011f6238;
+extern "C++" AllocationManager DAT_011f6238 __asm__("_DAT_011f6238");
 #else
 extern "C" AllocationManager DAT_011f6238;
 #endif

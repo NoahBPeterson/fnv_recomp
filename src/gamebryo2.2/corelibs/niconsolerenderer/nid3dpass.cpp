@@ -1999,12 +1999,12 @@ struct BloodSplatterHubStub
 };
 
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" GeometryDrawContext* DAT_011f91e0;
+extern "C++" GeometryDrawContext* DAT_011f91e0 __asm__("_DAT_011f91e0");
 #else
 extern "C" GeometryDrawContext* DAT_011f91e0;
 #endif
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" BloodSplatterStub* DAT_0126f74c;
+extern "C++" BloodSplatterStub* DAT_0126f74c __asm__("_DAT_0126f74c");
 #else
 extern "C" BloodSplatterStub* DAT_0126f74c;
 #endif
@@ -3198,12 +3198,12 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
 
 namespace fnv_00e7f990 {
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" void* DAT_0126f728;
+extern "C++" void* DAT_0126f728 __asm__("_DAT_0126f728");
 #else
 extern "C" void* DAT_0126f728;
 #endif
 #ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
-extern "C++" unsigned int DAT_011bf558;
+extern "C++" unsigned int DAT_011bf558 __asm__("_DAT_011bf558");
 #else
 extern "C" unsigned int DAT_011bf558;
 #endif
