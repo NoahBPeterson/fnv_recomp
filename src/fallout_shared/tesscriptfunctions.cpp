@@ -5326,7 +5326,11 @@ bool __cdecl Cmd_GetVampire_Execute(const ScriptParameter*, const char*, TESObje
 }
 
 namespace fnv_005c6990 {
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" void* g_thePlayer __asm__("_g_thePlayer");
+#else
 extern "C" void* g_thePlayer;
+#endif
 bool __cdecl Script_SameRaceConditionFunction(void*, void*, void*, void*);
 // @fnv 0x005c6990
 // src: EXE 0x005c6990
@@ -8929,7 +8933,11 @@ bool Script_ToggleAiDetection()
 namespace fnv_005bc0d0 {
 extern "C" void __cdecl _DebugLog(const char*, ...);
 struct TLSStandIn { unsigned char bCombatAILog; };
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" __declspec(thread) TLSStandIn g_tlsStandIn __asm__("_g_tlsStandIn");
+#else
 extern "C" __declspec(thread) TLSStandIn g_tlsStandIn;
+#endif
 unsigned char __cdecl CombatController_ToggleCombatAI(void);
 // @fnv 0x005bc0d0
 // src: XBOX_PDB 0x005bc0d0
@@ -18359,7 +18367,11 @@ void Cmd_IsWin32_Execute(int a1, int a2, int a3, int a4, int a5, int a6, int a7)
 namespace fnv_005d11b0 {
 struct ValueStore { virtual int Read(unsigned int index); };
 struct GameManager { void PlayerCharacter_SetActorBaseValue(unsigned int index, int value); };
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" GameManager* DAT_011dea3c __asm__("_DAT_011dea3c");
+#else
 extern "C" GameManager* DAT_011dea3c;
+#endif
 extern bool __cdecl Script_ParseParameters(unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int*, int*);
 extern bool __cdecl ActorValue_IsAttribute(unsigned int);
 // @fnv 0x005d11b0
@@ -22646,7 +22658,11 @@ struct FNV_ScriptResult {
     int GetHavokWorldObjectCountInSceneGraph_0084e3a0();
     void* TESCasino_GetData();
 };
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" FNV_ListOwner* DAT_011dea3c __asm__("_DAT_011dea3c");
+#else
 extern "C" FNV_ListOwner* DAT_011dea3c;
+#endif
 extern "C" double DAT_010290b0;
 extern "C" void __cdecl Script_ParseParameters(unsigned int, unsigned int, unsigned int,
                                       unsigned int, unsigned int, unsigned int,
@@ -23052,7 +23068,11 @@ struct HelpersB {
 };
 extern "C" char DAT_01039358;
 extern "C" char DAT_010231e0;
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" char DAT_011dea3c __asm__("_DAT_011dea3c");
+#else
 extern "C" char DAT_011dea3c;
+#endif
 // @fnv 0x005b4be0
 // src: EXE 0x005b4be0
 // pdb: Script::AddItemFunction | TESScriptFunctions.obj | debug, object-file run extension, low
@@ -27226,7 +27246,11 @@ unsigned char __cdecl Cmd_GetBaseActorValue_Execute(int arg_8h, int arg_ch, int 
 namespace fnv_005be900 {
 #include <intrin.h>
 
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" unsigned long _tls_index __asm__("__tls_index");
+#else
 extern "C" unsigned long _tls_index;
+#endif
 struct GameSettingValue {
     unsigned int Setting_DataType();
     int* Setting_Int();
@@ -33884,7 +33908,11 @@ namespace fnv_005cd0e0 {
 extern "C" char DAT_0126fd98;
 extern "C" char DAT_0103a598;
 extern "C" char DAT_0103a538;
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" char DAT_011c3f2c __asm__("_DAT_011c3f2c");
+#else
 extern "C" char DAT_011c3f2c;
+#endif
 extern "C" char DAT_011c3ea4;
 extern "C" unsigned long __readfsdword(unsigned long);
 __pragma(intrinsic(__readfsdword))
@@ -44725,7 +44753,11 @@ struct DbgCheck {
     bool FUN_00469860(int id);
 };
 namespace FUN_005c09c0_ns {
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" DbgCheck* DAT_011c3f2c __asm__("_DAT_011c3f2c");
+#else
 extern "C" DbgCheck* DAT_011c3f2c;
+#endif
 }
 extern DbgLog DAT_011c3ea4;
 
@@ -45397,7 +45429,11 @@ public:
     const char* TESObjectREFR_GetFullName();
 };
 
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" TESObjectREFR* g_thePlayer __asm__("_g_thePlayer");
+#else
 extern "C" TESObjectREFR* g_thePlayer;
+#endif
 using ::DAT_0107a214;
 extern __declspec(thread) bool bEchoConsole;
 
@@ -46479,8 +46515,16 @@ bool Cmd_EnableLoadingMenu_Execute(const ScriptParameter* parameters, const char
 class PackageTargetFormAccess { public: unsigned int GetHavokWorldObjectCountInSceneGraph_0084e3a0(); };
 
 extern "C" void __cdecl FUN_005acc70(const unsigned int&, double&);
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" int DAT_011846d4;
+#else
 extern "C" int DAT_011846d4;
+#endif
+#ifdef __clang__   // clang: one name, one language linkage; this declaration takes the earlier one's
+extern "C++" int DAT_011841cc;
+#else
 extern "C" int DAT_011841cc;
+#endif
 extern "C" void* __cdecl _FNV_DynamicCast(void*, int, const void*, const void*, int);
 void __cdecl _DebugLog(const char*, ...);
 extern "C" __declspec(thread) bool _DebugLogEnabled;
