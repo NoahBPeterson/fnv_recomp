@@ -16,9 +16,12 @@ One pull request is merged per run (the oldest first): every other one is then c
 so two changes that each pass alone but not together cannot both land. The merge names the head it was checked at
 (--match-head-commit), so a push after the check stops it. After a merge the bot starts match.yml on main (the
 change as merged) and site.yml, because a merge made with the workflow's own token does not start them by itself.
+With --loop (as the workflow runs it), one run carries the queue on by itself: it starts a check again, waits for
+it, merges, and goes on to the next, until nothing is left to do. The events that start the bot are not to be relied
+on: a fork runs no scheduled workflow, and a run's completion has gone unreported.
 Standard library only.
 """
-import argparse, io, json, re, subprocess, sys, zipfile
+import argparse, io, json, re, subprocess, sys, time, zipfile
 
 
 def gh(*args, check=True):
@@ -83,15 +86,12 @@ def main_ok(repo):
     return None
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", required=True)
-    ap.add_argument("--dry-run", action="store_true")
-    a = ap.parse_args()
-    repo = a.repo
+def one_pass(repo, dry_run):
+    """one look at every open pull request: 'merged', 'rerun' (a check was started again), 'waiting' (a check is
+    running), 'idle' (nothing to do until something changes) or 'blocked' (main's own check failed)"""
     if main_ok(repo) is False:
         print("the last check of main failed: nothing is merged until main passes again")
-        return 0
+        return "blocked"
     t = api("repos/%s/commits/main" % repo)
     tip, tip_time = t["sha"], t["commit"]["committer"]["date"]
     prs = json.loads(gh("pr", "list", "--repo", repo, "--base", "main", "--state", "open", "--limit", "200", "--json",
@@ -141,9 +141,9 @@ def main():
             if busy:
                 print("  (another check is running: this one waits)")
                 continue
-            if not a.dry_run:
+            if not dry_run:
                 gh("run", "rerun", str(run_id), "--repo", repo, check=False)
-            return 0
+            return "rerun"
         commits = run_commits(repo, run_id, since)
         if not commits or commits.get("pr_head") != pr["headRefOid"]:
             print("#%d: the check was not made at the current head" % n)
@@ -154,19 +154,44 @@ def main():
             if busy:
                 print("  (another check is running: this one waits)")
                 continue
-            if not a.dry_run:
+            if not dry_run:
                 gh("run", "rerun", str(run_id), "--repo", repo, check=False)
-            return 0
+            return "rerun"
         print("#%d: %s against main %s: merging" % (n, "match passed (gate waived: approved)" if approved
                                                      else "every check passed", tip[:10]))
-        if a.dry_run:
-            return 0
+        if dry_run:
+            return "merged"
         gh("pr", "merge", str(n), "--repo", repo, "--squash", "--match-head-commit", pr["headRefOid"])
         gh("workflow", "run", "match.yml", "--repo", repo, "--ref", "main", check=False)
         gh("workflow", "run", "site.yml", "--repo", repo, "--ref", "main", check=False)
-        return 0
-    print("nothing to merge")
-    return 0
+        return "merged"
+    print("nothing to merge" + (" yet: a check is running" if busy else ""))
+    return "waiting" if busy else "idle"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", required=True)
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--loop", type=float, metavar="MINUTES", default=0,
+                    help="keep going (merge, start the next check, wait for it) until there is nothing left to do or "
+                         "MINUTES have passed: the queue moves on without waiting for another event to start the bot")
+    a = ap.parse_args()
+    deadline = time.time() + a.loop * 60
+    while True:
+        print("--- %s" % time.strftime("%H:%M:%S", time.gmtime()), flush=True)
+        try:
+            state = one_pass(a.repo, a.dry_run)
+        except (RuntimeError, subprocess.CalledProcessError, OSError, ValueError) as e:
+            print("this pass failed (tried again): %s" % e)
+            state = "waiting"
+        sys.stdout.flush()
+        if a.dry_run or state in ("idle", "blocked") or time.time() + 60 > deadline:
+            return 0
+        time.sleep(60)
+
+
+
 
 
 if __name__ == "__main__":
