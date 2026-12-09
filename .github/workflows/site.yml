@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh pr list --repo "$GITHUB_REPOSITORY" --state merged --limit 1000 \
-            --json number,author,mergedAt,mergeCommit,title > "$RUNNER_TEMP/prs.json"
+            --json number,author,mergedAt,mergeCommit,title,body > "$RUNNER_TEMP/prs.json"
       # what each merge changed never changes, and each blob's counts never change: both files are kept between runs
       # (a new key per run saves the updated files; the newest is restored). Each file carries a version key and is
       # recounted from git when it does not match.

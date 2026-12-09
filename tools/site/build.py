@@ -88,6 +88,8 @@ def credits(st, prs, cache_path):
         sha = (p.get("mergeCommit") or {}).get("oid")
         if not sha or (p.get("mergedAt") or "")[:10] < CREDIT_SINCE:
             continue
+        if (p.get("body") or "").startswith("Copied from momusdigital/fnv_decomp#"):
+            continue                         # work done upstream before CREDIT_SINCE, carried over: no points
         if sha not in facts:
             if not has_commit(sha):          # not in this clone (a shallow fetch): skipped, not remembered
                 missing += 1
@@ -113,7 +115,7 @@ def merged_prs(path, repo):
     try:
         return json.loads(subprocess.run(
             ["gh", "pr", "list", "--repo", repo, "--state", "merged", "--limit", "1000",
-             "--json", "number,author,mergedAt,mergeCommit,title"], capture_output=True, text=True, check=True).stdout)
+             "--json", "number,author,mergedAt,mergeCommit,title,body"], capture_output=True, text=True, check=True).stdout)
     except (OSError, subprocess.CalledProcessError, ValueError) as e:
         print("build.py: no merged pull requests (%s); the contributors table is left empty" % e, file=sys.stderr)
         return []
