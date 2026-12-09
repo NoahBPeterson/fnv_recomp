@@ -38,7 +38,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-from compare import Coff, Pe, compare          # noqa: E402
+from compare import Coff, Pe, compare, literal_bytes   # noqa: E402
 from function_spans import FunctionSpans       # noqa: E402
 
 NEED = 12   # reference functions that must match; leaves room for a few that differ between equivalent copies
@@ -152,6 +152,16 @@ def eh_sections(coff, pe, unit, rows, names):
                     observed = (at + rel + 4 + struct.unpack_from('<i', original, rel)[0]) & 0xffffffff
                 else:
                     ok = False; errors.append('%s: relocation kind %d in a tail' % (parent, kind)); continue
+                literal = literal_bytes(coff, target)
+                if literal is not None:          # a string literal: checked by its bytes, as compare.py does
+                    try:
+                        same = kind == 0x06 and pe.read((observed - addend) & 0xffffffff, len(literal)) == literal
+                    except ValueError:
+                        same = False
+                    if not same:
+                        ok = False
+                        errors.append('%s: tail string literal %s differs' % (parent, target['name']))
+                    continue
                 if target['section'] == index:   # a jump to another piece of the same tail
                     tv = target['value'] + (addend if kind == 0x06 else 0)
                     expected = where.get(tv, base + tv) + (0 if kind == 0x06 else addend)
