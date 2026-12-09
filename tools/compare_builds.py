@@ -66,7 +66,7 @@ import tempfile
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
-from compare import Coff                       # noqa: E402
+from compare import Coff, SG, literal_bytes    # noqa: E402
 from build_and_match import recipe_names       # noqa: E402
 
 RECIPE = 'build/units.json'
@@ -422,7 +422,11 @@ def fingerprint(obj, unit, names, unwind=None):
 
     def target(sym, mappings, addend=0):
         """What a relocation to sym + addend resolves to, in the order compare.py and build_and_match.py resolve it:
-        ('address', the original address including the addend) or a description."""
+        ('address', the original address including the addend) or a description. A string literal ($SG<n>) is what
+        it holds, never its number or an address: compare.py checks it by its bytes too."""
+        literal = literal_bytes(coff, sym)
+        if literal is not None:
+            return ('literal', digest(literal), addend)
         if sym['name'] in mappings:
             return ('address', mappings[sym['name']] + addend)
         sec = sym['section']
@@ -461,7 +465,7 @@ def fingerprint(obj, unit, names, unwind=None):
                             lambda sym, addend: target(sym, local, addend), address)
         # as compare.py: the compiled function is at least as long as the original, and only padding follows
         padded = end - start >= size and all(b in (0xcc, 0x90) for b in sec['data'][start + size:end])
-        unbound = sorted({sym['name'] for o, k, sym in relocs if target(sym, local)[0] != 'address'})
+        unbound = sorted({sym['name'] for o, k, sym in relocs if target(sym, local)[0] not in ('address', 'literal')})
         eh = any(sym['section'] > 0 and coff.sections[sym['section']]['name'].startswith('.text$x') for o, k, sym in relocs)
         return [digest(code, size, rest, padded, [(o, k, r['name']) for o, k, r in relocs if o >= size]),
                 digest(sec['data'][start:end]), unbound, eh]
@@ -506,7 +510,8 @@ def data_items(coff, names, target):
             if end <= start:
                 continue
             here = [s['name'] for s in syms if s['value'] == start]
-            address = next((names[n] for n in here if n in names), None)
+            # a string literal is never bound by its number (target): it is compared by what it holds, with the rest
+            address = next((names[n] for n in here if n in names and not SG.match(n)), None)
             relocs = [(o - start, kind, coff.symbols[ix]) for o, ix, kind in sec['relocs'] if start <= o < end]
             resolved = [target(sym, names) for _o, _k, sym in relocs]
             data, rest = linked(sec['data'][start:end], relocs, lambda sym, addend: target(sym, names, addend), address)
@@ -760,8 +765,7 @@ def report(plan_data, results, shard=None):
                         lines.append('  - the code bytes are the same in %d of these; only what they refer to changed'
                                      % len(r['same_bytes']))
                     if r.get('unbound'):
-                        lines.append('  - names build/units.json does not bind for this unit: %s (string literals '
-                                     '`$SG...` are numbered in order, so a new or removed literal renumbers the rest)'
+                        lines.append('  - names build/units.json does not bind for this unit: %s'
                                      % ', '.join('`%s`' % n for n in r['unbound']))
                 else:
                     lines += ['- `%s`' % r['source'], '', '```', r['error'].strip()[-1500:], '```', '']

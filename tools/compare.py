@@ -109,6 +109,30 @@ class Pe:
 
 
 LITERAL = re.compile(r'^(\$SG\d+$|\?\?_C@|__real@[0-9a-f]+$|__xmm@[0-9a-f]+$)')
+SG = re.compile(r'^\$SG\d+$')
+
+
+def literal_bytes(coff, symbol):
+    """What an MSVC string literal ($SG<n>, which units built without /GF give their strings) is: its bytes and its
+    terminator, or None for any other symbol. The number is only MSVC's counter at the time (a new #include or a
+    moved declaration renumbers every later literal), so a literal is checked by what it is, never by its number.
+    Its extent runs to the next symbol at a higher offset in its section (or the section's end), less the zero padding
+    after it; then one zero byte ends it, or three for a wide string (every odd byte zero: the last character's high
+    byte and a two-byte terminator)."""
+    if not SG.match(symbol['name']) or symbol['section'] <= 0:
+        return None
+    starts = getattr(coff, '_starts', None)
+    if starts is None:
+        found = {}
+        for s in coff.symbols.values():
+            if s['section'] > 0:
+                found.setdefault(s['section'], set()).add(s['value'])
+        starts = coff._starts = {k: sorted(v) for k, v in found.items()}
+    data = coff.sections[symbol['section']]['data']
+    later = [v for v in starts[symbol['section']] if v > symbol['value']]
+    text = data[symbol['value']:later[0] if later else len(data)].rstrip(b'\0')
+    wide = len(text) >= 3 and len(text) % 2 == 1 and not any(text[1::2])
+    return text + (b'\0\0\0' if wide else b'\0')
 def same_literal(coff, pe, symbol, expected, observed):
     """A string or floating-point literal whose exact bytes the original holds at the address it uses: the same
     literal in another pooled copy (which copy the linker keeps is not decided by the source)."""
@@ -199,6 +223,25 @@ def compare(coff, pe, manifest, spans=None):
                 target_symbol = coff.symbols[index]
                 record['symbol'] = target_symbol['name']
                 addend, = struct.unpack_from('<I', compiled, relative)
+                literal = literal_bytes(coff, target_symbol)
+                if literal is not None:
+                    # a string literal: the original's instruction must point at these same bytes (whichever copy
+                    # the linker kept), whatever number MSVC gave the literal
+                    if kind != 0x06:
+                        raise ValueError('relocation kind %d to a string literal' % kind)
+                    observed, = struct.unpack_from('<I', original, relative)
+                    at = (observed - addend) & 0xffffffff
+                    try:
+                        held = pe.read(at, len(literal))
+                    except ValueError:
+                        held = None
+                    record.update(observed='0x%08x' % observed, literal=True)
+                    if held != literal:
+                        raise ValueError('string literal differs at +0x%x (%s): the original points at 0x%08x, which '
+                                         'does not hold the same bytes' % (relative, target_symbol['name'], observed))
+                    mask.update(range(relative, relative+4))
+                    record['match'] = True
+                    continue
                 if kind == 0x14: # IMAGE_REL_I386_REL32
                     signed_addend, = struct.unpack_from('<i', compiled, relative)
                     displacement, = struct.unpack_from('<i', original, relative)
