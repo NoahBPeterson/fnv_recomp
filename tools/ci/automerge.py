@@ -54,11 +54,16 @@ def checks(pr):
 
 
 def main_ok(repo):
-    """whether the last finished check of main passed (None: there is none yet)"""
+    """whether the match job of main's last finished check passed (None: there is none yet). Only match: main's
+    identity with the game is what a broken merge would lose; the gate judges pull requests only."""
     runs = api("repos/%s/actions/workflows/match.yml/runs?branch=main&status=completed&per_page=20" % repo)
     for r in runs.get("workflow_runs", []):
-        if r["event"] in ("push", "workflow_dispatch"):
-            return r["conclusion"] == "success"
+        if r["event"] in ("push", "workflow_dispatch") and r["head_branch"] == "main":
+            jobs = api("repos/%s/actions/runs/%d/jobs?per_page=100" % (repo, r["id"])).get("jobs", [])
+            job = next((j for j in jobs if j["name"] == "match"), None)
+            if job is None or job["conclusion"] in (None, "skipped", "cancelled"):
+                continue
+            return job["conclusion"] == "success"
     return None
 
 

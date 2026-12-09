@@ -252,7 +252,8 @@ jobs:
   # (.github/workflows/automerge.yml) merges a pull request only when both match and gate pass.
   gate:
     needs: plan
-    if: needs.plan.result == 'success'
+    # pull requests only: the maintainer's own pushes to main (tools, workflows) need not move a counter
+    if: needs.plan.result == 'success' && github.event_name == 'pull_request_target'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

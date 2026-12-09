@@ -23,7 +23,7 @@ compiles to fails.
                                       for tools/verified_eh.json, after a full build of HEAD_SHA against the game
 
 The rules (plan): only src/, include/, build/units.json and *.md files may change. With --trusted (a push to main, or
-a pull request opened by the repository owner) .github/, tools/ and LICENSE may change as well: this check cannot
+a pull request opened by the repository owner) .github/, tools/, LICENSE and .gitignore may change as well: this check cannot
 vouch for them, the owner verifies them with a full build_and_match.py run, and main is built against the game after every
 change. In build/units.json units pair up by source (and their order among units with the same source): units may be
 added, removed or reordered, change their compiler or their options (only those in FLAGS), bind names to addresses
@@ -267,7 +267,7 @@ def plan(base, head, shard_size, max_shards, trusted=False):
     changed = sorted(k for k in set(fa) | set(fb) if fa.get(k) != fb.get(k))
     problems = []
     for f in changed:
-        if trusted and (f.startswith(('.github/', 'tools/')) or f == 'LICENSE'):
+        if trusted and (f.startswith(('.github/', 'tools/')) or f in ('LICENSE', '.gitignore')):
             continue   # the owner's own change: verified against the game (LICENSE is not code), not by this check
         if not (f.startswith(('src/', 'include/')) or f == RECIPE or (f.endswith('.md') and not f.startswith('.github/'))):
             problems.append('%s: outside what this check can vouch for (src/, include/, build/units.json, *.md)' % f)
