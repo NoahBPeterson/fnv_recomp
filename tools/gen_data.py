@@ -18,8 +18,10 @@ can be folded by MSVC and change that unit's code, so put it where its readers d
 """
 import argparse, collections, json, os, re, struct, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import data_block
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-IMAGE_BASE = 0x00400000
 
 # MSVC decoration of a namespace-scope variable: ?name@@3<type><storage>
 SCALARS = {"C": ("signed char", "b", 1), "D": ("char", "b", 1), "E": ("unsigned char", "B", 1),
@@ -32,37 +34,14 @@ DECL_TYPES = {"char": "D", "signed char": "C", "unsigned char": "E", "short": "F
               "double": "N", "bool": "_N", "__int64": "_J", "unsigned __int64": "_K"}
 
 
-class Image:
-    def __init__(self, path):
-        b = open(path, "rb").read()
-        pe = struct.unpack_from("<I", b, 0x3C)[0]
-        if b[pe:pe + 4] != b"PE\0\0":
-            sys.exit("gen_data.py: %s is not a PE image" % path)
-        nsec, optsize = struct.unpack_from("<H", b, pe + 6)[0], struct.unpack_from("<H", b, pe + 20)[0]
-        if struct.unpack_from("<I", b, pe + 24 + 28)[0] != IMAGE_BASE:
-            sys.exit("gen_data.py: unexpected image base")
-        self.b, self.secs = b, []
-        sec = pe + 24 + optsize
-        for i in range(nsec):
-            name, vsize, va, rawsize, rawptr = struct.unpack_from("<8sIIII", b, sec + 40 * i)
-            self.secs.append((name.rstrip(b"\0").decode(errors="replace"), IMAGE_BASE + va, vsize or rawsize,
-                              rawsize, rawptr))
-
-    def section(self, addr):
-        for s in self.secs:
-            if s[1] <= addr < s[1] + s[2]:
-                return s
-        return None
+class Image(data_block.Image):
+    """tools/data_block.py's reader (the executable as the loader maps it: raw bytes up to each section's virtual
+    size, zeros past them), with reads that refuse addresses outside every section"""
 
     def read(self, addr, n):
-        s = self.section(addr)
-        if not s:
+        if not self.section(addr):
             raise ValueError("0x%08x is in no section" % addr)
-        out = bytearray(n)
-        off = addr - s[1]
-        have = max(0, min(n, s[3] - off))           # past the raw data (.bss) reads as zero
-        out[:have] = self.b[s[4] + off:s[4] + off + have]
-        return bytes(out)
+        return self.mapped(addr, addr + n)
 
     def cstring(self, addr, limit=1 << 16):
         s = self.section(addr)
@@ -122,7 +101,8 @@ def define(img, name, addr, code, const, array):
     cq = "const " if const else ""
     if array == "maybe":                                  # 3QBDB: const char x[] or const char* const x
         dword = struct.unpack("<I", img.read(addr, 4))[0]
-        array = img.section(dword) is None and img.cstring(addr) is not None   # text never reads as an address
+        # text never reads as an address, and a null pointer is not an empty string
+        array = dword != 0 and img.section(dword) is None and img.cstring(addr) is not None
         if not array:
             code = "QBD"
     if array and code == "D":
@@ -132,6 +112,8 @@ def define(img, name, addr, code, const, array):
         return "extern const char %s[] = %s;%s%s" % (name, c_string(raw), tag, where), None
     if code.startswith("P") or code.startswith("Q"):
         v = struct.unpack("<I", img.read(addr, 4))[0]
+        if v == 0 and code == "QBD":                     # const char* const, null
+            return "extern const char* const %s = 0;%s%s" % (name, tag, where), None
         return None, "pointer: 0x%08x holds 0x%08x; define what it points to and name it" % (addr, v)
     if code not in SCALARS:
         return None, "type %r not supported" % code
@@ -162,16 +144,16 @@ def from_decoration(n):
 
 def defined_in_source(names):
     """the names some file under src/ defines (a declaration at the start of a line, not extern, not a function)"""
-    import subprocess, tempfile
     if not names:
         return set()
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
-        f.write("\n".join(sorted(names)))
-    out = subprocess.run(["rg", "-N", "--no-heading", "--no-filename", "-w", "-f", f.name, os.path.join(ROOT, "src")],
-                         capture_output=True, text=True, errors="replace").stdout
-    os.unlink(f.name)
+    word = re.compile(r"\b(?:%s)\b" % "|".join(map(re.escape, sorted(names, key=len, reverse=True))))
+    lines = []
+    for dp, _, fs in os.walk(os.path.join(ROOT, "src")):
+        for f in fs:
+            if f.endswith((".cpp", ".h", ".hpp", ".inl", ".c")):
+                lines += [l for l in open(os.path.join(dp, f), errors="replace") if word.search(l)]
     found = set()
-    for line in out.splitlines():
+    for line in lines:
         if re.match(r"\s*(extern\b|return\b|//)", line) or not re.match(r"[A-Za-z_]", line):
             continue
         m = re.match(r"[\w:<>,\s\*&]*?\b(\w+)\s*(?:\[[^\]]*\])?\s*(?:=[^=]|;|\()", line)

@@ -16,12 +16,54 @@ initialised (as Mount & Blade's docs/standalone_data.md did). Nothing here is us
     tools/data_block.py --undefined NAMES.txt --defined DEFINED.txt --out obj/data_block [--image FalloutNV.exe]
         writes OUT.s, OUT.bin and (with llvm-mc) OUT.obj; prints what it placed
 """
-import argparse, collections, json, os, struct, subprocess, sys
+import argparse, collections, json, os, shutil, subprocess, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from compare import Pe
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_START = 0x00FDF000          # imports, then .rdata/.data: names here live only in the executable
 IMAGE_BASE = 0x00400000
-LLVM = "/opt/homebrew/opt/llvm/bin"
+
+
+def llvm_tool(name):
+    """an LLVM tool: from FNV_LLVM_BIN if set, then Homebrew's llvm (macOS), then PATH"""
+    for d in (os.environ.get("FNV_LLVM_BIN"), "/opt/homebrew/opt/llvm/bin", "/usr/local/opt/llvm/bin"):
+        if d:
+            for n in (name, name + ".exe"):
+                if os.path.exists(os.path.join(d, n)):
+                    return os.path.join(d, n)
+    found = shutil.which(name)
+    if not found:
+        sys.exit("%s not found: set FNV_LLVM_BIN to the folder that has it" % name)
+    return found
+
+
+class Image(Pe):
+    """the executable as the loader maps it (tools/compare.py's Pe checks it is a PE32 for i386): each section's raw
+    bytes up to its virtual size, zeros past them (.bss) and outside every section"""
+
+    def __init__(self, path):
+        super().__init__(path)
+        if self.base != IMAGE_BASE:
+            sys.exit("image base 0x%x, expected 0x%x" % (self.base, IMAGE_BASE))
+
+    def section(self, addr):
+        """(name, start address, size) of the section holding addr, or None"""
+        for (rva, vsize, rawsize, _raw), name in zip(self.sections, self.names):
+            if self.base + rva <= addr < self.base + rva + (vsize or rawsize):
+                return name, self.base + rva, vsize or rawsize
+        return None
+
+    def mapped(self, lo, hi):
+        out = bytearray(hi - lo)
+        for rva, vsize, rawsize, raw in self.sections:
+            s = self.base + rva
+            e = s + min(vsize or rawsize, rawsize)
+            a, z = max(s, lo), min(e, hi)
+            if a < z:
+                out[a - lo:z - lo] = self.data[raw + (a - s):raw + (z - s)]
+        return bytes(out)
 TAIL = 0x100                     # bytes kept past the last label (the item that starts there)
 
 
@@ -52,23 +94,7 @@ def shared_addresses(units):
 
 def read_image(path, lo, hi):
     """the bytes of [lo, hi) as the loader maps them: section contents, zeros for .bss and gaps"""
-    b = open(path, "rb").read()
-    pe = struct.unpack_from("<I", b, 0x3C)[0]
-    if b[pe:pe + 4] != b"PE\0\0":
-        sys.exit("data_block.py: %s is not a PE image" % path)
-    nsec, optsize = struct.unpack_from("<H", b, pe + 6)[0], struct.unpack_from("<H", b, pe + 20)[0]
-    base = struct.unpack_from("<I", b, pe + 24 + 28)[0]
-    if base != IMAGE_BASE:
-        sys.exit("data_block.py: image base 0x%x, expected 0x%x" % (base, IMAGE_BASE))
-    out = bytearray(hi - lo)
-    sec = pe + 24 + optsize
-    for i in range(nsec):
-        _name, vsize, va, rawsize, rawptr = struct.unpack_from("<8sIIII", b, sec + 40 * i)
-        s, e = IMAGE_BASE + va, IMAGE_BASE + va + min(vsize or rawsize, rawsize)
-        a, z = max(s, lo), min(e, hi)
-        if a < z:
-            out[a - lo:z - lo] = b[rawptr + (a - s):rawptr + (z - s)]
-    return bytes(out)
+    return Image(path).mapped(lo, hi)
 
 
 def build(names, undefined, defined, out, image=None, assemble=True):
@@ -93,7 +119,7 @@ def build(names, undefined, defined, out, image=None, assemble=True):
     if not place:
         return {"labels": 0, "addresses": 0, "bytes": 0}
     addrs = sorted(place)
-    lo, hi = addrs[0], addrs[-1] + TAIL
+    lo, hi = addrs[0] & ~0xF, addrs[-1] + TAIL      # from a 16-byte boundary: the block keeps the original alignment
     blob = read_image(image, lo, hi) if image else bytes(hi - lo)
     with open(out + ".bin", "wb") as f:
         f.write(blob)
@@ -111,7 +137,7 @@ def build(names, undefined, defined, out, image=None, assemble=True):
     with open(out + ".s", "w") as f:
         f.write("\n".join(lines) + "\n")
     if assemble:
-        r = subprocess.run([os.path.join(LLVM, "llvm-mc"), "-triple", "i686-pc-windows-msvc", "-filetype=obj",
+        r = subprocess.run([llvm_tool("llvm-mc"), "-triple", "i686-pc-windows-msvc", "-filetype=obj",
                             "-o", out + ".obj", out + ".s"], capture_output=True, text=True)
         if r.returncode:
             sys.exit("data_block.py: llvm-mc failed:\n" + r.stderr[-2000:])

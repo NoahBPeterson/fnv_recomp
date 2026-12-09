@@ -31,15 +31,25 @@ linkable   (i686 objects that compiled, lld-link against the VC9 libcmt and the 
   a function in a unit that does not compile yet, data that lives only in the executable, Win32/D3D imports, code
   no unit covers (CRT, thunks), or unknown. A third link adds the data that lives only in the executable as one block
   at its original layout (tools/data_block.py: zero-filled, or copied from your executable when FNV_IMAGE names it).
+  The integration counters (Spore's) say what source work removes the need for the aliases and the block; all but
+  the first are static, from build/units.json, so --history backfills them:
+    lld_duplicates         symbols two objects define (the link fails on them without /force:multiple)
+    int_placeholder_calls  FUN_<addr> names for a function another unit defines under its real name
+    int_data_by_address    DAT_/g_<addr> names for data, which nothing defines yet
+    int_unwritten_calls    FUN_<addr> names for code no unit compiles (for scale)
 
     tools/burndown.py --static-only [--history]        counters only (seconds; --history: one point per day of main)
     tools/burndown.py [--jobs 6] [--note TEXT]         everything, appended to docs/burndown.json
     tools/burndown.py --only src/bgsencounterzone.cpp --show 30     one unit's diagnostics, records nothing
 
 The headers and libraries come from the compiler tools/msvc.py runs: FNV_MSVC9_ROOT (or --vc9), the folder holding
-VC/ and SDK/. Needs Homebrew's llvm (clang, llvm-nm) and lld-link. Nothing here touches the MSVC flow.
+VC/ and SDK/. Needs LLVM (clang, llvm-nm, llvm-mc) and lld-link: from FNV_LLVM_BIN if set, then Homebrew's llvm,
+then PATH. Nothing here touches the MSVC flow.
 """
-import argparse, collections, datetime, json, os, re, shlex, shutil, subprocess, sys, time
+import argparse, bisect, collections, datetime, json, os, re, shlex, shutil, subprocess, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import data_block
+from data_block import llvm_tool
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -47,7 +57,6 @@ OUT = os.path.join(ROOT, "docs", "burndown.json")
 CACHE = os.path.join(ROOT, "obj", "burndown", "blob_cache.json")
 VERSION = 2
 EXTS = (".cpp", ".h", ".hpp", ".inl", ".c")
-LLVM = "/opt/homebrew/opt/llvm/bin"
 
 # ---- static counters ---------------------------------------------------------------------------------------------
 
@@ -135,6 +144,45 @@ def _count_job(item):
     except (OSError, subprocess.CalledProcessError):
         return key, None
     return key, count_blob(data.decode("utf-8", "replace"))
+
+
+_FUN = re.compile(r"FUN_[0-9a-fA-F]{8}")
+_DAT = re.compile(r"(?:DAT|g)_[0-9a-fA-F]{8}")
+
+
+def integration(units):
+    """what stands between the units and one linked program, from build/units.json's symbol maps (Spore's integration
+    counters). A binding is one unit's name for an address.
+      int_placeholder_calls   FUN_<addr> names for a function another unit defines under its real name: the
+                              reference cannot resolve (the link only reaches it through an /alternatename alias)
+      int_unwritten_calls     FUN_<addr> names for code no unit compiles: shown for scale, not work on the source
+      int_data_by_address     DAT_/g_<addr> names for data: reached only by its address, defined nowhere yet
+    (symbols defined twice come from the link: lld_duplicates)"""
+    spans = sorted((int(f["address"], 16), int(f["address"], 16) + f["size"], f["symbol"])
+                   for u in units for f in u["functions"])
+    starts = {a: s for a, _e, s in spans}
+    lo = [a for a, _e, _s in spans]
+
+    def covered(x):
+        i = bisect.bisect_right(lo, x) - 1
+        return i >= 0 and spans[i][0] <= x < spans[i][1]
+    ph, ph_b, ph_f, un, un_b, un_a, dat, dat_b, dat_a = set(), 0, set(), set(), 0, set(), set(), 0, set()
+    for u in units:
+        for k, v in u.get("symbols", {}).items():
+            a = int(v, 0)
+            if a >= data_block.DATA_START:
+                if _DAT.search(k):
+                    dat.add(k); dat_b += 1; dat_a.add(a)
+            elif _FUN.search(k):
+                if a in starts and not _FUN.search(starts[a]):
+                    ph.add(k); ph_b += 1; ph_f.add(a)
+                elif not covered(a):
+                    un.add(k); un_b += 1; un_a.add(a)
+    return {"int_placeholder_calls": len(ph), "int_placeholder_call_bindings": ph_b,
+            "int_placeholder_call_functions": len(ph_f),
+            "int_unwritten_calls": len(un), "int_unwritten_call_bindings": un_b, "int_unwritten_addresses": len(un_a),
+            "int_data_by_address": len(dat), "int_data_by_address_bindings": dat_b,
+            "int_data_by_address_addresses": len(dat_a)}
 
 
 def git(*a):
@@ -225,6 +273,12 @@ class Static:
                     p[parts[1] + "_files"] += 1
         p["include_dups"] = sum(1 for n, c in inc_defs.items() if c > 1)
         p["real_classes"] = len(real)
+        try:
+            recipe = git("show", "%s:build/units.json" % commit) if commit else \
+                open(os.path.join(ROOT, "build", "units.json"), encoding="utf-8").read()
+            p.update(integration(json.loads(recipe)["units"]))
+        except (subprocess.CalledProcessError, OSError, ValueError, KeyError):
+            pass
         res = dict(p)
         if detail:
             res["_top_copies"] = copies_by_name.most_common(15)
@@ -308,12 +362,15 @@ def sse_dir(vc9):
         if os.path.exists(src) and os.path.realpath(dst) != os.path.realpath(src):
             if os.path.lexists(dst):
                 os.remove(dst)
-            os.symlink(src, dst)
+            try:
+                os.symlink(src, dst)
+            except OSError:          # Windows without Developer Mode: a copy does as well
+                shutil.copyfile(src, dst)
     return d
 
 
 def compile_cmd(unit, target, vc9, obj):
-    cc = os.path.join(LLVM, "clang")
+    cc = llvm_tool("clang")
     src = os.path.join(ROOT, unit["source"])
     flags = unit.get("flags", [])
     args = [cc, "--target=%s-pc-windows-msvc" % target, "-fms-extensions", "-fms-compatibility",
@@ -324,6 +381,9 @@ def compile_cmd(unit, target, vc9, obj):
             "-x", "c" if src.endswith(".c") else "c++"]
     if any(f.startswith("/EHs") and "-" not in f for f in flags):
         args += ["-fexceptions", "-fcxx-exceptions"]
+    # the unit's own macros (/Dmemcpy=fnv_zlib_memcpy and the like) change what it compiles to
+    args += ["-D" + f[2:] for f in flags if f.startswith(("/D", "-D")) and len(f) > 2]
+    args += ["-U" + f[2:] for f in flags if f.startswith(("/U", "-U")) and len(f) > 2]
     args += ["-O0", "-c", src, "-o", obj] if obj else ["-fsyntax-only", src]
     return args
 
@@ -395,10 +455,10 @@ def symbol_map(units):
     return {k: next(iter(v)) for k, v in seen.items() if len(v) == 1}, starts
 
 
-def link(units, objs, compiled, vc9, out_dir, jobs):
+def link(units, objs, compiled, vc9, out_dir):
     """lld-link the objects twice: as they are, then with an alias for every undefined name whose address (in
     build/units.json) an object defines under another name; classify what is still undefined"""
-    lld = shutil.which("lld-link") or "/opt/homebrew/bin/lld-link"
+    lld = llvm_tool("lld-link")
     rsp, alias_rsp = os.path.join(out_dir, "link.rsp"), os.path.join(out_dir, "alias.rsp")
     with open(rsp, "w") as f:
         f.write("\n".join('"%s"' % o for o in objs))
@@ -421,7 +481,7 @@ def link(units, objs, compiled, vc9, out_dir, jobs):
     _rc, log = run_lld([])
     undef_raw = set(re.findall(r"undefined symbol: (\S+)", log))
     # what the objects define (llvm-nm, MSVC-decorated names, so the map applies)
-    nm = os.path.join(LLVM, "llvm-nm")
+    nm = llvm_tool("llvm-nm")
     defined, undefined = set(), set()
     for k in range(0, len(objs), 400):
         o = subprocess.run([nm, "-g", "-P", "--no-sort"] + objs[k:k + 400], capture_output=True, text=True,
@@ -438,32 +498,28 @@ def link(units, objs, compiled, vc9, out_dir, jobs):
         if n in defined:
             at[a].append(n)
     alias = {n: min(at[names[n]]) for n in (undef_raw or undefined - defined) if n in names and at.get(names[n])}
-    dropped = 0
-    while True:
+    dropped, conflicts = 0, []
+    while True:   # each pass drops at least one alias, so this ends
         with open(alias_rsp, "w") as f:
             f.write("\n".join('"/alternatename:%s=%s"' % kv for kv in sorted(alias.items())))
         rc, log = run_lld(["@" + alias_rsp])
-        c = re.findall(r"/alternatename: conflicts: ([^=\s]+)=", log)   # the objects already alias the name
-        if not c or dropped > 200:
+        conflicts = [n for n in re.findall(r"/alternatename: conflicts: ([^=\s]+)=", log) if n in alias]
+        if not conflicts:   # the objects already alias these names: drop ours and link again
             break
-        for n in c:
-            alias.pop(n, None)
+        for n in conflicts:
+            del alias[n]
             dropped += 1
     undef_aliased = set(re.findall(r"undefined symbol: (\S+)", log))
     # third link: the data that lives only in the executable, as one block at its original layout (tools/data_block.py;
     # zero-filled unless FNV_IMAGE names your executable)
     block = {}
     if undef_aliased:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import data_block
         block = data_block.build(data_block.data_names(units), sorted(undef_aliased), defined,
                                  os.path.join(out_dir, "data_block"), os.environ.get("FNV_IMAGE"))
         if block["labels"]:
             rc, log = run_lld(["@" + alias_rsp, os.path.join(out_dir, "data_block.obj")])
     undef = sorted(set(re.findall(r"undefined symbol: (\S+)", log)))
     dups = sorted(set(re.findall(r"duplicate symbol: (.+)", log)))
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import data_block
     shared = data_block.shared_addresses(units)
     missing_libs = sorted(set(re.findall(r"could not open '([^']+)'", log)))
     unres = undef if undef_raw else [n for n in undefined if n not in defined and n not in alias]
@@ -541,7 +597,7 @@ def main():
     if not a.static_only:
         vc9 = vc9_root(a.vc9)
         compile_cmd._sse = sse_dir(vc9)
-        compile_cmd._ri = subprocess.run([os.path.join(LLVM, "clang"), "-print-resource-dir"], capture_output=True,
+        compile_cmd._ri = subprocess.run([llvm_tool("clang"), "-print-resource-dir"], capture_output=True,
                                          text=True).stdout.strip() + "/include"
         units, seen = [], set()
         for u in json.load(open(os.path.join(ROOT, "build", "units.json")))["units"]:
@@ -569,7 +625,7 @@ def main():
             if objdir:
                 compiled = {s for s, v in files.items() if v["ok"]}
                 objs = sorted(os.path.join(objdir, f) for f in os.listdir(objdir) if f.endswith(".obj"))
-                entry["link"] = link(all_units, objs, compiled, vc9, os.path.join(ROOT, "obj", "burndown"), a.jobs)
+                entry["link"] = link(all_units, objs, compiled, vc9, os.path.join(ROOT, "obj", "burndown"))
                 L = entry["link"]
                 print("\nlink (i686, %d objects): %s; lld: %d undefined, %d with %d aliases, %d with the data block "
                       "(%d labels); %d duplicate, %d other"
