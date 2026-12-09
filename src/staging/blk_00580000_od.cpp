@@ -534,11 +534,10 @@ FUN_005890c0::FUN_005890c0(unsigned int size)
     memset(pMem, 0, uiSize * 4);
 }
 
-extern int DAT_0103202c;
 namespace fnv_005891c0 {
 extern "C" void* __cdecl _NiMalloc(unsigned int size);
 void* __cdecl memset(void* dst, int c, unsigned int n);
-using ::DAT_0103202c;
+extern int DAT_0103202c;
 struct FUN_005891c0_Class
 {
     int* pVTable;
@@ -576,11 +575,10 @@ void __thiscall FUN_00589290_Class::SetVtableAndProcessState_00589290()
     _NiFree(*((void**)(((char*)this) + 8)));
 }
 
-extern int DAT_0103204c;
 namespace fnv_005892c0 {
 extern "C" void* NiMalloc(unsigned int);
 extern "C" void* memset(void*, int, unsigned int);
-using ::DAT_0103204c;
+extern int DAT_0103204c;
 struct FUN_005892c0_t
 {
     void* __thiscall InitArray(unsigned int count);

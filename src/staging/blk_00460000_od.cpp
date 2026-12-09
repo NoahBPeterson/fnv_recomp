@@ -1531,9 +1531,8 @@ FUN_004704e0::FUN_004704e0(unsigned short ausCount, unsigned short y)
         p = 0;
 }
 
-extern int DAT_01019a24;
 namespace fnv_00470550 {
-using ::DAT_01019a24;
+extern int DAT_01019a24;
 struct FUN_00470550_t
 {
     void* vtbl;

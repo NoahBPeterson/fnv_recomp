@@ -2257,7 +2257,6 @@ void UpdateRegistration::Tile_SeverExtraData()
         spAction->m_pkOwnerManager = 0;
 }
 
-extern unsigned char DAT_011f32c8;
 namespace fnv_00a01e20 {
 extern MemoryManager DAT_011f6238;
 struct FUN_00a0ac80;
@@ -2289,7 +2288,7 @@ struct XmlFile {
         DAT_011f6238.Deallocate(p);
     }
 };
-using ::DAT_011f32c8;
+extern unsigned char DAT_011f32c8;
 extern const char DAT_01094a08[];
 extern const char DAT_01094a3c[];
 extern const char DAT_010949f0[];
@@ -3488,7 +3487,6 @@ void S_00a04150_Class::Tile_DeleteChildren()
     m_kNode.RemoveAll();
 }
 
-extern unsigned char DAT_011f32c8;
 namespace fnv_00a01b00 {
 extern MemoryManager g_memoryManager;
 extern __declspec(thread) int DAT_000002b4;
@@ -3515,7 +3513,7 @@ struct FUN_00a0ad40 {
 };
 
 extern unsigned int DAT_0126fd98;
-using ::DAT_011f32c8;
+extern unsigned char DAT_011f32c8;
 struct TileManager {
     int unk00;
     int unk04;
@@ -3669,7 +3667,6 @@ inline BSStringT<char>& AssignParsedText(BSStringT<char>& destination, const cha
     return destination;
 }
 
-extern double DAT_01094ba8;
 namespace fnv_00a0a410 {
 extern "C" unsigned int __cdecl strlen(const char*);
 extern "C" int __cdecl sscanf(const char*, const char*, ...);
@@ -3681,8 +3678,7 @@ void* __cdecl FormHeap_Allocate(unsigned int);
 void __cdecl FormHeapFreeAndLog_00401030(void*);
 inline void* __cdecl FUN_00401460(void* d, const void* s, unsigned n) { return memcpy(d,s,n); }
 inline void ReleaseParsedString(void* pointer) { FormHeapFreeAndLog_00401030(pointer); }
-extern double DAT_01012060, DAT_01094ce8, DAT_01094ca0, DAT_01094c98, DAT_01094c90, DAT_01094c88, DAT_01073490, DAT_01094c80;
-using ::DAT_01094ba8;
+extern double DAT_01094ba8, DAT_01012060, DAT_01094ce8, DAT_01094ca0, DAT_01094c98, DAT_01094c90, DAT_01094c88, DAT_01073490, DAT_01094c80;
 extern const char DAT_01011584[], DAT_01094cf0[], DAT_01094ca8[], DAT_01094c58[];
 
 struct ParsedToken {
@@ -4213,9 +4209,8 @@ void __cdecl Tile_UpdateFadeControls()
 // the accepted functions renumbers their string literals ($SG...), which the manifest binds.
 #include "fnv_asm_helpers.h"
 
-extern double DAT_01094ba8;
 namespace fnv_00a033b0 {
-using ::DAT_01094ba8;
+extern double DAT_01094ba8;
 
 extern const char str_01094b78[];
 

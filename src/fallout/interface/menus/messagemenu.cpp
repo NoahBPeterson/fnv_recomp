@@ -120,8 +120,6 @@ class RecursiveLock;
 class NiAVObject;
 class NiNode;
 class TileShaderProperty;
-extern bool DAT_011da4ed;
-extern bool DAT_011da4ee;
 namespace fnv_007aa070 {
 struct MenuValueDescriptor;
 struct FUN_007aa070_shell : public MessageMenu
@@ -132,8 +130,8 @@ struct FUN_007aa070_shell : public MessageMenu
 void* __cdecl InterfaceManager_GetSingleton(void);
 void* __cdecl GetCurrentArrayElement(void);
 void __cdecl MessageMenu_ClearMessageQueueHead(void);
-using ::DAT_011da4ed;
-using ::DAT_011da4ee;
+extern bool DAT_011da4ed;
+extern bool DAT_011da4ee;
 
 class PerkForm;
 using ::ListBox;
