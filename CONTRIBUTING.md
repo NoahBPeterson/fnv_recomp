@@ -30,7 +30,8 @@ Pull requests are merged automatically, oldest first, once both checks pass agai
    is listed below, binary files and files over 1 MiB, and paths outside `src/`, `include/` and `build/units.json`.
 
 A pull request that fails `gate` but passes `match` (portability work the counters do not measure, say) is not
-rejected: it waits for the maintainer. Label a pull request `hold`, or keep it a draft, to stop it being merged.
+rejected: it waits for the maintainer. The maintainer can label it `approved`: the bot then merges it once `match` passes against the current `main`.
+Label a pull request `hold`, or keep it a draft, to stop it being merged.
 
 ## What is not accepted
 

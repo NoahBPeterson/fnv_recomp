@@ -5,7 +5,8 @@
 
 A pull request into main is merged (squashed) when all of these hold:
 - it is open, not a draft, has no `hold` label, and GitHub sees no conflict;
-- its latest `match` and `gate` checks both passed, in one run of match.yml;
+- its latest `match` and `gate` checks both passed, in one run of match.yml (with the `approved` label, which only
+  the maintainer gives, `match` alone: the maintainer has waived the gate, never identity);
 - that run checked GitHub's test merge of the pull request's current head with main's current tip (the run's commits
   artifact): when main has moved on since, the run is started again and the pull request waits for it;
 - the last check of main itself (match.yml on main) did not fail: when it did, nothing is merged until it is fixed.
@@ -89,13 +90,14 @@ def main():
         elif pr["mergeable"] == "CONFLICTING":
             why = "conflicts with main"
         c = checks(pr)
+        approved = any(l["name"] == "approved" for l in pr["labels"])
         if not why:
-            states = {k: c.get(k, ("MISSING", None, ""))[0] for k in ("match", "gate")}
+            states = {k: c.get(k, ("MISSING", None, ""))[0] for k in (("match",) if approved else ("match", "gate"))}
             if any(s in ("", "QUEUED", "IN_PROGRESS", "PENDING", "WAITING") for s in states.values()):
                 why = "checks still running"
-            elif states != {"match": "SUCCESS", "gate": "SUCCESS"}:
+            elif any(s != "SUCCESS" for s in states.values()):
                 why = "checks: %s" % ", ".join("%s %s" % kv for kv in sorted(states.items()))
-            elif c["match"][1] != c["gate"][1]:
+            elif not approved and c["match"][1] != c["gate"][1]:
                 why = "match and gate come from different runs"
         if why:
             print("#%d: %s" % (n, why))
@@ -110,7 +112,8 @@ def main():
             if not a.dry_run:
                 gh("run", "rerun", str(run_id), "--repo", repo, check=False)
             continue
-        print("#%d: every check passed against main %s: merging" % (n, tip[:10]))
+        print("#%d: %s against main %s: merging" % (n, "match passed (gate waived: approved)" if approved
+                                                     else "every check passed", tip[:10]))
         if a.dry_run:
             return 0
         gh("pr", "merge", str(n), "--repo", repo, "--squash", "--match-head-commit", pr["headRefOid"])
