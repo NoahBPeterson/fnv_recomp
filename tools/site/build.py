@@ -218,7 +218,7 @@ def group_chart(group, names, hist):
 
 def page(body, meta):
     return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>fnv_recomp: progress</title><meta name="description" content="What is left before the byte-exact FNV source reads like the original, compiles with a modern compiler and links as one program.">
+<title>Fallout: New Vegas; from matching decomp to recomp</title><meta name="description" content="Fallout: New Vegas, from a byte-exact decompilation to readable source that a modern compiler builds and links.">
 <style>%s</style></head><body>
 <header><a class="brand" href="index.html">fnv_recomp</a><nav><a href="https://github.com/%s">GitHub</a>
 <a href="https://github.com/%s/blob/main/CONTRIBUTING.md">Contributing</a></nav></header>
@@ -239,10 +239,13 @@ def build(out, repo, prs_path=None, credit_cache=None, jobs=None):
     rows = credits(st, merged_prs(prs_path, repo), credit_cache)
     meta = {"repo": repo, "sha": sha, "when": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
 
-    b = ['<h1>FNV, from byte-exact to readable</h1><p class="lede">Every function in <code>build/units.json</code> '
-         'already compiles to exactly the game\'s bytes, and the <code>match</code> check keeps it that way. What is left '
-         'is making that source read like the original, compile with a modern compiler, and link as one program. These '
-         'are the counts of what stands in the way, from <code>tools/burndown.py</code>. Lower is better.</p>']
+    try:
+        nfun = sum(len(u["functions"]) for u in json.load(open(os.path.join(ROOT, "build", "units.json")))["units"])
+    except (OSError, ValueError, KeyError):
+        nfun = 0
+    b = ['<h1>Fallout: New Vegas; from matching decomp to recomp</h1><p class="lede">%s already compile to the '
+         'game\'s exact bytes. Next: source a person can read, that a modern compiler builds and that links into a '
+         'program of its own.</p>' % ('All %s functions' % format(nfun, ",") if nfun else 'All functions')]
     since = ' since %s' % first[0] if first else ""
     b.append('<div class="grid">')
     for g, cs in GROUPS:
