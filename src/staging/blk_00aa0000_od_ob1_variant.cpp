@@ -1,3 +1,6 @@
+#ifdef __clang__   // the placement new this file declares inside namespaces, for clang
+#include <new>
+#endif
 extern int DAT_010a2970;
 
 #include "../../include/NiTMapItem.h"
@@ -1896,7 +1899,7 @@ struct VectorBadAlloc
     bool ownsMessage;
     VectorBadAlloc(const char*);
 };
-void* __cdecl operator new(unsigned int);
+void* __cdecl operator new(size_t);
 // src: GUESS 0x0065f9e0 (confidence: medium)
 extern "C" inline ShortPoint* __cdecl Object_AllocateElementStorage_0065f9e0(unsigned int _Count, int)
 {
@@ -5772,8 +5775,10 @@ struct PoolX
     void MemoryManager_Deallocate(void* apMem);
 };
 extern "C" PoolX g_pool_011f6238;
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
 inline void operator delete(void*, void*)
 {}
+#endif
 struct FUN_00aaec10
 {
     char b[0x3c];
@@ -6882,8 +6887,10 @@ void Ab0a30Owner::std_vector_FffModeGS_std_allocator_FffModeGS_resize(int a0)
 namespace fnv_00ab0a80 {
 void* __cdecl std_allocator_SIdvLeafTexture_allocator_SIdvLeafTexture(unsigned int, int);
 void __cdecl FUN_0064df10(void*, unsigned int);
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
 inline void __cdecl operator delete(void*, void*)
 {}
+#endif
 struct AuxCont;
 struct ContainerBase
 {
@@ -7192,8 +7199,10 @@ struct FUN_0065ecd0_class
         sub.FUN_0065fb10(o.sub);
     }
 };
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
 inline void operator delete(void*, void*)
 {}
+#endif
 // @fnv 0x00ab2490
 // src: GUESS 0x00ab2490 (confidence: low)
 void Runtime_AllocateStorage_00ab2490(FUN_0065ecd0_class* first, unsigned int count, const FUN_0065ecd0_class& val)
@@ -7433,7 +7442,7 @@ struct AllocationFailure : AllocationExceptionBase
     AllocationFailure(const char* _Message) throw() : AllocationExceptionBase(_Message)
     {}
 };
-void* __cdecl operator new(unsigned int);
+void* __cdecl operator new(size_t);
 extern "C" inline char* __cdecl AllocateChecked(unsigned int _Count, int)
 {
     if (_Count <= 0)
@@ -9651,8 +9660,10 @@ FUN_00aba060_It& FUN_00aba060_It::ProcessAndReturnValue_00aba060()
 
 namespace fnv_00aba0d0 {
 void* __cdecl std_allocator_SIdvLeafTexture_allocator_SIdvLeafTexture(unsigned int count, int hint);
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
 inline void __cdecl operator delete(void*, void*)
 {}
+#endif
 struct AbaAux
 {
     explicit AbaAux(const void* container) : container(container)
@@ -11727,7 +11738,9 @@ struct AllocationError
     int ownsMessage;
     AllocationError(const char* = 0);
 };
-void* __cdecl operator new(unsigned int);
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
+void* __cdecl operator new(size_t);
+#endif
 // src: GUESS 0x0065e310 (confidence: medium)
 inline Vec3Item* __cdecl Array_AllocateElements12Checked(unsigned int _Count, int)
 {
@@ -17896,7 +17909,9 @@ extern unsigned int DAT_010173f0;
 void __cdecl FUN_00ec7c56();
 extern "C" unsigned int __cdecl strlen(const char*);
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
 void __cdecl operator delete(void*);
+#endif
 template <class T> struct StdAllocator
 {
     StdAllocator() throw()
@@ -19078,7 +19093,9 @@ struct FnvBadAlloc : FnvException
     virtual ~FnvBadAlloc() throw()
     {}
 };
-extern void* __cdecl operator new(unsigned int);
+#ifndef __clang__   // clang: operator new/delete cannot be declared inside a namespace
+extern void* __cdecl operator new(size_t);
+#endif
 
 // src: GUESS 0x0064e430 (confidence: high)
 template <class T> inline T* __cdecl Array_AllocateElements16Checked(unsigned int count, T*)
@@ -19318,11 +19335,11 @@ void FnvBlockVector::InsertFilledElements_00abd2e0(FnvBlockIterator _Where, unsi
 }
 }  // namespace fnv_00abd2e0
 
-__forceinline void* operator new(unsigned int size)
+__forceinline void* operator new(size_t size)
 {
     return g_memoryManager.Allocate(size);
 }
-__forceinline void* operator new[](unsigned int size)
+__forceinline void* operator new[](size_t size)
 {
     return g_memoryManager.Allocate(size);
 }
