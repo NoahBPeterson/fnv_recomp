@@ -77,12 +77,16 @@ def points(delta):
     return -sum(v for k, v in delta.items() if k in GROUP_OF)
 
 
+# the leaderboard starts the day fnv_recomp opened to contributors: nothing merged before it scores
+CREDIT_SINCE = "2026-12-09"
+
+
 def credits(st, prs, cache_path):
     facts = load_facts(cache_path) if cache_path else {}
     rows, missing = [], 0
     for p in sorted(prs, key=lambda p: p.get("mergedAt") or ""):
         sha = (p.get("mergeCommit") or {}).get("oid")
-        if not sha:
+        if not sha or (p.get("mergedAt") or "")[:10] < CREDIT_SINCE:
             continue
         if sha not in facts:
             if not has_commit(sha):          # not in this clone (a shallow fetch): skipped, not remembered
@@ -216,6 +220,43 @@ def group_chart(group, names, hist):
             % (E(group), W, H, E(group), "".join(out), legend))
 
 
+def leaderboard(rows, repo):
+    """the contributors ranked by points: all time (since CREDIT_SINCE) and the last 30 days"""
+    cut = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+    who = collections.defaultdict(lambda: {"prs": 0, "pts": 0, "month": 0, "by": collections.Counter()})
+    for r in rows:
+        w = who[r["who"]]
+        w["prs"] += 1
+        w["pts"] += r["points"]
+        if r["when"] >= cut:
+            w["month"] += r["points"]
+        for c, v in r["delta"].items():
+            if c in GROUP_OF:
+                w["by"][GROUP_OF[c]] -= v
+    gnames = [g for g, _cs in GROUPS]
+    contrib = "https://github.com/%s/blob/main/CONTRIBUTING.md" % E(repo)
+    out = ['<h2>Leaderboard</h2>']
+    if not who:
+        return ''.join(out) + ('<div class="panel"><p style="margin:0"><b>Nobody is on the board yet.</b> The first '
+                               'merged pull request takes first place. Find work with <code>python3 tools/contrib/task.py'
+                               '</code>, open a pull request, and it is merged automatically when every check passes: '
+                               '<a href="%s">CONTRIBUTING.md</a>.</p></div>' % contrib)
+    out.append('<div class="panel scroll"><table><tr><th>#</th><th style="text-align:left">contributor</th><th>points</th><th>last 30 days</th>'
+               '<th>pull requests</th>%s</tr>' % "".join("<th>%s</th>" % E(g) for g in gnames))
+    ranked = sorted(who.items(), key=lambda kv: (-kv[1]["pts"], -kv[1]["prs"], kv[0].lower()))
+    for i, (k, w) in enumerate(ranked):
+        place = ["\U0001F947", "\U0001F948", "\U0001F949"][i] if i < 3 and w["pts"] > 0 else str(i + 1)
+        out.append('<tr><td>%s</td><td style="text-align:left"><a href="https://github.com/%s"><img src="https://github.com/%s.png?size=48" '
+                   'alt="" width="24" height="24" style="border-radius:50%%;vertical-align:-7px;margin-right:8px">%s</a>'
+                   '</td><td><b>%s</b></td><td>%s</td><td>%d</td>%s</tr>'
+                   % (place, E(k), E(k), E(k), fmt(w["pts"]), fmt(w["month"]), w["prs"],
+                      "".join("<td>%s</td>" % fmt(w["by"][g]) for g in gnames)))
+    out.append('</table></div><p class="note">Pull requests merged since %s. One point for each count a merge removes '
+               'from the counters below, minus one for each it adds; the group columns split the same points. '
+               '<a href="%s">How to get on the board</a>.</p>' % (CREDIT_SINCE, contrib))
+    return ''.join(out)
+
+
 def page(body, meta):
     return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fallout: New Vegas Recompiled</title><meta name="description" content="Fallout: New Vegas, from a byte-exact decompilation to readable source that a modern compiler builds and links.">
@@ -248,7 +289,8 @@ def build(out, repo, prs_path=None, credit_cache=None, jobs=None):
          'compiler and links into a working game. Below is everything still in the way, and how fast it is going.</p>'
          % ('All %s functions' % format(nfun, ",") if nfun else 'All functions')]
     since = ' since %s' % first[0] if first else ""
-    b.append('<div class="grid">')
+    b.append(leaderboard(rows, repo))
+    b.append('<h2>What is left</h2><div class="grid">')
     for g, cs in GROUPS:
         tot = sum(now.get(c, 0) for c in (c for c, _d in cs))
         dtot = sum(now.get(c, 0) - first[2].get(c, now.get(c, 0)) for c, _d in cs) if first else 0
@@ -271,23 +313,6 @@ def build(out, repo, prs_path=None, credit_cache=None, jobs=None):
                  'actual counts.</p>')
 
     if rows:
-        who = collections.defaultdict(lambda: [0, 0, collections.Counter()])
-        for r in rows:
-            w = who[r["who"]]
-            w[0] += 1
-            w[1] += r["points"]
-            for c, v in r["delta"].items():
-                if c in GROUP_OF:
-                    w[2][GROUP_OF[c]] -= v
-        gnames = [g for g, _cs in GROUPS]
-        b.append('<h2>Contributors</h2><div class="panel scroll"><table><tr><th>contributor</th><th>pull requests</th>'
-                 '<th>points</th>%s</tr>' % "".join("<th>%s</th>" % E(g) for g in gnames))
-        for k, (n, pts, by) in sorted(who.items(), key=lambda kv: (-kv[1][1], -kv[1][0], kv[0].lower())):
-            b.append('<tr><td><a href="https://github.com/%s">%s</a></td><td>%d</td><td><b>%s</b></td>%s</tr>'
-                     % (E(k), E(k), n, fmt(pts), "".join("<td>%s</td>" % fmt(by[g]) for g in gnames)))
-        b.append('</table></div><p class="note">A merged pull request scores the change of every counter above between '
-                 'the commit before its merge and its merge commit: one point for each count it removed, minus one '
-                 'for each it added. The group columns are the same points split by group.</p>')
         b.append('<h2>Recent pull requests</h2><div class="panel scroll"><table><tr><th>pull request</th><th>merged</th>'
                  '<th>by</th><th>points</th><th style="text-align:left">largest changes</th></tr>')
         for r in sorted(rows, key=lambda r: r["when"], reverse=True)[:30]:
