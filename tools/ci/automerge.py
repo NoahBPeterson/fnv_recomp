@@ -7,8 +7,9 @@ A pull request into main is merged (squashed) when all of these hold:
 - it is open, not a draft, has no `hold` label, and GitHub sees no conflict;
 - its latest `match` and `gate` checks both passed, in one run of match.yml (with the `approved` label, which only
   the maintainer gives, `match` alone: the maintainer has waived the gate, never identity);
-- that run checked GitHub's test merge of the pull request's current head with main's current tip (the run's commits
-  artifact): when main has moved on since, the run is started again and the pull request waits for it;
+- that run checked GitHub's test merge of the pull request's current head with main's current tip (the commits
+  artifact of the run's latest attempt): when main has moved on since, the run is started again (one pull request at
+  a time) and the pull request waits for it;
 - the last check of main itself (match.yml on main) did not fail: when it did, nothing is merged until it is fixed.
 One pull request is merged per run (the oldest first): every other one is then checked again against the new main,
 so two changes that each pass alone but not together cannot both land. The merge names the head it was checked at
@@ -30,12 +31,21 @@ def api(path, *extra):
     return json.loads(gh("api", path, *extra) or "null")
 
 
-def run_commits(repo, run_id):
-    """the commits artifact of a match.yml run: {base, head, pr_head, pr}, or None"""
-    arts = api("repos/%s/actions/runs/%d/artifacts" % (repo, run_id)).get("artifacts", [])
-    art = next((a for a in arts if a["name"] == "commits" and not a["expired"]), None)
-    if not art:
+def run_info(repo, run_id):
+    """(status, start of its latest attempt) of a workflow run"""
+    r = api("repos/%s/actions/runs/%d" % (repo, run_id))
+    return r["status"], r.get("run_started_at") or ""
+
+
+def run_commits(repo, run_id, since):
+    """the commits artifact of a match.yml run's latest attempt: {base, head, pr_head, pr}, or None. A run started
+    again keeps the artifacts of its earlier attempts under the same name, so only one made after `since` (the
+    latest attempt's start) counts."""
+    arts = api("repos/%s/actions/runs/%d/artifacts?per_page=100" % (repo, run_id)).get("artifacts", [])
+    arts = [a for a in arts if a["name"] == "commits" and not a["expired"] and a["created_at"] >= since]
+    if not arts:
         return None
+    art = max(arts, key=lambda a: a["created_at"])
     raw = subprocess.run(["gh", "api", "repos/%s/actions/artifacts/%d/zip" % (repo, art["id"])],
                          capture_output=True, check=True).stdout
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -92,8 +102,10 @@ def main():
         c = checks(pr)
         approved = any(l["name"] == "approved" for l in pr["labels"])
         if not why:
+            running = ("", "QUEUED", "IN_PROGRESS", "PENDING", "WAITING")
             states = {k: c.get(k, ("MISSING", None, ""))[0] for k in (("match",) if approved else ("match", "gate"))}
-            if any(s in ("", "QUEUED", "IN_PROGRESS", "PENDING", "WAITING") for s in states.values()):
+            if any(s in running for s in states.values()) or (
+                    "MISSING" in states.values() and any(v[0] in running for v in c.values())):
                 why = "checks still running"
             elif any(s != "SUCCESS" for s in states.values()):
                 why = "checks: %s" % ", ".join("%s %s" % kv for kv in sorted(states.items()))
@@ -103,15 +115,20 @@ def main():
             print("#%d: %s" % (n, why))
             continue
         run_id = c["match"][1]
-        commits = run_commits(repo, run_id)
+        status, since = run_info(repo, run_id)
+        if status != "completed":
+            print("#%d: checks still running" % n)
+            continue
+        commits = run_commits(repo, run_id, since)
         if not commits or commits.get("pr_head") != pr["headRefOid"]:
             print("#%d: the check was not made at the current head" % n)
             continue
         if commits.get("base") != tip:
+            # one at a time: the merge that follows makes every other check stale again anyway
             print("#%d: checked against %s, main is now %s: checking again" % (n, (commits.get("base") or "?")[:10], tip[:10]))
             if not a.dry_run:
                 gh("run", "rerun", str(run_id), "--repo", repo, check=False)
-            continue
+            return 0
         print("#%d: %s against main %s: merging" % (n, "match passed (gate waived: approved)" if approved
                                                      else "every check passed", tip[:10]))
         if a.dry_run:

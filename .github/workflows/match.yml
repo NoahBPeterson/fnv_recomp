@@ -47,6 +47,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
+      tools: ${{ steps.tools.outputs.sha }}
       base: ${{ steps.refs.outputs.base }}
       head: ${{ steps.refs.outputs.head }}
       build: ${{ steps.plan.outputs.build }}
@@ -55,11 +56,17 @@ jobs:
       compilers: ${{ steps.plan.outputs.compilers }}
       all_compilers: ${{ steps.plan.outputs.all_compilers }}
     steps:
+      # main's tip, not the event's commit: a run started again (the auto-merge bot does) keeps its event, and must
+      # still use main's current tools. The other jobs check out the same commit (the tools output).
       - name: Check out the check (main's tools, never the change's)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'pull_request_target' && 'main' || github.sha }}
           path: check
           persist-credentials: false
+      - name: Tools commit
+        id: tools
+        run: echo "sha=$(git -C check rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Fetch the change
         id: refs
         env:
@@ -107,6 +114,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.tools }}
           path: check
           persist-credentials: false
       - name: Look for the unpacked compiler
@@ -140,6 +148,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.tools }}
           path: check
           persist-credentials: false
       - name: Restore the compiler (sp1)
@@ -260,6 +269,7 @@ jobs:
       - name: Check out the check (main's tools, never the change's)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.plan.outputs.tools }}
           path: check
           persist-credentials: false
       - name: Fetch both commits
