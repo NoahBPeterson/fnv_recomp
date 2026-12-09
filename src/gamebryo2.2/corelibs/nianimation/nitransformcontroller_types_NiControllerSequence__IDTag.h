@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Names of nested/template specializations use the canonical generator identifier mapping.
 #ifndef FNV_NICONTROLLERSEQUENCE_IDTAG_H
 #define FNV_NICONTROLLERSEQUENCE_IDTAG_H
@@ -11,7 +6,7 @@
 #ifndef FNV_STATIC_ASSERT
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #endif
 template <class K, class V> class NiTPointerMap;
 #include "NiFixedString.h"
@@ -52,7 +47,11 @@ class NiControllerSequence__IDTag
     // void* __cdecl NiControllerSequence::IDTag::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 50
 FNV_STATIC_ASSERT(sizeof(NiControllerSequence__IDTag) == 20);
+#endif
+#line 51
 FNV_STATIC_ASSERT(offsetof(NiControllerSequence__IDTag, m_kAVObjectName) == 0);
 FNV_STATIC_ASSERT(offsetof(NiControllerSequence__IDTag, m_kPropertyType) == 4);
 FNV_STATIC_ASSERT(offsetof(NiControllerSequence__IDTag, m_kCtlrType) == 8);

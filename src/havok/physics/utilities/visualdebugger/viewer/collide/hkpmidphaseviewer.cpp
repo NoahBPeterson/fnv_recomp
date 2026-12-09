@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../../../../../include/hkpMidphaseViewer.h"
 #include <new>
 #include "../../../../../../../include/hkpShape.h"
@@ -44,7 +39,7 @@ struct FullObject : HeadPart, FirstBase, SecondBase
 {
 };
 
-typedef char _check_offsets[sizeof(FullObject) == 0x2c ? 1 : FNV_LAYOUT_FAIL];
+typedef char _check_offsets[sizeof(FullObject) == 0x2c ? 1 : -1];
 
 struct Receiver
 {

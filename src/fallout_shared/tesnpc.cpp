@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/SettingT.h"
 // fallout_shared/tesnpc.cpp: TESNPC, ActorValue, TESActorBaseData, FR2MatrixVTCData and more (114 functions)
 
@@ -199,10 +194,14 @@ class FaceGenCoordinateBasis
 };
 class NiTexture;
 class FaceGenUndo;
-typedef char TESNPC_unit_actorbase_size_check[(sizeof(TESActorBase) == 0x10c) ? 1 : FNV_LAYOUT_FAIL];
-typedef char TESNPC_unit_class_offset_check[(offsetof(TESNPC, m_pClass) == 0x130) ? 1 : FNV_LAYOUT_FAIL];
-typedef char TESNPC_unit_hair_offset_check[(offsetof(TESNPC, m_pHair) == 0x1b8) ? 1 : FNV_LAYOUT_FAIL];
-typedef char TESNPC_unit_weight_offset_check[(offsetof(TESNPC, fWeight) == 0x1f8) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 197
+typedef char TESNPC_unit_actorbase_size_check[(sizeof(TESActorBase) == 0x10c) ? 1 : -1];
+#endif
+#line 198
+typedef char TESNPC_unit_class_offset_check[(offsetof(TESNPC, m_pClass) == 0x130) ? 1 : -1];
+typedef char TESNPC_unit_hair_offset_check[(offsetof(TESNPC, m_pHair) == 0x1b8) ? 1 : -1];
+typedef char TESNPC_unit_weight_offset_check[(offsetof(TESNPC, fWeight) == 0x1f8) ? 1 : -1];
 class TESFileChunkData16 : public TESFile
 {
   public:

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/packagelocation_decls.h: declares LocationDescriptor
 #ifndef FNV_PACKAGELOCATION_DECLS_H
 #define FNV_PACKAGELOCATION_DECLS_H
@@ -37,5 +32,9 @@ class LocationDescriptor
     TESObjectREFR* ResolveLocationReference(MobileObject* apActor);
 };
 
-typedef char PackageLocation_size_check[sizeof(LocationDescriptor) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 35
+typedef char PackageLocation_size_check[sizeof(LocationDescriptor) == 12 ? 1 : -1];
+#endif
+#line 36
 #endif

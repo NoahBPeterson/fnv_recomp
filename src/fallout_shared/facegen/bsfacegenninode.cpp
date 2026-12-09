@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/facegen/bsfacegenninode.cpp: FaceNode, FaceGenNode, DumpNode (33 functions)
 
 #include <stddef.h>
@@ -146,7 +141,7 @@ char __fastcall GetByteAt1D(char* pThis)
 }
 
 namespace fnv_00663a70 {
-typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : -1];
 struct FUN_00663a70_shell : public BSFaceGenNiNode
 {
     void UpdateFaceGenNode(NiUpdateData*, unsigned int);
@@ -184,7 +179,7 @@ struct bhkNiCollisionObject;
 struct bhkRigidBody;
 #include "../../../include/NiMemObject.h"
 #include "../../../include/ProcessLists.h"
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
 struct FUN_00663ae0_shell : public BSFaceGenNiNode
 {
     void CullWithBoundAccum(NiCullingProcess*);

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/ProcessLists.h"
 // fallout/magic/activeeffect.cpp: Interface, EffectSetting, Self, EffectSaveShell (47 functions)
 
@@ -24,7 +19,7 @@ struct EffectStateAccess : public ActiveEffect
 #include "../../../include/BSSoundHandle.h"
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(c) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(c) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(c) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(c) ? 1 : -1]
 
 #include "../../../include/Actor.h"
 #include "../../../include/AlchemyItem.h"
@@ -106,10 +101,18 @@ public:
 // fastcall form passes the object in ECX, as in the original member calls.
 unsigned int __fastcall GetMagicItemFormID(MagicItem*);
 unsigned int __fastcall GetMagicTargetID(MagicTarget*);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 104
 FNV_STATIC_ASSERT(sizeof(BSTempEffect) == 0x18);
+#endif
+#line 105
 FNV_STATIC_ASSERT(offsetof(BSTempEffect, m_fParticleParameter5) == 0x8);
 FNV_STATIC_ASSERT(offsetof(BSTempEffect, bInitialized) == 0x14);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 107
 FNV_STATIC_ASSERT(sizeof(MagicHitEffect) == 0x28);
+#endif
+#line 108
 FNV_STATIC_ASSERT(offsetof(MagicHitEffect, pEffect) == 0x18);
 FNV_STATIC_ASSERT(offsetof(MagicHitEffect, pTarget) == 0x1C);
 FNV_STATIC_ASSERT(offsetof(MagicHitEffect, m_fFirstFloatValue) == 0x20);
@@ -125,7 +128,11 @@ template <typename T> class BSSimpleList;
 #include "../../../include/BSSimpleList.h"
 #include "../../../include/BSSimpleList.h"
 #include "../../../include/BSSimpleList.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 123
 FNV_STATIC_ASSERT(sizeof(ActiveEffect) == 72);
+#endif
+#line 124
 
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, m_fEffectMagnitude) == 4);
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, pSpell) == 8);
@@ -472,7 +479,11 @@ struct blob12
 {
     char b[12];
 };
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 470
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 471
 
 int __fastcall _FNV_GetFormType(TESBoundObject*);
 

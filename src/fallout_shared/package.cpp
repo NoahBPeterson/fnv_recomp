@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/TESPackage.h"
 #include "../../include/TESSaveLoadGame.h"
 #include "../../include/PackageTargetRecord.h"
@@ -567,9 +562,17 @@ struct blob12
     char b[12];
 };
 
-typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 565
+typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
+#endif
+#line 566
 
-typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 567
+typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
+#line 568
 
 struct Sky;
 
@@ -722,11 +725,19 @@ struct LocationDescriptor
     unsigned int m_pLocationData;
     int eObjType;
 };
-typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : -1];
 
-typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 722
+typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
+#endif
+#line 723
 
-typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 724
+typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
+#line 725
 
 struct BGSMessageInitAccess
 {
@@ -2272,7 +2283,7 @@ struct LocationDescriptor
     unsigned int m_pLocationData;
     int eObjType;
 };
-typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : -1];
 struct FUN_006777b0_shell : public TESPackage
 {
     void ComputePackageFlags(TESObjectREFR*);
@@ -2936,7 +2947,7 @@ struct LocationDescriptor
     unsigned int m_pLocationData;
     int eObjType;
 };
-typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : -1];
 struct FUN_00671e10_shell : public TESPackage
 {
     void TESPackage_SetPackageSecondLocation(LocationDescriptor*);
@@ -3452,7 +3463,7 @@ struct LocationDescriptor
     unsigned int m_pLocationData;
     int eObjType;
 };
-typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : -1];
 
 void* __cdecl operator new(unsigned int);
 
@@ -4029,11 +4040,23 @@ struct blob12
     char b[12];
 };
 
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 4027
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 4028
 
-typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 4029
+typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
+#line 4030
 
-typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 4031
+typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
+#line 4032
 
 struct VActor
 {
@@ -4657,7 +4680,7 @@ struct LocationDescriptor
     unsigned int m_pLocationData;
     int eObjType;
 };
-typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_PackageLocation[sizeof(LocationDescriptor) == 12 ? 1 : -1];
 
 struct BoundHolder
 {

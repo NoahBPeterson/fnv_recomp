@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../../include/BSThreadCriticalSectionPC.h"
 // gamebryo2.2/corelibs/nimain/nistream.cpp: NiStream, NiStreamImpl, ThisObj, Receiver and more (64 functions)
 #include "../../../../include/MEM_CONTEXT.h"
@@ -1629,7 +1624,11 @@ bool NiStream::SaveObjectSizeTable(unsigned int uiStartOffset)
 
 namespace fnv_00a63ee0 {
 
-typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 1627
+typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
+#endif
+#line 1628
 // NiStream.h does not declare the fixed-string table writer at 0x00a63ee0.
 struct FUN_00a63ee0_shell : public NiStream
 {

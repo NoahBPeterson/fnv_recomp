@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // bscore/bssimplelist.cpp: TargetClass, ObsList, GList, ActList and more (39 functions)
 
 #define FNV64_NIPOINTER_INLINE_BODIES
@@ -429,7 +424,11 @@ struct FormFlagRecord
     TESForm* pForm;
     unsigned int iFlags;
 };
-typedef char _sizecheck_ACTION_OBJECT[sizeof(FormFlagRecord) == 8 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 427
+typedef char _sizecheck_ACTION_OBJECT[sizeof(FormFlagRecord) == 8 ? 1 : -1];
+#endif
+#line 428
 
 struct ActNode
 {

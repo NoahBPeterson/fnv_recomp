@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // src/fallout/interface/menus/inventorymenu_rtti_variant.cpp - RTTI variant unit created 2026-10-24 by rtti_variants.py for paused functions whose original code needs
 // polymorphic classes (TESBoundObject). The skeleton of src/fallout/interface/menus/inventorymenu.cpp with those classes made polymorphic; move the functions to
 // their real unit once its classes are.
@@ -34,9 +29,13 @@
 #include <stddef.h>
 #define FNV_CTOR_JOIN_(a, b) a##b
 #define FNV_CTOR_JOIN(a, b) FNV_CTOR_JOIN_(a, b)
-#define FNV_STATIC_ASSERT(c) typedef char FNV_CTOR_JOIN(fnv_layout_check_, __LINE__)[(c) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(c) typedef char FNV_CTOR_JOIN(fnv_layout_check_, __LINE__)[(c) ? 1 : -1]
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 34
 FNV_STATIC_ASSERT(sizeof(InventoryMenu) == 0x124);
+#endif
+#line 35
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_pTiles) == 0x28);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_iCurrentTab) == 0x84);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kPageStates) == 0x88);

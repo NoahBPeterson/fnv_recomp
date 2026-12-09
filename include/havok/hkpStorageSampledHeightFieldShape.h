@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // include/havok/hkpStorageSampledHeightFieldShape.h - generated from the Havok 7.1 reflection data in the PC exe (gen_havok_headers.py, 2026-10-17).
 // Reflected members at their exact offsets; unreflected bytes are padding. Size 0x80.
 #ifndef FNV_HAVOK_HKPSTORAGESAMPLEDHEIGHTFIELDSHAPE_H
@@ -19,6 +14,10 @@ class hkpStorageSampledHeightFieldShape : public hkpSampledHeightFieldShape
     char fOffset[0x14]; // src: XBOX_RETAIL_PDB +0x6c (old: pad6C)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 17
 typedef char
-    fnv_hk_size_hkpStorageSampledHeightFieldShape[(sizeof(hkpStorageSampledHeightFieldShape) == 0x80) ? 1 : FNV_LAYOUT_FAIL];
+    fnv_hk_size_hkpStorageSampledHeightFieldShape[(sizeof(hkpStorageSampledHeightFieldShape) == 0x80) ? 1 : -1];
+#endif
+#line 19
 #endif

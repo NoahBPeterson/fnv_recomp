@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiObject.h"
@@ -103,7 +98,7 @@ void* __thiscall NiPSysAgeDeathModifier::Destroy(unsigned int flag)
 }
 
 #include "../../../../include/NiMemObject.h"
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
 struct CloningProcess
 {
     void __dflt_ctor_closure();
@@ -114,7 +109,11 @@ struct CloningProcess
     char m_bExactType;
     char _pad_d[3];
 };
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 112
+typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#endif
+#line 113
 
 // Clone keys are NiObject pointers; GetAt at 0x00a53c30 is also bound to this
 // shared NiTPointerMap specialization by nitimecontroller.cpp and niblendinterpolator.cpp.

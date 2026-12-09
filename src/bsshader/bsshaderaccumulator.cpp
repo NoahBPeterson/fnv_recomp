@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/NiRect.h"
 #include "../../include/NiFrustum.h"
 #include "../../include/NiTListItem.h"
@@ -94,7 +89,11 @@ void AccumWIP::SetShaderPassEnabled(unsigned int uiGroupIndex, bool bFlag)
 extern MemoryManager g_memoryManager;
 
 typedef BSSimpleList<unsigned short> BSShaderAccumulatorPassIndexList;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 92
 FNV_STATIC_ASSERT(sizeof(BSShaderAccumulatorPassIndexList) == 8);
+#endif
+#line 93
 FNV_STATIC_ASSERT(offsetof(BSShaderAccumulatorPassIndexList, m_item) == 0);
 FNV_STATIC_ASSERT(offsetof(BSShaderAccumulatorPassIndexList, m_pkNext) == 4);
 
@@ -136,7 +135,7 @@ void BSShaderAccumulator::SetupDepth(NiCamera* apWorldCamera, NiCamera* ap1stPer
 
 struct NiPoint3;
 struct NiStream;
-typedef char _sizecheck_NiBound[sizeof(NiBound) == 16 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiBound[sizeof(NiBound) == 16 ? 1 : -1];
 struct FUN_00b63500_shell : public BSShaderAccumulator
 {
     void RenderBound(void*, bool);
@@ -591,7 +590,11 @@ struct RenderQueryVolume
     char _pad_1b[1];
     unsigned int m_uiQueryFlags;
 };
-typedef char _sizecheck_ReferenceVolume[sizeof(RenderQueryVolume) == 32 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 589
+typedef char _sizecheck_ReferenceVolume[sizeof(RenderQueryVolume) == 32 ? 1 : -1];
+#endif
+#line 590
 struct FUN_00b63680_shell : public BSShaderAccumulator
 {
     bool CheckVolumeState(unsigned int, bool);

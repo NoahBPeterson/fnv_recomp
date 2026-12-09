@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // gamebryo2.2/corelibs/nianimation/nicontrollermanager.cpp (40 functions)
 
 #include "../../../../include/NiControllerManager.h"
@@ -36,20 +31,36 @@ __declspec(nothrow) unsigned int NiTArray<NiPointer<NiControllerSequence>, NiTNe
 // Unit-specific container helpers use the shared controller layouts.
 #define FNV_JOIN_INNER(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_INNER(a, b)
-#define FNV_STATIC_ASSERT(x) typedef char FNV_JOIN(fnv_assert_, __LINE__)[(x) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(x) typedef char FNV_JOIN(fnv_assert_, __LINE__)[(x) ? 1 : -1]
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 37
 FNV_STATIC_ASSERT(sizeof(NiRefObject) == 8);
 FNV_STATIC_ASSERT(sizeof(NiPointer<NiControllerSequence>) == 4);
 FNV_STATIC_ASSERT(sizeof(NiTObjectArray<NiPointer<NiControllerSequence> >) == 16);
 FNV_STATIC_ASSERT(sizeof(NiTPrimitiveSet<NiControllerSequence*>) == 12);
 FNV_STATIC_ASSERT(sizeof(NiTStringPointerMap<NiControllerSequence*>) == 20);
+#endif
+#line 42
 FNV_STATIC_ASSERT(sizeof(NiUpdateData) == 12);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 43
 FNV_STATIC_ASSERT(sizeof(NiTimeController) == 0x34);
+#endif
+#line 44
 FNV_STATIC_ASSERT(offsetof(NiTimeController, m_uiObjectFlags) == 8);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 45
 FNV_STATIC_ASSERT(sizeof(NiControllerSequence) == 0x74);
+#endif
+#line 46
 FNV_STATIC_ASSERT(offsetof(NiControllerSequence, m_eAnimationState) == 0x44);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 47
 FNV_STATIC_ASSERT(sizeof(NiControllerManager) == 0x7c);
+#endif
+#line 48
 FNV_STATIC_ASSERT(offsetof(NiControllerManager, m_kPlayingSequences) == 0x44);
 FNV_STATIC_ASSERT(offsetof(NiControllerManager, m_kSequenceSet) == 0x6c);
 FNV_STATIC_ASSERT(offsetof(NiControllerManager, m_spControllerManager) == 0x78);
@@ -258,7 +269,11 @@ struct CloningProcess
     char m_bExactType;
     char _pad_d[3];
 };
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 256
+typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#endif
+#line 257
 
 extern int DAT_011f49e0;
 
@@ -572,7 +587,11 @@ struct CloningProcess
     char m_bExactType;
     char _pad_d[3];
 };
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 570
+typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#endif
+#line 571
 
 
 // @fnv 0x00a2f850

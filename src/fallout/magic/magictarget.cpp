@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout/magic/magictarget.cpp: MagicTarget, TESSpellList, MagicCaster, MagicSystem and more (39 functions)
 
 #include <stddef.h>
@@ -802,7 +797,11 @@ struct MagicEffectContext
     MagicCaster* m_pEffectInstance;
     ActiveEffect* m_pLinkedEffect;
 };
-typedef char _sizecheck_SpellDispelData[sizeof(MagicEffectContext) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 800
+typedef char _sizecheck_SpellDispelData[sizeof(MagicEffectContext) == 12 ? 1 : -1];
+#endif
+#line 801
 
 void __cdecl Deallocate(void*);
 struct List_009e03e0

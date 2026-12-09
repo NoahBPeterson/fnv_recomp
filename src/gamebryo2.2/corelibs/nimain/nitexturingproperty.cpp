@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // gamebryo2.2/corelibs/nimain/nitexturingproperty.cpp: Holder, NiTexturingProperty, Map, MyThis and more (44 functions)
 
 #include "../../../../include/NiTexturingProperty.h"
@@ -210,8 +205,12 @@ inline void SetMapAt(NiTPrimitiveArray<NiTexturingProperty::Map*>& maps, unsigne
     maps.SetAt(i, map);
 }
 
-typedef char CheckPropertySize[sizeof(NiTexturingProperty) == 0x30 ? 1 : FNV_LAYOUT_FAIL];
-typedef char CheckMapSize[sizeof(NiTexturingProperty::Map) == 0x10 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 208
+typedef char CheckPropertySize[sizeof(NiTexturingProperty) == 0x30 ? 1 : -1];
+typedef char CheckMapSize[sizeof(NiTexturingProperty::Map) == 0x10 ? 1 : -1];
+#endif
+#line 210
 
 // This placement overload retains the original allocation and constructor calls without
 // introducing cleanup through the sized delete inherited from the shared NiProperty.
@@ -489,7 +488,11 @@ struct CloningProcess
     char m_bExactType;
     char _pad_d[3];
 };
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 487
+typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#endif
+#line 488
 
 struct TexturingPropertyCopyOperation
 {

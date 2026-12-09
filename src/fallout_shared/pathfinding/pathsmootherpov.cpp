@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/PathingGraphNode.h"
 #include "../../../include/NavMeshTriangle.h"
 // fallout_shared/pathfinding/pathsmootherpov.cpp: PathSmootherPOVSearch and pathfinding helpers (63 functions)
@@ -4315,7 +4310,7 @@ struct EdgeExtraInfo
     int eType;
     char Portal[8];
 };
-typedef char _sizecheck_EdgeExtraInfo[sizeof(EdgeExtraInfo) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_EdgeExtraInfo[sizeof(EdgeExtraInfo) == 12 ? 1 : -1];
 
 class TriangleAccess : public NavMeshTriangle
 {

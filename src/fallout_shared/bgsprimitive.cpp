@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // the shared NiTArray first: NiNode.h then takes it (its own copy is only for units without one)
 #include "../../include/NiTArray.h"
 // fallout_shared/bgsprimitive.cpp: BGSPrimitiveSphere, BGSPrimitiveBox, BSMultiBoundAABB, BSMultiBoundSphere and more (113 functions)
@@ -83,9 +78,13 @@ float abs(float);
 
 #include "../../include/NiMemObject.h"
 
-typedef char BGSPrimitive_size_check[sizeof(BGSPrimitive) == 0x34 ? 1 : FNV_LAYOUT_FAIL];
-typedef char BGSPrimitiveBox_size_check[sizeof(BGSPrimitiveBox) == 0x4c ? 1 : FNV_LAYOUT_FAIL];
-typedef char BSFadeNode_size_check[sizeof(BSFadeNode) == 0xe4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 81
+typedef char BGSPrimitive_size_check[sizeof(BGSPrimitive) == 0x34 ? 1 : -1];
+typedef char BGSPrimitiveBox_size_check[sizeof(BGSPrimitiveBox) == 0x4c ? 1 : -1];
+typedef char BSFadeNode_size_check[sizeof(BSFadeNode) == 0xe4 ? 1 : -1];
+#endif
+#line 84
 
 #include "../../include/GO.h"
 #include "../../include/NiTMallocInterface.h"
@@ -2369,7 +2368,11 @@ struct BoxBuildContext
     ColorB edgeColor, faceColor;
     float selectionBrightness, selectionAlpha;
 };
-typedef char ContextSizeCheck[sizeof(BoxBuildContext) == 320 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2367
+typedef char ContextSizeCheck[sizeof(BoxBuildContext) == 320 ? 1 : -1];
+#endif
+#line 2368
 struct CornerTraversalB
 {
     int completed;

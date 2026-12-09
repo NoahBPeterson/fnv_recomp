@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/pathfinding/navmesh_util.cpp: NavMesh, std, CircularArc, ASC and more (100 functions)
 
 #define FNV64_NIPOINTER_INLINE_BODIES
@@ -1410,7 +1405,11 @@ C006b39a0& C006b39a0::CopyFields_006b39a0(C006b39a0 const& rhs)
 }
 }  // namespace fnv_006b39a0
 
-typedef char _sizecheck_PathingLocation[sizeof(PathingLocation) == 40 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 1408
+typedef char _sizecheck_PathingLocation[sizeof(PathingLocation) == 40 ? 1 : -1];
+#endif
+#line 1409
 
 // @fnv 0x006dcee0
 // pdb: PathingLocation::PathingLocation | PathingLocation.obj | retail, call graph (shared callers), high

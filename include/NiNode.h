@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include <stddef.h>
 #include "NiAVObject.h"
@@ -156,5 +151,9 @@ class NiNode : public NiAVObject
     NiTObjectArray<NiPointer<NiAVObject> > m_kChildren;
 };
 
-typedef char NiNode_size_check[(sizeof(NiNode) == 172) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiNode_children_offset_check[(offsetof(NiNode, m_kChildren) == 0x9c) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 154
+typedef char NiNode_size_check[(sizeof(NiNode) == 172) ? 1 : -1];
+#endif
+#line 155
+typedef char NiNode_children_offset_check[(offsetof(NiNode, m_kChildren) == 0x9c) ? 1 : -1];

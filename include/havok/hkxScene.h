@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // include/havok/hkxScene.h - generated from the Havok 7.1 reflection data in the PC exe (gen_havok_headers.py, 2026-10-17).
 // Reflected members at their exact offsets; unreflected bytes are padding. Size 0xB0.
 #ifndef FNV_HAVOK_HKXSCENE_H
@@ -39,5 +34,5 @@ class hkxScene : public hkReferencedObject
     hkMatrix3 m_kAppliedTransform;  // +0x80
 };
 #pragma pack(pop)
-typedef char fnv_hk_size_hkxScene[(sizeof(hkxScene) == 0xB0) ? 1 : FNV_LAYOUT_FAIL];
+typedef char fnv_hk_size_hkxScene[(sizeof(hkxScene) == 0xB0) ? 1 : -1];
 #endif

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // gamebryo2.2/corelibs/nianimation/nitransforminterpolator.cpp: NiTransformInterpolator (26 functions)
 
 #include "../../../../include/NiObject.h"
@@ -441,7 +436,11 @@ struct CloningProcess
     char m_bExactType;
     char _pad_d[3];
 };
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 439
+typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#endif
+#line 440
 inline void* operator new(unsigned int, void* pkMem)
 {
     return pkMem;
@@ -533,7 +532,7 @@ struct TransformAnimationData : public TimedRotationKey
     char m_ppKeyData[12];
     char m_uiLastKeyIndex[12];
 };
-typedef char _sizecheck_NiEulerRotKey[sizeof(TransformAnimationData) == 72 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiEulerRotKey[sizeof(TransformAnimationData) == 72 ? 1 : -1];
 extern float DAT_01097308;
 extern float _DAT_01015f5c;
 struct EulerK

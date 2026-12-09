@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/SettingT.h"
 // fallout_shared/sky/stars.cpp: Stars (7 functions)
 
@@ -43,7 +38,7 @@ struct blob16
 {
     char b[16];
 };
-typedef char _sizecheck_NiQuaternion[sizeof(NiQuaternion) == 16 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiQuaternion[sizeof(NiQuaternion) == 16 ? 1 : -1];
 
 // @fnv 0x004f0160
 // src: COMMUNITY 0x004f0160
@@ -64,7 +59,7 @@ struct blob16
 {
     char b[16];
 };
-typedef char _sizecheck_NiPoint3[sizeof(NiPoint3) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiPoint3[sizeof(NiPoint3) == 12 ? 1 : -1];
 
 using ::SettingT;
 class GlobalObject_0040e0b0 : public SettingT<GameSettingCollection>

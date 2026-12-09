@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // src/fallout/ai/middlehighprocess_gs_nogs_rtm_variant.cpp - variant unit created 2026-11-01 by rtm_route.py: community reworks of src/fallout/ai/middlehighprocess.cpp that match byte for byte only
 // with VC9 RTM (cl 15.00.21022.08, the compiler the game was built with) and /MT /Od /Oy- /GS- /EHsc /Gy (unit lists /MT /Od /Oy- /GS /EHsc /Gy). Declarations copied from that unit's skeleton.
 
@@ -72,7 +67,11 @@ struct BGSLoadFormBuffer;
 struct BGSSaveFormBuffer;
 struct TESForm;
 struct TESObjectREFR;
-typedef char _sizecheck_PackageTarget[sizeof(PackageTargetRecord) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 70
+typedef char _sizecheck_PackageTarget[sizeof(PackageTargetRecord) == 16 ? 1 : -1];
+#endif
+#line 71
 struct FUN_006801a0_shell : public PackageTargetRecord
 {
     void PackageTarget_Copy(PackageTargetRecord*);
@@ -379,7 +378,11 @@ struct Animation
     char spAnimIdleFreeWhenInactiveA[8]; // src: XBOX_RETAIL_PDB +0x12c (old: LocalOutput)
     char replayDelayList[8]; // src: XBOX_RETAIL_PDB +0x134 (old: m_acTrailingData)
 };
-typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 377
+typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : -1];
+#endif
+#line 378
 struct FUN_0091fe80_shell : public MiddleHighProcess
 {
     void MiddleHighProcess_SetAnimation(Animation*);

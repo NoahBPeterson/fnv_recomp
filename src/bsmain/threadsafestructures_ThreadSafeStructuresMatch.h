@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Unit-local C++03 declarations. Layout evidence is itemized in NOTES.md.
 #ifndef FNV_THREAD_SAFE_STRUCTURES_MATCH_H
 #define FNV_THREAD_SAFE_STRUCTURES_MATCH_H
@@ -46,10 +41,22 @@ template <class T> class ThreadInterfaceManager
 
 typedef LockFreeQueue<bhkRigidBody*> RigidBodyQueue;
 typedef LockFreeMap<unsigned int, NiPointer<ExteriorCellLoaderTask> > TreeMap;
-typedef char CheckSpinLockSize[(sizeof(RecursiveSpinLock) == 32) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CheckQueueSize[(sizeof(RigidBodyQueue) == 64) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CheckQueueLock[(offsetof(RigidBodyQueue, kLock) == 32) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CheckMapSize[(sizeof(TreeMap) == 64) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CheckMapLock[(offsetof(TreeMap, kLock) == 32) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CheckMapInterface[(sizeof(TreeMap::DeletedNodeScanner) == 36) ? 1 : FNV_LAYOUT_FAIL];
+typedef char CheckSpinLockSize[(sizeof(RecursiveSpinLock) == 32) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 45
+typedef char CheckQueueSize[(sizeof(RigidBodyQueue) == 64) ? 1 : -1];
+#endif
+#line 46
+typedef char CheckQueueLock[(offsetof(RigidBodyQueue, kLock) == 32) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 47
+typedef char CheckMapSize[(sizeof(TreeMap) == 64) ? 1 : -1];
+#endif
+#line 48
+typedef char CheckMapLock[(offsetof(TreeMap, kLock) == 32) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 49
+typedef char CheckMapInterface[(sizeof(TreeMap::DeletedNodeScanner) == 36) ? 1 : -1];
+#endif
+#line 50
 #endif

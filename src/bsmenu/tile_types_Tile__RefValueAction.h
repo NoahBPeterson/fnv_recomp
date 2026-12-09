@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Names of nested/template specializations use the canonical generator identifier mapping.
 #ifndef FNV_TILE_REFVALUEACTION_H
 #define FNV_TILE_REFVALUEACTION_H
@@ -24,6 +19,10 @@ class Tile__RefValueAction : public Tile__Action
     // Tile::RefValueAction& __cdecl Tile::RefValueAction::*(const Tile::RefValueAction&)
 };
 #pragma pack(pop)
-typedef char Tile_RefValueAction_size_check[(sizeof(Tile__RefValueAction) == 16) ? 1 : FNV_LAYOUT_FAIL];
-typedef char Tile_RefValueAction_value_offset_check[(offsetof(Tile__RefValueAction, m_pReferencedValue) == 12) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 22
+typedef char Tile_RefValueAction_size_check[(sizeof(Tile__RefValueAction) == 16) ? 1 : -1];
+#endif
+#line 23
+typedef char Tile_RefValueAction_value_offset_check[(offsetof(Tile__RefValueAction, m_pReferencedValue) == 12) ? 1 : -1];
 #endif

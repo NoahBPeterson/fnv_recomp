@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/bgsdestructibleobjectform.cpp: BGSDestructibleObjectForm, TESObjectREFR, ActorValueOwner, TargetLocation (35 functions)
 
 #include "../../include/Actor.h"
@@ -356,7 +351,11 @@ struct DestructionStageData
     unsigned int m_uiDebrisCount;
     TESModelTextureSwap* m_pReplacementModel;
 };
-typedef char _sizecheck_DestructibleObjectStage[sizeof(DestructionStageData) == 24 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 354
+typedef char _sizecheck_DestructibleObjectStage[sizeof(DestructionStageData) == 24 ? 1 : -1];
+#endif
+#line 355
 
 struct DestructibleObjectData_local
 {
@@ -471,7 +470,7 @@ struct MersenneTwister
     char mt[2496];
     unsigned int mti;
 };
-typedef char _sizecheck_BSRandom[sizeof(MersenneTwister) == 2508 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_BSRandom[sizeof(MersenneTwister) == 2508 ? 1 : -1];
 struct FUN_00476b90_shell : public MersenneTwister
 {
     float BSRandom_Float(float, float);

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/BSStringT.h"
 // fallout_shared/tesscriptcompiler.cpp: ScriptCompiler, TESForm, S7f, S5a and more (36 functions)
 
@@ -72,7 +67,11 @@ struct CStringArgument
     Script* m_pCurrentScript;
     char m_kLineList[8];
 };
-typedef char _sizecheck_ScriptCompileData[sizeof(CStringArgument) == 88 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 70
+typedef char _sizecheck_ScriptCompileData[sizeof(CStringArgument) == 88 ? 1 : -1];
+#endif
+#line 71
 // @fnv 0x00613790
 void* CStringArgument::GetScriptLineList()
 {

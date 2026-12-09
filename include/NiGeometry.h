@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include "NiAVObject.h"
 #include "NiPropertyState.h"
@@ -127,8 +122,12 @@ class NiGeometry : public NiAVObject
     NiShader* m_spShader;
 };
 
-typedef char NiGeometry_size_check[(sizeof(NiGeometry) == 196) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiGeometry_property_state_offset_check[(offsetof(NiGeometry, m_PropertyState) == 0x9C) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiGeometry_model_data_offset_check[(offsetof(NiGeometry, m_spModelData) == 0xB8) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiGeometry_skin_instance_offset_check[(offsetof(NiGeometry, m_spSkinInstance) == 0xBC) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiGeometry_shader_offset_check[(offsetof(NiGeometry, m_spShader) == 0xC0) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 125
+typedef char NiGeometry_size_check[(sizeof(NiGeometry) == 196) ? 1 : -1];
+#endif
+#line 126
+typedef char NiGeometry_property_state_offset_check[(offsetof(NiGeometry, m_PropertyState) == 0x9C) ? 1 : -1];
+typedef char NiGeometry_model_data_offset_check[(offsetof(NiGeometry, m_spModelData) == 0xB8) ? 1 : -1];
+typedef char NiGeometry_skin_instance_offset_check[(offsetof(NiGeometry, m_spSkinInstance) == 0xBC) ? 1 : -1];
+typedef char NiGeometry_shader_offset_check[(offsetof(NiGeometry, m_spShader) == 0xC0) ? 1 : -1];

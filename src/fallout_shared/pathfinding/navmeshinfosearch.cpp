@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/AStarSearch.h"
 #include "../../../include/NavMeshInfo.h"
 // fallout_shared/pathfinding/navmeshinfosearch.cpp: NavMeshInfoSearch, NavMeshInfoMap (8 functions)
@@ -10,7 +5,7 @@
 #include <stddef.h>
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #pragma pack(push, 4)
 #include "../../../include/NavMeshInfoMap.h"
 
@@ -71,7 +66,11 @@ template <class NodeDataType, class LinkDataType> class AStarOpenList
     AStarOpenList();
 };
 typedef AStarOpenList<const NavMeshInfo*, TESObjectREFR*> NavMeshInfoQueue;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 69
 FNV_STATIC_ASSERT(sizeof(NavMeshInfoQueue) == 0x54);
+#endif
+#line 70
 FNV_STATIC_ASSERT(offsetof(NavMeshInfoSearch, m_pGoalNavMeshInfo) == 0x2074);
 extern "C" void* __cdecl memset(void*, int, unsigned int);
 
@@ -252,7 +251,11 @@ struct NavMeshInfoSearchConstruction : public AStarSearch<const NavMeshInfo*, TE
     NavMeshInfoSearchConstruction();
     virtual ~NavMeshInfoSearchConstruction();
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 250
 FNV_STATIC_ASSERT(sizeof(NavMeshInfoSearchConstruction) == sizeof(NavMeshInfoSearch));
+#endif
+#line 251
 FNV_STATIC_ASSERT(offsetof(NavMeshInfoSearchConstruction, a) == offsetof(NavMeshInfoSearch, m_kPathStartPosition));
 FNV_STATIC_ASSERT(offsetof(NavMeshInfoSearchConstruction, c) == offsetof(NavMeshInfoSearch, m_kDoorAccessData));
 // The shared headers lack the out-of-line default constructors used here.

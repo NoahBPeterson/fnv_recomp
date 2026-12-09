@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // MSVC reserves this spelling for its generated constructor thunk.
 #include "../../include/MEM_CONTEXT.h"
 #define __local_vftable_ctor_closure LocalVftableConstructorClosure
@@ -231,7 +226,11 @@ struct blob4
     char b[4];
 };
 
-typedef char _sizecheck_BGSSaveLoadGame[sizeof(BGSSaveLoadGame) == 588 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 229
+typedef char _sizecheck_BGSSaveLoadGame[sizeof(BGSSaveLoadGame) == 588 ? 1 : -1];
+#endif
+#line 230
 struct SaveLoadStateQuery : BGSSaveLoadGame
 {
     bool TESObjectCELL_GetAttaching();
@@ -629,7 +628,11 @@ struct ModelLoader
     bool bHasDelayedFree; // src: XBOX_RETAIL_PDB +0x2c (old: m_bLoadTexturesDegraded)
     char _pad_2d[3];
 };
-typedef char _sizecheck_ModelLoader[sizeof(ModelLoader) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 627
+typedef char _sizecheck_ModelLoader[sizeof(ModelLoader) == 48 ? 1 : -1];
+#endif
+#line 628
 struct FUN_0045a5e0_shell : public ModelLoader
 {
     void ModelLoader_ReleaseFile(char*);

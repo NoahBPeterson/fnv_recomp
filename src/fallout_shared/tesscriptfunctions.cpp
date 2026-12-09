@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/SettingT.h"
 #include "../../include/FIGHT_REACTION.h"
 // fallout_shared/tesscriptfunctions.cpp: Script, ActorValue, TESActorBaseData, DelStandIn and more (979 functions)
@@ -15,7 +10,7 @@
 #include "../../include/NiPointer.h"
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #ifdef _MSC_VER
 #define FNV_ALIGN(n) __declspec(align(n))
 #define FNV_FORCEINLINE __forceinline
@@ -27,7 +22,11 @@ typedef unsigned __int64 FNVUInt64;
 typedef long long FNVInt64;
 typedef unsigned long long FNVUInt64;
 #endif
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 25
 FNV_STATIC_ASSERT(sizeof(void*) == 4);
+#endif
+#line 26
 FNV_STATIC_ASSERT(sizeof(long) == 4);
 using ::SettingT;
 class FormFlagRecord;
@@ -262,7 +261,11 @@ typedef bool(FNV_CDECL* FNVScriptConditionFunction)(TESObjectREFR*, void*, void*
 #include "../../include/NiTLargeArray.h"
 #include "../../include/NiTLargePrimitiveArray.h"
 typedef NiTObjectArray<TESObjectREFR*> FNVReferenceObjectArray;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 260
 FNV_STATIC_ASSERT(sizeof(FNVReferenceObjectArray) == 16);
+#endif
+#line 261
 FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_pBase) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usMaxSize) == 8);
 FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usSize) == 10);
@@ -274,18 +277,34 @@ FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usGrowBy) == 14);
 #include "../../include/Stack.h"
 class TESObjectCELL;
 class TESDataHandler;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 272
 FNV_STATIC_ASSERT(sizeof(BSSimpleList<void*>) == 8);
 FNV_STATIC_ASSERT(sizeof(BSStringT<char>) == 8);
+#endif
+#line 274
 FNV_STATIC_ASSERT(offsetof(BSStringT<char>, pString) == 0);
 FNV_STATIC_ASSERT(offsetof(BSStringT<char>, sLen) == 4);
 FNV_STATIC_ASSERT(offsetof(BSStringT<char>, sMaxLen) == 6);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 277
 FNV_STATIC_ASSERT(sizeof(NiPointer<NiObject>) == 4);
+#endif
+#line 278
 typedef NiTLargeArray<void*, NiTMallocInterface<void*> > FNVPointerArray;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 279
 FNV_STATIC_ASSERT(sizeof(FNVPointerArray) == 24);
+#endif
+#line 280
 FNV_STATIC_ASSERT(offsetof(FNVPointerArray, m_pBase) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVPointerArray, m_uiSize) == 12);
 typedef BSSimpleArray<int, 1024> FNVSimpleArray;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 283
 FNV_STATIC_ASSERT(sizeof(FNVSimpleArray) == 16);
+#endif
+#line 284
 FNV_STATIC_ASSERT(offsetof(FNVSimpleArray, pBuffer) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVSimpleArray, iSize) == 8);
 #ifdef _MSC_VER
@@ -307,11 +326,19 @@ FNV_FORCEINLINE long InterlockedIncrement(volatile long* value)
 #include "../../include/NiTPointerListBase.h"
 typedef NiTListItem<void*> FNVPointerListItem;
 typedef NiTListBase<NiTPointerAllocator<unsigned int>, void*> FNVPointerListBase;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 305
 FNV_STATIC_ASSERT(sizeof(FNVPointerListItem) == 12);
+#endif
+#line 306
 FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_pkNext) == 0);
 FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_pkPrev) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_element) == 8);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 309
 FNV_STATIC_ASSERT(sizeof(FNVPointerListBase) == 12);
+#endif
+#line 310
 FNV_STATIC_ASSERT(offsetof(FNVPointerListBase, m_pkHead) == 0);
 FNV_STATIC_ASSERT(offsetof(FNVPointerListBase, m_pkTail) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVPointerListBase, m_kItemCount) == 8);
@@ -1857,7 +1884,7 @@ struct GraphicsRenderer;
 struct ShadowSceneNode;
 struct tagRECT;
 struct blob8 { char b[8]; };
-typedef char _sizecheck_BSShaderManager[sizeof(BSShaderManager) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_BSShaderManager[sizeof(BSShaderManager) == 1 ? 1 : -1];
 
 bool __cdecl BSShaderManager_GetUseRefractionShader();
 
@@ -1905,7 +1932,7 @@ struct MobileObjectProcessArrayApi {
     char m_auiProcessTailIndices[16];
     char m_auiNextUpdateIndices[16];
 };
-typedef char _sizecheck_ProcessArray[sizeof(MobileObjectProcessArrayApi) == 64 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_ProcessArray[sizeof(MobileObjectProcessArrayApi) == 64 ? 1 : -1];
 struct FUN_005be5c0_shell : public MobileObjectProcessArrayApi {
     unsigned int ProcessArray_GetProcessLevelTail(int);
 };
@@ -2180,7 +2207,11 @@ struct OffsetData {
     unsigned int iOffset;
     BGSReconstructFormsMap* m_pFormLookupMap;
 };
-typedef char _sizecheck_OffsetData[sizeof(OffsetData) == 8 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2178
+typedef char _sizecheck_OffsetData[sizeof(OffsetData) == 8 ? 1 : -1];
+#endif
+#line 2179
 struct FUN_005ca4f0_shell : public OffsetData {
     bool ActorCause_IsValid();
 };
@@ -2221,7 +2252,11 @@ struct RegionObjectEntry {
     TESObjectREFR* m_pReference;
     char m_auiData[56];
 };
-typedef char _sizecheck_TESQuestTarget[sizeof(RegionObjectEntry) == 72 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2219
+typedef char _sizecheck_TESQuestTarget[sizeof(RegionObjectEntry) == 72 ? 1 : -1];
+#endif
+#line 2220
 struct FUN_005cbb70_shell : public RegionObjectEntry {
     TESObjectREFR* TESQuestTarget_QTrackingRef();
 };
@@ -2553,7 +2588,7 @@ struct MobileObjectProcessArrayApi {
     char m_auiProcessTailIndices[16];
     char m_auiNextUpdateIndices[16];
 };
-typedef char _sizecheck_ProcessArray[sizeof(MobileObjectProcessArrayApi) == 64 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_ProcessArray[sizeof(MobileObjectProcessArrayApi) == 64 ? 1 : -1];
 struct FUN_005de0f0_shell : public MobileObjectProcessArrayApi {
     unsigned int ProcessArray_GetProcessLevelHead(int);
 };
@@ -2577,7 +2612,7 @@ struct NiStream;
 struct blob48 { char b[48]; };
 struct blob64 { char b[64]; };
 
-typedef char _sizecheck_NiMatrix3[sizeof(NiMatrix3) == 36 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMatrix3[sizeof(NiMatrix3) == 36 ? 1 : -1];
 // @fnv 0x005df510
 void NiMatrix3::SetRow(unsigned int uiRow, const float* pRow)
 {
@@ -2712,7 +2747,7 @@ struct MobileObjectProcessArrayApi {
     char m_auiProcessTailIndices[16];
     char m_auiNextUpdateIndices[16];
 };
-typedef char _sizecheck_ProcessArray[sizeof(MobileObjectProcessArrayApi) == 64 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_ProcessArray[sizeof(MobileObjectProcessArrayApi) == 64 ? 1 : -1];
 struct FUN_00968670_shell : public MobileObjectProcessArrayApi {
     MobileObject* ProcessArray_GetItem(unsigned int);
 };
@@ -2988,9 +3023,17 @@ struct ScriptParameter {
     bool m_bIsOptional;
     char _pad_9[3];
 };
-typedef char _sizecheck_SCRIPT_PARAMETER[sizeof(ScriptParameter) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2986
+typedef char _sizecheck_SCRIPT_PARAMETER[sizeof(ScriptParameter) == 12 ? 1 : -1];
+#endif
+#line 2987
 
-typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2988
+typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : -1];
+#endif
+#line 2989
 
 void __cdecl DebugLog(const char*, ...);
 bool __cdecl ExtractArgs(const ScriptParameter*, const char*, unsigned int*, TESObjectREFR*, TESObjectREFR*, Script*, ScriptLocals*, ...);
@@ -8403,9 +8446,17 @@ struct ScriptParameter {
     bool m_bIsOptional;
     char _pad_9[3];
 };
-typedef char _sizecheck_SCRIPT_PARAMETER[sizeof(ScriptParameter) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 8401
+typedef char _sizecheck_SCRIPT_PARAMETER[sizeof(ScriptParameter) == 12 ? 1 : -1];
+#endif
+#line 8402
 
-typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 8403
+typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : -1];
+#endif
+#line 8404
 struct ContentMountRecord {
     bool IsMounted();
     void SetMounted(bool);
@@ -8420,7 +8471,11 @@ struct ContentMountRecord {
     bool m_bMounted;
     char _pad_139[3];
 };
-typedef char _sizecheck_BSContentPackage[sizeof(ContentMountRecord) == 316 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 8418
+typedef char _sizecheck_BSContentPackage[sizeof(ContentMountRecord) == 316 ? 1 : -1];
+#endif
+#line 8419
 
 namespace std {
     class StandardLibrarySingletonObject;

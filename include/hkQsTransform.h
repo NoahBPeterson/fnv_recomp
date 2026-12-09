@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include <stddef.h>
 
@@ -68,7 +63,11 @@ public:
     hkBool ProcessAndReturnValue_00ce5120(const hkQsTransform& other, float epsilon) const;
 };
 
-typedef char hkQsTransform_size_check[(sizeof(hkQsTransform) == 48) ? 1 : FNV_LAYOUT_FAIL];
-typedef char hkQsTransform_translation_offset_check[(offsetof(hkQsTransform, m_vTranslation) == 0) ? 1 : FNV_LAYOUT_FAIL];
-typedef char hkQsTransform_rotation_offset_check[(offsetof(hkQsTransform, m_rotation) == 16) ? 1 : FNV_LAYOUT_FAIL];
-typedef char hkQsTransform_scale_offset_check[(offsetof(hkQsTransform, m_vScale) == 32) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 66
+typedef char hkQsTransform_size_check[(sizeof(hkQsTransform) == 48) ? 1 : -1];
+#endif
+#line 67
+typedef char hkQsTransform_translation_offset_check[(offsetof(hkQsTransform, m_vTranslation) == 0) ? 1 : -1];
+typedef char hkQsTransform_rotation_offset_check[(offsetof(hkQsTransform, m_rotation) == 16) ? 1 : -1];
+typedef char hkQsTransform_scale_offset_check[(offsetof(hkQsTransform, m_vScale) == 32) ? 1 : -1];

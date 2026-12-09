@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // bsshader/imagespaceeffectbloom_decls.h: declares ImageSpaceShaderParam, RenderStateMap, ImageSpaceManager
 #ifndef FNV_IMAGESPACEEFFECTBLOOM_DECLS_H
 #define FNV_IMAGESPACEEFFECTBLOOM_DECLS_H
@@ -108,6 +103,10 @@ class BloomImageSpaceEffect : public ImageSpaceEffect
 extern float DAT_012023f4;
 extern float DAT_012023f8;
 
-typedef char BloomShaderParamSizeCheck[sizeof(ImageSpaceShaderParam) == 0x88 ? 1 : FNV_LAYOUT_FAIL];
-typedef char BloomEffectSizeCheck[sizeof(ImageSpaceEffect) == 0x58 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 106
+typedef char BloomShaderParamSizeCheck[sizeof(ImageSpaceShaderParam) == 0x88 ? 1 : -1];
+typedef char BloomEffectSizeCheck[sizeof(ImageSpaceEffect) == 0x58 ? 1 : -1];
+#endif
+#line 108
 #endif

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // bsaudio/bsaudiodefines_decls.h: declares SoundMessageRecord
 #ifndef FNV_BSAUDIODEFINES_DECLS_H
 #define FNV_BSAUDIODEFINES_DECLS_H
@@ -13,7 +8,7 @@
 
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 

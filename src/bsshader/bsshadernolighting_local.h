@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Local unit header for bsshader/bsshadernolighting.cpp.
 #ifndef FNV_BSSHADERNOLIGHTING_LOCAL_H
 #define FNV_BSSHADERNOLIGHTING_LOCAL_H
@@ -21,7 +16,7 @@ template <> inline NiPointer<NiD3DPass>::~NiPointer();
 
 #define FNV_NOLIGHTING_ASSERT_JOIN_(a, b) a##b
 #define FNV_NOLIGHTING_ASSERT_JOIN(a, b) FNV_NOLIGHTING_ASSERT_JOIN_(a, b)
-#define FNV_NOLIGHTING_ASSERT(condition) typedef char FNV_NOLIGHTING_ASSERT_JOIN(nolighting_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_NOLIGHTING_ASSERT(condition) typedef char FNV_NOLIGHTING_ASSERT_JOIN(nolighting_assert_, __LINE__)[(condition) ? 1 : -1]
 
 #include "../../include/BSShader.h"
 #include "../../include/BSShaderNoLightingProperty.h"
@@ -101,7 +96,11 @@ class NiD3DVertexDeclaration : public NiD3DShaderDeclaration
     // void __cdecl NiD3DVertexDeclaration::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 99
 FNV_NOLIGHTING_ASSERT(sizeof(NiD3DVertexDeclaration) == 52);
+#endif
+#line 100
 FNV_NOLIGHTING_ASSERT(offsetof(NiD3DVertexDeclaration, m_pkVertexElements) == 44);
 FNV_NOLIGHTING_ASSERT(offsetof(NiD3DVertexDeclaration, m_pkD3DVertexDeclaration) == 48);
 #endif
@@ -182,7 +181,11 @@ class BSShaderNoLighting : public BSShader
     // BSShaderNoLighting& __cdecl BSShaderNoLighting::*(const BSShaderNoLighting&)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 180
 FNV_NOLIGHTING_ASSERT(sizeof(BSShaderNoLighting) == 436);
+#endif
+#line 181
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, spRenderPass) == 108);
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_spTreeVertexShader) == 228);
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_spPixelShaderVariants) == 340);

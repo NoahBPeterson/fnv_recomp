@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include <stddef.h>
 #include "ActorPackageContext.h"
@@ -1136,10 +1131,14 @@ class BaseProcess
     void SetLipSyncEnabled(bool abVal);
 };
 
-typedef char BaseProcess_size_check[(sizeof(BaseProcess) == 0x30) ? 1 : FNV_LAYOUT_FAIL];
-typedef char BaseProcess_process_data_offset_check[(offsetof(BaseProcess, m_kProcessData) == 0x04) ? 1 : FNV_LAYOUT_FAIL];
-typedef char BaseProcess_value2_offset_check[(offsetof(BaseProcess, m_fValue2) == 0x1C) ? 1 : FNV_LAYOUT_FAIL];
-typedef char BaseProcess_value1_offset_check[(offsetof(BaseProcess, m_fValue1) == 0x20) ? 1 : FNV_LAYOUT_FAIL];
-typedef char BaseProcess_state_flags_offset_check[(offsetof(BaseProcess, m_uiStateFlags) == 0x24) ? 1 : FNV_LAYOUT_FAIL];
-typedef char BaseProcess_process_type_offset_check[(offsetof(BaseProcess, m_eProcessType) == 0x28) ? 1 : FNV_LAYOUT_FAIL];
-typedef char BaseProcess_cached_values_offset_check[(offsetof(BaseProcess, m_pCachedValues) == 0x2C) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 1134
+typedef char BaseProcess_size_check[(sizeof(BaseProcess) == 0x30) ? 1 : -1];
+#endif
+#line 1135
+typedef char BaseProcess_process_data_offset_check[(offsetof(BaseProcess, m_kProcessData) == 0x04) ? 1 : -1];
+typedef char BaseProcess_value2_offset_check[(offsetof(BaseProcess, m_fValue2) == 0x1C) ? 1 : -1];
+typedef char BaseProcess_value1_offset_check[(offsetof(BaseProcess, m_fValue1) == 0x20) ? 1 : -1];
+typedef char BaseProcess_state_flags_offset_check[(offsetof(BaseProcess, m_uiStateFlags) == 0x24) ? 1 : -1];
+typedef char BaseProcess_process_type_offset_check[(offsetof(BaseProcess, m_eProcessType) == 0x28) ? 1 : -1];
+typedef char BaseProcess_cached_values_offset_check[(offsetof(BaseProcess, m_pCachedValues) == 0x2C) ? 1 : -1];

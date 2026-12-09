@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout/ai/mobileobject.cpp: MobileObject, Actor, TESObjectREFR, VTableHelper and more (95 functions)
 
 #include "../../../include/ActorCause.h"
@@ -14,7 +9,7 @@
 #include <stddef.h>
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 
 #include "../../../include/NiPoint3.h"
 #include "../../../include/TESSaveLoadGame.h"
@@ -307,7 +302,7 @@ struct WorldRayCastInput
     unsigned int m_uiFilterInfo;
     char _pad_28[8];
 };
-typedef char _sizecheck_hkpWorldRayCastInput[sizeof(WorldRayCastInput) == 48 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_hkpWorldRayCastInput[sizeof(WorldRayCastInput) == 48 ? 1 : -1];
 struct RayCastHitResult
 {
     struct blob1 DidHit();
@@ -317,7 +312,7 @@ struct RayCastHitResult
     int m_iExtraInfo;
     char m_auiShapeKeys[8];
 };
-typedef char _sizecheck_hkpShapeRayCastCollectorOutput[sizeof(RayCastHitResult) == 32 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_hkpShapeRayCastCollectorOutput[sizeof(RayCastHitResult) == 32 ? 1 : -1];
 struct ShapeRayCastOutput : public RayCastHitResult
 {
     void changeLevel(int);
@@ -328,7 +323,7 @@ struct ShapeRayCastOutput : public RayCastHitResult
     int m_uiShapeKeyIndex;
     char _pad_44[12];
 };
-typedef char _sizecheck_hkpShapeRayCastOutput[sizeof(ShapeRayCastOutput) == 80 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_hkpShapeRayCastOutput[sizeof(ShapeRayCastOutput) == 80 ? 1 : -1];
 struct WorldRayCastOutput : public ShapeRayCastOutput
 {
     struct blob1 DidHit();
@@ -336,7 +331,11 @@ struct WorldRayCastOutput : public ShapeRayCastOutput
     void* m_pRootCollidable;
     char _pad_54[12];
 };
-typedef char _sizecheck_hkpWorldRayCastOutput[sizeof(WorldRayCastOutput) == 96 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 334
+typedef char _sizecheck_hkpWorldRayCastOutput[sizeof(WorldRayCastOutput) == 96 ? 1 : -1];
+#endif
+#line 335
 struct BhkPickData : public WorldRayCastInput, public WorldRayCastOutput
 {
     hkpRigidBody* GethkRigidBody();
@@ -371,7 +370,11 @@ struct BhkPickData : public WorldRayCastInput, public WorldRayCastOutput
     bool m_bPickFailed;
     char _pad_ad[3];
 };
-typedef char _sizecheck_bhkPickData[sizeof(BhkPickData) == 176 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 369
+typedef char _sizecheck_bhkPickData[sizeof(BhkPickData) == 176 ? 1 : -1];
+#endif
+#line 370
 struct FUN_004a3eb0_shell : public BhkPickData
 {
     void bhkPickData_SetTo(void*);
@@ -960,8 +963,12 @@ struct blob12
 {
     char b[12];
 };
-typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 958
+typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
+#line 960
 struct FUN_00932d60_shell : public MobileObject
 {
     void MobileObject_FinishLoadGame(BGSLoadFormBuffer*);
@@ -3760,8 +3767,12 @@ struct blob12
 {
     char b[12];
 };
-typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 3758
+typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
+#line 3760
 struct FUN_00932a00_shell : public MobileObject
 {
     void MobileObject_LoadGame(BGSLoadFormBuffer*);
@@ -4166,8 +4177,12 @@ struct blob12
 {
     char b[12];
 };
-typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 4164
+typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
+#line 4166
 struct FUN_00932b70_shell : public MobileObject
 {
     void MobileObject_InitLoadGame(BGSLoadFormBuffer*);
@@ -4758,7 +4773,11 @@ struct TESTopicInfoData;
 struct TESFile;
 struct TESQuest;
 struct TopicInfoData;
-typedef char _sizecheck_TESTopicInfo[sizeof(TESTopicInfo) == 80 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 4756
+typedef char _sizecheck_TESTopicInfo[sizeof(TESTopicInfo) == 80 ? 1 : -1];
+#endif
+#line 4757
 struct FUN_00934250_shell : public MobileObject
 {
     void MobileObject_StopCurrentDialogue();
@@ -5137,7 +5156,7 @@ struct blob64
 {
     char b[64];
 };
-typedef char _sizecheck_NiMatrix3[sizeof(NiMatrix3) == 36 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMatrix3[sizeof(NiMatrix3) == 36 ? 1 : -1];
 struct FUN_0092f260_shell : public MobileObject
 {
     bhkCharacterController* MobileObject_Move(float, NiPoint3*, unsigned int);
@@ -9321,9 +9340,17 @@ BSSoundHandle Owner277::PlaySoundAtOwner(int aiID, bool abFlag, unsigned int aui
 }
 
 namespace fnv_009320e0 {
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 9319
 FNV_STATIC_ASSERT(sizeof(HighProcess) == 0x46c);
+#endif
+#line 9320
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 9321
 FNV_STATIC_ASSERT(sizeof(MiddleHighProcess) == 0x25c);
+#endif
+#line 9322
 
 class FUN_0092c950 : public BaseProcess
 {
@@ -9368,7 +9395,11 @@ class FUN_0092c950 : public BaseProcess
     int unk_mlp_036;
     int unk_mlp_037;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 9366
 FNV_STATIC_ASSERT(sizeof(FUN_0092c950) == 0xc8);
+#endif
+#line 9367
 
 // The shared class omits its out-of-line constructor; this extension supplies only that declaration.
 class MobileObjectLowProcess : public LowProcess

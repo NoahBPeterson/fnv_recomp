@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // bsshader/bsshaderaccumulator_types.h: the unit's generated layout support (the classes are the shared include/ ones)
 #ifndef FNV_BSSHADERACCUMULATOR_PRIVATE_TYPES_H
 #define FNV_BSSHADERACCUMULATOR_PRIVATE_TYPES_H
@@ -13,7 +8,7 @@
 
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
@@ -113,7 +108,11 @@ public:
     long RecursionCount;
     void* OwningThread;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 111
 FNV_STATIC_ASSERT(sizeof(AccumulatorCriticalSection) == 0x1C);
+#endif
+#line 112
 enum BSShaderAccumulator__etAccumulationMode
 {
     BSShaderAccumulator__etAccumulationMode_BSSA_ACCUMNORMAL = 0,

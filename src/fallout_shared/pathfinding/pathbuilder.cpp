@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/NavMeshInfo.h"
 // fallout_shared/pathfinding/pathbuilder.cpp: PathBuilder, PathBuilderCore, CheckLineOfSightFilterWater and shared pathing arrays (60 functions)
 
@@ -10,7 +5,7 @@
 #include "../../../include/SettingT.h"
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #include "../../../include/BSStringT.h"
 #include "../../../include/BSSimpleList.h"
 #include "../../../include/BSSimpleArray.h"
@@ -326,8 +321,12 @@ struct blob12
 {
     char b[12];
 };
-typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 324
+typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
+#line 326
 struct Item48
 {
     char data[0x30];
@@ -458,7 +457,11 @@ struct blob12
     char b[12];
 };
 
-typedef char _sizecheck_NavMeshSearchNode[sizeof(NavMeshTriangleReference) == 20 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 456
+typedef char _sizecheck_NavMeshSearchNode[sizeof(NavMeshTriangleReference) == 20 ? 1 : -1];
+#endif
+#line 457
 struct FUN_006cc5e0_shell : public PathBuilder
 {
     int PathBuilder_AddNodesFromNavMesh(PathingLocation*, PathingLocation*, unsigned int, unsigned int);

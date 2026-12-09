@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/SettingT.h"
 #include "../../../include/CombatTargetTimestamp.h"
 #include "../../../include/BSStringT.h"
@@ -2082,7 +2077,11 @@ int __fastcall Actor_GetCurrentTarget(Actor* apActor)
 struct ActorPackageData;
 struct TESPackageData;
 
-typedef char _sizecheck_ActorPackage[sizeof(::ActorPackageContext) == 24 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2080
+typedef char _sizecheck_ActorPackage[sizeof(::ActorPackageContext) == 24 ? 1 : -1];
+#endif
+#line 2081
 struct FUN_00881650_shell : public Actor
 {
     TESObjectREFR* Actor_GetCurrentPackageTarget();
@@ -4495,7 +4494,11 @@ struct BipedAnim
     float m_fFadeAlpha;
     TESObjectREFR* m_pActor;
 };
-typedef char _sizecheck_BipedAnim[sizeof(BipedAnim) == 692 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 4493
+typedef char _sizecheck_BipedAnim[sizeof(BipedAnim) == 692 ? 1 : -1];
+#endif
+#line 4494
 struct FUN_0088e0f0_shell : public BipedAnim
 {
     ::TESForm* BipedAnim_GetParent(int);
@@ -5481,7 +5484,7 @@ struct NiMemObjectApi
 {
     char _pad_0[1];
 };
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObjectApi) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObjectApi) == 1 ? 1 : -1];
 struct FUN_008a5530_shell : public Actor
 {
     void Actor_ResetFaceData();
@@ -7576,7 +7579,11 @@ struct blob4
     char b[4];
 };
 
-typedef char _sizecheck_BGSLoadFormBuffer[sizeof(::BGSLoadFormBuffer) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 7574
+typedef char _sizecheck_BGSLoadFormBuffer[sizeof(::BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
+#line 7575
 
 
 } // namespace fnv_008a8150
@@ -8777,7 +8784,7 @@ struct NiMemObjectApi
 {
     char _pad_0[1];
 };
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObjectApi) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObjectApi) == 1 ? 1 : -1];
 struct FUN_008b3880_shell : public Actor
 {
     void PathToLocation(::PathingRequest*, void*, ::TESForm*, float, PathingAvoidNodeArray*);
@@ -8899,7 +8906,7 @@ void ::Actor::ClearLookAtTarget()
 struct SwizzledMatrix;
 struct NiStream;
 
-typedef char _sizecheck_NiTransform[sizeof(::NiTransform) == 52 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiTransform[sizeof(::NiTransform) == 52 ? 1 : -1];
 struct Matrix4x4
 {
     void Set(void*);
@@ -8913,7 +8920,7 @@ struct Matrix4x4
     Matrix4x4* Mul(Matrix4x4*);
     char m_cMatrixData[64];
 };
-typedef char _sizecheck_BSNiMatrix[sizeof(Matrix4x4) == 64 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_BSNiMatrix[sizeof(Matrix4x4) == 64 ? 1 : -1];
 
 
 
@@ -9207,7 +9214,11 @@ struct FactionReaction
     char m_ucRank;
     char _pad_5[3];
 };
-typedef char _sizecheck_FACTION_RANK[sizeof(FactionReaction) == 8 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 9205
+typedef char _sizecheck_FACTION_RANK[sizeof(FactionReaction) == 8 ? 1 : -1];
+#endif
+#line 9206
 struct FUN_008b8ca0_shell : public Actor
 {
     unsigned int Actor_IntegrateFactionLists(::TESFaction**, unsigned int, void*, void*);
@@ -12145,7 +12156,11 @@ struct Crime
     char m_kCrimeStamp[4];
     void* m_pEnemyFactions;
 };
-typedef char _sizecheck_Crime[sizeof(Crime) == 60 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 12143
+typedef char _sizecheck_Crime[sizeof(Crime) == 60 ? 1 : -1];
+#endif
+#line 12144
 struct FUN_008bcb40_shell : public Actor
 {
     void Actor_RemoveEnemyFlagFromAllFactions();
@@ -16777,7 +16792,11 @@ float CVShell::Actor_GetActorValueF(int aiWhich)
 }  // namespace fnv_008805f0
 
 namespace fnv_00880700 {
-typedef char _sizecheck_TESDescription[sizeof(::TESDescription) == 8 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 16775
+typedef char _sizecheck_TESDescription[sizeof(::TESDescription) == 8 ? 1 : -1];
+#endif
+#line 16776
 struct FUN_00880700_shell : public Actor
 {
     void Actor_SetActorValue(int, float);
@@ -25798,14 +25817,18 @@ struct blob4
     char b[4];
 };
 
-typedef char _sizecheck_BGSLoadFormBuffer[sizeof(::BGSLoadFormBuffer) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 25796
+typedef char _sizecheck_BGSLoadFormBuffer[sizeof(::BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
+#line 25797
 // Local call surface of NiMemObjectApi for the function below (differs from the shared declaration).
 // Local call surface of NiMemObject for the functions below (differs from the shared declaration).
 struct NiMemObjectApi
 {
     char _pad_0[1];
 };
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObjectApi) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObjectApi) == 1 ? 1 : -1];
 struct FUN_008abfe0_shell : public Actor
 {
     void Actor_FinishLoadGame(::BGSLoadFormBuffer*);
@@ -139496,10 +139519,14 @@ struct ActorLayout
     MagicTarget target;
     ValueOwnerView values;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 139494
 enum
 {
     ValueOwnerOffsetCheck = 1 / (offsetof(ActorLayout, values) == 0xa4)
 };
+#endif
+#line 139498
 struct ProcessView
 {
     virtual void v0();

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/tesleveledlist.cpp: TESLeveledList, TESFile, NiRefObject, TmpEndian and more (46 functions)
 
 #define FNV64_INCLUDE_BSMULTIBOUND_CAPSULE
@@ -569,7 +564,11 @@ unsigned int DialogueRandom()
     return MersenneTwister::GetRandomGenerator()->GetRandomUInt();
 }
 
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 567
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 568
 
 // Returns the value of the TESGlobalValueReader at offset 0x10 if present, otherwise the byte at offset 0x0c.
 // @fnv 0x00487790
@@ -582,7 +581,11 @@ unsigned char TESLeveledList::GetChanceNone()
     return cChanceNone;
 }
 
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 580
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 581
 
 // @fnv 0x00487840
 bool TESLeveledList::UsesAllEntries()
@@ -593,7 +596,11 @@ bool TESLeveledList::UsesAllEntries()
         return false;
 }
 
-typedef char _sizecheck_LEVELED_OBJECT[sizeof(LeveledObject) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 591
+typedef char _sizecheck_LEVELED_OBJECT[sizeof(LeveledObject) == 12 ? 1 : -1];
+#endif
+#line 592
 struct FUN_00487ba0_shell : public LeveledObject
 {
     void InitLeveledObject();
@@ -640,7 +647,11 @@ void TESLeveledList::CalculateCurrentFormListForRef(TESObjectREFR* apRef, TESCon
 
 namespace fnv_0050ad90 {
 
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 638
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 639
 struct LeveledListLevelDifference
 {
     static int __thiscall Creature(TESLeveledList* list);
@@ -661,7 +672,11 @@ int __thiscall LeveledListLevelDifference::Creature(TESLeveledList* list)
 
 namespace fnv_0050b370 {
 
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 659
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 660
 struct LeveledListLevelDifference
 {
     static int __thiscall Character(TESLeveledList* list);
@@ -681,7 +696,7 @@ int __thiscall LeveledListLevelDifference::Character(TESLeveledList* list)
 }  // namespace fnv_0050b370
 
 #include "../../include/NiMemObject.h"
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
 struct FUN_00526ac0_shell : public TESGlobal
 {
     float BSMultiBoundCapsule_QMultiBoundRadius();

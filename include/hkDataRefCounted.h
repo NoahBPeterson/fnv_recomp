@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 // Havok 7.1 hkDataRefCounted: RTTI .?AVhkDataRefCounted@@, vftable 0x010d62f4 (1 slot, the destructor 0x00dbbe50).
 // 12 bytes: the class allocator records the allocation size at +4 and the reference count is at +8 (hkDataClassNative,
@@ -34,4 +29,8 @@ public:
     mutable int m_count;               // +0x08
 };
 
-typedef char hkDataRefCounted_size_check[(sizeof(hkDataRefCounted) == 12) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 32
+typedef char hkDataRefCounted_size_check[(sizeof(hkDataRefCounted) == 12) ? 1 : -1];
+#endif
+#line 33

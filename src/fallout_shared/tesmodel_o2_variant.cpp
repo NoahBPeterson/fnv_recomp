@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 // src/fallout_shared/tesmodel_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout_shared/tesmodel.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
@@ -11,7 +6,11 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 #include "../../include/FileEntryList.h"
 
-typedef char _sizecheck_TESTextureList[sizeof(FileEntryList) == 8 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 9
+typedef char _sizecheck_TESTextureList[sizeof(FileEntryList) == 8 ? 1 : -1];
+#endif
+#line 10
 struct FUN_008c1be0_shell
 {
     void bhkTTNode_TESObjectREFR_GetFlags(int param_1);
@@ -90,7 +89,11 @@ struct PrimaryBase
     int unk2C;
 };
 
-typedef char _sizecheck_PrimaryBase[sizeof(PrimaryBase) == 0x30 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 88
+typedef char _sizecheck_PrimaryBase[sizeof(PrimaryBase) == 0x30 ? 1 : -1];
+#endif
+#line 89
 
 struct SecondaryBase
 {

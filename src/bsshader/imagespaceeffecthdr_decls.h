@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // bsshader/imagespaceeffecthdr_decls.h: declares MemoryManager, ImageSpaceShaderParam, ImageSpaceManager
 #ifndef IMAGESPACEEFFECTHDR_DECLS_H
 #define IMAGESPACEEFFECTHDR_DECLS_H
@@ -87,6 +82,10 @@ extern bool DAT_011f9420;
 extern const float DAT_011add48[];
 extern const float DAT_011add88[];
 extern const float DAT_011ade88[];
-typedef char shader_param_size[(sizeof(ImageSpaceShaderParam) == 0x88) ? 1 : FNV_LAYOUT_FAIL];
-typedef char hdr_aniso_offset[(offsetof(HDRImageSpaceEffect, m_bUseLowResolutionPath) == 0x68) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 85
+typedef char shader_param_size[(sizeof(ImageSpaceShaderParam) == 0x88) ? 1 : -1];
+#endif
+#line 86
+typedef char hdr_aniso_offset[(offsetof(HDRImageSpaceEffect, m_bUseLowResolutionPath) == 0x68) ? 1 : -1];
 #endif

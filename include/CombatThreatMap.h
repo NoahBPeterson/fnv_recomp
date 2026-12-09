@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include <stddef.h>
 #include "NiTMap.h"
@@ -55,10 +50,14 @@ public:
     void SaveGame(BGSSaveFormBuffer* apSaveGameBuffer);
 };
 
-typedef char CombatThreatMap_size_check[(sizeof(CombatThreatMap) == 60) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CombatThreatMap_lock_offset_check[(offsetof(CombatThreatMap, Lock) == 0x10) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CombatThreatMap_stamp_offset_check[(offsetof(CombatThreatMap, stamp) == 0x20) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CombatThreatMap_pair1_offset_check[(offsetof(CombatThreatMap, pair1) == 0x24) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CombatThreatMap_pair2_offset_check[(offsetof(CombatThreatMap, pair2) == 0x2c) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CombatThreatMap_mode_offset_check[(offsetof(CombatThreatMap, mode) == 0x34) ? 1 : FNV_LAYOUT_FAIL];
-typedef char CombatThreatMap_object_offset_check[(offsetof(CombatThreatMap, object) == 0x38) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 53
+typedef char CombatThreatMap_size_check[(sizeof(CombatThreatMap) == 60) ? 1 : -1];
+#endif
+#line 54
+typedef char CombatThreatMap_lock_offset_check[(offsetof(CombatThreatMap, Lock) == 0x10) ? 1 : -1];
+typedef char CombatThreatMap_stamp_offset_check[(offsetof(CombatThreatMap, stamp) == 0x20) ? 1 : -1];
+typedef char CombatThreatMap_pair1_offset_check[(offsetof(CombatThreatMap, pair1) == 0x24) ? 1 : -1];
+typedef char CombatThreatMap_pair2_offset_check[(offsetof(CombatThreatMap, pair2) == 0x2c) ? 1 : -1];
+typedef char CombatThreatMap_mode_offset_check[(offsetof(CombatThreatMap, mode) == 0x34) ? 1 : -1];
+typedef char CombatThreatMap_object_offset_check[(offsetof(CombatThreatMap, object) == 0x38) ? 1 : -1];

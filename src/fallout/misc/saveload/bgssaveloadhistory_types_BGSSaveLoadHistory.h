@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Names of nested/template specializations use the canonical generator identifier mapping.
 #ifndef FNV_BGSSAVELOADHISTORY_H
 #define FNV_BGSSAVELOADHISTORY_H
@@ -36,6 +31,10 @@ class SaveLoadChangeHistory
     // void* __cdecl SaveLoadChangeHistory::*(unsigned int)
 };
 #pragma pack(pop)
-typedef char SaveLoadChangeHistorySizeCheck[sizeof(SaveLoadChangeHistory) == 16 ? 1 : FNV_LAYOUT_FAIL];
-typedef char SaveLoadChangeHistoryNotesOffsetCheck[offsetof(SaveLoadChangeHistory, Notes) == 0 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 34
+typedef char SaveLoadChangeHistorySizeCheck[sizeof(SaveLoadChangeHistory) == 16 ? 1 : -1];
+#endif
+#line 35
+typedef char SaveLoadChangeHistoryNotesOffsetCheck[offsetof(SaveLoadChangeHistory, Notes) == 0 ? 1 : -1];
 #endif

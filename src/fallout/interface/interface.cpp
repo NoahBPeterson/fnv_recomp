@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/Stack.h"
 #include "../../../include/SettingT.h"
 #include "../../../include/BSStringT.h"
@@ -3175,7 +3170,11 @@ class hkVector4;
 namespace fnv_00706860 {
 struct SaveLoadFile;
 
-typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 3173
+typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+#endif
+#line 3174
 
 InterfaceManager* InterfaceManager_GetSingleton();
 

@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/BSSimpleArray.h"
 // fallout/interface/menumanager.cpp: MenuSystem, TutorialMenu, QuantityMenu, StatsMenu and more (50 functions)
 
@@ -1026,11 +1021,15 @@ struct blob48
 {
     char b[48];
 };
-typedef char _sizecheck_CombatManager[sizeof(CombatManager) == 60 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 1024
+typedef char _sizecheck_CombatManager[sizeof(CombatManager) == 60 ? 1 : -1];
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
+typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
+typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
+#line 1029
 struct FUN_008d0300_shell : public CombatManager
 {
     bool Actor_CheckAttackDisarm(Actor*, Actor*);

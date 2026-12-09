@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 // src/havok/physics/dynamics/phantom/hkpaabbphantom.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/projects/fallout/code/havok/source/physics/dynamics/phantom/hkpaabbphantom.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -322,7 +317,11 @@ class PhantomClone : public hkpAabbPhantom
     hkpWorldObject* Clone() const throw();
 };
 
-typedef char fnv_check_cf2d50[(sizeof(PhantomClone) == 0xe0) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 320
+typedef char fnv_check_cf2d50[(sizeof(PhantomClone) == 0xe0) ? 1 : -1];
+#endif
+#line 321
 
 // @fnv 0x00cf2d50
 // pdb: hkpAabbPhantom::clone | hkpAabbPhantom.obj | retail, vtable slot, high

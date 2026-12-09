@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiPoint3.h"
@@ -123,7 +118,7 @@ namespace fnv_00c1f990 {
 struct NiObjectGroup;
 struct NiThread;
 using ::NiMemObject;
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
 
 struct NiPSysMeshEmitter : NiPSysEmitter
 {

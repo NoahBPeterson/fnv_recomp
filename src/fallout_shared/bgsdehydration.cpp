@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/SettingT.h"
 // fallout_shared/bgsdehydration.cpp: BGSDehydrationStage, BGSHungerStage, WaitableObject, TESForm and more (45 functions)
 
@@ -468,9 +463,13 @@ struct blob48
 {
     char b[48];
 };
-typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
-typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 466
+typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
+typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
+typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
+#line 469
 struct FUN_00401190_shell : public TESForm
 {
     bool TESForm_GetQuestObject();
@@ -635,7 +634,11 @@ struct blob12
 {
     char b[12];
 };
-typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 633
+typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
+#line 634
 // The shared cell has no declaration for this display-name helper.
 // Extend it locally without duplicating its fields or virtual functions.
 struct CellDisplayNameAccess : public TESObjectCELL
@@ -709,7 +712,11 @@ class TESQuest;
 class TESTopicInfo;
 class TopicInfoArray;
 namespace fnv_00618660 {
-typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 707
+typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
+#line 708
 struct FUN_00618660_shell : public TESForm
 {
     char* TESTopic_GetFormEditorID();

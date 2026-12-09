@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // MSVC9 SP1 layout check: PASS
 // CodeView tag codeview-tag-layout:sha256:36e0a9263f6adaa82628844d2452e2877a9895682d5dc437b88709308025b9f0; PC corrections inherited from generate_headers.py.
 // Names of nested/template specializations use the canonical generator identifier mapping.
@@ -28,7 +23,7 @@
 #include <stddef.h>
 #define WATER_JOIN_IMPL(a, b) a##b
 #define WATER_JOIN(a, b) WATER_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char WATER_JOIN(water_layout_check_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char WATER_JOIN(water_layout_check_, __LINE__)[(condition) ? 1 : -1]
 
 template <class T> inline NiPointer<T>::NiPointer() : m_pObject(0) {}
 template <class T> inline NiPointer<T>::~NiPointer()
@@ -109,7 +104,11 @@ class WaterShader : public BSShader
     // void __cdecl WaterShader::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 107
 FNV_STATIC_ASSERT(sizeof(WaterShader) == 592);
+#endif
+#line 108
 FNV_STATIC_ASSERT(offsetof(WaterShader, spRenderPass) == 108);
 FNV_STATIC_ASSERT(offsetof(WaterShader, m_spVertexShader1) == 404);
 FNV_STATIC_ASSERT(offsetof(WaterShader, m_spVertexShader2) == 408);

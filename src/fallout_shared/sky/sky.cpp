@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/SettingT.h"
 // fallout_shared/sky/sky.cpp: Sky, TESObjectCELL and supporting APIs (61 functions)
 
@@ -305,7 +300,7 @@ int WeatherAccessMethods::TESWeather_GetColor(int aiRow, int aiColumn)
     return uiColorData[aiRow][aiColumn];
 }
 
-typedef char _sizecheck_NiPoint2[sizeof(NiPoint2) == 8 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiPoint2[sizeof(NiPoint2) == 8 ? 1 : -1];
 
 float __cdecl BSShaderManager_GetTimer(bool);
 float __cdecl NiCosQ(float);
@@ -1062,7 +1057,11 @@ struct SkySound
     unsigned int auiFormId;
     unsigned int uiData;
 };
-typedef char _sizecheck_SkySound[sizeof(SkySound) == 28 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 1060
+typedef char _sizecheck_SkySound[sizeof(SkySound) == 28 ? 1 : -1];
+#endif
+#line 1061
 
 struct SkySoundObj
 {

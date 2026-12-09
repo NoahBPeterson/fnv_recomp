@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/BSStringT.h"
 // fallout_shared/tesfile.cpp: TESFile and related operations (87 functions)
 
@@ -605,7 +600,11 @@ struct blob8
     char b[8];
 };
 
-typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 603
+typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
+#line 604
 
 extern unsigned int DAT_01187014;
 struct FormEnumEntry
@@ -1112,7 +1111,7 @@ struct _ULARGE_INTEGER
     unsigned long HighPart;
     unsigned long LowPart;
 };
-typedef char _sizecheck__ULARGE_INTEGER[sizeof(_ULARGE_INTEGER) == 8 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck__ULARGE_INTEGER[sizeof(_ULARGE_INTEGER) == 8 ? 1 : -1];
 
 extern "C" void* __cdecl _alloca(unsigned int);
 template <int N> struct EndianSizeTag

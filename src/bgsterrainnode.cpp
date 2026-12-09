@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../include/BGSDistantTreeBlock.h"
 
 // fallout_shared/distant terrain system/bgsterrainnode.cpp
@@ -30,7 +25,7 @@
 
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 
 #include "../include/MEM_CONTEXT.h"
 #include "../include/BGSTerrainManager.h"
@@ -64,7 +59,11 @@ int Warning(const char* aFormat, ...);
 
 extern "C" void* memset(void* pDestination, int cValue, unsigned int uSize);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 62
 FNV_STATIC_ASSERT(sizeof(BGSTerrainNode) == 96);
+#endif
+#line 63
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, pManager) == 0);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, iLevel) == 4);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_sX) == 8);

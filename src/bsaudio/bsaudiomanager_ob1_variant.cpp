@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/NiTMapItem.h"
 #include "../../include/Setting.h"
 #include "../../include/NiPointer.h"
@@ -345,7 +340,11 @@ struct AudioMessageStack
     SoundMessageRecord* pTop;
     unsigned int iTimeLastAllocated; // src: XBOX_RETAIL_PDB +0xc (old: m_uiStackLimit)
 };
-typedef char _sizecheck_AudioMessageStack[sizeof(AudioMessageStack) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 343
+typedef char _sizecheck_AudioMessageStack[sizeof(AudioMessageStack) == 16 ? 1 : -1];
+#endif
+#line 344
 struct FUN_00ae7510_shell : public AudioMessageStack
 {
     void FUN_00ae7510();
@@ -3216,7 +3215,11 @@ struct SoundMessageRecord
         return NiPoint3(floats[0], floats[1], floats[2]);
     }
 };
-typedef char AudioMessageSize_adf080[sizeof(SoundMessageRecord) == 0x20 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 3214
+typedef char AudioMessageSize_adf080[sizeof(SoundMessageRecord) == 0x20 ? 1 : -1];
+#endif
+#line 3215
 
 struct AudioMessageNode_adf080
 {

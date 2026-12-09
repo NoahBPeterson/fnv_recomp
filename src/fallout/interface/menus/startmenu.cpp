@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Distinct original implementations share reconstructed identifiers.
 // Keep each matched body under its own address-qualified name.
 #define Destroy Destroy_fnv_007cb510
@@ -16,7 +11,7 @@
 #include "../../../../include/SETTING_VALUE.h"
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #include "../../../../include/BSStringT.h"
 
 #include "../../../../include/AutoMemContext.h"
@@ -146,12 +141,20 @@ class GlobalObject_00709f00
 #pragma pack(pop)
 
 FNV_STATIC_ASSERT(offsetof(StartMenu, m_pTiles) == 0x28);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 144
 FNV_STATIC_ASSERT(sizeof(ListBox<int>) == 0x30);
+#endif
+#line 145
 FNV_STATIC_ASSERT(offsetof(ListBox<int>, m_pListTile) == 0xC);
 FNV_STATIC_ASSERT(offsetof(ListBox<int>, usFlags) == 0x2C);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 147
 FNV_STATIC_ASSERT(sizeof(StartMenu::Option) == 0x10);
 FNV_STATIC_ASSERT(sizeof(StartMenu::UserOption) == 0x30);
 FNV_STATIC_ASSERT(sizeof(StartMenu::OptionListBox) == 0x30);
+#endif
+#line 150
 FNV_STATIC_ASSERT(offsetof(StartMenu, m_kFirstOptionListBox) == 0x84);
 FNV_STATIC_ASSERT(offsetof(StartMenu, m_kDownloadOptions) == 0x114);
 FNV_STATIC_ASSERT(offsetof(StartMenu, m_kOptionIndexList) == 0x144);
@@ -1518,7 +1521,7 @@ struct blob4
     char b[4];
 };
 using ::NiMemObject;
-typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
 struct FUN_007d51a0_shell : public StartMenu
 {
     bool StartMenu_SetSaveGameScreenshot(BGSSaveLoadFileEntry*);

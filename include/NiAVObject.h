@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include <stddef.h>
 #include "NiObjectNET.h"
@@ -222,11 +217,15 @@ class NiAVObject : public NiObjectNET
     NiTransform m_kWorld;
 };
 
-typedef char NiAVObject_size_check[(sizeof(NiAVObject) == 156) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_parent_offset_check[(offsetof(NiAVObject, m_pkParent) == 0x18) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_collision_offset_check[(offsetof(NiAVObject, m_spCollisionObject) == 0x1c) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_bound_offset_check[(offsetof(NiAVObject, m_kWorldBound) == 0x20) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_properties_offset_check[(offsetof(NiAVObject, m_kPropertyList) == 0x24) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_flags_offset_check[(offsetof(NiAVObject, m_uFlags) == 0x30) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_local_offset_check[(offsetof(NiAVObject, m_kLocal) == 0x34) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiAVObject_world_offset_check[(offsetof(NiAVObject, m_kWorld) == 0x68) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 220
+typedef char NiAVObject_size_check[(sizeof(NiAVObject) == 156) ? 1 : -1];
+#endif
+#line 221
+typedef char NiAVObject_parent_offset_check[(offsetof(NiAVObject, m_pkParent) == 0x18) ? 1 : -1];
+typedef char NiAVObject_collision_offset_check[(offsetof(NiAVObject, m_spCollisionObject) == 0x1c) ? 1 : -1];
+typedef char NiAVObject_bound_offset_check[(offsetof(NiAVObject, m_kWorldBound) == 0x20) ? 1 : -1];
+typedef char NiAVObject_properties_offset_check[(offsetof(NiAVObject, m_kPropertyList) == 0x24) ? 1 : -1];
+typedef char NiAVObject_flags_offset_check[(offsetof(NiAVObject, m_uFlags) == 0x30) ? 1 : -1];
+typedef char NiAVObject_local_offset_check[(offsetof(NiAVObject, m_kLocal) == 0x34) ? 1 : -1];
+typedef char NiAVObject_world_offset_check[(offsetof(NiAVObject, m_kWorld) == 0x68) ? 1 : -1];

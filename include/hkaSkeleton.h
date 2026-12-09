@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include "hkReferencedObject.h"
 #include "hkStringPtr.h"
@@ -51,4 +46,8 @@ public:
     hkArray<LocalFrameOnBone> m_localFrames;    // +0x3c // src: XBOX_RETAIL_PDB +0x3c (old: m_kLocalFrames)
 };
 
-typedef char hkaSkeleton_size_check[(sizeof(hkaSkeleton) == 0x48) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 49
+typedef char hkaSkeleton_size_check[(sizeof(hkaSkeleton) == 0x48) ? 1 : -1];
+#endif
+#line 50

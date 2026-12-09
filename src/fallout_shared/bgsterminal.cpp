@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/bgsterminal.cpp: BGSTerminal, TermHack, PlayerCharacter, TerminalCleanup and more (31 functions)
 
 #include "../../include/BSStringT.h"
@@ -58,8 +53,12 @@ class TerminalMenuItem
     void TERMINAL_MENU_ITEM_RunResultScript(Script* apActivator);
 };
 extern ScriptVariableInfo* DAT_011c83d4;
-typedef char terminal_size_check[sizeof(BGSTerminal) == 0xa8 ? 1 : FNV_LAYOUT_FAIL];
-typedef char menu_item_size_check[sizeof(TerminalMenuItem) == 0x78 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 56
+typedef char terminal_size_check[sizeof(BGSTerminal) == 0xa8 ? 1 : -1];
+typedef char menu_item_size_check[sizeof(TerminalMenuItem) == 0x78 ? 1 : -1];
+#endif
+#line 58
 int Warning();
 int Warning(const char*, ...);
 unsigned int SetWarningState(bool);

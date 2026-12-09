@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 // src/fallout/interface/menus/inventorymenu_decl_variant.cpp - declaration variant unit created 2026-10-26 by decl_variants.py for paused function 0x00782190: the skeleton of src/fallout/interface/menus/inventorymenu.cpp
 // with declarations corrected to what the original code does (inventorymenu_decls.h: InventoryMenu += bool FUN_00782190(int input, int unused);; inventorymenu_decls.h: Tile += float FUN_00a011b0(unsigned int id);). Move the function to its real unit once
@@ -32,7 +27,7 @@
 #include "../../../../include/InterfaceManager.h"
 #define FNV_CTOR_JOIN_(a, b) a##b
 #define FNV_CTOR_JOIN(a, b) FNV_CTOR_JOIN_(a, b)
-#define FNV_STATIC_ASSERT(c) typedef char FNV_CTOR_JOIN(fnv_layout_check_, __LINE__)[(c) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(c) typedef char FNV_CTOR_JOIN(fnv_layout_check_, __LINE__)[(c) ? 1 : -1]
 class ListBoxItem_ItemChange___;
 
 
@@ -40,7 +35,11 @@ class ListBoxItem_ItemChange___;
 
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 38
 FNV_STATIC_ASSERT(sizeof(InventoryMenu) == 0x124);
+#endif
+#line 39
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_pTiles) == 0x28);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_iCurrentTab) == 0x84);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kPageStates) == 0x88);

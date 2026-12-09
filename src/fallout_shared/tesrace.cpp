@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../include/BSStringT.h"
 // fallout_shared/tesrace.cpp: TESRace and race helpers (42 functions)
 
@@ -297,7 +292,11 @@ void FUN_00613fb0_C::Set(bool abIAmPC)
     bIAmPlayerCharacter = abIAmPC;
 }
 
-typedef char _sizecheck_TESFile[sizeof(TESFile) == 1068 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 295
+typedef char _sizecheck_TESFile[sizeof(TESFile) == 1068 ? 1 : -1];
+#endif
+#line 296
 int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
 int __cdecl __mbsnicmp(const char*, const char*, unsigned int);
 

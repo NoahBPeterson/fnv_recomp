@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Declarations private to clouds.cpp.
 #ifndef FNV_CLOUDS_DECLS_H
 #define FNV_CLOUDS_DECLS_H
@@ -52,6 +47,10 @@ class Model
     ~Model();
     NiNode* GetObject3D();
 };
-typedef char clouds_stream_size[(sizeof(BSStream) == 0x5cc) ? 1 : FNV_LAYOUT_FAIL];
-typedef char clouds_model_size[(sizeof(Model) == 0x10) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 50
+typedef char clouds_stream_size[(sizeof(BSStream) == 0x5cc) ? 1 : -1];
+typedef char clouds_model_size[(sizeof(Model) == 0x10) ? 1 : -1];
+#endif
+#line 52
 #endif

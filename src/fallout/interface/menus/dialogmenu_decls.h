@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Dialogue menu shared types and the local APIs not yet supported by the shared headers.
 // Actor.h lacks CalculateDisposition(PlayerCharacter*, void*) at virtual slot 0x344.
 // MobileObject.h lacks the two-argument virtual speech call at slot 0x264.
@@ -18,7 +13,7 @@
 #include <windows.h>
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #pragma pack(push, 4)
 namespace ActorValue { enum Index { ActorValue__Index_SPEECH = 43 }; enum Section; }
 #include "../../../../include/DIALOGUE_TYPE.h"
@@ -523,9 +518,13 @@ class DialogMenuInterfaceCalls
     static void Interface_SetGunScopeVisible(bool);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 521
 FNV_STATIC_ASSERT(sizeof(Menu) == 0x28);
 FNV_STATIC_ASSERT(sizeof(DialogListBox) == 0x30);
 FNV_STATIC_ASSERT(sizeof(LocalDialogMenu) == 0x13C);
+#endif
+#line 524
 FNV_STATIC_ASSERT(offsetof(LocalDialogMenu, m_eGoodbyeState) == 0x2C);
 FNV_STATIC_ASSERT(offsetof(LocalDialogMenu, m_kResponseListBox) == 0x40);
 #endif

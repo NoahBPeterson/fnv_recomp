@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // include/havok/hkpCallbackConstraintMotor.h - generated from the Havok 7.1 reflection data in the PC exe (gen_havok_headers.py, 2026-10-17).
 // Reflected members at their exact offsets; unreflected bytes are padding. Size 0x28.
 #ifndef FNV_HAVOK_HKPCALLBACKCONSTRAINTMOTOR_H
@@ -30,5 +25,9 @@ class hkpCallbackConstraintMotor : public hkpLimitedForceConstraintMotor
     hkUlong m_userData2;  // +0x24 // src: XBOX_RETAIL_PDB +0x24 (old: m_pRefObjectLocalStore)
 };
 #pragma pack(pop)
-typedef char fnv_hk_size_hkpCallbackConstraintMotor[(sizeof(hkpCallbackConstraintMotor) == 0x28) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 28
+typedef char fnv_hk_size_hkpCallbackConstraintMotor[(sizeof(hkpCallbackConstraintMotor) == 0x28) ? 1 : -1];
+#endif
+#line 29
 #endif

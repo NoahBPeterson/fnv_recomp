@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/pathfinding/navmeshrender.cpp: NavMeshObstacleManager, ObstacleTask, NavRenderX, RenderTask and more (12 functions)
 
 #include "../../../include/NiPointer.h"
@@ -74,7 +69,7 @@ void* __fastcall BSSimpleArray_NiPoint3_1024_ctor(int** aiInitialSize)
     return aiInitialSize;
 }
 
-typedef char _sizecheck_NavMeshTriangle[sizeof(NavMeshTriangle) == 16 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NavMeshTriangle[sizeof(NavMeshTriangle) == 16 ? 1 : -1];
 struct FUN_006a5ec0_shell : public NavMeshTriangle
 {
     bool NavMeshTriangle_IsWater();

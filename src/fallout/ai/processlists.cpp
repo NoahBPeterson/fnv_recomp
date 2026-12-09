@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "processlists_private/processlists_layout_support.h"
 #include "../../../include/Actor.h"
 #include "../../../include/ActorBaseAttributes.h"
@@ -983,7 +978,11 @@ struct MuzzleFlash
     TESObjectWEAP* pWeaponSource; // src: XBOX_RETAIL_PDB +0x18 (old: m_pFiringWeapon)
     TESObjectREFR* pParentReference; // src: XBOX_RETAIL_PDB +0x1c (old: m_pParentRef)
 };
-typedef char _sizecheck_MuzzleFlash[sizeof(MuzzleFlash) == 32 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 981
+typedef char _sizecheck_MuzzleFlash[sizeof(MuzzleFlash) == 32 ? 1 : -1];
+#endif
+#line 982
 struct FUN_00978890_shell : public ProcessLists
 {
     void UpdateMuzzleFlashes(float);
@@ -1058,7 +1057,7 @@ void* __fastcall BSSimpleArray_Animation_1024_BSSimpleArray_Animation_1024(void*
     return pThis;
 }
 
-typedef char _sizecheck__LARGE_INTEGER[sizeof(_LARGE_INTEGER) == 8 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck__LARGE_INTEGER[sizeof(_LARGE_INTEGER) == 8 ? 1 : -1];
 struct FUN_0096b050_shell : public ProcessLists
 {
     void UpdateLowProcesses(float, bool);
@@ -2382,7 +2381,11 @@ struct Animation
     char spAnimIdleFreeWhenInactiveA[8]; // src: XBOX_RETAIL_PDB +0x12c (old: LocalOutput)
     char replayDelayList[8]; // src: XBOX_RETAIL_PDB +0x134 (old: m_acTrailingData)
 };
-typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2380
+typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : -1];
+#endif
+#line 2381
 struct IndexedTaskData
 {
     static void TaskFunc(void*);
@@ -2391,7 +2394,11 @@ struct IndexedTaskData
     unsigned int iSize;
     unsigned int iIndex;
 };
-typedef char _sizecheck_BSParallelArrayTask[sizeof(IndexedTaskData) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 2389
+typedef char _sizecheck_BSParallelArrayTask[sizeof(IndexedTaskData) == 16 ? 1 : -1];
+#endif
+#line 2390
 struct FUN_0096c970_shell : public ProcessLists
 {
     void ProcessLists_ParallelUpdateAnimationScenegraph();

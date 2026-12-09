@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../include/NiTPointerList.h"
 // fallout_shared/facegen/bsfacegenanimationdata.cpp: BSFaceGenAnimationData, BSFaceGenKeyframeMultiple, BSFaceGenEyeData (43 functions)
 
@@ -553,7 +548,7 @@ void __cdecl GetEyeAngleLimits(float* afMinOut, float* afMaxOut)
 }
 
 namespace fnv_0064b630 {
-typedef char _sizecheck_NiPoint2[sizeof(NiPoint2) == 8 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiPoint2[sizeof(NiPoint2) == 8 ? 1 : -1];
 
 extern double _gModifierZero;
 float RandomFloat0To1();

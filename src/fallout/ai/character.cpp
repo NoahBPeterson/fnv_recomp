@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout/ai/character.cpp: Character, Self, XObj, PackageAssignment and more (36 functions)
 
 #include "../../../include/BGSLoadFormBuffer.h"
@@ -323,7 +318,11 @@ struct MusicMarkerReference
     TESObjectREFR* m_pMarkerReference;
     MediaLocation* m_pAudioMarkerData;
 };
-typedef char _sizecheck_AudioMarkerInfo[sizeof(MusicMarkerReference) == 8 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 321
+typedef char _sizecheck_AudioMarkerInfo[sizeof(MusicMarkerReference) == 8 ? 1 : -1];
+#endif
+#line 322
 struct FUN_009698a0_shell : public PlayerCharacter
 {
     MediaLocationController* GetMediaLocationController();

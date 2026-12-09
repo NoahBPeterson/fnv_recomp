@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 #include "../../../../include/NiTStringPointerMap.h"
 #include <string.h>
 #include "../../../../include/NiMemObject.h"
@@ -120,7 +115,11 @@ struct CloningProcess
     char m_bExactType;
     char _pad_d[3];
 };
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 118
+typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#endif
+#line 119
 
 void __fastcall ResizeTargets(NiMultiTargetTransformController*, int, unsigned short);
 
@@ -306,7 +305,7 @@ void __cdecl NiStreamSaveBinary_unsigned_short(NiStream* stream, const void* dat
     reinterpret_cast<unsigned int*>(binary)[1] += transfer(binary, data, 2, reinterpret_cast<unsigned int*>(&stream), 1);
 }
 
-typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : -1];
 
 extern "C" double __cdecl fabs(double);
 

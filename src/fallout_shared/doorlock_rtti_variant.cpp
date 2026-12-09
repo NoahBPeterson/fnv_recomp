@@ -1,13 +1,8 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Actor ownership check for door access data.
 #include <stddef.h>
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #include "../../include/Actor.h"
 #include "../../include/TESActorBase.h"
 #include "../../include/TESActorBaseData.h"
@@ -23,7 +18,11 @@ class PathingActorData;
 
 // Local fallback: shared DoorAccessData.h lacks the Actor* ownership overload at 0x005021c0 (also bound by doorlock.cpp).
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 21
 FNV_STATIC_ASSERT(sizeof(DoorAccessData) == 24);
+#endif
+#line 22
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pSourceCell) == 0);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pDestinationCell) == 4);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pTeleportData) == 8);

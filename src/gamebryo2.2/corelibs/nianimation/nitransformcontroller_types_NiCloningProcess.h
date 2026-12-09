@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // Names of nested/template specializations use the canonical generator identifier mapping.
 #ifndef FNV_NICLONINGPROCESS_H
 #define FNV_NICLONINGPROCESS_H
@@ -11,7 +6,7 @@
 #ifndef FNV_STATIC_ASSERT
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 #endif
 template <class K, class V> class NiTPointerMap;
 #include "NiObject.h"
@@ -32,7 +27,11 @@ class CloningProcess
     // void* __cdecl CloningProcess::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 30
 FNV_STATIC_ASSERT(sizeof(CloningProcess) == 16);
+#endif
+#line 31
 FNV_STATIC_ASSERT(offsetof(CloningProcess, m_pCloneMap) == 0);
 FNV_STATIC_ASSERT(offsetof(CloningProcess, m_pProcessMap) == 4);
 FNV_STATIC_ASSERT(offsetof(CloningProcess, m_eCloneCopyMode) == 8);

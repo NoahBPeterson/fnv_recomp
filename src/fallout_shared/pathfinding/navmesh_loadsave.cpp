@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/pathfinding/navmesh_loadsave.cpp (34 functions)
 
 #include <windows.h>
@@ -632,7 +627,7 @@ struct NavMeshSaveDataHeader
     unsigned int m_uiField4;
     unsigned int m_uiField5;
 };
-typedef char _sizecheck_NavMeshSaveStruct[sizeof(NavMeshSaveDataHeader) == 24 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_NavMeshSaveStruct[sizeof(NavMeshSaveDataHeader) == 24 ? 1 : -1];
 struct NavMeshInfoSaveData
 {
     static unsigned int GetSaveSize();
@@ -650,7 +645,11 @@ struct NavMeshInfoSaveData
     unsigned short m_usTriangleIdentifier;
     char _pad_2e[2];
 };
-typedef char _sizecheck_EdgeExtraInfoOLD[sizeof(NavMeshInfoSaveData) == 48 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 648
+typedef char _sizecheck_EdgeExtraInfoOLD[sizeof(NavMeshInfoSaveData) == 48 ? 1 : -1];
+#endif
+#line 649
 struct FUN_00692950_shell : public NavMesh
 {
     bool NavMesh_Load(TESFile*);

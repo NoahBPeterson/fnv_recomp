@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 // fallout_shared/bgsperk.cpp: BGSEntryPointPerkEntry, BGSPerk, BGSAbilityPerkEntry, BGSQuestPerkEntry and more (56 functions)
 
 #include "../../include/Actor.h"
@@ -39,9 +34,13 @@
 
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : FNV_LAYOUT_FAIL]
+#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 39
 FNV_STATIC_ASSERT(sizeof(void*) == 4);
+#endif
+#line 40
 FNV_STATIC_ASSERT(sizeof(long) == 4);
 
 #include "../../include/ENUM_FORM_ID.h"
@@ -64,8 +63,12 @@ class RegionDataEntry
 };
 
 #ifndef __GNUC__
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 62
 FNV_STATIC_ASSERT(sizeof(BGSPerkEntry) == 0x8);
 FNV_STATIC_ASSERT(sizeof(BGSEntryPointPerkEntry) == 0x14);
+#endif
+#line 64
 FNV_STATIC_ASSERT(offsetof(BGSEntryPointPerkEntry, Data) == 0x8);
 FNV_STATIC_ASSERT(offsetof(BGSEntryPointPerkEntry, m_pFunctionData) == 0xC);
 FNV_STATIC_ASSERT(offsetof(BGSEntryPointPerkEntry, m_pConditions) == 0x10);
@@ -94,23 +97,35 @@ void __cdecl operator delete[](void*);
 BGSEntryPointFunctionData* BGSEntryPointFunctionData_CreateFunctionDataOfType(unsigned char);
 int Warning(const char*, ...);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 92
 FNV_STATIC_ASSERT(sizeof(TESObjectREFR) == 0x68);
+#endif
+#line 93
 
 template <int N> struct EndianSizeTag
 {
 };
 void BSEndian(unsigned int*, EndianSizeTag<4>);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 99
 FNV_STATIC_ASSERT(sizeof(TESForm) == 0x18);
 FNV_STATIC_ASSERT(sizeof(TESFullName) == 0x0c);
 FNV_STATIC_ASSERT(sizeof(TESDescription) == 0x08);
 FNV_STATIC_ASSERT(sizeof(TESIcon) == 0x0c);
 FNV_STATIC_ASSERT(sizeof(BGSPerk) == 0x50);
+#endif
+#line 104
 FNV_STATIC_ASSERT(offsetof(BGSPerk, Data) == 0x38);
 FNV_STATIC_ASSERT(offsetof(BGSPerk, m_kConditions) == 0x40);
 FNV_STATIC_ASSERT(offsetof(BGSPerk, m_kEntryList) == 0x48);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 107
 FNV_STATIC_ASSERT(sizeof(BGSQuestPerkEntry) == 0x10);
 FNV_STATIC_ASSERT(sizeof(BGSAbilityPerkEntry) == 0x0c);
+#endif
+#line 109
 
 int ComparePerkEntries(BGSPerkEntry*, BGSPerkEntry*);
 
@@ -590,7 +605,7 @@ struct RGBColor
     unsigned char m_ucRank;
     unsigned char m_ucRegionPriority;
 };
-typedef char _sizecheck_PerkEntrySaveData[sizeof(RGBColor) == 3 ? 1 : FNV_LAYOUT_FAIL];
+typedef char _sizecheck_PerkEntrySaveData[sizeof(RGBColor) == 3 ? 1 : -1];
 
 // Copies the two bytes from the save data into the perk entry at offsets 4 and 5.
 // @fnv 0x005e96b0

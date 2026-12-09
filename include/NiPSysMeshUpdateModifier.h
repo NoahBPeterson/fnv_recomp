@@ -1,9 +1,4 @@
 #pragma once
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 #include <stddef.h>
 #include "NiPSysModifier.h"
@@ -47,5 +42,9 @@ public:
     NiTObjectArray<NiPointer<NiAVObject> > m_kSceneObjects; // 0x18
 };
 
-typedef char NiPSysMeshUpdateModifier_size_check[(sizeof(NiPSysMeshUpdateModifier) == 0x28) ? 1 : FNV_LAYOUT_FAIL];
-typedef char NiPSysMeshUpdateModifier_scene_objects_offset_check[(offsetof(NiPSysMeshUpdateModifier, m_kSceneObjects) == 0x18) ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 45
+typedef char NiPSysMeshUpdateModifier_size_check[(sizeof(NiPSysMeshUpdateModifier) == 0x28) ? 1 : -1];
+#endif
+#line 46
+typedef char NiPSysMeshUpdateModifier_scene_objects_offset_check[(offsetof(NiPSysMeshUpdateModifier, m_kSceneObjects) == 0x18) ? 1 : -1];

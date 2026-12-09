@@ -1,8 +1,3 @@
-#if !defined(FNV_LAYOUT_FAIL) && defined(_WIN64)
-#define FNV_LAYOUT_FAIL 1
-#elif !defined(FNV_LAYOUT_FAIL)
-#define FNV_LAYOUT_FAIL -1
-#endif
 
 // src/fallout_shared/havok/cameracaster.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/havok/cameracaster.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -113,7 +108,11 @@ void Cameracaster_UpdateState_00621170(void* apArg)
 }  // namespace fnv_00621170
 
 #include "../../../include/RootContactPoint.h"
-typedef char _sizecheck_RootContactPoint[sizeof(RootContactPoint) == 112 ? 1 : FNV_LAYOUT_FAIL];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
+#line 111
+typedef char _sizecheck_RootContactPoint[sizeof(RootContactPoint) == 112 ? 1 : -1];
+#endif
+#line 112
 
 struct FUN_006281a0_shell
 {
