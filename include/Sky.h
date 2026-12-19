@@ -286,6 +286,11 @@ public:
     void UpdateFields_0063d0e0(TESWeather*, bool);
     void UpdateWeather_0063d1d0();
     void UpdateSound();
+    void ActivateWeatherSounds(TESWeather*);
+    bool FindSkySound(unsigned formID, TESWeather*) const;
+    void StopPlayingAllWeatherSounds();
+    void ClearWeatherSounds();
+    void PruneWeatherSounds();
     void UnloadAllTextures_0063e210();
     void SetAcceleration(int);
     void SetAcceleration(bool);

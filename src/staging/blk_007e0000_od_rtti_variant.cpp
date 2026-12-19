@@ -299,7 +299,6 @@ class FUN_007e9130_cls : public Base
     int unk0118;
     MemB m_11c;
 };
-extern unsigned int* DAT_011f4aa8;
 float __cdecl FastSqrt(const float* v);
 int __cdecl VATSMenu_GetClassStatic();
 class B7F7790Ref

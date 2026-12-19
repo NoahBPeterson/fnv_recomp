@@ -18,12 +18,6 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 
-// Preserve the original NiMemObject allocation and throwing new-expression bookkeeping.
-__forceinline void* __cdecl operator new(size_t size)
-{
-    return NiMemObject::operator new(size);
-}
-
 struct RenderTargetGroup
 {
     virtual void vfn_0000();
@@ -287,8 +281,8 @@ void GameObject::ImageSpaceEffectWaterDisplacement_Render(void* apGeometry, void
                 if (!widget.m_pObject)
                 {
                     NiPointer<NiScreenElementsData> spScreenData(
-                        ::new NiScreenElementsData(false, false, 1, 1, 1, 4, 1, 2, 1));
-                    widget = ::new NiScreenElements(spScreenData);
+                        new NiScreenElementsData(false, false, 1, 1, 1, 4, 1, 2, 1));
+                    widget = new NiScreenElements(spScreenData);
 
                     NiScreenElementsData* localData0 = (NiScreenElementsData*)widget->m_spModelData.m_pObject;
                     localData0->Insert(4, 0, 0);

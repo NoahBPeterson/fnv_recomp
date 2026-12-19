@@ -81,22 +81,6 @@ void TaskQueueInterface::NiAVObject_SetDisplayObject(bool bDisplay)
     SetTaskFlagDWord(bDisplay, 0x20);
 }
 
-class Flag512Receiver
-{
-  public:
-    void NiAlphaProperty_SetBit(bool, unsigned int);
-    void NiAlphaProperty_SetNoSorter(bool bNoSort);
-};
-
-// @fnv 0x00636000
-// src: COMMUNITY 0x00636000
-// pdb: NiAlphaProperty::SetNoSorter | TESObjectCELL.obj | debug, upstream name already matches, high
-// pdb params: bNoSort
-void Flag512Receiver::NiAlphaProperty_SetNoSorter(bool bNoSort)
-{
-    NiAlphaProperty_SetBit(bNoSort, 0x2000);
-}
-
 // pdb: class Calendar, size 0x1c (here 0x1), 7 members
 struct Calendar
 {

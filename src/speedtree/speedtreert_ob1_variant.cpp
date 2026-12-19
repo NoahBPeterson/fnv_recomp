@@ -1261,22 +1261,6 @@ float* FUN_00b0b830_Class::CIndexedGeometry_GetVertexWindWeights()
 }
 
 extern MemoryManager DAT_011f6238;
-inline void* operator new(unsigned int n)
-{
-    return DAT_011f6238.Allocate(n);
-}
-inline void* operator new[](unsigned int n)
-{
-    return DAT_011f6238.Allocate(n);
-}
-inline void operator delete(void* p)
-{
-    DAT_011f6238.Deallocate(p);
-}
-inline void operator delete[](void* p)
-{
-    DAT_011f6238.Deallocate(p);
-}
 struct CritSecQ
 {
     int a, b, c, d, e, f;

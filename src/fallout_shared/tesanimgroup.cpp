@@ -504,7 +504,6 @@ bool TESAnimGroup_IsAttackSpinAction(unsigned short asGroup)
     return IsNine(*(int*)(GetType(asGroup) * 0x24 + (int)DAT_011977e4));
 }
 
-void* __cdecl _Deallocate(void*);
 void* __cdecl __memcpy(void*, const void*, unsigned int);
 void* __cdecl _Reallocate(void*, unsigned int);
 
@@ -519,7 +518,7 @@ void TESAnimGroup::ResizeSoundList(unsigned int count)
     m_uiSoundEntryCount = count;
     if (!m_uiSoundEntryCount)
     {
-        _Deallocate(sounds);
+        ::operator delete(sounds);
         sounds = 0;
         return;
     }
@@ -532,7 +531,7 @@ void TESAnimGroup::ResizeSoundList(unsigned int count)
         if (oldSoundCount > m_uiSoundEntryCount)
             n = m_uiSoundEntryCount;
         __memcpy(sounds, sounds_old, n * 16);
-        _Deallocate(sounds_old);
+        ::operator delete(sounds_old);
         for (unsigned int i = oldSoundCount; i < m_uiSoundEntryCount; i++)
         {
             sounds[i].SoundAssetTmp = 0;

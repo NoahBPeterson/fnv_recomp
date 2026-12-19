@@ -15,12 +15,9 @@
 #include "../../include/BSShaderNoLightingProperty.h"
 
 #include "../../include/NiColorInterpolator.h"
-// Both header revisions describe the same public stream type. Keep its class
-// tag consistent with the shared NiObject and matrix declarations in this unit.
-#pragma push_macro("struct")
-#define struct class
 #include "../../include/NiStream.h"
-#pragma pop_macro("struct")
+#include "fnv_native_stream_bytes.h"
+#include <cmath>
 
 #include "../../include/NiBound.h"
 #include "../../include/NiFixedString.h"
@@ -69,12 +66,6 @@ public:
     PrimitiveAABB* Initialize(const NiPoint3& center, const NiPoint3& extents);
 };
 extern void* gMultiBoundAABBVtable[];
-
-// NiPoint3 is used for raw point copies to preserve the original bitwise
-// assignments; NiPoint3 now has a user-declared assignment operator.
-namespace std {
-float abs(float);
-}
 
 #include "../../include/NiMemObject.h"
 
@@ -653,7 +644,7 @@ struct FUN_00c4fa60_shell : NiObject
 // pdb params: arStream
 void FUN_00c4fa60_shell::BSMultiBoundShape_SaveBinary(NiStream& arStream)
 {
-    NiObject::LinkObject(arStream);
+    NiObject::SaveBinary(arStream);
 }
 }  // namespace fnv_00c4fa60
 
@@ -765,44 +756,22 @@ bool BGSPrimitiveSphere::IsInside(TESCombatStyle& aPoint)
     return (double)*(float*)((char*)this + 0x18) * *(float*)((char*)this + 0x18) > aPoint.UpdateCombatStyle();
 }
 
-extern int DAT_0101ea8c;
-// Keep the original constructor entry's explicit base initialization: expressing
-// this as a C++ constructor adds exception unwinding absent from this entry.
-struct MultiBoundSphereInitialization : public BSMultiBoundSphere
-{
-    BSMultiBoundSphere* Initialize(const NiPoint3& point, float radius);
-};
-
 // Initializes the base, center and radius.
 // @fnv 0x004a7b40
 // pdb: BSMultiBoundSphere::BSMultiBoundSphere | BGSPrimitive.obj | debug, object-file run extension, low
 // pdb params: arCenter, afRadius
-BSMultiBoundSphere* MultiBoundSphereInitialization::Initialize(const NiPoint3& aPt, float aRadius)
+BSMultiBoundSphere::BSMultiBoundSphere(const NiPoint3& center, float radius)
+    : Center(center), Radius(radius)
 {
-    this->BSMultiBoundShape::BSMultiBoundShape();
-    *(void**)this = (void*)&DAT_0101ea8c;
-    Center = aPt;
-    Radius = aRadius;
-    return this;
+    flags = 0;
 }
 
-namespace fnv_00c36400 {
-
-struct MultiBoundOBBLoad : public BSMultiBoundOBB
-{
-    void LoadBase(NiStream&);
-    void LoadBinary(NiStream&);
-};
-// Loads the object from the stream: calls FUN_00c37fc0(s), then loads the member via LoadBinary(s).
 // @fnv 0x00c36400
-// pdb: BSMultiBoundOBB::LoadBinary | BSMultiBoundOBB.obj | retail, vtable slot, high
-// pdb params: arStream
-void MultiBoundOBBLoad::LoadBinary(NiStream& arStream)
+void BSMultiBoundOBB::LoadBinary(NiStream& stream)
 {
-    LoadBase(arStream);
-    reinterpret_cast<NiMatrix3&>(unk24).LoadBinary(arStream);
+    BSMultiBoundAABB::LoadBinary(stream);
+    FnvStartup::ReadStreamBytes(stream, axis, sizeof axis, sizeof(float));
 }
-}  // namespace fnv_00c36400
 
 namespace fnv_00c36450 {
 struct FUN_00c38020_shell
@@ -825,18 +794,11 @@ bool FUN_00c36450_shell::BSMultiBoundOBB_RegisterStreamables(int arStream)
 }
 }  // namespace fnv_00c36450
 
-struct MultiBoundOBBSave : public BSMultiBoundOBB
-{
-    void SaveBase(NiStream*);
-    void SaveBinary(NiStream*);
-};
 // @fnv 0x00c36480
-// pdb: BSMultiBoundOBB::SaveBinary | BSMultiBoundOBB.obj | retail, vtable slot, high
-// pdb params: arStream
-void MultiBoundOBBSave::SaveBinary(NiStream* arStream)
+void BSMultiBoundOBB::SaveBinary(NiStream& stream)
 {
-    SaveBase(arStream);
-    reinterpret_cast<NiMatrix3&>(unk24).SaveBinary(*arStream);
+    BSMultiBoundAABB::SaveBinary(stream);
+    FnvStartup::WriteStreamBytes(stream, axis, sizeof axis, sizeof(float));
 }
 
 namespace fnv_00c37110 {
@@ -877,49 +839,21 @@ void S37110::GetVectorAndLength(Out12* apOut)
 }
 }  // namespace fnv_00c37110
 
-namespace fnv_00c37fc0 {
-
-struct FUN_00c4f9f0_shell
-{
-    char _pad[12];
-    void BSMultiBoundShape_LoadBinary(class NiStream&);
-};
-struct FUN_00c37fc0_shell : FUN_00c4f9f0_shell
-{
-    NiColor unk0C;
-    NiColor unk18;
-    void BSMultiBoundAABB_LoadBinary(class NiStream&);
-};
-// Calls the base loader, then reads two NiColor members from the stream.
 // @fnv 0x00c37fc0
-// src: XBOX_PDB 0x00c37fc0
-// pdb: BSMultiBoundAABB::LoadBinary | BSMultiBoundAABB.obj | retail, upstream name already matches, high
-// pdb params: arStream
-void FUN_00c37fc0_shell::BSMultiBoundAABB_LoadBinary(class NiStream& arStream)
+void BSMultiBoundAABB::LoadBinary(NiStream& stream)
 {
-    FUN_00c4f9f0_shell::BSMultiBoundShape_LoadBinary(arStream);
-    unk0C.LoadBinary(arStream);
-    unk18.LoadBinary(arStream);
+    NiObject::LoadBinary(stream);
+    FnvStartup::ReadStreamBytes(stream, &Center, sizeof Center, sizeof(float));
+    FnvStartup::ReadStreamBytes(stream, &HalfExtents, sizeof HalfExtents, sizeof(float));
+    flags = 0;
 }
-}  // namespace fnv_00c37fc0
 
-struct FUN_00c38050_Holder
-{
-    char _pad[12];
-    NiColor c1;
-    NiColor c2;
-    void BSMultiBoundShape_SaveBinary(NiStream&);
-    void BSMultiBoundAABB_SaveBinary(NiStream&);
-};
 // @fnv 0x00c38050
-// src: XBOX_PDB 0x00c38050
-// pdb: BSMultiBoundAABB::SaveBinary | BSMultiBoundAABB.obj | retail, upstream name already matches, high
-// pdb params: arStream
-void FUN_00c38050_Holder::BSMultiBoundAABB_SaveBinary(NiStream& arStream)
+void BSMultiBoundAABB::SaveBinary(NiStream& stream)
 {
-    BSMultiBoundShape_SaveBinary(arStream);
-    c1.SaveBinary(arStream);
-    c2.SaveBinary(arStream);
+    NiObject::SaveBinary(stream);
+    FnvStartup::WriteStreamBytes(stream, &Center, sizeof Center, sizeof(float));
+    FnvStartup::WriteStreamBytes(stream, &HalfExtents, sizeof HalfExtents, sizeof(float));
 }
 
 // @fnv 0x00c389e0
@@ -988,28 +922,14 @@ void* FUN_00c4fad0_host::FUN_00c4fad0(unsigned int flags)
 }
 }  // namespace fnv_00c4fad0
 
-namespace fnv_00c4fc10 {
-
-struct FUN_00c4f9f0_shell
-{
-    void BSMultiBoundShape_LoadBinary(NiStream&);
-};
-template <typename T> void ReadBinaryValue(NiStream&, T&);
-struct MultiBoundSphereLoad : public BSMultiBoundSphere
-{
-    void BSMultiBoundSphere_LoadBinary(NiStream&);
-};
 // @fnv 0x00c4fc10
-// src: XBOX_PDB 0x00c4fc10
-// pdb: BSMultiBoundSphere::LoadBinary | BSMultiBoundSphere.obj | retail, upstream name already matches, high
-// pdb params: arStream
-void MultiBoundSphereLoad::BSMultiBoundSphere_LoadBinary(NiStream& arStream)
+void BSMultiBoundSphere::LoadBinary(NiStream& stream)
 {
-    ((FUN_00c4f9f0_shell*)this)->BSMultiBoundShape_LoadBinary(arStream);
-    reinterpret_cast<NiColor&>(Center).LoadBinary(arStream);
-    ReadBinaryValue<unsigned int>(arStream, reinterpret_cast<unsigned int&>(Radius));
+    NiObject::LoadBinary(stream);
+    FnvStartup::ReadStreamBytes(stream, &Center, sizeof Center, sizeof(float));
+    FnvStartup::ReadStreamValue(stream, Radius);
+    flags = 0;
 }
-}  // namespace fnv_00c4fc10
 
 namespace fnv_00c4fc70 {
 struct FUN_00c38020_shell
@@ -1030,28 +950,13 @@ unsigned char FUN_00c38020_shell::BSMultiBoundSphere_RegisterStreamables(int arS
 }
 }  // namespace fnv_00c4fc70
 
-namespace fnv_00c4fca0 {
-
-struct Holder60
-{
-    void BSMultiBoundShape_SaveBinary(NiStream&);
-};
-void __cdecl CallAnimCallback(NiStream&, void*);
-struct MultiBoundSphereSave : public BSMultiBoundSphere
-{
-    void SaveToStream(NiStream&);
-};
 // @fnv 0x00c4fca0
-// pdb: BSMultiBoundSphere::BSMultiBoundSphere | BSMultiBoundSphere.obj | retail, object-file run extension, low
-// pdb note: debug build links it to BSMultiBoundSphere::SaveBinary
-// pdb params: arCenter, afRadius
-void MultiBoundSphereSave::SaveToStream(NiStream& s)
+void BSMultiBoundSphere::SaveBinary(NiStream& stream)
 {
-    ((Holder60*)this)->BSMultiBoundShape_SaveBinary(s);
-    reinterpret_cast<NiColor&>(Center).SaveBinary(s);
-    CallAnimCallback(s, &Radius);
+    NiObject::SaveBinary(stream);
+    FnvStartup::WriteStreamBytes(stream, &Center, sizeof Center, sizeof(float));
+    FnvStartup::WriteStreamValue(stream, Radius);
 }
-}  // namespace fnv_00c4fca0
 
 extern char const* const g_01202818_arg1;
 
@@ -1365,7 +1270,7 @@ void MultiBoundSphereVector::CopyTo(Vec4* pOut)
 // @fnv 0x00c4fdb0
 // src: EXE 0x00c4fdb0
 // pdb: BSMultiBoundSphere::CreateObject | BSMultiBoundSphere.obj | retail, upstream name already matches, high
-BSMultiBoundSphere* BSMultiBoundSphere_CreateObject()
+NiObject* __cdecl BSMultiBoundSphere_CreateObject()
 {
     return new BSMultiBoundSphere;
 }
@@ -1747,7 +1652,7 @@ void* FUN_004a7aa0_cls::BGSPrimitiveSphere_MakeMultiBoundShape(int akAngle)
 // pdb: BSMultiBoundOBB::BSMultiBoundOBB | BSMultiBoundOBB.obj | retail, object-file run extension, low
 // pdb note: debug build links it to BSMultiBoundOBB::CreateObject
 // pdb params: arCenter, arHalfExtents, arAxis
-BSMultiBoundOBB* __cdecl CreateMultiBoundOBB()
+NiObject* __cdecl BSMultiBoundOBB_CreateObject()
 {
     return new BSMultiBoundOBB;
 }
@@ -1786,7 +1691,7 @@ extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int size);
 // @fnv 0x00c381a0
 // src: XBOX_RETAIL_PDB 0x00c381a0
 // pdb: BSMultiBoundAABB::CreateObject | BSMultiBoundAABB.obj | retail, object-file run extension, high
-BSMultiBoundAABB* __cdecl BSMultiBoundAABB_CreateObject()
+NiObject* __cdecl BSMultiBoundAABB_CreateObject()
 {
     return new BSMultiBoundAABB();
 }
@@ -2688,13 +2593,14 @@ int __thiscall MultiBoundOBBConstructor::SetVtableAndProcessState_00c36310()
     return (int)this;
 }
 
-extern int DAT_0101ea8c;
 // @fnv 0x00c4fb10
 // src: EXE 0x00c4fb10
 // pdb: BSMultiBoundSphere::BSMultiBoundSphere | BSMultiBoundSphere.obj | debug, call graph, medium
-void* __fastcall BSMultiBoundSphere_BSMultiBoundSphere(void* apObj)
+BSMultiBoundSphere::BSMultiBoundSphere() : Radius(0.f)
 {
-    static_cast<BSMultiBoundShape*>(apObj)->BSMultiBoundShape::BSMultiBoundShape();
-    *(int*)apObj = (int)&DAT_0101ea8c;
-    return apObj;
+    Center.x = Center.y = Center.z = 0.f;
+    flags = 0;
 }
+
+BSMultiBoundSphere::~BSMultiBoundSphere() = default;
+void BSMultiBoundSphere::SetGridPosition(const NiPoint3& center) { Center = center; }

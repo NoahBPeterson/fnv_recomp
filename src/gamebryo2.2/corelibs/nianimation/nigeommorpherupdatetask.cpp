@@ -235,11 +235,6 @@ class A56DF0Heap
 
 extern A56DF0Heap g_kA56DF0Heap;
 
-void operator delete(void* pvMem)
-{
-    g_kA56DF0Heap.Deallocate(pvMem);
-}
-
 class A56DF0Entry
 {
   public:

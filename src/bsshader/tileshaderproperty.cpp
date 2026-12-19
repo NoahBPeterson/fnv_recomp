@@ -111,9 +111,6 @@ TileShaderProperty* TileShaderProperty::CreateClone(int arCloneData)
     return result;
 }
 
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA) : r(fR), g(fG), b(fB), a(fA)
-{}
-
 template <> inline BSStringT<char>::BSStringT() : pString(0), sLen(0), sMaxLen(0)
 {}
 

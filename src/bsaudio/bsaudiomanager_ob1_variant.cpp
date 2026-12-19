@@ -1,5 +1,11 @@
+#include "audio_heap_bytes.h"
+#include "../bscore/bs_pooled_pointer_list.h"
+#include "../bscore/bsrandom.h"
+#include <malloc.h>
+#include <stdio.h>
+#include <string.h>
 #include "../../include/NiTMapItem.h"
-#include "../../include/Setting.h"
+#include "fnv_setting_globals.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiPoint3.h"
 // In-class bodies of the former Point stand-in.
@@ -160,6 +166,7 @@ public:
 #include "../../include/IOManager.h"
 #include "../../include/BSSemaphore_adf080.h"
 #include "../../include/BSAudioManager.h"
+#include "audio_sound_map.h"
 #include "../../include/BSAudio.h"
 #include "../../include/GO.h"
 #include "../../include/MemoryManager.h"
@@ -307,13 +314,6 @@ struct C_00ae5f70
     S_00ae5f70* __thiscall Init(S_00ae5f70* p, int a2, int a3, int a4, int a5, int a6, int a7);
 };
 int __cdecl BSAudioManager_CompareUnsignedValues(unsigned int* a, unsigned int* b);
-extern int g_011f6ec8;
-extern int DAT_011f6ecc;
-extern int DAT_01202800;
-struct FUN_00ae6c60_shell
-{
-    int __thiscall _BSAudioManager_AudioCacheSize();
-};
 extern int DAT_010a3718;
 struct _Base_00441d20
 {
@@ -324,31 +324,6 @@ struct FUN_00ae7020_shell : _Base_00441d20
 {
     void __thiscall DestroyFields_00ae7020();
 };
-struct SoundMessageRecord;
-// AudioMessageStack::Push (0x00ae75f0) uses this 16-byte count/bottomless/top/limit layout.
-// pdb: class AudioMessageStack, size 0x10, 4 members
-struct AudioMessageStack
-{
-    void Push(SoundMessageRecord*);
-    void PushOne(SoundMessageRecord*);
-    SoundMessageRecord* Pop();
-    void SetBottomless(bool);
-    void* __vecDelDtor(unsigned int);
-    unsigned int iCount;
-    bool bBottomless; // src: XBOX_RETAIL_PDB +0x4 (old: m_bBottomless)
-    char _pad_5[3];
-    SoundMessageRecord* pTop;
-    unsigned int iTimeLastAllocated; // src: XBOX_RETAIL_PDB +0xc (old: m_uiStackLimit)
-};
-typedef char _sizecheck_AudioMessageStack[sizeof(AudioMessageStack) == 16 ? 1 : -1];
-struct FUN_00ae7510_shell : public AudioMessageStack
-{
-    void FUN_00ae7510();
-};
-struct FUN_00ae7510 : public AudioMessageStack
-{
-    FUN_00ae7510();
-};
 extern MemoryManager* g_memoryManager;
 struct FUN_00ad93f0_shell
 {
@@ -358,14 +333,10 @@ struct FUN_00ae77a0_shell : FUN_00ae7480_shell
 {
     void* FUN_00ae77a0(unsigned int flags);
 };
-template <typename T> struct AudioPointerAllocator
-{
-    void __thiscall Deallocate(void*);
-};
 struct Host00ae8ef0
 {
     char _p[12];
-    AudioPointerAllocator<unsigned int> alloc;
+    NiTPointerAllocator<unsigned int> alloc;
     void __thiscall ClearAndFreeEntry(void* p);
 };
 struct Helper
@@ -387,21 +358,6 @@ struct FUN_00ae89f0
     char _pad[3];
     BSAudioDefinition _18;
     FUN_00ae89f0();
-};
-extern Setting g_011f6e14;
-extern Setting g_011f6e20;
-extern Setting g_011f6e2c;
-extern Setting g_011f6e38;
-extern Setting g_011f6e44;
-extern Setting g_011f6e50;
-struct AudioVolumes_00ad9da0
-{
-    float fVal[6];
-    float fMult[6];
-};
-struct FUN_00ad9da0_t
-{
-    void InitAudioVolumes();
 };
 struct FUN_00ae6d30_shell
 {
@@ -438,47 +394,6 @@ struct FUN_00ada1d0_shell
     bool m_bUISoundsEnabled;
     void __thiscall BSAudioManager_Update(bool);
 };
-struct BADC7D0Item
-{
-    unsigned int m_uiKey;
-};
-class BADC7D0Map
-{
-  public:
-    bool GetAt(unsigned int uiKey, BADC7D0Item*& pkItem);
-};
-class BADC7D0Cache
-{
-  public:
-    bool BSAudioManager_IsValid(unsigned int aiSoundID);
-
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    BADC7D0Map m_kUnsortedGeometryList;
-};
 struct CritSecA
 {
     int unk[6];
@@ -507,122 +422,6 @@ struct ObjRegistry
     bool BSAudioManager_IsInCache(int aiSoundHash, bool abFuzzy);
 };
 extern "C" void __cdecl Warning_005b5e40(const char* msg, int value);
-extern int g_011f6ec8;
-extern int DAT_011f6ecc;
-extern int DAT_01202800;
-struct AudioCacheOwner
-{
-    void BSAudioManager_SetCacheEnabled(int abEnableCache);
-    void BSAudioManager_SetAudioCacheSizeInK(int aiNewSize);
-};
-struct AE6DE0Slot
-{
-    void* m_pResource;
-    unsigned short m_usState;
-    unsigned short unk06;
-};
-class AE6DE0Table
-{
-  public:
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    AE6DE0Slot* m_pkSlots;
-    unsigned int m_uiSlotCount;
-
-    bool AddSlot(void* pvData, bool bPrimary);
-};
 extern "C" int __cdecl StandardizeDataPath(int apFileName, char* apStandardizedFileName, unsigned int aiOutSize);
 class BaseObj_b5112
 {
@@ -695,7 +494,6 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volati
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* plAddend);
 
 
-extern NiPoint3 DAT_011f426c;
 
 class DetectRefPtr
 {
@@ -731,7 +529,7 @@ class DetectOwner
 // pdb params: aiSoundID
 bool DetectOwner::BSAudioManager_Pause(int aiSoundID)
 {
-    BSAudioManager_ComposeMessage(3, aiSoundID, 0, 0, DetectRefPtr(0), DAT_011f426c);
+    BSAudioManager_ComposeMessage(3, aiSoundID, 0, 0, DetectRefPtr(0), NiPoint3::ZERO);
     return false;
 }
 
@@ -770,140 +568,25 @@ void BSAudioMgr::BSAudioManager_FadeInPlay(int aiID, int aiMilliseconds)
     PostMsg(0xb, aiID, 0, aiMilliseconds, 0, NiPoint3::ZERO);
 }
 
-struct S_00adc830_Entry
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int m_iValue;
-
-    int GetValue() const
-    {
-        return m_iValue;
-    }
-};
-
-struct S_00adc830_MapItem
-{
-    S_00adc830_MapItem* m_pkNext;
-    unsigned int m_key;
-    S_00adc830_Entry* m_val;
-};
-
-struct S_00adc830_Map
-{
-    virtual unsigned int KeyToHashIndex(unsigned int key) const;
-    virtual bool IsKeysEqual(unsigned int a, unsigned int b) const;
-    unsigned int m_uiHashSize;
-    S_00adc830_MapItem** m_ppkHashTable;
-    unsigned int m_uiCount;
-
-    bool GetAt(unsigned int key, S_00adc830_Entry*& val) const
-    {
-        unsigned int uiIndex = KeyToHashIndex(key);
-        S_00adc830_MapItem* pkItem = m_ppkHashTable[uiIndex];
-        while (pkItem)
-        {
-            if (IsKeysEqual(pkItem->m_key, key))
-            {
-                val = pkItem->m_val;
-                return true;
-            }
-            pkItem = pkItem->m_pkNext;
-        }
-        return false;
-    }
-};
-
-class C_00adc830
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-
-    S_00adc830_Map m_kFormatEntries;
-
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-
-    CritSecA m_kCS;
-
-    int BSAudioManager_GetDuration(unsigned int aiSoundID);
-};
-
 // @fnv 0x00adc830
 // src: XBOX_PDB 0x00adc830
 // pdb: BSAudioManager::GetDuration | BSAudioManager.obj | retail, upstream name already matches, high
 // pdb params: aiSoundID
 // pdb locals: si, iretValue
-int C_00adc830::BSAudioManager_GetDuration(unsigned int aiSoundID)
+int BSAudioManager::BSAudioManager_GetDuration(unsigned int aiSoundID)
 {
-    int iValue = 0;
-    S_00adc830_Entry* pkEntry = 0;
-    EnterCriticalSection(&m_kCS);
-    m_kFormatEntries.GetAt(aiSoundID, pkEntry);
-    LeaveCriticalSection(&m_kCS);
-    iValue = pkEntry ? pkEntry->GetValue() : 0;
-    return iValue;
+    AudioSoundInfo* info = nullptr;
+    auto* lock = reinterpret_cast<CritSecA*>(StateCritSection);
+    EnterCriticalSection(lock);
+    SoundStateMap.GetAt(aiSoundID, info);
+    LeaveCriticalSection(lock);
+    return info ? info->duration : 0;
 }
 
 extern void* __cdecl NiMalloc(unsigned int);
 extern void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
 extern "C" __declspec(dllimport) void __stdcall InitializeCriticalSection(void*);
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
-struct FUN_00a1b940
-{
-    int state, count, data;
-    FUN_00a1b940();
-    ~FUN_00a1b940();
-};
-struct MessageStackMember : AudioMessageStack
-{
-    MessageStackMember();
-    ~MessageStackMember();
-};
 struct SoundMapBase
 {
     virtual ~SoundMapBase();
@@ -963,18 +646,7 @@ struct TaskMap : TaskMapBase
 {
     virtual void Release();
 };
-struct AudioList
-{
-    void* head;
-    void* tail;
-    unsigned int count;
-    AudioList()
-    {
-        count = 0;
-        head = 0;
-        tail = 0;
-    }
-};
+using AudioList = BSPooledPointerList<void>;
 struct AudioCriticalSection
 {
     int debugInfo, lockCount, recursionCount, owningThread, lockSemaphore, spinCount;
@@ -987,8 +659,8 @@ struct FUN_00ad90e0
 {
     virtual void Update();
     unsigned int state, enabled;
-    FUN_00a1b940 channels[2];
-    MessageStackMember incoming, outgoing, freeMessages;
+    AudioList channels[2];
+    AudioMessageStack incoming, outgoing, freeMessages;
     SoundMap sounds;
     PointerMap activeSounds;
     CachedPointerMap cachedSounds;
@@ -1047,114 +719,28 @@ struct PoolX
     void* Game_DoHeapAlloc(unsigned n);
 };
 extern PoolX DAT_011f6238;
-struct StrSetX
-{
-    int a;
-    char buf[4];
-};
-extern StrSetX g_str_011f6d9c;
-extern char g_empty_01202800[];
-struct Ent8
-{
-    int a, b;
-    static void* operator new[](unsigned n)
-    {
-        return DAT_011f6238.Game_DoHeapAlloc(n);
-    }
-};
-struct FUN_00ae8650
-{
-    int m[8];
-    FUN_00ae8650();
-    static void* operator new(unsigned n)
-    {
-        return DAT_011f6238.Game_DoHeapAlloc(n);
-    }
-};
-struct FUN_00ae77d0
-{
-    int m[19];
-    FUN_00ae77d0();
-    static void* operator new(unsigned n)
-    {
-        return DAT_011f6238.Game_DoHeapAlloc(n);
-    }
-};
-struct ListX
-{
-    int m0;
-    void FUN_00ae75f0(FUN_00ae8650* apMsg);
-};
-struct MgrX
-{
-    char p0[0x24];
-    ListX l24;
-    int p28[3];
-    ListX l34;
-    int p38[4];
-    char b48;
-    char p49[0xa4 - 0x49];
-    int ma4;
-    char pa8[0x13c - 0xa8];
-    FUN_00ae77d0* m13c;
-    char p140[0x178 - 0x140];
-    Ent8* m178;
-    unsigned m17c;
-    void InitAudioVolumes();
-    void BSAudioManager_Initialize();
-};
-inline const unsigned char* GetName()
-{
-    const unsigned char* r = &g_str_011f6d9c ? (unsigned char*)g_str_011f6d9c.buf
-                                             : (g_empty_01202800[0] = 0, (unsigned char*)g_empty_01202800);
-    return r;
-}
-inline void ClearX(void* p, unsigned n)
-{
-    FUN_00ec61c0(p, 0, n);
-}
-inline void DbgX()
-{
-    const char* a;
-    const char* b;
-    const char* c;
-    const char* d;
-    const char* e;
-    const char* f;
-}
 // @fnv 0x00ad9640
-// src: COMMUNITY 0x00ad9640
-// pdb: BSAudioManager::Initialize | BSAudioManager.obj | retail, upstream name already matches, high
-// pdb locals: initialMessageCount, i
-void MgrX::BSAudioManager_Initialize()
+void BSAudioManager::BSAudioManager_Initialize()
 {
-    if (!*GetName())
+    if (!g_011f6d9c.uValue.b)
         return;
-    // ? (unsigned char*)g_str_011f6d9c.buf : (g_empty_01202800[0] = 0, (unsigned char*)g_empty_01202800);
-    {
-        ma4 = 0;
-        m17c = 8;
-        m178 = new Ent8[m17c];
-        ClearX(m178, m17c * 8);
-        InitAudioVolumes();
-        unsigned uiCount2 = 0x100;
-        unsigned i;
-        for (i = 0; i < uiCount2; i++)
-            l24.FUN_00ae75f0(new FUN_00ae8650);
-        *(char*)&p28[0] = 1;
-        unsigned j2;
-        for (j2 = 0; j2 < uiCount2; j2++)
-            l34.FUN_00ae75f0(new FUN_00ae8650);
-        *(char*)&p38[0] = 1;
-        b48 = 0;
-        m13c = new FUN_00ae77d0;
-        DbgX();
-    }
+    iWeatherFlags = 0;
+    iPauseListSize = 8;
+    pPauseEntries = new AudioPauseEntry[iPauseListSize]();
+    InitAudioVolumes();
+
+    for (unsigned i = 0; i < 256; ++i)
+        FreeMessages.Push(SoundMessageRecord::Allocate());
+    FreeMessages.bBottomless = true;
+    for (unsigned i = 0; i < 256; ++i)
+        FreeQueueMessages.Push(SoundMessageRecord::Allocate());
+    FreeQueueMessages.bBottomless = true;
+    GarbageMessages.bBottomless = false;
+    pUpdateThread = new BSAudioManagerThread;
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 
-extern const NiPoint3 NiPoint3_ZERO;
 
 struct RefPointer
 {
@@ -1187,7 +773,7 @@ struct BSAudioManagerCall : AudioMessageSender
 bool __thiscall BSAudioManagerCall::BSAudioManager_SetStaticAttenuation(unsigned int aiSoundID, unsigned short aiStaticAttenutation)
 {
     aiStaticAttenutation = aiStaticAttenutation > 10000 ? 10000 : aiStaticAttenutation;
-    BSAudioManager_ComposeMessage(0x21, aiSoundID, aiStaticAttenutation, 0, RefPointer(0), NiPoint3_ZERO);
+    BSAudioManager_ComposeMessage(0x21, aiSoundID, aiStaticAttenutation, 0, RefPointer(0), NiPoint3::ZERO);
     return false;
 }
 
@@ -1215,7 +801,6 @@ struct RefPointer405
 };
 
 
-extern "C" NiPoint3 _NiPoint3_ZERO;
 
 struct FUN_00adb850_cls
 {
@@ -1229,7 +814,7 @@ struct FUN_00adb850_cls
 // pdb params: aiSoundID, afNewFrequency
 bool FUN_00adb850_cls::BSAudioManager_SetModFrequency(int aiSoundID, float afNewFrequency)
 {
-    BSAudioManager_ComposeMessage(0x42, aiSoundID, static_cast<int>(afNewFrequency * 1000.0), 0, RefPointer405(0), _NiPoint3_ZERO);
+    BSAudioManager_ComposeMessage(0x42, aiSoundID, static_cast<int>(afNewFrequency * 1000.0), 0, RefPointer405(0), NiPoint3::ZERO);
     return false;
 }
 
@@ -1255,7 +840,6 @@ struct S_adcb20_Ptr
     {}
 };
 
-extern NiPoint3 NiPoint3_ZERO;
 
 struct S_adcb20
 {
@@ -1270,9 +854,9 @@ struct S_adcb20
 void S_adcb20::BSAudioManager_PauseAllOfType(int aiType, bool abExactMatch)
 {
     if (abExactMatch)
-        BSAudioManager_ComposeMessage(0x1c, 0, aiType, 0, S_adcb20_Ptr(0), NiPoint3_ZERO);
+        BSAudioManager_ComposeMessage(0x1c, 0, aiType, 0, S_adcb20_Ptr(0), NiPoint3::ZERO);
     else
-        BSAudioManager_ComposeMessage(0x1a, 0, aiType, 0, S_adcb20_Ptr(0), NiPoint3_ZERO);
+        BSAudioManager_ComposeMessage(0x1a, 0, aiType, 0, S_adcb20_Ptr(0), NiPoint3::ZERO);
 }
 }  // namespace fnv_00adcb20
 
@@ -1355,17 +939,6 @@ IdentifierState FUN_00ae5870_t::BSAudioManager_GetSoundHandleByNumericID(const c
 extern int DAT_010a3368, DAT_010a3308, DAT_010a33b0;
 extern int DAT_010a3328, DAT_010a3390, DAT_010a3348, DAT_010a3370;
 extern "C" void __cdecl _NiFree_00aa10f0(void*);
-extern "C" void __cdecl FUN_00a1bbd0();
-void __stdcall FUN_0065ee50_Helper(void*, unsigned int, int, void(__cdecl*)());
-struct StackView
-{
-    int offset_00, offset_04, offset_08, offset_0c;
-    void SoundMessageStack_Clear();
-    ~StackView()
-    {
-        SoundMessageStack_Clear();
-    }
-};
 struct FramePair
 {
     int offset_00, offset_04;
@@ -1384,22 +957,6 @@ template <> inline void ReserveFrame<2>()
     (void)&frame;
     (void)&other;
 }
-template <int Pad> struct ListCleanup
-{
-    ~ListCleanup()
-    {
-        ReserveFrame<Pad>();
-    }
-};
-template <int Pad> struct ListView : ListCleanup<Pad>
-{
-    int offset_00, offset_04, offset_08;
-    void FUN_00ae8370();
-    ~ListView()
-    {
-        FUN_00ae8370();
-    }
-};
 extern "C" __declspec(dllimport) void __stdcall DeleteCriticalSection(void*);
 struct CSView
 {
@@ -1429,27 +986,19 @@ template <int* V, int* B, int Pad = 1> struct ContainerView : ContainerBase<B, P
         ClearAll();
     }
 };
-struct ArrayView
-{
-    int offset_00, offset_04, offset_08, offset_0c, offset_10, offset_14;
-    ~ArrayView()
-    {
-        FUN_0065ee50_Helper(this, 12, 2, FUN_00a1bbd0);
-    }
-};
 struct FUN_00ad93f0
 {
     int offset_04, offset_08;
-    ArrayView offset_0c;
-    StackView offset_24, offset_34, offset_44;
+    AudioList offset_0c[2];
+    AudioMessageStack offset_24, offset_34, offset_44;
     ContainerView<&DAT_010a3348, &DAT_010a3370> offset_54;
     ContainerView<&DAT_010a3328, &DAT_010a3390, 2> offset_64;
     ContainerView<&DAT_010a3328, &DAT_010a3390> offset_74;
     ContainerView<&DAT_010a3308, &DAT_010a33b0> offset_84;
-    ListView<1> offset_94;
+    AudioList offset_94;
     int offset_a0, offset_a4, offset_a8;
     CSView offset_ac, offset_c4, offset_dc, offset_f4, offset_10c;
-    ListView<0> offset_124;
+    AudioList offset_124;
     virtual ~FUN_00ad93f0();
 };
 // @fnv 0x00ad93f0
@@ -1458,28 +1007,10 @@ FUN_00ad93f0::~FUN_00ad93f0()
 {}
 
 // 0x00ad9870 -- BSAudioManager::Update
-extern int DAT_01202800;
-
 struct H70
 {
-    char* v;
+    AudioPauseEntry* v;
 };
-inline void operator delete[](void* p)
-{
-    ((MemoryManager*)&g_memoryManager)->Deallocate(p);
-}
-
-class SetObj_70
-{
-  public:
-    void* m_pVtbl;
-    char m_cValue;
-    char& GetPtr()
-    {
-        return this ? m_cValue : (*(char*)&DAT_01202800 = 0, *(char*)&DAT_01202800);
-    }
-};
-extern SetObj_70 g_011f6ebc;
 
 inline BSAudio* GetAudio70()
 {
@@ -1570,7 +1101,7 @@ struct SndStack70
             tail = 0;
         BSSoundMsg70* value = node->value;
         node->value = 0;
-        ((AudioPointerAllocator<unsigned int>*)&count)->Deallocate(node);
+        NiTPointerAllocator<unsigned>().Deallocate(node);
         --count;
         return value;
     }
@@ -1858,7 +1389,7 @@ class AudioMgr70
     int unk130;
     int unk134;
     int unk138;
-    BSSoundMsgV70* m_13c;
+    BSAudioManagerThread* m_13c;
     int unk140;
     int unk144;
     int unk148;
@@ -1938,10 +1469,10 @@ void AudioMgr70::BSAudioManager_Shutdown()
     }
     m_74.ClearAll();
 
-    char cSave3 = g_011f6ebc.GetPtr();
-    g_011f6ebc.GetPtr() = 0;
+    const bool cacheEnabled = g_011f6ebc.uValue.b;
+    g_011f6ebc.uValue.b = false;
     AddToCache(0);
-    g_011f6ebc.GetPtr() = cSave3;
+    g_011f6ebc.uValue.b = cacheEnabled;
 
     delete[] m_178.v;
 }
@@ -2138,7 +1669,7 @@ bool BSAudioMgrB4E0::BSAudioManager_PlayAfter(unsigned int aiSoundID, unsigned i
         return true;
     if (aiDelay > 0x2710)
         aiDelay = 0x2710;
-    PostMsg(5, aiSoundID, AddDelayB4E0(aiDelay), 0, NiPtrB4E0(), NiPoint3_ZERO);
+    PostMsg(5, aiSoundID, AddDelayB4E0(aiDelay), 0, NiPtrB4E0(), NiPoint3::ZERO);
     return true;
 }
 }  // namespace fnv_00adb4e0
@@ -2207,192 +1738,34 @@ void FUN_00adc560_cls::BSAudioManager_FadeOut(int aiID, int aiMilliseconds, unsi
     BSAudioManager_ComposeMessage(9, aiID, 0, aiMilliseconds, 0, NiPoint3((float)aiFollowUpAction, 0.0f, 0.0f));
 }
 
-struct Item_adc910
-{
-    Item_adc910* m_pkNext;
-    unsigned int m_uiKey;
-    BADC7D0Item* m_pkVal;
-};
-class Map_adc910
-{
-  public:
-    virtual ~Map_adc910();
-    virtual unsigned int KeyToHashIndex(unsigned int uiKey) const;
-    virtual bool IsKeysEqual(unsigned int uiKey1, unsigned int uiKey2) const;
-    unsigned int m_uiHashSize;
-    Item_adc910** m_ppkHashTable;
-    bool FUN_00a1e380(unsigned int uiKey, BADC7D0Item*& pkVal) const
-    {
-        unsigned int uiIndex = KeyToHashIndex(uiKey);
-        Item_adc910* pkItem = m_ppkHashTable[uiIndex];
-        while (pkItem)
-        {
-            if (IsKeysEqual(uiKey, pkItem->m_uiKey))
-            {
-                pkVal = pkItem->m_pkVal;
-                return true;
-            }
-            pkItem = pkItem->m_pkNext;
-        }
-        return false;
-    }
-};
-struct Loaded_adc910 : BADC7D0Item
-{
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    bool m_bLoadComplete;
-    bool IsLoaded() const
-    {
-        return m_bLoadComplete;
-    }
-};
-struct Cache_adc910
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    Map_adc910 m_kUnsortedGeometryList;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    CritSecA m_kCS;
-    bool BSAudioManager_IsPlaying(unsigned int aiSoundID);
-};
 // @fnv 0x00adc910
 // src: XBOX_PDB 0x00adc910
 // pdb: BSAudioManager::IsPlaying | BSAudioManager.obj | retail, upstream name already matches, high
 // pdb params: aiSoundID
 // pdb locals: si, bretValue
-bool Cache_adc910::BSAudioManager_IsPlaying(unsigned int aiSoundID)
+bool BSAudioManager::IsPlaying(unsigned int aiSoundID)
 {
-    BADC7D0Item* pkItem = 0;
-    EnterCriticalSection(&m_kCS);
-    bool bResult;
-    if (m_kUnsortedGeometryList.FUN_00a1e380(aiSoundID, pkItem))
-        bResult = pkItem && static_cast<Loaded_adc910*>(pkItem)->IsLoaded();
-    else
-        bResult = false;
-    LeaveCriticalSection(&m_kCS);
-    return bResult;
+    AudioSoundInfo* info = nullptr;
+    auto* lock = reinterpret_cast<CritSecA*>(StateCritSection);
+    EnterCriticalSection(lock);
+    const bool playing = SoundStateMap.GetAt(aiSoundID, info) && info && info->playing;
+    LeaveCriticalSection(lock);
+    return playing;
 }
-
-// pdb: structure ScrapHeapBuffer, size 0x8 (here 0x10), 2 members
-struct ScrapHeapBuffer
-{
-    int unk00, unk04, unk08;
-    int used;
-    int GetUsed()
-    {
-        return used;
-    }
-};
-
-template <class TKey, class TValue> struct BSMapBase
-{
-    struct Item
-    {
-        Item* next;
-        TKey key;
-        TValue value;
-    };
-    virtual unsigned int Hash(TKey key);
-    virtual bool Equal(TKey first, TKey second);
-    unsigned int bucketCount;
-    Item** buckets;
-    unsigned int count;
-    bool __thiscall GetAt(TKey key, TValue& value)
-    {
-        unsigned int bucket = Hash(key);
-        Item* item = buckets[bucket];
-        while (item)
-        {
-            if (Equal(key, item->key))
-            {
-                value = item->value;
-                return true;
-            }
-            item = item->next;
-        }
-        return false;
-    }
-};
-
-struct FUN_00adc9a0_shell
-{
-    int unk00, unk04, unk08, unk0C, unk10, unk14, unk18, unk1C;
-    int unk20, unk24, unk28, unk2C, unk30, unk34, unk38, unk3C;
-    int unk40, unk44, unk48, unk4C, unk50, unk54, unk58, unk5C, unk60;
-    BSMapBase<unsigned long, ScrapHeapBuffer*> heaps;
-    int unk74, unk78, unk7C, unk80, unk84, unk88, unk8C, unk90;
-    int unk94, unk98, unk9C, unkA0, unkA4, unkA8, unkAC, unkB0;
-    int unkB4, unkB8, unkBC, unkC0;
-    CritSecA criticalSection;
-    int __thiscall BSAudioManager_GetSoundType(unsigned long aiSoundID);
-};
 
 // @fnv 0x00adc9a0
 // src: COMMUNITY 0x00adc9a0
 // pdb: BSAudioManager::GetSoundType | BSAudioManager.obj | debug, upstream name already matches, high
 // pdb params: aiSoundID
 // pdb locals: si, iretValue
-int __thiscall FUN_00adc9a0_shell::BSAudioManager_GetSoundType(unsigned long aiSoundID)
+int BSAudioManager::BSAudioManager_GetSoundType(unsigned int aiSoundID)
 {
-    int uStack2 = 0;
-    ScrapHeapBuffer* iStack_c;
-    EnterCriticalSection(&criticalSection);
-    if (heaps.GetAt(aiSoundID, iStack_c))
-    {
-        uStack2 = iStack_c == 0 ? 0 : iStack_c->GetUsed();
-    }
-    else
-    {
-        uStack2 = 0;
-    }
-    LeaveCriticalSection(&criticalSection);
-    return uStack2;
+    AudioSoundInfo* info = nullptr;
+    auto* lock = reinterpret_cast<CritSecA*>(StateCritSection);
+    EnterCriticalSection(lock);
+    const int type = SoundStateMap.GetAt(aiSoundID, info) && info ? info->soundType : 0;
+    LeaveCriticalSection(lock);
+    return type;
 }
 
 typedef bool(__cdecl* AudioFileResolverD570)(const char* pcName, char* pcPath, unsigned int* puiFlags,
@@ -2438,7 +1811,6 @@ void AudioManagerD570::BSAudioManager_Precache(const char* apToCache, unsigned i
     }
 }
 
-extern "C" int __cdecl strcpy_s(char* dst, unsigned int size, const char* src);
 extern "C" unsigned int __cdecl FUN_00ae9d80(const char* path);
 struct SndHandleQ
 {
@@ -2928,9 +2300,9 @@ class FUN_00ae6f50 : public BaseObj_b5112
     int m_30;
     unsigned int m_34;
     FUN_00ae6f50(int apSound);
-    static __forceinline void* operator new(unsigned int size)
+    static __forceinline void* operator new(size_t size)
     {
-        return ((MemoryManagerAllocHelper*)&_g_memoryManager)->Allocate(size);
+        return ((MemoryManagerAllocHelper*)&_g_memoryManager)->Allocate(AudioHeapBytes(size));
     }
     static __forceinline void operator delete(void* memory)
     {
@@ -2939,17 +2311,8 @@ class FUN_00ae6f50 : public BaseObj_b5112
 };
 }
 
-extern const NiPoint3 NiPoint3_ZERO;
 extern double DAT_01088f48;
 extern char DAT_010a3488[];
-extern Setting g_011f6e80;
-extern Setting g_011f6e8c;
-extern Setting g_011f6e98;
-static __forceinline float& AudioSettingValue_adf080(Setting* setting)
-{
-    return setting ? setting->uValue.f : (*(float*)&DAT_01202800 = 0.0f);
-}
-
 struct AudioTls_adf080
 {
     unsigned int unk000;
@@ -3167,7 +2530,7 @@ struct SoundMessageRecord
     AudioMessageType_adf080 type;
     int id;
     int argument1;
-    UInt32 argument2;
+    uintptr_t argument2;
     AudioRef_adf080 object;
     union
     {
@@ -3190,7 +2553,7 @@ struct SoundMessageRecord
     {
         return argument1;
     }
-    __forceinline UInt32 GetArgument2() const
+    __forceinline uintptr_t GetArgument2() const
     {
         return argument2;
     }
@@ -3198,7 +2561,7 @@ struct SoundMessageRecord
     {
         argument1 = value;
     }
-    __forceinline void SetArgument2(UInt32 value)
+    __forceinline void SetArgument2(uintptr_t value)
     {
         argument2 = value;
     }
@@ -3211,7 +2574,11 @@ struct SoundMessageRecord
         return NiPoint3(floats[0], floats[1], floats[2]);
     }
 };
-typedef char AudioMessageSize_adf080[sizeof(SoundMessageRecord) == 0x20 ? 1 : -1];
+typedef char AudioMessageSize_adf080[
+    offsetof(SoundMessageRecord, argument2) == (sizeof(void*) == 4 ? 0x0c : 0x10) &&
+    offsetof(SoundMessageRecord, object) == (sizeof(void*) == 4 ? 0x10 : 0x18) &&
+    offsetof(SoundMessageRecord, floats) == (sizeof(void*) == 4 ? 0x14 : 0x20) &&
+    sizeof(SoundMessageRecord) == (sizeof(void*) == 4 ? 0x20 : 0x30) ? 1 : -1];
 
 struct AudioMessageNode_adf080
 {
@@ -3599,20 +2966,10 @@ struct AudioListener_adf080
 
 extern IOManager* DAT_01202d98;
 
-struct FUN_00aa5140
-{
-    unsigned int state[624];
-    unsigned int index;
-    unsigned int seed;
-    unsigned int mode;
-    FUN_00aa5140();
-    UInt32 __thiscall FUN_00aa5230(UInt32);
-};
 static __forceinline float AudioRandomRange_adf080(float minimum, float maximum)
 {
-    static FUN_00aa5140 generator;
-    UInt32 random = generator.FUN_00aa5230(0xffffffff);
-    return (float)(minimum + random * (maximum - minimum) / 4294967296.0);
+    // Both frequency variation and BSGameSound::Prepare consume the same PC stream.
+    return MersenneTwister::GetRandomGenerator()->Float(minimum, maximum);
 }
 
 static __forceinline BSAudio* GetAudio_adf080()
@@ -3658,7 +3015,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
             if (!fnv_00adf080::DAT_01202d98)
             {
                 BSAudioManager_ComposeMessage(37, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(), AudioRef_adf080(),
-                             fnv_00adf080::NiPoint3_ZERO);
+                             NiPoint3::ZERO);
             }
             else if (pkSound)
             {
@@ -3775,7 +3132,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                     if (bDialogueFade && !(pkSound->GetFlags() & 0x20) && !(pkSound->GetFlags() & 4) &&
                         !(pkSound->GetFlags() & 0x800) && !(pkSound->GetFlags() & 0x100000))
                     {
-                        pkSound->SetAttenuation20((UInt16)(AudioSettingValue_adf080(&g_011f6e80) * 100.0));
+                        pkSound->SetAttenuation20((UInt16)(g_011f6e80.uValue.f * 100.0));
                     }
                     if (pkSound->Random40())
                     {
@@ -3818,7 +3175,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 else
                 {
                     BSAudioManager_ComposeMessage(1, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                 AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                 AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
@@ -3889,7 +3246,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                         if (bDialogueFade && !(pkSound->GetFlags() & 0x20) && !(pkSound->GetFlags() & 4) &&
                             !(pkSound->GetFlags() & 0x800) && !(pkSound->GetFlags() & 0x100000))
                         {
-                            pkSound->SetAttenuation20((UInt16)(AudioSettingValue_adf080(&g_011f6e80) * 100.0));
+                            pkSound->SetAttenuation20((UInt16)(g_011f6e80.uValue.f * 100.0));
                         }
                         if (pkSound->Random40())
                         {
@@ -3927,14 +3284,14 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                     else
                     {
                         BSAudioManager_ComposeMessage(1, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                     AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                     AudioRef_adf080(), NiPoint3::ZERO);
                     }
                 }
             }
             else
             {
                 BSAudioManager_ComposeMessage(5, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(), AudioRef_adf080(),
-                             fnv_00adf080::NiPoint3_ZERO);
+                             NiPoint3::ZERO);
             }
             break;
         }
@@ -3959,7 +3316,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                         pkSound->Set200(false);
                         int followup = (UInt32)reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetAudioPosition().x;
                         if (followup > 0)
-                            BSAudioManager_ComposeMessage(followup, pkSound->GetID(), 0, 0, AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                            BSAudioManager_ComposeMessage(followup, pkSound->GetID(), 0, 0, AudioRef_adf080(), NiPoint3::ZERO);
                     }
                     else if (now < uiEndTime)
                     {
@@ -3979,7 +3336,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                         pkSound->Set200(false);
                         int followup = (UInt32)reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetAudioPosition().x;
                         if (followup > 0)
-                            BSAudioManager_ComposeMessage(followup, pkSound->GetID(), 0, 0, AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                            BSAudioManager_ComposeMessage(followup, pkSound->GetID(), 0, 0, AudioRef_adf080(), NiPoint3::ZERO);
                     }
                     else
                     {
@@ -4012,7 +3369,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                         pkSound->Set200(true);
                         pkSound->SetFade1c((double)(uiEndTime - now) / (uiEndTime - start));
                         BSAudioManager_ComposeMessage(11, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                     AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                     AudioRef_adf080(), NiPoint3::ZERO);
                     }
                     pkSound->RefreshVolume();
                     BSAudioManager_SetVoiceState(pkSound->GetID(), pkSound);
@@ -4022,20 +3379,20 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                     pkSound->SetAttenuation1c(0);
                     pkSound->Set200(false);
                     BSAudioManager_ComposeMessage(8, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                 AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                 AudioRef_adf080(), NiPoint3::ZERO);
                 }
                 else
                 {
                     BSAudioManager_ComposeMessage(11, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                 AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                 AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
         }
         case 13: {
             bDialogueFade = reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID() != 0;
-            UInt32 duration = bDialogueFade ? (UInt32)(AudioSettingValue_adf080(&g_011f6e98) * 1000.0)
-                                       : (UInt32)(AudioSettingValue_adf080(&g_011f6e8c) * 1000.0);
+            UInt32 duration = bDialogueFade ? (UInt32)(g_011f6e98.uValue.f * 1000.0)
+                                       : (UInt32)(g_011f6e8c.uValue.f * 1000.0);
             AudioSoundItem_adf080* iterator = (*reinterpret_cast<AudioSoundMap_adf080*>(SoundList)).GetFirst();
             UInt32 soundHandle;
             while (iterator)
@@ -4047,12 +3404,12 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                     if (bDialogueFade)
                     {
                         BSAudioManager_ComposeMessage(10, pkSound->GetID(), now, now + duration, AudioRef_adf080(),
-                                     NiPoint3(AudioSettingValue_adf080(&g_011f6e80), 0.0f, 0.0f));
+                                     NiPoint3(g_011f6e80.uValue.f, 0.0f, 0.0f));
                     }
                     else
                     {
                         BSAudioManager_ComposeMessage(12, pkSound->GetID(), now, now + duration, AudioRef_adf080(),
-                                     NiPoint3(AudioSettingValue_adf080(&g_011f6e80), 0.0f, 0.0f));
+                                     NiPoint3(g_011f6e80.uValue.f, 0.0f, 0.0f));
                     }
                 }
             }
@@ -4138,7 +3495,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 }
                 else if (!pkSound->Stopped10())
                 {
-                    BSAudioManager_ComposeMessage(16, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), 0, AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                    BSAudioManager_ComposeMessage(16, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), 0, AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
@@ -4226,7 +3583,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 {
                     if (duration && uiThreshold > 5000)
                     {
-                        BSAudioManager_ComposeMessage(9, pkSound->GetID(), now, now + duration, AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                        BSAudioManager_ComposeMessage(9, pkSound->GetID(), now, now + duration, AudioRef_adf080(), NiPoint3::ZERO);
                     }
                     else if (duration)
                     {
@@ -4255,7 +3612,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 {
                     if (duration)
                     {
-                        BSAudioManager_ComposeMessage(11, pkSound->GetID(), now, now + duration, AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                        BSAudioManager_ComposeMessage(11, pkSound->GetID(), now, now + duration, AudioRef_adf080(), NiPoint3::ZERO);
                     }
                     else
                     {
@@ -4269,7 +3626,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
         break;
         case 26: {
             UInt32 mask = reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1();
-            AddSlot((void*)mask, false);
+            AddSlot(mask, false);
             AudioSoundItem_adf080* iterator = (*reinterpret_cast<AudioSoundMap_adf080*>(SoundList)).GetFirst();
             UInt32 soundHandle;
             while (iterator)
@@ -4314,7 +3671,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
             UInt32 mask = reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1();
             AudioSoundItem_adf080* iterator = (*reinterpret_cast<AudioSoundMap_adf080*>(SoundList)).GetFirst();
             UInt32 soundHandle;
-            AddSlot((void*)mask, true);
+            AddSlot(mask, true);
             while (iterator)
             {
                 (*reinterpret_cast<AudioSoundMap_adf080*>(SoundList)).GetNext(iterator, soundHandle, pkSound);
@@ -4443,7 +3800,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 else if (!pkSound->Stopped10())
                 {
                     BSAudioManager_ComposeMessage(35, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                 AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                 AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
@@ -4561,7 +3918,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
             break;
         }
         case 52: {
-            (*reinterpret_cast<AudioMessageStack*>(GarbageMessages)).Push(apMsg);
+            GarbageMessages.Push(apMsg);
             if (IsMultiThreaded_adf080(GetAudio_adf080()) && GetThreadID_adf080() == dwAudioThreadID && pUpdateThread)
             {
                 ::DAT_011f6d98->bMultiThread = false;
@@ -4570,7 +3927,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
             break;
         }
         case 53: {
-            (*reinterpret_cast<AudioMessageStack*>(GarbageMessages)).Push(apMsg);
+            GarbageMessages.Push(apMsg);
             if (IsMultiThreaded_adf080(GetAudio_adf080()) && GetThreadID_adf080() == dwAudioThreadID && pUpdateThread)
             {
                 ::DAT_011f6d98->bMultiThread = false;
@@ -4619,7 +3976,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 }
                 else if (!pkSound->Stopped10())
                 {
-                    BSAudioManager_ComposeMessage(57, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), 0, AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                    BSAudioManager_ComposeMessage(57, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), 0, AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
@@ -4639,7 +3996,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 else if (!pkSound->Stopped10())
                 {
                     BSAudioManager_ComposeMessage(60, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                 AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                 AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
@@ -4654,7 +4011,7 @@ bool BSAudioManager::ProcessMessage_00adf080(::SoundMessageRecord* apMsg)
                 else if (!pkSound->Stopped10())
                 {
                     BSAudioManager_ComposeMessage(61, reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetID(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument1(), reinterpret_cast<fnv_00adf080::SoundMessageRecord*>(apMsg)->GetArgument2(),
-                                 AudioRef_adf080(), fnv_00adf080::NiPoint3_ZERO);
+                                 AudioRef_adf080(), NiPoint3::ZERO);
                 }
             }
             break;
@@ -4737,7 +4094,7 @@ void AudioLoadTask::Run()
         {
             DAT_011f6e0c = (unsigned int)static_cast<BSGameSound*>(SoundAssetTmp)->GetResource144();
             DAT_011f6e10 = ::GetTickCount();
-            BSAudioManager::GetRandomGenerator().BSAudioManager_ComposeMessage(0x33, 0, 0, (unsigned int)SoundAssetTmp, 0, NiPoint3_ZERO);
+            BSAudioManager::GetRandomGenerator().BSAudioManager_ComposeMessage(0x33, 0, 0, (unsigned int)SoundAssetTmp, 0, NiPoint3::ZERO);
         }
         else
         {
@@ -4751,149 +4108,9 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
 extern MemoryManager _g_memoryManager;
 
-struct SoundMessageRecord
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    SoundMessageRecord* pNext;
-
-    void __thiscall FUN_00ae86d0();
-    ~SoundMessageRecord()
-    {
-        int a;
-        int b;
-        int c;
-        int d;
-        FUN_00ae86d0();
-    }
-    static void operator delete(void* p)
-    {
-        _g_memoryManager.Deallocate(p);
-    }
-};
-
-inline void AudioMessageStack::PushOne(SoundMessageRecord* param_2)
-{
-    SoundMessageRecord* top = pTop;
-    param_2->pNext = top;
-    pTop = param_2;
-    iCount = iCount + 1;
-}
-
-
-inline unsigned int NowA()
-{
-    unsigned int tick = GetTickCount();
-    return tick;
-}
-
-// @fnv 0x00ae75f0
-// pdb: AudioMessageStack::Push | BSAudioManager.obj | retail, upstream name already matches, high
-// pdb params: apMsg
-void AudioMessageStack::Push(SoundMessageRecord* apMsg)
-{
-    if (apMsg != 0)
-    {
-        if (this->bBottomless && this->iCount > 0x200)
-        {
-            if ((unsigned int)(NowA() - this->iTimeLastAllocated) > 0x3E8)
-            {
-                delete apMsg;
-                return;
-            }
-        }
-        PushOne(apMsg);
-    }
-}
-
-namespace fnv_00ae76b0 {
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-
-
-template <class T> struct NiPointer_audio
-{
-    NiPointer_audio(T* pObject = 0) : m_pObject(pObject)
-    {
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    ~NiPointer_audio()
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-    }
-    T* m_pObject;
-};
-typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
-
-extern MemoryManager DAT_011f6238;
-struct FUN_00ae8650
-{
-    FUN_00ae8650()
-    {
-        m_uiID = 0;
-        m_uiValue1 = 0;
-        m_uiState = 0;
-        m_pNext = 0;
-        m_fPlaybackVolume = 0.0f;
-        m_fFrequency = 0.0f;
-        m_fPan = 0.0f;
-    }
-    static void* operator new(unsigned int uiSize)
-    {
-        return DAT_011f6238.Game_DoHeapAlloc(uiSize);
-    }
-    static void operator delete(void* p)
-    {
-        DAT_011f6238.Deallocate(p);
-    }
-    FUN_00ae8650* GetNext() const
-    {
-        return m_pNext;
-    }
-    unsigned int m_uiID;
-    unsigned int m_uiValue1;
-    unsigned int m_uiState;
-    FUN_00ae8650* m_pNext;
-    NiRefObjectPtr_audio m_spSound;
-    float m_fPlaybackVolume;
-    float m_fFrequency;
-    float m_fPan;
-};
-struct Pool_ae76b0
-{
-    unsigned int m_uiCount;
-    bool m_bCanGrow;
-    FUN_00ae8650* pAudioItems;
-    unsigned int m_uiLastAlloc;
-    FUN_00ae8650* AudioMessageStack_Pop_00ae76b0();
-};
-// @fnv 0x00ae76b0
-// src: COMMUNITY 0x00ae76b0
-FUN_00ae8650* Pool_ae76b0::AudioMessageStack_Pop_00ae76b0()
-{
-    FUN_00ae8650* pkNode = 0;
-    if (pAudioItems)
-    {
-        pkNode = pAudioItems;
-        pAudioItems = pAudioItems->GetNext();
-        pkNode->m_pNext = 0;
-        m_uiCount--;
-    }
-    else if (m_bCanGrow)
-    {
-        pkNode = new FUN_00ae8650;
-        pkNode->m_pNext = 0;
-        m_uiLastAlloc = GetTickCount();
-    }
-    return pkNode;
-}
-}  // namespace fnv_00ae76b0
+#include "fnv_audio_message_stack.inl"
 
 namespace fnv_00ae81e0 {
-extern "C" void* __cdecl _alloca(unsigned int);
 
 struct MemoryManagerAllocHelper
 {
@@ -4917,9 +4134,9 @@ template <class T> struct BSSimpleList_00ae81e0
     {
         RemoveAll();
     }
-    static void* operator new(unsigned int size)
+    static void* operator new(size_t size)
     {
-        return _g_memoryManager.Allocate(size);
+        return _g_memoryManager.Allocate(AudioHeapBytes(size));
     }
     static void operator delete(void* block)
     {
@@ -5024,7 +4241,7 @@ template <> void BSSimpleList_00ae81e0<unsigned char*>::ProcessEntries_00ae81e0(
     int j;
     int _num;
     _num = Count();
-    arr5 = (unsigned char**)_alloca(_num * 4 + 4);
+    arr5 = (unsigned char**)_alloca((static_cast<size_t>(_num) + 1) * sizeof(*arr5));
     if (!arr5)
     {
         SortList(cmp);
@@ -5186,9 +4403,9 @@ void* MakeMap9060()
 void FUN_00adcc10_shell::BSAudioManager_UnPauseAllOfType(int aiType, int abExactMatch)
 {
     if ((unsigned char)abExactMatch)
-        ((BSAudioManager*)this)->BSAudioManager_ComposeMessage(0x1d, 0, aiType, 0, 0, NiPoint3_ZERO);
+        ((BSAudioManager*)this)->BSAudioManager_ComposeMessage(0x1d, 0, aiType, 0, 0, NiPoint3::ZERO);
     else
-        ((BSAudioManager*)this)->BSAudioManager_ComposeMessage(0x1b, 0, aiType, 0, 0, NiPoint3_ZERO);
+        ((BSAudioManager*)this)->BSAudioManager_ComposeMessage(0x1b, 0, aiType, 0, 0, NiPoint3::ZERO);
 }
 
 namespace fnv_00ada0f0 {
@@ -5210,27 +4427,13 @@ struct NiAVObjPtr
     ~NiAVObjPtr();
 };
 
-struct AudioThreadA0
+struct AudioThreadA0 : BSThread
 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
+    BSSemaphore_adf080 m_kRelease;
     int unk38;
     BSSemaphore_adf080 m_kDone;
 
     void __thiscall ReleaseSemaphoreAndIncrement();
-    void __thiscall StopAndCloseHandle();
 
     void WaitDone()
     {
@@ -5372,27 +4575,9 @@ struct FUN_00ae8af0
         DAT_011f6238.Deallocate(p);
     }
 };
-struct MapQ
+struct MapQ : BSUIntPointerMap
 {
-    void* vt;
-    unsigned int m_uiHashSize;
-    void** m_ppkHashTable;
-    unsigned int m_uiCount;
-    bool IsEmpty() const
-    {
-        return m_uiCount == 0;
-    }
-    void* GetFirstPos() const
-    {
-        for (unsigned int i = 0; i < m_uiHashSize; i++)
-        {
-            if (m_ppkHashTable[i])
-                return m_ppkHashTable[i];
-        }
-        return 0;
-    }
-    void FUN_00a0c850(void*& kPos, unsigned int& key, FUN_00ae8af0*& val) const;
-    bool FUN_00a1e380(unsigned int key, FUN_00ae8af0*& val) const;
+    bool IsEmpty() const { return count == 0; }
     bool FUN_00a1e240(unsigned int key);
     void InsertOrUpdate(unsigned int key, FUN_00ae8af0* val);
     void ClearAll();
@@ -5416,14 +4601,15 @@ void OwnerQ::BSAudioManager_SynchVoiceStates()
     if (!m74.IsEmpty())
     {
         FUN_00ae8af0* SoundAssetTmp;
-        void* kPos = m74.GetFirstPos();
+        auto* kPos = m74.GetFirstPos();
         SoundAssetTmp = 0;
         while (kPos)
         {
             unsigned int uiID;
-            FUN_00ae8af0* pVal;
-            m74.FUN_00a0c850(kPos, uiID, pVal);
-            while (m64.FUN_00a1e380(uiID, SoundAssetTmp))
+            void* value;
+            m74.GetNext(kPos, uiID, value);
+            auto* pVal = static_cast<FUN_00ae8af0*>(value);
+            while (m64.GetAt(uiID, SoundAssetTmp))
             {
                 while (m64.FUN_00a1e240(uiID))
                     ;
@@ -5441,13 +4627,13 @@ void OwnerQ::BSAudioManager_SynchVoiceStates()
     if (bReport && !m64.IsEmpty())
     {
         Dead5();
-        void* pos = m64.GetFirstPos();
+        auto* pos = m64.GetFirstPos();
         Dead2();
         while (pos)
         {
             unsigned int uiID;
-            FUN_00ae8af0* pVal;
-            m64.FUN_00a0c850(pos, uiID, pVal);
+            void* value;
+            m64.GetNext(pos, uiID, value);
             Warning_005b5e40("AUDIO: ID %i Still In Map", uiID);
         }
         m74.ClearAll();
@@ -5631,7 +4817,6 @@ template <class T> class NiPointer_00adafa0
 };
 
 
-extern NiPoint3 DAT_011f426c;
 struct MessageA
 {
     int a, b, c, d;
@@ -5678,7 +4863,7 @@ void HostA::BSAudioManager_FreeQueueMessage(MessageA* apMsgToFree)
         NiObjectGarbage_Add(object.p);
         object = (NiAVObject*)0;
     }
-    apMsgToFree->Reset(DAT_011f426c, 0);
+    apMsgToFree->Reset(NiPoint3::ZERO, 0);
     stack.FUN_00ae75f0(apMsgToFree);
 }
 }  // namespace fnv_00adafa0
@@ -5779,7 +4964,6 @@ namespace fnv_00adb3e0 {
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 
-extern NiPoint3 DAT_011f426c;
 struct Host
 {
     bool BSAudioManager_IsPlaying(unsigned int);
@@ -5795,8 +4979,8 @@ bool Host::BSAudioManager_Play(unsigned int aiSoundID, bool abLoopPlayback)
     if (BSAudioManager_IsPlaying(aiSoundID))
         return true;
     if (abLoopPlayback)
-        BSAudioManager_ComposeMessage(0x2d, aiSoundID, 0, 0, (::RefObject*)0, DAT_011f426c);
-    BSAudioManager_ComposeMessage(1, aiSoundID, 0, 0, (::RefObject*)0, DAT_011f426c);
+        BSAudioManager_ComposeMessage(0x2d, aiSoundID, 0, 0, (::RefObject*)0, NiPoint3::ZERO);
+    BSAudioManager_ComposeMessage(1, aiSoundID, 0, 0, (::RefObject*)0, NiPoint3::ZERO);
     return true;
 }
 }  // namespace fnv_00adb3e0
@@ -5805,7 +4989,6 @@ namespace fnv_00adb610 {
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* plAddend);
 
 
-extern NiPoint3 DAT_011f426c;  // NiPoint3::ZERO
 
 
 struct Handler_adb610
@@ -5821,7 +5004,7 @@ struct Handler_adb610
 // pdb params: aiSoundID
 bool Handler_adb610::BSAudioManager_Stop(int aiSoundID)
 {
-    BSAudioManager_ComposeMessage(4, aiSoundID, 0, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(4, aiSoundID, 0, 0, 0, NiPoint3::ZERO);
     return false;
 }
 }  // namespace fnv_00adb610
@@ -5845,7 +5028,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adb690_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -5857,7 +5039,7 @@ struct FUN_00adb690_cls
 // pdb params: apObj, afFadeSeconds, aiFlags
 void FUN_00adb690_cls::BSAudioManager_StopMovingSounds(NiRefObject* apObj, float afFadeSeconds, int aiFlags)
 {
-    BSAudioManager_ComposeMessage(0x29, 0, (int)(afFadeSeconds * 1000.0), aiFlags, apObj, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x29, 0, (int)(afFadeSeconds * 1000.0), aiFlags, apObj, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adb690
 
@@ -5927,7 +5109,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adba70_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -5939,7 +5120,7 @@ struct FUN_00adba70_cls
 // pdb params: aiSoundID, afMin, afMax
 void FUN_00adba70_cls::BSAudioManager_SetMinMax(int aiSoundID, float afMin, float afMax)
 {
-    BSAudioManager_ComposeMessage(0x23, aiSoundID, (unsigned int)(afMin * 1000.0), (unsigned int)(afMax * 1000.0), 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x23, aiSoundID, (unsigned int)(afMin * 1000.0), (unsigned int)(afMax * 1000.0), 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adba70
 
@@ -5963,7 +5144,6 @@ inline void Dead8()
 }
 extern __declspec(thread) int g_tlsMemContext;
 
-extern NiPoint3 NiPoint3_ZERO;
 
 struct FUN_00ae86d0
 {
@@ -6051,7 +5231,7 @@ void AudioOwner::BSAudioManager_SetAttenuationCurve(int aiSoundID, unsigned shor
         AutoMemContext context(11);
         EnterCriticalSection(&critical);
         FUN_00ae86d0* message = AudioMessageStack_Pop();
-        message->CopyFrom(static_cast<const FUN_00ae86d0&>(FUN_00ae86d0(aiSoundID, (::RefObject*)0, NiPoint3_ZERO)));
+        message->CopyFrom(static_cast<const FUN_00ae86d0&>(FUN_00ae86d0(aiSoundID, (::RefObject*)0, NiPoint3::ZERO)));
         Dead6();
         message->SetValue(0, contour[0]);
         message->SetValue(1, contour[1]);
@@ -6084,7 +5264,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adbec0_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6096,7 +5275,7 @@ struct FUN_00adbec0_cls
 // pdb params: aiSoundID, aiReverbAtt
 void FUN_00adbec0_cls::BSAudioManager_SetReverbAttenuation(int aiSoundID, unsigned short aiReverbAtt)
 {
-    BSAudioManager_ComposeMessage(0x22, aiSoundID, aiReverbAtt, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x22, aiSoundID, aiReverbAtt, 0, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adbec0
 
@@ -6119,7 +5298,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adbf50_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6131,7 +5309,7 @@ struct FUN_00adbf50_cls
 // pdb params: aiSoundID
 bool FUN_00adbf50_cls::BSAudioManager_Release(int aiSoundID)
 {
-    BSAudioManager_ComposeMessage(0x26, aiSoundID, 0, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x26, aiSoundID, 0, 0, 0, NiPoint3::ZERO);
     return true;
 }
 }  // namespace fnv_00adbf50
@@ -6139,7 +5317,6 @@ bool FUN_00adbf50_cls::BSAudioManager_Release(int aiSoundID)
 namespace fnv_00adbfd0 {
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 
-extern NiPoint3 DAT_011f426c;
 
 
 struct FUN_00adbfd0_cls
@@ -6154,7 +5331,7 @@ struct FUN_00adbfd0_cls
 // pdb params: aiSoundID, apfnCallback, apSoundContext
 bool FUN_00adbfd0_cls::BSAudioManager_SetCompletionCallback(int aiSoundID, int apfnCallback, int apSoundContext)
 {
-    BSAudioManager_ComposeMessage(0x3a, aiSoundID, apSoundContext, apfnCallback, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x3a, aiSoundID, apSoundContext, apfnCallback, 0, NiPoint3::ZERO);
     return true;
 }
 }  // namespace fnv_00adbfd0
@@ -6178,7 +5355,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc050_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6190,7 +5366,7 @@ struct FUN_00adc050_cls
 // pdb params: aiSoundID, apfnCallback, apSoundContext
 bool FUN_00adc050_cls::BSAudioManager_SetPlayCallback(int aiSoundID, int apfnCallback, int apSoundContext)
 {
-    BSAudioManager_ComposeMessage(0x3b, aiSoundID, apSoundContext, apfnCallback, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x3b, aiSoundID, apSoundContext, apfnCallback, 0, NiPoint3::ZERO);
     return true;
 }
 }  // namespace fnv_00adc050
@@ -6214,7 +5390,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc0d0_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6226,7 +5401,7 @@ struct FUN_00adc0d0_cls
 // pdb params: aiSoundID, afNewVolume
 bool FUN_00adc0d0_cls::BSAudioManager_SetVolume(int aiSoundID, float afNewVolume)
 {
-    BSAudioManager_ComposeMessage(0x10, aiSoundID, (int)(afNewVolume * 1000.0), 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x10, aiSoundID, (int)(afNewVolume * 1000.0), 0, 0, NiPoint3::ZERO);
     return true;
 }
 }  // namespace fnv_00adc0d0
@@ -6250,7 +5425,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc160_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6261,7 +5435,7 @@ struct FUN_00adc160_cls
 // pdb: BSAudioManager::VolumeChanged | BSAudioManager.obj | retail, call graph (shared callers), high
 void FUN_00adc160_cls::BSAudioManager_SetRadioVolume()
 {
-    BSAudioManager_ComposeMessage(0xe, 0, 0, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0xe, 0, 0, 0, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc160
 
@@ -6284,7 +5458,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc1e0_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6296,7 +5469,7 @@ struct FUN_00adc1e0_cls
 // pdb params: aiID, apObj
 void FUN_00adc1e0_cls::BSAudioManager_SetObjectToFollow(int aiID, NiRefObject* apObj)
 {
-    BSAudioManager_ComposeMessage(0x27, aiID, 0, 0, apObj, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x27, aiID, 0, 0, apObj, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc1e0
 
@@ -6319,7 +5492,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc360_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6331,7 +5503,7 @@ struct FUN_00adc360_cls
 // pdb params: aiSoundID, aiStartTime
 void FUN_00adc360_cls::BSAudioManager_SetSynchStartTime(int aiSoundID, int aiStartTime)
 {
-    BSAudioManager_ComposeMessage(0x3c, aiSoundID, aiStartTime, aiStartTime, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x3c, aiSoundID, aiStartTime, aiStartTime, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc360
 
@@ -6354,7 +5526,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc3e0_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6366,7 +5537,7 @@ struct FUN_00adc3e0_cls
 // pdb params: aiSoundID
 void FUN_00adc3e0_cls::BSAudioManager_ClearSynchStartTime(int aiSoundID)
 {
-    BSAudioManager_ComposeMessage(0x3d, aiSoundID, 0, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x3d, aiSoundID, 0, 0, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc3e0
 
@@ -6389,7 +5560,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc460_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6401,7 +5571,7 @@ struct FUN_00adc460_cls
 // pdb params: aiSoundID, aiPriority
 void FUN_00adc460_cls::BSAudioManager_SetPriority(int aiSoundID, int aiPriority)
 {
-    BSAudioManager_ComposeMessage(0x41, aiSoundID, aiPriority, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x41, aiSoundID, aiPriority, 0, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc460
 
@@ -6409,7 +5579,6 @@ namespace fnv_00adc4e0 {
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* plAddend);
 
 
-extern NiPoint3 DAT_011f426c;  // NiPoint3::ZERO
 
 
 struct Handler_adb610
@@ -6425,7 +5594,7 @@ struct Handler_adb610
 // pdb params: aiSoundID, aiStart, aiStop
 void Handler_adb610::BSAudioManager_SetTimeConstraints(int aiSoundID, bool aiStart, bool aiStop)
 {
-    BSAudioManager_ComposeMessage(0x3e, aiSoundID, aiStart, aiStop, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x3e, aiSoundID, aiStart, aiStop, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc4e0
 
@@ -6448,7 +5617,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adc5f0_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6460,7 +5628,7 @@ struct FUN_00adc5f0_cls
 // pdb params: aiID, aiMilliseconds, aiFollowUpAction
 void FUN_00adc5f0_cls::BSAudioManager_FadeIn(int aiID, int aiMilliseconds, int aiFollowUpAction)
 {
-    BSAudioManager_ComposeMessage(0xb, aiID, 0, aiMilliseconds, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0xb, aiID, 0, aiMilliseconds, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adc5f0
 
@@ -6483,7 +5651,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adca20_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6495,7 +5662,7 @@ struct FUN_00adca20_cls
 // pdb params: aiTargetType, aiFadeTimeMS, aiMillibels
 void FUN_00adca20_cls::BSAudioManager_MuteAllOfType(int aiTargetType, int aiFadeTimeMS, int aiMillibels)
 {
-    BSAudioManager_ComposeMessage(0x18, aiMillibels, aiTargetType, aiFadeTimeMS, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x18, aiMillibels, aiTargetType, aiFadeTimeMS, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adca20
 
@@ -6518,7 +5685,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adcaa0_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6530,7 +5696,7 @@ struct FUN_00adcaa0_cls
 // pdb params: aiTargetType, aiFadeTimeMS
 void FUN_00adcaa0_cls::BSAudioManager_UnMuteAllOfType(int aiTargetType, int aiFadeTimeMS)
 {
-    BSAudioManager_ComposeMessage(0x19, 0, aiTargetType, aiFadeTimeMS, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x19, 0, aiTargetType, aiFadeTimeMS, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adcaa0
 
@@ -6553,7 +5719,6 @@ template <class T> struct NiPointer_audio
     T* m_pObject;
 };
 typedef NiPointer_audio<NiRefObject> NiRefObjectPtr_audio;
-extern NiPoint3 DAT_011f426c;
 struct FUN_00adcd00_cls
 {
     bool BSAudioManager_ComposeMessage(int aMsg, int aiID, int aiData, int apPointerData, NiRefObjectPtr_audio aspSmartPointerData, NiPoint3 aVector);
@@ -6565,7 +5730,7 @@ struct FUN_00adcd00_cls
 // pdb params: aiTargetType, aiFadeTimeMS
 void FUN_00adcd00_cls::BSAudioManager_KillAllOfType(int aiTargetType, int aiFadeTimeMS)
 {
-    BSAudioManager_ComposeMessage(0x2a, 0, aiTargetType, aiFadeTimeMS, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x2a, 0, aiTargetType, aiFadeTimeMS, 0, NiPoint3::ZERO);
 }
 }  // namespace fnv_00adcd00
 
@@ -6611,116 +5776,7 @@ struct Message
         return type;
     }
 };
-struct MsgNode
-{
-    MsgNode* next;
-    MsgNode* prev;
-    Message* value;
-};
-struct AudioPoolLock
-{
-    void Lock(const char*);
-    void Unlock();
-};
-extern AudioPoolLock poolLock;
-extern MsgNode* poolFree;
-void ReplenishPool();
-struct NodePoolView
-{
-    unsigned int count;
-    ~NodePoolView()
-    {}
-    MsgNode* AddHead()
-    {
-        poolLock.Lock(0);
-        if (!poolFree)
-            ReplenishPool();
-        MsgNode* item = poolFree;
-        MsgNode* next = item->next;
-        poolFree = next;
-        item->value = 0;
-        item->next = 0;
-        item->prev = 0;
-        poolLock.Unlock();
-        return item;
-    }
-    void Deallocate(MsgNode*);
-};
-struct AudioListBase
-{
-    MsgNode* head;
-    MsgNode* tail;
-    NodePoolView pool;
-    ~AudioListBase()
-    {
-        FUN_00ae8370();
-    }
-    void FUN_00ae8370()
-    {
-        MsgNode* item = head;
-        while (item)
-        {
-            MsgNode* old = item;
-            item = item->next;
-            old->value = 0;
-            pool.Deallocate(old);
-        }
-        pool.count = 0;
-        head = 0;
-        tail = 0;
-    }
-};
-struct FUN_00a1b940 : AudioListBase
-{
-    FUN_00a1b940();
-    ~FUN_00a1b940()
-    {}
-    Message* FUN_00ae7f90()
-    {
-        MsgNode* item = head;
-        head = head->next;
-        if (head)
-            head->prev = 0;
-        else
-            tail = 0;
-        Message* value = item->value;
-        item->value = 0;
-        pool.Deallocate(item);
-        --pool.count;
-        return value;
-    }
-    void FUN_00a11db0(MsgNode* item)
-    {
-        item->next = 0;
-        item->prev = tail;
-        if (tail)
-            tail->next = item;
-        else
-            head = item;
-        tail = item;
-        ++pool.count;
-    }
-    Message*& GetNext(MsgNode*& item)
-    {
-        Message*& value = item->value;
-        item = item->next;
-        return value;
-    }
-    MsgNode* NewNode()
-    {
-        return pool.AddHead();
-    }
-    __forceinline bool Empty()
-    {
-        return pool.count == 0;
-    }
-    __forceinline void Push(Message* const& message)
-    {
-        MsgNode* node = pool.AddHead();
-        node->value = message;
-        FUN_00a11db0(node);
-    }
-};
+using MessageList = BSPooledPointerList<Message>;
 struct GameSound
 {
     virtual ~GameSound();
@@ -6846,7 +5902,7 @@ struct GameSound
     unsigned int unk180;
     unsigned int unk184;
     unsigned int unk188;
-    FUN_00a1b940 messages;
+    MessageList messages;
     __forceinline bool Has(unsigned int mask)
     {
         return (state & mask) != 0;
@@ -7026,7 +6082,6 @@ inline BSAudio* Instance()
 }
 extern float DAT_011ac3a0;
 
-extern unsigned int DAT_011f426c, DAT_011f4270, DAT_011f4274;
 void __cdecl NiObjectGarbage_Add(NiRefObject*);
 inline void SafeDelete(GameSound* value)
 {
@@ -7160,9 +6215,7 @@ void AudioUpdate::BSAudioManager_ProcessSoundUpdates()
     {
         bool result = true;
         sound1 = 0;
-        *(unsigned int*)&origin41.x = DAT_011f426c;
-        *(unsigned int*)&origin41.y = DAT_011f4270;
-        *(unsigned int*)&origin41.z = DAT_011f4274;
+        origin41 = NiPoint3::ZERO;
         cursor5 = 0;
         entry24 = sounds.First();
         while (entry24)
@@ -7175,17 +6228,18 @@ void AudioUpdate::BSAudioManager_ProcessSoundUpdates()
                 if (sound1->Has(0x800) && sound1->Has(0x100) && sound1->HasMessages())
                 {
                     Message* message10 = 0;
-                    FUN_00a1b940* source9 = &sound1->messages;
-                    FUN_00a1b940 temporary;
-                    MsgNode* item9 = 0;
+                    MessageList* source9 = &sound1->messages;
+                    MessageList temporary;
+                    MessageList::Node* item9 = 0;
                     while (!source9->Empty())
                     {
-                        temporary.Push(source9->FUN_00ae7f90());
+                        temporary.Push(source9->PopFront());
                     }
-                    item9 = temporary.head;
+                    item9 = temporary.m_pkHead;
                     while (item9)
                     {
-                        message10 = temporary.GetNext(item9);
+                        message10 = item9->m_element;
+                        item9 = item9->m_pkNext;
                         if (message10)
                         {
                             if (message10->Type() == 30)
@@ -7194,7 +6248,7 @@ void AudioUpdate::BSAudioManager_ProcessSoundUpdates()
                     }
                     while (!temporary.Empty())
                     {
-                        message10 = temporary.FUN_00ae7f90();
+                        message10 = temporary.PopFront();
                         result = ProcessMessage_00adf080(message10);
                         BSAudioManager_FreeQueueMessage(message10);
                         message10 = 0;
@@ -7247,10 +6301,10 @@ void AudioUpdate::BSAudioManager_ProcessSoundUpdates()
                 if (sound1->HasMessages())
                 {
                     Message* message10 = 0;
-                    FUN_00a1b940* source9 = &sound1->messages;
+                    MessageList* source9 = &sound1->messages;
                     while (source9 && !source9->Empty())
                     {
-                        message10 = source9->FUN_00ae7f90();
+                        message10 = source9->PopFront();
                         BSAudioManager_FreeQueueMessage(message10);
                         message10 = 0;
                     }
@@ -7308,18 +6362,16 @@ void AudioUpdate::BSAudioManager_ProcessSoundUpdates()
 namespace fnv_00ae5a50 {
 // reconstruction of 0x00ae5a50
 extern "C" char DAT_011f6238;  // MemoryManager singleton
-extern "C" Setting DAT_011f6e68;  // Setting object
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long*);
 extern "C" void __cdecl FUN_005b5e40_v(const char*, ...);
 
 inline float& GetVolume_00ae5a50()
 {
-    return &DAT_011f6e68 ? DAT_011f6e68.uValue.f : (*(float*)&DAT_01202800 = 0.0f, *(float*)&DAT_01202800);
+    return g_011f6e68.uValue.f;
 }
 
 
-extern "C" NiPoint3 DAT_011f426c;
 
 struct R_00ae5a50
 {
@@ -7362,7 +6414,7 @@ struct Sub18_00ae5a50
         source = sourceBuf;
         f210 = 0.0f;
         f214 = 0.0f;
-        position = DAT_011f426c;
+        position = NiPoint3::ZERO;
         f224 = 0;
         f228 = 0.0f;
         f22c = 0.0f;
@@ -7402,9 +6454,9 @@ struct Msg_00ae5a50
         Set10(0);
         Set14(0);
     }
-    static inline void* operator new(unsigned int n)
+    static inline void* operator new(size_t n)
     {
-        return ((MemPool_00ae5a50*)&DAT_011f6238)->Game_DoHeapAlloc(n);
+        return ((MemPool_00ae5a50*)&DAT_011f6238)->Game_DoHeapAlloc(AudioHeapBytes(n));
     }
 };
 
@@ -7823,7 +6875,7 @@ R_00ae5a50 Mgr_00ae5a50::BSAudioManager_GetSoundHandleByFilename(char* apFilenam
         }
         local1417->m_08 = aiTypeFlags;
     }
-    BSAudioManager_ComposeMessage(0x25, local1417->ID(), 0, local1417, PtrArg_00ae5a50((NiRefObject*)0), DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x25, local1417->ID(), 0, local1417, PtrArg_00ae5a50((NiRefObject*)0), NiPoint3::ZERO);
     if (apSettingsContext && local141)
     {
         iResult3 = ((PFn1_00ae5a50)local141)(&result300, apSettingsContext, 0);
@@ -7841,65 +6893,6 @@ R_00ae5a50 Mgr_00ae5a50::BSAudioManager_GetSoundHandleByFilename(char* apFilenam
     return result300;
 }
 }  // namespace fnv_00ae5a50
-
-namespace fnv_00ae7550 {
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-
-
-struct Pool_ae7550
-{
-    void MemoryManager_Deallocate(void* apMem);
-};
-extern Pool_ae7550 DAT_011f6238;
-struct FUN_00ae86d0
-{
-    ~FUN_00ae86d0()
-    {
-        if (m_pReferencedObject)
-            NiObjectGarbage_Add(m_pReferencedObject);
-    }
-    static void operator delete(void* p)
-    {
-        DAT_011f6238.MemoryManager_Deallocate(p);
-    }
-    FUN_00ae86d0* GetNext() const
-    {
-        return m_pNext;
-    }
-    int unk00;
-    int unk04;
-    int unk08;
-    FUN_00ae86d0* m_pNext;
-    NiPointer<NiAVObject> m_pReferencedObject;
-    float unk14;
-    float unk18;
-    float unk1C;
-};
-struct List_ae7550
-{
-    unsigned int m_uiCount;
-    int unk04;
-    FUN_00ae86d0* m_pHead;
-    void SoundMessageStack_Clear();
-};
-// @fnv 0x00ae7550
-// src: COMMUNITY 0x00ae7550
-// pdb: AudioMessageStack::~AudioMessageStack | BSAudioManager.obj | retail, object-file run extension, low
-// pdb locals: ptmp
-void List_ae7550::SoundMessageStack_Clear()
-{
-    FUN_00ae86d0* pkNode = 0;
-    while (m_pHead)
-    {
-        pkNode = m_pHead;
-        m_pHead = m_pHead->GetNext();
-        m_uiCount--;
-        pkNode->m_pNext = 0;
-        delete pkNode;
-    }
-}
-}  // namespace fnv_00ae7550
 
 namespace fnv_00ae9150 {
 extern char DAT_010a3308;
@@ -7964,7 +6957,7 @@ struct FUN_00adb8e0_cls
 // pdb params: aiSoundID, aiFreqVariance
 bool FUN_00adb8e0_cls::BSAudioManager_SetFrequencyVariance(int aiSoundID, bool aiFreqVariance)
 {
-    ((DetectOwner*)this)->BSAudioManager_ComposeMessage(0x14, aiSoundID, aiFreqVariance, 0, DetectRefPtr(0), DAT_011f426c);
+    ((DetectOwner*)this)->BSAudioManager_ComposeMessage(0x14, aiSoundID, aiFreqVariance, 0, DetectRefPtr(0), NiPoint3::ZERO);
     return false;
 }
 
@@ -7994,7 +6987,7 @@ struct S00adc260_SoundOwnerA
 // pdb params: aiSoundID, aiMilliseconds
 void S00adc260_SoundOwnerA::BSAudioManager_Seek(int aiSoundID, int aiMilliseconds)
 {
-    BSAudioManager_ComposeMessage(0x3f, aiSoundID, aiMilliseconds, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x3f, aiSoundID, aiMilliseconds, 0, 0, NiPoint3::ZERO);
 }
 
 struct FUN_00adeff0_cls
@@ -8106,7 +7099,7 @@ void FUN_00adeff0_cls::BSAudioManager_SetListenerUnderwater(unsigned char abIsUn
     if (abIsUnderwater != m_bState)
     {
         m_bState = abIsUnderwater;
-        ((DetectOwner*)this)->BSAudioManager_ComposeMessage(0x37, 0, 0, 0, DetectRefPtr(0), DAT_011f426c);
+        ((DetectOwner*)this)->BSAudioManager_ComposeMessage(0x37, 0, 0, 0, DetectRefPtr(0), NiPoint3::ZERO);
     }
 }
 
@@ -8116,7 +7109,6 @@ extern __declspec(thread) int g_tlsMemContext;
 extern float DAT_01094c4c;
 extern double DAT_010a3470;
 extern float DAT_01012054;
-extern Setting DAT_011f6e5c;
 extern "C" void* _fnv_zlib_memset(void*, int, unsigned int);
 int __cdecl FUN_00ec65a6(char*, unsigned int, const char*);
 
@@ -8492,9 +7484,8 @@ struct EntryInfo : InfoHead
         d20 = info->head.m_bValueAt14;
     }
 };
-struct Mgr74Ada
+struct Mgr74Ada : BSUIntPointerMap
 {
-    bool FUN_00a1e380(int, EntryInfo**);
     void InsertOrUpdate(int, void*);
 };
 struct BSSoundInfoC
@@ -8507,14 +7498,6 @@ struct AllocatorAda
 {
     void* Game_DoHeapAlloc(unsigned int);
 };
-inline void* operator new(unsigned int n)
-{
-    return ((AllocatorAda*)&g_memoryManager)->Game_DoHeapAlloc(n);
-}
-inline void operator delete(void* p)
-{
-    g_memoryManager->Deallocate(p);
-}
 struct MemContext
 {
     int saved;
@@ -8650,8 +7633,7 @@ __forceinline void DebugInfo::SetName(Param2Ada* sound)
 }
 __forceinline bool ReadDebugSetting()
 {
-    char* pSel = &DAT_011f6e5c ? (char*)&DAT_011f6e5c.uValue.i : (*(char*)& DAT_01202800 = 0, (char*)&DAT_01202800);
-    return *(bool*)pSel;
+    return g_011f6e5c.uValue.b;
 }
 struct ThisClsAda
 {
@@ -8685,9 +7667,6 @@ struct ThisClsAda
     int unk06c;
     int unk070;
     Mgr74Ada mgr;
-    int unk078;
-    int unk07c;
-    int unk080;
     int unk084;
     int unk088;
     int unk08c;
@@ -8754,7 +7733,7 @@ void ThisClsAda::BSAudioManager_SetVoiceState(int aiID, Param2Ada* apSound)
     }
     LockCS(&cs);
     EntryInfo* pInfo = 0;
-    if (mgr.FUN_00a1e380(aiID, &pInfo))
+    if (mgr.GetAt(aiID, pInfo))
     {
         if (flag11_2)
             pInfo->SetDebug(descB_);
@@ -8781,7 +7760,7 @@ struct SoundOwnerA
 // pdb params: aiSoundID, abSetAtListener
 void SoundOwnerA::BSAudioManager_SetAtListener(int aiSoundID, bool abSetAtListener)
 {
-    BSAudioManager_ComposeMessage(0x40, aiSoundID, abSetAtListener, 0, 0, DAT_011f426c);
+    BSAudioManager_ComposeMessage(0x40, aiSoundID, abSetAtListener, 0, 0, NiPoint3::ZERO);
 }
 
 inline void DeadN()
@@ -8832,9 +7811,10 @@ struct NodeQ4
     int unk4;
     WrapQ4* pData;
 };
-inline void* operator new(unsigned int, PoolX& kMgr)
+inline void* operator new(size_t n, PoolX& kMgr)
 {
-    return kMgr.Game_DoHeapAlloc(0x38);
+    // Keep the original pool's minimum while accommodating wider objects.
+    return kMgr.Game_DoHeapAlloc(AudioHeapBytes(n < 0x38 ? 0x38 : n));
 }
 inline void operator delete(void* p, PoolX& kMgr)
 {
@@ -9055,12 +8035,8 @@ SoundQ* OwnerQ2::BSAudioManager_GetFromCache(unsigned int aiSoundHash, int aiDir
     return pResult;
 }
 
-extern "C" void* __cdecl _alloca(unsigned int);
 extern "C" char* __cdecl strcpy(char*, const char*);
-extern "C" int __cdecl sprintf(char*, const char*, ...);
 extern "C" char* __cdecl strcat(char*, const char*);
-extern "C" char* __cdecl strstr(const char*, const char*);
-extern char str_010a36c0[];
 extern char str_010a36b4[];
 extern char str_010a36a8[];
 extern char str_010a3694[];
@@ -9071,29 +8047,19 @@ extern char str_010a3650[];
 extern char str_010a3638[];
 extern char str_010a3624[];
 extern char str_010a3608[];
-extern char str_010a35f8[];
-extern char str_010a35c0[];
-extern char str_010a35a0[];
-extern char str_010a3560[];
-extern char str_010a353c[];
-extern char str_010a3524[];
 extern char str_010a352c[];
 extern char str_010a3534[];
 extern char str_01063958[];
 extern char str_010639ec[];
 extern char str_01013444[];
-inline void* operator new[](unsigned int size) throw()
-{
-    return DAT_011f6238.Game_DoHeapAlloc(size);
-}
 struct SoundNode;
 struct DebugList
 {
     SoundNode* item;
     DebugList* next;
-    static void* operator new(unsigned int n)
+    static void* operator new(size_t n)
     {
-        return DAT_011f6238.Game_DoHeapAlloc(n);
+        return DAT_011f6238.Game_DoHeapAlloc(AudioHeapBytes(n));
     }
     DebugList()
     {
@@ -9218,7 +8184,7 @@ struct DebugList
         int output;
         int count;
         count = Count();
-        items = (SoundNode**)_alloca(count * 4 + 4);
+        items = (SoundNode**)_alloca((static_cast<size_t>(count) + 1) * sizeof(*items));
         if (!items)
         {
             SortNodes(compare);
@@ -9248,9 +8214,9 @@ struct DebugList
 };
 struct SoundNode
 {
-    static void* operator new(unsigned int size) throw()
+    static void* operator new(size_t size) throw()
     {
-        return DAT_011f6238.Game_DoHeapAlloc(size);
+        return size > UINT_MAX ? 0 : DAT_011f6238.Game_DoHeapAlloc(static_cast<unsigned>(size));
     }
     SoundNode()
     {
@@ -9274,9 +8240,7 @@ struct SoundDebugDescription
     char fullNameBuffer[260];
     float volume;
     float frequency;
-    unsigned int unknown218;
-    unsigned int unknown21c;
-    float attenuation;
+    NiPoint3 debugVector; // The PC diagnostic prints the third component as distance.
     unsigned int unknown224;
     unsigned int unknown228;
     unsigned int unknown22c;
@@ -9291,9 +8255,7 @@ struct SoundDebugDescription
         fullName = fullNameBuffer;
         volume = 0.0f;
         frequency = 0.0f;
-        unknown218 = *(unsigned int*)&NiPoint3_ZERO.x;
-        unknown21c = *(unsigned int*)&NiPoint3_ZERO.y;
-        attenuation = NiPoint3_ZERO.z;
+        debugVector = NiPoint3::ZERO;
         unknown224 = 0;
         unknown228 = 0;
         unknown22c = 0;
@@ -9332,9 +8294,7 @@ struct SoundDebugDescription
         }
         volume = other.volume;
         frequency = other.frequency;
-        unknown218 = other.unknown218;
-        unknown21c = other.unknown21c;
-        attenuation = other.attenuation;
+        debugVector = other.debugVector;
         unknown224 = other.unknown224;
         unknown228 = other.unknown228;
         unknown22c = other.unknown22c;
@@ -9442,11 +8402,11 @@ DebugList* AudioSystem::BSAudioManager_GetDebugString(unsigned int aiPage)
     char _copy[260];
     char* last2;
     SoundRecord* currentSound6;
-    char formatted[260];
+    constexpr size_t debugLineSize = 260;
     if (aiPage < 99)
     {
-        buffer_ = new char[260];
-        sprintf(buffer_, str_010a36c0, aiPage + 1);
+        buffer_ = new char[debugLineSize];
+        sprintf_s(buffer_, debugLineSize, "Page %i", static_cast<int>(aiPage + 1));
         if (aiPage == 1)
         {
             strcat(buffer_, str_010a36b4);
@@ -9498,8 +8458,8 @@ DebugList* AudioSystem::BSAudioManager_GetDebugString(unsigned int aiPage)
             includeSpecial = true;
         }
         head8->FUN_00af25b0(new SoundNode(0, buffer_));
-        buffer_ = new char[260];
-        sprintf(buffer_, str_010a35f8);
+        buffer_ = new char[debugLineSize];
+        sprintf_s(buffer_, debugLineSize, "ID\tIsPlaying?");
         head8->FUN_00af25b0(new SoundNode(1, buffer_));
     }
     else if (aiPage == 99)
@@ -9516,7 +8476,7 @@ DebugList* AudioSystem::BSAudioManager_GetDebugString(unsigned int aiPage)
     for (; current != 0 && entries4 < 20;)
     {
         sounds.FUN_00a0c850(&current, &nextIndex4, &currentSound6);
-        buffer_ = new char[260];
+        buffer_ = new char[debugLineSize];
         totalTime3 = 0;
         if (currentSound6 != 0)
         {
@@ -9555,38 +8515,39 @@ DebugList* AudioSystem::BSAudioManager_GetDebugString(unsigned int aiPage)
                     delete[] buffer_;
                     continue;
                 }
+                // The PC formats signed 32-bit IDs and times. A long path plus
+                // the timing fields can exceed the fixed-size diagnostic row.
+                const int id = static_cast<int>(soundID2);
+                const int currentTime = static_cast<int>(description.currentTime);
+                const int maxTime = static_cast<int>(description.maxTime);
+                const int duration = static_cast<int>(description.duration);
                 if (currentSound6->GetFlags() & 2)
                 {
-                    sprintf(formatted, str_010a35c0, soundID2, description.fullName,
-                            (currentSound6->IsPlaying() ? str_01063958 : str_010639ec), (double)description.attenuation,
-                            (double)description.volume, (double)description.frequency, description.currentTime,
-                            description.maxTime, description.duration);
+                    snprintf(buffer_, debugLineSize, "%i:%s\t [%s][Dist:%.2f] [%.0f/%.0f] [ST:%i][SY:%i][D:%i]",
+                             id, description.fullName, currentSound6->IsPlaying() ? str_01063958 : str_010639ec,
+                             description.debugVector.z, description.volume, description.frequency, currentTime, maxTime, duration);
                 }
                 else if ((currentSound6->GetFlags() & 1) && !(currentSound6->GetFlags() & 0x8000000))
                 {
-                    sprintf(formatted, str_010a35a0, soundID2, description.fullName,
-                            (currentSound6->IsPlaying() ? str_01063958 : str_010639ec), description.currentTime,
-                            description.maxTime);
+                    snprintf(buffer_, debugLineSize, "%i:%s\t [%s][2D] [ST:%i][SY:%i]", id, description.fullName,
+                             currentSound6->IsPlaying() ? str_01063958 : str_010639ec, currentTime, maxTime);
                 }
                 else if ((currentSound6->GetFlags() & 1) && (currentSound6->GetFlags() & 0x8000000))
                 {
-                    sprintf(formatted, str_010a3560, soundID2, description.fullName,
-                            (currentSound6->IsPlaying() ? str_01063958 : str_010639ec), (double)description.attenuation,
-                            (double)description.volume, (double)description.frequency, description.currentTime,
-                            description.maxTime, description.duration);
+                    snprintf(buffer_, debugLineSize, "%i:%s\t [%s][2DRADIUS][Dist:%.2f][%.0f/%.0f][ST:%i][SY:%i][D:%i]",
+                             id, description.fullName, currentSound6->IsPlaying() ? str_01063958 : str_010639ec,
+                             description.debugVector.z, description.volume, description.frequency, currentTime, maxTime, duration);
                 }
                 else
                 {
-                    sprintf(formatted, str_010a353c, soundID2, description.fullName,
-                            (currentSound6->IsPlaying() ? str_01063958 : str_010639ec), description.currentTime,
-                            description.maxTime);
+                    snprintf(buffer_, debugLineSize, "%i:%s\t [%s][ERROR] [ST:%i][SY:%i]", id, description.fullName,
+                             currentSound6->IsPlaying() ? str_01063958 : str_010639ec, currentTime, maxTime);
                 }
-                strcpy_s(buffer_, 260, formatted);
             }
             else
             {
-                sprintf(formatted, str_010a3524, soundID2, currentSound6->IsPlaying() ? str_010a3534 : str_010a352c);
-                strcat(buffer_, formatted);
+                sprintf_s(buffer_, debugLineSize, "%i\t%s", static_cast<int>(soundID2),
+                          currentSound6->IsPlaying() ? str_010a3534 : str_010a352c);
             }
             head8->FUN_00af25b0(new SoundNode(soundID2 + 2, buffer_));
             ++entries4;

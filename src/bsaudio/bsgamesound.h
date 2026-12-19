@@ -9,20 +9,17 @@
 //   0x00ae9fb0  BSGameSound::SetListenerID  (25 bytes)
 //
 // uiSoundFlags at +0x10, m_fRolloff at +0x24 and m_uiSoundParameter7 at
-// +0x154. NiPoint3 is the canonical engine header; NiTPointerList derives
-// from the NiTPointerListBase template shipped in layout_support.h.
+// +0x154 on PC x86. Use the engine's list type, not a second template
+// definition or the omnibus 32-bit layout checks.
 #ifndef FNV_BSGAMESOUND_H
 #define FNV_BSGAMESOUND_H
 
 
-#include "layout_support.h"
+#include <stddef.h>
+#include "NiTPointerList.h"
 #include "NiPoint3.h"
 
 class SoundMessageRecord;
-
-template <class T> class NiTPointerList : public NiTPointerListBase<NiTPointerAllocator<T>, T>
-{
-};
 
 #pragma pack(push, 4)
 class BSGameSound
@@ -93,11 +90,19 @@ class BSGameSound
     }
 };
 #pragma pack(pop)
-FNV_STATIC_ASSERT(sizeof(BSGameSound) == 0x198);
-FNV_STATIC_ASSERT(offsetof(BSGameSound, m_ppVirtualMethodTable) == 0x0);
-FNV_STATIC_ASSERT(offsetof(BSGameSound, uiSoundFlags) == 0x10);
-FNV_STATIC_ASSERT(offsetof(BSGameSound, m_fRolloff) == 0x24);
-FNV_STATIC_ASSERT(offsetof(BSGameSound, m_uiSoundParameter7) == 0x154);
-FNV_STATIC_ASSERT(offsetof(BSGameSound, m_kLocation) == 0x17C);
-FNV_STATIC_ASSERT(offsetof(BSGameSound, m_kMessageList) == 0x18C);
+// VC9 does not implement static_assert. Keep the original typedef-based
+// failure mode there and report the actual failing expression in modern MSVC.
+#if defined(_MSC_VER) && _MSC_VER < 1600
+#define FNV_SOUND_CHECK(name, condition) typedef char name[(condition) ? 1 : -1]
+#else
+#define FNV_SOUND_CHECK(name, condition) static_assert((condition), #condition)
+#endif
+FNV_SOUND_CHECK(sound_size, sizeof(BSGameSound) == (sizeof(void*) == 4 ? 0x198 : 0x1b8));
+FNV_SOUND_CHECK(sound_vtable, offsetof(BSGameSound, m_ppVirtualMethodTable) == 0);
+FNV_SOUND_CHECK(sound_flags, offsetof(BSGameSound, uiSoundFlags) == 0x0c + sizeof(void*));
+FNV_SOUND_CHECK(sound_rolloff, offsetof(BSGameSound, m_fRolloff) == 0x20 + sizeof(void*));
+FNV_SOUND_CHECK(sound_listener, offsetof(BSGameSound, m_uiSoundParameter7) == 0x150 + sizeof(void*));
+FNV_SOUND_CHECK(sound_location, offsetof(BSGameSound, m_kLocation) == 0x168 + 5 * sizeof(void*));
+FNV_SOUND_CHECK(sound_messages, offsetof(BSGameSound, m_kMessageList) == 0x178 + 5 * sizeof(void*));
+#undef FNV_SOUND_CHECK
 #endif

@@ -19,6 +19,7 @@ class NiRenderTargetGroup;
 #include "../../../../include/NiD3DShaderInterface.h"
 #include "../../../../include/NiDX9ShaderDeclaration.h"
 #include "../../../../include/NiDX9Renderer.h"
+#include "../../../../include/BSShaderStage.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiGeometryData.h"
 #include "../../../../include/NiTransform.h"
@@ -27,6 +28,9 @@ class NiRenderTargetGroup;
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiFrustum.h"
 #include "../../../../include/NiPropertyState.h"
+#include <new>
+#include <limits.h>
+#include <string.h>
 #include "../../../../include/NiShaderFactory.h"
 #include "../../../../include/NiTMapBase.h"
 #include "../../../../include/NiTMap.h"
@@ -60,7 +64,6 @@ __forceinline void* operator new(unsigned int size, PixelDataAllocationTag) { re
 enum AlphaPropertyAllocationTag { AllocateAlphaProperty };
 __forceinline void* operator new(unsigned int size, AlphaPropertyAllocationTag) { return NiAlphaProperty::operator new(size); }
 // Preserve the original aggregate copy of the point's storage.
-extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 #pragma intrinsic(memcpy)
 __forceinline void CopyPoint3Storage(NiPoint3& dest, const NiPoint3& source)
 {
@@ -1403,7 +1406,6 @@ bool __thiscall S_00e69a20::CreateDepthStencilBuffer(Ni2DBuffer* apBuffer, NiPix
 	return NiDX9AdditionalDepthStencilBufferData::Create(dev, &apBuffer, apPixelFormat, c);
 }
 
-extern "C" char* __cdecl strcat_s(char* dest, unsigned int size, const char* src);
 struct FUN_00e69c00_shell {
     char pad[0x5cc];
     unsigned int flags;
@@ -4242,7 +4244,6 @@ struct VBManager_e6da60
     bool CreateStream(Packet_e6da60* pkPacket, unsigned int uiIndex);
 };
 
-extern int DAT_011bf558;
 
 // NiDX9Renderer stream-packing view: manager at 0x8bc; its shared header lacks BuildPacket (0x00e6da60).
 struct ShaderStreamPacketBuilder
@@ -4369,8 +4370,8 @@ bool ShaderStreamPacketBuilder::BuildPacket(Packet_e6da60* pkPacket, NiGeometryD
     bool bHas24 = pkModel->m_pkNormal != 0;
     bool bF000 = bHas24 && (pkModel->m_usDataFlags & 0xF000);
     unsigned int uiFlagBits = pkModel->m_usDataFlags & 1;
-    if (uiFlagBits > DAT_011bf558)
-        uiFlagBits = DAT_011bf558;
+    if (uiFlagBits > static_cast<int>(BSStageState::maxBlendStages))
+        uiFlagBits = static_cast<int>(BSStageState::maxBlendStages);
     unsigned int uiFlags = 0;
     if (bHas28)
         uiFlags = 0x400000;
@@ -7267,7 +7268,14 @@ bool FUN_00e75000_cls::ProcessPendingNodes() {
     return true;
 }
 
-__forceinline void* NiPropertyState::operator new(unsigned int amount) { return g_memoryManager.Allocate(amount); }
+__forceinline void* NiPropertyState::operator new(size_t amount)
+{
+#if defined(_M_X64)
+    if (amount > UINT_MAX)
+        throw std::bad_alloc();
+#endif
+    return g_memoryManager.Allocate(static_cast<unsigned int>(amount));
+}
 
 namespace fnv_00e750e0 {
 struct Property : NiMemObject { int unk00,unk04,unk08,unk0c,unk10,unk14; unsigned short flags,unk1a; };
@@ -10689,9 +10697,6 @@ struct ShaderMemMgr {
 };
 extern ShaderMemMgr g_shaderMemMgr;
 
-inline void* operator new[](unsigned int size) { return g_shaderMemMgr.Allocate(size); }
-inline void operator delete[](void* p) { g_shaderMemMgr.Deallocate(p); }
-
 struct ShaderVertexElement {
     unsigned short Stream;
     unsigned short Offset;
@@ -12157,8 +12162,8 @@ bool PackingRenderer::UpdatePackingPacket(PackingPacket* packet, NiGeometryData*
     bool has24 = model->m_pkNormal != 0;
     bool extra = has24 && (model->m_usDataFlags & 0xf000) != 0;
     unsigned int mode = model->m_usDataFlags & 1;
-    if (mode > (unsigned int)DAT_011bf558)
-        mode = DAT_011bf558;
+    if (mode > BSStageState::maxBlendStages)
+        mode = BSStageState::maxBlendStages;
     unsigned int flags = 0;
     if (has28) flags = 0x400000;
     if (has24) flags |= 0x800000;
@@ -16038,7 +16043,6 @@ void E71E40::RemoveItemsFromMap(FUN_00e744b0_Src* p) {
 
 }
 
-extern "C" void* __cdecl memset(void*,int,unsigned int);
 
 void* NiMalloc(unsigned int);
 struct RendererBase {
@@ -18833,7 +18837,7 @@ bool GeometryPacketBuilder::PrepareGeometryPacket(Packet108* packet, fnv_00e71fe
  bool colors = source->colors != 0;
  bool extra = colors && (source->flags & 0xf000);
  unsigned int tex = source->flags & 1;
- if (tex > (unsigned int)DAT_011bf558) tex = DAT_011bf558;
+ if (tex > BSStageState::maxBlendStages) tex = BSStageState::maxBlendStages;
  unsigned int flags = 0;
  if (normals) flags = 0x400000;
  if (colors) flags |= 0x800000;
@@ -21025,7 +21029,6 @@ void RendererPacketMap::SetMapEntryWithReferenceCounting(unsigned int key, Refer
 }
 
 namespace fnv_00e73eb0 {
-extern "C" void* __cdecl memmove(void* pvDst, const void* pvSrc, unsigned int uiSize);
 
 void __cdecl Object_DoNothing(const char* pcMessage);
 
@@ -24989,7 +24992,6 @@ unsigned int NiD3DShaderDeclaration_Pack_UnsignedShortToUByteColor(Stream_e78910
     return uiBytesWritten;
 }
 
-extern "C" void* __cdecl memcpy(void*,const void*,unsigned int);
 struct Stream78 {
  unsigned short type, unk02;
  unsigned short components, unk06;
@@ -25326,41 +25328,32 @@ void __cdecl NiOutputDebugString_stub(const char*);
 void __cdecl NiD3DPass_SetMaxTextureBlendStages(int);
 void __cdecl NiD3DPass_SetMaxSimultaneousTextures(int);
 void __cdecl NiD3DPass_SetMaxSamplers(int);
-extern bool DAT_0126f0d1;
-extern bool DAT_0126f0d2;
-extern unsigned int DAT_0126f050;
-extern unsigned int DAT_0126f054;
-extern unsigned int DAT_0126f058;
-extern unsigned int DAT_0126f05c;
-extern unsigned int DAT_0126f060;
-extern unsigned int DAT_0126f064;
-extern unsigned int DAT_0126f068;
-extern unsigned int DAT_0126f06c;
-extern unsigned int DAT_0126f070;
-extern unsigned int DAT_0126f074;
-extern unsigned int DAT_0126f078;
-extern unsigned int DAT_0126f07c;
-extern unsigned int DAT_0126f080;
-extern unsigned int DAT_0126f084;
-extern unsigned int DAT_0126f088;
-extern unsigned int DAT_0126f08c;
-extern unsigned int DAT_0126f090;
-extern unsigned int DAT_0126f094;
-extern unsigned int DAT_0126f098;
-extern unsigned int DAT_0126f09c;
-extern unsigned int DAT_0126f0a0;
-extern unsigned int DAT_0126f0a4;
-extern unsigned int DAT_0126f0a8;
-extern unsigned int DAT_0126f0ac;
-extern unsigned int DAT_0126f0b0;
-extern unsigned int DAT_0126f0b4;
-extern unsigned int DAT_0126f0b8;
-extern unsigned int DAT_0126f0bc;
-extern unsigned int DAT_0126f0c0;
-extern unsigned int DAT_0126f0c4;
-extern unsigned int DAT_0126f0c8;
-extern unsigned int DAT_0126f0cc;
-extern unsigned int DAT_0126f0e4;
+bool DAT_0126f0d1 = 0;
+bool DAT_0126f0d2 = 0;
+BSStageState::Filter BSStageState::filters[8] = {};
+BSStageState::Address BSStageState::addresses[4] = {};
+unsigned int DAT_0126f0e4 = 0;
+
+// PC 0x00e6c240: device-dependent defaults are shared with the native
+// renderer. The two anisotropy bits are independent.
+void BSStageState::InitializeSamplers(unsigned filterCaps, unsigned textureCaps)
+{
+    DAT_0126f0d1 = (filterCaps & 0x400u) != 0;
+    DAT_0126f0d2 = (filterCaps & 0x4000000u) != 0;
+    addresses[0] = {3, 3};
+    addresses[1] = {3, 1};
+    addresses[2] = {1, 3};
+    addresses[3] = {1, 1};
+    filters[0] = {1, 1, 0};
+    filters[1] = {2, 2, 0};
+    filters[2] = {2, 2, 2};
+    filters[3] = {1, 1, 1};
+    filters[4] = {1, 1, 2};
+    filters[5] = {2, 2, 1};
+    filters[6] = {DAT_0126f0d1 ? 3u : 2u, DAT_0126f0d2 ? 3u : 2u, 2};
+    filters[7] = {3, 2, 0};
+    DAT_0126f0e4 = (textureCaps & 0x400u) ? 0x103u : 2u;
+}
 struct D3DCapsStandIn {
     unsigned int unk00;
     unsigned int unk04;
@@ -25971,45 +25964,7 @@ public:
     bool NiDX9Renderer_InitializeDeviceCaps(void* kPresentParams);
     __forceinline void InitSamplerGlobals()
     {
-    bool bAniso = (m_kDeviceCapabilities.TextureFilterCaps & 0x400) != 0;
-    DAT_0126f0d1 = bAniso;
-    bool bAnisoMag = (m_kDeviceCapabilities.TextureFilterCaps & 0x4000000) != 0;
-    DAT_0126f0d2 = bAnisoMag;
-
-
-    DAT_0126f0c4 = 3;
-    DAT_0126f058 = 0;
-    DAT_0126f064 = 0;
-    DAT_0126f0ac = 0;
-    DAT_0126f0b8 = 3;
-    DAT_0126f0b0 = 3;
-    DAT_0126f0b4 = 3;
-    DAT_0126f0a4 = 3;
-    DAT_0126f09c = DAT_0126f0d2 ? 3 : 2;
-    DAT_0126f0c8 = 1;
-    DAT_0126f0cc = 1;
-    DAT_0126f0c0 = 1;
-    DAT_0126f0bc = 1;
-    DAT_0126f054 = 1;
-    DAT_0126f050 = 1;
-    DAT_0126f060 = 2;
-    DAT_0126f05c = 2;
-    DAT_0126f06c = 2;
-    DAT_0126f068 = 2;
-    DAT_0126f070 = 2;
-    DAT_0126f078 = 1;
-    DAT_0126f074 = 1;
-    DAT_0126f07c = 1;
-    DAT_0126f084 = 1;
-    DAT_0126f080 = 1;
-    DAT_0126f088 = 2;
-    DAT_0126f090 = 2;
-    DAT_0126f08c = 2;
-    DAT_0126f094 = 1;
-    DAT_0126f0a8 = 2;
-    DAT_0126f0a0 = 2;
-    DAT_0126f098 = DAT_0126f0d1 ? 3 : 2;
-    DAT_0126f0e4 = (m_kDeviceCapabilities.TextureCaps & 0x400) ? 0x103 : 2;
+        BSStageState::InitializeSamplers(m_kDeviceCapabilities.TextureFilterCaps, m_kDeviceCapabilities.TextureCaps);
     }
 };
 
@@ -27889,7 +27844,6 @@ bool __thiscall ThisObj::BuildPacketEntries(void* a1, void* pkModel, Arg3* pkArg
     return bResult;
 }
 
-extern "C" void* __cdecl memset(void*,int,unsigned int);
 extern "C" void* __cdecl FUN_00ec61c0(void*,int,unsigned int);
 struct InitAdapterList;
 extern InitAdapterList* DAT_0126f0e8;
@@ -32904,7 +32858,6 @@ void Se745_StandinRenderer::NiDX9Renderer_RenderTriShape2(Se745_Src* apSrc) {
     pData->m_0e &= 0xf000;
 }
 
-inline void* operator new(unsigned int, void* p){return p;}
 namespace RendererReset {
 
 

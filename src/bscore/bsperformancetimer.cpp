@@ -1,6 +1,8 @@
 // bscore/bsperformancetimer.cpp: PerformanceTimerManager (3 functions)
 
 #include "bsperformancetimer_decls.h"
+#include <new>
+
 // @fnv 0x0045d260
 PerformanceMeasurement* PerformanceTimerManager::Register(char*, char*, bool, bool)
 {
@@ -22,8 +24,6 @@ PerformanceTimerManager* PerformanceTimerManager::BeginFrame()
     }
     return this;
 }
-
-void* __cdecl operator new(unsigned int);
 
 struct FUN_006ff690
 {

@@ -1,3 +1,4 @@
+#include "../../../../include/InterfaceManager.h"
 #include "../../../../include/RouletteMenu.h"
 #include "../../../../include/BSString.h"
 #include "../../../../include/NiPoint3.h"
@@ -2423,8 +2424,6 @@ extern int DAT_011da870;
 
 bool __cdecl Interface_IsTopMenuID(int a1);
 float __cdecl NiAbs_00408820(float a1);
-double __cdecl FUN_00715d40();
-double __cdecl InterfaceManager_GetRealScreenWidth();
 
 static float s_fSpinTime;
 static int s_iLastState = 4;
@@ -2485,8 +2484,6 @@ void RouletteMenu::DoIdle_007bd2a0()
     using fnv_007bd2a0::DAT_011da870;
     using fnv_007bd2a0::Interface_IsTopMenuID;
     using fnv_007bd2a0::NiAbs_00408820;
-    using fnv_007bd2a0::FUN_00715d40;
-    using fnv_007bd2a0::InterfaceManager_GetRealScreenWidth;
     using fnv_007bd2a0::s_fSpinTime;
     using fnv_007bd2a0::s_iLastState;
     using fnv_007bd2a0::s_bValidBet;
@@ -2550,8 +2547,8 @@ void RouletteMenu::DoIdle_007bd2a0()
     }
     else
     {
-        fMoveX4 = -DAT_011dea0c->Main_GetControls()->Controls_GetMouseAxis(1) * (FUN_00715d40() / InterfaceManager_GetRealScreenWidth()) / 10.0;
-        fMoveY4 = DAT_011dea0c->Main_GetControls()->Controls_GetMouseAxis(2) * (FUN_00715d40() / InterfaceManager_GetRealScreenWidth()) / 10.0;
+        fMoveX4 = -DAT_011dea0c->Main_GetControls()->Controls_GetMouseAxis(1) * (static_cast<double>(InterfaceManager::GetScreenWidth()) / InterfaceManager::GetRealScreenWidth()) / 10.0;
+        fMoveY4 = DAT_011dea0c->Main_GetControls()->Controls_GetMouseAxis(2) * (static_cast<double>(InterfaceManager::GetScreenWidth()) / InterfaceManager::GetRealScreenWidth()) / 10.0;
     }
     m_iLastTime = DAT_011f6394.FUN_00825c00();
     s_iLastState = m_iFadeIndex;

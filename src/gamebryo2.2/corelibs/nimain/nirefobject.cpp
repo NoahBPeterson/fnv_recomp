@@ -1,32 +1,21 @@
-// gamebryo2.2/corelibs/nimain/nirefobject.cpp: NiRefObject, ScrapHeapTaskQueue (2 functions)
-
-#include "NiRefObject.h"
-#pragma optimize("gty", on)
-// @fnv 0x00cfcc20
-void NiRefObject::DeleteThis()
-{
-    delete this;
-}
-#pragma optimize("", off)
+#include "fnv_x64.h"
+#include "fnv_native_nirefobject.inl"
 #include "nirefobject_queue.h"
-// Acquires the lock, enqueues command, releases the lock, and returns the enqueue result.
+
 // @fnv 0x009054a0
-// pdb: BSTCommonMessageQueue<ActorPathingMessage>::Push | HighProcess.obj | retail, vtable slot, high
-// pdb params: aMessage
-// pdb locals: bResult
-bool ScrapHeapTaskQueue::QueueCall(void* aMessage)
+// BSTCommonMessageQueue<ActorPathingMessage>::Push shares this compilation unit.
+// PC 0x0043b460 takes (address, expected, desired), the reverse of the
+// intrinsic's last two arguments. Both 0x0040fbe0 calls are empty on PC.
+bool ScrapHeapTaskQueue::QueueCall(void* message)
 {
-    bool result;
-    while (true)
+    while (_InterlockedCompareExchange(&lock, 1, 0) != 0)
     {
-        if (BSAtomicCompareExchange(&lock, 0, 1) == 0)
-        {
-            reinterpret_cast<void(__cdecl*)()>(&Interface::PrintDebugMessage)();
-            result = Enqueue(aMessage);
-            reinterpret_cast<void(__cdecl*)()>(&Interface::PrintDebugMessage)();
-            BSAtomicCompareExchange(&lock, 1, 0);
-            break;
-        }
     }
-    return result;
+    struct Release
+    {
+        volatile long& word;
+        ~Release() { _InterlockedCompareExchange(&word, 0, 1); }
+    } release{lock};
+
+    return Enqueue(message);
 }

@@ -6,6 +6,7 @@
 #define FNV64_HKVECTOR4_OWN_MUL4_consthkVector4
 // staging/blk_00a60000_o2.cpp: NiShader, PivotGeometry, NiDirectionalLight, NiTMapBase and more (116 functions)
 
+#include <cstring>
 #include "../../include/NiTMallocInterface.h"
 #include "../../include/NiTPrimitiveArray.h"
 #include "../../include/NiTPointerMap.h"
@@ -27,6 +28,10 @@ class ImageSpaceTexture;
 #include "../../include/RecursiveSpinLock.h"
 #include "../../include/Transform.h"
 #include "../../include/MemoryManager.h"
+#include "../../include/MEM_CONTEXT.h"
+#include "../../include/AutoMemContext.h"
+#include "../gamebryo2.2/corelibs/nimain/bstexturepalette_maps.h"
+#include <new>
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiDirectionalLight.h"
@@ -244,21 +249,8 @@ static inline NiBinaryStream*& StreamOutput(NiStream& stream)
     return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&stream) + 0x250);
 }
 
-void* __cdecl _fnv_zlib_memset(void* p, int c, unsigned int n);
-
-struct FUN_00a61590_class
-{
-    void* __thiscall ClearAndReset();
-};
-
-// Zeroes the first 0xb24 bytes of this object, sets the int at offset 0xb24 to 0, and returns this.
 // @fnv 0x00a61590
-void* __thiscall FUN_00a61590_class::ClearAndReset()
-{
-    _fnv_zlib_memset(this, 0, 0xb24);
-    *(int*)((char*)this + 0xb24) = 0;
-    return this;
-}
+TextureCacheMap::TextureCacheMap() : pElement{}, iCount(0) {}
 
 extern NiTStringTemplateMap<NiTPointerMap<char const*, NiShader*>, NiShader*>* DAT_011f4784;
 class NiUnionBV;
@@ -274,17 +266,6 @@ void NiStream__SDMShutdown()
         delete DAT_011f4784;
     if (DAT_011f4788)
         reinterpret_cast<void (__thiscall*)(NiUnionBV*, int)>(*reinterpret_cast<void***>(DAT_011f4788)[0])(DAT_011f4788, 1);
-}
-
-extern "C" void NiFreeAlias(void*);
-extern void* NiPoint3_ms_pSqrtTable; // src: XBOX_RETAIL_PDB 0x011f4aa8 (old: DAT_011f4aa8)
-
-// @fnv 0x00a7e940
-// pdb: NiPoint3::_SDMShutdown | NiPoint3_Xenon.obj | debug, object-file run extension, low
-void FreeGlobalAlias()
-{
-    NiFreeAlias(NiPoint3_ms_pSqrtTable);
-    NiPoint3_ms_pSqrtTable = 0;
 }
 
 extern int DAT_0109df2c;
@@ -318,34 +299,22 @@ void __fastcall NiColor_Clamp(float* afValues)
 
 extern MemoryManager g_memoryManager;
 
-struct FUN_00a615c0_Class
-{
-    void __thiscall BSEntryMap_RemoveAll();
-};
-
-// Walks each of 0x3e9 bucket lists, freeing every node via g_memoryManager.Deallocate, then clears the buckets and the pointer at offset 0xfa4.
+// The file index borrows texture entries. Unlink it before releasing textures.
 // @fnv 0x00a615c0
-// src: XBOX_RETAIL_PDB 0x00a615c0
-// pdb: BSEntryMap::RemoveAll | BSTexturePalette.obj | retail, call graph, high
-// pdb locals: I, pitem, pcur
-void __thiscall FUN_00a615c0_Class::BSEntryMap_RemoveAll()
+void BSFileEntryMap::BSEntryMap_RemoveAll()
 {
-    void** p = (void**)(this + 0);
-    for (unsigned int i = 0; i < 0x3e9; ++i)
+    for (auto& head : buckets)
     {
-        void* current = p[i];
-        while (current != 0)
+        while (head)
         {
-            void* node = current;
-            current = ((void**)node)[1];
-            ((void**)((void**)node)[0])[1] = 0;
-            g_memoryManager.Deallocate(node);
+            Node* node = head;
+            head = node->next;
+            node->value->pFileEntry = nullptr;
+            delete node;
         }
-        p[i] = 0;
     }
-    *(void**)((char*)this + 0xfa4) = 0;
+    count = 0;
 }
-
 
 extern RecursiveSpinLock g_011c5f80;
 extern unsigned int DAT_011c5f84;
@@ -573,11 +542,6 @@ NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, unsigned short>::Remo
 template <> __declspec(nothrow) void
 NiTMapBase<NiTPointerAllocator<unsigned int>, const NiObject*, unsigned int>::RemoveAll();
 
-__forceinline void __cdecl operator delete(void* memory)
-{
-    g_memoryManager.Deallocate(memory);
-}
-
 template <class TAlloc, class TKEY, class TVAL>
 __forceinline NiTMapBase<TAlloc, TKEY, TVAL>::~NiTMapBase()
 {
@@ -722,175 +686,37 @@ FUN_00a7f810::FUN_00a7f810()
     DAT_011f4ab4 = (int)this;
 }
 
-struct HashValue_00a61670
-{
-    unsigned int unk00;
-    unsigned int key;
-};
-struct HashNode_00a61670
-{
-    HashValue_00a61670* value;
-    HashNode_00a61670* next;
-};
-struct FUN_00a61670_Map
-{
-    HashNode_00a61670* buckets[1001];
-    unsigned int count;
-    HashValue_00a61670* BSEntryMap_Remove(unsigned int apEntry);
-};
-extern struct MemoryManager g_memoryManager;
-// Looks up a key in the hash map, unlinks and deallocates its node, clears the value's key, and returns the removed value or null.
 // @fnv 0x00a61670
-// src: XBOX_RETAIL_PDB 0x00a61670
-// pdb: BSEntryMap::Remove | BSTexturePalette.obj | retail, call graph, high
-// pdb params: apEntry
-// pdb locals: pitem, iindex, pret, pprev
-HashValue_00a61670* FUN_00a61670_Map::BSEntryMap_Remove(unsigned int apEntry)
+BSTexMapItem* BSFileEntryMap::BSEntryMap_Remove(const BSFileEntry* entry)
 {
-    unsigned int index = (apEntry >> 4) % 1001;
-    HashValue_00a61670* result = 0;
-    HashNode_00a61670* current = buckets[index];
-    HashNode_00a61670* previous = 0;
-    if (current != 0)
+    for (Node** link = &buckets[Index(entry)]; *link; link = &(*link)->next)
     {
-        do
+        Node* node = *link;
+        BSTexMapItem* item = node->value;
+        if (item->pFileEntry == entry)
         {
-            if (current->value->key == apEntry)
-            {
-                if (previous != 0)
-                    previous->next = current->next;
-                else
-                    buckets[index] = current->next;
-                HashValue_00a61670* value = current->value;
-                --count;
-                g_memoryManager.Deallocate(current);
-                value->key = 0;
-                result = value;
-                break;
-            }
-            previous = current;
-            current = current->next;
-        } while (current != 0);
-    }
-    return result;
-}
-
-struct A616E0Entry
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    unsigned short unk0C;
-};
-
-struct A616E0Iter
-{
-    A616E0Entry* m_entry;
-    unsigned int m_uiEdgeIndex;
-    unsigned int m_uiFilterValue;
-};
-
-struct A616E0Bucket
-{
-    A616E0Entry* m_entries[0x2c9];
-    int m_uiItemCount;
-
-    bool GetFirst(A616E0Iter* it)
-    {
-        it->m_uiEdgeIndex = 0;
-        it->m_entry = 0;
-        if (m_uiItemCount)
-        {
-            for (unsigned int i = 0; i < 0x2c9; ++i)
-            {
-                if (m_entries[i])
-                {
-                    it->m_uiEdgeIndex = i;
-                    it->m_entry = m_entries[i];
-                    it->m_uiFilterValue = it->m_entry->unk0C;
-                    break;
-                }
-            }
+            *link = node->next;
+            --count;
+            delete node;
+            item->pFileEntry = nullptr;
+            return item;
         }
-        return it->m_entry != 0;
     }
-};
-
-struct A616E0Pool
-{
-    A616E0Bucket m_buckets[7];
-};
-
-extern A616E0Pool* BSTexturePalette_pTexMapA; // src: XBOX_RETAIL_PDB 0x011f4464 (old: DAT_011f4464)
-
-// Scans the seven buckets of DAT_011f4464 from the last to the first and returns whether GetFirst found an entry, filling it.
-// @fnv 0x00a616e0
-// src: COMMUNITY 0x00a616e0
-// pdb: BSTexturePalette::GetFirstPos | BSTexturePalette.obj | debug, upstream name already matches, high
-// pdb params: arIterator
-// pdb locals: I, bres
-bool __cdecl BSTexturePalette_GetFirstPos(A616E0Iter* arIterator)
-{
-    int i = 7;
-    bool found;
-    do
-    {
-        --i;
-        found = BSTexturePalette_pTexMapA->m_buckets[i].GetFirst(arIterator);
-    } while (!found && i);
-    return found;
+    return nullptr;
 }
 
-class A61750Texture
+// @fnv 0x00a616e0
+bool __cdecl BSTexturePalette_GetFirstPos(TexMapIter& it)
 {
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual unsigned int GetHeight();
-    virtual unsigned int GetWidth();
-};
+    for (unsigned i = TextureCacheMap::PriorityCount; i != 0; --i)
+        if (BSTexturePalette_pTexMapA[i - 1].First(it))
+            return true;
+    return false;
+}
 
 // Returns a level 0-4 based on the larger of the texture's width and height, using thresholds 0x80, 0x100, 0x200 and 0x400.
 // @fnv 0x00a61750
-// pdb: BSTexturePalette::GetNext | BSTexturePalette.obj | debug, object-file run extension, low
-// pdb params: arIterator, arTexture, abNextPriority
-// pdb locals: bres
-unsigned int GetTextureSizeLevel(A61750Texture* pkTexture)
+unsigned int GetTextureSizeLevel(NiTexture* pkTexture)
 {
     unsigned int uiTreeBlockIndex = 0;
     unsigned int uiWidth = pkTexture->GetWidth();
@@ -907,420 +733,78 @@ unsigned int GetTextureSizeLevel(A61750Texture* pkTexture)
     return uiTreeBlockIndex;
 }
 
-extern bool __cdecl BSTexturePalette_ArePathsEqual(int, int);
-
-// The shared header does not name the hash callback used by this table.
-static inline int* ShaderHash(NiShader* shader)
-{
-    typedef int* (__thiscall* HashCallback)(NiShader*);
-    return reinterpret_cast<HashCallback>((*reinterpret_cast<void***>(shader))[39])(shader);
-}
-
-struct FUN_00a61920_Node
-{
-    NiShader* m_pObject;
-    int unk04;
-    FUN_00a61920_Node* m_pkNext;
-    short unk0c;
-    short unk0e;
-};
-
-class FUN_00a61920_Class
-{
-  public:
-    FUN_00a61920_Node* m_pBuckets[1];
-
-    bool __thiscall BSTexMap_GetAt(int, int, NiShader**);
-};
-
 // @fnv 0x00a61920
-// src: XBOX_RETAIL_PDB 0x00a61920
-// pdb: BSTexMap::GetAt | BSTexturePalette.obj | retail, object-file gap fill, high
-// pdb params: aiIndex, apName, arValue
-// pdb locals: pitem, bres
-bool __thiscall FUN_00a61920_Class::BSTexMap_GetAt(int aiIndex, int apName, NiShader** arValue)
+bool TextureCacheMap::BSTexMap_GetAt(unsigned index, const char* name, NiTexture** out)
 {
-    FUN_00a61920_Node* node = m_pBuckets[aiIndex];
-    bool found = false;
-
-    if (node != 0)
+    for (auto* item = pElement[index]; item; item = item->pNext)
     {
-        do
+        NiTexture* texture = item->spTexture;
+        if (BSTexturePalette_ArePathsEqual(name, texture->GetPath().m_kHandle + item->sNameBaseOffset))
         {
-            int* hash = ShaderHash(node->m_pObject);
-            int value = static_cast<int>(node->unk0e) + *hash;
-
-            if (BSTexturePalette_ArePathsEqual(apName, value))
+            NiTexture* old = *out;
+            if (old != texture)
             {
-                NiShader* pOldShader = *arValue;
-
-                if (pOldShader != node->m_pObject)
-                {
-                    if (pOldShader != 0)
-                    {
-                        if (InterlockedDecrement(reinterpret_cast<volatile long*>(&pOldShader->m_uiRefCount)) == 0)
-                        {
-                            pOldShader->DeleteThis();
-                        }
-                    }
-
-                    *arValue = node->m_pObject;
-
-                    if (*arValue != 0)
-                    {
-                        InterlockedIncrement(reinterpret_cast<volatile long*>(&(*arValue)->m_uiRefCount));
-                    }
-                }
-
-                found = true;
-                break;
+                if (old && !InterlockedDecrement(reinterpret_cast<volatile long*>(&old->m_uiRefCount)))
+                    old->DeleteThis();
+                *out = texture;
+                InterlockedIncrement(reinterpret_cast<volatile long*>(&texture->m_uiRefCount));
             }
-
-            node = node->m_pkNext;
-        } while (node != 0);
+            return true;
+        }
     }
-
-    return found;
+    return false;
 }
+
+TextureCacheMap* BSTexturePalette_pTexMapA = nullptr; // 0x011f4464
+unsigned char DAT_011f4461 = 0;
+extern RecursiveSpinLock g_spinLock; // 0x011f4480
 
 namespace fnv_00a61ad0 {
-// FUN_00a61ad0 candidate (b9725)
-struct TLSCtx_b9725
-{
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19C;
-    int unk1A0;
-    int unk1A4;
-    int unk1A8;
-    int unk1AC;
-    int unk1B0;
-    int unk1B4;
-    int unk1B8;
-    int unk1BC;
-    int unk1C0;
-    int unk1C4;
-    int unk1C8;
-    int unk1CC;
-    int unk1D0;
-    int unk1D4;
-    int unk1D8;
-    int unk1DC;
-    int unk1E0;
-    int unk1E4;
-    int unk1E8;
-    int unk1EC;
-    int unk1F0;
-    int unk1F4;
-    int unk1F8;
-    int unk1FC;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20C;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21C;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22C;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24C;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25C;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26C;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27C;
-    int unk280;
-    int unk284;
-    int unk288;
-    int unk28C;
-    int unk290;
-    int unk294;
-    int unk298;
-    int unk29C;
-    int unk2A0;
-    int unk2A4;
-    int unk2A8;
-    int unk2AC;
-    int unk2B0;
-    int m_2b4;
-};
-
-struct TLSHeap_b9725
-{
-    void* __thiscall Alloc(unsigned int size);
-};
-
-extern __declspec(thread) TLSCtx_b9725 g_tlsCtx_b9725;
-extern TLSHeap_b9725 DAT_011f6238;
-extern void* DAT_011f4468;
-extern void* BSTexturePalette_pTexMapA; // src: XBOX_RETAIL_PDB 0x011f4464 (old: DAT_011f4464)
-extern unsigned char DAT_011f4461;
-void* __cdecl ClearAndReset();
-void* __cdecl _fnv_zlib_memset(void* p, int c, unsigned int n);
-void __stdcall Init_b9725(void* p, unsigned int size, int count, void* cb);
-
-// Allocates two blocks via the TLS heap, zeroes the first and initializes the second with Init_b9725, storing both in globals and restoring the TLS field.
 // @fnv 0x00a61ad0
-// src: COMMUNITY 0x00a61ad0
-// pdb: BSTexturePalette::Init | BSTexturePalette.obj | retail, upstream name already matches, high
-// pdb locals: tempMemContext
 void BSTexturePalette_Init()
 {
-    int iSavedTlsValue = g_tlsCtx_b9725.m_2b4;
-    g_tlsCtx_b9725.m_2b4 = 0xf;
-    char* obj = (char*)DAT_011f6238.Alloc(0xfa8);
-    if (obj != 0)
+    AutoMemContext context(MEM_CONTEXT_MEM_CONTEXT_GAMEBRIO);
+    DAT_011f4461 = 0;
+    // Native scalar and array new both use the engine heap. Let the compiler
+    // own the array cookie and stride; never expose a half-created palette.
+    auto* entries = new (std::nothrow) BSFileEntryMap;
+    if (!entries)
+        return;
+    auto* maps = new (std::nothrow) TextureCacheMap[TextureCacheMap::PriorityCount];
+    if (!maps)
     {
-        _fnv_zlib_memset(obj, 0, 0xfa4);
-        *(int*)(obj + 0xfa4) = 0;
-        DAT_011f4468 = obj;
-    }
-    else
-    {
-        DAT_011f4468 = 0;
-    }
-    char* p = (char*)DAT_011f6238.Alloc(0x4e1c);
-    if (p != 0)
-    {
-        *(int*)p = 7;
-        Init_b9725(p + 4, 0xb28, 7, (void*)ClearAndReset);
-        BSTexturePalette_pTexMapA = p + 4;
-        g_tlsCtx_b9725.m_2b4 = iSavedTlsValue;
-        DAT_011f4461 = 0;
+        delete entries;
         return;
     }
-    g_tlsCtx_b9725.m_2b4 = iSavedTlsValue;
-    BSTexturePalette_pTexMapA = 0;
-    DAT_011f4461 = 0;
+    BSTexturePalette_pTexMapA = maps;
+    DAT_011f4468 = entries;
 }
 }  // namespace fnv_00a61ad0
 
-class FUN_00a61ec0_cls;
-
-
-
-struct PoolNode
-{
-    NiRefObject* m_obj;
-    unsigned int m_unk04;
-    PoolNode* m_next;
-};
-
-class NodePool
-{
-  public:
-    void Free(PoolNode* apMem);
-};
-
-extern NodePool DAT_011f6238;
-
-class FUN_00a61ec0_cls
-{
-  public:
-    PoolNode* m_slots[0x2c9];
-    unsigned int m_unkB24;
-
-    void BSTexMap_RemoveAll();
-};
-
-// Walks each of the 0x2c9 slot lists, releases each node's refcounted object and frees the node, then clears the slots and m_unkB24.
 // @fnv 0x00a61ec0
-// src: XBOX_RETAIL_PDB 0x00a61ec0
-// pdb: BSTexMap::RemoveAll | BSTexturePalette.obj | retail, call graph, high
-// pdb locals: I, pitem, pcur
-void FUN_00a61ec0_cls::BSTexMap_RemoveAll()
+void TextureCacheMap::BSTexMap_RemoveAll()
 {
-    for (unsigned int i = 0; i < 0x2c9; ++i)
+    for (auto& head : pElement)
     {
-        PoolNode* node = m_slots[i];
-        while (node != 0)
+        while (head)
         {
-            PoolNode* cur = node;
-            node = cur->m_next;
-            NiRefObject* obj = cur->m_obj;
-            if (obj != 0)
-            {
-                if (InterlockedDecrement(reinterpret_cast<volatile long*>(&obj->m_uiRefCount)) == 0)
-                {
-                    obj->DeleteThis();
-                }
-            }
-            DAT_011f6238.Free(cur);
+            BSTexMapItem* item = head;
+            head = item->pNext;
+            delete item;
         }
-        m_slots[i] = 0;
     }
-    m_unkB24 = 0;
+    iCount = 0;
 }
 
 namespace fnv_00a62090 {
-extern MemoryManager g_memoryManager;
-
-struct ShaderState
-{
-    void __thiscall BSEntryMap_RemoveAll();
-    ~ShaderState()
-    {
-        BSEntryMap_RemoveAll();
-    }
-    static void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-struct ShaderEntry
-{
-    void __thiscall BSTexMap_RemoveAll();
-};
-extern ShaderState* DAT_011f4468;
-extern unsigned char* BSTexturePalette_pTexMapA; // src: XBOX_RETAIL_PDB 0x011f4464 (old: DAT_011f4464)
-void __cdecl BSTexturePalette_RemoveAll();
-
-// Calls FUN_00a62030, deletes DAT_011f4468, destroys each ShaderEntry in the DAT_011f4464 array, frees it, and nulls both globals.
 // @fnv 0x00a62090
-// src: COMMUNITY 0x00a62090
-// pdb: BSTexturePalette::Kill | BSTexturePalette.obj | retail, upstream name already matches, high
 void __cdecl BSTexturePalette_Kill()
 {
     BSTexturePalette_RemoveAll();
-
     delete DAT_011f4468;
-
-    unsigned char* entries = BSTexturePalette_pTexMapA;
-    DAT_011f4468 = 0;
-    if (entries != 0)
-    {
-        int count = *reinterpret_cast<int*>(entries - 4);
-        unsigned char* current = entries + count * 2856;
-        int* allocation = reinterpret_cast<int*>(entries - 4);
-        if (--count >= 0)
-        {
-            do
-            {
-                current -= 2856;
-                reinterpret_cast<ShaderEntry*>(current)->BSTexMap_RemoveAll();
-            } while (--count >= 0);
-        }
-        g_memoryManager.Deallocate(allocation);
-    }
-    BSTexturePalette_pTexMapA = 0;
+    DAT_011f4468 = nullptr;
+    delete[] BSTexturePalette_pTexMapA;
+    BSTexturePalette_pTexMapA = nullptr;
 }
 }  // namespace fnv_00a62090
 
@@ -2643,21 +2127,6 @@ void FUN_00a7d1a0_Class::NiPixelFormat_SaveBinary(NiStream& kStream)
     }
 }
 
-void* __cdecl BuildSqrtLut();
-
-// @fnv 0x00a7e930
-// src: COMMUNITY 0x00a7e930
-// pdb: NiPoint3::_SDMInit | NiPoint3_Xenon.obj | retail, upstream name already matches, high
-void NiPoint3__SDMInit()
-{
-    NiPoint3_ms_pSqrtTable = BuildSqrtLut();
-}
-
-
-
-
-
-
 static inline NiPoint3 operator*(const Transform::Mat& rotation, const NiPoint3& v)
 {
     const float (*m)[3] = rotation.entries;
@@ -2712,160 +2181,39 @@ template <class T> inline T* NiPointer<T>::operator->() const
     return m_pObject;
 }
 
-struct NodeA61
-{
-    static void operator delete(void* pvMem)
-    {
-        g_memoryManager.Deallocate(pvMem);
-    }
-
-    NiPointer<NiTexture> m_pReferencedObject;
-    int m_iData;
-    NodeA61* m_pkNext;
-};
-
-unsigned int __cdecl GetPrefixLengthA61(const char* apPath, int abStripTexture);
-unsigned int __cdecl HashNameA61(const char* apName);
-
-class NameTableA61
-{
-  public:
-    void BSTexMap_Remove(NodeA61* apValue);
-
-    NodeA61* m_apkBuckets[713];
-    unsigned int m_uiCount;
-};
+// The start menu reads its screenshot through this accessor. The palette
+// no longer instantiates it incidentally when removing a texture.
+template NiTexture* NiPointer<NiTexture>::operator->() const;
 
 // @fnv 0x00a61890
-// src: XBOX_RETAIL_PDB 0x00a61890
-// pdb: BSTexMap::Remove | BSTexturePalette.obj | retail, call graph, high
-// pdb params: apValue
-// pdb locals: ioffset, pitem, iindex, pname, pprev
-void NameTableA61::BSTexMap_Remove(NodeA61* apValue)
+void TextureCacheMap::BSTexMap_Remove(BSTexMapItem* item)
 {
-    const char* pcName = apValue->m_pReferencedObject->GetPath().m_kHandle;
-    unsigned int uiBucket = HashNameA61(pcName + GetPrefixLengthA61(pcName, 1));
-    NodeA61* pkCurrent = m_apkBuckets[uiBucket];
-    if (!pkCurrent)
-        return;
-
-    NodeA61* pkPrev = 0;
-    do
+    const char* path = item->spTexture->GetPath().m_kHandle;
+    const unsigned index = BSTexturePalette_GetContainerNumber(path + GetPathHash(path, true));
+    for (BSTexMapItem** link = &pElement[index]; *link; link = &(*link)->pNext)
     {
-        if (pkCurrent == apValue)
+        if (*link == item)
         {
-            if (pkPrev)
-                pkPrev->m_pkNext = pkCurrent->m_pkNext;
-            else
-                m_apkBuckets[uiBucket] = pkCurrent->m_pkNext;
-            delete pkCurrent;
-            m_uiCount--;
+            *link = item->pNext;
+            delete item;
+            --iCount;
             return;
         }
-        pkPrev = pkCurrent;
-        pkCurrent = pkCurrent->m_pkNext;
-    } while (pkCurrent);
-}
-
-// Fixed-size (713 bucket) pointer map: return the current entry's object and advance the iterator.
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* plValue);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* plValue);
-
-
-
-template <class T> class A619B0Pointer
-{
-  public:
-    T* m_pObject;
-
-    A619B0Pointer& operator=(const A619B0Pointer& kOther) throw()
-    {
-        if (m_pObject != kOther.m_pObject)
-        {
-            if (m_pObject != 0)
-                m_pObject->DecRefCount();
-            m_pObject = kOther.m_pObject;
-            if (m_pObject != 0)
-                m_pObject->IncRefCount();
-        }
-        return *this;
     }
-};
-
-struct A619B0Item
-{
-    A619B0Pointer<NiRefObject> m_spValue;
-    int m_iKey;
-    A619B0Item* m_pkNext;
-};
-
-struct A619B0Iterator
-{
-    A619B0Item* m_pkItem;
-    unsigned int m_uiBucket;
-};
-
-class A619B0Map
-{
-  public:
-    A619B0Item* m_apkBuckets[713];
-
-    bool BSTexMap_GetNext(A619B0Iterator& arIterator, A619B0Pointer<NiRefObject>& arValue);
-};
-
-// Advances the iterator to the next item, skipping empty buckets, and copies the current item's value into rspValue; returns whether an item remains.
-// @fnv 0x00a619b0
-// src: XBOX_RETAIL_PDB 0x00a619b0
-// pdb: BSTexMap::GetNext | BSTexturePalette.obj | retail, object-file gap fill, high
-// pdb params: arIterator, arValue
-bool A619B0Map::BSTexMap_GetNext(A619B0Iterator& arIterator, A619B0Pointer<NiRefObject>& arValue)
-{
-    if (arIterator.m_pkItem)
-    {
-        arValue = arIterator.m_pkItem->m_spValue;
-        arIterator.m_pkItem = arIterator.m_pkItem->m_pkNext;
-        if (!arIterator.m_pkItem)
-        {
-            while (++arIterator.m_uiBucket < 713)
-            {
-                if (m_apkBuckets[arIterator.m_uiBucket])
-                {
-                    arIterator.m_pkItem = m_apkBuckets[arIterator.m_uiBucket];
-                    break;
-                }
-            }
-        }
-    }
-    return arIterator.m_pkItem != 0;
 }
-
-struct MyPool
-{
-    FUN_00a61ec0_cls m_buckets[7];
-};
-
-extern FUN_00a615c0_Class* DAT_011f4468;
-extern RecursiveSpinLock DAT_011f4480;
-extern int DAT_011f4484;
 
 // @fnv 0x00a62030
-// src: COMMUNITY 0x00a62030
-// pdb: BSTexturePalette::RemoveAll | BSTexturePalette.obj | retail, upstream name already matches, high
-// pdb locals: I
 void __cdecl BSTexturePalette_RemoveAll()
 {
-    if (DAT_011f4468 != 0)
+    if (DAT_011f4468)
     {
-        DAT_011f4480.BSSpinLock_Lock(0);
+        g_spinLock.Lock(nullptr);
         DAT_011f4468->BSEntryMap_RemoveAll();
-        for (unsigned int i = 0; i < 7; i++)
-            ((MyPool*)BSTexturePalette_pTexMapA)->m_buckets[i].BSTexMap_RemoveAll();
-        if (--DAT_011f4484 == 0)
-            *(int*)&DAT_011f4480 = 0;
+        for (unsigned i = 0; i < TextureCacheMap::PriorityCount; ++i)
+            BSTexturePalette_pTexMapA[i].BSTexMap_RemoveAll();
+        g_spinLock.Unlock();
     }
 }
-
 
 template <class T> inline void BA643B0BinaryStreamLoad(NiBinaryStream& kIstr, T* pValue, unsigned int uiNumEls = 1)
 {
@@ -3273,155 +2621,25 @@ void ControllerA606::NiSourceTexture_SaveBinary(NiStream& kStream)
     SerializeValue(kStream, bUseFirst);
 }
 
-class FUN_00a5e3a0_Helper
-{
-  public:
-    void* Game_DoHeapAlloc(unsigned int uiSize);
-};
-
-struct EntryA616
-{
-    int unk00;
-    unsigned int m_key;
-};
-
-struct NodeA616
-{
-    EntryA616* m_entry;
-    NodeA616* m_next;
-
-    NodeA616(EntryA616* entry, NodeA616* next) : m_entry(entry), m_next(next)
-    {}
-
-    static void* operator new(unsigned int uiSize)
-    {
-        return ((FUN_00a5e3a0_Helper*)&_g_memoryManager)->Game_DoHeapAlloc(uiSize);
-    }
-    static void operator delete(void* p);
-};
-
-class HashA616
-{
-  public:
-    NodeA616* m_buckets[1001];
-    unsigned int m_uiItemCount;
-
-    void BSEntryMap_SetAt(unsigned int apEntry, EntryA616* apValue);
-};
-
 // @fnv 0x00a61610
-// src: COMMUNITY 0x00a61610
-// pdb: BSEntryMap::SetAt | BSTexturePalette.obj | retail, upstream name already matches, high
-// pdb params: apEntry, apValue
-// pdb locals: iindex
-void HashA616::BSEntryMap_SetAt(unsigned int apEntry, EntryA616* apValue)
+void BSFileEntryMap::SetAt(const BSFileEntry* entry, BSTexMapItem* item)
 {
-    unsigned int uiBucket = (apEntry >> 4) % 1001;
-    apValue->m_key = apEntry;
-    m_buckets[uiBucket] = new NodeA616(apValue, m_buckets[uiBucket]);
-    m_uiItemCount++;
+    Node*& head = buckets[Index(entry)];
+    head = new Node{item, head};
+    item->pFileEntry = entry;
+    ++count;
 }
 
-class A61E60Obj
-{
-
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-
-    virtual char** GetNameRef();
-};
-
-struct A61E60Node
-{
-
-    A61E60Obj* m_key;
-
-    unsigned int m_unk04;
-
-    A61E60Node* m_pNext;
-};
-
-unsigned int __cdecl FUN_00af4170(const char* apPath, int abStripTexture);
-
-unsigned int BSTexturePalette_GetContainerNumber(const char* apName);
-
-struct NodeList
-{
-    A61E60Node* m_pHead;
-    A61E60Node* Find(A61E60Obj* obj)
-    {
-        A61E60Node* n = m_pHead;
-        while (n)
-        {
-            if (obj == n->m_key)
-                break;
-            n = n->m_pNext;
-        }
-        return n;
-    }
-};
 // @fnv 0x00a61e60
-// src: XBOX_RETAIL_PDB 0x00a61e60
-// pdb: BSTexturePalette::GetItemFor | BSTexturePalette.obj | retail, call graph, high
-// pdb params: apTexture
-// pdb locals: ioffset, pitem, iindex, pname, I
-void* __cdecl BSTexturePalette_GetItemFor(A61E60Obj* apTexture)
+BSTexMapItem* __cdecl BSTexturePalette_GetItemFor(const void* texture)
 {
-    const char* pcName = *apTexture->GetNameRef();
-    unsigned int idx = BSTexturePalette_GetContainerNumber(pcName + FUN_00af4170(pcName, 1));
-    A61E60Node* n;
-    for (unsigned int i = 0; i < 7; ++i)
-    {
-        n = ((NodeList*)&BSTexturePalette_pTexMapA->m_buckets[i].m_entries[idx])->Find(apTexture);
-        if (n)
-            break;
-    }
-    return n;
+    const char* path = static_cast<const NiTexture*>(texture)->GetPath().m_kHandle;
+    const unsigned index = BSTexturePalette_GetContainerNumber(path + GetPathHash(path, true));
+    for (unsigned i = 0; i < TextureCacheMap::PriorityCount; ++i)
+        for (auto* item = BSTexturePalette_pTexMapA[i].pElement[index]; item; item = item->pNext)
+            if (item->spTexture == texture)
+                return item;
+    return nullptr;
 }
 
 bool __fastcall NiObjectNET_RegisterStreamables(void*, int, NiStream*);
@@ -3920,12 +3138,12 @@ bool __cdecl BSTexturePalette_RemoveTexture_0(const char* apName)
     if (DAT_011f4468)
     {
         A61F::NiPointer_A61F spTexture;
-        DAT_011f4480.Lock(0);
+        g_spinLock.Lock(nullptr);
         bool bFound = fnv_NiStreamGetTexture(apName, &spTexture);
         NiRefObject* pkTexture = spTexture.m_pObject;
         if (bFound)
             bResult = BSTexturePalette_RemoveTexture(pkTexture);
-        DAT_011f4480.Unlock();
+        g_spinLock.Unlock();
         if (pkTexture)
             pkTexture->DecRefCount();
     }
@@ -4475,7 +3693,6 @@ bool FUN_00a61a60_cls::GetByKey(unsigned int index, unsigned int key, NiRefObjec
 
 
 void* __cdecl _NiMalloc_00aa1070(unsigned int size);
-void __cdecl FUN_00ec65a6(char* dst, unsigned int count, const char* src);
 
 // @fnv 0x00a63980
 template <>
@@ -4486,7 +3703,7 @@ void NiTStringTemplateMap<NiTPointerMap<const char*, unsigned short>, unsigned s
     {
         unsigned int size = strlen(src) + 1;
         dst->m_key = (char*)_NiMalloc_00aa1070(size);
-        FUN_00ec65a6(const_cast<char*>(dst->m_key), size, src);
+        ::strcpy_s(const_cast<char*>(dst->m_key), size, src);
     }
     else
     {

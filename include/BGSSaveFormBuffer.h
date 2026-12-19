@@ -67,6 +67,7 @@ public:
     void SaveIfChanged(BGSSaveFormBuffer* buffer);
     unsigned int GetPos();
     unsigned int GetSize();
+    unsigned int GetOverhead();
     void SetChunk(unsigned int aiVariableValue, unsigned int aiPosition);
     TESObjectREFR* GetFormAsReference();
     Actor* GetActorReference();

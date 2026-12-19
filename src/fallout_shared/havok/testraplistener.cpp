@@ -40,7 +40,6 @@ void hkpCdBodyPairCollector::SetVirtualTable_0062d420()
     *(int*)this = (int)&DAT_0104e328;
 }
 
-void* __cdecl _Deallocate(void*);
 
 void bhkTrapListener::FUN_0062d760()
 {}
@@ -52,7 +51,7 @@ void* bhkTrapListener::DestroyIfFlagged(unsigned int flags)
 {
     FUN_0062d760();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -139,7 +138,7 @@ void* FUN_0062d710_shell::FUN_0062d710(unsigned int flags)
 {
     this->UpdateFields_0062d740();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -150,7 +149,7 @@ void* TESTrapListener::FUN_0062d870(unsigned int flags)
 {
     FUN_0062d8a0();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -165,7 +164,7 @@ void* FUN_0062e200_shell::FUN_0062e200(unsigned int flags)
 {
     ((FUN_0062e040_shell*)this)->SetVirtualTable_0062e040();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -224,7 +223,7 @@ void* FUN_0062c720_shell::FUN_0062c720(unsigned int flags)
 {
     ForwardCall_0062c700();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -257,7 +256,7 @@ void* FUN_0062c770_shell::FUN_0062c770(unsigned int flags)
 {
     FUN_0062dfe0();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -294,7 +293,7 @@ void Target062c980::ClearMap()
     {
         pItem = map.RemoveFirstNode();
         pDelete = pItem;
-        _Deallocate(pDelete);
+        ::operator delete(pDelete);
     }
 }
 

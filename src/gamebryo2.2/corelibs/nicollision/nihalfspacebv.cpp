@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiHalfSpaceBV.h"
 #include "../../../../include/NiBoundingVolume.h"
 #include "../../../../include/NiColor.h"
@@ -252,11 +253,6 @@ int NiHalfSpaceBV::MatchesBoundingVolume(const NiBoundingVolume& kABV) const
 
 extern NiPoint3 DAT_011a9478;
 extern NiPoint3 _NiPoint3_ZERO;
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 
 // @fnv 0x00e9e700
 // src: GAMEBRYO_SRC 0x00e9e700
@@ -440,7 +436,6 @@ extern NiPoint3 DAT_011a9478;
 extern NiPoint3 DAT_011f426c;
 extern NiPoint3 _NiPoint3_ZERO;
 
-extern P03MM g_memoryManager;
 
 NiBoundingVolume* NiHalfSpaceBV_Create();
 

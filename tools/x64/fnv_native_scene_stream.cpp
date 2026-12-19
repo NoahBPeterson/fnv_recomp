@@ -1,0 +1,277 @@
+// Keep the native scene storage and streaming separate from the VC9
+// reconstruction. Both the engine and archive smoke link this object.
+#include "NiStream.h"
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "BSFadeNode.h"
+#include "NiBound.h"
+#include "NiCollisionObject.h"
+#include "NiExtraData.h"
+#include "NiProperty.h"
+#include "NiTimeController.h"
+#include "NiRTTI.h"
+#include "NiViewerStrings.h"
+#include "fnv_startup_scene.h"
+#include "fnv_native_allocator.h"
+#include "fnv_native_stream_bytes.h"
+#include "fnv_native_animation_tracks.inl"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <new>
+
+// The minimal transform stores three rows, translation, and scale. Its
+// non-default constructors in the matching units initialize those directly.
+NiTransform::NiTransform() {}
+
+#include "fnv_native_niobjectnet.inl"
+#include "fnv_native_objectnet_stream.inl"
+#include "fnv_native_avobject.inl"
+#include "fnv_native_avobject_stream.inl"
+#include "fnv_native_node.inl"
+#include "fnv_native_node_stream.inl"
+#include "fnv_native_fadenode.inl"
+#include "fnv_native_scene_names.inl"
+
+NiObject* BSFadeNode::CreateObject() { return new BSFadeNode; }
+
+// On this path the typed NiProperty, NiCollisionObject and controller
+// references all use their common NiRefObject lifetime.
+unsigned NiAVObject::GetRefCount() const { return NiRefObject::GetRefCount(); }
+#if !defined(FNV_TEST_COMPILED_NIOBJECT) && !defined(FNV_SEPARATE_SCENE_PROVIDERS)
+#include "fnv_native_scene_handles.inl"
+#endif
+#include "fnv_native_scene_updates.inl"
+
+void NiAVObject::ProcessClone(CloningProcess& context)
+{
+    NiObjectNET::ProcessClone(context);
+    for (auto* link = m_kPropertyList.m_pkHead; link; link = link->m_pkNext)
+        if (auto* property = link->m_element.m_pObject)
+            property->ProcessClone(context);
+    if (auto* collision = m_spCollisionObject.m_pObject)
+        collision->ProcessClone(context);
+}
+
+void NiNode::ProcessClone(CloningProcess& context)
+{
+    NiAVObject::ProcessClone(context);
+    for (unsigned i = 0; i < m_kChildren.m_usSize; ++i)
+        if (auto* child = m_kChildren.m_pBase[i].m_pObject)
+            child->ProcessClone(context);
+}
+
+bool NiAVObject::IsEqual(NiObject* other) const
+{
+    auto* object = dynamic_cast<NiAVObject*>(other);
+    if (!object || object->GetRTTI() != GetRTTI() || m_kName.m_kHandle != object->m_kName.m_kHandle ||
+        m_uFlags != object->m_uFlags || m_kLocal.m_fScale != object->m_kLocal.m_fScale ||
+        m_kLocal.m_Translate.x != object->m_kLocal.m_Translate.x ||
+        m_kLocal.m_Translate.y != object->m_kLocal.m_Translate.y ||
+        m_kLocal.m_Translate.z != object->m_kLocal.m_Translate.z)
+        return false;
+    for (unsigned row = 0; row < 3; ++row)
+        for (unsigned column = 0; column < 3; ++column)
+            if (m_kLocal.m_Rotate.m_pEntry[row][column] != object->m_kLocal.m_Rotate.m_pEntry[row][column])
+                return false;
+    return true;
+}
+
+extern NiBound DAT_011f4288; // Shared empty world bound; viewing does not attach one.
+
+// @fnv 0x00a5ad00
+// pdb: NiAVObject::GetViewerStrings | NiAVObject.obj | retail, string-set bridge, high
+void NiAVObject::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiObjectNET::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(FnvStartup::NiAVObjectRTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString("m_bAppCulled", (m_uFlags & APP_CULLED) != 0));
+    if (m_uFlags & 0x800)
+        AppendViewerString(*strings, NiGetViewerString("AlwaysDraw", true));
+
+    AppendViewerString(*strings, m_kLocal.m_Translate.GetViewerString_00a59af0("m_localTranslate"));
+    AppendViewerString(*strings, m_kLocal.m_Rotate.GetViewerString("m_localRotate"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fLocalScale", m_kLocal.m_fScale));
+    AppendViewerString(*strings, m_kWorld.m_Translate.GetViewerString_00a59af0("m_worldTranslate"));
+    AppendViewerString(*strings, m_kWorld.m_Rotate.GetViewerString("m_worldRotate"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_worldScale", m_kWorld.m_fScale));
+    auto* bound = m_kWorldBound ? reinterpret_cast<NiBound*>(m_kWorldBound) : &DAT_011f4288;
+    AppendViewerString(*strings, bound->GetViewerString_00a7fb20("WorldBound"));
+
+    AppendViewerString(*strings, NiGetViewerString("SelUpdate", (m_uFlags & 0x2) != 0));
+    AppendViewerString(*strings, NiGetViewerString("SelUpdateTransforms", (m_uFlags & 0x4) != 0));
+    AppendViewerString(*strings, NiGetViewerString("SelUpdateRigid", (m_uFlags & 0x10) != 0));
+    AppendViewerString(*strings, NiGetViewerString("SelUpdatePropControllers", (m_uFlags & 0x8) != 0));
+    if (m_kPropertyList.m_kItemCount.m_uiCount)
+    {
+        for (auto* link = m_kPropertyList.m_pkHead; link; link = link->m_pkNext)
+            if (auto* property = link->m_element.m_pObject)
+                AppendViewerString(*strings, NiGetViewerString_00a7d5a0(property->GetRTTI()->m_pcName, property));
+    }
+    if (auto* collision = m_spCollisionObject.m_pObject)
+        AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_spCollisionObject", collision));
+    if (m_uFlags & 0x400)
+        AppendViewerString(*strings, NiGetViewerString("No Decals", true));
+    if (m_uFlags & 0x2000)
+        AppendViewerString(*strings, NiGetViewerString("Fixed Bound", true));
+}
+
+// @fnv 0x00a5ea70
+// pdb: NiNode::GetViewerStrings | NiNode.obj | retail, string-set bridge, high
+void NiNode::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiAVObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_kRTTI.m_pcName));
+    const auto* bound = reinterpret_cast<const NiBound*>(m_kWorldBound);
+    AppendViewerString(*strings, NiGetViewerString("m_bVisual", bound && bound->m_fRadius != 0.0f));
+}
+
+void NiAVObject::SetObjectBound(NiBound* bound)
+{
+    if (m_kWorldBound != reinterpret_cast<FourComponentFloatVector*>(bound))
+        FnvMemory::Free(m_kWorldBound);
+    m_kWorldBound = reinterpret_cast<FourComponentFloatVector*>(bound);
+    FnvStartup::SetSceneBits(m_uFlags, 0x80000, bound != nullptr);
+}
+
+void NiAVObject::EnsureWorldBound()
+{
+    if (m_kWorldBound)
+        return;
+    auto* bytes = FnvMemory::Allocate(sizeof(NiBound));
+    if (!bytes)
+        throw std::bad_alloc();
+    // Establish an empty bound before publishing it to the scene node.
+    auto* bound = ::new (bytes) NiBound;
+    bound->m_kCenter.x = bound->m_kCenter.y = bound->m_kCenter.z = 0.0f;
+    bound->m_fRadius = 0;
+    SetObjectBound(bound);
+}
+
+namespace {
+void MultiplyRotation(NiMatrix3& output, const NiMatrix3& left, const NiMatrix3& right)
+{
+    NiMatrix3 result;
+    for (unsigned row = 0; row < 3; ++row)
+        for (unsigned column = 0; column < 3; ++column) {
+            float value = 0;
+            for (unsigned i = 0; i < 3; ++i)
+                value += left.m_pEntry[row][i] * right.m_pEntry[i][column];
+            result.m_pEntry[row][column] = value;
+        }
+    output = result;
+}
+
+void RotatePoint(NiPoint3& output, const NiMatrix3& rot, const NiPoint3& input)
+{
+    auto row = [&](unsigned n) {
+        return rot.m_pEntry[n][0] * input.x + rot.m_pEntry[n][1] * input.y + rot.m_pEntry[n][2] * input.z;
+    };
+    const auto x = row(0), y = row(1), z = row(2);
+    output.x = x;
+    output.y = y;
+    output.z = z;
+}
+}
+
+void NiAVObject::UpdateWorldData(NiUpdateData& update)
+{
+    if (auto* collision = m_spCollisionObject.m_pObject)
+        collision->Unk_24(update);
+    else
+        UpdateWorldLoc();
+}
+
+void NiAVObject::UpdateWorldLoc()
+{
+    if (!m_pkParent) {
+        m_kWorld = m_kLocal;
+        return;
+    }
+    const auto& parent = m_pkParent->m_kWorld;
+    if (m_uFlags & 0x200) {
+        m_kWorld = parent;
+        return;
+    }
+    MultiplyRotation(m_kWorld.m_Rotate, parent.m_Rotate, m_kLocal.m_Rotate);
+    m_kWorld.m_fScale = parent.m_fScale * m_kLocal.m_fScale;
+    auto& out = m_kWorld.m_Translate;
+    RotatePoint(out, parent.m_Rotate, m_kLocal.m_Translate);
+    out.x = out.x * parent.m_fScale + parent.m_Translate.x;
+    out.y = out.y * parent.m_fScale + parent.m_Translate.y;
+    out.z = out.z * parent.m_fScale + parent.m_Translate.z;
+}
+
+void NiAVObject::ApplyTransform(const NiMatrix3& rotation, const NiPoint3& translation, bool onLeft)
+{
+    auto& local = m_kLocal.m_Translate;
+    if (onLeft) {
+        RotatePoint(local, rotation, local);
+        local.x += translation.x;
+        local.y += translation.y;
+        local.z += translation.z;
+        MultiplyRotation(m_kLocal.m_Rotate, rotation, m_kLocal.m_Rotate);
+    } else {
+        NiPoint3 delta;
+        RotatePoint(delta, m_kLocal.m_Rotate, translation);
+        local.x += delta.x; local.y += delta.y; local.z += delta.z;
+        MultiplyRotation(m_kLocal.m_Rotate, m_kLocal.m_Rotate, rotation);
+    }
+}
+
+void NiNode::UpdateWorldBound()
+{
+    if ((m_uFlags & 0x82000U) != 0x80000U)
+        return;
+    bool found = false;
+    for (unsigned i = 0; i < m_kChildren.m_usSize; ++i) {
+        const auto* child = GetChildAt(i);
+        const auto* from = child ? reinterpret_cast<const NiBound*>(child->m_kWorldBound) : nullptr;
+        if (!from || from->m_fRadius <= 0)
+            continue;
+        EnsureWorldBound();
+        auto& bound = *reinterpret_cast<NiBound*>(m_kWorldBound);
+        auto& center = bound.m_kCenter;
+        const auto& next = from->m_kCenter;
+        if (!found) {
+            center = next;
+            bound.m_fRadius = from->m_fRadius;
+            found = true;
+            continue;
+        }
+        const float x = next.x - center.x, y = next.y - center.y, z = next.z - center.z;
+        const float distance = std::sqrt(x*x + y*y + z*z);
+        if (bound.m_fRadius >= distance + from->m_fRadius)
+            continue;
+        if (from->m_fRadius >= distance + bound.m_fRadius) {
+            center = next;
+            bound.m_fRadius = from->m_fRadius;
+            continue;
+        }
+        const float radius = 0.5f * (distance + bound.m_fRadius + from->m_fRadius);
+        const float fraction = (radius - bound.m_fRadius) / distance;
+        center.x += x * fraction;
+        center.y += y * fraction;
+        center.z += z * fraction;
+        bound.m_fRadius = radius;
+    }
+}
+
+unsigned NiNode::GetNumChildren() { return m_kChildren.m_usSize; }
+unsigned NiNode::NiNode_GetChildCount() { return GetNumChildren(); }
+NiAVObject* NiNode::GetChildAt(unsigned index)
+{
+    return index < m_kChildren.m_usSize ? m_kChildren.m_pBase[index].m_pObject : nullptr;
+}
+NiAVObject* NiNode::NiNode_GetAtChecked(unsigned index) { return GetChildAt(index); }
+
+NiAVObject* NiNode::GetObjectByName(const NiFixedString& name) const
+{
+    if (auto* self = NiAVObject::GetObjectByName(name))
+        return self;
+    for (unsigned i = 0; i < m_kChildren.m_usSize; ++i)
+        if (const auto* child = m_kChildren.m_pBase[i].m_pObject)
+            if (auto* found = child->GetObjectByName(name))
+                return found;
+    return nullptr;
+}

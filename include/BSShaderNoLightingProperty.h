@@ -19,6 +19,9 @@ class BSShaderNoLightingProperty : public BSShaderProperty
   public:
     BSShaderNoLightingProperty();
     virtual ~BSShaderNoLightingProperty();
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     NiTexture* GetBaseTexture()
     {

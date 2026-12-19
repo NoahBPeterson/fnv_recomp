@@ -292,9 +292,11 @@ public:
     int GetRealCursorX();
     int GetRealCursorY();
     static float GetRealScreenBottom();
+    static float GetRealScreenHeight(); // 00706e20, renderer pixels
     static float GetRealScreenLeft();
     static float GetRealScreenRight();
     static float GetRealScreenTop();
+    static float GetRealScreenWidth();  // 00706e50
     int GetRepeatingKey(float);
     float GetScaledValue();
     SceneGraph* GetSceneGraph();
@@ -302,6 +304,8 @@ public:
     static float GetScreenBottom();
     static float GetScreenLeft();
     static float GetScreenRight();
+    static float GetScreenWidth();  // logical menu dimensions, PC 00715d40
+    static float GetScreenHeight(); // PC 00715da0
     static float GetScreenSafeX();
     static float GetScreenSafeY();
     static float GetScreenTop();
@@ -402,7 +406,6 @@ public:
     static void UnregisterListBox(ListBoxBase*);
     void UpdateAllTimers();
     static void UpdatePipBoyInventoryEffects(Tile*, Tile*, Tile*, InventoryStackRecord*, bool);
-    static float UpdateInterfaceState();
     void UpdateInventoryPageNumber(char);
     void UpdateMagicPageNumber(char);
     void UpdateMapPageNumber(char);

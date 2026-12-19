@@ -21,7 +21,7 @@ public:
 
     NavMeshPtr& operator=(const NavMeshPtr& other);
     NavMeshPtr& operator=(const NiPointer<NavMesh>& other);
-    bool operator==(const NavMeshPtr& other);
+    bool operator==(const NavMeshPtr& other) const;
     bool operator!=(const NavMeshPtr& other);
     NavMesh* operator->();
     NavMesh* operator->() const;

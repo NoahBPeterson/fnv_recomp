@@ -1,4 +1,6 @@
-
+#include "../../include/BSShaderProperty.h"
+#include "../../include/NiRTTI.h"
+#include "../../include/NiViewerStrings.h"
 // src/bsshader/bsshaderbloodsplatterproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/bsshaderbloodsplatterproperty.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
@@ -280,102 +282,26 @@ Item* Owner::BSShaderBloodSplatterProperty_CreateClone(int arCloneData)
     return item;
 }
 
-struct StringArray
+const char* __cdecl BSUtilities_GetTextureName(void* texture);
+
+class BSShaderBloodSplatterProperty : public BSShaderProperty
 {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short m_08;
-    unsigned short m_0a;
-    unsigned short unk0c;
-    unsigned short m_0e;
-
-    void appendInner(unsigned int& home, unsigned int value)
-    {
-        unsigned int index = m_0a;
-        if (index >= m_08)
-        {
-            home = value;
-            FUN_0096ad30(index + m_0e);
-        }
-        else
-        {
-            home = value;
-        }
-        FUN_0096ae90(index, &home);
-    }
-    void append(unsigned int& home, unsigned int value)
-    {
-        appendInner(home, value);
-    }
-
-    void FUN_0096ad30(unsigned int v);
-    void FUN_0096ae90(unsigned int v, unsigned int* out);
+  public:
+    static const NiRTTI ms_RTTI;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void* textures[2];  // PC +0x60 and +0x64
 };
 
-struct StringOwner
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int children[2];
+const NiRTTI BSShaderBloodSplatterProperty::ms_RTTI("BSShaderBloodSplatterProperty", &BSShaderProperty::ms_RTTI);
 
-    void WriteToSettingArray(StringArray* apStrings);
-    void BSShaderBloodSplatterProperty_GetViewerStrings(unsigned int apStrings);
-};
-
-extern unsigned int BSShaderBloodSplatterProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011ff0f4 (old: DAT_011ff0f4/g_011ff0f4)
-unsigned int __cdecl NiViewerStrings_NiGetViewerString_Title(unsigned int v);
-unsigned int __cdecl BSUtilities_GetTextureName(unsigned int apTexture);
-unsigned int __cdecl NiGetViewerString_00a7d5e0(const char* pcPrefix, unsigned int pcValue);
-unsigned int __cdecl NiGetViewerString_00a7d5a0(const char* pcPrefix, unsigned int pvValue);
-extern const char str_010ae79c[];
-
-// Appends a value and formatted child labels to a StringArray via append.
 // @fnv 0x00b81520
-// src: XBOX_RETAIL_PDB 0x00b81520
-// pdb: BSShaderBloodSplatterProperty::GetViewerStrings | BSShaderBloodSplatterProperty.obj | retail, string-set bridge, high
-// pdb params: apStrings
-// pdb locals: pname, i
-void StringOwner::BSShaderBloodSplatterProperty_GetViewerStrings(unsigned int apStrings)
+void BSShaderBloodSplatterProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    StringArray* pArray = (StringArray*)apStrings;
-    WriteToSettingArray(pArray);
-    pArray->append(apStrings, NiViewerStrings_NiGetViewerString_Title(BSShaderBloodSplatterProperty_ms_RTTI));
-    for (unsigned int index = 0; index < 2; ++index)
-    {
-        unsigned int label = children[index];
-        label = BSUtilities_GetTextureName(label);
-        if (label)
-        {
-            unsigned int text = NiGetViewerString_00a7d5e0(str_010ae79c, label);
-            pArray->append(apStrings, text);
-        }
-        else
-        {
-            unsigned int child = children[index];
-            unsigned int text = NiGetViewerString_00a7d5a0(str_010ae79c, child);
-            pArray->append(apStrings, text);
-        }
+    BSShaderProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    for (auto* texture : textures) {
+        const char* name = BSUtilities_GetTextureName(texture);
+        AppendViewerString(*strings, name ? NiGetViewerString_00a7d5e0("base texture", name)
+                                          : NiGetViewerString_00a7d5a0("base texture", texture));
     }
 }

@@ -1,3 +1,5 @@
+#include "../../../../include/InterfaceManager.h"
+#include "../../../../include/RendererAspect.h"
 #include "../../../../include/ProcessLists.h"
 // fallout/interface/menus/hudmainmenu.cpp: HUDMainMenu, Interface, TESSound and more (82 functions)
 
@@ -2892,8 +2894,6 @@ FovSource* Main_GetWorldSceneGraph();
 int Renderer_GetScreenHeight();
 int Renderer_GetScreenWidth();
 float tan_0057dd70(float);
-extern bool g_011f9426;
-extern int g_011f9434;
 extern CamRect g_011ad840;
 extern FloatSetting g_01203144;
 extern FloatSetting g_01203150;
@@ -2912,7 +2912,7 @@ CamObj* CamBuilder::HUDMainMenu_Create3DCamera()
 {
     CamObj* pCamera = new CamObj;
     CamRect port2(0.0f, 1.0f, 1.0f, 0.0f);
-    if (g_011f9426)
+    if (DAT_011f9426)
     {
         port2 = g_011ad840;
     }
@@ -2921,7 +2921,7 @@ CamObj* CamBuilder::HUDMainMenu_Create3DCamera()
     _frustum.f = Main_GetWorldSceneGraph()->GetFov();
     _frustum.n = *g_01203144.Float();
     pCamera->SetLODAdjust(_frustum.f / _frustum.n);
-    float fAspect2 = (double)(g_011f9426 ? g_011f9434 : Renderer_GetScreenHeight()) / (double)Renderer_GetScreenWidth();
+    float fAspect2 = (double)(DAT_011f9426 ? DAT_011f9434 : Renderer_GetScreenHeight()) / (double)Renderer_GetScreenWidth();
     float fScale = 0.75f;
     float fAngle2 = *g_01203150.Float() * 0.01745329238474369 * 0.15000000596046448;
     _frustum.l = -tan_0057dd70(fAngle2) * fScale;
@@ -3676,10 +3676,6 @@ struct HUDMessageList
     HUDMessage** FUN_006815c0();
 };
 void __cdecl HUDMainMenu_UpdateCompass(Tile*, Tile*, Tile*, Tile*);
-float __cdecl InterfaceManager_GetScreenHeight();
-float __cdecl FUN_00715d40();
-float __cdecl InterfaceManager_GetScreenSafeX();
-float __cdecl InterfaceManager_GetScreenSafeY();
 float __cdecl FUN_00408840(float);
 void __cdecl HUDMainMenu_SetEnemyActor(RefX*);
 void __cdecl FormHeapFreeAndLog_00401030(void*);
@@ -3743,8 +3739,8 @@ void HUDUpdate::HUDMainMenu_DoIdle()
         ((Tile*)HUDMainMenu::g_pHudMainMenuInstance->pTiles[83])->Set(4003, 0);
     }
     lastUpdate = ((HUDTime*)&HudTimer)->GetTimeStamp();
-    int f = (int)InterfaceManager_GetScreenHeight(), h = (int)FUN_00715d40();
-    int cf = (int)InterfaceManager_GetScreenSafeX(), p = (int)InterfaceManager_GetScreenSafeY();
+    int f = (int)InterfaceManager::GetScreenHeight(), h = (int)InterfaceManager::GetScreenWidth();
+    int cf = (int)InterfaceManager::GetScreenSafeX(), p = (int)InterfaceManager::GetScreenSafeY();
     ((Tile*)HUDMainMenu::g_pHudMainMenuInstance->pTiles[60])->Set(4001, 2 * cf + 10);
     ((Tile*)HUDMainMenu::g_pHudMainMenuInstance->pTiles[60])
         ->Set(4002, f - 2 * p - ((Tile*)HUDMainMenu::g_pHudMainMenuInstance->pTiles[60])->GetFloat(4016), true);
@@ -5217,8 +5213,6 @@ struct QTime
 };
 extern QTime DAT_011f6394;
 bool InterfaceManager_IsInPipboyMenu();
-float FUN_00715d40();
-float InterfaceManager_GetScreenSafeX();
 struct QFont
 {
     static QFont* FUN_005bd5b0();
@@ -5310,8 +5304,8 @@ void QHud::UpdateQuestNotification()
             aLocation->Set(4002, (float)-(aImpact[1] + 15.0), true);
             a6 = 1;
             aOverrideFlag3 = 0.0f;
-            aProcess = (int)FUN_00715d40();
-            aCount1 = (int)InterfaceManager_GetScreenSafeX();
+            aProcess = (int)InterfaceManager::GetScreenWidth();
+            aCount1 = (int)InterfaceManager::GetScreenSafeX();
             _unused = aProcess - 2 * aCount1;
             if (DAT_011d96bc->QuestUpdateManager_GetQuestNamesItem()->kind == 3)
             {
@@ -6577,7 +6571,6 @@ struct xFltSetting
 extern xStrSetting xg_s_11d1d60;
 extern xFltSetting xg_f_11d4cc0, xg_f_11d3b68, xg_f_11d2b5c, xg_f_11d2724, xg_f_11d2c94;
 extern float xg_f_11d979c;
-double xF715d40();
 int xFa01860(const char*);
 void xF774800(xTile*, int);
 int xFa00940(const char*, int);
@@ -6611,7 +6604,7 @@ struct xQuestMenu
 // pdb locals: icount, icurrentChild, xcheckboxIter, xchildIter, pobjectives, iscreenWidth, pcheckboxes, bobjectivesAdded, plist, xelem, xtail, i, iindex, blistEmpty, pcheckBox, bisReminder, pquest, blistItemIsReminder, strtemp, str, iy, xiter, xboxiter, itileCount ...
 void xQuestMenu::UpdateQuestMenu(xHolder* apTile)
 {
-    int qrEZrs = (int)xF715d40();
+    int qrEZrs = (int)InterfaceManager::GetScreenWidth();
     bool qfTOqo = false;
     if (!HUDMainMenu_AreObjectivesShowing())
     {
@@ -9810,10 +9803,6 @@ int VATSCreateFUN_007f0500(void* apObject1, void* apObject2);
 float VATSCreateFUN_00772840(const VATSCreatePointX& arA, const VATSCreatePointX& arB);
 float VATSCreateFUN_00408840(float afValue);
 float VATSCreateFUN_007eb7f0(const VATSCreatePointX& arVector);
-float VATSCreateFUN_00715d40();
-float VATSCreateFUN_00715da0();
-float VATSCreateFUN_007177c0();
-float VATSCreateFUN_00717820();
 int VATSCreateFUN_00a00940(const char* apName, int aiArg);
 VATSCreateTileX* VATSCreateFUN_007f4890(VATSCreateTileX* apTarget, const char* apName);
 VATSCreateTileX* VATSCreateFUN_007f4830(VATSCreateTileX* apParent, const char* apName);
@@ -10105,10 +10094,10 @@ bool VATSMenu_Create()
         VATSCreateDAT_011db150.Sort(VATSCreateFUN_007f0500);
         VATSCreateDAT_011db0d4->bDebounce = 1;
         VATSCreateDAT_011f2250.FUN_009c6c30(1, 0);
-        qYdAnhh = VATSCreateFUN_00715d40();
-        qjThF = VATSCreateFUN_00715da0();
-        qqtISP = VATSCreateFUN_007177c0();
-        qxDeKK = VATSCreateFUN_00717820();
+        qYdAnhh = InterfaceManager::GetScreenWidth();
+        qjThF = InterfaceManager::GetScreenHeight();
+        qqtISP = InterfaceManager::GetScreenSafeX();
+        qxDeKK = InterfaceManager::GetScreenSafeY();
         qOPw = VATSCreateFUN_00a00940("_OriginalX", -1);
         qkJsUdT = VATSCreateFUN_00a00940("_TotalWidth", -1);
         qrBzVM = VATSCreateFUN_00a00940("_ImageWidth", -1);

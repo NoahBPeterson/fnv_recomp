@@ -13,14 +13,33 @@ struct _D3DVERTEXELEMENT9;
 class NiDX9ShaderDeclaration : public NiD3DShaderDeclaration
 {
 public:
-    using NiD3DShaderDeclaration::GenerateVertexParameters;
+    ~NiDX9ShaderDeclaration() override;
 
     static NiDX9ShaderDeclaration* Create(NiRenderer* pkRenderer, unsigned int uiMaxStreamEntryCount,
                                           unsigned int uiStreamCount); // 0x00e76700
 
-    virtual bool GenerateVertexParameters(IDirect3DVertexDeclaration9** declaration, unsigned int* streamCount);
+    bool SetEntry(unsigned int entry, unsigned int reg, ShaderParameter input,
+                  ShaderParameterType type, unsigned int stream) override;
+    bool RemoveEntry(unsigned int entry, unsigned int stream) override;
+    bool SetEntryAlt(unsigned int stream, unsigned int entry, unsigned int reg,
+                     ShaderParameter input, ShaderParameterType type, ShaderParameterUsage usage,
+                     unsigned int usageIndex, ShaderParameterTesselator tessellator) override;
+    bool ClearAllEntries(unsigned int stream) override;
+    unsigned int GetVertexStride(unsigned int stream) override;
+    void SetSoftwareVertexProcessing(bool software) override;
+    bool GetSoftwareVertexProcessing() override;
+    NiVBChip* CreateVertexBufferChip(NiGeometryData*, NiSkinInstance*,
+                                     NiSkinPartition::Partition*, unsigned int mask,
+                                     NiVBChip*, unsigned int stream, char* destination,
+                                     bool flag, unsigned int extra) override;
+    bool GenerateVertexParameters(IDirect3DVertexDeclaration9** declaration, unsigned int* streamCount) override;
+    IDirect3DVertexDeclaration9* GetD3DDeclaration() override;
 
-    _D3DVERTEXELEMENT9* m_pkElements;           // +0x2C
-    IDirect3DVertexDeclaration9* m_hVertexDecl; // +0x30
-    bool m_bDeclarationValid;                   // +0x34
+    _D3DVERTEXELEMENT9* m_pkElements = nullptr;           // +0x2C
+    IDirect3DVertexDeclaration9* m_hVertexDecl = nullptr; // +0x30
+    bool m_bSoftwareVertexProcessing = false;             // +0x34
+
+private:
+    void Invalidate();
+    unsigned int AddEntry(const class NiD3DShaderRegisterEntry&, unsigned short stream);
 };

@@ -1,3 +1,4 @@
+#include "../../include/RendererAspect.h"
 #include "../../include/NiColorA.h"
 
 // src/staging/blk_007c0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
@@ -1146,8 +1147,6 @@ struct SettingFloat
 };
 extern SettingFloat DAT_01203144;
 extern SettingFloat DAT_01203150;
-extern bool DAT_011f9426;
-extern int DAT_011f9434;
 extern NiColorA DAT_011ad840;
 int Renderer_GetScreenHeight();
 int Renderer_GetScreenWidth();

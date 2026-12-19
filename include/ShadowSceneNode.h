@@ -48,6 +48,9 @@ class ShadowSceneNode : public NiNode
   public:
     ShadowSceneNode();
     virtual ~ShadowSceneNode();
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    virtual void OnVisible(NiCullingProcess& culler) override;
+    void PreOnVisible(NiCullingProcess& culler);
 
     unsigned char _unverified_bFrustumAddedToVis[1];
     unsigned char _padAD[3];

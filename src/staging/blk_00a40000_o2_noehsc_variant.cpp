@@ -1582,10 +1582,6 @@ struct A4F610KeyPair
     float v;
     ~A4F610KeyPair();
 };
-void* operator new[](unsigned int size)
-{
-    return DAT_011f6238.Allocate(size);
-}
 // Reads a float range and step from the stream, builds a NiFloatData key array and a NiFloatInterpolator, and stores it in m_spControllerInterpolator.
 // @fnv 0x00a4f610
 void __thiscall NiFlipController::LoadFromStream(NiStream* stream)

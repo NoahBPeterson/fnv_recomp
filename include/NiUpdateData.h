@@ -27,8 +27,6 @@ public:
     NiUpdateData();
     NiUpdateData(float time);
     NiUpdateData(float time, bool updateControllers, bool isMultiThreaded);
-    NiUpdateData(float time, int updateControllers, int updateGeometry);
-    NiUpdateData(float time, bool updateControllers, int flags);
 
     void FUN_0043d410(float time, bool updateControllers, bool isMultiThreaded);
 

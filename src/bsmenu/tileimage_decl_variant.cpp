@@ -12,19 +12,9 @@ struct TileimageInterfaceView
 {
     static float __cdecl GetInterfaceFloat();
 };
-struct FileFinder;
-extern FileFinder* g_fileFinder;
-// pdb: class FileFinder, size 0x10 (here 0x1), 1 members
-struct FileFinder
-{
-    int GetFileLocation(char*, char*, unsigned int, unsigned int);
-    static FileFinder* GetSingleton()
-    {
-        return g_fileFinder;
-    }
-};
-int _strcpy_s(char*, unsigned int, const char*);
-int _strcat_s(char*, unsigned int, const char*);
+#include "../../include/BSFile.h"
+#include "fnv_file_finder.h"
+#include <cstring>
 namespace L {
 struct NiTexturePtr
 {
@@ -49,15 +39,9 @@ struct NiTexturePtr
 bool fnv_NiStreamGetTexture(char*, L::NiTexturePtr*);
 void TileImage_ConvertToActualFilename(const char* apFilename, float* afScale, float afZoom, char* axOut);
 
-typedef unsigned int size_t;
-extern "C" int __cdecl strcmp(const char*, const char*);
-extern "C" size_t __cdecl strlen(const char*);
-extern "C" char* __cdecl strrchr(const char*, int);
-extern "C" char* __cdecl strtok(char*, const char*);
 extern "C" double __cdecl atof(const char*);
 void* __cdecl operator new(size_t);
 void __cdecl operator delete(void*);
-extern "C" void* __cdecl memcpy(void*, const void*, size_t);
 inline unsigned int BSStringLength(const char* p)
 {
     return strlen(p);
@@ -182,24 +166,6 @@ struct AtlasNode
     }
 };
 extern AtlasNode g_sheetEntries;
-struct AtlasFile
-{
-    virtual ~AtlasFile();
-    virtual void S1();
-    virtual void S2();
-    virtual void S3();
-    virtual void S4();
-    virtual void S5();
-    virtual void S6();
-    virtual void S7();
-    virtual bool Seek(int, int);
-    virtual void S9();
-    virtual void S10();
-    virtual void S11();
-    virtual void S12();
-    virtual unsigned int ReadLine(char*, unsigned int, int);
-};
-AtlasFile* FileFinder_GetFile_(const char*, int, unsigned int);
 
 void* __cdecl operator new(size_t);
 void __cdecl operator delete(void*);
@@ -613,14 +579,16 @@ void Tile_GetTextureAtlasInfo(const char* strAtlasFilename, const char* strSubte
 {
     char line5[1024];
     char filename9[260];
-    _strcpy_s(filename9, 260, "Data\\Textures\\");
-    AtlasFile* fileA = 0;
+    strcpy_s(filename9, sizeof(filename9), "Data\\Textures\\");
+    BSFile* fileA = 0;
     if (strAtlasFilename && strSubtextureFilename && (strAtlasTextureFilename || ResultRect))
     {
         const char* slashTmp = strrchr(strSubtextureFilename, '\\');
         bool foundImage = false;
         bool foundDefinition4 = false;
-        _strcat_s(filename9, 260, strAtlasFilename);
+        if (strlen(strAtlasFilename) > sizeof(filename9) - sizeof("Data\\Textures\\"))
+            return;
+        strcat_s(filename9, sizeof(filename9), strAtlasFilename);
         strSubtextureFilename = slashTmp ? slashTmp + 1 : strSubtextureFilename;
         for (AtlasNode* nodeB = &g_sheetEntries; nodeB && nodeB->entry; nodeB = nodeB->next)
         {
@@ -645,30 +613,38 @@ void Tile_GetTextureAtlasInfo(const char* strAtlasFilename, const char* strSubte
         }
         else
         {
-            fileA = FileFinder_GetFile_(filename9, 0, 0x4000);
-            if (fileA && fileA->Seek(0, 0))
+            fileA = FnvStartup::OpenGameFile(filename9, NiFile::READ_ONLY, 0x4000);
+            if (fileA && fileA->Open(false, false))
             {
-                while (fileA->ReadLine(line5, 1024, 10))
+                while (fileA->GetLine(line5, sizeof(line5), 10))
                 {
                     AtlasPath str;
-                    AtlasEntry* entry5 = 0;
-                    strtok(line5, " ,\t");
-                    if (line5[0] == '#' || line5[0] == '\n' || line5[0] == '\t' || line5[0] == '\r' || line5[0] == ' ')
+                    if (line5[0] == '#' || line5[0] == '\n' ||
+                        line5[0] == '\t' || line5[0] == '\r' || line5[0] == ' ')
                         continue;
-                    entry5 = new AtlasEntry;
+                    // An empty or incomplete row must not publish a partial atlas entry.
+                    char* context = nullptr;
+                    char* fields[9];
+                    unsigned count = 0;
+                    for (; count < 9; ++count)
+                    {
+                        fields[count] = strtok_s(count ? nullptr : line5, " ,\t\r\n", &context);
+                        if (!fields[count])
+                            break;
+                    }
+                    if (count != 9)
+                        continue;
+                    AtlasEntry* entry5 = new AtlasEntry;
                     entry5->definition.Set(strAtlasFilename, 0);
-                    entry5->image.Set(line5, 0);
+                    entry5->image.Set(fields[0], 0);
                     str.assign(strAtlasFilename);
                     str = str.Substr(0, str.find_last_of('\\') + 1);
-                    str.append(strtok(0, " ,\t"));
+                    str.append(fields[1]);
                     entry5->texture.Set(str.c_str(), 0);
-                    for (int i3 = 0; i3 < 2; i3++)
-                        strtok(0, " ,\t");
-                    entry5->rect.left = (float)atof(strtok(0, " ,\t"));
-                    entry5->rect.top = (float)atof(strtok(0, " ,\t"));
-                    strtok(0, " ,");
-                    entry5->rect.right = (float)atof(strtok(0, " ,\t"));
-                    entry5->rect.bottom = (float)atof(strtok(0, " ,\t"));
+                    entry5->rect.left = (float)atof(fields[4]);
+                    entry5->rect.top = (float)atof(fields[5]);
+                    entry5->rect.right = (float)atof(fields[7]);
+                    entry5->rect.bottom = (float)atof(fields[8]);
                     entry5->rect.right += entry5->rect.left;
                     entry5->rect.bottom += entry5->rect.top;
                     if (!strcmp(entry5->image.c_str(), strSubtextureFilename))

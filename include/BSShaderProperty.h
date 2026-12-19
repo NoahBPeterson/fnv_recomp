@@ -32,6 +32,10 @@ class BSShaderProperty : public NiShadeProperty
     BSShaderProperty();
     BSShaderProperty& operator=(const BSShaderProperty& property);
 
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+
     void CopyMemberData(BSShaderProperty* property, CloningProcess* cloning);
     static NiObject* CreateObject();
     void* QRenderPasses();

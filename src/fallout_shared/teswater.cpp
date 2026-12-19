@@ -10535,14 +10535,8 @@ void WaterPass::RenderWaterGroup(NiCamera* camera, WaterSurface* group, int unus
 }
 }  // namespace fnv_004ecb60
 
-class FUN_0042f1d0_shell
-{
-  public:
-    void* ExtraDataList_GetWaterZoneMap();
-};
-
-extern FUN_0042f1d0_shell* __fastcall BSFile_GetDevice(TESObjectREFR* a1);
-
+#include "../../include/NiTMap.h"
+#include "../../include/WaterZone.h"
 
 class XL
 {
@@ -10550,89 +10544,12 @@ class XL
     void* RemovePos(void*&);
 };
 
-class SoundH
-{
-  public:
-    unsigned int Deallocate();
-};
-
-
 extern bool __fastcall TESObjectREFR_QUnderwater(TESObjectREFR*);
 
 class Helper57b240
 {
   public:
     void TESObjectREFR_SetUnderwater(int);
-};
-
-class TESObjectREFR_Water
-{
-  public:
-    virtual void vfn_0();
-    virtual void vfn_4();
-    virtual void vfn_8();
-    virtual void vfn_c();
-    virtual void vfn_10();
-    virtual void vfn_14();
-    virtual void vfn_18();
-    virtual void vfn_1c();
-    virtual void vfn_20();
-    virtual void vfn_24();
-    virtual void vfn_28();
-    virtual void vfn_2c();
-    virtual void vfn_30();
-    virtual void vfn_34();
-    virtual void vfn_38();
-    virtual void vfn_3c();
-    virtual void vfn_40();
-    virtual void vfn_44();
-    virtual void vfn_48();
-    virtual void vfn_4c();
-    virtual void vfn_50();
-    virtual void vfn_54();
-    virtual void vfn_58();
-    virtual void vfn_5c();
-    virtual void vfn_60();
-    virtual void vfn_64();
-    virtual void vfn_68();
-    virtual void vfn_6c();
-    virtual void vfn_70();
-    virtual void vfn_74();
-    virtual void vfn_78();
-    virtual void vfn_7c();
-    virtual void vfn_80();
-    virtual void vfn_84();
-    virtual void vfn_88();
-    virtual void vfn_8c();
-    virtual void vfn_90();
-    virtual void vfn_94();
-    virtual void vfn_98();
-    virtual void vfn_9c();
-    virtual void vfn_a0();
-    virtual void vfn_a4();
-    virtual void vfn_a8();
-    virtual void vfn_ac();
-    virtual void vfn_b0();
-    virtual void vfn_b4();
-    virtual void vfn_b8();
-    virtual void vfn_bc();
-    virtual void vfn_c0();
-    virtual void vfn_c4();
-    virtual void vfn_c8();
-    virtual void vfn_cc();
-    virtual void vfn_d0();
-    virtual void vfn_d4();
-    virtual void vfn_d8();
-    virtual void vfn_dc();
-    virtual void vfn_e0();
-    virtual void vfn_e4();
-    virtual void vfn_e8();
-    virtual void vfn_ec();
-    virtual void vfn_f0();
-    virtual void vfn_f4();
-    virtual void vfn_f8();
-    virtual void vfn_fc();
-    virtual bool HasWater();
 };
 
 class TESWaterSystem_Impl : public TESWaterSystem
@@ -10648,10 +10565,10 @@ class TESWaterSystem_Impl : public TESWaterSystem
 // pdb locals: bFound, next, pwatergroup, iter, pwaterZoneMap, bcanremove, mapiter, icount, pzoneref, iterwat, nextwat, pzone, pref, bFoundObj, nextobj, iterobj, pobjref, pdata
 void TESWaterSystem_Impl::TESWaterSystem_RemoveTESObjectFromAllAutoWaterGroups(TESObjectREFR* apObjectRef)
 {
-    NiTPointerMap<unsigned int, void*>* map = (NiTPointerMap<unsigned int, void*>*)BSFile_GetDevice(apObjectRef)->ExtraDataList_GetWaterZoneMap();
+    auto* map = apObjectRef->GetExtraData()->GetWaterZoneMap();
     {
         void* a;
-        a = ((NiTPointerList<TESObjectREFR*>*)&m_kWaterZoneList)->GetHeadPos();
+        a = m_kWaterZoneList.GetHeadPos();
         void* n;
         n = 0;
         bool b;
@@ -10661,53 +10578,41 @@ void TESWaterSystem_Impl::TESWaterSystem_RemoveTESObjectFromAllAutoWaterGroups(T
         {
             while (a != 0 && !b)
             {
-                n = ((NiTPointerList<TESObjectREFR*>*)&m_kWaterZoneList)->GetNextPos(a);
+                n = m_kWaterZoneList.GetNextPos(a);
                 if (a)
                 {
                     bool pObj;
                     pObj = true;
-                    kIter = (WaterSurface*)((NiTPointerList<TESObjectREFR*>*)&m_kWaterZoneList)->Get(a);
+                    kIter = m_kWaterZoneList.Get(a);
                     if (map)
                     {
-                        void* q;
-                        q = map->GetFirstPos();
-                        while (q)
+                        for (void* pos = map->GetFirstPos(); pos && pObj; )
                         {
-                            unsigned int p;
-                            void* subPos;
-                            map->GetNext(q, p, subPos);
-                            int s;
-                            s = ((SoundH*)((char*)4 + p))->Deallocate();
-                            void* i;
-                            i = ((NiTPointerList<TESObjectREFR*>*)&kIter->m_kWaterReferences)->GetHeadPos();
-                            void* res;
-                            res = 0;
-                            while (i)
+                            WaterZone* zone;
+                            int count;
+                            map->GetNext(pos, zone, count);
+                            // PC 004e609b uses the embedded node (+4) and reads its
+                            // reference (+0xc), not a group pointer or an allocation.
+                            auto* reference = zone->reference;
+                            auto& refs = kIter->m_kWaterReferences;
+                            for (void* item = refs.GetHeadPos(); item; )
                             {
-                                res = ((NiTPointerList<TESObjectREFR*>*)&kIter->m_kWaterReferences)
-                                          ->GetNextPos(i);
-                                if (i)
+                                void* next = refs.GetNextPos(item);
+                                if (refs.Get(item) == reference)
                                 {
-                                    TESObjectREFR* c;
-                                    c = ((NiTPointerList<TESObjectREFR*>*)&kIter->m_kWaterReferences)->Get(i);
-                                    if (c == (TESObjectREFR*)s)
-                                    {
-                                        pObj = false;
-                                        break;
-                                    }
-                                    i = res;
+                                    pObj = false;
+                                    break;
                                 }
+                                item = next;
                             }
-                            if (pObj == 0)
-                                break;
                         }
-                        if (0 == pObj)
-                            continue;
+                        if (!pObj)
+                            continue; // 004e611a returns to 004e601b without advancing.
                     }
                     if (pObj)
                     {
                         void* nextPos;
-                        if (((TESObjectREFR_Water*)apObjectRef)->HasWater())
+                        if (apObjectRef->IsActor())
                             nextPos = ((NiTPointerList<TESObjectREFR*>*)((char*)kIter + 0x3c))->GetHeadPos();
                         else
                             nextPos = ((NiTPointerList<TESObjectREFR*>*)((char*)kIter + 0x30))->GetHeadPos();
@@ -10719,7 +10624,7 @@ void TESWaterSystem_Impl::TESWaterSystem_RemoveTESObjectFromAllAutoWaterGroups(T
                         val = false;
                         while (nextPos && !val)
                         {
-                            if (((TESObjectREFR_Water*)apObjectRef)->HasWater())
+                            if (apObjectRef->IsActor())
                                 ptr = ((NiTPointerList<TESObjectREFR*>*)((char*)kIter + 0x3c))
                                           ->GetNextPos(nextPos);
                             else
@@ -10729,7 +10634,7 @@ void TESWaterSystem_Impl::TESWaterSystem_RemoveTESObjectFromAllAutoWaterGroups(T
                             {
                                 TESObjectREFR* item44;
                                 item44 = 0;
-                                if (((TESObjectREFR_Water*)apObjectRef)->HasWater())
+                                if (apObjectRef->IsActor())
                                     item44 =
                                         ((NiTPointerList<TESObjectREFR*>*)((char*)kIter + 0x3c))->Get(nextPos);
                                 else
@@ -10749,7 +10654,7 @@ void TESWaterSystem_Impl::TESWaterSystem_RemoveTESObjectFromAllAutoWaterGroups(T
                             {
                                 ((Helper57b240*)apObjectRef)->TESObjectREFR_SetUnderwater(0);
                             }
-                            if (((TESObjectREFR_Water*)apObjectRef)->HasWater())
+                            if (apObjectRef->IsActor())
                             {
                                 ((XL*)((char*)kIter + 0x3c))->RemovePos(nextPos38);
                                 unsigned int z;

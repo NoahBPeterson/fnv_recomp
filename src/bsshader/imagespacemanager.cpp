@@ -29,14 +29,8 @@
 #include "../../include/Vec4.h"
 
 #include <math.h>
+#include <stddef.h>
 
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR;
-    g = fG;
-    b = fB;
-    a = fA;
-}
 inline NiUpdateData::NiUpdateData() {}
 inline NiUpdateData::NiUpdateData(float time)
     : fTime(time), pad1(false), pad2(false), pad3(false), pad4(false), pad5(false)
@@ -739,14 +733,21 @@ struct ShaderTextureArrayStorage
 extern int DAT_010affa0;
 extern int DAT_010affc0;
 
+struct ScanlineShaderSecondary
+{
+    void* table;
+    void* Destroy(unsigned int flags);
+};
+
 struct FUN_00b8bce0 : ImageSpaceEffectShader
 {
     void* m_vtbl;
     char pad1[0x68];
-    void* m_6c;
+    ScanlineShaderSecondary secondary;
     char pad2[0x24];
     ShaderTextureArrayStorage m_ppData;
     FUN_00b8bce0();
+    void* FUN_00b8bd50(unsigned int flags);
 };
 
 // @fnv 0x00b8bce0
@@ -755,7 +756,7 @@ struct FUN_00b8bce0 : ImageSpaceEffectShader
 FUN_00b8bce0::FUN_00b8bce0()
 {
     m_vtbl = &DAT_010affc0;
-    m_6c = &DAT_010affa0;
+    secondary.table = &DAT_010affa0;
     reinterpret_cast<NiTPrimitiveArray<ImageSpaceTexture*>*>(&m_ppData)->SetSize(5);
 }
 
@@ -863,16 +864,12 @@ struct H_00c03a20
     void __thiscall FUN_00c03a20();
 };
 void __cdecl _delete(void*, unsigned int);
-struct S_00b8bd50
-{
-    void* __thiscall FUN_00b8bd50(unsigned int);
-};
 // @fnv 0x00b8bd50
-// pdb: NiTArray<ImageSpaceEffect *,NiTMallocInterface<ImageSpaceEffect *> >::~NiTArray<ImageSpaceEffect *,NiTMallocInterface<ImageSpaceEffect *> > | ImageSpaceManager.obj | debug, object-file run extension, low
-void* __thiscall S_00b8bd50::FUN_00b8bd50(unsigned int flags)
+// The two PC tables are the ones installed by FUN_00b8bce0.
+void* FUN_00b8bce0::FUN_00b8bd50(unsigned int flags)
 {
-    *(int*)this = (int)&DAT_010affc0;
-    *(int*)((char*)this + 0x6c) = (int)&DAT_010affa0;
+    m_vtbl = &DAT_010affc0;
+    secondary.table = &DAT_010affa0;
     ((H_00c03a20*)this)->FUN_00c03a20();
     if (flags & 1)
         _delete(this, 0xd0);
@@ -1407,7 +1404,7 @@ void ImageSpaceManager::ShutdownEffects()
         if (pkEffect)
         {
             pkEffect->Shutdown();
-            pkEffect->Destroy(true);
+            delete pkEffect;
             ImageSpaceEffectParam* pkNull = 0;
             ((ParamArray_b8b*)&(*reinterpret_cast<NiTPrimitiveArray<ImageSpaceEffect*>*>(pEffectList)))->SetAt(i, pkNull);
         }
@@ -2133,64 +2130,15 @@ void ImageSpaceManager::ApplyParamModifier_00b8cb30(int mode, int aiIndex, float
     BSAudioThreadContext = iSavedContext;
 }
 
-// Adjustor thunk for FUN_00b8bd80: "sub ecx, 0x6c; jmp FUN_00b8bd50".
-//
-// MSVC emits a this-adjusting thunk for a virtual that a class inherits from a
-// secondary base: the thunk receives the secondary base sub-object pointer
-// (this + 0x6c), moves it back to the derived object (sub ecx, 0x6c) and
-// tail jumps to the final overrider.
-//
-// The subtracted constant is the size of the primary base, so the primary base
-// is laid out as a vtable pointer plus 26 int members (4 + 26 * 4 = 0x6c).
-// Both bases declare the same virtual function, the derived class redeclares
-// it and only defines its constructor, which is what makes the compiler emit
-// the vtables and the adjusting thunk.
-struct PrimaryBase
-{
-    virtual void AdjustThisAndForward_00b8bd80();
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-};
-
-struct SecondaryBase
-{
-    virtual void AdjustThisAndForward_00b8bd80();
-};
-
-struct Derived : PrimaryBase, SecondaryBase
-{
-    Derived();
 // @fnv 0x00b8bd80
-// src: GUESS 0x00b8bd80 (confidence: low)
-    virtual void AdjustThisAndForward_00b8bd80();
-};
-
-Derived::Derived()
-{}
+// Secondary table 010affa0, slot zero: recover the owning shader and
+// forward the deleting-destructor flags, not a parameterless virtual call.
+void* ScanlineShaderSecondary::Destroy(unsigned int flags)
+{
+    auto* owner = reinterpret_cast<FUN_00b8bce0*>(
+        reinterpret_cast<char*>(this) - offsetof(FUN_00b8bce0, secondary));
+    return owner->FUN_00b8bd50(flags);
+}
 
 namespace fnv_00b8bfd0 {
 // Adjustor thunk: sub ecx,0x6c; jmp <base implementation>
@@ -2242,13 +2190,6 @@ Derived::Derived()
 {}
 }  // namespace fnv_00b8bfd0
 
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-inline void* __cdecl operator new(unsigned int size)
-{
-    return Object_DispatchCommandFour(size);
-}
-void __cdecl operator delete(void*);
 
 struct TLSData
 {
@@ -2441,6 +2382,16 @@ inline AutoMemContext::~AutoMemContext()
     g_tlsData.currentHeap = iOldMemContext;
 }
 
+// The index overload establishes the allocation context before looking up the effect.
+// @fnv 0x00b97550
+void ImageSpaceManager::RenderEffect(int index, GraphicsRenderer* renderer, BSRenderedTexture* source,
+                                     BSRenderedTexture* destination, ImageSpaceEffectParam* params, bool endFrame)
+{
+    AutoMemContext context(0x27);
+    auto* effects = reinterpret_cast<NiTPrimitiveArray<ImageSpaceEffect*>*>(pEffectList);
+    RenderWithTextures(effects->m_pBase[index], renderer, source, destination, params, endFrame);
+}
+
 
 // Creates NiScreenElements, sets rectangle bounds and data using a1 and a2, then assigns the elements to a3.
 // @fnv 0x00b8c3b0
@@ -2454,7 +2405,7 @@ void ImageSpaceManager::CreatePartialScreenGeometry(float afWidthRatio, float af
     NiPointer<NiScreenElements>& apScreenElements = *static_cast<NiPointer<NiScreenElements>*>(aspScreenElement);
     ::AutoMemContext memContext(0x27);
     NiPointer<NiScreenElementsData> spScreenData(new NiScreenElementsData(false, false, 1, 1, 1, 4, 1, 2, 1));
-    (*reinterpret_cast<NiPointer<NiScreenElements>*>(spPartialScreenTriShape)) = ::new NiScreenElements(spScreenData);
+    (*reinterpret_cast<NiPointer<NiScreenElements>*>(spPartialScreenTriShape)) = new NiScreenElements(spScreenData);
     float width = afWidthRatio * 2.0f;
     float height = afHeightRatio * -2.0;
     (*reinterpret_cast<NiPointer<NiScreenElements>*>(spPartialScreenTriShape))->GetData()->Insert(4, 0, 0);

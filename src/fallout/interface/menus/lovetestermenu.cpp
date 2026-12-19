@@ -1,3 +1,5 @@
+#include "../../../../include/RendererAspect.h"
+#include "../../../../include/InterfaceManager.h"
 #include "../../../../include/NiFrustum.h"
 #include "../../../../include/BSScrapArray.h"
 #include "../../../../include/NiColorA.h"
@@ -1008,9 +1010,7 @@ bool LoveTesterMenu::HandleMenuKey(int aiButton, int afValue)
 }
 
 namespace fnv_007945f0 {
-extern bool DAT_011f9426;
 extern NiColorA DAT_011ad840;
-extern int DAT_011f9434;
 struct SettingFloatHelper
 {
     float* Float();
@@ -1678,7 +1678,6 @@ struct Loader109
 extern Loader109* DAT_011c3b3c;
 void __cdecl FUN_004b7660(Scene109*);
 void __cdecl NiTimeController_StartAnimations(Scene109*);
-double __cdecl InterfaceManager_GetRealScreenWidth();
 void* __cdecl NiObject_DynamicCast(const void*, Controller109*);
 extern int DAT_011f36ac, DAT_011f36bc;
 }  // namespace fnv_007928e0
@@ -1743,7 +1742,7 @@ void LoveTesterMenu::Init()
     rotation5 = rotation5.FUN_0043f8d0(turn1);
     turn1.FUN_00524ac0(0.125663713f);
     rotation5 = rotation5.FUN_0043f8d0(turn1);
-    bool narrow3 = InterfaceManager_GetRealScreenWidth() <= 640.0;
+    bool narrow3 = InterfaceManager::GetRealScreenWidth() <= 640.0;
     if (narrow3)
     {
         DAT_011da2c8->front->NiAVObject_SetScale(1.0f);
@@ -2115,7 +2114,6 @@ struct CameraRay
 {
     void MapScreenToRay(int, int, NiPoint3&, NiPoint3&, bool);
 };
-extern bool DAT_011f9426;
 extern float DAT_011ad84c;
 extern float DAT_011ad848;
 // Handles menu button cases for navigation, value changes, and ray-tested clicks on menu tiles.

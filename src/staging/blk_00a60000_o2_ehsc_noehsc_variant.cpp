@@ -45,9 +45,6 @@ extern NiTStringTemplateMap<NiTPointerMap<char const*, NiShader*>, NiShader*>* D
 class NiUnionBV;
 extern NiUnionBV* DAT_011f4788;
 void NiStream__SDMShutdown();
-extern "C" void NiFreeAlias(void*);
-extern void* NiPoint3_ms_pSqrtTable; // src: XBOX_RETAIL_PDB 0x011f4aa8 (old: DAT_011f4aa8)
-void FreeGlobalAlias();
 extern int DAT_0109df2c;
 extern int DAT_011f4ab4;
 struct FUN_00a7f820_Class
@@ -801,8 +798,6 @@ struct FUN_00a7d1a0_Class
 
     void NiPixelFormat_SaveBinary(NiStream& kStream);
 };
-void* __cdecl BuildSqrtLut();
-void NiPoint3__SDMInit();
 struct S_00a7fea0_P3
 {
     float x, y, z;

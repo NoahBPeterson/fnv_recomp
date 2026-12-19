@@ -3,15 +3,8 @@
 
 #pragma optimize("", off)
 #include "tile_h_decls.h"
-#include "Tile__FloatAction.h"
 #include "tile_types_Tile__RefValueAction.h"
 #pragma function(memcmp)
-
-// @fnv 0x00a0c000
-float Tile__FloatAction::GetStoredFloatValue()
-{
-    return fValue;
-}
 
 // @fnv 0x00a0d180
 // pdb: Tile::MenuStringMap::IsKeysEqual | Tile.obj | debug, vtable slot, medium

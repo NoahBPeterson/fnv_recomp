@@ -1,4 +1,5 @@
 // bsshader/bsshadernolighting.cpp: BSShaderNoLighting, ShaderDispatcher, LightingShader, TechniqueShader and more (21 functions)
+#include "../../include/BSShaderFactories.h"
 #include "NiRefObject_inline.h"
 
 #include "bsshadernolighting_local.h"
@@ -11,10 +12,6 @@ inline const NiTransform& NiGeometry::GetWorldTransform() const
 {
     return m_kWorld;
 }
-
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha)
-    : r(red), g(green), b(blue), a(alpha)
-{}
 
 inline void NiD3DVertexShader::IncRefCount()
 {
@@ -398,7 +395,7 @@ void BSShaderNoLighting::LoadShaders()
 // @fnv 0x00bc93c0
 // pdb: BSShaderNoLighting::CreateShader | BSShaderNoLighting.obj | retail, upstream name already matches, high
 // pdb locals: pskindeclTexVCN, pdecl, pskindeclVC, pskindeclTexVC, pskindeclVCN, pdeclN, pdeclTexVCN, pdeclVCN, pshader, pdeclVC, pdeclTexVC, pskindecl, pskindeclN
-BSShader* BSShaderNoLighting::CreateShader()
+NiShader* BSShaderFactories::CreateNoLighting()
 {
     NiD3DVertexDeclaration* pDecl0 = NiD3DVertexDeclaration::Create(DAT_011f9508, 2, 1);
     NiD3DVertexDeclaration* pDecl1 = NiD3DVertexDeclaration::Create(DAT_011f9508, 2, 1);
@@ -866,8 +863,6 @@ void FUN_00bc7100_t::BSShaderNoLighting_SetupGeometryConstants_WaterFog()
 }
 
 void __cdecl BSRenderState_SetWireframeEnable(unsigned int, unsigned int);
-void __cdecl BSRenderState_SetZWriteEnable(unsigned int, unsigned int);
-void __cdecl BSRenderState_SetZEnable(unsigned int, unsigned int);
 void __cdecl UpdateRendererStateCount(unsigned int, unsigned int);
 
 // Updates render states from the shader and wireframe properties.

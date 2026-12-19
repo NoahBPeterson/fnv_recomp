@@ -35,7 +35,6 @@ class HungerStageDataAccess : public BGSHungerStage
 public:
     HungerStageData* GetData();
 };
-#define IsFormInitialized GetInitialized
 #include <malloc.h>
 #include "../../include/BSSoundHandle.h"
 #include "../../include/CachedValuesOwner.h"
@@ -298,12 +297,23 @@ float ConvertDoubleResult(float value)
     return static_cast<float>(FUN_00ec6054(value));
 }
 // @fnv 0x004013e0
-// pdb: QueryPerformanceFrequency | queryperformancefrequency.obj | debug, call graph, low
-// pdb params: lpFrequency
+// Reads the flag controlled by TESForm::SetInitializationState (0x00484ab0).
 bool TESForm::GetInitialized() const
 {
-    return (iFormFlags & 8) ? true : false;
+    return (iFormFlags & 0x8) != 0;
 }
+
+// The reconstructed declarations below also call 0x004013e0 on PC.
+bool TESForm::IsFormInitialized() const
+{
+    return GetInitialized();
+}
+
+bool TESForm::GetInitialized()
+{
+    return static_cast<const TESForm&>(*this).GetInitialized();
+}
+
 // @fnv 0x004019f0
 HungerStageData::HungerStageData()
 {

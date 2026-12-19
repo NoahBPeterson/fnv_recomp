@@ -46,15 +46,6 @@ __forceinline MemoryManager& MemoryManager::Instance()
 {
     return g_memoryManager;
 }
-__forceinline void* operator new(size_t size)
-{
-    return g_memoryManager.Allocate(size);
-}
-__forceinline void operator delete(void* p)
-{
-    g_memoryManager.Deallocate(p);
-}
-
 __forceinline void* ScrapHeapBuffer::operator new(size_t size)
 {  // Preserve five unused allocator-local slots from the original PC build.
     struct Reserved

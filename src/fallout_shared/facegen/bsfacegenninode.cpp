@@ -17,6 +17,9 @@
 #include "../../../include/BSFaceGenMorphData.h"
 #include "../../../include/NiAVObject.h"
 #include "../../../include/NiNode.h"
+#include "../../../include/BSCullingProcess.h"
+#include "../../../include/BSShaderAccumulator.h"
+#include "../../../include/NiDefaultBound.h"
 
 template <class T> inline NiPointer<T>::~NiPointer()
 {
@@ -166,7 +169,6 @@ struct BSFadeNode;
 struct BSMultiBoundNode;
 struct BSResizableTriShape;
 struct BSSegmentedTriShape;
-struct NiCullingProcess;
 struct NiGeometry;
 struct NiLines;
 struct NiParticles;
@@ -185,16 +187,22 @@ struct FUN_00663ae0_shell : public BSFaceGenNiNode
     void CullWithBoundAccum(NiCullingProcess*);
 };
 
-struct NiBound;
+#if defined(_M_IX86)
+static_assert(offsetof(BSShaderAccumulator, eRenderMode) == 0x19c, "PC face render mode");
+#endif
 
-struct DummyAccum
+// @fnv 0x00663b40
+// The culler borrows the pointer held at +0xc4 (0x00559450); no AddRef.
+NiAccumulator* __fastcall GetCullingAccumulator(const BSCullingProcess* process)
 {
-    int GetField19C();
-    void RenderBound(NiBound&, int);
-    void DispatchBatchRenderer();
-};
+    return process->m_acRendererDataA.m_pObject;
+}
 
-DummyAccum* __fastcall GetStringAtOffsetC4(NiCullingProcess*);
+// @fnv 0x00663b60
+int __fastcall GetAccumulatorRenderMode(const BSShaderAccumulator* accumulator)
+{
+    return accumulator->eRenderMode;
+}
 
 // @fnv 0x00663ae0
 // pdb: BSFaceGenNiNode::OnVisible | BSFaceGenNiNode.obj | debug, vtable slot, medium
@@ -202,35 +210,18 @@ DummyAccum* __fastcall GetStringAtOffsetC4(NiCullingProcess*);
 // pdb locals: kmode, paccum
 void FUN_00663ae0_shell::CullWithBoundAccum(NiCullingProcess* arCuller)
 {
-    DummyAccum* paccum = GetStringAtOffsetC4(arCuller);
-    int kmode = GetStringAtOffsetC4(arCuller)->GetField19C();
-    if (kmode == 0)
+    auto* process = dynamic_cast<BSCullingProcess*>(arCuller);
+    auto* accumulator = process ? BSShaderAccumulator::FromAccumulator(GetCullingAccumulator(process)) : nullptr;
+    // PC keeps the original mode test across the child traversal.
+    const bool group = accumulator && GetAccumulatorRenderMode(accumulator) == 0;
+    if (group)
     {
-        paccum->RenderBound(((NiAVObject*)this)->GetBoundingVolume(), 0);
+        const auto* bound = reinterpret_cast<const NiBound*>(m_kWorldBound);
+        accumulator->StartGroupingAlphas(bound ? *bound : ::DAT_011f4288, false);
     }
-    ((NiNode*)this)->NiNode::OnVisible(*arCuller);
-    if (kmode == 0)
-    {
-        paccum->DispatchBatchRenderer();
-    }
-}
-
-struct BSStrHelper663
-{
-    operator const char*() const;
-};
-// @fnv 0x00663b40
-// pdb: TESAmmo::GetShortDesc | Interface.obj | debug, call graph, medium
-const char* __fastcall GetStringAtOffsetC4(void* p)
-{
-    return *(BSStrHelper663*)((char*)p + 0xc4);
-}
-
-// @fnv 0x00663b60
-// pdb: BSCullingProcess::GetAccumulator | BSFaceGenNiNode.obj | debug, object-file run extension, low
-unsigned int __fastcall GetField19C(char* pThis)
-{
-    return *(unsigned int*)(pThis + 0x19c);
+    NiNode::OnVisible(*arCuller);
+    if (group)
+        accumulator->StopGroupingAlphas();
 }
 
 struct FUN_00662a40_shell

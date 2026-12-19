@@ -24,9 +24,11 @@ class NiProperty : public NiObjectNET
 
     NiProperty();
     virtual ~NiProperty();
+    static const NiRTTI ms_RTTI;
 
     virtual const NiRTTI* GetRTTI() const;
     virtual void LoadBinary(NiStream& kStream);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual Type GetType() const;
     virtual void Update(NiUpdateData& data);
 

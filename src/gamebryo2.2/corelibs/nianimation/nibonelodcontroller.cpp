@@ -73,11 +73,6 @@ GlobalObjectO2_00a7b610* __cdecl NiBoneLODController_GetRTTI()
 
 extern MemoryManager g_memoryManager;
 
-inline void __cdecl operator delete(void* object)
-{
-    g_memoryManager.Deallocate(object);
-}
-
 // The original destructor has no exception cleanup around RemoveAll.
 template <>
 __declspec(nothrow) void NiTMapBase<NiTPointerAllocator<unsigned int>, NiNode*, unsigned int>::RemoveAll();

@@ -27,6 +27,11 @@ public:
         Menu_439 = 0x439, Menu_43a = 0x43a, Menu_43b = 0x43b
     };
     static bool IsInDialog(); // exe 0x007050d0
+    static bool IsWideScreen(); // exe 0x00707b40
+    static float GetScreenHeight();     // 00706df0, menu coordinates
+    static float GetScreenWidth();      // 00706e00
+    static float GetRealScreenHeight(); // 00706e10, renderer pixels
+    static float GetRealScreenWidth();  // 00706e40
     static bool GetSelectedTargetIndex(enumMenus); // exe 0x00702450
     static bool IsMenuActive(enumMenus, unsigned int); // exe 0x00702680
     static bool IsPipboyMenuActive(); // exe 0x00705a00

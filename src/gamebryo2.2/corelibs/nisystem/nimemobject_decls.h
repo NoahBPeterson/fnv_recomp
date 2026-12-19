@@ -1,10 +1,4 @@
 // gamebryo2.2/corelibs/nisystem/nimemobject_decls.h: declares SNAEntry, NiObjectWords, FixedStringHandle
-class Flag512Receiver
-{
-  public:
-    void NiAlphaProperty_SetBit(bool enabled, unsigned int mask);
-    void SetFlag512(bool bAlpha);
-};
 #include "../../../../include/NiPoint2.h"
 class SNAEntry
 {

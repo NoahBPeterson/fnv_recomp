@@ -1,8 +1,20 @@
-# FNV decompilation
+# Fallout: New Vegas — native Windows x86 and x64
 
-The decompilation of FNV, the Steam release for PC (version 1.4.0.525): C++ source code rebuilt function by function
-from the game's executable. Built with the compilers the game was built with, every function listed in
-`build/units.json` compiles to the same bytes as the original.
+This fork aims to build and run Fallout: New Vegas from one source tree with
+modern Visual C++ on both Win32 (x86) and x64. The native 64-bit build is
+intended to lift the original address-space ceiling. The 32-bit native build
+is a game target too, separate from the historic byte-matching workflow.
+See [the build goal](WINDOWS_BUILD_GOAL.md) for how to verify each target.
+
+**Status:** Both targets have object builds, but neither full game links or boots
+yet. Existing 32-bit DLL plugins cannot load directly into a 64-bit process.
+See [Native Windows builds](#native-windows-builds)
+for the Visual Studio setup.
+
+The upstream decompilation covers FNV's Steam release for PC (version 1.4.0.525):
+C++ source code rebuilt function by function from the game's executable. Built
+with the original compilers, every function listed in `build/units.json`
+compiles to the same bytes as the original.
 
 The project was spearheaded on [fnvdecomp.com](https://fnvdecomp.com), where a frozen version of the community
 project stays online.
@@ -233,6 +245,524 @@ many compile at once, and `--out results.json` writes the per-unit results (addr
 your executable).
 
 A full run compiles about 3,000 units; expect it to take a while.
+
+## Native Windows builds
+
+Install Visual Studio 2022 with the **Desktop development with C++** workload and a Windows SDK,
+plus Python 3.10 or newer. Open `FalloutNV-x64.sln` (the existing filename is retained),
+select **Win32** or **x64** in the platform dropdown, then choose a configuration:
+
+- **Build Objects** compiles and checks the selected architecture's objects without linking a game. Use this to
+  check edits. Visual Studio's source list is for navigation; the build still uses `build/units.json`.
+- **Decomp Link** (Win32 only) runs a diagnostic link with the same objects and native support as Link Game.
+  It temporarily supplies only the missing port adapters listed in `tools/x64/fnv_win32_link_stubs.cpp`.
+  This is not the original matching build. The stubs stop on execution, and this mode publishes **no EXE**.
+  See `out/vs-x86/link/decomp-probe/report.json` for `port_stubs` and the remaining errors, or `link.log` alongside it.
+  As real implementations land, remove their stubs. Use **Link Game** to verify genuine fixes without stubs.
+- **Link Game** compiles as needed and then attempts to link `FalloutNV-x86.exe` or `FalloutNV-x64.exe`.
+  It currently fails on unresolved and multiply defined symbols. The full diagnostics are in
+  `out/vs-x86/link/link.log` or `out/vs-x64/link/link.log`;
+  nothing from the retail install is substituted for the missing executable.
+
+Solution Explorer mirrors the checkout's `src`, `include`, `tools`, and other folders. After
+adding or moving project items, run `py -3 tools/vs_x64_filters.py` to refresh the folder mappings.
+
+The solution keeps its outputs in `out/vs-x86` and `out/vs-x64`. **Rebuild** recompiles from source. **Clean** invalidates
+the build result without removing the diagnostic logs. Optionally copy `FalloutNV-x64.local.props.example`
+to `FalloutNV-x64.local.props` to set `FnvFfmpegRootWin32` (x86), `FnvFfmpegRoot` (x64),
+or `FnvGameRoot` for the debugger's working directory after the game links. The build also
+looks under vcpkg for the corresponding `x86-windows` or `x64-windows` shared SDK.
+Link Game can reuse a specified `FnvLinkBaselineWin32` or `FnvLinkBaseline` link report
+and its exact object overrides for quick diagnosis; omit it to compile current sources. No local
+settings file is required for Build Objects.
+
+To run the Visual Studio workflow from the checkout root:
+
+    py -3 tools/vs_x64.py objects --arch x86
+    py -3 tools/vs_x64.py objects --arch x64
+    py -3 tools/vs_x64.py probe --arch x86
+    py -3 tools/vs_x64.py game --arch x86
+    py -3 tools/vs_x64.py game --arch x64
+
+To build separately from Visual Studio, run:
+
+    py -3 tools/build_x64.py --arch x86
+    py -3 tools/build_x64.py --arch x64
+
+This uses the same manifest and generates a native source overlay under `out/<arch>/sources/`.
+It selects the MSVC toolchain, checks the COFF machine type of each object in `out/<arch>/obj/`,
+and writes `out/<arch>/report.json` and per-unit failure logs. The default remains x64.
+Use `--only <path fragment>` for a smaller build, `--jobs N` to set concurrency, or `--syntax-only` to skip
+object generation. No original executable or game assets are required.
+
+After both full object builds, check the numeric startup initializers with:
+
+    py -3 -B tools/test_crt_initializers.py --x86 out/x86 --x64 out/x64
+
+This links the numeric game objects into two small programs. Each checks the
+exact bits of 4,001 values on entry to `main`. The script separately checks
+the compiled references for 6,925 animation callbacks, their 21 registration
+functions, and the `NiFloatData` factory. These reference checks do not run
+all the animation callbacks or the game's startup sequence.
+
+To check the native NiMain startup tables, run:
+
+    py -3 -B tools/test_nimain_tables.py --x86 out/x86 --x64 out/x64
+
+This checks that the startup object references the actual initializers and
+runs those initializers twice in each architecture's test executable. It checks
+512 sine/cosine pairs, 14 attribute mappings, and 9 shader object mappings.
+
+Run the native scene regression on both Windows targets with:
+
+    py -3 -B tools/test_tile_lookup.py
+
+It checks the source headers under both four- and eight-byte packing, then builds
+separate Win32 and x64 header trees and compares the two programs' output.
+The tests cover Tile lookup and release, loading-menu visibility and ID bounds,
+sky teardown, and weather sound records. CELL tests exercise scene slot ownership,
+shared exterior portals, failed construction, nested markers, negative cell keys,
+rotated bounds, and viewing planes. They check that interior cells select their
+own physics world, exterior cells select the shared world, and a cell releases
+its collision mesh before its world. Collision fixtures check RTTI identity,
+native-width property pointers, signed owner offsets and the second contact's
+position and normal with a non-unit conversion factor. The tests use native scene
+nodes and the allocator, with fixture references, callbacks and test audio handles.
+They do not run the physics engine, render a cell, play audio, or boot the game.
+
+The same test exercises the native combat manager's four maps, including
+distinct actor keys with identical low 32 bits on x64, the original PC
+target-mask shifts, paused time, and expiration within a single hash chain.
+Reset and shutdown must detach five scene nodes without leaking a reference.
+The fixture supplies the clock, group callbacks and immediate scene dispatch;
+it does not exercise live AI, the threaded queue or save files.
+
+After building the native objects for both targets, check action registration
+and goal activation against a local unpacked PC executable (read only):
+
+    py -3 -B tools/test_combat_actions.py --x86 out/x86 --x64 out/x64 --exe "path\to\FalloutNV_backup.exe.unpacked.exe"
+
+The test checks all 135 virtual slots in the compiled game objects. It then
+builds a separate executable per target from the generated factory, constructors
+and registry, excluding the gameplay overrides. It compares all 27 names, costs
+and flags to the PC table and checks list membership, ordering, and allocation
+balance across repeated initialization and shutdown. The same test links the
+two native goal objects, checks all 16 factory results against the PC switch,
+and exercises activation, including mask and variable conditions. It does
+not run derived action methods, a live planner or the game.
+
+Run the Main task queue and control-binding regression on both targets with:
+
+    py -3 -B tools/test_task_queue.py
+
+This uses the native FIFO, Windows counting semaphores, allocator, selected
+task producers and a recording callback in place of game dispatch. It checks
+pointer-sized task slots, fixed-width IDs, producer completion, work submitted
+during dispatch, immediate execution and shutdown. The same executables check
+the 28 control mappings against a private temporary INI. This does not acquire
+input devices, read player preferences or start the game.
+
+Run the native Windows input regression on both targets with:
+
+    py -3 -B tools/test_controls.py
+
+This drives the shared polling, focus reset, mouse replacement, action queries
+and rebinding code with simulated DirectInput and XInput packets. It checks
+setup failures, device ownership, independent frame histories, controller and
+keyboard selection, button transitions and per-device binding resets. A mixed
+menu list checks sorted insertion, tile lookup, and the order of display,
+callback and dirty-flag updates when restoring defaults. That test uses small
+stand-ins for the UI objects. A second executable uses the native Start Menu
+option types to exercise modes, toggle labels, sliders, callbacks and repeated
+construction and cleanup. A negative compile check supplies too few labels.
+These tests don't acquire hardware, load the menu XML or verify in-game input.
+
+Run the native Windows worker and actor-message tests on both targets with:
+
+    py -3 -B tools/test_ai_workers.py
+
+This builds two temporary executables and compares their results. It exercises
+the frame workers in combined and split mode, stage and rendering waits, worker
+startup failure, and cleanup of per-thread Havok scratch storage. It also tests
+the recursive world-update lock, three workers returning messages to the same
+4,096-node pool, actor batch and render dispatch, and two media command workers.
+It also checks actor range growth, removal by pointer, update cursors, and
+the 50-slot nearby-actor cache including eviction, sorting and clearing.
+The same comparison covers the six-worker tasklet pool, group reuse, yielding,
+path pause/resume and cancellation, frame-thread ray handoff, and obstacle task
+lifetime. A job can report completion before returning: cleanup waits for the
+worker to return before releasing that job. File preparation, frame callbacks,
+media playback, path searches and obstacle work use controlled test inputs.
+These checks do not run game startup, live mesh rebuilding, actor simulation
+or audio playback.
+
+After generating each target's sources, check native TES pointer arrays, pooled
+nodes, world cell maps and grid movement without game data. This also tests
+player start selection (markers, return doors and fallback positions), surface
+height limits, signed LAND deltas, alternating triangles, shared block edges,
+vertex snapping, swapped texture IDs, and malformed paint layers.
+The tests also check interior and exterior buffer membership, promotion, eviction,
+queued cell ordering, save-map collisions and independent load/defer flags.
+These tests use the generated grid and placement code, not live scene or
+physics objects.
+
+    py -3 tools/link_x64.py --arch x86 --build out/x86 --tes-storage-smoke --out out/x86-tes-storage
+    py -3 tools/link_x64.py --arch x64 --build out/x64 --tes-storage-smoke --out out/x64-tes-storage
+
+The storage test also checks the loaded terrain grid at negative cell boundaries
+and exercises the physics queues with test objects. It verifies nested batches,
+the shared per-frame limit, tail-first submission, constraint eligibility and
+reference release. A successful queue test does not verify submission to a live
+Havok world.
+The same test covers two-radius reference searches, grid traversal order,
+the first empty ring, the persistent cell and a visitor stopping early.
+
+After both full object builds, run the default-record checks with:
+
+    py -3 -B tools/test_form_defaults.py --x86 out/x86 --x64 out/x64
+
+The script checks compiled `GenerateDefaultObjects` references against the
+game's list and data-handler objects. It then builds small programs from the
+staged list methods and native helpers. They check pointer-width insertion,
+duplicate handling, default-world promotion, and the 32 written and six
+untouched words in the image-space defaults. This does not run the complete
+default-object factory or load a master file.
+
+The overlay adapts legacy compiler syntax, allocators, assembly helpers, and library internals.
+The build generates files outside the source directories. A native executable still requires
+definitions for the original address-based externals and verification of object layouts,
+serialization, and runtime behavior on both targets.
+
+To compare the native animation cache and world-loading workers on Win32 and x64:
+
+    py -3 tools/test_player_animations.py --game "<game path>"
+
+Omit `--game` to run only the temporary directory fixtures. With a game path,
+the test also reads `Data/Fallout - Meshes.bsa` and checks a loose-file override
+and a new animation in a temporary directory. The test compares the ordered
+filename hashes and worker results between architectures. The real file queue
+reads loose bytes and, with `--game`, the header of an archived keyframe file.
+It also exercises priority, shared parents, cloning and main-thread completion,
+including cancellation after a failed read. The grid tests use test jobs with
+the production request table. Water tests cover the cell and world defaults,
+negative coordinates, edge masks and the one-time generation decision.
+
+These checks do not decode the keyframe, play an animation, create a player,
+load a rendered landscape, or boot the game. The native exterior task reads
+LAND vertices and height ranges on the CPU. The CELL loader builds a scene tree,
+indexes room and multibound markers and calculates the four terrain bounds.
+The full link still needs cell physics initialization, the underlying Havok
+world operations, terrain mesh attachment and border rendering. The scene tests
+do not run those parts of the loader.
+
+To try a strict executable link and record the remaining blockers:
+
+    py -3 tools/link_x64.py --arch x86 --ffmpeg C:/vcpkg/installed/x86-windows
+    py -3 tools/link_x64.py --arch x64 --ffmpeg C:/vcpkg/installed/x64-windows
+
+The linker uses the native `WinMain` and the Windows SDK libraries. It writes the raw diagnostics
+to `out/<arch>-link/link.log` and the distinct unresolved and duplicate symbols to
+`out/<arch>-link/report.json`. `out/<arch>-link/startup-symbols.json` lists candidate definitions for
+unresolved startup calls based on the x86 recipe. A shared address is a clue, not proof of x64 ABI
+compatibility. Those calls need typed connections to real implementations before the link can succeed.
+Native third-party libraries can be added with `--lib <path>` once their interfaces are ported.
+The manifest lists some translation units more than once for the x86 comparisons. The native
+link omits those repeats only when the native recipe and COFF contents agree (excluding
+timestamp and compiler debug/checksum data). The report records the omitted unit indices;
+it still diagnoses conflicting definitions.
+
+`--startup-baseline path/to/startup-symbols.json` compares the original startup candidate names
+against the entire unresolved set for the current link. The comparison file is name-level accounting;
+it does not imply that every dependency of a newly connected function has linked.
+`startup-symbols.json` only counts diagnostics where LINK identifies a tracked startup function
+as the caller. LNK2001 can omit the caller; an empty list is not a successful startup link.
+References named in diagnostics for renderer initialization and native startup adapters are listed in
+`startup-adapter-symbols.json` under the selected link output directory. Use different `--out`
+directories to build or link concurrently; do not rebuild objects while LINK is reading them.
+Pass `--override <partial-build/report.json>` to relink selected rebuilt objects against an
+existing full build. Multiple overrides are applied in order. If a full build needed
+`build_x64.py --retry-failed`, pass its successful `retry.json` as an override for those units.
+For a partial rebuild with errors, pass its `report.json` before its `retry.json`;
+the linker never falls back to a stale object when an overriding build fails.
+Add `--frontier-depth 6` to record the first six layers of COFF references from
+`_WinMain@16` (Win32) or `WinMain` (x64) in
+`startup-frontier.json`. This is a static trace, not runtime order: it stops at multiple
+definitions and does not follow virtual calls or traverse SDK libraries.
+
+The native TES4 metadata reader keeps the on-disk record sizes fixed while
+`TESFile` uses native pointers for the in-memory master lists and dependency index.
+To check the same reader and file stream against an installed copy's stock
+`FalloutNV.esm`, `DeadMoney.esm`, and `LonesomeRoad.esm`:
+
+    py -3 tools/link_x64.py --arch x86 --build out/x86 --tes-metadata-smoke "<game path>/Data" --out out/x86-tes-metadata-smoke
+    py -3 tools/link_x64.py --arch x64 --build out/x64 --tes-metadata-smoke "<game path>/Data" --out out/x64-tes-metadata-smoke
+
+The native startup scan calls the form factory and indexes editor IDs. In-memory
+world and cell tables use typed pointers; serialized file offsets and form IDs
+remain 32-bit. The CELL loader decodes coordinates and interior lighting into
+native fields. Placed references distinguish the live parent cell from their
+persistent save cell. Exterior blocks and temporary cell groups in masters are
+still deferred to the streaming path.
+
+This read-only check verifies headers, dependency names, sample plain and
+compressed records, and CELL data selected by the startup group policy. It also
+checks six- and eight-byte IDLE data and pairs of 32-bit parent and previous
+form IDs. The deferred-cell scan looks up a sample in each master by both ID
+and world coordinates. It walks temporary records from each CELL and directly
+from type-9 groups, comparing counts and sums of file offsets. Additional
+fixtures cover ignored records, remapped group labels and invalid lengths.
+The test uses the reader, not the game's object construction callbacks.
+A separate scan expands each valid LAND into four 17-by-17 blocks. It compares
+vertex elevations with the 33-by-33 height field, checks unit normals and
+paint layers, and verifies independent counts and sums for heights, colors,
+texture IDs and weighted vertex indices. The stock base master has one invalid compressed record
+(`00150FC0`); the check expects those exact bytes to be rejected, not loaded.
+The checks do not exercise the full form factory, render terrain, load a world,
+or boot the game.
+
+The PC system-utility startup now initializes its own native state and registers
+the event and idle callbacks through typed owners. The loading menu and its
+background worker are separate from that singleton. Steam initialization,
+frame dispatch, and teardown use the versioned flat Steamworks interfaces. The
+port looks for a compatible Valve AMD64 `steam_api64.dll` beside the executable;
+it does not ship the DLL, write an App ID, or change Steam Cloud settings.
+`py -3 tools/link_x64.py --steam-lifecycle-smoke --out out/x64-steam-lifecycle`
+checks failure handling, callback decoding, and restart against isolated API
+fixtures. This does not test a live Steam session or boot the game.
+With the latest native object overrides, add
+`--system-utility-smoke <native-build-directory>` to the same link command to
+exercise the production utility, its separate callbacks and owned strings,
+and teardown/reinitialization. This mode also runs without a Steam DLL.
+
+The native intro path reads `sIntroSequence` and `iIntroSequencePriority` from
+the game INI and opens comma-separated Bink 1 files under `Data\Video`. It
+uses the game's Direct3D 9 device, not the retail x86 Bink DLL or an external
+player. The decoder uses an AMD64 shared FFmpeg SDK (`--ffmpeg <prefix>` with
+`include`, `lib`, and `bin` directories). The full link report records the
+required runtime DLL paths; neither the SDK nor stock movies are bundled.
+
+    py -3 tools/link_x64.py --ffmpeg C:/vcpkg/installed/x64-windows --movie-smoke "E:/SteamLibrary/steamapps/common/Fallout New Vegas/Data/Video/FNVIntro.bik" --out out/x64-movie-smoke
+
+This test opens the input file read-only, with a hidden native
+device and isolated decoder DLLs. It checks decoded picture and PCM, reads
+back the scaled picture and borders, and exercises interruption, a restart, and
+device reset on both owner-thread and worker playback. It does not play audio
+through the desktop or test the integrated game boot. Legacy script and quest
+movie callers are not yet migrated.
+
+`py -3 tools/link_x64.py --zlib-smoke --out out/x64-zlib-smoke` links and runs a 4 KiB round-trip
+using the same zlib objects as the main build. It exercises compression and the patched decompressor
+without requiring game assets or claiming game startup.
+
+Test the rendering helpers on each Windows target without a full object build:
+
+```powershell
+py -3 tools/link_x64.py --arch x86 --d3d9-smoke --out out/x86-d3d9-smoke
+py -3 tools/link_x64.py --arch x64 --d3d9-smoke --out out/x64-d3d9-smoke
+```
+
+Each executable tests D3D9 and D3D9Ex on a hidden window. It reads pixels back from
+the back buffer, an offscreen texture and six independently colored cube faces. It
+also exercises occlusion queries, repeated query cleanup and device notifications.
+A separate ownership test uses counted references to verify texture return, reuse
+and expiration without a device. These are component checks, not a game launch.
+
+After generating both native builds, test the Gamebryo target and buffer-data classes:
+
+```powershell
+py -3 tools/link_x64.py --arch x86 --renderer-targets-smoke --build out/x86 --out out/x86-renderer-targets-smoke
+py -3 tools/link_x64.py --arch x64 --renderer-targets-smoke --build out/x64 --out out/x64-renderer-targets-smoke
+```
+
+The test uses an isolated allocator. It attaches real 2D and cube surfaces to Gamebryo buffers
+and verifies that an incomplete cube update leaves the previous bindings intact.
+It binds and recreates the actual D3D9 and D3D9Ex implicit surfaces, with and without depth,
+and checks that all Gamebryo references are released. It also reads back the bytes uploaded
+by the native index manager and checks quad and line generation, cache reuse, and cleanup
+across a real reset of an isolated test device. On both device types it checks the startup
+texture format tables against the driver, tests Gamebryo pixel storage and white defaults,
+and reads back the black/white clipper image drawn with the native vertex and index
+buffers. The vertex tests cover append and wrap, stale slices, and allocation after
+reset. It also reads the startup camera matrices and viewport back from the device.
+This is a component test; it does not initialize the full game renderer or
+reset a running game device.
+
+`py -3 tools/link_x64.py --shader-startup-smoke "<Fallout New Vegas>/Data/Shaders" --build out/x64 --out out/x64-shader-smoke`
+reads the installed retail shader packages and tests the native render-state cache,
+including reset, on hidden D3D9 and D3D9Ex devices. It compiles the stock `ISCOPY`
+programs through the same AMD64 program-factory object as the game build, closes the
+package and factory, and rebuilds the wrappers from their own bytecode. It also checks
+constant uploads and reads back a texture copied by those programs. It does not start
+the game or exercise the full material pipeline.
+
+`py -3 tools/link_x64.py --profile-smoke --out out/x64-profile-smoke` tests the startup
+profile directory and INI selection with disposable fixture paths. It exercises Documents
+and install-local modes and checks that a second pass does not overwrite an existing INI.
+
+Check the native settings object against temporary INIs on each target:
+
+    py -3 tools/link_x64.py --arch x86 --settings-smoke --build out/x86 --out out/x86-settings-smoke
+    py -3 tools/link_x64.py --arch x64 --settings-smoke --build out/x64 --out out/x64-settings-smoke
+
+The test verifies typed defaults, the `bBackgroundNavmeshUpdate` override in
+`[Pathfinding]`, repeated loads and saving only the preference collection.
+It verifies registry identities and defaults for 1,786 floats, 350 integers,
+and 1,602 strings, including the 285 labels in sparse input and UI tables.
+Action lookup compares native pointers before trying the current display text.
+The test also checks the separate INI settings `iRadioUpdateInterval:Audio`
+and `bBlockMessageBoxes:MESSAGES`. A master or plugin can override a live
+game setting without changing the original constants used by other code.
+
+After a native Win32 build, test the handoff from settings to the world constructor:
+
+    py -3 -B tools/test_world_settings.py --build out/x86
+
+This isolated check compiles selected startup and fade routines from the build's
+generated sources and links its settings objects. It checks distinct overrides,
+the eleven fade slots, the grid high-water mark, smart-pointer ownership,
+Havok simulation mode selection and the diagnostic path prefix.
+It uses a test destructor for the area bound, not the game's physics factory.
+It does not start the game or change installed preferences.
+
+Add `--settings-master "<Fallout New Vegas>/Data/FalloutNV.esm"` to either
+settings test to read the stock PC master without writing to it. The probe
+checks all 648 records in its first GMST group: 452 registered floats,
+60 integers and 129 strings, plus six unregistered floats and one unregistered
+string. It also reads the six clock globals (GLOB IDs 0x35-0x3A), checks
+the starting date and time, and advances a private copy over midnight.
+The same clock tests run without the master using fixture values, covering
+the twelve month boundaries, the AI date cache and an incomplete form set.
+These tests exercise bounded record reads and native clock logic, not full
+game startup, the in-game form index, or a complete plugin load order.
+To verify the checked-in tables and original addresses independently:
+
+    py -3 -B tools/check_game_floats.py "<unpacked PC executable>"
+    py -3 -B tools/check_game_values.py "<unpacked PC executable>"
+
+Normal builds do not read the retail executable.
+
+`py -3 tools/link_x64.py --file-finder-smoke --out out/x64-file-finder-smoke` checks
+loose-file lookup and plugin archive discovery with temporary directories. Add
+`--archive-discovery-data "<Fallout New Vegas>/Data"` to check the official add-on archive
+names without opening or modifying them. The native startup overlay keeps the early INI
+mounts, loads `Update.bsa` during `BuildFileList`, and searches for `Data\<plugin stem>*.bsa`
+from `TESDataHandler::CompileFiles` for compiled plugins that declare masters. Discovery
+tests do not run either engine mount path. `--bsa-hash-smoke` checks
+the PC archive hash and lookup routines; pass `--bsa <path>` one or more times to compare
+them against installed v104 archive indexes without writing to those files or reading asset
+payloads. `--scene-projection-smoke` verifies world and menu camera projection;
+`--string-table-smoke --build out/x64` verifies the native fixed-string hash, handle sharing and
+cleanup using an isolated test allocator. `--memory-file-smoke --build out/x64` tests the
+native shutdown file's read, write, seek, and close against a temporary file. These component
+checks do not start the game.
+
+The native Bethesda allocator owns the retail small-block pools, main and file arenas, and
+the permanent bump heap. The router uses the same TLS context as the startup guard and
+tracks allocation starts and aligned pointers at the target's native width. The game and
+allocator smoke link `tools/x64/fnv_native_global_new.cpp` once for ordinary scalar and
+array allocation and deletion. Keep class-specific allocators, placement new and Havok's
+router separate. `NiMemObject` and the native archive code share the engine allocator.
+Use the generated headers for each target to test the actual
+allocator and nested contexts, including the temporary player-start context:
+
+```powershell
+py -3 tools/link_x64.py --arch x86 --allocator-smoke --build out/x86 --out out/x86-allocator-smoke
+py -3 tools/link_x64.py --arch x64 --allocator-smoke --build out/x64 --out out/x64-allocator-smoke
+```
+
+If your object set predates the shared global operators, first rebuild all game units:
+old translation units can still define their own global operators. For subsequent
+incremental changes to the allocator overlay, use `tools/build_x64.py --native-allocator-units`.
+That selector can be combined with `--archive-stream-units` for a single link override.
+The old engine's low-memory eviction stages and several reconstructed allocator views
+are not yet native. The route uses a tracked system fallback if its game heaps run out;
+the smoke tests are not evidence that the full engine can boot.
+
+Add `--native-havok-units` when refreshing the x64 objects to rebuild the typed
+Havok memory callers. The allocator smoke also exercises the production Bethesda
+allocator, router TLS, and per-thread monitor stream, including buffer ownership
+and teardown. The native memory system supplies the main router's 0x60000-byte
+scratch, routes worker allocations to the Bethesda heap, and releases tasklet
+stacks at thread exit. The smoke checks all 32 router slots, external and owned
+stacks, and concurrent worker attach/detach. The base-system path also initializes
+the native filesystem, error handler, reference lock, clock, and phantom-type
+registry. Native singleton support also includes the class-name, type-info, and
+vtable registries, visual-debugger process registry, trace stream, user-shape
+builder callback tables, and retail default rejection of legacy packfiles.
+The smoke checks deferred registration, rollback, base-object metadata and
+finish/cleanup, typed process and shape callbacks, string ownership, and restart.
+Its small test catalog is not the game catalog. Game startup still needs the full
+405-class and 352-type retail reflection lists, native process constructors,
+version patch manager, and debug display. The free-list cache, solver reserve,
+and physics world are not ready.
+
+`tools/build_x64.py --native-sdm-units` refreshes the Gamebryo system startup and
+shutdown callers; combine it with the allocator and archive selectors when reusing older
+objects. Run `py -3 tools/link_x64.py --native-sdm-smoke out/x64` to check the allocator
+interface, processor/timer description, root and library callback order, and a native
+serialized I/O thread. The archive-stream smoke also starts and joins that worker and uses
+it for loose and archived reads. The SDM smoke uses its own registration callbacks; it
+does not run the game's scene, animation, collision, or renderer loader callbacks.
+
+To update an existing strict link after changing the stream code, build the native archive
+units and their matching inline copies with:
+
+    py -3 tools/build_x64.py --arch x86 --archive-stream-units --native-allocator-units --native-sdm-units --native-nistream-units --out out/x86-archive-stream
+    py -3 tools/build_x64.py --arch x64 --archive-stream-units --native-allocator-units --native-sdm-units --native-nistream-units --out out/x64-archive-stream
+
+Pass its report after earlier `--override` reports. To run the archive smoke with the same
+native I/O, game allocator, and manifest zlib objects:
+
+    py -3 tools/link_x64.py --arch x86 --build out/x86 --archive-stream-smoke out/x86-archive-stream --out out/x86-archive-smoke
+    py -3 tools/link_x64.py --arch x64 --build out/x64 --archive-stream-smoke out/x64-archive-stream --out out/x64-archive-smoke
+
+Add `--archive-stream-game "<Fallout New Vegas>"` to mount the 21 official archives read-only
+and verify index lookup, `Update.bsa` precedence, and native stream reads. On x64, with
+`--archive-stream-reference "<FNV64 checkout>"` (Release libraries in that checkout's
+`out/Release`), the test also compares the payload lengths and fingerprints of four stock
+assets, the NIF class names and block type indices, and the `BSFadeNode` root's name,
+flags, transform, controller, collision, and child indices from `walllong.nif` in
+`Update.bsa`. The test also checks that mesh's block sizes and fixed strings, then
+creates and round-trips its original `BSXFlags` and `NiStringExtraData` blocks. Fixtures cover
+both compression flags, embedded filenames, corruption, seeks, archive ownership after
+unmount, and missing or skippable NIF classes. The native registry uses typed
+`NiObject*` factories and shared alias lookup for NiStream and BSStream. Its normal
+whole-stream path round-trips a linked graph in both byte orders, checks block boundaries,
+and exercises the native `NiNode`/`BSFadeNode` factories, transforms, and parent/child
+ownership. Synthetic BSStream blocks check explicit name bindings, parent/child
+link pairs, reload and cleanup, and rejection of malformed records. Extra-data
+cases include bounds, weight arrays, furniture headings, and decal vectors.
+The array fixtures also exercise binary, float, integer, string, switch-string,
+color, vector, and legacy vertex-weight data. Checks cover byte round trips,
+deep copies and invalid lengths. Shader tests use the loaded float arrays to
+check 3x3 row padding, 4x4 values, short inputs and separate vertex/pixel cache
+lookups. They do not draw a frame.
+Animation fixtures register the linear, Bezier, TCB, step and Euler callbacks
+and exercise key loading, copying, insertion, interpolation and cleanup. The
+serialized data stays the same on both targets while the Euler tracks use
+native-width pointers in memory. A separate `NiFloatData` stream test checks
+empty and populated objects in both byte orders and rejects invalid modes and
+truncated keys. These tests do not play an animation in-game.
+The stock mesh's full load still stops at its first unported class,
+`bhkPackedNiTriStripsShape`. Its `hkPackedNiTriStripsData` payload (12 triangles, 24
+vertices, one collision subpart) round-trips byte for byte using the production factory.
+The native collision-data reader supports uncompressed New Vegas payloads; constructing
+the Havok shape, running physics, and loading compressed or older variants remain unported.
+Renderer traversal, grouped geometry saving, background pause, and automatic scene-name collection
+are not covered by this smoke. This is not a menu or game boot test.
+
+The [FNV64 diagnostic at `ff1072c`](https://github.com/Apatosaurusss/fnv64/tree/ff1072c7681370e33a9e60172d00a4ea275574c9/x64-port)
+is a separate reference for archive payloads, plugin records, NIFs, and save codecs. Its
+Release build passed 850 internal checks and its form sweep decoded 585,375 supported
+records from ten Steam masters without rejects. We checked the archive discovery behavior
+against the retail PC calls before adapting it here. The standalone diagnostic does not
+provide Gamebryo stream or live TESForm implementations for this executable.
+
+The [Shavargo native64 comparison](https://github.com/shavargo/fnv_decomp/commit/bcae0200facfeae3144d223a2269d1a512b37a26)
+identified two fixes adapted in the Windows overlay: the shader accumulator
+allocates its query array by element size, and the file-finder startup wrapper
+passes a string pointer to the native file finder. The x86 recipe and source
+remain unchanged. The fork's Linux bootstrap is not used.
 
 ## Layout
 

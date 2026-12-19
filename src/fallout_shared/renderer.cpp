@@ -1,10 +1,28 @@
 // fallout_shared/renderer.cpp: Renderer, Setting (13 functions)
 #include "../../include/NiColorA.h"
+#include "../../include/RendererAspect.h"
 
 #include "renderer_decls.h"
 #include "../../include/GO.h"
 #include "../../include/Setting.h"
 #include "../../include/SettingT_GameSettingCollection_.h"
+
+// Shared by display-mode validation and device initialization.
+unsigned char DAT_011c70ec, DAT_011c6fba;
+bool DAT_011c70eb = false;
+bool DAT_011c70ed = false;
+bool DAT_011c70ee = false;
+extern "C" {
+float DAT_01189494 = 1280.0f;
+}
+unsigned char DAT_011f9426 = 0;
+int DAT_011f9430 = 0;
+int DAT_011f9434 = 0;
+
+// The renderer initializes the same ranges that BSShader reads.
+extern float DAT_011f9454, DAT_011f9458;
+extern float DAT_011f945c, DAT_011f9460;
+extern float DAT_011f9464, DAT_011f9468;
 
 // Stores color into DAT_011c74b8 and, if FUN_004bc3f0() succeeds, passes a copy with alpha 0.0f to its SetBackgroundColor (slot 43) and returns true.
 // @fnv 0x004dce50
@@ -1270,14 +1288,13 @@ void __stdcall D3DPERF_SetOptions_009f9968(int);
 extern char DAT_010214e4;
 extern char DAT_010214c8;
 extern char DAT_0102149c;
-extern unsigned char DAT_011c6fba;
+using ::DAT_011c6fba;
 extern bool DAT_011c6fb9;
 extern unsigned char DAT_011c70ea;
 extern unsigned char DAT_011f941f;
 extern bool DAT_011f9420;
 extern unsigned char DAT_011f9183;
-extern unsigned char DAT_011f9426;
-extern unsigned char DAT_011c70ec;
+using ::DAT_011c70ec;
 extern int DAT_011ad810;
 extern int DAT_011ad814;
 extern int DAT_011ad818;
@@ -1306,10 +1323,7 @@ extern unsigned char DAT_011f9422;
 extern unsigned char DAT_011f91a3;
 extern unsigned char DAT_011f9440;
 extern unsigned char DAT_011f9181;
-extern unsigned char DAT_011c70eb;
 
-extern int DAT_011f9430;
-extern int DAT_011f9434;
 extern int DAT_0118946c;
 extern int DAT_01189468;
 extern NiColorA DAT_011ad840;
@@ -1569,12 +1583,6 @@ extern float DAT_011f9444;
 extern float DAT_011f9448;
 extern float DAT_011f944c;
 extern float DAT_011f9450;
-extern float DAT_011f9454;
-extern float DAT_011f9458;
-extern float DAT_011f945c;
-extern float DAT_011f9460;
-extern float DAT_011f9464;
-extern float DAT_011f9468;
 extern float DAT_011f946c;
 extern float DAT_011f9470;
 extern float DAT_011f9474;

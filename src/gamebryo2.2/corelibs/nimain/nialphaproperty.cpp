@@ -1,54 +1,16 @@
 // gamebryo2.2/corelibs/nimain/nialphaproperty.cpp: NiAlphaProperty (12 functions)
 
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiAlphaProperty.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/StrArr.h"
 
-// The shared declaration does not expose the stream position or callbacks.
-template <class T> inline void NiBinaryStream::Read(T& value)
-{
-    unsigned int size = sizeof(T);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) +=
-        (*reinterpret_cast<ReadFunction*>(reinterpret_cast<char*>(this) + 8))(this, &value, sizeof(T), &size, 1);
-}
-// The shared stream declaration keeps its fields opaque.
-inline unsigned int NiStream::GetFileVersion() const
-{
-    return *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0xd8);
-}
+#include "fnv_native_stream_bytes.h"
 
-inline unsigned short NiStream::savedFlags()
-{
-    return *reinterpret_cast<unsigned short*>(reinterpret_cast<char*>(this) + 0x288);
-}
-
-inline NiBinaryStream& NiStream::Istr()
-{
-    return **reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c);
-}
-
-inline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x250);
-}
-// @fnv 0x00a5cf90
-// pdb: NiAlphaProperty::LoadBinary | NiAlphaProperty.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiAlphaProperty::LoadBinary(NiStream& kStream)
-{
-    NiProperty::LoadBinary(kStream);
-    if (kStream.GetFileVersion() < 0x0a000102)
-    {
-        m_uFlags = kStream.savedFlags() & 0x3fff;
-    }
-    else
-    {
-        kStream.Istr().Read(m_uFlags);
-    }
-    kStream.Istr().Read(m_ucAlphaTestRef);
-}
+// PC 0x00a5cf90 is shared with NiProperty::LoadBinary in
+// fnv_native_objectnet_stream.inl.
 
 struct EqBase
 {
@@ -97,11 +59,6 @@ void NiAlphaProperty__SDMShutdown()
     }
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 void* _NiMalloc(unsigned int);
 void* _fnv_zlib_memset(void*, int, unsigned int);
 struct SdmBase
@@ -130,11 +87,11 @@ struct SdmDerived : SdmBase
 };
 extern SdmBase* DAT_011f5e34;
 extern bool DAT_011f5d30;
-// Allocates 0x10 bytes, constructs an SdmDerived in place, stores it in DAT_011f5e34 and clears DAT_011f5d30.
+// Construct SdmDerived in place (0x10 bytes on Win32), publish it and clear DAT_011f5d30.
 // @fnv 0x00a8fa50
 void CreateSdmDerived()
 {
-    void* pStorage = g_memoryManager.Allocate(0x10);
+    void* pStorage = g_memoryManager.Allocate(sizeof(SdmDerived));
     if (pStorage)
     {
         SdmDerived* p = new (pStorage) SdmDerived();
@@ -200,26 +157,6 @@ NiAlphaProperty* __cdecl CreateNiAlphaProperty()
     return 0;
 }
 
-inline unsigned int NiBinaryStream::BinaryWrite(const void* p, unsigned int n, unsigned int* sizes, unsigned int count)
-{
-    unsigned int written =
-        (*reinterpret_cast<WriteFunction*>(reinterpret_cast<char*>(this) + 0xc))(this, p, n, sizes, count);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += written;
-    return written;
-}
-
-template <class T>
-inline void NiBinaryStreamSave(NiBinaryStream& kOstr, const T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiSize = sizeof(T);
-    kOstr.BinaryWrite(pValue, uiNumEls * uiSize, &uiSize, 1);
-}
-
-template <class T> inline void A5D020SaveBinary(NiStream& kStream, const T& value)
-{
-    NiBinaryStreamSave(*kStream.GetBinaryStream(), &value);
-}
-
 class A5D020Base
 {
   public:
@@ -229,8 +166,6 @@ class A5D020Base
     int unk0C;
     int unk10;
     int unk14;
-
-    void NiSequenceStreamHelper_SaveBinary(NiStream& kStream);
 };
 
 // The shared header does not declare the alpha SaveBinary override.
@@ -239,9 +174,10 @@ class A5D020Base
 // pdb params: kStream
 void __fastcall SaveAlphaPropertyBinary(NiAlphaProperty* self, int, NiStream& kStream)
 {
-    reinterpret_cast<A5D020Base*>(self)->NiSequenceStreamHelper_SaveBinary(kStream);
-    A5D020SaveBinary(kStream, self->m_uFlags);
-    A5D020SaveBinary(kStream, self->m_ucAlphaTestRef);
+    // PC 0x00a5d7b0 tail-calls NiObjectNET::SaveBinary (0x00a5c5b0).
+    self->NiObjectNET::SaveBinary(kStream);
+    FnvStartup::WriteStreamValue(kStream, self->m_uFlags);
+    FnvStartup::WriteStreamValue(kStream, self->m_ucAlphaTestRef);
 }
 
 struct GlobalObjectO2_00a7b610

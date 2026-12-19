@@ -1,5 +1,6 @@
 // bsshader/boltshader.cpp: BoltShader (9 functions)
 
+#include "../../include/BSShaderFactories.h"
 #include <windows.h>
 #include <string.h>
 #include "../../include/BSShader.h"
@@ -49,7 +50,6 @@ inline void* operator new[](size_t size, MemoryManager& allocator)
     return allocator.Allocate(size);
 }
 inline void operator delete[](void*, MemoryManager&) {}
-inline NiBound::NiBound() {}
 inline const NiBound& NiBound::operator=(const NiBound& bound)
 {
     memcpy(this, &bound, sizeof(*this));
@@ -86,7 +86,7 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* pkNew)
 // @fnv 0x00bc10e0
 // pdb: BoltShader::CreateShader | BoltShader.obj | retail, upstream name already matches, high
 // pdb locals: spShaderDecl, eInput, pshader
-BSShader* BoltShader::CreateShader()
+NiShader* BSShaderFactories::CreateBolt()
 {
     BoltShader* shader = 0;
     NiD3DVertexDeclaration* declaration = NiD3DVertexDeclaration::Create(DAT_011f9508, 5, 1);

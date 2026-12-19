@@ -1,39 +1,22 @@
 #pragma once
 
 #include "BSExtraData.h"
-#include "DummyPointerMap.h"
-
-class TESForm;
+#include "NiTMap.h"
+#include "WaterZone.h"
 
 // pdb: class ExtraWaterZoneMap, size 0x20, bases: BSExtraData, 2 members
 class ExtraWaterZoneMap : public BSExtraData
 {
 public:
-    // RTTI: the member's ctor 0x004383b0 stores vftable 0x01015fbc, NiTMap<WaterZone *,int>
-    // (: NiTMapBase<DFALL<NiTMapItem<WaterZone *,int> >,WaterZone *,int>); named for that until NiTMap.h is shared.
-    class WaterZoneMap : public ::DummyPointerMap
-    {
-    public:
-        WaterZoneMap(int);
-        ~WaterZoneMap();
-    };
-
-    struct Cleanup
-    {
-        BSExtraData base;
-        WaterZoneMap member;
-
-        ~Cleanup();
-    };
-
     ExtraWaterZoneMap();
-    virtual ~ExtraWaterZoneMap();
-    virtual bool Compare(BSExtraData* extra);
+    ~ExtraWaterZoneMap() override;
+    void SetInWaterZone(WaterZone* zone, bool add);
 
-    void FUN_004377f0();
-    void* FUN_004377c0(unsigned int flags);
-    void UpdatePriorityEntry(TESForm* form, bool flag);
-
-    WaterZoneMap m_map;
-    void* pTarget;
+    // 0x004383b0 installs vftable 0x01015fbc: NiTMap<WaterZone*, int>.
+    NiTMap<WaterZone*, int> m_map;
+    WaterZone* pTarget;
 };
+
+FNV_NI_LAYOUT_CHECK(ExtraWaterZoneMapOffset, offsetof(ExtraWaterZoneMap, m_map), 0xc, 0x18);
+FNV_NI_LAYOUT_CHECK(ExtraWaterZoneTargetOffset, offsetof(ExtraWaterZoneMap, pTarget), 0x1c, 0x38);
+FNV_NI_LAYOUT_CHECK(ExtraWaterZoneMapSize, sizeof(ExtraWaterZoneMap), 0x20, 0x40);

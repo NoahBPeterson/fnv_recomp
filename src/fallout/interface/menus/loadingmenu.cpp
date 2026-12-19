@@ -2,6 +2,7 @@
 
 #include "../../../../include/MEDIATYPE.h"
 #include "../../../../include/LoadingMenu.h"
+#include "../../../../include/Interface.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/TESForm.h"
 // InterfaceH_loadingmenu: local type (was include/InterfaceH.h, which had no evidence of one real class); its methods are 0x00702360 Interface::IsInMenuMode, 0x00702450 Interface::IsTopMenuID, 0x00703860 HUDMainMenu::HandleHealthbarForCrosshairActor_, 0x00705e00 Interface::CreateLoadingMenu
@@ -13,8 +14,6 @@ public:
     static bool __cdecl GetSelectedTargetIndex(int);
     static void SetQuestTarget(TESForm*, bool);
     static void Interface_SetCrosshairTargetType(TESObjectREFR*);
-    static double GetFourthInterfaceFloat();
-    static double GetThirdInterfaceFloat();
     static bool IsSaveLoadActive();
 };
 #include "../../../../include/BGSCameraPath.h"
@@ -718,9 +717,6 @@ class LoadingMenuDiagnostics
 
 float __cdecl BSMAX_00404010(float, float);
 float __cdecl BSMIN(float, float);
-float __cdecl InterfaceManager_GetScreenHeight(void);
-float __cdecl InterfaceManager_GetScreenSafeX(void);
-float __cdecl InterfaceManager_GetScreenSafeY(void);
 
 extern const double DAT_0106e7f8;
 
@@ -742,10 +738,10 @@ void LoadingMenu::CalcLoadScreenTypeTextWindowFaces(void* apData)
     float fConvertedYPos;
     float fSafeHeight;
     float fConvertedHeight;
-    float fCurrentScreenWidth = InterfaceManager::UpdateInterfaceState();
-    float fCurrentScreenHeight = InterfaceManager_GetScreenHeight();
-    fSafeWidth = fCurrentScreenWidth - InterfaceManager_GetScreenSafeX();
-    fSafeHeight = fCurrentScreenHeight - InterfaceManager_GetScreenSafeY();
+    float fCurrentScreenWidth = InterfaceManager::GetScreenWidth();
+    float fCurrentScreenHeight = InterfaceManager::GetScreenHeight();
+    fSafeWidth = fCurrentScreenWidth - InterfaceManager::GetScreenSafeX();
+    fSafeHeight = fCurrentScreenHeight - InterfaceManager::GetScreenSafeY();
 
     float fConvertedWidth;
     float fConvertedXPos = (double)((unsigned int*)apData)[1] / 1280.0 * fCurrentScreenWidth;
@@ -755,8 +751,8 @@ void LoadingMenu::CalcLoadScreenTypeTextWindowFaces(void* apData)
 
     if (((unsigned int*)apData)[0] != 0)
     {
-        *(int*)((char*)this + 0xc0) = (int)BSMAX_00404010(fConvertedXPos, InterfaceManager_GetScreenSafeX());
-        *(int*)((char*)this + 0xc4) = (int)BSMAX_00404010(fConvertedYPos, InterfaceManager_GetScreenSafeY());
+        *(int*)((char*)this + 0xc0) = (int)BSMAX_00404010(fConvertedXPos, InterfaceManager::GetScreenSafeX());
+        *(int*)((char*)this + 0xc4) = (int)BSMAX_00404010(fConvertedYPos, InterfaceManager::GetScreenSafeY());
         *(int*)((char*)this + 0xc8) =
             (int)BSMIN((float)*(int*)((char*)this + 0xc0) + fConvertedWidth, fSafeWidth);
         *(int*)((char*)this + 0xcc) =
@@ -1243,7 +1239,7 @@ void LoadingMenu::_Create(TESForm* apLocation)
         reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x28)))->GetModel_0056c7f0())->NiAVObject_SetScale(fnv_007890e0::DAT_01073f20);
         reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x28)))->GetModel_0056c7f0())->SetLocalRotation(1.5707964f, 1.0f, 0.0f, 0.0f);
         (*(Tile**)((char*)this + 0x28))
-            ->Set(0x1004, InterfaceH_loadingmenu::GetFourthInterfaceFloat() / InterfaceH_loadingmenu::GetThirdInterfaceFloat(), true);
+            ->Set(0x1004, static_cast<double>(Interface::GetRealScreenWidth()) / Interface::GetRealScreenHeight(), true);
 
         p3dtile = (Tile3D*)(*(Tile**)((char*)this + 0x28));
         p3dtile->Tile3D_PlaySequence("Left");

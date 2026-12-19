@@ -113,6 +113,7 @@ class ImageSpaceShaderHDRSecondary
 {
   public:
     virtual void vfn_00();
+    void* DestroyCinematic(unsigned int flags);
     char data[0x24];
 };
 class ImageSpaceTexture;
@@ -142,6 +143,7 @@ class ImageSpaceShaderHDRVariantTwo : public ImageSpaceShaderHDRBase
 {
   public:
     ImageSpaceShaderHDRVariantTwo();
+    void* Destroy(unsigned int flags);
     virtual void SetupShader();
 };
 class ImageSpaceShaderHDRVariantThree : public ImageSpaceShaderHDRBase

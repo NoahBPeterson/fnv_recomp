@@ -2,6 +2,7 @@
 // src/gamebryo2.2/corelibs/nisystem/nistandardallocator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nisystem/nistandardallocator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiStandardAllocator.h"
 
 // Swaps two adjacent ints at a and b when the pointers differ.
@@ -20,11 +21,6 @@ void __cdecl SwapIntPairs(int* paiFirst, int* paiSecond)
     }
 }
 
-struct P03MM
-{
-    void Deallocate(void*);
-};
-extern P03MM g_memoryManager;
 
 // @fnv 0x00aa3370
 // src: COMMUNITY 0x00aa3370
@@ -43,12 +39,7 @@ void __stdcall NiStandardAllocator_DeallocateExternal(void* pvMemory, int eEvent
 namespace fnv_00aa3430 {
 extern int NiStandardAllocator_ms_pkSmallAlloc; // src: XBOX_RETAIL_PDB 0x011f622c (old: DAT_011f622c)
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
 
-P03MM g_memoryManager;
 
 // @fnv 0x00aa3430
 // pdb: NiStandardAllocator::Initialize | NiStandardAllocator.obj | retail, object-file run extension, low
@@ -185,7 +176,6 @@ unsigned char* __stdcall NiStandardAllocator_Allocate(unsigned int* stSizeInByte
     return pBuffer;
 }
 
-extern P03MM g_memoryManager;
 
 extern SmallAlloc* NiStandardAllocator_ms_pkSmallAlloc; // src: XBOX_RETAIL_PDB 0x011f622c (old: DAT_011f622c)
 

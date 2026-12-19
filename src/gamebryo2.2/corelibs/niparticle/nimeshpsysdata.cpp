@@ -28,11 +28,6 @@ __forceinline NiTArray<NiMeshPSysDataPool, NiTNewInterface<NiMeshPSysDataPool> >
         this->m_pBase = 0;
 }
 extern MemoryManager _g_memoryManager;
-inline void __cdecl operator delete(void* object) throw()
-{
-    _g_memoryManager._DeallocateAlias(object);
-}
-
 // @fnv 0x00c309a0 (compiler-generated scalar deleting destructor of the pool array base)
 // pdb: NiMeshPSysData::NiMeshPSysData | NiMeshPSysData.obj | debug, object-file run extension, low
 template <> inline NiTArray<NiMeshPSysDataPool, NiTNewInterface<NiMeshPSysDataPool> >::~NiTArray() throw()

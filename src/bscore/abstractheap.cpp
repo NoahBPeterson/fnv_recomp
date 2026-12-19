@@ -4,6 +4,7 @@
 #include "abstractheap_decls.h"
 #include "../../include/IMemoryManagerFile.h"
 #include "../../include/MemoryManager.h"
+#include <stdio.h>
 
 // Helpers absent from the shared API; inherit the shared layout without copying it.
 struct AbstractHeapDiagnostics : AbstractHeap
@@ -132,7 +133,8 @@ void* AbstractHeap::BaseAllocate(unsigned int aSize)
                         }
                         pBlock->SetDecommitted(false);
                         char szMessage[256];
-                        sprintf_s(szMessage, 256, "Committing Entire Free Block: %08X, %08X\r\n", pBlock, iCommitSize);
+                        sprintf_s(szMessage, sizeof(szMessage), "Committing Entire Free Block: %p, %08X\r\n",
+                                  static_cast<void*>(pBlock), iCommitSize);
                         if (AbstractHeapHasLog())
                         {
                             AbstractHeapLogger::Get()->vfn_14(2, szMessage, 0, 0, 0);
@@ -168,8 +170,8 @@ void* AbstractHeap::BaseAllocate(unsigned int aSize)
                         }
                         pBlock->SetDecommitted(false);
                         char szMessage[256];
-                        sprintf_s(szMessage, 256, "Committing perfectly matched Free Block: %08X, %08X\r\n", pBlock,
-                                  aSize + sizeof(MemoryBlockHeader));
+                        sprintf_s(szMessage, sizeof(szMessage), "Committing perfectly matched Free Block: %p, %08IX\r\n",
+                                  static_cast<void*>(pBlock), aSize + sizeof(MemoryBlockHeader));
                         if (AbstractHeapHasLog())
                         {
                             AbstractHeapLogger::Get()->vfn_14(2, szMessage, 0, 0, 0);
@@ -202,8 +204,8 @@ void* AbstractHeap::BaseAllocate(unsigned int aSize)
                     return 0;
                 }
                 char szMessage[256];
-                sprintf_s(szMessage, 256, "Committing memory on end of heap: %08X, %08X\r\n", pBlock,
-                          aSize + sizeof(MemoryBlockHeader));
+                sprintf_s(szMessage, sizeof(szMessage), "Committing memory on end of heap: %p, %08IX\r\n",
+                          static_cast<void*>(pBlock), aSize + sizeof(MemoryBlockHeader));
                 if (AbstractHeapHasLog())
                 {
                     AbstractHeapLogger::Get()->vfn_14(2, szMessage, 0, 0, 0);
@@ -416,9 +418,6 @@ AbstractHeap* AbstractHeapDiagnostics::DestroyIfFlagged(unsigned int flags)
     return this;
 }
 
-struct _RTL_CRITICAL_SECTION;
-extern "C" __declspec(dllimport) void __stdcall EnterCriticalSection(_RTL_CRITICAL_SECTION*);
-extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(_RTL_CRITICAL_SECTION*);
 // @fnv 0x00aa9fb0
 // pdb: AbstractHeap::CheckHeapIntegrity | AbstractHeap.obj | retail, upstream name already matches, high
 // pdb locals: pcur, pfreeCur, isub, i
@@ -465,20 +464,6 @@ void AbstractHeap::CheckHeapIntegrity()
     LeaveCriticalSection((_RTL_CRITICAL_SECTION*)CriticalSectionO);
 }
 
-// pdb: structure _MEMORYSTATUS, size 0x20, 8 members
-struct _MEMORYSTATUS
-{
-    unsigned long dwLength;
-    unsigned long dwMemoryLoad;
-    unsigned long dwTotalPhys;
-    unsigned long dwAvailPhys;
-    unsigned long dwTotalPageFile;
-    unsigned long dwAvailPageFile;
-    unsigned long dwTotalVirtual;
-    unsigned long dwAvailVirtual;
-};
-extern "C" __declspec(dllimport) void __stdcall GlobalMemoryStatus(_MEMORYSTATUS*);
-
 // If heap logging is enabled, logs the block size, then counts free blocks in list and reports count, largest, total and available physical memory.
 // @fnv 0x00aa9760
 // src: XBOX_DEBUG_PDB 0x00aa9760
@@ -492,9 +477,9 @@ void AbstractHeapDiagnostics::AbstractHeap_OutputBlockFailure(unsigned int desir
         unsigned int numBlocks4 = 0;
         unsigned int largest = 0;
         unsigned int total = 0;
-        _MEMORYSTATUS status3;
+        MEMORYSTATUS status3;
         char buffer[256];
-        sprintf_s(buffer, 256, "AbstractHeap: Checking list for block size %u\n", desired_size);
+        sprintf_s(buffer, sizeof(buffer), "AbstractHeap: Checking list for block size %u\n", desired_size);
         AbstractHeapLogger::Get()->vfn_14(2, buffer, 0, 0, 0);
         if (list)
         {
@@ -511,8 +496,8 @@ void AbstractHeapDiagnostics::AbstractHeap_OutputBlockFailure(unsigned int desir
         }
         GlobalMemoryStatus(&status3);
         sprintf_s(
-            buffer, 256,
-            "\tNumber of blocks free: %u\n\tLargest free block: %u\n\tTotal space in free blocks: %u\n\tAvailable global memory: %u\n",
+            buffer, sizeof(buffer),
+            "\tNumber of blocks free: %u\n\tLargest free block: %u\n\tTotal space in free blocks: %u\n\tAvailable global memory: %Iu\n",
             numBlocks4, largest, total, status3.dwAvailPhys);
         AbstractHeapLogger::Get()->vfn_14(2, buffer, 0, 0, 0);
     }

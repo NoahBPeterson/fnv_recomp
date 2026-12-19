@@ -4,6 +4,7 @@
 // that unit declares it this way.
 
 #include "bsshaderutil_decls_decl_bsshaderutil.h"
+#include "../../include/BSBatchRendererIndex.h"
 #include "../../include/NiRefObject.h"
 // NiNodeHolder_bsshaderutil_decl_variant: local type (was include/NiNodeHolder.h, which had no evidence of one real class); its methods are 0x00559450 NiPointer<PathingSolution>::operator->, 0x0066b0d0 NiPointer<PathingSolution>::operator=
 #include "../../include/NiRefObject.h"
@@ -35,7 +36,6 @@ template <class T> inline NiPointer<T>::operator T*() const
 extern NiPointer<NiRefObject> g_spCurrentAccumulator;
 void BSShaderManager_SetCurrentAccumulator(BSShaderAccumulatorView* accumulator);
 
-extern __declspec(thread) int DAT_012722bc;
 struct AccumulatorContext
 {
     int unk00, unk04;
@@ -58,7 +58,7 @@ void BSShaderUtil_AccumulateScene(void* apCamera, void* apScene, BSShaderAccumul
 {
     if (DAT_011f4748 && apCamera && apScene)
     {
-        if (!DAT_012722bc)
+        if (BSBatchRendererIndex == 0)
         {
             NiNodeHolder_bsshaderutil_decl_variant guard(DAT_011f4748->object);
             DAT_011f4748->NiTexturingProperty_Map_SetTexture(aCuller->texture);

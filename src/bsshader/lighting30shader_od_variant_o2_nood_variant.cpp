@@ -7,6 +7,7 @@
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 #include "lighting30shader_lighting30_factory_types.h"
 #include "lighting30shader_packet.h"
+#include <string.h>
 
 struct S00bbe6b0_Mat
 {
@@ -27,12 +28,7 @@ __forceinline S00bbe6b0_Mat* S00bbe6b0_Identity(S00bbe6b0_Mat* m)
     return m;
 }
 
-struct S00bbe6b0_Setting
-{
-    int unk00;
-    int unk04;
-    bool bEnabled;
-};
+static_assert(sizeof(S00bbe6b0_Mat) == 4 * sizeof(Lighting30Packet4), "Matrix occupies four registers");
 
 struct S00bbe6b0_Node
 {
@@ -70,18 +66,13 @@ struct S00bbe6b0_Cam
     int unk00;
 };
 
-extern S00bbe6b0_Setting* DAT_01201098;
-extern S00bbe6b0_Setting* DAT_012010b8;
-extern S00bbe6b0_Mat DAT_01201170;
 extern float DAT_011f474c;
 extern float DAT_011f4750;
 extern float DAT_011f4754;
-extern S00bbe6b0_Mat DAT_012012b0;
 
 void NiD3DUtility_GetD3DFromNi_(S00bbe6b0_Mat* m, void* out);
 S00bbe6b0_Mat* __stdcall D3DXMatrixMultiply_00ee6de0(S00bbe6b0_Mat* out, const S00bbe6b0_Mat* a, const S00bbe6b0_Mat* b);
 S00bbe6b0_Mat* __stdcall D3DXMatrixTranspose_00ee6dd4(S00bbe6b0_Mat* out, const S00bbe6b0_Mat* in);
-void* FUN_00ec44d0(void* dst, const void* src, unsigned int n);
 
 struct S00bbe6b0_Renderer
 {
@@ -106,7 +97,7 @@ void S00bbe6b0_Renderer::Lighting30Shader_SetupGeometryConstants_ObjToCubemap(S0
     __declspec(align(16)) S00bbe6b0_Mat world;
     __declspec(align(16)) S00bbe6b0_Mat res;
 
-    if (DAT_01201098->bEnabled)
+    if (Lighting30::Enabled(Lighting30::vertexEntries[6].m_pObject))
     {
         S00bbe6b0_Pair* pair = apRenderPass->pair;
         if (!pair || (apRenderPass->count > 0 && *((unsigned char*)pair->first + 0xed)) || (auiCurrentPass >= 0x1bd && auiCurrentPass <= 0x1c3) ||
@@ -114,22 +105,7 @@ void S00bbe6b0_Renderer::Lighting30Shader_SetupGeometryConstants_ObjToCubemap(S0
         {
             mat = *(S00bbe6b0_Mat*)(m_18 + 0x940);
             D3DXMatrixTranspose_00ee6dd4(&mat, &mat);
-            DAT_01201170._11 = mat._11;
-            DAT_01201170._12 = mat._12;
-            DAT_01201170._13 = mat._13;
-            DAT_01201170._14 = mat._14;
-            DAT_01201170._21 = mat._21;
-            DAT_01201170._22 = mat._22;
-            DAT_01201170._23 = mat._23;
-            DAT_01201170._24 = mat._24;
-            DAT_01201170._31 = mat._31;
-            DAT_01201170._32 = mat._32;
-            DAT_01201170._33 = mat._33;
-            DAT_01201170._34 = mat._34;
-            DAT_01201170._41 = mat._41;
-            DAT_01201170._42 = mat._42;
-            DAT_01201170._43 = mat._43;
-            DAT_01201170._44 = mat._44;
+            memcpy(&Lighting30::vertexData[8], &mat, sizeof(mat));
         }
         else
         {
@@ -145,13 +121,13 @@ void S00bbe6b0_Renderer::Lighting30Shader_SetupGeometryConstants_ObjToCubemap(S0
                 D3DXMatrixMultiply_00ee6de0(&res, &world, &(auiCurrentPass - 0x1c4 <= 3 ? pair->first : pair->second)->world);
                 mat = res;
                 D3DXMatrixTranspose_00ee6dd4(&mat, &mat);
-                FUN_00ec44d0(&DAT_01201170, &mat, 0x40);
+                memcpy(&Lighting30::vertexData[8], &mat, sizeof(mat));
             }
         }
     }
-    if (DAT_012010b8->bEnabled && apSkin)
+    if (Lighting30::Enabled(Lighting30::vertexEntries[14].m_pObject) && apSkin)
     {
         S00bbe6b0_Identity(&mat);
-        FUN_00ec44d0(&DAT_012012b0, &mat, 0x40);
+        memcpy(&Lighting30::vertexData[28], &mat, sizeof(mat));
     }
 }

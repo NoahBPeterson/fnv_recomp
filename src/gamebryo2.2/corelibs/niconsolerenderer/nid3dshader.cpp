@@ -14,6 +14,7 @@
 #include "../../../../include/NiD3DShaderDeclaration.h"
 #include "../../../../include/NiD3DVertexShader.h"
 #include "../../../../include/NiD3DPass.h"
+#include "../../../../include/BSShaderStagePool.h"
 #include "../../../../include/NiD3DPixelShader.h"
 #include "../../../../include/NiSkinPartition.h"
 
@@ -152,20 +153,18 @@ NiDX9AdditionalDepthStencilBufferData* NiDX9AdditionalDepthStencilBufferData::Cr
     return data;
 }
 
-extern "C" void __cdecl NiD3DPass_InitializePools();
-extern "C" void __cdecl CreateStagePool();
+namespace fnv_00e80150 { void __cdecl NiD3DPass_InitializePools(); }
 
 // @fnv 0x00e80620
 // src: COMMUNITY 0x00e80620
 // pdb: NiD3DShader::InitializePools | NiD3DShader.obj | retail, upstream name already matches, high
 void __cdecl NiD3DShader_InitializePools()
 {
-    NiD3DPass_InitializePools();
+    fnv_00e80150::NiD3DPass_InitializePools();
     CreateStagePool();
 }
 
-extern "C" void __cdecl ClearSpawnedObject();
-extern "C" void __cdecl DestroyStagePool();
+void __cdecl ClearSpawnedObject();
 
 // @fnv 0x00e80630
 // src: COMMUNITY 0x00e80630
@@ -303,9 +302,9 @@ void __fastcall UnloadShader(NiD3DShader* shader, void*)
 // @fnv 0x00e814b0
 // pdb: NiD3DShader::RecreateRendererData | NiD3DShader.obj | retail, call graph (shared callers), medium
 // pdb locals: pkPass, pkVS, pkPS
-void __fastcall BuildVertexShader(NiD3DShader* shader, void*)
+void NiD3DShader::RecreateRendererData()
 {
-    if (shader->m_pkD3DRenderer)
+    if (m_pkD3DRenderer)
     {
         NiD3DPass* pkPass = (NiD3DPass*)DAT_0126f74c;
         NiD3DVertexShader* pkVS;
@@ -319,7 +318,7 @@ void __fastcall BuildVertexShader(NiD3DShader* shader, void*)
             if (pkVS)
                 pkVS->BuildVertexShader();
         }
-        shader->m_bInitialized = true;
+        m_bInitialized = true;
     }
 }
 
@@ -687,11 +686,6 @@ unsigned char NiD3DShader_GetPSPresentAllPasses()
     RendererState008* pState = reinterpret_cast<RendererState008*>(DAT_0126f74c);
     return pState->m_iFadeIndex != 0;
 }
-
-struct BeamTextureState
-{
-    void SetStageValue(unsigned int uiState, unsigned int uiValue, bool bSave);
-};
 
 struct ModelMatrix3
 {

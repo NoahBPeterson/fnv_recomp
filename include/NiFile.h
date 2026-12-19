@@ -25,6 +25,7 @@ class NiFile : public NiBinaryStream
     bool Open(bool, bool);
     bool Flush();
     unsigned int FileRead(void*, unsigned int);
+    unsigned int FileWrite(const void*, unsigned int);
 
     static NiFile* __cdecl GetFile(const char* pcName, OpenMode eMode, unsigned int uiSize);
     static NiFile* __cdecl GetFile(const char* pcName, int eMode, unsigned int uiSize);

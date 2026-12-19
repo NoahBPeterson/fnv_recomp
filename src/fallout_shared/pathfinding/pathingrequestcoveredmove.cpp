@@ -79,11 +79,6 @@ void* FUN_006e4bb0_shell::FUN_006e4bb0(unsigned int flags)
     return this;
 }
 
-void __cdecl Deallocate(void* p)
-{
-    operator delete(p);
-}
-
 struct FUN_006e4cd0_shell
 {
     void* FUN_006e4cd0(unsigned int flags);
@@ -96,7 +91,7 @@ void* FUN_006e4cd0_shell::FUN_006e4cd0(unsigned int flags)
 {
     ((FUN_006e4d00_shell*)this)->CallMemberFunction();
     if (flags & 1)
-        Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

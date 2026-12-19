@@ -5341,10 +5341,6 @@ struct ColorA
     {}
 };
 extern const NiPoint3 DAT_011a9484;
-inline void* __cdecl operator new[](unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
 NiTriShape* __cdecl BSTestObjects_CreateSquare(float afRadius, NiPoint3* apCenter, ColorA* apColor);
 struct RefObj5b
 {
@@ -11337,10 +11333,6 @@ struct ObjC44
         InterlockedDecrement(&b.p->count);
     }
 };
-inline void operator delete[](void* p)
-{
-    _g_memoryManager.Deallocate(p);
-}
 struct OwnerC44
 {
     ObjC44** unk00;

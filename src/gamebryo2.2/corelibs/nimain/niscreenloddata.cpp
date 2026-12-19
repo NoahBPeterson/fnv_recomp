@@ -23,9 +23,6 @@ inline NiPoint3 NiPoint3::operator-(const NiPoint3& b) const
     return r;
 }
 
-inline NiBound::NiBound()
-{}
-
 inline const NiBound& NiBound::operator=(const NiBound& b)
 {
     m_kCenter = b.m_kCenter;

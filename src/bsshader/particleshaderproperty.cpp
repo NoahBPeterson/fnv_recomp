@@ -2,6 +2,10 @@
 // src/bsshader/particleshaderproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/particleshaderproperty.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../include/BSShaderProperty.h"
+#include "../../include/NiRTTI.h"
+#include "../../include/NiViewerStrings.h"
+#include "../bscore/bsrandom.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiNode.h"
@@ -32,38 +36,29 @@ inline NiPoint3 NiPoint3::operator+(const NiPoint3& kRhs) const
     return NiPoint3(x + kRhs.x, y + kRhs.y, z + kRhs.z);
 }
 
-extern int ParticleShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01200434 (old: g_01200434)
+// Only the base subobject is touched by the two PC methods below.
+class ParticleShaderProperty : public BSShaderProperty
+{
+  public:
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+};
+
+// 0x00fba130 initializes descriptor 0x01200434 with parent 0x01200464.
+const NiRTTI ParticleShaderProperty::ms_RTTI("ParticleShaderProperty", &BSShaderProperty::ms_RTTI);
 
 // @fnv 0x00ba7f10
-// src: XBOX_PDB 0x00ba7f10
-int& __cdecl ParticleShaderProperty_GetRTTI()
+const NiRTTI* ParticleShaderProperty::GetRTTI() const
 {
-    return ParticleShaderProperty_ms_RTTI;
+    return &ms_RTTI;
 }
 
-#include "../../include/NiTPrimitiveArray.h"
-struct BaseStr
-{
-    void WriteToSettingArray(NiTPrimitiveArray<char*>*);
-};
-// pdb: class ParticleShaderProperty, size 0x14c (here 0x1), bases: BSShaderProperty, 41 members
-struct ParticleShaderProperty : BaseStr
-{
-    void GetViewerStrings_00ba7f20(NiTPrimitiveArray<char*>*);
-};
-char* __cdecl _FUN_00a7d330(const char*);
 // @fnv 0x00ba7f20
-// src: XBOX_PDB 0x00ba7f20
-// pdb: ParticleShaderProperty::GetViewerStrings | ParticleShaderProperty.obj | retail, object-file run extension, low
-// pdb params: apStrings
-void ParticleShaderProperty::GetViewerStrings_00ba7f20(NiTPrimitiveArray<char*>* apStrings)
+void ParticleShaderProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    WriteToSettingArray(apStrings);
-    char* str = _FUN_00a7d330((const char*)ParticleShaderProperty_ms_RTTI);
-    unsigned int size = *(unsigned short*)((char*)apStrings + 0xA);
-    if (size >= *(unsigned short*)((char*)apStrings + 8))
-        apStrings->SetSize(size + *(unsigned short*)((char*)apStrings + 0xE));
-    apStrings->SetAt(size, str);
+    BSShaderProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
@@ -79,13 +74,6 @@ struct ParticleShader
 {
     static unsigned int __cdecl GetShaderParticleCount();
 };
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR;
-    g = fG;
-    b = fB;
-    a = fA;
-}
 inline void NiRefObject::DecRefCount()
 {
     if (InterlockedDecrement((long volatile*)&m_uiRefCount) == 0)
@@ -452,19 +440,9 @@ ShaderArrayHolder* ShaderArrayOwner::ParticleShaderProperty_GetRenderPasses(int 
     return m_pHolder;
 }
 
-struct FUN_00aa5140
-{
-    FUN_00aa5140();
-    int FUN_00aa5230(int);
-    static FUN_00aa5140& Get()
-    {
-        static FUN_00aa5140 generator;
-        return generator;
-    }
-};
 inline float RandomRange(const float& high, const float& low)
 {
-    unsigned int random = FUN_00aa5140::Get().FUN_00aa5230(-1);
+    unsigned int random = MersenneTwister::GetRandomGenerator()->GetRandomUInt(0xffffffffu);
     float result = low + (high - low) * random * 2.3283064365386963e-10;
     return result;
 }
@@ -502,9 +480,9 @@ void ParticleInitializer::InitParticles(float time)
         reinterpret_cast<Particle*>(pParticles)[i].unk24 = rotationSpeed;
         reinterpret_cast<Particle*>(pParticles)[i].unk28 = RandomRange(1.0f + speedVariation, 1.0f - speedVariation);
         int boundX = (int)m_fParticleParameter12;
-        float textureX = (float)FUN_00aa5140::Get().FUN_00aa5230(boundX);
+        float textureX = (float)MersenneTwister::GetRandomGenerator()->GetRandomUInt(boundX);
         int boundY = (int)m_fParticleParameter13;
-        float textureY = (float)FUN_00aa5140::Get().FUN_00aa5230(boundY);
+        float textureY = (float)MersenneTwister::GetRandomGenerator()->GetRandomUInt(boundY);
         float v = textureY / m_fParticleParameter13;
         float u = textureX / m_fParticleParameter12;
         float texture = v * 100.0 + u;
@@ -544,7 +522,6 @@ inline void CopyPoint(NiPoint3& dst, const NiPoint3& src)
 {
     dst = src;
 }
-extern NiPoint3 DAT_011f426c;
 extern double DAT_01029790;
 extern double DAT_01012070;
 unsigned int __cdecl FUN_00ecadb8();
@@ -802,8 +779,8 @@ struct EmitterPick : ParticleEmitter
 // pdb locals: vertexPosition, vertexNormal, pgeometry, pskin, pobject, uirandom, pbone2, iboneCount, fblend, pbone, randNormal, ivertexCount, pdata, normalIterator, vertexIterator, inormalStride, pvertexsrc, pnormalsrc, ivertexStride, vvertexData, vnormalData
 void EmitterPick::ParticleShaderProperty_GenerateFromGeometry(int aiIndex)
 {
-    NiPoint3 a = DAT_011f426c;
-    NiPoint3 b = DAT_011f426c;
+    NiPoint3 a = NiPoint3::ZERO;
+    NiPoint3 b = NiPoint3::ZERO;
     PickElem* e = 0;
     PickWorkspace scratch;
     if (m_usElementCount > 0)
@@ -871,10 +848,10 @@ void EmitterPick::ParticleShaderProperty_GenerateFromGeometry(int aiIndex)
             }
             else
             {
-                NiPoint3* pVecA = pShape->m_pVecA != 0 ? pShape->m_pVecA + uiRemainder : (NiPoint3*)&DAT_011f426c;
+                const NiPoint3* pVecA = pShape->m_pVecA != 0 ? pShape->m_pVecA + uiRemainder : &NiPoint3::ZERO;
                 NiPoint3* pVecBBase = pShape->m_pVecB;
                 a = *pVecA;
-                NiPoint3* __restrict pVecB = pVecBBase != 0 ? pVecBBase + uiRemainder : (NiPoint3*)&DAT_011f426c;
+                const NiPoint3* __restrict pVecB = pVecBBase != 0 ? pVecBBase + uiRemainder : &NiPoint3::ZERO;
                 b = *pVecB;
             }
             if (reinterpret_cast<unsigned char&>(unk6C) != 0)
@@ -893,8 +870,8 @@ void EmitterPick::ParticleShaderProperty_GenerateFromGeometry(int aiIndex)
     }
     else
     {
-        a = DAT_011f426c;
-        b = DAT_011f426c;
+        a = NiPoint3::ZERO;
+        b = NiPoint3::ZERO;
     }
 L_0353:
     int byteOffset = aiIndex * sizeof(Particle);
@@ -908,7 +885,6 @@ L_0353:
 }
 
 #include <math.h>
-extern NiPoint3 NiPoint3_ZERO;
 struct ParticleSceneNode
 {
     int unk00, unk04;
@@ -971,7 +947,7 @@ void ParticleUpdater::ParticleShaderProperty_UpdateParticles(float afTime, bool 
     amount = amount / m_fParticleParameter5 * limit + m_fParticleParameter3;
     int remaining = (int)amount;
     m_fParticleParameter3 = amount - remaining;
-    NiPoint3 movement = NiPoint3_ZERO;
+    NiPoint3 movement = NiPoint3::ZERO;
     if (abNeedsOffset)
     {
         ParticleSceneNode* node = static_cast<ParticleSceneNode*>(pParticleBuffer)->parent;
@@ -1108,7 +1084,7 @@ void ParticleSpawner::ParticleShaderProperty_GenerateFromCollisionBones(unsigned
     }
     else
     {
-        direction = position = *(const NiPoint3*)&DAT_011f426c;
+        direction = position = NiPoint3::ZERO;
     }
     Particle* const& particles = pParticles;
     particles[aiIndex].m_fFirstFloatValue = position.x;
@@ -1284,8 +1260,8 @@ void Target71::ParticleShaderProperty_GenerateFromRay(unsigned int aiIndex)
     }
     else
     {
-        static_cast<NiPoint3&>(position) = NiPoint3_ZERO;
-        static_cast<NiPoint3&>(direction) = NiPoint3_ZERO;
+        static_cast<NiPoint3&>(position) = NiPoint3::ZERO;
+        static_cast<NiPoint3&>(direction) = NiPoint3::ZERO;
     }
     pParticles[aiIndex].x = position.x;
     pParticles[aiIndex].y = position.y;
@@ -1299,10 +1275,6 @@ void Target71::ParticleShaderProperty_GenerateFromRay(unsigned int aiIndex)
 extern int DAT_010b8250;
 void __fastcall FUN_00baa0e0(void*);
 extern MemoryManager g_dealloc;
-void operator delete[](void* p)
-{
-    g_dealloc.Deallocate(p);
-}
 template <class T> NiPointer<T>::~NiPointer()
 {
     if (m_pObject != 0)

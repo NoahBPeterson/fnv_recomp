@@ -31,6 +31,7 @@ class NiTriBasedGeom;
 #include "../../include/NiCamera.h"
 #include "../../include/NiTriShape.h"
 #include "../../include/BSShaderAccumulator.h"
+#include "../../include/BSShaderManager.h"
 #include "../../include/BSShaderLightingProperty.h"
 #include "../../include/BSCullingProcess.h"
 #include "../../include/NiRenderer.h"
@@ -273,7 +274,6 @@ done:
 }
 
 extern "C" void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
-extern "C" const NiPoint3 NiPoint3_ZERO;
 extern const float runtimeFloatSettingDefault100;
 __forceinline void ShadowMatrixIdentity(D3DXMATRIX& m)
 {
@@ -292,7 +292,7 @@ ShadowSceneLight::ShadowSceneLight()
     bPointLight = false;
     bAmbientLight = false;
     bDynamicLight = false;
-    bPointPosition = NiPoint3_ZERO;
+    bPointPosition = NiPoint3::ZERO;
     usFrustumCull = 0;
     spSpecularAttenuationTexture = (NiTexture*)0;
     spLight = (NiLight*)0;
@@ -457,7 +457,6 @@ inline float __cdecl sqrt(float _X)
     return (float)sqrt((double)_X);
 }
 
-inline NiColorA::NiColorA(float R, float G, float B, float A) : r(R), g(G), b(B), a(A) {}
 inline NiColor& NiColor::operator*=(float value)
 {
     r *= value;
@@ -948,7 +947,7 @@ extern double DAT_01082cb0, DAT_01031148, DAT_010b7ea0;
 extern double DAT_01016ff0, DAT_0106c948, DAT_01020758;
 extern double DAT_0106b178, DAT_01018a90;
 extern float DAT_01032adc;
-extern NiPoint3 DAT_011a9484, DAT_011a946c, DAT_011f426c;
+extern NiPoint3 DAT_011a9484, DAT_011a946c;
 extern const void* DAT_012031e4;
 extern ShadowEvents DAT_01200088;
 inline float ShadowNegate(float f)
@@ -1051,7 +1050,7 @@ void ShadowSceneCameraUpdate::UpdateShadow(void* unused, unsigned char* renderFl
             }
             {
                 const NiPoint3* __restrict extent =
-                    pExtraData ? ShadowScale(pExtraData->extent, &c, scene->m_kWorld.m_fScale) : &DAT_011f426c;
+                    pExtraData ? ShadowScale(pExtraData->extent, &c, scene->m_kWorld.m_fScale) : &NiPoint3::ZERO;
                 d = *extent;
             }
             const NiBound* bound = reinterpret_cast<NiBound*>(scene->m_kWorldBound);
@@ -1251,7 +1250,6 @@ struct PassDebug
 {
     void DebugShader_SetTextureToRender(void*);
 };
-PassDebug* __cdecl BSShaderManager_GetShader(int);
 struct ShadowPass : ShadowSceneLight
 {
     void ShadowSceneLight_MTRenderFrustumDepthMap(BSCullingProcess*, int);
@@ -1335,7 +1333,7 @@ void ShadowPass::ShadowSceneLight_MTRenderFrustumDepthMap(BSCullingProcess* arCu
     {
         void* texture =
             (spDynamicShadowMap.m_pObject->*reinterpret_cast<RenderedTextureAt>(&BSRenderedTexture::BSRenderedTexture_GetTexture))(0);
-        PassDebug* debug = BSShaderManager_GetShader(9);
+        auto* debug = reinterpret_cast<PassDebug*>(BSShaderManager::GetShader(9));
         debug->DebugShader_SetTextureToRender(texture);
     }
     bClipSpacePlanesReady = false;

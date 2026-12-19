@@ -42,10 +42,7 @@ struct FUN_0056e2d0
     virtual ~FUN_0056e2d0();
 };
 extern const void* vftable_FUN_0056e2d0;
-struct FUN_00c6d190 : bhkRefObject
-{
-    FUN_00c6d190();
-};
+struct FUN_00c6d190;
 void bhkSerializable_Kill();
 struct FUN_00c9d4c0_holder
 {
@@ -722,10 +719,6 @@ struct TlsGuard_t
         g_tlsBlock.m_2b4 = m_saved;
     }
 };
-inline void* operator new(unsigned int n)
-{
-    return Object_DispatchCommandFour(n);
-}
 struct FUN_00c9efa0_cls
 {
     void bhkWorldObject_CopyMembers(FUN_00c6d190* apDest, unsigned int arCloneData);
@@ -2001,15 +1994,7 @@ struct ActionOwnerC9d590
     void* handle;
     bool bhkEntity_Remove();
 };
-struct ObjectCA06
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    ObjectCA06();
-};
+struct ObjectCA06;
 ObjectCA06* __cdecl bhkSphereShape_CreateObject();
 extern const char* bhkSphereShape_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01268288 (old: DAT_01268288/g_01268288/ms_kRTTI)
 struct FUN_00ca0ac0_class : SphereShape

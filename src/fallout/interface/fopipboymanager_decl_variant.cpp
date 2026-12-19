@@ -4,6 +4,7 @@
 // that unit declares it this way.
 
 #include "../../../include/FOPipboyManager.h"
+#include "../../../include/InterfaceManager.h"
 #include "../../../include/NiCamera.h"
 #include "../../../include/NiPick.h"
 #include "../../../include/NiPoint2.h"
@@ -42,7 +43,6 @@ class PipboySceneGraph : public SceneGraph
 SceneGraph* Main_GetWorldSceneGraph();
 bool InterfaceManager_IsInPipboyMenu();
 bool FUN_00717920();
-double InterfaceManager_GetRealScreenHeight();
 extern int DAT_011a0ba0;
 // @fnv 0x007f8720
 // src: COMMUNITY 0x007f8720
@@ -71,7 +71,7 @@ bool FOPipboyManager::CheckOrangeButtonsClicked(bool press, bool release, float&
             if (hit && hit->AnimatingText_GetFullText() == SkyObject_GetNiNode())
             {
                 NiPoint2 horizontal = *hit->FUN_00891170();
-                float scale = InterfaceManager_GetRealScreenHeight();
+                float scale = InterfaceManager::GetRealScreenHeight();
                 float uv = scale * (double)1.333333f;
                 x = horizontal.x * uv;
                 y = horizontal.y * scale;

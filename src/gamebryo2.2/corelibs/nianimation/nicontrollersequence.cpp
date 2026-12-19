@@ -1,3 +1,4 @@
+#include <cstring>
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiGlobalStringTable.h"
 #include "../../../../include/NiControllerSequence.h"
@@ -365,9 +366,7 @@ void NiControllerSequence::ProcessState_00a35640()
     reinterpret_cast<NiRefObject*>(this)->NiRefObject::~NiRefObject();
 }
 
-extern "C" unsigned int __cdecl strlen(const char* s);
 void __cdecl FUN_00a305b0(char* out, unsigned int size, const char* fmt, const char* a, const char* b, const char* c);
-void __cdecl FUN_00ec65a6(char* c, unsigned int b, const char* a);
 
 struct FUN_00a307c0_entry
 {
@@ -405,7 +404,7 @@ void NiControllerSequence::GetEntryText(unsigned int uiIndex, char* out)
     {
         FUN_00a307c0_item* item = &((FUN_00a307c0_item*)m_pkIDTags)[uiIndex];
         const char* name = item->name;
-        unsigned int nameLen = strlen(name) + 1;
+        const size_t nameLen = std::strlen(name) + 1;
         const char* ctrl = item->ctrl;
         if (ctrl != 0)
         {
@@ -417,7 +416,7 @@ void NiControllerSequence::GetEntryText(unsigned int uiIndex, char* out)
         }
         else
         {
-            FUN_00ec65a6(out, nameLen, name);
+            ::strcpy_s(out, nameLen, name);
         }
     }
 }
@@ -3448,16 +3447,18 @@ bool NiControllerSequence::AssignControllers(void* pcObjectName, NiInterpControl
     char objectName[260];
     char propertyName[260];
     char controllerID[260];
-    FUN_00ec65a6(objectName, 260, (const char*)pcObjectName);
+    ::strcpy_s(objectName, sizeof(objectName), (const char*)pcObjectName);
     propertyName[0] = 0;
     controllerID[0] = 0;
     char* split = strchr(objectName, '\n');
     if (split)
     {
-        FUN_00ec65a6(propertyName, 260, split + 1);
+        ::strcpy_s(propertyName, sizeof(propertyName), split + 1);
         *split = 0;
         split = strchr(propertyName, '\n');
-        FUN_00ec65a6(controllerID, 260, split + 1);
+        if (!split)
+            return false;
+        ::strcpy_s(controllerID, sizeof(controllerID), split + 1);
         *split = 0;
     }
     Controller33130* controller = (Controller33130*)pkController;

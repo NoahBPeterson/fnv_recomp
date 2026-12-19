@@ -1250,8 +1250,6 @@ struct PlayerView
     PlayerValues values;
 };
 
-float __cdecl FUN_00715d40();
-float __cdecl InterfaceManager_GetScreenHeight();
 float __cdecl LinearInterpolate(float, float, float, float, float);
 float __cdecl FUN_00408840(float);
 float __cdecl ApplyNoise(float);
@@ -1324,8 +1322,8 @@ float SurgeryView::UpdateWoundInteraction()
         unsigned a = p->list->FUN_005ae380() * 2;
         NiPoint2 s;
         s = mouse;
-        s.x /= FUN_00715d40();
-        s.y /= InterfaceManager_GetScreenHeight();
+        s.x /= InterfaceManager::GetScreenWidth();
+        s.y /= InterfaceManager::GetScreenHeight();
         double f[2];
         WoundNode* i = p->list;
         while (i && !i->FUN_008256d0())
@@ -1750,8 +1748,6 @@ struct FUN_00747d00_im
 };
 
 bool InterfaceManager_Has360Controller();
-float __cdecl FUN_00715d40();
-float __cdecl InterfaceManager_GetScreenHeight();
 extern const char DAT_01077774[];
 extern const char DAT_01077768[];
 
@@ -1785,10 +1781,10 @@ bool FUN_007e4540_shell::SurgeryMenu_IsCursorInFlesh()
             ->ProjectToScreen(NiAVObject_GetWorldTranslate(pNewObj), &kIntersectionOffset.x, &kIntersectionOffset.y, 1e-5f);
         ((FUN_00a6fc50_cam*)((SurgeryHolder*)&g_011dadb4)->Modelloader_GetReferencedThis())
             ->ProjectToScreen(NiAVObject_GetWorldTranslate(pEdge8), &kTmpEdge.x, &kTmpEdge.y, 1e-5f);
-        kIntersectionOffset.x *= FUN_00715d40();
-        kIntersectionOffset.y = (1.0 - kIntersectionOffset.y) * InterfaceManager_GetScreenHeight();
-        kTmpEdge.x *= FUN_00715d40();
-        kTmpEdge.y = (1.0 - kTmpEdge.y) * InterfaceManager_GetScreenHeight();
+        kIntersectionOffset.x *= InterfaceManager::GetScreenWidth();
+        kIntersectionOffset.y = (1.0 - kIntersectionOffset.y) * InterfaceManager::GetScreenHeight();
+        kTmpEdge.x *= InterfaceManager::GetScreenWidth();
+        kTmpEdge.y = (1.0 - kTmpEdge.y) * InterfaceManager::GetScreenHeight();
         iX = kIntersectionOffset.x;
         iY = kIntersectionOffset.y;
         iRadiusTmp = kIntersectionOffset.Subtract(kTmpEdge).NiPoint3_XYLength();
@@ -1863,8 +1859,6 @@ struct CameraS
 {
     void WorldToScreen(NiPoint3* pos, float* x, float* y, float eps);
 };
-float GetScreenWidthS();
-float GetScreenHeightS();
 
 // Projects each item of both lists to screen space and compares their distance to the normalized cursor, returning 1, -1 or 0.
 // @fnv 0x007e5250
@@ -1878,8 +1872,8 @@ int __cdecl CompareProjectedListsToCursor(ProjOwnerS* a, ProjOwnerS* pOwnerB)
     float fBestDist = 3.402823466e+38F;
     NiPoint2 screenPos;
     NiPoint2 cursor = ((MenuHolderS*)DAT_011dada4)->cursor;
-    cursor.x = cursor.x / GetScreenWidthS();
-    cursor.y = cursor.y / GetScreenHeightS();
+    cursor.x = cursor.x / InterfaceManager::GetScreenWidth();
+    cursor.y = cursor.y / InterfaceManager::GetScreenHeight();
     ProjListS* pNode = a->list;
     while (g_011dadb4 && pNode && !pNode->IsEmpty())
     {
@@ -2375,8 +2369,6 @@ struct CursorCamera
     bool ProjectToScreen(const NiPoint3&, float*, float*, float);
 };
 CursorCamera* __fastcall Modelloader_GetReferencedThis(GO*);
-float __cdecl FUN_00715d40();
-float __cdecl InterfaceManager_GetScreenHeight();
 struct CursorMenu
 {
     int unk00;
@@ -2454,10 +2446,10 @@ void CursorMenu::UpdateTilePositions(int x, int y)
         NiPoint2 edgePos;
         Modelloader_GetReferencedThis(&g_011dadb4)->ProjectToScreen(radius->NiAVObject_GetWorldTranslate(), &centerPos.x, &centerPos.y, 0.00001f);
         Modelloader_GetReferencedThis(&g_011dadb4)->ProjectToScreen(center->NiAVObject_GetWorldTranslate(), &edgePos.x, &edgePos.y, 0.00001f);
-        centerPos.x *= FUN_00715d40();
-        centerPos.y = (1.0 - centerPos.y) * InterfaceManager_GetScreenHeight();
-        edgePos.x *= FUN_00715d40();
-        edgePos.y = (1.0 - edgePos.y) * InterfaceManager_GetScreenHeight();
+        centerPos.x *= InterfaceManager::GetScreenWidth();
+        centerPos.y = (1.0 - centerPos.y) * InterfaceManager::GetScreenHeight();
+        edgePos.x *= InterfaceManager::GetScreenWidth();
+        edgePos.y = (1.0 - edgePos.y) * InterfaceManager::GetScreenHeight();
         edge = (int)centerPos.x;
         offset = (int)centerPos.y;
         originX = (int)centerPos.Subtract(edgePos).NiPoint3_XYLength();

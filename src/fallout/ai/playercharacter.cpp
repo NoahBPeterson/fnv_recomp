@@ -1,4 +1,6 @@
+#include "../../../include/InterfaceManager.h"
 #include "../../../include/SettingT.h"
+#include "../../../include/BSFadeMultipliers.h"
 #include "../../../include/BSStringT.h"
 #include "../../../include/ANIMATION_ACTION.h"
 // fallout/ai/playercharacter.cpp: PlayerCharacter and related operations (251 functions)
@@ -1125,8 +1127,13 @@ extern IntSetting DAT_011c3c3c, DAT_011c3ea4, DAT_011c63cc;
 
 extern FloatValue DAT_011c3d4c;
 
-extern FloatSetting DAT_011c3c74, DAT_011c3db0, DAT_011c3d28, DAT_011c3e54, DAT_011c3e94, DAT_011c3ce8, DAT_011cfb38,
+extern FloatSetting DAT_011c3d28, DAT_011c3e54, DAT_011c3e94,
     DAT_011c3e18, DAT_011c3d00, DAT_011c3df4, DAT_011c3c5c, DAT_011c3d60;
+
+extern SettingT<GameSettingCollection> originalRuntimeFloatSetting14;
+extern SettingT<GameSettingCollection> originalRuntimeFloatSetting15;
+extern SettingT<GameSettingCollection> originalRuntimeFloatSetting17;
+extern SettingT<GameSettingCollection> originalRuntimeFloatSetting721;
 
 extern ByteSetting DAT_011c3da0, DAT_011c3e64, DAT_011c3ccc;
 
@@ -1136,7 +1143,16 @@ extern int DAT_01017874, DAT_005764f0, DAT_00577450, DAT_00577ca0, DAT_0045c680;
 
 extern float DAT_01012054, DAT_01017868, DAT_0101786c, DAT_01013974, DAT_01017870;
 
-extern unsigned int DAT_011c3c00;
+// PC 0x004502db: zero-filled storage, raised to the largest requested grid
+// area. This is not the separate (side + 1)^2 exterior cell buffer setting.
+unsigned int DAT_011c3c00 = 0;
+
+static inline void TrackWorldGridArea(unsigned int side)
+{
+    const unsigned int cells = side * side;
+    if (DAT_011c3c00 < cells)
+        DAT_011c3c00 = cells;
+}
 
 extern void *DAT_01202d98, *DAT_011c3b3c, *DAT_01202df4, *DAT_011c3f2c, *DAT_011de45c;
 
@@ -1175,18 +1191,6 @@ extern void __cdecl bhkCharacterController_SetMultipleStepSpeed(float);
 extern void __cdecl bhkCharacterController_SetMinHurtfulMass(float);
 
 extern void __cdecl TES_InitFadeOutMultipliers();
-
-extern void __cdecl SetFloatAt(unsigned int, float);
-
-extern void __cdecl BSFadeNode_SetFadeOutThreshold(float);
-
-extern void __cdecl BSFadeNode_SetFadeInThreshold(float);
-
-extern void __cdecl BSFadeNode_SetFadeInTime(float);
-
-extern void __cdecl BSFadeNode_SetFadeOutTime(float);
-
-extern void __cdecl BSFadeNode_SetDistanceMultiplier(float);
 
 extern void __cdecl MessageHandler_SetWarningQueueing(unsigned int);
 
@@ -1232,6 +1236,20 @@ struct FUN_00633c90
     ~FUN_00633c90();
     void FUN_0066b0d0(void*);
 };
+
+// Both TES constructors read the live GMST objects, including any plugin overrides.
+static inline void ApplyWorldDebrisSettings()
+{
+    bhkWorld_SetDebrisMaxVelocity(*originalRuntimeFloatSetting15.Float());
+    bhkWorld_SetDebrisMinExtent(*originalRuntimeFloatSetting14.Float());
+}
+
+static inline void ApplyWorldControllerSettings()
+{
+    const float stepSpeed = *originalRuntimeFloatSetting17.Float();
+    bhkCharacterController_SetMultipleStepSpeed(stepSpeed * stepSpeed);
+    bhkCharacterController_SetMinHurtfulMass(*originalRuntimeFloatSetting721.Float());
+}
 
 struct FUN_0044fb20
 {
@@ -1352,9 +1370,7 @@ FUN_0044fb20::FUN_0044fb20(int option, Callback* apCallback, void* owner, Option
 
     bhkWorld_SetAddBipedWhenKeyframed(*DAT_011c3da0.FUN_00408d60());
 
-    bhkWorld_SetDebrisMaxVelocity(*DAT_011c3c74.Setting_Float_00403e20());
-
-    bhkWorld_SetDebrisMinExtent(*DAT_011c3db0.Setting_Float_00403e20());
+    ApplyWorldDebrisSettings();
 
     bhkWorld_SetChaseDeltaMult(*DAT_011c3d28.Setting_Float_00403e20());
 
@@ -1366,15 +1382,13 @@ FUN_0044fb20::FUN_0044fb20(int option, Callback* apCallback, void* owner, Option
 
     bhkCharacterListener_SetMoveLimitMass(DAT_011c3d4c.FUN_00450410());
 
-    bhkCharacterController_SetMultipleStepSpeed(*DAT_011c3ce8.Setting_Float_00403e20() * *DAT_011c3ce8.Setting_Float_00403e20());
-
-    bhkCharacterController_SetMinHurtfulMass(*DAT_011cfb38.Setting_Float_00403e20());
+    ApplyWorldControllerSettings();
 
     TES_InitFadeOutMultipliers();
 
-    SetFloatAt(6, 0.0f);
+    SetFloatAt(_LODMultType::DISTANT_LOD, 0.0f);
 
-    SetFloatAt(7, DAT_01012054);
+    SetFloatAt(_LODMultType::ACTOR_BODY_PART, DAT_01012054);
 
     BSFadeNode_SetFadeOutThreshold(*DAT_011c3e18.Setting_Float_00403e20());
 
@@ -1485,11 +1499,7 @@ FUN_0044fb20::FUN_0044fb20(int option, Callback* apCallback, void* owner, Option
 
     activeb4 = 1;
 
-    if (DAT_011c3c00 < (unsigned int)(*DAT_011c63cc.Setting_Int() * *DAT_011c63cc.Setting_Int()))
-    {
-
-        DAT_011c3c00 = *DAT_011c63cc.Setting_Int() * *DAT_011c63cc.Setting_Int();
-    }
+    TrackWorldGridArea(*DAT_011c63cc.Setting_Int());
 
     enabled60 = 0;
 
@@ -13166,7 +13176,6 @@ AimVector GetPitchYaw(AimVector, AimVector);
 AimWorld* Main_GetWorldSceneGraph();
 AimCombat* InterfaceManager_GetSingleton();
 bool InterfaceManager_Has360Controller();
-double InterfaceManager_GetScreenHeight();
 void VATSMenu_SetHeadingReached(bool);
 int FUN_00ec7d40(int);
 double fabsf_00408860(float);
@@ -13346,10 +13355,10 @@ bool AimPlayer::PlayerCharacter_UpdateHeadingAndLooking(float afDelta, bool abHo
                     {
                         int stateScope2 = combatScope28->GetCursorX();
                         int timeScope30 = combatScope28->InterfaceManager_GetCursorY();
-                        if (timeScope30 >= 0 && timeScope30 <= InterfaceManager_GetScreenHeight())
+                        if (timeScope30 >= 0 && timeScope30 <= InterfaceManager::GetScreenHeight())
                         {
                             float thresholdScope4 = *DAT_011ce8b8.Setting_Float_00403e20();
-                            float fractionScope32 = timeScope30 / InterfaceManager_GetScreenHeight();
+                            float fractionScope32 = timeScope30 / InterfaceManager::GetScreenHeight();
                             adjustedScope27 = true;
                             float lowScope4 = 0.0f;
                             float highScopeVal = 0.0f;

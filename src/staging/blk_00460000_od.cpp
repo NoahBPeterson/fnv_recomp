@@ -378,28 +378,22 @@ bool FUN_00471de0_class::TESFile_IsEndianSwapped()
     }
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-P03MM* __cdecl MemoryManager_Instance();
 // @fnv 0x00474460
 // pdb: simpleMalloc | TESFile.obj | debug, object-file gap fill, medium
 // pdb params: opaque, aiNumItems, aSize
 void* __cdecl AllocateProduct(unsigned int auiUnused, unsigned int b, unsigned int c, unsigned int auiUnused2)
 {
-    return MemoryManager_Instance()->Allocate(b * c);
+    return MemoryManager::Instance().Allocate(b * c);
 }
 
 namespace fnv_00474480 {
-MemoryManager* __cdecl MemoryManager_Instance(void);
 // @fnv 0x00474480
 // src: COMMUNITY 0x00474480
 // pdb: simpleFree | TESFile.obj | debug, upstream name already matches, high
 // pdb params: opaque, apPtr
 void __cdecl simpleFree(void* opaque, void* apPtr)
 {
-    MemoryManager_Instance()->Deallocate(apPtr);
+    MemoryManager::Instance().Deallocate(apPtr);
 }
 }  // namespace fnv_00474480
 
@@ -811,10 +805,6 @@ void* __thiscall FUN_004703e0_class::FUN_004703e0(unsigned int flags)
     return this;
 }
 
-void __cdecl operator delete(void* p)
-{
-    _NiFreeAlias(p);
-}
 struct FUN_00470410_class : public FUN_00464f40_class
 {
     void* __thiscall FUN_00470410(unsigned int flags);

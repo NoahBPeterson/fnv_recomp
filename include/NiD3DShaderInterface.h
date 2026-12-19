@@ -20,7 +20,9 @@ class NiD3DShaderInterface : public NiShader
     virtual void HandleResetDevice(void* pkShaderDecl);
     virtual void HandleLostDevice();
     virtual void UnloadShader();
-    virtual bool BuildVertexShader();
+    // Slot 52: the PC interface returns immediately (00a29680).
+    // Shader programs have their own separate BuildVertexShader method.
+    virtual void RecreateRendererData() {}
     virtual bool IsShaderAvailable();
     virtual bool CanRenderGeometry();
     virtual bool IsShaderSupported();

@@ -170,26 +170,7 @@ struct S00d97bf0_Obj
 
     int __thiscall hkpKdTreeCollidableRaycaster_castRayIterative(int a0, int a1, int a2, int a3);
 };
-struct D98360Allocator
-{
-    virtual void unk00();
-    virtual void unk04();
-    virtual void ReleaseBlock(void* p, int numBytes);
-};
-struct D98360MemoryRouter
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    D98360Allocator* m_pStreamAllocator;
-
-    D98360Allocator& heap()
-    {
-        return *m_pStreamAllocator;
-    }
-};
-extern "C" D98360MemoryRouter& __cdecl hkMemoryRouter_getInstance();
+#include "../../../../../../../include/hkMemoryRouter.h"
 struct D98360Base
 {
     virtual ~D98360Base()
@@ -206,9 +187,9 @@ struct FUN_00d98360 : D98360Base
     FUN_00d98360();
     virtual ~FUN_00d98360();
 
-    static void operator delete(void* p, unsigned int nbytes)
+    static void operator delete(void* p, std::size_t nbytes)
     {
-        hkMemoryRouter_getInstance().heap().ReleaseBlock(p, nbytes);
+        hkMemoryRouter::getInstance().heap().blockFree(p, static_cast<int>(nbytes));
     }
 };
 FUN_00d98360::FUN_00d98360()

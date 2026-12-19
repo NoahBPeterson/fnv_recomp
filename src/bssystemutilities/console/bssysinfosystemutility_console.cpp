@@ -1,80 +1,32 @@
 
 // bssystemutilities/console/bssysinfosystemutility_console.cpp: BSSysInfoSystemUtility (1 function)
 #include "../../../include/BSSysInfoSystemUtility.h"
+#include "fnv_setting_globals.h"
+#include <cstring>
 
-struct SystemLocaleState
-{
-    void* vtable;
-    const char* language;
-};
+// 0x011a7ed0 starts unset. These PC string-table indices are not the
+// LANGUAGE enum (English is zero here). Unknown names must be retried.
+unsigned int gCachedLanguage = 0xffffffffu;
 
-extern SystemLocaleState gSystemLocaleState;
-extern unsigned int gCachedLanguage;
-extern "C" int __cdecl _strnicmp(const char* left, const char* right, unsigned int count);
-
-// Returns the cached language code, detecting it once by comparing gSystemLocaleState.language against ENGLISH, FRENCH, ITALIAN, GERMAN and SPANISH.
 // @fnv 0x00a22cb0
-// pdb: Controls::RemappableData::RemappableData | XControls.obj | retail, object-file run extension, low
-// pdb locals: eua
-unsigned int BSSysInfoSystemUtility::GetRandomGenerator(void)
+// Keep the existing symbol for callers outside the utility module.
+unsigned int BSSysInfoSystemUtility::GetRandomGenerator()
 {
-    if (gCachedLanguage == 0xffffffff)
-    {
-        const char* pEnglishName;
-        if (&gSystemLocaleState)
-            pEnglishName = gSystemLocaleState.language;
-        else
-            pEnglishName = 0;
-        if (_strnicmp(pEnglishName, "ENGLISH", 7) == 0)
-        {
-            gCachedLanguage = 0;
-        }
-        else
-        {
-            const char* pFrenchName;
-            if (&gSystemLocaleState)
-                pFrenchName = gSystemLocaleState.language;
-            else
-                pFrenchName = 0;
-            if (_strnicmp(pFrenchName, "FRENCH", 6) == 0)
-            {
-                gCachedLanguage = 2;
-            }
-            else
-            {
-                const char* pItalianName;
-                if (&gSystemLocaleState)
-                    pItalianName = gSystemLocaleState.language;
-                else
-                    pItalianName = 0;
-                if (_strnicmp(pItalianName, "ITALIAN", 7) == 0)
-                {
-                    gCachedLanguage = 4;
-                }
-                else
-                {
-                    const char* pGermanName;
-                    if (&gSystemLocaleState)
-                        pGermanName = gSystemLocaleState.language;
-                    else
-                        pGermanName = 0;
-                    if (_strnicmp(pGermanName, "GERMAN", 6) == 0)
-                    {
-                        gCachedLanguage = 1;
-                    }
-                    else
-                    {
-                        const char* pSpanishName;
-                        if (&gSystemLocaleState)
-                            pSpanishName = gSystemLocaleState.language;
-                        else
-                            pSpanishName = 0;
-                        if (_strnicmp(pSpanishName, "SPANISH", 7) == 0)
-                            gCachedLanguage = 3;
-                    }
-                }
-            }
-        }
-    }
+    if (gCachedLanguage != 0xffffffffu)
+        return gCachedLanguage;
+
+    const char* name = g_011c3cb4.String();
+    if (!name)
+        return gCachedLanguage;
+    if (!_strnicmp(name, "ENGLISH", 7))
+        gCachedLanguage = 0;
+    else if (!_strnicmp(name, "FRENCH", 6))
+        gCachedLanguage = 2;
+    else if (!_strnicmp(name, "ITALIAN", 7))
+        gCachedLanguage = 4;
+    else if (!_strnicmp(name, "GERMAN", 6))
+        gCachedLanguage = 1;
+    else if (!_strnicmp(name, "SPANISH", 7))
+        gCachedLanguage = 3;
     return gCachedLanguage;
 }

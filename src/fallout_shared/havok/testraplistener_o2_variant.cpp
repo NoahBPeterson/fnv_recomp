@@ -13,7 +13,6 @@ struct FUN_0062d2f0_shell
     void* GetOffset160();
 };
 extern int DAT_0104e328;
-void* __cdecl _Deallocate(void*);
 extern int DAT_0104e3d0;
 struct FUN_0062d740_shell
 {

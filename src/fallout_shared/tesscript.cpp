@@ -1851,7 +1851,6 @@ void ScriptLocals::SaveGame(BGSSaveFormBuffer* apSaveGameBuffer)
     apSaveGameBuffer->FUN_00865e50(&result2, 1, 0);
 }
 
-extern unsigned char DAT_011ad7b4;
 extern double DAT_01012060;
 
 // Returns true when flag 0x8000 is set, fading is disabled, or the current fade exceeds the threshold.

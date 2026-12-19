@@ -1,9 +1,10 @@
+#include "../../include/RendererAspect.h"
 
 // src/bsshader/shadowscenenode_od_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/bsshader/shadowscenenode.cpp functions whose prologue its flags cannot
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
 #include "../../include/NiPoint3.h"
-#include "../../include/Setting.h"
+#include "fnv_setting_globals.h"
 
 struct FUN_00c5b5a0_cls
 {
@@ -21,7 +22,7 @@ int __thiscall FUN_00c5b5a0_cls::BSPortalGraph_GetAlwaysRenderAt(int i)
     return result;
 }
 
-extern "C" char DAT_01203144, DAT_01203150, DAT_011f9426, DAT_011f9434, DAT_01016264, DAT_01023128, DAT_01070c80,
+extern "C" char DAT_01016264, DAT_01023128, DAT_01070c80,
     DAT_01070c70;
 struct Rect2180
 {
@@ -146,11 +147,11 @@ FUN_00a712f0* Target2180::BlackJackMenu_SetupCamera()
     camera5->FUN_00712e60(rect);
     Frustum2180 frustum5(false);
     frustum5.farz = Main_GetWorldSceneGraph()->get();
-    frustum5.nearz = *((Setting*)&DAT_01203144)->Setting_Float_00403e20();
+    frustum5.nearz = *g_01203144.Setting_Float_00403e20();
     camera5->NiCamera_SetMaxFarNearRatio(frustum5.farz / frustum5.nearz);
-    float ratio3 = (double)(*(unsigned char*)&DAT_011f9426 ? *(int*)&DAT_011f9434 : Renderer_GetScreenHeight()) / Renderer_GetScreenWidth();
+    float ratio3 = (double)(DAT_011f9426 ? DAT_011f9434 : Renderer_GetScreenHeight()) / Renderer_GetScreenWidth();
     float nearz = *(float*)&DAT_01016264;
-    float angle = *((Setting*)&DAT_01203150)->Setting_Float_00403e20() * *(double*)&DAT_01023128 * *(double*)&DAT_01070c80;
+    float angle = *g_01203150.Setting_Float_00403e20() * *(double*)&DAT_01023128 * *(double*)&DAT_01070c80;
     frustum5.left = -tan_0057dd70(angle) * nearz;
     frustum5.right = tan_0057dd70(angle) * nearz;
     frustum5.bottom = -tan_0057dd70(angle) * ratio3 * nearz;

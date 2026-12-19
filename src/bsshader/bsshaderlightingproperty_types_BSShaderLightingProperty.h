@@ -1,17 +1,9 @@
-// The shared BSShaderLightingProperty plus the unit's allocation helpers.
+// The shared BSShaderLightingProperty and this unit's light list.
 #ifndef FNV_BSSHADERLIGHTINGPROPERTY_H
 #define FNV_BSSHADERLIGHTINGPROPERTY_H
 
 #include "../../include/BSShaderLightingProperty.h"
 #include "../../include/BSShaderNoLightingProperty.h"
-// NiMemObjectAllocation_bsshaderlightingproperty_types_BSShaderLightingProperty: local type (was include/NiMemObjectAllocation.h, which had no evidence of one real class); no method of it is bound to a named game function
-class NiMemObjectAllocation_bsshaderlightingproperty_types_BSShaderLightingProperty
-{
-public:
-    static void* operator new(unsigned int size);
-    static void operator delete(void* pointer);
-    static void operator delete(void* pointer, unsigned int size);
-};
 class ShadowSceneLight;
 class CloningProcess;
 class bsshaderlightingproperty_NodePool

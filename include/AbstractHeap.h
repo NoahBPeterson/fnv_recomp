@@ -76,7 +76,8 @@ public:
     MemoryBlockHeader** pDelayedFreeBlocksA;
     unsigned int iNextDelayedFreeIndex;
     HeapBlockList pSubBuckets[16];
-    unsigned char CriticalSectionO[24];
+    // Opaque Windows CRITICAL_SECTION. The private heap header checks this against the SDK.
+    unsigned char CriticalSectionO[sizeof(void*) == 4 ? 24 : 40];
 
     unsigned int TotalSize(const void* pointer);
     void ResetHeap();

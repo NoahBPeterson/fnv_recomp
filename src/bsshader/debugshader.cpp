@@ -1,8 +1,5 @@
-// Distinct original implementations share reconstructed identifiers.
-// Keep each matched body under its own address-qualified name.
-#define CreateShader CreateShader_fnv_00bd23f0
-
 // bsshader/debugshader.cpp: BloodSplatterBeamShader, SpeedTreeFrondShaderX, DebugShaderLoader, DebugShaderInit and more (15 functions)
+#include "../../include/BSShaderFactories.h"
 #include "NiRefObject_inline.h"
 
 #include "debugshader_local.h"
@@ -138,7 +135,7 @@ bool BloodSplatterBeamShader::LoadStagesAndPasses()
 // @fnv 0x00bd23f0
 // pdb: DebugShader::CreateShader | DebugShader.obj | retail, call graph, high
 // pdb locals: spShaderDecl, pshader
-BSShader* BloodSplatterBeamShader::CreateShader()
+NiShader* BSShaderFactories::CreateDebug()
 {
     NiD3DVertexDeclaration* decl = NiD3DVertexDeclaration::Create(DAT_011f9508, 2, 1);
     decl->SetEntry(0, 0, NiShaderDeclaration::SHADERPARAM_NI_POSITION, NiShaderDeclaration::SPTYPE_FLOAT3, 0);
@@ -1023,6 +1020,11 @@ void RenderOwner::DrawSlots(void* destination)
             context.m_pObject->SetOwner(0);
         }
     }
+}
+
+void BSShaderFactories::DrawDebugSlots(NiShader* shader, void* destination)
+{
+    reinterpret_cast<RenderOwner*>(shader)->DrawSlots(destination);
 }
 
 class NiRTTIObject : public NiTexture

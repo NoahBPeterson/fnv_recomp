@@ -144,9 +144,6 @@ void* __thiscall FUN_0052d160_cls::NiColorKey_Init()
     return this;
 }
 
-NiBound::NiBound()
-{}
-
 struct FUN_0052d200
 {
     NiBound b;

@@ -18,11 +18,6 @@ void* NiMalloc(unsigned int);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
 
-inline void* operator new(unsigned int n)
-{
-    return _g_memoryManager.Allocate(n);
-}
-
 // NiBlendTransformInterpolator's shared header lacks the default constructor
 // and array allocation/deallocation declarations used by these two functions.
 // Retain their local construction views until that interface is available.
@@ -67,11 +62,6 @@ void NiMultiTargetTransformController::AllocateStorage(unsigned short usCount)
 
     m_ppTargetObjects = (NiAVObject**)NiMalloc((unsigned int)usCount * 4);
     fnv_zlib_memset(m_ppTargetObjects, 0, (unsigned int)usCount * 4);
-}
-
-inline void operator delete(void* p) throw()
-{
-    _g_memoryManager.Deallocate(p);
 }
 
 struct SNAEntry

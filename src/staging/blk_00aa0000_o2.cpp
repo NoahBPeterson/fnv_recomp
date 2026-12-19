@@ -288,14 +288,7 @@ bool HashTableBase::NiTStringPointerMap_NiAVObject_RemoveAt(const unsigned int* 
     return false;
 }
 
-struct FUN_00aa09c0_cls : NiRefObject
-{
-    virtual ~FUN_00aa09c0_cls();
-};
-
-// @fnv 0x00aa09c0
-FUN_00aa09c0_cls::~FUN_00aa09c0_cls()
-{}
+// 0x00aa09c0 is NiLODData::~NiLODData in niloddata.cpp.
 
 struct FUN_00aa0ff0_cls
 {

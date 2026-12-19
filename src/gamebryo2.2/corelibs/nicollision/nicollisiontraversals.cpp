@@ -3,6 +3,7 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 // LocalVec3: unit-local copy of the former shared stand-in Vec3. Same layout as NiPoint3; RaycastShape/IntersectShape (0x00e993d0) use the stand-in's own operator/ctor bodies and a different x87 order than this unit's NiPoint3 bodies.
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiPoint3.h"
 class Allocator;
 class Elem16;
@@ -156,11 +157,6 @@ int* __cdecl NiCollisionConvert_ConvertToSphereBV_Fast(float fRadius, int* kCent
     return &DAT_0126fa68;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern int _NiPoint3_ZERO;
 struct Obj
 {

@@ -58,21 +58,11 @@ void __cdecl TextureFileEntrySetter::SetTexture(NiTexture* apTex, const BSFileEn
             if (apEntry)
                 DAT_011f4468->SetAt(apEntry, item);
         }
-        if (--g_spinLock.m_uiRecursionCount == 0)
-            g_spinLock.m_uiOwningThreadID = 0;
+        g_spinLock.Unlock();
     }
 }
 
-struct FUN_00a61670_stub
-{
-    void BSEntryMap_Remove(void* apEntry);
-};
-struct FUN_00a61890_stub
-{
-    void BSTexMap_Remove(void* apValue);
-};
-void* __cdecl BSTexturePalette_GetItemFor(const void* apTexture);
-extern int DAT_011f4484;
+
 // @fnv 0x00a61f30
 // src: COMMUNITY 0x00a61f30
 // pdb: BSTexturePalette::RemoveTexture | BSTexturePalette.obj | retail, call graph, high
@@ -84,49 +74,44 @@ bool BSTexturePalette_RemoveTexture(const void* apTexture)
     if (DAT_011f4468)
     {
         g_spinLock.Lock(0);
-        BSTexMapItem* pitem = (BSTexMapItem*)BSTexturePalette_GetItemFor(apTexture);
+        BSTexMapItem* pitem = BSTexturePalette_GetItemFor(apTexture);
         if (pitem)
         {
             if (pitem->pFileEntry)
-                ((FUN_00a61670_stub*)DAT_011f4468)->BSEntryMap_Remove(pitem->pFileEntry);
-            ((FUN_00a61890_stub*)((char*)BSTexturePalette_pTexMapA + pitem->sPriority * 0xb28))->BSTexMap_Remove(pitem);
+                DAT_011f4468->BSEntryMap_Remove(pitem->pFileEntry);
+            BSTexturePalette_pTexMapA[pitem->sPriority].BSTexMap_Remove(pitem);
             bres = true;
         }
-        if (--DAT_011f4484 == 0)
-            g_spinLock.m_uiOwningThreadID = 0;
+        g_spinLock.Unlock();
     }
     return bres;
 }
 
-extern MemoryManager g_memoryManager;
-
-unsigned int __cdecl GetPathHash(const char*, bool);
-unsigned int __cdecl BSTexturePalette_GetContainerNumber(const char*);
-bool __cdecl BSTexturePalette_ArePathsEqual(const char*, const char*);
-
-inline void* BSTexMapItem::operator new(size_t size)
+BSTexMapItem::BSTexMapItem(NiTexture* texture, BSTexMapItem* next)
+    : spTexture(texture), pFileEntry(nullptr), pNext(next), sPriority(0), sNameBaseOffset(0)
 {
-    return g_memoryManager.Allocate(size);
+    InterlockedIncrement(reinterpret_cast<volatile long*>(&texture->m_uiRefCount));
 }
 
-struct FUN_00a617c0_shell : public TextureFileEntrySetter
+BSTexMapItem::~BSTexMapItem()
 {
-    BSTexMapItem* FindOrInsertTexture(NiTexture* apTex);
-};
+    if (spTexture && !InterlockedDecrement(reinterpret_cast<volatile long*>(&spTexture->m_uiRefCount)))
+        spTexture->DeleteThis();
+}
 
 // Looks up a texture by its path in a hash bucket, returning the matching item or inserting a new one and incrementing the count.
 // @fnv 0x00a617c0
 // pdb: BSTexMap::SetAt | BSTexturePalette.obj | retail, object-file run extension, low
 // pdb params: apValue
 // pdb locals: ioffset, pitem, iindex, pname
-BSTexMapItem* FUN_00a617c0_shell::FindOrInsertTexture(NiTexture* apTex)
+BSTexMapItem* TextureCacheMap::FindOrInsertTexture(NiTexture* apTex)
 {
     const char* path = apTex->GetPath().m_kHandle;
     unsigned int offset = GetPathHash(path, true);
     path += offset;
     unsigned int hash = BSTexturePalette_GetContainerNumber(path);
 
-    for (BSTexMapItem* item = reinterpret_cast<BSTexMapItem**>(this)[hash]; item; item = item->pNext)
+    for (BSTexMapItem* item = pElement[hash]; item; item = item->pNext)
     {
         const char* otherPath = item->spTexture->GetPath().m_kHandle +
                                 item->sNameBaseOffset;
@@ -134,17 +119,12 @@ BSTexMapItem* FUN_00a617c0_shell::FindOrInsertTexture(NiTexture* apTex)
             return item;
     }
 
-    BSTexMapItem* pitem = new BSTexMapItem(apTex, reinterpret_cast<BSTexMapItem**>(this)[hash]);
+    BSTexMapItem* pitem = new BSTexMapItem(apTex, pElement[hash]);
     pitem->sNameBaseOffset = (short)offset;
-    reinterpret_cast<BSTexMapItem**>(this)[hash] = reinterpret_cast<BSTexMapItem*>(pitem);
-    (*reinterpret_cast<int*>((char*)this + 0xb24))++;
-    return reinterpret_cast<BSTexMapItem*>(pitem);
+    pElement[hash] = pitem;
+    ++iCount;
+    return pitem;
 }
-
-struct S_00a61b90_Map : TextureCacheMap
-{
-    bool BSTexMap_GetAt(unsigned int aiIndex, const char* apName, NiTexture** arValue);
-};
 
 // Locks the spin lock, hashes the path suffix, releases any existing texture in ppTex, and probes up to 7 map slots for a matching texture.
 // @fnv 0x00a61b90
@@ -166,15 +146,9 @@ bool __cdecl FindTextureByPath(const char* path, NiTexture** ppTex)
                 pOldTexture->DeleteThis();
             *ppTex = 0;
         }
-        int iSlot = 7;
-        do
-        {
-            if (iSlot-- == 0)
-                break;
-            found = static_cast<S_00a61b90_Map*>(BSTexturePalette_pTexMapA + iSlot)->BSTexMap_GetAt(hash, name, ppTex);
-        } while (!found);
-        if (--g_spinLock.m_uiRecursionCount == 0)
-            g_spinLock.m_uiOwningThreadID = 0;
+        for (unsigned i = TextureCacheMap::PriorityCount; i && !found; --i)
+            found = BSTexturePalette_pTexMapA[i - 1].BSTexMap_GetAt(hash, name, ppTex);
+        g_spinLock.Unlock();
     }
     return found;
 }
@@ -189,41 +163,29 @@ struct TexPtr
 {
     NiTexture* m_pObject;
 };
-struct TexEntryMap
+bool TextureCacheMap::First(TexMapIter& it)
 {
-    void BSEntryMap_Remove(BSFileEntry* apEntry);
-};
-struct TexMap
-{
-    BSTexMapItem* pElement[713];
-    unsigned int iCount;
-    bool BSTexMap_GetNext(TexMapIter& arIterator, TexPtr& arValue);
-    bool First(TexMapIter& it)
+    it.uiBucket = 0;
+    it.pItem = nullptr;
+    if (iCount)
     {
-        it.uiBucket = 0;
-        it.pItem = 0;
-        if (iCount)
+        for (unsigned i = 0; i < BucketCount; ++i)
         {
-            for (unsigned int i = 0; i < 713; ++i)
+            if (pElement[i])
             {
-                if (pElement[i])
-                {
-                    it.uiBucket = i;
-                    it.pItem = pElement[i];
-                    it.uiMap = it.pItem->sPriority;
-                    break;
-                }
+                it.uiBucket = i;
+                it.pItem = pElement[i];
+                it.uiMap = it.pItem->sPriority;
+                break;
             }
         }
-        return it.pItem != 0;
     }
-    void BSTexMap_Remove(BSTexMapItem* apValue);
-};
-extern unsigned char DAT_011f4461;
+    return it.pItem != nullptr;
+}
+
 extern int DAT_011a95fc;
-bool __cdecl BSTexturePalette_GetFirstPos(TexMapIter& arIterator);
-// src: XBOX_RETAIL_PDB 0x00a619b0
-__declspec(noinline) bool TexMap::BSTexMap_GetNext(TexMapIter& arIterator, TexPtr& arValue)
+// @fnv 0x00a619b0
+__declspec(noinline) bool TextureCacheMap::BSTexMap_GetNext(TexMapIter& arIterator, TexPtr& arValue)
 {
     if (arIterator.pItem)
     {
@@ -239,7 +201,7 @@ __declspec(noinline) bool TexMap::BSTexMap_GetNext(TexMapIter& arIterator, TexPt
         arIterator.pItem = arIterator.pItem->pNext;
         if (!arIterator.pItem)
         {
-            while (++arIterator.uiBucket < 713)
+            while (++arIterator.uiBucket < BucketCount)
             {
                 if (pElement[arIterator.uiBucket])
                 {
@@ -254,45 +216,17 @@ __declspec(noinline) bool TexMap::BSTexMap_GetNext(TexMapIter& arIterator, TexPt
 
 inline bool Next(TexMapIter& it, TexPtr& tex, bool cross = true)
 {
-    bool more = ((TexMap*)BSTexturePalette_pTexMapA)[it.uiMap].BSTexMap_GetNext(it, tex);
+    bool more = BSTexturePalette_pTexMapA[it.uiMap].BSTexMap_GetNext(it, tex);
     if (!more && cross)
     {
         while (it.uiMap-- != 0)
         {
-            more = ((TexMap*)BSTexturePalette_pTexMapA)[it.uiMap].First(it);
+            more = BSTexturePalette_pTexMapA[it.uiMap].First(it);
             if (more)
                 break;
         }
     }
     return more;
-}
-// src: COMMUNITY 0x00a616e0
-__declspec(noinline) bool __cdecl BSTexturePalette_GetFirstPos(TexMapIter& arIterator)
-{
-    unsigned int idx = 7;
-    bool found;
-    do
-    {
-        --idx;
-        TexMap& m = ((TexMap*)BSTexturePalette_pTexMapA)[idx];
-        arIterator.uiBucket = 0;
-        arIterator.pItem = 0;
-        if (m.iCount)
-        {
-            for (unsigned int b = 0; b < 713; ++b)
-            {
-                if (m.pElement[b])
-                {
-                    arIterator.uiBucket = b;
-                    arIterator.pItem = m.pElement[b];
-                    arIterator.uiMap = arIterator.pItem->sPriority;
-                    break;
-                }
-            }
-        }
-        found = arIterator.pItem != 0;
-    } while (!found && idx);
-    return found;
 }
 
 // Iterates texture cache entries, removes entries whose object ref count is 2 up to a limit, then decrements the last object's ref count.
@@ -322,8 +256,8 @@ void __cdecl BSTexturePalette_PurgeUnusedTextures()
                 if (last && last->m_uiRefCount == 2)
                 {
                     if (olditem->pFileEntry)
-                        ((TexEntryMap*)DAT_011f4468)->BSEntryMap_Remove(olditem->pFileEntry);
-                    ((TexMap*)BSTexturePalette_pTexMapA)[oldmap].BSTexMap_Remove(olditem);
+                        DAT_011f4468->BSEntryMap_Remove(olditem->pFileEntry);
+                    BSTexturePalette_pTexMapA[oldmap].BSTexMap_Remove(olditem);
                     ++removed;
                 }
             } while (more && removed < DAT_011a95fc);

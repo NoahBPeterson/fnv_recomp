@@ -119,7 +119,6 @@ class VolumetricFogShader : public NiMemObject
     unsigned char m_data88[0x10];
     unsigned char m_data98[0x10];
 
-    BSShader* CreateShader();
     void CreateConstantMaps();
 };
 

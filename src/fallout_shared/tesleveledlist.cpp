@@ -1,6 +1,6 @@
 // fallout_shared/tesleveledlist.cpp: TESLeveledList, TESFile, NiRefObject, TmpEndian and more (46 functions)
 
-#define FNV64_INCLUDE_BSMULTIBOUND_CAPSULE
+#include "../../include/BSMultiBoundCapsule.h"
 #include "../../include/BSShaderAccumulator.h"
 
 #include "../../include/BGSCameraPath.h"
@@ -827,18 +827,14 @@ void __thiscall TESLeveledList::SetUseAll(bool abSet)
         cLLFlags &= ~4;
 }
 
-extern void __fastcall FUN_00c4f980(void*);
-extern int DAT_010c34ac;
-
-// Initialize the capsule without introducing calls to its empty point constructors.
 // @fnv 0x00c60d50
 // src: EXE 0x00c60d50
 // pdb: BSMultiBoundCapsule::BSMultiBoundCapsule | BSMultiBoundCapsule.obj | debug, upstream name already matches, high
-BSMultiBoundCapsule* __fastcall BSMultiBoundCapsule_BSMultiBoundCapsule(BSMultiBoundCapsule* capsule)
+BSMultiBoundCapsule::BSMultiBoundCapsule() : Radius(0.f)
 {
-    FUN_00c4f980(capsule);
-    *reinterpret_cast<int**>(capsule) = &DAT_010c34ac;
-    return capsule;
+    PointA.x = PointA.y = PointA.z = 0.f;
+    PointB = PointA;
+    flags = 0;
 }
 
 template <int N> struct EndianSizeTag
@@ -1332,7 +1328,7 @@ bool TESLeveledList::IsEqualToBase(BaseFormComponent* apCompareFC)
 // @fnv 0x00c610a0
 // src: EXE 0x00c610a0
 // pdb: BSMultiBoundCapsule::CreateObject | BSMultiBoundCapsule.obj | retail, upstream name already matches, high
-BSMultiBoundCapsule* __cdecl BSMultiBoundCapsule_CreateObject(void)
+NiObject* __cdecl BSMultiBoundCapsule_CreateObject()
 {
     return new BSMultiBoundCapsule();
 }

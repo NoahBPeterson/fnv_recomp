@@ -1,6 +1,9 @@
 // bsshader/bsshader.cpp: BSShader and shader helpers (27 functions)
 
 #include "../../include/NiPointer.h"
+#include "bsbatchrenderer_render_state.h"
+#include "../../include/BSShaderStagePool.h"
+#include "../../include/BSRenderStateGroup.h"
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShaderProperty.h"
 #include "../../include/NiAlphaProperty.h"
@@ -62,23 +65,15 @@ class IMemoryHeap;
 extern MemoryManager g_memoryManager;
 extern "C" unsigned int __security_cookie;
 extern "C" void __fastcall __security_check_cookie(unsigned int);
-extern "C" int strcpy_s(char*, unsigned int, const char*);
-extern "C" int strcat_s(char*, unsigned int, const char*);
+#include <cstring>
+#include <cstdlib>
 extern "C" int sprintf_s(char*, unsigned int, const char*, ...);
 struct _iobuf;
 #include "../../include/_D3DXMACRO.h"
-// pdb: structure _FILETIME, size 0x8, 2 members
-struct _FILETIME
-{
-    unsigned int dwLowDateTime, dwHighDateTime;
-};
-// pdb: class FileFinder, size 0x10 (here 0x1), 1 members
-class FileFinder
-{
-  public:
-    static BSFile* GetFile(const char*, NiFile::OpenMode, unsigned int, unsigned int);
-    static bool GetFileTime(const char*, _FILETIME&, unsigned int);
-};
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include "../bssystem/filefinder_filefinder_decls.h"
 class ShaderBufferRecord;
 class ShaderBufferCollection
 {
@@ -104,7 +99,6 @@ extern bool DAT_011f94a7;
 extern ShaderBufferCollection* DAT_011f9498;
 extern ShaderBufferTableBuilder* DAT_011f9494;
 void BuildShaderCachePath(char*, const char*, const char*, const char*);
-void HasFileInArchives(const char*);
 
 // Pooled strings, the include vtable and the compiler exception handler.
 
@@ -130,10 +124,7 @@ extern const unsigned char DAT_010bc868[];
 void FUN_00ec8660();
 
 
-extern char DAT_011f9308[];
-extern void _strcat_s(char*, unsigned, const char*);
-extern void __splitpath_s(const char*, char*, unsigned, char*, unsigned, char*, unsigned, char*, unsigned);
-extern void FUN_00ec825b(char*, unsigned, const char*, const char*, const char*, const char*);
+extern char DAT_011f9308[260];
 
 // @fnv 0x00be0c00
 // pdb: BSShader::MakePath | BSShader.obj | retail, call graph, medium
@@ -146,16 +137,21 @@ void __cdecl BSShader::GetShaderPath(const char* path, char* result)
     char name[0x80];
     char ext[8];
     char szBaseDir[0x104];
-    if (result)
+    if (!result)
+        return;
+    // PC 0x00be0c00 uses the configured drive and base directory, retaining
+    // the caller's directory, filename and extension (not its drive).
+    if (!path || _splitpath_s(path, drive, sizeof(drive), dir, sizeof(dir), name, sizeof(name), ext, sizeof(ext)) ||
+        _splitpath_s(DAT_011f9308, drive, sizeof(drive), szBaseDir, sizeof(szBaseDir), nullptr, 0, nullptr, 0) ||
+        strlen(dir) >= sizeof(szBaseDir) - strlen(szBaseDir))
     {
-        __splitpath_s(path, drive, 0x10, dir, 0x104, name, 0x80, ext, 8);
-        __splitpath_s(DAT_011f9308, drive, 0x10, szBaseDir, 0x104, 0, 0, 0, 0);
-        _strcat_s(szBaseDir, 0x104, dir);
-        FUN_00ec825b(result, 0x104, drive, szBaseDir, name, ext);
+        result[0] = '\0';
+        return;
     }
+    strcat_s(szBaseDir, sizeof(szBaseDir), dir);
+    if (_makepath_s(result, 260, drive, szBaseDir, name, ext))
+        result[0] = '\0';
 }
-
-extern char DAT_011f9308[260];
 
 // Builds a cache path from the default or configured directory, an optional "HDR." prefix, and the cache name, writing it into apCachePath.
 // @fnv 0x00be0dc0
@@ -188,8 +184,6 @@ int __stdcall BSShader_FreeBlockAndReturnZero(void* apUnused, void* apBlock)
 
 
 extern unsigned int DAT_011f91e4;
-void __cdecl BSRenderState_SetZWriteEnable(unsigned int, unsigned int);
-void __cdecl BSRenderState_SetZFunc(unsigned int, unsigned int);
 
 // @fnv 0x00be0e50
 // src: COMMUNITY 0x00be0e50
@@ -207,8 +201,6 @@ void __stdcall BSShader_SetupGeometryNonFirstPass(int)
 }
 
 namespace fnv_00be0e90 {
-void __cdecl BSRenderState_SetZWriteEnable(unsigned int, unsigned int);
-void __cdecl BSRenderState_SetZFunc(unsigned int, unsigned int);
 
 // @fnv 0x00be0e90
 // src: COMMUNITY 0x00be0e90
@@ -228,8 +220,7 @@ struct Node_00be0eb0
     Node_00be0eb0* next;
 };
 
-extern int DAT_0126f74c;
-void __cdecl BSRenderState_SetRenderState(int, int, int);
+extern NiD3DPass* DAT_0126f74c;
 
 // Walks the linked list at DAT_0126f74c+0x30+0x10 and calls FUN_00b97d90 on each node's a and b fields with 0.
 // @fnv 0x00be0eb0
@@ -239,8 +230,8 @@ void __cdecl BSRenderState_SetRenderState(int, int, int);
 // pdb locals: pstates
 void __stdcall BSShader_SetupPassRenderStates(int)
 {
-    int ecx_val = *(int*)(DAT_0126f74c + 0x30);
-    Node_00be0eb0* pNode = *(Node_00be0eb0**)(ecx_val + 0x10);
+    auto* states = reinterpret_cast<char*>(DAT_0126f74c->m_pkRenderStateGroup);
+    Node_00be0eb0* pNode = *reinterpret_cast<Node_00be0eb0**>(states + 0x10);
     while (pNode)
     {
         BSRenderState_SetRenderState(pNode->a, pNode->b, 0);
@@ -255,7 +246,6 @@ struct Node_00be0ee0
     Node_00be0ee0* m_next;
 };
 
-extern int DAT_0126f74c;
 void __cdecl BSRenderState_RestoreState(int, int);
 
 // Walks the linked list at DAT_0126f74c+0x30's +0x10 and calls FUN_00b98610 with each node's m_val and 0.
@@ -266,8 +256,8 @@ void __cdecl BSRenderState_RestoreState(int, int);
 // pdb locals: pstates
 void __stdcall BSShader_RestorePassRenderStates(int)
 {
-    int p1 = *(int*)(DAT_0126f74c + 0x30);
-    Node_00be0ee0* node = *(Node_00be0ee0**)(p1 + 0x10);
+    auto* states = reinterpret_cast<char*>(DAT_0126f74c->m_pkRenderStateGroup);
+    Node_00be0ee0* node = *reinterpret_cast<Node_00be0ee0**>(states + 0x10);
     while (node)
     {
         BSRenderState_RestoreState(node->m_val, 0);
@@ -275,11 +265,6 @@ void __stdcall BSShader_RestorePassRenderStates(int)
     }
 }
 
-// The approved NiFile layout does not name the stream state in unk04 yet.
-inline bool ShaderFileIsGood(BSFile* file)
-{
-    return *(bool*)((char*)file + 0x2c);
-}
 
 void __cdecl ResolveRelativePath(const char*, const char*, char*);
 
@@ -298,14 +283,12 @@ long __stdcall ReadFileIntoMemory(void* pThis, int aiUnused, const char* pFileNa
     BSFile* pFile = FileFinder::GetFile(fullPath, NiFile::READ_ONLY, 0x4000, 0x20);
     if (pFile)
     {
-        if (ShaderFileIsGood(pFile))
+        if (pFile->IsGood())
         {
             unsigned int size = pFile->GetSize();
             void* pData = g_memoryManager.Allocate(size);
             *appData = pData;
-            unsigned int compSize = 1;
-            unsigned int bytesRead = (*(NiBinaryStream::ReadFunction*)((char*)pFile + 8))(pFile, pData, size, &compSize, 1);
-            *(unsigned int*)((char*)pFile + 4) += bytesRead;
+            unsigned int bytesRead = pFile->Read(pData, size);
             *apuiBytes = bytesRead;
             delete pFile;
             return 0;
@@ -433,48 +416,51 @@ int __stdcall BSShader_SetupGeometryAlphaTesting(unsigned char** apState)
     return BSRenderState_SetAlphaTestFuncRef((*(unsigned short*)(p + 0x18) >> 10) & 7, p[0x1a], 0);
 }
 
-extern int DAT_0126f74c;
+#if !defined(_WIN64)
+static_assert(offsetof(NiD3DPass, m_uiStageCount) == 0x18, "PC stage count");
+static_assert(offsetof(NiD3DPass, m_kStages) == 0x20, "PC stage list");
+static_assert(offsetof(NiD3DPass, cEnabledStages) == 0x4c, "PC stage mask");
+static_assert(offsetof(BeamStage, m_pkTexture) == 8, "PC stage texture");
+static_assert(offsetof(BeamStage, m_bEnableState) == 0x64, "PC stage enable flag");
+#endif
 
-// Iterates the pass list at DAT_0126f74c and calls ApplyRenderStateChanges(false) on each non-null pass that is flagged and has a nonzero field at offset 8.
 // @fnv 0x00be2170
 // src: COMMUNITY 0x00be2170
 // pdb: BSShader::ApplyTextureStages | BSShader.obj | retail, upstream name already matches, high
 // pdb locals: uiNumStages, pcurrentpass, ui, pkStage
-void __cdecl BSShader_ApplyTextureStages()
+void BSShader::ConfigureTextureStages()
 {
-    int p = DAT_0126f74c;
-    unsigned int count = *(unsigned int*)(p + 0x18);
+    NiD3DPass* pass = DAT_0126f74c;
+    const unsigned int count = pass->m_uiStageCount;
     for (unsigned int i = 0; i < count; ++i)
     {
-        NiD3DPass* pass = ((NiD3DPass**)*(int*)(p + 0x24))[i];
-        if (!pass)
+        BeamStage* stage = pass->m_kStages.m_pBase[i].m_pObject;
+        if (!stage)
             break;
-        if (*(bool*)((char*)pass + 0x64) && *(int*)((char*)pass + 8))
-            pass->ApplyRenderStateChanges(false);
+        if (stage->m_bEnableState && stage->m_pkTexture)
+            stage->ApplyRenderStateChanges(false);
     }
 }
-
-extern int DAT_011ae640[];
-extern int DAT_0126f74c;
 
 // @fnv 0x00be21b0
 // src: COMMUNITY 0x00be21b0
 // pdb: BSShader::ApplyTextureStagesFlags | BSShader.obj | retail, upstream name already matches, high
 // pdb locals: uiNumStages, pcurrentpass, uiEnabledStages, ui, pkStage
-void __cdecl BSShader_ApplyTextureStagesFlags()
+void BSShader::ConfigureAllTextureStages()
 {
-    int p = DAT_0126f74c;
-    unsigned int count = *(unsigned int*)(p + 0x18);
-    int mask = *(char*)(p + 0x4c);
-    for (unsigned int i = 0; i < count; ++i)
+    NiD3DPass* pass = DAT_0126f74c;
+    const unsigned int count = pass->m_uiStageCount;
+    // The PC sign-extends the byte and tests the 16 single-bit masks at 011ae640.
+    const unsigned mask = static_cast<unsigned>(static_cast<signed char>(pass->cEnabledStages));
+    for (unsigned i = 0; i < count && i < 16; ++i)
     {
-        if (DAT_011ae640[i] & mask)
+        if ((1u << i) & mask)
         {
-            NiD3DPass* pass = ((NiD3DPass**)*(int*)(p + 0x24))[i];
-            if (!pass)
+            BeamStage* stage = pass->m_kStages.m_pBase[i].m_pObject;
+            if (!stage)
                 break;
-            if (*(int*)((char*)pass + 8) != 0)
-                pass->ApplyRenderStateChanges(false);
+            if (stage->m_pkTexture)
+                stage->ApplyRenderStateChanges(false);
         }
     }
 }
@@ -485,32 +471,13 @@ void BSShader::ClearAllTextureStages()
     ClearTextureStages(spPass[0].m_pObject);
 }
 
-struct BeamTextureState
-{
-    void SetStageValue(unsigned int, unsigned int, bool);
-    void NiD3DTextureStageGroup_SetSamplerState(unsigned int, unsigned int, unsigned int, bool);
-};
-
-struct BeamStage
-{
-    char _pad0[4];
-    unsigned int m_arg2;
-    char _pad8[8];
-    BeamTextureState* m_pTextureState;
-    char _pad14[0x4a];
-    unsigned char m_byte5e;
-
-    void ApplyPairToState(unsigned int);
-    void NiD3DTextureStage_SetFilterMode(unsigned int);
-};
-
 // @fnv 0x00be0cf0
 // pdb: BSShader::SetupDefaultStage | BSShader.obj | retail, call graph, high
 // pdb params: apStage, aiStageNum, aiAddressValue, aiMipFilter, abAniso
 void __cdecl ConfigureBeamStage(BeamStage* apStage, unsigned int aiStageNum, unsigned int aiAddressValue, unsigned int aiMipFilter,
                                 bool abAniso)
 {
-    apStage->m_arg2 = aiStageNum;
+    apStage->m_uiStage = aiStageNum;
     apStage->m_pTextureState->SetStageValue(11, aiStageNum, false);
     apStage->m_pTextureState->SetStageValue(1, 1, false);
     apStage->m_pTextureState->SetStageValue(2, 2, false);
@@ -613,33 +580,6 @@ void __stdcall NiD3DShader_SetupGeometryRenderStates(StructA* pStruct, bool bChe
     BSRenderState_SetAlphaTestEnable(bFlagB, 0);
 }
 
-struct StageReturn
-{
-    void ReturnToPool();
-};
-struct StagePool
-{
-    StageReturn** m_pStackBuffer;
-    int m_pad4;
-    int m_uiCount;
-    int m_pad0c;
-    int m_uiCapacity;
-    void AppendBlock(int cap);
-    StageReturn* Get()
-    {
-        if (m_uiCount == 0)
-        {
-            AppendBlock(m_uiCapacity);
-            m_uiCapacity *= 2;
-        }
-        StageReturn* s = m_pStackBuffer[0];
-        --m_uiCount;
-        m_pStackBuffer[0] = m_pStackBuffer[m_uiCount];
-        return s;
-    }
-};
-extern StagePool* DAT_0126f6cc;
-
 // Gets a StageReturn from DAT_0126f6cc, marks it, and refcount-swaps it into output, releasing the previous one.
 // @fnv 0x00e7edf0
 // pdb: NiD3DTextureStage::CreateNewStage | NiD3DTextureStage.obj | retail, call graph, medium
@@ -648,22 +588,15 @@ extern StagePool* DAT_0126f6cc;
 void AssignStageFromPool(StageReturn*& output)
 {
     StageReturn* stage = DAT_0126f6cc->Get();
-    if (stage)
-        ++*(unsigned int*)((char*)stage + 0x60);
-    *((char*)stage + 0x5f) = 1;
-    StageReturn* old = output;
-    if (old != stage)
+    stage->m_bPooled = 1;
+    if (stage != output)
     {
-        if (old)
-        {
-            if (--*(unsigned int*)((char*)old + 0x60) == 0)
-                old->ReturnToPool();
-        }
+        // Transfer one reference to the output before dropping its old stage.
+        stage->IncRefCount();
+        if (output)
+            output->DecRefCount();
         output = stage;
-        ++*(unsigned int*)((char*)stage + 0x60);
     }
-    if (--*(unsigned int*)((char*)stage + 0x60) == 0)
-        stage->ReturnToPool();
 }
 
 struct BSMultiBoundNode;
@@ -965,7 +898,7 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
         }
         BSFile* pfile =
             (BSFile*)FileFinder::GetFile(apFilename, NiFile::READ_ONLY, 0x4000, 0x20);
-        if (!pfile || !ShaderFileIsGood(pfile))
+        if (!pfile || !pfile->IsGood())
         {
             if (pfile)
                 delete pfile;
@@ -1041,7 +974,7 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
                 fwrite(pCompiledCode->GetBufferPointer(), uiShaderSize, 1, pOutFile);
                 FUN_00ecda70(pOutFile);
                 fclose(pOutFile);
-                HasFileInArchives(pcachepath);
+                InvalidateFileInArchives(pcachepath);
                 pshaderbuffer = (unsigned int*)pCompiledCode->GetBufferPointer();
             }
             else
@@ -1051,7 +984,7 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
                 pfile = (BSFile*)FileFinder::GetFile(pcachepath, NiFile::READ_ONLY, 0x4000, 0x20);
                 if (!pfile)
                     return 0;
-                if (ShaderFileIsGood(pfile))
+                if (pfile->IsGood())
                 {
                     uiShaderSize = pfile->GetSize();
                     pshaderbuffer = (unsigned int*)g_memoryManager.Allocate(uiShaderSize);
@@ -1075,7 +1008,7 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
             (BSFile*)FileFinder::GetFile(pcachepath, NiFile::READ_ONLY, 0x4000, 0x20);
         if (pfile)
         {
-            if (ShaderFileIsGood(pfile))
+            if (pfile->IsGood())
             {
                 uiShaderSize = pfile->GetSize();
                 pshaderbuffer = (unsigned int*)g_memoryManager.Allocate(uiShaderSize);
@@ -1268,122 +1201,41 @@ void BBDF6C0Shader::BSShaderPPLightingProperty_AddSilhouettePass_2x(BBDF6C0Geome
     }
 }
 
-class StageReturnC06
-{
-  public:
-    void ReturnToPool();
-    void DecRefCount()
-    {
-        --m_iRefCount;
-        if (m_iRefCount == 0)
-            ReturnToPool();
-    }
-
-    int unk00, unk04, unk08, unk0C, unk10, unk14, unk18, unk1C;
-    int unk20, unk24, unk28, unk2C, unk30, unk34, unk38, unk3C;
-    int unk40, unk44, unk48, unk4C, unk50, unk54, unk58, unk5C;
-    int m_iRefCount;
-    bool m_bEnableState;
-};
-
-class StageReturnPtrC06
-{
-  public:
-    StageReturnPtrC06() : m_pPointer(0)
-    {}
-    ~StageReturnPtrC06()
-    {
-        if (m_pPointer)
-            m_pPointer->DecRefCount();
-    }
-    StageReturnC06* operator->() const
-    {
-        return m_pPointer;
-    }
-    operator StageReturnC06*() const
-    {
-        return m_pPointer;
-    }
-
-    StageReturnC06* m_pPointer;
-};
-
-void __cdecl AssignStageFromPool(StageReturnPtrC06& spStage);
-void __cdecl ConfigureBeamStage(StageReturnC06* apStage, unsigned int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
-
-class PassC06
-{
-  public:
-    void SetDestructibleData(int iUnk, StageReturnC06* pkStage);
-
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int m_iStageParam;
-    unsigned int m_uiStageData;
-    int unk1C;
-    int unk20, unk24, unk28, unk2C, unk30, unk34, unk38, unk3C;
-    int unk40, unk44, unk48;
-    char m_cMask;
-};
+#include "lighting30stage.h"
 
 // @fnv 0x00c06e10
 // pdb: CreateDefaultStages | Lighting30Shader_Preset.obj | debug, call graph, medium
 // pdb params: apPass, acStagesEnabled
 // pdb locals: spstage, i
-void __cdecl SetStageMask(PassC06* pkPass, char cMask)
+void __cdecl SetStageMask(NiD3DPass* pass, char mask)
 {
-    StageReturnPtrC06 spStage;
-    unsigned int uiNumStages = pkPass->m_uiStageData;
-    if (uiNumStages < 7)
+    StagePtr stage(nullptr);
+    if (pass->m_uiStageCount < 7)
     {
-        for (unsigned int i = 0; i < 7; i++)
+        for (unsigned i = 0; i < 7; ++i)
         {
-            AssignStageFromPool(spStage);
-            ConfigureBeamStage(spStage, i, 1, 2, 1);
-            pkPass->SetDestructibleData(pkPass->m_iStageParam, spStage);
-            spStage->m_bEnableState = (cMask & (1 << i)) != 0;
+            AssignStageFromPool(stage.m_p);
+            ConfigureBeamStage(stage.m_p, i, 1, 2, true);
+            // StageSet is the prefix used by the shared PC SetStage implementation.
+            auto* stages = reinterpret_cast<StageSet*>(pass);
+            stages->NiD3DPass_SetStage(pass->m_uiCurrentStage, stage.m_p);
+            stage.m_p->m_bEnableState = (mask & (1 << i)) != 0;
         }
     }
-    pkPass->m_cMask = cMask;
+    pass->cEnabledStages = mask;
 }
 
-// FUN_00e7ee80 : default constructor of the small bookkeeping object used by
-// the shader pass code.  The object starts out with its flag byte cleared and
-// all four counters zeroed; the constructor returns the freshly built object
-// (hence the "mov eax, ecx" prologue of a MSVC constructor).
-struct FUN_00e7ee80_cls
-{
-    bool m_bEnableState;
-    int m_iCount04;
-    int m_iCount08;
-    int m_iCount0c;
-    int m_iCount10;
-
-    FUN_00e7ee80_cls();
-};
-
 // @fnv 0x00e7ee80
-FUN_00e7ee80_cls::FUN_00e7ee80_cls() : m_bEnableState(false), m_iCount04(0), m_iCount08(0), m_iCount0c(0), m_iCount10(0)
-{}
-
-struct LodShaderBase
+D3DRenderStateGroup::D3DRenderStateGroup()
+    : pooled(false), ordinaryCount(0), ordinary(nullptr), savedCount(0), saved(nullptr)
 {
-    void FUN_00e814b0();
-};
-
-struct FUN_00b71b90_class : LodShaderBase
-{
-    void NiDX9FragmentShader_RecreateRendererData();
-};
+}
 
 // @fnv 0x00be08b0
 // src: XBOX_PDB 0x00be08b0
-void FUN_00b71b90_class::NiDX9FragmentShader_RecreateRendererData()
+void BSShader::RecreateRendererData()
 {
-    FUN_00e814b0();
+    NiD3DShader::RecreateRendererData();
 }
 
 void __cdecl FUN_00b97fa0(int, int);
@@ -1391,7 +1243,7 @@ void __cdecl BSRenderState_SetAlphaBlendFunc(int, int, int);
 // Reads alpha and data from input, checks flags and alpha values, then calls FUN_00b97fa0 and AddToTwoCounters with blend or default counters.
 // @fnv 0x00be1ff0
 // src: COMMUNITY 0x00be1ff0
-void __stdcall NiD3DShader_SetupGeometryAlphaBlending(NiPropertyState* input)
+void BSShader::SetBlendAlpha(NiPropertyState* input)
 {
     NiAlphaProperty* alpha = (NiAlphaProperty*)input->m_aspProps[NiProperty::ALPHA];
     BSShaderProperty* data = (BSShaderProperty*)input->m_aspProps[NiProperty::SHADE];
@@ -1430,24 +1282,10 @@ void __stdcall NiD3DShader_SetupGeometryAlphaBlending(NiPropertyState* input)
         BSRenderState_SetAlphaBlendFunc(6, 7, 0);
 }
 
-struct Zero4
-{
-    int a;
-    int b;
-    int c;
-    int d;
-    Zero4* Zero();
-};
-
-// Sets all four int fields of the struct to zero and returns a pointer to the struct.
 // @fnv 0x00e7ee70
-Zero4* Zero4::Zero()
+D3DRenderStateGroup::NiD3DRenderStateEntry::NiD3DRenderStateEntry()
+    : state(0), value(0), older(nullptr), newer(nullptr)
 {
-    a = 0;
-    b = 0;
-    c = 0;
-    d = 0;
-    return this;
 }
 
 namespace fnv_00be0f10 {
@@ -1747,7 +1585,6 @@ class VertexRendererView
         return device;
     }
 };
-extern "C" void HasFileInArchives(const char*);
 extern "C" void _ReadWriteBarrier();
 extern "C" void BuildCachePath(char*, const char*, const char*, const char*);
 inline bool IsEmptyDirectory(const char* path)
@@ -1761,26 +1598,6 @@ inline void Cat(char* d, unsigned n, const char* s)
 }
 extern "C" int BSsprintf(char*, int, const char*, ...);
 extern "C" void* memset(void*, int, unsigned int);
-class FileView;
-struct FileViewMethods
-{
-    void(__thiscall* destroy)(FileView*, unsigned);
-    void* method1;
-    void* method2;
-    void* method3;
-    void* method4;
-    void* method5;
-    void* method6;
-    void* method7;
-    void* method8;
-    void* method9;
-    unsigned(__thiscall* size)(FileView*);
-};
-class FileView
-{
-  public:
-    FileViewMethods* methods;
-};
 
 }  // namespace fnv_00be0fe0
 
@@ -1794,7 +1611,6 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
 {
     using namespace fnv_00be0fe0;
     using fnv_00be0fe0::BuildCachePath;
-    using fnv_00be0fe0::HasFileInArchives;
     _D3DXMACRO* macros = (_D3DXMACRO*)apMacro;
     ShaderBufferRecord* pCacheEntry = 0;
     ShaderCodeBuffer_be1750* pCompiledShader = 0;
@@ -1862,7 +1678,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
             addedMacro = pMacro;
         }
         BSFile* pSourceFile = (BSFile*)FileFinder::GetFile(apFilename, NiFile::READ_ONLY, 0x4000, 32);
-        if (!pSourceFile || !ShaderFileIsGood(pSourceFile))
+        if (!pSourceFile || !pSourceFile->IsGood())
         {
             if (pSourceFile)
                 delete pSourceFile;
@@ -1934,7 +1750,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
                 bytecodeSize = pCompiledShader->GetBufferSize();
                 fwrite(pCompiledShader->GetBufferPointer(), bytecodeSize, 1, pOutputFile);
                 fclose(pOutputFile);
-                HasFileInArchives(cachePath);
+                InvalidateFileInArchives(cachePath);
             }
             else
             {
@@ -1950,7 +1766,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
                 (BSFile*)FileFinder::GetFile(cachePath, NiFile::READ_ONLY, 0x4000, 32);
             if (!pCacheFile)
                 goto failure;
-            if (ShaderFileIsGood(pCacheFile))
+            if (pCacheFile->IsGood())
             {
                 bytecodeSize = pCacheFile->GetSize();
                 bytecode = (char*)g_memoryManager.Allocate(bytecodeSize);
@@ -1972,10 +1788,9 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
         BSFile* pCacheFile = (BSFile*)FileFinder::GetFile(cachePath, NiFile::READ_ONLY, 0x4000, 32);
         if (pCacheFile)
         {
-            if (ShaderFileIsGood(pCacheFile))
+            if (pCacheFile->IsGood())
             {
-                FileView* pFileView = (FileView*)pCacheFile;
-                bytecodeSize = pFileView->methods->size(pFileView);
+                bytecodeSize = pCacheFile->GetSize();
                 bytecode = (char*)g_memoryManager.Allocate(bytecodeSize);
                 owned = true;
                 pCacheFile->NiBinaryStream::Read(bytecode, bytecodeSize);

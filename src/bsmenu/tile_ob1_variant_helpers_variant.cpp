@@ -15,7 +15,7 @@
 #include "../../include/BSAudio.h"
 #include "../../include/BSSoundHandle.h"
 #include "../../include/GO.h"
-#include "../../include/MemoryManager.h"
+#include "../../include/MemoryManagerGlobals.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/TileWorkList.h"
@@ -108,18 +108,7 @@ struct FUN_00a0abe0 : Base_00a0abe0 {
 };
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-struct Tile__TileTemplate {
-    void Clear();
-};
-class Tile__TileTemplateItem;
-typedef NiTPointerListBase<NiTPointerAllocator<unsigned int>, Tile__TileTemplateItem*> ItemList;
-struct FUN_00a0c190 : Tile__TileTemplate {
-    NiFixedString m_str;
-    char pad[8 - sizeof(NiFixedString)];
-    ItemList m_items;
-
-    ~FUN_00a0c190();
-};
+#include "menu_storage.h"
 struct TileValue_00a0a270 {
     void Tile_Value_SetFloat_00a0a270(float afValue, bool abClearActions);
 };
@@ -130,32 +119,6 @@ struct FUN_00a012d0_t {
     void Tile_Set(int aiTrait, float afValue, bool abClearActions);
 };
 class ScrapHeapBuffer;
-template<class K, class V> struct BSMapEntry {
-    BSMapEntry* m_pkNext;
-    K m_key;
-    V m_val;
-};
-template<class K, class V> struct BSMapBase {
-    virtual ~BSMapBase();
-    virtual unsigned int KeyToHashIndex(K key);
-    virtual bool IsKeysEqual(K key1, K key2);
-    unsigned int m_uiHashSize;
-    BSMapEntry<K, V>** m_ppkHashTable;
-    bool GetAt(K key, V& val)
-    {
-        unsigned int uiIndex = KeyToHashIndex(key);
-        BSMapEntry<K, V>* pkItem = m_ppkHashTable[uiIndex];
-        while (pkItem) {
-            if (IsKeysEqual(pkItem->m_key, key)) {
-                val = pkItem->m_val;
-                return true;
-            }
-            pkItem = pkItem->m_pkNext;
-        }
-        return false;
-    }
-};
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f32f4;
 int Tile_TextToTrait(const char* apText);
 struct FUN_00a087d0_shell : public Tile {
     void Tile_SetParent(Tile*, Tile*);
@@ -167,45 +130,7 @@ struct TileFlags_00a087d0 {
 };
 typedef NiTPointerListBase<NiTPointerAllocator<unsigned int>, Script*> ScriptList_00a087d0;
 extern MemoryManager _g_memoryManager;
-struct TileCollection : FUN_00a0c190 {
-    ~TileCollection() { int a; int b; int c; int d; int e; }
-    static void operator delete(void* p) { _g_memoryManager.Deallocate(p); }
-};
-struct FUN_00a0ad40 {
-    TileCollection* pTemplate;
-    BSSimpleList<TileCollection*> xList;
-    int iUnk0C;
-    bool bOwns;
-    ~FUN_00a0ad40();
-};
-bool __cdecl FUN_00a0bb00(char const*);
-void __cdecl Tile_AddToTable(char const*, int);
-extern int DAT_011a6d74;
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f32f4;
 int __cdecl Tile_AddUserTrait(char const* apString, int aiIndex);
-class ScrapMapShell {
-public:
-    void Insert(char const* apName, int aiValue);
-};
-class ScrapListShell {
-public:
-    void Add(int aiValue, ScrapHeapBuffer* apHeap);
-};
-struct FrameLocals {
-    int unk00;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    ScrapHeapBuffer* heap;
-};
-extern ScrapListShell DAT_011f3308;
-ScrapHeapBuffer* __cdecl Tile_GetExtraDataFromTraitName(char const* apName);
-void __cdecl Tile_AddToTable(char const* apText, int aiIndex);
 struct TileNode;
 struct TileObject {
     void* unk00;
@@ -229,37 +154,7 @@ struct TileNode {
     TileNode* pkPrev;
     TileObject* pTile;
 };
-struct MapIterator_00a0c850 {
-    void** m_ppVirtualMethodTable;
-    unsigned int m_uiHashSize;
-    BSMapEntry<unsigned long, ScrapHeapBuffer*>** m_ppkHashTable;
-    void FUN_00a0c850(void** position, ScrapHeapBuffer** value, unsigned int* key) {
-        typedef BSMapEntry<unsigned long, ScrapHeapBuffer*> Entry;
-        Entry* current = (Entry*)*position;
-        *key = current->m_key;
-        *value = current->m_val;
-        *position = current->m_pkNext;
-        if (*position != 0) return;
-        unsigned int bucket = ((BSMapBase<unsigned long, ScrapHeapBuffer*>*)this)->KeyToHashIndex(*key);
-        for (++bucket; bucket < m_uiHashSize; ++bucket) {
-            if (m_ppkHashTable[bucket] != 0) {
-                *position = m_ppkHashTable[bucket];
-                break;
-            }
-        }
-    }
-};
-__forceinline BSMapEntry<unsigned long, ScrapHeapBuffer*>* FindFirstHeapEntry(
-    BSMapBase<unsigned long, ScrapHeapBuffer*>& map)
-{
-    unsigned int bucketIndex = 0;
-    for (; bucketIndex < map.m_uiHashSize; ++bucketIndex) {
-        if (map.m_ppkHashTable[bucketIndex] != 0)
-            return map.m_ppkHashTable[bucketIndex];
-    }
-    return 0;
-}
-ScrapHeapBuffer* __cdecl Tile_TraitToText(unsigned int aiTrait);
+const char* __cdecl Tile_TraitToText(int aiTrait);
 void __cdecl AutoTileLock_AutoTileLock();
 void __cdecl _FUN_00a04500();
 struct TileLockGuard {
@@ -490,33 +385,6 @@ struct TileFloatList {
     }
     Tile* Tile_GetChildByID(int aiID);
 };
-struct TilePool_ac80 {
-    void* Game_DoHeapAlloc(unsigned int auiSize);
-};
-struct TileTemplateList_ac80 {
-    TileCollection* m_item;
-    TileTemplateList_ac80* m_pkNext;
-    TileTemplateList_ac80() { m_item = 0; m_pkNext = 0; }
-    ~TileTemplateList_ac80();
-};
-struct TileTemplateNew_ac80 {
-    NiFixedString m_kName;
-    void* m_pkOwnerManager;
-    NiTPointerListBase<NiTPointerAllocator<unsigned int>, Tile__TileTemplateItem*> m_kUnsortedGeometryList;
-    TileTemplateNew_ac80(const char* apName, void* apOwner) {
-        m_kName = apName;
-        m_pkOwnerManager = apOwner;
-    }
-    static void* operator new(unsigned int auiSize) { return ((TilePool_ac80*)&DAT_011f6238)->Game_DoHeapAlloc(auiSize); }
-    static void operator delete(void* apMem) { DAT_011f6238.MemoryManager_Deallocate(apMem); }
-};
-struct FUN_00a0ac80 {
-    TileCollection* pTemplate;
-    TileTemplateList_ac80 xList;
-    int iUnk0C;
-    bool bOwns;
-    FUN_00a0ac80();
-};
 void AutoTileLock_AutoTileLock();
 void Object___imp__LeaveCriticalSection_Thunk();
 class TileV;
@@ -655,7 +523,6 @@ struct ReuseNode {
         owner = c;
     }
 };
-inline void* operator new(unsigned int size) { return g_mm.Allocate(size); }
 void operator delete(void* memory);
 ReuseNode* Tile_TileTemplate_GetItem(int aiCmd, float afVal, const char* apStr, int aiTA, int aiLine);
 struct Sub_00a0c020 {
@@ -1259,19 +1126,12 @@ struct S_00a04150_Class {
 };
 
 #include <math.h>
+#include <cstdio>
+#include <cstring>
+#include "fnv_native_tile_action.h"
+void __cdecl NotifyHandlersByKey(Tile::Value* source);
+
 namespace fnv_00a09410 {
-void* __cdecl operator new(unsigned,void*);
-int __cdecl FUN_00ec6da0(const char*, const char*);
-unsigned int __cdecl strlen(const char*);
-int __cdecl strcpy_s(char*, unsigned int, const char*);
-int __cdecl sprintf_s(char*, unsigned int, const char*, ...);
-double __cdecl FUN_00ec6940(double);
-double __cdecl FUN_00ec9e10(double);
-double __cdecl fabs(double);
-extern const char DAT_01020764[];
-struct P03MM { void* Allocate(unsigned int); void Deallocate(void*); };
-extern P03MM g_memoryManager;
-extern int DAT_0106cc64;
 extern __declspec(thread) int DAT_012722b4;
 __forceinline int GetMemoryContext() { return DAT_012722b4; }
 __forceinline void SetMemoryContext(int value) { DAT_012722b4=value; }
@@ -1280,98 +1140,44 @@ struct ValueContext {
  __forceinline ValueContext() { saved=GetMemoryContext(); SetMemoryContext(13); }
  __forceinline ~ValueContext() { SetMemoryContext(saved); }
 };
-struct StackAllocation { virtual void Destroy(); virtual float* Allocate(unsigned); };
-struct EvalStack {
- __forceinline unsigned GetSize() { return size; }
- __forceinline float& GetAt(unsigned index) { return data[index]; }
- int* vtable; float* data; unsigned size; unsigned capacity;
-// src: XBOX_PDB 0x006b3eb0
- inline void BSSimpleArray_float_1024_InitialSetup(unsigned reserved,unsigned initial) {
- data=0; size=0; capacity=0;
- if(initial>reserved) reserved=initial;
- if(reserved>0) { data=((StackAllocation*)this)->Allocate(reserved); capacity=reserved; }
- if(initial>0) { Construct(data,initial); size=initial; }
- }
- __forceinline void Construct(float* start,unsigned count) { for(unsigned i=0;i<count;++i) { operator new(sizeof(float),start+i); } }
- unsigned FUN_00761540();
- inline unsigned AppendFloat(float* value) {
- unsigned index=FUN_00761540();
- Construct(data+index,1);
- data[index]=*value;
- return index;
- }
- void ResetVirtualTableAndClear_006db720();
- __forceinline EvalStack(unsigned start=0,unsigned growth=0) { vtable=&DAT_0106cc64; BSSimpleArray_float_1024_InitialSetup(start,growth); }
- __forceinline ~EvalStack() { ResetVirtualTableAndClear_006db720(); }
- __forceinline void RemoveLast(unsigned count) {
-  if(!size) return;
-  for(unsigned i=0;i<count;++i) {}
-  size-=count;
- }
-};
-struct EvalTile;
-struct EvalValue;
-struct EvalReference { int trait; EvalTile* tile; float value; const char* text; };
-struct EvalAction {
- virtual float GetFloat();
- virtual EvalReference* GetReference();
- int operation; EvalAction* next;
-};
-struct EvalTile {
- virtual void v0(); virtual void v1(); virtual void v2();
- virtual void v3(); virtual void v4(); virtual void v5();
- virtual int ChangeValue(int,float,const char*);
- int unk04,unk08,unk0c,unk10,unk14,unk18,unk1c,unk20,unk24,unk28,unk2c;
- unsigned flags;
- __forceinline bool Flag(unsigned mask) { return (flags&mask)!=0; }
- EvalReference* GetIndexedTraitValue(int,int);
- void Tile_FinalPostParse(int,float,const char*);
-};
-struct TraitLookup { bool FUN_00a1e380(int,int*); };
-extern TraitLookup DAT_011f3308;
-void __cdecl NotifyHandlersByKey(EvalValue*);
 __forceinline float Minimum(float a,float b) { return a<b?a:b; }
 __forceinline float Maximum(float a,float b) { return a>b?a:b; }
-__forceinline float FloorValue(float a) { return (float)FUN_00ec6940(a); }
-__forceinline float CeilValue(float a) { return (float)FUN_00ec9e10(a); }
+__forceinline float FloorValue(float a) { return (float)floor(a); }
+__forceinline float CeilValue(float a) { return (float)ceil(a); }
 __forceinline float AbsValue(float a) { return (float)fabs(a); }
 __forceinline double RoundMultiple(float a,const float& b) { float quotient=a/b; return ((int)quotient+(quotient-(int)quotient<0.5?0:1))*b; }
-struct EvalValue {
- int m_iValueId; EvalTile* pTile; float fValue; char* pString; EvalAction* actions;
- __forceinline char* String() { return pString; }
- void Tile_Value_SetFloat(bool);
-};
+}  // namespace fnv_00a09410
 // @fnv 0x00a09410
 // src: COMMUNITY 0x00a09410
 // pdb: Tile::Value::SetFloat | Tile.obj | retail, upstream name already matches, high
 // pdb params: afValue, abClearActions
 // pdb locals: bforceUpdate
-void EvalValue::Tile_Value_SetFloat(bool update) {
- if((pTile->flags&0x10000) && m_iValueId!=4004) return;
- if(!pTile || pTile->Flag(0x4000)) return;
-
+void Tile::Value::Evaluate(bool update)
+{
+ using namespace fnv_00a09410;
+ if(!pTile || (pTile->uiFlags & 0x4000)) return;
+ if((pTile->uiFlags & 0x10000) && m_iValueId!=4004) return;
  char* newNumberText_;
  char* oldNumberTextTmp;
  char* newText;
- char* oldText4;
  int remaining;
  int digits2;
  int numberTmp;
  unsigned lengthVal3;
  float saved9;
- EvalReference* resolvedA;
+ Value* resolvedA;
  int lookup4;
- EvalReference* reference5;
+ Value* reference5;
  float operandTmp;
  const char* text3;
  int operationX;
- EvalAction* action43;
+ NativeTileAction* action43;
  bool changedVal3;
  float oldValue9;
  ValueContext context4_2;
  action43=actions;
  oldValue9=fValue;
- EvalStack stackVal;
+ std::vector<float> stackVal;
  changedVal3=false;
  while(action43) {
   operandTmp=action43->GetFloat();
@@ -1379,30 +1185,32 @@ void EvalValue::Tile_Value_SetFloat(bool update) {
   if(action43->GetReference()) {
    reference5=action43->GetReference();
    lookup4=0;
-   text3=reference5->text;
-   if(reference5->trait>=10000) DAT_011f3308.FUN_00a1e380(reference5->trait,&lookup4);
+   text3=reference5->pString;
+   if(reference5->m_iValueId>=10000) lookup4=MenuTraitIndex(reference5->m_iValueId);
    if(lookup4==-1) {
-    resolvedA=reference5->tile->GetIndexedTraitValue(reference5->trait,fnv_FloatToInt(fValue));
-    if(resolvedA) { operandTmp=resolvedA->value; text3=resolvedA->text; }
+    resolvedA=reference5->pTile->GetIndexedTraitValue(reference5->m_iValueId,fnv_FloatToInt(fValue));
+    if(resolvedA) { operandTmp=resolvedA->fValue; text3=resolvedA->pString; }
    }
   }
   operationX=action43->operation;
-  if(operationX==2024) { stackVal.AppendFloat(&fValue); fValue=0; }
+  if(operationX==2024) { stackVal.push_back(fValue); fValue=0; }
   else if(operationX==2025) {
-   saved9=stackVal.data[stackVal.size-1];
+   if(stackVal.empty()) return;
+   saved9=stackVal.back();
    operationX=fnv_FloatToInt(action43->GetFloat());
    operandTmp=fValue;
    fValue=saved9;
-   stackVal.RemoveLast(1);
+   stackVal.pop_back();
   }
   switch(operationX) {
    case 2000:
     if(text3) {
      lengthVal3=strlen(text3);
-     changedVal3=!pString || FUN_00ec6da0(String(),text3);
-     if(pString) { oldText4=pString; g_memoryManager.Deallocate(oldText4); pString=0; }
-     newText=(char*)g_memoryManager.Allocate(lengthVal3+1); pString=newText;
-     strcpy_s(String(),lengthVal3+1,text3);
+     changedVal3=!pString || strcmp(pString,text3);
+     newText=(char*)g_memoryManager.Allocate(lengthVal3+1);
+     strcpy_s(newText,lengthVal3+1,text3);
+     if(pString) g_memoryManager.Deallocate(pString);
+     pString=newText;
     } else fValue=operandTmp;
     break;
    case 2001: fValue+=operandTmp; break;
@@ -1411,13 +1219,17 @@ void EvalValue::Tile_Value_SetFloat(bool update) {
    case 2004: if(operandTmp!=0.0) fValue/=operandTmp; break;
    case 2005: fValue=Minimum(fValue,operandTmp); break;
    case 2006: fValue=Maximum(fValue,operandTmp); break;
-   case 2007: if(operandTmp!=0.0) {
-    fValue=fnv_FloatToInt(fValue)%fnv_FloatToInt(operandTmp);
+   case 2007: {
+    // A nonzero float can round to zero. Check the actual integer divisor,
+    // and avoid the signed division trap for INT_MIN % -1.
+    const int divisor=fnv_FloatToInt(operandTmp);
+    if(divisor!=0)
+     fValue=divisor==-1 ? 0.0f : static_cast<float>(fnv_FloatToInt(fValue)%divisor);
    } break;
    case 2008: fValue=(double)FloorValue(fValue+operandTmp); break;
    case 2009: fValue=(double)CeilValue(fValue+operandTmp); break;
    case 2010: fValue=(double)AbsValue(fValue+operandTmp); break;
-   case 2011: fValue=RoundMultiple(fValue,operandTmp); break;
+   case 2011: if(operandTmp!=0.0f) fValue=RoundMultiple(fValue,operandTmp); break;
    case 2012: fValue=fValue>operandTmp?1:0; break;
    case 2013: fValue=fValue>=operandTmp?1:0; break;
    case 2014: fValue=fValue==operandTmp?1:0; break;
@@ -1447,23 +1259,21 @@ void EvalValue::Tile_Value_SetFloat(bool update) {
   digits2=numberTmp==0;
   for(remaining=numberTmp;remaining;remaining/=10) ++digits2;
   if(numberTmp<0) ++digits2;
-  if(!pString || (pString && strlen(String())!=digits2)) {
+  if(!pString || (pString && strlen(pString)!=digits2)) {
    oldNumberTextTmp=pString; g_memoryManager.Deallocate(oldNumberTextTmp);
    newNumberText_=(char*)g_memoryManager.Allocate(digits2+1); pString=newNumberText_;
   }
-  sprintf_s(pString,digits2+1,DAT_01020764,numberTmp);
+  sprintf_s(pString,digits2+1,"%d",numberTmp);
   changedVal3=true;
  }
  if(changedVal3 || update) {
   NotifyHandlersByKey(this);
-  if(pTile && !pTile->Flag(0x2000)) {
-   if(!pTile->ChangeValue(m_iValueId,fValue,pString)) pTile->Tile_FinalPostParse(m_iValueId,fValue,pString);
+  if(pTile && !(pTile->uiFlags & 0x2000)) {
+   if(!pTile->SetTraitValue(m_iValueId,fValue,pString)) pTile->FinalPostParse(m_iValueId,fValue,pString);
   }
  }
 }
-}  // namespace fnv_00a09410
 
-struct Input02D40 { unsigned int m00; char* m04; };
 typedef unsigned short U16_02D40;
 extern char str_01094a64[], str_01094a4c[], str_01021184[];
 extern "C" char* __cdecl FUN_00ec7750(const char*, const char*);
@@ -1476,8 +1286,6 @@ extern "C" unsigned int __cdecl FUN_00ec6130(const char*);
 extern void* __cdecl FormHeap_Allocate(unsigned);
 extern void __cdecl FormHeapFreeAndLog_00401030(void*);
 extern void* __cdecl FUN_00401460(void*, const void*, unsigned);
-__forceinline void* __cdecl operator new[](unsigned size) { return ((TilePool_ac80*)&DAT_011f6238)->Game_DoHeapAlloc(size); }
-__forceinline void __cdecl operator delete[](void* data) { DAT_011f6238.MemoryManager_Deallocate(data); }
 __forceinline int RenderCopyData(char* dest, unsigned capacity, const char* source) { return FUN_00ec65a6(dest, capacity, source); }
 __forceinline void CopyPrefix(char* dest, const char* source, const char* begin) {
     unsigned length = begin - source;
@@ -1537,25 +1345,17 @@ inline StrMem& StrMem::FUN_00404820(const char* apString) {
     return *this;
 }
 extern int __cdecl BSStringT_char_SPrintF(StrMem*, const char*, ...);
-struct Record02D40 {
-    unsigned int m00;
-    char* m04;
-    void FUN_00a0be70();
-    inline ~Record02D40() { FUN_00a0be70(); }
-    inline void operator delete(void* p) { DAT_011f6238.MemoryManager_Deallocate(p); }
-};
-extern Record02D40* __cdecl Menu_GetXML(const char*, int);
 // @fnv 0x00a02d40
 // src: XBOX_PDB 0x00a02d40
 // pdb: Tile::InsertIncludedFiles | Tile.obj | retail, string-set bridge, high
 // pdb params: apFile
 // pdb locals: pstartIndex, pincludeIndex, strfinalVersion, bdone, strtempSize, strtemp, ptmpXML, strincludeFilename, iincludeTagLength, ptokenContext, pincludeIndex2
-bool __cdecl Tile_InsertIncludedFiles(Input02D40* apFile) {
-    char* source3 = apFile->m04;
+bool __cdecl Tile_InsertIncludedFiles(MenuValueDescriptor* apFile) {
+    char* source3 = apFile->data;
     char* begin_2 = FUN_00ec7750(source3, str_01094a64);
     if (begin_2) {
         StrMem i;
-        unsigned int h = apFile->m00 + 1;
+        unsigned int h = apFile->length + 1;
         char* p9 = new char[h];
         FUN_00ec61c0(p9, 0, h);
         CopyPrefix(p9, source3, begin_2);
@@ -1568,8 +1368,12 @@ bool __cdecl Tile_InsertIncludedFiles(Input02D40* apFile) {
             char* context_2;
             FUN_00ecc5f8(begin_2, str_01021184, &context_2);
             BSStringT_char_SPrintF(&tokenA, str_01094a4c, FUN_00ecc5f8(0, str_01021184, &context_2));
-            Record02D40* record = Menu_GetXML(tokenA.String(), 0);
-            i.FUN_00404820(record->m04);
+            MenuValueDescriptor* record = Menu_GetXML(tokenA.String(), false);
+            if (!record) {
+                delete[] p9;
+                return false;
+            }
+            i.FUN_00404820(record->data);
             delete record;
             char* next9 = FUN_00ec7750(begin_2 + skip, str_01094a64);
             FUN_00ec61c0(p9, 0, h);
@@ -1583,10 +1387,10 @@ bool __cdecl Tile_InsertIncludedFiles(Input02D40* apFile) {
             i.FUN_00404820(p9);
 
         }
-        delete[] apFile->m04;
-        apFile->m04 = new char[i.Length() + 1];
-        RenderCopyData(apFile->m04, i.Length() + 1, i.String());
-        apFile->m00 = i.Length();
+        delete[] apFile->data;
+        apFile->data = new char[i.Length() + 1];
+        RenderCopyData(apFile->data, i.Length() + 1, i.String());
+        apFile->length = i.Length();
         delete[] p9;
         Tile_InsertIncludedFiles(apFile);
         return true;

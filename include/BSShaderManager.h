@@ -3,6 +3,7 @@
 class BSFogProperty;
 class BSRenderedTexture;
 class NiAVObject;
+class NiShader;
 class NiTexture;
 struct NiPointer_NiTexture;
 template <class T> class NiPointer;
@@ -843,6 +844,7 @@ public:
     static void __cdecl SetFOV(float);
     static char* GetRenderModeName();
     static void SetRenderMode(unsigned int);
+    static NiShader* GetShader(unsigned int index);
     static void UpdateObjectTypeRecurse(NiAVObject*, bool, bool);
     static void SetObjectTypeRecursively(NiAVObject*, eObjectType, bool, bool);
     static void SetFogPropertyForIndex(int, BSFogProperty*);

@@ -7,13 +7,8 @@
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/MemoryManager.h"
+#include "../../../../include/MemoryManagerGlobals.h"
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 
 // @fnv 0x00a72510
 // src: COMMUNITY 0x00a72510
@@ -27,11 +22,6 @@ void* __stdcall NiAdditionalGeometryData_NiAGDDataBlock_AllocateBuffer(unsigned 
 }
 
 namespace fnv_00a727c0 {
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int size);
-};
-extern P03MM g_memoryManager;
 extern int DAT_0109cf58;
 struct NiAGDDataBlock
 {
@@ -491,11 +481,6 @@ struct LBMemoryManager
 };
 
 extern LBMemoryManager g_kLBMemoryManager;
-
-inline void* __cdecl operator new[](unsigned int auiSize)
-{
-    return g_kLBMemoryManager.Allocate(auiSize);
-}
 
 struct LBKey
 {

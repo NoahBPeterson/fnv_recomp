@@ -7,6 +7,7 @@ struct IDirect3DDevice9;
 class NiD3DGeometryGroupManager;
 class NiDX9RenderState;
 class NiDX9LightManager;
+class NiDX9VertexBufferManager;
 class NiVector4;
 class NiTexture;
 class NiGeometryData;
@@ -30,6 +31,9 @@ template <class T> class NiRect;
 class NiDX9Renderer : public NiRenderer
 {
 public:
+    NiDX9VertexBufferManager* GetVertexBufferManager() const;
+    unsigned int GetMaxStreams() const;
+    bool UsesSoftwareVertexProcessing() const;
 
     // Slots 36-74: NiRenderer interface overrides (NiRenderer.h).
     virtual bool SetDefaultProgramCache(NiFragmentMaterial* pkMaterial, bool bAutoWriteToDisk, bool bWriteDebugFile,

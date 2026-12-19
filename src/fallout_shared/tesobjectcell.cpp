@@ -2,6 +2,7 @@
 #define FNV64_HKVECTOR4_OWN_ASSIGN
 // fallout_shared/tesobjectcell.cpp: TESObjectCELL, Owner, Cell, hkpEntityListener and more (325 functions)
 #include "../../include/BSRenderedTexture.h"
+#include "../../include/BSFadeMultipliers.h"
 #include "../../include/NiFrustum.h"
 #include "../../include/BGSTerrainManager.h"
 #include "../../include/NavMeshTriangle.h"
@@ -3110,8 +3111,6 @@ void FUN_00546a20Class::ClearField()
 {
     ((int*)this)[0x28] = 0;
 }
-
-extern unsigned char DAT_011ad7b4;
 
 // @fnv 0x0054f4b0
 // src: COMMUNITY 0x0054f4b0
@@ -14491,8 +14490,6 @@ RenderObject* __cdecl FUN_00450b80(int);
 void __cdecl SetByteAtOffset1B(bool);
 void __cdecl BSTreeManager_Update(RenderObject*, bool);
 
-unsigned char __cdecl BSFadeNode_GetFadeEnabled();
-void __cdecl BSFadeNode_SetFadeEnabled(unsigned char);
 RenderObject* __cdecl Main_WorldRootCamera();
 struct CellRenderer
 {
@@ -19347,7 +19344,9 @@ void C0054e830::TESObjectCELL_TakeLocalMapPicture(void* apCamera, NP* aspRendere
             BSRenderedTexture_BeginTexture((void*)group, 7);
         }
         pip = ((ImageSpaceManager*)BSShaderManager_GetImageSpaceManager())->GetEffect_004ebbc0(0xe);
-        ((ImageSpaceManager*)BSShaderManager_GetImageSpaceManager())->RenderWithTextures(pip, BSShaderManager_GetRenderer(), (void*)p4, (void*)group, 0, 0);
+        BSShaderManager_GetImageSpaceManager()->RenderWithTextures(
+            pip, reinterpret_cast<GraphicsRenderer*>(BSShaderManager_GetRenderer()),
+            static_cast<BSRenderedTexture*>((void*)p4), static_cast<BSRenderedTexture*>((void*)group), nullptr, false);
         if (b2)
         {
             FUN_00b6b790();
@@ -19508,8 +19507,6 @@ extern const double DAT_01012060;
 
 SceneObject* __cdecl FUN_00450b80(int aiUnk);
 CullObject* __cdecl TESWaterSystem_GetWaterRoot();
-bool __cdecl BSFadeNode_GetFadeEnabled();
-void __cdecl BSFadeNode_SetFadeEnabled(bool abValue);
 
 struct Cell
 {
@@ -19601,7 +19598,7 @@ void Cell::TESObjectCELL_TakeInteriorLocalMapPicture(int aiSectionX, int aiSecti
         bPlayerCulled = pPlayerObjectBase->GetAppCulled_00456610();
         pPlayerObjectBase->FUN_00450f90(true);
     }
-    bool bOldState = BSFadeNode_GetFadeEnabled();
+    unsigned char bOldState = BSFadeNode_GetFadeEnabled();
     BSFadeNode_SetFadeEnabled(false);
     ScenePtr spResultValue(0);
     TESObjectCELL_TakeLocalMapPicture(spCameraTmp, spResultValue);

@@ -18,7 +18,6 @@ int SleepWaitMenu::GetClass_007bfbc0()
     return 0x3f4;
 }
 
-extern "C" void* __cdecl _Deallocate(void*);
 
 // Returns this, and if bit 0 of flags is set, deallocates this before returning it.
 // @fnv 0x007bfbd0
@@ -27,7 +26,7 @@ void* SleepWaitMenu::FUN_007bfbd0(unsigned int flags)
 {
     this->SleepWaitMenu::~SleepWaitMenu();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

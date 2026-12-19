@@ -1,9 +1,12 @@
 // bsshader/geometrydecalshader.cpp: GeometryDecalShader, DecalCls, Fx_Self (10 functions)
 
+#include "../../include/BSShaderFactories.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DGPUProgramCache.h"
 #include "../../include/NiD3DVertexShader.h"
 #include "../../include/NiD3DPass.h"
+#include "../../include/BSShaderStage.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiD3DShaderConstantMap.h"
 
@@ -342,56 +345,6 @@ void FUN_00bcb4d0_shell::GeometryDecalShader_LoadShaders()
     AssignRef(pShaderPasses[3], pShaderPasses[2]);
 }
 
-struct StageReturn
-{
-    int f00;
-    int f04;
-    int f08;
-    int f0c;
-    int f10;
-    int f14;
-    int f18;
-    int f1c;
-    int f20;
-    int f24;
-    int f28;
-    int f2c;
-    int f30;
-    int f34;
-    int f38;
-    int f3c;
-    int f40;
-    int f44;
-    int f48;
-    int f4c;
-    int f50;
-    int f54;
-    int f58;
-    int f5c;
-    int m_iRefCount;
-    void ReturnToPool();
-    void DecRefCount()
-    {
-        --m_iRefCount;
-        if (m_iRefCount == 0)
-            ReturnToPool();
-    }
-};
-
-void __cdecl AssignStageFromPool(StageReturn*& pStage);
-
-struct StagePtr
-{
-    StageReturn* p;
-    StagePtr() : p(0)
-    {}
-    ~StagePtr()
-    {
-        if (p)
-            p->DecRefCount();
-    }
-};
-
 class D3DRenderStateGroup
 {
   public:
@@ -408,7 +361,6 @@ class IndexedD3DPass : public NiD3DPass
     void SetStage(unsigned int index, StageReturn* stage);
 };
 
-void __cdecl ConfigureBeamStage(StageReturn* apStage, int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
 
 struct PtrPass
 {
@@ -465,8 +417,8 @@ struct DecalCls : public BSShader
 void DecalCls::GeometryDecalShader_PresetPasses()
 {
     PtrPass spRenderPass;
-    StagePtr stagePtr;
-    StageReturn*& pStage = stagePtr.p;
+    StagePtr stagePtr(nullptr);
+    StageReturn*& pStage = stagePtr.m_p;
     spRenderPass = m_spPasses[0];
     unsigned int gateVal = spRenderPass->m_uiStageCount;
     if (gateVal < 2)
@@ -557,24 +509,11 @@ void DecalCls::GeometryDecalShader_PresetPasses()
     spRenderPass->m_pkRenderStateGroup->SetNodeValue(0xe, 0, 1);
 }
 
-// Sets a field on the pass object owned by the global renderer from the shader's data,
-// then tail-calls a __thiscall member on that pass object (callee pops 4 bytes, so the
-// caller must be __stdcall for the jmp tail call).
-struct PassOwner
-{
-    int unk00;
-    NiD3DPass* unk04;
-};
-struct GlobalRendererState
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20;
-    PassOwner* unk24;
-};
 struct ShaderParams
 {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
     int unk40, unk44, unk48, unk4c, unk50, unk54, unk58, unk5c, unk60, unk64, unk68, unk6c, unk70, unk74, unk78;
-    int unk7c;
+    void* texture;
 };
 struct ShaderInput
 {
@@ -583,15 +522,15 @@ struct ShaderInput
     int unk08;
     ShaderParams* unk0c;
 };
-extern GlobalRendererState* DAT_0126f74c;
+extern NiD3DPass* DAT_0126f74c;
 
-// Copies the shader parameter into the pass's name storage, then applies render state changes.
+// The slot at pass+0x24 holds the stages, not another array of passes.
 // @fnv 0x00bcbcb0
 void __stdcall ApplyShaderInputToPass(ShaderInput* apInput)
 {
-    NiD3DPass* pPass = DAT_0126f74c->unk24->unk04;
-    *reinterpret_cast<int*>(&pPass->m_szName[4]) = apInput->unk0c->unk7c;
-    pPass->ApplyRenderStateChanges(false);
+    BeamStage* stage = DAT_0126f74c->m_kStages.m_pBase[1].m_pObject;
+    stage->m_pkTexture = apInput->unk0c->texture;
+    stage->ApplyRenderStateChanges(false);
 }
 
 struct NiRenderer;
@@ -660,7 +599,7 @@ inline void SetProgram(NiGPUProgram*& destination, NiGPUProgram* object)
 // src: XBOX_RETAIL_PDB 0x00bcc0a0
 // pdb: GeometryDecalShader::CreateShader | GeometryDecalShader.obj | retail, call graph, high
 // pdb locals: pshader
-GeometryDecalShader* __cdecl GeometryDecalShader_CreateShader()
+NiShader* BSShaderFactories::CreateGeometryDecal()
 {
     SetProgram(DAT_012021e0, NiDX9ShaderDeclaration_Create(DAT_011f9508, 2, 1));
     SetProgram(DAT_012021e4, NiDX9ShaderDeclaration_Create(DAT_011f9508, 4, 1));
@@ -710,7 +649,7 @@ struct Fx_Mgr
     int unk14;
     int unk18;
     int unk1c;
-    int* unk20;
+    NiBound* worldBound;
     int unk24;
     int unk28;
     int unk2c;
@@ -784,7 +723,7 @@ struct Fx_Hook
     virtual void Slot27();
     virtual void Slot28();
     virtual void Slot29();
-    virtual void Call(int a, Fx_Mgr* b, int c, int d, int e, Fx_Param* f, int g, int* h, int* i, int j, int k);
+    virtual void Call(int a, Fx_Mgr* b, int c, int d, int e, Fx_Param* f, int g, int* h, NiBound* bound, int j, int k);
 };
 struct Fx_Sub
 {
@@ -899,7 +838,6 @@ struct Fx_Color
     float r, g, b, a;
 };
 extern Fx_Mgr** DAT_011f91e0;
-extern int DAT_011f4288[];
 extern float DAT_01016248;
 __forceinline float fx_pow10(float x)
 {
@@ -915,12 +853,12 @@ __forceinline float fx_pow10(float x)
         x *= x;
     }
 }
-inline void fx_dispatch44(Fx_Hook* h, Fx_Mgr* m, int l, int e, Fx_Param* a0, int* v, int* p)
+inline void fx_dispatch44(Fx_Hook* h, Fx_Mgr* m, int l, int e, Fx_Param* a0, int* v, NiBound* p)
 {
     if (h && reinterpret_cast<Fx_State*>(DAT_0126f74c)->unk44)
         h->Call(reinterpret_cast<Fx_State*>(DAT_0126f74c)->unk44, m, l, 0, e, a0, 0, v, p, 0, 1);
 }
-inline void fx_dispatch5c(Fx_Hook* h, Fx_Mgr* m, int l, int e, Fx_Param* a0, int* v, int* p)
+inline void fx_dispatch5c(Fx_Hook* h, Fx_Mgr* m, int l, int e, Fx_Param* a0, int* v, NiBound* p)
 {
     if (h && reinterpret_cast<Fx_State*>(DAT_0126f74c)->unk5c)
         h->Call(reinterpret_cast<Fx_State*>(DAT_0126f74c)->unk5c, m, l, 0, e, a0, 0, v, p, 0, 1);
@@ -934,9 +872,7 @@ void Fx_Self::UpdateColorAndPower(Fx_Param* apParam)
 {
     Fx_Mgr* m = *DAT_011f91e0;
     int* v = &m->unk68;
-    int* p = m->unk20;
-    if (!p)
-        p = DAT_011f4288;
+    NiBound* worldBound = m->worldBound ? m->worldBound : &::DAT_011f4288;
     int e = m->unkb8->unk34;
     int l = m->unkbc;
     Fx_Sub* pSub = apParam->unk0c;
@@ -978,6 +914,6 @@ void Fx_Self::UpdateColorAndPower(Fx_Param* apParam)
     volatile float pw = fx_pow10(pSub->unkbc);
     h[0] = 1.0f - pw;
     h[1] = pSub->unk28;
-    fx_dispatch44(unk30, m, l, e, apParam, v, p);
-    fx_dispatch5c(unk34, m, l, e, apParam, v, p);
+    fx_dispatch44(unk30, m, l, e, apParam, v, worldBound);
+    fx_dispatch5c(unk34, m, l, e, apParam, v, worldBound);
 }

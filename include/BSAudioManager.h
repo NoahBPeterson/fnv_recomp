@@ -2,7 +2,8 @@
 
 #include "BSSoundHandle.h"
 #include "NiPoint3.h"
-#include "BSSoundHandle.h"
+#include "../src/bscore/bs_uint_pointer_map.h"
+#include "fnv_audio_message.h"
 
 template <class T> class NiPointer;
 
@@ -10,7 +11,13 @@ class BSAudioManagerThread;
 class BSGameSound;
 class NiAVObject;
 class NiRefObject;
-class SoundMessageRecord;
+
+struct AudioPauseEntry
+{
+    unsigned int mask;
+    unsigned short state;
+    unsigned short reserved;
+};
 
 enum SOUND_MSG
 {
@@ -27,12 +34,12 @@ public:
     int iMessageListIndex;
     int iMessageProcessingListIndex;
     unsigned char Messages[24];
-    unsigned char FreeMessages[16];
-    unsigned char FreeQueueMessages[16];
-    unsigned char GarbageMessages[16];
+    AudioMessageStack FreeMessages;
+    AudioMessageStack FreeQueueMessages;
+    AudioMessageStack GarbageMessages;
     unsigned char SoundList[16];
-    unsigned char SoundStateMap[16];
-    unsigned char StateUpdateMap[16];
+    BSUIntPointerMap SoundStateMap;
+    BSUIntPointerMap StateUpdateMap;
     unsigned char MovingRefrList[16];
     unsigned char CachedSoundList[12];
     unsigned int iCurrentCachSize;
@@ -66,7 +73,7 @@ public:
     bool bDialogueFade;
     bool bListenerUnderwater;
     unsigned char _pad176[2];
-    void* pPauseEntries;
+    AudioPauseEntry* pPauseEntries;
     unsigned int iPauseListSize;
     unsigned int iNextID;
     bool bIgnoreGlobalTimeMultiplier;
@@ -99,7 +106,7 @@ public:
     void BSAudio_KillAllOfType(void*, void*);
     void BSAudioManager_StopMovingSounds(int, float, int);
     void BSAudioManager_FadeInPlay(int, int);
-    void AudioMessageStack_Pop();
+    SoundMessageRecord* AudioMessageStack_Pop();
     SoundMessageRecord* GetFreeQueueMessage();
     bool __thiscall ProcessMessage_00adf080(SoundMessageRecord*);
     void __thiscall BSAudioManager_ComposeMessage(int, unsigned int, int, unsigned int, NiPointer<NiAVObject>, NiPoint3);
@@ -107,7 +114,7 @@ public:
     void __thiscall BSAudioManager_Precache_00add960(BSGameSound*);
     void __thiscall BSAudioManager_SetVoiceState(unsigned int, BSGameSound*);
     bool __thiscall HasMatchingEntry(unsigned int);
-    bool __thiscall AddSlot(void*, bool);
+    bool __thiscall AddSlot(unsigned int, bool);
     bool __thiscall ClearPausedType(int, unsigned char);
     void __thiscall BSAudioManager_SetAttenuationCurve(unsigned int, unsigned short, unsigned short, unsigned short, unsigned short, unsigned short);
     void __thiscall AddToCache(BSGameSound*);
@@ -169,10 +176,8 @@ public:
     void BSAudioManager_FadeIn(int, int, int);
     bool ContainsKey(unsigned int);
     int BSAudioManager_GetDuration(unsigned int);
-    float BSAudioManager_GetVolume(unsigned long);
     float BSAudioManager_GetVolume(unsigned int);
     bool BSAudioManager_IsPlaying(unsigned int);
-    int BSAudioManager_GetSoundType(unsigned long);
     int BSAudioManager_GetSoundType(unsigned int);
     void BSAudioManager_MuteAllOfType(int, int, int);
     void BSAudioManager_UnMuteAllOfType(int, int);
@@ -192,7 +197,6 @@ public:
     int BSAudioManager_DebugPrintSounds(unsigned int);
     int _BSAudioManager_AudioCacheSize();
     void BSAudioManager_SetCacheEnabled(bool);
-    void BSAudioManager_SetCacheEnabled(int);
     bool BSAudioManager_IsEnableAudioCache();
     void NiTPointerListBase_NiTPointerAllocator_unsigned_int_ShadowSceneLight_Remove(void*);
     void NiTPointerListBase_NiTPointerAllocator_unsigned_int_ShadowSceneLight_Remove(int);

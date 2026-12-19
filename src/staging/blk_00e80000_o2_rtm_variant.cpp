@@ -5193,8 +5193,8 @@ void NiDX9VertexBufferManager::ReleaseStorage_00e8ceb0() {
 
 extern "C" void __cdecl ShutdownE6EC20();
 extern "C" void __cdecl DestroyBucketTable();
-extern "C" void __cdecl NiD3DRenderStateGroup_ShutdownPools();
-extern "C" void __cdecl NiD3DShader_ShutdownPools();
+#include "../../include/BSRenderStateGroup.h"
+void __cdecl NiD3DShader_ShutdownPools();
 extern "C" void __cdecl ResetGlobalString();
 void __cdecl NiD3DTextureStageGroup_ShutdownPools();
 void __cdecl NiD3DShaderFactory__SDMShutdown();

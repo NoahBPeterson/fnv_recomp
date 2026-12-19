@@ -1,5 +1,6 @@
 #include "../../include/NiTListItem.h"
-// bsshader/bsshaderlightingproperty.cpp: BSShaderLightingProperty, NewObj, LList, FalloffProperty and more (45 functions)
+#include "../../include/NiViewerStrings.h"
+// bsshader/bsshaderlightingproperty.cpp: BSShaderLightingProperty, NewObj, LList, BSShaderNoLightingProperty and more
 
 #include <windows.h>
 
@@ -20,15 +21,18 @@
 #include "../../include/NiColorA.h"
 #include "../../include/ShadowSceneLight.h"
 #include "../../include/NiProperty.h"
+#include <cstring>
 #include <new>
 #include "bsshaderlightingproperty_types_BSShaderLightingProperty.h"
 #include "bsshaderlightingproperty_globals.h"
+#include "lighting30shader_packet.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/NiRTTI.h"
 
-enum LightingAllocationTag { LightingAllocation };
-inline void* operator new(size_t size, LightingAllocationTag) { return NiMemObjectAllocation_bsshaderlightingproperty_types_BSShaderLightingProperty::operator new(size); }
-inline void operator delete(void* memory, LightingAllocationTag) { NiMemObjectAllocation_bsshaderlightingproperty_types_BSShaderLightingProperty::operator delete(memory); }
+#if defined(_M_IX86)
+static_assert(sizeof(BSShaderNoLightingProperty) == 0x80, "Unlit property allocation at 0x00b6fea6");
+static_assert(sizeof(BSShaderLightingProperty) == 0x7c, "Lighting property deletion at 0x00b7178c");
+#endif
 
 inline NiColor::NiColor() {}
 inline NiColor::NiColor(float red, float green, float blue) : r(red), g(green), b(blue) {}
@@ -43,16 +47,8 @@ inline NiColor& NiColor::operator*=(float scalar)
     r *= scalar; g *= scalar; b *= scalar;
     return *this;
 }
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha) : r(red), g(green), b(blue), a(alpha) {}
 inline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz) {}
 inline NiPoint3 NiPoint3::operator*(float scalar) const { return NiPoint3(x * scalar, y * scalar, z * scalar); }
-
-// The shade property uses the LOD virtual at +0x10c; the shared declaration is nonvirtual.
-__forceinline float GetSpecularLODFadeVirtual(BSShaderPPLightingProperty* property)
-{
-    typedef float (__thiscall *GetFade)(BSShaderPPLightingProperty*);
-    return (*reinterpret_cast<GetFade**>(property))[0x10c / sizeof(void*)](property);
-}
 
 // @fnv 0x00b70490
 ShadowSceneLight* BSShaderLightingProperty::GetFirstAttachedLight(void*& iter)
@@ -146,7 +142,7 @@ ShadowSceneLight* BSShaderLightingProperty::GetFirstActiveLight(void*& aitIter)
 // pdb locals: pprop
 NiObject* BSShaderNoLightingProperty::MakeClone(CloningProcess& process)
 {
-    BSShaderNoLightingProperty* clone = ::new (LightingAllocation) BSShaderNoLightingProperty;
+    BSShaderNoLightingProperty* clone = new BSShaderNoLightingProperty;
     CopyMembers(clone, process);
     return clone;
 }
@@ -158,19 +154,11 @@ extern unsigned int _data_011c16bc;
 // pdb locals: pkObject
 NiObject* BSShaderNoLightingProperty::CreateObject()
 {
-    return ::new (LightingAllocation) BSShaderNoLightingProperty;
+    return new BSShaderNoLightingProperty;
 }
 
 void __fastcall FUN_00b6fd30(void* pThis);
 
-struct NiMemObject_DeleteHelper : NiMemObject
-{
-    static void __cdecl operator delete(void* p, size_t s);
-};
-
-extern "C" void __cdecl _Dummy_00b6fef0(void*, unsigned int);
-
-// Calls FUN_00b6fd30 on pThis, then if flags has bit 1 set calls _Dummy_00b6fef0 with pThis and 0x80, and returns pThis.
 // @fnv 0x00b6fef0
 // src: XBOX_RETAIL_PDB 0x00b6fef0
 // pdb: BSShaderNoLightingProperty::`scalar deleting destructor' | BSShaderNoLightingProperty.obj | retail, object-file gap fill, high
@@ -178,7 +166,7 @@ void* __fastcall BSShaderNoLightingProperty_ScalarDtor(void* pThis, int, unsigne
 {
     FUN_00b6fd30(pThis);
     if (flags & 1)
-        _Dummy_00b6fef0(pThis, 0x80);
+        NiMemObject::operator delete(pThis, sizeof(BSShaderNoLightingProperty));
     return pThis;
 }
 
@@ -543,7 +531,7 @@ void UpdateWaterTint(unsigned int uiIndex, WaterStub* apWater, float fScale)
             NiPoint3 kWorldPosition;
     memcpy(&kWorldPosition, &pData->kWorldPosition, sizeof(kWorldPosition));
             kWorldPosition.ComputeMagnitude();
-            float f = pShader ? GetSpecularLODFadeVirtual(pShader) : 1.0f;
+            float f = pShader ? pShader->GetSpecularLODFade() : 1.0f;
             SetWaterTintRecord(uiIndex + 0x13,
                                WaterTintRecord_bsshaderlightingproperty(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z, f));
         }
@@ -596,7 +584,7 @@ void UpdateWaterTint(unsigned int uiIndex, WaterStub* apWater, float fScale)
     float fAlpha = apWater->fD4;
     unsigned short usId = (unsigned short)DAT_011f91e4;
     if (usId >= 0x154 && usId <= 0x177 && pShader)
-        kColor *= GetSpecularLODFadeVirtual(pShader);
+        kColor *= pShader->GetSpecularLODFade();
     DAT_011fa0d0[uiIndex] = NiColorA(kColor.r, kColor.g, kColor.b, fAlpha);
     if (bF4)
     {
@@ -818,19 +806,12 @@ struct FUN_00b70790_node
     int pad;
     ShadowSceneLight* item;
 };
-struct FUN_00b70790_owner
-{
-    char p0[0x60];
-    FUN_00b70790_node* head;
-};
 // @fnv 0x00b70790
-// src: XBOX_PDB 0x00b70790
-// pdb: BSShaderLightingProperty::GetNumberofActiveLights | BSShaderLightingProperty.obj | debug, upstream name already matches, high
-// pdb locals: uslength, kiterator, psslight
-unsigned int __fastcall BSShaderLightingProperty_GetNumberofActiveLights(FUN_00b70790_owner* self)
+unsigned short BSShaderLightingProperty::GetNumberOfActiveLights()
 {
-    unsigned int n = 0;
-    FUN_00b70790_node* it = self->head;
+    unsigned short n = 0;
+    FUN_00b70790_node* it;
+    std::memcpy(&it, lLightList, sizeof(it));
     while (it)
     {
         FUN_00b70790_node* cur = it;
@@ -879,17 +860,16 @@ void __cdecl BSShaderLightingProperty_SetLight(unsigned int auiLightIndex, FUN_0
     }
 }
 
-extern const char g_011f9648_arg1[];
+const NiRTTI BSShaderLightingProperty::ms_RTTI("BSShaderLightingProperty", &BSShaderProperty::ms_RTTI);
+
 // @fnv 0x00b71440
-// src: XBOX_PDB 0x00b71440
-const char* __fastcall BSShaderLightingProperty_GetRTTI(void* self)
+const NiRTTI* BSShaderLightingProperty::GetRTTI() const
 {
-    return g_011f9648_arg1;
+    return &ms_RTTI;
 }
 
 extern int DAT_010ae7b0;
 void __fastcall FUN_00baa0e0(void*);
-void __cdecl __Dummy_00b6fef0(void* p, unsigned int size);
 // @fnv 0x00b71760
 // pdb: BSShaderLightingProperty::`scalar deleting destructor' | BSShaderLightingProperty.obj | retail, object-file run extension, low
 BSShaderLightingProperty* __fastcall DestroyShaderLightingProperty(BSShaderLightingProperty* self, int edx,
@@ -901,7 +881,7 @@ BSShaderLightingProperty* __fastcall DestroyShaderLightingProperty(BSShaderLight
     list->ClearLights();
     FUN_00baa0e0(self);
     if (flags & 1)
-        __Dummy_00b6fef0(self, 0x7c);
+        NiMemObject::operator delete(self, sizeof(*self));
     return self;
 }
 
@@ -1004,47 +984,23 @@ NewObj* __fastcall GeometryDecalShaderProperty_CreateClone(SelfStub* self, int u
     return o;
 }
 
-struct FUN_00bb95b0_entry
-{
-    int a, b, c, d, e, f, g, h;
-};
-extern FUN_00bb95b0_entry DAT_01201c80[];
-// Stores the four arguments into the first four fields of the DAT_01201c80 entry at index i.
+// The register before these pairs is reserved for the light counts and material data.
 // @fnv 0x00bb95b0
 // src: COMMUNITY 0x00bb95b0
-void __cdecl Lighting30Shader_SetLightColor(int aiIndex, int aiValue0, int aiValue1, int aiValue2, int aiValue3)
+void __cdecl Lighting30Shader_SetLightColor(unsigned int index, NiColorA color)
 {
-    FUN_00bb95b0_entry* p = &DAT_01201c80[aiIndex];
-    p->a = aiValue0;
-    p->b = aiValue1;
-    p->c = aiValue2;
-    p->d = aiValue3;
+    Lighting30::LightColor(index) = {color.r, color.g, color.b, color.a};
 }
 
-namespace fnv_00bb95e0 {
-struct FUN_00bb95e0_entry
-{
-    int a, b, c, d, e, f, g, h;
-};
-extern FUN_00bb95e0_entry DAT_01201c80[];
-
-// Stores the eight arguments into the fields of the DAT_01201c80 entry at index i, writing e,f,g,h then a,b,c,d.
 // @fnv 0x00bb95e0
 // src: COMMUNITY 0x00bb95e0
 // pdb: Lighting30Shader::SetLight | Lighting30Shader.obj | retail, upstream name already matches, high
 // pdb params: aiOffset, akData, akColor
-void Lighting30Shader_SetLight(int aiIndex, int aiE, int aiF, int aiG, int aiH, int aiA, int aiB, int aiC, int aiD)
+void __cdecl Lighting30Shader_SetLight(unsigned int index, NiColorA data, NiColorA color)
 {
-    DAT_01201c80[aiIndex].e = aiE;
-    DAT_01201c80[aiIndex].f = aiF;
-    DAT_01201c80[aiIndex].g = aiG;
-    DAT_01201c80[aiIndex].h = aiH;
-    DAT_01201c80[aiIndex].a = aiA;
-    DAT_01201c80[aiIndex].b = aiB;
-    DAT_01201c80[aiIndex].c = aiC;
-    DAT_01201c80[aiIndex].d = aiD;
+    Lighting30::LightPosition(index) = {data.r, data.g, data.b, data.a};
+    Lighting30Shader_SetLightColor(index, color);
 }
-}  // namespace fnv_00bb95e0
 
 
 
@@ -1090,19 +1046,6 @@ struct LColor
 {
     float r, g, b;
 };
-struct LColorA
-{
-    float r, g, b, a;
-    LColorA()
-    {}
-    LColorA(float fr, float fg, float fb, float fa)
-    {
-        r = fr;
-        g = fg;
-        b = fb;
-        a = fa;
-    }
-};
 struct LMat
 {
     char pad0[0x8c];
@@ -1122,9 +1065,6 @@ struct LProp
     LMat* pMatrix;
 };
 float BSMIN(float, float);
-void Lighting30Shader_SetLightColor(unsigned int, LColorA);
-void Lighting30Shader_SetLight(unsigned int, LColorA, LColorA);
-extern LColorA DAT_011a9bd0;
 extern bool _DAT_011F941E;
 
 // @fnv 0x00b71130
@@ -1143,8 +1083,8 @@ void SetLightColor(unsigned int uiLightIndex, LProp* pLightProp, float fIntensit
     LMat* pMatrix = pLightProp->pMatrix;
     LColor kAmb = pMatrix->kAmbient;
     LColor kOther = pMatrix->kOther;
-    LColorA kA(kAmb.r, kAmb.g, kAmb.b, kOther.r);
-    LColorA kB;
+    NiColorA kA(kAmb.r, kAmb.g, kAmb.b, kOther.r);
+    NiColorA kB;
     if (fIntensity < 1.0f)
     {
         kB = DAT_011a9bd0;
@@ -1510,114 +1450,30 @@ void B6FC20Object::BSShaderNoLightingProperty_SaveBinary(B6FC20Stream& kStream)
     B6FC20SaveBinary(kStream, m_kFogTint);
 }
 
-struct ViewerStringsArray
-{
-    void* vtbl;
-    char** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    void SetSize(unsigned int uiMaxSize);
-    void SetAt(unsigned int uiIndex, char* const& element);
-    unsigned int SetAtGrow(unsigned int uiIndex, char* const& element)
-    {
-        if (uiIndex >= m_usMaxSize)
-            SetSize(uiIndex + m_usGrowBy);
-        SetAt(uiIndex, element);
-        return uiIndex;
-    }
-    unsigned int Add(char* const& element)
-    {
-        return SetAtGrow(m_usSize, element);
-    }
-};
+const char* __cdecl BSUtilities_GetTextureName(void* texture);
 
-struct ViewerRTTI
-{
-    const char* m_pcName;
-    void* m_pBaseRTTI;
-};
-extern ViewerRTTI BSShaderNoLightingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fa05c (old: g_011fa05c/g_kFalloffRTTI)
+const NiRTTI BSShaderNoLightingProperty::ms_RTTI("BSShaderNoLightingProperty", &BSShaderProperty::ms_RTTI);
 
-struct ViewerTexture;
-ViewerTexture* ViewerTextureCast(void* apTexture);
-char* CreateDebugString(const char* pcText);
-char* CreateDebugString(const char* pcPrefix, ViewerTexture* pcValue);
-char* CreateDebugString(const char* pcPrefix, void* pvValue);
-char* CreateDebugString(const char* pcPrefix, float fValue);
-
-struct TexPtr
+// @fnv 0x00b6fd00
+const NiRTTI* BSShaderNoLightingProperty::GetRTTI() const
 {
-    void* m_pObject;
-    operator void*() const
-    {
-        return m_pObject;
-    }
-};
-struct ViewerBaseProperty
-{
-    void* vtbl;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    unsigned int m_uiValue1;
-    void GetViewerStrings(ViewerStringsArray* apStrings);
-};
+    return &ms_RTTI;
+}
 
-struct FalloffProperty : ViewerBaseProperty
-{
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    TexPtr m_pkTexture;
-    int unk64;
-    int unk68;
-    int unk6C;
-    float m_fFalloffStartAngle;
-    float m_fFalloffStopAngle;
-    float m_fFalloffStartOpacity;
-    float m_fFalloffStopOpacity;
-    void BSShaderNoLightingProperty_GetViewerStrings(ViewerStringsArray* apStrings);
-};
-
-// Appends the falloff RTTI name, base texture and, when flag 0x40 is set, the falloff angle and opacity values to pkStrings.
 // @fnv 0x00b6ff20
-// src: XBOX_PDB 0x00b6ff20
-// pdb: BSShaderNoLightingProperty::GetViewerStrings | BSShaderNoLightingProperty.obj | retail, string-set bridge, high
-// pdb params: apStrings
-// pdb locals: pname
-void FalloffProperty::BSShaderNoLightingProperty_GetViewerStrings(ViewerStringsArray* apStrings)
+void BSShaderNoLightingProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ViewerBaseProperty::GetViewerStrings(apStrings);
-    apStrings->Add(CreateDebugString(BSShaderNoLightingProperty_ms_RTTI.m_pcName));
-    ViewerTexture* pkTex = ViewerTextureCast(m_pkTexture);
-    if (pkTex)
-        apStrings->Add(CreateDebugString("base texture", pkTex));
-    else
-        apStrings->Add(CreateDebugString("base texture", m_pkTexture));
-    if ((m_uiValue1 & 0x40) > 0)
-    {
-        apStrings->Add(CreateDebugString("falloff start angle", m_fFalloffStartAngle));
-        apStrings->Add(CreateDebugString("falloff stop angle", m_fFalloffStopAngle));
-        apStrings->Add(CreateDebugString("falloff start opacity", m_fFalloffStartOpacity));
-        apStrings->Add(CreateDebugString("falloff stop opacity", m_fFalloffStopOpacity));
+    BSShaderProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    NiTexture* texture = spBaseMap.m_pObject;
+    const char* name = BSUtilities_GetTextureName(texture);
+    AppendViewerString(*strings, name ? NiGetViewerString_00a7d5e0("base texture", name)
+                                      : NiGetViewerString_00a7d5a0("base texture", texture));
+    if (ulFlags[0] & 0x40) {
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("falloff start angle", FalloffData));
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("falloff stop angle", fFalloffStopAngle));
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("falloff start opacity", fFalloffStartOpacity));
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("falloff stop opacity", fFalloffStopOpacity));
     }
 }
 
@@ -1648,73 +1504,17 @@ __declspec(dllexport) inline void __cdecl ResetColorSlots(int aiStartIndex)
     }
 }
 
-template <class T> class ViewerArray
-{
-  public:
-    void FUN_0096ad30(unsigned int uiMaxSize);                  // SetSize
-    void FUN_0096ae90(unsigned int uiIndex, const T& element);  // SetAt
-
-    unsigned int Add(const T& element)
-    {
-        unsigned int uiIndex = m_usSize;
-        if (uiIndex >= m_usMaxSize)
-            FUN_0096ad30(uiIndex + m_usGrowBy);
-        FUN_0096ae90(uiIndex, element);
-        return uiIndex;
-    }
-
-    void* m_pvVtable;
-    T* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-};
-typedef ViewerArray<char*> ViewerStrings;
-
-extern const char* DAT_011fa560;
-char* NiViewerStrings_NiGetViewerString_Title(const char* pcClassName);
-char* NiGetViewerString_00a7d490(const char* pcPrefix, int usValue);
-char* NiGetViewerString_00a7d510(const char* pcPrefix, unsigned int uiValue);
-
-class LightingPropertyBase
-{
-  public:
-    void WriteToSettingArray(ViewerStrings* apStrings);  // base GetViewerStrings
-};
-
-class LightingProperty : public LightingPropertyBase
-{
-  public:
-    unsigned short BSShaderLightingProperty_GetNumberofActiveLights();
-    int GetNumLights() const
-    {
-        return m_iNumLights;
-    }
-    unsigned int GetReferenceID() const
-    {
-        return m_uiReferenceID;
-    }
-    void BSShaderLightingProperty_GetViewerStrings(ViewerStrings* apStrings);
-
-    char unk00[0x68];
-    int m_iNumLights;  // +0x68
-    int unk6c;
-    unsigned int m_uiReferenceID;  // +0x70
-};
-
-// Appends the base strings plus the class name, light counts and reference ID to the given string array.
 // @fnv 0x00b71450
-// src: XBOX_PDB 0x00b71450
-// pdb: BSShaderLightingProperty::GetViewerStrings | BSShaderLightingProperty.obj | retail, string-set bridge, high
-// pdb params: apStrings
-void LightingProperty::BSShaderLightingProperty_GetViewerStrings(ViewerStrings* apStrings)
+void BSShaderLightingProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    LightingPropertyBase::WriteToSettingArray(apStrings);
-    apStrings->Add(NiViewerStrings_NiGetViewerString_Title(DAT_011fa560));
-    apStrings->Add(NiGetViewerString_00a7d490("number of lights", GetNumLights()));
-    apStrings->Add(NiGetViewerString_00a7d490("active lights", BSShaderLightingProperty_GetNumberofActiveLights()));
-    apStrings->Add(NiGetViewerString_00a7d510("Reference ID", GetReferenceID()));
+    BSShaderProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    // The Win32 list stores head, tail, then its 32-bit count at +0x68.
+    unsigned count;
+    std::memcpy(&count, lLightList + 8, sizeof(count));
+    AppendViewerString(*strings, NiGetViewerString_00a7d490("number of lights", static_cast<unsigned short>(count)));
+    AppendViewerString(*strings, NiGetViewerString_00a7d490("active lights", GetNumberOfActiveLights()));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("Reference ID", uiReferenceID));
 }
 
 struct GeometryState;
@@ -2235,17 +2035,6 @@ namespace fnv_00b70de0 {
 
 
 
-struct Lighting30Packet4
-{
-    float r, g, b, a;
-};
-void __cdecl ApplyLighting30Packet(const Lighting30Packet4*, bool);
-void __cdecl Lighting30Shader_SetLightColor(unsigned int, NiColorA);
-void __cdecl Lighting30Shader_SetLight(unsigned int, NiColorA, NiColorA);
-
-
-
-
 
 struct WaterDataStub
 {
@@ -2376,7 +2165,6 @@ struct WaterStub
 };
 
 extern NiGeometry** DAT_011f91e0;
-extern NiColorA DAT_011a9bd0;
 extern float DAT_011f947c;
 extern unsigned char DAT_011f941e;
 extern unsigned char DAT_011f9427;
@@ -2406,10 +2194,9 @@ void __cdecl ApplyWaterLighting(unsigned int id, WaterStub* water, float scale)
     first.r = direction.x;
     first.g = direction.y;
     first.b = direction.z;
-    first.a = shader ? GetSpecularLODFadeVirtual(shader) : 1.0f;
+    first.a = shader ? shader->GetSpecularLODFade() : 1.0f;
     float brightness = DAT_011f947c;
     bool flag = false;
-    NiColorA kLightRgba = DAT_011a9bd0;
     float multiplier = data->fC4;
     if (!DAT_011f941e && 1.0 < multiplier)
         multiplier = 1.0f;
@@ -2435,11 +2222,8 @@ void __cdecl ApplyWaterLighting(unsigned int id, WaterStub* water, float scale)
     color.b *= scale;
     if (scale < 1.0f)
         flag = true;
-    kLightRgba.r = color.r;
-    kLightRgba.g = color.g;
-    kLightRgba.b = color.b;
-    kLightRgba.a = 1.0f;
-    ApplyLighting30Packet(reinterpret_cast<const Lighting30Packet4*>(&kLightRgba), flag);
+    const Lighting30Packet4 ambient = {color.r, color.g, color.b, 1.0f};
+    ApplyLighting30Packet(&ambient, flag);
     multiplier = multiplier * scale;
     multiplier *= w->fD0;
     if (DAT_011f941e && !DAT_011f9427)

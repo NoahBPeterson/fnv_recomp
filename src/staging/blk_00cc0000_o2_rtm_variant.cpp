@@ -11474,10 +11474,6 @@ class CCE860MemoryManager
     void Deallocate(void* apMem);
 };
 extern CCE860MemoryManager g_kCCE860MemoryManager;
-inline void __cdecl operator delete(void* pvMem)
-{
-    g_kCCE860MemoryManager.Deallocate(pvMem);
-}
 class CCE860Data
 {
   public:

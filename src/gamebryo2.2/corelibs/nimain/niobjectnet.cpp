@@ -1134,57 +1134,6 @@ void LinkObjectA5::NiObjectNET_PostLinkObject(NiStream& kStream)
     }
 }
 
-struct StrArray
-{
-    void* vtbl;
-    char** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    void FUN_0096ad30(unsigned int uiMaxSize);
-    void FUN_0096ae90(unsigned int uiIndex, char*& element);
-    void SetAtGrow(unsigned int uiIndex, char*& element)
-    {
-        if (uiIndex >= m_usMaxSize)
-            FUN_0096ad30(uiIndex + m_usGrowBy);
-        FUN_0096ae90(uiIndex, element);
-    }
-    void Add(char*& element)
-    {
-        SetAtGrow(m_usSize, element);
-    }
-};
-extern int DAT_011f4304;
-char* NiViewerStrings_NiGetViewerString_Title(int);
-char* NiGetViewerString_00a7d5e0(const char*, ...);
-struct S
-{
-    void* vtbl;
-    int unk04;
-    int unk08;
-    int GetUnk08() const
-    {
-        return unk08;
-    }
-    void AppendCameraPathEntries(StrArray* pStrings);
-    void NiObjectNET_GetViewerStrings(StrArray* pkStrings);
-};
-// Appends camera path entries, a string from DAT_011f4304, and a formatted m_kName string to the given StrArray.
-// @fnv 0x00a5ca80
-// src: XBOX_PDB 0x00a5ca80
-// pdb: NiObjectNET::GetViewerStrings | NiObjectNET.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void S::NiObjectNET_GetViewerStrings(StrArray* pkStrings)
-{
-    AppendCameraPathEntries(pkStrings);
-    char* str = NiViewerStrings_NiGetViewerString_Title(DAT_011f4304);
-    pkStrings->Add(str);
-    str = NiGetViewerString_00a7d5e0("m_kName", GetUnk08());
-    pkStrings->Add(str);
-}
-
-#include <string.h>
 struct FUN_00a5bca0_shell : public NiObjectNET
 {
     bool SetExtraDataName(NiExtraData*);

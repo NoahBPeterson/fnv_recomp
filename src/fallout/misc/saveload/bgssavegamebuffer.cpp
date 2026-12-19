@@ -7,13 +7,15 @@
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/TESForm.h"
 #include "../../../../include/NiMatrix3.h"
+#include "../../../../include/MemoryManager.h"
+#include "bgssaveloadfile_types_BGSSaveLoadFile.h"
+#include <cstring>
+#include <new>
 
-// The shared interface does not declare buffer growth; keep only that operation here.
-class BGSSaveGameBufferGrowth : public BGSSaveGameBuffer
-{
-public:
-    void GrowBuffer();
-};
+// All three base vtable entries share the PC null-return routine (0x00acbb70).
+TESForm* BGSSaveGameBuffer::GetForm() { return nullptr; }
+TESObjectREFR* BGSSaveGameBuffer::GetReference() { return nullptr; }
+Actor* BGSSaveGameBuffer::GetActor() { return nullptr; }
 
 struct FUN_0043aa40_shell
 {
@@ -43,33 +45,17 @@ void FUN_0043aa40_shell::SaveFields_0043aa40(BGSSaveFormBuffer* apBuffer)
 
 extern BGSSaveLoadManager* DAT_011de134;
 
-struct FUN_00846330_shell
-{
-    void __thiscall BGSSaveLoadFile_Write(int a, int b);
-};
-
 // @fnv 0x00865c80
 // pdb: BGSSaveGameBuffer::Save | BGSSaveGameBuffer.obj | debug, call graph, medium
 // pdb params: apFile, aiSize
-void BGSSaveGameBuffer::Save(SaveLoadFile* a1, unsigned int a2)
+void BGSSaveGameBuffer::Save(SaveLoadFile* file, unsigned int size)
 {
-    if (DAT_011de134->InterfaceManager_GetMenuMode())
-    {
-        if (a2)
-        {
-            ((FUN_00846330_shell*)a1)->BGSSaveLoadFile_Write(0, a2);
-        }
-    }
-    else
-    {
-        if (pBuffer && a2)
-        {
-            ((FUN_00846330_shell*)a1)->BGSSaveLoadFile_Write((int)pBuffer, a2);
-        }
-    }
+    const bool simulated = DAT_011de134->bSimulatedMode;
+    if (size && (simulated || pBuffer))
+        file->Write(simulated ? nullptr : pBuffer, size);
 }
 
-void __cdecl _fnv_call_845cc0(const char* fmt, unsigned int value);
+void __cdecl SaveGameWarning(const char* fmt, ...);
 
 // @fnv 0x00865f60
 // src: XBOX_PDB 0x00865f60
@@ -99,7 +85,7 @@ void BGSSaveGameBuffer::SaveVariableSizedValue(unsigned int aiVariableValue)
     }
     else
     {
-        _fnv_call_845cc0("SAVELOAD: Variable-sized value %08X is too large to be stored.", aiVariableValue);
+        SaveGameWarning("SAVELOAD: Variable-sized value %08X is too large to be stored.", aiVariableValue);
     }
 }
 
@@ -211,7 +197,6 @@ struct FUN_00857bd0
 {
     void __thiscall Init(unsigned int);
 };
-void* __cdecl __memcpy(void* a1, const void* a2, unsigned int a3);
 struct FUN_008579b0_shell
 {
     int m_00;
@@ -231,37 +216,39 @@ struct FUN_008579b0_shell
 // pdb params: apData, aiSize
 void __thiscall FUN_008579b0_shell::TESSaveLoadGame_SaveGameDataOLD(void* apData, unsigned int aiSize)
 {
-    __memcpy(*(void**)((char*)this + 0x14), apData, aiSize);
+    std::memmove(*(void**)((char*)this + 0x14), apData, aiSize);
     ((FUN_00857bd0*)this)->Init(aiSize);
 }
 
-// Writes size bytes from data into the buffer at the given offset, using the buffer's stored base position.
+// Appends at the current position. Direct writes omit the debug separator.
 // @fnv 0x00865570
 // pdb: BGSSaveGameBuffer::SaveDataToBuffer | BGSLoadGameSubBuffer.obj | debug, call graph, medium
 // pdb params: apData, aiSize, abDirectSave
-void BGSSaveGameBuffer::WriteAtOffset(void* data, unsigned int size, unsigned int offset)
+void BGSSaveGameBuffer::WriteAtOffset(void* data, unsigned int size, unsigned int directSave)
 {
-    SaveData(data, size, iBufferPosition, (unsigned char)offset);
+    SaveData(data, size, iBufferPosition, directSave);
 }
 
-void __cdecl _Deallocate(void*);
 // Restores the base vtable and deallocates pBuffer.
 // @fnv 0x00865c10
 // pdb: BGSSaveGameBuffer::~BGSSaveGameBuffer | BGSSaveGameBuffer.obj | debug, upstream name already matches, high
 BGSSaveGameBuffer::~BGSSaveGameBuffer()
 {
-    void* p = pBuffer;
-    _Deallocate(p);
+    MemoryManager::Instance().Deallocate(pBuffer);
 }
 
-void __cdecl ForwardToShell(FUN_00846330_shell*, void*, int);
 // @fnv 0x00865c40
 // pdb: BGSSaveGameBuffer::Save | BGSSaveGameBuffer.obj | retail, upstream name already matches, high
 // pdb params: apFile
 void BGSSaveGameBuffer::Save(SaveLoadFile* apFile)
 {
-    ForwardToShell((FUN_00846330_shell*)apFile, &iBufferPosition, 4);
+    WriteSaveBytes(apFile, &iBufferPosition, sizeof(iBufferPosition));
     Save(apFile, iBufferPosition);
+}
+
+void BGSSaveGameBuffer::FUN_00865c40(void* file)
+{
+    Save(static_cast<SaveLoadFile*>(file));
 }
 
 struct Dummy84eaf0
@@ -308,8 +295,15 @@ void BGSSaveGameBuffer::SerializeFormData(TESForm* apForm, unsigned aiUnusuedMet
     WriteAtOffset(&formIDIndex, 3, 0);
 }
 
+void BGSSaveGameBuffer::SaveData(void* data, int size, int flags)
+{
+    if (size < 0)
+        return;
+    SaveData(data, static_cast<unsigned int>(size), static_cast<unsigned int>(flags));
+}
+
 // @fnv 0x00865e50
-void BGSSaveGameBuffer::SaveData(void* data, unsigned int size, unsigned int offset)
+void BGSSaveGameBuffer::SaveData(void* data, unsigned int size, unsigned int /*unusedMetadata*/)
 {
     WriteAtOffset(data, size, 0);
 }
@@ -366,7 +360,6 @@ void __thiscall FUN_0083fb10_shell::MenuTopic_SaveGame(BGSSaveFormBuffer* apSave
     apSaveGameBuffer->SerializeFormData(*(void**)((char*)this + 0x18), 0);
 }
 
-unsigned int __cdecl _strlen(const char*);
 // Writes a string to the save buffer: computes its length, writes the 2-byte length, then the string bytes if non-empty.
 // @fnv 0x00865e70
 // src: XBOX_RETAIL_PDB 0x00865e70
@@ -375,7 +368,7 @@ unsigned int __cdecl _strlen(const char*);
 // pdb locals: stempLength, slength
 void BGSSaveGameBuffer::SaveString(const char* apString, int aiUnusuedMetaDataArg)
 {
-    unsigned short usLength = apString ? _strlen(apString) : 0;
+    unsigned short usLength = apString ? static_cast<unsigned short>(std::strlen(apString)) : 0;
     unsigned short usSavedLength = usLength;
     WriteAtOffset(&usLength, 2, 0);
     if (usSavedLength)
@@ -408,56 +401,43 @@ void BGSSaveGameBuffer::SaveVariableSizedValue_00865ff0(unsigned int aiVariableV
     }
     else
     {
-        _fnv_call_845cc0("SAVELOAD: Variable-sized value %08X is too large to be stored.", aiVariableValue);
+        SaveGameWarning("SAVELOAD: Variable-sized value %08X is too large to be stored.", aiVariableValue);
     }
 }
 
 // @fnv 0x00847dd0
 // src: XBOX_DEBUG_PDB 0x00847dd0
 // pdb: BGSSaveFormBuffer::~BGSSaveFormBuffer | BGSSaveLoadGame.obj | debug, call graph, high
-void BGSSaveGameBuffer::BGSSaveFormBuffer_dtor()
+BGSSaveFormBuffer::~BGSSaveFormBuffer()
 {
-    BGSSaveGameBuffer::~BGSSaveGameBuffer();
+    // The base destructor owns the allocation.
 }
-
-void* __cdecl FUN_00401460(void* a1, const void* a2, unsigned int a3);
 
 // Grows the buffer to fit the data and optional terminator, then updates its position and debug overhead.
 // @fnv 0x00865ce0
 // pdb: BGSSaveGameBuffer::SaveData | BGSSaveGameBuffer.obj | retail, upstream name already matches, medium
 // pdb note: debug build links it to BGSSaveGameBuffer::SaveDataToBuffer
-// pdb params: apData, aiSize, aiUnusuedMetaDataArg
-void BGSSaveGameBuffer::SaveData(void* pSource, unsigned int uiLength, unsigned int a3, unsigned int a4)
+void BGSSaveGameBuffer::SaveData(void* source, unsigned int length, unsigned int position, unsigned int directSave)
 {
-    int iTerminator = ((unsigned char)a4 == 0);
+    const bool separator = static_cast<unsigned char>(directSave) == 0;
+    const unsigned long long end = static_cast<unsigned long long>(position) + length + separator;
+    if (end > 0xffffffffu)
+        throw std::bad_alloc();
+    while (end > iBufferSize)
+        ExpandBuffer();
 
-    while (a3 + uiLength + iTerminator > iBufferSize)
+    if (!DAT_011de134->bSimulatedMode)
     {
-        static_cast<BGSSaveGameBufferGrowth*>(this)->GrowBuffer();
+        if (length)
+            std::memmove(pBuffer + position, source, length);
+        if (separator)
+            pBuffer[position + length] = 0x7c;
     }
 
-    if (!DAT_011de134->InterfaceManager_GetMenuMode())
-    {
-        FUN_00401460(pBuffer + a3, pSource, uiLength);
-    }
-
-    if ((unsigned char)a4 == 0)
-    {
-        if (!DAT_011de134->InterfaceManager_GetMenuMode())
-        {
-            pBuffer[a3 + uiLength] = 0x7c;
-        }
-
-        if (a3 == iBufferPosition)
-        {
-            iDebugOverhead += 1;
-        }
-    }
-
-    if (a3 + uiLength + iTerminator > iBufferPosition)
-    {
-        iBufferPosition = a3 + uiLength + iTerminator;
-    }
+    if (separator && position == iBufferPosition)
+        ++iDebugOverhead;
+    if (end > iBufferPosition)
+        iBufferPosition = static_cast<unsigned int>(end);
 }
 
 // Interface dispatch: when owned by a menu item, refresh it directly; otherwise refresh the item its owner reports.

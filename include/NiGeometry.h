@@ -1,6 +1,10 @@
 #pragma once
 
 #include "NiAVObject.h"
+#include "NiLayoutCheck.h"
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
 #include "NiPropertyState.h"
 
 class NiGeometryData;
@@ -122,8 +126,11 @@ class NiGeometry : public NiAVObject
     NiShader* m_spShader;
 };
 
-typedef char NiGeometry_size_check[(sizeof(NiGeometry) == 196) ? 1 : -1];
-typedef char NiGeometry_property_state_offset_check[(offsetof(NiGeometry, m_PropertyState) == 0x9C) ? 1 : -1];
-typedef char NiGeometry_model_data_offset_check[(offsetof(NiGeometry, m_spModelData) == 0xB8) ? 1 : -1];
-typedef char NiGeometry_skin_instance_offset_check[(offsetof(NiGeometry, m_spSkinInstance) == 0xBC) ? 1 : -1];
-typedef char NiGeometry_shader_offset_check[(offsetof(NiGeometry, m_spShader) == 0xC0) ? 1 : -1];
+FNV_NI_LAYOUT_CHECK(NiGeometry_size_check, sizeof(NiGeometry), 196, 288);
+FNV_NI_LAYOUT_CHECK(NiGeometry_property_state_offset_check, offsetof(NiGeometry, m_PropertyState), 0x9c, 0xd0);
+FNV_NI_LAYOUT_CHECK(NiGeometry_model_data_offset_check, offsetof(NiGeometry, m_spModelData), 0xb8, 0x108);
+FNV_NI_LAYOUT_CHECK(NiGeometry_skin_instance_offset_check, offsetof(NiGeometry, m_spSkinInstance), 0xbc, 0x110);
+FNV_NI_LAYOUT_CHECK(NiGeometry_shader_offset_check, offsetof(NiGeometry, m_spShader), 0xc0, 0x118);
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif

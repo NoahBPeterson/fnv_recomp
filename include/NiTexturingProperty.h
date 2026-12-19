@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stddef.h>
+#include "NiLayoutCheck.h"
 #include "NiProperty.h"
 
 
@@ -94,6 +95,9 @@ class NiTexturingProperty : public NiProperty
     ShaderMap* GetShaderMap(unsigned int index) const;
 };
 
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
 // A texture map: vftable 0x0109c4c4 (4 slots), 0x10 bytes; its flags hold the texture index (bits 0-7), the filter
 // mode (bits 8-11) and the clamp mode (bits 12-13).
 class NiTexturingProperty::Map
@@ -161,6 +165,11 @@ class NiTexturingProperty::ShaderMap : public Map
 
     unsigned int m_uiID;
 };
-typedef char NiTexturingProperty_Map_size_check[(sizeof(NiTexturingProperty::Map) == 0x10) ? 1 : -1];
-typedef char NiTexturingProperty_BumpMap_size_check[(sizeof(NiTexturingProperty::BumpMap) == 0x28) ? 1 : -1];
-typedef char NiTexturingProperty_ParallaxMap_size_check[(sizeof(NiTexturingProperty::ParallaxMap) == 0x14) ? 1 : -1];
+
+// ParallaxMap's final float requires tail padding when the base is 8-byte aligned.
+FNV_NI_LAYOUT_CHECK(NiTexturingProperty_Map_size_check, sizeof(NiTexturingProperty::Map), 0x10, 0x20);
+FNV_NI_LAYOUT_CHECK(NiTexturingProperty_BumpMap_size_check, sizeof(NiTexturingProperty::BumpMap), 0x28, 0x38);
+FNV_NI_LAYOUT_CHECK(NiTexturingProperty_ParallaxMap_size_check, sizeof(NiTexturingProperty::ParallaxMap), 0x14, 0x28);
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif

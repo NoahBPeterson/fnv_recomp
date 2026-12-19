@@ -80,8 +80,6 @@ void __fastcall DestroyRenderer(NiRenderer* renderer)
 }
 
 #include <math.h>
-extern float DAT_0109bb88;
-extern const double DAT_0101a6b0;
 
 inline float NiPoint3::GetY() const
 {
@@ -161,17 +159,8 @@ struct FUN_00a62be0_Matrix3
     }
 };
 
-// NiACos: inlined until the inline budget runs out, called after that
-inline float AcosClamped(float v)
-{
-    if (v > DAT_0101a6b0)
-    {
-        if (v < 1.0f)
-            return acos(v);
-        return 0.0f;
-    }
-    return DAT_0109bb88;
-}
+// Shared with the matrix axis-angle conversion (PC 0x00a58510).
+float __cdecl AcosClamped(float value);
 
 // Computes four corner points and right/up axes around a center, using a basis or target direction and a given width.
 // @fnv 0x00a62be0

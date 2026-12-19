@@ -5,6 +5,7 @@
 #include "../../../../include/NiMatrix3.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiBinaryStream.h"
+#include "fnv_native_stream_bytes.h"
 
 extern "C" double __cdecl sqrt(double);
 extern "C" double __cdecl cos(double);
@@ -194,20 +195,6 @@ void NiQuaternion::FastNormalize()
     m_fW = m_fW * fScale;
 }
 
-template <class T> inline unsigned int BinaryWriteValue(NiBinaryStream* pkStream, const T& value)
-{
-    unsigned int uiComponentSize = sizeof(T);
-    unsigned int uiBytes = pkStream->m_pfnWrite(pkStream, &value, sizeof(T), &uiComponentSize, 1);
-    pkStream->m_uiAbsoluteCurrentPos += uiBytes;
-    return uiBytes;
-}
-
-template <class T> inline void SerializeValue(NiStream& kStream, const T& value)
-{
-    NiBinaryStream* pkStream = kStream.m_pkOstr;
-    BinaryWriteValue(pkStream, value);
-}
-
 // @fnv 0x00a6e4a0
 // pdb: NiQuaternion::SaveBinary | NiQuaternion.obj | retail, upstream name already matches, high
 // pdb params: stream
@@ -215,10 +202,10 @@ void NiQuaternion::SaveBinary(NiStream* stream)
 {
     NiStream& kStream = *stream;
     Snap();
-    SerializeValue(kStream, m_fW);
-    SerializeValue(kStream, m_fX);
-    SerializeValue(kStream, m_fY);
-    SerializeValue(kStream, m_fZ);
+    FnvStartup::WriteStreamValue(kStream, m_fW);
+    FnvStartup::WriteStreamValue(kStream, m_fX);
+    FnvStartup::WriteStreamValue(kStream, m_fY);
+    FnvStartup::WriteStreamValue(kStream, m_fZ);
 }
 
 extern "C" double __cdecl sqrt(double);

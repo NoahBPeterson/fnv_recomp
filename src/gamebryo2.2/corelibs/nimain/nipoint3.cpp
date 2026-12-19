@@ -1,69 +1,73 @@
 // gamebryo2.2/corelibs/nimain/nipoint3.cpp: NiColor, NiPoint3 (4 functions)
 
-#include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiColor.h"
-#include "../../../../include/NiStream.h"
-#include "nipoint3_stream.h"
-// Reads the r, g and b components of the color from the stream's input.
+#include "NiStream.h"
+#include "NiPoint3.h"
+#include "NiColor.h"
+#include "fnv_native_stream_bytes.h"
+#include "fnv_native_viewer_strings.inl"
+
+// PC 0x011f426c is one zero-initialized point. Keep it valid even for
+// callers in another translation unit's static initialization.
+const NiPoint3 NiPoint3::ZERO{};
+
 // @fnv 0x00a59be0
-// pdb: NiColor::LoadBinary | NiColor.obj | retail, upstream name already matches, high
-// pdb params: stream
 void NiColor::LoadBinary(NiStream& stream)
 {
-    stream.m_pkIstr->Read(&r);
-    stream.m_pkIstr->Read(&g);
-    stream.m_pkIstr->Read(&b);
+    FnvStartup::ReadStreamValue(stream, r);
+    FnvStartup::ReadStreamValue(stream, g);
+    FnvStartup::ReadStreamValue(stream, b);
 }
-// Writes the color's r, g and b components to the stream's output.
+
 // @fnv 0x00a69780
-// pdb: NiColor::SaveBinary | NiColor.obj | retail, upstream name already matches, high
-// pdb params: stream
 void NiColor::SaveBinary(NiStream& stream)
 {
-    stream.m_pkOstr->Write(&r);
-    stream.m_pkOstr->Write(&g);
-    stream.m_pkOstr->Write(&b);
+    FnvStartup::WriteStreamValue(stream, r);
+    FnvStartup::WriteStreamValue(stream, g);
+    FnvStartup::WriteStreamValue(stream, b);
 }
 
-extern "C" int __cdecl NiSprintf(char*, unsigned int, char const*, ...);
-extern "C" void* __cdecl _NiMalloc(unsigned int);
-extern "C" unsigned int __cdecl strlen(char const*);
-
-// Allocates a buffer sized to the prefix plus 0x40 and formats "%s = (%g,%g,%g)" from the prefix and x, y, z into it, returning the buffer.
 // @fnv 0x00a59af0
-// src: XBOX_PDB 0x00a59af0
-// pdb: NiPoint3::GetViewerString | NiPoint3.obj | retail, string-set bridge, high
-// pdb params: pPrefix
-// pdb locals: pString, uiLen
-char* __thiscall NiPoint3::GetViewerString_00a59af0(const char* pPrefix)
+char* NiPoint3::GetViewerString_00a59af0(const char* prefix)
 {
-    unsigned int uiLen = strlen(pPrefix) + 0x40;
-    char* pString = (char*)_NiMalloc(uiLen);
-    NiSprintf(pString, uiLen, "%s = (%g,%g,%g)", pPrefix, x, y, z);
-    return pString;
+    return FormatViewerText(prefix, 0x40, "%s = (%g,%g,%g)", x, y, z);
 }
 
-#include <math.h>
-void* _NiMalloc_00aa1070(unsigned int uiSize);
+#include "NiPoint3Sqrt.h"
+#include <cmath>
+#include <new>
 
-// Allocates 256 words and stores masked bit patterns from square roots of floats constructed in two ranges.
+unsigned int* NiPoint3_ms_pSqrtTable = nullptr;
+
 // @fnv 0x00a59b50
-// pdb: NiPoint3::InitSqrtTable | NiPoint3.obj | debug, object-file run extension, low
-// pdb locals: pUIRep, pSqrtTable, f, i
 unsigned int* __cdecl BuildSqrtLut()
 {
-    unsigned int* pLut = (unsigned int*)_NiMalloc_00aa1070(0x400);
-    for (unsigned int iIndex = 0; iIndex < 0x80; iIndex++)
+    auto* table = static_cast<unsigned*>(_NiMalloc_00aa1070(256 * sizeof(unsigned)));
+    if (!table)
+        throw std::bad_alloc();
+    // The two 128-entry halves sample [1, 2) and [2, 4) respectively.
+    // Only the mantissa of each single-precision result is stored.
+    for (unsigned i = 0; i < 256; ++i)
     {
-        float fValue;
-        unsigned int* pFloatBits = (unsigned int*)&fValue;
-        *pFloatBits = (iIndex | 0x3f80) << 16;
-        fValue = sqrt(fValue);
-        pLut[iIndex] = *pFloatBits & 0x7fffff;
-        *pFloatBits = (iIndex | 0x4000) << 16;
-        fValue = sqrt(fValue);
-        pLut[iIndex + 0x80] = *pFloatBits & 0x7fffff;
+        unsigned bits = (0x3f80u + i) << 16;
+        float sample;
+        std::memcpy(&sample, &bits, sizeof(sample));
+        const float root = std::sqrt(sample);
+        std::memcpy(&bits, &root, sizeof(bits));
+        table[i] = bits & 0x7fffff;
     }
-    return pLut;
+    return table;
+}
+
+// @fnv 0x00a7e930
+void NiPoint3::InitializePoint3()
+{
+    if (!NiPoint3_ms_pSqrtTable)
+        NiPoint3_ms_pSqrtTable = BuildSqrtLut();
+}
+
+// @fnv 0x00a7e940
+void NiPoint3::ShutdownPoint3()
+{
+    _NiFree_00aa10f0(NiPoint3_ms_pSqrtTable);
+    NiPoint3_ms_pSqrtTable = nullptr;
 }

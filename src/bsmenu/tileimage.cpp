@@ -17,11 +17,16 @@
 #include "../../include/NiPoint2.h"
 #include "../../include/NiGeometryData.h"
 #include "../../include/NiTriShape.h"
+#include "../../include/BSScissorTriShape.h"
+#include "../../include/Interface.h"
 #include "../../include/NiExtraData.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/Tile.h"
 #include "../../include/TileImage.h"
+#include "../bssystem/filefinder_filefinder_decls.h"
+#include <cstring>
 #include "../../include/TileShaderProperty.h"
+#include "../../include/BSShaderManager.h"
 
 
 inline void NiTexture::IncRefCount()
@@ -169,20 +174,7 @@ struct TileimageInterfaceView
 {
     static float __cdecl GetInterfaceFloat();
 };
-struct FileFinder;
-extern FileFinder* g_fileFinder;
-// pdb: class FileFinder, size 0x10 (here 0x1), 1 members
-struct FileFinder
-{
-    int GetFileLocation(char*, char*, unsigned int, unsigned int);
-    static FileFinder* GetSingleton()
-    {
-        return g_fileFinder;
-    }
-};
 extern char* EmptyFS;
-int _strcpy_s(char*, unsigned int, const char*);
-int _strcat_s(char*, unsigned int, const char*);
 inline NiFixedString& NiFixedString::operator=(const char* pc)
 {
     if (m_kHandle != pc)
@@ -250,27 +242,32 @@ void TileImage_ConvertToActualFilename(const char* apFilename, float* afScale, f
         return;
     float aspect = TileimageInterfaceView::GetInterfaceFloat();
     *afScale = 1.0f;
-    _strcpy_s(axOut, 260, "Data\\Textures\\");
-    _strcat_s(axOut, 260, apFilename);
+    if (strlen(apFilename) > 260 - sizeof("Data\\Textures\\"))
+    {
+        axOut[0] = '\0';
+        return;
+    }
+    strcpy_s(axOut, 260, "Data\\Textures\\");
+    strcat_s(axOut, 260, apFilename);
     L::NiTexturePtr sptex;
     NiFixedString path((const char*)axOut);
     fnv_NiStreamGetTexture(path.m_kHandle, &sptex);
     if (sptex == 0)
     {
-        if (!FileFinder::GetSingleton()->GetFileLocation(axOut, axOut, 6, 0xffffffff))
+        if (!g_fileFinder || !g_fileFinder->GetFileLocation(axOut, axOut, 6, 0xffffffff))
         {
             if (*afScale != 1.0)
             {
-                _strcpy_s(axOut, 260, "Data\\Textures\\");
-                _strcat_s(axOut, 260, apFilename);
-                if (FileFinder::GetSingleton()->GetFileLocation(axOut, 0, 6, 0xffffffff))
+                strcpy_s(axOut, 260, "Data\\Textures\\");
+                strcat_s(axOut, 260, apFilename);
+                if (g_fileFinder && g_fileFinder->GetFileLocation(axOut, 0, 6, 0xffffffff))
                     *afScale = 1.0f;
                 else
-                    _strcpy_s(axOut, 260, g_011d33f0.GetString());
+                    strcpy_s(axOut, 260, g_011d33f0.GetString());
             }
             else
             {
-                _strcpy_s(axOut, 260, g_011d33f0.GetString());
+                strcpy_s(axOut, 260, g_011d33f0.GetString());
             }
         }
     }
@@ -290,21 +287,6 @@ struct TextureFileEntrySetter
 struct TileimageInterfaceView
 {
     static void __cdecl PrintDebugMessage(const char*, ...);
-};
-class FileFinder;
-extern FileFinder* g_fileFinder;
-class FileFinder
-{
-  public:
-    enum FILE_LOCATION
-    {
-        FL_NONE
-    };
-    FILE_LOCATION GetFileLocation(char*, char*, unsigned int, unsigned int);
-    static FileFinder* GetSingleton()
-    {
-        return g_fileFinder;
-    }
 };
 extern NiTexture::TextureFormatPreferences DAT_011a9598;
 void* __cdecl _fnv_zlib_memset(void*, int, unsigned int);
@@ -348,7 +330,7 @@ void __cdecl TileImage_AddToTesTextures(const char* apFilename, float& afScale, 
         {
             NiFixedString path((const char*)acTexturePath);
             fnv_NiStreamGetTexture(path.m_kHandle, aspTexture);
-            if (!aspTexture && FileFinder::GetSingleton()->GetFileLocation(acTexturePath, 0, 0, 0xffffffff))
+            if (!aspTexture && g_fileFinder && g_fileFinder->GetFileLocation(acTexturePath, 0, 0, 0xffffffff))
             {
                 path = (const char*)acTexturePath;
                 AutoMemContext tempMemContext(0xd);
@@ -378,10 +360,6 @@ inline void NiNode::SetExtraBuffer(void* buffer)
     ((NiGeometry*)this)->m_spShader = (NiShader*)buffer;
 }
 
-namespace ImageNodeBuild {
-extern void* __cdecl Object_DispatchCommandFour(unsigned int);
-}
-
 template <class T> inline NiPointer<T>& NiPointer<T>::operator=(const NiPointer<T>& kSrc)
 {
     if (m_pObject != kSrc.m_pObject)
@@ -396,35 +374,11 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(const NiPointer<
 }
 
 namespace ImageNodeBuild {
-struct PropertyList
-{
-    void* head;
-    void* tail;
-    unsigned int count;
-    void NiAVObject_AttachProperty_00439fd0(const NiPointer<NiNode>&);
-};
-}  // namespace ImageNodeBuild
-// src: XBOX_PDB 0x00439410
-inline void NiNode::NiAVObject_AttachProperty(NiNode* pkProperty)
-{
-    NiProperty* typedProperty = (NiProperty*)pkProperty;
-    if (typedProperty->GetType() < 7)
-    {
-        NiPointer<NiNode> heldProperty(pkProperty);
-        ((ImageNodeBuild::PropertyList*)&m_kPropertyList)->NiAVObject_AttachProperty_00439fd0(heldProperty);
-    }
-}
-namespace ImageNodeBuild {
 extern MemoryManager g_GameAllocator;
 }  // namespace ImageNodeBuild
 
 inline NiPoint3::NiPoint3(float vx, float vy, float vz) : x(vx), y(vy), z(vz)
 {}
-
-__forceinline void* __cdecl operator new[](size_t n)
-{
-    return ImageNodeBuild::g_GameAllocator.Game_DoHeapAlloc((unsigned)n);
-}
 
 inline NiPoint2::NiPoint2(float vx, float vy) : x(vx), y(vy)
 {}
@@ -437,28 +391,10 @@ __forceinline void* NiPoint2::operator new[](size_t n)
 namespace ImageNodeBuild {
 extern void* __cdecl _NiMalloc_00aa1070(unsigned int);
 extern void* __cdecl Object_DispatchCommandFour(unsigned int);
-extern void* __cdecl BSShaderManager_GetShader(unsigned int);
 extern void* __cdecl Interface_GetInterfaceRoot();
-extern void* __cdecl FUN_00706df0();
 extern void* __cdecl Interface_AttachDefaultAlphaProperty(void*);
-extern void __stdcall FUN_00706e00(unsigned int);
 extern void __cdecl Interface_SetNeedToUpdate(int);
-extern unsigned int __cdecl FUN_00ec62c0();
 extern void __cdecl FUN_00a5b690_(const char*);
-struct FUN_00c5cf30
-{
-    static __forceinline void* operator new(size_t)
-    {
-        return Object_DispatchCommandFour(0xd4);
-    }
-    FUN_00c5cf30(int, NiPoint3*, NiPoint3*, int, NiPoint2*, int, int, int, unsigned short*, int, int, unsigned int);
-};
-static __forceinline unsigned int GeometryTime()
-{
-    FUN_00706df0();
-    FUN_00706e00(FUN_00ec62c0());
-    return FUN_00ec62c0();
-}
 extern char DAT_010954cc[];
 struct FUN_00a1f610 : NiExtraData
 {
@@ -526,15 +462,18 @@ NiNode* TileImage::CalculateNode()
 
     if (IsTraitNonZero(0xfae))
     {
+        // PC 00a20047: truncate both logical menu dimensions, not the renderer's pixel size.
         ((GO*)&ptr_k)->operator=(
-            (NiNode*)new FUN_00c5cf30(4, vertices_nriq, previous_zphzqj, 0, extraBuffer_tjnslw, 1, 0, 2, indices_tyg, 0,
-                                      0, (FUN_00706df0(), FUN_00706e00(FUN_00ec62c0()), FUN_00ec62c0())));
+            new BSScissorTriShape(4, vertices_nriq, previous_zphzqj, nullptr, extraBuffer_tjnslw, 1,
+                                  DataFlags_None, 2, indices_tyg, 0, 0,
+                                  static_cast<int>(Interface::GetScreenWidth()),
+                                  static_cast<int>(Interface::GetScreenHeight())));
         bIsScissor = true;
     }
     else
     {
         ((GO*)&ptr_k)->operator=(
-            (NiNode*)new NiTriShape(4, vertices_nriq, previous_zphzqj, 0, extraBuffer_tjnslw, 1, 0, 2, indices_tyg));
+            new NiTriShape(4, vertices_nriq, previous_zphzqj, nullptr, extraBuffer_tjnslw, 1, DataFlags_None, 2, indices_tyg));
         bIsScissor = false;
     }
 
@@ -543,11 +482,11 @@ NiNode* TileImage::CalculateNode()
 
     ((GO*)&spTSP)->operator=(
         new TileShaderProperty(false));
-    ptr_k->NiAVObject_AttachProperty((NiNode*)(TileShaderProperty*)spTSP);
+    ptr_k->AttachProperty(spTSP.m_pObject);
 
     void* v_r;
     void* kIter_bw;
-    kIter_bw = BSShaderManager_GetShader(0x20);
+    kIter_bw = BSShaderManager::GetShader(0x20);
     v_r = kIter_bw;
     ptr_k->SetExtraBuffer(v_r);
 

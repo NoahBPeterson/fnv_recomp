@@ -1,10 +1,12 @@
 // bscore/bsstring.cpp: free functions (15 functions)
 
 #include "layout_support.h"
-#include "original_string.h"
+#include "../../include/BSStringT.h"
 #include "../../include/TimeoutTimer.h"
 #include <limits.h>
 #include <string.h>
+
+unsigned int __cdecl BSMAX(unsigned int, unsigned int);
 
 // Reusable definitions from the original bscore/bsstring.h. The char
 // instantiation selects the PC string bodies used by the opening scenario.
@@ -22,8 +24,9 @@ enum
 // pdb locals: inewLen, pold
 template <class T> bool BSStringT<T>::Set(const T* text, unsigned int minimumCapacity)
 {
-    unsigned int length = text ? BSStringLength(text) : 0;
-    unsigned int capacity = BSStringCapacityMaximum(length, minimumCapacity);
+    // 0044a670 forwards to strlen. Do not depend on Menu's local wrappers.
+    unsigned int length = text ? static_cast<unsigned int>(strlen(text)) : 0;
+    unsigned int capacity = BSMAX(length, minimumCapacity);
     if (capacity <= MaxLength())
     {
         if (capacity)
@@ -62,6 +65,13 @@ template <class T> bool BSStringT<T>::Set(const T* text, unsigned int minimumCap
 template <class T> BSStringT<T>::BSStringT()
 {
     Init();
+}
+
+// PC 0040c0e0 calls 00403970 and 004037f0 with a zero minimum.
+template <class T> BSStringT<T>::BSStringT(const T* text)
+{
+    Init();
+    Set(text, 0);
 }
 
 // @fnv 0x004037d0
@@ -111,6 +121,7 @@ template <class T> BSStringT<T>& BSStringT<T>::operator=(const T* text)
 }
 
 template BSStringT<char>::BSStringT();
+template BSStringT<char>::BSStringT(const char*);
 template BSStringT<char>::~BSStringT();
 template bool BSStringT<char>::Set(const char* text, unsigned int minimumCapacity);
 template void BSStringT<char>::Init();

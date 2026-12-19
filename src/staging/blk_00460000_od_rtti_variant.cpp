@@ -251,10 +251,6 @@ struct FUN_004703e0_class : public FUN_00464f40_class
 {
     void* __thiscall FUN_004703e0(unsigned int flags);
 };
-void __cdecl operator delete(void* p)
-{
-    _NiFreeAlias(p);
-}
 struct FUN_00470410_class : public FUN_00464f40_class
 {
     void* __thiscall FUN_00470410(unsigned int flags);

@@ -2,6 +2,7 @@
 // src/bsshader/precipitationshader.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/precipitationshader.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../include/BSShaderFactories.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiPointer.h"
@@ -226,7 +227,7 @@ extern "C" void* g_011f9508;
 // src: COMMUNITY 0x00bb0660
 // pdb: PrecipitationShader::CreateShader | PrecipitationShader.obj | retail, upstream name already matches, high
 // pdb locals: pshaderDecl, eInput, pshader
-void* __cdecl PrecipitationShader_CreateShader()
+NiShader* BSShaderFactories::CreatePrecipitation()
 {
     NiDX9ShaderDeclaration* pHost = NiDX9ShaderDeclaration::Create((NiRenderer*)g_011f9508, 3, 2);
     pHost->SetEntry(0, 0, (NiShaderDeclaration::ShaderParameter)0, (NiShaderDeclaration::ShaderParameterType)2, 0);

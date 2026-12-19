@@ -9,4 +9,6 @@ template <class T> class NiTPointerAllocator : public NiTAbstractPoolAllocator<T
   public:
     void* Allocate();
     void Deallocate(void* p);
+    // Return a chain of pool slots linked through their first pointer word.
+    void DeallocateChain(void* first);
 };

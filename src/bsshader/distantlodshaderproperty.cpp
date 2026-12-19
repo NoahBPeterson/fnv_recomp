@@ -720,19 +720,10 @@ FUN_00b6f0b0::~FUN_00b6f0b0()
 
 extern "C" void _ReadWriteBarrier();
 
-inline void* operator new[](unsigned int n)
-{
-    MemoryManager* manager = ((MemoryManager*)&DAT_011f6238);
-    void* result = manager->Allocate(n);
-    return result;
-}
-
 inline void* NiPoint2::operator new[](size_t n)
 {
     return ((MemoryManager*)&DAT_011f6238)->Allocate(n);
 }
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha)
-    : r(red), g(green), b(blue), a(alpha) {}
 inline BSStream::BSStream() { unk5c4 = unk5c8 = 0; }
 inline NiAlphaProperty::NiAlphaProperty()
 {
@@ -1095,11 +1086,6 @@ struct UnsignedShortBuffer : NiRefObject
 
     static void* operator new(unsigned int);
 };
-
-inline void* operator new(unsigned int n)
-{
-    return Resource::operator new(n);
-}
 
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 

@@ -35,7 +35,6 @@ void BSDistantTreeShader_SetTextureAtlas(void* apTextureAtlas)
     DAT_012007c4.operator=(apTextureAtlas);
 }
 
-void* __cdecl _Deallocate(void*);
 
 // Calls FUN_006f94a0, then deallocates this if flags has bit 1 set, and returns this.
 // @fnv 0x006f9470
@@ -44,7 +43,7 @@ void* BGSDistantTreeBlockLoadTask::Destroy(unsigned int flags)
 {
     FUN_006f94a0();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -121,7 +120,7 @@ void* FUN_006f8800_shell::BGSDistantTreeBlock_TreeGroup_Destroy(unsigned int fla
 {
     FUN_006f8830();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

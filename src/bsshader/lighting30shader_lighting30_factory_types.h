@@ -82,36 +82,7 @@ class NiD3DVertexDeclaration : public NiD3DShaderDeclaration
     static NiD3DVertexDeclaration* Create(GraphicsRenderer*, UInt32, UInt32);
 };
 LIGHTING30_ASSERT(sizeof(NiD3DVertexDeclaration) == 0x34);
-// pdb: class Lighting30Shader, size 0xa4, bases: BSShader, 14 members
-class Lighting30Shader : public BSShader
-{
-  public:
-    virtual void UpdateDiffuseNormalStages(UInt32, Lighting30ShaderProperty*);
-    virtual void UpdatePassTextureStages(UInt32, Lighting30ShaderProperty*);
-    virtual void SetRenderStatesForPass(UInt32, Lighting30ShaderProperty*);
-    virtual void InitializeShaderData();
-    virtual void InitializeVertexShader();
-    virtual void InitializePixelShader();
-    virtual bool ConfigureShaderPass();
-    NiPointer<NiD3DShaderConstantMap> m_spFillColorConstantMap;
-    NiPointer<NiD3DShaderConstantMap> spTexEffectVConstantMap; // src: XBOX_RETAIL_PDB +0x70 (old: m_spFogConstantMap)
-    NiPointer<NiD3DShaderConstantMap> spDefaultPixelConstantMap; // src: XBOX_RETAIL_PDB +0x74 (old: m_spFirstPassConstantMap)
-    NiPointer<NiD3DShaderConstantMap> m_spSecondPassConstantMap;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration1;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration2;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration3;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration4;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration5;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration6;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration7;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration8;
-    NiGeometryBufferData* m_pGeometryBufferData;
-    UInt32 m_uiShaderOptions;
-    Lighting30Shader(NiD3DVertexDeclaration*, NiD3DVertexDeclaration*, NiD3DVertexDeclaration*,
-                     NiD3DVertexDeclaration*);
-    static BSShader* CreateShader();
-    static void InvalidateShaderConstants();
-};
+#include "lighting30shader.h"
 LIGHTING30_ASSERT(sizeof(Lighting30Shader) == 0xa4);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spFillColorConstantMap) == 0x6c);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spSecondPassConstantMap) == 0x78);

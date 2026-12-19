@@ -823,7 +823,6 @@ struct ImageSpaceModifierDeleting : TESImageSpaceModifier
     void* __thiscall Destroy(unsigned int flags);
 };
 
-extern void* __cdecl _Deallocate(void*);
 
 // Runs the destructor, frees this with _Deallocate when flags has bit 0 set, and returns this.
 // @fnv 0x0052baa0
@@ -832,7 +831,7 @@ void* __thiscall ImageSpaceModifierDeleting::Destroy(unsigned int flags)
 {
     TESImageSpaceModifier::~TESImageSpaceModifier();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

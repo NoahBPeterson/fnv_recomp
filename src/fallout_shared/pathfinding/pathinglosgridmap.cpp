@@ -2,6 +2,7 @@
 #include "../../../include/PathingLocation.h"
 #include "../../../include/TESConditionItem.h"
 #include "../../../include/PathingLOSGridMap.h"
+#include "../../../include/PathingLOSMap.h"
 #include "../../../include/BGSSaveFormBuffer.h"
 #include "../../../include/BGSLoadFormBuffer.h"
 #include "../../../include/BSSimpleArray.h"
@@ -600,40 +601,13 @@ void PathingLOSGridMap::Initialize_006e0320(void* arCenter, float afRadius)
     reinterpret_cast<Sub4c*>(reinterpret_cast<char*>(this) + 0x4c)->BSReadWriteLock_UnlockWrite();
 }
 
-struct NavMeshRef
-{
-    void* m_pObject;
-    NavMeshRef();
-    ~NavMeshRef();
-};
-
-struct NavMeshRefArray
-{
-    void* m_pBuffer;
-    unsigned int m_uiCapacity;
-    unsigned int m_uiSize;
-    unsigned int m_uiGrowBy;
-    NavMeshRefArray();
-    ~NavMeshRefArray();
-    unsigned int Add(const NavMeshRef& arRef);
-};
-
-struct LOSTarget;
-
 struct LOSTargetPtr
 {
-    LOSTarget* m_pObject;
-    operator LOSTarget*() const;
+    PathingLOSMap* m_pObject;
 };
 
-struct LOSTarget
+struct LOSNavMeshInfo : FUN_006e08f0_shell
 {
-    void CollectNavMeshes(NavMeshRefArray& arArray);
-};
-
-struct LOSNavMeshInfo
-{
-    bool GetNavMeshRef(NavMeshRef& spRetNavMesh);
     void PathingLOSGrid_SetLOSMapFromSeenTriangles(LOSTargetPtr& aspLOSMap);
 };
 
@@ -682,25 +656,25 @@ struct LOSGridOwner
 bool LOSGridOwner::UpdateNavMeshes(LOSTargetPtr& arTarget)
 {
     kLock.Lock();
-    NavMeshRefArray kArray2;
+    BSSimpleArray<NavMeshPtr> loadedNavMeshes;
     void* pPos3;
     for (pPos3 = kMap.GetFirstPos(); pPos3;)
     {
         LOSNavMeshInfo* pInfo;
         unsigned int uiKey;
         kMap.GetNext(pPos3, uiKey, pInfo);
-        NavMeshRef kRef9;
-        if (pInfo->GetNavMeshRef(kRef9))
-            kArray2.Add(kRef9);
+        NavMeshPtr mesh;
+        if (pInfo->PathingLOSGrid_GetNavMesh(mesh))
+            loadedNavMeshes.AppendValue(mesh);
     }
-    ((LOSTarget*)arTarget)->CollectNavMeshes(kArray2);
+    arTarget.m_pObject->BuildNavMeshMap(loadedNavMeshes);
     for (pPos3 = kMap.GetFirstPos(); pPos3;)
     {
         LOSNavMeshInfo* pInfo2;
         unsigned int uiKey2;
         kMap.GetNext(pPos3, uiKey2, pInfo2);
-        NavMeshRef kRefX;
-        if (pInfo2->GetNavMeshRef(kRefX))
+        NavMeshPtr mesh;
+        if (pInfo2->PathingLOSGrid_GetNavMesh(mesh))
             pInfo2->PathingLOSGrid_SetLOSMapFromSeenTriangles(arTarget);
     }
     kLock.Unlock();

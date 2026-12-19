@@ -1,3 +1,5 @@
+#include <d3d9.h>
+#include <float.h>
 #include "../../include/BSShaderProperty.h"
 #include "../../include/NiTListItem.h"
 // bsshader/bsbatchrenderer.cpp: BSBatchRenderer and rendering helpers (43 functions)
@@ -8,15 +10,40 @@
 #include "bsbatchrenderer_types_BSBatchRenderer.h"
 #include "../../include/BSBatchRenderer.h"
 #include "bsbatchrenderer_private.h"
+#include "bsbatchrenderer_pass_list.inl"
 #include "../../include/BSFadeNode.h"
-#include "../../include/NiTPointerMap.h"
+#include "../../include/NiDefaultBound.h"
+#include "../../include/NiCamera.h"
+#include <memory>
 #include "../../include/NiTPointerListBase.h"
 #include "../../include/NiRenderer.h"
 #include "../../include/NiDX9Renderer.h"
+#include "../../include/BSShader.h"
+#include "bsbatchrenderer_pass_state.h"
+#include "../../include/BSShaderStage.h"
+#include "bsbatchrenderer_render_state.h"
+#include "../../include/NiGeometry.h"
+#include "../../include/NiGeometryBound.inl"
+#include "../../include/NiAlphaProperty.h"
+#include "../../include/NiStencilProperty.h"
+#include "../../include/BSShaderAccumulator.h"
+#include "lighting30shader_lighting30_factory_types.h"
 
-template <> __declspec(noalias) bool
-NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, unsigned int>::GetAt(
-    unsigned int key, unsigned int& result) const;
+using BatchPassNode = NiTListItem<BSBatchPass::RenderPass*>;
+#if !defined(_WIN64)
+static_assert(sizeof(BSBatchPass::RenderPass) == 0x10, "PC pass");
+static_assert(offsetof(BSBatchPass::RenderPass, m_usShaderPassType) == 4, "PC pass ID");
+static_assert(offsetof(BSBatchPass::RenderPass, m_bIsBest) == 7, "PC pass sort flag");
+static_assert(offsetof(BSBatchRenderer, RenderPassMap) == 0x0c, "PC pass map");
+static_assert(offsetof(BSBatchRenderer, kActivePassIndexList) == 0x2c, "PC active IDs");
+static_assert(offsetof(BSShaderAccumulator, bWaterReflection) == 0x164, "PC reflection");
+static_assert(offsetof(BSShaderAccumulator, bWaterRefraction) == 0x165, "PC refraction");
+static_assert(offsetof(BSShaderProperty, ulFlags) == 0x20, "PC shader flags");
+static_assert(offsetof(BSShaderProperty, fAlpha) == 0x28, "PC shader alpha");
+static_assert(offsetof(BSShaderProperty, fFadeAlpha) == 0x2c, "PC shader fade");
+static_assert(offsetof(NiAlphaProperty, m_uFlags) == 0x18, "PC alpha flags");
+static_assert(offsetof(NiStencilProperty, mode) == 0x18, "PC stencil flags");
+#endif
 
 template <> inline BSSimpleList<unsigned short>::BSSimpleList()
 {
@@ -68,15 +95,13 @@ bool BSBatchRenderer::FindPassBucket(unsigned int& uiGroupKey, int& bucketIndex,
         result = FindOrCreateGroupBucket(uiGroupKey, bucketIndex);
     else
     {
-        reinterpret_cast<NiTPointerMap<unsigned int, TESObjectREFR*>*>(&RenderPassMap)
-            ->GetAt(uiGroupKey, reinterpret_cast<TESObjectREFR*&>(groupIndex));
+        RenderPassMap.GetAt(uiGroupKey, groupIndex);
         if (!FindBucketIndex(groupIndex, bucketIndex))
             result = FindOrCreateGroupBucket(uiGroupKey, bucketIndex);
     }
     if (result)
     {
-        reinterpret_cast<NiTPointerMap<unsigned int, TESObjectREFR*>*>(&RenderPassMap)
-            ->GetAt(uiGroupKey, reinterpret_cast<TESObjectREFR*&>(groupIndex));
+        RenderPassMap.GetAt(uiGroupKey, groupIndex);
         BSBatchRenderer__PassGroup* groups = reinterpret_cast<BSBatchRenderer__PassGroup*>(pRenderPassA);
         BSBatchRenderer__RenderPass* pass =
             reinterpret_cast<BSBatchRenderer__RenderPass*>(groups[groupIndex].buckets[bucketIndex].m_pRenderPass);
@@ -105,37 +130,54 @@ bool BSBatchRenderer::FindBucketIndex(unsigned int groupIndex, int& bucketIndex)
     } while (i < 5);
     return i == 6;
 }
+class NiTListItem_BSBatchRenderer__GeometryGroup___
+{
+  public:
+    NiTListItem_BSBatchRenderer__GeometryGroup___* m_pkNext;
+    NiTListItem_BSBatchRenderer__GeometryGroup___* m_pkPrev;
+    BSBatchRenderer__GeometryGroup* m_element;
+};
+#include "bsbatchrenderer_alpha_pool.inl"
+
+#if !defined(_WIN64)
+static_assert(offsetof(BSBatchRenderer, iGroupingAlphas) == 0x34, "group nesting");
+static_assert(offsetof(BSBatchRenderer, AlphaGroupList) == 0x78, "sorted alpha groups");
+static_assert(offsetof(BSBatchRenderer, pCurrentAlphaGroup) == 0x90, "active alpha groups");
+static_assert(sizeof(BSBatchRenderer__GeometryGroup) == 0x24, "alpha group");
+static_assert(offsetof(BSBatchRenderer__GeometryGroup, m_fProjectionDepth) == 0x20, "alpha depth");
+#endif
+
 // @fnv 0x00b9aec0
 void BSBatchRenderer::ReleaseGeometryGroups()
 {
-    int count = iGroupingAlphas - 1;
-    iGroupingAlphas = BSBatchRenderer_Max(0, count);
-    if (iGroupingAlphas <= 0)
+    if (iGroupingAlphas > 0 && --iGroupingAlphas > 0)
+        return;
+    for (unsigned i = 0; i < 2; ++i)
     {
-        if (!pCurrentAlphaGroup[0]->m_usPassCountLocal)
+        auto*& group = pCurrentAlphaGroup[i];
+        if (group && !group->m_usPassCountLocal)
         {
-            reinterpret_cast<BSBatchRenderer__AlphaList*>(&AlphaGroupList[0])->Remove(pCurrentAlphaGroup[0]);
-            BSBatchRenderer__GeometryGroup* group = pCurrentAlphaGroup[0];
-            if (group)
-            {
-                group->~BSBatchRenderer__GeometryGroup();
-                g_memoryManager.Deallocate(group);
-            }
+            BSAlphaPool::Remove(AlphaGroupList[i], group);
+            delete group;
         }
-        pCurrentAlphaGroup[0] = 0;
-        if (!pCurrentAlphaGroup[1]->m_usPassCountLocal)
-        {
-            reinterpret_cast<BSBatchRenderer__AlphaList*>(&AlphaGroupList[1])->Remove(pCurrentAlphaGroup[1]);
-            BSBatchRenderer__GeometryGroup* group = pCurrentAlphaGroup[1];
-            if (group)
-            {
-                group->~BSBatchRenderer__GeometryGroup();
-                g_memoryManager.Deallocate(group);
-            }
-        }
-        pCurrentAlphaGroup[1] = 0;
-        bAlphaGroupZPrePass = false;
+        group = nullptr;
     }
+    bAlphaGroupZPrePass = false;
+}
+
+// @fnv 0x00b64f20
+void BSBatchRenderer::ClearAlphaLists(unsigned side)
+{
+    pAlphaGroupA[side]->ClearPassTextureSlots();
+    auto& list = AlphaGroupList[side];
+    for (auto* item = list.m_pkHead; item;)
+    {
+        auto* group = item->m_element;
+        item = item->m_pkNext;
+        delete group;
+    }
+    list.FUN_00b71300();
+    pCurrentAlphaGroup[side] = nullptr;
 }
 
 // @fnv 0x00b99730
@@ -158,37 +200,24 @@ template <> void BSSimpleList<unsigned short>::RemoveHead()
     }
 }
 
-struct Node_00b98e20
+// The first list item is embedded. Only overflow nodes go to the game heap.
+static BSSimpleList<unsigned short>* AllocatePassIndex(unsigned short item, BSSimpleList<unsigned short>* next)
 {
-    unsigned short m_item;
-    Node_00b98e20* m_pkNext;
-
-    Node_00b98e20(const unsigned short& item) : m_item(item), m_pkNext(0)
-    {}
-    void* operator new(size_t stSize)
-    {
-        return g_memoryManager.Allocate(stSize);
-    }
-};
+    using Index = BSSimpleList<unsigned short>;
+    Index* node = ::new (g_memoryManager.Allocate(sizeof(Index))) Index();
+    node->m_item = item;
+    node->m_pkNext = next;
+    return node;
+}
 
 // @fnv 0x00b98e20
-// src: COMMUNITY 0x00b98e20
-void __fastcall BSSimpleList_UInt16_AddHead(Node_00b98e20* pThis, int, const unsigned short* pItem)
+template <> void BSSimpleList<unsigned short>::AddHead(const unsigned short& item)
 {
-    if (*pItem)
-    {
-        if (pThis->m_item)
-        {
-            Node_00b98e20* pkNew = new Node_00b98e20(pThis->m_item);
-            pkNew->m_pkNext = pThis->m_pkNext;
-            pThis->m_pkNext = pkNew;
-            pThis->m_item = *pItem;
-        }
-        else
-        {
-            pThis->m_item = *pItem;
-        }
-    }
+    if (!item)
+        return;
+    if (m_item)
+        m_pkNext = AllocatePassIndex(m_item, m_pkNext);
+    m_item = item;
 }
 
 // Appends a new node holding *elem to the list, reusing a free node from self[3] or allocating one, and updates head, tail and count.
@@ -227,58 +256,22 @@ void __fastcall PersistentPassList_AddBack(int* self, int, const int* pElement)
     }
 }
 
-void __cdecl BSBatchRenderer_EndPass();
-void __cdecl BSBatchRenderer_RenderPassImmediately(void*, unsigned short, int, int, int);
-
-struct PassListElement
-{
-    void* pPass;
-    unsigned short m_usPassCountLocal;
-};
-
-struct PassListNode
-{
-    PassListNode* m_pkNext;
-    PassListNode* m_pkPrev;
-    PassListElement* m_kElement;
-};
-
-static inline PassListElement* const& GetNext(PassListNode*& pkPos)
-{
-    PassListElement* const& kElem = pkPos->m_kElement;
-    pkPos = pkPos->m_pkNext;
-    return kElem;
-}
-
-// If the pass list has entries, iterates each element and calls FUN_00b994f0 on those with a pass, then resets the list head, tail and count.
 // @fnv 0x00b99990
-void __cdecl ClearPassList(BSBatchRenderer__PassList* pList, int a2)
+void __cdecl ClearPassList(BSBatchRenderer__PassList* list, int alphaPass)
 {
-    if (pList->Allocator.ItemUpdateArray > 0)
+    if (!list->Allocator.ItemUpdateArray)
+        return;
+    BSBatchRenderer_EndPass();
+    auto* node = static_cast<BatchPassNode*>(list->pHead);
+    while (node && node->m_element)
     {
-        BSBatchRenderer_EndPass();
-
-        PassListNode* pNode = static_cast<PassListNode*>(pList->pHead);
-        PassListElement* pElement = pNode ? GetNext(pNode) : 0;
-
-        while (pElement)
-        {
-            if (pElement->pPass)
-            {
-                BSBatchRenderer_RenderPassImmediately(pElement, pElement->m_usPassCountLocal, 1, a2, 1);
-            }
-
-            pElement = pNode ? GetNext(pNode) : 0;
-        }
-
-        pList->ResetPassList();
-        pList->m_pCachedListItems = pList->pHead;
-        pList->pHead = 0;
-        pList->pTail = 0;
-        pList->Allocator.ItemUpdateArray = 0;
-
-        BSBatchRenderer_EndPass();
+        auto* pass = node->m_element;
+        node = node->m_pkNext;
+        if (pass->m_pShaderGeometry)
+            BSBatchRenderer_RenderPassImmediately(pass, pass->m_usShaderPassType, true, alphaPass != 0, true);
     }
+    list->Reset();
+    BSBatchRenderer_EndPass();
 }
 
 struct FUN_00b99630_Arg
@@ -305,11 +298,31 @@ void __fastcall BSBatchRenderer_SortAlphaPasses(char* this_ptr, int, int param_1
     SortList(*(char**)(this_ptr + 0x74) + 0xc, arg);
 }
 
-struct PassGroup_Layout
+namespace fnv_00b9a5b0
+{
+struct RenderPassListCollection
 {
     BSBatchRenderer__PassList kPassLists[5];
     unsigned int ItemUpdateArray;
+    RenderPassListCollection();
+    ~RenderPassListCollection();
+    static void* operator new[](size_t n)
+    {
+        return g_memoryManager.Allocate(n);
+    }
+    static void operator delete[](void* p)
+    {
+        g_memoryManager.Deallocate(p);
+    }
+    void AddNode(int bucket, BSBatchPass::RenderPass* pass);
+    void AppendNode(int bucket, BSBatchPass::RenderPass* pass);
 };
+}
+using PassGroup_Layout = fnv_00b9a5b0::RenderPassListCollection;
+#if !defined(_WIN64)
+static_assert(sizeof(PassGroup_Layout) == 0x68, "PC five-bucket pass group");
+static_assert(offsetof(PassGroup_Layout, ItemUpdateArray) == 0x64, "PC pass group count");
+#endif
 
 // @fnv 0x00b99a50
 // pdb: BSBatchRenderer::PassGroup::Clear | BSBatchRenderer.obj | retail, call graph, medium
@@ -338,40 +351,7 @@ struct BSBatchRenderer_GroupEntry_00b99bc0
     unsigned int ItemUpdateArray;
 };
 
-template <class TAlloc, class TKEY, class TVAL>
-__forceinline void* NiTMapBase<TAlloc, TKEY, TVAL>::GetFirstPos() const
-{
-    for (unsigned int i = 0; i < m_uiHashSize; i++)
-    {
-        if (m_ppkHashTable[i])
-            return m_ppkHashTable[i];
-    }
-    return 0;
-}
-
-template <class TAlloc, class TKEY, class TVAL>
-__forceinline void NiTMapBase<TAlloc, TKEY, TVAL>::GetNext(void*& pos, TKEY& key, TVAL& val) const
-{
-    NiTMapItem<TKEY, TVAL>* pkItem = static_cast<NiTMapItem<TKEY, TVAL>*>(pos);
-    key = pkItem->m_key;
-    val = pkItem->m_val;
-    if (pkItem->m_pkNext)
-    {
-        pos = pkItem->m_pkNext;
-        return;
-    }
-    unsigned int i = KeyToHashIndex(pkItem->m_key);
-    for (i++; i < m_uiHashSize; i++)
-    {
-        pkItem = m_ppkHashTable[i];
-        if (pkItem)
-        {
-            pos = pkItem;
-            return;
-        }
-    }
-    pos = 0;
-}
+#include "NiTMapIteration.inl"
 
 // Clears each mapped group and removes all active pass indices.
 // @fnv 0x00b99bc0
@@ -380,13 +360,12 @@ __forceinline void NiTMapBase<TAlloc, TKEY, TVAL>::GetNext(void*& pos, TKEY& key
 // pdb locals: uiindex, uipass, itr
 void BSBatchRenderer::ClearAllGroups(int unusedArg)
 {
-    void* pItem =
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&RenderPassMap)->GetFirstPos();
+    void* pItem = RenderPassMap.GetFirstPos();
     while (pItem)
     {
         unsigned int key;
         unsigned int iGroupIndex;
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&RenderPassMap)->GetNext(pItem, key, iGroupIndex);
+        RenderPassMap.GetNext(pItem, key, iGroupIndex);
 
         BSBatchRenderer_GroupEntry_00b99bc0* group =
             &reinterpret_cast<BSBatchRenderer_GroupEntry_00b99bc0*>(pRenderPassA)[iGroupIndex];
@@ -466,16 +445,15 @@ struct FUN_00b98540_Dev
 };
 extern NiDX9Renderer* DAT_011f9508;
 extern int DAT_011f94b8;
-extern int DAT_011ffa28;
 
-// If no pending count, sets a device state (0xb5 or 0x9a) based on flag and renderer mode, then adds count to DAT_011ffa28.
+// If no pending count, sets a device state (0xb5 or 0x9a) based on flag and renderer mode, then adds count to DAT_011ff9d8[20].
 // @fnv 0x00b98540
 // src: COMMUNITY 0x00b98540
 // pdb: BSRenderState::SetAlphaToCoverageEnable | BSRenderState_Xenon.obj | retail, upstream name already matches, high
 // pdb params: abEnabled, aeLock
 void __cdecl BSRenderState_SetAlphaToCoverageEnable(bool abEnabled, int aeLock)
 {
-    if (DAT_011ffa28 == 0)
+    if (DAT_011ff9d8[20] == 0)
     {
         if (DAT_011f94b8 == 1)
         {
@@ -488,17 +466,17 @@ void __cdecl BSRenderState_SetAlphaToCoverageEnable(bool abEnabled, int aeLock)
                 value = *(unsigned int*)&zero;
             }
             reinterpret_cast<FUN_00b98540_Dev*>(DAT_011f9508->pRenderState)->SetState(0xb5, value, 0, 0);
-            DAT_011ffa28 += aeLock;
+            DAT_011ff9d8[20] += aeLock;
             return;
         }
         if (DAT_011f94b8 == 2)
         {
             reinterpret_cast<FUN_00b98540_Dev*>(DAT_011f9508->pRenderState)->SetState(0x9a, (abEnabled ? 0x01000000 : 0) + 0x304d3241, 0, 0);
-            DAT_011ffa28 += aeLock;
+            DAT_011ff9d8[20] += aeLock;
             return;
         }
     }
-    DAT_011ffa28 = DAT_011ffa28 + aeLock;
+    DAT_011ff9d8[20] = DAT_011ff9d8[20] + aeLock;
 }
 }  // namespace fnv_00b98540
 
@@ -673,14 +651,8 @@ BSBatchRenderer__PassList* __fastcall DestroyPassList(BSBatchRenderer__PassList*
     return p;
 }
 
-struct FUN_00b99bb0
-{
-    BSBatchRenderer__PassList passes[5];
-    ~FUN_00b99bb0();
-};
 // @fnv 0x00b99bb0
-FUN_00b99bb0::~FUN_00b99bb0()
-{}
+fnv_00b9a5b0::RenderPassListCollection::~RenderPassListCollection() = default;
 
 namespace fnv_00b9a3c0 {
 struct PassGroup_Layout
@@ -698,7 +670,7 @@ struct PassGroup_Layout
 bool __fastcall BSBatchRenderer_SkipNextRenderPass(BSBatchRenderer* pThis, int, unsigned int& auiPass, int& aiBucket, bool& abFlag, bool)
 {
     unsigned int idx = 0;
-    reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->GetAt(auiPass, idx);
+    pThis->RenderPassMap.GetAt(auiPass, idx);
     PassGroup_Layout* pGroups = static_cast<PassGroup_Layout*>(pThis->pRenderPassA);
     ((PassGroup_Layout*)((char*)pGroups + idx * 0x68))->ClearPassGroups(false);
     return pThis->FindPassBucket(auiPass, aiBucket, abFlag);
@@ -774,17 +746,9 @@ void __fastcall BSBatchRenderer_GeometryGroup_Render(FUN_00b9a4d0_Obj* self, int
     self->count = 0;
 }
 
-struct FUN_00b9a530
-{
-    BSBatchRenderer__PassList passes[5];
-    int tail;
-    FUN_00b9a530();
-};
-// Initializes the pass list container by setting its tail counter to zero.
 // @fnv 0x00b9a530
-FUN_00b9a530::FUN_00b9a530()
+fnv_00b9a5b0::RenderPassListCollection::RenderPassListCollection() : ItemUpdateArray(0)
 {
-    tail = 0;
 }
 
 struct MyPassList : public BSBatchRenderer__PassList
@@ -878,20 +842,6 @@ void __fastcall DispatchPass(void* pThis, int dummy, void* pPass, bool bFlag)
     (*(unsigned short*)(pBytes + 2))++;
 }
 
-struct SortPt
-{
-    float x, y, z;
-    float Dot(const SortPt& pt) const
-    {
-        return x * pt.x + y * pt.y + z * pt.z;
-    }
-};
-struct SortBound
-{
-    SortPt kTargetCenter;
-    float fRadius;
-};
-extern SortBound DAT_011f4288;
 extern char DAT_011ffe35;
 extern int DAT_011ffe38;
 struct SortCamera
@@ -900,9 +850,9 @@ struct SortCamera
     float m00, m01, m02;
     float m10, m11, m12;
     float m20, m21, m22;
-    SortPt GetWorldTranslation() const
+    NiPoint3 GetWorldTranslation() const
     {
-        SortPt kPt;
+        NiPoint3 kPt;
         kPt.x = m00;
         kPt.y = m10;
         kPt.z = m20;
@@ -912,10 +862,10 @@ struct SortCamera
 struct SortGeom
 {
     char pad[0x20];
-    SortBound* pWorldBound;
-    const SortBound& GetBoundingVolume() const
+    const NiBound* pWorldBound;
+    const NiBound& GetBoundingVolume() const
     {
-        return pWorldBound ? *pWorldBound : DAT_011f4288;
+        return pWorldBound ? *pWorldBound : ::DAT_011f4288;
     }
 };
 struct SortPass
@@ -929,19 +879,19 @@ int __cdecl CompareSortPassesByDepth(const void* apA, const void* apB)
 {
     SortPass* pA = *(SortPass**)apA;
     SortPass* pB = *(SortPass**)apB;
-    SortPt kWorldPosition = ((SortCamera*)DAT_011ffe38)->GetWorldTranslation();
+    NiPoint3 kWorldPosition = ((SortCamera*)DAT_011ffe38)->GetWorldTranslation();
+    const NiBound& boundA = pA->pGeom->GetBoundingVolume();
+    const NiBound& boundB = pB->pGeom->GetBoundingVolume();
     float fDepthB, fDepthA;
     if (DAT_011ffe35)
     {
-        fDepthA =
-            pA->pGeom->GetBoundingVolume().kTargetCenter.Dot(kWorldPosition) - pA->pGeom->GetBoundingVolume().fRadius;
-        fDepthB =
-            pB->pGeom->GetBoundingVolume().kTargetCenter.Dot(kWorldPosition) - pB->pGeom->GetBoundingVolume().fRadius;
+        fDepthA = boundA.m_kCenter.Dot(kWorldPosition) - boundA.m_fRadius;
+        fDepthB = boundB.m_kCenter.Dot(kWorldPosition) - boundB.m_fRadius;
     }
     else
     {
-        fDepthA = pA->pGeom->GetBoundingVolume().kTargetCenter.Dot(kWorldPosition);
-        fDepthB = pB->pGeom->GetBoundingVolume().kTargetCenter.Dot(kWorldPosition);
+        fDepthA = boundA.m_kCenter.Dot(kWorldPosition);
+        fDepthB = boundB.m_kCenter.Dot(kWorldPosition);
     }
     if (fDepthA == fDepthB)
         return 0;
@@ -950,307 +900,145 @@ int __cdecl CompareSortPassesByDepth(const void* apA, const void* apB)
     return -1;
 }
 
-struct FUN_00b99390_S
+namespace BSBatchPass
 {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void vf0(unsigned int);
-    virtual void vf4(unsigned int);
-    virtual void vf8(unsigned int);
-    virtual void vfc(unsigned int);
-    virtual void v100(unsigned int);
-};
-struct FUN_00b7dd50_c
+    BSShader* currentShader = nullptr;
+    unsigned int currentPass = 0;
+    bool firstPass = true;
+}
+
+#if !defined(_WIN64)
+static_assert(offsetof(NiDX9Renderer, pD3DDevice) == 0x288, "PC renderer device");
+static_assert(offsetof(BSShader, iShaderType) == 0x68, "PC shader type");
+#endif
+
+// @fnv 0x00b988e0
+void __cdecl BSBatchRenderer_EndPass()
 {
-    void ShadowLightShader_SetupPass_ADT_Opt();
-};
-struct FUN_00b7deb0_c2
-{
-    void ShadowLightShader_SetupPass_ADT4_Opt();
-};
-struct FUN_00b7deb0_class
-{
-    void ShadowLightShader_SetupPass_ADT4_Opt();
-};
-void __cdecl BSRenderState_SetZEnable(unsigned int, unsigned int);
-void __cdecl BSBatchRenderer_EndPass();
-extern short DAT_011ae63c;
-extern unsigned int _DAT_0126f680[16];
-extern unsigned int DAT_011ffe30;
-extern FUN_00b99390_S* DAT_011ffe2c;
-extern bool DAT_011ad8ec;
+    using namespace BSBatchPass;
+    if (currentShader)
+    {
+        currentShader->RestoreTechnique(currentPass);
+        if (!firstPass)
+            currentShader->StopMultiPass();
+
+        // These techniques override the mip bias for one texture sampler.
+        const unsigned int pass = currentPass;
+        if (pass == 0xfe || pass == 0x10b || pass == 0x230)
+        {
+            auto* renderer = static_cast<NiDX9Renderer*>(NiRenderer::ms_pRenderer);
+            renderer->pD3DDevice->SetSamplerState(pass == 0x230 ? 2 : 7, D3DSAMP_MIPMAPLODBIAS, 0);
+        }
+    }
+    currentPass = 0;
+    currentShader = nullptr;
+}
+
+void __stdcall Lighting30Shader_DisableNonVolatileConstantsForPass(unsigned int);
+short DAT_011ae63c = -1;
+NiD3DPass* DAT_0126f74c = nullptr;
+void* BSStageState::textures[16] = {};
+unsigned int BSStageState::maxAnisotropy = 1;
 // @fnv 0x00b99390
-// pdb: BSBatchRenderer::QWaterRefractionPassWithinRange | BSBatchRenderer.obj | debug, object-file run extension, low
-// pdb params: aeStartRange, aeEndRange
-// pdb locals: pkList, uistart, uiend, uicurrentPass
-void __cdecl SetShaderPass(unsigned int pass, FUN_00b99390_S* shader)
+void __cdecl SetShaderPass(unsigned int pass, BSShader* shader)
 {
     BSBatchRenderer_EndPass();
     DAT_011ae63c = -1;
-    shader->vf0(pass);
+    shader->SetRenderPass(pass);
     for (int i = 0; i < 16; i++)
-        _DAT_0126f680[i] = 0;
+        BSStageState::textures[i] = nullptr;
     switch (pass)
     {
     case 0xfc:
     case 0xfd:
-        ((FUN_00b7dd50_c*)shader)->ShadowLightShader_SetupPass_ADT_Opt();
-        BSRenderState_SetZEnable(1, 0);
+        BSBatchPass::SetupADT(*shader);
+        BSRenderState_SetZEnable(true, 0);
         break;
     case 0x102:
-        ((FUN_00b7dd50_c*)shader)->ShadowLightShader_SetupPass_ADT_Opt();
+        BSBatchPass::SetupADT(*shader);
         break;
     case 0xca:
-        ((FUN_00b7deb0_class*)shader)->ShadowLightShader_SetupPass_ADT4_Opt();
-        break;
     case 0xd1:
-        ((FUN_00b7deb0_c2*)shader)->ShadowLightShader_SetupPass_ADT4_Opt();
+        BSBatchPass::SetupADT4(*shader);
         break;
     default:
-        shader->vfc(pass);
-        shader->vf8(pass);
-        shader->v100(pass);
+        shader->Func_63(pass);
+        shader->Func_62(pass);
+        shader->RestoreSavedStates(pass);
         break;
     }
-    shader->vf4(pass);
-    DAT_011ffe30 = pass;
-    DAT_011ffe2c = shader;
-    DAT_011ad8ec = true;
+    shader->SetShaders(static_cast<BSShaderManager::RenderPassType>(pass));
+    BSBatchPass::currentPass = pass;
+    BSBatchPass::currentShader = shader;
+    BSBatchPass::firstPass = true;
 }
 
 namespace fnv_00b994f0 {
-struct Shader_b994f0
-{
-    char pad[0x68];
-    int iType;
-    bool IsLit() const
-    {
-        return iType >= 1 && iType <= 5;
-    }
-    bool IsType11() const
-    {
-        return iType == 0x11;
-    }
-    void ShadowLightShader_DisableNonVolatileConstantsForPass(unsigned int);
-    void Lighting30Shader_DisableNonVolatileConstantsForPass(unsigned int);
-};
-struct Prop_b994f0
-{
-    char pad[0x18];
-    unsigned short usFlags;
-    bool GetFlag9() const
-    {
-        return (usFlags >> 9) & 1;
-    }
-};
-struct Geom_b994f0
-{
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual void s8();
-    virtual void s9();
-    virtual void s10();
-    virtual void s11();
-    virtual void* IsA12();
-    virtual void* IsA13();
-    virtual void s14();
-    virtual void s15();
-    virtual void s16();
-    virtual void s17();
-    virtual void s18();
-    virtual void s19();
-    virtual void s20();
-    virtual void s21();
-    virtual void s22();
-    virtual void s23();
-    virtual void s24();
-    virtual void s25();
-    virtual void s26();
-    virtual void s27();
-    virtual void s28();
-    virtual void s29();
-    virtual void s30();
-    virtual void s31();
-    virtual void s32();
-    virtual void s33();
-    virtual void s34();
-    virtual void s35();
-    virtual void s36();
-    virtual void s37();
-    virtual void s38();
-    virtual void s39();
-    virtual void s40();
-    virtual void s41();
-    virtual void s42();
-    virtual void s43();
-    virtual void s44();
-    virtual void s45();
-    virtual void s46();
-    virtual void s47();
-    virtual void s48();
-    virtual void s49();
-    virtual void s50();
-    virtual void s51();
-    virtual void s52();
-    virtual void s53();
-    virtual void s54();
-    virtual void RenderImmediate55(NiRenderer*);
-    char pad04[0x98];
-    Prop_b994f0* pProp;
-    char pada0[0x20];
-    Shader_b994f0* pShader;
-};
-struct Pass_b994f0
-{
-    Geom_b994f0* pGeom;
-    unsigned short m_usShaderPassType;
-};
-
+struct Geom_b994f0;
 struct Handler_b994f0
 {
     bool NiDX9Renderer_IsHardwareSkinned(Geom_b994f0*, int);
 };
-extern Handler_b994f0* DAT_011f9508;
-extern Pass_b994f0* DAT_011f91e0;
-extern unsigned int DAT_011f91e4;
+}
+namespace fnv_00b99110 {
+void __cdecl BSBatchRenderer_RenderPassImmediately_Skinned(BSBatchPass::RenderPass*, bool, bool, bool);
+}
+void __cdecl DrawGeometryPass(BSBatchPass::RenderPass*, bool, bool, bool);
 extern bool DAT_011f9421;
-extern Shader_b994f0* DAT_011ffe2c;
-extern unsigned int DAT_011ffe30;
-int __cdecl BSRenderState_SetAlphaToCoverageEnable(int, int);
-void __cdecl SetShaderPass(unsigned int, Shader_b994f0*);
-void __cdecl BSBatchRenderer_RenderPassImmediately_Skinned(Pass_b994f0*, bool, bool, bool);
-void __cdecl DrawGeometryPass(Pass_b994f0*, bool, bool, bool);
+// PC zero-initialized borrowed draw pass, distinct from the cached shader pass.
+BSBatchPass::RenderPass* DAT_011f91e0 = nullptr;
+unsigned int DAT_011f91e4 = 0;
 
 // @fnv 0x00b994f0
 // src: XBOX_PDB 0x00b994f0
 // pdb: BSBatchRenderer::RenderPassImmediately | BSBatchRenderer.obj | retail, upstream name already matches, high
 // pdb params: prenderpass, uicurrentPass, balphaTest, abAlphaPass, abGeometryRenderStates
 // pdb locals: bfirstpass, pshader
-void BSBatchRenderer_RenderPassImmediately(Pass_b994f0* prenderpass, unsigned int uicurrentPass, bool balphaTest, bool abAlphaPass,
+void __cdecl BSBatchRenderer_RenderPassImmediately(BSBatchPass::RenderPass* prenderpass, unsigned int uicurrentPass, bool balphaTest, bool abAlphaPass,
                   bool abGeometryRenderStates)
 {
     if (prenderpass->m_usShaderPassType != uicurrentPass)
         return;
     DAT_011f91e4 = uicurrentPass;
     DAT_011f91e0 = prenderpass;
-    Shader_b994f0* pshader = prenderpass->pGeom->pShader;
+    auto* geometry = prenderpass->m_pShaderGeometry;
+    auto* pshader = static_cast<BSShader*>(geometry->m_spShader);
     bool bfirstpass = false;
-    if (DAT_011ffe30 != uicurrentPass || uicurrentPass == 0x2f6 || pshader != DAT_011ffe2c)
+    if (BSBatchPass::currentPass != uicurrentPass || uicurrentPass == 0x2f6 || pshader != BSBatchPass::currentShader)
     {
         bfirstpass = true;
         SetShaderPass(uicurrentPass, pshader);
     }
     if (DAT_011f9421)
     {
-        Prop_b994f0* pProp = prenderpass->pGeom->pProp;
-        if (pProp && pProp->GetFlag9())
-            BSRenderState_SetAlphaToCoverageEnable(1, 0);
-        else
-            BSRenderState_SetAlphaToCoverageEnable(0, 0);
+        const auto* alpha = static_cast<NiAlphaProperty*>(geometry->m_PropertyState.m_aspProps[0]);
+        fnv_00b98540::BSRenderState_SetAlphaToCoverageEnable(alpha && (alpha->m_uFlags & 0x200), 0);
     }
-    if (DAT_011f9508->NiDX9Renderer_IsHardwareSkinned(prenderpass->pGeom, 0))
+    auto* renderer = reinterpret_cast<fnv_00b994f0::Handler_b994f0*>(DAT_011f9508);
+    if (renderer->NiDX9Renderer_IsHardwareSkinned(reinterpret_cast<fnv_00b994f0::Geom_b994f0*>(geometry), 0))
     {
-        BSBatchRenderer_RenderPassImmediately_Skinned(prenderpass, balphaTest, abAlphaPass, abGeometryRenderStates);
+        fnv_00b99110::BSBatchRenderer_RenderPassImmediately_Skinned(prenderpass, balphaTest, abAlphaPass, abGeometryRenderStates);
     }
-    else if (prenderpass->pGeom->IsA12())
+    else if (geometry->IsParticlesGeom() || geometry->IsLineGeometry())
     {
-        prenderpass->pGeom->RenderImmediate55(NiRenderer::ms_pRenderer);
-    }
-    else if (prenderpass->pGeom->IsA13())
-    {
-        prenderpass->pGeom->RenderImmediate55(NiRenderer::ms_pRenderer);
+        geometry->RenderImmediate(NiRenderer::ms_pRenderer);
     }
     else
     {
         DrawGeometryPass(prenderpass, balphaTest, abAlphaPass, abGeometryRenderStates);
     }
-    if (bfirstpass && DAT_011ffe2c)
+    if (bfirstpass && BSBatchPass::currentShader)
     {
-        if (DAT_011ffe2c->IsLit())
-            DAT_011ffe2c->ShadowLightShader_DisableNonVolatileConstantsForPass(uicurrentPass);
-        else if (DAT_011ffe2c->IsType11())
-            DAT_011ffe2c->Lighting30Shader_DisableNonVolatileConstantsForPass(uicurrentPass);
+        BSShader* shader = BSBatchPass::currentShader;
+        if (shader->iShaderType >= 1 && shader->iShaderType <= 5)
+            BSBatchPass::DisableNonVolatileConstants(*shader, static_cast<int>(uicurrentPass));
+        else if (shader->iShaderType == 0x11)
+            Lighting30Shader_DisableNonVolatileConstantsForPass(uicurrentPass);
     }
 }
-}  // namespace fnv_00b994f0
 
 namespace fnv_00b9aa80 {
 extern MemoryManager _g_memoryManager;
-
-class FUN_00b99bb0
-{
-  public:
-    ~FUN_00b99bb0();
-    unsigned char data[0x68];
-    static void operator delete[](void* p)
-    {
-        _g_memoryManager.Deallocate(p);
-    }
-};
 
 struct FUN_00bd9150_Inst
 {
@@ -1266,7 +1054,7 @@ struct FUN_00bd9150_Inst
 BSBatchRenderer::~BSBatchRenderer()
 {
     ClearAllGroups(0);
-    delete[] static_cast<fnv_00b9aa80::FUN_00b99bb0*>(pRenderPassA);
+    delete[] static_cast<PassGroup_Layout*>(pRenderPassA);
     fnv_00b9aa80::FUN_00bd9150_Inst* pInstance =
         reinterpret_cast<fnv_00b9aa80::FUN_00bd9150_Inst*>(pInstanceRenderer);
     uiRenderPassCount = 0;
@@ -1300,44 +1088,27 @@ BSBatchRenderer::~BSBatchRenderer()
 }
 
 
-extern float DAT_01015f5c;
-typedef NiTListItem<SortPass* > SortPassNode;
-class NiTListItem_BSBatchRenderer__GeometryGroup___
-{
-  public:
-    NiTListItem_BSBatchRenderer__GeometryGroup___* m_pkNext;
-    NiTListItem_BSBatchRenderer__GeometryGroup___* m_pkPrev;
-    BSBatchRenderer__GeometryGroup* m_element;
-};
-float __cdecl BSMAX_00404010(float a, float b);
-
 // @fnv 0x00b98c80
-float __fastcall ComputeAlphaDepth(BSBatchRenderer* pThis, int, int iIndex, SortCamera* pkCamera, bool bUseRadius)
+float BSBatchRenderer::ComputeAlphaDepth(unsigned side, const NiCamera* camera, bool closest) const
 {
-    SortPt kWorldPosition = pkCamera->GetWorldTranslation();
-    BSBatchRenderer__GeometryGroup* pkGroup = pThis->pAlphaGroupA[iIndex];
-    if (pkGroup->m_usPassCountLocal == 0 && pThis->AlphaGroupList[iIndex].m_kItemCount.m_uiCount == 0)
-        return DAT_01015f5c;
-    if (pkGroup->m_usPassCountLocal == 0)
-        return pThis->AlphaGroupList[iIndex].m_pkHead->m_element->m_fProjectionDepth;
-    if (pThis->AlphaGroupList[iIndex].m_kItemCount.m_uiCount == 0)
-    {
-        SortGeom* pkGeom = ((SortPassNode*)pkGroup->PassTextureSlotCollection.pHead)->m_element->pGeom;
-        if (bUseRadius)
-            return pkGeom->GetBoundingVolume().kTargetCenter.Dot(kWorldPosition) - pkGeom->GetBoundingVolume().fRadius;
-        return pkGeom->GetBoundingVolume().kTargetCenter.Dot(kWorldPosition);
-    }
-    float fListDepth = pThis->AlphaGroupList[iIndex].m_pkHead->m_element->m_fProjectionDepth;
-    SortGeom* pkGeom = ((SortPassNode*)pkGroup->PassTextureSlotCollection.pHead)->m_element->pGeom;
-    if (bUseRadius)
-    {
-        const SortBound& kB1 = pkGeom->GetBoundingVolume();
-        const SortBound& kB2 = pkGeom->GetBoundingVolume();
-        return BSMAX_00404010(fListDepth, kB1.kTargetCenter.Dot(kWorldPosition) - kB2.fRadius);
-    }
-    const SortPt& center = pkGeom->GetBoundingVolume().kTargetCenter;
-    return BSMAX_00404010(fListDepth, (float)(static_cast<const volatile float&>(kWorldPosition.x) * center.x +
-                                            kWorldPosition.y * center.y + kWorldPosition.z * center.z));
+    const auto& list = AlphaGroupList[side];
+    const auto* group = pAlphaGroupA[side];
+    if (!group->m_usPassCountLocal)
+        return list.m_kItemCount.m_uiCount ? list.m_pkHead->m_element->m_fProjectionDepth : -FLT_MAX;
+
+    using Node = NiTListItem<SortPass*>;
+    const auto* node = static_cast<const Node*>(group->PassTextureSlotCollection.pHead);
+    const NiBound& bound = node->m_element->pGeom->GetBoundingVolume();
+    const auto& r = camera->m_kWorld.m_Rotate.m_pEntry;
+    const NiPoint3& center = bound.m_kCenter;
+    float depth = r[0][0] * center.x + r[1][0] * center.y + r[2][0] * center.z;
+    if (closest)
+        depth -= bound.m_fRadius;
+    if (!list.m_kItemCount.m_uiCount)
+        return depth;
+    // 0x00404010 returns the second input on equality or an unordered comparison.
+    const float sortedDepth = list.m_pkHead->m_element->m_fProjectionDepth;
+    return sortedDepth > depth ? sortedDepth : depth;
 }
 
 // Renders one geometry pass: bind the geometry's transform and render data, run the pass-specific
@@ -1478,7 +1249,6 @@ struct RenderManager
     void* group;
 };
 extern RenderManager* DAT_011f4748;
-extern bool DAT_011ad8ec;
 bool __cdecl BSShaderAccumulator_IsShadowPass(unsigned int);
 // Exe 0x00b98e80: unit-local ShaderPassEntry view; declarations and layout are preserved.
 
@@ -1544,10 +1314,10 @@ void __cdecl DrawGeometryPass(BSShaderProperty::ShaderPassEntry* pass, bool upda
             if (updateB && !(id >= 4 && id <= 5) && !(id >= 14 && id <= 15) && id != 570)
                 shader->UpdateB(world);
         }
-        else if (DAT_011ad8ec && !BSShaderAccumulator_IsShadowPass(id))
+        else if (BSBatchPass::firstPass && !BSShaderAccumulator_IsShadowPass(id))
         {
             shader->Reset(world);
-            DAT_011ad8ec = false;
+            BSBatchPass::firstPass = false;
         }
         if (updateAlpha)
             shader->UpdateActorPresentation(world, pass->m_bIsBest);
@@ -1566,239 +1336,47 @@ void BSBatchRenderer_ForwardCall_00b998f0()
     FUN_00b71300();
 }
 
-namespace fnv_00b9ac80 {
-inline void* operator new(size_t, void* p)
-{
-    return p;
-}
-
-struct SortPt
-{
-    float x;
-    float y;
-    float z;
-    float operator*(const SortPt& pt) const
-    {
-        return x * pt.x + y * pt.y + z * pt.z;
-    }
-};
-
-struct SortBound
-{
-    SortPt kTargetCenter;
-    float fRadius;
-};
-
-struct SortCamera
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    float m_dirX;
-    int unk6C;
-    int unk70;
-    float m_dirY;
-    int unk78;
-    int unk7C;
-    float m_dirZ;
-    SortPt GetWorldTranslation() const
-    {
-        SortPt pt = {m_dirX, m_dirY, m_dirZ};
-        return pt;
-    }
-};
-
-struct PassListStandin : public BSBatchRenderer__PassList
-{
-    PassListStandin()
-    {
-        pHead = 0;
-        pTail = 0;
-        m_pCachedListItems = 0;
-    }
-};
-
-struct GroupStandin
-{
-    unsigned char m_ucEntryType;
-    unsigned char f01;
-    unsigned short m_usPassCountLocal;
-    unsigned int auiGroupKey;
-    BSBatchRenderer* m_pGroupRenderer;
-    PassListStandin PassTextureSlotCollection;
-    float m_fProjectionDepth;
-
-    void* operator new(size_t size)
-    {
-        return g_memoryManager.Allocate(size);
-    }
-
-    GroupStandin()
-    {
-        BSBatchRenderer__PassList* pkPL = &PassTextureSlotCollection;
-        m_usPassCountLocal = 0;
-        m_ucEntryType = 0;
-        m_pGroupRenderer = 0;
-        auiGroupKey = 0x2f7;
-        pkPL->ResetPassList();
-        pkPL->m_pCachedListItems = pkPL->pHead;
-        pkPL->pHead = 0;
-        pkPL->pTail = 0;
-        pkPL->Allocator.ItemUpdateArray = 0;
-    }
-};
-struct AlphaNode
-{
-    AlphaNode* m_pkNext;
-    AlphaNode* m_pkPrev;
-    GroupStandin* m_element;
-};
-struct NodeAllocator
-{
-    unsigned int m_uiCount;
-    AlphaNode* NiGeometry_AddProperty();
-};
-struct AlphaListCursor
-{
-    AlphaNode* m_pkTail;
-    NodeAllocator m_kItemCount;
-};
-static inline AlphaNode*& ListHead(AlphaListCursor* pkList)
-{
-    return *(AlphaNode**)((char*)pkList - 4);
-}
-struct PoolLock
-{
-    void Lock(int);
-};
-extern PoolLock g_011c5f80;
-extern int DAT_011c5f80;
-extern void* DAT_011c5f58;
-extern unsigned int DAT_011c5f84;
-void __cdecl NiTAbstractPoolAllocator_unsigned_int_CreateFreeMem();
-static inline AlphaNode* PoolCreateNode()
-{
-    g_011c5f80.Lock(0);
-    AlphaNode* pkNode = (AlphaNode*)DAT_011c5f58;
-    if (pkNode == 0)
-    {
-        NiTAbstractPoolAllocator_unsigned_int_CreateFreeMem();
-        pkNode = (AlphaNode*)DAT_011c5f58;
-    }
-    DAT_011c5f58 = pkNode->m_pkNext;
-    pkNode->m_element = 0;
-    pkNode->m_pkNext = 0;
-    pkNode->m_pkPrev = 0;
-    if (--DAT_011c5f84 == 0)
-        DAT_011c5f80 = 0;
-    return pkNode;
-}
 // @fnv 0x00b9ac80
-void __fastcall AddSortedGroup(BSBatchRenderer* pRenderer, int dummy, SortBound* pBound, bool bFlag1,
-                               SortCamera* pCamera, bool bFlag2)
+void BSBatchRenderer::AddSortedGroup(const NiBound& bound, bool zPrepass,
+                                     const NiCamera* camera, bool closest)
 {
-    if (pRenderer->iGroupingAlphas == 0 && pCamera != 0)
+    if (!iGroupingAlphas && camera)
     {
-        GroupStandin** idx = (GroupStandin**)pRenderer->pCurrentAlphaGroup;
-        AlphaListCursor* pkList = (AlphaListCursor*)((char*)pRenderer->AlphaGroupList + 4);
-        long iRemaining = 2;
-        while (iRemaining ? true : false)
+        // PC 0x00b9ad40: project onto column zero of the world rotation,
+        // not the camera's position. Both queues use this same sort depth.
+        const auto& rotation = camera->m_kWorld.m_Rotate.m_pEntry;
+        const auto& center = bound.m_kCenter;
+        float depth = center.x * rotation[0][0] + center.y * rotation[1][0] + center.z * rotation[2][0];
+        if (closest)
+            depth -= bound.m_fRadius;
+
+        // Allocate from the game's global new/delete pair; only list entries
+        // belong to the shared pointer pool. Publish both groups together.
+        std::unique_ptr<BSBatchRenderer__GeometryGroup> groups[2];
+        for (auto& group : groups)
         {
-            GroupStandin* c;
-            c = new GroupStandin;
-            BSBatchRenderer__PassList* j = &c->PassTextureSlotCollection;
-            j->ResetPassList();
-            j->m_pCachedListItems = j->pHead;
-            j->pHead = 0;
-            j->pTail = 0;
-            j->Allocator.ItemUpdateArray = 0;
-            if (c->m_pGroupRenderer)
-                c->m_pGroupRenderer->ClearAllGroups(0);
-            c->m_usPassCountLocal = 0;
-            if (bFlag2)
-            {
-                SortPt pkPos = pCamera->GetWorldTranslation();
-                float res = pBound->kTargetCenter * pkPos;
-                c->m_fProjectionDepth = res - pBound->fRadius;
-            }
-            else
-            {
-                SortPt pkPos;
-                pkPos = pCamera->GetWorldTranslation();
-                c->m_fProjectionDepth = pBound->kTargetCenter * pkPos;
-            }
-            if (!bFlag1)
-                c->m_ucEntryType |= 1;
-            else
-                c->m_ucEntryType &= 0xfe;
-            AlphaNode* pkNew = ListHead(pkList);
-            bool pkGroup = false;
-            while (pkGroup == 0)
-            {
-                if (pkNew == 0)
-                    break;
-                if (pkNew->m_element->m_fProjectionDepth < c->m_fProjectionDepth)
-                {
-                    AlphaNode* val = PoolCreateNode();
-                    val->m_element = c;
-                    val->m_pkNext = pkNew;
-                    val->m_pkPrev = pkNew->m_pkPrev;
-                    if (pkNew->m_pkPrev)
-                        pkNew->m_pkPrev->m_pkNext = val;
-                    else
-                        ListHead(pkList) = val;
-                    pkNew->m_pkPrev = val;
-                    pkList->m_kItemCount.m_uiCount += 1;
-                    pkGroup = true;
-                }
-                pkNew = pkNew->m_pkNext;
-            }
-            if (pkGroup == 0)
-            {
-                AlphaNode* val = pkList->m_kItemCount.NiGeometry_AddProperty();
-                val->m_element = c;
-                val->m_pkNext = 0;
-                val->m_pkPrev = pkList->m_pkTail;
-                if (pkList->m_pkTail)
-                    pkList->m_pkTail->m_pkNext = val;
-                else
-                    ListHead(pkList) = val;
-                ++pkList->m_kItemCount.m_uiCount;
-                pkList->m_pkTail = val;
-            }
-            *idx = c;
-            idx++;
-            pkList = (AlphaListCursor*)((char*)pkList + 12);
-            iRemaining--;
+            group.reset(new BSBatchRenderer__GeometryGroup{});
+            group->auiGroupKey = 0x2f7;
+            group->ClearPassTextureSlots();
+            group->m_fProjectionDepth = depth;
+            group->m_ucEntryType = zPrepass ? 0 : 1;
         }
-        pRenderer->bAlphaGroupZPrePass = bFlag1;
+        BSAlphaPool::InsertSorted(AlphaGroupList[0], groups[0].get());
+        try
+        {
+            BSAlphaPool::InsertSorted(AlphaGroupList[1], groups[1].get());
+        }
+        catch (...)
+        {
+            BSAlphaPool::Remove(AlphaGroupList[0], groups[0].get());
+            throw;
+        }
+        for (unsigned i = 0; i < 2; ++i)
+            pCurrentAlphaGroup[i] = groups[i].release();
+        bAlphaGroupZPrePass = zPrepass;
     }
-    pRenderer->iGroupingAlphas += 1;
+    ++iGroupingAlphas;
 }
-}  // namespace fnv_00b9ac80
 
 
 // When a list value is in range, removes the head, looks up that value, and calls FUN_00b98ae0.
@@ -1827,14 +1405,13 @@ bool __fastcall BSBatchRenderer_PrepareNextRenderPass_SetNextPass(BSBatchRendere
     {
         pThis->kActivePassIndexList.RemoveHead();
         unsigned int uiValue = 0;
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->GetAt(ruiPass, uiValue);
+        pThis->RenderPassMap.GetAt(ruiPass, uiValue);
         return pThis->FindBucketIndex(uiValue, *reinterpret_cast<int*>(iSubBucketIndex));
     }
 }
 
 namespace fnv_00b99110 {
 extern bool __cdecl BSShaderAccumulator_IsShadowPass(unsigned int);
-extern bool DAT_011ad8ec;
 struct DrawPartition
 {
     unsigned int unk00;
@@ -1879,11 +1456,6 @@ struct SkinInstance
     PartitionFlags* flags;
 };
 struct DrawShader;
-struct DrawBound
-{
-    float x, y, z, radius;
-};
-extern DrawBound DAT_011f4288;
 struct DrawGeometry
 {
     unsigned int unk00;
@@ -1894,7 +1466,7 @@ struct DrawGeometry
     unsigned int unk14;
     unsigned int unk18;
     unsigned int unk1c;
-    DrawBound* unk20;
+    const NiBound* worldBound;
     unsigned int unk24;
     unsigned int unk28;
     unsigned int unk2c;
@@ -1936,9 +1508,9 @@ struct DrawGeometry
     SkinInstance* skin;
     DrawShader* shader;
 // src: XBOX_PDB 0x0043d450
-    __declspec(noinline) const DrawBound& NiAVObject_GetWorldBound() const
+    __declspec(noinline) const NiBound& NiAVObject_GetWorldBound() const
     {
-        return unk20 ? *unk20 : DAT_011f4288;
+        return worldBound ? *worldBound : ::DAT_011f4288;
     }
 };
 struct DrawRenderer;
@@ -1975,7 +1547,7 @@ struct DrawShader
     virtual void v23();
     virtual void v24();
     virtual void Setup(DrawGeometry*, SkinInstance*, DrawPartition*, unsigned int, void*, unsigned int, void*,
-                       const DrawBound&);
+                       const NiBound&);
     virtual void v26();
     virtual void* Draw(DrawGeometry*, DrawPartition*, unsigned int, void*);
     virtual void v28();
@@ -2592,13 +2164,6 @@ struct DrawRenderer
 };
 extern DrawRenderer* DAT_011f4748;
 extern unsigned int DAT_011f49d8;
-struct DrawPass
-{
-    DrawGeometry* geometry;
-    unsigned short pass;
-    unsigned char unk6;
-    bool alpha;
-};
 inline bool S00b99110_IsExact(void* rtti, SkinInstance* obj)
 {
     if (!obj)
@@ -2611,11 +2176,11 @@ inline bool S00b99110_IsExact(void* rtti, SkinInstance* obj)
 // pdb: BSBatchRenderer::RenderPassImmediately_Skinned | BSBatchRenderer.obj | retail, upstream name already matches, high
 // pdb params: apRenderPass, abAlphaTest, abAlphaPass, abGeometryRenderStates
 // pdb locals: pgeometry, uiPartitionCount, pkPartitionExtraDataArray, prenderer, bfirstPartition, ppropState, pshader, pgeomData, pkPartitionArray, pkSkinPartition, uipass, pkSkinInstance, pkBuffData, pkDismemberSkinInstance, uiPartition, pkCurrPartition
-void __cdecl BSBatchRenderer_RenderPassImmediately_Skinned(DrawPass* apRenderPass, bool abAlphaTest, bool abAlphaPass, bool abGeometryRenderStates)
+void __cdecl BSBatchRenderer_RenderPassImmediately_Skinned(BSBatchPass::RenderPass* apRenderPass, bool abAlphaTest, bool abAlphaPass, bool abGeometryRenderStates)
 {
-    unsigned int passId = apRenderPass->pass;
+    unsigned int passId = apRenderPass->m_usShaderPassType;
     DrawRenderer* renderer = DAT_011f4748;
-    DrawGeometry* geometry = apRenderPass->geometry;
+    DrawGeometry* geometry = reinterpret_cast<DrawGeometry*>(apRenderPass->m_pShaderGeometry);
     SkinInstance* skin = geometry->skin;
     DrawData* data = geometry->data;
     DrawShader* shader = geometry->shader;
@@ -2636,26 +2201,26 @@ void __cdecl BSBatchRenderer_RenderPassImmediately_Skinned(DrawPass* apRenderPas
         {
             DrawPartition* partition = &partitions[i];
             unsigned int vertexData = partition->vertexData;
-            const DrawBound& geometryFlags = geometry->NiAVObject_GetWorldBound();
-            shader->Setup(geometry, skin, partition, vertexData, properties, 0, &geometry->unk68, geometryFlags);
+            const NiBound& worldBound = geometry->NiAVObject_GetWorldBound();
+            shader->Setup(geometry, skin, partition, vertexData, properties, 0, &geometry->unk68, worldBound);
             if (first)
             {
                 shader->Begin(properties);
                 shader->State(properties);
-                if (apRenderPass->alpha && !BSShaderAccumulator_IsShadowPass(passId))
+                if (apRenderPass->m_bIsBest && !BSShaderAccumulator_IsShadowPass(passId))
                 {
                     if (abAlphaPass)
                         shader->Alpha(properties);
                     if (abAlphaTest && !(passId >= 4 && passId <= 5) && !(passId >= 14 && passId <= 15))
                         shader->Depth(properties);
                 }
-                else if (DAT_011ad8ec)
+                else if (BSBatchPass::firstPass)
                 {
                     shader->Reset(properties);
-                    DAT_011ad8ec = false;
+                    BSBatchPass::firstPass = false;
                 }
                 if (abGeometryRenderStates)
-                    shader->Blend(properties, apRenderPass->alpha);
+                    shader->Blend(properties, apRenderPass->m_bIsBest);
                 first = false;
             }
             void* draw = shader->Draw(geometry, partition, vertexData, properties);
@@ -2685,400 +2250,126 @@ void __cdecl BSBatchRenderer_RenderPassImmediately_Skinned(DrawPass* apRenderPas
 }
 }  // namespace fnv_00b99110
 
-struct BSBatchRenderer__ActivePassList_b6359Pool
-{
-  public:
-    void* Game_DoHeapAlloc(unsigned int size);
-};
-extern BSBatchRenderer__ActivePassList_b6359Pool DAT_011f6238;
-
-typedef int(__cdecl* ActivePassCompare)(unsigned int, unsigned short);
-
-struct ItemValue
-{
-    unsigned int value;
-};
-struct ActivePassNode
-{
-    static void* operator new(unsigned int n)
-    {
-        return DAT_011f6238.Game_DoHeapAlloc(n);
-    }
-    ActivePassNode(unsigned short x) : item(x), next(0)
-    {}
-    unsigned short item;
-    ActivePassNode* next;
-    void InsertItem(ItemValue volatile item, ActivePassCompare cmp);
-    void BSSimpleList_UInt16_AddHead(const unsigned short* item);
-};
-
-// Inserts item.value into the linked list of ActivePassNode items, using cmp to find the sorted position.
 // @fnv 0x00b99770
-// pdb: BSSimpleList<unsigned short>::Insert | BSBatchRenderer.obj | debug, object-file run extension, low
-// pdb params: apNewItem, apCompareFn
-// pdb locals: pkPrev, bdone, pkCur, pkNew
-void ActivePassNode::InsertItem(ItemValue volatile item, ActivePassCompare afCompare)
+// pdb: BSSimpleList<unsigned short>::Insert
+template <> void BSSimpleList<unsigned short>::Insert(unsigned short item, int (__cdecl* compare)(unsigned short, unsigned short))
 {
-    unsigned int key = item.value;
-    if ((unsigned short)key == 0)
+    if (!item)
         return;
-
-    ActivePassNode* prev = 0;
-    bool done = false;
-    ActivePassNode* cur = this;
-    if (cur == 0)
-        return;
-
-    while (cur != 0)
+    if (!m_item || compare(item, m_item) <= 0)
     {
-        if (done)
+        AddHead(static_cast<const unsigned short&>(item));
+        return;
+    }
+    auto* prev = this;
+    while (prev->m_pkNext)
+    {
+        auto* next = prev->m_pkNext;
+        if (!next->m_item)
+        {
+            next->m_item = item;
+            return;
+        }
+        if (compare(item, next->m_item) <= 0)
             break;
-
-        if (cur->item == 0)
-        {
-            cur->item = (unsigned short)key;
-            done = true;
-        }
-        else if (afCompare(key, cur->item) <= 0)
-        {
-            if (prev == 0)
-            {
-                this->BSSimpleList_UInt16_AddHead((const unsigned short*)&item);
-            }
-            else
-            {
-                ActivePassNode* n = new ActivePassNode((unsigned short)key);
-                prev->next = n;
-                n->next = cur;
-            }
-            done = true;
-        }
-        else
-        {
-            if (cur->next == 0)
-            {
-                ActivePassNode* n = new ActivePassNode((unsigned short)key);
-                cur->next = n;
-                done = true;
-            }
-        }
-        prev = cur;
-        cur = cur->next;
+        prev = next;
     }
+    prev->m_pkNext = AllocatePassIndex(item, prev->m_pkNext);
 }
 
-namespace fnv_00b99a90 {
-struct Node
+static BatchPassNode* AcquireBatchNode(BSBatchRenderer__PassList& list)
 {
-    Node* m_next;
-    Node* m_pSecondNode;
-    int m_uiFilterValue;
-};
+    if (auto* node = static_cast<BatchPassNode*>(list.m_pCachedListItems))
+    {
+        list.m_pCachedListItems = node->m_pkNext;
+        return node;
+    }
+    NiTPointerAllocator<unsigned> allocator;
+    return ::new (allocator.Allocate()) BatchPassNode;
+}
 
-struct Entry
-{
-    int m_unk00;
-    Node* m_pHeadNode;
-    Node* m_last;
-    Node* m_free;
-    int m_uiItemCount;
-};
-
-struct Thing
-{
-    char pad[0x64];
-    int m_total;
-    void AddNode(int index, int value);
-};
-
-extern "C" Node* __fastcall NiGeometry_AddProperty(void* alloc);
-
-// Allocates or reuses a free node, stores value, and prepends it to the entry's linked list, updating counts.
 // @fnv 0x00b99a90
-// pdb: BSBatchRenderer::PassGroup::AddHead | BSBatchRenderer.obj | debug, object-file run extension, low
-// pdb params: aiBucket, apRenderPass
-void Thing::AddNode(int index, int value)
+// pdb: BSBatchRenderer::PassGroup::AddHead
+void PassGroup_Layout::AddNode(int bucket, BSBatchPass::RenderPass* pass)
 {
-    Entry* entry = (Entry*)((char*)this + index * 0x14);
-    Node* node;
-    if (entry->m_free == 0)
-    {
-        node = NiGeometry_AddProperty(&entry->m_uiItemCount);
-    }
+    auto& list = kPassLists[bucket];
+    auto* node = AcquireBatchNode(list);
+    auto* head = static_cast<BatchPassNode*>(list.pHead);
+    *node = {head, nullptr, pass};
+    if (head)
+        head->m_pkPrev = node;
     else
-    {
-        node = entry->m_free;
-        entry->m_free = node->m_next;
-    }
-    node->m_uiFilterValue = value;
-    node->m_next = entry->m_pHeadNode;
-    node->m_pSecondNode = 0;
-    if (entry->m_pHeadNode != 0)
-    {
-        entry->m_pHeadNode->m_pSecondNode = node;
-        entry->m_pHeadNode = node;
-        entry->m_uiItemCount++;
-        m_total++;
-        return;
-    }
-    entry->m_last = node;
-    entry->m_pHeadNode = node;
-    entry->m_uiItemCount++;
-    m_total++;
+        list.pTail = node;
+    list.pHead = node;
+    ++list.Allocator.ItemUpdateArray;
+    ++ItemUpdateArray;
 }
-}  // namespace fnv_00b99a90
 
-namespace fnv_00b99b00 {
-struct Node
-{
-    Node* m_next;
-    Node* m_pSecondNode;
-    int m_uiFilterValue;
-};
-
-struct Entry
-{
-    int m_unk00;
-    Node* m_pHeadNode;
-    Node* m_last;
-    Node* m_free;
-    int m_uiItemCount;
-};
-
-struct Thing
-{
-    char pad[0x64];
-    int m_total;
-    void AppendNode(int index, int value);
-};
-
-extern "C" Node* __fastcall NiGeometry_AddProperty(void* alloc);
-
-// Allocates or reuses a Node, sets its value, and appends it to the linked list at the given index.
 // @fnv 0x00b99b00
-// pdb: BSBatchRenderer::PassGroup::AddTail | BSBatchRenderer.obj | debug, object-file run extension, low
-// pdb params: aiBucket, apRenderPass
-void Thing::AppendNode(int index, int value)
+// pdb: BSBatchRenderer::PassGroup::AddTail
+void PassGroup_Layout::AppendNode(int bucket, BSBatchPass::RenderPass* pass)
 {
-    Entry* entry = (Entry*)((char*)this + index * 0x14);
-    Node* node;
-    if (entry->m_free == 0)
-    {
-        node = NiGeometry_AddProperty(&entry->m_uiItemCount);
-    }
+    auto& list = kPassLists[bucket];
+    auto* node = AcquireBatchNode(list);
+    auto* tail = static_cast<BatchPassNode*>(list.pTail);
+    *node = {nullptr, tail, pass};
+    if (tail)
+        tail->m_pkNext = node;
     else
-    {
-        node = entry->m_free;
-        entry->m_free = node->m_next;
-    }
-    node->m_uiFilterValue = value;
-    node->m_next = 0;
-    node->m_pSecondNode = entry->m_last;
-    if (entry->m_last != 0)
-    {
-        entry->m_last->m_next = node;
-        entry->m_last = node;
-        entry->m_uiItemCount++;
-        m_total++;
-        return;
-    }
-    entry->m_pHeadNode = node;
-    entry->m_last = node;
-    entry->m_uiItemCount++;
-    m_total++;
+        list.pHead = node;
+    list.pTail = node;
+    ++list.Allocator.ItemUpdateArray;
+    ++ItemUpdateArray;
 }
-}  // namespace fnv_00b99b00
 
-struct NiProperty99
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    unsigned short m_usFlags;
-    bool GetAlphaBlending() const
-    {
-        return (bool)(m_usFlags & 1);
-    }
-    bool GetAlphaTesting() const
-    {
-        return (bool)((m_usFlags >> 9) & 1);
-    }
-};
-struct ShaderProperty99
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    unsigned int m_uiValue1;
-    float m_fAlpha;
-    float m_fFadeAlpha;
-};
-struct Geometry99
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    NiProperty99* m_pkAlphaProperty;
-    int unka0;
-    int unka4;
-    ShaderProperty99* m_pkShaderProperty;
-    NiProperty99* m_pkStencilProperty;
-};
-struct RenderPass99
-{
-    Geometry99* m_pkRenderableGeometry;
-    unsigned short m_usPassEnum;
-    unsigned char unk06;
-    bool m_bIsAlpha;
-};
-struct PassGroup99
-{
-    void ClearPassGroups(bool bFree);
-    void AddNode(int iMode, RenderPass99* pkPass);
-    void AppendNode(int iMode, RenderPass99* pkPass);
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int m_iArrayLength;
-};
-struct PassList99
-{
-    void InsertItem(unsigned int uiPass, int(__cdecl* pfnCompare)(unsigned short, unsigned short));
-};
-int __cdecl CompareShorts(unsigned short usA, unsigned short usB);
+int __cdecl CompareShorts(unsigned short a, unsigned short b);
 
-
-// Classifies the pass using shader, stencil, and alpha state, ensures its pass enum has a group index, then adds it to a pass bucket.
 // @fnv 0x00b99c90
-void __fastcall AddPassToGroup(BSBatchRenderer* pThis, int, RenderPass99* pkPass, unsigned int uiPassEnum)
+void BSBatchRenderer::AddPassToGroup(BSBatchPass::RenderPass* pass, unsigned int passOverride)
 {
-    if (!pkPass || !pkPass->m_pkRenderableGeometry)
+    if (!pass || !pass->m_pShaderGeometry)
         return;
+    const auto& props = pass->m_pShaderGeometry->m_PropertyState.m_aspProps;
+    const auto* shader = static_cast<BSShaderProperty*>(props[3]);
+    if (!shader)
+        return;
+    const auto* stencil = static_cast<NiStencilProperty*>(props[4]);
+    const bool twoSided = stencil && (stencil->mode & 0xc00) == 0xc00;
+    const auto* alpha = static_cast<NiAlphaProperty*>(props[0]);
+    bool test = alpha && (alpha->m_uFlags & 0x200) && pass->m_bIsBest;
+    if (test && (shader->fAlpha < 1.0f || shader->fFadeAlpha < 1.0f) &&
+        !(alpha->m_uFlags & 1) && passOverride != 2)
+        test = false;
+    // These exceptions use the incoming override, before the fallback to the pass ID.
+    if (passOverride == 0xe || passOverride == 0xf || passOverride == 4 || passOverride == 5 || passOverride == 0x23a)
+        test = true;
+    int bucket = test ? (twoSided ? 2 : 3) : (twoSided ? 1 : 0);
+    if (shader->ulFlags[1] & 0x400000)
+        bucket = 4;
 
-    Geometry99* pkGeometry = pkPass->m_pkRenderableGeometry;
-    bool bStencil = false;
-    ShaderProperty99* pkShaderProp = pkGeometry->m_pkShaderProperty;
-    if (pkPass->m_pkRenderableGeometry->m_pkStencilProperty &&
-        (pkGeometry->m_pkStencilProperty->m_usFlags & 0xc00) == 0xc00)
-        bStencil = true;
-
-    bool bAlpha = false;
-    NiProperty99* pkAlphaProp = pkGeometry->m_pkAlphaProperty;
-    if (pkAlphaProp)
+    const unsigned int key = passOverride ? passOverride : pass->m_usShaderPassType;
+    auto& map = RenderPassMap;
+    auto* groups = static_cast<PassGroup_Layout*>(pRenderPassA);
+    unsigned int index;
+    if (!map.GetAt(key, index))
     {
-        bAlpha = pkAlphaProp->GetAlphaTesting() && pkPass->m_bIsAlpha;
-        if (bAlpha && (pkShaderProp->m_fAlpha < 1.0f || pkShaderProp->m_fFadeAlpha < 1.0f) &&
-            !pkGeometry->m_pkAlphaProperty->GetAlphaBlending() && uiPassEnum != 2)
-            bAlpha = false;
+        index = map.m_kItemCount.m_uiCount;
+        if (index >= uiRenderPassCount)
+            return;
+        map.SetAt(key, index);
+        ClearPassGroups(&groups[index], 0, false);
     }
-    if (uiPassEnum == 0xe || uiPassEnum == 0xf || uiPassEnum == 4 || uiPassEnum == 5 || uiPassEnum == 0x23a)
-        bAlpha = true;
+    auto& group = groups[index];
+    if (!group.ItemUpdateArray)
+        kActivePassIndexList.Insert(static_cast<unsigned short>(key), CompareShorts);
 
-    int iGroup;
-    if ((pkShaderProp->m_uiValue1 & 0x400000) > 0)
-        iGroup = 4;
-    else if (bAlpha)
-        iGroup = !bStencil + 2;
+    if (pass->m_bIsBest && (key < 0x238 || key > 0x23e))
+        group.AddNode(bucket, pass);
     else
-        iGroup = bStencil ? 1 : 0;
-
-    unsigned int uiPass = pkPass->m_usPassEnum;
-    if (uiPassEnum)
-        uiPass = uiPassEnum;
-
-    unsigned int uiFound;
-    unsigned int uiIndex;
-    if (!reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->GetAt(uiPass, uiFound))
-    {
-        uiIndex = reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->m_kItemCount.m_uiCount;
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->SetAt(uiPass, uiIndex);
-        static_cast<PassGroup99*>(pThis->pRenderPassA)[uiIndex].ClearPassGroups(false);
-    }
-    else
-        uiIndex = uiFound;
-    if (static_cast<PassGroup99*>(pThis->pRenderPassA)[uiIndex].m_iArrayLength == 0)
-        reinterpret_cast<PassList99*>(&pThis->kActivePassIndexList)->InsertItem(uiPass, CompareShorts);
-
-    if (pkPass->m_bIsAlpha && (uiPass < 0x238 || uiPass > 0x23e))
-        static_cast<PassGroup99*>(pThis->pRenderPassA)[uiIndex].AddNode(iGroup, pkPass);
-    else
-        static_cast<PassGroup99*>(pThis->pRenderPassA)[uiIndex].AppendNode(iGroup, pkPass);
+        group.AppendNode(bucket, pass);
 }
 
 namespace fnv_00b9a5b0 {
-extern void* __cdecl NiMalloc(unsigned int);
-extern "C" void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
-extern "C" void _ReadWriteBarrier();
-extern const void* DAT_0106cf88[];
-extern const void* DAT_0106cf68[];
-
 struct FUN_00bd9120
 {
     int data;
@@ -3088,21 +2379,6 @@ struct FUN_00bd9120
         return g_memoryManager.Allocate(n);
     }
     static void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-struct RenderPassListCollection
-{
-    BSBatchRenderer__PassList lists[5];
-    unsigned int count;
-    RenderPassListCollection();
-    ~RenderPassListCollection();
-    static void* operator new[](size_t n)
-    {
-        return g_memoryManager.Allocate(n);
-    }
-    static void operator delete[](void* p)
     {
         g_memoryManager.Deallocate(p);
     }
@@ -3312,26 +2588,11 @@ struct MemGuard
 // Allocates the pass collection and initializes group and alpha entries according to mode; modes 99 and 101 initialize both alpha lists.
 }  // namespace fnv_00b9a5b0
 
-inline NiTMap_unsigned_int_unsigned_int_::NiTMap_unsigned_int_unsigned_int_(int)
-{
-    *reinterpret_cast<const void***>(this) = fnv_00b9a5b0::DAT_0106cf88;
-    m_uiHashSize = 37;
-    m_kItemCount.m_uiCount = 0;
-    m_ppkHashTable = reinterpret_cast<NiTMapItem<unsigned int, unsigned int>**>(
-        fnv_00b9a5b0::NiMalloc(37 * sizeof(void*)));
-    struct Size
-    {
-        unsigned int size;
-    } bytes = {m_uiHashSize * sizeof(void*)};
-    fnv_00b9a5b0::fnv_zlib_memset(m_ppkHashTable, 0, bytes.size);
-    *reinterpret_cast<const void***>(this) = fnv_00b9a5b0::DAT_0106cf68;
-}
-
 // @fnv 0x00b9a5b0
 // pdb: BSBatchRenderer::BSBatchRenderer | BSBatchRenderer.obj | retail, upstream name already matches, high
 // pdb params: auiPassCount, aeBatchRendererCreationType
 // pdb locals: tempMemContext
-BSBatchRenderer::BSBatchRenderer(unsigned int auiPassCount, int aeBatchRendererCreationType) : RenderPassMap(0)
+BSBatchRenderer::BSBatchRenderer(unsigned int auiPassCount, int aeBatchRendererCreationType) : RenderPassMap(37)
 {
     fnv_00b9a5b0::MemGuard context(0x26);
     pInstanceRenderer = reinterpret_cast<BSBatchRenderer__RenderContext*>(new fnv_00b9a5b0::FUN_00bd9120);
@@ -3404,286 +2665,79 @@ BSBatchRenderer::BSBatchRenderer(unsigned int auiPassCount, int aeBatchRendererC
 }
 
 
-namespace fnv_00b99e20 {
-extern unsigned char DAT_011f94a6;
-extern unsigned char DAT_011f9421;
-extern int DAT_011ffa28;
-extern int DAT_011ffa24;
-extern int DAT_011ff9e8;
+extern bool DAT_011f94a6;
+extern "C" BSShaderAccumulator* DAT_011f95ec;
 
-void FUN_00bbb840();
-bool BSShaderAccumulator_IsShadowPass(unsigned int);
-
-struct RendererState
+// @fnv 0x00b99e20
+// pdb: BSBatchRenderer::RenderBatches
+void BSBatchRenderer::RenderBatches(unsigned int firstPass, unsigned int lastPass, bool alphaPass)
 {
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03c;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04c;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05c;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06c;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07c;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08c;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09c;
-    int unk0a0;
-    int unk0a4;
-    int unk0a8;
-    int unk0ac;
-    int unk0b0;
-    int unk0b4;
-    int unk0b8;
-    int unk0bc;
-    int unk0c0;
-    int unk0c4;
-    int unk0c8;
-    int unk0cc;
-    int unk0d0;
-    int unk0d4;
-    int unk0d8;
-    int unk0dc;
-    int unk0e0;
-    int unk0e4;
-    int unk0e8;
-    int unk0ec;
-    int unk0f0;
-    int unk0f4;
-    int unk0f8;
-    int unk0fc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    bool bFlag164;
-    bool bFlag165;
-};
-RendererState* BSShaderManager_GetAccumulator();
-
-void BSRenderState_SetCullMode(int, int);
-void BSRenderState_SetAlphaTestEnable(int, int);
-int BSRenderState_SetAlphaToCoverageEnable(int, int);
-void BSBatchRenderer_RenderPassImmediately(void*, unsigned short, bool, int, int);
-void BSBatchRenderer_EndPass();
-
-typedef NiTListItem<void* > PassNode;
-
-struct PassBucket
-{
-    void** m_ppVirtualMethodTable;
-    PassNode* m_pkHead;
-    PassNode* m_pkTail;
-    int m_uiCount;
-    int unk10;
-    bool IsEmpty() const
+    if (!firstPass)
     {
-        return m_pkHead == 0;
+        firstPass = 1;
+        lastPass = 0x2f1;
     }
-    PassNode* GetHeadPos() const
-    {
-        return m_pkHead;
-    }
-    void* GetNext(PassNode*& kPos) const
-    {
-        void* const& element = kPos->m_element;
-        kPos = kPos->m_pkNext;
-        return element;
-    }
-};
+    if (DAT_011f94a6)
+        Lighting30Shader::InvalidateShaderConstants();
 
-struct RenderPassListCollection
-{
-    PassBucket buckets[5];
-    int unk64;
-    void ClearPassGroups(bool);
-};
-
-struct ActivePass
-{
-    unsigned short m_item;
-    ActivePass* m_pkNext;
-    bool IsEmpty() const
+    auto& map = RenderPassMap;
+    auto* groups = static_cast<PassGroup_Layout*>(pRenderPassA);
+    for (auto* entry = &kActivePassIndexList; entry; entry = entry->m_pkNext)
     {
-        return !m_pkNext && !m_item;
-    }
-    ActivePass* GetHead()
-    {
-        if (m_pkNext || m_item)
-            return this;
-        return 0;
-    }
-};
-
-__forceinline void __fastcall RenderGroup(BSBatchRenderer* pThis, int, unsigned int uiRenderPassIndex, unsigned int uiPass, int arg3)
-{
-    for (int i = 0; i < 5; i++)
-    {
-        if (static_cast<RenderPassListCollection*>(pThis->pRenderPassA)[uiRenderPassIndex].buckets[i].IsEmpty())
+        const unsigned int id = entry->m_item;
+        if (id < firstPass || id > lastPass)
+            continue;
+        unsigned int index;
+        if (!map.GetAt(id, index))
             continue;
 
-        bool bAlpha = false;
-        if (i == 0)
+        auto& group = groups[index];
+        if (BSShaderAccumulator_IsShadowPass(id) &&
+            (DAT_011f95ec->bWaterReflection || DAT_011f95ec->bWaterRefraction))
         {
-            BSRenderState_SetCullMode(1, 0);
-            BSRenderState_SetAlphaTestEnable(0, 0);
-            if (DAT_011f9421)
-                BSRenderState_SetAlphaToCoverageEnable(0, 1);
-        }
-        else if (i == 1)
-        {
-            BSRenderState_SetCullMode(3, 1);
-            BSRenderState_SetAlphaTestEnable(0, 0);
-            if (DAT_011f9421)
-                BSRenderState_SetAlphaToCoverageEnable(0, 1);
-        }
-        else if (i == 2)
-        {
-            BSRenderState_SetCullMode(3, 1);
-            BSRenderState_SetAlphaTestEnable(1, 1);
-            bAlpha = true;
-            if (DAT_011f9421)
-                BSRenderState_SetAlphaToCoverageEnable(1, 1);
-        }
-        else if (i == 3)
-        {
-            BSRenderState_SetCullMode(1, 1);
-            BSRenderState_SetAlphaTestEnable(1, 1);
-            bAlpha = true;
-            if (DAT_011f9421)
-                BSRenderState_SetAlphaToCoverageEnable(1, 1);
-        }
-        else if (i == 4)
-        {
-            BSRenderState_SetCullMode(1, 1);
-            BSRenderState_SetAlphaTestEnable(1, 1);
-            bAlpha = true;
-            if (DAT_011f9421)
-                BSRenderState_SetAlphaToCoverageEnable(0, 1);
+            ClearPassGroups(&group, 0, false);
+            continue;
         }
 
-        PassBucket& kBucket = static_cast<RenderPassListCollection*>(pThis->pRenderPassA)[uiRenderPassIndex].buckets[i];
-        PassNode* kPos = kBucket.GetHeadPos();
-        while (kPos)
+        for (int bucket = 0; bucket < 5; ++bucket)
         {
-            void* pInfo = kBucket.GetNext(kPos);
-            BSBatchRenderer_RenderPassImmediately(pInfo, (unsigned short)uiPass, bAlpha, arg3, 0);
-        }
-
-        if (DAT_011f9421)
-        {
-            DAT_011ffa28--;
-            BSRenderState_SetAlphaToCoverageEnable(0, 0);
-        }
-        BSRenderState_SetAlphaToCoverageEnable(0, 0);
-        if (DAT_011ffa24)
-            DAT_011ffa24--;
-        if (DAT_011ff9e8)
-            DAT_011ff9e8--;
-    }
-    static_cast<RenderPassListCollection*>(pThis->pRenderPassA)[uiRenderPassIndex].ClearPassGroups(false);
-}
-
-// Iterates active passes in range, renders matching groups via RenderGroup, then resets renderer state.
-// @fnv 0x00b99e20
-// src: XBOX_PDB 0x00b99e20
-// pdb: BSBatchRenderer::RenderBatches | BSBatchRenderer.obj | retail, upstream name already matches, high
-// pdb params: aePass, aePassEnd, abAlphaPass
-// pdb locals: uistart, uiend, pkList, uicurrentPass, uiindex, ibucket, balphaTest, kiter, prenderpass
-void __fastcall BSBatchRenderer_RenderBatches(BSBatchRenderer* pThis, int, unsigned int uiMinPass, unsigned int uiMaxPass, int arg3)
-{
-    unsigned int minPass = uiMinPass;
-    unsigned int maxPass = uiMaxPass;
-    if (uiMinPass == 0)
-    {
-        minPass = 1;
-        maxPass = 753;
-    }
-
-    if (DAT_011f94a6)
-        FUN_00bbb840();
-
-    if (!reinterpret_cast<ActivePass*>(&pThis->kActivePassIndexList)->IsEmpty())
-    {
-        ActivePass* pPass = reinterpret_cast<ActivePass*>(&pThis->kActivePassIndexList);
-        while (pPass)
-        {
-            unsigned int item = pPass->m_item;
-            if (item > maxPass || item < minPass)
-            {
-                pPass = pPass->m_pkNext;
+            auto& list = group.kPassLists[bucket];
+            if (!list.pHead)
                 continue;
-            }
-            {
-                unsigned int uiValue = 0;
-                reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->GetAt(item, uiValue);
+            const bool alphaTest = bucket >= 2;
+            BSRenderState_SetCullMode(bucket == 1 || bucket == 2 ? 3 : 1);
+            BSRenderState_SetRenderState(15, alphaTest, alphaTest);
+            if (DAT_011f9421)
+                fnv_00b98540::BSRenderState_SetAlphaToCoverageEnable(bucket == 2 || bucket == 3, 1);
 
-                if (BSShaderAccumulator_IsShadowPass(item) && (BSShaderManager_GetAccumulator()->bFlag164 || BSShaderManager_GetAccumulator()->bFlag165))
-                {
-                    static_cast<RenderPassListCollection*>(pThis->pRenderPassA)[uiValue].ClearPassGroups(false);
-                    pPass = pPass->m_pkNext;
-                    continue;
-                }
-                RenderGroup(pThis, 0, uiValue, item, arg3);
+            auto* node = static_cast<BatchPassNode*>(list.pHead);
+            while (node)
+            {
+                auto* pass = node->m_element;
+                node = node->m_pkNext;
+                BSBatchRenderer_RenderPassImmediately(pass, id, alphaTest, alphaPass, false);
             }
-            pPass = pPass->m_pkNext;
+
+            // At 0x00b99ff4 the PC releases the coverage lock, then issues an
+            // unconditional second disable before dropping cull and alpha locks.
+            if (DAT_011f9421)
+            {
+                --DAT_011ff9d8[20];
+                fnv_00b98540::BSRenderState_SetAlphaToCoverageEnable(false, 0);
+            }
+            fnv_00b98540::BSRenderState_SetAlphaToCoverageEnable(false, 0);
+            if (DAT_011ff9d8[19])
+                --DAT_011ff9d8[19];
+            if (DAT_011ff9d8[4])
+                --DAT_011ff9d8[4];
         }
+        ClearPassGroups(&group, 0, false);
     }
 
-    BSRenderState_SetCullMode(1, 0);
-    BSRenderState_SetAlphaTestEnable(0, 0);
+    BSRenderState_SetCullMode(1);
+    BSRenderState_SetRenderState(15, 0, 0);
     BSBatchRenderer_EndPass();
 }
-}  // namespace fnv_00b99e20
 
 struct BatchPass
 {
@@ -3754,7 +2808,7 @@ void BSBatchRenderer_RenderPassImmediately(void*, unsigned int, bool, int, int);
 bool __fastcall BSBatchRenderer_RenderNextRenderPass(BSBatchRenderer* pThis, int, unsigned& key, int& bucket, bool& kind, int flags)
 {
     unsigned index = 0;
-    reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&pThis->RenderPassMap)->GetAt(key, index);
+    pThis->RenderPassMap.GetAt(key, index);
     bool first = static_cast<BatchGroup*>(pThis->pRenderPassA)[index].queues[bucket].head->pass->kind;
     bool alpha = false;
 
@@ -3830,3 +2884,5 @@ bool __fastcall BSBatchRenderer_RenderNextRenderPass(BSBatchRenderer* pThis, int
         result = pThis->FindPassBucket(key, bucket, kind);
     return result;
 }
+
+#include "bsbatchrenderer_visibility.inl"

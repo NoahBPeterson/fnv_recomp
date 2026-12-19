@@ -1,6 +1,8 @@
 #include <windows.h>
 #include <d3d9.h>
 #include "../../../../include/NiDX9RenderState.h"
+#include "../../../../include/NiDX9Renderer.h"
+#include "fnv_dx9_render_state.h"
 
 // the shared NiTArray first: NiNode.h then takes it (its own copy is only for units without one)
 #include "../../../../include/NiTArray.h"
@@ -8,8 +10,16 @@
 
 #include "../../../../include/NiD3DPass.h"
 #include "layout_support.h"
-#include "nid3dpass_types_NiTArray_NiPointer_NiD3DTextureStage__NiTNewInterface_NiPointer_NiD3DTextureStage_____.h"
 #include "nid3dpass_decls.h"
+#include "../../../../include/BSShaderStagePool.h"
+#include "../../../../include/BSRenderStateGroupPool.h"
+#include "../../../../include/BSShaderPassPool.h"
+#include "../../../../include/NiD3DPixelShader.h"
+#include "../../../../include/NiD3DVertexShader.h"
+#include "../../../../include/NiD3DShaderConstantMap.h"
+#include "../../../../include/NiGeometry.h"
+#include "../../../../include/NiGeometryBufferData.h"
+#include "fnv_native_allocator.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/Bound.h"
@@ -34,62 +44,67 @@ void NiD3DPass::SetActiveRenderer(void* renderer)
         DAT_0126f714 = 0;
 }
 
-// Releases every NiPointer slot in the array, decrementing each object's refcount and returning it to the pool at zero, then resets the size fields.
-// @fnv 0x00e7fc30
-void NiTArray_NiPointer_NiD3DTextureStage__NiTNewInterface_NiPointer_NiD3DTextureStage_____ ::RemoveAll()
+#ifndef _WIN64
+static_assert(sizeof(NiD3DPass) == 0x68, "D3D pass block stride");
+static_assert(offsetof(NiD3DPass, m_kStages) == 0x20, "pass stages");
+static_assert(offsetof(NiD3DPass, m_pkRenderStateGroup) == 0x30, "pass state group");
+static_assert(offsetof(NiD3DPass, m_spPixelShader) == 0x44, "pass pixel shader");
+static_assert(offsetof(NiD3DPass, m_spVertexShader) == 0x5c, "pass vertex shader");
+static_assert(offsetof(NiD3DPass, m_bRendererOwned) == 0x61, "pooled pass");
+static_assert(offsetof(NiD3DPass, m_uiRefCount) == 0x64, "pass references");
+#endif
+
+template <class T> static void ReleasePassReference(NiPointer<T>& slot)
 {
-    NiTArray_NiPointer_NiD3DTextureStage__NiTNewInterface_NiPointer_NiD3DTextureStage_____* array = this;
-    unsigned int index = 0;
-    if (index < array->m_usSize)
+    if (NiRefObject* object = slot.m_pObject)
     {
-        do
-        {
-            NiPointer<BeamStage>* slot = array->m_pBase + static_cast<unsigned short>(index);
-            BeamStage* stage = slot->m_pObject;
-            if (stage)
-            {
-                --stage->m_uiRefCount;
-                if (stage->m_uiRefCount == 0)
-                    stage->ReturnToPool();
-                slot->m_pObject = 0;
-            }
-            ++index;
-        } while (static_cast<unsigned short>(index) < array->m_usSize);
+        if (InterlockedDecrement(reinterpret_cast<volatile LONG*>(&object->m_uiRefCount)) == 0)
+            object->DeleteThis();
+        slot.m_pObject = nullptr;
     }
-    m_usSize = 0;
-    m_usESize = 0;
+}
+
+// Texture stages have non-atomic references and a separate return path.
+static void ReleasePassReference(NiPointer<BeamStage>& slot)
+{
+    if (slot.m_pObject && --slot.m_pObject->m_uiRefCount == 0)
+        slot.m_pObject->ReturnToPool();
+    slot.m_pObject = nullptr;
+}
+
+template <class T> inline NiPointer<T>::NiPointer() : m_pObject(nullptr) {}
+template <class T> inline NiPointer<T>::~NiPointer() { ReleasePassReference(*this); }
+
+using PassStageArray = NiTArray<NiPointer<BeamStage>, NiTNewInterface<NiPointer<BeamStage>>>;
+
+// @fnv 0x00e7fc30
+template <> void PassStageArray::RemoveAll()
+{
+    for (unsigned i = 0; i < m_usSize; ++i)
+        ReleasePassReference(m_pBase[i]);
+    m_usSize = m_usESize = 0;
 }
 
 // @fnv 0x00e7eb00
-// pdb: ShadowLightShader::SetupPassOpt_ApplyAttMap | ShadowLightShader.obj | debug, call graph, medium
-// pdb params: aiStage
-// pdb locals: pkStage
-bool NiD3DPass::ApplyRenderStateChanges(bool force)
+bool BeamStage::ApplyRenderStateChanges(bool force)
 {
-    NiD3DPassPoolRecord* record = reinterpret_cast<NiD3DPassPoolRecord*>(this);
-    if (!force && record->state == DAT_0126f680[record->poolIndex])
+    if (m_uiStage >= sizeof(BSStageState::textures) / sizeof(BSStageState::textures[0]))
+        return false;
+    void*& previous = BSStageState::textures[m_uiStage];
+    if (!force && previous == m_pkTexture)
         return true;
-    DAT_0126f680[record->poolIndex] = record->state;
-    if (record->pool->GetItemByIndex(record->poolIndex))
+    previous = m_pkTexture;
+    if (m_pTextureState->Apply(m_uiStage))
         return false;
     ApplyPassState();
     return true;
 }
 
-// Stores count and clears reserved, allocates an SNAEntry array of that size (or null when zero), and returns this.
 // @fnv 0x00e7f0f0
-// pdb: NiD3DPass::SetD3DDevice | NiD3DPass.obj | debug, upstream name already matches, high
-// pdb params: pkD3DDevice
-NiD3DPass* NiD3DPass::SetD3DDevice(unsigned int pkD3DDevice)
+template <>
+ShaderBlockPool<RenderStateEntry>::Block::Block(unsigned n, Block* previous)
+    : entries(n ? new RenderStateEntry[n] : nullptr), count(n), next(previous)
 {
-    NiD3DPassAllocation* allocation = reinterpret_cast<NiD3DPassAllocation*>(this);
-    allocation->count = pkD3DDevice;
-    allocation->reserved = 0;
-    if (pkD3DDevice > 0)
-        allocation->entries = new SNAEntry[pkD3DDevice];
-    else
-        allocation->entries = 0;
-    return this;
 }
 
 // @fnv 0x00e804d0
@@ -98,21 +113,25 @@ NiD3DPass* NiD3DPass::SetD3DDevice(unsigned int pkD3DDevice)
 // pdb locals: spReturn
 void NiD3DPass::CreateD3DPass(NiPointer<NiD3DPass>& output)
 {
+    CreateD3DPass(output.m_pObject);
+}
+
+void NiD3DPass::CreateD3DPass(NiD3DPass*& output)
+{
     NiD3DPass* pass = DAT_0126f72c->Get();
-    if (pass)
-        ++pass->m_uiRefCount;
+    ++pass->m_uiRefCount;
     if (!pass->m_bRendererOwned)
         pass->m_bRendererOwned = true;
     D3DRenderStateGroup* group = D3DRenderStateGroup::GetCurrentRenderStateGroup();
     if (pass->m_pkRenderStateGroup != group)
         D3DRenderStateGroup::ReleaseRenderStateGroup(pass->m_pkRenderStateGroup);
     pass->m_pkRenderStateGroup = group;
-    if (output.m_pObject != pass)
+    if (output != pass)
     {
-        NiD3DPass* old = output.m_pObject;
+        NiD3DPass* old = output;
         if (old && --old->m_uiRefCount == 0)
             old->DestroyPass();
-        output.m_pObject = pass;
+        output = pass;
         ++pass->m_uiRefCount;
     }
     if (--pass->m_uiRefCount == 0)
@@ -125,112 +144,55 @@ void NiD3DPass::DestroyPass()
 {
     if (!m_bRendererOwned)
     {
-        typedef void(__thiscall * Destroy)(NiD3DPass*, unsigned int);
-        reinterpret_cast<Destroy>((*reinterpret_cast<void***>(this))[0])(this, 1);
+        delete this;
         return;
     }
-    {
-        NiD3DPassRefObject* object = reinterpret_cast<NiD3DPassRefObject*>(m_spPixelConstantMap.m_pObject);
-        if (object)
-        {
-            if (InterlockedDecrement(&object->refs) == 0)
-                object->DeleteThis();
-            m_spPixelConstantMap.m_pObject = 0;
-        }
-    }
-    {
-        NiD3DPassRefObject* object = reinterpret_cast<NiD3DPassRefObject*>(m_spPixelShader.m_pObject);
-        if (object)
-        {
-            if (InterlockedDecrement(&object->refs) == 0)
-                object->DeleteThis();
-            m_spPixelShader.m_pObject = 0;
-        }
-    }
-    {
-        NiD3DPassRefObject* object = reinterpret_cast<NiD3DPassRefObject*>(m_spVertexConstantMap.m_pObject);
-        if (object)
-        {
-            if (InterlockedDecrement(&object->refs) == 0)
-                object->DeleteThis();
-            m_spVertexConstantMap.m_pObject = 0;
-        }
-    }
-    {
-        NiD3DPassRefObject* object = reinterpret_cast<NiD3DPassRefObject*>(m_spVertexShader.m_pObject);
-        if (object)
-        {
-            if (InterlockedDecrement(&object->refs) == 0)
-                object->DeleteThis();
-            m_spVertexShader.m_pObject = 0;
-        }
-    }
+    ReleasePassReference(m_spPixelConstantMap);
+    ReleasePassReference(m_spPixelShader);
+    ReleasePassReference(m_spVertexConstantMap);
+    ReleasePassReference(m_spVertexShader);
     D3DRenderStateGroup::ReleaseRenderStateGroup(m_pkRenderStateGroup);
     m_pkRenderStateGroup = 0;
-    NiFree(m_pcPixelShaderProgramFile);
+    _NiFree_00aa10f0(m_pcPixelShaderProgramFile);
     m_pcPixelShaderProgramFile = 0;
-    NiFree(m_pcPixelShaderEntryPoint);
+    _NiFree_00aa10f0(m_pcPixelShaderEntryPoint);
     m_pcPixelShaderEntryPoint = 0;
-    NiFree(m_pcPixelShaderTarget);
+    _NiFree_00aa10f0(m_pcPixelShaderTarget);
     m_pcPixelShaderTarget = 0;
-    NiFree(m_pcVertexShaderProgramFile);
+    _NiFree_00aa10f0(m_pcVertexShaderProgramFile);
     m_pcVertexShaderProgramFile = 0;
-    NiFree(m_pcVertexShaderEntryPoint);
+    _NiFree_00aa10f0(m_pcVertexShaderEntryPoint);
     m_pcVertexShaderEntryPoint = 0;
-    NiFree(m_pcVertexShaderTarget);
+    _NiFree_00aa10f0(m_pcVertexShaderTarget);
     m_pcVertexShaderTarget = 0;
-    reinterpret_cast<NiTArray_NiPointer_NiD3DTextureStage__NiTNewInterface_NiPointer_NiD3DTextureStage_____*>(
-        &m_kStages)
-        ->RemoveAll();
+    m_kStages.RemoveAll();
     m_uiCurrentStage = 0;
     m_uiStageCount = 0;
     m_uiTexturesPerPass = 0;
     m_bSoftwareVP = false;
-    D3DRenderStateGroup* object = reinterpret_cast<D3DRenderStateGroup*>(this);
-    reinterpret_cast<NiTSet<D3DRenderStateGroup*, NiTMallocInterface<D3DRenderStateGroup*> >*>(DAT_0126f72c)
-        ->Add(object);
+    DAT_0126f72c->Put(this);
 }
 
-struct Node_00e7f000
-{
-    int key;
-    int val;
-    Node_00e7f000* next;
-};
-
-struct Self_00e7f000
-{
-    int pad0;
-    int pad1;
-    Node_00e7f000* list1;
-    int pad3;
-    Node_00e7f000* list2;
-};
-
-// Searches list1 then list2 for a node whose key matches, sets foundInSecond to indicate which list matched, and returns the node or null.
 // @fnv 0x00e7f000
-// pdb: NiD3DRenderStateGroup::FindRenderStateEntry | NiD3DRenderStateGroup.obj | debug, call graph, medium
-// pdb params: uiState, bInSaveList
-// pdb locals: pkCheckEntry
-Node_00e7f000* __fastcall FindNodeByKey(Self_00e7f000* self, int, int key, bool& foundInSecond)
+RenderStateEntry* D3DRenderStateGroup::FindRenderStateEntry(unsigned state, bool& foundSaved)
 {
-    for (Node_00e7f000* pNode = self->list1; pNode; pNode = pNode->next)
+    for (auto* entry = ordinary; entry; entry = entry->older)
     {
-        if (pNode->key == key)
+        if (entry->state == state)
         {
-            foundInSecond = false;
-            return pNode;
+            foundSaved = false;
+            return entry;
         }
     }
-    for (Node_00e7f000* pNode = self->list2; pNode; pNode = pNode->next)
+    for (auto* entry = saved; entry; entry = entry->older)
     {
-        if (pNode->key == key)
+        if (entry->state == state)
         {
-            foundInSecond = true;
-            return pNode;
+            foundSaved = true;
+            return entry;
         }
     }
-    return 0;
+    return nullptr;
 }
 
 
@@ -240,107 +202,43 @@ extern MemoryManager g_memoryManager;
 // @fnv 0x00e7fcd0
 void __cdecl FreePointerArray(NiPointer<BeamStage>* pkElement)
 {
-    if (pkElement)
-    {
-        int iCount = ((int*)pkElement)[-1];
-        void* pvBase = (int*)pkElement - 1;
-        NiPointer<BeamStage>* pkCur = pkElement + iCount;
-        while (--iCount >= 0)
-        {
-            --pkCur;
-            BeamStage* pkStage = pkCur->m_pObject;
-            if (pkStage)
-            {
-                if (--pkStage->m_uiRefCount == 0)
-                    pkStage->ReturnToPool();
-            }
-        }
-        g_memoryManager.Deallocate(pvBase);
-    }
+    delete[] pkElement;
 }
 
-void* __cdecl NiTObjectArray_NiPointer_NiScreenTexture_NiTObjectArray_NiPointer_NiScreenTexture(unsigned int);
-extern int DAT_010ef35c;
-extern int DAT_010ef378;
+template <>
+PassStageArray::NiTArray(unsigned maxSize, unsigned growBy)
+    : m_usMaxSize(static_cast<unsigned short>(maxSize)), m_usSize(0), m_usESize(0),
+      m_usGrowBy(static_cast<unsigned short>(growBy))
+{
+    m_pBase = m_usMaxSize ? new NiPointer<BeamStage>[m_usMaxSize] : nullptr;
+}
+
+// @fnv 0x00e7fe70
+template <>
+PassStageArray::~NiTArray()
+{
+    FreePointerArray(m_pBase);
+}
 
 // @fnv 0x00e80020
-// src: COMMUNITY 0x00e80020
-// pdb: NiTArray<NiPointer<NiD3DTextureStage>,NiTNewInterface<NiPointer<NiD3DTextureStage> > >::`scalar deleting destructor' | NiD3DPass.obj | retail, object-file run extension, low
-// pdb params: this
-void* __fastcall NiTObjectArray_NiPointer_NiD3DTextureStage_Init(void* pThis, int, unsigned int uiMaxSize, unsigned int uiGrowBy)
+template <>
+NiTObjectArray<NiPointer<BeamStage>>::NiTObjectArray(unsigned maxSize, unsigned growBy)
+    : PassStageArray(maxSize, growBy)
 {
-    *(int**)pThis = &DAT_010ef35c;
-    unsigned short usMaxSize = (unsigned short)uiMaxSize;
-    *(unsigned short*)((char*)pThis + 0x8) = usMaxSize;
-    *(unsigned short*)((char*)pThis + 0xe) = (unsigned short)uiGrowBy;
-    *(unsigned short*)((char*)pThis + 0xa) = 0;
-    *(unsigned short*)((char*)pThis + 0xc) = 0;
-    if (usMaxSize > 0)
-        *(void**)((char*)pThis + 4) = NiTObjectArray_NiPointer_NiScreenTexture_NiTObjectArray_NiPointer_NiScreenTexture(usMaxSize);
-    else
-        *(void**)((char*)pThis + 4) = 0;
-    *(int**)pThis = &DAT_010ef378;
-    return pThis;
 }
 
-#include "../../../../include/NiMemObject.h"
-
-void __fastcall FUN_00e7fea0(void* pThis);
-void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* pMem, size_t stElementSize);
-
-// Destroys an array of 0x68-byte elements, calling FUN_00e7fea0 on each and freeing the base block when flags has bit 1 set.
-// @fnv 0x00e80080
-// pdb: NiD3DPass::`vector deleting destructor' | NiD3DPass.obj | retail, object-file run extension, low
-void* __fastcall FUN_00e80080(char* pThis, int, unsigned int flags)
-{
-    if (flags & 2)
-    {
-        int count = *((int*)pThis - 1);
-        void* base = pThis - 4;
-        char* p = pThis + count * 0x68;
-        while (--count >= 0)
-        {
-            p -= 0x68;
-            FUN_00e7fea0(p);
-        }
-        if (flags & 1)
-        {
-            NiMemObject_ReleaseStorage_00aa1490(base, 0x68);
-        }
-        return base;
-    }
-    FUN_00e7fea0(pThis);
-    if (flags & 1)
-    {
-        NiMemObject::operator delete(pThis, 0x68);
-    }
-    return pThis;
-}
+// MSVC supplies the pass vector deleting destructor (0x00e80080) and
+// matching array cookie for the blocks allocated by CreatePassArray.
+extern "C" { NiD3DPassPool* DAT_0126f72c = nullptr; }
 
 namespace fnv_00e80150 {
-
-extern MemoryManager g_memoryManager;
-extern unsigned int* _DAT_0126f72c;
-
-// Allocates a 0x18-byte block, zeroes its first four words, sets words 4 and 5 to 8, and stores it in _DAT_0126f72c (or stores null on failure).
 // @fnv 0x00e80150
 // src: COMMUNITY 0x00e80150
 // pdb: NiD3DPass::InitializePools | NiD3DPass.obj | retail, upstream name already matches, high
 void __cdecl NiD3DPass_InitializePools()
 {
-    unsigned int* p = (unsigned int*)g_memoryManager.Allocate(0x18);
-    if (p != 0)
-    {
-        p[0] = 0;
-        p[1] = 0;
-        p[2] = 0;
-        p[3] = 0;
-        p[4] = 8;
-        p[5] = 8;
-        _DAT_0126f72c = p;
-        return;
-    }
-    _DAT_0126f72c = 0;
+    if (!DAT_0126f72c)
+        DAT_0126f72c = new NiD3DPassPool;
 }
 }  // namespace fnv_00e80150
 
@@ -385,64 +283,55 @@ void* __fastcall FUN_00e7e7a0(void* self, int edx, unsigned int flags)
 }
 }  // namespace fnv_00e7e7a0
 
-namespace fnv_00e7f050 {
-extern MemoryManager g_memoryManager;
-void __fastcall NiD3DPass_ReleaseStorage_00e7f070(void*);
-// Calls FUN_00e7f070 on self, then deallocates self via g_memoryManager when flags has bit 1 set, and returns self.
-// @fnv 0x00e7f050
-void* __fastcall FUN_00e7f050(void* self, int edx, unsigned int flags)
-{
-    NiD3DPass_ReleaseStorage_00e7f070(self);
-    if (flags & 1)
-        g_memoryManager.Deallocate(self);
-    return self;
-}
-}  // namespace fnv_00e7f050
-
-namespace fnv_00e7f070 {
-extern MemoryManager g_memoryManager;
-void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* pMem, unsigned int stElementSize);
 // @fnv 0x00e7f070
-// src: GUESS 0x00e7f070 (confidence: low)
-void __fastcall NiD3DPass_ReleaseStorage_00e7f070(void* apList)
+// ShaderBlockPool owns the chain and destroys one block at a time.
+template <>
+ShaderBlockPool<RenderStateEntry>::Block::~Block()
 {
-    NiMemObject_ReleaseStorage_00aa1490(*(void**)apList, 0x10);
-    void* next = ((void**)apList)[2];
-    if (next)
-    {
-        NiD3DPass_ReleaseStorage_00e7f070(next);
-        g_memoryManager.Deallocate(next);
-    }
+    delete[] entries;
 }
-}  // namespace fnv_00e7f070
 
-void __fastcall NiD3DRenderStateGroup_RestoreRenderStates(void*);
-struct PassLike
+// The allocator is instantiated in the separate entry-pool growth unit.
+// Emit the specialized constructor here even when this unit only deletes.
+template struct ShaderBlockPool<RenderStateEntry>::Block;
+
+// @fnv 0x00e7f050
+RenderStateEntryPool::Block* __fastcall DeleteRenderStateEntryBlock(
+    RenderStateEntryPool::Block* block, void*, unsigned flags)
 {
-    char pad[0x30];
-    void* m_p;
-};
+    auto* next = block->next;
+    block->~Block();
+    while (next)
+    {
+        auto* current = next;
+        next = current->next;
+        delete current;
+    }
+    if (flags & 1)
+        NiMemObject::operator delete(block, sizeof(*block));
+    return block;
+}
+
 // @fnv 0x00e7f7d0
 // src: XBOX_PDB 0x00e7f7d0
 // pdb: NiD3DPass::PostProcessRenderingPass | NiD3DPass.obj | retail, upstream name already matches, high
 // pdb params: uiPass
 // pdb locals: kErr
-unsigned int __fastcall NiD3DPass_PostProcessRenderingPass(PassLike* self, int edx, unsigned int uiPass)
+unsigned int NiD3DPass::PostProcessRenderingPass(unsigned int)
 {
-    if (self->m_p)
-        NiD3DRenderStateGroup_RestoreRenderStates(self->m_p);
+    if (m_pkRenderStateGroup)
+        m_pkRenderStateGroup->RestoreRenderStates();
     return 0;
 }
 
-extern int DAT_011bf558;
 // @fnv 0x00e7f830
 // src: COMMUNITY 0x00e7f830
 void __cdecl NiD3DPass_SetMaxTextureBlendStages(int v)
 {
-    DAT_011bf558 = v;
+    BSStageState::maxBlendStages = v;
 }
 
-extern int DAT_011bf55c;
+unsigned int DAT_011bf55c = 2;
 // @fnv 0x00e7f840
 // src: COMMUNITY 0x00e7f840
 void __cdecl NiD3DPass_SetMaxSimultaneousTextures(int v)
@@ -450,7 +339,7 @@ void __cdecl NiD3DPass_SetMaxSimultaneousTextures(int v)
     DAT_011bf55c = v;
 }
 
-extern int DAT_011bf560;
+unsigned int DAT_011bf560 = 2;
 // @fnv 0x00e7f850
 // src: COMMUNITY 0x00e7f850
 void __cdecl NiD3DPass_SetMaxSamplers(int v)
@@ -458,183 +347,46 @@ void __cdecl NiD3DPass_SetMaxSamplers(int v)
     DAT_011bf560 = v;
 }
 
-namespace fnv_00e7f900 {
-extern MemoryManager g_memoryManager;
-void __fastcall DestroyNode(void*);
-// @fnv 0x00e7f900
-void* __fastcall FUN_00e7f900(void* self, int edx, unsigned int flags)
-{
-    DestroyNode(self);
-    if (flags & 1)
-        g_memoryManager.Deallocate(self);
-    return self;
+namespace {
+NiDX9Renderer* passRenderer;                  // 0x0126f724
+IDirect3DDevice9* passDevice;                 // 0x0126f720
+FnvStartup::DX9RenderState* passRenderState; // 0x0126f728
 }
-}  // namespace fnv_00e7f900
-
-extern int DAT_0126f720;
-extern int DAT_0126f724;
-extern int DAT_0126f728;
 
 // @fnv 0x00e7f920
 // src: COMMUNITY 0x00e7f920
 // pdb: NiD3DPass::SetD3DRenderer | NiD3DPass.obj | retail, upstream name already matches, high
 // pdb params: pkD3DRenderer
-void __cdecl NiD3DPass_SetD3DRenderer(int pkD3DRenderer)
+void __cdecl NiD3DPass_SetD3DRenderer(GraphicsRenderer* renderer)
 {
-    DAT_0126f724 = pkD3DRenderer;
-    if (pkD3DRenderer)
-    {
-        int state = *(int*)((char*)pkD3DRenderer + 0x288);
-        if (DAT_0126f720)
-        {
-            int obj = DAT_0126f720;
-            int vtbl = *(int*)obj;
-            void(__stdcall * release)(int) = (void(__stdcall*)(int)) * ((int*)vtbl + 2);
-            release(obj);
-        }
-        DAT_0126f720 = state;
-        if (state)
-        {
-            int obj = state;
-            int vtbl = *(int*)obj;
-            void(__stdcall * addRef)(int) = (void(__stdcall*)(int)) * ((int*)vtbl + 1);
-            addRef(obj);
-        }
-        DAT_0126f728 = *(int*)((char*)DAT_0126f724 + 0x8b8);
-    }
-    else
-    {
-        if (DAT_0126f720)
-        {
-            int obj = DAT_0126f720;
-            int vtbl = *(int*)obj;
-            void(__stdcall * release)(int) = (void(__stdcall*)(int)) * ((int*)vtbl + 2);
-            release(obj);
-        }
-        DAT_0126f720 = 0;
-        DAT_0126f728 = 0;
-    }
+    // This legacy interface receives the same NiDX9Renderer as the stage code.
+    passRenderer = reinterpret_cast<NiDX9Renderer*>(renderer);
+    auto* nextDevice = passRenderer ? passRenderer->pD3DDevice : nullptr;
+    if (passDevice)
+        passDevice->Release();
+    passDevice = nextDevice;
+    if (passDevice)
+        passDevice->AddRef();
+    passRenderState = passRenderer ? passRenderer->pRenderState : nullptr;
 }
 
-extern int DAT_011bf558;
-struct SubArr
-{
-    char d[0x10];
-    void NiTObjectArray_NiPointer_NiD3DTextureStage_Init(unsigned int, unsigned int);
-};
-struct FUN_00e800f0
-{
-    virtual ~FUN_00e800f0();
-    bool b4;
-    int pad8[3];
-    int f14, f18, f1c;
-    SubArr sub;
-    int f30, f34, f38, f3c, f40, f44, f48;
-    char b4c;
-    int f50, f54, f58, f5c;
-    char b60, b61;
-    int f64;
-    FUN_00e800f0();
-};
 // @fnv 0x00e800f0
 // pdb: NiD3DPass::NiD3DPass | NiD3DPass.obj | retail, object-file run extension, low
-FUN_00e800f0::FUN_00e800f0()
+NiD3DPass::NiD3DPass()
+    : m_szName{}, m_uiCurrentStage(0), m_uiStageCount(0), m_uiTexturesPerPass(0),
+      m_kStages(BSStageState::maxBlendStages, 4), m_pkRenderStateGroup(nullptr),
+      m_pcPixelShaderProgramFile(nullptr), m_pcPixelShaderEntryPoint(nullptr),
+      m_pcPixelShaderTarget(nullptr), cEnabledStages(0), m_pcVertexShaderProgramFile(nullptr),
+      m_pcVertexShaderEntryPoint(nullptr), m_pcVertexShaderTarget(nullptr),
+      m_bSoftwareVP(false), m_bRendererOwned(false), m_uiRefCount(0)
 {
-    f14 = 0;
-    f18 = 0;
-    f1c = 0;
-    sub.NiTObjectArray_NiPointer_NiD3DTextureStage_Init(DAT_011bf558, 4);
-    f30 = 0;
-    f34 = 0;
-    f38 = 0;
-    f3c = 0;
-    f40 = 0;
-    f44 = 0;
-    f48 = 0;
-    b4c = 0;
-    f50 = 0;
-    f54 = 0;
-    f58 = 0;
-    f5c = 0;
-    b60 = 0;
-    b61 = 0;
-    f64 = 0;
-    b4 = 0;
 }
 
-extern "C" int __cdecl AllocatePoolItem();
-
-struct FUN_00e7dc60_struct
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0c;
-    int m_10;
-    int m_14;
-    int m_18;
-    int m_1c;
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2c;
-    int m_30;
-    int m_34;
-    int m_38;
-    int m_3c;
-    int m_40;
-    int m_44;
-    int m_48;
-    int m_4c;
-    int m_50;
-    int m_54;
-    int m_58;
-    unsigned short m_5c;
-    unsigned char m_5e;
-    unsigned char m_5f;
-    int m_60;
-    unsigned char m_64;
-    int m_68;
-    int m_6c;
-    int m_70;
-    int m_74;
-    int m_78;
-    int m_7c;
-    int m_80;
-    int m_84;
-    int m_88;
-    int m_8c;
-    int m_90;
-    int m_94;
-    int m_98;
-    int m_9c;
-    int m_a0;
-    int m_a4;
-    int m_a8;
-    int m_ac;
-    int m_b0;
-    int m_b4;
-    int m_b8;
-    int m_bc;
-
-    FUN_00e7dc60_struct* Initialize();
-};
-
-// Zeroes several fields, sets m_64 to 1, stores the result of AllocatePoolItem in m_10, and returns this.
 // @fnv 0x00e7dc60
-FUN_00e7dc60_struct* FUN_00e7dc60_struct::Initialize()
+StageReturn::StageReturn() : BeamStage()
 {
-    m_04 = 0;
-    m_0c = 0;
-    m_14 = 0;
-    m_18 = 0;
-    m_5c = 0;
-    m_5e = 0;
-    m_5f = 0;
-    m_60 = 0;
-    m_64 = 1;
-    m_10 = AllocatePoolItem();
-    return this;
+    m_bEnableState = true;
+    m_pTextureState = AllocatePoolItem();
 }
 
 struct Dummy00e7dc40
@@ -653,160 +405,47 @@ void* Dummy00e7dc40::FUN_00e7dc40(unsigned int flags)
     return this;
 }
 
-struct Holder_00e89060
-{
-    bool GetSlotValue(int, void*&, bool&);
-};
-struct Outer_00e7ddf0
-{
-    char _0[4];
-    void* m4;
-    char _8[8];
-    Holder_00e89060* m10;
-    void* NiD3DTextureStage_GetTexCoordIndex();
-};
-// Calls GetSlotValue with key 11 and returns the resulting pointer if it succeeds, otherwise returns m4.
 // @fnv 0x00e7ddf0
-// src: COMMUNITY 0x00e7ddf0
-void* Outer_00e7ddf0::NiD3DTextureStage_GetTexCoordIndex()
+unsigned int BeamStage::GetTexCoordIndex() const
 {
-    void* pResult = 0;
-    bool b = false;
-    return m10->GetSlotValue(11, pResult, b) ? pResult : m4;
+    int value = 0;
+    bool saved = false;
+    return m_pTextureState->GetSlotValue(11, &value, &saved) ? static_cast<unsigned int>(value) : m_uiStage;
 }
 
-extern int EmptyFS;
-void __cdecl NiShaderFactory_ReleaseGlobalShaderConstant(char**);
-void __cdecl ResetAndRegister(void*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-struct Holder00e7de30
-{
-    int _0;
-    int _4;
-    char* _8;
-};
-struct This00e7de30
-{
-    char _00[16];
-    void* _10;
-    char _14[4];
-    Holder00e7de30* _18;
-    void UpdateReferenceState_00e7de30();
-};
 // @fnv 0x00e7de30
-// src: GUESS 0x00e7de30 (confidence: low)
-// pdb: ShadowSceneLight::SetClipSpacePlanes | ShadowLightShader.obj | retail, object-file run extension, low
-// pdb params: apfClipPlanes
-void This00e7de30::UpdateReferenceState_00e7de30()
+BeamStage::~BeamStage()
 {
-    Holder00e7de30* p = _18;
-    if (p)
-    {
-        if (p->_8 != *(char**)&EmptyFS)
-            InterlockedIncrement((volatile long*)(p->_8 - 8));
-        char* tmp = p->_8;
-        NiShaderFactory_ReleaseGlobalShaderConstant(&tmp);
-        if (tmp != *(char**)&EmptyFS)
-            InterlockedDecrement((volatile long*)(tmp - 8));
-    }
-    ResetAndRegister(_10);
+    ReleaseConstant();
+    ResetAndRegister(m_pTextureState);
 }
 
-namespace fnv_00e7fc80 {
-extern MemoryManager g_memoryManager;
-struct Obj
-{
-    virtual void Foo(int);
-};
-struct Node
-{
-    Obj* p0;
-    int unk4;
-    Node* p8;
-    void DestroyNode();
-};
 // @fnv 0x00e7fc80
-void Node::DestroyNode()
+// The pool walks the chain, each block owns its array.
+template <>
+ShaderBlockPool<NiD3DPass>::Block::~Block()
 {
-    if (p0)
-    {
-        if (*(int*)((char*)p0 - 4) != 0)
-            p0->Foo(3);
-        else
-            g_memoryManager.Deallocate((char*)p0 - 4);
-    }
-    Node* next = p8;
-    if (next)
-    {
-        next->DestroyNode();
-        g_memoryManager.Deallocate(next);
-    }
+    delete[] entries;
 }
-}  // namespace fnv_00e7fc80
-
-namespace fnv_00e7fe70 {
-extern MemoryManager g_memoryManager;
-extern int DAT_010ef35c;
-void __cdecl FreePointerArray(void*);
-struct S
-{
-    int vfptr;
-    void* ptr;
-    void* FUN_00e7fe70(unsigned int);
-};
-// @fnv 0x00e7fe70
-void* S::FUN_00e7fe70(unsigned int auiFlags)
-{
-    void* tmp = ptr;
-    vfptr = (int)&DAT_010ef35c;
-    FreePointerArray(tmp);
-    if (auiFlags & 1)
-        g_memoryManager.Deallocate(this);
-    return this;
-}
-}  // namespace fnv_00e7fe70
-
-extern short DAT_0126f958[];
-
-struct FUN_00e89060_shell
-{
-    char m_00[0x0c];
-    char m_0c[0x20];
-    char m_2c;
-    char m_2d[0x2f];
-    char m_5c;
-    char m_5d[0x1f];
-    int m_7c;
-    int m_80[2];
-    bool GetSlotValue(int index, int* out, bool* flag);
-};
+// The pool shutdown caller is in a different unit.
+template struct ShaderBlockPool<NiD3DPass>::Block;
 
 // @fnv 0x00e89060
-bool FUN_00e89060_shell::GetSlotValue(int index, int* apiOut, bool* apbFlag)
+bool BeamTextureState::GetSlotValue(int index, int* value, bool* savedSlot)
 {
-    if ((unsigned short)DAT_0126f958[index] < 8)
-    {
-        unsigned int i = (unsigned short)DAT_0126f958[index];
-        if (reinterpret_cast<char*>(this)[i + 0x5c])
-        {
-            *apiOut = reinterpret_cast<int*>(this)[i + 0x0f];
-            *apbFlag = false;
-            return true;
-        }
-        if (reinterpret_cast<char*>(this)[i + 0x2c])
-        {
-            *apiOut = reinterpret_cast<int*>(this)[i + 0x03];
-            *apbFlag = true;
-            return true;
-        }
-    }
-    return false;
+    if (static_cast<unsigned int>(index) >= 33)
+        return false;
+    const auto slot = BSStageState::stageIndex[index];
+    if (slot >= 8 || (!current.enabled[slot] && !saved.enabled[slot]))
+        return false;
+    *savedSlot = !current.enabled[slot];
+    *value = (*savedSlot ? saved : current).values[slot];
+    return true;
 }
 
 namespace fnv_00e7f7f0 {
-extern unsigned int DAT_011bf558;
-extern unsigned int DAT_011bf55c;
 struct DummyStruct
 {
     unsigned char _pad0[0x14];
@@ -819,7 +458,7 @@ struct DummyStruct
 // src: COMMUNITY 0x00e7f7f0
 unsigned char DummyStruct::NiD3DPass_CheckFreeStages(unsigned int a1, unsigned int a2)
 {
-    if (DAT_011bf558 < a1 + m14)
+    if (BSStageState::maxBlendStages < a1 + m14)
         return 0;
     if (DAT_011bf55c < m1c + a2)
         return 0;
@@ -965,100 +604,45 @@ void TexArray_e7fd20::NiD3DPass_SetAtGrow(unsigned int uiMaxSize)
     FreePointerArray(pOldEntries);
 }
 
-extern int DAT_0126f6c0;
-extern int DAT_0126f6c4;
-extern int DAT_0126f6c8;
-
-// @fnv 0x00e7e8d0
-// src: COMMUNITY 0x00e7e8d0
-// pdb: NiD3DTextureStage::SetD3DRenderer | NiD3DTextureStage.obj | retail, upstream name already matches, high
-// pdb params: pkD3DRenderer
-void NiD3DTextureStage_SetD3DRenderer(int pkD3DRenderer)
+namespace BSStageState
 {
-    DAT_0126f6c4 = pkD3DRenderer;
-    if (pkD3DRenderer)
-    {
-        int pNewObject = *(int*)(pkD3DRenderer + 0x288);
-        if (DAT_0126f6c0)
-        {
-            typedef void(__stdcall * ReleaseFunction)(int);
-            ReleaseFunction release = (ReleaseFunction) * (int**)(*(int**)DAT_0126f6c0 + 2);
-            release(DAT_0126f6c0);
-        }
-        DAT_0126f6c0 = pNewObject;
-        if (pNewObject)
-        {
-            typedef void(__stdcall * AddRefFunction)(int);
-            AddRefFunction addRef = (AddRefFunction) * (int**)(*(int**)pNewObject + 1);
-            addRef(pNewObject);
-        }
-        DAT_0126f6c8 = *(int*)(DAT_0126f6c4 + 0x8b8);
-    }
-    else
-    {
-        if (DAT_0126f6c0)
-        {
-            typedef void(__stdcall * ReleaseFunction)(int);
-            ReleaseFunction release = (ReleaseFunction) * (int**)(*(int**)DAT_0126f6c0 + 2);
-            release(DAT_0126f6c0);
-        }
-        DAT_0126f6c0 = 0;
-        DAT_0126f6c8 = 0;
-    }
+    unsigned int maxBlendStages = 2;
+    static NiDX9Renderer* renderer = nullptr;
+    static IDirect3DDevice9* device = nullptr;
+    static FnvStartup::DX9RenderState* renderState = nullptr;
+    static D3DMATRIX transform = {};
 }
 
-extern int DAT_0126f9a0;
+#ifndef _WIN64
+static_assert(offsetof(NiDX9Renderer, pD3DDevice) == 0x288, "Stage device");
+static_assert(offsetof(NiDX9Renderer, pRenderState) == 0x8b8, "Stage render state");
+#endif
+
+// @fnv 0x00e7e8d0
+void NiD3DTextureStage_SetD3DRenderer(NiDX9Renderer* next)
+{
+    using namespace BSStageState;
+    renderer = next;
+    IDirect3DDevice9* nextDevice = next ? next->pD3DDevice : nullptr;
+    if (device)
+        device->Release();
+    device = nextDevice;
+    if (device)
+        device->AddRef();
+    renderState = next ? next->pRenderState : nullptr;
+    // A remembered bind on one device is not a bind on its replacement.
+    for (auto& texture : textures)
+        texture = nullptr;
+}
 
 // @fnv 0x00e89670
-void ResetAndRegister(D3DRenderStateGroup* apObject)
+void ResetAndRegister(BeamTextureState* state)
 {
-    if (*reinterpret_cast<unsigned char*>(apObject) != 0)
+    if (state && state->pooled)
     {
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x0c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x10) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x14) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x18) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x1c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x20) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x24) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x28) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x2c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x30) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x3c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x40) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x44) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x48) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x4c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x50) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x54) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x58) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x5c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x60) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x6c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x70) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x74) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x78) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x7c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x80) = 0;
-        *reinterpret_cast<unsigned char*>(reinterpret_cast<unsigned char*>(apObject) + 0x84) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x90) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x94) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x98) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x9c) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0xa0) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0xa4) = 0;
-        *reinterpret_cast<unsigned char*>(reinterpret_cast<unsigned char*>(apObject) + 0xa8) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0xb0) = 0;
-        *reinterpret_cast<unsigned char*>(reinterpret_cast<unsigned char*>(apObject) + 0xb4) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x34) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x04) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x88) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0x64) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(apObject) + 0xac) = 0;
-
-        D3DRenderStateGroup* group = apObject;
-        reinterpret_cast<NiTSet<D3DRenderStateGroup*, NiTMallocInterface<D3DRenderStateGroup*> >*>(DAT_0126f9a0)
-            ->Add(group);
+        *state = BeamTextureState();
+        state->pooled = 1;
+        DAT_0126f9a0->Put(state);
     }
 }
 
@@ -1170,17 +754,10 @@ struct Arg
     int unk00, unk04, unk08;
     Geometry* geometry;
 };
-struct TextureStage
-{
-    int unk00, unk04;
-    Texture* texture;
-    void ApplyPairToState(int);
-    void FUN_00e7eb00(int);
-};
 struct Pass
 {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20;
-    TextureStage** stages;
+    BeamStage** stages;
     int unk28, unk2c, unk30, unk34, unk38, unk3c, unk40;
     void* target;
 };
@@ -1238,14 +815,14 @@ struct Shader
 void Shader::SetupTextureStages(Arg* arg)
 {
     Geometry* geometry = arg->geometry;
-    TextureStage* stage = DAT_0126f74c->stages[0];
-    stage->texture = geometry->texture->value;
+    BeamStage* stage = DAT_0126f74c->stages[0];
+    stage->m_pkTexture = geometry->texture->value;
     stage->ApplyPairToState(geometry->v56());
     stage = DAT_0126f74c->stages[1];
-    stage->texture = GetTextureByIndex(geometry, 0);
+    stage->m_pkTexture = GetTextureByIndex(geometry, 0);
     stage->ApplyPairToState(geometry->v56());
-    DAT_0126f74c->stages[0]->FUN_00e7eb00(0);
-    DAT_0126f74c->stages[1]->FUN_00e7eb00(0);
+    DAT_0126f74c->stages[0]->ApplyRenderStateChanges(false);
+    DAT_0126f74c->stages[1]->ApplyRenderStateChanges(false);
     Geometry* source = DAT_011f91e0[0];
     NiTransform* transform = &source->transform;
     Matrix4 matrix;
@@ -1317,562 +894,150 @@ NiDX9AdditionalDepthStencilBufferData::NiDX9AdditionalDepthStencilBufferData() t
     LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION*>(&DAT_0126f600));
 }
 
-extern int DAT_011bf558;
-extern int DAT_011bf560;
-extern int DAT_0126f6c8;
 
-class DispatchObject
+// The native renderer registers the common stage device and state directly;
+// the legacy shader interface also retains a pass-specific device reference.
+static IDirect3DDevice9* PassDevice()
 {
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0a();
-    virtual void v0b();
-    virtual void v0c();
-    virtual void v0d();
-    virtual void v0e();
-    virtual void v0f();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1a();
-    virtual void v1b();
-    virtual void v1c();
-    virtual void v1d();
-    virtual void v1e();
-    virtual void v1f();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2a();
-    virtual void v2b();
-    virtual void v2c();
-    virtual void v2d();
-    virtual void v2e();
-    virtual void v2f();
-    virtual void v30(int a, int b, int c, int d);
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v_dc(int a, int b);
-};
+    return passRenderer ? passDevice : BSStageState::device;
+}
 
-// For each index from start up to DAT_011bf558, calls v_dc and v30 with fixed arguments; then calls v_dc for remaining indices up to DAT_011bf560.
+static FnvStartup::DX9RenderState* PassState()
+{
+    return passRenderer ? passRenderState : BSStageState::renderState;
+}
+
 // @fnv 0x00e7dd50
 // src: COMMUNITY 0x00e7dd50
 void __cdecl NiD3DTextureStage_DisableStage(int start)
 {
-    unsigned int i = (unsigned int)start;
-    if (i < (unsigned int)DAT_011bf558)
+    using namespace BSStageState;
+    if (!device || !renderState)
+        return;
+    unsigned i = static_cast<unsigned>(start);
+    for (; i < maxBlendStages || i < DAT_011bf560; ++i)
     {
-        do
+        device->SetTexture(i, nullptr);
+        if (i < sizeof(textures) / sizeof(textures[0]))
+            textures[i] = nullptr;
+        if (i < maxBlendStages)
         {
-            DispatchObject* obj = (DispatchObject*)DAT_0126f6c8;
-            obj->v_dc((int)i, 0);
-            obj = (DispatchObject*)DAT_0126f6c8;
-            obj->v30((int)i, 1, 1, 0);
-            obj = (DispatchObject*)DAT_0126f6c8;
-            obj->v30((int)i, 4, 1, 0);
-            obj = (DispatchObject*)DAT_0126f6c8;
-            obj->v30((int)i, 0x18, 0, 0);
-        } while (++i < (unsigned int)DAT_011bf558);
-    }
-    while (i < (unsigned int)DAT_011bf560)
-    {
-        DispatchObject* obj = (DispatchObject*)DAT_0126f6c8;
-        obj->v_dc((int)i, 0);
-        ++i;
+            renderState->SetStage(i, D3DTSS_COLOROP, D3DTOP_DISABLE);
+            renderState->SetStage(i, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+            renderState->SetStage(i, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+        }
     }
 }
 
-struct E7DE90State
-{
-    void NiD3DTextureStageGroup_SetSamplerState(unsigned int uiStage, unsigned int uiValue, unsigned int uiExtra, bool bFlag);
-};
-
-struct E7DE90Pair
-{
-    unsigned int uiFirst;
-    unsigned int uiSecond;
-};
-
-extern E7DE90Pair g_aE7DE90Pairs[];
-
-class E7DE90Owner
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    E7DE90State* m_pkState;
-
-    void ApplyPairToState(unsigned int uiIndex);
-};
-
-// Looks up the pair at uiIndex and passes its first and second values to the state object as stages 1 and 2.
 // @fnv 0x00e7de90
-// pdb: ShadowLightShader::SetTextureMode | ShadowLightShader.obj | retail, call graph, high
-// pdb params: apStage, apProp
-void E7DE90Owner::ApplyPairToState(unsigned int uiPairIndex)
+void BeamStage::ApplyPairToState(unsigned int index)
 {
-    E7DE90Pair kPair = g_aE7DE90Pairs[uiPairIndex];
-    m_pkState->NiD3DTextureStageGroup_SetSamplerState(1, kPair.uiFirst, 0, false);
-    kPair = g_aE7DE90Pairs[uiPairIndex];
-    m_pkState->NiD3DTextureStageGroup_SetSamplerState(2, kPair.uiSecond, 0, false);
+    m_pTextureState->NiD3DTextureStageGroup_SetSamplerState(1, BSStageState::addresses[index].u, 0, false);
+    m_pTextureState->NiD3DTextureStageGroup_SetSamplerState(2, BSStageState::addresses[index].v, 0, false);
 }
 
-struct E7DEF0ClampEntry
-{
-    unsigned int m_uiAddressV;
-    unsigned int m_uiAddressU;
-    unsigned int m_uiAddressW;
-};
-
-class E7DEF0TextureState
-{
-  public:
-    void SetSamplerState(unsigned int uiState, unsigned int uiValue, unsigned int uiStage, bool bSave);
-};
-
-class E7DEF0TextureStage
-{
-  public:
-    static E7DEF0ClampEntry ms_akClampModes[];
-
-    static E7DEF0ClampEntry GetClampEntry(int eMode)
-    {
-        return ms_akClampModes[eMode];
-    }
-
-    int m_eClampMode;
-    int unk04;
-    int unk08;
-    int unk0C;
-    E7DEF0TextureState* m_pkState;
-
-    void NiD3DTextureStage_SetFilterMode(int eMode);
-};
-
-// SetClampMode
-// Sets sampler states 5, 6 and 7 to the U, V and W addresses of the clamp entry for eMode, then stores eMode in m_eClampMode.
 // @fnv 0x00e7def0
-// src: COMMUNITY 0x00e7def0
-// pdb: BSShaderPPLightingProperty::GetRefractionPower | ShadowLightShader.obj | debug, object-file run extension, low
-void E7DEF0TextureStage::NiD3DTextureStage_SetFilterMode(int eMode)
+void BeamStage::NiD3DTextureStage_SetFilterMode(unsigned int mode)
 {
-    m_pkState->SetSamplerState(5, GetClampEntry(eMode).m_uiAddressU, 0, false);
-    m_pkState->SetSamplerState(6, GetClampEntry(eMode).m_uiAddressV, 0, false);
-    m_pkState->SetSamplerState(7, GetClampEntry(eMode).m_uiAddressW, 0, false);
-    m_eClampMode = eMode;
+    const auto& filter = BSStageState::filters[mode];
+    m_pTextureState->NiD3DTextureStageGroup_SetSamplerState(5, filter.magFilter, 0, false);
+    m_pTextureState->NiD3DTextureStageGroup_SetSamplerState(6, filter.minFilter, 0, false);
+    m_pTextureState->NiD3DTextureStageGroup_SetSamplerState(7, filter.mipFilter, 0, false);
+    unk00 = mode;
 }
 
-extern int DAT_011bf558;
-extern int DAT_0126f6c0;
-extern int DAT_0126f6c4;
-extern int DAT_0126f6c8;
-extern int DAT_011a9608;
-struct PassState
+// The native renderer has a state cache, not the original DX9 vtable.
+void BSStageState::SetGroupStage(unsigned stage, unsigned key, unsigned value)
 {
-    int status;
-    unsigned int handle;
-    void* texture;
-    int reserved;
-    Holder_00e89060* holder;
-    void SendDeviceCommands(void* item);
-    void BindTexture();
-    void ApplyPassState();
-};
-typedef void(__thiscall* DeviceStageFn)(void*, unsigned int, int, void*, int);
-typedef void(__thiscall* DeviceStateFn)(void*, unsigned int, int);
-typedef void(__thiscall* DeviceDisableFn)(void*, unsigned int, int, int, int);
-typedef int(__thiscall* ObjectQueryFn)(void*, void*, char*, char*, int*);
-typedef void(__stdcall* DeviceFinishFn)(void*, unsigned int, int, int);
+    groupRenderer->SetStage(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(key), value);
+}
+
+void BSStageState::SetGroupSampler(unsigned stage, unsigned key, unsigned value)
+{
+    groupRenderer->SetSampler(stage, static_cast<D3DSAMPLERSTATETYPE>(key), value);
+}
+
 // @fnv 0x00e7ea00
-void PassState::ApplyPassState()
+void BeamStage::ApplyPassState()
 {
-    union
-    {
-        bool needsStage;
-        char byteA;
-    };
-    if (handle < (unsigned int)DAT_011bf558)
-    {
-        void* replacement = 0;
-        needsStage = false;
-        bool valid = holder->GetSlotValue(11, replacement, needsStage);
-        void* chosen = valid ? replacement : (void*)handle;
-        void* d = (void*)DAT_0126f6c8;
-        ((DeviceStageFn)(*(void***)d)[48])(d, handle, 11, chosen, 0);
-    }
-    int queryResult = 0;
-    char byteB;
-    int resultInfo;
+    using namespace BSStageState;
+    if (m_uiStage < maxBlendStages)
+        renderState->SetStage(m_uiStage, D3DTSS_TEXCOORDINDEX, GetTexCoordIndex());
+
+    bool mipmaps = false, nonPowerOfTwo = false;
+    auto* texture = m_pkTexture ? GetTextureData(*renderer, *static_cast<NiTexture*>(m_pkTexture),
+                                               mipmaps, nonPowerOfTwo) : nullptr;
+    device->SetTexture(m_uiStage, texture);
     if (texture)
     {
-        void* service = ((void**)DAT_0126f6c4)[0x8c4 / 4];
-        queryResult = ((ObjectQueryFn)(*(void***)service)[3])(service, texture, &byteA, &byteB, &resultInfo);
-    }
-    {
-        void* d = (void*)DAT_0126f6c8;
-        ((DeviceStateFn)(*(void***)d)[55])(d, handle, queryResult);
-    }
-    if (queryResult)
-    {
-        if (!byteB)
-        {
-            void* d = (void*)DAT_0126f6c8;
-            ((DeviceDisableFn)(*(void***)d)[51])(d, handle, 7, 0, 0);
-        }
-        SendDeviceCommands((void*)resultInfo);
+        if (!mipmaps)
+            renderState->SetSampler(m_uiStage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        SendDeviceCommands(nonPowerOfTwo);
         BindTexture();
     }
-    if (status == 6)
-    {
-        void* output = (void*)DAT_0126f6c0;
-        ((DeviceFinishFn)(*(void***)output)[69])(output, handle, 10, DAT_011a9608);
-    }
+    if (unk00 == 6)
+        device->SetSamplerState(m_uiStage, D3DSAMP_MAXANISOTROPY, maxAnisotropy);
 }
 
-// apply every enabled pass, and clear the passes left over from a longer previous shader.
-
-class F860RenderState
+// 0x00e91190. The PC renderer obtains its +0x5d5 flag from bit 7 of
+// the D3D device's creation behavior (0x00e7338a). A change in processing
+// mode invalidates the current vertex shader (0x00e90e70).
+static void SetPassSoftwareVP(IDirect3DDevice9& device, bool software)
 {
-  public:
-    virtual void Unk_00();
-    virtual void Unk_01();
-    virtual void Unk_02();
-    virtual void Unk_03();
-    virtual void Unk_04();
-    virtual void Unk_05();
-    virtual void Unk_06();
-    virtual void Unk_07();
-    virtual void Unk_08();
-    virtual void Unk_09();
-    virtual void Unk_0A();
-    virtual void Unk_0B();
-    virtual void Unk_0C();
-    virtual void Unk_0D();
-    virtual void Unk_0E();
-    virtual void Unk_0F();
-    virtual void Unk_10();
-    virtual void Unk_11();
-    virtual void Unk_12();
-    virtual void Unk_13();
-    virtual void Unk_14();
-    virtual void Unk_15();
-    virtual void Unk_16();
-    virtual void Unk_17();
-    virtual void Unk_18();
-    virtual void Unk_19();
-    virtual void Unk_1A();
-    virtual void Unk_1B();
-    virtual void Unk_1C();
-    virtual void Unk_1D();
-    virtual void Unk_1E();
-    virtual void Unk_1F();
-    virtual void Unk_20();
-    virtual void Unk_21();
-    virtual void Unk_22();
-    virtual void Unk_23();
-    virtual void Unk_24();
-    virtual void Unk_25();
-    virtual void Unk_26();
-    virtual void Unk_27();
-    virtual void Unk_28();
-    virtual void Unk_29();
-    virtual void Unk_2A();
-    virtual void Unk_2B();
-    virtual void Unk_2C();
-    virtual void Unk_2D();
-    virtual void Unk_2E();
-    virtual void Unk_2F();
-    virtual void Unk_30();
-    virtual void Unk_31();
-    virtual void Unk_32();
-    virtual void Unk_33();
-    virtual void Unk_34();
-    virtual void Unk_35();
-    virtual void Unk_36();
-    virtual void Unk_37();
-    virtual void Unk_38();
-    virtual void Unk_39();
-    virtual void SetAlphaEnable(bool bEnable);
-};
-extern F860RenderState* g_pkF860RenderState;
-extern unsigned int g_uiF860MaxPasses;
-void __cdecl F860ClearPasses(unsigned int uiFirst);
-
-class F860Material
-{
-  public:
-    virtual void Unk_00();
-    virtual void Unk_01();
-    virtual void Unk_02();
-    virtual void Unk_03();
-    virtual void Unk_04();
-    virtual void Unk_05();
-    virtual void Unk_06();
-    virtual void Unk_07();
-    virtual void Unk_08();
-    virtual void Unk_09();
-    virtual void Unk_0A();
-    virtual void Unk_0B();
-    virtual void Unk_0C();
-    virtual void Unk_0D();
-    virtual void Unk_0E();
-    virtual void Unk_0F();
-    virtual void Unk_10();
-    virtual void Unk_11();
-    virtual void Unk_12();
-    virtual void Unk_13();
-    virtual void Unk_14();
-    virtual void Unk_15();
-    virtual void Unk_16();
-    virtual void Unk_17();
-    virtual void Unk_18();
-    virtual void Unk_19();
-    virtual void Unk_1A();
-    virtual void Unk_1B();
-    virtual void Unk_1C();
-    virtual void Unk_1D();
-    virtual void Unk_1E();
-    virtual void Unk_1F();
-    virtual void Unk_20();
-    virtual void Unk_21();
-    virtual void Unk_22();
-    virtual void Unk_23();
-    virtual void Unk_24();
-    virtual bool GetAlphaEnable();
-};
-
-class F860Group
-{
-  public:
-    void Update();
-};
-
-class F860Pass
-{
-  public:
-    bool Apply(bool bForce);
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    bool m_bEnableState;
-};
-
-class F860Shader
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    F860Pass** m_ppkPasses;
-    unsigned short unk28;
-    unsigned short m_usPassCount;
-    int unk2C;
-    F860Group* m_pkActorGroup;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    F860Material* m_pkMaterial;
-    bool m_bAlphaEnable;
-
-    unsigned int RenderShader(void* pvGeometry, void* pvSkin, void* pvPartition, void* pvRendererData,
-                              void* pvProperties, void* pvEffects, void* pvWorld, void* pvBound);
-};
+    D3DDEVICE_CREATION_PARAMETERS creation{};
+    if (SUCCEEDED(device.GetCreationParameters(&creation)) &&
+        (creation.BehaviorFlags & D3DCREATE_MIXED_VERTEXPROCESSING) &&
+        !!device.GetSoftwareVertexProcessing() != software)
+    {
+        device.SetSoftwareVertexProcessing(software);
+        device.SetVertexShader(nullptr);
+    }
+}
 
 // @fnv 0x00e7f860
-unsigned int F860Shader::RenderShader(void* pvGeometry, void* pvSkin, void* pvPartition, void* pvRendererData,
-                                      void* pvProperties, void* pvEffects, void* pvWorld, void* pvBound)
+unsigned NiD3DPass::SetupRenderingPass(
+    NiGeometry*, const NiSkinInstance*, NiGeometryBufferData*, const NiPropertyState*,
+    const NiDynamicEffectState*, const NiTransform*, const NiBound*, unsigned)
 {
-    unsigned int uiResult = 0;
-    F860Material* pkMaterial = m_pkMaterial;
-    if (pkMaterial)
-        g_pkF860RenderState->SetAlphaEnable(pkMaterial->GetAlphaEnable());
-    else
-        g_pkF860RenderState->SetAlphaEnable(m_bAlphaEnable);
-
-    if (m_pkActorGroup)
-        m_pkActorGroup->Update();
-
-    unsigned int ItemUpdateArray = m_usPassCount;
-    unsigned int i;
-    for (i = 0; i < ItemUpdateArray; i++)
+    if (auto* device = PassDevice())
     {
-        F860Pass* pkPass = m_ppkPasses[i];
-        if (!pkPass)
+        const auto* vertex = m_spVertexShader.m_pObject;
+        SetPassSoftwareVP(*device, vertex ? vertex->UsesSoftwareVP() : m_bSoftwareVP);
+    }
+    if (m_pkRenderStateGroup)
+        m_pkRenderStateGroup->ApplyGroupEntries();
+
+    unsigned result = 0;
+    unsigned i = 0;
+    for (; i < m_kStages.m_usSize; ++i)
+    {
+        auto* stage = m_kStages.m_pBase[i].m_pObject;
+        if (!stage)
             break;
-        if (pkPass->m_bEnableState)
-            uiResult = pkPass->Apply(false);
+        if (stage->m_bEnableState)
+            result = stage->ApplyRenderStateChanges(false);
     }
-    if (i < g_uiF860MaxPasses)
-        F860ClearPasses(i);
-    return uiResult;
+    if (i < DAT_011bf560)
+        NiD3DTextureStage_DisableStage(i);
+    return result;
 }
-
-extern "C" void __cdecl ReleaseRenderStateGroup_e7fea0(D3DRenderStateGroup* pkGroup);
-
-struct PassRefObject_e7fea0
-{
-    virtual void vfn_00();
-    virtual void DeleteThis();
-    long m_lRefCount;
-};
-
-inline void ReleaseRef_e7fea0(PassRefObject_e7fea0* p)
-{
-    if (InterlockedDecrement(&p->m_lRefCount) == 0)
-        p->DeleteThis();
-}
-
-struct PassPtr_e7fea0
-{
-    PassRefObject_e7fea0* m_pObject;
-    void DecRef()
-    {
-        if (m_pObject)
-            ReleaseRef_e7fea0(m_pObject);
-    }
-    void Clear()
-    {
-        if (m_pObject)
-        {
-            ReleaseRef_e7fea0(m_pObject);
-            m_pObject = 0;
-        }
-    }
-};
-
-typedef NiTArray<TexPtr_e7fd20, NiTMallocInterface<TexPtr_e7fd20> > StageArray_e7fea0;
-template <> inline NiTArray<TexPtr_e7fd20, NiTMallocInterface<TexPtr_e7fd20> >::~NiTArray()
-{
-        FreePointerArray(m_pBase);
-    }
-
-struct StageArrayStorage_e7fea0
-{
-    void* m_pVtbl;
-    TexPtr_e7fd20* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-};
-
-struct FUN_00e7fea0
-{
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    unsigned int m_uiStageMask;
-    unsigned int m_uiNumberOfStages;
-    unsigned int m_uiStageOffset;
-    StageArrayStorage_e7fea0 m_kStageArray;
-    D3DRenderStateGroup* m_pRenderStateGroup;
-    PassPtr_e7fea0 m_spFirstShaderConstantMap;
-    char* m_pcPixelShaderFile;
-    char* m_pcPixelShaderFunction;
-    char* m_pcPixelShaderProfile;
-    PassPtr_e7fea0 m_spPixelShaderObject;
-    PassPtr_e7fea0 m_spSecondShaderConstantMap;
-    char m_bUsesSecondShaderConstantMap;
-    char* m_pcVertexShaderFile;
-    char* m_pcVertexShaderFunction;
-    char* m_pcVertexShaderProfile;
-    PassPtr_e7fea0 m_spVertexShaderObject;
-    bool m_bIsInitialized;
-    bool m_bHasBeenApplied;
-    unsigned int m_uiRefCount;
-    virtual ~FUN_00e7fea0();
-};
 
 // @fnv 0x00e7fea0
-FUN_00e7fea0::~FUN_00e7fea0()
+NiD3DPass::~NiD3DPass()
 {
-    ReleaseRenderStateGroup_e7fea0(m_pRenderStateGroup);
-    m_spFirstShaderConstantMap.Clear();
-    NiFree(m_pcPixelShaderFile);
-    NiFree(m_pcPixelShaderFunction);
-    NiFree(m_pcPixelShaderProfile);
-    m_spPixelShaderObject.Clear();
-    m_spSecondShaderConstantMap.Clear();
-    NiFree(m_pcVertexShaderFile);
-    NiFree(m_pcVertexShaderFunction);
-    NiFree(m_pcVertexShaderProfile);
-    m_spVertexShaderObject.Clear();
-    StageArray_e7fea0* pkStages = (StageArray_e7fea0*)&m_kStageArray;
-    pkStages->RemoveAll();
-    m_uiStageMask = 0;
-    m_uiNumberOfStages = 0;
-    m_uiStageOffset = 0;
-    m_spVertexShaderObject.DecRef();
-    m_spSecondShaderConstantMap.DecRef();
-    m_spPixelShaderObject.DecRef();
-    m_spFirstShaderConstantMap.DecRef();
-    pkStages->StageArray_e7fea0::~StageArray_e7fea0();
+    D3DRenderStateGroup::ReleaseRenderStateGroup(m_pkRenderStateGroup);
+    ReleasePassReference(m_spPixelConstantMap);
+    _NiFree_00aa10f0(m_pcPixelShaderProgramFile);
+    _NiFree_00aa10f0(m_pcPixelShaderEntryPoint);
+    _NiFree_00aa10f0(m_pcPixelShaderTarget);
+    ReleasePassReference(m_spPixelShader);
+    ReleasePassReference(m_spVertexConstantMap);
+    _NiFree_00aa10f0(m_pcVertexShaderProgramFile);
+    _NiFree_00aa10f0(m_pcVertexShaderEntryPoint);
+    _NiFree_00aa10f0(m_pcVertexShaderTarget);
+    ReleasePassReference(m_spVertexShader);
+    m_kStages.RemoveAll();
+    m_uiCurrentStage = m_uiStageCount = m_uiTexturesPerPass = 0;
 }
 
 namespace fnv_00b7c7b0 {
@@ -2034,15 +1199,6 @@ void __stdcall ShadowLightShader_SetupGeometryOpt_LightDir(unsigned int aInvworl
 }
 }  // namespace fnv_00b7c7b0
 
-struct BSPass
-{
-    int unk00;
-    int unk04;
-    BSTexture* pTexture;
-
-    void SetGeometry(void* apData);
-    bool Reset(bool abForce);
-};
 
 struct D3D9DeviceInterface
 {
@@ -2071,7 +1227,7 @@ struct S
 {
     int unk000, unk004, unk008, unk00C, unk010, unk014, unk018, unk01C;
     int unk020;
-    BSPass** ppPasses;
+    BeamStage** ppPasses;
     int unk028, unk02C, unk030, unk034, unk038, unk03C, unk040;
     void* m_pOpaqueData;
     int unk048, unk04C, unk050, unk054, unk058;
@@ -2094,7 +1250,7 @@ struct BSGeom
     virtual void v080(), v084(), v088(), v08C(), v090(), v094(), v098(), v09C();
     virtual void v0A0(), v0A4(), v0A8(), v0AC(), v0B0(), v0B4(), v0B8(), v0BC();
     virtual void v0C0(), v0C4(), v0C8(), v0CC(), v0D0(), v0D4(), v0D8(), v0DC();
-    virtual void* GetModelData();
+    virtual unsigned int GetModelData();
     int unk004, unk008, unk00C, unk010, unk014, unk018, unk01C;
     int unk020, unk024, unk028, unk02C, unk030, unk034, unk038, unk03C;
     int unk040, unk044, unk048, unk04C, unk050, unk054, unk058, unk05C;
@@ -2174,14 +1330,14 @@ BSVec4* __stdcall BSTransformCoord(BSVec4* apOut, const BSVec4* apIn, const Swiz
 void BSShader::SetupShaderPasses(BSShaderParam* apParam)
 {
     BSGeom* pGeom = apParam->pGeom;
-    BSPass* pPass = g_bsShaderPassContext->ppPasses[0];
-    pPass->pTexture = pGeom->pProperty->pTexture;
-    pPass->SetGeometry(pGeom->GetModelData());
+    BeamStage* pPass = g_bsShaderPassContext->ppPasses[0];
+    pPass->m_pkTexture = pGeom->pProperty->pTexture;
+    pPass->ApplyPairToState(pGeom->GetModelData());
     pPass = g_bsShaderPassContext->ppPasses[1];
-    pPass->pTexture = GetTexture(pGeom, 0);
-    pPass->SetGeometry(pGeom->GetModelData());
-    g_bsShaderPassContext->ppPasses[0]->Reset(false);
-    g_bsShaderPassContext->ppPasses[1]->Reset(false);
+    pPass->m_pkTexture = GetTexture(pGeom, 0);
+    pPass->ApplyPairToState(pGeom->GetModelData());
+    g_bsShaderPassContext->ppPasses[0]->ApplyRenderStateChanges(false);
+    g_bsShaderPassContext->ppPasses[1]->ApplyRenderStateChanges(false);
 
     BSCameraHolder* pHolder = g_pBSCameraHolder;
     BSCamera* pCamera = pHolder->pCamera;
@@ -2203,235 +1359,46 @@ void BSShader::SetupShaderPasses(BSShaderParam* apParam)
         pHandler->Apply(g_bsShaderPassContext->m_pOpaqueData, 0, 0, 0, 0, 0, 0, &kLight, &kPos, 0, 1);
 }
 
-namespace fnv_00e7dc90 {
-class FNV_VirtualDevice
-{
-  public:
-    virtual void vfn_00();
-    virtual void vfn_01();
-    virtual void vfn_02();
-    virtual void vfn_03();
-    virtual void vfn_04();
-    virtual void vfn_05();
-    virtual void vfn_06();
-    virtual void vfn_07();
-    virtual void vfn_08();
-    virtual void vfn_09();
-    virtual void vfn_0a();
-    virtual void vfn_0b();
-    virtual void vfn_0c();
-    virtual void vfn_0d();
-    virtual void vfn_0e();
-    virtual void vfn_0f();
-    virtual void vfn_10();
-    virtual void vfn_11();
-    virtual void vfn_12();
-    virtual void vfn_13();
-    virtual void vfn_14();
-    virtual void vfn_15();
-    virtual void vfn_16();
-    virtual void vfn_17();
-    virtual void vfn_18();
-    virtual void vfn_19();
-    virtual void vfn_1a(int code, int zero1, int zero2, int zero3);
-    virtual void vfn_1b();
-    virtual void vfn_1c();
-    virtual void vfn_1d();
-    virtual void vfn_1e();
-    virtual void vfn_1f();
-    virtual void vfn_20();
-    virtual void vfn_21();
-    virtual void vfn_22();
-    virtual void vfn_23();
-    virtual void vfn_24();
-    virtual void vfn_25();
-    virtual void vfn_26();
-    virtual void vfn_27();
-    virtual unsigned char vfn_28();
-    virtual void vfn_29();
-    virtual void vfn_2a();
-    virtual void vfn_2b();
-    virtual void vfn_2c();
-    virtual void vfn_2d();
-    virtual void vfn_2e();
-    virtual void vfn_2f();
-    virtual void vfn_30();
-    virtual void vfn_31();
-    virtual void vfn_32();
-    virtual void vfn_33(int id, int oneOrTwo, int three, int zero);
-};
-
-extern FNV_VirtualDevice* DAT_0126f6c4;
-extern FNV_VirtualDevice* DAT_0126f6c8;
-
-class FUN_00e7dc90_Class
-{
-  public:
-    unsigned int unknown00;
-    int objectId;
-    void __thiscall SendDeviceCommands(bool enabled);
-};
-
-// If enabled and the device reports flags 4 without 8, sends two vfn_33 commands and eight pairs of vfn_1a codes starting at 0x80.
 // @fnv 0x00e7dc90
-void __thiscall FUN_00e7dc90_Class::SendDeviceCommands(bool enabled)
+void BeamStage::SendDeviceCommands(bool nonPowerOfTwo)
 {
-    if (!enabled)
+    using namespace BSStageState;
+    if (!nonPowerOfTwo || (renderer->GetFlags() & 8) || !(renderer->GetFlags() & 4))
         return;
 
-    if (DAT_0126f6c4->vfn_28() & 8)
-        return;
-    if (!(DAT_0126f6c4->vfn_28() & 4))
-        return;
-
-    DAT_0126f6c8->vfn_33(objectId, 1, 3, 0);
-    DAT_0126f6c8->vfn_33(objectId, 2, 3, 0);
-
-    unsigned int code = 0xc6;
-    for (unsigned int remaining = 8; remaining; --remaining)
+    renderState->SetSampler(m_uiStage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    renderState->SetSampler(m_uiStage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    for (unsigned int i = 0; i < 8; ++i)
     {
-        DAT_0126f6c8->vfn_1a(code - 0x46, 0, 0, 0);
-        DAT_0126f6c8->vfn_1a(code, 0, 0, 0);
-        ++code;
+        renderState->SetState(D3DRS_WRAP0 + i, 0, false, false);
+        renderState->SetState(D3DRS_WRAP8 + i, 0, false, false);
     }
 }
-}  // namespace fnv_00e7dc90
 
-namespace fnv_00e7e940 {
-struct RefStandIn
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    void* m_14;
-};
-
-struct DeviceStandIn
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual long __stdcall SetTexture(unsigned int uiStage, void* pTexture);
-};
-
-extern DeviceStandIn* DAT_0126f6c0;
-extern NiDX9RenderState* DAT_0126f6c8;
-extern int DAT_0126f6d0;
-extern unsigned int DAT_011bf558;
-
-struct SamplerStandIn
-{
-    unsigned int unk00;
-    unsigned int m_04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int m_14;
-    RefStandIn* m_18;
-    unsigned int m_1c;
-    unsigned int unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
-    unsigned int unk40, unk44, unk48, unk4c, unk50, unk54, unk58;
-    unsigned char unk5c;
-    unsigned char unk5d;
-    unsigned char m_5e;
-
-    bool NiD3DTextureStage_CalculateTransformationMatrix(unsigned int masked, void* p);
-    void BindTexture();
-};
+bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* matrix);
 
 // @fnv 0x00e7e940
-// pdb: NiTPool<NiD3DTextureStage,NiTNewInterface<NiD3DTextureStage> >::CreateNewObjects | NiD3DTextureStage.obj | retail, object-file run extension, low
-// pdb params: uiSize
-// pdb locals: pkNewContainer, i
-void SamplerStandIn::BindTexture()
+void BeamStage::BindTexture()
 {
-    if (m_04 >= DAT_011bf558)
+    using namespace BSStageState;
+    if (m_uiStage >= maxBlendStages)
         return;
-
-    if (m_5e == 0)
+    if (!m_byte5e)
     {
-        // NiD3DRenderState::vf48 is the texture-stage-state slot (0xc0); its shared declaration has no arguments yet.
-        typedef void (__thiscall* SetTextureStageState)(NiDX9RenderState*, unsigned int, int, int, int);
-        reinterpret_cast<SetTextureStageState>((*reinterpret_cast<void***>(DAT_0126f6c8))[48])(
-            DAT_0126f6c8, m_04, 0x18, 0, 0);
+        renderState->SetStage(m_uiStage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
         return;
     }
-
-    unsigned int flags = m_14;
-    switch (flags & 0xf0000000)
-    {
-    case 0:
-        DAT_0126f6c0->SetTexture(m_04 + 0x10, &m_1c);
-        break;
-    case 0x10000000:
-        if (!(flags & 0xfffffff))
-        {
-            DAT_0126f6c0->SetTexture(m_04 + 0x10, m_18->m_14);
-        }
-        else
-        {
-            void* p = m_18->m_14;
-            if (NiD3DTextureStage_CalculateTransformationMatrix(flags & 0xfffffff, p))
-                DAT_0126f6c0->SetTexture(m_04 + 0x10, &DAT_0126f6d0);
-        }
-        break;
-    case 0x20000000:
-        if (flags & 0xfffffff)
-        {
-            if (NiD3DTextureStage_CalculateTransformationMatrix(flags & 0xfffffff, &m_1c))
-                DAT_0126f6c0->SetTexture(m_04 + 0x10, &DAT_0126f6d0);
-        }
-        else
-        {
-            DAT_0126f6c0->SetTexture(m_04 + 0x10, &m_1c);
-        }
-        break;
-    }
+    const auto mode = m_uiState & 0xf0000000;
+    if (mode > 0x20000000)
+        return;
+    float* input = mode == 0x10000000 ? m_pConstant->transform : m_transform;
+    const auto op = mode ? m_uiState & 0x0fffffff : 0;
+    const auto slot = static_cast<D3DTRANSFORMSTATETYPE>(D3DTS_TEXTURE0 + m_uiStage);
+    if (!op)
+        device->SetTransform(slot, reinterpret_cast<const D3DMATRIX*>(input));
+    else if (NiD3DTextureStage_CalculateTransformationMatrix(op, input))
+        device->SetTransform(slot, &transform);
 }
-}  // namespace fnv_00e7e940
 
 extern int DAT_0109b220;
 
@@ -2631,26 +1598,7 @@ void StageArrayStorage_e7fea0::Set(unsigned int index, const StagePtr& value)
 }
 }  // namespace fnv_00e7fb80
 
-extern int DAT_0126f6c4;
-extern float DAT_01016248;
-extern float DAT_0126f6d0;
-extern float DAT_0126f6d4;
-extern float DAT_0126f6d8;
-extern float DAT_0126f6dc;
-extern float DAT_0126f6e0;
-extern float DAT_0126f6e4;
-extern float DAT_0126f6e8;
-extern float DAT_0126f6ec;
-extern float DAT_0126f6f0;
-extern float DAT_0126f6f4;
-extern float DAT_0126f6f8;
-extern float DAT_0126f6fc;
-extern float DAT_0126f700;
-extern float DAT_0126f704;
-extern float DAT_0126f708;
-extern float DAT_0126f70c;
-extern "C" void* __cdecl memset(void*, int, unsigned int);
-// For modes 1–6, combines indexed floats from m and the block at DAT_0126f6c4, writes to DAT_0126f6d0–DAT_0126f70c, and returns false otherwise.
+// The sixteen output words form one D3D matrix shared by texture transforms.
 // @fnv 0x00e7df90
 // src: COMMUNITY 0x00e7df90
 bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* m)
@@ -2659,14 +1607,14 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
     switch (mode)
     {
     case 1: {
-        float* pMatrix = (float*)DAT_0126f6c4;
+        float* pMatrix = (float*)BSStageState::renderer;
         {
             double term0 = pMatrix[0x291] * m[4];
             double term1 = ((volatile float*)pMatrix)[0x290];
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[8];
-            DAT_0126f6d0 = term0;
+            BSStageState::transform.m[0][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -2675,7 +1623,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x294];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[8];
-            DAT_0126f6e0 = term0;
+            BSStageState::transform.m[1][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -2684,7 +1632,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[8];
-            DAT_0126f6f0 = term0;
+            BSStageState::transform.m[2][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x290];
@@ -2693,7 +1641,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[5];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x292];
-            DAT_0126f6d4 = term0;
+            BSStageState::transform.m[0][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -2702,7 +1650,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[9];
-            DAT_0126f6e4 = term0;
+            BSStageState::transform.m[1][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x298];
@@ -2711,7 +1659,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x299];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x29a];
-            DAT_0126f6f4 = term0;
+            BSStageState::transform.m[2][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x290];
@@ -2720,7 +1668,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[10];
-            DAT_0126f6d8 = term0;
+            BSStageState::transform.m[0][2] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -2729,7 +1677,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[10];
-            DAT_0126f6e8 = term0;
+            BSStageState::transform.m[1][2] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x299];
@@ -2738,7 +1686,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[2];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[10];
-            DAT_0126f6f8 = term0;
+            BSStageState::transform.m[2][2] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x29d];
@@ -2749,7 +1697,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term0 += (double)((volatile float*)pMatrix)[0x29e] * m[8];
             double term3 = m[12];
             term0 += term3;
-            DAT_0126f700 = term0;
+            BSStageState::transform.m[3][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x29d];
@@ -2760,7 +1708,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term0 += (double)((volatile float*)pMatrix)[0x29e] * m[9];
             double term3 = m[13];
             term0 += term3;
-            DAT_0126f704 = term0;
+            BSStageState::transform.m[3][1] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -2771,23 +1719,23 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term0 += (double)((volatile float*)pMatrix)[0x29e] * m[10];
             double term3 = m[14];
             term0 += term3;
-            DAT_0126f708 = term0;
+            BSStageState::transform.m[3][2] = term0;
         }
-        DAT_0126f6dc = 0.0f;
-        DAT_0126f6ec = 0.0f;
-        DAT_0126f6fc = 0.0f;
-        DAT_0126f70c = 0.0f;
+        BSStageState::transform.m[0][3] = 0.0f;
+        BSStageState::transform.m[1][3] = 0.0f;
+        BSStageState::transform.m[2][3] = 0.0f;
+        BSStageState::transform.m[3][3] = 0.0f;
         break;
     }
     case 2: {
-        float* pMatrix = (float*)DAT_0126f6c4;
+        float* pMatrix = (float*)BSStageState::renderer;
         {
             double term0 = m[4] * pMatrix[0x291];
             double term1 = ((volatile float*)pMatrix)[0x290];
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[8];
-            DAT_0126f6d0 = term0;
+            BSStageState::transform.m[0][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -2796,7 +1744,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x294];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[8];
-            DAT_0126f6e0 = term0;
+            BSStageState::transform.m[1][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -2805,7 +1753,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[8];
-            DAT_0126f6f0 = term0;
+            BSStageState::transform.m[2][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[5];
@@ -2814,7 +1762,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x292];
-            DAT_0126f6d4 = term0;
+            BSStageState::transform.m[0][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -2823,7 +1771,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[9];
-            DAT_0126f6e4 = term0;
+            BSStageState::transform.m[1][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x298];
@@ -2832,7 +1780,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x299];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x29a];
-            DAT_0126f6f4 = term0;
+            BSStageState::transform.m[2][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x290];
@@ -2841,7 +1789,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x291];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[10];
-            DAT_0126f6d8 = term0;
+            BSStageState::transform.m[0][2] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -2850,7 +1798,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[10];
-            DAT_0126f6e8 = term0;
+            BSStageState::transform.m[1][2] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x299];
@@ -2859,7 +1807,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[2];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[10];
-            DAT_0126f6f8 = term0;
+            BSStageState::transform.m[2][2] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -2870,7 +1818,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term0 += (double)((volatile float*)pMatrix)[0x29e] * m[8];
             double term3 = m[12];
             term0 += term3;
-            DAT_0126f700 = term0;
+            BSStageState::transform.m[3][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x29c];
@@ -2881,7 +1829,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x29e];
             double term3 = m[13];
             term0 += term3;
-            DAT_0126f704 = term0;
+            BSStageState::transform.m[3][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x29d];
@@ -2892,23 +1840,23 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term0 += (double)((volatile float*)pMatrix)[0x29e] * m[10];
             double term3 = m[14];
             term0 += term3;
-            DAT_0126f708 = term0;
+            BSStageState::transform.m[3][2] = term0;
         }
-        DAT_0126f6dc = 0.0f;
-        DAT_0126f6ec = 0.0f;
-        DAT_0126f6fc = 0.0f;
-        DAT_0126f70c = 0.0f;
+        BSStageState::transform.m[0][3] = 0.0f;
+        BSStageState::transform.m[1][3] = 0.0f;
+        BSStageState::transform.m[2][3] = 0.0f;
+        BSStageState::transform.m[3][3] = 0.0f;
         break;
     }
     case 3: {
-        float* pMatrix = (float*)DAT_0126f6c4;
+        float* pMatrix = (float*)BSStageState::renderer;
         {
             double term0 = m[4] * pMatrix[0x291];
             double term1 = ((volatile float*)pMatrix)[0x290];
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[8];
-            DAT_0126f6d0 = term0;
+            BSStageState::transform.m[0][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -2917,7 +1865,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[8];
-            DAT_0126f6e0 = term0;
+            BSStageState::transform.m[1][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x299];
@@ -2926,7 +1874,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x298];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[8];
-            DAT_0126f6f0 = term0;
+            BSStageState::transform.m[2][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x290];
@@ -2935,7 +1883,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x291];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[9];
-            DAT_0126f6d4 = term0;
+            BSStageState::transform.m[0][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x294];
@@ -2944,7 +1892,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x295];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x296];
-            DAT_0126f6e4 = term0;
+            BSStageState::transform.m[1][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x299];
@@ -2953,7 +1901,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[9];
-            DAT_0126f6f4 = term0;
+            BSStageState::transform.m[2][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x290];
@@ -2962,7 +1910,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[10];
-            DAT_0126f6d8 = term0;
+            BSStageState::transform.m[0][2] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -2971,7 +1919,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[2];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[10];
-            DAT_0126f6e8 = term0;
+            BSStageState::transform.m[1][2] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -2980,34 +1928,34 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[10];
-            DAT_0126f6f8 = term0;
+            BSStageState::transform.m[2][2] = term0;
         }
-        DAT_0126f700 = m[12];
-        DAT_0126f704 = m[13];
-        DAT_0126f708 = m[14];
-        DAT_0126f6dc = 0.0f;
-        DAT_0126f6ec = 0.0f;
-        DAT_0126f6fc = 0.0f;
-        DAT_0126f70c = 0.0f;
+        BSStageState::transform.m[3][0] = m[12];
+        BSStageState::transform.m[3][1] = m[13];
+        BSStageState::transform.m[3][2] = m[14];
+        BSStageState::transform.m[0][3] = 0.0f;
+        BSStageState::transform.m[1][3] = 0.0f;
+        BSStageState::transform.m[2][3] = 0.0f;
+        BSStageState::transform.m[3][3] = 0.0f;
         break;
     }
     case 4: {
-        memset(&DAT_0126f6d0, 0, 0x40);
-        DAT_0126f6e4 = DAT_01016248;
-        DAT_0126f6f0 = DAT_01016248;
-        DAT_0126f700 = DAT_01016248;
-        DAT_0126f704 = DAT_01016248;
+        BSStageState::transform = {};
+        BSStageState::transform.m[1][1] = 0.5f;
+        BSStageState::transform.m[2][0] = 0.5f;
+        BSStageState::transform.m[3][0] = 0.5f;
+        BSStageState::transform.m[3][1] = 0.5f;
         break;
     }
     case 5: {
-        float* pMatrix = (float*)DAT_0126f6c4;
+        float* pMatrix = (float*)BSStageState::renderer;
         {
             double term0 = pMatrix[0x291] * m[4];
             double term1 = ((volatile float*)m)[0];
             term1 *= pMatrix[0x290];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[8];
-            DAT_0126f6d0 = term0;
+            BSStageState::transform.m[0][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -3016,7 +1964,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[8];
-            DAT_0126f6e0 = term0;
+            BSStageState::transform.m[1][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -3025,7 +1973,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[8];
-            DAT_0126f6f0 = term0;
+            BSStageState::transform.m[2][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x291];
@@ -3034,7 +1982,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x290];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x292];
-            DAT_0126f6d4 = term0;
+            BSStageState::transform.m[0][1] = term0;
         }
         {
             double term0 = ((volatile float*)m)[5];
@@ -3043,7 +1991,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x296];
-            DAT_0126f6e4 = term0;
+            BSStageState::transform.m[1][1] = term0;
         }
         {
             double term0 = ((volatile float*)m)[5];
@@ -3052,7 +2000,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[9];
-            DAT_0126f6f4 = term0;
+            BSStageState::transform.m[2][1] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -3061,7 +2009,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[10];
-            DAT_0126f6d8 = term0;
+            BSStageState::transform.m[0][2] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x294];
@@ -3070,7 +2018,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[10];
-            DAT_0126f6e8 = term0;
+            BSStageState::transform.m[1][2] = term0;
         }
         {
             double term0 = ((volatile float*)m)[6];
@@ -3079,26 +2027,26 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x298];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[10];
-            DAT_0126f6f8 = term0;
+            BSStageState::transform.m[2][2] = term0;
         }
-        DAT_0126f700 = m[12];
-        DAT_0126f704 = m[13];
-        DAT_0126f708 = m[14];
-        DAT_0126f6dc = 0.0f;
-        DAT_0126f6ec = 0.0f;
-        DAT_0126f6fc = 0.0f;
-        DAT_0126f70c = 0.0f;
+        BSStageState::transform.m[3][0] = m[12];
+        BSStageState::transform.m[3][1] = m[13];
+        BSStageState::transform.m[3][2] = m[14];
+        BSStageState::transform.m[0][3] = 0.0f;
+        BSStageState::transform.m[1][3] = 0.0f;
+        BSStageState::transform.m[2][3] = 0.0f;
+        BSStageState::transform.m[3][3] = 0.0f;
         break;
     }
     case 6: {
-        float* pMatrix = (float*)DAT_0126f6c4;
+        float* pMatrix = (float*)BSStageState::renderer;
         {
             double term0 = m[4] * pMatrix[0x291];
             double term1 = ((volatile float*)m)[0];
             term1 *= pMatrix[0x290];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[8];
-            DAT_0126f6d0 = term0;
+            BSStageState::transform.m[0][0] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -3107,7 +2055,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x294];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[8];
-            DAT_0126f6e0 = term0;
+            BSStageState::transform.m[1][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[4];
@@ -3116,7 +2064,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[0];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[8];
-            DAT_0126f6f0 = term0;
+            BSStageState::transform.m[2][0] = term0;
         }
         {
             double term0 = ((volatile float*)m)[5];
@@ -3125,7 +2073,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x292];
-            DAT_0126f6d4 = term0;
+            BSStageState::transform.m[0][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x295];
@@ -3134,7 +2082,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[1];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[9];
-            DAT_0126f6e4 = term0;
+            BSStageState::transform.m[1][1] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x298];
@@ -3143,7 +2091,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x299];
             term0 += term1;
             term0 += (double)((volatile float*)m)[9] * pMatrix[0x29a];
-            DAT_0126f6f4 = term0;
+            BSStageState::transform.m[2][1] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -3152,7 +2100,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= pMatrix[0x291];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x292] * m[10];
-            DAT_0126f6d8 = term0;
+            BSStageState::transform.m[0][2] = term0;
         }
         {
             double term0 = ((volatile float*)m)[2];
@@ -3161,7 +2109,7 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[6];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x296] * m[10];
-            DAT_0126f6e8 = term0;
+            BSStageState::transform.m[1][2] = term0;
         }
         {
             double term0 = ((volatile float*)pMatrix)[0x299];
@@ -3170,15 +2118,15 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
             term1 *= m[2];
             term0 += term1;
             term0 += (double)((volatile float*)pMatrix)[0x29a] * m[10];
-            DAT_0126f6f8 = term0;
+            BSStageState::transform.m[2][2] = term0;
         }
-        DAT_0126f700 = m[12];
-        DAT_0126f704 = m[13];
-        DAT_0126f708 = m[14];
-        DAT_0126f6dc = 0.0f;
-        DAT_0126f6ec = 0.0f;
-        DAT_0126f6fc = 0.0f;
-        DAT_0126f70c = 0.0f;
+        BSStageState::transform.m[3][0] = m[12];
+        BSStageState::transform.m[3][1] = m[13];
+        BSStageState::transform.m[3][2] = m[14];
+        BSStageState::transform.m[0][3] = 0.0f;
+        BSStageState::transform.m[1][3] = 0.0f;
+        BSStageState::transform.m[2][3] = 0.0f;
+        BSStageState::transform.m[3][3] = 0.0f;
         break;
     }
     default:
@@ -3188,228 +2136,75 @@ bool __stdcall NiD3DTextureStage_CalculateTransformationMatrix(int mode, float* 
     return result;
 }
 
-namespace fnv_00e7f990 {
-extern "C" void* DAT_0126f728;
-extern "C" unsigned int DAT_011bf558;
-struct FUN_00e89060_shell;
-struct RendererApi
-{
-    virtual void UnknownSlot00() = 0;
-    virtual void UnknownSlot01() = 0;
-    virtual void UnknownSlot02() = 0;
-    virtual void UnknownSlot03() = 0;
-    virtual void UnknownSlot04() = 0;
-    virtual void UnknownSlot05() = 0;
-    virtual void UnknownSlot06() = 0;
-    virtual void UnknownSlot07() = 0;
-    virtual void UnknownSlot08() = 0;
-    virtual void UnknownSlot09() = 0;
-    virtual void UnknownSlot10() = 0;
-    virtual void UnknownSlot11() = 0;
-    virtual void UnknownSlot12() = 0;
-    virtual void UnknownSlot13() = 0;
-    virtual void UnknownSlot14() = 0;
-    virtual void UnknownSlot15() = 0;
-    virtual void UnknownSlot16() = 0;
-    virtual void UnknownSlot17() = 0;
-    virtual void UnknownSlot18() = 0;
-    virtual void UnknownSlot19() = 0;
-    virtual void UnknownSlot20() = 0;
-    virtual void UnknownSlot21() = 0;
-    virtual void UnknownSlot22() = 0;
-    virtual void UnknownSlot23() = 0;
-    virtual void UnknownSlot24() = 0;
-    virtual void UnknownSlot25() = 0;
-    virtual void UnknownSlot26() = 0;
-    virtual void UnknownSlot27() = 0;
-    virtual void UnknownSlot28() = 0;
-    virtual void UnknownSlot29() = 0;
-    virtual void UnknownSlot30() = 0;
-    virtual void SetPixelProgram(unsigned int program, unsigned int option) = 0;
-    virtual void UnknownSlot32() = 0;
-    virtual void UnknownSlot33() = 0;
-    virtual void UnknownSlot34() = 0;
-    virtual void SetVertexProgram(unsigned int program, unsigned int option) = 0;
-    virtual void UnknownSlot36() = 0;
-    virtual void UnknownSlot37() = 0;
-    virtual void UnknownSlot38() = 0;
-    virtual void SetRenderEntry(unsigned int entry, unsigned int option) = 0;
-    virtual void UnknownSlot40() = 0;
-    virtual void UnknownSlot41() = 0;
-    virtual void UnknownSlot42() = 0;
-    virtual void SetRenderValue(unsigned int value, unsigned int option) = 0;
-    virtual void UnknownSlot44() = 0;
-    virtual void UnknownSlot45() = 0;
-    virtual void UnknownSlot46() = 0;
-    virtual void UnknownSlot47() = 0;
-    virtual void SetTextureStageState(unsigned int stage, unsigned int state, unsigned int value,
-                                      unsigned int flags) = 0;
-};
-struct ShaderProgram
-{
-    virtual void UnknownSlot00() = 0;
-    virtual void UnknownSlot01() = 0;
-    virtual void UnknownSlot02() = 0;
-    virtual void UnknownSlot03() = 0;
-    virtual void UnknownSlot04() = 0;
-    virtual void UnknownSlot05() = 0;
-    virtual void UnknownSlot06() = 0;
-    virtual void UnknownSlot07() = 0;
-    virtual void UnknownSlot08() = 0;
-    virtual void UnknownSlot09() = 0;
-    virtual void UnknownSlot10() = 0;
-    virtual void UnknownSlot11() = 0;
-    virtual void UnknownSlot12() = 0;
-    virtual void UnknownSlot13() = 0;
-    virtual void UnknownSlot14() = 0;
-    virtual void UnknownSlot15() = 0;
-    virtual void UnknownSlot16() = 0;
-    virtual void UnknownSlot17() = 0;
-    virtual void UnknownSlot18() = 0;
-    virtual void UnknownSlot19() = 0;
-    virtual void UnknownSlot20() = 0;
-    virtual void UnknownSlot21() = 0;
-    virtual void UnknownSlot22() = 0;
-    virtual void UnknownSlot23() = 0;
-    virtual void UnknownSlot24() = 0;
-    virtual void UnknownSlot25() = 0;
-    virtual void UnknownSlot26() = 0;
-    virtual void UnknownSlot27() = 0;
-    virtual void UnknownSlot28() = 0;
-    virtual void UnknownSlot29() = 0;
-    virtual void UnknownSlot30() = 0;
-    virtual unsigned int GetPixelProgram() = 0;
-    virtual void UnknownSlot32() = 0;
-    virtual unsigned int GetVertexProgram() = 0;
-};
-struct ShaderConstantMap
-{
-    virtual void UnknownSlot00() = 0;
-    virtual void UnknownSlot01() = 0;
-    virtual void UnknownSlot02() = 0;
-    virtual void UnknownSlot03() = 0;
-    virtual void UnknownSlot04() = 0;
-    virtual void UnknownSlot05() = 0;
-    virtual void UnknownSlot06() = 0;
-    virtual void UnknownSlot07() = 0;
-    virtual void UnknownSlot08() = 0;
-    virtual void UnknownSlot09() = 0;
-    virtual void UnknownSlot10() = 0;
-    virtual void UnknownSlot11() = 0;
-    virtual void UnknownSlot12() = 0;
-    virtual void UnknownSlot13() = 0;
-    virtual void UnknownSlot14() = 0;
-    virtual void UnknownSlot15() = 0;
-    virtual void UnknownSlot16() = 0;
-    virtual void UnknownSlot17() = 0;
-    virtual void UnknownSlot18() = 0;
-    virtual void UnknownSlot19() = 0;
-    virtual void UnknownSlot20() = 0;
-    virtual void UnknownSlot21() = 0;
-    virtual void UnknownSlot22() = 0;
-    virtual void UnknownSlot23() = 0;
-    virtual void UnknownSlot24() = 0;
-    virtual void UnknownSlot25() = 0;
-    virtual void UnknownSlot26() = 0;
-    virtual void UnknownSlot27() = 0;
-    virtual void UnknownSlot28() = 0;
-    virtual void UnknownSlot29() = 0;
-    virtual void ApplyConstants(void* shader, unsigned int p1, unsigned int p2, unsigned int p3, unsigned int p4,
-                                unsigned int p5, unsigned int p6, unsigned int p7, unsigned int p8, unsigned int p9,
-                                unsigned int flags) = 0;
-};
-struct FUN_00e89060_shell
-{
-    bool GetSlotValue(int id, int* value, bool* initialized);
-};
-struct TextureStageParameter
-{
-    unsigned int id;
-    unsigned int setting04;
-    unsigned int setting08;
-    unsigned int setting0c;
-    FUN_00e89060_shell* state;
-};
-struct PassUpdate : NiD3DPass
-{
-    unsigned int NiD3DPass_SetupShaderPrograms(unsigned int pkGeometry, unsigned int pkSkin, unsigned int pkPartition, unsigned int pkBuffData, unsigned int pkState,
-                              unsigned int pkEffects, unsigned int kWorld, unsigned int kWorldBound, unsigned int uiPass);
-};
-// Sets pixel and vertex shader programs and constants, configures texture stage states, and falls back to render entry or value when no vertex shader is present.
+#ifndef _WIN64
+static_assert(offsetof(NiSkinPartition::Partition, m_pkBuffData) == 0x28, "partition renderer data");
+static_assert(offsetof(NiGeometryData, m_pkBuffData) == 0x34, "geometry renderer data");
+static_assert(offsetof(NiGeometryBufferData, m_uiGroupIndex) == 0xc, "fixed vertex format");
+static_assert(offsetof(NiGeometryBufferData, m_pkVertexDeclaration) == 0x10, "vertex declaration");
+#endif
+
 // @fnv 0x00e7f990
 // src: XBOX_PDB 0x00e7f990
 // pdb: NiD3DPass::SetupShaderPrograms | NiD3DPass.obj | debug, upstream name already matches, high
 // pdb params: pkGeometry, pkSkin, pkPartition, pkBuffData, pkState, pkEffects, kWorld, kWorldBound, uiPass
-unsigned int PassUpdate::NiD3DPass_SetupShaderPrograms(unsigned int pkGeometry, unsigned int pkSkin, unsigned int pkPartition, unsigned int pkBuffData,
-                                      unsigned int pkState, unsigned int pkEffects, unsigned int kWorld, unsigned int kWorldBound,
-                                      unsigned int uiPass)
+unsigned NiD3DPass::SetupShaderPrograms(
+    NiGeometry* geometry, const NiSkinInstance* skin, void* rendererData,
+    NiGeometryBufferData* bufferData, const NiPropertyState* properties,
+    const NiDynamicEffectState* effects, const NiTransform* world,
+    const NiBound* bound, unsigned pass)
 {
-    ShaderProgram* pPixelShader = reinterpret_cast<ShaderProgram*>(m_spPixelShader.m_pObject);
-    if (pPixelShader)
+    auto* device = PassDevice();
+    auto* state = PassState();
+    if (!device || !state)
+        return 0;
+    auto* partition = static_cast<const NiSkinPartition::Partition*>(rendererData);
+    auto setConstants = [&](NiD3DShaderConstantMap* map, NiD3DShaderProgram* shader)
     {
-        reinterpret_cast<RendererApi*>(DAT_0126f728)->SetPixelProgram(pPixelShader->GetPixelProgram(), 0);
-        ShaderConstantMap* pConstantMap = reinterpret_cast<ShaderConstantMap*>(m_spPixelConstantMap.m_pObject);
-        if (pConstantMap)
-            pConstantMap->ApplyConstants(m_spPixelShader.m_pObject, pkGeometry, pkSkin, pkPartition, pkBuffData, pkState, pkEffects, kWorld, kWorldBound, uiPass,
-                                         0);
-    }
-    else
+        if (map && world && bound)
+            map->ConfigureShaderConstantMap(shader, geometry, skin, partition, bufferData,
+                                           properties, effects, *world, *bound, pass, false);
+    };
+
+    auto* pixel = m_spPixelShader.m_pObject;
+    device->SetPixelShader(pixel ? reinterpret_cast<IDirect3DPixelShader9*>(pixel->GetD3DPixelShader()) : nullptr);
+    if (pixel)
+        setConstants(m_spPixelConstantMap.m_pObject, pixel);
+
+    auto* vertex = m_spVertexShader.m_pObject;
+    device->SetVertexShader(vertex ? vertex->GetVertexShaderHandle() : nullptr);
+    if (vertex)
     {
-        reinterpret_cast<RendererApi*>(DAT_0126f728)->SetPixelProgram(0, 0);
-    }
-    ShaderProgram* pVertexShader = reinterpret_cast<ShaderProgram*>(m_spVertexShader.m_pObject);
-    if (pVertexShader)
-    {
-        reinterpret_cast<RendererApi*>(DAT_0126f728)->SetVertexProgram(pVertexShader->GetVertexProgram(), 0);
-        ShaderConstantMap* pConstantMap = reinterpret_cast<ShaderConstantMap*>(m_spVertexConstantMap.m_pObject);
-        if (pConstantMap)
-            pConstantMap->ApplyConstants(m_spVertexShader.m_pObject, pkGeometry, pkSkin, pkPartition, pkBuffData, pkState, pkEffects, kWorld, kWorldBound, uiPass,
-                                         0);
-        for (unsigned int stageIndex = 0; stageIndex < (unsigned int)DAT_011bf558; ++stageIndex)
+        setConstants(m_spVertexConstantMap.m_pObject, vertex);
+        for (unsigned i = 0; i < BSStageState::maxBlendStages; ++i)
         {
-            reinterpret_cast<RendererApi*>(DAT_0126f728)->SetTextureStageState(stageIndex, 11, stageIndex, 0);
-            unsigned int texcoordFlags = 0;
-            if (stageIndex < m_uiStageCount)
-            {
-                BeamStage* stage = m_kStages.m_pBase[stageIndex].m_pObject;
-                if (stage)
-                {
-                    TextureStageParameter* pStageParam = reinterpret_cast<TextureStageParameter*>(stage);
-                    if (pStageParam->state)
-                    {
-                        unsigned int value = 0;
-                        bool initialized = false;
-                        if (pStageParam->state->GetSlotValue(24, reinterpret_cast<int*>(&value), &initialized) &&
-                            (value & 0x100))
-                            texcoordFlags = 0x100;
-                    }
-                }
-            }
-            reinterpret_cast<RendererApi*>(DAT_0126f728)->SetTextureStageState(stageIndex, 24, texcoordFlags, 0);
+            state->SetStage(i, D3DTSS_TEXCOORDINDEX, i);
+            auto* stage = i < m_uiStageCount ? m_kStages.m_pBase[i].m_pObject : nullptr;
+            int value = 0;
+            bool saved = false;
+            const bool projected = stage && stage->m_pTextureState &&
+                stage->m_pTextureState->GetSlotValue(D3DTSS_TEXTURETRANSFORMFLAGS, &value, &saved) &&
+                (value & D3DTTFF_PROJECTED);
+            state->SetStage(i, D3DTSS_TEXTURETRANSFORMFLAGS, projected ? D3DTTFF_PROJECTED : D3DTTFF_DISABLE);
         }
     }
     else
     {
-        reinterpret_cast<RendererApi*>(DAT_0126f728)->SetVertexProgram(0, 0);
-        unsigned int* context = reinterpret_cast<unsigned int*>(pkBuffData);
-        if (!context)
+        if (!bufferData)
         {
-            if (pkPartition)
-                context = reinterpret_cast<unsigned int*>(*reinterpret_cast<unsigned int*>(pkPartition + 0x28));
-            else
-            {
-                unsigned int ctx = *reinterpret_cast<unsigned int*>(pkGeometry + 0xb8);
-                context = reinterpret_cast<unsigned int*>(*reinterpret_cast<unsigned int*>(ctx + 0x34));
-            }
+            if (partition)
+                bufferData = static_cast<NiGeometryBufferData*>(partition->m_pkBuffData);
+            else if (geometry && geometry->m_spModelData.m_pObject)
+                bufferData = static_cast<NiGeometryBufferData*>(geometry->m_spModelData.m_pObject->m_pkBuffData);
         }
-        if (context[3])
-            reinterpret_cast<RendererApi*>(DAT_0126f728)->SetRenderEntry(context[3], 0);
-        else
-            reinterpret_cast<RendererApi*>(DAT_0126f728)->SetRenderValue(context[4], 0);
+        // PC 0x00e90ec0 calls SetFVF for the nonzero +0xc word; otherwise
+        // 0x00e90fc0 selects the vertex declaration if one is present.
+        if (bufferData && bufferData->m_uiGroupIndex)
+            device->SetFVF(bufferData->m_uiGroupIndex);
+        else if (bufferData && bufferData->m_pkVertexDeclaration)
+            device->SetVertexDeclaration(reinterpret_cast<IDirect3DVertexDeclaration9*>(bufferData->m_pkVertexDeclaration));
     }
     return 0;
 }
-}  // namespace fnv_00e7f990
 
 struct DepthRendererView
 {
@@ -3927,13 +2722,6 @@ struct TransformData
     NiPoint3 position;
     float scale;
 };
-struct StageState
-{
-    unsigned int unk00, unk04;
-    void* texture;
-    void ApplyPairToState(void*);
-    void FUN_00e7eb00(int);
-};
 struct GeoMaterial
 {
     void* texture;
@@ -3996,7 +2784,7 @@ struct GeometryData
     virtual void v35();
     virtual void v36();
     virtual void v37();
-    virtual void* GetTextureState();
+    virtual unsigned int GetTextureState();
     virtual void v39();
     virtual void v3A();
     virtual void v3B();
@@ -4049,7 +2837,7 @@ struct ShaderConstantDeviceAccess
 struct RendererStageContext
 {
     unsigned int unk00, unk04, unk08, unk0C, unk10, unk14, unk18, unk1C, unk20;
-    StageState** stages;
+    BeamStage** stages;
     unsigned int unk28, unk2C, unk30, unk34, unk38, unk3C, unk40, unk44, unk48, unk4C, unk50, unk54, unk58;
     ShaderConstantDeviceAccess* renderer;
 };
@@ -4072,20 +2860,20 @@ struct Shell_b7e1
 void Shell_b7e1::ShadowLightShader_Setup_ADT_PxOpt(DrawArg* apDrawArg)
 {
     GeometryData* geom = apDrawArg->geom;
-    StageState* stage = DAT_0126f74c->stages[0];
-    stage->texture = geom->material->texture;
+    BeamStage* stage = DAT_0126f74c->stages[0];
+    stage->m_pkTexture = geom->material->texture;
     stage->ApplyPairToState(geom->GetTextureState());
     stage = DAT_0126f74c->stages[1];
-    stage->texture = GetTextureByIndex(geom, 0);
+    stage->m_pkTexture = GetTextureByIndex(geom, 0);
     stage->ApplyPairToState(geom->GetTextureState());
     stage = DAT_0126f74c->stages[3];
     if (geom->GetTexture(3, 0))
-        stage->texture = geom->GetTexture(3, 0);
+        stage->m_pkTexture = geom->GetTexture(3, 0);
     else
-        stage->texture = DAT_011f951c;
-    DAT_0126f74c->stages[0]->FUN_00e7eb00(0);
-    DAT_0126f74c->stages[1]->FUN_00e7eb00(0);
-    DAT_0126f74c->stages[3]->FUN_00e7eb00(0);
+        stage->m_pkTexture = DAT_011f951c;
+    DAT_0126f74c->stages[0]->ApplyRenderStateChanges(false);
+    DAT_0126f74c->stages[1]->ApplyRenderStateChanges(false);
+    DAT_0126f74c->stages[3]->ApplyRenderStateChanges(false);
     Matrix4 matrix;
     GeometryData* world = *DAT_011f91e0;
     TransformData* transform = &world->world;

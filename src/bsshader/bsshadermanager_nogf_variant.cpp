@@ -300,8 +300,6 @@ class ShaderEntryBase
     virtual void vfn_11c();
     virtual void vfn_120();
 };
-extern ShaderEntryBase* DAT_011f9548;
-extern char DAT_011f95d4;
 extern char DAT_0126f554;
 struct ImageSpaceTail
 {
@@ -388,7 +386,6 @@ struct AVObj
     struct Shader* m_shaderC0;
     void* GetProperty(unsigned int);
     void RemoveProperty(unsigned int);
-    void AttachProperty(ShProp*);
 };
 struct ShProp
 {
@@ -460,7 +457,7 @@ struct ShProp
     int unk4c;
     int unk50;
     int unk54;
-    void* unk58;
+    unsigned int shaderIndex;
 };
 struct Shader
 {
@@ -606,47 +603,7 @@ inline bool IsExactB(Shader* s, RTTIStub* r)
     bool b = s->vfn_8() == r;
     return b;
 }
-Shader* __cdecl BSShaderManager_GetShader(void*);
 void __cdecl BSShaderManager_PrepareGeometry(AVObj* apGeometry, bool aeObjectType, bool abFaceGenModel, bool abSkipPreCache);
-void* __cdecl NiMalloc(unsigned int);
-extern "C" unsigned int __cdecl strlen(const char*);
-void* __cdecl _fnv_zlib_memset(void*, int, unsigned int);
-extern MemoryManager _g_memoryManager;
-struct StringHashMapBase
-{
-    virtual void vfn_0();
-    virtual void vfn_4();
-    unsigned int m_uiCount;
-    void** m_apBuckets;
-    int m_iUnk14;
-    unsigned char m_bShaderEnabled;
-    StringHashMapBase();
-    ~StringHashMapBase();
-};
-StringHashMapBase::StringHashMapBase()
-{
-    m_uiCount = 0x25;
-    m_iUnk14 = 0;
-    m_apBuckets = (void**)NiMalloc(0x94);
-    unsigned int uiBytes = m_uiCount;
-    uiBytes += uiBytes;
-    uiBytes += uiBytes;
-    _fnv_zlib_memset(m_apBuckets, 0, uiBytes);
-    m_bShaderEnabled = 1;
-}
-// Exe 0x00b55bb0: unit-local ShaderMap view; declarations and layout are preserved.
-struct BsshadermanagerShaderMapView : StringHashMapBase
-{
-    virtual void vfn_8();
-};
-struct FUN_00b7ff40
-{
-    char* m_name;
-    int m_unk04;
-    BsshadermanagerShaderMapView m_map;
-    FUN_00b7ff40(int value);
-};
-
 #include <math.h>
 // Shared checkpoint chk_eaaefe0e50c64877994e, revalidated 28 October 2026.
 
@@ -703,13 +660,10 @@ extern const NiPixelFormat gNiPoint3StartupSrc;
 
 extern const NiPixelFormat DAT_011aa2e8;
 
-extern NiPointer<NiTexture> DAT_011f9514, DAT_011f9510, DAT_011f9518, DAT_011f951c;
-
-extern NiPointer<NiTexture> DAT_011f9520, DAT_011f9524, DAT_011f9528, DAT_011f952c;
-
-extern NiPointer<NiTexture> DAT_011f9544, DAT_011f9530, DAT_011f953c;
-
-extern NiPointer<NiTexture> DAT_011f9540, DAT_011f9534, DAT_011f9538;
+NiPointer<NiTexture> DAT_011f9510, DAT_011f9514, DAT_011f9518, DAT_011f951c;
+NiPointer<NiTexture> DAT_011f9520, DAT_011f9524, DAT_011f9528, DAT_011f952c;
+NiPointer<NiTexture> DAT_011f9530, DAT_011f9534, DAT_011f9538, DAT_011f953c;
+NiPointer<NiTexture> DAT_011f9540, DAT_011f9544, DAT_011f95d4;
 
 NiTexture* NiSourceTexture_Create(NiPixelData*, const char*, NiTexture::TextureFormatPreferences&);
 
@@ -755,6 +709,20 @@ template <class T> __forceinline NiPointer<T>& NiPointer<T>::operator=(T* p)
     }
 
     return *this;
+}
+
+#include "bsprojectedshadows.inl"
+
+void ReleaseShaderTextures()
+{
+    NiPointer<NiTexture>* const textures[] = {
+        &DAT_011f9510, &DAT_011f9514, &DAT_011f9518, &DAT_011f951c,
+        &DAT_011f9520, &DAT_011f9524, &DAT_011f9528, &DAT_011f952c,
+        &DAT_011f9530, &DAT_011f9534, &DAT_011f9538, &DAT_011f953c,
+        &DAT_011f9540, &DAT_011f9544, &DAT_011f95d4,
+    };
+    for (auto* slot : textures)
+        *slot = static_cast<NiTexture*>(nullptr);
 }
 
 __forceinline void CopyTextureReference(NiPointer<NiTexture>& to, const NiPointer<NiTexture>& from)
@@ -1260,7 +1228,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("ArmorReflectionCubeMap");
-        reinterpret_cast<NiPointer<NiTexture>&>(DAT_011f95d4) =
+        DAT_011f95d4 =
             CreateCubeMap(texturePath, texturePath, texturePath, texturePath, texturePath, texturePath, DAT_011f9508,
                          name, DAT_011a9598);
     }

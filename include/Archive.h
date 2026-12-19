@@ -8,6 +8,7 @@
 class ArchiveFile;
 class ArchiveFileEntry;
 class BSFileEntry;
+namespace FnvStartup { struct BsaPath; }
 
 // A CRITICAL_SECTION owned by its object: constructor 0x0044fae0 (InitializeCriticalSection; inline in /Ob1
 // code), destructor 0x0044fb00 (DeleteCriticalSection), 0x18 bytes. Archive's constructor (0x00af7eb0) has an
@@ -68,7 +69,8 @@ public:
     int GetFileEntryForFile(int arDirectoryHash, int arFileNameHash, int apFileName);
     ArchiveFile* GetFileByFileEntry(BSFileEntry*, unsigned int, unsigned int);
     const char* Archive_GetFileNameForFileEntry(ArchiveFileEntry* apFileEntry);
-    int Archive_GetFileString(int, unsigned int);
+    const char* Archive_GetFileString(unsigned int directory, unsigned int file);
+    bool InvalidateFile(const FnvStartup::BsaPath& path);
     void FUN_00865e50(void* apData, unsigned int aSize, int aFlags);
     // 0x00af8f10: (re)reads the name table; called on every archive of the global archive list (0x00af59f0).
     void ReloadFilenamesAndIndices();

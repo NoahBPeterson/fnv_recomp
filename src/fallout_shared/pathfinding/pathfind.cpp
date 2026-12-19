@@ -4,6 +4,8 @@
 #include "../../../include/NiPointer.h"
 #include "../../../include/SETTING_VALUE.h"
 #include "../../../include/NavMeshCollection.h"
+#include "../../../include/NavMeshInfo.h"
+#include "../../../include/PathingNavMeshes.h"
 #include "../../../include/Pathing.h"
 
 // Keep the pathing declarations here: pathfind_decls.h is also used by a separate variant unit.
@@ -152,6 +154,8 @@ public:
 #include "../../../include/GO.h"
 #include "../../../include/TESForm.h"
 #include "../../../include/TES.h"
+#include "../../../include/TESObjectCELL.h"
+#include "../../../include/Setting.h"
 #include "../../../include/NiPoint2.h"
 #include "../../../include/PathBuilderDetailedPathInfos.h"
 #include "../../../include/PathBuilder.h"
@@ -1412,93 +1416,39 @@ bool GetNavMeshHeight(PathingLocation* aLocation, float* aRetHeight)
     return true;
 }
 
+extern Setting g_011c3c90; // uExterior Cell Buffer:General
+
 namespace fnv_006d91d0 {
-struct S2f850
-{
-    unsigned int AppendValue(NavMeshPtr const&);
-};
-
-struct CP_008c48d0
-{
-    int GetPrevPath(void);
-};
-
-struct FUN_00453980_shell
-{
-    int GetGlobalInt(void);
-};
-
-struct FUN_00459470_Class
-{
-    int TES_GetBufferedExteriorCell(int);
-};
-
-
-
-int __fastcall GetReferenceFlags(void*);
-
-int g_TES;
-
-// Appends nav meshes from the previous path, or from every cell's nav mesh array when no previous path exists, to apRetNavMeshes and returns true.
 // @fnv 0x006d91d0
 // src: XBOX_PDB 0x006d91d0
 // pdb: Pathing::GetAllLoadedNavmeshes | Pathfind.obj | retail, upstream name already matches, high
 // pdb params: apRetNavMeshes
 // pdb locals: parray, i, isize, pcell
-bool Pathing_GetAllLoadedNavmeshes(BSSimpleArray<NavMeshPtr, 1024>* apRetNavMeshes)
+bool Pathing_GetAllLoadedNavmeshes(BSSimpleArray<NavMeshPtr>* apRetNavMeshes)
 {
-    NavMeshCollection* parray;
-    unsigned int i;
-
-    if (reinterpret_cast<CP_008c48d0*>(g_TES)->GetPrevPath())
-    {
-        parray = reinterpret_cast<NavMeshCollection*>(
-            reinterpret_cast<EffectSetting*>(reinterpret_cast<CP_008c48d0*>(g_TES)->GetPrevPath())->GetEffectID());
-
-        if (parray)
+    const auto appendCell = [apRetNavMeshes](TESObjectCELL* cell) {
+        NavMeshCollection* collection = cell->GetNavMeshArray();
+        if (collection)
         {
-            for (i = 0; i < GetReferenceFlags(parray); ++i)
-            {
-                reinterpret_cast<S2f850*>(apRetNavMeshes)->AppendValue(parray->GetNavMeshAt(i));
-            }
+            for (unsigned i = 0; i < collection->meshes.GetSize(); ++i)
+                apRetNavMeshes->Add(collection->GetNavMeshAt(i));
         }
-    }
+    };
+
+    // The interior cell takes precedence even if it has no meshes. Otherwise
+    // walk the entire exterior buffer in order; null entries are not a sentinel.
+    if (g_TES->pInteriorCell)
+        appendCell(g_TES->pInteriorCell);
     else
     {
-        int isize;
-
-        isize = reinterpret_cast<FUN_00453980_shell*>(g_TES)->GetGlobalInt();
-
+        const unsigned count = g_011c3c90.GetUInt();
+        for (unsigned i = 0; i < count; ++i)
         {
-            unsigned int i;
-
-            for (i = 0; i < isize; ++i)
-            {
-                TESObjectCELL* pcell;
-
-                pcell = reinterpret_cast<TESObjectCELL*>(reinterpret_cast<FUN_00459470_Class*>(g_TES)->TES_GetBufferedExteriorCell(i));
-
-                if (pcell)
-                {
-                    NavMeshCollection* parray;
-
-                    parray =
-                        reinterpret_cast<NavMeshCollection*>(reinterpret_cast<EffectSetting*>(pcell)->GetEffectID());
-
-                    if (parray)
-                    {
-                        unsigned int i;
-
-                        for (i = 0; i < GetReferenceFlags(parray); ++i)
-                        {
-                            reinterpret_cast<S2f850*>(apRetNavMeshes)->AppendValue(parray->GetNavMeshAt(i));
-                        }
-                    }
-                }
-            }
+            TESObjectCELL* cell = g_TES->pExteriorBuffer[i];
+            if (cell)
+                appendCell(cell);
         }
     }
-
     return true;
 }
 }  // namespace fnv_006d91d0
@@ -2572,16 +2522,6 @@ struct RoutePoint
     void SetFromFloat3(const NiPoint3&);
     NiPoint3 FastNavMeshTriLocation_GetLocation();
 };
-struct FUN_0042f800
-{
-    void* vtable;
-    NavMeshPtr* data;
-    unsigned int size, capacity;
-    FUN_0042f800();
-    ~FUN_0042f800();
-    unsigned int FUN_0044ddc0();
-    NavMeshPtr* FUN_00877a30(unsigned int);
-};
 struct FUN_005e0510
 {
     void* vtable;
@@ -2711,7 +2651,6 @@ struct FUN_006a6a40
     ~FUN_006a6a40();
     bool BuildNodePath(FUN_006e2420*, RouteNode*, RouteNode*, FUN_006abbb0*, FUN_006ad250*, FUN_005e0510*);
 };
-void __cdecl Pathing_GetAllLoadedNavmeshes(FUN_0042f800*);
 bool __cdecl Object_ProcessAndReturnValue_006ba7e0(NiPoint3*, NiPoint3*, NiPoint3*, NiPoint3*, NiPoint3*);
 bool __cdecl NavMeshMath_Find2DIntersection(NiPoint3*, NiPoint3*, NiPoint3*, NiPoint3*);
 void __cdecl ProgramFlow(FUN_006abbb0*, float, int);
@@ -2726,11 +2665,11 @@ extern const float DAT_01017868, DAT_0104ef80;
 // pdb locals: sstartTri, goalNode, keepSmartPointers, spGoalNavMesh, nodes, restrictSearchInfos, pnodes, startNode, startLocationNode, search, links, sgoalTri, spStartNavMesh, pathingRequest, startLocation, goalLocation, i, goalLocationNode, testEdge1, j, startNodeLink, startNodeCenter, testEdge2, ilink ...
 bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLocation, PathingLocation* aGoalLocation, void* apAvoidNodeArray, float* apReturnDistance, FUN_006abbb0* apReturnNodes)
 {
-    FUN_0042f800 meshes2;
-    Pathing_GetAllLoadedNavmeshes(&meshes2);
+    BSSimpleArray<NavMeshPtr> meshes2;
+    fnv_006d91d0::Pathing_GetAllLoadedNavmeshes(&meshes2);
     FUN_005e0510 infos61;
-    for (unsigned int i = 0; i < meshes2.FUN_0044ddc0(); ++i)
-        infos61.FUN_007cb2e0(((RouteMesh*)meshes2.FUN_00877a30(i)->Modelloader_GetReferencedThis())->GetNavMeshInfo_0068efb0());
+    for (unsigned int i = 0; i < meshes2.GetSize(); ++i)
+        infos61.FUN_007cb2e0(((RouteMesh*)meshes2.GetAt(i).GetPtr())->GetNavMeshInfo_0068efb0());
     if (!aStartLocation->IsPathingLocationValid())
     {
         if (apReturnDistance)
@@ -5756,50 +5695,6 @@ struct SearchList
 };
 
 
-struct SearchOutput
-{
-
-    bool NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty();
-
-    unsigned int FUN_0044ddc0();
-
-    void* BSSimpleArray_NiAVObject_1024_GetAt(unsigned int);
-
-    void AppendValue(NavMeshPtr const&);
-
-    int FUN_00719b20(void*, int, bool(__cdecl*)(void*, void*));
-};
-
-struct NavMeshLinks
-{
-
-    unsigned int GetReferenceFlags();
-
-    NavMeshPtr FUN_00464f60(unsigned int);
-};
-
-struct SearchNavCell
-{
-
-    NavMeshLinks* DetailedActorPathHandler_GetCurrentNodeIndex();
-};
-
-struct NodeVectors
-{
-
-    unsigned int flags, id, parent, boundsMinX, boundsMinY, boundsMinZ, boundsMaxX, boundsMaxY, boundsMaxZ;
-    SearchList nearNeighbors;
-
-    SearchList farNeighbors;
-};
-
-struct SearchNode
-{
-
-    NodeVectors* GetNavMeshInfo_0068efb0();
-};
-
-extern bool __cdecl BSSimpleArray_NavMeshPtr_1024_DefaultEqualFunction_NavMeshPtr(void*, void*);
 extern float DAT_01015f5c, DAT_01016970;
 
 extern double DAT_01017a10;
@@ -5827,7 +5722,8 @@ extern void __cdecl NavMeshPtr_NavMeshPtr(NavMeshPtr*, void*);
 // pdb: Pathing::FindNavmeshesForLocation | Pathfind.obj | retail, upstream name already matches, high
 // pdb params: aLocation, afRadius, apRetNavMeshes, abConnected
 // pdb locals: pcell, searchAABBMax, location, searchAABBMin, cells, x, y, cellmin, cellmax, padjacentCell, i, padjCell, j, spmesh, n, spcurrentMesh, isize, ipreferredSize, pportal, spotherMesh, boundsMin, potherNavMeshCell, boundsMax
-unsigned char __cdecl Pathing_FindNavmeshesForLocation(SearchObject* aLocation, float afRadius, SearchOutput* apRetNavMeshes, bool abConnected)
+unsigned char __cdecl Pathing_FindNavmeshesForLocation(SearchObject* aLocation, float afRadius,
+                                                      BSSimpleArray<NavMeshPtr>* apRetNavMeshes, bool abConnected)
 
 {
 
@@ -5891,16 +5787,12 @@ unsigned char __cdecl Pathing_FindNavmeshesForLocation(SearchObject* aLocation, 
         for (unsigned int i = 0; i < located.FUN_0044ddc0(); ++i)
         {
 
-            SearchNavCell* cell = reinterpret_cast<SearchNavCell*>(*located.FUN_00877a30(i));
-
-            if (cell && cell->DetailedActorPathHandler_GetCurrentNodeIndex())
+            TESObjectCELL* cell = static_cast<TESObjectCELL*>(*located.FUN_00877a30(i));
+            if (cell)
             {
-
-                for (unsigned int k = 0; k < cell->DetailedActorPathHandler_GetCurrentNodeIndex()->GetReferenceFlags(); ++k)
-                {
-
-                    apRetNavMeshes->AppendValue(cell->DetailedActorPathHandler_GetCurrentNodeIndex()->FUN_00464f60(k));
-                }
+                if (NavMeshCollection* collection = cell->GetNavMeshArray())
+                    for (unsigned k = 0; k < collection->meshes.GetSize(); ++k)
+                        apRetNavMeshes->Add(collection->GetNavMeshAt(k));
             }
         }
     }
@@ -5920,45 +5812,32 @@ unsigned char __cdecl Pathing_FindNavmeshesForLocation(SearchObject* aLocation, 
         }
     }
 
-    if (apRetNavMeshes->NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty())
+    if (!apRetNavMeshes->GetSize())
         return false;
 
-    for (unsigned int i = 0; i < apRetNavMeshes->FUN_0044ddc0(); ++i)
+    for (unsigned int i = 0; i < apRetNavMeshes->GetSize(); ++i)
     {
-
-        NavMeshPtr rootRef((RefObject*)apRetNavMeshes->BSSimpleArray_NiAVObject_1024_GetAt(i));
-
-        unsigned int countNear =
-            reinterpret_cast<SearchNode*>(rootRef.Modelloader_GetReferencedThis())->GetNavMeshInfo_0068efb0()->nearNeighbors.FUN_0044ddc0();
-
-        unsigned int countFar =
-            reinterpret_cast<SearchNode*>(rootRef.Modelloader_GetReferencedThis())->GetNavMeshInfo_0068efb0()->farNeighbors.FUN_0044ddc0();
+        // 006d8e5d returns a slot, then 0042fa20 copies its smart pointer.
+        // Appending a neighbor can invalidate the slot before the next edge.
+        NavMeshPtr rootRef(apRetNavMeshes->GetAt(i));
+        const NavMeshInfo* info = rootRef.GetPtr()->GetNavMeshInfo_0068efb0();
+        const unsigned countNear = info->AdjacentNavMeshes.iSize;
+        const unsigned countFar = info->PreferredAdjacentNavMeshes.iSize;
 
         for (unsigned int j = 0; j < countNear + countFar; ++j)
         {
 
-            void* candidate;
-            if (j < countNear)
-            {
-                candidate = *reinterpret_cast<SearchNode*>(rootRef.Modelloader_GetReferencedThis())
-                                 ->GetNavMeshInfo_0068efb0()
-                                 ->nearNeighbors.FUN_00877a30(j);
-            }
-            else
-            {
-                candidate = *reinterpret_cast<SearchNode*>(rootRef.Modelloader_GetReferencedThis())
-                                 ->GetNavMeshInfo_0068efb0()
-                                 ->farNeighbors.FUN_00877a30(j - countNear);
-            }
+            NavMeshInfo* candidate = j < countNear ? info->AdjacentNavMeshes.pBuffer[j]
+                                                   : info->PreferredAdjacentNavMeshes.pBuffer[j - countNear];
             if (candidate)
             {
 
                 NavMeshPtr location;
 
-                if (reinterpret_cast<CellResult*>(candidate)->FUN_0069ad00(&location))
+                if (candidate->ResolveNavMesh(location))
                 {
 
-                    if (apRetNavMeshes->FUN_00719b20(&location, 0, BSSimpleArray_NavMeshPtr_1024_DefaultEqualFunction_NavMeshPtr) != -1)
+                    if (apRetNavMeshes->Find(location, 0, NavMeshPtrEqual) != ~0u)
                     {
 
                         continue;
@@ -8968,11 +8847,6 @@ struct DestinationArray : SearchArrayFields
     DestinationArray(int, int, void*);
     ~DestinationArray();
 };
-struct PathMeshArray : SearchArrayFields
-{
-    PathMeshArray();
-    ~PathMeshArray();
-};
 struct SearchPoint : NiPoint3
 {
     SearchPoint();
@@ -9033,7 +8907,6 @@ extern const char str_0106cb70[];
 extern const double DAT_01011590;
 float __cdecl FUN_00408840(float);
 bool __cdecl FUN_006d6f80(void*, unsigned int, const NiPoint3*, NiPoint3*);
-void __cdecl Pathing_GetAllLoadedNavmeshes(PathMeshArray*);
 
 // Local names below preserve MSVC9 /Od allocation ordering.
 // Their source meanings and slot rationale are recorded in reconstruction-notes.md.
@@ -9083,8 +8956,8 @@ bool __cdecl BuildOptimalPathSolution(PathingRequestOptimalLocation* request, Pa
     CandidateArray memory(32, 0, 0);
     DestinationArray f(32, 0, 0);
     eb.SetFieldAtOffset20A4_006d2c60(cf * 2.0f);
-    PathMeshArray c;
-    Pathing_GetAllLoadedNavmeshes(&c);
+    BSSimpleArray<NavMeshPtr> keepSmartPointers;
+    fnv_006d91d0::Pathing_GetAllLoadedNavmeshes(&keepSmartPointers);
     SearchPoint triangleFilter;
     if (eb.StartSearch(request, &b, &tolerance, &memory, &f))
     {

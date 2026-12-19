@@ -484,11 +484,6 @@ struct KeyPair
     ~KeyPair();
 };
 
-void* operator new[](unsigned int size)
-{
-    return DAT_011f6238.Allocate(size);
-}
-
 // 0x00a4f610 NiFlipController::LoadFromStream is in src/staging/blk_00a40000_o2_noehsc_variant.cpp (built without /EHsc).
 
 // Grows the array if needed, increments the reference count of p, stores a copy of p in the array slot, then decrements the count and releases if zero.

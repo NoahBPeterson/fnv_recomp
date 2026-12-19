@@ -1,6 +1,12 @@
 #pragma once
 
+// Keep the scene layout independent of the including file's record packing.
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
+
 #include <stddef.h>
+#include "NiLayoutCheck.h"
 #include "NiObjectNET.h"
 #include "NiTransform.h"
 #include "NiPointer.h"
@@ -217,11 +223,15 @@ class NiAVObject : public NiObjectNET
     NiTransform m_kWorld;
 };
 
-typedef char NiAVObject_size_check[(sizeof(NiAVObject) == 156) ? 1 : -1];
-typedef char NiAVObject_parent_offset_check[(offsetof(NiAVObject, m_pkParent) == 0x18) ? 1 : -1];
-typedef char NiAVObject_collision_offset_check[(offsetof(NiAVObject, m_spCollisionObject) == 0x1c) ? 1 : -1];
-typedef char NiAVObject_bound_offset_check[(offsetof(NiAVObject, m_kWorldBound) == 0x20) ? 1 : -1];
-typedef char NiAVObject_properties_offset_check[(offsetof(NiAVObject, m_kPropertyList) == 0x24) ? 1 : -1];
-typedef char NiAVObject_flags_offset_check[(offsetof(NiAVObject, m_uFlags) == 0x30) ? 1 : -1];
-typedef char NiAVObject_local_offset_check[(offsetof(NiAVObject, m_kLocal) == 0x34) ? 1 : -1];
-typedef char NiAVObject_world_offset_check[(offsetof(NiAVObject, m_kWorld) == 0x68) ? 1 : -1];
+// The native base and property list widen, but the transforms remain 52 bytes.
+FNV_NI_LAYOUT_CHECK(NiAVObject_size_check, sizeof(NiAVObject), 156, 208);
+FNV_NI_LAYOUT_CHECK(NiAVObject_parent_offset_check, offsetof(NiAVObject, m_pkParent), 0x18, 0x30);
+FNV_NI_LAYOUT_CHECK(NiAVObject_collision_offset_check, offsetof(NiAVObject, m_spCollisionObject), 0x1c, 0x38);
+FNV_NI_LAYOUT_CHECK(NiAVObject_bound_offset_check, offsetof(NiAVObject, m_kWorldBound), 0x20, 0x40);
+FNV_NI_LAYOUT_CHECK(NiAVObject_properties_offset_check, offsetof(NiAVObject, m_kPropertyList), 0x24, 0x48);
+FNV_NI_LAYOUT_CHECK(NiAVObject_flags_offset_check, offsetof(NiAVObject, m_uFlags), 0x30, 0x60);
+FNV_NI_LAYOUT_CHECK(NiAVObject_local_offset_check, offsetof(NiAVObject, m_kLocal), 0x34, 0x64);
+FNV_NI_LAYOUT_CHECK(NiAVObject_world_offset_check, offsetof(NiAVObject, m_kWorld), 0x68, 0x98);
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif

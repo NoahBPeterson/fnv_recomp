@@ -4,6 +4,7 @@
 
 // Keep legacy support templates separate from the shared NiAVObject helpers.
 #include "../../include/layout_support.h"
+#include "../../include/RendererAspect.h"
 #include "../../include/SETTING_VALUE.h"
 #include "../../include/SkyTextureManager.h"
 #include "../../include/BGSLoadGameBuffer.h"
@@ -2730,8 +2731,6 @@ struct FUN_004b9930_Object
     unsigned char FUN_004b9930(int id, int enabled);
 };
 extern FUN_004b9930_Object DAT_011c77b4;
-int __cdecl TESRenderer_GetFrameBufferFormat();
-int __cdecl MapIndexToValue(int value);
 int __stdcall TESRenderer_GetAdapterIndex(int value);
 struct FUN_004dd220_Object
 {
@@ -2769,7 +2768,7 @@ bool __cdecl DispatchFormValue(int formId, int requestedValue)
         if (requestedValue)
             result = requestedValue;
         else
-            result = MapIndexToValue(TESRenderer_GetFrameBufferFormat());
+            result = static_cast<int>(::MapIndexToValue(::TESRenderer_GetFrameBufferFormat()));
 
         DAT_011c73b4.Modelloader_GetReferencedThis();
         selectedValue = NiDX9Renderer_GetDirect3D();
@@ -2829,10 +2828,7 @@ extern bool DAT_01189484;
 extern float DAT_01189488;
 extern float DAT_0118948c;
 extern float DAT_01189490;
-extern "C" float DAT_01189494;
 extern float DAT_01189498;
-extern bool DAT_011c70ed;
-extern bool DAT_011c70ee;
 extern bool DAT_011c70ef;
 extern float DAT_011c70f0;
 
@@ -3555,7 +3551,6 @@ void DoorTeleportArray::RagDollData_LoadGame()
 
 extern int DAT_011c70e0;
 extern int DAT_011c70e4;
-extern bool DAT_011c70eb;
 extern int DAT_011c6fbc;
 
 struct OutT
@@ -3686,8 +3681,6 @@ void RecreateRenderDevice()
     }
 }
 
-extern bool DAT_011c70ed;
-
 // @fnv 0x004de070
 // src: COMMUNITY 0x004de070
 bool __cdecl is_bEyeFinity()
@@ -3747,6 +3740,7 @@ void* FUN_004d85a0_Class::GetLocalSubValue(int a)
     return pLocalData ? pLocalData->GetSubValue(a) : 0;
 }
 
+extern unsigned char DAT_011c70ec, DAT_011c6fba;
 namespace fnv_004dc710 {
 #include <windows.h>
 #include <d3d9.h>
@@ -3765,24 +3759,18 @@ struct DisplayAdapter
 };
 void* __cdecl TESRenderer_GetSystemDesc();
 DisplayAdapter* __cdecl GetFltValueAt(int indexInfo);
-int __cdecl TESRenderer_GetFrameBufferFormat();
-D3DFORMAT __cdecl MapIndexToValue(int format);
-int __cdecl Renderer_GetScreenWidth();
-int __cdecl Renderer_GetScreenHeight();
-unsigned int __cdecl TESRenderer_GetVertexShaderVersion();
-unsigned int __cdecl TESRenderer_GetPixelShaderVersion();
 struct GlobalObject_0045cf30
 {
     unsigned char* Bool();
 };
 extern GlobalObject_0045cf30 g_011c74e0;
 void __cdecl DetectGpuVendor(unsigned int, unsigned int, unsigned char, int, int, int);
-extern unsigned int DAT_0118947c;
-extern unsigned int DAT_01189480;
-extern unsigned int DAT_0118946c;
-extern unsigned int DAT_01189468;
-extern unsigned char DAT_011c70ec;
-extern unsigned char DAT_011c6fba;
+using ::DAT_0118947c;
+using ::DAT_01189480;
+using ::DAT_0118946c;
+using ::DAT_01189468;
+using ::DAT_011c70ec;
+using ::DAT_011c6fba;
 
 // Selects a D3D display mode and validates hardware T&L and shader support, storing chosen resolution and shader versions in DAT_0118947c and DAT_0118946c.
 // @fnv 0x004dc710
@@ -3814,7 +3802,7 @@ unsigned char __cdecl TESRenderer_ValidateSettings()
                 while (indexInfo-- && !success)
                 {
                     D3DDISPLAYMODE* mode = adapter->GetElementAt(indexInfo);
-                    if (mode->RefreshRate >= 32 && mode->Format == MapIndexToValue(TESRenderer_GetFrameBufferFormat()))
+                    if (mode->RefreshRate >= 32 && mode->Format == ::MapIndexToValue(::TESRenderer_GetFrameBufferFormat()))
                     {
                         if (!TESRenderer_GetFullScreen())
                         {
@@ -3856,7 +3844,7 @@ unsigned char __cdecl TESRenderer_ValidateSettings()
                 else if (!success && selectedPos <= adapter->NiDX9AdapterDesc_GetModeCount())
                 {
                     DAT_0118947c = adapter->GetElementAt(selectedPos)->Width;
-                    DAT_01189480 = adapter->GetElementAt(selectedPos)->Height;
+                    DAT_01189480 = static_cast<int>(adapter->GetElementAt(selectedPos)->Height);
                     success = 1;
                     DAT_011c70ec = 1;
                 }
@@ -3870,8 +3858,8 @@ unsigned char __cdecl TESRenderer_ValidateSettings()
                     success = (caps->DevCaps & 0x10000) ? 1 : 0;
                     if (success)
                     {
-                        success = ((caps->VertexShaderVersion & 0xffff) >= TESRenderer_GetVertexShaderVersion() &&
-                                   (caps->PixelShaderVersion & 0xffff) >= TESRenderer_GetPixelShaderVersion())
+                        success = ((caps->VertexShaderVersion & 0xffff) >= static_cast<unsigned>(::TESRenderer_GetVertexShaderVersion()) &&
+                                   (caps->PixelShaderVersion & 0xffff) >= static_cast<unsigned>(::TESRenderer_GetPixelShaderVersion()))
                                       ? 1
                                       : 0;
                         if (!success)

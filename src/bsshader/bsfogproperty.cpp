@@ -1,21 +1,15 @@
 // bsshader/bsfogproperty.cpp: FogPropertyWithBase (8 functions)
 
+#include "../../include/NiStream.h"
 #include "bsfogproperty_decls.h"
 #include "../../include/MemoryManager.h"
-#include "../../include/NiAVObject.h"
+#include "../../include/NiObjectNET.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiTArray.h"
 #include "../../include/NiTNewInterface.h"
 
 inline NiColor::NiColor() : r(0), g(0), b(0)
 {}
-
-inline NiFogProperty::NiFogProperty()
-{
-    m_uFlags = 0;
-    m_fDepth = 1.0f;
-    m_kColor = DAT_011f4998;
-}
 
 // @fnv 0x00bb8180
 // pdb: BSFogProperty::BSFogProperty | BSFogProperty.obj | retail, call graph (shared callers), high
@@ -40,38 +34,13 @@ void __fastcall SetDepthParams(FogPropertyWithBase* property, void*, float afDep
 
 #include "../../include/NiMemObject.h"
 typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
-__declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 
-extern unsigned char* DAT_0109b244;
-extern int EmptyFS;
-
-inline void NiRefObject::DecRefCount()
-{
-    if (!InterlockedDecrement((volatile long*)&m_uiRefCount))
-        DeleteThis();
-}
-
-// The original destructor body is kept here because the shared declaration
-// does not provide its inlined base-class teardown.
+// The decomp's texture, material and shade teardown paths all name this
+// non-deleting base destructor DestroyFogProperty. PC callers pass this in ECX.
 // @fnv 0x00a5c240
-// pdb: NiObjectNET::~NiObjectNET | NiObjectNET.obj | retail, call graph (shared callers), low
-// pdb note: debug build links it to BSFogProperty::~BSFogProperty
-void __fastcall DestroyProperty(NiProperty* property)
+void __fastcall DestroyFogProperty(void* object)
 {
-    *(void**)property = (void*)&DAT_0109b244;
-    ((NiAVObject*)property)->UpdateModelBound();
-
-    NiRefObject* pExtra = (NiRefObject*)property->m_spControllers;
-    if (pExtra)
-        pExtra->DecRefCount();
-
-    char* pString = property->m_kName.m_kHandle;
-    if (pString != (char*)EmptyFS)
-    {
-        InterlockedDecrement((volatile long*)(pString - 8));
-    }
-
-    property->NiRefObject::~NiRefObject();
+    static_cast<NiObjectNET*>(object)->NiObjectNET::~NiObjectNET();
 }
 
 extern int BSFogProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007e0 (old: gSetting/g_012007e0)
@@ -96,7 +65,7 @@ void __cdecl _delete(void*, unsigned int);
 // @fnv 0x00a99f40
 void* __fastcall DestroyFogProperty(NiFogProperty* property, void*, unsigned int auiFlags)
 {
-    DestroyProperty(property);
+    property->NiObjectNET::~NiObjectNET();
     if (auiFlags & 1)
         _delete(property, sizeof(NiFogProperty));
     return property;
@@ -123,10 +92,8 @@ void* __fastcall DestroyObjectArray(
 }
 
 
-void DestroyFogProperty();
 // @fnv 0x00a99f30
-// src: GUESS 0x00a99f30 (confidence: medium)
-void BSFogProperty_DestroyFogProperty_Thunk()
+void __fastcall BSFogProperty_DestroyFogProperty_Thunk(NiFogProperty* property)
 {
-    DestroyFogProperty();
+    property->NiObjectNET::~NiObjectNET();
 }

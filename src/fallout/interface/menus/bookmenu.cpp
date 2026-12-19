@@ -95,13 +95,12 @@ struct FUN_0073b020_shell : public InterfaceManager
     int InterfaceManager_GetCursorY();
 };
 
-float __cdecl InterfaceManager_GetScreenHeight();
 // @fnv 0x0073b020
 // src: COMMUNITY 0x0073b020
 // pdb: InterfaceManager::GetCursorY | BookMenu.obj | retail, upstream name already matches, high
 int FUN_0073b020_shell::InterfaceManager_GetCursorY()
 {
-    return (int)(InterfaceManager_GetScreenHeight() - (InterfaceManager_GetScreenHeight() / 2.0 + *(float*)((char*)this + 0x34)));
+    return (int)(InterfaceManager::GetScreenHeight() - (InterfaceManager::GetScreenHeight() / 2.0 + *(float*)((char*)this + 0x34)));
 }
 
 struct FUN_0073b460_shell

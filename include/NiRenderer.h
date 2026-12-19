@@ -4,6 +4,7 @@
 
 class Direct3DDeviceInterface;
 class Ni2DBuffer;
+class NiAccumulator;
 class NiCamera;
 class NiColor;
 class NiD3DShaderDeclaration;
@@ -114,8 +115,9 @@ public:
     unsigned int FUN_004dee10();
 
     static NiRenderer* ms_pRenderer;
+    NiAccumulator* GetAccumulator() const;
 
-    unsigned char m_spAccum[4]; // 0x008
+    unsigned char m_spAccum[sizeof(void*)]; // 0x008 on Win32
     NiPropertyState* m_pkCurrProp; // 0x00C
     NiDynamicEffectState* m_pkCurrEffects; // 0x010
     unsigned char m_spErrorShader[4]; // 0x014

@@ -358,11 +358,6 @@ unsigned char __fastcall NiControllerManager_StopTransSourceSequence(NiControlle
 
 extern MemoryManager g_memoryManager;
 
-inline void __cdecl operator delete(void* object)
-{
-    g_memoryManager.Deallocate(object);
-}
-
 // RTTI vftables 0x01096124 / 0x01096144 identify this pointer-map specialization.
 typedef NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiControllerSequence*> SequenceMapBase;
 typedef NiTPointerMap<const char*, NiControllerSequence*> SequencePointerMap;
@@ -657,11 +652,6 @@ extern void* DAT_0109619c;
 extern void* DAT_01096258;
 extern void* DAT_01096124;
 extern void* DAT_01096260;
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 struct CtrlRefObj
 {
     virtual void v0();

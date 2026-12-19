@@ -1,16 +1,24 @@
 // bsmenu/debugtext_ob1_variant.cpp: MgrQ, TextList, AudioManager, A0F8Self and more (21 functions)
 
+#include "../../include/MemoryManagerGlobals.h"
+#include "../../include/RendererAspect.h"
+#include "../../include/Interface.h"
 #include "fnv_asm_helpers.h"
 #include "../../include/BSStringT.h"
 #include "../../include/NiAlphaProperty.h"
 #include "../../include/BSSimpleArray.h"
 #include "../../include/NP.h"
 #include "../../include/NiAVObject.h"
+#include "../../include/NiFixedString.h"
+#include "../../include/BSShaderManager.h"
 #include "../../include/NiBillboardNode.h"
 #include "../../include/NiBound.h"
+#include "../../include/NiMemObject.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiTPointerMap.h"
-#include "../../include/Setting.h"
+#include "fnv_setting_globals.h"
+#include "menu_storage.h"
+#include <new>
 #include "../../include/NiMatrix3.h"
 
 #include "../../include/DebugText.h"
@@ -22,9 +30,6 @@
 #include "../../include/NiRTTI.h"
 #include "../../include/NiUpdateData.h"
 
-inline NiColorA::NiColorA(float fr, float fg, float fb, float fa) {
-    r = fr; g = fg; b = fb; a = fa;
-}
 inline bool NiColorA::operator==(const NiColorA& rhs) const {
     return r == rhs.r && g == rhs.g && b == rhs.b && a == rhs.a;
 }
@@ -87,10 +92,6 @@ extern int DAT_011f33dc;
 extern void (__stdcall *DAT_00fdf05c)(int*);
 void __cdecl DebugText_Lock();
 
-struct P03MM {
-    void* __thiscall Allocate(unsigned int size);
-};
-extern P03MM g_memoryManager;
 struct ChangeData;
 struct FUN_00a11c00_shell {
     void NiTList_AddTail(NiTMapItem<unsigned int, void*>* element);
@@ -106,8 +107,6 @@ extern PendingOwner g_011f6238;
 extern PendingObj* g_011f33a8;
 void __cdecl ClearPendingObject();
 
-extern Setting DAT_011f33c8,DAT_011debac,DAT_011deec0;
-extern int DAT_01202800;
 extern Font** DAT_011f33f8;
 bool Interface_GetFullHelp();
 struct LayoutObject {
@@ -929,13 +928,10 @@ void DebugText_Idle() {
 
 namespace fnv_00a0fe20 {
 // ---- extra declarations for 0x00a0fe20 ----
-extern "C" unsigned char DAT_011c70eb;
-extern Setting DAT_011f33bc;
 extern "C" __declspec(thread) int DAT_00a0fe20_tlsstate;
 extern "C" unsigned long __readfsdword(unsigned long);
 
 unsigned char __cdecl Interface_IsConsoleVisible();
-float __cdecl FUN_00706df0();
 int __cdecl Interface_GetDebugTextRoot();
 void __cdecl ReleaseLock();
 
@@ -943,15 +939,6 @@ inline int A0FE20GetState() { return DAT_00a0fe20_tlsstate; }
 inline void A0FE20SetState(int s) { DAT_00a0fe20_tlsstate = s; }
 
 inline int A0FE20Bit() { return 1; }
-
-inline int& A0FE20DefColorRef() {
-    int& r = *(&DAT_011f33bc ? reinterpret_cast<int*>(&DAT_011f33bc.uValue.f) : (DAT_01202800 = 0, &DAT_01202800));
-    return r;
-}
-inline int& A0FE20DefSlotRef() {
-    int& r = *(&DAT_011f33c8 ? reinterpret_cast<int*>(&DAT_011f33c8.uValue.f) : (DAT_01202800 = 0, &DAT_01202800));
-    return r;
-}
 
 inline void A0FE20UnpackColor(unsigned int packed, unsigned int& r, unsigned int& g, unsigned int& b, unsigned int& a) {
     r = (packed >> 24) & 0xff;
@@ -980,10 +967,6 @@ struct A0FE20Upd {
 struct A0FE20Property {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c, unk40, unk44, unk48, unk4c, unk50, unk54, unk58, unk5c, unk60, unk64;
     NiColorA color;
-};
-class NiMemObjectBase {
-public:
-    static void* operator new(unsigned int);
 };
 struct A0FE20MemoryFree { void Deallocate(void*); };
 struct A0FE20PropertyState {
@@ -1024,7 +1007,7 @@ struct A0FE20ScopedLock {
 };
 struct A0FE20PropertyParent { void NiNode_UpdatePropertiesUpward(A0FE20PropertyState*&); };
 
-class TESObjectDoorController : public NiMemObjectBase {
+class TESObjectDoorController : public NiMemObject {
 public:
     TESObjectDoorController(unsigned int);
     void Update(A0FE20Upd const&);
@@ -1047,6 +1030,9 @@ public:
     void SetPosition(float x, float y, float z) { m_pos = A0FE20NiP3(x, y, z); }       // 0x58
     int unk64, unk68, unk6c, unk70, unk74, unk78, unk7c, unk80, unk84, unk88, unk8c, unk90, unk94, unk98, unk9c, unka0, unka4, unka8;        // 0x64..0xab
 };
+#if defined(_M_IX86)
+static_assert(sizeof(TESObjectDoorController) == 0xac, "Debug text allocation at 0x00a0ffa8");
+#endif
 inline Font** A0FE20RecTable() { Font** p = (Font**)DAT_011f33f8; return p; }
 inline Font* A0FE20RecAt(int i) { return A0FE20RecTable()[i - 1]; }
 struct A0FE20Cls {
@@ -1068,7 +1054,7 @@ TESObjectDoorController* A0FE20Cls::DebugText_CreateDebugText(char* apText, floa
     float aj = 1.0f;
     if (DAT_011c70eb) aj = 1.33333f;
     afX = (afX - 640.0) * aj;
-    afY = (FUN_00706df0() - afY) - FUN_00706df0() / 2.0;
+    afY = (Interface::GetScreenHeight() - afY) - Interface::GetScreenHeight() / 2.0;
 
     int ad = 1;
     if (aiJustify == 3) ad = 4;
@@ -1083,7 +1069,7 @@ TESObjectDoorController* A0FE20Cls::DebugText_CreateDebugText(char* apText, floa
     if (apColor) {
         aa = *apColor;
     } else {
-        A0FE20UnpackColor(A0FE20DefColorRef(), ac, ap, bq, bi);
+        A0FE20UnpackColor(g_011f33bc.uValue.u, ac, ap, bq, bi);
         aa = NiColorA((double)ac / 255.0, (double)ap / 255.0,
                       (double)bq / 255.0, (double)bi / 255.0);
     }
@@ -1091,7 +1077,7 @@ TESObjectDoorController* A0FE20Cls::DebugText_CreateDebugText(char* apText, floa
     BSStringT<char> an(apText);
 
     int ak = aiFont;
-    if (!ak) ak = A0FE20DefSlotRef();
+    if (!ak) ak = g_011f33c8.uValue.i;
     NiAVObject* ab = reinterpret_cast<NiAVObject*>(A0FE20RecAt(ak)->Font_MakeString(0.0f, 0.0f, 0.0f, &an, &ae, ad, &aa, 1, 1));
     ab->SetPosition(0.0f, 0.0f, 0.0f);
     ((NiNode*)aw)->AttachChildInAvailableSlot(ab, true);
@@ -1119,69 +1105,24 @@ TESObjectDoorController* A0FE20Cls::DebugText_CreateDebugText(char* apText, floa
 }
 }  // namespace fnv_00a0fe20
 
-struct FUN_00a1c800_A {
-    int unk00;
-    void* XMLStorage_ScalarDtor(unsigned int flags);
-};
-struct FUN_00a1c800_B {
-    int unk00;
-    ~FUN_00a1c800_B();
-    static void operator delete(void* p) { DAT_011f6238.MemoryManager_Deallocate(p); }
-};
-
-// Gamebryo NiTMapBase::GetFirstPos, inlined here under /Ob1.
-template <class TAlloc, class TKEY, class TVAL>
-inline void* NiTMapBase<TAlloc, TKEY, TVAL>::GetFirstPos() const {
-    for (unsigned int i = 0; i < m_uiHashSize; i++) {
-        if (m_ppkHashTable[i]) return m_ppkHashTable[i];
+template<class T> static void ClearMenuArchive(BSStringMap<T*>& map)
+{
+    auto* pos = map.GetFirstPos();
+    while (pos) {
+        const char* key;
+        T* value;
+        map.GetNext(pos, key, value);
+        delete value;
     }
-    return 0;
+    map.RemoveAll();
 }
-extern "C" void __cdecl FUN_00a0c850();
-template <> inline void NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, FUN_00a1c800_A*>::GetNext(void*& pos, unsigned int& key, FUN_00a1c800_A*& value) const {
-    int u1; int u2; int u3; int u4; int u5;
-    typedef void (__thiscall* Next)(const void*, void*&, unsigned int&, FUN_00a1c800_A*&);
-    reinterpret_cast<Next>(FUN_00a0c850)(this, pos, key, value);
-}
-template <> inline void NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, FUN_00a1c800_B*>::GetNext(void*& pos, unsigned int& key, FUN_00a1c800_B*& value) const {
-    int w1; int w2; int w3; int w4;
-    typedef void (__thiscall* Next)(const void*, void*&, unsigned int&, FUN_00a1c800_B*&);
-    reinterpret_cast<Next>(FUN_00a0c850)(this, pos, key, value);
-}
+
 // @fnv 0x00a1c800
-// pdb: Menu::FreeXMLArchive | Menu.obj | retail, upstream name already matches, high
-// pdb locals: xelem, xelem2, ptempkey, ptempval
-extern NiTPointerMap<unsigned int, FUN_00a1c800_A*> DAT_011f34e0;
-extern NiTPointerMap<unsigned int, FUN_00a1c800_B*> DAT_011f34f4;
-// src: COMMUNITY 0x00a1c800
 void Menu_FreeXMLArchive()
 {
-    void* pos2;
-    void* iter;
-    FUN_00a1c800_A* v1;
-    unsigned int key;
-    FUN_00a1c800_B* val2;
-    unsigned int k2;
-    FUN_00a1c800_A* t;
-    FUN_00a1c800_A* node;
-    iter = DAT_011f34e0.GetFirstPos();
-    while (iter) {
-        DAT_011f34e0.GetNext(iter, key, v1);
-        if (v1) {
-            node = v1;
-            t = node;
-            t ? t->XMLStorage_ScalarDtor(1) : 0;
-        }
-    }
-    DAT_011f34e0.RemoveAll();
-    pos2 = DAT_011f34f4.GetFirstPos();
-    while (pos2) {
-        DAT_011f34f4.GetNext(pos2, k2, val2);
-        if (val2) delete val2;
-    }
-    DAT_011f34f4.RemoveAll();
+    ClearMenuArchive(MenuFiles());
+    ClearMenuArchive(ParsedMenus());
 }
-
 extern const float DAT_01012054;
 void* __cdecl FUN_00ec61c0(void*,int,unsigned);
 extern long (__stdcall* DecrementD)(void*);
@@ -1217,7 +1158,6 @@ struct TextListD {
  TextListD() { count=0; first=0; last=0; }
  ~TextListD();
 };
-inline void* operator new(unsigned size,void* p) { return p; }
 struct ArrayD {
  virtual void slot0();
  virtual void** Allocate(unsigned);
@@ -2094,17 +2034,11 @@ void __cdecl Object_ProcessEntries_00a11640(ListOwner* pkOwner, int iEntry)
 #include <string.h>
 #pragma intrinsic(memcpy)
 extern double DAT_01094f90;
-extern unsigned char DAT_011c70eb;
 extern __declspec(thread) unsigned int DAT_012722b4;
-extern const char* DAT_0109b220;
 int CompareInsensitive(const char*,const char*);
 int CompareSensitive(const char*,const char*);
 inline unsigned GetState() { return DAT_012722b4; }
 inline void SetState(unsigned value) { DAT_012722b4=value; }
-inline int& DefaultVoice() {
-    int& r=*(&DAT_011f33c8 ? reinterpret_cast<int*>(&DAT_011f33c8.uValue.f) : (DAT_01202800=0,&DAT_01202800));
-    return r;
-}
 struct ScopedThreadState {
     unsigned previous;
     ScopedThreadState(unsigned value) { previous=GetState(); SetState(value); }
@@ -2130,21 +2064,7 @@ inline void CopyStringCharacter(BSStringT<char>& string,unsigned out,unsigned po
 }
 inline bool StringEquals(const BSStringT<char>& string,const char* rhs) { return !string.StrCmp(rhs,true); }
 
-struct FixedText {
-    const char* text;
-    FixedText(const char* p) {
-        if(!p) text=DAT_0109b220;
-        else text=FUN_00a5b690(p);
-    }
-    ~FixedText() {
-        if(text==DAT_0109b220) return;
-        DecrementRef((void*)(text-8));
-    }
-    static const char* __cdecl FUN_00a5b690(const char*);
-};
-struct Playback : SceneNode {
-    void AssignFixedString(const FixedText&);
-};
+struct Playback : SceneNode {};
 
 struct AudioSource {
     float x,y;
@@ -2248,7 +2168,7 @@ void AudioManager::DebugText_HandleQueuedPrints() {
                 unsigned end3=0;
                 bool failed4=false;
                 int voice=pending[i]->voice;
-                if(!voice) voice=DefaultVoice();
+                if(!voice) voice=g_011f33c8.uValue.i;
                 BSStringT<char> text4;
                 if((const char*)pending[i]->source->filename && StringSize(pending[i]->source->filename)) {
                     text4=pending[i]->source->filename;
@@ -2311,7 +2231,9 @@ void AudioManager::DebugText_HandleQueuedPrints() {
                     } else slots[slotX].playback.FUN_0066b0d0(0);
                     if(slots[slotX].playback) {
                         slots[slotX].filename=text4;
-                        static_cast<Playback*>((SceneNode*)slots[slotX].playback)->AssignFixedString(FixedText(text4));
+                        // The slot holds the scene node just created by DebugText_CreateDebugText.
+                        NiAVObject* node = reinterpret_cast<NiAVObject*>(slots[slotX].playback.ptr);
+                        node->SetName(NiFixedString(static_cast<const char*>(text4)));
                         slots[slotX].x=pending[i]->source->x;
                         slots[slotX].y=pending[i]->source->y;
                         slots[slotX].identifier=pending[i]->source->identifier;
@@ -2372,21 +2294,14 @@ int unk0000; int unk0004; int unk0008; int unk000C; int unk0010; int unk0014; in
                      int aiLine_num, float afDie, int aiFont, NiColorA* apColor);
 };
 
-extern int DAT_011f33bc;
-extern int DAT_011f33c0;
-extern int DAT_01202800;
-
-inline void* operator new(unsigned int n) { return g_memoryManager.Allocate(n); }
-
 __forceinline NiColorA MakeColor(const unsigned int& r,const unsigned int& g,const unsigned int& b,const unsigned int& a) {
  float red4=(double)r/255.0,green=(double)g/255.0,blue9=(double)b/255.0,alpha=(double)a/255.0;
  int shift; int state; int pos;
  return NiColorA(red4,green,blue9,alpha);
 }
 
-inline int* DefaultColor() { return &DAT_011f33bc ? &DAT_011f33c0 : (DAT_01202800=0,&DAT_01202800); }
 inline void UnpackColor(unsigned int& red5,unsigned int& green7,unsigned int& blue9,unsigned int& alpha7) {
- int* pDefault=DefaultColor(); unsigned int c=*pDefault;
+ const unsigned int c = g_011f33bc.uValue.u;
  red5=(c>>24)&255; green7=(c>>16)&255; blue9=(c>>8)&255; alpha7=c&255;
 }
 
@@ -2460,46 +2375,21 @@ int A0F8Self::DebugText_Print(const char* apText, float afX, float afY, int aiJu
 
 #include <math.h>
 inline NiPoint3::NiPoint3(float a,float b,float c):x(a),y(b),z(c) {}
-// NiMatrix3::operator* (0x0043f8d0) reached through a declaration without the inline body below: under /Ob1 each call
-// of the inline body keeps a 36-byte result slot in the caller's frame that the original does not have for these calls.
-struct NiMatrix3_OutOfLineProduct : public NiMatrix3
-{
-    NiMatrix3 operator*(const NiMatrix3& r) const;
-};
-// row r of this times column c of kB, left to right; entries are stored column by column like the exe's copy
-#define DBGTXT_M3_RC(r, c) m_pEntry[r][0] * kB.m_pEntry[0][c] + m_pEntry[r][1] * kB.m_pEntry[1][c] + m_pEntry[r][2] * kB.m_pEntry[2][c]
-inline NiMatrix3 NiMatrix3::operator*(const NiMatrix3& kB) const
-{
-    NiMatrix3 kAB;
-    kAB.m_pEntry[0][0] = DBGTXT_M3_RC(0, 0); kAB.m_pEntry[1][0] = DBGTXT_M3_RC(1, 0); kAB.m_pEntry[2][0] = DBGTXT_M3_RC(2, 0);
-    kAB.m_pEntry[0][1] = DBGTXT_M3_RC(0, 1); kAB.m_pEntry[1][1] = DBGTXT_M3_RC(1, 1); kAB.m_pEntry[2][1] = DBGTXT_M3_RC(2, 1);
-    kAB.m_pEntry[0][2] = DBGTXT_M3_RC(0, 2); kAB.m_pEntry[1][2] = DBGTXT_M3_RC(1, 2); kAB.m_pEntry[2][2] = DBGTXT_M3_RC(2, 2);
-    return kAB;
-}
-#undef DBGTXT_M3_RC
 __forceinline void NiMatrix3::MakeXRotation(float fAngle) { float s,c; fnv_SinCos(fAngle,s,c); m_pEntry[0][0]=1; m_pEntry[0][1]=0; m_pEntry[0][2]=0; m_pEntry[1][0]=0; m_pEntry[1][1]=c; m_pEntry[1][2]=s; m_pEntry[2][0]=0; m_pEntry[2][1]=-s; m_pEntry[2][2]=c; }
-__forceinline void NiMatrix3::MakeYRotation(float fAngle) { float s,c; fnv_SinCos(fAngle,s,c); m_pEntry[0][0]=c; m_pEntry[0][1]=0; m_pEntry[0][2]=-s; m_pEntry[1][0]=0; m_pEntry[1][1]=1; m_pEntry[1][2]=0; m_pEntry[2][0]=s; m_pEntry[2][1]=0; m_pEntry[2][2]=c; }
 
 inline void NiAVObject::SetRotation(const NiMatrix3& r) { m_kLocal.m_Rotate=r; }
 inline void NiAVObject::SetPosition(float x,float y,float z) { NiPoint3 position(x,y,z); memcpy(&m_kLocal.m_Translate, &position, sizeof(position)); }
 inline void NiAVObject::SetScale(float a) { m_kLocal.m_fScale=(double)(float)fabs((double)a); }
 
+static const char kFloatingTextName[] = "FloatingText"; // PC 0x01094f9c
+
 namespace fnv_00a10770 {
-extern "C" char DAT_01094f9c;
-extern "C" char* DAT_0109b220;
 extern "C" float DAT_0101ff38;
 extern "C" float DAT_01016b78;
 extern "C" float DAT_0102b3c8;
-char* __cdecl FUN_00a5b690(const char*);
-void __cdecl NiGlobalStringTable_DecRefCount(void*);
 extern "C" double __cdecl sin(double);
 extern "C" double __cdecl cos(double);
 extern "C" double __cdecl fabs(double);
-struct S107 {
-    char* data;
-    __forceinline S107(const char* p) { if (!p) data=DAT_0109b220; else data=FUN_00a5b690(p); }
-    __forceinline ~S107() { NiGlobalStringTable_DecRefCount(this); }
-};
 
 struct P107 { float x,y,z; };
 struct U107 {
@@ -2550,7 +2440,7 @@ __forceinline Font* GetFont(int idx) {
 NiAVObject* __cdecl FloatingText_FloatingText(const char* text,float x,float y,float scale,int idx,int p1,int p2,bool flag) {
     NiAVObject* a;
     { a = new NiBillboardNode; }
-    a->SetName((const NiFixedString&)S107(&DAT_01094f9c));
+    a->SetName(NiFixedString(kFloatingTextName));
     int eb=10000;
     BSStringT<char> s(text);
     NiAVObject* h;
@@ -2565,11 +2455,11 @@ NiAVObject* __cdecl FloatingText_FloatingText(const char* text,float x,float y,f
     SetZeroPosition(a);
     i.MakeXRotation(DAT_01016b78);
     cf.MakeYRotation(DAT_0102b3c8);
-    a->SetRotation(((const NiMatrix3_OutOfLineProduct&)((const NiMatrix3_OutOfLineProduct&)i * cf)) * a->m_kLocal.m_Rotate);
+    a->SetRotation((i * cf) * a->m_kLocal.m_Rotate);
     a->m_kLocal.m_fScale=(double)(float)fabs(scale);
     NiAlphaProperty* p=new NiAlphaProperty;
-    p->NiAlphaProperty_SetBit(true,1u);
-    p->NiAlphaProperty_SetBit(false,0x2000u);
+    p->NiAlphaProperty_SetBit(true, 1);
+    p->NiAlphaProperty_SetBit(false, 0x2000);
     a->NiAVObject_AttachProperty(p);
     a->UpdateProperties();
     U107 f;
@@ -2582,7 +2472,6 @@ NiAVObject* __cdecl FloatingText_FloatingText(const char* text,float x,float y,f
 #include <math.h>
 
 extern NiBound DAT_011f4288;
-extern "C" char DAT_01094f9c;
 extern float DAT_01016248;
 extern "C" int DAT_011a9be0;
 
@@ -2603,7 +2492,6 @@ struct TextEntry { float x,y; int unk08; NodePointer node; BSStringT<char> text;
 struct FontSystem { Font* faces[2]; inline Font* GetFont(int i) { return faces[i]; } inline static FontSystem* GetSingleton(); };
 extern "C" FontSystem* g_FontSystem;
 inline FontSystem* FontSystem::GetSingleton() { return g_FontSystem; }
-extern "C" void __cdecl FUN_00b57e30(NiAVObject*,int,int);
 extern "C" void __cdecl SetExtraDataName();
 typedef bool (__thiscall *ExtraAttach)(NiObject*,DebugTextExtraData*);
 // @fnv 0x00a10c00
@@ -2625,11 +2513,11 @@ unsigned char __cdecl DebugText_AddFloatingText(NiObject* root,int text,int heig
   }
   static_cast<NiNode*>(root)->RemoveObject(extra34->node);
   nodeB=new NiBillboardNode;
-  nodeB->SetName(FixedText(&DAT_01094f9c));
+  nodeB->SetName(NiFixedString(kFloatingTextName));
   found=true;
  } else {
   nodeB=new NiBillboardNode;
-  nodeB->SetName(FixedText(&DAT_01094f9c));
+  nodeB->SetName(NiFixedString(kFloatingTextName));
   extra34=new DebugTextExtraData(nodeB,(const char*)text,height,zt);
  }
  int total2=extra34->height+height;
@@ -2647,14 +2535,14 @@ unsigned char __cdecl DebugText_AddFloatingText(NiObject* root,int text,int heig
  mx1.MakeXRotation(-1.5707963705062866f);
  NiMatrix3 local1448;
  local1448.MakeYRotation(3.1415927410125732f);
- nodeB->SetRotation((const NiMatrix3_OutOfLineProduct&)(static_cast<const NiMatrix3&>(mx1)*local1448) * nodeB->m_kLocal.m_Rotate);
+ nodeB->SetRotation((mx1 * local1448) * nodeB->m_kLocal.m_Rotate);
  nodeB->SetScale(0.5f);
  extra34->node=nodeB;
  NiAlphaProperty* alphaB=new NiAlphaProperty;
- alphaB->NiAlphaProperty_SetBit(true,static_cast<unsigned short>(1));
- alphaB->NiAlphaProperty_SetBit(false,static_cast<unsigned short>(0x2000));
+ alphaB->NiAlphaProperty_SetBit(true, 1);
+ alphaB->NiAlphaProperty_SetBit(false, 0x2000);
  nodeB->AttachProperty(alphaB);
- FUN_00b57e30(mesh6,0,0);
+ BSShaderManager::UpdateObjectTypeRecurse(mesh6, false, false);
  if(!found) reinterpret_cast<ExtraAttach>(SetExtraDataName)(root,extra34);
  static_cast<NiNode*>(root)->AttachChildInAvailableSlot(nodeB,true);
  nodeB->UpdateProperties();

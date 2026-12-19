@@ -18,7 +18,6 @@
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/NiRefObject.h"
 #include "../../../../include/NiPoint3.h"
-#include "../../../../include/StrArr.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiStream.h"
 
@@ -102,15 +101,6 @@ inline void NiBound::SetCenterAndRadius(const NiPoint3& center, float radius)
     m_kCenter = center;
     m_fRadius = radius;
 }
-inline unsigned int StrArr::AddInline(char* str)
-{
-    unsigned int index = m_usSize;
-    if (index >= m_usMaxSize)
-        SetSize(index + m_usGrowBy);
-    SetAt(index, str);
-    return index;
-}
-
 // The approved NiAVObject header does not yet declare these two overrides.
 // Declare only their direct-call interface here, without duplicating the class layout.
 struct NiAVObjectBaseCalls
@@ -413,29 +403,7 @@ struct bhkLimitedHingeConstraint;
 struct bhkNiCollisionObject;
 struct bhkRigidBody;
 
-struct FUN_00a5dbe0_shell : public NiNode
-{
-    void NiNode_OnVisible(NiCullingProcess*);
-};
-
-// @fnv 0x00a5dbe0
-// src: XBOX_PDB 0x00a5dbe0
-// pdb: NiNode::OnVisible | NiNode.obj | retail, upstream name already matches, high
-// pdb params: kCuller
-// pdb locals: isize, pchildren, i, pkChild
-void FUN_00a5dbe0_shell::NiNode_OnVisible(NiCullingProcess* kCuller)
-{
-    if (*(void**)((char*)this + 0x20) && *(float*)(*(char**)((char*)this + 0x20) + 0xc) != 0.0f)
-    {
-        unsigned int uiChildCount = *(unsigned short*)((char*)this + 0xa6);
-        for (unsigned int i = 0; i < uiChildCount; i++)
-        {
-            NiAVObject* pkChild = (*(NiAVObject***)((char*)this + 0xa0))[i];
-            if (pkChild)
-                pkChild->Cull(*kCuller);
-        }
-    }
-}
+// PC 0x00a5dbe0: NiNode::OnVisible lives in fnv_native_scene_updates.inl.
 
 namespace fnv_00a5dce0 {
 
@@ -1043,31 +1011,6 @@ void __fastcall SetChildAt(NiNode* node, int, unsigned int uiIndex, NiAVObject* 
         spRetainedObject->DecRefCount();
 }
 }  // namespace fnv_00a93ea0
-
-extern const char* DAT_011f4428;
-char* __cdecl _FUN_00a7d330(const char*);
-char* __cdecl NiGetViewerString(const char*, bool);
-
-struct FUN_00a5ea70_t
-{
-    char pad_00[0x20];
-    NiBound* m_kWorldBound;
-
-    void FUN_00a5ad00(StrArr*);
-    void NiNode_GetViewerStrings(StrArr* pkStrings);
-};
-
-// @fnv 0x00a5ea70
-// src: XBOX_PDB 0x00a5ea70
-// pdb: NiNode::GetViewerStrings | NiNode.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void FUN_00a5ea70_t::NiNode_GetViewerStrings(StrArr* pkStrings)
-{
-    FUN_00a5ad00(pkStrings);
-    pkStrings->AddInline(_FUN_00a7d330(DAT_011f4428));
-    int bVisual = (m_kWorldBound && ((NiBound*)m_kWorldBound)->m_fRadius != 0.0f) ? 1 : 0;
-    pkStrings->AddInline(NiGetViewerString("m_bVisual", bVisual != 0));
-}
 
 struct StandInPt3
 {

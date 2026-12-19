@@ -810,24 +810,20 @@ Dummy_0061bf20* __fastcall ConstructDummy(Dummy_0061bf20* apObject)
     return apObject;
 }
 
-struct S2f850
-{
-    unsigned int AppendValue(const NavMeshPtr&);
-};
-struct NavShell2 : public S2f850
+struct NavShell2 : public BSSimpleArray<NavMeshPtr>
 {
     unsigned int NavMeshArray_AddNavMesh(NavMeshPtr apNavMesh);
 };
-// Calls AppendValue with apNavMesh and returns its result.
+// 0042f850 returns the inserted index. The by-value handle is released
+// after the array has retained its own copy.
 // @fnv 0x00469500
 // src: COMMUNITY 0x00469500
 // pdb: NavMeshArray::AddNavMesh | TESDataHandler.obj | retail, upstream name already matches, high
 // pdb params: apNavMesh
 // pdb locals: ireturn
-unsigned int NavShell2::NavMeshArray_AddNavMesh(NavMeshPtr apNavMesh)
+unsigned int NavShell2::NavMeshArray_AddNavMesh(const NavMeshPtr apNavMesh)
 {
-    unsigned int ireturn = AppendValue(apNavMesh);
-    return ireturn;
+    return Add(apNavMesh);
 }
 
 struct TopicFlagStandIn

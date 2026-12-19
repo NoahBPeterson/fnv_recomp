@@ -31,7 +31,6 @@ extern unsigned int DAT_011f42a0;
 
 inline const char* NiRTTI::GetName() const { return m_pcName; }
 inline bool NiRTTI::IsExactly(const NiRTTI* type) const { return this == type; }
-inline NiBound::NiBound() {}
 inline NiBound::NiBound(const NiBound& b) : m_kCenter(b.m_kCenter), radiusBits(b.radiusBits) {}
 inline void NiBound::SetCenterAndRadius(const NiPoint3& point, float value)
 {
@@ -99,12 +98,7 @@ class CloningProcess
 };
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 #pragma intrinsic(memcpy)
-extern NiBound DAT_011f4288;
-inline const NiBound& NiGeometry::GetBoundingVolume() const
-{
-    if (m_kWorldBound) return *(NiBound*)m_kWorldBound;
-    return DAT_011f4288;
-}
+#include "../../../../include/NiGeometryBound.inl"
 inline const NiBound& __fastcall PreviousBound(NiBound* b)
 {
     return b ? *b : DAT_011f4288;

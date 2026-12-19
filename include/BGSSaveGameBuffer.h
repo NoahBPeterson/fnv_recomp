@@ -9,6 +9,8 @@ class TESObjectREFR;
 class NiMatrix3;
 class hkVector4;
 
+void SetSaveSizeType(unsigned char& formInfo, unsigned int sizeType);
+
 // pdb: class BGSSaveGameBuffer, size 0x14, 4 members
 class BGSSaveGameBuffer
 {
@@ -63,7 +65,7 @@ public:
     void CopyBufferData(void*, unsigned int, unsigned int, unsigned int);
     void WriteBufferData(void*, unsigned int, bool);
     void WriteBufferData(void*, unsigned int, unsigned int, bool);
-    void BGSSaveFormBuffer_dtor();
+    void ExpandBuffer();
     void ShiftBuffer(unsigned int, int);
     void WriteAtOffset(void*, unsigned int, unsigned int);
     void FUN_00865c40(void*);

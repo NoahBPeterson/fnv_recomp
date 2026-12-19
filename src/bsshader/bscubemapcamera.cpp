@@ -1,6 +1,8 @@
 // src/bsshader/bscubemapcamera.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/bscubemapcamera.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../include/NiPointer.h"
+#include "bsshadermanager_decls.h"
 #include <math.h>
 #include "../../include/ImageSpaceManager.h"
 #include "../../include/NiRenderer.h"
@@ -494,7 +496,6 @@ inline void S00bd7bb0_SetRow(GlobalObjectO2_00b8a9e0& p, int row, float x, const
 extern NiRenderer* DAT_011f9508;
 extern int DAT_011a9bd0, DAT_011a9bd4, DAT_011a9bd8, DAT_011a9bdc;
 extern unsigned DAT_011f91b8;
-extern void* DAT_011f9520;
 extern ImageSpaceManager* DAT_011f91ac;
 extern int DAT_011ff9f0;
 void BSRenderedTexture_StartOffscreen(unsigned, void*);
@@ -696,7 +697,7 @@ void Camera::BSCubeMapCamera_ClickCubeMapWithMask(int aiFace)
         }
         FUN_00b97fa0(1, 1);
         BSRenderState_SetAlphaBlendFunc(6, 7, 0);
-        void* destination = DAT_011f9520;
+        void* destination = ::DAT_011f9520.m_pObject;
         GlobalObjectO2_00b8a9e0 imageSpaceParams;
         ImageSpaceManager* manager = DAT_011f91ac;
         NiRenderer* renderer = DAT_011f9508;

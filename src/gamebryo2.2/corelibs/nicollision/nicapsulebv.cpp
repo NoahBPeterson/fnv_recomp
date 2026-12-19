@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiBoundingVolume.h"
 #include "../../../../include/NiCapsuleBV.h"
@@ -15,11 +16,6 @@ int __cdecl Object_ComputeValue_00c1ba40()
     return 2;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 // Keep callers independent of the implementation while preserving the ECX argument.
 void __fastcall UpdateCapsuleSegment(NiCapsuleBV* capsule);
 

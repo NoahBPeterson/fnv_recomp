@@ -4,6 +4,9 @@
 #include "../../../../include/BGSSaveLoadGame.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/SIZE_TYPE.h"
+#include "bgssaveloadfile_types_BGSSaveLoadFile.h"
+#include <cstdarg>
+#include <cstring>
 #include <string.h>
 
 void LogWarning(const char* message, ...);
@@ -21,12 +24,6 @@ class SaveGameSizeState
     unsigned int iDataLength;
     void RecordSizeAndLength(unsigned int size, unsigned int length);
     void RecordRequestedSize(unsigned int requested, unsigned int savedSize);
-};
-
-class SaveLoadFile
-{
-  public:
-    unsigned int Read(void* apBuffer, unsigned int aiBytes);
 };
 
 // @fnv 0x008453a0
@@ -228,16 +225,14 @@ void ReadFileIntoBuffer(SaveLoadFile* file, unsigned int* apuiBuffer, unsigned i
     file->Read(apuiBuffer, size);
 }
 
-extern unsigned int DAT_011a2040[];
-
 // @fnv 0x00845d70
 // src: XBOX_PDB 0x00845d70
 unsigned int GetSizeTypeSize(unsigned int index)
 {
-    return DAT_011a2040[index];
+    // PC 0x011a2040: on-disk widths, independent of native pointer size.
+    static constexpr unsigned int widths[] = {1, 2, 4};
+    return index < 3 ? widths[index] : 0;
 }
-
-void* __cdecl _memcpy(void* dst, const void* src, unsigned int size);
 
 // Copies value into dst as 1, 2 or 4 bytes depending on sizeType (0, 1 or 2).
 // @fnv 0x00845de0
@@ -247,33 +242,15 @@ void* __cdecl _memcpy(void* dst, const void* src, unsigned int size);
 // pdb locals: csize, ssize
 void __cdecl WriteTypedValue(void* apDest, unsigned int value, unsigned int sizeType)
 {
-    switch (sizeType)
-    {
-    case 0: {
-        unsigned char c = (unsigned char)value;
-        _memcpy(apDest, &c, 1);
-        break;
-    }
-    case 1: {
-        unsigned short s = (unsigned short)value;
-        _memcpy(apDest, &s, 2);
-        break;
-    }
-    case 2:
-        _memcpy(apDest, (void*)&value, 4);
-        break;
-    }
+    const unsigned int bytes = GetSizeTypeSize(sizeType);
+    if (bytes)
+        std::memcpy(apDest, &value, bytes);
 }
 
-struct FUN_00846330_shell
-{
-    void BGSSaveLoadFile_Write(int a, int b);
-};
-
 // @fnv 0x00845d00
-void ForwardToShell(FUN_00846330_shell* apShell, int aiArg1, int aiArg2)
+void WriteSaveBytes(SaveLoadFile* file, const void* data, unsigned int size)
 {
-    apShell->BGSSaveLoadFile_Write(aiArg1, aiArg2);
+    file->Write(data, size);
 }
 
 extern BGSSaveLoadGame* g_BGSSaveLoadGame;
@@ -283,11 +260,11 @@ extern BGSSaveLoadGame* g_BGSSaveLoadGame;
 // pdb params: apMessage, varArgs
 void __cdecl SaveGameWarning(const char* apMessage, ...)
 {
-    char* varArgs;
-    varArgs = (char*)&apMessage + 4;
+    va_list varArgs;
+    va_start(varArgs, apMessage);
     if (g_BGSSaveLoadGame)
         g_BGSSaveLoadGame->SaveGameWarningFunction(apMessage, varArgs);
-    varArgs = 0;
+    va_end(varArgs);
 }
 
 // @fnv 0x00845d40
@@ -301,8 +278,6 @@ unsigned int GetSizeTypeForSize(unsigned int value)
     return 2;
 }
 
-void* __cdecl __memcpy(void* dest, const void* src, unsigned int size);
-
 // Copies 1, 2 or 4 bytes from source into value according to sizeType and returns the number of bytes copied, or 0 for other size types.
 // @fnv 0x00845ee0
 // pdb: LoadGameSizeFromBuffer | BGSSaveLoadDefines.obj | debug, call graph, medium
@@ -310,55 +285,22 @@ void* __cdecl __memcpy(void* dest, const void* src, unsigned int size);
 // pdb locals: csize, ssize
 unsigned int ReadValueBySizeType(const void* source, unsigned int* value, unsigned int sizeType)
 {
-    switch (sizeType)
+    const unsigned int bytes = GetSizeTypeSize(sizeType);
+    if (bytes)
     {
-    case SIZE_TYPE_SIZE_CHAR: {
-        unsigned char c = 0;
-        __memcpy(&c, source, 1);
-        *value = c;
-        return 1;
+        unsigned int result = 0;
+        std::memcpy(&result, source, bytes);
+        *value = result;
     }
-    case SIZE_TYPE_SIZE_SHORT: {
-        unsigned short s = 0;
-        __memcpy(&s, source, 2);
-        *value = s;
-        return 2;
-    }
-    case SIZE_TYPE_SIZE_INT:
-        __memcpy(value, source, 4);
-        return 4;
-    default:
-        return 0;
-    }
+    return bytes;
 }
-
-namespace fnv_00845d80 {
-struct FUN_00846330_shell
-{
-    void BGSSaveLoadFile_Write(int, int);
-};
 
 // @fnv 0x00845d80
-// pdb: LoadGameDataFromFileFunction | BGSSaveLoadDefines.obj | retail, object-file run extension, low
-// pdb note: debug build links it to SaveGameSizeToFile
-// pdb params: apFile, apData, aiSize
-void WriteValueByType(FUN_00846330_shell* self, unsigned short ausValue, int type)
+// SaveGameSizeToFile: on little-endian Windows the short encodings use
+// the low bytes of the same full-width value used by the four-byte case.
+void WriteValueByType(SaveLoadFile* file, unsigned int value, unsigned int sizeType)
 {
-    switch (type)
-    {
-    case 0: {
-        char b = ausValue;
-        self->BGSSaveLoadFile_Write((int)&b, 1);
-        break;
-    }
-    case 1: {
-        short s = ausValue;
-        self->BGSSaveLoadFile_Write((int)&s, 2);
-        break;
-    }
-    case 2:
-        self->BGSSaveLoadFile_Write((int)&ausValue, 4);
-        break;
-    }
+    const unsigned int bytes = GetSizeTypeSize(sizeType);
+    if (bytes)
+        file->Write(&value, bytes);
 }
-}  // namespace fnv_00845d80

@@ -78,7 +78,6 @@ struct FUN_0040f4d0_shell : BE
     void FUN_0040f500();
 };
 
-extern void* _Deallocate(void*);
 
 // Calls FUN_0040f500, then deallocates this if bit 0 of flags is set, and returns this.
 // @fnv 0x0040f4d0
@@ -87,7 +86,7 @@ void* FUN_0040f4d0_shell::FUN_0040f4d0(unsigned int flags)
 {
     FUN_0040f500();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -117,7 +116,7 @@ void* ExtraHavok::FUN_0040ee40(unsigned int flags)
 {
     FUN_0040ee70();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -146,7 +145,7 @@ void* ExtraCellImpactSwap::FUN_0040f1e0(unsigned int flags)
 {
     FUN_0040f210();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

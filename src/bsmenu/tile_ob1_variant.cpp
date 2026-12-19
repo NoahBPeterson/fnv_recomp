@@ -1,3 +1,10 @@
+#include "fnv_setting_globals.h"
+#include "menu_storage.h"
+#include <new>
+#include <memory>
+#include <cstring>
+#include "fnv_native_tile_lookup.h"
+#include "../../include/Interface.h"
 #include "../../include/NiTMapItem.h"
 
 // src/bsmenu/tile_ob1_variant.cpp - flag-variant unit created 2026-10-17 for tile.cpp functions whose originals inline helpers (/Od /Ob1).
@@ -5,6 +12,7 @@
 // different object; same declarations as tile.cpp. Move them to their real unit once identified.
 
 #include "../../include/BSStringT.h"
+#include <cstdio>
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTPointerListBase.h"
 #include "../../include/TileShaderProperty.h"
@@ -174,10 +182,6 @@ struct EmptyPolymorphicObject {
     char _pad_0[1];
 };
 typedef char _sizecheck_AutoTileLock[sizeof(EmptyPolymorphicObject) == 1 ? 1 : -1];
-struct FUN_00a03c90_shell : public Tile {
-    Menu* Tile_GetMenu();
-};
-
 void __cdecl AutoTileLock_AutoTileLock();
 void __cdecl _FUN_00a04500();
 
@@ -188,32 +192,16 @@ struct AutoTileLock {
     ~AutoTileLock() { _FUN_00a04500(); }
 };
 
-struct FUN_00a03d40_shell {
-    Tile* Tile_GetMenuTile();
-};
-
-struct Tile_Helper {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual int GetType();
-};
-
 // @fnv 0x00a03c90
 // src: COMMUNITY 0x00a03c90
 // pdb: Tile::GetMenu | Tile.obj | retail, upstream name already matches, high
 // pdb locals: __my_auto_tile_lock, ptile, pmenu
-Menu* FUN_00a03c90_shell::Tile_GetMenu() {
-    AutoTileLock __my_auto_tile_lock;
-    Tile* ptile = reinterpret_cast<FUN_00a03d40_shell*>(this)->Tile_GetMenuTile();
-    if (ptile && reinterpret_cast<Tile_Helper*>(ptile)->GetType() == 0x389) {
-        TileMenu* pmenu = (TileMenu*)ptile;
-        if (pmenu)
-            return pmenu->pMenu;
-    }
-    return 0;
+Menu* Tile::GetMenu()
+{
+    AutoTileLock lock;
+    Tile* root = GetMenuTile();
+    return root && root->GetType() == eMenu ? static_cast<TileMenu*>(root)->pMenu : nullptr;
 }
-
 int __cdecl Tile_GetTileFromNode(void*);
 void __fastcall _FUN_00a7b300(void*);
 
@@ -260,132 +248,30 @@ FUN_00a0abe0::~FUN_00a0abe0() {
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern int EmptyFS;
 
-struct Tile__TileTemplate {
-    void Clear();
-};
-
-class Tile__TileTemplateItem;
-// Supply the nontrivial destructor this unit needs; all list storage and operations are shared.
-struct TileTemplateItemListBase : NiTPointerListBase<NiTPointerAllocator<unsigned int>, Tile__TileTemplateItem*> {
-    ~TileTemplateItemListBase() {}
-};
-
-struct ItemList : TileTemplateItemListBase {
-    ~ItemList() {
-        RemoveAll();
-    }
-};
-
-struct BSFixedString_Local {
-    int m_str;
-    ~BSFixedString_Local() {
-        if (m_str == EmptyFS) {
-        } else {
-            long* p = (long*)(m_str - 8);
-            InterlockedDecrement(p);
-        }
-    }
-};
-
-struct FUN_00a0c190 : Tile__TileTemplate {
-    BSFixedString_Local m_str;
-    char pad[8 - sizeof(BSFixedString_Local)];
-    ItemList m_items;
-
-    ~FUN_00a0c190();
-};
-
 // @fnv 0x00a0c190
-// pdb: Tile::TileTemplate::Clear | Tile.obj | retail, call graph (shared callers), low
-// pdb note: debug build links it to Tile::TileTemplate::`scalar deleting destructor'
-FUN_00a0c190::~FUN_00a0c190() {
-    int v1; int v2; int v3;
+Tile__TileTemplate::~Tile__TileTemplate()
+{
     Clear();
 }
 
-struct TileValue_00a0a270 {
-    void Tile_Value_SetFloat_00a0a270(float afValue, bool abClearActions);
-};
-struct TileValueOwner_00a01000 {
-    TileValue_00a0a270* GetOrCreateTraitValue(int aiTrait);
-};
-struct FUN_00a012d0_t {
-    void Tile_Set(int aiTrait, float afValue, bool abClearActions);
-};
-
 // @fnv 0x00a012d0
-// src: XBOX_PDB 0x00a012d0
-// pdb: std::basic_string<char,std::char_traits<char>,std::allocator<char> >::assign | Tile.obj | retail, object-file run extension, low
-// pdb params: _Ptr
-void FUN_00a012d0_t::Tile_Set(int aiTrait, float afValue, bool abClearActions)
+void Tile::Set(int trait, float value, bool clearActions)
 {
-    TileValue_00a0a270* pvalue = ((TileValueOwner_00a01000*)this)->GetOrCreateTraitValue(aiTrait);
-    if (pvalue != 0)
-    {
-        AutoTileLock __my_auto_tile_lock;
-        pvalue->Tile_Value_SetFloat_00a0a270(afValue, abClearActions);
+    if (auto* target = GetOrCreateTraitValue(trait)) {
+        AutoTileLock lock;
+        target->SetFloat(value, clearActions);
     }
 }
-
-namespace fnv_00a01350 {
-struct EmptyPolymorphicObject {
-    void* __vecDelDtor(unsigned int);
-    char _pad_0[1];
-};
-typedef char _sizecheck_AutoTileLock[sizeof(EmptyPolymorphicObject) == 1 ? 1 : -1];
-struct FUN_00a01350_shell : public Tile {
-    void Tile_Set_00a01350(int, char*, bool);
-};
-
-struct FUN_00a01350_Value;
-struct FUN_00a01350_Obj {
-    FUN_00a01350_Value* GetOrCreateTraitValue(int);
-};
-struct FUN_00a01350_Value {
-    void SetString(char*, bool);
-};
 
 // @fnv 0x00a01350
-// src: XBOX_PDB 0x00a01350
-// pdb: Tile::Set | Tile.obj | retail, call graph, high
-// pdb params: aiTrait, aiValue
-void FUN_00a01350_shell::Tile_Set_00a01350(int aiTrait, char* apString, bool abClearActions)
+void Tile::Set(int trait, const char* text, bool clearActions)
 {
-    FUN_00a01350_Value* pvalue = ((FUN_00a01350_Obj*)this)->GetOrCreateTraitValue(aiTrait);
-    if (pvalue) {
-        AutoTileLock __my_auto_tile_lock;
-        pvalue->SetString(apString, abClearActions);
+    if (auto* target = GetOrCreateTraitValue(trait)) {
+        AutoTileLock lock;
+        target->SetString(text, clearActions);
     }
 }
-}  // namespace fnv_00a01350
-
 class ScrapHeapBuffer;
-template<class K, class V> struct BSMapEntry {
-    BSMapEntry* m_pkNext;
-    K m_key;
-    V m_val;
-};
-template<class K, class V> struct BSMapBase {
-    virtual ~BSMapBase();
-    virtual unsigned int KeyToHashIndex(K key);
-    virtual bool IsKeysEqual(K key1, K key2);
-    unsigned int m_uiHashSize;
-    BSMapEntry<K, V>** m_ppkHashTable;
-    bool GetAt(K key, V& val)
-    {
-        unsigned int uiIndex = KeyToHashIndex(key);
-        BSMapEntry<K, V>* pkItem = m_ppkHashTable[uiIndex];
-        while (pkItem) {
-            if (IsKeysEqual(pkItem->m_key, key)) {
-                val = pkItem->m_val;
-                return true;
-            }
-            pkItem = pkItem->m_pkNext;
-        }
-        return false;
-    }
-};
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f32f4;
 // @fnv 0x00a01860
 // src: XBOX_PDB 0x00a01860
 // pdb: Tile::TextToTrait | Tile.obj | retail, upstream name already matches, high
@@ -395,60 +281,26 @@ int Tile_TextToTrait(const char* apText)
 {
     AutoTileLock __my_auto_tile_lock;
     int iret = 0x80000000;
-    DAT_011f32f4.GetAt((unsigned long)apText, (ScrapHeapBuffer*&)iret);
+    MenuTraits().GetAt(apText, iret);
     return iret;
 }
 
-namespace fnv_00a03da0 {
-struct EmptyPolymorphicObject {
-    void* __vecDelDtor(unsigned int);
-    char _pad_0[1];
-};
-typedef char _sizecheck_AutoTileLock[sizeof(EmptyPolymorphicObject) == 1 ? 1 : -1];
-struct FUN_00a03da0_shell : public Tile {
-    Tile* Tile_GetChildByName(char*);
-};
-
-int __cdecl FUN_00ec6da0(char const*, char const*);
-
-
-struct TileChildList {
-    NiTListItem<Tile*>* m_pkHead;
-    NiTListItem<Tile*>* m_pkTail;
-    unsigned int m_uiCount;
-    NiTListItem<Tile*>* GetHeadPos() const { return m_pkHead; }
-    Tile*& GetNext(NiTListItem<Tile*>*& kPos) const {
-        Tile*& element = kPos->m_element;
-        kPos = kPos->m_pkNext;
-        return element;
-    }
-};
-
 // @fnv 0x00a03da0
-// src: XBOX_PDB 0x00a03da0
-// pdb: Tile::GetChildByName | Tile.obj | retail, upstream name already matches, high
-// pdb params: apName
-// pdb locals: __my_auto_tile_lock, xelem, ptile, pchild
-Tile* FUN_00a03da0_shell::Tile_GetChildByName(char* apName)
+// Child selectors compare names exactly. Full-tree searches use _stricmp.
+Tile* Tile::GetChildByName(const char* name)
 {
-    AutoTileLock __my_auto_tile_lock;
-    NiTListItem<Tile*>* xelem = ((TileChildList*)((char*)this + 4))->GetHeadPos();
-    while (xelem && apName) {
-        Tile* ptile = ((TileChildList*)((char*)this + 4))->GetNext(xelem);
-        if (((BSStringT<char>*)((char*)ptile + 0x20))->String() &&
-            !FUN_00ec6da0(((BSStringT<char>*)((char*)ptile + 0x20))->String(), apName)) {
-            return ptile;
-        } else {
-            Tile* pchild = ((FUN_00a03da0_shell*)ptile)->Tile_GetChildByName(apName);
-            if (pchild) {
-                return pchild;
-            }
-        }
+    AutoTileLock lock;
+    if (!name)
+        return nullptr;
+    for (auto* link = xChildren.m_pkHead; link; link = link->next) {
+        Tile* child = link->tile;
+        if (child->xName.pString && strcmp(child->xName.pString, name) == 0)
+            return child;
+        if (auto* nested = child->GetChildByName(name))
+            return nested;
     }
-    return 0;
+    return nullptr;
 }
-}  // namespace fnv_00a03da0
-
 namespace fnv_00a03f70 {
 struct EmptyPolymorphicObject {
     void* __vecDelDtor(unsigned int);
@@ -610,71 +462,45 @@ void FUN_00a087d0_shell::Tile_SetParent(Tile* apParent, Tile* apReplacedTile)
 }
 
 extern MemoryManager _g_memoryManager;
-struct TileCollection : FUN_00a0c190 {
-    ~TileCollection() { int a; int b; int c; int d; int e; }
-    static void operator delete(void* p) { _g_memoryManager.Deallocate(p); }
-};
-struct FUN_00a0ad40 {
-    TileCollection* pTemplate;
-    BSSimpleList<TileCollection*> xList;
-    int iUnk0C;
-    bool bOwns;
-    ~FUN_00a0ad40();
-};
 // @fnv 0x00a0ad40
 // pdb: Tile::BuildStorage::~BuildStorage | Tile.obj | retail, call graph, high
 // pdb locals: plist, ptemp
-FUN_00a0ad40::~FUN_00a0ad40()
+TileBuildStorage::~TileBuildStorage()
 {
-    if (pTemplate)
-        delete pTemplate;
-    iUnk0C = 0;
-    if (bOwns) {
-        BSSimpleList<TileCollection*>* pCurrentElementNext = &xList;
-        while (pCurrentElementNext) {
-            TileCollection* ptemp = pCurrentElementNext->m_item;
-            if (ptemp)
-                delete ptemp;
-            pCurrentElementNext = pCurrentElementNext->m_pkNext;
-        }
+    delete current;
+    subTemplate = nullptr;
+    // The first list link lives inside BuildStorage. Only the subsequent
+    // links are allocated separately; template ownership may pass to Menu.
+    for (Link* link = &templates; link; ) {
+        Link* next = link->next;
+        if (ownsTemplates)
+            delete link->item;
+        if (link != &templates)
+            delete link;
+        link = next;
     }
-    xList.RemoveAll();
 }
 
-template <> inline BSStringT<char>::~BSStringT() { Set(0, 0); }
-
-namespace fnv_00a0b8d0 {
-extern MemoryManager _g_memoryManager;
-inline void MemFree(void* p) { _g_memoryManager.Deallocate(p); }
-struct TileElement {
-    int m_uiSoundID;
-    int iType;
-    BSStringT<char> kValue;
-    ~TileElement() {}
-    static void operator delete(void* p) { MemFree(p); }
-};
-extern TileElement* DAT_011f329c[10];
-extern unsigned int DAT_011f32dc;
+// PC 011f329c and 011f32dc: the ten spare tokens and their live count.
+static Tile__TileTemplateItem* spareTokens[10]{};
+static unsigned spareCount = 0;
 // @fnv 0x00a0b8d0
 // src: XBOX_PDB 0x00a0b8d0
 // pdb: Tile::TileTemplate::ThrowAway | Tile.obj | retail, upstream name already matches, high
 // pdb params: apItem
-void __cdecl Tile_TileTemplate_ThrowAway(TileElement* apItem)
+void __cdecl Tile_TileTemplate_ThrowAway(Tile__TileTemplateItem* item)
 {
-    if (DAT_011f32dc < 10) {
-        DAT_011f329c[DAT_011f32dc] = apItem;
-        DAT_011f32dc++;
-    } else {
-        delete apItem;
-    }
+    if (spareCount < 10)
+        spareTokens[spareCount++] = item;
+    else
+        delete item;
 }
-}  // namespace fnv_00a0b8d0
-
-bool __cdecl FUN_00a0bb00(char const*);
-void __cdecl Tile_AddToTable(char const*, int);
-
-extern int DAT_011a6d74;
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f32f4;
+// @fnv 0x00a0bb00
+static bool IsUserTrait(const char* name)
+{
+    return name && (name[0] == '_' || (name[0] == '&' && name[1] == '_'));
+}
+static int DAT_011a6d74 = 10000; // initial PC user trait ID
 
 // @fnv 0x00a00940
 // src: XBOX_PDB 0x00a00940
@@ -684,18 +510,16 @@ extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f32f4;
 int __cdecl Tile_AddUserTrait(char const* apString, int aiIndex)
 {
     AutoTileLock __my_auto_tile_lock;
-    ScrapHeapBuffer* pData = 0;
-
-    if (DAT_011f32f4.GetAt(reinterpret_cast<unsigned long>(apString), pData))
-        return reinterpret_cast<int>(pData);
-
+    int existing;
+    if (MenuTraits().GetAt(apString, existing))
+        return existing;
     if (aiIndex == -1)
     {
         aiIndex = DAT_011a6d74;
         DAT_011a6d74 = DAT_011a6d74 + 1;
     }
 
-    if (aiIndex >= 10000 && FUN_00a0bb00(apString))
+    if (aiIndex >= 10000 && IsUserTrait(apString))
     {
         Tile_AddToTable(apString, aiIndex);
         return aiIndex;
@@ -704,32 +528,6 @@ int __cdecl Tile_AddUserTrait(char const* apString, int aiIndex)
     return 0x80000000;
 }
 
-class ScrapMapShell {
-public:
-    void Insert(char const* apName, int aiValue);
-};
-
-class ScrapListShell {
-public:
-    void Add(int aiValue, ScrapHeapBuffer* apHeap);
-};
-
-struct FrameLocals {
-    int unk00;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    ScrapHeapBuffer* heap;
-};
-
-extern ScrapListShell DAT_011f3308;
-ScrapHeapBuffer* __cdecl Tile_GetExtraDataFromTraitName(char const* apName);
-
 // @fnv 0x009ff8a0
 // src: COMMUNITY 0x009ff8a0
 // pdb: Tile::AddToTable | Tile.obj | retail, upstream name already matches, high
@@ -737,23 +535,18 @@ ScrapHeapBuffer* __cdecl Tile_GetExtraDataFromTraitName(char const* apName);
 // pdb locals: __my_auto_tile_lock, iextradata
 void __cdecl Tile_AddToTable(char const* apText, int aiIndex)
 {
-    FrameLocals locals;
-    if (apText == 0 || *apText == 0) {
+    if (!apText || !*apText)
         return;
-    }
     AutoTileLock lock;
-    reinterpret_cast<ScrapMapShell*>(&DAT_011f32f4)->Insert(apText, aiIndex);
-    if (FUN_00a0bb00(apText) && aiIndex >= 10000) {
-        if (DAT_011a6d74 <= aiIndex) {
+    MenuTraits().SetAt(apText, aiIndex);
+    if (IsUserTrait(apText) && aiIndex >= 10000) {
+        if (DAT_011a6d74 <= aiIndex)
             DAT_011a6d74 = aiIndex + 1;
-        }
-        locals.heap = Tile_GetExtraDataFromTraitName(apText);
-        if (locals.heap != 0) {
-            DAT_011f3308.Add(aiIndex, locals.heap);
-        }
+        const int index = Tile_GetExtraDataFromTraitName(apText);
+        if (index != 0)
+            SetMenuTraitIndex(aiIndex, index);
     }
 }
-
 struct TileNode;
 struct TileObject {
     void* unk00;
@@ -795,52 +588,24 @@ void TileObject::Tile_SetMenuDeleting() {
     }
 }
 
-struct MapIterator_00a0c850 {
-    void** m_ppVirtualMethodTable;
-    unsigned int m_uiHashSize;
-    BSMapEntry<unsigned long, ScrapHeapBuffer*>** m_ppkHashTable;
-    void FUN_00a0c850(void** position, ScrapHeapBuffer** value, unsigned int* key) {
-        typedef BSMapEntry<unsigned long, ScrapHeapBuffer*> Entry;
-        Entry* current = (Entry*)*position;
-        *key = current->m_key;
-        *value = current->m_val;
-        *position = current->m_pkNext;
-        if (*position != 0) return;
-        unsigned int bucket = ((BSMapBase<unsigned long, ScrapHeapBuffer*>*)this)->KeyToHashIndex(*key);
-        for (++bucket; bucket < m_uiHashSize; ++bucket) {
-            if (m_ppkHashTable[bucket] != 0) {
-                *position = m_ppkHashTable[bucket];
-                break;
-            }
-        }
-    }
-};
-__forceinline BSMapEntry<unsigned long, ScrapHeapBuffer*>* FindFirstHeapEntry(
-    BSMapBase<unsigned long, ScrapHeapBuffer*>& map)
-{
-    unsigned int bucketIndex = 0;
-    for (; bucketIndex < map.m_uiHashSize; ++bucketIndex) {
-        if (map.m_ppkHashTable[bucketIndex] != 0)
-            return map.m_ppkHashTable[bucketIndex];
-    }
-    return 0;
-}
 // @fnv 0x00a01a70
 // src: COMMUNITY 0x00a01a70
 // pdb: Tile::TraitToText | Tile.obj | retail, upstream name already matches, high
 // pdb params: aiTrait
 // pdb locals: piter, pkey, itrait
-ScrapHeapBuffer* __cdecl Tile_TraitToText(unsigned int aiTrait) {
-    ScrapHeapBuffer* result;
-    unsigned int key;
-    void* position = FindFirstHeapEntry(DAT_011f32f4);
-    while (position) {
-        ((MapIterator_00a0c850*)&DAT_011f32f4)->FUN_00a0c850(&position, &result, &key);
-        if (key == aiTrait) return result;
+const char* __cdecl Tile_TraitToText(int aiTrait)
+{
+    auto& traits = MenuTraits();
+    auto* pos = traits.GetFirstPos();
+    while (pos) {
+        const char* key;
+        int value;
+        traits.GetNext(pos, key, value);
+        if (value == aiTrait)
+            return key;
     }
-    return 0;
+    return nullptr;
 }
-
 void __cdecl AutoTileLock_AutoTileLock();
 void __cdecl _FUN_00a04500();
 
@@ -1068,78 +833,18 @@ void FUN_00a0d280_cls::ProcessState_00a0d280()
 extern MemoryManager g_mm;
 
 
-extern int EmptyFS;
-
-class TileTemplate_00a0ae70 {
-public:
-    const char* m_name;
-    void* m_pOwnerObject;
-    int m_unk08;
-    int m_unk0c;
-    int m_unk10;
-
-    TileTemplate_00a0ae70(const char* apName, void* apOwner) {
-        m_name = (const char*)EmptyFS;
-        m_unk10 = 0;
-        m_unk08 = 0;
-        m_unk0c = 0;
-        if (m_name != apName) {
-            const char* pOld = m_name;
-            m_name = NiGlobalStringTable::AddString(apName);
-            if (pOld != (const char*)EmptyFS) {
-                InterlockedDecrement((long*)(pOld - 8));
-            }
-        }
-        m_pOwnerObject = apOwner;
-    }
-    static void* operator new(unsigned int auiSize) { return g_mm.Allocate(auiSize); }
-};
-
-struct TemplateList_00a0ae70 {
-    TileTemplate_00a0ae70* m_item;
-    TemplateList_00a0ae70* m_pkNext;
-
-    TemplateList_00a0ae70(TileTemplate_00a0ae70* apItem) : m_item(apItem), m_pkNext(0) {}
-    static void* operator new(unsigned int auiSize) { return g_mm.Allocate(auiSize); }
-
-    void AddTail(TileTemplate_00a0ae70** apItem) {
-        if (*apItem == 0) return;
-        TemplateList_00a0ae70* pkNode = this;
-        while (pkNode->m_pkNext != 0) {
-            pkNode = pkNode->m_pkNext;
-        }
-        if (pkNode->m_item != 0) {
-            TemplateList_00a0ae70* pkNew = new TemplateList_00a0ae70(*apItem);
-            pkNode->m_pkNext = pkNew;
-        } else {
-            pkNode->m_item = *apItem;
-        }
-    }
-};
-
-struct Storage_00a0ae70 {
-    int m_unk00;
-    TemplateList_00a0ae70 m_kNode;
-    TileTemplate_00a0ae70* m_pTileTemplate;
-    bool m_owns;
-
-    TileTemplate_00a0ae70* Tile_BuildStorage_NewSubTemplate(const char* pName);
-};
-
 // @fnv 0x00a0ae70
-// src: COMMUNITY 0x00a0ae70
-// pdb: Tile::BuildStorage::NewSubTemplate | Tile.obj | retail, upstream name already matches, high
-// pdb params: pName
-// pdb locals: ptemplate
-TileTemplate_00a0ae70* Storage_00a0ae70::Tile_BuildStorage_NewSubTemplate(const char* pName)
+Tile__TileTemplate* TileBuildStorage::NewSubTemplate(const char* name)
 {
-    TileTemplate_00a0ae70* pTemplate = new TileTemplate_00a0ae70(pName, this);
-    m_kNode.AddTail(&pTemplate);
-    return pTemplate;
+    Link* tail = &templates;
+    while (tail->next)
+        tail = tail->next;
+    if (tail->item)
+        tail = tail->next = new Link{};
+    tail->item = new Tile__TileTemplate(name, this);
+    return tail->item;
 }
-
 struct NiTexture;
-struct FUN_00a07530_shell { void Tile_SetChangeFlag(int); };
 struct A0B020Child {
     virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04(); virtual void v05(); virtual void v06(); virtual void v07();
 };
@@ -1176,7 +881,7 @@ void A0B020Tile::Tile_ForceTextureRelease()
             if (pkProp)
             {
                 pkProp->SetTileTexture(0);
-                ((FUN_00a07530_shell*)this)->Tile_SetChangeFlag(0x20);
+                reinterpret_cast<Tile*>(this)->Tile_SetChangeFlag(0x20);
             }
         }
     }
@@ -1184,38 +889,18 @@ void A0B020Tile::Tile_ForceTextureRelease()
     while (pos2)
     {
         pkTile = m_kChildList.GetNext(pos2);
-        if (!((FUN_00a03c90_shell*)pkTile)->Tile_GetMenu()) pkTile->v07();
+        if (!reinterpret_cast<Tile*>(pkTile)->GetMenu()) pkTile->v07();
     }
 }
-
-extern int DAT_011f32dc;
-extern void* DAT_011f329c[];
-
-struct Item_00a0ba50 {
-    int unk00;
-    int unk04;
-    BSStringT<char> m_str;
-    int unk10;
-    int unk14;
-
-    ~Item_00a0ba50() {}
-
-    static void operator delete(void* apMemory) { DAT_011f6238.Deallocate(apMemory); }
-};
 
 // @fnv 0x00a0ba50
-// src: GUESS 0x00a0ba50 (confidence: medium)
-// pdb: Tile::TileTemplate::ClearAll | Tile.obj | retail, call graph, medium
-// pdb locals: pitem
 void __cdecl Tile_DeleteGlobalItems()
 {
-    while (DAT_011f32dc-- != 0) {
-        Item_00a0ba50* pItem = (Item_00a0ba50*)DAT_011f329c[DAT_011f32dc];
-        delete pItem;
+    while (spareCount) {
+        delete spareTokens[--spareCount];
+        spareTokens[spareCount] = nullptr;
     }
-    DAT_011f32dc = 0;
 }
-
 void __cdecl AutoTileLock_AutoTileLock();
 extern "C" void __cdecl Object___imp__LeaveCriticalSection_Thunk();
 
@@ -1254,60 +939,13 @@ Tile* TileFloatList::Tile_GetChildByID(int aiID)
 }
 
 
-struct TileTemplateList_ac80 {
-    TileCollection* m_item;
-    TileTemplateList_ac80* m_pkNext;
-    TileTemplateList_ac80() { m_item = 0; m_pkNext = 0; }
-    ~TileTemplateList_ac80();
-};
-struct FixedString_ac80 {
-    int m_str;
-    FixedString_ac80() { m_str = EmptyFS; }
-    ~FixedString_ac80();
-    FixedString_ac80& operator=(const char* apString) {
-        if (m_str != (int)apString) {
-            int iOld = m_str;
-            m_str = (int)NiGlobalStringTable::AddString(apString);
-            if (iOld == EmptyFS) {
-            } else {
-                long* p = (long*)(iOld - 8);
-                InterlockedDecrement(p);
-            }
-        }
-        return *this;
-    }
-};
-struct TemplateItemList_ac80 : NiTPointerListBase<NiTPointerAllocator<unsigned int>, Tile__TileTemplateItem*> {
-    TemplateItemList_ac80() { m_kItemCount.m_uiCount = 0; m_pkHead = 0; m_pkTail = 0; }
-    ~TemplateItemList_ac80();
-};
-struct TileTemplateNew_ac80 {
-    FixedString_ac80 m_kName;
-    void* m_pkOwnerManager;
-    TemplateItemList_ac80 m_kUnsortedGeometryList;
-    TileTemplateNew_ac80(const char* apName, void* apOwner) {
-        m_kName = apName;
-        m_pkOwnerManager = apOwner;
-    }
-    static void* operator new(unsigned int auiSize) { return DAT_011f6238.Allocate(auiSize); }
-    static void operator delete(void* apMem) { DAT_011f6238.Deallocate(apMem); }
-};
-struct FUN_00a0ac80 {
-    TileCollection* pTemplate;
-    TileTemplateList_ac80 xList;
-    int iUnk0C;
-    bool bOwns;
-    FUN_00a0ac80();
-};
 // @fnv 0x00a0ac80
 // pdb: Tile::BuildStorage::BuildStorage | Tile.obj | retail, call graph, high
-FUN_00a0ac80::FUN_00a0ac80()
+TileBuildStorage::TileBuildStorage()
+    : current(new Tile__TileTemplate("main", this)), templates{},
+      subTemplate(nullptr), ownsTemplates(true)
 {
-    pTemplate = (TileCollection*)new TileTemplateNew_ac80("main", this);
-    iUnk0C = 0;
-    bOwns = true;
 }
-
 void AutoTileLock_AutoTileLock();
 void Object___imp__LeaveCriticalSection_Thunk();
 
@@ -1337,7 +975,7 @@ inline bool HasValue(TileValueV* pList, int m_iValueId)
     return pList != 0;
 }
 
-class TileV : public FUN_00a07530_shell
+class TileV
 {
 public:
     int unk00;
@@ -1373,7 +1011,7 @@ void TileV::ProcessEntries_00a0b420(TileValueV* pValues, float fValue)
     {
     int iValue3 = (int)f;
     if (HasValue(pValues, iValue3))
-        Tile_SetChangeFlag(8);
+        reinterpret_cast<Tile*>(this)->Tile_SetChangeFlag(8);
     }
     NiTListItem<TileV*>* pkIter = GetHeadPos();
     while (pkIter)
@@ -1387,7 +1025,6 @@ inline NiPoint3 NiPoint3::operator-(const NiPoint3& kRhs) const { return NiPoint
 inline NiPoint3 NiPoint3::operator+(const NiPoint3& kRhs) const { return NiPoint3(x+kRhs.x,y+kRhs.y,z+kRhs.z); }
 void NiSinCos_004169a0(float,float&,float&);
 struct Mat { float m00,m01,m02,m10,m11,m12,m20,m21,m22; void FUN_0043f850(float fAngle) { float sn,cs; NiSinCos_004169a0(fAngle,sn,cs); float negativeSin=-sn; float cosine=cs; m00=cosine; m01=0; m02=negativeSin; m10=0; m11=1; m12=0; m20=sn; m21=0; m22=cosine; } NiPoint3 FUN_004b4500(const NiPoint3* v) { return NiPoint3(m00*v->x+m01*v->y+m02*v->z,m10*v->x+m11*v->y+m12*v->z,m20*v->x+m21*v->y+m22*v->z); } };
-extern const NiPoint3 NiPoint3_ZERO;
 extern const double DAT_0106f290;
 struct Rtti { const char* name; Rtti* parent; };
 extern Rtti g_011f4a40;
@@ -1503,7 +1140,7 @@ void TileWork::Tile_ApplyRotationOnChildren() {
  childVal5->WriteTrait(4090,ReadTrait(4090),true);
  if(childVal5->ReadBooleanTrait(4008) && childVal5->Kind()==902) {
  depth_=childVal5->ReadTrait(4013);
- memcpy(&center, &NiPoint3_ZERO, sizeof(center));
+ center = NiPoint3::ZERO;
  node1=childVal5->model; memcpy(&node1->translation, &center, sizeof(center));
  center.x+=childVal5->ReadTrait(4001);
  center.z+=-childVal5->ReadTrait(4002);
@@ -1532,81 +1169,19 @@ void TileWork::Tile_ApplyRotationOnChildren() {
  }
 }
 
-inline unsigned int BSStringCapacityMaximum(unsigned int a, unsigned int b) { return a > b ? a : b; }
-void* __cdecl memcpy(void*, const void*, unsigned int);
-void* operator new(unsigned int size);
-void operator delete(void* memory);
-template <class T> inline BSStringT<T>::BSStringT() { Init(); }
-template <class T> inline void BSStringT<T>::Init() { pString = 0; SetLength(0); SetMaxLength(0); }
-template <class T> inline void BSStringT<T>::SetLength(unsigned int n) { sLen = n <= 65535 ? (unsigned short)n : 65535; }
-template <class T> inline void BSStringT<T>::SetMaxLength(unsigned int n) { sMaxLen = n <= 65535 ? (unsigned short)n : 65535; }
-template <class T> inline BSStringT<T>& BSStringT<T>::operator=(const T* str) { Set(str, 0); return *this; }
-template <class T> inline unsigned int BSStringT<T>::MaxLength() { return sMaxLen; }
-template <class T> inline bool BSStringT<T>::Set(const T* text, unsigned int size) {
-        unsigned int newLength = text ? BSStringLength(text) : 0;
-        unsigned int newCapacity = BSStringCapacityMaximum(newLength, size);
-        if (newCapacity <= MaxLength()) {
-            if (newCapacity) {
-                if (text) memcpy(pString, text, newLength + 1);
-                else pString[0] = 0;
-            } else {
-                if (pString) { char* oldData = pString; delete oldData; }
-                pString = 0;
-                newCapacity = 0;
-                SetMaxLength(newCapacity);
-            }
-        } else {
-            char* oldString = pString;
-            char* newString = new char[newCapacity + 1];
-            pString = newString;
-            if (text) memcpy(pString, text, newLength + 1);
-            else pString[0] = 0;
-            if (oldString) delete oldString;
-            SetMaxLength(newCapacity);
-        }
-        SetLength(newLength);
-        return newLength != 0;
-    }
-struct ReuseNode {
-    int trait;
-    float value;
-    BSStringT<char> text;
-    int flags;
-    int owner;
-    ReuseNode(int a, float f, const char* s, int b, int c) {
-        trait = a;
-        value = f;
-        text.Set(s, 31);
-        flags = b;
-        owner = c;
-    }
-    void Init(int a, float f, const char* s, int b, int c) {
-        trait = a;
-        value = f;
-        text = s;
-        flags = b;
-        owner = c;
-    }
-};
-inline void* operator new(unsigned int size) { return g_mm.Allocate(size); }
-void operator delete(void* memory);
+// Token text uses the same BSStringT<char> allocation and cleanup as Core.
 // @fnv 0x00a0b950
-// src: COMMUNITY 0x00a0b950
-// pdb: Tile::TileTemplate::GetItem | Tile.obj | retail, upstream name already matches, high
-// pdb params: aiCmd, afVal, apStr, aiTA, aiLine
-// pdb locals: pitem
-ReuseNode* Tile_TileTemplate_GetItem(int aiCmd, float afVal, const char* apStr, int aiTA, int aiLine) {
-    ReuseNode* node;
-    if ((unsigned int)DAT_011f32dc > 0) {
-        DAT_011f32dc = DAT_011f32dc - 1;
-        node = (ReuseNode*)DAT_011f329c[DAT_011f32dc];
-        node->Init(aiCmd, afVal, apStr, aiTA, aiLine);
-    } else {
-        node = new ReuseNode(aiCmd, afVal, apStr, aiTA, aiLine);
-    }
-    return node;
+Tile__TileTemplateItem* Tile_TileTemplate_GetItem(int command, float value, const char* text, int integer, unsigned line)
+{
+    const bool reuse = spareCount != 0;
+    auto* item = reuse ? spareTokens[--spareCount] : new Tile__TileTemplateItem;
+    item->kind = command;
+    item->value = value;
+    item->text.Set(text, reuse ? 0 : 31);
+    item->integer = integer;
+    item->line = line;
+    return item;
 }
-
 struct Sub_00a0c020 {
     int unk00;
     int unk04;
@@ -1981,41 +1556,6 @@ public:
     SimpleListA00<T>* m_pkNext;
 };
 
-typedef NiTMapItem<unsigned int, void* > MapItemA00;
-
-class MapA00 {
-public:
-    virtual ~MapA00();
-    virtual unsigned int KeyToHashIndex(unsigned int key) const;
-    virtual bool IsKeysEqual(unsigned int key1, unsigned int key2) const;
-    virtual void SetValue(MapItemA00* pkItem, unsigned int key, void* val);
-    virtual void ClearValue(MapItemA00* pkItem);
-    virtual MapItemA00* NewItem();
-    virtual void DeleteItem(MapItemA00* pkItem);
-
-    void ClearAll()
-    {
-        for (unsigned int i = 0; i < m_uiHashSize; i++)
-        {
-            while (m_ppkHashTable[i])
-            {
-                MapItemA00* pkSave = m_ppkHashTable[i];
-                m_ppkHashTable[i] = m_ppkHashTable[i]->m_pkNext;
-                ClearValue(pkSave);
-                DeleteItem(pkSave);
-            }
-        }
-        m_uiCount = 0;
-    }
-
-    unsigned int m_uiHashSize;
-    MapItemA00** m_ppkHashTable;
-    unsigned int m_uiCount;
-    int m_unk10;
-};
-
-extern MapA00 DAT_011f32f4;
-extern MapA00 DAT_011f3308;
 extern SimpleListA00<TileTemplateA00*> DAT_011f3350;
 extern SimpleListA00<FadeNodeA00*> DAT_011f3348;
 
@@ -2032,8 +1572,7 @@ public:
 void __cdecl Tile_FreeTraitList()
 {
     MenuLockA00 kLock;
-    DAT_011f32f4.ClearAll();
-    DAT_011f3308.ClearAll();
+    ClearMenuTraits();
 
     for (SimpleListA00<TileTemplateA00*>* pkIter = &DAT_011f3350; pkIter && pkIter->m_item; pkIter = pkIter->m_pkNext)
     {
@@ -2259,36 +1798,7 @@ void UpdateRegistration::Tile_SeverExtraData()
 
 namespace fnv_00a01e20 {
 extern MemoryManager DAT_011f6238;
-struct FUN_00a0ac80;
-typedef FUN_00a0ac80 XmlNode;
-struct FUN_00a0ac80 {
-    static __forceinline void* operator new(unsigned int bytes) {
-        return DAT_011f6238.Allocate(bytes);
-    }
-    static __forceinline void operator delete(void*) {}
-    FUN_00a0ac80();
-    XmlNode* m_pTreeNode;
-    XmlNode* m_parent;
-    XmlNode* m_iFirstChild;
-    XmlNode* m_bSlotEnabled;
-    unsigned int m_flags;
-    void Tile_TileTemplate_AddPair(unsigned int aiCmd, const char* apStr, unsigned int aiLine, unsigned int aiPreserveStrings);
-};
-struct XmlFile {
-    unsigned int length;
-    const char* data;
-    ~XmlFile() {
-        if (data) {
-            const char* old = data;
-            DAT_011f6238.Deallocate((void*)old);
-        }
-        data = 0;
-    }
-    static __forceinline void operator delete(void* p) {
-        DAT_011f6238.Deallocate(p);
-    }
-};
-extern unsigned char DAT_011f32c8;
+static unsigned char DAT_011f32c8; // shared parse error, also checked by ReadFile
 extern const char DAT_01094a08[];
 extern const char DAT_01094a3c[];
 extern const char DAT_010949f0[];
@@ -2299,9 +1809,6 @@ extern const char DAT_01094970[];
 extern const char DAT_01094934[];
 extern const char DAT_01094904[];
 extern const char DAT_010948dc[];
-XmlFile* __cdecl Menu_GetXML(const char*, unsigned int);
-void __cdecl Tile_InsertIncludedFiles(XmlFile*);
-int __cdecl Tile_TextToTrait(const char*);
 unsigned int __cdecl FUN_00ec6130(const char*);
 bool __cdecl Interface_TestConstantForGameSettings(const char*, char*);
 void __cdecl Warning_005b5e40(const char*, ...);
@@ -2310,11 +1817,10 @@ void __cdecl Warning_005b5e40(const char*, ...);
 // pdb: Tile::ParseFile | Tile.obj | retail, string-set bridge, high
 // pdb params: apName, apData, apSize
 // pdb locals: bendtag, pBuild, ibufsize, collect, flag, data, bquotes, b, pxmlstorage, datalen, mode, itrait, a, tag, ilinenum, bis_gamesetting, new_collect
-XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned int apSize)
+TileBuildStorage* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned int apSize)
 {
-    XmlNode* root3 = 0;
-    root3 = new XmlNode;
-    XmlFile* sourceFile3 = 0;
+    TileBuildStorage* root3 = new TileBuildStorage;
+    MenuValueDescriptor* sourceFile3 = nullptr;
     const char* text_2 = 0;
     unsigned int length = 0;
     int tokenLimit4 = 0x1000;
@@ -2361,9 +1867,9 @@ XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned
             } else if (text_2[offset_] == '>' ||
                        (offset_ + 1 < length && text_2[offset_] == '/' && text_2[offset_ + 1] == '>')) {
                 if (tag[0] != 0 && kClosing) {
-                    (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(1, tag, line5, 0);
+                    root3->Active()->AddPair(1, tag, line5, 0);
                 } else if (tag[0] != 0 && !kClosing) {
-                    (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(0, tag, line5, 0);
+                    root3->Active()->AddPair(0, tag, line5, 0);
                 } else if (!hasWhitespace8) {
                     Warning_005b5e40(DAT_01094a08, DAT_01094a3c, apName, line5);
                     DAT_011f32c8 = 1;
@@ -2379,9 +1885,9 @@ XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned
             } else if ((unsigned char)text_2[offset_] <= ' ') {
                 if (tag[0] != 0) {
                     if (kClosing)
-                        (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(1, tag, line5, 0);
+                        root3->Active()->AddPair(1, tag, line5, 0);
                     else
-                        (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(0, tag, line5, 0);
+                        root3->Active()->AddPair(0, tag, line5, 0);
                     tokenLength3 = 0;
                     hasWhitespace8 = true;
                     line5++;
@@ -2449,7 +1955,7 @@ XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned
             } else if (text_2[offset_] == '>' ||
                        (offset_ + 1 < length && text_2[offset_] == '/' && text_2[offset_ + 1] == '>')) {
                 if (value5[0] != 0) {
-                    (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(parameterType4, value5, line5, 0);
+                    root3->Active()->AddPair(parameterType4, value5, line5, 0);
                 } else if (!hasWhitespace8) {
                     Warning_005b5e40(DAT_01094a08, DAT_01094970, apName, line5);
                     DAT_011f32c8 = 1;
@@ -2464,7 +1970,7 @@ XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned
                 hasWhitespace8 = false;
             } else if ((unsigned char)text_2[offset_] <= ' ') {
                 if (value5[0] != 0) {
-                    (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(parameterType4, value5, line5, 0);
+                    root3->Active()->AddPair(parameterType4, value5, line5, 0);
                     value5[0] = 0;
                     tokenLength3 = 0;
                     hasWhitespace8 = true;
@@ -2482,7 +1988,7 @@ XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned
             }
         } else if (aState == 2) {
             if (text_2[offset_] == '>') {
-                (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(1, tag, line5, 0);
+                root3->Active()->AddPair(1, tag, line5, 0);
                 aState = 3;
                 tag[0] = 0;
             } else {
@@ -2507,12 +2013,12 @@ XmlNode* __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned
                             if (value5[1] == '-') {
                                 bool ok2 = Interface_TestConstantForGameSettings(value5, converted7);
                                 if (ok2)
-                                    (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(0xbb9, converted7, line5, 0);
+                                    root3->Active()->AddPair(0xbb9, converted7, line5, 0);
                             } else {
-                                (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(0xbb9, value5, line5, 0);
+                                root3->Active()->AddPair(0xbb9, value5, line5, 0);
                             }
                         } else if (value5[0] != 0) {
-                            (root3->m_bSlotEnabled ? root3->m_bSlotEnabled : root3->m_pTreeNode)->Tile_TileTemplate_AddPair(0xbb9, value5, line5, 1);
+                            root3->Active()->AddPair(0xbb9, value5, line5, 1);
                         }
                     }
                     value5[0] = 0;
@@ -2760,8 +2266,6 @@ struct ClipTile {
     bool FUN_00a03c60();
     void Tile_ReClipChildren(float afx, float afy, float afx2, float afy2);
 };
-float __cdecl FUN_00706e40();
-float __cdecl FUN_00706e10();
 float __cdecl retn1280_0();
 float __cdecl CalculateScaledHeight();
 __forceinline float ClipMax(float a, float b) { return a > b ? a : b; }
@@ -2799,16 +2303,16 @@ void ClipTile::Tile_ReClipChildren(float afx, float afy, float afx2, float afy2)
                 {
                 property = child->Model()->children.At(index)->GetProperty(3);
                 if (property) {
-                    height = FUN_00706e40();
-                    width = FUN_00706e10();
+                    width = Interface::GetRealScreenWidth();
+                    height = Interface::GetRealScreenHeight();
                     if (FUN_00a03c60()) {
-                        height = retn1280_0();
-                        width = CalculateScaledHeight();
+                        width = retn1280_0();
+                        height = CalculateScaledHeight();
                     }
                     rect.left = (int)ClipMax(afx, 0.0f);
                     rect.top = (int)ClipMax(afy, 0.0f);
-                    rect.right = (int)(afx2 < height ? afx2 : height);
-                    rect.bottom = (int)(afy2 < width ? afy2 : width);
+                    rect.right = (int)(afx2 < width ? afx2 : width);
+                    rect.bottom = (int)(afy2 < height ? afy2 : height);
                     *reinterpret_cast<ClipRect*>(property->ScissorRect) = rect;
                     static_cast<TileShaderClipping*>(property)->TileShaderProperty_SetUseScissorTest(true);
                 }
@@ -3147,31 +2651,15 @@ FUN_00a0d3c0::~FUN_00a0d3c0()
     RemoveAll();
 }
 
-namespace fnv_00a1e1d0 {
-extern MemoryManager DAT_011f6238;
-struct FUN_00a0c190
-{
-    int m_00;
-    ~FUN_00a0c190();
-    static void operator delete(void* p) { int unused[4]; (void)unused; DAT_011f6238.Deallocate(p); }
-};
-struct A1E1D0_Holder
-{
-    FUN_00a0c190* m_entry;
-    void Tile_BuildStorage_SetTemplate(FUN_00a0c190* apTemplate);
-};
 // @fnv 0x00a1e1d0
 // src: COMMUNITY 0x00a1e1d0
 // pdb: Tile::BuildStorage::SetTemplate | Menu.obj | debug, upstream name already matches, high
 // pdb params: apTemplate
-void A1E1D0_Holder::Tile_BuildStorage_SetTemplate(FUN_00a0c190* apTemplate)
+void TileBuildStorage::SetTemplate(Tile__TileTemplate* value)
 {
-    if (m_entry)
-        delete m_entry;
-    m_entry = apTemplate;
+    delete current;
+    current = value;
 }
-}  // namespace fnv_00a1e1d0
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* value);
 extern int DAT_0109b220;
 extern const void* DAT_01094cfc[];
@@ -3349,55 +2837,11 @@ TileBaseA0BBF0* CreateTileA0BBF0()
     return new FUN_00a0bbf0;
 }
 
-namespace fnv_00a0c0c0 {
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* addend);
-char* __cdecl FUN_00a5b690(const char* text);
-struct A0C0C0_String
-{
-    char* m_handle;
-    A0C0C0_String(const A0C0C0_String& other) : m_handle(other.m_handle) {}
-    ~A0C0C0_String();
-    A0C0C0_String& operator=(const char* text);
-};
-extern A0C0C0_String DAT_0109b220;
-inline A0C0C0_String& A0C0C0_String::operator=(const char* text)
-{
-    if (m_handle != text) {
-        char* old = m_handle;
-        m_handle = FUN_00a5b690(text);
-        if (old == DAT_0109b220.m_handle)
-            return *this;
-        long* header = (long*)(old - 8);
-        InterlockedDecrement(header);
-    }
-    return *this;
-}
-struct A0C0C0_Range
-{
-    int m_kRayStart;
-    int m_kRayEnd;
-    int m_uiItemCount;
-    A0C0C0_Range() { m_uiItemCount = 0; m_kRayStart = 0; m_kRayEnd = 0; }
-    ~A0C0C0_Range();
-};
-struct A0C0C0_Entry
-{
-    A0C0C0_String m_name;
-    int m_uiFilterValue;
-    A0C0C0_Range m_range;
-    A0C0C0_Entry(const char* name, int value);
-};
 // @fnv 0x00a0c0c0
-// pdb: NiFixedString::operator= | NiD3DGPUProgramCache.obj | retail, call graph (shared callers), medium
-// pdb params: pcString
-// pdb locals: kHandle
-A0C0C0_Entry::A0C0C0_Entry(const char* name, int value) : m_name(DAT_0109b220)
+Tile__TileTemplate::Tile__TileTemplate(const char* text, TileBuildStorage* storage)
+    : name(text), owner(storage), items{}
 {
-    m_name = name;
-    m_uiFilterValue = value;
 }
-}  // namespace fnv_00a0c0c0
-
 void __cdecl _NiFree_00aa10f0(void* p);
 
 struct A0D2A0_MapBase
@@ -3488,32 +2932,6 @@ void S_00a04150_Class::Tile_DeleteChildren()
 }
 
 namespace fnv_00a01b00 {
-extern MemoryManager g_memoryManager;
-extern __declspec(thread) int DAT_000002b4;
-extern void (__stdcall *DAT_00fdf05c)(void*);
-extern void (__stdcall *DAT_00fdf100)(void*);
-struct FUN_00a031b0_shell { Tile* Tile_BuildAndNameTree(void*); };
-struct Tile__TileTemplate;
-
-struct TemplateListNode {
-    Tile__TileTemplate* pItem;
-    TemplateListNode* pNext;
-};
-
-struct FUN_00a0ad40 {
-    void* unk00;
-    TemplateListNode kList;
-    void* unk0c;
-    bool bUnk10;
-
-    ~FUN_00a0ad40();
-    void operator delete(void* p) {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-extern unsigned int DAT_0126fd98;
-extern unsigned char DAT_011f32c8;
 struct TileManager {
     int unk00;
     int unk04;
@@ -3548,372 +2966,148 @@ struct TileManager {
     int unk78;
     int unk7c;
     int criticalSection;
-    void Enter() { DAT_00fdf05c(&criticalSection); }
-    void Leave() { if(0){} DAT_00fdf100(&criticalSection); }
+    void Enter() { fnv_00a04200::EnterCriticalSection(&criticalSection); }
+    void Leave() { fnv_00a04200::LeaveCriticalSection(&criticalSection); }
 };
 extern TileManager* DAT_011f4748;
-__forceinline TileManager* GetDebrisManager() { return DAT_011f4748; }
-
-FUN_00a0ad40* __cdecl Tile_ParseFile(void* apName, int apData, int apSize);
-
-// The shared Menu declaration does not yet expose its template-loading operation.
-struct MenuTemplateLoader {
-    void Menu_AddTemplate(Tile__TileTemplate*);
-};
-
-struct TileLoader : public FUN_00a031b0_shell {
-    void Tile_ConnectTraitsToTree(void*);
-    void UpdateChildren(bool);
-    Tile* Tile_ReadFile(void* apName);
-};
-
+}  // namespace fnv_00a01b00
 // @fnv 0x00a01b00
 // src: XBOX_PDB 0x00a01b00
 // pdb: Tile::ReadFile | Tile.obj | retail, upstream name already matches, high
 // pdb params: apName
 // pdb locals: tempAutoPause, tempMemContext, pmenu, pParsedBuild, bdontDelete, ptile, plist
-Tile* TileLoader::Tile_ReadFile(void* apName) {
-    AutoMemContext kContext(0xd);
+Tile* Tile::ReadFile(const char* apName)
+{
+    AutoMemContext context(0xd);
+    using fnv_00a01e20::DAT_011f32c8;
     DAT_011f32c8 = 0;
-    Tile* pTile7 = 0;
-    FUN_00a0ad40* pTemplate = 0;
-    bool bKeep_ = 0;
+    std::unique_ptr<TileBuildStorage> parsed(fnv_00a01e20::Tile_ParseFile(apName, nullptr, 0));
+    if (!parsed || DAT_011f32c8 || !parsed->Active())
+        return nullptr;
 
-    pTemplate = Tile_ParseFile(apName, 0, 0);
+    Tile* first = BuildAndNameTree(parsed->Active());
+    if (!first || DAT_011f32c8)
+        return nullptr;
+    first->ConnectTraitsToTree(parsed->Active());
     if (DAT_011f32c8)
-        return 0;
+        return nullptr;
 
-    pTile7 = this->Tile_BuildAndNameTree(pTemplate->unk0c ? pTemplate->unk0c : pTemplate->unk00);
-    if (DAT_011f32c8)
-        return 0;
-
-    ((TileLoader*)pTile7)->Tile_ConnectTraitsToTree(pTemplate->unk0c ? pTemplate->unk0c : pTemplate->unk00);
-    if (DAT_011f32c8)
-        return 0;
-
-    Menu* pMenu = pTile7->GetMenu();
-    if (pMenu) {
-        TemplateListNode* pNode = &pTemplate->kList;
-        while (pNode && pNode->pItem) {
-            reinterpret_cast<MenuTemplateLoader*>(pMenu)->Menu_AddTemplate(pNode->pItem);
-            pMenu->bDeleteTemplates = !bKeep_;
-            pTemplate->bUnk10 = bKeep_;
+    if (Menu* menu = first->GetMenu()) {
+        for (auto* link = &parsed->templates; link && link->item; link = link->next) {
+            menu->Menu_AddTemplate(link->item);
+            menu->bDeleteTemplates = true;
+            // Transfer each template once. The parser still owns the list nodes.
+            link->item->owner = nullptr;
+            link->item = nullptr;
             if (DAT_011f32c8)
-                return 0;
-            pNode = pNode->pNext;
+                return nullptr;
         }
     }
+    parsed.reset();
 
-    if (!bKeep_) {
-        delete pTemplate;
-        pTemplate = 0;
-    }
-
-    GetDebrisManager()->Enter();
-    if (pTile7) ((TileLoader*)pTile7)->UpdateChildren(false);
-if(0){} GetDebrisManager()->Leave();
-
+    auto* manager = fnv_00a01b00::DAT_011f4748;
+    manager->Enter();
+    first->UpdateChildren(false);
+    manager->Leave();
     DAT_011f32c8 = 0;
-    return pTile7;
-}
-}  // namespace fnv_00a01b00
-
-extern "C" unsigned int __cdecl strlen(const char*);
-template <> inline unsigned int BSStringT<char>::Length() const {
-    return sLen == 0xffff ? strlen(pString) : sLen;
+    return first;
 }
 template <> inline bool BSStringT<char>::Set(const BSStringT<char>& rhs) {
-    unsigned int n = rhs.Length();
-    char* old;
-    if (n <= MaxLength()) {
-        if (n) FUN_00401460(pString, rhs.String(), n + 1);
-        else {
-            if (pString) { char* deleted = pString; FormHeapFreeAndLog_00401030(deleted); }
-            pString = 0;
-            n = 0;
-            SetMaxLength(n);
-        }
-    } else {
-        old = pString;
-        char* allocated = (char*)FormHeap_Allocate(n + 1);
-        pString = allocated;
-        FUN_00401460(pString, rhs.String(), n + 1);
-        if (old) { char* deletedOld = old; FormHeapFreeAndLog_00401030(deletedOld); }
-        SetMaxLength(n);
-    }
-    SetLength(n);
-    return n != 0;
+    return this == &rhs ? sLen != 0 : Set(rhs.String(), 0);
 }
-template <> inline BSStringT<char>& BSStringT<char>::operator=(const BSStringT<char>& arString) {
-    // /Ob1 keeps the copy helper's frame slots when its call remains out of line.
-    unsigned int length;
-    char* oldString;
-    char* newString;
-    Set(arString);
+template <> inline BSStringT<char>& BSStringT<char>::operator=(const BSStringT<char>& rhs) {
+    Set(rhs);
     return *this;
 }
 
-// The parser's nonliteral assignment retains the allocation helper's /Ob1 frame slots.
 inline BSStringT<char>& AssignParsedText(BSStringT<char>& destination, const char* source) {
-    char* oldString;
-    char* newString;
-    unsigned int sourceLength;
-    unsigned int allocatedLength;
-    unsigned int maximumLength;
-    char* copiedString;
-    char* freedString;
-    char* allocatedString;
-    destination.Set(source, 0);
-    return destination;
+    return destination = source;
 }
-
 namespace fnv_00a0a410 {
-extern "C" unsigned int __cdecl strlen(const char*);
-extern "C" int __cdecl sscanf(const char*, const char*, ...);
-
-// src: XBOX_PDB 0x0044a670
-inline unsigned int __cdecl BSstrlen(const char* value) { return strlen(value); }
-unsigned int __cdecl BSMAX(unsigned int, unsigned int);
-void* __cdecl FormHeap_Allocate(unsigned int);
-void __cdecl FormHeapFreeAndLog_00401030(void*);
-inline void* __cdecl FUN_00401460(void* d, const void* s, unsigned n) { return memcpy(d,s,n); }
-inline void ReleaseParsedString(void* pointer) { FormHeapFreeAndLog_00401030(pointer); }
-extern double DAT_01094ba8, DAT_01012060, DAT_01094ce8, DAT_01094ca0, DAT_01094c98, DAT_01094c90, DAT_01094c88, DAT_01073490, DAT_01094c80;
-extern const char DAT_01011584[], DAT_01094cf0[], DAT_01094ca8[], DAT_01094c58[];
-
-struct ParsedToken {
-    int kind;
-    float value;
-    BSStringT<char> text;
-    int integer;
-    void* context;
-    static void operator delete(void* pointer) { DAT_011f6238.Deallocate(pointer); }
-    __forceinline void SetText(const char* value) {
-        BSStringT<char>* textObject = &text;
-        textObject->Set(value, 0);
-    }
-    __forceinline void CopyText(const BSStringT<char>& value) {
-        BSStringT<char>* textObject = &text;
-        textObject->Set(value);
-    }
-};
-struct ParsedNode {
-    static void* operator new[](unsigned int bytes) { return FormHeap_Allocate(bytes); }
-    ParsedNode* next;
-    ParsedNode* previous;
-    ParsedToken* value;
-};
-unsigned int FUN_0040fc90();
-void BSSleep(unsigned int);
-void ProgramFlow();
-unsigned int BSAtomicCompareExchange(volatile unsigned int*, unsigned int, unsigned int);
-struct ParsedPoolLock {
-    volatile unsigned int owner;
-    unsigned int recursion;
-// src: XBOX_PDB 0x0040fbf0
-    void BSSpinLock_Lock(int) {
-        unsigned int thread = FUN_0040fc90();
-        if (owner == thread) ++recursion;
-        else {
-            unsigned int spins = 0;
-            while (BSAtomicCompareExchange(&owner, 0, thread)) {
-                ++spins;
-                if (spins > 10000) BSSleep(1);
-                else BSSleep(0);
-            }
-            ProgramFlow();
-            recursion = 1;
-        }
-    }
-// src: XBOX_PDB 0x0040fba0
-    void BSSpinLock_Unlock() {
-        ProgramFlow();
-        --recursion;
-        if (!recursion) owner = 0;
-    }
-};
-extern ParsedPoolLock DAT_011c5f80;
-extern ParsedNode* DAT_011c5f58;
-extern unsigned int DAT_01188f7c;
-extern ParsedNode* DAT_011c5f54;
-// src: XBOX_PDB 0x0043a080
-inline void NiTAbstractPoolAllocator_unsigned_int_CreateFreeMem() {
-    DAT_011c5f58 = new ParsedNode[DAT_01188f7c];
-    ParsedNode* node = DAT_011c5f58 + DAT_01188f7c - 1;
-    node->next = 0;
-    unsigned int index = 1;
-    do {
-        node = DAT_011c5f58 + index;
-        node->next = node + 1;
-    } while (index++ < DAT_01188f7c - 2);
-    if (DAT_011c5f54) {
-        DAT_011c5f58->next = DAT_011c5f54;
-        DAT_011c5f54 = DAT_011c5f58;
-    } else {
-        DAT_011c5f54 = DAT_011c5f58;
-        DAT_011c5f54->next = 0;
-    }
-    ++DAT_011c5f58;
-}
-struct ParsedAllocator {
-    unsigned count;
-// src: COMMUNITY 0x0043a010
-    ParsedNode* NiGeometry_AddProperty() {
-        DAT_011c5f80.BSSpinLock_Lock(0);
-        if (!DAT_011c5f58) NiTAbstractPoolAllocator_unsigned_int_CreateFreeMem();
-        ParsedNode* node = DAT_011c5f58;
-        DAT_011c5f58 = DAT_011c5f58->next;
-        node->value = 0;
-        node->next = 0;
-        node->previous = 0;
-        DAT_011c5f80.BSSpinLock_Unlock();
-        return node;
-    }
-// src: XBOX_PDB 0x0045cee0
-    void NiTPointerAllocator_unsigned_int_Deallocate(ParsedNode* node) {
-        DAT_011c5f80.BSSpinLock_Lock(0);
-        ParsedNode* item = node;
-        item->previous = 0;
-        item->next = DAT_011c5f58;
-        DAT_011c5f58 = item;
-        DAT_011c5f80.BSSpinLock_Unlock();
-    }
-};
-struct ParsedList {
-    ParsedNode* head;
-    ParsedNode* tail;
-    ParsedAllocator allocator;
-    __forceinline void* GetTailPosition() const { return tail; }
-    __forceinline ParsedToken*& GetPrevious(void*& position) {
-        ParsedToken*& element = static_cast<ParsedNode*>(position)->value;
-        position = static_cast<ParsedNode*>(position)->previous;
-        return element;
-    }
-    ParsedToken* PopFront() {
-        ParsedNode* node = tail;
-        tail = tail->previous;
-        if (tail) tail->next = 0;
-        else head = 0;
-        ParsedToken* element = node->value;
-        node->value = 0;
-        allocator.NiTPointerAllocator_unsigned_int_Deallocate(node);
-        --allocator.count;
-        return element;
-    }
-    void FUN_00a11db0(ParsedNode* node) {
-        node->next = 0;
-        node->previous = tail;
-        if (tail) tail->next = node;
-        else head = node;
-        tail = node;
-        ++allocator.count;
-    }
-    inline ParsedNode* NewItem() { return allocator.NiGeometry_AddProperty(); }
-    __forceinline void Append(ParsedToken* const& token) {
-        ParsedNode* node = NewItem();
-        node->value = token;
-        FUN_00a11db0(node);
-    }
-};
-struct ParsedParent {
-    unsigned unk00, unk04, unk08;
-    void* templateData;
-    void* FindTemplateByName(const char*);
-    void* Tile_BuildStorage_NewSubTemplate(const char*);
-    __forceinline void SetTileTemplate(void* value) {
-        templateData = value;
-    }
-};
-struct ParsedBuilder {
-    unsigned unk00;
-    ParsedParent* parent;
-    ParsedList tokens;
-    void Tile_TileTemplate_AddPair(int, const char*, void*, bool);
-};
-int Tile_TextToTrait(const char*);
-int Tile_AddUserTrait(const char*, int);
-ParsedToken* Tile_TileTemplate_GetItem(int, float, const char*, int, void*);
-
-// src: XBOX_PDB 0x00a0b8d0
-void Tile_TileTemplate_ThrowAway(ParsedToken* token) {
-    if ((unsigned int)DAT_011f32dc < 10) ((ParsedToken**)DAT_011f329c)[DAT_011f32dc++] = token;
-    else delete token;
-}
 void Warning_005b5e40(const char*, ...);
-extern float DAT_01094cf4;
+}
+// Use the same pool for linked parser tokens and Clear(). PopTail undoes the
+// most recent append; destruction walks the opposite end (00a0ab70).
+void Tile__TileTemplate::Append(Tile__TileTemplateItem* item)
+{
+    items.Push(item);
+}
 
+Tile__TileTemplateItem* Tile__TileTemplate::PopTail()
+{
+    return items.PopBack();
+}
 // @fnv 0x00a0a410
-// src: XBOX_PDB 0x00a0a410
-// pdb: Tile::TileTemplate::AddPair | Tile.obj | retail, upstream name already matches, high
-// pdb params: aiCmd, apStr, aiLine, aiPreserveStrings
-// pdb locals: xelem, pitem, plast2, plast1, bis_number, fvalue, plast3, a
-void ParsedBuilder::Tile_TileTemplate_AddPair(int aiCmd, const char* apStr, void* aiLine, bool aiPreserveStrings) {
-    float value = DAT_01094cf4;
+void Tile__TileTemplate::AddPair(int aiCmd, const char* apStr, unsigned aiLine, bool aiPreserveStrings)
+{
+    using fnv_00a0a410::Warning_005b5e40;
+    auto* parent = owner;
+    // 01094ba8/01094cf4 are the int-min sentinel, not a valid trait.
+    constexpr float unknown = -2147483648.0f;
+    float value = unknown;
     if (!aiPreserveStrings)
         value = (float)Tile_TextToTrait(apStr);
-    if (value == DAT_01094ba8 && (apStr[0] == '_' || (apStr[0] == '&' && apStr[1] == '_')))
+    if (value == unknown && (apStr[0] == '_' || (apStr[0] == '&' && apStr[1] == '_')))
         value = (float)Tile_AddUserTrait(apStr, -1);
-    ParsedToken* createdToken16 = Tile_TileTemplate_GetItem(aiCmd, value, apStr, (int)value, aiLine);
+    auto* createdToken16 = Tile_TileTemplate_GetItem(aiCmd, value, apStr, (int)value, aiLine);
     bool isNumericX = true;
-    for (unsigned i = 0; i < strlen(apStr); ++i) {
+    for (unsigned i = 0; apStr[i]; ++i) {
         if ((apStr[i] < '0' || apStr[i] > '9') && apStr[i] != '-' && apStr[i] != '.') {
             isNumericX = false;
             break;
         }
     }
     if (isNumericX) {
-        if (value == DAT_01094ba8)
-            sscanf(apStr, DAT_01094cf0, &value);
-        if (value == DAT_01012060)
-            sscanf(apStr, DAT_01094cf0, &value);
-        createdToken16->text = DAT_01011584;
+        if (value == unknown)
+            std::sscanf(apStr, "%f", &value);
+        if (value == 0.0f)
+            std::sscanf(apStr, "%f", &value);
+        createdToken16->text = "";
         createdToken16->value = value;
         createdToken16->integer = (int)value;
     }
-    void* iteratorPosition8 = tokens.GetTailPosition();
-    ParsedToken* lastToken15 = 0;
-    ParsedToken* previousToken2 = 0;
-    ParsedToken* thirdToken12 = 0;
-    if (iteratorPosition8) lastToken15 = tokens.GetPrevious(iteratorPosition8);
-    if (iteratorPosition8) previousToken2 = tokens.GetPrevious(iteratorPosition8);
-    if (iteratorPosition8) thirdToken12 = tokens.GetPrevious(iteratorPosition8);
-    if (aiCmd == 3002 && lastToken15 && lastToken15->kind == 0 && lastToken15->value == DAT_01094ce8) {
-        if (parent->templateData) {
-            Warning_005b5e40(DAT_01094ca8);
+    auto* last = items.m_pkTail;
+    auto* prev = last ? last->m_pkPrev : nullptr;
+    auto* lastToken15 = last ? last->m_element : nullptr;
+    auto* previousToken2 = prev ? prev->m_element : nullptr;
+    auto* thirdToken12 = prev && prev->m_pkPrev ? prev->m_pkPrev->m_element : nullptr;
+    if (aiCmd == 3002 && lastToken15 && lastToken15->kind == 0 && lastToken15->value == 999) {
+        if (parent->subTemplate) {
+            Warning_005b5e40("MENUS: Can't have nested template definitions in an XML file.");
         } else {
-            parent->SetTileTemplate(parent->FindTemplateByName(apStr));
-            if (!parent->templateData) {
-                parent->SetTileTemplate(parent->Tile_BuildStorage_NewSubTemplate(apStr));
+            parent->subTemplate = parent->FindTemplateByName(apStr);
+            if (!parent->subTemplate) {
+                parent->subTemplate = parent->NewSubTemplate(apStr);
             }
         }
-        Tile_TileTemplate_ThrowAway(tokens.PopFront());
+        Tile_TileTemplate_ThrowAway(PopTail());
         Tile_TileTemplate_ThrowAway(createdToken16);
-    } else if (aiCmd == 1 && value == DAT_01094ce8 && parent->templateData) {
-        parent->SetTileTemplate(0);
+    } else if (aiCmd == 1 && value == 999 && parent->subTemplate) {
+        parent->subTemplate = nullptr;
         Tile_TileTemplate_ThrowAway(createdToken16);
     } else if (aiCmd == 3002 && lastToken15 && lastToken15->kind == 0 &&
-               lastToken15->value >= DAT_01094ca0 && lastToken15->value <= DAT_01094c98) {
+               lastToken15->value >= 901 && lastToken15->value <= 908) {
         lastToken15->kind = 6;
         AssignParsedText(lastToken15->text, apStr);
         Tile_TileTemplate_ThrowAway(createdToken16);
     } else if (aiCmd == 3002) {
         createdToken16->kind = 8;
         createdToken16->integer = 3002;
-        tokens.Append(createdToken16);
+        Append(createdToken16);
     } else if (aiCmd == 1 && lastToken15 && lastToken15->kind == 3001 && previousToken2 &&
                (previousToken2->kind == 4 || previousToken2->kind == 2) && previousToken2->value == value) {
-        if ((createdToken16->value >= DAT_01094c90 && createdToken16->value <= DAT_01094c88) || createdToken16->integer >= 10000)
+        if ((createdToken16->value >= 4001 && createdToken16->value <= 4125) || createdToken16->integer >= 10000)
             previousToken2->kind = 8;
-        else if (createdToken16->value >= DAT_01073490 && createdToken16->value <= DAT_01094c80)
+        else if (createdToken16->value >= 2000 && createdToken16->value <= 2025)
             previousToken2->kind = 9;
         else {
             previousToken2->kind = -1;
-            Warning_005b5e40(DAT_01094c58);
+            Warning_005b5e40("MENUS: Bad trait/action type in XML");
         }
         previousToken2->integer = (int)previousToken2->value;
         previousToken2->value = lastToken15->value;
         previousToken2->text = lastToken15->text;
-        Tile_TileTemplate_ThrowAway(tokens.PopFront());
+        Tile_TileTemplate_ThrowAway(PopTail());
         Tile_TileTemplate_ThrowAway(createdToken16);
     } else if (aiCmd == 1 && lastToken15 && lastToken15->kind == 3004 && previousToken2 &&
                previousToken2->kind == 3003 && thirdToken12 && thirdToken12->kind == 2 && thirdToken12->value == value) {
@@ -3921,8 +3115,8 @@ void ParsedBuilder::Tile_TileTemplate_AddPair(int aiCmd, const char* apStr, void
         thirdToken12->integer = (int)thirdToken12->value;
         thirdToken12->value = lastToken15->value;
         thirdToken12->text = previousToken2->text;
-        Tile_TileTemplate_ThrowAway(tokens.PopFront());
-        Tile_TileTemplate_ThrowAway(tokens.PopFront());
+        Tile_TileTemplate_ThrowAway(PopTail());
+        Tile_TileTemplate_ThrowAway(PopTail());
         Tile_TileTemplate_ThrowAway(createdToken16);
     } else {
         if ((createdToken16->integer >= 4001 && createdToken16->integer <= 4125) || createdToken16->integer >= 10000) {
@@ -3935,134 +3129,56 @@ void ParsedBuilder::Tile_TileTemplate_AddPair(int aiCmd, const char* apStr, void
                 createdToken16->kind = 2;
             else if (createdToken16->kind == 1 && lastToken15)
                 createdToken16->kind = 3;
-        } else if (createdToken16->kind == 1 && createdToken16->value >= DAT_01094ca0 && createdToken16->value <= DAT_01094c98) {
+        } else if (createdToken16->kind == 1 && createdToken16->value >= 901 && createdToken16->value <= 908) {
             createdToken16->kind = 7;
         }
-        tokens.Append(createdToken16);
+        Append(createdToken16);
     }
 }
-}  // namespace fnv_00a0a410
 
+int __cdecl Tile_TextToTraitAndParam(const char*, char*);
+Tile* __cdecl Tile_SearchForTileByName(Tile*, const char*);
+Tile* __cdecl FUN_00706cd0();
 namespace tile_path_resolver {
-
+// The interface module, outside BSMenu, supplies the global string root.
 struct UITile;
-
-typedef ::NiTListItem<UITile*> TileItem;
-typedef ::NiTListBase< ::NiTPointerAllocator<unsigned int>, UITile*> TileChildren;
-
-struct TileMenuRoot {
-    int unk00;
-    UITile* m_pkTile;
-    __forceinline UITile* GetTile() { return m_pkTile; }
-};
-
-struct UITile {
-    int unk00;
-    TileChildren m_kChildList;
-    ::NiTObjectArray< ::Tile::Value*> m_kValues;
-    ::BSStringT<char> m_kName;
-    UITile* m_pParentNode;
-
-    __forceinline UITile* GetParent() const { return m_pParentNode; }
-    __forceinline unsigned int GetChildCount() const { return m_kChildList.m_kItemCount.m_uiCount; }
-    __forceinline TileItem* GetHeadPos() const { return m_kChildList.m_pkHead; }
-    __forceinline UITile*& GetNext(TileItem*& pos) {
-        UITile*& element = pos->m_element;
-        pos = pos->m_pkNext;
-        return element;
-    }
-    __forceinline const char* GetName() const { return m_kName.pString; }
-    TileMenuRoot* Tile_GetMenu();
-    UITile* Tile_GetMenuTile();
-    UITile* Tile_GetChildByName(const char* pcName);
-};
-
-enum { TilePathLayout = 1 / (sizeof(UITile) == 0x2c) };
-enum { TileChildrenLayout = 1 / (sizeof(TileChildren) == 0xc) };
-
-int Tile_TextToTraitAndParam(const char* pcPath, char* pcName);
-int FUN_00ec68e4(const char* pcA, const char* pcB);
-UITile* FUN_00706cd0();
 UITile* Interface_GetStringRoot();
-UITile* Tile_SearchForTileByName(UITile* pkRoot, const char* pcPath);
+}
 
 // @fnv 0x00a08b20
-// src: XBOX_PDB 0x00a08b20
-// pdb: Tile::GetTileByName | Tile.obj | retail, upstream name already matches, high
-// pdb params: apTarget, apName
-// pdb locals: pparam, itrait, ptile, xelem, pitem
-UITile* Tile_GetTileByName(UITile* apTarget, const char* apName)
+Tile* Tile_GetTileByName(Tile* target, const char* path)
 {
-    UITile* pResultTmp = 0;
-    int m_iValueId;
-    {
-    char acName[0x800];
-    acName[0] = 0;
-    m_iValueId = Tile_TextToTraitAndParam(apName, acName);
-
-    switch (m_iValueId)
-    {
-    case 0x1391:
-        return apTarget->GetParent() ? apTarget->GetParent()->GetParent() : 0;
-    case 0x1389:
-        return apTarget->GetParent();
-    case 0x138a:
-        return apTarget;
-    case 0x1390:
-        return apTarget->Tile_GetMenu()->GetTile();
-    case 0x138c:
-        if (!acName[0] && apTarget->GetParent()->GetChildCount())
-        {
-            TileItem* kPos = apTarget->GetParent()->GetHeadPos();
-            while (kPos)
-            {
-                if (apTarget->GetParent()->GetNext(kPos) == apTarget)
-                    break;
-            }
-            if (kPos)
-                return apTarget->GetParent()->GetNext(kPos);
-            else
-                return apTarget->GetParent()->m_kChildList.m_pkHead->m_element;
+    char name[0x800] = {};
+    Tile* parent = target ? target->pParent : nullptr;
+    switch (Tile_TextToTraitAndParam(path, name)) {
+    case 0x1391: return parent ? parent->pParent : nullptr;
+    case 0x1389: return parent;
+    case 0x138a: return target;
+    case 0x1390: {
+        Menu* menu = target ? target->GetMenu() : nullptr;
+        return menu ? menu->pMenu : nullptr;
+    }
+    case 0x138c: {
+        auto* first = parent ? parent->xChildren.m_pkHead : nullptr;
+        for (auto* link = first; link; link = link->next) {
+            if (!*name && link->tile == target)
+                return link->next ? link->next->tile : first->tile;
+            const char* candidate = link->tile->xName.pString;
+            if (*name && candidate && !_stricmp(candidate, name))
+                return link->tile;
         }
-        else if (acName[0] && apTarget->GetParent()->GetChildCount())
-        {
-            TileItem* kPos2 = apTarget->GetParent()->GetHeadPos();
-            while (kPos2)
-            {
-                UITile* pChild = apTarget->GetParent()->GetNext(kPos2);
-                if (pChild->GetName() && !FUN_00ec68e4(pChild->GetName(), acName))
-                {
-                    pResultTmp = pChild;
-                    break;
-                }
-            }
-            return pResultTmp;
-        }
-        else
-            return 0;
+        return !*name && first ? first->tile : nullptr;
+    }
     case 0x138d:
-        if (!acName[0] && apTarget->GetChildCount())
-            return apTarget->m_kChildList.m_pkHead->m_element;
-        else if (apTarget && acName[0] && apTarget->GetChildCount())
-            return apTarget->Tile_GetChildByName(acName);
-        else
-            return 0;
-    case 0x138e:
-        return FUN_00706cd0();
-    case 0x138f:
-        return Interface_GetStringRoot();
+        if (!target || !target->xChildren.m_pkHead)
+            return nullptr;
+        return *name ? target->GetChildByName(name) : target->xChildren.m_pkHead->tile;
+    case 0x138e: return FUN_00706cd0();
+    case 0x138f: return reinterpret_cast<Tile*>(tile_path_resolver::Interface_GetStringRoot());
     default:
-        if (apTarget)
-            pResultTmp = Tile_SearchForTileByName(apTarget->Tile_GetMenuTile(), apName);
-        else
-            pResultTmp = Tile_SearchForTileByName(FUN_00706cd0(), apName);
-        return pResultTmp;
-    }
+        return Tile_SearchForTileByName(target ? target->GetMenuTile() : FUN_00706cd0(), path);
     }
 }
-
-}
-
 __declspec(dllimport) unsigned long __stdcall GetTickCount();
 extern "C" double __cdecl fabs(double);
 
@@ -4209,370 +3325,91 @@ void __cdecl Tile_UpdateFadeControls()
 // the accepted functions renumbers their string literals ($SG...), which the manifest binds.
 #include "fnv_asm_helpers.h"
 
-namespace fnv_00a033b0 {
-extern double DAT_01094ba8;
-
-extern const char str_01094b78[];
-
-extern const char str_01094b4c[];
-
-extern const char str_01094b18[];
-
-extern const char str_01094aec[];
-
-extern const char str_01094ac0[];
-
-typedef unsigned int R_u32;
-
-extern "C" unsigned strlen(const char*);
-// src: XBOX_PDB 0x0044a670
-inline unsigned BSstrlen(const char* s){return strlen(s);}
-struct R_Val {
-
-    int trait;
-
-    float fvalue;
-
-    BSStringT<char> str;
-
-    int m10;
-
-    void* context;
-
-};
-
-struct R_Act { R_Act* next; R_Act* prev; R_Val* data; };
-
-struct R_Menu {
-
-    int unk00; int unk04;
-
-    R_Act* acts;
-
-};
-
-struct R_Tile;
-
-struct R_SetF { void Tile_Set(int, float, bool); };
-
-struct R_SetS { void Tile_Set_00a01350(int, const char*, bool); };
-
-struct R_ValOwner { R_Val* GetOrCreateTraitValue(int); };
-
-struct R_P03 { void AppendFloatAction(int, float); };
-
-struct R_P09 { void Tile_Value_AddRefValueAction(int, void*, int); };
-
-struct R_P04 { void Tile_Value_SetFloat(bool); };
-
-struct R_P08 { void Tile_SetChangeFlag(int); };
-
-// src: XBOX_PDB 0x00401020
-inline MemoryManager* MemoryManager_Instance(){return &DAT_011f6238;}
-// src: COMMUNITY 0x00401000
-inline void* FormHeap_Allocate(unsigned n){return MemoryManager_Instance()->Allocate(n);}
-// src: COMMUNITY 0x00401030
-inline void FormHeapFreeAndLog_00401030(void*p){MemoryManager_Instance()->Deallocate(p);}
-inline void* FUN_00401460(void*dst,const void*src,unsigned n){return memcpy(dst,src,n);}
-extern "C" unsigned strlen(const char*);
-
-struct R_Vt4 { virtual void v0(); virtual void v1(); virtual void v2(); virtual int v3(); };
-
-struct R_Tile {
-
-    void** vtbl;
-
-    int unk04; int unk08; int unk0c; int unk10;
-
-    R_Val** parr;
-
-    R_u32 count;
-
-    int unk1c;
-
-    BSStringT<char> str20;
-
-    R_Tile* next28;
-
-    int unk2c;
-
-    R_u32 flags30;
-
-};
-
-extern "C" unsigned int strlen(const char* s);
-
-extern void FNV_Warning(const char* fmt, ...);
-
-extern void* Tile_GetTileByName(R_Tile* apTarget, const char* apName);
-
-class C00a033b0 {
-
-public:
-
-    void Tile_ConnectTraitsToTree(R_Menu* apTemplate);
-
-};
+void __cdecl _FNV_Warning(const char*, ...);
 
 // @fnv 0x00a033b0
-// src: XBOX_PDB 0x00a033b0
-// pdb: Tile::ConnectTraitsToTree | Tile.obj | retail, string-set bridge, high
-// pdb params: apTemplate
-// pdb locals: xelem, pitem, proottile, pcurrent, itrait, i, ptile
-void C00a033b0::Tile_ConnectTraitsToTree(R_Menu* apTemplate)
-
+// The first pass bound each opening token to a tile. Only now are forward
+// references resolvable. A closing token forces evaluation in trait order.
+void Tile::ConnectTraitsToTree(Tile__TileTemplate* source)
 {
-
-    R_Tile* aw = 0;        // first tile
-
-    R_Tile* ad = 0;        // current tile
-
-    int aa = 0;            // current value index
-
-    R_Val* ao;             // current value
-
-    R_Act* ah;             // list head
-
-    R_Act* af;               // list cursor
-
-    unsigned an;           // loop counter
-
-    int* aj;               // link result
-
-    ah = (R_Act*)apTemplate->acts;
-
-    af = ah;
-
-    ao = 0;
-
-    while (af)
-
-    {
-
-        R_Val** Str = &af->data;
-
-        af = af->next;
-
-        ao = *Str;
-
-        if (ao->trait == 6)
-
-        {
-
-            ad = (R_Tile*)ao->m10;
-
-            if (!aw)
-
-                aw = ad;
-
-            ((R_P08*)ad)->Tile_SetChangeFlag(0x10000);
-
-        }
-
-        else if (ao->trait == 7)
-
-        {
-
-            unsigned n;
-
-            if (ad->flags30 & 0x10000)
-
-                ad->flags30 ^= 0x10000;
-
-            EnterCriticalSection(reinterpret_cast<_RTL_CRITICAL_SECTION*>(&DAT_011f3330));
-
-            for (an = 0; an < (n = ad->count); an++)
-
+    Tile* current = nullptr;
+    int trait = 0;
+    for (auto* link = source->items.m_pkHead; link; link = link->m_pkNext) {
+        auto* item = link->m_element;
+        switch (item->kind) {
+        case 6:
+            current = item->tile;
+            // The PC calls the ordinary flag setter (which ignores masks > 0x3ff).
+            current->Tile_SetChangeFlag(0x10000);
+            break;
+        case 7:
+            if (!current)
+                break;
+            current->uiFlags &= ~0x10000u;
             {
-
-                if (ad->parr[an]->trait != 4004)
-
-                    ((R_P04*)ad->parr[an])->Tile_Value_SetFloat(true);
-
-            }
-
-            LeaveCriticalSection(reinterpret_cast<_RTL_CRITICAL_SECTION*>(&DAT_011f3330));
-
-            ad = ad->next28;
-
-        }
-
-        else if (ao->trait == 8)
-
-        {
-
-            BSStringT<char>* t3;
-
-            const char* ax;
-
-            if (ad)
-
-            {
-
-              if (!((ao->fvalue == DAT_01094ba8
-
-                      && (((t3 = &ao->str)->sLen == 0xffff
-
-                           ? strlen(ax = t3->pString)
-
-                           : (unsigned int)t3->sLen) != 0))
-
-                     || ao->m10 == 0xfc4
-
-                     || ao->m10 == 0xfcc))
-
-            {
-
-                ((R_SetF*)ad)->Tile_Set(ao->m10, ao->fvalue, true);
-
-            }
-
-            else
-
-            {
-
-                if (ao->m10 == 0xbba)
-
-                {
-
-                    ad->str20=ao->str;
-
+                AutoTileLock lock;
+                for (unsigned i = 0; i < current->xTraits.iSize; ++i) {
+                    Value* value = current->xTraits.pBuffer[i];
+                    if (value && value->m_iValueId != 4004)
+                        value->Evaluate(true);
                 }
-
-                else if (ao->m10 == 0xfcc && ((R_Vt4*)ad)->v3() == 0x386)
-
-                {
-
-                    ((R_SetS*)ad)->Tile_Set_00a01350(ao->m10, ao->str.String(), true);
-
-                    ((R_P08*)ad)->Tile_SetChangeFlag(0x20);
-
+            }
+            current = current->pParent;
+            break;
+        case 8:
+            if (!current) {
+                _FNV_Warning("MENUS: Trait defined outside of any tile.");
+            } else if ((item->value == -2147483648.0f && item->text.sLen != 0)
+                       || item->integer == 0xfc4 || item->integer == 0xfcc) {
+                if (item->integer == 0xbba) {
+                    current->xName = item->text;
+                } else {
+                    const bool image = item->integer == 0xfcc && current->GetType() == eImage;
+                    current->Set(item->integer, item->text.String(), true);
+                    if (image)
+                        current->Tile_SetChangeFlag(0x20);
                 }
-
-                else
-
-                {
-
-                    ((R_SetS*)ad)->Tile_Set_00a01350(ao->m10, ao->str.String(), true);
-
-                }
-
+            } else {
+                current->Set(item->integer, item->value, true);
             }
-
+            break;
+        case 4:
+            trait = static_cast<int>(item->value);
+            break;
+        case 5:
+            trait = 0;
+            break;
+        case 9:
+            if (!trait || !current)
+                _FNV_Warning("MENUS: Action defined outside of any trait.");
+            else if (auto* target = current->GetOrCreateTraitValue(trait))
+                target->AppendFloatAction(item->integer, item->value);
+            break;
+        case 10:
+            if (!trait || !current) {
+                _FNV_Warning("MENUS: Action link defined outside of any trait.");
+            } else if (auto* other = Tile_GetTileByName(current, item->text.String())) {
+                if (auto* target = current->GetOrCreateTraitValue(trait))
+                    target->Tile_Value_AddRefValueAction(item->integer, static_cast<void*>(other),
+                                                         fnv_FloatToInt(item->value));
             }
-
-            else
-
-            {
-
-                FNV_Warning(str_01094b78);
-
+            break;
+        case 2:
+        case 3:
+            if (!trait || !current) {
+                _FNV_Warning(item->kind == 2 ? "MENUS: Action begun outside of any trait."
+                                             : "MENUS: Action ended outside of any trait.");
+            } else if (auto* target = current->GetOrCreateTraitValue(trait)) {
+                target->AppendFloatAction(item->kind == 2 ? VA_LEFT_PAREN : VA_RIGHT_PAREN,
+                                          static_cast<float>(fnv_FloatToInt(item->value)));
             }
-
+            break;
         }
-
-        else if (ao->trait == 4)
-
-        {
-
-            aa = (int)ao->fvalue;
-
-        }
-
-        else if (ao->trait == 5)
-
-        {
-
-            aa = 0;
-
-        }
-
-        else if (ao->trait == 9)
-
-        {
-
-            if (aa)
-
-                ((R_P03*)((R_ValOwner*)ad)->GetOrCreateTraitValue(aa))->AppendFloatAction(ao->m10, ao->fvalue);
-
-            else
-
-                FNV_Warning(str_01094b4c);
-
-        }
-
-        else if (ao->trait == 0xA)
-
-        {
-
-            if (aa)
-
-            {
-
-                aj = (int*)Tile_GetTileByName(ad, ao->str.String());
-
-                if (aj)
-
-                {
-
-                    ((R_P09*)((R_ValOwner*)ad)->GetOrCreateTraitValue(aa))->Tile_Value_AddRefValueAction(ao->m10, aj, fnv_FloatToInt(ao->fvalue));
-
-                }
-
-            }
-
-            else
-
-                FNV_Warning(str_01094b18);
-
-        }
-
-        else if (ao->trait == 2)
-
-        {
-
-            if (aa)
-
-            {
-
-                ((R_P03*)((R_ValOwner*)ad)->GetOrCreateTraitValue(aa))->AppendFloatAction(2024, (float)fnv_FloatToInt(ao->fvalue));
-
-            }
-
-            else
-
-                FNV_Warning(str_01094aec);
-
-        }
-
-        else if (ao->trait == 3)
-
-        {
-
-            if (aa)
-
-            {
-
-                ((R_P03*)((R_ValOwner*)ad)->GetOrCreateTraitValue(aa))->AppendFloatAction(2025, (float)fnv_FloatToInt(ao->fvalue));
-
-            }
-
-            else
-
-                FNV_Warning(str_01094ac0);
-
-        }
-
     }
-
 }
-}  // namespace fnv_00a033b0
-
 __declspec(dllimport) void __stdcall EnterCriticalSection(void*);
 __declspec(dllimport) void __stdcall LeaveCriticalSection(void*);
 int __cdecl FUN_00ec6da0(const char*,const char*);
-struct RenderAtlasSetting { int unk00; const char* pValue; __forceinline const char* GetValue() { return this ? pValue : 0; } };
-extern RenderAtlasSetting g_011f3368;
 __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 
@@ -4751,13 +3588,16 @@ struct RenderTile {
 extern bool renderVisibilityChanged;
 extern int renderUpdateCount;
 bool RenderResetTextures(); void RenderTextChanged(bool); void RenderQueue(RenderTile*);
-RenderTile* RenderRoot(); float RenderScreenWidth(); float RenderScreenHeight();
-float RenderTargetWidth(); float RenderTargetHeight(); float RenderMenuWidth(); float RenderMenuHeight();
+RenderTile* RenderRoot();
+float RenderMenuWidth(); float RenderMenuHeight();
 float RenderAspect(); bool RenderWideMenu(void*);
 void RenderParseAtlas(const char*,const char*,BSStringT<char>*,RenderRect*);
 void TileImage_AddToTesTextures(const char*,float*,RenderPtr*,float,RenderPtr);
 struct RenderColorManager { bool GetColor(int,RenderColor&); static RenderColorManager* GetSingleton(); };
-extern RenderPoint3 renderZero;
+static RenderPoint3 ZeroRenderPoint()
+{
+    return RenderPoint3(NiPoint3::ZERO.x, NiPoint3::ZERO.y, NiPoint3::ZERO.z);
+}
 extern const double renderDepthScale;
 extern float renderSpeechRed;
 extern const char renderDefaultTexture[];
@@ -4822,7 +3662,7 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
                     if(var6c9 && *var6c9) {
                         if(fallbackX || GetValue(0xff9)) {
                             BSStringT<char> resolved4("");
-                            const char* sheetName_=fallbackX ? g_011f3368.GetValue() : GetString(0xff9);
+                            const char* sheetName_=fallbackX ? g_011f3368.GetString() : GetString(0xff9);
                             RenderParseAtlas(sheetName_,GetString(0xfcc),&resolved4,&sheet_2);
                             TileImage_AddToTesTextures(resolved4.String(),&tileA->textureScale,&textureCheck9,tileA->GetFloat(0xfb8),tileA->cachedTexture);
                         }
@@ -4955,13 +3795,13 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
         if((flags & 1) && Model()) {
             if(GetBool(0xfa8) || parent==RenderRoot()) {
                 float depth_=GetFloat(0xfad);
-                RenderPoint3 position22=renderZero;
+                RenderPoint3 position22=ZeroRenderPoint();
                 position22.x=GetFloat(0xfa1);
                 position22.z=-GetFloat(0xfa2);
                 position22.y=(float)(depth_*renderDepthScale);
                 if(parent==RenderRoot()) {
-                    position22.x-=RenderScreenWidth()/2.0;
-                    position22.z=(float)((position22.z+RenderScreenHeight())-RenderScreenHeight()/2.0);
+                    position22.x-=Interface::GetScreenWidth()/2.0;
+                    position22.z=(float)((position22.z+Interface::GetScreenHeight())-Interface::GetScreenHeight()/2.0);
                 }
                 Model()->translation=position22;
                 if(flags & 0x200) {
@@ -4969,13 +3809,13 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
                     for(unsigned int index1=0; node1 && index1<node1->ChildCount(); ++index1) {
                         RenderObject* childValA=node1->GetChild(index1);
                         RenderObject* childNodeA=childValA ? childValA->AsNode() : 0;
-                        if(childNodeA && !Flag(0x8000)) childNodeA->translation=renderZero;
+                        if(childNodeA && !Flag(0x8000)) childNodeA->translation=ZeroRenderPoint();
                     }
                 }
                 UpdateChildrenPosition();
             } else {
                 float varCA=GetFloat(0xfad);
-                RenderPoint3 position5=renderZero;
+                RenderPoint3 position5=ZeroRenderPoint();
                 Model()->translation=position5;
                 position5.x+=GetFloat(0xfa1);
                 position5.z+=-GetFloat(0xfa2);
@@ -4994,11 +3834,11 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
         }
         if(abClearUpdateFlags && (flags & 0x200)) flags ^= 0x200;
         if(Model() && (flags & 0x80)) {
-            float widthTmp=RenderTargetWidth();
-            float var50=RenderTargetHeight();
+            float widthTmp=Interface::GetRealScreenWidth();
+            float var50=Interface::GetRealScreenHeight();
             if(IsRenderedMenu()) { widthTmp=RenderMenuWidth(); var50=RenderMenuHeight(); }
-            float scaleX3=widthTmp/RenderScreenWidth();
-            float varF6=var50/RenderScreenHeight();
+            float scaleX3=widthTmp/Interface::GetScreenWidth();
+            float varF6=var50/Interface::GetScreenHeight();
             if(RenderWideMenu(GetMenu())) scaleX3*=RenderAspect();
             float leftNode7=PositionX();
             float topic2=PositionY();
@@ -5016,11 +3856,11 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
                 clipParent=clipParent->parent;
             }
             if(clipParent) {
-                float widthTmp=RenderTargetWidth();
-                float var114=RenderTargetHeight();
+                float widthTmp=Interface::GetRealScreenWidth();
+                float var114=Interface::GetRealScreenHeight();
                 if(IsRenderedMenu()) { widthTmp=RenderMenuWidth(); var114=RenderMenuHeight(); }
-                float varF2=widthTmp/RenderScreenWidth();
-                float var70=var114/RenderScreenHeight();
+                float varF2=widthTmp/Interface::GetScreenWidth();
+                float var70=var114/Interface::GetScreenHeight();
                 if(RenderWideMenu(GetMenu())) varF2*=RenderAspect();
                 float leftNodeA=clipParent->PositionX();
                 float topicCount8=clipParent->PositionY();

@@ -3,6 +3,7 @@
 // with declarations corrected to what the original code does (unit: __declspec(nothrow) void FUN_00a839d0(unsigned int,SkinItems -> __declspec(nothrow) void FUN_00a839d0(SkinItems*) throw();). Move the function to its real unit once
 // that unit declares it this way.
 
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiAccumulator.h"
 #include "../../../../include/NiSkinPartitionGlobals.h"
 #include "../../../../include/NiRenderer.h"
@@ -18,11 +19,6 @@ struct Holder
     bool ContainsSortedSubset(const Holder* pkOther);
 };
 extern int DAT_0109e47c;
-struct P03MM
-{
-    void __thiscall _DeallocateAlias(void* apMem);
-};
-extern P03MM g_memoryManager;
 struct S : NiRefObject
 {
     int f4;
@@ -673,7 +669,7 @@ struct MergeSet : Holder
 
     static void operator delete(void* p)
     {
-        g_memoryManager._DeallocateAlias(p);
+        g_memoryManager.Deallocate(p);
     }
 };
 

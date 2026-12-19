@@ -360,27 +360,29 @@ FUN_008465b0_stub::FUN_008465b0_stub(const char* pcName, int p)
     strcpy_s(name, len + 1, pcName);
 }
 
-struct FUN_00846330_shell
+// PC 0x00424940 is a folded byte getter. On the save manager it reads
+// bSimulatedMode, not a UI setting. Keep the name for existing callers.
+bool BGSSaveLoadManager::InterfaceManager_GetMenuMode()
 {
-    unsigned int BGSSaveLoadFile_Write(const void* apBuffer, unsigned int aiBytes);
-};
+    return bSimulatedMode;
+}
+
 // @fnv 0x00846330
 // src: XBOX_RETAIL_PDB 0x00846330
 // pdb: BGSSaveLoadFile::Write | BGSSaveLoadFile.obj | retail, object-file run extension, high
 // pdb params: apBuffer, aiBytes
 // pdb locals: ifileSizePositionDiff
-unsigned int FUN_00846330_shell::BGSSaveLoadFile_Write(const void* apBuffer, unsigned int aiBytes)
+unsigned int SaveLoadFile::Write(const void* apBuffer, unsigned int aiBytes)
 {
-    if (DAT_011de134->InterfaceManager_GetMenuMode())
+    if (DAT_011de134->bSimulatedMode)
     {
-        unsigned int ifileSizePositionDiff =
-            *(unsigned int*)((char*)this + 0x108) - *(unsigned int*)((char*)this + 0x10c);
-        if (aiBytes > ifileSizePositionDiff)
-            *(unsigned int*)((char*)this + 0x108) += aiBytes - ifileSizePositionDiff;
-        *(unsigned int*)((char*)this + 0x10c) += aiBytes;
+        const unsigned int remaining = m_uiBufferSize - m_uiFilePosition;
+        if (aiBytes > remaining)
+            m_uiBufferSize += aiBytes - remaining;
+        m_uiFilePosition += aiBytes;
         return aiBytes;
     }
-    return (*reinterpret_cast<BSFile**>((char*)this + 0x104))->NiBinaryStream_Write((const char*)apBuffer, aiBytes);
+    return pFile->NiBinaryStream_Write(static_cast<const char*>(apBuffer), aiBytes);
 }
 
 struct FUN_00846710_cls : public BGSSaveLoadFileEntry

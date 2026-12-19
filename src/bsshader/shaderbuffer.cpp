@@ -1,8 +1,9 @@
-#include "../../include/NiTStringPointerMap.h"
-// bsshader/shaderbuffer.cpp: ShaderBufferCollection, SpawnedObject (5 functions)
-
-#include "shaderbuffer_tables.h"
+#include <cstddef>
+#include <cstring>
+#include "bsbatchrenderer_render_state.h"
+#include "fnv_dx9_render_state_bridge.h"
 #include "MemoryManager.h"
+#include "../../include/NiDX9Renderer.h"
 #include "../../include/NiTStringPointerMap.h"
 
 class ShaderBufferRecord;
@@ -48,34 +49,79 @@ ShaderBufferCollection::~ShaderBufferCollection()
     }
 }
 
-// Clears two global tables and assigns sequential index values to a series of global slots.
+extern NiRenderer* DAT_011f9508;
+int DAT_011ff9d8[21] = {};
+int DAT_011ffa30[255] = {};
+
+static_assert(sizeof(DAT_011ff9d8) == 0x54, "PC render state lock counts");
+static_assert(sizeof(DAT_011ffa30) == 0x3fc, "PC render state lock indices");
+#if !defined(_WIN64)
+static_assert(offsetof(NiDX9Renderer, pRenderState) == 0x8b8, "PC renderer state");
+#endif
+
 // @fnv 0x00b97c10
-// pdb: ImageSpaceManager::RenderEffect | ImageSpaceManager.obj | debug, object-file run extension, low
-// pdb params: aiEffect, apRenderer, apDestinationBuffer, apParam, abEndFrame
-// pdb locals: tempMemContext, dest, peffect
 void InitializeShaderBufferTables()
 {
-    fnv_zlib_memset(DAT_011ffa30, -1, 0x3fc);
-    fnv_zlib_memset(DAT_011ff9d8, 0, 0x54);
-    DAT_011ffa4c = 0;
-    DAT_011ffa68 = 1;
-    DAT_011ffa8c = 2;
-    DAT_011ffd3c = 3;
-    DAT_011ffa6c = 4;
-    DAT_011ffa90 = DAT_011ffa94 = 5;
-    DAT_011ffa9c = 6;
-    DAT_011ffa80 = DAT_011ffa7c = 7;
-    DAT_011ffcdc = 8;
-    DAT_011ffb00 = 9;
-    DAT_011ffb0c = DAT_011ffb08 = DAT_011ffb04 = 10;
-    DAT_011ffb18 = DAT_011ffb14 = DAT_011ffb10 = 11;
-    DAT_011ffb1c = 12;
-    DAT_011ffce8 = 13;
-    DAT_011ffc90 = 15;
-    DAT_011ffcd0 = 16;
-    DAT_011ffd30 = DAT_011ffd2c = DAT_011ffd28 = 17;
-    DAT_011ffa50 = 18;
-    DAT_011ffa88 = 19;
+    std::memset(DAT_011ffa30, -1, sizeof(DAT_011ffa30));
+    std::memset(DAT_011ff9d8, 0, sizeof(DAT_011ff9d8));
+    // The PC initializes these by address within the D3D render-state table.
+    auto& slot = DAT_011ffa30;
+    slot[7] = 0;
+    slot[14] = 1;
+    slot[23] = 2;
+    slot[195] = 3;
+    slot[15] = 4;
+    slot[24] = slot[25] = 5;
+    slot[27] = 6;
+    slot[20] = slot[19] = 7;
+    slot[171] = 8;
+    slot[52] = 9;
+    slot[55] = slot[54] = slot[53] = 10;
+    slot[58] = slot[57] = slot[56] = 11;
+    slot[59] = 12;
+    slot[174] = 13;
+    slot[152] = 15;
+    slot[168] = 16;
+    slot[192] = slot[191] = slot[190] = 17;
+    slot[8] = 18;
+    slot[22] = 19;
+}
+
+// @fnv 0x00b97d90
+void __cdecl BSRenderState_SetRenderState(unsigned int state, unsigned int value, unsigned int lock)
+{
+    // The sole generic PC caller (0x00be0ec9) always passes lock=0.
+    // Unmapped states are unlocked, not an access to the word before the counts.
+    const int slot = state < 255 ? DAT_011ffa30[state] : -1;
+    int* count = slot >= 0 && slot < 21 ? &DAT_011ff9d8[slot] : nullptr;
+    if (!count || *count == 0)
+    {
+        auto* device = static_cast<NiDX9Renderer*>(DAT_011f9508)->pRenderState;
+        FnvStartup::SetRenderState(device, state, value);
+    }
+    if (count)
+        *count += lock;
+}
+
+// @fnv 0x00b97de0
+void __cdecl BSRenderState_SetZEnable(bool enabled, int lock)
+{
+    BSRenderState_SetRenderState(7, enabled, lock);
+}
+
+// @fnv 0x00b97e30
+void __cdecl BSRenderState_SetZWriteEnable(unsigned char enabled, unsigned int lock)
+{
+    BSRenderState_SetRenderState(14, enabled, lock);
+}
+
+// @fnv 0x00b98320
+void __cdecl BSRenderState_SetDepthBias(float bias, int lock)
+{
+    unsigned int bits;
+    static_assert(sizeof(bits) == sizeof(bias), "D3D depth bias payload");
+    std::memcpy(&bits, &bias, sizeof(bits));
+    BSRenderState_SetRenderState(195, bits, lock);
 }
 
 struct FUN_00aa4060_Manager

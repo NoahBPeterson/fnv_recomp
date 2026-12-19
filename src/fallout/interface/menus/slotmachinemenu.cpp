@@ -356,7 +356,7 @@ void SlotMachineMenu::Prepare3DElements()
     objC7.FUN_004a0c90(1.5707963705062866f);
     ((GObjW7*)(void*)&g_011da9fc)->Modelloader_GetReferencedThis()->SetRotate_0043fa80((const void*)&xObjB.FUN_0043f8d0(&objC7));
     ((GObjW7*)(void*)&g_011da9fc)->Modelloader_GetReferencedThis()->NiAVObject_SetTranslate_004bc1f0(DAT_0105478c, DAT_0107678c, 0.0f);
-    NiUpdateData upd1(0.0f, false, 0);
+    NiUpdateData upd1(0.0f, false, false);
     ((GObjW7*)(void*)&g_011da9fc)->Modelloader_GetReferencedThis()->NiAVObject_Update(upd1);
     CtrlObj* xPCtrl = m_104->NiObjectNET_GetController(&DAT_011f36ac);
     if (xPCtrl != 0)
@@ -395,7 +395,7 @@ void SlotMachineMenu::Prepare3DElements()
             NiTimeController_StartAnimations(m_108[jX]);
         }
     }
-    NiUpdateData _upd2(0.0f, false, 0);
+    NiUpdateData _upd2(0.0f, false, false);
     ((GObjW7*)(void*)&g_011da9fc)->Modelloader_GetReferencedThis()->NiAVObject_Update(_upd2);
     ((GO&)g_011da9d0) = BlackJackMenu_SetupCamera();
     FUN_00450b80(1)->Vf55(((GObjW7*)(void*)&g_011da9fc)->Modelloader_GetReferencedThis(), 1);
@@ -1237,10 +1237,10 @@ void SlotMachineMenu::Update()
             {
                 ((MenuTile*)m_c4)->SetInt(0xfa3, 0);
             }
-            NiUpdateData c0(fnv_007c2c70::DAT_011daa30, 1, 0);
-            NiUpdateData C5(fnv_007c2c70::DAT_011daa30, 1, 0);
-            NiUpdateData c2(fnv_007c2c70::DAT_011daa30, 1, 0);
-            NiUpdateData C(fnv_007c2c70::DAT_011daa30, 1, 0);
+            NiUpdateData c0(fnv_007c2c70::DAT_011daa30, true, false);
+            NiUpdateData C5(fnv_007c2c70::DAT_011daa30, true, false);
+            NiUpdateData c2(fnv_007c2c70::DAT_011daa30, true, false);
+            NiUpdateData C(fnv_007c2c70::DAT_011daa30, true, false);
             ((ColorOwner*)fnv_007c2c70::DAT_011da9fc.Get())->GetList()->Set(0, &c0);
             if (fnv_007c2c70::DAT_011daa30 == 0.0 && ((MenuTile*)m_a4)->GetFloat(fnv_007c2c70::DAT_011da998) > 0.0)
             {
@@ -1273,7 +1273,7 @@ void SlotMachineMenu::Update()
             {
                 ((Anim*)m_134)->Deactivate(((AnimSeq*)m_138), 0.0f);
             }
-            NiUpdateData C2(fnv_007c2c70::DAT_011daa30, 1, 0);
+            NiUpdateData C2(fnv_007c2c70::DAT_011daa30, true, false);
             ((ColorOwner*)fnv_007c2c70::DAT_011da9fc.Get())->GetList()->Set(0, &C2);
             if (fnv_007c2c70::DAT_011daa30 == 0.0)
             {
@@ -1345,7 +1345,7 @@ void SlotMachineMenu::Update()
         }
         if (fnv_007c2c70::DAT_011daa30 <= ((AnimSeq*)m_140)->GetTime())
         {
-            NiUpdateData c(fnv_007c2c70::DAT_011daa30, 1, 0);
+            NiUpdateData c(fnv_007c2c70::DAT_011daa30, true, false);
             ((ColorOwner*)fnv_007c2c70::DAT_011da9fc.Get())->GetList()->Set(0, &c);
         }
         else
@@ -1366,7 +1366,7 @@ void SlotMachineMenu::Update()
         }
         if (fnv_007c2c70::DAT_011daa30 <= ((AnimSeq*)m_144)->GetTime())
         {
-            NiUpdateData c(fnv_007c2c70::DAT_011daa30, 1, 0);
+            NiUpdateData c(fnv_007c2c70::DAT_011daa30, true, false);
             ((ColorOwner*)fnv_007c2c70::DAT_011da9fc.Get())->GetList()->Set(0, &c);
         }
         else

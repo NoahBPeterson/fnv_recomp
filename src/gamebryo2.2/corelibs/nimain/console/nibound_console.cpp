@@ -1,14 +1,10 @@
+#include "../../../../../include/MemoryManagerGlobals.h"
 #include "../../../../../include/BSPackedAdditionalGeometryData.h"
 #include "../../../../../include/NiAdditionalGeometryData.h"
 #include "../../../../../include/NiRenderer.h"
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern void* DAT_0109ded8;
 
 struct NiAGDDataBlock

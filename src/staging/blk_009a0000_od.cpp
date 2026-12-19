@@ -6743,7 +6743,7 @@ void Obj082::ProcessHits()
                             else
                                 zero = amount->GetNode();
                             bhkWorld_SetMotion(zero, 1, 1, 0, 1);
-                            NiUpdateData node(0.0f, 0, 0);
+                            NiUpdateData node(0.0f, false, false);
                             zero->NiAVObject_Update(&node);
                         }
                     }

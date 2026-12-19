@@ -23,25 +23,6 @@ void* NiStencilProperty::DestroyAndFree(unsigned int flags)
     return this;
 }
 
-struct Flag512Receiver
-{
-    void NiAlphaProperty_SetBit(bool, unsigned int);
-};
-
-struct FUN_0049ed90_shell : Flag512Receiver
-{
-    void NiAlphaProperty_SetAlphaBlending(bool bAlpha);
-};
-
-// @fnv 0x0049ed90
-// src: XBOX_PDB 0x0049ed90
-// pdb: NiAlphaProperty::SetAlphaBlending | MultiBoundMarkerData.obj | debug, upstream name already matches, high
-// pdb params: bAlpha
-void __thiscall FUN_0049ed90_shell::NiAlphaProperty_SetAlphaBlending(bool bAlpha)
-{
-    this->NiAlphaProperty_SetBit(bAlpha, 1);
-}
-
 // Forwards the given texture slot to FUN_00439360 with flags 0xf000 and value 0xc.
 // @fnv 0x0049edb0
 // src: COMMUNITY 0x0049edb0

@@ -2652,11 +2652,6 @@ void __cdecl NiFree4A60(void* pvMem);
 
 
 extern MemoryManager g_kMemoryManager;
-inline void __cdecl operator delete[](void* pvMem)
-{
-    g_kMemoryManager.Deallocate(pvMem);
-}
-
 
 
 class MapBase4A60
@@ -19310,14 +19305,6 @@ void FnvBlockVector::InsertFilledElements_00abd2e0(FnvBlockIterator _Where, unsi
 }
 }  // namespace fnv_00abd2e0
 
-__forceinline void* operator new(unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
-__forceinline void* operator new[](unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
 void operator delete(void*);
 void operator delete[](void*);
 extern "C" __declspec(dllimport) void* __stdcall CreateSemaphoreA(void*, long, long, const char*);

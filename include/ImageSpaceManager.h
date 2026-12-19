@@ -338,7 +338,8 @@ public:
     void RaiseHighestBlurRadius(float);
     void RaiseBlurRadius(float);
     void AddDoubleVision(float);
-    void RenderWithTextures(ISM_EFFECT_TYPE()*, void*, void*, void*, int, int);
+    void RenderWithTextures(ISM_EFFECT_TYPE()*, GraphicsRenderer*, BSRenderedTexture*,
+                            BSRenderedTexture*, ISM_EFFECT_TYPE(Param)*, bool);
     static ImageSpaceManager* BSShaderManager_GetImageSpaceManager();
     ISM_EFFECT_TYPE()* GetEffect_004ebbc0(int);
     bool ImageSpaceManager_SetMotionBlur(float);

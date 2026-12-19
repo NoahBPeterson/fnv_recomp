@@ -336,37 +336,7 @@ void NiTMapBase<DFALL<NiTMapItem<unsigned int, CombatThreatRecord_nitmapbase*> >
     }
 }
 
-// Inserts or updates the unsigned integer value for a key.
-// @fnv 0x00844700
-// pdb: NiTMapBase<DFALL<NiTMapItem<unsigned int,CombatThreat *> >,unsigned int,CombatThreat *>::SetAt | CombatThreatMap.obj | retail, call graph, medium
-// pdb params: key, val
-// pdb locals: pkItem, uiIndex, uiDepth
-template <>
-void NiTMapBase<DFALL<NiTMapItem<unsigned int, unsigned int> >, unsigned int, unsigned int>::SetAt(unsigned int key, unsigned int value)
-{
-    unsigned int counter = this->KeyToHashIndex(key);
-    NiTMapItem<unsigned int, unsigned int>* node = this->m_ppkHashTable[counter];
-    int index = 0;
-
-    while (node != 0)
-    {
-        ++index;
-
-        if (this->IsKeysEqual(key, node->m_key))
-        {
-            node->m_val = value;
-            return;
-        }
-
-        node = node->m_pkNext;
-    }
-
-    node = this->NewItem();
-    this->SetValue(node, key, value);
-    node->m_pkNext = this->m_ppkHashTable[counter];
-    this->m_ppkHashTable[counter] = node;
-    ++this->m_kItemCount.m_uiCount;
-}
+#include "../../include/NiUIntMap.inl"
 
 // Looks up the bucket for key, updates the matching node's value, or allocates a new node, links it into the bucket and increments the count.
 // @fnv 0x00a0c6c0

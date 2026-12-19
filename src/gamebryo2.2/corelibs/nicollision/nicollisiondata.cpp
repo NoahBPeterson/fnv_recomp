@@ -1163,10 +1163,6 @@ struct Allocator
 {
     void* __thiscall Game_DoHeapAlloc(unsigned int bytes);
 };
-void* __cdecl operator new[](unsigned int n)
-{
-    return reinterpret_cast<Allocator&>(DAT_011f6238).Game_DoHeapAlloc(n);
-}
 struct GeometryData
 {
     void* m_00;

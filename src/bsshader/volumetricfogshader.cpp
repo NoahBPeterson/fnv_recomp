@@ -1,11 +1,12 @@
 // bsshader/volumetricfogshader.cpp: VolumetricFogShader (2 functions)
 
+#include "../../include/BSShaderFactories.h"
 #include "volumetricfogshader_decls.h"
 
 // @fnv 0x00bc59b0
 // pdb: VolumetricFogShader::CreateShader | VolumetricFogShader.obj | retail, upstream name already matches, high
 // pdb locals: spShaderDecl, pshader
-BSShader* VolumetricFogShader::CreateShader()
+NiShader* BSShaderFactories::CreateVolumetricFog()
 {
     NiD3DVertexDeclaration* declaration = NiD3DVertexDeclaration::Create(DAT_011f9508, 2, 1);
     unsigned int zero = 0;
@@ -21,7 +22,7 @@ BSShader* VolumetricFogShader::CreateShader()
     shaderVTable->vfn_148();
     shaderVTable->vfn_11c();
     shaderVTable->vfn_c0(declaration);
-    return reinterpret_cast<BSShader*>(shader);
+    return reinterpret_cast<NiShader*>(shader);
 }
 
 // @fnv 0x00bc5a80

@@ -31,6 +31,8 @@ typedef NiTPrimitiveArray<const char*> NiViewerStringsArray;
 class NiObject : public NiRefObject
 {
   public:
+    static const NiRTTI ms_RTTI;
+
     NiObject();
     virtual ~NiObject();
 

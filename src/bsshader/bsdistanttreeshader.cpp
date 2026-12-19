@@ -1,5 +1,6 @@
 // bsshader/bsdistanttreeshader.cpp: ZTree, This, BSDistantTreeShaderPasses, GeomShader (14 functions)
 
+#include "../../include/BSShaderFactories.h"
 #include <new>
 
 #define FNV64_NIPOINTER_INLINE_BODIES
@@ -16,6 +17,7 @@
 #include "../../include/NiColorA.h"
 #include "../../include/NiD3DVertexShader.h"
 #include "../../include/NiD3DPixelShader.h"
+#include "../../include/NiDefaultBound.h"
 
 // Use the shared reference object throughout this translation unit.
 #define FNV_NIREFOBJECT_H
@@ -41,9 +43,6 @@ inline void NiD3DPass::DecRefCount()
     if (--m_uiRefCount == 0)
         FUN_00e80190();
 }
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha)
-    : r(red), g(green), b(blue), a(alpha) {}
-
 extern int BSDistantTreeShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007bc (old: g_012007bc)
 
 // @fnv 0x00bb6490
@@ -654,11 +653,16 @@ struct FUN_00bb6c30
     void BSDistantTreeShader_LoadShaders();
     void BSDistantTreeShader_LoadStagesAndPasses();
 };
+}  // namespace fnv_00bb6e30
+
 // @fnv 0x00bb6e30
 // pdb: BSDistantTreeShader::CreateShader | BSDistantTreeShader.obj | retail, call graph, high
 // pdb locals: pdecl, eInput, pshader
-FUN_00bb6c30* CreateTreeShader()
+NiShader* BSShaderFactories::CreateDistantTree()
 {
+    using fnv_00bb6e30::TreeVertexDecl;
+    using fnv_00bb6e30::NiDX9ShaderDeclaration_Create;
+    using fnv_00bb6e30::FUN_00bb6c30;
     TreeVertexDecl* declaration = NiDX9ShaderDeclaration_Create(DAT_011f9508, 4, true);
     declaration->SetElement(0, 0, 0, 2, 0);
     declaration->SetElement(1, 1, 5, 1, 0);
@@ -671,9 +675,8 @@ FUN_00bb6c30* CreateTreeShader()
     shader->BSDistantTreeShader_LoadStagesAndPasses();
     shader->Complete();
     shader->SetDecl(declaration);
-    return shader;
+    return reinterpret_cast<NiShader*>(shader);
 }
-}  // namespace fnv_00bb6e30
 
 struct ZVec
 {
@@ -1352,7 +1355,7 @@ struct GeomObj
     int unk14;
     int unk18;
     int unk1C;
-    char* unk20;
+    const NiBound* worldBound;
     int unk24;
     int unk28;
     int unk2C;
@@ -1425,7 +1428,8 @@ struct GeomRenderer
     virtual void V1B();
     virtual void V1C();
     virtual void V1D();
-    virtual void Render(int a, GeomObj* geom, int b, int c, int d, int e, int f, int* g, char* name, int h, int i);
+    virtual void Render(int a, GeomObj* geom, int b, int c, int d, int e, int f, int* transform,
+                        const NiBound& worldBound, int h, int i);
 };
 struct GeomPass
 {
@@ -1459,7 +1463,6 @@ struct GeomSettings
     int unk5C;
 };
 extern GeomObj** DAT_011f91e0;
-extern char DAT_011f4288[];
 struct GeomShader
 {
     virtual void V00();
@@ -1565,26 +1568,24 @@ struct GeomShader
 void GeomShader::RenderGeometry(int arg)
 {
     GeomObj* geom = *DAT_011f91e0;
-    int* bound = &geom->unk68;
-    char* name = geom->unk20;
-    if (!name)
-        name = DAT_011f4288;
+    int* transform = &geom->unk68;
+    const NiBound& bound = geom->worldBound ? *geom->worldBound : ::DAT_011f4288;
     int b8 = geom->unkB8->unk34;
     int bc = geom->unkBC;
     SetupGeometry(arg);
-    unk18->NiDX9Renderer_SetModelTransform(bound, 0);
+    unk18->NiDX9Renderer_SetModelTransform(transform, 0);
     GeomRenderer* r = unk30;
     if (r)
     {
         int iSetting = ((GeomSettings*)DAT_0126f74c)->unk44;
         if (iSetting)
-            r->Render(iSetting, geom, bc, 0, b8, arg, 0, bound, name, 0, 1);
+            r->Render(iSetting, geom, bc, 0, b8, arg, 0, transform, bound, 0, 1);
     }
     r = unk34;
     if (r)
     {
         int iSetting = ((GeomSettings*)DAT_0126f74c)->unk5C;
         if (iSetting)
-            r->Render(iSetting, geom, bc, 0, b8, arg, 0, bound, name, 0, 1);
+            r->Render(iSetting, geom, bc, 0, b8, arg, 0, transform, bound, 0, 1);
     }
 }

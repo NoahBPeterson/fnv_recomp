@@ -1,4 +1,6 @@
-
+#include "../../include/BSShaderPPLightingProperty.h"
+#include "../../include/NiRTTI.h"
+#include "../../include/NiViewerStrings.h"
 // src/bsshader/speedtreebillboardshaderproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/speedtreebillboardshaderproperty.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
@@ -64,13 +66,20 @@ FUN_00ba8630::FUN_00ba8630() : unk58(1)
     unk1C = 0xb;
 }
 
-extern int SpeedTreeBillboardShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0120043c (old: DAT_0120043c/g_0120043c)
+class SpeedTreeBillboardShaderProperty : public BSShaderPPLightingProperty
+{
+  public:
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+};
+
+const NiRTTI SpeedTreeBillboardShaderProperty::ms_RTTI("SpeedTreeBillboardShaderProperty", &BSShaderPPLightingProperty::ms_RTTI);
 
 // @fnv 0x00ba8680
-// src: COMMUNITY 0x00ba8680
-int* __cdecl SpeedTreeBillboardShaderProperty_GetRTTI()
+const NiRTTI* SpeedTreeBillboardShaderProperty::GetRTTI() const
 {
-    return &SpeedTreeBillboardShaderProperty_ms_RTTI;
+    return &ms_RTTI;
 }
 
 void __stdcall BSShaderPPLightingProperty_IsEqual(void* pkObject);
@@ -266,37 +275,11 @@ int* SpawnerHost::SpeedTreeBillboardShaderProperty_CreateClone(int kCloning)
     return (int*)p;
 }
 
-extern int SpeedTreeBillboardShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0120043c (old: DAT_0120043c/g_0120043c)
-void __stdcall BSShaderPPLightingProperty_GetViewerStrings(void* p);
-void* __cdecl NiViewerStrings_NiGetViewerString_Title(int v);
-
-struct ObjHdr
-{
-    int unk0;
-    int unk4;
-    unsigned short unk8;
-    unsigned short unkA;
-    unsigned short unkC;
-    unsigned short unkE;
-    void FUN_0096ad30(int v);
-    void FUN_0096ae90(unsigned int count, void** out);
-};
-
 // @fnv 0x00ba8780
-// src: COMMUNITY 0x00ba8780
-// pdb: SpeedTreeBillboardShaderProperty::GetViewerStrings | SpeedTreeBillboardShaderProperty.obj | retail, upstream name already matches, high
-// pdb params: apStrings
-void __stdcall SpeedTreeBillboardShaderProperty_GetViewerStrings(ObjHdr* apStrings)
+void SpeedTreeBillboardShaderProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ObjHdr* pObj = apStrings;
-    BSShaderPPLightingProperty_GetViewerStrings(pObj);
-    void* pValue = NiViewerStrings_NiGetViewerString_Title(SpeedTreeBillboardShaderProperty_ms_RTTI);
-    unsigned int count = pObj->unkA;
-    if (count >= pObj->unk8)
-    {
-        pObj->FUN_0096ad30((int)(pObj->unkE + count));
-    }
-    pObj->FUN_0096ae90(count, &pValue);
+    BSShaderPPLightingProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 struct S_00b68ed0_Stream;

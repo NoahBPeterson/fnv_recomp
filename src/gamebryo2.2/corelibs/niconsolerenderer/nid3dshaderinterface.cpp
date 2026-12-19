@@ -1,6 +1,9 @@
 // gamebryo2.2/corelibs/niconsolerenderer/nid3dshaderinterface.cpp: NiD3DShaderInterface (11 functions)
 
 #include "nid3dshaderinterface_decls.h"
+#include "../../../../include/NiDX9Renderer.h"
+
+FnvStartup::DX9RenderState* BSStageState::groupRenderer = nullptr;
 
 // @fnv 0x00e81a90
 // pdb: NiD3DShaderInterface::Initialize | NiD3DShaderInterface.obj | retail, upstream name already matches, high
@@ -59,8 +62,9 @@ unsigned int NiD3DShaderInterface::InitializeShaderSystem(GraphicsRenderer* pkD3
 {
     Direct3DDeviceInterface* device = pkD3DRenderer->m_pD3DDevice;
     NiD3DPass_SetD3DRenderer(pkD3DRenderer);
-    NiD3DTextureStage_SetD3DRenderer(pkD3DRenderer);
-    DAT_0126f99c = device;
+    auto* renderer = reinterpret_cast<NiDX9Renderer*>(pkD3DRenderer);
+    NiD3DTextureStage_SetD3DRenderer(renderer);
+    BSStageState::groupRenderer = renderer->pRenderState;
     NiD3DShaderProgramFactory_SetD3DRenderer(pkD3DRenderer);
     NiD3DShaderProgramCreator_SetD3DRenderer(pkD3DRenderer);
     NiD3DPass::SetActiveRenderer(pkD3DRenderer);
@@ -131,8 +135,8 @@ int NiD3DShaderInterface_ShutdownShaderSystem()
         pShaderFactory->vfn_70(0);
     }
     NiD3DPass_SetD3DRenderer(0);
-    NiD3DTextureStage_SetD3DRenderer(0);
-    DAT_0126f99c = 0;
+    NiD3DTextureStage_SetD3DRenderer(nullptr);
+    BSStageState::groupRenderer = nullptr;
     DestroyProgram();
     NiD3DShaderProgramFactory_SetD3DRenderer(0);
     NiD3DShaderProgramCreator_SetD3DRenderer(0);

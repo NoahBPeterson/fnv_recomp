@@ -10,7 +10,7 @@ struct FUN_00c5b5a0_cls
 {
     int __thiscall BSPortalGraph_GetAlwaysRenderAt(int i);
 };
-extern "C" char DAT_01203144, DAT_01203150, DAT_011f9426, DAT_011f9434, DAT_01016264, DAT_01023128, DAT_01070c80,
+extern "C" char DAT_011f9426, DAT_011f9434, DAT_01016264, DAT_01023128, DAT_01070c80,
     DAT_01070c70;
 struct Rect2180
 {

@@ -6456,7 +6456,7 @@ void Controller::ArrowProjectile_Update(float afDelta)
     }
     if (actor)
     {
-        NiUpdateData updateInfo(afDelta, 1, 0);
+        NiUpdateData updateInfo(afDelta, true, false);
         actor->NiAVObject_Update(&updateInfo);
     }
 }

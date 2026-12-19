@@ -1,4 +1,5 @@
 #include "../../include/ImageSpaceTexture.h"
+#include "../../include/NiMemObject.h"
 #include "../../include/NiTArray.h"
 // staging/blk_00ba0000_o2.cpp: GeomList_S, Owner, BSFogProperty, FnvOdbObject and more (245 functions)
 
@@ -12,6 +13,14 @@
 
 #include "../../include/BSString.h"
 #include "../../include/NiPointer.h"
+#include "../bsshader/lighting30shader_packet.h"
+#include "../bsshader/lighting30shader.h"
+#include "../bsshader/lighting30shader_property.h"
+#include "../../include/NiPropertyState.h"
+#include "../bsshader/lighting30shader_arrays.h"
+#include "../../include/NiD3DShader.h"
+#include "../../include/NiD3DVertexShader.h"
+#include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiTransform.h"
 #include "../../include/ShadowSceneLight.h"
 #include "../../include/MemoryManager.h"
@@ -36,6 +45,7 @@ public:
 #include "../../include/NiBound.h"
 #include "../../include/NiColor.h"
 #include "../../include/NiD3DPass.h"
+#include "../../include/BSShaderStage.h"
 #include "../../include/NiGeometry.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiObject.h"
@@ -198,13 +208,11 @@ inline void NiRefObject::DecRefCount()
 inline void NiAVObject::IncRefCount() { NiRefObject::IncRefCount(); }
 inline void NiAVObject::DecRefCount() { NiRefObject::DecRefCount(); }
 inline NiPoint3::NiPoint3(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
-inline NiColorA::NiColorA(float ar, float ag, float ab, float aa) : r(ar), g(ag), b(ab), a(aa) {}
 inline NiColor::NiColor() : r(0), g(0), b(0) {}
 inline LocalVec3::LocalVec3() {}
 inline LocalVec3::LocalVec3(float fA, float fB, float fC) : x(fA), y(fB), z(fC) {}
 inline Vec4::Vec4(float fA, float fB, float fC, float fD) : x(fA), y(fB), z(fC), w(fD) {}
 inline Vec4::Vec4(const Vec4& kSrc) : x(kSrc.x), y(kSrc.y), z(kSrc.z), w(kSrc.w) {}
-inline NiBound::NiBound() {}
 inline const NiBound& NiBound::operator=(const NiBound& other)
 {
     unsigned int* __restrict dest = reinterpret_cast<unsigned int*>(this);
@@ -740,31 +748,20 @@ void* __thiscall FUN_00bb8990_Class::FUN_00bb8990(int aiFlags)
 }
 }  // namespace fnv_00bb8990
 
-struct FUN_00bb9540_Class
-{
-    void* m_ppVirtualMethodTable;
-    void __thiscall CallVirtualSlots83And84();
-};
 // @fnv 0x00bb9540
-void __thiscall FUN_00bb9540_Class::CallVirtualSlots83And84()
+void Lighting30Shader::InitializeShaderData()
 {
-    typedef void(__thiscall * Fn)(FUN_00bb9540_Class*);
-    ((Fn*)m_ppVirtualMethodTable)[83](this);
-    ((Fn*)m_ppVirtualMethodTable)[84](this);
+    InitializeVertexShader();
+    InitializePixelShader();
 }
 
-struct BeamStage
-{
-    void __thiscall ApplyPairToState(unsigned int);
-};
 // @fnv 0x00bb9640
 // src: COMMUNITY 0x00bb9640
 // pdb: Lighting30Shader::SetTextureMode | Lighting30Shader.obj | retail, upstream name already matches, high
 // pdb params: apStage, apProp
-void __stdcall Lighting30Shader_SetTextureMode(unsigned int apStage, unsigned int apProp)
+void Lighting30Shader::SetTextureMode(BeamStage* stage, Lighting30ShaderProperty* property)
 {
-    unsigned int r = ((unsigned int(__thiscall*)(void*))(*(void***)apProp)[0xe0 / 4])((void*)apProp);
-    ((BeamStage*)apStage)->ApplyPairToState(r);
+    stage->ApplyPairToState(property->GetClampNI());
 }
 
 struct FUN_00baa3c0_Class
@@ -782,7 +779,7 @@ void __thiscall FUN_00baa3c0_Class::TallGrassShader_ClearPassStages()
         ((void(__thiscall*)(FUN_00baa3c0_Class*, void*))(*(void***)this)[74])(this, *(void**)(this + 0x6c + i * 4));
 }
 
-extern int DAT_0126f74c;
+extern NiD3DPass* DAT_0126f74c;
 struct FUN_00bb1b20_Class
 {
     void __thiscall SpeedTreeLeafShader_InitPass(int auiCurrentPass);
@@ -795,9 +792,9 @@ struct FUN_00bb1b20_Class
 void __thiscall FUN_00bb1b20_Class::SpeedTreeLeafShader_InitPass(int auiCurrentPass)
 {
     if (auiCurrentPass == 0x3e)
-        DAT_0126f74c = *(int*)((char*)this + 0x384);
+        DAT_0126f74c = *reinterpret_cast<NiD3DPass**>(reinterpret_cast<char*>(this) + 0x384);
     else if (auiCurrentPass == 0x3f)
-        DAT_0126f74c = *(int*)((char*)this + 0x388);
+        DAT_0126f74c = *reinterpret_cast<NiD3DPass**>(reinterpret_cast<char*>(this) + 0x388);
 }
 
 extern "C" void __cdecl NiFree(void*);
@@ -1015,29 +1012,14 @@ void __thiscall FUN_00bb9010_Class::ImageSpaceEffectTV_ReturnTextures()
     ((ImageSpaceTexture*)*(NiTexture**)((char*)p + 4))->SetTexture(0);
 }
 
-namespace fnv_00bb9560 {
-extern int DAT_01200ec0;
-
-struct FUN_00c072c0_Class
-{
-    void __thiscall Lighting30Shader_PresetStages();
-};
-struct FUN_00bb9560_Class
-{
-    char __thiscall Lighting30Shader_LoadStagesAndPasses();
-};
 // @fnv 0x00bb9560
-// src: COMMUNITY 0x00bb9560
-// pdb: Lighting30Shader::LoadStagesAndPasses | Lighting30Shader.obj | retail, upstream name already matches, high
-// pdb locals: ui
-char __thiscall FUN_00bb9560_Class::Lighting30Shader_LoadStagesAndPasses()
+bool Lighting30Shader::ConfigureShaderPass()
 {
-    for (int i = 0; i < 0x70; ++i)
-        NiD3DPass::CreateD3DPass(reinterpret_cast<void**>(&DAT_01200ec0) + i);
-    reinterpret_cast<FUN_00c072c0_Class*>(this)->Lighting30Shader_PresetStages();
-    return 1;
+    for (auto& pass : Lighting30::passes)
+        NiD3DPass::CreateD3DPass(pass);
+    PresetStages();
+    return true;
 }
-}  // namespace fnv_00bb9560
 
 struct RefCounted
 {
@@ -1092,24 +1074,25 @@ FUN_00bb7170_Class* FUN_00bb7300_Class::CreateInstance()
     return new FUN_00bb7170_Class;
 }
 
-struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 BSShaderNoLightingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fa05c (old: g_011fa05c/g_kFalloffRTTI)
+#include "../../include/NiViewerStrings.h"
 char* __cdecl NiViewerStrings_NiGetViewerString_Title(void*);
 void __stdcall WriteToSettingArray(StrArr*);
+
+class BSDistantTreeShaderProperty : public BSShaderProperty
+{
+  public:
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+};
 
 // @fnv 0x00bb74e0
 // src: XBOX_PDB 0x00bb74e0
 // pdb: BSDistantTreeShaderProperty::GetViewerStrings | BSDistantTreeShaderProperty.obj | retail, upstream name already matches, high
 // pdb params: apStrings
-void __stdcall BSDistantTreeShaderProperty_GetViewerStrings(StrArr* apStrings)
+void BSDistantTreeShaderProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    WriteToSettingArray(apStrings);
-    char* p = NiViewerStrings_NiGetViewerString_Title(*(void**)&BSShaderNoLightingProperty_ms_RTTI);
-    unsigned int i = *(unsigned short*)((char*)apStrings + 0xa);
-    unsigned int c = *(unsigned short*)((char*)apStrings + 0x8);
-    if (i >= c)
-        apStrings->SetSize(i + *(unsigned short*)((char*)apStrings + 0xe));
-    apStrings->SetAt(i, p);
+    BSShaderProperty::GetViewerStrings(strings);
+    // PC 0x00bb74ec deliberately reads the no-lighting title (0x011fa05c).
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(BSShaderNoLightingProperty::ms_RTTI.m_pcName));
 }
 
 void __cdecl NiFreeAlias(void*);
@@ -1161,8 +1144,8 @@ void FUN_00ba4580_Class::ImageSpaceEffectGetHit_ReturnTextures()
 struct FUN_00ba52b0_Class
 {
     char m0[0x74];
-    void* m_0x74;
-    void* m_0x78;
+    NiD3DPass* m_0x74;
+    NiD3DPass* m_0x78;
     void __thiscall ParticleShader_InitPass(int auiCurrentPass);
 };
 // @fnv 0x00ba52b0
@@ -1172,9 +1155,9 @@ struct FUN_00ba52b0_Class
 void __thiscall FUN_00ba52b0_Class::ParticleShader_InitPass(int auiCurrentPass)
 {
     if (auiCurrentPass == 0x41)
-        DAT_0126f74c = (int)m_0x78;
+        DAT_0126f74c = m_0x78;
     else
-        DAT_0126f74c = (int)m_0x74;
+        DAT_0126f74c = m_0x74;
 }
 
 struct FUN_00ba6370_Class
@@ -1630,61 +1613,35 @@ void* __thiscall FUN_00bb91e0_Class::FUN_00bb91e0(unsigned char flags)
     return this;
 }
 
-struct FUN_00bb9590_Class
-{
-    void* m_vft;
-    void __thiscall Lighting30Shader_ReloadShaders();
-    void __thiscall Lighting30Shader_PresetStages();
-};
-
 // @fnv 0x00bb9590
-// src: XBOX_PDB 0x00bb9590
-// pdb: Lighting30Shader::ReloadShaders | Lighting30Shader.obj | retail, upstream name already matches, high
-void __thiscall FUN_00bb9590_Class::Lighting30Shader_ReloadShaders()
+void Lighting30Shader::Reinitialize()
 {
-    ((void(__thiscall*)(void*))(*(void***)((char*)m_vft + 0x148)))(this);
-    Lighting30Shader_PresetStages();
+    InitializeShaderData();
+    PresetStages();
 }
-
-struct FUN_00bb9660_Class : LodShaderBase
-{
-    char m0[0x28];
-    void Lighting30Shader_RecreateRendererData();
-};
-
-extern void* DAT_01200dd8[0x39];
-extern void* DAT_01200c48[0x32];
-extern void* DAT_01200d10[0x32];
 
 // @fnv 0x00bb9660
 // src: XBOX_PDB 0x00bb9660
 // pdb: Lighting30Shader::RecreateRendererData | Lighting30Shader.obj | retail, upstream name already matches, high
 // pdb locals: i
-void FUN_00bb9660_Class::Lighting30Shader_RecreateRendererData()
+void Lighting30Shader::RecreateRendererData()
 {
-    if (*(int*)((char*)this + 0x28) != 0)
+    using namespace Lighting30;
+    if (m_spShaderDecl.m_pObject)
     {
-        for (unsigned int i = 0; i < 0xe4; i += 4)
-        {
-            void* p = *(void**)((char*)DAT_01200dd8 + i);
-            if (p)
-                (*(void(__thiscall**)(void*))(*(int*)p + 0xa0))(p);
-        }
+        for (const auto& handle : vertexShaders)
+            if (auto* vertex = handle.m_pObject)
+                vertex->BuildVertexShader();
     }
-    for (unsigned int i = 0; i < 0xc8; i += 4)
+    for (unsigned i = 0; i < _countof(pixelShaders); ++i)
     {
-        void* p = *(void**)((char*)DAT_01200c48 + i);
-        if (p)
-            (*(void(__thiscall**)(void*))(*(int*)p + 0x88))(p);
-        p = *(void**)((char*)DAT_01200d10 + i);
-        if (p)
-            (*(void(__thiscall**)(void*))(*(int*)p + 0x88))(p);
+        if (auto* pixel = pixelShaders[i].m_pObject)
+            pixel->BuildVertexShader();
+        if (auto* alternate = alternatePixelShaders[i].m_pObject)
+            alternate->BuildVertexShader();
     }
-    FUN_00e814b0();
+    NiD3DShader::RecreateRendererData();
 }
-
-extern char DAT_01200863;
-extern char* DAT_012010bc;
 
 // @fnv 0x00bb96d0
 // src: COMMUNITY 0x00bb96d0
@@ -1692,8 +1649,8 @@ extern char* DAT_012010bc;
 // pdb params: auiPassEnum
 void __stdcall Lighting30Shader_DisableNonVolatileConstantsForPass(unsigned int)
 {
-    DAT_01200863 = 0;
-    DAT_012010bc[8] = 0;
+    Lighting30::vertexEnabled[15] = false;
+    Lighting30::SetEnabled(Lighting30::vertexEntries[15].m_pObject, false);
 }
 
 struct FUN_00baff20_Class
@@ -3613,7 +3570,7 @@ struct S_00baa3f0_Class
 // pdb params: auiCurrentPass
 void S_00baa3f0_Class::TallGrassShader_InitPass(unsigned int auiCurrentPass)
 {
-    const int* slots = (const int*)this;
+    NiD3DPass* const* slots = reinterpret_cast<NiD3DPass* const*>(this);
     if (auiCurrentPass >= 0x16 && auiCurrentPass <= 0x3d)
     {
         DAT_0126f74c = slots[auiCurrentPass + 5];
@@ -5907,7 +5864,6 @@ void* __cdecl SpeedTreeLeafShader_GetRTTI()
     return &SpeedTreeLeafShader_ms_RTTI;
 }
 
-extern int DAT_0126f74c;
 class FUN_00bb2580_cls
 {
   public:
@@ -6195,7 +6151,7 @@ class FUN_00bb2580_cls
     int unk378;
     int unk37C;
     int unk380;
-    int m_384;
+    NiD3DPass* m_384;
     void SpeedTreeLeafShader_UpdatePipelineForInstance(int apGeometry, int apSkin, int apBuffData, int apState, int apEffects, int aWorld, int aWorldBound);
     int SpeedTreeLeafShader_UpdatePipeline(int apGeometry, int apSkin, int apBuffData, int apState, int apEffects, int aWorld, int aWorldBound);
 };
@@ -6822,10 +6778,6 @@ void* FUN_00bb3210_cls::GetField104()
 }
 
 extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int size);
-__forceinline void* __cdecl operator new(unsigned int size)
-{
-    return Object_DispatchCommandFour(size);
-}
 struct ImageSpaceTextureDescriptor
 {
     unsigned int format;
@@ -6839,7 +6791,7 @@ struct ImageSource
         return *reinterpret_cast<ImageSpaceTextureDescriptor* const*>(reinterpret_cast<const char*>(this) + 0xb8);
     }
 };
-struct ImageBuffer
+struct ImageBuffer : NiMemObject
 {
     void* pixels;
     void* pixelFormat;
@@ -9315,16 +9267,6 @@ FUN_00ba02f0::FUN_00ba02f0()
     m_pReferencedObject = 0;
 }
 
-inline void* __cdecl operator new[](unsigned int uiSize)
-{
-    return ((MemoryManagerAllocator*)&g_memoryManager)->Allocate(uiSize);
-}
-
-inline void __cdecl operator delete[](void* pvMem)
-{
-    g_memoryManager.Deallocate(pvMem);
-}
-
 class ISKernelEffect
 {
   public:
@@ -11309,55 +11251,7 @@ struct Resource
     virtual void destroy();
     volatile long refs;
 };
-struct StageReturn
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int refs;
-    void ReturnToPool();
-    void DecRef()
-    {
-        --refs;
-        if (refs == 0)
-            ReturnToPool();
-    }
-};
-struct StagePtr
-{
-    StageReturn* ptr;
-    StagePtr() : ptr(0)
-    {}
-    ~StagePtr()
-    {
-        if (ptr)
-            ptr->DecRef();
-    }
-};
-void __cdecl AssignStageFromPool(StageReturn*&);
 void __cdecl CreatePass(void*);
-void __cdecl SetupStage(StageReturn*, int, int, int, int);
 void* __cdecl GetState();
 void __cdecl ReleaseState(void*);
 struct Pass
@@ -11647,7 +11541,7 @@ struct ShaderSetup
     Pass* pass388;
     void SpeedTreeLeafShader_LoadStagesAndPasses();
 };
-// Creates two passes, each with a new stage configured by SetupStage, attaches the stage, assigns the current state, and sets resources.
+// Creates two passes, each with a new stage configured by ConfigureBeamStage, attaches the stage, assigns the current state, and sets resources.
 // @fnv 0x00bb1d40
 // src: XBOX_RETAIL_PDB 0x00bb1d40
 // pdb: SpeedTreeLeafShader::LoadStagesAndPasses | SpeedTreeLeafShader.obj | retail, call graph, high
@@ -11655,10 +11549,10 @@ struct ShaderSetup
 void ShaderSetup::SpeedTreeLeafShader_LoadStagesAndPasses()
 {
     CreatePass(&pass384);
-    StagePtr stage;
-    AssignStageFromPool(stage.ptr);
-    SetupStage(stage.ptr, 0, 1, 2, 1);
-    pass384->attach(stage.ptr);
+    StagePtr stage(nullptr);
+    AssignStageFromPool(stage.m_p);
+    ConfigureBeamStage(stage.m_p, 0, 1, 2, true);
+    pass384->attach(stage.m_p);
     {
         Pass* pass = pass384;
         void* state = GetState();
@@ -11669,9 +11563,9 @@ void ShaderSetup::SpeedTreeLeafShader_LoadStagesAndPasses()
     pass384->set5C(resource370);
     pass384->set44(resource380);
     CreatePass(&pass388);
-    AssignStageFromPool(stage.ptr);
-    SetupStage(stage.ptr, 0, 1, 2, 1);
-    pass388->attach(stage.ptr);
+    AssignStageFromPool(stage.m_p);
+    ConfigureBeamStage(stage.m_p, 0, 1, 2, true);
+    pass388->attach(stage.m_p);
     {
         Pass* pass = pass388;
         void* state = GetState();
@@ -13325,17 +13219,7 @@ void __cdecl Lighting30ShaderProperty_PostLinkObject()
     return BSShaderPPLightingProperty_PostLinkObject();
 }
 
-extern int DAT_0126f74c;
 extern void* DAT_012007c4;
-struct FUN_00e7de90_Class
-{
-    void* m0;
-    int m4;
-    int m8;
-    void __thiscall ApplyPairToState(unsigned int);
-    void __thiscall NiD3DTextureStage_SetFilterMode(unsigned int);
-    void __thiscall FUN_00e7eb00(unsigned int);
-};
 // @fnv 0x00bb66c0
 // src: XBOX_PDB 0x00bb66c0
 // pdb: BSDistantTreeShader::SetupPassTextures | BSDistantTreeShader.obj | retail, upstream name already matches, high
@@ -13345,11 +13229,11 @@ void __stdcall BSDistantTreeShader_SetupPassTextures(unsigned int)
 {
     if (DAT_012007c4)
     {
-        FUN_00e7de90_Class* p = *(FUN_00e7de90_Class**)((char*)*(int*)(DAT_0126f74c + 0x24));
-        p->m8 = (int)DAT_012007c4;
+        BeamStage* p = DAT_0126f74c->m_kStages.m_pBase[0].m_pObject;
+        p->m_pkTexture = DAT_012007c4;
         p->ApplyPairToState(0);
         p->NiD3DTextureStage_SetFilterMode(5);
-        p->FUN_00e7eb00(0);
+        p->ApplyRenderStateChanges(false);
     }
 }
 
@@ -13373,30 +13257,23 @@ void NiMapBase::BSShaderLightingProperty_SaveBinary(NiStream* kStream)
     BSShaderProperty_SaveBinary(*kStream);
 }
 
-extern int DAT_011f91e4;
+extern unsigned int DAT_011f91e4;
 
-class FUN_00bbe650_Class
-{
-  public:
-    void __thiscall Lighting30Shader_SetupGeometryTextures(int* apState);
-};
-
-// Reads DAT_011f91e4 and, unless it is 0x1e0, 0x1e1, 0xe or 0xf, calls virtual slots 79 and 80 with that value and args[3], then slot 67.
 // @fnv 0x00bbe650
 // src: XBOX_PDB 0x00bbe650
 // pdb: Lighting30Shader::SetupGeometryTextures | Lighting30Shader.obj | retail, upstream name already matches, high
 // pdb params: apState
 // pdb locals: auiCurrentPass, idebugmode, pprop, pstage
-void __thiscall FUN_00bbe650_Class::Lighting30Shader_SetupGeometryTextures(int* apState)
+void Lighting30Shader::SetupTextures(NiPropertyState* state)
 {
-    int arg_c = apState[3];
-    int val = DAT_011f91e4;
-    if (val != 0x1e0 && val != 0x1e1 && val != 0xe && val != 0xf)
-    {
-        ((void(__thiscall*)(void*, int, int))(*(void***)this)[79])(this, val, arg_c);
-        ((void(__thiscall*)(void*, int, int))(*(void***)this)[80])(this, val, arg_c);
-        ((void(__thiscall*)(void*))(*(void***)this)[67])(this);
-    }
+    const unsigned pass = DAT_011f91e4;
+    if (pass == 0x1e0 || pass == 0x1e1 || pass == 0xe || pass == 0xf)
+        return;
+
+    auto* property = static_cast<Lighting30ShaderProperty*>(state->m_aspProps[3]);
+    UpdateDiffuseNormalStages(pass, property);
+    UpdatePassTextureStages(pass, property);
+    ConfigureAllTextureStages();
 }
 
 extern __declspec(thread) int DAT_012722b4;
@@ -13445,7 +13322,6 @@ bool S00baa660_Obj::TallGrassShader_Initialize()
     return result;
 }
 
-extern int DAT_011f91e4;
 extern bool DAT_011f9ef0;
 extern float DAT_01200550, DAT_01200554;
 extern NiColorA DAT_01200570, DAT_01200520, DAT_01200510;

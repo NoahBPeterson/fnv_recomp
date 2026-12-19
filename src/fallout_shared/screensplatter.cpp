@@ -165,7 +165,7 @@ void ScreenSplatter::Init()
 
         reinterpret_cast<NiAVObject*>(DAT_011c7840.operator->())->NiAVObject_SetTranslate(NiPoint3(0.0f, 0.0f, DAT_01022960));
 
-        reinterpret_cast<NiUpdateData*>(&initLocals.firstData)->NiUpdateData::NiUpdateData(0.0f, 0, 0);
+        reinterpret_cast<NiUpdateData*>(&initLocals.firstData)->NiUpdateData::NiUpdateData(0.0f, false, false);
         reinterpret_cast<NiNode*>(DAT_011c7840.operator->())
             ->Update(*reinterpret_cast<const NiUpdateData*>(&initLocals.firstData));
 
@@ -182,7 +182,7 @@ void ScreenSplatter::Init()
         reinterpret_cast<NiCamera*>(DAT_011c7840.operator->())
             ->UpdateViewFrustum(*reinterpret_cast<NiFrustum*>(&initLocals.frustum));
 
-        reinterpret_cast<NiUpdateData*>(&initLocals.secondData)->NiUpdateData::NiUpdateData(0.0f, 0, 0);
+        reinterpret_cast<NiUpdateData*>(&initLocals.secondData)->NiUpdateData::NiUpdateData(0.0f, false, false);
         reinterpret_cast<NiNode*>(DAT_011c7840.operator->())
             ->Update(*reinterpret_cast<const NiUpdateData*>(&initLocals.secondData));
         DAT_01189550 = initLocals.frustum.right;

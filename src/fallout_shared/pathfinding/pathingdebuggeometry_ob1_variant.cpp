@@ -666,10 +666,6 @@ struct NameJack
         }
     }
 };
-inline void* operator new[](unsigned int n)
-{
-    return DAT_011f6238.Allocate(n);
-}
 inline void* PointJack::operator new[](unsigned int n)
 {
     return DAT_011f6238.Allocate(n);

@@ -8,6 +8,9 @@
 #include "../../include/IOManager.h"
 #include "../../include/OSGlobals.h"
 #include "filefinder_filefinder_decls.h"
+#include "../../include/Archive.h"
+#include "archive_lookup.h"
+#include <cstring>
 
 __forceinline void* BSFile::operator new(size_t size)
 {
@@ -77,12 +80,12 @@ FileFinder::FILE_LOCATION FileFinder::GetFileLocation(char* fileName, char* file
 // @fnv 0x00afdf20
 // pdb: FileFinder::GetFile | FileFinder.obj | retail, upstream name already matches, high
 // pdb params: apName, aeMode, aiSize
-NiFile* FileFinder::GetFile(const char* apName, NiFile::OpenMode aeMode, unsigned int aiSize, unsigned int aiArchiveType)
+BSFile* FileFinder::GetFile(const char* apName, NiFile::OpenMode aeMode, unsigned int aiSize, unsigned int aiArchiveType)
 {
     // These local identifiers preserve MSVC9 stack-slot ordering.
     bool bFileFound;
     FILE_LOCATION pFile;     // Location returned by GetFileLocation.
-    NiFile* pInputFile = 0;  // Resulting file stream.
+    BSFile* pInputFile = 0;  // Resulting file stream.
     char cFileName[780];
     if (g_fileFinder)
     {
@@ -119,7 +122,6 @@ struct FUN_00afe220_shell : public FileFinder
     int FileFinder_LookForFile(char*, unsigned int, unsigned int);
 };
 
-bool __cdecl ArchiveManager_FindFile(int, int);
 int __cdecl FUN_00ecbf05(const char*, int);
 unsigned int __cdecl _strlen(const char*);
 int __cdecl __strnicmp(const char*, const char*, unsigned int);
@@ -156,7 +158,7 @@ struct FinderCalls_S
 int FUN_00afe220_shell::FileFinder_LookForFile(char* apFilePath, unsigned int aiFlags, unsigned int aiArchiveType)
 {
     char acFullPath[260];
-    if (!(aiFlags & 1) && ArchiveManager_FindFile((int)apFilePath, aiArchiveType))
+    if (!(aiFlags & 1) && ArchiveManager_FindFile(apFilePath, aiArchiveType))
         return 2;
     if (!DAT_011acdf8 || DAT_011acdf9)
         aiFlags = 0;
@@ -185,7 +187,6 @@ int FUN_00afe220_shell::FileFinder_LookForFile(char* apFilePath, unsigned int ai
 }
 
 int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
-__declspec(dllimport) int __stdcall SetWindowTextA(void*, const char*);
 bool __cdecl TESRenderer_GetFullScreen();
 // The shared classes lack these out-of-line accessors; a single fastcall argument preserves their ECX-only ABI.
 // IOManager's 0x18 getter and 0x64 queue call bind to 0x004491f0 and 0x00446da0; OSGlobals' window getter is 0x0044ddc0.
@@ -223,7 +224,7 @@ void Loader_S::UpdateLoadingStatus()
         else if (DAT_011c3bfc)
         {
             DAT_011c3bfc = false;
-            SetWindowTextA(GetLoadingStatusWindow(g_osGlobals), DAT_011a2fe8);
+            SetWindowTextA(static_cast<HWND>(GetLoadingStatusWindow(g_osGlobals)), DAT_011a2fe8);
         }
     }
 }
@@ -257,55 +258,36 @@ int __cdecl FileFinder_BuildSingleFileList_1(int a1, int a2, int a3)
     return FileFinder_BuildFileList(a1, a2, 0xffffu, a3);
 }
 
-// pdb: structure _FILETIME, size 0x8, 2 members
-struct _FILETIME
-{
-    unsigned long dwLowDateTime;
-    unsigned long dwHighDateTime;
-};
-struct FileFinderHack
-{
-    static bool __cdecl GetFileTime(char const*, _FILETIME&, unsigned int);
-};
 // @fnv 0x00afe7b0
 // src: GUESS 0x00afe7b0 (confidence: medium)
 bool __cdecl FileFinder_GetFileTime_Thunk(char const* a, _FILETIME& b)
 {
-    return FileFinderHack::GetFileTime(a, b, 0xffff);
+    return FileFinder::GetFileTime(a, b, 0xffff);
 }
 
-namespace fnv_00afe7d0 {
-struct _FILETIME
-{
-    unsigned int dwLowDateTime;
-    unsigned int dwHighDateTime;
-};
-void* __cdecl _fnv_zlib_memset(void*, int, unsigned int);
-struct FileEntryTmp
-{
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-    virtual void f4();
-    virtual void f5();
-    virtual const char* f6();
-};
-FileEntryTmp* __cdecl ArchiveManager_GetArchiveForFile(const char*, unsigned int);
-bool __cdecl FileFinder_PlatformGetFileTime(const char*, _FILETIME*);
 // @fnv 0x00afe7d0
 // src: COMMUNITY 0x00afe7d0
 // pdb: FileFinder::GetFileTime | FileFinder.obj | retail, call graph, high
 // pdb params: apFileName, arFileTime
-bool __cdecl ArchiveManager_GetLastWriteTimeForFile(const char* apFileName, _FILETIME& arFileTime, unsigned int aiArchiveType)
+bool FileFinder::GetFileTime(const char* apFileName, _FILETIME& arFileTime, unsigned int aiArchiveType)
 {
-    _fnv_zlib_memset(&arFileTime, 0, 8);
-    FileEntryTmp* pkEntry = ArchiveManager_GetArchiveForFile(apFileName, aiArchiveType);
-    if (pkEntry)
-        apFileName = pkEntry->f6();
-    return FileFinder_PlatformGetFileTime(apFileName, &arFileTime);
+    arFileTime = {};
+    if (!apFileName || !*apFileName)
+        return false;
+    // Keep the archive alive while reading its name, including during a remount.
+    auto owner = FnvStartup::FindArchiveOwner(apFileName, aiArchiveType);
+    if (owner)
+        apFileName = owner->FileName();
+
+    // 0x00b01b60: use the last write time, not creation or access time.
+    WIN32_FIND_DATAA data;
+    HANDLE file = FindFirstFileA(apFileName, &data);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    FindClose(file);
+    arFileTime = data.ftLastWriteTime;
+    return true;
 }
-}  // namespace fnv_00afe7d0
 
 inline void DeadQ6()
 {
@@ -323,10 +305,6 @@ template <class T> inline BSSimpleList<T>::~BSSimpleList() { RemoveAll(); }
 template <class T> inline bool BSSimpleList<T>::IsEmpty() { return (m_pkNext == 0 && m_item == 0) ? 1 : 0; }
 template <class T> inline void* BSSimpleList<T>::operator new(unsigned int size) { return g_memoryManager.Allocate(size); }
 template <class T> inline void BSSimpleList<T>::operator delete(void* p) { g_memoryManager.Deallocate(p); }
-inline void* __cdecl operator new[](unsigned int n)
-{
-    return g_memoryManager.Allocate(n);
-}
 inline void CopyQ(char* d, const char* s, unsigned int n)
 {
     _memmove(d, s, n);
@@ -349,7 +327,7 @@ BSSimpleList<Actor*>* __cdecl FileFinder_BuildSingleFileList(const char* apSearc
     if (!DAT_011acdf8 || DAT_011acdf9)
         ok = FileFinder_PlatformFindSingleFile(apSearchName);
     if (!ok)
-        ok = ArchiveManager_FindFile((int)apSearchName, aiArchiveType);
+        ok = ArchiveManager_FindFile(apSearchName, aiArchiveType);
     if (ok)
     {
         unsigned int len5 = strlen(apBaseFilename);

@@ -669,10 +669,6 @@ inline void* operator new[](unsigned int, void* location)
 inline void operator delete[](void*, void*)
 {}
 extern MemoryManager DAT_011f6238;
-inline void* operator new[](unsigned int size)
-{
-    return DAT_011f6238.Game_DoHeapAlloc(size);
-}
 void operator delete[](void* memory);
 // The original's point type here is NiPoint3: operator- 0x439ef0, Cross 0x4b3800, Unitize 0x4a0c10 and operator+
 // 0x439e90 are called; the constructor, operator+ and operator*(float) are expanded inline under /Ob1.

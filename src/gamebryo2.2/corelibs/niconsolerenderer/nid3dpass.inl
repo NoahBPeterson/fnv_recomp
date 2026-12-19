@@ -1,82 +1,35 @@
+#include "../../../../include/BSRenderStateGroupPool.h"
 
-#include <stddef.h>
-
-#include "../../../../include/NiMemObject.h"
-#include "../../../../include/NiTPrimitiveSet.h"
-#include "../../../../include/NiTSet.h"
-
-class D3DRenderStateGroup : public NiMemObject
+void D3DRenderStateGroup::ReleaseEntries()
 {
-public:
-    struct NiD3DRenderStateEntry
+    for (auto* entry = ordinary; entry;)
     {
-        unsigned int m_uiState;
-        unsigned int m_uiCurrentValue;
-        NiD3DRenderStateEntry* m_pkNext;
-        NiD3DRenderStateEntry* m_pkPrev;
-    };
-
-    bool m_bHasBeenApplied;
-    unsigned int m_uiRenderStateEntryCount;
-    NiD3DRenderStateEntry* m_pkRenderStateEntries;
-    unsigned int m_uiFreeEntryCount;
-    NiD3DRenderStateEntry* m_pkFreeEntries;
-
-    ~D3DRenderStateGroup();
-    static void ReleaseRenderStateGroup(D3DRenderStateGroup* pkGroup);
-};
-
-template<class T, class Allocator> class ObjectPool
-{
-public:
-    NiTPrimitiveSet<T*> m_kAvailableObjects;
-    void* m_pContainerList;
-    unsigned int m_uiNextBlockSize;
-    unsigned int m_uiInitialBlockSize;
-
-    void FreeObject(T* object)
-    {
-        m_kAvailableObjects.Add(object);
+        auto* next = entry->older;
+        DAT_0126f71c->Put(entry);
+        entry = next;
     }
-};
-
-extern ObjectPool<D3DRenderStateGroup, NiTNewInterface<D3DRenderStateGroup> >* DAT_0126f718;
-extern ObjectPool<D3DRenderStateGroup::NiD3DRenderStateEntry, NiTNewInterface<D3DRenderStateGroup::NiD3DRenderStateEntry> >* DAT_0126f71c;
+    ordinary = nullptr;
+    ordinaryCount = 0;
+    for (auto* entry = saved; entry;)
+    {
+        auto* next = entry->older;
+        DAT_0126f71c->Put(entry);
+        entry = next;
+    }
+    saved = nullptr;
+    savedCount = 0;
+}
 
 // @fnv 0x00e7f6b0
-// pdb: NiD3DRenderStateGroup::ReleaseRenderStateGroup | NiD3DRenderStateGroup.obj | retail, call graph (shared callers), high
-// pdb params: pkGroup
-// pdb locals: pkEntry, pkNext
-void D3DRenderStateGroup::ReleaseRenderStateGroup(D3DRenderStateGroup* pkGroup)
+void D3DRenderStateGroup::ReleaseRenderStateGroup(D3DRenderStateGroup* group)
 {
-    if (!pkGroup)
+    if (!group)
         return;
-
-    if (pkGroup->m_bHasBeenApplied)
+    if (!group->pooled)
     {
-        NiD3DRenderStateEntry* entry = pkGroup->m_pkRenderStateEntries;
-        while (entry)
-        {
-            NiD3DRenderStateEntry* next = entry->m_pkNext;
-            DAT_0126f71c->FreeObject(entry);
-            entry = next;
-        }
-        pkGroup->m_pkRenderStateEntries = 0;
-        pkGroup->m_uiRenderStateEntryCount = 0;
-
-        entry = pkGroup->m_pkFreeEntries;
-        while (entry)
-        {
-            NiD3DRenderStateEntry* next = entry->m_pkNext;
-            DAT_0126f71c->FreeObject(entry);
-            entry = next;
-        }
-        pkGroup->m_pkFreeEntries = 0;
-        pkGroup->m_uiFreeEntryCount = 0;
-        DAT_0126f718->FreeObject(pkGroup);
+        delete group;
+        return;
     }
-    else
-    {
-        delete pkGroup;
-    }
+    group->ReleaseEntries();
+    DAT_0126f718->Put(group);
 }

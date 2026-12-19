@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Compare native scene and combat storage tests on Windows x86 and x64 independently of VS."""
+
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from build_x64 import ROOT, find_msvc
+from x64_sources import prepare_selected_tree
+
+
+UNITS = ('fnv_native_tile_lookup', 'fnv_native_allocator', 'fnv_native_scene_stream',
+         'fnv_native_nistream', 'fnv_native_nistream_strings', 'fnv_native_extradata',
+         'fnv_native_nistream_load', 'fnv_native_packed_collision', 'tile_lookup_smoke', 'sky_lifetime_smoke',
+         'combat_storage_smoke')
+
+
+def run(arch, directory):
+    cl, env = find_msvc(arch)
+    out = directory / arch
+    out.mkdir()
+    prepare_selected_tree(ROOT, out, [], arch)
+    flags = ['/nologo', '/MT', '/O2', '/EHsc', '/Gy', '/MP4', '/std:c++17', '/Zc:sizedDealloc-',
+             '/W4', '/WX', '/wd4099', '/wd4201', '/FIintrin.h']
+    if arch == 'x86':
+        flags.append('/wd4324')  # Intentional 16-byte alignment of heap blocks on Win32.
+    # IntelliSense reads the original headers. Check them independently of
+    # the generated game tree, including callers that use packed records.
+    for packing in (4, 8):
+        alignment = 4 if arch == 'x86' else packing
+        subprocess.run([cl, *flags, '/Zs', f'/Zp{packing}', f'/DFNV_TEST_SCENE_PACK={alignment}',
+                        '/I' + str(ROOT / 'include'), str(ROOT / 'tools/x64/sky_lifetime_smoke.cpp')],
+                       cwd=out, env=env, check=True)
+    flags.append('/I' + str(out / 'include'))
+    sources = [str(ROOT / 'tools/x64' / (name + '.cpp')) for name in UNITS]
+    image = out / 'tile.exe'
+    subprocess.run([cl, *flags, *sources, '/Fe' + str(image), '/link', '/INCREMENTAL:NO',
+                    '/OPT:REF', '/MACHINE:' + arch, 'user32.lib'], cwd=out, env=env, check=True)
+    result = subprocess.run([str(image)], cwd=out, env=env, check=True, timeout=30,
+                            stdout=subprocess.PIPE, text=True)
+    print(f'{arch}:\n{result.stdout}', end='', flush=True)
+    return result.stdout
+
+
+def main():
+    with TemporaryDirectory(prefix='fnv-scene-') as scratch:
+        directory = Path(scratch)
+        if run('x86', directory) != run('x64', directory):
+            raise SystemExit('Native scene behavior differs between Windows x86 and x64')
+    print('CELL, Tile, sky, weather and combat storage matched on both Windows targets.')
+
+
+if __name__ == '__main__':
+    main()

@@ -1,3 +1,4 @@
+#include <cstring>
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiControllerSequence.h"
 #include "../../../../include/NiMultiTargetTransformController.h"
@@ -7,10 +8,8 @@
 // RTM variant: this function matches the game with VC9 RTM (15.00.21022.08).
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-extern "C" unsigned int __cdecl strlen(const char*);
 extern float DAT_01015f5c;
 extern double DAT_010241b0;
-void __cdecl FUN_00ec65a6(char*, unsigned int, const char*);
 void __cdecl _NiFree_00aa10f0(void*);
 
 struct RefObj
@@ -254,7 +253,7 @@ void NiControllerSequence::LinkObject(NiStream& kStream)
                 const char* name = ((LegacyTag*)m_pkIDTags)[i].name;
                 unsigned int bytes = strlen(name) + 1;
                 char* copy = (char*)_NiMalloc_00aa1070(bytes);
-                FUN_00ec65a6(copy, bytes, name);
+                ::strcpy_s(copy, bytes, name);
                 if (i >= names.length)
                     names.length = (unsigned short)(i + 1);
                 names.data[i] = copy;

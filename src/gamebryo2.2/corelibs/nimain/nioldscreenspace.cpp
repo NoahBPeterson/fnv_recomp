@@ -412,14 +412,6 @@ inline void* NiColor::operator new[](size_t size)
 {
     return _g_memoryManager.Allocate(size);
 }
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha)
-    : r(red), g(green), b(blue), a(alpha) {}
-// NiColorA has no class allocator; use the game allocator for this unit's arrays.
-inline void* __cdecl operator new[](size_t size)
-{
-    return _g_memoryManager.Allocate(size);
-}
-
 // Legacy stream entry points use thiscall; the shared color has no stream methods.
 void __fastcall LoadScreenColor(NiColorA*, void*, NiStream&);
 void __fastcall SaveScreenColor(NiColorA*, void*, NiStream&);

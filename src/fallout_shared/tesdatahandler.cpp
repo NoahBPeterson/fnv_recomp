@@ -2630,19 +2630,10 @@ void TESDataHandler::FixAllScriptIDs()
     FUN_00462fb0(this);
 }
 
-struct PathBuilderDetailedPathMeshes
-{
-    PathBuilderDetailedPathMeshes();
-};
-
 // @fnv 0x004694e0
 // src: XBOX_DEBUG_PDB 0x004694e0
 // pdb: NavMeshArray::NavMeshArray | TESDataHandler.obj | debug, call graph, high
-void* __fastcall NavMeshArray_ctor(PathBuilderDetailedPathMeshes* pThis)
-{
-    pThis->PathBuilderDetailedPathMeshes::PathBuilderDetailedPathMeshes();
-    return pThis;
-}
+NavMeshCollection::NavMeshCollection() = default;
 
 
 class SaveLoadChangeHistory

@@ -10,6 +10,8 @@ class NiVisibleArray;
 class NiAccumulator : public NiObject
 {
   public:
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
     virtual ~NiAccumulator();
 
     virtual void StartAccumulating(const NiCamera* pkCamera);

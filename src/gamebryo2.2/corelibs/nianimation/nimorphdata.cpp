@@ -362,11 +362,6 @@ template <class T> inline void NiBinIstrLoad_a41940(NiBinaryStream* pkStream, T*
     unsigned int uiSize = sizeof(T);
     pkStream->BinaryRead(pValue, uiNumEls * uiSize, &uiSize, 1);
 }
-inline void* __cdecl operator new[](size_t uiSize)
-{
-    return g_memoryManager.Allocate(uiSize);
-}
-
 // Reads the name and optional morph weight, then allocates and fills the vertex positions.
 // @fnv 0x00a41940
 // pdb: NiMorphData::MorphTarget::LoadBinary | NiMorphData.obj | retail, object-file run extension, low

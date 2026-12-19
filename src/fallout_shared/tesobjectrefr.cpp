@@ -5513,9 +5513,9 @@ template <class T> class LocalNiPointer
 
 struct TempLoadedRefData
 {
-    int unk00;
+    TESObjectREFR* waterReference;
     int unk04;
-    float unk08;
+    float waterHeight;
     float unk0c;
     int unk10;
     LocalNiPointer<NiNode> spNode14;
@@ -5535,10 +5535,10 @@ void __fastcall TESObjectREFR_CreateLoadedData(char* this_ptr)
     if (!*(TempLoadedRefData**)(this_ptr + 0x64))
     {
         *(TempLoadedRefData**)(this_ptr + 0x64) = new TempLoadedRefData();
-        (*(TempLoadedRefData**)(this_ptr + 0x64))->unk00 = 0;
+        (*(TempLoadedRefData**)(this_ptr + 0x64))->waterReference = nullptr;
         (*(TempLoadedRefData**)(this_ptr + 0x64))->unk04 = 0;
         TESObjectCELL* pcell = (TESObjectCELL*)((BSOcclusionPlane*)this_ptr)->GetCullResult();
-        (*(TempLoadedRefData**)(this_ptr + 0x64))->unk08 =
+        (*(TempLoadedRefData**)(this_ptr + 0x64))->waterHeight =
             (pcell && pcell->HasWater()) ? TESObjectCELL_GetWaterHeight(pcell) : DAT_01015f5c;
         (*(TempLoadedRefData**)(this_ptr + 0x64))->unk0c = -1.0f;
         (*(TempLoadedRefData**)(this_ptr + 0x64))->unk10 = 0;
@@ -12052,7 +12052,8 @@ class TargetEntry;
 class bhkEntity;
 class hkpRigidBody;
 class RootContactPoint;
-class ExtraWaterZoneMap;
+#include "../../include/ExtraWaterZoneMap.h"
+
 namespace fnv_0057b520 {
 using ::BSExtraData;
 struct BSRenderedTexture;
@@ -12062,7 +12063,6 @@ using ::NiMatrix3;
 struct WaterSurface;
 struct TriangleStripData;
 using ::TESWorldSpace;
-struct WaterZone;
 struct ZoneEntry;
 using ::bhkRigidBody;
 using ::hkVector4;
@@ -12080,33 +12080,13 @@ struct FUN_0057b520_shell : public TESObjectREFR
     void TESObjectREFR_RemoveFromAllWater(bool);
 };
 
-struct ShellH;
 using ::BaseExtraList;
-struct XActor
-{
-    ShellH* GetExtra() const;
-};
-struct WaterZone;
 using ::EffectSetting;
 extern int g_TES;
-// Stand-in for the folded NiTMap<K,V>::GetNext over the actor's water-zone map.
-struct NiTMapWaterZoneIterator
-{
-    void GetNext(void*&, unsigned int&, void*&);
-};
-struct MapX
-{
-    void* GetFirstPos();
-};
-struct FUN_0042f1d0_shell
-{
-    void* ExtraDataList_GetWaterZoneMap();
-};
 struct FUN_0057b700_class
 {
     void ZoneEntry_RemoveTarget(int);
 };
-TESObjectREFR* __fastcall GetFormID(void*);
 using ::BSOcclusionPlane;
 using ::ExtraDataList;
 using ::BSThread;
@@ -12216,24 +12196,20 @@ void FUN_0057b520_shell::TESObjectREFR_RemoveFromAllWater(bool abTraverseAllZone
     TESWaterSystem* pwater;
 
     pwater = (TESWaterSystem*)((EffectSetting*)g_TES)->GetEffectID();
-    pextra = (ExtraWaterZoneMap*)((BaseExtraList*)((XActor*)this)->GetExtra())->GetExtraData(0x7e);
+    pextra = static_cast<ExtraWaterZoneMap*>(GetExtraData()->GetExtraData(0x7e));
     if (!abTraverseAllZones)
     {
         if (pextra)
         {
-            NiTMapWaterZoneIterator* pwaterZoneMap;
-            void* iter;
-            int icount;
-            WaterZone* pzone;
-            pwaterZoneMap = (NiTMapWaterZoneIterator*)((FUN_0042f1d0_shell*)((XActor*)this)->GetExtra())->ExtraDataList_GetWaterZoneMap();
-            if (pwaterZoneMap)
+            if (auto* pwaterZoneMap = GetExtraData()->GetWaterZoneMap())
             {
-                iter = ((MapX*)pwaterZoneMap)->GetFirstPos();
-                while (iter)
+                for (void* iter = pwaterZoneMap->GetFirstPos(); iter; )
                 {
-                    pwaterZoneMap->GetNext(iter, (unsigned int&)pzone, (void*&)icount);
+                    int icount;
+                    ::WaterZone* pzone;
+                    pwaterZoneMap->GetNext(iter, pzone, icount);
                     ((FUN_0057b700_class*)pzone)->ZoneEntry_RemoveTarget((int)this);
-                    pwater->UpdateWaterZone(fnv_0057b520::GetFormID((char*)pzone + 4), this, *(float*)((char*)pzone + 0x18));
+                    pwater->UpdateWaterZone(pzone->reference, this, pzone->height);
                 }
             }
         }
@@ -12257,7 +12233,7 @@ void FUN_0057b520_shell::TESObjectREFR_RemoveFromAllWater(bool abTraverseAllZone
         }
     }
     if (pextra)
-        ((ExtraListRemover*)((XActor*)this)->GetExtra())->BaseExtraList_RemoveExtra((BSExtraData*)pextra, true);
+        ((ExtraListRemover*)GetExtraData())->BaseExtraList_RemoveExtra(pextra, true);
     if (*(int*)((char*)this + 0x40) && ((TESObjectCELL*)*(void**)((char*)this + 0x40))->HasWater())
         pwater->UpdateWaterZone(0, this, ((MobileObject*)this)->GetRelevantWaterHeight());
     if (((EffectSetting*)g_TES)->GetEffectID())
@@ -18597,258 +18573,37 @@ void FUN_0057aa90_Class::CheckWithinMultiBoundTask_PostProcess()
     }
 }
 
-struct FUN_0057b0d0_R
-{
-    char unk00[8];
-    float f8;
-};
-struct FUN_0057b0d0_X
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void v64();
-    virtual void v65();
-    virtual void v66();
-    virtual void v67();
-    virtual void v68();
-    virtual void v69();
-    virtual void v70();
-    virtual void v71();
-    virtual void v72();
-    virtual void v73();
-    virtual void v74();
-    virtual void v75();
-    virtual void v76();
-    virtual void v77();
-    virtual void v78();
-    virtual void v79();
-    virtual void v80();
-    virtual void v81();
-    virtual void v82();
-    virtual void v83();
-    virtual void v84();
-    virtual void v85();
-    virtual void v86();
-    virtual void v87();
-    virtual void v88();
-    virtual void v89();
-    virtual void v90();
-    virtual void v91();
-    virtual void v92();
-    virtual void v93();
-    virtual void v94();
-    virtual void v95();
-    virtual void v96();
-    virtual void v97();
-    virtual void v98();
-    virtual void v99();
-    virtual void v100();
-    virtual void v101();
-    virtual void v102();
-    virtual void v103();
-    virtual void v104();
-    virtual void v105();
-    virtual void v106();
-    virtual void v107();
-    virtual void v108();
-    virtual void v109();
-    virtual void v110();
-    virtual void v111();
-    virtual void v112();
-    virtual void v113();
-    virtual void v114();
-    virtual void v115();
-    virtual void v116();
-    virtual void v117();
-    virtual void v118();
-    virtual void v119();
-    virtual void v120();
-    virtual void v121();
-    virtual void v122();
-    virtual void v123();
-    virtual void v124();
-    virtual FUN_0057b0d0_R* v125();
-};
-struct FUN_0057b0d0_S
-{
-    FUN_0057b0d0_X* u0;
-    char unk04[4];
-    float f8;
-};
-struct FUN_0057b0d0_cls
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual bool v64();
-    char unk04[0x60];
-    FUN_0057b0d0_S* m64;
-    void* BSFile_GetDevice(int a, unsigned char b);
-    float TESObjectREFR_GetRelevantWaterHeight();
-    void TESObjectREFR_SetInZone(int apZone, unsigned char abValue);
-};
-FUN_0057b0d0_X* __fastcall ExtraDataList_SetInWaterZone(void* apZone);
-void* __fastcall FUN_008d6f30(void* p);
-bool __fastcall FUN_004518e0x(void* p);
-float __fastcall TESObjectCELL_GetWaterHeight(void* p);
+#include <cfloat>
 void* __fastcall FUN_009306d0(void* p);
-void __fastcall bhkCharacterController_SetWaterHeight(void* pThis, float afHeight);
-extern float const DAT_01015f5c;
+
+FNV_NI_LAYOUT_CHECK(LoadedRefWaterHeightOffset, offsetof(TempLoadedRefData, waterHeight), 8, 12);
 
 // @fnv 0x0057b0d0
 // src: COMMUNITY 0x0057b0d0
 // pdb: TESObjectREFR::SetInZone | TESObjectREFR.obj | retail, upstream name already matches, high
 // pdb params: apZone, abValue
 // pdb locals: pactor, pcon
-void FUN_0057b0d0_cls::TESObjectREFR_SetInZone(int apZone, unsigned char abValue)
+void TESObjectREFR::SetInZone(WaterZone* zone, bool add)
 {
-    void* r;
-    if (m64 != 0)
+    // The loaded payload is allocated by TESObjectREFR_CreateLoadedData.
+    if (auto* loaded = reinterpret_cast<TempLoadedRefData*>(pLoadedData))
     {
-        m64->u0 = ExtraDataList_SetInWaterZone(BSFile_GetDevice(apZone, abValue));
-        if (m64->u0 != 0)
-        {
-            m64->f8 = m64->u0->v125()->f8;
-        }
-        else if (FUN_008d6f30(this) != 0 && FUN_004518e0x(FUN_008d6f30(this)) != 0)
-        {
-            m64->f8 = TESObjectCELL_GetWaterHeight(FUN_008d6f30(this));
-        }
+        loaded->waterReference = GetExtraData()->SetInWaterZone(zone, add);
+        if (const auto* water = loaded->waterReference)
+            loaded->waterHeight = water->GetPos()->z;
         else
         {
-            m64->f8 = DAT_01015f5c;
+            auto* cell = GetParentCell();
+            loaded->waterHeight = cell && cell->HasWater() ? cell->GetWaterHeight() : -FLT_MAX;
         }
     }
-    if (v64())
+    if (IsActor())
     {
-        FUN_0057b0d0_cls* p0 = this;
-        r = FUN_009306d0(p0);
-        if (r != 0)
+        if (auto* controller = static_cast<char*>(FUN_009306d0(this)))
         {
-            bhkCharacterController_SetWaterHeight(r, TESObjectREFR_GetRelevantWaterHeight());
+            // 0057b0a0: read back the current height even when no payload was present.
+            const auto* loaded = reinterpret_cast<const TempLoadedRefData*>(pLoadedData);
+            bhkCharacterController_SetWaterHeight(controller, loaded ? loaded->waterHeight : -FLT_MAX);
         }
     }
 }

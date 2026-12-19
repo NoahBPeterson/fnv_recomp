@@ -1,4 +1,6 @@
 // bsshader/bsshadersdm.cpp: BSShaderInitializer (3 functions)
+#include "../../include/BSShaderProperty.h"
+#include "../../include/NiViewerStrings.h"
 
 #include "../../include/BSFadeNode.h"
 #include "bsshadersdm_decls.h"
@@ -17,7 +19,6 @@ public:
     static void SetRenderCamera(void* camera, unsigned int accumulator, bool unused);
     static void SetAlphaOnNode(NiNode* node, float alpha);
 };
-#include "../../include/StrArr.h"
 
 // @fnv 0x00bc2940
 void BSShaderInitializer::InitializeMultiBounds()
@@ -46,26 +47,17 @@ void __stdcall DispatchFloatPair(float afFirst, float afSecond, float afThird, b
     BoltShaderProperty_CleanupBolt(afFirst, afThird);
 }
 
-void __stdcall WriteToSettingArray(StrArr*);
-char* _FUN_00a7d330(const char*);
-struct GlobalObjectO2_00a7b610
+// Viewer-only declaration for slot +0x60 of the PC vtable at 0x010ba528.
+class BoltShaderProperty : public BSShaderProperty
 {
-    const char* f0;
+  public:
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 };
-extern GlobalObjectO2_00a7b610 BoltShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f68 (old: g_01201f68/g_target_00bc1f90)
+
 // @fnv 0x00bc28f0
-// src: XBOX_PDB 0x00bc28f0
-// pdb: BoltShaderProperty::GetViewerStrings | BoltShaderProperty.obj | retail, upstream name already matches, high
-// pdb params: apStrings
-void __stdcall BoltShaderProperty_GetViewerStrings(StrArr* apStrings)
+void BoltShaderProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    WriteToSettingArray(apStrings);
-    char* pStr = _FUN_00a7d330(BoltShaderProperty_ms_RTTI.f0);
-    unsigned int uiIndex = apStrings->m_usSize;
-    unsigned int cnt = apStrings->m_usMaxSize;
-    if (uiIndex >= cnt)
-    {
-        apStrings->SetSize(apStrings->m_usGrowBy + uiIndex);
-    }
-    apStrings->SetAt(uiIndex, pStr);
+    BSShaderProperty::GetViewerStrings(strings);
+    // 0x00fba9a0 initializes the descriptor at 0x01201f68 with this title.
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("BoltShaderProperty"));
 }

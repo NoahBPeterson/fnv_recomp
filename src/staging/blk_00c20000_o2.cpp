@@ -8,7 +8,7 @@ extern "C" void* const DAT_010bf0bc[];
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 
 #include "../../include/BSFadeNode.h"
-#include "../../include/NiLODData.h"
+#include "../../include/NiObject.h"
 #include "../../include/NiPSysBoxEmitter.h"
 #include "../../include/NiPSysModifier.h"
 #include "../../include/NiPSysPositionModifier.h"
@@ -290,8 +290,7 @@ BSFadeNode* __cdecl NiPSysEmitterCtlrData_CreateObject()
     BSFadeNode* p = (BSFadeNode*)BSFadeNode::operator new(0x28);
     if (p)
     {
-        NiLODData* pLodData = (NiLODData*)p;
-        pLodData->NiLODData::NiLODData();
+        new (static_cast<void*>(p)) NiObject; // 0x00c2ba76 calls 0x00a5d3a0
         *(int*)((char*)p + 8) = 0;
         *(int*)((char*)p + 12) = 0;
         *(int*)((char*)p + 16) = 0;

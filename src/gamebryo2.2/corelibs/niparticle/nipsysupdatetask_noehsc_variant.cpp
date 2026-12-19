@@ -34,14 +34,6 @@ struct C25AC0MemoryManager
     void Deallocate(void* apMem);
 };
 extern C25AC0MemoryManager g_C25AC0MemoryManager;
-inline void __cdecl operator delete(void* pvMem)
-{
-    g_C25AC0MemoryManager.Deallocate(pvMem);
-}
-inline void __cdecl operator delete[](void* pvMem)
-{
-    g_C25AC0MemoryManager.Deallocate(pvMem);
-}
 struct C25AC0MemObject
 {
 };
@@ -107,12 +99,6 @@ void __cdecl operator delete(void* pv, int iSize);
 void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* pv, unsigned int uiSize);
 
 extern "C" void* __cdecl FUN_00aa1420(unsigned int size);
-// MSVC uses scalar allocation for the cookie of an empty polymorphic array.
-inline void* __cdecl operator new(unsigned int size)
-{
-    return DAT_011f6238.Alloc(size);
-}
-
 inline void* NiPSysUpdateTask::operator new[](unsigned int size, unsigned int count)
 {
     if (count == 0)

@@ -2,8 +2,8 @@
 #ifndef FNV_BSRANDOM_SINGLETON_H
 #define FNV_BSRANDOM_SINGLETON_H
 
-void* __cdecl operator new(unsigned int);
-void __cdecl operator delete(void*);
+#include <new>
+
 namespace bsrandom_singleton {
 class MersenneTwister
 {

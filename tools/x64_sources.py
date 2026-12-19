@@ -1,0 +1,503 @@
+"""Prepare native Windows build inputs from the original matching sources."""
+
+from x64_startup_objects import port_objects
+from x64_startup_targets import port_targets
+from x64_startup_textures import port_textures
+from x64_startup_vertex_buffers import port_vertex_buffers
+from x64_startup_shaders import port_shaders
+
+from pathlib import Path
+from collections import defaultdict
+import re
+import shutil
+
+from x64_fixes import port_modern_dependencies
+from x64_startup import port_startup
+from x64_startup_crt import port_crt
+from x64_animation_keys import port_keys
+from x64_startup_settings import port_settings
+from x64_startup_files import port_files
+from x64_startup_scene import port_fixed_strings, port_scene
+from x64_startup_memory import port_memory
+from x64_startup_sdm import port_sdm
+from x64_startup_nistream import port_nistream
+from x64_game_settings import port_game_settings
+from x64_game_values import port_game_values
+from x64_calendar import port_calendar
+from x64_accessors import port_accessors
+from x64_combat import port_combat
+from x64_actions import port_actions
+from x64_goals import port_goals
+from x64_strategies import port_strategies
+from x64_plans import port_plans
+from x64_startup_havok import port_havok_memory
+from x64_startup_lifecycle import port_lifecycle
+from x64_startup_movies import port_movies
+from x64_startup_audio import port_audio
+from x64_startup_random import port_random
+from x64_startup_tes_files import port_tes_files
+from x64_startup_tes_cells import port_tes_cell
+from x64_startup_tiles import port_tiles
+from x64_startup_sky import port_sky
+from x64_startup_tasks import port_tasks
+from x64_startup_ai import port_ai
+from x64_startup_tasklets import port_tasklets
+from x64_startup_paths import port_paths
+from x64_startup_obstacles import port_obstacles
+from x64_startup_animation import port_animation
+from x64_startup_loading import port_loading
+from x64_startup_render_cleanup import port_render_cleanup
+from x64_startup_grid import port_grid
+from x64_startup_controls import port_controls
+
+
+SOURCE_SUFFIXES = {'.c', '.cpp', '.h', '.hpp', '.inl'}
+
+# These checks describe the layout of the retail PC executable. In particular,
+# most of the declarations are views of a 32-bit object, not complete classes.
+# The original checks still run when compiling the original tree for x86.
+LAYOUT_TOKEN = r'\b(?:sizeof|offsetof|__builtin_offsetof|__alignof|alignof|FIELD_OFFSET)\s*\('
+LAYOUT_TYPEDEF = re.compile(r'(?m)^[ \t]*(?:typedef\s+char\b|typedef\s+FNVAssert\s*<)[^;{}#]+;')
+LAYOUT_MACRO = re.compile(r'(?m)^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*ASSERT(?:_I)?\([^\r\n]*?\))'
+                          r'(?:[^\n\\]|\\[^\n]|\\\n)*')
+LAYOUT_STATIC_ASSERT = re.compile(r'(?m)^[ \t]*static_assert\s*\([^;{}]+;')
+LAYOUT_ENUM = re.compile(r'(?m)^[ \t]*enum\s*\{[^;{}]+1\s*/\s*\([^;{}]+\}\s*;')
+
+# MSVC x64 requires size_t in both ordinary and placement allocation signatures.
+ALLOC_SIZE = re.compile(r'(\boperator\s+(?:new(?:\s*\[\s*\])?\s*\(\s*|'
+                        r'delete(?:\s*\[\s*\])?\s*\(\s*void\s*\*\s*\w*\s*,\s*))'
+                        r'(?:unsigned(?:\s+(?:int|__w64))?|__size32|uint32_t|[A-Za-z_0-9]*[Ss]ize_?[Tt0-9][A-Za-z_0-9]*|Y2|Q3|TS4)\b'
+                        r'(?!\s+(?:long|short|char)|\s*::)')
+SIZE_TYPEDEF = re.compile(r'(?m)^([ \t]*)typedef\s+(?:unsigned(?:\s+(?:int|__w64))?|uint32_t)\s+'
+                          r'(size_t|hk_size_t)\s*;')
+X86_PADDING = re.compile(r'(?m)^[ \t]*(?:unsigned\s+)?char\s+\w+\s*\[\s*'
+                         r'(?:0x[0-9a-fA-F]+|\d+)\s*-\s*sizeof\s*\([^\n]+?\)\s*\]\s*;')
+
+# The declarations in the matched sources spelled the VC9 32-bit size_t out as
+# unsigned int. These names have fixed, documented signatures in the x64 CRT.
+CRT_SIZE_PARAMS = (
+    'memcpy', 'memmove', 'memset', 'memcmp', 'memchr', 'memcpy_s', 'memmove_s',
+    'wmemchr', 'wmemcmp', 'wmemcpy_s', 'wmemmove_s', 'wmemset',
+    'strcpy_s', 'strncpy_s', 'strcat_s', 'strncat_s', 'strncmp', '_strnicmp', '_strlwr_s',
+    '_strupr_s', 'strnlen', 'strnlen_s', 'sprintf_s', 'vsprintf_s', 'vsnprintf',
+    '_snprintf', '_snprintf_s', '_vsnprintf', '_vsnprintf_s', 'fread', 'fwrite',
+    '_splitpath_s', '_makepath_s', '_alloca', 'malloc', 'calloc', 'realloc',
+)
+CRT_DECL = re.compile(
+    r'(?m)(^[ \t]*(?:(?:extern\s+"C"|extern|inline|static|__declspec\([^\n]*?\))\s+)*'
+    r'(?:const[ \t]+)?(?:void|int|unsigned(?:[ \t]+int)?|char|wchar_t|long|size_t|errno_t)\b'
+    r'[\s*]*(?:__cdecl\s+)?)(\b(?:' + '|'.join((*CRT_SIZE_PARAMS, 'strlen', 'wcslen')) + r')\b)'
+    r'(\s*\([^;{}]*?\))(?=[ \t]*(?:throw\s*\(\s*\)\s*)?;)'
+)
+
+RDTSC = re.compile(r'(?m)^([ \t]*)__asm\s*\{\s*rdtsc\s+mov\s+dword\s+ptr\s*'
+                   r'\[\s*([A-Za-z_]\w*)\s*\]\s*,\s*eax\s*\}')
+SYSTEM_INCLUDE = re.compile(r'(?mi)^[ \t]*#[ \t]*include[ \t]+[<"](?:windows|winnt|windef|winbase|'
+                            r'winuser|winioctl|winsock2?|intrin|d3d9|dsound)\.h[>"]')
+CPP_TOKENS = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\''
+    r'|\bnamespace\s+([A-Za-z_]\w*)\s*\{|\{|\}', re.S,
+)
+FREE_OPERATOR = re.compile(
+    r'(?m)^[ \t]*(?:(?:inline|__forceinline|static|extern(?:[ \t]+"C")?|__cdecl)\s+)*'
+    r'void\s*\*?\s*(?:__cdecl\s+)?operator\s+(new|delete)\s*(\[\])?\s*'
+    r'\(([^;{}]*)\)[ \t]*(?:throw\s*\(\s*\))?\s*([;{])'
+)
+ARRAY_NEW = re.compile(r'\bnew\s+([A-Za-z_][\w: \t]*?(?:\s*\*)?)\s*\[([^\n;\]]+)\]')
+ARRAY_DELETE = re.compile(r'(?m)^([ \t]*)delete\s*\[\s*\]\s*([^;]+);')
+
+
+def namespace_blocks(source):
+    stack = []
+    for token in CPP_TOKENS.finditer(source):
+        if token[1]:
+            stack.append((token[1], token.end()))
+        elif token[0] == '{':
+            stack.append((None, token.end()))
+        elif token[0] == '}' and stack:
+            name, start = stack.pop()
+            if name:
+                yield name, start, token.start()
+
+
+def port_namespace_allocators(source):
+    # VC9's namespace declarations for global new/delete were used to reproduce
+    # the original object. The only nontrivial local definitions are custom
+    # array allocators. Keep their allocator when rewriting their call sites.
+    changes = []
+    arrays = defaultdict(set)
+    if not FREE_OPERATOR.search(source):
+        return source
+    blocks = tuple(namespace_blocks(source))
+    for match in FREE_OPERATOR.finditer(source):
+        # Class bodies are nested brace scopes. Only handle declarations and
+        # definitions at namespace scope.
+        scopes = [(name, start, end) for name, start, end in blocks if start <= match.start() < end]
+        if not scopes:
+            continue
+        namespace, start, _ = max(scopes, key=lambda scope: scope[1])
+        if sum(1 if token[0] == '{' or token[1] else -1 for token in
+               CPP_TOKENS.finditer(source, start, match.start())
+               if token[1] or token[0] in ('{', '}')) != 0:
+            continue
+        kind, brackets, params, ending = match.groups()
+        if brackets and ending == '{':
+            name = 'allocateArrayBytes' if kind == 'new' else 'releaseArrayBytes'
+            arrays[namespace].add(kind)
+            line_end = source.index('(', match.start(), match.end())
+            keyword = source.index('operator', match.start(), line_end)
+            changes.append((keyword, line_end, name))
+            continue
+        end = match.end()
+        if ending == '{':
+            body = re.match(r'[^{}]*\}', source[end:])
+            if not body:
+                continue
+            code = body[0][:-1].strip()
+            if not (kind == 'delete' and not code or
+                    kind == 'new' and ',' in params and re.fullmatch(r'return\s+\w+\s*;', code)):
+                continue
+            end += body.end()
+        changes.append((match.start(), end, '\n' * source[match.start():end].count('\n')))
+
+    for namespace, start, end in blocks:
+        if namespace not in arrays:
+            continue
+        if 'delete' in arrays[namespace]:
+            release = 'releaseArrayBytes'
+        elif namespace in {'fnv_00c44980', 'fnv_00c45b20', 'fnv_00c57d70',
+                           'fnv_00c584a0', 'fnv_00c58f00', 'fnv_00c5a0f0'}:
+            release = '[](void* p) { reinterpret_cast<::MemoryManager&>(g_memoryManager).Deallocate(p); }'
+        else:
+            # These definitions allocate only trivial arrays. Their
+            # deallocation is handled by other engine functions.
+            release = 'fnv_x64::trivial_array_cleanup'
+        if 'new' in arrays[namespace]:
+            for match in ARRAY_NEW.finditer(source, start, end):
+                changes.append((match.start(), match.end(),
+                                f'fnv_x64::allocate_array<{match[1]}>({match[2]}, allocateArrayBytes, {release})'))
+        if 'delete' in arrays[namespace] or namespace == 'fnv_00c45b20':
+            for match in ARRAY_DELETE.finditer(source, start, end):
+                changes.append((match.start(), match.end(),
+                                f'{match[1]}fnv_x64::release_array({match[2]}, {release});'))
+    for start, end, replacement in sorted(set(changes), reverse=True):
+        source = source[:start] + replacement + source[end:]
+    return '#include "fnv_x64_arrays.h"\n' + source if arrays else source
+
+
+def replace_layout_check(match):
+    check = match[0]
+    if not re.search(LAYOUT_TOKEN, check) and not re.search(r'\(\(\w+\*\)0\)->', check):
+        return check
+    if check.lstrip().startswith('typedef') and '?' not in check:
+        return check
+    return '\n' * check.count('\n')
+
+
+def replace_layout_macro(match):
+    # Preserve the original line count for compiler diagnostics, including
+    # macros spanning more than one physical line.
+    definition = match[0]
+    body = definition.split(match[1], 1)[1].replace('\\\n', ' ').lstrip()
+    if not body.startswith(('typedef ', 'static_assert(')):
+        return definition
+    return '#define ' + match[1] + ' static_assert(true, "x86 layout check")' + '\n' * definition.count('\n')
+
+
+def replace_crt_declaration(match):
+    prefix, name, parameters = match.groups()
+    if name in {'strlen', 'wcslen', 'fread', 'fwrite', 'strnlen', 'strnlen_s'}:
+        prefix = re.sub(r'\bunsigned(?:[ \t]+int)?\b', 'size_t', prefix)
+    if name in {'memset', 'memchr', 'wmemchr', 'wmemset'}:
+        # Only the last parameter is a size. "unsigned char" in the
+        # character/value argument must not be widened.
+        opening, count = parameters.rsplit(',', 1)
+        parameters = opening + ',' + re.sub(r'\bunsigned(?:[ \t]+int)?\b', 'size_t', count)
+    else:
+        parameters = re.sub(r'\bunsigned(?:[ \t]+int)?\b(?![ \t]+(?:char|short|long)\b)', 'size_t', parameters)
+    return prefix + name + parameters
+
+
+def replace_alloc_size(match):
+    if match.string[match.end():].lstrip().startswith((')', ',')):
+        # The token may be an unnamed type or the argument in an ordinary
+        # call. The common unnamed primitive and typedef spellings are types.
+        if not re.match(r'^(?:unsigned\b|__size32\b|uint32_t\b|[A-Za-z_0-9]*[Ss]ize_?[Tt]\b|Y2\b|Q3\b|TS4\b)',
+                        match[0][len(match[1]):]):
+            return match[0]
+    return match[1] + 'size_t'
+
+
+def port_assembly(source, relative):
+    source = RDTSC.sub(lambda m: m[1] + m[2] + ' = static_cast<unsigned int>(__rdtsc());'
+                       + '\n' * m[0].count('\n'), source)
+    source = re.sub(r'(?m)^[ \t]*__asm\s*\{\s*vector_start:\s*\}', '', source)
+    source = re.sub(r'__asm\s*\{\s*fld\s+fValue\s+fistp\s+iValue\s*\}',
+                    'iValue = fnv_FloatToInt(fValue);', source)
+    if relative == 'src/fallout_shared/tesobjectweap.cpp':
+        source = '#include "fnv_asm_helpers.h"\n' + source
+        return re.sub(r'__asm\s*\{\s*fld\s+fRadians\s+fsincos\s+fstp\s+c\s+fstp\s+s\s*\}',
+                      'fnv_SinCos(fRadians, s, c);', source)
+    if relative == 'src/fallout/ai/actorpackage.cpp':
+        source = source.replace('void TESPackage::AddRef()', 'unsigned int TESPackage::AddRef()')
+        return source.replace('__asm mov eax, newRefCount', 'return newRefCount;')
+    if relative == 'include/TESPackage.h':
+        return source.replace('    void AddRef();', '    unsigned int AddRef();')
+    if relative == 'include/Actor.h':
+        return source.replace('virtual void Unk_108(void);', 'virtual float Unk_108(void);')
+    if relative == 'src/fallout/magic/magicshaderhiteffect.cpp':
+        return re.sub(r'static_cast<Actor\*>\(pTarget\)->Unk_108\(\);\s*__asm fstp multiplier',
+                      'multiplier = static_cast<Actor*>(pTarget)->Unk_108();', source)
+    if relative == 'src/fallout_shared/tescreature.cpp':
+        source = source.replace('void SaveCreatureSounds();', 'void SaveCreatureSounds(CreatureSounds*);')
+        return re.sub(r'__asm\s*\{\s*mov\s+ecx,\s*sounds\s+call\s+SaveCreatureSounds\s*\}',
+                      'SaveCreatureSounds(sounds);', source)
+    if relative == 'src/fallout_shared/creaturesounds.cpp':
+        return source + '''
+extern "C" void SaveCreatureSounds(CreatureSounds* sounds)
+{
+    static_cast<FUN_005f03a0_shell*>(sounds)->ProcessEntries_005f03a0();
+}
+'''
+    if relative == 'src/bssystemutilities/bsdiscbootsystemutility.cpp':
+        source = source.replace('void BSDiscBootSystemUtility_ResetVtable();',
+                                'void BSDiscBootSystemUtility_ResetVtable(BSDiscBootSystemUtility*);')
+        return re.sub(r'__asm\s*\{\s*mov\s+ecx,\s*this\s+call\s+BSDiscBootSystemUtility_ResetVtable\s*\}',
+                      'BSDiscBootSystemUtility_ResetVtable(this);', source)
+    if relative == 'src/staging/blk_00ae0000_od.cpp':
+        return source + '''
+extern "C" void BSDiscBootSystemUtility_ResetVtable(void* utility)
+{
+    static_cast<FUN_00af3a80_Class*>(utility)->InitPointer();
+}
+'''
+    if relative == 'src/staging/blk_00520000_od.cpp':
+        return re.sub(
+            r'__asm\s*\{[^{}]*call NiObject::LockFreeMap_TESObjectREFR_NiPointer_QueuedReference_LockFreeMapInterface_RemoveAt_00528ce0\s*\}',
+            '''using Slot9 = NiObject* (*)(NiObject*, int, int);
+    const auto table = *reinterpret_cast<Slot9**>(m_obj);
+    const auto remove = &NiObject::LockFreeMap_TESObjectREFR_NiPointer_QueuedReference_LockFreeMapInterface_RemoveAt_00528ce0;
+    (reinterpret_cast<NiObject*>(this)->*remove)(table[9](m_obj, arg, arg));''', source)
+    if relative == 'src/fallout/magic/bhktelekinesislistener_o2_variant.cpp':
+        return re.sub(
+            r'__declspec\(naked\) void\* __fastcall (\w+)\((hkp\w+)\*, void\*, unsigned int\)\s*'
+            r'\{\s*__asm\s*\{\s*sub ecx, [48]\s+jmp bhkTelekinesisListener::Destroy\s*\}\s*\}',
+            r'''void* \1(\2* listener, unsigned int flags)
+{
+    return static_cast<bhkTelekinesisListener*>(listener)->Destroy(flags);
+}''', source)
+    if relative.endswith('/hkpswepttransformdisplayviewer.cpp'):
+        listeners = {
+            '8': 'hkProcess', '28h': 'hkpEntityListener',
+            '2ch': 'hkpWorldPostSimulationListener', '20h': 'hkpPhysicsContextWorldListener',
+        }
+        return re.sub(
+            r'__declspec\(naked\) void (\w+)\(\)\s*\{\s*__asm\s*\{\s*sub ecx, (\w+)\s*\}'
+            r'\s*__asm\s*\{\s*jmp DeleteSweptTransformViewer\s*\}\s*\}',
+            lambda m: f'''void* {m[1]}({listeners[m[2]]}* listener, unsigned int flags)
+{{
+    return DeleteSweptTransformViewer(static_cast<hkpSweptTransformDisplayViewer*>(listener), nullptr, flags);
+}}''', source)
+    return source
+
+
+_ATOMIC_NAME = r'Interlocked(?:Increment|Decrement|CompareExchange|ExchangeAdd)'
+_ATOMIC_IMPORT = re.compile(
+    r'(?m)(?:^|(?<=;))[ \t]*(?:extern "C" )?(?:__declspec\(\w+\) )*'
+    r'(?:long|LONG|int) (?:__declspec\(dllimport\) )?__stdcall\s+' + _ATOMIC_NAME +
+    r'\s*\([^;{}]*?\)\s*(?:throw\(\))?;')
+_ATOMIC_USE = re.compile(r'(?<![\w"])' r'(?:fnv_00a41660::)?(' + _ATOMIC_NAME + r')\b(?!")')
+
+
+def port_source(source, relative, arch='x64'):
+    if relative in {'include/hkpWorldObject.h', 'include/hkpEntity.h'}:
+        # Override the actual referenced-object slot; these were reconstructed
+        # as unrelated stream-writer methods in the matching sources.
+        member = '    virtual ~hkpWorldObject() throw();' if relative.endswith('WorldObject.h') else '    virtual ~hkpEntity() throw();'
+        if member in source:
+            source = source.replace(member, member + '\n    void calcContentStatistics(hkStatisticsCollector*, const hkClass*) const override;')
+    if relative == 'include/AILinearTaskThread.h':
+        source = source.replace('    void StartTaskThread();', '''    void StartTaskThread();
+    void StopTaskThread();
+    void vfn_08() override;
+    void vfn_0c() override;
+    void vfn_10() override;''')
+    source = LAYOUT_MACRO.sub(replace_layout_macro, source)
+    # These checks follow native pointer widths or compare two native views,
+    # not a fixed x86 offset. Keep them active on both targets.
+    if relative not in ('include/BSShaderStage.h', 'src/bsshader/shadowlightshader.cpp',
+                        'include/ImageSpaceEffect.h', 'src/bsshader/imagespaceeffect.cpp',
+                        'src/staging/blk_00e80000_o2.cpp',
+                        'src/bsshader/shaderbuffer.cpp', 'src/bsshader/bsshader.cpp',
+                        'src/gamebryo2.2/corelibs/niconsolerenderer/nid3dpass.cpp',
+                        'src/gamebryo2.2/corelibs/niconsolerenderer/niconsoleshaderdeclaration.cpp',
+                        'src/gamebryo2.2/corelibs/niconsolerenderer/niconsolerenderer_rtm_variant.cpp',
+                        'src/bsshader/bsfadenode.cpp', 'src/bsshader/bsorderednode.cpp',
+                        'src/bsshader/bsbatchrenderer.cpp', 'src/bsshader/bsshaderaccumulator.cpp',
+                        'src/bsshader/lighting30shader_packet.h', 'src/bsshader/lighting30shader.h',
+                        'src/bsshader/lighting30shader_property.h',
+                        'include/BSScissorTriShape.h',
+                        'include/BSRenderStateGroup.h', 'include/BSRenderStateGroupPool.h',
+                        'include/BSShaderPassPool.h',
+                        'src/bsshader/lighting30shader_od_variant_o2_nood_variant.cpp',
+                        'src/fallout_shared/facegen/bsfacegenninode.cpp',
+                        'src/bsshader/shadowscenenode.cpp',  # Win32 portal checks have an explicit _WIN64 guard.
+                        'src/bsshader/bsshadermanager.cpp', 'src/bsshader/bsshaderlightingproperty.cpp',
+                        'src/bsmenu/font.cpp', 'src/bsmenu/debugtext_ob1_variant.cpp',
+                        'src/gamebryo2.2/corelibs/nimain/nirangeloddata.cpp',
+                        'src/gamebryo2.2/corelibs/nimain/niproperty.cpp',
+                        'src/bsaudio/audio_sound_map.h', 'src/bsmenu/menu_storage.h',
+                        'src/bscore/bs_string_map.h', 'include/NiUIntMap.inl', 'include/NiTMapStorage.inl',
+                        'src/bscore/bs_pooled_pointer_list.h',
+                        'src/bssystemutilities/console/bsawardssystemutility_console_decls.h',
+                        'src/fallout/misc/saveload/bgssaveloadfile_types_BGSSaveLoadFile.h'):
+        source = LAYOUT_STATIC_ASSERT.sub(replace_layout_check, source)
+    source = LAYOUT_TYPEDEF.sub(replace_layout_check, source)
+    source = LAYOUT_ENUM.sub(replace_layout_check, source)
+    if relative == 'include/NiDX9RenderState.h':
+        # This range includes live render-state data, not just padding.
+        source = source.replace('0xE20 - sizeof(NiD3DRenderState)', '0xE20 - 8')
+    else:
+        source = X86_PADDING.sub(lambda m: (
+            '    alignas(float) unsigned char storage[3 * sizeof(float)];'
+            if re.search(r'\bstorage\b.*\bNiLight\b', m[0]) else ''
+        ), source)
+    source = ALLOC_SIZE.sub(replace_alloc_size, source)
+    source = SIZE_TYPEDEF.sub(r'\g<1>typedef ::size_t \2;', source)
+    source = CRT_DECL.sub(replace_crt_declaration, source)
+    source = re.sub(r'(\b)__security_check_cookie\(\s*unsigned\s+int\b',
+                    r'\1__security_check_cookie(uintptr_t', source)
+    source = re.sub(r'\bunsigned\s+int(?=\s+__security_cookie\s*;)', 'uintptr_t', source)
+    source = re.sub(r'(?m)(^[ \t]*extern\s+"C"\s+void\s*\*\s*(?:__cdecl\s+)?'
+                    r'__RTDynamicCast\s*\([^;{}]*?\))\s*;', r'\1 throw(...);', source)
+    if '__asm' in source or relative in {
+        'include/TESPackage.h', 'include/Actor.h', 'src/fallout_shared/creaturesounds.cpp',
+        'src/staging/blk_00ae0000_od.cpp',
+    }:
+        source = port_assembly(source, relative)
+    source = re.sub(r'(?m)^[ \t]*extern\s+"C"\s+unsigned\s+long\s+__readfsdword\([^;]*\);', '', source)
+    source = re.sub(r'\b__readfsdword\(\s*0x2[cC]\s*\)', 'FnvThreadLocalStorage()', source)
+    source = re.sub(r'\[\s*SA_(?:Pre|Post)\s*\([^]]*\)\s*\]', '', source)
+    source = re.sub(r'\bextern\s*"C"(?=[A-Za-z_])', 'extern "C" ', source)
+    source = re.sub(r'(?m)^([ \t]*)typedef\s+int\s+ptrdiff_t\s*;', r'\1typedef ::ptrdiff_t ptrdiff_t;', source)
+    source = SYSTEM_INCLUDE.sub(lambda m: '#pragma pack(push, 8)\n' + m[0] + '\n#pragma pack(pop)', source)
+    source = port_namespace_allocators(source)
+    source = port_startup(port_modern_dependencies(source, relative), relative)
+    source = port_tasklets(source, relative)
+    source = port_paths(source, relative)
+    source = port_obstacles(source, relative)
+    result = port_scene(port_files(port_settings(source, relative), relative), relative)
+    result = port_textures(port_targets(port_objects(result, relative), relative), relative)
+    result = port_sdm(port_memory(port_shaders(port_vertex_buffers(result, relative), relative), relative), relative)
+    result = port_lifecycle(port_havok_memory(port_nistream(result, relative), relative), relative)
+    result = port_random(port_audio(port_movies(result, relative), relative), relative)
+    result = port_tiles(port_tes_cell(port_tes_files(result, relative), relative), relative)
+    result = port_sky(result, relative)
+    result = port_tasks(result, relative)
+    result = port_ai(result, relative)
+    result = port_controls(result, relative)
+    result = port_animation(result, relative)
+    result = port_loading(result, relative)
+    result = port_render_cleanup(result, relative)
+    result = port_grid(result, relative)
+    result = port_fixed_strings(result, relative)
+    result = port_crt(result, relative)
+    result = port_keys(result, relative)
+    result = port_game_settings(result, relative)
+    result = port_game_values(result, relative)
+    result = port_calendar(result, relative)
+    result = port_accessors(result, relative)
+    result = port_combat(result, relative)
+    result = port_actions(result, relative)
+    result = port_goals(result, relative)
+    result = port_strategies(result, relative)
+    result = port_plans(result, relative)
+    # Use the tag from the defining header even when a list specialization
+    # is instantiated before that header. MSVC encodes the first declaration.
+    if 'class TES' in result:
+        result = re.sub(r'\bclass (TESWaterForm|TESWeather|TESImageSpace);', r'struct \1;', result)
+    if arch == 'x86' and 'Interlocked' in result:
+        # Hand-declared WinAPI imports collide with Win32 SDK intrinsic macros.
+        # Route address-taken and direct uses through the same stdcall wrappers.
+        result = _ATOMIC_IMPORT.sub(lambda m: '\n' * m[0].count('\n'), result)
+        result = _ATOMIC_USE.sub(r'FnvWin32\1', result)
+    return result
+
+
+def prepare_tree(root, destination, arch='x64'):
+    """Copy sources into the build directory and apply native substitutions."""
+    for directory in ('include', 'src', 'third_party'):
+        for original in (root / directory).rglob('*'):
+            if not original.is_file():
+                continue
+            relative = original.relative_to(root)
+            target = destination / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if relative.as_posix() == 'include/fnv_asm_helpers.h':
+                continue
+            if directory != 'third_party' and original.suffix in SOURCE_SUFFIXES:
+                raw = original.read_bytes()
+                # A number of units contain legacy source characters. Keep their
+                # bytes and preserve the original newline style in the overlay.
+                source = raw.decode('latin1').replace('\r\n', '\n')
+                output = port_source(source, relative.as_posix(), arch)
+                if output != source:
+                    raw = output.replace('\n', '\r\n' if b'\r\n' in raw else '\n').encode('latin1')
+                if not target.is_file() or target.read_bytes() != raw:
+                    target.write_bytes(raw)
+            elif not target.is_file() or original.stat().st_mtime != target.stat().st_mtime:
+                shutil.copy2(original, target)
+    for header in Path(__file__).with_name('x64').iterdir():
+        if header.suffix in {'.h', '.inl'}:
+            shutil.copy2(header, destination / 'include' / header.name)
+    native = Path(__file__).with_name('x64')
+    shutil.copy2(native / 'fnv_settings.cpp', destination / 'src/bsmain/fnv_settings.cpp')
+    shutil.copy2(native / 'fnv_file_finder.inc', destination / 'include/fnv_file_finder.inc')
+
+
+def refresh_selected_tree(root, destination, selected, arch='x64'):
+    """Refresh selected units, their local includes, and shared headers."""
+    if not (destination / 'include/fnv_x64.h').is_file():
+        raise ValueError('the reusable source overlay has not been built')
+    prepare_selected_tree(root, destination, selected, arch)
+
+
+def prepare_selected_tree(root, destination, selected, arch='x64'):
+    """Generate native headers plus the selected source closure, even for a standalone test."""
+    root = root.resolve()
+    selected = set(selected)
+    pending = selected | {
+            item.relative_to(root).as_posix() for item in (root / 'include').rglob('*') if item.is_file()
+    }
+    done = set()
+    while pending:
+        relative = pending.pop()
+        if relative in done:
+            continue
+        done.add(relative)
+        if relative == 'include/fnv_asm_helpers.h':
+            continue
+        original = root / relative
+        target = destination / relative
+        if original.suffix not in SOURCE_SUFFIXES:
+            continue
+        raw = original.read_bytes()
+        source = raw.decode('latin1').replace('\r\n', '\n')
+        output = port_source(source, relative, arch)
+        # The overlay can add relative includes which the original matching
+        # unit did not use. Refresh that dependency closure as well.
+        for header in set(re.findall(r'(?m)^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', source + '\n' + output)):
+            dependency = (original.parent / header).resolve()
+            if dependency.is_relative_to(root) and dependency.is_file():
+                pending.add(dependency.relative_to(root).as_posix())
+        if output != source:
+            raw = output.replace('\n', '\r\n' if b'\r\n' in raw else '\n').encode('latin1')
+        if not target.is_file() or target.read_bytes() != raw:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(raw)
+    for native in Path(__file__).with_name('x64').iterdir():
+        if native.suffix in {'.h', '.inl', '.inc'}:
+            shutil.copy2(native, destination / 'include' / native.name)
+    if 'src/bsmain/setting_h_unit.cpp' in selected:
+        shutil.copy2(Path(__file__).with_name('x64') / 'fnv_settings.cpp',
+                     destination / 'src/bsmain/fnv_settings.cpp')

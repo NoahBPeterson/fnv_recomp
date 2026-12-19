@@ -1,50 +1,52 @@
 #pragma once
+#include "BSSimpleArray.h"
+#include "NavMeshPtr.h"
+#include "NiLayoutCheck.h"
+#include "NiPoint3.h"
 #include "NiRefObject.h"
-#include "DummyPointerMap.h"
+#include "NiTMap.h"
+#include <stddef.h>
 
-class NavMeshCollection;
-class NavMeshPtr;
 class NiSortAdjustNode;
-class SpawnedTarget;
 
 // pdb: class PathingLOSMap, size 0x50, bases: NiRefObject, 11 members
 class PathingLOSMap : public NiRefObject
 {
 public:
-    struct Shell1c
-    {
-        unsigned int unk00;
+    NiTMap<unsigned, unsigned> NavMeshToOffsetMap;
+    char* pTriangleScores;
+    BSSimpleArray<NavMeshPtr> NavMeshes;
+    unsigned int iTotalTriangleCount;
+    unsigned int iTotalTrianglesSeen;
+    unsigned int iTotalTrianglesUnseen;
+    signed char flag38;
+    signed char flag39;
+    NiPoint3 Center;
+    float fRadius;
+    float fSightRadius;
 
-        void AppendValue(NavMeshPtr& ptr);
-        void ReleaseMember();
-    };
-
-    DummyPointerMap NavMeshToOffsetMap; // src: XBOX_RETAIL_PDB +0x8 (old: m_map)
-    union
-    {
-        char* pTriangleScores;
-        char* m_pData;
-    };
-    Shell1c NavMeshes; // src: XBOX_RETAIL_PDB +0x1c (old: m_shell1c)
-    unsigned char unk20[0x0C];
-    unsigned int iTotalTriangleCount; // src: XBOX_RETAIL_PDB +0x2c (old: m_uTotalCount)
-    unsigned char iTotalTrianglesSeen[0x0C]; // src: XBOX_RETAIL_PDB +0x30 (old: unk30)
-    float Center; // src: XBOX_RETAIL_PDB +0x3c (old: f3c)
-    float f40;
-    float f44;
-    float fRadius; // src: XBOX_RETAIL_PDB +0x48 (old: f48)
-    unsigned int fSightRadius; // src: XBOX_RETAIL_PDB +0x4c (old: unk4C)
-
+    PathingLOSMap(NiPoint3 aCenter, float afRadius);
     virtual ~PathingLOSMap();
+    PathingLOSMap(const PathingLOSMap&) = delete;
+    PathingLOSMap& operator=(const PathingLOSMap&) = delete;
 
     void* DestroyAndFree(unsigned int flags);
-    bool BuildNavMeshMap(NavMeshCollection* pNavMeshArray);
+    bool BuildNavMeshMap(BSSimpleArray<NavMeshPtr>& navMeshes);
     char* GetTriangleScore(unsigned int aNavMeshID);
-    void GetMapValue(unsigned int uiKey, unsigned int& ruiValue);
+    bool GetMapValue(unsigned int uiKey, unsigned int& ruiValue);
     char GetLOSValue(unsigned int aiOffset, unsigned short aOffset);
-    char GetNavMeshAndTriangleForIndex(unsigned int aiIndex, SpawnedTarget* aRetNavMesh, unsigned short* aRetTriangle);
-    bool GetUnseenNavMeshAndTriangle(unsigned int aRetNavMesh, unsigned int aRetTriangle);
+    bool GetNavMeshAndTriangleForIndex(unsigned int aiIndex, NavMeshPtr* aRetNavMesh, unsigned short* aRetTriangle);
+    bool GetUnseenNavMeshAndTriangle(NavMeshPtr* aRetNavMesh, unsigned short* aRetTriangle);
     NiSortAdjustNode* CreateSortAdjustNode();
     void ClampNonPositiveTextChars();
     bool HasNavMeshEntry(unsigned int aiNavMeshID);
 };
+
+FNV_NI_LAYOUT_CHECK(LOSMapSize, sizeof(PathingLOSMap), 0x50, 0x78);
+FNV_NI_LAYOUT_CHECK(LOSOffsets, offsetof(PathingLOSMap, NavMeshToOffsetMap), 0x08, 0x10);
+FNV_NI_LAYOUT_CHECK(LOSScores, offsetof(PathingLOSMap, pTriangleScores), 0x18, 0x30);
+FNV_NI_LAYOUT_CHECK(LOSMeshes, offsetof(PathingLOSMap, NavMeshes), 0x1c, 0x38);
+FNV_NI_LAYOUT_CHECK(LOSCount, offsetof(PathingLOSMap, iTotalTriangleCount), 0x2c, 0x50);
+FNV_NI_LAYOUT_CHECK(LOSFlags, offsetof(PathingLOSMap, flag38), 0x38, 0x5c);
+FNV_NI_LAYOUT_CHECK(LOSCenter, offsetof(PathingLOSMap, Center), 0x3c, 0x60);
+FNV_NI_LAYOUT_CHECK(LOSRadius, offsetof(PathingLOSMap, fRadius), 0x48, 0x6c);

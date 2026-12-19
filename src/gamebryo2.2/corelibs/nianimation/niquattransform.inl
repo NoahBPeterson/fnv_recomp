@@ -1,26 +1,15 @@
 #include "../../../../include/NiQuatTransform.h"
 
-// The original copies the translation and rotation as plain data; the shared NiQuaternion declares an out-of-line operator=.
-struct NiQuaternionValue
-{
-    float m_fVectorX, m_fVectorY, m_fVectorZ, m_fScalarPart;
-};
+#include <float.h>
 
-extern NiPoint3 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-extern float DAT_01096b8c;
-
-#pragma optimize("", off)
 // @fnv 0x00494260
-// pdb: NiQuatTransform::IsTransformInvalid | NiBlendAccumTransformInterpolator.obj | debug, call graph, medium
+// The PC invalid point, quaternion (initialized at 0x00fb4b60), and scale
+// all contain the same sentinel. No retail constant storage is needed.
 NiQuatTransform::NiQuatTransform()
-{
-    *(NiPoint3*)&m_kTranslate = DAT_011a8400;
-    *(NiQuaternionValue*)&m_kRotate = *(const NiQuaternionValue*)&DAT_011f3704;
-    m_fScale = DAT_01096b8c;
-}
-
-#pragma optimize("", on)
+    : m_kTranslate(-FLT_MAX), y(-FLT_MAX), z(-FLT_MAX),
+      m_kRotate(-FLT_MAX), qy(-FLT_MAX), qz(-FLT_MAX), qw(-FLT_MAX),
+      m_fScale(-FLT_MAX)
+{}
 // @fnv 0x00a39180
 bool NiQuatTransform::IsInvalid() const
 {

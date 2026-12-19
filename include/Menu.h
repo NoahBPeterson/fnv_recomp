@@ -55,6 +55,7 @@ public:
     void ParseMenuXML(const char*);
     void SetModal(int id) { iIsModal = id; }
     Tile* CreateTileFromTemplate(Tile*, const char*, Tile*);
+    void Menu_AddTemplate(Tile__TileTemplate*);
     Tile* GetTile();
     unsigned int GetVisibilityState();
     void SetCurrentPageFromChar(unsigned char);

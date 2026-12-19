@@ -1,0 +1,445 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include "INISettingCollection.h"
+#include "INIPrefSettingCollection.h"
+#include "SettingT.h"
+#include "fnv_setting_globals.h"
+#include "fnv_startup_settings.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+// This probe does not load the Gamebryo memory manager. These are test-only
+// adapters for the diagnostic viewer; no stub is added to the game link.
+void* _NiMalloc_00aa1070(unsigned int size) { return std::malloc(size); }
+void _NiFree_00aa10f0(void* data) { std::free(data); }
+
+#include "fnv_game_setting_data.h"
+#include "fnv_game_values.h"
+#include "fnv_tes_metadata.h"
+#include "fnv_calendar.h"
+
+namespace {
+struct Override {
+    const void* data;
+    unsigned length;
+    unsigned tag = 0x41544144;
+    bool NextChunk() { return true; }
+    unsigned GetChunkSize() const { return length; }
+    unsigned GetChunkID() const { return tag; }
+    bool GetChunkData(void* dst, unsigned = 0) {
+        if (!data)
+            return false;
+        std::memcpy(dst, data, length);
+        return true;
+    }
+};
+
+// Read only the leading GMST group of the standard PC master. The probe
+// supplies a bounded stream; the EDID and DATA readers are the game's.
+struct MasterStream {
+    FILE* file;
+    unsigned remaining;
+    unsigned tag = 0;
+    unsigned size = 0;
+    std::string raw;
+
+    unsigned ReadRawData(void* dst, unsigned bytes) {
+        if (bytes > remaining || std::fread(dst, 1, bytes, file) != bytes)
+            return 0;
+        remaining -= bytes;
+        return bytes;
+    }
+    unsigned GetChunkID() const { return tag; }
+    unsigned GetChunkSize() const { return size; }
+    bool NextChunk() {
+        return FnvTES::ReadChunk(*this, false, tag, size) && size <= remaining;
+    }
+    bool GetChunkData(void* dst, unsigned = 0) {
+        if (ReadRawData(dst, size) != size)
+            return false;
+        raw.assign(static_cast<const char*>(dst), size);
+        return true;
+    }
+};
+
+// Exercise the actual clock with stand-alone value storage. File reads below
+// are bounded to the GLOB group; they never write to the installed master.
+struct ClockValue {
+    float value;
+    float GetValue() const { return value; }
+    void SetValue(float next) { value = next; }
+};
+
+bool CheckClock(ClockValue (&values)[6])
+{
+    FnvTime::Clock<ClockValue> clock;
+    const auto lookup = [&](unsigned id) -> ClockValue* {
+        return id >= 0x35 && id <= 0x3a ? &values[id - 0x35] : nullptr;
+    };
+    if (clock.Year() != 77 || clock.Month() != 7 || clock.Day() != 17 || clock.Hour() != 12 ||
+        clock.DaysPassed() != 1 || clock.HoursPassed() != 24 || clock.MinutesPassed() != 1440)
+        return false;
+    if (!clock.Bind(lookup) || clock.Scale() != 30 || clock.Elapsed() != 5.5f ||
+        clock.Weekday() != 5 || clock.Season() != 2 || clock.HoursPassed() != 132 ||
+        clock.MinutesPassed() != 7920 || std::strcmp(clock.Date().text, "10.18.81"))
+        return false;
+    float hour;
+    unsigned year, month;
+    signed char day;
+    clock.Snapshot(hour, year, month, day);
+    if (hour != 12 || year != 2281 || month != 9 || day != 18)
+        return false;
+    clock.Update(0);
+    if (clock.refresh || clock.Elapsed() != 5.5f)
+        return false;
+    for (int i = 0; i < 12; ++i)
+        clock.Update(120);
+    if (clock.Hour() != 24 || clock.rollovers || clock.Day() != 18)
+        return false;
+    clock.Update(120);
+    clock.Snapshot(hour, year, month, day);
+    if (hour != 1 || day != 19 || clock.rollovers != 1 || clock.Weekday() != 6 ||
+        std::fabs(clock.Elapsed() - (6.f + 1.f / 24.f)) > 0.00001f)
+        return false;
+    for (int i = 0; i < 12; ++i) {
+        values[1].value = static_cast<float>(i);
+        values[2].value = FnvTime::MonthLengths[i];
+        values[3].value = 23.5f;
+        clock.Update(120);
+        if (clock.Hour() != .5f || clock.Day() != 1 || clock.Month() != (i + 1) % 12 ||
+            clock.Year() != (i == 11 ? 2282u : 2281u))
+            return false;
+    }
+    const float original = values[4].value;
+    if (clock.Bind([&](unsigned id) { return id == 0x3a ? nullptr : lookup(id); }))
+        return false;
+    clock.Update(120);
+    return clock.Year() == 77 && !clock.scale && !clock.elapsed && values[4].value == original;
+}
+
+bool CheckMasterClock(FILE* file)
+{
+    using namespace FnvTES;
+    constexpr auto glob = Tag('G', 'L', 'O', 'B');
+    MasterStream stream{file, 0};
+    FormRecordHeader header{};
+    unsigned budget = 16u << 20; // stock GLOB follows the GMST and texture groups
+    do {
+        stream.remaining = budget;
+        if (!ReadRecord(stream, false, header) || header.form != GRUP ||
+            header.length < RecordBytes || header.length > budget)
+            return false;
+        budget -= header.length;
+        if (header.flags != glob && std::fseek(file, long(header.length - RecordBytes), SEEK_CUR))
+            return false;
+    } while (header.flags != glob);
+    unsigned left = header.length - RecordBytes, seen = 0;
+    ClockValue values[6]{};
+    while (left) {
+        stream.remaining = left;
+        if (!ReadRecord(stream, false, header) || header.form != glob || header.length > stream.remaining)
+            return false;
+        left = stream.remaining - header.length;
+        if (header.iFormID < 0x35 || header.iFormID > 0x3a) {
+            if (std::fseek(file, long(header.length), SEEK_CUR))
+                return false;
+            continue;
+        }
+        const unsigned index = header.iFormID - 0x35;
+        if ((header.flags & Compressed) || (seen & (1u << index)))
+            return false;
+        stream.remaining = header.length;
+        while (stream.remaining) {
+            if (!stream.NextChunk())
+                return false;
+            if (stream.tag == Tag('F', 'L', 'T', 'V')) {
+                if (stream.size != sizeof(float) || (seen & (1u << index)) ||
+                    !stream.GetChunkData(&values[index].value))
+                    return false;
+                seen |= 1u << index;
+            } else {
+                if (std::fseek(file, long(stream.size), SEEK_CUR))
+                    return false;
+                stream.remaining -= stream.size;
+            }
+        }
+    }
+    if (seen != 0x3f || !CheckClock(values))
+        return false;
+    std::puts("FalloutNV.esm GLOB: 6 clock values; 10.18.2281 12:00, scale 30, AI day 18 -> 19 verified.");
+    return true;
+}
+
+bool CheckMaster(FILE* file)
+{
+    using namespace FnvTES;
+    constexpr unsigned gmst = Tag('G', 'M', 'S', 'T');
+    MasterStream stream{file, RecordBytes};
+    FormRecordHeader header{};
+    if (!ReadRecord(stream, false, header) || header.form != TES4 || header.length > 0x100000 ||
+        std::fseek(file, static_cast<long>(header.length), SEEK_CUR))
+        return false;
+    stream.remaining = RecordBytes;
+    if (!ReadRecord(stream, false, header) || header.form != GRUP || header.flags != gmst ||
+        header.length < RecordBytes || header.length > 0x1000000)
+        return false;
+    unsigned left = header.length - RecordBytes;
+    struct Counts { unsigned matched = 0, changed = 0, unknown = 0; } floats, integers, strings;
+    while (left) {
+        stream.remaining = left;
+        if (!ReadRecord(stream, false, header) || header.form != gmst || (header.flags & Compressed) ||
+            header.length > stream.remaining)
+            return false;
+        left = stream.remaining - header.length;
+        stream.remaining = header.length;
+        if (!stream.NextChunk() || !FnvGame::ReadRecord(stream, [&](MasterStream& input, const char* key) {
+            auto* value = GameSettingCollection::Instance()->SettingCollectionMap_Setting_GetPtr(key);
+            auto& total = *key == 'f' ? floats : *key == 'i' ? integers : strings;
+            if (!value) {
+                ++total.unknown;
+                std::printf("Unregistered GMST: %s\n", key);
+                return true;
+            }
+            const unsigned type = value->Setting_DataType();
+            const unsigned expected = *key == 'f' ? 5 : *key == 'i' ? 3 : *key == 's' ? 6 : 99;
+            if (type != expected)
+                return false;
+            const auto bytes = [&]() -> const char* {
+                if (type == 6)
+                    return value->String();
+                return type == 5 ? reinterpret_cast<const char*>(value->Float()) :
+                                   reinterpret_cast<const char*>(value->Int());
+            };
+            const auto length = [&]() { return type == 6 ? std::strlen(value->String()) + 1 : sizeof(int); };
+            const std::string before(bytes(), length());
+            if (!FnvGame::ReadValue(input, *value) || input.remaining || length() != input.raw.size() ||
+                std::memcmp(bytes(), input.raw.data(), input.raw.size()) ||
+                GameSettingCollection::Instance()->SettingCollectionMap_Setting_GetPtr(key) != value)
+                return false;
+            ++total.matched;
+            total.changed += before != input.raw;
+            return true;
+        }))
+            return false;
+        if (stream.remaining && std::fseek(file, static_cast<long>(stream.remaining), SEEK_CUR))
+            return false;
+    }
+    std::printf("FalloutNV.esm GMST: %u floats, %u integers, %u strings verified; %u/%u/%u changed defaults.\n",
+                floats.matched, integers.matched, strings.matched, floats.changed, integers.changed, strings.changed);
+    return floats.matched == 452 && floats.unknown == 6 && integers.matched == 60 && !integers.unknown &&
+           strings.matched == 129 && strings.unknown == 1 && floats.changed && integers.changed && strings.changed;
+}
+
+bool CheckValues()
+{
+    struct Row { const char* key; Setting* value; int number; const char* text; };
+    const Row entries[] = {
+#define FNV_GAME_INT(id, key, initial) {key, &FnvGame::Value_##id, initial, nullptr},
+#define FNV_GAME_STRING(id, key, initial) {key, &FnvGame::Value_##id, 0, initial},
+#define FNV_GAME_EXISTING(id, key, initial) {key, &g_##id, 0, initial},
+#define FNV_GAME_INDEXED(id, key, initial) {key, *FnvGame::LabelTable<0x##id>(), 0, initial},
+#include "fnv_game_values.inl"
+#undef FNV_GAME_INT
+#undef FNV_GAME_STRING
+#undef FNV_GAME_EXISTING
+#undef FNV_GAME_INDEXED
+    };
+    static_assert(sizeof(entries) / sizeof(Row) == 1952);
+    auto& game = *GameSettingCollection::Instance();
+    for (const auto& item : entries) {
+        Setting* value = nullptr;
+        if (!game.GetSetting(item.key, &value) || value != item.value ||
+            (item.text ? value->Setting_DataType() != 6 || !value->String() || std::strcmp(value->String(), item.text)
+                       : value->Setting_DataType() != 3 || *value->Int() != item.number))
+            return false;
+    }
+    auto** actions = FnvGame::LabelTable<0x011d51d0>();
+    for (int i = 0; i < 28; ++i)
+        if (!actions[i] || FnvGame::MatchAction(actions[i]->Name()) != i)
+            return false;
+    if (FnvGame::MatchAction("sUActnForward") != 0 || FnvGame::MatchAction("Forward") != 0 ||
+        FnvGame::MatchAction("sUActnGrab") != 27 || FnvGame::MatchAction("NotAnAction") != 28 ||
+        *FnvGame::LabelTable<0x011d52f0>() || FnvGame::LabelTable<0x011d52f0>()[84] ||
+        game.SettingCollectionMap_Setting_GetPtr("iRadioUpdateInterval:Audio"))
+        return false;
+    auto& integer = FnvGame::Value_011c399c;
+    int replacement = -42;
+    Override valid{&replacement, 4}, invalid{&replacement, 2};
+    if (!FnvGame::ReadValue(valid, integer) || FnvGame::ReadValue(invalid, integer) || *integer.Int() != -42)
+        return false;
+    *integer.Int() = 100;
+    auto* forward = *FnvGame::LabelTable<0x011d51d0>();
+    Override update{"Move ahead", 11}, restore{"Forward", 8};
+    return FnvGame::ReadValue(update, *forward) && FnvGame::MatchAction("Move ahead") == 0 &&
+           FnvGame::MatchAction("sUActnForward") == 0 && FnvGame::ReadValue(restore, *forward);
+}
+
+bool CheckGameSettings()
+{
+    struct Item { const char* key; Setting* object; float expected; };
+    const Item entries[] = {
+#define FNV_GAME_FLOAT(id, address, key, initial) {key, &FnvGame::Float##id, initial},
+#define FNV_SHARED_FLOAT FNV_GAME_FLOAT
+#include "fnv_game_floats.inl"
+#undef FNV_SHARED_FLOAT
+#undef FNV_GAME_FLOAT
+    };
+    static_assert(sizeof(entries) / sizeof(Item) == 1786);
+    auto& game = *GameSettingCollection::Instance();
+    for (const auto& item : entries) {
+        Setting* found = nullptr;
+        if (!game.GetSetting(item.key, &found) || found != item.object || found->Setting_DataType() != 5 ||
+            std::memcmp(found->Float(), &item.expected, sizeof(float)) || found->IsPrefSetting())
+            return false;
+    }
+    if (&FnvGame::Float37 != &g_011ca094 || &FnvGame::Float721 != &g_011cfb38)
+        return false;
+    auto* first = game.SettingCollectionMap_Setting_GetPtr("fmagicballoptimaldistance");
+    if (first != &FnvGame::Float1 || *first->Float() != 1000.f)
+        return false;
+    {
+        SettingT<GameSettingCollection> duplicate("fMagicBallOptimalDistance", 13.f);
+        if (game.SettingCollectionMap_Setting_GetPtr(duplicate.Name()) != first)
+            return false;
+    }
+    float change = -42.5f;
+    Override data{&change, 4}, malformed{&change, 3}, shortRead{nullptr, 4};
+    if (game.SettingCollectionMap_Setting_GetPtr(first->Name()) != first ||
+        !FnvGame::ReadValue(data, *first) || FnvGame::ReadValue(malformed, *first) ||
+        FnvGame::ReadValue(shortRead, *first) || *FnvGame::Float1.Float() != change)
+        return false;
+    *first->Float() = 1000.f;
+    {
+        SettingT<GameSettingCollection> text("sTestOverride", "before");
+        Override replacement{"after", 6}, truncated{"bad", 3};
+        if (!FnvGame::ReadValue(replacement, text) || !FnvGame::ReadValue(replacement, text) ||
+            FnvGame::ReadValue(truncated, text) || std::strcmp(text.String(), "after") ||
+            game.SettingCollectionMap_Setting_GetPtr("sTestOverride") != &text)
+            return false;
+    }
+    return !game.SettingCollectionMap_Setting_GetPtr("sTestOverride");
+}
+}
+
+int wmain(int argc, wchar_t** argv)
+{
+    ClockValue clock[6] = {{2281}, {9}, {18}, {12}, {5}, {30}};
+    if (!CheckClock(clock))
+        return 13;
+    std::puts("Calendar: AI cache, midnight, all 12 month boundaries and missing form checks passed.");
+    if (!CheckGameSettings() || !CheckValues())
+        return 10;
+    std::puts("Game settings: 1786 floats, 350 integers, 1602 strings, shared identities, overrides, duplicate and lifetime checks passed.");
+    if (argc == 2) {
+        FILE* master = nullptr;
+        if (_wfopen_s(&master, argv[1], L"rb"))
+            return 11;
+        const bool ok = CheckMaster(master) && CheckMasterClock(master);
+        std::fclose(master);
+        if (!ok)
+            return 12;
+    }
+    static_assert(sizeof(Setting) == 3 * sizeof(void*), "vtable, setting value and key");
+    char root[MAX_PATH], ini[MAX_PATH], prefs[MAX_PATH];
+    const DWORD len = ::GetCurrentDirectoryA(sizeof(root), root);
+    if (!len || len >= sizeof(root) ||
+        sprintf_s(ini, "%s\\Fallout.ini", root) < 1 ||
+        sprintf_s(prefs, "%s\\FalloutPrefs.ini", root) < 1)
+        return 1;
+    auto& main = *SettingT<INISettingCollection>::GetCollection();
+    auto& pref = *SettingT<INIPrefSettingCollection>::GetCollection();
+    auto& render = FnvStartup::RendererSettings();
+    if (!g_011cdd78.String() || std::strcmp(g_011cdd78.String(), "Characters\\_1stPerson\\Skeleton.NIF") ||
+        main.GetPtr("sFirstPersonSkeleton") || pref.GetPtr("sFirstPersonSkeleton") ||
+        render.GetPtr("sFirstPersonSkeleton") || g_011cdd78.IsPrefSetting())
+        return 20;
+    if (&main == &pref || &pref == &render || main.GetPtr("INUMHWTHREADS:general") != &g_011c3ea4 ||
+        pref.GetPtr("bFull Screen:Display") != &g_011c77b4 || render.GetPtr("iSize W:Display") != &g_011c73dc)
+        return 2;
+    if (render.GetPtr("fLODFadeOutMultActors:LOD") != &g_011c3ec0 || *g_011c3ec0.Float() != 2.5f ||
+        render.GetPtr("fLODFadeOutMultItems:LOD") != &g_011c3d0c || *g_011c3d0c.Float() != 3.0f ||
+        render.GetPtr("fLODFadeOutMultObjects:LOD") != &g_011c3d78 || *g_011c3d78.Float() != 5.0f)
+        return 21;
+    if (main.GetPtr("iSimType:HAVOK") != &g_011cc2e8 || *g_011cc2e8.Int() != 1 ||
+        !::WritePrivateProfileStringA("HAVOK", "iSimType", "4", ini))
+        return 23;
+
+    Setting unknown("bUnknown:General", 1);
+    Setting empty("sEmpty:General", "default");
+    Setting malformed("iBad:General", 42);
+    Setting color("rTest:Colors", 0);
+    main.Add(&unknown);
+    main.Add(&empty);
+    main.Add(&malformed);
+    main.Add(&color);
+    if (*g_01202da8.Int() != 5 || *g_01202db4.Int() != 20 ||
+        g_011ca0a8.GetBoolValue() || main.GetPtr("bDefaultCOCPlacement:General") != &g_011ca0a8 ||
+        main.GetPtr("iRadioUpdateInterval:Audio") != &g_011dd5cc || g_011dd5cc.GetUInt() != 75 ||
+        main.GetPtr("bBlockMessageBoxes:MESSAGES") != &g_011deb3c || g_011deb3c.GetBoolValue() ||
+        !::WritePrivateProfileStringA("MESSAGES", "bBlockMessageBoxes", "1", ini) ||
+        !::WritePrivateProfileStringA("Audio", "iRadioUpdateInterval", "120", ini) ||
+        !::WritePrivateProfileStringA("General", "bDefaultCOCPlacement", "1", ini) ||
+        !::WritePrivateProfileStringA("BackgroundLoad", "iPostProcessMilliseconds", "2", ini) ||
+        !::WritePrivateProfileStringA("BackgroundLoad", "iPostProcessMillisecondsLoadingQueuedPriority", "12", ini) ||
+        !g_011d71a0.GetBoolValue() ||
+        !::WritePrivateProfileStringA("Pathfinding", "bBackgroundNavmeshUpdate", "0", ini) ||
+        !::WritePrivateProfileStringA("General", "iNumHWThreads", "8", ini) ||
+        !::WritePrivateProfileStringA("General", "sIntroSequence", "main_intro.bik", ini) ||
+        !::WritePrivateProfileStringA("General", "sEmpty", "", ini) ||
+        !::WritePrivateProfileStringA("General", "iBad", "garbage", ini) ||
+        !::WritePrivateProfileStringA("Colors", "rTest", "12,34,56", ini) ||
+        !::WritePrivateProfileStringA("Display", "iSize W", "1400", prefs) ||
+        !::WritePrivateProfileStringA("Display", "bFull Screen", "0", prefs) ||
+        !::WritePrivateProfileStringA("Display", "fGamma", "0.875", prefs) ||
+        !::WritePrivateProfileStringA("LOD", "fLODFadeOutMultActors", "7.25", prefs) ||
+        !::WritePrivateProfileStringA("LOD", "fLODFadeOutMultItems", "4.5", prefs) ||
+        !::WritePrivateProfileStringA("LOD", "fLODFadeOutMultObjects", "6.75", prefs) ||
+        !::WritePrivateProfileStringA("Unrelated", "sKeep", "untouched", prefs))
+        return 3;
+
+    main.j_ReadSettingsFromFile_SettingCollection_VSetting_QEAA_NPEBD_Z(ini);
+    render.j_ReadSettingsFromFile_SettingCollection_VSetting_QEAA_NPEBD_Z(prefs);
+    pref.j_ReadSettingsFromFile_SettingCollection_VSetting_QEAA_NPEBD_Z(prefs);
+    if (*g_011c3ec0.Float() != 7.25f || *g_011c3d0c.Float() != 4.5f || *g_011c3d78.Float() != 6.75f)
+        return 22;
+    if (*g_011cc2e8.Int() != 4)
+        return 24;
+    if (!g_011deb3c.GetBoolValue() || g_011dd5cc.GetUInt() != 120 ||
+        *g_01202da8.Int() != 2 || *g_01202db4.Int() != 12 ||
+        !g_011ca0a8.GetBoolValue() ||
+        *g_011c3ea4.Int() != 8 || std::strcmp(g_011de72c.String(), "main_intro.bik") != 0 ||
+        g_011d71a0.GetBoolValue() || !unknown.GetBoolValue() || empty.String()[0] || *malformed.Int() != 42 ||
+        color.GetUInt() != 0x0c2238ff || g_011c77b4.GetBoolValue() || *g_011c71ac.Float() != 0.875f ||
+        *g_011c73dc.Int() != 1400 || g_011c3ea4.IsPrefSetting() || !g_011c73dc.IsPrefSetting())
+        return 4;
+
+    // Re-reading an owned string must not orphan/leak the old storage.
+    if (!::WritePrivateProfileStringA("General", "sIntroSequence", "second.bik", ini))
+        return 5;
+    main.ReadAllSettings();
+    if (std::strcmp(g_011de72c.String(), "second.bik") != 0 ||
+        main.GetPtr("sIntroSequence:General") != &g_011de72c)
+        return 6;
+    main.Remove(&unknown);
+    main.Remove(&empty);
+    main.Remove(&malformed);
+    main.Remove(&color);
+    if (main.GetPtr("sEmpty:General"))
+        return 7;
+
+    *g_011c77b4.Bool() = true;
+    *g_011c73dc.Int() = 1920;
+    if (!FnvStartup::WritePreferences() ||
+        ::GetPrivateProfileIntA("Display", "bFull Screen", 0, prefs) != 1 ||
+        ::GetPrivateProfileIntA("Display", "iSize W", 0, prefs) != 1400)
+        return 8;
+    char unrelated[32];
+    ::GetPrivateProfileStringA("Unrelated", "sKeep", "", unrelated, sizeof(unrelated), prefs);
+    if (std::strcmp(unrelated, "untouched") != 0)
+        return 9;
+    std::puts("Settings: main/renderer/prefs, typed values, defaults, string reload and scoped save passed.");
+    return 0;
+}

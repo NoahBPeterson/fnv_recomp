@@ -17,6 +17,7 @@
 
 #include "../../include/EnchantmentItem.h"
 #include "../../include/MagicItem.h"
+#include "../../include/NiPoint3.h"
 #include "../../include/SL.h"
 #include "../../include/TESBoundObject.h"
 #include "../../include/TESEnchantableForm.h"
@@ -298,11 +299,6 @@ FUN_00623430::FUN_00623430()
 }  // namespace fnv_00623430
 
 struct FUN_0066deb0;
-struct FUN_0066deb0_vec
-{
-    float x, y, z;
-    FUN_0066deb0_vec();
-};
 struct G2
 {
     void AddHead(FUN_0066deb0* const& item);
@@ -311,12 +307,11 @@ struct FUN_0066deb0
 {
     FUN_0066deb0* prev;
     FUN_0066deb0* next;
-    FUN_0066deb0_vec pos;
+    NiPoint3 pos;
     int id;
     int flags;
     FUN_0066deb0();
 };
-extern FUN_0066deb0_vec _NiPoint3_ZERO;
 extern int DAT_011d60cc;
 extern G2 g_011d6124;
 // Initializes prev/next to null, pos to zero, flags to 0, assigns a fresh id from DAT_011d60cc, increments it, and adds this to g_011d6124.
@@ -326,7 +321,7 @@ FUN_0066deb0::FUN_0066deb0()
 {
     prev = 0;
     next = 0;
-    pos = _NiPoint3_ZERO;
+    pos = NiPoint3::ZERO;
     flags = 0;
     id = DAT_011d60cc;
     DAT_011d60cc++;

@@ -1,5 +1,6 @@
 // bsshader/distantlodshader.cpp: DistantLODShader, BSShader, RSShader, LodCompiler (13 functions)
 
+#include "../../include/BSShaderFactories.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DShader.h"
 #include "../../include/NiD3DShaderDeclaration.h"
@@ -440,7 +441,7 @@ extern unsigned int _data_011c16bc;
 // src: COMMUNITY 0x00bd5920
 // pdb: DistantLODShader::CreateShader | DistantLODShader.obj | retail, upstream name already matches, high
 // pdb locals: spShaderDecl, pshader
-FUN_00bd5670* DistantLODShader_CreateShader()
+NiShader* BSShaderFactories::CreateDistantLOD()
 {
     NiD3DVertexDeclaration* declaration = NiD3DVertexDeclaration::Create((NiRenderer*)DAT_011f9508, 4, 1);
 
@@ -460,7 +461,7 @@ FUN_00bd5670* DistantLODShader_CreateShader()
     result->f80();
     result->f48(declaration);
 
-    return result;
+    return reinterpret_cast<NiShader*>(result);
 }
 
 struct FUN_00bd5a40_shell

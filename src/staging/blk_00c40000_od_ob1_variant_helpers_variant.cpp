@@ -4524,7 +4524,6 @@ struct Vec3A { float x,y,z; Vec3A() {} Vec3A(float a,float b,float c) : x(a),y(b
 struct Vec2A { float x,y; Vec2A() {} Vec2A(float a,float b) : x(a),y(b) {} };
 struct ColorA { float r,g,b,a; ColorA() : r(0),g(0),b(0),a(0) {} };
 extern const NiPoint3 DAT_011a9484;
-inline void* __cdecl operator new[](unsigned int size) { return g_memoryManager.Allocate(size); }
 NiTriShape* __cdecl BSTestObjects_CreateSquare(float afRadius, NiPoint3* apCenter, ColorA* apColor);
 struct RefObj5b {
 
@@ -8392,9 +8391,6 @@ struct ObjC44 {
         InterlockedDecrement(&b.p->count);
     }
 };
-inline void operator delete[](void* p) {
-    _g_memoryManager.Deallocate(p);
-}
 struct OwnerC44 {
     ObjC44** unk00;
     void BSParallelTaskManager_dtor();

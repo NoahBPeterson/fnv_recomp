@@ -4,13 +4,17 @@
 #include "../include/NiTMallocInterface.h"
 #include "CameraPathManager.h"
 #include "../include/BGSCameraPath.h"
+#include "../include/CameraPathState.h"
 #include "../include/CameraShotData.h"
 #include "../include/NiFormArray.h"
 #include "../include/TESForm.h"
 #include "../include/NiFile.h"
 
-#include "../include/TESFile.h"
 void* __cdecl operator new(unsigned int);
+
+BGSCameraPath* g_forcedCameraPath = 0;
+BGSCameraPath* g_queuedCameraPath = 0;
+BGSCameraPath* g_currentCameraPath = 0;
 
 // Constructs a NiTPrimitiveArray<BGSCameraPath*> by forwarding maxSize and growBy to the NiTArray base constructor.
 // @fnv 0x0058bc30
@@ -70,42 +74,30 @@ void CameraPathManager::UpdateCameraPaths()
     m_kCameraPathList.Compact();
 }
 
-struct FUN_0058b510_shell
-{
-    TESFile* GetCameraPathToPlay(unsigned int apActionRef, unsigned int apTargetRef);
-};
-// This flag-check entry point is not declared by the shared TESFile header.
-bool __fastcall IsTESFileFlag80Set(TESFile* file);
-bool __fastcall _ref_008256d0(const char* s);
 // @fnv 0x0058bb50
 // src: COMMUNITY 0x0058bb50
 // pdb: BGSCameraPathManager::GetCameraPathToPlay | BGSCameraPathManager.obj | retail, upstream name already matches, high
 // pdb params: apActionRef, apTargetRef
 // pdb locals: pretpath, icount, i, ppath
-TESFile* CameraPathManager::BGSCameraPathManager_GetCameraPathToPlay(unsigned int apActionRef, unsigned int apTargetRef)
+BGSCameraPath* CameraPathManager::GetCameraPathToPlay(TESObjectREFR* apActionRef, TESObjectREFR* apTargetRef)
 {
-    TESFile* pFile = 0;
+    BGSCameraPath* result = 0;
     if (apActionRef)
     {
         unsigned int count = PathArray.GetSize();
         for (unsigned int i = 0; i < count; ++i)
         {
-            TESForm* form = PathArray.GetFormAt(i);
-            if (form)
-                pFile = reinterpret_cast<FUN_0058b510_shell*>(form)->GetCameraPathToPlay(apActionRef, apTargetRef);
-            if (pFile)
+            BGSCameraPath* path = static_cast<BGSCameraPath*>(PathArray.GetFormAt(i));
+            if (path)
+                result = path->GetCameraPathToPlay(apActionRef, apTargetRef);
+            if (result)
                 break;
         }
     }
-    if (pFile)
-    {
-        if (IsTESFileFlag80Set(pFile))
-        {
-            if (!_ref_008256d0(pFile->GetName()))
-                pFile = 0;
-        }
-    }
-    return pFile;
+    // The PC checks the first selected path after the loop, without retrying.
+    if (result && result->IsFlag80Set() && !result->GetShotList()->IsEmpty())
+        result = 0;
+    return result;
 }
 
 extern int DAT_01032748;

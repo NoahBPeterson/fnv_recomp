@@ -1,6 +1,6 @@
 #include "../../../../include/NiPixelData.h"
 #include "../../../../include/NiGlobalStringTable.h"
-// gamebryo2.2/corelibs/nimain/niglobalstringtable_decls.h: declares NiGlobalStringTable, NiPlaybackStat, NiPlaybackTimestamp, NiPlaybackManager, NiPlaybackFile
+// gamebryo2.2/corelibs/nimain/niglobalstringtable_decls.h: declares NiGlobalStringTable, NiPlaybackTimestamp, NiPlaybackManager, NiPlaybackFile
 #ifndef NIGLOBALSTRINGTABLE_DECLS_H
 #define NIGLOBALSTRINGTABLE_DECLS_H
 
@@ -14,12 +14,6 @@ extern "C" __declspec(dllimport) void __stdcall EnterCriticalSection(void*);
 extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(void*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 void* _NiMalloc(unsigned);
-struct NiPlaybackStat
-{
-    int pad[5];
-    int timestamp;
-    int rest[6];
-};
 struct NiPlaybackTimestamp
 {
     int pad;
@@ -58,11 +52,9 @@ class NiPlaybackFile
     char pad[28];
     unsigned state;
 };
-char* FUN_00ec6380(char*, const char*);
-int FUN_00ec923c(const char*, NiPlaybackStat*);
 int Warning(const char*, ...);
 extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
 extern "C" __declspec(dllimport) void* __stdcall BinkOpen(const char*, unsigned);
 #endif
 
-extern "C" void* fnv_zlib_memcpy(void*, const void*, unsigned);
+//extern "C" void* memcpy(void*, const void*, unsigned);

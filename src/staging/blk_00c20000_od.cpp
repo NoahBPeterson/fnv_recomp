@@ -682,94 +682,59 @@ void* __cdecl MessageHandler_DoMessageBox(void* apText, void* apCaption, unsigne
 }
 
 struct FUN_00c465a0;
-struct FUN_00c4fb10_shell;
 struct FUN_00c61b10;
 
 typedef NiObject*(__cdecl* PFN_NiObjectLoader)(void);
 
-
-NiObject* __cdecl BSReference_CreateObject();
-NiObject* __cdecl BSNodeReferences_CreateObject();
+#include "fnv_bs_loaders.h"
+#include "fnv_native_extradata.h"
 NiObject* __cdecl NiBSBoneLODController_CreateObject();
-NiObject* __cdecl BSBound_CreateObject();
-NiObject* __cdecl BSXFlags_CreateObject();
-NiObject* __cdecl CreateNamedNode();
 FUN_00c465a0* __cdecl BSWindModifier_CreateObject();
 NiObject* __cdecl CreatePositionModifierObject();
-NiObject* __cdecl BSFurnitureMarker_CreateObject();
 FUN_00c61b10* __cdecl BSPSysArrayEmitter_CreateObject();
-NiObject* __cdecl BSWArray_CreateObject();
 NiObject* __cdecl BSDamageStage_CreateObject();
 NiObject* __cdecl BSBlastNode_CreateObject();
 NiObject* __cdecl BSValueNode_CreateObject();
 NiObject* __cdecl BSPSysMultiTargetEmitterCtlr_CreateObject();
 NiObject* __cdecl BSMasterParticleSystem_CreateObject();
 NiObject* __cdecl BSMultiBound_CreateObject();
-NiObject* __cdecl CreateNewObject();
+NiObject* __cdecl BSMultiBoundNode_CreateObject();
 NiObject* __cdecl BSMultiBoundAABB_CreateObject();
-NiObject* __cdecl CreateBC36500Object();
+NiObject* __cdecl BSMultiBoundOBB_CreateObject();
 NiObject* __cdecl BSMultiBoundCapsule_CreateObject();
-FUN_00c4fb10_shell* __cdecl BSMultiBoundSphere_CreateObject();
+NiObject* __cdecl BSMultiBoundSphere_CreateObject();
 NiObject* __cdecl BSPSysSimpleColorModifier_CreateObject();
 NiObject* __cdecl BSDebrisNode_CreateObject();
 NiObject* __cdecl CreatePositionModifierInstance();
 
-extern char const g_012043dc_arg0[];
-extern char const g_012043e4_arg0[];
-extern char const g_012031b8_arg0[];
-extern char const g_012031e8_arg0[];
-extern char const g_01202de0_arg0[];
-extern char const g_012043d4_arg0[];
-extern char const g_01202e60_arg0[];
-extern char const g_012043c8_arg0[];
-extern char const g_012031c4_arg0[];
-extern char const g_012043b0_arg0[];
-extern char const g_012043a4_arg0[];
-extern char const g_01202e8c_arg0[];
-extern char const g_01202e7c_arg0[];
-extern char const g_01202de8_arg0[];
-extern char const g_01203340_arg0[];
-extern char const g_0120436c_arg0[];
-extern char const g_01202810_arg0[];
-extern char const g_01202e74_arg0[];
-extern char const g_01202820_arg0[];
-extern char const g_01202818_arg0[];
-extern char const g_01204398_arg0[];
-extern char const g_01203108_arg0[];
-extern char const g_01204390_arg0[];
-extern char const g_01202e84_arg0[];
-extern char const g_01204388_arg0[];
-
 // @fnv 0x00c3a6d0
-// src: COMMUNITY 0x00c3a6d0
-// pdb: BSStream::InitLoaders | BSStream.obj | retail, string-set bridge, high
+// PC BSStream::InitLoaders. The first helper registers BSReference and BSNodeReferences.
 void BSStream_InitLoaders()
 {
-    NiStream::RegisterObjectLoader(g_012043dc_arg0, BSReference_CreateObject);
-    NiStream::RegisterObjectLoader(g_012043e4_arg0, BSNodeReferences_CreateObject);
-    NiStream::RegisterObjectLoader(g_012031b8_arg0, NiBSBoneLODController_CreateObject);
-    NiStream::RegisterObjectLoader(g_012031e8_arg0, BSBound_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202de0_arg0, BSXFlags_CreateObject);
-    NiStream::RegisterObjectLoader(g_012043d4_arg0, CreateNamedNode);
-    NiStream::RegisterObjectLoader(g_01202e60_arg0, reinterpret_cast<PFN_NiObjectLoader>(BSWindModifier_CreateObject));
-    NiStream::RegisterObjectLoader(g_012043c8_arg0, CreatePositionModifierObject);
-    NiStream::RegisterObjectLoader(g_012031c4_arg0, BSFurnitureMarker_CreateObject);
-    NiStream::RegisterObjectLoader(g_012043b0_arg0, reinterpret_cast<PFN_NiObjectLoader>(BSPSysArrayEmitter_CreateObject));
-    NiStream::RegisterObjectLoader(g_012043a4_arg0, BSWArray_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202e8c_arg0, BSDamageStage_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202e7c_arg0, BSBlastNode_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202de8_arg0, BSValueNode_CreateObject);
-    NiStream::RegisterObjectLoader(g_01203340_arg0, BSPSysMultiTargetEmitterCtlr_CreateObject);
-    NiStream::RegisterObjectLoader(g_0120436c_arg0, BSMasterParticleSystem_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202810_arg0, BSMultiBound_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202e74_arg0, CreateNewObject);
-    NiStream::RegisterObjectLoader(g_01202820_arg0, BSMultiBoundAABB_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202818_arg0, CreateBC36500Object);
-    NiStream::RegisterObjectLoader(g_01204398_arg0, BSMultiBoundCapsule_CreateObject);
-    NiStream::RegisterObjectLoader(g_01203108_arg0, reinterpret_cast<PFN_NiObjectLoader>(BSMultiBoundSphere_CreateObject));
-    NiStream::RegisterObjectLoader(g_01204390_arg0, BSPSysSimpleColorModifier_CreateObject);
-    NiStream::RegisterObjectLoader(g_01202e84_arg0, BSDebrisNode_CreateObject);
-    NiStream::RegisterObjectLoader(g_01204388_arg0, CreatePositionModifierInstance);
+    FnvNif::RegisterBSReferences();
+    NiStream::RegisterObjectLoader("NiBSBoneLODController", NiBSBoneLODController_CreateObject);
+    NiStream::RegisterObjectLoader("BSBound", FnvNif::CreateBoundData);
+    NiStream::RegisterObjectLoader("BSXFlags", BSXFlags_CreateObject);
+    NiStream::RegisterObjectLoader("BSDecalPlacementVectorExtraData", FnvNif::CreatePlacementData);
+    NiStream::RegisterObjectLoader("BSWindModifier", reinterpret_cast<PFN_NiObjectLoader>(BSWindModifier_CreateObject));
+    NiStream::RegisterObjectLoader("BSParentVelocityModifier", CreatePositionModifierObject);
+    NiStream::RegisterObjectLoader("BSFurnitureMarker", FnvNif::CreateFurnitureData);
+    NiStream::RegisterObjectLoader("BSPSysArrayEmitter", reinterpret_cast<PFN_NiObjectLoader>(BSPSysArrayEmitter_CreateObject));
+    NiStream::RegisterObjectLoader("BSWArray", FnvNif::CreateWeightData);
+    NiStream::RegisterObjectLoader("BSDamageStage", BSDamageStage_CreateObject);
+    NiStream::RegisterObjectLoader("BSBlastNode", BSBlastNode_CreateObject);
+    NiStream::RegisterObjectLoader("BSValueNode", BSValueNode_CreateObject);
+    NiStream::RegisterObjectLoader("BSPSysMultiTargetEmitterCtlr", BSPSysMultiTargetEmitterCtlr_CreateObject);
+    NiStream::RegisterObjectLoader("BSMasterParticleSystem", BSMasterParticleSystem_CreateObject);
+    NiStream::RegisterObjectLoader("BSMultiBound", BSMultiBound_CreateObject);
+    NiStream::RegisterObjectLoader("BSMultiBoundNode", BSMultiBoundNode_CreateObject);
+    NiStream::RegisterObjectLoader("BSMultiBoundAABB", BSMultiBoundAABB_CreateObject);
+    NiStream::RegisterObjectLoader("BSMultiBoundOBB", BSMultiBoundOBB_CreateObject);
+    NiStream::RegisterObjectLoader("BSMultiBoundCapsule", BSMultiBoundCapsule_CreateObject);
+    NiStream::RegisterObjectLoader("BSMultiBoundSphere", BSMultiBoundSphere_CreateObject);
+    NiStream::RegisterObjectLoader("BSPSysSimpleColorModifier", BSPSysSimpleColorModifier_CreateObject);
+    NiStream::RegisterObjectLoader("BSDebrisNode", BSDebrisNode_CreateObject);
+    NiStream::RegisterObjectLoader("BSPSysStripUpdateModifier", CreatePositionModifierInstance);
 }
 
 extern "C" void __cdecl operator delete(void*, unsigned int);

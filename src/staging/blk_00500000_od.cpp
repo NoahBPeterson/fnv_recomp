@@ -2105,7 +2105,7 @@ bool Host::TESObjectLIGH_Update_(Ptr p1, float* apTime, NiPoint3* p3)
             }
             else
             {
-                NiUpdateData upd(0.0f, false, 0);
+                NiUpdateData upd(0.0f, false, false);
                 p1.Modelloader_GetReferencedThis()->NiAVObject_Update(upd);
             }
             float frac;

@@ -1,4 +1,5 @@
 #include "../../include/SettingT.h"
+#include "../../include/BSShaderStage.h"
 #include "../../include/FIGHT_REACTION.h"
 // fallout_shared/tesscriptfunctions.cpp: Script, ActorValue, TESActorBaseData, DelStandIn and more (979 functions)
 // Unit declarations retained here because the layout support header is shared with other units.
@@ -363,6 +364,7 @@ typedef ActorValue::Index ActorValue__Index;
 #include "../../include/BGSSaveLoadManager.h"
 #include "../../include/ActorValueInfo.h"
 #include "../../include/BGSCameraPath.h"
+#include "../../include/CameraPathState.h"
 #include "../../include/BGSImpactDataSet.h"
 #include "../../include/FOPipboyManager.h"
 #include "../../include/HUDMainMenu.h"
@@ -475,6 +477,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/MobileObject.h"
 #include "../../include/NiShadeProperty.h"
 #include "../../include/NiTexture.h"
+#include "../../include/BSProjectedShadows.h"
 #include "../../include/SettingCollectionList.h"
 #include "../../include/Sky.h"
 #include "../../include/SpellItem.h"
@@ -7192,7 +7195,6 @@ struct TESFormInitFlag {
 };
 
 extern BGSCameraPath* DAT_01183028;
-extern int DAT_011f21c0;
 extern __declspec(thread) bool DAT_tls_0268;
 void __cdecl _DebugLog(const char*, const char*);
 // @fnv 0x005cb580
@@ -7210,9 +7212,9 @@ bool __cdecl Script_PlayVATSCamerasFunction(const ScriptParameter* apParameters,
                      apScript, apScriptLocals, cameraPathFormName))
         return false;
     TESForm* form4 = TESFormInitFlag::LookupFormByEditorID(cameraPathFormName);
-    DAT_011f21c0 = (int)dynamic_cast<BGSCameraPath*>(form4);
+    g_forcedCameraPath = dynamic_cast<BGSCameraPath*>(form4);
     if (DAT_tls_0268) {
-        if (DAT_011f21c0)
+        if (g_forcedCameraPath)
             _DebugLog("PlayVATSCameras '%s' queued for next VATS playback.", cameraPathFormName);
         else
             _DebugLog("PlayVATSCameras '%s' not found.", cameraPathFormName);
@@ -42666,7 +42668,6 @@ namespace fnv_005d4660 {
 extern int __cdecl __ftol2_sse(double);
 extern void __cdecl _DebugLog(const char*, ...);
 extern __declspec(thread) bool __tls_index;
-extern int DAT_011a9608;
 
 // @fnv 0x005d4660
 // src: XBOX_RETAIL_PDB 0x005d4660 (was EXE)
@@ -42710,7 +42711,7 @@ bool Script_SetDepthOfField(const ScriptParameter* apParameters,
     if (__tls_index)
         _DebugLog("Maxaniso set to %d", imaxaniso);
 
-    DAT_011a9608 = imaxaniso;
+    BSStageState::maxAnisotropy = imaxaniso;
     return true;
 }
 }  // namespace fnv_005d4660
@@ -43449,11 +43450,6 @@ namespace fnv_005cf860 {
 typedef void (__thiscall *SetTextureFunction)(NiShadeProperty*, int, int, void*);
 
 
-class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f5ae0;
-extern GlobalObjectO2_00a7b610 BSShaderNoLightingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fa05c (old: g_011fa05c/g_kFalloffRTTI)
-
-
 // SetTexture must dispatch through virtual slot 61 in 0x005cf860.
 
 
@@ -43538,11 +43534,11 @@ bool __cdecl Script_SwapTextureOnRef(
                 FUN_004b7240(formattedPath2, path2, 260);
                 ((TES_Shell*)g_TES)->CreateTextureImage(path2, spTexture, false, false);
 
-                NiShadeProperty* shadeProp4 = (!NiObject_DynamicCast(&g_011f5ae0, targetObjVal->GetProperty(3))
+                NiShadeProperty* shadeProp4 = (!NiObject_DynamicCast(&NiShadeProperty::ms_RTTI, targetObjVal->GetProperty(3))
                     ? 0
-                    : (((NiShadeProperty*)NiObject_DynamicCast(&g_011f5ae0, targetObjVal->GetProperty(3)))->GetShaderType() >= 8 &&
-                       ((NiShadeProperty*)NiObject_DynamicCast(&g_011f5ae0, targetObjVal->GetProperty(3)))->GetShaderType() <= 12))
-                    ? (NiShadeProperty*)NiObject_DynamicCast(&g_011f5ae0, targetObjVal->GetProperty(3))
+                    : (((NiShadeProperty*)NiObject_DynamicCast(&NiShadeProperty::ms_RTTI, targetObjVal->GetProperty(3)))->GetShaderType() >= 8 &&
+                       ((NiShadeProperty*)NiObject_DynamicCast(&NiShadeProperty::ms_RTTI, targetObjVal->GetProperty(3)))->GetShaderType() <= 12))
+                    ? (NiShadeProperty*)NiObject_DynamicCast(&NiShadeProperty::ms_RTTI, targetObjVal->GetProperty(3))
                     : 0;
 
                 if (shadeProp4) {
@@ -43550,7 +43546,7 @@ bool __cdecl Script_SwapTextureOnRef(
                         shadeProp4, 0, 0, (NiSourceTexture*)spTexture);
                 }
 
-                BSShaderNoLightingProperty* noLightingProp3 = (BSShaderNoLightingProperty*)NiObject_DynamicCast(&BSShaderNoLightingProperty_ms_RTTI, targetObjVal->GetProperty(NiShadeProperty_GetType()));
+                BSShaderNoLightingProperty* noLightingProp3 = (BSShaderNoLightingProperty*)NiObject_DynamicCast(&BSShaderNoLightingProperty::ms_RTTI, targetObjVal->GetProperty(NiShadeProperty_GetType()));
                 if (noLightingProp3) {
                     reinterpret_cast<SetNoLightingBaseTextureFunction>(&SetNoLightingBaseTexture)(
                         noLightingProp3, reinterpret_cast<NiTexture*>((NiSourceTexture*)spTexture));
@@ -44485,7 +44481,6 @@ extern int __cdecl FUN_004a8f20(int, int);
 extern int __cdecl BSMAX_00647b70(int,int);
 extern void __cdecl BSShaderManager_ReloadShaders();
 extern void __cdecl Renderer_SetDoCanopyShadowPass(bool);
-extern void __cdecl BSShaderManager_SetProjectedShadowMaskTexture(int);
 extern int __cdecl FUN_00ec7ec0(const char*, const char*, unsigned int);
 extern int __cdecl FUN_00eca6d3(const char*);
 extern void* __cdecl FUN_00450b80(int);
@@ -44599,7 +44594,7 @@ bool __cdecl Script_SetLightingPassesFunction(
             BSShaderManager_SetEnabledPasses(activeFlags);
         } else {
             Renderer_SetDoCanopyShadowPass(0);
-            BSShaderManager_SetProjectedShadowMaskTexture(0);
+            BSShaderManager_SetProjectedShadowMaskTexture(nullptr);
             unsigned short activeFlags = BSShaderManager_GetEnabledPasses();
             activeFlags &= ~0x20;
             BSShaderManager_SetEnabledPasses(activeFlags);

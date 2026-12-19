@@ -11,17 +11,10 @@ class NiD3DVertexShader;
 #include "nid3dpass_types_NiTArray_NiPointer_NiD3DTextureStage__NiTNewInterface_NiPointer_NiD3DTextureStage_____.h"
 #include "nid3dpass_decls.h"
 
-struct FUN_00e7ee80 : SNAEntry
-{
-    unsigned int extra;
-    FUN_00e7ee80() throw();
-    ~FUN_00e7ee80() throw();
-};
 // @fnv 0x00e7f0a0
-// src: GUESS 0x00e7f0a0 (confidence: medium)
-FUN_00e7ee80* Object_CreateElementArray(unsigned int count)
+D3DRenderStateGroup* CreateRenderStateGroups(unsigned count)
 {
-    return new FUN_00e7ee80[count];
+    return new D3DRenderStateGroup[count];
 }
 
 namespace fnv_00e7e880 {

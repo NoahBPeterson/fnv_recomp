@@ -166,11 +166,6 @@ void __fastcall LinkAnimNotes(BSAnimNotes* self, void*, NiStream& kStream)
 
 extern MemoryManager g_kA4AF0MemoryManager;
 
-inline void* __cdecl operator new[](unsigned int uiSize)
-{
-    return g_kA4AF0MemoryManager.Allocate(uiSize);
-}
-
 inline unsigned int NiBinaryStream::BinaryRead(void* pvBuffer, unsigned int uiTotalBytes,
                                               unsigned int* puiComponentSizes, unsigned int uiNumComponents)
 {

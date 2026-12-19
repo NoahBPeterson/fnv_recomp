@@ -2,7 +2,6 @@
 
 #include "BSMultiBoundShape.h"
 #include "NiPoint3.h"
-#include "NiPoint3.h"
 #include "Vec4.h"
 
 // pdb: class BSMultiBoundAABB, size 0x24, bases: BSMultiBoundShape, 2 members
@@ -13,6 +12,13 @@ public:
     NiPoint3 HalfExtents; // src: XBOX_RETAIL_PDB +0x18 (old: m_kOffset)
 
     BSMultiBoundAABB();
+    int GetShapeType() override { return 1; }
+    const NiRTTI* GetRTTI() const override;
+    float GetRadius() const override;
+    bool BSMultiBoundSphere_QPointWithin(NiPoint3*) override;
+    NiObject* MakeClone(CloningProcess&) override;
+    void LoadBinary(NiStream&) override;
+    void SaveBinary(NiStream&) override;
     virtual ~BSMultiBoundAABB();
     virtual int GetDebugGeomShapeSize();
     virtual void SetGridPosition(const NiPoint3& center);

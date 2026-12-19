@@ -1,3 +1,5 @@
+#include "../../../../include/InterfaceManager.h"
+#include "../../../../include/RendererAspect.h"
 #include "../../../../include/NiColorA.h"
 #include "../../../../include/LockPickMenu.h"
 #include "../../../../include/ActorValueOwner.h"
@@ -438,8 +440,6 @@ int Renderer_GetScreenWidth();
 float __cdecl tan_0057dd70(float);
 extern Setting DAT_01203144;
 extern Setting DAT_01203150;
-extern bool DAT_011f9426;
-extern int DAT_011f9434;
 extern float DAT_01016264;
 extern double DAT_01023128;
 extern double DAT_01070c80;
@@ -668,8 +668,6 @@ struct DummyA
 bool __cdecl InterfaceManager_Has360Controller();
 double __cdecl NiAbs_00408820(float x);
 float __cdecl NiPow_006494b0(float fBase, float fExponent);
-double __cdecl FUN_00715d40();
-double __cdecl InterfaceManager_GetRealScreenWidth();
 float __cdecl BSMAX_00404010(float a0, float a1);
 float __cdecl BSMIN(float a0, float a1);
 void* __stdcall FUN_00476c00(int n);
@@ -707,7 +705,7 @@ void __thiscall LockPickMenu::RotateLockpick()
     else
     {
         RunSeventhVirtualOperation = (float)((double)((DummyA*)DAT_011dea0c->Main_GetControls())->Controls_GetMouseAxis(1) *
-                                             (FUN_00715d40() / InterfaceManager_GetRealScreenWidth()));
+                                             (static_cast<double>(InterfaceManager::GetScreenWidth()) / InterfaceManager::GetRealScreenWidth()));
     }
     float kVal = m_68->FUN_00a011b0((int)DAT_011da1fc) + RunSeventhVirtualOperation;
     int remA8 = (int)m_68->FUN_00a011b0((int)DAT_011da1fc) % 100;

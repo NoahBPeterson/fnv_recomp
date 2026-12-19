@@ -57,5 +57,6 @@ public:
     unsigned int uiInsufficientSpaceFileSize; // src: XBOX_RETAIL_PDB +0x40 (old: m_uiResultCount)
     void (__cdecl* pDeleteCompleteCallback)(RESULT); // src: XBOX_RETAIL_PDB +0x44 (old: m_pResultCallback)
 
+    bool GetMostRecentlyAccessedSaveDataEntry(BSSaveDataSystemUtility__SaveDataEntry& entry) const;
     void SetResultCallback(void (__cdecl* apCallback)(RESULT));  // 0x008d8040 (folded +0x44 setter)
 };

@@ -21,6 +21,7 @@ public:
 
     void Initialize(StackSize aeStackSize, const char* apName, bool bSuspend);
     void Initialize(int aeStackSize, const char* apName, bool bSuspend);
+    void StopAndCloseHandle();
     void SetThreadPriority(int aiPriority);
     void SetSchedulingPriority(unsigned int priority);
     void SetSchedulingPriority(int priority);

@@ -11,6 +11,7 @@
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
 #include <string.h>
+#include <new>
 #pragma intrinsic(memcpy)
 
 // Avoid collision between header declarations and the compiler-generated closure.
@@ -33,6 +34,8 @@
 #include "../../include/TESRecipe.h"
 #include "../../include/hkVector4.h"
 #include "../../include/BGSSaveLoadManager.h"
+#include "../../include/BGSSaveGameBuffer.h"
+#include "../../include/MemoryManager.h"
 #include "../../include/CountingSemaphore.h"
 #include "../../include/GO.h"
 #include "../../include/MessageHandler.h"
@@ -1358,36 +1361,28 @@ GlobalObject_0087d420* __thiscall GlobalObject_0087d420::FUN_0087d450(unsigned i
     return this;
 }
 
-void* __cdecl operator new(unsigned int size);
-void __cdecl operator delete(void* p);
 extern BGSSaveLoadManager* DAT_011de134;
-void* __cdecl __memcpy(void* dest, const void* src, unsigned int count);
-struct FUN_008660b0_shell
-{
-    int vtbl;
-    int* data;
-    unsigned int size;
-    void GrowBuffer();
-};
 // @fnv 0x008660b0
 // pdb: BGSSaveGameBuffer::ExpandBuffer | BGSSaveGameBuffer.obj | debug, call graph (shared callers), high
 // pdb locals: ioldBufferSize, poldBuffer
-void FUN_008660b0_shell::GrowBuffer()
+void BGSSaveGameBuffer::ExpandBuffer()
 {
-    int* old = data;
-    unsigned int oldSize = size;
-    size += 0x10000;
-    if (!DAT_011de134->InterfaceManager_GetMenuMode())
+    constexpr unsigned int step = 0x10000;
+    if (iBufferSize > 0xffffffffu - step)
+        throw std::bad_alloc();
+    const unsigned int capacity = iBufferSize + step;
+    if (!DAT_011de134->bSimulatedMode)
     {
-        int* alloc3 = (int*)operator new(size);
-        data = alloc3;
-        if (old)
-        {
-            __memcpy(data, old, oldSize);
-        }
-        int* tmp = old;
-        operator delete(tmp);
+        MemoryManager& heap = MemoryManager::Instance();
+        char* replacement = static_cast<char*>(heap.Allocate(capacity));
+        if (!replacement)
+            throw std::bad_alloc();
+        if (pBuffer)
+            memcpy(replacement, pBuffer, iBufferSize);
+        heap.Deallocate(pBuffer);
+        pBuffer = replacement;
     }
+    iBufferSize = capacity;
 }
 
 int __cdecl AllocateUIntArray(unsigned int);
@@ -2094,31 +2089,11 @@ void* FUN_008658d0::DeleteThis(unsigned int flags)
     return this;
 }
 
-extern int DAT_01082324;
-struct FUN_00865bd0
-{
-    void* m_vtbl;
-    int a;
-    int b;
-    int c;
-    int d;
-    FUN_00865bd0();
-};
-// Sets the vtable pointer to DAT_01082324 and zeroes the four integer fields a, b, c and d.
 // @fnv 0x00865bd0
-FUN_00865bd0::FUN_00865bd0()
+BGSSaveGameBuffer::BGSSaveGameBuffer()
+    : pBuffer(nullptr), iBufferSize(0), iBufferPosition(0), iDebugOverhead(0)
 {
-    m_vtbl = &DAT_01082324;
-    a = 0;
-    b = 0;
-    c = 0;
-    d = 0;
 }
-
-struct FUN_00865aa0_shell
-{
-    void SetFlags(unsigned int value);
-};
 
 struct FUN_00853670_shell
 {
@@ -2155,14 +2130,16 @@ void FUN_008665d0_class::BGSUnloadedFormBuffer_Initialize(void* source, unsigned
 
     destination[1] = flag;
 
-    reinterpret_cast<FUN_00865aa0_shell*>(destination)->SetFlags(data4);
+    unsigned char& formInfo = *static_cast<unsigned char*>(object);
+    formInfo = 0;
+    SetSaveSizeType(formInfo, data4);
     reinterpret_cast<FUN_00853670_shell*>(destination)->BGSSaveLoadFormInfo_SetFormType(value);
 
     headerSize += 2;
     WriteTypedValue(headerSize, size, data4);
     headerSize += totalSize;
 
-    __memcpy(headerSize, source, size);
+    memcpy(headerSize, source, size);
 }
 
 struct FUN_00aa2230
@@ -2599,43 +2576,24 @@ FUN_008657e0_cls::~FUN_008657e0_cls()
     reinterpret_cast<NiTPointerMap<int, int>*>(this)->RemoveAll();
 }
 
-void __cdecl Emit4(int a, int b, int c, int d);
-
-struct FUN_00866140_cls
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0c;
-    void Step();
-    void BGSSaveGameBuffer_ShiftBuffer(int aiPosition, int a2);
-};
-
-// Adds a2 to m_0c, calls Step while the total exceeds m_08, then emits four values unless DAT_011de134->FUN_00424940() is true, and stores the new total.
+// Make room for a wider count at an existing bookmark, preserving the following data.
 // @fnv 0x00866140
 // src: XBOX_PDB 0x00866140
 // pdb: BGSSaveGameBuffer::ShiftBuffer | BGSSaveGameBuffer.obj | retail, upstream name already matches, high
 // pdb params: aiPosition, aiAmount
 // pdb locals: ishiftedPosition, idestSize, pdest, psource
-void FUN_00866140_cls::BGSSaveGameBuffer_ShiftBuffer(int aiPosition, int aiAmount)
+void BGSSaveGameBuffer::ShiftBuffer(unsigned int position, int amount)
 {
-    int iNewTotal = m_0c + aiAmount;
-    if (iNewTotal <= 0)
-    {
+    if (position > iBufferPosition || amount <= 0)
         return;
-    }
-    while (iNewTotal > m_08)
-    {
-        Step();
-    }
-    if (!DAT_011de134->InterfaceManager_GetMenuMode())
-    {
-        int lo_ = m_04 + aiPosition;
-        int hi = m_04 + aiPosition + aiAmount;
-        int rem3 = m_08 - (aiPosition + aiAmount);
-        Emit4(hi, rem3, lo_, m_0c - aiPosition);
-    }
-    m_0c = iNewTotal;
+    if (iBufferPosition > 0xffffffffu - static_cast<unsigned int>(amount))
+        throw std::bad_alloc();
+    const unsigned int end = iBufferPosition + amount;
+    while (end > iBufferSize)
+        ExpandBuffer();
+    if (!DAT_011de134->bSimulatedMode)
+        memmove(pBuffer + position + amount, pBuffer + position, iBufferPosition - position);
+    iBufferPosition = end;
 }
 
 struct FUN_00866570_Input

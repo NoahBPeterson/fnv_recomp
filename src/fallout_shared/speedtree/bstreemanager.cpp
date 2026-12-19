@@ -27,13 +27,13 @@
 #include "../../../include/AutoMemContext.h"
 #include "../../../include/BSShaderNoLightingProperty.h"
 #include "../../../include/BSTreeManager.h"
+#include "../../../include/BSProjectedShadows.h"
 
 class LockFreeMap_TESObjectREFR___BSTreeNode___;
 extern BSTreeManager* DAT_011d5c48;
 extern TES* g_TES;
 void BSTreeManager_Destroy();
 void* BSTreeManager_GetInstance(bool);
-void SetGlobalValue(bool);
 void SetGlobalFloatFromUInt(unsigned int);
 void ClampAndStoreValue(float);
 extern float DAT_011fd890;
@@ -64,10 +64,11 @@ void BSTreeManager::Create(bool abRecreateIfFound)
 // pdb: BSTreeManager::ClearCanopyShadow | BSTreeManager.obj | retail, string-set bridge, high
 void BSTreeManager::ClearCanopyShadow()
 {
-    if (((NiPointer<NiAVObject>*)((char*)BSTreeManager_GetInstance(true) + 4))->operator NiAVObject*())
+    auto* tree = static_cast<BSTreeManager*>(BSTreeManager_GetInstance(true));
+    if (tree->spCanopyShadow.m_pObject)
     {
-        ((NiPointer<NiNode>*)((char*)BSTreeManager_GetInstance(true) + 4))->operator=(0);
-        SetGlobalValue(false);
+        tree->spCanopyShadow = static_cast<NiTexture*>(nullptr);
+        BSShaderManager_SetProjectedShadowTexture(nullptr);
         g_TES->RemoveTextureImage("Data\\Textures\\Trees\\CanopyShadow.dds", 0);
     }
 }
@@ -118,16 +119,6 @@ void ClampAndStoreValue(float value)
     DAT_011adce0 = fClampedResult;
 }
 
-
-extern NP DAT_011f95e4;
-
-// @fnv 0x00664820
-// pdb: BSShaderManager::SetProjectedShadowTexture | BSTreeManager.obj | debug, call graph, medium
-// pdb params: apTexture
-void SetGlobalValue(unsigned int value)
-{
-    DAT_011f95e4 = (void*)value;
-}
 
 // @fnv 0x006652c0
 void BSTreeModel::SetByteAtOffset44(unsigned char value)
@@ -546,8 +537,6 @@ void LFFreeList::PruneFreeList()
 }
 
 void __cdecl SetMode664(int abClearManagerOnlyHeldOnly);
-void __cdecl SetEnabled664(bool bEnabled);
-void __cdecl SetTarget664(void* apTexture);
 void __cdecl SetState664(int iState);
 void __cdecl Refresh664();
 
@@ -578,8 +567,8 @@ class FUN_00664740
 FUN_00664740::~FUN_00664740()
 {
     SetMode664(0);
-    SetEnabled664(false);
-    SetTarget664(0);
+    BSShaderManager_SetProjectedShadowTexture(nullptr);
+    BSShaderManager_SetProjectedShadowMaskTexture(nullptr);
     SetState664(1);
     Refresh664();
     delete m_pkChild;
@@ -736,7 +725,8 @@ NiSourceTexture* BSTreeManager_GetCanopyShadow()
                                ((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow, true, false);
         else
             ((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow.operator=(0);
-        SetGlobalValue((unsigned int)((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow.operator NiSourceTexture*());
+        BSShaderManager_SetProjectedShadowTexture(
+            static_cast<BSTreeManager*>(BSTreeManager_GetInstance(true))->spCanopyShadow.m_pObject);
     }
     if (!((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow.operator NiSourceTexture*())
     {
@@ -754,7 +744,8 @@ NiSourceTexture* BSTreeManager_GetCanopyShadow()
         pixels->FUN_004f31b0();
         ((TreeTextureState*)BSTreeManager_GetInstance(true))
             ->shadow.operator=(NiSourceTexture_Create(pixels, NiFixedString("CanopyShadowTexture"), DAT_011a9598));
-        SetGlobalValue((unsigned int)((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow.operator NiSourceTexture*());
+        BSShaderManager_SetProjectedShadowTexture(
+            static_cast<BSTreeManager*>(BSTreeManager_GetInstance(true))->spCanopyShadow.m_pObject);
     }
     return ((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow.operator NiSourceTexture*();
 }

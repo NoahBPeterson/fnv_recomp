@@ -1,3 +1,4 @@
+#include "../../include/MemoryManagerGlobals.h"
 #include "../../include/BSCoreMessage.h"
 // src/bscore/bscoremessage.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bscore/bscoremessage.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -18,11 +19,6 @@ BSCoreMessage* BSCoreMessage::vf05(unsigned int auiTextID, unsigned int auiCapti
     return 0;
 }
 
-struct P03MM
-{
-    void _DeallocateAlias(void*);
-};
-extern P03MM g_memoryManager;
 // Calls FUN_00aa4c80, then if bit 0 of flags is set deallocates this via g_memoryManager, and returns this.
 // @fnv 0x00aa4d00
 // pdb: BSCoreMessage::`scalar deleting destructor' | BSCoreMessage.obj | debug, object-file run extension, low
@@ -30,6 +26,6 @@ void* BSCoreMessage::FUN_00aa4d00(unsigned int flags)
 {
     UpdateFields_00aa4c80();
     if (flags & 1)
-        g_memoryManager._DeallocateAlias(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }

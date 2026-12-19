@@ -1,4 +1,5 @@
 #include "../../include/NiTListItem.h"
+#include "../../include/NiViewerStrings.h"
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTPointerListBase.h"
 // bsshader/shadowscenenode.cpp: shadow scene operations (63 functions)
@@ -12,13 +13,14 @@
 #include "../../include/BSShaderLightingProperty.h"
 #include "../../include/BSShaderProperty.h"
 #include "../../include/Bound.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/NiDirectionalLight.h"
+#include "../../include/NiFixedString.h"
 #include "../../include/NiLight.h"
 #include "../../include/NiPlane.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/hkMemoryRouter.h"
 #include "../../include/SceneGraph.h"
-#include "../../include/StrArr.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiColor.h"
 #include "../../include/NiRTTI.h"
@@ -1007,91 +1009,27 @@ bool CheckBoundAndChildren(AV5* apObject, void* apArg1, void* apArg2, bool c)
     return false;
 }
 
-inline void StrArr::SetAt(unsigned int uiIndex, char*& element)
-{
-    if (uiIndex >= m_usSize)
-    {
-        m_usSize = (unsigned short)(uiIndex + 1);
-        if (element != 0) m_usESize++;
-    }
-    else if (element != 0)
-    {
-        if (m_pBase[uiIndex] == 0) m_usESize++;
-    }
-    else if (m_pBase[uiIndex] != 0) m_usESize--;
-    m_pBase[uiIndex] = element;
-}
-inline unsigned int StrArr::Add(char*& element)
-{
-    unsigned int uiIndex = m_usSize;
-    if (uiIndex >= m_usMaxSize) SetSize(uiIndex + m_usGrowBy);
-    (this->*static_cast<void (StrArr::*)(unsigned int, char*&)>(&StrArr::SetAt))(uiIndex, element);
-    return uiIndex;
-}
-
-namespace fnv_00b5c7d0 {
-struct FUN_00c51570_Class
-{
-    void* NiNode_GetViewerStrings(void*);
-};
-char* NiViewerStrings_NiGetViewerString_Title(const char*);
-char* __cdecl NiGetViewerString_00a7d490(const char*, unsigned short);
-char* __cdecl NiGetViewerString_00a7d4d0(const char*, int);
-extern const char* ShadowSceneNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f9e80 (old: g_011f9e80)
-
-struct LightNode
-{
-    LightNode* next;
-    LightNode* prev;
-    char* light;
-};
-
-// Local method adapters add no object storage to the shared node layout.
-class ShadowSceneViewer : public ShadowSceneNode
-{
-  public:
-    unsigned int CountLights() const { return lLightList.count; }
-    static char* const& Next(LightNode*& pos)
-    {
-        char* const& light = pos->light;
-        pos = pos->next;
-        return light;
-    }
-    char* GetLightAt(unsigned short index) const
-    {
-        if (index >= lLightList.count)
-            return 0;
-        LightNode* pos = reinterpret_cast<LightNode*>(lLightList.head);
-        char* light = Next(pos);
-        for (unsigned int i = 0; i < index; i++)
-            light = Next(pos);
-        return light;
-    }
-    void ShadowSceneNode_GetViewerStrings(StrArr* apStrings);
-};
 // @fnv 0x00b5c7d0
 // src: XBOX_RETAIL_PDB 0x00b5c7d0
 // pdb: ShadowSceneNode::GetViewerStrings | ShadowSceneNode.obj | retail, unique string literal, high
 // pdb params: apStrings
 // pdb locals: ishadow, i, plight
-void ShadowSceneViewer::ShadowSceneNode_GetViewerStrings(StrArr* apStrings)
+void ShadowSceneNode::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<FUN_00c51570_Class*>(this)->NiNode_GetViewerStrings(apStrings);
-    char* s = NiViewerStrings_NiGetViewerString_Title(ShadowSceneNode_ms_RTTI);
-    (apStrings->*static_cast<unsigned int (StrArr::*)(char*&)>(&StrArr::Add))(s);
-    s = NiGetViewerString_00a7d490("light count", CountLights());
-    (apStrings->*static_cast<unsigned int (StrArr::*)(char*&)>(&StrArr::Add))(s);
-    int iShadowLightCount = 0;
-    unsigned int ItemUpdateArray = CountLights();
-    for (int i = 0; i < (unsigned short)ItemUpdateArray; i++)
-    {
-        if (GetLightAt((unsigned short)i)[0xec])
-            iShadowLightCount++;
-    }
-    s = NiGetViewerString_00a7d4d0("shadow light count", iShadowLightCount);
-    (apStrings->*static_cast<unsigned int (StrArr::*)(char*&)>(&StrArr::Add))(s);
+    NiNode::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("ShadowSceneNode"));
+
+    // The PC truncates the main list count to 16 bits for both the label and
+    // iteration. It counts casting lights, not entries in lShadowLightList.
+    const auto count = static_cast<unsigned short>(lLightList.count);
+    AppendViewerString(*strings, NiGetViewerString_00a7d490("light count", count));
+    int shadowCount = 0;
+    const ShadowListItem* item = lLightList.head;
+    for (unsigned int i = 0; i < count && item; ++i, item = item->next)
+        if (item->light && item->light->bCastShadow)
+            ++shadowCount;
+    AppendViewerString(*strings, NiGetViewerString_00a7d4d0("shadow light count", shadowCount));
 }
-}  // namespace fnv_00b5c7d0
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 
@@ -2247,7 +2185,6 @@ void __fastcall RemoveLightObjects(ShadowSceneNode* self, int, ShadowSceneLight*
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern NiPoint3 DAT_011f426c;
 
 struct Ref
 {
@@ -2367,23 +2304,6 @@ struct Base
     unsigned unk0a8;
     unsigned unk0ac;
     unsigned unk0b0;
-    void AssignFixedString(const struct Fixed&);
-};
-struct StringTable
-{
-    static char* AddString(const char*);
-};
-extern char* DAT_0109b220;
-struct Fixed
-{
-    char* text;
-    Fixed(const char* s) : text(StringTable::AddString(s))
-    {}
-    __forceinline ~Fixed()
-    {
-        if (text != DAT_0109b220)
-            InterlockedDecrement((volatile long*)(text - 8));
-    }
 };
 struct Alloc
 {
@@ -2433,7 +2353,7 @@ inline Bound* Base::EnsureBound()
         void* allocation = _g_memoryManager.Allocate(16);
         SetObjectBound(allocation);
         Bound* b = bound;
-        *reinterpret_cast<NiPoint3*>(&b->x) = DAT_011f426c;
+        *reinterpret_cast<NiPoint3*>(&b->x) = NiPoint3::ZERO;
         b->radius = 0;
     }
     return bound;
@@ -2448,14 +2368,15 @@ inline void Base::SetRadius(float r)
 // pdb locals: pdefaultsun
 ShadowSceneNode::ShadowSceneNode() : NiNode(0)
 {
-    reinterpret_cast<Base*>(this)->AssignFixedString(Fixed("shadow scene node"));
+    // SetName retains its own reference before the temporary releases its handle.
+    NiObjectNET::SetName(NiFixedString("shadow scene node"));
     lLightList.RemoveAll();
     lShadowLightList.RemoveAll();
     pWindowReflectionEnvMap = (NiRefObject*)0;
     iCurrentCubeMapFace = 0;
     bDisableLightUpdate = false;
     bVisibleUnboundSpace = true;
-    *reinterpret_cast<NiPoint3*>(&kEyePosition) = DAT_011f426c;
+    kEyePosition = NiPoint3::ZERO;
     pBSPortalGraph = 0;
     kShadowLightActiveFenceObject = new ShadowSceneLight;
     kShadowLightFadingInFenceObject = new ShadowSceneLight;
@@ -2470,7 +2391,7 @@ ShadowSceneNode::ShadowSceneNode() : NiNode(0)
     reinterpret_cast<Base*>(this)->EnsureBound()->radius = 1;
     m_uFlags |= 0x2000;
     bWireframe = false;
-    *reinterpret_cast<NiPoint3*>(&kLightingOffset) = DAT_011f426c;
+    kLightingOffset = NiPoint3::ZERO;
     bAllowLightRemoveQueues = true;
     Ptr<Fog>& fog = reinterpret_cast<Ptr<Fog>&>(spFog);
     fog = new Fog;
@@ -3103,7 +3024,6 @@ struct MemMgr5
     FUN_00aa54a0_s* GetCtx();
 };
 extern "C" char DAT_011f6238;
-extern "C" char DAT_011f4288;
 extern "C" char DAT_01202828;
 extern "C" char DAT_012030b8;
 int __cdecl CompareFloatAtOffsetC(const void* a, const void* b);
@@ -3164,7 +3084,7 @@ struct Obj5
     int unk14;
     Obj5* child;
     int unk1c;
-    Bound* bound;
+    NiBound* bound;
 };
 class SceneLightBounds : public ShadowSceneLight
 {
@@ -3319,8 +3239,13 @@ bool __cdecl ShadowSceneNode_UpdateQueuedObjectLightingStart(Obj5* apObject, Sha
     {
         FUN_00aa54a0_s* ctx = ((MemMgr5*)&DAT_011f6238)->GetCtx();
         int count = 0;
-        Bound* pBound = apObject->bound;
-        Bound bound = *(pBound ? pBound : (Bound*)&DAT_011f4288);
+        // The light tests receive a private copy, never the shared fallback.
+        const NiBound& worldBound = apObject->bound ? *apObject->bound : ::DAT_011f4288;
+        Bound bound;
+        bound.x = worldBound.m_kCenter.x;
+        bound.y = worldBound.m_kCenter.y;
+        bound.z = worldBound.m_kCenter.z;
+        bound.radius = worldBound.m_fRadius;
         SceneLightBounds** out;
         if (pA != 0)
         {
@@ -3877,7 +3802,6 @@ class FourComponentFloatVector
     float radius;
 };
 
-extern FourComponentFloatVector DAT_011f4288;
 struct S00b5b260_Geom;
 
 struct S00b5b260_Geom
@@ -3890,7 +3814,7 @@ struct S00b5b260_Geom
     unsigned int unk14;
     unsigned int unk18;
     unsigned int unk1c;
-    FourComponentFloatVector* worldBound;
+    NiBound* worldBound;
     unsigned int unk24;
     unsigned int unk28;
     unsigned int unk2c;
@@ -4200,11 +4124,8 @@ bool ShadowSceneNode_UpdateQueuedObjectLighting(S00b5b260_Geom* geom, ShadowScen
                 scene = DAT_011f91c8;
         }
         lighting->BSShaderLightingProperty_FenceAllLights();
-        FourComponentFloatVector* bound = geom->worldBound;
-        if (!bound)
-            bound = &DAT_011f4288;
-        FourComponentFloatVector boundCopy;
-        memcpy(&boundCopy, bound, sizeof(boundCopy));
+        const NiBound& bound = geom->worldBound ? *geom->worldBound : ::DAT_011f4288;
+        FourComponentFloatVector boundCopy{bound.m_kCenter, bound.m_fRadius};
         if (ownerA)
         {
             for (unsigned int i = 0; i < ownerA->count; ++i)
@@ -4918,11 +4839,6 @@ extern "C" void _ReadWriteBarrier();
 extern "C" void _ReadBarrier();
 extern "C" void _WriteBarrier();
 
-void* operator new(unsigned int, void* p)
-{
-    return p;
-}
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* Addend);
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* Addend);
@@ -5348,14 +5264,6 @@ struct LightContext
 };
 extern int __cdecl Object_ComputeValue_00b5a980(int*, int*);
 
-class ShadowSceneUpdater : public ShadowSceneNode
-{
-  public:
-    __declspec(noinline) void RemoveLightFromNode(RefPtr_b9fcc0&, void*&);
-    void FUN_00b5d270(ShadowSceneLight*);
-    unsigned int NiNode_OnVisible(void*);
-    unsigned int ShadowSceneNode_PreOnVisible(ParamObj*);
-};
 void __fastcall UpdateSceneLight(ShadowSceneLight*, int, void*);
 __declspec(noinline) RefPtr_b9fcc0 List_b9fcc0::FUN_00b9efa0(void*& p)
 {
@@ -5383,9 +5291,9 @@ __declspec(noinline) RefPtr_b9fcc0 List_b9fcc0::FUN_00b9efa0(void*& p)
     return item;
 }
 
-__declspec(noinline) void ShadowSceneUpdater::RemoveLightFromNode(RefPtr_b9fcc0& value, void*& position)
+__declspec(noinline) static void RemoveLightFromNode(ShadowSceneNode& scene, RefPtr_b9fcc0& value, void*& position)
 {
-    LightContext* context = reinterpret_cast<LightContext*>(reinterpret_cast<int>(pBSPortalGraph));
+    LightContext* context = reinterpret_cast<LightContext*>(scene.pBSPortalGraph);
     ShadowSceneLight* item = value;
     if (context && context->count)
     {
@@ -5422,21 +5330,22 @@ __declspec(noinline) void ShadowSceneUpdater::RemoveLightFromNode(RefPtr_b9fcc0&
         }
     }
     if (item->bCastShadow)
-        reinterpret_cast<List_b9fcc0&>(lShadowLightList).FUN_00b9efa0(position);
+        reinterpret_cast<List_b9fcc0&>(scene.lShadowLightList).FUN_00b9efa0(position);
     else
-        reinterpret_cast<List_b9fcc0&>(lLightList).FUN_00b9efa0(position);
+        reinterpret_cast<List_b9fcc0&>(scene.lLightList).FUN_00b9efa0(position);
 }
+}  // namespace fnv_00b5e870
 
-// Processes entries in reinterpret_cast<List_b9fcc0&>(lLightList), updates globals from arg and reinterpret_cast<Obj134*>(spFog.m_pObject), and returns a value derived from reinterpret_cast<Obj134*>(spFog.m_pObject) or FUN_00a5dbe0.
+// Update lights, camera and fog state before traversing the scene.
 // @fnv 0x00b5e870
 // src: XBOX_PDB 0x00b5e870
 // pdb: ShadowSceneNode::PreOnVisible | ShadowSceneNode.obj | retail, upstream name already matches, high
 // pdb params: arCuller
 // pdb locals: eyedir, eyepos, pbsculler, apCamera, pbsfog, eyeright, kupdate, poldcam, pscenelight, ilightIter, ilightPrev, plight, kfogcolor, knear, fpower, kfar
-unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller)
-
+void ShadowSceneNode::PreOnVisible(NiCullingProcess& culler)
 {
-
+    using namespace fnv_00b5e870;
+    auto* arCuller = reinterpret_cast<ParamObj*>(&culler);
     arCuller->BSCullingProcess_ClearSharedMap();
 
     MatObj& own = *arCuller->m_0c;
@@ -5453,16 +5362,13 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
                 if (reinterpret_cast<Obj4*>(idx->spLight.m_pObject) && reinterpret_cast<Obj4*>(idx->spLight.m_pObject)->m_04 != 1)
                 {
                     if (idx->bDynamicLight)
-                        FUN_00b5d270(idx);
+                        RemoveLightObjects(this, 0, idx);
                     if (!idx->bCastShadow || !BSShaderManager_GetShadows())
                         reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, void*)>(&UpdateSceneLight)(idx, arCuller);
                 }
                 else
                 {
-                    int id = reinterpret_cast<int>(idx->pPortalGraph);
-                    int c;
-                    c = reinterpret_cast<int>(pBSPortalGraph);
-                    if (id != c)
+                    if (idx->pPortalGraph != pBSPortalGraph)
                     {
                         if (idx->bCastShadow)
                         {
@@ -5477,7 +5383,7 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
                     else
                     {
                         RefPtr_b9fcc0 q(idx);
-                        RemoveLightFromNode(q, v);
+                        RemoveLightFromNode(*this, q, v);
                     }
                 }
             }
@@ -5490,7 +5396,8 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
     if (DAT_011f91c0 == 0)
     {
 
-        return NiNode_OnVisible(arCuller);
+        NiNode::OnVisible(culler);
+        return;
     }
 
     if (1 == DAT_011f91a7)
@@ -5498,9 +5405,9 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
 
         if (DAT_011ad868 == -1)
 
-            DAT_011ad868 = DAT_011f91d8;
+            DAT_011ad868 = fnv_00b5e870::DAT_011f91d8;
 
-        DAT_011f91d8 = 4;
+        fnv_00b5e870::DAT_011f91d8 = 4;
     }
     else
     {
@@ -5512,7 +5419,7 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
         if (pForm != -1)
         {
 
-            DAT_011f91d8 = pForm;
+            fnv_00b5e870::DAT_011f91d8 = pForm;
 
             DAT_011ad868 = -1;
         }
@@ -5538,7 +5445,6 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
 
     Obj134* val;
     val = reinterpret_cast<Obj134*>(spFog.m_pObject);
-    unsigned result = reinterpret_cast<unsigned>(val);
     if (val)
     {
         ptr = val->m_kDiffuseColor;
@@ -5551,13 +5457,10 @@ unsigned int ShadowSceneUpdater::ShadowSceneNode_PreOnVisible(ParamObj* arCuller
         DAT_011fa280 = n;
         n.Set(ptr, 0.0f);
         DAT_011fa290 = n;
-        result = n.bitsW;
     }
     DAT_01200558 = DAT_01200500 + (DAT_01200504 - DAT_01200500) * DAT_011ad824;
 
-    return result;
 }
-}  // namespace fnv_00b5e870
 
 struct S00b5eca0_Ref
 {
@@ -5762,79 +5665,8 @@ ShadowSceneLight* __fastcall ShadowSceneNode_AddQueuedLight(ShadowSceneNode* sel
 }
 
 namespace fnv_00b5f9b0 {
-void* __cdecl FUN_00ec61c0(void*, int, unsigned int);
-struct CullProcess;
+// Opaque only at BSCullingProcess_AddShared; visible objects are NiAVObjects.
 struct CullObject;
-struct CullObject
-{
-    virtual void slot00();
-    virtual void slot04();
-    virtual void slot08();
-    virtual void slot0c();
-    virtual void slot10();
-    virtual void slot14();
-    virtual void slot18();
-    virtual void slot1c();
-    virtual void slot20();
-    virtual void slot24();
-    virtual void slot28();
-    virtual void slot2c();
-    virtual void slot30();
-    virtual void slot34();
-    virtual void slot38();
-    virtual void slot3c();
-    virtual void slot40();
-    virtual void slot44();
-    virtual void slot48();
-    virtual void slot4c();
-    virtual void slot50();
-    virtual void slot54();
-    virtual void slot58();
-    virtual void slot5c();
-    virtual void slot60();
-    virtual void slot64();
-    virtual void slot68();
-    virtual void slot6c();
-    virtual void slot70();
-    virtual void slot74();
-    virtual void slot78();
-    virtual void slot7c();
-    virtual void slot80();
-    virtual void slot84();
-    virtual void slot88();
-    virtual void slot8c();
-    virtual void slot90();
-    virtual void slot94();
-    virtual void slot98();
-    virtual void slot9c();
-    virtual void slota0();
-    virtual void slota4();
-    virtual void slota8();
-    virtual void slotac();
-    virtual void slotb0();
-    virtual void slotb4();
-    virtual void slotb8();
-    virtual void slotbc();
-    virtual void slotc0();
-    virtual void slotc4();
-    virtual void slotc8();
-    virtual void slotcc();
-    virtual void slotd0();
-    virtual void Cull(CullProcess*);
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int flags;
-    void FUN_00a59e00(CullProcess*);
-};
 struct CullEntry;
 struct CullLightNode
 {
@@ -5921,7 +5753,7 @@ struct CullEntry
     unsigned int unkf8;
     unsigned int unkfc;
     unsigned int unk100;
-    CullObject* object;
+    NiAVObject* object;
 };
 struct CullGroupNode
 {
@@ -5942,38 +5774,8 @@ struct CullGroupList
         return item;
     }
 };
-struct CullGroup : CullObject
+struct CullGroup : NiNode
 {
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6c;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7c;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8c;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9c;
-    unsigned int unka0;
-    unsigned int unka4;
-    unsigned int unka8;
     unsigned int unkac;
     unsigned int unkb0;
     CullLightList lights;
@@ -6041,11 +5843,19 @@ struct CullManager
     CullLightList lights;
     CullGroupList groups20;
     CullGroupList groups30;
-    unsigned int unk40, unk44, unk48;
-    CullObject* extra;
-    unsigned int BSPortalGraph_GetAlwaysRenderArrayCount();
-    CullObject* BSPortalGraph_GetAlwaysRenderAt(unsigned int);
+    // PC 0x00c5b5a0 and 0x00c5b5d0 use the base and effective size,
+    // not the high-water mark at +0x46 used by ordinary child arrays.
+    NiPointer<NiAVObject>* alwaysRender;
+    unsigned short capacity, size, count, growBy;
+    NiAVObject* extra;
 };
+#if !defined(_WIN64)
+static_assert(offsetof(CullGroup, lights) == 0xb4, "Room portal list");
+static_assert(offsetof(CullEntry, object) == 0x104, "Portal shared node");
+static_assert(offsetof(CullManager, alwaysRender) == 0x40, "Always-render storage");
+static_assert(offsetof(CullManager, count) == 0x48, "Always-render effective size");
+static_assert(offsetof(CullManager, extra) == 0x4c, "Portal root");
+#endif
 struct CullScratch
 {
     unsigned int unk00;
@@ -6113,59 +5923,61 @@ extern CullMemoryManager DAT_011f6238;
 extern unsigned int DAT_010a2720;
 NiRefObject* BSShaderManager_GetAccumulator();
 
-// Culls scene objects and lights by iterating group lists and calling Cull on visible entries, using a saved flags buffer to track state changes.
-class ShadowSceneCuller : public ShadowSceneNode
+// Keep the unported portal-frustum setup boundary separate from visibility dispatch.
+class ShadowSceneCuller
 {
   public:
-    void ShadowSceneNode_PreOnVisible(CullProcess*);
-    void NiNode_OnVisible(CullProcess*);
     void FUN_00b5ba80(void*, CullEntry*);
-    void ShadowSceneNode_OnVisible(CullProcess*);
 };
+}  // namespace fnv_00b5f9b0
 // @fnv 0x00b5f9b0
 // src: XBOX_PDB 0x00b5f9b0
 // pdb: ShadowSceneNode::OnVisible | ShadowSceneNode.obj | retail, upstream name already matches, high
 // pdb params: arCuller
 // pdb locals: pshaderAccum, pbsculler, pkbsCuller, pScrapHeap, pbcullstate, i, pkChild, ktempcfrust, proomlist, kriter, proom, portalList, kiter, pportal, pavobj
-void ShadowSceneCuller::ShadowSceneNode_OnVisible(CullProcess* arCuller)
+void ShadowSceneNode::OnVisible(NiCullingProcess& culler)
 {
-    ShadowSceneNode_PreOnVisible(arCuller);
+    using namespace fnv_00b5f9b0;
+    PreOnVisible(culler);
+    auto* arCuller = reinterpret_cast<CullProcess*>(&culler);
     NiPointer<NiRefObject> context(BSShaderManager_GetAccumulator());
     unsigned int rc = context->m_uiRefCount;
     if (rc == 1)
         context->IncRefCount();
-    if (reinterpret_cast<CullManager*>(pBSPortalGraph))
+    if (auto* graph = reinterpret_cast<CullManager*>(pBSPortalGraph))
     {
-        CullHeap* heap = DAT_011f6238.FUN_00aa42e0();
+        CullHeap* heap = fnv_00b5f9b0::DAT_011f6238.FUN_00aa42e0();
         bool* pSavedFlags = 0;
-        if (reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderArrayCount() > 0)
+        if (graph->count > 0)
         {
-            pSavedFlags = (bool*)heap->ScrapHeap_Allocate(reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderArrayCount(), DAT_010a2720);
-            FUN_00ec61c0(pSavedFlags, 0, reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderArrayCount());
+            pSavedFlags = (bool*)heap->ScrapHeap_Allocate(graph->count, fnv_00b5f9b0::DAT_010a2720);
+            memset(pSavedFlags, 0, graph->count);
         }
-        for (unsigned int i = 0; i < reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderArrayCount(); ++i)
+        for (unsigned int i = 0; i < graph->count; ++i)
         {
-            CullObject* object = reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderAt(i);
+            NiAVObject* object = graph->alwaysRender[i].m_pObject;
             if (object)
             {
-                pSavedFlags[i] = (bool)(object->flags & 1);
-                object->flags |= 1;
+                pSavedFlags[i] = (bool)(object->m_uFlags & 1);
+                object->m_uFlags |= 1;
             }
         }
         {
-            CullObject* extra = reinterpret_cast<CullManager*>(pBSPortalGraph)->extra;
+            NiAVObject* extra = graph->extra;
             if (extra)
-                extra->flags |= 1;
+                extra->m_uFlags |= 1;
         }
         if (!bVisibleUnboundSpace && arCuller->mode != 1 && arCuller->mode != 3)
         {
-            CullGroupNode* pos = reinterpret_cast<CullManager*>(pBSPortalGraph)->groups30.head;
+            CullGroupNode* pos = graph->groups30.head;
             while (pos)
             {
-                CullGroup* group = reinterpret_cast<CullManager*>(pBSPortalGraph)->groups30.GetNext(pos);
+                CullGroup* group = graph->groups30.GetNext(pos);
                 if (group)
                 {
-                    group->Cull(arCuller);
+                    // The room and shared portal nodes receive the virtual callback
+                    // directly (+0xd4), unlike the ordinary children below.
+                    group->OnVisible(culler);
                     if (group->lights.count)
                     {
                         CullLightNode* pLightNode = group->lights.head;
@@ -6174,12 +5986,12 @@ void ShadowSceneCuller::ShadowSceneNode_OnVisible(CullProcess* arCuller)
                             CullEntry* entry = group->lights.GetNext(pLightNode);
                             if (entry)
                             {
-                                CullObject* object = entry->object;
-                                if (arCuller->BSCullingProcess_AddShared(object))
+                                NiAVObject* object = entry->object;
+                                if (arCuller->BSCullingProcess_AddShared(reinterpret_cast<CullObject*>(object)))
                                 {
                                     void* camera = arCuller->camera;
-                                    FUN_00b5ba80(camera, entry);
-                                    entry->object->Cull(arCuller);
+                                    reinterpret_cast<ShadowSceneCuller*>(this)->FUN_00b5ba80(camera, entry);
+                                    entry->object->OnVisible(culler);
                                 }
                             }
                         }
@@ -6189,23 +6001,23 @@ void ShadowSceneCuller::ShadowSceneNode_OnVisible(CullProcess* arCuller)
             }
             for (unsigned int i = 4; i < m_kChildren.m_usSize; ++i)
             {
-                CullObject* object = reinterpret_cast<CullObject**>(m_kChildren.m_pBase)[i];
+                NiAVObject* object = m_kChildren.m_pBase[i].m_pObject;
                 if (object)
-                    object->FUN_00a59e00(arCuller);
+                    object->Cull(culler);
             }
         }
         else
         {
-            NiNode_OnVisible(arCuller);
-            CullGroupList* list = &reinterpret_cast<CullManager*>(pBSPortalGraph)->groups30;
+            NiNode::OnVisible(culler);
+            CullGroupList* list = &graph->groups30;
             if (arCuller->mode == 1 || arCuller->mode == 3)
-                list = &reinterpret_cast<CullManager*>(pBSPortalGraph)->groups20;
+                list = &graph->groups20;
             CullGroupNode* pos = list->head;
             CullScratch scratch;
             while (pos)
             {
                 CullGroup* group = list->GetNext(pos);
-                CullLightList* lights = group ? &group->lights : &reinterpret_cast<CullManager*>(pBSPortalGraph)->lights;
+                CullLightList* lights = group ? &group->lights : &graph->lights;
                 if (lights->count)
                 {
                     CullLightNode* pLightNode = lights->head;
@@ -6214,37 +6026,36 @@ void ShadowSceneCuller::ShadowSceneNode_OnVisible(CullProcess* arCuller)
                         CullEntry* entry = lights->GetNext(pLightNode);
                         if (entry)
                         {
-                            CullObject* object = entry->object;
-                            if (arCuller->BSCullingProcess_AddShared(object))
-                                entry->object->Cull(arCuller);
+                            NiAVObject* object = entry->object;
+                            if (arCuller->BSCullingProcess_AddShared(reinterpret_cast<CullObject*>(object)))
+                                entry->object->OnVisible(culler);
                         }
                     }
                 }
                 arCuller->state = 0;
             }
         }
-        for (unsigned int i = 0; i < reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderArrayCount(); ++i)
+        for (unsigned int i = 0; i < graph->count; ++i)
         {
-            CullObject* object = reinterpret_cast<CullManager*>(pBSPortalGraph)->BSPortalGraph_GetAlwaysRenderAt(i);
+            NiAVObject* object = graph->alwaysRender[i].m_pObject;
             if (object && !pSavedFlags[i])
             {
-                object->flags &= ~1;
-                object->FUN_00a59e00(arCuller);
+                object->m_uFlags &= ~1;
+                object->Cull(culler);
             }
         }
         {
-            CullObject* extra = reinterpret_cast<CullManager*>(pBSPortalGraph)->extra;
+            NiAVObject* extra = graph->extra;
             if (extra)
-                extra->flags &= ~1;
+                extra->m_uFlags &= ~1;
         }
         heap->ScrapHeap_Deallocate(pSavedFlags);
     }
     else
     {
-        NiNode_OnVisible(arCuller);
+        NiNode::OnVisible(culler);
     }
 }
-}  // namespace fnv_00b5f9b0
 
 #include <math.h>
 struct LightObj

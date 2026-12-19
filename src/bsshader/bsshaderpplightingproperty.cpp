@@ -1,29 +1,34 @@
-// bsshader/bsshaderpplightingproperty.cpp: BSShaderPPLightingProperty, CopyProperty, Target, OwnerX and more (34 functions)
+// bsshader/bsshaderpplightingproperty.cpp: BSShaderPPLightingProperty and related render-pass helpers
 
+#include "../../include/NiViewerStrings.h"
+#include "../../include/BSProjectedShadows.h"
+#include "../../include/NiPointer.h"
+#include "bsshadermanager_decls.h"
 #include "../../include/BSShaderPPLightingProperty.h"
 #include "../../include/NiAVObject.h"
 #include "../../include/NiGeometry.h"
 #include "../../include/NiNode.h"
-extern NiTexture* DAT_011f9510;
 #include "../../include/MemoryManager.h"
 #include "../../include/BSFaceGenMorphData.h"
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShaderTextureSet.h"
 #include "../../include/Bound.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/GO.h"
 #include "../../include/NiAlphaProperty.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiStream.h"
 #include "../../include/NiTexture.h"
-#include "../../include/StrArr.h"
+#include "../../include/NiRTTI.h"
+#include <cstring>
 #include "../../include/NiPoint3.h"
 // @fnv 0x00b68d30
 void BSShaderPPLightingProperty::EnsureNormalMap()
 {
     if (!spTextures[1][0].m_pObject)
         reinterpret_cast<void (__thiscall*)(BSShaderPPLightingProperty*, unsigned int, NiTexture*)>(
-            (*reinterpret_cast<void***>(this))[0x100 / 4])(this, 0, DAT_011f9510);
+            (*reinterpret_cast<void***>(this))[0x100 / 4])(this, 0, ::DAT_011f9510.m_pObject);
 }
 
 // @fnv 0x00b67260
@@ -61,19 +66,52 @@ NewObj* __fastcall BSShaderPPLightingProperty_CreateClone(SelfStub* self, int ed
     return pObj;
 }
 
-extern char const* const g_0120043c_arg1;
+const NiRTTI BSShaderPPLightingProperty::ms_RTTI("BSShaderPPLightingProperty", &BSShaderLightingProperty::ms_RTTI);
+
 // @fnv 0x00b671b0
-// src: XBOX_PDB 0x00b671b0
-char const* const* __cdecl BSShaderPPLightingProperty_GetRTTI()
+const NiRTTI* BSShaderPPLightingProperty::GetRTTI() const
 {
-    return &g_0120043c_arg1;
+    return &ms_RTTI;
+}
+// Paired start/end distances. Zero-filled on the PC until renderer setup
+// (0x004da670), then updated by the renderer and display options.
+float DAT_011f9454, DAT_011f9458;
+float DAT_011f945c, DAT_011f9460;
+float DAT_011f9464, DAT_011f9468;
+
+static float ShaderDistanceFade(float distance, float start, float end)
+{
+    if (distance < start) return 1.0f;
+    if (distance >= end) return 0.0f;
+    const float t = (distance - start) / (end - start);
+    return 1.0f - (1.0f < t ? 1.0f : t);
+}
+
+// @fnv 0x00b66b80
+float BSShaderPPLightingProperty::GetSpecularLODFade()
+{
+    if ((ulFlags[0] & 1) && !(ulFlags[1] & 0x800000) && DAT_011f9458 > 0.0f)
+        return ShaderDistanceFade(fCameraDistance, DAT_011f9454, DAT_011f9458);
+    return 1.0f;
+}
+
+// @fnv 0x00b66c40
+float BSShaderPPLightingProperty::GetEnvMapLODFade()
+{
+    if (!(ulFlags[1] & 0x800000)) {
+        // Eye environment mapping takes precedence when both bits are set.
+        if ((ulFlags[0] & 0x20000) && DAT_011f9468 > 0.0f)
+            return ShaderDistanceFade(fCameraDistance, DAT_011f9464, DAT_011f9468);
+        if ((ulFlags[0] & 0x80) && DAT_011f9460 > 0.0f)
+            return ShaderDistanceFade(fCameraDistance, DAT_011f945c, DAT_011f9460);
+    }
+    return 1.0f;
 }
 
 // @fnv 0x00b671c0
-// src: XBOX_PDB 0x00b671c0
-int __fastcall BSShaderPPLightingProperty_GetClampNI(char* self, int)
+int BSShaderPPLightingProperty::GetClampNI()
 {
-    return *reinterpret_cast<int*>(self + 0xd8);
+    return TextureClampMode;
 }
 
 // @fnv 0x00b671d0
@@ -112,8 +150,6 @@ inline void NiTexture::DecRefCount() { if (InterlockedDecrement(reinterpret_cast
 inline GO& GO::operator=(void* value) { if (m_pObject != value) { if (m_pObject) static_cast<NiRefObject*>(m_pObject)->DecRefCount(); m_pObject = value; } return *this; }
 inline NiBinaryStream* NiStream::GetBinaryStream() { return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c); }
 inline unsigned int NiStream::version() { return *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4); }
-inline void StrArr::AppendReference(char*& value) { unsigned int i = m_usSize; if (i >= m_usMaxSize) SetSize(i + m_usGrowBy); SetAt(i, value); }
-inline Bound::Bound() {}
 
 template <class T> struct SmartPtr_00b67200
 {
@@ -273,7 +309,6 @@ extern void* DAT_010a91d8;
 extern int _fnv_particle_shader_renderer_level;
 extern unsigned char DAT_011f91d8;
 extern bool DAT_011f9427;
-extern int DAT_011f95e4;
 extern int __cdecl BSShaderManager_GetAccumulator();
 
 struct TargetClass_00b683e0
@@ -331,7 +366,8 @@ unsigned short __fastcall BSShaderPPLightingProperty_GetNumberofPasses(TargetCla
 {
     unsigned int uiResult = 0;
     void* ebx;
-    if (!DAT_011f9427 && DAT_011f95e4 != 0 && (DAT_011f91d8 & 0x20) != 0 && _fnv_particle_shader_renderer_level >= 2)
+    if (!DAT_011f9427 && BSShaderManager_GetProjectedShadowTexture() &&
+        (DAT_011f91d8 & 0x20) != 0 && _fnv_particle_shader_renderer_level >= 2)
         ebx = DAT_010a91d8;
     else
         ebx = DAT_010a91d4;
@@ -383,11 +419,6 @@ void FUN_00b675c0_shell::AssignRefObj(NiRefObject* apData)
 }  // namespace fnv_00b675c0
 
 extern MemoryManager g_memoryManager;
-inline void operator delete[](void* p)
-{
-    g_memoryManager.Deallocate(p);
-}
-
 struct FUN_00ba8cd0
 {
     ~FUN_00ba8cd0();
@@ -663,10 +694,6 @@ struct CopyAllocator
     void* Allocate(unsigned int);
 };
 extern CopyAllocator copyAllocator;
-inline void* operator new[](unsigned int size)
-{
-    return copyAllocator.Allocate(size);
-}
 struct CopyPtr
 {
     NiRefObject* ptr;
@@ -1401,461 +1428,66 @@ void ShaderProp_b68::BSShaderPPLightingProperty_PostLinkObject(ShaderProp_b68* k
     m_fAlpha = Min_b68(fTemp, 1.0f);
 }
 
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
-char* __cdecl NiGetViewerString(const char*, bool);
-char* __cdecl NiGetViewerString_00a7d490(const char*, unsigned short);
-char* __cdecl NiGetViewerString_00a7d4d0(const char*, int);
-char* __cdecl NiGetViewerString_00a7d550(const char*, float);
-char* __cdecl NiGetViewerString_00a7d5a0(const char*, void*);
-char* __cdecl NiGetViewerString_00a7d5e0(const char*, const char*);
 const char* __cdecl BSUtilities_GetTextureName(void*);
-struct Extra
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    float unk0c;
-    float unk10;
-    float unk14;
-    float unk18;
-    float unk1c;
-    float unk20;
-    float unk24;
-    float unk28;
-    float unk2c;
-    float unk30;
-    float unk34;
-    float unk38;
-    float unk3c;
-    float unk40;
-    float unk44;
-    float unk48;
-    float unk4c;
-    float unk50;
-    float unk54;
-};
-struct ExtraPtr
-{
-    Extra* object;
-    operator Extra*() const
-    {
-        return object;
-    }
-    Extra* operator->() const
-    {
-        return object;
-    }
-};
-struct TexturePtr
-{
-    void* object;
-    operator void*() const
-    {
-        return object;
-    }
-};
-struct Target
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual int ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual float v10c();
-    virtual float v110();
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6c;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7c;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8c;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9c;
-    unsigned int unka0;
-    unsigned int unka4;
-    unsigned short unkA8, unkAA;
-    TexturePtr* unkac;
-    TexturePtr* unkb0;
-    TexturePtr* unkb4;
-    TexturePtr* unkb8;
-    TexturePtr* unkbc;
-    TexturePtr* unkc0;
-    int unkC4, unkC8;
-    unsigned char* unkcc;
-    int unkD0, unkD4, unkD8;
-    ExtraPtr unkdc;
-    float unke0;
-    int unke4;
-    void BSShaderLightingProperty_GetViewerStrings(StrArr*);
-    void BSShaderPPLightingProperty_GetViewerStrings(StrArr* a);
-};
 // @fnv 0x00b690d0
-// src: XBOX_PDB 0x00b690d0
-// pdb: BSShaderPPLightingProperty::GetViewerStrings | BSShaderPPLightingProperty.obj | retail, upstream name already matches, high
-// pdb params: apStrings
-// pdb locals: pname, i
-void Target::BSShaderPPLightingProperty_GetViewerStrings(StrArr* apStrings)
+void BSShaderPPLightingProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    char* value;
-    const char* name;
-    BSShaderLightingProperty_GetViewerStrings(apStrings);
-    {
-        value = NiViewerStrings_NiGetViewerString_Title(g_0120043c_arg1);
-        apStrings->AppendReference(value);
-    }
-    if (!((unk20 & 0x4000) > 0))
-    {
-        if (name = BSUtilities_GetTextureName(unkac[0]))
-        {
-            {
-                value = NiGetViewerString_00a7d5e0("base diff", name);
-                apStrings->AppendReference(value);
-            }
-        }
-        else
-        {
-            {
-                value = NiGetViewerString_00a7d5a0("base diff", unkac[0]);
-                apStrings->AppendReference(value);
-            }
-        }
-        if (name = BSUtilities_GetTextureName(unkb0[0]))
-        {
-            {
-                value = NiGetViewerString_00a7d5e0("base normal", name);
-                apStrings->AppendReference(value);
-            }
-        }
-        else
-        {
-            {
-                value = NiGetViewerString_00a7d5a0("base normal", unkb0[0]);
-                apStrings->AppendReference(value);
-            }
-        }
-        if (unkac[1])
-        {
-            if (name = BSUtilities_GetTextureName(unkac[1]))
-            {
-                value = NiGetViewerString_00a7d5e0("multi diff", name);
-                apStrings->AddFirstEmpty(value);
-            }
-            else
-            {
-                value = NiGetViewerString_00a7d5a0("multi diff", unkac[1]);
-                apStrings->AddFirstEmpty(value);
-            }
-        }
-        if (unkb0[1])
-        {
-            if (name = BSUtilities_GetTextureName(unkb0[1]))
-            {
-                value = NiGetViewerString_00a7d5e0("multi normal", name);
-                apStrings->AddFirstEmpty(value);
-            }
-            else
-            {
-                value = NiGetViewerString_00a7d5a0("multi normal", unkb0[1]);
-                apStrings->AddFirstEmpty(value);
-            }
+    BSShaderLightingProperty::GetViewerStrings(strings);
+    auto add = [strings](char* line) { AppendViewerString(*strings, line); };
+    add(NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    auto texture = [add](const char* label, NiTexture* object) {
+        const char* name = BSUtilities_GetTextureName(object);
+        add(name ? NiGetViewerString_00a7d5e0(label, name)
+                 : NiGetViewerString_00a7d5a0(label, object));
+    };
+    auto at = [this](unsigned slot, unsigned index = 0) -> NiTexture* {
+        return spTextures[slot] ? spTextures[slot][index].m_pObject : nullptr;
+    };
+    const unsigned flags = ulFlags[0];
+    if (!(flags & 0x4000)) {
+        texture("base diff", at(0));
+        texture("base normal", at(1));
+        if (auto* t = at(0, 1)) texture("multi diff", t);
+        if (auto* t = at(1, 1)) texture("multi normal", t);
+    } else {
+        add(NiGetViewerString("landscape texturing", true));
+        add(NiGetViewerString_00a7d490("landscape textures", iTextureCount));
+        for (unsigned i = 0; i < 9; ++i) {
+            NiTexture* base = at(0, i);
+            if (!base) continue;
+            texture("base tex", base);
+            if (auto* t = at(1, i)) texture(" normal map", t);
+            if (pbGlossMap && pbGlossMap[i]) add(NiGetViewerString(" specular", true));
+            if (auto* t = at(2, i)) texture(" glow map", t);
         }
     }
-    else
-    {
-        {
-            value = NiGetViewerString("landscape texturing", true);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d490("landscape textures", unkA8);
-            apStrings->AppendReference(value);
-        }
-        for (int i = 0; i < 9; ++i)
-        {
-            if (unkac[i].object != 0)
-            {
-                if (name = BSUtilities_GetTextureName(unkac[i]))
-                {
-                    {
-                        value = NiGetViewerString_00a7d5e0("base tex", name);
-                        apStrings->AppendReference(value);
-                    }
-                }
-                else
-                {
-                    {
-                        value = NiGetViewerString_00a7d5a0("base tex", unkac[i]);
-                        apStrings->AppendReference(value);
-                    }
-                }
-                if (unkb0[i])
-                {
-                    if (name = BSUtilities_GetTextureName(unkb0[i]))
-                    {
-                        value = NiGetViewerString_00a7d5e0(" normal map", name);
-                        apStrings->AddFirstEmpty(value);
-                    }
-                    else
-                    {
-                        value = NiGetViewerString_00a7d5a0(" normal map", unkb0[i]);
-                        apStrings->AddFirstEmpty(value);
-                    }
-                }
-                if (unkcc[i])
-                {
-                    value = NiGetViewerString(" specular", true);
-                    apStrings->AppendReference(value);
-                }
-                if (unkb4[i])
-                {
-                    if (name = BSUtilities_GetTextureName(unkb4[i]))
-                    {
-                        value = NiGetViewerString_00a7d5e0(" glow map", name);
-                        apStrings->AddFirstEmpty(value);
-                    }
-                    else
-                    {
-                        value = NiGetViewerString_00a7d5a0(" glow map", unkb4[i]);
-                        apStrings->AddFirstEmpty(value);
-                    }
-                }
-            }
-        }
+    if (auto* t = at(3)) texture("heightmap texture", t);
+    if (auto* t = at(2)) texture("glow/skin sst/hair layer texture", t);
+    if (auto* t = at(4)) texture("envmap texture", t);
+    if (auto* t = at(5)) texture("envmap mask texture", t);
+    if (!GetClampNI()) add(NiGetViewerString("clamp", true));
+    if (flags & 0x18000) {
+        add(NiGetViewerString_00a7d550("refraction power", fRefractionPower));
+        if (!(flags & 0x8000)) add(NiGetViewerString_00a7d4d0("refraction period", iRefractionFirePeriod));
     }
-    if (unkb8[0].object != 0)
-    {
-        if (name = BSUtilities_GetTextureName(unkb8[0]))
-        {
-            {
-                value = NiGetViewerString_00a7d5e0("heightmap texture", name);
-                apStrings->AppendReference(value);
-            }
-        }
-        else
-        {
-            {
-                value = NiGetViewerString_00a7d5a0("heightmap texture", unkb8[0]);
-                apStrings->AppendReference(value);
-            }
-        }
-    }
-    if (unkb4[0].object != 0)
-    {
-        if (name = BSUtilities_GetTextureName(unkb4[0]))
-        {
-            {
-                value = NiGetViewerString_00a7d5e0("glow/skin sst/hair layer texture", name);
-                apStrings->AppendReference(value);
-            }
-        }
-        else
-        {
-            {
-                value = NiGetViewerString_00a7d5a0("glow/skin sst/hair layer texture", unkb4[0]);
-                apStrings->AppendReference(value);
-            }
-        }
-    }
-    if (unkbc[0].object != 0)
-    {
-        if (name = BSUtilities_GetTextureName(unkbc[0]))
-        {
-            {
-                value = NiGetViewerString_00a7d5e0("envmap texture", name);
-                apStrings->AppendReference(value);
-            }
-        }
-        else
-        {
-            {
-                value = NiGetViewerString_00a7d5a0("envmap texture", unkbc[0]);
-                apStrings->AppendReference(value);
-            }
-        }
-    }
-    if (unkc0[0].object != 0)
-    {
-        if (name = BSUtilities_GetTextureName(unkc0[0]))
-        {
-            {
-                value = NiGetViewerString_00a7d5e0("envmap mask texture", name);
-                apStrings->AppendReference(value);
-            }
-        }
-        else
-        {
-            {
-                value = NiGetViewerString_00a7d5a0("envmap mask texture", unkc0[0]);
-                apStrings->AppendReference(value);
-            }
-        }
-    }
-    if (!ve0())
-    {
-        value = NiGetViewerString("clamp", true);
-        apStrings->AppendReference(value);
-    }
-    if ((unk20 & 0x8000) > 0)
-    {
-        value = NiGetViewerString_00a7d550("refraction power", unke0);
-        apStrings->AppendReference(value);
-    }
-    else if ((unk20 & 0x10000) > 0)
-    {
-        {
-            value = NiGetViewerString_00a7d550("refraction power", unke0);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d4d0("refraction period", unke4);
-            apStrings->AppendReference(value);
-        }
-    }
-    if ((unk20 & 1) > 0)
-    {
-        value = NiGetViewerString_00a7d550("specular lod", v10c());
-        apStrings->AppendReference(value);
-    }
-    if ((unk20 & 128) > 0)
-    {
-        value = NiGetViewerString_00a7d550("envmap lod", v110());
-        apStrings->AppendReference(value);
-    }
-    if (unkdc)
-    {
-        {
-            value = NiGetViewerString_00a7d5a0("spTexEffectData", unkdc.object);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Fill Color R", unkdc->unk0c);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Fill Color G", unkdc->unk10);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Fill Color R", unkdc->unk14);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Fill Color A", unkdc->unk18);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Edge Color R", unkdc->unk1c);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Edge Color G", unkdc->unk20);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Edge Color R", unkdc->unk24);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Edge Color A", unkdc->unk28);
-            apStrings->AppendReference(value);
-        }
-        {
-            value = NiGetViewerString_00a7d550("Edge Falloff", unkdc->unk54);
-            apStrings->AppendReference(value);
-        }
+    if (flags & 1) add(NiGetViewerString_00a7d550("specular lod", GetSpecularLODFade()));
+    if (flags & 128) add(NiGetViewerString_00a7d550("envmap lod", GetEnvMapLODFade()));
+    if (auto* effect = spTexEffectData.m_pObject) {
+        add(NiGetViewerString_00a7d5a0("spTexEffectData", effect));
+        auto field = [&](const char* name, unsigned offset) {
+            float f;
+            std::memcpy(&f, effect->data + offset, sizeof(f));
+            add(NiGetViewerString_00a7d550(name, f));
+        };
+        field("Fill Color R", 0x0c);
+        field("Fill Color G", 0x10);
+        field("Fill Color R", 0x14);
+        field("Fill Color A", 0x18);
+        field("Edge Color R", 0x1c);
+        field("Edge Color G", 0x20);
+        field("Edge Color R", 0x24);
+        field("Edge Color A", 0x28);
+        field("Edge Falloff", 0x54);
     }
 }
 
@@ -2197,7 +1829,6 @@ struct CallerArg
     void UpdateProperties();
     NiAlphaProperty* FUN_00a59d30(int);
 };
-extern NiRefObject* DAT_011f9528;
 extern char BSPackedAdditionalGeometryData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4aac (old: DAT_011f4aac/g_011f4aac)
 extern int DAT_011f91c0;
 extern char DAT_010ae238;
@@ -2378,7 +2009,7 @@ bool SelfObj::BSShaderPPLightingProperty_SetupGeometry(CallerArg* apGeometry)
     }
     if ((primaryFlags & 0x100000) > 0)
     {
-        *lightingPointer = DAT_011f9528;
+        *lightingPointer = ::DAT_011f9528.m_pObject;
         UpdateMode(3);
     }
     if ((primaryFlags & 0x40000) > 0)
@@ -2445,7 +2076,7 @@ struct Geom
     unsigned int unk014;
     unsigned int unk018;
     unsigned int unk01c;
-    Bound* bound;
+    NiBound* bound;
     unsigned int unk024;
     unsigned int unk028;
     unsigned int unk02c;
@@ -2741,8 +2372,7 @@ struct GlobalRenderer
     Renderer* renderer;
 };
 extern GlobalRenderer* DAT_011f4748;
-extern Bound DAT_011f4288;
-extern float DAT_011f9458, DAT_011f9460, DAT_011f9468, DAT_011f946c, DAT_011f9470;
+extern float DAT_011f946c, DAT_011f9470;
 extern int _fnv_particle_shader_renderer_level;
 struct DistanceScale
 {
@@ -3025,16 +2655,18 @@ Passes* Shader::GetPasses(Geom* geom, unsigned int pass, unsigned short* output,
         (bool)(int)(((flags & 0x4000000) > 0 || GetFlag(27) == true) && DAT_011f9470 > 0.0f && !GetFlag(35));
     bool stillFade;
     stillFade = fade4000000;
+    // PC 0x00b67eea snapshots all four values before the fade and light-sort calls.
+    const NiBound& worldBound = geom->bound ? *geom->bound : ::DAT_011f4288;
     Bound bound;
-    bound = geom->bound ? *geom->bound : DAT_011f4288;
+    bound.x = worldBound.m_kCenter.x;
+    bound.y = worldBound.m_kCenter.y;
+    bound.z = worldBound.m_kCenter.z;
+    bound.radius = worldBound.m_fRadius;
     if ((fade20000 || fade80 || fade1 || fade4000000) && !skipFade)
     {
-        // These legacy vector operations use three scalar components.
-        float posStorage[3];
-        NiPoint3& pos = *reinterpret_cast<NiPoint3*>(posStorage);
+        NiPoint3 pos;
         context->camera->ShadowSceneNode_GetCameraPos(pos);
-        float deltaStorage[3];
-        NiPoint3& delta = *reinterpret_cast<NiPoint3*>(deltaStorage);
+        NiPoint3 delta;
         delta.x = bound.x - pos.x;
         delta.y = bound.y - pos.y;
         delta.z = bound.z - pos.z;

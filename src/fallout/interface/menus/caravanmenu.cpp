@@ -920,21 +920,9 @@ void CaravanMenu::SelectWholeTrack(int aiTrack)
     for (int i = 0; i < 7; i++)
     {
         ((NiAVObject*)(*reinterpret_cast<Entry_0074ecb0 (*)[8]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack].m_slots[i])->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, DAT_01017718);
-        ((NiAVObject*)(*reinterpret_cast<Entry_0074ecb0 (*)[8]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack].m_slots[i])->Update(NiUpdateData(0.0f, 0, 0));
+        ((NiAVObject*)(*reinterpret_cast<Entry_0074ecb0 (*)[8]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack].m_slots[i])->Update(NiUpdateData(0.0f, false, false));
     }
 }
-
-NiUpdateData::NiUpdateData(float t, bool x, bool y)
-{
-    this->fTime = t;
-    this->pad1 = x;
-    this->pad2 = y;
-    this->pad3 = false;
-    this->pad4 = false;
-    this->pad5 = false;
-}
-
-
 
 // For each of the 7 objects in m_rows[index], calls FUN_004bc1f0 with zero coordinates and Update with a zero-time NiUpdateData.
 // @fnv 0x0074ed40
@@ -16474,7 +16462,6 @@ struct E_Fn
     static unsigned int __cdecl FUN_00944460(int lo, int hi);
     static int __cdecl FUN_00ec7d40(int v);
     static int __cdecl Tile_TextToTrait(const char* name);
-    static float __cdecl FUN_00715d40();
     static float __cdecl FUN_00408840(float v);
 };
 extern const double DAT_010718f0 = 7849.0;
@@ -17821,7 +17808,7 @@ void CaravanGame::CaravanMenu_DoIdle()
                     int diff;
                     if (!(diff = cur - wagerValue) && false)
                     {
-                        int step = (int)(E_Fn::FUN_00715d40() / wagerMax);
+                        int step = (int)(InterfaceManager::GetScreenWidth() / wagerMax);
                         int base = ((E_Wager*)DAT_011d9180)->GetPickCursorX();
                         diff = ((E_Wager*)DAT_011d9180)->GetPickCursorX() - wagerBase;
                         diff = diff / -step;
@@ -18980,14 +18967,14 @@ void CaravanMenu::PrepareGameMenu()
     for (int iGridPos = 0; iGridPos < 6; iGridPos++)
     {
         (*reinterpret_cast<SceneNode* (*)[3]>((reinterpret_cast<char*>(this) + 0xe54)))[iGridPos]->FUN_00450f90(1);
-        (*reinterpret_cast<SceneNode* (*)[3]>((reinterpret_cast<char*>(this) + 0xe54)))[iGridPos]->NiAVObject_Update(NiUpdateData(0.0f, 0, 0));
+        (*reinterpret_cast<SceneNode* (*)[3]>((reinterpret_cast<char*>(this) + 0xe54)))[iGridPos]->NiAVObject_Update(NiUpdateData(0.0f, false, false));
     }
-    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_Update(NiUpdateData(0.0f, 0, 0));
-    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_Update(NiUpdateData(0.0f, 0, 0));
+    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_Update(NiUpdateData(0.0f, false, false));
+    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_Update(NiUpdateData(0.0f, false, false));
     (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, DAT_0102caf8);
     (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, DAT_0102caf8);
-    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_Update(NiUpdateData(0.0f, 0, 0));
-    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_Update(NiUpdateData(0.0f, 0, 0));
+    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_Update(NiUpdateData(0.0f, false, false));
+    (*reinterpret_cast<SceneNode**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_Update(NiUpdateData(0.0f, false, false));
 
     AnimCtrl* pCtrl;
     for (int iDeck = 0; iDeck < 2; iDeck++)
@@ -19043,7 +19030,7 @@ void CaravanMenu::PrepareGameMenu()
         }
     }
 
-    DAT_011d91e4.Modelloader_GetReferencedThis()->NiAVObject_Update(NiUpdateData(0.0f, 0, 0));
+    DAT_011d91e4.Modelloader_GetReferencedThis()->NiAVObject_Update(NiUpdateData(0.0f, false, false));
 
     for (int iSlot = 0; iSlot < 6; iSlot++)
     {

@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiTMapItem.h"
 #include "../../../../include/NiDynamicGeometryGroup.h"
 #include "../../../../include/NiGeometryBufferData.h"
@@ -32,11 +33,6 @@ struct Direct3DDeviceInterface;
 struct NiScreenTexture;
 struct NiSkinInstance;
 
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 __forceinline void* __cdecl operator new(unsigned int, void* p)
 {
     return p;
@@ -163,7 +159,6 @@ void __cdecl _delete(void*, unsigned int);
 struct Direct3DDeviceInterface;
 struct NiScreenTexture;
 struct NiSkinInstance;
-extern P03MM g_memoryManager;
 void __stdcall NiUnsharedGeometryGroup_ReleaseChip(NiGeometryBufferData* pkBuffData, unsigned int uiStream);
 void* _fnv_zlib_memset(void*, int, unsigned int);
 struct BufEntry

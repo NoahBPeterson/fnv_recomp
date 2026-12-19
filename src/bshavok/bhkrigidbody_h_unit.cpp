@@ -1,4 +1,6 @@
 #include "../../include/hkArray.h"
+#include "../../include/hkMemoryRouter.h"
+#include "../../include/MemoryManager.h"
 // bshavok/bhkrigidbody_h_unit.cpp: WorldObject (4 functions)
 
 #include "bhkrigidbody.h"
@@ -63,38 +65,7 @@ FUN_00c8f510* FUN_00c8f5a0_Class::GetOrCreateRigidBodyInfo(unsigned char* arCrea
     return rigidBodyInfo;
 }
 
-class C8F670Heap
-{
-  public:
-    void Deallocate(void* apMem);
-};
-
-extern C8F670Heap g_memoryManager;
-
-struct C8F670Allocator
-{
-    virtual void unk00();
-    virtual void unk04();
-    virtual void unk08();
-    virtual void unk0C();
-    virtual void ReturnMemory(void* p, int numBytes) throw();
-};
-
-struct C8F670MemoryRouter
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    C8F670Allocator* m_pStreamAllocator;
-
-    C8F670Allocator& heap()
-    {
-        return *m_pStreamAllocator;
-    }
-};
-
-extern "C" C8F670MemoryRouter& __cdecl hkMemoryRouter_getInstance() throw();
+extern MemoryManager g_memoryManager;
 
 struct C8F670Pair
 {
@@ -104,13 +75,11 @@ struct C8F670Pair
 
 template <class T, class A> __forceinline hkArray<T, A>::~hkArray()
 {
-        C8F670Allocator& alloc = hkMemoryRouter_getInstance().heap();
-        m_iElementCount = 0;
-        if ((m_iCapacityState & 0x80000000) == 0)
-            alloc.ReturnMemory(m_data, getCapacity() * sizeof(T));
-        m_data = 0;
-        m_iCapacityState = 0x80000000;
-    
+    m_iElementCount = 0;
+    if ((m_iCapacityState & 0x80000000) == 0)
+        hkMemoryRouter::getInstance().heap().bufFree(m_data, getCapacity() * sizeof(T));
+    m_data = 0;
+    m_iCapacityState = 0x80000000;
 }
 
 class __declspec(novtable) C8F670Object

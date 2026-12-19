@@ -6,6 +6,7 @@
 #include "NiRefObject.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiD3DShaderConstantMap.h"
+#include "bsbatchrenderer_pass_state.h"
 FNV_STATIC_ASSERT(sizeof(NiD3DShaderConstantMap) == 0x44);
 // pdb: class ShadowLightShader, size 0x8c, bases: BSShader, 8 members
 class ShadowLightShader
@@ -72,44 +73,4 @@ extern const float DAT_011fec88[];
 extern const float DAT_011fecc8[];
 extern const float DAT_011fed08[];
 extern const float DAT_011fed48[];
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febd8;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febdc;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febe0;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febe4;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febe8;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febec;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febf0;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febf4;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febf8;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011febfc;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec00;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec04;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec08;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec0c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec10;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec14;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec18;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec1c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec20;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec24;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec28;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec2c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec30;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec34;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec38;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec3c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec40;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec44;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec48;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec4c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec50;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec54;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec58;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec6c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec70;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec74;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec78;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec7c;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec80;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011fec84;
 #endif

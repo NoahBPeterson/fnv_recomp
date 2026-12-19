@@ -539,7 +539,7 @@ void FogProjectileInit::MagicFogProjectile_Init3D()
                 pkManagerTmp->FUN_0047aab0(pkSeqCur, 0, 0, 1.0f, 0.0f, 0);
                 pkManagerTmp->FUN_0047aa40(1);
                 pkSeqCur->PathingLOSGridMap_SetSightRadius(-g_fInfinity_0107ad40);
-                NiUpdateData kTimeY(g_fGameTime_011c3c08 - 0.1f, 1, 0);
+                NiUpdateData kTimeY(g_fGameTime_011c3c08 - 0.1f, true, false);
                 pkNode->NiAVObject_Update(kTimeY);
             }
         }

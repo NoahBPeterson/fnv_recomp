@@ -1,8 +1,12 @@
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include "../../../../../include/Mat3.h"
-#include "../../../../../include/NiPoint3.h"
+#include "NiStream.h"
+#include "fnv_native_stream_bytes.h"
+#include "fnv_native_viewer_strings.inl"
+#include "fnv_asm_helpers.h"
+#include <cmath>
+#include "NiPoint3.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
 {}
@@ -23,7 +27,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 {
     return other.x == x && other.y == y && other.z == z;
 }
-#include "../../../../../include/NiMatrix3.h"
+#include "NiMatrix3.h"
 
 // @fnv 0x00a59980
 // pdb: NiMatrix3::EigenSolveSymmetric | NiMatrix3.obj | retail, upstream name already matches, high
@@ -54,183 +58,6 @@ void NiMatrix3::EigenSolveSymmetric(float* afEigenvalue, NiPoint3* akEigenvector
     }
 }
 
-struct S_00a59a30_BinaryStream;
-typedef unsigned int (__cdecl *S_00a59a30_ReadFn)(S_00a59a30_BinaryStream* pkThis, void* pvBuffer,
-    unsigned int uiBytes, unsigned int* puiComponentSizes, unsigned int uiNumComponents);
-
-struct S_00a59a30_BinaryStream {
-    void* vtbl;
-    unsigned int m_uiStreamFlags;
-    S_00a59a30_ReadFn m_pfnRead;
-
-    unsigned int BinaryRead(void* pvBuffer, unsigned int uiTotalBytes, unsigned int* puiComponentSizes,
-        unsigned int uiNumComponents)
-    {
-        unsigned int uiBytesRead = m_pfnRead(this, pvBuffer, uiTotalBytes, puiComponentSizes, uiNumComponents);
-        m_uiStreamFlags += uiBytesRead;
-        return uiBytesRead;
-    }
-};
-
-template <class T>
-inline void S_00a59a30_BinaryStreamLoad(S_00a59a30_BinaryStream& kStream, T* pValue, unsigned int uiNumEls)
-{
-    unsigned int uiComponentSize = sizeof(T);
-    kStream.BinaryRead(pValue, uiNumEls * sizeof(T), &uiComponentSize, 1);
-}
-
-struct S_00a59a30_Stream {
-    S_00a59a30_BinaryStream* GetIStr() { return unk24c; }
-    int unk0;
-    int unk4;
-    int unk8;
-    int unkc;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    int unkdc;
-    int unke0;
-    int unke4;
-    int unke8;
-    int unkec;
-    int unkf0;
-    int unkf4;
-    int unkf8;
-    int unkfc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16c;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19c;
-    int unk1a0;
-    int unk1a4;
-    int unk1a8;
-    int unk1ac;
-    int unk1b0;
-    int unk1b4;
-    int unk1b8;
-    int unk1bc;
-    int unk1c0;
-    int unk1c4;
-    int unk1c8;
-    int unk1cc;
-    int unk1d0;
-    int unk1d4;
-    int unk1d8;
-    int unk1dc;
-    int unk1e0;
-    int unk1e4;
-    int unk1e8;
-    int unk1ec;
-    int unk1f0;
-    int unk1f4;
-    int unk1f8;
-    int unk1fc;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20c;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21c;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22c;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23c;
-    int unk240;
-    int unk244;
-    int unk248;
-    S_00a59a30_BinaryStream* unk24c;
-};
-
 // Reads the 3x3 matrix elements from the stream's binary reader, loading each element individually.
 // @fnv 0x00a59a30
 // pdb: NiMatrix3::LoadBinary | NiMatrix3.obj | retail, upstream name already matches, high
@@ -238,21 +65,13 @@ struct S_00a59a30_Stream {
 // pdb locals: p, i
 void NiMatrix3::LoadBinary(NiStream& stream)
 {
-    S_00a59a30_Stream& kStream = reinterpret_cast<S_00a59a30_Stream&>(stream);
-    for (int i = 0; i < 3; i++)
-    {
-        for (int j = 0; j < 3; j++)
-            S_00a59a30_BinaryStreamLoad(*kStream.GetIStr(), (&m_pEntry[0][0] + i * 3 + j), 1);
-    }
+    for (auto& row : m_pEntry)
+        for (float& value : row)
+            FnvStartup::ReadStreamValue(stream, value);
 }
 
-extern "C" double __cdecl acos(double dValue);
-
-extern const float g_fA58510Pi;
-
-// Returns acos(fValue) when fValue is between -1 and 1, 0.0 when it is 1 or above, and g_fA58510Pi when it is -1 or below.
 // @fnv 0x00a58510
-// pdb: NiMatrix3::NiMatrix3 | ExtraDataList.obj | debug, call graph, medium
+// PC 0x0109afc0 is single-precision pi.
 float __cdecl AcosClamped(float fValue)
 {
     if (-1.0 < fValue) {
@@ -261,66 +80,32 @@ float __cdecl AcosClamped(float fValue)
         else
             return 0.0f;
     } else {
-        return g_fA58510Pi;
+        return 3.1415927410125732f;
     }
 }
 
-extern float DAT_0109afc4;
-
-extern "C" double __cdecl fabs(double value);
-
-// Scans a 3x3 block of floats and sets each element to zero when its absolute value is at or below DAT_0109afc4.
 // @fnv 0x00a598a0
+// Preserve signed zero; the original compares against 0 before writing.
 __declspec(noinline) void __fastcall ZeroSmallValues(NiMatrix3* matrix)
 {
-    double threshold = DAT_0109afc4;
-    float zero = 0.0f;
-    float *p = &matrix->m_pEntry[0][0];
-    int rows = 3;
-    while (rows != 0) {
-        int cols = 3;
-        do {
-            float mag = (float)fabs((double)*p);
-            if ((double)mag <= threshold) {
-                if (*p != zero) {
-                    *p = zero;
-                }
-            }
-            p++;
-        } while (--cols != 0);
-        rows--;
-    }
+    constexpr float threshold = 1.0e-8f; // PC 0x0109afc4
+    for (auto& row : matrix->m_pEntry)
+        for (float& value : row)
+            if (value != 0.0f && std::fabs(value) <= threshold)
+                value = 0.0f;
 }
 
-struct S_00a59a90_Bin {
-    unsigned int unk00;
-    unsigned int m_uiPos;
-    unsigned int unk08;
-    unsigned int (__cdecl* m_pfnRead)(S_00a59a90_Bin*, void*, unsigned int, unsigned int*, unsigned int);
-    unsigned int Read(void* p, unsigned int bytes, unsigned int* sz, unsigned int n) {
-        return m_pfnRead(this, p, bytes, sz, n);
-    }
-};
-static __forceinline void S_BinRead(S_00a59a90_Bin* bin, void* v, unsigned int bytes) {
-    unsigned int sz = 4;
-    bin->m_uiPos += bin->Read(v, bytes, &sz, 1);
-}
-// Calls ZeroSmallValues, then transfers nine matrix entries through the stream at pOther+0x250.
+// Saves all nine components, in row order, after clearing small values.
 // @fnv 0x00a59a90
 // pdb: NiMatrix3::SaveBinary | NiMatrix3.obj | retail, upstream name already matches, high
 // pdb params: stream
 // pdb locals: row, col
 void NiMatrix3::SaveBinary(NiStream& stream)
 {
-    char* pObj = (char*)&stream;
     ZeroSmallValues(this);
-    float* p = &m_pEntry[0][0];
-    for (int i = 0; i < 3; i++) {
-        for (int j = 0; j < 3; j++) {
-            S_BinRead(*(S_00a59a90_Bin**)(pObj + 0x250), p, 4);
-            p++;
-        }
-    }
+    for (const auto& row : m_pEntry)
+        for (float value : row)
+            FnvStartup::WriteStreamValue(stream, value);
 }
 
 // Transforms each of count source points by a 3x3 matrix plus translation, writing the results to destination.
@@ -337,7 +122,41 @@ extern "C" void NiMatrix3_TransformVertices(const float* rot,const float* trn,un
  }
 }
 
-#include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
+// Product this * kRhs, filled column by column as the exe stores it; NIM3_ROWCOL(r, c) is row r of this dotted
+// with column c of kRhs, summed left to right.
+#define NIM3_ROWCOL(r, c) \
+    m_pEntry[r][0] * kRhs.m_pEntry[0][c] + m_pEntry[r][1] * kRhs.m_pEntry[1][c] + m_pEntry[r][2] * kRhs.m_pEntry[2][c]
+// @fnv 0x0043F8D0
+// pdb: NiMatrix3::operator* | ModelLoader.obj | debug, call graph, medium
+// pdb params: mat
+// pdb locals: vfResult12, vfResult01, kTemp, vfResult11, vfResult10And30, vfResult01And21, vfResult12And32, vfResult20, vfResult00And20, kThisTranspose, vfResult11And31, vfResult10, vfResult21, prd, vfResult00, vfResult02, vfResult22, vfResult02And22
+NiMatrix3 NiMatrix3::operator*(const NiMatrix3& kRhs) const
+{
+    NiMatrix3 kOut;
+    kOut.m_pEntry[0][0] = NIM3_ROWCOL(0, 0);
+    kOut.m_pEntry[1][0] = NIM3_ROWCOL(1, 0);
+    kOut.m_pEntry[2][0] = NIM3_ROWCOL(2, 0);
+    kOut.m_pEntry[0][1] = NIM3_ROWCOL(0, 1);
+    kOut.m_pEntry[1][1] = NIM3_ROWCOL(1, 1);
+    kOut.m_pEntry[2][1] = NIM3_ROWCOL(2, 1);
+    kOut.m_pEntry[0][2] = NIM3_ROWCOL(0, 2);
+    kOut.m_pEntry[1][2] = NIM3_ROWCOL(1, 2);
+    kOut.m_pEntry[2][2] = NIM3_ROWCOL(2, 2);
+    return kOut;
+}
+#undef NIM3_ROWCOL
+
+// @fnv 0x0043F850
+// pdb: NiMatrix3::MakeYRotation | ModelLoader.obj | retail, upstream name already matches, high
+// pdb params: fAngle
+// pdb locals: cs, sn
+void NiMatrix3::MakeYRotation(float fAngle) {
+ float s,c;
+ fnv_SinCos(fAngle,s,c);
+ m_pEntry[0][0]=c; m_pEntry[0][1]=0.0f; m_pEntry[0][2]=-s;
+ m_pEntry[1][0]=0.0f; m_pEntry[1][1]=1.0f; m_pEntry[1][2]=0.0f;
+ m_pEntry[2][0]=s; m_pEntry[2][1]=0.0f; m_pEntry[2][2]=c;
+}
 
 // this^T * kMat: entry (r, c) is column r of this dotted with column c of kMat, stored column by column.
 #define NIM3_COLCOL(r, c) \
@@ -361,7 +180,7 @@ NiMatrix3 NiMatrix3::TransposeTimes(const NiMatrix3& kMat) const
     return kPrd;
 }
 #undef NIM3_COLCOL
-// Rotation matrix builder: three angles -> 3x3 matrix (Z * (Y * X) style composition).
+// Z * (X * Y): the product order matters for noncommuting rotations.
 // FUN_00a59660: thiscall, three float angles on the stack.
 
 // @fnv 0x00a59660
@@ -370,60 +189,43 @@ NiMatrix3 NiMatrix3::TransposeTimes(const NiMatrix3& kMat) const
 // pdb locals: kYRot, kXRot, kZRot
 void NiMatrix3::FromEulerAnglesZXY(float fZAngle, float fXAngle, float fYAngle)
 {
-    // These temporaries are filled in place without calling Mat3 constructors.
-    float matrixStorage[4][9];
-    Mat3* kMat = reinterpret_cast<Mat3*>(matrixStorage);
+    NiMatrix3 kMat[3];
     float fSin, fCos;
 
     fnv_SinCos(fXAngle, fSin, fCos);
-    kMat[0].m00 = 1.0f;
-    kMat[0].m01 = 0.0f;
-    kMat[0].m02 = 0.0f;
-    kMat[0].m10 = 0.0f;
-    kMat[0].m11 = fCos;
-    kMat[0].m12 = fSin;
-    kMat[0].m20 = 0.0f;
-    kMat[0].m21 = -fSin;
-    kMat[0].m22 = fCos;
+    kMat[0].m_pEntry[0][0] = 1.0f;
+    kMat[0].m_pEntry[0][1] = 0.0f;
+    kMat[0].m_pEntry[0][2] = 0.0f;
+    kMat[0].m_pEntry[1][0] = 0.0f;
+    kMat[0].m_pEntry[1][1] = fCos;
+    kMat[0].m_pEntry[1][2] = fSin;
+    kMat[0].m_pEntry[2][0] = 0.0f;
+    kMat[0].m_pEntry[2][1] = -fSin;
+    kMat[0].m_pEntry[2][2] = fCos;
 
     fnv_SinCos(fYAngle, fSin, fCos);
-    kMat[1].m00 = fCos;
-    kMat[1].m01 = 0.0f;
-    kMat[1].m02 = -fSin;
-    kMat[1].m10 = 0.0f;
-    kMat[1].m11 = 1.0f;
-    kMat[1].m12 = 0.0f;
-    kMat[1].m20 = fSin;
-    kMat[1].m21 = 0.0f;
-    kMat[1].m22 = fCos;
+    kMat[1].m_pEntry[0][0] = fCos;
+    kMat[1].m_pEntry[0][1] = 0.0f;
+    kMat[1].m_pEntry[0][2] = -fSin;
+    kMat[1].m_pEntry[1][0] = 0.0f;
+    kMat[1].m_pEntry[1][1] = 1.0f;
+    kMat[1].m_pEntry[1][2] = 0.0f;
+    kMat[1].m_pEntry[2][0] = fSin;
+    kMat[1].m_pEntry[2][1] = 0.0f;
+    kMat[1].m_pEntry[2][2] = fCos;
 
     fnv_SinCos(fZAngle, fSin, fCos);
-    kMat[2].m00 = fCos;
-    kMat[2].m01 = fSin;
-    kMat[2].m02 = 0.0f;
-    kMat[2].m10 = -fSin;
-    kMat[2].m11 = fCos;
-    kMat[2].m12 = 0.0f;
-    kMat[2].m20 = 0.0f;
-    kMat[2].m21 = 0.0f;
-    kMat[2].m22 = 1.0f;
+    kMat[2].m_pEntry[0][0] = fCos;
+    kMat[2].m_pEntry[0][1] = fSin;
+    kMat[2].m_pEntry[0][2] = 0.0f;
+    kMat[2].m_pEntry[1][0] = -fSin;
+    kMat[2].m_pEntry[1][1] = fCos;
+    kMat[2].m_pEntry[1][2] = 0.0f;
+    kMat[2].m_pEntry[2][0] = 0.0f;
+    kMat[2].m_pEntry[2][1] = 0.0f;
+    kMat[2].m_pEntry[2][2] = 1.0f;
 
-    Mat3* pFirst = kMat[0].FUN_0043f8d0(&kMat[3], &kMat[1]);
-    Mat3* pSecond = kMat[2].FUN_0043f8d0(&kMat[0], pFirst);
-    *this = *reinterpret_cast<NiMatrix3*>(pSecond);
-}
-
-#include <math.h>
-inline float NiACos(float fValue)
-{
-    if (-1.0f < fValue) {
-        if (fValue < 1.0f)
-            return float(acos(fValue));
-        else
-            return 0.0f;
-    } else {
-        return g_fA58510Pi;
-    }
+    *this = kMat[2] * (kMat[0] * kMat[1]);
 }
 
 inline float NiSqrt(float fValue)
@@ -445,8 +247,8 @@ struct FUN_00a58550_cls {
 void FUN_00a58550_cls::GetAxisAngle(float* angle, float* apAxisX, float* apAxisY, float* apAxisZ) const
 {
     float trace = unk00 + unk10 + unk20;
-    float c = (trace - 1.0) * 0.5;
-    *angle = NiACos(c);
+    float c = static_cast<float>((trace - 1.0) * 0.5);
+    *angle = AcosClamped(c);
 
     *apAxisX = unk14 - unk1C;
     *apAxisY = unk18 - unk08;
@@ -462,9 +264,9 @@ void FUN_00a58550_cls::GetAxisAngle(float* angle, float* apAxisX, float* apAxisY
     }
 
     if (*angle > 1.0f) {
-        *apAxisX = NiSqrt((unk00 + 1.0) * 0.5);
-        *apAxisY = NiSqrt((unk10 + 1.0) * 0.5);
-        *apAxisZ = NiSqrt((unk20 + 1.0) * 0.5);
+        *apAxisX = NiSqrt(static_cast<float>((unk00 + 1.0) * 0.5));
+        *apAxisY = NiSqrt(static_cast<float>((unk10 + 1.0) * 0.5));
+        *apAxisZ = NiSqrt(static_cast<float>((unk20 + 1.0) * 0.5));
 
         float t1 = (*apAxisX * unk00 + unk04 * *apAxisY) + unk08 * *apAxisZ - *apAxisX;
         float t2 = (unk0C * *apAxisX + unk10 * *apAxisY) + unk14 * *apAxisZ - *apAxisY;
@@ -545,7 +347,54 @@ bool NiMatrix3::Tridiagonal(float* afDiag, float* afSubd)
     return false;
 }
 
-float NiFastATan2(float fY, float fX);
+// Computes the angle of the vector (x, y) using a polynomial approximation of atan, handling zero and quadrant cases.
+// @fnv 0x00a811f0
+// src: GAMEBRYO_LIB 0x00a811f0
+// pdb: NiFastATan2 | NiMath.obj | debug, upstream name already matches, high
+// pdb params: fY, fX
+// pdb locals: fZ, fResult, fZ2, fOffset
+float __cdecl NiFastATan2(float fY, float fX)
+{
+    if (fX == 0.0f && fY == 0.0f)
+        return 0.0f;
+
+    constexpr float halfPi = 1.5707963705062866f; // PC 0x011ab3f8
+    constexpr float kPi = 3.1415927410125732f;
+    float k = 0.0f;
+    float fRatio;
+    if ((float)fabs(fY) > (float)fabs(fX)) {
+        fRatio = fX / fY;
+        if (fRatio > 0.0f)
+            k = halfPi;
+        else if (fRatio < 0.0f)
+            k = -halfPi;
+        else
+            return fY > 0.0f ? halfPi : -halfPi;
+    } else {
+        fRatio = fY / fX;
+        if (fRatio == 0.0f)
+            return fX > 0.0f ? 0.0f : kPi;
+    }
+
+    float s = fRatio * fRatio;
+    float r = 0.0208351f * s;
+    r = r - 0.085133f;
+    r = r * s;
+    r = r + 0.180141f;
+    r = r * s;
+    r = r - 0.3302995f;
+    r = r * s;
+    r = r + 0.999866f;
+    r = r * fRatio;
+
+    if (k != 0.0f)
+        r = k - r;
+    if (fY < 0.0f && fX < 0.0f)
+        r -= 3.1415927f;
+    if (fY > 0.0f && fX < 0.0f)
+        r += 3.1415927f;
+    return r;
+}
 
 static float DAT_011a9444 = 1.5707964f;
 
@@ -603,8 +452,7 @@ bool NiMatrix3::ToEulerAnglesXYZ(float& rfXAngle, float& rfYAngle, float& rfZAng
 // pdb locals: kYRot, kXRot, kZRot
 void NiMatrix3::FromEulerAnglesXYZ(float fXAngle, float fYAngle, float fZAngle)
 {
-    float matrixStorage[4][9];
-    NiMatrix3* rotations = reinterpret_cast<NiMatrix3*>(matrixStorage);
+    NiMatrix3 rotations[3];
     float sine, cosine;
     fnv_SinCos(fXAngle, sine, cosine);
 
@@ -645,9 +493,7 @@ void NiMatrix3::FromEulerAnglesXYZ(float fXAngle, float fYAngle, float fZAngle)
     z.m_pEntry[2][1] = 0.0f;
     z.m_pEntry[2][2] = 1.0f;
 
-    Mat3* work = reinterpret_cast<Mat3*>(rotations);
-    Mat3* yz = work[0].FUN_0043f8d0(&work[3], &work[1]);
-    *this = *reinterpret_cast<NiMatrix3*>(work[2].FUN_0043f8d0(&work[0], yz));
+    *this = rotations[2] * (rotations[0] * rotations[1]);
 }
 
 // @fnv 0x00a59780
@@ -656,9 +502,7 @@ void NiMatrix3::FromEulerAnglesXYZ(float fXAngle, float fYAngle, float fZAngle)
 // pdb locals: kYRot, kXRot, kZRot
 void NiMatrix3::FromEulerAnglesZYX(float fZAngle, float fYAngle, float fXAngle)
 {
-    // Expose the multiply helper's result buffers to avoid an extra copy temporary.
-    float matrixStorage[4][9];
-    NiMatrix3* matrices = reinterpret_cast<NiMatrix3*>(matrixStorage);
+    NiMatrix3 matrices[3];
     float c,s;
     fnv_SinCos(fXAngle,s,c);
     matrices[1].m_pEntry[0][0] = 1.0f;
@@ -690,39 +534,19 @@ void NiMatrix3::FromEulerAnglesZYX(float fZAngle, float fYAngle, float fXAngle)
     matrices[2].m_pEntry[2][0] = 0.0f;
     matrices[2].m_pEntry[2][1] = 0.0f;
     matrices[2].m_pEntry[2][2] = 1.0f;
-    Mat3* work = reinterpret_cast<Mat3*>(matrices);
-    Mat3* first = work[0].FUN_0043f8d0(&work[3], &work[1]);
-    Mat3* second = work[2].FUN_0043f8d0(&work[0], first);
-    *this = *reinterpret_cast<NiMatrix3*>(second);
+    *this = matrices[2] * (matrices[0] * matrices[1]);
 }
 
-
-NiMatrix3 NiMatrix3::operator*(const NiMatrix3& r) const
-{
-    NiMatrix3 product;
-    float* output = &product.m_pEntry[0][0];
-    const float* left = &m_pEntry[0][0];
-    const float* right = &r.m_pEntry[0][0];
-    for(int c=0;c<3;++c)
-        for(int row=0;row<3;++row)
-            output[row*3+c] = left[row*3]*right[c] + left[row*3+1]*right[3+c] + left[row*3+2]*right[6+c];
-    return product;
-}
-
-#include <string.h>
-void* NiMalloc(unsigned int);
-int _NiSprintf(char*, unsigned int, const char*, ...);
-// Formats the 3x3 matrix into a heap-allocated string prefixed by name, using _NiSprintf into a NiMalloc buffer.
 // @fnv 0x00a598f0
 // pdb: NiMatrix3::GetViewerString | NiMatrix3.obj | retail, upstream name already matches, high
 // pdb params: pPrefix
 // pdb locals: pString
-char* NiMatrix3::GetViewerString(const char* pPrefix) const {
-    unsigned int size = strlen(pPrefix) + 128;
-    char* result = static_cast<char*>(NiMalloc(size));
-    _NiSprintf(result, size, "%s = ((%g,%g,%g),(%g,%g,%g),(%g,%g,%g))", pPrefix,
-        m_pEntry[0][0],m_pEntry[0][1],m_pEntry[0][2],m_pEntry[1][0],m_pEntry[1][1],m_pEntry[1][2],m_pEntry[2][0],m_pEntry[2][1],m_pEntry[2][2]);
-    return result;
+char* NiMatrix3::GetViewerString(const char* pPrefix) const
+{
+    return FormatViewerText(pPrefix, 0x80, "%s = ((%g,%g,%g),(%g,%g,%g),(%g,%g,%g))",
+                            m_pEntry[0][0], m_pEntry[0][1], m_pEntry[0][2],
+                            m_pEntry[1][0], m_pEntry[1][1], m_pEntry[1][2],
+                            m_pEntry[2][0], m_pEntry[2][1], m_pEntry[2][2]);
 }
 
 static __forceinline void EigenRotate(float& left, float& right, float cosine, float sine)

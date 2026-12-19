@@ -4,6 +4,7 @@
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NIFIXEDSTRING_OWN_BODIES
 #include "../../include/NiRefObject.h"
+#include "../../include/BSShaderStagePool.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiTArray.h"
 #include "../../include/NiTObjectArray.h"
@@ -769,109 +770,48 @@ template <> void NiTArray<GeometryPtr, NiTNewInterface<GeometryPtr> >::SetSize(u
     ReleaseObjectArray(pSaveBase);
 }
 
-void __cdecl FUN_00aa1460(void* apSelf, unsigned int auiSize);
 void __cdecl NiShaderFactory_ReleaseGlobalShaderConstant(void** kKey);
 
-struct FUN_00e7de30_cls
+void BeamStage::ReleaseConstant()
 {
-    void UpdateReferenceState_00e7de30();
-};
+    if (!m_pConstant)
+        return;
+    void* ref = m_pConstant->m_08;
+    if (ref != DAT_0109b220)
+        InterlockedIncrement((LONG*)((char*)ref - 8));
+    NiShaderFactory_ReleaseGlobalShaderConstant(&ref);
+    if (ref != DAT_0109b220)
+        InterlockedDecrement((LONG*)((char*)ref - 8));
+    m_pConstant = nullptr;
+}
 
-struct FUN_00e891f0_cls
+void StageReturn::ReturnToPool()
 {
-    void NiD3DTextureStageGroup_RemoveAllStageStates();
-    void ClearFields();
-};
-
-struct GlobalRefOwner
-{
-    void FindOrAdd(void* apRef);
-};
-extern GlobalRefOwner* DAT_0126f6cc;
-
-struct RefHolder
-{
-    int unk00;
-    int unk04;
-    void* m_08;
-};
-
-struct FUN_00e7ecd0_cls
-{
-    int unk00;
-    int m_04;
-    void* m_08;
-    int m_0c;
-    FUN_00e891f0_cls* m_10;
-    int m_14;
-    RefHolder* m_18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    unsigned short m_5c;
-    unsigned char m_5e;
-    unsigned char m_5f;
-
-    void NiD3DTextureStage_ReturnStageToPool();
-};
-
-// If m_5f is 0, calls FUN_00e7de30 then FUN_00aa1460(this, 0x68); otherwise resets m_10, m_18 and other fields and passes this to DAT_0126f6cc->FindOrAdd.
-// @fnv 0x00e7ecd0
-// src: COMMUNITY 0x00e7ecd0
-// pdb: NiD3DTextureStage::ReturnStageToPool | NiD3DTextureStage.obj | debug, upstream name already matches, high
-void FUN_00e7ecd0_cls::NiD3DTextureStage_ReturnStageToPool()
-{
-    void* ref;
-
-    if (m_5f == 0)
+    if (!m_bPooled)
     {
-        ((FUN_00e7de30_cls*)this)->UpdateReferenceState_00e7de30();
-        FUN_00aa1460(this, 0x68);
+        delete this;
+        return;
+    }
+    BeamStage::ReturnToPool();
+}
+
+// @fnv 0x00e7ecd0
+void BeamStage::ReturnToPool()
+{
+    if (!m_bPooled)
+    {
+        delete this;
         return;
     }
 
-    FUN_00e891f0_cls* obj = m_10;
-    m_08 = 0;
-    obj->NiD3DTextureStageGroup_RemoveAllStageStates();
-    m_10->ClearFields();
-
-    RefHolder* holder = m_18;
-    if (holder != 0)
-    {
-        if (holder->m_08 != DAT_0109b220)
-        {
-            InterlockedIncrement((LONG*)((char*)holder->m_08 - 8));
-        }
-        ref = holder->m_08;
-        NiShaderFactory_ReleaseGlobalShaderConstant(&ref);
-        if (ref != DAT_0109b220)
-        {
-            InterlockedDecrement((LONG*)((char*)ref - 8));
-        }
-    }
-
-    m_18 = 0;
-    m_04 = 0;
-    m_0c = 0;
-    m_5c = 0;
-    m_14 = 0;
-    m_5e = 0;
-
-    ref = this;
-    DAT_0126f6cc->FindOrAdd(&ref);
+    // Reuse the settings object until the stage block itself is destroyed.
+    m_pkTexture = nullptr;
+    m_pTextureState->ClearStageStates();
+    m_pTextureState->ClearSamplerStates();
+    ReleaseConstant();
+    m_uiStage = m_uiTextureFormat = m_uiState = 0;
+    m_flags = m_byte5e = 0;
+    DAT_0126f6cc->Put(static_cast<StageReturn*>(this));
 }
 
 NiPointer<NiShaderConstantMapEntry>* AllocateGOArray(unsigned int auiCount);

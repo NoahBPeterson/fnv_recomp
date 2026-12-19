@@ -18,6 +18,7 @@
 #include "../../include/NiPointer.h"
 #include "../../include/ShadowSceneNode.h"
 #include "../../include/NiPoint2.h"
+#include "../../include/NiPoint3Sqrt.h"
 #include "../../include/RaceSexMenu.h"
 #include "../../include/BSSoundHandle.h"
 #include "../../include/Tile.h"
@@ -554,29 +555,11 @@ FUN_007e9130_cls::~FUN_007e9130_cls()
     g_mgrB = 0;
 }
 
-extern unsigned int* NiPoint3_ms_pSqrtTable; // src: XBOX_RETAIL_PDB 0x011f4aa8 (old: DAT_011f4aa8)
 // Computes the squared length of a 3-component vector and returns its approximate square root via a bit-manipulation lookup table.
 // @fnv 0x007eb7f0
 float __cdecl FastSqrt(const float* v)
 {
-    float f;
-    unsigned int* p = (unsigned int*)&f;
-    short e;
-    f = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    if (*p == 0)
-    {
-        return 0.0f;
-    }
-    else
-    {
-        e = (short)((*p >> 23) - 0x7f);
-        *p &= 0x7fffff;
-        if (e & 1)
-            *p |= 0x800000;
-        e >>= 1;
-        *p = NiPoint3_ms_pSqrtTable[*p >> 16] | ((e + 0x7f) << 23);
-        return f;
-    }
+    return NiPoint3Sqrt::Length(v[0], v[1], v[2]);
 }
 
 // @fnv 0x007eb8c0

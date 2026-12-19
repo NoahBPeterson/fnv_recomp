@@ -285,11 +285,6 @@ extern "C" void* __cdecl memset(void* pvDest, int iValue, unsigned int uiSize);
 
 extern MemoryManager g_kMemoryManagerC4;
 
-inline void* operator new[](unsigned int uiSize)
-{
-    return g_kMemoryManagerC4.Allocate(uiSize);
-}
-
 template <class T> inline void ZeroArrayC4(T* pkArray, unsigned int ItemUpdateArray)
 {
     memset(pkArray, 0, ItemUpdateArray * sizeof(T));

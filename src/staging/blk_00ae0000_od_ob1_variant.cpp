@@ -4998,15 +4998,6 @@ void ArchiveHeader::ProcessState_00afd9d0()
 }
 
 
-inline void* operator new[](unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
-inline void operator delete[](void* p)
-{
-    g_memoryManager.Deallocate(p);
-}
-
 unsigned int FUN_00ecdb00(const unsigned short*);
 void FUN_00ec44d0(void*, const void*, unsigned int);
 

@@ -4,15 +4,8 @@
 // ResolveRelativePath: resolve a path, strip leading "..\\" components from rel,
 // and copy the result into out (cdecl, /MT /Od /GS /EHsc).
 
-extern "C" char DAT_010a46be[];
-extern "C" char DAT_010a46c8[];
-
-void __cdecl FUN_00ec7f1e(const char* a1, int a2, int a3, char* buf2, int size, int a6, int a7, int a8, int a9);
-unsigned int __cdecl FUN_00ec6130(const char* s);
-int __cdecl FUN_00ec8a19(const char* a, const char* b, unsigned int n);
-void __cdecl FUN_00ec6bd2(char* dst, unsigned int size, const char* src);
-void __cdecl FUN_00ec65a6(char* dst, unsigned int size, const char* src);
-void __cdecl FUN_00ec408c();
+#include <cstdlib>
+#include <cstring>
 
 // @fnv 0x00afe830
 // pdb: FileFinder::CombineFileNames | FileFinder.obj | retail, object-file run extension, low
@@ -20,51 +13,38 @@ void __cdecl FUN_00ec408c();
 // pdb locals: bfound, ilength, pdir, pdirectory, pslash, i
 void __cdecl ResolveRelativePath(const char* aBasePath, const char* aRelPath, char* aOutPath)
 {
-    char buf2[0x104];
+    // ShaderIncludes::Open supplies a 260-byte output buffer.
+    constexpr size_t capacity = 260;
+    char directory[capacity];
     aOutPath[0] = 0;
-    FUN_00ec7f1e(aBasePath, 0, 0, buf2, 0x104, 0, 0, 0, 0);
-
-    char* pX = buf2;
-    int len5 = FUN_00ec6130(pX);
-    if (pX[len5 - 1] == '\\')
+    constexpr char parent[] = "..\\";
+    if (std::strncmp(aRelPath, parent, sizeof(parent) - 1) != 0)
     {
-        pX[len5 - 1] = 0;
+        if (std::strlen(aRelPath) < capacity)
+            ::strcpy_s(aOutPath, capacity, aRelPath);
+        return;
     }
 
-    bool stripped3 = false;
-    char* lastSep;
-    while (FUN_00ec8a19(aRelPath, "..\\", 3) == 0)
+    if (::_splitpath_s(aBasePath, nullptr, 0, directory, capacity, nullptr, 0, nullptr, 0) != 0)
+        return;
+    size_t length = std::strlen(directory);
+    if (length && directory[length - 1] == '\\')
+        directory[--length] = 0;
+    do
     {
-        stripped3 = true;
-        lastSep = pX;
-        len5 = FUN_00ec6130(pX);
-        for (int i2 = len5 - 1; i2 > 0; i2--)
-        {
-            if (pX[i2] == '\\')
-            {
-                lastSep = pX + i2;
-                break;
-            }
-        }
-        if (lastSep != 0)
-        {
-            *lastSep = 0;
-            aRelPath += 3;
-        }
-        else
-        {
-            pX = DAT_010a46be;
-        }
+        while (length && directory[length - 1] != '\\')
+            --length;
+        if (length)
+            --length;
+        directory[length] = 0;
+        aRelPath += sizeof(parent) - 1;
     }
+    while (std::strncmp(aRelPath, parent, sizeof(parent) - 1) == 0);
 
-    if (stripped3)
-    {
-        FUN_00ec6bd2(aOutPath, 0x104, pX);
-        FUN_00ec6bd2(aOutPath, 0x104, DAT_010a46c8);
-        FUN_00ec6bd2(aOutPath, 0x104, aRelPath);
-    }
-    else
-    {
-        FUN_00ec65a6(aOutPath, 0x104, aRelPath);
-    }
+    // Leave room for the separator and terminator before calling the checked CRT.
+    if (length > capacity - 2 || std::strlen(aRelPath) > capacity - 2 - length)
+        return;
+    ::strcpy_s(aOutPath, capacity, directory);
+    ::strcat_s(aOutPath, capacity, "\\");
+    ::strcat_s(aOutPath, capacity, aRelPath);
 }

@@ -2,8 +2,8 @@
 #ifndef FNV_BGSSAVELOADFILE_H
 #define FNV_BGSSAVELOADFILE_H
 
-#include "layout_support.h"
-class SaveLoadFile;
+#include <cstddef>
+class BSFile;
 #pragma pack(push, 4)
 class SaveLoadFile
 {
@@ -30,13 +30,19 @@ class SaveLoadFile
     // void* __cdecl SaveLoadFile::*(unsigned int)
     SaveLoadFile(const char*, bool, unsigned int);
     unsigned int Read(void*, unsigned int);
+    unsigned int Write(const void*, unsigned int);
     unsigned int GetFilePosition();
     void SeekSet(int);
 };
 #pragma pack(pop)
-FNV_STATIC_ASSERT(sizeof(SaveLoadFile) == 272);
-FNV_STATIC_ASSERT(offsetof(SaveLoadFile, m_cFileName) == 0);
-FNV_STATIC_ASSERT(offsetof(SaveLoadFile, pFile) == 260);
-FNV_STATIC_ASSERT(offsetof(SaveLoadFile, m_uiBufferSize) == 264);
-FNV_STATIC_ASSERT(offsetof(SaveLoadFile, m_uiFilePosition) == 268);
+static_assert(sizeof(SaveLoadFile) == 268 + sizeof(BSFile*));
+static_assert(offsetof(SaveLoadFile, m_cFileName) == 0);
+static_assert(offsetof(SaveLoadFile, pFile) == 260);
+static_assert(offsetof(SaveLoadFile, m_uiBufferSize) == 260 + sizeof(BSFile*));
+static_assert(offsetof(SaveLoadFile, m_uiFilePosition) == 264 + sizeof(BSFile*));
+
+unsigned int GetSizeTypeForSize(unsigned int value);
+unsigned int GetSizeTypeSize(unsigned int sizeType);
+void WriteValueByType(SaveLoadFile* file, unsigned int value, unsigned int sizeType);
+void WriteSaveBytes(SaveLoadFile* file, const void* data, unsigned int size);
 #endif

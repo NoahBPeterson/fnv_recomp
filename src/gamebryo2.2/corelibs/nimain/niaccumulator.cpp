@@ -3,13 +3,11 @@
 
 #include "../../../../include/NiAccumulator.h"
 
-extern char const* const g_011f6058_arg1;
-
 // @fnv 0x00aa0b00
 // src: COMMUNITY 0x00aa0b00
-char const* const* __cdecl NiAccumulator_GetRTTI()
+const NiRTTI* NiAccumulator::GetRTTI() const
 {
-    return &g_011f6058_arg1;
+    return &ms_kRTTI;
 }
 
 void __cdecl _delete(void*, unsigned int);

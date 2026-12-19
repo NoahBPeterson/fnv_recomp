@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiBoxBV.h"
 #include "../../../../include/NiPoint3.h"
 // In-class bodies of the former Point stand-in.
@@ -317,11 +318,6 @@ int __thiscall StandIn::ProcessAndReturnValue_00ea07a0(const NiBoundingVolume& k
     return 0;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern NiPoint3 DAT_011a946c;
 extern NiPoint3 DAT_011a9478;
 extern const NiPoint3 DAT_011a9484;
@@ -342,11 +338,6 @@ NiBoundingVolume* CreateBoundingVolume()
 }
 
 namespace fnv_00ea7d10 {
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern int DAT_010f1814;
 // Shared NiBoxBV lacks a Clone override and box storage; retain this local form.
 struct FUN_00ea7d10_shell

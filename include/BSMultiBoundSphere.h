@@ -2,7 +2,6 @@
 
 #include "BSMultiBoundShape.h"
 #include "NiPoint3.h"
-#include "NiPoint3.h"
 
 class BSMultiBound;
 class CloningProcess;
@@ -14,6 +13,11 @@ public:
     BSMultiBoundSphere();
     BSMultiBoundSphere(const NiPoint3& center, float radius);
     virtual ~BSMultiBoundSphere();
+    const NiRTTI* GetRTTI() const override;
+    int GetShapeType() override { return 3; }
+    void LoadBinary(NiStream&) override;
+    void SaveBinary(NiStream&) override;
+    bool BSMultiBoundSphere_QPointWithin(NiPoint3*) override;
 
     NiPoint3 Center; // src: XBOX_RETAIL_PDB +0xc (old: center)
     float Radius; // src: XBOX_RETAIL_PDB +0x18 (old: radius)

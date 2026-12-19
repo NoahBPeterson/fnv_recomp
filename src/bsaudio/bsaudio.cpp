@@ -1,6 +1,7 @@
 // bsaudio/bsaudio.cpp: audio forwarding and playback handles
 
 #include "bsaudio_decls.h"
+#include "fnv_setting_globals.h"
 #include "../../include/BSAudio.h"
 #include "../../include/BSAudioListener.h"
 #include "../../include/BSAudioManager.h"
@@ -322,7 +323,6 @@ void __fastcall BSAudio_Shutdown(BSAudio* audio)
     }
 }
 
-extern NiPoint3 _NiPoint3_ZERO;
 // BSAudio.h currently declares this operation with weapon_audio::NiPoint3,
 // rather than the NiPoint3 value returned by this unit.
 struct FUN_00ad78e0_cls : public BSAudio
@@ -334,7 +334,7 @@ struct FUN_00ad78e0_cls : public BSAudio
 // pdb: BSAudio::GetListenerPosition | BSAudio.obj | retail, upstream name already matches, high
 NiPoint3 FUN_00ad78e0_cls::BSAudio_GetListenerPosition()
 {
-    const NiPoint3* p = pListener ? &pListener->GetPosition_00aeaad0() : &_NiPoint3_ZERO;
+    const NiPoint3* p = pListener ? &pListener->GetPosition_00aeaad0() : &NiPoint3::ZERO;
     return *p;
 }
 
@@ -796,21 +796,6 @@ struct MemContextScope
     }
 };
 
-extern bool DAT_01202800;
-
-struct SettingBool
-{
-    virtual ~SettingBool();
-    bool bValue;
-    char* pKey;
-    bool& GetBool()
-    {
-        return this ? bValue : (DAT_01202800 = false);
-    }
-};
-
-extern SettingBool g_011f6dfc;
-
 inline bool BSAudio::IsAudioEnabled() const
 {
     return bAudioEnabled;
@@ -827,7 +812,7 @@ void BSAudio::SetUseMultipleThreads(bool abUseMultipleThreads)
     {
         return;
     }
-    if (!g_011f6dfc.GetBool() && abUseMultipleThreads)
+    if (!g_011f6dfc.uValue.b && abUseMultipleThreads)
     {
         return;
     }

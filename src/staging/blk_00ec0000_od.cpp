@@ -1,9 +1,10 @@
+#include "../../include/RendererAspect.h"
 
 // src/staging/blk_00ec0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
 #include "../../include/layout_support.h"
-#include "../../include/MemoryManager.h"
+#include "../../include/MemoryManagerGlobals.h"
 #include "../../include/MoviePlayer.h"
 #include "../../include/BGSMoviePlayer.h"
 
@@ -18,11 +19,6 @@ int __stdcall MoviePlayer_PlaySequenceThread(int apString)
     return 0;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 struct FUN_00ec1a40_Class
 {
     void* NiTMap_char_const_char_NewItem();
@@ -184,7 +180,7 @@ void* __thiscall FUN_00ec19d0_class::FUN_00ec19d0(unsigned int flags)
 {
     ((FUN_00ec15e0_shell*)this)->FUN_00ec15e0();
     if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 
@@ -455,7 +451,7 @@ void __thiscall FUN_00ec1a60_class::FreeStruct(FUN_00ec1a60_t* pStruct)
 {
     pStruct->c = 0;
     FUN_00ec1a60_t* q = pStruct;
-    ((MemoryManager*)&g_memoryManager)->Deallocate(q);
+    g_memoryManager.Deallocate(q);
 }
 
 extern "C" void __cdecl _NiFree(void*);
@@ -2234,7 +2230,6 @@ struct EC1060Device
     virtual void __stdcall v47(EC1060Rect*);
 };
 extern "C" char DAT_011f4748;
-extern "C" char DAT_011f9426;
 extern "C" char DAT_011ad840;
 extern "C" char DAT_011ad844;
 extern "C" char DAT_011ad848;
@@ -2293,7 +2288,7 @@ bool EC1060File::Movie_Update(bool abAllowInterruption, bool abLoop, bool abLett
         }
     }
     device->v43(0, 0, 1, 0xff000000, 1.0f, 0);
-    if (!abLetterBoxed && *(unsigned char*)&DAT_011f9426)
+    if (!abLetterBoxed && DAT_011f9426)
     {
         eb = &(*(EC1060Renderer* volatile*)&DAT_011f4748)->v53();
         h.x = eb->width;
@@ -2314,7 +2309,7 @@ bool EC1060File::Movie_Update(bool abAllowInterruption, bool abLoop, bool abLett
         device->v42();
     if (!(unsigned char)(state == 2))
         device->v17(0, 0, 0, 0);
-    if (!abLetterBoxed && *(unsigned char*)&DAT_011f9426)
+    if (!abLetterBoxed && DAT_011f9426)
     {
         q = &(*(EC1060Renderer* volatile*)&DAT_011f4748)->v53();
         i.x = q->width;
@@ -2428,7 +2423,7 @@ void FUN_00ec2f00_cls::AddOrUpdate(void* apKey, unsigned int uiValue)
         }
         item = item->next;
     }
-    mem = reinterpret_cast<P03MM*>(&DAT_011f6238)->Allocate(12);
+    mem = g_memoryManager.Allocate(12);
     item = (FUN_00ec2f00_item*)mem;
     v03(item, apKey, (void*)uiValue);
     item->next = m08[idx];

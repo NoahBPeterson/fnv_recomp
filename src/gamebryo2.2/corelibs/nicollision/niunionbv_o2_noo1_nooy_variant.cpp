@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiUnionBV.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiD3DShaderProgram.h"
@@ -28,12 +29,6 @@ class NiD3DShaderProgramCreator;
 class Direct3DDeviceInterface;
 class NiD3DRenderer;
 class NiD3DRenderState;
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-typedef P03MM MemoryManager;
-extern MemoryManager g_memoryManager;
 NiUnionBV* __fastcall NiUnionBV_Clone(void* self);
 // FUN_00e9ecc0 - 6-byte leaf stub of the retail binary.
 //

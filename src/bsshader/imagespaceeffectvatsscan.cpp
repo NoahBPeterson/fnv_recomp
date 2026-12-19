@@ -8,14 +8,6 @@
 #include "imagespaceeffectvatsscan_decls.h"
 #include <new>
 
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR;
-    g = fG;
-    b = fB;
-    a = fA;
-}
-
 // @fnv 0x00bc06c0
 void ImageSpaceEffectMultiTexture::Setup(ImageSpaceManager* manager, VatsScanEffectParamLocalForm* params)
 {

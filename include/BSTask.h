@@ -40,8 +40,15 @@ public:
 };
 #pragma pack(pop)
 
-typedef char BSTask_size[(sizeof(BSTask<__int64>) == 24) ? 1 : -1];
-typedef char BSTask_storage_offset[(offsetof(BSTask<__int64>, taskStorage) == 4) ? 1 : -1];
-typedef char BSTask_refcount_offset[(offsetof(BSTask<__int64>, BackgroundTask) == 8) ? 1 : -1];
-typedef char BSTask_state_offset[(offsetof(BSTask<__int64>, eState) == 12) ? 1 : -1];
-typedef char BSTask_key_offset[(offsetof(BSTask<__int64>, Key) == 16) ? 1 : -1];
+// Four-byte packing keeps the 20-byte task payload directly after the vptr.
+#if defined(_M_X64)
+#define FNV_BSTASK_LAYOUT_CHECK(name, condition) static_assert((condition), #condition)
+#else
+#define FNV_BSTASK_LAYOUT_CHECK(name, condition) typedef char name[(condition) ? 1 : -1]
+#endif
+FNV_BSTASK_LAYOUT_CHECK(BSTask_size, sizeof(BSTask<__int64>) == sizeof(void*) + 20);
+FNV_BSTASK_LAYOUT_CHECK(BSTask_storage_offset, offsetof(BSTask<__int64>, taskStorage) == sizeof(void*));
+FNV_BSTASK_LAYOUT_CHECK(BSTask_refcount_offset, offsetof(BSTask<__int64>, BackgroundTask) == sizeof(void*) + 4);
+FNV_BSTASK_LAYOUT_CHECK(BSTask_state_offset, offsetof(BSTask<__int64>, eState) == sizeof(void*) + 8);
+FNV_BSTASK_LAYOUT_CHECK(BSTask_key_offset, offsetof(BSTask<__int64>, Key) == sizeof(void*) + 12);
+#undef FNV_BSTASK_LAYOUT_CHECK

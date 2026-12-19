@@ -351,10 +351,6 @@ void CallVirtualOnEachElement()
     }
 }
 
-__forceinline void operator delete[](void* p)
-{
-    g_memoryManager.Deallocate(p);
-}
 struct ScrapView
 {
     ~ScrapView();

@@ -3,6 +3,7 @@
 #define FNV_BGSMOVIEPLAYER_DECLS_H
 
 #include "../../../include/BSAudio.h"
+#include "../../../include/RendererAspect.h"
 
 
 class Direct3DDeviceInterface
@@ -23,8 +24,6 @@ BSAudio* BSAudio_QInstance();
 extern unsigned char DAT_011de714;
 
 bool is_bEyeFinity();
-bool IsEyefinity();
-float Get_1280_();
 float Get_720_();
 unsigned int Renderer_GetScreenWidth();
 unsigned int Renderer_GetScreenHeight();

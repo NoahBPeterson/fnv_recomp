@@ -220,14 +220,6 @@ NiColorExtraDataController* __fastcall CreateObject(NiColorExtraDataController* 
     return p;
 }
 
-NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR;
-    g = fG;
-    b = fB;
-    a = fA;
-}
-
 extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 // Keep the update entry point local until the shared controller declares it.

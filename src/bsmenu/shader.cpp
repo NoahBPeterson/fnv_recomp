@@ -1,13 +1,24 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-void __cdecl NiGlobalStringTable_DecRefCount(void*);
-void __cdecl NiGlobalStringTable_IncRefCount(int const&);
+#include "../../include/NiFixedString.h"
+
+void NiFixedString::AssignInternedString(const NiFixedString& text)
+{
+    GlobalStringHandle incoming = text.m_kHandle;
+    if (m_kHandle == incoming)
+        return;
+
+    NiGlobalStringTable::IncRefCount(incoming);
+    NiGlobalStringTable::DecRefCount(m_kHandle);
+    m_kHandle = incoming;
+}
+
+// The two staging callers still use the pointer-returning PC entry point.
 struct FUN_0043ba10_shell
 {
-    int m;
+    NiFixedString value;
     FUN_0043ba10_shell* AssignInternedString(FUN_0043ba10_shell* other);
 };
-// If other's m differs from this m, calls FUN_0043ba60 with other's m, calls FUN_004381d0 on this, then stores other's m; returns this.
 // @fnv 0x0043ba10
 // src: GUESS 0x0043ba10 (confidence: high)
 // pdb: NiFixedString::operator= | ModelLoader.obj | debug, object-file gap fill, medium
@@ -15,13 +26,6 @@ struct FUN_0043ba10_shell
 // pdb locals: kHandle
 FUN_0043ba10_shell* FUN_0043ba10_shell::AssignInternedString(FUN_0043ba10_shell* other)
 {
-    int tmp;
-    if (m != other->m)
-    {
-        tmp = other->m;
-        NiGlobalStringTable_IncRefCount(tmp);
-        NiGlobalStringTable_DecRefCount(this);
-        m = tmp;
-    }
+    value.AssignInternedString(other->value);
     return this;
 }

@@ -1,7 +1,13 @@
+#include "../../include/BSShaderFactories.h"
 #include "../../include/ImageSpaceTexture.h"
 // bsshader/bsshadermanager.cpp: BSShaderManager, NiFixedString, SkyShaderProperty, StringHashMapBase (31 functions)
 
 #include "bsshadermanager_decls.h"
+#include "bsbatchrenderer_pass_state.h"
+#include "bsbatchrenderer_render_state.h"
+#include "../../include/BSShaderStage.h"
+#include "../../include/Setting.h"
+extern Setting g_011f94ec;
 #include <stddef.h>
 #include "../../include/NiPointer.h"
 #include "../../include/BSFadeNode.h"
@@ -12,6 +18,7 @@
 #include "../../include/NiObject.h"
 #include "../../include/NiBinaryExtraData.h"
 #include "../../include/NiRefObject.h"
+#include "../../include/NiShader.h"
 #include "../../include/NiSourceTexture.h"
 #include "../../include/NiTexture.h"
 #include "../../include/NiGeometryData.h"
@@ -19,6 +26,7 @@
 #include "../../include/NiTriBasedGeom.h"
 #include "../../include/ShadowSceneNode.h"
 #include "../../include/BSShaderManager.h"
+#include "../../include/AutoMemContext.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/NiFile.h"
 #include "../../include/NiFixedString.h"
@@ -93,22 +101,13 @@ class NiTextureRendererData
 };
 #include "../../include/SkyShaderProperty.h"
 
-// pdb: class FileFinder, size 0x10 (here 0x1), 1 members
-class FileFinder
-{
-  public:
-    enum FILE_LOCATION
-    {
-        FILE_NOT_FOUND = 0
-    };
-    FILE_LOCATION GetFileLocation(char*, char*, unsigned int, unsigned int);
-};
+#include "../bssystem/filefinder_filefinder_decls.h"
+#include "fnv_file_finder.h"
 class TextureFileEntrySetter
 {
   public:
     static void SetTexture(NiTexture*, const BSFileEntry*);
 };
-extern "C" FileFinder* g_fileFinder;
 extern "C" bool fnv_NiStreamGetTexture(const char*, NiPointer<NiTexture>&);
 NiTexture* CreateSpawnedCubeShell(const NiFixedString&, NiRenderer*, NiTexture::TextureFormatPreferences&);
 extern NiRenderer* DAT_011f9508;
@@ -116,7 +115,9 @@ extern NiTexture::TextureFormatPreferences DAT_011a9598;
 extern NiRTTI DAT_011f444c;
 extern const double DAT_01023128, DAT_010ad6d8;
 extern float DAT_011adcc8;
-extern unsigned int DAT_011f91b8;
+unsigned int DAT_011f91b8 = 0;
+bool DAT_011ad80f = true;
+float DAT_01200458 = 0.0f;
 extern void (*DAT_011f9f38)(), (*DAT_011f9f3c)();
 extern void (*DAT_011f9f40[16])(), (*DAT_011f9f80[16])();
 extern unsigned int (*BSShaderManager_pObjectTypeCallback)(NiAVObject*); // src: XBOX_RETAIL_PDB 0x011f91ec (old: DAT_011f91ec)
@@ -583,11 +584,26 @@ class B4F9A0Shader
     virtual void ClearCachedState();
 };
 
+
+template <> inline NiPointer<NiShader>::NiPointer() : m_pObject(nullptr) {}
+template <> inline NiPointer<NiShader>& NiPointer<NiShader>::operator=(NiShader* shader)
+{
+    if (m_pObject != shader) {
+        if (m_pObject)
+            m_pObject->DecRefCount();
+        m_pObject = shader;
+        if (shader)
+            InterlockedIncrement(reinterpret_cast<volatile long*>(&shader->m_uiRefCount));
+    }
+    return *this;
+}
+
+// PC [011f9548, 011f95d4): GetShader, ReloadShaders, ClearAllCachedStates and Free.
+static NiPointer<NiShader> s_shaderCache[35];
+
 class B4F9A0ShaderManager
 {
   public:
-    static B4F9A0Shader* ms_apShaders[35];
-
     static void ClearAllCachedStates();
 };
 
@@ -597,11 +613,9 @@ class B4F9A0ShaderManager
 // pdb locals: i
 void B4F9A0ShaderManager::ClearAllCachedStates()
 {
-    for (int i = 0; i < 35; i++)
-    {
-        if (ms_apShaders[i])
-            ms_apShaders[i]->ClearCachedState();
-    }
+    for (auto& slot : s_shaderCache)
+        if (slot.m_pObject)
+            reinterpret_cast<B4F9A0Shader*>(slot.m_pObject)->ClearCachedState();
 }
 
 int sprintf_s(char* apBuffer, unsigned int auiSize, const char* apFormat, ...);
@@ -2196,8 +2210,6 @@ class ShaderEntryBase
     virtual void vfn_120();
 };
 
-extern ShaderEntryBase* DAT_011f9548;
-extern char DAT_011f95d4;
 extern char DAT_0126f554;
 struct ImageSpaceTail
 {
@@ -2211,37 +2223,19 @@ struct ImageSpaceTail
 // pdb locals: tsk
 void __cdecl BSShaderManager_ReloadShaders()
 {
-    ShaderEntryBase** ppEntry = (ShaderEntryBase**)&DAT_011f9548;
-    do
+    for (auto& slot : s_shaderCache)
     {
-        ShaderEntryBase* p = *ppEntry;
-        if (p != 0)
+        auto* shader = reinterpret_cast<ShaderEntryBase*>(slot.m_pObject);
+        if (!shader)
+            continue;
+        for (auto* type = shader->vfn_8(); type; type = type->m_next)
         {
-            ShaderListNode* n = p->vfn_8();
-            unsigned char found;
-            if (n != 0)
-            {
-                do
-                {
-                    if ((char*)n == &DAT_0126f554)
-                        goto hit;
-                    n = n->m_next;
-                } while (n != 0);
-            }
-            found = 0;
-            goto join;
-        hit:
-            found = 1;
-        join: {
-            ShaderEntryBase* t = (ShaderEntryBase*)((unsigned int)p & (found ? 0xffffffffu : 0u));
-            if (t != 0)
-            {
-                t->vfn_120();
+            if (reinterpret_cast<char*>(type) == &DAT_0126f554) {
+                shader->vfn_120();
+                break;
             }
         }
-        }
-        ++ppEntry;
-    } while ((int)ppEntry < (int)&DAT_011f95d4);
+    }
     ((ImageSpaceTail*)DAT_011f91ac)->Tail();
 }
 
@@ -2364,7 +2358,6 @@ struct AVObj
     struct Shader* m_shaderC0;
     void* GetProperty(unsigned int);
     void RemoveProperty(unsigned int);
-    void AttachProperty(ShProp*);
 };
 struct ShProp
 {
@@ -2436,7 +2429,7 @@ struct ShProp
     int unk4c;
     int unk50;
     int unk54;
-    void* unk58;
+    unsigned int shaderIndex;
 };
 struct Shader
 {
@@ -2583,7 +2576,6 @@ inline bool IsExactB(Shader* s, RTTIStub* r)
     return b;
 }
 
-Shader* __cdecl BSShaderManager_GetShader(void*);
 
 // @fnv 0x00b579e0
 // src: XBOX_RETAIL_PDB 0x00b579e0
@@ -2602,16 +2594,16 @@ void __cdecl BSShaderManager_PrepareGeometry(AVObj* apGeometry, bool aeObjectTyp
         {
             apGeometry->RemoveProperty(3);
             pShaderProp = pNewProp;
-            apGeometry->AttachProperty(pNewProp);
+            reinterpret_cast<NiAVObject*>(apGeometry)->AttachProperty(reinterpret_cast<NiObject*>(pNewProp));
             if (pNewProp->vfn_8c() <= 7)
                 apGeometry->m_props[pNewProp->vfn_8c()] = pNewProp;
         }
-        if (!pShaderProp->unk58)
+        if (!pShaderProp->shaderIndex)
         {
             apGeometry->RemoveProperty(3);
             return;
         }
-        Shader* pShader = BSShaderManager_GetShader(pShaderProp->unk58);
+        auto* pShader = reinterpret_cast<Shader*>(BSShaderManager::GetShader(pShaderProp->shaderIndex));
         apGeometry->m_shaderC0 = pShader;
         pShader->vfn_50(apGeometry);
         bool bIsShaderA = pShader->vfn_8() == &TileShader_ms_RTTI;
@@ -2769,7 +2761,6 @@ template <class T> inline NiPointer<T>::~NiPointer()
 struct Walker : PropHelper
 {
     void RemoveProperty(Material*);
-    void AttachProperty(Material*);
 };
 // Copies the material property (index 2) of obj and its descendants, cloning it when it has no controller and reattaching it.
 // @fnv 0x00b57c60
@@ -2808,7 +2799,7 @@ void __cdecl BSShaderManager_CloneMaterialPropertyRecurse(Walker* apObject)
                 pDestMaterial->Set38(pSourceMaterial->value38);
                 pDestMaterial->Set3C(pSourceMaterial->value3C);
             }
-            apObject->AttachProperty(pDestMaterial);
+            reinterpret_cast<NiAVObject*>(apObject)->AttachProperty(reinterpret_cast<NiObject*>(pDestMaterial));
         }
         PropHelper* pChildNode = static_cast<PropHelper*>(apObject->vfn_c());
         if (pChildNode)
@@ -2832,7 +2823,6 @@ extern unsigned char DAT_011f94a4;
 extern unsigned char DAT_011f94a6;
 extern int DAT_011ad870;
 extern int DAT_011f94b8;
-extern float DAT_01200458;
 extern unsigned char DAT_011ad80e;
 extern unsigned char DAT_011f94d8;
 extern unsigned char DAT_011f94e4;
@@ -2980,117 +2970,21 @@ struct ChunkHeader
 
 struct Rec
 {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9C;
-    unsigned int unkA0;
-    unsigned int unkA4;
-    unsigned int unkA8;
-    unsigned int unkAC;
-    unsigned int unkB0;
-    unsigned int unkB4;
-    unsigned int unkB8;
-    unsigned int unkBC;
-    unsigned int unkC0;
-    unsigned int unkC4;
-    unsigned int unkC8;
-    unsigned int unkCC;
-    unsigned int unkD0;
-    unsigned int unkD4;
-    unsigned int unkD8;
-    unsigned int unkDC;
-    unsigned int unkE0;
-    unsigned int unkE4;
-    unsigned int unkE8;
-    unsigned int unkEC;
-    unsigned int unkF0;
-    unsigned int unkF4;
-    unsigned int unkF8;
-    unsigned int unkFC;
-    unsigned int m_100;
+    char name[256];
+    unsigned int bytes;
 };
-
-// pdb: structure Reader, size 0x3c (here 0xc), 6 members
-struct Reader
-{
-    virtual void vfn_0(int);
-    virtual void vfn_04();
-    virtual void vfn_08();
-    virtual void vfn_0c();
-    virtual void vfn_10();
-    virtual void vfn_14();
-    virtual void vfn_18();
-    virtual void vfn_1c();
-    virtual void vfn_20(int, int);
-    int m_04;
-    int(__cdecl* m_08)(Reader*, ChunkHeader*, unsigned int, int*, int);
-    int ReadBytes(Rec*, unsigned int);
-    int Read(ChunkHeader* pvBuffer, unsigned int uiBytes)
-    {
-        int iComponentSize = 1;
-        int iRead = m_08(this, pvBuffer, uiBytes, &iComponentSize, 1);
-        m_04 += iRead;
-        return iRead;
-    }
-};
-
+static_assert(sizeof(Rec) == 0x104, "PC shader package record");
 struct SubObj
 {
     void FUN_00a642a0(Rec*, Rec*);
 };
 
-struct Mgr
-{
-    Rec* Game_DoHeapAlloc(unsigned int);
-    void MemoryManager_Deallocate(Rec*);
-};
-
-extern int DAT_011f6238;
-extern "C" Reader* __cdecl FileFinder_GetFile_(int, int, int);
-
 struct FUN_00b7fe40_cls
 {
-    unsigned int m_00;
-    Rec* m_04;
+    const char* m_00;
+    Rec* m_04 = nullptr;
     SubObj m_08;
-    bool LoadFromReader(int param);
+    bool LoadFromReader(const char* path);
 };
 
 // Reads a chunk into an allocated record, then calls a helper on each subobject.
@@ -3099,43 +2993,58 @@ struct FUN_00b7fe40_cls
 // pdb note: debug build links it to ShaderBufferCreator::Save
 // pdb params: apFileName
 // pdb locals: hdr, pactualFileName, bgood, pfile, pfullPath, pcachedFileName, iread, ptempBuffer, I, pbufferEntry, ptemp
-bool FUN_00b7fe40_cls::LoadFromReader(int param)
+bool FUN_00b7fe40_cls::LoadFromReader(const char* path)
 {
-    bool result = false;
-    ChunkHeader buf;
-    buf.tag = 0;
-    buf.count = 0;
-    buf.key = 0;
-    if (param != 0)
+    if (!path || m_04)
+        return false;
+    BSFile* file = FnvStartup::OpenGameFile(path, NiFile::READ_ONLY, 0);
+    if (!file)
+        return false;
+
+    ChunkHeader header{};
+    static_assert(sizeof(header) == 12, "PC shader package header");
+    const unsigned length = file->Open(false, false) ? file->GetSize() : 0;
+    if (length < sizeof(header) || file->Read(&header, sizeof(header)) != sizeof(header) ||
+        header.tag != 100 || header.key != length - sizeof(header) ||
+        !header.count || header.count > header.key / sizeof(Rec))
     {
-        Reader* obj = FileFinder_GetFile_(param, 0, 0);
-        if (obj != 0)
-        {
-            obj->vfn_20(0, 0);
-            int r = obj->Read(&buf, 12);
-            if (r == 12 && buf.tag == 100)
-            {
-                m_04 = ((Mgr*)&DAT_011f6238)->Game_DoHeapAlloc(buf.key);
-                if (obj->ReadBytes(m_04, buf.key) == (int)buf.key)
-                {
-                    Rec* pRecord = m_04;
-                    result = true;
-                    for (unsigned int i = 0; i < buf.count; ++i)
-                    {
-                        m_08.FUN_00a642a0(pRecord, pRecord);
-                        pRecord = (Rec*)((char*)pRecord + pRecord->m_100 + 0x104);
-                    }
-                }
-                else
-                {
-                    ((Mgr*)&DAT_011f6238)->MemoryManager_Deallocate(m_04);
-                    m_04 = 0;
-                }
-            }
-            obj->vfn_0(1);
-        }
+        delete file;
+        return false;
     }
-    return result;
+    auto* data = static_cast<char*>(g_memoryManager.Allocate(header.key));
+    bool valid = data && file->NiBinaryStream::Read(data, header.key) == header.key;
+    delete file;
+
+    // Validate the entire variable-length sequence before publishing any pointers.
+    unsigned offset = 0;
+    for (unsigned i = 0; valid && i < header.count; ++i)
+    {
+        valid = header.key - offset >= sizeof(Rec);
+        if (!valid)
+            break;
+        const auto* record = reinterpret_cast<const Rec*>(data + offset);
+        offset += sizeof(Rec);
+        valid = record->bytes >= 8 && record->bytes <= header.key - offset && record->bytes % 4 == 0 &&
+                record->name[0] && memchr(record->name, 0, sizeof(record->name));
+        if (valid)
+            offset += record->bytes;
+    }
+    if (!valid || offset != header.key)
+    {
+        if (data)
+            g_memoryManager.Deallocate(data);
+        return false;
+    }
+
+    m_04 = reinterpret_cast<Rec*>(data);
+    offset = 0;
+    for (unsigned i = 0; i < header.count; ++i)
+    {
+        auto* record = reinterpret_cast<Rec*>(data + offset);
+        m_08.FUN_00a642a0(record, record);
+        offset += sizeof(Rec) + record->bytes;
+    }
+    return true;
 }
 
 class CleanupRef : public NiRefObject
@@ -3207,26 +3116,10 @@ void BoltShader_Free();
 void ClearRefObject();
 void Object_DoNothing();
 extern NP DAT_011f950c;
-extern NP DAT_011f9510;
-extern NP DAT_011f9514;
-extern NP DAT_011f9518;
-extern NP DAT_011f951c;
-extern NP DAT_011f9520;
-extern NP DAT_011f9524;
-extern NP DAT_011f9528;
-extern NP DAT_011f952c;
-extern NP DAT_011f9530;
-extern NP DAT_011f9534;
-extern NP DAT_011f9538;
-extern NP DAT_011f953c;
-extern NP DAT_011f9540;
-extern NP DAT_011f9544;
-extern NP DAT_011f95d4;
 extern NP DAT_011f95ec;
 extern NP DAT_011f95f0;
 extern NP DAT_011f9508;
 extern NP DAT_011f95d8;
-extern NP DAT_011f9548[35];
 // When all is true, clears cached references and deletes cleanup objects; always clears selected globals and releases the pointer array.
 // @fnv 0x00b54630
 // src: COMMUNITY 0x00b54630
@@ -3243,21 +3136,7 @@ void BSShaderManager_Free(bool abFinal)
         BoltShader_Free();
         ClearRefObject();
         DAT_011f950c = static_cast<CleanupRef*>(0);
-        DAT_011f9510 = static_cast<CleanupRef*>(0);
-        DAT_011f9514 = static_cast<CleanupRef*>(0);
-        DAT_011f9518 = static_cast<CleanupRef*>(0);
-        DAT_011f951c = static_cast<CleanupRef*>(0);
-        DAT_011f9520 = static_cast<CleanupRef*>(0);
-        DAT_011f9524 = static_cast<CleanupRef*>(0);
-        DAT_011f9528 = static_cast<CleanupRef*>(0);
-        DAT_011f952c = static_cast<CleanupRef*>(0);
-        DAT_011f9530 = static_cast<CleanupRef*>(0);
-        DAT_011f9534 = static_cast<CleanupRef*>(0);
-        DAT_011f9538 = static_cast<CleanupRef*>(0);
-        DAT_011f953c = static_cast<CleanupRef*>(0);
-        DAT_011f9540 = static_cast<CleanupRef*>(0);
-        DAT_011f9544 = static_cast<CleanupRef*>(0);
-        DAT_011f95d4 = static_cast<CleanupRef*>(0);
+        ReleaseShaderTextures();
         DAT_011f917c = 0;
         if (DAT_011f91ac)
         {
@@ -3270,17 +3149,15 @@ void BSShaderManager_Free(bool abFinal)
             DAT_011f91a8 = 0;
         }
         DAT_011f95ec = static_cast<CleanupRef*>(0);
-        for (int i = 0; i < 35; i++)
+        for (unsigned i = 0; i < sizeof(s_shaderCache) / sizeof(s_shaderCache[0]); ++i)
         {
-            if (DAT_011f9548[i].p)
+            auto& slot = s_shaderCache[i];
+            if (slot.m_pObject && slot.m_pObject->m_uiRefCount > 1)
             {
-                if (static_cast<CleanupRef*>(DAT_011f9548[i].p)->m_uiRefCount > 1)
-                {
-                    char message[255];
-                    BSsprintf(message, 255, &DAT_010ad6e8, i, static_cast<CleanupRef*>(DAT_011f9548[i].p)->m_uiRefCount);
-                }
-                DAT_011f9548[i] = static_cast<CleanupRef*>(0);
+                char message[255];
+                BSsprintf(message, 255, &DAT_010ad6e8, i, slot.m_pObject->m_uiRefCount);
             }
+            slot = static_cast<NiShader*>(nullptr);
         }
         delete DAT_011f94bc;
         DAT_011f94bc = 0;
@@ -3299,336 +3176,98 @@ void BSShaderManager_Free(bool abFinal)
 }
 }  // namespace fnv_00b54630
 
-extern "C" unsigned long __readfsdword(unsigned long);
-struct ShaderTLS
-{
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    unsigned int unk0b0;
-    unsigned int unk0b4;
-    unsigned int unk0b8;
-    unsigned int unk0bc;
-    unsigned int unk0c0;
-    unsigned int unk0c4;
-    unsigned int unk0c8;
-    unsigned int unk0cc;
-    unsigned int unk0d0;
-    unsigned int unk0d4;
-    unsigned int unk0d8;
-    unsigned int unk0dc;
-    unsigned int unk0e0;
-    unsigned int unk0e4;
-    unsigned int unk0e8;
-    unsigned int unk0ec;
-    unsigned int unk0f0;
-    unsigned int unk0f4;
-    unsigned int unk0f8;
-    unsigned int unk0fc;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10c;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11c;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12c;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13c;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14c;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15c;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16c;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17c;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18c;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19c;
-    unsigned int unk1a0;
-    unsigned int unk1a4;
-    unsigned int unk1a8;
-    unsigned int unk1ac;
-    unsigned int unk1b0;
-    unsigned int unk1b4;
-    unsigned int unk1b8;
-    unsigned int unk1bc;
-    unsigned int unk1c0;
-    unsigned int unk1c4;
-    unsigned int unk1c8;
-    unsigned int unk1cc;
-    unsigned int unk1d0;
-    unsigned int unk1d4;
-    unsigned int unk1d8;
-    unsigned int unk1dc;
-    unsigned int unk1e0;
-    unsigned int unk1e4;
-    unsigned int unk1e8;
-    unsigned int unk1ec;
-    unsigned int unk1f0;
-    unsigned int unk1f4;
-    unsigned int unk1f8;
-    unsigned int unk1fc;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20c;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21c;
-    unsigned int unk220;
-    unsigned int unk224;
-    unsigned int unk228;
-    unsigned int unk22c;
-    unsigned int unk230;
-    unsigned int unk234;
-    unsigned int unk238;
-    unsigned int unk23c;
-    unsigned int unk240;
-    unsigned int unk244;
-    unsigned int unk248;
-    unsigned int unk24c;
-    unsigned int unk250;
-    unsigned int unk254;
-    unsigned int unk258;
-    unsigned int unk25c;
-    unsigned int unk260;
-    unsigned int unk264;
-    unsigned int unk268;
-    unsigned int unk26c;
-    unsigned int unk270;
-    unsigned int unk274;
-    unsigned int unk278;
-    unsigned int unk27c;
-    unsigned int unk280;
-    unsigned int unk284;
-    unsigned int unk288;
-    unsigned int unk28c;
-    unsigned int unk290;
-    unsigned int unk294;
-    unsigned int unk298;
-    unsigned int unk29c;
-    unsigned int unk2a0;
-    unsigned int unk2a4;
-    unsigned int unk2a8;
-    unsigned int unk2ac;
-    unsigned int unk2b0;
-    int heap;
-};
-extern volatile unsigned int DAT_0126fd98;
-inline ShaderTLS* GetShaderTLS()
-{
-    unsigned int index = DAT_0126fd98;
-    return reinterpret_cast<ShaderTLS**>(__readfsdword(0x2c))[index];
-}
-extern __declspec(thread) ShaderTLS g_shaderTLS;
-struct HeapScope
-{
-    int old;
-    HeapScope(int heap)
-    {
-        old = g_shaderTLS.heap;
-        g_shaderTLS.heap = heap;
-    }
-    ~HeapScope()
-    {
-        g_shaderTLS.heap = old;
-    }
-};
-
-struct RefShader : NiRefObject
-{
-};
-
-__forceinline bool ResetShaderPointer(NiPointer<RefShader>& pointer)
-{
-    if (pointer.m_pObject)
-    {
-        pointer.m_pObject->DecRefCount();
-        pointer.m_pObject = 0;
-        return true;
-    }
-    return false;
-}
-
-RefShader* __cdecl ShadowLightShader_CreateShader();
-RefShader* __cdecl TallGrassShader_CreateShader();
-RefShader* __cdecl DistantLODShader_CreateShader();
-RefShader* __cdecl SpeedTreeBranchShader_CreateShader();
-RefShader* __cdecl SpeedTreeFrondShader_CreateShader();
-RefShader* __cdecl SpeedTreeLeafShader_CreateShader();
-RefShader* __cdecl CreateShader();
-RefShader* __cdecl SkyShader_CreateShader();
-RefShader* __cdecl HairShader_CreateShader();
-RefShader* __cdecl SkinShader_CreateShader();
-RefShader* __cdecl ParallaxShader_CreateShader();
-RefShader* __cdecl GeometryDecalShader_CreateShader();
-RefShader* __cdecl FUN_00b86de0();
-RefShader* __cdecl FUN_00ba58b0();
-RefShader* __cdecl FUN_00bc10e0();
-RefShader* __cdecl BeamShader_CreateShader();
-RefShader* __cdecl FUN_00bbd0d0();
-RefShader* __cdecl PrecipitationShader_CreateShader();
-RefShader* __cdecl TileShader_CreateShader();
-RefShader* __cdecl FUN_00bc93c0();
-RefShader* __cdecl FUN_00bc59b0();
-RefShader* __cdecl BSShaderBloodSplatter_CreateShader();
-RefShader* __cdecl CreateTreeShader();
-
-// Returns the cached RefShader for the given index, lazily creating it via a switch on the index if it is not yet initialized.
+// Returns the cached NiShader for the given index, lazily creating it via a switch on the index if it is not yet initialized.
 // @fnv 0x00b55560
 // src: XBOX_PDB 0x00b55560
 // pdb: BSShaderManager::GetShader | BSShaderManager.obj | retail, upstream name already matches, high
 // pdb params: aiShaderIndex
 // pdb locals: tempMemContext
-Shader* __cdecl BSShaderManager_GetShader(void* aiShaderIndex)
+NiShader* BSShaderManager::GetShader(unsigned int aiShaderIndex)
 {
-    if (!DAT_011f9508 || (unsigned int)aiShaderIndex > 0x22)
+    if (!DAT_011f9508 || aiShaderIndex >= sizeof(s_shaderCache) / sizeof(s_shaderCache[0]))
         return 0;
-    NiPointer<RefShader>* shaders = (NiPointer<RefShader>*)&DAT_011f9548;
-    if (!shaders[(unsigned int)aiShaderIndex].m_pObject)
+    auto& slot = s_shaderCache[aiShaderIndex];
+    if (!slot.m_pObject)
     {
-        HeapScope heapScope(5);
-        switch ((unsigned int)aiShaderIndex)
+        AutoMemContext heapScope(5);
+        switch (aiShaderIndex)
         {
         case 1:
-            shaders[(unsigned int)aiShaderIndex] = ShadowLightShader_CreateShader();
+            slot = BSShaderFactories::CreateShadowLight();
             break;
         case 2:
-            shaders[(unsigned int)aiShaderIndex] = TallGrassShader_CreateShader();
+            slot = BSShaderFactories::CreateTallGrass();
             break;
         case 3:
-            shaders[(unsigned int)aiShaderIndex] = DistantLODShader_CreateShader();
+            slot = BSShaderFactories::CreateDistantLOD();
             break;
         case 4:
-            BSShaderManager_GetShader((void*)1);
-            shaders[(unsigned int)aiShaderIndex] = SpeedTreeBranchShader_CreateShader();
+            GetShader(1);
+            slot = BSShaderFactories::CreateSpeedTreeBranch();
             break;
         case 5:
-            shaders[(unsigned int)aiShaderIndex] = SpeedTreeFrondShader_CreateShader();
+            slot = BSShaderFactories::CreateSpeedTreeFrond();
             break;
         case 6:
-            shaders[(unsigned int)aiShaderIndex] = SpeedTreeLeafShader_CreateShader();
+            slot = BSShaderFactories::CreateSpeedTreeLeaf();
             break;
         case 9:
-            shaders[(unsigned int)aiShaderIndex] = CreateShader();
+            slot = BSShaderFactories::CreateDebug();
             break;
         case 10:
-            shaders[(unsigned int)aiShaderIndex] = SkyShader_CreateShader();
+            slot = BSShaderFactories::CreateSky();
             break;
         case 13:
-            shaders[(unsigned int)aiShaderIndex] = HairShader_CreateShader();
+            slot = BSShaderFactories::CreateHair();
             break;
         case 14:
-            shaders[(unsigned int)aiShaderIndex] = SkinShader_CreateShader();
+            slot = BSShaderFactories::CreateSkin();
             break;
         case 15:
-            shaders[(unsigned int)aiShaderIndex] = ParallaxShader_CreateShader();
+            slot = BSShaderFactories::CreateParallax();
             break;
         case 16:
-            shaders[(unsigned int)aiShaderIndex] = GeometryDecalShader_CreateShader();
+            slot = BSShaderFactories::CreateGeometryDecal();
             break;
         case 17:
-            shaders[(unsigned int)aiShaderIndex] = FUN_00b86de0();
+            slot = BSShaderFactories::CreateWater();
             break;
         case 24:
-            shaders[(unsigned int)aiShaderIndex] = FUN_00ba58b0();
+            slot = BSShaderFactories::CreateParticle();
             break;
         case 25:
-            shaders[(unsigned int)aiShaderIndex] = FUN_00bc10e0();
+            slot = BSShaderFactories::CreateBolt();
             break;
         case 26:
-            shaders[(unsigned int)aiShaderIndex] = BeamShader_CreateShader();
+            slot = BSShaderFactories::CreateBeam();
             break;
         case 29:
             if (DAT_011f94a6)
-                shaders[(unsigned int)aiShaderIndex] = FUN_00bbd0d0();
-            else if (ResetShaderPointer(shaders[(unsigned int)aiShaderIndex]))
-                return (Shader*)shaders[(unsigned int)aiShaderIndex].m_pObject;
+                slot = BSShaderFactories::CreateLighting30();
+            else
+                slot = static_cast<NiShader*>(nullptr);
             break;
         case 30:
-            shaders[(unsigned int)aiShaderIndex] = PrecipitationShader_CreateShader();
+            slot = BSShaderFactories::CreatePrecipitation();
             break;
         case 32:
-            shaders[(unsigned int)aiShaderIndex] = TileShader_CreateShader();
+            slot = BSShaderFactories::CreateTile();
             break;
         case 33:
-            shaders[(unsigned int)aiShaderIndex] = FUN_00bc93c0();
+            slot = BSShaderFactories::CreateNoLighting();
             break;
         case 34:
-            shaders[(unsigned int)aiShaderIndex] = FUN_00bc59b0();
+            slot = BSShaderFactories::CreateVolumetricFog();
             break;
         case 7:
-            shaders[(unsigned int)aiShaderIndex] = BSShaderBloodSplatter_CreateShader();
+            slot = BSShaderFactories::CreateBloodSplatter();
             break;
         case 8:
-            shaders[(unsigned int)aiShaderIndex] = CreateTreeShader();
+            slot = BSShaderFactories::CreateDistantTree();
             break;
         }
     }
-    return (Shader*)shaders[(unsigned int)aiShaderIndex].m_pObject;
+    return slot.m_pObject;
 }
 
 struct InitMemory
@@ -3636,8 +3275,6 @@ struct InitMemory
     void* Allocate(unsigned int);
     void Deallocate(void*);
 };
-extern volatile unsigned int DAT_0126fd98;
-extern __declspec(thread) ShaderTLS g_shaderTLS;
 struct TextureManagerInit
 {
     unsigned int unk000;
@@ -3730,9 +3367,6 @@ inline void NiFixedString::operator delete(void* data)
 extern NiFixedString* DAT_011f94bc;
 extern bool DAT_011f91c6;
 void InitShaders();
-void InitShader(int);
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA) : r(fR), g(fG), b(fB), a(fA)
-{}
 extern NiColorA DAT_011fa090;
 extern const float DAT_01016248;
 void ProcessCommands();
@@ -3753,10 +3387,6 @@ struct GlobalShaderInit
 };
 extern GlobalShaderInit DAT_01200088;
 void InitializeShaderBufferTables();
-extern void* DAT_011f94f0;
-extern void* DAT_011a9608;
-extern void* DAT_011ffe2c;
-extern unsigned int DAT_011ffe30;
 extern unsigned int DAT_011f916c;
 extern unsigned int DAT_011f9168;
 struct AccumulatorInit : NiRefObject
@@ -3977,7 +3607,7 @@ __forceinline void ClearCallbackTables()
 void BSShaderManager_Initialize()
 {
     {
-        HeapScope heap(5);
+        AutoMemContext heap(5);
         if (!DAT_011f91c6)
         {
             DAT_011f91a8 = new TextureManagerInit;
@@ -3992,8 +3622,8 @@ void BSShaderManager_Initialize()
             DAT_011fa090 = NiColorA(DAT_01016248, DAT_01016248, DAT_01016248, 1.0f);
             if (DAT_011f9508)
             {
-                for (int shader = 1; shader < 35; ++shader)
-                    InitShader(shader);
+                for (unsigned shader = 1; shader < 35; ++shader)
+                    BSShaderManager::GetShader(shader);
                 DAT_011f91ac = new ImageSpaceManager;
                 if (DAT_011f9498)
                 {
@@ -4021,11 +3651,11 @@ void BSShaderManager_Initialize()
         reinterpret_cast<void (**)()>(DAT_011f9f40)[13] = Object_DoNothing;
         reinterpret_cast<void (**)()>(DAT_011f9f40)[14] = BSShaderAccumulator_FinishAccumulating_WaterDepth;
         DAT_011f9f38 = BSShaderAccumulator_FinishAccumulating_Standard;
-        DAT_011ffe2c = 0;
-        DAT_011ffe30 = 0;
+        BSBatchPass::currentShader = nullptr;
+        BSBatchPass::currentPass = 0;
         DAT_01200088.MTRenderingSystem_CreateThreads();
         InitializeShaderBufferTables();
-        DAT_011a9608 = DAT_011f94f0;
+        BSStageState::maxAnisotropy = *::g_011f94ec.Int();
         accumulators = new AccumPointerInit[DAT_011f916c];
         for (unsigned int index = 0; index < DAT_011f916c; ++index)
         {

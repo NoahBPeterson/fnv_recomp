@@ -10,6 +10,8 @@ class NiObjectNET;
 class NiBlendAccumTransformInterpolator : public NiBlendInterpolator
 {
 public:
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
     virtual bool vf59(NiQuatTransform* value);
 
     void ClearAccumulatedTransform();

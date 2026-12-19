@@ -22,6 +22,9 @@ void __cdecl CompressedArchiveFile_ReadNoSwap(void*, int, int);
 #include "../../include/BSFile.h"
 #include "../../include/BSFileEntry.h"
 #include "../../include/CompressedArchiveFile.h"
+#include "archive_lookup.h"
+#include "../bscore/bsrandom.h"
+#include <cstring>
 
 __forceinline unsigned int NiBinaryStream::BinaryRead(void* buffer, unsigned int length, unsigned int* sizes, unsigned int number)
 {
@@ -301,12 +304,6 @@ void __cdecl SetRetainStringAndOffsetTables(int aiDirString, int aiFileString, i
     DAT_011ace04 = aiFileOffset;
 }
 
-struct LNode
-{
-    Archive* item;
-    LNode* next;
-};
-extern LNode* DAT_011f8160;
 // If the global node list is non-empty, sets the cache state to 2 when it is 1, calls LoadNames on each node's Archive, then restores state 2 to 1.
 // @fnv 0x00af59f0
 // pdb: ArchiveFile::Read | Archive.obj | retail, object-file run extension, low
@@ -342,19 +339,16 @@ void __cdecl ProcessArcList()
     }
 }
 
-int __cdecl ArchiveManager_GetArchiveForFile(int a1, int aeArchiveType);
-
 // @fnv 0x00af6320
 // src: COMMUNITY 0x00af6320
 // pdb: ArchiveManager::FindFile | Archive.obj | retail, upstream name already matches, high
 // pdb params: apFileName, aeArchiveType
-bool __cdecl ArchiveManager_FindFile(int apFileName, int aeArchiveType)
+bool __cdecl ArchiveManager_FindFile(const char* apFileName, unsigned aeArchiveType)
 {
-    return ArchiveManager_GetArchiveForFile(apFileName, aeArchiveType);
+    return FnvStartup::FindArchiveOwner(apFileName, aeArchiveType).m_pObject != nullptr;
 }
 
-unsigned int __cdecl _strlen(const char*);
-int __cdecl LookupExtensionType(const char*);
+unsigned int __cdecl LookupExtensionType(const char*);
 
 // Computes the string length, then passes a pointer to its last three characters to LookupExtensionType and returns that result.
 // @fnv 0x00af7d80
@@ -365,8 +359,10 @@ int __cdecl LookupExtensionType(const char*);
 // pdb locals: ioffset, icompare, iupperBound, icurrent, ilowerBound
 int __cdecl ArchiveManager_GetArchiveTypeFromFileName(const char* pcString)
 {
-    unsigned int len = _strlen(pcString);
-    return LookupExtensionType(pcString + len - 3);
+    if (!pcString)
+        return 0x100;
+    const auto len = strlen(pcString);
+    return LookupExtensionType(pcString + (len > 3 ? len - 3 : 0));
 }
 
 // 0x00af9c50/0x00af9bf0: Archive.h lacks FindHashEntry and FUN_00afa120; local methods use the shared layout.
@@ -864,7 +860,6 @@ void* FUN_00afd390_class::BSHash_ctor(const char* apString, int aeProcess)
 
 extern bool DAT_011acdf9;
 extern char* DAT_011f8158;
-int __cdecl _strcpy_s(char*, unsigned int, const char*);
 struct MemoryManagerAllocHelper
 {
     void* Allocate(unsigned int);
@@ -880,14 +875,14 @@ void __cdecl ArchiveManager_SetInvalidation(bool abInvalidate, const char* apInv
     DAT_011acdf9 = abInvalidate;
     if (apInvalidationFile)
     {
-        unsigned int ilistSize = _strlen(apInvalidationFile) + 1;
+        unsigned int ilistSize = strlen(apInvalidationFile) + 1;
         {
             char* pBuf = (char*)reinterpret_cast<MemoryManagerAllocHelper*>(&g_memoryManager)->Allocate(ilistSize);
             DAT_011f8158 = pBuf;
         }
         {
             char* pDst = DAT_011f8158;
-            _strcpy_s(pDst, ilistSize, apInvalidationFile);
+            strcpy_s(pDst, ilistSize, apInvalidationFile);
         }
     }
 }
@@ -1065,12 +1060,6 @@ struct ArgPair
 };
 
 extern MemoryManager g_memoryManager;
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-unsigned int __cdecl _strlen(const char*);
-int __cdecl _strcpy_s(char*, unsigned int, const char*);
 extern bool DAT_011acdf8;
 extern char DAT_011f8050[];
 extern const char DAT_010a433a[];
@@ -1091,75 +1080,44 @@ void __cdecl ArchiveManager_Init(bool abUseArchives, char* apMasterFilePath, cha
     DAT_011acdf8 = abUseArchives;
     if (apArchiveList)
     {
-        ilistSize = _strlen(apArchiveList) + 1;
-        pEmpty = (char*)((P03MM*)&g_memoryManager)->Allocate(ilistSize);
+        ilistSize = strlen(apArchiveList) + 1;
+        pEmpty = (char*)g_memoryManager.Allocate(ilistSize);
         DAT_011f815c = pEmpty;
         {
             {
                 char* pDest = DAT_011f815c;
-                _strcpy_s(pDest, ilistSize, apArchiveList);
+                strcpy_s(pDest, ilistSize, apArchiveList);
             }
         }
     }
     else
     {
-        pNew = (char*)((P03MM*)&g_memoryManager)->Allocate(0);
+        pNew = (char*)g_memoryManager.Allocate(0);
         DAT_011f815c = pNew;
         *DAT_011f815c = 0;
     }
     if (apMasterFilePath)
-        _strcpy_s(DAT_011f8050, 0x104, apMasterFilePath);
+        strcpy_s(DAT_011f8050, 0x104, apMasterFilePath);
     else
-        _strcpy_s(DAT_011f8050, 0x104, DAT_010a433a);
+        strcpy_s(DAT_011f8050, 0x104, DAT_010a433a);
     DAT_011f8164 = aiFileBufferSize;
 }
 
-namespace fnv_00af7db0 {
-int __cdecl _stricmp(const char*, const char*);
-struct ExtEntry_00af7db0
-{
-    char acExt[4];
-    unsigned int uiType;
-};
-struct ExtType_00af7db0
-{
-    unsigned int uiType;
-    char acPad[4];
-};
-extern ExtEntry_00af7db0 str_011ace08[];
-extern ExtType_00af7db0 DAT_011ace0c[];
+// The native reader already has the PC's 26 extension/type pairs (0x011ace08).
 // @fnv 0x00af7db0
 // pdb: ArchiveManager::GetArchiveTypeFromFileExtension | Archive.obj | debug, object-file gap fill, medium
 // pdb params: apExtension
 // pdb locals: ioffset, icompare, iupperBound, icurrent, ilowerBound
 unsigned int __cdecl LookupExtensionType(const char* apExt)
 {
-    unsigned int iCmp = 0;
-    unsigned int uiStep = 0x1a;
-    unsigned int uiHigh = 0;
-    unsigned int uiMid = 1;
-    int uiLow = 0;
-    if (*apExt == '.')
-        apExt++;
+    if (!apExt || !*apExt)
+        return 0x100;
+    if (apExt[0] == '.')
+        ++apExt;
     else if (apExt[1] == '.')
         apExt += 2;
-    while (uiMid)
-    {
-        uiMid = (uiStep - iCmp) >> 1;
-        uiHigh = iCmp + uiMid;
-        uiLow = _stricmp(apExt, str_011ace08[uiHigh].acExt);
-        if (uiLow > 0)
-            iCmp = uiHigh;
-        else if (uiLow < 0)
-            uiStep = uiHigh;
-        else
-            break;
-    }
-    if (uiLow == 0)
-        return DAT_011ace0c[uiHigh].uiType;
-    return 0x100;
+    return FnvStartup::BsaArchiveType(std::string(".") + apExt);
 }
-}  // namespace fnv_00af7db0
 
 namespace fnv_00af6340 {
 struct ArchiveManager
@@ -1285,14 +1243,14 @@ struct ArchiveNameLookup : public Archive
 {
     int FindEntryIndex(unsigned int key);
     unsigned int Archive_GetFileIndexForFileEntryFromDirectory(unsigned int aiDirectoryIndex, unsigned int apFileEntry);
-    int Archive_GetFileNameForFileEntry(unsigned int apFileEntry);
+    const char* Archive_GetFileNameForFileEntry(unsigned int apFileEntry);
 };
 // @fnv 0x00af9ba0
 // src: COMMUNITY 0x00af9ba0
 // pdb: Archive::GetFileNameForFileEntry | Archive.obj | debug, upstream name already matches, high
 // pdb params: apFileEntry
 // pdb locals: ifileIndex, idirectoryIndex
-int ArchiveNameLookup::Archive_GetFileNameForFileEntry(unsigned int apFileEntry)
+const char* ArchiveNameLookup::Archive_GetFileNameForFileEntry(unsigned int apFileEntry)
 {
     int index = FindEntryIndex(apFileEntry);
     if (index == -1)
@@ -1301,51 +1259,22 @@ int ArchiveNameLookup::Archive_GetFileNameForFileEntry(unsigned int apFileEntry)
     return Archive_GetFileString(index, result);
 }
 
-namespace fnv_00afac20 {
-struct FUN_00afac20_entry
-{
-    int a;
-    int b;
-    int c;
-    unsigned int bits;
-    inline void SetSize(unsigned int v)
-    {
-        bits = (v & 0x7fffffff) | (bits & 0x80000000);
-    }
-};
-struct FUN_00afac20_group
-{
-    int a;
-    int b;
-    int c;
-    FUN_00afac20_entry* entries;
-};
-// 0x00afac20: Archive.h lacks this size-reset method; use the shared hash lookup declaration.
-struct ArchiveEntrySizeReset : public Archive
-{
-    bool Archive_InvalidateFile(int a, int b, int c);
-};
-// Looks up an entry via FUN_00af9bf0 and, if found, sets its size to 0 and returns true; otherwise returns false.
 // @fnv 0x00afac20
-// src: COMMUNITY 0x00afac20
-// pdb: Archive::InvalidateFile | Archive.obj | debug, object-file gap fill, medium
-// pdb params: arDirectoryHash, arFileNameHash, apFileName
-// pdb locals: ifileIndex, idirectoryIndex
-bool ArchiveEntrySizeReset::Archive_InvalidateFile(int a, int b, int c)
+// Archive::InvalidateFile. A file shares the folder record's last word,
+// but on disk it is an offset with one flag, not a pointer or byte count.
+bool Archive::InvalidateFile(const FnvStartup::BsaPath& path)
 {
-    int iGroupIndex;
-    int idx;
-    if (FindFile_00af9bf0(a, b, &iGroupIndex, (int)&idx, 0))
-    {
-        FUN_00afac20_entry* e =
-            (FUN_00afac20_entry*)((char*)((FUN_00afac20_group*)*(char**)((char*)this + 0x184) + iGroupIndex)->entries +
-                                  idx * 16);
-        e->SetSize(0);
-        return true;
-    }
-    return false;
+    const FnvStartup::ArchiveIndexLock lock(*this);
+    unsigned directory, file;
+    if (!FnvStartup::FindArchiveRecord(*this, path, directory, file))
+        return false;
+    auto& record = pDirectories[directory].m_pFiles[file];
+    if (!(record.m_uiFileOffset & FnvStartup::BsaDataOffsetMask) ||
+        (record.m_uiFileOffset & FnvStartup::BsaInvalidated) || !(record.m_uiCount & 0x3fffffffu))
+        return false;
+    record.m_uiFileOffset &= FnvStartup::BsaInvalidated;
+    return true;
 }
-}  // namespace fnv_00afac20
 
 namespace fnv_00afac90 {
 struct FUN_00afac90_entry
@@ -1520,8 +1449,6 @@ void* FUN_00afcd60_shell::BSSimpleArray_DebugText_sPrintData_1024_Reallocate(voi
 }
 }  // namespace fnv_00afcd60
 
-extern "C" int __cdecl FUN_00ec8a19(const char*, const char*, unsigned int);
-
 // Skips a leading backslash and, if the path starts with "Data\" or "data\", advances past that prefix; returns the resulting path pointer.
 // @fnv 0x00b014b0
 // src: XBOX_RETAIL_PDB 0x00b014b0
@@ -1531,7 +1458,7 @@ const char* __cdecl ArchiveManager_TrimFileName(const char* apFileName)
 {
     if (*apFileName == '\\')
         ++apFileName;
-    if (FUN_00ec8a19(apFileName, "Data\\", 5) == 0 || FUN_00ec8a19(apFileName, "data\\", 5) == 0)
+    if (strncmp(apFileName, "Data\\", 5) == 0 || strncmp(apFileName, "data\\", 5) == 0)
         apFileName += 5;
     return apFileName;
 }
@@ -1584,8 +1511,6 @@ bool __cdecl ArchiveManager_CloseArchive(char* apArchiveName)
 }  // namespace fnv_00af5700
 
 namespace fnv_00af5fa0 {
-int __cdecl ArchiveManager_GetArchiveTypeFromFileName(const char* apFileName);
-const char* __cdecl ArchiveManager_TrimFileName(const char* apFileName);
 
 struct FileNameHash
 {
@@ -1632,8 +1557,6 @@ void* ArchiveManager_GetFile(const char* apFileName, unsigned int aiBufferSize, 
 }  // namespace fnv_00af5fa0
 
 namespace fnv_00af6160 {
-int __cdecl ArchiveManager_GetArchiveTypeFromFileName(const char* apFileName);
-const char* __cdecl ArchiveManager_TrimFileName(const char* apFileName);
 
 struct FileNameHash
 {
@@ -1973,11 +1896,6 @@ Archive* __cdecl FindArchiveByName(const char* apName)
 }  // namespace fnv_00af5320
 
 namespace fnv_00afa550 {
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM _g_memoryManager;
 struct ArchiveFileEntryStand
 {
     unsigned int iNameHash;
@@ -2006,7 +1924,7 @@ struct FUN_00afb300 : public ArchiveFile
     FUN_00afb300(const char*, ArchiveFileOpen*, unsigned int, unsigned int, int);
     static void* operator new(unsigned int uiSize)
     {
-        return _g_memoryManager.Allocate(uiSize);
+        return ::MemoryManager::Instance().Allocate(uiSize);
     }
     static void operator delete(void* p);
 };
@@ -2015,7 +1933,7 @@ struct FUN_00afc430 : public CompressedArchiveFile
     FUN_00afc430(const char*, ArchiveFileOpen*, unsigned int, unsigned int, int);
     static void* operator new(unsigned int uiSize)
     {
-        return _g_memoryManager.Allocate(uiSize);
+        return ::MemoryManager::Instance().Allocate(uiSize);
     }
     static void operator delete(void* p);
 };
@@ -2055,11 +1973,6 @@ ArchiveFile* ArchiveFileOpen::OpenFile(int iFolder, int iFile, int iMode, const 
 }  // namespace fnv_00afa550
 
 namespace fnv_00afa750 {
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 struct ArchiveFileEntryStand
 {
     unsigned int hash[2];
@@ -2151,11 +2064,6 @@ FUN_00afc7f0::~FUN_00afc7f0()
 
 namespace fnv_00afc880 {
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM _g_memoryManager;
 
 struct NP_afc
 {
@@ -2164,7 +2072,7 @@ struct NP_afc
 
     void* operator new(size_t size)
     {
-        return _g_memoryManager.Allocate(size);
+        return ::MemoryManager::Instance().Allocate(size);
     }
 
     NP_afc(NP_afc* other) : m_spArchive(other->m_spArchive), m_pkNext(0)
@@ -2216,11 +2124,6 @@ void NP_afc::PushArchive(NP_afc* other)
 
 namespace fnv_00afcc10 {
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM _g_memoryManager;
 
 struct NP_afc
 {
@@ -2229,7 +2132,7 @@ struct NP_afc
 
     void* operator new(size_t size)
     {
-        return _g_memoryManager.Allocate(size);
+        return ::MemoryManager::Instance().Allocate(size);
     }
 
     NP_afc(NP_afc* other) : m_spArchive(other->m_spArchive), m_pkNext(0)
@@ -2331,14 +2234,6 @@ extern MemMgr_00affd80 _g_memoryManager;
 extern int DAT_010a2480;
 extern unsigned int DAT_011acff8;
 extern __declspec(thread) int DAT_tls_memctx;
-__forceinline void* operator new[](unsigned int auiSize)
-{
-    return _g_memoryManager.Allocate(auiSize);
-}
-__forceinline void operator delete[](void* apMem)
-{
-    ((DeallocMM_00affd80*)&_g_memoryManager)->_DeallocateAlias(apMem);
-}
 __forceinline int GetMemCtx_00affd80()
 {
     return DAT_tls_memctx;
@@ -2390,134 +2285,47 @@ bool BSFile::SetBufferSize(unsigned int auiSize)
     return bResult;
 }
 
-namespace fnv_00af96d0 {
-extern "C" unsigned int __cdecl strlen(const char*);
-extern "C" int __cdecl strcpy_s(char*, unsigned int, const char*);
-
-struct MemMgrStand
-{
-    void* Allocate(unsigned int auiSize);
-    void Deallocate(void* apMem);
-};
-extern MemMgrStand g_arcMemMgr;
-extern int DAT_011ace04;
-extern int DAT_010a2480;
-
-inline void* operator new[](unsigned int auiSize)
-{
-    return g_arcMemMgr.Allocate(auiSize);
-}
-inline void operator delete[](void* apMem)
-{
-    g_arcMemMgr.Deallocate(apMem);
-}
-
-inline unsigned int ArcLoadChars(NiBinaryStream& arStream, char* apBuffer, unsigned int auiCount)
-{
-    unsigned int uiCompSize = 1;
-    unsigned int uiRet = arStream.BinaryRead(apBuffer, auiCount, &uiCompSize, 1);
-    return uiRet;
-}
-
-// 0x00af96d0 returns char* with unsigned folder index; Archive.h declares int with signed index.
-struct ArchiveFileNameLookup : public Archive
-{
-    inline bool HasFileNames()
-    {
-        return (oFlags & 2) != 0;
-    }
-    inline bool HasFlag20()
-    {
-        return (oFlags & 0x20) != 0;
-    }
-    inline bool CheckCache(bool abFlag, int aiVal)
-    {
-        return Archive_CheckRetain(abFlag, aiVal);
-    }
-    static inline int GetCacheVal()
-    {
-        return DAT_011ace04;
-    }
-    inline unsigned int GetFolderFileCount(unsigned int auiFolder)
-    {
-        return pDirectories[auiFolder].m_uiCount;
-    }
-    inline void CopyName(char* apDest, const char* apSrc)
-    {
-        strcpy_s(apDest, 0x100, apSrc);
-    }
-    char* Archive_GetFileString(unsigned int aiDirectoryIndex, unsigned int aiFileIndex);
-};
-
 // @fnv 0x00af96d0
-// src: COMMUNITY 0x00af96d0
-// pdb: Archive::GetFileString | Archive.obj | retail, upstream name already matches, high
-// pdb params: aiDirectoryIndex, aiFileIndex
-// pdb locals: ipos, iseekPos, files, p, i, j
-char* ArchiveFileNameLookup::Archive_GetFileString(unsigned int aiDirectoryIndex, unsigned int aiFileIndex)
+// The caller holds the archive lock when the offset table is not retained.
+const char* Archive::Archive_GetFileString(unsigned directory, unsigned file)
 {
+    if (!pDirectories || directory >= GetDirectoryCount() || file >= pDirectories[directory].m_uiCount)
+        return nullptr;
     if (HasNameTable())
+        return m_pFileNames + m_ppuiFileNameOffsets[directory][file];
+    if (!HasArchiveFlag(2) || !iFileNamesLength || m_uiFileNamesOffset > 0x7fffffffu)
+        return nullptr;
+
+    // The native index keeps both the name and offset tables or neither.
+    // Uncached archives have one scratch string, replaced on the next read.
+    Seek(static_cast<int>(m_uiFileNamesOffset), SEEK_SET);
+    if (GetPosition() != m_uiFileNamesOffset)
+        return nullptr;
+    unsigned skip = file;
+    for (unsigned i = 0; i < directory; ++i)
+        skip += pDirectories[i].m_uiCount;
+    if (!m_pFileNames)
+        m_pFileNames = new char[256];
+    unsigned length = 0;
+    for (unsigned i = 0; i < iFileNamesLength; ++i)
     {
-        return m_ppuiFileNameOffsets[aiDirectoryIndex][aiFileIndex] + m_pFileNames;
-    }
-    else if (HasFileNames())
-    {
-        if (m_pFileNames)
+        char c;
+        if (Read(&c, 1) != 1)
+            return nullptr;
+        if (skip)
         {
-            delete[] m_pFileNames;
-            m_pFileNames = 0;
+            if (!c)
+                --skip;
+            continue;
         }
-        unsigned int uiPos = 0;
-        m_pFileNames = new char[0x100];
-        if (CheckCache(HasFlag20(), GetCacheVal()))
-        {
-            unsigned int uiNameOffset = m_uiFileNamesOffset + m_ppuiFileNameOffsets[aiDirectoryIndex][aiFileIndex];
-            Seek(uiNameOffset, DAT_010a2480);
-            ArcLoadChars(*this, m_pFileNames + uiPos, 1);
-            while (m_pFileNames[uiPos++])
-            {
-                ArcLoadChars(*this, m_pFileNames + uiPos, 1);
-            }
+        if (length == 256)
+            return nullptr;
+        m_pFileNames[length++] = c;
+        if (!c)
             return m_pFileNames;
-        }
-        else
-        {
-            char* pNamesBlock = new char[iFileNamesLength + 1];
-            Seek(m_uiFileNamesOffset, DAT_010a2480);
-            ArcLoadChars(*this, pNamesBlock, iFileNamesLength);
-            pNamesBlock[iFileNamesLength] = 0;
-            char* pCurName = pNamesBlock;
-            for (unsigned int i = 0; i < aiDirectoryIndex; i++)
-            {
-                for (unsigned int j = 0; j < GetFolderFileCount(i); j++)
-                {
-                    pCurName += strlen(pCurName) + 1;
-                    if (pCurName >= pNamesBlock + iFileNamesLength)
-                    {
-                        *m_pFileNames = 0;
-                        delete[] pNamesBlock;
-                        return m_pFileNames;
-                    }
-                }
-            }
-            for (unsigned int k = 0; k < aiFileIndex; k++)
-            {
-                pCurName += strlen(pCurName) + 1;
-                if (pCurName >= pNamesBlock + iFileNamesLength)
-                {
-                    *m_pFileNames = 0;
-                    delete[] pNamesBlock;
-                    return m_pFileNames;
-                }
-            }
-            CopyName(m_pFileNames, pCurName);
-            delete[] pNamesBlock;
-            return m_pFileNames;
-        }
     }
-    return 0;
+    return nullptr;
 }
-}  // namespace fnv_00af96d0
 
 inline void Archive::Lock()
 {
@@ -2696,39 +2504,17 @@ void __cdecl ClearArchiveTables()
     }
 }
 
-// 0x00af5e40: Archive.h lacks HasFile; the reference-counted storage is shared.
-struct ArchiveFilePresence : public Archive
-{
-    bool HasFile(FileNameHash* apDirHash, FileNameHash* apFileHash, const char* apName);
-};
-
-struct ArcNode_af5
-{
-    ArchiveFilePresence* item;
-    ArcNode_af5* next;
-};
-
-// Normalizes apName, hashes it into directory and file hashes, then walks the archive list and returns true if any archive contains the file.
 // @fnv 0x00af5e40
-// pdb: ArchiveManager::InvalidateFile | Archive.obj | debug, object-file gap fill, medium
-// pdb params: apFileName
-// pdb locals: plist, directoryHash, filenameHash, sparchive
-bool __cdecl HasFileInArchives(const char* apName)
+// ArchiveManager::InvalidateFile: invalidate only the first matching entry.
+bool __cdecl InvalidateFileInArchives(const char* name)
 {
-    if (!DAT_011f8160)
+    FnvStartup::BsaPath path;
+    if (!path.Parse(name))
         return false;
-    apName = ArchiveManager_TrimFileName(apName);
-    FileNameHash kDirHash6;
-    FileNameHash kFileHash;
-    HashPathComponents(apName, &kDirHash6, &kFileHash);
-    ArcNode_af5* pNode = (ArcNode_af5*)DAT_011f8160;
-    while (pNode)
-    {
-        NiPointer<ArchiveFilePresence> spArchive3(*(const NiPointer<ArchiveFilePresence>*)&pNode->item);
-        if (spArchive3 && spArchive3->HasFile(&kDirHash6, &kFileHash, apName))
+    const std::lock_guard<std::mutex> lock(FnvStartup::ArchiveListLock());
+    for (auto* node = DAT_011f8160; node; node = node->next)
+        if (node->item && node->item->InvalidateFile(path))
             return true;
-        pNode = pNode->next;
-    }
     return false;
 }
 
@@ -3131,18 +2917,6 @@ inline int FileNameHash::Compare(FileNameHash* rhs)
         return 1;
     return 0;
 }
-inline unsigned int TextLength(const char* text)
-{
-    return _strlen(text);
-}
-inline void CopyText(char* dst, unsigned int size, const char* src)
-{
-    _strcpy_s(dst, size, src);
-}
-inline void LowerText(char* dst, unsigned int size)
-{
-    FUN_00ecbc5b(dst, size);
-}
 // @fnv 0x00af9c50
 // src: XBOX_RETAIL_PDB 0x00af9c50
 // pdb: Archive::FindDirectory | Archive.obj | retail, call graph, high
@@ -3192,22 +2966,20 @@ bool ArchiveHashLookup::Archive_FindDirectory(int arDirectoryHash, int* ariDirec
                 if (apFileName && DAT_011f8154 && ((ArchiveSearch*)this)->HasNames())
                 {
                     char path[260];
-                    _splitpath_s((const char*)apFileName, 0, 0, path, 260, 0, 0, 0, 0);
+                    if (_splitpath_s((const char*)apFileName, 0, 0, path, sizeof(path), 0, 0, 0, 0))
+                        return false;
                     const char* y = ((ArchiveSearch*)this)->Archive_GetDirectoryString(x);
-                    char* w = new char[TextLength(y) + 1];
-                    char* v = new char[TextLength(path) + 1];
-                    CopyText(w, _strlen(y) + 1, y);
-                    CopyText(v, _strlen(path) + 1, path);
-                    v[_strlen(v) - 1] = 0;
-                    LowerText(w, _strlen(w) + 1);
-                    LowerText(v, _strlen(v) + 1);
-                    if (_stricmp(w, v))
+                    if (!y)
+                        return false;
+                    // A bare name has no trailing separator to remove.
+                    const auto length = strlen(path);
+                    if (length && (path[length - 1] == '\\' || path[length - 1] == '/'))
+                        path[length - 1] = 0;
+                    if (_stricmp(y, path))
                     {
                         FNV_Warning(DAT_010a4518, y, path);
                         result = false;
                     }
-                    delete[] w;
-                    delete[] v;
                 }
             }
         }
@@ -5227,119 +4999,52 @@ inline ArchiveEntry* Archive::GetEntry(int index)
     return &pDirectories[index];
 }
 
-namespace fnv_00af7400 {
-const char* __cdecl ArchiveManager_TrimFileName(const char*);
-int __cdecl ArchiveManager_GetArchiveTypeFromFileName(const char*);
-
-class FUN_00afd390_class
-{
-  public:
-    int unk00;
-    int unk04;
-    void* BSHash_ctor(const char*, int);
-};
-
-// 0x00af7400 calls FindHashEntry (0x00af9c50), absent from Archive.h.
-class ArchiveDirectoryLookup : public Archive
-{
-  public:
-    bool Archive_FindDirectory(int, int*, int);
-};
-
-struct LNode
-{
-    NiPointer<Archive> item;
-    LNode* next;
-};
-extern LNode* DAT_011f8160;
-
-class FUN_00aa5140
-{
-  public:
-    FUN_00aa5140();
-    const char* FUN_00aa5230(int);
-};
-
-__forceinline const char* ResolveNameInline(ArchiveEntry& entry, NiPointer<Archive>& archive, int& index)
-{
-    int id = entry.m_uiCount;
-    static FUN_00aa5140 s_obj;
-    const char* name = s_obj.FUN_00aa5230(id);
-    return (const char*)((Archive*)(Archive*)archive)->Archive_GetFileString(index, (unsigned int)name);
-}
-
-// Resolves a data path to an archive entry name, copying the result into dest and returning success.
 // @fnv 0x00af7400
-// src: XBOX_RETAIL_PDB 0x00af7400
-// pdb: ArchiveManager::GetRandomFileNameForDirectory | Archive.obj | retail, object-file run extension, high
-// pdb params: apDirectory, apFileName, aeArchiveType
-// pdb locals: ilength, directoryHash, tempAutoEvent, idirectoryIndex, sptempLastArchive, pdirectory, spfoundArchive, plist, sparchive, pstring, buseCriticalSection, pslash
-bool __cdecl ArchiveManager_GetRandomFileNameForDirectory(const char* apDirectory, char* apFileName, unsigned int aeArchiveType)
+// ArchiveManager::GetRandomFileNameForDirectory. A pattern like Sound\Voice\*.wav
+// selects a directory. The draw is over the full file count, not a name id.
+bool __cdecl ArchiveManager_GetRandomFileNameForDirectory(const char* pattern, char* output, int archiveType)
 {
-    int index = 0;
-    apDirectory = ArchiveManager_TrimFileName(apDirectory);
-    unsigned int len5 = strlen(apDirectory);
-    if (aeArchiveType == 0xffff && (signed char)apDirectory[len5 - 1] != '\\')
+    if (!pattern || !output)
+        return false;
+    unsigned type = static_cast<unsigned>(archiveType);
+    pattern = ArchiveManager_TrimFileName(pattern);
+    const char* slash = strrchr(pattern, '\\');
+    if (!slash || slash == pattern || strlen(pattern) >= 260)
+        return false;
+    const size_t prefix = slash + 1 - pattern;
+    const auto folder = FnvStartup::BsaNormalize(std::string(pattern, prefix - 1));
+    const auto hash = FnvStartup::BsaHashName(folder);
+    if (type == FnvStartup::BsaAutoType && slash[1])
     {
-        aeArchiveType = ArchiveManager_GetArchiveTypeFromFileName(apDirectory);
-    }
-    FUN_00afd390_class key;
-    key.BSHash_ctor(apDirectory, 1);
-
-    ArchiveEntry* spFoundArchive2 = 0;
-    NiPointer<Archive> pEntry = 0;
-
-    if (!pEntry)
-    {
-        LNode* pNode = DAT_011f8160;
-        while (pNode)
-        {
-            NiPointer<Archive> spArchiveB = pNode->item;
-            if (spArchiveB && (unsigned short)(((Archive*)spArchiveB)->GetFlags() & aeArchiveType) &&
-                ((ArchiveDirectoryLookup*)(Archive*)spArchiveB)->Archive_FindDirectory((int)&key, &index, 0))
-            {
-                pEntry = spArchiveB;
-                spFoundArchive2 = ((Archive*)pEntry)->GetEntry(index);
-                break;
-            }
-            pNode = pNode->next;
-        }
+        const char* extension = strrchr(slash, '.');
+        type = FnvStartup::BsaArchiveType(extension ? extension : "");
     }
 
-    if (pEntry && spFoundArchive2 && spFoundArchive2->GetNameID())
+    const std::lock_guard<std::mutex> list(FnvStartup::ArchiveListLock());
+    for (auto* node = DAT_011f8160; node; node = node->next)
     {
-        bool bLocked3 = true;
-        if (((Archive*)pEntry)->HasNameTable())
-        {
-            bLocked3 = false;
-        }
-        if (bLocked3)
-        {
-            ((Archive*)pEntry)->Lock();
-        }
-
-        const char* resolvedName4 = ResolveNameInline(*spFoundArchive2, pEntry, index);
-
-        strcpy_s(apFileName, 260, apDirectory);
-        char* pSlash_ = strrchr(apFileName, '\\');
-        if (pSlash_)
-        {
-            strcpy_s(pSlash_ + 1, 260 - (pSlash_ - apFileName) - 1, resolvedName4);
-        }
-        else
-        {
+        auto& archive = *node->item;
+        if (!archive.HasArchiveTypeFlags(type) || archive.HasStatus(1) || !archive.pDirectories)
+            continue;
+        const FnvStartup::ArchiveIndexLock lock(archive);
+        const unsigned count = archive.GetDirectoryCount();
+        const unsigned dir = FnvStartup::BsaFindHash(archive.pDirectories, count, hash, FnvStartup::EntryHash);
+        if (dir == count)
+            continue;
+        const unsigned files = archive.pDirectories[dir].m_uiCount;
+        if (!files)
             return false;
-        }
-
-        if (bLocked3)
-        {
-            ((Archive*)pEntry)->Unlock();
-        }
+        // 0x011c4180 is local to this routine, not the shared audio generator.
+        static MersenneTwister random;
+        const char* name = archive.Archive_GetFileString(dir, random.GetRandomUInt(files));
+        if (!name || !*name || strlen(name) >= 260 - prefix)
+            return false;
+        memmove(output, pattern, prefix);
+        strcpy_s(output + prefix, 260 - prefix, name);
         return true;
     }
     return false;
 }
-}  // namespace fnv_00af7400
 
 void* __cdecl FUN_00ec7230(void* dst, const void* src, unsigned int size);
 
@@ -5499,7 +5204,6 @@ extern "C" int __cdecl strcpy_s(char*, unsigned int, const char*);
 extern "C" char* __cdecl strrchr(const char*, int);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-int __cdecl ArchiveManager_GetArchiveTypeFromFileName(const char*);
 struct LNode;
 extern LNode* DAT_011f8160;
 
@@ -5589,7 +5293,6 @@ struct PathArchiveNode
     PathArchiveNode* next;
 };
 
-const char* ArchiveManager_TrimFileName(const char*);
 
 // Finds the archive entry matching path and mask, picks the lowest-offset file, and writes its resolved name into output.
 // @fnv 0x00af7800
@@ -5599,12 +5302,15 @@ const char* ArchiveManager_TrimFileName(const char*);
 // pdb locals: ilength, directoryHash, idirectoryIndex, sptempLastArchive, pdirectory, spfoundArchive, plist, sparchive, ismallestFileSize, pstring, ismallestFileIndex, buseCriticalSection, pslash, i, ifileSize
 bool ArchiveManager_GetFileNameForSmallestFileInDirectory(const char* apDirectory, char* output, unsigned aeArchiveType)
 {
-
+    if (!apDirectory || !output)
+        return false;
     unsigned directoryIndex = 0;
 
     apDirectory = ArchiveManager_TrimFileName(apDirectory);
 
     unsigned length2 = strlen(apDirectory);
+    if (!length2)
+        return false;
 
     if (aeArchiveType == 65535 && apDirectory[length2 - 1] != '\\')
         aeArchiveType = ArchiveManager_GetArchiveTypeFromFileName(apDirectory);

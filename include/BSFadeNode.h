@@ -1,30 +1,11 @@
 #pragma once
 
 #include "NiNode.h"
+#include "BSFadeMultipliers.h"
 
 class BSNiBoundArray;
 class INISettingCollection;
 template <class T> class SettingT;
-
-struct _LODMultType
-{
-    enum Type
-    {
-        NONE = 0,
-        OBJECTS = 1,
-        ITEMS = 2,
-        ACTORS = 3,
-        TREES = 4,
-        LANDSCAPE = 5,
-        DISTANT_LOD = 6,
-        ACTOR_BODY_PART = 7,
-        RENDERED_MENU = 8,
-        INVISIBLE = 9,
-        IMPOSTER = 10,
-        COUNT = 11
-    };
-};
-typedef _LODMultType::Type LOD_MULT_TYPE;
 
 // pdb: class BSFadeNode, size 0x110 (here 0xe4), bases: NiNode, 12 members
 class BSFadeNode : public NiNode
@@ -47,6 +28,7 @@ class BSFadeNode : public NiNode
     BSFadeNode(const char* name);
     BSFadeNode(const char* name, void* rectangle);
     ~BSFadeNode();
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     static NiObject* __cdecl CreateObject();
     static void InitializeMultiBounds();

@@ -30,7 +30,6 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 // src/fallout_shared/pathfinding/navmeshsearchmaxcost.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/pathfinding/navmeshsearchmaxcost.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-void* __cdecl _Deallocate(void*);
 extern void* const NavMeshSearchMaxCost_vftable[];
 
 // Destroys the search, frees this when flags has bit 1 set, and returns this.
@@ -40,7 +39,7 @@ void* NavMeshSearchMaxCost::Destroy(unsigned int flags)
 {
     NavMeshSearchMaxCost_dtor();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

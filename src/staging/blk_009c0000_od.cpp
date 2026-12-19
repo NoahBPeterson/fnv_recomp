@@ -13,6 +13,8 @@
 #include "../../include/PathingAvoidNodeArray.h"
 #include "../../include/SL.h"
 #include "../../include/Setting.h"
+#include "../../include/CameraPathState.h"
+#include "../CameraPathManager.h"
 
 struct hkVector4;
 void __cdecl SetNiPoint3FromHkVector4(hkVector4 const&, void*);
@@ -1613,21 +1615,6 @@ struct ShotX
     void Update(float afTime);
     float GetTimeMult() const;
 };
-struct ShotListX
-{
-    ShotX*& GetItem();
-};
-struct CamDataX
-{
-    bool IsSpeaker();
-    bool ContainsActor();
-    bool IsOther();
-    ShotListX* GetShots();
-};
-struct CamMgrX
-{
-    CamDataX* GetCamData(RefX* apActionRef, RefX* apTargetRef);
-};
 struct ImodX
 {
     void Update(void* apList, float afStrength, float afMult, void* apTarget);
@@ -1651,7 +1638,7 @@ struct TopicListX
 struct DialogueCameraX : public TopicListX
 {
     int iState;
-    ShotListX* pShots;
+    BSSimpleList<BGSCameraShot*>* pShots;
     ShotX* pShot;
     float fShotTime;
     float fShotDelay;
@@ -1690,10 +1677,6 @@ extern RefX* xpPlayer;
 extern RefX* xpCombatTarget;
 extern TopicX* xpLastTopic;
 extern int xiShotIndex;
-extern CamDataX* xpForcedCam;
-extern CamDataX* xpNextCam;
-extern CamDataX* xpCurCam;
-extern CamMgrX* xpCamMgr;
 extern int xiCamMode;
 extern RefX* xpSpecialA;
 extern RefX* xpSpecialB;
@@ -1786,34 +1769,35 @@ void DialogueCameraX::VATS_Update()
             {
                 qBLsiu = true;
                 StartTopic(qJDuOZ);
-                if (xpForcedCam)
+                if (g_forcedCameraPath)
                 {
-                    xpCurCam = xpForcedCam;
+                    g_currentCameraPath = g_forcedCameraPath;
                 }
-                else if (xpNextCam)
+                else if (g_queuedCameraPath)
                 {
-                    xpCurCam = xpNextCam;
-                    xpNextCam = 0;
+                    g_currentCameraPath = g_queuedCameraPath;
+                    g_queuedCameraPath = 0;
                 }
                 else
                 {
-                    xpCurCam = xpCamMgr->GetCamData(xpSpeaker, qJDuOZ->pActor);
+                    g_currentCameraPath = DAT_011ca700->GetCameraPathToPlay(
+                        reinterpret_cast<TESObjectREFR*>(xpSpeaker), reinterpret_cast<TESObjectREFR*>(qJDuOZ->pActor));
                 }
-                if (xpCurCam)
+                if (g_currentCameraPath)
                 {
-                    if (xpCurCam->IsSpeaker())
+                    if (g_currentCameraPath->GetZoomDefault())
                         xiCamMode = 0;
-                    else if (xpCurCam->ContainsActor())
+                    else if (g_currentCameraPath->GetZoomDisable())
                         xiCamMode = 1;
-                    else if (xpCurCam->IsOther())
+                    else if (g_currentCameraPath->IsFlag2Set())
                         xiCamMode = 2;
                 }
                 else
                 {
                     xiCamMode = 0;
                 }
-                if (xpCurCam)
-                    pShots = xpCurCam->GetShots();
+                if (g_currentCameraPath)
+                    pShots = g_currentCameraPath->GetShotList();
                 else
                     pShots = 0;
             }
@@ -1832,7 +1816,7 @@ void DialogueCameraX::VATS_Update()
                 }
                 else
                 {
-                    pShot = pShots->GetItem();
+                    pShot = reinterpret_cast<ShotX*>(pShots->GetItem());
                     if (pShot && pShot->GetDuration() > fShotDelay)
                         fShotDelay = pShot->GetDuration();
                     if (pShot && pShot->IsPlayerShot())

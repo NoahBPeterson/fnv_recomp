@@ -6031,11 +6031,6 @@ inline bool SettingIs(const unsigned char* apSetting, bool abValue)
     return apSetting ? apSetting[4] == abValue : false;
 }
 
-inline void* operator new(unsigned int size)
-{
-    return DAT_011f6238.Allocate(size);
-}
-
 extern "C" long __stdcall DirectInput8Create_0(void* hinst, unsigned int version, void* iid, void** out, void* outer);
 extern "C" __declspec(dllimport) long __stdcall RegOpenKeyExA(void* key, const char* sub, unsigned int opt,
                                                               unsigned int sam, void** out);
@@ -6288,11 +6283,6 @@ void Object_UpdateFields_00a25880()
     if (!DAT_011f3634)
         DAT_011f3634 = new S_00a25920_Obj();
     ((FUN_00a25de0_Class*)DAT_011f3634)->nullsub_301();
-}
-
-__forceinline void __cdecl operator delete(void* memory)
-{
-    DAT_011f6238.Deallocate(memory);
 }
 
 // @fnv 0x00a26240

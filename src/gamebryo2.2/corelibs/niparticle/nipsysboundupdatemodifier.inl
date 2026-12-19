@@ -1,10 +1,6 @@
 
 #include "nipsysboundupdatemodifier_decls.h"
 
-inline NiBound::NiBound()
-{
-}
-
 inline void* NiBound::operator new[](size_t size)
 {
     return g_memoryManager.Allocate(size);

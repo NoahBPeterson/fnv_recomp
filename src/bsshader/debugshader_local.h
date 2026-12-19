@@ -83,7 +83,6 @@ class BloodSplatterBeamShader : public BSShader
     unsigned int m_uiShaderState;                                 // +0xBC, 4 bytes
     BloodSplatterBeamShader();
     virtual ~BloodSplatterBeamShader();
-    static BSShader* CreateShader();
     void InitializeShaderData();
     bool LoadStagesAndPasses();
     // BloodSplatterBeamShader

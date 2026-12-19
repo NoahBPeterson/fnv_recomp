@@ -1,29 +1,18 @@
 // gamebryo2.2/corelibs/nimain/niplane.cpp: NiSphere, NiPlane (4 functions)
-#include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiColor.h"
-#include "../../../../include/NiPlane.h"
-#include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiSphere.h"
-#include "../../../../include/NiStream.h"
-
-inline void NiBinaryStream::Read(float* value)
-{
-    unsigned int size = 4;
-    m_uiAbsoluteCurrentPos += m_pfnRead(this, value, 4, &size, 1);
-}
-
-inline void NiBinaryStream::Write(float* value)
-{
-    unsigned int size = 4;
-    m_uiAbsoluteCurrentPos += m_pfnWrite(this, value, 4, &size, 1);
-}
+#include "NiStream.h"
+#include "NiPlane.h"
+#include "NiSphere.h"
+#include "fnv_native_stream_bytes.h"
+#include "fnv_native_viewer_strings.inl"
 
 // Constructs a NiPlane with normal set to NiPoint3::ZERO and constant set to 0.0f.
 // @fnv 0x00a69940
 // pdb: NiPlane::NiPlane | NiPlane.obj | debug, call graph, low
 NiPlane::NiPlane()
 {
-    *reinterpret_cast<NiPoint3*>(&m_kNormal) = NiPoint3::ZERO;
+    m_kNormal = NiPoint3::ZERO.x;
+    y = NiPoint3::ZERO.y;
+    z = NiPoint3::ZERO.z;
     m_fConstant = 0.0f;
 }
 
@@ -33,8 +22,11 @@ NiPlane::NiPlane()
 // pdb params: kStream
 void NiSphere::LoadBinary(NiStream& kStream)
 {
-    reinterpret_cast<NiColor*>(&m_kCenter)->LoadBinary(kStream);
-    kStream.m_pkIstr->Read(&m_fRadius);
+    // The original shares its first three float reads with NiColor.
+    FnvStartup::ReadStreamValue(kStream, m_kCenter);
+    FnvStartup::ReadStreamValue(kStream, y);
+    FnvStartup::ReadStreamValue(kStream, z);
+    FnvStartup::ReadStreamValue(kStream, m_fRadius);
 }
 
 // Saves the sphere's center and radius to the stream's output.
@@ -43,13 +35,12 @@ void NiSphere::LoadBinary(NiStream& kStream)
 // pdb params: kStream
 void NiSphere::SaveBinary(NiStream& kStream)
 {
-    reinterpret_cast<NiColor*>(&m_kCenter)->SaveBinary(kStream);
-    kStream.m_pkOstr->Write(&m_fRadius);
+    FnvStartup::WriteStreamValue(kStream, m_kCenter);
+    FnvStartup::WriteStreamValue(kStream, y);
+    FnvStartup::WriteStreamValue(kStream, z);
+    FnvStartup::WriteStreamValue(kStream, m_fRadius);
 }
 
-extern "C" unsigned int __cdecl strlen(const char*);
-void* __cdecl _NiMalloc(unsigned int);
-int __cdecl _NiSprintf(char*, unsigned int, const char*, ...);
 // Allocates a string sized from the prefix length and formats the four floats as "(%g,%g,%g), %g", returning the buffer.
 // @fnv 0x00a69a60
 // src: XBOX_RETAIL_PDB 0x00a69a60
@@ -58,10 +49,8 @@ int __cdecl _NiSprintf(char*, unsigned int, const char*, ...);
 // pdb locals: pString, uiLen
 char* __fastcall NiPlane_GetViewerString(const NiPlane* plane, void*, const char* pPrefix)
 {
-    char* pBuffer;
-    unsigned int uiPrefixLen;
-    uiPrefixLen = strlen(pPrefix);
-    pBuffer = (char*)_NiMalloc(uiPrefixLen + 0x38);
-    _NiSprintf(pBuffer, uiPrefixLen + 0x38, "(%g,%g,%g), %g", plane->m_kNormal, plane->y, plane->z, plane->m_fConstant);
-    return pBuffer;
+    // 0x00a69a60 sizes the allocation with the prefix, but the actual
+    // format string at 0x0109c380 prints only the four numeric values.
+    return FormatViewerLine(pPrefix, 0x38, "(%g,%g,%g), %g",
+                            plane->m_kNormal, plane->y, plane->z, plane->m_fConstant);
 }

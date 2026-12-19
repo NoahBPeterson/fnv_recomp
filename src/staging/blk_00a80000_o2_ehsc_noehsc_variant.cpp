@@ -1496,7 +1496,6 @@ struct FUN_00a8a620 {
     FUN_00a8a620(unsigned int uiBytes);
 };
 
-struct P03MM { void* Allocate(unsigned int); };
 
 
 struct SpawnedRecord {
@@ -1508,7 +1507,7 @@ struct SpawnedRecord {
     int m_i3;
     SpawnedRecord() throw();
     ~SpawnedRecord() {}
-    static void* operator new[](unsigned int size) throw() { return reinterpret_cast<P03MM*>(&DAT_011f6238)->Allocate(size); }
+    static void* operator new[](unsigned int size) throw() { return g_memoryManager.Allocate(size); }
 };
 
 // @fnv 0x00a90290

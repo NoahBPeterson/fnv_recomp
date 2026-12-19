@@ -1,5 +1,6 @@
 // bsshader/bsshaderbloodsplatter.cpp: BloodSplatterShaderLocal_00b80d30, BloodShader (17 functions)
 
+#include "../../include/BSShaderFactories.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiShader.h"
@@ -18,7 +19,7 @@
 #include "../../include/NiGeometry.h"
 #include "../../include/NiGeometryData.h"
 #include "../../include/NiTransform.h"
-#include "../../include/NiBound.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/NiDX9Renderer.h"
 
 namespace fnv_00b80c20 { struct RenderInput; }
@@ -53,7 +54,6 @@ class BloodSplatterShaderLocal_00b80d30 : public BSShader
     NiPointer<NiD3DPixelShader> m_spPixelShaderVariants[2];  // +0x7C, 8 bytes
     BloodSplatterShaderLocal_00b80d30();
     static void* __cdecl operator new(unsigned int size);
-    BSShader* BSShaderBloodSplatter_CreateShader();
     void BSShaderBloodSplatter_LoadShaders();
     bool BSShaderBloodSplatter_LoadStagesAndPasses();
     void BSShaderBloodSplatterProperty_SetClampD3D(unsigned int);
@@ -97,7 +97,7 @@ struct SplatterFloat4
 // src: XBOX_RETAIL_PDB 0x00b80e70
 // pdb: BSShaderBloodSplatter::CreateShader | BSShaderBloodSplatter.obj | retail, call graph, high
 // pdb locals: pdecl, pshader
-BSShader* BloodSplatterShaderLocal_00b80d30::BSShaderBloodSplatter_CreateShader()
+NiShader* BSShaderFactories::CreateBloodSplatter()
 {
     NiD3DVertexDeclaration* declaration = NiD3DVertexDeclaration::Create(g_pkRenderer, 2, 1);
     typedef void(__thiscall * Method5)(void*, unsigned int, unsigned int, unsigned int, unsigned int, unsigned int);
@@ -707,7 +707,6 @@ void BloodSplatterShaderLocal_00b80d30::BSShaderBloodSplatter_SetupGeometryTextu
 }
 
 namespace fnv_00b80c20 {
-extern NiBound DAT_011f4288;
 extern unsigned int DAT_011f91e4;
 extern float DAT_011ad874, DAT_011ad878;
 extern NiGeometry** DAT_011f91e0;
@@ -762,9 +761,9 @@ void BloodSplatterShaderLocal_00b80d30::BSShaderBloodSplatter_SetupGeometryConst
     using namespace fnv_00b80c20;
     NiGeometry* geom = *DAT_011f91e0;
     NiTransform* transform = &geom->m_kWorld;
-    NiBound* bound = reinterpret_cast<NiBound*>(geom->m_kWorldBound);
+    const NiBound* bound = reinterpret_cast<const NiBound*>(geom->m_kWorldBound);
     if (!bound)
-        bound = &DAT_011f4288;
+        bound = &::DAT_011f4288;
     NiGeometryBufferData* data = static_cast<NiGeometryBufferData*>(geom->m_spModelData.m_pObject->m_pkBuffData);
     NiSkinInstance* properties = geom->m_spSkinInstance.m_pObject;
     typedef void(__thiscall* ApplyObjectTransform)(NiDX9Renderer*, const NiTransform&, bool);

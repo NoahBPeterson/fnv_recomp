@@ -20,7 +20,7 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile lo
 #include "../../include/NiCullingProperty.h"
 #include "../../include/NiDirectionalLight.h"
 #include "../../include/NiExtraData.h"
-#include "../../include/NiLODData.h"
+#include "../../include/NiObject.h"
 #include "../../include/NiParticleMeshes.h"
 #include "../../include/NiProperty.h"
 #include "../../include/NiRefObject.h"
@@ -329,7 +329,7 @@ BSFadeNode* NiSkinPartition_CreateObject()
 {
     BSFadeNode* p = static_cast<BSFadeNode*>(BSFadeNode::operator new(0x10));
     if (p) {
-        new (static_cast<void*>(p)) NiLODData;
+        new (static_cast<void*>(p)) NiObject; // 0x00a81fc3 calls 0x00a5d3a0
         *(const void**)p = &DAT_0109e47c;
         *(int*)((char*)p + 0xc) = 0;
         return p;
@@ -966,56 +966,7 @@ void __fastcall DestroyNiCollisionObject(NiCollisionObject* object, void*) {
     FUN_00a5d3d0();
 }
 
-extern float DAT_011ab3f8;
-static const float kPi = 3.1415927f;
 extern "C" double __cdecl fabs(double);
-
-// Computes the angle of the vector (x, y) using a polynomial approximation of atan, handling zero and quadrant cases.
-// @fnv 0x00a811f0
-// src: GAMEBRYO_LIB 0x00a811f0
-// pdb: NiFastATan2 | NiMath.obj | debug, upstream name already matches, high
-// pdb params: fY, fX
-// pdb locals: fZ, fResult, fZ2, fOffset
-float __cdecl NiFastATan2(float fY, float fX)
-{
-    if (fX == 0.0f && fY == 0.0f)
-        return 0.0f;
-
-    float k = 0.0f;
-    float fRatio;
-    if ((float)fabs(fY) > (float)fabs(fX)) {
-        fRatio = fX / fY;
-        if (fRatio > 0.0f)
-            k = DAT_011ab3f8;
-        else if (fRatio < 0.0f)
-            k = -DAT_011ab3f8;
-        else
-            return fY > 0.0f ? DAT_011ab3f8 : -DAT_011ab3f8;
-    } else {
-        fRatio = fY / fX;
-        if (fRatio == 0.0f)
-            return fX > 0.0f ? 0.0f : kPi;
-    }
-
-    float s = fRatio * fRatio;
-    float r = 0.0208351f * s;
-    r = r - 0.085133f;
-    r = r * s;
-    r = r + 0.180141f;
-    r = r * s;
-    r = r - 0.3302995f;
-    r = r * s;
-    r = r + 0.999866f;
-    r = r * fRatio;
-
-    if (k != 0.0f)
-        r = k - r;
-    if (fY < 0.0f && fX < 0.0f)
-        r -= 3.1415927f;
-    if (fY > 0.0f && fX < 0.0f)
-        r += 3.1415927f;
-    return r;
-}
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 extern int DAT_0109e32c;

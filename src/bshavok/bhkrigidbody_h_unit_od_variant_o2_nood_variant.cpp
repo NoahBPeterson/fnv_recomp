@@ -1,11 +1,16 @@
-
+#include "../../include/NiViewerStrings.h"
 // src/bshavok/bhkrigidbody_h_unit_od_variant_o2_nood_variant.cpp - flag-variant unit created 2026-10-24 by flag_moves.py: the bytes and the matched neighbours of these functions
 // say /MT /O2 /GS /EHsc /Gy (unit src/bshavok/bhkrigidbody_h_unit_od_variant.cpp lists /MT /Od /Oy- /GS /EHsc /Gy). Declarations copied from that unit's skeleton; move the functions to their real
 // unit once identified.
 
 // src/bshavok/bhkrigidbody_h_unit_od_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/bshavok/bhkrigidbody_h_unit.cpp functions whose prologue its flags cannot
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
-#include "bhkrigidbody.h"
+// The primary unit owns the method bodies in bhkrigidbody.h. This variant
+// only needs the base class, SIMD intrinsics and the rigid body descriptor.
+#include <xmmintrin.h>
+#include "../../include/NiRTTI.h"
+#include "../../include/bhkRefObject.h"
+extern NiRTTI DAT_012681c0;
 
 struct S8d280_Quad
 {
@@ -400,10 +405,6 @@ struct __declspec(align(16)) AlignedDynamicArray
         ClearAndRelease(GetAllocator()->getAllocator());
     }
 };
-extern void* __cdecl MakeHeading(const char*);
-extern void* __cdecl MakeFloat(const char*, float);
-extern void* __cdecl MakeInt(const char*, const char*);
-extern void* __cdecl MakeCount(const char*, unsigned int);
 extern void __cdecl ExtractPoint(PointFormat*, const FloatVector*);
 extern void __cdecl bhkRigidBody_AddMotionType(InspectorList*, int);
 extern int __cdecl FormatText(char*, unsigned int, const char*, ...);
@@ -417,7 +418,7 @@ void MaterialInspector::bhkRigidBody_GetViewerStrings(InspectorList* apStrings)
     MemoryContext context;
     BaseInspect(apStrings);
     {
-        void* entry = MakeHeading(DAT_012681c0.m_pcName);
+        void* entry = NiViewerStrings_NiGetViewerString_Title(DAT_012681c0.m_pcName);
         {
             unsigned int index = apStrings->length;
             if (index >= apStrings->capacity)
@@ -458,35 +459,35 @@ void MaterialInspector::bhkRigidBody_GetViewerStrings(InspectorList* apStrings)
                 apStrings->Grow(index + apStrings->growth);
             apStrings->SetAt(index, &entry);
         }
-        entry = MakeFloat("MASS", info.mass);
+        entry = NiGetViewerString_00a7d550("MASS", info.mass);
         {
             unsigned int index = apStrings->length;
             if (index >= apStrings->capacity)
                 apStrings->Grow(index + apStrings->growth);
             apStrings->SetAt(index, &entry);
         }
-        entry = MakeFloat("LINDAMP", info.linDamp);
+        entry = NiGetViewerString_00a7d550("LINDAMP", info.linDamp);
         {
             unsigned int index = apStrings->length;
             if (index >= apStrings->capacity)
                 apStrings->Grow(index + apStrings->growth);
             apStrings->SetAt(index, &entry);
         }
-        entry = MakeFloat("ANGDAMP", info.angDamp);
+        entry = NiGetViewerString_00a7d550("ANGDAMP", info.angDamp);
         {
             unsigned int index = apStrings->length;
             if (index >= apStrings->capacity)
                 apStrings->Grow(index + apStrings->growth);
             apStrings->SetAt(index, &entry);
         }
-        entry = MakeFloat("FRICTION", info.friction);
+        entry = NiGetViewerString_00a7d550("FRICTION", info.friction);
         apStrings->append(entry);
-        entry = MakeFloat("REST", info.restitution);
+        entry = NiGetViewerString_00a7d550("REST", info.restitution);
         apStrings->append(entry);
         bhkRigidBody_AddMotionType(apStrings, info.motionType);
-        entry = MakeFloat("MAXLINVEL", info.maxLinVel);
+        entry = NiGetViewerString_00a7d550("MAXLINVEL", info.maxLinVel);
         apStrings->append(entry);
-        entry = MakeFloat("MAXANGVEL", info.maxAngVel);
+        entry = NiGetViewerString_00a7d550("MAXANGVEL", info.maxAngVel);
         apStrings->append(entry);
         ExtractPoint(&point, &info.linVelocity);
         entry = point.format("LinVel");
@@ -502,9 +503,9 @@ void MaterialInspector::bhkRigidBody_GetViewerStrings(InspectorList* apStrings)
         diagonal.z = inertia.c.z;
         entry = diagonal.format("InertiaTensor");
         apStrings->append(entry);
-        entry = MakeFloat("PENDEPTH", info.penetration);
+        entry = NiGetViewerString_00a7d550("PENDEPTH", info.penetration);
         apStrings->append(entry);
-        entry = MakeInt("QUALITYTYPE", info.quality());
+        entry = NiGetViewerString_00a7d5e0("QUALITYTYPE", info.quality());
         apStrings->append(entry);
         unsigned int count = 0;
         InspectionNode* node = &firstField;
@@ -513,7 +514,7 @@ void MaterialInspector::bhkRigidBody_GetViewerStrings(InspectorList* apStrings)
             ++count;
             node = node->next;
         }
-        entry = MakeCount("ACTCONCOUNT", count);
+        entry = NiGetViewerString_00a7d510("ACTCONCOUNT", count);
         apStrings->append(entry);
     }
     for (InspectionNode* current = &firstField; current && current->item; current = current->next)
@@ -522,7 +523,7 @@ void MaterialInspector::bhkRigidBody_GetViewerStrings(InspectorList* apStrings)
         const char* name = field->description()->m_pcName;
         char message[128];
         FormatText(message, 128, "%s: 0x%8X", name, field);
-        apStrings->appendInline(MakeInt("ACTCON", message));
+        apStrings->appendInline(NiGetViewerString_00a7d5e0("ACTCON", message));
     }
 }
 

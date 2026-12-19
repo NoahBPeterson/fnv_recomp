@@ -857,10 +857,6 @@ struct TextureAllocationManagerB63
     void* Game_DoHeapAlloc(unsigned int bytes);
 };
 extern TextureAllocationManagerB63 DAT_011f6238;
-inline void* operator new(unsigned int bytes)
-{
-    return DAT_011f6238.Game_DoHeapAlloc(bytes);
-}
 struct TextureManagerB63
 {
     RefBase* BSTextureManager_BorrowRenderedTexture(void* settings, int dimensions, void* p1, void* p2, void* p3);

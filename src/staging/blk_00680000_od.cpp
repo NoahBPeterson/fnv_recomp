@@ -1,3 +1,5 @@
+#include "../../include/MemoryManager.h"
+#include "fnv_native_allocator.h"
 #include "../../include/PackageTargetRecord.h"
 
 // src/staging/blk_00680000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
@@ -3048,15 +3050,6 @@ FUN_00682600::~FUN_00682600()
     delete unk0c;
 }
 
-struct P03MMHeap
-{
-    void ScrapHeap_Deallocate(void*);
-};
-struct P03MM
-{
-    P03MMHeap* FUN_00aa42e0();
-};
-P03MM* MemoryManager_Instance();
 void* _NiMalloc_00aa1070(unsigned int);
 struct FUN_004a7800
 {
@@ -3138,26 +3131,26 @@ struct ResizeMesh
 // pdb locals: pScrapHeap
 void ResizeMesh::ResizeMeshBuffers()
 {
-    P03MMHeap* heap = MemoryManager_Instance()->FUN_00aa42e0();
+    ScrapHeapBuffer* heap = MemoryManager::Instance().GetGeneralAllocator();
     positions = new NiPoint3[vertexCount];
     __memcpy(positions, oldPositions, vertexCount * sizeof(NiPoint3));
-    heap->ScrapHeap_Deallocate(oldPositions);
+    heap->Deallocate(oldPositions);
     oldPositions = 0;
     normals = new NiPoint3[vertexCount];
     __memcpy(normals, oldNormals, vertexCount * sizeof(NiPoint3));
-    heap->ScrapHeap_Deallocate(oldNormals);
+    heap->Deallocate(oldNormals);
     oldNormals = 0;
     coordinates = new NiPoint2[vertexCount];
     __memcpy(coordinates, oldCoordinates, vertexCount * sizeof(NiPoint2));
-    heap->ScrapHeap_Deallocate(oldCoordinates);
+    heap->Deallocate(oldCoordinates);
     oldCoordinates = 0;
     colors = new FUN_004a7800[vertexCount];
     __memcpy(colors, oldColors, vertexCount * sizeof(FUN_004a7800));
-    heap->ScrapHeap_Deallocate(oldColors);
+    heap->Deallocate(oldColors);
     oldColors = 0;
     triangles = (Triangle6*)_NiMalloc_00aa1070((triangleCount * 3) * sizeof(unsigned short));
     __memcpy(triangles, oldTriangles, triangleCount * sizeof(Triangle6));
-    heap->ScrapHeap_Deallocate(oldTriangles);
+    heap->Deallocate(oldTriangles);
     oldTriangles = 0;
 }
 

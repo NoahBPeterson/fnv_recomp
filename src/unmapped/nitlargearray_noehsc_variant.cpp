@@ -25,11 +25,6 @@ typedef NiTLargeArray<NiFixedString, NiTNewInterface<NiFixedString> > NiFixedStr
 
 extern MemoryManager _g_memoryManager;
 
-void operator delete[](void* p)
-{
-    _g_memoryManager.Deallocate(p);
-}
-
 inline bool NiFixedString::operator!=(const NiFixedString& b) const
 {
     return m_kHandle != b.m_kHandle;

@@ -54,10 +54,7 @@ extern int DAT_01268238;
 extern const void* DAT_01030394;
 extern const void* DAT_0103078c;
 extern const void* DAT_010306b4;
-struct FUN_00c6d190 : bhkRefObject
-{
-    FUN_00c6d190();
-};
+struct FUN_00c6d190;
 void bhkSerializable_Kill();
 struct FUN_00c9d4c0_holder
 {
@@ -727,10 +724,6 @@ struct TlsGuard_t
         g_tlsBlock.m_2b4 = m_saved;
     }
 };
-inline void* operator new(unsigned int n)
-{
-    return Object_DispatchCommandFour(n);
-}
 struct FUN_00c9efa0_cls
 {
     void bhkWorldObject_CopyMembers(FUN_00c6d190* apDest, unsigned int arCloneData);

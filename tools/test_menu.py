@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Win32 menu cache, templates, tile evaluation and settings after build_native_modules."""
+
+import argparse
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from build_native_modules import MODULE_BUILD
+from build_niobject import BUILD as OBJECT_BUILD, PROVIDERS
+from build_x64 import ROOT, find_msvc
+from link_x64 import is_native_image
+from test_audio_core import selected_bodies
+from test_tile_lookup import UNITS as SCENE_UNITS
+
+
+# Keep unrelated renderer, input and filesystem calls out of this executable.
+# The strict probes always include the entire libraries.
+PARTS = {
+    'src/bscore/bsstring.cpp': ('unsigned int __cdecl BSMAX(unsigned int auiFirst,',),
+    'src/bsmenu/tile_ob1_variant.cpp': (
+        'Tile__TileTemplate::Tile__TileTemplate(', 'Tile__TileTemplate::~Tile__TileTemplate(',
+        'TileBuildStorage::TileBuildStorage(', 'TileBuildStorage::~TileBuildStorage(',
+        'Tile__TileTemplate* TileBuildStorage::NewSubTemplate(', 'void TileBuildStorage::SetTemplate(',
+        'void Tile__TileTemplate::Append(', 'Tile__TileTemplateItem* Tile__TileTemplate::PopTail(',
+        'const char* __cdecl Tile_TraitToText(', 'int Tile_TextToTrait(',
+        'static bool IsUserTrait(', 'int __cdecl Tile_AddUserTrait(', 'void __cdecl Tile_AddToTable(',
+        'Tile__TileTemplateItem* Tile_TileTemplate_GetItem(',
+        'void __cdecl Tile_TileTemplate_ThrowAway(', 'void __cdecl Tile_DeleteGlobalItems(',
+        'template <> inline bool BSStringT<char>::Set(const BSStringT<char>&',
+        'template <> inline BSStringT<char>& BSStringT<char>::operator=(',
+        'inline BSStringT<char>& AssignParsedText(', 'void Tile__TileTemplate::AddPair(',
+        'void Tile::Set(int trait, float value,', 'void Tile::Set(int trait, const char* text,',
+        'Tile* Tile::GetChildByName(', 'Tile* Tile_GetTileByName(', 'void Tile::ConnectTraitsToTree('),
+    'src/bsmenu/tile.cpp': (
+        'void __cdecl Tile_LoadTextTable()',
+        'void Tile__TileTemplate::Clear(', 'Tile__TileTemplate* TileBuildStorage::FindTemplateByName(',
+        'void Tile::Tile_SetChangeFlag(', 'Tile* Tile::BuildAndNameTree(', 'Tile* Tile::GetMenuTile(',
+        'const char* Tile::GetString(', 'Tile::Value* Tile::GetIndexedTraitValue(',
+        'void Tile::Value::SetFloat(', 'void Tile::Value::SetString(', 'void __cdecl NotifyHandlersByKey(',
+        'Tile* Tile::FinalPostParse(', 'int __cdecl Tile_TextToTraitAndParam(',
+        'int __cdecl Tile_GetExtraDataFromTraitName(', 'Tile* __cdecl Tile_SearchForTileByName('),
+    'src/bsmenu/tile_ob1_variant_helpers_variant.cpp': ('void Tile::Value::Evaluate(',),
+    'src/bsmenu/menu.cpp': (
+        'const char* Menu::StripFileName(', 'MenuValueDescriptor* __cdecl Menu_GetXML(',
+        'void __cdecl Menu_SetParsedXML(', 'TileBuildStorage* Menu_GetParsedXML(',
+        'void Menu_RemoveFromXMLArchive(', 'void Menu::Menu_AddTemplate(', 'Tile* Menu::CreateTileFromTemplate('),
+}
+
+
+def run(build, out, *, niobject=None):
+    cl, env = find_msvc('x86')
+    sources = build / 'sources'
+    support = ROOT / 'tools/x64'
+    # Link the same map object as BSMenu.lib without selecting Tile's
+    # original translation units via their incidental template definitions.
+    maps, = (build / 'obj').glob('*-menu_h_unit.obj')
+    tile = (sources / 'src/bsmenu/tile_ob1_variant.cpp').read_text(encoding='latin1')
+    declarations = [line for line in tile.splitlines() if line.startswith((
+        'static Tile__TileTemplateItem* spareTokens[', 'static unsigned spareCount =', 'static int DAT_011a6d74 =',
+        'template <class T> inline const T* BSStringT<T>::String() const'))]
+    if len(declarations) != 4:
+        raise ValueError('Parser token storage and string declarations changed')
+    strings = (sources / 'src/bscore/bsstring.cpp').read_text(encoding='latin1')
+    helpers = (sources / 'src/bsmenu/tile_ob1_variant_helpers_variant.cpp').read_text(encoding='latin1')
+    ctx = helpers[helpers.index('namespace fnv_00a09410 {'):helpers.index('// @fnv 0x00a09410')]
+    start = strings.index('namespace {\nenum')
+    end = strings.index('\n', strings.index('template BSStringT<char>& BSStringT<char>::operator=(', start))
+    aspect = selected_bodies(ROOT, {
+        'src/fallout/interface/interface.cpp': (
+            'bool Renderer_GetWidescreen()', 'bool Interface::IsWideScreen()', 'bool __cdecl IsEyefinity()',
+            'float InterfaceManager::GetRealScreenWidth()', 'float InterfaceManager::GetRealScreenHeight()',
+            'float Interface::GetRealScreenWidth()', 'float Interface::GetRealScreenHeight()',
+            'float Interface::GetScreenWidth()', 'float Interface::GetScreenHeight()'),
+        'src/fallout/interface/interfacemanager.cpp': (
+            'float InterfaceManager::GetScreenWidth()', 'float InterfaceManager::GetScreenHeight()',
+            'float InterfaceManager::GetScreenSafeX()', 'float InterfaceManager::GetScreenSafeY()'),
+        'src/fallout/misc/bgsmovieplayer.cpp': ('float Get_1280_()',),
+        'src/staging/blk_004c0000_od.cpp': (
+            'unsigned int __cdecl Renderer_GetScreenWidth()', 'int __cdecl Renderer_GetScreenHeight()'),
+    })
+    (out / 'menu_bodies.inl').write_text(
+        '\n'.join(declarations) + '\n' + ctx + aspect + '\n' + selected_bodies(sources, PARTS) + '\n' + strings[start:end] + '\n',
+        encoding='latin1')
+    image = out / 'menu.exe'
+    headers = niobject / 'sources' if niobject else sources
+    if niobject:
+        (out / 'ordered_stream_bodies.inl').write_text(selected_bodies(sources, {
+            'src/bsshader/bsorderednode.cpp': [
+                'void BSOrderedNode::LoadBinary(', 'void BSOrderedNode::SaveBinary(',
+                'void BSOrderedNode::GetViewerStrings('],
+        }), encoding='latin1')
+        # Use the game implementations without pulling the entire renderer
+        # into this executable. Archive-level links still use every member.
+        shader = sources / 'src/bsshader/bsshaderproperty.cpp'
+        body = shader.read_text(encoding='latin1')
+        rtti = [line for line in body.splitlines() if line.startswith((
+            'const NiRTTI BSShaderProperty::ms_RTTI(', 'const NiRTTI* NiShadeProperty::GetRTTI()',
+            'const NiRTTI* BSShaderProperty::GetRTTI()'))]
+        if len(rtti) != 3:
+            raise ValueError('Shader descriptor or getter changed')
+        lighting = (sources / 'src/bsshader/bsshaderlightingproperty.cpp').read_text(encoding='latin1')
+        pp = (sources / 'src/bsshader/bsshaderpplightingproperty.cpp').read_text(encoding='latin1')
+        for provider, cls in ((lighting, 'BSShaderLightingProperty'), (pp, 'BSShaderPPLightingProperty')):
+            descriptor, = (s for s in provider.splitlines() if s.startswith(f'const NiRTTI {cls}::ms_RTTI('))
+            rtti.append(descriptor)
+        (out / 'shader_viewer_bodies.inl').write_text(
+            '\n'.join(rtti) + '\n' + selected_bodies(sources, {
+                'src/bsshader/bsshadermanager.cpp': ['const char* BSShaderManager_GetPassName(int passNo)'],
+                'src/bsshader/bsshaderproperty.cpp': ['void BSShaderProperty::GetViewerStrings('],
+                'src/bsshader/bsshaderlightingproperty.cpp': [
+                    'const NiRTTI* BSShaderLightingProperty::GetRTTI()',
+                    'void BSShaderLightingProperty::GetViewerStrings('],
+                'src/bsshader/bsshaderpplightingproperty.cpp': [
+                    'const NiRTTI* BSShaderPPLightingProperty::GetRTTI()',
+                    'int BSShaderPPLightingProperty::GetClampNI()',
+                    'void BSShaderPPLightingProperty::GetViewerStrings('],
+            }) + '\n' + pp[pp.index('float DAT_011f9454,'):pp.index('// @fnv 0x00b671c0')], encoding='latin1')
+    subprocess.run([
+        cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',
+        *(['/DFNV_TEST_COMPILED_NIOBJECT',
+           '/I' + str(headers / 'src/gamebryo2.2/corelibs/nimain'),
+           *(str(niobject / (name + '.lib')) for name in ('NiRangeLODData', *PROVIDERS))] if niobject else []),
+        '/I' + str(headers / 'include'), '/I' + str(headers / 'src/bsmenu'), '/I' + str(out),
+        str(support / 'menu_smoke.cpp'),
+        *(str(support / (name + '.cpp')) for name in SCENE_UNITS
+          if name.startswith('fnv_native_') and not (niobject and name == 'fnv_native_allocator')),
+        str(support / 'fnv_native_global_new.cpp'), str(maps),
+        str(build / 'BSMain.lib'), str(build / 'BSCore.lib'), str(build / 'BSShader.lib'),
+        '/Fe:' + str(image), '/link', '/INCREMENTAL:NO', '/MACHINE:X86', 'advapi32.lib',
+    ], cwd=out, env=env, check=True)
+    if not is_native_image(image, 'x86'):
+        raise RuntimeError('Not a Win32 test executable')
+    subprocess.run([image], cwd=out, env=env, check=True, timeout=20)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--niobject', action='store_true',
+                        help='Test the library from build_niobject.py in place of the inline object code')
+    args = parser.parse_args()
+    provider = None
+    if args.niobject:
+        provider = OBJECT_BUILD
+        if not all((provider / (name + '.lib')).is_file() for name in ('NiRangeLODData', *PROVIDERS)):
+            parser.error('Run tools/build_niobject.py first')
+    with TemporaryDirectory(prefix='fnv-menu-') as temp:
+        run(MODULE_BUILD, Path(temp), niobject=provider)

@@ -365,10 +365,6 @@ void NiPick::Results::FindClosest()
     }
 }
 
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA) : r(fR), g(fG), b(fB), a(fA)
-{
-}
-
 // Pick-record storage: 0x44 bytes, with SetObject at 0x00e98aa0 (nitarray.cpp), unlike the 0x10-byte ImageSpaceTexture.
 class PooledPickRecord
 {

@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiBoundingVolume.h"
@@ -177,11 +178,6 @@ NiSphereBV* __fastcall InitSphereFromParams(NiSphereBV* self, void*, float afVal
 
 extern NiPoint3 _NiPoint3_ZERO;
 extern int DAT_010f1854;
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 // @fnv 0x00eac170
 // src: COMMUNITY 0x00eac170
 // pdb: NiSphereBV::CreateFromStream | NiSphereBV.obj | retail, upstream name already matches, high
@@ -208,11 +204,6 @@ NiSphereBV* NiSphereBV_CreateFromStream(NiStream& kStream)
 
 namespace fnv_00eac1d0 {
 extern int DAT_010f16f4;
-struct P03MM
-{
-    void __thiscall Deallocate(void*);
-};
-extern P03MM g_memoryManager;
 // Restores the bounding-volume vtable and optionally frees the object.
 // @fnv 0x00eac1d0
 void* __fastcall InitAndMaybeFree(NiBoundingVolume* self, void*, bool abFree)
@@ -225,11 +216,6 @@ void* __fastcall InitAndMaybeFree(NiBoundingVolume* self, void*, bool abFree)
 }  // namespace fnv_00eac1d0
 
 namespace fnv_00eac200 {
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern int DAT_010f1854;
 extern int _NiPoint3_ZERO;
 extern int DAT_011f4270;
@@ -254,18 +240,13 @@ NiBoundingVolume* CreateNiBoundingVolume()
 }  // namespace fnv_00eac200
 
 namespace fnv_00eacac0 {
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern int DAT_010f1854;
 }  // namespace fnv_00eacac0
 
 // @fnv 0x00eacac0
 NiSphereBV* __fastcall CloneSphere(NiSphereBV* self, void*)
 {
-    NiSphereBV* pkClone = (NiSphereBV*)fnv_00eacac0::g_memoryManager.Allocate(20);
+    NiSphereBV* pkClone = (NiSphereBV*)g_memoryManager.Allocate(20);
     if (pkClone)
     {
         *(int*)pkClone = (int)&fnv_00eacac0::DAT_010f1854;

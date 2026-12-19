@@ -1,3 +1,4 @@
+#include "../../include/BSShaderFactories.h"
 #include "../../include/NiPointer.h"
 // bsshader/particleshader.cpp: ParticleShader, ShaderState (12 functions)
 
@@ -41,7 +42,7 @@ unsigned int ParticleShader::GetShaderParticleCount()
 // @fnv 0x00ba58b0
 // pdb: ParticleShader::CreateShader | ParticleShader.obj | retail, upstream name already matches, high
 // pdb locals: spShaderDecl, eInput, pshader
-BSShader* ParticleShader::CreateShader()
+NiShader* BSShaderFactories::CreateParticle()
 {
     NiD3DVertexDeclaration* d = NiD3DVertexDeclaration::Create(DAT_011f9508, 5, 1);
     d->vfn_8c(0, 0, 0, 2, 0);
@@ -888,7 +889,6 @@ struct Q64_Top : Q64_Obj
     Q64_Sub* sub;
     int unkbc;
     int unkc0;
-    void __thiscall NiAVObject_AttachProperty(Q64_Ren* pkProperty);
     Q64_Top(Q64_Geo* geo);
 };
 
@@ -973,7 +973,7 @@ NiObject* __cdecl ParticleShader_GetParticleGeometry()
     sub->bound.m_kCenter = kBound.m_kCenter;
 
     Q64_Ren* ren = new Q64_Ren;
-    top->NiAVObject_AttachProperty(ren);
+    reinterpret_cast<NiAVObject*>(top)->AttachProperty(reinterpret_cast<NiObject*>(ren));
 
     if (DAT_012003f4 != (ComTarget*)top)
     {

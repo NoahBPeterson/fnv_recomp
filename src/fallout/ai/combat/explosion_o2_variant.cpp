@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiTArray.h"
 
 // src/fallout/ai/combat/explosion_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout/ai/combat/explosion.cpp functions whose prologue its flags cannot
@@ -57,11 +58,6 @@ struct FUN_009afc50_shell
     NavMesh* hkpFixedBufferCdPointCollector_getHits();
 };
 
-struct P03MM
-{
-    void __thiscall DeallocateAlias(void*);
-};
-extern P03MM g_memoryManager;
 void __cdecl FUN_00cbc740();
 
 struct FUN_00cbd4e0_shell
@@ -75,7 +71,7 @@ void* FUN_00cbd4e0_shell::FUN_00cbd4e0(unsigned char flag)
 {
     FUN_00cbc740();
     if (flag & 1)
-        g_memoryManager.DeallocateAlias(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 

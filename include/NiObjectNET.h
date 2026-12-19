@@ -1,5 +1,9 @@
 #pragma once
 
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
+
 #include "NiObject.h"
 #include "NiFixedString.h"
 
@@ -26,6 +30,7 @@ class NiObjectNET : public NiObject
     virtual void LoadBinary(NiStream& stream);
     virtual void LinkObject(NiStream& stream);
     virtual void ProcessClone(CloningProcess& kCloning);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     bool AddExtraData(NiExtraData* extra);
     void DeleteExtraData(unsigned short usExtraDataIndex);
@@ -58,3 +63,6 @@ class NiObjectNET : public NiObject
     unsigned short m_usExtraDataSize;
     unsigned short m_usMaxSize;
 };
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif

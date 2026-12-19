@@ -263,11 +263,6 @@ struct StreamHeap
 };
 extern StreamHeap DAT_011f6238;
 
-inline void* operator new[](unsigned int size)
-{
-    return DAT_011f6238.Alloc(size);
-}
-
 struct StreamEntry
 {
     unsigned int m_00;

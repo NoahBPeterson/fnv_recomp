@@ -6,12 +6,10 @@
 #include "../../include/NiPoint3.h"
 #include "../../include/NiMatrix3.h"
 
-extern char const* const g_011f4408_arg1;
-
 // @fnv 0x00439280
 const NiRTTI* NiProperty::GetRTTI() const
 {
-    return (const NiRTTI*)&g_011f4408_arg1;
+    return &ms_RTTI;
 }
 
 void __fastcall DestroyNiProperty(NiProperty* property);

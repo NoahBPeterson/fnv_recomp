@@ -2,6 +2,8 @@
 
 #include "../../include/BSSystemUtilitiesStrings.h"
 #include "../../include/MemoryManager.h"
+#include <climits>
+#include <cstring>
 
 extern MemoryManager g_memoryManager;
 
@@ -39,32 +41,30 @@ void* BSSystemUtilitiesStrings::DestroyIfFlagged(unsigned int flags)
     return this;
 }
 
-unsigned int _strlen(const char*);
-void* _fnv_zlib_memset(void*, int, unsigned int);
-int _strcpy_s(char*, unsigned int, const char*);
-
-// Frees the string stored at the given index, then allocates and copies a new copy of str into that slot if str is non-null.
+// Copy before releasing the slot: the input may point into its old string.
 // @fnv 0x00af36e0
 // pdb: BSSystemUtilitiesStrings::SetString | BSSystemUtilitiesStrings.obj | debug, object-file run extension, low
 // pdb params: aeType, apcString
 // pdb locals: isize
 void BSSystemUtilitiesStrings::SetStringAt(unsigned int index, const char* pcStr)
 {
-    unsigned int len;
-    if (pcStrings[index])
-    {
-        void* pOldString = pcStrings[index];
-        g_memoryManager.Deallocate(pOldString);
-        pcStrings[index] = 0;
-    }
+    if (index >= sizeof(pcStrings) / sizeof(*pcStrings))
+        return;
+    char*& slot = pcStrings[index];
+    if (slot == pcStr)
+        return;
+    char* replacement = nullptr;
     if (pcStr)
     {
-        len = _strlen(pcStr) + 1;
-        void* pAllocated = g_memoryManager.Allocate(len);
-        pcStrings[index] = (char*)pAllocated;
-        void* pZeroed = pcStrings[index];
-        _fnv_zlib_memset(pZeroed, 0, len);
-        void* pNewString = pcStrings[index];
-        _strcpy_s((char*)pNewString, len, pcStr);
+        const size_t length = std::strlen(pcStr);
+        if (length >= UINT_MAX)
+            return;
+        replacement = static_cast<char*>(g_memoryManager.Allocate(static_cast<unsigned>(length + 1)));
+        if (!replacement)
+            return;
+        std::memcpy(replacement, pcStr, length + 1);
     }
+    if (slot)
+        g_memoryManager.Deallocate(slot);
+    slot = replacement;
 }

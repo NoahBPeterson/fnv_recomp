@@ -27,30 +27,6 @@ bool NiMatrix3::operator==(const NiMatrix3& matrix) const
         && m_pEntry[2][2] == matrix.m_pEntry[2][2];
 }
 
-// Product this * kRhs, filled column by column as the exe stores it; NIM3_ROWCOL(r, c) is row r of this dotted
-// with column c of kRhs, summed left to right.
-#define NIM3_ROWCOL(r, c) \
-    m_pEntry[r][0] * kRhs.m_pEntry[0][c] + m_pEntry[r][1] * kRhs.m_pEntry[1][c] + m_pEntry[r][2] * kRhs.m_pEntry[2][c]
-// @fnv 0x0043F8D0
-// pdb: NiMatrix3::operator* | ModelLoader.obj | debug, call graph, medium
-// pdb params: mat
-// pdb locals: vfResult12, vfResult01, kTemp, vfResult11, vfResult10And30, vfResult01And21, vfResult12And32, vfResult20, vfResult00And20, kThisTranspose, vfResult11And31, vfResult10, vfResult21, prd, vfResult00, vfResult02, vfResult22, vfResult02And22
-NiMatrix3 NiMatrix3::operator*(const NiMatrix3& kRhs) const
-{
-    NiMatrix3 kOut;
-    kOut.m_pEntry[0][0] = NIM3_ROWCOL(0, 0);
-    kOut.m_pEntry[1][0] = NIM3_ROWCOL(1, 0);
-    kOut.m_pEntry[2][0] = NIM3_ROWCOL(2, 0);
-    kOut.m_pEntry[0][1] = NIM3_ROWCOL(0, 1);
-    kOut.m_pEntry[1][1] = NIM3_ROWCOL(1, 1);
-    kOut.m_pEntry[2][1] = NIM3_ROWCOL(2, 1);
-    kOut.m_pEntry[0][2] = NIM3_ROWCOL(0, 2);
-    kOut.m_pEntry[1][2] = NIM3_ROWCOL(1, 2);
-    kOut.m_pEntry[2][2] = NIM3_ROWCOL(2, 2);
-    return kOut;
-}
-#undef NIM3_ROWCOL
-
 #pragma optimize("gty", on)
 // @fnv 0x00A69970
 // pdb: NiPlane::NiPlane | NiPlane.obj | debug, object-file gap fill, low
@@ -81,18 +57,6 @@ NiMatrix3 NiMatrix3::Transpose() const {
  NiPoint3 rows[3];
  GetRow(0,rows[0]); GetRow(1,rows[1]); GetRow(2,rows[2]);
  return NiMatrix3(rows[0],rows[1],rows[2]);
-}
-
-// @fnv 0x0043F850
-// pdb: NiMatrix3::MakeYRotation | ModelLoader.obj | retail, upstream name already matches, high
-// pdb params: fAngle
-// pdb locals: cs, sn
-void NiMatrix3::MakeYRotation(float fAngle) {
- float s,c;
- NiSinCos_004169a0(fAngle,s,c);
- m_pEntry[0][0]=c; m_pEntry[0][1]=0.0f; m_pEntry[0][2]=-s;
- m_pEntry[1][0]=0.0f; m_pEntry[1][1]=1.0f; m_pEntry[1][2]=0.0f;
- m_pEntry[2][0]=s; m_pEntry[2][1]=0.0f; m_pEntry[2][2]=c;
 }
 
 // @fnv 0x0062C250

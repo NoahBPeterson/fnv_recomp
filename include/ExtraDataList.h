@@ -48,6 +48,8 @@ class TESGlobal;
 class TESImageSpace;
 class TESTopicInfo;
 class TESWaterForm;
+class WaterZone;
+template <class Key, class Value> class NiTMap;
 class TESWorldSpace;
 // Match the canonical class keys: VC9 encodes class/struct in pointer symbols.
 struct CanopyShadowMaskData;
@@ -119,6 +121,10 @@ public:
     TextureReceiver* GetStartingAngle(void* data);
     void Set3DObject(NiAVObject* object);
     BSExtraData* GetExtraData(unsigned char type);
+    TESObjectREFR* SetInWaterZone(WaterZone* zone, bool add);
+    bool GetInWaterZone(WaterZone* zone);
+    WaterZone* GetFirstWaterZone();
+    NiTMap<WaterZone*, int>* GetWaterZoneMap();
 
     unsigned int BaseExtraList_ItemsInList();
     void RemoveExtra24();

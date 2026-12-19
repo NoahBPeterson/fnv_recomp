@@ -55,50 +55,13 @@ NiObject* NiShadeProperty::CreateClone_00a81480(CloningProcess& kCloning)
     return (NiObject*)pkObject;
 }
 
-// The shared NiProperty declaration does not yet expose these base routines.
+// Streaming slots 19-22 live with the native scene's NiProperty implementation
+// in fnv_native_objectnet_stream.inl. The PC reuses the same load routine
+// for NiShadeProperty and NiDitherProperty.
 struct PropertyRoutines
 {
-    void SaveBinary(NiStream& stream);
     bool IsEqual(NiObject* pObject);
-    void GetViewerStrings(void* strings);
 };
-
-// @fnv 0x00a815c0
-// pdb: NiShadeProperty::SaveBinary | NiShadeProperty.obj | debug, upstream name already matches, high
-// pdb params: kStream
-void NiShadeProperty::SaveBinary(NiStream& kStream)
-{
-    reinterpret_cast<PropertyRoutines*>(this)->SaveBinary(kStream);
-    NiBinaryStream* __restrict pkOstr = *(NiBinaryStream**)((char*)&kStream + 0x250);
-    unsigned int size = 2;
-    *(unsigned int*)((char*)pkOstr + 4) +=
-        (*(NiBinaryStream::WriteFunction*)((char*)pkOstr + 0xc))(pkOstr, &m_uFlags, 2, &size, 1);
-}
-
-inline unsigned int NiBinaryStream::Read(void* pvBuffer, unsigned int uiSize)
-{
-    unsigned int uiBytes = uiSize;
-    unsigned int uiRet = (*(ReadFunction*)((char*)this + 8))(this, pvBuffer, uiSize, &uiBytes, 1);
-    *(unsigned int*)((char*)this + 4) += uiRet;
-    return uiRet;
-}
-
-// @fnv 0x00a95190
-// src: XBOX_PDB 0x00a95190
-// pdb: NiDitherProperty::LoadBinary | NiDitherProperty.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiShadeProperty::NiDitherProperty_LoadBinary(NiStream& kStream)
-{
-    NiProperty::LoadBinary(kStream);
-    if (*(unsigned int*)((char*)&kStream + 0xd8) < 0x0A000102)
-    {
-        m_uFlags = *(unsigned short*)((char*)&kStream + 0x288) & 1;
-    }
-    else
-    {
-        (*(NiBinaryStream**)((char*)&kStream + 0x24c))->Read(&m_uFlags, 2);
-    }
-}
 
 // @fnv 0x00a9a5b0
 // src: XBOX_PDB 0x00a9a5b0
@@ -183,36 +146,3 @@ void NiShadeProperty__SDMShutdown()
     }
 }
 }  // namespace fnv_00a81590
-
-extern void* DAT_011f5ae0;
-void* __cdecl NiViewerStrings_NiGetViewerString_Title(void* p);
-void* __cdecl NiGetViewerString(const char* pcPrefix, bool bValue);
-struct NiArr
-{
-    unsigned int m_00;
-    unsigned int m_04;
-    unsigned short m_08;
-    unsigned short m_0a;
-    unsigned short m_0c;
-    unsigned short m_0e;
-    void FUN_0096ad30(unsigned int n);
-    void FUN_0096ae90(unsigned int idx, void** out);
-    void Add(void* x)
-    {
-        unsigned int i = m_0a;
-        if (i >= m_08)
-            FUN_0096ad30(i + m_0e);
-        FUN_0096ae90(i, &x);
-    }
-};
-// @fnv 0x00a81600
-// pdb: NiShadeProperty::GetViewerStrings | NiShadeProperty.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiShadeProperty::GetViewerStrings(NiViewerStringsArray* pkStrings)
-{
-    NiArr* a = reinterpret_cast<NiArr*>(pkStrings);
-    reinterpret_cast<PropertyRoutines*>(this)->GetViewerStrings(a);
-    a->Add(NiViewerStrings_NiGetViewerString_Title(DAT_011f5ae0));
-    bool b = (m_uFlags & 1) != 0;
-    a->Add(NiGetViewerString("m_bSmooth", b));
-}

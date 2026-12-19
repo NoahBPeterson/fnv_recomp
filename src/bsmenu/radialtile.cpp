@@ -2,6 +2,7 @@
 // src/bsmenu/radialtile.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsmenu/radialtile.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../include/MemoryManagerGlobals.h"
 #include "../../include/TileImage.h"
 
 struct FUN_00a21660 : TileImage
@@ -16,11 +17,6 @@ FUN_00a21660::FUN_00a21660()
     int a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11;
 }
 
-struct P03MM
-{
-    void Deallocate(void*);
-};
-extern P03MM g_memoryManager;
 
 struct FUN_00a219e0_shell
 {

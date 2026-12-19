@@ -9,6 +9,7 @@
 #include "../../include/AutoMemContext.h"
 #include "../../include/Clouds.h"
 #include "../../include/HighProcess.h"
+#include "../../include/HavokStreambufFactory.h"
 #include "../../include/INISettingCollection.h"
 #include "../../include/INIPrefSettingCollection.h"
 #include "../../include/Mat3.h"
@@ -25,9 +26,9 @@
 #include "../../include/hkRotation.h"
 #include "../../include/hkStringPtr.h"
 #include "../../include/hkpShapePhantom.h"
+#include <cstring>
 
 extern "C" void* __cdecl _NiMalloc(unsigned int);
-extern "C" void* __cdecl memset(void*, int, unsigned int);
 extern int DAT_0104e510;
 
 struct FUN_006318b0_Class
@@ -388,25 +389,6 @@ void __cdecl hkSingleton_hkError_replaceInstance(int value)
         ((FUN_00c903b0_Class*)DAT_01268360)->ReleaseReference();
     DAT_01268360 = value;
 }
-
-namespace fnv_006263f0 {
-extern int DAT_01268364;
-struct FUN_00c903b0_Class
-{
-    void __thiscall ReleaseReference();
-};
-void __cdecl hkSingleton_hkFileSystem_replaceInstance(int value);
-// If DAT_01268364 is set, calls ReleaseReference on it, then stores value into DAT_01268364.
-// @fnv 0x006263f0
-// src: COMMUNITY 0x006263f0
-// pdb: hkArray<HavokError::hkFileLine,hkContainerHeapAllocator>::hkArray<HavokError::hkFileLine,hkContainerHeapAllocator> | HavokStream.obj | debug, object-file run extension, low
-void __cdecl hkSingleton_hkFileSystem_replaceInstance(int value)
-{
-    if (DAT_01268364)
-        reinterpret_cast<FUN_00c903b0_Class*>(DAT_01268364)->ReleaseReference();
-    DAT_01268364 = value;
-}
-}  // namespace fnv_006263f0
 
 struct FUN_00626560_Class
 {
@@ -2222,22 +2204,6 @@ void __thiscall ShadowLightData::CallWithConstant()
 }
 }  // namespace fnv_00632df0
 
-struct FUN_00633ba0_Class
-{
-    void __thiscall NiAlphaProperty_SetBit(bool set, unsigned short mask);
-};
-// @fnv 0x00633ba0
-// src: XBOX_PDB 0x00633ba0
-// pdb: NiPointer<NiTriShape>::NiPointer<NiTriShape> | Atmosphere.obj | debug, object-file run extension, low
-// pdb params: pObject
-void __thiscall FUN_00633ba0_Class::NiAlphaProperty_SetBit(bool set, unsigned short mask)
-{
-    if (set)
-        *(unsigned short*)((char*)this + 0x18) |= mask;
-    else
-        *(unsigned short*)((char*)this + 0x18) &= ~mask;
-}
-
 namespace fnv_00633d90 {
 struct FUN_00633d90_Class
 {
@@ -2482,8 +2448,20 @@ FUN_00622870_Class* __thiscall FUN_00622870_Class::NiTArray_NiPointer_bhkRigidBo
     return this;
 }
 
-char* __cdecl FUN_00ec7750(char* haystack, const char* needle);
-void __cdecl BSstrncpy(char* apString1, const char* apString2, unsigned int aiLen);
+static inline void CopyHavokSourcePrefix(char* dest, size_t capacity, const char* path)
+{
+    const char* found = std::strstr(path, "TES4");
+    if (!found)
+        found = std::strstr(path, "tes4");
+    if (!found)
+        return;
+    const size_t length = found - path;
+    if (length >= capacity)
+        return;
+    std::memcpy(dest, path, length);
+    dest[length] = '\0';
+}
+
 struct FUN_00624d70_Class
 {
     void __thiscall InitHavokSystem(char* path);
@@ -2495,15 +2473,7 @@ struct FUN_00624d70_Class
 // pdb locals: pe, tempMemContext, pcurrentDir
 void __thiscall FUN_00624d70_Class::InitHavokSystem(char* path)
 {
-    char* found = FUN_00ec7750(path, "TES4");
-    if (!found)
-        found = FUN_00ec7750(path, "tes4");
-    if (found)
-    {
-        unsigned int prefixLength = found - path;
-        BSstrncpy((char*)this + 0x20, path, prefixLength);
-        ((char*)this + 0x20)[prefixLength] = 0;
-    }
+    CopyHavokSourcePrefix(reinterpret_cast<char*>(this) + 0x20, 260, path);
 }
 
 struct PropHelper
@@ -2715,25 +2685,6 @@ void* FUN_00621930_Class::hkpCollisionInput_hkpCollisionInput(void)
     ((BSSimpleList<int*>*)((char*)this + 0x10))->GetItem();
     ((BSSimpleList<int*>*)((char*)this + 0x14))->GetItem();
     ((FUN_0056df00_class*)((char*)this + 0x20))->hkMatrix3_hkMatrix3();
-    return this;
-}
-
-extern int DAT_0104dea4;
-struct FUN_00624e00_Class
-{
-    int* m_vtbl;
-    FUN_00624e00_Class* __thiscall FUN_00624e00();
-};
-struct FUN_00624de0_Class : FUN_00624e00_Class
-{
-    FUN_00624de0_Class* __thiscall SetVirtualTableAndProcessState_00624de0();
-};
-// @fnv 0x00624de0
-// src: GUESS 0x00624de0 (confidence: low)
-FUN_00624de0_Class* __thiscall FUN_00624de0_Class::SetVirtualTableAndProcessState_00624de0()
-{
-    FUN_00624e00();
-    m_vtbl = (int*)&DAT_0104dea4;
     return this;
 }
 
@@ -5263,11 +5214,9 @@ void NodeList620::BGSZoneTargetListener_RemoveZoneEntry(Node620* apZone)
     delete apZone;
 }
 
-extern int DAT_0104de50;
-extern int DAT_011cc2e8;
+extern Setting g_011cc2e8;
 extern void* __cdecl Object_AllocateStorage_0056d280(unsigned int);
 extern void __cdecl hkSingleton_hkError_replaceInstance(int);
-extern void __cdecl hkSingleton_hkFileSystem_replaceInstance(int);
 extern void __cdecl InitHavokPhysics();
 extern void __cdecl hkMonitorStream_init();
 extern void __cdecl bhkWorldCinfo_SetSimulationType(int);
@@ -5357,30 +5306,27 @@ struct FUN_00624f90 : Allocator622
     unsigned int unk120;
     FUN_00624f90();
 };
-struct FUN_00624de0 : Allocator622
+static inline void ApplyHavokSimulationSetting()
 {
-    int unk000, unk004;
-    FUN_00624de0();
-};
-struct GlobalObject_0045cfe0
-{
-    int* __thiscall Int();
-};
+    bhkWorldCinfo_SetSimulationType(*g_011cc2e8.Int());
+}
 // @fnv 0x00624bf0
 // src: COMMUNITY 0x00624bf0
 void __cdecl HavokSystem_Init()
 {
-    AutoMemContext context(static_cast<MEM_CONTEXT>(16), true, (const char*)&DAT_0104de50, 0xac);
+    AutoMemContext context(static_cast<MEM_CONTEXT>(16), true,
+                           "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Havok\\HavokStream.cpp", 0xac);
     char path[260];
     InitHavokPhysics();
     hkMonitorStream_init();
     {
         FUN_00624f90* created = new FUN_00624f90;
         hkSingleton_hkError_replaceInstance((int)created);
-        hkSingleton_hkFileSystem_replaceInstance((int)(new FUN_00624de0));
-        GetCurrentDirectoryA(0x104, path);
-        ((FUN_00624d70_Class*)created)->InitHavokSystem(path);
-        bhkWorldCinfo_SetSimulationType(*((GlobalObject_0045cfe0*)&DAT_011cc2e8)->Int());
+        FnvHavok::ReplaceFileSystem(FnvHavok::CreateGameFileSystem());
+        const auto length = GetCurrentDirectoryA(sizeof(path), path);
+        if (length && length < sizeof(path))
+            ((FUN_00624d70_Class*)created)->InitHavokSystem(path);
+        ApplyHavokSimulationSetting();
     }
 }
 
@@ -7713,7 +7659,7 @@ struct Member34
     ~Member34();
 };
 
-extern GlobalObject_0045cfe0 g_011c63cc;
+extern Setting g_011c63cc;
 
 struct FUN_0062e780 : CB75D0Base, SecBase14
 {

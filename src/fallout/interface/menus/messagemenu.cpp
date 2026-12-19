@@ -1125,12 +1125,6 @@ int __cdecl Tile_TextToTrait(const char* apTrait);
 int __cdecl BSMAX_00647b70(int a, int b);
 float __cdecl BSMIN(float a, float b);
 float __cdecl BSMAX_00404010(float a, float b);
-float __cdecl FUN_00715d40();
-float __cdecl InterfaceManager_GetScreenHeight();
-float __cdecl InterfaceManager_GetRealScreenWidth();
-float __cdecl InterfaceManager_GetRealScreenHeight();
-float __cdecl InterfaceManager_GetScreenSafeX();
-float __cdecl InterfaceManager_GetScreenSafeY();
 void __cdecl Interface_PopFromEnterStack(int aiMenuID, int aiFlag);
 void __cdecl Interface_AddToEnterStack(int aiMenuID, int aiFlag);
 
@@ -1239,7 +1233,7 @@ void MsgMenu::MessageMenu_LoadNextMessage()
         fButtonsWidth = fHorBuf * 2 + fButtonsWidth;
     float fMaxWidthCur = DAT_01016970;
     if (pMessagePtr->uiWidth > 0)
-        fMaxWidthCur = FUN_00715d40() * (pMessagePtr->uiWidth / InterfaceManager_GetRealScreenWidth());
+        fMaxWidthCur = InterfaceManager::GetScreenWidth() * (static_cast<double>(pMessagePtr->uiWidth) / InterfaceManager::GetRealScreenWidth());
     else
         fMaxWidthCur = DAT_011da4f0->FUN_00726070()->FUN_00a011b0(Tile_TextToTrait(s_szMaxMenuWidth));
     fMaxWidthCur = fMaxWidthCur - fHorBuf * 2;
@@ -1268,8 +1262,8 @@ void MsgMenu::MessageMenu_LoadNextMessage()
     }
     else
     {
-        fWidths = FUN_00715d40() * (pMessagePtr->uiWidth / InterfaceManager_GetRealScreenWidth());
-        fWidths = BSMIN(fWidths, FUN_00715d40() - InterfaceManager_GetScreenSafeX() * 2);
+        fWidths = InterfaceManager::GetScreenWidth() * (static_cast<double>(pMessagePtr->uiWidth) / InterfaceManager::GetRealScreenWidth());
+        fWidths = BSMIN(fWidths, InterfaceManager::GetScreenWidth() - InterfaceManager::GetScreenSafeX() * 2);
     }
     DAT_011da4f0->m_pTiles[0]->Tile_Set(0xfb1, fWidths, true);
     DAT_0119f348 = pMessagePtr->iType == 0x17;
@@ -1280,23 +1274,23 @@ void MsgMenu::MessageMenu_LoadNextMessage()
         DAT_011da4f0->m_pTiles[0]->Tile_Set(0xfa9, 0.0f, true);
         if (InterfaceManager_GetSingleton()->InterfaceManager_IsMenuInStack(GetID()))
             Interface_PopFromEnterStack(GetID(), 1);
-        float fScreenWidth = FUN_00715d40();
+        float fScreenWidth = InterfaceManager::GetScreenWidth();
         float fMenuWidth = DAT_011da4f0->m_pTiles[0]->FUN_00a011b0(0xfb1);
-        float fScreenHeight = InterfaceManager_GetScreenHeight();
+        float fScreenHeight = InterfaceManager::GetScreenHeight();
         float fMenuHeightNew = DAT_011da4f0->m_pTiles[0]->FUN_00a011b0(0xfb0);
         float fXNew = (fScreenWidth - fMenuWidth) / 2.0;
         float fY = (fScreenHeight - fMenuHeightNew) / 2.0;
         if (pMessagePtr->iX > -1)
         {
-            float fLeft = pMessagePtr->iX / InterfaceManager_GetRealScreenWidth() * fScreenWidth;
-            fXNew = BSMAX_00404010(fLeft, InterfaceManager_GetScreenSafeX());
-            fXNew = BSMIN(fXNew, fScreenWidth - fMenuWidth - InterfaceManager_GetScreenSafeX());
+            float fLeft = static_cast<double>(pMessagePtr->iX) / InterfaceManager::GetRealScreenWidth() * fScreenWidth;
+            fXNew = BSMAX_00404010(fLeft, InterfaceManager::GetScreenSafeX());
+            fXNew = BSMIN(fXNew, fScreenWidth - fMenuWidth - InterfaceManager::GetScreenSafeX());
         }
         if (pMessagePtr->iY > -1)
         {
-            float fTop = pMessagePtr->iY / InterfaceManager_GetRealScreenHeight() * fScreenHeight;
-            fY = BSMAX_00404010(fTop, InterfaceManager_GetScreenSafeY());
-            fY = BSMIN(fY, fScreenHeight - fMenuHeightNew - InterfaceManager_GetScreenSafeY());
+            float fTop = static_cast<double>(pMessagePtr->iY) / InterfaceManager::GetRealScreenHeight() * fScreenHeight;
+            fY = BSMAX_00404010(fTop, InterfaceManager::GetScreenSafeY());
+            fY = BSMIN(fY, fScreenHeight - fMenuHeightNew - InterfaceManager::GetScreenSafeY());
         }
         DAT_011da4f0->m_pTiles[0]->Tile_Set(0xfa1, fXNew, true);
         DAT_011da4f0->m_pTiles[0]->Tile_Set(0xfa2, fY, true);

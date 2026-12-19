@@ -94,7 +94,6 @@ NiLODNode* __thiscall NiLODNode::FUN_00a99670(unsigned int flags)
 }
 
 // Updates world data, then the referenced LOD data.
-// NiLODData's vf36 declaration lacks its NiLODNode parameter; retain the call signature here.
 // @fnv 0x00a99110
 // src: XBOX_PDB 0x00a99110
 void __thiscall NiLODNode::UpdateWorldData_00a99110(NiUpdateData& UpdateData)
@@ -102,7 +101,7 @@ void __thiscall NiLODNode::UpdateWorldData_00a99110(NiUpdateData& UpdateData)
     ((NiAVObject*)this)->NiAVObject::UpdateWorldData(UpdateData);
     NiLODData* p = m_spLODData.m_pObject;
     if (p)
-        reinterpret_cast<void(__thiscall*)(NiLODData*, NiLODNode*)>((*reinterpret_cast<void***>(p))[36])(p, this);
+        p->UpdateWorldData(this);
 }
 
 // NiSwitchNode's stream and copy overrides are not declared in the shared header yet.
@@ -193,9 +192,7 @@ void NiLODNode::CopyMembers_00a99390(NiSwitchNode* pkDest, CloningProcess& kClon
     NiLODData* pObj = m_spLODData.m_pObject;
     if (pObj)
     {
-        // The shared vf37 declaration lacks its return type.
-        NiLODData* p = reinterpret_cast<NiLODData*(__thiscall*)(NiLODData*)>(
-            (*reinterpret_cast<void***>(pObj))[37])(pObj);
+        NiLODData* p = pObj->Duplicate();
         static_cast<NiLODNode*>(pkDest)->AssignRefCounted((Obj*)p);
     }
     else
@@ -212,7 +209,7 @@ void NiLODNode::CopyMembers_00a99390(NiSwitchNode* pkDest, CloningProcess& kClon
 
 extern int DAT_011abdf4;
 
-// If enabled and a target is set, recomputes m_iIndex via v35/v38 and walks it down to a valid array slot, then calls UpdateSwitchChild.
+// Choose a camera or global LOD, then walk down to a valid child.
 // @fnv 0x00a99140
 void NiLODNode::UpdateTargetIndex(Arg99* arg)
 {
@@ -220,13 +217,10 @@ void NiLODNode::UpdateTargetIndex(Arg99* arg)
     if (m_bLODActive && m_pkTarget)
     {
         const NiCamera* camera = reinterpret_cast<const NiCullingProcess*>(arg)->m_pkCamera;
-        // The shared vf35/vf38 declarations lack these parameters and return types.
-        m_iIndex = reinterpret_cast<int(__thiscall*)(NiLODData*, const NiCamera*, NiLODNode*)>(
-            (*reinterpret_cast<void***>(m_pkTarget))[35])(m_pkTarget, camera, this);
+        m_iIndex = m_pkTarget->GetLODLevel(camera, this);
         int iGlobalIndex = DAT_011abdf4;
         if (iGlobalIndex >= 0)
-            m_iIndex = reinterpret_cast<int(__thiscall*)(NiLODData*, int)>(
-                (*reinterpret_cast<void***>(m_pkTarget))[38])(m_pkTarget, iGlobalIndex);
+            m_iIndex = m_pkTarget->GetLODIndex(iGlobalIndex);
         if (m_iIndex >= 0)
         {
             int n = m_kChildren.m_usSize;
@@ -363,8 +357,6 @@ bool NiLODNode::IsEqual_00a99400(Holder* other)
     return true;
 }
 
-extern "C" void* __cdecl Object_DispatchCommandFour(unsigned);
-
 // The shared stream is opaque; keep this unit's inline transfer through its read callback.
 inline unsigned int NiBinaryStream::BinaryRead(void* buffer, unsigned int bytes,
     unsigned int* componentSizes, unsigned int componentCount)
@@ -403,12 +395,7 @@ void __thiscall NiLODNode::LoadBinary_00a994d0(NiStream* pStream)
         reinterpret_cast<NiSwitchNode*>(this), stream);
     if (LODGetFileVersion(stream) <= 0xa00010b)
     {
-        void* memory = Object_DispatchCommandFour(sizeof(NiRangeLODData));
-        NiRangeLODData* data;
-        if (memory)
-            data = ((NiRangeLODData*)memory)->InitializeRangeLODData();
-        else
-            data = 0;
+        auto* data = new NiRangeLODData;
 
         NiPoint3 kTargetCenter;
         kTargetCenter.LoadBinary(stream);

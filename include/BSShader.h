@@ -24,6 +24,8 @@ public:
     virtual ~BSShader();
 
     virtual bool Initialize();
+    void RecreateRendererData() override;
+    void SetBlendAlpha(NiPropertyState*) override;
     virtual void SetRenderPass(unsigned int aeType);
     virtual void SetShaders(BSShaderManager::RenderPassType aeType = BSShaderManager::BSSM_EMPTY);
     virtual void Func_62(unsigned int aeType);

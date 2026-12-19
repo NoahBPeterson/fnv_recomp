@@ -71,7 +71,6 @@ class WaterShader : public BSShader
     NiPointer<NiTexture> WaterShaderTextures;           // +0x248, 4 bytes
     NiPointer<NiTexture> m_spFourthWaterTexture;        // +0x24C, 4 bytes
     WaterShader();
-    static BSShader* CreateShader();
     void InitializeShaderData();
     void CreateConstantMaps();
     void LoadStagesAndPasses();

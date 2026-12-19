@@ -1849,12 +1849,12 @@ struct RingSettings
     float strength;
 };
 extern float DAT_011f8c14;
-extern float DAT_011f8c30;
+extern float runtimeInitializationFloat4161;
 double __cdecl FUN_00ec9f30(double);
 double __cdecl FUN_00ec6054(double);
 double __cdecl FUN_00ec6cde(double);
 double __cdecl FUN_00ec9ac0(double, double);
-extern float DAT_010a5494;
+extern float runtimeInitializationFloat2066;
 double __cdecl FUN_00eca060(double);
 inline double ringCos(float a)
 {
@@ -1928,7 +1928,7 @@ struct RingModifier
         float fResult = 0.0f;
         float m_kCenter = fAngleDifference;
         float fTimeSinceScaleStart = (float)FUN_00ec6cde(afAngle - m_kCenter);
-        if (DAT_010a5494 < fTimeSinceScaleStart)
+        if (runtimeInitializationFloat2066 < fTimeSinceScaleStart)
         {
             if (m_kCenter > afAngle)
                 afAngle += DAT_011f8c14;
@@ -2041,8 +2041,8 @@ void RingOwner::ProcessEntries_00b14450(RingGeometry* geometry, float amount, fl
         direction3[0] = cosine6 * geometry->axisU.x + fSin * geometry->axisV.x;
         direction3[1] = cosine6 * geometry->axisU.y + fSin * geometry->axisV.y;
         direction3[2] = cosine6 * geometry->axisU.z + fSin * geometry->axisV.z;
-        cosine6 = ringCos(angle5 + DAT_011f8c30);
-        fSin = ringSin(angle5 + DAT_011f8c30);
+        cosine6 = ringCos(angle5 + runtimeInitializationFloat4161);
+        fSin = ringSin(angle5 + runtimeInitializationFloat4161);
         RingPoint tangentTmp;
         tangentTmp[0] = cosine6 * geometry->axisU.x + fSin * geometry->axisV.x;
         tangentTmp[1] = cosine6 * geometry->axisU.y + fSin * geometry->axisV.y;
@@ -2808,7 +2808,6 @@ inline float difference(float a, float b)
     return a - b;
 }
 extern "C" double __cdecl pow(double, double);
-extern float DAT_010a5494;
 extern float DAT_011f8c14;
 struct ParticleFalloff
 {
@@ -2830,7 +2829,7 @@ float ParticleFalloff::ProcessAndReturnValue_00b14980(float a, float b)
     float result2 = 0.0f;
     float loTmp;
     float x = (float)(double)(float)fabs((double)(float)(a - (loTmp = unk00)));
-    if (x > DAT_010a5494)
+    if (x > runtimeInitializationFloat2066)
     {
         if (a < loTmp)
         {

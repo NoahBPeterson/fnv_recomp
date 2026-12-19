@@ -1,26 +1,23 @@
 #pragma once
 
 #include "NiObject.h"
+#include "NiTMap.h"
 #include "MagicTarget.h"
+
+#include "BSShaderProperty.h"
+
+class NiBound;
+class NiCamera;
+
+namespace BSBatchPass
+{
+using RenderPass = BSShaderProperty::ShaderPassEntry;
+}
 
 class BSBatchRenderer__GeometryGroup;
 class BSBatchRenderer__RenderContext;
-class Cam_af60;
-template <class T_Key, class T_Data> class NiTMapItem;
+void __cdecl BSBatchRenderer_EndPass();
 class NiTListItem_BSBatchRenderer__GeometryGroup___;
-
-class NiTMap_unsigned_int_unsigned_int_
-{
-public:
-    NiTMap_unsigned_int_unsigned_int_(int = 0);
-    virtual ~NiTMap_unsigned_int_unsigned_int_();
-    unsigned int m_uiHashSize;
-    NiTMapItem<unsigned int, unsigned int>** m_ppkHashTable;
-    struct ItemCount
-    {
-        unsigned int m_uiCount;
-    } m_kItemCount;
-};
 
 class NiTPointerList_BSBatchRenderer__GeometryGroup___
 {
@@ -56,7 +53,7 @@ public:
     };
 
     void* pRenderPassA;
-    NiTMap_unsigned_int_unsigned_int_ RenderPassMap;
+    NiTMap<unsigned int, unsigned int> RenderPassMap;
     unsigned int uiRenderPassCount;
     unsigned int uiCurrentFirstPass;
     unsigned int uiCurrentLastPass;
@@ -72,12 +69,18 @@ public:
 
     BSBatchRenderer(unsigned int, int);
     virtual ~BSBatchRenderer();
+    // PC vtable +0x8c and +0x90, after NiObject.
+    virtual void AddPassToGroup(BSBatchPass::RenderPass* pass, unsigned int passOverride);
+    virtual void RenderBatches(unsigned int firstPass, unsigned int lastPass, bool alphaPass);
 
     bool FindBucketIndex(unsigned int, int&);
     bool FindPassBucket(unsigned int&, int&, bool&);
     bool FindOrCreateGroupBucket(unsigned int&, int&);
+    void AddSortedGroup(const NiBound& bound, bool zPrepass, const NiCamera* camera, bool closest);
     void ReleaseGeometryGroups();
+    void ClearAlphaLists(unsigned side);
     void FUN_00b99730();
     void ClearAllGroups(int);
-    void UpdateVisibility(int idx, Cam_af60* cam, bool flag, float maxDist);
+    float ComputeAlphaDepth(unsigned side, const NiCamera* camera, bool closest) const;
+    void UpdateVisibility(int idx, const NiCamera* camera, bool closest, float maxDist);
 };

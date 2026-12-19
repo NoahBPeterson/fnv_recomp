@@ -2,8 +2,10 @@
 // Keep each matched body under its own address-qualified name.
 #define DestroyIfFlagged DestroyIfFlagged_fnv_00b8a360
 
+#include "../../include/BSShaderFactories.h"
 #include "../../include/NiD3DGPUProgramCache.h"
 #include "../../include/NiD3DPass.h"
+#include "../../include/BSShaderStage.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiD3DShaderConstantMap.h"
 #include "../../include/NiPropertyState.h"
@@ -11,7 +13,7 @@
 #include "../../include/Transform.h"
 #include "../../include/NiTransform.h"
 #include "../../include/Vec4.h"
-#include "../../include/Bound.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/NiPoint3.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
@@ -279,32 +281,7 @@ FUN_00b88670::~FUN_00b88670()
 }
 
 extern unsigned int DAT_011f91e4;
-struct Dev_Stand
-{
-    void* unk00;
-    void* unk04;
-    void* m_08;
-    void ApplyPairToState(int a1);
-};
-struct Pair_Stand
-{
-    Dev_Stand* m_00;
-    Dev_Stand* m_04;
-};
-struct Mgr_Stand
-{
-    void* unk00;
-    void* unk04;
-    void* unk08;
-    void* unk0C;
-    void* unk10;
-    void* unk14;
-    void* unk18;
-    void* unk1C;
-    void* unk20;
-    Pair_Stand* m_24;
-};
-extern Mgr_Stand* DAT_0126f74c;
+extern NiD3DPass* DAT_0126f74c;
 struct Node_Stand
 {
     virtual void f00();
@@ -407,14 +384,14 @@ struct Holder_Stand
 // pdb locals: ptex, pcurrentpass, ecurrentPass, pprop, pstage
 void __stdcall SkyShader_SetupGeometryTextures(Holder_Stand* apState)
 {
-    Mgr_Stand* mgr = DAT_0126f74c;
+    NiD3DPass* pass = DAT_0126f74c;
     Node_Stand* esi = apState->m_0c;
     if (esi->m_70 != 0)
     {
-        Dev_Stand* d = mgr->m_24->m_00;
-        d->m_08 = esi->m_70;
+        BeamStage* d = pass->m_kStages.m_pBase[0].m_pObject;
+        d->m_pkTexture = esi->m_70;
         d->ApplyPairToState(esi->f51());
-        reinterpret_cast<NiD3DPass*>(d)->ApplyRenderStateChanges(false);
+        d->ApplyRenderStateChanges(false);
     }
     void* val;
     unsigned int v = DAT_011f91e4;
@@ -434,14 +411,14 @@ void __stdcall SkyShader_SetupGeometryTextures(Holder_Stand* apState)
             return;
         }
     }
-    Dev_Stand* d = mgr->m_24->m_04;
+    BeamStage* d = pass->m_kStages.m_pBase[1].m_pObject;
     if (d == 0)
     {
         return;
     }
-    d->m_08 = val;
+    d->m_pkTexture = val;
     d->ApplyPairToState(esi->f51());
-    reinterpret_cast<NiD3DPass*>(d)->ApplyRenderStateChanges(false);
+    d->ApplyRenderStateChanges(false);
 }
 
 class NiD3DVertexShader;
@@ -668,7 +645,7 @@ struct SpawnedObject
 // src: COMMUNITY 0x00b8a390
 // pdb: SkyShader::CreateShader | SkyShader.obj | retail, upstream name already matches, high
 // pdb locals: spShaderDecl, pshader
-SpawnedObject* __cdecl SkyShader_CreateShader()
+NiShader* BSShaderFactories::CreateSky()
 {
     SpawnedMgr* mgr = (SpawnedMgr*)NiDX9ShaderDeclaration_Create(g_011f9508, 3, 1);
     mgr->v35(0, 0, 0, 2, 0);
@@ -682,7 +659,7 @@ SpawnedObject* __cdecl SkyShader_CreateShader()
     obj->Init1();
     obj->v71();
     obj->v48(mgr);
-    return obj;
+    return reinterpret_cast<NiShader*>(obj);
 }
 
 struct ShaderStateTable
@@ -775,93 +752,6 @@ void ShaderStateTable::SelectShaderByType(unsigned int aeType)
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-
-struct StageReturn
-
-{
-
-    unsigned int unk000;
-
-    unsigned int unk004;
-
-    unsigned int unk008;
-
-    unsigned int unk00c;
-
-    unsigned int unk010;
-
-    unsigned int unk014;
-
-    unsigned int unk018;
-
-    unsigned int unk01c;
-
-    unsigned int unk020;
-
-    unsigned int unk024;
-
-    unsigned int unk028;
-
-    unsigned int unk02c;
-
-    unsigned int unk030;
-
-    unsigned int unk034;
-
-    unsigned int unk038;
-
-    unsigned int unk03c;
-
-    unsigned int unk040;
-
-    unsigned int unk044;
-
-    unsigned int unk048;
-
-    unsigned int unk04c;
-
-    unsigned int unk050;
-
-    unsigned int unk054;
-
-    unsigned int unk058;
-
-    unsigned int unk05c;
-
-    int m_60;
-
-    void ReturnToPool();
-    void DecRefCount()
-    {
-        if (--m_60 == 0)
-            ReturnToPool();
-    }
-};
-
-void __cdecl AssignStageFromPool(StageReturn*& p);
-
-struct StagePtr
-
-{
-
-    StageReturn* m_pObject;
-
-    StagePtr() : m_pObject(0)
-    {}
-
-    ~StagePtr()
-
-    {
-
-        if (m_pObject)
-
-        {
-
-            m_pObject->DecRefCount();
-        }
-    }
-};
-
 
 inline void NiRefObject::IncRefCount()
 {
@@ -1085,7 +975,6 @@ struct ShaderPassBuilder
     bool InitPasses();
 };
 
-void __cdecl ConfigureBeamStage(StageReturn* apStage, int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
 
 static __forceinline void AddProp(ClusterObj*& slot, int t, int a)
 
@@ -1120,7 +1009,7 @@ bool ShaderPassBuilder::InitPasses()
 
     ShaderPassBuilder* self = this;
 
-    StagePtr stage;
+    StagePtr stage(nullptr);
 
     ClusterObj*& pPass6c = self->m_6c.object;
 
@@ -1130,11 +1019,11 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass6c);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass6c->NiD3DPass_SetStage(pPass6c->m_14, stage.m_pObject);
+        pPass6c->NiD3DPass_SetStage(pPass6c->m_14, stage.m_p);
 
         AddProp(pPass6c, 0x1b, 1);
 
@@ -1157,11 +1046,11 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass8c);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass8c->NiD3DPass_SetStage(pPass8c->m_14, stage.m_pObject);
+        pPass8c->NiD3DPass_SetStage(pPass8c->m_14, stage.m_p);
 
         AddProp(pPass8c, 0xf, 0);
 
@@ -1188,11 +1077,11 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass90);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass90->NiD3DPass_SetStage(pPass90->m_14, stage.m_pObject);
+        pPass90->NiD3DPass_SetStage(pPass90->m_14, stage.m_p);
 
         AddProp(pPass90, 0x1b, 1);
 
@@ -1221,16 +1110,16 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass94);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass94->NiD3DPass_SetStage(pPass94->m_14, stage.m_pObject);
+        pPass94->NiD3DPass_SetStage(pPass94->m_14, stage.m_p);
 
-        AssignStageFromPool(stage.m_pObject);
-        ConfigureBeamStage(stage.m_pObject, 1, 3, 2, 1);
+        AssignStageFromPool(stage.m_p);
+        ConfigureBeamStage(stage.m_p, 1, 3, 2, 1);
 
-        pPass94->NiD3DPass_SetStage(pPass94->m_14, stage.m_pObject);
+        pPass94->NiD3DPass_SetStage(pPass94->m_14, stage.m_p);
 
         AddProp(pPass94, 0xf, 0);
 
@@ -1259,16 +1148,16 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass70);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass70->NiD3DPass_SetStage(pPass70->m_14, stage.m_pObject);
+        pPass70->NiD3DPass_SetStage(pPass70->m_14, stage.m_p);
 
-        AssignStageFromPool(stage.m_pObject);
-        ConfigureBeamStage(stage.m_pObject, 1, 3, 2, 1);
+        AssignStageFromPool(stage.m_p);
+        ConfigureBeamStage(stage.m_p, 1, 3, 2, 1);
 
-        pPass70->NiD3DPass_SetStage(pPass70->m_14, stage.m_pObject);
+        pPass70->NiD3DPass_SetStage(pPass70->m_14, stage.m_p);
 
         AddProp(pPass70, 7, 0);
 
@@ -1297,11 +1186,11 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass78);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass78->NiD3DPass_SetStage(pPass78->m_14, stage.m_pObject);
+        pPass78->NiD3DPass_SetStage(pPass78->m_14, stage.m_p);
 
         AddProp(pPass78, 0xe, 0);
 
@@ -1324,16 +1213,16 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass7c);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass7c->NiD3DPass_SetStage(pPass7c->m_14, stage.m_pObject);
+        pPass7c->NiD3DPass_SetStage(pPass7c->m_14, stage.m_p);
 
-        AssignStageFromPool(stage.m_pObject);
-        ConfigureBeamStage(stage.m_pObject, 1, 3, 2, 1);
+        AssignStageFromPool(stage.m_p);
+        ConfigureBeamStage(stage.m_p, 1, 3, 2, 1);
 
-        pPass7c->NiD3DPass_SetStage(pPass7c->m_14, stage.m_pObject);
+        pPass7c->NiD3DPass_SetStage(pPass7c->m_14, stage.m_p);
 
         AddProp(pPass7c, 0xe, 0);
 
@@ -1355,16 +1244,16 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&c);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        c->NiD3DPass_SetStage(c->m_14, stage.m_pObject);
+        c->NiD3DPass_SetStage(c->m_14, stage.m_p);
 
-        AssignStageFromPool(stage.m_pObject);
-        ConfigureBeamStage(stage.m_pObject, 1, 3, 2, 1);
+        AssignStageFromPool(stage.m_p);
+        ConfigureBeamStage(stage.m_p, 1, 3, 2, 1);
 
-        c->NiD3DPass_SetStage(c->m_14, stage.m_pObject);
+        c->NiD3DPass_SetStage(c->m_14, stage.m_p);
 
         AddProp(c, 0xe, 0);
 
@@ -1386,16 +1275,16 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&pPass84);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        pPass84->NiD3DPass_SetStage(pPass84->m_14, stage.m_pObject);
+        pPass84->NiD3DPass_SetStage(pPass84->m_14, stage.m_p);
 
-        AssignStageFromPool(stage.m_pObject);
-        ConfigureBeamStage(stage.m_pObject, 1, 3, 2, 1);
+        AssignStageFromPool(stage.m_p);
+        ConfigureBeamStage(stage.m_p, 1, 3, 2, 1);
 
-        pPass84->NiD3DPass_SetStage(pPass84->m_14, stage.m_pObject);
+        pPass84->NiD3DPass_SetStage(pPass84->m_14, stage.m_p);
 
         AddProp(pPass84, 0xe, 0);
 
@@ -1417,16 +1306,16 @@ bool ShaderPassBuilder::InitPasses()
 
         FUN_00e804d0(&val);
 
-        AssignStageFromPool(stage.m_pObject);
+        AssignStageFromPool(stage.m_p);
 
-        ConfigureBeamStage(stage.m_pObject, 0, 3, 2, 1);
+        ConfigureBeamStage(stage.m_p, 0, 3, 2, 1);
 
-        val->NiD3DPass_SetStage(val->m_14, stage.m_pObject);
+        val->NiD3DPass_SetStage(val->m_14, stage.m_p);
 
-        AssignStageFromPool(stage.m_pObject);
-        ConfigureBeamStage(stage.m_pObject, 1, 3, 2, 1);
+        AssignStageFromPool(stage.m_p);
+        ConfigureBeamStage(stage.m_p, 1, 3, 2, 1);
 
-        val->NiD3DPass_SetStage(val->m_14, stage.m_pObject);
+        val->NiD3DPass_SetStage(val->m_14, stage.m_p);
 
         AddProp(val, 0xf, 1);
 
@@ -1843,7 +1732,7 @@ struct Geometry
     int unk14;
     int unk18;
     int unk1C;
-    Bound* bound;
+    NiBound* bound;
     int unk24;
     int unk28;
     int unk2C;
@@ -2096,7 +1985,7 @@ struct Pass
     virtual void v27();
     virtual void v28();
     virtual void v29();
-    virtual void Render(void*, Geometry*, void*, int, void*, RenderArg*, int, NiTransform*, Bound*, int, int);
+    virtual void Render(void*, Geometry*, void*, int, void*, RenderArg*, int, NiTransform*, NiBound*, int, int);
 };
 struct EndDevice
 {
@@ -2140,7 +2029,6 @@ struct ManagerAccess
 };
 extern Geometry** DAT_011f91e0;
 extern unsigned int DAT_011f91e4;
-extern Bound DAT_011f4288;
 extern Camera* DAT_011f95d8;
 extern Vec4 DAT_011fa2a0;
 extern NiPoint3 DAT_011f474c;
@@ -2229,7 +2117,7 @@ void Shader::SkyShader_SetupGeometryConstants(float apState)
     unsigned int mode = DAT_011f91e4;
     Geometry* geometry = *DAT_011f91e0;
     NiTransform* world = &geometry->world;
-    Bound* bound = geometry->bound ? geometry->bound : &DAT_011f4288;
+    NiBound* bound = geometry->bound ? geometry->bound : &::DAT_011f4288;
     void* data = geometry->geometryData->data;
     RenderArg* pRenderArg = *(RenderArg**)&apState;
     void* skin = geometry->skin;

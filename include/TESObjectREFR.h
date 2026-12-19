@@ -144,6 +144,7 @@ public:
 
     ScriptLocals* GetReferenceLocals();
     TESObjectCELL* GetParentCell();
+    void SetInZone(WaterZone* zone, bool add);
     TESBoundObject* GetObjectReference();
     ExtraDataList* GetExtraData();
     void Revert(BGSLoadFormBuffer* apLoadGameBuffer);

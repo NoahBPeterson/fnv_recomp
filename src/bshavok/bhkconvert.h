@@ -9,12 +9,10 @@
 // pdb locals: ci
 hkTransform& FromHK(hkTransform& out, const NiTransform& in)
 {
-    VisitAndFetchThree(*reinterpret_cast<hkRotation*>(&reinterpret_cast<BSSimpleList<BGSPerkEntry*>*>(&out)->GetItem()),
-                       in.m_Rotate);
-    // The conversion fills SIMD storage without calling a default constructor.
-    __m128 position;
-    reinterpret_cast<BSSimpleList<BGSPerkEntry*>*>(&position)->GetItem();
-    out.bhkRigidBodyCinfo_SetPosition(NI2HK(reinterpret_cast<hkVector4&>(position), in.m_Translate));
+    // PC 0x006815c0 just returns this. It does not access a list in either call.
+    VisitAndFetchThree(out.getRotationMember(), in.m_Rotate);
+    hkVector4 position;
+    out.bhkRigidBodyCinfo_SetPosition(NI2HK(position, in.m_Translate));
     return out;
 }
 

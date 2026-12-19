@@ -2597,10 +2597,6 @@ struct Alloc139
 
 void* NiMalloc(unsigned int);
 void NiFreeAlias(void*);
-inline void* __cdecl operator new[](size_t n)
-{
-    return ((Alloc139&)DAT_011f6238).Game_DoHeapAlloc(n);
-}
 inline NiPoint3 NiPoint3::operator*(double f) const
 {
     return NiPoint3(x * f, y * f, z * f);

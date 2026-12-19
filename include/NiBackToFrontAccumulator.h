@@ -8,6 +8,8 @@ class ItemListNode;
 class NiBackToFrontAccumulator : public NiAccumulator
 {
   public:
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
     NiBackToFrontAccumulator()
         : m_kItemsToSortAndRender(0), m_iNumItems(0), m_iMaxItems(0), m_ppkItems(0), m_pfDepths(0)
     {}

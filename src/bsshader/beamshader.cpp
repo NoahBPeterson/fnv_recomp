@@ -4,6 +4,7 @@
 
 #define FNV64_NIPOINTER_INLINE_BODIES
 // bsshader/beamshader.cpp: BeamPassShader, BloodSplatterBeamShader, DistantLODShader (6 functions)
+#include "../../include/BSShaderFactories.h"
 #include "NiRefObject_inline.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DDefaultShader.h"
@@ -40,14 +41,13 @@ class BloodSplatterBeamShader : public BeamShader
   public:
     static void* operator new(unsigned int) throw();
     BloodSplatterBeamShader(NiD3DVertexDeclaration*);
-    static BSShader* BeamShader_CreateShader();
 };
 
 // @fnv 0x00bc4af0
 // src: XBOX_RETAIL_PDB 0x00bc4af0
 // pdb: BeamShader::CreateShader | BeamShader.obj | retail, call graph, high
 // pdb locals: spShaderDecl, pshader
-BSShader* BloodSplatterBeamShader::BeamShader_CreateShader()
+NiShader* BSShaderFactories::CreateBeam()
 {
     NiD3DVertexDeclaration* declaration = NiD3DVertexDeclaration::Create((NiRenderer*)g_pkRenderer, 5, 1);
     declaration->SetEntry(0, 0, (NiShaderDeclaration::ShaderParameter)0, (NiShaderDeclaration::ShaderParameterType)2, 0);

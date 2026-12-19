@@ -799,7 +799,6 @@ void FUN_005516f0_Class::SetFlag400(bool set)
     ((TESObjectREFR*)this)->SetFlags(flags);
 }
 
-MemoryManager* __cdecl MemoryManager_Instance(void);
 // If a is non-null, backs up by the size byte stored before it and deallocates the resulting block through the memory manager.
 // @fnv 0x00553380
 // src: COMMUNITY 0x00553380
@@ -813,7 +812,7 @@ void __cdecl ourMemalignFree(void* apPtr)
     {
         p = (unsigned char*)apPtr;
         p -= p[-1];
-        MemoryManager_Instance()->Deallocate(p);
+        MemoryManager::Instance().Deallocate(p);
     }
 }
 
@@ -1318,10 +1317,6 @@ BGSPerkEntry* FUN_00551110_Cell::TESObjectCELL_GetLootBag()
     return result2;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
 // @fnv 0x00553320
 // src: XBOX_PDB 0x00553320
 // pdb: ourMemalign | TESObjectCELL.obj | retail, upstream name already matches, high
@@ -1329,7 +1324,7 @@ struct P03MM
 // pdb locals: c, pmem
 char* __cdecl ourMemalign(unsigned char acAlignment, unsigned int aSize)
 {
-    char* ptr = (char*)((P03MM*)MemoryManager_Instance())->Allocate(acAlignment + aSize);
+    char* ptr = (char*)MemoryManager::Instance().Allocate(acAlignment + aSize);
     unsigned char len = (unsigned char)((acAlignment - 1) & (unsigned int)ptr);
     len = acAlignment - len;
     ptr += len;

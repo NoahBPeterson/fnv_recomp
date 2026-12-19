@@ -1,5 +1,7 @@
 #pragma once
+#include <stddef.h>
 #include "BSStreamHeader.h"
+#include "NiLayoutCheck.h"
 
 class NiObject;
 class NiObjectGroup;
@@ -21,6 +23,9 @@ template <class T> class NiPointer;
 // Gamebryo 2.2 NiStream: RTTI .?AVNiStream@@ has no base classes, vftable 0x0109bdcc (24 slots); 0x5C4 bytes
 // (BSStream, the only derived class, adds two dwords and ends at 0x5CC). Built by 0x00a66150, destroyed by 0x00a66350.
 // pdb: class NiStream, size 0x5c4, 35 members
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
 struct NiStream
 {
 public:
@@ -200,3 +205,13 @@ public:
     static void __cdecl UnregisterObjectLoader(const char* pcClassName);
     static void RegisterPostProcess(void(__cdecl* function)(NiStream&, NiObject*));
 };
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif
+
+// The serialized header is fixed width; the in-memory containers hold native pointers.
+FNV_NI_LAYOUT_CHECK(BSStreamHeader_size_check, sizeof(BSStreamHeader), 196, 196);
+FNV_NI_LAYOUT_CHECK(NiStream_size_check, sizeof(NiStream), 1476, 1584);
+FNV_NI_LAYOUT_CHECK(NiStream_search_offset_check, offsetof(NiStream, m_pkSearchPath), 488, 504);
+FNV_NI_LAYOUT_CHECK(NiStream_objects_offset_check, offsetof(NiStream, m_kObjects), 492, 512);
+FNV_NI_LAYOUT_CHECK(NiStream_filepath_offset_check, offsetof(NiStream, m_acFilePath), 1216, 1320);

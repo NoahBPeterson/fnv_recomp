@@ -1,5 +1,11 @@
 #pragma once
 
+// This shared template can first be included inside a packed retail record.
+// The native list must still have two aligned pointers and a padded count.
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
+
 // node type: include/NiTListItem.h (only pointers to it here; many units still define their own copy)
 template <class T> class NiTListItem;
 
@@ -44,3 +50,6 @@ template <class TAlloc, class T> class NiTListBase
     NiTListItem<T>* m_pkTail;
     AntiBloatAllocator m_kItemCount;
 };
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif

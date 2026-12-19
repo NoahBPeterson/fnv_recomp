@@ -4730,25 +4730,15 @@ ExtraSayToTopicInfo* FUN_0042ede0_shell::ExtraDataList_GetSayToExtra()
     return pextra;
 }
 
-struct WaterZone;
-struct FUN_0042f1d0_shell : public ExtraDataList
-{
-    void* ExtraDataList_GetWaterZoneMap();
-};
-
 // Retrieves the extra data entry with type 0x7e and returns a pointer to its payload at offset 0xc, or null if absent.
 // @fnv 0x0042f1d0
 // src: COMMUNITY 0x0042f1d0
 // pdb: ExtraDataList::QWaterZoneMap | ExtraDataList.obj | debug, call graph (shared callers), high
 // pdb locals: pextra
-void* FUN_0042f1d0_shell::ExtraDataList_GetWaterZoneMap()
+NiTMap<WaterZone*, int>* ExtraDataList::GetWaterZoneMap()
 {
-    BSExtraData* pextra = GetExtraData(0x7e);
-    if (!pextra)
-    {
-        return 0;
-    }
-    return (char*)pextra + 0xc;
+    auto* extra = static_cast<ExtraWaterZoneMap*>(GetExtraData(0x7e));
+    return extra ? &extra->m_map : nullptr;
 }
 
 struct FUN_0042f3d0_shell : public ExtraDataList
@@ -4802,78 +4792,102 @@ S_0042f730* S_0042f730::SetObject(AC_0042f730* pObject)
     return this;
 }
 
-extern int DAT_010159d4;
-struct Y0042f7d0
+#include <new>
+
+// The four slots at 010159d4 belong to BSSimpleArray<NavMeshPtr>.
+// These entries own references; the trivial combat array policy cannot free them.
+template <> NavMeshPtr* BSSimpleArray<NavMeshPtr>::_Allocate(unsigned count)
 {
-    void* vt;
-    void FUN_0042fcb0(int, int);
-    Y0042f7d0* BSSimpleArray_NavMeshPtr_1024_BSSimpleArray_NavMeshPtr_1024(int a);
-};
-// Sets the vtable pointer to DAT_010159d4, calls FUN_0042fcb0 with the argument twice, and returns this.
+    if (count > static_cast<size_t>(-1) / sizeof(NavMeshPtr))
+        throw std::bad_alloc();
+    return static_cast<NavMeshPtr*>(::operator new(count * sizeof(NavMeshPtr)));
+}
+
+template <> void BSSimpleArray<NavMeshPtr>::_Deallocate(NavMeshPtr* items)
+{
+    ::operator delete(items);
+}
+
+// The PC reallocates the buffer without changing any mesh reference counts
+// (0084b630). Transfer each live handle, not the lifetime of a C++ object.
+template <> NavMeshPtr* BSSimpleArray<NavMeshPtr>::_Reallocate(NavMeshPtr* items, unsigned count)
+{
+    NavMeshPtr* replacement = count ? _Allocate(count) : nullptr;
+    if (items)
+    {
+        for (unsigned i = 0; i < iSize; ++i)
+        {
+            if (i < count)
+            {
+                new (replacement + i) NavMeshPtr;
+                replacement[i].m_pObject = items[i].m_pObject;
+                items[i].m_pObject = nullptr;
+            }
+            items[i].~NavMeshPtr();
+        }
+        _Deallocate(items);
+    }
+    return replacement;
+}
+
+template <> void BSSimpleArray<NavMeshPtr>::InitializeItems(NavMeshPtr* items, unsigned count)
+{
+    for (unsigned i = 0; i < count; ++i)
+        new (items + i) NavMeshPtr;
+}
+
 // @fnv 0x0042f7d0
-// src: COMMUNITY 0x0042f7d0
-// pdb: BSSimpleArray<NavMeshPtr,1024>::BSSimpleArray<NavMeshPtr,1024> | ExtraDataList.obj | debug, object-file run extension, low
-// pdb params: aiInitialSize
-Y0042f7d0* Y0042f7d0::BSSimpleArray_NavMeshPtr_1024_BSSimpleArray_NavMeshPtr_1024(int a)
+// Both arguments to 0042fcb0 are the requested size (not just a reserve).
+template <> BSSimpleArray<NavMeshPtr>::BSSimpleArray(unsigned count)
+    : pBuffer(nullptr), iSize(0), SimpleArrayStorage(0)
 {
-    vt = &DAT_010159d4;
-    FUN_0042fcb0(a, a);
-    return this;
+    if (count)
+    {
+        pBuffer = _Allocate(count);
+        InitializeItems(pBuffer, count);
+        iSize = SimpleArrayStorage = count;
+    }
 }
 
-extern int DAT_010159d4;
-
-struct Dummy0042f800
-{
-    void FUN_0042fcb0(int, int);
-};
-
-// Sets the object's vtable pointer to DAT_010159d4, calls FUN_0042fcb0 with 0, 0, and returns the object.
 // @fnv 0x0042f800
-// src: GUESS 0x0042f800 (confidence: low)
-// pdb: BSSimpleArray<NavMeshPtr,1024>::BSSimpleArray<NavMeshPtr,1024> | ExtraDataList.obj | debug, call graph, high
-void* __fastcall Object_ProcessAndReturnValue_0042f800(int** aiInitialSize)
-{
-    *aiInitialSize = &DAT_010159d4;
-    reinterpret_cast<Dummy0042f800*>(aiInitialSize)->FUN_0042fcb0(0, 0);
-    return aiInitialSize;
-}
+template <> BSSimpleArray<NavMeshPtr>::BSSimpleArray()
+    : pBuffer(nullptr), iSize(0), SimpleArrayStorage(0)
+{}
 
-extern int DAT_010159d4;
-
-struct FUN_0042f830_struct
-{
-    int vftable;
-    void BSSimpleArray_NavMeshPtr_1024_Clear(unsigned char);
-};
+template <> void BSSimpleArray<NavMeshPtr>::Clear(bool);
 
 // @fnv 0x0042f830
-// src: XBOX_DEBUG_PDB 0x0042f830
-// pdb: BSSimpleArray<NavMeshPtr,1024>::~BSSimpleArray<NavMeshPtr,1024> | ExtraDataList.obj | debug, call graph, high
-void __fastcall BSSimpleArray_NavMeshPtr_1024_dtor(FUN_0042f830_struct* pThis)
+template <> BSSimpleArray<NavMeshPtr>::~BSSimpleArray()
 {
-    pThis->vftable = (int)&DAT_010159d4;
-    pThis->BSSimpleArray_NavMeshPtr_1024_Clear(1);
+    Clear(true);
 }
 
-struct S2f850
-{
-    int pad0;
-    NavMeshPtr* data;
-    unsigned int FUN_00761540();
-    void BSSimpleArray_NavMeshPtr_1024_ConstructItems(NavMeshPtr*, int);
-    unsigned int AppendValue(const NavMeshPtr& aValue);
-};
+template <> unsigned BSSimpleArray<NavMeshPtr>::GetSize() { return iSize; }
+template <> NavMeshPtr& BSSimpleArray<NavMeshPtr>::GetAt(unsigned index) { return pBuffer[index]; }
+
 // @fnv 0x0042f850
-// pdb: NiPointer<NavMesh>::operator= | ExtraDataList.obj | retail, call graph (shared callers), low
-// pdb note: debug build links it to BSSimpleArray<NavMeshPtr,1024>::Add
-// pdb params: ptr
-unsigned int S2f850::AppendValue(const NavMeshPtr& aValue)
+// ReserveIndex (00761540) starts with four slots, then 009a3910 doubles
+// up to 1024 and grows by 1024 thereafter.
+template <> unsigned BSSimpleArray<NavMeshPtr>::Add(const NavMeshPtr& value)
 {
-    unsigned int iElementIndex = FUN_00761540();
-    BSSimpleArray_NavMeshPtr_1024_ConstructItems(&data[iElementIndex], 1);
-    data[iElementIndex] = aValue;
-    return iElementIndex;
+    if (iSize == SimpleArrayStorage)
+    {
+        const unsigned capacity = SimpleArrayStorage;
+        const unsigned next = !capacity ? 4 : capacity + (capacity > 1024 ? 1024 : capacity);
+        if (next <= capacity)
+            throw std::bad_alloc();
+        pBuffer = capacity ? _Reallocate(pBuffer, next) : _Allocate(next);
+        SimpleArrayStorage = next;
+    }
+    const unsigned index = iSize++;
+    InitializeItems(pBuffer + index, 1);
+    pBuffer[index] = value;
+    return index;
+}
+
+template <> void BSSimpleArray<NavMeshPtr>::AppendValue(const NavMeshPtr& value)
+{
+    Add(value);
 }
 
 struct S0042fa20
@@ -8042,27 +8056,18 @@ int __thiscall FUN_0042eef0_class::ExtraDataList_GetExtraSayToResponseID()
     return 0;
 }
 
-struct WaterZone;
-
-class FUN_0042f130 : public BaseExtraList
-{
-  public:
-    bool SetWaterZone(WaterZone* apZone);
-};
-
-// Looks up the extra data of type 0x7e and returns whether the map contains a nonzero count for apZone.
 // @fnv 0x0042f130
 // pdb: ExtraDataList::GetInWaterZone | ExtraDataList.obj | debug, object-file gap fill, medium
 // pdb params: apZone
 // pdb locals: icount, pextra
-bool FUN_0042f130::SetWaterZone(WaterZone* apZone)
+bool ExtraDataList::GetInWaterZone(WaterZone* zone)
 {
-    ExtraWaterZoneMap* pextra = (ExtraWaterZoneMap*)this->GetExtraData(0x7e);
-    if (pextra == 0)
+    auto* extra = static_cast<ExtraWaterZoneMap*>(GetExtraData(0x7e));
+    if (!extra)
         return false;
-    int icount = 0;
-    static_cast<const DummyPointerMap&>(pextra->m_map).GetAt((unsigned int)apZone, (unsigned int&)icount);
-    return icount > 0;
+    int count = 0;
+    extra->m_map.GetAt(zone, count);
+    return count > 0;
 }
 
 namespace fnv_004103b0 {
@@ -11079,44 +11084,20 @@ bool ExtraPortalRefData::Compare_00420300(BSExtraData* apCompare)
     return false;
 }
 
-struct Unk42ffa0
-{
-    int pad;
-    Unk42ffa0* data;
-    unsigned int size;
-};
-struct Unk42fb20
-{
-    void FUN_0042fb20(Unk42ffa0*, unsigned int);
-};
-struct FUN_006c8a30_Class
-{
-    void FUN_006a8500();
-};
-struct FUN_0042f9c0_Class : Unk42fb20
-{
-    int pad;
-    Unk42ffa0* data;
-    unsigned int size;
-    unsigned int capacity;
-    void BSSimpleArray_NavMeshPtr_1024_Clear(bool freeStorage);
-};
 // @fnv 0x0042f9c0
-// src: XBOX_PDB 0x0042f9c0
-// pdb: BSSimpleArray<NavMeshPtr,1024>::Clear | ExtraDataList.obj | debug, call graph, medium
-// pdb params: abFreeMemory
-void FUN_0042f9c0_Class::BSSimpleArray_NavMeshPtr_1024_Clear(bool freeStorage)
+template <> void BSSimpleArray<NavMeshPtr>::Clear(bool freeStorage)
 {
-    if (data)
+    if (pBuffer)
     {
-        FUN_0042fb20(data, size);
+        for (unsigned i = 0; i < iSize; ++i)
+            pBuffer[i].~NavMeshPtr();
         if (freeStorage)
         {
-            ((FUN_006c8a30_Class*)this)->FUN_006a8500();
-            data = 0;
-            capacity = 0;
+            _Deallocate(pBuffer);
+            pBuffer = nullptr;
+            SimpleArrayStorage = 0;
         }
-        size = 0;
+        iSize = 0;
     }
 }
 
@@ -12647,51 +12628,29 @@ FUN_0042eb10::FUN_0042eb10(void* arg) : BE(0x69)
 
 extern unsigned int _data_011c16bc;
 
-struct FUN_00437750 : public LegacyExtraData
-{
-    unsigned char padding0C[0x10];
-    void* pTarget;
-
-    FUN_00437750();
-    void UpdatePriorityEntry(TESForm* form, bool flag);
-};
-
-struct FUN_0042f030_cls : public BaseExtraList
-{
-    void _FUN_00410020(BSExtraData* extra, bool remove);
-    unsigned int ExtraDataList_SetInWaterZone(TESForm* apZone, bool abValue);
-};
-
-// Gets or creates the 0x7e extra data, applies form and flag to it, removes it if its stored form ID is zero, and returns the target's form ID.
 // @fnv 0x0042f030
 // src: COMMUNITY 0x0042f030
 // pdb: ExtraDataList::SetInWaterZone | ExtraDataList.obj | retail, upstream name already matches, high
 // pdb params: apZone, abValue
 // pdb locals: pextra
-unsigned int FUN_0042f030_cls::ExtraDataList_SetInWaterZone(TESForm* apZone, bool abValue)
+TESObjectREFR* ExtraDataList::SetInWaterZone(WaterZone* zone, bool add)
 {
-    FUN_00437750* pExtraData = (FUN_00437750*)this->GetExtraData(0x7e);
-
-    if (!pExtraData)
+    auto* extra = static_cast<ExtraWaterZoneMap*>(GetExtraData(0x7e));
+    if (!extra)
     {
-        pExtraData = new FUN_00437750;
-        this->AddExtra(reinterpret_cast<BSExtraData*>(pExtraData));
+        extra = new ExtraWaterZoneMap;
+        AddExtra(extra);
     }
 
-    pExtraData->UpdatePriorityEntry(apZone, abValue);
-
-    if (!reinterpret_cast<TESForm*>(reinterpret_cast<char*>(pExtraData) + 0xc)->GetFormID())
+    extra->SetInWaterZone(zone, add);
+    // 0x0084e3a0 reads +0xc on two different receivers: the map, then
+    // the zone's embedded node. Neither access returns a form ID.
+    if (!extra->m_map.m_kItemCount.m_uiCount)
     {
-        this->_FUN_00410020(reinterpret_cast<BSExtraData*>(pExtraData), true);
-        return 0;
-        goto L_end;
+        BaseExtraList::RemoveExtra(static_cast<unsigned char>(0x7e));
+        return nullptr;
     }
-
-    return pExtraData->pTarget
-               ? reinterpret_cast<TESForm*>(reinterpret_cast<char*>(pExtraData->pTarget) + 4)->GetFormID()
-               : 0;
-
-L_end:;
+    return extra->pTarget ? extra->pTarget->reference : nullptr;
 }
 
 struct ATM
@@ -15028,35 +14987,22 @@ void FUN_0042f000_cls::ExtraDataList_RemoveExtraSayTopicInfoOnceADayExtra()
     }
 }
 
-struct FUN_0042f180_cls
-{
-    void* FindOwner();
-    void* FindChild();
-    void Refresh(void** pKey, void** pResult, void** pExtra);
-    void* ExtraDataList_GetFirstWaterZone();
-};
-
-// Finds the owner, gets its child, refreshes with that child and returns the resulting value, or 0 if no owner or child.
 // @fnv 0x0042f180
 // src: COMMUNITY 0x0042f180
 // pdb: ExtraDataList::GetFirstWaterZone | ExtraDataList.obj | retail, upstream name already matches, high
 // pdb locals: pmap, iter, icount, pzone
-void* FUN_0042f180_cls::ExtraDataList_GetFirstWaterZone()
+WaterZone* ExtraDataList::GetFirstWaterZone()
 {
-    void* extra6;
-    void* result;
-    void* child;
-    void* pOwner = FindOwner();
-    if (pOwner != 0)
-    {
-        child = reinterpret_cast<FUN_0042f180_cls*>(pOwner)->FindChild();
-        if (child != 0)
-        {
-            reinterpret_cast<FUN_0042f180_cls*>(pOwner)->Refresh(&child, &result, &extra6);
-            return result;
-        }
-    }
-    return 0;
+    auto* map = GetWaterZoneMap();
+    if (!map)
+        return nullptr;
+    void* pos = map->GetFirstPos();
+    if (!pos)
+        return nullptr;
+    WaterZone* zone;
+    int count;
+    map->GetNext(pos, zone, count);
+    return zone;
 }
 
 // Method-only bridge for the BSSimpleArray<NavMeshPtr> storage helpers not declared in BSSimpleArray.h.

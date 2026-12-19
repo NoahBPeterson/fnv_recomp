@@ -427,17 +427,6 @@ struct FUN_0061fef0_Node
 {
     void* TargetEntry_QNextEntry();
 };
-struct WaterEntry;
-
-// Water-specific methods not yet declared by the shared extra-data header.
-struct WaterExtraDataAccess : ExtraDataList
-{
-    bool SetWaterZone(void*);
-    void ExtraDataList_SetInWaterZone(void*, int);
-    WaterEntry* Find();
-    int ExtraDataList_GetFirstWaterZone();
-    NiTMap<unsigned int, void*>* ExtraDataList_GetWaterZoneMap();
-};
 struct FUN_006205e0_shell
 {
     void BGSZoneTargetListener_RemoveZoneEntry(void*);
@@ -466,8 +455,9 @@ void FUN_006312d0_shell::TESWaterListener_RemoveWaterZoneForReference(void* apWa
             TESObjectREFR* pActor = (TESObjectREFR*)((ref_0084e3a0_shell*)((char*)pentry + 0x10))->ref_0084e3a0();
             if (pActor)
             {
-                while (((WaterExtraDataAccess*)pActor->GetExtra())->SetWaterZone(pzone))
-                    ((WaterExtraDataAccess*)pActor->GetExtra())->ExtraDataList_SetInWaterZone(pzone, 0);
+                auto* zone = static_cast<WaterZone*>(pzone);
+                while (pActor->GetExtraData()->GetInWaterZone(zone))
+                    pActor->GetExtraData()->SetInWaterZone(zone, false);
             }
             pentry = (GameTimerRecord*)((FUN_0061fef0_Node*)pentry)->TargetEntry_QNextEntry();
         }
@@ -1080,7 +1070,7 @@ class B631230Base
     int unk04;
     int unk08;
     int unk0C;
-    int unk10;
+    TESObjectREFR* reference;
     int unk14;
 };
 
@@ -1155,15 +1145,6 @@ TESObjectREFR* __cdecl TESHavokUtilities_FindCollidableRef(void*);
 struct CellWaterAccess : TESObjectCELL
 {
     float Height();
-};
-struct WaterSub
-{
-    TESObjectREFR* Ref();
-};
-struct WaterEntry
-{
-    int unk00;
-    WaterSub sub;
 };
 struct PlayerHandle
 {
@@ -1277,10 +1258,10 @@ bool WaterManager::TESWaterListener_contactPointRemovedCallback(EventWater* CPoi
             ResetWater(0);
             TESWaterSystem_SetCameraRelevantWaterHeight(((CellWaterAccess*)_g_thePlayer->GetParentCell())->Height());
             TESWaterSystem_SetCameraInPlaceableWater(0);
-            WaterEntry* entry = ((WaterExtraDataAccess*)_g_thePlayer->TESObjectREFR::BSFile_GetDevice())->Find();
+            WaterZone* entry = _g_thePlayer->TESObjectREFR::GetExtraData()->GetFirstWaterZone();
             if (entry)
             {
-                TESBoundObject* ref = entry->sub.Ref()->GetBase();
+                TESBoundObject* ref = entry->reference->GetObjectReference();
                 TESWaterSystem_SetCurrentWaterType((int)static_cast<const TESObject*>(ref)->GetAssociatedWaterForm());
             }
             else
@@ -1370,7 +1351,6 @@ struct PlayerWaterReference
 // Water-contact methods not yet declared by the shared reference header.
 struct WaterContactReference : TESObjectREFR
 {
-    void TESObjectREFR_SetInZone(void* apZone, int abValue);
     void TESObjectREFR_SetUnderwater(int abVal);
 };
 void __cdecl TESWaterSystem_SetPlayerForceUnderwater(int enabled);
@@ -1458,7 +1438,7 @@ bool WaterOwner::TESWaterListener_contactPointAddedCallback(WaterRequest* CPoint
     if (d == (TESObjectREFR*)_g_thePlayer)
         TESWaterSystem_SetCurrentWaterType((int)static_cast<const TESObject*>(c)->GetAssociatedWaterForm());
     void* a = updates.BGSZoneTargetListener_AddZoneTargetPair(CPoint, b, d, 0, 0);
-    ((WaterContactReference*)d)->TESObjectREFR_SetInZone(a, 1);
+    d->SetInZone(static_cast<WaterZone*>(a), true);
     if (AILinearTaskThreadManager_ShouldQueue3DTask() && FUN_004537b0())
     {
         FUN_004537b0()->TaskQueueInterface_QueueWaterObjectForAdd(b, d, 0.0f);
@@ -1533,21 +1513,21 @@ void WaterZoneRemoval::TESWaterListener_RemoveReferenceFromZone(ParamStruct* apQ
 
     if (apQR->unk0c)
     {
-        ((WaterContactReference*)apQR->unk00)->TESObjectREFR_SetInZone(apQR->unk0c, 0);
+        apQR->unk00->SetInZone(reinterpret_cast<WaterZone*>(apQR->unk0c), false);
     }
     ((WaterContactReference*)apQR->unk00)->TESObjectREFR_SetUnderwater(0);
 
     b5 = true;
-    if (!((WaterExtraDataAccess*)apQR->unk00->GetExtraData())->ExtraDataList_GetFirstWaterZone())
+    if (!apQR->unk00->GetExtraData()->GetFirstWaterZone())
     {
-        NiTMap<unsigned int, void*>* map4 = ((WaterExtraDataAccess*)apQR->unk00->GetExtraData())->ExtraDataList_GetWaterZoneMap();
+        auto* map4 = apQR->unk00->GetExtraData()->GetWaterZoneMap();
         if (map4)
         {
             void* pos4 = map4->GetFirstPos();
             while (pos4)
             {
-                void* val = 0;
-                unsigned int keyTmp = 0;
+                int val = 0;
+                WaterZone* keyTmp = nullptr;
                 map4->GetNext(pos4, keyTmp, val);
                 if (var_8 != 0 && ((EffectItem*)keyTmp)->Conditions.listConditions.m_item == var_8)
                 {

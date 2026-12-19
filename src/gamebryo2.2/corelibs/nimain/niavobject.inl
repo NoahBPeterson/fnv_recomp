@@ -1,24 +1,7 @@
 
 #include "niavobject_types.h"
 
-// @fnv 0x004eff50
-// pdb: NiAVObject::UpdateObjectControllers | BSBipNode.obj | retail, call graph, high
-// pdb params: UpdateData, bProperties
-// pdb locals: pkControl, kPos, pkProperty
-void NiAVObject::UpdateTimeControllers(NiUpdateData& UpdateData, bool bProperties)
-{
-    NiTimeController* controller;
-    if (bProperties && GetHasPropertyController()) {
-        void* position = m_kPropertyList.GetHeadPos();
-        while (position) {
-            NiProperty* property = m_kPropertyList.GetNext(position);
-            if (property && property->GetControllers())
-                property->Update(UpdateData);
-        }
-    }
-    for (controller = GetControllers(); controller; controller = controller->GetNext())
-        controller->Update(UpdateData);
-}
+// PC 0x004eff50 is implemented with the scene update methods in fnv_native_scene_updates.inl.
 
 // @fnv 0x005467e0
 // pdb: NiAVObject::CreateBoundIfNone | TESObjectCELL.obj | retail, call graph (shared callers), high

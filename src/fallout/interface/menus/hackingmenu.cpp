@@ -162,7 +162,7 @@ unsigned int __cdecl Random_GetSign()
 // pdb: InterfaceManager::GetCursorX | HackingMenu.obj | retail, upstream name already matches, high
 int __thiscall InterfaceManager::GetCursorX()
 {
-    return (int)(UpdateInterfaceState() / 2.0 + *(float*)((char*)this + 0x2c));
+    return (int)(GetScreenWidth() / 2.0 + *(float*)((char*)this + 0x2c));
 }
 
 unsigned int __cdecl gm_GetTickCount();

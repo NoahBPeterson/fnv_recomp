@@ -1195,11 +1195,6 @@ struct C_00a1eb20
     }
 };
 
-inline void operator delete(void* p)
-{
-    _g_memoryManager.Deallocate(p);
-}
-
 struct FUN_00a1eb20 : C_00a1eb20
 {
 // @fnv 0x00a1eb20

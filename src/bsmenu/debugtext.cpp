@@ -2,7 +2,8 @@
 // src/bsmenu/debugtext.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsmenu/debugtext.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include "../../include/Setting.h"
+#include "../../include/MemoryManagerGlobals.h"
+#include "fnv_setting_globals.h"
 #include "../../include/BSSimpleArray.h"
 #include "../../include/NiColorA.h"
 #include "../../include/DebugText.h"
@@ -157,10 +158,6 @@ struct FUN_00a11c00_Record {
     void* data;
     void* extra;
 };
-struct P03MM {
-    void* __thiscall Allocate(unsigned int size);
-};
-extern P03MM g_memoryManager;
 struct FUN_00a11c00_Owner {
     void NiTList_AddTail(FUN_00a11c00_Record* element);
     void NewItem(FUN_00a11c00_Record* item);
@@ -233,8 +230,6 @@ void __cdecl ClearPendingObject() {
     }
 }
 
-extern Setting DAT_011f33c8,DAT_011debac,DAT_011deec0;
-extern int DAT_01202800;
 struct Record { int unk00,unk04,unk08,unk0c,unk10,unk14,unk18,unk1c,unk20,unk24,unk28,unk2c,unk30,unk34; float* unk38; };
 extern Record** DAT_011f33f8;
 bool Interface_GetFullHelp();
@@ -243,25 +238,16 @@ bool Interface_GetFullHelp();
 // pdb: DebugText::Reset | DebugText.obj | debug, vtable slot, medium
 // pdb locals: i
 void DebugText::UpdateLayoutPositions() {
- int* c = &DAT_011f33c8 ? reinterpret_cast<int*>(&DAT_011f33c8.uValue) : (DAT_01202800=0,&DAT_01202800);
- Record** e = DAT_011f33f8;
- Record* j = e[*c-1];
- (*(int*)((char*)this + 0x2280)) = (int)((j->unk38 ? *j->unk38 : 0.0f)+3.0);
- int l;
- for (l=0;l<3;l++) {
-  int* margin = &DAT_011debac ? reinterpret_cast<int*>(&DAT_011debac.uValue) : (DAT_01202800=0,&DAT_01202800);
-  ((int*)((char*)this + 0x2284))[l] = *margin + (Interface_GetFullHelp() ? 4 : 1)*(*(int*)((char*)this + 0x2280));
- }
-    {
- int* rightMargin = &DAT_011deec0 ? reinterpret_cast<int*>(&DAT_011deec0.uValue) : (DAT_01202800=0,&DAT_01202800);
- (*(int*)((char*)this + 0x2294)) = 0x500 - *rightMargin;
-    }
-    {
- int* fonts = &DAT_011deec0 ? reinterpret_cast<int*>(&DAT_011deec0.uValue) : (DAT_01202800=0,&DAT_01202800);
- (*(int*)((char*)this + 0x2290)) = *fonts;
-    }
- (*(int*)((char*)this + 0x2298)) = (((*(int*)((char*)this + 0x2294))-(*(int*)((char*)this + 0x2290)))>>1)+(*(int*)((char*)this + 0x2290));}
-
+    Record* font = DAT_011f33f8[g_011f33c8.uValue.i - 1];
+    int& height = *reinterpret_cast<int*>((char*)this + 0x2280);
+    height = (int)((font->unk38 ? *font->unk38 : 0.0f) + 3.0);
+    int* positions = reinterpret_cast<int*>((char*)this + 0x2284);
+    for (int i = 0; i < 3; ++i)
+        positions[i] = g_011debac.uValue.i + (Interface_GetFullHelp() ? 4 : 1) * height;
+    positions[4] = 0x500 - g_011deec0.uValue.i;
+    positions[3] = g_011deec0.uValue.i;
+    positions[5] = ((positions[4] - positions[3]) >> 1) + positions[3];
+}
 extern "C" int __cdecl FUN_00ecddf1(char* buf, unsigned int n, const char* fmt, char* args);
 
 // Formats pcFormat with pArgs into a 200-byte buffer, then prints it at iX and the selected line's Y.

@@ -1317,7 +1317,6 @@ struct FUN_0092ec10_shell
     void* __thiscall DestroyIfFlagged(unsigned int flags);
 };
 
-void* __cdecl Deallocate(void* p);
 
 // Calls FUN_0092ec40, then deallocates this when bit 0 of flags is set, and returns this.
 // @fnv 0x0092ec10
@@ -1326,7 +1325,7 @@ void* __thiscall FUN_0092ec10_shell::DestroyIfFlagged(unsigned int flags)
 {
     FUN_0092ec40();
     if (flags & 1)
-        Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

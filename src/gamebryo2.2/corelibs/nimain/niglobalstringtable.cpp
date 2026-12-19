@@ -1,5 +1,8 @@
 // gamebryo2.2/corelibs/nimain/niglobalstringtable.cpp: NiGlobalStringTable, NiPlaybackFile (3 functions)
 
+#include <cstring>
+#include <sys/types.h>
+#include <sys/stat.h>
 #include "niglobalstringtable_decls.h"
 
 #pragma optimize("", off)
@@ -45,7 +48,7 @@ char* NiGlobalStringTable::AddString(const char* s)
     allocation[0] = 1;
     allocation[1] = len;
     char* handle = result;
-    fnv_zlib_memcpy(result, s, len + 1);
+    memcpy(result, s, len + 1);
     DAT_011f42c0->NiGlobalStringTable_InsertString(&handle, len);
     LeaveCriticalSection((char*)DAT_011f42c0 + 0x2080);
     *(unsigned*)(pTlsData + 0x2b4) = uiOldTlsValue;
@@ -66,7 +69,7 @@ bool NiPlaybackFile::FindString(const char* name, bool silent, bool preload, boo
     {
         unsigned uiCurrentThreadID;
         int* piTimestamp;
-        NiPlaybackStat kStat;
+        struct _stat64i32 kStat;
         unsigned uiFlags;
         char pad[2];
         bool bSuccess;
@@ -74,21 +77,23 @@ bool NiPlaybackFile::FindString(const char* name, bool silent, bool preload, boo
     } local;
     char acPath[260];
 
-    if (!strlen(name))
+    if (!name || !*name)
         return false;
     if (!DAT_0126fac4->GetNameByKey(name, acPath))
     {
-        strcpy(acPath, "Data\\Video\\");
-        FUN_00ec6380(acPath, name);
+        static constexpr char prefix[] = "Data\\Video\\";
+        if (std::strlen(name) > sizeof(acPath) - sizeof(prefix))
+            return false;
+        std::strcpy(acPath, prefix);
+        std::strcat(acPath, name);
     }
     local.uiFlags = 0;
     if (preload || force)
     {
-        unsigned reserved;
-        if (FUN_00ec923c(acPath, &local.kStat) != -1)
+        if (::_stat64i32(acPath, &local.kStat) == 0)
         {
             local.piTimestamp = &DAT_0126fad4 ? &DAT_0126fad4.timestamp : &(DAT_01202800 = 0);
-            if (local.kStat.timestamp <= *local.piTimestamp || force)
+            if (local.kStat.st_size <= *local.piTimestamp || force)
                 local.uiFlags |= 0x2000;
         }
     }

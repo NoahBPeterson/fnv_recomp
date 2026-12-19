@@ -24,6 +24,7 @@
 #include "../../include/NiTStringPointerMap.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/Vec4.h"
+#include "../../include/NiD3DPass.h"
 struct FUN_00e87a40_This {
     void ReleaseOwnedObject();
     void NiD3DRenderState_PurgeMaterial();
@@ -7302,44 +7303,9 @@ struct S00e8f190_Cls {
 };
 extern "C" const char str_010f0184[];
 
-void* __cdecl FUN_00aa1420(unsigned int);
-struct ArrayElementE80390 {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int unk60;
-    unsigned int unk64;
-    ArrayElementE80390() throw(); ~ArrayElementE80390() throw();
-    static __forceinline void* __cdecl operator new[](unsigned int size, unsigned int count) { if (count == 0) return reinterpret_cast<MemoryManager*>(&DAT_011f6238)->Game_DoHeapAlloc(4); return FUN_00aa1420(size); }
-};
-
 // @fnv 0x00e80390
-// src: GUESS 0x00e80390 (confidence: medium)
 // pdb: NiTNewInterface<NiD3DPass>::Allocate | NiD3DPass.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiD3DPass::ReleaseTextureStages
-// pdb params: uiNumElements
-ArrayElementE80390* __cdecl Runtime_AllocateElementArrayInPlace(unsigned int count)
+NiD3DPass* __cdecl CreatePassArray(unsigned count)
 {
-    return new(count) ArrayElementE80390[count];
+    return new NiD3DPass[count];
 }

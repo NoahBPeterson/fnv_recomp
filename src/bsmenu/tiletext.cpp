@@ -4,6 +4,7 @@
 #include "../../include/NiObject.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/TileText.h"
+#include "../../include/Interface.h"
 #include "../../include/Font.h"
 #include "../../include/FontManager.h"
 #include "../../include/FontData.h"
@@ -620,8 +621,6 @@ inline bool TextNode::SetExtraDataName(TileExtra* extra)
     return NiObjectNET_AddExtraData(extra);
 }
 
-float __cdecl FUN_00706e00();
-
 TextNode* __cdecl Interface_GetInterfaceRoot();
 
 void __cdecl Interface_SetNeedToUpdate(int);
@@ -701,7 +700,7 @@ NiNode* TileText::CalculateNode()
         current.Set(text, 0);
 
     if (maximumX < 1)
-        maximumX = (int)FUN_00706e00();
+        maximumX = static_cast<int>(Interface::GetScreenWidth());
 
     if (maximumTmp < 1)
         maximumTmp = 0x7fffffff;

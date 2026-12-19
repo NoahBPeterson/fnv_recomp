@@ -5,6 +5,7 @@
 #include <windows.h>
 #undef small
 #include "../../include/BSSimpleArray.h"
+#include "../../include/BSFadeMultipliers.h"
 // BSSpinLockUnlock_blk_00440000_od: local type (was include/BSSpinLockUnlock.h, which had no evidence of one real class); its methods are 0x0040fba0 BSSpinLock::Unlock, 0x0040fbf0 BSSpinLock::Lock
 class BSSpinLockUnlock_blk_00440000_od
 {
@@ -2328,15 +2329,12 @@ void bhkWorld_SetEntityBatchRemoveRate(int a)
     DAT_011afe7c = a;
 }
 
-extern float DAT_011ad7e4;
 // @fnv 0x00450510
 // src: XBOX_PDB 0x00450510
 void BSFadeNode_SetFadeInTime(float a)
 {
     DAT_011ad7e4 = a;
 }
-
-extern float DAT_011ad7e8;
 
 // @fnv 0x00450520
 // src: XBOX_PDB 0x00450520
@@ -2345,8 +2343,6 @@ void BSFadeNode_SetFadeOutTime(float value)
     DAT_011ad7e8 = value;
 }
 
-extern float DAT_011ad7ec;
-
 // @fnv 0x00450530
 // src: XBOX_PDB 0x00450530
 void BSFadeNode_SetFadeInThreshold(float value)
@@ -2354,16 +2350,12 @@ void BSFadeNode_SetFadeInThreshold(float value)
     DAT_011ad7ec = value;
 }
 
-extern float DAT_011ad7f0;
-
 // @fnv 0x00450540
 // src: XBOX_PDB 0x00450540
 void BSFadeNode_SetFadeOutThreshold(float value)
 {
     DAT_011ad7f0 = value;
 }
-
-extern float DAT_011ad7f4;
 
 // @fnv 0x00450550
 // src: XBOX_PDB 0x00450550
@@ -2432,7 +2424,9 @@ FUN_004505f0::FUN_004505f0() : NiNode(0)
 }
 }  // namespace fnv_004505f0
 
-extern float DAT_011b0128;
+// PC initial state before TES applies the character settings. The hurtful
+// mass lives in the zero-filled part of .data; the other two have defaults.
+float DAT_011b0128 = 95.0f;
 
 // @fnv 0x00450670
 // src: XBOX_PDB 0x00450670
@@ -2441,7 +2435,7 @@ void bhkCharacterListener_SetMoveLimitMass(float value)
     DAT_011b0128 = value;
 }
 
-extern float DAT_011b0150;
+float DAT_011b0150 = 10.0f;
 
 // @fnv 0x00450680
 // src: XBOX_PDB 0x00450680
@@ -2450,7 +2444,7 @@ void bhkCharacterController_SetMultipleStepSpeed(float value)
     DAT_011b0150 = value;
 }
 
-extern float bhkCharacterController_fMinHurtfulMass; // src: XBOX_RETAIL_PDB 0x01267bc0 (old: DAT_01267bc0)
+float bhkCharacterController_fMinHurtfulMass = 0.0f; // PC 0x01267bc0
 
 // @fnv 0x00450690
 // src: COMMUNITY 0x00450690
@@ -2468,15 +2462,8 @@ void __cdecl BSRangeNode_SetVisibilityChangedCB(int a)
     DAT_01202e08 = a;
 }
 
-struct GlobalObject_0045d060
-{
-    float* Float();
-};
-extern GlobalObject_0045d060 g_011c3d0c;
-extern GlobalObject_0045d060 g_011c3d78;
-extern GlobalObject_0045d060 g_011c3ec0;
-void __cdecl SetFloatAt(int, float);
-// Reads floats from three global objects and passes them to SetFloatAt with several slot indices.
+// Actors and items have separate sliders. The other populated slots start
+// from the object setting; TES handles the two special overrides separately.
 // @fnv 0x004506b0
 // src: COMMUNITY 0x004506b0
 // pdb: TES::InitFadeOutMultipliers | TES.obj | debug, upstream name already matches, high
@@ -2485,16 +2472,16 @@ void TES_InitFadeOutMultipliers()
 {
     float v;
     v = *g_011c3d0c.Float();
-    SetFloatAt(2, v);
+    SetFloatAt(_LODMultType::ITEMS, v);
     v = *g_011c3ec0.Float();
-    SetFloatAt(3, v);
+    SetFloatAt(_LODMultType::ACTORS, v);
     v = *g_011c3d78.Float();
-    SetFloatAt(0, v);
-    SetFloatAt(1, v);
-    SetFloatAt(4, v);
-    SetFloatAt(5, v);
-    SetFloatAt(8, v);
-    SetFloatAt(10, v);
+    SetFloatAt(_LODMultType::NONE, v);
+    SetFloatAt(_LODMultType::OBJECTS, v);
+    SetFloatAt(_LODMultType::TREES, v);
+    SetFloatAt(_LODMultType::LANDSCAPE, v);
+    SetFloatAt(_LODMultType::RENDERED_MENU, v);
+    SetFloatAt(_LODMultType::IMPOSTER, v);
 }
 
 struct Unk_00450bc0

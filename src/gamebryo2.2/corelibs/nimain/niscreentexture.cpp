@@ -7,10 +7,6 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTexturingProperty.h"
 
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha)
-    : r(red), g(green), b(blue), a(alpha)
-{}
-
 // The shared color header does not yet declare the stream methods. Keep their
 // original member-call ABI through external entry points, without a color copy.
 extern "C" void NiColorA_LoadBinary();

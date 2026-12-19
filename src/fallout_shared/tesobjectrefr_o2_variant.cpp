@@ -5,6 +5,7 @@
 
 #include "tesobjectrefr_decls.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiMemObject.h"
 #include "../../include/NiObject.h"
 #include "../../include/ProjectileListener.h"
 #include "../../include/bhkAabbPhantom.h"
@@ -57,6 +58,9 @@ struct FUN_0056e2d0
 extern const void* vftable_FUN_0056e2d0;
 struct FUN_00c6d190
 {
+    // The first field already contains a NiMemObject base. Keep it at offset zero.
+    static void* operator new(size_t bytes) { return NiMemObject::operator new(bytes); }
+    static void operator delete(void* p, size_t bytes) { NiMemObject::operator delete(p, bytes); }
     bhkRefObject base;
     int fc;
     int f10;
@@ -1095,11 +1099,6 @@ struct TlsGuard_t
         g_tlsBlock.m_2b4 = m_saved;
     }
 };
-
-inline void* operator new(unsigned int n)
-{
-    return Object_DispatchCommandFour(n);
-}
 
 struct FUN_00c9efa0_cls
 {
@@ -3120,7 +3119,7 @@ bool ActionOwnerC9d590::bhkEntity_Remove()
     return result;
 }
 
-struct ObjectCA06
+struct ObjectCA06 : NiMemObject
 {
     int unk00;
     int unk04;
@@ -6180,7 +6179,7 @@ void Target::bhkRigidBodyT_GetViewerStrings(OutputList* apStrings)
 }
 }  // namespace fnv_00cb3b20
 
-struct B00c9fde0
+struct B00c9fde0 : NiMemObject
 {
     void* m_pVtable;
     unsigned int unk04;
@@ -6262,7 +6261,7 @@ void ShapeViewerFields::bhkShape_GetViewerStrings(BCA05B0StringArray* apStrings)
     strings->Add(NiGetViewerString_00a7d4d0(DAT_010c59cc, reinterpret_cast<ShapeViewerFields*>(this)->Layer()));
 }
 
-struct Q00c9fde0
+struct Q00c9fde0 : NiMemObject
 {
     void* m_pVtable;
     unsigned int unk04;

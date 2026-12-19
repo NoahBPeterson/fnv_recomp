@@ -8,12 +8,6 @@
 #include "NiTPointerMap.h"
 #include "NiColorA.h"
 
-// Define FNV64_INCLUDE_BSMULTIBOUND_CAPSULE to expose the capsule allocation type.
-#if defined(FNV64_INCLUDE_BSMULTIBOUND_CAPSULE)
-#include "BSMultiBoundShape.h"
-#include "NiPoint3.h"
-#endif
-
 class BSBatchRenderer;
 class BSMultiBoundCapsule;
 class BSInstanceRendering;
@@ -29,6 +23,13 @@ class BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry_____ListIte
 class BSShaderAccumulator : public NiAlphaAccumulator
 {
 public:
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
+    static BSShaderAccumulator* FromAccumulator(NiAccumulator* accumulator);
+    void StartGroupingAlphas(const NiBound& bound, bool zPrepass);
+    void StopGroupingAlphas();
+    void RenderAlphaGeometry(bool secondSide);
+
     enum etAccumulationMode
     {
         BSSA_ACCUMNORMAL = 0,
@@ -145,16 +146,3 @@ public:
     unsigned char _pad1C4[60];
     NiCriticalSection BSCPSharedCrit;
 };
-
-#if defined(FNV64_INCLUDE_BSMULTIBOUND_CAPSULE)
-// pdb: class BSMultiBoundCapsule, size 0x28, bases: BSMultiBoundShape, 3 members
-class BSMultiBoundCapsule : public BSMultiBoundShape
-{
-public:
-    BSMultiBoundCapsule();
-
-    NiPoint3 PointA; // src: XBOX_RETAIL_PDB +0xc (old: unk0C)
-    NiPoint3 PointB; // src: XBOX_RETAIL_PDB +0x18 (old: unk18)
-    float Radius; // src: XBOX_RETAIL_PDB +0x24 (old: unk24)
-};
-#endif

@@ -2,31 +2,17 @@
 // src/gamebryo2.2/corelibs/nimain/niquaternion_od_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/gamebryo2.2/corelibs/nimain/niquaternion.cpp functions whose prologue its flags cannot
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
-#include "niquaternion_decls.h"
-extern const unsigned int DAT_011a9e98[3];
-
-struct M3_
-{
-    void FUN_004b4660(unsigned int, float, float, float);
-};
-
-struct FUN_004f0180_Class
-{
-    float w;
-    float x;
-    float y;
-    float z;
-
-    void NiQuaternion_ToRotation(M3_* rot);
-};
+#include "../../../../include/NiQuaternion.h"
+#include "../../../../include/NiMatrix3.h"
 
 // @fnv 0x004f0180
 // src: XBOX_PDB 0x004f0180
 // pdb: NiQuaternion::ToRotation | BSBipNode.obj | debug, upstream name already matches, high
 // pdb params: rot
 // pdb locals: tx, twy, tyz, twz, tz, txx, txy, tyy, txz, ty, twx, tzz
-void FUN_004f0180_Class::NiQuaternion_ToRotation(M3_* rot)
+void NiQuaternion::ToRotationMatrix(NiMatrix3& rot)
 {
+    const float w = m_fW, x = m_fX, y = m_fY, z = m_fZ;
     float tx;
     float twy;
     float tyz;
@@ -40,9 +26,9 @@ void FUN_004f0180_Class::NiQuaternion_ToRotation(M3_* rot)
     float twx;
     float tzz;
 
-    tx = 2.0 * x;
-    ty = 2.0 * y;
-    tz = 2.0 * z;
+    tx = 2.0f * x;
+    ty = 2.0f * y;
+    tz = 2.0f * z;
 
     twx = tx * w;
     twy = ty * w;
@@ -54,7 +40,12 @@ void FUN_004f0180_Class::NiQuaternion_ToRotation(M3_* rot)
     tyz = tz * y;
     tzz = tz * z;
 
-    rot->FUN_004b4660(0, 1.0f - (tyy + tzz), txy + twz, txz - twy);
-    rot->FUN_004b4660(1, txy - twz, 1.0f - (txx + tzz), tyz + twx);
-    rot->FUN_004b4660(2, txz + twy, tyz - twx, 1.0f - (txx + tyy));
+    rot.SetCol(0, 1.0f - (tyy + tzz), txy + twz, txz - twy);
+    rot.SetCol(1, txy - twz, 1.0f - (txx + tzz), tyz + twx);
+    rot.SetCol(2, txz + twy, tyz - twx, 1.0f - (txx + tyy));
+}
+
+void NiQuaternion::ToRotationMatrix(NiMatrix3* rot)
+{
+    ToRotationMatrix(*rot);
 }

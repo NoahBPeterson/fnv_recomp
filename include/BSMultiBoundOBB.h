@@ -13,6 +13,11 @@ class BSMultiBoundOBB : public BSMultiBoundAABB
 {
 public:
     BSMultiBoundOBB();
+    int GetShapeType() override { return 2; }
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess&) override;
+    void LoadBinary(NiStream&) override;
+    void SaveBinary(NiStream&) override;
     virtual ~BSMultiBoundOBB();
 
 
@@ -26,13 +31,20 @@ public:
     void DestroyBase_Thunk();
     void* FUN_004a7100(unsigned int flags);
 
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
+    union
+    {
+        float axis[3][3];
+        struct
+        {
+            int unk24;
+            int unk28;
+            int unk2c;
+            int unk30;
+            int unk34;
+            int unk38;
+            int unk3c;
+            int unk40;
+            int unk44;
+        };
+    };
 };

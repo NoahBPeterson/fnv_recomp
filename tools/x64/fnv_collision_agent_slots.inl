@@ -1,0 +1,11 @@
+    virtual void getPenetrations(const hkpCdBody&, const hkpCdBody&, const CollisionAgentContext&, hkpCdBodyPairCollector&) = 0;
+    virtual void getClosestPoints(const hkpCdBody&, const hkpCdBody&, const CollisionAgentContext&, hkpCdPointCollector&) = 0;
+    virtual void linearCast(const hkpCdBody&, const hkpCdBody&, const ShapeSweepParameters&, hkpCdPointCollector&, hkpCdPointCollector*) = 0;
+    virtual void ProcessAgent(const hkpCdBody&, const hkpCdBody&, const GskAgentInput&, WorldOperationEntry&) = 0;
+    virtual void cleanup(hkpConstraintOwner&) = 0;
+    virtual void ProcessContactPoints(const hkpCdBody&, const hkpCdBody&, const CollisionAgentContext&, hkpConstraintOwner&) = 0;
+    virtual void RemovePoint(const CollisionAgentContext&) = 0;
+    virtual void WarpTime(float, float, const CollisionAgentContext&) = 0;
+    virtual void removePoint(unsigned short) = 0;
+    virtual void CommitPotentialContactPoint(unsigned short) = 0;
+    virtual void MarkContactPointAsZombie(unsigned short) = 0;

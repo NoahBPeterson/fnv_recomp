@@ -790,10 +790,6 @@ void FUN_00c60950_class::BSPSysSimpleColorModifier_SaveBinary(NiStream* kStream)
 
 int _sprintf_s(char*, unsigned int, const char*, ...);
 size_t _strlen(const char*);
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int);
-};
 struct FUN_00c62090_Class
 {
     char* __thiscall BSPSysArrayEmitter_GetViewerString(const char* apPrefix, int aeType);
@@ -807,7 +803,7 @@ struct FUN_00c62090_Class
 char* __thiscall FUN_00c62090_Class::BSPSysArrayEmitter_GetViewerString(const char* apPrefix, int aeType)
 {
     unsigned int size = _strlen(apPrefix) + 0x10;
-    char* buffer = (char*)((P03MM*)&g_memoryManager)->Allocate(size);
+    char* buffer = (char*)g_memoryManager.Allocate(size);
     char* result = buffer;
     switch (aeType)
     {

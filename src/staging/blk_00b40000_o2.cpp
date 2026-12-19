@@ -334,10 +334,6 @@ int CompareFloatAtOffsetC(int* pLeft, int* pRight)
     return 0;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
 struct FUN_00b584e0_Node
 {
     void* pPrev;
@@ -359,7 +355,7 @@ struct FUN_00b584e0_Class
 FUN_00b584e0_Node* FUN_00b584e0_Class::AllocateStorage_00b584e0(void* pData)
 {
     FUN_00b584e0_Node* pNewNode =
-        static_cast<FUN_00b584e0_Node*>(reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(0xc));
+        static_cast<FUN_00b584e0_Node*>(g_memoryManager.Allocate(0xc));
     pNewNode->pData = *static_cast<void**>(pData);
     pNewNode->pPrev = 0;
     pNewNode->pNext = pTail;
@@ -2897,7 +2893,6 @@ struct View
     int unk088;
     Position position;
 };
-extern P03MM _g_memoryManager;
 struct Frustum
 {
     int unk000;
@@ -2945,7 +2940,7 @@ struct Frustum
     ~Frustum() throw();
     static void* operator new(unsigned size)
     {
-        return _g_memoryManager.Allocate(size);
+        return ::MemoryManager::Instance().Allocate(size);
     }
     void InitFromArg(View*);
     void BSCompoundFrustum_StartGroupIntersection();

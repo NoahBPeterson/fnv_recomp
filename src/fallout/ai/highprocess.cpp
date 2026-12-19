@@ -1,4 +1,5 @@
 #include "../../../include/CombatState.h"
+#include "../../../include/BSFadeMultipliers.h"
 #include "../../../include/BSSimpleArray.h"
 #include "../../../include/bhkPhantom.h"
 #include <windows.h>
@@ -28278,7 +28279,6 @@ struct IntegerSetting
     int* Int();
 };
 extern IntegerSetting g_011ccf88;
-double __cdecl BSFadeNode_GetFadeOutMultiplier(int);
 
 struct FadeNodeOps : NiAVObject
 {
@@ -28318,7 +28318,7 @@ void HighProcess::EvaluateBoneLod(Actor* apRef)
     NiPoint3 delta = static_cast<const NiPoint3&>(*(NiPoint3*)((const Actor*)apRef)->GetPos() - Main_GetWorldSceneGraph()->BSSceneGraph_GetCameraRoot()->GetTranslate_0043c490())
                          .ProcessAndReturnValue_0053d280(static_cast<Actor*>(apRef)->TESObjectREFR_GetScale_00567400());
     int lod = (int)(12.0 * std::abs(static_cast<const NiPoint3&>(delta).Length()) *
-                    Main_GetWorldSceneGraph()->GetAnimationData()->Projectile_GetDistanceMoved() / (*g_011ccf88.Int() * BSFadeNode_GetFadeOutMultiplier(3)));
+                    Main_GetWorldSceneGraph()->GetAnimationData()->Projectile_GetDistanceMoved() / (*g_011ccf88.Int() * BSFadeNode_GetFadeOutMultiplier(_LODMultType::ACTORS)));
     if (lod >= pBoneLOD->GetField38())
         lod = -1;
     else if (apRef->GetNiNode() && reinterpret_cast<FadeNodeOps*>(apRef->GetNiNode())->NiNode_QNotVisible() && !bDialoguewithPlayer)

@@ -270,7 +270,6 @@ void __cdecl MessageHandler_InstallMessageBoxHook();
 void __cdecl MessageHandler_RemoveMessageBoxHook();
 void* __cdecl MessageHandler_DoMessageBox(void* apText, void* apCaption, unsigned int aiType);
 struct FUN_00c465a0;
-struct FUN_00c4fb10_shell;
 struct FUN_00c61b10;
 typedef NiObject*(__cdecl* PFN_NiObjectLoader)(void);
 NiObject* __cdecl BSReference_CreateObject();
@@ -290,11 +289,11 @@ NiObject* __cdecl BSValueNode_CreateObject();
 NiObject* __cdecl BSPSysMultiTargetEmitterCtlr_CreateObject();
 NiObject* __cdecl BSMasterParticleSystem_CreateObject();
 NiObject* __cdecl BSMultiBound_CreateObject();
-NiObject* __cdecl CreateNewObject();
+NiObject* __cdecl BSMultiBoundNode_CreateObject();
 NiObject* __cdecl BSMultiBoundAABB_CreateObject();
-NiObject* __cdecl CreateBC36500Object();
+NiObject* __cdecl BSMultiBoundOBB_CreateObject();
 NiObject* __cdecl BSMultiBoundCapsule_CreateObject();
-FUN_00c4fb10_shell* __cdecl BSMultiBoundSphere_CreateObject();
+NiObject* __cdecl BSMultiBoundSphere_CreateObject();
 NiObject* __cdecl BSPSysSimpleColorModifier_CreateObject();
 NiObject* __cdecl BSDebrisNode_CreateObject();
 NiObject* __cdecl CreatePositionModifierInstance();
@@ -1532,10 +1531,6 @@ struct Pair8
         return reinterpret_cast<PoolShell*>(&DAT_011f6238)->Game_DoHeapAlloc(sz);
     }
 };
-inline void* operator new[](unsigned int sz)
-{
-    return reinterpret_cast<PoolShell*>(&DAT_011f6238)->Game_DoHeapAlloc(sz);
-}
 struct TwoInts
 {
     int first;
@@ -2759,9 +2754,6 @@ int OwnerC39B::BSMultiBoundRoom_CheckBound(void* aTargetBound)
     return iResult;
 }
 
-inline NiBound::NiBound()
-{
-}
 extern NiBound DAT_011f4288;
 struct BoundProvider144
 {

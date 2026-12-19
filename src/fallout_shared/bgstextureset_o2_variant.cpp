@@ -1,4 +1,4 @@
-// fallout_shared/bgstextureset_o2_variant.cpp: ThunkDerived (5 functions)
+// fallout_shared/bgstextureset_o2_variant.cpp: ThunkDerived (3 functions)
 
 #include <windows.h>
 #include "../../include/NiRenderer.h"
@@ -34,58 +34,6 @@ struct Holder00592cc0
     FullNameEx _arr[6];
     void SetFullNameByType(int, char const*);
 };
-
-float __cdecl BSMIN(float, float);
-extern float DAT_011f945c;
-extern float DAT_011f9460;
-extern float DAT_011f9464;
-extern float DAT_011f9468;
-struct FUN_00b66c40_t
-{
-    char pad00[0x20];
-    unsigned int uiFlags;
-    unsigned int uiFlags2;
-    char pad28[0xc];
-    float fTime;
-    float BSShaderPPLightingProperty_GetEnvMapLODFade();
-};
-// @fnv 0x00b66c40
-// src: XBOX_PDB 0x00b66c40
-// pdb: BSShaderPPLightingProperty::GetEnvMapLODFade | BSShaderPPLightingProperty.obj | debug, upstream name already matches, high
-// pdb locals: bcheckEyeEnvMap, fenvMapLODFade, bcheckEnvMap
-float FUN_00b66c40_t::BSShaderPPLightingProperty_GetEnvMapLODFade()
-{
-    bool bFadeInActive = (uiFlags & 0x80) > 0 && !((uiFlags2 & 0x800000) > 0) && DAT_011f9460 > 0.0f;
-    bool bFadeOut = (uiFlags & 0x20000) > 0 && !((uiFlags2 & 0x800000) > 0) && DAT_011f9468 > 0.0f;
-    float fResult = 1.0f;
-    if (bFadeOut)
-    {
-        if (fTime < DAT_011f9464)
-            fResult = 1.0f;
-        else if (fTime >= DAT_011f9468)
-            fResult = 0.0f;
-        else
-        {
-            fResult = (fTime - DAT_011f9464) / (DAT_011f9468 - DAT_011f9464);
-            fResult = 1.0f - (1.0f < fResult ? 1.0f : fResult);
-        }
-    }
-    else if (bFadeInActive)
-    {
-        if (fTime < DAT_011f945c)
-            fResult = 1.0f;
-        else if (fTime >= DAT_011f9460)
-            fResult = 0.0f;
-        else
-        {
-            fResult = (fTime - DAT_011f945c) / (DAT_011f9460 - DAT_011f945c);
-            fResult = 1.0f - BSMIN(1.0f, fResult);
-        }
-    }
-    return fResult;
-}
-
-
 
 struct FUN_00b66db0_Object
 {
@@ -175,57 +123,6 @@ void FUN_00b66db0_Object::BSShaderPPLightingProperty_PrecacheTextures()
     }
 }
 
-extern float DAT_011f9458;
-extern float DAT_011f9454;
-
-class FUN_00b66b80_cls
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned char m_20;
-    unsigned char unk21;
-    unsigned char unk22;
-    unsigned char unk23;
-    unsigned int m_24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    float m_34;
-
-    float BSShaderPPLightingProperty_GetSpecularLODFade();
-};
-
-// @fnv 0x00b66b80
-// src: XBOX_PDB 0x00b66b80
-// pdb: BSShaderPPLightingProperty::GetWaterFogPassList | BSShaderPPLightingProperty.obj | retail, object-file run extension, low
-// pdb note: debug build links it to BSShaderPPLightingProperty::GetSpecularLODFade
-// pdb params: apGeom
-// pdb locals: balphaTest, palpha, bvertexcolors
-float FUN_00b66b80_cls::BSShaderPPLightingProperty_GetSpecularLODFade()
-{
-    bool ok = (m_20 & 1u) > 0 && !((m_24 & 0x800000u) > 0) && DAT_011f9458 > 0.0f;
-    float result = 1.0f;
-    if (ok)
-    {
-        if (m_34 < DAT_011f9454)
-            result = 1.0f;
-        else if (m_34 >= DAT_011f9458)
-            result = 0.0f;
-        else
-        {
-            float t = (m_34 - DAT_011f9454) / (DAT_011f9458 - DAT_011f9454);
-            result = 1.0f - (1.0f < t ? 1.0f : t);
-        }
-    }
-    return result;
-}
 
 // FUN_00593230 : sub ecx,0x30 ; jmp FUN_00592380
 // MSVC this-adjusting (adjustor) thunk. A derived class inherits a secondary

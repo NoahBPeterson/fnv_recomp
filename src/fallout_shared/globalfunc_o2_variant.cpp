@@ -22,6 +22,7 @@
 #include "../../include/NiStream.h"
 #include "../../include/Vec4.h"
 #include "../../include/NiD3DPass.h"
+#include "../../include/BSShaderStage.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiD3DVertexShader.h"
 #include "../../include/NiRefObject.h"
@@ -39,17 +40,13 @@ int GetCollisionObjectCountInSceneGraph(NiAVObject* apRoot, bool abIgnoreWeaponB
 LANGUAGE GetConfiguredLanguage();
 bool IsSettingEnabled();
 
-extern int DAT_0126f74c;
-struct BeamStage
-{
-    void ApplyPairToState(unsigned int);
-};
+extern NiD3DPass* DAT_0126f74c;
 struct InBa
 {
     char _0[0x1c];
     int f1c;
     char _1[0xF8];
-    int f118;
+    void* texture;
 };
 struct OutBa
 {
@@ -70,13 +67,10 @@ void __stdcall ParticleShader_SetupGeometryTextures(OutBa* apState)
     InBa* q = cond ? p : 0;
     if (!q)
         return;
-    int b = DAT_0126f74c;
-    int e = *(int*)(b + 0x24);
-    int v = q->f118;
-    BeamStage* s = *(BeamStage**)e;
-    *(int*)((char*)s + 8) = v;
-    s->ApplyPairToState(3);
-    ((NiD3DPass*)s)->ApplyRenderStateChanges(false);
+    BeamStage* stage = DAT_0126f74c->m_kStages.m_pBase[0].m_pObject;
+    stage->m_pkTexture = q->texture;
+    stage->ApplyPairToState(3);
+    stage->ApplyRenderStateChanges(false);
 }
 
 struct S86870
@@ -1276,22 +1270,6 @@ bool bhkWorld_RemoveObjects(NiAVObject* apObject, bool abRecurse, bool abForce)
 __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile const*);
 __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile const*);
 
-struct StageReturn
-{
-    int unk00, unk04, unk08, unk0C, unk10, unk14, unk18, unk1C;
-    int unk20, unk24, unk28, unk2C, unk30, unk34, unk38, unk3C;
-    int unk40, unk44, unk48, unk4C, unk50, unk54, unk58, unk5C;
-    int m_uiRefCount;
-    void ReturnToPool();
-    void Release()
-    {
-        if (--m_uiRefCount == 0)
-            ReturnToPool();
-    }
-};
-
-void __cdecl AssignStageFromPool(StageReturn*&);
-
 struct StageReturnPtr
 {
     StageReturn* m_pStage;
@@ -1301,7 +1279,7 @@ struct StageReturnPtr
     {
         if (m_pStage)
         {
-            m_pStage->Release();
+            m_pStage->DecRefCount();
         }
     }
     operator StageReturn*&()
@@ -1390,7 +1368,6 @@ inline void NiD3DPass::SetRenderState(unsigned int state, unsigned int value, bo
 void SetPassStage(NiD3DPass*, unsigned int, StageReturn*);
 typedef void (__thiscall *SetPassStageFunction)(NiD3DPass*, unsigned int, StageReturn*);
 
-void __cdecl ConfigureBeamStage(StageReturn*, int, int, int, int);
 
 struct NiD3DPassPtr
 {
@@ -1704,7 +1681,6 @@ struct Manager
 };
 extern Geom** DAT_011f91e0;
 extern int DAT_011f91c0;
-extern int DAT_0126f74c;
 extern int DAT_012003ec;
 extern int DAT_011f4288;
 struct Obj

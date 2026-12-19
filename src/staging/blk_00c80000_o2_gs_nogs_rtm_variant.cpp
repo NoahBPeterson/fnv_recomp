@@ -7566,10 +7566,6 @@ struct MeshMemoryScope
         g_tlsBlock.m_2b4 = saved;
     }
 };
-inline void* __cdecl operator new[](unsigned int size)
-{
-    return DAT_011f6238.Allocate(size);
-}
 struct FourFloatComponents
 {
     float unk00, unk04, unk08, unk0c;

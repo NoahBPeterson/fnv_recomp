@@ -1,6 +1,7 @@
 #include "../../../include/BSSimpleArray.h"
 // fallout_shared/facegen/bsfacegenmanager.cpp: BSFaceGenManager, FGModelCache, BSFaceGenModelMap_t, TESRace and more (111 functions)
 
+#include <cstring>
 #include <windows.h>
 #include "../../../include/FaceGenMatrix.h"
 #include "../../../include/BSStringT.h"
@@ -22,13 +23,11 @@ struct NiNode;
 
 extern BSFaceGenManager* DAT_011d59e8;
 void BSFaceGenManager_InitializeSystem();
-extern "C" void* memset(void*, int, unsigned int);
 #include "../../../include/TESRace.h"
 #include "../../../include/ENUM_FORM_ID.h"
 #include "../../../include/SEX.h"
 #include "../../../include/TESActorBase.h"
 extern "C" char* __insecure_strcpy(char*, const char*);
-char* FUN_00ec6380(char*, const char*);
 extern const char* DAT_0119b734[2];
 extern float DAT_01016970;
 #include "../../../include/NiPointer.h"
@@ -183,9 +182,9 @@ char* BSFaceGenManager::GetHairName(char* apHairName, int aeHairPart)
 {
     __insecure_strcpy(apHairName, DAT_0104aad0);
     if (aeHairPart > -1 && aeHairPart < 2)
-        FUN_00ec6380(apHairName, DAT_0119b734[aeHairPart]);
+        std::strcat(apHairName, DAT_0119b734[aeHairPart]);
     else
-        FUN_00ec6380(apHairName, DAT_0119b734[0]);
+        std::strcat(apHairName, DAT_0119b734[0]);
     return apHairName;
 }
 

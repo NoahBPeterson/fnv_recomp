@@ -56,7 +56,6 @@ extern "C" float __cdecl GetAccumulatedValue();
 struct FUN_00a3ea40_cls {
     void NiPathInterpolator_SetConstantVelocityData();
 };
-struct P03MM { void* Allocate(unsigned int); };
 void* _memmove(void* d, const void* s, unsigned int n);
 // Animation position/tangent payload: aggregate initialization and no constructor, unlike Vec3.
 struct AnimationPositionPayload { float x, y, z; };
@@ -67,7 +66,7 @@ struct TCBKeyS {
     AnimationPositionPayload out;
     float extra[6];
     ~TCBKeyS() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 bool FindKeyIndex(float t, TCBKeyS* keys, unsigned int count, unsigned int* idx, unsigned int stride);
@@ -174,7 +173,7 @@ struct TempArrayElement
     ~TempArrayElement() {}
     static void* operator new[](unsigned int size)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(size);
+        return g_memoryManager.Allocate(size);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -192,7 +191,7 @@ struct BezFloatKey {
     float inTan;
     float outTan;
     ~BezFloatKey() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 float GenInterpFloat(float t, BezFloatKey* keys, int type, unsigned int count, unsigned int stride);
@@ -1111,10 +1110,10 @@ struct VertexRecord {
     int x, y, z, w;
     ~VertexRecord() {}
     void LoadBinaryFields_00a27430(int);
-    static void* operator new[](unsigned int size) { return ((P03MM*)&g_memoryManager)->Allocate(size); }
+    static void* operator new[](unsigned int size) { return g_memoryManager.Allocate(size); }
 };
 VertexRecord* __cdecl CreateVertexRecords(int v, unsigned int count);
-// MemoryManager, P03MM, AnimationPositionPayload, NiPoint3 come from the pack header.
+// MemoryManager, AnimationPositionPayload, NiPoint3 come from the pack header.
 extern MemoryManager g_memoryManager;
 void* _memmove(void* d, const void* s, unsigned int n);
 struct TCBKeyS;
@@ -1127,7 +1126,7 @@ struct AnimKeyBase {
 };
 struct LinPosKey : AnimKeyBase {
     AnimationPositionPayload pos;
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p) { g_memoryManager.Deallocate(p); }
 };
 bool InsertLinPosKey(float t, LinPosKey** pKeys, unsigned int* pCount);
@@ -1159,8 +1158,8 @@ bool __cdecl A2AE90BaseIsEqual(A2AE90Light* pkA, A2AE90Light* pkB);
 bool __cdecl IsLightEqual(A2AE90Light* pkA, A2AE90Light* pkB);
 // FNV candidate v2: AllocateBezierKeys (0x00a2af30, 61 bytes)
 // return new BezierKeyS[count]; with sizeof(element)=76 (0x4c), non-trivial dtor -> 4-byte cookie,
-// class-specific operator new[] inlining to ((P03MM*)&g_memoryManager)->Allocate(n).
-// Packet TU already provides MemoryManager/AnimationPositionPayload/P03MM/g_memoryManager/TCBKeyS(64B);
+// class-specific operator new[] inlining to g_memoryManager.Allocate(n).
+// Packet TU already provides MemoryManager/AnimationPositionPayload/g_memoryManager/TCBKeyS(64B);
 // element type must be 76 bytes, so it is a distinct type, not the packet's TCBKeyS.
 struct BezierKeyS {
     float time;
@@ -1169,7 +1168,7 @@ struct BezierKeyS {
     AnimationPositionPayload out;
     float extra[9];
     ~BezierKeyS() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 BezierKeyS* __cdecl AllocateBezierKeys(unsigned int count);
@@ -2070,7 +2069,7 @@ struct KeyframeElement {
     ~KeyframeElement();
     void LoadBaseAndThreeValues(void* context);
     static void* operator new[](unsigned int bytes) {
-        return ((P03MM*)&g_memoryManager)->Allocate(bytes);
+        return g_memoryManager.Allocate(bytes);
     }
 };
 KeyframeElement* __cdecl AllocateKeyframeElements(void* context, unsigned int count);
@@ -2094,7 +2093,7 @@ struct Arr8 {
     char c;
     ~Arr8() {}
     __forceinline static void* operator new[](unsigned int n) {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     __forceinline static void operator delete[](void* p, unsigned int) {
         g_memoryManager.Deallocate(p);
@@ -2547,7 +2546,7 @@ struct FloatKey {
     float time;
     float value;
     ~FloatKey() throw() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
 };
 void __cdecl FUN_00ec44d0(void* dst, const void* src, unsigned int count);
 float __cdecl GetValueAtTime(float t, TCBKeyS* keys, int type, unsigned int count, unsigned int stride);
@@ -2572,7 +2571,7 @@ struct BezPosKey {
     AnimationPositionPayload unk34;
     AnimationPositionPayload unk40;
     ~BezPosKey() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p) { g_memoryManager.Deallocate(p); }
 };
 void BezSortKeys(BezPosKey* keys, unsigned int count, unsigned int stride);
@@ -2710,7 +2709,7 @@ struct ArrayElementA2BE60 {
     int unk3c;
     ArrayElementA2BE60() throw();
     ~ArrayElementA2BE60() {}
-    static void* operator new[](unsigned int size) throw() { return reinterpret_cast<P03MM*>(&DAT_011f6238)->Allocate(size); }
+    static void* operator new[](unsigned int size) throw() { return g_memoryManager.Allocate(size); }
 };
 
 // @fnv 0x00a2be60

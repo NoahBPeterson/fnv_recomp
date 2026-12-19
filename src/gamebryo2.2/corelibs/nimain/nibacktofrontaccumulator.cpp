@@ -131,12 +131,11 @@ unsigned char __stdcall NiBackToFrontAccumulator_IsEqual(NiObject* pkObject)
     return r != 0;
 }
 
-extern const char g_011f5f74_arg1[];
 // @fnv 0x00aa0e50
 // src: COMMUNITY 0x00aa0e50
-const char* __cdecl NiBackToFrontAccumulator_GetRTTI()
+const NiRTTI* NiBackToFrontAccumulator::GetRTTI() const
 {
-    return g_011f5f74_arg1;
+    return &ms_kRTTI;
 }
 
 struct S_00aa0d00_Renderer;

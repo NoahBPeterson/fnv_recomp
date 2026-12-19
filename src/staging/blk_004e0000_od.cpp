@@ -7,6 +7,7 @@
 #include "../../include/layout_support.h"
 #undef _ULARGE_INTEGER
 #include "../../include/BSTextureManager.h"
+#include "../../include/BSFadeMultipliers.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiTMallocInterface.h"
 #include "../../include/Setting.h"
@@ -702,8 +703,6 @@ double MaxOrEq(float afValue, double b)
         r = b;
     return r;
 }
-
-extern unsigned char DAT_011ad7b4;
 
 // @fnv 0x004e20b0
 // src: COMMUNITY 0x004e20b0

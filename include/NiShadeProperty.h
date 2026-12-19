@@ -8,13 +8,14 @@ class NiShadeProperty : public NiProperty
   public:
     NiShadeProperty();
     virtual ~NiShadeProperty();
+    static const NiRTTI ms_RTTI;
 
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& cloning);
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* pkStrings);
 
@@ -34,7 +35,6 @@ class NiShadeProperty : public NiProperty
     int GetShaderPropertyType();
     int FUN_00441110();
     NiObject* CreateClone_00a81480(CloningProcess& cloning);
-    void NiDitherProperty_LoadBinary(NiStream& stream);
     bool NiCullingProperty_IsEqual(NiObject* object);
     void SaveToStream(NiStream& stream);
     void* Destroy(unsigned int flags);

@@ -9,7 +9,7 @@
 //   0x00ae8a40  BSSoundInfo::BSSoundInfo  (173 bytes)
 //   0x00ae8af0  BSSoundInfo::~BSSoundInfo  (74 bytes)
 //
-// (572 bytes) and BSSoundInfo (596 bytes); member names and offsets match
+// Retail x86 layout: BSAudioDefinition (572 bytes) and BSSoundInfo (596 bytes).
 #ifndef FNV_BSAUDIODEFINES_H
 #define FNV_BSAUDIODEFINES_H
 
@@ -24,6 +24,13 @@ FNV_STATIC_ASSERT(sizeof(NiPoint3) == 0xC);
 FNV_STATIC_ASSERT(offsetof(NiPoint3, x) == 0x0);
 FNV_STATIC_ASSERT(offsetof(NiPoint3, y) == 0x4);
 FNV_STATIC_ASSERT(offsetof(NiPoint3, z) == 0x8);
+
+// Unlike the retail-only checks, these also validate the native overlay.
+#if defined(_M_X64)
+#define FNV_AUDIO_LAYOUT_CHECK(condition) static_assert((condition), #condition)
+#else
+#define FNV_AUDIO_LAYOUT_CHECK(condition) FNV_STATIC_ASSERT(condition)
+#endif
 
 #pragma pack(push, 4)
 class BSAudioDefinition
@@ -110,20 +117,21 @@ class BSAudioDefinition
     }
 };
 #pragma pack(pop)
-FNV_STATIC_ASSERT(sizeof(BSAudioDefinition) == 572);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, pName) == 0);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, Name) == 4);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, pFileName) == 264);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, FileName) == 268);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, fFirstValue) == 528);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, fSecondValue) == 532);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, Location) == 536);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, uiSoundFlags) == 548);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, m_fMinimumDistance) == 552);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, m_fMaximumDistance) == 556);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, m_uiSoundParameterA) == 560);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, m_uiSoundParameterB) == 564);
-FNV_STATIC_ASSERT(offsetof(BSAudioDefinition, m_uiSoundParameter6) == 568);
+// Under pack(4), the two pointers widen and the buffers and scalars remain fixed.
+FNV_AUDIO_LAYOUT_CHECK(sizeof(BSAudioDefinition) == 564 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, pName) == 0);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, Name) == sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, pFileName) == 260 + sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, FileName) == 260 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, fFirstValue) == 520 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, fSecondValue) == 524 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, Location) == 528 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, uiSoundFlags) == 540 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, m_fMinimumDistance) == 544 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, m_fMaximumDistance) == 548 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, m_uiSoundParameterA) == 552 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, m_uiSoundParameterB) == 556 + 2 * sizeof(char*));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSAudioDefinition, m_uiSoundParameter6) == 560 + 2 * sizeof(char*));
 
 #pragma pack(push, 4)
 // pdb: class BSSoundInfo, size 0x254, 7 members
@@ -165,14 +173,15 @@ class BSSoundInfo
     }
 };
 #pragma pack(pop)
-FNV_STATIC_ASSERT(sizeof(BSSoundInfo) == 596);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_uiSoundID) == 0);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_fSoundVolume) == 4);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_fFadeDuration) == 8);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_uiValueAt0C) == 12);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_uiPlaybackFlags) == 16);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_bValueAt14) == 20);
-FNV_STATIC_ASSERT(offsetof(BSSoundInfo, m_kAudioDefinition) == 24);
+FNV_AUDIO_LAYOUT_CHECK(sizeof(BSSoundInfo) == 24 + sizeof(BSAudioDefinition));
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_uiSoundID) == 0);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_fSoundVolume) == 4);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_fFadeDuration) == 8);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_uiValueAt0C) == 12);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_uiPlaybackFlags) == 16);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_bValueAt14) == 20);
+FNV_AUDIO_LAYOUT_CHECK(offsetof(BSSoundInfo, m_kAudioDefinition) == 24);
+#undef FNV_AUDIO_LAYOUT_CHECK
 
 template <class Allocator, class T>
 // @fnv 0x00ae7f90

@@ -1,7 +1,11 @@
 // bsaudio/bsgamesound.cpp: BSGameSound, BSGameSoundOperations, AudioPathFixer (24 functions)
 
+#include "audio_heap_bytes.h"
+#include "../bscore/bsrandom.h"
+#include <string.h>
 #include "../../include/BSWin32Audio.h"
 #include "../../include/BSAudioManager.h"
+#include "fnv_setting_globals.h"
 #include "../../include/BSGameSound.h"
 #include "../../include/MemoryManager.h"
 // LocalVec: unit-local copy of the former shared stand-in Vec. Its default constructor fills x/y/z with FLT_MAX here, unlike NiPoint3's empty one.
@@ -181,18 +185,6 @@ inline LocalVec::LocalVec()
     z = 3.402823466e+38F;
 }
 
-class MersenneTwister
-{
-  public:
-    MersenneTwister();
-    unsigned int GetRandomUInt(unsigned int);
-    static __forceinline MersenneTwister& GetRandomGenerator()
-    {
-        static MersenneTwister random;
-        return random;
-    }
-};
-
 // Operations not yet declared by the shared interface add no fields or virtual slots.
 struct BSGameSoundOperations : BSGameSound
 {
@@ -214,9 +206,6 @@ struct BSGameSoundOperations : BSGameSound
         ((void (__thiscall*)(BSGameSound*, bool))(*(void***)this)[5])(this, value);
     }
 };
-
-extern "C" unsigned int __cdecl strlen(const char*);
-extern "C" int __cdecl strcpy_s(char*, unsigned int, const char*);
 
 extern BSAudio* DAT_011f6d98;
 
@@ -278,10 +267,7 @@ bool BSGameSound::Prepare()
 {
     if (iModifierFlags & 2)
     {
-        unsigned int duration = iDurationInMS;
-        unsigned int zlimit = duration;
-        unsigned int time = MersenneTwister::GetRandomGenerator().GetRandomUInt(zlimit);
-        Seek(time);
+        Seek(MersenneTwister::GetRandomGenerator()->GetRandomUInt(iDurationInMS));
     }
     iStateFlags = true ? (iStateFlags | 0x800) : (iStateFlags & ~0x800);
     return true;
@@ -333,7 +319,7 @@ bool BSGameSound::SetFilename(const char* apFilename, bool abAllowDiskAccess)
         strcpy_s(pFilename, 260, apFilename);
     BSAudio::GetRandomGenerator()->vfn_18(pFilename);
     void(__cdecl * pfnCallback)(char*) = BSAudio::GetRandomGenerator()->GetCallback();
-    unsigned int iLength = strlen(pFilename);
+    const size_t iLength = strlen(pFilename);
     bool bDirectory = pFilename[iLength - 1] == '\\' || pFilename[iLength - 1] == '/';
     if (bDirectory && !iDirectoryHash)
         iDirectoryHash = ComputeSoundNameHash(pFilename);
@@ -545,9 +531,11 @@ bool BSWin32AudioInitialization::CheckResult(int aiResult, const char* unused)
 struct FUN_00aeac20
 {
     FUN_00aeac20(unsigned int a);
-    static void* operator new(unsigned int)
+    static void* operator new(size_t bytes)
     {
-        return g_memoryManager.Allocate(0x230);
+        // This declaration only describes the constructor, not its payload.
+        // Retain the PC allocation floor until the full type is recovered.
+        return g_memoryManager.Allocate(AudioHeapBytes(bytes < 0x230 ? 0x230 : bytes));
     }
 };
 struct FUN_00aea5c0
@@ -666,7 +654,7 @@ void BSWin32Audio::Shutdown()
     }
 }
 
-extern "C" char DAT_011f6d9c, DAT_01202800, DAT_011f6238;
+extern "C" char DAT_011f6238;
 extern "C" char DAT_010a3b10, DAT_010a3ae0, DAT_010a3a78, DAT_010a3a38, DAT_010a39f8, DAT_01100fa4;
 extern "C" __declspec(dllimport) void* __stdcall GetModuleHandleA(const char*);
 extern "C" int __stdcall DirectSoundCreate8_00ee81e0(int, void*, int);
@@ -691,9 +679,9 @@ struct FUN_00aea730_Class : Sound
 {
     char data[96];
     FUN_00aea730_Class(int);
-    static void* operator new(unsigned n)
+    static void* operator new(size_t n)
     {
-        return ((MemoryManager*)&DAT_011f6238)->Game_DoHeapAlloc(n);
+        return ((MemoryManager*)&DAT_011f6238)->Game_DoHeapAlloc(AudioHeapBytes(n));
     }
     static void operator delete(void*);
 };
@@ -712,19 +700,6 @@ struct Com
     virtual int __stdcall r5();
     virtual int __stdcall coop(int, int);
 };
-struct Text
-{
-    char b[4];
-    const char* Get2()
-    {
-        const char* z = this ? b + 4 : (DAT_01202800 = 0, &DAT_01202800);
-        return z;
-    }
-    const char* Get()
-    {
-        return Get2();
-    }
-};
 // The shared header does not yet declare this initialization entry point.
 // @fnv 0x00aea230
 void BSWin32AudioInitialization::SetWindow(int aiWindow)
@@ -735,7 +710,7 @@ void BSWin32AudioInitialization::SetWindow(int aiWindow)
     this->hWnd = (void*)aiWindow;
     if (this->bInitialized)
         return;
-    if (*(const unsigned char*)((Text*)&DAT_011f6d9c)->Get())
+    if (g_011f6d9c.uValue.b)
     {
         GetModuleHandleA(0);
         iResult = DirectSoundCreate8_00ee81e0(0, &this->pDirectSound, 0);
@@ -767,8 +742,6 @@ void BSWin32AudioInitialization::SetWindow(int aiWindow)
     BSAudioManager::GetRandomGenerator().BSAudioManager_Initialize();
     FUN_00ad7020(0);
 }
-
-extern "C" int __cdecl strcat_s(char*, unsigned int, const char*);
 
 struct AudioPathFixer
 {

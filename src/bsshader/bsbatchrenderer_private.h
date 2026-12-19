@@ -21,11 +21,6 @@ __forceinline int BSBatchRenderer_Max(int a, int b)
 }
 #include "MemoryManager.h"
 extern MemoryManager g_memoryManager;
-class BSBatchRenderer__AlphaList
-{
-  public:
-    BSBatchRenderer__GeometryGroup* Remove(BSBatchRenderer__GeometryGroup*&);
-};
 #pragma pack(push, 4)
 struct BSBatchRenderer__PassGroup
 {
@@ -52,14 +47,20 @@ class BSBatchRenderer__PassList
     {
         unsigned int ItemUpdateArray;
     } Allocator;
+    BSBatchRenderer__PassList() : pHead(nullptr), pTail(nullptr), m_pCachedListItems(nullptr), Allocator{} {}
     __declspec(nothrow) void ResetPassList();
-    __declspec(nothrow) virtual ~BSBatchRenderer__PassList()
+    void Reset()
     {
         ResetPassList();
         m_pCachedListItems = pHead;
-        pHead = 0;
-        pTail = 0;
+        pHead = nullptr;
+        pTail = nullptr;
         Allocator.ItemUpdateArray = 0;
+    }
+    // @fnv 0x00b656b0
+    __declspec(nothrow) virtual ~BSBatchRenderer__PassList()
+    {
+        Reset();
         ResetPassList();
     }
 };
@@ -77,6 +78,11 @@ class BSBatchRenderer__GeometryGroup
     ~BSBatchRenderer__GeometryGroup();
 };
 #pragma pack(pop)
+
+void __cdecl ClearPassList(BSBatchRenderer__PassList* list, int alphaPass);
+void __cdecl BSBatchRenderer_RenderPassImmediately(BSBatchPass::RenderPass* pass, unsigned int id, bool alphaTest,
+                                                  bool alphaPass, bool geometryStates);
+
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__PassGroup) == 104);
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__RenderPassInfo) == 8);
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__RenderPass) == 12);

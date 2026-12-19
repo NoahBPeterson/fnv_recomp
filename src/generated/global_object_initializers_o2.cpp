@@ -381,8 +381,7 @@ GlobalObjectO2_00a7b610 g_011f5ee0(g_011f5ee0_arg0, g_011f5ee0_arg1);
 GlobalObjectO2_00a7b610 NiScreenLODData_ms_RTTI(g_011f5ee8_arg0, g_011f5ee8_arg1);
 // @fnv 0x00fb63b0
 GlobalObjectO2_00a7b610 g_011f5ef0(g_011f5ef0_arg0, g_011f5ef0_arg1);
-// @fnv 0x00fb63d0
-GlobalObjectO2_00a7b610 g_011f5ef8(g_011f5ef8_arg0, g_011f5ef8_arg1);
+// 0x00fb63d0: owned by NiRangeLODData::ms_RTTI.
 // @fnv 0x00fb63f0
 GlobalObjectO2_00a7b610 g_011f5f04(g_011f5f04_arg0, g_011f5f04_arg1);
 // @fnv 0x00fb6410
@@ -417,9 +416,7 @@ GlobalObjectO2_00a7b610 NiDepthStencilBuffer_ms_RTTI(g_011f603c_arg0, g_011f603c
 // @fnv 0x00fb6620
 // pdb: `dynamic initializer for 'NiSingleShaderMaterial::ms_RTTI'' | NiSingleShaderMaterial.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiSingleShaderMaterial_ms_RTTI(g_011f6048_arg0, g_011f6048_arg1);
-// @fnv 0x00fb6640
-// pdb: `dynamic initializer for 'NiLODData::ms_RTTI'' | NiLODData.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f6050(g_011f6050_arg0, g_011f6050_arg1);
+// 0x00fb6640: owned by NiLODData::ms_RTTI.
 // @fnv 0x00fb6660
 // pdb: `dynamic initializer for 'NiBackToFrontAccumulator::ms_RTTI'' | NiBackToFrontAccumulator.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f6058(g_011f6058_arg0, g_011f6058_arg1);
@@ -2618,9 +2615,6 @@ GlobalObjectO2_00a7b610 NiRenderTargetGroup_ms_RTTI(g_012708ec_arg0, g_012708ec_
 // @fnv 0x00fc7990
 // pdb: `dynamic initializer for 'NiFragmentMaterial::ms_RTTI'' | NiFragmentMaterial.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiFragmentMaterial_ms_RTTI(g_012708f8_arg0, g_012708f8_arg1);
-// @fnv 0x00fc79b0
-// pdb: `dynamic initializer for 'NiShaderDeclaration::ms_RTTI'' | NiShaderDeclaration.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 NiShaderDeclaration_ms_RTTI(g_01270900_arg0, g_01270900_arg1);
 // @fnv 0x00fc79d0
 // pdb: `dynamic initializer for 'NiSCMExtraData::ms_RTTI'' | NiSCMExtraData.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiSCMExtraData_ms_RTTI(g_01270908_arg0, g_01270908_arg1);

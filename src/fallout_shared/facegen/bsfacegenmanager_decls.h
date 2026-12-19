@@ -14,7 +14,6 @@ class FaceGenCoordArray
     void resize(unsigned int, bool);
 };
 extern "C" char* __insecure_strcpy(char*, const char*);
-char* FUN_00ec6380(char*, const char*);
 extern const char* DAT_0119b734[2];
 extern float DAT_01016970;
 #include "../../../include/NiPointer.h"

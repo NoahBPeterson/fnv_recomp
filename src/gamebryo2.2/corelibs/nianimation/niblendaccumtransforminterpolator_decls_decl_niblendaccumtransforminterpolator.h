@@ -1,16 +1,6 @@
 #pragma once
 
-struct AccumRotationMatrix
-{
-    float m[9];
-};
-
-struct AccumItem
-{
-    float time;
-    NiQuatTransform value, accum;
-    AccumRotationMatrix rotation;
-};
+#include "../../../../include/NiAccumItem.h"
 
 class NiBlendInterpolator__InterpArrayItem
 {

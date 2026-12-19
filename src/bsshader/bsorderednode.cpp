@@ -1,55 +1,14 @@
 // bsshader/bsorderednode.cpp: BSOrderedNode, NiBound (6 functions)
-
-#include "../../include/NiBinaryStream.h"
-#include "../../include/NiBound.h"
-#include "../../include/NiCullingProcess.h"
-#include "../../include/NiNode.h"
 #include "../../include/NiStream.h"
+#include "../../include/BSOrderedNode.h"
+#include "../../include/NiViewerStrings.h"
+#include "../../include/NiDefaultBound.h"
+#include "../../include/BSCullingProcess.h"
+#include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiTransform.h"
+#include "fnv_native_stream_bytes.h"
 
-// The legacy declarations header defines NiSphere again, so retain its other declarations here.
-// These loaders use different callback slots in their original stream layouts.
-inline unsigned int NiBinaryStream::Read(void* buffer, unsigned int bytes)
-{
-    unsigned int size = 1;
-    unsigned int result = (*reinterpret_cast<NIBINARYSTREAM_READFN*>(reinterpret_cast<char*>(this) + 8))(
-        this, buffer, bytes, &size, 1);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += result;
-    return result;
-}
-
-inline unsigned int NiBinaryStream::BinaryRead(void* buffer, unsigned int bytes)
-{
-    unsigned int size = 1;
-    unsigned int result = (*reinterpret_cast<NIBINARYSTREAM_READFN*>(reinterpret_cast<char*>(this) + 12))(
-        this, buffer, bytes, &size, 1);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += result;
-    return result;
-}
-// Preserve the field offsets used by the two original loaders.
-inline unsigned int NiStream::version()
-{
-    return *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4);
-}
-
-inline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c);
-}
-
-inline NiBinaryStream& NiStream::Istr()
-{
-    return **reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x250);
-}
-
-class BSOrderedNode : public NiNode
-{
-  public:
-    NiSphere bound;
-    bool staticBound;
-    void LoadBinary(NiStream&);
-};
-// Calls NiNode::LoadBinary, loads bound from the stream, and reads staticBound when stream.version() > 23, otherwise sets it to true.
+// BS versions through 23 have no static-bound byte.
 // @fnv 0x00bc2e80
 // pdb: BSOrderedNode::LoadBinary | BSOrderedNode.obj | retail, upstream name already matches, high
 // pdb params: kStream
@@ -57,9 +16,11 @@ void BSOrderedNode::LoadBinary(NiStream& kStream)
 {
     NiNode::LoadBinary(kStream);
     bound.LoadBinary(kStream);
-    if (kStream.version() > 23)
+    if (kStream.m_BSStreamHeader.uiVersion > 23)
     {
-        kStream.GetBinaryStream()->Read(&staticBound, 1);
+        unsigned char flag;
+        FnvStartup::ReadStreamValue(kStream, flag);
+        staticBound = flag != 0;
     }
     else
     {
@@ -91,66 +52,41 @@ bool NiBound::IsDifferent(const NiBound& b)
 // accumulator is closed.
 // ---------------------------------------------------------------------------
 
-// The accumulator of the culling process.
-class DummyAccum
-{
-  public:
-    void RenderBound(NiBound& bound, int flag);
-    void DispatchBatchRenderer();
-};
-
-// The node the culling code works on.  Its layout is the one of a
-// BSOrderedNode: the data of the node, the bound sphere and the flag that
-// tells whether the bound is static.
-class DummyNode
-{
-  public:
-    unsigned char unk00[0x20];  // +0x00
-    NiBound* pBound;            // +0x20  bound of a node without a static bound
-    unsigned char unk24[0x44];  // +0x24
-    NiTransform xform;          // +0x68
-    unsigned char unk9c[0x10];  // +0x9c
-    NiSphere bound;             // +0xac
-    bool staticBound;           // +0xbc
-    void NiNode_OnVisible(NiCullingProcess* culling);
-    void BSOrderedNode_OnVisible(NiCullingProcess* arCuller);
-};
-
-// The bound a node without a bound of its own is given.
-extern NiBound g_defaultBound;
+#if defined(_M_IX86)
+static_assert(offsetof(BSCullingProcess, m_acRendererDataA) == 0xc4, "PC culler accumulator slot");
+#endif
 
 // @fnv 0x00bc2d70
 // src: XBOX_RETAIL_PDB 0x00bc2d70
 // pdb: BSOrderedNode::OnVisible | BSOrderedNode.obj | retail, object-file gap fill, high
 // pdb params: arCuller
 // pdb locals: paccum, kboundWorldCenter, bound
-void DummyNode::BSOrderedNode_OnVisible(NiCullingProcess* arCuller)
+void BSOrderedNode::OnVisible(NiCullingProcess& arCuller)
 {
-    // The extended culling process stores its accumulator beyond the shared base.
-    DummyAccum* accum = *reinterpret_cast<DummyAccum**>(reinterpret_cast<char*>(arCuller) + 0xc4);
+    // The accumulator at +0xc4 belongs to the extended culler. Plain or
+    // unattached cullers still traverse the children without a render group.
+    auto* process = dynamic_cast<BSCullingProcess*>(&arCuller);
+    auto* accum = process ? BSShaderAccumulator::FromAccumulator(process->m_acRendererDataA.m_pObject) : nullptr;
+    if (!accum)
+    {
+        NiNode::OnVisible(arCuller);
+        return;
+    }
 
     if (staticBound)
     {
-        NiPoint3 centre;
-        xform.ComputeValue_00524c40(&centre, &bound);
-
-        // The original fills this storage without calling the NiBound constructor.
-        NiSphere storage;
-        NiBound& out = *reinterpret_cast<NiBound*>(&storage);
-        out.m_kCenter = centre;
-        out.m_fRadius = bound.m_fRadius * xform.m_fScale;
-        accum->RenderBound(out, 0);
+        NiBound out;
+        GetAlphaSortBound(out);
+        accum->StartGroupingAlphas(out, false);
     }
     else
     {
-        NiBound* b = pBound;
-        if (!b)
-            b = &g_defaultBound;
-        accum->RenderBound(*b, 0);
+        const auto* bound = reinterpret_cast<const NiBound*>(m_kWorldBound);
+        accum->StartGroupingAlphas(bound ? *bound : ::DAT_011f4288, false);
     }
 
-    NiNode_OnVisible(arCuller);
-    accum->DispatchBatchRenderer();
+    NiNode::OnVisible(arCuller);
+    accum->StopGroupingAlphas();
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
@@ -193,106 +129,31 @@ SpawnedObject* FUN_00bc2e00_cls::BSOrderedNode_CreateClone(void* kCloning)
     return obj;
 }
 
-struct FUN_00bc2ee0_cls : NiNode
-{
-    NiBound bound;
-    bool staticBound;
-
-    void NiNode_SaveBinary(NiStream& aStream);
-    void BSOrderedNode_SaveBinary(NiStream& kStream);
-};
-
-// Calls the base loader, loads the bound sphere from the stream, then reads one byte into staticBound.
+// The PC writer always emits the current format, including the static-bound byte.
 // @fnv 0x00bc2ee0
 // src: XBOX_RETAIL_PDB 0x00bc2ee0
 // pdb: BSOrderedNode::SaveBinary | BSOrderedNode.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void FUN_00bc2ee0_cls::BSOrderedNode_SaveBinary(NiStream& kStream)
+void BSOrderedNode::SaveBinary(NiStream& kStream)
 {
-    NiNode_SaveBinary(kStream);
-    bound.LoadBinary(kStream);
-
-    kStream.Istr().BinaryRead(static_cast<void*>(&staticBound), 1);
+    NiNode::SaveBinary(kStream);
+    bound.SaveBinary(kStream);
+    FnvStartup::WriteStreamValue(kStream, static_cast<unsigned char>(staticBound));
 }
 
-struct S_00bc2f30_Arr
-{
-    int unk00;
-    int unk04;
-    unsigned short size;
-    unsigned short esize;
-    unsigned short unk0c;
-    unsigned short growBy;
-    void FUN_0096ad30(unsigned int);
-    void FUN_0096ae90(unsigned int, char*&);
-};
-struct S_00bc2f30_Base
-{
-    void NiNode_GetViewerStrings(S_00bc2f30_Arr* a);
-};
-extern const char* BSOrderedNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f84 (old: DAT_01201f84/g_01201f84)
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* s);
-char* __cdecl NiGetViewerString(const char* pcPrefix, ...);
-struct S_00bc2f30_Cls : S_00bc2f30_Base
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    NiTransform m68;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    NiBound mAC;
-    unsigned char mBC;
-    void BSOrderedNode_GetViewerStrings(S_00bc2f30_Arr* pkStrings);
-};
-__forceinline void S_00bc2f30_Add(S_00bc2f30_Arr* a, char* s)
-{
-    unsigned int i = a->esize;
-    if (i >= a->size)
-        a->FUN_0096ad30(i + a->growBy);
-    a->FUN_0096ae90(i, s);
-}
 // @fnv 0x00bc2f30
 // src: XBOX_RETAIL_PDB 0x00bc2f30
 // pdb: BSOrderedNode::GetViewerStrings | BSOrderedNode.obj | retail, unique string literal, high
 // pdb params: pkStrings
 // pdb locals: kboundWorldCenter, bound
-void S_00bc2f30_Cls::BSOrderedNode_GetViewerStrings(S_00bc2f30_Arr* pkStrings)
+void BSOrderedNode::GetViewerStrings(NiViewerStringsArray* pkStrings)
 {
-    NiNode_GetViewerStrings(pkStrings);
-    S_00bc2f30_Add(pkStrings, NiViewerStrings_NiGetViewerString_Title(BSOrderedNode_ms_RTTI));
-    S_00bc2f30_Add(pkStrings, NiGetViewerString("bHasStaticBound", mBC));
-    NiPoint3 sortVec;
-    m68.ComputeValue_00524c40(&sortVec, reinterpret_cast<const NiSphere*>(&mAC));
-    // The original fills this storage without calling the NiBound constructor.
-    NiSphere storage;
-    NiBound& b = *reinterpret_cast<NiBound*>(&storage);
-    b.m_fRadius = mAC.m_fRadius * m68.m_fScale;
-    b.m_kCenter = sortVec;
-    S_00bc2f30_Add(pkStrings, b.GetViewerString_00a7fb20("Alpha Sort Bound"));
+    NiNode::GetViewerStrings(pkStrings);
+    // PC 0x00fbaa00 initializes the descriptor at 0x01201f84 with this title.
+    AppendViewerString(*pkStrings, NiViewerStrings_NiGetViewerString_Title("BSOrderedNode"));
+    AppendViewerString(*pkStrings, NiGetViewerString("bHasStaticBound", staticBound));
+    // Unlike OnVisible, the viewer displays the transformed local sphere in both modes.
+    NiBound worldBound;
+    GetAlphaSortBound(worldBound);
+    AppendViewerString(*pkStrings, worldBound.GetViewerString_00a7fb20("Alpha Sort Bound"));
 }

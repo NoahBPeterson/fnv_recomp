@@ -15,6 +15,9 @@ class BSShaderLightingProperty : public BSShaderProperty
 {
   public:
     BSShaderLightingProperty();
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     BSShaderLightingProperty& operator=(const BSShaderLightingProperty& property);
 
     NiObject* MakeClone(CloningProcess& process);

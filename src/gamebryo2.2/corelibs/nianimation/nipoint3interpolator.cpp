@@ -123,8 +123,8 @@ void NiPoint3Interpolator::CreateObject(int state, bool force)
                 DAT_011f21ec = 0;
             }
             reinterpret_cast<GameTimerRecord*>(&g_timeGlobal)->SetGlobalTimeMultiplier(1.0f, true);
-            DAT_011f21c0 = 0;
-            DAT_011f21c4 = 0;
+            g_forcedCameraPath = 0;
+            g_queuedCameraPath = 0;
             DAT_011f21c8 = 0;
             if (state10)
                 state10->BGSCameraShot_FreeCamera();
@@ -135,7 +135,7 @@ void NiPoint3Interpolator::CreateObject(int state, bool force)
             state18 = 0.0f;
             state1c = 0;
             state20 = 0;
-            DAT_011f21dc = 0;
+            g_currentCameraPath = 0;
             DAT_011f21d3 = false;
             if (state28)
             {

@@ -185,18 +185,10 @@ void TESFile::SetCompileIndex(unsigned char index)
 }
 
 // @fnv 0x0043d410
-// pdb: ShadowSceneNode::UpdateObjectLighting | ShadowSceneNode.obj | debug, call graph, medium
-// pdb params: apObject, abActiveLightsOnly
-NiUpdateData::NiUpdateData(float time,bool updateControllers,bool isMultiThreaded)
-{
- // pad1..pad5 are the shared header's names for Gamebryo's update flags (+0x4 controllers, +0x5 multithreaded).
- this->fTime=time;
- this->pad1=updateControllers;
- this->pad2=isMultiThreaded;
- pad3=false;
- pad4=false;
- pad5=false;
-}
+// PC stores time, then two byte flags at +4/+5 and clears +6 through +8.
+NiUpdateData::NiUpdateData(float time, bool updateControllers, bool isMultiThreaded)
+    : fTime(time), pad1(updateControllers), pad2(isMultiThreaded), pad3(false), pad4(false), pad5(false)
+{}
 
 // @fnv 0x004b9ba0
 void* BGSReconstructFormsInAllFilesMap::GetFirstPos()

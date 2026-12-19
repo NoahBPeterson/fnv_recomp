@@ -16974,11 +16974,6 @@ extern __declspec(thread) int g_iCCE860AllocTag;
 class CCE860MemoryManager;
 extern CCE860MemoryManager g_kCCE860MemoryManager;
 
-inline void __cdecl operator delete(void* pvMem)
-{
-    reinterpret_cast<MemoryManager&>(g_kCCE860MemoryManager).Deallocate(pvMem);
-}
-
 class CCE860Data {
 public:
     ~CCE860Data();

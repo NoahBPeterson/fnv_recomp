@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- Save this as FalloutNV-x64.local.props and fill in the paths that apply. -->
+    <FnvFfmpegRoot></FnvFfmpegRoot>
+    <FnvFfmpegRootWin32></FnvFfmpegRootWin32>
+    <FnvGameRoot></FnvGameRoot>
+    <!-- Optional: relink an existing, full x64 build including its ordered object overrides. -->
+    <FnvLinkBaseline></FnvLinkBaseline>
+    <FnvLinkBaselineWin32></FnvLinkBaselineWin32>
+  </PropertyGroup>
+</Project>

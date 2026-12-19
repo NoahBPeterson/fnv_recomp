@@ -1,51 +1,248 @@
+#include "nishaderregisterstream.h"
+#include "../../../../include/MemoryManager.h"
+#include "../../../../include/NiDX9Renderer.h"
+#include "../../../../include/NiRTTI.h"
+#include <d3d9.h>
+#include <limits.h>
+#include <new>
 
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
+extern MemoryManager g_memoryManager;
 
-#include "../../../../include/BSFadeNode.h"
-#include "../../../../include/NiRenderer.h"
+#if !defined(_WIN64)
+static_assert(sizeof(NiShaderDeclaration) == 8);
+static_assert(sizeof(NiD3DShaderDeclaration) == 0x2c);
+static_assert(sizeof(NiDX9ShaderDeclaration) == 0x38);
+static_assert(offsetof(NiDX9ShaderDeclaration, m_pkElements) == 0x2c);
+static_assert(offsetof(NiDX9ShaderDeclaration, m_hVertexDecl) == 0x30);
+static_assert(offsetof(NiDX9ShaderDeclaration, m_bSoftwareVertexProcessing) == 0x34);
+static_assert(sizeof(NiD3DShaderRegisterEntry) == 0x1c);
+static_assert(offsetof(NiD3DShaderRegisterEntry, input) == 8);
+static_assert(offsetof(NiD3DShaderRegisterEntry, usageIndex) == 0x18);
+static_assert(sizeof(NiD3DShaderDeclaration__ShaderRegisterStream) == 0x10);
+static_assert(offsetof(NiD3DShaderDeclaration__ShaderRegisterStream, entries) == 8);
+#endif
 
-extern void* DAT_010ee70c;
+// @fnv 0x00fc79b0
+const NiRTTI NiShaderDeclaration::ms_RTTI("NiShaderDeclaration", &NiObject::ms_RTTI);
 
-struct NiD3DVertexDeclaration
-{
-    void* m_vtbl;
-    void* m_auiShapeKeys[0x2b / 4];
-    void* m_pkVertexElements;
-    void* m_pkD3DVertexDeclaration;
-    char m_flag;
-    void Construct();
-    char NiD3DShaderDeclaration_Initialize(NiRenderer*, unsigned int, unsigned int);
-    virtual void vfn(int);
+// PC 0x00e7a760 writes these exact sizes. Share the table with the vertex
+// conversion routines even when only the declaration library is loaded.
+unsigned int DAT_0126f508[NiShaderDeclaration::SPTYPE_NONE] = {
+    4, 8, 12, 16, 4, 4, 4, 8, 4, 4, 8, 4, 8, 4, 4, 4, 8
 };
 
-// @fnv 0x00e76700
-// src: COMMUNITY 0x00e76700
-// pdb: NiXenonShaderDeclaration::Create | NiXenonShaderDeclaration.obj | retail, call graph, medium
-// pdb params: pkRenderer, uiMaxStreamEntryCount, uiStreamCount
-// pdb locals: pkShaderDeclaration
-NiD3DVertexDeclaration* NiDX9ShaderDeclaration_Create(NiRenderer* renderer, unsigned int maxStreamEntries, unsigned int streamCount)
+// @fnv 0x00e78840
+NiD3DShaderDeclaration::NiD3DShaderDeclaration()
+    : m_pkRenderer(nullptr), m_pkVBManager(nullptr), m_pkD3DDevice(nullptr),
+      m_uiDeclSize(0), m_uiCurrDeclIndex(0), m_uiMaxStreamEntryCount(0),
+      m_uiStreamCount(0), m_pkStreamEntries(nullptr), m_bModified(false)
 {
-    // The backend stream limit is not exposed by the shared NiRenderer base.
-    if (streamCount > *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(renderer) + 0x6e8))
-        return 0;
+}
 
-    NiD3DVertexDeclaration* pkShaderDeclaration = static_cast<NiD3DVertexDeclaration*>(BSFadeNode::operator new(0x38));
-    if (pkShaderDeclaration)
+// @fnv 0x00e78be0
+NiD3DShaderDeclaration::~NiD3DShaderDeclaration()
+{
+    if (m_pkStreamEntries)
     {
-        pkShaderDeclaration->Construct();
-        *reinterpret_cast<void**>(pkShaderDeclaration) = &DAT_010ee70c;
-        *reinterpret_cast<void**>(reinterpret_cast<char*>(pkShaderDeclaration) + 0x2c) = 0;
-        *reinterpret_cast<void**>(reinterpret_cast<char*>(pkShaderDeclaration) + 0x30) = 0;
-        *reinterpret_cast<char*>(reinterpret_cast<char*>(pkShaderDeclaration) + 0x34) = 0;
-        if (!pkShaderDeclaration->NiD3DShaderDeclaration_Initialize(renderer, maxStreamEntries, streamCount))
+        for (unsigned int i = 0; i < m_uiStreamCount; ++i)
+            delete[] m_pkStreamEntries[i].entries;
+        delete[] m_pkStreamEntries;
+    }
+    if (m_pkD3DDevice)
+        m_pkD3DDevice->Release();
+}
+
+// @fnv 0x00e78510
+NiDX9ShaderDeclaration::~NiDX9ShaderDeclaration()
+{
+    g_memoryManager.Deallocate(m_pkElements);
+    if (m_hVertexDecl)
+        m_hVertexDecl->Release();
+}
+
+// @fnv 0x00e76700
+NiDX9ShaderDeclaration* NiDX9ShaderDeclaration::Create(NiRenderer* renderer,
+    unsigned int maxEntries, unsigned int streamCount)
+{
+    auto* dx9 = static_cast<NiDX9Renderer*>(renderer);
+    if (!dx9 || !dx9->pD3DDevice || streamCount > dx9->GetMaxStreams())
+        return nullptr;
+
+    NiDX9ShaderDeclaration* declaration = nullptr;
+    try
+    {
+        declaration = new NiDX9ShaderDeclaration;
+        if (declaration->Initialize(dx9, maxEntries, streamCount))
+            return declaration;
+    }
+    catch (const std::bad_alloc&)
+    {
+        // NiMemObject now throws on allocation failure. Each constructed
+        // stream starts with a null entry array, so partial teardown is safe.
+    }
+    delete declaration;
+    return nullptr;
+}
+
+// @fnv 0x00e78c60
+bool NiD3DShaderDeclaration::Initialize(NiDX9Renderer* renderer, unsigned int maxEntries,
+                                        unsigned int streamCount)
+{
+    m_pkRenderer = renderer;
+    m_pkVBManager = renderer->GetVertexBufferManager();
+    m_pkD3DDevice = renderer->pD3DDevice;
+    m_pkD3DDevice->AddRef();
+    m_uiMaxStreamEntryCount = maxEntries;
+    m_uiStreamCount = streamCount;
+    m_pkStreamEntries = new NiD3DShaderDeclaration__ShaderRegisterStream[streamCount];
+    for (unsigned int i = 0; i < streamCount; ++i)
+        m_pkStreamEntries[i].entries = new NiD3DShaderRegisterEntry[maxEntries];
+    return true;
+}
+
+void NiDX9ShaderDeclaration::Invalidate()
+{
+    m_bModified = true;
+    if (m_hVertexDecl)
+    {
+        m_hVertexDecl->Release();
+        m_hVertexDecl = nullptr;
+    }
+}
+
+// @fnv 0x00e76450
+bool NiDX9ShaderDeclaration::SetEntryAlt(unsigned int stream, unsigned int index, unsigned int,
+    ShaderParameter input, ShaderParameterType type, ShaderParameterUsage usage,
+    unsigned int usageIndex, ShaderParameterTesselator tessellator)
+{
+    if (index >= m_uiMaxStreamEntryCount || stream >= m_uiStreamCount ||
+        static_cast<unsigned int>(type) >= SPTYPE_COUNT ||
+        static_cast<unsigned int>(usage) >= SPUSAGE_COUNT ||
+        static_cast<unsigned int>(tessellator) >= SPTESS_COUNT)
+        return false;
+    auto& entry = m_pkStreamEntries[stream].entries[index];
+    if (entry.input != input || entry.type != type || entry.usage != usage ||
+        entry.usageIndex != usageIndex || entry.tessellator != tessellator)
+    {
+        entry.input = input;
+        entry.type = (input == SHADERPARAM_NI_BLENDWEIGHT && type != SPTYPE_FLOAT16_4) ?
+            SPTYPE_FLOAT3 : type;
+        entry.usage = usage;
+        entry.usageIndex = usageIndex;
+        entry.tessellator = tessellator;
+        Invalidate();
+    }
+    return true;
+}
+
+// @fnv 0x00e76500
+bool NiDX9ShaderDeclaration::RemoveEntry(unsigned int index, unsigned int stream)
+{
+    if (index >= m_uiMaxStreamEntryCount || stream >= m_uiStreamCount)
+        return false;
+    auto& entry = m_pkStreamEntries[stream].entries[index];
+    entry.input = SHADERPARAM_INVALID;
+    entry.type = SPTYPE_NONE;
+    Invalidate();
+    return true;
+}
+
+// @fnv 0x00e76570
+bool NiDX9ShaderDeclaration::ClearAllEntries(unsigned int stream)
+{
+    if (stream >= m_uiStreamCount)
+        return false;
+    auto* entries = m_pkStreamEntries[stream].entries;
+    for (unsigned int i = 0; i < m_uiMaxStreamEntryCount; ++i)
+    {
+        entries[i].input = SHADERPARAM_INVALID;
+        entries[i].type = SPTYPE_NONE;
+    }
+    Invalidate();
+    return true;
+}
+
+// @fnv 0x00e76660
+unsigned int NiDX9ShaderDeclaration::AddEntry(const NiD3DShaderRegisterEntry& entry,
+                                              unsigned short stream)
+{
+    // PC type, method and usage tables 0x011bee68/0x011beeb0/0x011beecc
+    // map every active Gamebryo enum to the identically numbered D3D9 value.
+    auto& element = m_pkElements[m_uiCurrDeclIndex++];
+    element.Stream = stream;
+    element.Offset = static_cast<WORD>(entry.offset);
+    element.Type = static_cast<BYTE>(entry.type);
+    element.Method = static_cast<BYTE>(entry.tessellator);
+    element.Usage = static_cast<BYTE>(entry.usage);
+    element.UsageIndex = static_cast<BYTE>(entry.usageIndex);
+    return DAT_0126f508[entry.type];
+}
+
+// @fnv 0x00e76a80
+IDirect3DVertexDeclaration9* NiDX9ShaderDeclaration::GetD3DDeclaration()
+{
+    if (!m_bModified)
+        return m_hVertexDecl;
+    Invalidate();
+
+    unsigned int count = 0;
+    for (unsigned int i = 0; i < m_uiStreamCount; ++i)
+    {
+        auto& stream = m_pkStreamEntries[i];
+        stream.active = false;
+        for (unsigned int j = 0; j < m_uiMaxStreamEntryCount; ++j)
         {
-            pkShaderDeclaration->vfn(1);
-            pkShaderDeclaration = 0;
+            if (stream.entries[j].Active())
+            {
+                if (count == UINT_MAX / sizeof(*m_pkElements) - 1)
+                    return nullptr;
+                ++count;
+                stream.active = true;
+            }
         }
     }
-    else
+    if (!count)
     {
-        pkShaderDeclaration = 0;
+        m_uiDeclSize = 0;
+        return nullptr;
     }
-    return pkShaderDeclaration;
+    ++count; // D3DDECL_END
+    if (m_uiDeclSize < count)
+    {
+        g_memoryManager.Deallocate(m_pkElements);
+        m_pkElements = nullptr;
+    }
+    if (!m_pkElements)
+    {
+        m_pkElements = static_cast<D3DVERTEXELEMENT9*>(
+            g_memoryManager.Allocate(static_cast<unsigned int>(count * sizeof(*m_pkElements))));
+        if (!m_pkElements)
+            return nullptr;
+        m_uiDeclSize = count;
+    }
+
+    m_uiCurrDeclIndex = 0;
+    for (unsigned int i = 0; i < m_uiStreamCount; ++i)
+    {
+        auto& stream = m_pkStreamEntries[i];
+        if (!stream.active)
+            continue;
+        unsigned int offset = 0;
+        for (unsigned int j = 0; j < m_uiMaxStreamEntryCount; ++j)
+        {
+            auto& entry = stream.entries[j];
+            if (entry.Active())
+            {
+                entry.offset = offset;
+                offset += AddEntry(entry, static_cast<unsigned short>(i));
+            }
+        }
+        stream.stride = offset;
+    }
+
+    m_pkElements[m_uiCurrDeclIndex] = D3DDECL_END();
+    if (FAILED(m_pkD3DDevice->CreateVertexDeclaration(m_pkElements, &m_hVertexDecl)))
+        return nullptr;
+    m_bModified = false;
+    return m_hVertexDecl;
 }

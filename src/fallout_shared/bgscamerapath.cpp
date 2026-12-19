@@ -591,7 +591,7 @@ BGSCameraPath::~BGSCameraPath()
         {
             for (unsigned int i = 0; i < ItemUpdateArray; i++)
             {
-                BGSCameraPath* pChildPath = GetChildAt(i);
+                BGSCameraPath* pChildPath = GetCameraPathAt(i);
                 pChildPath->SetParentStub(0);
                 delete pChildPath;
             }
@@ -649,28 +649,19 @@ TESForm* BGSCameraPath::CreateDuplicateForm(bool abCreateEditorID, CameraPathMap
     return pClone_;
 }
 
-struct CameraResponse
-{
-    bool __thiscall FUN_00680c30();
-};
-struct CameraFlag
-{
-    bool __thiscall FUN_008256d0();
-};
-
 // @fnv 0x0058b510
 // src: COMMUNITY 0x0058b510
 // pdb: BGSCameraPath::GetCameraPathToPlay | BGSCameraPath.obj | retail, upstream name already matches, high
 // pdb params: apActionRef, apTargetRef
 // pdb locals: pretpath, icount, pgoodchild, i, pchildpath
-BGSCameraPath* BGSCameraPath::GetCameraPathToPlay(unsigned int apActionRef, unsigned int apTargetRef)
+BGSCameraPath* BGSCameraPath::GetCameraPathToPlay(TESObjectREFR* apActionRef, TESObjectREFR* apTargetRef)
 {
     BGSCameraPath* result = 0;
-    if (!FUN_00440d80())
+    if (!IsDeleted())
     {
-        if (FUN_00500940(apActionRef, apTargetRef)->FUN_00680c30())
+        if (GetConditions()->ContainsTrait(apActionRef, apTargetRef))
         {
-            if (IsFlag80Set() || !FUN_00891170()->FUN_008256d0())
+            if (IsFlag80Set() || !GetShotList()->IsEmpty())
             {
                 result = this;
             }

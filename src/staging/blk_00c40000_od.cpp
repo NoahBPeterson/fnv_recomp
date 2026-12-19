@@ -6,7 +6,7 @@
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
 #pragma pack(push, 4)
-#include "../../include/MemoryManager.h"
+#include "../../include/MemoryManagerGlobals.h"
 #include "../../include/NiColor.h"
 #include "../../include/NiColorA.h"
 #include "../../include/NiRTTI.h"
@@ -24,6 +24,7 @@
 #include "../../include/NiExtraData.h"
 #include "../../include/NiIntegerExtraData.h"
 #include "../../include/NiTriShape.h"
+#include "../../include/BSScissorTriShape.h"
 #include "../../include/RegSettingCollection.h"
 #include "../../include/Setting.h"
 #include "../../include/NiTimeController.h"
@@ -37,6 +38,7 @@
 #include "../../include/NiPSysModifier.h"
 #include "../../include/NiMemObject.h"
 #include "../../include/NiNode.h"
+#include "../../include/BSMultiBoundNode.h"
 #include "../../include/NiPSysPositionModifier.h"
 #include "../../include/NiBound.h"
 #include "../../include/NiTransform.h"
@@ -401,8 +403,7 @@ void* __thiscall FUN_00c47650_Class::BSMultiBoundNode_GetRTTI()
     return &g_01202e74;
 }
 
-struct P03MM { void* Allocate(unsigned int); void* AllocateScaled(unsigned int count); };
-extern P03MM g_memoryManager;
+struct P03MM { void* AllocateScaled(unsigned int count); };
 
 // @fnv 0x00c4a860
 // pdb: BSSimpleArray<NiFrustumPlanes,1024>::_Allocate | BSCompoundFrustum.obj | debug, vtable slot, medium
@@ -426,10 +427,8 @@ void __thiscall FUN_00c4a890::Deallocate(void* apMemory)
 
 namespace fnv_00c4a900 {
 struct P03MM {
-    void* Allocate(unsigned int);
     void* AllocateStorage_00c4a900(unsigned int a);
 };
-extern P03MM g_memoryManager;
 
 // @fnv 0x00c4a900
 // src: GUESS 0x00c4a900 (confidence: medium)
@@ -1141,7 +1140,7 @@ void* __thiscall FUN_00c40930_Class::FUN_00c40930(unsigned int flags)
 {
     FUN_00c3f8c0();
     if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 
@@ -1156,7 +1155,7 @@ void* __thiscall FUN_00c40960_Class::FUN_00c40960(int flags)
 {
     FUN_00c3fa70();
     if (flags & 1)
-        reinterpret_cast<MemoryManager*>(&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 }  // namespace fnv_00c40960
@@ -1174,7 +1173,7 @@ void* __thiscall FUN_00c409b0_Class::FUN_00c409b0(unsigned int flags)
 {
     ((FUN_00c409e0_Class*)this)->SetVirtualTable_00c409e0();
     if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 }  // namespace fnv_00c409b0
@@ -1190,7 +1189,7 @@ void* FUN_00c40a70_Class::FUN_00c40a70(unsigned int flags)
 {
     FUN_00c40aa0();
     if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 }  // namespace fnv_00c40a70
@@ -1208,7 +1207,7 @@ FUN_00c40b40_class* __thiscall FUN_00c40b40_class::FUN_00c40b40(int a)
 {
     vtbl = (int)&DAT_010c1670;
     if (a & 1)
-        reinterpret_cast<MemoryManager*>(&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 }  // namespace fnv_00c40b40
@@ -1430,7 +1429,6 @@ void __thiscall FUN_00c4a640_class::BSSimpleArray_NiFrustumPlanes_1024_CopyItems
 }
 
 namespace fnv_00c4a990 {
-extern P03MM g_memoryManager;
 void __cdecl FUN_00c4a8e0(void*);
 struct FUN_00c4a990_class {
     void __thiscall FUN_00c4a8e0();
@@ -1442,7 +1440,7 @@ void* FUN_00c4a990_class::FUN_00c4a990(unsigned int flags)
 {
     FUN_00c4a8e0();
     if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 }  // namespace fnv_00c4a990
@@ -1889,9 +1887,6 @@ void* __thiscall FUN_00c5eb20_Class::FUN_00c5eb20(unsigned int flags)
 namespace fnv_00c5eca0 {
 extern int DAT_010c30b8;
 extern "C" void __cdecl NiFree(void*);
-struct P03MM_Deallocate {
-    void __thiscall Deallocate(void*);
-};
 struct FUN_00c5eca0_Class {
     int* __thiscall FUN_00c5eca0(int arg);
 };
@@ -1905,7 +1900,7 @@ int* __thiscall FUN_00c5eca0_Class::FUN_00c5eca0(int aiFlags)
     result = *(int**)((char*)this + 4);
     NiFree(result);
     if (aiFlags & 1)
-        ((P03MM_Deallocate*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return (int*)this;
 }
 }  // namespace fnv_00c5eca0
@@ -2925,7 +2920,7 @@ void* FUN_00c4a960_Class::FUN_00c4a960(unsigned int flags)
 {
     UpdateFields_00c4a840();
     if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 
@@ -4437,61 +4432,10 @@ bool __thiscall FUN_00c46da0_class::BSMultiBoundNode_IsEqual(NiObject* apObject)
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 
-struct NewObject_b9649 {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9C;
-    unsigned int unkA0;
-    unsigned int unkA4;
-    unsigned int unkA8;
-    unsigned int unkAC;
-    unsigned int unkB0;
-    NewObject_b9649();
-    static void* operator new(unsigned int size) { return Object_DispatchCommandFour(size); }
-};
-
-// Allocates and constructs a NewObject_b9649 via its operator new and returns the pointer.
 // @fnv 0x00c46df0
-// pdb: BSMultiBoundNode::CreateObject | BSMultiBoundNode.obj | debug, object-file gap fill, medium
-NewObject_b9649* CreateNewObject() {
-    return new NewObject_b9649();
+NiObject* __cdecl BSMultiBoundNode_CreateObject()
+{
+    return new BSMultiBoundNode;
 }
 
 struct UpdateContext {
@@ -11435,30 +11379,17 @@ FUN_00c465a0::FUN_00c465a0()
     c = 4000;
 }
 
-struct NiPoint3;
-struct NiPoint2;
-struct FUN_00c5cf30 : NiTriShape {
-    FUN_00c5cf30(unsigned short usVertices, NiPoint3* pkVertex, NiPoint3* pkNormal,
-                      NiColorA* pkColor, NiPoint2* pkTexture, unsigned short usNumTextureSets,
-                      NiGeometryDataFlags eNBTMethod, unsigned short usTriangles,
-                      unsigned short* pusTriList, int aiLeft, int aiTop, int aiRight,
-                      int aiBottom);
-};
-// Constructs the NiTriShape base, sets its vtable, and stores aiLeft, aiTop, aiRight and aiBottom at offsets 0xc4 through 0xd0.
 // @fnv 0x00c5cf30
 // pdb: BSScissorTriShape::BSScissorTriShape | BSScissorTriShape.obj | retail, call graph, high
-FUN_00c5cf30::FUN_00c5cf30(unsigned short usVertices, NiPoint3* pkVertex,
+BSScissorTriShape::BSScissorTriShape(unsigned short usVertices, NiPoint3* pkVertex,
     NiPoint3* pkNormal, NiColorA* pkColor, NiPoint2* pkTexture,
-    unsigned short usNumTextureSets, NiGeometryDataFlags eNBTMethod,
+    unsigned short usNumTextureSets, NiGeometryData__DataFlags eNBTMethod,
     unsigned short usTriangles, unsigned short* pusTriList, int aiLeft, int aiTop,
     int aiRight, int aiBottom)
-    : NiTriShape(usVertices, pkVertex, pkNormal, static_cast<void*>(pkColor), pkTexture, usNumTextureSets,
-                 eNBTMethod, usTriangles, pusTriList)
+    : NiTriShape(usVertices, pkVertex, pkNormal, pkColor, pkTexture, usNumTextureSets,
+                 eNBTMethod, usTriangles, pusTriList),
+      m_iLeft(aiLeft), m_iTop(aiTop), m_iRight(aiRight), m_iBottom(aiBottom)
 {
-    *(int*)((char*)this + 0xc4) = aiLeft;
-    *(int*)((char*)this + 0xc8) = aiTop;
-    *(int*)((char*)this + 0xcc) = aiRight;
-    *(int*)((char*)this + 0xd0) = aiBottom;
 }
 
 namespace fnv_00c4b500 {

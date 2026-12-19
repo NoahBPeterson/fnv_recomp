@@ -33,4 +33,9 @@ public:
     float fRolloffFactor;           // +0x3C // src: XBOX_RETAIL_PDB +0x3c (old: m_fDopplerScale)
     float fGain;          // +0x40 // src: XBOX_RETAIL_PDB +0x40 (old: m_fDistanceScale)
     unsigned int iEvironmentType;  // +0x44 // src: XBOX_RETAIL_PDB +0x44 (old: m_uiListenerFlags)
+
+protected:
+    // Destroy already occupies the PC deleting-destructor slot. Do not add
+    // another virtual slot or allow delete through an abstract base pointer.
+    ~BSAudioListener();
 };

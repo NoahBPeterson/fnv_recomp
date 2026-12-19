@@ -234,7 +234,7 @@ public:
     void ProcessEntries_00ddc870();
     void FUN_00e0f6e0();
 };
-#include "../../include/MemoryManager.h"
+#include "../../include/MemoryManagerGlobals.h"
 #include "../../include/NiRTTI.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiGlobalStringTable.h"
@@ -406,12 +406,6 @@ struct FUN_00c47650_Class
 {
     void* __thiscall BSMultiBoundNode_GetRTTI();
 };
-struct P03MM
-{
-    void* Allocate(unsigned int);
-    void* AllocateScaled(unsigned int count);
-};
-extern P03MM g_memoryManager;
 struct FUN_00c4aae0_class
 {
     void __thiscall CopyStateTo(int a, int b);
@@ -4990,7 +4984,7 @@ struct Pointer351
     }
     static void operator delete[](void* memory)
     {
-        reinterpret_cast<MemoryManager*>(&g_memoryManager)->Deallocate(memory);
+        g_memoryManager.Deallocate(memory);
     }
 };
 // @fnv 0x00c46170
@@ -5327,7 +5321,7 @@ __forceinline void* NiFixedString::operator new(size_t size)
 }
 inline void NiFixedString::operator delete(void* memory)
 {
-    ((MemoryManager*)&g_memoryManager)->Deallocate(memory);
+    g_memoryManager.Deallocate(memory);
 }
 
 inline void NiRefObject::IncRefCount()
@@ -5717,10 +5711,6 @@ extern const NiPoint3 DAT_011a9484;
 
 
 
-inline void* __cdecl operator new[](unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
 // @fnv 0x00c55360
 // pdb: BSTestObjects::CreateSquare | BSTestObjects.obj | debug, upstream name already matches, high
 // pdb params: afRadius, apCenter, apColor
@@ -10417,7 +10407,7 @@ extern unsigned int DAT_010c1fc4;
 // @fnv 0x00c4ae60
 // src: EXE 0x00c4ae60
 // pdb: BSDebrisNode::CreateObject | BSDebrisNode.obj | retail, upstream name already matches, high
-BSDebrisNode* __cdecl BSDebrisNode_CreateObject()
+NiObject* __cdecl BSDebrisNode_CreateObject()
 {
     return new BSDebrisNode;
 }
@@ -15852,11 +15842,6 @@ struct ObjC44
         InterlockedDecrement(&b.p->count);
     }
 };
-
-inline void operator delete[](void* p)
-{
-    _g_memoryManager.Deallocate(p);
-}
 
 struct OwnerC44
 {

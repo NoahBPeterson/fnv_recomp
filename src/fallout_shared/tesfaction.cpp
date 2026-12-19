@@ -242,17 +242,13 @@ TESFaction::TESFaction()
     SetFormType(static_cast<ENUM_FORM_ID>(8));
 }
 
-namespace fnv_005fc730 {
-extern "C" void* __cdecl Deallocate(void*);
-}
-
 // @fnv 0x005fc730
 // pdb: TESFaction::`scalar deleting destructor' | TESFaction.obj | retail, vtable slot, high
 void* FactionAccess::DestroyAndFree(unsigned int flags)
 {
     TESFaction::~TESFaction();
     if (flags & 1)
-        fnv_005fc730::Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

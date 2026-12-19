@@ -1,8 +1,11 @@
+#include "fnv_setting_globals.h"
+#include "../bssystem/filefinder_filefinder_decls.h"
 #include "../../include/NiRect.h"
 #include "../../include/BSSimpleArray.h"
 #include "../../include/BSStringT.h"
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShaderManager.h"
+#include "../../include/TileShaderProperty.h"
 #include "../../include/Bound.h"
 #include "../../include/Font.h"
 #include "../../include/FontData.h"
@@ -17,14 +20,7 @@
 #include "../../include/NiGeometry.h"
 #include "../../include/NiGeometryData.h"
 #include "../../include/NiGlobalStringTable.h"
-// NiMemObjectAllocation_font: local type (was include/NiMemObjectAllocation.h, which had no evidence of one real class); no method of it is bound to a named game function
-class NiMemObjectAllocation_font
-{
-public:
-    static void* operator new(unsigned int size);
-    static void operator delete(void* pointer);
-    static void operator delete(void* pointer, unsigned int size);
-};
+#include "../../include/NiMemObject.h"
 #include "../../include/NiPoint2.h"
 #include "../../include/NiPropertyState.h"
 #include "../../include/NiTPointerAllocator_unsigned_int_.h"
@@ -34,10 +30,6 @@ public:
 #include "../../include/NiTriShapeData.h"
 #include "../../include/StrMem.h"
 #include "../../include/NiPoint3.h"
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR; g = fG; b = fB; a = fA;
-}
 inline NiPoint2::NiPoint2(float fX, float fY) { x = fX; y = fY; }
 
 // bsmenu/font.cpp: Font, FontManager, OwnQ, SBox and more (57 functions)
@@ -45,6 +37,7 @@ inline NiPoint2::NiPoint2(float fX, float fY) { x = fX; y = fY; }
 // bsmenu/font_types.h: declares ::NiRect<float>, ButtonIcon, Font, FontManager
 
 #include <stddef.h>
+#include <stdio.h>
 class NiTexturingProperty;
 struct FontPoint3 { float x, y, z; };
 
@@ -468,7 +461,6 @@ void FUN_00a1b970_t::ClearString()
     str.Set(0, 0);
 }
 
-inline void* operator new(unsigned int, void* p) { return p; }
 struct FUN_00a1c1f0_vec { float a, b, c, d; FUN_00a1c1f0_vec() { a = 0.0f; b = 0.0f; c = 0.0f; d = 0.0f; } };
 struct FUN_00a1c1f0_elem { int pad[4]; FUN_00a1c1f0_vec v; };
 struct FUN_00a1c1f0_shell {
@@ -718,33 +710,16 @@ class NiTexture;
 class NiUpdateData;
 namespace fnv_00a14a20 {
 struct CloningProcess;
-struct TileShaderProperty_00a14a20;
 struct blob16 { char b[16]; };
 struct FUN_00a14a20_shell : public Font {
     NiTriShape* Font_MakeTriShape(int, void*, bool);
 };
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-struct P03MM { void* Allocate(unsigned int); };
-extern P03MM g_memoryManager;
 void* NiMalloc(unsigned int);
 void __cdecl Interface_AttachDefaultAlphaProperty(NiAVObject*);
 
 
-struct AttachWrap {
-    void AttachProperty(NiObject* p) {
-        int a, b, c, d, e;
-        ((NiAVObject*)this)->AttachProperty(p);
-    }
-};
-
-// Unit-local view of TileShaderProperty for 0x00a14a20 (namespace fnv_00a14a20): built on the shared TileShaderProperty, that code does not compile or does not match.
-struct TileShaderProperty_00a14a20 {
-    static void* operator new(unsigned int n) { return BSFadeNode::operator new(n); }
-    char pad[0xb0];
-    TileShaderProperty_00a14a20(bool);
-    void SetTextureImage(NiTexture*);
-};
 namespace L {
 
 struct GeomPtr { NiGeometryData* m_pObject; operator NiGeometryData*() const { return m_pObject; } NiGeometryData* operator->() const { return m_pObject; } };
@@ -777,7 +752,7 @@ struct FUN_00c5cf30 : NiAVObject {
 };
 }
 
-// Builds a NiTriShape with vertex, texture and index buffers, attaches a TileShaderProperty_00a14a20, copies the color, and optionally prepares the object.
+// Builds a NiTriShape with a tile shader, copies the color and optionally prepares the object.
 // @fnv 0x00a14a20
 // src: XBOX_RETAIL_PDB 0x00a14a20
 // pdb: Font::MakeTriShape | Font.obj | retail, string-set bridge, high
@@ -786,7 +761,7 @@ struct FUN_00c5cf30 : NiAVObject {
 NiTriShape* FUN_00a14a20_shell::Font_MakeTriShape(int aiChars, void* axColor, bool abPrepareObject)
 {
     unsigned short* pvert_order;
-    TileShaderProperty_00a14a20* ptsp;
+    TileShaderProperty* ptsp;
     L::FontPoint3* pvertices;
     L::FUN_00c5cf30* pshape;
     int iverts;
@@ -803,12 +778,12 @@ NiTriShape* FUN_00a14a20_shell::Font_MakeTriShape(int aiChars, void* axColor, bo
     pd->m_ucCompressFlags = 1;
     pshape->SetName(NiFixedString("Interface: Text"));
     pshape->GetModelData()->SetDataConsistency(0x4000);
-    ptsp = new TileShaderProperty_00a14a20(false);
-    ((AttachWrap*)pshape)->AttachProperty((NiObject*)ptsp);
-    *(NiColorA*)((char*)ptsp + 0x68) = *(const NiColorA*)axColor;
+    ptsp = new TileShaderProperty(false);
+    reinterpret_cast<NiAVObject*>(pshape)->AttachProperty(ptsp);
+    ptsp->TintColor = *static_cast<const NiColorA*>(axColor);
     if (abPrepareObject)
         BSShaderManager::UpdateObjectTypeRecurse((::NiAVObject*)pshape, false, false);
-    ptsp->SetTextureImage(((L::TexProp*)((L::TexPtr*)((char*)this + 0xc))[0])->GetBaseTexture());
+    ptsp->SetTileTexture(((L::TexProp*)((L::TexPtr*)((char*)this + 0xc))[0])->GetBaseTexture());
     pshape->UpdateSceneObject();
     Interface_AttachDefaultAlphaProperty((::NiAVObject*)pshape);
     return (NiTriShape*)pshape;
@@ -845,19 +820,17 @@ int FontManager::GetCharType(char acChar)
 }
 
 namespace fnv_00a19c00 {
-struct P03MM { void* Allocate(unsigned int); };
-extern P03MM _g_memoryManager;
 
 struct FUN_00a1bd40 {
     char m_data[0x30];
     FUN_00a1bd40(void*, void*, unsigned int, unsigned int);
-    static __forceinline void* operator new(unsigned int s) { return _g_memoryManager.Allocate(s); }
+    static __forceinline void* operator new(unsigned int s) { return ::MemoryManager::Instance().Allocate(s); }
     static void operator delete(void*);
 };
 struct FUN_00a1be10 {
     char m_data[0x44];
     FUN_00a1be10(void*, void*, unsigned int, unsigned int);
-    static __forceinline void* operator new(unsigned int s) { return _g_memoryManager.Allocate(s); }
+    static __forceinline void* operator new(unsigned int s) { return ::MemoryManager::Instance().Allocate(s); }
     static void operator delete(void*);
 };
 struct FUN_00a19f70_t { void* WrapLine(void*, unsigned int); };
@@ -989,7 +962,6 @@ void __cdecl NormalizeSmartQuotes(unsigned char*);
 unsigned int __cdecl _strlen(const char*);
 extern double gModifierZero;
 extern double DAT_010731a8;
-extern FontPoint3 NiPoint3_ZERO;
 
 const float TAB_WIDTH = 75.0f;
 
@@ -1008,7 +980,7 @@ FontPoint3 FontDimensions::GetStringDimensions(const char* strText, int aiFont, 
     float fprevLetterWidth;
     int inumLines;
     bool bsoftHyphen;
-    FontPoint3 returnDims;
+    FontPoint3 returnDims{NiPoint3::ZERO.x, NiPoint3::ZERO.y, NiPoint3::ZERO.z};
     float fwrapPointWidth;
     float fcurrLineWidth;
     int uistrLength;
@@ -1016,9 +988,8 @@ FontPoint3 FontDimensions::GetStringDimensions(const char* strText, int aiFont, 
     float flinePadding;
 
     if (aiFont < 1 || aiFont > 8 || strText == 0)
-        return NiPoint3_ZERO;
+        return returnDims;
 
-    returnDims = NiPoint3_ZERO;
     uistrLength = _strlen(strText);
     plettersA = (FontCharacterInfo*)(*(char**)((char*)pFont[aiFont - 1] + 0x38) + 0x128);
     fwrapPointWidth = 0;
@@ -1463,99 +1434,7 @@ struct AtlasData {
 };
 struct AtlasColor { float r,g,b,a; };
 extern AtlasColor DAT_011a9be0;
-struct AtlasShader : NiMemObjectAllocation_font {
- virtual void Unknown0();
- virtual void Unknown1();
- virtual void Unknown2();
- virtual void Unknown3();
- virtual void Unknown4();
- virtual void Unknown5();
- virtual void Unknown6();
- virtual void Unknown7();
- virtual void Unknown8();
- virtual void Unknown9();
- virtual void Unknown10();
- virtual void Unknown11();
- virtual void Unknown12();
- virtual void Unknown13();
- virtual void Unknown14();
- virtual void Unknown15();
- virtual void Unknown16();
- virtual void Unknown17();
- virtual void Unknown18();
- virtual void Unknown19();
- virtual void Unknown20();
- virtual void Unknown21();
- virtual void Unknown22();
- virtual void Unknown23();
- virtual void Unknown24();
- virtual void Unknown25();
- virtual void Unknown26();
- virtual void Unknown27();
- virtual void Unknown28();
- virtual void Unknown29();
- virtual void Unknown30();
- virtual void Unknown31();
- virtual void Unknown32();
- virtual void Unknown33();
- virtual void Unknown34();
- virtual int GetPropertyType();
- unsigned unk04;
- unsigned unk08;
- unsigned unk0c;
- unsigned unk10;
- unsigned unk14;
- unsigned unk18;
- unsigned unk1c;
- unsigned unk20;
- unsigned unk24;
- unsigned unk28;
- unsigned unk2c;
- unsigned unk30;
- unsigned unk34;
- unsigned unk38;
- unsigned unk3c;
- unsigned unk40;
- unsigned unk44;
- unsigned unk48;
- unsigned unk4c;
- unsigned unk50;
- unsigned unk54;
- unsigned unk58;
- unsigned unk5c;
- unsigned unk60;
- unsigned unk64;
- AtlasColor color;
- unsigned unk78;
- unsigned unk7c;
- unsigned unk80;
- unsigned unk84;
- unsigned unk88;
- unsigned unk8c;
- unsigned unk90;
- unsigned unk94;
- unsigned unk98;
- unsigned unk9c;
- unsigned unka0;
- unsigned unka4;
- unsigned unka8;
- unsigned unkac;
- AtlasShader(bool);void SetTileTexture(void*);
-};
-struct AtlasPropertyPointer { AtlasShader* pointer;AtlasPropertyPointer(AtlasShader*);~AtlasPropertyPointer();AtlasPropertyPointer& FUN_006e5cc0(const AtlasPropertyPointer&); };
-struct AtlasPropertyNode { AtlasPropertyNode* next;AtlasPropertyNode* previous;AtlasPropertyPointer value; };
-struct AtlasPoolLock {void BSSpinLock_Lock(bool);void BSSpinLock_Unlock();};
-extern AtlasPoolLock DAT_011c5f80;
-extern AtlasPropertyNode* DAT_011c5f58;
-void NiTAbstractPoolAllocator_unsigned_int_CreateFreeMem();
-struct AtlasNodeAllocator { unsigned count;AtlasPropertyNode* Allocate() { DAT_011c5f80.BSSpinLock_Lock(false);if(!DAT_011c5f58)NiTAbstractPoolAllocator_unsigned_int_CreateFreeMem();AtlasPropertyNode* node=DAT_011c5f58;DAT_011c5f58=DAT_011c5f58->next;node->value.pointer=0;node->next=0;node->previous=0;DAT_011c5f80.BSSpinLock_Unlock();return node;} };
-struct AtlasPropertyList { AtlasPropertyNode* head;AtlasPropertyNode* tail;AtlasNodeAllocator allocator;
- AtlasPropertyNode* NewNode(){return allocator.Allocate();}
- void NiTListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddNodeHead(AtlasPropertyNode*);
-// src: XBOX_PDB 0x00439fd0
- void NiAVObject_AttachProperty_00439fd0(const AtlasPropertyPointer& property) {AtlasPropertyNode* node=NewNode();node->value.FUN_006e5cc0(property);NiTListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddNodeHead(node);}
-};
-struct AtlasGeometry : NiMemObjectAllocation_font {
+struct AtlasGeometry : NiMemObject {
  unsigned unk00;
  unsigned unk04;
  unsigned unk08;
@@ -1565,7 +1444,7 @@ struct AtlasGeometry : NiMemObjectAllocation_font {
  unsigned unk18;
  unsigned unk1c;
  unsigned unk20;
- AtlasPropertyList properties;
+ NiTPointerList<NiPointer<NiProperty>> properties;
  unsigned unk30;
  unsigned unk34;
  unsigned unk38;
@@ -1610,12 +1489,12 @@ struct AtlasGeometry : NiMemObjectAllocation_font {
  AtlasGeometry(unsigned short,AtlasVertex*,unsigned,void*,NiPoint2*,unsigned,unsigned,unsigned short,unsigned short*,void*,void*,void*,void*);
  AtlasData* GetData() { AtlasData* result=data;return result; }
  void AssignFixedString(const NiFixedString&);
-// src: XBOX_PDB 0x00439410
- void NiAVObject_AttachProperty(AtlasShader* pkProperty) { if(pkProperty->GetPropertyType()<7) { AtlasPropertyPointer property(pkProperty);properties.NiAVObject_AttachProperty_00439fd0(property); } }
  void UpdateProperties();
 };
+#if defined(_M_IX86)
+static_assert(sizeof(AtlasGeometry) == 0xd4, "Font::MakeIconsTriShape allocation at 0x00a14f81");
+#endif
 void* _NiMalloc_00aa1070(unsigned);
-void FUN_00b57e30(AtlasGeometry*,unsigned,unsigned);
 void FUN_00ec8d5f(char*,unsigned,const char*,unsigned);
 int BSsprintf(char*,unsigned,const char*,...);
 extern char sheetGeometryName[];
@@ -1643,15 +1522,17 @@ PageMeshes::Shape* Font::MakeIconsTriShape() {
  dataB->dynamic=true;
  geometry_->AssignFixedString(NiFixedString((const char*)sheetGeometryName));
  geometry_->GetData()->FUN_00a67050(0x4000);
- AtlasShader* shader3=new AtlasShader(false);
- geometry_->NiAVObject_AttachProperty(shader3);
- shader3->color=DAT_011a9be0;
- FUN_00b57e30(geometry_,0,0);
+ auto* shader3 = new TileShaderProperty(false);
+ auto* object = reinterpret_cast<NiAVObject*>(geometry_);
+ object->AttachProperty(shader3);
+ shader3->TintColor = NiColorA(DAT_011a9be0.r, DAT_011a9be0.g, DAT_011a9be0.b, DAT_011a9be0.a);
+ BSShaderManager::UpdateObjectTypeRecurse(object, false, false);
  char sourceName7[260];
  CopyAtlasPath(sourceName7,((FontAtlasAccess*)this)->GetTextureResourceName(),259);
  char texturePath[260];
  BSsprintf(texturePath,260,"Data\\Textures\\%s",sourceName7);
- shader3->SetTileTexture(FUN_00a5fd70(NiFixedString((const char*)texturePath),DAT_011a9598,true,false));
+ shader3->SetTileTexture(static_cast<NiTexture*>(
+     FUN_00a5fd70(NiFixedString(static_cast<const char*>(texturePath)), DAT_011a9598, true, false)));
  geometry_->UpdateProperties();
  Interface_AttachDefaultAlphaProperty(geometry_);
  return (PageMeshes::Shape*)geometry_;}
@@ -1837,18 +1718,6 @@ extern __declspec(thread) ThreadState gThread;
 inline unsigned int GetContext() { return gThread.context; }
 inline void SetContext(unsigned int v) { gThread.context=v; }
 struct ContextScope { unsigned int old; ContextScope(unsigned int v) { old=GetContext(); SetContext(v); } ~ContextScope() { SetContext(old); } };
-struct LoaderFile {
-virtual ~LoaderFile();
-virtual void V04()=0; virtual void V08()=0; virtual void V0c()=0; virtual void V10()=0; virtual void V14()=0; virtual void V18()=0; virtual void V1c()=0; virtual void V20()=0; virtual void V24()=0;
-virtual unsigned int Size()=0;
-unsigned int position;
-unsigned int (__cdecl *reader)(LoaderFile*,void*,unsigned int,unsigned int*,unsigned int);
-int unk0c; int unk10; int unk14; int unk18; int unk1c; int unk20; int unk24; int unk28; bool good;
-bool IsGood() { return good; }
-unsigned int Read(void* dst,unsigned int size) { unsigned int one3=1; unsigned int count3=reader(this,dst,size,&one3,1); position+=count3; unsigned int result3=count3; return result3; }
-};
-struct FileFinder { static LoaderFile* GetFile(const char*,int,unsigned int,unsigned int); };
-inline void Close(LoaderFile* f) { delete f; }
 extern void __cdecl FNV_Warning(const char*,...);
 extern int __cdecl _sprintf_s(char*,unsigned int,const char*,...);
 
@@ -1988,7 +1857,7 @@ struct FontLoaderAccess : Font {
 void Font::LoadFont() {
 ContextScope scope(12);
 float maxHeight;
-    { LoaderFile* file; float swap;
+    { BSFile* file; float swap;
     { char filename[256];
     {
 int letter5;
@@ -1996,14 +1865,18 @@ float extent;
 int index3;
 PixelData* pixels5;
 Texture* texture5;
-LoaderFile* kTextureFile;
+BSFile* kTextureFile;
 Preferences prefs4;
 unsigned int dimensions2[2];
 if(((FontLoaderAccess*)this)->RefCount()==0 && pFontFile) {
-file=FileFinder::GetFile(pFontFile,0,0x4000,2);
+file=FileFinder::GetFile(pFontFile,NiFile::READ_ONLY,0x4000,2);
 if(!file || !file->IsGood()) { FNV_Warning("DEFAULT: Font file not found: %s. \n",((FontLoaderAccess*)this)->Path()); if(file) delete file; return; }
+if(file->GetSize()!=sizeof(FontData)) { delete file; return; }
 pFontData=new FontData;
-file->Read(pFontData,file->Size()); delete file; file=0;
+if(file->Read(pFontData,sizeof(FontData))!=sizeof(FontData)) {
+    delete file; delete pFontData; pFontData=0; return;
+}
+delete file; file=0;
 fFontHeight=0.0f; maxHeight=0.0f; fMaxDrop=0.0f;
 for(letter5=0;letter5<256;letter5++) {
 extent=pFontData->fBaseLine-((GlyphData*)pFontData)->letters[letter5].spacing;
@@ -2022,7 +1895,7 @@ pFontData->pFontLetters[0].pMapping[0].fV=0.0f; pFontData->pFontLetters[0].pMapp
 if(pFontData->iTextureCount>8) { FNV_Warning("TEXTURES: Too many font textures for %s.\nMax textures is %d yours has %d.\n",((FontLoaderAccess*)this)->Path(),8,pFontData->iTextureCount); return; }
 for(index3=0;index3<pFontData->iTextureCount;index3++) {
 _sprintf_s(filename,256,"TEXTURES\\FONTS\\%s.TEX",((Names*)pFontData)->textures[index3].name);
-kTextureFile=FileFinder::GetFile(filename,0,0x4000,2);
+kTextureFile=FileFinder::GetFile(filename,NiFile::READ_ONLY,0x4000,2);
 if(!kTextureFile || !kTextureFile->IsGood()) { FNV_Warning("DEFAULT: Font file not found: %S. \n",filename); if(kTextureFile) delete kTextureFile; return; }
 kTextureFile->Read(dimensions2,8);
 prefs4.layout=6; prefs4.alpha=3; prefs4.mip=2;
@@ -2299,12 +2172,6 @@ struct IconData {
     float width, m_fVerticalExtent, zOffset, spacing;
     IconRect uv;
 };
-struct IconSetting {
-    void* vtable;
-    const char* value;
-    const char* Get() { return this ? value : 0; }
-};
-extern IconSetting g_011f3368;
 void __cdecl Tile_GetTextureAtlasInfo(const char*, const char*, BSStringT<char>*, IconRect*);
 void* operator new(unsigned int, void* address) { return address; }
 struct IconArray {
@@ -2333,7 +2200,7 @@ struct FUN_00a1aee0_shell : Font {
 // pdb locals: iletterCt, strButtonID, iconData, ilastUnderscoreIndex
 void FUN_00a1aee0_shell::Font_AddTextIcon(const char* astrIcon) {
     IconData icon6;
-    Tile_GetTextureAtlasInfo(g_011f3368.Get(), astrIcon, (BSStringT<char>*)IconAtlasTextureName, &icon6.uv);
+    Tile_GetTextureAtlasInfo(g_011f3368.GetString(), astrIcon, (BSStringT<char>*)IconAtlasTextureName, &icon6.uv);
     int offset = strlen(astrIcon) - 1;
     int count7 = 0;
     while (astrIcon[offset] != '_') --offset;
@@ -3722,14 +3589,13 @@ namespace TextLayout {
 extern "C" unsigned int __cdecl strlen(const char*);
 extern "C" char* __cdecl strcpy(char*,const char*);
 extern "C" int __cdecl FUN_00ec65a6(char*,unsigned int,const char*);
-extern "C" int __cdecl sprintf(char*,const char*,...);
 extern "C" void* __cdecl FUN_00ec61c0(void*,int,unsigned int);
 extern "C" void* __cdecl FUN_00ec7230(void*,const void*,unsigned int);
 bool __cdecl Interface_FindTextReplacementString(const char*,char*,unsigned int,bool);
 bool __cdecl Interface_TestConstantForGameSettings(const char*,char*);
 void __cdecl BSsprintf(char*,unsigned int,const char*,...);
 void __cdecl NormalizeSmartQuotes(unsigned char*);
-extern char DAT_01019f08[],DAT_010950a8[];
+extern char DAT_010950a8[];
 struct Memory {
  void* Game_DoHeapAlloc(unsigned int);
  void* FUN_00aa4150(void*,unsigned int);
@@ -3828,7 +3694,7 @@ void Font::PrepText(const char* apOrigString,TextLayout::Layout* axData) {
  int maxLinesSlot10=axData->maxLines;
  char* workSlot77=TextLayout::AllocateText(length+4);
  char* outputSlot60=TextLayout::AllocateText(length+4);
- TextLayout::sprintf(workSlot77,TextLayout::DAT_01019f08,apOrigString);
+ sprintf_s(workSlot77,length+4,"%s",apOrigString);
  unsigned int outputLengthSlot0=0;
  unsigned int capacity=length+4;
  int insertedSlot12=0;
@@ -4003,7 +3869,7 @@ void* __cdecl operator new(unsigned int);
 void __cdecl operator delete(void*);
 namespace PageMeshes {
 
-struct Color {float r,g,b,a;Color(float R,float G,float B,float A){r=R;g=G;b=B;a=A;}};extern NiPoint3 DAT_011f426c;extern float DAT_01095274,DAT_01095270,DAT_0109526c;
+struct Color {float r,g,b,a;Color(float R,float G,float B,float A){r=R;g=G;b=B;a=A;}};extern float DAT_01095274,DAT_01095270,DAT_0109526c;
 
 struct Update {float time;bool controllers,multithreaded,unk6,unk7,unk8;Update(){time=0.0f;controllers=false;multithreaded=false;unk6=false;unk7=false;unk8=false;}};
 
@@ -4058,11 +3924,11 @@ void Builder::BuildPage(Node* node,Layout* layout){
 
 Page* pageSlot35=0;int remainingSlot28=index;int iconIndexSlot11=0;Shape* shapesSlot32[8];int indices[8];Link<Page*>* cursorSlot10=pages.Head();while(cursorSlot10&&remainingSlot28--)pages.Next(cursorSlot10);if(cursorSlot10)pageSlot35=cursorSlot10->value;else return;
 
-for(unsigned int fontIndex=0;fontIndex<8;fontIndex++){indices[fontIndex]=0;shapesSlot32[fontIndex]=0;int count=pageSlot35->CountEmptyNameEntries(fontIndex);if(count>0){shapesSlot32[fontIndex]=GetDebrisManager()->GetFont(fontIndex)->MakeTriShape(count,&Color(117.0f/255.0f,59.0f/255.0f,33.0f/255.0f,1.0f),true);shapesSlot32[fontIndex]->SetPosition(DAT_011f426c);}}
+for(unsigned int fontIndex=0;fontIndex<8;fontIndex++){indices[fontIndex]=0;shapesSlot32[fontIndex]=0;int count=pageSlot35->CountEmptyNameEntries(fontIndex);if(count>0){shapesSlot32[fontIndex]=GetDebrisManager()->GetFont(fontIndex)->MakeTriShape(count,&Color(117.0f/255.0f,59.0f/255.0f,33.0f/255.0f,1.0f),true);shapesSlot32[fontIndex]->SetPosition(NiPoint3::ZERO);}}
 
-List<Shape*> imagesSlot52;Shape* iconsSlot17=0;if(!((Icons*)GetDebrisManager()->GetFont(0)->ButtonIcons)->Empty()){iconsSlot17=GetDebrisManager()->GetFont(0)->MakeIconsTriShape();iconsSlot17->SetPositionThroughShape(DAT_011f426c);imagesSlot52.Add(iconsSlot17);}
+List<Shape*> imagesSlot52;Shape* iconsSlot17=0;if(!((Icons*)GetDebrisManager()->GetFont(0)->ButtonIcons)->Empty()){iconsSlot17=GetDebrisManager()->GetFont(0)->MakeIconsTriShape();iconsSlot17->SetPositionThroughShape(NiPoint3::ZERO);imagesSlot52.Add(iconsSlot17);}
 
-if(pageSlot35){int lineIndexSlot43=0;NiPoint3 position=DAT_011f426c;Link<Line*>* lineCursorSlot0=pageSlot35->lines.Head();while(lineCursorSlot0&&lineIndexSlot43<layout->Height()){Line* lineSlot0=pageSlot35->lines.Next(lineCursorSlot0);position.x=0.0f;int lineWidthSlot23=0;if(layout->UseWidth())lineWidthSlot23=width;if(lineSlot0->align==4)position.x=float(lineWidthSlot23-lineSlot0->width);if(lineSlot0->align==2)position.x=float((lineWidthSlot23-lineSlot0->width)/2);position.y=0.0f;position.z-=lineSlot0->height+lineSlot0->padding;
+if(pageSlot35){int lineIndexSlot43=0;NiPoint3 position=NiPoint3::ZERO;Link<Line*>* lineCursorSlot0=pageSlot35->lines.Head();while(lineCursorSlot0&&lineIndexSlot43<layout->Height()){Line* lineSlot0=pageSlot35->lines.Next(lineCursorSlot0);position.x=0.0f;int lineWidthSlot23=0;if(layout->UseWidth())lineWidthSlot23=width;if(lineSlot0->align==4)position.x=float(lineWidthSlot23-lineSlot0->width);if(lineSlot0->align==2)position.x=float((lineWidthSlot23-lineSlot0->width)/2);position.y=0.0f;position.z-=lineSlot0->height+lineSlot0->padding;
 
 Link<Run*>* runCursorSlot19=lineSlot0->runs.Head();while(runCursorSlot19){Run* runSlot0=lineSlot0->runs.Next(runCursorSlot19);Font* fontSlot0=GetDebrisManager()->GetFont(runSlot0->font);if((unsigned char)((!runSlot0->text.Get()||!runSlot0->text[0])?1:0)){
 
@@ -4072,9 +3938,9 @@ NiPoint3 glyphPosition=position;glyphPosition.x+=runSlot0->offset;if(runSlot0->l
 
 }
 
-bool attachedSlot0=false;for(unsigned int finishIndex=0;finishIndex<8;finishIndex++){if(shapesSlot32[finishIndex]){NiPoint3* vertices=shapesSlot32[finishIndex]->GetData()->GetVertices();shapesSlot32[finishIndex]->GetData()->GetBound().ComputeBoundingSphere(shapesSlot32[finishIndex]->GetData()->GetCount(),(::NiPoint3*)vertices);shapesSlot32[finishIndex]->SetPosition(DAT_011f426c);shapesSlot32[finishIndex]->UpdateProperties();Update update;shapesSlot32[finishIndex]->NiAVObject_Update(update);node->Attach(shapesSlot32[finishIndex],true);attachedSlot0=true;}}
+bool attachedSlot0=false;for(unsigned int finishIndex=0;finishIndex<8;finishIndex++){if(shapesSlot32[finishIndex]){NiPoint3* vertices=shapesSlot32[finishIndex]->GetData()->GetVertices();shapesSlot32[finishIndex]->GetData()->GetBound().ComputeBoundingSphere(shapesSlot32[finishIndex]->GetData()->GetCount(),(::NiPoint3*)vertices);shapesSlot32[finishIndex]->SetPosition(NiPoint3::ZERO);shapesSlot32[finishIndex]->UpdateProperties();Update update;shapesSlot32[finishIndex]->NiAVObject_Update(update);node->Attach(shapesSlot32[finishIndex],true);attachedSlot0=true;}}
 
-while(imagesSlot52.Count()){Shape* finishedImageSlot0=imagesSlot52.PopFront();NiPoint3* imageVerticesSlot0=finishedImageSlot0->GetData()->GetVertices();finishedImageSlot0->GetData()->GetBound().ComputeBoundingSphere(finishedImageSlot0->GetData()->GetCount(),(::NiPoint3*)imageVerticesSlot0);finishedImageSlot0->position=DAT_011f426c;finishedImageSlot0->UpdateProperties();Update imageUpdateSlot0;finishedImageSlot0->NiAVObject_Update(imageUpdateSlot0);node->Attach(finishedImageSlot0,true);}}
+while(imagesSlot52.Count()){Shape* finishedImageSlot0=imagesSlot52.PopFront();NiPoint3* imageVerticesSlot0=finishedImageSlot0->GetData()->GetVertices();finishedImageSlot0->GetData()->GetBound().ComputeBoundingSphere(finishedImageSlot0->GetData()->GetCount(),(::NiPoint3*)imageVerticesSlot0);finishedImageSlot0->position=NiPoint3::ZERO;finishedImageSlot0->UpdateProperties();Update imageUpdateSlot0;finishedImageSlot0->NiAVObject_Update(imageUpdateSlot0);node->Attach(finishedImageSlot0,true);}}
 
 ((Icons*)GetDebrisManager()->GetFont(0)->ButtonIcons)->FUN_00a1bfa0(true);
 
@@ -4782,23 +4648,6 @@ int TextWrapper::Font_LineBreakText(BSStringT<char>* axTextString, int* aiWidth,
     return a;
 }
 
-class Setting_01017720_011f96a0
-{ public:
-    unsigned int metadata;
-    const char* filename;
-    unsigned int options;
-    __forceinline const char* c_str() const {
-        const char* result; if (this != 0) result = filename; else result = 0; return result;
-    }
-};
-extern Setting_01017720_011f96a0 g_011f3414;
-extern Setting_01017720_011f96a0 g_011f3420;
-extern Setting_01017720_011f96a0 g_011f342c;
-extern Setting_01017720_011f96a0 g_011f3438;
-extern Setting_01017720_011f96a0 g_011f3444;
-extern Setting_01017720_011f96a0 g_011f3450;
-extern Setting_01017720_011f96a0 g_011f345c;
-extern Setting_01017720_011f96a0 g_011f3468;
 extern __declspec(thread) int g_tlsMemContext;
 extern char DAT_0109518c;
 void __cdecl ProgramFlow(const char*);
@@ -4821,14 +4670,14 @@ struct FUN_00a168b0 : public FontManager {
 // pdb locals: bgoodfont, tempMemContext, i
 FUN_00a168b0::FUN_00a168b0() {
     AllocatorScope scope(12);
-    pFont[0] = new FontManagerInitialization::FontAllocation(1, g_011f3414.c_str(), 1);
-    pFont[1] = new FontManagerInitialization::FontAllocation(2, g_011f3420.c_str(), 1);
-    pFont[2] = new FontManagerInitialization::FontAllocation(3, g_011f342c.c_str(), 1);
-    pFont[3] = new FontManagerInitialization::FontAllocation(4, g_011f3438.c_str(), 1);
-    pFont[4] = new FontManagerInitialization::FontAllocation(5, g_011f3444.c_str(), 1);
-    pFont[5] = new FontManagerInitialization::FontAllocation(6, g_011f3450.c_str(), 1);
-    pFont[6] = new FontManagerInitialization::FontAllocation(7, g_011f345c.c_str(), 1);
-    pFont[7] = new FontManagerInitialization::FontAllocation(8, g_011f3468.c_str(), 1);
+    pFont[0] = new FontManagerInitialization::FontAllocation(1, g_011f3414.GetString(), 1);
+    pFont[1] = new FontManagerInitialization::FontAllocation(2, g_011f3420.GetString(), 1);
+    pFont[2] = new FontManagerInitialization::FontAllocation(3, g_011f342c.GetString(), 1);
+    pFont[3] = new FontManagerInitialization::FontAllocation(4, g_011f3438.GetString(), 1);
+    pFont[4] = new FontManagerInitialization::FontAllocation(5, g_011f3444.GetString(), 1);
+    pFont[5] = new FontManagerInitialization::FontAllocation(6, g_011f3450.GetString(), 1);
+    pFont[6] = new FontManagerInitialization::FontAllocation(7, g_011f345c.GetString(), 1);
+    pFont[7] = new FontManagerInitialization::FontAllocation(8, g_011f3468.GetString(), 1);
     bUseNewFonts = false;
     bool loaded = false;
     for (int i=0;i<8;i++) {
@@ -4842,10 +4691,6 @@ FUN_00a168b0::FUN_00a168b0() {
 }
 
 namespace fnv_00a1a800 {
-extern "C" unsigned int __cdecl strlen(const char*);
-unsigned int __cdecl BSStringLength(const char*);
-unsigned int __cdecl BSStringCapacityMaximum(unsigned int, unsigned int);
-void* __cdecl __memcpy(void*, const void*, unsigned int);
 struct TQMemoryAllocator {
     void* Game_DoHeapAlloc(unsigned int);
     void MemoryManager_Deallocate(void*);
@@ -4865,45 +4710,7 @@ struct TQPoint3 {
     static void* operator new[](unsigned int uiSize) { return DAT_011f6238.Game_DoHeapAlloc(uiSize); }
 };
 
-struct TQStr {
-    char* m_pString;
-    unsigned short m_usLen;
-    unsigned short m_usMaxLen;
-
-    TQStr(const TQStr& arOther);
-    ~TQStr() { Set(0, 0); }
-    unsigned int MaxLength() const { return m_usMaxLen; }
-    void SetLength(unsigned int length) { m_usLen = length <= 0xFFFF ? (unsigned short)length : 0xFFFF; }
-    void SetMaxLength(unsigned int length) { m_usMaxLen = length <= 0xFFFF ? (unsigned short)length : 0xFFFF; }
-    bool Set(const char* apString, unsigned int aiMaxLen) {
-        unsigned int length = apString ? BSStringLength(apString) : 0;
-        unsigned int capacity = BSStringCapacityMaximum(length, aiMaxLen);
-        if (capacity <= MaxLength()) {
-            if (capacity) {
-                if (apString) __memcpy(m_pString, apString, length + 1);
-                else m_pString[0] = 0;
-            } else {
-                if (m_pString) delete[] m_pString;
-                m_pString = 0;
-                capacity = 0;
-                SetMaxLength(capacity);
-            }
-        } else {
-            char* oldString = m_pString;
-            m_pString = new char[capacity + 1];
-            if (apString) __memcpy(m_pString, apString, length + 1);
-            else m_pString[0] = 0;
-            if (oldString) delete[] oldString;
-            SetMaxLength(capacity);
-        }
-        SetLength(length);
-        return length != 0;
-    }
-    const char* CStr() const { return m_pString; }
-    unsigned int Length() const { return (m_usLen == 0xFFFF) ? strlen(CStr()) : m_usLen; }
-    char& operator[](unsigned int i) { return m_pString[m_pString ? i : 0]; }
-};
-
+using TQStr = BSStringT<char>;
 class TQTexture {
 public:
     unsigned int m_uiRefCount;
@@ -4983,18 +4790,8 @@ public:
 bool __cdecl TileImage_AddToTesTextures(const char* apPath, float* apfScale, TQPtr<TQTexture>& arspTexture, float afUnk,
                            TQPtr<TQExtra> aspExtra);
 
-struct TQProperty;
-struct TQPropertyList {
-    void* head;
-    void* tail;
-    unsigned int count;
-    void AddHead(const TQPtr<TQProperty>&);
-};
-struct TQZBuffer;
-TQZBuffer* __cdecl TQCreateZBuffer(int aiShaderIndex);
-
 struct TQPropertyState {
-    TQPtr<TQProperty> properties[7];
+    NiPointer<NiProperty> properties[7];
     TQPropertyState();
     ~TQPropertyState();
     static void* operator new(unsigned int size) { return DAT_011f6238.Game_DoHeapAlloc(size); }
@@ -5063,7 +4860,7 @@ int unk014;
 TQShape* m_pParentNode;
 int unk01C;
 int unk020;
-TQPropertyList SceneGraphObject;
+NiTPointerList<NiPointer<NiProperty>> SceneGraphObject;
 int unk030;
 int unk034;
 int unk038;
@@ -5100,7 +4897,7 @@ int unk0B0;
 int unk0B4;
 int unk0B8;
 int unk0BC;
-    TQZBuffer* m_pkZBuffer;
+    NiShader* shader;
     int unk0C4;
 int unk0C8;
 int unk0CC;
@@ -5110,8 +4907,6 @@ int unk0D0;
     TQShape(unsigned short usVertices, TQPoint3* pkVertex, TQPoint3* pkNormal, void* pkColor, NiPoint2* pkTexture,
             unsigned short usNumTextureSets, int eNBTMethod, unsigned short usTriangles, unsigned short* pusTriList,
             int iUnk1, int iUnk2, int iUnk3, int iUnk4);
-    void AttachProperty(TQProperty* pkProperty);
-    void SetZBuffer(TQZBuffer* apZBuffer) { m_pkZBuffer = apZBuffer; }
     void GetPropertyState(TQPropertyState*& state);
     void UpdateSceneObject() {
         TQPropertyState* state = 0;
@@ -5124,99 +4919,11 @@ int unk0D0;
     }
 };
 
-struct TQProperty : TQExtra {
-    virtual void v008();
-    virtual void v00C();
-    virtual void v010();
-    virtual void v014();
-    virtual void v018();
-    virtual void v01C();
-    virtual void v020();
-    virtual void v024();
-    virtual void v028();
-    virtual void v02C();
-    virtual void v030();
-    virtual void v034();
-    virtual void v038();
-    virtual void v03C();
-    virtual void v040();
-    virtual void v044();
-    virtual void v048();
-    virtual void v04C();
-    virtual void v050();
-    virtual void v054();
-    virtual void v058();
-    virtual void v05C();
-    virtual void v060();
-    virtual void v064();
-    virtual void v068();
-    virtual void v06C();
-    virtual void v070();
-    virtual void v074();
-    virtual void v078();
-    virtual void v07C();
-    virtual void v080();
-    virtual void v084();
-    virtual void v088();
-    virtual int GetType();
-int unk08;
-int unk0C;
-int unk10;
-int unk14;
-int unk18;
-int unk1C;
-int unk20;
-int unk24;
-int unk28;
-int unk2C;
-int unk30;
-int unk34;
-int unk38;
-int unk3C;
-int unk40;
-int unk44;
-int unk48;
-int unk4C;
-int unk50;
-int unk54;
-int unk58;
-int unk5C;
-TQTexture* m_pkTexture;
-int unk64;
-int unk68;
-int unk6C;
-int unk70;
-int unk74;
-int unk78;
-int unk7C;
-int unk80;
-int unk84;
-int unk88;
-int unk8C;
-int unk90;
-int unk94;
-int unk98;
-int unk9C;
-int unkA0;
-int unkA4;
-int unkA8;
-int unkAC;
-
-    static void* __cdecl operator new(unsigned int uiSize);
-    TQProperty(bool abUseTexturingProperty);
-    void SetTexture(TQTexture* apTexture);
-};
-
-inline void TQShape::AttachProperty(TQProperty* pkProperty) {
-    if (pkProperty->GetType() < 7)
-        SceneGraphObject.AddHead(pkProperty);
-}
-
 struct TQOwner {
     TQShape* FontManager_MakeImage(TQStr kPath, float fX, float fY, float fZ, int iWidth, int iHeight);
 };
 
-// Builds a textured quad TQShape from a path and dimensions, attaches a texture property, and assigns a new z-buffer.
+// Builds a textured quad and selects the cached tile shader (index 32).
 // @fnv 0x00a1a800
 // src: COMMUNITY 0x00a1a800
 // pdb: FontManager::MakeImage | Font.obj | retail, upstream name already matches, high
@@ -5239,17 +4946,16 @@ TQShape* TQOwner::FontManager_MakeImage(TQStr kPath, float fX, float fY, float f
     pkUVs5[3] = NiPoint2(1.0f, 1.0f);
 
     for (unsigned int i4 = 0; i4 < kPath.Length(); i4++) {
-        if (kPath[i4] == '/')
-            kPath[i4] = '\\';
+        if (kPath.pString[i4] == '/')
+            kPath.pString[i4] = '\\';
     }
 
     float fScale = 1.0f;
-    TQTexture* pkTexture3 = 0;
-    if (kPath.m_pString && kPath[0]) {
-        TQPtr<TQTexture> spTexture4 = 0;
-        TileImage_AddToTesTextures(kPath.CStr(), &fScale, spTexture4, 0.0f, 0);
-        pkTexture3 = spTexture4;
+    TQPtr<TQTexture> spTexture4;
+    if (kPath.pString && kPath.pString[0]) {
+        TileImage_AddToTesTextures(kPath.String(), &fScale, spTexture4, 0.0f, 0);
     }
+    TQTexture* pkTexture3 = spTexture4;
 
     if (pkTexture3) {
         pkUVs5[0] = NiPoint2(0.0f, 0.0f);
@@ -5266,12 +4972,10 @@ TQShape* TQOwner::FontManager_MakeImage(TQStr kPath, float fX, float fY, float f
     pusTris[5] = 3;
 
     TQShape* pkShape = new TQShape(4, pkVerts, 0, 0, pkUVs5, 1, 0, 2, pusTris, 0, 0, 0, 0);
-    TQProperty* pkProperty3 = new TQProperty(false);
-    pkProperty3->SetTexture(pkTexture3);
-    pkShape->AttachProperty(pkProperty3);
-    TQZBuffer* pkNewZBuffer2 = TQCreateZBuffer(0x20);
-    TQZBuffer* pkZBuffer9 = pkNewZBuffer2;
-    pkShape->m_pkZBuffer = pkZBuffer9;
+    auto* property = new TileShaderProperty(false);
+    property->SetTileTexture(reinterpret_cast<NiTexture*>(pkTexture3));
+    reinterpret_cast<NiAVObject*>(pkShape)->AttachProperty(property);
+    pkShape->shader = BSShaderManager::GetShader(32);
     pkShape->UpdateSceneObject();
     return pkShape;
 }

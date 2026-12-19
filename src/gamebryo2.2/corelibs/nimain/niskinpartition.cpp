@@ -3,7 +3,7 @@
 
 #include "../../../../include/NiAccumulator.h"
 #include "../../../../include/NiSkinPartitionGlobals.h"
-#include "../../../../include/MemoryManager.h"
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiRenderer.h"
@@ -73,11 +73,6 @@ bool Holder::ContainsSortedSubset(const Holder* pkOther)
 }
 
 extern int DAT_0109e47c;
-struct P03MM
-{
-    void __thiscall _DeallocateAlias(void* apMem);
-};
-extern P03MM g_memoryManager;
 struct S : NiRefObject
 {
     int f8;
@@ -100,7 +95,7 @@ void __thiscall S::SetVtableAndProcessState_00a824d0()
         if (*(int*)a != 0)
             (*(void(__thiscall**)(void*, int)) * (void**)p)(p, 3);
         else
-            g_memoryManager._DeallocateAlias(a);
+            g_memoryManager.Deallocate(a);
     }
     ((NiRefObject*)this)->NiRefObject::~NiRefObject();
 }
@@ -122,12 +117,6 @@ void NiTPointerMap<unsigned int, float>::DeleteItem(NiTMapItem<unsigned int, flo
 
 __declspec(nothrow) void __cdecl NiFreeAlias(void*);
 extern MemoryManager _g_memoryManager;
-
-// The map templates use the game's global deallocator.
-__forceinline void __cdecl operator delete(void* p)
-{
-    _g_memoryManager.Deallocate(p);
-}
 
 template <>
 __declspec(nothrow) void NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, float>::RemoveAll();

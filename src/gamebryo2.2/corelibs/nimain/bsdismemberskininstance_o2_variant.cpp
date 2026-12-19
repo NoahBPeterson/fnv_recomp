@@ -62,11 +62,6 @@ struct P03MM
 
 extern P03MM _g_memoryManager;
 
-inline void* __cdecl operator new[](unsigned int size)
-{
-    return _g_memoryManager.Allocate(size);
-}
-
 // @fnv 0x00a6c720
 // pdb: BSDismemberSkinInstance::CopyMembers | BSDismemberSkinInstance.obj | retail, call graph, low
 // pdb note: debug build links it to BSDismemberSkinInstance::SetPartitionDataArray

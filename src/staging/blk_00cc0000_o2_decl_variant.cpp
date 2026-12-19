@@ -11633,10 +11633,6 @@ class CCE860MemoryManager
     void Deallocate(void* apMem);
 };
 extern CCE860MemoryManager g_kCCE860MemoryManager;
-inline void __cdecl operator delete(void* pvMem)
-{
-    g_kCCE860MemoryManager.Deallocate(pvMem);
-}
 class CCE860Data
 {
   public:
@@ -13640,10 +13636,6 @@ struct FUN_00cdea20_cls
     int hkpRagdollConstraintData_getTwistMotor() const;
 };
 
-inline void* __cdecl operator new[](unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
 struct MeshMetadata654
 {
     unsigned int a, b;

@@ -239,14 +239,6 @@ void NiBlendColorInterpolator::AppendTwoEntries(ArraySource* pkStrings)
     pkStrings->FUN_0096ae90(index, &result);
 }
 
-inline NiColorA::NiColorA(float r0, float g0, float b0, float a0)
-{
-    r = r0;
-    g = g0;
-    b = b0;
-    a = a0;
-}
-
 inline NiColorA NiColorA::operator*(float f) const
 {
     NiColorA res = *this;

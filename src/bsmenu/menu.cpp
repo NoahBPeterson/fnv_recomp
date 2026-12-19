@@ -4,6 +4,7 @@
 // bsmenu/menu.cpp: Menu (27 functions)
 
 #include <string.h>
+#include <vector>
 #include "../../include/BSStringT.h"
 #include "../../include/IMemoryHeap.h"
 #include "../../include/NiPoint3.h"
@@ -29,6 +30,7 @@ template <class T> inline void BSSimpleList<T>::operator delete(void* p) { ::g_m
 #include "../../include/BSFile.h"
 #include "../../include/MemoryPool.h"
 #include "../../include/Menu.h"
+#include "menu_storage.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/OSGlobals.h"
@@ -100,7 +102,6 @@ class MenuOperations : public Menu
 public:
     void FinishShow();
     void FinishHide();
-    void Menu_AddTemplate(Tile__TileTemplate*);
     void* DeleteThis(unsigned int);
 };
 
@@ -191,28 +192,7 @@ void __cdecl Menu_InitSDM()
     DAT_011f34cc = new NiFixedString("Tileptr");
 }
 
-struct MenuValueDescriptor
-{
-    void* __vecDelDtor(unsigned int);
-    unsigned int m_uiValueId;
-    char* m_pName;
-};
-typedef char _sizecheck_XMLStorage[sizeof(MenuValueDescriptor) == 8 ? 1 : -1];
-
-class ScrapHeapBuffer;
-struct EmptyStruct
-{
-};
-template <class K, class V> class BSMapBase
-{
-  public:
-    bool GetAt(K, V&);
-};
-
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f34e0;
-MenuValueDescriptor* __cdecl LoadCompressedXML(const char*, int);
-void __fastcall NiTStringPointerMap_XMLStorage_SetAt(void*, const char*, MenuValueDescriptor*);
-
+MenuValueDescriptor* LoadCompressedXML(const char* filename, const char* data);
 // Looks up an XML file by name in DAT_011f34e0; if missing, loads it via LoadCompressedXML and optionally inserts it into the map.
 // @fnv 0x00a1c9b0
 // src: XBOX_RETAIL_PDB 0x00a1c9b0
@@ -222,17 +202,21 @@ void __fastcall NiTStringPointerMap_XMLStorage_SetAt(void*, const char*, MenuVal
 MenuValueDescriptor* __cdecl Menu_GetXML(const char* apFilename, bool abAdd)
 {
     const char* pfilename = Menu::StripFileName(apFilename);
-    MenuValueDescriptor* foundXML = 0;
-    int pad[12];
-    DAT_011f34e0.GetAt((unsigned long)pfilename, (ScrapHeapBuffer*&)foundXML);
-    if (foundXML == 0)
-    {
-        foundXML = LoadCompressedXML(apFilename, 0);
+    MenuValueDescriptor* foundXML = nullptr;
+    MenuFiles().GetAt(pfilename, foundXML);
+    // The parse/include callers delete (and can edit) their input. A cache
+    // hit must not hand them the archive's only copy of the XML buffer.
+    if (foundXML && !abAdd) {
+        const size_t length = foundXML->length;
+        char* copy = new char[length + 1];
+        memcpy(copy, foundXML->data, length);
+        copy[length] = 0;
+        return new MenuValueDescriptor(foundXML->length, copy);
+    }
+    if (!foundXML) {
+        foundXML = LoadCompressedXML(apFilename, nullptr);
         if (abAdd)
-        {
-            ((void(__thiscall*)(void*, const char*, MenuValueDescriptor*)) & NiTStringPointerMap_XMLStorage_SetAt)(&DAT_011f34e0, pfilename,
-                                                                                           foundXML);
-        }
+            MenuFiles().SetAt(pfilename, foundXML);
     }
     return foundXML;
 }
@@ -287,53 +271,19 @@ void Menu::UnloadMenuData()
 // src: XBOX_RETAIL_PDB 0x00a1dd80
 // pdb: Menu::AddTemplate | Menu.obj | retail, call graph, high
 // pdb params: apTemplate
-void MenuOperations::Menu_AddTemplate(Tile__TileTemplate* apTemplate)
+void Menu::Menu_AddTemplate(Tile__TileTemplate* apTemplate)
 {
-    int u1;
-    int u2;
-    int u3;
-    if (apTemplate != 0)
-    {
-        xTemplates.AddHead(apTemplate);
+    if (!apTemplate)
+        return;
+    // 00a0c7c0: keep the head embedded, moving its old value to a new link.
+    if (xTemplates.m_item) {
+        auto* next = new BSSimpleList<Tile__TileTemplate*>;
+        next->m_item = xTemplates.m_item;
+        next->m_pkNext = xTemplates.m_pkNext;
+        xTemplates.m_pkNext = next;
     }
+    xTemplates.m_item = apTemplate;
 }
-
-namespace fnv_00a1ca20 {
-namespace fnv_00a0be10 {
-struct MenuValueDescriptor;
-// 0x00a0be10 deletes the 8-byte XML buffer (length +0, data +4); no shared XMLStorage header exists yet.
-struct XMLStorage
-{
-    MenuValueDescriptor* XMLStorage_ScalarDtor(unsigned int);
-};
-}
-struct MapX_00a1e240
-{
-    void FUN_00a1e240(const char*);
-};
-class ScrapHeapBuffer;
-template <class K, class V> class BSMapBase
-{
-  public:
-    bool GetAt(K key, V& value);
-};
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f34e0;
-extern BSMapBase<unsigned long, ScrapHeapBuffer*> DAT_011f34f4;
-
-extern MemoryManager g_memoryManager;
-struct BuildStorageX
-{
-    char pad[0x10];
-    bool bFlag;
-    void FUN_00a0ad40();
-    void* DeleteThis(unsigned int flags)
-    {
-        FUN_00a0ad40();
-        if (flags & 1)
-            g_memoryManager.Deallocate(this);
-        return this;
-    }
-};
 // @fnv 0x00a1ca20
 // src: XBOX_RETAIL_PDB 0x00a1ca20
 // pdb: Menu::RemoveFromXMLArchive | Menu.obj | retail, call graph (shared callers), high
@@ -341,53 +291,21 @@ struct BuildStorageX
 // pdb locals: pFilename, ptempval2, ptempval
 void Menu_RemoveFromXMLArchive(const char* apFilename, Menu* apMenu)
 {
-    ScrapHeapBuffer* pXmlStorage;
-    {
-        ScrapHeapBuffer* pBuildStorage;
-        {
-            const char* pFilename;
-            pFilename = Menu::StripFileName(apFilename);
-            pXmlStorage = 0;
-            DAT_011f34e0.GetAt((unsigned long)pFilename, pXmlStorage);
-            if (pXmlStorage)
-            {
-                fnv_00a0be10::XMLStorage* t2;
-                {
-                    fnv_00a0be10::XMLStorage* t1;
-                    t1 = (fnv_00a0be10::XMLStorage*)pXmlStorage;
-                    t2 = t1;
-                    t2 ? t2->XMLStorage_ScalarDtor(1) : 0;
-                }
-                pXmlStorage = 0;
-            }
-            ((MapX_00a1e240*)&DAT_011f34e0)->FUN_00a1e240(pFilename);
-            pBuildStorage = 0;
-            DAT_011f34f4.GetAt((unsigned long)pFilename, pBuildStorage);
-            if (pBuildStorage)
-            {
-                if (apMenu && ((BuildStorageX*)pBuildStorage)->bFlag)
-                {
-                    ((BuildStorageX*)pBuildStorage)->bFlag = false;
-                    apMenu->bDeleteTemplates = true;
-                }
-                BuildStorageX* t4;
-                {
-                    BuildStorageX* t3;
-                    t3 = (BuildStorageX*)pBuildStorage;
-                    t4 = t3;
-                    {
-                        int pad[13];
-                        t4 ? t4->DeleteThis(1) : 0;
-                    }
-                }
-                pBuildStorage = 0;
-            }
-            ((MapX_00a1e240*)&DAT_011f34f4)->FUN_00a1e240(pFilename);
-        }
-    }
-}
-}  // namespace fnv_00a1ca20
+    const char* name = Menu::StripFileName(apFilename);
+    MenuValueDescriptor* file = nullptr;
+    MenuFiles().GetAt(name, file);
+    delete file;
+    MenuFiles().RemoveAt(name);
 
+    TileBuildStorage* parsed = nullptr;
+    ParsedMenus().GetAt(name, parsed);
+    if (parsed && apMenu && parsed->ownsTemplates) {
+        parsed->ownsTemplates = false;
+        apMenu->bDeleteTemplates = true;
+    }
+    delete parsed;
+    ParsedMenus().RemoveAt(name);
+}
 void Interface_AddToEnterStack(int, int);
 Tile* InterfaceManager_GetOverTileTarget();
 void Interface_SetOverTileTarget(Tile*);
@@ -434,42 +352,18 @@ struct blob308
 
 extern MemoryManager g_memoryManager;
 
-inline void* operator new(size_t auSize)
-{
-    return g_memoryManager.Allocate(auSize);
-}
-inline void* operator new[](size_t auSize)
-{
-    return g_memoryManager.Allocate(auSize);
-}
-inline void operator delete(void* apMem)
-{
-    g_memoryManager._DeallocateAlias(apMem);
-}
-inline void operator delete[](void* apMem)
-{
-    g_memoryManager._DeallocateAlias(apMem);
-}
 // pdb: class FileFinder, size 0x10 (here 0x1), 1 members
 struct FileFinder
 {
     static NiFile* __cdecl GetFile(const char* apName, int aeMode, unsigned int aiSize, unsigned int aiArchiveType);
 };
 
-struct CompressedXML
-{
-    int iSize;
-    char* pData;
-    CompressedXML(int aiSize, char* apData) : iSize(aiSize), pData(apData)
-    {}
-};
 // @fnv 0x00a1ce70
 // pdb: Menu::CompressAndStoreXML | Menu.obj | debug, object-file gap fill, medium
 // pdb params: apFilename, apFileData
 // pdb locals: bnewline, ipos, pfileData, c2, bdeletefiledata, c1, ilinelen, bnewline_now, pbuf, bcomment, c3, ifileSize, pfile, ptemp, a
-CompressedXML* LoadCompressedXML(const char* apFilename, const char* apFileData)
+MenuValueDescriptor* LoadCompressedXML(const char* apFilename, const char* apFileData)
 {
-    char* pbuf = 0;
     char* pfileData = 0;
     bool bdeletefiledata = false;
     unsigned int ifileSize = 0;
@@ -492,94 +386,19 @@ CompressedXML* LoadCompressedXML(const char* apFilename, const char* apFileData)
         pfileData = (char*)apFileData;
         ifileSize = strlen(pfileData);
     }
-    pbuf = new char[ifileSize];
-    unsigned int ilinelen = 0;
-    bool bnewline = false;
-    bool bnewline_now = false;
-    bool bcomment = false;
-    int ipos = 0;
-    char c1 = 0;
-    char c2 = 0;
-    char c3 = 0;
-    for (unsigned int a = 0; a < ifileSize && pfileData[a]; a++)
-    {
-        if (pfileData[a] == '\t' || pfileData[a] == '\n' || pfileData[a] == '\r')
-            continue;
-        if (bcomment)
-        {
-            if (c2 == '-' && c1 == '-' && pfileData[a] == '>')
-                bcomment = false;
-            c3 = c2;
-            c2 = c1;
-            c1 = pfileData[a];
-            continue;
-        }
-        if (pfileData[a] == ' ')
-        {
-            if (c1 == ' ' || c1 == '>')
-                continue;
-        }
-        else if (c1 == ' ' && (pfileData[a] == '<' || pfileData[a] == '>'))
-        {
-            ipos--;
-        }
-        else if (c2 == ' ' && c1 == '/' && pfileData[a] == '>')
-        {
-            ipos--;
-            pbuf[ipos - 1] = '/';
-        }
-        else if (c3 == '<' && c2 == '!' && c1 == '-' && pfileData[a] == '-')
-        {
-            c3 = c2 = c1 = 0;
-            ipos -= 3;
-            bcomment = true;
-            continue;
-        }
-        if (ilinelen > 100000)
-        {
-            if (bnewline && pfileData[a] == '>')
-                bnewline_now = true;
-            else if (c1 == '<' && pfileData[a] == '/')
-                bnewline = true;
-        }
-        pbuf[ipos] = pfileData[a];
-        ipos++;
-        c3 = c2;
-        c2 = c1;
-        c1 = pfileData[a];
-        ilinelen++;
-        if (bnewline_now)
-        {
-            bnewline = false;
-            bnewline_now = false;
-            pbuf[ipos] = '\n';
-            ipos++;
-            ilinelen = 0;
-        }
-    }
-    pbuf[ipos] = 0;
+    MenuValueDescriptor* result = CompressMenuXML(pfileData, ifileSize);
     if (bdeletefiledata)
         delete[] pfileData;
-    return new CompressedXML(ipos, pbuf);
+    return result;
 }
-
-struct FUN_00a0c900_shell
-{
-    void __thiscall NiTStringPointerMap_XMLStorage_SetAt(const char*, int);
-};
-
-extern int DAT_011f34f4;
-
 // @fnv 0x00a1cb60
 // src: COMMUNITY 0x00a1cb60
 // pdb: Menu::SetParsedXML | Menu.obj | debug, upstream name already matches, high
 // pdb params: apFilename, apBuild
-void __cdecl Menu_SetParsedXML(char const* apFilename, int apBuild)
+void __cdecl Menu_SetParsedXML(const char* apFilename, TileBuildStorage* apBuild)
 {
-    int v4[10];
-    ((FUN_00a0c900_shell*)&DAT_011f34f4)->NiTStringPointerMap_XMLStorage_SetAt(apFilename, apBuild);
+    ParsedMenus().SetAt(apFilename, apBuild);
 }
-
 void Interface_ClearTimer(Menu* apPointer);
 void Interface_RecursiveFade(void* apNode, float afAmount, float afLastAlpha);
 void __cdecl Interface_PopFromEnterStack(int a, int b);
@@ -696,30 +515,17 @@ unsigned int FUN_00a1e4d0_shell::SetAtWithGrowth(unsigned int uiIndex, Tile*& el
     return uiIndex;
 }
 
-namespace fnv_00a1cb30 {
-class ScrapHeapBuffer;
-template <class K, class V> class BSMapBase
-{
-  public:
-    bool GetAt(K a, V& b);
-};
-extern int DAT_011f34f4;
-// Looks up auKey in the map at DAT_011f34f4 and returns the stored pointer, or null if not found.
 // @fnv 0x00a1cb30
 // src: XBOX_RETAIL_PDB 0x00a1cb30
 // pdb: Menu::GetParsedXML | Menu.obj | retail, object-file run extension, high
 // pdb params: apFilename
 // pdb locals: foundXML
-ScrapHeapBuffer* Menu_GetParsedXML(unsigned long apFilename)
+TileBuildStorage* Menu_GetParsedXML(const char* apFilename)
 {
-    int iPad1;
-    int iPad2;
-    ScrapHeapBuffer* pkHeap = 0;
-    ((BSMapBase<unsigned long, ScrapHeapBuffer*>*)&DAT_011f34f4)->GetAt(apFilename, pkHeap);
-    return pkHeap;
+    TileBuildStorage* parsed = nullptr;
+    ParsedMenus().GetAt(apFilename, parsed);
+    return parsed;
 }
-}  // namespace fnv_00a1cb30
-
 namespace fnv_00a1d280 {
 
 extern MemoryManager g_memoryManager;
@@ -749,9 +555,6 @@ struct XMLEntry
     }
 };
 BSFile* __cdecl FileFinder_GetFile_(const char* apPath, int a, int b);
-int __cdecl Tile_ParseFile(const char* apName, const char* apData, unsigned int apSize);
-void __cdecl Menu_SetParsedXML(const char* apFilename, int apBuild);
-void __cdecl Tile_DeleteGlobalItems();
 
 // @fnv 0x00a1d280
 // src: COMMUNITY 0x00a1d280
@@ -778,7 +581,7 @@ bool Menu_LoadFinalMasterXML()
                 for (unsigned int i = 0; i < kHeader.ItemUpdateArray; i++)
                 {
                     XMLEntry* pEntry = (XMLEntry*)pCurrent;
-                    int iTemplate = Tile_ParseFile(pEntry->acName, pEntry->acData, pEntry->GetLength());
+                    auto* iTemplate = fnv_00a01e20::Tile_ParseFile(pEntry->acName, pEntry->acData, pEntry->GetLength());
                     Menu_SetParsedXML(pEntry->acName, iTemplate);
                     pCurrent += pEntry->GetLength() + 0x84;
                 }
@@ -869,68 +672,8 @@ float Menu_GetMaxDepth()
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
 
 
-int __cdecl FUN_00ec6da0(char const*, char const*);
-
-inline bool NiFixedString::Equals(char* p)
-{
-    if (m_kHandle == p) return true;
-    if (!p || !m_kHandle) return false;
-    return !FUN_00ec6da0(m_kHandle, p);
-}
-
-
-extern MemoryManager _g_memoryManager;
-
-class Tile__TileTemplate
-{
-  public:
-    char* name;
-};
-
-struct Tile__BuildStorage
-{
-    void SetTileTemplate(Tile__TileTemplate*);
-};
-
-struct FUN_00a0ad40
-{
-    Tile__TileTemplate* pTemplate;
-    int data[4];
-    ~FUN_00a0ad40();
-};
-
-struct FUN_00a0ac80 : public FUN_00a0ad40
-{
-    void Init(int*, int);
-    FUN_00a0ac80()
-    {
-        int* pkItem = data;
-        int iIndex = 0;
-        int iCount = 4;
-        int* pkEnd = data + 4;
-        pTemplate = 0;
-        while (pkItem != pkEnd && iIndex < iCount)
-        {
-            Init(pkItem, iIndex);
-            ++pkItem;
-            ++iIndex;
-        }
-    }
-    static void* operator new(unsigned int auSize)
-    {
-        return _g_memoryManager.Allocate(auSize);
-    }
-    static void operator delete(void* apMem)
-    {
-        _g_memoryManager._DeallocateAlias(apMem);
-    }
-};
-
-extern FUN_00a0ac80* DAT_011f32d0;
-
-Tile* __fastcall Tile_BuildAndNameTree(Tile*, void*);
-
-void __fastcall ApplyTileTemplate(Tile*, Tile__TileTemplate*);
+// 011f32d0 is restored after a nested RenderTemplate call.
+static TileBuildStorage* DAT_011f32d0 = nullptr;
 
 // Looks up a tile template by name in a linked list, builds a tile from it under apParent, and returns the new tile or null.
 // @fnv 0x00a1ddb0
@@ -939,33 +682,34 @@ void __fastcall ApplyTileTemplate(Tile*, Tile__TileTemplate*);
 // pdb locals: plist, nm, ptemplate, preturn_val, pbuild
 Tile* Menu::CreateTileFromTemplate(Tile* apParent, const char* axName, Tile* apLast)
 {
-    Tile* preturn_val = 0;
     if (apLast)
         pLastTile = apLast;
-    Tile__TileTemplate* ptemplate = 0;
-    BSSimpleList<Tile__TileTemplate*>* pCurrentElementNext = &xTemplates;
-    NiFixedString nm(axName);
-    while (pCurrentElementNext)
-    {
-        ptemplate = pCurrentElementNext->m_item;
-        if (ptemplate && nm.Equals(ptemplate->name))
-            break;
-        pCurrentElementNext = pCurrentElementNext->m_pkNext;
-    }
-    if (ptemplate)
-    {
-        FUN_00a0ac80* pbuild = DAT_011f32d0;
-        DAT_011f32d0 = new FUN_00a0ac80;
-        ((Tile__BuildStorage*)DAT_011f32d0)->SetTileTemplate(ptemplate);
-        preturn_val = ((Tile*(__thiscall*)(Tile*, void*)) &Tile_BuildAndNameTree)(apParent, ptemplate);
-        ((void(__thiscall*)(Tile*, Tile__TileTemplate*)) &ApplyTileTemplate)(preturn_val, ptemplate);
-        DAT_011f32d0->pTemplate = 0;
-        delete DAT_011f32d0;
-        DAT_011f32d0 = pbuild;
-    }
-    return preturn_val;
-}
+    if (!apParent || !axName)
+        return nullptr;
 
+    for (auto* link = &xTemplates; link; link = link->m_pkNext) {
+        auto* source = link->m_item;
+        if (!source || !source->name.m_kHandle || strcmp(axName, source->name.m_kHandle) != 0)
+            continue;
+
+        struct ScopedBuild {
+            TileBuildStorage* previous = DAT_011f32d0;
+            TileBuildStorage build;
+            ~ScopedBuild()
+            {
+                build.current = nullptr; // borrowed from the menu, including on failure
+                DAT_011f32d0 = previous;
+            }
+        } scope;
+        DAT_011f32d0 = &scope.build;
+        scope.build.SetTemplate(source);
+        Tile* first = apParent->BuildAndNameTree(source);
+        if (first)
+            first->ConnectTraitsToTree(source);
+        return first;
+    }
+    return nullptr;
+}
 void* g_pTileItemFreeList;
 
 void LockTileItemPool();
@@ -1077,56 +821,6 @@ class FileFinder
     static BSFile* GetFile(const char* apName, int aeMode, unsigned int aiSize, unsigned int aiArchiveType);
 };
 
-struct CompressedXML;
-CompressedXML* LoadCompressedXML(const char* apPath, const char* apXML);
-
-struct WeightedMapNode
-{
-    WeightedMapNode* unk00;
-    const char* unk04;
-    int unk08;
-};
-struct MapAllocator
-{
-    WeightedMapNode* NiGeometry_AddProperty();
-};
-struct FUN_00a0c900_shell
-{
-    virtual void Unk00();
-    virtual unsigned int Hash(const char*);
-    virtual bool Equal(const char*, const char*);
-    virtual void Set(WeightedMapNode*, const char*, int);
-    unsigned int unk04;
-    WeightedMapNode** unk08;
-    unsigned int unk0C;
-    bool unk10;
-// src: COMMUNITY 0x00a0c900
-    void NiTStringPointerMap_XMLStorage_SetAt(const char* apPath, int apXML)
-    {
-        unsigned int bucket = Hash(apPath);
-        WeightedMapNode* node = unk08[bucket];
-        unsigned int count = 0;
-        while (node)
-        {
-            ++count;
-            if (Equal(apPath, node->unk04))
-            {
-                if (!unk10)
-                    node->unk04 = apPath;
-                node->unk08 = apXML;
-                return;
-            }
-            node = node->unk00;
-        }
-        node = ((MapAllocator*)&unk0C)->NiGeometry_AddProperty();
-        Set(node, apPath, apXML);
-        node->unk00 = unk08[bucket];
-        unk08[bucket] = node;
-        ++unk0C;
-    }
-};
-extern FUN_00a0c900_shell DAT_011f34e0;
-
 // Reads Data\Menus\master_menu_file.txt, parses each @#$%-separated entry into a path and XML, registers them in DAT_011f34e0, and returns the entry count.
 // @fnv 0x00a1cb80
 // pdb: Menu::LoadMasterXMLFile | Menu.obj | debug, object-file gap fill, medium
@@ -1150,7 +844,7 @@ int LoadMasterMenuFiles()
     int lengthX;
     char* endPtr;
     char* xml2;
-    CompressedXML* pXML2;
+    MenuValueDescriptor* pXML2;
 
     size3 = pFile7->GetSize() + 1;
     buffer3 = (char*)_g_memoryManager.Allocate(size3);
@@ -1182,7 +876,7 @@ int LoadMasterMenuFiles()
 
         pXML2 = LoadCompressedXML(pathBuffer6, _cur_ptr);
         stripped2 = Menu::StripFileName(pathBuffer6);
-        DAT_011f34e0.NiTStringPointerMap_XMLStorage_SetAt(stripped2, (int)pXML2);
+        MenuFiles().SetAt(stripped2, pXML2);
 
         count7++;
         _cur_ptr = found9 + 4;
@@ -1201,18 +895,9 @@ int LoadMasterMenuFiles()
 namespace fnv_00a1d410 {
 // Writes every registered compressed entry to "final_master_xml.dat": a 12-byte header, then for each
 // entry a 128-byte name, the 4-byte length and the payload. Returns false if any write came up short.
-struct CompressedEntry
-{
-    unsigned int m_uiCharacterCount;
-    unsigned char* m_pCompressedData;
-};
-extern int DAT_01095574;
-extern int DAT_01095524;
-extern int DAT_0103d420;
-extern int DAT_0103d418;
+using CompressedEntry = MenuValueDescriptor;
 extern const char DAT_01095548[];
 extern const char DAT_01095528[];
-void __cdecl Tile_InsertIncludedFiles(CompressedEntry* apFile);
 void __cdecl BSsprintf(char* apBuffer, unsigned int auiSize, const char* apFormat, const char* apName,
                           unsigned int auiLength);
 void __cdecl ProgramFlow(const char* apText);
@@ -1220,111 +905,13 @@ void __cdecl _NiFree_00aa10f0(void* apMem);
 void* __cdecl FUN_00ec61c0(void* apDst, int aiValue, unsigned int auiSize);
 int __cdecl FUN_00ec65a6(char* apDst, unsigned int auiSize, const char* apSrc);
 
-struct MapItem
+// Both PC arrays are local to this routine, are appended in lockstep and
+// contain borrowed pointers. Keep each name paired with the data it names.
+struct ArchiveRow
 {
-    MapItem* m_pkNext;
-    const char* m_pcKey;
-    CompressedEntry* m_pkVal;
+    const char* name;
+    CompressedEntry* file;
 };
-struct EntryMap
-{
-    unsigned int m_uiHashSize;
-    unsigned int* m_ppkHashTable;
-    unsigned int GetFirstPos()
-    {
-        for (unsigned int i = 0; i < m_uiHashSize; ++i)
-        {
-            if (m_ppkHashTable[i])
-                return m_ppkHashTable[i];
-        }
-        return 0;
-    }
-    virtual void v00();
-    virtual unsigned int KeyToHashIndex(const char* pcKey);
-    void GetNext(unsigned int& kPos, const char*& pcName, CompressedEntry*& pkEntry)
-    {
-        MapItem* pkItem = (MapItem*)kPos;
-        pcName = pkItem->m_pcKey;
-        pkEntry = pkItem->m_pkVal;
-        if (pkItem->m_pkNext)
-        {
-            kPos = (unsigned int)pkItem->m_pkNext;
-            return;
-        }
-        unsigned int i = KeyToHashIndex(pkItem->m_pcKey);
-        unsigned int nextBucket = i + 1;
-        for (; nextBucket < m_uiHashSize; ++nextBucket)
-        {
-            pkItem = (MapItem*)m_ppkHashTable[nextBucket];
-            if (pkItem)
-            {
-                kPos = (unsigned int)pkItem;
-                return;
-            }
-        }
-        kPos = 0;
-    }
-};
-extern EntryMap DAT_011f34e0;
-
-extern MemoryManager DAT_011f6238;
-
-struct EntryArray
-{
-    int* m_vtbl;
-    CompressedEntry** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned int m_uiGrowBy;
-    void FUN_00a1e450(unsigned int auiMax, unsigned int auiGrowBy);
-    unsigned int SetAtGrow(unsigned int auiIndex, CompressedEntry*& apEntry);
-    CompressedEntry* GetAt(unsigned int i) const
-    {
-        return m_pBase[i];
-    }
-    static void Deallocate(void* apMem)
-    {
-        _NiFree_00aa10f0(apMem);
-    }
-    EntryArray()
-    {
-        FUN_00a1e450(0, 1);
-        m_vtbl = &DAT_01095574;
-    }
-    ~EntryArray()
-    {
-        m_vtbl = &DAT_01095524;
-        Deallocate(m_pBase);
-    }
-};
-struct NameArray
-{
-    int* m_vtbl;
-    const char** m_pBase;
-    unsigned int m_uiMaxSize;
-    unsigned int m_uiSize;
-    void NiTArray_char_const_NiTMallocInterface_char_const_Init(unsigned int auiMax, unsigned int auiGrowBy);
-    void Add(const char*& apName);
-    const char* GetAt(unsigned int i) const
-    {
-        return m_pBase[i];
-    }
-    static void Deallocate(void* apMem)
-    {
-        _NiFree_00aa10f0(apMem);
-    }
-    NameArray()
-    {
-        NiTArray_char_const_NiTMallocInterface_char_const_Init(0, 1);
-        m_vtbl = &DAT_0103d420;
-    }
-    ~NameArray()
-    {
-        m_vtbl = &DAT_0103d418;
-        Deallocate(m_pBase);
-    }
-};
-
 struct FileHeader
 {
     unsigned int m_uiFormatVersion;
@@ -1349,9 +936,9 @@ bool Menu_CreateFinalMasterXMLFile()
             {
                 BSFile* b;
                 {
-                    EntryArray records;
-                    NameArray names;
-                    unsigned int e = DAT_011f34e0.GetFirstPos();
+                    std::vector<ArchiveRow> records;
+                    records.reserve(MenuFiles().GetCount());
+                    auto* e = MenuFiles().GetFirstPos();
                     while (e != 0)
                     {
                         char debug[260];
@@ -1359,13 +946,17 @@ bool Menu_CreateFinalMasterXMLFile()
                             CompressedEntry* entry;
                             {
                                 const char* index;
-                                DAT_011f34e0.GetNext(e, index, entry);
+                                MenuFiles().GetNext(e, index, entry);
+                                if (!entry || strlen(index) >= 128)
+                                    return false;
                                 Tile_InsertIncludedFiles(entry);
-                                records.SetAtGrow(records.m_usSize, entry);
-                                names.Add(index);
-                                BSsprintf(debug, 0x104, DAT_01095548, index, entry->m_uiCharacterCount);
+                                if (entry->length > 0xffffffffu - 0x84 ||
+                                    g.m_uiTotal > 0xffffffffu - 0x84 - entry->length)
+                                    return false;
+                                records.push_back({index, entry});
+                                BSsprintf(debug, 0x104, DAT_01095548, index, entry->length);
                                 ProgramFlow(debug);
-                                g.m_uiTotal += 0x84 + entry->m_uiCharacterCount;
+                                g.m_uiTotal += 0x84 + entry->length;
                                 ++g.m_uiCount;
                             }
                         }
@@ -1376,21 +967,21 @@ bool Menu_CreateFinalMasterXMLFile()
                     {
                         for (unsigned int i = 0; i < g.m_uiCount; ++i)
                         {
-                            CompressedEntry* element = records.GetAt(i);
+                            CompressedEntry* element = records[i].file;
                             {
                                 char filename[128];
                                 {
-                                    const char* name = names.GetAt(i);
-                                    FUN_00ec61c0(filename, 0, 128);
-                                    FUN_00ec65a6(filename, 128, name);
+                                    const char* name = records[i].name;
+                                    memset(filename, 0, sizeof filename);
+                                    strcpy_s(filename, sizeof filename, name);
                                     a = b->NiBinaryStream::Write((const void*)filename, 128);
                                     if (a != 128)
                                         f = false;
-                                    a = b->NiBinaryStream::Write((const void*)element, 4);
+                                    a = b->NiBinaryStream::Write(static_cast<const void*>(&element->length), sizeof element->length);
                                     if (a != 4)
                                         f = false;
-                                    a = b->NiBinaryStream::Write((const void*)element->m_pCompressedData, element->m_uiCharacterCount);
-                                    if (a != element->m_uiCharacterCount)
+                                    a = b->NiBinaryStream::Write((const void*)element->data, element->length);
+                                    if (a != element->length)
                                         f = false;
                                     if (!f)
                                         break;
@@ -1420,38 +1011,6 @@ int Interface_GetTopMenuID();
 extern MemoryManager g_memoryManager;
 
 extern OSGlobals* g_osGlobals;
-struct TemplateItemNode
-{
-    void* m_item;
-    TemplateItemNode* m_pkNext;
-    ~TemplateItemNode()
-    {}
-};
-struct TemplateItemList : TemplateItemNode
-{
-    void RemoveAll();
-    ~TemplateItemList()
-    {
-        RemoveAll();
-    }
-};
-class TileCollection
-{
-  public:
-    NiFixedString kName;
-    int unk04;
-    TemplateItemList kItems;
-    void Destroy();
-    ~TileCollection()
-    {
-        Destroy();
-    }
-    void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
 inline void ClearMenuClass(int menuClass)
 {
     if (menuClass >= 1001 && menuClass <= 1084)
@@ -1461,7 +1020,6 @@ inline void ClearMenuClass(int menuClass)
 using fnv_00a1c520::ClearMenuClass;
 using fnv_00a1c520::Interface_PopFromEnterStack;
 using fnv_00a1c520::FUN_00a1e130;
-using fnv_00a1c520::TileCollection;
 using fnv_00a1c520::Interface_GetTopMenuID;
 using fnv_00a1c520::g_osGlobals;
 // Clears the menu class, deletes its tiles, and removes template-list nodes.
@@ -1485,9 +1043,7 @@ Menu::~Menu()
         BSSimpleList<Tile__TileTemplate*>* item = &xTemplates;
         while (item)
         {
-            TileCollection* value = (TileCollection*)item->m_item;
-            if (value)
-                delete value;
+            delete item->m_item;
             item = item->m_pkNext;
         }
     }

@@ -9,6 +9,7 @@ class NiAlphaAccumulator : public NiBackToFrontAccumulator
     NiAlphaAccumulator();
     virtual ~NiAlphaAccumulator();
 
+    static const NiRTTI ms_kRTTI;
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& arCloning);
     virtual void LoadBinary(NiStream& arStream);

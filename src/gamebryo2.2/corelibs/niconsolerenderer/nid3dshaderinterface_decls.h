@@ -8,6 +8,7 @@
 #include "../../../../include/NiShader.h"
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiRenderer.h"
+#include "../../../../include/BSShaderStage.h"
 
 class ShaderPassRenderer
 {
@@ -92,7 +93,6 @@ class GraphicsRenderer
     Direct3DDeviceInterface* m_pD3DDevice;
 };
 void NiD3DPass_SetD3DRenderer(GraphicsRenderer*);
-void NiD3DTextureStage_SetD3DRenderer(GraphicsRenderer*);
 void NiD3DShaderProgramFactory_SetD3DRenderer(GraphicsRenderer*);
 void NiD3DShaderProgramCreator_SetD3DRenderer(GraphicsRenderer*);
 class Program : public NiMemObject
@@ -101,6 +101,5 @@ class Program : public NiMemObject
     unsigned char data[28];
     Program* FUN_00e93ad0();
 };
-extern Direct3DDeviceInterface* DAT_0126f99c;
 extern Program* NiD3DShaderProgramFactory_ms_pkFactory; // src: XBOX_RETAIL_PDB 0x0126fa10 (old: DAT_0126fa10)
 #endif

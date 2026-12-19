@@ -1,4 +1,5 @@
 #include "../../include/Setting.h"
+#include "../../include/BSProjectedShadows.h"
 // 0x00408d60 returns the setting value at +4 (or a fallback byte for null this).
 
 #include "../../include/BSShaderNoLightingProperty.h"
@@ -119,7 +120,6 @@ class RenderedTextureString : public BSStringT<char>
 };
 
 extern char DAT_01189184;
-void __cdecl BSShaderManager_SetProjectedShadowMaskTexture(int);
 BSTextureManager* __stdcall BSShaderManager_GetTextureManager();
 
 // @fnv 0x004baec0
@@ -129,7 +129,7 @@ void GridCellArray::ClearCanopyShadowMaskTexture()
 {
     if (reinterpret_cast<RenderedTextureString*>(&spTexRendered)->operator const char*())
     {
-        BSShaderManager_SetProjectedShadowMaskTexture(0);
+        BSShaderManager_SetProjectedShadowMaskTexture(nullptr);
         BSShaderManager_GetTextureManager()->AddRenderedTexture(reinterpret_cast<BSRenderedTexture*>(const_cast<char*>(
             reinterpret_cast<RenderedTextureString*>(&spTexRendered)->operator const char*())));
         reinterpret_cast<NiPointer<NiNode>*>(&spTexRendered)->operator=(0);

@@ -2,7 +2,14 @@
 #ifndef ABSTRACTHEAP_DECLS_H
 #define ABSTRACTHEAP_DECLS_H
 
-#include "layout_support.h"
+#include <stddef.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #include "../../include/AbstractHeap.h"
 
 class MemoryHeapType;
@@ -101,18 +108,24 @@ extern "C"
 {
     extern void(__stdcall* fnv_EnterCriticalSection)(void*);
     extern void(__stdcall* fnv_LeaveCriticalSection)(void*);
-    __declspec(dllimport) void* __stdcall VirtualAlloc(void*, unsigned int, unsigned int, unsigned int);
-    int __cdecl sprintf_s(char*, unsigned int, const char*, ...);
 }
 
-FNV_STATIC_ASSERT(sizeof(MemoryBlockHeader) == 8);
-FNV_STATIC_ASSERT(offsetof(MemoryBlockHeader, m_uiSizeAndFlags) == 4);
-FNV_STATIC_ASSERT(offsetof(AbstractHeap, pBlockTail) == 0x3c);
-FNV_STATIC_ASSERT(sizeof(HeapFreeBlock) == 16);
-FNV_STATIC_ASSERT(sizeof(HeapFreeList) == 8);
-FNV_STATIC_ASSERT(sizeof(HeapBlockList) == 8);
-FNV_STATIC_ASSERT(offsetof(AbstractHeap, pSmallFreeList) == 0x44);
-FNV_STATIC_ASSERT(offsetof(AbstractHeap, LargeFreeList) == 0x2048);
-FNV_STATIC_ASSERT(offsetof(AbstractHeap, pSubBuckets) == 0x2058);
-FNV_STATIC_ASSERT(offsetof(AbstractHeap, CriticalSectionO) == 0x20d8);
+// Keep VC9's typedef check for the matching build; check the native layout too.
+#if defined(_MSC_VER) && _MSC_VER < 1600
+#define FNV_HEAP_CHECK(name, condition) typedef char name[(condition) ? 1 : -1]
+#else
+#define FNV_HEAP_CHECK(name, condition) static_assert((condition), #condition)
+#endif
+FNV_HEAP_CHECK(heap_header, sizeof(MemoryBlockHeader) == 2 * sizeof(void*));
+FNV_HEAP_CHECK(heap_size_flags, offsetof(MemoryBlockHeader, m_uiSizeAndFlags) == sizeof(void*));
+FNV_HEAP_CHECK(heap_tail, offsetof(AbstractHeap, pBlockTail) == (sizeof(void*) == 4 ? 0x3c : 0x58));
+FNV_HEAP_CHECK(heap_free_block, sizeof(HeapFreeBlock) == 4 * sizeof(void*));
+FNV_HEAP_CHECK(heap_free_list, sizeof(HeapFreeList) == 2 * sizeof(void*));
+FNV_HEAP_CHECK(heap_block_list, sizeof(HeapBlockList) == 2 * sizeof(void*));
+FNV_HEAP_CHECK(heap_small, offsetof(AbstractHeap, pSmallFreeList) == (sizeof(void*) == 4 ? 0x44 : 0x68));
+FNV_HEAP_CHECK(heap_large, offsetof(AbstractHeap, LargeFreeList) == (sizeof(void*) == 4 ? 0x2048 : 0x4070));
+FNV_HEAP_CHECK(heap_buckets, offsetof(AbstractHeap, pSubBuckets) == (sizeof(void*) == 4 ? 0x2058 : 0x4090));
+FNV_HEAP_CHECK(heap_lock, offsetof(AbstractHeap, CriticalSectionO) == (sizeof(void*) == 4 ? 0x20d8 : 0x4190));
+FNV_HEAP_CHECK(heap_lock_storage, sizeof(((AbstractHeap*)0)->CriticalSectionO) == sizeof(CRITICAL_SECTION));
+#undef FNV_HEAP_CHECK
 #endif

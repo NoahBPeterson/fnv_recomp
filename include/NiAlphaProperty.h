@@ -36,7 +36,6 @@ class NiAlphaProperty : public NiProperty
     void NiAlphaProperty_SetDestBlendMode(int eDestBlend);
     void NiAlphaProperty_SetNoSorter(bool bNoSort);
     void NiAlphaProperty_SetBit(bool enable, unsigned short flags);
-    void NiAlphaProperty_SetBit(bool enable, unsigned int flags);
     void ForwardCall_00439320();
     void* FUN_004392f0(unsigned int flags);
 

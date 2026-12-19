@@ -257,7 +257,6 @@ void FUN_00a3ea40_cls::NiPathInterpolator_SetConstantVelocityData()
     }
 }
 
-struct P03MM { void* Allocate(unsigned int); };
 void* _memmove(void* d, const void* s, unsigned int n);
 
 
@@ -268,7 +267,7 @@ struct TCBKeyS {
     PointStorage out;
     float extra[6];
     ~TCBKeyS() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 bool FindKeyIndex(float t, TCBKeyS* keys, unsigned int count, unsigned int* idx, unsigned int stride);
@@ -781,7 +780,7 @@ struct TempArrayElement
     ~TempArrayElement() {}
     static void* operator new[](unsigned int size)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(size);
+        return g_memoryManager.Allocate(size);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -808,7 +807,7 @@ struct BezFloatKey {
     float inTan;
     float outTan;
     ~BezFloatKey() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 
@@ -1775,7 +1774,7 @@ bool NiEulerRotKey_Insert(float fTime, void** pkKeys, int* uiNumKeys)
 {
     if (*uiNumKeys == 0) {
         FNV_Obj* p;
-        void* block = ((P03MM*)&g_memoryManager)->Allocate(0x4c);
+        void* block = g_memoryManager.Allocate(0x4c);
         if (block) {
             *(int*)block = 1;                      // element count cookie
             p = (FNV_Obj*)((char*)block + 4);       // the element itself
@@ -2322,7 +2321,7 @@ struct VertexRecord {
     int x, y, z, w;
     ~VertexRecord() {}
     void LoadBinaryFields_00a27430(int);
-    static void* operator new[](unsigned int size) { return ((P03MM*)&g_memoryManager)->Allocate(size); }
+    static void* operator new[](unsigned int size) { return g_memoryManager.Allocate(size); }
 };
 // @fnv 0x00a2a8e0
 VertexRecord* __cdecl CreateVertexRecords(int v, unsigned int count)
@@ -2333,7 +2332,7 @@ VertexRecord* __cdecl CreateVertexRecords(int v, unsigned int count)
     return items;
 }
 
-// MemoryManager, P03MM and NiPoint3 are declared above.
+// MemoryManager and NiPoint3 are declared above.
 extern MemoryManager g_memoryManager;
 void* _memmove(void* d, const void* s, unsigned int n);
 struct TCBKeyS;
@@ -2347,7 +2346,7 @@ struct AnimKeyBase {
 };
 struct LinPosKey : AnimKeyBase {
     PointStorage pos;
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p) { g_memoryManager.Deallocate(p); }
 };
 
@@ -2445,8 +2444,8 @@ bool __cdecl IsLightEqual(A2AE90Light* pkA, A2AE90Light* pkB)
 
 // FNV candidate v2: AllocateBezierKeys (0x00a2af30, 61 bytes)
 // return new BezierKeyS[count]; with sizeof(element)=76 (0x4c), non-trivial dtor -> 4-byte cookie,
-// class-specific operator new[] inlining to ((P03MM*)&g_memoryManager)->Allocate(n).
-// MemoryManager, PointStorage, P03MM, g_memoryManager and TCBKeyS are declared above;
+// class-specific operator new[] inlining to g_memoryManager.Allocate(n).
+// MemoryManager, PointStorage, g_memoryManager and TCBKeyS are declared above;
 // element type must be 76 bytes, so it is a distinct type, not the packet's TCBKeyS.
 struct BezierKeyS {
     float time;
@@ -2455,7 +2454,7 @@ struct BezierKeyS {
     PointStorage out;
     float extra[9];
     ~BezierKeyS() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 
@@ -3573,7 +3572,7 @@ struct KeyframeElement {
     ~KeyframeElement();
     void LoadBaseAndThreeValues(void* context);
     static void* operator new[](unsigned int bytes) {
-        return ((P03MM*)&g_memoryManager)->Allocate(bytes);
+        return g_memoryManager.Allocate(bytes);
     }
 };
 // @fnv 0x00a2caf0
@@ -3653,7 +3652,7 @@ struct Arr8 {
     char c;
     ~Arr8() {}
     __forceinline static void* operator new[](unsigned int n) {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     __forceinline static void operator delete[](void* p, unsigned int) {
         g_memoryManager.Deallocate(p);
@@ -4574,7 +4573,7 @@ struct FloatKey {
     float time;
     float value;
     ~FloatKey() throw() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
 };
 
 void __cdecl FUN_00ec44d0(void* dst, const void* src, unsigned int count);
@@ -4639,7 +4638,7 @@ struct BezPosKey {
     PointStorage unk34;
     PointStorage unk40;
     ~BezPosKey() {}
-    static void* operator new[](unsigned int n) { return ((P03MM*)&g_memoryManager)->Allocate(n); }
+    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
     static void operator delete[](void* p) { g_memoryManager.Deallocate(p); }
 };
 void BezSortKeys(BezPosKey* keys, unsigned int count, unsigned int stride);
@@ -4678,7 +4677,7 @@ struct InsertPositionKey {
     float time;
     PointStorage position;
     ~InsertPositionKey() {}
-    static void* operator new[](unsigned int bytes) { return ((P03MM*)&g_memoryManager)->Allocate(bytes); }
+    static void* operator new[](unsigned int bytes) { return g_memoryManager.Allocate(bytes); }
 };
 
 bool FindKeyIndex(float, InsertPositionKey*, unsigned int, unsigned int*, unsigned int);
@@ -5323,7 +5322,7 @@ struct ElemA2 {
     float m_00, m_04, m_08, m_0c, m_10;
     ~ElemA2() {}
     static void* operator new[](unsigned int size) {
-        return ((P03MM*)&g_memoryManager)->Allocate(size);
+        return g_memoryManager.Allocate(size);
     }
     static void* operator new[](unsigned int size, unsigned int& total) throw() {
         total = size;
@@ -5339,7 +5338,7 @@ extern "C" void Clear();
 void* __cdecl Runtime_AllocateStorage_00a2ced0(unsigned int count) {
     unsigned int total;
     new(total) ElemA2[count];
-    char* raw = (char*)((P03MM*)&g_memoryManager)->Allocate(total);
+    char* raw = (char*)g_memoryManager.Allocate(total);
     if (raw) {
         *(unsigned int*)raw = count;
         ElemA2* result = (ElemA2*)(raw + 4);
@@ -5544,7 +5543,7 @@ NiColorKey_K* NiColorKey_K_AllocateStorage_00a2a1b0(unsigned int count)
     new(requested) LinearColorArrayDetail::ArrayElement[count];
     LinearColorArrayDetail::ArrayCookie* block =
         static_cast<LinearColorArrayDetail::ArrayCookie*>(
-            reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(requested));
+            g_memoryManager.Allocate(requested));
     if (block)
     {
         block->count = count;

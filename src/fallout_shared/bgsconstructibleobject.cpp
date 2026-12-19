@@ -31,7 +31,6 @@ public:
     bool CompareMisc(void* form);
 };
 
-void* __cdecl _Deallocate(void*);
 extern "C" void* __cdecl _alloca(unsigned int);
 void __cdecl TESForm_AddChunk_00485910(unsigned int, unsigned int);
 
@@ -52,7 +51,7 @@ void* BGSConstructibleObject::Destroy(unsigned int flags)
 {
     FUN_004f94b0();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

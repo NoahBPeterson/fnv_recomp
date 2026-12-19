@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiTListBase.h"
 #include "../../../../include/NiTListItem.h"
 // gamebryo2.2/corelibs/niconsolerenderer/nid3dshaderprogramfactory.cpp: NiD3DShaderProgramFactory, ProgFactoryDirs, ShaderEntryOwner (26 functions)
@@ -160,11 +161,6 @@ ShaderBufferRecord* ShaderFactoryCacheView::NiD3DShaderProgramFactory_GetPixelSh
     return 0;
 }
 
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int size);
-};
-extern P03MM g_memoryManager;
 extern "C" void* __cdecl _NiMalloc(unsigned int size);
 extern "C" void* __cdecl _fnv_zlib_memset(void* dst, int value, unsigned int size);
 extern int DAT_010f0eb0;

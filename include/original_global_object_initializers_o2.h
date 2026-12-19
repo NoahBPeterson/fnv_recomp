@@ -420,8 +420,6 @@ extern const char g_011f5ee8_arg0[];
 extern const char g_011f5ee8_arg1[];
 extern const char g_011f5ef0_arg0[];
 extern const char g_011f5ef0_arg1[];
-extern const char g_011f5ef8_arg0[];
-extern const char g_011f5ef8_arg1[];
 extern const char g_011f5f04_arg0[];
 extern const char g_011f5f04_arg1[];
 extern const char g_011f5f0c_arg0[];
@@ -454,8 +452,6 @@ extern const char g_011f603c_arg0[];
 extern const char g_011f603c_arg1[];
 extern const char g_011f6048_arg0[];
 extern const char g_011f6048_arg1[];
-extern const char g_011f6050_arg0[];
-extern const char g_011f6050_arg1[];
 extern const char g_011f6058_arg0[];
 extern const char g_011f6058_arg1[];
 extern const char g_011f6060_arg0[];
@@ -2299,7 +2295,6 @@ extern GlobalObjectO2_00a7b610 NiSortAdjustNode_ms_RTTI; // src: XBOX_RETAIL_PDB
 extern GlobalObjectO2_00a7b610 g_011f5ee0;
 extern GlobalObjectO2_00a7b610 NiScreenLODData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ee8 (old: g_011f5ee8)
 extern GlobalObjectO2_00a7b610 g_011f5ef0;
-extern GlobalObjectO2_00a7b610 g_011f5ef8;
 extern GlobalObjectO2_00a7b610 g_011f5f04;
 extern GlobalObjectO2_00a7b610 NiParticleMeshesData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5f0c (old: DAT_011f5f0c/g_011f5f0c)
 extern GlobalObjectO2_00a7b610 NiParticleMeshes_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5f14 (old: g_011f5f14)
@@ -2316,7 +2311,6 @@ extern GlobalObjectO2_00a7b610 g_011f5f6c;
 extern GlobalObjectO2_00a7b610 g_011f5f74;
 extern GlobalObjectO2_00a7b610 NiDepthStencilBuffer_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f603c (old: DAT_011f603c/g_011f603c)
 extern GlobalObjectO2_00a7b610 NiSingleShaderMaterial_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f6048 (old: g_011f6048)
-extern GlobalObjectO2_00a7b610 g_011f6050;
 extern GlobalObjectO2_00a7b610 g_011f6058;
 extern GlobalObjectO2_00a7b610 g_011f6060;
 extern GlobalObjectO2_00a7b610 g_011f9140;

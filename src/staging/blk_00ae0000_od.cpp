@@ -2,6 +2,8 @@
 // src/staging/blk_00ae0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
+#include <climits>
+#include <cstring>
 #include <stddef.h>
 
 #pragma pack(push, 4)
@@ -590,11 +592,7 @@ void* __thiscall FUN_00ae7c40_Class::InitBuffer(int size)
     return this;
 }
 
-size_t __cdecl _strlen(const char* s);
-int __cdecl _strnicmp(const char* s1, const char* s2, size_t n);
-int __cdecl _strcpy_s(char* dst, size_t size, const char* src);
-
-// Strips a drive prefix and a leading "data\" from source, then copies the remainder into destination with _strcpy_s.
+// Strips a drive prefix and a leading "data\" from the source before copying.
 // @fnv 0x00af4310
 // src: XBOX_RETAIL_PDB 0x00af4310
 // pdb: StandardizeDataPath | Archive.obj | retail, string-set bridge, high
@@ -602,18 +600,11 @@ int __cdecl _strcpy_s(char* dst, size_t size, const char* src);
 // pdb locals: ilength
 void StandardizeDataPath(const char* apFileName, char* apStandardizedFileName, size_t aiOutSize)
 {
-    size_t length = _strlen(apFileName);
-    if (length > 3 && apFileName[1] == ':')
-    {
+    if (std::strlen(apFileName) > 3 && apFileName[1] == ':')
         apFileName += 3;
-        length -= 3;
-    }
-    if (_strnicmp(apFileName, "data\\", 5) == 0)
-    {
+    if (::_strnicmp(apFileName, "data\\", 5) == 0)
         apFileName += 5;
-        length -= 5;
-    }
-    _strcpy_s(apStandardizedFileName, aiOutSize, apFileName);
+    ::strcpy_s(apStandardizedFileName, aiOutSize, apFileName);
 }
 
 struct FUN_00afd8b0_Class
@@ -5359,7 +5350,6 @@ extern "C" unsigned int(__stdcall* xmmioAscend)(void* h, xMMCKINFO* pck, unsigne
 extern "C" unsigned int(__stdcall* xmmioGetInfo)(void* h, xMMIOINFO* pInfo, unsigned int uFlags);
 extern "C" unsigned int(__stdcall* xmmioAdvance)(void* h, xMMIOINFO* pInfo, unsigned int uFlags);
 extern "C" char* __cdecl xStrstr(char* s, const char* sub);
-extern "C" int __cdecl strcpy_s(char* dst, unsigned int n, const char* src);
 extern "C" void* __cdecl xMemcpy(void* d, const void* s, unsigned int n);
 void xWarning(const char* fmt, ...);
 long __stdcall xWavIOProc(char* a, unsigned int b, long c, long d);
@@ -6168,7 +6158,6 @@ extern const char DAT_010a4168[], DAT_010a4130[], DAT_010a40f0[], DAT_010a40b0[]
 
 extern const char DAT_010a3ffc[], DAT_010a3fc0[], DAT_010a3f84[], DAT_010a3f48[], DAT_010a3f0c[], DAT_010a3ed0[];
 
-extern void __cdecl FUN_00ec65a6(char*, U32, const char*);
 
 class AudioBuffer
 {
@@ -6622,40 +6611,40 @@ void __thiscall AudioBuffer::BSWin32GameSound_Copy(AudioBuffer* apSource, bool n
                     switch (result5)
                     {
                     case 0x8878000a:
-                        FUN_00ec65a6(message11, 255, DAT_010a4168);
+                        ::strcpy_s(message11, 255, DAT_010a4168);
                         break;
                     case 0x88780064:
-                        FUN_00ec65a6(message11, 255, DAT_010a4130);
+                        ::strcpy_s(message11, 255, DAT_010a4130);
                         break;
                     case 0x887800b4:
-                        FUN_00ec65a6(message11, 255, DAT_010a40f0);
+                        ::strcpy_s(message11, 255, DAT_010a40f0);
                         break;
                     case 0x8878001e:
-                        FUN_00ec65a6(message11, 255, DAT_010a40b0);
+                        ::strcpy_s(message11, 255, DAT_010a40b0);
                         break;
                     case 0x887800be:
-                        FUN_00ec65a6(message11, 255, DAT_010a4074);
+                        ::strcpy_s(message11, 255, DAT_010a4074);
                         break;
                     case 0x88780032:
-                        FUN_00ec65a6(message11, 255, DAT_010a4038);
+                        ::strcpy_s(message11, 255, DAT_010a4038);
                         break;
                     case 0x80070057:
-                        FUN_00ec65a6(message11, 255, DAT_010a3ffc);
+                        ::strcpy_s(message11, 255, DAT_010a3ffc);
                         break;
                     case 0x80040110:
-                        FUN_00ec65a6(message11, 255, DAT_010a3fc0);
+                        ::strcpy_s(message11, 255, DAT_010a3fc0);
                         break;
                     case 0x8007000e:
-                        FUN_00ec65a6(message11, 255, DAT_010a3f84);
+                        ::strcpy_s(message11, 255, DAT_010a3f84);
                         break;
                     case 0x887800aa:
-                        FUN_00ec65a6(message11, 255, DAT_010a3f48);
+                        ::strcpy_s(message11, 255, DAT_010a3f48);
                         break;
                     case 0x80004001:
-                        FUN_00ec65a6(message11, 255, DAT_010a3f0c);
+                        ::strcpy_s(message11, 255, DAT_010a3f0c);
                         break;
                     default:
-                        FUN_00ec65a6(message11, 255, DAT_010a3ed0);
+                        ::strcpy_s(message11, 255, DAT_010a3ed0);
                         break;
                     }
                     Warning_005b5e40(message11);
@@ -6732,11 +6721,6 @@ void __thiscall AudioBuffer::BSWin32GameSound_Copy(AudioBuffer* apSource, bool n
 }
 
 namespace fnv_00afdda0 {
-struct MemoryAllocator
-{
-    void* Game_DoHeapAlloc(unsigned int);
-};
-extern MemoryAllocator DAT_011f6238;
 struct PathList
 {
     unsigned int FUN_007cb2e0(char*&);
@@ -6751,25 +6735,23 @@ struct PathList
 // pdb locals: bslash, uilen, ilen, cp
 void PathList::FileFinder_AddPath(const char* path)
 {
-    if (path)
+    if (!path || !*path)
+        return;
+    const size_t length = std::strlen(path);
+    const bool appendSlash = path[length - 1] != '\\';
+    if (length > UINT_MAX - 1u - appendSlash)
+        return;
+    const auto bytes = static_cast<unsigned int>(length + appendSlash + 1);
+    char* copy = static_cast<char*>(g_memoryManager.Game_DoHeapAlloc(bytes));
+    if (!copy)
+        return;
+    ::strcpy_s(copy, bytes, path);
+    if (appendSlash)
     {
-        size_t length = _strlen(path);
-        bool appendSlash = path[length - 1] != 0x5c;
-        size_t allocationSize = _strlen(path) + appendSlash + 1;
-        char* buf = (char*)DAT_011f6238.Game_DoHeapAlloc(allocationSize);
-        char* copyBuffer = buf;
-        char* buffer = copyBuffer;
-        _strcpy_s(buffer, allocationSize, path);
-        if (appendSlash)
-        {
-            copyBuffer[length] = 0x5c;
-            copyBuffer[length + 1] = 0;
-        }
-        FUN_007cb2e0(copyBuffer);
-        {
-            int ReportDiagnostic, unused1, unused2;
-        }
+        copy[length] = '\\';
+        copy[length + 1] = 0;
     }
+    FUN_007cb2e0(copy);
 }
 }  // namespace fnv_00afdda0
 
@@ -6907,11 +6889,8 @@ struct FUN_00aeac20 : Worker114::FUN_00ae9360_Base
 // @fnv 0x00aeac20
 FUN_00aeac20::FUN_00aeac20(const char* name)
 {
-    if (name)
-    {
-        unsigned int length = _strlen(name) + 1;
-        strcpy_s(fileName, length, name);
-    }
+    if (name && std::strlen(name) < sizeof(fileName))
+        ::strcpy_s(fileName, sizeof(fileName), name);
     else
         _fnv_zlib_memset(fileName, 0, 260);
     unk1dc = 0;

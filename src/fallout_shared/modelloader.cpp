@@ -1087,11 +1087,7 @@ int NiTexture_GetLoadMethod()
     return tls_data[0x29c / 4];
 }
 
-class BSFileEntryMap
-{
-  public:
-    void BSEntryMap_GetAt(NiNode*, NiPointer<NiNode>&);
-};
+#include "../gamebryo2.2/corelibs/nimain/bstexturepalette_maps.h"
 BSFileEntryMap* DAT_011f4468;
 
 // @fnv 0x0043c4c0
@@ -5885,14 +5881,13 @@ struct FUN_00449ea0_cls
     void* __thiscall FUN_00449f20(unsigned int flags);
 };
 
-extern "C" void* __cdecl _Deallocate(void*);
 
 // @fnv 0x00449f20
 void* __thiscall FUN_00449ea0_cls::FUN_00449f20(unsigned int flags)
 {
     FUN_00449ea0_cls::FUN_00449ec0();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 }  // namespace fnv_00449f20

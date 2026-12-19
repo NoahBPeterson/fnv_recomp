@@ -7900,8 +7900,6 @@ struct ShaderMemMgr {
     void Deallocate(void* apMem);
 };
 extern ShaderMemMgr g_shaderMemMgr;
-inline void* operator new[](unsigned int size) { return g_shaderMemMgr.Allocate(size); }
-inline void operator delete[](void* p) { g_shaderMemMgr.Deallocate(p); }
 struct ShaderVertexElement {
     unsigned short Stream;
     unsigned short Offset;

@@ -222,14 +222,6 @@ void NiScreenElementsData::GetViewerStrings(NiViewerStringsArray* pkStrings)
     strings->SetAt(index, value);
 }
 
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR;
-    g = fG;
-    b = fB;
-    a = fA;
-}
-
 extern void* __cdecl _NiMalloc_00aa1070(unsigned int);
 extern void __cdecl _NiFree_00aa10f0(void*);
 extern void* __cdecl FUN_00ec44d0(void*, const void*, unsigned int);
@@ -242,19 +234,10 @@ struct NiMemorySystem
 };
 extern NiMemorySystem g_011f6238;
 
-inline void* __cdecl operator new[](unsigned int n)
-{
-    return g_011f6238.Game_DoHeapAlloc(n);
-}
 inline void* NiPoint2::operator new[](size_t n)
 {
     return g_011f6238.Game_DoHeapAlloc(n);
 }
-inline void __cdecl operator delete[](void* p)
-{
-    g_011f6238.MemoryManager_Deallocate(p);
-}
-
 extern const NiPoint3 DAT_011a9484;
 
 

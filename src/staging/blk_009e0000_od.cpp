@@ -100,7 +100,6 @@ void FUN_009f61e0::BSSimpleArray_SandBoxChoiceListItem_1024_dtor()
     Clear(true);
 }
 
-extern "C" void* Deallocate(void*);
 
 struct FUN_009e9a20_Class
 {
@@ -115,7 +114,7 @@ void* FUN_009e9a20_Class::FUN_009e9a20(unsigned int flags)
 {
     FUN_009e9980();
     if (flags & 1)
-        Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -344,7 +343,6 @@ FUN_009e9bb0::FUN_009e9bb0(int a, int b) : FUN_009e9c90(a, b)
     vtbl = &DAT_01092928;
 }
 
-extern "C" void* Deallocate(void*);
 
 struct GlobalObject_009e9bb0
 {
@@ -360,7 +358,7 @@ void* GlobalObject_009e9bb0::ReleaseIfFlagged(unsigned int flags)
 {
     Call();
     if (flags & 1)
-        Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 
@@ -1794,6 +1792,6 @@ void* FUN_009f61e0_Class::FUN_009f6430(unsigned int flags)
 {
     BSSimpleArray_SandBoxChoiceListItem_1024_dtor();
     if (flags & 1)
-        Deallocate(this);
+        ::operator delete(this);
     return this;
 }

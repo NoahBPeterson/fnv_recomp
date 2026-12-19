@@ -1,4 +1,9 @@
+#include "fnv_setting_globals.h"
+#include "fnv_screen_size.h"
+#include "../../../include/RendererAspect.h"
 #include "../../../include/BSStringT.h"
+#include "../../../include/Interface.h"
+#include "../../../include/TileTextTable.h"
 #include "../../../include/NiPointer.h"
 #include "../../../include/BSFogProperty.h"
 #include "../../../include/MEM_CONTEXT.h"
@@ -252,10 +257,6 @@ class InputManager
     void UpdateGlobalMaskedBits(GAMEPAD_BUTTON);
 };
 extern OSGlobals* g_osGlobals;
-extern int Renderer_GetScreenWidth();
-extern int Renderer_GetScreenHeight();
-extern const double DAT_0106e7f8;
-extern const float DAT_0106ec38;
 
 template <class T> class InterfaceLocalBSStringT
 {
@@ -354,15 +355,11 @@ void InterfaceManager::SendGamepadButton(int button)
 // @fnv 0x00715d40
 // pdb: InterfaceManager::GetScreenWidth | InterfaceManager.obj | debug, call graph, high
 // pdb locals: h, w
-float InterfaceManager::UpdateInterfaceState()
+float InterfaceManager::GetScreenWidth()
 {
-    float height;
-    float width = (float)Renderer_GetScreenWidth();
-    height = (float)Renderer_GetScreenHeight();
-    if (width > height)
-        return (float)((width / height) * DAT_0106e7f8);
-    else
-        return DAT_0106ec38;
+    const float w = static_cast<float>(static_cast<int>(Renderer_GetScreenWidth()));
+    const float h = static_cast<float>(Renderer_GetScreenHeight());
+    return w > h ? static_cast<float>(static_cast<double>(w) / h * 960.0) : 1280.0f;
 }
 // @fnv 0x00718fb0
 // pdb: SystemColorManager::Find | InterfaceManager.obj | retail, upstream name already matches, high
@@ -707,7 +704,7 @@ float __fastcall PlayerCharacter_GetWorldFOV(PlayerCharacter* _this)
 // pdb: InterfaceManager::GetScreenLeft | InterfaceManager.obj | debug, upstream name already matches, high
 float InterfaceManager_GetScreenLeft()
 {
-    return -InterfaceManager::UpdateInterfaceState() / 2.0;
+    return -InterfaceManager::GetScreenWidth() / 2.0;
 }
 
 // @fnv 0x00711e40
@@ -715,25 +712,23 @@ float InterfaceManager_GetScreenLeft()
 // pdb: InterfaceManager::GetScreenRight | InterfaceManager.obj | debug, upstream name already matches, high
 float InterfaceManager_GetScreenRight()
 {
-    return InterfaceManager::UpdateInterfaceState() / 2.0;
+    return InterfaceManager::GetScreenWidth() / 2.0;
 }
 
-float __cdecl InterfaceManager_GetScreenHeight(void);
 
 // @fnv 0x00711e60
 // pdb: InterfaceManager::GetScreenTop | InterfaceManager.obj | debug, object-file run extension, low
 float __cdecl GetNegativeHalfValue(void)
 {
-    return -InterfaceManager_GetScreenHeight() / 2.0;
+    return -InterfaceManager::GetScreenHeight() / 2.0;
 }
 
-float __cdecl InterfaceManager_GetScreenHeight(void);
 
 // @fnv 0x00711e80
 // pdb: InterfaceManager::GetScreenBottom | InterfaceManager.obj | debug, object-file run extension, low
 float __cdecl GetHalfValue(void)
 {
-    return InterfaceManager_GetScreenHeight() / 2.0;
+    return InterfaceManager::GetScreenHeight() / 2.0;
 }
 
 struct S5
@@ -1186,20 +1181,16 @@ int FUN_00714fd0_shell::RemoveFromStack(int aiID, bool abForceRemoval)
 }
 }  // namespace fnv_00714fd0
 
-extern float DAT_0106f2dc;
 
 // @fnv 0x00715da0
 // src: XBOX_PDB 0x00715da0
 // pdb: InterfaceManager::GetScreenHeight | InterfaceManager.obj | debug, upstream name already matches, high
 // pdb locals: h, w
-float __cdecl InterfaceManager_GetScreenHeight()
+float InterfaceManager::GetScreenHeight()
 {
-    float w = Renderer_GetScreenWidth();
-    float h = Renderer_GetScreenHeight();
-    if (h > w)
-        return (h / w) * 1280.0;
-    else
-        return DAT_0106f2dc;
+    const float w = static_cast<float>(static_cast<int>(Renderer_GetScreenWidth()));
+    const float h = static_cast<float>(Renderer_GetScreenHeight());
+    return h > w ? static_cast<float>(static_cast<double>(h) / w * 1280.0) : 960.0f;
 }
 
 
@@ -1386,7 +1377,8 @@ void __fastcall EditableTextField_SetMaxSize(int* pThis, StackInt arg)
     pThis[5] = arg.value - 5;
     if (pThis[5] < 0)
     {
-        pThis[5] = static_cast<int>(InterfaceManager_GetSingleton()->UpdateInterfaceState());
+        InterfaceManager_GetSingleton(); // PC 00716abc, before the static width query
+        pThis[5] = static_cast<int>(InterfaceManager::GetScreenWidth());
     }
 }
 
@@ -1440,56 +1432,23 @@ void __fastcall ToggleFlagOnInterval(FUN_00717050_this* pThis)
 }
 }  // namespace fnv_00717050
 
-bool __cdecl IsEyefinity(void);
-float __cdecl Get_1280_(void);
-
-class GlobalObject2_0040c150
-{
-  public:
-    int* Int(void);
-};
-
-extern GlobalObject2_0040c150 g_011d8bd8;
-extern GlobalObject2_0040c150 g_011d8bfc;
-
-struct Interface_shell : public InterfaceLocalInterface
-{
-    static bool __cdecl IsInterfaceOpen(void);
-};
-
 // @fnv 0x007177c0
 // src: XBOX_PDB 0x007177c0
 // pdb: InterfaceManager::GetScreenSafeX | InterfaceManager.obj | retail, upstream name already matches, high
-float __cdecl InterfaceManager_GetScreenSafeX(void)
+float InterfaceManager::GetScreenSafeX()
 {
     if (IsEyefinity())
         return Get_1280_() * 0.4f;
-    return (float)(Interface_shell::IsInterfaceOpen() ? *g_011d8bfc.Int() : *g_011d8bd8.Int());
+    return (float)(Interface::IsWideScreen() ? *g_011d8bfc.Int() : *g_011d8bd8.Int());
 }
-
-namespace fnv_00717820 {
-class GlobalObject2_0040c150
-{
-  public:
-    int* Int(void);
-};
-
-extern GlobalObject2_0040c150 g_011d8bc0;
-extern GlobalObject2_0040c150 g_011d8bf0;
-
-struct Interface_Wrap : public InterfaceLocalInterface
-{
-    static bool __cdecl IsInterfaceOpen(void);
-};
 
 // @fnv 0x00717820
 // src: XBOX_PDB 0x00717820
 // pdb: InterfaceManager::GetScreenSafeY | InterfaceManager.obj | retail, upstream name already matches, high
-float __cdecl InterfaceManager_GetScreenSafeY()
+float InterfaceManager::GetScreenSafeY()
 {
-    return ((bool(__cdecl*)()) & Interface_Wrap::IsInterfaceOpen)() ? *g_011d8bc0.Int() : *g_011d8bf0.Int();
+    return Interface::IsWideScreen() ? *g_011d8bc0.Int() : *g_011d8bf0.Int();
 }
-}  // namespace fnv_00717820
 
 bool __cdecl Interface_IsMenuIDVisible(int, unsigned int);
 
@@ -2210,10 +2169,6 @@ struct GSet
 {
     const char* Get();
 };
-struct GInt
-{
-    int* Int();
-};
 struct ArrSIH
 {
     unsigned int GetFlags();
@@ -2511,7 +2466,6 @@ extern GSet g_011d2760;
 extern GSet g_011d475c;
 extern GSet g_011d4cb4;
 extern GSet g_011d3fd0;
-extern GInt g_011c3ea4;
 extern PCH* g_thePlayer;
 extern ArrSIH DAT_011f2250;
 extern const char g_011cba18_arg1[];
@@ -3620,7 +3574,7 @@ InterfaceManagerCtorView_0070a130::InterfaceManagerCtorView_0070a130()
     for (int a = 0; a < 10; a++)
         m_114[a] = 0;
 
-    float m_fGlyphExtent = ::InterfaceManager::UpdateInterfaceState() / 2.0 / sin_004e44b0(DAT_0106ef4c);
+    float m_fGlyphExtent = ::InterfaceManager::GetScreenWidth() / 2.0 / sin_004e44b0(DAT_0106ef4c);
     m_a8 = cos(DAT_0106ef4c) * m_fGlyphExtent;
 
     if (!spAlpha)
@@ -3727,18 +3681,11 @@ struct GlobalObject_0045cfe0
 struct Dummy_00718c90;
 
 extern Setting g_011d3174;
-extern GlobalObject_0045cfe0 g_011deec0;
 extern GlobalObject_0045cfe0 g_011d8d44;
 extern const double DAT_0106efa0;
 extern const double DAT_010290b8;
 
-void __cdecl Tile_LoadTextTable();
-double __cdecl InterfaceManager_GetRealScreenHeight();
-double __cdecl InterfaceManager_GetRealScreenWidth();
 float __cdecl Interface_SizeOfAScreenPixelInCrazyAssMenuCoordinates();
-float __cdecl InterfaceManager_GetScreenHeight();
-float __cdecl InterfaceManager_GetScreenSafeX();
-float __cdecl InterfaceManager_GetScreenSafeY();
 void __cdecl Tile_AddDirtyTile(Tile*);
 Dummy_00718c90* __cdecl SystemColorManager_GetInstance();
 void __fastcall BSFogProperty_SetDistance(BSFogProperty*, float, float);
@@ -3764,10 +3711,10 @@ void FUN_0070adb0_shell::InterfaceManager_Init(bool abInitialLoad)
     (*(Tile**)((char*)this + 0x9c))->Set(0xfa8, 1);
     (*(Tile**)((char*)this + 0x9c))->Set(0x1771, 0x3eb);
     (*(Tile**)((char*)this + 0x9c))->Set(0xfa9, 0.0f, true);
-    (*(Tile**)((char*)this + 0x9c))->Set(0xfb1, InterfaceManager::UpdateInterfaceState(), true);
-    (*(Tile**)((char*)this + 0x9c))->Set(0xfb0, InterfaceManager_GetScreenHeight(), true);
-    (*(Tile**)((char*)this + 0x9c))->Set(0xfc0, InterfaceManager_GetScreenSafeX(), true);
-    (*(Tile**)((char*)this + 0x9c))->Set(0xfbf, InterfaceManager_GetScreenSafeY(), true);
+    (*(Tile**)((char*)this + 0x9c))->Set(0xfb1, InterfaceManager::GetScreenWidth(), true);
+    (*(Tile**)((char*)this + 0x9c))->Set(0xfb0, InterfaceManager::GetScreenHeight(), true);
+    (*(Tile**)((char*)this + 0x9c))->Set(0xfc0, InterfaceManager::GetScreenSafeX(), true);
+    (*(Tile**)((char*)this + 0x9c))->Set(0xfbf, InterfaceManager::GetScreenSafeY(), true);
     (*(Tile**)((char*)this + 0x9c))->Set(0xff8, Interface_SizeOfAScreenPixelInCrazyAssMenuCoordinates(), true);
     Tile_AddDirtyTile(*(Tile**)((char*)this + 0x9c));
     Tile::UpdateAll(false);
@@ -3789,7 +3736,7 @@ void FUN_0070adb0_shell::InterfaceManager_Init(bool abInitialLoad)
     UpdateData1.NiUpdateData(0.0f, false, false);
     pscene_graph->Update(UpdateData1);
 
-    faspect = InterfaceManager_GetRealScreenWidth() / InterfaceManager_GetRealScreenHeight();
+    faspect = static_cast<double>(InterfaceManager::GetRealScreenWidth()) / InterfaceManager::GetRealScreenHeight();
     if (faspect == DAT_0106efa0 || 1.0f / faspect == DAT_010290b8)
     {
         g_011deec0.ProcessAndReturnValue_0045ce80(0x50);
@@ -4608,7 +4555,6 @@ struct FaderManager
 extern double DAT_01011588;
 extern double DAT_01021790;
 extern float DAT_01022958;
-extern float DAT_0106f2dc;
 extern const float runtimeFloatSettingDefault65;
 extern FaderManager* DAT_011d8804;
 
@@ -4642,7 +4588,7 @@ SceneGraph* FUN_00712e90_shell::InterfaceManager_CreateSceneGraph(SceneGraph* ap
     kFrustum.m_bOrthographic = true;
     kFrustum.m_fLeftBound = 0.0f;
     kFrustum.m_fRightBound = *(float*)((char*)this + 0x4d0) * 1280.0;
-    kFrustum.m_fTopBound = DAT_0106f2dc;
+    kFrustum.m_fTopBound = 960.f;
     kFrustum.m_fBottomBound = 0.0f;
     kFrustum.m_fNearPlane = 0.0f;
     kFrustum.m_fFarPlane = DAT_01022958;
@@ -4713,15 +4659,6 @@ struct FUN_00713c70_shell : public InterfaceManager
     void InterfaceManager_LastMinuteUpdate();
 };
 
-struct IntHolder0
-{
-    char c;
-};
-extern IntHolder0 g_011c3ea4;
-struct IntHolder
-{
-    int* Int();
-};
 bool __cdecl StartMenu_MainMenuIsActive();
 void* __cdecl FindMenuById(int);
 struct ATM
@@ -4762,7 +4699,7 @@ extern bool DAT_011d8908;
 void FUN_00713c70_shell::InterfaceManager_LastMinuteUpdate()
 {
     InterfaceLocalNiNode* pscene_graph;
-    if (*((IntHolder*)&g_011c3ea4)->Int() > 1)
+    if (*g_011c3ea4.Int() > 1)
     {
         AILinearTaskThreadManager_GetSingleton();
         if (AILinearTaskThreadManager_QRunningThreads())
@@ -5602,20 +5539,6 @@ int FUN_00714d90_shell::PushMenuStackEntry(int aiID)
 }  // namespace fnv_00714d90
 
 namespace fnv_00715e00 {
-struct S0042fa20
-{
-    S0042fa20* ProcessAndReturnValue_0045ce80(int);
-};
-
-struct GlobalObject_0045cfe0
-{
-};
-extern GlobalObject_0045cfe0 g_011d8bd8;
-extern GlobalObject_0045cfe0 g_011d8bf0;
-float __cdecl InterfaceManager_GetScreenHeight(void);
-float __cdecl InterfaceManager_GetScreenSafeX();
-float __cdecl InterfaceManager_GetScreenSafeY();
-
 struct FUN_00715e00_t
 {
     void SetTileValues(int aiWidth, int aiHeight);
@@ -5629,16 +5552,13 @@ void FUN_00715e00_t::SetTileValues(int aiWidth, int aiHeight)
 {
     if (aiWidth > 0)
     {
-        ((S0042fa20*)&g_011d8bd8)->ProcessAndReturnValue_0045ce80(aiWidth);
-        if (aiHeight > 0)
-            ((S0042fa20*)&g_011d8bf0)->ProcessAndReturnValue_0045ce80(aiHeight);
-        else
-            ((S0042fa20*)&g_011d8bf0)->ProcessAndReturnValue_0045ce80(aiWidth);
+        g_011d8bd8.ProcessAndReturnValue_0045ce80(aiWidth);
+        g_011d8bf0.ProcessAndReturnValue_0045ce80(aiHeight > 0 ? aiHeight : aiWidth);
     }
-    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfc0, InterfaceManager_GetScreenSafeX(), true);
-    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfbf, InterfaceManager_GetScreenSafeY(), true);
-    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfb1, InterfaceManager::UpdateInterfaceState(), true);
-    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfb0, InterfaceManager_GetScreenHeight(), true);
+    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfc0, InterfaceManager::GetScreenSafeX(), true);
+    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfbf, InterfaceManager::GetScreenSafeY(), true);
+    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfb1, InterfaceManager::GetScreenWidth(), true);
+    ((Tile*)*(Tile**)((char*)this + 0x9c))->Set(0xfb0, InterfaceManager::GetScreenHeight(), true);
 }
 }  // namespace fnv_00715e00
 
@@ -6236,16 +6156,14 @@ long FUN_0070ec70_class::InterfaceManager_GetMouseWheel()
 }
 
 namespace fnv_0070ecb0 {
-float __cdecl InterfaceManager_GetRealScreenHeight(void);
-float __cdecl InterfaceManager_GetScreenHeight(void);
 
 // Calls FUN_00706e20 and divides its result by the value returned by FUN_00715da0, returning the quotient as a float.
 // @fnv 0x0070ecb0
 // pdb: InterfaceManager::GetScreenAspect | InterfaceManager.obj | debug, call graph, medium
 float __cdecl GetRatio(void)
 {
-    double dTemp8 = InterfaceManager_GetRealScreenHeight();
-    float fResult = dTemp8 / InterfaceManager_GetScreenHeight();
+    double dTemp8 = InterfaceManager::GetRealScreenHeight();
+    float fResult = dTemp8 / InterfaceManager::GetScreenHeight();
     return fResult;
 }
 }  // namespace fnv_0070ecb0
@@ -7059,12 +6977,6 @@ int __cdecl FUN_00406d50(char*, unsigned int, const char*);
 const char* __cdecl ConvertFromUni(const char*, bool);
 void* __cdecl FUN_00ec43fb(void*, int, void*, void*, int);
 unsigned char __cdecl FUN_00509510(int);
-struct GObj
-{
-    int* Setting_Int();
-};
-extern GObj DAT_011f33c8;
-extern GObj DAT_011debac;
 void* __stdcall FUN_005bd5b0(int);
 struct FontObj
 {
@@ -7744,8 +7656,8 @@ void FUN_00710ad0_shell::DrawDebugInfo()
     int savedY;
     InterfaceListNode* node;
     baseY = 0;
-    savedY = (int)((FontMgr*)FUN_005bd5b0(*DAT_011f33c8.Setting_Int() - 1))->FUN_005bd5c0()->Font_GetFontSize() + 3;
-    found = *DAT_011debac.Setting_Int();
+    savedY = (int)((FontMgr*)FUN_005bd5b0(g_011f33c8.uValue.i - 1))->FUN_005bd5c0()->Font_GetFontSize() + 3;
+    found = g_011debac.uValue.i;
     lineH = found + 30;
     idx3 = 0;
     for (node = &m_kNode; node != 0 && *node->NiPoint3() != 0 && idx3 <= m_f78; node = node->FUN_00726070())
@@ -7927,8 +7839,8 @@ void FUN_00710ad0_shell::DrawDebugInfo()
         int elseBase;
         m_pReference = 0;
         FUN_00714d70(0);
-        elseBase = (int)((FontMgr*)FUN_005bd5b0(*DAT_011f33c8.Setting_Int() - 1))->FUN_005bd5c0()->Font_GetFontSize() + 3;
-        elseLineH = *DAT_011debac.Setting_Int();
+        elseBase = (int)((FontMgr*)FUN_005bd5b0(g_011f33c8.uValue.i - 1))->FUN_005bd5c0()->Font_GetFontSize() + 3;
+        elseLineH = g_011debac.uValue.i;
         DebugText_Instance(true)->Print(kStr26, DAT_0103a1c4, (float)elseLineH, 2, -1, DAT_01012054, 0, 0);
     }
     y6 = lineH;
@@ -9020,7 +8932,6 @@ struct AccumulatorPtr
 };
 
 extern Setting DAT_011d475c;
-extern Setting DAT_011f3368;
 extern const char DAT_0106ef50[];
 struct Manager
 {
@@ -9085,7 +8996,7 @@ void Manager::InterfaceManager_InitSecond()
     c->Set(0xfb1, 32);
     c->Set(0xfb0, 32);
     c->Set(0xfcc, ((InterfaceSettingAccess&)DAT_011d475c).FUN_00403df0(1));
-    c->Set(0xff9, ((InterfaceSettingAccess&)DAT_011f3368).FUN_00403df0(1));
+    c->Set(0xff9, g_011f3368.GetString());
     c->Set(0xfa1, 0);
     c->Set(0xfa2, 0);
     c->Set(0xfa3, 0);
@@ -10037,9 +9948,6 @@ struct FUN_0043c490_node
 };
 
 
-float __cdecl FUN_00715d40();
-double __cdecl InterfaceManager_GetRealScreenHeight();
-double __cdecl InterfaceManager_GetRealScreenWidth();
 
 struct FUN_007151b0_shell
 {
@@ -10064,16 +9972,18 @@ __declspec(dllexport) inline void FUN_007151b0_shell::UpdateTilePosition(float a
     static NiPoint3 kLast;
 
     (InterfaceTripleCopy&)kPos = (const InterfaceTripleCopy&)((FUN_0043c490_node*)pTile->GetModel_0056c7f0())->GetTranslate_0043c490();
-    kPos.x = FUN_00715d40() * afX - FUN_00715d40() / DAT_01011590;
-    kPos.z = InterfaceManager_GetScreenHeight() * -afY + InterfaceManager_GetScreenHeight() / DAT_01011590;
+    kPos.x = InterfaceManager::GetScreenWidth() * afX - InterfaceManager::GetScreenWidth() / DAT_01011590;
+    kPos.z = InterfaceManager::GetScreenHeight() * -afY + InterfaceManager::GetScreenHeight() / DAT_01011590;
     ((FUN_0043c490_node*)pTile->GetModel_0056c7f0())->NiAVObject_SetTranslate(&kPos);
     NiUpdateData kUpdateData(0.0f, false, false);
     ((FUN_0043c490_node*)pTile->GetModel_0056c7f0())->NiAVObject_Update(kUpdateData);
 
     NiPoint3 kComputedPos;
-    kComputedPos.x = (kPos.x + 3.0) * (InterfaceManager_GetRealScreenWidth() / FUN_00715d40()) + InterfaceManager_GetRealScreenWidth() / DAT_01011590;
+    kComputedPos.x = (kPos.x + 3.0) * (static_cast<double>(InterfaceManager::GetRealScreenWidth()) / InterfaceManager::GetScreenWidth()) +
+                     InterfaceManager::GetRealScreenWidth() / DAT_01011590;
     kComputedPos.y = 0.0f;
-    kComputedPos.z = InterfaceManager_GetRealScreenHeight() / DAT_01011590 - kPos.z * (InterfaceManager_GetRealScreenHeight() / InterfaceManager_GetScreenHeight());
+    kComputedPos.z = InterfaceManager::GetRealScreenHeight() / DAT_01011590 -
+                     kPos.z * (static_cast<double>(InterfaceManager::GetRealScreenHeight()) / InterfaceManager::GetScreenHeight());
     if (kComputedPos == kLast)
     {
         (InterfaceTripleCopy&)kLast = (const InterfaceTripleCopy&)kComputedPos;
@@ -10093,9 +10003,11 @@ __declspec(dllexport) inline void FUN_007151b0_shell::UpdateTilePosition(float a
     if (kTarget.x != kComputedPos.x || kTarget.z != kComputedPos.z)
     {
         m_bDecalsEnabled = true;
-        kTarget.x = InterfaceManager_GetRealScreenWidth() / FUN_00715d40() * kTarget.x + InterfaceManager_GetRealScreenWidth() / DAT_01011590;
+        kTarget.x = static_cast<double>(InterfaceManager::GetRealScreenWidth()) / InterfaceManager::GetScreenWidth() * kTarget.x +
+                    InterfaceManager::GetRealScreenWidth() / DAT_01011590;
         kTarget.y = pTile->FUN_00a011b0(0xfad) * DAT_0106f290;
-        kTarget.z = InterfaceManager_GetRealScreenHeight() / DAT_01011590 - InterfaceManager_GetRealScreenHeight() / InterfaceManager_GetScreenHeight() * kTarget.z;
+        kTarget.z = InterfaceManager::GetRealScreenHeight() / DAT_01011590 -
+                    static_cast<double>(InterfaceManager::GetRealScreenHeight()) / InterfaceManager::GetScreenHeight() * kTarget.z;
     }
 }
 
@@ -10469,7 +10381,7 @@ Tile* InterfaceManager::ScanForMaxFocus(int* aiMaxFocus, Tile* apTarget)
 float __cdecl InterfaceManager_GetMenuHeight()
 {
     int value = InventoryMenu_GetHeight();
-    return (float)((double)value / InterfaceManager_GetScreenHeight());
+    return (float)((double)value / InterfaceManager::GetScreenHeight());
 }
 
 extern const double DAT_0101e568;
@@ -10495,7 +10407,6 @@ int FUN_00719490_cls::SystemColorManager_SystemColor_SetColor(float* aInColor)
                        (unsigned int)FUN_004bd510((float)(aInColor[2] * DAT_0101e568), 1.0f), 0xff));
 }
 
-void Tile_AddToTable(const char*, bool);
 int Tile_TextToTrait(const char*);
 void RecursivelySetVisibilityDirty(void*);
 void UpdateStartMenuTile();
@@ -11110,7 +11021,6 @@ struct FlagHolder
 
 extern FlagHolder DAT_011db2cc;
 
-extern unsigned char DAT_011f9426;
 
 extern float DAT_011ad840;
 
@@ -11132,7 +11042,6 @@ bool __cdecl BSRenderedTexture_QOutsideFrame();
 
 void __cdecl BSRenderedTexture_Start(int aiClearMode, int apTarget);
 
-bool __cdecl IsEyefinity();
 
 int __cdecl NiParallelUpdateTaskManager_Get();
 
@@ -11597,10 +11506,6 @@ struct PickBoolSetting
     unsigned char* FUN_00408d60();
 };
 extern PickBoolSetting DAT_011db2cc;
-extern unsigned char DAT_011f9426;
-float InterfaceManager_GetRealScreenWidth();
-float InterfaceManager_GetRealScreenHeight();
-double FUN_00706e40();
 float retn1280_0();
 float BSMAX_00404010(float fA, float fB);
 float BSMIN(float fA, float fB);
@@ -11951,8 +11856,8 @@ Tile* IMView::InterfaceManager_PickMenus(bool abExactTargetOnly)
     kPickOut.SetTarget_00705fc0((void*)pkRootLoc);
     NiPoint3 kOriginVal;
     NiPoint3 kWorldPosition;
-    float fX = BSMIN(BSMAX_00404010(0.0f, m_fCursorX), InterfaceManager_GetRealScreenWidth());
-    float fYFinal = BSMIN(BSMAX_00404010(0.0f, m_fCursorY), InterfaceManager_GetRealScreenHeight());
+    float fX = BSMIN(BSMAX_00404010(0.0f, m_fCursorX), InterfaceManager::GetRealScreenWidth());
+    float fYFinal = BSMIN(BSMAX_00404010(0.0f, m_fCursorY), InterfaceManager::GetRealScreenHeight());
     if (*DAT_011db2cc.FUN_00408d60())
     {
         if (m_bScaled)
@@ -12001,7 +11906,7 @@ Tile* IMView::InterfaceManager_PickMenus(bool abExactTargetOnly)
                             PickRect pDataToSerialize = *pkProperty->FUN_0050d100();
                             if (*DAT_011db2cc.FUN_00408d60() && m_bScaled)
                             {
-                                float fRatio = FUN_00706e40() / retn1280_0();
+                                float fRatio = static_cast<double>(Interface::GetRealScreenWidth()) / retn1280_0();
                                 pDataToSerialize.iLeft = (int)(pDataToSerialize.iLeft * fRatio);
                                 pDataToSerialize.iRight = (int)(pDataToSerialize.iRight * fRatio);
                                 pDataToSerialize.iTop = (int)(pDataToSerialize.iTop * fRatio);
@@ -12581,10 +12486,6 @@ extern float GetHalfValue();
 extern float GetNegativeHalfValue();
 extern float BSMIN(float a, float b);
 extern float BSMAX_00404010(float a, float b);
-extern float FUN_00715d40();
-extern float InterfaceManager_GetScreenHeight();
-extern float InterfaceManager_GetRealScreenWidth();
-extern float InterfaceManager_GetRealScreenHeight();
 
 extern const double DAT_0106f290;
 
@@ -12700,18 +12601,20 @@ void CursorX::InterfaceManager_UpdateCursor()
         }
         NiPoint3 kPos8 = *((NodeX*)tile28->GetModel_0056c7f0())->GetTranslate_0043c490();
         kPos8.x = BSMAX_00404010(InterfaceManager_GetScreenLeft() - 2.0,
-                               BSMIN(InterfaceManager_GetScreenRight() - 2.0, iX * FUN_00715d40() / 1280.0 * fScale + kPos8.x));
+                               BSMIN(InterfaceManager_GetScreenRight() - 2.0, iX * InterfaceManager::GetScreenWidth() / 1280.0 * fScale + kPos8.x));
         kPos8.y = tile28->FUN_00a011b0(0xfad) * DAT_0106f290;
         kPos8.z = BSMAX_00404010(GetNegativeHalfValue() + 1.0,
-                               BSMIN(GetHalfValue() + 1.0, kPos8.z - iY * InterfaceManager_GetScreenHeight() / 960.0f * fScale));
+                               BSMIN(GetHalfValue() + 1.0, kPos8.z - iY * InterfaceManager::GetScreenHeight() / 960.0f * fScale));
         ((NodeX*)tile28->GetModel_0056c7f0())->NiAVObject_SetTranslate(&kPos8);
         if (pos2c.x != kPos8.x || pos2c.z != kPos8.z)
         {
             pos2c = kPos8;
             bED = 1;
-            f38 = InterfaceManager_GetRealScreenWidth() / FUN_00715d40() * pos2c.x + InterfaceManager_GetRealScreenWidth() / 2.0;
+            f38 = static_cast<double>(InterfaceManager::GetRealScreenWidth()) / InterfaceManager::GetScreenWidth() * pos2c.x +
+                  InterfaceManager::GetRealScreenWidth() / 2.0;
             f3c = tile28->FUN_00a011b0(0xfad) * DAT_0106f290;
-            f40 = InterfaceManager_GetRealScreenHeight() / 2.0 - InterfaceManager_GetRealScreenHeight() / InterfaceManager_GetScreenHeight() * pos2c.z;
+            f40 = InterfaceManager::GetRealScreenHeight() / 2.0 -
+                  static_cast<double>(InterfaceManager::GetRealScreenHeight()) / InterfaceManager::GetScreenHeight() * pos2c.z;
         }
         NiUpdateData kRot6(0.0f, false, false);
         ((NodeX*)tile28->GetModel_0056c7f0())->NiAVObject_Update(&kRot6);

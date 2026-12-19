@@ -9,6 +9,15 @@ class PatrolActorPackageData;
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
 #define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
+// The original macro is still used by the matching-only class views that
+// include this header. Keep the checks below active in the native overlay too.
+#if defined(_M_X64)
+#define FNV_LOWPROCESS_LAYOUT_CHECK(condition) static_assert((condition), #condition)
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(void*) == 8);
+#else
+#define FNV_LOWPROCESS_LAYOUT_CHECK(condition) FNV_STATIC_ASSERT(condition)
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(void*) == 4);
+#endif
 #ifdef _MSC_VER
 #define FNV_ALIGN(n) __declspec(align(n))
 #define FNV_FORCEINLINE __forceinline
@@ -20,8 +29,7 @@ typedef unsigned __int64 FNVUInt64;
 typedef long long FNVInt64;
 typedef unsigned long long FNVUInt64;
 #endif
-FNV_STATIC_ASSERT(sizeof(void*) == 4);
-FNV_STATIC_ASSERT(sizeof(long) == 4);
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(long) == 4);
 #pragma pack(push, 4)
 template <class Collection> class SettingT;
 class FormFlagRecord;
@@ -273,12 +281,13 @@ typedef bool(FNV_CDECL* FNVScriptConditionFunction)(TESObjectREFR*, void*, void*
 #include "../../../include/NiTLargeArray.h"
 #include "../../../include/NiTLargePrimitiveArray.h"
 typedef NiTObjectArray<TESObjectREFR*> FNVReferenceObjectArray;
-FNV_STATIC_ASSERT(sizeof(FNVReferenceObjectArray) == 16);
-FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_pBase) == 4);
-FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usMaxSize) == 8);
-FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usSize) == 10);
-FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usESize) == 12);
-FNV_STATIC_ASSERT(offsetof(FNVReferenceObjectArray, m_usGrowBy) == 14);
+// A vtable and a buffer pointer widen; the four counts stay 16-bit.
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(FNVReferenceObjectArray) == 2 * sizeof(void*) + 8);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVReferenceObjectArray, m_pBase) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVReferenceObjectArray, m_usMaxSize) == 2 * sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVReferenceObjectArray, m_usSize) == 2 * sizeof(void*) + 2);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVReferenceObjectArray, m_usESize) == 2 * sizeof(void*) + 4);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVReferenceObjectArray, m_usGrowBy) == 2 * sizeof(void*) + 6);
 #include "../../../include/BSSimpleArray.h"
 #include "../../../include/BSStringT.h"
 // a unit that still renames NiPointer by a macro gets the old copy under that name (to go once none does)
@@ -309,25 +318,27 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* object)
 #include "../../../include/NiTMapItem.h"
 #include "../../../include/NiTPointerMap.h"
 
-FNV_STATIC_ASSERT(sizeof(BSSimpleList<void*>) == 8);
-FNV_STATIC_ASSERT(sizeof(BSStringT<char>) == 8);
-FNV_STATIC_ASSERT(offsetof(BSStringT<char>, pString) == 0);
-FNV_STATIC_ASSERT(offsetof(BSStringT<char>, sLen) == 4);
-FNV_STATIC_ASSERT(offsetof(BSStringT<char>, sMaxLen) == 6);
-FNV_STATIC_ASSERT(sizeof(NiPointer<NiRefObject>) == 4);
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(BSSimpleList<void*>) == 2 * sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(BSStringT<char>) == sizeof(void*) + 4);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(BSStringT<char>, pString) == 0);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(BSStringT<char>, sLen) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(BSStringT<char>, sMaxLen) == sizeof(void*) + 2);
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(NiPointer<NiRefObject>) == sizeof(void*));
 typedef NiTLargeArray<void*, NiTMallocInterface<void*> > FNVPointerArray;
-FNV_STATIC_ASSERT(sizeof(FNVPointerArray) == 24);
-FNV_STATIC_ASSERT(offsetof(FNVPointerArray, m_pBase) == 4);
-FNV_STATIC_ASSERT(offsetof(FNVPointerArray, m_uiSize) == 12);
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(FNVPointerArray) == 2 * sizeof(void*) + 16);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerArray, m_pBase) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerArray, m_uiSize) == 2 * sizeof(void*) + 4);
 typedef BSSimpleArray<int, 1024> FNVSimpleArray;
-FNV_STATIC_ASSERT(sizeof(FNVSimpleArray) == 16);
-FNV_STATIC_ASSERT(offsetof(FNVSimpleArray, pBuffer) == 4);
-FNV_STATIC_ASSERT(offsetof(FNVSimpleArray, iSize) == 8);
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(FNVSimpleArray) == 2 * sizeof(void*) + 8);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVSimpleArray, pBuffer) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVSimpleArray, iSize) == 2 * sizeof(void*));
 typedef NiTPointerMap<unsigned int, TESFile*> TESFileThreadMap;
-FNV_STATIC_ASSERT(sizeof(TESFileThreadMap) == 16);
-FNV_STATIC_ASSERT(offsetof(TESFileThreadMap, m_uiHashSize) == 4);
-FNV_STATIC_ASSERT(offsetof(TESFileThreadMap, m_ppkHashTable) == 8);
-FNV_STATIC_ASSERT(offsetof(TESFileThreadMap, m_kItemCount) == 12);
+// Pathing.h can introduce the map before this header's pack(4). Preserve both
+// existing layouts and include the effective alignment in the offsets.
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(TESFileThreadMap) == 2 * sizeof(void*) + 2 * __alignof(TESFileThreadMap));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(TESFileThreadMap, m_uiHashSize) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(TESFileThreadMap, m_ppkHashTable) == sizeof(void*) + __alignof(TESFileThreadMap));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(TESFileThreadMap, m_kItemCount) == 2 * sizeof(void*) + __alignof(TESFileThreadMap));
 #ifdef _MSC_VER
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
@@ -347,14 +358,17 @@ FNV_FORCEINLINE long InterlockedIncrement(volatile long* value)
 #include "../../../include/NiTPointerListBase.h"
 typedef NiTListItem<void*> FNVPointerListItem;
 typedef NiTListBase<NiTPointerAllocator<unsigned int>, void*> FNVPointerListBase;
-FNV_STATIC_ASSERT(sizeof(FNVPointerListItem) == 12);
-FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_pkNext) == 0);
-FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_pkPrev) == 4);
-FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_element) == 8);
-FNV_STATIC_ASSERT(sizeof(FNVPointerListBase) == 12);
-FNV_STATIC_ASSERT(offsetof(FNVPointerListBase, m_pkHead) == 0);
-FNV_STATIC_ASSERT(offsetof(FNVPointerListBase, m_pkTail) == 4);
-FNV_STATIC_ASSERT(offsetof(FNVPointerListBase, m_kItemCount) == 8);
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(FNVPointerListItem) == 3 * sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerListItem, m_pkNext) == 0);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerListItem, m_pkPrev) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerListItem, m_element) == 2 * sizeof(void*));
+// NiTListBase keeps native alignment even when this packed view includes it first.
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(FNVPointerListBase) == 3 * sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(sizeof(((FNVPointerListBase*)0)->m_kItemCount) == 4);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerListBase, m_pkHead) == 0);
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerListBase, m_pkTail) == sizeof(void*));
+FNV_LOWPROCESS_LAYOUT_CHECK(offsetof(FNVPointerListBase, m_kItemCount) == 2 * sizeof(void*));
+#undef FNV_LOWPROCESS_LAYOUT_CHECK
 #include "../../../include/ACTOR_CRITICAL_STAGE.h"
 #include "../../../include/ACTOR_LIFE_STATE.h"
 #include "../../../include/ANIM_GROUP_ENUM.h"

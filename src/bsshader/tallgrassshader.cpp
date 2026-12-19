@@ -1,3 +1,9 @@
+#include "../../include/BSShaderFactories.h"
+#include "../../include/BSProjectedShadows.h"
+#include "../../include/BSShaderStage.h"
+#include "../../include/NiD3DPass.h"
+#include "../../include/NiPointer.h"
+#include "bsshadermanager_decls.h"
 #include "../../include/ImageSpaceTexture.h"
 // bsshader/tallgrassshader.cpp: TallGrassShader, Self, ShaderRegister, TallGrassPrograms and more (25 functions)
 
@@ -279,27 +285,7 @@ void __fastcall TallGrassShader_ReloadShaders(FUN_00bac160_holder* self, int)
     self->TallGrassShader_PresetStages();
 }
 
-struct U
-{
-    char pad[8];
-    int f;
-};
-// pdb: structure T, size 0x8 (here 0x10), 1 members
-struct T
-{
-    char pad[4];
-    U* a;
-    U* b;
-    U* c;
-};
-struct S
-{
-    char pad[0x24];
-    T* t;
-};
-extern S* DAT_0126f74c;
-extern int DAT_011f95e4;
-extern int DAT_011f95e8;
+extern NiD3DPass* DAT_0126f74c;
 // @fnv 0x00bac8d0
 // src: XBOX_PDB 0x00bac8d0
 // pdb: TallGrassShader::SetupPassTextures | TallGrassShader.obj | debug, upstream name already matches, high
@@ -307,16 +293,16 @@ extern int DAT_011f95e8;
 // pdb locals: sppass, spStage
 void __stdcall TallGrassShader_SetupPassTextures(unsigned int auiCurrentPass)
 {
-    S* g = DAT_0126f74c;
+    auto* pass = DAT_0126f74c;
     if ((auiCurrentPass >= 0x1c && auiCurrentPass <= 0x25) || auiCurrentPass - 0x262 <= 9)
     {
-        g->t->a->f = DAT_011f95e4;
-        g->t->b->f = DAT_011f95e8;
+        pass->m_kStages.m_pBase[1].m_pObject->m_pkTexture = BSShaderManager_GetProjectedShadowTexture();
+        pass->m_kStages.m_pBase[2].m_pObject->m_pkTexture = BSShaderManager_GetProjectedShadowMaskTexture();
     }
     if ((auiCurrentPass >= 0x30 && auiCurrentPass <= 0x39) || auiCurrentPass - 0x276 <= 9)
     {
-        g->t->b->f = DAT_011f95e4;
-        g->t->c->f = DAT_011f95e8;
+        pass->m_kStages.m_pBase[2].m_pObject->m_pkTexture = BSShaderManager_GetProjectedShadowTexture();
+        pass->m_kStages.m_pBase[3].m_pObject->m_pkTexture = BSShaderManager_GetProjectedShadowMaskTexture();
     }
 }
 
@@ -511,8 +497,6 @@ void* __fastcall TallGrassShader_ScalarDtor(void* self, int, unsigned int flags)
         __Dummy_00b6fef0(self, 0x1e0);
     return self;
 }
-
-struct NiTexture;
 
 extern ImageSpaceTexture ImageSpaceEffectHDR_spAdaptedLight; // src: XBOX_RETAIL_PDB 0x012005a4 (old: DAT_012005a4)
 // @fnv 0x00bad4a0
@@ -762,12 +746,17 @@ struct FUN_00bacd00
     char pad[0x1dc];
     FUN_00bacd00(NiD3DVertexDeclaration*);
 };
+}  // namespace fnv_00bacf00
+
 // @fnv 0x00bacf00
 // src: XBOX_RETAIL_PDB 0x00bacf00
 // pdb: TallGrassShader::CreateShader | TallGrassShader.obj | retail, call graph, high
 // pdb locals: tempMemContext, spShaderDecl, pshader
-FUN_00bacd00* TallGrassShader_CreateShader()
+NiShader* BSShaderFactories::CreateTallGrass()
 {
+    using fnv_00bacf00::DAT_011f9508;
+    using fnv_00bacf00::NiD3DVertexDeclaration;
+    using fnv_00bacf00::FUN_00bacd00;
     AutoMemContext tempMemContext(0x1c);
     NiD3DVertexDeclaration* m_pVertexDeclaration1 = NiD3DVertexDeclaration::Create(DAT_011f9508, 5, 1);
     m_pVertexDeclaration1->SetEntry(0, 0, 0, 2, 0);
@@ -782,9 +771,8 @@ FUN_00bacd00* TallGrassShader_CreateShader()
     pshader->V11c();
     pshader->V140();
     pshader->Vc0(m_pVertexDeclaration1);
-    return pshader;
+    return reinterpret_cast<NiShader*>(pshader);
 }
-}  // namespace fnv_00bacf00
 
 struct NiPropertyState_stub
 {
@@ -2222,13 +2210,13 @@ struct State_c160
 State_c160* FUN_00e7f5d0();
 int FUN_004dc060(int);
 extern bool DAT_011f941e, DAT_011f9421;
-extern unsigned int DAT_011f9534, DAT_011f948c;
+extern unsigned int DAT_011f948c;
 extern float DAT_01200458;
 struct Stage_c160
 {
     unsigned int unk00;
     unsigned int unk04;
-    unsigned int unk08;
+    NiTexture* texture;
     unsigned int unk0c;
     unsigned int unk10;
     unsigned int unk14;
@@ -2396,7 +2384,7 @@ void Shader_c160::TallGrassShader_PresetStages()
                 AssignStageFromPool(&stage.object);
                 Stage_c160* current = stage.object;
                 ConfigureBeamStage(current, 1, 3, 2, 0);
-                current->unk08 = DAT_011f9534;
+                current->texture = ::DAT_011f9534.m_pObject;
                 current->unk0c = 1;
                 pass->NiD3DPass_SetStage(pass->unk14, current);
             }
@@ -2802,7 +2790,7 @@ void BSParticleShader::SetShaderParams(Param1* p1)
         DAT_01200580 = DAT_011f9188;
     }
 
-    if (!DAT_011f9427 && DAT_011f95e4 && (DAT_011f91d8 & 0x20))
+    if (!DAT_011f9427 && BSShaderManager_GetProjectedShadowTexture() && (DAT_011f91d8 & 0x20))
     {
         if (_fnv_particle_shader_renderer_level >= 2)
         {

@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiTPrimitiveArray.h"
 #include "../../../../include/NiGeometryBufferData.h"
 #include "../../../../include/NiGeometryGroup.h"
@@ -577,10 +578,6 @@ void* __cdecl NiVBSet_Create(unsigned int uiBlockSize, void* pkD3DDevice, unsign
     return object;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
 // Allocates and initializes a NiGeometryBufferData buffer when pkScreenTexture->m_pkGeometryRendererData is null, then calls NiGeometryGroup_AddObject.
 // @fnv 0x00e94a30
 // pdb: NiStaticGeometryGroup::~NiStaticGeometryGroup | NiStaticGeometryGroup.obj | retail, object-file run extension, low
@@ -589,7 +586,7 @@ void __fastcall InitStaticScreenTexture(NiStaticGeometryGroup* group, void*, NiS
 {
     if (!pkScreenTexture->m_pkBuffData)
     {
-        void* p = reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(0x54);
+        void* p = ::MemoryManager::Instance().Allocate(0x54);
         NiGeometryBufferData* pkBuffData;
         if (p)
             pkBuffData = ::new (p) NiGeometryBufferData;

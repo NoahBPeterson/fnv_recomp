@@ -1,10 +1,11 @@
 // bsshader/watershader.cpp: WaterShader, MaterialShader, WaterShaderLoader, WaterShaderReleaser and more (12 functions)
+#include "../../include/BSShaderFactories.h"
+#include "../../include/NiDefaultBound.h"
+#include "../../include/NiPointer.h"
+#include "bsshadermanager_decls.h"
 #include "NiRefObject_inline.h"
 
 #include "watershader_decls.h"
-inline NiColorA::NiColorA(float red, float green, float blue, float alpha)
-    : r(red), g(green), b(blue), a(alpha) {}
-
 
 inline void NiTexture::IncRefCount() { NiRefObject::IncRefCount(); }
 inline void NiTexture::DecRefCount() { NiRefObject::DecRefCount(); }
@@ -103,7 +104,7 @@ WaterShader::WaterShader()
 // @fnv 0x00b86de0
 // pdb: WaterShader::CreateShader | WaterShader.obj | retail, upstream name already matches, high
 // pdb locals: tempMemContext, spShaderDecl, pshader
-BSShader* WaterShader::CreateShader()
+NiShader* BSShaderFactories::CreateWater()
 {
     WaterShaderThreadState* threadState = WaterShaderGetThreadState();
     WaterShaderMemContext m_uiMemoryContext(threadState, 29);
@@ -673,7 +674,6 @@ struct ShaderState
 };
 extern ShaderState* DAT_0126f74c;
 extern TextureReceiver* DAT_011f943c;
-extern void* DAT_011f9510;
 struct MaterialProperties
 {
     int unk00;
@@ -859,7 +859,7 @@ void MaterialShader::BindMaterialTextures(ShaderArgument* argument)
             target->texture = properties->texture13C->BSRenderedTexture_GetTexture(0);
         }
         else
-            state->bindings->slots[0]->texture = DAT_011f9510;
+            state->bindings->slots[0]->texture = ::DAT_011f9510.m_pObject;
         if (DAT_011f943c && properties->flag81)
         {
             TextureBinding* target = state->bindings->slots[1];
@@ -871,7 +871,7 @@ void MaterialShader::BindMaterialTextures(ShaderArgument* argument)
             target->texture = properties->texture138->BSRenderedTexture_GetTexture(0);
         }
         else
-            state->bindings->slots[2]->texture = DAT_011f9510;
+            state->bindings->slots[2]->texture = ::DAT_011f9510.m_pObject;
         if (properties->flag60 && properties->texture148)
             state->bindings->slots[3]->texture = properties->texture148;
         if (properties->texture144 && properties->flag63)
@@ -1434,7 +1434,7 @@ struct WaterGeometry
 
     int unk01c;
 
-    void* bound;
+    NiBound* bound;
 
     int unk024;
 
@@ -1608,7 +1608,7 @@ struct WaterFog
 
 extern WaterGeometry** DAT_011f91e0;
 
-extern WaterVec4 DAT_011fa2a0, DAT_011f4288;
+extern WaterVec4 DAT_011fa2a0;
 
 extern WaterVec3 DAT_011f474c;
 
@@ -1720,10 +1720,7 @@ void WaterSetup::WaterShader_SetupGeometryConstants(WaterRenderArg* apState)
 
     void* world = &geometry->unk068;
 
-    void* bound = geometry->bound;
-
-    if (!bound)
-        bound = &DAT_011f4288;
+    const NiBound& bound = geometry->bound ? *geometry->bound : ::DAT_011f4288;
 
     void* properties = geometry->properties->data;
 
@@ -1862,7 +1859,7 @@ void WaterSetup::WaterShader_SetupGeometryConstants(WaterRenderArg* apState)
                 static_cast<const NiSkinInstance*>(geometryData), static_cast<const NiSkinPartition::Partition*>(0),
                 static_cast<NiGeometryBufferData*>(properties), reinterpret_cast<const NiPropertyState*>(apState),
                 static_cast<const NiDynamicEffectState*>(0), *static_cast<const NiTransform*>(world),
-                *static_cast<const NiBound*>(bound), 0, true);
+                bound, 0, true);
     }
 
     NiD3DShaderConstantMap* pixel = setup->pixel;
@@ -1874,6 +1871,6 @@ void WaterSetup::WaterShader_SetupGeometryConstants(WaterRenderArg* apState)
                 static_cast<const NiSkinInstance*>(geometryData), static_cast<const NiSkinPartition::Partition*>(0),
                 static_cast<NiGeometryBufferData*>(properties), reinterpret_cast<const NiPropertyState*>(apState),
                 static_cast<const NiDynamicEffectState*>(0), *static_cast<const NiTransform*>(world),
-                *static_cast<const NiBound*>(bound), 0, true);
+                bound, 0, true);
     }
 }

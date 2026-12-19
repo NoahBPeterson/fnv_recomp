@@ -14,6 +14,7 @@ public:
     NiD3DShader();
     virtual ~NiD3DShader();
     virtual bool Initialize();
+    void RecreateRendererData() override;
     virtual void ResetPasses();
 
     NiD3DShader& operator=(const NiD3DShader&);

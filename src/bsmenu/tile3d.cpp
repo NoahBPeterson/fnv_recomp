@@ -8,6 +8,7 @@
 
 #include "../../include/NiColorA.h"
 #include "../../include/TileShaderProperty.h"
+#include "../../include/BSShaderManager.h"
 
 #include "../../include/DummyPointerMap.h"
 #include "../../include/NiAVObject.h"
@@ -790,14 +791,11 @@ struct Geometry : PropHelper
         int a, b, c, d, e;
         NiAVObject_RemoveProperty(type);
     }
-    void NiAVObject_AttachProperty(TileShaderProperty*);
 };
 
-void* __cdecl BSShaderManager_GetShader(unsigned int);
 inline void* AllocateShader()
 {
-    void* result = BSShaderManager_GetShader(32);
-    return result;
+    return BSShaderManager::GetShader(32);
 }
 
 struct FUN_00a21340_shell : Tile3D
@@ -826,11 +824,11 @@ void FUN_00a21340_shell::Tile3D_SetupShaderPropertiesRecurse(NiNode* apNode)
                     {
                         TileShaderProperty* property = new TileShaderProperty(false);
                         child_->RemoveProperty(3);
-                        child_->NiAVObject_AttachProperty(property);
+                        reinterpret_cast<NiAVObject*>(child_)->AttachProperty(property);
                         TexturingProp* data7 = (TexturingProp*)child_->GetProperty(5);
                         if (data7)
                             property->SetTileTexture(data7->GetTexture(0));
-                        void* allocated = BSShaderManager_GetShader(32);
+                        void* allocated = BSShaderManager::GetShader(32);
                         void* texturing2 = allocated;
                         child_->shader = texturing2;
                     }

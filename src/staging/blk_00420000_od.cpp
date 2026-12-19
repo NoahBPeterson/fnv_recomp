@@ -33,6 +33,7 @@
 #include "../../include/BSMultiBoundOBB.h"
 #include "../../include/BSMultiBound.h"
 #include "../../include/BSSimpleArray.h"
+#include "../../include/PathingNavMeshes.h"
 #include "../../include/CombatTargetTimestamp.h"
 #include "../../include/TESSaveLoadGame.h"
 
@@ -120,16 +121,11 @@ void* __thiscall FUN_0042f4e0_class::NiTMap_TESObjectREFR_bool_ctor(void* uiHash
     return this;
 }
 
-struct FUN_0042ff10_cls
-{
-    void Helper_0042ff30(int);
-};
-
 // @fnv 0x0042ff10
 // src: COMMUNITY 0x0042ff10
-void BSSimpleArray_NavMeshPtr_1024_DefaultEqualFunction_NavMeshPtr(FUN_0042ff10_cls* pTarget, int b)
+bool __cdecl NavMeshPtrEqual(const NavMeshPtr& left, const NavMeshPtr& right)
 {
-    pTarget->Helper_0042ff30(b);
+    return left == right;
 }
 
 extern int DAT_01015a08;
@@ -176,25 +172,6 @@ struct FUN_00437dd0_Class
 void* FUN_00437dd0_Class::ExtraFollowerSwimBreadcrumbs_GetFirstCrumb()
 {
     return *(void**)&((Bound*)((char*)this + 0x20))->FUN_006815c0();
-}
-
-extern int DAT_01015fbc;
-struct FUN_004383b0_Class
-{
-    void* p;
-    void NiTMapBase_DFALL_NiTMapItem_WaterZone_int_WaterZone_int_NiTMapBase(void*);
-    void* NiTMap_WaterZone_int_NiTMap(void* a);
-};
-// Calls FUN_004386b0 with a, sets p to the address of DAT_01015fbc, and returns this.
-// @fnv 0x004383b0
-// src: EXE 0x004383b0
-// pdb: NiTMap<WaterZone *,int>::NiTMap<WaterZone *,int> | ExtraDataObjects.obj | debug, object-file gap fill, medium
-// pdb params: uiHashSize
-void* FUN_004383b0_Class::NiTMap_WaterZone_int_NiTMap(void* apArg)
-{
-    NiTMapBase_DFALL_NiTMapItem_WaterZone_int_WaterZone_int_NiTMapBase(apArg);
-    p = &DAT_01015fbc;
-    return this;
 }
 
 extern "C" void __cdecl FUN_00438820(void*);
@@ -522,18 +499,6 @@ FUN_00436ac0::FUN_00436ac0() : BSExtraData(0x55)
     *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0xc) = 0;
 }
 
-class WaterZone;
-// RTTI at vtable 0x01016038 identifies NiTMapBase<DFALL<NiTMapItem<WaterZone*, int> >, WaterZone*, int>.
-// @fnv 0x00438780
-// pdb: NiTMapBase<DFALL<NiTMapItem<WaterZone *,int> >,WaterZone *,int>::~NiTMapBase<DFALL<NiTMapItem<WaterZone *,int> >,WaterZone *,int> | ExtraDataObjects.obj | debug, call graph (shared callers), high
-template <>
-NiTMapBase<DFALL<NiTMapItem<WaterZone*, int> >, WaterZone*, int>::~NiTMapBase()
-{
-    RemoveAll();
-    _NiFreeAlias(m_ppkHashTable);
-}
-
-
 void __cdecl Deallocate(void*);
 // Calls FUN_0042fa40, then deallocates this if the flags bit 0 is set, and returns this.
 // @fnv 0x0042ffa0
@@ -723,22 +688,6 @@ void* FUN_00436af0_Class::FUN_00436af0(unsigned int flags)
     return this;
 }
 
-void __cdecl FUN_00438720(FUN_004383b0_Class*);
-struct FUN_00438410_Class
-{
-    void* __thiscall FUN_00438410(unsigned int flags);
-};
-// Calls FUN_00438720, then deallocates this if flags has bit 0 set, and returns this.
-// @fnv 0x00438410
-// pdb: NiTMap<WaterZone *,int>::`scalar deleting destructor' | ExtraDataObjects.obj | retail, vtable slot, high
-void* __thiscall FUN_00438410_Class::FUN_00438410(unsigned int flags)
-{
-    ((NiTMap<WaterZone*, int>*)this)->NiTMap::~NiTMap();
-    if (flags & 1)
-        Deallocate(this);
-    return this;
-}
-
 // RTTI at vtable 0x01016058 identifies BSMapBase<TESFaction*, bool>.
 class FactionMembershipMapBase
 {
@@ -784,21 +733,6 @@ struct FUN_00438970_class
 void* __thiscall FUN_00438970_class::FUN_00438970(unsigned int flags)
 {
     BSSimpleArray_DismemberedLimb_1024_dtor();
-    if (flags & 1)
-        Deallocate(this);
-    return this;
-}
-
-// Entry-point adapter for the scalar deleting destructor; it carries no map layout.
-struct WaterZoneMapBaseDeletion
-{
-    void* FUN_00438a00(unsigned int flags);
-};
-// @fnv 0x00438a00
-// pdb: NiTMapBase<DFALL<NiTMapItem<WaterZone *,int> >,WaterZone *,int>::`scalar deleting destructor' | ExtraDataObjects.obj | retail, vtable slot, high
-void* WaterZoneMapBaseDeletion::FUN_00438a00(unsigned int flags)
-{
-    ((NiTMapBase<DFALL<NiTMapItem<WaterZone*, int> >, WaterZone*, int>*)this)->NiTMapBase::~NiTMapBase();
     if (flags & 1)
         Deallocate(this);
     return this;
@@ -1521,31 +1455,6 @@ void FUN_0042e5a0_class::ExtraDataList_SetIsModding(unsigned char bModding)
     }
 }
 
-extern int DAT_01016038;
-void* __cdecl NiMalloc(unsigned int);
-void* __cdecl memset(void* dest, int c, unsigned int count);
-struct FUN_004386b0_Class
-{
-    void* p;
-    void* __thiscall NiTMapBase_DFALL_NiTMapItem_WaterZone_int_WaterZone_int_NiTMapBase(void* a);
-};
-// Stores a pointer and a count, allocates count*4 bytes, zeroes them, and returns this.
-// @fnv 0x004386b0
-// src: EXE 0x004386b0
-// pdb: BSSimpleArray<unsigned int,1024>::Add | ExtraDataObjects.obj | debug, object-file run extension, low
-// pdb params: aValue
-// pdb locals: iindex
-void* FUN_004386b0_Class::NiTMapBase_DFALL_NiTMapItem_WaterZone_int_WaterZone_int_NiTMapBase(void* auiCount)
-{
-    p = &DAT_01016038;
-    *(void**)((char*)this + 4) = auiCount;
-    *(int*)((char*)this + 0xc) = 0;
-    unsigned int size = *(int*)((char*)this + 4) << 2;
-    *(void**)((char*)this + 8) = NiMalloc(size);
-    memset(*(void**)((char*)this + 8), 0, *(int*)((char*)this + 4) << 2);
-    return this;
-}
-
 struct NiPoint3Set
 {
     void Set(float x, float y, float z);
@@ -1764,10 +1673,10 @@ void __fastcall AC_0042f730::NiPointer_ActorCause_dtor()
 }
 
 // @fnv 0x0042ff30
-// src: GUESS 0x0042ff30 (confidence: low)
-void FUN_0042ff10_cls::Helper_0042ff30(int aiValue)
+// 004b0460 compares the two stored pointers, not form IDs or slot addresses.
+bool NavMeshPtr::operator==(const NavMeshPtr& other) const
 {
-    ((NiPointer<NiAVObject>*)this)->operator==(*reinterpret_cast<const NiPointer<NiAVObject>*>(aiValue));
+    return m_pObject == other.m_pObject;
 }
 
 struct FUN_00435f80 : public BSExtraData
@@ -3064,14 +2973,6 @@ int FUN_00438610_cls::BSSimpleArray_CombatTimeStamp_1024_Add(unsigned int* value
     Reserve(m_pData + index, 1);
     m_pData[index] = *(volatile unsigned int*)value;
     return index;
-}
-
-// @fnv 0x00438720
-// pdb: NiTMap<WaterZone *,int>::~NiTMap<WaterZone *,int> | ExtraDataObjects.obj | debug, call graph (shared callers), high
-template <>
-NiTMap<WaterZone*, int>::~NiTMap()
-{
-    RemoveAll();
 }
 
 struct NiSpawnBase

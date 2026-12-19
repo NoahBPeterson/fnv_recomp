@@ -186,11 +186,10 @@ bool NiAlphaAccumulator::IsEqual(NiObject* pkObject) const
     return b;
 }
 
-extern const char* const g_011fa000_arg1;
 // @fnv 0x00a9b530
 const NiRTTI* NiAlphaAccumulator::GetRTTI() const
 {
-    return (const NiRTTI*)&g_011fa000_arg1;
+    return &ms_kRTTI;
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int);

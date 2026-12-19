@@ -1,8 +1,11 @@
+#include "../../include/RendererAspect.h"
 // Distinct original implementations share reconstructed identifiers.
 // Keep each matched body under its own address-qualified name.
 #define DestroyIfFlagged DestroyIfFlagged_fnv_00bcae60
 
 #define FNV64_NIPOINTER_COMPARE_DECLS
+#include "../../include/BSShaderFactories.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/NiPointer.h"
 // bsshader/tileshader.cpp: TileShader and render helpers (18 functions)
 
@@ -22,17 +25,10 @@ public:
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DPass.h"
+#include "../../include/BSShaderStage.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiD3DShaderConstantMap.h"
 #include "../../include/NiD3DVertexShader.h"
-
-inline NiColorA::NiColorA(float fR, float fG, float fB, float fA)
-{
-    r = fR;
-    g = fG;
-    b = fB;
-    a = fA;
-}
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
@@ -70,7 +66,7 @@ class NiGPUProgram;
 
 extern NiGPUProgram* DAT_012021e0;
 extern NiGPUProgram* DAT_012021e4;
-extern int DAT_0126f74c;
+extern NiD3DPass* DAT_0126f74c;
 
 // @fnv 0x00bcb180
 // pdb: TileShader::ClearPassStages | TileShader.obj | debug, object-file run extension, low
@@ -80,17 +76,16 @@ void __fastcall SelectGPUProgram(char* this_ptr, int, int arg)
     switch (arg)
     {
     case 0x24c:
-        DAT_0126f74c = *(int*)(this_ptr + 0x6c);
+        DAT_0126f74c = *reinterpret_cast<NiD3DPass**>(this_ptr + 0x6c);
         *(NiPointer<NiGPUProgram>*)(this_ptr + 0x28) = DAT_012021e0;
         break;
     case 0x24d:
-        DAT_0126f74c = *(int*)(this_ptr + 0x70);
+        DAT_0126f74c = *reinterpret_cast<NiD3DPass**>(this_ptr + 0x70);
         *(NiPointer<NiGPUProgram>*)(this_ptr + 0x28) = DAT_012021e4;
         break;
     }
 }
 
-extern int DAT_0126f74c;
 
 struct FUN_00bca500_shell
 {
@@ -103,7 +98,7 @@ struct FUN_00bca500_shell
 // pdb params: auiCurrentPass
 void __thiscall FUN_00bca500_shell::TileShader_InitPass(void* auiCurrentPass)
 {
-    DAT_0126f74c = *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x6c);
+    DAT_0126f74c = *reinterpret_cast<NiD3DPass**>(reinterpret_cast<char*>(this) + 0x6c);
 }
 
 extern "C" void* TileShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012021b8 (old: g_012021b8)
@@ -577,7 +572,7 @@ struct FUN_00bcaca0 : A51BF0Base
 // src: XBOX_PDB 0x00bcae90
 // pdb: TileShader::CreateShader | TileShader.obj | retail, upstream name already matches, high
 // pdb locals: spShaderDeclVC, spShaderDecl, pshader
-FUN_00bcaca0* TileShader_CreateShader()
+NiShader* BSShaderFactories::CreateTile()
 {
     NiD3DVertexDeclaration* pFirstObject = NiD3DVertexDeclaration::Create(DAT_011f9508, 2, 1);
     NiD3DVertexDeclaration* pSecondObject = NiD3DVertexDeclaration::Create(DAT_011f9508, 3, 1);
@@ -600,7 +595,7 @@ FUN_00bcaca0* TileShader_CreateShader()
     pshader->vfn_11c();
     pshader->vfn_0c0(pFirstObject);
 
-    return pshader;
+    return reinterpret_cast<NiShader*>(pshader);
 }
 
 extern unsigned int DAT_011ffce8;
@@ -864,8 +859,6 @@ extern float DAT_0120219c;
 extern float DAT_012021a0;
 extern float DAT_012021a4;
 extern NiRectF_tileshader DAT_011ad840;
-extern unsigned char DAT_011f9426;
-extern char DAT_011f4288;
 
 void AccumulateAndDispatch(int, int, int, int, int);
 void BSRenderState_SetStencilAction(unsigned int, unsigned int, unsigned int, unsigned int);
@@ -900,7 +893,7 @@ struct ShaderCtx
     int unk14;
     int unk18;
     int unk1C;
-    void* unk20;
+    NiBound* worldBound;
     int unk24;
     int unk28;
     int unk2C;
@@ -1052,9 +1045,7 @@ void TileShader::SetupMaterial(const NiPropertyState* state)
         return;
     ShaderCtx* ctx = mgr->unk00;
     void* sub68 = &ctx->unk68;
-    void* v20 = ctx->unk20;
-    if (!v20)
-        v20 = &fnv_00bca980::DAT_011f4288;
+    NiBound* bound = ctx->worldBound ? ctx->worldBound : &::DAT_011f4288;
     void* p34 = ctx->unkB8->unk34;
     void* vBC = ctx->unkBC;
     TileShaderProperty* mat = (TileShaderProperty*)state->m_aspProps[3];
@@ -1079,20 +1070,20 @@ void TileShader::SetupMaterial(const NiPropertyState* state)
     {
         void* q = fnv_00bca980::DAT_0126f74c->unk44;
         if (q)
-            pShader->Draw(q, ctx, vBC, 0, p34, state, 0, sub68, v20, 0, 1);
+            pShader->Draw(q, ctx, vBC, 0, p34, state, 0, sub68, bound, 0, 1);
     }
     pShader = (Shader*)m_spVertexConstantMap.m_pObject;
     if (pShader)
     {
         void* q = fnv_00bca980::DAT_0126f74c->unk5C;
         if (q)
-            pShader->Draw(q, ctx, vBC, 0, p34, state, 0, sub68, v20, 0, 1);
+            pShader->Draw(q, ctx, vBC, 0, p34, state, 0, sub68, bound, 0, 1);
     }
 
     if (mat->bUseScissor)
     {
         NiRectI rect = *(NiRectI*)mat->ScissorRect;
-        if (fnv_00bca980::DAT_011f9426)
+        if (DAT_011f9426)
         {
             NiRenderer* dev = fnv_00bca980::DAT_011f4748;
             if (fnv_00bca980::DAT_011f4748->GetCurrentRT() == dev->GetDefaultRT())
@@ -1209,66 +1200,10 @@ struct ShaderProgram
     virtual int GetHandle(int i);
 };
 
-struct RefTarget
-{
-    void* vtable;
-    int unk04;
-    void* m_pFlagTarget;
-    int unk0C;
-    int unk10, unk14, unk18, unk1C, unk20, unk24, unk28, unk2C;
-    int unk30, unk34, unk38, unk3C, unk40, unk44, unk48, unk4C;
-    int unk50, unk54, unk58, unk5C;
-    unsigned int m_uiRefCount;
-
-    void ApplyPairToState(int iValue);
-    void FUN_00e7eb00(bool bFlag);
-    void NiD3DTextureStage_ReturnStageToPool();
-
-    __forceinline void IncRefCount()
-    {
-        ++m_uiRefCount;
-    }
-    __forceinline void DecRefCount()
-    {
-        if (--m_uiRefCount == 0)
-            NiD3DTextureStage_ReturnStageToPool();
-    }
-};
-
-template <class T> class RefPtr
-{
-  public:
-    __forceinline RefPtr(T* p) : m_pObject(p)
-    {
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    __forceinline ~RefPtr()
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-    }
-    __forceinline T* operator->() const
-    {
-        return m_pObject;
-    }
-    __forceinline operator T*() const
-    {
-        return m_pObject;
-    }
-    T* m_pObject;
-};
-
-struct TargetPair
-{
-    RefTarget* m_pFirst;
-    RefTarget* m_pSecond;
-};
-
 struct ShaderState
 {
     int unk00, unk04, unk08, unk0C, unk10, unk14, unk18, unk1C, unk20;
-    TargetPair* m_pTargets;
+    NiPointer<BeamStage>* m_pTargets;
     int unk28, unk2C, unk30, unk34, unk38, unk3C, unk40;
     ShaderProgram* m_pVertexProgram;
     int unk48, unk4C, unk50, unk54, unk58;
@@ -1279,7 +1214,10 @@ struct ShaderState
     void NiD3DPass_SetPixelShader(void* pkPixelShader);
 };
 
-extern ShaderState* DAT_0126f74c;
+static ShaderState* CurrentShaderState()
+{
+    return reinterpret_cast<ShaderState*>(::DAT_0126f74c);
+}
 
 struct GeometryData
 {
@@ -1397,25 +1335,25 @@ void PassShader::ApplyToRenderer(RenderPassArg* pArg)
     bool bAlt = pGeom->GetAlt();
     bool bNext = pGeom->GetNext() != 0;
     bool bSecond = pGeom->GetSecond();
-    Renderer* pRenderer = DAT_0126f74c->NiD3DPass_GetD3DRenderState();
-    ShaderState* state = DAT_0126f74c;
+    Renderer* pRenderer = CurrentShaderState()->NiD3DPass_GetD3DRenderState();
+    ShaderState* state = CurrentShaderState();
     if (!bSecond)
     {
         if (bAlt)
             state->NiD3DPass_SetVertexShader(m_pVertexB);
         else
             state->NiD3DPass_SetVertexShader(m_pVertexA);
-        pRenderer->SetPixelShader(DAT_0126f74c->m_pPixelProgram->GetHandle(0));
-        state = DAT_0126f74c;
+        pRenderer->SetPixelShader(CurrentShaderState()->m_pPixelProgram->GetHandle(0));
+        state = CurrentShaderState();
         if (bNext)
         {
             state->NiD3DPass_SetPixelShader(m_pPixelB);
-            pRenderer->SetVertexShader(DAT_0126f74c->m_pVertexProgram->GetVertexHandle(0));
+            pRenderer->SetVertexShader(CurrentShaderState()->m_pVertexProgram->GetVertexHandle(0));
         }
         else
         {
             state->NiD3DPass_SetPixelShader(m_pPixelA);
-            pRenderer->SetVertexShader(DAT_0126f74c->m_pVertexProgram->GetVertexHandle(0));
+            pRenderer->SetVertexShader(CurrentShaderState()->m_pVertexProgram->GetVertexHandle(0));
         }
         {
             unsigned int uiConst = m_uiConstA;
@@ -1426,9 +1364,9 @@ void PassShader::ApplyToRenderer(RenderPassArg* pArg)
     {
         state->NiD3DPass_SetVertexShader(m_pVertexC);
         void* pPixelC = m_pPixelC;
-        DAT_0126f74c->NiD3DPass_SetPixelShader(pPixelC);
-        pRenderer->SetPixelShader(DAT_0126f74c->m_pPixelProgram->GetHandle(0));
-        pRenderer->SetVertexShader(DAT_0126f74c->m_pVertexProgram->GetVertexHandle(0));
+        CurrentShaderState()->NiD3DPass_SetPixelShader(pPixelC);
+        pRenderer->SetPixelShader(CurrentShaderState()->m_pPixelProgram->GetHandle(0));
+        pRenderer->SetVertexShader(CurrentShaderState()->m_pVertexProgram->GetVertexHandle(0));
         {
             unsigned int uiConst = m_uiConstB;
             SetConstant(uiConst);
@@ -1436,24 +1374,24 @@ void PassShader::ApplyToRenderer(RenderPassArg* pArg)
     }
 
     int iValue = bAlt ? 3 : pGeom->m_iTargetValue;
-    RefPtr<RefTarget> spFirst(DAT_0126f74c->m_pTargets->m_pFirst);
-    RefPtr<RefTarget> spSecond(DAT_0126f74c->m_pTargets->m_pSecond);
-    spFirst->ApplyPairToState(iValue);
+    StagePtr spFirst(static_cast<StageReturn*>(::DAT_0126f74c->m_kStages.m_pBase[0].m_pObject));
+    StagePtr spSecond(static_cast<StageReturn*>(::DAT_0126f74c->m_kStages.m_pBase[1].m_pObject));
+    spFirst.m_p->ApplyPairToState(iValue);
     if (!pGeom->m_bNoTarget && pGeom->m_pFlagTarget)
     {
-        spFirst->m_pFlagTarget = pGeom->m_pFlagTarget;
-        spFirst->FUN_00e7eb00(true);
+        spFirst.m_p->m_pkTexture = pGeom->m_pFlagTarget;
+        spFirst.m_p->ApplyRenderStateChanges(true);
     }
     GeometryData* pNext = pGeom->m_pNext;
     if (pNext)
     {
-        spSecond->ApplyPairToState(0);
-        spSecond->m_pFlagTarget = pNext;
-        spSecond->FUN_00e7eb00(false);
+        spSecond.m_p->ApplyPairToState(0);
+        spSecond.m_p->m_pkTexture = pNext;
+        spSecond.m_p->ApplyRenderStateChanges(false);
     }
-    else if (spSecond)
+    else if (spSecond.m_p)
     {
-        spSecond->m_pFlagTarget = 0;
+        spSecond.m_p->m_pkTexture = 0;
     }
 }
 }  // namespace fnv_00bca760

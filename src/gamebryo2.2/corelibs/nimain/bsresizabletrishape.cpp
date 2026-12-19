@@ -1,3 +1,4 @@
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/BSResizableTriShape.h"
 #include "../../../../include/NiBinaryStream.h"
@@ -137,11 +138,6 @@ void __fastcall LoadResizableTriShape(BSResizableTriShape* self, void*, void* st
         (*(NiBinaryStream::ReadFunction*)((char*)input + 8))(input, (char*)self + 0xc4, 4, &size, 1);
 }
 
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 extern unsigned int _NiPoint3_ZERO;
 extern unsigned char DAT_011f4270;
 extern unsigned char DAT_011f4274;

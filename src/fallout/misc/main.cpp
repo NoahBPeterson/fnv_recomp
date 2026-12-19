@@ -1,4 +1,8 @@
+#include "../../../include/RendererAspect.h"
 #include "../../../include/SettingT.h"
+#include "../../../include/BSBatchRendererIndex.h"
+#include "../../../include/BSShaderStage.h"
+#include "../../../include/BSFadeMultipliers.h"
 #include "../../../include/ImageSpaceTexture.h"
 // fallout/misc/main.cpp: Interface, SomeClass, BSFadeNodeCuller, Mover and more (193 functions)
 #include "main.h"
@@ -610,6 +614,7 @@ bool StartMenu_CreditsMenuIsActive()
     return DAT_011daac0 && DAT_011daac0->IsFlagSet((StartMenu::Flag)0x10000);
 }
 
+extern float DAT_011afe60;
 namespace fnv_0086f260 {
 struct TG
 {
@@ -637,7 +642,7 @@ extern PL g_011dedbc;
 extern SetA g_011c5724;
 extern SetA originalRuntimeFloatSetting807;
 extern bool DAT_011dea2b;
-extern float DAT_011afe60;
+using ::DAT_011afe60;
 extern float DAT_011dea30;
 unsigned int __fastcall ReferenceFlags(TESObjectREFR*);
 extern TESObjectREFR DAT_011f2250;
@@ -1941,9 +1946,6 @@ extern SettingFloat g_011deddc;
 extern SettingFloat g_011dee54;
 bool __cdecl Main_GetSceneIsComplex();
 bool __fastcall FUN_00425fd0(TESObjectCELL* cell);
-void __cdecl BSFadeNode_SetLODFadeOutObjectMult(float);
-void __cdecl BSFadeNode_SetLODFadeOutItemMult(float);
-void __cdecl BSFadeNode_SetLODFadeOutActorMult(float);
 
 struct FUN_0086efe0_t
 {
@@ -1982,8 +1984,6 @@ void FUN_0086efe0_t::Main_OnIdle_ScaleLOD()
 }
 }  // namespace fnv_0086efe0
 
-extern float DAT_011ad804;
-
 // @fnv 0x0086f160
 // src: COMMUNITY 0x0086f160
 void BSFadeNode_SetLODFadeOutObjectMult(float value)
@@ -1991,16 +1991,12 @@ void BSFadeNode_SetLODFadeOutObjectMult(float value)
     DAT_011ad804 = value;
 }
 
-extern float DAT_011ad800;
-
 // @fnv 0x0086f170
 // src: COMMUNITY 0x0086f170
 void BSFadeNode_SetLODFadeOutItemMult(float value)
 {
     DAT_011ad800 = value;
 }
-
-extern float DAT_011ad7fc;
 
 // @fnv 0x0086f180
 // src: COMMUNITY 0x0086f180
@@ -2210,7 +2206,6 @@ struct TaskThreadManager : MTRenderingSystem_Helper
 bool __cdecl TESObjectCELL_IsNodeCulled(int);
 BSFaceGenAnimationData* __cdecl Main_WorldRootCamera();
 using ::TESWaterSystem;
-extern int DAT_011a9608;
 extern FlagGetterView g_011c7adc;
 extern FUN_004e2190_shell* g_osGlobals;
 extern TES* g_TES;
@@ -2225,8 +2220,8 @@ void FUN_008727d0_shell::TESMain_DrawWorld_UpdateWater()
 {
     if (*g_011c7adc.GetLifeStateControlFlag())
     {
-        int isavemaxaniso = DAT_011a9608;
-        DAT_011a9608 = 1;
+        unsigned int isavemaxaniso = BSStageState::maxAnisotropy;
+        BSStageState::maxAnisotropy = 1;
         if (!TESObjectCELL_IsNodeCulled(11) &&
             (!g_TES->IsCellInterior() || ((MobileObjectCellAccess_main*)g_TES->IsCellInterior())->FUN_004518e0()))
         {
@@ -2244,7 +2239,7 @@ void FUN_008727d0_shell::TESMain_DrawWorld_UpdateWater()
             DAT_011ff8c4 = false;
             ((TESWaterSystem*)g_TES->GetActorScale())->TESWaterSystem_SetIsUnderWater(0);
         }
-        DAT_011a9608 = isavemaxaniso;
+        BSStageState::maxAnisotropy = isavemaxaniso;
     }
     for (int i = ((TESWaterSystem*)g_TES->GetActorScale())->m_uiPathPointIndex + 1; i < 17; i++)
     {
@@ -8375,11 +8370,6 @@ struct FGen
     FNode* FUN_008d80e0();
 };
 AnimData* __cdecl Main_WorldRootCamera();
-struct SSN
-{
-    void ShadowSceneNode_PreOnVisible(FNode* arCuller);
-};
-SSN* __cdecl FUN_00450b80(int);
 
 struct RenderMgr
 {
@@ -8467,7 +8457,8 @@ void RenderMgr::TESMain_DrawWorldRenderedMenu(int p1, bool p2)
         FNode* pNode = fg7->FUN_008d80e0();
         pNode->BSCullingProcess_SetAccumulator(name);
         pNode->FUN_0041fd00(anim3);
-        FUN_00450b80(0)->ShadowSceneNode_PreOnVisible(pNode);
+        ::NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->PreOnVisible(
+            *reinterpret_cast<::BSCullingProcess*>(pNode));
         Main_DrawWorld_MTSetup1stPerson();
         TESMain_DrawWorld_MTRender1stPerson(renderer, root2, 0, res4);
     }
@@ -8714,7 +8705,6 @@ ShadowRenderer* __stdcall BSShaderManager_GetTextureManager(void*);
 int BSBound_Tag();
 float BSMAX_00404010(float, float);
 ShadowNode* TESTerrainLODManager_GetGrassNode();
-void BSFadeNode_SetFadeEnabled(bool);
 ShadowTarget* __stdcall FUN_004ea970(int, int);
 struct ShadowActor
 {
@@ -9171,7 +9161,6 @@ struct TextureMgr
 };
 TextureMgr* __stdcall BSShaderManager_GetTextureManager();
 extern bool DAT_011ad884;
-extern bool DAT_011f9426;
 extern bool DAT_011dea29;
 struct Rect
 {
@@ -9586,7 +9575,6 @@ NiRenderer* __cdecl NiXenonRenderer_GetRenderer();
 void* __cdecl FUN_00450b80(int);
 
 extern const char str_010829c4[];
-extern unsigned char DAT_011f9426;
 extern int DAT_011ad840;
 extern unsigned char DAT_011de9d1;
 
@@ -9667,7 +9655,7 @@ void MainShell::Main_DrawWorld_MTSetup1stPerson()
         !DAT_011dea0c->TESRegionData_GetPriority())
     {
         NiPoint3 pt_5c3 = reinterpret_cast<const NiPoint3WithNeg&>(_pPlayerNode->NiAVObject_GetWorldTranslate()).GetNegatedVector();
-        NiUpdateData updateData7(0.0f, 0, 0);
+        NiUpdateData updateData7(0.0f, false, false);
         DAT_011de9d1 = 1;
 
         spObjA0->NiCamera_SetMaxFarNearRatio(((AnimDataHelper*)pAnimData)->FUN_006447f0());
@@ -10039,7 +10027,7 @@ struct Player
     bool Actor_IsReloading();
 };
 extern Player* DAT_011dea3c;
-extern bool DAT_011f9426, DAT_011de9d1;
+extern bool DAT_011de9d1;
 extern Rect DAT_011ad840;
 extern const char DAT_010829c4[];
 extern Scene* DAT_011f9438;
@@ -10468,7 +10456,6 @@ extern Global876* DAT_011dea3c;
 extern Camera876* DAT_011e07d0;
 extern Camera876 g_011dec64;
 extern V876 DAT_011f426c;
-extern bool DAT_011f9426;
 extern R876 DAT_011ad840;
 Camera876* Interface_GetCurrentRenderedMenu();
 Mode876* Interface_GetPipboy();
@@ -11324,7 +11311,6 @@ struct ViewNode
     ViewNode* GetPortalGraph_009d9f20();
     unsigned int BSPortalGraph_GetAlwaysRenderArrayCount();
     ViewNode* BSPortalGraph_GetAlwaysRenderAt(int);
-    void ShadowSceneNode_PreOnVisible(ViewNode*);
     ViewNode* TESDataHandler_GetEffectShaders();
     void BSCompoundFrustum_PrethreadOpList();
     void NiTexturingProperty_Map_SetTexture(ViewNode*);
@@ -11396,7 +11382,6 @@ extern ViewNode* DAT_011f9684;
 extern bool DAT_011f94b4;
 extern bool DAT_011f94a9;
 extern const char DAT_010829c4[];
-extern __declspec(thread) int DAT_012722bc;
 // Main render pass at 0x00873200 uses accumulators at +0x88/+0x8c/+0x94; include/Main.h is not available yet.
 struct MainView
 {
@@ -11711,7 +11696,8 @@ void MainView::TESMain_DrawWorld_DrawScene(ViewNode* psun, int abDo1stPerson, bo
             }
         }
         process->FUN_0041fd00(cameraX);
-        FUN_00450b80(0)->ShadowSceneNode_PreOnVisible(process);
+        ::NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->PreOnVisible(
+            *reinterpret_cast<::BSCullingProcess*>(process));
         if (FUN_00450b80(0)->TESDataHandler_GetEffectShaders())
             FUN_00450b80(0)->TESDataHandler_GetEffectShaders()->BSCompoundFrustum_PrethreadOpList();
         m_88.Modelloader_GetReferencedThis()->SetCamera(cameraX);
@@ -11720,7 +11706,7 @@ void MainView::TESMain_DrawWorld_DrawScene(ViewNode* psun, int abDo1stPerson, bo
         FUN_004ea970()->MTRenderingSystem_AddAccumTask(cameraX, FUN_00450b80(0)->TESDataHandler_GetEffectShaders(), 0, &leftList2, 0, m_88.Modelloader_GetReferencedThis(), 0,
                                      21, true);
         FUN_004ea970()->MTRenderingSystem_SetThreadStage(0, 21);
-        DAT_012722bc = 0;
+        BSBatchRendererIndex = 0;
         ::BSCullingProcess localProcess((void*)0);
         localProcess.SetCamera(cameraX);
         localProcess.SetAccumulator((::MenuTarget*)m_88.Modelloader_GetReferencedThis());
@@ -12837,7 +12823,6 @@ extern int DAT_011a9bd0;
 RenderView* NiXenonRenderer_GetRenderer();
 VATSEffect* Interface_GetVATSEffect();
 bool DialogMenu_IsDialogActive();
-bool IsEyefinity();
 bool Interface_IsGunScopeVisible();
 bool BSShaderManager_IsRefractionEnabled();
 bool ScreenSplatter_IsActiveSplatter();
@@ -14596,7 +14581,6 @@ struct S00875bf0_Ptr875
 {
     void* Modelloader_GetReferencedThis();
 };
-extern unsigned char DAT_011f9426;
 extern NiColorA DAT_011ad840;
 void BSShaderUtil_AccumulateScene(S00875bf0_Cam875*, void*, ::BSCullingProcess*);
 void BSRenderState_SetZWriteEnable(unsigned int, unsigned int);

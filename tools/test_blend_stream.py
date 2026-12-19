@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Win32 blend NIF payload checks after tools/build_niobject.py."""
+
+import argparse
+import subprocess
+
+from build_niobject import BUILD
+from build_x64 import ROOT, find_msvc
+from link_x64 import is_native_image
+from test_audio_core import selected_bodies
+from x64_sources import prepare_selected_tree
+
+
+OUT = ROOT / 'out/win32-dec14-blend-test'
+ANIM = 'src/gamebryo2.2/corelibs/nianimation/'
+QUAT = 'src/gamebryo2.2/corelibs/nimain/niquaternion.cpp'
+PARTS = {
+    ANIM + 'niblendinterpolator.cpp': (
+        'void SaveBlendInterpolatorItem(', 'void LoadBlendInterpolatorItem(',
+        'void NiBlendInterpolator::SaveBinary('),
+    ANIM + 'niblendinterpolator_noehsc_variant.cpp': ('void NiBlendInterpolator::LoadBinary(',),
+    ANIM + 'niblendaccumtransforminterpolator.cpp': (
+        'inline NiQuatTransform& NiQuatTransform::operator=(', 'void AccumItem::ResetRotation(',
+        'AccumItem::AccumItem()', 'void NiBlendAccumTransformInterpolator::SaveBinary(',
+        'void NiBlendAccumTransformInterpolator::LoadBinary('),
+    ANIM + 'niquattransform.cpp': (
+        'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary('),
+    ANIM + 'niquattransform.inl': ('NiQuatTransform::NiQuatTransform()',),
+    QUAT: ('inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary('),
+    'src/gamebryo2.2/corelibs/nimain/niquaternion_od_variant.cpp': (
+        'void NiQuaternion::ToRotationMatrix(NiMatrix3&', 'void NiQuaternion::ToRotationMatrix(NiMatrix3*'),
+    'src/fallout_shared/bgsdecalmanager.cpp': ('void NiMatrix3::SetCol(unsigned int uiIndex, float',),
+}
+
+
+def run(reuse_headers):
+    cl, env = find_msvc('x86')
+    OUT.mkdir(parents=True, exist_ok=True)
+    sources = OUT / 'sources'
+    support = ROOT / 'tools/x64'
+    providers = ('NiObject', 'NiRefObject', 'NiMemObject', 'NiViewerStrings', 'NiRTTI',
+                 'NiStreamGroup', 'NiStrings', 'NiMatrix3', 'NiPoint3')
+    libs = [BUILD / (name + '.lib') for name in providers]
+    if not all(lib.is_file() for lib in libs):
+        raise SystemExit('Run tools/build_niobject.py before the blend stream test')
+    if not reuse_headers:
+        prepare_selected_tree(ROOT, sources, [ANIM + 'niblendinterpolator.cpp'], 'x86')
+    # The production derived class has no callable PC constructor yet. Inherit
+    # the test base constructor only in this class copy; do not alter its layout.
+    header = (ROOT / 'include/NiBlendAccumTransformInterpolator.h').read_text(encoding='latin1')
+    if header.count('public:') != 1:
+        raise RuntimeError('Check the new accumulated interpolator declaration')
+    header = header.replace('public:', 'public:\n    using NiBlendInterpolator::NiBlendInterpolator;')
+    (OUT / 'blend_test_accum.h').write_text(header, encoding='latin1')
+    constants = []
+    for path, name in ((QUAT, 'g_fSnapEpsilonA6E'), (ANIM + 'niquattransform.cpp', 'kInvalidTransformValue')):
+        declaration, = (line for line in (ROOT / path).read_text(encoding='latin1').splitlines()
+                        if line.startswith('static ') and f'float {name} =' in line)
+        constants.append(declaration)
+    (OUT / 'blend_stream_bodies.inl').write_text(
+        '\n'.join(constants) + '\n' + selected_bodies(ROOT, PARTS), encoding='latin1')
+    image = OUT / 'blend-stream.exe'
+    subprocess.run([
+        cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',
+        '/FI' + str(sources / 'include/fnv_x64.h'),
+        '/DFNV_TEST_COMPILED_NIOBJECT', '/I' + str(sources / 'include'), '/I' + str(sources / ANIM),
+        '/I' + str(OUT), str(support / 'blend_stream_smoke.cpp'),
+        *(str(support / (name + '.cpp')) for name in (
+            'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',
+            'fnv_native_global_new')),
+        *map(str, libs), '/Fe:' + str(image), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
+    ], cwd=OUT, env=env, check=True)
+    if not is_native_image(image, 'x86'):
+        raise RuntimeError('Expected a Win32 blend test executable')
+    subprocess.run([image], cwd=OUT, env=env, check=True, timeout=15)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reuse-headers', action='store_true', help='Reuse the existing native test header tree')
+    run(parser.parse_args().reuse_headers)

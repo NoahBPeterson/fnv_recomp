@@ -119,15 +119,6 @@ struct C25AC0MemoryManager
 };
 extern C25AC0MemoryManager g_C25AC0MemoryManager;
 
-inline void __cdecl operator delete(void* pvMem)
-{
-    g_C25AC0MemoryManager.Deallocate(pvMem);
-}
-inline void __cdecl operator delete[](void* pvMem)
-{
-    g_C25AC0MemoryManager.Deallocate(pvMem);
-}
-
 struct C25AC0MemObject
 {
 };

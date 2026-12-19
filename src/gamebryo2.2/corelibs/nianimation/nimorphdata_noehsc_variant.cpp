@@ -89,11 +89,6 @@ inline void ReplaceTargetVerts(NiMorphData::MorphTarget* target, NiPoint3* verti
     _g_memoryManager.Deallocate(target->m_aTargetVerts);
     target->m_aTargetVerts = vertices;
 }
-inline void* __cdecl operator new[](size_t size)
-{
-    return _g_memoryManager.Allocate(size);
-}
-
 // The shared MorphTarget lacks LoadBinary; preserve its original thiscall entry point.
 void __fastcall LoadMorphTarget(NiMorphData::MorphTarget*, int, NiStream&, unsigned int);
 typedef void (__thiscall* LoadMorphTargetFn)(NiMorphData::MorphTarget*, NiStream&, unsigned int);

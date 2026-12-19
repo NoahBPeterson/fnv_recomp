@@ -159,14 +159,10 @@ void* FUN_00b90b10_shell::DestroyImageSpaceShaderHDRDownSample9(unsigned int fla
 
 extern int DAT_010b37a8;
 extern int DAT_010b3788;
-struct Candidate : ImageSpaceShaderHDRVariantFour
-{
-    void* FUN_00b902f0(unsigned int flags);
-};
 // Sets two vtable pointers, calls FUN_00c03a20, and if flags bit 0 is set frees this with size 0xd0; returns this.
 // @fnv 0x00b902f0
 // pdb: ImageSpaceShaderHDRBlendInShaderCinematic::`scalar deleting destructor' | ImageSpaceManager.obj | debug, object-file run extension, low
-void* Candidate::FUN_00b902f0(unsigned int flags)
+void* ImageSpaceShaderHDRVariantTwo::Destroy(unsigned int flags)
 {
     *reinterpret_cast<void**>(this) = &DAT_010b37a8;
     *reinterpret_cast<void**>(static_cast<ImageSpaceShaderHDRSecondary*>(this)) = &DAT_010b3788;
@@ -304,54 +300,13 @@ struct ThkDerived : ThkPrim, ThkSec
 // "sub ecx,0x6C; jmp <override>".
 static ThkDerived g_thunk;
 
-// sub ecx,0x6c; jmp target == MSVC adjustor thunk for a second base's virtual.
-// PrimaryBase = vptr (4) + 26 named ints (104) = 0x6c.
-struct PrimaryBase
-{
-    virtual void AdjustThisAndForward_00b90320();
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-};
-
-struct SecondaryBase
-{
-    virtual void AdjustThisAndForward_00b90320();
-};
-
-struct Derived : PrimaryBase, SecondaryBase
-{
-    Derived();
 // @fnv 0x00b90320
-// src: GUESS 0x00b90320 (confidence: low)
-    virtual void AdjustThisAndForward_00b90320();
-};
-
-Derived::Derived()
-{}
+// Secondary table 010b3788, slot zero: the original subtracts the offset
+// of ImageSpaceShaderHDRSecondary before jumping to the primary destructor.
+void* ImageSpaceShaderHDRSecondary::DestroyCinematic(unsigned int flags)
+{
+    return static_cast<ImageSpaceShaderHDRVariantTwo*>(this)->Destroy(flags);
+}
 
 namespace fnv_00b90510 {
 // Adjustor thunk: sub ecx,0x6c ; jmp <base implementation>

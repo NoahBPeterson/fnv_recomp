@@ -1,3 +1,4 @@
+#include "../../../include/RendererAspect.h"
 // fallout/misc/bgsmovieplayer.cpp: BGSMoviePlayer (16 functions)
 
 #include "../../../include/BGSMoviePlayer.h"
@@ -139,7 +140,6 @@ unsigned int BGSMoviePlayer::GetScreenWidthOverride()
     return 0;
 }
 
-extern "C" float DAT_01189494;
 
 // @fnv 0x004de0e0
 // src: COMMUNITY 0x004de0e0

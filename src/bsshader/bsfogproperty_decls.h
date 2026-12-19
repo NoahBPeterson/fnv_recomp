@@ -12,7 +12,7 @@ extern const double DAT_010b9e30;
 extern const double DAT_0103a480;
 // include/BSFogProperty.h lacks the NiFogProperty base, virtual destructor,
 // and typed fog-plane members required by the original constructor.
-// local form of BSFogProperty: 0x00bb8180 needs the inlined NiFogProperty base ctor and virtual teardown absent from the shared opaque layout.
+// The shared NiFogProperty base constructor lives in NiMain (0x00a99ed0).
 class FogPropertyWithBase : public NiFogProperty
 {
   public:

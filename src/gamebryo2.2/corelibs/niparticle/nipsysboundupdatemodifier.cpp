@@ -72,7 +72,6 @@ inline float NiPoint3::Length()
     float sq = x * x + y * y + z * z;
     return (float)sqrt(sq);
 }
-inline NiBound::NiBound() {}
 inline NiBound::NiBound(const NiBound& bound)
 {
     memcpy(this, &bound, sizeof(NiBound));

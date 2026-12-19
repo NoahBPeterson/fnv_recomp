@@ -16,7 +16,6 @@ inline bool NiQuatTransform::IsMarkedInvalid() const
     return m_fScale == -3.4028234663852886e38 && qy == -3.4028234663852886e38 && m_kTranslate == -3.4028234663852886e38;
 }
 
-extern const AccumRotationMatrix DAT_011a9448;
 
 // The shared class has no declaration for this override; keep its implementation here.
 // @fnv 0x00a393c0
@@ -45,6 +44,6 @@ void __fastcall RemoveAccumulatedInterpolator(NiBlendAccumTransformInterpolator*
         item->accum.m_kTranslate = -3.4028234663852886e38f;
         item->accum.qy = -3.4028234663852886e38f;
         item->accum.m_fScale = -3.4028234663852886e38f;
-        item->rotation = DAT_011a9448;
+        item->ResetRotation();
     }
 }

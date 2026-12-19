@@ -65,10 +65,6 @@ struct FUN_00a3ea40_cls
 {
     void NiPathInterpolator_SetConstantVelocityData();
 };
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
 void* _memmove(void* d, const void* s, unsigned int n);
 struct TCBKeyS
 {
@@ -81,7 +77,7 @@ struct TCBKeyS
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -215,7 +211,7 @@ struct TempArrayElement
     {}
     static void* operator new[](unsigned int size)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(size);
+        return g_memoryManager.Allocate(size);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -237,7 +233,7 @@ struct BezFloatKey
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -1366,11 +1362,11 @@ struct VertexRecord
     void LoadBinaryFields_00a27430(int);
     static void* operator new[](unsigned int size)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(size);
+        return g_memoryManager.Allocate(size);
     }
 };
 VertexRecord* __cdecl CreateVertexRecords(int v, unsigned int count);
-// MemoryManager and NiPoint3 use shared declarations; P03MM is the allocation-call adapter.
+// MemoryManager and NiPoint3 use shared declarations.
 extern MemoryManager g_memoryManager;
 void* _memmove(void* d, const void* s, unsigned int n);
 struct TCBKeyS;
@@ -1388,7 +1384,7 @@ struct LinPosKey : AnimKeyBase
     NiPoint3 pos;
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p)
     {
@@ -1427,8 +1423,8 @@ bool __cdecl A2AE90BaseIsEqual(A2AE90Light* pkA, A2AE90Light* pkB);
 bool __cdecl IsLightEqual(A2AE90Light* pkA, A2AE90Light* pkB);
 // FNV candidate v2: AllocateBezierKeys (0x00a2af30, 61 bytes)
 // return new BezierKeyS[count]; with sizeof(element)=76 (0x4c), non-trivial dtor -> 4-byte cookie,
-// class-specific operator new[] inlining to ((P03MM*)&g_memoryManager)->Allocate(n).
-// Packet TU already provides MemoryManager/NiPoint3/P03MM/g_memoryManager/TCBKeyS(64B);
+// class-specific operator new[] inlining to g_memoryManager.Allocate(n).
+// Packet TU already provides MemoryManager/NiPoint3/g_memoryManager/TCBKeyS(64B);
 // element type must be 76 bytes, so it is a distinct type, not the packet's TCBKeyS.
 struct BezierKeyS
 {
@@ -1441,7 +1437,7 @@ struct BezierKeyS
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -2234,7 +2230,7 @@ struct KeyframeElement
     void LoadBaseAndThreeValues(void* context);
     static void* operator new[](unsigned int bytes)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(bytes);
+        return g_memoryManager.Allocate(bytes);
     }
 };
 KeyframeElement* __cdecl AllocateKeyframeElements(void* context, unsigned int count);
@@ -2262,7 +2258,7 @@ struct Arr8
     {}
     __forceinline static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     __forceinline static void operator delete[](void* p, unsigned int)
     {
@@ -2765,7 +2761,7 @@ struct FloatKey
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
 };
 void __cdecl FUN_00ec44d0(void* dst, const void* src, unsigned int count);
@@ -2797,7 +2793,7 @@ struct BezPosKey
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p)
     {
@@ -2917,7 +2913,7 @@ struct BoolKeyS
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -3018,7 +3014,7 @@ struct TCBRotKeyS
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -3106,7 +3102,7 @@ struct TimedRotationKey : AnimKeyBase
     TimedRotationKey();
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p)
     {
@@ -3160,7 +3156,7 @@ struct ColorKey
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -3219,7 +3215,7 @@ struct FUN_00a2bdb0
     {}
     static void* operator new[](unsigned n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned)
     {
@@ -3302,7 +3298,7 @@ struct ScalarKeyA2
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p)
     {
@@ -3400,7 +3396,7 @@ struct QuatKey
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {
@@ -3458,7 +3454,7 @@ struct A2D6C0RotKey
     {}
     static void* operator new[](unsigned int n)
     {
-        return ((P03MM*)&g_memoryManager)->Allocate(n);
+        return g_memoryManager.Allocate(n);
     }
     static void operator delete[](void* p, unsigned int)
     {

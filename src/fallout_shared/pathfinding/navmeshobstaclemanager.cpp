@@ -1717,10 +1717,6 @@ struct Flt
     operator unsigned int();
 };
 
-struct S2f850
-{
-    unsigned int AppendValue(const NavMeshPtr&);
-};
 // Exe 0x006c2050: local storage view; GetFlags binds the folded DWORD-at-+8 accessor 0x0044ddc0.
 struct NavmeshobstaclemanagerOffset08View
 {
@@ -1755,7 +1751,7 @@ bool __cdecl DoBoundsOverlap(const NiPoint3&, const NiPoint3&, const NiPoint3&, 
 // pdb: NavMeshObstacleManager::GetNavMeshListForObstacle | NavMeshObstacleManager.obj | retail, upstream name already matches, high
 // pdb params: apData, apReturnNavMeshArray
 // pdb locals: cells, navmeshMax, navmeshMin, i, parray, j
-bool GetNavMeshListForObstacle(const Flt* apData, S2f850* apReturnNavMeshArray)
+bool GetNavMeshListForObstacle(const Flt* apData, BSSimpleArray<NavMeshPtr>* apReturnNavMeshArray)
 {
     NiPoint3 navmeshMin;
     NiPoint3 navmeshMax;
@@ -1776,7 +1772,9 @@ bool GetNavMeshListForObstacle(const Flt* apData, S2f850* apReturnNavMeshArray)
                         if (DoBoundsOverlap(navmeshMin, navmeshMax, *(NiPoint3*)((unsigned int)*(Flt*)apData + 0x58),
                                             *(NiPoint3*)((unsigned int)*(Flt*)apData + 0x64)))
                         {
-                            apReturnNavMeshArray->AppendValue(parray->GetNavMeshAt(j));
+                            // 006c21c5 uses the base insertion routine even on a
+                            // scrap array. Allocation remains virtual on the caller's array.
+                            apReturnNavMeshArray->Add(parray->GetNavMeshAt(j));
                         }
                     }
                 }

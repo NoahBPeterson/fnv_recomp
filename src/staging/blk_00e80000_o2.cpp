@@ -1,4 +1,7 @@
 #include "../../include/BSThreadCriticalSectionPC.h"
+#include "../../include/BSShaderStagePool.h"
+#include "../../include/BSRenderStateGroup.h"
+#include "../../include/BSShaderPassPool.h"
 
 // src/staging/blk_00e80000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
@@ -173,8 +176,6 @@ public:
 
 extern MemoryManager g_memoryManager;
 extern "C" void __cdecl NiFree(void*);
-inline void __cdecl operator delete(void* p) { g_memoryManager.Deallocate(p); }
-
 template <class TAlloc, class TKEY, class TVAL>
 NiTMapBase<TAlloc, TKEY, TVAL>::~NiTMapBase() throw()
 {
@@ -239,7 +240,7 @@ template class NiTPointerMap<const char*, NiD3DShaderProgramCreator*>;
 template class NiTStringTemplateMap<NiTPointerMap<const char*, NiD3DPixelShader*>, NiD3DPixelShader*>;
 template class NiTStringTemplateMap<NiTPointerMap<const char*, NiD3DShaderProgramCreator*>, NiD3DShaderProgramCreator*>;
 
-inline void* __cdecl operator new(unsigned int, void* p) { return p; }
+#include <new>
 
 extern MemoryManager _g_memoryManager;
 void __cdecl _NiFree(void*);
@@ -377,24 +378,14 @@ int __thiscall FUN_00e888c0_Class::CallVirtualWithMember()
     return reinterpret_cast<int(__thiscall*)(void*, void*, int)>(vtbl[31])(this, arg, 0);
 }
 
-struct FUN_00e891f0_Class {
-    void __thiscall NiD3DTextureStageGroup_RemoveAllStageStates();
-};
-
-// Zeroes two 8-byte arrays at offsets 0x2c and 0x5c, then clears the int fields at offsets 0x34 and 0x4.
 // @fnv 0x00e891f0
-// src: COMMUNITY 0x00e891f0
-void __thiscall FUN_00e891f0_Class::NiD3DTextureStageGroup_RemoveAllStageStates()
+void BeamTextureState::ClearStageStates()
 {
-    for (int i = 0; i < 8; ++i) {
-        ((char*)this)[0x2c + i] = 0;
-        ((char*)this)[0x5c + i] = 0;
-    }
-    *(int*)((char*)this + 0x34) = 0;
-    *(int*)((char*)this + 4) = 0;
+    for (unsigned i = 0; i < 8; ++i)
+        saved.enabled[i] = current.enabled[i] = false;
+    saved.count = current.count = 0;
 }
 
-extern "C" void __cdecl operator delete(void* p, unsigned int size);
 extern int DAT_010efc34;
 void __cdecl FUN_00e68830();
 
@@ -661,20 +652,11 @@ void __thiscall FUN_00e88bb0_Class::ApplyFromArray(int* aiValues) {
 }
 
 // @fnv 0x00e89220
-// pdb: NiD3DTextureStageGroup::SetTextureStage | NiD3DTextureStageGroup.obj | debug, object-file run extension, low
-// pdb params: uiStage
-void __fastcall ClearFields(void* self)
+void BeamTextureState::ClearSamplerStates()
 {
-    char* p = (char*)self + 0xa4;
-    for (int i = 5; i; --i) {
-        p[-0x24] = 0;
-        *p = 0;
-        p[0xc] = 0;
-        ++p;
-    }
-    *(int*)((char*)self + 0x88) = 0;
-    *(int*)((char*)self + 0x64) = 0;
-    *(int*)((char*)self + 0xac) = 0;
+    for (unsigned i = 0; i < 5; ++i)
+        savedSamplers.enabled[i] = currentSamplers.enabled[i] = flagged[i] = false;
+    savedSamplers.count = currentSamplers.count = flaggedCount = 0;
 }
 
 extern "C" void __cdecl NiMemObject_ReleaseStorage_00aa1490(void*, unsigned int);
@@ -697,27 +679,13 @@ void __thiscall FUN_00e89560_Class::ReleaseStorage_00e89560()
     }
 }
 
-extern int DAT_0126f9a0;
-
-struct P03MM { void* __thiscall Allocate(unsigned int); };
+StageStatePool* DAT_0126f9a0 = nullptr;
 
 // @fnv 0x00e895f0
-// src: COMMUNITY 0x00e895f0
 void NiD3DTextureStageGroup_InitializePools()
 {
-    void* p = reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(0x18);
-    if (p)
-    {
-        *(int*)p = 0;
-        *(int*)((char*)p + 4) = 0;
-        *(int*)((char*)p + 8) = 0;
-        *(int*)((char*)p + 0xc) = 0;
-        *(int*)((char*)p + 0x10) = 8;
-        *(int*)((char*)p + 0x14) = 8;
-        DAT_0126f9a0 = (int)p;
-    }
-    else
-        DAT_0126f9a0 = 0;
+    if (!DAT_0126f9a0)
+        DAT_0126f9a0 = new StageStatePool;
 }
 
 struct NiConsoleRendererStub {
@@ -828,9 +796,9 @@ namespace fnv_00e91dc0 {
 
 extern bool DAT_0126fa00;
 void __cdecl AddKeyToList(int);
-void __cdecl NiD3DRenderStateGroup_InitializePools();
-void __cdecl NiD3DTextureStageGroup_InitializePools();
-void __cdecl NiD3DShader_InitializePools();
+using ::NiD3DRenderStateGroup_InitializePools;
+using ::NiD3DTextureStageGroup_InitializePools;
+using ::NiD3DShader_InitializePools;
 void __cdecl NiD3DShaderDeclaration__SDMInit();
 void __cdecl NiD3DShaderProgramFactory__SDMInit();
 void __cdecl NiD3DShaderProgramCreatorAsm__SDMInit();
@@ -897,7 +865,6 @@ FUN_00e941d0_Node* __fastcall RemoveFirstNodeAtLeast(FUN_00e941d0_This* self, in
     return node;
 }
 
-extern "C" void __cdecl operator delete(void* p, unsigned int size);
 
 struct FUN_00e98610_Node {
     void* m_next;
@@ -1226,7 +1193,6 @@ void __cdecl _NiFree(void*);
 
 
 
-extern "C" void __cdecl operator delete(void*, unsigned int);
 struct FUN_00e8ceb0_Class {
     void __thiscall ReleaseStorage_00e8ceb0();
     void* __thiscall FUN_00e8d200(bool flag);
@@ -1521,7 +1487,6 @@ void __thiscall FUN_00e96c90_Class::UpdateState_00e96c90()
     FUN_00e89970();
 }
 
-extern "C" void __cdecl operator delete(void* p, unsigned int size);
 void __cdecl FUN_00e989c0();
 extern int DAT_010f1550;
 
@@ -1604,28 +1569,20 @@ FUN_00e98b10_Class* __thiscall FUN_00e98b10_Class::FUN_00e98b10(unsigned char fl
     return this;
 }
 
-struct SpawnedObject {
-    void __thiscall ReleaseResources();
-};
+struct SpawnedObject;
 
 struct GlobalHolder {
     void __thiscall MemoryManager_Deallocate(SpawnedObject* apMem);
 };
 
-extern SpawnedObject* DAT_0126f72c;
 extern GlobalHolder DAT_011f6238;
 
-// If DAT_0126f72c is non-null, calls ReleaseResources on it and FUN_00aa4060 on DAT_011f6238, then sets DAT_0126f72c to null.
+// Release all owned pass arrays before the render-state and stage pools shut down.
 // @fnv 0x00e803f0
-// pdb: NiTObjectArray<NiPointer<NiD3DTextureStage> >::~NiTObjectArray<NiPointer<NiD3DTextureStage> > | NiD3DPass.obj | debug, object-file run extension, low
 void __cdecl ClearSpawnedObject()
 {
-    SpawnedObject* p = DAT_0126f72c;
-    if (DAT_0126f72c != 0) {
-        DAT_0126f72c->ReleaseResources();
-        DAT_011f6238.MemoryManager_Deallocate(p);
-    }
-    DAT_0126f72c = 0;
+    delete DAT_0126f72c;
+    DAT_0126f72c = nullptr;
 }
 
 struct FUN_00e81b60_Entry {
@@ -2445,12 +2402,51 @@ struct Direct3D9DeviceInterface : ComReferenceInterface
     virtual long __stdcall SetIndices(ComReferenceInterface* pkIndexData);
 };
 
-extern unsigned int DAT_011bf558;
+// The same reverse sampler table is used by NiDX9RenderState in the console
+// renderer unit. The PC constructor initializes all four tables together.
+unsigned short DAT_0126f92c[14];
+namespace BSStageState
+{
+    unsigned int samplerTypes[5];   // 0x0126f918
+    unsigned short stageTypes[8];  // 0x0126f948
+    unsigned short stageIndex[33]; // 0x0126f958
+
+    template <typename Type, size_t N, size_t M>
+    static void MapTypes(Type (&types)[N], unsigned short (&index)[M],
+                         const Type (&keys)[N])
+    {
+        for (auto& slot : index)
+            slot = 0xffff;
+        for (unsigned short i = 0; i < N; ++i)
+        {
+            types[i] = keys[i];
+            index[keys[i]] = i;
+        }
+    }
+
+    void InitializeTables()
+    {
+        // 0x00e884a0: D3DTSS_* and D3DSAMP_* keys in compact slot order.
+        const unsigned short stages[] = { 1, 2, 3, 4, 5, 6, 7, 24 };
+        const unsigned int samplers[] = { 1, 2, 5, 6, 7 };
+        MapTypes(stageTypes, stageIndex, stages);
+        MapTypes(samplerTypes, DAT_0126f92c, samplers);
+    }
+
+    static unsigned short StageSlot(unsigned int key)
+    {
+        return key < 33 ? stageIndex[key] : 0xffff;
+    }
+
+    static unsigned short SamplerSlot(unsigned int key)
+    {
+        return key < 14 ? DAT_0126f92c[key] : 0xffff;
+    }
+}
+
 extern unsigned int DAT_011bf560;
 extern StateDefault DAT_011c04f0[];
 extern StateDefault DAT_011c0538[];
-extern unsigned short DAT_0126f958[];
-extern unsigned short DAT_0126f92c[];
 
 // Iterates the default texture-stage and sampler state tables, writes each value into the cached state arrays and applies it to the D3D device.
 // @fnv 0x00e88060
@@ -2459,7 +2455,7 @@ void NiDX9RenderState::ApplyDefaultRenderStates()
     // Cache layouts and device offset verified by the original 0x00e88060 code.
     Entry (*textureStates)[8] = (Entry (*)[8])((char*)this + 0xa20);
     // The default tables initialize the second DWORD of each cached entry.
-    for (unsigned int i = 0; i < DAT_011bf558; i++) {
+    for (unsigned int i = 0; i < BSStageState::maxBlendStages; i++) {
         StateDefault* d = DAT_011c04f0;
         int type = d->type;
         if (type != -1) {
@@ -2469,7 +2465,9 @@ void NiDX9RenderState::ApplyDefaultRenderStates()
                 d->value = i;
             else if ((type == 1 || type == 4) && i != 0)
                 d->value = 1;
-            textureStates[i][DAT_0126f958[type]].unk = d->value;
+            const unsigned short slot = BSStageState::StageSlot(type);
+            if (slot < 8 && i < 16)
+                textureStates[i][slot].unk = d->value;
             (*(Direct3D9DeviceInterface**)((char*)this + 0x10f8))->SetTextureStageState(i, type, d->value);
             e++;
             type = e->type;
@@ -2483,7 +2481,13 @@ void NiDX9RenderState::ApplyDefaultRenderStates()
         if (type != -1) {
           StateDefault* e = d;
           do {
-            mState[j][DAT_0126f92c[type]].unk = d->value;
+            const unsigned short slot = BSStageState::SamplerSlot(type);
+            if (slot < 5 && j < 16)
+            {
+                // The complete PC cache occupies [0xe20, 0x10a0), 80 entries.
+                Entry (*samplerStates)[5] = (Entry (*)[5])((char*)this + 0xe20);
+                samplerStates[j][slot].unk = d->value;
+            }
             // Shared vf51 is the sampler setter; its typed signature is not exposed yet.
             typedef void (__thiscall *SetSamplerState)(NiDX9RenderState*, unsigned int, int, unsigned int, bool);
             ((SetSamplerState)(*(void***)this)[51])(this, j, type, d->value, false);
@@ -4149,7 +4153,6 @@ void FUN_00e88870_cls::NiD3DRenderState_SetPixelShader(int aiValue, bool abCopyC
     }
 }
 
-extern unsigned short DAT_0126f958[];
 struct S_00e88930_Item {
     int val;
     int unk04;
@@ -4885,8 +4888,8 @@ struct S_00e88930_Cls {
 };
 // @fnv 0x00e88930
 void S_00e88930_Cls::SetItemValue(int aiRow, int b, int aiValue, int aiUnused) {
-    unsigned short slot = DAT_0126f958[b];
-    if (slot < 8) {
+    unsigned short slot = BSStageState::StageSlot(b);
+    if (slot < 8 && static_cast<unsigned int>(aiRow) < 16) {
         S_00e88930_Item* it = &items[aiRow][slot];
         if (it->val != aiValue) {
             dev->FUN_x10c(aiRow, b, aiValue);
@@ -4968,9 +4971,7 @@ struct E88980SamplerState {
     unsigned int m_uiPrevValue;
 };
 
-extern unsigned short g_ausE88980SamplerMapping[];
-
-// NiDX9RenderState::GetSamplerState
+// The eight-slot table at 0xa20 is the texture-stage cache, not samplers.
 class E88980RenderState {
 public:
     E88980Block m_kBlock00;
@@ -4998,8 +4999,8 @@ public:
 
 // @fnv 0x00e88980
 unsigned int E88980RenderState::GetSamplerStateId(unsigned int uiStage, unsigned int uiType) {
-    unsigned short usIndex = g_ausE88980SamplerMapping[uiType];
-    if (usIndex < 8)
+    unsigned short usIndex = BSStageState::StageSlot(uiType);
+    if (usIndex < 8 && uiStage < 16)
         return m_akSamplerStates[uiStage][usIndex].m_uiCurrentValue;
     return 0;
 }
@@ -6285,408 +6286,103 @@ void NiD3DGeometryGroupManager::SetFlag(bool flag) {
     m_bHWSkinning = flag;
 }
 
-namespace fnv_00e88fc0 {
-extern short DAT_0126f958[];
-
-class E88FC0StageSet {
-public:
-    int unk00;
-    int m_iVertexCount;
-    int unk08;
-    void* m_apvVertex[8];
-    bool m_abVertex[8];
-    int m_iPixelCount;
-    int unk38;
-    void* m_apvPixel[8];
-    bool m_abPixel[8];
-
-    void SetStageValue(unsigned int uiType, void* pvValue, bool bVertex);
-};
-
-// Maps uiType to a slot index and stores pvValue in the vertex or pixel array, moving the slot between the two and updating the counts.
 // @fnv 0x00e88fc0
-void E88FC0StageSet::SetStageValue(unsigned int uiType, void* pvValue, bool bVertex)
+void BeamTextureState::SetStageValue(unsigned int type, unsigned int value, bool save)
 {
-    unsigned short usIndex = DAT_0126f958[uiType];
-    if (usIndex >= 8)
+    const unsigned short slot = BSStageState::StageSlot(type);
+    if (slot >= 8)
         return;
-
-    if (bVertex) {
-        if (m_abVertex[usIndex]) {
-            m_apvVertex[usIndex] = pvValue;
-            return;
-        }
-        if (m_abPixel[usIndex]) {
-            m_abPixel[usIndex] = false;
-            m_abVertex[usIndex] = true;
-            m_apvVertex[usIndex] = pvValue;
-            m_iPixelCount--;
-            m_iVertexCount++;
-        }
-        m_abVertex[usIndex] = true;
-        m_apvVertex[usIndex] = pvValue;
-        m_iVertexCount++;
-    } else {
-        if (m_abPixel[usIndex]) {
-            m_apvPixel[usIndex] = pvValue;
-            return;
-        }
-        if (m_abVertex[usIndex]) {
-            m_abVertex[usIndex] = false;
-            m_abPixel[usIndex] = true;
-            m_apvPixel[usIndex] = pvValue;
-            m_iPixelCount++;
-            m_iVertexCount--;
-        }
-        m_abPixel[usIndex] = true;
-        m_apvPixel[usIndex] = pvValue;
-        m_iPixelCount++;
-    }
-}
-}  // namespace fnv_00e88fc0
-
-extern unsigned short DAT_0126f92c[];
-
-struct SlotGroup {
-    int m_uiItemCount;
-    int unk04;
-    int m_iSlotIds[5];
-    bool m_bSlotEnabled[5];
-};
-
-struct LightSlots {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    SlotGroup m_groupA;
-    SlotGroup m_groupB;
-    int m_countC;
-    bool m_flagC[5];
-
-    void NiD3DTextureStageGroup_SetSamplerState(int key, int value, bool typeA, bool flag);
-};
-
-// Maps key through DAT_0126f92c to a slot index and assigns value to group A or B, moving the slot between groups and updating the active and flagged counts.
-// @fnv 0x00e890c0
-// src: COMMUNITY 0x00e890c0
-void LightSlots::NiD3DTextureStageGroup_SetSamplerState(int key, int value, bool abGroupA, bool abFlagged)
-{
-    unsigned short s = DAT_0126f92c[key];
-    if (s >= 5)
-        return;
-    int idx = s;
-    if (abGroupA) {
-        if (m_groupA.m_bSlotEnabled[idx]) {
-            m_groupA.m_iSlotIds[idx] = value;
-        } else {
-            if (m_groupB.m_bSlotEnabled[idx]) {
-                m_groupB.m_bSlotEnabled[idx] = false;
-                m_groupB.m_uiItemCount--;
-                if (m_flagC[idx])
-                    m_countC--;
-                m_flagC[idx] = false;
-            }
-            m_groupA.m_bSlotEnabled[idx] = true;
-            m_groupA.m_iSlotIds[idx] = value;
-            m_groupA.m_uiItemCount++;
-            if (abFlagged)
-                m_countC++;
-            m_flagC[idx] = abFlagged;
-            return;
-        }
-    } else {
-        if (m_groupB.m_bSlotEnabled[idx]) {
-            m_groupB.m_iSlotIds[idx] = value;
-        } else {
-            if (m_groupA.m_bSlotEnabled[idx]) {
-                m_groupA.m_bSlotEnabled[idx] = false;
-                m_groupA.m_uiItemCount--;
-                if (m_flagC[idx])
-                    m_countC--;
-                m_flagC[idx] = false;
-            }
-            m_groupB.m_bSlotEnabled[idx] = true;
-            m_groupB.m_iSlotIds[idx] = value;
-            m_groupB.m_uiItemCount++;
-            if (abFlagged)
-                m_countC++;
-            m_flagC[idx] = abFlagged;
-            return;
-        }
-    }
-    if (abFlagged) {
-        if (!m_flagC[idx])
-            m_countC++;
-    } else {
-        if (m_flagC[idx])
-            m_countC--;
-    }
-    m_flagC[idx] = abFlagged;
-}
-
-extern unsigned short DAT_0126f948[8];
-
-struct SlotDispatcher
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0a();
-    virtual void v0b();
-    virtual void v0c();
-    virtual void v0d();
-    virtual void v0e();
-    virtual void v0f();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1a();
-    virtual void v1b();
-    virtual void v1c();
-    virtual void v1d();
-    virtual void v1e();
-    virtual void v1f();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2a();
-    virtual void v2b();
-    virtual void v2c();
-    virtual void v2d();
-    virtual void v2e();
-    virtual void v2f();
-    virtual int v30(int a, unsigned short b, int c, int d);
-};
-
-extern SlotDispatcher* DAT_0126f99c;
-
-struct FUN_00e89250_cls
-{
-    int unk00[3];
-    int m_0c[8];
-    unsigned char m_2c[8];
-    int unk34[2];
-    int m_3c[8];
-    unsigned char m_5c[8];
-    int DispatchSlots(int param);
-};
-
-// For each of 8 slots, if m_5c[i] is set dispatches v30 with m_3c[i], else if m_2c[i] is set dispatches with m_0c[i], using DAT_0126f948[i].
-// @fnv 0x00e89250
-// pdb: NiD3DTextureStageGroup::RestoreTextureStage | NiD3DTextureStageGroup.obj | debug, object-file run extension, low
-// pdb params: uiStage
-// pdb locals: eSampler, eStage
-int FUN_00e89250_cls::DispatchSlots(int param)
-{
-    unsigned int i = 0;
-    int* p = m_0c;
-    for (; i < 8; i++, p++)
+    Slots& target = save ? saved : current;
+    Slots& other = save ? current : saved;
+    if (!target.enabled[slot])
     {
-        if (m_5c[i] != 0)
+        if (other.enabled[slot])
         {
-            DAT_0126f99c->v30(param, DAT_0126f948[i], p[12], 0);
+            other.enabled[slot] = false;
+            --other.count;
+            // The PC setter increments twice on a move (0xe89010/1b
+            // or 0xe8904a/58), unlike the sampler setter below.
+            ++target.count;
         }
-        else if (m_2c[i] != 0)
-        {
-            DAT_0126f99c->v30(param, DAT_0126f948[i], p[0], 0);
-        }
+        target.enabled[slot] = true;
+        ++target.count;
     }
-    return 0;
+    target.values[slot] = value;
 }
 
-namespace fnv_00e892d0 {
-class GlobalMgr_0126f99c {
-public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual int v51(int a0, int a1, int a2, int a3);
-};
-extern GlobalMgr_0126f99c* DAT_0126f99c;
-extern int DAT_0126f918[5];
-
-class FUN_00e892d0_cls {
-public:
-    int m_unk00;
-    int m_unk04;
-    int m_unk08;
-    int m_unk0C;
-    int m_unk10;
-    int m_unk14;
-    int m_unk18;
-    int m_unk1C;
-    int m_unk20;
-    int m_unk24;
-    int m_unk28;
-    int m_unk2C;
-    int m_unk30;
-    int m_unk34;
-    int m_unk38;
-    int m_unk3C;
-    int m_unk40;
-    int m_unk44;
-    int m_unk48;
-    int m_unk4C;
-    int m_unk50;
-    int m_unk54;
-    int m_unk58;
-    int m_unk5C;
-    int m_unk60;
-    int m_unk64;
-    int m_unk68;
-    int m_6c[5];
-    unsigned char m_80[5];
-    unsigned char m_unk85;
-    unsigned char m_unk86;
-    unsigned char m_unk87;
-    unsigned char m_unk88;
-    unsigned char m_unk89;
-    unsigned char m_unk8A;
-    unsigned char m_unk8B;
-    unsigned char m_unk8C;
-    unsigned char m_unk8D;
-    unsigned char m_unk8E;
-    unsigned char m_unk8F;
-    int m_90[5];
-    unsigned char m_a4[5];
-
-    int __thiscall NiD3DTextureStageGroup_SetAllStageSamplers(int uiStage);
-};
-
-// For each of 5 slots, if m_a4[i] is set calls DAT_0126f99c->v51 with m_90[i], else if m_80[i] is set calls it with m_6c[i], then returns 0.
-// @fnv 0x00e892d0
-// src: COMMUNITY 0x00e892d0
-// pdb: NiD3DTextureStageGroup::SetAllStageSamplers | NiD3DTextureStageGroup.obj | debug, upstream name already matches, high
-// pdb params: uiStage
-// pdb locals: rv, ps
-int FUN_00e892d0_cls::NiD3DTextureStageGroup_SetAllStageSamplers(int uiStage) {
-    for (unsigned int i = 0; i < 5; i++) {
-        if (m_a4[i] != 0) {
-            DAT_0126f99c->v51(uiStage, DAT_0126f918[i], m_90[i], 0);
-        } else if (m_80[i] != 0) {
-            DAT_0126f99c->v51(uiStage, DAT_0126f918[i], m_6c[i], 0);
-        }
-    }
-    return 0;
-}
-}  // namespace fnv_00e892d0
-
-struct FUN_00e89410_Class
+// @fnv 0x00e890c0
+void BeamTextureState::NiD3DTextureStageGroup_SetSamplerState(
+    unsigned int type, unsigned int value, unsigned int save, bool mark)
 {
-    void* __thiscall DispatchSlots(unsigned int index);
-    void* __thiscall NiD3DTextureStageGroup_SetAllStageSamplers(unsigned int uiStage);
-    void* __thiscall GetItemByIndex(unsigned int index);
-};
+    const unsigned short slot = BSStageState::SamplerSlot(type);
+    if (slot >= 5)
+        return;
+    // Only the low byte of the third argument is tested on PC.
+    const bool useSaved = static_cast<unsigned char>(save) != 0;
+    Samplers& target = useSaved ? savedSamplers : currentSamplers;
+    Samplers& other = useSaved ? currentSamplers : savedSamplers;
+    if (!target.enabled[slot])
+    {
+        if (other.enabled[slot])
+        {
+            other.enabled[slot] = false;
+            --other.count;
+        }
+        target.enabled[slot] = true;
+        ++target.count;
+    }
+    target.values[slot] = value;
+    if (flagged[slot] != mark)
+    {
+        if (mark)
+            ++flaggedCount;
+        else
+            --flaggedCount;
+        flagged[slot] = mark;
+    }
+}
 
-extern unsigned int DAT_011bf558;
+// The original sends stage and sampler values to renderer slots 48 and 51.
+// Use the native adapters because the startup device has no PC vtable.
+namespace BSStageState
+{
+    template <typename Group, typename Type, size_t Count, typename Setter>
+    static void ApplyValues(unsigned int stage, const Group& active, const Group& fallback,
+                            const Type (&keys)[Count], Setter setter)
+    {
+        static_assert(Count == sizeof(active.enabled) / sizeof(active.enabled[0]), "State slot count");
+        for (unsigned int i = 0; i < Count; ++i)
+        {
+            const Group& source = active.enabled[i] ? active : fallback;
+            if (!source.enabled[i])
+                continue;
+            setter(stage, keys[i], source.values[i]);
+        }
+    }
+}
+
+// @fnv 0x00e89250
+int BeamTextureState::ApplyStages(unsigned int stage)
+{
+    BSStageState::ApplyValues(stage, current, saved, BSStageState::stageTypes,
+                              BSStageState::SetGroupStage);
+    return 0;
+}
+
+// @fnv 0x00e892d0
+int BeamTextureState::ApplySamplers(unsigned int stage)
+{
+    BSStageState::ApplyValues(stage, currentSamplers, savedSamplers, BSStageState::samplerTypes,
+                              BSStageState::SetGroupSampler);
+    return 0;
+}
 
 // @fnv 0x00e89410
-// pdb: NiD3DTextureStageGroup::GetFreeTextureStageGroup | NiD3DTextureStageGroup.obj | debug, object-file run extension, low
-// pdb locals: pkGroup
-void* __thiscall FUN_00e89410_Class::GetItemByIndex(unsigned int index)
+int BeamTextureState::Apply(unsigned int stage)
 {
-    void* item = 0;
-
-    if (index < DAT_011bf558)
-        item = DispatchSlots(index);
-
-    void* result = NiD3DTextureStageGroup_SetAllStageSamplers(index);
-
-    if (item)
-        result = item;
-
-    return result;
+    const int stageResult = stage < BSStageState::maxBlendStages ? ApplyStages(stage) : 0;
+    const int samplerResult = ApplySamplers(stage);
+    return stageResult ? stageResult : samplerResult;
 }
 
 struct ScalarDeletingObject {
@@ -9170,7 +8866,6 @@ struct FUN_00e940a0_Class {
     void __thiscall ReleaseGlobalSlot();
 };
 
-extern "C" void __cdecl operator delete(void* p, unsigned int size);
 
 // If the global object exists and holds a pointer in unk_48, clears that slot, nulls m_00 when it matches, and deletes the pointer.
 // @fnv 0x00e940a0
@@ -9826,151 +9521,23 @@ void Cls00e87c50::ApplyFogProperty(const FogProperty* apFogProperty) {
     this->v1a(0x22, unk98, 0, 0);
 }
 
-// Grow the object pool: allocate a block of N entries and push every entry onto the free set.
-
-class E94B0MemoryManager {
-public:
-    void* Allocate(unsigned int uiSize);
-};
-extern E94B0MemoryManager g_kE94B0MemoryManager;
-
-struct E94B0Entry {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-};
-
-E94B0Entry* __cdecl E94B0AllocEntries(unsigned int ItemUpdateArray) throw();
-
-struct E94B0Block {
-    E94B0Block(unsigned int ItemUpdateArray) throw() : m_uiCount(ItemUpdateArray), m_pkNext(0)
-    {
-        if (ItemUpdateArray > 0)
-            m_pkEntryArray = E94B0AllocEntries(ItemUpdateArray);
-        else
-            m_pkEntryArray = 0;
-    }
-
-    static void* operator new(unsigned int uiSize) { return g_kE94B0MemoryManager.Allocate(uiSize); }
-
-    E94B0Entry* GetAt(unsigned int uiIndex)
-    {
-        if (uiIndex >= m_uiCount)
-            return 0;
-        return &m_pkEntryArray[uiIndex];
-    }
-
-    E94B0Entry* m_pkEntryArray;
-    unsigned int m_uiCount;
-    E94B0Block* m_pkNext;
-};
-
-class E94B0Pool {
-public:
-    E94B0Entry** m_ppkFree;
-    unsigned int m_uiAllocated;
-    unsigned int m_uiFree;
-    E94B0Block* m_pkBlocks;
-
-    void Realloc(unsigned int uiNewSize);
-
-    void AddFree(E94B0Entry* pkEntry)
-    {
-        if (m_uiFree == m_uiAllocated)
-            Realloc(m_uiAllocated > 0 ? 2 * m_uiAllocated : 1);
-        m_ppkFree[m_uiFree] = pkEntry;
-        m_uiFree++;
-    }
-
-    void AddBlock(unsigned int ItemUpdateArray);
-};
-
-// Allocates a new block of the given size, adds each entry to the free list, and links the block at the head of m_pkBlocks.
 // @fnv 0x00e894b0
-void E94B0Pool::AddBlock(unsigned int ItemUpdateArray)
+void StageStatePool::Grow(unsigned int count)
 {
-    E94B0Block* pkBlock = new E94B0Block(ItemUpdateArray);
-    for (unsigned int i = 0; i < ItemUpdateArray; i++)
-        AddFree(pkBlock->GetAt(i));
-    pkBlock->m_pkNext = m_pkBlocks;
-    m_pkBlocks = pkBlock;
+    AddBlock(count);
 }
 
-struct PoolItemStub {
-    bool m_bIsCubeMap;
-};
-
-struct GlobalPoolStub {
-    PoolItemStub** m_apFree;
-    unsigned int m_unk04;
-    int m_numFree;
-    unsigned int m_unk0c;
-    unsigned int m_growBy;
-    unsigned int m_unk14;
-    void __thiscall Grow(unsigned int growBy);
-};
-
-// Pops a free item from the global pool, growing it when empty, marks the item as used, and returns it.
 // @fnv 0x00e89630
-PoolItemStub* __cdecl AllocatePoolItem()
+BeamTextureState* AllocatePoolItem()
 {
-    GlobalPoolStub* pool = (GlobalPoolStub*)DAT_0126f9a0;
-    int* numFree = &((GlobalPoolStub*)DAT_0126f9a0)->m_numFree;
-    if (((GlobalPoolStub*)DAT_0126f9a0)->m_numFree == 0) {
-        unsigned int* growBy = &((GlobalPoolStub*)DAT_0126f9a0)->m_growBy;
-        ((GlobalPoolStub*)DAT_0126f9a0)->Grow(*growBy);
-        *growBy = *growBy * 2;
+    StageStatePool* pool = DAT_0126f9a0;
+    if (!pool->available)
+    {
+        pool->Grow(pool->growth);
+        pool->growth *= 2;
     }
-    PoolItemStub** list = pool->m_apFree;
-    PoolItemStub* item = list[0];
-    (*numFree)--;
-    list[0] = list[*numFree];
-    if (!item->m_bIsCubeMap) {
-        item->m_bIsCubeMap = true;
-    }
+    BeamTextureState* item = pool->TakeAvailable();
+    item->pooled = 1;
     return item;
 }
 
@@ -10128,23 +9695,11 @@ extern int DAT_010f0ef0;
 
 
 
-struct FUN_00e89740_Obj {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-
-    void Cleanup();
-};
 // @fnv 0x00e89740
-// src: COMMUNITY 0x00e89740
 void NiD3DTextureStageGroup_ShutdownPools()
 {
-    FUN_00e89740_Obj* p = (FUN_00e89740_Obj*)DAT_0126f9a0;
-    if (DAT_0126f9a0) {
-        ((FUN_00e89740_Obj*)DAT_0126f9a0)->Cleanup();
-        _g_memoryManager.Deallocate(p);
-    }
+    delete DAT_0126f9a0;
+    DAT_0126f9a0 = nullptr;
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* plValue);
@@ -10301,17 +9856,6 @@ struct PairEntry {
     int key;
     int val;
 };
-
-extern "C" void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
-
-extern int DAT_0126f918;
-extern int DAT_0126f91c;
-extern int DAT_0126f920;
-extern int DAT_0126f924;
-extern int DAT_0126f928;
-extern unsigned short DAT_0126f92c[];
-extern unsigned short DAT_0126f948[8];
-extern unsigned short DAT_0126f958[];
 
 class FUN_00e881a0 : public NiRefObject {
 public:
@@ -10533,43 +10077,7 @@ FUN_00e881a0* FUN_00e881a0::Initialize(void* renderer)
 
     m_10f4 = 0;
     m_10f5 = 0;
-    fnv_zlib_memset(DAT_0126f958, 0xffff, 0x42);
-
-    DAT_0126f958[1] = 0;
-    DAT_0126f958[2] = 1;
-    DAT_0126f958[3] = 2;
-    DAT_0126f958[4] = 3;
-    DAT_0126f958[5] = 4;
-    DAT_0126f958[6] = 5;
-    DAT_0126f958[7] = 6;
-    DAT_0126f958[24] = 7;
-    DAT_0126f948[0] = 1;
-    DAT_0126f948[1] = 2;
-    DAT_0126f948[2] = 3;
-    DAT_0126f948[3] = 4;
-    DAT_0126f948[4] = 5;
-    DAT_0126f948[5] = 6;
-    DAT_0126f948[6] = 7;
-
-    ((int*)DAT_0126f92c)[0] = -1;
-    ((int*)DAT_0126f92c)[3] = -1;
-    ((int*)DAT_0126f92c)[1] = -1;
-    ((int*)DAT_0126f92c)[2] = -1;
-    DAT_0126f948[7] = 0x18;
-    ((int*)DAT_0126f92c)[4] = -1;
-    ((int*)DAT_0126f92c)[5] = -1;
-    ((int*)DAT_0126f92c)[6] = -1;
-    DAT_0126f92c[1] = 0;
-    DAT_0126f92c[2] = 1;
-    DAT_0126f92c[5] = 2;
-    DAT_0126f92c[6] = 3;
-    DAT_0126f92c[7] = 4;
-
-    DAT_0126f918 = 1;
-    DAT_0126f91c = 2;
-    DAT_0126f920 = 5;
-    DAT_0126f924 = 6;
-    DAT_0126f928 = 7;
+    BSStageState::InitializeTables();
     return this;
 }
 
@@ -10889,109 +10397,37 @@ __declspec(noinline) IDirect3DIndexBuffer9Like* NiDX9IndexBufferManager::CreateI
 }
 
 extern unsigned int DAT_011bf560;
-extern unsigned int DAT_011bf558;
 
-struct Stage321 {
-    int m_00;
-    unsigned int m_04;
-    int m_08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int m_60;
-
-    void ReturnToPool() throw();
-    void AcquireReference() { ++m_60; }
-    void DecRef() { if (--m_60 == 0) ReturnToPool(); }
-};
-
-struct StagePtr {
-    Stage321* m_p;
-    StagePtr(Stage321* o) : m_p(o) { if (m_p) m_p->AcquireReference(); }
-};
-
-struct StageArray {
-    void* m_vtbl;
-    StagePtr* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-
-    void NiD3DPass_SetAtGrow(unsigned int size) throw();
-    void Set(unsigned int index, const StagePtr& obj) throw();
-    void SetAtGrow(unsigned int index, const StagePtr& obj) {
-        if (index >= m_usMaxSize)
-            NiD3DPass_SetAtGrow(index + m_usGrowBy);
-        Set(index, obj);
-    }
-};
-
-struct StageSet {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int m_14;
-    int m_18;
-    int m_1C;
-    StageArray m_20;
-
-    int NiD3DPass_SetStage(unsigned int index, Stage321* obj);
-};
-
-// Stores obj at index in m_20, updating m_14, m_18, m_1C, and obj->m_04, or shrinks m_14 when obj is null.
+// Install a stage, or back up the next stage index when clearing the last slot.
 // @fnv 0x00e802b0
 // src: COMMUNITY 0x00e802b0
 // pdb: NiD3DPass::SetStage | NiD3DPass.obj | retail, upstream name already matches, high
 // pdb params: uiStageNum, pkStage
 // pdb locals: pkOldStage
-int StageSet::NiD3DPass_SetStage(unsigned int index, Stage321* obj)
+int StageSet::NiD3DPass_SetStage(unsigned int index, StageReturn* stage)
 {
     if (index >= DAT_011bf560)
         return 1;
 
-    if (index >= DAT_011bf558)
-        m_20.SetAtGrow(index, obj);
-    else
-        m_20.Set(index, obj);
+    {
+        const StagePtr retained(stage);
+        if (index >= BSStageState::maxBlendStages && index >= m_kStages.m_usMaxSize)
+            m_kStages.NiD3DPass_SetAtGrow(index + m_kStages.m_usGrowBy);
+        m_kStages.Set(index, retained);
+    }
 
-    if (obj) {
-        obj->DecRef();
-        obj->m_04 = index;
-        if (m_14 == index)
-            ++m_14;
-        ++m_18;
-        if (obj->m_08 != 0)
-            ++m_1C;
-    } else {
-        if (m_14 == index + 1) {
-            while (m_14 != 0) {
-                if (m_20.m_pBase[m_14 - 1].m_p == 0) {
-                    --m_14;
-                    break;
-                }
-            }
-        }
+    if (stage)
+    {
+        stage->m_uiStage = index;
+        if (m_uiCurrentStage == index)
+            ++m_uiCurrentStage;
+        ++m_uiStageCount;
+        if (stage->m_pkTexture)
+            ++m_uiTexturesPerPass;
+    }
+    else if (m_uiCurrentStage == index + 1 && !m_kStages.m_pBase[index].m_p)
+    {
+        --m_uiCurrentStage;
     }
     return 0;
 }

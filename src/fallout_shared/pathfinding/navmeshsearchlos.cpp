@@ -1,9 +1,10 @@
 // fallout_shared/pathfinding/navmeshsearchlos.cpp: BSSimpleArray<PathingLocation>, BSMultiBoundRoom, PathingLOSMap, PathSearch (14 functions)
 
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../include/NiPointer.h"
 #include "../../../include/NiMemObject.h"
 #include "../../../include/BSSimpleArray.h"
 #include "../../../include/BSMultiBoundRoom.h"
-#include "../../../include/DummyPointerMap.h"
 #include "../../../include/DoorAccessData.h"
 #include "../../../include/GO.h"
 #include "../../../include/NavMesh.h"
@@ -191,11 +192,11 @@ int FUN_006aabd0_shell::GetLocationAndReturn(int aiValue)
 char PathingLOSMap::GetLOSValue(unsigned int aiOffset, unsigned short aOffset)
 {
     unsigned int uiBase;
-    if (((DummyPointerMap*)((char*)this + 8))->GetAt(aiOffset, uiBase))
+    if (NavMeshToOffsetMap.GetAt(aiOffset, uiBase))
     {
-        if (aOffset + uiBase >= *(unsigned int*)((char*)this + 0x2c))
+        if (aOffset + uiBase >= iTotalTriangleCount)
             return 0x7f;
-        return *(char*)((*(char**)((char*)this + 0x18)) + (aOffset + uiBase));
+        return pTriangleScores[aOffset + uiBase];
     }
     else
         return 0x7f;
@@ -597,23 +598,6 @@ struct Location
     unsigned short triangle, unknown;
     NiPoint3 point;
     NiPoint3 FastNavMeshTriLocation_GetLocation() const;
-};
-using ::NiMemObject;
-struct FUN_006e1370 : NiMemObject
-{
-    int unk, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c,
-        unk40, unk44, unk48, unk4c;
-    FUN_006e1370(NiPoint3, float);
-};
-struct Slot
-{
-    FUN_006e1370* ptr;
-    void FUN_0066b0d0(FUN_006e1370*);
-    WorldStateManager* Modelloader_GetReferencedThis();
-};
-struct Mode
-{
-    signed char GetByteAt39();
 };
 extern unsigned char __cdecl MinInt(int, int);
 struct FUN_006aa780_Class
@@ -2690,7 +2674,7 @@ struct FUN_006aa780_Class
     int unk2054;
     World* world;
     Location location;
-    Slot entry;
+    NiPointer<PathingLOSMap> entry;
     bool oldValid;
     Location old;
     unsigned char mode;
@@ -2712,8 +2696,8 @@ bool FUN_006aa780_Class::NavMeshSearchLOS_BuildNodePath(World* apRequest, const 
     location = *aStartNode;
     if (!apRequest->hkpAabbPhantom_getAabb()->Modelloader_GetReferencedThis())
         return false;
-    entry.FUN_0066b0d0(new FUN_006e1370(apRequest->hkpAabbPhantom_getAabb()->Modelloader_GetReferencedThis()->GetLocationAndReturn(),
-                                        apRequest->hkpAabbPhantom_getAabb()->Modelloader_GetReferencedThis()->GetFieldAtOffset44()));
+    entry = new PathingLOSMap(apRequest->hkpAabbPhantom_getAabb()->Modelloader_GetReferencedThis()->GetLocationAndReturn(),
+                              apRequest->hkpAabbPhantom_getAabb()->Modelloader_GetReferencedThis()->GetFieldAtOffset44());
     apRequest->hkpAabbPhantom_getAabb()->Modelloader_GetReferencedThis()->UpdateNavMeshes(&entry);
     state = 0;
     Position v5;
@@ -2746,7 +2730,7 @@ bool FUN_006aa780_Class::NavMeshSearchLOS_BuildNodePath(World* apRequest, const 
             old.point.z = s4.z;
         }
     }
-    mode = MinInt(reinterpret_cast<Mode*>(entry.Modelloader_GetReferencedThis())->GetByteAt39() + 1, -1);
+    mode = MinInt(entry->flag39 + 1, -1);
     if (!FUN_006a7d60(apReturnNodeArray, apReturnLinkArray, 0))
         return false;
     else

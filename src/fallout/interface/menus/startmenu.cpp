@@ -3,6 +3,7 @@
 #define Destroy Destroy_fnv_007cb510
 
 #include "../../../../include/SettingT.h"
+#include "../../../../include/BSFadeMultipliers.h"
 // fallout/interface/menus/startmenu.cpp: StartMenu, BGSSaveLoadUI_startmenu, StartMenu_Wrap, ListBox_Option and more (184 functions)
 
 #include "../../../../include/NiMemObject.h"
@@ -160,7 +161,6 @@ FNV_STATIC_ASSERT(offsetof(BGSSaveLoadFileEntry, spScreenshot) == 0x40);
 // ---- identities used by this packet (mapped in manifest.json) ----
 extern bool DAT_011a0294;                 // ?DAT_011a0294@@3_NA
 extern GlobalObject_004de370 g_011c71ac;  // ?g_011c71ac@@3VGlobalObject_004de370@@A
-extern float DAT_011ad7b8[];              // ?DAT_011ad7b8@@3PAMA
 extern GlobalObject_00709f00 g_011d8c4c;  // ?g_011d8c4c@@3VGlobalObject_00709f00@@A
 
 // @fnv 0x004a4080
@@ -952,7 +952,6 @@ struct A7d
 {
     float GetTotalFloat();
 };
-double __cdecl InterfaceManager_GetScreenSafeX();
 // StartMenu.h lacks the list-placement operations at 0x007d48a0/0x007d49a0.
 struct OptionPlacement : StartMenu
 {
@@ -970,7 +969,7 @@ void OptionPlacement::StartMenu_PopulateConfirmationListBox(void* aiModes, unsig
     int x;
     int z;
     z = ((aucFlags & 1) ? 0x58 : 0) + 0x50;
-    x = (int)((double)(unsigned int)((int)reinterpret_cast<A7d*>(m_pTiles[0])->GetTotalFloat() - z) - InterfaceManager_GetScreenSafeX());
+    x = (int)((double)(unsigned int)((int)reinterpret_cast<A7d*>(m_pTiles[0])->GetTotalFloat() - z) - InterfaceManager::GetScreenSafeX());
     y = (int)reinterpret_cast<B7d&>(m_kFirstOptionListBox).v1()->GetAccumulatedFloat() - 0x3c;
     StartMenu_PopulateConfirmationListBox(aiModes, x, y, z, (aucFlags & 2) != 0);
 }
@@ -1838,14 +1837,10 @@ void StartMenu_ChooseAudio()
 
 namespace fnv_007d1bb0 {
 
-struct GlobalObject_0045d060;
-extern GlobalObject_0045d060 g_011c3ec0;
 extern FloatOptionAccess g_011daaf4;
 extern FloatOptionAccess g_011dab1c;
 extern FloatOptionAccess g_011dac38;
 extern StartMenu* DAT_011daac0;
-void __cdecl SetFloatAt(int, float);
-float __cdecl BSFadeNode_GetFadeOutMultiplier(int);
 
 // @fnv 0x007d1bb0
 void SyncOptionWithSettings(StartMenu::UserOption* apOption)
@@ -1860,12 +1855,12 @@ void SyncOptionWithSettings(StartMenu::UserOption* apOption)
         float fNormalizedPosition =
             (float)*(int*)((char*)apOption + 0x14) / (*(unsigned int*)((char*)apOption + 0x20) - 1);
         fValue = (fHigh - fLow) * fNormalizedPosition + fLow;
-        SetFloatAt(3, fValue);
-        ((FloatOptionAccess*)&g_011c3ec0)->ProcessAndReturnValue_004ed780(fValue);
+        SetFloatAt(_LODMultType::ACTORS, fValue);
+        *g_011c3ec0.Float() = fValue;
     }
     else
     {
-        float fRatio = (BSFadeNode_GetFadeOutMultiplier(3) - fLow) / (fHigh - fLow);
+        float fRatio = (BSFadeNode_GetFadeOutMultiplier(_LODMultType::ACTORS) - fLow) / (fHigh - fLow);
         *(int*)((char*)apOption + 0x14) =
             (int)InventoryStackRecord::RoundToNearestStep((*(unsigned int*)((char*)apOption + 0x20) - 1) * fRatio, 1.0f);
         fRatio = (*((Setting*)&g_011dac38)->Float() - fLow) / (fHigh - fLow);
@@ -1877,14 +1872,10 @@ void SyncOptionWithSettings(StartMenu::UserOption* apOption)
 
 namespace fnv_007d1d10 {
 
-struct GlobalObject_0045d060;
-extern GlobalObject_0045d060 g_011c3d0c;
 extern FloatOptionAccess g_011dac24;
 extern FloatOptionAccess g_011dabf0;
 extern FloatOptionAccess g_011dabc0;
 extern StartMenu* DAT_011daac0;
-void __cdecl SetFloatAt(int, float);
-float __cdecl BSFadeNode_GetFadeOutMultiplier(int);
 
 // @fnv 0x007d1d10
 // src: COMMUNITY 0x007d1d10
@@ -1900,12 +1891,12 @@ void SettingsMenu_ItemFade(StartMenu::UserOption* apOption)
         float fNormalizedPosition =
             (float)*(int*)((char*)apOption + 0x14) / (*(unsigned int*)((char*)apOption + 0x20) - 1);
         fValue = (fHigh - fLow) * fNormalizedPosition + fLow;
-        SetFloatAt(2, fValue);
-        ((FloatOptionAccess*)&g_011c3d0c)->ProcessAndReturnValue_004ed780(fValue);
+        SetFloatAt(_LODMultType::ITEMS, fValue);
+        *g_011c3d0c.Float() = fValue;
     }
     else
     {
-        float fRatio = (BSFadeNode_GetFadeOutMultiplier(2) - fLow) / (fHigh - fLow);
+        float fRatio = (BSFadeNode_GetFadeOutMultiplier(_LODMultType::ITEMS) - fLow) / (fHigh - fLow);
         *(int*)((char*)apOption + 0x14) =
             (int)InventoryStackRecord::RoundToNearestStep((*(unsigned int*)((char*)apOption + 0x20) - 1) * fRatio, 1.0f);
         fRatio = (*((Setting*)&g_011dabc0)->Float() - fLow) / (fHigh - fLow);
@@ -1917,14 +1908,10 @@ void SettingsMenu_ItemFade(StartMenu::UserOption* apOption)
 
 namespace fnv_007d1e60 {
 
-struct GlobalObject_0045d060;
-extern GlobalObject_0045d060 g_011c3d78;
 extern FloatOptionAccess g_011dab78;
 extern FloatOptionAccess g_011dab30;
 extern FloatOptionAccess g_011dab6c;
 extern StartMenu* DAT_011daac0;
-void __cdecl SetFloatAt(int, float);
-float __cdecl BSFadeNode_GetFadeOutMultiplier(int);
 
 // @fnv 0x007d1e60
 void SyncUserOptionSetting(StartMenu::UserOption* apOption)
@@ -1939,12 +1926,12 @@ void SyncUserOptionSetting(StartMenu::UserOption* apOption)
         float fNormalizedPosition =
             (float)*(int*)((char*)apOption + 0x14) / (*(unsigned int*)((char*)apOption + 0x20) - 1);
         fValue = (fHigh - fLow) * fNormalizedPosition + fLow;
-        SetFloatAt(1, fValue);
-        ((FloatOptionAccess*)&g_011c3d78)->ProcessAndReturnValue_004ed780(fValue);
+        SetFloatAt(_LODMultType::OBJECTS, fValue);
+        *g_011c3d78.Float() = fValue;
     }
     else
     {
-        float fRatio = (BSFadeNode_GetFadeOutMultiplier(1) - fLow) / (fHigh - fLow);
+        float fRatio = (BSFadeNode_GetFadeOutMultiplier(_LODMultType::OBJECTS) - fLow) / (fHigh - fLow);
         *(int*)((char*)apOption + 0x14) =
             (int)InventoryStackRecord::RoundToNearestStep((*(unsigned int*)((char*)apOption + 0x20) - 1) * fRatio, 1.0f);
         fRatio = (*((Setting*)&g_011dab6c)->Float() - fLow) / (fHigh - fLow);
@@ -8050,7 +8037,6 @@ void PopulateFileList();
 int TutorialMenu_GetClassStatic();
 TileAccess* Tile_GetMenuByClass(int);
 int Tile_AddUserTrait(const char*, int);
-double InterfaceManager_GetRealScreenWidth();
 double FUN_00706e70();
 int StartMenu_GetClassStatic();
 bool ShouldHideMenuBehindPauseMenu(int);
@@ -8165,7 +8151,7 @@ void StartMenuInit::StartMenu__Create(bool abInGame, bool abForceReload)
     ((TileAccess*)m_pTiles[15])->Tile_Set_00a01350(0xfc4, g_011d2070.FUN_00403df0(), true);
     ((TileAccess*)m_pTiles[5])->Tile_Set_00a01350(0xfc4, g_011d1fec.FUN_00403df0(), true);
     ((TileAccess*)m_pTiles[21])->FUN_00700320(0xfa3, 0);
-    bool p = InterfaceManager_GetRealScreenWidth() <= 640.0 ? 1 : 0;
+    bool p = InterfaceManager::GetRealScreenWidth() <= 640.0 ? 1 : 0;
     if (p && m_pTiles[3])
         ((TileAccess*)m_pTiles[3])
             ->Tile_Set(0xfa2, (float)(((TileAccess*)m_pTiles[3])->FUN_00a011b0(0xfa2) + 25.0), true);

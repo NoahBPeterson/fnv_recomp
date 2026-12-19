@@ -92,7 +92,7 @@ void SceneB54::TESObjectCELL_AttachModels(bool abSetupMopp)
         if (pController2)
         {
             // Constructor 0x0043d410 and update 0x00a59c60 identify NiUpdateData, not NiPoint3.
-            NiUpdateData kPoint_(0.0f, 0, 0);
+            NiUpdateData kPoint_(0.0f, false, false);
             pController2->NiAVObject_Update(&kPoint_);
         }
         ProcessCellReferences();

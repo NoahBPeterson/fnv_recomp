@@ -1,3 +1,4 @@
+#include "../../include/RendererAspect.h"
 
 // src/staging/blk_00b60000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
@@ -16,6 +17,14 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile lo
 #include "../../include/NiTexturingProperty.h"
 
 #include "../../include/BSBatchRenderer.h"
+#include "../../include/BSBatchRendererIndex.h"
+#include "../bsshader/bsbatchrenderer_pass_state.h"
+#include "../bsshader/shadowlightshader_effect.h"
+#include "../../include/BSShader.h"
+#include "../../include/BSShaderPPLightingProperty.h"
+#include "fnv_dx9_render_state_bridge.h"
+#include "../../include/BSShaderStage.h"
+#include "../../include/BSProjectedShadows.h"
 #include "../../include/BSFogProperty.h"
 // BSRenderStateManager_blk_00b60000_o2: local type (was include/BSRenderStateManager.h, which had no evidence of one real class); its methods are 0x00b97fa0 BSRenderState::SetAlphaBlendEnable, 0x00b98380 BSRenderState::SetColorWriteEnable
 #include "../../include/BSRENDERSTATE_LOCK.h"
@@ -33,7 +42,10 @@ public:
 #include "../../include/ImageSpaceManager.h"
 #include "../../include/NiAccumulator.h"
 #include "../../include/NiD3DPixelShader.h"
+#include "../../include/NiD3DPass.h"
 #include "../../include/NiD3DShader.h"
+#include "../../include/NiD3DShaderConstantMap.h"
+#include "../../include/NiBound.h"
 #include "../../include/NiGPUProgram.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiNode.h"
@@ -396,12 +408,6 @@ float ShaderWeightedVector::ComputeWeightedSum()
     return y * DAT_010ae8c0 + x * DAT_010ae8b8 + z * DAT_010ae8b0;
 }
 
-struct StageReturn
-{
-    int m_iObjectReferenceCount;
-    void ReturnToPool();
-};
-
 struct FUN_00b71b70_class
 {
     StageReturn* m_stage;
@@ -413,45 +419,36 @@ void FUN_00b71b70_class::ReleaseStage()
 {
     StageReturn* stage = m_stage;
     if (stage)
-    {
-        if (--(*(int*)((char*)stage + 0x60)) == 0)
-            stage->ReturnToPool();
-    }
+        stage->DecRefCount();
 }
-
-extern int DAT_0126f74c;
-extern int DAT_011f95e4;
 
 // @fnv 0x00b7c150
 // pdb: ShadowLightShader::SetProjectedShadowMap | ShadowLightShader.obj | debug, object-file gap fill, medium
 // pdb params: auiStage
 // pdb locals: pstage
-void __stdcall SetEntryField(int aiIndex)
+void __stdcall ShadowLightShader_SetProjectedShadowMap(unsigned auiStage)
 {
-    int* base = (int*)DAT_0126f74c;
-    int* p = (int*)base[0x24 / 4];
-    *(int*)((char*)p[aiIndex] + 8) = DAT_011f95e4;
+    DAT_0126f74c->m_kStages.m_pBase[auiStage].m_pObject->m_pkTexture = BSShaderManager_GetProjectedShadowTexture();
 }
 
 void __cdecl UpdateFogShaderConstants();
 
-struct FUN_00b7deb0_class
+namespace BSBatchPass
 {
-    void UpdateSpawnedObjectFlags();
-    void ShadowLightShader_SetupPassOpt_AmbientLight();
-    void ShadowLightShader_SetupPassOpt_LightColor();
-    void ShadowLightShader_SetupPass_ADT4_Opt();
-};
+    void PreparePixelConstants(NiD3DShader& shader);
+    void SetupAmbientLight();
+    void SetupLightColor();
+}
 
 // @fnv 0x00b7deb0
 // src: COMMUNITY 0x00b7deb0
 // pdb: ShadowLightShader::SetupPass_ADT4_Opt | ShadowLightShader.obj | debug, upstream name already matches, high
-void __thiscall FUN_00b7deb0_class::ShadowLightShader_SetupPass_ADT4_Opt()
+void BSBatchPass::SetupADT4(NiD3DShader& shader)
 {
     UpdateFogShaderConstants();
-    UpdateSpawnedObjectFlags();
-    ShadowLightShader_SetupPassOpt_AmbientLight();
-    ShadowLightShader_SetupPassOpt_LightColor();
+    PreparePixelConstants(shader);
+    SetupAmbientLight();
+    SetupLightColor();
 }
 
 struct NiObjectNET_stub
@@ -476,14 +473,13 @@ void FUN_00b6f4f0_class::SetTextureByName(int a)
 
 extern unsigned char DAT_011f9427;
 extern unsigned char DAT_011f91d8;
-extern int DAT_011f95e4;
 extern int _fnv_particle_shader_renderer_level;
 
-// Returns 1 when DAT_011f9427 is 0, DAT_011f95e4 is nonzero, DAT_011f91d8 has bit 0x20 set, and _fnv_particle_shader_renderer_level is at least 2; otherwise 0.
+// Returns 1 when DAT_011f9427 is 0, the projected shadow exists, DAT_011f91d8 has bit 0x20 set, and _fnv_particle_shader_renderer_level is at least 2; otherwise 0.
 // @fnv 0x00b60330
 int __cdecl IsParticleShaderRendererEnabled()
 {
-    if (DAT_011f9427 == 0 && DAT_011f95e4 != 0 && (DAT_011f91d8 & 0x20) && _fnv_particle_shader_renderer_level >= 2)
+    if (DAT_011f9427 == 0 && BSShaderManager_GetProjectedShadowTexture() && (DAT_011f91d8 & 0x20) && _fnv_particle_shader_renderer_level >= 2)
         return 1;
     return 0;
 }
@@ -984,14 +980,6 @@ void FUN_00b6f520_class::BSShaderNoLightingProperty_PrecacheTextures()
     }
 }
 
-extern void* BSShaderNoLightingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fa05c (old: g_011fa05c/g_kFalloffRTTI)
-// @fnv 0x00b6fd00
-// src: XBOX_PDB 0x00b6fd00
-void* __cdecl BSShaderNoLightingProperty_GetRTTI()
-{
-    return &BSShaderNoLightingProperty_ms_RTTI;
-}
-
 // Slot 56 is consumed as a full-width render state in these call sites.
 // The shared IsShaderValid declaration returns bool, so preserve the ABI here.
 static __forceinline unsigned int GetShaderStageState(NiD3DShader* shader)
@@ -999,12 +987,6 @@ static __forceinline unsigned int GetShaderStageState(NiD3DShader* shader)
     typedef unsigned int (__thiscall* Getter)(NiD3DShader*);
     return ((Getter*)*(void**)shader)[56](shader);
 }
-
-struct BeamStage
-{
-    void ApplyPairToState(unsigned int);
-};
-
 
 // If both textureStage and shader are non-null, passes the shader's V56() result to textureStage->ApplyPairToState.
 // @fnv 0x00b71b10
@@ -3638,220 +3620,79 @@ void FUN_00b71b90_class::ShadowLightShader_RecreateRendererData()
     this->FUN_00e814b0();
 }
 
-struct S_00b7ac20_Node
+// The two 22-entry tables are owned by ShadowLightShader. Bit 0 is
+// reserved: the first entry corresponds to bit 1 on both PC paths.
+#if defined(_M_IX86)
+constexpr unsigned int pixelMapOffset = offsetof(NiD3DShader, m_spPixelConstantMap);
+constexpr unsigned int vertexMapOffset = offsetof(NiD3DShader, m_spVertexConstantMap);
+constexpr unsigned int constantFlagOffset = offsetof(NiShaderConstantMapEntry, m_bEnabled);
+constexpr unsigned int constantCountOffset = offsetof(NiShaderConstantMapEntry, m_uiRegisterCount);
+static_assert(pixelMapOffset == 0x30 && vertexMapOffset == 0x34, "PC shader constants");
+static_assert(constantFlagOffset == 8 && constantCountOffset == 0x20, "PC shader entry");
+#endif
+
+// The PC only reads and writes one byte at +8. The shared declaration
+// groups it with its padding, so preserve the upper bytes.
+static void SetConstantEnabled(NiShaderConstantMapEntry& entry, bool enabled)
 {
-    int unk00;
-    int unk04;
-    unsigned char unk08;
-};
+    entry.m_bEnabled = (entry.m_bEnabled & ~0xffu) | static_cast<unsigned int>(enabled);
+}
 
-extern S_00b7ac20_Node* DAT_011febdc[];
-extern S_00b7ac20_Node* DAT_011fec34[];
-extern S_00b7ac20_Node* DAT_011fec8c[];
-
-extern int DAT_011fb4c0[];
-extern int DAT_011fa8e0[];
-
-struct S_00b7ac20_Callable
+static void DisableMaskedEntries(const NiPointer<NiShaderConstantMapEntry> (&entries)[22],
+                                 unsigned int mask, NiD3DShaderConstantMap* constants)
 {
-    // Empty virtual no-op body; does nothing.
+    if (!mask)
+        return;
+    unsigned int bit = 2;
+    for (const auto& slot : entries)
+    {
+        auto* entry = slot.m_pObject;
+        if (entry && (entry->m_bEnabled & 0xffu))
+            SetConstantEnabled(*entry, (mask & bit) == 0);
+        bit <<= 1;
+    }
+    constants->vf09();
+}
+
 // @fnv 0x00b7ac20
-// pdb: ShadowLightShader::DisableNonVolatileConstantsForPass | ShadowLightShader.obj | retail, upstream name already matches, high
-// pdb params: auiPassEnum
-// pdb locals: i
-    virtual void FUN_00b7ac20_v00()
-    {}
-    virtual void FUN_00b7ac20_v04()
-    {}
-    virtual void FUN_00b7ac20_v08()
-    {}
-    virtual void FUN_00b7ac20_v0c()
-    {}
-    virtual void FUN_00b7ac20_v10()
-    {}
-    virtual void FUN_00b7ac20_v14()
-    {}
-    virtual void FUN_00b7ac20_v18()
-    {}
-    virtual void FUN_00b7ac20_v1c()
-    {}
-    virtual void FUN_00b7ac20_v20()
-    {}
-    virtual void FUN_00b7ac20_v24()
-    {}
-};
-
-struct S_00b7ac20_Class
+// pdb: ShadowLightShader::DisableNonVolatileConstantsForPass
+void BSBatchPass::DisableNonVolatileConstants(NiD3DShader& shader, int pass)
 {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    S_00b7ac20_Callable* unk30;
-    S_00b7ac20_Callable* unk34;
-
-    void __thiscall ShadowLightShader_DisableNonVolatileConstantsForPass(int auiPassEnum);
-};
-
-// src: COMMUNITY 0x00b7ac20
-void __thiscall S_00b7ac20_Class::ShadowLightShader_DisableNonVolatileConstantsForPass(int auiPassEnum)
-{
-    if (DAT_011fb4c0[auiPassEnum] != 0)
-    {
-        unsigned int eax = 1;
-        S_00b7ac20_Node** esi = DAT_011febdc;
-
-        do
-        {
-            S_00b7ac20_Node* node = esi[-1];
-            if (node != 0)
-            {
-                if (node->unk08 != 0)
-                {
-                    unsigned int mask = (eax << 1) | (eax >> 31);
-                    node->unk08 = (DAT_011fb4c0[auiPassEnum] & mask) == 0;
-                }
-            }
-
-            eax = (eax << 1) | (eax >> 31);
-
-            node = esi[0];
-            if (node != 0)
-            {
-                if (node->unk08 != 0)
-                {
-                    unsigned int mask = (eax << 1) | (eax >> 31);
-                    node->unk08 = (DAT_011fb4c0[auiPassEnum] & mask) == 0;
-                }
-            }
-
-            esi += 2;
-            eax = (eax << 1) | (eax >> 31);
-        } while ((int)esi < (int)DAT_011fec34);
-
-        unk34->FUN_00b7ac20_v24();
-    }
-
-    if (DAT_011fa8e0[auiPassEnum] != 0)
-    {
-        int* selected = &DAT_011fa8e0[auiPassEnum];
-        unsigned int eax = 1;
-        S_00b7ac20_Node** esi = DAT_011fec34;
-
-        do
-        {
-            S_00b7ac20_Node* node = esi[-1];
-            if (node != 0)
-            {
-                if (node->unk08 != 0)
-                {
-                    unsigned int mask = (eax << 1) | (eax >> 31);
-                    node->unk08 = (*selected & mask) == 0;
-                }
-            }
-
-            eax = (eax << 1) | (eax >> 31);
-
-            node = esi[0];
-            if (node != 0)
-            {
-                if (node->unk08 != 0)
-                {
-                    unsigned int mask = (eax << 1) | (eax >> 31);
-                    node->unk08 = (*selected & mask) == 0;
-                }
-            }
-
-            esi += 2;
-            eax = (eax << 1) | (eax >> 31);
-        } while ((int)esi < (int)DAT_011fec8c);
-
-        unk30->FUN_00b7ac20_v24();
-    }
+    DisableMaskedEntries(vertexConstants, vertexDisable[pass],
+                         shader.m_spVertexConstantMap.m_pObject);
+    DisableMaskedEntries(pixelConstants, pixelDisable[pass],
+                         shader.m_spPixelConstantMap.m_pObject);
 }
 
 struct V3
 {
     float x, y, z;
 };
-// Preserve the four-byte packing of the game light payload.
-#pragma pack(push, 4)
-struct LightData
+// The PC effect payload has two texture handles. This pass reads the first
+// one (+8); the Z-only pass reads the separate spTexture at +0x6c.
+using ShadowEffectData = BSShaderPPLightingProperty::TextureEffectData;
+template <class T, unsigned Offset>
+static T TextureEffectField(const ShadowEffectData& effect)
 {
-    int unk00, unk04, unk08;
-    unsigned char first[sizeof(V4)], second[sizeof(V4)];
-    int unk2c, unk30, unk34, unk38, unk3c, unk40, unk44, unk48;
-    float x, y, z;
-};
-
-#pragma pack(pop)
-struct Context
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    LightData* light;
-};
+    constexpr bool fits = Offset + sizeof(T) <= sizeof(effect.data);
+    static_assert(fits, "Texture-effect field");
+    T value;
+    memcpy(&value, effect.data + Offset, sizeof(value));
+    return value;
+}
+constexpr unsigned int effectVectorSize = sizeof(V4);
+static_assert(effectVectorSize == 16, "Shader vector");
+#if defined(_M_IX86)
+constexpr unsigned int propertyFlagsOffset = offsetof(BSShaderPPLightingProperty, ulFlags);
+constexpr unsigned int normalMapOffset = offsetof(BSShaderPPLightingProperty, spTextures)
+                                      + BSShaderProperty::TEXTYPE_NORMAL * sizeof(NiPointer<NiTexture>*);
+constexpr unsigned int effectDataOffset = offsetof(BSShaderPPLightingProperty, spTexEffectData);
+constexpr unsigned int zOnlyTextureOffset = offsetof(ShadowEffectData, spTexture);
+constexpr unsigned int passKeyOffset = offsetof(BSShaderProperty::ShaderPassEntry, m_usShaderPassType);
+static_assert(propertyFlagsOffset == 0x20 && normalMapOffset == 0xb0, "Normal-map lookup");
+static_assert(effectDataOffset == 0xdc && zOnlyTextureOffset == 0x6c, "Texture-effect layout");
+static_assert(passKeyOffset == 4, "Pass type");
+#endif
 extern unsigned char DAT_011f91c4;
 BSFogProperty* BSShaderManager_GetFogProperty(int);
 extern V4 DAT_011fd8f4;
@@ -3867,23 +3708,22 @@ extern V4 DAT_011fd934;
 // pdb: ShadowLightShader::UpdateTexEffectConstants | ShadowLightShader.obj | retail, object-file run extension, low
 // pdb params: apGeometry, apProp
 // pdb locals: pdata, pbsfog, pprop, knear, fpower, kfar, kfogcolor
-void __stdcall UpdateLightAndFogGlobals(int enabled, Context* context)
+void __stdcall UpdateLightAndFogGlobals(NiGeometry* geometry, BSShaderPPLightingProperty* property)
 {
-    if (context)
+    if (property)
     {
-        LightData* data = context->light;
-        if (data)
+        if (auto* effect = property->spTexEffectData.m_pObject)
         {
-            DAT_011fd8f4 = *(const V4*)data->first;
-            DAT_011fd904 = *(const V4*)data->second;
-            DAT_011fd85c = data->x;
-            DAT_011fd860 = data->y;
-            DAT_011fd914 = data->z;
+            memcpy(&DAT_011fd8f4, effect->data + 0x0c, sizeof(V4));
+            memcpy(&DAT_011fd904, effect->data + 0x1c, sizeof(V4));
+            DAT_011fd85c = TextureEffectField<float, 0x4c>(*effect);
+            DAT_011fd860 = TextureEffectField<float, 0x50>(*effect);
+            DAT_011fd914 = TextureEffectField<float, 0x54>(*effect);
             DAT_011fd918 = 1.0f;
         }
         SetShaderVector(DAT_011fd924, 0, 0, 0, 0);
         SetShaderVector(DAT_011fd934, 0, 0, 0, 0);
-        if (enabled)
+        if (geometry)
         {
             BSFogProperty* fog = BSShaderManager_GetFogProperty(DAT_011f91c4);
             if (fog)
@@ -4117,39 +3957,14 @@ void __stdcall ShadowLightShader_SetShadowMap(int auiStage)
     target->unk08 = callback->BSRenderedTexture_GetTexture(0);
 }
 
-struct FUN_00b7c170_Entry
-{
-    int unk00;
-    int unk04;
-    int unk08;
-};
-
-struct FUN_00b7c170_Container
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    FUN_00b7c170_Entry** unk24;
-};
-
-extern int DAT_0126f74c;
-extern int DAT_011f95e8;
-
 // @fnv 0x00b7c170
 // src: COMMUNITY 0x00b7c170
 // pdb: ShadowLightShader::SetProjectedShadowMaskMap | ShadowLightShader.obj | debug, upstream name already matches, high
 // pdb params: auiStage
 // pdb locals: pstage
-void __stdcall ShadowLightShader_SetProjectedShadowMaskMap(int auiStage)
+void __stdcall ShadowLightShader_SetProjectedShadowMaskMap(unsigned auiStage)
 {
-    FUN_00b7c170_Container* container = reinterpret_cast<FUN_00b7c170_Container*>(DAT_0126f74c);
-    container->unk24[auiStage]->unk08 = DAT_011f95e8;
+    DAT_0126f74c->m_kStages.m_pBase[auiStage].m_pObject->m_pkTexture = BSShaderManager_GetProjectedShadowMaskTexture();
 }
 
 
@@ -4243,7 +4058,6 @@ void __stdcall ShadowLightShader_SetGlowMap(B7C1F0Property* pprop, unsigned int 
         pkStage->m_pkTexture = abUseDefaultOnNULL ? g_pkB7C1F0DefaultTexture : 0;
 }
 
-extern int DAT_0126f74c;
 extern int DAT_011f951c;
 
 typedef int(__thiscall* FUN_00b7c230_VFn)(void* self, int a, int b);
@@ -4350,7 +4164,6 @@ struct SlotGlobal
     int unk20;
     SlotElem** m_24;
 };
-extern int DAT_0126f74c;
 extern int DAT_011f9514;
 
 // Looks up the slot element at index and stores obj->GetValue(5, arg) into its m_08, or DAT_011f9514 when that returns 0.
@@ -4433,468 +4246,88 @@ void __stdcall ApplyRenderModeState(RenderArguments* args)
     }
 }
 
-namespace fnv_00b7c510 {
-struct SpawnedObject
-{
-    int m_00;
-    int m_04;
-    unsigned char m_flag;
-};
-
-extern int DAT_011f91e4;
-extern unsigned int DAT_011fc0a0[];
-extern SpawnedObject* DAT_011fec30[];
-
-struct FlagTarget
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-};
-
-static unsigned int RotL1(unsigned int x)
-{
-    return (x << 1) | (x >> 31);
-}
-
-struct FUN_00b7c510_cls
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0c;
-    int m_10;
-    int m_14;
-    int m_18;
-    int m_1c;
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2c;
-    FlagTarget* m_30;
-    void UpdateSpawnedObjectFlags();
-};
-
 // @fnv 0x00b7c510
-// pdb: ShadowLightShader::SetupPassOpt_PreparePixelShaderConstants | ShadowLightShader.obj | debug, call graph, medium
-// pdb locals: i
-void FUN_00b7c510_cls::UpdateSpawnedObjectFlags()
+// pdb: ShadowLightShader::SetupPassOpt_PreparePixelShaderConstants
+void BSBatchPass::PreparePixelConstants(NiD3DShader& shader)
 {
-    unsigned int rot = 1;
-    SpawnedObject** p = &DAT_011fec30[1];
-    do
+    unsigned int bit = 2;
+    for (const auto& slot : pixelConstants)
     {
-        SpawnedObject* a = p[-1];
-        if (a != 0)
-        {
-            a->m_flag = (DAT_011fc0a0[DAT_011f91e4] & RotL1(rot)) != 0;
-        }
-        rot = RotL1(rot);
-        SpawnedObject* b = *p;
-        if (b != 0)
-        {
-            b->m_flag = (DAT_011fc0a0[DAT_011f91e4] & RotL1(rot)) != 0;
-        }
-        rot = RotL1(rot);
-        p += 2;
-    } while ((int)p < (int)&DAT_011fec30[23]);
-    m_30->v09();
+        if (auto* entry = slot.m_pObject)
+            SetConstantEnabled(*entry, (pixelEnable[DAT_011f91e4] & bit) != 0);
+        bit <<= 1;
+    }
+    shader.m_spPixelConstantMap.m_pObject->vf09();
 }
-}  // namespace fnv_00b7c510
 
-namespace fnv_00b7ce90 {
-struct RenderState;
+// Owned by the shader manager (0x00b55bb0). Stages only borrow the textures.
+extern NiPointer<NiTexture> DAT_011f9510, DAT_011f9518, DAT_011f952c;
+extern "C" FnvStartup::DX9RenderState* DAT_0126f714;
 
-struct TexStage
-{
-    int unk00;
-    int unk04;
-    NiTexture* m_texture;
-    void SetUV(unsigned int);
-};
-
-struct StageList
-{
-    TexStage* m_pHeadNode;
-    TexStage* m_iSecondInteger;
-};
-
-struct ShaderPass
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    StageList* m_kTextureStages;
-    RenderState* GetRenderState();
-};
-
-struct RenderState
-{
-    virtual void r00();
-    virtual void r01();
-    virtual void r02();
-    virtual void r03();
-    virtual void r04();
-    virtual void r05();
-    virtual void r06();
-    virtual void r07();
-    virtual void r08();
-    virtual void r09();
-    virtual void r0a();
-    virtual void r0b();
-    virtual void r0c();
-    virtual void r0d();
-    virtual void r0e();
-    virtual void r0f();
-    virtual void r10();
-    virtual void r11();
-    virtual void r12();
-    virtual void r13();
-    virtual void r14();
-    virtual void r15();
-    virtual void r16();
-    virtual void SetBlend(int, int, int, int);
-    virtual void q18();
-    virtual void q19();
-    virtual void SetRS(int, int, int, int);
-};
-
-struct PassKey
-{
-    int unk00;
-    unsigned short m_type;
-};
-
-struct ShaderProps
-{
-    int unk00;
-    int unk04;
-    NiTexture* m_texture;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int m_srcBlend;
-    int m_dstBlend;
-    int m_alphaTestRef;
-    int m_zFunc;
-};
-
-struct Geometry
-{
-    virtual void g00();
-    virtual void g01();
-    virtual void g02();
-    virtual void g03();
-    virtual void g04();
-    virtual void g05();
-    virtual void g06();
-    virtual void g07();
-    virtual void g08();
-    virtual void g09();
-    virtual void g0a();
-    virtual void g0b();
-    virtual void g0c();
-    virtual void g0d();
-    virtual void g0e();
-    virtual void g0f();
-    virtual void g10();
-    virtual void g11();
-    virtual void g12();
-    virtual void g13();
-    virtual void g14();
-    virtual void g15();
-    virtual void g16();
-    virtual void g17();
-    virtual void g18();
-    virtual void g19();
-    virtual void g1a();
-    virtual void g1b();
-    virtual void g1c();
-    virtual void g1d();
-    virtual void g1e();
-    virtual void g1f();
-    virtual void g20();
-    virtual void g21();
-    virtual void g22();
-    virtual void g23();
-    virtual void g24();
-    virtual void g25();
-    virtual void g26();
-    virtual void g27();
-    virtual void g28();
-    virtual void g29();
-    virtual void g2a();
-    virtual void g2b();
-    virtual void g2c();
-    virtual void g2d();
-    virtual void g2e();
-    virtual void g2f();
-    virtual void g30();
-    virtual void g31();
-    virtual void g32();
-    virtual void g33();
-    virtual void g34();
-    virtual void g35();
-    virtual void g36();
-    virtual void g37();
-    virtual unsigned int GetUVSet();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    ShaderProps* m_props;
-};
-
-extern ShaderPass* g_passTable[];
-extern ShaderPass* g_currentPass;
-extern NiTexture* g_defaultTexture;
-
-struct FUN_00b7ce90_class
-{
-    virtual void s00();
-    virtual void s01();
-    virtual void s02();
-    virtual void s03();
-    virtual void s04();
-    virtual void s05();
-    virtual void s06();
-    virtual void s07();
-    virtual void s08();
-    virtual void s09();
-    virtual void s0a();
-    virtual void s0b();
-    virtual void s0c();
-    virtual void s0d();
-    virtual void s0e();
-    virtual void s0f();
-    virtual void s10();
-    virtual void s11();
-    virtual void s12();
-    virtual void s13();
-    virtual void s14();
-    virtual void s15();
-    virtual void s16();
-    virtual void s17();
-    virtual void s18();
-    virtual void s19();
-    virtual void s1a();
-    virtual void s1b();
-    virtual void s1c();
-    virtual void s1d();
-    virtual void s1e();
-    virtual void s1f();
-    virtual void s20();
-    virtual void s21();
-    virtual void s22();
-    virtual void s23();
-    virtual void s24();
-    virtual void s25();
-    virtual void s26();
-    virtual void s27();
-    virtual void s28();
-    virtual void s29();
-    virtual void s2a();
-    virtual void s2b();
-    virtual void s2c();
-    virtual void s2d();
-    virtual void s2e();
-    virtual void s2f();
-    virtual void s30();
-    virtual void s31();
-    virtual void s32();
-    virtual void s33();
-    virtual void s34();
-    virtual void s35();
-    virtual void s36();
-    virtual void s37();
-    virtual void s38();
-    virtual void s39();
-    virtual void s3a();
-    virtual void s3b();
-    virtual void s3c();
-    virtual void s3d();
-    virtual void s3e();
-    virtual void s3f();
-    virtual void s40();
-    virtual void s41();
-    virtual void Finish();
-    NiTexture* GetTexture(Geometry* geom, int a);
-    void SetupGeometry(void* a, Geometry* geom);
-    void SetupPass(void* a, Geometry* geom, PassKey* key);
-};
-
-// Selects the shader pass for the key's type, assigns textures and UV sets to its stages, sets blend and render states, then makes it the current pass.
+// 0x00b7ce90, ShadowLightShader's texture-effect path (passes 0x250 and 0x251).
 // @fnv 0x00b7ce90
-void FUN_00b7ce90_class::SetupPass(void* a, Geometry* geom, PassKey* key)
+void BSBatchPass::SetupTextureEffect(BSShader& shader, NiGeometry* geometry, BSShaderPPLightingProperty* property,
+                                     BSShaderProperty::ShaderPassEntry* key)
 {
     if (!key)
         return;
-    ShaderPass* pass = g_passTable[key->m_type];
-    ShaderProps* props = geom->m_props;
-    if (!props)
+    auto* pass = shadowPasses[key->m_usShaderPassType].m_pObject;
+    auto* effect = property->spTexEffectData.m_pObject;
+    if (!effect)
         return;
-    TexStage* stage = pass->m_kTextureStages->m_pHeadNode;
-    stage->m_texture = GetTexture(geom, 0);
-    stage->SetUV(geom->GetUVSet());
-    stage = pass->m_kTextureStages->m_iSecondInteger;
-    if (props->m_texture)
-        stage->m_texture = props->m_texture;
-    else
-        stage->m_texture = g_defaultTexture;
-    stage->SetUV(geom->GetUVSet());
-    g_currentPass->GetRenderState()->SetBlend(props->m_srcBlend, props->m_dstBlend, 0, 0);
-    g_currentPass->GetRenderState()->SetRS(0xab, props->m_alphaTestRef, 0, 0);
-    g_currentPass->GetRenderState()->SetRS(0x17, props->m_zFunc, 0, 0);
-    SetupGeometry(a, geom);
-    Finish();
-    g_currentPass = pass;
-}
-}  // namespace fnv_00b7ce90
 
-struct RenderContext
-{
-    void FUN_00e7eb00(int mode);
-};
-struct RenderNode
-{
-    int unk00, unk04, unk08, unk0c, unk10;
-    RenderContext* unk14;
-};
-struct RenderGlobals
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20;
-    RenderNode* unk24;
-    int unk28, unk2c, unk30, unk34, unk38, unk3c, unk40;
-    void* unk44;
-};
-extern int DAT_0126f74c;
-struct FeatureFlags
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
-    int active20;
-};
-extern FeatureFlags* DAT_011febf0;
-extern FeatureFlags* DAT_011fec38;
-struct RenderOutput
-{
-    NiQuaternion orientation;
-    NiTransform transform;
-};
-struct Callback;
-typedef void(__thiscall* RenderCallback)(Callback*, void*, int, int, int, int, int, int, NiTransform*, NiQuaternion*,
-                                         int, int);
-struct Callback
-{
-    RenderCallback* vtable;
-};
-// pdb: class Renderer, size 0x1 (here 0x34), 0 members
-struct Renderer
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c;
-    Callback* target30;
-    void UpdateFogShaderConstants();
-    void UpdateSpawnedObjectFlags();
-    void ShadowLightShader_SetupPassOpt_AmbientLight();
-    void ShadowLightShader_SetupPassOpt_LightColor();
-    void ShadowLightShader_SetupPass_ADT_Opt();
-};
+    // 0x00c03230, index zero: the diffuse array is at +0xac, normal at +0xb0.
+    auto* stage = pass->m_kStages.m_pBase[0].m_pObject;
+    auto* normal = property->spTextures[BSShaderProperty::TEXTYPE_NORMAL][0].m_pObject;
+    if (!normal)
+        normal = (property->ulFlags[0] & 0x80) ? DAT_011f9518.m_pObject : DAT_011f9510.m_pObject;
+    stage->m_pkTexture = normal;
+    stage->ApplyPairToState(property->GetClampNI());
+
+    stage = pass->m_kStages.m_pBase[1].m_pObject;
+    auto* texture = TextureEffectField<NiTexture*, 0x08>(*effect);
+    stage->m_pkTexture = texture ? texture : DAT_011f952c.m_pObject;
+    stage->ApplyPairToState(property->GetClampNI());
+
+    // NiD3DPass::GetD3DRenderState returns the renderer's shared cache, not
+    // state owned by the previous pass. Blend uses its own lock policy.
+    FnvStartup::SetBlend(DAT_0126f714, TextureEffectField<unsigned, 0x5c>(*effect),
+                         TextureEffectField<unsigned, 0x60>(*effect));
+    FnvStartup::SetRenderState(DAT_0126f714, 171, TextureEffectField<unsigned, 0x64>(*effect)); // D3DRS_BLENDOP
+    FnvStartup::SetRenderState(DAT_0126f714, 23, TextureEffectField<unsigned, 0x68>(*effect));  // D3DRS_ZFUNC
+    UpdateLightAndFogGlobals(geometry, property);
+    shader.ConfigureTextureStages();
+    DAT_0126f74c = pass;
+}
+
+#if defined(_M_IX86)
+constexpr unsigned int passStagesOffset = offsetof(NiD3DPass, m_kStages);
+constexpr unsigned int passPixelShaderOffset = offsetof(NiD3DPass, m_spPixelShader);
+static_assert(passStagesOffset == 0x20 && passPixelShaderOffset == 0x44, "PC D3D pass");
+#endif
+
 // @fnv 0x00b7dd50
-// src: COMMUNITY 0x00b7dd50
-// pdb: ShadowLightShader::SetupPass_ADT_Opt | ShadowLightShader.obj | debug, upstream name already matches, high
-void Renderer::ShadowLightShader_SetupPass_ADT_Opt()
+// pdb: ShadowLightShader::SetupPass_ADT_Opt
+void BSBatchPass::SetupADT(NiD3DShader& shader)
 {
-    RenderOutput renderOutput;
-    reinterpret_cast<RenderGlobals*>(DAT_0126f74c)->unk24->unk14->FUN_00e7eb00(0);
+    DAT_0126f74c->m_kStages.m_pBase[5].m_pObject->ApplyRenderStateChanges(false);
     UpdateFogShaderConstants();
-    DAT_011febf0->active20 = 1;
-    DAT_011fec38->active20 = 1;
-    UpdateSpawnedObjectFlags();
-    ShadowLightShader_SetupPassOpt_AmbientLight();
-    ShadowLightShader_SetupPassOpt_LightColor();
-    Callback* callback = target30;
-    if (callback && reinterpret_cast<RenderGlobals*>(DAT_0126f74c)->unk44)
-        callback->vtable[30](callback, reinterpret_cast<RenderGlobals*>(DAT_0126f74c)->unk44, 0, 0, 0, 0, 0, 0,
-                             &renderOutput.transform, &renderOutput.orientation, 0, 1);
+    vertexConstants[6].m_pObject->m_uiRegisterCount = 1;
+    pixelConstants[2].m_pObject->m_uiRegisterCount = 1;
+    PreparePixelConstants(shader);
+    SetupAmbientLight();
+    SetupLightColor();
+
+    auto* constants = shader.m_spPixelConstantMap.m_pObject;
+    if (constants && DAT_0126f74c->m_spPixelShader.m_pObject)
+    {
+        // This pass uploads per-shader constants without geometry inputs.
+        NiTransform world;
+        NiBound bound;
+        constants->ConfigureShaderConstantMap(DAT_0126f74c->m_spPixelShader.m_pObject,
+            nullptr, nullptr, static_cast<const NiSkinPartition::Partition*>(nullptr), nullptr,
+            nullptr, static_cast<const NiDynamicEffectState*>(nullptr), world, bound, 0, true);
+    }
 }
 
 namespace fnv_00b7e300 {
@@ -5149,8 +4582,6 @@ template <> NiTPointerMap<NiAVObject*, bool>::~NiTPointerMap()
 
 // Feed every entry of the owner's list for this key into the current thread's accumulator.
 
-extern __declspec(thread) unsigned int g_uiB644B0ThreadSlot;
-
 struct B644B0Entry
 {
     int unk00;
@@ -5334,7 +4765,7 @@ bool __cdecl AddEntriesToAccumulator(B644B0Shape* pkShape, void* pvKey, int iUnu
             for (unsigned int i = 0; i < pkList->m_uiCount; i++)
             {
                 B644B0Entry* pkEntry = pkList->m_ppkEntries[i];
-                BSBatchRenderer* renderer = pkShape->m_apkAccumulators[g_uiB644B0ThreadSlot];
+                BSBatchRenderer* renderer = pkShape->m_apkAccumulators[BSBatchRendererIndex];
                 typedef void (__thiscall* Submit)(BSBatchRenderer*, B644B0Entry*, unsigned int);
                 ((Submit*)*(void**)renderer)[0x23](renderer, pkEntry, pkEntry->m_usIndex);
             }
@@ -5571,8 +5002,6 @@ struct GroupReceiver
 };
 int __cdecl NiDX9Renderer_GetMultiSampleType(int);
 extern int DAT_011f9490;
-extern bool DAT_011f9426;
-extern int DAT_011f9430, DAT_011f9434;
 extern bool DAT_011f941e;
 extern unsigned int DAT_01200054;
 extern unsigned int DAT_011ad81c, DAT_011ad820;
@@ -6279,50 +5708,14 @@ struct MyContext
     NiPointer<NiRefObject> unk88;
 };
 
-struct StagePropSub
-{
-    void SetNodeValue(int prop, int val, int flag);
-};
-
-extern "C" StagePropSub* __cdecl FUN_00e7f5d0();
-
-struct StageMgr
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    unsigned int unk18;
-    int unk1c;
-    int unk20;
-    TexStageStub** m_pElems;
-    int unk28;
-    int unk2c;
-    StagePropSub* unk30;
-
-    void SetProperty(int prop, int val)
-    {
-        if (!unk30)
-        {
-            unk30 = FUN_00e7f5d0();
-        }
-        unk30->SetNodeValue(prop, val, 1);
-    }
-
-    void NiD3DPass_SetRenderState(int uiRenderState, int uiValue, int abSave);
-};
-
 MyContext* __cdecl BSShaderManager_GetShader(int aiShaderIndex);
 void __cdecl SetShaderConstantMapEntryFlags(int a1);
-void __cdecl UpdateFlagHolders(int a1);
+void __cdecl UpdateFlagHolders(unsigned int a1);
 
-extern StageMgr* DAT_011fdff8[];
 extern int DAT_011f91c0;
 extern unsigned short DAT_011f941c;
 extern unsigned int DAT_011f91b8;
-extern unsigned int DAT_011f9534;
+extern NiPointer<NiTexture> DAT_011f9534;
 extern V4 DAT_011fa2f0;
 extern V4 DAT_011ad850;
 
@@ -6397,59 +5790,62 @@ void __cdecl ShadowLightShader_EnableConstantsForPass(unsigned int uiStageId)
 
     if (uiStageId < 0x2f7)
     {
-        DAT_011fdff8[uiStageId]->SetProperty(0x1c, 0);
+        // PC 0x00b71a10 ignores its third argument and forwards save=true
+        // to the same state group as the inlined calls in this function.
+        const auto& pass = BSBatchPass::shadowPasses[uiStageId];
+        pass.m_pObject->SetRenderState(0x1c, 0, true);
 
         if ((DAT_011f941c & 1) > 0)
         {
-            DAT_011fdff8[uiStageId]->SetProperty(0xa8, 0);
+            pass.m_pObject->SetRenderState(0xa8, 0, true);
         }
         else
         {
             if ((uiStageId >= 0x1e2 && uiStageId <= 0x1e6) || (uiStageId - 0x1ec) <= 2)
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 15, 0);
+                pass.m_pObject->SetRenderState(0xa8, 15, true);
             }
             else if (uiStageId - 0x154 <= 0x23)
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 15, 0);
+                pass.m_pObject->SetRenderState(0xa8, 15, true);
             }
             else if (uiStageId == 0x2d6 || uiStageId == 0x2d7 || uiStageId == 0x14 || uiStageId == 0x15)
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 8, 0);
+                pass.m_pObject->SetRenderState(0xa8, 8, true);
             }
             else if (uiStageId - 1 <= 4)
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 0, 0);
+                pass.m_pObject->SetRenderState(0xa8, 0, true);
             }
             else if (uiStageId - 6 <= 2)
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 15, 0);
+                pass.m_pObject->SetRenderState(0xa8, 15, true);
             }
             else if (uiStageId == 9)
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 0, 0);
+                pass.m_pObject->SetRenderState(0xa8, 0, true);
             }
             else
             {
-                DAT_011fdff8[uiStageId]->NiD3DPass_SetRenderState(0xa8, 7, 0);
+                pass.m_pObject->SetRenderState(0xa8, 7, true);
             }
         }
 
         if (DAT_011f91b8 == 6)
         {
-            DAT_011fdff8[uiStageId]->SetProperty(0x34, 1);
-            DAT_011fdff8[uiStageId]->SetProperty(0x38, 8);
-            DAT_011fdff8[uiStageId]->SetProperty(0x37, 7);
-            DAT_011fdff8[uiStageId]->SetProperty(0x35, 1);
-            DAT_011fdff8[uiStageId]->SetProperty(0x36, 1);
+            pass.m_pObject->SetRenderState(0x34, 1, true);
+            pass.m_pObject->SetRenderState(0x38, 8, true);
+            pass.m_pObject->SetRenderState(0x37, 7, true);
+            pass.m_pObject->SetRenderState(0x35, 1, true);
+            pass.m_pObject->SetRenderState(0x36, 1, true);
         }
 
         if (uiStageId != 0x235)
         {
-            for (unsigned int i = 0; i < DAT_011fdff8[uiStageId]->unk18; ++i)
+            for (unsigned int i = 0; i < pass.m_pObject->m_uiStageCount; ++i)
             {
-                TexStageStub* stage = DAT_011fdff8[uiStageId]->m_pElems[i];
-                if (stage && stage->m_08 && stage->m_08 != DAT_011f9534 && i != 7)
+                auto* stage = pass.m_pObject->m_kStages.m_pBase[i].m_pObject;
+                if (stage && stage->m_pkTexture && stage->m_pkTexture != DAT_011f9534.m_pObject && i != 7)
                 {
                     stage->ApplyPairToState(3);
                 }
@@ -6464,7 +5860,6 @@ void __cdecl ShadowLightShader_EnableConstantsForPass(unsigned int uiStageId)
 }
 
 namespace fnv_00b7af80 {
-extern int DAT_011fdff8[];
 struct ShaderSelector
 {
     int unk00;
@@ -6511,7 +5906,7 @@ struct ShaderSelector
 // pdb params: auiCurrentPass
 void ShaderSelector::SelectShaderProgram(unsigned int mode)
 {
-    DAT_0126f74c = DAT_011fdff8[mode];
+    DAT_0126f74c = BSBatchPass::shadowPasses[mode].m_pObject;
     switch (mode)
     {
     case 97:
@@ -6724,21 +6119,16 @@ void ShaderSelector::SelectShaderProgram(unsigned int mode)
 }
 }  // namespace fnv_00b7af80
 
-// Member function: looks up the texture stage for index a2 on the global renderer, assigns it the
-// value computed by a sibling member called on this (keeps ecx live), then applies it.
-struct ShaderStageSetter
-{
-    unsigned int ShadowLightShader_GetCubeMap(int a, int b);
-    void ShadowLightShader_SetCubeMap(int a1, int a2, int a3);
-};
-// Looks up the texture stage at index a2, stores the result of FUN_00c02f30(a1, a3) in its m_08 field, then calls ApplyPairToState(0) on it.
+NiTexture* __stdcall ShadowLightShader_GetCubeMap(BSShaderPPLightingProperty* property, unsigned index);
+
+// The original leaves the shader in ECX, but neither helper reads it.
 // @fnv 0x00b7c290
 // src: COMMUNITY 0x00b7c290
-void ShaderStageSetter::ShadowLightShader_SetCubeMap(int a1, int aiStageIndex, int a3)
+void __stdcall ShadowLightShader_SetCubeMap(BSShaderPPLightingProperty* property, unsigned stageIndex, unsigned index)
 {
-    TexStageStub* elem = (TexStageStub*)((SlotGlobal*)DAT_0126f74c)->m_24[aiStageIndex];
-    elem->m_08 = ShadowLightShader_GetCubeMap(a1, a3);
-    elem->ApplyPairToState(0);
+    BeamStage* stage = DAT_0126f74c->m_kStages.m_pBase[stageIndex].m_pObject;
+    stage->m_pkTexture = ShadowLightShader_GetCubeMap(property, index);
+    stage->ApplyPairToState(0);
 }
 
 template <> inline ShaderBufferMapBase::~NiTMapBase()
@@ -7839,15 +7229,6 @@ void __cdecl BSShaderUtil_RenderScenePreResolveDepth(NiCamera* camera, BSShaderA
 }
 
 
-class NiPassB7A
-{
-  public:
-    int unk00;
-    int unk04;
-    NiTexture* m_texture;
-    void ApplyPairToState(void* transform);
-};
-
 // Pass selector: 0x00b7ad00 reads a ushort at +0x04; NiProperty has its NiObjectNET base there.
 struct ShaderPassSelector
 {
@@ -7925,7 +7306,7 @@ class TextureEffectPropertyView
     virtual void vfD4();
     virtual void vfD8();
     virtual void vfDC();
-    virtual void* GetWorldTransform();
+    virtual unsigned int GetClampMode();
 
     int unk04, unk08, unk0C, unk10, unk14, unk18, unk1C, unk20, unk24, unk28, unk2C;
     int unk30, unk34, unk38, unk3C, unk40, unk44, unk48, unk4C, unk50, unk54, unk58, unk5C;
@@ -7934,8 +7315,6 @@ class TextureEffectPropertyView
     int unkC0, unkC4, unkC8, unkCC, unkD0, unkD4, unkD8;
     ProjectedTextureData* m_pTextureEffectData;
 };
-
-extern NiTexture* DAT_011f952c;
 
 void BSRenderState_SetAlphaTestEnable(bool abEnabled, int aeLock);
 void BSRenderState_SetAlphaTestFuncRef(int aeFunc, int auiRef, int aeLock);
@@ -8024,20 +7403,17 @@ void FUN_00b7ad00_Class::ShadowLightShader_UpdatePipelineZOnlyTexEffect(void* ap
 {
     if (!apPass)
         return;
-    StageMgr* shader = DAT_011fdff8[apPass->m_type];
+    NiD3DPass* shader = BSBatchPass::shadowPasses[apPass->m_type].m_pObject;
     ProjectedTextureData* material = apBSSProp->m_pTextureEffectData;
     if (!material)
         return;
-    NiPassB7A* pass = reinterpret_cast<NiPassB7A*>(*shader->m_pElems);
-    if (material->m_texture)
-        pass->m_texture = material->m_texture;
-    else
-        pass->m_texture = DAT_011f952c;
-    pass->ApplyPairToState(apBSSProp->GetWorldTransform());
+    auto* stage = shader->m_kStages.m_pBase[0].m_pObject;
+    stage->m_pkTexture = material->m_texture ? material->m_texture : DAT_011f952c.m_pObject;
+    stage->ApplyPairToState(apBSSProp->GetClampMode());
     BSRenderState_SetAlphaTestEnable(true, 0);
     BSRenderState_SetAlphaTestFuncRef(4, material->m_stage, 0);
     RestoreState();
-    DAT_0126f74c = reinterpret_cast<int>(shader);
+    DAT_0126f74c = shader;
 }
 
 // @fnv 0x00b606e0
@@ -8257,22 +7633,12 @@ void __cdecl BSShaderAccumulator_RenderPassImmediately(FUN_00b63320_Pass* apRend
     apRenderPass->m_pSourceGeometry->vf37(surface);
 }
 
-class BB63F90Shader;
-
-struct BB63F90Pass
-{
-
-    int unk00;
-
-    unsigned short m_usPassCount;
-};
-
 struct BB63F90PassArray
 {
 
     int unk00;
 
-    BB63F90Pass** m_ppkPasses;
+    BSBatchPass::RenderPass** m_ppkPasses;
 
     int unk08;
 
@@ -8369,13 +7735,6 @@ class BB63F90Geometry
                                                  BSShaderAccumulator* pkAccum, bool bFlag);
 };
 
-// include/ has the renderer layout, but does not yet declare its next
-// virtual slot. Extend that API locally without repeating the renderer layout.
-class BatchRendererSubmission : public BSBatchRenderer
-{
-public:
-    virtual void SubmitPass(BB63F90Pass* pass, unsigned int count);
-};
 static __forceinline void* BatchCamera(const BSShaderAccumulator* accumulator)
 {
     return *(void* const*)&accumulator->eRenderMode;
@@ -8383,9 +7742,7 @@ static __forceinline void* BatchCamera(const BSShaderAccumulator* accumulator)
 
 extern unsigned int g_uiB63F90PassFlags;
 
-extern __declspec(thread) unsigned int DAT_012722bc;
-
-// Creates render passes from pkGeometry and submits each pass with a nonzero pass count to the selected renderer.
+// Creates render passes from pkGeometry and submits each pass with a nonzero ID to the selected renderer.
 // @fnv 0x00b63f90
 bool __cdecl AccumulateRenderPasses(BSShaderAccumulator* pkAccum, int iArg, int iUnused, BB63F90Geometry* pkGeometry)
 
@@ -8402,13 +7759,9 @@ bool __cdecl AccumulateRenderPasses(BSShaderAccumulator* pkAccum, int iArg, int 
         for (unsigned int i = 0; i < pkPasses->m_uiCount; i++)
         {
 
-            BB63F90Pass* pkPass = pkPasses->m_ppkPasses[i];
-
-            unsigned short usPassCount = pkPass->m_usPassCount;
-
-            if (usPassCount)
-
-                ((BatchRendererSubmission*)pkAccum->pBatchRenderer[DAT_012722bc])->SubmitPass(pkPass, usPassCount);
+            BSBatchPass::RenderPass* pass = pkPasses->m_ppkPasses[i];
+            if (pass->m_usShaderPassType)
+                pkAccum->pBatchRenderer[BSBatchRendererIndex]->AddPassToGroup(pass, pass->m_usShaderPassType);
         }
     }
 
@@ -8770,191 +8123,10 @@ struct RSThreadData
 {
     unsigned int unk00;
 };
-struct TLSData
-{
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00C;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01C;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02C;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03C;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04C;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05C;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06C;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07C;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08C;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09C;
-    unsigned int unk0A0;
-    unsigned int unk0A4;
-    unsigned int unk0A8;
-    unsigned int unk0AC;
-    unsigned int unk0B0;
-    unsigned int unk0B4;
-    unsigned int unk0B8;
-    unsigned int unk0BC;
-    unsigned int unk0C0;
-    unsigned int unk0C4;
-    unsigned int unk0C8;
-    unsigned int unk0CC;
-    unsigned int unk0D0;
-    unsigned int unk0D4;
-    unsigned int unk0D8;
-    unsigned int unk0DC;
-    unsigned int unk0E0;
-    unsigned int unk0E4;
-    unsigned int unk0E8;
-    unsigned int unk0EC;
-    unsigned int unk0F0;
-    unsigned int unk0F4;
-    unsigned int unk0F8;
-    unsigned int unk0FC;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10C;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11C;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12C;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13C;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14C;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15C;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16C;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17C;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18C;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19C;
-    unsigned int unk1A0;
-    unsigned int unk1A4;
-    unsigned int unk1A8;
-    unsigned int unk1AC;
-    unsigned int unk1B0;
-    unsigned int unk1B4;
-    unsigned int unk1B8;
-    unsigned int unk1BC;
-    unsigned int unk1C0;
-    unsigned int unk1C4;
-    unsigned int unk1C8;
-    unsigned int unk1CC;
-    unsigned int unk1D0;
-    unsigned int unk1D4;
-    unsigned int unk1D8;
-    unsigned int unk1DC;
-    unsigned int unk1E0;
-    unsigned int unk1E4;
-    unsigned int unk1E8;
-    unsigned int unk1EC;
-    unsigned int unk1F0;
-    unsigned int unk1F4;
-    unsigned int unk1F8;
-    unsigned int unk1FC;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20C;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21C;
-    unsigned int unk220;
-    unsigned int unk224;
-    unsigned int unk228;
-    unsigned int unk22C;
-    unsigned int unk230;
-    unsigned int unk234;
-    unsigned int unk238;
-    unsigned int unk23C;
-    unsigned int unk240;
-    unsigned int unk244;
-    unsigned int unk248;
-    unsigned int unk24C;
-    unsigned int unk250;
-    unsigned int unk254;
-    unsigned int unk258;
-    unsigned int unk25C;
-    unsigned int unk260;
-    unsigned int unk264;
-    unsigned int unk268;
-    unsigned int unk26C;
-    unsigned int unk270;
-    unsigned int unk274;
-    unsigned int unk278;
-    unsigned int unk27C;
-    unsigned int unk280;
-    unsigned int unk284;
-    unsigned int unk288;
-    unsigned int unk28C;
-    unsigned int unk290;
-    unsigned int unk294;
-    unsigned int unk298;
-    unsigned int unk29C;
-    unsigned int unk2A0;
-    unsigned int unk2A4;
-    unsigned int unk2A8;
-    unsigned int unk2AC;
-    unsigned int unk2B0;
-    unsigned int unk2B4;
-    unsigned int unk2B8;
-    unsigned int m_uiThreadIndex;
-};
-extern __declspec(thread) TLSData g_tlsData;
 extern RSCmdOwnerParam DAT_011f4288;
 struct RSHelpers
 {
     static RSEffect* __cdecl BSShaderManager_GetShader(int aiShaderIndex);
-    static void __cdecl ShadowLightShader_EnableConstantsForPass(unsigned int uiId, int iFlag);
     static void __cdecl BSShaderAccumulator_RenderPassImmediately(RSCommand* apRenderPass, unsigned int auiPassEnum);
 };
 
@@ -8970,12 +8142,12 @@ bool __cdecl ProcessCommands(RSSettings* pSettings, void* pRef, void* pUnused, R
         if (pCmd)
         {
             if (pSettings->m_bExtra)
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 12, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 12, 0);
             else
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 11, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 11, 0);
         }
     }
-    RSGroup* pGroup = pSettings->m_apGroups[g_tlsData.m_uiThreadIndex % pSettings->m_uiGroupCount];
+    RSGroup* pGroup = pSettings->m_apGroups[BSBatchRendererIndex % pSettings->m_uiGroupCount];
     if (pGroup->IsActive() != pPacket->GetBit(pPacket->m_uiValue1, 0x200))
     {
         if (pGroup->IsActive())
@@ -9010,31 +8182,31 @@ bool __cdecl ProcessCommands(RSSettings* pSettings, void* pRef, void* pUnused, R
                     RSCmdOwnerParam* pParam = pOwner->m_pParam ? pOwner->m_pParam : &DAT_011f4288;
                     if (pParam->m_fValue < pSettings->m_iLodLevel)
                     {
-                        pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->SetupStage(pCmd, 1);
+                        pSettings->m_apGroups[BSBatchRendererIndex]->SetupStage(pCmd, 1);
                         break;
                     }
                 }
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->SetupStage(pCmd, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->SetupStage(pCmd, 0);
                 break;
             case 2:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 10, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 10, 0);
                 break;
             case 3:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 1, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 1, 0);
                 break;
             case 4:
                 if (pSettings->m_bDecals)
-                    pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 2, 1);
+                    pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 2, 1);
                 break;
             case 5:
                 if (pSettings->m_bDecals)
-                    pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 3, 0);
+                    pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 3, 0);
                 break;
             case 6:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 6, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 6, 0);
                 break;
             case 7:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 8, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 8, 0);
                 break;
             case 8:
             case 9:
@@ -9043,13 +8215,13 @@ bool __cdecl ProcessCommands(RSSettings* pSettings, void* pRef, void* pUnused, R
             case 13:
                 break;
             case 10:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 0, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 0, 0);
                 break;
             case 14:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->DispatchToSlot(pCmd, 9, 0);
+                pSettings->m_apGroups[BSBatchRendererIndex]->DispatchToSlot(pCmd, 9, 0);
                 break;
             default:
-                pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->Submit(pCmd, usId);
+                pSettings->m_apGroups[BSBatchRendererIndex]->Submit(pCmd, usId);
                 break;
             }
         }
@@ -9063,12 +8235,12 @@ bool __cdecl ProcessCommands(RSSettings* pSettings, void* pRef, void* pUnused, R
                     RSCommand* pCmd = pList->m_ppItems[i];
                     if (pSettings->m_bAlt)
                     {
-                        pSettings->m_apGroups[g_tlsData.m_uiThreadIndex]->Submit(pCmd, 0);
+                        pSettings->m_apGroups[BSBatchRendererIndex]->Submit(pCmd, 0);
                     }
                     else
                     {
                         RSEffect* pEffect = RSHelpers::BSShaderManager_GetShader(1);
-                        RSHelpers::ShadowLightShader_EnableConstantsForPass(pCmd->m_usId, 0);
+                        ShadowLightShader_EnableConstantsForPass(pCmd->m_usId);
                         if (pEffect)
                         {
                             pEffect->m_pNode34->Update();
@@ -9563,7 +8735,7 @@ struct ShaderStageManager
 // pdb locals: pstage
 void ShaderStageManager::ShadowLightShader_SetNormalMap(NiD3DShader* pprop, unsigned int auiStage, unsigned int auiIndex)
 {
-    TexStageStub* stage = ((StageMgr*)DAT_0126f74c)->m_pElems[auiStage];
+    TexStageStub* stage = ((StageMgrStub*)DAT_0126f74c)->m_pElems[auiStage];
     stage->m_08 = GetTextureByIndex(pprop, auiIndex);
     if (pprop != 0)
         stage->ApplyPairToState(GetShaderStageState(pprop));
@@ -9783,7 +8955,7 @@ void __stdcall UpdateLightShaderConstants(const Matrix* matrix, float scale)
     base.z = base.y = base.x = 9.0f;
     base.w = count;
     ((Shader*)DAT_0126f74c)->manager->SetVertexShaderConstantF(25, &base.x, 1);
-    DAT_011fec38->active20 = collection->count - 1;
+    BSBatchPass::pixelConstants[2].m_pObject->m_uiRegisterCount = collection->count - 1;
     if (DAT_011fec4c->enabled)
         DAT_011fec4c->count = collection->count - 1;
     float total = (float)collection->count - 1.0f;
@@ -10407,7 +9579,7 @@ void __stdcall UpdateShaderLights(const LightMatrix* matrix, float radiusScale, 
     int count = (int)lights->count - 1;
     if (count < 2)
         count = 2;
-    DAT_011fec38->active20 = count;
+    BSBatchPass::pixelConstants[2].m_pObject->m_uiRegisterCount = count;
     if (DAT_011fec4c->enabled)
         DAT_011fec4c->count = (int)lights->count - 1;
     float lightCount;
@@ -10451,7 +9623,7 @@ void __stdcall UpdateShaderLights(const LightMatrix* matrix, float radiusScale, 
 
 // Sets two global values into specific slots of DAT_0126f74c based on which pass identifier is supplied.
 // @fnv 0x00b7cfb0
-void __stdcall SetPassValues(unsigned int uiPass)
+void __stdcall ShadowLightShader_SetProjectedShadowMapsForPass(unsigned int uiPass)
 {
     switch (uiPass)
     {
@@ -10480,8 +9652,8 @@ void __stdcall SetPassValues(unsigned int uiPass)
     case 0x127:
     case 0x128:
     case 0x12b:
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[6]->unk08 = DAT_011f95e4;
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[7]->unk08 = DAT_011f95e8;
+        ShadowLightShader_SetProjectedShadowMap(6);
+        ShadowLightShader_SetProjectedShadowMaskMap(7);
         break;
     case 0xe0:
     case 0xe1:
@@ -10491,20 +9663,20 @@ void __stdcall SetPassValues(unsigned int uiPass)
     case 0xf3:
     case 0xf7:
     case 0xf8:
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[5]->unk08 = DAT_011f95e4;
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[6]->unk08 = DAT_011f95e8;
+        ShadowLightShader_SetProjectedShadowMap(5);
+        ShadowLightShader_SetProjectedShadowMaskMap(6);
         break;
     case 0x160:
     case 0x161:
     case 0x163:
     case 0x164:
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[4]->unk08 = DAT_011f95e4;
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[5]->unk08 = DAT_011f95e8;
+        ShadowLightShader_SetProjectedShadowMap(4);
+        ShadowLightShader_SetProjectedShadowMaskMap(5);
         break;
     case 0x94:
     case 0x1f3:
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[2]->unk08 = DAT_011f95e4;
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[3]->unk08 = DAT_011f95e8;
+        ShadowLightShader_SetProjectedShadowMap(2);
+        ShadowLightShader_SetProjectedShadowMaskMap(3);
         break;
     case 0x1f8:
     case 0x1fc:
@@ -10520,8 +9692,8 @@ void __stdcall SetPassValues(unsigned int uiPass)
     case 0x224:
     case 0x228:
     case 0x22c:
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[14]->unk08 = DAT_011f95e4;
-        ((FUN_00b7c170_Container*)DAT_0126f74c)->unk24[15]->unk08 = DAT_011f95e8;
+        ShadowLightShader_SetProjectedShadowMap(14);
+        ShadowLightShader_SetProjectedShadowMaskMap(15);
         break;
     }
 }
@@ -10759,10 +9931,6 @@ struct ShaderGeometryOwner
     }
     FUN_00537bf0* BuildShaderGeometry(GeometryInput* input);
 };
-inline void* __cdecl operator new[](unsigned int size)
-{
-    return g_memoryManager.Allocate(size);
-}
 // Merges auxiliary vertex streams into geometry and allocates a vertex buffer from extra geometry data, returning it or null.
 // @fnv 0x00b69be0
 // pdb: BSShaderPPLightingProperty::CreateRendererSpecificProperty | BSShaderPPLightingProperty.obj | retail, object-file run extension, low
@@ -13050,7 +12218,7 @@ extern float DAT_011f9190;
 // src: COMMUNITY 0x00b7c600
 // pdb: ShadowLightShader::SetupPassOpt_LightColor | ShadowLightShader.obj | debug, upstream name already matches, high
 // pdb locals: lightcolor, pnilight, fshadowfade, prenderPass, fdimmer
-void FUN_00b7deb0_class::ShadowLightShader_SetupPassOpt_LightColor()
+void BSBatchPass::SetupLightColor()
 {
     ScaleObject*& object = (ScaleObject*&)DAT_011f91e0->unk0c->unk00;
     WorkerMaterial* material = object->material;
@@ -13338,7 +12506,7 @@ struct Light
 };
 extern unsigned char DAT_011f9ef0, DAT_011f9427, DAT_011f941e;
 extern int shaderFlags;
-extern int DAT_011f95e4, DAT_011f91c0;
+extern int DAT_011f91c0;
 extern float DAT_011fd890;
 void __cdecl BSShaderProperty_RenderPass_SetLights(void*, int, void*);
 inline int ShadowFeatureEnabled()
@@ -13377,7 +12545,7 @@ PassArray* ShaderPassBuilder::TallGrassShaderProperty_GetRenderPasses(void* apGe
         bool special = (flags & 0x400) > 0;
         bool textured = (flags & 0x1000) > 0;
         bool alternate = (flags & 0x2000) > 0;
-        bool extra = !DAT_011f9427 && DAT_011f95e4 && (shaderFlags & 0x20) && DAT_011f91c0 >= 2 &&
+        bool extra = !DAT_011f9427 && BSShaderManager_GetProjectedShadowTexture() && (shaderFlags & 0x20) && DAT_011f91c0 >= 2 &&
                      (unsigned int)DAT_011fd890 != 0;
         unsigned int pass = (DAT_011f941e ? 0x246 : 0);
         unsigned short noLights = 0;
@@ -13847,7 +13015,6 @@ struct Host200
     void ShadowLightShader_SetDiffuseMap(Shader200*, int, int);
     void ShadowLightShader_SetNormalMap(Shader200*, int, int);
     void SetSlotValue(Shader200*, int, int);
-    void ShadowLightShader_SetCubeMap(Shader200*, int, int);
     void ShadowLightShader_SetNoiseMap(int);
     void ShadowLightShader_SetShadowMap(int);
     void ShadowLightShader_SetClampMode(Stage200*, Shader200*);
@@ -14031,7 +13198,7 @@ void Host200::ShadowLightShader_SetupGeometryTextures(Arg200* apState)
     case 585:
     case 586:
         SetSlotValue(shader, 3, false);
-        ShadowLightShader_SetCubeMap(shader, 1, false);
+        ShadowLightShader_SetCubeMap(reinterpret_cast<BSShaderPPLightingProperty*>(shader), 1, 0);
     case 341:
     case 343:
     case 346:
@@ -14062,7 +13229,7 @@ void Host200::ShadowLightShader_SetupGeometryTextures(Arg200* apState)
     case 582:
     case 583:
         SetSlotValue(shader, 2, false);
-        ShadowLightShader_SetCubeMap(shader, 3, false);
+        ShadowLightShader_SetCubeMap(reinterpret_cast<BSShaderPPLightingProperty*>(shader), 3, 0);
     case 124:
     case 125:
     case 300:
@@ -14266,7 +13433,7 @@ void Host200::ShadowLightShader_SetupGeometryTextures(Arg200* apState)
         if (texture && texture->unk6c)
             stage->texture = texture->unk6c;
         else
-            stage->texture = (int)DAT_011f952c;
+            stage->texture = (int)DAT_011f952c.m_pObject;
         ShadowLightShader_SetClampMode(stage, shader);
     }
     break;
@@ -14291,7 +13458,7 @@ extern float DAT_011fa0c0;
 // src: COMMUNITY 0x00b7c580
 // pdb: ShadowLightShader::SetupPassOpt_AmbientLight | ShadowLightShader.obj | debug, upstream name already matches, high
 // pdb locals: amb, prenderPass
-void FUN_00b7deb0_class::ShadowLightShader_SetupPassOpt_AmbientLight()
+void BSBatchPass::SetupAmbientLight()
 {
     char* manager = reinterpret_cast<char*>(DAT_011f91e0);
     char* slot = *reinterpret_cast<char**>(manager + 0x0c);

@@ -1,5 +1,6 @@
 // gamebryo2.2/corelibs/nisystem/console/nifile_console.cpp: NiFile, NiBinaryStream (9 functions)
 
+#include "../../../../../include/MemoryManagerGlobals.h"
 #include "nifile_console.h"
 
 // Destructor: if the file is good and open, flushes and closes m_pFile, then frees m_pBuffer.
@@ -253,11 +254,6 @@ unsigned char __cdecl _CreateDirectoryA(char* path)
 }
 
 int __cdecl _fclose(void*);
-struct P03MM
-{
-    void __thiscall _DeallocateAlias(void*);
-};
-extern P03MM g_memoryManager;
 struct NiFileFlushExposer : NiFile
 {
     bool CallFlush()
@@ -278,7 +274,7 @@ struct FUN_00aa18c0 : NiBinaryStream
     virtual ~FUN_00aa18c0();
     void operator delete(void* p)
     {
-        g_memoryManager._DeallocateAlias(p);
+        g_memoryManager.Deallocate(p);
     }
 };
 // When m_bGood and m_pFile are set, flushes and closes the file, then frees m_pBuffer.

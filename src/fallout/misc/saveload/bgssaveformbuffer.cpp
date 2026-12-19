@@ -2,39 +2,100 @@
 #include "../../../../include/BGSSaveFormBuffer.h"
 #include "../../../../include/TESForm.h"
 #include "../../../../include/TESObjectREFR.h"
+#include "bgssaveloadfile_types_BGSSaveLoadFile.h"
 
 // src/fallout/misc/saveload/bgssaveformbuffer.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout/misc/saveload/bgssaveformbuffer.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-struct FormLoadContext
+// The 32-bit callers use several declarations for 0x00865e50. They all
+// reach the same base writer; its last argument is unused on PC.
+void BGSSaveFormBuffer::SaveData(void* data, int size, int flags)
 {
-    char bytes[12];
-    FormLoadContext();
-};
-
-struct FUN_00865aa0_shell
-{
-    unsigned char c;
-    void __thiscall SetFlags(unsigned int a);
-};
-
-// Stores the low 2 bits of a into the upper 2 bits of c, preserving c's lower 6 bits.
-// @fnv 0x00865aa0
-void __thiscall FUN_00865aa0_shell::SetFlags(unsigned int a)
-{
-    c = (c & 0x3f) | (a << 6);
+    BGSSaveGameBuffer::SaveData(data, size, flags);
 }
 
-unsigned int __cdecl GetSizeTypeForSize(unsigned int);
-unsigned int __cdecl GetSizeTypeSize(unsigned int);
-// Calls FUN_0084e3a0, passes the result through FUN_00845d40 and FUN_00845d70, then returns that value plus 9.
+void BGSSaveFormBuffer::SaveData(void* data, unsigned int size, int flags)
+{
+    BGSSaveGameBuffer::SaveData(data, size, static_cast<unsigned int>(flags));
+}
+
+void BGSSaveFormBuffer::SaveData(void* data, unsigned short size, unsigned short flags)
+{
+    BGSSaveGameBuffer::SaveData(data, static_cast<unsigned int>(size), static_cast<unsigned int>(flags));
+}
+
+void BGSSaveFormBuffer::FUN_00865e50(void* data, unsigned int size, int flags)
+{
+    SaveData(data, size, flags);
+}
+
+unsigned int BGSSaveFormBuffer::StartVariableSizedValue()
+{
+    return BGSSaveGameBuffer::StartVariableSizedValue();
+}
+
+// Despite its reconstructed name, GetPos reserves the count marker too.
+unsigned int BGSSaveFormBuffer::GetPos()
+{
+    return StartVariableSizedValue();
+}
+
+void BGSSaveFormBuffer::SetChunk(unsigned int value, unsigned int position)
+{
+    BGSSaveGameBuffer::SaveVariableSizedValue_00865ff0(value, position);
+}
+
+void BGSSaveFormBuffer::SaveVariableSizedValue(unsigned int value)
+{
+    BGSSaveGameBuffer::SaveVariableSizedValue(value);
+}
+
+void BGSSaveFormBuffer::SaveVariableSizedValue_00865ff0(int value, unsigned int position)
+{
+    BGSSaveGameBuffer::SaveVariableSizedValue_00865ff0(static_cast<unsigned int>(value), position);
+}
+
+TESForm* BGSSaveFormBuffer::GetForm()
+{
+    return pForm;
+}
+
+TESObjectREFR* BGSSaveFormBuffer::GetReference()
+{
+    return GetFormAsReference();
+}
+
+Actor* BGSSaveFormBuffer::GetActor()
+{
+    return GetActorReference();
+}
+
+// The low six bits already contain the saved form type.
+// @fnv 0x00865aa0
+void SetSaveSizeType(unsigned char& formInfo, unsigned int sizeType)
+{
+    formInfo = static_cast<unsigned char>((formInfo & 0x3f) | (sizeType << 6));
+}
+
+// 0x0084e3a0 is a folded getter for the field at +0x0c on Win32.
+// TESObjectREFR::SaveGame measures bytes written between two calls.
+unsigned int BGSSaveFormBuffer::GetSize()
+{
+    return iBufferPosition;
+}
+
+unsigned int BGSSaveFormBuffer::GetHavokWorldObjectCountInSceneGraph_0084e3a0()
+{
+    return GetSize();
+}
+
+// The return value is the record overhead, not the payload length.
 // @fnv 0x00865b10
 // pdb: BGSSaveFormBuffer::GetOverhead | BGSSaveFormBuffer.obj | debug, object-file gap fill, medium
 // pdb locals: isizeTypeSize
-unsigned int __thiscall BGSSaveFormBuffer::GetSize()
+unsigned int BGSSaveFormBuffer::GetOverhead()
 {
-    unsigned int value = GetSizeTypeSize(GetSizeTypeForSize(GetHavokWorldObjectCountInSceneGraph_0084e3a0()));
-    return value + 9;
+    return sizeof(Header) + GetSizeTypeSize(GetSizeTypeForSize(iBufferPosition));
 }
 
 // Returns the buffer's form cast to TESObjectREFR if it is a reference, otherwise returns null.
@@ -89,30 +150,21 @@ void BGSSaveFormBuffer::InitFormEntry(unsigned int aiFormID, unsigned int aiChan
 
 // @fnv 0x008659c0
 // pdb: BGSSaveFormBuffer::BGSSaveFormBuffer | BGSSaveFormBuffer.obj | retail, upstream name already matches, high
-BGSSaveFormBuffer::BGSSaveFormBuffer() : BGSSaveGameBuffer()
+BGSSaveFormBuffer::BGSSaveFormBuffer() : BGSSaveGameBuffer(), Header{}, pForm(nullptr)
 {
-    // The shared POD header still needs the original FormLoadContext constructor.
-    reinterpret_cast<FormLoadContext*>(&Header)->FormLoadContext::FormLoadContext();
-    pForm = 0;
+    // The original header constructor clears its three ID bytes, flags, type and version.
 }
 
-class SaveLoadFile
-{
-public:
-    void __thiscall BGSSaveLoadFile_Write(void* data, int size);
-};
-
-void __cdecl WriteValueByType(void*, unsigned int, unsigned int);
 // @fnv 0x00865a30
 // pdb: BGSSaveFormBuffer::Save | BGSSaveFormBuffer.obj | retail, upstream name already matches, high
 // pdb params: apFile
 // pdb locals: esizeType, isize
 void BGSSaveFormBuffer::Save(SaveLoadFile* apFile)
 {
-    unsigned int secondValue = GetHavokWorldObjectCountInSceneGraph_0084e3a0();
-    unsigned int firstValue = GetSizeTypeForSize(secondValue);
-    reinterpret_cast<FUN_00865aa0_shell*>(&Header.formInfo)->SetFlags(firstValue);
-    apFile->BGSSaveLoadFile_Write(&Header, 9);
-    WriteValueByType(apFile, secondValue, firstValue);
-    BGSSaveGameBuffer::Save(apFile, secondValue);
+    const unsigned int size = iBufferPosition;
+    const unsigned int sizeType = GetSizeTypeForSize(size);
+    SetSaveSizeType(Header.formInfo, sizeType);
+    apFile->Write(&Header, sizeof(Header));
+    WriteValueByType(apFile, size, sizeType);
+    BGSSaveGameBuffer::Save(apFile, size);
 }

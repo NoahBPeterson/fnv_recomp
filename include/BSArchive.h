@@ -16,16 +16,13 @@ public:
     {
         m_pFiles = apFiles;
     }
-    // 0x00af7400 passes +0x08 to FUN_00aa5230 as a name id.
-    int GetNameID()
-    {
-        return m_uiCount;
-    }
-
     unsigned int m_uiHashLow;   // +0x00
     unsigned int m_uiHashHigh;  // +0x04
     unsigned int m_uiCount;     // +0x08 folder: file count; file: size
-    ArchiveEntry* m_pFiles;     // +0x0c folder: its file records; file: data offset
+    union {
+        ArchiveEntry* m_pFiles;      // in-memory folder record
+        unsigned int m_uiFileOffset; // file record: fixed-width offset and high flag
+    };
 };
 
 // RTTI: BSArchive has the single base BSArchiveHeader. Archive's constructor (0x00af7eb0) builds it at +0x160:

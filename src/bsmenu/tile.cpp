@@ -1,3 +1,12 @@
+#include "fnv_setting_globals.h"
+#include "menu_storage.h"
+#include "fnv_native_controls.h"
+#include "../../include/Interface.h"
+#include "fnv_native_tile_lookup.h"
+#include "fnv_native_tile_action.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include "../../include/BSSimpleArray.h"
 // bsmenu/tile.cpp: Tile, Tile__FloatAction, LoadingMenu, TileListBoxCalls_tile and more (86 functions)
 #include "../../include/Tile__FloatAction.h"
@@ -148,24 +157,16 @@ Dummy_00718c90* __cdecl SystemColorManager_GetInstance()
     return DAT_011d8a88;
 }
 
-struct FUN_00a011f0_shell : public Tile {
-    char* Tile_GetString(int);
-};
-
 // @fnv 0x00a011f0
 // src: XBOX_PDB 0x00a011f0
 // pdb: Tile::GetString | Tile.obj | retail, upstream name already matches, high
 // pdb params: aiTrait
 // pdb locals: pvalue
-char* FUN_00a011f0_shell::Tile_GetString(int aiTrait) {
-    Tile::Value* pvalue = GetValue(aiTrait);
-    if (pvalue) {
-        char* result = *reinterpret_cast<char**>(reinterpret_cast<char*>(pvalue) + 0xc);
-        return result;
-    }
-    return 0;
+const char* Tile::GetString(int trait)
+{
+    Value* value = GetValue(trait);
+    return value ? value->pString : nullptr;
 }
-
 struct FUN_00a01230_shell : public Tile {
     bool IsTraitNonZero(int);
 };
@@ -292,10 +293,7 @@ int __cdecl Tile_TextToTraitAndParam(const char* apText, char* apParam)
     return Tile_TextToTrait(text);
 }
 
-namespace tile_crt { const char* __cdecl strrchr(const char*, int); }
-long __cdecl FUN_00eca6d3(const char*);
-
-// Finds the last '_' in apTraitName and returns FUN_00eca6d3 of the text after it, -1 if that text is empty, or 0 if there is no '_'.
+// An empty suffix denotes a reference indexed by the destination value.
 // @fnv 0x00a01a20
 // src: COMMUNITY 0x00a01a20
 // pdb: Tile::GetExtraDataFromTraitName | Tile.obj | retail, upstream name already matches, high
@@ -303,12 +301,10 @@ long __cdecl FUN_00eca6d3(const char*);
 // pdb locals: plast_
 int __cdecl Tile_GetExtraDataFromTraitName(const char* apTraitName)
 {
-    const char* plast_ = tile_crt::strrchr(apTraitName, '_');
-    if (plast_) {
-        return *(plast_ + 1) ? FUN_00eca6d3(plast_ + 1) : -1;
-    } else {
+    const char* suffix = std::strrchr(apTraitName, '_');
+    if (!suffix)
         return 0;
-    }
+    return suffix[1] ? static_cast<int>(std::strtol(suffix + 1, nullptr, 10)) : -1;
 }
 
 extern int DAT_011f3330;
@@ -359,28 +355,21 @@ void FUN_00a074d0_shell::Tile_SetNeedsUpdate(int aiFlag)
     }
 }
 
-struct FUN_00a07530_shell : public Tile {
-    void Tile_SetChangeFlag(int);
-};
-
-void __cdecl Tile_AddDirtyTile(Tile*);
-
 // ORs aiFlag into the flags at offset 0x30 when aiFlag is at most 0x3ff, and calls FUN_00a07690 if the flags changed.
 // @fnv 0x00a07530
 // src: COMMUNITY 0x00a07530
 // pdb: Tile::AddNeedsUpdate | Tile.obj | debug, call graph, medium
 // pdb params: aiFlag
 // pdb locals: iold
-void FUN_00a07530_shell::Tile_SetChangeFlag(int aiFlag)
+void Tile::Tile_SetChangeFlag(int aiFlag)
 {
-    if ((unsigned int)aiFlag > 0x3ff)
+    if (static_cast<unsigned>(aiFlag) > 0x3ff)
         return;
-    unsigned int iold = *(unsigned int*)((char*)this + 0x30);
-    *(unsigned int*)((char*)this + 0x30) |= aiFlag;
-    if (*(unsigned int*)((char*)this + 0x30) != iold)
+    const unsigned previous = uiFlags;
+    uiFlags |= aiFlag;
+    if (uiFlags != previous)
         Tile_AddDirtyTile(this);
 }
-
 struct FUN_00a07ed0_shell : public Tile {
     bool Tile_HasFadeControl(int);
 };
@@ -522,12 +511,7 @@ NiNode* Tile::GetUnderlyingNode()
     return 0;
 }
 
-struct FUN_00a0a0b0_shell : public Tile {
-    void* GetIndexedTraitValue(int, int);
-};
-
 const char* __cdecl Tile_TraitToText(int);
-int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
 int __cdecl Tile_TextToTrait(const char*);
 
 // Builds a value name from the base trait name and ID, then returns the value looked up by that name.
@@ -536,11 +520,13 @@ int __cdecl Tile_TextToTrait(const char*);
 // pdb: Tile::GetUnderscoreValue | Tile.obj | debug, object-file run extension, low
 // pdb params: aiBaseTrait, aiID
 // pdb locals: strValueName, strBaseName
-void* FUN_00a0a0b0_shell::GetIndexedTraitValue(int aiBaseTrait, int aiID)
+Tile::Value* Tile::GetIndexedTraitValue(int aiBaseTrait, int aiID)
 {
     char strValueName[260];
     const char* strBaseName = Tile_TraitToText(aiBaseTrait);
-    _sprintf_s(strValueName, sizeof(strValueName), "%s%d", strBaseName, aiID);
+    if (!strBaseName || _snprintf_s(strValueName, sizeof(strValueName), _TRUNCATE,
+                                    "%s%d", strBaseName, aiID) < 0)
+        return nullptr;
     return GetValue(Tile_TextToTrait(strValueName));
 }
 
@@ -641,35 +627,26 @@ void FUN_00a079d0_shell::UpdateTileChildren()
         kPos = kPos->next;
         pitem = *xelem;
         if (((FUN_00a01230_shell*)pitem)->IsTraitNonZero(0xfa6))
-            ((FUN_00a07530_shell*)pitem)->Tile_SetChangeFlag(0x80);
+            reinterpret_cast<Tile*>(pitem)->Tile_SetChangeFlag(0x80);
         else
             ((FUN_00a079d0_shell*)pitem)->UpdateTileChildren();
     }
 }
 
-namespace fnv_00a0a270 {
-extern MemoryManager g_memoryManager;
-struct VX { char pad[8]; float fValue; void* ptr; void RemoveFromReactions(); void Tile_Value_SetFloat(bool); };
-struct BW { bool v; };
-struct FW { float f; };
-// Stores afValue.f into fValue, frees ptr if set, optionally calls RemoveFromReactions, then calls FUN_00a09410 with whether the value changed or ptr was non-null.
 // @fnv 0x00a0a270
 // src: XBOX_PDB 0x00a0a270
-void __fastcall Tile_Value_SetFloat_00a0a270(VX* self, FW afValue, BW abClearActions)
+void Tile::Value::SetFloat(float value, bool clearActions)
 {
-    bool bforceUpdate = self->fValue != afValue.f || self->ptr != 0;
-    self->fValue = afValue.f;
-    if (self->ptr) {
-        void* p = self->ptr;
-        g_memoryManager.Deallocate(p);
-        self->ptr = 0;
+    const bool changed = fValue != value || pString != nullptr;
+    fValue = value;
+    if (pString) {
+        g_memoryManager.Deallocate(pString);
+        pString = nullptr;
     }
-    if (abClearActions.v)
-        self->RemoveFromReactions();
-    self->Tile_Value_SetFloat(bforceUpdate);
+    if (clearActions)
+        ClearActions();
+    Evaluate(changed);
 }
-}  // namespace fnv_00a0a270
-
 struct FUN_009ff600_shell : public Tile {
     void InitTile(Tile*, char*, Tile*);
 };
@@ -800,93 +777,53 @@ void* FUN_00a01000_shell::GetOrCreateTraitValue(int aiTrait)
 }
 }  // namespace fnv_00a01000
 
-struct FUN_00a031b0_shell : public Tile {
-    Tile* Tile_BuildAndNameTree(void*);
-};
-
-struct P09Item { int eType; float fValue; void* pName; int i0c; Tile* pTile; };
-struct P09VTile { virtual void f0(); virtual void Init(Tile*, void*, int); };
-struct P09TileS { void Set(int, const char*, bool); void SetImageFlags(int); };
-struct P09Setting { void* pVtbl; const char* volatile pValue; };
-extern P09Setting g_011f3368;
-extern double DAT_01094a80;
-Tile* __cdecl Tile_CreateByID(int);
 void __cdecl _FNV_Warning(const char*, ...);
 // @fnv 0x00a031b0
 // src: XBOX_RETAIL_PDB 0x00a031b0
 // pdb: Tile::BuildAndNameTree | Tile.obj | retail, string-set bridge, high
 // pdb params: apTemplate
 // pdb locals: pparent, xelem, pitem, pfirst_tile, ptile
-Tile* FUN_00a031b0_shell::Tile_BuildAndNameTree(void* apTemplate)
+Tile* Tile::BuildAndNameTree(Tile__TileTemplate* source)
 {
- Tile* pfirst_tile;
- {
- P09Item* pitem;
- {
- char* xelem;
- {
- Tile* pparent;
- {
- Tile* ptile;
-    pparent = this;
-    pfirst_tile = 0;
-    {
-        char* pHead = *(char**)((char*)apTemplate + 8);
-        xelem = pHead;
-    }
-    pitem = 0;
-    while (xelem) {
-        {
-            P09Item** ppData = (P09Item**)(xelem + 8);
-            xelem = *(char**)xelem;
-            pitem = *ppData;
-        }
-        if (pitem->eType == 6) {
-            ptile = Tile_CreateByID((int)pitem->fValue);
-            if (!ptile) {
+    Tile* parent = this;
+    Tile* first = nullptr;
+    for (auto* link = source->items.m_pkHead; link; link = link->m_pkNext) {
+        auto* item = link->m_element;
+        if (item->kind == 6) {
+            Tile* child = fnv_00a00c20::Tile_CreateByID(static_cast<int>(item->value));
+            if (!child) {
                 _FNV_Warning("MENUS: Unable to create tile. Aborting menu creation.");
-                return 0;
+                return nullptr;
             }
-            {
-                void* pName = pitem->pName;
-                ((P09VTile*)ptile)->Init(pparent, pName, 0);
+            child->Init(parent, item->text.pString, nullptr);
+            if (item->value == 906.0f) {
+                child->Set(0xfaa, -1.0f, true);
+                child->Set(0xfaf, 1.0f, true);
+                child->Set(0xff5, -1.0f, true);
+                child->Set(0xfb2, 255.0f, true);
+                child->Set(0xfb3, 255.0f, true);
+                child->Set(0xfb4, 255.0f, true);
+                child->Set(0xfa9, 0.0f, true);
+                child->Set(0xfcc, "solid.dds", true);
+                child->Set(0xff9, g_011f3368.GetString(), true);
+                child->Tile_SetChangeFlag(0x20);
             }
-            if (pitem->fValue == DAT_01094a80) {
-                ptile->Set(0xfaa, -1.0f, true);
-                ptile->Set(0xfaf, 1.0f, true);
-                ptile->Set(0xff5, -1.0f, true);
-                ptile->Set(0xfb2, 255.0f, true);
-                ptile->Set(0xfb3, 255.0f, true);
-                ptile->Set(0xfb4, 255.0f, true);
-                ptile->Set(0xfa9, 0.0f, true);
-                ((P09TileS*)ptile)->Set(0xfcc, "solid.dds", true);
-                ((P09TileS*)ptile)->Set(0xff9, &g_011f3368 ? g_011f3368.pValue : 0, true);
-                ((P09TileS*)ptile)->SetImageFlags(0x20);
-            }
-            if (!pfirst_tile)
-                pfirst_tile = ptile;
-            pitem->pTile = ptile;
-            pparent = ptile;
-        } else if (pitem->eType == 7) {
-            pparent = *(Tile**)((char*)pparent + 0x28);
+            if (!first)
+                first = child;
+            // The second pass can now resolve references to later siblings.
+            item->tile = child;
+            parent = child;
+        } else if (item->kind == 7 && parent) {
+            parent = parent->pParent;
         }
     }
-    return pfirst_tile;
- }
- }
- }
- }
+    return first;
 }
-
 struct EmptyPolymorphicObject {
     void* __vecDelDtor(unsigned int);
     char _pad_0[1];
 };
 typedef char _sizecheck_AutoTileLock[sizeof(EmptyPolymorphicObject) == 1 ? 1 : -1];
-struct FUN_00a03d40_shell : public Tile {
-    Tile* Tile_GetMenuTile();
-};
-
 void __cdecl AutoTileLock_AutoTileLock();
 namespace fnv_00a04500 { void __cdecl Object___imp__LeaveCriticalSection_Thunk(); }
 
@@ -894,25 +831,15 @@ namespace fnv_00a04500 { void __cdecl Object___imp__LeaveCriticalSection_Thunk()
 // src: XBOX_PDB 0x00a03d40
 // pdb: Tile::GetMenuTile | Tile.obj | retail, upstream name already matches, high
 // pdb locals: __my_auto_tile_lock, ptile
-Tile* FUN_00a03d40_shell::Tile_GetMenuTile()
+Tile* Tile::GetMenuTile()
 {
     AutoTileLock_AutoTileLock();
-    Tile* ptile = this;
-    EmptyPolymorphicObject lock;
-    Tile* r;
-    {
-        Tile* a;
-        Tile* b;
-        Tile* c;
-        while (ptile && (a = *(Tile**)((char*)ptile + 0x28)) != 0
-               && (c = *(Tile**)((char*)(b = *(Tile**)((char*)ptile + 0x28)) + 0x28)) != 0)
-            ptile = *(Tile**)((char*)ptile + 0x28);
-    }
-    r = ptile;
+    Tile* tile = this;
+    while (tile->pParent && tile->pParent->pParent)
+        tile = tile->pParent;
     fnv_00a04500::Object___imp__LeaveCriticalSection_Thunk();
-    return r;
+    return tile;
 }
-
 namespace fnv_00a077c0 {
 // 0x011f332c is the list count/allocator at list+8; 0x0043a010 is NiTPointerAllocator::Allocate.
 extern NiTListBase<NiTPointerAllocator<unsigned int>, Tile*>::AntiBloatAllocator DAT_011f332c;
@@ -1073,42 +1000,23 @@ void FUN_00a07dc0_shell::RemoveFadeItemsForTile(int aiTrait)
 }
 }  // namespace fnv_00a07dc0
 
-int __cdecl __stricmp(const char*, const char*);
-struct P03Node { P03Node* next; P03Node* prev; Tile* data; };
-// Recursively searches apTarget and its linked child tiles for one whose name matches apName case-insensitively, returning the match or null.
 // @fnv 0x00a08f20
 // src: XBOX_DEBUG_PDB 0x00a08f20
 // pdb: Tile::SearchForTileByName | Tile.obj | debug, call graph, high
 // pdb params: apTarget, apName
 // pdb locals: xelem, pitem
-Tile* __cdecl Tile_SearchForTileByName(Tile* apTarget, const char* apName)
+Tile* __cdecl Tile_SearchForTileByName(Tile* root, const char* name)
 {
-    Tile* xelem;
-    P03Node* pitem;
-    if (!apTarget)
-        return 0;
-    {
-        const char* pTileName = *(const char**)((char*)apTarget + 0x20);
-        if (pTileName) {
-            const char* pTileName2 = *(const char**)((char*)apTarget + 0x20);
-            if (!__stricmp(pTileName2, apName))
-                return apTarget;
-        }
+    if (!root || !name)
+        return nullptr;
+    if (root->xName.pString && !_stricmp(root->xName.pString, name))
+        return root;
+    for (auto* link = root->xChildren.m_pkHead; link; link = link->next) {
+        if (auto* match = Tile_SearchForTileByName(link->tile, name))
+            return match;
     }
-    {
-        P03Node* pHead = *(P03Node**)((char*)apTarget + 4);
-        pitem = pHead;
-    }
-    while (pitem) {
-        Tile** ppData = &pitem->data;
-        pitem = pitem->next;
-        xelem = Tile_SearchForTileByName(*ppData, apName);
-        if (xelem)
-            return xelem;
-    }
-    return 0;
+    return nullptr;
 }
-
 extern MemoryManager g_memoryManager;
 extern void* DAT_01094c2c;
 extern void* DAT_01094c38;
@@ -1230,129 +1138,24 @@ void Value_00a09200::RemoveFromReactions()
 }
 }  // namespace fnv_00a09200
 
-namespace fnv_00a0ab70 {
-extern MemoryManager g_memoryManager;
-struct SoundMessageRecord {
-    char pad[8];
-    StrMem str;
-};
-struct OH2List {
-    SoundMessageRecord* RemoveHead();
-    char pad[8];
-    unsigned int count;
-};
-struct OH2TileTemplate {
-    char pad[8];
-    OH2List list;
-    void ClearList();
-};
 // @fnv 0x00a0ab70
-// pdb: Tile::TileTemplate::Clear | Tile.obj | debug, object-file gap fill, medium
-void OH2TileTemplate::ClearList()
+// Tile::TileTemplate::Clear removes the head before destroying its string.
+void Tile__TileTemplate::Clear()
 {
-    SoundMessageRecord* p;
-    {
-        SoundMessageRecord* pMsg;
-        {
-            unsigned int count;
-            {
-                int inl[13];
-                while ((count = list.count) != 0) {
-                    pMsg = list.RemoveHead();
-                    p = pMsg;
-                    p ? (p->str.Set(0, 0), (((0, 1) & 1) ? g_memoryManager.Deallocate(p) : (void)0), p) : 0;
-                }
-            }
-        }
-    }
+    while (items.m_pkHead)
+        delete items.PopFront();
 }
-}  // namespace fnv_00a0ab70
-
 int __cdecl FUN_00ec6da0(const char*, const char*);
-extern NiFixedString EmptyFS;
-struct TileTemplate_00a0af10 { NiFixedString m_kName; };
-struct TemplateList_00a0af10 { TileTemplate_00a0af10* pItem; TemplateList_00a0af10* pNext; };
-
-struct BuildStorage_00a0af10
-{
-    char pad[4];
-    TileTemplate_00a0af10* FindTemplateByName(const char* pName);
-};
-
-// Looks up a template in the list at this+4 by name, comparing interned strings, and returns the matching template or null.
 // @fnv 0x00a0af10
-// pdb: Tile::BuildStorage::GetSubTemplateByName | Tile.obj | debug, object-file gap fill, medium
-// pdb params: pName
-// pdb locals: plist, nm
-TileTemplate_00a0af10* BuildStorage_00a0af10::FindTemplateByName(const char* pName)
+Tile__TileTemplate* TileBuildStorage::FindTemplateByName(const char* text)
 {
-    GlobalStringHandle nm;
-    {
-    TemplateList_00a0af10* pNode;
-    {
-    TileTemplate_00a0af10* pResult;
-    {
-    TileTemplate_00a0af10* pZero;
-    {
-    GlobalStringHandle pOther;
-    {
-    TileTemplate_00a0af10* pTemplate;
-    {
-    bool bEqual;
-    {
-    long* pRef1;
-    {
-    long* pRef2;
-    pNode = (TemplateList_00a0af10*)((char*)this + 4);
-    if (!pName)
-        nm = EmptyFS.m_kHandle;
-    else
-        nm = NiGlobalStringTable::AddString(pName);
-    while (pNode && pNode->pItem)
-    {
-        pTemplate = pNode->pItem;
-        pOther = pTemplate->m_kName.m_kHandle;
-        if (nm == pOther)
-            bEqual = true;
-        else if (!pOther || !nm)
-            bEqual = false;
-        else
-            bEqual = FUN_00ec6da0(nm, pOther) == 0;
-        if (bEqual)
-        {
-            pResult = pNode->pItem;
-            if (nm == EmptyFS.m_kHandle)
-            {
-            }
-            else
-            {
-                pRef1 = (long*)(nm - 8);
-                InterlockedDecrement(pRef1);
-            }
-            return pResult;
-        }
-        pNode = pNode->pNext;
+    NiFixedString name(text);
+    for (Link* p = &templates; p && p->item; p = p->next) {
+        if (name.m_kHandle == p->item->name.m_kHandle)
+            return p->item;
     }
-    pZero = 0;
-    if (nm == EmptyFS.m_kHandle)
-    {
-    }
-    else
-    {
-        pRef2 = (long*)(nm - 8);
-        InterlockedDecrement(pRef2);
-    }
-    return pZero;
-    }
-    }
-    }
-    }
-    }
-    }
-    }
-    }
+    return nullptr;
 }
-
 struct NiNode;
 struct NiStream;
 struct NiTexture;
@@ -1907,45 +1710,39 @@ TileNode* __cdecl FindTileNodeByTrait(TileNode* root, int target) {
 
 // Look up the handler list registered for a key and notify every handler in it.
 
-struct A0A220Handler {
-    void Notify(int iArg);
-};
-
-struct A0A220Node {
-    A0A220Handler* m_pkItem;
-    A0A220Node* m_pkNext;
-};
-
-struct A0A220HandlerMap {
-    bool GetAt(unsigned int uiKey, A0A220Node*& rpkHead);
-};
-
-extern A0A220HandlerMap g_kA0A220Handlers;
-
-// Looks up the handler list for uiKey and calls Notify(0) on each handler in the chain.
 // @fnv 0x00a0a220
-// pdb: Tile::ValueChangeEvent | Tile.obj | debug, object-file gap fill, medium
-// pdb params: apChangedVal
-// pdb locals: pcurrReactionListA
-void __cdecl NotifyHandlersByKey(unsigned int uiKey)
+// Notify in registration order. The PC list insertion at 00a0a130 skips
+// consecutive duplicates, not all repeated references in the expression.
+void __cdecl NotifyHandlersByKey(Tile::Value* source)
 {
-    A0A220Node* pkIter = 0;
-    A0A220Handler* pkItem;  // declared but never used in this build
-    unsigned int ItemUpdateArray;      // declared but never used in this build
-    if (g_kA0A220Handlers.GetAt(uiKey, pkIter)) {
-        while (pkIter) {
-            pkIter->m_pkItem->Notify(0);
-            pkIter = pkIter->m_pkNext;
+    auto& reactions = FnvTile::ReactionsBySource();
+    auto found = reactions.find(source);
+    if (found == reactions.end())
+        return;
+
+    std::vector<Tile::Value*> pending;
+    for (auto* action : found->second) {
+        if (pending.empty() || pending.back() != action->dependent)
+            pending.push_back(action->dependent);
+    }
+    // A callback can detach itself or another listener. Never retain a map
+    // iterator, a pointer to an action, or a vector reference across it.
+    for (auto* target : pending) {
+        auto live = reactions.find(source);
+        if (live == reactions.end())
+            break;
+        for (auto* action : live->second) {
+            if (action->dependent == target) {
+                target->Evaluate(false);
+                break;
+            }
         }
     }
 }
-
 class InventoryMenuSetting {
 public:
     const char* FUN_00403df0();
 };
-struct SystemLocaleState : InventoryMenuSetting {};
-extern SystemLocaleState gSystemLocaleState;
 class GlobalObject_0040c150 : public InventoryMenuSetting {};
 extern GlobalObject_0040c150 g_011d4378;
 extern InventoryMenuSetting DAT_011d29b8;
@@ -1953,7 +1750,6 @@ extern InventoryMenuSetting DAT_011d4d50;
 extern InventoryMenuSetting DAT_011d40b4;
 extern InventoryMenuSetting DAT_011d2acc;
 extern GlobalObject_0040c150 g_011d4918;
-int __cdecl BSstrcmp(const char*, const char*);
 namespace tile_crt { int __cdecl strcpy_s(char*, unsigned int, const char*); }
 void __cdecl BSstrupr(char*, int);
 struct FUN_0055d520_shell { char* TESObjectREFR_GetFullName(); };
@@ -1972,7 +1768,7 @@ struct BarterCategoryLabelView {
     int unk28;
     int unk2c;
     int unk30;
-    P09TileS* primaryTile;
+    Tile* primaryTile;
     int unk38;
     int unk3c;
     int unk40;
@@ -2000,7 +1796,7 @@ struct BarterCategoryLabelView {
     int unk98;
     int primaryCategory;
     int secondaryCategory;
-    void BarterMenu_SetFilterModeTitle(P09TileS* apTitleTile);
+    void BarterMenu_SetFilterModeTitle(Tile* apTitleTile);
 };
 
 // @fnv 0x007301f0
@@ -2008,11 +1804,12 @@ struct BarterCategoryLabelView {
 // pdb: BarterMenu::SetFilterModeTitle | BarterMenu.obj | debug, call graph, high
 // pdb params: apTitleTile
 // pdb locals: bFIGS, emode, strtemp
-void BarterCategoryLabelView::BarterMenu_SetFilterModeTitle(P09TileS* apTitleTile)
+void BarterCategoryLabelView::BarterMenu_SetFilterModeTitle(Tile* apTitleTile)
 {
-    char text[260];
+    char text[260] = {};
     int selection = apTitleTile == primaryTile ? primaryCategory : secondaryCategory;
-    bool isLocalized = BSstrcmp(gSystemLocaleState.FUN_00403df0(), "ENGLISH") != 0;
+    const char* language = g_011c3cb4.String();
+    const bool isLocalized = !language || std::strcmp(language, "ENGLISH") != 0;
     switch (selection) {
     case 0:
         if (apTitleTile == primaryTile) {
@@ -2052,592 +1849,333 @@ void BarterCategoryLabelView::BarterMenu_SetFilterModeTitle(P09TileS* apTitleTil
     apTitleTile->Set(0xfc4, text, true);
 }
 
-namespace TraitRegistration {
-void Tile_AddToTable(const char*,int);bool FUN_00707b40();extern unsigned char DAT_011d8a84,DAT_011d8c50;
-extern char DAT_010345e4;
-extern char DAT_0103a454;
-extern char DAT_0103c034;
-extern char DAT_0103c83c;
-extern char DAT_01044c0c;
-extern char DAT_0106ec74;
-extern char DAT_0106ec7c;
-extern char DAT_0106f488;
-extern char DAT_0106f490;
-extern char DAT_0106fc9c;
-extern char DAT_01076f20;
-extern char DAT_01076f38;
-extern char DAT_01077c6c;
-extern char DAT_01077c78;
-extern char DAT_01078bc0;
-extern char DAT_01086f50;
-extern char DAT_0108dff8;
-extern char DAT_01093f84;
-extern char DAT_01093f8c;
-extern char DAT_01093f98;
-extern char DAT_01093fa0;
-extern char DAT_01093fa8;
-extern char DAT_01093fac;
-extern char DAT_01093fb0;
-extern char DAT_01093fc4;
-extern char DAT_01093fcc;
-extern char DAT_01093fd4;
-extern char DAT_01093fdc;
-extern char DAT_01093fe4;
-extern char DAT_01093fe8;
-extern char DAT_01093ff4;
-extern char DAT_01094004;
-extern char DAT_01094010;
-extern char DAT_0109401c;
-extern char DAT_01094028;
-extern char DAT_01094034;
-extern char DAT_01094040;
-extern char DAT_0109404c;
-extern char DAT_01094058;
-extern char DAT_01094064;
-extern char DAT_01094070;
-extern char DAT_0109407c;
-extern char DAT_01094088;
-extern char DAT_01094090;
-extern char DAT_0109409c;
-extern char DAT_010940a8;
-extern char DAT_010940b0;
-extern char DAT_010940b8;
-extern char DAT_010940c0;
-extern char DAT_010940c8;
-extern char DAT_010940d0;
-extern char DAT_010940d8;
-extern char DAT_010940e0;
-extern char DAT_010940e8;
-extern char DAT_010940f0;
-extern char DAT_010940f8;
-extern char DAT_01094100;
-extern char DAT_01094108;
-extern char DAT_01094110;
-extern char DAT_01094118;
-extern char DAT_01094120;
-extern char DAT_01094128;
-extern char DAT_01094130;
-extern char DAT_01094138;
-extern char DAT_01094144;
-extern char DAT_01094150;
-extern char DAT_01094158;
-extern char DAT_01094168;
-extern char DAT_01094178;
-extern char DAT_01094184;
-extern char DAT_01094190;
-extern char DAT_0109419c;
-extern char DAT_010941b0;
-extern char DAT_010941c0;
-extern char DAT_010941c4;
-extern char DAT_010941cc;
-extern char DAT_010941d8;
-extern char DAT_010941e4;
-extern char DAT_010941f0;
-extern char DAT_010941f8;
-extern char DAT_01094204;
-extern char DAT_0109420c;
-extern char DAT_01094218;
-extern char DAT_01094220;
-extern char DAT_01094228;
-extern char DAT_0109422c;
-extern char DAT_01094234;
-extern char DAT_0109423c;
-extern char DAT_01094244;
-extern char DAT_01094250;
-extern char DAT_0109425c;
-extern char DAT_01094268;
-extern char DAT_01094274;
-extern char DAT_0109427c;
-extern char DAT_01094284;
-extern char DAT_01094290;
-extern char DAT_0109429c;
-extern char DAT_010942a8;
-extern char DAT_010942b4;
-extern char DAT_010942c0;
-extern char DAT_010942cc;
-extern char DAT_010942d8;
-extern char DAT_010942e4;
-extern char DAT_010942ec;
-extern char DAT_010942f4;
-extern char DAT_010942fc;
-extern char DAT_01094308;
-extern char DAT_01094314;
-extern char DAT_01094320;
-extern char DAT_01094330;
-extern char DAT_0109433c;
-extern char DAT_01094344;
-extern char DAT_0109434c;
-extern char DAT_01094358;
-extern char DAT_01094364;
-extern char DAT_01094370;
-extern char DAT_01094378;
-extern char DAT_01094384;
-extern char DAT_0109438c;
-extern char DAT_01094394;
-extern char DAT_01094398;
-extern char DAT_010943a0;
-extern char DAT_010943a4;
-extern char DAT_010943ac;
-extern char DAT_010943b0;
-extern char DAT_010943bc;
-extern char DAT_010943c4;
-extern char DAT_010943c8;
-extern char DAT_010943cc;
-extern char DAT_010943d4;
-extern char DAT_010943d8;
-extern char DAT_010943dc;
-extern char DAT_010943e0;
-extern char DAT_010943e4;
-extern char DAT_010943e8;
-extern char DAT_010943ec;
-extern char DAT_010943f0;
-extern char DAT_010943f8;
-extern char DAT_010943fc;
-extern char DAT_01094400;
-extern char DAT_01094408;
-extern char DAT_01094410;
-extern char DAT_01094414;
-extern char DAT_01094418;
-extern char DAT_0109441c;
-extern char DAT_01094428;
-extern char DAT_01094438;
-extern char DAT_01094448;
-extern char DAT_01094458;
-extern char DAT_01094468;
-extern char DAT_0109447c;
-extern char DAT_01094490;
-extern char DAT_010944a4;
-extern char DAT_010944bc;
-extern char DAT_010944d0;
-extern char DAT_010944dc;
-extern char DAT_010944ec;
-extern char DAT_010944fc;
-extern char DAT_0109450c;
-extern char DAT_0109451c;
-extern char DAT_0109452c;
-extern char DAT_01094544;
-extern char DAT_01094554;
-extern char DAT_01094564;
-extern char DAT_01094574;
-extern char DAT_01094580;
-extern char DAT_0109458c;
-extern char DAT_0109459c;
-extern char DAT_010945ac;
-extern char DAT_010945bc;
-extern char DAT_010945c8;
-extern char DAT_010945d8;
-extern char DAT_010945e8;
-extern char DAT_010945f8;
-extern char DAT_01094604;
-extern char DAT_01094614;
-extern char DAT_01094624;
-extern char DAT_01094634;
-extern char DAT_01094644;
-extern char DAT_01094654;
-extern char DAT_01094664;
-extern char DAT_01094674;
-extern char DAT_01094684;
-extern char DAT_01094690;
-extern char DAT_0109469c;
-extern char DAT_010946a4;
-extern char DAT_010946ac;
-extern char DAT_010946b8;
-extern char DAT_010946c0;
-extern char DAT_010946c8;
-extern char DAT_010946cc;
-extern char DAT_010946d0;
-extern char DAT_010946d8;
-extern char DAT_010946e0;
-extern char DAT_010946ec;
-extern char DAT_010946f8;
-extern char DAT_01094704;
-extern char DAT_01094710;
-extern char DAT_0109471c;
-extern char DAT_01094728;
-extern char DAT_01094734;
-extern char DAT_01094740;
-extern char DAT_0109474c;
-extern char DAT_01094758;
-extern char DAT_0109476c;
-extern char DAT_01094778;
-extern char DAT_01094788;
-extern char DAT_01094798;
-extern char DAT_010947a8;
-extern char DAT_010947b8;
-extern char DAT_010947c8;
-extern char DAT_010947d8;
-extern char DAT_010947e4;
-extern char DAT_010947f0;
-extern char DAT_01094800;
-extern char DAT_01094814;
-extern char DAT_01094824;
-extern char DAT_01094834;
-extern char DAT_0109483c;
-extern char DAT_01094844;
-extern char DAT_0109484c;
-extern char DAT_01094854;
-extern char DAT_01094860;
-extern char DAT_01094868;
 // @fnv 0x009ff970
-// src: COMMUNITY 0x009ff970
-// pdb: Tile::LoadTextTable | Tile.obj | retail, upstream name already matches, high
-void Tile_LoadTextTable(){
-Tile_AddToTable(&DAT_01094868, -1);
-Tile_AddToTable(&DAT_0106ec74, 0);
-Tile_AddToTable(&DAT_0106ec7c, 1);
-Tile_AddToTable(&DAT_01094860, 1);
-Tile_AddToTable(&DAT_01094854, 2);
-Tile_AddToTable(&DAT_0109484c, 4);
-Tile_AddToTable(&DAT_01094844, 5);
-Tile_AddToTable(&DAT_0109483c, 6);
-Tile_AddToTable(&DAT_01094834, -1);
-Tile_AddToTable(&DAT_01094824, 101);
-Tile_AddToTable(&DAT_01094814, 102);
-Tile_AddToTable(&DAT_01094800, 6008);
-Tile_AddToTable(&DAT_010947f0, 103);
-Tile_AddToTable(&DAT_0106f490, (unsigned char)((DAT_011d8a84 && bool(DAT_011d8c50 ? 0 : 1)) ? 1 : 0));
-Tile_AddToTable(&DAT_010947e4, 0);
-Tile_AddToTable(&DAT_0106f488, (unsigned char)((DAT_011d8a84 && bool(DAT_011d8c50 ? 0 : 1)) ? 1 : 0));
-Tile_AddToTable(&DAT_010947d8, 1);
-Tile_AddToTable(&DAT_010947c8, FUN_00707b40());
-Tile_AddToTable(&DAT_010947b8, 110);
-Tile_AddToTable(&DAT_010947a8, 111);
-Tile_AddToTable(&DAT_01094798, 112);
-Tile_AddToTable(&DAT_01094788, -1);
-Tile_AddToTable(&DAT_01094778, 0);
-Tile_AddToTable(&DAT_0109476c, -1);
-Tile_AddToTable(&DAT_01094758, 9);
-Tile_AddToTable(&DAT_0109474c, 9);
-Tile_AddToTable(&DAT_01094740, 10);
-Tile_AddToTable(&DAT_01094734, 11);
-Tile_AddToTable(&DAT_01094728, 12);
-Tile_AddToTable(&DAT_0109471c, 13);
-Tile_AddToTable(&DAT_01094710, 14);
-Tile_AddToTable(&DAT_01094704, 15);
-Tile_AddToTable(&DAT_010946f8, 16);
-Tile_AddToTable(&DAT_01077c78, 17);
-Tile_AddToTable(&DAT_01077c6c, 18);
-Tile_AddToTable(&DAT_010946ec, 17);
-Tile_AddToTable(&DAT_010946e0, 18);
-Tile_AddToTable(&DAT_010946d8, 902);
-Tile_AddToTable(&DAT_010946d0, 905);
-Tile_AddToTable(&DAT_010946cc, 904);
-Tile_AddToTable(&DAT_010946c8, 904);
-Tile_AddToTable(&DAT_010946c0, 901);
-Tile_AddToTable(&DAT_010946b8, 906);
-Tile_AddToTable(&DAT_010946ac, 999);
-Tile_AddToTable(&DAT_0103c83c, 903);
-Tile_AddToTable(&DAT_010946a4, 907);
-Tile_AddToTable(&DAT_0109469c, 908);
-Tile_AddToTable(&DAT_01094690, 1017);
-Tile_AddToTable(&DAT_01094684, 1026);
-Tile_AddToTable(&DAT_01094674, 1048);
-Tile_AddToTable(&DAT_01094664, 1008);
-Tile_AddToTable(&DAT_01094654, 1009);
-Tile_AddToTable(&DAT_01094644, 1020);
-Tile_AddToTable(&DAT_01094634, 1004);
-Tile_AddToTable(&DAT_01094624, 1002);
-Tile_AddToTable(&DAT_01094614, 1007);
-Tile_AddToTable(&DAT_01094604, 1014);
-Tile_AddToTable(&DAT_010945f8, 1023);
-Tile_AddToTable(&DAT_010945e8, 1001);
-Tile_AddToTable(&DAT_010945d8, 1059);
-Tile_AddToTable(&DAT_010945c8, 1051);
-Tile_AddToTable(&DAT_010945bc, 1013);
-Tile_AddToTable(&DAT_010945ac, 1016);
-Tile_AddToTable(&DAT_0109459c, 1036);
-Tile_AddToTable(&DAT_0109458c, 1012);
-Tile_AddToTable(&DAT_01094580, 1003);
-Tile_AddToTable(&DAT_01094574, 1018);
-Tile_AddToTable(&DAT_01094564, 1027);
-Tile_AddToTable(&DAT_01094554, 1035);
-Tile_AddToTable(&DAT_01094544, 1061);
-Tile_AddToTable(&DAT_0109452c, 1058);
-Tile_AddToTable(&DAT_0109451c, 1047);
-Tile_AddToTable(&DAT_0109450c, 1053);
-Tile_AddToTable(&DAT_010944fc, 1054);
-Tile_AddToTable(&DAT_010944ec, 1055);
-Tile_AddToTable(&DAT_010944dc, 1057);
-Tile_AddToTable(&DAT_010944d0, 1056);
-Tile_AddToTable(&DAT_010944bc, 1060);
-Tile_AddToTable(&DAT_010944a4, 1075);
-Tile_AddToTable(&DAT_01094490, 1074);
-Tile_AddToTable(&DAT_0109447c, 1076);
-Tile_AddToTable(&DAT_01094468, 1080);
-Tile_AddToTable(&DAT_01094458, 1081);
-Tile_AddToTable(&DAT_01094448, 1082);
-Tile_AddToTable(&DAT_01094438, 1077);
-Tile_AddToTable(&DAT_01094428, 1083);
-Tile_AddToTable(&DAT_0109441c, 1084);
-Tile_AddToTable(&DAT_01094418, 2010);
-Tile_AddToTable(&DAT_01094414, 2001);
-Tile_AddToTable(&DAT_01094410, 2018);
-Tile_AddToTable(&DAT_01094408, 2009);
-Tile_AddToTable(&DAT_01094400, 2000);
-Tile_AddToTable(&DAT_010943fc, 2004);
-Tile_AddToTable(&DAT_010943f8, 2014);
-Tile_AddToTable(&DAT_010943f0, 2008);
-Tile_AddToTable(&DAT_010943ec, 2012);
-Tile_AddToTable(&DAT_010943e8, 2013);
-Tile_AddToTable(&DAT_01076f38, 2016);
-Tile_AddToTable(&DAT_010943e4, 2017);
-Tile_AddToTable(&DAT_010943e0, 2006);
-Tile_AddToTable(&DAT_010943dc, 2005);
-Tile_AddToTable(&DAT_010943d8, 2007);
-Tile_AddToTable(&DAT_010943d4, 2003);
-Tile_AddToTable(&DAT_010943cc, 2003);
-Tile_AddToTable(&DAT_010943c8, 2015);
-Tile_AddToTable(&DAT_010943c4, 2020);
-Tile_AddToTable(&DAT_010943bc, 2021);
-Tile_AddToTable(&DAT_010943b0, 2022);
-Tile_AddToTable(&DAT_010943ac, 2019);
-Tile_AddToTable(&DAT_01044c0c, 2023);
-Tile_AddToTable(&DAT_010943a4, 2011);
-Tile_AddToTable(&DAT_010943a0, 2002);
-Tile_AddToTable(&DAT_01094398, 3002);
-Tile_AddToTable(&DAT_01094394, 3003);
-Tile_AddToTable(&DAT_0109438c, 3004);
-Tile_AddToTable(&DAT_01094384, 3001);
-Tile_AddToTable(&DAT_0103a454, 4009);
-Tile_AddToTable(&DAT_01094378, 4050);
-Tile_AddToTable(&DAT_01094370, 4020);
-Tile_AddToTable(&DAT_01094364, 4085);
-Tile_AddToTable(&DAT_01094358, 4022);
-Tile_AddToTable(&DAT_0109434c, 4022);
-Tile_AddToTable(&DAT_01094344, 4004);
-Tile_AddToTable(&DAT_0109433c, 4039);
-Tile_AddToTable(&DAT_01094330, 4043);
-Tile_AddToTable(&DAT_01094320, 4072);
-Tile_AddToTable(&DAT_01094314, 4011);
-Tile_AddToTable(&DAT_01094308, 4032);
-Tile_AddToTable(&DAT_010942fc, 4031);
-Tile_AddToTable(&DAT_010942f4, 4032);
-Tile_AddToTable(&DAT_010942ec, 4031);
-Tile_AddToTable(&DAT_010942e4, 4014);
-Tile_AddToTable(&DAT_010942d8, 4006);
-Tile_AddToTable(&DAT_0103c034, 4013);
-Tile_AddToTable(&DAT_010942cc, 4073);
-Tile_AddToTable(&DAT_010942c0, 4078);
-Tile_AddToTable(&DAT_010942b4, 4079);
-Tile_AddToTable(&DAT_010942a8, 4074);
-Tile_AddToTable(&DAT_0109429c, 4075);
-Tile_AddToTable(&DAT_01094290, 4076);
-Tile_AddToTable(&DAT_01094284, 4077);
-Tile_AddToTable(&DAT_0109427c, 4080);
-Tile_AddToTable(&DAT_01094274, 4081);
-Tile_AddToTable(&DAT_01094268, 4034);
-Tile_AddToTable(&DAT_0109425c, 4046);
-Tile_AddToTable(&DAT_01094250, 4044);
-Tile_AddToTable(&DAT_01094244, 4045);
-Tile_AddToTable(&DAT_0109423c, 4025);
-Tile_AddToTable(&DAT_01094234, 4019);
-Tile_AddToTable(&DAT_0109422c, 4016);
-Tile_AddToTable(&DAT_01094228, 4010);
-Tile_AddToTable(&DAT_01094220, 4030);
-Tile_AddToTable(&DAT_01094218, 4023);
-Tile_AddToTable(&DAT_0109420c, 4052);
-Tile_AddToTable(&DAT_01094204, 4087);
-Tile_AddToTable(&DAT_010941f8, 4012);
-Tile_AddToTable(&DAT_010941f0, 4008);
-Tile_AddToTable(&DAT_010941e4, 4033);
-Tile_AddToTable(&DAT_010941d8, 4035);
-Tile_AddToTable(&DAT_010941cc, 4053);
-Tile_AddToTable(&DAT_010941c4, 4029);
-Tile_AddToTable(&DAT_010941c0, 4018);
-Tile_AddToTable(&DAT_010941b0, 4047);
-Tile_AddToTable(&DAT_0109419c, 4048);
-Tile_AddToTable(&DAT_01094190, 4090);
-Tile_AddToTable(&DAT_01094184, 4091);
-Tile_AddToTable(&DAT_01094178, 4092);
-Tile_AddToTable(&DAT_01094168, 4037);
-Tile_AddToTable(&DAT_01094158, 4007);
-Tile_AddToTable(&DAT_01094150, 4036);
-Tile_AddToTable(&DAT_01094144, 4084);
-Tile_AddToTable(&DAT_0108dff8, 4015);
-Tile_AddToTable(&DAT_01094138, 4089);
-Tile_AddToTable(&DAT_01094130, 4021);
-Tile_AddToTable(&DAT_01094128, 4100);
-Tile_AddToTable(&DAT_01094120, 4101);
-Tile_AddToTable(&DAT_01094118, 4102);
-Tile_AddToTable(&DAT_01094110, 4103);
-Tile_AddToTable(&DAT_01094108, 4104);
-Tile_AddToTable(&DAT_01094100, 4105);
-Tile_AddToTable(&DAT_010940f8, 4106);
-Tile_AddToTable(&DAT_010940f0, 4107);
-Tile_AddToTable(&DAT_010940e8, 4108);
-Tile_AddToTable(&DAT_010940e0, 4109);
-Tile_AddToTable(&DAT_010940d8, 4110);
-Tile_AddToTable(&DAT_010940d0, 4111);
-Tile_AddToTable(&DAT_010940c8, 4112);
-Tile_AddToTable(&DAT_010940c0, 4113);
-Tile_AddToTable(&DAT_010940b8, 4114);
-Tile_AddToTable(&DAT_010940b0, 4115);
-Tile_AddToTable(&DAT_010940a8, 4116);
-Tile_AddToTable(&DAT_0106fc9c, 4003);
-Tile_AddToTable(&DAT_0109409c, 4082);
-Tile_AddToTable(&DAT_01094090, 4083);
-Tile_AddToTable(&DAT_01094088, 4017);
-Tile_AddToTable(&DAT_0109407c, 4027);
-Tile_AddToTable(&DAT_01094070, 4028);
-Tile_AddToTable(&DAT_01094064, 4026);
-Tile_AddToTable(&DAT_01094058, 4061);
-Tile_AddToTable(&DAT_0109404c, 4062);
-Tile_AddToTable(&DAT_01094040, 4063);
-Tile_AddToTable(&DAT_01094034, 4064);
-Tile_AddToTable(&DAT_01094028, 4065);
-Tile_AddToTable(&DAT_0109401c, 4066);
-Tile_AddToTable(&DAT_01094010, 4067);
-Tile_AddToTable(&DAT_01094004, 4068);
-Tile_AddToTable(&DAT_01093ff4, 4071);
-Tile_AddToTable(&DAT_01093fe8, 4054);
-Tile_AddToTable(&DAT_01093fe4, 4055);
-Tile_AddToTable(&DAT_01093fdc, 4056);
-Tile_AddToTable(&DAT_01093fd4, 4057);
-Tile_AddToTable(&DAT_01093fcc, 4058);
-Tile_AddToTable(&DAT_010345e4, 4001);
-Tile_AddToTable(&DAT_01076f20, 4002);
-Tile_AddToTable(&DAT_01093fc4, 4024);
-Tile_AddToTable(&DAT_01093fb0, 4088);
-Tile_AddToTable(&DAT_01086f50, 5005);
-Tile_AddToTable(&DAT_01093fac, 5002);
-Tile_AddToTable(&DAT_01093fa8, 5008);
-Tile_AddToTable(&DAT_01093fa0, 5001);
-Tile_AddToTable(&DAT_01078bc0, 5006);
-Tile_AddToTable(&DAT_01093f98, 5004);
-Tile_AddToTable(&DAT_01093f8c, 5009);
-Tile_AddToTable(&DAT_01093f84, 5007);
-}
+// PC order matters: the controller traits query availability separately.
+void __cdecl Tile_LoadTextTable()
+{
+    Tile_AddToTable("&generic;", -1);
+    Tile_AddToTable("&false;", 0);
+    Tile_AddToTable("&true;", 1);
+    Tile_AddToTable("&left;", 1);
+    Tile_AddToTable("&center;", 2);
+    Tile_AddToTable("&right;", 4);
+    Tile_AddToTable("&up;", 5);
+    Tile_AddToTable("&down;", 6);
+    Tile_AddToTable("&scale;", -1);
+    Tile_AddToTable("&click_past;", 101);
+    Tile_AddToTable("&no_click_past;", 102);
+    Tile_AddToTable("&does_not_stack;", 6008);
+    Tile_AddToTable("&mixed_menu;", 103);
+    Tile_AddToTable("&xenon;", FnvInput::ControllerAvailable());
+    Tile_AddToTable("&console;", 0);
+    Tile_AddToTable("&xbox;", FnvInput::ControllerAvailable());
+    Tile_AddToTable("&highdef;", 1);
+    Tile_AddToTable("&widescreen;", Interface::IsWideScreen());
+    Tile_AddToTable("&glow_branch;", 110);
+    Tile_AddToTable("&noglow_branch;", 111);
+    Tile_AddToTable("&pipboymenu;", 112);
+    Tile_AddToTable("&uselocalcolor;", -1);
+    Tile_AddToTable("&nosystemcolor;", 0);
+    Tile_AddToTable("&nosound;", -1);
+    Tile_AddToTable("&default_accept;", 9);
+    Tile_AddToTable("&xbuttona;", 9);
+    Tile_AddToTable("&xbuttonb;", 10);
+    Tile_AddToTable("&xbuttonx;", 11);
+    Tile_AddToTable("&xbuttony;", 12);
+    Tile_AddToTable("&xbuttonlt;", 13);
+    Tile_AddToTable("&xbuttonrt;", 14);
+    Tile_AddToTable("&xbuttonlb;", 15);
+    Tile_AddToTable("&xbuttonrb;", 16);
+    Tile_AddToTable("&xbuttonls;", 17);
+    Tile_AddToTable("&xbuttonrs;", 18);
+    Tile_AddToTable("&xbuttonl;", 17);
+    Tile_AddToTable("&xbuttonr;", 18);
+    Tile_AddToTable("image", 902);
+    Tile_AddToTable("menu", 905);
+    Tile_AddToTable("3d", 904);
+    Tile_AddToTable("nif", 904);
+    Tile_AddToTable("rect", 901);
+    Tile_AddToTable("hotrect", 906);
+    Tile_AddToTable("template", 999);
+    Tile_AddToTable("text", 903);
+    Tile_AddToTable("window", 907);
+    Tile_AddToTable("radial", 908);
+    Tile_AddToTable("&AudioMenu;", 1017);
+    Tile_AddToTable("&BookMenu;", 1026);
+    Tile_AddToTable("&CharGenMenu;", 1048);
+    Tile_AddToTable("&ContainerMenu;", 1008);
+    Tile_AddToTable("&DialogMenu;", 1009);
+    Tile_AddToTable("&GameplayMenu;", 1020);
+    Tile_AddToTable("&HUDMainMenu;", 1004);
+    Tile_AddToTable("&InventoryMenu;", 1002);
+    Tile_AddToTable("&LoadingMenu;", 1007);
+    Tile_AddToTable("&LockPickMenu;", 1014);
+    Tile_AddToTable("&MapMenu;", 1023);
+    Tile_AddToTable("&MessageMenu;", 1001);
+    Tile_AddToTable("&TutorialMenu;", 1059);
+    Tile_AddToTable("&TextEditMenu;", 1051);
+    Tile_AddToTable("&StartMenu;", 1013);
+    Tile_AddToTable("&QuantityMenu;", 1016);
+    Tile_AddToTable("&RaceSexMenu;", 1036);
+    Tile_AddToTable("&SleepWaitMenu;", 1012);
+    Tile_AddToTable("&StatsMenu;", 1003);
+    Tile_AddToTable("&VideoMenu;", 1018);
+    Tile_AddToTable("&LevelUpMenu;", 1027);
+    Tile_AddToTable("&RepairMenu;", 1035);
+    Tile_AddToTable("&ItemModMenu;", 1061);
+    Tile_AddToTable("&RepairServicesMenu;", 1058);
+    Tile_AddToTable("&CreditsMenu;", 1047);
+    Tile_AddToTable("&BarterMenu;", 1053);
+    Tile_AddToTable("&SurgeryMenu;", 1054);
+    Tile_AddToTable("&HackingMenu;", 1055);
+    Tile_AddToTable("&ComputersMenu;", 1057);
+    Tile_AddToTable("&VATSMenu;", 1056);
+    Tile_AddToTable("&SPECIALBookMenu;", 1060);
+    Tile_AddToTable("&CompanionWheelMenu;", 1075);
+    Tile_AddToTable("&LoveTesterMenu;", 1074);
+    Tile_AddToTable("&TraitSelectMenu;", 1076);
+    Tile_AddToTable("&SlotMachineMenu;", 1080);
+    Tile_AddToTable("&BlackJackMenu;", 1081);
+    Tile_AddToTable("&RouletteMenu;", 1082);
+    Tile_AddToTable("&RecipeMenu;", 1077);
+    Tile_AddToTable("&CaravanMenu;", 1083);
+    Tile_AddToTable("&TraitMenu;", 1084);
+    Tile_AddToTable("abs", 2010);
+    Tile_AddToTable("add", 2001);
+    Tile_AddToTable("and", 2018);
+    Tile_AddToTable("ceil", 2009);
+    Tile_AddToTable("copy", 2000);
+    Tile_AddToTable("div", 2004);
+    Tile_AddToTable("eq", 2014);
+    Tile_AddToTable("floor", 2008);
+    Tile_AddToTable("gt", 2012);
+    Tile_AddToTable("gte", 2013);
+    Tile_AddToTable("lt", 2016);
+    Tile_AddToTable("lte", 2017);
+    Tile_AddToTable("max", 2006);
+    Tile_AddToTable("min", 2005);
+    Tile_AddToTable("mod", 2007);
+    Tile_AddToTable("mul", 2003);
+    Tile_AddToTable("mult", 2003);
+    Tile_AddToTable("neq", 2015);
+    Tile_AddToTable("not", 2020);
+    Tile_AddToTable("onlyif", 2021);
+    Tile_AddToTable("onlyifnot", 2022);
+    Tile_AddToTable("or", 2019);
+    Tile_AddToTable("ref", 2023);
+    Tile_AddToTable("round", 2011);
+    Tile_AddToTable("sub", 2002);
+    Tile_AddToTable("name", 3002);
+    Tile_AddToTable("src", 3003);
+    Tile_AddToTable("trait", 3004);
+    Tile_AddToTable("value", 3001);
+    Tile_AddToTable("alpha", 4009);
+    Tile_AddToTable("animation", 4050);
+    Tile_AddToTable("blue", 4020);
+    Tile_AddToTable("brightness", 4085);
+    Tile_AddToTable("child_count", 4022);
+    Tile_AddToTable("childcount", 4022);
+    Tile_AddToTable("class", 4004);
+    Tile_AddToTable("clicked", 4039);
+    Tile_AddToTable("clicksound", 4043);
+    Tile_AddToTable("mouseoversound", 4072);
+    Tile_AddToTable("disablefade", 4011);
+    Tile_AddToTable("cropoffsetx", 4032);
+    Tile_AddToTable("cropoffsety", 4031);
+    Tile_AddToTable("cropx", 4032);
+    Tile_AddToTable("cropy", 4031);
+    Tile_AddToTable("clips", 4014);
+    Tile_AddToTable("clipwindow", 4006);
+    Tile_AddToTable("depth", 4013);
+    Tile_AddToTable("draggable", 4073);
+    Tile_AddToTable("dragdeltax", 4078);
+    Tile_AddToTable("dragdeltay", 4079);
+    Tile_AddToTable("dragstartx", 4074);
+    Tile_AddToTable("dragstarty", 4075);
+    Tile_AddToTable("dragoffsetx", 4076);
+    Tile_AddToTable("dragoffsety", 4077);
+    Tile_AddToTable("dragx", 4080);
+    Tile_AddToTable("dragy", 4081);
+    Tile_AddToTable("explorefade", 4034);
+    Tile_AddToTable("fileheight", 4046);
+    Tile_AddToTable("filename", 4044);
+    Tile_AddToTable("filewidth", 4045);
+    Tile_AddToTable("font", 4025);
+    Tile_AddToTable("green", 4019);
+    Tile_AddToTable("height", 4016);
+    Tile_AddToTable("id", 4010);
+    Tile_AddToTable("ishtml", 4030);
+    Tile_AddToTable("justify", 4023);
+    Tile_AddToTable("linecount", 4052);
+    Tile_AddToTable("linegap", 4087);
+    Tile_AddToTable("listindex", 4012);
+    Tile_AddToTable("locus", 4008);
+    Tile_AddToTable("menufade", 4033);
+    Tile_AddToTable("mouseover", 4035);
+    Tile_AddToTable("pagecount", 4053);
+    Tile_AddToTable("pagenum", 4029);
+    Tile_AddToTable("red", 4018);
+    Tile_AddToTable("repeatvertical", 4047);
+    Tile_AddToTable("repeathorizontal", 4048);
+    Tile_AddToTable("rotateangle", 4090);
+    Tile_AddToTable("rotateaxisx", 4091);
+    Tile_AddToTable("rotateaxisy", 4092);
+    Tile_AddToTable("shiftclicked", 4037);
+    Tile_AddToTable("stackingtype", 4007);
+    Tile_AddToTable("string", 4036);
+    Tile_AddToTable("systemcolor", 4084);
+    Tile_AddToTable("target", 4015);
+    Tile_AddToTable("texatlas", 4089);
+    Tile_AddToTable("tile", 4021);
+    Tile_AddToTable("user0", 4100);
+    Tile_AddToTable("user1", 4101);
+    Tile_AddToTable("user2", 4102);
+    Tile_AddToTable("user3", 4103);
+    Tile_AddToTable("user4", 4104);
+    Tile_AddToTable("user5", 4105);
+    Tile_AddToTable("user6", 4106);
+    Tile_AddToTable("user7", 4107);
+    Tile_AddToTable("user8", 4108);
+    Tile_AddToTable("user9", 4109);
+    Tile_AddToTable("user10", 4110);
+    Tile_AddToTable("user11", 4111);
+    Tile_AddToTable("user12", 4112);
+    Tile_AddToTable("user13", 4113);
+    Tile_AddToTable("user14", 4114);
+    Tile_AddToTable("user15", 4115);
+    Tile_AddToTable("user16", 4116);
+    Tile_AddToTable("visible", 4003);
+    Tile_AddToTable("wheelable", 4082);
+    Tile_AddToTable("wheelmoved", 4083);
+    Tile_AddToTable("width", 4017);
+    Tile_AddToTable("wraplimit", 4027);
+    Tile_AddToTable("wraplines", 4028);
+    Tile_AddToTable("wrapwidth", 4026);
+    Tile_AddToTable("xbuttona", 4061);
+    Tile_AddToTable("xbuttonb", 4062);
+    Tile_AddToTable("xbuttonx", 4063);
+    Tile_AddToTable("xbuttony", 4064);
+    Tile_AddToTable("xbuttonlt", 4065);
+    Tile_AddToTable("xbuttonrt", 4066);
+    Tile_AddToTable("xbuttonlb", 4067);
+    Tile_AddToTable("xbuttonrb", 4068);
+    Tile_AddToTable("xbuttonstart", 4071);
+    Tile_AddToTable("xdefault", 4054);
+    Tile_AddToTable("xup", 4055);
+    Tile_AddToTable("xdown", 4056);
+    Tile_AddToTable("xleft", 4057);
+    Tile_AddToTable("xright", 4058);
+    Tile_AddToTable("x", 4001);
+    Tile_AddToTable("y", 4002);
+    Tile_AddToTable("zoom", 4024);
+    Tile_AddToTable("resolutionconverter", 4088);
+    Tile_AddToTable("child", 5005);
+    Tile_AddToTable("me", 5002);
+    Tile_AddToTable("io", 5008);
+    Tile_AddToTable("parent", 5001);
+    Tile_AddToTable("screen", 5006);
+    Tile_AddToTable("sibling", 5004);
+    Tile_AddToTable("grandparent", 5009);
+    Tile_AddToTable("globals", 5007);
 }
 
-struct MenuDepthController;
-struct UpdateTreeNode;
-struct UpdateNode { UpdateNode* next; UpdateNode* prev; UpdateTreeNode* data; };
-struct MenuDepthController {
- virtual void m0(); virtual void SetDepth(int, UpdateTreeNode*);
- int unk04, unk08, unk0c, unk10, unk14;
- int depth;
-};
-struct UpdateTreeNode {
- virtual void v0(); virtual void v1(); virtual void v2(); virtual int GetType();
- UpdateNode* children;
- int unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24;
- UpdateTreeNode* parent;
- __forceinline UpdateTreeNode* GetParent() { return parent; }
- __forceinline UpdateNode* GetChildren() { return children; }
- float FUN_00a011b0(int);
- const char* Tile_GetString(int);
- MenuDepthController* Tile_GetMenu();
- UpdateTreeNode* Tile_GetMenuTile();
- void Tile_SetChangeFlag(int);
- void Tile_Set(int,float,bool);
- UpdateTreeNode* Tile_FinalPostParse(int, float, int);
-};
 // @fnv 0x00a037e0
 // src: XBOX_PDB 0x00a037e0
-// pdb: Tile::FinalPostParse | Tile.obj | retail, upstream name already matches, high
-// pdb params: aiTrait, afValue, axString
-// pdb locals: pparent, fthickness, pmenu, ptile, xelem
-UpdateTreeNode* UpdateTreeNode::Tile_FinalPostParse(int aiTrait, float afValue, int axString)
+Tile* Tile::FinalPostParse(int trait, float value, const char*)
 {
- UpdateTreeNode* aBound; MenuDepthController* aCurrent; float aLast; UpdateTreeNode* aReadObject;
- UpdateNode* aBipedNode; MenuDepthController* aOther; UpdateTreeNode* aContext; UpdateTreeNode* aList1; UpdateTreeNode* aPrevious; int aMargin; UpdateNode* aOuter2; UpdateTreeNode** aLocation;
- if (aiTrait == 0xfa1 || aiTrait == 0xfa2 || aiTrait == 0xfad) {
-  if (aiTrait == 0xfad) {
-   aLast = afValue;
-   aReadObject = this;
-   while ((aContext = aReadObject->parent) && (aList1 = aReadObject->parent, aPrevious = aList1->parent)) {
-    if (aReadObject->FUN_00a011b0(0xfa8) != 0.0) aLast += aReadObject->FUN_00a011b0(0xfad);
-    aReadObject = aReadObject->parent;
-   }
-   aCurrent = Tile_GetMenu();
-   aBound = Tile_GetMenuTile();
-   if (aCurrent && aBound && aBound != this && aCurrent && aLast > (aMargin = aCurrent->depth)) aCurrent->depth = (int)aLast;
-  }
-  if (FUN_00a011b0(0xfa6) != 0.0) Tile_SetChangeFlag(0x80);
-  Tile_SetChangeFlag(1); return this;
- }
- if (GetType() == 0x387 && (aiTrait == 0xfba || aiTrait == 0xfbb || aiTrait == 0xfbc || aiTrait == 0xff7 || aiTrait == 0xfbd || aiTrait == 0xfbe || aiTrait == 0xfb9 || aiTrait == 0xfb7)) {
-  Tile_SetChangeFlag(2); return this;
- }
- if ((aiTrait == 0xfb1 || aiTrait == 0xfb0 || aiTrait == 0xfc0 || aiTrait == 0xfbf) && GetType() == 0x386) {
-  if (FUN_00a011b0(0xfa6) != 0.0) Tile_SetChangeFlag(0x80);
-  Tile_SetChangeFlag(0x10); return this;
- }
- if (aiTrait == 0xfa6 && (GetType() == 0x386 || GetType() == 0x385)) { Tile_SetChangeFlag(0x80); return this; }
- if (aiTrait == 0xfae && (GetType() == 0x386 || GetType() == 0x387)) {
-  Tile_SetChangeFlag(0x100);
-  aOuter2 = children;
-  aBipedNode = aOuter2;
-  while (aBipedNode) {
-   aLocation = &aBipedNode->data;
-   aBipedNode = aBipedNode->next;
-   (*aLocation)->Tile_Set(0xfae,FUN_00a011b0(0xfae),true);
-  }
-  return this;
- }
- if (aiTrait == 0xfa3) { Tile_SetChangeFlag(4); return this; }
- if (aiTrait == 0xfa9 || aiTrait == 0xfb2 || aiTrait == 0xfb3 || aiTrait == 0xfb4 || aiTrait == 0xff4 || aiTrait == 0xff5) {
-  if (GetType() == 0x386 || GetType() == 0x387) Tile_SetChangeFlag(8);
-  return this;
- }
- if (aiTrait == 0xfcc && GetType() == 0x386 && Tile_GetString(0xfcc)) { Tile_SetChangeFlag(0x20); return this; }
- if (aiTrait == 0xfcc && GetType() == 0x388 && Tile_GetString(0xfcc)) { Tile_SetChangeFlag(0x40); return this; }
- if (aiTrait == 0xfa8) { Tile_SetChangeFlag(0x200); return this; }
- if (aiTrait == 0xfaa) {
-  aOther = Tile_GetMenu();
-  if (aOther) aOther->SetDepth((int)afValue,this);
- }
- if (aiTrait == 0xffa || aiTrait == 0xffb || aiTrait == 0xffc) { Tile_SetChangeFlag(1); return this; }
- return 0;
+    switch (trait) {
+    case 0xfad: {
+        float thickness = value;
+        for (Tile* p = this; p->pParent && p->pParent->pParent; p = p->pParent) {
+            if (p->GetFloat(0xfa8) != 0.0f)
+                thickness += p->GetFloat(0xfad);
+        }
+        Menu* menu = GetMenu();
+        if (menu && GetMenuTile() != this && thickness > menu->iMenuThickness)
+            menu->iMenuThickness = static_cast<int>(thickness);
+        [[fallthrough]];
+    }
+    case 0xfa1: case 0xfa2:
+        if (GetFloat(0xfa6) != 0.0f)
+            Tile_SetChangeFlag(0x80);
+        Tile_SetChangeFlag(1);
+        return this;
+    case 0xfba: case 0xfbb: case 0xfbc: case 0xff7:
+    case 0xfbd: case 0xfbe: case 0xfb9: case 0xfb7:
+        if (GetType() != eText)
+            return nullptr;
+        Tile_SetChangeFlag(2);
+        return this;
+    case 0xfb1: case 0xfb0: case 0xfc0: case 0xfbf:
+        if (GetType() != eImage)
+            return nullptr;
+        if (GetFloat(0xfa6) != 0.0f)
+            Tile_SetChangeFlag(0x80);
+        Tile_SetChangeFlag(0x10);
+        return this;
+    case 0xfa6:
+        if (GetType() != eImage && GetType() != eRect)
+            return nullptr;
+        Tile_SetChangeFlag(0x80);
+        return this;
+    case 0xfae:
+        if (GetType() != eImage && GetType() != eText)
+            return nullptr;
+        Tile_SetChangeFlag(0x100);
+        for (auto* child = xChildren.m_pkHead; child; ) {
+            Tile* tile = child->tile;
+            child = child->next;
+            tile->Set(0xfae, GetFloat(0xfae), true);
+        }
+        return this;
+    case 0xfa3:
+        Tile_SetChangeFlag(4);
+        return this;
+    case 0xfa9: case 0xfb2: case 0xfb3: case 0xfb4: case 0xff4: case 0xff5:
+        if (GetType() == eImage || GetType() == eText)
+            Tile_SetChangeFlag(8);
+        return this;
+    case 0xfcc:
+        if (GetType() == eImage && GetString(0xfcc))
+            Tile_SetChangeFlag(0x20);
+        else if (GetType() == e3D && GetString(0xfcc))
+            Tile_SetChangeFlag(0x40);
+        else
+            return nullptr;
+        return this;
+    case 0xfa8:
+        Tile_SetChangeFlag(0x200);
+        return this;
+    case 0xfaa:
+        if (Menu* menu = GetMenu())
+            menu->AssignTileByID(static_cast<int>(value), this);
+        return this;
+    case 0xffa: case 0xffb: case 0xffc:
+        Tile_SetChangeFlag(1);
+        return this;
+    default:
+        return nullptr;
+    }
 }
-
-namespace fnv_00a0a300 {
-int __cdecl FUN_00ec6da0(const char*, const char*);
-unsigned int __cdecl strlen(const char*);
-int __cdecl strcpy_s(char*, unsigned int, const char*);
-
-struct TileValueStr {
-    int m_iValueId;
-    Tile* pTile;
-    float fValue;
-    char* pString;
-    void RefreshA();
-    void RefreshB(bool);
-    void SetString(const char* apString, bool abUpdate);
-};
-
 // @fnv 0x00a0a300
-// pdb: Tile::Value::SetString | Tile.obj | retail, upstream name already matches, high, not renamed: the link is the existing name itself, so its spelling stays; only the method name matches, on a class other than the PDB class, so its parameter names are not applied
-// pdb params (unverified): apString, abClearActions
-// pdb locals (unverified): bforceUpdate, uiLen
-void TileValueStr::SetString(const char* apString, bool abUpdate)
+void Tile::Value::SetString(const char* text, bool clearActions)
 {
-    const char* pCur;
-    char* pOld;
-    unsigned int uiLen6;
-    char* pNew3;
-    char* pDest4;
-    bool kBChanged = (!pString && apString) || (pString && !apString) ||
-                    (pString && apString && (pCur = pString, FUN_00ec6da0(pCur, apString)));
-    if (pString) {
-        pOld = pString;
-        g_memoryManager.Deallocate(pOld);
-        pString = 0;
+    const bool changed = pString && text ? strcmp(pString, text) != 0 : pString != text;
+    // The source may belong to this same trait. Copy before releasing it.
+    char* copy = nullptr;
+    if (text) {
+        const size_t bytes = strlen(text) + 1;
+        copy = static_cast<char*>(g_memoryManager.Allocate(bytes));
+        strcpy_s(copy, bytes, text);
     }
-    if (apString) {
-        uiLen6 = strlen(apString);
-        pNew3 = (char*)g_memoryManager.Allocate(uiLen6 + 1);
-        pString = pNew3;
-        pDest4 = pString;
-        strcpy_s(pDest4, uiLen6 + 1, apString);
-    }
+    if (pString)
+        g_memoryManager.Deallocate(pString);
+    pString = copy;
     fValue = 0.0f;
-    if (abUpdate)
-        RefreshA();
-    RefreshB(kBChanged);
+    if (clearActions)
+        ClearActions();
+    Evaluate(changed);
 }
-}  // namespace fnv_00a0a300
-
 extern "C" int __cdecl tolower(int c);
 
 struct FUN_00a0d1b0_cls {

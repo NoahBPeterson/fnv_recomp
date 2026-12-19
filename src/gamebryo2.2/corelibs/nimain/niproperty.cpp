@@ -1,102 +1,37 @@
-// gamebryo2.2/corelibs/nimain/niproperty.cpp: NiProperty (3 functions)
+// Property stream methods are shared with the scene support library.
+// 0x00a5d7f0: fnv_native_objectnet_stream.inl (NiProperty::LoadBinary).
+// 0x00a5d7c0: fnv_native_scene_updates.inl (NiProperty::Update).
+#include "NiAlphaProperty.h"
 
-#include "../../../../include/NiTimeController.h"
-#include "../../../../include/NiProperty.h"
-#include "../../../../include/NiStream.h"
-#include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiUpdateData.h"
-#include "../../../../include/StrArr.h"
+// Shared by debug text, water, the sky and model setup. The PC mask is
+// read as a word; the following alpha-test threshold is a separate byte.
+#if !defined(_WIN64)
+static_assert(offsetof(NiAlphaProperty, m_uFlags) == 0x18, "PC alpha flags");
+#endif
 
-// The shared declaration does not expose the stream position or callbacks.
-template <class T> inline void NiBinaryStream::Read(T& value)
+// @fnv 0x00633ba0
+void NiAlphaProperty::NiAlphaProperty_SetBit(bool enabled, unsigned short mask)
 {
-    unsigned int size = sizeof(T);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) +=
-        (*reinterpret_cast<ReadFunction*>(reinterpret_cast<char*>(this) + 8))(this, &value, sizeof(T), &size, 1);
+    if (enabled)
+        m_uFlags |= mask;
+    else
+        m_uFlags &= ~mask;
 }
 
-// Accessors for the stream's opaque fields retain the original layout.
-inline unsigned int NiStream::GetFileVersion() const
+// @fnv 0x0049ed90
+void NiAlphaProperty::NiAlphaProperty_SetAlphaBlending(bool enabled)
 {
-    return *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0xd8);
+    NiAlphaProperty_SetBit(enabled, 1);
 }
 
-inline NiBinaryStream* NiStream::GetBinaryStream()
+// @fnv 0x004393c0
+void NiAlphaProperty::SetFlag512(bool enabled)
 {
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c);
+    NiAlphaProperty_SetBit(enabled, 0x200);
 }
 
-inline void NiStream::SetLastNiTimeControllerFlags(unsigned short flags)
+// @fnv 0x00636000
+void NiAlphaProperty::NiAlphaProperty_SetNoSorter(bool enabled)
 {
-    *reinterpret_cast<unsigned short*>(reinterpret_cast<char*>(this) + 0x288) = flags;
-}
-
-// @fnv 0x00a5d7f0
-// pdb: NiProperty::LoadBinary | NiProperty.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: usFlags
-void NiProperty::LoadBinary(NiStream& kStream)
-{
-    NiObjectNET::LoadBinary(kStream);
-
-    if (kStream.GetFileVersion() < 0x0a000102)
-    {
-        // Pre-10.0.1.2 files carry the block's property flags in the stream.
-        unsigned short usPropertyFlags;
-        kStream.GetBinaryStream()->Read(usPropertyFlags);
-        kStream.SetLastNiTimeControllerFlags(usPropertyFlags);
-    }
-}
-
-struct PropHack00a5d7c0
-{
-    char _pad[12];
-    NiTimeController* m_pControllers;
-    void UpdateControllerChain(NiUpdateData& UpdateData);
-};
-// @fnv 0x00a5d7c0
-// pdb: NiProperty::Update | NiProperty.obj | retail, vtable slot, high
-// pdb params: UpdateData
-// pdb locals: pkControl
-void PropHack00a5d7c0::UpdateControllerChain(NiUpdateData& UpdateData)
-{
-    NiTimeController* pkControl = m_pControllers;
-    while (pkControl)
-    {
-        pkControl->Update(UpdateData);
-        pkControl = pkControl->m_spNext.m_pObject;
-    }
-}
-
-inline unsigned short StrArr::GetSize() const
-{
-    return m_usSize;
-}
-inline unsigned short StrArr::GetMaxSize() const
-{
-    return m_usMaxSize;
-}
-inline unsigned short StrArr::GetGrowBy() const
-{
-    return m_usGrowBy;
-}
-struct FUN_00a62a40_this
-{
-    void NiObjectNET_GetViewerStrings(StrArr*);
-    void AppendString(StrArr*);
-};
-extern char const* const g_011f4408_arg1;
-char* __cdecl _FUN_00a7d330(char const*);
-// Appends the string returned by _FUN_00a7d330(g_011f4408_arg1) to pkStrings, growing the array if it is full.
-// @fnv 0x00a5d850
-// pdb: NiProperty::GetViewerStrings | NiProperty.obj | retail, call graph, high
-// pdb params: pkStrings
-void FUN_00a62a40_this::AppendString(StrArr* pkStrings)
-{
-    NiObjectNET_GetViewerStrings(pkStrings);
-    char* pcStr = _FUN_00a7d330(g_011f4408_arg1);
-    unsigned int uiSize = static_cast<const StrArr*>(pkStrings)->GetSize();
-    if (uiSize >= pkStrings->GetMaxSize())
-        pkStrings->SetSize(uiSize + pkStrings->GetGrowBy());
-    pkStrings->SetAt(uiSize, pcStr);
+    NiAlphaProperty_SetBit(enabled, 0x2000);
 }

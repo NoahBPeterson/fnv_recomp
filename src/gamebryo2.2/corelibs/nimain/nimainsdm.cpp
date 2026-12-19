@@ -3,7 +3,9 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiDefaultBound.h"
 #include "../../../../include/NiStream.h"
+#include "../../../../include/NiRangeLODData.h"
 
 struct MM
 {
@@ -89,7 +91,6 @@ void __cdecl NiTexturingProperty__SDMShutdown();
 void __cdecl NiStencilProperty__SDMShutdown();
 void __cdecl NiMaterialProperty__SDMShutdown();
 void __cdecl NiImageConverter__SDMShutdown();
-void __cdecl FreeGlobalAlias();
 void __cdecl NiShadeProperty__SDMShutdown();
 void __cdecl NiTAbstractPoolAllocatorSingleThread_unsigned_int__SDMShutdown();
 void __cdecl NiCullingProperty__SDMShutdown();
@@ -154,7 +155,6 @@ extern char const* const g_011f5ed8_arg0;
 extern char const* const g_011f5ee0_arg0;
 extern char const* const g_011f5ee8_arg0;
 extern char const* const g_011f5ef0_arg0;
-extern char const* const g_011f5ef8_arg0;
 extern char const* const g_011f5f0c_arg0;
 extern char const* const g_011f5f14_arg0;
 extern char const* const g_011f5f1c_arg0;
@@ -220,7 +220,7 @@ void __cdecl NiMainSDM_Shutdown()
         NiStream::UnregisterObjectLoader((char const*)&DAT_0109f0a0);
         NiStream::UnregisterObjectLoader((char const*)&g_011f4a90_arg0);
         NiStream::UnregisterObjectLoader((char const*)&g_011f4a98_arg0);
-        NiStream::UnregisterObjectLoader((char const*)&g_011f5ef8_arg0);
+        NiStream::UnregisterObjectLoader("NiRangeLODData");
         NiStream::UnregisterObjectLoader("NiRotatingParticles");
         NiStream::UnregisterObjectLoader("NiRotatingParticlesData");
         NiStream::UnregisterObjectLoader((char const*)&g_011f5ee8_arg0);
@@ -273,7 +273,7 @@ void __cdecl NiMainSDM_Shutdown()
         NiRenderer__SDMShutdown();
         DestroyGlobalPool();
         ReleasePendingTable();
-        FreeGlobalAlias();
+        NiPoint3::ShutdownPoint3();
         FUN_00a8f730::Release();
         NiSingleShaderMaterialLibrary__SDMShutdown();
         NiMaterialLibrary__SDMShutdown();
@@ -284,9 +284,6 @@ void __cdecl NiMainSDM_Shutdown()
 }
 
 extern char DAT_011f5b80;
-extern NiPoint3 DAT_011f426c;
-extern NiPoint3 DAT_011f4288;
-extern float DAT_011f4294;
 void __cdecl NiGlobalStringTable__SDMInit();
 void __cdecl InitTrigTables();
 void __cdecl FUN_00a9c2a0();
@@ -336,7 +333,6 @@ void __cdecl NiParticleMeshesData_CreateObject();
 void __cdecl NiPersistentSrcTextureRendererData_CreateObject();
 void __cdecl CreateSpawnedPixelData();
 void __cdecl NiPointLight_CreateObject();
-void __cdecl CreateRangeLODData();
 void __cdecl CreateObj_a96();
 void __cdecl AllocateAndConstruct();
 void __cdecl NiScreenElements_CreateObject();
@@ -375,7 +371,6 @@ void __cdecl NiScreenGeometryData_CreateObject();
 void __cdecl NiScreenPolygon_CreateObject();
 void __cdecl NiScreenGeometryData__SDMInit();
 void __cdecl FUN_00a62110();
-void __cdecl NiPoint3__SDMInit();
 void __cdecl NiSingleShaderMaterialLibrary__SDMInit();
 void __cdecl CreateSdmDerived();
 void __cdecl NiProcessorSpecificCode_OptimizeMainEngineForProcessor();
@@ -416,7 +411,6 @@ extern const char DAT_0109f0d4;
 extern const char DAT_0109f0c4;
 extern const char DAT_0109dc94;
 extern const char DAT_0109de0c;
-extern const char DAT_0109f090;
 extern const char DAT_0109f07c;
 extern const char DAT_0109f064;
 extern const char DAT_0109f054;
@@ -476,8 +470,8 @@ void __cdecl InitializeGameSystems()
         NiStencilProperty__SDMInit();
         FUN_00a6b410();
         CreateCullingProperty();
-        DAT_011f4294 = 0.0f;
-        DAT_011f4288 = DAT_011f426c;
+        DAT_011f4288.m_fRadius = 0.0f;
+        DAT_011f4288.m_kCenter = NiPoint3::ZERO;
         CreateImageConverter();
         NiStream__SDMInit();
         FUN_00a64900(&DAT_0109df08, BSPackedAdditionalGeometryData_CreateObject);
@@ -518,7 +512,7 @@ void __cdecl InitializeGameSystems()
         FUN_00a64900(&DAT_0109f0a0, NiPersistentSrcTextureRendererData_CreateObject);
         FUN_00a64900(&DAT_0109dc94, CreateSpawnedPixelData);
         FUN_00a64900(&DAT_0109de0c, NiPointLight_CreateObject);
-        FUN_00a64900(&DAT_0109f090, CreateRangeLODData);
+        NiStream::RegisterObjectLoader("NiRangeLODData", CreateRangeLODData);
         FUN_00a64900(&DAT_0109f07c, NiParticles_CreateObject);
         FUN_00a64900(&DAT_0109f064, CreateObj_a96);
         FUN_00a64900(&DAT_0109f054, AllocateAndConstruct);
@@ -558,7 +552,7 @@ void __cdecl InitializeGameSystems()
         FUN_00a64900(&DAT_0109ef48, NiScreenPolygon_CreateObject);
         NiScreenGeometryData__SDMInit();
         FUN_00a62110();
-        NiPoint3__SDMInit();
+        NiPoint3::InitializePoint3();
         Object_DoNothing();
         NiSingleShaderMaterialLibrary__SDMInit();
         CreateSdmDerived();

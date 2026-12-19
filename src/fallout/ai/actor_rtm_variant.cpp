@@ -10,6 +10,7 @@ public:
     unsigned int GetFormType();
 };
 #include "../../../include/Actor.h"
+#include "../../../include/BSFadeMultipliers.h"
 #include "../../../include/NiAVObject.h"
 #include "../../../include/CombatController.h"
 #include "../../../include/NiBound.h"
@@ -421,7 +422,6 @@ extern int DAT_012683ec;
 extern const double DAT_01012060;
 extern const double DAT_01021798;
 
-float __cdecl BSFadeNode_GetFadeOutMultiplier(int aiSetting);
 LodManager* __cdecl BSShaderManager_GetAccumulator();
 bool __cdecl Main_GetSceneIsComplex();
 void __cdecl bhkBlendController_DoKnockDown(NiNode* apObject, NiPoint3* arDirection, int abKill, float afTime, int abNoForce);
@@ -515,7 +515,7 @@ void Actor::UpdateMovement_00886cb0(float afDelta, int aiUnused)
             NiObject* pFade = reinterpret_cast<NiObject*>(p3D->IsFadeNode());
             if (pFade)
             {
-                float fRatio = fDistance / BSFadeNode_GetFadeOutMultiplier(3);
+                float fRatio = fDistance / BSFadeNode_GetFadeOutMultiplier(_LODMultType::ACTORS);
                 bFar = fRatio > pFade->GetFloatAtOffsetB0();
             }
             LodManager* pLod = BSShaderManager_GetAccumulator();

@@ -25,7 +25,7 @@ public:
         float coordinates[4];
     };
 
-    Bound();
+    Bound() {}
     __forceinline float Radius()
     {
         return radius;

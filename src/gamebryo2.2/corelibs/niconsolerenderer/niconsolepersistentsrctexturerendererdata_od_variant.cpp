@@ -107,7 +107,7 @@ extern int _data_011c16bc;
 // @fnv 0x00c361a0
 // src: EXE 0x00c361a0
 // pdb: BSMultiBound::CreateObject | BSMultiBound.obj | retail, upstream name already matches, high
-BSMultiBound* BSMultiBound_CreateObject()
+NiObject* __cdecl BSMultiBound_CreateObject()
 {
     return new BSMultiBound;
 }

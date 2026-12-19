@@ -8,6 +8,8 @@
 #include "../../../include/RaceSexMenu.h"
 #include "../../../include/FORenderedMenuRaceSex.h"
 #include "../../../include/PlayerCharacter.h"
+#include "../../../include/RendererAspect.h"
+#include "fnv_screen_size.h"
 
 // src/fallout/interface/forenderedmenuracesex.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout/interface/forenderedmenuracesex.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -922,14 +924,9 @@ struct xShadow
 xShadow* xF450b80(int);
 int xRand();
 void xF4b7660(xAV*);
-bool xF707b50();
-int xF4dc200();
-int xF4dc1f0();
 float xF57dd70(float);
 void xF709d50(xCam*, float);
 int xF40df90();
-extern bool xg_b_11f9426;
-extern int xg_i_11f9434;
 
 static const char s_szScreen[] = "Screen";
 static const char s_szSexBtn[] = "SexBtn:0";
@@ -1021,7 +1018,7 @@ void xRenderedMenu::Init()
         qhxpxJd = 80.0f;
     else
         qhxpxJd = *xg_f_11db570.Setting_Float_00403e20();
-    if (!xF707b50() && !xg_b_11f9426)
+    if (!Renderer_GetWidescreen() && !DAT_011f9426)
         qhxpxJd *= 0.75;
     if (FUN_009b6600() == 1 || FUN_009b6600() == 0)
         qdqWL->NiAVObject_SetTranslate_004bc1f0(qhxpxJd, 0.0f, *xg_f_11db5cc.Setting_Float_00403e20());
@@ -1043,13 +1040,15 @@ void xRenderedMenu::Init()
     qnuVZg.m_fFarPlane = xF45c670()->GetFar();
     qnuVZg.m_fNearPlane = *xg_f_1203144.Setting_Float_00403e20();
     qSVM->NiCamera_SetMaxFarNearRatio(qnuVZg.m_fFarPlane / qnuVZg.m_fNearPlane);
-    float qvyWyw = (float)(xg_b_11f9426 ? xg_i_11f9434 : xF4dc200()) / xF4dc1f0();
+    // PC 007fd1d0: a resized mode retains the requested height, not the requested width.
+    const int height = DAT_011f9426 ? DAT_011f9434 : Renderer_GetScreenHeight();
+    const float heightOverWidth = static_cast<float>(static_cast<double>(height) / static_cast<int>(Renderer_GetScreenWidth()));
     float qkbsJ = 0.75f;
     qahtre = *xg_f_1203150.Setting_Float_00403e20() * 0.01745329238474369 * *xg_f_11db5ec.Setting_Float_00403e20();
     qnuVZg.m_fLeftBound = -xF57dd70(qahtre) * qkbsJ;
     qnuVZg.m_fRightBound = xF57dd70(qahtre) * qkbsJ;
-    qnuVZg.m_fBottomBound = -xF57dd70(qahtre) * qvyWyw * qkbsJ;
-    qnuVZg.m_fTopBound = xF57dd70(qahtre) * qvyWyw * qkbsJ;
+    qnuVZg.m_fBottomBound = -xF57dd70(qahtre) * heightOverWidth * qkbsJ;
+    qnuVZg.m_fTopBound = xF57dd70(qahtre) * heightOverWidth * qkbsJ;
     qnuVZg.m_bOrthographic = false;
     qSVM->FUN_00a6faf0(qnuVZg);
     xF709d50(qSVM, *xg_f_11db5ec.Setting_Float_00403e20());

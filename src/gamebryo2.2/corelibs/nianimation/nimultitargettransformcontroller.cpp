@@ -534,10 +534,6 @@ void __fastcall LoadMultiTargetBinary(NiMultiTargetTransformController* self, in
 
 extern MemoryManager g_memoryManager;
 void NiFree(void*);
-inline void operator delete(void* p)
-{
-    g_memoryManager.Deallocate(p);
-}
 void __fastcall DestroyControllerBase(NiTimeController*) throw();
 // @fnv 0x00a2fb70
 void __fastcall DestroyMultiTargetController(NiMultiTargetTransformController* self) throw()

@@ -1,148 +1,13 @@
-// bssystemutilities/console/bsdlcsystemutility_console.cpp: DownloadableContentManager, BSSystemUtility, OwnQ (11 functions)
+// PC downloadable content enumeration and marketplace access.
 
-#include <stddef.h>
+#include <new>
 #include "../../../include/BSSystemUtility.h"
 #include "../../../include/BSSimpleList.h"
 #include "../../../include/MemoryManager.h"
 
-// No shared DownloadableContentManager definition is available yet.
-class ContentMountRecord;
-class DownloadableContentEntry;
-class DownloadableContentInfo;
-class DownloadableContentManager
-{
-  public:
-    typedef void(__cdecl* MOUNT_CALLBACK)(unsigned int, unsigned int, bool, const ContentMountRecord*);
-    unsigned int m_uiContentCount;
-    DownloadableContentEntry* m_pFirstService;
-    DownloadableContentInfo* m_pSecondService;
-    BSSimpleList<ContentMountRecord*> m_kContentEntries;
-    BSSimpleList<ContentMountRecord*> m_kMountedPackages;
-    BSSimpleList<char*> m_kMountedPackageNames;
-    static DownloadableContentManager& BSDLCSystemUtility_QInstance();
-    bool IsDLCAvailable();
-    bool IsContentAvailable();
-    void UnmountDLC();
-    unsigned int BSDLCSystemUtility_MountDLC(unsigned int anPlayerIndex, MOUNT_CALLBACK cb);
-};
-
-// @fnv 0x004c69f0
-// pdb: Setting::operator char const * | InventoryChanges.obj | debug, call graph, medium
-bool DownloadableContentManager::IsDLCAvailable()
-{
-    return IsContentAvailable();
-}
-
-// @fnv 0x005dfa10
-// pdb: BSSystemUtility::QDLCUtility | TESDataHandler.obj | debug, upstream name already matches, high
-DownloadableContentManager& BSSystemUtility::QDLCUtility()
-{
-    return DownloadableContentManager::BSDLCSystemUtility_QInstance();
-}
-
-// @fnv 0x00af2b10
-// src: XBOX_RETAIL_PDB 0x00af2b10
-// pdb: BSDLCSystemUtility::MountDLC | BSDLCSystemUtility_Xenon.obj | retail, call graph (shared callers), high
-// pdb params: anPlayerIndex, cb
-// pdb locals: count, plist, rv, package
-unsigned int DownloadableContentManager::BSDLCSystemUtility_MountDLC(unsigned int anPlayerIndex, MOUNT_CALLBACK cb)
-{
-    UnmountDLC();
-    struct MountProgress
-    {
-        BSSimpleList<ContentMountRecord*>* pkList;
-        unsigned int uiIndex;
-    } kProgress;
-    kProgress.pkList = &m_kContentEntries;
-    kProgress.uiIndex = 0;
-    struct ContentCount
-    {
-        unsigned int ItemUpdateArray;
-        BSSimpleList<ContentMountRecord*>* pkItem;
-        unsigned int uiNumValid;
-    } kCount;
-    kCount.ItemUpdateArray = 0;
-    kCount.pkItem = &m_kContentEntries;
-    while (kCount.pkItem)
-    {
-        if (kCount.pkItem->m_item)
-            ++kCount.ItemUpdateArray;
-        kCount.pkItem = kCount.pkItem->m_pkNext;
-    }
-    kCount.uiNumValid = kCount.ItemUpdateArray;
-    if (cb)
-    {
-        while (kProgress.pkList &&
-               !static_cast<unsigned char>((kProgress.pkList->m_pkNext == 0 && kProgress.pkList->m_item == 0) ? 1 : 0))
-        {
-            cb(kProgress.uiIndex++, kCount.uiNumValid - 1, true, kProgress.pkList->m_item);
-            kProgress.pkList = kProgress.pkList->m_pkNext;
-        }
-        cb(-1, -1, false, 0);
-        return 0;
-    }
-    {
-        struct ContentTotal
-        {
-            unsigned int uiTotal;
-            BSSimpleList<ContentMountRecord*>* pkCurrent;
-        } kTotal;
-        kTotal.uiTotal = 0;
-        kTotal.pkCurrent = &m_kContentEntries;
-        while (kTotal.pkCurrent)
-        {
-            if (kTotal.pkCurrent->m_item)
-                ++kTotal.uiTotal;
-            kTotal.pkCurrent = kTotal.pkCurrent->m_pkNext;
-        }
-        return kTotal.uiTotal;
-    }
-}
-
-// Zeroes the object's first three words and clears three list nodes at offsets 0xc, 0x14 and 0x1c, then returns self.
-// @fnv 0x00af27c0
-// src: XBOX_PDB 0x00af27c0
-// pdb: BSDLCSystemUtility::BSDLCSystemUtility | BSDLCSystemUtility_Xenon.obj | debug, upstream name already matches, high
-DownloadableContentManager* __fastcall BSDLCSystemUtility_BSDLCSystemUtility(DownloadableContentManager* self)
-{
-    *(unsigned int*)((char*)self + 0) = 0;
-    *(unsigned int*)((char*)self + 4) = 0;
-    *(unsigned int*)((char*)self + 8) = 0;
-    BSSimpleList<void*>* a = (BSSimpleList<void*>*)((char*)self + 0xc);
-    a->m_item = 0;
-    a->m_pkNext = 0;
-    BSSimpleList<void*>* b = (BSSimpleList<void*>*)((char*)self + 0x14);
-    b->m_item = 0;
-    b->m_pkNext = 0;
-    BSSimpleList<void*>* c = (BSSimpleList<void*>*)((char*)self + 0x1c);
-    c->m_item = 0;
-    c->m_pkNext = 0;
-    return self;
-}
+#include "fnv_native_content.h"
 
 extern MemoryManager g_memoryManager;
-struct FUN_00af2850
-{
-    ~FUN_00af2850();
-    void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-    char pad[0x24];
-};
-extern FUN_00af2850* DAT_011f7244;
-// Deletes the global object pointed to by DAT_011f7244 and clears the pointer.
-// @fnv 0x00af2760
-// src: XBOX_DEBUG_PDB 0x00af2760
-// pdb: BSDLCSystemUtility::Destroy | BSDLCSystemUtility_Xenon.obj | debug, call graph, high
-void __cdecl BSDLCSystemUtility_Destroy()
-{
-    if (DAT_011f7244)
-    {
-        delete DAT_011f7244;
-        DAT_011f7244 = 0;
-    }
-}
 
 struct S
 {
@@ -155,88 +20,7 @@ bool S::InvokeCallback(int aiUnused, void(__cdecl* b)(int, int, int), int aiValu
     return true;
 }
 
-// @fnv 0x00af2c20
-// src: COMMUNITY 0x00af2c20
-void __fastcall nullsub_(int ecx)
-{}
-
-namespace fnv_00af2850 {
-struct List_009e03e0
-{
-    void RemoveAll();
-    ~List_009e03e0()
-    {
-        RemoveAll();
-    }
-};
-
-struct BSHelper
-{
-    char _pad[8];
-    void RemoveAll();
-    ~BSHelper()
-    {
-        RemoveAll();
-    }
-};
-
-struct A60Helper
-{
-    void __thiscall ClearItems(int);
-};
-
-struct FUN_00af2850
-{
-    char _pad0[0xc];
-    BSHelper m0;
-    BSHelper m1;
-    List_009e03e0 m2;
-    ~FUN_00af2850();
-};
-
-// @fnv 0x00af2850
-// pdb: BSDLCSystemUtility::~BSDLCSystemUtility | BSDLCSystemUtility_Xenon.obj | debug, object-file run extension, low
-FUN_00af2850::~FUN_00af2850()
-{
-    int a0;
-    int a1;
-    int a2;
-    int a3;
-    int a4;
-    int a5;
-    int a6;
-    int a7;
-    int a8;
-    reinterpret_cast<A60Helper*>(this)->ClearItems(0);
-}
-}  // namespace fnv_00af2850
-
 namespace fnv_00af2940 {
-struct SaveContentDescriptor
-{
-    unsigned long DeviceID;
-    unsigned long dwContentType;
-    char szDisplayName[256];
-    char szFileName[42];
-    char _pad_132[2];
-};
-typedef char _sizecheck__XCONTENT_DATA[sizeof(SaveContentDescriptor) == 308 ? 1 : -1];
-struct ContentMountRecord
-{
-    bool IsMounted();
-    void SetMounted(bool);
-    void* DisplayName();
-    char* FileName();
-    char* RootName();
-    unsigned int DeviceID();
-    void* GetContentData();
-    void* __vecDelDtor(unsigned int);
-    SaveContentDescriptor m_kContentData;
-    char* m_pRootName;
-    bool m_bMounted;
-    char _pad_139[3];
-};
-typedef char _sizecheck_BSContentPackage[sizeof(ContentMountRecord) == 316 ? 1 : -1];
 struct FUN_00af2940_shell : public DownloadableContentManager
 {
     unsigned int AddInstalledDlcPackages(unsigned int, unsigned int);
@@ -260,67 +44,44 @@ struct DLCEntry_00af2940
     unsigned int appId;
     unsigned int name;
 };
-extern DLCEntry_00af2940 DAT_011accb8[];
-struct FUN_00b008b0
-{
-    __forceinline static void* operator new(unsigned int s)
-    {
-        return g_memoryManager.Allocate(s);
-    }
-    __forceinline static void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-    FUN_00b008b0(unsigned int);
-    int a;
-    int b;
-};
-struct FUN_00af2420_class
-{
-    void* item;
-    FUN_00af2420_class* next;
-    void FUN_00af25b0(void** apItem)
-    {
-        FUN_00af2420_class* pnode = this;
-        FUN_00af2420_class* plast = 0;
-        while (pnode)
-        {
-            plast = pnode;
-            pnode = pnode->next;
-        }
-        if (plast->item)
-        {
-            plast->next = new FUN_00af2420_class;
-            plast->next->item = *apItem;
-            plast->next->next = 0;
-        }
-        else
-            plast->item = *apItem;
-    }
-};
-struct FUN_00af2a60_obj
-{
-    void ClearItems(int);
-};
+// 0x011accb8: the PC package table contains only the sentinel.
+DLCEntry_00af2940 DAT_011accb8[] = {{~0u, 0}};
+
 // @fnv 0x00af2940
 // pdb: BSDLCSystemUtility::LoadDLC | BSDLCSystemUtility_Xenon.obj | retail, call graph, medium
 // pdb params: anPlayerIndex, anDevice
 // pdb locals: hFiles, rv, MAX_CONTENT_PACKAGES, space, num, packages, ok, DOWNLOADED_CONTENT_PATH, rootEnd, rootSz, root, i, list, package
 unsigned int FUN_00af2940_shell::AddInstalledDlcPackages(unsigned int anPlayerIndex, unsigned int anDevice)
 {
-    ((FUN_00af2a60_obj*)this)->ClearItems(1);
+    UnloadDLC(true);
     unsigned int uiInstalledCount = 0;
-    if (SteamApps())
+    if (!SteamApps())
+        return 0;
+    using Node = BSSimpleList<ContentMountRecord*>;
+    Node* tail = &m_kContentEntries;
+    for (const auto& entry : DAT_011accb8)
     {
-        for (unsigned long uiIndex = 0; DAT_011accb8[uiIndex].appId != -1; uiIndex++)
+        if (entry.appId == ~0u)
+            break;
+        if (!SteamApps()->BIsDlcInstalled(entry.appId))
+            continue;
+        void* package = g_memoryManager.Allocate(sizeof(ContentMountRecord));
+        if (!package)
+            break;
+        // 0x00af25b0 reuses the embedded head, then appends heap nodes.
+        if (tail->m_item)
         {
-            if (SteamApps()->BIsDlcInstalled(DAT_011accb8[uiIndex].appId))
+            void* node = g_memoryManager.Allocate(sizeof(Node));
+            if (!node)
             {
-                uiInstalledCount++;
-                void* package = new FUN_00b008b0(DAT_011accb8[uiIndex].name);
-                ((FUN_00af2420_class*)((char*)this + 0xc))->FUN_00af25b0(&package);
+                g_memoryManager.Deallocate(package);
+                break;
             }
+            tail->m_pkNext = new (node) Node;
+            tail = tail->m_pkNext;
         }
+        tail->m_item = new (package) ContentMountRecord(entry.name);
+        ++uiInstalledCount;
     }
     return uiInstalledCount;
 }
@@ -390,52 +151,4 @@ int FUN_00af28f0_cls::BSDLCSystemUtility_ShowMarketplace(int anPlayerIndex)
             return ((SteamFriendsObj*)SteamFriends())->v22(((SteamUtilsObj*)SteamUtils())->v9());
         }
     }
-}
-
-struct ItmQ
-{
-    ~ItmQ();
-    void operator delete(void* p)
-    {
-        int aiD[3];
-        g_memoryManager.Deallocate(p);
-    }
-};
-struct NodQ
-{
-    ItmQ* pItem;
-    NodQ* pNext;
-    bool IsEmpty()
-    {
-        return !pNext && !pItem;
-    }
-};
-struct LstQ
-{
-    NodQ kHead;
-    void ProcessEntries_00ae83e0();
-};
-struct OwnQ
-{
-    int unk00, unk04, unk08;
-    LstQ kList;
-    void nullsub_();
-    void ClearItems(bool bFlag);
-};
-// Optionally calls FUN_00af2c20 when bFlag is set, then deletes every item in kList and resets the list via FUN_00ae83e0.
-// @fnv 0x00af2a60
-// pdb: BSDLCSystemUtility::UnloadDLC | BSDLCSystemUtility_Xenon.obj | debug, object-file gap fill, medium
-// pdb params: unmount
-// pdb locals: pList
-void OwnQ::ClearItems(bool bFlag)
-{
-    if (bFlag)
-        nullsub_();
-    NodQ* pNode = &kList.kHead;
-    while (pNode && !pNode->IsEmpty())
-    {
-        delete pNode->pItem;
-        pNode = pNode->pNext;
-    }
-    kList.ProcessEntries_00ae83e0();
 }

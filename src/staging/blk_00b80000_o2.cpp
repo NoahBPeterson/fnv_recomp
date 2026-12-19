@@ -17,6 +17,7 @@ extern int DAT_010b6a20;
 #include "../../include/NiPointer.h"
 #include "../../include/ImageSpaceTexture.h"
 #include "../../include/ImageSpaceManager.h"
+#include "../../include/ImageSpaceEffect.h"
 
 #include "../../include/NiTPrimitiveArray.h"
 
@@ -29,6 +30,7 @@ extern int DAT_010b6a20;
 struct DeferredTextureArrayMember {};
 #include "../../include/MemoryManager.h"
 #include "../../include/NiAVObject.h"
+#include "../../include/NiCamera.h"
 #include "../../include/NiColor.h"
 #include "../../include/NiPlane.h"
 #include "../../include/NiRefObject.h"
@@ -10545,76 +10547,6 @@ void __cdecl AccumulateAndDispatch(int a0, int a1, int a2, int a3, int aiDelta)
     DAT_011ffa10 += aiDelta;
 }
 
-extern int DAT_011ffa30[];
-extern int DAT_011ff9d8[];
-
-// Looks up the index for a, and if its counter is zero calls virtual method 26 on the object at DAT_011f9508+0x8b8, then adds c to the counter.
-// @fnv 0x00b97d90
-// src: COMMUNITY 0x00b97d90
-// pdb: BSRenderState::SetRenderState | BSRenderState_Xenon.obj | retail, upstream name already matches, high
-// pdb params: auiRenderState, auiValue, aeLock
-void __cdecl BSRenderState_SetRenderState(unsigned int auiRenderState, unsigned int auiValue, unsigned int aeLock)
-{
-    int idx = DAT_011ffa30[auiRenderState];
-    if (DAT_011ff9d8[idx] == 0)
-    {
-        void* obj = *(void**)((char*)DAT_011f9508 + 0x8b8);
-        void** vt = *(void***)obj;
-        ((void(__thiscall*)(void*, unsigned int, unsigned int, int, int))vt[26])(obj, auiRenderState, auiValue, 0, 0);
-    }
-    DAT_011ff9d8[idx] += aeLock;
-}
-
-extern NiRenderer* DAT_011f9508;
-extern int DAT_011ff9d8[];
-extern unsigned int DAT_011ffa68;
-
-struct FUN_00b97e30_obj
-{
-    virtual void vfn00();
-    virtual void vfn01();
-    virtual void vfn02();
-    virtual void vfn03();
-    virtual void vfn04();
-    virtual void vfn05();
-    virtual void vfn06();
-    virtual void vfn07();
-    virtual void vfn08();
-    virtual void vfn09();
-    virtual void vfn10();
-    virtual void vfn11();
-    virtual void vfn12();
-    virtual void vfn13();
-    virtual void vfn14();
-    virtual void vfn15();
-    virtual void vfn16();
-    virtual void vfn17();
-    virtual void vfn18();
-    virtual void vfn19();
-    virtual void vfn20();
-    virtual void vfn21();
-    virtual void vfn22();
-    virtual void vfn23();
-    virtual void vfn24();
-    virtual void vfn25();
-    virtual void vfn26(int a, int b, int c, int d);
-};
-
-// @fnv 0x00b97e30
-// src: COMMUNITY 0x00b97e30
-// pdb: BSRenderState::SetZWriteEnable | BSRenderState_Xenon.obj | retail, upstream name already matches, high
-// pdb params: abEnabled, aeLock
-void BSRenderState_SetZWriteEnable(unsigned char abEnabled, unsigned int aeLock)
-{
-    unsigned int idx = DAT_011ffa68;
-    if (DAT_011ff9d8[idx] == 0)
-    {
-        FUN_00b97e30_obj* obj = *reinterpret_cast<FUN_00b97e30_obj**>(reinterpret_cast<char*>(DAT_011f9508) + 0x8b8);
-        obj->vfn26(14, abEnabled, 0, 0);
-    }
-    DAT_011ff9d8[idx] += aeLock;
-}
-
 struct Dispatcher
 {
     void** vtable;
@@ -10658,61 +10590,6 @@ void __cdecl BSRenderState_SetAlphaTestFuncRef(int aeFunc, int auiRef, int aeLoc
     DAT_011ff9d8[secondChannel] += aeLock;
 }
 
-namespace fnv_00b988e0 {
-struct EventHandler
-{
-    void** vtable;
-};
-struct UIService
-{
-    void** vtable;
-};
-
-extern "C" EventHandler* DAT_011ffe2c;
-extern "C" unsigned int DAT_011ffe30;
-extern "C" unsigned char DAT_011ad8ec;
-extern "C" void* DAT_011f4748;
-
-typedef void(__thiscall* NotifyEvent)(EventHandler*, unsigned int);
-typedef void(__thiscall* FinishEvent)(EventHandler*);
-typedef void(__stdcall* DispatchUI)(UIService*, unsigned int, unsigned int, unsigned int);
-
-// @fnv 0x00b988e0
-// src: COMMUNITY 0x00b988e0
-// pdb: BSBatchRenderer::EndPass | BSBatchRenderer.obj | retail, upstream name already matches, high
-void __cdecl BSBatchRenderer_EndPass()
-{
-    EventHandler* eventHandler = DAT_011ffe2c;
-    if (eventHandler != 0)
-    {
-        NotifyEvent pfnNotify = (NotifyEvent)eventHandler->vtable[0x104 / 4];
-        pfnNotify(eventHandler, DAT_011ffe30);
-
-        if (DAT_011ad8ec == 0)
-        {
-            eventHandler = DAT_011ffe2c;
-            FinishEvent pfnFinish = (FinishEvent)eventHandler->vtable[0x114 / 4];
-            pfnFinish(eventHandler);
-        }
-
-        const unsigned int eventCode = DAT_011ffe30;
-        if (eventCode == 0xfe || eventCode == 0x10b)
-        {
-            UIService* pUIService = *(UIService**)((char*)DAT_011f4748 + 0x288);
-            DispatchUI pfnDispatchUI = (DispatchUI)pUIService->vtable[0x114 / 4];
-            pfnDispatchUI(pUIService, 7, 8, 0);
-        }
-        else if (eventCode == 0x230)
-        {
-            UIService* pUIService = *(UIService**)((char*)DAT_011f4748 + 0x288);
-            DispatchUI pfnDispatchUI = (DispatchUI)pUIService->vtable[0x114 / 4];
-            pfnDispatchUI(pUIService, 2, 8, 0);
-        }
-    }
-    DAT_011ffe2c = 0;
-    DAT_011ffe30 = 0;
-}
-}  // namespace fnv_00b988e0
 
 struct FUN_00b9abc0_class
 {
@@ -11897,63 +11774,29 @@ bool Target::ShadowSceneLight_CubeFaceFrustumFrustumIntersection(int a, int b, i
 }  // namespace fnv_00b9de90
 
 
-// No shared ImageSpaceEffect header exists yet: retain its render and activity slots locally.
-// pdb: class ImageSpaceEffect, size 0x58 (here 0x4), 7 members
-class ImageSpaceEffect
-{
-public:
-    virtual void vfn00();
-    virtual void Render(NiObject*, GraphicsRenderer*, ImageSpaceEffectParam*, bool);
-    virtual void v08();
-    virtual void v0C();
-    virtual void v10();
-    virtual void v14();
-    virtual bool IsActive();
-    void SetupTextures(unsigned int, ImageSpaceTexture*, void*);
-};
-
 // Sets up a texture from pkSource on the effect at index uiEffect, renders it to the main or alt target, then clears the texture.
 // @fnv 0x00b8c730
 void ImageSpaceManager::RenderEffect(int uiEffectIndex, GraphicsRenderer* pvArg1, BSRenderedTexture* pkSource, ImageSpaceEffectParam* pvArg2,
                                      bool pvArg3)
 {
     AutoMemContext kScope(0x27);
-    ImageSpaceEffect* pkEffect = (*reinterpret_cast<ImageSpaceEffect***>(pEffectList + 4))[uiEffectIndex];
+    ImageSpaceEffect* pkEffect = reinterpret_cast<NiTPrimitiveArray<ImageSpaceEffect*>*>(pEffectList)->m_pBase[uiEffectIndex];
     ImageSpaceTexture kTexture;
     kTexture.ImageSpaceTexture_SetTexture(pkSource);
     if (pkEffect)
     {
-        pkEffect->SetupTextures(0, &kTexture, 0);
+        pkEffect->SetTexture(0, &kTexture, 0);
         pkEffect->Render(bEnablePartialRender ? *reinterpret_cast<NiPointer<NiObject>*>(spPartialScreenTriShape) : *reinterpret_cast<NiPointer<NiObject>*>(spScreenTriShape), pvArg1, pvArg2, pvArg3);
-        pkEffect->SetupTextures(0, 0, 0);
+        pkEffect->SetTexture(0, 0, 0);
     }
 }
 
-class BSRenderedTexture;
-struct NiAccumulator;
-struct NiCamera;
-
-
-struct HolderForAccum
-{
-    virtual void Unk_00();
-    virtual void Render(NiObject* apGeometry, int aiArg1, int aiArg2, int aiArg3);
-    void SetAccumulatorAt(unsigned int auiIndex, NiAccumulator* apTexture, const NiCamera* apCamera);
-};
-struct FUN_00b8c830_class
-{
-    char pad[0x1f0];
-    NiPointer<NiObject> m_kGeometry;
-    int iPad1f4;
-    NiPointer<NiObject> spAltGeometry;
-    bool bUseAlt;
-    void RenderWithTextures(HolderForAccum* apShader, int aiArg1, BSRenderedTexture* apSource0,
-                            BSRenderedTexture* apSource1, int aiArg2, int aiArg3);
-};
-// Wraps two BSRenderedTextures into ImageSpaceTextures, binds them to the shader slots 0 and 1, renders the geometry, then unbinds the slots.
+// PC 0x00b8c830: bind the destination first, then the source, and clear both
+// temporary bindings before their local textures are released.
 // @fnv 0x00b8c830
-void FUN_00b8c830_class::RenderWithTextures(HolderForAccum* apShader, int aiArg1, BSRenderedTexture* apSource0,
-                                            BSRenderedTexture* apSource1, int aiArg2, int aiArg3)
+void ImageSpaceManager::RenderWithTextures(ImageSpaceEffect* apShader, GraphicsRenderer* renderer,
+                                           BSRenderedTexture* apSource0, BSRenderedTexture* apSource1,
+                                           ImageSpaceEffectParam* params, bool endFrame)
 {
     AutoMemContext kContext(0x27);
     ImageSpaceTexture kTexture0;
@@ -11962,11 +11805,13 @@ void FUN_00b8c830_class::RenderWithTextures(HolderForAccum* apShader, int aiArg1
     kTexture1.ImageSpaceTexture_SetTexture(apSource1);
     if (apShader)
     {
-        apShader->SetAccumulatorAt(0, (NiAccumulator*)&kTexture1, 0);
-        apShader->SetAccumulatorAt(1, (NiAccumulator*)&kTexture0, 0);
-        apShader->Render(bUseAlt ? spAltGeometry : m_kGeometry, aiArg1, aiArg2, aiArg3);
-        apShader->SetAccumulatorAt(0, 0, 0);
-        apShader->SetAccumulatorAt(1, 0, 0);
+        apShader->SetTexture(0, &kTexture1, 0);
+        apShader->SetTexture(1, &kTexture0, 0);
+        auto* geometry = reinterpret_cast<NiPointer<NiObject>*>(
+            bEnablePartialRender ? spPartialScreenTriShape : spScreenTriShape);
+        apShader->Render(*geometry, renderer, params, endFrame);
+        apShader->SetTexture(0, nullptr, 0);
+        apShader->SetTexture(1, nullptr, 0);
     }
 }
 
@@ -12376,621 +12221,6 @@ bool Shader_b91f90::InitShaderPass()
     return true;
 }
 
-// Shadow/depth state stack: set the Z-enable render state on the first push at the current level, then count.
-
-class B7DE0RenderState
-{
-  public:
-    virtual void Unk_00();
-    virtual void Unk_01();
-    virtual void Unk_02();
-    virtual void Unk_03();
-    virtual void Unk_04();
-    virtual void Unk_05();
-    virtual void Unk_06();
-    virtual void Unk_07();
-    virtual void Unk_08();
-    virtual void Unk_09();
-    virtual void Unk_0A();
-    virtual void Unk_0B();
-    virtual void Unk_0C();
-    virtual void Unk_0D();
-    virtual void Unk_0E();
-    virtual void Unk_0F();
-    virtual void Unk_10();
-    virtual void Unk_11();
-    virtual void Unk_12();
-    virtual void Unk_13();
-    virtual void Unk_14();
-    virtual void Unk_15();
-    virtual void Unk_16();
-    virtual void Unk_17();
-    virtual void Unk_18();
-    virtual void Unk_19();
-    virtual void SetRenderState(int eState, unsigned int uiValue, int iUnk1, int iUnk2);
-};
-
-class B7DE0Renderer
-{
-  public:
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19C;
-    int unk1A0;
-    int unk1A4;
-    int unk1A8;
-    int unk1AC;
-    int unk1B0;
-    int unk1B4;
-    int unk1B8;
-    int unk1BC;
-    int unk1C0;
-    int unk1C4;
-    int unk1C8;
-    int unk1CC;
-    int unk1D0;
-    int unk1D4;
-    int unk1D8;
-    int unk1DC;
-    int unk1E0;
-    int unk1E4;
-    int unk1E8;
-    int unk1EC;
-    int unk1F0;
-    int unk1F4;
-    int unk1F8;
-    int unk1FC;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20C;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21C;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22C;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24C;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25C;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26C;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27C;
-    int unk280;
-    int unk284;
-    int unk288;
-    int unk28C;
-    int unk290;
-    int unk294;
-    int unk298;
-    int unk29C;
-    int unk2A0;
-    int unk2A4;
-    int unk2A8;
-    int unk2AC;
-    int unk2B0;
-    int unk2B4;
-    int unk2B8;
-    int unk2BC;
-    int unk2C0;
-    int unk2C4;
-    int unk2C8;
-    int unk2CC;
-    int unk2D0;
-    int unk2D4;
-    int unk2D8;
-    int unk2DC;
-    int unk2E0;
-    int unk2E4;
-    int unk2E8;
-    int unk2EC;
-    int unk2F0;
-    int unk2F4;
-    int unk2F8;
-    int unk2FC;
-    int unk300;
-    int unk304;
-    int unk308;
-    int unk30C;
-    int unk310;
-    int unk314;
-    int unk318;
-    int unk31C;
-    int unk320;
-    int unk324;
-    int unk328;
-    int unk32C;
-    int unk330;
-    int unk334;
-    int unk338;
-    int unk33C;
-    int unk340;
-    int unk344;
-    int unk348;
-    int unk34C;
-    int unk350;
-    int unk354;
-    int unk358;
-    int unk35C;
-    int unk360;
-    int unk364;
-    int unk368;
-    int unk36C;
-    int unk370;
-    int unk374;
-    int unk378;
-    int unk37C;
-    int unk380;
-    int unk384;
-    int unk388;
-    int unk38C;
-    int unk390;
-    int unk394;
-    int unk398;
-    int unk39C;
-    int unk3A0;
-    int unk3A4;
-    int unk3A8;
-    int unk3AC;
-    int unk3B0;
-    int unk3B4;
-    int unk3B8;
-    int unk3BC;
-    int unk3C0;
-    int unk3C4;
-    int unk3C8;
-    int unk3CC;
-    int unk3D0;
-    int unk3D4;
-    int unk3D8;
-    int unk3DC;
-    int unk3E0;
-    int unk3E4;
-    int unk3E8;
-    int unk3EC;
-    int unk3F0;
-    int unk3F4;
-    int unk3F8;
-    int unk3FC;
-    int unk400;
-    int unk404;
-    int unk408;
-    int unk40C;
-    int unk410;
-    int unk414;
-    int unk418;
-    int unk41C;
-    int unk420;
-    int unk424;
-    int unk428;
-    int unk42C;
-    int unk430;
-    int unk434;
-    int unk438;
-    int unk43C;
-    int unk440;
-    int unk444;
-    int unk448;
-    int unk44C;
-    int unk450;
-    int unk454;
-    int unk458;
-    int unk45C;
-    int unk460;
-    int unk464;
-    int unk468;
-    int unk46C;
-    int unk470;
-    int unk474;
-    int unk478;
-    int unk47C;
-    int unk480;
-    int unk484;
-    int unk488;
-    int unk48C;
-    int unk490;
-    int unk494;
-    int unk498;
-    int unk49C;
-    int unk4A0;
-    int unk4A4;
-    int unk4A8;
-    int unk4AC;
-    int unk4B0;
-    int unk4B4;
-    int unk4B8;
-    int unk4BC;
-    int unk4C0;
-    int unk4C4;
-    int unk4C8;
-    int unk4CC;
-    int unk4D0;
-    int unk4D4;
-    int unk4D8;
-    int unk4DC;
-    int unk4E0;
-    int unk4E4;
-    int unk4E8;
-    int unk4EC;
-    int unk4F0;
-    int unk4F4;
-    int unk4F8;
-    int unk4FC;
-    int unk500;
-    int unk504;
-    int unk508;
-    int unk50C;
-    int unk510;
-    int unk514;
-    int unk518;
-    int unk51C;
-    int unk520;
-    int unk524;
-    int unk528;
-    int unk52C;
-    int unk530;
-    int unk534;
-    int unk538;
-    int unk53C;
-    int unk540;
-    int unk544;
-    int unk548;
-    int unk54C;
-    int unk550;
-    int unk554;
-    int unk558;
-    int unk55C;
-    int unk560;
-    int unk564;
-    int unk568;
-    int unk56C;
-    int unk570;
-    int unk574;
-    int unk578;
-    int unk57C;
-    int unk580;
-    int unk584;
-    int unk588;
-    int unk58C;
-    int unk590;
-    int unk594;
-    int unk598;
-    int unk59C;
-    int unk5A0;
-    int unk5A4;
-    int unk5A8;
-    int unk5AC;
-    int unk5B0;
-    int unk5B4;
-    int unk5B8;
-    int unk5BC;
-    int unk5C0;
-    int unk5C4;
-    int unk5C8;
-    int unk5CC;
-    int unk5D0;
-    int unk5D4;
-    int unk5D8;
-    int unk5DC;
-    int unk5E0;
-    int unk5E4;
-    int unk5E8;
-    int unk5EC;
-    int unk5F0;
-    int unk5F4;
-    int unk5F8;
-    int unk5FC;
-    int unk600;
-    int unk604;
-    int unk608;
-    int unk60C;
-    int unk610;
-    int unk614;
-    int unk618;
-    int unk61C;
-    int unk620;
-    int unk624;
-    int unk628;
-    int unk62C;
-    int unk630;
-    int unk634;
-    int unk638;
-    int unk63C;
-    int unk640;
-    int unk644;
-    int unk648;
-    int unk64C;
-    int unk650;
-    int unk654;
-    int unk658;
-    int unk65C;
-    int unk660;
-    int unk664;
-    int unk668;
-    int unk66C;
-    int unk670;
-    int unk674;
-    int unk678;
-    int unk67C;
-    int unk680;
-    int unk684;
-    int unk688;
-    int unk68C;
-    int unk690;
-    int unk694;
-    int unk698;
-    int unk69C;
-    int unk6A0;
-    int unk6A4;
-    int unk6A8;
-    int unk6AC;
-    int unk6B0;
-    int unk6B4;
-    int unk6B8;
-    int unk6BC;
-    int unk6C0;
-    int unk6C4;
-    int unk6C8;
-    int unk6CC;
-    int unk6D0;
-    int unk6D4;
-    int unk6D8;
-    int unk6DC;
-    int unk6E0;
-    int unk6E4;
-    int unk6E8;
-    int unk6EC;
-    int unk6F0;
-    int unk6F4;
-    int unk6F8;
-    int unk6FC;
-    int unk700;
-    int unk704;
-    int unk708;
-    int unk70C;
-    int unk710;
-    int unk714;
-    int unk718;
-    int unk71C;
-    int unk720;
-    int unk724;
-    int unk728;
-    int unk72C;
-    int unk730;
-    int unk734;
-    int unk738;
-    int unk73C;
-    int unk740;
-    int unk744;
-    int unk748;
-    int unk74C;
-    int unk750;
-    int unk754;
-    int unk758;
-    int unk75C;
-    int unk760;
-    int unk764;
-    int unk768;
-    int unk76C;
-    int unk770;
-    int unk774;
-    int unk778;
-    int unk77C;
-    int unk780;
-    int unk784;
-    int unk788;
-    int unk78C;
-    int unk790;
-    int unk794;
-    int unk798;
-    int unk79C;
-    int unk7A0;
-    int unk7A4;
-    int unk7A8;
-    int unk7AC;
-    int unk7B0;
-    int unk7B4;
-    int unk7B8;
-    int unk7BC;
-    int unk7C0;
-    int unk7C4;
-    int unk7C8;
-    int unk7CC;
-    int unk7D0;
-    int unk7D4;
-    int unk7D8;
-    int unk7DC;
-    int unk7E0;
-    int unk7E4;
-    int unk7E8;
-    int unk7EC;
-    int unk7F0;
-    int unk7F4;
-    int unk7F8;
-    int unk7FC;
-    int unk800;
-    int unk804;
-    int unk808;
-    int unk80C;
-    int unk810;
-    int unk814;
-    int unk818;
-    int unk81C;
-    int unk820;
-    int unk824;
-    int unk828;
-    int unk82C;
-    int unk830;
-    int unk834;
-    int unk838;
-    int unk83C;
-    int unk840;
-    int unk844;
-    int unk848;
-    int unk84C;
-    int unk850;
-    int unk854;
-    int unk858;
-    int unk85C;
-    int unk860;
-    int unk864;
-    int unk868;
-    int unk86C;
-    int unk870;
-    int unk874;
-    int unk878;
-    int unk87C;
-    int unk880;
-    int unk884;
-    int unk888;
-    int unk88C;
-    int unk890;
-    int unk894;
-    int unk898;
-    int unk89C;
-    int unk8A0;
-    int unk8A4;
-    int unk8A8;
-    int unk8AC;
-    int unk8B0;
-    int unk8B4;
-    B7DE0RenderState* m_pCurrentRenderState;
-};
-
-extern B7DE0Renderer* g_pkB7DE0Renderer;
-extern unsigned int g_uiB7DE0Level;
-extern int g_aiB7DE0PushCounts[];
-
-// If the current level's push count is zero, sets render state 7 on the renderer, then adds iCount to that level's push count.
-// @fnv 0x00b97de0
-// src: COMMUNITY 0x00b97de0
-// pdb: BSRenderState::SetZEnable | BSRenderState_Xenon.obj | retail, upstream name already matches, high
-// pdb params: abEnabled, aeLock
-void __cdecl BSRenderState_SetZEnable(bool abEnabled, int aeLock)
-{
-    unsigned int uiTreeBlockIndex = g_uiB7DE0Level;
-    if (g_aiB7DE0PushCounts[uiTreeBlockIndex] == 0)
-        g_pkB7DE0Renderer->m_pCurrentRenderState->SetRenderState(7, abEnabled, 0, 0);
-    g_aiB7DE0PushCounts[uiTreeBlockIndex] += aeLock;
-}
-
 extern unsigned int DAT_011ffa50;
 struct FUN_00b98480_Sub
 {
@@ -13100,23 +12330,8 @@ struct PassConstants
 {
     void FUN_00b8a790(unsigned int, float, float, float, float);
 };
-struct ShaderPrimary
-{
-    virtual void PrimarySlot0();
-    int unk04, unk08, unk0c, unk10, unk14, unk18;
-    int unk1c, unk20, unk24, unk28, unk2c, unk30, unk34;
-    int unk38, unk3c, unk40, unk44, unk48, unk4c, unk50;
-    int unk54, unk58, unk5c, unk60, unk64, unk68;
-};
-struct ShaderStage
-{
-    virtual void Slot0();
-    virtual void Render(void*, void*, PassConstants*, bool);
-    void SetAccumulatorAt(unsigned int, ImageSpaceTexture*, unsigned int);
-};
-struct ShaderObject : ShaderPrimary, ShaderStage
-{
-};
+// The effect list already points to the ImageSpaceEffect subobject.
+// PC's downcast by 0x6c and upcast by the same amount cancel out.
 struct EffectB9B540
 {
     virtual void Slot0();
@@ -13131,7 +12346,7 @@ struct EffectB9B540
     bool needsInitialize;
     unsigned short unk06;
     int unk08;
-    ShaderStage** shaders;
+    ImageSpaceEffect** shaders;
     int unk10, unk14, unk18;
     PassConstants** constants;
     int unk20, unk24, unk28;
@@ -13152,7 +12367,7 @@ void EffectB9B540::ImageSpaceEffectNoise_Render(void* apGeometry, void* apRender
     if (needsInitialize)
         needsInitialize = Initialize(apParam);
     temporaryTexture.ImageSpaceTexture_BorrowRenderedTexture(50);
-    ShaderStage* shader = static_cast<ShaderObject*>(shaders[0]);
+    ImageSpaceEffect* shader = shaders[0];
     PassConstants* parameters = constants[0];
     parameters->FUN_00b8a790(0, DAT_011ffe4c, DAT_011ffe50, 0.0f, 0.0f);
     parameters->FUN_00b8a790(1, DAT_011ffe5c, DAT_011ffe60, 0.0f, 0.0f);
@@ -13160,22 +12375,24 @@ void EffectB9B540::ImageSpaceEffectNoise_Render(void* apGeometry, void* apRender
     parameters->FUN_00b8a790(3, DAT_011ffe48, 0.0f, 0.0f, 0.0f);
     parameters->FUN_00b8a790(4, DAT_011ffe7c, DAT_011ffe80, DAT_011ffe84, 0.0f);
     parameters->FUN_00b8a790(5, DAT_011ffe8c, DAT_011ffe90, DAT_011ffe94, 0.0f);
-    shader->SetAccumulatorAt(0, &temporaryTexture, 0);
-    shader->SetAccumulatorAt(1, textures[1], 1);
+    shader->SetTexture(0, &temporaryTexture, 0);
+    shader->SetTexture(1, textures[1], 1);
     textures[0]->NiShader_SetImplementation(3);
     textures[1]->NiShader_SetImplementation(3);
-    shader->Render(apGeometry, apRenderer, parameters, true);
-    shader = static_cast<ShaderObject*>(shaders[1]);
+    shader->Render(static_cast<NiObject*>(apGeometry), static_cast<GraphicsRenderer*>(apRenderer),
+                   reinterpret_cast<ImageSpaceEffectParam*>(parameters), true);
+    shader = shaders[1];
     parameters = constants[1];
     parameters->FUN_00b8a790(0, DAT_011ffe4c, DAT_011ffe50, 0.0f, 0.0f);
     parameters->FUN_00b8a790(1, DAT_011ffe5c, DAT_011ffe60, 0.0f, 0.0f);
     parameters->FUN_00b8a790(2, DAT_011ffe6c, DAT_011ffe70, 0.0f, 0.0f);
     parameters->FUN_00b8a790(3, DAT_011ffe48, 0.0f, 0.0f, 0.0f);
-    shader->SetAccumulatorAt(0, textures[0], 0);
-    shader->SetAccumulatorAt(1, &temporaryTexture, 0);
+    shader->SetTexture(0, textures[0], 0);
+    shader->SetTexture(1, &temporaryTexture, 0);
     textures[0]->NiShader_SetImplementation(3);
     textures[1]->NiShader_SetImplementation(3);
-    shader->Render(apGeometry, apRenderer, parameters, true);
+    shader->Render(static_cast<NiObject*>(apGeometry), static_cast<GraphicsRenderer*>(apRenderer),
+                   reinterpret_cast<ImageSpaceEffectParam*>(parameters), true);
     temporaryTexture.ImageSpaceTexture_ReturnRenderedTexture();
 }
 }  // namespace fnv_00b9b540
@@ -14687,396 +13904,6 @@ void __cdecl BSRenderState_SetAlphaTestEnable(unsigned char abEnabled, int aeLoc
     }
     DAT_011ff9d8[index] += aeLock;
 }
-
-namespace fnv_00b9af60 {
-
-extern Bound DAT_011f4288;
-struct Props_af60
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int m_1c;
-    unsigned int m_20;
-};
-struct Geom_af60
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    Bound* m_20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    Props_af60* m_a8;
-    Bound* GetBound()
-    {
-        return m_20 ? m_20 : &DAT_011f4288;
-    }
-};
-struct Item_af60
-{
-    Geom_af60* m_00;
-    unsigned short m_04;
-};
-struct Node1_af60
-{
-    Node1_af60* m_next;
-    Node1_af60* m_pSecondNode;
-    Item_af60* m_data;
-};
-struct NodeList1_af60
-{
-    Node1_af60* m_pFirstNode;
-    Node1_af60* m_pTail;
-    Node1_af60* m_free;
-    int m_uiItemCount;
-    void RemoveHead()
-    {
-        Node1_af60* n = m_pFirstNode;
-        if (n)
-        {
-            if (n == m_pTail)
-            {
-                m_pTail = 0;
-            }
-            Node1_af60* next = 0;
-            if (m_pFirstNode->m_next)
-            {
-                next = n->m_next;
-                next->m_pSecondNode = 0;
-            }
-            if (m_free)
-            {
-                m_free->m_pSecondNode = m_pFirstNode;
-            }
-            m_pFirstNode->m_next = m_free;
-            m_uiItemCount--;
-            m_free = m_pFirstNode;
-            m_pFirstNode = next;
-        }
-    }
-};
-struct List1_af60
-{
-    unsigned short unk00;
-    unsigned short m_02;
-    int unk04;
-    int unk08;
-    int unk0c;
-    NodeList1_af60 m_kNode;
-};
-struct Sub2c_af60
-{
-    void FUN_00b64ec0();
-};
-struct Obj_af60
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void SetState(int a, int b, int c);
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    Sub2c_af60 m_2c;
-};
-struct Entry_af60
-{
-    unsigned char m_flags;
-    unsigned char unk01;
-    unsigned short m_02;
-    int unk04;
-    Obj_af60* m_08;
-    int m_0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    float m_20;
-    void FUN_00b9a410();
-};
-struct Node2_af60
-{
-    Node2_af60* m_next;
-    Node2_af60* m_pSecondNode;
-    Entry_af60* m_data;
-};
-struct List2_af60
-{
-    Node2_af60* m_pFirstNode;
-    Node2_af60* m_pTail;
-    int m_uiItemCount;
-    void RemoveHead();
-};
-struct Lock_af60
-{
-    int m_pOwnerObject;
-    void BSSpinLock_Lock(int a);
-};
-struct Mgr_af60
-{
-    void MemoryManager_Deallocate(Entry_af60* apMem);
-};
-
-}  // namespace fnv_00b9af60
-
-struct Cam_af60
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    float m_68;
-    int unk6c;
-    int unk70;
-    float m_74;
-    int unk78;
-    int unk7c;
-    float m_80;
-};
-namespace fnv_00b9af60 {
-
-extern Lock_af60 DAT_011c5f80;
-extern int DAT_011c5f84;
-extern Node2_af60* DAT_011c5f58;
-extern Mgr_af60 DAT_011f6238;
-extern int DAT_011f91b8;
-extern char DAT_011ad80f;
-extern float DAT_01200458;
-extern int DAT_011ff9dc;
-extern int DAT_011ff9e4;
-extern double DAT_01016978;
-void __cdecl ClearPassList(int* p, int a);
-void __cdecl BSRenderState_SetZWriteEnable(int abEnabled, int aeLock);
-void __cdecl SendFloatAdd(float f, int a);
-void __cdecl BSBatchRenderer_RenderPassImmediately(Item_af60* item, unsigned int uicurrentPass, int b, int c, int d);
-extern "C" int __cdecl _isnan(double);
-
-
-inline void List2_af60::RemoveHead()
-{
-    Node2_af60* n = m_pFirstNode;
-    m_pFirstNode = n->m_next;
-    if (m_pFirstNode)
-    {
-        m_pFirstNode->m_pSecondNode = 0;
-    }
-    else
-    {
-        m_pTail = 0;
-    }
-    n->m_data = 0;
-    DAT_011c5f80.BSSpinLock_Lock(0);
-    n->m_pSecondNode = 0;
-    n->m_next = DAT_011c5f58;
-    DAT_011c5f84 -= 1;
-    DAT_011c5f58 = n;
-    if (DAT_011c5f84 == 0)
-    {
-        DAT_011c5f80.m_pOwnerObject = 0;
-    }
-    m_uiItemCount--;
-}
-static __forceinline float CalcDist(Item_af60* a, const NiPoint3& dir, bool flag)
-{
-    if (flag)
-    {
-        Bound* b = a->m_00->GetBound();
-        Bound* b2 = a->m_00->GetBound();
-        float d = b->x * dir.x + b->y * dir.y + b->z * dir.z;
-        return d - b2->radius;
-    }
-    Bound* b = a->m_00->GetBound();
-    return b->x * dir.x + b->y * dir.y + b->z * dir.z;
-}
-}  // namespace fnv_00b9af60
-
-// @fnv 0x00b9af60
-void BSBatchRenderer::UpdateVisibility(int idx, Cam_af60* cam, bool abUseRadius, float maxDist)
-{
-    using namespace fnv_00b9af60;
-    NiPoint3 dir(cam->m_68, cam->m_74, cam->m_80);
-    List1_af60* pList = reinterpret_cast<List1_af60*>(pAlphaGroupA[idx]);
-    Node1_af60* n = pList->m_kNode.m_pFirstNode;
-    Item_af60* a = n ? n->m_data : 0;
-    float dist = 0.0f;
-    if (a)
-    {
-        dist = CalcDist(a, dir, abUseRadius);
-    }
-    Entry_af60* e = reinterpret_cast<List2_af60&>(AlphaGroupList[idx]).m_uiItemCount ? reinterpret_cast<List2_af60&>(AlphaGroupList[idx]).m_pFirstNode->m_data : 0;
-    maxDist -= DAT_01016978;
-    do
-    {
-        while (e && (e->m_20 > dist || !a) && e->m_20 >= maxDist)
-        {
-            if ((e->m_flags & 1) > 0)
-            {
-                ClearPassList(&e->m_0c, 1);
-            }
-            else if (e->m_08)
-            {
-                e->m_08->SetState(1, 0x2f1, 1);
-            }
-            if (e->m_08)
-            {
-                e->m_08->m_2c.FUN_00b64ec0();
-            }
-            e->m_02 = 0;
-            e->FUN_00b9a410();
-            fnv_00b9af60::DAT_011f6238.MemoryManager_Deallocate(e);
-            reinterpret_cast<List2_af60&>(AlphaGroupList[idx]).RemoveHead();
-            e = reinterpret_cast<List2_af60&>(AlphaGroupList[idx]).m_uiItemCount ? reinterpret_cast<List2_af60&>(AlphaGroupList[idx]).m_pFirstNode->m_data : 0;
-        }
-        if (a && dist >= maxDist)
-        {
-            Props_af60* p = a->m_00->m_a8;
-            if (p && !(DAT_011f91b8 == 9 && (p->m_1c == 0x15 || p->m_1c == 0x11)))
-            {
-                bool restore;
-                if ((p->m_20 & 0x4000000) > 0 || (p->m_20 & 0x8000000) > 0)
-                {
-                    float f = DAT_01200458;
-                    restore = true;
-                    if (!DAT_011ad80f)
-                    {
-                        f = 0.0f;
-                    }
-                    BSRenderState_SetZWriteEnable(0, 1);
-                    SendFloatAdd(f, 1);
-                }
-                else
-                {
-                    restore = false;
-                }
-                BSBatchRenderer_RenderPassImmediately(a, a->m_04, 1, 1, 1);
-                if (restore)
-                {
-                    DAT_011ff9dc -= 1;
-                    BSRenderState_SetZWriteEnable(1, 0);
-                    DAT_011ff9e4 -= 1;
-                    SendFloatAdd(0.0f, 0);
-                }
-            }
-            List1_af60* l = reinterpret_cast<List1_af60*>(pAlphaGroupA[idx]);
-            if (l->m_kNode.m_pFirstNode)
-            {
-                l->m_02--;
-                l->m_kNode.RemoveHead();
-            }
-            l = reinterpret_cast<List1_af60*>(pAlphaGroupA[idx]);
-            Node1_af60* node = l->m_kNode.m_pFirstNode;
-            a = node ? node->m_data : 0;
-            if (a)
-            {
-                dist = CalcDist(a, dir, abUseRadius);
-            }
-        }
-    } while (((a && dist >= maxDist) || (e && e->m_20 >= maxDist)) && !fnv_00b9af60::_isnan(dist));
-}
-
 
 static inline bool IsPlaneActive(const NiFrustumPlanes& planes, unsigned int ePlane)
 {

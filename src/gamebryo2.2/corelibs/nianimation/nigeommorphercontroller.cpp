@@ -1,6 +1,7 @@
 
 // gamebryo2.2/corelibs/nianimation/nigeommorphercontroller.cpp
 // NiGeomMorpherController: morph-target interpolator management.
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiColorA.h"
@@ -87,10 +88,6 @@ template <class T> inline NiPointer<T>::operator T*() const
 template <class T> inline T* NiPointer<T>::operator->() const
 {
     return m_pObject;
-}
-
-inline NiBound::NiBound()
-{
 }
 
 // Searches the morph targets for one whose name handle matches kID and returns its index, or INVALID_INDEX if none match.
@@ -428,11 +425,6 @@ bool __fastcall IsRTTIDerivedFrom(NiGeomMorpherController* self, int)
     return false;
 }
 
-struct P03MM
-{
-    void* Allocate(unsigned int uiSize);
-};
-extern P03MM g_memoryManager;
 
 struct MorphPoint3
 {

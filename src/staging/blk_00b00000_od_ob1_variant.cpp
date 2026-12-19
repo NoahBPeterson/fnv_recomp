@@ -2371,10 +2371,6 @@ struct MemoryAlloc
 {
     void* Allocate(unsigned int);
 };
-inline void* __cdecl operator new(unsigned int n)
-{
-    return reinterpret_cast<MemoryAlloc&>(g_memoryManager).Allocate(n);
-}
 struct AllocationBase
 {
     virtual ~AllocationBase() throw();

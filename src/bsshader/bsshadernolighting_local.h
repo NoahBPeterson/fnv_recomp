@@ -3,6 +3,7 @@
 #define FNV_BSSHADERNOLIGHTING_LOCAL_H
 
 #include <stddef.h>
+#include "bsbatchrenderer_render_state.h"
 #include "NiMemObject.h"
 #include "NiObject.h"
 #include "NiProperty.h"
@@ -142,7 +143,6 @@ class BSShaderNoLighting : public BSShader
                        NiD3DVertexDeclaration* apSkinDecl, NiD3DVertexDeclaration* apSkinDeclVC, NiD3DVertexDeclaration* apSkinDeclTexVC,
                        NiD3DVertexDeclaration* apSkinDeclN, NiD3DVertexDeclaration* apSkinDeclVCN, NiD3DVertexDeclaration* apSkinDeclTexVCN);
     ~BSShaderNoLighting();
-    static BSShader* CreateShader();
     void BSShaderNoLighting_LoadStagesAndPasses();
     void PrepareShaderPass(const NiPropertyState*);
     void CopyEntriesToGlobalBuffer(NiGeometry*, const NiTransform&);
@@ -245,5 +245,3 @@ extern NiPoint3 DAT_011f474c;
 extern int DAT_0126f74c;
 extern NiColorA DAT_01202020;
 extern NiColorA DAT_01202030;
-void __cdecl BSRenderState_SetZWriteEnable(unsigned int, unsigned int);
-void __cdecl BSRenderState_SetZEnable(unsigned int, unsigned int);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "NiMemObject.h"
 #include "NiNode.h"
 
 class BeamStage;
@@ -12,9 +13,10 @@ class NiGeometryBufferData;
 class NiSkinInstance;
 
 // pdb: class NiD3DPass, size 0x68, 20 members
-class NiD3DPass
+class NiD3DPass : public NiMemObject
 {
 public:
+    NiD3DPass();
     virtual ~NiD3DPass();
     virtual unsigned int SetupShaderPrograms(
         NiGeometry* geometry, const NiSkinInstance* skin, void* rendererData,
@@ -41,9 +43,6 @@ public:
     void Release();
     void IncRefCount();
     void DecRefCount();
-    bool ApplyRenderStateChanges(bool force);
-    NiD3DPass* SetD3DDevice(unsigned int pkD3DDevice);
-    void ApplyPassState();
     void SetAlphaBlendMode(unsigned int sourceBlend, unsigned int destinationBlend,
                            bool sourceAlpha);
     D3DRenderStateGroup* GetRenderStateGroup();

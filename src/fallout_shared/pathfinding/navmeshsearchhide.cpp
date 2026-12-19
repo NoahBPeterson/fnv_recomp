@@ -14,7 +14,6 @@
 #include "../../../include/NavMeshSearch.h"
 #include "../../../include/NavMeshSearchHide.h"
 
-void* _Deallocate(void*);
 
 // Calls FUN_006a9d60, then deallocates this if bit 0 of flags is set, and returns this.
 // @fnv 0x006a9d30
@@ -23,7 +22,7 @@ void* NavMeshSearchHide::DestroyIfFlagged(unsigned int flags)
 {
     NavMeshSearchHide_dtor();
     if (flags & 1)
-        _Deallocate(this);
+        ::operator delete(this);
     return this;
 }
 

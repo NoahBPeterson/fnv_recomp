@@ -1,0 +1,708 @@
+// Exercise the compiled object libraries with the same stream and heap as the menu check.
+#include "NiLODData.h"
+#include "NiRangeLODData.h"
+#include "fnv_native_nistream.h"
+#include "NiRTTI.h"
+#include "NiObjectGroup.h"
+#include "NiFixedString.h"
+#include "NiTPrimitiveArray.h"
+#include "NiViewerStrings.h"
+#include "NiBound.h"
+#include "NiPlane.h"
+#include "NiPoint3Sqrt.h"
+#include <cmath>
+#include "NiAlphaProperty.h"
+#include "nirefobject_queue.h"
+#include <climits>
+#include <stdexcept>
+#include <thread>
+#include <type_traits>
+#include "ni_controller_smoke.inl"
+#include "ni_culling_smoke.inl"
+#include "ni_ordered_stream_smoke.inl"
+#include "ni_fade_viewer_smoke.inl"
+#include "ni_matrix_smoke.inl"
+
+void NiGlobalStringTable_FreeUnusedStrings();
+char* __fastcall NiPlane_GetViewerString(const NiPlane*, void*, const char*);
+
+// The BSShader inline constructor is not exported by the scene test libraries.
+// Both LoadBinary entry points under test are from the compiled scene object.
+NiAlphaProperty::NiAlphaProperty() : m_uFlags(0xec), m_ucAlphaTestRef(0) {}
+NiAlphaProperty::~NiAlphaProperty() = default;
+
+namespace {
+static_assert(sizeof(NiRefObject) == 8 && offsetof(NiRefObject, m_uiRefCount) == 4);
+static_assert(offsetof(ScrapHeapTaskQueue, lock) == 4);
+static_assert(sizeof(NiObject) == 8 && sizeof(NiLODData) == 8);
+static_assert(std::is_abstract_v<NiLODData>);
+static_assert(offsetof(NiStream, m_kGroups) == 0xc8 && offsetof(NiStream, m_pkIstr) == 0x24c);
+
+struct ConstructionFailure final : NiMemObject
+{
+    explicit ConstructionFailure(void*& block) { block = this; throw 1; }
+};
+
+void checkMemory()
+{
+    auto* early = _NiMalloc_00aa1070(0);
+    assert(early && FnvMemory::Size(early) >= 1);
+    assert(FnvMemory::Initialize());
+    _NiFree_00aa10f0(early);
+    assert(!FnvMemory::Size(early));
+    _NiFree_00aa10f0(nullptr);
+    assert(!_NiMalloc_00aa1070(UINT_MAX));
+
+    // Cover the failure path of new-expressions in the font and shader callers.
+    void* failed = nullptr;
+    try {
+        new ConstructionFailure(failed);
+        std::abort();
+    } catch (int) {
+        assert(failed && !FnvMemory::Size(failed));
+    }
+    auto* array = NiMemObject::operator new[](49);
+    assert(FnvMemory::Size(array) >= 49);
+    NiMemObject::operator delete[](array, 49);
+    assert(!FnvMemory::Size(array));
+}
+
+void checkViewerText(const void* text, const char* expected)
+{
+    assert(text && FnvMemory::Size(text) > std::strlen(expected));
+    assert(!std::strcmp(static_cast<const char*>(text), expected));
+    _NiFree_00aa10f0(const_cast<void*>(text));
+    assert(!FnvMemory::Size(text));
+}
+
+void checkPointMath()
+{
+    assert(NiPoint3::ZERO.x == 0 && NiPoint3::ZERO.y == 0 && NiPoint3::ZERO.z == 0);
+    NiPlane plane;
+    assert(plane.m_kNormal == 0 && plane.y == 0 && plane.z == 0 && plane.m_fConstant == 0);
+    NiPoint3 point;
+    point.x = plane.m_kNormal = -1.5f;
+    point.y = plane.y = 2.f;
+    point.z = plane.z = 3.f;
+    plane.m_fConstant = 7.25f;
+    checkViewerText(point.GetViewerString_00a59af0("xyz"), "xyz = (-1.5,2,3)");
+    checkViewerText(NiPlane_GetViewerString(&plane, nullptr, "plane"), "(-1.5,2,3), 7.25");
+    assert(!NiPoint3_ms_pSqrtTable);
+    for (int cycle = 0; cycle < 3; ++cycle) {
+        NiPoint3::InitializePoint3();
+        auto* table = NiPoint3_ms_pSqrtTable;
+        assert(table && FnvMemory::Size(table) >= 0x400);
+        NiPoint3::InitializePoint3();
+        assert(NiPoint3_ms_pSqrtTable == table);
+        for (unsigned i = 0; i < 256; ++i) {
+            const double interval = 1.0 + (i % 128) / 128.0;
+            const float root = static_cast<float>(std::sqrt(i < 128 ? interval : 2 * interval));
+            unsigned bits;
+            std::memcpy(&bits, &root, sizeof(bits));
+            assert(table[i] == (bits & 0x7fffff));
+        }
+        assert(NiPoint3Sqrt::Length(0, 0, 0) == 0);
+        assert(NiPoint3Sqrt::InverseLength(0, 0, 0) == 0);
+        assert(NiPoint3Sqrt::Length(3, -4, 0) == 5);
+        assert(NiPoint3Sqrt::Length(0.25f, 0, 0.25f) == std::sqrt(0.125f));
+        assert(NiPoint3Sqrt::InverseLength(0, 0.25f, 0) == 4);
+        NiPoint3::ShutdownPoint3();
+        assert(!NiPoint3_ms_pSqrtTable && !FnvMemory::Size(table));
+    }
+}
+
+void checkSceneHandles()
+{
+    // These distinct strings collide in the game's 513-bucket table.
+    const auto live = NiRefObject::ms_lObjectCount;
+    char* first;
+    char* second;
+    {
+        NiPointer<NiNode> node(new NiNode(0));
+        NiObjectNET* object = node.m_pObject;
+        NiAVObject* scene = node.m_pObject;
+        assert(object->m_uiRefCount == 1);
+        object->IncRefCount();
+        scene->IncRefCount();
+        node->IncRefCount();
+        assert(object->m_uiRefCount == 4);
+        node->DecRefCount();
+        scene->DecRefCount();
+        object->DecRefCount();
+        assert(object->m_uiRefCount == 1);
+
+        node->SetName(NiFixedString("Key-6"));
+        first = NiGlobalStringTable::GetRealBufferStart(object->m_kName.m_kHandle);
+        scene->SetName(NiFixedString("Key-6"));
+        object->SetName(object->m_kName);
+        NiGlobalStringTable_FreeUnusedStrings();
+        assert(FnvMemory::Size(first) && !std::strcmp(object->m_kName.m_kHandle, "Key-6"));
+        object->SetName(NiFixedString("Key-40"));
+        second = NiGlobalStringTable::GetRealBufferStart(object->m_kName.m_kHandle);
+        assert(first != second);
+        NiGlobalStringTable_FreeUnusedStrings();
+        assert(!FnvMemory::Size(first) && FnvMemory::Size(second));
+        assert(!std::strcmp(object->m_kName.m_kHandle, "Key-40"));
+    }
+    NiGlobalStringTable_FreeUnusedStrings();
+    assert(!FnvMemory::Size(second) && NiRefObject::ms_lObjectCount == live);
+}
+
+void checkViewerStrings()
+{
+    NiBound sphere;
+    sphere.m_kCenter.x = -3.5f;
+    sphere.m_kCenter.y = 0.0f;
+    sphere.m_kCenter.z = 12.25f;
+    sphere.m_fRadius = 31.5f;
+    checkViewerText(sphere.GetViewerString_00a7fb20("bound%"),
+                    "bound% = (-3.5, 0, 12.25) , 31.5");
+    assert(!sphere.GetViewerString_00a7fb20(nullptr));
+    checkViewerText(NiGetViewerString("flag", true), "flag = true");
+    checkViewerText(NiGetViewerString("flag", false), "flag = false");
+    checkViewerText(FormatStringAssignment("letter", 'Z'), "letter = Z");
+    checkViewerText(NiGetViewerString_00a7d410("byte", UCHAR_MAX), "byte = 255");
+    checkViewerText(NiGetViewerString_00a7d450("short", SHRT_MIN), "short = -32768");
+    checkViewerText(NiGetViewerString_00a7d490("word", USHRT_MAX), "word = 65535");
+    checkViewerText(NiGetViewerString_00a7d4d0("signed", INT_MIN), "signed = -2147483648");
+    checkViewerText(NiGetViewerString_00a7d510("count", UINT_MAX), "count = 4294967295");
+    checkViewerText(NiGetViewerString_00a7d550("scale", 1.25f), "scale = 1.25");
+    checkViewerText(NiGetViewerString_00a7d5e0("name", nullptr), "name = NULL");
+    checkViewerText(NiGetViewerString_00a7d5e0("name", ""), "name = ");
+    const std::string value(1024, '%');
+    checkViewerText(NiGetViewerString_00a7d5e0("%s", value.c_str()), ("%s = " + value).c_str());
+
+    NiObject object;
+    NiViewerStringsArray lines(0, 2);
+    object.GetViewerStrings(&lines);
+    assert(lines.m_usSize == 3 && lines.m_usESize == 3 && lines.m_usMaxSize == 4);
+    char address[64];
+    sprintf_s(address, "this = %p", static_cast<void*>(&object));
+    checkViewerText(lines.m_pBase[0], "--- NiObject ---");
+    checkViewerText(lines.m_pBase[1], address);
+    checkViewerText(lines.m_pBase[2], "m_uiRefCount = 0");
+
+    NiViewerStringsArray full(USHRT_MAX, 1);
+    full.m_usSize = full.m_usMaxSize;
+    auto* dropped = NiViewerStrings_NiGetViewerString_Title("full");
+    assert(dropped && FnvMemory::Size(dropped));
+    AppendViewerString(full, dropped);
+    assert(full.m_usSize == USHRT_MAX && !full.m_usESize && !FnvMemory::Size(dropped));
+}
+
+}
+
+// The parent viewers are linked from the Gamebryo archives; the shader
+// viewers and pass names below come from the rebuilt shader sources.
+#include "BSShaderPPLightingProperty.h"
+// No texture assets are loaded by this test. Keep these unrelated lifetime
+// dependencies out of the viewer probe and fail if handed a live texture.
+template<> inline NiPointer<BSTextureSet>::NiPointer() : m_pObject(nullptr) {}
+template<> inline NiPointer<BSTextureSet>::~NiPointer() { assert(!m_pObject); }
+template<> inline NiPointer<BSShaderPPLightingProperty__TangentSpaceData>::NiPointer() : m_pObject(nullptr) {}
+template<> inline NiPointer<BSShaderPPLightingProperty__TangentSpaceData>::~NiPointer() { assert(!m_pObject); }
+template<> inline NiPointer<BSShaderPPLightingProperty::TextureEffectData>::NiPointer() : m_pObject(nullptr) {}
+template<> inline NiPointer<BSShaderPPLightingProperty::TextureEffectData>::~NiPointer() { assert(!m_pObject); }
+static const char* BSUtilities_GetTextureName(void* t) { assert(!t); return nullptr; }
+BSShaderLightingProperty::BSShaderLightingProperty() : lLightList{}, uiReferenceID(123) {}
+NiObject* BSShaderLightingProperty::MakeClone(CloningProcess&) { std::abort(); }
+unsigned short BSShaderLightingProperty::GetNumberOfActiveLights() { return 0; }
+BSShaderPPLightingProperty::BSShaderPPLightingProperty() : spTextures{}, pbGlossMap(nullptr), TextureClampMode(0) {}
+NiObject* BSShaderPPLightingProperty::MakeClone(CloningProcess&) { std::abort(); }
+void BSShaderPPLightingProperty::LoadBinary(NiStream&) { std::abort(); }
+void BSShaderPPLightingProperty::LinkObject(NiStream&) { std::abort(); }
+bool BSShaderPPLightingProperty::RegisterStreamables(NiStream&) { std::abort(); }
+void BSShaderPPLightingProperty::SaveBinary(NiStream&) { std::abort(); }
+bool BSShaderPPLightingProperty::IsEqual(NiObject*) const { std::abort(); }
+void BSShaderPPLightingProperty::PostLinkObject(NiStream&) { std::abort(); }
+#include "shader_viewer_bodies.inl"
+
+NiShadeProperty::NiShadeProperty() : m_uFlags(1), iShaderPropertyType(-1) {}
+NiShadeProperty::~NiShadeProperty() = default;
+NiObject* NiShadeProperty::MakeClone(CloningProcess&) { std::abort(); }
+bool NiShadeProperty::IsEqual(NiObject*) const { std::abort(); }
+BSShaderProperty::BSShaderProperty() = default;
+BSShaderProperty::ShaderPassList::PassArray::~PassArray() = default;
+BSShaderProperty::ShaderPassEntry::ShaderPassEntry(NiGeometry*, unsigned short type, bool first,
+                                                  unsigned char, ShadowSceneLight*, ...)
+    : m_usShaderPassType(type), m_bIsBest(first) {}
+
+namespace {
+void checkShaderFades()
+{
+    static_assert(offsetof(BSShaderLightingProperty, uiReferenceID) == 0x70);
+    static_assert(offsetof(BSShaderPPLightingProperty, spTextures) == 0xac);
+    static_assert(offsetof(BSShaderPPLightingProperty, TextureClampMode) == 0xd8);
+    static_assert(offsetof(BSShaderPPLightingProperty, fRefractionPower) == 0xe0);
+    BSShaderPPLightingProperty pp;
+    pp.ulFlags[0] = 0x81;
+    pp.ulFlags[1] = 0;
+    pp.fCameraDistance = 12.0f;
+    assert(pp.GetSpecularLODFade() == 1 && pp.GetEnvMapLODFade() == 1);
+    DAT_011f9454 = 10; DAT_011f9458 = 14;
+    DAT_011f945c = 9; DAT_011f9460 = 13;
+    DAT_011f9464 = 11; DAT_011f9468 = 15;
+    assert(pp.GetSpecularLODFade() == 0.5f && pp.GetEnvMapLODFade() == 0.25f);
+    pp.ulFlags[0] |= 0x20000;
+    assert(pp.GetEnvMapLODFade() == 0.75f);
+    pp.ulFlags[1] = 0x800000;
+    assert(pp.GetSpecularLODFade() == 1 && pp.GetEnvMapLODFade() == 1);
+    pp.ulFlags[1] = 0;
+    pp.fCameraDistance = 10;
+    assert(pp.GetSpecularLODFade() == 1 && pp.GetEnvMapLODFade() == 1);
+    pp.fCameraDistance = 15;
+    assert(pp.GetSpecularLODFade() == 0 && pp.GetEnvMapLODFade() == 0);
+    assert(!pp.GetClampNI());
+    pp.TextureClampMode = 3;
+    assert(pp.GetClampNI() == 3);
+
+    struct FixedFade final : BSShaderPPLightingProperty {
+        float GetSpecularLODFade() override { return 1.0f; }
+        float GetEnvMapLODFade() override { return 1.0f; }
+    } fixed;
+    fixed.ulFlags[0] = 0x81;
+    fixed.ulFlags[1] = 0;
+    fixed.fCameraDistance = 15;
+    fixed.fAlpha = fixed.fFadeAlpha = fixed.fEnvmapScale = 1;
+    fixed.fDepthBias = 0;
+    fixed.iShader = fixed.iLastRenderPassState = 0;
+    fixed.pRenderPassList = nullptr;
+    NiViewerStringsArray lines(0, 2);
+    static_cast<NiObject*>(&fixed)->GetViewerStrings(&lines);
+    assert(lines.m_usSize >= 6);
+    const auto n = lines.m_usSize;
+    assert(!std::strcmp(lines.m_pBase[n - 6], "--- BSShaderPPLightingProperty ---"));
+    assert(!std::strcmp(lines.m_pBase[n - 3], "clamp = true"));
+    assert(!std::strcmp(lines.m_pBase[n - 2], "specular lod = 1"));
+    assert(!std::strcmp(lines.m_pBase[n - 1], "envmap lod = 1"));
+    for (unsigned i = 0; i < n; ++i) _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    std::puts("Win32 shader fades: range, priority, bypass, clamp and virtual overrides passed");
+}
+
+void checkShaderViewer()
+{
+    static_assert(sizeof(BSShaderProperty) == 0x60 && offsetof(BSShaderProperty, ulFlags) == 0x20);
+    static_assert(offsetof(BSShaderProperty, pRenderPassList) == 0x3c && offsetof(BSShaderProperty, iShader) == 0x58);
+    BSShaderProperty shader;
+    NiObject* object = &shader;
+    const NiRTTI* type = object->GetRTTI();
+    assert(type == &BSShaderProperty::ms_RTTI && type->m_pkBaseRTTI == &NiShadeProperty::ms_RTTI);
+    assert(type->m_pkBaseRTTI->m_pkBaseRTTI == &NiProperty::ms_RTTI);
+    shader.ulFlags[0] = 0;
+    shader.ulFlags[1] = 0;
+    shader.fAlpha = shader.fFadeAlpha = 1.0f;
+    shader.fDepthBias = 0.0f;
+    shader.iShader = -1;
+    shader.iLastRenderPassState = 5;
+    shader.pRenderPassList = nullptr;
+    static_assert(offsetof(NiObjectNET, m_kName) == 8 && offsetof(NiShadeProperty, m_uFlags) == 0x18);
+    auto check = [object](const char* name, const char* smooth, std::initializer_list<const char*> expected) {
+        NiViewerStringsArray lines(0, 2);
+        object->GetViewerStrings(&lines);
+        assert(lines.m_usSize == expected.size() + 8 && lines.m_usESize == lines.m_usSize);
+        char address[64];
+        sprintf_s(address, "this = %p", static_cast<void*>(object));
+        checkViewerText(lines.m_pBase[0], "--- NiObject ---");
+        checkViewerText(lines.m_pBase[1], address);
+        checkViewerText(lines.m_pBase[2], "m_uiRefCount = 0");
+        checkViewerText(lines.m_pBase[3], "--- NiObjectNET ---");
+        checkViewerText(lines.m_pBase[4], name);
+        checkViewerText(lines.m_pBase[5], "--- NiProperty ---");
+        checkViewerText(lines.m_pBase[6], "--- NiShadeProperty ---");
+        checkViewerText(lines.m_pBase[7], smooth);
+        unsigned i = 8;
+        for (const char* text : expected) checkViewerText(lines.m_pBase[i++], text);
+    };
+    shader.m_uFlags = 0xfffe;
+    check("m_kName = NULL", "m_bSmooth = false", {"--- BSShaderProperty ---", "Shader Index = -1",
+           "iLastRenderPassState = 5", "--- pRenderPassList not found ---"});
+
+    shader.ulFlags[0] = (1u << 31) | 0x80;
+    shader.ulFlags[1] = 1u | (1u << 23) | (1u << 24);
+    shader.fAlpha = 0.5f;
+    shader.fFadeAlpha = 0.25f;
+    shader.fDepthBias = 1.25f;
+    shader.fEnvmapScale = 1.5f;
+    using Entry = BSShaderProperty::ShaderPassEntry;
+    Entry tile(nullptr, 757, true, 0, nullptr), last(nullptr, 758, false, 0, nullptr),
+          past(nullptr, 759, false, 0, nullptr);
+    Entry* entries[] = {&tile, nullptr, &last, &past};
+    BSShaderProperty::ShaderPassList passes{};
+    passes.m_kRenderPasses.m_pBase = entries;
+    passes.m_uiCount = 4;
+    shader.pRenderPassList = &passes;
+    shader.m_uFlags |= 1;
+    shader.m_kName.m_kHandle = NiGlobalStringTable::AddString("viewer%test");
+    check("m_kName = viewer%test", "m_bSmooth = true", {"--- BSShaderProperty ---", "environment mapping = true",
+           "zbuffer test = true", "zbuffer write = true", "stinger prop = true", "fAlpha = 0.5",
+           "fFadeAlpha = 0.25", "fDepthBias = 1.25", "Envmap Scale = 1.5", "Shader Index = -1",
+           "iLastRenderPassState = 5", "number of passes = 4", " Fpass = BSSM_TILE", "  pass = ???"});
+    std::puts("Win32 shader viewer: parent, flags, fields, pass bounds and ownership passed");
+}
+}
+
+namespace {
+struct LifetimeProbe final : NiRefObject
+{
+    unsigned& releases;
+    unsigned& destroyed;
+    LifetimeProbe(unsigned& r, unsigned& d) : releases(r), destroyed(d) {}
+    void DeleteThis() override { ++releases; NiRefObject::DeleteThis(); }
+    ~LifetimeProbe() override { ++destroyed; }
+};
+
+void checkReferences()
+{
+    const auto live = NiRefObject::ms_lObjectCount;
+    unsigned releases = 0, destroyed = 0;
+    auto* object = new LifetimeProbe(releases, destroyed);
+    assert(FnvMemory::Size(object) >= sizeof(*object));
+    assert(!object->GetRefCount() && NiRefObject::ms_lObjectCount == live + 1);
+    {
+        NiPointer<NiRefObject> owner(object);
+        {
+            auto copy = owner;
+            assert(copy->GetRefCount() == 2);
+        }
+        assert(owner->GetRefCount() == 1 && !releases && !destroyed);
+        auto share = [object] {
+            for (unsigned i = 0; i < 10000; ++i) {
+                NiPointer<NiRefObject> temporary(object);
+            }
+        };
+        std::thread worker(share);
+        share();
+        worker.join();
+        assert(owner->GetRefCount() == 1 && !releases && !destroyed);
+    }
+    assert(releases == 1 && destroyed == 1 && !FnvMemory::Size(object));
+    assert(NiRefObject::ms_lObjectCount == live);
+}
+
+struct QueueProbe final : ScrapHeapTaskQueue
+{
+    void vfn_00() override { std::abort(); }
+    void vfn_04() override { std::abort(); }
+    void vfn_08() override { std::abort(); }
+    void vfn_0c() override { std::abort(); }
+    void vfn_10() override { std::abort(); }
+    unsigned calls = 0;
+    struct Failure {};
+    bool Enqueue(void* message) override
+    {
+        assert(lock == 1 && message == this);
+        if (++calls == 3)
+            throw Failure{};
+        return calls != 2;
+    }
+};
+
+void checkQueue()
+{
+    QueueProbe queue;
+    assert(queue.QueueCall(&queue) && !queue.lock && queue.calls == 1);
+    assert(!queue.QueueCall(&queue) && !queue.lock && queue.calls == 2);
+    try {
+        queue.QueueCall(&queue);
+        std::abort();
+    } catch (const QueueProbe::Failure&) {
+        assert(!queue.lock && queue.calls == 3);
+    }
+    assert(queue.QueueCall(&queue) && !queue.lock && queue.calls == 4);
+}
+
+class LODProbe final : public NiLODData
+{
+public:
+    unsigned assignments = 0;
+    NiObjectGroup* group = nullptr;
+    void SetGroup(NiObjectGroup* value) override { group = value; ++assignments; }
+    int GetLODLevel(const NiCamera*, NiLODNode*) const override { std::abort(); }
+    void UpdateWorldData(NiLODNode*) override { std::abort(); }
+    NiLODData* Duplicate() override { std::abort(); }
+    int GetLODIndex(int) const override { std::abort(); }
+};
+
+struct GroupInput final : NiBinaryStream
+{
+    unsigned value = 0;
+    unsigned available = 4;
+    GroupInput()
+    {
+        m_pfnRead = [](NiBinaryStream* stream, void* dst, unsigned bytes, unsigned* widths, unsigned count) {
+            auto& input = *static_cast<GroupInput*>(stream);
+            assert(bytes == 4 && count == 1 && widths[0] == 4);
+            std::memcpy(dst, &input.value, input.available);
+            return input.available;
+        };
+    }
+};
+
+void checkAlphaFlags()
+{
+    NiAlphaProperty alpha;
+    alpha.m_ucAlphaTestRef = 0x69;
+    for (unsigned word : {0u, 0xffffu, 0xa55au, 0x5aa5u}) {
+        for (bool set : {false, true}) {
+            for (unsigned bit = 0; bit < 16; ++bit) {
+                const auto mask = static_cast<unsigned short>(1u << bit);
+                const unsigned expected = set ? word | mask : word & ~mask;
+                alpha.m_uFlags = static_cast<unsigned short>(word);
+                alpha.NiAlphaProperty_SetBit(set, mask);
+                assert(alpha.m_uFlags == expected);
+                alpha.m_uFlags = static_cast<unsigned short>(word);
+                switch (mask) {
+                case 1: alpha.NiAlphaProperty_SetAlphaBlending(set); break;
+                case 0x200: alpha.SetFlag512(set); break;
+                case 0x2000: alpha.NiAlphaProperty_SetNoSorter(set); break;
+                default: continue;
+                }
+                assert(alpha.m_uFlags == expected && alpha.m_ucAlphaTestRef == 0x69);
+            }
+        }
+    }
+}
+
+void checkPropertyStreams()
+{
+    static_assert(offsetof(NiStream, m_usNiPropertyFlags) == 0x288);
+    static_assert(offsetof(NiStream, m_usNiTimeControllerFlags) == 0x286);
+    static_assert(offsetof(NiAlphaProperty, m_uFlags) == 0x18);
+    static_assert(offsetof(NiAlphaProperty, m_ucAlphaTestRef) == 0x1a);
+    struct Input final : NiBinaryStream
+    {
+        // Group, empty name, zero extra data links, null controller, flags, test ref.
+        unsigned char bytes[19] = {0,0,0,0, 0,0,0,0, 0,0,0,0,
+            0xff,0xff,0xff,0xff, 0x5a,0xc3,0xe1};
+        unsigned available = sizeof(bytes);
+        Input()
+        {
+            m_pfnRead = [](NiBinaryStream* s, void* dst, unsigned n, unsigned* sizes, unsigned count) {
+                auto& input = *static_cast<Input*>(s);
+                const unsigned pos = input.GetPosition();
+                assert(count == 1 && sizes[0] == n && pos <= input.available);
+                if (n > input.available - pos)
+                    return 0u;
+                std::memcpy(dst, input.bytes + pos, n);
+                return n;
+            };
+        }
+    };
+    struct Output final : NiBinaryStream
+    {
+        unsigned char bytes[15]{};
+        Output()
+        {
+            m_pfnWrite = [](NiBinaryStream* s, const void* src, unsigned n, unsigned* sizes, unsigned count) {
+                auto& output = *static_cast<Output*>(s);
+                const unsigned pos = output.GetPosition();
+                assert(count == 1 && sizes[0] == n && pos + n <= sizeof(output.bytes));
+                std::memcpy(output.bytes + pos, src, n);
+                return n;
+            };
+        }
+    };
+    for (unsigned version : {0x0a000101u, 0x0a000102u}) {
+        for (unsigned low : {0x5au, 0x5bu}) {
+            // The legacy slot carries several flags, but only bit zero is smooth shading.
+            Input input;
+            input.bytes[16] = static_cast<unsigned char>(low);
+            input.available = 18;
+            NiPointer<NiObject> shade(new NiShadeProperty);
+            NiStream stream;
+            stream.m_pkIstr = &input;
+            stream.m_uiNifFileVersion = version;
+            shade->LoadBinary(stream);
+            stream.m_pkIstr = nullptr;
+            assert(input.GetPosition() == 18);
+            shade->LinkObject(stream);
+            assert(stream.m_uiLinkBlockIndex == 1 && stream.m_uiLinkIndex == 1);
+            const unsigned expected = version < 0x0a000102 ? low & 1 : 0xc300 | low;
+            assert(static_cast<NiShadeProperty*>(shade.m_pObject)->m_uFlags == expected);
+            Output output;
+            NiStream save;
+            assert(shade->RegisterStreamables(save));
+            assert(save.GetLinkIDFromObject(shade.m_pObject) == 0 && !shade->RegisterStreamables(save));
+            save.m_pkOstr = &output;
+            shade->SaveBinary(save);
+            save.m_pkOstr = nullptr;
+            const unsigned char prefix[] = {0xff,0xff,0xff,0xff, 0,0,0,0, 0xff,0xff,0xff,0xff};
+            assert(output.GetPosition() == 14 && !std::memcmp(output.bytes, prefix, sizeof(prefix)));
+            assert(output.bytes[12] == (expected & 255) && output.bytes[13] == (expected >> 8));
+        }
+        for (unsigned available : {16u, 18u, 19u}) {
+            Input input;
+            input.available = available;
+            NiStream stream;
+            stream.m_pkIstr = &input;
+            stream.m_uiNifFileVersion = version;
+            stream.m_usNiTimeControllerFlags = 0x5678;
+            stream.m_usNiPropertyFlags = 0x1357;
+            NiAlphaProperty alpha;
+            bool truncated = false;
+            try {
+                alpha.LoadBinary(stream);
+            } catch (const std::runtime_error&) {
+                truncated = true;
+            }
+            stream.m_pkIstr = nullptr;
+            assert(input.GetPosition() == available && truncated == (available < 19));
+            assert(stream.m_usNiTimeControllerFlags == 0x5678);
+            const bool inherited = version == 0x0a000101u;
+            assert(stream.m_usNiPropertyFlags == (inherited && available >= 18 ? 0xc35a : 0x1357));
+            assert(alpha.m_uFlags == (available < 18 ? 0xec : inherited ? 0x035a : 0xc35a));
+            assert(alpha.m_ucAlphaTestRef == (truncated ? 0 : 0xe1));
+        }
+    }
+}
+
+struct RangeIO final : NiBinaryStream
+{
+    // Three center values, count, then two pairs of near/far planes.
+    unsigned words[8] = {0x3f800000, 0xc0000000, 0x40400000, 2, 0, 0x41200000, 0x41200000, 0x41a00000};
+    unsigned saved[8]{};
+    RangeIO()
+    {
+        m_pfnRead = [](NiBinaryStream* stream, void* dst, unsigned n, unsigned* sizes, unsigned count) {
+            auto& io = *static_cast<RangeIO*>(stream);
+            assert(n == 4 && count == 1 && sizes[0] == 4 && io.GetPosition() < sizeof(io.words));
+            std::memcpy(dst, &io.words[io.GetPosition() / 4], n);
+            return n;
+        };
+        m_pfnWrite = [](NiBinaryStream* stream, const void* src, unsigned n, unsigned* sizes, unsigned count) {
+            auto& io = *static_cast<RangeIO*>(stream);
+            assert(n == 4 && count == 1 && sizes[0] == 4 && io.GetPosition() < sizeof(io.saved));
+            std::memcpy(&io.saved[io.GetPosition() / 4], src, n);
+            return n;
+        };
+    }
+};
+
+void checkRange()
+{
+    const char* name = "NiRangeLODData";
+    assert(!FnvNif::FindFactory(name));
+    assert(NiStream::RegisterObjectLoader(name, CreateRangeLODData) == 0);
+    const auto factory = FnvNif::FindFactory(name);
+    assert(factory == CreateRangeLODData);
+    NiPointer<NiObject> created(factory());
+    NiStream::UnregisterObjectLoader(name);
+    assert(!FnvNif::FindFactory(name));
+    assert(created->GetRTTI() == &NiRangeLODData::ms_RTTI);
+    assert(created->GetRTTI()->m_pkBaseRTTI == &NiLODData::ms_RTTI);
+    auto& range = *static_cast<NiRangeLODData*>(created.m_pObject);
+    assert(range.GetLODIndex(1) == -1);
+    RangeIO io;
+    NiStream stream;
+    stream.m_pkIstr = &io;
+    created->LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    assert(io.GetPosition() == sizeof(io.words) && range.m_uiRangeCount == 2);
+    assert(range.m_kCenter.x == 1 && range.m_kCenter.y == -2 && range.m_kCenter.z == 3);
+    assert(range.GetLODIndex(-1) == 0 && range.GetLODIndex(1) == 1 && range.GetLODIndex(9) == 1);
+    range.m_kWorldCenter.y = 14;
+    range.m_pRanges[1].m_fWorldNear = 20;
+    io.m_uiAbsoluteCurrentPos = 0;
+    stream.m_pkOstr = &io;
+    created->SaveBinary(stream);
+    stream.m_pkOstr = nullptr;
+    assert(io.GetPosition() == sizeof(io.saved) && !std::memcmp(io.words, io.saved, sizeof(io.words)));
+    NiPointer<NiLODData> duplicate(range.Duplicate());
+    auto& copy = *static_cast<NiRangeLODData*>(duplicate.m_pObject);
+    assert(copy.m_pRanges != range.m_pRanges && range.IsEqual(&copy));
+    assert(copy.m_kWorldCenter.y == 0 && copy.m_pRanges[1].m_fWorldNear == 20);
+    NiRangeLODData clone;
+    range.CopyTo(&clone, nullptr);
+    assert(clone.m_kWorldCenter.y == 14 && clone.m_pRanges != range.m_pRanges);
+    copy.m_pRanges[1].m_fFarPlane = 99;
+    assert(!range.IsEqual(&copy) && range.m_pRanges[1].m_fFarPlane == 20);
+    range.SetRangeCount(1);
+    assert(range.m_pRanges[0].m_fFarPlane == 10);
+    range.SetRangeCount(0);
+    assert(!range.m_pRanges && !range.m_uiRangeCount);
+}
+
+void checkNiObject()
+{
+    const auto live = NiRefObject::ms_lObjectCount;
+    checkMemory();
+    checkPointMath();
+    checkMatrixMath();
+    checkMatrixStreams();
+    std::puts("Win32 math: shared point table, matrix products, rotations and binary streams passed");
+    std::puts("Win32 NiMemObject: early allocation, raw storage, constructor failure and array deletion passed");
+    checkSceneHandles();
+    std::puts("Win32 scene handles: name collision, self-assignment, sweep and final release passed");
+    checkSceneControllers();
+    checkSceneCulling();
+    checkAlphaFlags();
+    std::puts("Win32 NiAlphaProperty: 16 flag bits, blending, testing, sorting and threshold isolation passed");
+    checkPropertyStreams();
+    checkOrderedStream();
+    checkFadeViewer();
+    std::puts("Win32 scene viewers: typed nodes, transformed bounds, fade flags and BSX dispatch passed");
+    std::puts("Win32 BSOrderedNode: versioned load, exact save bytes and truncation passed");
+    std::puts("Win32 NiShadeProperty: load, link, register and exact output bytes passed");
+    std::puts("Win32 NiAlphaProperty: inherited flags, direct flags and truncated records passed");
+    std::puts("Win32 scene: controller gates, update order, visibility dispatch and child traversal passed");
+    checkViewerStrings();
+    checkShaderViewer();
+    checkShaderFades();
+    std::puts("Win32 NiViewerStrings: 11 formatters, sphere, array growth and release passed");
+    checkReferences();
+    checkQueue();
+    std::puts("Win32 NiRefObject: concurrent references, final deletion and queue cleanup passed");
+    checkRange();
+    assert(NiRefObject::ms_lObjectCount == live);
+    std::puts("Win32 range LOD: factory, payload, copy, resize and cleanup passed");
+    {
+        NiObject base;
+        assert(base.GetRTTI() == &NiObject::ms_RTTI && base.IsEqual(&base));
+        assert(!base.IsEqual(nullptr));
+        GroupInput input;
+        NiStream stream;
+        stream.m_pkIstr = &input;
+        input.value = 1;
+        stream.LoadObjectGroups(); // One group with one byte of storage.
+        assert(input.GetPosition() == 8 && stream.m_kGroups.m_usSize == 2);
+        auto* group = stream.GetObjectGroup(1);
+        assert(group && group->m_uiSize == 1 && !stream.GetObjectGroup(0));
+        try {
+            stream.GetObjectGroup(stream.m_kGroups.m_usSize);
+            std::abort();
+        } catch (const std::runtime_error&) {
+            assert(stream.GetObjectGroup(1) == group);
+        }
+        auto* probe = new LODProbe;
+        NiObject* object = probe;
+        assert(!std::strcmp(object->GetRTTI()->m_pcName, "NiLODData"));
+        assert(object->GetRTTI()->m_pkBaseRTTI == base.GetRTTI());
+        assert(!base.IsEqual(probe) && object->IsEqual(probe));
+        assert(object->RegisterStreamables(stream) && !object->RegisterStreamables(stream));
+        assert(object->GetRefCount() == 1);
+
+        for (unsigned version : {0x05000005u, 0x0a010072u}) {
+            stream.m_uiNifFileVersion = version;
+            object->LoadBinary(stream);
+            assert(!probe->assignments && input.GetPosition() == 8);
+        }
+        stream.m_uiNifFileVersion = 0x05000006;
+        object->LoadBinary(stream);
+        assert(probe->assignments == 1 && probe->group == group && input.GetPosition() == 12);
+        stream.m_uiNifFileVersion = 0x0a010071;
+        input.value = 2;
+        object->LoadBinary(stream);
+        assert(probe->assignments == 1 && probe->group == group && input.GetPosition() == 16);
+        input.value = 0;
+        input.available = 2;
+        object->LoadBinary(stream);
+        assert(probe->assignments == 1 && probe->group == group && input.GetPosition() == 18);
+        input.available = 4;
+        object->LoadBinary(stream);
+        assert(probe->assignments == 2 && !probe->group && input.GetPosition() == 22);
+        stream.m_pkIstr = nullptr;
+    }
+    assert(NiRefObject::ms_lObjectCount == live);
+    std::puts("Win32 NiObject: RTTI, registration, version gates, group reads and final release passed");
+}
+}

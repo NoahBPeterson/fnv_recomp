@@ -1,6 +1,7 @@
 // with VC9 RTM (cl 15.00.21022.08, the compiler the game was built with). Declarations copied from that unit's skeleton.
 
 #include "../../../../include/NiD3DPass.h"
+#include "../../../../include/BSShaderStage.h"
 
 struct Matrix4_b7dde0
 {
@@ -127,7 +128,7 @@ struct TextureSource_b7dde0
     unsigned int unkA0;
     unsigned int unkA4;
     unsigned int unkA8;
-    unsigned int* handle;
+    void** handle;
 };
 
 struct DrawArgument_b7dde0
@@ -169,35 +170,7 @@ struct GeometryView_b7dde0
     unsigned char transform;
 };
 
-struct TextureStageView_b7dde0
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int texture;
-    void ApplyPairToState(unsigned int);
-};
-
-struct StagePair_b7dde0
-{
-    NiD3DPass* first;
-    NiD3DPass* second;
-};
-
-struct BloodShaderView_b7dde0
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    StagePair_b7dde0* passes;
-};
-
-extern int DAT_0126f74c;
+extern NiD3DPass* DAT_0126f74c;
 class NiGeometry;
 extern NiGeometry** DAT_011f91e0;
 
@@ -220,30 +193,17 @@ struct BloodDraw_b7dde0
 void BloodDraw_b7dde0::ShadowLightShader_Setup_ADT_Opt(DrawArgument_b7dde0* argument)
 {
     TextureSource_b7dde0* source = argument->source;
-    BloodShaderView_b7dde0* global = reinterpret_cast<BloodShaderView_b7dde0*>(DAT_0126f74c);
-    StagePair_b7dde0* passes = global->passes;
-    NiD3DPass* pass = passes->first;
+    BeamStage* first = DAT_0126f74c->m_kStages.m_pBase[0].m_pObject;
+    first->m_pkTexture = *source->handle;
+    first->ApplyPairToState(source->GetValue());
 
-    reinterpret_cast<TextureStageView_b7dde0*>(pass)->texture = *source->handle;
+    BeamStage* second = DAT_0126f74c->m_kStages.m_pBase[1].m_pObject;
+    second->m_pkTexture = GetTextureByIndex(reinterpret_cast<char*>(source), 0);
+    second->ApplyPairToState(source->GetValue());
 
-    reinterpret_cast<TextureStageView_b7dde0*>(pass)->ApplyPairToState(source->GetValue());
-
-    global = reinterpret_cast<BloodShaderView_b7dde0*>(DAT_0126f74c);
-    passes = global->passes;
-    pass = passes->second;
-
-    reinterpret_cast<TextureStageView_b7dde0*>(pass)->texture =
-        reinterpret_cast<unsigned int>(GetTextureByIndex(reinterpret_cast<char*>(source), 0));
-
-    reinterpret_cast<TextureStageView_b7dde0*>(pass)->ApplyPairToState(source->GetValue());
-
-    global = reinterpret_cast<BloodShaderView_b7dde0*>(DAT_0126f74c);
-    passes = global->passes;
-    passes->first->ApplyRenderStateChanges(false);
-
-    global = reinterpret_cast<BloodShaderView_b7dde0*>(DAT_0126f74c);
-    passes = global->passes;
-    passes->second->ApplyRenderStateChanges(false);
+    // As in the PC code, reload both stages after state-changing calls.
+    DAT_0126f74c->m_kStages.m_pBase[0].m_pObject->ApplyRenderStateChanges(false);
+    DAT_0126f74c->m_kStages.m_pBase[1].m_pObject->ApplyRenderStateChanges(false);
 
     GeometryView_b7dde0* geom = reinterpret_cast<GeometryView_b7dde0*>(*DAT_011f91e0);
     unsigned char* field = &geom->transform;

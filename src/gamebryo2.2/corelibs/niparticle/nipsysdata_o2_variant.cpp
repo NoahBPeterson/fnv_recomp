@@ -2,6 +2,7 @@
 // src/gamebryo2.2/corelibs/niparticle/nipsysdata_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/gamebryo2.2/corelibs/niparticle/nipsysdata.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
+#include <cstring>
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiGeometryData.h"
@@ -337,12 +338,6 @@ __declspec(noinline) Point3ParameterData::Point3ParameterData() throw()
 extern MemoryManager g_memoryManager;
 void* _NiMalloc(unsigned int size) throw();
 void _NiFreeAlias(void*) throw();
-extern "C" void* __cdecl _fnv_zlib_memcpy(void* dst, const void* src, unsigned int size) throw();
-
-__forceinline void* operator new[](size_t size) throw()
-{
-    return g_memoryManager.Allocate(size);
-}
 
 // Preserve the nonthrowing array construction used by this unit.
 struct ParticleColor : NiColorA
@@ -410,20 +405,20 @@ void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kClonin
 
     NiPoint3* pkVertex = new ParticlePoint[m_usVertices];
     unsigned int uiVertexSize = sizeof(NiPoint3) * m_usVertices;
-    _fnv_zlib_memcpy(pkVertex, m_pkVertex, uiVertexSize);
+    std::memcpy(pkVertex, m_pkVertex, uiVertexSize);
 
     NiPoint3* pkNormal = 0;
     if (m_pkNormal)
     {
         pkNormal = new ParticlePoint[m_usVertices];
-        _fnv_zlib_memcpy(pkNormal, m_pkNormal, uiVertexSize);
+        std::memcpy(pkNormal, m_pkNormal, uiVertexSize);
     }
 
     NiColorA* pkColor = 0;
     if (m_pkColor)
     {
         pkColor = new ParticleColor[m_usVertices];
-        _fnv_zlib_memcpy(pkColor, m_pkColor, sizeof(NiColorA) * m_usVertices);
+        std::memcpy(pkColor, m_pkColor, sizeof(NiColorA) * m_usVertices);
     }
 
     pkDest->Replace(m_usVertices, pkVertex, pkNormal, pkColor, 0, 0, 0);
@@ -432,17 +427,17 @@ void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kClonin
     if (m_pkRotations)
     {
         pkRotations = new ParticleRotation[m_usVertices];
-        _fnv_zlib_memcpy(pkRotations, m_pkRotations, sizeof(NiQuaternion) * m_usVertices);
+        std::memcpy(pkRotations, m_pkRotations, sizeof(NiQuaternion) * m_usVertices);
     }
     pkDest->SetRotations(pkRotations);
 
     float* pfSizes = (float*)_NiMalloc(sizeof(float) * m_usVertices);
     unsigned int uiFloatSize = sizeof(float) * m_usVertices;
-    _fnv_zlib_memcpy(pfSizes, m_pfSizes, uiFloatSize);
+    std::memcpy(pfSizes, m_pfSizes, uiFloatSize);
     pkDest->ReplaceSizes(pfSizes);
 
     float* pfRadii = (float*)_NiMalloc(sizeof(float) * m_usVertices);
-    _fnv_zlib_memcpy(pfRadii, m_pfRadii, uiFloatSize);
+    std::memcpy(pfRadii, m_pfRadii, uiFloatSize);
     pkDest->NiParticlesData_ReplaceRadii(pfRadii);
 
     pkDest->m_usActive = m_usActive;
@@ -450,28 +445,28 @@ void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kClonin
     if (m_pfRotationAngles)
     {
         float* pfRotationAngles = (float*)_NiMalloc(sizeof(float) * m_usVertices);
-        _fnv_zlib_memcpy(pfRotationAngles, m_pfRotationAngles, uiFloatSize);
+        std::memcpy(pfRotationAngles, m_pfRotationAngles, uiFloatSize);
         pkDest->ReplaceRotationAngles(pfRotationAngles);
     }
 
     if (m_pkRotationAxes)
     {
         NiPoint3* pkRotationAxes = new ParticlePoint[m_usVertices];
-        _fnv_zlib_memcpy(pkRotationAxes, m_pkRotationAxes, sizeof(NiPoint3) * m_usVertices);
+        std::memcpy(pkRotationAxes, m_pkRotationAxes, sizeof(NiPoint3) * m_usVertices);
         pkDest->ReplaceRotationAxes(pkRotationAxes);
     }
 
     if (m_pucTextureIndices)
     {
         unsigned char* pucTextureIndices = (unsigned char*)_NiMalloc(sizeof(unsigned char) * m_usVertices);
-        _fnv_zlib_memcpy(pucTextureIndices, m_pucTextureIndices, sizeof(unsigned char) * m_usVertices);
+        std::memcpy(pucTextureIndices, m_pucTextureIndices, sizeof(unsigned char) * m_usVertices);
         pkDest->ReplaceTextureIndices(pucTextureIndices);
     }
 
     if (m_pkSubTextureOffsets)
     {
         NiColorA* pkSubTextureOffsets = (NiColorA*)_NiMalloc(sizeof(NiColorA) * m_ucSubTextureOffsetCount);
-        _fnv_zlib_memcpy(pkSubTextureOffsets, m_pkSubTextureOffsets, sizeof(NiColorA) * m_ucSubTextureOffsetCount);
+        std::memcpy(pkSubTextureOffsets, m_pkSubTextureOffsets, sizeof(NiColorA) * m_ucSubTextureOffsetCount);
         pkDest->ReplaceSubTextureOffsets(pkSubTextureOffsets, m_ucSubTextureOffsetCount);
     }
 
@@ -479,7 +474,7 @@ void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kClonin
     if (m_pkParticleInfo)
     {
         pkParticleInfo = new Point3ParameterData[m_usVertices];
-        _fnv_zlib_memcpy(pkParticleInfo, m_pkParticleInfo, sizeof(Point3ParameterData) * m_usVertices);
+        std::memcpy(pkParticleInfo, m_pkParticleInfo, sizeof(Point3ParameterData) * m_usVertices);
     }
     pkDest->ReplaceParticleInfo(pkParticleInfo);
 
@@ -487,7 +482,7 @@ void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kClonin
     if (m_pfRotationSpeeds)
     {
         pfRotationSpeeds = (float*)_NiMalloc(sizeof(float) * m_usVertices);
-        _fnv_zlib_memcpy(pfRotationSpeeds, m_pfRotationSpeeds, sizeof(float) * m_usVertices);
+        std::memcpy(pfRotationSpeeds, m_pfRotationSpeeds, sizeof(float) * m_usVertices);
     }
     pkDest->ReplaceParticleRotationSpeeds(pfRotationSpeeds);
 

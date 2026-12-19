@@ -12,29 +12,30 @@
 #include "../../../../../../../include/hkMemoryRouter.h"
 #include "../../../../../../../include/hkReferencedObject.h"
 
-// hkMemoryRouter is the shared Havok memory-router layout: heap allocator at +0x10.
-namespace HavokHeap {
-extern "C" hkMemoryRouter& __cdecl hkMemoryRouter_getInstance() throw();
+// @fnv 0x00c85750
+// The PC wrapper returns TlsGetValue's pointer unchanged, including a null
+// result before thread setup. Keep its C linkage for the legacy callers.
+extern "C" hkMemoryRouter* __cdecl hkMemoryRouter_getInstance() noexcept
+{
+    return hkMemoryRouter::getInstancePtr();
 }
-
-
 
 __declspec(nothrow) inline void* hkReferencedObject::operator new(std::size_t nbytes)
 {
     hkReferencedObject* b = static_cast<hkReferencedObject*>(
-        HavokHeap::hkMemoryRouter_getInstance().heap().blockAlloc(nbytes));
+        hkMemoryRouter::getInstance().heap().blockAlloc(nbytes));
     b->m_memSizeAndFlags = (unsigned short)nbytes;
     return b;
 }
 inline void hkReferencedObject::operator delete(void* p)
 {
-    HavokHeap::hkMemoryRouter_getInstance().heap().blockFree(
+    hkMemoryRouter::getInstance().heap().blockFree(
         p, static_cast<hkReferencedObject*>(p)->m_memSizeAndFlags);
 }
 
 __forceinline hkMemoryAllocator& hkContainerHeapAllocator::get(const void*)
 {
-    return HavokHeap::hkMemoryRouter_getInstance().heap();
+    return hkMemoryRouter::getInstance().heap();
 }
 
 template <class T>
@@ -60,16 +61,6 @@ __forceinline hkArray<T, Allocator>::~hkArray()
     this->m_iCapacityState = 0x80000000;
 }
 
-
-extern int DAT_01268108;
-extern "C" __declspec(dllimport) void __stdcall free(void*);
-
-// @fnv 0x00c85750
-// src: XBOX_PDB 0x00c85750
-void __cdecl hkMemoryRouter_getInstance()
-{
-    free((void*)DAT_01268108);
-}
 
 extern char _DAT_010c9314;
 extern char _DAT_0102e388;
@@ -296,7 +287,7 @@ class FUN_00d46be0_class
     }
     static void operator delete(void* p) throw()
     {
-        HavokHeap::hkMemoryRouter_getInstance().heap().blockFree(p, sizeof(FUN_00d46be0_class));
+        hkMemoryRouter::getInstance().heap().blockFree(p, sizeof(FUN_00d46be0_class));
     }
 };
 
@@ -372,7 +363,7 @@ FUN_00cc0780::~FUN_00cc0780() throw()
         if (buffer)
         {
             buffer->~hkArray();
-            HavokHeap::hkMemoryRouter_getInstance().heap().blockFree(buffer, sizeof(*buffer));
+            hkMemoryRouter::getInstance().heap().blockFree(buffer, sizeof(*buffer));
         }
     }
 }

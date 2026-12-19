@@ -1,27 +1,21 @@
-// gamebryo2.2/corelibs/nianimation/niblendinterpolator.cpp: NiBlendInterpolator, InterpItem, LoadInterpItem, BlendSerializer and more (19 functions)
+// gamebryo2.2/corelibs/nianimation/niblendinterpolator.cpp: NiBlendInterpolator and its blend items.
 
-#include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiStream.h"
+#include "../../../../include/NiLayoutCheck.h"
+#include "../../../../include/MemoryManager.h"
 
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "niblendinterpolator_types_NiCloningProcess.h"
+#include "fnv_native_stream_bytes.h"
+#include <climits>
 
-// Stream accessors stay inline here to preserve the original field reads.
-inline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x250);
-}
-
-inline NiBinaryStream& NiStream::Istr()
-{
-    return **reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c);
-}
-
-inline unsigned int NiStream::GetFileVersion() const
-{
-    return *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0xd8);
-}
+FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_size_check, sizeof(NiBlendInterpolator), 0x30, 0x48);
+FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_flags_check, offsetof(NiBlendInterpolator, m_uFlags), 0x0c, 0x18);
+FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_array_check, offsetof(NiBlendInterpolator, m_pkInterpArray), 0x14, 0x20);
+FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_single_check, offsetof(NiBlendInterpolator, m_pkSingleInterpolator), 0x18, 0x28);
+FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_threshold_check, offsetof(NiBlendInterpolator, m_fWeightThreshold), 0x1c, 0x30);
+FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_item_size_check, sizeof(NiBlendInterpolator__InterpArrayItem), 0x18, 0x20);
 
 // @fnv 0x00a371f0
 // pdb: NiBlendInterpolator::InterpArrayItem::operator= | NiBlendInterpolator.obj | debug, call graph, medium
@@ -945,121 +939,33 @@ bool FUN_00a36f10_cls::NiBlendInterpolator_InterpArrayItem_IsEqual(FUN_00a36f10_
     return true;
 }
 
-struct ObjectWriter;
-typedef unsigned int(__cdecl* WriteItemFn)(ObjectWriter*, const void*, unsigned int, unsigned int*, unsigned int);
-struct ObjectWriter
-{
-    void* interfacePtr;
-    unsigned int totalBytes;
-    void* auxPtr;
-    WriteItemFn write;
-};
-struct InterpItem
-{
-    void* interpolator;
-    float weight;
-    float normalizedWeight;
-    char priority;
-    char unk0d, unk0e, unk0f;
-    float easeSpinner;
-    float updateTime;
-    void WriteToStream(NiStream* kStream);
-};
-// Writes the interpolator, weight, normalizedWeight, priority and easeSpinner to the stream via its writer, accumulating byte counts.
 // @fnv 0x00a378d0
-// pdb: NiBlendInterpolator::InterpArrayItem::SaveBinary | NiBlendInterpolator.obj | retail, object-file gap fill, high
-// pdb params: kStream
-void InterpItem::WriteToStream(NiStream* kStream)
+// NiBlendInterpolator::InterpArrayItem::SaveBinary. Evaluation time is runtime-only.
+void SaveBlendInterpolatorItem(const NiBlendInterpolator__InterpArrayItem& item, NiStream& stream)
 {
-    kStream->SaveLinkID(reinterpret_cast<const NiObject*>(interpolator));
-    ObjectWriter* writer = *reinterpret_cast<ObjectWriter**>(reinterpret_cast<char*>(kStream) + 0x250);
-    {
-        unsigned int bytes = 4;
-        writer->totalBytes += writer->write(writer, &weight, 4, &bytes, 1);
-    }
-    writer = *reinterpret_cast<ObjectWriter**>(reinterpret_cast<char*>(kStream) + 0x250);
-    {
-        unsigned int bytes = 4;
-        writer->totalBytes += writer->write(writer, &normalizedWeight, 4, &bytes, 1);
-    }
-    writer = *reinterpret_cast<ObjectWriter**>(reinterpret_cast<char*>(kStream) + 0x250);
-    {
-        unsigned int bytes = 1;
-        writer->totalBytes += writer->write(writer, &priority, 1, &bytes, 1);
-    }
-    writer = *reinterpret_cast<ObjectWriter**>(reinterpret_cast<char*>(kStream) + 0x250);
-    {
-        unsigned int bytes = 4;
-        writer->totalBytes += writer->write(writer, &easeSpinner, 4, &bytes, 1);
-    }
+    stream.SaveLinkID(item.m_spControllerInterpolator.m_pObject);
+    FnvStartup::WriteStreamValue(stream, item.m_fWeight);
+    FnvStartup::WriteStreamValue(stream, item.m_fNormalizedWeight);
+    FnvStartup::WriteStreamValue(stream, item.m_cPriority);
+    FnvStartup::WriteStreamValue(stream, item.m_fEaseSpinner);
 }
-
-struct LoadBinStream;
-typedef unsigned int(__cdecl* LoadBinReadFn)(LoadBinStream*, void*, unsigned int, unsigned int*, unsigned int);
-struct LoadBinStream
-{
-    void* vtbl;
-    unsigned int m_uiStreamFlags;
-    LoadBinReadFn m_pfnRead;
-    unsigned int BinaryRead(void* buf, unsigned int total, unsigned int* sizes, unsigned int count)
-    {
-        unsigned int read = m_pfnRead(this, buf, total, sizes, count);
-        m_uiStreamFlags += read;
-        return read;
-    }
-};
-
-
-template <class T> inline void LoadStreamBinary(LoadBinStream* s, T& val)
-{
-    unsigned int size = sizeof(T);
-    s->BinaryRead(&val, size, &size, 1);
-}
-
-struct LoadInterpItem
-{
-    NiInterpolator* m_spControllerInterpolator;
-    float m_fWeight;
-    float m_fNormalizedWeight;
-    char m_cPriority;
-    char unk0d, unk0e, unk0f;
-    float m_fEaseSpinner;
-    float m_fLastEvaluationTime;
-    void NiBlendInterpolator_InterpArrayItem_LoadBinary(NiStream* kStream);
-};
 
 // @fnv 0x00a377b0
-// src: XBOX_RETAIL_PDB 0x00a377b0
-// pdb: NiBlendInterpolator::InterpArrayItem::LoadBinary | NiBlendInterpolator.obj | retail, object-file gap fill, high
-// pdb params: kStream
-// pdb locals: iPriority
-void LoadInterpItem::NiBlendInterpolator_InterpArrayItem_LoadBinary(NiStream* kStream)
+// NiBlendInterpolator::InterpArrayItem::LoadBinary.
+void LoadBlendInterpolatorItem(NiBlendInterpolator__InterpArrayItem& item, NiStream& stream)
 {
-    NiInterpolator* pInterpolator = (NiInterpolator*)kStream->DeserializeObject();
-    if (m_spControllerInterpolator != pInterpolator)
-    {
-        if (m_spControllerInterpolator)
-            m_spControllerInterpolator->DecRefCount();
-        m_spControllerInterpolator = pInterpolator;
-        if (pInterpolator)
-            pInterpolator->IncRefCount();
-    }
-    LoadStreamBinary(reinterpret_cast<LoadBinStream*>(&kStream->Istr()), m_fWeight);
-    LoadStreamBinary(reinterpret_cast<LoadBinStream*>(&kStream->Istr()), m_fNormalizedWeight);
-    if (kStream->GetFileVersion() < 0x0a01006e)
+    item.m_spControllerInterpolator = static_cast<NiInterpolator*>(stream.DeserializeObject());
+    FnvStartup::ReadStreamValue(stream, item.m_fWeight);
+    FnvStartup::ReadStreamValue(stream, item.m_fNormalizedWeight);
+    if (stream.m_uiNifFileVersion < 0x0a01006e)
     {
         int priority;
-        LoadStreamBinary(reinterpret_cast<LoadBinStream*>(&kStream->Istr()), priority);
-        if (priority == 0x80000000)
-            m_cPriority = (char)0x80;
-        else
-            m_cPriority = (char)priority;
+        FnvStartup::ReadStreamValue(stream, priority);
+        item.m_cPriority = priority == INT_MIN ? static_cast<char>(0x80) : static_cast<char>(priority);
     }
     else
-    {
-        LoadStreamBinary(reinterpret_cast<LoadBinStream*>(&kStream->Istr()), m_cPriority);
-    }
-    LoadStreamBinary(reinterpret_cast<LoadBinStream*>(&kStream->Istr()), m_fEaseSpinner);
+        FnvStartup::ReadStreamValue(stream, item.m_cPriority);
+    FnvStartup::ReadStreamValue(stream, item.m_fEaseSpinner);
 }
 
 struct InterpolatorRegistry;
@@ -1185,95 +1091,32 @@ void BlendSerializer::NiBlendInterpolator_GetViewerStrings(NiViewerStringsArray*
     }
 }
 
-struct SBBinaryStream
-{
-    void* pVtable;
-    unsigned int m_uiStreamFlags;
-    void* pUnk08;
-    unsigned int(__cdecl* m_pfnWrite)(SBBinaryStream* apThis, const void* apvBuffer, unsigned int auiBytes,
-                                      unsigned int* apuiComponentSizes, unsigned int auiNumComponents);
-
-    unsigned int BinaryWrite(const void* apvBuffer, unsigned int auiSize)
-    {
-        unsigned int uiSize = auiSize;
-        unsigned int uiBytesWritten = m_pfnWrite(this, apvBuffer, auiSize, &uiSize, 1);
-        m_uiStreamFlags += uiBytesWritten;
-        return uiBytesWritten;
-    }
-};
-
-
-template <class T> inline void SBStreamSaveBinary(NiStream& arStream, const T& arValue)
-{
-    reinterpret_cast<SBBinaryStream*>(arStream.GetBinaryStream())->BinaryWrite(&arValue, sizeof(T));
-}
-
-struct SBEntry
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-
-    void SaveBinary(NiStream& kStream);
-};
-
-struct SBBase
-{
-    void* pVtable;
-    int unk04;
-    int unk08;
-
-    void SaveBinary(NiStream& arStream);
-};
-
-struct SBObject : SBBase
-{
-    unsigned char m_ucFlags;
-    unsigned char m_ucEntryCount;
-    unsigned char m_ucByte0E;
-    unsigned char m_ucByte0F;
-    unsigned char m_ucByte10;
-    unsigned char m_ucByte11;
-    SBEntry* m_pkEntryArray;
-    void* m_pkLinked;
-    int m_iValue1C;
-    int m_iValue20;
-    int m_iValue24;
-    int m_iValue28;
-    int m_iValue2C;
-
-    void NiBlendInterpolator_SaveBinary(NiStream& kStream);
-};
-
-// Serializes the base fields, then unless flag bit 1 is set writes the extra bytes and values, each entry, and the link ID.
 // @fnv 0x00a37ec0
 // src: XBOX_PDB 0x00a37ec0
 // pdb: NiBlendInterpolator::SaveBinary | NiBlendInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: uc
-void SBObject::NiBlendInterpolator_SaveBinary(NiStream& kStream)
+void NiBlendInterpolator::SaveBinary(NiStream& kStream)
 {
-    SBBase::SaveBinary(kStream);
-    SBStreamSaveBinary(kStream, m_ucFlags);
-    SBStreamSaveBinary(kStream, m_ucEntryCount);
-    SBStreamSaveBinary(kStream, m_iValue1C);
-    if (m_ucFlags & 1)
+    // PC 0x00a724d0 jumps directly to NiObject::SaveBinary.
+    NiObject::SaveBinary(kStream);
+    FnvStartup::WriteStreamValue(kStream, m_uFlags);
+    FnvStartup::WriteStreamValue(kStream, m_ucArraySize);
+    FnvStartup::WriteStreamValue(kStream, m_fWeightThreshold);
+    if (m_uFlags & 1)
         return;
 
-    SBStreamSaveBinary(kStream, m_ucByte0E);
-    SBStreamSaveBinary(kStream, m_ucByte0F);
-    SBStreamSaveBinary(kStream, m_ucByte10);
-    SBStreamSaveBinary(kStream, m_ucByte11);
-    SBStreamSaveBinary(kStream, m_iValue20);
-    SBStreamSaveBinary(kStream, m_iValue24);
-    SBStreamSaveBinary(kStream, m_iValue28);
-    SBStreamSaveBinary(kStream, m_iValue2C);
-    for (unsigned char i = 0; i < m_ucEntryCount; i++)
-        m_pkEntryArray[i].SaveBinary(kStream);
-    kStream.SaveLinkID(reinterpret_cast<const NiObject*>(m_pkLinked));
+    FnvStartup::WriteStreamValue(kStream, m_ucInterpCount);
+    FnvStartup::WriteStreamValue(kStream, m_ucSingleIdx);
+    FnvStartup::WriteStreamValue(kStream, m_cHighPriority);
+    FnvStartup::WriteStreamValue(kStream, m_cNextHighPriority);
+    FnvStartup::WriteStreamValue(kStream, m_fSingleTime);
+    FnvStartup::WriteStreamValue(kStream, m_fHighSumOfWeights);
+    FnvStartup::WriteStreamValue(kStream, m_fNextHighSumOfWeights);
+    FnvStartup::WriteStreamValue(kStream, m_fHighEaseSpinner);
+
+    // The file preserves slot indices, including entries with a null link.
+    for (unsigned char i = 0; i < m_ucArraySize; ++i)
+        SaveBlendInterpolatorItem(m_pkInterpArray[i], kStream);
+    kStream.SaveLinkID(m_pkSingleInterpolator);
 }
 
 // The engine replaces the global deallocation function with a sized variant;

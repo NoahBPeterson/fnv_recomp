@@ -1,5 +1,6 @@
 // bsshader/bsrenderedtexture.cpp: BSRenderedTexture (3 functions)
 
+#include "../../include/NiStream.h"
 #include "bsrenderedtexture_decls.h"
 #include "../../include/BSRenderedTexture.h"
 #include "../../include/NiRenderedCubeMap.h"

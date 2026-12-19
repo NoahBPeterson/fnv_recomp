@@ -13,10 +13,11 @@ __if_exists(LayoutNiPointer)
 #include "NiExtraData.h"
 
 class Menu;
+class Tile__TileTemplate;
 class NiNode;
 class NiColorAlpha;
 class TileShaderProperty;
-class Tile__Value;
+struct NativeTileAction;
 class NodeObj;
 
 // pdb: class Tile, size 0x38, 8 members
@@ -61,9 +62,17 @@ class Tile
         int m_iValueId;
         Tile* pTile;
         float fValue;
+        char* pString;
+        NativeTileAction* actions;
 
+        ~Value();
+        void ClearActions();
+        void Evaluate(bool forceUpdate);
+        void SetFloat(float value, bool clearActions);
+        void SetString(const char* text, bool clearActions);
         __forceinline float GetFloat() { return fValue; }
         void SetBooleanValue(bool value);
+        void AppendFloatAction(int action, float value);
         void Tile_Value_AddRefValueAction(int trait, Tile* tile, int sourceTrait);
         void Tile_Value_AddRefValueAction(int trait, void* source, int sourceTrait);
         void Tile_Value_SetFloat(int value);
@@ -123,6 +132,10 @@ class Tile
     static bool IsSpecialTileName(const char* name);
 
     Menu* GetMenu();
+    Tile* GetMenuTile();
+    Tile* GetChildByName(const char* name);
+    Tile* BuildAndNameTree(Tile__TileTemplate* source);
+    void ConnectTraitsToTree(Tile__TileTemplate* source);
     Menu* GetMenu() const;
     Tile* GetParent();
     Tile* GetParent() const;
@@ -158,6 +171,8 @@ class Tile
 
     Value* GetValue(int trait);
     Value* GetOrCreateTraitValue(int trait);
+    Value* GetIndexedTraitValue(int base, int index);
+    Tile* FinalPostParse(int trait, float value, const char* text);
     float GetValue(unsigned int trait);
     float GetFloat(int trait);
     float GetFloat(int trait) const;
@@ -226,7 +241,7 @@ class Tile
     bool RadialTile_SpecialBoundsCheck(float fx, float fy);
 
     NiTPointerList_Tile___ xChildren; // src: XBOX_RETAIL_PDB +0x4 (old: m_kChildTileList)
-    BSSimpleArray<Tile__Value*, 8> xTraits; // src: XBOX_RETAIL_PDB +0x10 (old: m_kValues)
+    BSSimpleArray<Value*, 8> xTraits; // src: XBOX_RETAIL_PDB +0x10 (old: m_kValues)
     BSStringT<char> xName; // src: XBOX_RETAIL_PDB +0x20 (old: StringProvider)
     Tile* pParent;
     NiPointer<NiNode> spModel; // src: XBOX_RETAIL_PDB +0x2c (old: m_pRenderedNodeEntry)

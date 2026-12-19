@@ -21,7 +21,6 @@ public:
 
 class OSGlobals;
 void Get_fGamma();
-float BSFadeNode_GetFadeOutMultiplier(int type);
 void GetIsControllerDisabled();
 
 #include <string.h>

@@ -18,6 +18,7 @@
 #include "../../../include/NavMeshTriangleEdgeReference.h"
 #include "../../../include/NavMeshGrid.h"
 #include "../../../include/NavMeshPtr.h"
+#include "../../../include/PathingNavMeshes.h"
 #include "../../../include/PathingRequest.h"
 #include "../../../include/PathingSolution.h"
 #include "../../../include/TESRecipe.h"
@@ -474,10 +475,7 @@ extern const NiPoint3 _NiPoint3_ZERO;
 
 // Local request declarations retained: shared header lacks max-pass and incomplete-path accessors.
 
-bool __cdecl BSSimpleArray_NavMeshPtr_1024_DefaultEqualFunction_NavMeshPtr(const NavMeshPtr&, const NavMeshPtr&);
-
 void __cdecl ClampInt(int*, int, int);
-void __cdecl Pathing_GetAllLoadedNavmeshes(BSSimpleArray<NavMeshPtr, 1024>*);
 
 namespace std {
 float __cdecl abs(float);
@@ -500,16 +498,16 @@ int FUN_006cc5e0_shell::PathBuilder_AddNodesFromNavMesh(PathingLocation* aStartL
     bool bAddNodesFromNavMeshIncomplete = false;
     int imaxPassCount = ((PathingRequest*)pRequest)->DialoguePackage_GetCurrentDialogItem();
     ClampInt(&imaxPassCount, 1, 10);
-    ((BSSimpleArray<const NavMeshInfo*, 1024>*)((char*)this + 0x14))->Clear(false);
-    ((BSSimpleArray<NavMeshPtr, 1024>*)((char*)this + 0x24))->Clear(false);
+    DetailedPathInfoList.Clear(false);
+    DetailedPathMeshList.Clear(false);
 
     for (unsigned int i = 0; i < m_pOutputSolution->PathingSolution_GetVirtualNodeCount(); ++i)
     {
         NavMeshPtr spmesh;
         if (((PacketNodeRecord*)m_pOutputSolution->GetVirtualNode(i))->FUN_00717e50().ResolveNavMesh(spmesh))
         {
-            ((BSSimpleArray<NavMeshPtr, 1024>*)((char*)this + 0x24))->AppendValue((NavMeshPtr&)spmesh);
-            ((BSSimpleArray<const NavMeshInfo*, 1024>*)((char*)this + 0x14))->Add(((NavMesh*)(NavMesh*)spmesh)->GetNavMeshInfo_0068efb0());
+            DetailedPathMeshList.Add(static_cast<const NavMeshPtr&>(spmesh));
+            DetailedPathInfoList.Add(spmesh.GetPtr()->GetNavMeshInfo_0068efb0());
         }
     }
 
@@ -517,15 +515,15 @@ int FUN_006cc5e0_shell::PathBuilder_AddNodesFromNavMesh(PathingLocation* aStartL
     {
         if (pass == 1)
         {
-            BSSimpleArray<NavMeshPtr, 1024> loadedNavmeshes;
-            Pathing_GetAllLoadedNavmeshes(&loadedNavmeshes);
+            BSSimpleArray<NavMeshPtr> loadedNavmeshes;
+            fnv_006d91d0::Pathing_GetAllLoadedNavmeshes(&loadedNavmeshes);
             for (unsigned int i = 0; i < loadedNavmeshes.GetSize(); ++i)
             {
-                if (((BSSimpleArray<NavMeshPtr, 1024>*)((char*)this + 0x24))->Find(loadedNavmeshes.GetAt(i), 0, BSSimpleArray_NavMeshPtr_1024_DefaultEqualFunction_NavMeshPtr) == -1)
+                const NavMeshPtr& mesh = loadedNavmeshes.GetAt(i);
+                if (DetailedPathMeshList.Find(mesh, 0, NavMeshPtrEqual) == ~0u)
                 {
-                    ((BSSimpleArray<NavMeshPtr, 1024>*)((char*)this + 0x24))->AppendValue(loadedNavmeshes.GetAt(i));
-                    ((BSSimpleArray<const NavMeshInfo*, 1024>*)((char*)this + 0x14))
-                        ->Add(((NavMesh*)(NavMesh*)(NavMeshPtr&)loadedNavmeshes.GetAt(i))->GetNavMeshInfo_0068efb0());
+                    DetailedPathMeshList.Add(mesh);
+                    DetailedPathInfoList.Add(mesh.GetPtr()->GetNavMeshInfo_0068efb0());
                 }
             }
         }

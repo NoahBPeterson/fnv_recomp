@@ -7,18 +7,13 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 #include "../../include/Tile.h"
 #include "../../include/TileImage.h"
+#include "../../include/Interface.h"
 #include "../../include/BSString.h"
 
 #include <math.h>
+#include <string.h>
 
-extern unsigned int BSStringLength(const char*);
-inline unsigned int BSStringCapacityMaximum(unsigned int a, unsigned int b)
-{
-    return a > b ? a : b;
-}
-extern void* __memcpy(void*, const void*, unsigned int);
-void* operator new(unsigned int);
-void operator delete(void*);
+unsigned int __cdecl BSMAX(unsigned int, unsigned int);
 
 inline BSString::BSString(unsigned int len)
 {
@@ -34,15 +29,14 @@ inline BSString::~BSString()
 
 inline bool BSString::Set(const char* apString, unsigned int aiMaxLen)
 {
-    unsigned int inputLength = apString ? BSStringLength(apString) : 0;
-    unsigned int length = inputLength;
-    unsigned int capacity = BSStringCapacityMaximum(length, aiMaxLen);
+    unsigned int length = apString ? static_cast<unsigned>(strlen(apString)) : 0;
+    unsigned int capacity = BSMAX(length, aiMaxLen);
     if (capacity <= GetMaxLength())
     {
         if (capacity)
         {
             if (apString)
-                __memcpy(m_data, apString, length + 1);
+                memmove(m_data, apString, length + 1);
             else
                 m_data[0] = 0;
         }
@@ -61,7 +55,7 @@ inline bool BSString::Set(const char* apString, unsigned int aiMaxLen)
         char* allocation = new char[capacity + 1];
         m_data = allocation;
         if (apString)
-            __memcpy(m_data, apString, length + 1);
+            memcpy(m_data, apString, length + 1);
         else
             m_data[0] = 0;
         if (oldData)
@@ -72,7 +66,6 @@ inline bool BSString::Set(const char* apString, unsigned int aiMaxLen)
     return length != 0;
 }
 
-extern float FUN_00706e40();
 extern Tile* FUN_00706cd0();
 extern int BSStringT_char_SPrintF(BSString*, const char*, ...);
 extern void Warning_005b5e40(const char*);
@@ -91,7 +84,7 @@ bool Tile::RadialTile_SpecialBoundsCheck(float fx, float fy)
     float f = this->FUN_00a011b0(0x1008);
     float p = this->FUN_00a011b0(0x1009);
 
-    float scale = FUN_00706e40();
+    float scale = Interface::GetRealScreenWidth();
     if (scale == 0.0f)
     {
         scale = 1.0f;

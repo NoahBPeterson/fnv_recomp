@@ -5,20 +5,18 @@
 // fallout/interface/interface.cpp: Interface, ConsoleManager, FileFinder, TESCreature and more (216 functions)
 
 #include "../../../include/InterfaceManager.h"
+#include "../../../include/Interface.h"
+#include "../../../include/RendererAspect.h"
+#include "fnv_screen_size.h"
 #include "../../../include/TESResponse.h"
 #include "../../../include/TESSaveLoadGame.h"
 
 InterfaceManager* InterfaceManager_GetSingleton();
-float InterfaceManager_GetScreenHeight();
-float InterfaceManager_GetRealScreenHeight();
-float InterfaceManager_GetRealScreenWidth();
-bool Renderer_GetWidescreen();
 unsigned int NiVertexColorProperty_GetType();
 bool DialogMenu_IsDialogActive();
 unsigned int HudMainMenu_GetMenuID();
 
 extern bool DAT_011d9514;
-extern bool DAT_011c70eb;
 
 class FOPipboyManager;
 class Menu;
@@ -34,11 +32,6 @@ class InterfaceInterfaceView
   public:
     FOPipboyManager* GetPipboyManager();
     static const char* GetInterfaceName();
-    static float GetFirstInterfaceFloat();
-    static float UpdateInterfaceState();
-    static float GetThirdInterfaceFloat();
-    static float GetFourthInterfaceFloat();
-    static bool IsInterfaceOpen();
     static float GetInterfaceFloat();
     static void* GetPrimaryInterfaceTile();
     static void* Interface_GetStringRoot();
@@ -261,35 +254,35 @@ bool InterfaceInterfaceView::IsInterfaceActive()
 
 // @fnv 0x00706df0
 // pdb: Interface::GetScreenHeight | Interface.obj | debug, call graph, medium
-float InterfaceInterfaceView::GetFirstInterfaceFloat()
+float Interface::GetScreenHeight()
 {
-    return InterfaceManager_GetScreenHeight();
+    return InterfaceManager::GetScreenHeight();
 }
 
 // @fnv 0x00706e00
 // pdb: Interface::GetScreenWidth | Interface.obj | debug, call graph, medium
-float InterfaceInterfaceView::UpdateInterfaceState()
+float Interface::GetScreenWidth()
 {
-    return InterfaceManager::UpdateInterfaceState();
+    return InterfaceManager::GetScreenWidth();
 }
 
 // @fnv 0x00706e10
 // pdb: Interface::GetRealScreenHeight | Interface.obj | debug, call graph, medium
-float InterfaceInterfaceView::GetThirdInterfaceFloat()
+float Interface::GetRealScreenHeight()
 {
-    return InterfaceManager_GetRealScreenHeight();
+    return InterfaceManager::GetRealScreenHeight();
 }
 
 // @fnv 0x00706e40
 // pdb: Interface::GetRealScreenWidth | Interface.obj | debug, call graph, medium
-float InterfaceInterfaceView::GetFourthInterfaceFloat()
+float Interface::GetRealScreenWidth()
 {
-    return InterfaceManager_GetRealScreenWidth();
+    return InterfaceManager::GetRealScreenWidth();
 }
 
 // @fnv 0x00707b40
 // pdb: Interface::IsWideScreen | Interface.obj | debug, call graph, medium
-bool InterfaceInterfaceView::IsInterfaceOpen()
+bool Interface::IsWideScreen()
 {
     return Renderer_GetWidescreen();
 }
@@ -587,8 +580,6 @@ char FUN_00424940_shell::InterfaceManager_GetMenuMode()
     return *((char*)this + 0xc);
 }
 
-extern bool DAT_011c70ed;
-extern bool DAT_011c70ee;
 
 // Returns true only when both DAT_011c70ed and DAT_011c70ee are set.
 // @fnv 0x004de080
@@ -1530,24 +1521,21 @@ void __cdecl SetFlagAtOffsetDC(bool abValue)
     *((bool*)InterfaceManager_GetSingleton() + 0xdc) = abValue;
 }
 
-int __cdecl Renderer_GetScreenHeight();
-
 // @fnv 0x00706e20
 // src: XBOX_PDB 0x00706e20
 // pdb: InterfaceManager::GetRealScreenHeight | Interface.obj | debug, upstream name already matches, high
-float InterfaceManager_GetRealScreenHeight()
+float InterfaceManager::GetRealScreenHeight()
 {
-    return (float)Renderer_GetScreenHeight();
+    return static_cast<float>(Renderer_GetScreenHeight());
 }
-
-int __cdecl Renderer_GetScreenWidth();
 
 // @fnv 0x00706e50
 // src: XBOX_PDB 0x00706e50
 // pdb: InterfaceManager::GetRealScreenWidth | Interface.obj | debug, upstream name already matches, high
-float __cdecl InterfaceManager_GetRealScreenWidth()
+float InterfaceManager::GetRealScreenWidth()
 {
-    return (float)Renderer_GetScreenWidth();
+    // The PC converts the renderer DWORD with a signed x87 FILD.
+    return static_cast<float>(static_cast<int>(Renderer_GetScreenWidth()));
 }
 
 NiRenderer* __cdecl NiXenonRenderer_GetRenderer();
@@ -1865,14 +1853,12 @@ FORenderedMenu* Interface_GetCurrentRenderedMenu()
     return FUN_00707af0(InterfaceManager_GetSingleton());
 }
 
-int __cdecl Renderer_GetScreenHeight();
-
 // @fnv 0x00707b60
 // src: COMMUNITY 0x00707b60
 // pdb: Interface::SizeOfAScreenPixelInCrazyAssMenuCoordinates | Interface.obj | retail, upstream name already matches, high
 float Interface_SizeOfAScreenPixelInCrazyAssMenuCoordinates()
 {
-    static float s_val = InterfaceInterfaceView::GetFirstInterfaceFloat() / Renderer_GetScreenHeight();
+    static float s_val = Interface::GetScreenHeight() / Renderer_GetScreenHeight();
     return s_val;
 }
 
@@ -6477,8 +6463,6 @@ extern "C" bool __cdecl MapMenu_ShouldRenderLocalMap();
 extern "C" void* __cdecl Main_LandLODNode();
 extern "C" void* __cdecl NiObject_DynamicCast(unsigned int, unsigned int);
 extern "C" void __cdecl FUN_00b57e30(void*, int, int);
-extern "C" float __cdecl ScreenWidth();
-extern "C" float __cdecl ScreenHeight();
 extern "C" void* __cdecl FUN_00ec62c0();
 extern "C" float __cdecl SeenData_GetSeenPosSize();
 struct ColorSource
@@ -6798,7 +6782,8 @@ void __cdecl MapMenu_RenderLocalMapGrid(char abSaveToDisk)
 
     /* create mesh + fx objects, submit to renderer */
     pMesh14 = reinterpret_cast<Mesh34*>(new ObjD4(static_cast<unsigned short>(m23), pvV17, pvN31, pvC52, pvT32, 1, 0,
-                                                  n25 << 1, pIdx11, 0, 0, (int)ScreenWidth(), (int)ScreenHeight()));
+                                                  n25 << 1, pIdx11, 0, 0, static_cast<int>(InterfaceManager::GetScreenWidth()),
+                                                  static_cast<int>(InterfaceManager::GetScreenHeight())));
     pFx44 = new ObjB0(false);
 
     static_cast<ObjB0*>(pFx44)->SetTileTexture(local1415.Modelloader_GetReferencedThis());

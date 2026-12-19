@@ -1,16 +1,10 @@
 // bssystemutilities/console/bsawardssystemutility_console.cpp: IdleSystem, DownloadableContentManager (12 functions)
 
 #include "bsawardssystemutility_console_decls.h"
+#include "../../../include/BSSaveDataSystemUtility.h"
+#include <cstring>
 
-// @fnv 0x00af26c0
-// src: XBOX_RETAIL_PDB 0x00af26c0
-// pdb: BSDLCSystemUtility::QInstance | BSDLCSystemUtility_Xenon.obj | retail, call graph, high
-DownloadableContentManager& DownloadableContentManager::BSDLCSystemUtility_QInstance()
-{
-    if (!DAT_011f7244)
-        DAT_011f7244 = new DownloadableContentManager;
-    return *DAT_011f7244;
-}
+#include "bsdlc_lifecycle.inl"
 
 // Returns the singleton instance, allocating a new one if DAT_011f7178 is null.
 // @fnv 0x00af22d0
@@ -138,23 +132,15 @@ bool FUN_00af2420_class::BSAwardsSystemUtility_Unlock(int aiID)
     return true;
 }
 
-unsigned int __cdecl _strlen(const char*);
-int __cdecl _strcpy_s(char*, unsigned int, const char*);
-struct FUN_00af2f80_class
-{
-    char _pad[12];
-    char _buf[32];
-    bool CopyBufferIfNotEmpty(char*);
-};
 // @fnv 0x00af2f80
 // pdb: BSSaveDataSystemUtility::GetMostRecentlyAccessedSaveDataEntry | BSSaveDataSystemUtility.obj | debug, object-file run extension, low
 // pdb params: aEntry
-bool FUN_00af2f80_class::CopyBufferIfNotEmpty(char* pDest)
+bool BSSaveDataSystemUtility::GetMostRecentlyAccessedSaveDataEntry(BSSaveDataSystemUtility__SaveDataEntry& entry) const
 {
-    if (_strlen(_buf) > 0)
-    {
-        _strcpy_s(pDest, 32, _buf);
-        return true;
-    }
-    return false;
+    const auto& name = MostRecentEntry.m_kName;
+    if (!name[0] || !std::memchr(name, 0, sizeof(name)))
+        return false;
+    if (&entry != &MostRecentEntry)
+        strcpy_s(entry.m_kName, sizeof(entry.m_kName), name);
+    return true;
 }

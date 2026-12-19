@@ -3,10 +3,10 @@
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
 #include "nigeometrydata_decls.h"
+#include "NiPoint3Sqrt.h"
 #pragma optimize("", off)
 #pragma optimize("", on)
 
-extern unsigned int* NiPoint3_ms_pSqrtTable; // src: XBOX_RETAIL_PDB 0x011f4aa8 (old: DAT_011f4aa8)
 // @fnv 0x00525340
 // src: XBOX_PDB 0x00525340
 // pdb: NiPoint3::UnitizeVector | TESObjectWEAP.obj | debug, upstream name already matches, high
@@ -14,27 +14,8 @@ extern unsigned int* NiPoint3_ms_pSqrtTable; // src: XBOX_RETAIL_PDB 0x011f4aa8 
 // pdb locals: V
 void NiPoint3_UnitizeVector(float* v)
 {
-    float len2;
-    unsigned int* bits = (unsigned int*)&len2;
-    short e;
-    len2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    if (*bits == 0)
-    {
-        len2 = 0.0f;
-    }
-    else
-    {
-        e = (short)((*bits >> 23) - 0x7f);
-        *bits &= 0x7fffff;
-        if (e & 1)
-        {
-            *bits |= 0x800000;
-        }
-        e >>= 1;
-        *bits = NiPoint3_ms_pSqrtTable[*bits >> 16] | ((e + 0x7f) << 23);
-        len2 = 1.0f / len2;
-    }
-    v[0] = v[0] * len2;
-    v[1] = v[1] * len2;
-    v[2] = v[2] * len2;
+    const float scale = NiPoint3Sqrt::InverseLength(v[0], v[1], v[2]);
+    v[0] *= scale;
+    v[1] *= scale;
+    v[2] *= scale;
 }

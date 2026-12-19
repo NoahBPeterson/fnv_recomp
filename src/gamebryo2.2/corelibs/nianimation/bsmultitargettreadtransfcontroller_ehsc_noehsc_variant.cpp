@@ -465,10 +465,6 @@ struct MemoryManagerAllocHelper
     void* Allocate(unsigned int);
 };
 extern MemoryManagerAllocHelper DAT_011f6238;
-__forceinline void* __cdecl operator new(unsigned int n)
-{
-    return DAT_011f6238.Allocate(n);
-}
 void* __cdecl FUN_00aa1420(unsigned int);
 struct SNAEntry
 {

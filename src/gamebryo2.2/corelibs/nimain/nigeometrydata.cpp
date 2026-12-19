@@ -13,9 +13,6 @@
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
 
-inline NiBound::NiBound()
-{}
-
 
 // If additional geometry data is absent or not packed, updates the consistency bits of m_usDirtyFlags to eConsistency.
 // @fnv 0x00a67050

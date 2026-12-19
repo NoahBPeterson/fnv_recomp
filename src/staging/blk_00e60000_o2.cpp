@@ -16,6 +16,8 @@
 #include "../../include/hkMemoryRouter.h"
 
 #include "../../include/MemoryManager.h"
+#include "../../include/BSShaderStagePool.h"
+#include "../../include/BSRenderStateGroupPool.h"
 // LocalVec3: unit-local copy of the former shared stand-in Vec3. Same layout as NiPoint3; with NiPoint3 (its in-class inline bodies, no stand-in constructor/operators), 0x00e62af0 does not match.
 #include "../../include/NiPoint3.h"
 class Allocator;
@@ -188,10 +190,7 @@ inline unsigned char NiPixelFormat::GetBitsPerPixel()
     return reinterpret_cast<const unsigned char*>(&unk00)[1];
 }
 
-inline void* __cdecl operator new(unsigned int, void* p) throw()
-{
-    return p;
-}
+#include <new>
 
 struct FUN_00a77980_shell
 {
@@ -238,25 +237,12 @@ FUN_00e7d230_cls* __thiscall FUN_00e7d230_cls::DestroyIfFlagged(int aiFlags)
 
 extern MemoryManager g_memoryManager;
 
-void __cdecl NiTNewInterface_NiD3DRenderStateGroup_Deallocate(void*);
-
-struct FUN_00e7f790_Class
-{
-    void __thiscall NiTPoolContainer_NiD3DRenderStateGroup_NiTNewInterface_NiD3DRenderStateGroup_dtor();
-};
-
 // @fnv 0x00e7f790
-// src: XBOX_RETAIL_PDB 0x00e7f790
-// pdb: NiTPoolContainer<NiD3DRenderStateGroup,NiTNewInterface<NiD3DRenderStateGroup> >::~NiTPoolContainer<NiD3DRenderStateGroup,NiTNewInterface<NiD3DRenderStateGroup> > | NiD3DRenderStateGroup.obj | retail, call graph, high
-void __thiscall FUN_00e7f790_Class::NiTPoolContainer_NiD3DRenderStateGroup_NiTNewInterface_NiD3DRenderStateGroup_dtor()
+// ShaderBlockPool walks the block chain, one group array at a time.
+template <>
+ShaderBlockPool<D3DRenderStateGroup>::Block::~Block()
 {
-    NiTNewInterface_NiD3DRenderStateGroup_Deallocate(*(void**)this);
-    void* next = *(void**)((char*)this + 8);
-    if (next)
-    {
-        ((FUN_00e7f790_Class*)next)->NiTPoolContainer_NiD3DRenderStateGroup_NiTNewInterface_NiD3DRenderStateGroup_dtor();
-        g_memoryManager.Deallocate(next);
-    }
+    DeleteRenderStateGroups(entries);
 }
 
 // @fnv 0x00e60c70
@@ -385,138 +371,48 @@ void __thiscall FUN_00e7d490_Class::NiDX9TextureBufferData_ReleaseReferences()
     }
 }
 
-struct P03MM
-{
-    void* __thiscall Allocate(unsigned int);
-};
-struct StagePool
-{
-    int v1;
-    int v2;
-    int v3;
-    int v4;
-    int v5;
-    int v6;
-};
-extern StagePool* DAT_0126f6cc;
+StagePool* DAT_0126f6cc = nullptr;
 
-// Allocates a 0x18-byte StagePool via the memory manager, zeroes its first four fields, sets the last two to 8, and stores it in DAT_0126f6cc.
 // @fnv 0x00e7ec90
 // pdb: NiD3DTextureStage::InitializePools | NiD3DTextureStage.obj | retail, call graph, medium
 void __cdecl CreateStagePool()
 {
-    StagePool* p = (StagePool*)reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(0x18);
-    if (p)
-    {
-        p->v1 = 0;
-        p->v2 = 0;
-        p->v3 = 0;
-        p->v4 = 0;
-        p->v5 = 8;
-        p->v6 = 8;
-        DAT_0126f6cc = p;
-    }
-    else
-        DAT_0126f6cc = 0;
+    if (!DAT_0126f6cc)
+        DAT_0126f6cc = new StagePool;
 }
 
-struct FUN_00e7efc0_Node
+static RenderStateEntry* UnlinkRenderStateEntry(RenderStateEntry* entry,
+                                               RenderStateEntry*& head,
+                                               unsigned& count)
 {
-    int _a;
-    int _b;
-    FUN_00e7efc0_Node* next;
-    FUN_00e7efc0_Node* prev;
-};
-struct FUN_00e7efc0_List
-{
-    int _x;
-    int _y;
-    int _z;
-    int count;
-    FUN_00e7efc0_Node* head;
-    FUN_00e7efc0_Node* __thiscall NiD3DRenderStateGroup_RemoveRSEntryFromSavedList(FUN_00e7efc0_Node* pkEntry);
-};
-// Unlinks node from the doubly linked list, fixes neighbours and head, decrements count, clears node's links and returns it.
-// @fnv 0x00e7efc0
-// src: GAMEBRYO_LIB 0x00e7efc0
-// pdb: NiD3DRenderStateGroup::RemoveRSEntryFromSavedList | NiD3DRenderStateGroup.obj | debug, upstream name already matches, high
-// pdb params: pkEntry
-// pdb locals: pkPrev, pkNext
-FUN_00e7efc0_Node* __thiscall FUN_00e7efc0_List::NiD3DRenderStateGroup_RemoveRSEntryFromSavedList(FUN_00e7efc0_Node* pkEntry)
-{
-    FUN_00e7efc0_Node* prev = pkEntry->prev;
-    FUN_00e7efc0_Node* next = pkEntry->next;
-    if (next)
-        next->prev = prev;
-    if (prev)
-        prev->next = next;
-    if (pkEntry == head)
-        head = next;
+    if (entry->older)
+        entry->older->newer = entry->newer;
+    if (entry->newer)
+        entry->newer->older = entry->older;
+    if (head == entry)
+        head = entry->older;
     --count;
-    pkEntry->next = 0;
-    pkEntry->prev = 0;
-    return pkEntry;
+    entry->older = entry->newer = nullptr;
+    return entry;
 }
 
-namespace fnv_00e7f2b0 {
-struct P03MM
+// @fnv 0x00e7efc0
+RenderStateEntry* D3DRenderStateGroup::RemoveRSEntryFromSavedList(RenderStateEntry* entry)
 {
-    void* __thiscall Allocate(unsigned int);
-};
-struct D3DRenderStateGroup
-{
-    void* p[4];
-    unsigned int a;
-    unsigned int b;
-};
-struct NiD3DRenderStateEntry
-{
-    void* p[4];
-    unsigned int a;
-    unsigned int b;
-};
-D3DRenderStateGroup* DAT_0126f718;
-NiD3DRenderStateEntry* DAT_0126f71c;
-// Allocates two 0x18-byte structures, zeroes their four pointers, sets their a/b fields to 8 and 0x10, and stores them in DAT_0126f718 and DAT_0126f71c.
+    return UnlinkRenderStateEntry(entry, saved, savedCount);
+}
+
+RenderStateGroupPool* DAT_0126f718 = nullptr;
+RenderStateEntryPool* DAT_0126f71c = nullptr;
+
 // @fnv 0x00e7f2b0
-// src: COMMUNITY 0x00e7f2b0
-// pdb: NiD3DRenderStateGroup::InitializePools | NiD3DRenderStateGroup.obj | retail, upstream name already matches, high
 void __cdecl NiD3DRenderStateGroup_InitializePools()
 {
-    D3DRenderStateGroup* p =
-        static_cast<D3DRenderStateGroup*>(reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(0x18));
-    if (p)
-    {
-        p->p[0] = 0;
-        p->p[1] = 0;
-        p->p[2] = 0;
-        p->p[3] = 0;
-        p->a = 8;
-        p->b = 8;
-        DAT_0126f718 = p;
-    }
-    else
-    {
-        DAT_0126f718 = 0;
-    }
-    NiD3DRenderStateEntry* q =
-        static_cast<NiD3DRenderStateEntry*>(reinterpret_cast<P03MM*>(&g_memoryManager)->Allocate(0x18));
-    if (q)
-    {
-        q->p[0] = 0;
-        q->p[1] = 0;
-        q->p[2] = 0;
-        q->p[3] = 0;
-        q->a = 0x10;
-        q->b = 0x10;
-        DAT_0126f71c = q;
-    }
-    else
-    {
-        DAT_0126f71c = 0;
-    }
+    if (!DAT_0126f718)
+        DAT_0126f718 = new RenderStateGroupPool;
+    if (!DAT_0126f71c)
+        DAT_0126f71c = new RenderStateEntryPool;
 }
-}  // namespace fnv_00e7f2b0
 
 
 
@@ -792,11 +688,6 @@ int FUN_00e63ec0_Class::ProcessEntries_00e63ec0(int a, int* out)
 typedef NiTMapBase<NiTPointerAllocator<unsigned int>, _D3DFORMAT, NiDX9RenderTargetInfo*> RenderFormatMapBase;
 typedef NiTPointerMap<_D3DFORMAT, NiDX9RenderTargetInfo*> RenderFormatMap;
 
-inline void __cdecl operator delete(void* p) throw()
-{
-    g_memoryManager.Deallocate(p);
-}
-
 // @fnv 0x00e7afc0 (compiler-generated scalar deleting destructor)
 template <> __forceinline RenderFormatMapBase::~NiTMapBase() throw()
 {
@@ -1031,75 +922,16 @@ void FUN_00e7dbc0_Class::ReleaseStorage_00e7dbc0()
 }
 }  // namespace fnv_00e7dbc0
 
-struct FUN_00e7ef80_Node
-{
-    int _a;
-    int _b;
-    FUN_00e7ef80_Node* next;
-    FUN_00e7ef80_Node* prev;
-};
-struct FUN_00e7ef80_List
-{
-    int _x;
-    int count;
-    FUN_00e7ef80_Node* head;
-    FUN_00e7ef80_Node* __thiscall NiD3DRenderStateGroup_RemoveRSEntryFromNoSaveList(FUN_00e7ef80_Node* pkEntry);
-};
-// Unlinks node from the doubly linked list, fixing neighbours and head, decrements count, clears the node's links and returns it.
 // @fnv 0x00e7ef80
-// src: GAMEBRYO_LIB 0x00e7ef80
-// pdb: NiD3DRenderStateGroup::RemoveRSEntryFromNoSaveList | NiD3DRenderStateGroup.obj | debug, upstream name already matches, high
-// pdb params: pkEntry
-// pdb locals: pkPrev, pkNext
-FUN_00e7ef80_Node* FUN_00e7ef80_List::NiD3DRenderStateGroup_RemoveRSEntryFromNoSaveList(FUN_00e7ef80_Node* pkEntry)
+RenderStateEntry* D3DRenderStateGroup::RemoveRSEntryFromNoSaveList(RenderStateEntry* entry)
 {
-    FUN_00e7ef80_Node* prev = pkEntry->next;
-    FUN_00e7ef80_Node* next = pkEntry->prev;
-    if (prev)
-        prev->prev = next;
-    if (next)
-        next->next = prev;
-    if (pkEntry == head)
-        head = prev;
-    --count;
-    pkEntry->next = 0;
-    pkEntry->prev = 0;
-    return pkEntry;
+    return UnlinkRenderStateEntry(entry, ordinary, ordinaryCount);
 }
 
-class D3DRenderStateGroup
-{
-  public:
-    ~D3DRenderStateGroup();
-};
-
-void __cdecl _FUN_00aa1490(void* p, int size);
-
 // @fnv 0x00e7f750
-// src: XBOX_RETAIL_PDB 0x00e7f750
-// pdb: NiTNewInterface<NiD3DRenderStateGroup>::Deallocate | NiD3DRenderStateGroup.obj | retail, call graph, high
-// pdb params: pArray
-void __cdecl NiTNewInterface_NiD3DRenderStateGroup_Deallocate(void* pArray)
+void DeleteRenderStateGroups(D3DRenderStateGroup* groups)
 {
-    if (pArray)
-    {
-        unsigned char* base = static_cast<unsigned char*>(pArray);
-        int count = *reinterpret_cast<int*>(base - 4);
-        unsigned char* current = base + (count + count * 4) * sizeof(int);
-
-        --count;
-        if (count >= 0)
-        {
-            do
-            {
-                current -= 0x14;
-                reinterpret_cast<D3DRenderStateGroup*>(current)->~D3DRenderStateGroup();
-                --count;
-            } while (count >= 0);
-        }
-
-        _FUN_00aa1490(base - 4, 0x14);
-    }
+    delete[] groups;
 }
 
 struct FUN_00e611d0_Object
@@ -4633,79 +4465,11 @@ void* __cdecl NiDX9ImplicitDepthStencilBufferData_GetRTTI(void)
     return &DAT_0126f5b4;
 }
 
-namespace fnv_00e7eb50 {
-extern "C" void* __cdecl Object_GetIndexedValue_00e7e880(unsigned int count);
-struct Block
-{
-    char* data;
-    unsigned int count;
-    Block* next;
-    void Initialize(unsigned int n)
-    {
-        count = n;
-        next = 0;
-        if (n > 0)
-            data = (char*)Object_GetIndexedValue_00e7e880(n);
-        else
-            data = 0;
-    }
-    char* At(unsigned int index) const
-    {
-        char* value;
-        if (index >= count)
-        {
-            value = 0;
-        }
-        else
-        {
-            value = data + index * 104;
-        }
-        return value;
-    }
-};
-struct ArrayAllocator
-{
-    void* __thiscall Game_DoHeapAlloc(unsigned int bytes);
-};
-extern ArrayAllocator DAT_011f6238;
-struct BlockAllocatedStringArray
-{
-    char** data;
-    unsigned int capacity;
-    unsigned int size;
-    Block* blocks;
-    void __thiscall NiTSet_NiScreenGeometryData_ScreenElement_NiTMallocInterface_NiScreenGeometryData_ScreenElement_Add(unsigned int count);
-    void __thiscall AppendBlock(unsigned int count);
-};
-// Allocates a Block of count elements, appends each element pointer to the array (growing it as needed), and links the block into the blocks list.
 // @fnv 0x00e7eb50
-void BlockAllocatedStringArray::AppendBlock(unsigned int count)
+void StagePool::AppendBlock(unsigned int count)
 {
-    Block* pBlock = (Block*)DAT_011f6238.Game_DoHeapAlloc(sizeof(Block));
-    Block* block;
-    if (pBlock)
-    {
-        pBlock->Initialize(count);
-        block = pBlock;
-    }
-    else
-    {
-        block = 0;
-    }
-    for (unsigned int i = 0; i < count; ++i)
-    {
-        char* value = block->At(i);
-        if (size == capacity)
-        {
-            unsigned int newCapacity = capacity > 0 ? capacity * 2 : 1;
-            NiTSet_NiScreenGeometryData_ScreenElement_NiTMallocInterface_NiScreenGeometryData_ScreenElement_Add(newCapacity);
-        }
-        data[size++] = value;
-    }
-    block->next = blocks;
-    blocks = block;
+    AddBlock(count);
 }
-}  // namespace fnv_00e7eb50
 
 namespace fnv_00e7ec60 {
 struct FUN_00e7ec60_Helper
@@ -4746,107 +4510,19 @@ void __thiscall FUN_00e7ec60_cls::ReleaseStorage_00e7ec60()
 }
 }  // namespace fnv_00e7ec60
 
-namespace fnv_00e7ed80 {
-struct SpawnedObject
-{
-    void __thiscall FUN_00e7e7c0(int n);
-    void __thiscall FUN_00e7e7a0(int n);
-};
-
-struct StageInner
-{
-    SpawnedObject* m_00;
-    int m_04;
-    SpawnedObject* m_08;
-};
-
-struct GlobalHolder
-{
-    void __thiscall MemoryManager_Deallocate(void* apMem);
-};
-
-extern GlobalHolder DAT_011f6238;
-
-void __cdecl _NiFree_00aa10f0(int p);
-
-// Clears the global stage pool: releases its inner objects, frees the inner and pool memory, and nulls the global pointer.
+// Destroy the stage arrays before their shared texture state pool.
 // @fnv 0x00e7ed80
-void __cdecl DestroyStagePool()
+void DestroyStagePool()
 {
-    StagePool* p = DAT_0126f6cc;
-    if (DAT_0126f6cc != 0)
-    {
-        StageInner* inner = (StageInner*)p->v4;
-        DAT_0126f6cc->v3 = 0;
-        if (inner != 0)
-        {
-            if (inner->m_00 != 0)
-            {
-                inner->m_00->FUN_00e7e7c0(3);
-            }
-            if (inner->m_08 != 0)
-            {
-                inner->m_08->FUN_00e7e7a0(1);
-            }
-            DAT_011f6238.MemoryManager_Deallocate(inner);
-        }
-        _NiFree_00aa10f0(p->v1);
-        DAT_011f6238.MemoryManager_Deallocate(p);
-    }
-    DAT_0126f6cc = 0;
+    delete DAT_0126f6cc;
+    DAT_0126f6cc = nullptr;
 }
-}  // namespace fnv_00e7ed80
 
-namespace fnv_00e7f210 {
-struct FUN_00e7f210_Pool
-{
-    void* __thiscall Alloc(unsigned int size);
-};
-extern FUN_00e7f210_Pool DAT_011f6238;
-
-struct FUN_00e7f210_Item
-{
-    unsigned char* m_pData;
-    unsigned int m_uiCount;
-    FUN_00e7f210_Item* m_pNext;
-    FUN_00e7f210_Item* Init(unsigned int pkD3DDevice);
-};
-
-struct FUN_00e7f210_cls
-{
-    void** m_pItems;
-    unsigned int m_uiCapacity;
-    unsigned int m_uiCount;
-    FUN_00e7f210_Item* m_pHead;
-    void Grow(unsigned int newCapacity);
-    void AppendItems(unsigned int n);
-};
-
-// Allocates a node holding n items, appends each item pointer to m_pItems (growing as needed), then pushes the node onto m_pHead.
 // @fnv 0x00e7f210
-// pdb: NiTPool<NiD3DRenderStateGroup::NiD3DRSEntry,NiTNewInterface<NiD3DRenderStateGroup::NiD3DRSEntry> >::GetFreeObject | NiD3DRenderStateGroup.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiD3DPass::~NiD3DPass
-// pdb locals: pkReturn
-void FUN_00e7f210_cls::AppendItems(unsigned int n)
+void RenderStateEntryPool::Grow(unsigned count)
 {
-    void* mem = DAT_011f6238.Alloc(0xc);
-    FUN_00e7f210_Item* node = mem ? ((FUN_00e7f210_Item*)mem)->Init(n) : 0;
-
-    for (unsigned int i = 0; i < n; ++i)
-    {
-        void* elem = (i >= node->m_uiCount) ? 0 : (void*)(node->m_pData + i * 16);
-        if (m_uiCount == m_uiCapacity)
-        {
-            Grow(m_uiCapacity > 0 ? m_uiCapacity * 2 : 1);
-        }
-        m_pItems[m_uiCount] = elem;
-        ++m_uiCount;
-    }
-
-    node->m_pNext = m_pHead;
-    m_pHead = node;
+    AddBlock(count);
 }
-}  // namespace fnv_00e7f210
 
 inline unsigned int NiStreamLinkIDSet_blk_00e60000_o2::Find(Item* item)
 {
@@ -4869,122 +4545,20 @@ inline void NiStreamLinkIDSet_blk_00e60000_o2::AddUnique(Item* item)
         Add(item);
 }
 
-namespace fnv_00e7f320 {
-struct Item
-{
-    unsigned int unk00, unk04;
-    Item* next;
-};
-extern NiStreamLinkIDSet_blk_00e60000_o2* DAT_0126f71c;
-struct Owner
-{
-    unsigned int unk00, unk04;
-    Item* first;
-    unsigned int unk0c;
-    Item* second;
-    void NiD3DRenderStateGroup_dtor();
-};
-// Adds each item from the first and second linked lists to DAT_0126f71c uniquely, then clears both list heads.
 // @fnv 0x00e7f320
-// src: XBOX_RETAIL_PDB 0x00e7f320
-// pdb: NiD3DRenderStateGroup::~NiD3DRenderStateGroup | NiD3DRenderStateGroup.obj | retail, call graph (shared callers), high
-// pdb locals: pkCurr, pkNext
-void Owner::NiD3DRenderStateGroup_dtor()
+D3DRenderStateGroup::~D3DRenderStateGroup()
 {
-    Item* pNextItem;
-    Item* item = first;
-    while (item)
-    {
-        pNextItem = item->next;
-        DAT_0126f71c->AddUnique(reinterpret_cast<::Item*>(item));
-        item = pNextItem;
-    }
-    item = second;
-    while (item)
-    {
-        pNextItem = item->next;
-        DAT_0126f71c->AddUnique(reinterpret_cast<::Item*>(item));
-        item = pNextItem;
-    }
-    first = 0;
-    second = 0;
+    ReleaseEntries();
 }
-}  // namespace fnv_00e7f320
 
-class BE7F610Heap
-{
-  public:
-    void Deallocate(void* apMem);
-};
-
-extern BE7F610Heap g_kE7F610Heap;
-
-void __cdecl _NiFree_00aa10f0(void* pvMem);
-void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* pvMem, unsigned int uiAlignment);
-
-class BE7F610Object
-{
-  public:
-    static void operator delete(void* pvMem)
-    {
-        g_kE7F610Heap.Deallocate(pvMem);
-    }
-};
-
-class BE7F610Worker : public BE7F610Object
-{
-  public:
-    ~BE7F610Worker();
-};
-
-class BE7F610Leaf : public BE7F610Object
-{
-  public:
-    void* FUN_00e7f050(unsigned int uiFlags);
-};
-
-class BE7F610Buffer : public BE7F610Object
-{
-  public:
-    __forceinline ~BE7F610Buffer()
-    {
-        NiMemObject_ReleaseStorage_00aa1490(m_pResource, 0x10);
-        if (m_pkLeaf)
-            m_pkLeaf->FUN_00e7f050(1);
-    }
-
-    void* m_pResource;
-    int unk04;
-    BE7F610Leaf* m_pkLeaf;
-};
-
-template <class T> class BE7F610Queue : public BE7F610Object
-{
-  public:
-    __forceinline ~BE7F610Queue()
-    {
-        m_iArrayLength = 0;
-        delete m_pkOwned;
-        _NiFree_00aa10f0(m_pvItems);
-    }
-
-    void* m_pvItems;
-    int unk04;
-    int m_iArrayLength;
-    T* m_pkOwned;
-};
-
-extern BE7F610Queue<BE7F610Worker>* g_pkE7F610WorkerQueue;
-extern BE7F610Queue<BE7F610Buffer>* g_pkE7F610BufferQueue;
-
-// Deletes the global worker queue and buffer queue objects.
 // @fnv 0x00e7f610
-// src: XBOX_RETAIL_PDB 0x00e7f610
-// pdb: NiD3DRenderStateGroup::ShutdownPools | NiD3DRenderStateGroup.obj | retail, object-file gap fill, high
 void __cdecl NiD3DRenderStateGroup_ShutdownPools()
 {
-    delete g_pkE7F610WorkerQueue;
-    delete g_pkE7F610BufferQueue;
+    // Live groups return their state entries during destruction.
+    delete DAT_0126f718;
+    DAT_0126f718 = nullptr;
+    delete DAT_0126f71c;
+    DAT_0126f71c = nullptr;
 }
 
 extern int DAT_0126f728;

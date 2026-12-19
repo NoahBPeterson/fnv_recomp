@@ -6,7 +6,7 @@ extern int DAT_011841e8;
 
 #include "../../include/BSExtraData.h"
 #include "../../include/ExtraSavedHavokData.h"
-#include "../../include/NiTPointerMap.h"
+#include <float.h>
 #include "../../include/ExtraCount.h"
 #include "../../include/ExtraDecalRefs.h"
 #include "../../include/ExtraRagDollData.h"
@@ -3772,16 +3772,6 @@ ExtraSayToTopicInfo::ExtraSayToTopicInfo(int arg) : BSExtraData(0x75)
 extern void __cdecl _Deallocate(void*);
 
 
-// @fnv 0x004377c0
-// pdb: ExtraWaterZoneMap::`scalar deleting destructor' | ExtraDataObjects.obj | retail, vtable slot, high
-void* ExtraWaterZoneMap::FUN_004377c0(unsigned int flags)
-{
-    FUN_004377f0();
-    if (flags & 1)
-        _Deallocate(this);
-    return this;
-}
-
 int __cdecl BSstrlen(void* aPtr);
 
 struct FUN_004048e0_cls
@@ -5365,58 +5355,43 @@ void FactionRankUpdate::SetValueByKey(unsigned int aKey, unsigned char aVal)
 
 // @fnv 0x004377f0
 // pdb: ExtraWaterZoneMap::~ExtraWaterZoneMap | ExtraDataObjects.obj | debug, object-file gap fill, medium
-ExtraWaterZoneMap::Cleanup::~Cleanup()
-{}
-
-extern float DAT_01015f5c;
-struct WaterPriorityEntry
-{
-    char pad00[0x18];
-    float fPriority;
-};
+// The compiler also supplies the scalar deleting destructor at slot 0 (0x004377c0).
+ExtraWaterZoneMap::~ExtraWaterZoneMap() = default;
 
 // @fnv 0x00437850
 // pdb: ExtraWaterZoneMap::SetInWaterZone | ExtraDataObjects.obj | debug, object-file gap fill, medium
 // pdb params: apZone, abValue
 // pdb locals: fHighestWaterHeight, icount, iter, pzone
-void ExtraWaterZoneMap::UpdatePriorityEntry(TESForm* pEntry, bool bAdd)
+void ExtraWaterZoneMap::SetInWaterZone(WaterZone* zone, bool add)
 {
-    float fTop = DAT_01015f5c;
-    if (bAdd)
+    int count = 0;
+    m_map.GetAt(zone, count);
+    float highest = -FLT_MAX;
+    if (add)
     {
-        unsigned int ItemUpdateArray = 0;
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->GetAt((unsigned int)pEntry, ItemUpdateArray);
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->SetAt((unsigned int)pEntry, 1);
-        if (reinterpret_cast<WaterPriorityEntry*>(pEntry)->fPriority > fTop)
-        {
-            fTop = reinterpret_cast<WaterPriorityEntry*>(pEntry)->fPriority;
-            pTarget = pEntry;
-        }
+        // The PC resets an existing count too. Only removal rescans the map.
+        m_map.SetAt(zone, 1);
+        if (zone->height > highest)
+            pTarget = zone;
+        return;
     }
-    else
+    if (count > 1)
     {
-        unsigned int ItemUpdateArray = 0;
-        reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->GetAt((unsigned int)pEntry, ItemUpdateArray);
-        if ((int)ItemUpdateArray <= 1)
+        m_map.SetAt(zone, count - 1);
+        return;
+    }
+
+    m_map.RemoveAt(zone);
+    // The owning list drops the entire extra when this empties the map.
+    for (void* pos = m_map.GetFirstPos(); pos; )
+    {
+        WaterZone* candidate;
+        int value;
+        m_map.GetNext(pos, candidate, value);
+        if (candidate->height > highest)
         {
-            reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->RemoveAt((unsigned int)pEntry);  // src: GAMEBRYO_SRC
-            void* pPos = reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->GetFirstPos();
-            fTop = DAT_01015f5c;
-            while (pPos)
-            {
-                unsigned int uiKey;
-                unsigned int uiVal;
-                reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->GetNext(pPos, uiKey, uiVal);  // src: GAMEBRYO_SRC
-                if (((WaterPriorityEntry*)uiKey)->fPriority > fTop)
-                {
-                    fTop = ((WaterPriorityEntry*)uiKey)->fPriority;
-                    pTarget = (WaterPriorityEntry*)uiKey;
-                }
-            }
-        }
-        else
-        {
-            reinterpret_cast<NiTPointerMap<unsigned int, unsigned int>*>(&m_map)->SetAt((unsigned int)pEntry, ItemUpdateArray - 1);
+            highest = candidate->height;
+            pTarget = candidate;
         }
     }
 }
@@ -6558,3 +6533,8 @@ bool __thiscall ExtraEmittanceSource::Compare(BSExtraData* apCompare)
         return true;
     return false;
 }
+
+// PC 004383b0 / 00438720 (vtable 01015fbc) and base 004386b0 / 00438780
+// (01016038). MSVC emits the scalar deleting destructors at slot zero.
+#include "../../include/NiScalarMapInstances.inl"
+FNV_INSTANTIATE_SCALAR_MAP(WaterZone*, int);

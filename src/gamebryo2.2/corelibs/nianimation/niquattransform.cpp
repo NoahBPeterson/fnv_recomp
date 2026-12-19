@@ -9,9 +9,9 @@
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiColor.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/NiColorA.h"
+#include "fnv_native_stream_bytes.h"
+#include <float.h>
 
 // NiQuaternion copied as plain data: the original copies the four floats inline, while the shared class declares an
 // out-of-line operator=.
@@ -19,13 +19,7 @@ struct NiQuaternionValue
 {
     float m_fVectorX, m_fVectorY, m_fVectorZ, m_fScalarPart;
 };
-extern const float kInvalidTransformValue;
-
-__forceinline void NiBinaryStream::ReadScalar(void* data, unsigned int bytes)
-{
-    unsigned int size = bytes;
-    m_uiAbsoluteCurrentPos += m_pfnRead(this, data, bytes, &size, 1);
-}
+static constexpr float kInvalidTransformValue = -FLT_MAX;
 
 // Reads translation, rotation and scale from the stream; for older versions reads validity bytes and sets invalid components to kInvalidTransformValue.
 // @fnv 0x00a38bb0
@@ -34,22 +28,29 @@ __forceinline void NiBinaryStream::ReadScalar(void* data, unsigned int bytes)
 // pdb locals: bValid
 void NiQuatTransform::LoadBinary(NiStream& kStream)
 {
-    reinterpret_cast<NiColor&>(m_kTranslate).LoadBinary(kStream);
-    reinterpret_cast<NiColorA&>(m_kRotate).LoadBinary(kStream);
-    kStream.m_pkIstr->ReadScalar(&m_fScale, 4);
+    // The PC makes eight 4-byte transfers. Commit only after the complete
+    // transform (including old-format validity bytes) has arrived.
+    float values[8];
+    for (float& value : values)
+        FnvStartup::ReadStreamValue(kStream, value);
     if (kStream.m_uiNifFileVersion < 0x0A01006E)
     {
         unsigned char valid;
-        kStream.m_pkIstr->ReadScalar(&valid, 1);
-        if (!valid)
-            m_kTranslate = kInvalidTransformValue;
-        kStream.m_pkIstr->ReadScalar(&valid, 1);
-        if (!valid)
-            qy = kInvalidTransformValue;
-        kStream.m_pkIstr->ReadScalar(&valid, 1);
-        if (!valid)
-            m_fScale = kInvalidTransformValue;
+        FnvStartup::ReadStreamValue(kStream, valid);
+        if (!valid) values[0] = kInvalidTransformValue;
+        FnvStartup::ReadStreamValue(kStream, valid);
+        if (!valid) values[4] = kInvalidTransformValue;
+        FnvStartup::ReadStreamValue(kStream, valid);
+        if (!valid) values[7] = kInvalidTransformValue;
     }
+    m_kTranslate = values[0];
+    y = values[1];
+    z = values[2];
+    m_kRotate = values[3];
+    qy = values[4];
+    qz = values[5];
+    qw = values[6];
+    m_fScale = values[7];
 }
 
 struct Inner_00a6db50
@@ -311,36 +312,22 @@ QXform2 QXform2::NiQuatTransform_HierApply(const QXform2& kTransform) const
     return kRes;
 }
 
-inline unsigned int NiBinaryStream::BinaryWrite(const void* p, unsigned int n, unsigned int* sizes,
-                                                unsigned int count)
-{
-    unsigned int written = m_pfnWrite(this, p, n, sizes, count);
-    m_uiAbsoluteCurrentPos += written;
-    return written;
-}
-
-template <class T>
-inline void SaveBinaryValues(NiBinaryStream& kOstr, const T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiSize = sizeof(T);
-    kOstr.BinaryWrite(pValue, uiNumEls * uiSize, &uiSize, 1);
-}
-
-template <class T> inline void SaveBinaryValue(NiStream& kStream, const T& value)
-{
-    SaveBinaryValues(*kStream.m_pkOstr, &value);
-}
-
-// The former DataA38 is a 32-byte transform: its calls bind to NiColor::SaveBinary (0x00a69780)
-// for translation and NiQuaternion::SaveBinary (0x00a6e4a0) for rotation, followed by scale.
+// PC 0x00a38b60 saves the point, the snapped quaternion, then scale.
 // @fnv 0x00a38b60
 // pdb: NiQuatTransform::SaveBinary | NiQuatTransform.obj | retail, upstream name already matches, high
 // pdb params: kStream
 void NiQuatTransform::SaveBinary(NiStream* kStream)
 {
-    reinterpret_cast<NiColor&>(m_kTranslate).SaveBinary(*kStream);
-    reinterpret_cast<NiQuaternion&>(m_kRotate).SaveBinary(kStream);
-    SaveBinaryValue(*kStream, m_fScale);
+    FnvStartup::WriteStreamValue(*kStream, m_kTranslate);
+    FnvStartup::WriteStreamValue(*kStream, y);
+    FnvStartup::WriteStreamValue(*kStream, z);
+    NiQuaternion rotation(m_kRotate, qy, qz, qw);
+    rotation.SaveBinary(kStream);
+    m_kRotate = rotation.m_fW;
+    qy = rotation.m_fX;
+    qz = rotation.m_fY;
+    qw = rotation.m_fZ;
+    FnvStartup::WriteStreamValue(*kStream, m_fScale);
 }
 
 // local form of NiQuaternion: 0x00a2bcf0 needs POD result construction; the shared default ctor changes bytes.

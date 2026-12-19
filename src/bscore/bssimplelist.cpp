@@ -234,27 +234,21 @@ FUN_004bc550_t* FUN_004bc550_t::ItemChange_ctor(int apObject, void* aiNumber)
     return this;
 }
 
-struct V3
-{
-    float x, y, z;
-    V3();
-};
-extern V3 _NiPoint3_ZERO;
 struct FUN_004d9330
 {
     char c;
     void* p;
-    V3 v;
+    NiPoint3 v;
     FUN_004d9330();
 };
-// Initializes c to 0, p to null, and v to _NiPoint3_ZERO.
+// Initializes c to 0, p to null, and v to NiPoint3::ZERO.
 // @fnv 0x004d9330
 // pdb: RagDollData::RagDollData | RagDollData.obj | debug, call graph, medium
 FUN_004d9330::FUN_004d9330()
 {
     c = 0;
     p = 0;
-    v = _NiPoint3_ZERO;
+    v = NiPoint3::ZERO;
 }
 
 struct GObj;

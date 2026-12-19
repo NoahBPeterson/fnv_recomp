@@ -8,8 +8,7 @@
 class BGSCameraShot;
 class NiFormArray;
 class CameraPathMap;
-class CameraResponse;
-class CameraFlag;
+class TESObjectREFR;
 
 // pdb: class BGSCameraPath, size 0x38, bases: TESForm, 6 members
 class BGSCameraPath : public TESForm
@@ -58,17 +57,13 @@ public:
     bool IsFlag80Set();
     bool GetZoomDefault();
     bool GetZoomDisable();
-    bool FUN_00440d80();
-    CameraResponse* FUN_00500940(unsigned int context, unsigned int flags);
-    CameraFlag* FUN_00891170();
-    BGSCameraPath* GetCameraPathToPlay(unsigned int apActionRef, unsigned int apTargetRef);
+    BGSCameraPath* GetCameraPathToPlay(TESObjectREFR* apActionRef, TESObjectREFR* apTargetRef);
 
     BGSCameraPath* GetParentPath();
     void RemoveChild(BGSCameraPath* apChild);
     BGSCameraPath* GetPrevPathStub();
     void SetPrevPathStub(BGSCameraPath* prev);
     unsigned int GetChildCount();
-    BGSCameraPath* GetChildAt(unsigned int aiIndex);
     void SetParentStub(BGSCameraPath* parent);
     void SetParentPath(BGSCameraPath* apParent);
     void SetPrevPathForm(BGSCameraPath* apPrev);

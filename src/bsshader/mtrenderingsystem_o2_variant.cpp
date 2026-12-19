@@ -2,11 +2,14 @@
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
 #include "mtrenderingsystem_decls.h"
+#include "../../include/BSBatchRendererIndex.h"
 #include "../../include/BSLinearTaskThread.h"
 #include "../../include/BSThread.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/BSCullingProcess.h"
+#include "../../include/NiLayoutCheck.h"
+#include <cstdint>
 #pragma optimize("gty", on)
 #pragma optimize("", off)
 #pragma optimize("gty", on)
@@ -278,8 +281,10 @@ struct TaskItem
     void* unk10;
     NiPointer_AccumTaskDetail<NiRefObject> sp14;
     unsigned int cullMode;
-    void* unk1c;
+    unsigned int batchRendererIndex;
 };
+FNV_NI_LAYOUT_CHECK(AccumTask_index, offsetof(TaskItem, batchRendererIndex), 0x1c, 0x34);
+FNV_NI_LAYOUT_CHECK(AccumTask_stride, sizeof(TaskItem), 0x20, 0x38);
 
 class AccumTaskReceiver : public ::TaskThreadManager
 {
@@ -324,7 +329,8 @@ void __fastcall MTRenderingSystem_AddAccumTask(AccumTaskReceiver* self, void*, N
         self->GetTask(a8).unk10 = a5;
         self->GetTask(a8).sp14 = a6;
         self->GetTask(a8).cullMode = a7;
-        self->GetTask(a8).unk1c = a9;
+        // Keep the reconstructed call signature, but store the PC's integer slot.
+        self->GetTask(a8).batchRendererIndex = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(a9));
 
         if (a2)
         {
@@ -615,7 +621,6 @@ void RenderingStageController::MTRenderingSystem_SetThreadStage(int aiThreadInde
 }
 
 namespace fnv_00ba3190 {
-extern "C" unsigned long __readfsdword(unsigned long offset);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* addend);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* addend);
 extern "C" __declspec(dllimport) int __stdcall ReleaseSemaphore(void* semaphore, long releaseCount,
@@ -653,11 +658,12 @@ struct TaskRecordMt
     void* unk10;
     NiRefObject* unk14;
     int unk18;
-    int unk1C;
+    unsigned int batchRendererIndex;
 };
+FNV_NI_LAYOUT_CHECK(WorkerTask_index, offsetof(TaskRecordMt, batchRendererIndex), 0x1c, 0x34);
+FNV_NI_LAYOUT_CHECK(WorkerTask_stride, sizeof(TaskRecordMt), 0x20, 0x38);
 extern TaskRecordMt DAT_012000e4[23];
 
-extern unsigned int DAT_0126fd98;
 extern volatile long DAT_012000ac;
 extern void* DAT_012000b0;
 
@@ -682,7 +688,7 @@ void MTRenderingSystem_TaskThreadCallback()
         ((MTRenderingSystem_Helper*)&DAT_01200088)->MTRenderingSystem_WaitOnThreadStage(0, i);
         if (rec->unk14)
         {
-            *(int*)(((char**)__readfsdword(0x2c))[DAT_0126fd98] + 0x2bc) = rec->unk1C;
+            BSBatchRendererIndex = rec->batchRendererIndex;
             CullingProcessScope cullScope;
             BSCullingProcess& cull = cullScope.Get();
             NiRefObject* p = rec->unk14;
@@ -699,7 +705,7 @@ void MTRenderingSystem_TaskThreadCallback()
                 AddC(rec->unk00, rec->unk0C, &cull);
             if (rec->unk10)
                 AddC(rec->unk00, rec->unk10, &cull);
-            rec->unk1C = 0;
+            rec->batchRendererIndex = 0;
             rec->unk0C = 0;
             rec->unk10 = 0;
             Release(rec->unk14);

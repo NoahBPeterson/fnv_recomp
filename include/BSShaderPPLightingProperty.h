@@ -19,12 +19,14 @@ class BSShaderPPLightingProperty : public BSShaderLightingProperty
 {
   public:
     BSShaderPPLightingProperty();
+    static const NiRTTI ms_RTTI;
 
     class TextureEffectData
     {
       public:
         unsigned char data[0x6c];
         NiPointer<NiSourceTexture> spTexture;
+        int alphaReference; // PC 00bbde06, after the Z-only texture handle
     };
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& cloning);
@@ -41,7 +43,7 @@ class BSShaderPPLightingProperty : public BSShaderLightingProperty
     NiAdditionalGeometryData* CreateRendererSpecificProperty(NiGeometry*);
     int GetClampD3D();
     void SetClampD3D(int);
-    int GetClampNI();
+    virtual int GetClampNI();
     void SetClampNI(int);
     unsigned short GetTextureCount();
     unsigned short QLandscapeTextureCount();
@@ -53,8 +55,8 @@ class BSShaderPPLightingProperty : public BSShaderLightingProperty
     void SetSpecularTexture(unsigned int, NiTexture*);
     void SetGlowTexture(unsigned int, NiTexture*);
     void SetFlagsFromTextures();
-    float GetSpecularLODFade();
-    float GetEnvMapLODFade();
+    virtual float GetSpecularLODFade();
+    virtual float GetEnvMapLODFade();
     void GetRenderPasses_1x(NiGeometry*, int, unsigned short*, unsigned int, BSShaderAccumulator*, bool);
     void GetRenderPasses_2x(NiGeometry*, int, unsigned short*, unsigned int, BSShaderAccumulator*, bool);
     void* GetRTTI();

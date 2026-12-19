@@ -1,5 +1,6 @@
 // bsshader/speedtreeleafshader.cpp: SpeedTreeLeafShader (5 functions)
 
+#include "../../include/BSShaderFactories.h"
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DDefaultShader.h"
@@ -260,7 +261,7 @@ struct FUN_00bb1d40_t
 // src: XBOX_RETAIL_PDB 0x00bb2c00
 // pdb: SpeedTreeLeafShader::CreateShader | SpeedTreeLeafShader.obj | retail, call graph, high
 // pdb locals: spShaderDecl, eInput, pshader
-SpeedTreeLeafShader* SpeedTreeLeafShader_CreateShader()
+NiShader* BSShaderFactories::CreateSpeedTreeLeaf()
 {
     NiD3DVertexDeclaration* pDecl = NiD3DVertexDeclaration::Create(DAT_011f9508, 4, 1);
     pDecl->SetEntry(0, 0, 0, 2, 0);

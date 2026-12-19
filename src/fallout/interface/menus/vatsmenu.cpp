@@ -1458,10 +1458,6 @@ int xFUN_00717a40(int eAction, int abUseThumbstickInput);
 void xFUN_00705780();
 bool xFUN_007eeb50(int aiKey, bool abHeld, int aiArg);
 void __fastcall xFUN_00964260(void* apPlayer);
-float xFUN_00715d40();
-float xFUN_00715da0();
-float xFUN_007177c0();
-float xFUN_00717820();
 int xFUN_00a00940(const char* apName, int aiArg);
 float ActionPoints_GetWeaponAttackActionPoints(WeaponX* apWeapon, int a2, int a3);
 bool xFUN_009526b0();
@@ -1693,10 +1689,10 @@ void VATSMenu::Update()
             int iMenuDepthZ = pInterfaceTwo31->GetCursorX();
             int iMenuModeIn = pInterfaceTwo31->InterfaceManager_GetCursorY();
         }
-        static int s_iScreenWidth = xFUN_00715d40();
-        static int s_iScreenHeight = xFUN_00715da0();
-        static int s_iSafeWidth = xFUN_007177c0();
-        static int s_iSafeHeight = xFUN_00717820();
+        static int s_iScreenWidth = InterfaceManager::GetScreenWidth();
+        static int s_iScreenHeight = InterfaceManager::GetScreenHeight();
+        static int s_iSafeWidth = InterfaceManager::GetScreenSafeX();
+        static int s_iSafeHeight = InterfaceManager::GetScreenSafeY();
         if ((pInputA->Controls_GetKeyboardButton(0x12, 0) && iKeyTwo != 0x12) ||
             (xFUN_004b7210()->InterfaceManager_Has360Controller() && xFUN_00717a40(9, 1) == 2 &&
              xDAT_011f2250._ref_006815c0()->GetSize() > 0 && xDAT_011f2250.GetFlags() == 2))
@@ -6290,12 +6286,12 @@ void VATSMenu::UpdateLimbTiles()
     NiPoint3 positionVal;
     int x_2 = 0;
     int y6 = 0;
-    static int centerX = (int)(xFUN_00715d40() / 2.0);
-    static int centerY = (int)(xFUN_00715da0() / 2.0);
-    static int minX = (int)(xFUN_007177c0() * 2.0 + 100.0);
-    static int minY = (int)(xFUN_00717820() * 2.0 + 100.0);
-    static int maxX = (int)(xFUN_00715d40() - minX - 50.0);
-    static int maxY = (int)(xFUN_00715da0() - 2.0 * xFUN_00717820() -
+    static int centerX = (int)(InterfaceManager::GetScreenWidth() / 2.0);
+    static int centerY = (int)(InterfaceManager::GetScreenHeight() / 2.0);
+    static int minX = (int)(InterfaceManager::GetScreenSafeX() * 2.0 + 100.0);
+    static int minY = (int)(InterfaceManager::GetScreenSafeY() * 2.0 + 100.0);
+    static int maxX = (int)(InterfaceManager::GetScreenWidth() - minX - 50.0);
+    static int maxY = (int)(InterfaceManager::GetScreenHeight() - 2.0 * InterfaceManager::GetScreenSafeY() -
                             reinterpret_cast<Tile*>(xDAT_011db0d4->m_pTiles[17])->FUN_00a011b0(0xfb0) + 50.0);
     Form392* formTmp =
         reinterpret_cast<Form392*>(reinterpret_cast<Process392*>(reinterpret_cast<Actor*>(xDAT_011dea3c)->FUN_008d8520())->GetEquippedWeapon());
@@ -6329,8 +6325,8 @@ void VATSMenu::UpdateLimbTiles()
             item2->world = positionVal;
             Main_GetWorldSceneGraph(&positionVal, &item2->x, &item2->y, 0.00001f)->FUN_006629f0()->ProjectToScreen();
         }
-        item2->x *= xFUN_00715d40();
-        item2->y = (1.0 - item2->y) * xFUN_00715da0();
+        item2->x *= InterfaceManager::GetScreenWidth();
+        item2->y = (1.0 - item2->y) * InterfaceManager::GetScreenHeight();
         Matrix392 matrix;
         reinterpret_cast<FUN_007f51b0_shell*>(this)->VATSMenu_GetScreenPlaneProjectionMatrix(reinterpret_cast<FUN_005df510_shell*>(&matrix));
         item2->projected = matrix * item2->world;
@@ -6369,7 +6365,7 @@ void VATSMenu::UpdateLimbTiles()
                                                                                  : 1))),
                 true);
         }
-        if (item2->x < 0.0 || item2->x > xFUN_00715d40() || item2->y < 0.0 || item2->y > xFUN_00715da0())
+        if (item2->x < 0.0 || item2->x > InterfaceManager::GetScreenWidth() || item2->y < 0.0 || item2->y > InterfaceManager::GetScreenHeight())
         {
             item2->visible = false;
             item2->crippled = false;

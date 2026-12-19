@@ -84,7 +84,11 @@ public:
         SPTESS_COUNT = 0x7,
     };
 
-    virtual bool SetEntry(unsigned int, unsigned int, ShaderParameter,
-                          ShaderParameterType, unsigned int);
-    virtual bool RemoveEntry(unsigned int, unsigned int);
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+
+    // 0x011011ec slots 35-36 are pure virtual, including on the D3D base.
+    virtual bool SetEntry(unsigned int entry, unsigned int reg, ShaderParameter,
+                          ShaderParameterType, unsigned int stream) = 0;
+    virtual bool RemoveEntry(unsigned int entry, unsigned int stream) = 0;
 };

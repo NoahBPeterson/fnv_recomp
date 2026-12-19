@@ -263,17 +263,6 @@ void __thiscall FUN_006e10a0_Class::BSSimpleArray_char_1024_dtor()
 }
 }  // namespace fnv_006e10a0
 
-template <>
-NiTMapBase<DFALL<NiTMapItem<unsigned int, unsigned int> >, unsigned int, unsigned int>::NiTMapBase(unsigned int);
-
-// @fnv 0x006e2080
-// pdb: NiTMap<unsigned int,unsigned int>::NiTMap<unsigned int,unsigned int> | PathingLOSMap.obj | retail, call graph, high
-// pdb params: uiHashSize
-template <> NiTMap<unsigned int, unsigned int>::NiTMap(unsigned int uiHashSize)
-    : NiTMapBase<DFALL<NiTMapItem<unsigned int, unsigned int> >, unsigned int, unsigned int>(uiHashSize)
-{
-}
-
 struct Copy9
 {
     Copy9* __thiscall FUN_00502630(const Copy9* a1);
@@ -1269,18 +1258,6 @@ void __thiscall FUN_006e0ff0_Class::NiTMapBase_DFALL_NiTMapItem_unsigned_int_Pat
     NiFreeAlias(*(void**)((char*)this + 8));
 }
 
-// @fnv 0x006e21b0
-// pdb: PathingLOSMap::IsNavMeshInMap | PathingLOSMap.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiTMapBase<DFALL<NiTMapItem<unsigned int,unsigned int> >,unsigned int,unsigned int>::~NiTMapBase<DFALL<NiTMapItem<unsigned int,unsigned int> >,unsigned int,unsigned int>
-// pdb params: aiNavMeshID
-// pdb locals: idummy
-template <>
-NiTMapBase<DFALL<NiTMapItem<unsigned int, unsigned int> >, unsigned int, unsigned int>::~NiTMapBase()
-{
-    RemoveAll();
-    NiFreeAlias(m_ppkHashTable);
-}
-
 extern int DAT_0106d63c;
 
 struct FUN_006ecc40_Class
@@ -1404,22 +1381,6 @@ void __thiscall FUN_006e1280_Class::VisitPlacementAddresses(char* apBuffer, unsi
     {
         void* p = operator new(1, apBuffer + i);
     }
-}
-
-void* __cdecl _NiMalloc(unsigned int);
-void* memset(void* p, int v, unsigned int n);
-// @fnv 0x006e20e0
-// pdb: NiTMapBase<DFALL<NiTMapItem<unsigned int,unsigned int> >,unsigned int,unsigned int>::NiTMapBase<DFALL<NiTMapItem<unsigned int,unsigned int> >,unsigned int,unsigned int> | PathingLOSMap.obj | debug, object-file run extension, low
-// pdb params: uiHashSize
-// pdb locals: uiSize
-template <>
-NiTMapBase<DFALL<NiTMapItem<unsigned int, unsigned int> >, unsigned int, unsigned int>::NiTMapBase(unsigned int uiHashSize)
-{
-    m_uiHashSize = uiHashSize;
-    m_kItemCount.m_uiCount = 0;
-    unsigned int n = m_uiHashSize * 4;
-    m_ppkHashTable = static_cast<NiTMapItem<unsigned int, unsigned int>**>(_NiMalloc(n));
-    memset(m_ppkHashTable, 0, m_uiHashSize * 4);
 }
 
 void __cdecl Deallocate(void* p);
@@ -4406,65 +4367,16 @@ void FUN_006e12c0_Class::SetData(int aiData, int aiKey)
     }
 }
 
-struct FUN_004968b0
-{
-    virtual ~FUN_004968b0();
-    int referenceCount;
-    FUN_004968b0();
-};
-struct FUN_006e2080
-{
-    int data;
-    int count;
-    int capacity;
-    int allocation;
-    int flags;
-    FUN_006e2080(unsigned int size);
-    ~FUN_006e2080();
-};
-struct FUN_0042f800
-{
-    int x;
-    int y;
-    int z;
-    int w;
-    FUN_0042f800();
-};
-struct Position3
-{
-    int x;
-    int y;
-    int z;
-};
-struct FUN_006e1370 : FUN_004968b0
-{
-    FUN_006e2080 items;
-    FUN_0042f800 range;
-    int value2c;
-    int value30;
-    int value34;
-    bool option38;
-    bool option39;
-    Position3 position;
-    float size;
-    FUN_006e1370(Position3 coordinates, float dimension);
-    virtual ~FUN_006e1370();
-};
-// Initializes the object with a position and size, zeroes the value fields, and constructs the items container with 37 elements.
+#include "../../include/PathingLOSMap.h"
+
 // @fnv 0x006e1370
-// pdb: PathingLOSMap::~PathingLOSMap | PathingLOSMap.obj | retail, object-file run extension, low
-// pdb note: debug build links it to PathingLOSMap::PathingLOSMap
-FUN_006e1370::FUN_006e1370(Position3 aPosition, float afSize) : FUN_004968b0(), items(37), range()
-{
-    position = aPosition;
-    size = afSize;
-    value2c = 0;
-    value30 = 0;
-    value34 = 0;
-    items.flags = 0;
-    option38 = false;
-    option39 = false;
-}
+// PC calls 004968b0, 006e2080(37), 0042f800, in that order.
+// The later sight-radius field at +4c is not assigned by the constructor.
+PathingLOSMap::PathingLOSMap(NiPoint3 aCenter, float afRadius)
+    : NavMeshToOffsetMap(37), pTriangleScores(nullptr), iTotalTriangleCount(0),
+      iTotalTrianglesSeen(0), iTotalTrianglesUnseen(0), flag38(0), flag39(0),
+      Center(aCenter), fRadius(afRadius)
+{}
 
 struct FUN_006e2210
 {
@@ -7866,14 +7778,6 @@ void FUN_006ffda0_cls::AnimatingText_ResetBuffer()
     m_i24 = (Modelloader_GetReferencedThis() != 0) ? ourCalloc(BSStringT_char_Length() + 1, 1) : 0;
     m_cb29 = 0;
     m_i1c = 0;
-}
-
-// Vtables 0x0106cf68/0x0106cf88 identify NiTMap<unsigned int, unsigned int> and its DFALL map base.
-// @fnv 0x006e2150
-// pdb: NiTMap<unsigned int,unsigned int>::~NiTMap<unsigned int,unsigned int> | PathingLOSMap.obj | debug, call graph (shared callers), high
-template <> NiTMap<unsigned int, unsigned int>::~NiTMap()
-{
-    RemoveAll();
 }
 
 TESForm* TESForm_GetFormByNumericID(unsigned int auiFormID);

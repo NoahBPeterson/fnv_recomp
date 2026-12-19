@@ -370,11 +370,6 @@ void FUN_00e91060_shell::NiDX9RenderState_ClearDeclaration(int arg)
 }
 
 namespace fnv_00a2cdc0 {
-struct P03MM
-{
-    void* Allocate(unsigned int);
-};
-extern P03MM g_memoryManager;
 struct BooleanKey
 {
     int _0;
@@ -1550,11 +1545,7 @@ bool NiD3DVertexDeclaration::NiDX9ErrorShader_CreateShaderDeclaration()
     return true;
 }
 
-struct D3DRenderStateGroup
-{
-    void __thiscall SetRenderState(unsigned int state, unsigned int value, bool enable);
-    static D3DRenderStateGroup* __cdecl GetCurrentRenderStateGroup();
-};
+#include "../../../../include/BSRenderStateGroup.h"
 
 struct NiShaderData
 {

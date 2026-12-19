@@ -2,6 +2,10 @@
 
 #include <stddef.h>
 #include "NiAVObject.h"
+#include "NiLayoutCheck.h"
+#if defined(_M_X64)
+#pragma pack(push, 8)
+#endif
 class FaceGenUndo;
 template <class T> class NiTPrimitiveArray;
 
@@ -29,6 +33,7 @@ class NiNode : public NiAVObject
     virtual void LoadBinary(NiStream& stream);
     virtual void LinkObject(NiStream& kStream);
     virtual void SaveBinary(NiStream& stream);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void ProcessClone(CloningProcess& process);
     virtual NiAVObject* GetObjectByName(const NiFixedString& kName) const;
     virtual void UpdateDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags);
@@ -75,7 +80,6 @@ class NiNode : public NiAVObject
     void ReadChildListFromStream(NiStream& kStream);
     void ReadChildListFromStream(void* kStream);
 
-    void NiAVObject_AttachProperty(NiNode* pkProperty);
     using NiAVObject::NiAVObject_AttachProperty;
     NiBound* NiAVObject_GetWorldBound();
     using NiAVObject::NiAVObject_GetWorldBound;
@@ -115,7 +119,6 @@ class NiNode : public NiAVObject
     using NiAVObject::GetBoundingVolume;
     using NiAVObject::GetParent;
     using NiAVObject::GetName;
-    void AttachProperty(NiObject* pkProperty);
     using NiAVObject::AttachProperty;
     NiObject* GetControllers();
     using NiAVObject::GetControllers;
@@ -151,5 +154,8 @@ class NiNode : public NiAVObject
     NiTObjectArray<NiPointer<NiAVObject> > m_kChildren;
 };
 
-typedef char NiNode_size_check[(sizeof(NiNode) == 172) ? 1 : -1];
-typedef char NiNode_children_offset_check[(offsetof(NiNode, m_kChildren) == 0x9c) ? 1 : -1];
+FNV_NI_LAYOUT_CHECK(NiNode_size_check, sizeof(NiNode), 172, 232);
+FNV_NI_LAYOUT_CHECK(NiNode_children_offset_check, offsetof(NiNode, m_kChildren), 0x9c, 0xd0);
+#if defined(_M_X64)
+#pragma pack(pop)
+#endif

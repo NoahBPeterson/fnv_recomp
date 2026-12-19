@@ -49,13 +49,7 @@ void __cdecl LinkNiObjectNET();
 // src/gamebryo2.2/corelibs/nimain/niavobject.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/niavobject.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-// @fnv 0x00a5a030
-// pdb: NiAVObject::UpdateControllers | NiAVObject.obj | debug, upstream name already matches, high
-// pdb params: UpdateData
-void __thiscall NiAVObject::UpdateControllers(NiUpdateData& UpdateData)
-{
-    NiAVObject::UpdateTimeControllers(UpdateData, true);
-}
+// Base updates and visibility are shared in fnv_native_scene_updates.inl.
 
 extern char const* const g_011f4428_arg1;
 
@@ -205,17 +199,6 @@ void __thiscall Owner::SetSlot(Param* pParam)
 {
     if (pParam && pParam->Get() <= 7)
         arr[pParam->Get()] = pParam;
-}
-
-// @fnv 0x00a59f90
-// pdb: NiAVObject::UpdateDownwardPass | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: UpdateData, uFlags
-void __thiscall NiAVObject::UpdateDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
-{
-    if ((*reinterpret_cast<bool*>(&UpdateData.pad1)))
-        UpdateTimeControllers(UpdateData, true);
-    UpdateWorldData(UpdateData);
-    UpdateWorldBound();
 }
 
 // Returns whether any attached property has a controller.
@@ -370,29 +353,6 @@ void NiAVObject::CompleteAttachUpdate()
     reinterpret_cast<A59CF0Node*>(m_pkParent)->UpdateSceneObject();
 }
 
-// Updates world data and bounds when selective updates are enabled.
-// @fnv 0x00a59d80
-// pdb: NiAVObject::UpdateTransformAndBounds | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: UpdateData
-void __thiscall NiAVObject::UpdateTransformAndBounds(NiUpdateData& UpdateData)
-{
-    unsigned char flags = (unsigned char)(m_uFlags >> 2);
-    if (flags & 1)
-    {
-        UpdateWorldData(UpdateData);
-        UpdateWorldBound();
-    }
-}
-
-// @fnv 0x00a59e00
-// pdb: NiAVObject::Cull | NiAVObject.obj | debug, call graph (shared callers), medium
-// pdb params: kCuller
-void NiAVObject::OnVisible(NiCullingProcess& culler)
-{
-    if (!(m_uFlags & 1))
-        ((void(__thiscall*)(NiCullingProcess*, NiAVObject*))(*(void***)&culler)[17])(&culler, this);
-}
-
 struct ItemBase
 {
     virtual void v00() = 0;
@@ -541,31 +501,6 @@ bool __fastcall RegisterAVObjectLinks(NiAVObject* object, void*, NiStream& strea
         pLastObj->v21(&stream);
     }
     return true;
-}
-
-inline NiObjectNET* const& GetNextData(NiTListItem<NiObjectNET*>*& pos)
-{
-    NiObjectNET* const& element = pos->m_element;
-    pos = pos->m_pkNext;
-    return element;
-}
-
-// @fnv 0x00a5a140
-// pdb: NiAVObject::UpdatePropertiesDownward | NiAVObject.obj | debug, call graph (shared callers), high
-// pdb params: pkParentState
-void __fastcall UpdateAVPropertyControllerFlag(NiAVObject* object, void*, int unused)
-{
-    NiTListItem<NiObjectNET*>* pos = reinterpret_cast<NiTListItem<NiObjectNET*>*>(object->m_kPropertyList.m_pkHead);
-    while (pos != 0)
-    {
-        NiObjectNET* d = GetNextData(pos);
-        if (d != 0 && d->m_spControllers != 0)
-        {
-            object->m_uFlags |= 0x40000;
-            return;
-        }
-    }
-    object->m_uFlags &= 0xfffbffff;
 }
 
 namespace fnv_00a5a900 {
@@ -935,216 +870,6 @@ void __fastcall LinkAVObject(NiAVObject* object, void*, NiStream* stream)
             if (pController)
                 pController->ReadVersion(StreamField<unsigned int>(*stream, 0xd8), 0);
         }
-    }
-}
-
-struct Stream
-{
-    void* vtable;
-    unsigned int* values;
-    unsigned short capacity;
-    unsigned short length;
-    unsigned short active;
-    unsigned short growth;
-    void FUN_0096ad30(unsigned int required);
-    void FUN_0096ae90(unsigned int index, unsigned int* value);
-    __forceinline void Add(unsigned int value)
-    {
-        unsigned int index = length;
-        if (index >= capacity)
-            FUN_0096ad30(index + growth);
-        FUN_0096ae90(index, &value);
-    }
-};
-struct SerializedField
-{
-    unsigned int state0;
-    unsigned int state4;
-    unsigned int state8;
-    unsigned int stateC;
-    unsigned int state10;
-    unsigned int state14;
-    unsigned int state18;
-    unsigned int state1C;
-    unsigned int state20;
-    unsigned int GetViewerString_00a59af0(const char* name);
-    unsigned int ToString(const char* pPrefix);
-};
-struct SmallField
-{
-    unsigned int state0;
-    unsigned int state4;
-    unsigned int state8;
-    unsigned int GetViewerString_00a59af0(const char* pPrefix);
-    unsigned int ToString(const char* name);
-};
-struct IndexedElement
-{
-    virtual void f0();
-    virtual void f1();
-    virtual unsigned int* GetValue();
-};
-inline IndexedElement* const& GetNextIndexed(NiTListItem<IndexedElement*>*& pos)
-{
-    IndexedElement* const& element = pos->m_element;
-    pos = pos->m_pkNext;
-    return element;
-}
-void __stdcall NiObjectNET_GetViewerStrings(Stream* pkStrings);
-unsigned int __cdecl NiViewerStrings_NiGetViewerString_Title(unsigned int source);
-unsigned int __cdecl NiGetViewerString(const char* pcPrefix, unsigned int bValue);
-unsigned int __cdecl NiGetViewerString_00a7d550(const char* name, float value);
-unsigned int __cdecl NiGetViewerString_00a7d5a0(unsigned int pcPrefix, IndexedElement* pvValue);
-struct TextSource
-{
-    unsigned int GetViewerString_00a7fb20(const char* name);
-};
-extern unsigned int DAT_011f4280;
-extern char DAT_011f4288;
-extern char DAT_0109b204, DAT_0109b1f8, DAT_0109b1e4, DAT_0109b1d4, DAT_0109b1c4, DAT_0109b1b0;
-extern char DAT_0109b1a0, DAT_0109b190, DAT_0109b184, DAT_0109b178, DAT_0109b164, DAT_0109b154;
-extern char DAT_0109b138, DAT_0109b124, DAT_0109b118, DAT_0109b10c;
-
-// @fnv 0x00a5ad00
-// pdb: NiAVObject::GetViewerStrings | NiAVObject.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-// pdb locals: kPos, pkProperty
-void __fastcall GetAVViewerStrings(NiAVObject* object, void*, Stream* stream)
-{
-    NiObjectNET_GetViewerStrings(stream);
-    stream->Add(NiViewerStrings_NiGetViewerString_Title(DAT_011f4280));
-    union FlagWord
-    {
-        unsigned int word;
-        unsigned char byte;
-    } firstFlag;
-    firstFlag.byte = static_cast<unsigned char>(object->m_uFlags) & 1;
-    stream->Add(NiGetViewerString(&DAT_0109b204, firstFlag.word));
-    unsigned char bFlag11 = static_cast<unsigned char>(object->m_uFlags >> 11) & 1;
-    if (bFlag11)
-    {
-        union FlagWord
-        {
-            unsigned int word;
-            unsigned char byte;
-        } flag11;
-        flag11.byte = bFlag11;
-        stream->Add(NiGetViewerString(&DAT_0109b1f8, flag11.word));
-    }
-    stream->Add((*reinterpret_cast<SmallField*>(&object->m_kLocal.m_Translate)).GetViewerString_00a59af0(&DAT_0109b1e4));
-    stream->Add((*reinterpret_cast<SerializedField*>(&object->m_kLocal.m_Rotate)).ToString(&DAT_0109b1d4));
-    stream->Add(NiGetViewerString_00a7d550(&DAT_0109b1c4, object->m_kLocal.m_fScale));
-    stream->Add((*reinterpret_cast<SmallField*>(&object->m_kWorld.m_Translate)).GetViewerString_00a59af0(&DAT_0109b1b0));
-    stream->Add((*reinterpret_cast<SerializedField*>(&object->m_kWorld.m_Rotate)).ToString(&DAT_0109b1a0));
-    stream->Add(NiGetViewerString_00a7d550(&DAT_0109b190, object->m_kWorld.m_fScale));
-    stream->Add((reinterpret_cast<TextSource*>(object->m_kWorldBound) ? reinterpret_cast<TextSource*>(object->m_kWorldBound) : reinterpret_cast<TextSource*>(&DAT_011f4288))->GetViewerString_00a7fb20(&DAT_0109b184));
-    union FlagWord1
-    {
-        unsigned int word;
-        unsigned char byte;
-    } flag1;
-    flag1.byte = static_cast<unsigned char>(object->m_uFlags >> 1) & 1;
-    stream->Add(NiGetViewerString(&DAT_0109b178, flag1.word));
-    union FlagWord2
-    {
-        unsigned int word;
-        unsigned char byte;
-    } flag2;
-    flag2.byte = static_cast<unsigned char>(object->m_uFlags >> 2) & 1;
-    stream->Add(NiGetViewerString(&DAT_0109b164, flag2.word));
-    union FlagWord4
-    {
-        unsigned int word;
-        unsigned char byte;
-    } flag4;
-    flag4.byte = static_cast<unsigned char>(object->m_uFlags >> 4) & 1;
-    stream->Add(NiGetViewerString(&DAT_0109b154, flag4.word));
-    union FlagWord3
-    {
-        unsigned int word;
-        unsigned char byte;
-    } flag3;
-    flag3.byte = static_cast<unsigned char>(object->m_uFlags >> 3) & 1;
-    stream->Add(NiGetViewerString(&DAT_0109b138, flag3.word));
-    if (object->m_kPropertyList.m_kItemCount.m_uiCount)
-    {
-        NiTListItem<IndexedElement*>* node = reinterpret_cast<NiTListItem<IndexedElement*>*>(object->m_kPropertyList.m_pkHead);
-        while (node != 0)
-        {
-            IndexedElement* element = GetNextIndexed(node);
-            unsigned int key = *element->GetValue();
-            unsigned int next = NiGetViewerString_00a7d5a0(key, element);
-            unsigned int index = stream->length;
-            if (index >= stream->capacity)
-                stream->FUN_0096ad30(index + stream->growth);
-            if (index >= stream->length)
-            {
-                stream->length = index + 1;
-                if (next != 0)
-                    ++stream->active;
-            }
-            else if (next != 0)
-            {
-                if (stream->values[index] == 0)
-                    ++stream->active;
-            }
-            else if (stream->values[index] != 0)
-            {
-                --stream->active;
-            }
-            stream->values[index] = next;
-        }
-    }
-    if (object->m_spCollisionObject.m_pObject)
-        stream->Add(NiGetViewerString_00a7d5a0((unsigned int)&DAT_0109b124, reinterpret_cast<IndexedElement*>(object->m_spCollisionObject.m_pObject)));
-    unsigned char bFlag10 = static_cast<unsigned char>(object->m_uFlags >> 10) & 1;
-    if (bFlag10)
-    {
-        union FlagWord10
-        {
-            unsigned int word;
-            unsigned char byte;
-        } flag10;
-        flag10.byte = bFlag10;
-        stream->Add(NiGetViewerString(&DAT_0109b118, flag10.word));
-    }
-    unsigned char bit13 = static_cast<unsigned char>(object->m_uFlags >> 13) & 1;
-    if (bit13)
-    {
-        union FlagWord13
-        {
-            unsigned int word;
-            unsigned char byte;
-        } flag13;
-        flag13.byte = bit13;
-        stream->Add(NiGetViewerString(&DAT_0109b10c, flag13.word));
-    }
-}
-
-inline bool GetAVSelectiveUpdate(const NiAVObject* object)
-{
-    return ((object->m_uFlags >> 2) & 1) != 0;
-}
-inline bool GetAVSelectiveTransforms(const NiAVObject* object)
-{
-    return ((object->m_uFlags >> 3) & 1) != 0;
-}
-
-// @fnv 0x00a59fd0
-// pdb: NiAVObject::UpdateRigidDownwardPass | NiAVObject.obj | debug, upstream name already matches, high
-// pdb params: UpdateData, uFlags
-// pdb locals: boldUpdateValue
-void NiAVObject::UpdateRigidDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
-{
-    bool m_bUpdateEnabled = (*reinterpret_cast<bool*>(&UpdateData.pad1));
-    (*reinterpret_cast<bool*>(&UpdateData.pad1)) = GetAVSelectiveTransforms(this);
-    UpdateTimeControllers(UpdateData, true);
-    (*reinterpret_cast<bool*>(&UpdateData.pad1)) = m_bUpdateEnabled;
-
-    if (GetAVSelectiveUpdate(this) && !(*reinterpret_cast<bool*>(&UpdateData.pad2)))
-    {
-        UpdateWorldData(UpdateData);
-        UpdateWorldBound();
     }
 }
 

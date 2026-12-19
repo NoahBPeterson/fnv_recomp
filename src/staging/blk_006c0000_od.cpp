@@ -14,20 +14,7 @@
 #include "../../include/GO.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/PathBuilderDetailedPathInfos.h"
-// PathBuilderDetailedPathMeshes_blk_006c0000_od: local type (was include/PathBuilderDetailedPathMeshes.h, which had no evidence of one real class); no method of it is bound to a named game function
-#include "../../include/NavMeshPtr.h"
-
-class PathBuilderDetailedPathMeshes_blk_006c0000_od
-{
-public:
-    void* vtable;
-    NavMeshPtr* data;
-    unsigned int size;
-    unsigned int capacity;
-
-    PathBuilderDetailedPathMeshes_blk_006c0000_od();
-    ~PathBuilderDetailedPathMeshes_blk_006c0000_od();
-};
+#include "../../include/PathingNavMeshes.h"
 #include "../../include/PathingLocation.h"
 #include "../../include/PathingRequest.h"
 #include "../../include/PathingRequestClosePoint.h"
@@ -3852,7 +3839,6 @@ struct FUN_006ac0e0
     bool SearchPath(PathingRequest*, MeshTriangle*, MeshTriangle*);
     void NavMeshSearchSLPoint_GetGoalLocation(NiPoint3&);
 };
-bool Pathing_GetAllLoadedNavmeshes(PathBuilderDetailedPathMeshes_blk_006c0000_od*);
 bool Pathing_Pathfind(PathingRequestHelper*, PathingSolution*);
 bool Pathing_FindClosePointViaNavMesh(PathingRequestClosePoint*, NiPoint3*);
 
@@ -3879,8 +3865,9 @@ bool __cdecl FindPathToTarget(PathingRequest* request, NiPoint3* output)
     target3.mesh = reinterpret_cast<MeshAccess*>(&meshX)->AnimatingText_GetFullText();
     target3.triangle = aType;
     FUN_006ac0e0 _search;
-    PathBuilderDetailedPathMeshes_blk_006c0000_od kList;
-    Pathing_GetAllLoadedNavmeshes(&kList);
+    // Keep the loaded meshes alive throughout both the search and its fallbacks.
+    BSSimpleArray<NavMeshPtr> keepSmartPointers;
+    fnv_006d91d0::Pathing_GetAllLoadedNavmeshes(&keepSmartPointers);
     if (!_search.SearchPath(request, &origin_, &target3))
     {
         PathingRequestHelper aOrigin;

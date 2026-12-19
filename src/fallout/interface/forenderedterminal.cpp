@@ -167,7 +167,7 @@ void FUN_007ff900_This::UpdateSynchTimeNode()
     if (proot)
     {
         ((FUN_004bc1f0_S*)proot)->NiAVObject_SetTranslate_004bc1f0(DAT_01078bb0, 0.0f, 0.0f);
-        NiUpdateData UpdateData(0.0f, 0, 0);
+        NiUpdateData UpdateData(0.0f, false, false);
         ((NiNode*)proot)->Update(UpdateData);
     }
 }
@@ -444,8 +444,6 @@ struct FloatSetting
 };
 extern FloatSetting g_011db674, g_011db65c, g_011db62c, g_011db614, g_01203144, g_01203150, g_011db5ec;
 extern unsigned DAT_011a0bb0;
-extern unsigned char DAT_011f9426;
-extern int DAT_011f9434;
 extern float DAT_010559cc, DAT_01016264;
 extern double DAT_0101de30, DAT_01023128, DAT_01021928;
 struct Name
@@ -624,7 +622,7 @@ struct ForenderedterminalInterfaceView
     virtual float GetFar();
 };
 ForenderedterminalInterfaceView* __cdecl GetInterface();
-bool __cdecl Renderer_GetWidescreen();
+#include "../../../include/RendererAspect.h"
 int __cdecl Renderer_GetScreenHeight();
 int __cdecl Renderer_GetScreenWidth();
 float __cdecl tan_0057dd70(float);

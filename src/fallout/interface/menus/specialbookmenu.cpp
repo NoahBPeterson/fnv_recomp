@@ -1,3 +1,4 @@
+#include "../../../../include/RendererAspect.h"
 #include "../../../../include/BookMenu.h"
 #include "../../../../include/SPECIALBookMenu.h"
 #include "../../../../include/BSAudio.h"
@@ -1215,7 +1216,6 @@ struct BookRenderer
     virtual RenderBuffer* GetBuffer();
 };
 BookRenderer* __cdecl NiXenonRenderer_GetRenderer();
-extern bool DAT_011f9426;
 extern float DAT_011ad84c;
 extern float DAT_011ad848;
 struct FUN_006815c0
