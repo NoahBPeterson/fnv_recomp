@@ -9,6 +9,7 @@
 class NiUVController : public NiTimeController
 {
 public:
+    bool TargetIsRequiredType() const override;
     static const NiRTTI ms_RTTI;
     virtual ~NiUVController();
     const NiRTTI* GetRTTI() const override;

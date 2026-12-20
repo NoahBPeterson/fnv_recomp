@@ -2,6 +2,7 @@
 
 #include "NiObject.h"
 #include "NiAVObject.h"
+#include "NiSceneTypes.h"
 
 class NiObjectNET;
 class NiUpdateData;
@@ -62,7 +63,14 @@ public:
     virtual float ComputeScaledTime(float time);
     virtual void OnPreDisplay() {} // PC slot 42, 00A29680 returns immediately.
     virtual bool IsStreamable() const { return true; } // PC slot 43, 008D0360
-    virtual void Unk_2C();
+    // Slot 44 is pure on the PC base. Different subclasses accept different
+    // targets, even when several share the folded AVObject test at 00a302a0.
+    virtual bool TargetIsRequiredType() const = 0;
+
+    bool HasAVObjectTarget() const
+    {
+        return m_pkTarget && m_pkTarget->IsKindOfType(&FnvStartup::NiAVObjectRTTI);
+    }
 
     // PC A5C661 and A6D750 filter the saved link, not the registered chain.
     static NiTimeController* FirstStreamable(NiTimeController* current)

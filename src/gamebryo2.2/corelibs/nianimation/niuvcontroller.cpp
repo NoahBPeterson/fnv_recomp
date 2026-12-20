@@ -5,6 +5,13 @@
 #include "../../../../include/NiGeometryData.h"
 #include <cfloat>
 #include "../../../../include/NiUVController.h"
+#include "../../../../include/NiGeometryRTTI.h"
+
+// PC 00a3afe0, shared with the geometry morpher.
+bool NiUVController::TargetIsRequiredType() const
+{
+    return m_pkTarget && m_pkTarget->IsKindOfType(&NiGeometryTypes::NiGeometry);
+}
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiUVData.h"
 #include "../../../../include/NiStream.h"

@@ -16,7 +16,7 @@ public:
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual void Update(NiUpdateData& UpdateData);
-    virtual bool TargetIsRequired(NiObjectNET* object) const;
+    bool TargetIsRequired(NiObjectNET* object) const override;
     virtual void UpdateFloatValue(float* value);
 
     void CopyMemberData(BSFrustumFOVController* clone, CloningProcess* process);

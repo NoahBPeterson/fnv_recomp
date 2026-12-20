@@ -14,6 +14,8 @@
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
 #include "NiStream.h"
+#include "ni_target_fixture.inl"
+#include "NiGeometryRTTI.h"
 #include "NiRTTI.h"
 #include "NiUVController.h"
 #include "NiUpdateData.h"
@@ -27,6 +29,8 @@
 #include "archive_nif_test_stream.inl"
 #include "MemoryManager.h"
 #include "NiBSBoneLODController.h"
+#include "NiNode.h"
+#include "fnv_native_nistream.h"
 #include "fnv_native_stream_bytes.h"
 #include "NiViewerStrings.h"
 #include "NiTPrimitiveArray.h"
@@ -58,7 +62,6 @@ NiUVData::~NiUVData() = default;
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
-UNTESTED(void NiTimeController::Unk_2C())
 UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(const NiRTTI* NiUVController::GetRTTI() const)
 UNTESTED(NiObject* NiUVController::MakeClone(CloningProcess&))
@@ -180,7 +183,8 @@ void checkTimeLifetime()
     // Pre-fill so a zero-valued default must come from the constructor.
     alignas(NiTimeController) unsigned char storage[sizeof(NiTimeController)];
     std::memset(storage, 0xa5, sizeof(storage));
-    auto* controller = ::new (storage) NiTimeController;
+    static_assert(sizeof(ControllerFixture<>) == sizeof(NiTimeController));
+    auto* controller = ::new (storage) ControllerFixture<>;
     assert(controller->m_uiObjectFlags == 0x4c);
     assert(controller->m_fFrequency == 1.f && controller->m_fPhase == 0.f);
     assert(controller->m_fLoKeyTime == FLT_MAX && controller->m_fHiKeyTime == -FLT_MAX);
@@ -189,13 +193,13 @@ void checkTimeLifetime()
     assert(!controller->m_pkTarget && !controller->m_spNext);
 
     NiPointer<NiObjectNET> target(new NiObjectNET);
-    NiPointer<NiTimeController> next(new NiTimeController);
+    NiPointer<NiTimeController> next(new ControllerFixture<>);
     next->SetTarget(target.m_pObject);
     assert(target->GetControllers() == next.m_pObject && next->GetRefCount() == 2);
     controller->m_pkTarget = target.m_pObject;
     controller->m_spNext = next;
     assert(target->GetRefCount() == 1 && next->GetRefCount() == 3);
-    controller->~NiTimeController();
+    controller->~ControllerFixture();
     assert(target->GetRefCount() == 1 && next->GetRefCount() == 2);
     assert(target->GetControllers() == next.m_pObject && next->m_pkTarget == target.m_pObject);
     next->SetTarget(nullptr);
@@ -500,6 +504,32 @@ void checkBoneLinks()
     assert(a->GetRefCount() == 2 && b->GetRefCount() == 2);
 }
 
+void checkBoneFactory()
+{
+    assert(NiStream_RegisterObjectLoader_Thunk() == 0);
+    auto factory = FnvNif::FindFactory("NiBSBoneLODController");
+    assert(factory && factory == &NiBSBoneLODController_CreateObject);
+    NiPointer<NiObject> result(factory());
+    assert(result && result->GetRTTI() == &NiBSBoneLODController::ms_RTTI);
+    auto* controller = static_cast<NiTimeController*>(result.m_pObject);
+    NiPointer<NiNode> node(new NiNode(0));
+    NiPointer<NiGeometry> mesh(new NiGeometry);
+    NiUVController uv{};
+    NiTimeController& uvBase = uv;
+    assert(!controller->TargetIsRequiredType() && !uvBase.TargetIsRequiredType());
+    controller->SetTarget(node.m_pObject);
+    uv.m_pkTarget = node.m_pObject;
+    assert(controller->TargetIsRequiredType() && !uvBase.TargetIsRequiredType());
+    assert(node->m_spControllers == controller && controller->GetRefCount() == 2);
+    controller->SetTarget(mesh.m_pObject);
+    uv.m_pkTarget = mesh.m_pObject;
+    assert(!controller->TargetIsRequiredType() && uvBase.TargetIsRequiredType());
+    assert(!node->m_spControllers && mesh->m_spControllers == controller);
+    controller->SetTarget(nullptr);
+    uv.m_pkTarget = nullptr;
+    assert(!mesh->m_spControllers && controller->GetRefCount() == 1);
+}
+
 void checkBoneClone()
 {
     NiPointer<NiGeometry> a(new NiGeometry), missing(new NiGeometry), cloned(new NiGeometry);
@@ -653,14 +683,14 @@ void checkControllerTiming()
 void checkControllerEquality()
 {
     NiObjectNET firstTarget, secondTarget;
-    NiTimeController a, b;
+    ControllerFixture<> a, b;
     a.m_uiObjectFlags = b.m_uiObjectFlags = 0x48;
     a.m_fFrequency = b.m_fFrequency = 2;
     a.m_fPhase = b.m_fPhase = 3;
     a.m_fLoKeyTime = b.m_fLoKeyTime = 4;
     a.m_fHiKeyTime = b.m_fHiKeyTime = 5;
     a.m_pkTarget = b.m_pkTarget = nullptr;
-    a.m_spNext = new NiTimeController;
+    a.m_spNext = new ControllerFixture<>;
     assert(a.IsEqual(&b) && !a.IsEqual(nullptr) && !a.IsEqual(&firstTarget));
     a.m_pkTarget = &firstTarget;
     assert(!a.IsEqual(&b) && !b.IsEqual(&a));
@@ -825,6 +855,7 @@ int main()
     checkBoneLinks();
     checkBoneEquality();
     checkBoneClone();
+    checkBoneFactory();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 BS bone LOD: sparse groups, loader, links, save, post-link, equality and cleanup passed");
     checkUVSave();

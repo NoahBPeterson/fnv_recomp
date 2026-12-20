@@ -19,6 +19,8 @@
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
 #include "NiStream.h"
+#include "ni_target_fixture.inl"
+#include "NiGeometryRTTI.h"
 #include "NiRTTI.h"
 #include "NiViewerStrings.h"
 #include "NiTPrimitiveArray.h"
@@ -81,7 +83,6 @@ UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
-UNTESTED(void NiTimeController::Unk_2C())
 UNTESTED(NiInterpolator* NiInterpolator::CloneForTimeRange(float, float))
 UNTESTED(void NiSingleInterpController::LoadBinary(NiStream&))
 UNTESTED(void NiSingleInterpController::LinkObject(NiStream&))
@@ -199,13 +200,13 @@ void checkViewer(NiTimeController& controller, const char* title)
 
 void checkControllers()
 {
-    NiTimeController base;
+    ControllerFixture<> base;
     NiLookAtController look;
     NiPathController path;
     NiUVController uv;
-    NiFloatController scalar;
+    ControllerFixture<NiFloatController> scalar;
     NiRollController roll;
-    NiInterpController interp;
+    ControllerFixture<NiInterpController> interp;
     NiSingleInterpController single;
     NiMultiTargetTransformController multi;
     multi.m_usNumInterps = 0xfffe; // viewer reads only the unsigned count, not the arrays
@@ -388,14 +389,31 @@ void checkSingleStream(NiSingleInterpController& single, NiInterpolator* child, 
 
 void checkInterpControllers()
 {
-    NiInterpController base;
+    struct Probe final : NiSingleInterpController
+    {
+        mutable unsigned calls = 0;
+        bool TargetIsRequired(NiObjectNET* target) const override
+        {
+            ++calls;
+            assert(target == m_pkTarget);
+            return !target;
+        }
+    } probe;
+    NiObjectNET invalid;
+    probe.m_pkTarget = nullptr;
+    NiTimeController& check = probe;
+    assert(check.TargetIsRequiredType() && probe.calls == 1);
+    probe.m_pkTarget = &invalid;
+    assert(!check.TargetIsRequiredType() && probe.calls == 2);
+    probe.m_pkTarget = nullptr;
+    ControllerFixture<NiInterpController> base;
     checkAdvance(base, false);
     NiPointer<NiObjectNET> target(new NiObjectNET);
     NiPointer<NiSingleInterpController> owner(new NiSingleInterpController{});
     NiSingleInterpController& single = *owner;
     NiInterpController& controller = single;
     single.m_pkTarget = target.m_pObject;
-    single.m_spNext = new NiTimeController{};
+    single.m_spNext = new ControllerFixture<>{};
     single.m_fFrequency = 1.25f;
     single.m_fStartTime = 0.f;
     single.m_fLastTime = 3.75f;
@@ -725,7 +743,7 @@ void checkMultiController()
     Multi multi;
     NiInterpController& controller = multi;
     multi.m_pkTarget = owner.m_pObject;
-    multi.m_spNext = new NiTimeController{};
+    multi.m_spNext = new ControllerFixture<>{};
     multi.m_fFrequency = 4.25f;
     assert(!controller.GetTargetCount() && controller.GetTargetIndex(hipName) == 0xffff);
     assert(controller.GetTargetIndex("Hip") == 0xffff);

@@ -146,6 +146,9 @@ def production_methods():
         getter = 'NiRollController' if name == 'NiFloatController' else name
         parts.setdefault(unit(getter), []).append('const NiRTTI* ' + name + '::GetRTTI(')
         parts.setdefault(unit(name), []).append('void ' + name + '::GetViewerStrings(')
+    parts[single].append('bool NiSingleInterpController::TargetIsRequiredType(')
+    parts[multi].append('bool NiMultiTargetTransformController::TargetIsRequiredType(')
+    parts[unit('NiUVController')].append('bool NiUVController::TargetIsRequiredType(')
     return '\n'.join((*definitions, selected_bodies(ROOT, parts)))
 
 

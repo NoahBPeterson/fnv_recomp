@@ -565,7 +565,7 @@ static void CheckMapClones(NiTexturingProperty& source)
 {
     using P = NiTexturingProperty;
     using Map = P::Map;
-    struct Controller final : NiTimeController
+    struct Controller final : ControllerFixture<>
     {
         NiObject* MakeClone(CloningProcess& context) override
         {

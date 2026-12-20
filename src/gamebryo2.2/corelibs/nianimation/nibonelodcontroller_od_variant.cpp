@@ -9,11 +9,6 @@
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
 // src/gamebryo2.2/corelibs/nianimation/nibonelodcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nibonelodcontroller.cpp).
-// The target test is still separate from the base controller's untyped slot.
-struct NiBSBoneLODControllerMethods : NiBSBoneLODController
-{
-    bool NiBSBoneLODController_TargetIsRequiredType();
-};
 
 // @fnv 0x00c536a0
 // src: XBOX_PDB 0x00c536a0
@@ -38,7 +33,6 @@ void NiBSBoneLODController::PostLinkObject(NiStream& kStream)
 }
 
 namespace fnv_00c53cd0 {
-NiObject* __cdecl NiBSBoneLODController_CreateObject();
 // @fnv 0x00c53cd0
 // src: GUESS 0x00c53cd0 (confidence: medium)
 // pdb: NiBSBoneLODController::InitLoaders | NiBSBoneLODController.obj | debug, object-file run extension, low
@@ -65,11 +59,9 @@ void NiBSBoneLODController::CopyMemberData(NiBSBoneLODController* dest, CloningP
 // @fnv 0x00c53ed0
 // src: XBOX_PDB 0x00c53ed0
 // pdb: NiBSBoneLODController::TargetIsRequiredType | NiBSBoneLODController.obj | retail, upstream name already matches, high
-bool NiBSBoneLODControllerMethods::NiBSBoneLODController_TargetIsRequiredType()
+bool NiBSBoneLODController::TargetIsRequiredType() const
 {
-    if (m_pkTarget != 0 && m_pkTarget->IsSceneNode() != 0)
-        return true;
-    return false;
+    return m_pkTarget && m_pkTarget->IsSceneNode();
 }
 
 // @fnv 0x00c536d0

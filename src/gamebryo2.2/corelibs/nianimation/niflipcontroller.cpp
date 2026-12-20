@@ -64,24 +64,19 @@ const char* __thiscall NiFlipController::GetFormattedValue()
 }
 
 #include "../../../../include/NiTexturingProperty.h"
+#include "../../../../include/NiTextureTransformController.h"
 
-// Walks pkTarget's NiRTTI base chain and returns true if it reaches g_011f49a4, false for a null target or RTTI.
 // @fnv 0x00a4f5e0
-// src: GUESS 0x00a4f5e0 (confidence: medium)
-bool __stdcall Object_HasRTTIInBaseChain(NiObjectNET* pkTarget)
+bool NiFlipController::TargetIsRequired(NiObjectNET* object) const
 {
-    if (!pkTarget)
-        return false;
-    const NiRTTI* pkRTTI = pkTarget->GetRTTI();
-    if (!pkRTTI)
-        return false;
-    while (pkRTTI)
-    {
-        if (pkRTTI == &NiTexturingProperty::ms_RTTI)
-            return true;
-        pkRTTI = pkRTTI->m_pkBaseRTTI;
-    }
-    return false;
+    return object && object->IsKindOfType(&NiTexturingProperty::ms_RTTI);
+}
+
+// PC 00a4f5e0 is shared with NiFlipController. This unit includes the
+// complete property type rather than the transform unit's private map.
+bool NiTextureTransformController::TargetIsRequired(NiObjectNET* object) const
+{
+    return object && object->IsKindOfType(&NiTexturingProperty::ms_RTTI);
 }
 
 inline void* NiFlipController::GetSrc(unsigned int i)
@@ -237,6 +232,7 @@ NiFlipController::NiFlipController() : m_kTextures(1, 1)
 // PC vtable 01098f4c. The sequence map at +34 borrows its string keys.
 struct NiKeyframeManager : NiTimeController
 {
+    bool TargetIsRequiredType() const override { return HasAVObjectTarget(); }
     NiKeyframeManager();
     SequenceTable m_kMap;
 };

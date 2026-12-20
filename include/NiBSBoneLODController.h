@@ -62,6 +62,7 @@ public:
     void NiBSBoneLODController_CollectMarkedBones(Node_cls* pkBone, ArrA* kBoneToLOD, ArrB* kUsedLODs);
     bool SetBoneLOD(int lod);
     bool InitializeData_00c52d80(Node_cls* pkBoneRoot);
+    bool TargetIsRequiredType() const override;
     bool IsEqual(NiObject* other) const override;
     void LoadBinary(NiStream& stream) override;
     void LinkObject(NiStream& stream) override;
@@ -75,3 +76,5 @@ public:
     unsigned int m_uiNumLODs; // src: XBOX_RETAIL_PDB +0x38 (old: f38)
     SubObj m_kBoneArray; // src: XBOX_RETAIL_PDB +0x3c (old: sub)
 };
+
+NiObject* __cdecl NiBSBoneLODController_CreateObject();

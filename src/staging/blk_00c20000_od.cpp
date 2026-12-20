@@ -672,7 +672,7 @@ typedef NiObject*(__cdecl* PFN_NiObjectLoader)(void);
 
 #include "fnv_bs_loaders.h"
 #include "fnv_native_extradata.h"
-NiObject* __cdecl NiBSBoneLODController_CreateObject();
+#include "../../include/NiBSBoneLODController.h"
 FUN_00c465a0* __cdecl BSWindModifier_CreateObject();
 NiObject* __cdecl CreatePositionModifierObject();
 FUN_00c61b10* __cdecl BSPSysArrayEmitter_CreateObject();

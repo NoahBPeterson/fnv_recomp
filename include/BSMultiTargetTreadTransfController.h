@@ -8,6 +8,7 @@ class TreadEntry;
 class BSMultiTargetTreadTransfController : public NiInterpController
 {
 public:
+    bool TargetIsRequiredType() const override { return HasAVObjectTarget(); }
     const NiRTTI* GetRTTI() const override;
     bool RegisterStreamables(NiStream& stream) override;
     void SaveBinary(NiStream& stream) override;

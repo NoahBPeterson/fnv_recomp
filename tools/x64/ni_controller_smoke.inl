@@ -42,7 +42,7 @@ struct ControllerTrace {
     }
 };
 
-struct TracedTimeController final : NiTimeController {
+struct TracedTimeController final : ControllerFixture<> {
     ControllerTrace& trace;
     char event;
     bool unlinkNext = false;
@@ -101,7 +101,7 @@ struct MaterialPurgeProbe {
 
 void checkSelectiveFlags()
 {
-    struct TrackingController final : NiTimeController {
+    struct TrackingController final : ControllerFixture<> {
         mutable unsigned queries = 0;
         bool transform = false;
         bool IsTransformController() const override { ++queries; return transform; }
@@ -148,7 +148,7 @@ void checkSelectiveFlags()
     head->transform = true;
     assert(HasAVTransformController(&scene));
     assert(head->queries == 3 && tail->queries == 2);
-    auto* materialController = new NiTimeController;
+    auto* materialController = new ControllerFixture<>;
     materialController->IncRefCount();
     a->m_spControllers = materialController;
     assert(!materialController->IsTransformController());

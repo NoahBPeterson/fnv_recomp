@@ -8,6 +8,7 @@
 class NiGeomMorpherController : public NiInterpController
 {
 public:
+    bool TargetIsRequiredType() const override;
     static NiObject* __cdecl CreateObject();
     struct InterpItem
     {

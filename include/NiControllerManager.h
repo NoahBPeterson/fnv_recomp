@@ -18,6 +18,7 @@ template <class T> class NiTMallocInterface;
 class NiControllerManager : public NiTimeController
 {
 public:
+    bool TargetIsRequiredType() const override { return HasAVObjectTarget(); }
     NiControllerManager() throw();
     NiControllerManager(NiNode* target, bool useCumulativeAnimation);
     virtual ~NiControllerManager();

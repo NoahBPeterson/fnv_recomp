@@ -178,42 +178,8 @@ NiObject* NiBSBoneLODController::MakeClone(CloningProcess& process)
     return dest;
 }
 
-namespace fnv_00c537f0 {
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-struct FUN_00c53d70
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    static void* operator new(unsigned int size)
-    {
-        int unused[2];
-        (void)unused;
-        return Object_DispatchCommandFour(size);
-    }
-    FUN_00c53d70();
-};
 // @fnv 0x00c537f0
-// src: EXE 0x00c537f0
-// pdb: NiBSBoneLODController::CreateObject | NiBSBoneLODController.obj | retail, upstream name already matches, high
-FUN_00c53d70* __cdecl NiBSBoneLODController_CreateObject()
+NiObject* __cdecl NiBSBoneLODController_CreateObject()
 {
-    return new FUN_00c53d70;
+    return new NiBSBoneLODController;
 }
-}  // namespace fnv_00c537f0

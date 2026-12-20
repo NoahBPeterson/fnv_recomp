@@ -8,6 +8,7 @@
 class NiLookAtController : public NiTimeController
 {
 public:
+    bool TargetIsRequiredType() const override { return HasAVObjectTarget(); }
     static const NiRTTI ms_RTTI;
     bool IsTransformController() const override { return true; }
     NiLookAtController();

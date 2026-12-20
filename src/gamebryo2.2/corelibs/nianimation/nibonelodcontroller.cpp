@@ -192,25 +192,10 @@ void NiBoneLODController::PostLinkObject(NiStream& kStream)
     FUN_00a541f0(iLOD);
 }
 
-extern NiRTTI DAT_011f4428;
-
-// Checks whether m_target's RTTI chain contains DAT_011f4428, returning false if m_target or its RTTI is null.
 // @fnv 0x00a55130
-bool NiBoneLODController::IsTargetOfType() const
+bool NiBoneLODController::TargetIsRequiredType() const
 {
-    NiObject* pkTarget = reinterpret_cast<NiObject*>(m_pkTarget);
-    if (!pkTarget)
-        return false;
-    const NiRTTI* pkRTTI = pkTarget->GetRTTI();
-    if (!pkRTTI)
-        return false;
-    do
-    {
-        if (pkRTTI == &DAT_011f4428)
-            return true;
-        pkRTTI = pkRTTI->m_pkBaseRTTI;
-    } while (pkRTTI);
-    return false;
+    return m_pkTarget && m_pkTarget->IsKindOfType(&NiNode::ms_kRTTI);
 }
 
 extern int DAT_011a90c4;

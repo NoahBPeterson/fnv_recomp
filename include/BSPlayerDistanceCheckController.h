@@ -10,14 +10,13 @@ public:
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& arCloning);
     virtual void Update(NiUpdateData& update);
-    virtual void Unk_2C();
+    bool TargetIsRequiredType() const override;
 
     void* __thiscall ScalarDeletingDestructor(unsigned int flags);
     const NiRTTI* const* GetNiRTTI();
     double NiControllerSequence_GetLastTime();
     int GetField38();
     void UpdateDoorSpawn(unsigned int UpdateData);
-    void TargetIsRequiredType();
 
     unsigned int fCheckDistance; // src: XBOX_RETAIL_PDB +0x34 (old: unk34)
     void (__cdecl* pfnCallback)(void*); // src: XBOX_RETAIL_PDB +0x38 (old: m_callback)

@@ -7,6 +7,7 @@
 class NiMultiTargetTransformController : public NiInterpController
 {
 public:
+    bool TargetIsRequiredType() const override;
     NiMultiTargetTransformController();
     NiMultiTargetTransformController(unsigned short n);
     virtual ~NiMultiTargetTransformController();

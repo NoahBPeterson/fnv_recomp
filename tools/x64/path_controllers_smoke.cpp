@@ -13,6 +13,8 @@
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
 #include "NiStream.h"
+#include "ni_target_fixture.inl"
+#include "NiGeometryRTTI.h"
 #include "NiRTTI.h"
 #include "NiGeometry.h"
 #include "NiGeometryData.h"
@@ -50,7 +52,6 @@ UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
-UNTESTED(void NiTimeController::Unk_2C())
 UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
@@ -157,7 +158,7 @@ struct Wire final : NiBinaryStream {
 
 struct Scene {
     NiPointer<NiAVObject> target{new NiAVObject}, look{new NiAVObject};
-    NiPointer<NiTimeController> next{new NiTimeController};
+    NiPointer<NiTimeController> next{new ControllerFixture<>};
     NiPointer<NiPosData> position{new NiPosData};
     NiPointer<NiFloatData> percent{new NiFloatData};
     NiStream stream;

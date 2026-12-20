@@ -116,7 +116,7 @@ struct SelectionChild final : NiAVObject {
 
 void checkNodeSelection()
 {
-    struct Transform final : NiTimeController {
+    struct Transform final : ControllerFixture<> {
         bool IsTransformController() const override { return true; }
     };
     bool selected = false, rigid = false;

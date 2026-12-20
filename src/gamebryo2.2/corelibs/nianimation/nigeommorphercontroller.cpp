@@ -310,33 +310,12 @@ const NiRTTI* NiGeomMorpherController::GetRTTI() const
     return &NiControllerTypes::GeomMorpher;
 }
 
-struct FUN_00a3afe0_rtti
-{
-    const char* name;
-    const FUN_00a3afe0_rtti* base;
-};
-extern FUN_00a3afe0_rtti g_011f4a48_arg1;
-struct FUN_00a3afe0_tgt
-{
-    virtual void v0();
-    virtual void v1();
-    virtual const FUN_00a3afe0_rtti* GetRTTI();
-};
+#include "../../../../include/NiGeometryRTTI.h"
 
-// Walks the RTTI base chain of self->m_pkTarget and returns true if it reaches g_011f4a48_arg1, otherwise false.
 // @fnv 0x00a3afe0
-bool __fastcall IsRTTIDerivedFrom(NiGeomMorpherController* self, int)
+bool NiGeomMorpherController::TargetIsRequiredType() const
 {
-    FUN_00a3afe0_tgt* pTgt = reinterpret_cast<FUN_00a3afe0_tgt*>(self->m_pkTarget);
-    if (pTgt)
-    {
-        for (const FUN_00a3afe0_rtti* p = pTgt->GetRTTI(); p; p = p->base)
-        {
-            if (p == &g_011f4a48_arg1)
-                return true;
-        }
-    }
-    return false;
+    return m_pkTarget && m_pkTarget->IsKindOfType(&NiGeometryTypes::NiGeometry);
 }
 
 

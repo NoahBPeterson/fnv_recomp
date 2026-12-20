@@ -49,7 +49,7 @@ void* __cdecl BSFrustumFOVController_CreateObject()
 // pdb note: debug build links it to BSFrustumFOVController::InterpTargetIsCorrectType
 // pdb params: fValue
 // pdb locals: pcam
-bool __stdcall BSFrustumFOVController_InterpTargetIsCorrectType(NiObjectNET* pkTarget)
+bool BSFrustumFOVController::TargetIsRequired(NiObjectNET* pkTarget) const
 {
     if (!pkTarget)
         return false;

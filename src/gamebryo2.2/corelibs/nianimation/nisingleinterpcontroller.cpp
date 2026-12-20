@@ -83,9 +83,9 @@ const NiRTTI* NiInterpController::GetRTTI() const
 // @fnv 0x00a38df0
 // src: XBOX_PDB 0x00a38df0
 // pdb: NiSingleInterpController::TargetIsRequiredType | NiSingleInterpController.obj | debug, upstream name already matches, high
-void __fastcall NiSingleInterpController_TargetIsRequiredType(NiSingleInterpController* controller)
+bool NiSingleInterpController::TargetIsRequiredType() const
 {
-    controller->TargetIsRequired(controller->m_pkTarget);
+    return TargetIsRequired(m_pkTarget);
 }
 
 // @fnv 0x00a38e90

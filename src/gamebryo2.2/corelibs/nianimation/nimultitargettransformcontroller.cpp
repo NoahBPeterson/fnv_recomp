@@ -151,9 +151,9 @@ unsigned short NiMultiTargetTransformController::GetTargetIndex(const NiFixedStr
 }
 
 // @fnv 0x00a302a0
-bool __fastcall IsTargetOfType(NiTimeController* self)
+bool NiMultiTargetTransformController::TargetIsRequiredType() const
 {
-    return self->m_pkTarget && self->m_pkTarget->IsKindOfType(&FnvStartup::NiAVObjectRTTI);
+    return HasAVObjectTarget();
 }
 
 // The shared controller has no default-construction entry point. Keep its

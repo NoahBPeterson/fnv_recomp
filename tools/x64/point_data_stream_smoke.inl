@@ -1,3 +1,5 @@
+#include "ni_target_fixture.inl"
+
 // Retail 0109881C: Point3 owns the position track, not its individual keys.
 namespace {
 static_assert(sizeof(NiPoint3Interpolator) == 0x20);
@@ -177,7 +179,7 @@ template<class Receiver>
 void CheckPointControllerLink(unsigned version, bool constant)
 {
     const bool legacy = version < 0x0a010068;
-    NiPointer<NiTimeController> next(new NiTimeController{});
+    NiPointer<NiTimeController> next(new ControllerFixture<>{});
     NiPointer<NiPoint3Interpolator> previous(new NiPoint3Interpolator);
     NiPointer<NiPosData> data(new NiPosData);
     auto* values = static_cast<LinearPositionKey*>(NiTrackSampling::AllocateBasicPosition(2));

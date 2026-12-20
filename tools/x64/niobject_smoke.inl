@@ -964,7 +964,7 @@ void checkObjectNetEquality()
             return NiExtraData::IsEqual(other) && value == static_cast<Entry*>(other)->value;
         }
     };
-    struct Link final : NiTimeController {
+    struct Link final : ControllerFixture<> {
         int id;
         explicit Link(int key) : id(key) {}
         bool IsEqual(NiObject* other) const override
@@ -1340,7 +1340,7 @@ void checkControllerCopies()
     const auto live = NiRefObject::ms_lObjectCount;
     {
         TestContext context;
-        NiTimeController from, to;
+        ControllerFixture<> from, to;
         NiNode target(0), mapped(0);
         NiShadeProperty wrong;
         from.m_uiObjectFlags = 0x5a6c;
@@ -1365,7 +1365,7 @@ void checkControllerCopies()
         from.CopyMemberData(&to, context);
         assert(!to.m_pkTarget);
         target.NiObject::CopyMemberData(&mapped, context);
-        NiPointer<NiTimeController> next(new NiTimeController);
+        NiPointer<NiTimeController> next(new ControllerFixture<>);
         from.m_spNext = next;
         from.CopyMemberData(&to, context);
         assert(to.m_pkTarget == &mapped);
@@ -1385,7 +1385,7 @@ void checkSceneProcessClone()
         explicit Extra(std::string& log) : NiExtraData(NiFixedString("tag")), order(log) {}
         void ProcessClone(CloningProcess& c) override { order += 'E'; NiObject::ProcessClone(c); }
     };
-    struct Controller final : NiTimeController {
+    struct Controller final : ControllerFixture<> {
         std::string& order;
         explicit Controller(std::string& log) : order(log) {}
         void ProcessClone(CloningProcess& c) override { order += 'T'; NiObject::ProcessClone(c); }
@@ -2220,7 +2220,7 @@ void checkShadeFactory()
 
 void checkAlphaFactory()
 {
-    struct Controller final : NiTimeController {
+    struct Controller final : ControllerFixture<> {
         NiObject* MakeClone(CloningProcess& context) override
         {
             auto* copy = new Controller;
@@ -2329,7 +2329,7 @@ void checkAlphaFactory()
 void checkOtherPropertyTypes()
 {
     const auto before = NiRefObject::ms_lObjectCount;
-    struct Controller final : NiTimeController {
+    struct Controller final : ControllerFixture<> {
         NiObject* MakeClone(CloningProcess& context) override
         {
             auto* copy = new Controller;

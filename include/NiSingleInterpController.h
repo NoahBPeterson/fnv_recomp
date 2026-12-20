@@ -6,6 +6,7 @@
 class NiSingleInterpController : public NiInterpController
 {
 public:
+    bool TargetIsRequiredType() const override;
     virtual const NiRTTI* GetRTTI() const;
     virtual void LoadBinary(NiStream& kStream);
     virtual void LinkObject(NiStream& stream);

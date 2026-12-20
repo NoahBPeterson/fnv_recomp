@@ -32,7 +32,7 @@ public:
     using NiTimeController::Update;
 
     void UpdateLOD(NiUpdateData& update);
-    bool IsTargetOfType() const;
+    bool TargetIsRequiredType() const override;
     void ClearEntries();
     void AppendViewerStrings(NiViewerStringsArray* strings);
     void CloneFrom(CloningProcess* process);

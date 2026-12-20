@@ -247,19 +247,10 @@ void BSPlayerDistanceCheckController::UpdateDoorSpawn(unsigned int UpdateData)
     }
 }
 
-namespace fnv_008d1720 {
-extern int DAT_011f4280;
-
-void __cdecl NiObject_IsKindOf(int* apTarget, void* apValue);
-
-}  // namespace fnv_008d1720
-
 // @fnv 0x008d1720
-// src: XBOX_PDB 0x008d1720
-// pdb: BSPlayerDistanceCheckController::TargetIsRequiredType | BSPlayerDistanceCheckController.obj | debug, upstream name already matches, high
-void BSPlayerDistanceCheckController::TargetIsRequiredType()
+bool BSPlayerDistanceCheckController::TargetIsRequiredType() const
 {
-    fnv_008d1720::NiObject_IsKindOf(&fnv_008d1720::DAT_011f4280, m_pkTarget);
+    return HasAVObjectTarget();
 }
 
 // @fnv 0x008d1650

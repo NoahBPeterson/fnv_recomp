@@ -27,6 +27,7 @@ public:
 
     virtual const char* GetControllerID() const;
     virtual void Update(NiUpdateData& UpdateData);
+    bool TargetIsRequired(NiObjectNET* object) const override;
     bool IsTextureMapValid();
     NiTextureTransformController(NiObjectNET* pkTarget, NiTexturingProperty__Map* pkMap,
                                  NiTextureTransformController__TransformMember eMember) throw();

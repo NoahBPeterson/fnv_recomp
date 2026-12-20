@@ -25,7 +25,7 @@ public:
     virtual const char* GetControllerID() const;
     NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
                                              bool accumulateAnimations, float threshold, unsigned char size) override;
-    virtual bool TargetIsRequired(NiObjectNET* object) const;
+    bool TargetIsRequired(NiObjectNET* object) const override;
     virtual void UpdateFloatValue(float* value);
 
     void* __thiscall FUN_00a4f820();

@@ -1,8 +1,10 @@
+#include "ni_target_fixture.inl"
+
 // Isolate the legacy converter operations from scene traversal and target changes.
 namespace {
 void CheckLegacySettings()
 {
-    NiTimeController src{}, dst{};
+    ControllerFixture<> src{}, dst{};
     for (unsigned low = 0; low < 32; ++low) {
         src.m_uiObjectFlags = static_cast<unsigned short>(0x5a40 | low);
         src.m_fFrequency = -2.f;

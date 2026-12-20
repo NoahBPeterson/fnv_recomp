@@ -18,7 +18,7 @@
 #include "NiSceneTypes.h"
 #include "NiSequenceStreamHelper.h"
 #include "NiStringExtraData.h"
-#include "NiTimeController.h"
+#include "ni_target_fixture.inl"
 #include "NiTransformController.h"
 #include "NiTextKeyExtraData.h"
 #include "NiSequence.h"
@@ -163,7 +163,7 @@ struct Input final : NiBinaryStream
 
 void checkObjectNETLinks()
 {
-    struct Outgoing final : NiTimeController {
+    struct Outgoing final : ControllerFixture<> {
         NiObjectNET& owner;
         NiTimeController& incoming;
         unsigned& observed;
@@ -179,7 +179,7 @@ void checkObjectNETLinks()
     NiPointer<NiExtraData> first(new NiExtraData), second(new NiExtraData);
     first->SetName(NiFixedString("A"));
     second->SetName(NiFixedString("B"));
-    NiPointer<NiTimeController> incoming(new NiTimeController);
+    NiPointer<NiTimeController> incoming(new ControllerFixture<>);
     unsigned refsAtRelease = 0;
     NiObjectNET node;
     node.SetControllers(new Outgoing(node, *incoming, refsAtRelease));
@@ -330,7 +330,7 @@ void checkTopObjects()
 void checkLegacyHelper()
 {
     NiPointer<NiTransformController> first(new NiTransformController), last(new NiTransformController);
-    NiPointer<NiTimeController> other(new NiTimeController);
+    NiPointer<NiTimeController> other(new ControllerFixture<>);
     NiPointer<NiTextKeyExtraData> text(new NiTextKeyExtraData);
     NiPointer<NiSequence> result;
     {

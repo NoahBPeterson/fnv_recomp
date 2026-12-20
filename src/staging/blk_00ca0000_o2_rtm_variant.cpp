@@ -9151,6 +9151,7 @@ union Mem128
 };
 struct ForceControllerStorage : NiTimeController
 {
+    bool TargetIsRequiredType() const override { return HasAVObjectTarget(); }
     int unk34;
     int unk38;
     int unk3c;
@@ -12929,6 +12930,7 @@ struct MyHost
 class bhkForceController : public NiTimeController
 {
   public:
+    bool TargetIsRequiredType() const override { return HasAVObjectTarget(); }
     LocalM128 unk40;
     float unk50;
     static void operator delete(void*);

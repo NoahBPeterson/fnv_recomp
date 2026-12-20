@@ -16,7 +16,7 @@ UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
 UNTESTED(void NiTimeController::SaveBinary(NiStream&))
 UNTESTED(bool NiTimeController::IsEqual(NiObject*) const)
-UNTESTED(void NiTimeController::Unk_2C())
+UNTESTED(bool NiSingleInterpController::TargetIsRequiredType() const)
 UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
 #define UNTESTED_INTERP(T) \
     UNTESTED(const NiRTTI* T::GetRTTI() const) \

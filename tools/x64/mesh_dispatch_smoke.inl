@@ -68,7 +68,7 @@ static void CheckPrepared()
     }
 }
 
-struct Visit : NiTimeController
+struct Visit : ControllerFixture<>
 {
     unsigned digit;
     NiTimeController* redirect = nullptr;
@@ -168,7 +168,7 @@ static void CheckMorphTraversal()
     using namespace NiControllerTypes;
     NiRTTI derived("DerivedMorph", &GeomMorpher);
     NiRTTI unrelated(GeomMorpher.m_pcName, &Interp);
-    struct Recorder final : NiTimeController
+    struct Recorder final : ControllerFixture<>
     {
         const NiRTTI* type;
         unsigned& trace;
