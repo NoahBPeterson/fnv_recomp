@@ -10,7 +10,8 @@ public:
     void LoadBinary(NiStream& stream) override;
     virtual bool IsEqual(NiObject* pkObject) const;
 
-    void ApplyInterpolatorValue(NiInterpolator* interpolator, unsigned short index);
+    NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
 
     int m_iFloatsExtraDataIndex;
     NiFixedString m_kCtlrID;

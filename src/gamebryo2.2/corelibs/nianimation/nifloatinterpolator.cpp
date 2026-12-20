@@ -8,17 +8,7 @@
 #include "../../../../include/NiViewerStrings.h"
 #include <cstring>
 
-// NOTE (matcher worker): the constructor below compiles byte-identically for
-// its 57 bytes under /O2 /GS /EHsc /Gy except that MSVC 9 hoists the `fld`
-// of the m_fFloatValue store above the argument load and pushes the vtable
-// store below the matching `fstp`; no C++ spelling of the member-initializer
-// list, assignment order or statement order tried here keeps MSVC 9 from
-// emitting that pair in the original position (argument load, vtable store,
-// fld/fstp). Its mark is intentionally left off because the canonical span of
-// 0x00A3C340 (70 bytes, see task.json/covered_functions.json) also absorbs
-// the seven INT3 bytes and the 6-byte GetRTTI at 0x00A3C380, which is absent
-// from the function index, so no /Gy compilation can ever fill those 13
-// bytes. Full evidence is in this unit's matcher checks.
+// @fnv 0x00a3c340
 NiFloatInterpolator::NiFloatInterpolator(NiFloatData* pkFloatData)
     : m_fFloatValue(-FLT_MAX), m_spFloatData(pkFloatData), m_uiLastIdx(0)
 {}
@@ -142,60 +132,9 @@ void NiFloatInterpolator::SetFloatValue(float value)
     m_fFloatValue = value;
 }
 
-extern char DAT_01096f34;
-
-extern void(__stdcall* FUN_00fdf1c0)(int);
-
-struct S_00a3c340_Class
-{
-    void* unk00;
-    int unk04;
-    int unk08;
-    float unk0c;
-    void* unk10;
-    int unk14;
-
-    void FUN_00a3ca10();
-    S_00a3c340_Class* Initialize(int arg);
-};
-
-// @fnv 0x00a3c340
-// pdb: NiFloatInterpolator::NiFloatInterpolator | NiFloatInterpolator.obj | retail, call graph, medium
-// pdb params: pkFloatData
-S_00a3c340_Class* S_00a3c340_Class::Initialize(int arg)
-{
-    FUN_00a3ca10();
-
-    unk00 = &DAT_01096f34;
-    unk0c = NiInterpolator::INVALID_FLOAT;
-    unk10 = (void*)arg;
-
-    if (arg != 0)
-    {
-        FUN_00fdf1c0(arg + 4);
-    }
-
-    unk14 = 0;
-    return this;
-}
-
-// NiFloatInterpolator::NiFloatInterpolator(float)
-class FUN_00a3c390 : public NiKeyBasedInterpolator
-{
-  public:
-    FUN_00a3c390(float fPoseValue);
-    virtual ~FUN_00a3c390();
-
-    float m_fFloatValue;
-    NiPointer<NiFloatData> m_spFloatData;
-    unsigned int m_uiLastKeyIndex;
-};
-
-// Constructs a float interpolator, initialising the pose value from the argument and clearing the float data pointer and the extra field.
 // @fnv 0x00a3c390
-// pdb: NiFloatInterpolator::NiFloatInterpolator | NiFloatInterpolator.obj | retail, call graph, medium
-// pdb params: pkFloatData
-FUN_00a3c390::FUN_00a3c390(float fPoseValue) : m_fFloatValue(fPoseValue), m_spFloatData(0), m_uiLastKeyIndex(0)
+NiFloatInterpolator::NiFloatInterpolator(float value)
+    : m_fFloatValue(value), m_spFloatData(nullptr), m_uiLastIdx(0)
 {}
 
 // @fnv 0x00a3c3f0

@@ -26,8 +26,6 @@ public:
     virtual void UpdateFloatValue(float* value);
 
     void CopyMemberData(NiFloatInterpController* clone, CloningProcess* process);
-    void SetInterpolatorValue(NiInterpolator* interpolator, unsigned short index);
-    NiFloatInterpolator* CreateFadeNodeFromValue(unsigned short index);
     void Init();
     NiFloatInterpController& operator=(const NiFloatInterpController& other);
 

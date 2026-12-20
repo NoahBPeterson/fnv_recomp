@@ -17,15 +17,7 @@
 #include "../../../../include/NiTPrimitiveSet_float_.h"
 #include "../../../../include/NiTSet_float_NiTMallocInterface_float___.h"
 #include "../../../../include/NiTimeController.h"
-class NiFloatData;
-// LocalNiFloatInterpolator: NiPSysEmitterCtlr 0x00c1c0e0 builds it with placement new and no unwind state, so its constructor must be
-// throw(); include/NiFloatInterpolator.h declares it without an exception specification.
-class LocalNiFloatInterpolator : public NiInterpolator
-{
-public:
-    LocalNiFloatInterpolator(NiFloatData* data) throw();
-    void SetAnimationKeys(void* pkKeys, unsigned int uiNumKeys, unsigned int eType);
-};
+#include "../../../../include/NiFloatInterpolator.h"
 #include "nipsysemitterctlr_external.h"
 #include "NiBoolDataPointer.inl"
 #include "NiBoolTrack.h"
@@ -128,15 +120,10 @@ void NiPSysEmitterCtlr::LinkObject(NiStream& kStream)
 
         data->IncRefCount();
 
-        LocalNiFloatInterpolator* floatMemory = static_cast<LocalNiFloatInterpolator*>(NiPSysEmitterCtlr::operator new(0x18));
-        LocalNiFloatInterpolator* floatInterpolator;
-        if (floatMemory)
-            floatInterpolator = ::new (floatMemory) LocalNiFloatInterpolator(0);
-        else
-            floatInterpolator = 0;
-
+        auto* floatInterpolator = new NiFloatInterpolator(nullptr);
         unsigned int* fields = reinterpret_cast<unsigned int*>(data);
-        floatInterpolator->SetAnimationKeys(reinterpret_cast<void*>(fields[3]), fields[2], fields[4]);
+        floatInterpolator->SetAnimationKeys(reinterpret_cast<TimedAnimationKey*>(fields[3]), fields[2],
+                                           static_cast<NiAnimationKey::KeyType>(fields[4]));
         fields[2] = 0;
         fields[3] = 0;
         fields[4] = 0;
@@ -277,30 +264,14 @@ unsigned short __stdcall GetInterpControllerIndex(const char* pcID)
     return DAT_NiInterpController_INVALID_INDEX;
 }
 
-struct S1
-{
-    void* FUN_00a3c390(float);
-};
 // @fnv 0x00c1bad0
-// pdb: NiPSysEmitterCtlr::CreatePoseInterpolator | NiPSysEmitterCtlr.obj | retail, vtable slot, high
-// pdb params: usIndex
-NiInterpolator* __stdcall CreateInterpolatorByIndex(unsigned short usIndex)
+NiInterpolator* NiPSysEmitterCtlr::GetInterpolatorAtIndex(unsigned short index)
 {
-    if (usIndex == 0)
-    {
-        void* p = BSFadeNode::operator new(0x18);
-        if (!p)
-            return 0;
-        return (NiInterpolator*)((S1*)p)->FUN_00a3c390(0.0f);
-    }
-    if (usIndex == 1)
-    {
-        void* p = BSFadeNode::operator new(0x18);
-        if (!p)
-            return 0;
-        return ::new (p) NiBoolInterpolator(false);
-    }
-    return 0;
+    if (index == 0)
+        return new NiFloatInterpolator(0.f);
+    if (index == 1)
+        return new NiBoolInterpolator(false);
+    return nullptr;
 }
 
 // @fnv 0x00c1bb90

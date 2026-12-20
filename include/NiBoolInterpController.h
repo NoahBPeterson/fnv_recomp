@@ -23,6 +23,5 @@ public:
     virtual void GetPoseValue(bool& value);
 
     void CopyMemberData(NiBoolInterpController* clone, CloningProcess& process);
-    void SetBoolInterpolatorValue(NiInterpolator* interpolator, unsigned short index);
     NiBoolInterpolator* LinkObject(NiStream* pkBoolData);
 };

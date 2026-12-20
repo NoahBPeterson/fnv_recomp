@@ -7,4 +7,6 @@ class NiFloatExtraDataController : public NiExtraDataController
 {
 public:
     virtual void Update(NiUpdateData& UpdateData);
+    NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
 };

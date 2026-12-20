@@ -603,10 +603,10 @@ void TESImageSpaceModifier::EvaluateInterpolators(float startTime, float strengt
 // @fnv 0x0052b8f0
 // pdb: TESImageSpaceModifier::TESImageSpaceModifier | TESImageSpaceModifier.obj | retail, upstream name already matches, high
 TESImageSpaceModifier::TESImageSpaceModifier()
-    : BlurInterpolator(0), DoubleInterpolator(0),
-      RadialBlurStrengthInterpolator(0), RadialBlurRampupInterpolator(0), RadialBlurStartInterpolator(0),
-      RadialBlurRampDownInterpolator(0), RadialBlurDownStartInterpolator(0), DepthOfFieldStrengthInterpolator(0),
-      DepthOfFieldDistanceInterpolator(0), DepthOfFieldRangeInterpolator(0), MotionBlurStrengthInterpolator(0)
+    : BlurInterpolator(nullptr), DoubleInterpolator(nullptr),
+      RadialBlurStrengthInterpolator(nullptr), RadialBlurRampupInterpolator(nullptr), RadialBlurStartInterpolator(nullptr),
+      RadialBlurRampDownInterpolator(nullptr), RadialBlurDownStartInterpolator(nullptr), DepthOfFieldStrengthInterpolator(nullptr),
+      DepthOfFieldDistanceInterpolator(nullptr), DepthOfFieldRangeInterpolator(nullptr), MotionBlurStrengthInterpolator(nullptr)
 {
     SetFormType(ENUM_FORM_ID_IMAD_ID);
     ResetFormData();
@@ -742,7 +742,7 @@ NiPoint3* NiPoint3_TransformByMatrix3(NiPoint3* pOut, const NiPoint3& pt, const 
 // pdb: NiFloatInterpolator::`default constructor closure' | TESImageSpaceModifier.obj | debug, object-file run extension, low
 void __fastcall ConstructFloatInterpolator(NiFloatInterpolator* pThis)
 {
-    pThis->NiFloatInterpolator::NiFloatInterpolator(0);
+    pThis->NiFloatInterpolator::NiFloatInterpolator(nullptr);
 }
 
 #include "../../include/NiMemObject.h"

@@ -17,6 +17,7 @@ public:
     virtual void ProcessClone(CloningProcess& kCloning);
     virtual NiObject* MakeClone(CloningProcess& kCloning);
     virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index);
+    NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
     virtual void vf60();
 
     void CopyMemberData(NiPSysEmitterCtlr* destination, CloningProcess& process);

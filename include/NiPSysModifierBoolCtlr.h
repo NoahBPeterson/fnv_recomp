@@ -8,6 +8,8 @@ class NiPSysModifierBoolCtlr : public NiPSysModifierCtlr
 {
 public:
     NiPSysModifierBoolCtlr() throw();
+    NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
 
     virtual void vf60(bool* value);
     virtual void vf61(int value);

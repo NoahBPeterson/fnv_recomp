@@ -96,96 +96,13 @@ SpawnedCtlr* SpawnedHost::CreateSpawnedCtlr(void* a1)
     return obj;
 }
 
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
+#include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiPSysModifierFloatCtlr.h"
 
-struct SpawnedFloat
-{
-    unsigned int unk00[6];
-    static void* operator new(unsigned int size)
-    {
-        return Object_DispatchCommandFour(size);
-    }
-
-    SpawnedFloat(float value) throw();
-};
-
-struct FUN_00c32da0_cls
-{
-    virtual void vfn00();
-    virtual void vfn01();
-    virtual void vfn02();
-    virtual void vfn03();
-    virtual void vfn04();
-    virtual void vfn05();
-    virtual void vfn06();
-    virtual void vfn07();
-    virtual void vfn08();
-    virtual void vfn09();
-    virtual void vfn0A();
-    virtual void vfn0B();
-    virtual void vfn0C();
-    virtual void vfn0D();
-    virtual void vfn0E();
-    virtual void vfn0F();
-    virtual void vfn10();
-    virtual void vfn11();
-    virtual void vfn12();
-    virtual void vfn13();
-    virtual void vfn14();
-    virtual void vfn15();
-    virtual void vfn16();
-    virtual void vfn17();
-    virtual void vfn18();
-    virtual void vfn19();
-    virtual void vfn1A();
-    virtual void vfn1B();
-    virtual void vfn1C();
-    virtual void vfn1D();
-    virtual void vfn1E();
-    virtual void vfn1F();
-    virtual void vfn20();
-    virtual void vfn21();
-    virtual void vfn22();
-    virtual void vfn23();
-    virtual void vfn24();
-    virtual void vfn25();
-    virtual void vfn26();
-    virtual void vfn27();
-    virtual void vfn28();
-    virtual void vfn29();
-    virtual void vfn2A();
-    virtual void vfn2B();
-    virtual void vfn2C();
-    virtual void vfn2D();
-    virtual void vfn2E();
-    virtual void vfn2F();
-    virtual void vfn30();
-    virtual void vfn31();
-    virtual void vfn32();
-    virtual void vfn33();
-    virtual void vfn34();
-    virtual void vfn35();
-    virtual void vfn36();
-    virtual void vfn37();
-    virtual void vfn38();
-    virtual void vfn39();
-    virtual void vfn3A();
-    virtual void vfn3B();
-    virtual void FetchValue(float* out);
-
-    void* CreateSpawnedFloat(float unused);
-};
-
-// Fetches a float via FetchValue and allocates a SpawnedFloat initialized with that value, returning it.
 // @fnv 0x00c32da0
-// pdb: NiPSysModifierFloatCtlr::CreatePoseInterpolator | NiPSysModifierFloatCtlr.obj | retail, object-file run extension, low
-// pdb params: usIndex
-// pdb locals: fValue
-void* FUN_00c32da0_cls::CreateSpawnedFloat(float unused)
+NiInterpolator* NiPSysModifierFloatCtlr::GetInterpolatorAtIndex(unsigned short index)
 {
     float value;
-    this->FetchValue(&value);
-    SpawnedFloat* obj = 0;
-    obj = new SpawnedFloat(value);
-    return obj;
+    GetValue(&value);
+    return new NiFloatInterpolator(value);
 }

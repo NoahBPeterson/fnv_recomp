@@ -97,30 +97,10 @@ const GlobalObjectO2_00a7b610* __cdecl NiFloatExtraDataController_GetRTTI()
     return &g_011f3e6c;
 }
 
-// The shared NiFloatInterpolator header does not yet declare its float constructor.
-extern "C" void FUN_00a3c390();
-struct FloatSrc
-{
-    char pad[0xc];
-    float m_fFloatValue;
-    float Get() const
-    {
-        float f = m_fFloatValue;
-        return f;
-    }
-};
-
-// Constructs a float pose interpolator from the float extra data at self+0x3c.
 // @fnv 0x00a41240
-// pdb: NiFloatExtraDataController::CreatePoseInterpolator | NiFloatExtraDataController.obj | retail, object-file run extension, low
-// pdb params: usIndex
-void* __fastcall CreateFadeNodeFromFloatSource(void* self, int edx, unsigned short usIndex)
+NiInterpolator* NiFloatExtraDataController::GetInterpolatorAtIndex(unsigned short index)
 {
-    NiFloatInterpolator* p = static_cast<NiFloatInterpolator*>(BSFadeNode::operator new(sizeof(NiFloatInterpolator)));
-    if (p)
-        return reinterpret_cast<NiFloatInterpolator* (__thiscall*)(NiFloatInterpolator*, float)>(&FUN_00a3c390)(
-            p, (*(FloatSrc**)((char*)self + 0x3c))->Get());
-    return 0;
+    return new NiFloatInterpolator(static_cast<NiFloatExtraData*>(m_spExtraData.m_pObject)->m_fValue);
 }
 
 namespace fnv_00a41280 {
@@ -196,34 +176,9 @@ void NiColorExtraDataController::LinkObject(NiStream& stream)
     }
 }
 
-// NiFloatExtraDataController helper: push the controller's float extra-data value
-// into the fade node that owns it (if the node is registered for this controller).
-struct FadeNode
-{
-    FadeNode* LookupNode(void* pKey);
-    void SetValue(float fValue);
-};
-
-extern int g_011f3738;
-
-struct FUN_00a412d0_cls : public NiFloatExtraDataController
-{
-    void ApplyFadeValue(FadeNode* pkInterp, int usIndex);
-};
-
-// Looks up the fade node for g_011f3738 and sets its value from this controller's float extra data.
 // @fnv 0x00a412d0
-// pdb: NiFloatExtraDataController::SynchronizePoseInterpolator | NiFloatExtraDataController.obj | retail, object-file gap fill, high
-// pdb params: pkInterp, usIndex
-// pdb locals: pkFloatInterp
-void FUN_00a412d0_cls::ApplyFadeValue(FadeNode* pkInterp, int usIndex)
+void NiFloatExtraDataController::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    FadeNode* pTarget;
-    if (pkInterp == 0)
-        pTarget = 0;
-    else
-        pTarget = pkInterp->LookupNode(&g_011f3738);
-
-    NiFloatExtraData* pExtraData = static_cast<NiFloatExtraData*>(this->m_spExtraData.m_pObject);
-    pTarget->SetValue(pExtraData->m_fValue);
+    auto* pose = interpolator ? static_cast<NiFloatInterpolator*>(interpolator->DynamicCast(&NiFloatInterpolator::ms_RTTI)) : nullptr;
+    pose->SetFloatValue(static_cast<NiFloatExtraData*>(m_spExtraData.m_pObject)->m_fValue);
 }

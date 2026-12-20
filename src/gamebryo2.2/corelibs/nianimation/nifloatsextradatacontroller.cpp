@@ -51,14 +51,9 @@ void __cdecl FUN_00a57130();
 void __cdecl FUN_00a572d0();
 
 // @fnv 0x00a4ef70
-NiFloatInterpolator* __fastcall CreateFloatsExtraDataInterpolator(
-    NiFloatsExtraDataController* controller, void*, unsigned short usIndex)
+NiInterpolator* NiFloatsExtraDataController::GetInterpolatorAtIndex(unsigned short index)
 {
-    NiFloatInterpolator* p = (NiFloatInterpolator*)BSFadeNode::operator new(0x18);
-    if (p)
-        return p->FUN_00a3c390(static_cast<NiFloatsExtraData*>(controller->m_spExtraData.m_pObject)->GetValueAt(
-            controller->m_iFloatsExtraDataIndex));
-    return 0;
+    return new NiFloatInterpolator(static_cast<NiFloatsExtraData*>(m_spExtraData.m_pObject)->GetValueAt(m_iFloatsExtraDataIndex));
 }
 
 // @fnv 0x00a4efb0
@@ -100,18 +95,11 @@ void __fastcall SaveFloatsExtraDataController(
             output, &controller->m_iFloatsExtraDataIndex, 4, &size, 1);
 }
 
-extern char g_011f3738;
-
 // @fnv 0x00a4f080
-void NiFloatsExtraDataController::ApplyInterpolatorValue(NiInterpolator* pkInterp, unsigned short usIndex)
+void NiFloatsExtraDataController::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    NiFloatInterpolator* pkFloatInterp;
-    if (!pkInterp)
-        pkFloatInterp = 0;
-    else
-        pkFloatInterp = (NiFloatInterpolator*)pkInterp->DynamicCast((const NiRTTI*)&g_011f3738);
-    pkFloatInterp->SetFloatValue(static_cast<NiFloatsExtraData*>(m_spExtraData.m_pObject)->GetValueAt(
-        m_iFloatsExtraDataIndex));
+    auto* pose = interpolator ? static_cast<NiFloatInterpolator*>(interpolator->DynamicCast(&NiFloatInterpolator::ms_RTTI)) : nullptr;
+    pose->SetFloatValue(static_cast<NiFloatsExtraData*>(m_spExtraData.m_pObject)->GetValueAt(m_iFloatsExtraDataIndex));
 }
 
 // @fnv 0x00a4f150

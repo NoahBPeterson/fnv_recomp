@@ -401,6 +401,34 @@ void checkChannel(NiKeyBasedInterpolator& item, NiAnimationKey::KeyContent conte
     }
 }
 
+void checkScalarPoses()
+{
+    NiFloatInterpolator empty(nullptr);
+    checkChannel(empty, NiAnimationKey::FLOATKEY, false);
+    assert(!empty.m_spFloatData && !empty.m_uiLastIdx && empty.m_fFloatValue == -FLT_MAX);
+    float output = 8.f;
+    assert(!empty.UpdateFloat(3.f, nullptr, output) && output == 8.f && empty.m_fLastTime == -FLT_MAX);
+    for (float pose : {0.f, -3.25f, 42.f}) {
+        NiFloatInterpolator scalar(pose);
+        NiInterpolator& sampler = scalar;
+        assert(!scalar.m_spFloatData && !scalar.m_uiLastIdx && scalar.m_fFloatValue == pose);
+        assert(scalar.m_fLastTime == -FLT_MAX);
+        checkChannel(scalar, NiAnimationKey::FLOATKEY, true);
+        for (float time : {1.f, 1.f, -2.f}) {
+            output = -9.f;
+            assert(sampler.UpdateFloat(time, nullptr, output) && output == pose && scalar.m_fLastTime == time);
+        }
+    }
+    for (bool pose : {false, true}) {
+        NiBoolInterpolator flag(pose);
+        NiInterpolator& sampler = flag;
+        assert(!flag.m_spBoolData && !flag.m_uiLastIdx && flag.m_bBoolValue == static_cast<unsigned char>(pose));
+        checkChannel(flag, NiAnimationKey::BOOLKEY, true);
+        bool out = !pose;
+        assert(sampler.UpdateBool(2.f, nullptr, out) && out == pose && flag.m_fLastTime == 2.f);
+    }
+}
+
 void checkFloatSampling()
 {
     NiFloatInterpolator item;
@@ -449,6 +477,15 @@ void checkFloatSampling()
         assert(sampler.UpdateFloat(0, nullptr, value) && item.m_uiLastIdx == 0);
         if (type == NiAnimationKey::LINKEY)
             assert(value == 0); // live samples extrapolate; insertion above clamps to 2.
+        assert(sampler.UpdateFloat(4, nullptr, value) && item.m_uiLastIdx == 1);
+        NiPointer<NiFloatData> keep(track);
+        assert(track->GetRefCount() == 2);
+        item.SetFloatValue(-2.5f);
+        assert(!item.m_spFloatData && track->GetRefCount() == 1 && track->m_uiNumKeys == 3);
+        assert(item.m_uiLastIdx == 1 && item.m_fLastTime == 4.f);
+        checkChannel(item, NiAnimationKey::FLOATKEY, true);
+        assert(sampler.UpdateFloat(4, nullptr, value) && value == -2.5f);
+        assert(sampler.UpdateFloat(5, nullptr, value) && value == -2.5f && item.m_uiLastIdx == 1);
     }
 }
 
@@ -630,6 +667,15 @@ void checkBoolUpdates()
             checkChannel(*item, NiAnimationKey::BOOLKEY, false, keys, 0, NiAnimationKey::STEPKEY, sizeof(TrackBoolKey));
             ordinary.m_spBoolData->m_uiNumKeys = 6;
         }
+        const auto last = ordinary.m_uiLastIdx;
+        assert(last && ordinary.m_fLastTime == 5.f);
+        ordinary.SetPoseValue(false);
+        assert(!ordinary.m_spBoolData && timeline.m_spBoolData->GetRefCount() == 1);
+        assert(ordinary.m_uiLastIdx == last && ordinary.m_fLastTime == 5.f);
+        checkChannel(ordinary, NiAnimationKey::BOOLKEY, true);
+        update(ordinary, 5.f, false);
+        ordinary.SetPoseValue(true);
+        update(ordinary, 6.f, true);
     }
     FnvKeys::registry = saved;
 }
@@ -1024,6 +1070,7 @@ int main()
     std::puts("Win32 rotation data: factory, linear, STEP and Euler streams, equality and cleanup passed");
     checkPathStreams();
     std::puts("Win32 path: two deferred links, 24-byte record, percent timing and ownership passed");
+    checkScalarPoses();
     checkFloatSampling();
     std::puts("Win32 float: factory, 8-byte payload, channel metadata and pose changes passed");
     checkBoolUpdates();

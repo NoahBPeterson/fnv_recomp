@@ -41,22 +41,17 @@ void __stdcall NiBoolInterpController_GetViewerStrings(StrArr* pkStrings)
     pkStrings->SetAt(e, pString);
 }
 
-extern unsigned int DAT_011f404c;
 // Casts pkInterp to a NiBoolInterpolator, reads the pose value and passes it to the interpolator's setter.
 // @fnv 0x00a577c0
 // pdb: NiBoolInterpController::SynchronizePoseInterpolator | NiBoolInterpController.obj | retail, object-file run extension, low
 // pdb params: pkInterp, usIndex
 // pdb locals: bValue, pkBoolInterp
-void NiBoolInterpController::SetBoolInterpolatorValue(NiInterpolator* pkInterp, unsigned short usIndex)
+void NiBoolInterpController::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    bool bPoseValue;
-    NiBoolInterpolator* pkBoolInterp;
-    if (pkInterp == 0)
-        pkBoolInterp = 0;
-    else
-        pkBoolInterp = (NiBoolInterpolator*)pkInterp->DynamicCast((const NiRTTI*)&DAT_011f404c);
-    GetPoseValue(bPoseValue);
-    pkBoolInterp->SetPoseValue(bPoseValue);
+    auto* pose = interpolator ? static_cast<NiBoolInterpolator*>(interpolator->DynamicCast(&NiBoolInterpolator::ms_RTTI)) : nullptr;
+    bool value;
+    GetPoseValue(value);
+    pose->SetPoseValue(value);
 }
 
 // @fnv 0x00a57710

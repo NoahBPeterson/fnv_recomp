@@ -33,6 +33,8 @@ public:
     const NiRTTI* GetRTTI() const override;
     bool IsGeometryController() const override { return true; }
     void OnPreDisplay() override;
+    NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
     virtual NiObject* MakeClone(CloningProcess& kCloning);
 
     virtual unsigned short GetTargetCount() const;

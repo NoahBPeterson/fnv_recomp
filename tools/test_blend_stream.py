@@ -73,6 +73,7 @@ PARTS = {
         *channel_slots('NiFloatInterpolator')),
     ANIM + 'niboolinterpolator.cpp': (
         'const NiRTTI* NiBoolInterpolator::GetRTTI(', 'void NiBoolInterpolator::GetViewerStrings(',
+        'NiBoolInterpolator::NiBoolInterpolator(bool', 'void NiBoolInterpolator::SetPoseValue(',
         'bool NiBoolInterpolator::UpdateBool(',
         'void NiBoolInterpolator::LoadBinary(', 'void NiBoolInterpolator::LinkObject(',
         'bool NiBoolInterpolator::RegisterStreamables(', 'void NiBoolInterpolator::SaveBinary(',
@@ -284,6 +285,8 @@ def run(reuse_headers):
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'))
     constants.append(section(ANIM + 'nifloatinterpolator.cpp',
                              'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'))
+    constants.append(section(ANIM + 'nifloatinterpolator.cpp',
+                             'NiFloatInterpolator::NiFloatInterpolator(float', end='{}'))
     constants.append(section('src/fallout_shared/tesimagespacemodifier.cpp',
                              'NiFloatInterpolator::~NiFloatInterpolator()', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))

@@ -16,13 +16,13 @@ void NiPSysModifierFloatCtlr::LinkObject(NiStream& kStream)
     if (kStream.m_uiNifFileVersion < 0x0a010068)
     {
         NiFloatData* pFloatData = (NiFloatData*)kStream.GetLoadedObject();
-        NiObject* pNewInterpolator = new LocalNiFloatInterpolator(pFloatData);
-        NiObject* pOldInterpolator = m_spInterpolator.m_pObject;
+        NiFloatInterpolator* pNewInterpolator = new NiFloatInterpolator(pFloatData);
+        NiInterpolator* pOldInterpolator = m_spInterpolator.m_pObject;
         if (pOldInterpolator != pNewInterpolator)
         {
             if (pOldInterpolator && !InterlockedDecrement((volatile long*)&pOldInterpolator->m_uiRefCount))
                 pOldInterpolator->DeleteThis();
-            m_spInterpolator.m_pObject = (NiInterpolator*)pNewInterpolator;
+            m_spInterpolator.m_pObject = pNewInterpolator;
             if (pNewInterpolator)
                 InterlockedIncrement((volatile long*)&pNewInterpolator->m_uiRefCount);
         }
@@ -70,22 +70,13 @@ void __stdcall NiPSysModifierFloatCtlr_GetViewerStrings(StrArr* pkStrings)
     pkStrings->SetAt(n, pString);
 }
 
-extern int g_011f3738;
 // @fnv 0x00c32e90
-// src: XBOX_PDB 0x00c32e90
-// pdb: NiPSysModifierFloatCtlr::SynchronizePoseInterpolator | NiPSysModifierFloatCtlr.obj | retail, object-file gap fill, high
-// pdb params: pkInterp, usIndex
-// pdb locals: pkFloatInterp, fValue
-void __thiscall NiPSysModifierFloatCtlr::SynchronizePoseInterpolator_00c32e90(NiObject* pkInterp, unsigned short usIndex)
+void NiPSysModifierFloatCtlr::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    NiObject* pkFloatInterp;
-    float fValue;
-    if (pkInterp == 0)
-        pkFloatInterp = 0;
-    else
-        pkFloatInterp = pkInterp->DynamicCast(&g_011f3738);
-    GetValue(&fValue);
-    ((LocalNiFloatInterpolator*)pkFloatInterp)->SetFloatValue(fValue);
+    auto* pose = interpolator ? static_cast<NiFloatInterpolator*>(interpolator->DynamicCast(&NiFloatInterpolator::ms_RTTI)) : nullptr;
+    float value;
+    GetValue(&value);
+    pose->SetFloatValue(value);
 }
 
 extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)

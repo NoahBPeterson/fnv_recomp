@@ -37,22 +37,13 @@ CtlrStandin* CtlrStandin::NiPSysModifierCtlr_NiPSysModifierCtlr()
     return this;
 }
 
-extern unsigned int DAT_011f404c;
 // @fnv 0x00c32c70
-// src: XBOX_PDB 0x00c32c70
-// pdb: NiPSysModifierBoolCtlr::SynchronizePoseInterpolator | NiPSysModifierBoolCtlr.obj | retail, upstream name already matches, high
-// pdb params: pkInterp, usIndex
-// pdb locals: bValue, pkBoolInterp
-void __fastcall NiPSysModifierBoolCtlr_SynchronizePoseInterpolator(NiPSysModifierBoolCtlr* controller, void*, NiInterpolator* pkInterp, unsigned short usIndex)
+void NiPSysModifierBoolCtlr::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    bool bValue;
-    NiBoolInterpolator* pkBoolInterp;
-    if (pkInterp == 0)
-        pkBoolInterp = 0;
-    else
-        pkBoolInterp = (NiBoolInterpolator*)pkInterp->DynamicCast(&DAT_011f404c);
-    controller->vf60(&bValue);
-    pkBoolInterp->SetPoseValue(bValue);
+    auto* pose = interpolator ? static_cast<NiBoolInterpolator*>(interpolator->DynamicCast(&NiBoolInterpolator::ms_RTTI)) : nullptr;
+    bool value;
+    vf60(&value);
+    pose->SetPoseValue(value);
 }
 
 namespace fnv_00c32d30 {

@@ -14,6 +14,7 @@ class NiFloatInterpolator : public NiKeyBasedInterpolator
     void GetViewerStrings(NiViewerStringsArray* strings) override;
     NiFloatInterpolator();
     NiFloatInterpolator(NiFloatData* pkFloatData);
+    explicit NiFloatInterpolator(float value);
     virtual ~NiFloatInterpolator();
     NiFloatInterpolator& operator=(const NiFloatInterpolator&);
 
@@ -37,7 +38,6 @@ class NiFloatInterpolator : public NiKeyBasedInterpolator
     void IncRefCount();
     void DecRefCount();
     bool Update(float time, NiObjectNET* target, float& result);
-    NiFloatInterpolator* FUN_00a3c390(float value);
     void SetFloatValue(float value);
     void SetKeys(TimedAnimationKey* keys, unsigned count, NiAnimationKey::KeyType type);
     void FUN_007fc2b0(NiFloatData* data);

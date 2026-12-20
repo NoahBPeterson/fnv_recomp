@@ -248,20 +248,10 @@ void __fastcall NiGeomMorpherController_SetInterpolator(NiGeomMorpherController*
     }
 }
 
-// Reads the morph weight at usIndex from the controller's weight array (or 0.0f) and allocates a NiFloatInterpolator initialized with that value.
 // @fnv 0x00a3a900
-// pdb: NiGeomMorpherController::CreatePoseInterpolator | NiGeomMorpherController.obj | debug, object-file run extension, low
-// pdb params: usIndex
-// pdb locals: fValue, pkPoseInterp
-NiInterpolator* __fastcall CreateMorphWeightInterpolator(NiGeomMorpherController* self, int, unsigned short usIndex)
+NiInterpolator* NiGeomMorpherController::GetInterpolatorAtIndex(unsigned short index)
 {
-    float fValue = 0.0f;
-    if (self->m_pkInterpItems)
-        fValue = self->m_pkInterpItems[usIndex].m_fWeight;
-    NiFloatInterpolator* p = static_cast<NiFloatInterpolator*>(BSFadeNode::operator new(0x18));
-    if (p)
-        return static_cast<NiInterpolator*>(p->FUN_00a3c390(fValue));
-    return 0;
+    return new NiFloatInterpolator(m_pkInterpItems ? m_pkInterpItems[index].m_fWeight : 0.f);
 }
 
 // @fnv 0x00a3a940
@@ -292,32 +282,12 @@ unsigned short NiGeomMorpherController::GetTargetCount() const
     return 0;
 }
 
-struct GlobalObjectO2_00a7b610
-{
-    int pad;
-};
-extern GlobalObjectO2_00a7b610 g_011f3738;
-struct DynCastHelper
-{
-    DynCastHelper* DynamicCast(const GlobalObjectO2_00a7b610*);
-};
-// Reads a float from the morph data array at usIndex and passes it to the interpolator's SetFloatValue after a dynamic cast.
 // @fnv 0x00a3ae50
-// pdb: NiGeomMorpherController::SynchronizePoseInterpolator | NiGeomMorpherController.obj | retail, object-file run extension, low
-// pdb params: pkInterp, usIndex
-// pdb locals: fValue, pkPoseInterp
-void __fastcall SetMorphPose(NiGeomMorpherController* self, int, NiInterpolator* pkInterp, unsigned short usMorphIndex)
+void NiGeomMorpherController::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    float fValue = 0.0f;
-    NiGeomMorpherController::InterpItem* data = self->m_pkInterpItems;
-    if (data)
-        fValue = data[usMorphIndex].m_fWeight;
-    NiFloatInterpolator* pkPoseInterp;
-    if (!pkInterp)
-        pkPoseInterp = 0;
-    else
-        pkPoseInterp = (NiFloatInterpolator*)((DynCastHelper*)pkInterp)->DynamicCast(&g_011f3738);
-    pkPoseInterp->SetFloatValue(fValue);
+    const float value = m_pkInterpItems ? m_pkInterpItems[index].m_fWeight : 0.f;
+    auto* pose = interpolator ? static_cast<NiFloatInterpolator*>(interpolator->DynamicCast(&NiFloatInterpolator::ms_RTTI)) : nullptr;
+    pose->SetFloatValue(value);
 }
 
 // @fnv 0x00a3afd0

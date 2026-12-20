@@ -183,8 +183,52 @@ void CheckIndexedController(ControllerRecord record, bool legacyLink)
         assert(stream.m_kLinkIDs.m_pBase[2] == 0xffffffffu);
 }
 
+void CheckIndexedPose()
+{
+    NiFloatsExtraDataController controller{};
+    auto* values = new NiFloatsExtraData{};
+    controller.m_spExtraData = values;
+    values->m_uiSize = 2;
+    values->m_pfValue = static_cast<float*>(FnvMemory::Allocate(2 * sizeof(float)));
+    assert(values->m_pfValue);
+    values->m_pfValue[0] = 3.25f;
+    values->m_pfValue[1] = -9.f;
+    NiInterpController& dispatch = controller;
+    auto** slots = *reinterpret_cast<void***>(&dispatch);
+    using Create = NiInterpolator* (__thiscall*)(NiInterpController*, unsigned short);
+    using Sync = void (__thiscall*)(NiInterpController*, NiInterpolator*, unsigned short);
+    auto create = reinterpret_cast<Create>(slots[53]);
+    auto sync = reinterpret_cast<Sync>(slots[54]);
+    // The extra-data index selects the source, not the slot's channel argument.
+    controller.m_iFloatsExtraDataIndex = 1;
+    NiPointer<NiInterpolator> pose(create(&dispatch, 0));
+    assert(pose && pose->GetRTTI() == &NiFloatInterpolator::ms_RTTI && pose->GetRefCount() == 1);
+    auto* scalar = static_cast<NiFloatInterpolator*>(pose.m_pObject);
+    float result = 0.f;
+    assert(!scalar->m_spFloatData && !scalar->m_uiLastIdx && pose->UpdateFloat(6.f, nullptr, result) && result == -9.f);
+    NiPointer<NiFloatData> previous(new NiFloatData);
+    scalar->m_spFloatData = previous.m_pObject;
+    scalar->m_uiLastIdx = 13;
+    assert(previous->GetRefCount() == 2);
+    controller.m_iFloatsExtraDataIndex = 0;
+    sync(&dispatch, scalar, 1);
+    assert(previous->GetRefCount() == 1 && !scalar->m_spFloatData);
+    assert(scalar->m_uiLastIdx == 13 && scalar->m_fLastTime == 6.f);
+    assert(pose->UpdateFloat(6.f, nullptr, result) && result == 3.25f);
+    for (int index : {2, -1}) {
+        controller.m_iFloatsExtraDataIndex = index;
+        NiPointer<NiInterpolator> zero(dispatch.GetInterpolatorAtIndex(1));
+        assert(zero && zero->UpdateFloat(7.f, nullptr, result) && result == 0.f);
+        scalar->SetFloatValue(5.f);
+        dispatch.SetInterpolatorForTarget(scalar, 0);
+        assert(pose->UpdateFloat(7.f, nullptr, result) && result == 0.f);
+    }
+    assert(!controller.m_spInterpolator && values->GetRefCount() == 1 && pose->GetRefCount() == 1);
+}
+
 void CheckExtraControllerStreams()
 {
+    CheckIndexedPose();
     constexpr ControllerRecord records[] = {
         {0x05000005, 0x004d, -1}, {0x0a010067, 0x015d, -1},
         {0x0a010068, 0x017d, 2}, {0x0a01006c, 0x015d, 0},
@@ -196,6 +240,6 @@ void CheckExtraControllerStreams()
         CheckIndexedController<NiFloatsExtraDataController>(record, record.version < 0x0a010068);
         CheckIndexedController<NiFloatsExtraDataPoint3Controller>(record, false);
     }
-    std::puts("Win32 named controllers: manager flags, names, indices, deferred color collapse and immediate links passed");
+    std::puts("Win32 named controllers: manager flags, pose slots 53/54, names, indices, deferred color collapse and immediate links passed");
 }
 }

@@ -3,6 +3,7 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiPSysAirFieldAirFrictionCtlr.h"
 #include "../../../../include/NiPSysModifierBoolCtlr.h"
+#include "../../../../include/NiBoolInterpolator.h"
 #include "../../../../include/StrArr.h"
 
 // @fnv 0x00c32de0
@@ -25,22 +26,12 @@ void* __fastcall NiPSysModifierBoolCtlr_NiPSysModifierBoolCtlr(void* pcModifierN
     return pcModifierName;
 }
 
-void* __fastcall FUN_00a532d0(void* p, int, bool bValue);
-
-// Reads a bool via virtual call at offset 0xf0, allocates a 0x18-byte BSFadeNode, and constructs it with that bool, returning null on allocation failure.
 // @fnv 0x00c32b80
-// src: XBOX_PDB 0x00c32b80
-// pdb: NiPSysModifierBoolCtlr::CreatePoseInterpolator | NiPSysModifierBoolCtlr.obj | retail, upstream name already matches, high
-// pdb params: usIndex
-// pdb locals: bValue
-void* __fastcall NiPSysModifierBoolCtlr_CreatePoseInterpolator(void* pThis, int, unsigned short usUnused)
+NiInterpolator* NiPSysModifierBoolCtlr::GetInterpolatorAtIndex(unsigned short index)
 {
-    bool bValue;
-    (*(void(__thiscall**)(void*, bool*))(*(int*)pThis + 0xf0))(pThis, &bValue);
-    void* p = BSFadeNode::operator new(0x18);
-    if (p)
-        return ((void*(__thiscall*)(void*, bool))FUN_00a532d0)(p, bValue);
-    return 0;
+    bool value;
+    vf60(&value);
+    return new NiBoolInterpolator(value);
 }
 
 // @fnv 0x00c32bc0

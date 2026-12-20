@@ -36,6 +36,7 @@
 #include "NiFloatKey.h"
 #include "NiLookAtInterpolator.h"
 #include "NiColorExtraDataController.h"
+#include "NiFloatsExtraData.h"
 #include "NiFloatsExtraDataController.h"
 #include "NiFloatsExtraDataPoint3Controller.h"
 #include "NiGeometry.h"

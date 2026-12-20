@@ -133,7 +133,7 @@ void __fastcall LoadMorphData(NiMorphData* self, int, NiStream& kStream)
                 unsigned char ucSize = MorphKeyHelpers::GetKeySize(eType);
                 void* pkKeys = MorphKeyHelpers::GetCreate(eType)(kStream, uiNumKeys);
                 MorphKeyHelpers::GetFill(eType)(pkKeys, uiNumKeys, ucSize);
-                NiFloatInterpolator* pkInterp = new NiFloatInterpolator(0);
+                NiFloatInterpolator* pkInterp = new NiFloatInterpolator(nullptr);
                 pkInterp->SetKeyData(pkKeys, uiNumKeys, eType);
                 self->m_aMorphTargets[i].SetTargetInterpolator(pkInterp);
                 pkInterp->Collapse();

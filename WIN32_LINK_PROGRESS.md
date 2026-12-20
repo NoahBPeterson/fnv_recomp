@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E321: Restored the bool/float pose constructors, extra data, particle and morph controller pose allocation/update slots (15 PC entries across slots 53/54), typed RTTI and key replacement. PC call targets distinguish zero-valued poses from null data, including the eleven image-space modifier sites. Checked COFF and ran fresh Win32 blend and transform suites with real extra-data storage, plus controller viewers, managed ranges, multi-target transform and clone regressions. Reprobed 93 unchanged archives: Gamebryo links; combined support still 4,065 missing and no duplicates.
+
 - E320: Moved the four PC float, bool and blend type descriptors from generic initializers to the owning classes. Wired virtual type queries to the correct parents and restored the key-based float and bool viewer methods. The Win32 controller, blend and transform-key suites passed fresh header generation. Verified RTTI identity and casts, parent/sibling checks, factory and clone identity, raw bool bytes (including invalid), float fields and nested viewer output. No modular providers changed.
 
 - E319: Restored NiBlendTransformInterpolator construction, destruction, factory (animation loader #7) and member clone. Typed controller arrays replace the two local classes, retail table and manual cookie traversal. MSVC emits the vector-deleting entry in the allocation unit. Fresh Win32 controller tests exercise both constructors, factory, managed MakeClone, real outer CopyMemberData and in-place clone remapping. Verified zero-count and null guards, repeated reset without target reallocation, one reference per blend, borrowed targets and released children. Outer controller lifetime remains test-owned. No modular providers changed.
@@ -1257,6 +1259,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int318m/strict-x86 (25 rebuilt) | 116,765 | 593 | 1,159 | Strict -14/+0, duplicate and startup sets unchanged. Vs E280 -889 names and -4 duplicates, no additions. LNK1120 remains. |
 | int319m/strict-x86 (27 rebuilt) | 116,752 | 593 | 1,158 | Strict -13/+0, duplicates unchanged, startup -1/+0 (animation loader). Vs E280 -902 unresolved, -4 duplicates, -23 startup. LNK1120 remains. |
 | int320m/strict-x86 (35 rebuilt) | 116,724 | 593 | 1,158 | Strict -28/+0, duplicate and startup sets unchanged. Vs E280 -930 unresolved, -4 duplicates, -23 startup. LNK1120 remains. |
+| int321m/strict-x86 (61 rebuilt) | 116,700 | 593 | 1,158 | Strict -24/+0, duplicates and depth-6 unchanged. Net vs E280 -954/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1377,7 +1380,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Restore the two float constructors and controller slots 53/54 for creating and synchronizing poses, then connect emitter channel selection.
+- Next: Connect the emitter's birth-rate and active channels to their real interpolators and verify blend selection, timing and particle storage.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

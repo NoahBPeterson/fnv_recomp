@@ -13,12 +13,6 @@
 extern "C" void __stdcall FUN_00a390a0(StrArr*);
 extern "C" char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
 extern "C" const char* const g_011f3ec8_arg1;
-extern const NiRTTI g_011f3738;
-
-// These entry points supply the float constructor and pose setter that are
-// not yet declared by the shared NiFloatInterpolator header.
-extern "C" void FUN_00a3c390();
-extern "C" void FUN_00a3c500();
 
 // @fnv 0x00a576c0
 // src: XBOX_PDB 0x00a576c0
@@ -40,14 +34,11 @@ void __stdcall NiFloatInterpController_GetViewerStrings(StrArr* pkStrings)
 
 // Reads the controller's float value and constructs a pose interpolator.
 // @fnv 0x00a575e0
-NiFloatInterpolator* NiFloatInterpController::CreateFadeNodeFromValue(unsigned short usIndex)
+NiInterpolator* NiFloatInterpController::GetInterpolatorAtIndex(unsigned short index)
 {
-    float fValue;
-    UpdateFloatValue(&fValue);
-    NiFloatInterpolator* pkInterp = static_cast<NiFloatInterpolator*>(BSFadeNode::operator new(sizeof(NiFloatInterpolator)));
-    if (pkInterp)
-        return reinterpret_cast<NiFloatInterpolator* (__thiscall*)(NiFloatInterpolator*, float)>(&FUN_00a3c390)(pkInterp, fValue);
-    return 0;
+    float value;
+    UpdateFloatValue(&value);
+    return new NiFloatInterpolator(value);
 }
 
 // Casts the interpolator, reads the controller value and sets the float pose.
@@ -56,16 +47,12 @@ NiFloatInterpolator* NiFloatInterpController::CreateFadeNodeFromValue(unsigned s
 // pdb note: debug build links it to NiFloatInterpController::IsEqual
 // pdb params: pkInterp, usIndex
 // pdb locals: pkFloatInterp, fValue
-void NiFloatInterpController::SetInterpolatorValue(NiInterpolator* pkInterp, unsigned short usIndex)
+void NiFloatInterpController::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index)
 {
-    NiFloatInterpolator* pkFloatInterp;
-    float fValue;
-    if (!pkInterp)
-        pkFloatInterp = 0;
-    else
-        pkFloatInterp = static_cast<NiFloatInterpolator*>(pkInterp->DynamicCast(&g_011f3738));
-    UpdateFloatValue(&fValue);
-    reinterpret_cast<void (__thiscall*)(NiFloatInterpolator*, float)>(&FUN_00a3c500)(pkFloatInterp, fValue);
+    auto* pose = interpolator ? static_cast<NiFloatInterpolator*>(interpolator->DynamicCast(&NiFloatInterpolator::ms_RTTI)) : nullptr;
+    float value;
+    UpdateFloatValue(&value);
+    pose->SetFloatValue(value);
 }
 
 // @fnv 0x00a57630

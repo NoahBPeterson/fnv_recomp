@@ -10,6 +10,8 @@
 #include "NiRefObject_inline.h"
 #include "nigeommorphercontroller.h"
 #include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/StrArr.h"
 
@@ -21,7 +23,6 @@ NiFixedString::operator const char*() const
 }
 char* NiGetViewerString_00a7d510(const char*, unsigned int);
 void* NiMalloc(unsigned int);
-extern NiRTTI DAT_011f3e58, DAT_011f3738;
 __forceinline void StrArr::append(char*& value)
 {
     unsigned int index = m_usSize;
@@ -46,30 +47,6 @@ __declspec(noinline) void StrArr::SetAt(unsigned int index, char*& value)
         m_usESize += 0xffff;
     m_pBase[index] = value;
 }
-struct InterpolatorView : NiInterpolator
-{
-    // GetRTTI is the shared NiObject virtual (slot 0x08)
-    __forceinline bool IsKindOfType(const NiRTTI* wanted)
-    {
-        const NiRTTI* rtti = GetRTTI();
-        while (rtti)
-        {
-            if (rtti == wanted)
-                return true;
-            rtti = rtti->m_pkBaseRTTI;
-        }
-        return false;
-    }
-};
-struct BlendValueView : InterpolatorView
-{
-    int u0c, u10, u14, u18, u1c, u20, u24, u28, u2c;
-    float value;
-};
-struct FloatValueView : InterpolatorView
-{
-    float value;
-};
 struct MorphViewer : NiGeomMorpherController
 {
     void NiGeomMorpherController_GetViewerStrings(StrArr*);
@@ -110,22 +87,15 @@ void MorphViewer::NiGeomMorpherController_GetViewerStrings(StrArr* pkStrings)
                     ? reinterpret_cast<NiMorphData::MorphTarget*>(
                           reinterpret_cast<char*>(m_spMorphData.m_pObject->m_aMorphTargets) + offset)
                     : 0;
-            InterpolatorView* interpolator = static_cast<InterpolatorView*>(GetInterpolator((unsigned short)i));
+            NiInterpolator* interpolator = GetInterpolator(static_cast<unsigned short>(i));
             char buffer[256];
             if (interpolator)
             {
-                BlendValueView* blend =
-                    interpolator->IsKindOfType(&DAT_011f3e58) ? static_cast<BlendValueView*>(interpolator) : 0;
-                FloatValueView* scalar =
-                    interpolator->IsKindOfType(&DAT_011f3738) ? static_cast<FloatValueView*>(interpolator) : 0;
-                if (blend)
+                auto* blend = static_cast<NiBlendFloatInterpolator*>(interpolator->DynamicCast(&NiBlendFloatInterpolator::ms_RTTI));
+                auto* scalar = static_cast<NiFloatInterpolator*>(interpolator->DynamicCast(&NiFloatInterpolator::ms_RTTI));
+                if (blend || scalar)
                 {
-                    value = blend->value;
-                    sprintf(buffer, "%d %s = %0.2f", i, static_cast<const char*>(target->GetName()), (double)value);
-                }
-                else if (scalar)
-                {
-                    value = scalar->value;
+                    value = blend ? blend->m_fFloatValue : scalar->m_fFloatValue;
                     sprintf(buffer, "%d %s = %0.2f", i, static_cast<const char*>(target->GetName()), (double)value);
                 }
                 else

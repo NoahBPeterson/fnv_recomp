@@ -43,7 +43,11 @@ PARTS.update({
         'NiExtraData* LookupExtraData(', 'NiExtraData* NiObjectNET::GetExtraData('),
     ANIM + 'nifloatextradatacontroller.cpp': (
         'void NiColorExtraDataController::LoadBinary(', 'void NiColorExtraDataController::LinkObject('),
-    ANIM + 'nifloatsextradatacontroller.cpp': ('void NiFloatsExtraDataController::LoadBinary(',),
+    ANIM + 'nifloatsextradatacontroller.cpp': (
+        'void NiFloatsExtraDataController::LoadBinary(',
+        'NiInterpolator* NiFloatsExtraDataController::GetInterpolatorAtIndex(',
+        'void NiFloatsExtraDataController::SetInterpolatorForTarget('),
+    MAIN + 'nifloatsextradata.cpp': ('float __thiscall NiFloatsExtraData::GetValueAt(',),
     ANIM + 'nifloatsextradatapoint3controller.cpp': ('void NiFloatsExtraDataPoint3Controller::LoadBinary(',),
     QUAT: ('void NiColorA::LoadBinary(', 'void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
            'inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
@@ -393,6 +397,7 @@ def bodies():
         section(ANIM + 'nifloatinterpolator.cpp', 'const NiRTTI NiFloatInterpolator::ms_RTTI(', end=';'),
         section(POSITION, 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
         section(ANIM + 'nifloatinterpolator.cpp', 'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'),
+        section(ANIM + 'nifloatinterpolator.cpp', 'NiFloatInterpolator::NiFloatInterpolator(float', end='{}'),
         section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiFloatInterpolator::~NiFloatInterpolator()', end=';'),
         section('src/staging/blk_00a40000_o2.cpp', 'static void ReplaceLookAtChild('),
         *(section('src/staging/blk_00a40000_o2.cpp', f'void NiLookAtInterpolator::Set{kind}Interpolator(')
@@ -453,7 +458,7 @@ def run(headers, optimize=False):
             '/I' + str(inc), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
             *(str(support / (name + '.cpp')) for name in (
                 'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',
-                'fnv_native_global_new')),
+                'fnv_native_extradata', 'fnv_native_global_new')),
             *map(str, libs), '/Fe:' + str(exe), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
         ], cwd=folder, env=env, check=True)
         if not is_native_image(exe, 'x86'):
