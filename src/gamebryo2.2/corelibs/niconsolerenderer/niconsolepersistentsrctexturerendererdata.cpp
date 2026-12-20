@@ -27,7 +27,6 @@
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPixelFormat.h"
 #include "../../../../include/NiPixelFormatStandIn.h"
-#include "../../../../include/NiSequence.h"
 #include "../../../../include/NiShader.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/Pair.h"
@@ -153,31 +152,6 @@ void __cdecl CreateHLSLShaderProgramCreator()
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern MemoryManager g_memoryManager;
-struct Obj00a47600
-{
-    virtual ~Obj00a47600();
-    virtual void DeleteThis();
-    unsigned int m_uiRefCount;
-};
-// Decrements each element's reference count, calls DeleteThis on those reaching zero, then frees the array's header block.
-// @fnv 0x00a47600
-void __cdecl ReleaseObjectArray(Obj00a47600** apObjects)
-{
-    if (apObjects)
-    {
-        int n = reinterpret_cast<int*>(apObjects)[-1];
-        Obj00a47600** p = apObjects + n;
-        while (--n >= 0)
-        {
-            Obj00a47600* o = *--p;
-            if (o && InterlockedDecrement(reinterpret_cast<volatile long*>(&o->m_uiRefCount)) == 0)
-                o->DeleteThis();
-        }
-        g_memoryManager._DeallocateAlias(reinterpret_cast<int*>(apObjects) - 1);
-    }
-}
-
 // @fnv 0x00e902f0
 // src: COMMUNITY 0x00e902f0
 void NiDX9DynamicTextureData::SetTextureLocked(bool v)
@@ -1362,72 +1336,6 @@ unsigned int NiDX9RenderState::GetStateValue(unsigned int auiStateGroup, unsigne
     return 0;
 }
 
-inline unsigned int NiBinaryStream::BinaryRead(void* pv, unsigned int uiBytes, unsigned int* puiComponentSizes,
-                                              unsigned int uiNumComponents)
-{
-    unsigned int uiBytesRead = (*reinterpret_cast<NIBINARYSTREAM_READFN*>(reinterpret_cast<char*>(this) + 8))(
-        this, pv, uiBytes, puiComponentSizes, uiNumComponents);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += uiBytesRead;
-    return uiBytesRead;
-}
-
-inline void StrArr::SetAt(unsigned int uiIndex, char* const& element)
-{
-    if (uiIndex >= m_usSize)
-    {
-        m_usSize = (unsigned short)(uiIndex + 1);
-        if (element != 0)
-            m_usESize++;
-    }
-    else
-    {
-        if (element != 0)
-        {
-            if (m_pBase[uiIndex] == 0)
-                m_usESize++;
-        }
-        else
-        {
-            if (m_pBase[uiIndex] != 0)
-                m_usESize--;
-        }
-    }
-    m_pBase[uiIndex] = element;
-}
-
-template <class T> inline void NiBinaryStreamLoad(NiBinaryStream* pkIstr, T* pValue, unsigned int uiNumEls)
-{
-    unsigned int uiSize = sizeof(T);
-    pkIstr->BinaryRead(pValue, uiNumEls * sizeof(T), &uiSize, 1);
-}
-template <class T> inline void ReadBinaryValue(NiStream& kStream, T& val)
-{
-    NiBinaryStreamLoad(*reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x24c), &val, 1);
-}
-
-// Loads the sequence from a stream: base object, name, an unsigned int, then a key-name array sized by a count read from the stream.
-// @fnv 0x00a47660
-// pdb: NiSequence::LoadBinary | NiSequence.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: uiNumKeys, ui, pcKeyName
-void NiSequence::LoadBinary(NiStream& kStream)
-{
-    NiObject::LoadBinary(kStream);
-    m_pcName = 0;
-    kStream.ReadStreamString(m_pcName);
-    ReadBinaryValue(kStream, m_uiSequenceValue);
-    kStream.ResetStreamState();
-    unsigned int uiNumKeys;
-    ReadBinaryValue(kStream, uiNumKeys);
-    m_kStringArray.SetSize(uiNumKeys);
-    for (unsigned int ui = 0; ui < uiNumKeys; ui++)
-    {
-        char* pcKeyName = 0;
-        kStream.ReadStreamString(pcKeyName);
-        m_kStringArray.SetAt(ui, static_cast<char* const&>(pcKeyName));
-        kStream.ResetStreamState();
-    }
-}
 
 namespace fnv_00e8ff60 {
 

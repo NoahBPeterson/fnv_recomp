@@ -358,6 +358,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E342: Replaced the NiSequence lifecycle, RTTI, animation SDM factory, paired arrays and stream methods with typed implementations. The PC A47660 queues text and controller IDs; A47AE0 consumes one per slot, including nulls. The KF selector now selects top objects, not GPU programs. Verified 16 remapped COFF definitions, the folded resize owner and slots 0/2/19/20. The first strict trial exposed a missing const StrArr::SetAt and three duplicate array policies; reused the allocator templates and consolidated both 0096AE90 viewer overloads in u1534. All 14 files rebuilt. Win32 test_sequence.py (/Od and /O2) passed factory, growth, ownership and both sides of the group boundary with real sequence, allocator and stream code, isolated empty controller/text targets. Map and UV suites passed. Legacy conversion, KF disk loading and gameplay are not covered.
+
 - E341: Restored the NiKeyframeManager sequence map policies (A4D5F0/A4D660/A4D6D0, E927F0/E92910, B601A0 and folded slots) on the existing BSCore pointer pool. Compiled with both Win32 layout checks present; verified the two consumers resolve the table methods. The Win32 sequence-map test passed /Od and /O2 with the real pool and allocator, an observed sequence value, copied/borrowed keys, replacement order, colliding hashes, reference release and slot reuse. The UV/controller suite passed against the same generated headers. No sequence parsing or playback claim.
 
 - E340: NiTimeController now owns A6D220 initialization, A6D290 destruction, compiler-generated sized deletion A6D590 and the existing native A6D280 type getter. Replaced the old C53D70/C53E40 bone and A4DA20 keyframe base declarations; restored the 37-bucket non-copying sequence map layout and its distinct string-map RTTI. All nine rebuilt object symbol sets matched the probe. The Win32 UV test now runs the real constructor/destructor, checking 0x34 layout, flags 0x4C, signed FLT_MAX sentinels, next-controller release and borrowed target. UV regressions passed. No fabricated fallback for the two pure PC slots. Concrete controller override and map policies are separate work.
@@ -1322,6 +1324,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int339m/strict-x86 (15 rebuilt) | 116,496 | 591 | 1,152 | Strict -3/+0 names, no duplicate or startup changes. Net vs E280 -1,158/-6/-29, no additions; LNK1120 remains. |
 | int340m/strict-x86 (9 rebuilt) | 116,485 | 591 | 1,152 | Strict -11/+0 names, no duplicate or startup changes. Net vs E280 -1,169/-6/-29, no additions; LNK1120 remains. |
 | int341m/strict-x86 (5 rebuilt) | 116,474 | 591 | 1,152 | Strict -11/+0 names, no duplicate or startup changes. Net vs E280 -1,180/-6/-29, no additions; LNK1120 remains. |
+| int342r/strict-x86 (14 rebuilt) | 116,441 | 590 | 1,151 | Strict -33/+0 names, -1/+0 duplicates, -1 startup (sequence factory). Net vs E280 -1,213/-7/-30, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1442,7 +1445,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Restore real NiSequence ownership, class records and deferred links before connecting file readers.
+- Next: Connect the KF filename reader and its typed callers, keeping old-format conversion separate from top-object lookup.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

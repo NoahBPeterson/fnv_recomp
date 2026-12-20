@@ -1,0 +1,249 @@
+// Win32 NiSequence, using only in-memory payloads and the real link queue.
+#if !defined(_M_IX86) || defined(NDEBUG)
+#error The sequence test requires Win32 with assertions enabled
+#endif
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#define FNV64_NIPOINTER_INLINE_BODIES
+#define FNV64_NITARRAY_INLINE_BODIES
+#include "fnv_native_tes_array.inl"
+#include "NiStream.h"
+#include "NiRTTI.h"
+#include "NiControllerTypes.h"
+#include "NiTransformController.h"
+#include "NiTextKeyExtraData.h"
+#include "NiSequence.h"
+#include "fnv_native_allocator.h"
+#include "fnv_native_binary_stream.inl"
+#include "archive_nif_test_stream.inl"
+#include "sequence_targets.inl"
+
+// Only empty link targets need local lifetimes. No NiSequence methods or
+// stream operations are supplied by the fixture.
+NiTextKeyExtraData::~NiTextKeyExtraData() = default;
+NiTransformController::NiTransformController() = default;
+NiTransformController::~NiTransformController() = default;
+UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
+#define UNUSED_LINKS(T) \
+    UNTESTED(void T::LoadBinary(NiStream&)) \
+    UNTESTED(void T::LinkObject(NiStream&))
+UNUSED_LINKS(NiTimeController)
+UNUSED_LINKS(NiInterpController)
+UNUSED_LINKS(NiSingleInterpController)
+UNUSED_LINKS(NiTransformController)
+#undef UNUSED_LINKS
+UNTESTED(bool NiInterpController::RegisterStreamables(NiStream&))
+UNTESTED(void NiInterpController::SaveBinary(NiStream&))
+UNTESTED(bool NiInterpController::IsEqual(NiObject*) const)
+UNTESTED(void NiInterpController::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiSingleInterpController::SetInterpolator(NiInterpolator*, unsigned short))
+UNTESTED(NiObject* NiTransformController::MakeClone(CloningProcess&))
+UNTESTED(bool NiTransformController::RegisterStreamables(NiStream&))
+UNTESTED(void NiTransformController::SaveBinary(NiStream&))
+UNTESTED(bool NiTransformController::IsEqual(NiObject*) const)
+UNTESTED(void NiTransformController::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiTransformController::Update(NiUpdateData&))
+UNTESTED(NiInterpolator* NiTransformController::GetInterpolatorAtIndex(unsigned short))
+UNTESTED(void NiTransformController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
+UNTESTED(NiBlendInterpolator* NiTransformController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
+UNTESTED(bool NiTransformController::TargetIsRequired(NiObjectNET*) const)
+UNTESTED(bool NiTransformController::ControlsTransform(NiInterpolator*, unsigned short) const)
+#undef UNTESTED
+
+static_assert(sizeof(NiSequence) == 0x34);
+static_assert(offsetof(NiSequence, m_pcName) == 0x08);
+static_assert(offsetof(NiSequence, m_kStringArray) == 0x0c);
+static_assert(offsetof(NiSequence, m_kControllers) == 0x1c);
+static_assert(offsetof(NiSequence, m_spTextKeyData) == 0x2c);
+static_assert(offsetof(NiSequence, m_uiSequenceValue) == 0x30);
+
+namespace {
+void checkFactory()
+{
+    NiPointer<NiObject> owner(NiSequence::CreateObject());
+    assert(owner && owner->GetRefCount() == 1 && owner->GetRTTI() == &NiSequence::ms_RTTI);
+    assert(owner->GetStreamableRTTI() == &NiSequence::ms_RTTI);
+    assert(!std::strcmp(NiSequence::ms_RTTI.m_pcName, "NiSequence"));
+    assert(NiSequence::ms_RTTI.m_pkBaseRTTI == &NiObject::ms_RTTI);
+    auto& sequence = *static_cast<NiSequence*>(owner.m_pObject);
+    assert(!sequence.m_pcName && !sequence.m_spTextKeyData && !sequence.m_uiSequenceValue);
+    auto& names = sequence.m_kStringArray;
+    auto& links = sequence.m_kControllers;
+    assert(names.m_usMaxSize == 12 && names.m_usGrowBy == 12 && !names.m_usSize && !names.m_usESize);
+    assert(links.m_usMaxSize == 12 && links.m_usGrowBy == 12 && !links.m_usSize && !links.m_usESize);
+    assert(names.m_pBase && links.m_pBase);
+}
+
+void checkGrowth()
+{
+    NiPointer<NiTransformController> first(new NiTransformController), second(new NiTransformController);
+    {
+        char name[] = "Walk";
+        NiSequence sequence(name, 1, 2);
+        assert(sequence.m_pcName != name && FnvMemory::Size(sequence.m_pcName) >= sizeof(name));
+        name[0] = 'T';
+        assert(!std::strcmp(sequence.m_pcName, "Walk"));
+        sequence.SetName(name);
+        assert(sequence.m_pcName != name && !std::strcmp(sequence.m_pcName, "Talk"));
+        sequence.SetName(nullptr);
+        assert(!sequence.m_pcName);
+        sequence.SetName("");
+        assert(sequence.m_pcName && !*sequence.m_pcName);
+
+        auto& names = sequence.m_kStringArray;
+        auto& links = sequence.m_kControllers;
+        assert(names.m_usMaxSize == 1 && links.m_usMaxSize == 1);
+        char bone[] = "Head";
+        assert(sequence.AddNameControllerPair(bone, first.m_pObject) == 0);
+        char* saved = names.m_pBase[0];
+        assert(saved && saved != bone && first->GetRefCount() == 2);
+        bone[0] = 'R';
+        assert(sequence.AddNameControllerPair("Arm", nullptr) == 1);
+        assert(names.m_usMaxSize == 3 && links.m_usMaxSize == 3);
+        assert(sequence.AddNameControllerPair("Head", second.m_pObject) == 2);
+        assert(sequence.AddNameControllerPair("", first.m_pObject) == 3);
+        assert(names.m_usMaxSize == 5 && links.m_usMaxSize == 5);
+        assert(names.m_usGrowBy == 2 && links.m_usGrowBy == 2);
+        assert(names.m_usSize == 4 && names.m_usESize == 4);
+        assert(links.m_usSize == 4 && links.m_usESize == 3);
+        assert(names.m_pBase[0] == saved && !std::strcmp(saved, "Head"));
+        assert(!std::strcmp(names.m_pBase[1], "Arm") && !std::strcmp(names.m_pBase[2], saved));
+        assert(names.m_pBase[2] != saved && names.m_pBase[3] && !*names.m_pBase[3]);
+        assert(links.m_pBase[0].m_pObject == first.m_pObject && !links.m_pBase[1]);
+        assert(links.m_pBase[2].m_pObject == second.m_pObject && links.m_pBase[3].m_pObject == first.m_pObject);
+        assert(first->GetRefCount() == 3 && second->GetRefCount() == 2);
+    }
+    assert(first->GetRefCount() == 1 && second->GetRefCount() == 1);
+}
+
+struct Input final : NiBinaryStream
+{
+    unsigned char bytes[128];
+    unsigned size = 0;
+
+    Input()
+    {
+        m_pfnRead = [](NiBinaryStream* io, void* dst, unsigned n, unsigned* width, unsigned count) {
+            auto& input = *static_cast<Input*>(io);
+            assert(count == 1 && width && (*width == 1 || *width == 4));
+            assert(input.GetPosition() + n <= input.size);
+            std::memcpy(dst, input.bytes + input.GetPosition(), n);
+            return n;
+        };
+    }
+
+    void put(unsigned value)
+    {
+        assert(size + sizeof(value) <= sizeof(bytes));
+        std::memcpy(bytes + size, &value, sizeof(value));
+        size += sizeof(value);
+    }
+
+    void text(const char* value)
+    {
+        const auto n = static_cast<unsigned>(std::strlen(value));
+        put(n);
+        assert(size + n <= sizeof(bytes));
+        std::memcpy(bytes + size, value, n);
+        size += n;
+    }
+};
+
+void checkStream(unsigned version, bool hasText)
+{
+    constexpr unsigned none = 0xffffffffu;
+    NiPointer<NiTransformController> first(new NiTransformController), second(new NiTransformController);
+    NiPointer<NiTextKeyExtraData> text(new NiTextKeyExtraData{}), old(new NiTextKeyExtraData{});
+    NiPointer<NiObject> owner(NiSequence::CreateObject());
+    auto& sequence = *static_cast<NiSequence*>(owner.m_pObject);
+    sequence.SetTextKeyData(old.m_pObject);
+    sequence.SetTextKeyData(old.m_pObject);
+    assert(old->GetRefCount() == 2);
+    auto& names = sequence.m_kStringArray;
+    auto& links = sequence.m_kControllers;
+    {
+        NiStream stream;
+        stream.m_uiNifFileVersion = version;
+        assert(stream.RegisterSaveObject(first.m_pObject));
+        assert(stream.RegisterSaveObject(text.m_pObject));
+        assert(stream.RegisterSaveObject(second.m_pObject));
+        Input input;
+        if (version >= 0x05000006 && version < 0x0a010072)
+            input.put(none);
+        input.text("Run");
+        input.put(0x87654321);
+        const unsigned ids[] = {hasText ? 1u : none, 2, none, 0, 2};
+        input.put(ids[0]);
+        input.put(4);
+        unsigned i = 1;
+        for (const char* key : {"Arm", "Head", "", "Leg"}) {
+            input.text(key);
+            input.put(ids[i++]);
+        }
+        stream.m_pkIstr = &input;
+        owner->LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(input.GetPosition() == input.size && !std::strcmp(sequence.m_pcName, "Run"));
+        assert(sequence.m_uiSequenceValue == 0x87654321);
+        assert(names.m_usSize == 4 && names.m_usESize == 3);
+        assert(!std::strcmp(names.m_pBase[0], "Arm") && !std::strcmp(names.m_pBase[1], "Head"));
+        assert(!names.m_pBase[2] && !std::strcmp(names.m_pBase[3], "Leg"));
+        assert(links.m_usSize == 0 && sequence.m_spTextKeyData.m_pObject == old.m_pObject);
+        assert(stream.m_uiLinkIndex == 0 && stream.m_kLinkIDs.m_uiUsed == 5);
+        assert(!std::memcmp(stream.m_kLinkIDs.m_pBase, ids, sizeof(ids)));
+        assert(first->GetRefCount() == 2 && second->GetRefCount() == 2 && text->GetRefCount() == 2);
+
+        owner->LinkObject(stream);
+        assert(stream.m_uiLinkIndex == 5 && old->GetRefCount() == 1);
+        assert(sequence.m_spTextKeyData.m_pObject == (hasText ? text.m_pObject : nullptr));
+        assert(links.m_usSize == 4 && links.m_usESize == 3);
+        assert(links.m_pBase[0].m_pObject == second.m_pObject && !links.m_pBase[1]);
+        assert(links.m_pBase[2].m_pObject == first.m_pObject && links.m_pBase[3].m_pObject == second.m_pObject);
+        assert(first->GetRefCount() == 3 && second->GetRefCount() == 4 && text->GetRefCount() == (hasText ? 3 : 2));
+    }
+    assert(first->GetRefCount() == 2 && second->GetRefCount() == 3 && text->GetRefCount() == (hasText ? 2 : 1));
+    owner = nullptr;
+    assert(first->GetRefCount() == 1 && second->GetRefCount() == 1 && text->GetRefCount() == 1);
+}
+
+void checkEmptyStream()
+{
+    NiSequence sequence;
+    NiObject& object = sequence;
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x04010003;
+    Input input;
+    input.text("");
+    input.put(17);
+    input.put(0xffffffff);
+    input.put(0);
+    stream.m_pkIstr = &input;
+    object.LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    assert(input.GetPosition() == input.size && !sequence.m_pcName && sequence.m_uiSequenceValue == 17);
+    assert(stream.m_uiLinkIndex == 0 && stream.m_kLinkIDs.m_uiUsed == 1);
+    object.LinkObject(stream);
+    assert(stream.m_uiLinkIndex == 1 && !sequence.m_spTextKeyData);
+    assert(!sequence.m_kStringArray.m_usSize && !sequence.m_kControllers.m_usSize);
+    assert(sequence.AddNameControllerPair("Root", nullptr) == 0);
+    assert(sequence.m_kStringArray.m_usSize == 1 && sequence.m_kControllers.m_usSize == 1);
+    assert(sequence.m_kStringArray.m_usESize == 1 && !sequence.m_kControllers.m_usESize);
+}
+}
+
+int main()
+{
+    assert(FnvMemory::Initialize());
+    const auto before = NiRefObject::ms_lObjectCount;
+    checkFactory();
+    checkGrowth();
+    assert(NiRefObject::ms_lObjectCount == before);
+    checkStream(0x0a010071, true);
+    checkStream(0x0a010072, false);
+    checkEmptyStream();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 NiSequence: factory, RTTI, names, growth, deferred text/controller links and ownership passed");
+}

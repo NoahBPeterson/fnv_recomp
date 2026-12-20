@@ -809,29 +809,6 @@ template <> __declspec(noinline) void ScreenPolygonArray::SetAt(unsigned int uiI
     }
 }
 
-inline void StrArr::SetAt(unsigned int uiIndex, char*& element)
-{
-    if (uiIndex >= m_usSize)
-    {
-        m_usSize = (unsigned short)(uiIndex + 1);
-        if (element)
-            m_usESize++;
-    }
-    else
-    {
-        if (element)
-        {
-            if (!m_pBase[uiIndex])
-                m_usESize++;
-        }
-        else
-        {
-            if (m_pBase[uiIndex])
-                m_usESize--;
-        }
-    }
-    m_pBase[uiIndex] = element;
-}
 inline unsigned int StrArr::AddInline(char* element)
 {
     unsigned int uiIndex = m_usSize;

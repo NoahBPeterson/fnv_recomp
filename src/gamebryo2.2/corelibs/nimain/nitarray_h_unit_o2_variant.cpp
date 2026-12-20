@@ -10,6 +10,28 @@
 #include "../../../../include/AutoMemContext.h"
 #include "../../../../include/StrArr.h"
 
+// PC 0096AE90: both viewer-string spellings store the pointer without
+// modifying it. Keep one implementation for all the old StrArr callers.
+void StrArr::SetAt(unsigned index, char*& value)
+{
+    SetAt(index, static_cast<char* const&>(value));
+}
+
+void StrArr::SetAt(unsigned index, char* const& value)
+{
+    if (index >= m_usSize)
+    {
+        m_usSize = static_cast<unsigned short>(index + 1);
+        if (value)
+            ++m_usESize;
+    }
+    else if (value && !m_pBase[index])
+        ++m_usESize;
+    else if (!value && m_pBase[index])
+        --m_usESize;
+    m_pBase[index] = value;
+}
+
 inline unsigned int AddViewerString(StrArr* array, char* const& element)
 {
     unsigned int index = array->m_usSize;

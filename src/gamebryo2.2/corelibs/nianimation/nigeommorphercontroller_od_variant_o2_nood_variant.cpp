@@ -30,23 +30,6 @@ __forceinline void StrArr::append(char*& value)
         SetSize(index + m_usGrowBy);
     SetAt(index, value);
 }
-__declspec(noinline) void StrArr::SetAt(unsigned int index, char*& value)
-{
-    if (index >= m_usSize)
-    {
-        m_usSize = (unsigned short)(index + 1);
-        if (value)
-            ++m_usESize;
-    }
-    else if (value)
-    {
-        if (!m_pBase[index])
-            ++m_usESize;
-    }
-    else if (m_pBase[index])
-        m_usESize += 0xffff;
-    m_pBase[index] = value;
-}
 struct MorphViewer : NiGeomMorpherController
 {
     void NiGeomMorpherController_GetViewerStrings(StrArr*);

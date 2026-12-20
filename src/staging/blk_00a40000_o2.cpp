@@ -29,7 +29,7 @@
 #include "../../include/NiAVObject.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiFixedString.h"
-#include "../../include/NiGPUProgram.h"
+#include "NiTransformController.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiBoolData.h"
 #include "../../include/NiBSplineData.h"
@@ -111,8 +111,6 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile lo
 
 inline void NiRefObject::IncRefCount() { InterlockedIncrement((volatile long*)&m_uiRefCount); }
 inline void NiRefObject::DecRefCount() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
-inline void NiGPUProgram::IncRefCount() throw() { InterlockedIncrement((volatile long*)&m_uiRefCount); }
-inline void NiGPUProgram::DecRefCount() throw() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
 // Other game units also call these two AnimIdle methods.
 void AnimIdle::IncRefCount() { InterlockedIncrement((volatile long*)&m_uiRefCount); }
 void AnimIdle::DecRefCount() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
@@ -554,22 +552,6 @@ FUN_00a44f90_class::FUN_00a44f90_class()
     vtbl = &DAT_01097f84;
 }
 
-namespace fnv_00a47f20 {
-
-// @fnv 0x00a47f20
-// src: EXE 0x00a47f20
-// pdb: NiSequence::CreateObject | NiSequence.obj | retail, upstream name already matches, high
-void* NiSequence_CreateObject()
-{
-    NiSequence* p = static_cast<NiSequence*>(NiObject::operator new(0x34));
-
-    if (p)
-        return p->NiSequence_ctor(0, 0xc, 0xc);
-
-    return 0;
-}
-}  // namespace fnv_00a47f20
-
 void __cdecl _NiFree(void*);
 
 // @fnv 0x00a4d740
@@ -856,79 +838,6 @@ ControllerAllocation* CreateControllerAllocation()
     return new ControllerAllocation;
 }
 }  // namespace fnv_00a44ff0
-
-extern "C" void _NiFreeAlias(void*);
-extern "C" void __cdecl ReleaseObjectArray(void*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-struct RefItem
-{
-    virtual void unused() throw();
-    virtual void Release() throw();
-    volatile long count;
-    void IncRefCount();
-    void DecRefCount() throw()
-    {
-        if (!InterlockedDecrement(&count))
-            Release();
-    }
-};
-
-struct RawArray
-{
-    virtual ~RawArray() throw()
-    {
-        _NiFreeAlias(data);
-    }
-    void** data;
-    unsigned short maxSize, size, used, grow;
-    void* RemoveAt(unsigned i) throw()
-    {
-        if (i >= size)
-            return 0;
-        void* p = data[i];
-        data[i] = 0;
-        if (p)
-            --used;
-        if (i == (unsigned short)(size - 1))
-            --size;
-        return p;
-    }
-};
-struct RefArray
-{
-    virtual ~RefArray() throw()
-    {
-        ReleaseObjectArray(data);
-    }
-    NiPointer<RefItem>* data;
-    unsigned short maxSize, size, used, grow;
-    NiPointer<RefItem> FUN_00a47540(unsigned) throw();
-};
-
-struct FUN_00a478f0 : NiRefObject
-{
-    void* raw;
-    RawArray rawArray;
-    RefArray refArray;
-    NiPointer<RefItem> reference;
-    virtual void unused();
-    ~FUN_00a478f0() throw();
-};
-// Frees raw, then clears each refArray slot and frees the matching rawArray element for every index below refArray.size.
-// @fnv 0x00a478f0
-// pdb: NiSequence::AddNameControllerPair | NiSequence.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiSequence::~NiSequence
-// pdb params: pcName, pkController
-// pdb locals: pcStoredName, uiLen, uiIndex
-FUN_00a478f0::~FUN_00a478f0() throw()
-{
-    _NiFreeAlias(raw);
-    for (unsigned i = 0; i < refArray.size; ++i)
-    {
-        refArray.FUN_00a47540(i) = (RefItem*)0;
-        _NiFreeAlias(rawArray.RemoveAt(i));
-    }
-}
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern int DAT_0109893c;
@@ -1606,36 +1515,6 @@ void __cdecl NiOldAnimationConverter_ConvertPathController(NiPathController* sou
         target->RemoveController(source);
 }
 
-namespace fnv_00a47420 {
-#include <windows.h>
-
-class FUN_00a47420_cls
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    NiPointer<NiRefObject> m_pReferencedObject;
-
-    void SetReferencedObject_00a47420(NiRefObject* obj);
-};
-
-// @fnv 0x00a47420
-// src: GUESS 0x00a47420 (confidence: medium)
-void FUN_00a47420_cls::SetReferencedObject_00a47420(NiRefObject* apObject)
-{
-    m_pReferencedObject = apObject;
-}
-}  // namespace fnv_00a47420
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 struct RTT
@@ -1714,194 +1593,30 @@ inline Obj* CastInline(const RTT* type, Obj* object) throw()
     return (int)IsKind(type, object) ? object : 0;
 }
 
-struct Result
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    static void* operator new(unsigned int) throw();
-    Result(const char*, int, int) throw();
-    void SetReferencedObject_00a47420(Obj*) throw();
-    void AddSeq(void*, Obj*) throw();
-};
-struct Stream
-{
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    unsigned int unk0b0;
-    unsigned int unk0b4;
-    unsigned int unk0b8;
-    unsigned int unk0bc;
-    unsigned int unk0c0;
-    unsigned int unk0c4;
-    unsigned int unk0c8;
-    unsigned int unk0cc;
-    unsigned int unk0d0;
-    unsigned int unk0d4;
-    unsigned int unk0d8;
-    unsigned int unk0dc;
-    unsigned int unk0e0;
-    unsigned int unk0e4;
-    unsigned int unk0e8;
-    unsigned int unk0ec;
-    unsigned int unk0f0;
-    unsigned int unk0f4;
-    unsigned int unk0f8;
-    unsigned int unk0fc;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10c;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11c;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12c;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13c;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14c;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15c;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16c;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17c;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18c;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19c;
-    unsigned int unk1a0;
-    unsigned int unk1a4;
-    unsigned int unk1a8;
-    unsigned int unk1ac;
-    unsigned int unk1b0;
-    unsigned int unk1b4;
-    unsigned int unk1b8;
-    unsigned int unk1bc;
-    unsigned int unk1c0;
-    unsigned int unk1c4;
-    unsigned int unk1c8;
-    unsigned int unk1cc;
-    unsigned int unk1d0;
-    unsigned int unk1d4;
-    unsigned int unk1d8;
-    unsigned int unk1dc;
-    unsigned int unk1e0;
-    unsigned int unk1e4;
-    unsigned int unk1e8;
-    unsigned int unk1ec;
-    unsigned int unk1f0;
-    unsigned int unk1f4;
-    unsigned int unk1f8;
-    unsigned int unk1fc;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20c;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21c;
-    Obj** objects;
-    unsigned int unk224;
-    unsigned int size;
-};
 // @fnv 0x00a47ce0
 // src: XBOX_RETAIL_PDB 0x00a47ce0
 // pdb: NiSequence::ConvertSequence | NiSequence.obj | retail, object-file gap fill, high
 // pdb params: kStream, uiIndex, pcSequenceName
 // pdb locals: pkStringData, pkContainer, pkController, i, pkSequence, spTimeController, pkTextKeys, pkExtra, spNextTimeController
-Result* __cdecl NiSequence_ConvertSequence(Stream* kStream, unsigned int uiIndex, const char* pcSequenceName)
+NiSequence* __cdecl NiSequence_ConvertSequence(NiStream& stream, unsigned uiIndex, const char* pcSequenceName)
 {
-    if (kStream->unk0d8 >= 0x4010003)
-        return 0;
-    if (uiIndex >= kStream->size)
-        return 0;
-    Obj* object = kStream->objects[uiIndex];
+    if (stream.m_uiNifFileVersion >= 0x04010003 || uiIndex >= stream.m_kTopObjects.m_uiSize)
+        return nullptr;
+    auto* object = reinterpret_cast<Obj*>(stream.m_kTopObjects.m_pBase[uiIndex].m_pObject);
     Obj* source = object ? object->Cast(&g_011f3f38) : 0;
     if (!source)
         return 0;
     if (!pcSequenceName)
         pcSequenceName = source->name;
-    Result* result = new Result(pcSequenceName, 12, 12);
-    result->unk30 = 0;
+    auto* result = new NiSequence(pcSequenceName, 12, 12);
+    result->m_uiSequenceValue = 0;
     for (unsigned int i = 0; i < source->count; ++i)
     {
         Obj* extra = source->extras[(unsigned short)i];
         Obj* found = extra ? extra->Cast(&g_011f3f28) : 0;
         if (found)
         {
-            result->SetReferencedObject_00a47420(found);
+            result->SetTextKeyData(reinterpret_cast<NiTextKeyExtraData*>(found));
             source->RemoveExtraDataAt((unsigned short)i);
             break;
         }
@@ -1911,7 +1626,8 @@ Result* __cdecl NiSequence_ConvertSequence(Stream* kStream, unsigned int uiIndex
     {
         Obj* extra = CastInline(&g_011f4a38, source->extras[(unsigned short)j]);
         auto* ctrl = reinterpret_cast<NiObject*>(controller.m_pObject);
-        result->AddSeq((void*)extra->controller, ctrl ? reinterpret_cast<Obj*>(ctrl->DynamicCast(&NiControllerTypes::Transform)) : nullptr);
+        result->AddNameControllerPair(reinterpret_cast<const char*>(extra->controller),
+            ctrl ? static_cast<NiTransformController*>(ctrl->DynamicCast(&NiControllerTypes::Transform)) : nullptr);
         NiPointer<Obj> next(controller.m_pObject->next);
         if (controller.m_pObject->next)
         {
@@ -1924,204 +1640,22 @@ Result* __cdecl NiSequence_ConvertSequence(Stream* kStream, unsigned int uiIndex
     return result;
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-template <> __forceinline NiPointer<NiGPUProgram>::~NiPointer()
-{
-    if (m_pObject)
-        m_pObject->DecRefCount();
-}
-
-template <> __declspec(noinline) NiPointer<NiGPUProgram>&
-NiPointer<NiGPUProgram>::operator=(const NiPointer<NiGPUProgram>& other)
-{
-    if (m_pObject != other.m_pObject)
-    {
-        if (m_pObject)
-            m_pObject->DecRefCount();
-        m_pObject = other.m_pObject;
-        if (m_pObject)
-            m_pObject->IncRefCount();
-    }
-    return *this;
-}
-
-extern unsigned int NiSequence_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f48 (old: g_011f3f48)
-struct BinaryDataRecord
-{
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00C;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01C;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02C;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03C;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04C;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05C;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06C;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07C;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08C;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09C;
-    unsigned int unk0A0;
-    unsigned int unk0A4;
-    unsigned int unk0A8;
-    unsigned int unk0AC;
-    unsigned int unk0B0;
-    unsigned int unk0B4;
-    unsigned int unk0B8;
-    unsigned int unk0BC;
-    unsigned int unk0C0;
-    unsigned int unk0C4;
-    unsigned int unk0C8;
-    unsigned int unk0CC;
-    unsigned int unk0D0;
-    unsigned int unk0D4;
-    unsigned int version;
-    unsigned int unk0DC;
-    unsigned int unk0E0;
-    unsigned int unk0E4;
-    unsigned int unk0E8;
-    unsigned int unk0EC;
-    unsigned int unk0F0;
-    unsigned int unk0F4;
-    unsigned int unk0F8;
-    unsigned int unk0FC;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10C;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11C;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12C;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13C;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14C;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15C;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16C;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17C;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18C;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19C;
-    unsigned int unk1A0;
-    unsigned int unk1A4;
-    unsigned int unk1A8;
-    unsigned int unk1AC;
-    unsigned int unk1B0;
-    unsigned int unk1B4;
-    unsigned int unk1B8;
-    unsigned int unk1BC;
-    unsigned int unk1C0;
-    unsigned int unk1C4;
-    unsigned int unk1C8;
-    unsigned int unk1CC;
-    unsigned int unk1D0;
-    unsigned int unk1D4;
-    unsigned int unk1D8;
-    unsigned int unk1DC;
-    unsigned int unk1E0;
-    unsigned int unk1E4;
-    unsigned int unk1E8;
-    unsigned int unk1EC;
-    unsigned int unk1F0;
-    unsigned int unk1F4;
-    unsigned int unk1F8;
-    unsigned int unk1FC;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20C;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21C;
-    NiObject** objects;
-    unsigned int unk224;
-    unsigned int count;
-};
-NiGPUProgram* NiSequence_ConvertSequence(BinaryDataRecord*, unsigned int, void*) throw();
-// Looks up the GPU program at index in the stream (or via CreateResultFromStreamObject for older versions), optionally passes extra to it, and stores it in result.
 // @fnv 0x00a47f40
-// pdb: NiSequence::CreateFromKFFile | NiSequence.obj | retail, object-file gap fill, high
-// pdb params: pcSequenceFile, uiIndex, aspSequence, pcSequenceName
-// pdb locals: kStream
-
-void NiSequence_CreateFromKFFile(BinaryDataRecord* kStream, unsigned int uiIndex, NiPointer<NiGPUProgram>& aspSequence, void* pcSequenceName) throw() // src: XBOX_RETAIL_PDB 0x00a47f40
+// This overload selects a top-level object from an already loaded KF stream.
+void NiSequence::CreateFromKFFile(NiStream& stream, unsigned index, NiPointer<NiSequence>& result, const char* name)
 {
-    NiPointer<NiGPUProgram> program;
-    if (kStream->version < 0x04010003)
+    NiPointer<NiSequence> sequence;
+    if (stream.m_uiNifFileVersion < 0x04010003)
+        sequence = NiSequence_ConvertSequence(stream, index, name);
+    else if (index < stream.m_kTopObjects.m_uiSize)
     {
-        program = NiSequence_ConvertSequence(kStream, uiIndex, pcSequenceName);
+        auto* object = stream.m_kTopObjects.m_pBase[index].m_pObject;
+        if (object)
+            sequence = static_cast<NiSequence*>(object->DynamicCast(&ms_RTTI));
     }
-    else
-    {
-        if (uiIndex >= kStream->count)
-        {
-            aspSequence = (NiGPUProgram*)0;
-            return;
-        }
-        NiObject* object = kStream->objects[uiIndex];
-        program = !object ? 0 : (NiGPUProgram*)object->DynamicCast(static_cast<const void*>(&NiSequence_ms_RTTI));
-    }
-    if (program == (NiGPUProgram*)0)
-    {
-        aspSequence = (NiGPUProgram*)0;
-        return;
-    }
-    if (pcSequenceName)
-        program.m_pObject->SetString(pcSequenceName);
-    aspSequence = program;
+    if (sequence.m_pObject && name)
+        sequence->SetName(name);
+    result = sequence;
 }
 
 void __cdecl FUN_00a57130(int a1);
@@ -2163,43 +1697,6 @@ struct FUN_00a44840_stub
 void* __thiscall FUN_00a44840_stub::NiObject_CreateClone(unsigned int)
 {
     return this;
-}
-
-namespace a47 {
-struct Obj
-{
-    virtual void v00() throw();
-    virtual void DeleteThis() throw();
-    volatile long m_lRef;
-    void IncRefCount() throw()
-    {
-        InterlockedIncrement(&m_lRef);
-    }
-    void DecRefCount() throw()
-    {
-        if (!InterlockedDecrement(&m_lRef))
-            DeleteThis();
-    }
-};
-
-typedef NiTArray<NiPointer<a47::Obj>, NiTNewInterface<NiPointer<a47::Obj> > > Arr;
-// Returns the element at index i and clears it, decrementing m_usESize if non-null and m_usSize if i is the last index.
-// @fnv 0x00a47540
-}
-template <> NiPointer<a47::Obj> NiTArray<NiPointer<a47::Obj>, NiTNewInterface<NiPointer<a47::Obj> > >::RemoveAt(unsigned int uiIndex) throw()
-{
-    if (uiIndex >= m_usSize)
-        return NiPointer<a47::Obj>(0);
-    NiPointer<a47::Obj> pElement = m_pBase[uiIndex];
-    m_pBase[uiIndex] = NiPointer<a47::Obj>(0);
-    if (pElement != NiPointer<a47::Obj>(0))
-        m_usESize--;
-    if (uiIndex == (unsigned short)(m_usSize - 1))
-        m_usSize--;
-    return pElement;
-}
-namespace a47 {
-
 }
 
 extern "C" void __cdecl FUN_00a39010();
@@ -3400,115 +2897,6 @@ void SourceTextureFFE0::LoadPixelData()
     }
 }
 
-struct FUN_00a473d0_class
-{
-    void* m_vtbl;
-    void* m_auiShapeKeys;
-    NiFixedString m_str;
-    void SetString(const char* s);
-};
-// Frees the current m_str.m_kHandle buffer, then allocates and copies s into it when s is non-null.
-// @fnv 0x00a473d0
-// pdb: NiSequence::SetName | NiSequence.obj | retail, call graph, medium
-// pdb params: pcName
-// pdb locals: uiLen
-void FUN_00a473d0_class::SetString(const char* apString)
-{
-    NiFree((void*)m_str.m_kHandle);
-    m_str.m_kHandle = 0;
-    if (apString)
-    {
-        unsigned int len = strlen(apString);
-        m_str.m_kHandle = (char*)NiMalloc(len + 1);
-        strcpy_s((char*)m_str.m_kHandle, len + 1, apString);
-    }
-}
-
-// NiSequence::NiSequence(const char* pcName, unsigned int uiArraySize, unsigned int uiArrayGrowBy)
-// RTTI: NiSequence : NiObject : NiRefObject. Vtables not in the symbols DB are referenced by their data symbols.
-extern const void* DAT_01098454[];  // NiSequence vftable
-extern int DAT_01021024;            // NiTPrimitiveArray<char*> vftable
-extern const void* DAT_010984e4[];  __forceinline void ConstructSequenceNames(StrArr* array, unsigned int maxSize, unsigned int growBy)
-{
-    array->m_usMaxSize = (unsigned short)maxSize;
-    array->m_usGrowBy = (unsigned short)growBy;
-    array->m_usSize = 0;
-    array->m_usESize = 0;
-    array->m_pBase = 0;
-    array->vtable = &DAT_01021024;
-}
-
-// NiTObjectArray<NiPointer<NiTransformController> > vftable
-
-// NiTArray<char*, NiTMallocInterface<char*> > / NiTPrimitiveArray<char*>
-
-// NiTObjectArray<NiPointer<NiTransformController> >
-struct NiSequenceControllerArray
-{
-    const void* m_vft;
-    void** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    __forceinline void Construct(unsigned int uiMaxSize, unsigned int uiGrowBy)
-    {
-        // NiTArray(uiMaxSize, uiGrowBy)
-        m_usMaxSize = (unsigned short)uiMaxSize;
-        m_usGrowBy = (unsigned short)uiGrowBy;
-        m_usSize = 0;
-        m_usESize = 0;
-        m_pBase = 0;
-        m_vft = DAT_010984e4;
-    }
-    void FUN_00a47770(unsigned int uiSize);  // SetSize
-};
-
-// Initializes the NiSequence, sets up name and controller arrays with the given size and grow-by, and copies pcName into m_pcName.
-// @fnv 0x00a47bd0
-// src: XBOX_RETAIL_PDB 0x00a47bd0
-// pdb: NiSequence::NiSequence | NiSequence.obj | retail, call graph, high
-// pdb params: pcName, uiInitSize, uiGrowBy
-// pdb locals: uiLen
-NiSequence* NiSequence::NiSequence_ctor(const char* pcName, unsigned int uiInitSize, unsigned int uiGrowBy)
-{
-    _Call_a5d3a0(this);  // NiObject::NiObject
-    *reinterpret_cast<const void**>(this) = DAT_01098454;
-    StrArr& m_kNameArray = m_kStringArray;
-    NiRefObject*& m_spTextKeyData = *reinterpret_cast<NiRefObject**>(m_kCtrl + 0x10);
-
-    ConstructSequenceNames(&m_kNameArray, 0, 1);
-    NiSequenceControllerArray& m_kControllerArray = *reinterpret_cast<NiSequenceControllerArray*>(m_kCtrl);
-    m_kControllerArray.Construct(0, 1);
-    m_spTextKeyData = 0;
-
-    if (pcName)
-    {
-        unsigned int uiLen = strlen(pcName) + 1;
-        m_pcName = (char*)NiMalloc(uiLen);
-        strcpy_s(m_pcName, uiLen, pcName);
-    }
-    else
-    {
-        m_pcName = 0;
-    }
-
-    m_kNameArray.SetSize(uiInitSize);
-    const unsigned int growBy = uiGrowBy;
-    m_kStringArray.m_usGrowBy = (unsigned short)growBy;
-    m_kControllerArray.FUN_00a47770(uiInitSize);
-    *reinterpret_cast<unsigned short*>(m_kCtrl + 0xe) = (unsigned short)growBy;
-
-    // m_spTextKeyData = 0 (NiPointer assignment)
-    if (m_spTextKeyData)
-    {
-        m_spTextKeyData->DecRefCount();
-        m_spTextKeyData = 0;
-    }
-    m_uiSequenceValue = 0;
-    return this;
-}
-
 extern "C" unsigned long __readfsdword(unsigned long);
 extern "C" volatile unsigned long _tls_index;
 extern unsigned int DAT_011f42c8;
@@ -3722,8 +3110,6 @@ bool Holder::NiObjectNET_InsertExtraData(NiTexture* pkExtra)
     fnv_LeaveCriticalSection(&DAT_011f4380);
     return true;
 }
-
-#include <windows.h>
 
 struct a53540_Counted
 {

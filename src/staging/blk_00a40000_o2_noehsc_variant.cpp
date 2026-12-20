@@ -1195,7 +1195,6 @@ struct Result
 Result* __cdecl CreateResultFromStreamObject(NiStream* stream, unsigned int index, const char* name);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern unsigned int NiSequence_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f48 (old: g_011f3f48)
 NiGPUProgram* CreateResultFromStreamObject(NiStream*, unsigned int, void*) throw();
 void GetGPUProgram(NiStream* stream, unsigned int index, NiPointer<NiGPUProgram>& result, void* extra);
 void __cdecl NiFreeA4D(void* pvMem) throw();
