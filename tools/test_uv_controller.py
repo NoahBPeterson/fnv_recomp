@@ -18,21 +18,6 @@ ANIM = 'src/gamebryo2.2/corelibs/nianimation/'
 MAIN = 'src/gamebryo2.2/corelibs/nimain/'
 CONTROLLER = ANIM + 'niuvcontroller.cpp'
 PARTS = {
-    CONTROLLER: (
-        'const unsigned char* NiUVController::GetUOffsetKeys(',
-        'const unsigned char* NiUVController::GetVOffsetKeys(',
-        'const unsigned char* NiUVController::GetUTilingKeys(',
-        'const unsigned char* NiUVController::GetVTilingKeys(',
-        'void NiUVController::LoadBinary(',
-        'void NiUVController::LinkObject(',
-        'bool NiUVController::RegisterStreamables(',
-        'void NiUVController::SaveBinary(',
-        'bool NiUVController::IsEqual(',
-        'bool NiUVController::TargetIsRequiredType(',
-        'void NiUVController::SetTarget(',
-        'void NiUVController::Update(',
-        'void NiUVController::OnPreDisplay(',
-    ),
     MAIN + 'nitribasedgeom_iso_variant.cpp': (
         'void NiTriBasedGeom::LinkObject(',
         'const NiRTTI* NiTriBasedGeom::GetRTTI(',
@@ -116,6 +101,8 @@ def production_methods():
                 'const NiRTTI NiBSBoneLODController::ms_RTTI(', end=';'),
         section('src/generated/global_object_initializers_o2.cpp',
                 'const NiRTTI NiBoneLODController::ms_RTTI(', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp',
+                'const NiRTTI NiUVController::ms_RTTI(', end=';'),
         section(MAIN + 'nitristrips.cpp', 'NiTriBasedGeom::NiTriBasedGeom() throw()', end=';'),
         section(MAIN + 'nitribasedgeom_iso_variant.cpp', 'NiTriBasedGeom::~NiTriBasedGeom()', end=';'),
         selected_bodies(ROOT, PARTS),
@@ -145,6 +132,7 @@ def run(out, headers, ni_libs=BUILD):
         '/FI' + str(headers / 'include/fnv_x64.h'),
         str(support / 'uv_controller_smoke.cpp'),
         str(ROOT / ANIM / 'nibonelodcontroller.cpp'),
+        str(ROOT / CONTROLLER),
         str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
         *(str(support / (name + '.cpp')) for name in (
             'fnv_native_scene_stream', 'fnv_native_nistream', 'fnv_native_nistream_strings',

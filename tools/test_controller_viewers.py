@@ -148,7 +148,9 @@ def production_methods():
         parts.setdefault(unit(name), []).append('void ' + name + '::GetViewerStrings(')
     parts[single].append('bool NiSingleInterpController::TargetIsRequiredType(')
     parts[multi].append('bool NiMultiTargetTransformController::TargetIsRequiredType(')
-    parts[unit('NiUVController')].append('bool NiUVController::TargetIsRequiredType(')
+    definitions.append(section(unit('NiUVController'), 'NiUVController::NiUVController()', end='{}'))
+    parts[unit('NiUVController')].extend(('NiUVController::~NiUVController()',
+                                          'bool NiUVController::TargetIsRequiredType('))
     return '\n'.join((*definitions, selected_bodies(ROOT, parts)))
 
 

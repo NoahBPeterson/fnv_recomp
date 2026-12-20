@@ -62,7 +62,6 @@ NiLookAtController::NiLookAtController() = default;
 NiLookAtController::~NiLookAtController() = default;
 NiPathController::NiPathController() = default;
 NiPathController::~NiPathController() = default;
-NiUVController::~NiUVController() = default;
 NiFloatController::~NiFloatController() = default;
 NiFloatInterpController::NiFloatInterpController() = default;
 NiFloatInterpController::~NiFloatInterpController() = default;

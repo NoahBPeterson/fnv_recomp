@@ -11,14 +11,16 @@ class NiUVController : public NiTimeController
 public:
     bool TargetIsRequiredType() const override;
     static const NiRTTI ms_RTTI;
-    virtual ~NiUVController();
+    static NiObject* __cdecl CreateObject();
+    NiUVController();
+    ~NiUVController() override;
     const NiRTTI* GetRTTI() const override;
-    virtual NiObject* MakeClone(CloningProcess& process);
+    NiObject* MakeClone(CloningProcess& process) override;
     void LoadBinary(NiStream& stream) override;
     void LinkObject(NiStream& stream) override;
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
     void Update(NiUpdateData& update) override;
     void SetTarget(NiObjectNET* target) override;
@@ -32,9 +34,6 @@ public:
     const unsigned char* GetVTilingKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;
     void __thiscall AssignRefObj(NiUVData* data);
     void __thiscall ResetKeyTimeExtrema();
-    int __thiscall ProcessAndReturnValue_00a45b60();
-    void* __thiscall DestroyIfFlagged(unsigned int flags);
-    unsigned int* __thiscall CloneUVData(unsigned int flags);
 
     unsigned int m_uiLastUOffsetIdx; // src: XBOX_RETAIL_PDB +0x34 (old: m_uiLastIdx0)
     unsigned int m_uiLastUTilingIdx; // src: XBOX_RETAIL_PDB +0x38 (old: m_uiLastIdx1)

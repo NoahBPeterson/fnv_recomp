@@ -64,7 +64,6 @@ static_assert(offsetof(NiUVController, m_bChanged) == 0x4c);
 static_assert(offsetof(NiUVData, m_fLastUOffset) == 0x38);
 static_assert(offsetof(NiUVData, m_ucUOffsetSize) == 0x48);
 
-NiUVController::~NiUVController() = default;
 NiUVData::~NiUVData() = default;
 
 #define UNTESTED(method) method { std::abort(); }
@@ -72,9 +71,6 @@ UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
 UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
-UNTESTED(const NiRTTI* NiUVController::GetRTTI() const)
-UNTESTED(NiObject* NiUVController::MakeClone(CloningProcess&))
-UNTESTED(void NiUVController::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(const NiRTTI* NiUVData::GetRTTI() const)
 UNTESTED(void NiUVData::LoadBinary(NiStream&))
 UNTESTED(void NiUVData::SaveBinary(NiStream&))
@@ -1007,6 +1003,59 @@ void checkControllerEquality()
     assert(!x.IsEqual(&y) && !y.IsEqual(&x));
 }
 
+void checkUVFactoryAndCloning()
+{
+    NiPointer<NiObject> owner(NiUVController::CreateObject());
+    assert(owner && owner->GetRTTI() == &NiUVController::ms_RTTI);
+    assert(owner->GetRTTI()->m_pkBaseRTTI == &DAT_011f49e4);
+    auto* src = static_cast<NiUVController*>(owner.m_pObject);
+    assert(FnvMemory::Size(src) >= sizeof(*src) && src->GetRefCount() == 1);
+    assert(!src->m_spUVData && !src->m_bChanged && !src->m_usTextureSet);
+    assert(!src->m_uiLastUOffsetIdx && !src->m_uiLastUTilingIdx);
+    assert(!src->m_uiLastVOffsetIdx && !src->m_uiLastVTilingIdx);
+    src->m_fPhase = 2.5f;
+    src->m_usTextureSet = 0xfedf;
+    src->m_bChanged = true;
+    src->m_fLoKeyTime = -8;
+    src->m_fHiKeyTime = 13;
+    src->m_uiLastUOffsetIdx = 1;
+    src->m_uiLastUTilingIdx = 2;
+    src->m_uiLastVOffsetIdx = 3;
+    src->m_uiLastVTilingIdx = 4;
+    NiPointer<NiUVData> data(new NiUVData{});
+    for (bool withData : {false, true}) {
+        if (withData) {
+            src->m_spUVData = data;
+            setupTracks(*src, *data);
+        }
+        TestContext process;
+        NiPointer<NiObject> copy(owner->MakeClone(process));
+        NiObject* mapped = nullptr;
+        assert(copy && copy.m_pObject != src && copy->GetRTTI() == owner->GetRTTI());
+        assert(owner->FindClone(process, mapped) && mapped == copy.m_pObject);
+        auto* dest = static_cast<NiUVController*>(mapped);
+        assert(dest->m_usTextureSet == 0xfedf && dest->m_fPhase == 2.5f && !dest->m_bChanged);
+        assert(dest->m_uiLastUOffsetIdx == (withData ? 0 : 1));
+        assert(dest->m_uiLastUTilingIdx == (withData ? 0 : 2));
+        assert(dest->m_uiLastVOffsetIdx == (withData ? 0 : 3));
+        assert(dest->m_uiLastVTilingIdx == (withData ? 0 : 4));
+        assert(dest->m_fLoKeyTime == (withData ? 0 : -8));
+        assert(dest->m_fHiKeyTime == (withData ? 6 : 13));
+        assert(dest->m_spUVData.m_pObject == src->m_spUVData.m_pObject);
+        assert(data->GetRefCount() == (withData ? 3 : 1));
+        assert(src->m_bChanged && src->m_uiLastVTilingIdx == 4 && src->m_fLoKeyTime == -8);
+        copy = nullptr;
+        assert(!FnvMemory::Size(dest) && data->GetRefCount() == (withData ? 2 : 1));
+    }
+    src->AssignRefObj(data);
+    assert(data->GetRefCount() == 2 && src->m_fLoKeyTime == 0 && src->m_fHiKeyTime == 6);
+    assert(!src->m_uiLastUOffsetIdx && !src->m_uiLastUTilingIdx);
+    assert(!src->m_uiLastVOffsetIdx && !src->m_uiLastVTilingIdx);
+    owner = nullptr;
+    assert(!FnvMemory::Size(src) && data->GetRefCount() == 1);
+    releaseTracks(*data);
+}
+
 void checkUV()
 {
     NiGeometry target;
@@ -1128,6 +1177,9 @@ int main()
     checkTimeStream();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 NiTimeController: versioned payload, flags, link queue, ownership and geometry fixup passed");
+    checkUVFactoryAndCloning();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 UV: factory, both clone paths, shared tracks, cache reset and release passed");
     checkUVStream();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV stream: texture set, three deferred links, data replacement, nulls and preserved caches passed");

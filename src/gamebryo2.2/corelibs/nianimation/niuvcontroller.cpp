@@ -86,19 +86,6 @@ const unsigned char* NiUVController::GetVOffsetKeys(unsigned int& count, NiAnima
     return data ? data->m_pkVOffsetKeys : nullptr;
 }
 
-void __cdecl _delete(void* p, unsigned int flags);
-
-
-// Calls FUN_00a45b60, then if bit 0 of flags is set deletes this with size 0x50, and returns this.
-// @fnv 0x00a46000
-void* __thiscall NiUVController::DestroyIfFlagged(unsigned int flags)
-{
-    ProcessAndReturnValue_00a45b60();
-    if (flags & 1)
-        _delete(this, 0x50);
-    return this;
-}
-
 // @fnv 0x00a46070
 void NiUVController::SaveBinary(NiStream& stream)
 {
@@ -107,11 +94,6 @@ void NiUVController::SaveBinary(NiStream& stream)
     stream.m_pkOstr->BinaryWrite(&m_usTextureSet, width, &width, 1);
     stream.SaveLinkID(m_spUVData.m_pObject);
 }
-
-struct BaseCall
-{
-    int Destroy();
-};
 
 // @fnv 0x00a46150
 void NiUVController::GetViewerStrings(NiViewerStringsArray* strings)
@@ -140,27 +122,11 @@ void NiUVController::Update(NiUpdateData& update)
         m_bChanged = true;
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-// Replaces the UV data reference, clears the cached key indices, and updates the time bounds.
 // @fnv 0x00a45fa0
-// pdb: NiUVController::`scalar deleting destructor' | NiUVController.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiUVController::LoadBinary
 void __thiscall NiUVController::AssignRefObj(NiUVData* apRefObj)
 {
-    if (m_spUVData.m_pObject != apRefObj)
-    {
-        NiUVData* pOld = m_spUVData.m_pObject;
-        if (pOld)
-        {
-            if (!InterlockedDecrement((volatile long*)&pOld->m_uiRefCount))
-                pOld->DeleteThis();
-        }
-        m_spUVData.m_pObject = apRefObj;
-        if (apRefObj)
-            InterlockedIncrement((volatile long*)&apRefObj->m_uiRefCount);
-    }
+    // Reset the cache even if NiPointer already holds these same tracks.
+    m_spUVData = apRefObj;
     m_uiLastUOffsetIdx = 0;
     m_uiLastVOffsetIdx = 0;
     m_uiLastUTilingIdx = 0;
@@ -185,91 +151,22 @@ void NiUVController::SetTarget(NiObjectNET* target)
     NiTimeController::SetTarget(target);
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-struct RefObject
-{
-    virtual void Acquire();
-    virtual void ReleaseObject();
-    volatile long refCount;
-
-    void DecRefCount()
-    {
-        if (InterlockedDecrement(&refCount) == 0)
-            ReleaseObject();
-    }
-};
-
-struct SharedRef
-{
-    RefObject* ptr;
-    ~SharedRef() throw()
-    {
-        if (ptr)
-            ptr->DecRefCount();
-    }
-    void Reset()
-    {
-        if (ptr)
-        {
-            ptr->DecRefCount();
-            ptr = 0;
-        }
-    }
-};
-
-extern int DAT_01098064;
-
-extern "C" void _ReadWriteBarrier();
-#pragma intrinsic(_ReadWriteBarrier)
+NiUVController::NiUVController()
+    : m_uiLastUOffsetIdx(0), m_uiLastUTilingIdx(0), m_uiLastVOffsetIdx(0),
+      m_uiLastVTilingIdx(0), m_usTextureSet(0), m_bChanged(false)
+{}
 
 // @fnv 0x00a45b60
-// src: GUESS 0x00a45b60 (confidence: low)
-int __thiscall NiUVController::ProcessAndReturnValue_00a45b60()
+// The deleting destructor at 00a46000 also invokes the inherited sized deallocator.
+NiUVController::~NiUVController()
 {
-    *(void**)this = &DAT_01098064;
-    SharedRef* owner = (SharedRef*)&m_spUVData;
-    owner->Reset();
-    // Preserve the separate member-destruction read used by the original destructor.
-    _ReadWriteBarrier();
-    owner->~SharedRef();
-    return ((BaseCall*)this)->Destroy();
+    m_spUVData = nullptr;
 }
 
-void* __cdecl Object_DispatchCommandFour(unsigned int size) throw();
-
-
-// The header has no explicit constructor; keep its initialization here while
-// inheriting all layout and member declarations from the shared class.
-struct UVControllerConstruction : NiUVController
-{
-    static void* operator new(unsigned int size) throw()
-    {
-        return Object_DispatchCommandFour(size);
-    }
-
-    UVControllerConstruction() throw()
-    {
-        *(void**)this = &DAT_01098064;
-        *(void* volatile*)&m_spUVData.m_pObject = 0;
-        _ReadWriteBarrier();
-        *(unsigned short volatile*)&m_usTextureSet = 0;
-        m_uiLastUOffsetIdx = 0;
-        m_uiLastVOffsetIdx = 0;
-        m_uiLastUTilingIdx = 0;
-        m_uiLastVTilingIdx = 0;
-        m_bChanged = 0;
-    }
-};
-
 // @fnv 0x00a45f50
-// src: EXE 0x00a45f50
-// pdb: NiUVController::CreateObject | NiUVController.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-NiUVController* __cdecl NiUVController_CreateObject() throw()
+NiObject* __cdecl NiUVController::CreateObject()
 {
-    NiUVController* p = new UVControllerConstruction;
-    return p;
+    return new NiUVController;
 }
 
 // @fnv 0x00a46020
@@ -296,34 +193,22 @@ bool NiUVController::IsEqual(NiObject* object) const
     return data->IsEqual(rhs);
 }
 
-struct CloneableObj
-{
-    void __thiscall FUN_00a6cfe0(void* pObject, unsigned int flags);
-};
-
-
-// Allocates a controller and copies its base state, key indices, texture set, and UV data.
 // @fnv 0x00a460c0
-unsigned int* __thiscall NiUVController::CloneUVData(unsigned int flags)
+NiObject* NiUVController::MakeClone(CloningProcess& process)
 {
-    NiUVController* pUVData = new UVControllerConstruction;
-
-    ((CloneableObj*)this)->FUN_00a6cfe0(pUVData, flags);
-
-    pUVData->m_uiLastUOffsetIdx = m_uiLastUOffsetIdx;
-    pUVData->m_uiLastVOffsetIdx = m_uiLastVOffsetIdx;
-    pUVData->m_uiLastUTilingIdx = m_uiLastUTilingIdx;
-    pUVData->m_uiLastVTilingIdx = m_uiLastVTilingIdx;
-    pUVData->m_usTextureSet = m_usTextureSet;
-
+    auto* dest = new NiUVController;
+    NiTimeController::CopyMemberData(dest, process);
+    dest->m_uiLastUOffsetIdx = m_uiLastUOffsetIdx;
+    dest->m_uiLastUTilingIdx = m_uiLastUTilingIdx;
+    dest->m_uiLastVOffsetIdx = m_uiLastVOffsetIdx;
+    dest->m_uiLastVTilingIdx = m_uiLastVTilingIdx;
+    dest->m_usTextureSet = m_usTextureSet;
+    // Only a controller with data resets the copied indices and time range.
+    // The pending display bit stays at the constructor default in both cases.
     if (m_spUVData.m_pObject)
-    {
-        pUVData->AssignRefObj(m_spUVData.m_pObject);
-    }
-
-    return reinterpret_cast<unsigned int*>(pUVData);
+        dest->AssignRefObj(m_spUVData.m_pObject);
+    return dest;
 }
-
 
 // Computes the time bounds from the first and last keys of each UV channel.
 // @fnv 0x00a45bc0
