@@ -161,6 +161,61 @@ struct Input final : NiBinaryStream
     }
 };
 
+void checkObjectNETLinks()
+{
+    struct Outgoing final : NiTimeController {
+        NiObjectNET& owner;
+        NiTimeController& incoming;
+        unsigned& observed;
+        Outgoing(NiObjectNET& node, NiTimeController& next, unsigned& refs)
+            : owner(node), incoming(next), observed(refs) {}
+        ~Outgoing() override
+        {
+            assert(owner.m_spControllers == this && !GetRefCount());
+            observed = incoming.GetRefCount();
+        }
+    };
+
+    NiPointer<NiExtraData> first(new NiExtraData), second(new NiExtraData);
+    first->SetName(NiFixedString("A"));
+    second->SetName(NiFixedString("B"));
+    NiPointer<NiTimeController> incoming(new NiTimeController);
+    unsigned refsAtRelease = 0;
+    NiObjectNET node;
+    node.SetControllers(new Outgoing(node, *incoming, refsAtRelease));
+    {
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x14010001;
+        assert(stream.RegisterSaveObject(first.m_pObject));
+        assert(stream.RegisterSaveObject(second.m_pObject));
+        assert(stream.RegisterSaveObject(incoming.m_pObject));
+        Input input;
+        // Null name, four extra IDs (one null and one duplicate), controller ID.
+        for (unsigned word : {0xffffffffu, 4u, 0u, 0xffffffffu, 0u, 1u, 2u})
+            input.put(word);
+        stream.m_pkIstr = &input;
+        node.LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(input.GetPosition() == input.size && !node.m_ppkExtra && !refsAtRelease);
+        node.LinkObject(stream);
+        assert(stream.m_uiLinkBlockIndex == 1 && stream.m_uiLinkIndex == 5);
+        assert(node.m_usMaxSize == 4 && node.m_usExtraDataSize == 2);
+        assert(first->GetRefCount() == 3 && second->GetRefCount() == 3);
+        // The old head dies before the node retains the incoming controller.
+        assert(refsAtRelease == 2 && node.m_spControllers == incoming.m_pObject && incoming->GetRefCount() == 3);
+    }
+    auto* removed = node.m_ppkExtra[0];
+    auto* kept = node.m_ppkExtra[1];
+    assert(node.RemoveExtraDataAt(0) && node.m_usMaxSize == 4 && node.m_usExtraDataSize == 1);
+    assert(node.m_ppkExtra[0] == kept && !node.m_ppkExtra[1]);
+    assert(removed->GetRefCount() == 1 && kept->GetRefCount() == 2);
+    node.RemoveAllExtraData();
+    assert(!node.m_ppkExtra && !node.m_usMaxSize && !node.m_usExtraDataSize && kept->GetRefCount() == 1);
+    assert(incoming->GetRefCount() == 2);
+    node.RemoveAllControllers();
+    assert(!node.m_spControllers && incoming->GetRefCount() == 1);
+}
+
 void checkStream(unsigned version, bool hasText)
 {
     constexpr unsigned none = 0xffffffffu;
@@ -389,6 +444,7 @@ int main()
     checkStream(0x0a010071, true);
     checkStream(0x0a010072, false);
     checkEmptyStream();
+    checkObjectNETLinks();
     assert(NiRefObject::ms_lObjectCount == before);
     checkTopObjects();
     checkLegacyHelper();
@@ -397,4 +453,5 @@ int main()
     std::puts("Win32 NiSequence: factory, RTTI, names, growth, deferred text/controller links and ownership passed");
     std::puts("Win32 NiSequence: KF file loading, root selection, aliases, renaming and failure cleanup passed");
     std::puts("Win32 NiSequence: preloaded legacy helper conversion, names, extras and controller ownership passed");
+    std::puts("Win32 NiObjectNET: linked extra capacity, removal and controller release order passed");
 }

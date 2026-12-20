@@ -17,6 +17,8 @@ Measured against the phase-one Win32 report at 85676127, 6,551 previously missin
 
 ## Modular measurements
 
+E346: Rebuilt Scene in int346rni with the E345 Bethesda, standalone, IO and HK inputs. All three symbol sets held: 0 standalone, 4,268 with Bethesda and 4,062 with IO/HK/Scene. No duplicates, all 93 combined input hashes stable.
+
 E345: Rebuilt all 255 Bethesda combinations in int345bs with no duplicates. The eight-library count stayed at 4,475: the 128 shader-containing subsets exchanged one stale geometry call for the typed NiObjectNET removal method. Rebuilt 82 independent and 39 scene libraries in int345rni. Independent: 0; Bethesda plus independent: 4,268 (same one-for-one change); with IO/HK/Scene: 4,063 to 4,062, one cleared and none added. Zero duplicates throughout; all 93 combined input hashes stayed fixed during the probes.
 
 E344: Rebuilt all 82 standalone and 38 scene libraries in int344ni. With the same Bethesda inputs as E338, the independent, Bethesda-plus-standalone and combined IO/HK/Scene checks held at 0, 4,268 and 4,063 unresolved names respectively. No symbol-set changes, no duplicate names, all 93 combined input hashes stable.
@@ -374,6 +376,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E346: Matched PC 00a5c0e0 reserve-before-insertion and controller handoff; the new regression failed before the change, then passed Od/O2 with four linked IDs, two retained extras and old-controller release before incoming retain. Verified all 3,020 COFF inputs before retiring nine obsolete wrappers or alternative bodies. Reassigned five mapped owners; four PC JMP records remain separate from their destinations. Restored archive smoke with the real property-state, spin lock, vector and shade units and shared clone-map fixture. Win32 archive smoke passed 18 factory round trips, endian graphs, scene and collision; tile and menu/scene tests passed. No retail game launched.
 
 - E345: Replaced the legacy NiSequence helper conversion and NiStringExtraData stand-ins with typed methods. Checked 20 address records, the string-extra virtual slots and 6,925 callback relocations. Win32 Od/O2 tests cover helper names, text keys, payload/controller pairing, controller ownership, stream versions, clone and reverse/reentrant extra removal; sequence maps, UV, transform keys, accumulator, tile cleanup and D3D9/9Ex renderer-target checks passed. Conversion starts with an already loaded helper; pre-5.0.0.11 linked-list input is still unsupported. The new E346 capacity/order regression is deliberately separate.
 
@@ -1351,6 +1355,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int343m/strict-x86 (8 rebuilt) | 116,431 | 590 | 1,150 | Strict -10/+0 names, no duplicate changes, startup -1/+0 (stream-helper factory). Net vs E280 -1,223/-7/-31, no additions; LNK1120 remains. |
 | int344m/strict-x86 (23 rebuilt) | 116,407 | 590 | 1,149 | Strict -24/+0 names, no duplicate changes, startup -1/+0 (text-key factory). Net vs E280 -1,247/-7/-32, no additions; LNK1120 remains. |
 | int345m/strict-x86 (66 rebuilt) | 116,388 | 590 | 1,149 | Strict -19/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,266/-7/-32, no additions; LNK1120 remains. |
+| int346m/strict-x86 (5 rebuilt) | 116,379 | 590 | 1,149 | Strict -9/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,275/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1471,7 +1476,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Match the PC reservation and controller order in NiObjectNET::LinkObject, verify null and duplicate entries, then consolidate the redundant scene stream wrappers.
+- Next: Verify NiSourceTexture registration and the three duplicate stream paths against PC 00a5f9a0, 00a5fa90 and 00a60600, then test the filename and child registration results independently.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

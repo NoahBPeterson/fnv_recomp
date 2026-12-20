@@ -1,4 +1,4 @@
-// gamebryo2.2/corelibs/nimain/niobjectnet.cpp: NiObjectNET, ShortArray, MorphTarget, bhkSphereShape and more (26 functions)
+// Gamebryo NiObjectNET, controller-chain ownership and related accessors.
 
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include <stddef.h>
@@ -20,41 +20,10 @@
 #include "../../../../include/NiExtraDataController.h"
 #include <cstdint>
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern char* _EmptyFS;
-
-
-inline NiFixedString::operator const char*() const
-{
-    return m_kHandle;
-}
-
 
 // PC 00a5bba0: SetExtraDataSize shares the native scene lock with insertion.
 
-// @fnv 0x00a5c080
-// pdb: NiObjectNET::LoadBinary | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiObjectNET::LoadBinary(NiStream& kStream)
-{
-    NiObject::LoadBinary(kStream);
-
-    if (kStream.m_uiNifFileVersion < 0x14010001)
-        kStream.ReadFixedString(m_kName);
-    else
-        kStream.ReadStringTableEntry(m_kName);
-
-    if (kStream.m_uiNifFileVersion < 0x0500000B)
-    {
-        kStream.ResetStreamState();
-        kStream.ResetStreamState();
-    }
-    else
-    {
-        kStream.ReadMultipleLinkIDs();
-        kStream.ResetStreamState();
-    }
-}
+// PC 00a5c080 and 00a5c0e0: typed load/link in fnv_native_objectnet_stream.inl.
 
 #pragma optimize("", off)
 // @fnv 0x0043b480
@@ -66,44 +35,6 @@ unsigned int NiNode::GetNumChildren()
 #pragma optimize("", on)
 
 // PC 0x00a5b8f0: shared scene ProcessClone lives in fnv_native_objectnet_stream.inl.
-
-// Links the object's extra data list and time controller from the stream, handling both legacy and current stream versions.
-// @fnv 0x00a5c0e0
-// pdb: NiObjectNET::LinkObject | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: uiSize, i, pkNewExtra
-void NiObjectNET::LinkObject(NiStream& kStream)
-{
-    NiObject::LinkObject(kStream);
-
-    if (kStream.m_uiNifFileVersion < 0x0500000B)
-    {
-        m_ppkExtra = (NiExtraData**)kStream.GetLoadedObject();
-    }
-    else
-    {
-        unsigned int ItemUpdateArray = kStream.GetLinkID();
-        SetExtraDataSize((unsigned short)ItemUpdateArray);
-
-        while (ItemUpdateArray > 0)
-        {
-            AddExtraData((NiExtraData*)kStream.GetLoadedObject());
-            --ItemUpdateArray;
-        }
-    }
-
-    NiTimeController* pController = (NiTimeController*)kStream.GetLoadedObject();
-    if (m_spControllers != pController)
-    {
-        if (m_spControllers)
-            m_spControllers->DecRefCount();
-
-        m_spControllers = pController;
-
-        if (m_spControllers)
-            m_spControllers->IncRefCount();
-    }
-}
 
 // The morph-target accessor sharing the PC assignment body has its own
 // implementation in nimorphdata_noehsc_variant.cpp.
@@ -128,22 +59,7 @@ void NiExtraDataController::RefreshExtraData()
     m_spExtraData = m_pkTarget->GetExtraData(m_kExtraDataName);
 }
 
-extern NiFixedString EmptyFS;
-
-// @fnv 0x00a5b950
-void __fastcall AssignFixedString(char* pThis, int, char** ppkName)
-{
-    char* pcNewName = *ppkName;
-    if (*reinterpret_cast<char**>(pThis + 8) != pcNewName)
-    {
-        if (pcNewName != *reinterpret_cast<char**>(&EmptyFS))
-            InterlockedIncrement(reinterpret_cast<volatile long*>(pcNewName - 8));
-        char* pcOldName = *reinterpret_cast<char**>(pThis + 8);
-        if (pcOldName != *reinterpret_cast<char**>(&EmptyFS))
-            InterlockedDecrement(reinterpret_cast<volatile long*>(pcOldName - 8));
-        *reinterpret_cast<char**>(pThis + 8) = pcNewName;
-    }
-}
+// PC 00a5b950: the shared interned-name setter lives in fnv_native_scene_handles.inl.
 
 // PC 00a5bfa0: RemoveAllExtraData lives with DeleteExtraData in fnv_native_objectnet_postlink.inl.
 
@@ -165,236 +81,8 @@ char const* const* __cdecl NiExtraDataController_GetRTTI()
     return &g_011f3e6c_arg1;
 }
 
-struct VStream
-{
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual bool RegisterFixedString(NiFixedString*);
-};
-struct VExtra
-{
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual void s8();
-    virtual void s9();
-    virtual void s10();
-    virtual void s11();
-    virtual void s12();
-    virtual void s13();
-    virtual void s14();
-    virtual void s15();
-    virtual void s16();
-    virtual void s17();
-    virtual void s18();
-    virtual void s19();
-    virtual void s20();
-    virtual void RegisterStreamables(VStream*);
-    virtual void t0();
-    virtual void t1();
-    virtual void t2();
-    virtual void t3();
-    virtual void t4();
-    virtual void t5();
-    virtual void t6();
-    virtual void t7();
-    virtual void t8();
-    virtual void t9();
-    virtual void t10();
-    virtual void t11();
-    virtual void t12();
-    virtual bool IsGeometryController();
-};
-struct NiObjectBase
-{
-    bool RegisterStreamables(NiStream*);
-};
-// @fnv 0x00a5c180
-// src: XBOX_PDB 0x00a5c180
-// pdb: NiObjectNET::RegisterStreamables | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: i, pkExtra
-bool __fastcall NiObjectNET_RegisterStreamables(void* thisp, int, NiStream* kStream)
-{
-    char* self = reinterpret_cast<char*>(thisp);
-    VStream* stream = reinterpret_cast<VStream*>(kStream);
-    if (!reinterpret_cast<NiObjectBase*>(thisp)->RegisterStreamables(kStream))
-        return false;
-    if (!stream->RegisterFixedString(reinterpret_cast<NiFixedString*>(self + 8)))
-        return false;
-    for (unsigned short i = 0; i < *reinterpret_cast<unsigned short*>(self + 0x14); i++)
-    {
-        VExtra* pkExtra = (*reinterpret_cast<VExtra***>(self + 0x10))[i];
-        if (pkExtra && pkExtra->IsGeometryController())
-            pkExtra->RegisterStreamables(stream);
-    }
-    VExtra* pController = *reinterpret_cast<VExtra**>(self + 0xc);
-    if (pController)
-        pController->RegisterStreamables(stream);
-    return true;
-}
-
-namespace fnv_00a5c5b0 {
-struct VExtra
-{
-    virtual void a0();
-    virtual void a1();
-    virtual void a2();
-    virtual void a3();
-    virtual void a4();
-    virtual void a5();
-    virtual void a6();
-    virtual void a7();
-    virtual void a8();
-    virtual void a9();
-    virtual void a10();
-    virtual void a11();
-    virtual void a12();
-    virtual void a13();
-    virtual void a14();
-    virtual void a15();
-    virtual void a16();
-    virtual void a17();
-    virtual void a18();
-    virtual void a19();
-    virtual void a20();
-    virtual void a21();
-    virtual void a22();
-    virtual void a23();
-    virtual void a24();
-    virtual void a25();
-    virtual void a26();
-    virtual void a27();
-    virtual void a28();
-    virtual void a29();
-    virtual void a30();
-    virtual void a31();
-    virtual void a32();
-    virtual void a33();
-    virtual void a34();
-    virtual bool IsGeometryController();
-};
-struct VCtrl
-{
-    virtual void b0();
-    virtual void b1();
-    virtual void b2();
-    virtual void b3();
-    virtual void b4();
-    virtual void b5();
-    virtual void b6();
-    virtual void b7();
-    virtual void b8();
-    virtual void b9();
-    virtual void b10();
-    virtual void b11();
-    virtual void b12();
-    virtual void b13();
-    virtual void b14();
-    virtual void b15();
-    virtual void b16();
-    virtual void b17();
-    virtual void b18();
-    virtual void b19();
-    virtual void b20();
-    virtual void b21();
-    virtual void b22();
-    virtual void b23();
-    virtual void b24();
-    virtual void b25();
-    virtual void b26();
-    virtual void b27();
-    virtual void b28();
-    virtual void b29();
-    virtual void b30();
-    virtual void b31();
-    virtual void b32();
-    virtual void b33();
-    virtual void b34();
-    virtual void b35();
-    virtual void b36();
-    virtual void b37();
-    virtual void b38();
-    virtual void b39();
-    virtual void b40();
-    virtual void b41();
-    virtual void b42();
-    virtual bool IsStreamableC();
-    char pad[0x2c - 0];
-    VCtrl* next;
-};
-struct VOut
-{
-    char p0[4];
-    unsigned int pos;
-    char p1[4];
-    unsigned int(__cdecl* write)(VOut*, void*, unsigned int, const unsigned int&, unsigned int);
-};
-struct VStream
-{
-    virtual void c0();
-    virtual void c1();
-    virtual void c2();
-    virtual void c3();
-    virtual void c4();
-    virtual void c5();
-    virtual void c6();
-    virtual void c7();
-    virtual void c8();
-    virtual void c9();
-    virtual void c10();
-    virtual void c11();
-    virtual void SaveLinkID(void*);
-    char pad[0x250 - 4];
-    VOut* out;
-    void WriteObjectLink(NiFixedString*);
-};
-struct NiObjSave
-{
-    void SaveBinaryX();
-};
-// @fnv 0x00a5c5b0
-// pdb: NiObjectNET::SaveBinary | NiObjectNET.obj | retail, call graph, high
-// pdb params: kStream
-// pdb locals: uiExtraDataSize, pkController, i, pkExtra, j
-void __fastcall SaveNiObjectLinks(char* self, int, VStream* kStream)
-{
-    reinterpret_cast<NiObject*>(self)->NiObject::LinkObject(*reinterpret_cast<NiStream*>(kStream));
-    kStream->WriteObjectLink(reinterpret_cast<NiFixedString*>(self + 8));
-    unsigned int uiStreamableExtraCount = 0;
-    unsigned short i;
-    for (i = 0; i < *reinterpret_cast<unsigned short*>(self + 0x14); i++)
-    {
-        VExtra* pkExtra = (*reinterpret_cast<VExtra***>(self + 0x10))[i];
-        if (pkExtra->IsGeometryController())
-            uiStreamableExtraCount++;
-    }
-    VOut* out = kStream->out;
-    out->pos += out->write(out, &uiStreamableExtraCount, 4, 4, 1);
-    unsigned short j;
-    for (j = 0; j < *reinterpret_cast<unsigned short*>(self + 0x14); j++)
-    {
-        VExtra* pkExtra = (*reinterpret_cast<VExtra***>(self + 0x10))[j];
-        if (pkExtra->IsGeometryController())
-            kStream->SaveLinkID(pkExtra);
-    }
-    VCtrl* pkController = *reinterpret_cast<VCtrl**>(self + 0xc);
-    while (pkController && !pkController->IsStreamableC())
-        pkController = pkController->next;
-    kStream->SaveLinkID(pkController);
-}
-}  // namespace fnv_00a5c5b0
+// PC 00a5c180 and 00a5c5b0: NiObjectNET registers and saves through
+// fnv_native_niobjectnet.inl, including its inherited sequence-helper slots.
 
 // PC 0x00a5c290: shared scene CopyMemberData lives in fnv_native_objectnet_stream.inl.
 

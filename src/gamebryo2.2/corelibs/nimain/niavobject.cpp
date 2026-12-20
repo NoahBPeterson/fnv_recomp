@@ -44,11 +44,7 @@ inline unsigned int NiBinaryStream::Write(const void* source, unsigned int bytes
     return transferred;
 }
 
-// AV overrides absent from the shared class remain ABI-compatible free functions.
-// Relocated entry points retain base operations absent from the shared headers.
-// Calls cast each address to its original member-call signature.
-void __cdecl SaveNiObjectLinks();
-void __cdecl RegisterNiObjectLinks();
+// The original load and link helpers below still use their local stream views.
 NiObjectNET* __fastcall ConstructNiObjectNET(NiObjectNET* object);
 extern const void* g_NiAVObject_vtable[];
 void __cdecl LoadNiObjectNET();
@@ -132,138 +128,8 @@ int NiAVObject::GetObjectByName_00a59e20(int param)
     return (diff - 1) & reinterpret_cast<int>(this);
 }
 
-struct FUN_00a59f00_obj
-{
-    virtual void v00()
-    {}
-    virtual void v01()
-    {}
-    virtual void v02()
-    {}
-    virtual void v03()
-    {}
-    virtual void v04()
-    {}
-    virtual void v05()
-    {}
-    virtual void v06()
-    {}
-    virtual void v07()
-    {}
-    virtual void v08()
-    {}
-    virtual void v09()
-    {}
-    virtual void v10()
-    {}
-    virtual void v11()
-    {}
-    virtual void v12()
-    {}
-    virtual void v13()
-    {}
-    virtual void v14()
-    {}
-    virtual void v15()
-    {}
-    virtual void v16()
-    {}
-    virtual void v17()
-    {}
-    virtual void v18()
-    {}
-    virtual void v19()
-    {}
-    virtual void v20()
-    {}
-    virtual void v21(void* p)
-    {}
-};
-
-// Registers the base object, attached properties and collision object.
-// @fnv 0x00a59f00
-// pdb: NiAVObject::RegisterStreamables | NiAVObject.obj | retail, call graph (shared callers), medium
-// pdb params: kStream
-// pdb locals: kPos, pkProperty
-bool __fastcall RegisterAVObjectLinks(NiAVObject* object, void*, NiStream& stream)
-{
-    if (!reinterpret_cast<bool(__thiscall*)(NiObjectNET*, NiStream&)>(RegisterNiObjectLinks)(object, stream))
-    {
-        return false;
-    }
-    NiTListItem<FUN_00a59f00_obj*>* node = reinterpret_cast<NiTListItem<FUN_00a59f00_obj*>*>(object->m_kPropertyList.m_pkHead);
-    while (node != 0)
-    {
-        FUN_00a59f00_obj*& pObj = node->m_element;
-        node = node->m_pkNext;
-        if (pObj != 0)
-        {
-            pObj->v21(&stream);
-        }
-    }
-    FUN_00a59f00_obj* pLastObj = reinterpret_cast<FUN_00a59f00_obj*>(object->m_spCollisionObject.m_pObject);
-    if (pLastObj != 0)
-    {
-        pLastObj->v21(&stream);
-    }
-    return true;
-}
-
-namespace fnv_00a5a900 {
-void* __cdecl NiMalloc(unsigned int);
-void __cdecl NiFree(void*);
-
-template <class T> inline void SerializeValue(NiStream& kStream, const T& value)
-{
-    StreamField<NiBinaryStream*>(kStream, 0x250)->Write(&value, sizeof(T));
-}
-
-struct Sub34
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    void ReadMatrixFromStream(NiStream&);
-};
-
-// Saves base data, flags, local transform, property links and the collision link.
-// @fnv 0x00a5a900
-// pdb: NiAVObject::SaveBinary | NiAVObject.obj | retail, call graph (shared callers), high
-// pdb params: kStream
-// pdb locals: iListSize, kPos, ppkProperty, i
-void __fastcall SaveAVObject(NiAVObject* object, void*, NiStream& kStream)
-{
-    reinterpret_cast<void(__thiscall*)(NiObjectNET*, NiStream&)>(SaveNiObjectLinks)(object, kStream);
-    SerializeValue(kStream, object->m_uFlags);
-    reinterpret_cast<NiColor*>(&object->m_kLocal.m_Translate)->SaveBinary(kStream);
-    reinterpret_cast<Sub34*>(&object->m_kLocal.m_Rotate)->ReadMatrixFromStream(kStream);
-    SerializeValue(kStream, object->m_kLocal.m_fScale);
-    long iNumObjects = object->m_kPropertyList.m_kItemCount.m_uiCount;
-    SerializeValue(kStream, iNumObjects);
-    if (0 < iNumObjects)
-    {
-        NiObject** ppkObjects = (NiObject**)NiMalloc(iNumObjects * 4);
-        NiTListItem<NiObject*>* pos = reinterpret_cast<NiTListItem<NiObject*>*>(object->m_kPropertyList.m_pkHead);
-        NiObject** pp = ppkObjects;
-        while (pos)
-        {
-            NiObject*& tmp = pos->m_element;
-            pos = pos->m_pkNext;
-            *pp++ = tmp;
-        }
-        for (int i = iNumObjects - 1; i >= 0; i--)
-            kStream.SaveLinkID(reinterpret_cast<const NiObject*>(ppkObjects[i]));
-        NiFree(ppkObjects);
-    }
-    kStream.SaveLinkID(reinterpret_cast<const NiObject*>(object->m_spCollisionObject.m_pObject));
-}
-}  // namespace fnv_00a5a900
+// PC 00a59f00 and 00a5a900: fnv_native_avobject_stream.inl owns both
+// stream methods. Register head-first, save properties in reverse order.
 
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(void* p);
 

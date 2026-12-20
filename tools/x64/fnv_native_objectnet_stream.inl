@@ -227,6 +227,7 @@ bool NiObjectNET::RemoveExtraData(const NiFixedString& key)
     return true;
 }
 
+// @fnv 0x00a5c080
 void NiObjectNET::LoadBinary(NiStream& stream)
 {
     NiObject::LoadBinary(stream);
@@ -299,12 +300,17 @@ void NiShadeProperty::SaveBinary(NiStream& stream)
     FnvStartup::WriteStreamValue(stream, m_uFlags);
 }
 
+// @fnv 0x00a5c0e0
 void NiObjectNET::LinkObject(NiStream& stream)
 {
     NiObject::LinkObject(stream);
     const auto count = stream.GetLinkID();
     if (count > 0xffffu)
         throw std::length_error("NIF extra-data array exceeds the object layout");
+    // Reserve for the serialized IDs, including nulls and duplicates. The PC
+    // loads into a new object; don't shrink below live entries on a relink.
+    if (count >= m_usExtraDataSize)
+        SetExtraDataSize(static_cast<unsigned short>(count));
     for (unsigned i = 0; i < count; ++i)
         if (auto* reference = stream.GetLoadedObject()) {
             auto* extra = dynamic_cast<NiExtraData*>(reference);
@@ -316,13 +322,8 @@ void NiObjectNET::LinkObject(NiStream& stream)
     auto* controller = dynamic_cast<NiTimeController*>(reference);
     if (reference && !controller)
         throw std::runtime_error("NIF controller reference has the wrong type");
-    if (controller != m_spControllers) {
-        if (controller)
-            controller->NiRefObject::IncRefCount();
-        if (m_spControllers)
-            m_spControllers->NiRefObject::DecRefCount();
-        m_spControllers = controller;
-    }
+    // The stream owns the incoming controller during this handoff.
+    SetControllers(controller);
 }
 
 // @fnv 0x00a5bba0

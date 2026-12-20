@@ -2160,15 +2160,7 @@ BSTexMapItem* __cdecl BSTexturePalette_GetItemFor(const void* texture)
     return nullptr;
 }
 
-bool __fastcall NiObjectNET_RegisterStreamables(void*, int, NiStream*);
-// @fnv 0x00a62130
-// src: XBOX_PDB 0x00a62130
-// pdb: NiSequenceStreamHelper::RegisterStreamables | NiSequenceStreamHelper.obj | debug, upstream name already matches, high
-// pdb params: stream
-bool __fastcall NiSequenceStreamHelper_RegisterStreamables(void* a, int b, NiStream* s)
-{
-    return NiObjectNET_RegisterStreamables(a, b, s);
-}
+// PC 00a62130 jumps to NiObjectNET::RegisterStreamables (00a5c180).
 
 // PC 0x00a62140 is the NiObjectNET comparison thunk in NiObjectNETEquality.inl.
 

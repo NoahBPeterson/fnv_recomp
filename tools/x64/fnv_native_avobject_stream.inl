@@ -128,6 +128,7 @@ void NiAVObject::LinkObject(NiStream& stream)
     m_spCollisionObject = collision;
 }
 
+// @fnv 0x00a59f00
 bool NiAVObject::RegisterStreamables(NiStream& stream)
 {
     if (!NiObjectNET::RegisterStreamables(stream))
@@ -140,6 +141,7 @@ bool NiAVObject::RegisterStreamables(NiStream& stream)
     return true;
 }
 
+// @fnv 0x00a5a900
 void NiAVObject::SaveBinary(NiStream& stream)
 {
     NiObjectNET::SaveBinary(stream);

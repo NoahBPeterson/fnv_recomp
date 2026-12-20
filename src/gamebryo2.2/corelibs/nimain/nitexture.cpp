@@ -185,15 +185,7 @@ int GetTextureForType(int unused, int type)
     return DAT_011f4514[index].value;
 }
 
-extern "C" void __cdecl FUN_00a5c0e0();
-// @fnv 0x00a47360
-// src: XBOX_PDB 0x00a47360
-// pdb: NiSequenceStreamHelper::LinkObject | NiSequenceStreamHelper.obj | debug, upstream name already matches, high
-// pdb params: stream
-extern "C" void __cdecl NiSequenceStreamHelper_LinkObject()
-{
-    FUN_00a5c0e0();
-}
+// PC 00a47360 jumps directly to NiObjectNET::LinkObject (00a5c0e0).
 
 // @fnv 0x00a62660
 // src: XBOX_PDB 0x00a62660

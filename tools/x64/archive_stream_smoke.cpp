@@ -1,5 +1,5 @@
-// Exercise the exact AMD64 archive, BSFile, FileFinder and zlib objects
-// that the strict game link uses, including the production AMD64 engine heap.
+// Exercise the strict link's archive, file and scene code with the production heap.
+#define FNV_TEST_COMPILED_PROPERTY_STATE
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "NiStream.h"
 #include "BSStream.h"
@@ -59,13 +59,9 @@ void ClearArchiveTables();
 void NiStream__SDMInit();
 void NiStream__SDMShutdown();
 NiObject* NiNode_CreateObject();
-// The payload clones do not look up scene pointers. Keep the same map
-// prefix as the scene clone context; a map access would fail this test.
-class CloningProcess {
-public:
-    void* clones = nullptr;
-    void* processed = nullptr;
-};
+// Use the shared test maps in the real CloningProcess layout.
+#include <cassert>
+#include "ni_clone_maps_smoke.inl"
 namespace fnv_00af5320 { Archive* FindArchiveByName(const char*); }
 
 namespace {
@@ -304,7 +300,7 @@ bool CheckExtraData(NiStream& stream, NiBinaryStream& input, const char* name, c
         stream.m_pkOstr = nullptr;
         CHECK(output.bytes == payload);
         if (checkClone) {
-            CloningProcess context;
+            TestContext context;
             NiPointer<NiObject> copy(object->MakeClone(context));
             CHECK(copy.m_pObject && copy.m_pObject != object.m_pObject);
             CHECK(copy->IsEqual(object.m_pObject) && object->IsEqual(copy.m_pObject));

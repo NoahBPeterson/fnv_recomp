@@ -4,6 +4,7 @@
 #include "fnv_native_nirtti.inl"
 #include "fnv_native_niobject.inl"
 #include "NiPropertyLookup.inl"
+#include "NiControllerChain.inl"
 #include "../../src/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp"
 #include "fnv_native_extra_types.h"
 #include "../../src/gamebryo2.2/corelibs/nimain/nistringextradata.cpp"
@@ -26,7 +27,7 @@ NiUpdateData::NiUpdateData() : fTime(0), pad1(0), pad2(0), pad3(0), pad4(0), pad
 // a call to one is a test failure. No model/I/O/ownership operation is
 // substituted. The strict game link keeps reporting any missing ones.
 #define UNTESTED_SCENE(method) method { std::abort(); }
-#ifndef FNV_TEST_COMPILED_NIOBJECT
+#if !defined(FNV_TEST_COMPILED_NIOBJECT) && !defined(FNV_TEST_COMPILED_PROPERTY_STATE)
 UNTESTED_SCENE(void NiAVObject::PreAttachUpdateProperties(NiNode*))
 UNTESTED_SCENE(void NiNode::UpdatePropertiesDownwardPass(NiPropertyState*))
 #endif

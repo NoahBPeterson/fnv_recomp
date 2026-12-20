@@ -344,9 +344,7 @@ private:
     if path == 'src/gamebryo2.2/corelibs/niparticle/nimeshpsysdata.cpp':
         return drop_functions(source, r'(?m)^template <>\ninline NiTObjectArray<NiPointer<NiAVObject> >::NiTObjectArray\([^{};]*\{')
     if path == NIMAIN + 'niobjectnet.cpp':
-        for signature in (r'void NiObjectNET::(?:LoadBinary|LinkObject)\(NiStream& kStream\)',
-                          r'unsigned int NiNode::GetNumChildren\(\)'):
-            source = drop_functions(source, r'(?m)^' + signature + r'\s*\{')
+        source = drop_functions(source, r'(?m)^unsigned int NiNode::GetNumChildren\(\)\s*\{')
         return '#include "NiStream.h"\n' + source.replace('#include "fnv_native_niobjectnet.inl"\n', '')
     if path == NIMAIN + 'niavobject.cpp':
         return '#include "NiStream.h"\n' + source.replace('#include "fnv_native_avobject.inl"\n', '')

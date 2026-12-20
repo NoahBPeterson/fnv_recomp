@@ -1714,26 +1714,8 @@ void A5D6E0This::AppendCameraPathEntries(NiTArray<BGSCameraPath*, NiTMallocInter
     }
 }
 
-extern void __cdecl NiObjectNET_CopyMembers();
-
-// @fnv 0x00a5d7a0
-// src: XBOX_PDB 0x00a5d7a0
-// pdb: NiProperty::CopyMembers | NiProperty.obj | debug, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void __cdecl NiProperty_CopyMembers()
-{
-    NiObjectNET_CopyMembers();
-}
-
-void __cdecl SaveNiObjectLinks();
-// @fnv 0x00a5d7b0
-// src: XBOX_PDB 0x00a5d7b0
-// pdb: NiSequenceStreamHelper::SaveBinary | NiSequenceStreamHelper.obj | debug, upstream name already matches, high
-// pdb params: stream
-void __cdecl NiSequenceStreamHelper_SaveBinary()
-{
-    SaveNiObjectLinks();
-}
+// PC 00a5d7a0 and 00a5d7b0 are direct jumps to NiObjectNET::CopyMemberData
+// and NiObjectNET::SaveBinary, respectively. Derived classes inherit both.
 
 extern int DAT_0101dce4;
 extern char DAT_011f4400;

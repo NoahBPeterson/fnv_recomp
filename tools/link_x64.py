@@ -504,6 +504,17 @@ def run_archive_stream_smoke(cl, env, out, objects, manifest, stream_build, reta
     arch = env['VSCMD_ARG_TGT_ARCH']
     zlib = [obj for obj, unit in zip(objects, manifest['units'])
             if unit['source'].startswith('third_party/zlib-1.2.1/')]
+    # Use the game objects for vector normalization, the recursive property
+    # lock, both property traversal slots and the default shade owner.
+    scene_sources = (
+        'src/bscore/bsspinlock_h_unit.cpp',
+        'src/gamebryo2.2/corelibs/nimain/console/nipoint3_h_unit.cpp',
+        'src/gamebryo2.2/corelibs/nimain/nipropertystate.cpp',
+        'src/gamebryo2.2/corelibs/nimain/nishadeproperty.cpp',
+    )
+    scene = [obj for obj, unit in zip(objects, manifest['units']) if unit['source'] in scene_sources]
+    if len(scene) != len(scene_sources):
+        raise ValueError('Archive smoke needs a complete set of scene property and lock objects')
     sources = stream_build / 'sources'
     includes = sources / 'include'
     if not (includes / 'fnv_native_archive_payload.inl').is_file():
@@ -522,7 +533,7 @@ def run_archive_stream_smoke(cl, env, out, objects, manifest, stream_build, reta
     support = compile_support(cl, env, out, 'zlib_memory')
     image = out / 'archive-stream-smoke.exe'
     subprocess.run([str(linker), *options, '/OUT:' + image.name, str(test), str(support),
-                    str(native), str(allocator), *map(str, (*nistream, *sdm, *zlib)), 'user32.lib'],
+                    str(native), str(allocator), *map(str, (*nistream, *sdm, *scene, *zlib)), 'user32.lib'],
                    cwd=out, env=env, check=True)
     if not is_native_image(image, arch):
         raise RuntimeError(f'archive stream smoke did not link to a {arch} executable')

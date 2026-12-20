@@ -20,6 +20,7 @@ NiObjectNET::~NiObjectNET()
 
 const NiRTTI* NiObjectNET::GetRTTI() const { return &FnvStartup::NiObjectNETRTTI; }
 
+// @fnv 0x00a5c180
 bool NiObjectNET::RegisterStreamables(NiStream& stream)
 {
     if (!NiObject::RegisterStreamables(stream) || !stream.RegisterFixedString(m_kName))
@@ -33,6 +34,7 @@ bool NiObjectNET::RegisterStreamables(NiStream& stream)
     return true;
 }
 
+// @fnv 0x00a5c5b0
 void NiObjectNET::SaveBinary(NiStream& stream)
 {
     NiObject::SaveBinary(stream);
