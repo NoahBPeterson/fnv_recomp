@@ -1,4 +1,5 @@
 #include "../../include/SettingT.h"
+#include "NiParticleTypes.h"
 
 // src/staging/blk_00620000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -4633,9 +4634,7 @@ float __cdecl BSMIN(float a, float b);
 float __cdecl BSMAX_00404010(float a, float b);
 void __cdecl FUN_00b57e30(Obj* apObject, int abFaceGenModel, int abSkipPreCache);
 
-extern Rtti DAT_012024e8;
 extern Rtti DAT_01202540;
-extern Rtti NiMeshParticleSystem_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202538 (old: DAT_01202538/g_01202538)
 extern Rtti NiPSysMeshUpdateModifier_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202530 (old: DAT_01202530/g_01202530)
 extern Rtti DAT_01202528;
 extern Rtti DAT_011f4acc;
@@ -4678,7 +4677,7 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
     pChild6 = apParticleSystem->GetFirstChild();
     while (pChild6)
     {
-        if (NiObject_IsKindOf(&DAT_012024e8, pChild6))
+        if (reinterpret_cast<const NiObject*>(pChild6)->IsKindOfType(&NiParticleTypes::EmitterController))
         {
             Obj* extra8 = pChild6;
             lim3 = NiObject_DynamicCast(&DAT_01202540, extra8->GetEmitterNode());
@@ -4708,7 +4707,7 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
         Xform XA;
         NiPoint3 minPt3;
         NiPoint3 mask2;
-        if (NiObject_IsKindOf(&NiMeshParticleSystem_ms_RTTI, apParticleSystem))
+        if (reinterpret_cast<const NiObject*>(apParticleSystem)->IsKindOfType(&NiParticleTypes::MeshSystem))
         {
             int aIi;
             Obj* aLo;

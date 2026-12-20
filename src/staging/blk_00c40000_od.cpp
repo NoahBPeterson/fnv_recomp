@@ -7,6 +7,7 @@
 
 #pragma pack(push, 4)
 #include "../../include/MemoryManagerGlobals.h"
+#include "NiParticleTypes.h"
 #include "../../include/NiColor.h"
 #include "../../include/NiColorA.h"
 #include "../../include/NiRTTI.h"
@@ -6049,7 +6050,6 @@ int FUN_00c50ec0_cls::FindItemIndex(int apChild) {
 }
 
 
-extern const NiRTTI DAT_012024e0;
 extern const NiRTTI DAT_01203340;
 
 void __cdecl FNV_Warning(const char* fmt, ...);
@@ -6110,7 +6110,7 @@ bool __cdecl SetParticleSystemTarget(NiAVObject* pkObject, int iTarget)
             if (!pkObject)
                 bIsMaster = false;
             else
-                bIsMaster = pkObject->GetRTTI() == &DAT_012024e0;
+                bIsMaster = pkObject->GetRTTI() == &NiParticleTypes::System;
             if (bIsMaster)
             {
                 pkMaster = (MasterPSys*)pkObject;

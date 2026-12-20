@@ -1,5 +1,6 @@
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../include/ScreenCustomSplatter.h"
+#include "NiParticleTypes.h"
 #include "../../include/NiCamera.h"
 #include "../../include/NiBlendViewer.h"
 #include "../../include/NiNode.h"
@@ -1685,7 +1686,6 @@ int TreeCtrlCallback(NiObject* pkObject, int iType, int iCommand)
     return iResult;
 }
 
-extern const NiRTTI DAT_012024e0;
 NiObject* __cdecl NiObject_DynamicCast(const NiRTTI*, NiObject*);
 
 const char* __cdecl PrepareScriptMessage(const char* msg, bool flag);
@@ -1784,7 +1784,7 @@ void __thiscall HostClass::SendModifierMessages(int a1, NiObject* apObject)
     ObjClass* res;
     Holder_004d9100* b2;
     int bo;
-    res = (ObjClass*)NiObject_DynamicCast(&DAT_012024e0, apObject);
+    res = (ObjClass*)NiObject_DynamicCast(&NiParticleTypes::System, apObject);
     if (res)
     {
         b2 = new Holder_004d9100(0x80, 0x80);

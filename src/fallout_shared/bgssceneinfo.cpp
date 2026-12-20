@@ -2,6 +2,7 @@ extern "C" unsigned char DAT_01188694[];
 extern "C" unsigned char DAT_01188698[];
 
 #include "../../include/SettingT.h"
+#include "NiParticleTypes.h"
 #include "../../include/BSShaderLightingProperty.h"
 
 // src/fallout_shared/bgssceneinfo.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/bgssceneinfo.cpp).
@@ -1028,7 +1029,7 @@ extern StatDetector* DAT_011dea10;
 extern StatUnique DAT_011c5b30;
 
 extern StatTextureCount DAT_011c5a90;
-extern char DAT_01202de8, DAT_011c7d34, DAT_011f4a28, DAT_012024e0;
+extern char DAT_01202de8, DAT_011c7d34, DAT_011f4a28;
 bool __cdecl NiObject_IsKindOf(const void*, const void*);
 void* __cdecl NiObject_DynamicCast(const void*, const void*);
 bool __cdecl TESObjectREFR_HasTimeControllers(StatObject*);
@@ -1219,7 +1220,7 @@ void SceneStatistics::BGSSceneInfo_CollectSceneDataRecursive(StatObject* ap3D, i
                         counts[12]++;
                 }
             }
-            StatObject* lines1 = (StatObject*)NiObject_DynamicCast(&DAT_012024e0, ap3D);
+            StatObject* lines1 = (StatObject*)NiObject_DynamicCast(&NiParticleTypes::System, ap3D);
             if (lines1)
             {
                 counts[5]++;

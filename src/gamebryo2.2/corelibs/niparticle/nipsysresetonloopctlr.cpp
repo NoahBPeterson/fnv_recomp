@@ -3,19 +3,17 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/StrArr.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiInterpController.h"
 
-extern "C"
-{
-    extern void* NiPSysResetOnLoopCtlr_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012026a8 (old: g_012026a8)
-}
 
 // @fnv 0x00c28400
 // src: COMMUNITY 0x00c28400
-void* __cdecl NiPSysResetOnLoopCtlr_GetRTTI()
+const NiRTTI* __cdecl NiPSysResetOnLoopCtlr_GetRTTI()
 {
-    return &NiPSysResetOnLoopCtlr_ms_RTTI;
+    return &NiParticleTypes::ResetOnLoopController;
 }
 
 void __cdecl FUN_00a6d290();
@@ -37,7 +35,6 @@ NiPSysResetOnLoopCtlr* __thiscall NiPSysResetOnLoopCtlr::Destroy(unsigned int fl
     return this;
 }
 
-extern char const* const g_01202538_arg1;
 struct RTTI_00c284f0
 {
     int _00;
@@ -53,7 +50,7 @@ struct Cls_00c284f0
 {
     bool __thiscall IsTargetOfType();
 };
-// Checks whether the object at offset 0x2c exists and its RTTI chain contains g_01202538_arg1, returning true if found.
+// PC checks the entire target RTTI chain, including derived systems.
 // @fnv 0x00c284f0
 bool __thiscall Cls_00c284f0::IsTargetOfType()
 {
@@ -63,15 +60,13 @@ bool __thiscall Cls_00c284f0::IsTargetOfType()
     RTTI_00c284f0* pkRTTI = pkTarget->GetRTTI();
     for (; pkRTTI; pkRTTI = pkRTTI->m_pkBase)
     {
-        if (pkRTTI == (RTTI_00c284f0*)&g_01202538_arg1)
+        if (static_cast<const void*>(pkRTTI) == &NiParticleTypes::System)
             return true;
     }
     return false;
 }
 
 void __stdcall FUN_00a6d830(StrArr*);
-char* __cdecl _FUN_00a7d330(void*);
-// Appends the string returned by _FUN_00a7d330(g_012026a8) to pkStrings, growing the array if the position is at or past its size.
 // @fnv 0x00c28520
 // src: XBOX_PDB 0x00c28520
 // pdb: NiPSysResetOnLoopCtlr::GetViewerStrings | NiPSysResetOnLoopCtlr.obj | retail, upstream name already matches, high
@@ -79,7 +74,7 @@ char* __cdecl _FUN_00a7d330(void*);
 void __stdcall NiPSysResetOnLoopCtlr_GetViewerStrings(StrArr* pkStrings)
 {
     FUN_00a6d830(pkStrings);
-    char* pcString = _FUN_00a7d330(NiPSysResetOnLoopCtlr_ms_RTTI);
+    char* pcString = NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::ResetOnLoopController.m_pcName);
     unsigned int uiPos = pkStrings->m_usSize;
     unsigned int uiSize = pkStrings->m_usMaxSize;
     if (uiPos >= uiSize)

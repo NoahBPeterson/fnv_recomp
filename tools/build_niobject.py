@@ -22,6 +22,7 @@ RANGE = 'src/gamebryo2.2/corelibs/nimain/nirangeloddata.cpp'
 # the independently linkable Gamebryo foundation.
 SCENE_CONSUMERS = {
     'NiControllerChain': 'include/NiControllerChain.inl',
+    'NiParticleRTTI': 'include/NiParticleRTTI.inl',
     # Lookup uses BSSystem path normalization and the BSCore recursive lock.
     'BSTexturePaletteLookup': ['include/BSTexturePaletteLookup.inl', 'include/BSTexturePaletteMap.inl'],
     'NiLODNode': 'src/gamebryo2.2/corelibs/nimain/nilodnode.cpp',

@@ -1,4 +1,5 @@
 #include <string.h>
+#include "NiParticleTypes.h"
 #pragma intrinsic(memcpy)
 #include "../../../include/BSFadeNode.h"
 #include "../../../include/BSTempEffect.h"
@@ -622,7 +623,6 @@ void BSTempEffectParticle::AttachModel(Parent* apParent, NiMatrix3 rotation, NiP
     }
 }
 
-extern NiRTTI DAT_012024e0;
 extern NiRTTI DAT_01202548;
 struct NodeX
 {
@@ -649,7 +649,7 @@ void __thiscall BSTempEffectParticle::CollectUniqueChildValues(NiNode* apNode, A
 {
     if (apNode)
     {
-        ArrP* p = (ArrP*)NiObject_DynamicCast(&DAT_012024e0, apNode);
+        ArrP* p = reinterpret_cast<ArrP*>(apNode->DynamicCast(&NiParticleTypes::System));
         if (p)
         {
             unsigned int i;

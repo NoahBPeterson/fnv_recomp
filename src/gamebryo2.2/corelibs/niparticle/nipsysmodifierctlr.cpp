@@ -1,6 +1,8 @@
 // gamebryo2.2/corelibs/niparticle/nipsysmodifierctlr.cpp: particle modifier controllers (9 functions)
 
 #include "../../../../include/NiTStringPointerMap.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
 #include "nipsysmodifierctlr_decls.h"
 #include "../../../../include/NiPSysModifierCtlr.h"
 #include "../../../../include/NiSingleInterpController.h"
@@ -108,7 +110,6 @@ NiPSysModifierCtlr* __fastcall DestroyModifierController(NiPSysModifierCtlr* con
 }
 
 namespace fnv_00c31530 {
-extern NiRTTI DAT_012024e0;
 extern void* DAT_0109b220;
 
 struct NiParticleSystemRuntime
@@ -129,7 +130,7 @@ bool __fastcall IsTargetParticleSystem(NiPSysModifierCtlr* controller, void*, Ni
         const NiRTTI* pkRTTI = pkTarget->GetRTTI();
         while (pkRTTI != 0)
         {
-            if (pkRTTI == &DAT_012024e0)
+            if (pkRTTI == &NiParticleTypes::System)
             {
                 if (controller->m_kModifierName.m_kHandle != DAT_0109b220 && controller->m_pkTarget != 0)
                 {
@@ -157,55 +158,12 @@ void NiPSysModifierCtlr::LinkObject(NiStream& kStream)
         reinterpret_cast<NiParticleSystem*>(this)->FindModifier();
 }
 
-struct FUN_00c315b0_arr
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short m_iCap;
-    unsigned short m_iArrayLength;
-    unsigned short unk0C;
-    unsigned short m_iGrowBy;
-    void FUN_0096ad30(unsigned int newSize);
-    void FUN_0096ae90(unsigned int index, void*& item);
-};
-
-extern void __stdcall FUN_00a390a0(FUN_00c315b0_arr* arr);
-extern void* __cdecl NiViewerStrings_NiGetViewerString_Title(void* p);
-extern void* __cdecl NiGetViewerString_00a7d5e0(const char* pcPrefix, void* pcValue);
-extern void* DAT_012027c8;
-
 // @fnv 0x00c315b0
-// pdb: NiPSysModifierCtlr::GetViewerStrings | NiPSysModifierCtlr.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall AppendModifierInfo(NiPSysModifierCtlr* controller, void*, void* arg)
+void NiPSysModifierCtlr::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    FUN_00c315b0_arr* arr = (FUN_00c315b0_arr*)arg;
-    FUN_00a390a0(arr);
-    void* v1 = NiViewerStrings_NiGetViewerString_Title(DAT_012027c8);
-    unsigned int count = arr->m_iArrayLength;
-    if (count >= arr->m_iCap)
-    {
-        arg = v1;
-        arr->FUN_0096ad30(count + arr->m_iGrowBy);
-    }
-    else
-    {
-        arg = v1;
-    }
-    arr->FUN_0096ae90(count, arg);
-    void* pModifierName = controller->m_kModifierName.m_kHandle;
-    void* pNameString = NiGetViewerString_00a7d5e0("Modifier Name", pModifierName);
-    count = arr->m_iArrayLength;
-    if (count >= arr->m_iCap)
-    {
-        arg = pNameString;
-        arr->FUN_0096ad30(count + arr->m_iGrowBy);
-    }
-    else
-    {
-        arg = pNameString;
-    }
-    arr->FUN_0096ae90(count, arg);
+    NiSingleInterpController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::ModifierController.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5e0("Modifier Name", m_kModifierName.m_kHandle));
 }
 
 // @fnv 0x00a57780

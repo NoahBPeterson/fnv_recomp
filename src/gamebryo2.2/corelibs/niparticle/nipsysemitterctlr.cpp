@@ -1,6 +1,8 @@
 // gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp: particle emitter controllers (39 functions)
 
 #include "NiObject.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
 #include "NiRefObject_inline.h"
 #include "../../../../include/NiBoolInterpController.h"
 #include "../../../../include/NiBoolInterpolator.h"
@@ -197,12 +199,11 @@ void __fastcall NiPSysEmitterCtlr_Stop(NiPSysEmitterCtlr* self, int unused)
     self->NiTimeController::Stop();
 }
 
-extern const char* const g_01203340_arg1;
 // @fnv 0x00c1c2f0
 // src: COMMUNITY 0x00c1c2f0
-const char* const* __cdecl NiPSysEmitterCtlr_GetRTTI()
+const NiRTTI* NiPSysEmitterCtlr::GetRTTI() const
 {
-    return &g_01203340_arg1;
+    return &NiParticleTypes::EmitterController;
 }
 
 extern int DAT_011ae754;
@@ -519,31 +520,13 @@ NiBlendInterpolator* NiPSysEmitterCtlr::GetBlendInterpolator(unsigned short inde
     return nullptr;
 }
 
-char* __cdecl _FUN_00a7d330(char*);
-void __stdcall AppendModifierInfo(StrArr*);
-
 // @fnv 0x00c1ce70
-// pdb: NiPSysEmitterCtlr::GetViewerStrings | NiPSysEmitterCtlr.obj | retail, call graph, high
-// pdb params: pkStrings
-void __fastcall AppendEmitterViewerStrings(NiPSysEmitterCtlr* self, int unused, StrArr* pkStrings)
+void NiPSysEmitterCtlr::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    AppendModifierInfo(pkStrings);
-    char* pcString = _FUN_00a7d330((char*)g_01203340_arg1);
-    unsigned int uiIndex = pkStrings->m_usSize;
-    unsigned int uiSize = pkStrings->m_usMaxSize;
-    if (uiIndex >= uiSize)
-    {
-        unsigned int uiGrow = pkStrings->m_usGrowBy;
-        pkStrings->SetSize(uiGrow + uiIndex);
-    }
-    pkStrings->SetAt(uiIndex, pcString);
-    NiInterpolator* pkInterp = self->m_spEmitterActiveInterpolator.m_pObject;
-    if (pkInterp)
-    {
-        void** vtbl = *(void***)pkInterp;
-        void(__thiscall * fn)(NiInterpolator*, StrArr*) = (void(__thiscall*)(NiInterpolator*, StrArr*))vtbl[0x60 / 4];
-        fn(pkInterp, pkStrings);
-    }
+    NiPSysModifierCtlr::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::EmitterController.m_pcName));
+    if (m_spEmitterActiveInterpolator.m_pObject)
+        m_spEmitterActiveInterpolator.m_pObject->GetViewerStrings(strings);
 }
 
 extern int DAT_0109a864;

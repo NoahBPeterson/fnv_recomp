@@ -1,4 +1,5 @@
 #include "../../../../include/FlameProjectile.h"
+#include "NiParticleTypes.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiNode.h"
 #include "../../../../include/BeamProjectile.h"
@@ -128,7 +129,6 @@ struct Particle
 
 bool __cdecl NiObject_IsKindOf(RTTI const* rtti, NiObject* object);
 
-extern void* g_01202560;
 extern int g_01202500_arg1;
 extern double _DAT_01012060;
 
@@ -146,7 +146,7 @@ float GetMaxParticleGlobalValue(NiNode* apObject)
     {
         NiNode* root;
 
-        if (NiObject_IsKindOf(reinterpret_cast<RTTI const*>(&g_01202560), apObject))
+        if (apObject->IsKindOfType(&NiParticleTypes::StripSystem))
         {
             Particle* particle = reinterpret_cast<Particle*>(apObject);
 

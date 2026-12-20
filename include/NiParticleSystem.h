@@ -48,7 +48,6 @@ class NiParticleSystem : public NiParticles
     void FindModifier();
     NiPSysModifier* GetModifier(const NiFixedString& name);
     void UpdateParticleSystem(NiUpdateData& UpdateData, unsigned int uFlags);
-    void WriteParticleSystemInfo(StrArr* pkStrings);
 
     union
     {

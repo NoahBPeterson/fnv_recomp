@@ -1,4 +1,5 @@
 #include "../../../../include/Actor.h"
+#include "NiParticleTypes.h"
 #include "../../../../include/BeamProjectile.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiGeometry.h"
@@ -84,7 +85,6 @@ void BeamProjectile::FinishLoadGame_009abef0(BGSLoadFormBuffer* apLoadGameBuffer
 
 bool __cdecl NiObject_IsKindOf(NiRTTI const*, NiAVObject*);
 extern const NiRTTI g_01202680_arg1;
-extern const NiRTTI g_01202538_arg1;
 extern const NiRTTI g_01202508;
 extern NiPoint3 NiPoint3_ZERO;
 struct FUN_004d7d50_StandIn
@@ -174,7 +174,7 @@ void BeamProjectile::ScaleBeamGeometryLength(NiAVObject* apGeometry, float afSca
         {
             if (NiObject_IsKindOf(&g_01202680_arg1, (NiAVObject*)data))
             {
-                if (NiObject_IsKindOf(&g_01202538_arg1, apGeometry))
+                if (NiObject_IsKindOf(&NiParticleTypes::System, apGeometry))
                 {
                     FUN_004d7d50_StandIn* node = (FUN_004d7d50_StandIn*)apGeometry;
                     for (unsigned int i = 0; i < node->NiParticleSystem_GetModifierCount(); i++)
@@ -1156,7 +1156,6 @@ struct Holder
 };
 
 extern char DAT_01202558;
-extern char DAT_012024e0;
 extern char DAT_01202508;
 extern BeamVertex DAT_011f426c;
 
@@ -1176,7 +1175,7 @@ float BeamProjectile::FindBeamGeometryLength(NiGeometry* apGeometry)
     {
         if (NiObject_IsKindOf(&DAT_01202558, actor))
         {
-            if (NiObject_IsKindOf(&DAT_012024e0, apGeometry))
+            if (NiObject_IsKindOf(&NiParticleTypes::System, apGeometry))
             {
                 FUN_004d7d50_StandIn* owner = (FUN_004d7d50_StandIn*)apGeometry;
                 for (unsigned int i = 0; best == 0.0f && i < owner->NiParticleSystem_GetModifierCount(); ++i)

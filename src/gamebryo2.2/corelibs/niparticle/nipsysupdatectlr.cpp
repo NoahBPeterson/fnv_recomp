@@ -3,16 +3,15 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/StrArr.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
 
-struct GlobalObjectO2_00a7b610;
-
-extern GlobalObjectO2_00a7b610 NiPSysUpdateCtlr_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202690 (old: DAT_01202690/g_01202690)
 
 // @fnv 0x00c27130
 // src: COMMUNITY 0x00c27130
-GlobalObjectO2_00a7b610* __cdecl NiPSysUpdateCtlr_GetRTTI()
+const NiRTTI* __cdecl NiPSysUpdateCtlr_GetRTTI()
 {
-    return &NiPSysUpdateCtlr_ms_RTTI;
+    return &NiParticleTypes::UpdateController;
 }
 
 extern char const* const g_011dfe40_arg1;
@@ -177,14 +176,6 @@ void FnvNode::NiPSysUpdateCtlr_SetTarget(FnvNode* pkTarget)
 }
 
 void __stdcall FUN_00a6d830(StrArr*);
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
-
-struct GlobalObjectO2_00a7b610
-{
-    const char* m_pcName;
-};
-
-// Appends the string returned by FUN_00a7d330(g_01202690.m_pcName) to pkStrings, growing it via SetSize when full and storing at index m_usSize.
 // @fnv 0x00c27300
 // src: XBOX_PDB 0x00c27300
 // pdb: NiPSysUpdateCtlr::GetViewerStrings | NiPSysUpdateCtlr.obj | retail, upstream name already matches, high
@@ -192,7 +183,7 @@ struct GlobalObjectO2_00a7b610
 void __stdcall NiPSysUpdateCtlr_GetViewerStrings(StrArr* pkStrings)
 {
     FUN_00a6d830(pkStrings);
-    char* str = NiViewerStrings_NiGetViewerString_Title(NiPSysUpdateCtlr_ms_RTTI.m_pcName);
+    char* str = NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::UpdateController.m_pcName);
     unsigned int size = pkStrings->m_usSize;
     if (size >= pkStrings->m_usMaxSize)
     {
@@ -336,7 +327,6 @@ extern "C" void _ReadWriteBarrier();
 extern float g_01015f5c;
 extern float g_010be6a8;
 extern double g_010241b0;
-extern char g_012024e8;
 
 struct SpawnedTarget
 {
@@ -475,37 +465,14 @@ struct SpawnedController
     void NiPSysUpdateCtlr_Update(const float* UpdateData);
 };
 
-struct KindRtti
-{
-    const char* m_name;
-    const KindRtti* m_base;
-    const KindRtti* GetBaseRTTI() const
-    {
-        return m_base;
-    }
-};
-
-__forceinline bool ObjIsKindOf(SpawnedItem* obj, const KindRtti* rtti)
-{
-    const KindRtti* tmp = (const KindRtti*)obj->v02();
-    while (tmp)
-    {
-        if (tmp == rtti)
-        {
-            return true;
-        }
-        tmp = tmp->GetBaseRTTI();
-    }
-    return false;
-}
-
-__forceinline bool StaticIsKindOf(const KindRtti* rtti, SpawnedItem* obj)
+inline bool StaticIsKindOf(const NiRTTI* rtti, SpawnedItem* obj)
 {
     if (!obj)
-    {
         return false;
-    }
-    return ObjIsKindOf(obj, rtti);
+    for (auto* type = reinterpret_cast<const NiRTTI*>(obj->v02()); type; type = type->m_pkBaseRTTI)
+        if (type == rtti)
+            return true;
+    return false;
 }
 
 // @fnv 0x00c271c0
@@ -524,7 +491,7 @@ void SpawnedController::NiPSysUpdateCtlr_Update(const float* UpdateData)
     SpawnedTarget* pTarget = 0;
     while (pItem)
     {
-        if (StaticIsKindOf((const KindRtti*)&g_012024e8, pItem))
+        if (StaticIsKindOf(&NiParticleTypes::EmitterController, pItem))
         {
             pHitItem = pItem;
             pTarget = pItem->m_3C;

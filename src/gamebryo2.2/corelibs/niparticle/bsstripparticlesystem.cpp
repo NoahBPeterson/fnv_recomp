@@ -3,6 +3,8 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/NiParticleSystem.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
 #include "../../../../include/NiRenderer.h"
 #include "../../../../include/StrArr.h"
 
@@ -12,17 +14,17 @@ struct BSStripParticleSystem : NiParticleSystem
 {
     void RenderImmediate(NiRenderer*);
     void OnVisible(NiCullingProcess&);
-    void AppendString(StrArr*);
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     BSStripParticleSystem* CreateParticleSystem(CloningProcess& process);
 };
 
-void* g_01202560;
 
 // @fnv 0x00c257c0
 // src: COMMUNITY 0x00c257c0
-void* __cdecl BSStripParticleSystem_GetRTTI()
+const NiRTTI* BSStripParticleSystem::GetRTTI() const
 {
-    return &g_01202560;
+    return &NiParticleTypes::StripSystem;
 }
 
 // @fnv 0x00c25730
@@ -37,19 +39,11 @@ void __thiscall BSStripParticleSystem::RenderImmediate(NiRenderer* apkRenderer)
         ((void(__thiscall*)(NiRenderer*, BSStripParticleSystem*))(*(void***)pkRenderer)[112])(pkRenderer, this);
 }
 
-char* __cdecl _FUN_00a7d330(void*);
-// Calls WriteParticleSystemInfo, gets a string from g_01202560, grows pkStrings if its count reached capacity, then stores the string at the current count.
 // @fnv 0x00c25770
-// pdb: BSStripParticleSystem::GetViewerStrings | BSStripParticleSystem.obj | retail, object-file run extension, low
-// pdb params: pkStrings
-void BSStripParticleSystem::AppendString(StrArr* pkStrings)
+void BSStripParticleSystem::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    WriteParticleSystemInfo(pkStrings);
-    char* s = _FUN_00a7d330(g_01202560);
-    unsigned int n = pkStrings->m_usSize;
-    if (n >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(n + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(n, s);
+    NiParticleSystem::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::StripSystem.m_pcName));
 }
 
 extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int size);

@@ -20,6 +20,9 @@
 #include "fnv_native_allocator.h"
 #include "fnv_startup_scene.h"
 #include "NiRTTI.h"
+#include "NiControllerTypes.h"
+#include "NiGeometryRTTI.h"
+#include "NiParticleTypes.h"
 #include "NiViewerStrings.h"
 #include "NiTPrimitiveArray.h"
 #include "NiBlendBoolInterpolator.h"
@@ -35,11 +38,13 @@
 #include "NiPSysEmitter.h"
 #include "NiUpdateData.h"
 #include "NiParticleSystem.h"
+#include "NiParticlesData.h"
 #include "NiTrackRecords.h"
 #include "fnv_animation_keys.h"
 #include "../../src/bsshader/bsfadenode_viewer.inl"
 void* __cdecl _NiMalloc(unsigned);
 void __cdecl _NiFree(void*);
+extern NiRTTI DAT_011f49e4; // NiTimeController from the scene provider.
 #include "emitter_bodies.inl"
 
 // As in blend_stream_smoke, isolate unrelated virtuals and the local
@@ -99,21 +104,19 @@ UNTESTED(void NiInterpController::SaveBinary(NiStream&))
 UNTESTED(bool NiInterpController::IsEqual(NiObject*) const)
 UNTESTED(void NiInterpController::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(void NiPSysModifierCtlr::ProcessClone(CloningProcess&))
+UNTESTED(void NiPSysModifierCtlr::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(void NiPSysModifierCtlr::vf59())
 UNTESTED(void NiPSysEmitterCtlr::ProcessClone(CloningProcess&))
+UNTESTED(void NiPSysEmitterCtlr::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(NiObject* NiPSysEmitterCtlr::MakeClone(CloningProcess&))
 UNTESTED(void NiPSysEmitterCtlr::vf60())
-UNTESTED(const NiRTTI* NiParticles::GetRTTI() const)
-UNTESTED(void NiParticles::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(void NiParticles::CalculateConsistency(bool))
-UNTESTED(const NiRTTI* NiParticleSystem::GetRTTI() const)
 UNTESTED(NiObject* NiParticleSystem::MakeClone(CloningProcess&))
 UNTESTED(void NiParticleSystem::ProcessClone(CloningProcess&))
 UNTESTED(void NiParticleSystem::PostLinkObject(NiStream&))
 UNTESTED(bool NiParticleSystem::RegisterStreamables(NiStream&))
 UNTESTED(void NiParticleSystem::SaveBinary(NiStream&))
 UNTESTED(bool NiParticleSystem::IsEqual(NiObject*) const)
-UNTESTED(void NiParticleSystem::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(void NiParticleSystem::SetSelectiveUpdateFlags(bool&, bool, bool&))
 UNTESTED(void NiParticleSystem::UpdateDownwardPass(NiUpdateData&, unsigned))
 UNTESTED(void NiParticleSystem::UpdateSelectedDownwardPass(NiUpdateData&, unsigned))
@@ -130,6 +133,82 @@ static_assert(sizeof(Controller) == 0x5c && offsetof(Controller, m_spInterpolato
 static_assert(offsetof(Controller, m_spEmitterActiveInterpolator) == 0x40);
 static_assert(sizeof(NiBlendInterpolator__InterpArrayItem) == 0x18);
 static_assert(offsetof(Controller, m_kParticleAges) == 0x50);
+
+void checkParticleTypes()
+{
+    using namespace NiParticleTypes;
+    NiParticleSystem system;
+    NiPSysModifierCtlr modifier;
+    Controller emitter;
+    const struct {
+        const NiRTTI* type;
+        const char* name;
+        const NiRTTI* parent;
+        NiObject* object;
+    } types[] = {
+        {&System, "NiParticleSystem", &NiGeometryTypes::NiParticles, &system},
+        {&MeshSystem, "NiMeshParticleSystem", &System, nullptr},
+        {&StripSystem, "BSStripParticleSystem", &System, nullptr},
+        {&ModifierController, "NiPSysModifierCtlr", &NiControllerTypes::SingleInterp, &modifier},
+        {&EmitterController, "NiPSysEmitterCtlr", &ModifierController, &emitter},
+        {&ResetOnLoopController, "NiPSysResetOnLoopCtlr", &DAT_011f49e4, nullptr},
+        {&UpdateController, "NiPSysUpdateCtlr", &DAT_011f49e4, nullptr},
+    };
+    for (const auto& item : types) {
+        assert(!std::strcmp(item.type->m_pcName, item.name) && item.type->m_pkBaseRTTI == item.parent);
+        auto* object = item.object;
+        if (!object)
+            continue;
+        assert(object->GetRTTI() == item.type && object->GetStreamableRTTI() == item.type);
+        assert(object->DynamicCast(item.parent) == object && object->IsKindOfType(&NiObject::ms_RTTI));
+        const NiRTTI sameName(item.type->m_pcName, item.parent);
+        assert(!object->DynamicCast(&sameName));
+        for (const auto& other : types) {
+            const bool match = other.type == item.type || other.type == item.parent;
+            assert(object->DynamicCast(other.type) == (match ? object : nullptr));
+        }
+    }
+    assert(emitter.IsKindOfType(&NiControllerTypes::SingleInterp));
+    assert(emitter.IsKindOfType(&NiControllerTypes::Interp) && emitter.IsKindOfType(&DAT_011f49e4));
+    assert(system.IsKindOfType(&NiGeometryTypes::NiGeometry) && !system.IsKindOfType(&DAT_011f49e4));
+    assert(system.NiParticles::GetRTTI() == &NiGeometryTypes::NiParticles);
+}
+
+void checkParticleViewer()
+{
+    // NiParticlesData has no isolated constructor. Only its two count fields
+    // are read; the system borrows this layout without owning a reference.
+    static_assert(offsetof(NiParticlesData, m_usVertices) == 0x08);
+    static_assert(offsetof(NiParticlesData, m_usActive) == 0x50);
+    alignas(NiParticlesData) unsigned char storage[sizeof(NiParticlesData)]{};
+    auto* data = reinterpret_cast<NiParticlesData*>(storage);
+    data->m_uiRefCount = 1;
+    data->m_usVertices = 65534;
+    NiParticleSystem system;
+    NiObject& object = system;
+    for (bool world : {false, true}) {
+        data->m_usActive = world ? 40001 : 0;
+        system.m_bFlag = world;
+        system.m_kModifiers.m_kItemCount.m_uiCount = world ? 70000 : 0;
+        NiViewerStringsArray lines(0, 2);
+        system.m_spModelData.m_pObject = data;
+        object.GetViewerStrings(&lines);
+        system.m_spModelData.m_pObject = nullptr;
+        assert(data->m_uiRefCount == 1);
+        const char* tail[] = {
+            "--- NiParticles ---", "--- NiParticleSystem ---",
+            world ? "World Space = true" : "World Space = false",
+            world ? "NumMods = 70000" : "NumMods = 0",
+            world ? "NumParticles = 40001" : "NumParticles = 0", "MaxParticles = 65534",
+        };
+        assert(lines.m_usSize >= 6 && lines.m_usSize == lines.m_usESize);
+        for (unsigned i = 0; i < 6; ++i)
+            assert(!std::strcmp(lines.m_pBase[lines.m_usSize - 6 + i], tail[i]));
+        for (unsigned i = 0; i < lines.m_usSize; ++i)
+            _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+    system.m_kModifiers.m_kItemCount.m_uiCount = 0;
+}
 
 // Observe only the final submission, not particle creation or rendering.
 struct Emissions final : NiPSysEmitter
@@ -344,11 +423,14 @@ int main()
 {
     assert(FnvMemory::Initialize());
     const auto before = NiRefObject::ms_lObjectCount;
+    checkParticleTypes();
+    checkParticleViewer();
     checkDirect();
     checkBlends();
     checkEmission();
     checkUpdate();
     assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 particles: seven descriptors, virtual getters, parent chains and viewer counts passed");
     std::puts("Win32 emitter: direct, absent, sparse blend, ties, cached single and invalid channels passed");
     std::puts("Win32 emission: guards, zero count, clipped ages, cap, growth and uint16 wrap passed");
     std::puts("Win32 emitter update: rewind, missing channels, posed timing, wrap and managed blend passed");

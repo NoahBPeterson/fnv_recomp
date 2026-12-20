@@ -539,10 +539,7 @@ GlobalObjectO2_00a7b610 g_012024c0(g_012024c0_arg0, g_012024c0_arg1);
 // @fnv 0x00fbaf10
 // pdb: `dynamic initializer for 'SpeedTreeFrondShaderProperty::ms_RTTI'' | SpeedTreeFrondShaderProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_012024c8(g_012024c8_arg0, g_012024c8_arg1);
-// @fnv 0x00fbaf30
-GlobalObjectO2_00a7b610 g_012024e0(g_012024e0_arg0, g_012024e0_arg1);
-// @fnv 0x00fbaf50
-GlobalObjectO2_00a7b610 g_012024e8(g_012024e8_arg0, g_012024e8_arg1);
+#include "NiParticleRTTI.inl"
 // @fnv 0x00fbaf70
 GlobalObjectO2_00a7b610 g_01202500(g_01202500_arg0, g_01202500_arg1);
 // @fnv 0x00fbaf90
@@ -555,8 +552,6 @@ GlobalObjectO2_00a7b610 g_01202518(g_01202518_arg0, g_01202518_arg1);
 GlobalObjectO2_00a7b610 g_01202528(g_01202528_arg0, g_01202528_arg1);
 // @fnv 0x00fbb010
 GlobalObjectO2_00a7b610 NiPSysMeshUpdateModifier_ms_RTTI(g_01202530_arg0, g_01202530_arg1);
-// @fnv 0x00fbb030
-GlobalObjectO2_00a7b610 NiMeshParticleSystem_ms_RTTI(g_01202538_arg0, g_01202538_arg1);
 // @fnv 0x00fbb050
 // pdb: `dynamic initializer for 'NiPSysEmitter::ms_RTTI'' | NiPSysEmitter.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_01202540(g_01202540_arg0, g_01202540_arg1);
@@ -566,8 +561,6 @@ GlobalObjectO2_00a7b610 g_01202548(g_01202548_arg0, g_01202548_arg1);
 GlobalObjectO2_00a7b610 NiPSysSpawnModifier_ms_RTTI(g_01202550_arg0, g_01202550_arg1);
 // @fnv 0x00fbb0b0
 GlobalObjectO2_00a7b610 g_01202558(g_01202558_arg0, g_01202558_arg1);
-// @fnv 0x00fbb0d0
-GlobalObjectO2_00a7b610 g_01202560(g_01202560_arg0, g_01202560_arg1);
 // @fnv 0x00fbb0f0
 // pdb: `dynamic initializer for 'NiPSysUpdateTask::ms_RTTI'' | NiPSysUpdateTask.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiPSysUpdateTask_ms_RTTI(g_01202580_arg0, g_01202580_arg1);
@@ -575,14 +568,10 @@ GlobalObjectO2_00a7b610 NiPSysUpdateTask_ms_RTTI(g_01202580_arg0, g_01202580_arg
 GlobalObjectO2_00a7b610 g_01202680(g_01202680_arg0, g_01202680_arg1);
 // @fnv 0x00fbb160
 GlobalObjectO2_00a7b610 g_01202688(g_01202688_arg0, g_01202688_arg1);
-// @fnv 0x00fbb180
-GlobalObjectO2_00a7b610 NiPSysUpdateCtlr_ms_RTTI(g_01202690_arg0, g_01202690_arg1);
 // @fnv 0x00fbb1a0
 GlobalObjectO2_00a7b610 g_01202698(g_01202698_arg0, g_01202698_arg1);
 // @fnv 0x00fbb1c0
 GlobalObjectO2_00a7b610 NiPSysSphericalCollider_ms_RTTI(g_012026a0_arg0, g_012026a0_arg1);
-// @fnv 0x00fbb1e0
-GlobalObjectO2_00a7b610 NiPSysResetOnLoopCtlr_ms_RTTI(g_012026a8_arg0, g_012026a8_arg1);
 // @fnv 0x00fbb200
 GlobalObjectO2_00a7b610 g_012026b0(g_012026b0_arg0, g_012026b0_arg1);
 // @fnv 0x00fbb220
@@ -651,9 +640,6 @@ GlobalObjectO2_00a7b610 g_012027b0(g_012027b0_arg0, g_012027b0_arg1);
 GlobalObjectO2_00a7b610 NiPSysAirFieldAirFrictionCtlr_ms_RTTI(g_012027b8_arg0, g_012027b8_arg1);
 // @fnv 0x00fbb620
 GlobalObjectO2_00a7b610 g_012027c0(g_012027c0_arg0, g_012027c0_arg1);
-// @fnv 0x00fbb640
-// pdb: `dynamic initializer for 'NiPSysModifierCtlr::ms_RTTI'' | NiPSysModifierCtlr.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_012027c8(g_012027c8_arg0, g_012027c8_arg1);
 // @fnv 0x00fbb660
 // pdb: `dynamic initializer for 'NiPSysModifier::ms_RTTI'' | NiPSysModifier.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_012027d0(g_012027d0_arg0, g_012027d0_arg1);

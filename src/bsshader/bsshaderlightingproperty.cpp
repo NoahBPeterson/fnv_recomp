@@ -1,4 +1,5 @@
 #include "../../include/ImageSpaceLighting.h"
+#include "NiParticleTypes.h"
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTPointerAllocator.h"
 #include "../../include/NiViewerStrings.h"
@@ -1395,7 +1396,6 @@ struct FUN_00ba8ab0_shell
 {
     void BSShaderProperty_SetAlpha(float);
 };
-extern const char g_01202560;
 struct PassRenderer
 {
     unsigned int unk00;
@@ -1499,7 +1499,7 @@ BSShaderProperty__RenderPassArray* RenderProperty::BuildRenderPassList(NiGeometr
     unsigned int shader;
     bool isSkin = false;
     if (geometry)
-        isSkin = (static_cast<const NiObject*>(geometry)->GetRTTI() == reinterpret_cast<const NiRTTI*>(&g_01202560));
+        isSkin = (static_cast<const NiObject*>(geometry)->GetRTTI() == &NiParticleTypes::StripSystem);
     if (isSkin)
     {
         shader = reinterpret_cast<GeometryData*>(geometry->m_spModelData.m_pObject)->skinMode > 0 ? 87 : 86;
@@ -1593,7 +1593,6 @@ struct GeometryQueries : NiGeometry
     bool IsExactKindOf(const NiRTTI* type) const { return GetRTTI() == type; }
 };
 
-extern NiRTTI DAT_01202560;
 
 struct S00b700d0_Data
 {
@@ -1666,7 +1665,7 @@ bool S00b700d0_Shader::ApplyAlphaProperty(NiGeometry* apGeom)
     {
         return true;
     }
-    bool bExactKind = ((GeometryQueries*)apGeom)->IsExactKindOf(&DAT_01202560);
+    bool bExactKind = ((GeometryQueries*)apGeom)->IsExactKindOf(&NiParticleTypes::StripSystem);
     if (bExactKind)
     {
         return true;

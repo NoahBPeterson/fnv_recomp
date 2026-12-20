@@ -1,4 +1,7 @@
 #include "../../../../include/NiTListItem.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
+#include "NiParticlesData.h"
 #include "../../../../include/NiTPointerListBase.h"
 
 // src/gamebryo2.2/corelibs/niparticle/niparticlesystem.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/niparticle/niparticlesystem.cpp).
@@ -78,13 +81,12 @@ void __thiscall NiParticleSystem::LoadModifiers(NiStream* kStream)
     }
 }
 
-extern char const* const g_01202538_arg1;
 
 // @fnv 0x00c1b5b0
 // src: COMMUNITY 0x00c1b5b0
-char const* const* __cdecl NiParticleSystem_GetRTTI()
+const NiRTTI* NiParticleSystem::GetRTTI() const
 {
-    return &g_01202538_arg1;
+    return &NiParticleTypes::System;
 }
 
 struct ParticleListCleanup
@@ -149,7 +151,6 @@ void NiParticleSystem::ProcessClone_00c1b060(CloningProcess& cloning)
     ((NiObject*)m_spModelData.m_pObject)->ProcessClone(*(CloningProcess*)pkCloning);
 }
 
-extern const NiRTTI DAT_012027c8;
 static const float DAT_01015f5c = -3.402823466e+38F;
 
 inline bool S_00c1b120_IsKindOf(const NiRTTI* pkRTTI, const NiObject* pkObject)
@@ -226,7 +227,7 @@ void NiParticleSystem::PerformSystemReset()
 
     for (NiTimeController* pkCtlr = m_spControllers; pkCtlr; pkCtlr = pkCtlr->m_spNext.m_pObject)
     {
-        NiObject* pkCast = S_00c1b120_DynamicCast(&DAT_012027c8, pkCtlr);
+        NiObject* pkCast = S_00c1b120_DynamicCast(&NiParticleTypes::ModifierController, pkCtlr);
         if (pkCast)
             ((NiPSysModifierCtlr*)pkCast)->vf59();
     }
@@ -978,113 +979,16 @@ void NiParticleSystem::SaveBinary(NiStream& kStream)
     }
 }
 
-struct FUN_00c1b850_info
-{
-    unsigned int unk00;
-    unsigned short m_04;
-    unsigned short unk06;
-    unsigned short m_08;
-    unsigned short unk0A;
-    unsigned short unk0C;
-    unsigned short unk0E;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned short m_50;
-    unsigned short unk52;
-};
-struct FUN_00c1b850_list
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short m_08;
-    unsigned short m_0a;
-    unsigned short m_0c;
-    unsigned short m_0e;
-};
-struct ParticleViewerBase
-{
-    void NiParticles_GetViewerStrings(FUN_00c1b850_list* pStrings);
-};
-
-struct C_0096ad30
-{
-    void __thiscall FUN_0096ad30(unsigned int n);
-};
-struct C_0096ae90
-{
-    void __thiscall FUN_0096ae90(unsigned int idx, unsigned int* p);
-};
-
-extern unsigned int g_012024e0;
-unsigned int __cdecl NiViewerStrings_NiGetViewerString_Title(unsigned int v);
-unsigned int __cdecl NiGetViewerString(const char* pcPrefix, unsigned int bValue);
-unsigned int __cdecl NiGetViewerString_00a7d510(const char* s, unsigned int v);
-unsigned int __cdecl NiGetViewerString_00a7d490(const char* pcPrefix, unsigned int usValue);
-
-// Appends World Space, NumMods, NumParticles and MaxParticles entries to the list via FUN_00a9b2e0 and FUN_0096ae90, growing it when full.
 // @fnv 0x00c1b850
-// pdb: NiParticleSystem::GetViewerStrings | NiParticleSystem.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiParticleSystem::WriteParticleSystemInfo(StrArr* pkStrings)
+void NiParticleSystem::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    FUN_00c1b850_list* pList = (FUN_00c1b850_list*)pkStrings;
-    ((ParticleViewerBase*)this)->NiParticles_GetViewerStrings(pList);
-    unsigned int v = NiViewerStrings_NiGetViewerString_Title(g_012024e0);
-    unsigned int uiIndex = pList->m_0a;
-    if (uiIndex >= pList->m_08)
-    {
-        ((C_0096ad30*)pList)->FUN_0096ad30(uiIndex + pList->m_0e);
-    }
-    ((C_0096ae90*)pList)->FUN_0096ae90(uiIndex, &v);
-
-    v = NiGetViewerString("World Space", m_c4);
-    uiIndex = pList->m_0a;
-    if (uiIndex >= pList->m_08)
-    {
-        ((C_0096ad30*)pList)->FUN_0096ad30(uiIndex + pList->m_0e);
-    }
-    ((C_0096ae90*)pList)->FUN_0096ae90(uiIndex, &v);
-
-    unsigned int uiNumMods = m_kModifiers.m_kItemCount.m_uiCount;
-    v = NiGetViewerString_00a7d510("NumMods", uiNumMods);
-    uiIndex = pList->m_0a;
-    if (uiIndex >= pList->m_08)
-    {
-        ((C_0096ad30*)pList)->FUN_0096ad30(uiIndex + pList->m_0e);
-    }
-    ((C_0096ae90*)pList)->FUN_0096ae90(uiIndex, &v);
-
-    unsigned int uiNumParticles = ((FUN_00c1b850_info*)m_spModelData.m_pObject)->m_50;
-    v = NiGetViewerString_00a7d490("NumParticles", uiNumParticles);
-    uiIndex = pList->m_0a;
-    if (uiIndex >= pList->m_08)
-    {
-        ((C_0096ad30*)pList)->FUN_0096ad30(uiIndex + pList->m_0e);
-    }
-    ((C_0096ae90*)pList)->FUN_0096ae90(uiIndex, &v);
-
-    unsigned int uiMaxParticles = ((FUN_00c1b850_info*)m_spModelData.m_pObject)->m_08;
-    v = NiGetViewerString_00a7d490("MaxParticles", uiMaxParticles);
-    uiIndex = pList->m_0a;
-    if (uiIndex >= pList->m_08)
-    {
-        ((C_0096ad30*)pList)->FUN_0096ad30(uiIndex + pList->m_0e);
-    }
-    ((C_0096ae90*)pList)->FUN_0096ae90(uiIndex, &v);
+    NiParticles::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::System.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString("World Space", m_bFlag));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("NumMods", m_kModifiers.m_kItemCount.m_uiCount));
+    const auto* data = static_cast<const NiParticlesData*>(m_spModelData.m_pObject);
+    AppendViewerString(*strings, NiGetViewerString_00a7d490("NumParticles", data->m_usActive));
+    AppendViewerString(*strings, NiGetViewerString_00a7d490("MaxParticles", data->m_usVertices));
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);

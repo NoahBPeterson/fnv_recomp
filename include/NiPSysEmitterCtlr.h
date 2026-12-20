@@ -13,8 +13,8 @@ public:
     NiPSysEmitterCtlr();
     NiPSysEmitterCtlr(const char* name) throw();
     virtual ~NiPSysEmitterCtlr();
-
-
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void LoadBinary(NiStream& kStream);
     virtual void LinkObject(NiStream& kStream);
     virtual void ProcessClone(CloningProcess& kCloning);

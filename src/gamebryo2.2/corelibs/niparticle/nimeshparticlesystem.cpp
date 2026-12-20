@@ -1,4 +1,6 @@
 #include "../../../../include/NiGeometry.h"
+#include "NiParticleTypes.h"
+#include "NiViewerStrings.h"
 #include "../../../../include/NiMeshPSysData.h"
 #include "../../../../include/NiNode.h"
 #include "../../../../include/NiObject.h"
@@ -44,13 +46,12 @@ inline NiObject** NiObject::Children() const
 // src/gamebryo2.2/corelibs/niparticle/nimeshparticlesystem.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/niparticle/nimeshparticlesystem.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern "C" void* NiMeshParticleSystem_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202538 (old: DAT_01202538/g_01202538)
 
 // @fnv 0x00c21e10
 // src: COMMUNITY 0x00c21e10
-void* __cdecl NiMeshParticleSystem_GetRTTI()
+const NiRTTI* __cdecl NiMeshParticleSystem_GetRTTI()
 {
-    return &NiMeshParticleSystem_ms_RTTI;
+    return &NiParticleTypes::MeshSystem;
 }
 
 extern int DAT_010bdd84;
@@ -130,23 +131,15 @@ void __thiscall NiMeshParticleSystem::UpdateSelective(bool& bSelectiveUpdate, bo
 }  // namespace fnv_00c21bb0
 
 namespace fnv_00c21dc0 {
-char* __cdecl _FUN_00a7d330(void*);
 struct NiMeshParticleSystem : NiParticleSystem
 {
-    void __thiscall AppendString(StrArr*);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 };
-// Calls the base particle system handler, then appends the string returned by _FUN_00a7d330 to pkStrings, growing it if full.
 // @fnv 0x00c21dc0
-// pdb: NiMeshParticleSystem::GetViewerStrings | NiMeshParticleSystem.obj | retail, object-file run extension, low
-// pdb params: pkStrings
-void __thiscall NiMeshParticleSystem::AppendString(StrArr* pkStrings)
+void NiMeshParticleSystem::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    NiParticleSystem::WriteParticleSystemInfo(pkStrings);
-    char* pcString = _FUN_00a7d330(NiMeshParticleSystem_ms_RTTI);
-    unsigned int uiSize = pkStrings->m_usSize;
-    if (uiSize >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(uiSize + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(uiSize, pcString);
+    NiParticleSystem::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiParticleTypes::MeshSystem.m_pcName));
 }
 }  // namespace fnv_00c21dc0
 
@@ -564,7 +557,6 @@ NiParticleSystem* NiParticleSystem::NiParticleSystem_00c1b5c0()
     return this;
 }
 
-extern "C" NiRTTI NiPSysUpdateCtlr_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202690 (old: DAT_01202690/g_01202690)
 struct FUN_00c21a80_obj;
 struct FUN_00c21a80_node
 {
@@ -790,7 +782,7 @@ void FUN_00c21a80_cls::NiMeshParticleSystem_UpdateDownwardPass(NiUpdateData& Upd
             {
                 do
                 {
-                    if ((void*)pEntry == (void*)&NiPSysUpdateCtlr_ms_RTTI)
+                    if (pEntry == &NiParticleTypes::UpdateController)
                     {
                         pDeferredObj = obj;
                         goto next;

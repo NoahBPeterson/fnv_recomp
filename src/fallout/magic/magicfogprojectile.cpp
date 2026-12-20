@@ -1,4 +1,5 @@
 #include "../../../include/Actor.h"
+#include "NiParticleTypes.h"
 #include "../../../include/TESAnimationTime.h"
 #include "../../../include/MagicCaster.h"
 #include "../../../include/MagicFogProjectile.h"
@@ -180,7 +181,7 @@ bool FUN_0081eb50_shell::ClearIfMatches(int apCaster)
 }
 
 extern Setting DAT_011d1890, DAT_011d1bd4, DAT_011d19f0;
-extern NiRTTI DAT_012024e0, NiPSysSpawnModifier_ms_RTTI, DAT_01202540; // src: XBOX_RETAIL_PDB 0x01202550 (old: DAT_01202550/g_01202550)
+extern NiRTTI NiPSysSpawnModifier_ms_RTTI, DAT_01202540; // src: XBOX_RETAIL_PDB 0x01202550 (old: DAT_01202550/g_01202550)
 bool NiObject_IsKindOf(const NiRTTI*, NiObject*);
 void* NiObject_DynamicCast(const NiRTTI*, NiObject*);
 struct Emitter
@@ -267,7 +268,7 @@ void Effect::MagicFogProjectile_AdjustParticles(NiObject* apav)
             float fSizeFactor = sizeScale * *DAT_011d1890.Setting_Float_00403e20();
             fSpeedFactor = speedScale * *DAT_011d1bd4.Setting_Float_00403e20();
             fSpeedFactor2 = speedScale * *DAT_011d19f0.Setting_Float_00403e20();
-            if (NiObject_IsKindOf(&DAT_012024e0, apav))
+            if (apav && apav->IsKindOfType(&NiParticleTypes::System))
             {
                 Particle* particle = (Particle*)apav;
                 for (unsigned i = 0; i < particle->NiParticleSystem_GetModifierCount(); ++i)

@@ -115,7 +115,6 @@ const NiFixedString& get_g_EditorMarker2();
 int BSstricmp(const char*, const char*);
 extern "C" int _strnicmp(const char*, const char*, unsigned int);
 
-extern NiRTTI DAT_012024e0;
 int BSSM_ShaderPropertyIsLighting(NiProperty*);
 class TESObjectLIGH;
 

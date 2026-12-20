@@ -1,4 +1,5 @@
 #include "../../include/NiSceneTypes.h"
+#include "NiParticleTypes.h"
 #include "../../include/NiMathTolerance.h"
 #include "../../include/NiRect.h"
 #include "../../include/NiTListItem.h"
@@ -2943,7 +2944,6 @@ struct FUN_00c50ec0_cls
     int FindItemIndex(int apChild);
 };
 
-extern const NiRTTI DAT_012024e0;
 extern const NiRTTI DAT_01203340;
 void __cdecl FNV_Warning(const char* fmt, ...);
 
@@ -12005,7 +12005,7 @@ bool __cdecl BSParticleSystemManager_CheckEmitterRecurse(C50Object* apObject, vo
         return false;
     if (apObject->slot_30())
     {
-        if (C50Exact(apObject, &DAT_012024e0))
+        if (C50Exact(apObject, &NiParticleTypes::System))
         {
             C50Object* system = apObject;
             if (!system->GetParentWorldSpace())

@@ -1,4 +1,5 @@
 #include "../../include/SettingT.h"
+#include "NiParticleTypes.h"
 #include "../../include/PathingGraphNode.h"
 // fallout_shared/globalfunc.cpp: BipedNodeNames, NiAVObject, ActorMover, PathingGraphNode and more (110 functions)
 
@@ -196,7 +197,6 @@ const NiFixedString& get_g_EditorMarker2();
 int BSstricmp(const char*, const char*);
 extern "C" int _strnicmp(const char*, const char*, unsigned int);
 
-extern NiRTTI DAT_012024e0;
 int BSSM_ShaderPropertyIsLighting(NiProperty*);
 class TESObjectLIGH;
 
@@ -594,7 +594,7 @@ bool HasParticleSystem(NiObjectNET* apObj)
 {
     if (!apObj)
         return false;
-    if (NiObject_IsKindOf(&DAT_012024e0, reinterpret_cast<NiAVObject*>(apObj)))
+    if (apObj->IsKindOfType(&NiParticleTypes::System))
         return true;
     NiNode* node = apObj->IsSceneNode();
     if (node)

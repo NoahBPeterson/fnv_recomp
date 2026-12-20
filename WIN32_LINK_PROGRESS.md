@@ -268,6 +268,8 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 
 E282–E291 left the modular results unchanged. E291, E296, E304, E306 and E308 rebuilt all 82 standalone and 37 scene components. E308: 0 independent, 4,269 with Bethesda, 4,065 with IO/HK/Scene unresolved, zero duplicates. E296, E304, E306 and E308 had identical sets. E297–E303 used strict-link and focused animation checks.
 
+E338: 82 independent plus 38 scene libraries rebuilt in int338ni. All 255 Bethesda combinations duplicate-free in int338bs: only the 128 with BSShader replaced two strip descriptor aliases with one shared record. Against E296/E308, eight alone 4,476 → 4,475, with standalone providers 4,269 → 4,268, with IO/HK/Scene 4,065 → 4,063 (-2/+0). Independent Gamebryo still links at 0/0. All 93 input hashes stable during the three checks.
+
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
 E89: standalone 22-provider link clean; BS unchanged at 5,065, BS + base 4,931. Union supplies two char-pointer array methods already provided in the full link. No modular additions or duplicates. 208 header-backed Ni families with visible full-link issues, 57 modular.
@@ -355,6 +357,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E338: Use one typed definition for seven particle RTTI records in the tracked initializer and the new NiParticleRTTI scene archive. PC parent links and four GetRTTI entries distinguish exact strip/mesh checks from inheritance walks. Reconnected five particle viewer overrides (C1B850, C21DC0, C25770, C315B0, C1CE70) and their existing consumers. Win32 emitter tests passed all seven descriptors, pointer identity vs same-name data, virtual dispatch, viewer title/counts (including 70,000 modifiers) and update regressions. UV and controller viewer tests passed. Count fixture uses a bounded particle-data layout, not a live renderer.
 
 - E337: One NiInterpController::INVALID_TIME (PC 01096324, bits FF7FFFFF) and the actual NiTimeController::DontDoUpdate (A36250) now serve all 20 verified sites, including nine former AdvanceController calls. Checked PC loads and calls, and 20+20 COFF relocations. Preserved the emitter’s timing adjustment and force-vs-active flags. Win32 controller/light-dimmer tests passed managed, inactive, repeated, clamped, forced and unscaled cases. UV, emitter and optimized transform-key suites passed.
 
@@ -1308,6 +1312,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int335m/strict-x86 (32 rebuilt) | 116,550 | 591 | 1,152 | Strict -6/+0 names, no duplicate or startup changes. Net vs E280 -1,104/-6/-29, no additions; LNK1120 remains. |
 | int336m/strict-x86 (34 rebuilt) | 116,547 | 591 | 1,152 | Strict -3/+0 names, no duplicate or startup changes. Net vs E280 -1,107/-6/-29, no additions; LNK1120 remains. |
 | int337m/strict-x86 (57 rebuilt) | 116,543 | 591 | 1,152 | Strict -4/+0 names, no duplicate or startup changes. Net vs E280 -1,111/-6/-29, no additions; LNK1120 remains. |
+| int338m/strict-x86 (36 rebuilt) | 116,499 | 591 | 1,152 | Strict -44/+0 names, no duplicate or startup changes. Net vs E280 -1,155/-6/-29, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1428,7 +1433,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Unify the particle RTTI records and their getters with the PC parent chains. Keep exact checks separate from base-type checks.
+- Next: Connect emitter channel names, indices and time-range slots to their PC virtuals. Preserve the distinct interned target-name overload and manager-controlled range gate.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

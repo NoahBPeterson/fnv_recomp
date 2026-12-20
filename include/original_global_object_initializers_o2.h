@@ -524,10 +524,6 @@ extern const char g_012024c0_arg0[];
 extern const char g_012024c0_arg1[];
 extern const char g_012024c8_arg0[];
 extern const char g_012024c8_arg1[];
-extern const char g_012024e0_arg0[];
-extern const char g_012024e0_arg1[];
-extern const char g_012024e8_arg0[];
-extern const char g_012024e8_arg1[];
 extern const char g_01202500_arg0[];
 extern const char g_01202500_arg1[];
 extern const char g_01202508_arg0[];
@@ -540,8 +536,6 @@ extern const char g_01202528_arg0[];
 extern const char g_01202528_arg1[];
 extern const char g_01202530_arg0[];
 extern const char g_01202530_arg1[];
-extern const char g_01202538_arg0[];
-extern const char g_01202538_arg1[];
 extern const char g_01202540_arg0[];
 extern const char g_01202540_arg1[];
 extern const char g_01202548_arg0[];
@@ -550,22 +544,16 @@ extern const char g_01202550_arg0[];
 extern const char g_01202550_arg1[];
 extern const char g_01202558_arg0[];
 extern const char g_01202558_arg1[];
-extern const char g_01202560_arg0[];
-extern const char g_01202560_arg1[];
 extern const char g_01202580_arg0[];
 extern const char g_01202580_arg1[];
 extern const char g_01202680_arg0[];
 extern const char g_01202680_arg1[];
 extern const char g_01202688_arg0[];
 extern const char g_01202688_arg1[];
-extern const char g_01202690_arg0[];
-extern const char g_01202690_arg1[];
 extern const char g_01202698_arg0[];
 extern const char g_01202698_arg1[];
 extern const char g_012026a0_arg0[];
 extern const char g_012026a0_arg1[];
-extern const char g_012026a8_arg0[];
-extern const char g_012026a8_arg1[];
 extern const char g_012026b0_arg0[];
 extern const char g_012026b0_arg1[];
 extern const char g_012026b8_arg0[];
@@ -634,8 +622,6 @@ extern const char g_012027b8_arg0[];
 extern const char g_012027b8_arg1[];
 extern const char g_012027c0_arg0[];
 extern const char g_012027c0_arg1[];
-extern const char g_012027c8_arg0[];
-extern const char g_012027c8_arg1[];
 extern const char g_012027d0_arg0[];
 extern const char g_012027d0_arg1[];
 extern const char g_012027d8_arg0[];
@@ -2278,27 +2264,21 @@ extern GlobalObjectO2_00a7b610 BeamShaderProperty_ms_RTTI; // src: XBOX_RETAIL_P
 extern GlobalObjectO2_00a7b610 g_012024b8;
 extern GlobalObjectO2_00a7b610 g_012024c0;
 extern GlobalObjectO2_00a7b610 g_012024c8;
-extern GlobalObjectO2_00a7b610 g_012024e0;
-extern GlobalObjectO2_00a7b610 g_012024e8;
 extern GlobalObjectO2_00a7b610 g_01202500;
 extern GlobalObjectO2_00a7b610 g_01202508;
 extern GlobalObjectO2_00a7b610 g_01202510;
 extern GlobalObjectO2_00a7b610 g_01202518;
 extern GlobalObjectO2_00a7b610 g_01202528;
 extern GlobalObjectO2_00a7b610 NiPSysMeshUpdateModifier_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202530 (old: DAT_01202530/g_01202530)
-extern GlobalObjectO2_00a7b610 NiMeshParticleSystem_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202538 (old: DAT_01202538/g_01202538)
 extern GlobalObjectO2_00a7b610 g_01202540;
 extern GlobalObjectO2_00a7b610 g_01202548;
 extern GlobalObjectO2_00a7b610 NiPSysSpawnModifier_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202550 (old: DAT_01202550/g_01202550)
 extern GlobalObjectO2_00a7b610 g_01202558;
-extern GlobalObjectO2_00a7b610 g_01202560;
 extern GlobalObjectO2_00a7b610 NiPSysUpdateTask_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202580 (old: g_01202580)
 extern GlobalObjectO2_00a7b610 g_01202680;
 extern GlobalObjectO2_00a7b610 g_01202688;
-extern GlobalObjectO2_00a7b610 NiPSysUpdateCtlr_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202690 (old: DAT_01202690/g_01202690)
 extern GlobalObjectO2_00a7b610 g_01202698;
 extern GlobalObjectO2_00a7b610 NiPSysSphericalCollider_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012026a0 (old: g_012026a0)
-extern GlobalObjectO2_00a7b610 NiPSysResetOnLoopCtlr_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012026a8 (old: g_012026a8)
 extern GlobalObjectO2_00a7b610 g_012026b0;
 extern GlobalObjectO2_00a7b610 NiPSysPositionModifier_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012026b8 (old: g_012026b8)
 extern GlobalObjectO2_00a7b610 NiPSysPlanarCollider_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012026c8 (old: g_012026c8)
@@ -2333,7 +2313,6 @@ extern GlobalObjectO2_00a7b610 g_012027a8;
 extern GlobalObjectO2_00a7b610 g_012027b0;
 extern GlobalObjectO2_00a7b610 NiPSysAirFieldAirFrictionCtlr_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012027b8 (old: g_012027b8)
 extern GlobalObjectO2_00a7b610 g_012027c0;
-extern GlobalObjectO2_00a7b610 g_012027c8;
 extern GlobalObjectO2_00a7b610 g_012027d0;
 extern GlobalObjectO2_00a7b610 g_012027d8;
 extern GlobalObjectO2_00a7b610 g_012027e0;

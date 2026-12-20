@@ -33,6 +33,7 @@ def production_methods():
     parts[ANIM + 'niblendinterpolator_noehsc_variant.cpp'] = (
         'void NiBlendInterpolator::LoadBinary(', 'void NiBlendInterpolator::CopyMembers(')
     parts[EMITTER] = (*BLEND[EMITTER],
+                      'const NiRTTI* NiPSysEmitterCtlr::GetRTTI(',
                       'NiInterpolator* NiBlendInterpolator::GetInterpolator(',
                       'NiInterpolator* NiPSysEmitterCtlr::GetInterpolator(',
                       'void NiPSysEmitterCtlr::SetInterpolator(',
@@ -43,6 +44,12 @@ def production_methods():
                       'void NiTPrimitiveSet_float_::Reallocate(', 'void NiTPrimitiveSet_float_::PushBack(',
                       'void NiPSysEmitterCtlr::EmitParticles(', 'void NiPSysEmitterCtlr::Update(')
     parts[MAIN + 'nitimecontroller.cpp'] = ('bool NiTimeController::DontDoUpdate(',)
+    parts[MAIN + 'niparticles.cpp'] = (
+        'const NiRTTI* NiParticles::GetRTTI(', 'void NiParticles::GetViewerStrings(')
+    parts[PARTICLE + 'niparticlesystem.cpp'] = (
+        'const NiRTTI* NiParticleSystem::GetRTTI(', 'void NiParticleSystem::GetViewerStrings(')
+    parts[PARTICLE + 'nipsysmodifierboolctlr_o2_nood_variant.cpp'] = (
+        'const NiRTTI* NiPSysModifierCtlr::GetRTTI(',)
     parts[PARTICLE + 'nipsysemitterctlr_od_variant.cpp'] = (
         'NiFloatInterpolator* NiPSysEmitterCtlr::GetBirthRateInterpolator(',)
     definitions = [

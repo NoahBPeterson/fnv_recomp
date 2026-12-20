@@ -1,6 +1,7 @@
 // fallout_shared/sky/precipitation.cpp: Precipitation (6 functions)
 
 #include "../../../include/NiNode.h"
+#include "NiParticleTypes.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/Precipitation.h"
 #include "precipitation_decls.h"
@@ -31,7 +32,7 @@ void Precipitation::Load(const char* apFilename)
             {
                 NiAVObject* m_pShaderGeometry = model->FUN_0043b4a0(index)->IsSceneNode();
                 SkyShaderProperty* pShaderProperty =
-                    m_pShaderGeometry ? NiObject_DynamicCast(&DAT_012024e0, m_pShaderGeometry->NiNode_GetAtChecked(false)) : 0;
+                    m_pShaderGeometry ? NiObject_DynamicCast(&NiParticleTypes::System, m_pShaderGeometry->NiNode_GetAtChecked(false)) : 0;
                 if (!pShaderProperty)
                     continue;
                 NiAVObject* precipParticle = CreateShaderGeometry(pShaderProperty, pParent->NiAVObject_GetWorldRotate(bIsSnow));

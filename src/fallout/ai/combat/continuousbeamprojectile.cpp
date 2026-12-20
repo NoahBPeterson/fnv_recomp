@@ -1,4 +1,5 @@
 #include "../../../../include/ContinuousBeamProjectile.h"
+#include "NiParticleTypes.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiRTTI.h"
@@ -239,7 +240,6 @@ struct ScRTTI
     int unk;
 };
 extern ScRTTI g_kRTTI_01202558;
-extern ScRTTI g_kRTTI_012024e0;
 extern ScRTTI g_kRTTI_01202508;
 
 struct ScTransform
@@ -395,7 +395,7 @@ void ContinuousBeamProjectile::ScaleObject(NiAVObject* pkObject, float fScale)
         {
             if (NiObject_IsKindOf(&g_kRTTI_01202558, pkGeom))
             {
-                if (NiObject_IsKindOf(&g_kRTTI_012024e0, pkObject))
+                if (NiObject_IsKindOf(&NiParticleTypes::System, pkObject))
                 {
                     ScAVObject* pkNode = reinterpret_cast<ScAVObject*>(pkObject);
                     for (unsigned int i = 0; i < pkNode->NiParticleSystem_GetModifierCount(); i++)
