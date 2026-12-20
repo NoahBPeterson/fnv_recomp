@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E292 left the modular results unchanged. E291 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292 only changes animation units outside the modular set.
+E282–E291 left the modular results unchanged. E291 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E293 are strict-link and focused animation checks; no modular delta claimed.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E293: Real quaternion Slerp/Squad at A6E330/A6E430, with the counter-warp and the PC startup's rounded reciprocal-root constants. Bound rotation rows 13,14,15,17 and RGBA 19,23. The graph shares A2CF20 across STEP rows but not the callbacks' C++ types. Win32 /Od and /O2 tests passed with independently calculated samples, exact vs out-of-interval endpoints, rewind, negative dot and asymmetric controls. Checked 9 mapped names + the CRT handler references in actual objects. Curved controls here are precomputed test data.
 
 - E292: Connected position interpolation (STEP, Bézier, TCB) and both curved maximum-curvature callbacks to the actual registry. PC A28060/A2B6D0 use 20 subdivisions (FB49D0), including both endpoints, measuring |v × a| / |v|². Win32 stream and path tests passed, including a straight segment followed by a bend with peak sample at t=.30. Confirmed the 9 position symbols, register-row relocations, 78 typed methods and 12 class tables in COFF. Transform tests passed /Od and /O2.
 
@@ -1173,6 +1175,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int290r/strict-x86 (46 rebuilt) | 117,318 | 594 | 1,175 | Strict -15/+0, duplicates unchanged, startup -1/+0 (NiPosData factory). Net vs E280 -336/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int291r/strict-x86 (19 rebuilt) | 117,289 | 594 | 1,175 | Strict -29/+0, duplicates and startup unchanged. Net vs E280 -365/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int292m/strict-x86 (7 rebuilt) | 117,278 | 594 | 1,175 | Strict -11/+0. No duplicate or startup change. Net vs E280 -376/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
+| int293r/strict-x86 (50 rebuilt) | 117,265 | 594 | 1,175 | Strict -13/+0. No duplicate or startup change. Net vs E280 -389/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1293,7 +1296,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Quaternion interpolation slots 13/14/15/17 and the PC Slerp/Squad helpers. Preserve the separate color consumer in slot 23.
+- Next: Build real Bézier/TCB rotation controls from the loaded data at A28DC0/A2C130, including quaternion Log, Exp and Intermediate.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

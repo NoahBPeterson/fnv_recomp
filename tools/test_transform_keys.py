@@ -29,7 +29,9 @@ PARTS = {
 PARTS.update({
     QUAT: ('void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
            'inline float NiAbsA6E(', 'void NiQuaternion::Snap(',
-           'void NiQuaternion::FromRotationMatrix(const NiMatrix3&'),
+           'void NiQuaternion::FromRotationMatrix(const NiMatrix3&',
+           'float NiQuaternion::CalculateSlerpWeight(', 'static inline float isqrt_approx_in_neighborhood(',
+           'void NiQuaternion::FastNormalize(', 'void NiQuaternion::Slerp(', 'void NiQuaternion::Squad('),
     ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
     ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(',),
@@ -42,6 +44,9 @@ PARTS.update({
         'int __cdecl Object_ComputeValue_00a2ce20(',
         'int NiBoolKey_RegisterLoader(', 'int CrtCallbackStatus_FillMemory_00a299f0('),
     POSITION: (
+        'static NiQuaternion KeyQuaternion(',
+        *(f'void __cdecl Ni{kind}Key_Interpolate(' for kind in (
+            'LinRot', 'BezRot', 'TCBRot', 'StepRot', 'LinColor', 'StepColor')),
         'void __cdecl NiTrackSampling::InterpolateStepBool(', 'unsigned char __cdecl NiTrackSampling::SampleBoolDefault(',
         *(f'void NiTrackStream::{name}(' for name in (
             'ReadTime', 'WriteTime', 'ReadPosition', 'WritePosition', 'ReadFour', 'WriteRotation',
@@ -161,7 +166,7 @@ def run(headers, optimize=False):
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
                      'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',
-                     'NiNoInterpKeys.h', 'NiTrackStream.h'):
+                     'NiNoInterpKeys.h', 'NiPayloadCallbacks.h', 'NiTrackStream.h'):
             if not (inc / name).is_file():
                 raise FileNotFoundError(inc / name)
         stream_header = (inc / 'NiTrackStream.h').read_text(encoding='latin1')

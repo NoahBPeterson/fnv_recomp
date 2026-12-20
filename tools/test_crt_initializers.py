@@ -179,6 +179,10 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         # Each curve writes both derivative slots. Linear and STEP have
         # opposite first derivatives and the same zero second derivative.
         prefix = {'Linear': 'Lin', 'Bezier': 'Bez', 'TCB': 'TCB', 'Step': 'Step'}[mode]
+        rot_sample = f'?Ni{prefix}RotKey_Interpolate@@YAXM{const_ptr}VTimedRotationKey@@0{ptr}VNiQuaternion@@@Z'
+        definition(positions, rot_sample)
+        if targets(owners[OWNER], rot_handler).count(rot_sample) != 1:
+            raise ValueError(f'{arch} {rot_handler} expected rotation sample {rot_sample}')
         signature = f'@@YAXM{const_ptr}VNiAnimationKey@@0{ptr}X@Z'
         d1 = f'?Ni{prefix}PosKey_InterpolateD1' + signature
         d2 = ('?Position@NiNoInterp' if layout == 'Basic' else f'?Ni{prefix}PosKey_InterpolateD2') + signature
@@ -219,6 +223,12 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         storage(owners[OWNER], handler, kind, positions, 'FourComponentKey' if color else None)
         slot = {'LinearColor': 19, 'StepColor': 23, 'StepBool': 35}[kind]
         streams(owners[OWNER], handler, slot, kind, provider, 'Color' if color else None)
+        if color:
+            prefix = 'Lin' if slot == 19 else 'Step'
+            sample = f'?Ni{prefix}ColorKey_Interpolate@@YAXM{const_ptr}D0{ptr}X@Z'
+            definition(positions, sample)
+            if targets(owners[OWNER], handler).count(sample) != 1:
+                raise ValueError(f'{arch} {handler} expected color sample {sample}')
         if slot == 35:
             refs = targets(owners[OWNER], handler)
             for obj, callback in (

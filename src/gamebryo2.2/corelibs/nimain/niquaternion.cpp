@@ -129,17 +129,15 @@ void NiQuaternion::FromRotationMatrix(const NiMatrix3& rot)
     }
 }
 
-extern double DAT_0109c9d0;
-extern double DAT_0109c9d8;
-
 // @fnv 0x00a6dc30
 // src: GAMEBRYO_LIB 0x00a6dc30
-float NiQuaternion_CounterWarp(float t, float fCos)
+float NiQuaternion::CalculateSlerpWeight(float t, float fCos)
 {
-    float fFactor = 1.0f - DAT_0109c9d8 * fCos;
-    fFactor *= fFactor;
-    float fK = DAT_0109c9d0 * fFactor;
-    return t * (fK * t * (2.0f * t - 3.0) + 1.0f + fK);
+    // Counter-warp polynomial, with the two PC double constants at 109C9D8/D0.
+    float factor = static_cast<float>(1.0 - 0.8227968811988831 * fCos);
+    factor *= factor;
+    const float k = static_cast<float>(0.5854921936988831 * factor);
+    return static_cast<float>(t * (double(k) * t * (2.0 * t - 3.0) + 1.0 + k));
 }
 
 // Interpolates p to q and a to b by t, then slerps between those two results by 2*t*(1-t) into self.
@@ -148,14 +146,14 @@ float NiQuaternion_CounterWarp(float t, float fCos)
 // pdb: NiQuaternion::Squad | NiQuaternion.obj | retail, upstream name already matches, high
 // pdb params: t, p, a, b, q
 // pdb locals: q1, q2
-void __fastcall NiQuaternion_Squad(NiQuaternion* self, int edx, float afTime, const NiQuaternion& aStart,
-                             const NiQuaternion& aStart2, const NiQuaternion& aEnd2, const NiQuaternion& aEnd)
+void NiQuaternion::Squad(float t, const NiQuaternion& p, const NiQuaternion& a,
+                         const NiQuaternion& b, const NiQuaternion& q)
 {
     NiQuaternion q1;
     NiQuaternion q2;
-    q1.Slerp(afTime, aStart, aEnd);
-    q2.Slerp(afTime, aStart2, aEnd2);
-    self->Slerp(2.0f * afTime * (1.0f - afTime), q1, q2);
+    q1.Slerp(t, p, q);
+    q2.Slerp(t, a, b);
+    Slerp(2.0f * t * (1.0f - t), q1, q2);
 }
 
 extern unsigned char DAT_011F3FE4;
@@ -167,12 +165,16 @@ unsigned char* __cdecl NiBSplineTransformInterpolator_GetRTTI()
     return &DAT_011F3FE4;
 }
 
-extern float DAT_011F3FEC;
-extern float DAT_011F3FF0;
-
 static inline float isqrt_approx_in_neighborhood(float s)
 {
-    return DAT_011F3FF0 + DAT_011F3FEC * (s - 0.9590659737586975);
+    // FB51C0/FB51E0 initialize the two floats once. The PC rounds sqrt(a)
+    // to a float before computing m/root and -0.5*m/(root*a).
+    constexpr double a = 0.9590659737586975;
+    constexpr double m = 1.000311017036438;
+    constexpr float root = 0.979319155216217f;
+    constexpr float intercept = static_cast<float>(m / root);
+    constexpr float slope = static_cast<float>(-0.5 / (root * a) * m);
+    return static_cast<float>(intercept + slope * (s - a));
 }
 
 // @fnv 0x00a4ff00

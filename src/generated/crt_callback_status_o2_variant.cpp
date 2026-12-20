@@ -10,6 +10,7 @@
 #include "NiBoolTrack.h"
 #include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiTrackSampling.h"
+#include "../../include/NiPayloadCallbacks.h"
 void InitializeRuntimeCallbackStatus2();
 void InitializeRuntimeCallbackStatus3635();
 void InitializeRuntimeCallbackStatus3636();
@@ -7042,8 +7043,6 @@ extern S_00a29110_Fn DAT_011f3a88;
 extern S_00a29110_Fn DAT_011f39f8;
 extern S_00a29110_Fn DAT_011f3968;
 extern S_00a29110_Fn DAT_011f38d8;
-extern S_00a29110_Fn DAT_011f3cc8;
-void __cdecl CallSpawnTarget();
 extern S_00a29110_Fn DAT_011f3b18;
 extern S_00a29110_Fn DAT_011f37b8;
 extern S_00a29110_Fn DAT_011f3848;
@@ -7063,7 +7062,7 @@ int NiBezRotKey_RegisterLoader()
     DAT_011f3968 = NiTrackSampling::AllocateBezierRotation;
     DAT_011f38d8 = NiStepPosKey_DeleteArray;
     DAT_011f3766 = 0x24;
-    DAT_011f3cc8 = CallSpawnTarget;
+    NiNoInterp::Set(14, FnvKeys::Interpolate, NiBezRotKey_Interpolate);
     DAT_011f3b18 = NiTrackSampling::EqualBezierRotation;
     DAT_011f37b8 = NiTrackSampling::FillBezierRotation;
     DAT_011f3848 = NiTrackSampling::InsertBezierRotation;
@@ -7138,7 +7137,6 @@ int NiBoolKey_RegisterLoader()
     return 1;
 }
 
-void __cdecl Runtime_ForwardCall_00a2ab90();
 
 typedef void(__cdecl* A2AD80Callback)();
 
@@ -7151,7 +7149,6 @@ extern A2AD80Callback g_A2AD80Callback4;
 extern A2AD80Callback g_A2AD80Callback5;
 extern A2AD80Callback g_A2AD80Callback6;
 extern A2AD80Callback g_A2AD80Callback7;
-extern A2AD80Callback g_A2AD80Callback8;
 extern A2AD80Callback g_A2AD80Callback9;
 extern A2AD80Callback g_A2AD80Callback10;
 extern A2AD80Callback g_A2AD80Callback11;
@@ -7172,7 +7169,7 @@ int __cdecl Object_ComputeValue_00a2ad80()
     g_A2AD80Callback6 = NiTrackSampling::AllocateBasicRotation;
     g_A2AD80Callback7 = NiStepPosKey_DeleteArray;
     g_A2AD80Flags = 0x14;
-    g_A2AD80Callback8 = Runtime_ForwardCall_00a2ab90;
+    NiNoInterp::Set(13, FnvKeys::Interpolate, NiLinRotKey_Interpolate);
     g_A2AD80Callback9 = Object_ForwardCall_00a2d680;
     g_A2AD80Callback10 = NiTrackSampling::FillLinearOrStepRotation;
     g_A2AD80Callback11 = NiTrackSampling::InsertLinearRotation;
@@ -7191,12 +7188,10 @@ extern RuntimeCallback DAT_011f3a8c;
 extern RuntimeCallback DAT_011f39fc;
 extern RuntimeCallback DAT_011f396c;
 extern RuntimeCallback DAT_011f38dc;
-extern RuntimeCallback DAT_011f3ccc;
 extern RuntimeCallback DAT_011f3b1c;
 extern RuntimeCallback DAT_011f37bc;
 extern RuntimeCallback DAT_011f384c;
 
-void __cdecl InvokeSpawnTarget();
 
 // @fnv 0x00a2c4c0
 // src: GUESS 0x00a2c4c0 (confidence: low)
@@ -7216,7 +7211,7 @@ int __cdecl Object_ComputeValue_00a2c4c0()
     DAT_011f396c = NiTrackSampling::AllocateTCBRotation;
     DAT_011f38dc = NiStepPosKey_DeleteArray;
     DAT_011f3767 = 0x40;
-    DAT_011f3ccc = InvokeSpawnTarget;
+    NiNoInterp::Set(15, FnvKeys::Interpolate, NiTCBRotKey_Interpolate);
     DAT_011f3b1c = NiTrackSampling::EqualTCBRotation;
     DAT_011f37bc = NiTrackSampling::FillTCBRotation;
     DAT_011f384c = NiTrackSampling::InsertTCBRotation;
@@ -7310,11 +7305,9 @@ extern RuntimeCallbackFn DAT_011f3a1c;
 extern RuntimeCallbackFn DAT_011f398c;
 extern RuntimeCallbackFn DAT_011f38fc;
 extern char DAT_011f376f;
-extern RuntimeCallbackFn DAT_011f3cec;
 extern RuntimeCallbackFn DAT_011f3b3c;
 extern RuntimeCallbackFn DAT_011f386c;
 
-void __cdecl SelectPayloadByThreshold();
 void __cdecl Object_ProcessAndReturnValue_00a2d000();
 
 // @fnv 0x00a2d140
@@ -7333,7 +7326,7 @@ int Object_ComputeValue_00a2d140()
     DAT_011f398c = NiTrackSampling::AllocateStepColor;
     DAT_011f38fc = NiStepPosKey_DeleteArray;
     DAT_011f376f = 0x14;
-    DAT_011f3cec = SelectPayloadByThreshold;
+    NiNoInterp::Set(23, FnvKeys::Interpolate, NiStepColorKey_Interpolate);
     DAT_011f3b3c = Object_CompareHelpers_Thunk;
     DAT_011f386c = Object_ProcessAndReturnValue_00a2d000;
     return 1;
@@ -7349,12 +7342,10 @@ extern void* DAT_011f3a94;
 extern void* DAT_011f3a04;
 extern void* DAT_011f3974;
 extern void* DAT_011f38e4;
-extern void* DAT_011f3cd4;
 extern void* DAT_011f3b24;
 extern void* DAT_011f37c4;
 extern void* DAT_011f3854;
 
-void __cdecl SelectPayloadByThreshold();
 
 // @fnv 0x00a2d810
 // src: GUESS 0x00a2d810 (confidence: low)
@@ -7374,7 +7365,7 @@ int __cdecl NiStepPosKey_DeleteArray_UpdateState_00a2d810()
     DAT_011f3974 = (void*)NiTrackSampling::AllocateBasicRotation;
     DAT_011f38e4 = (void*)NiStepPosKey_DeleteArray;
     DAT_011f3769 = 0x14;
-    DAT_011f3cd4 = (void*)SelectPayloadByThreshold;
+    NiNoInterp::Set(17, FnvKeys::Interpolate, NiStepRotKey_Interpolate);
     DAT_011f3b24 = (void*)Object_ForwardCall_00a2d680;
     DAT_011f37c4 = (void*)NiTrackSampling::FillLinearOrStepRotation;
     DAT_011f3854 = (void*)NiTrackSampling::InsertStepRotation;
@@ -7501,10 +7492,8 @@ extern void (*volatile DAT_011f3a9c)();
 extern void (*volatile DAT_011f3a0c)();
 extern void (*volatile DAT_011f397c)();
 extern void (*volatile DAT_011f38ec)();
-extern void (*volatile DAT_011f3cdc)();
 extern void (*volatile DAT_011f3b2c)();
 extern void (*volatile DAT_011f385c)();
-void InterpolateQuaternion();
 void Runtime_AllocateStorage_00a2a390();
 // @fnv 0x00a2a4d0
 // src: GUESS 0x00a2a4d0 (confidence: low)
@@ -7522,7 +7511,7 @@ int __cdecl NiStepPosKey_DeleteArray_FillMemory_00a2a4d0()
     DAT_011f397c = &NiTrackSampling::AllocateLinearColor;
     DAT_011f38ec = &NiStepPosKey_DeleteArray;
     DAT_011f376b = 0x14;
-    DAT_011f3cdc = &InterpolateQuaternion;
+    NiNoInterp::Set(19, FnvKeys::Interpolate, NiLinColorKey_Interpolate);
     DAT_011f3b2c = &Object_CompareHelpers_Thunk;
     DAT_011f385c = &Runtime_AllocateStorage_00a2a390;
     return 1;

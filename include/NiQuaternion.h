@@ -68,7 +68,7 @@ public:
     void Snap();
     void Slerp(float t, const NiQuaternion& p, const NiQuaternion& q);
     void Slerp(float t, NiQuaternion* a, NiQuaternion* b);
-    void InterpolateSquad(float t, NiQuaternion* a, NiQuaternion* b, NiQuaternion* c, NiQuaternion* d);
+    void Squad(float t, const NiQuaternion& p, const NiQuaternion& a, const NiQuaternion& b, const NiQuaternion& q);
     void GetAngleAxis(float& angle, NiPoint3& axis);
     void GetAngleAxis(float* angle, NiPoint3* axis);
     void FromAngleAxis(float angle, NiPoint3* axis);

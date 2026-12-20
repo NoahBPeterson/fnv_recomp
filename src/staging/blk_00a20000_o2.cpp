@@ -1,5 +1,6 @@
 #include "../../include/NiFloatKey.h"
 #include "../../include/NiPositionCallbacks.h"
+#include "../../include/NiPayloadCallbacks.h"
 #include "../../include/NiTrackStorage.h"
 #include "../../include/NiTrackStream.h"
 #include "NiBoolTrack.h"
@@ -869,16 +870,20 @@ void __cdecl NiTrackSampling::CopyBezierRotation(void* dest, const void* source)
     std::memmove(dest, source, sizeof(BezierRotationKey));
 }
 
-struct SpawnTarget
+// The registry stores float arrays, not constructed NiQuaternion objects.
+static NiQuaternion KeyQuaternion(const float* v)
 {
-    void Callee(float a, void* p1, void* p2, void* p3, void* p4);
-};
+    return NiQuaternion(v[0], v[1], v[2], v[3]);
+}
 
-// Calls Callee on z, passing a and pointers into the buffers x and y at offsets 4 and 0x14.
 // @fnv 0x00a28d90
-void __cdecl CallSpawnTarget(float afValue, char* pBufferX, char* pBufferY, SpawnTarget* pTarget)
+void __cdecl NiBezRotKey_Interpolate(float t, const TimedRotationKey* first,
+                                    const TimedRotationKey* second, NiQuaternion* out)
 {
-    pTarget->Callee(afValue, pBufferX + 4, pBufferX + 0x14, pBufferY + 0x14, pBufferY + 4);
+    const auto& p = *reinterpret_cast<const BezierRotationKey*>(first);
+    const auto& q = *reinterpret_cast<const BezierRotationKey*>(second);
+    out->Squad(t, KeyQuaternion(p.rotation), KeyQuaternion(p.intermediate),
+               KeyQuaternion(q.intermediate), KeyQuaternion(q.rotation));
 }
 
 struct FNVQuat { float w, x, y, z; };
@@ -1594,41 +1599,16 @@ void NiEulerRotKey_LoadBinary(A29FE0Context* pkContext, A29FE0Block* pkBlock) {
     }
 }
 
-struct Quaternion {
-    float x;
-    float y;
-    float z;
-    float w;
-    Quaternion& operator*=(float scalar) {
-        x *= scalar;
-        y *= scalar;
-        z *= scalar;
-        w *= scalar;
-        return *this;
-    }
-    Quaternion operator+(const Quaternion& other) const {
-        Quaternion result = *this;
-        result.x += other.x;
-        result.y += other.y;
-        result.z += other.z;
-        result.w += other.w;
-        return result;
-    }
-};
-struct QuaternionKey {
-    float time;
-    Quaternion value;
-};
-// Linearly interpolates between two quaternion keys by the given factor and writes the blended quaternion to output.
 // @fnv 0x00a2a200
-void __cdecl InterpolateQuaternion(float interpolation, const QuaternionKey* first, const QuaternionKey* second, Quaternion* output)
+void __cdecl NiLinColorKey_Interpolate(float t, const char* first, const char* second, void* out)
 {
-    float inverse = 1.0f - interpolation;
-    Quaternion left = first->value;
-    Quaternion right = second->value;
-    left *= inverse;
-    right *= interpolation;
-    *output = right + left;
+    const auto& p = *reinterpret_cast<const TrackColorKey*>(first);
+    const auto& q = *reinterpret_cast<const TrackColorKey*>(second);
+    const float inverse = 1.f - t;
+    float rgba[4];
+    for (unsigned i = 0; i < 4; ++i)
+        rgba[i] = q.color[i] * t + p.color[i] * inverse;
+    std::memcpy(out, rgba, sizeof(rgba));
 }
 
 
@@ -1719,24 +1699,11 @@ bool __cdecl NiTrackSampling::InsertLinearPosition(float time, void** data, unsi
     return InsertSimplePosition(time, data, count, NiAnimationKey::LINKEY);
 }
 
-struct FUN_00a6e330_StandIn {
-    void __thiscall FUN_00a6e330(float value, const void* p, const void* q);
-};
-
-// Calls FUN_00a6e330 on result with value and the two pointers advanced by 4 bytes.
 // @fnv 0x00a2ab90
-// src: GUESS 0x00a2ab90 (confidence: low)
-void __cdecl Runtime_ForwardCall_00a2ab90(
-    float value,
-    const void* first,
-    const void* second,
-    FUN_00a6e330_StandIn* result
-) {
-    result->FUN_00a6e330(
-        value,
-        static_cast<const void*>(static_cast<const char*>(first) + 4),
-        static_cast<const void*>(static_cast<const char*>(second) + 4)
-    );
+void __cdecl NiLinRotKey_Interpolate(float t, const TimedRotationKey* first,
+                                    const TimedRotationKey* second, NiQuaternion* out)
+{
+    out->Slerp(t, first->m_kRotationValue, second->m_kRotationValue);
 }
 
 // @fnv 0x00a2ae90
@@ -1812,19 +1779,16 @@ void __cdecl NiTrackSampling::CopyTCBRotation(void* dest, const void* source)
     std::memmove(dest, source, sizeof(TCBRotationKey));
 }
 
-namespace fnv_00a2bc60 {
-struct SpawnTarget
-{
-    void Callee(float a, void* p1, void* p2, void* p3, void* p4);
-};
-
-// Calls SpawnTarget::Callee with a and offsets into x and y.
 // @fnv 0x00a2bc60
-void __cdecl InvokeSpawnTarget(float afValue, char* pFirst, char* pSecond, SpawnTarget* pTarget)
+void __cdecl NiTCBRotKey_Interpolate(float t, const TimedRotationKey* first,
+                                    const TimedRotationKey* second, NiQuaternion* out)
 {
-    pTarget->Callee(afValue, pFirst + 4, pFirst + 0x20, pSecond + 0x30, pSecond + 4);
+    const auto& p = *reinterpret_cast<const TCBRotationKey*>(first);
+    const auto& q = *reinterpret_cast<const TCBRotationKey*>(second);
+    // The first key contributes its outgoing control (+20h), the second its incoming (+30h).
+    out->Squad(t, KeyQuaternion(p.rotation), KeyQuaternion(p.controls),
+               KeyQuaternion(q.controls + 4), KeyQuaternion(q.rotation));
 }
-}  // namespace fnv_00a2bc60
 
 // @fnv 0x00a2bde0
 bool __cdecl NiTrackSampling::EqualTCBRotation(const void* left, const void* right)
@@ -2294,32 +2258,17 @@ void* __cdecl NiTrackSampling::AllocateStepBool(unsigned count)
     return AllocateNumericKeys<TrackBoolKey>(count);
 }
 
-struct FUN_00a2cf20_Payload
-{
-    unsigned int m_uiX;
-    unsigned int m_uiY;
-    unsigned int m_uiZ;
-    unsigned int m_w;
-};
-
-struct FUN_00a2cf20_Value
-{
-    unsigned int m_hdr;
-    FUN_00a2cf20_Payload m_payload;
-};
-
-// Copies the payload of a into out when f is below 1.0, otherwise copies the payload of b.
 // @fnv 0x00a2cf20
-void SelectPayloadByThreshold(float afThreshold, FUN_00a2cf20_Value* apValueA, FUN_00a2cf20_Value* apValueB, FUN_00a2cf20_Payload* apResult)
+void __cdecl NiStepRotKey_Interpolate(float t, const TimedRotationKey* first,
+                                     const TimedRotationKey* second, NiQuaternion* out)
 {
-    if (afThreshold < 1.0f)
-    {
-        *apResult = apValueA->m_payload;
-    }
-    else
-    {
-        *apResult = apValueB->m_payload;
-    }
+    std::memmove(out, &(t < 1.f ? first : second)->m_kRotationValue, sizeof(*out));
+}
+
+// The same PC routine is registered for STEP colors at 00A2D19F.
+void __cdecl NiStepColorKey_Interpolate(float t, const char* first, const char* second, void* out)
+{
+    std::memmove(out, (t < 1.f ? first : second) + offsetof(TrackColorKey, color), sizeof(TrackColorKey::color));
 }
 
 struct FUN_00a2d200_arg

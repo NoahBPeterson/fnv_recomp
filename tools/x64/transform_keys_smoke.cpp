@@ -28,6 +28,7 @@
 #include "NiTrackStream.h"
 #include "NiBoolDataPointer.inl"
 #include "NiNoInterpKeys.h"
+#include "NiPayloadCallbacks.h"
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
 #include "NiViewerStrings.h"
@@ -208,6 +209,62 @@ void CheckRotation(const NiQuaternion& got, const NiQuaternion& expected)
     assert(std::fabs(got.m_fX - expected.m_fX) < 1.e-6f);
     assert(std::fabs(got.m_fY - expected.m_fY) < 1.e-6f);
     assert(std::fabs(got.m_fZ - expected.m_fZ) < 1.e-6f);
+}
+
+void CheckPayloadSamples()
+{
+    const auto saved = FnvKeys::registry;
+    FnvKeys::Set(13, FnvKeys::Interpolate, NiLinRotKey_Interpolate);
+    FnvKeys::Set(14, FnvKeys::Interpolate, NiBezRotKey_Interpolate);
+    FnvKeys::Set(15, FnvKeys::Interpolate, NiTCBRotKey_Interpolate);
+    FnvKeys::Set(17, FnvKeys::Interpolate, NiStepRotKey_Interpolate);
+
+    // Values from the PC counter-warp polynomial and approximate inverse
+    // square root. At an exact endpoint Slerp still runs FastNormalize.
+    BasicRotationKey linear[] = {{2, {1,0,0,0}}, {6, {.6f,.8f,0,0}}, {8, {0,1,0,0}}};
+    auto sample = [&](float time, Key::KeyType mode) {
+        return NiTrackSampling::Rotation(time, linear, mode, 3, sizeof(linear[0]));
+    };
+    CheckBits(sample(1, Key::LINKEY), {1,0,0,0});
+    CheckBits(sample(9, Key::LINKEY), {0,1,0,0});
+    CheckRotation(sample(2, Key::LINKEY), {.99963713f,0,0,0});
+    CheckRotation(sample(3, Key::LINKEY), {.97315764f,.22986726f,0,0});
+    CheckRotation(sample(5, Key::LINKEY), {.76778841f,.64060575f,0,0});
+    CheckRotation(sample(6, Key::LINKEY), {.59978229f,.79970974f,0,0});
+    unsigned cursor = 1;
+    CheckRotation(TimedRotationKey::InterpolatePosition(3, reinterpret_cast<TimedRotationKey*>(linear),
+                  Key::LINKEY, 3, cursor, sizeof(linear[0])), {.97315764f,.22986726f,0,0});
+    assert(!cursor);
+    CheckBits(sample(5, Key::STEPKEY), {1,0,0,0});
+    CheckBits(sample(6, Key::STEPKEY), {.6f,.8f,0,0});
+    // Negative dot: sign correction belongs to track preparation, not Slerp.
+    NiQuaternion raw;
+    raw.Slerp(.5f, {1,0,0,0}, {-.6f,-.8f,0,0});
+    CheckRotation(raw, {.43420583f,-.86841172f,0,0});
+
+    BezierRotationKey bez[] = {{2,{1,0,0,0},{.8f,0,.6f,0}}, {6,{.6f,.8f,0,0},{.6f,0,0,.8f}}};
+    TCBRotationKey tcb[] = {{2,{1,0,0,0},0,0,0,{.8f,0,.6f,0, 0,1,0,0}},
+                            {6,{.6f,.8f,0,0},0,0,0,{0,0,1,0, .6f,0,0,.8f}}};
+    auto checkControls = [&](float time, const NiQuaternion& expected) {
+        CheckRotation(NiTrackSampling::Rotation(time, bez, Key::BEZKEY, 2, sizeof(bez[0])), expected);
+        CheckRotation(NiTrackSampling::Rotation(time, tcb, Key::TCBKEY, 2, sizeof(tcb[0])), expected);
+    };
+    checkControls(3, {.96430391f,.14943892f,.19469869f,.09606203f});
+    checkControls(5, {.84747458f,.44252184f,.07857219f,.28311160f});
+
+    // The color callbacks operate on RGBA, without quaternion normalization.
+    const TrackColorKey c[] = {{2,{0,1,2,3}}, {6,{4,5,6,7}}};
+    const auto* first = reinterpret_cast<const char*>(&c[0]);
+    const auto* second = reinterpret_cast<const char*>(&c[1]);
+    float rgba[4];
+    NiLinColorKey_Interpolate(.25f, first, second, rgba);
+    for (unsigned i = 0; i < 4; ++i)
+        assert(rgba[i] == i + 1.f);
+    NiStepColorKey_Interpolate(.999f, first, second, rgba);
+    assert(!std::memcmp(c[0].color, rgba, sizeof(rgba)));
+    NiStepColorKey_Interpolate(1.f, first, second, rgba);
+    assert(!std::memcmp(c[1].color, rgba, sizeof(rgba)));
+    FnvKeys::registry = saved;
 }
 
 void CheckAccumulation()
@@ -1140,6 +1197,7 @@ int main()
     CheckReferenceRotation();
     CheckInsertIndex();
     CheckSamples();
+    CheckPayloadSamples();
     CheckFillRotations();
     CheckSimpleInsertions(Key::LINKEY, NiTrackSampling::InsertLinearPosition, NiTrackSampling::InsertLinearRotation);
     CheckSimpleInsertions(Key::STEPKEY, NiTrackSampling::InsertStepPosition, NiTrackSampling::InsertStepRotation);
@@ -1148,5 +1206,5 @@ int main()
     CheckCurveEquality();
     CheckRecordCopies();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, rotation, sampling, insertion, curves, Euler, 11 stream modes, versioned NiBoolData and STEP sampling/insertion passed");
+    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, Slerp/Squad, RGBA, rotation, sampling, insertion, curves, Euler, 11 stream modes, versioned NiBoolData and STEP sampling/insertion passed");
 }
