@@ -30,7 +30,8 @@ def production_methods():
         'src/bsshader/imagespaceeffectparam.h')}
     base = ANIM + 'niinterpolator.cpp'
     parts[base] = [sig for sig in BLEND[base] if 'CloneForTimeRange' not in sig]
-    parts[ANIM + 'niblendinterpolator_noehsc_variant.cpp'] = ('void NiBlendInterpolator::LoadBinary(',)
+    parts[ANIM + 'niblendinterpolator_noehsc_variant.cpp'] = (
+        'void NiBlendInterpolator::LoadBinary(', 'void NiBlendInterpolator::CopyMembers(')
     parts[EMITTER] = (*BLEND[EMITTER],
                       'NiInterpolator* NiBlendInterpolator::GetInterpolator(',
                       'NiInterpolator* NiPSysEmitterCtlr::GetInterpolator(',

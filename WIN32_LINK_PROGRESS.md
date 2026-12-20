@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E325: Replaced original table writes and mismatched void-returning loader declarations with typed NiBlendBoolInterpolator and NiBlendFloatInterpolator factories (animation slots 02/04). Restored real clone, equality, scalar deletion and float stream writing. Win32 tests passed for both factory defaults, managed/unmanaged and child clone maps, raw 0xfe, signed zero, NaN, sentinel comparisons, byte transfers and short reads/writes. Emitter and optimized transform regressions passed. No in-game loading claimed.
+
 - E324: Restored PC scalar slot 55 construction and slot 57 capability checks for controller, extra-data, particle and morph owners. Flip also sets bit 1. Kept the abstract base free of new fallback methods. Verified MSVC relocations for ten controller vtables, and fresh /Od and /O2 Win32 extra-data tests using real float blends, managed timing, growth, ownership and typed input checks. The u1273 and u1599 shadow classes still reference base methods. PC emitter named construction clears +44 but default and clone paths leave it untouched; do not blanket-zero this field.
 
 - E323: Reconnected float and Boolean blend virtual slots 39/40 and restored the parameterized bool constructor. The PC emitter factory at 00c1bb20 uses slot 55 and the manager flag, not the accumulate flag. Checked MSVC table relocations, emitter construction, typed and invalid channels, and timed updates. Fresh Win32 blend tests invoke the production methods: repeated timestamps, sparse and managed blends, invalid and failed children, normalization, tie and post-callback weight changes. Number of exercised methods differs from the count of previously unresolved symbols.
@@ -1269,6 +1271,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int322m/strict-x86 (31 rebuilt) | 116,679 | 593 | 1,158 | Strict -21/+0; duplicates and depth-6 unchanged. Net vs E280 -975/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 | int323m/strict-x86 (32 rebuilt) | 116,676 | 593 | 1,158 | Strict -3/+0; duplicates and depth-6 unchanged. Net vs E280 -978/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 | int324m/strict-x86 (62 rebuilt) | 116,670 | 593 | 1,158 | Strict -6/+0; duplicates and depth-6 unchanged. Net vs E280 -984/+0 missing, -4/+0 duplicates. LNK1120 remains. |
+| int325m/strict-x86 (15 rebuilt) | 116,666 | 593 | 1,156 | Strict -4/+0; no duplicate changes. Two factory names cleared from the startup trace. Net vs E280 -988/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1389,7 +1392,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect scalar blend streaming factories, copy, equality and float serialization; defer emitter/transform shadow lifetimes until parent constructors and tables are reconciled.
+- Next: Restore blend stream registration before connecting vector and color factories. Preserve managed-child exclusion, duplicate rejection, and the distinction between validity bytes and serialized payloads.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

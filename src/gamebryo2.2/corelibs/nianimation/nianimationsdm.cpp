@@ -12,6 +12,8 @@
 #include "../../../../include/NiPathInterpolator.h"
 #include "../../../../include/NiPosData.h"
 #include "../../../../include/NiPoint3Interpolator.h"
+#include "../../../../include/NiBlendBoolInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiBlendTransformInterpolator.h"
 #include "../../../../include/NiColorData.h"
 #include "../../../../include/NiColorInterpolator.h"
@@ -190,9 +192,7 @@ void FUN_00a64900(const char*, void (*)());
 void NiActorManager__SDMInit();
 void CreateFloatInterpController();
 void NiBlendAccumTransformInterpolator_CreateObject();
-void NiBlendBoolInterpolator_CreateObject();
 void CreateBlendColorInterpolator();
-void CreateNiBlendFloatInterpolator();
 void NiBlendPoint3Interpolator_CreateObject();
 void NiBlendQuaternionInterpolator_CreateObject();
 void CreateBoneLODController();
@@ -244,9 +244,9 @@ void NiAnimationSDM_Init()
         g_bInitialized_011f369d = true;
         FUN_00a64900(s_sz00, CreateFloatInterpController);
         FUN_00a64900(s_sz01, NiBlendAccumTransformInterpolator_CreateObject);
-        FUN_00a64900(s_sz02, NiBlendBoolInterpolator_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz02, NiBlendBoolInterpolator::CreateObject);
         FUN_00a64900(s_sz03, CreateBlendColorInterpolator);
-        FUN_00a64900(s_sz04, CreateNiBlendFloatInterpolator);
+        NiStream::RegisterObjectLoader(s_sz04, NiBlendFloatInterpolator::CreateObject);
         FUN_00a64900(s_sz05, NiBlendPoint3Interpolator_CreateObject);
         FUN_00a64900(s_sz06, NiBlendQuaternionInterpolator_CreateObject);
         NiStream::RegisterObjectLoader(s_sz07, NiBlendTransformInterpolator::CreateObject);

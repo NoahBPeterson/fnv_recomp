@@ -39,24 +39,10 @@ bool NiBlendBoolInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpol
     return interpolator->IsBoolValueSupported();
 }
 
-void __fastcall NiBlendInterpolator_NiBlendInterpolator(void* pThis);
-extern int DAT_0109a67c;
-
 // @fnv 0x00a565c0
-// src: EXE 0x00a565c0
-// pdb: NiBlendBoolInterpolator::CreateObject | NiBlendBoolInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiBlendBoolInterpolator_CreateObject()
+NiObject* __cdecl NiBlendBoolInterpolator::CreateObject()
 {
-    void* p = BSFadeNode::operator new(0x34);
-    if (p)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(p);
-        *reinterpret_cast<void**>(p) = &DAT_0109a67c;
-        reinterpret_cast<unsigned char*>(p)[0x30] = NiInterpolator::INVALID_BOOL;
-        return p;
-    }
-    return 0;
+    return new NiBlendBoolInterpolator(false, 0.f, 0);
 }
 
 // @fnv 0x00a568e0
@@ -77,11 +63,10 @@ NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managerControlled, float w
 }
 
 // @fnv 0x00a565f0
-bool __fastcall IsBoolValueEqual(NiBlendBoolInterpolator* self, int, NiBlendBoolInterpolator* object)
+bool NiBlendBoolInterpolator::IsEqual(NiObject* object) const
 {
-    if (!self->NiBlendInterpolator::IsEqual(object))
-        return false;
-    return self->m_bBoolValue == object->m_bBoolValue ? true : false;
+    return NiBlendInterpolator::IsEqual(object) &&
+           m_bBoolValue == static_cast<NiBlendBoolInterpolator*>(object)->m_bBoolValue;
 }
 
 // @fnv 0x00fb5480
@@ -93,40 +78,13 @@ const NiRTTI* NiBlendBoolInterpolator::GetRTTI() const
     return &ms_RTTI;
 }
 
-void __fastcall DestroyInterpolatorArray(void*);
-void __cdecl __Dummy_00b6fef0(void*, unsigned int);
-// Calls DestroyInterpolatorArray on self, then if flags has bit 0 set calls __Dummy_00b6fef0 with self and 0x34, and returns self.
-// @fnv 0x00a56630
-void* __fastcall FUN_00a56630(void* self, int, unsigned int flags)
-{
-    DestroyInterpolatorArray(self);
-    if (flags & 1)
-        __Dummy_00b6fef0(self, 0x34);
-    return self;
-}
-
 // @fnv 0x00a56650
-// pdb: NiBlendBoolInterpolator::CreateClone | NiBlendBoolInterpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBlendBoolInterpolator::InterpolatorIsCorrectType
-// pdb params: kCloning
-// pdb locals: pkObject
-NiBlendBoolInterpolator* __fastcall CloneBoolInterpolator(NiBlendBoolInterpolator* self, int, void* cloning)
+NiObject* NiBlendBoolInterpolator::MakeClone(CloningProcess& process)
 {
-    NiBlendBoolInterpolator* object = static_cast<NiBlendBoolInterpolator*>(
-        BSFadeNode::operator new(sizeof(NiBlendBoolInterpolator)));
-    if (object)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(object);
-        *reinterpret_cast<void**>(object) = &DAT_0109a67c;
-        object->m_bBoolValue = NiInterpolator::INVALID_BOOL;
-    }
-    else
-    {
-        object = 0;
-    }
-    self->NiBlendInterpolator::CopyMembers(object, *static_cast<CloningProcess*>(cloning));
-    object->m_bBoolValue = self->m_bBoolValue;
-    return object;
+    auto* copy = new NiBlendBoolInterpolator(false, 0.f, 0);
+    NiBlendInterpolator::CopyMembers(copy, process);
+    copy->m_bBoolValue = m_bBoolValue;
+    return copy;
 }
 
 // @fnv 0x00a566a0

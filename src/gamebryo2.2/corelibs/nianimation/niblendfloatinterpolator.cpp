@@ -123,33 +123,17 @@ NiBlendFloatInterpolator::NiBlendFloatInterpolator(bool bManagerControlled, floa
     m_fFloatValue = NiInterpolator::INVALID_FLOAT;
 }
 
-void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
-extern const void* vftable_NiBlendFloatInterpolator[];
-
 // @fnv 0x00a40580
-void* __cdecl CreateNiBlendFloatInterpolator()
+NiObject* __cdecl NiBlendFloatInterpolator::CreateObject()
 {
-    void* pInterpolator = NiObject::operator new(0x34);
-    if (pInterpolator)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(pInterpolator);
-        *(void**)pInterpolator = (void*)vftable_NiBlendFloatInterpolator;
-        *(float*)((char*)pInterpolator + 0x30) = NiInterpolator::INVALID_FLOAT;
-        return pInterpolator;
-    }
-    return 0;
+    return new NiBlendFloatInterpolator(false, 0.f, 0);
 }
 
-// Compares the base interpolator and the float value.
 // @fnv 0x00a405b0
-bool __fastcall IsFloatValueEqual(NiBlendFloatInterpolator* self, int, NiObject* object)
+bool NiBlendFloatInterpolator::IsEqual(NiObject* object) const
 {
-    if (!self->NiBlendInterpolator::IsEqual(object))
-        return false;
-    NiBlendFloatInterpolator* destination = static_cast<NiBlendFloatInterpolator*>(object);
-    if (self->m_fFloatValue != destination->m_fFloatValue)
-        return false;
-    return true;
+    return NiBlendInterpolator::IsEqual(object) &&
+           m_fFloatValue == static_cast<NiBlendFloatInterpolator*>(object)->m_fFloatValue;
 }
 
 // @fnv 0x00fb4cd0
@@ -164,12 +148,12 @@ const NiRTTI* NiBlendFloatInterpolator::GetRTTI() const
 // @fnv 0x00a408b0
 // pdb: NiBlendFloatInterpolator::SaveBinary | NiBlendFloatInterpolator.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void __fastcall SaveFloatBinary(NiBlendFloatInterpolator* self, int, NiStream* stream)
+void NiBlendFloatInterpolator::SaveBinary(NiStream& stream)
 {
-    self->NiBlendInterpolator::SaveBinary(*stream);
-    NiBinaryStream* __restrict out = stream->m_pkOstr;
+    NiBlendInterpolator::SaveBinary(stream);
+    NiBinaryStream* out = stream.m_pkOstr;
     unsigned int size = 4;
-    out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &self->m_fFloatValue, 4, &size, 1);
+    out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &m_fFloatValue, 4, &size, 1);
 }
 
 namespace fnv_00a408f0 {
@@ -203,27 +187,11 @@ void __fastcall AppendFloatValueStrings(NiBlendFloatInterpolator* self, int, M76
 }
 }  // namespace fnv_00a408f0
 
-// Allocates and initializes a clone, then copies the base and float members.
 // @fnv 0x00a405f0
-// pdb: NiBlendFloatInterpolator::CreateClone | NiBlendFloatInterpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBlendFloatInterpolator::InterpolatorIsCorrectType
-// pdb params: kCloning
-// pdb locals: pkObject
-NiBlendFloatInterpolator* __fastcall CloneFloatInterpolator(NiBlendFloatInterpolator* self, int, void* pCloningProcess)
+NiObject* NiBlendFloatInterpolator::MakeClone(CloningProcess& process)
 {
-    NiBlendFloatInterpolator* copy =
-        static_cast<NiBlendFloatInterpolator*>(NiMemObject::operator new(sizeof(NiBlendFloatInterpolator)));
-    if (copy)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(copy);
-        *reinterpret_cast<const void***>(copy) = vftable_NiBlendFloatInterpolator;
-        copy->m_fFloatValue = NiInterpolator::INVALID_FLOAT;
-    }
-    else
-    {
-        copy = 0;
-    }
-    self->NiBlendInterpolator::CopyMembers(copy, *static_cast<CloningProcess*>(pCloningProcess));
-    copy->m_fFloatValue = self->m_fFloatValue;
+    auto* copy = new NiBlendFloatInterpolator(false, 0.f, 0);
+    NiBlendInterpolator::CopyMembers(copy, process);
+    copy->m_fFloatValue = m_fFloatValue;
     return copy;
 }

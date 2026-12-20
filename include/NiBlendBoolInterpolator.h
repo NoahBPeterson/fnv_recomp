@@ -9,6 +9,9 @@ class NiBlendBoolInterpolator : public NiBlendInterpolator
 {
 public:
     static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    NiObject* MakeClone(CloningProcess& process) override;
+    bool IsEqual(NiObject* object) const override;
     const NiRTTI* GetRTTI() const override;
     bool IsBoolValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;

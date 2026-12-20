@@ -103,13 +103,18 @@ PARTS = {
         'bool NiBlendQuaternionInterpolator::UpdateSingle('),
     ANIM + 'niquaternioninterpolator.cpp': ('inline bool QuaternionEqual(',),
     ANIM + 'niblendboolinterpolator.cpp': (
+        'NiObject* __cdecl NiBlendBoolInterpolator::CreateObject(',
+        'NiObject* NiBlendBoolInterpolator::MakeClone(', 'bool NiBlendBoolInterpolator::IsEqual(',
         'const NiRTTI* NiBlendBoolInterpolator::GetRTTI(',
         'bool NiBlendBoolInterpolator::InterpolatorIsCorrectType(',
         'void NiBlendBoolInterpolator::LoadBinary(', 'void NiBlendBoolInterpolator::SaveBinary('),
     ANIM + 'niblendfloatinterpolator.cpp': (
+        'NiObject* __cdecl NiBlendFloatInterpolator::CreateObject(',
+        'NiObject* NiBlendFloatInterpolator::MakeClone(', 'bool NiBlendFloatInterpolator::IsEqual(',
         'const NiRTTI* NiBlendFloatInterpolator::GetRTTI(',
         'NiBlendFloatInterpolator::NiBlendFloatInterpolator(',
         '__forceinline void ReadFloat(', 'void NiBlendFloatInterpolator::LoadBinary(',
+        'void NiBlendFloatInterpolator::SaveBinary(',
         'bool NiBlendFloatInterpolator::InterpolatorIsCorrectType('),
     ANIM + 'niblendcolorinterpolator.cpp': (
         'NiBlendColorInterpolator::NiBlendColorInterpolator(',

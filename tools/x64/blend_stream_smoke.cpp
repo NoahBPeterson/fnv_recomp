@@ -483,6 +483,121 @@ Bytes blendPayload(bool managed)
     return bytes;
 }
 
+template<class Blend, class Scalar>
+void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar invalid, Scalar value)
+{
+    assert(!FnvNif::FindFactory(name));
+    assert(NiStream::RegisterObjectLoader(name, Blend::CreateObject) == 0);
+    auto factory = FnvNif::FindFactory(name);
+    assert(factory == Blend::CreateObject);
+    NiPointer<NiObject> owner(factory());
+    NiStream::UnregisterObjectLoader(name);
+    assert(!FnvNif::FindFactory(name));
+    assert(owner && owner->GetRefCount() == 1 && owner->GetRTTI() == &Blend::ms_RTTI);
+    auto& source = *static_cast<Blend*>(owner.m_pObject);
+    assert(!source.m_uFlags && !source.m_ucArraySize && !source.m_pkInterpArray && !source.m_ucInterpCount);
+    assert(source.m_ucSingleIdx == 0xff && !source.m_pkSingleInterpolator && source.m_fWeightThreshold == 0.f);
+    assert(source.m_fLastTime == -FLT_MAX && source.*field == invalid);
+
+    Blend peer(false, 0.f, 0);
+    NiInterpolator other;
+    assert(!owner->IsEqual(nullptr) && !owner->IsEqual(&other) && owner->IsEqual(&peer));
+    source.*field = value;
+    assert(!owner->IsEqual(&peer));
+    peer.*field = value;
+    assert(owner->IsEqual(&peer));
+    peer.m_fWeightThreshold = 0.25f;
+    assert(!owner->IsEqual(&peer));
+
+    NiStream stream;
+    auto* child = new Blend(false, 0.f, 0);
+    assert(stream.RegisterSaveObject(child));
+    for (bool managed : {false, true}) {
+        for (Scalar sample : {invalid, value}) {
+            Bytes record = blendPayload(managed);
+            put(record, sample);
+            const unsigned length = (managed ? 6u : 64u) + sizeof(Scalar);
+            transfer(stream, source, record, false, length);
+            assert(source.*field == sample && source.m_ucArraySize == 2);
+            assert(source.m_pkSingleInterpolator == (managed ? nullptr : child));
+            assert(child->GetRefCount() == (managed ? 1 : 2));
+            transfer(stream, source, record, true, length);
+        }
+
+        // The non-managed clone copies evaluation times even though the
+        // wire record omits them. Managed arrays copy no child state.
+        if (!managed)
+            for (unsigned i = 0; i < 2; ++i)
+                source.m_pkInterpArray[i].m_fLastEvaluationTime = 4.f + i;
+        source.m_fLastTime = 11.f;
+        TestContext context;
+        NiPointer<NiObject> clone(owner->MakeClone(context));
+        NiObject* mapped = nullptr;
+        assert(owner->FindClone(context, mapped) && mapped == clone.m_pObject);
+        assert(clone && clone.m_pObject != owner.m_pObject && clone->GetRTTI() == &Blend::ms_RTTI);
+        auto& copy = *static_cast<Blend*>(clone.m_pObject);
+        assert(copy.*field == value && copy.m_fLastTime == -FLT_MAX);
+        assert(copy.m_uFlags == source.m_uFlags && copy.m_fWeightThreshold == 0.125f);
+        assert(copy.m_ucArraySize == 2 && copy.m_pkInterpArray != source.m_pkInterpArray);
+        assert(copy.m_ucInterpCount == (managed ? 0 : 1) && copy.m_ucSingleIdx == (managed ? 0xff : 1));
+        assert(!copy.m_pkSingleInterpolator && !copy.m_pkInterpArray[0].m_spControllerInterpolator);
+        auto* nested = copy.m_pkInterpArray[1].m_spControllerInterpolator.m_pObject;
+        if (managed) {
+            assert(!nested && !child->FindClone(context, mapped));
+        } else {
+            assert(nested && nested != child && child->FindClone(context, mapped) && mapped == nested);
+            assert(copy.m_pkInterpArray[1].m_fLastEvaluationTime == 5.f);
+        }
+        owner->ProcessClone(context);
+        assert(NiObject::HasProcessedClone(owner.m_pObject, context));
+        assert(copy.m_pkSingleInterpolator == nested && child->GetRefCount() == (managed ? 1 : 2));
+        source.*field = invalid;
+        assert(copy.*field == value);
+    }
+}
+
+void checkScalarBlendObjects()
+{
+    checkScalarBlendLifecycle("NiBlendBoolInterpolator", &NiBlendBoolInterpolator::m_bBoolValue,
+                              NiInterpolator::INVALID_BOOL, static_cast<unsigned char>(0xfe));
+    checkScalarBlendLifecycle("NiBlendFloatInterpolator", &NiBlendFloatInterpolator::m_fFloatValue,
+                              NiInterpolator::INVALID_FLOAT, -6.25f);
+
+    NiBlendFloatInterpolator left(false, 0.f, 0), right(false, 0.f, 0);
+    left.m_fFloatValue = -0.f;
+    right.m_fFloatValue = 0.f;
+    assert(left.IsEqual(&right));
+    NiStream stream;
+    Bytes record = blendPayload(true);
+    record[1] = 0; // zero slots, so no uninitialized item fields enter equality
+    put(record, 0x7fc01234u);
+    for (auto* item : {&left, &right}) {
+        transfer(stream, *item, record, false, 10);
+        assert(std::isnan(item->m_fFloatValue));
+        transfer(stream, *item, record, true, 10);
+    }
+    assert(!left.IsEqual(&right) && !right.IsEqual(&left));
+
+    // Unlike the base payload, the trailing float advances by the callback's
+    // actual byte count and does not throw on a short transfer.
+    for (unsigned cut = 6; cut < 10; ++cut) {
+        Payload out(record, true, cut);
+        stream.m_pkOstr = &out;
+        left.SaveBinary(stream);
+        stream.m_pkOstr = nullptr;
+        assert(out.GetPosition() == cut && out.bytes[cut] == 0xcd);
+        assert(!std::memcmp(out.bytes.data(), record.data(), cut));
+        Payload in(record, false, cut);
+        stream.m_pkIstr = &in;
+        right.m_fFloatValue = 1.f;
+        right.LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        float expected = 1.f;
+        std::memcpy(&expected, record.data() + 6, cut - 6);
+        assert(in.GetPosition() == cut && !std::memcmp(&right.m_fFloatValue, &expected, sizeof(float)));
+    }
+}
+
 // The derived PC streams append one scalar per component. Only a non-sentinel
 // payload sets validity; the loader never clears a previously valid value.
 void checkValueBlends()
@@ -1269,6 +1384,8 @@ int main()
     std::puts("Win32 blend weights: lifetime, time lookup, priorities, thresholds, ties and cached sums passed");
     checkScalarBlendUpdates();
     std::puts("Win32 scalar blends: virtual updates, single time, weighted failures and Boolean ties passed");
+    checkScalarBlendObjects();
+    std::puts("Win32 scalar blend objects: factories, stream bytes, NaN equality and clone ownership passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);
