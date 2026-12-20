@@ -40,10 +40,11 @@ public:
     virtual void vf45();
 
     void UpdateMaxValue(Node_cls* a, ArrA* b, unsigned int* out);
-    int GetField38();
+    int GetBoneLOD() const { return m_iLOD; }
+    int GetLODCount() const { return static_cast<int>(m_uiNumLODs); }
     void NiBSBoneLODController_CleanUp();
     void NiBSBoneLODController_CollectMarkedBones(Node_cls* pkBone, ArrA* kBoneToLOD, ArrB* kUsedLODs);
-    void NiBSBoneLODController_SetBoneLOD(int iLOD);
+    bool SetBoneLOD(int lod);
     bool InitializeData_00c52d80(Node_cls* pkBoneRoot);
     void LinkObject(NiStream& stream) override;
     bool RegisterStreamables(NiStream& stream) override;

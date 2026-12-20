@@ -28319,7 +28319,7 @@ void HighProcess::EvaluateBoneLod(Actor* apRef)
                          .ProcessAndReturnValue_0053d280(static_cast<Actor*>(apRef)->TESObjectREFR_GetScale_00567400());
     int lod = (int)(12.0 * std::abs(static_cast<const NiPoint3&>(delta).Length()) *
                     Main_GetWorldSceneGraph()->GetAnimationData()->Projectile_GetDistanceMoved() / (*g_011ccf88.Int() * BSFadeNode_GetFadeOutMultiplier(_LODMultType::ACTORS)));
-    if (lod >= pBoneLOD->GetField38())
+    if (lod >= pBoneLOD->GetLODCount())
         lod = -1;
     else if (apRef->GetNiNode() && reinterpret_cast<FadeNodeOps*>(apRef->GetNiNode())->NiNode_QNotVisible() && !bDialoguewithPlayer)
         lod = -1;
@@ -28339,7 +28339,7 @@ void HighProcess::EvaluateBoneLod(Actor* apRef)
     }
     if (lod != iLastBoneLOD)
     {
-        pBoneLOD->NiBSBoneLODController_SetBoneLOD(lod);
+        pBoneLOD->SetBoneLOD(lod);
         NiAVObject* first = ((const BaseProcess*)(this))->GetFacialAnimationNode();
         NiAVObject* second = ((const BaseProcess*)(this))->GetFaceGenHeadNode();
         NiAVObject* third = ((const BaseProcess*)(this))->GetAnimationObject();

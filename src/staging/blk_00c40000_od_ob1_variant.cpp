@@ -12975,74 +12975,39 @@ void DistanceController189::BSSceneGraph_SetViewDistanceBasedOnFrameRate(float a
 }
 }  // namespace fnv_00c52590
 
-struct Q52Ent
-{
-    char pad[0x30];
-    unsigned m_flags;
-    inline void SetFlag(unsigned m, bool b)
-    {
-        if (b)
-            m_flags |= m;
-        else
-            m_flags &= ~m;
-    }
-};
-struct Q52Arr
-{
-    Q52Ent** m_data;
-    unsigned pad4;
-    unsigned m_uiItemCount;
-    inline unsigned Count()
-    {
-        return m_uiItemCount;
-    }
-};
-struct Q52Obj
-{
-    char pad[0x34];
-    unsigned m_cur;
-    unsigned m_num;
-    char pad3c[4];
-    Q52Arr** m_arrs;
-    char pad44[2];
-    unsigned short m_arrCount;
-    bool NiBSBoneLODController_SetBoneLOD(unsigned iLOD);
-};
 // @fnv 0x00c52960
 // src: XBOX_PDB 0x00c52960
-// pdb: NiBSBoneLODController::SetBoneLOD | NiBSBoneLODController.obj | retail, upstream name already matches, high
-// pdb params: iLOD
-// pdb locals: uj, bUpdate, ui, pkSet
-bool Q52Obj::NiBSBoneLODController_SetBoneLOD(unsigned iLOD)
+// pdb: NiBSBoneLODController::SetBoneLOD | NiBSBoneLODController.obj | retail
+bool NiBSBoneLODController::SetBoneLOD(int lod)
 {
-    if (m_num > 0 && m_cur != iLOD)
+    if (!m_uiNumLODs || m_iLOD == lod)
+        return false;
+    if (lod != -1 && (lod < 0 || static_cast<unsigned>(lod) >= m_uiNumLODs))
+        return false;
+
+    // The PC latch changes only on entry into a non-null selected group.
+    // With -1, or a hole at the selected index, every group stays disabled.
+    bool update = false;
+    for (unsigned i = 0; i < m_kBoneArray.high; ++i)
     {
-        if (iLOD == -1 || ((int)iLOD > -1 && iLOD < m_num))
+        const auto* group = m_kBoneArray.data[i];
+        if (!group)
+            continue;
+        if (i == static_cast<unsigned>(lod))
+            update = true;
+        for (unsigned j = 0; j < group->count; ++j)
         {
-            unsigned i;
-            bool sel = false;
-            unsigned j;
-            for (i = 0; i < m_arrCount; i++)
-            {
-                Q52Arr* arr = m_arrs[i];
-                if (arr)
-                {
-                    if (i == iLOD)
-                        sel = true;
-                    for (j = 0; j < arr->Count(); j++)
-                    {
-                        if (arr->m_data[j])
-                        {
-                            arr->m_data[j]->SetFlag(2, sel);
-                        }
-                    }
-                }
-            }
-            m_cur = iLOD;
-            return true;
+            auto* bone = static_cast<NiAVObject*>(group->data[j]);
+            if (!bone)
+                continue;
+            if (update)
+                bone->m_uFlags |= 2u;
+            else
+                bone->m_uFlags &= ~2u;
         }
     }
-    return false;
+    m_iLOD = lod;
+    return true;
 }
 
 void* __cdecl _NiMalloc_00aa1070(unsigned int);
@@ -13087,7 +13052,6 @@ struct Q5Obj
     }
     Q5Obj();
     bool InitializeData_00c52d80(Q5Item* pkBoneRoot);
-    bool NiBSBoneLODController_SetBoneLOD(unsigned iLOD);
 };
 struct Q5Item
 {
@@ -13112,7 +13076,7 @@ bool __cdecl NiBSBoneLODController_ProcessScene(void* pkSceneRoot)
         obj->v98(it2);
         bool ok = obj->InitializeData_00c52d80(it2);
         if (ok)
-            obj->NiBSBoneLODController_SetBoneLOD(0);
+            reinterpret_cast<NiBSBoneLODController*>(obj)->SetBoneLOD(0);
         if (!ok)
         {
             it2->NiObjectNET_RemoveController(obj);
@@ -16495,7 +16459,7 @@ bool NiBSBoneLODController::InitializeData_00c52d80(Node_cls* pkBoneRoot)
     }
     unsigned int out5 = 0;
     UpdateMaxValue(pkBoneRoot, reinterpret_cast<ArrA*>(&a9), &out5);
-    NiBSBoneLODController_SetBoneLOD(-1);
+    SetBoneLOD(-1);
     return true;
 }
 

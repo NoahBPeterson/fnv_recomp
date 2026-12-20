@@ -188,6 +188,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/EffectItemList.h"
 #include "../../../include/MobileObject.h"
 #include "../../../include/NiAVObject.h"
+#include "../../../include/NiBSBoneLODController.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/FnvLimbBones.h"
 #include "../../../include/NiTransform.h"
@@ -4988,9 +4989,10 @@ void* __fastcall bhkCharacterController_GetSupportNormal(char* pThis)
 
 // @fnv 0x0089d620
 // src: XBOX_PDB 0x0089d620
-int __fastcall HighProcess_GetBoneLOD(char* this_ptr)
+NiBSBoneLODController* __fastcall HighProcess_GetBoneLOD(const HighProcess* process)
 {
-    return *(int*)(this_ptr + 0x2e4);
+    static_assert(sizeof(void*) != 4 || offsetof(HighProcess, pBoneLOD) == 0x2e4, "Win32 process bone LOD");
+    return process->pBoneLOD;
 }
 
 struct FUN_0089f4e0_shell : public ::PlayerCharacter
@@ -24103,11 +24105,6 @@ struct Pkg_S
 {
     int GetPackType();
 };
-struct CamPath_S
-{
-    void* GetPrevPath();
-    void NiBSBoneLODController_SetBoneLOD(int);
-};
 struct Item_S
 {
     void Animation_UpdateQueuedScenegraph();
@@ -24259,7 +24256,6 @@ struct Proc_S
     virtual void v138();
     virtual Pkg_S* vfn22c();
     void* GetNext();
-    CamPath_S* HighProcess_GetBoneLOD();
 };
 struct ActorV_S
 {
@@ -24498,9 +24494,9 @@ void ActorV_S::UpdateActorState(float afTime)
     Item_S* pItem = vfn1e4();
     if (pPackage && !pPackage->GetNext())
     {
-        CamPath_S* pPath = pPackage->HighProcess_GetBoneLOD();
-        if (pPath && pPath->GetPrevPath())
-            pPath->NiBSBoneLODController_SetBoneLOD(0);
+        auto* controller = HighProcess_GetBoneLOD(reinterpret_cast<const ::HighProcess*>(pPackage));
+        if (controller && controller->GetBoneLOD())
+            controller->SetBoneLOD(0);
     }
     vfn268(afTime);
     vfn350();
@@ -94994,11 +94990,6 @@ struct UpdateMover
     void RequestRotateActor(UpdateVector, int);
     void SetByteAt76(bool);
 };
-struct UpdateAnimation
-{
-    int FUN_005f36f0();
-    void NiBSBoneLODController_SetBoneLOD(int);
-};
 struct UpdateManager
 {
     void BSAudioManager_SetCompletionCallback(void*, void (*)(), unsigned int);
@@ -95555,7 +95546,6 @@ struct UpdateProcess
     virtual void Reserved453();
     virtual int IsActive();
     int FUN_0045cd60();
-    UpdateAnimation* HighProcess_GetBoneLOD();
 };
 struct UpdateActor
 {
@@ -95963,9 +95953,9 @@ void UpdateActor::Actor_UpdateInDialogue(float afDelta, UpdateActor* pResponse, 
         Refresh();
         if (FUN_008d8520() && !FUN_008d8520()->FUN_0045cd60())
         {
-            UpdateAnimation* animation = FUN_008d8520()->HighProcess_GetBoneLOD();
-            if (animation && animation->FUN_005f36f0())
-                animation->NiBSBoneLODController_SetBoneLOD(0);
+            auto* controller = HighProcess_GetBoneLOD(reinterpret_cast<const ::HighProcess*>(FUN_008d8520()));
+            if (controller && controller->GetBoneLOD())
+                controller->SetBoneLOD(0);
         }
         if (FUN_008d8520())
         {
@@ -123925,10 +123915,6 @@ struct HProcData
 {
     void* bhkCharacterController_GetSupportNormal();
 };
-struct HProcMode
-{
-    int FUN_005f36f0();
-};
 
 
 struct HWorldVc8 : HSlots<HRoot, 50>
@@ -124041,7 +124027,6 @@ struct HProcessV71c : HSlots<HProcessV614, 65>
 struct HProcess : HProcessV71c
 {
     void* FUN_0045cd60();
-    HProcMode* HighProcess_GetBoneLOD();
 };
 struct HAV100 : HSlots<HRoot, 64>
 {
@@ -124896,9 +124881,8 @@ void HActor::Actor_HitMe(HHit* apData, signed char cMeleeEffect)
             HProcess* process = FUN_008d8520();
             if (process && !process->FUN_0045cd60())
             {
-                HProcess* modeProcess = process;
-                HProcMode* processMode = modeProcess->HighProcess_GetBoneLOD();
-                lowProcess = processMode && processMode->FUN_005f36f0() <= 1;
+                auto* controller = HighProcess_GetBoneLOD(reinterpret_cast<const ::HighProcess*>(process));
+                lowProcess = controller && controller->GetBoneLOD() <= 1;
             }
             if (!vf22c(0) && lowProcess && !Actor_IsUnConscious() && ragdoll && ragdoll->bhkRagdollController_QRagdollAnimEnable() &&
                 ragdoll->GetByteAt28D() && !FUN_008d8520()->vf4bc())
@@ -129780,11 +129764,6 @@ class SequenceView
     AnimGroupView* FUN_0048f7f0();
 };
 
-class ItemView
-{
-  public:
-    int FUN_005f36f0();
-};
 class FaceView
 {
   public:
@@ -130137,7 +130116,6 @@ class RagdollAnimProcessView
     virtual void slot_4b8();
     virtual int GetState();
     void* FUN_0045cd60();
-    ItemView* HighProcess_GetBoneLOD();
 };
 // Retained: the shared Actor header does not declare a bool-returning virtual at slot 0x364.
 class ActorView
@@ -130520,9 +130498,8 @@ bool MatchActor::Actor_UpdateRagdollAnimState(bool abConsciousState, int afDelta
             RagdollAnimProcessView* process2 = FUN_008d8520();
             if (process2 && !process2->FUN_0045cd60())
             {
-                RagdollAnimProcessView* high2 = process2;
-                ItemView* item9 = high2->HighProcess_GetBoneLOD();
-                if (item9 && item9->FUN_005f36f0() > 1)
+                auto* controller = HighProcess_GetBoneLOD(reinterpret_cast<const ::HighProcess*>(process2));
+                if (controller && controller->GetBoneLOD() > 1)
                 {
                     if (((RagdollControllerView*)m_pRagdollController)->GetByteAt28E())
                         ((RagdollControllerView*)m_pRagdollController)->bhkRagdollController_SetRagdollFeedbackActive(0);

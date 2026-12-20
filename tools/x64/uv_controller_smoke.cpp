@@ -46,15 +46,9 @@ static_assert(offsetof(NiUVController, m_bChanged) == 0x4c);
 static_assert(offsetof(NiUVData, m_fLastUOffset) == 0x38);
 static_assert(offsetof(NiUVData, m_ucUOffsetSize) == 0x48);
 
-// The bone-array fixture borrows stack storage; the production allocator and
-// the bone activation code are not under test. Observe the post-link handoff.
+// The bone-array fixture borrows stack storage. Exercise the actual setter,
+// but group allocation and deallocation are outside this test.
 NiBSBoneLODController::SubObj::~SubObj() = default;
-static int requestedLOD = -1;
-void NiBSBoneLODController::NiBSBoneLODController_SetBoneLOD(int lod)
-{
-    assert(m_iLOD == -1);
-    requestedLOD = lod;
-}
 
 NiUVController::~NiUVController() = default;
 NiUVData::~NiUVData() = default;
@@ -398,7 +392,7 @@ template<unsigned N> void checkSaved(NiObject& object, NiStream& stream, const u
 
 void checkBoneLinks()
 {
-    NiPointer<NiObjectNET> a(new NiObjectNET), b(new NiObjectNET);
+    NiPointer<NiGeometry> a(new NiGeometry), b(new NiGeometry);
     // Non-null spare slot to catch using capacity as the occupied count.
     NiObject* first[]{nullptr, nullptr, a.m_pObject};
     NiObject* last[]{nullptr, nullptr};
@@ -453,8 +447,29 @@ void checkBoneLinks()
     const unsigned body[]{2, 3, 3, 2, 1, ~0u, 0, 2, 0, 1};
     std::memcpy(expected + 26, body, sizeof(body));
     checkSaved(dispatch, stream, expected);
+    constexpr unsigned left = 0x15, right = 0x28;
+    a->m_uFlags = left;
+    b->m_uFlags = right;
     dispatch.PostLinkObject(stream);
-    assert(requestedLOD == 2);
+    assert(controller->GetBoneLOD() == 2 && controller->GetLODCount() == 3);
+    // b occurs in both groups. A later occupied group can set the bit again.
+    assert(a->m_uFlags == (left | 2) && b->m_uFlags == (right | 2));
+    last[1] = nullptr;
+    b->m_uFlags = right | 2;
+    assert(!controller->SetBoneLOD(2) && b->m_uFlags == (right | 2));
+    assert(!controller->SetBoneLOD(-2) && !controller->SetBoneLOD(3));
+    assert(controller->GetBoneLOD() == 2 && b->m_uFlags == (right | 2));
+    assert(controller->SetBoneLOD(1)); // a hole never turns the latch on
+    assert(a->m_uFlags == left && b->m_uFlags == right);
+    assert(controller->SetBoneLOD(0));
+    assert(a->m_uFlags == (left | 2) && b->m_uFlags == (right | 2));
+    assert(controller->SetBoneLOD(2));
+    assert(a->m_uFlags == (left | 2) && b->m_uFlags == right);
+    assert(controller->SetBoneLOD(-1));
+    assert(a->m_uFlags == left && b->m_uFlags == right);
+    controller->m_uiNumLODs = 0;
+    assert(!controller->SetBoneLOD(0) && controller->GetBoneLOD() == -1);
+    assert(a->GetRefCount() == 2 && b->GetRefCount() == 2);
 }
 
 void checkUVSave()

@@ -300,7 +300,6 @@ struct TargetW
     int m_i34;
     char pad2[0x3c - 0x38];
     TArrW m_kArr;
-    void NiBSBoneLODController_SetBoneLOD(int iLOD);
 };
 struct ObjW;
 struct MapW
@@ -365,9 +364,10 @@ void SelfW::NiBSBoneLODController_ProcessClone(StreamW* arCloneData)
                     pkTarget->m_kArr.SetAtGrow(i, 0);
                 }
             }
-            iSaved = pkTarget->m_i34;
-            pkTarget->m_i34 = -1;
-            pkTarget->NiBSBoneLODController_SetBoneLOD(iSaved);
+            auto* controller = reinterpret_cast<NiBSBoneLODController*>(pkTarget);
+            iSaved = controller->GetBoneLOD();
+            controller->m_iLOD = -1;
+            controller->SetBoneLOD(iSaved);
         }
     }
 }

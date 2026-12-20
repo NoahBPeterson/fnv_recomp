@@ -41,7 +41,7 @@ void NiBSBoneLODController::PostLinkObject(NiStream& kStream)
     NiObject::LinkObject(kStream);
     const int old = m_iLOD;
     m_iLOD = -1;
-    NiBSBoneLODController_SetBoneLOD(old);
+    SetBoneLOD(old);
 }
 
 namespace fnv_00c53cd0 {

@@ -2,18 +2,20 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Published Win32 checkpoint: E344
+## Win32 checkpoint: E351
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
-| Comparison | Start | E344 | Net fewer |
+| Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,407 | **9,772** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,299 | **9,880** |
 | Full-game duplicate names | 617 | 590 | **27** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,149 | **345** |
-| Separate modular check, with the expanded provider set (last run E344) | 8,057 | 4,063 | **3,994** |
+| Separate modular check, with the expanded provider set (last run E348) | 8,057 | 4,062 | **3,995** |
 
-Measured against the phase-one Win32 report at 85676127, 6,551 previously missing names disappeared and 12 appeared (net 6,539 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,247 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete. The latest text-key and viewer update removed 24 unresolved names, including one on the startup trace, with no new unresolved or duplicate names.
+Compared with E344 (113fb75a), the strict link has 108 fewer unresolved names, none added, and no duplicate or startup-set changes. The last two batches cleared 17 and 14 names respectively. The modular count above is from E348 and is not a full-game result.
+
+Against the phase-one Win32 report at 85676127, 6,659 previously missing names disappeared and 12 appeared (net 6,647 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,355 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete.
 
 ## Modular measurements
 
@@ -378,6 +380,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E351: Connected the seven PC bone LOD setters at 008a59e6, 008a5d9e, 008e592d, 00c52bb4, 00c52ff1, 00c53684 and 00c53adf to 00c52960. The PC actor and dialogue checks read the controller via HighProcess +0x2e4, then its signed LOD at +0x34, not a camera path. Preserved both signed ragdoll comparisons and the signed count test in the distance calculation. All five Win32 units compiled with the process offset assertion intact. Object references show seven setters, four process lookups and four actor LOD reads. Both standard and optimized UV tests ran the production setter on real scene objects, including post-link reapplication, holes, repeated and invalid requests, -1, zero levels, shared bones and preservation of other flag bits. The fixture borrows group storage and does not test factory allocation or in-game animation.
 
 - E350: Matched ten NiBoneLODController and NiBSBoneLODController virtual methods to the PC stream and comparison slots. Restored the NiTimeController parent calls, signed LOD selection and typed stream I/O. Ten PC reads (00a645b0) queue link IDs and three consumers (00a63430) borrow the objects. Group capacity at +4 and occupied count at +8 are distinct. All 13 Win32 units compiled. The initial link exposed two missing const NiTArray accessors in equality; both now use the Gamebryo inline body. The Win32 fixture passed sparse groups, an unused non-null slot, sentinel ID, borrowed lifetimes, the exact 66 saved bytes and reset-before-set order. It observes the setter handoff, not bone activation or factory lifetime. UV, sequence, sequence-map, text-key and full archive/stream smoke checks passed. The map retains 68,666 functions.
 
@@ -1370,6 +1374,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int348m/strict-x86 (4 rebuilt) | 116,369 | 590 | 1,149 | Strict -3/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,285/-7/-32, no additions; LNK1120 remains. |
 | int349m/strict-x86 (8 rebuilt) | 116,330 | 590 | 1,149 | Strict -39/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,324/-7/-32, no additions; LNK1120 remains. |
 | int350r/strict-x86 (13 rebuilt) | 116,313 | 590 | 1,149 | Strict -17/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,341/-7/-32, no additions; LNK1120 remains. |
+| int351m/strict-x86 (5 rebuilt) | 116,299 | 590 | 1,149 | Strict -14/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,355/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1490,7 +1495,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Bind the verified NiBSBoneLODController setter (00c52960) to the real class and test activation at +0x30. Then verify the loader (00c53870), constructor, factory and cleanup together before changing the startup registration.
+- Next: Verify NiBSBoneLODController group ownership and the loader (00c53870), constructor (00c53d70), factory (00c537f0) and cleanup together before replacing the private factory and changing the startup registration.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

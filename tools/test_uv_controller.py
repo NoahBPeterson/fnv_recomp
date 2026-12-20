@@ -50,6 +50,7 @@ PARTS = {
         'void NiBSBoneLODController::PostLinkObject(',
         'bool NiBSBoneLODController::ProcessEntries_00c53cf0(',
     ),
+    'src/staging/blk_00c40000_od_ob1_variant.cpp': ('bool NiBSBoneLODController::SetBoneLOD(',),
     ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(',),
     'src/staging/blk_00a60000_o2.cpp': ('NiPoint2* NiGeometryData::NiGeometryData_GetTextureSet(',),
 }
