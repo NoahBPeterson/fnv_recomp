@@ -26,7 +26,7 @@
 #include "fnv_native_binary_stream.inl"
 #include "fnv_native_stream_bytes.h"
 #include "NiAccumItem.h"
-#include "blend_test_accum.h"
+#include "NiBlendAccumTransformInterpolator.h"
 #include "NiBlendQuaternionInterpolator.h"
 #include "NiBlendColorInterpolator.h"
 #include "NiBlendPoint3Interpolator.h"
@@ -64,7 +64,10 @@ using Item = NiBlendInterpolator__InterpArrayItem;
 static_assert(sizeof(Item) == 24 && sizeof(NiBlendInterpolator) == 48);
 static_assert(sizeof(NiBlendBoolInterpolator) == 0x34 && offsetof(NiBlendBoolInterpolator, m_bBoolValue) == 0x30);
 static_assert(sizeof(NiBlendFloatInterpolator) == 0x34 && offsetof(NiBlendFloatInterpolator, m_fFloatValue) == 0x30);
-static_assert(sizeof(NiBlendAccumTransformInterpolator) == 88);
+static_assert(sizeof(NiBlendAccumTransformInterpolator) == 0x58 && sizeof(AccumItem) == 0x68);
+static_assert(offsetof(NiBlendAccumTransformInterpolator, m_kAccumulatedTransformValue) == 0x30);
+static_assert(offsetof(NiBlendAccumTransformInterpolator, m_pkAccumArray) == 0x50);
+static_assert(offsetof(NiBlendAccumTransformInterpolator, m_bReset) == 0x54);
 static_assert(sizeof(NiBlendColorInterpolator) == 0x44 && sizeof(NiBlendPoint3Interpolator) == 0x40);
 static_assert(sizeof(NiColorA) == 16 && offsetof(NiBlendColorInterpolator, m_kColorValue) == 0x30);
 static_assert(offsetof(NiBlendColorInterpolator, m_bValidValue) == 0x40);
@@ -76,6 +79,9 @@ static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
+UNTESTED(bool NiBlendAccumTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
+UNTESTED(unsigned char NiBlendAccumTransformInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
+UNTESTED(void NiBlendAccumTransformInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
@@ -107,16 +113,6 @@ struct BaseBlend final : NiBlendInterpolator
 };
 static_assert(sizeof(BaseBlend) == sizeof(NiBlendInterpolator));
 
-struct Accumulated final : NiBlendAccumTransformInterpolator
-{
-    Accumulated() : NiBlendAccumTransformInterpolator(false, 0.f, 0)
-    {
-        m_pkAccumArray = nullptr;
-        m_bReset = false;
-    }
-    ~Accumulated() override { delete[] m_pkAccumArray; }
-};
-
 void checkBlendTypes()
 {
     NiBlendBoolInterpolator boolean(false, 0.f, 0);
@@ -124,7 +120,7 @@ void checkBlendTypes()
     NiBlendQuaternionInterpolator rotation(false, 0.f, 0), otherRotation(false, 0.f, 0);
     NiBlendPoint3Interpolator point(false, 0.f, 0), otherPoint(false, 0.f, 0);
     NiBlendColorInterpolator color(false, 0.f, 0), otherColor(false, 0.f, 0);
-    Accumulated transform;
+    NiBlendAccumTransformInterpolator transform;
     NiBoolInterpolator boolChild;
     NiFloatInterpolator floatChild;
     struct TypeCase {
@@ -1504,6 +1500,104 @@ void checkLegacy()
     assert(blend.m_fSingleTime == 8.f);
 }
 
+void checkAccumulatedObject()
+{
+    using Blend = NiBlendAccumTransformInterpolator;
+    const char* name = "NiBlendAccumTransformInterpolator";
+    assert(!FnvNif::FindFactory(name) && !NiStream::RegisterObjectLoader(name, Blend::CreateObject));
+    auto factory = FnvNif::FindFactory(name);
+    assert(factory == Blend::CreateObject);
+    NiPointer<NiObject> owner(factory());
+    NiStream::UnregisterObjectLoader(name);
+    assert(!FnvNif::FindFactory(name));
+    assert(owner && owner->GetRefCount() == 1 && owner->GetRTTI() == &Blend::ms_RTTI);
+    assert(Blend::ms_RTTI.m_pkBaseRTTI == &NiBlendInterpolator::ms_RTTI);
+    auto& blend = *static_cast<Blend*>(owner.m_pObject);
+    assert(!blend.m_uFlags && !blend.m_ucArraySize && !blend.m_pkInterpArray && !blend.m_pkAccumArray);
+    assert(!blend.m_bReset && blend.m_kAccumulatedTransformValue == NiQuatTransform());
+    Blend peer;
+    NiInterpolator other;
+    assert(!owner->IsEqual(nullptr) && !owner->IsEqual(&other) && owner->IsEqual(&peer));
+    peer.m_bReset = true;
+    assert(owner->IsEqual(&peer));
+    for (auto field : {&NiQuatTransform::m_kTranslate, &NiQuatTransform::y, &NiQuatTransform::z,
+                       &NiQuatTransform::m_kRotate, &NiQuatTransform::qy, &NiQuatTransform::qz,
+                       &NiQuatTransform::qw, &NiQuatTransform::m_fScale}) {
+        peer.m_kAccumulatedTransformValue.*field = 2.f;
+        assert(!owner->IsEqual(&peer));
+        peer.m_kAccumulatedTransformValue.*field = -FLT_MAX;
+    }
+    peer.m_fWeightThreshold = 0.125f;
+    assert(!owner->IsEqual(&peer));
+
+    using ViewerSlot = void (__thiscall*)(NiObject*, NiViewerStringsArray*);
+    auto viewer = reinterpret_cast<ViewerSlot>((*reinterpret_cast<void***>(&blend))[24]);
+    auto& value = blend.m_kAccumulatedTransformValue;
+    for (unsigned mask = 0; mask < 8; ++mask) {
+        value.m_kTranslate = mask & 1 ? 2.f : -FLT_MAX;
+        value.y = -1.5f;
+        value.z = 4.f;
+        value.m_kRotate = 0.5f;
+        value.qy = mask & 2 ? 0.25f : -FLT_MAX; // A38D38 tests X, not W
+        value.qz = -0.75f;
+        value.qw = 1.f;
+        value.m_fScale = mask & 4 ? 1.25f : -FLT_MAX;
+        NiViewerStringsArray lines(0, 2);
+        viewer(&blend, &lines);
+        unsigned index = 16;
+        auto line = [&](const char* expected) {
+            assert(index < lines.m_usSize && !std::strcmp(lines.m_pBase[index++], expected));
+        };
+        line("--- NiBlendAccumTransformInterpolator ---");
+        line("--- NiQuatTransform ---");
+        if (mask & 1)
+            line("m_kTranslate = (2,-1.5,4)");
+        if (mask & 2)
+            line("m_kRotate: (w=0.5,x=0.25,y=-0.75,z=1)");
+        if (mask & 4)
+            line("m_fScale = 1.25");
+        assert(index == lines.m_usSize && index == lines.m_usESize);
+        for (unsigned i = 0; i < lines.m_usSize; ++i)
+            _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+
+    Blend sized(true, 0.25f, 2), same(true, 0.25f, 2);
+    assert(sized.m_uFlags == 1 && sized.m_fWeightThreshold == 0.25f && sized.m_ucArraySize == 2);
+    assert(sized.m_pkInterpArray && sized.m_pkAccumArray && !sized.m_bReset);
+    auto pristine = [](const AccumItem& item) {
+        assert(item.time == -FLT_MAX && item.value == NiQuatTransform() && item.accum == NiQuatTransform());
+        for (unsigned row = 0; row < 3; ++row)
+            for (unsigned col = 0; col < 3; ++col)
+                assert(item.rotation.m_pEntry[row][col] == (row == col ? 1.f : 0.f));
+    };
+    for (unsigned i = 0; i < 2; ++i) {
+        pristine(sized.m_pkAccumArray[i]);
+        sized.m_pkInterpArray[i] = Item{};
+        same.m_pkInterpArray[i] = Item{};
+    }
+    sized.m_pkAccumArray[0].time = 6.5f;
+    sized.m_pkAccumArray[0].accum.m_fScale = 3.5f;
+    sized.m_pkAccumArray[1].value.qw = 0.75f;
+    sized.m_pkAccumArray[1].rotation.m_pEntry[2][1] = 7.f;
+    sized.m_bReset = true;
+    assert(sized.IsEqual(&same)); // no per-slot accumulation or reset-byte comparison
+    using GrowSlot = bool (__thiscall*)(NiBlendInterpolator*);
+    auto grow = reinterpret_cast<GrowSlot>((*reinterpret_cast<void***>(&sized))[58]);
+    auto* oldItems = sized.m_pkInterpArray;
+    auto* oldAccum = sized.m_pkAccumArray;
+    unsigned char saved[2 * sizeof(AccumItem)];
+    std::memcpy(saved, oldAccum, sizeof(saved));
+    assert(Blend::ms_ucArrayGrowBy == 2);
+    Blend::ms_ucArrayGrowBy = 0;
+    assert(!grow(&sized) && sized.m_pkInterpArray == oldItems && sized.m_pkAccumArray == oldAccum);
+    Blend::ms_ucArrayGrowBy = 2;
+    assert(grow(&sized) && sized.m_ucArraySize == 4 && sized.m_bReset);
+    assert(sized.m_pkInterpArray != oldItems && sized.m_pkAccumArray != oldAccum);
+    assert(!std::memcmp(saved, sized.m_pkAccumArray, sizeof(saved)));
+    pristine(sized.m_pkAccumArray[2]);
+    pristine(sized.m_pkAccumArray[3]);
+}
+
 void checkAccumulated(bool managed)
 {
     NiStream stream;
@@ -1517,7 +1611,7 @@ void checkAccumulated(bool managed)
         put(record, static_cast<float>(i));
     const unsigned length = record.size();
     assert(length == baseSize + 2 * 100 + 32);
-    Accumulated blend;
+    NiBlendAccumTransformInterpolator blend;
     transfer(stream, blend, record, false, length);
     assert(blend.m_ucArraySize == 2 && blend.m_pkAccumArray);
     auto& first = blend.m_pkAccumArray[0];
@@ -1531,12 +1625,39 @@ void checkAccumulated(bool managed)
     assert(blend.m_kAccumulatedTransformValue.m_kTranslate == 51.f);
     assert(blend.m_kAccumulatedTransformValue.m_fScale == 58.f);
     first.time = 42.f;
+    second.time = -9.5f;
+    blend.m_bReset = true;
     transfer(stream, blend, record, true, length);
+    {
+        // Unlike the wire payload, A3A450 copies all 26 dwords including
+        // transient time, even when base clone skips managed children.
+        if (!managed)
+            for (unsigned i = 0; i < 2; ++i)
+                blend.m_pkInterpArray[i].m_fLastEvaluationTime = 7.f + i;
+        TestContext context;
+        NiObject& source = blend;
+        NiPointer<NiObject> clone(source.MakeClone(context));
+        NiObject* mapped = nullptr;
+        assert(clone && source.FindClone(context, mapped) && mapped == clone.m_pObject);
+        assert(clone->GetRTTI() == &NiBlendAccumTransformInterpolator::ms_RTTI);
+        auto& copy = *static_cast<NiBlendAccumTransformInterpolator*>(clone.m_pObject);
+        assert(copy.m_ucArraySize == 2 && copy.m_uFlags == blend.m_uFlags);
+        assert(copy.m_pkInterpArray != blend.m_pkInterpArray && copy.m_pkAccumArray != blend.m_pkAccumArray);
+        assert(!std::memcmp(copy.m_pkAccumArray, blend.m_pkAccumArray, 2 * sizeof(AccumItem)));
+        assert(copy.m_kAccumulatedTransformValue == blend.m_kAccumulatedTransformValue);
+        assert(!copy.m_bReset && blend.m_bReset);
+        assert(copy.m_ucInterpCount == (managed ? 0 : 1));
+        source.ProcessClone(context);
+        assert(copy.m_pkSingleInterpolator == (managed ? nullptr : linked));
+        copy.m_pkAccumArray[0].time = 0.f;
+        copy.m_pkAccumArray[1].rotation.m_pEntry[2][2] = -3.f;
+        assert(first.time == 42.f && second.rotation.m_pEntry[2][2] == 50.f);
+    }
     for (unsigned cut = 0; cut < length; ++cut)
     {
         const unsigned refs = linked->GetRefCount();
         {
-            Accumulated truncated;
+            NiBlendAccumTransformInterpolator truncated;
             transfer(stream, truncated, record, false, cut);
             assert(!truncated.m_pkAccumArray);
         }
@@ -1819,6 +1940,7 @@ int main()
     checkPointBlend();
     std::puts("Win32 Point3 blend: factory, XYZ streams, clone byte, slot 37 and reciprocal scaling passed");
     checkLegacy();
+    checkAccumulatedObject();
     checkAccumulated(false);
     checkAccumulated(true);
     checkTransform();
@@ -1828,5 +1950,5 @@ int main()
     std::puts("Win32 quaternion: factory, WXYZ streams, clone, viewer, slot 38 and iterative hemisphere blend passed");
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 blend: rich, managed, legacy, short transfers and link ownership passed");
-    std::puts("Win32 accumulated blend: both formats, transform snapping and quaternion rotation passed");
+    std::puts("Win32 accumulated blend: factory, viewer masks, growth, equality, 104-byte clone and both streams passed");
 }

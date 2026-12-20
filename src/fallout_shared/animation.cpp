@@ -1380,7 +1380,6 @@ struct FUN_00496280_shell : public Animation
 
 void __fastcall Animation_ClearAccumRootTranslate(void*);
 void* __cdecl DynamicCastByRTTI(const void*, void*);
-extern int NiBlendAccumTransformInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f371c (old: g_011f371c)
 
 
 
@@ -1473,7 +1472,7 @@ void FUN_00496280_shell::Animation_ZeroGlobalTransform()
             if (pinter2)
             {
                 NiBlendAccumTransformInterpolator* pBlendInterpolator =
-                    (NiBlendAccumTransformInterpolator*)DynamicCastByRTTI(&NiBlendAccumTransformInterpolator_ms_RTTI, pinter2);
+                    (NiBlendAccumTransformInterpolator*)DynamicCastByRTTI(&NiBlendAccumTransformInterpolator::ms_RTTI, pinter2);
                 if (pBlendInterpolator)
                 {
                     pBlendInterpolator->ClearAccumulatedTransform();

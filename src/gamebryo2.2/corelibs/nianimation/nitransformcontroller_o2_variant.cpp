@@ -66,6 +66,8 @@ void Unknown::ReleaseReference_00a360d0()
 }
 
 #include "../../../../include/NiTransformController.h"
+#include "../../../../include/NiBlendAccumTransformInterpolator.h"
+#include "../../../../include/NiBlendTransformInterpolator.h"
 
 // @fnv 0x00a36190
 void NiTransformController::LoadBinary(NiStream& stream)
@@ -74,31 +76,6 @@ void NiTransformController::LoadBinary(NiStream& stream)
     if (stream.m_uiNifFileVersion < 0x0a010068)
         stream.ReadLinkID();
 }
-
-extern int NiBlendAccumTransformInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f371c (old: g_011f371c)
-
-// @fnv 0x00a36480
-// src: COMMUNITY 0x00a36480
-int* __cdecl NiBlendAccumTransformInterpolator_GetRTTI()
-{
-    return &NiBlendAccumTransformInterpolator_ms_RTTI;
-}
-
-void __fastcall NiBlendAccumTransformInterpolator_dtor(void*);
-void __cdecl _delete(void*, unsigned int);
-struct S_00a36490
-{
-    void* __thiscall FUN_00a36490(unsigned int);
-};
-// @fnv 0x00a36490
-void* __thiscall S_00a36490::FUN_00a36490(unsigned int flag)
-{
-    NiBlendAccumTransformInterpolator_dtor(this);
-    if (flag & 1)
-        _delete(this, 0x58);
-    return this;
-}
-
 
 // @fnv 0x00a36580
 // src: COMMUNITY 0x00a36580
@@ -388,52 +365,14 @@ void A36590Controller::NiTransformController_SynchronizePoseInterpolator(A36590O
     pkNode->SetTargetTransform(kTransform);
 }
 
-extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int size);
-
-class NiTransformInitA
-{
-  public:
-    static void* operator new(unsigned int size) throw()
-    {
-        return Object_DispatchCommandFour(size);
-    }
-    void* InitA(int a, float b, int c);
-};
-
-class NiTransformInitB
-{
-  public:
-    static void* operator new(unsigned int size) throw()
-    {
-        return Object_DispatchCommandFour(size);
-    }
-    void* InitB(int a, float b, int c);
-};
-
 // @fnv 0x00a36620
-// src: XBOX_PDB 0x00a36620
-// pdb: NiTransformController::CreateBlendInterpolator | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: usIndex, bManagerControlled, bAccumulateAnimations, fWeightThreshold, ucArraySize
-void* __stdcall NiTransformController_CreateBlendInterpolator(int usIndex, int bManagerControlled, unsigned char bAccumulateAnimations, float fWeightThreshold, int ucArraySize)
+// The controller has one transform channel; accumulation selects the blend type.
+NiBlendInterpolator* NiTransformController::GetBlendInterpolator(unsigned short, bool managerControlled,
+    bool accumulateAnimations, float threshold, unsigned char size)
 {
-    void* obj;
-    if (bAccumulateAnimations != 0)
-    {
-        obj = NiTransformInitA::operator new(0x58);
-        if (obj != 0)
-        {
-            return ((NiTransformInitA*)obj)->InitA(bManagerControlled, fWeightThreshold, ucArraySize);
-        }
-    }
-    else
-    {
-        obj = NiTransformInitB::operator new(0x30);
-        if (obj != 0)
-        {
-            return ((NiTransformInitB*)obj)->InitB(bManagerControlled, fWeightThreshold, ucArraySize);
-        }
-    }
-    return 0;
+    if (accumulateAnimations)
+        return new NiBlendAccumTransformInterpolator(managerControlled, threshold, size);
+    return new NiBlendTransformInterpolator(managerControlled, threshold, size);
 }
 
 #include <math.h>

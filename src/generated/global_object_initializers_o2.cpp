@@ -54,7 +54,6 @@ GlobalObjectO2_00a7b610 g_011f36ec(g_011f36ec_arg0, g_011f36ec_arg1);
 // pdb: `dynamic initializer for 'NiSingleInterpController::ms_RTTI'' | NiSingleInterpController.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f3714(g_011f3714_arg0, g_011f3714_arg1);
 // @fnv 0x00fb4bb0
-GlobalObjectO2_00a7b610 NiBlendAccumTransformInterpolator_ms_RTTI(g_011f371c_arg0, g_011f371c_arg1);
 // @fnv 0x00fb4bd0
 GlobalObjectO2_00a7b610 NiGeomMorpherController_ms_RTTI(g_011f3728_arg0, g_011f3728_arg1);
 // @fnv 0x00fb4bf0

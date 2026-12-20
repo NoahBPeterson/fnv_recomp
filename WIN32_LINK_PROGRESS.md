@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E333: Restored the accumulated-transform controller selection, loader (A39700), RTTI (FB4BB0), 0x58 class, 0x68 items, growth, clone, equality, stream and viewer. Removed the handwritten PC table and the staging-only constructor. All 14 derived slots in the 60-entry Win32 table match the PC positions, including Update, Add and Remove. The fresh Win32 blend test verified all eight viewer validity combinations, resize and two independent copy modes (time included, reset excluded); controller, emitter and transform-key tests passed. Rechecked the unchanged 93 archives: standalone Gamebryo clean, eight plus base 4,269, combined 4,065, zero duplicates. Accumulation math, Add, Remove, Update and GetValue remain distinct untested paths here.
+
 - E332: Connected NiRotData::GetSequenceData (A48280) to A48BC0, using the actual stream deep copy followed by ROTKEY slicing of the source and typed references. Matched FB4FE0 RTTI, A48A20 save, A48A50 equality, A48EA0 viewer and the PC range constants. Win32 blend, controller, emitter and optimized transform suites passed. Rotation-copy runtime coverage: independent linear/STEP keys, rebased times, save snap, empty/replaced ownership and nested Euler channels. The plain interpolator factory still requires a real vtable; this was not an end-to-end test of its virtual calls. A48960 really calls A48F70 with POSKEY selection (different non-Euler strides from ROTKEY); left that issue open rather than substituting a different algorithm.
 
 - E331: Restored loader #6, RTTI FB5420, 0x40 quaternion blend, clone, WXYZ reads and slot 38. Compared PC 0109A3AC against the compiled slots, A55470/A55510 initialization and A556B0 per-child sign correction, weight reload and normalization. The single invalid-time path clears both outputs; no zero-norm fix added. Four scalar callbacks match A69800 including all truncated lengths. Sole comparison provider 1237 matches 0064A290; 1238 no longer defines it. Win32 production-body blend tests (stream, clone, viewer, opposite and orthogonal samples), controller, emitter, and optimized transform suites passed.
@@ -1293,6 +1295,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int330m/strict-x86 (24 rebuilt) | 116,613 | 592 | 1,154 | Strict -5/+0 names, -1/+0 startup, unchanged duplicates. Net vs E280 -1,041/-5/-27, no additions; LNK1120 remains. |
 | int331m/strict-x86 (51 rebuilt) | 116,604 | 591 | 1,153 | Strict -9/+0 names, -1/+0 duplicate (NiQuaternion::operator!=), -1/+0 startup. Net vs E280 -1,050/-6/-28, no additions; LNK1120 remains. |
 | int332m/strict-x86 (9 rebuilt) | 116,590 | 591 | 1,153 | Strict -14/+0 names, no duplicate or startup changes. Net vs E280 -1,064/-6/-28, no additions; LNK1120 remains. |
+| int333m/strict-x86 (18 rebuilt) | 116,564 | 591 | 1,152 | Strict -26/+0 names, -1/+0 startup (accumulated factory), no duplicate changes. Net vs E280 -1,090/-6/-29, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1413,7 +1416,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Restore the accumulated-transform loader, lifetime, clone and viewer with the shared PC storage; keep the two different transform compositions separate.
+- Next: Connect the two composition and two inverse methods to the verified accumulation paths and exercise active child transitions.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

@@ -166,11 +166,21 @@ PARTS = {
     ANIM + 'bsblendtreadtransfinterpolator.cpp': (
         'bool NiBlendAccumTransformInterpolator::InterpolatorIsCorrectType(',),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
-        'void AccumItem::ResetRotation(',
-        'AccumItem::AccumItem()', 'void NiBlendAccumTransformInterpolator::SaveBinary(',
+        'void AccumItem::ResetRotation(', 'AccumItem::AccumItem()',
+        'bool NiQuatTransform::operator==(',
+        'NiBlendAccumTransformInterpolator::~NiBlendAccumTransformInterpolator()',
+        'NiObject* __cdecl NiBlendAccumTransformInterpolator::CreateObject(',
+        'const NiRTTI* NiBlendAccumTransformInterpolator::GetRTTI(',
+        'NiObject* NiBlendAccumTransformInterpolator::MakeClone(',
+        'void NiBlendAccumTransformInterpolator::CopyMembers(',
+        'void NiBlendAccumTransformInterpolator::GetViewerStrings(',
+        'bool NiBlendAccumTransformInterpolator::IsEqual(',
+        'bool NiBlendAccumTransformInterpolator::GrowInterpolatorArray(',
+        'void NiBlendAccumTransformInterpolator::SaveBinary(',
         'void NiBlendAccumTransformInterpolator::LoadBinary('),
     ANIM + 'niquattransform.cpp': (
-        'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary('),
+        'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary(',
+        'void NiQuatTransform::GetViewerStrings('),
     ANIM + 'niquattransform.inl': ('NiQuatTransform::NiQuatTransform()',),
     QUAT: ('inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
            'void NiQuaternion::LoadBinary(NiStream*', 'void NiQuaternion::MakeUnitLength(',
@@ -324,12 +334,6 @@ def run(reuse_headers):
         raise SystemExit('Run tools/build_niobject.py before the blend stream test')
     if not reuse_headers:
         prepare_selected_tree(ROOT, sources, [ANIM + 'niblendinterpolator.cpp'], 'x86')
-    # Only the accumulated transform still lacks a typed constructor.
-    header = (ROOT / 'include/NiBlendAccumTransformInterpolator.h').read_text(encoding='latin1')
-    if header.count('public:') != 1:
-        raise RuntimeError('Check the accumulated transform interpolator declaration')
-    header = header.replace('public:', 'public:\n    using NiBlendInterpolator::NiBlendInterpolator;')
-    (OUT / 'blend_test_accum.h').write_text(header, encoding='latin1')
     # SaveStream checks the scene root type. Include the descriptor from the
     # real node provider; NiObject.lib already owns its parent descriptor.
     constants = [section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';')]
@@ -354,7 +358,7 @@ def run(reuse_headers):
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
     for name in ('NiBoolInterpolator', 'NiFloatInterpolator', 'NiBlendInterpolator',
                  'NiBlendBoolInterpolator', 'NiBlendFloatInterpolator', 'NiBlendColorInterpolator',
-                 'NiBlendPoint3Interpolator', 'NiBlendQuaternionInterpolator'):
+                 'NiBlendPoint3Interpolator', 'NiBlendQuaternionInterpolator', 'NiBlendAccumTransformInterpolator'):
         constants.append(section(ANIM + name.lower() + '.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator_noehsc_variant.cpp',
                              'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy', end=';'))
@@ -367,6 +371,10 @@ def run(reuse_headers):
                              'inline NiQuaternion::NiQuaternion()', end='{}'))
     constants.append(section(ANIM + 'niblendquaternioninterpolator.cpp',
                              'NiBlendQuaternionInterpolator::NiBlendQuaternionInterpolator(', end='{}'))
+    for args in (')', 'bool '):
+        constants.append(section(ANIM + 'niblendaccumtransforminterpolator.cpp',
+                                 'NiBlendAccumTransformInterpolator::NiBlendAccumTransformInterpolator(' + args,
+                                 end='{}'))
     constants.append(section(ANIM + 'nipoint3interpcontroller.cpp',
                              'NiBoolInterpolator::NiBoolInterpolator(NiBoolData*', end='{}'))
     constants.append(section(ANIM + 'niboolinterpolator.cpp',

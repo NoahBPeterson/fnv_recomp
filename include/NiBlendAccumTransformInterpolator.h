@@ -10,6 +10,22 @@ class NiObjectNET;
 class NiBlendAccumTransformInterpolator : public NiBlendInterpolator
 {
 public:
+    NiBlendAccumTransformInterpolator();
+    NiBlendAccumTransformInterpolator(bool managerControlled, float threshold, unsigned char arraySize);
+    ~NiBlendAccumTransformInterpolator() override;
+
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    static NiObject* __cdecl CreateObject();
+    NiObject* MakeClone(CloningProcess& process) override;
+    void CopyMembers(NiBlendAccumTransformInterpolator* dest, CloningProcess& process);
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+
+    bool UpdateTransform(float time, NiObjectNET* target, NiQuatTransform& value) override;
+    unsigned char AddInterpolatorItem(NiInterpolator* interpolator, float weight, char priority, float ease) override;
+    void RemoveInterpolatorAt(unsigned char index) override;
+    bool GrowInterpolatorArray() override;
     bool IsTransformValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     void LoadBinary(NiStream& stream) override;
