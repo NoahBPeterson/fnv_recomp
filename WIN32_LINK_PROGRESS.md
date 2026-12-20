@@ -2,6 +2,19 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
+## Published Win32 checkpoint: E343
+
+Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
+
+| Comparison | Start | E343 | Net fewer |
+| --- | ---: | ---: | ---: |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,431 | **9,748** |
+| Full-game duplicate names | 617 | 590 | **27** |
+| Unresolved names in the six-level startup trace | 1,494 | 1,150 | **344** |
+| Separate modular check, with the expanded provider set (last run E338) | 8,057 | 4,063 | **3,994** |
+
+Measured against the phase-one Win32 report at 85676127, 6,527 previously missing names disappeared and 12 appeared (net 6,515 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,223 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete. The eight-file sequence-stream update alone removed ten names, including one on the startup trace.
+
 ## Modular measurements
 
 | Inputs (cumulative within each batch) | Missing | Duplicate names |
