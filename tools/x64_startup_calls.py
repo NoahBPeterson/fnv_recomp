@@ -298,38 +298,50 @@ void ResetGame(void* main, bool createMenu)
 # original matching symbols and all other private class spellings intact.
 COPY_STRING_CALLS = {
     'src/fallout_shared/tesscriptcompiler.cpp': (
-        '005afeb0', 'checkword.pText, 512, apVarName'),
+        ('005afeb0', ('checkword.pText, 512, apVarName',)),),
     'src/fallout_shared/facegen/bsfacegenmanager.cpp': (
-        '00653520', 'porigFilename, 260, apModel'),
+        ('00653520', ('porigFilename, 260, apModel',)),),
     'src/fallout/interface/interface.cpp': (
-        '007073d0', 'xstr, 0x104, apString + istartIndex'),
+        ('007073d0', ('xstr, 0x104, apString + istartIndex',)),),
+    'src/fallout_shared/tesobjectrefr.cpp': (
+        ('005636e0', ('plastFinishedSequence, 260, "Close"',
+                      'plastFinishedSequence, 260, "Open"')),),
+    'src/fallout_shared/tesscriptfunctions.cpp': (
+        ('005b6b50', ('input, 0x200, "ArchiveProfile.txt"',) * 2),
+        ('005b72f0', ('buf, 260, BSUtilities_GetPersonalPath()',) * 3),
+        ('005ba7c0', ('\n            customIni, 0x104, BSUtilities_GetPersonalPath()',)),
+    ),
 }
 
 
-def port_copy_string_call(source, path, address, args):
+def port_copy_string_call(source, path, address, arguments):
     namespace = 'fnv_' + address
     start = f'\nnamespace {namespace} {{\n'
     stop = f'\n}}  // namespace {namespace}\n'
     if source.count(start) != 1 or source.count(stop) != 1:
         raise ValueError(f'{path}: expected exactly one scoped copy site at 0x{address}')
     begin = source.index(start) + len(start)
-    end = source.index(stop)
+    end = source.index(stop, begin)
     scope = source[begin:end]
     marker = f'// @fnv 0x{address}\n'
-    call = f'\n    TaskQueueInterface::CopyStringToBuffer({args});\n'
-    if (scope.count(marker) != 1 or scope.count(call) != 1 or
-            scope.count('TaskQueueInterface::CopyStringToBuffer(') != 1 or
-            scope.index(call) < scope.index(marker)):
+    copies = r'(?m)^([ \t]+)TaskQueueInterface::CopyStringToBuffer\('
+    matches = tuple(re.finditer(copies + r'([\s\S]*?)\);\n', scope))
+    if (scope.count(marker) != 1 or
+            tuple(m[2] for m in matches) != arguments or
+            scope.count('TaskQueueInterface::CopyStringToBuffer(') != len(arguments) or
+            any(m.start() < scope.index(marker) for m in matches)):
         raise ValueError(f'{path}: unexpected copy call at 0x{address}')
-    scope = scope.replace(call, call.replace('TaskQueueInterface::', '::FnvStartup::'), 1)
-    return ('namespace FnvStartup { void CopyStringToBuffer(char*, unsigned int, const char*); }\n' +
-            source[:begin] + scope + source[end:])
+    scope = re.sub(copies, r'\1::FnvStartup::CopyStringToBuffer(', scope)
+    return source[:begin] + scope + source[end:]
 
 
 def port_companion(source, path):
-    copy_site = COPY_STRING_CALLS.get(path)
-    if copy_site is not None:
-        source = port_copy_string_call(source, path, *copy_site)
+    copy_sites = COPY_STRING_CALLS.get(path)
+    if copy_sites:
+        for address, arguments in copy_sites:
+            source = port_copy_string_call(source, path, address, arguments)
+        source = ('namespace FnvStartup { void CopyStringToBuffer(char*, unsigned int, const char*); }\n' +
+                  source)
     if path in ('include/BSTaskletManager.h', 'include/BSWin32TaskletManager.h'):
         return '#pragma once\n#include "fnv_native_tasklets.h"\n'
     if path == 'src/bssystemutilities/bsmsgdialogsystemutility.cpp':
