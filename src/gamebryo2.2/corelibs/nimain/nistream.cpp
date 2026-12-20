@@ -37,6 +37,7 @@ class ImageSpaceTexture;
 #include "../../../../include/hkMemoryRouter.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiObject.h"
+#include "../../../../include/NiRotData.h"
 #include "../../../../include/NiObjectGroup.h"
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiTMapBase.h"
@@ -1007,35 +1008,14 @@ void CreateOrReleaseRef(const char* apPath, int p2, NiObject** ppRef, void* p4)
     obj.Object_ReleaseStorage_00a65300();
 }
 
-void __fastcall _Call_a5d3a0(void*);
-extern int DAT_010984ec;
-struct Obj
-{
-    void* vtable;
-    int f04;
-    int f08;
-    int f0C;
-    int f10;
-    unsigned char f14;
-};
 // @fnv 0x00a48110
 // src: EXE 0x00a48110
 // pdb: NiRotData::CreateObject | NiRotData.obj | retail, upstream name already matches, high
 // pdb locals: pkObject
-void* NiRotData_CreateObject()
+NiObject* __cdecl NiRotData::CreateObject()
 {
-    Obj* p = (Obj*)BSFadeNode::operator new(0x18);
-    if (p)
-    {
-        _Call_a5d3a0(p);
-        p->f08 = 0;
-        p->f0C = 0;
-        p->f10 = 0;
-        p->f14 = 0;
-        p->vtable = &DAT_010984ec;
-        return p;
-    }
-    return 0;
+    void* storage = NiMemObject::operator new(sizeof(NiRotData));
+    return storage ? new (storage) NiRotData : nullptr;
 }
 
 void __cdecl FUN_00a61c50(NiObject* apTex, void* apEntry);

@@ -116,6 +116,32 @@ PARTS = {
 }
 
 
+def rot_data_bodies():
+    """Use the registered linear, STEP and Euler storage with real rotation virtuals."""
+    stage = 'src/staging/blk_00a20000_o2.cpp'
+    return '\n'.join((
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiRotData::ms_RTTI(', end=';'),
+        selected_bodies(ROOT, {
+            'src/staging/blk_00a60000_o2.cpp': ('NiQuaternion NiQuaternion::Negate()',),
+            stage: (
+                'inline float NiQuaternion::Dot(', 'void NiTrackSampling::FillRotations(',
+                'void __cdecl NiTrackSampling::FillLinearOrStepRotation(',
+                'bool __cdecl NiNoInterp::EqualRotation(', 'bool __cdecl Object_ForwardCall_00a2d680(',
+                'void NiTrackStream::ReadTime(', 'void NiTrackStream::WriteTime(',
+                'void NiTrackStream::ReadFour(', 'void NiTrackStream::WriteRotation(',
+                'void __cdecl NiTrackSampling::SaveBasicRotation('),
+            'src/staging/blk_00a20000_o2_noehsc_variant.cpp': (
+                'void* __cdecl NiTrackSampling::AllocateBasicRotation(',
+                'void* __cdecl NiTrackSampling::LoadBasicRotation('),
+            'src/gamebryo2.2/corelibs/nimain/nistream.cpp': ('NiObject* __cdecl NiRotData::CreateObject(',),
+            ANIM + 'nirotdata.cpp': (
+                'NiRotData::~NiRotData()', 'const NiRTTI* NiRotData::GetRTTI(',
+                'void NiRotData::SetKeys(', 'void NiRotData::LoadBinary(', 'void NiRotData::SaveBinary(',
+                'bool NiRotData::IsEqual(', 'void NiRotData::GetViewerStrings('),
+        }),
+    ))
+
+
 def path_bodies():
     path = ANIM + 'nipathinterpolator.cpp'
     stage = 'src/staging/blk_00a20000_o2.cpp'
@@ -212,6 +238,7 @@ def run(reuse_headers):
         constants.append(declaration)
     constants.append(bool_data_bodies())
     constants.append(path_bodies())
+    constants.append(rot_data_bodies())
     constants.append(section(ANIM + 'niboolkey.cpp', 'unsigned char __cdecl NiTrackSampling::SampleBool('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void __cdecl NiTrackSampling::InterpolateStepBool('))
     constants.append(section('src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp',

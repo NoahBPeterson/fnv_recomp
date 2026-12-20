@@ -17,7 +17,7 @@
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
 #include "NiStream.h"
-#include "fnv_native_nistream.h"
+#include <fnv_native_nistream.h>
 #include "NiRTTI.h"
 #include "fnv_startup_scene.h"
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
@@ -38,10 +38,13 @@
 #include "NiFloatInterpolator.h"
 #include "NiPathInterpolator.h"
 #include "NiPosData.h"
+#include "NiRotData.h"
+#include "NiNoInterpKeys.h"
 #include "NiTransformKeys.h"
 #include "NiFloatKey.h"
 #include "fnv_native_allocator.h"
-#include "fnv_native_animation_tracks.inl"
+// Use the same registry header as NiNoInterpKeys in the generated include tree.
+#include <fnv_native_animation_tracks.inl>
 #include "NiViewerStrings.h"
 #include "NiTPrimitiveArray.h"
 #include "NiObjectNET.h"
@@ -477,6 +480,7 @@ void checkFloatStreams()
 }
 
 #include "path_stream_smoke.inl"
+#include "rot_data_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -903,6 +907,8 @@ int main()
     checkBaseAnimation();
     std::puts("Win32 interpolator: descriptor, viewer, unchanged output, ranges and clone setup passed");
     checkFloatStreams();
+    checkRotDataStreams();
+    std::puts("Win32 rotation data: factory, linear, STEP and Euler streams, equality and cleanup passed");
     checkPathStreams();
     std::puts("Win32 path: two deferred links, 24-byte record, percent timing and ownership passed");
     checkFloatSampling();

@@ -275,6 +275,7 @@ def check_registrations(arch, objects):
         33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),
         40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
+        50: ('NiRotData', 'src/gamebryo2.2/corelibs/nimain/nistream.cpp'),
         70: ('NiBoolData', bool_data_unit),  # NiVisData is the legacy name for this loader.
     }
     for index, (cls, unit) in typed.items():

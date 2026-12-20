@@ -2,45 +2,33 @@
 // src/gamebryo2.2/corelibs/nianimation/nirotdata.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nirotdata.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiObject.h"
-#include "../../../../include/NiRefObject.h"
 #include "../../../../include/NiRotData.h"
-#include "../../../../include/NiStream.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiTrackStream.h"
+#include "../../../../include/NiViewerStrings.h"
+#include "../../../../include/NiRTTI.h"
+#include "fnv_animation_keys.h"
 
-extern const NiRTTI NiRotData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f50 (old: g_011f3f50)
+static_assert(NiAnimationKey::NUMKEYTYPES == FnvKeys::Modes, "rotation key registry width");
 
 // @fnv 0x00a48150
-// src: COMMUNITY 0x00a48150
-const NiRTTI* __cdecl NiRotData_GetRTTI()
+const NiRTTI* NiRotData::GetRTTI() const
 {
-    return &NiRotData_ms_RTTI;
+    return &ms_RTTI;
 }
 
-extern unsigned char DAT_011f3764[];
-extern void(__cdecl* DAT_011f38d0[])(TimedRotationKey*);
-
-// Releases the current key array, then stores the new key pointer, count and interpolation type, or clears them when no keys are given.
 // @fnv 0x00a48220
-void NiRotData::SetKeys(TimedRotationKey* pkKeys, unsigned int uiNumKeys, NiAnimationKey::KeyType eInterpType)
+void NiRotData::SetKeys(TimedRotationKey* keys, unsigned count, NiAnimationKey::KeyType type)
 {
-    if (m_pkKeys)
-        DAT_011f38d0[m_eType](m_pkKeys);
-    if (pkKeys && uiNumKeys)
-    {
-        m_ucKeySize = DAT_011f3764[eInterpType];
-        m_pkKeys = pkKeys;
-        m_uiNumKeys = uiNumKeys;
-        m_eType = eInterpType;
+    if (m_pkKeys) {
+        using Release = void (__cdecl*)(void*);
+        FnvKeys::View<Release>{FnvKeys::Delete, KeyRow}[m_eType](m_pkKeys);
     }
-    else
-    {
-        m_uiNumKeys = 0;
-        m_pkKeys = 0;
-        m_eType = NiAnimationKey::NOINTERP;
-        m_ucKeySize = 0;
-    }
+
+    const bool populated = keys && count;
+    m_uiNumKeys = populated ? count : 0;
+    m_pkKeys = populated ? keys : nullptr;
+    m_eType = populated ? type : NiAnimationKey::NOINTERP;
+    m_ucKeySize = populated ? FnvKeys::registry.sizes[KeyRow + type] : 0;
 }
 
 void __cdecl ReleaseObjectArray(void*);
@@ -67,20 +55,13 @@ void* Struct00a47ba0::FUN_00a47ba0(unsigned int auiFlags)
     return this;
 }
 
-extern int DAT_010984ec;
-void __cdecl _delete(void*, unsigned int);
-
 // @fnv 0x00a481e0
-void* __fastcall DestroyRotData(NiRotData* self, int, unsigned int auiFlags)
+NiRotData::~NiRotData()
 {
-    TimedRotationKey* pk = self->m_pkKeys;
-    *(void**)self = (void*)&DAT_010984ec;
-    if (pk)
-        DAT_011f38d0[self->m_eType](pk);
-    ((NiRefObject*)self)->NiRefObject::~NiRefObject();
-    if (auiFlags & 1)
-        _delete(self, 0x18);
-    return self;
+    if (m_pkKeys) {
+        using Release = void (__cdecl*)(void*);
+        FnvKeys::View<Release>{FnvKeys::Delete, KeyRow}[m_eType](m_pkKeys);
+    }
 }
 
 namespace fnv_00a49d00 {
@@ -245,60 +226,31 @@ void __fastcall BSShaderPPLightingProperty_CopyTo(S00b66600* p, int aiFirst, int
     p->v52(aiSecond);
 }
 
-extern void* DAT_011f3b10[];
-
 // @fnv 0x00a48160
-bool __fastcall IsRotDataEqual(NiRotData* self, int, NiObject* pkObject)
+bool NiRotData::IsEqual(NiObject* object) const
 {
-    NiRotData* pkData = (NiRotData*)pkObject;
-    if (!self->NiObject::IsEqual(pkObject))
+    if (!NiObject::IsEqual(object))
         return false;
-    if (self->m_uiNumKeys != pkData->m_uiNumKeys)
+    const auto* other = static_cast<const NiRotData*>(object);
+    if (m_uiNumKeys != other->m_uiNumKeys || m_eType != other->m_eType || m_ucKeySize != other->m_ucKeySize)
         return false;
-    if (self->m_eType != pkData->m_eType)
-        return false;
-    if (self->m_ucKeySize != pkData->m_ucKeySize)
-        return false;
-    void(__cdecl * pfnEqualFunc)(TimedRotationKey*) = (void(__cdecl*)(TimedRotationKey*))DAT_011f3b10[self->m_eType];
-    for (unsigned int ui = 0; ui < self->m_uiNumKeys; ++ui)
-    {
-        unsigned int uiKeyOffset = self->m_ucKeySize * ui;
-        TimedRotationKey* pkB = (TimedRotationKey*)((char*)pkData->m_pkKeys + uiKeyOffset);
-        TimedRotationKey* pkA = (TimedRotationKey*)((char*)self->m_pkKeys + uiKeyOffset);
-        if (!((bool(__cdecl*)(TimedRotationKey*, TimedRotationKey*))pfnEqualFunc)(pkA, pkB))
+
+    using Equal = bool (__cdecl*)(const void*, const void*);
+    auto equal = FnvKeys::View<Equal>{FnvKeys::Equal, KeyRow}[m_eType];
+    auto* a = reinterpret_cast<const unsigned char*>(m_pkKeys);
+    auto* b = reinterpret_cast<const unsigned char*>(other->m_pkKeys);
+    for (unsigned i = 0; i < m_uiNumKeys; ++i)
+        if (!equal(a + i * m_ucKeySize, b + i * m_ucKeySize))
             return false;
-    }
     return true;
 }
 
-struct NiRTTIAccess
-{
-    void* m_pIntegerData;
-};
-
-void* __cdecl _FUN_00a7d330(void* pObject);
-char* __cdecl NiGetViewerString_00a7d510(char const* pName, unsigned int uiValue);
-void __stdcall AppendCameraPathEntries(StrArr* pStrings);
-
 // @fnv 0x00a484c0
-void __fastcall AppendNumKeysToStringArray(NiRotData* self, int, StrArr* apViewerStrings)
+void NiRotData::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    AppendCameraPathEntries(apViewerStrings);
-
-    char* pString =
-        static_cast<char*>(_FUN_00a7d330(reinterpret_cast<const NiRTTIAccess*>(&NiRotData_ms_RTTI)->m_pIntegerData));
-
-    unsigned int uiSize = apViewerStrings->m_usSize;
-    if (uiSize >= apViewerStrings->m_usMaxSize)
-        apViewerStrings->SetSize(uiSize + apViewerStrings->m_usGrowBy);
-    apViewerStrings->SetAt(uiSize, pString);
-
-    pString = NiGetViewerString_00a7d510("m_uiNumKeys", self->m_uiNumKeys);
-
-    uiSize = apViewerStrings->m_usSize;
-    if (uiSize >= apViewerStrings->m_usMaxSize)
-        apViewerStrings->SetSize(uiSize + apViewerStrings->m_usGrowBy);
-    apViewerStrings->SetAt(uiSize, pString);
+    NiObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("m_uiNumKeys", m_uiNumKeys));
 }
 
 struct FUN_00b66620_cls
@@ -369,110 +321,34 @@ void FUN_00b66620_cls::BSShaderPPLightingProperty_SetClampD3D(int value)
     m_d8 = (value != 3) ? 3 : 0;
 }
 
-inline unsigned int NiBinaryStream::BinaryRead(void* pvBuffer, unsigned int uiTotalBytes,
-                                               unsigned int* puiComponentSizes, unsigned int uiNumComponents)
-{
-    unsigned int uiBytesRead = (*reinterpret_cast<ReadFunction*>(reinterpret_cast<char*>(this) + 8))(
-        this, pvBuffer, uiTotalBytes, puiComponentSizes, uiNumComponents);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += uiBytesRead;
-    return uiBytesRead;
-}
-
-inline NiBinaryStream& NiStream::Istr()
-{
-    return **reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24C);
-}
-
-template <class T> void NiBinaryStreamLoad(NiBinaryStream& is, T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiSize = sizeof(T);
-    unsigned int uiBytesToRead = sizeof(T) * uiNumEls;
-    is.BinaryRead(pValue, uiBytesToRead, &uiSize, 1);
-}
-
-template <class T> void ReadValueFromBinaryStream(NiBinaryStream& is, T* pValue)
-{
-    int iDummy;
-    unsigned int uiBytesToRead = sizeof(int);
-    is.BinaryRead(&iDummy, uiBytesToRead, &uiBytesToRead, 1);
-    *pValue = (T)iDummy;
-}
-
-template <class T> void ReadBinaryValue(NiStream& kStream, T& value)
-{
-    NiBinaryStreamLoad(kStream.Istr(), &value, 1);
-}
-
-template <class T> void ReadStreamValue(NiStream& kStream, T& value)
-{
-    ReadValueFromBinaryStream(kStream.Istr(), &value);
-}
-
-extern unsigned char DAT_011f3764[];
-typedef TimedRotationKey*(__cdecl* CreateFunction)(NiStream&, unsigned int);
-typedef void(__cdecl* FillDerivedValsFunction)(TimedRotationKey*, unsigned int, unsigned char);
-extern CreateFunction g_apfnCreateKey[];
-extern FillDerivedValsFunction g_apfnFillDerived[];
-
-// Loads the key count and key type from the stream, creates and fills the key array, then stores it via FUN_00a48220.
 // @fnv 0x00a48380
-void __fastcall LoadRotData(NiRotData* self, int, NiStream& kStream)
+void NiRotData::LoadBinary(NiStream& stream)
 {
-    self->NiObject::LoadBinary(kStream);
+    NiObject::LoadBinary(stream);
+    unsigned count = 0;
+    NiTrackStream::Read(stream, count);
+    if (!count)
+        return; // Empty records do not replace an existing track.
 
-    unsigned int uiNumKeys;
-    ReadBinaryValue(kStream, uiNumKeys);
-    if (uiNumKeys > 0)
-    {
-        NiAnimationKey::KeyType eRotType;
-        ReadStreamValue(kStream, eRotType);
-
-        self->m_ucKeySize = DAT_011f3764[eRotType];
-
-        CreateFunction pfnCreateFunc = g_apfnCreateKey[eRotType];
-        TimedRotationKey* pkRotKeys = pfnCreateFunc(kStream, uiNumKeys);
-
-        FillDerivedValsFunction pfnFillDerivedFunc = g_apfnFillDerived[eRotType];
-        pfnFillDerivedFunc(pkRotKeys, uiNumKeys, self->m_ucKeySize);
-
-        self->SetKeys(pkRotKeys, uiNumKeys, eRotType);
-    }
+    auto type = NiAnimationKey::NOINTERP;
+    NiTrackStream::Read(stream, type);
+    m_ucKeySize = FnvKeys::registry.sizes[KeyRow + type];
+    using Create = void* (__cdecl*)(NiStream&, unsigned);
+    using Fill = void (__cdecl*)(void*, unsigned, unsigned char);
+    auto* keys = FnvKeys::View<Create>{FnvKeys::Create, KeyRow}[type](stream, count);
+    FnvKeys::View<Fill>{FnvKeys::Fill, KeyRow}[type](keys, count, m_ucKeySize);
+    SetKeys(static_cast<TimedRotationKey*>(keys), count, type);
 }
 
-inline unsigned int BinaryRead2(NiBinaryStream& is, void* pvBuffer, unsigned int uiTotalBytes,
-                                unsigned int* puiComponentSizes, unsigned int uiNumComponents)
-{
-    unsigned int uiBytesRead =
-        (*reinterpret_cast<NiBinaryStream::ReadFunction*>(reinterpret_cast<char*>(&is) + 0xC))(
-            &is, pvBuffer, uiTotalBytes, puiComponentSizes, uiNumComponents);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(&is) + 4) += uiBytesRead;
-    return uiBytesRead;
-}
-
-template <class T> void NiBinaryStreamLoad2(NiBinaryStream& is, T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiSize = sizeof(T);
-    unsigned int uiBytesToRead = sizeof(T) * uiNumEls;
-    BinaryRead2(is, pValue, uiBytesToRead, &uiSize, 1);
-}
-
-template <class T> void NiStreamLoadBinary2(NiStream& kStream, T& value)
-{
-    NiBinaryStreamLoad2(**reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x250), &value, 1);
-}
-typedef void(__cdecl* KeyLinkFunction)(NiStream&, TimedRotationKey*, unsigned int);
-extern KeyLinkFunction DAT_011f3a80[];
-
-// Loads the object header, key count, request type, and key array from the stream using the key link function table.
 // @fnv 0x00a48440
-void __fastcall LinkRotData(NiRotData* self, int, NiStream& kStream)
+void NiRotData::SaveBinary(NiStream& stream)
 {
-    self->NiObject::LinkObject(kStream);
-    NiStreamLoadBinary2(kStream, self->m_uiNumKeys);
-    if (self->m_uiNumKeys > 0)
-    {
-        NiStreamLoadBinary2(kStream, self->m_eType);
-        DAT_011f3a80[self->m_eType](kStream, self->m_pkKeys, self->m_uiNumKeys);
+    NiObject::SaveBinary(stream);
+    NiTrackStream::Write(stream, m_uiNumKeys);
+    if (m_uiNumKeys) {
+        NiTrackStream::Write(stream, m_eType);
+        using Save = void (__cdecl*)(NiStream&, void*, unsigned);
+        FnvKeys::View<Save>{FnvKeys::Save, KeyRow}[m_eType](stream, m_pkKeys, m_uiNumKeys);
     }
 }
 
