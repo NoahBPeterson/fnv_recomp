@@ -144,11 +144,11 @@ void __fastcall InitStartTime(NiTimeController* p, int edx, float fTime)
 // src: XBOX_PDB 0x00a6d0f0
 // pdb: NiTimeController::RegisterStreamables | NiTimeController.obj | retail, upstream name already matches, high
 // pdb params: kStream
-bool __fastcall NiTimeController_RegisterStreamables(NiTimeController* p, int edx, NiStream& kStream)
+bool NiTimeController::RegisterStreamables(NiStream& kStream)
 {
-    if (!p->NiObject::RegisterStreamables(kStream))
+    if (!NiObject::RegisterStreamables(kStream))
         return false;
-    NiObject* n = p->m_spNext.m_pObject;
+    NiTimeController* n = m_spNext.m_pObject;
     if (n)
         n->RegisterStreamables(kStream);
     return true;

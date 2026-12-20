@@ -142,6 +142,7 @@ void CheckColorDataStreams()
     assert(!NiStream::RegisterObjectLoader("NiColorData", NiColorData::CreateObject));
     CheckColorInterpolator(ColorKey::LINKEY);
     CheckColorInterpolator(ColorKey::STEPKEY);
+    CheckExtraControllerStreams();
     NiStream::UnregisterObjectLoader("NiColorData");
     NiStream::UnregisterObjectLoader("NiColorInterpolator");
     std::puts("Win32 color interpolator: factories, channels, stream copy, shared and clipped clones, collapse and release passed");

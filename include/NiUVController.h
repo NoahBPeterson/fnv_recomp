@@ -5,7 +5,6 @@
 #include "NiAnimationKey.h"
 
 class StrArr;
-struct MyStreamWriter;
 
 // pdb: class NiUVController, size 0x50, bases: NiTimeController, 7 members
 class NiUVController : public NiTimeController
@@ -14,8 +13,8 @@ public:
     virtual ~NiUVController();
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& process);
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
     virtual bool RegisterStreamables(NiStream& stream);
     virtual void SaveBinary(NiStream& stream);
     virtual bool IsEqual(NiObject* object) const;
@@ -25,9 +24,6 @@ public:
     bool IsGeometryController() const override { return true; }
     void OnPreDisplay() override;
 
-    void LinkUVData(NiStream& stream);
-    void LinkUVData(void* stream);
-    bool __thiscall RegisterStreamables_00a45970(void* stream);
     void GetViewerStrings_00a46150(StrArr* strings);
     void vf24(StrArr* strings);
 
@@ -40,7 +36,6 @@ public:
     int __thiscall ProcessAndReturnValue_00a45b60();
     void* __thiscall DestroyIfFlagged(unsigned int flags);
     unsigned int* __thiscall CloneUVData(unsigned int flags);
-    void WriteToStream(MyStreamWriter* stream);
 
     unsigned int m_uiLastUOffsetIdx; // src: XBOX_RETAIL_PDB +0x34 (old: m_uiLastIdx0)
     unsigned int m_uiLastUTilingIdx; // src: XBOX_RETAIL_PDB +0x38 (old: m_uiLastIdx1)

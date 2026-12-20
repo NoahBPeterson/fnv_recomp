@@ -47,7 +47,6 @@ NiUVData::~NiUVData() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(bool NiTimeController::RegisterStreamables(NiStream&))
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
@@ -57,9 +56,6 @@ UNTESTED(void NiTimeController::Unk_2B())
 UNTESTED(void NiTimeController::Unk_2C())
 UNTESTED(const NiRTTI* NiUVController::GetRTTI() const)
 UNTESTED(NiObject* NiUVController::MakeClone(CloningProcess&))
-UNTESTED(void NiUVController::LoadBinary(NiStream&))
-UNTESTED(void NiUVController::LinkObject(NiStream&))
-UNTESTED(bool NiUVController::RegisterStreamables(NiStream&))
 UNTESTED(void NiUVController::SaveBinary(NiStream&))
 UNTESTED(bool NiUVController::IsEqual(NiObject*) const)
 UNTESTED(void NiUVController::GetViewerStrings(NiViewerStringsArray*))
@@ -145,7 +141,7 @@ void releaseTracks(NiUVData& data)
 
 struct ControllerInput final : NiBinaryStream
 {
-    unsigned char bytes[30]; // optional group, next, flags, four floats, target
+    unsigned char bytes[36]; // up to 30 bytes of base payload, then texture set and UV link
     unsigned size = 0;
 
     template<class T> void put(T value)
@@ -237,6 +233,114 @@ void checkTimeStream()
         controller = nullptr;
         assert(next->GetRefCount() == 2);
     }
+}
+
+void checkUVStream()
+{
+    NiPointer<NiGeometry> target(new NiGeometry);
+    target->m_spModelData = new NiTriShapeData;
+    NiPointer<NiUVController> next(new NiUVController{}), owner(new NiUVController{});
+    NiPointer<NiUVData> old(new NiUVData{}), data(new NiUVData{});
+    auto& uv = *owner;
+    NiObject& dispatch = uv;
+    uv.m_spUVData = old.m_pObject;
+    uv.m_uiLastUOffsetIdx = 11;
+    uv.m_uiLastUTilingIdx = 12;
+    uv.m_uiLastVOffsetIdx = 13;
+    uv.m_uiLastVTilingIdx = 14;
+    uv.m_fScaledTime = 3.5f;
+    uv.m_fLastTime = 8;
+    uv.unk46 = 0x5aa5;
+    uv.m_bChanged = true;
+    NiStream stream;
+    assert(stream.RegisterSaveObject(target.m_pObject));
+    assert(stream.RegisterSaveObject(next.m_pObject));
+    assert(stream.RegisterSaveObject(data.m_pObject));
+
+    // Replace, relink unchanged, clear, leave null and reattach. The UV link is
+    // present on both sides of the interpolator and base group format changes.
+    constexpr struct {
+        unsigned version;
+        unsigned short texture;
+        unsigned link;
+    } cases[] = {
+        {0x0a00010f, 0xffff, 2},
+        {0x0a000110, 0,      2},
+        {0x0a010067, 0x8000, 0xffffffffu},
+        {0x0a010068, 0x1234, 0xffffffffu},
+        {0x0a010071, 1,      2},
+        {0x0a010072, 0xff00, 2},
+    };
+    unsigned index = 0;
+    for (const auto& item : cases) {
+        auto* previous = uv.m_spUVData.m_pObject;
+        const auto refs = data->GetRefCount();
+        auto& mesh = *target->m_spModelData;
+        mesh.m_usDirtyFlags = NiGeometryData::STATIC | 2;
+        ControllerInput input(item.version < 0x0a010072);
+        input.put(item.texture);
+        input.put(item.link);
+        stream.m_uiNifFileVersion = item.version;
+        stream.m_pkIstr = &input;
+        dispatch.LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(input.GetPosition() == input.size && uv.m_usTextureSet == item.texture && uv.unk46 == 0x5aa5);
+        assert(stream.m_uiLinkIndex == index && stream.m_kLinkIDs.m_uiUsed == index + 3);
+        auto* ids = stream.m_kLinkIDs.m_pBase + index;
+        assert(ids[0] == 1 && ids[1] == 0 && ids[2] == item.link);
+        assert(uv.m_spUVData.m_pObject == previous && data->GetRefCount() == refs);
+        assert(old->GetRefCount() == (index ? 1 : 2));
+
+        dispatch.LinkObject(stream);
+        index += 3;
+        assert(stream.m_uiLinkIndex == index && uv.GetNext() == next.m_pObject && uv.m_pkTarget == target.m_pObject);
+        assert(mesh.m_usDirtyFlags == (item.version < 0x0a000110 ? 2 : NiGeometryData::STATIC | 2));
+        assert(uv.m_spUVData.m_pObject == (item.link == 2 ? data.m_pObject : nullptr));
+        assert(data->GetRefCount() == (item.link == 2 ? 3 : 2) && old->GetRefCount() == 1);
+        assert(uv.m_uiLastUOffsetIdx == 11 && uv.m_uiLastUTilingIdx == 12);
+        assert(uv.m_uiLastVOffsetIdx == 13 && uv.m_uiLastVTilingIdx == 14);
+        assert(uv.m_fLoKeyTime == -3 && uv.m_fHiKeyTime == 7);
+        assert(uv.m_fScaledTime == 3.5f && uv.m_fLastTime == 8 && uv.m_bChanged);
+    }
+    owner = nullptr;
+    assert(data->GetRefCount() == 2 && next->GetRefCount() == 2);
+}
+
+void checkUVRegistration()
+{
+    NiPointer<NiGeometry> target(new NiGeometry);
+    NiPointer<NiUVController> head(new NiUVController{}), next(new NiUVController{}), tail(new NiUVController{});
+    head->m_pkTarget = target.m_pObject;
+    head->m_spNext = next.m_pObject;
+    next->m_spNext = tail.m_pObject;
+    head->m_spUVData = new NiUVData{};
+    next->m_spUVData = new NiUVData{};
+    assert(!tail->m_spUVData);
+    NiObject& dispatch = *head;
+    {
+        NiStream stream;
+        assert(dispatch.RegisterStreamables(stream));
+        // The full next chain precedes each controller's UV data. The target is borrowed.
+        NiObject* order[] = {head.m_pObject, next.m_pObject, tail.m_pObject,
+                             next->m_spUVData.m_pObject, head->m_spUVData.m_pObject};
+        assert(stream.m_kObjects.m_uiSize == 5);
+        for (unsigned i = 0; i < 5; ++i)
+            assert(stream.GetLoadedObject(i) == order[i] && stream.GetLinkIDFromObject(order[i]) == i);
+        assert(stream.GetLinkIDFromObject(target.m_pObject) == 0xffffffffu && target->GetRefCount() == 1);
+        assert(!dispatch.RegisterStreamables(stream) && !next->RegisterStreamables(stream));
+        assert(stream.m_kObjects.m_uiSize == 5);
+        assert(head->GetRefCount() == 2 && next->GetRefCount() == 3 && tail->GetRefCount() == 3);
+        assert(head->m_spUVData->GetRefCount() == 2 && next->m_spUVData->GetRefCount() == 2);
+    }
+    assert(head->GetRefCount() == 1 && next->GetRefCount() == 2 && tail->GetRefCount() == 2);
+    assert(head->m_spUVData->GetRefCount() == 1 && next->m_spUVData->GetRefCount() == 1);
+
+    // A duplicate child does not make a new parent fail registration.
+    NiStream shared;
+    assert(tail->RegisterStreamables(shared) && shared.m_kObjects.m_uiSize == 1);
+    assert(next->m_spUVData->RegisterStreamables(shared));
+    assert(next->RegisterStreamables(shared) && shared.m_kObjects.m_uiSize == 3);
+    assert(!next->RegisterStreamables(shared));
 }
 
 void checkUV()
@@ -357,6 +461,12 @@ int main()
     checkTimeStream();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 NiTimeController: versioned payload, flags, link queue, ownership and geometry fixup passed");
+    checkUVStream();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 UV stream: texture set, three deferred links, data replacement, nulls and preserved caches passed");
+    checkUVRegistration();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 UV registration: next chain, UV data order, borrowed target, duplicate visits and ownership passed");
     checkUV();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV: four tracks, target ownership, update gates, dirty retry, scale, offsets, rewind and empty mesh passed");

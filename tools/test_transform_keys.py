@@ -19,6 +19,7 @@ from x64_sources import prepare_selected_tree
 
 DATA = ANIM + 'nitransformdata.cpp'
 INTERP = ANIM + 'nitransforminterpolator.cpp'
+MAIN = 'src/gamebryo2.2/corelibs/nimain/'
 POSITION = 'src/staging/blk_00a20000_o2.cpp'
 ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
 PARTS = {
@@ -28,6 +29,22 @@ PARTS = {
         ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
 }
 PARTS.update({
+    'include/NiMeshData.inl': ('void NiGeometryData::SetDataConsistency(',),
+    MAIN + 'nitimecontroller.cpp': (
+        'void NiTimeController::LoadBinary(', 'void NiTimeController::LinkObject(', 'void __cdecl NiNoInterp::Color('),
+    ANIM + 'niinterpcontroller.cpp': ('void NiInterpController::LoadBinary(', 'void NiInterpController::LinkObject('),
+    ANIM + 'nisingleinterpcontroller.cpp': ('void NiSingleInterpController::LinkObject(',),
+    ANIM + 'niextradatacontroller.cpp': (
+        'static void ReadControllerName(', 'void NiExtraDataController::LoadBinary(',
+        'void NiExtraDataController::PostLinkObject('),
+    MAIN + 'niobjectnet.cpp': ('void NiExtraDataController::RefreshExtraData(',),
+    'tools/x64/fnv_native_objectnet_postlink.inl': ('std::mutex& ExtraDataLock(',),
+    'tools/x64/fnv_native_objectnet_stream.inl': (
+        'NiExtraData* LookupExtraData(', 'NiExtraData* NiObjectNET::GetExtraData('),
+    ANIM + 'nifloatextradatacontroller.cpp': (
+        'void NiColorExtraDataController::LoadBinary(', 'void NiColorExtraDataController::LinkObject('),
+    ANIM + 'nifloatsextradatacontroller.cpp': ('void NiFloatsExtraDataController::LoadBinary(',),
+    ANIM + 'nifloatsextradatapoint3controller.cpp': ('void NiFloatsExtraDataPoint3Controller::LoadBinary(',),
     QUAT: ('void NiColorA::LoadBinary(', 'void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
            'inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
            'char* NiQuaternion::GetViewerString(', 'const NiRTTI* NiBSplineTransformInterpolator::GetRTTI(',
@@ -208,7 +225,6 @@ PARTS.update({
         'bool NiBSplineCompTransformInterpolator::UpdateTransform('),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
     ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(',),
-    'src/gamebryo2.2/corelibs/nimain/nitimecontroller.cpp': ('void __cdecl NiNoInterp::Color(',),
     'src/gamebryo2.2/corelibs/niconsolerenderer/niconsoledirect3dtexture.cpp': (
         'bool __cdecl NiNoInterp::EqualColor(',),
     'src/staging/blk_00a20000_o2_decl_variant.cpp': ('float __cdecl NiNoInterp::Curvature(',),
@@ -308,6 +324,11 @@ def bodies():
     rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
         bool_data_bodies(),
+        section(MAIN + 'nitimecontroller.h', 'inline NiTimeController* NiTimeController::GetNext()',
+                'inline unsigned int NiStream::GetFileVersion() const', end=' }'),
+        section(MAIN + 'nitimecontroller.h', 'template <class T> void NiBinaryStreamLoad(',
+                'template <class T> void ReadBinaryValue('),
+        section(ANIM + 'nisingleinterpcontroller.cpp', 'void NiSingleInterpController::LoadBinary('),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiColorData::ms_RTTI(', end=';'),
         section(ANIM + 'niquattransform.inl', 'NiQuatTransform::NiQuatTransform()', end='{}'),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineData::ms_RTTI(', end=';'),

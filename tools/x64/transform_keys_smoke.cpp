@@ -10,6 +10,7 @@
 #include <cstring>
 #include <limits>
 #include <memory>
+#include <mutex>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
@@ -29,6 +30,12 @@
 #include "NiBSplineCompColorInterpolator.h"
 #include "NiColorData.h"
 #include "NiColorInterpolator.h"
+#include "NiColorExtraDataController.h"
+#include "NiFloatsExtraDataController.h"
+#include "NiFloatsExtraDataPoint3Controller.h"
+#include "NiGeometry.h"
+#include "NiGeometryData.h"
+#include "NiAdditionalGeometryData.h"
 #include "fnv_native_viewer_strings.inl"
 #include <fnv_asm_helpers.h>
 #include "NiTransformKeys.h"
@@ -48,6 +55,7 @@
 #include "key_stream_smoke.inl"
 #include "bspline_smoke.inl"
 #include "bool_data_stream_smoke.inl"
+#include "extra_controller_smoke.inl"
 #include "color_data_stream_smoke.inl"
 #include "step_bool_smoke.inl"
 

@@ -105,25 +105,19 @@ NiObject* NiRollController::CreateClone_00a486f0(CloningProcess& kCloning)
     return pkClone;
 }
 
-void __cdecl LinkObject_00a57a70();
-
 // @fnv 0x00a48560
-// src: XBOX_PDB 0x00a48560
-// pdb: NiRollController::LinkObject | NiRollController.obj | debug, upstream name already matches, high
-// pdb params: stream
-void __cdecl NiRollController_LinkObject()
+void NiRollController::LinkObject(NiStream& stream)
 {
-    LinkObject_00a57a70();
+    NiFloatController::LinkObject(stream);
 }
 
-void __cdecl RegisterStreamables_00a57ad0();
 // @fnv 0x00a48570
 // src: XBOX_PDB 0x00a48570
 // pdb: NiRollController::RegisterStreamables | NiRollController.obj | debug, upstream name already matches, high
 // pdb params: stream
-void __cdecl NiRollController_RegisterStreamables()
+bool NiRollController::RegisterStreamables(NiStream& stream)
 {
-    RegisterStreamables_00a57ad0();
+    return NiFloatController::RegisterStreamables(stream);
 }
 
 void __cdecl SaveBinary_00a57b00();
@@ -149,12 +143,12 @@ void __cdecl NiRollController_IsEqual()
 
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
 
-void __cdecl LoadBinary_00a57970();
 // @fnv 0x00a48550
-// src: XBOX_PDB 0x00a48550
-// pdb: NiRollController::LoadBinary | NiRollController.obj | debug, upstream name already matches, high
-// pdb params: stream
-void __cdecl NiRollController_LoadBinary() { LoadBinary_00a57970(); }
+void NiRollController::LoadBinary(NiStream& stream)
+{
+    NiFloatController::LoadBinary(stream);
+}
+
 
 // one matrix row per macro use, entries in column order (the original update stores them in this order)
 #define ROLL_M3_ROW(r, a, b, c) m_pEntry[r][0] = a; m_pEntry[r][1] = b; m_pEntry[r][2] = c;

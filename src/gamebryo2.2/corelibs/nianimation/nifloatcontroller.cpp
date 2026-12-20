@@ -18,16 +18,16 @@ public:
 
 // @fnv 0x00a57970
 // src: XBOX_PDB 0x00a57970
-void NiFloatController::LoadBinary_00a57970(NiStream& stream)
+void NiFloatController::LoadBinary(NiStream& stream)
 {
     NiTimeController::LoadBinary(stream);
-    stream.ResetStreamState();
+    stream.ReadLinkID();
 }
 
 // Calls ProcessClone on this and, if the pointer at offset 0x38 is set, on that object too.
 // @fnv 0x00a57a40
 // src: XBOX_PDB 0x00a57a40
-void NiFloatController::ProcessClone_00a57a40(CloningProcess& kCloning)
+void NiFloatController::ProcessClone(CloningProcess& kCloning)
 {
     NiTimeController::ProcessClone(kCloning);
     NiFloatData* pData = m_spFloatData;
@@ -35,32 +35,17 @@ void NiFloatController::ProcessClone_00a57a40(CloningProcess& kCloning)
         pData->ProcessClone(kCloning);
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-struct FakeObj543
-{
-    virtual void F00();
-    virtual void DeleteThis();
-    long m_ref;
-};
-// Links the object obtained from the stream into the field at offset 0x38, releasing the previous object and incrementing the new one's reference count.
 // @fnv 0x00a57a70
-// src: XBOX_PDB 0x00a57a70
-void NiFloatController::LinkObject_00a57a70(NiStream& kStream)
+void NiFloatController::LinkObject(NiStream& stream)
 {
-    NiTimeController::LinkObject(kStream);
-    FakeObj543* pkObj = (FakeObj543*)kStream.GetLoadedObject();
-    FakeObj543* pOld = (FakeObj543*)m_spFloatData;
-    if (pOld != pkObj)
-    {
-        if (pOld)
-        {
-            if (InterlockedDecrement((long volatile*)&pOld->m_ref) == 0)
-                pOld->DeleteThis();
-        }
-        m_spFloatData = (NiFloatData*)pkObj;
-        if (pkObj)
-            InterlockedIncrement((long volatile*)&pkObj->m_ref);
+    NiTimeController::LinkObject(stream);
+    auto* data = static_cast<NiFloatData*>(stream.GetLoadedObject());
+    if (m_spFloatData != data) {
+        if (m_spFloatData)
+            m_spFloatData->DecRefCount();
+        m_spFloatData = data;
+        if (m_spFloatData)
+            m_spFloatData->IncRefCount();
     }
 }
 
@@ -108,7 +93,7 @@ TimedAnimationKey* NiFloatController::GetFloatKeys(unsigned int& uiNumKeys, NiAn
 
 // @fnv 0x00a57ad0
 // src: XBOX_PDB 0x00a57ad0
-bool NiFloatController::RegisterStreamables_00a57ad0(NiStream& stream)
+bool NiFloatController::RegisterStreamables(NiStream& stream)
 {
     if (!NiTimeController::RegisterStreamables(stream))
         return false;

@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E305: Reconnected UV load (A46020 reads, not writes), link (A45910 does not reset animation caches) and recursive registration. Float and roll now call the original load/link/registration paths, and transform queues the old data link only below 0A010068. All twelve updated function labels match compiled definitions. Real UV dispatch: six load/link cases plus registration order, duplicate visits, target exclusion, key indices and reference counts passed. /Od and /O2 passed 24 color/float/point3 cases for manager bytes, legacy color collapse vs immediate interpolator references, string tables and index handling. Only null post-link targets exercised here.
+
 - E304: Read queued links (A645B0) instead of resetting the stream for next/target and legacy data. Exposed the real single, named extra data, color, floats, point3 and particle loader paths; kept the two folded name reads separate and moved target lookup to NiExtraDataController after linking. The Win32 UV harness ran the actual base loader/linker against scene objects for 12 version cases including flags, ownership, and geometry consistency. All 93 modular archive hashes stayed stable during the replay. Scene/menu regressions passed with 28 invalid offsets rejected. Derived virtual loading is a separate test target.
 
 - E303: Restored the typed NiColorInterpolator factory (SDM 24), RTTI, data/pose constructors, destruction, comparison, cloning, stream virtuals, viewer, channel access and collapse. Color pose creation and synchronization use the same class. The stream copy now retains the loaded root and uses the allocator entry corresponding to AA10F0. Fixed a first-pass NiPointer copy-constructor dependency before accepting the link. In both /Od and /O2 the Win32 test checked sentinel and fresh updates, timed results for LIN/STEP, shared clone map and cursor, full memory-stream save/load, independent trimmed and retimed range clones, collapse, and child reference counts. All 71 SDM slots in order, 23 typed registrations; 78 channel methods across 13 compiled tables. No scene playback claim.
@@ -1209,6 +1211,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int302m/strict-x86 (28 rebuilt) | 117,083 | 593 | 1,164 | Strict -11/+0, unchanged duplicates and depth-six. Net vs E280 -571/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int303r/strict-x86 (29 rebuilt, 1 corrected) | 117,061 | 593 | 1,163 | Strict -22/+0, unchanged duplicates. Depth-six -1/+0. Net vs E280 -593/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int304m/strict-x86 (31 rebuilt) | 117,056 | 593 | 1,163 | Strict -5/+0, unchanged duplicates and depth-six. Net vs E280 -598/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int305m/strict-x86 (11 rebuilt) | 117,041 | 593 | 1,163 | Strict -15/+0, duplicates and depth-six unchanged. Net vs E280 -613/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1329,7 +1332,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Verify the UV virtual load and link operations and the remaining version-dependent animation reads. Check derived controller link consumption before playback.
+- Next: Connect the stream save operations and PC controller filtering. Exercise byte-for-byte round trips, start/stop, and a non-null named target.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

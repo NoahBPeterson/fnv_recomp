@@ -1,0 +1,199 @@
+// Isolate the named controller stream path. The base lifetime runs the real
+// smart-pointer and string destructors; unrelated virtual calls must abort.
+NiTimeController::NiTimeController() = default;
+NiTimeController::~NiTimeController() = default;
+NiInterpController::NiInterpController() throw() = default;
+NiInterpController::~NiInterpController() throw() = default;
+
+#define UNTESTED(method) method { std::abort(); }
+UNTESTED(const NiRTTI* NiTimeController::GetRTTI() const)
+UNTESTED(bool NiTimeController::RegisterStreamables(NiStream&))
+UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
+UNTESTED(void NiTimeController::Start(float))
+UNTESTED(void NiTimeController::Stop())
+UNTESTED(void NiTimeController::Update(NiUpdateData&))
+UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
+UNTESTED(float NiTimeController::ComputeScaledTime(float))
+UNTESTED(void NiTimeController::Unk_2B())
+UNTESTED(void NiTimeController::Unk_2C())
+#define UNTESTED_INTERP(T) \
+    UNTESTED(const NiRTTI* T::GetRTTI() const) \
+    UNTESTED(unsigned short T::GetTargetCount() const) \
+    UNTESTED(const char* T::GetTargetName(unsigned short) const) \
+    UNTESTED(unsigned short T::GetTargetIndex(const char*) const) \
+    UNTESTED(unsigned short T::GetTargetIndex(const NiFixedString&) const) \
+    UNTESTED(NiInterpolator* T::GetInterpolator(unsigned short) const) \
+    UNTESTED(void T::SetInterpolator(NiInterpolator*, unsigned short)) \
+    UNTESTED(void T::AdvanceControllerTime()) \
+    UNTESTED(void T::SetActiveTimeRange(float, float))
+UNTESTED_INTERP(NiInterpController)
+UNTESTED_INTERP(NiSingleInterpController)
+#undef UNTESTED_INTERP
+UNTESTED(const char* NiInterpController::GetControllerID() const)
+UNTESTED(NiInterpolator* NiInterpController::GetInterpolatorAtIndex(unsigned short))
+UNTESTED(void NiInterpController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
+UNTESTED(NiBlendInterpolator* NiInterpController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
+UNTESTED(bool NiInterpController::ControlsTransform(NiInterpolator*, unsigned short) const)
+UNTESTED(bool NiSingleInterpController::RegisterStreamables(NiStream&))
+UNTESTED(void NiSingleInterpController::SaveBinary(NiStream&))
+UNTESTED(bool NiSingleInterpController::IsEqual(NiObject*) const)
+UNTESTED(void NiSingleInterpController::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiSingleInterpController::ProcessClone(CloningProcess&))
+UNTESTED(bool NiSingleInterpController::TargetIsRequired(NiObjectNET*) const)
+UNTESTED(bool NiExtraDataController::IsEqual(NiObject*) const)
+UNTESTED(void NiColorExtraDataController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
+UNTESTED(bool NiFloatsExtraDataController::IsEqual(NiObject*) const)
+UNTESTED(const NiRTTI* NiFloatsExtraDataPoint3Controller::GetRTTI() const)
+UNTESTED(NiBlendInterpolator* NiFloatsExtraDataPoint3Controller::GetBlendInterpolator(
+    unsigned short, bool, bool, float, unsigned char))
+UNTESTED(bool NiFloatsExtraDataPoint3Controller::ControlsTransform(NiInterpolator*, unsigned short) const)
+#undef UNTESTED
+
+namespace {
+static_assert(sizeof(NiColorExtraDataController) == 0x40);
+static_assert(sizeof(NiFloatsExtraDataController) == 0x48 && sizeof(NiFloatsExtraDataPoint3Controller) == 0x48);
+static_assert(offsetof(NiSingleInterpController, m_spInterpolator) == 0x34);
+static_assert(offsetof(NiExtraDataController, m_kExtraDataName) == 0x38);
+static_assert(offsetof(NiExtraDataController, m_spExtraData) == 0x3c);
+static_assert(offsetof(NiFloatsExtraDataController, m_iFloatsExtraDataIndex) == 0x40);
+static_assert(offsetof(NiFloatsExtraDataPoint3Controller, m_iFloatsExtraDataIndex) == 0x40);
+
+struct ControllerRecord
+{
+    unsigned version;
+    unsigned short expectedFlags;
+    int managerByte; // -1: manager controlled is not a separate field.
+};
+
+constexpr int extraIndex = -0x1234567;
+constexpr char extraName[] = "GlowColor";
+
+void MakeExtraRecord(SplineTransfer& input, NiStream& stream, ControllerRecord record,
+                     unsigned object, bool indexed, bool legacyLink)
+{
+    const auto append = [&](auto value) { input.Append(&value, sizeof(value)); };
+    stream.m_pkIstr = &input;
+    stream.m_uiNifFileVersion = record.version;
+    if (record.version >= 0x05000006 && record.version < 0x0a010072)
+        append(0xffffffffu);
+    append(0u); // next controller
+    append(static_cast<unsigned short>(0x01bd));
+    append(2.5f);
+    append(-0.5f);
+    append(-3.f);
+    append(7.f);
+    append(0xffffffffu); // no target
+    if (record.managerByte >= 0)
+        append(static_cast<unsigned char>(record.managerByte));
+    if (record.version >= 0x0a010068)
+        append(object);
+    if (record.version < 0x14010001) {
+        append(static_cast<unsigned>(sizeof(extraName) - 1));
+        input.Append(extraName, sizeof(extraName) - 1);
+    } else {
+        assert(stream.RegisterFixedString(NiFixedString("Other")));
+        assert(stream.RegisterFixedString(NiFixedString(extraName)));
+        append(1u);
+    }
+    if (indexed)
+        append(extraIndex);
+    if (legacyLink)
+        append(object);
+}
+
+void CheckExtraLoad(NiExtraDataController& controller, NiStream& stream,
+                    SplineTransfer& input, ControllerRecord record, unsigned links)
+{
+    FnvNif::AssignFixedString(controller.m_kExtraDataName, NiFixedString("Previous"));
+    NiObject& object = controller;
+    object.LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    assert(input.GetPosition() == input.used);
+    assert(stream.m_uiLinkIndex == 0 && stream.m_kLinkIDs.m_uiUsed == links);
+    assert(stream.m_kLinkIDs.m_pBase[0] == 0 && stream.m_kLinkIDs.m_pBase[1] == 0xffffffffu);
+    assert(!controller.GetNext() && !controller.m_pkTarget && !controller.m_spExtraData.m_pObject);
+    assert(controller.m_uiObjectFlags == record.expectedFlags);
+    assert(controller.m_fFrequency == 2.5f && controller.m_fPhase == -0.5f);
+    assert(controller.m_fLoKeyTime == -3 && controller.m_fHiKeyTime == 7);
+    assert(controller.m_kExtraDataName.m_kHandle == NiFixedString(extraName).m_kHandle);
+}
+
+void CheckColorController(ControllerRecord record)
+{
+    const bool legacy = record.version < 0x0a010068;
+    const NiColorA value(.25f, .5f, .75f, 1);
+    NiPointer<NiColorExtraDataController> next(new NiColorExtraDataController{});
+    NiPointer<NiColorInterpolator> old(new NiColorInterpolator);
+    NiPointer<NiColorInterpolator> direct(new NiColorInterpolator(value));
+    NiPointer<NiColorData> data(new NiColorData);
+    SplineTransfer input;
+    NiStream stream;
+    assert(stream.RegisterSaveObject(next.m_pObject));
+    if (legacy) {
+        const TrackColorKey keys[] = {{1, {.25f,.5f,.75f,1}}, {3, {.25f,.5f,.75f,1}}};
+        auto* values = NiTrackSampling::AllocateLinearColor(2);
+        std::memcpy(values, keys, sizeof(keys));
+        data->ReplaceAnim(static_cast<ColorAnimationKey*>(values), 2, NiAnimationKey::LINKEY);
+        assert(stream.RegisterSaveObject(data.m_pObject));
+    } else {
+        assert(stream.RegisterSaveObject(direct.m_pObject));
+    }
+    MakeExtraRecord(input, stream, record, 1, false, legacy);
+    {
+        NiColorExtraDataController controller{};
+        controller.m_spInterpolator = old.m_pObject;
+        CheckExtraLoad(controller, stream, input, record, legacy ? 3 : 2);
+        assert(controller.m_spInterpolator.m_pObject == (legacy ? old.m_pObject : direct.m_pObject));
+        assert(old->GetRefCount() == (legacy ? 2 : 1));
+        if (legacy)
+            assert(stream.m_kLinkIDs.m_pBase[2] == 1);
+        NiObject& object = controller;
+        object.LinkObject(stream);
+        assert(stream.m_uiLinkIndex == (legacy ? 3 : 2) && controller.GetNext() == next.m_pObject);
+        assert(next->GetRefCount() == 3 && old->GetRefCount() == 1);
+        auto* color = static_cast<NiColorInterpolator*>(controller.m_spInterpolator.m_pObject);
+        assert(color && color->GetRTTI() == &NiColorInterpolator::ms_RTTI);
+        assert(color->GetChannelPosed(0) && color->m_kColorValue == value && !color->m_spColorData.m_pObject);
+        if (legacy)
+            assert(color != old.m_pObject && data->GetRefCount() == 2 && color->GetRefCount() == 1);
+        else
+            assert(color == direct.m_pObject && direct->GetRefCount() == 3);
+        object.PostLinkObject(stream);
+        assert(!controller.m_spExtraData.m_pObject);
+    }
+    assert(next->GetRefCount() == 2 && direct->GetRefCount() == (legacy ? 1 : 2));
+}
+
+template<class Controller>
+void CheckIndexedController(ControllerRecord record, bool legacyLink)
+{
+    NiPointer<NiColorExtraDataController> next(new NiColorExtraDataController{});
+    SplineTransfer input;
+    NiStream stream;
+    assert(stream.RegisterSaveObject(next.m_pObject));
+    MakeExtraRecord(input, stream, record, 0xffffffffu, true, legacyLink);
+    Controller controller{};
+    FnvNif::AssignFixedString(controller.m_kCtlrID, NiFixedString("Cached"));
+    CheckExtraLoad(controller, stream, input, record, legacyLink ? 3 : 2);
+    assert(controller.m_iFloatsExtraDataIndex == extraIndex);
+    assert(controller.m_kCtlrID.m_kHandle == NiFixedString("Cached").m_kHandle);
+    if (legacyLink)
+        assert(stream.m_kLinkIDs.m_pBase[2] == 0xffffffffu);
+}
+
+void CheckExtraControllerStreams()
+{
+    constexpr ControllerRecord records[] = {
+        {0x05000005, 0x004d, -1}, {0x0a010067, 0x015d, -1},
+        {0x0a010068, 0x017d, 2}, {0x0a01006c, 0x015d, 0},
+        {0x0a01006d, 0x017d, -1}, {0x0a010072, 0x017d, -1},
+        {0x14010000, 0x017d, -1}, {0x14010001, 0x017d, -1},
+    };
+    for (auto record : records) {
+        CheckColorController(record);
+        CheckIndexedController<NiFloatsExtraDataController>(record, record.version < 0x0a010068);
+        CheckIndexedController<NiFloatsExtraDataPoint3Controller>(record, false);
+    }
+    std::puts("Win32 named controllers: manager flags, names, indices, deferred color collapse and immediate links passed");
+}
+}

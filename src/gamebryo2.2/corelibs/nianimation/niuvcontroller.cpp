@@ -1,3 +1,5 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiFloatKey.h"
 #include "../../../../include/NiGeometry.h"
 #include "../../../../include/NiGeometryData.h"
@@ -127,9 +129,6 @@ struct MyStream
 struct Base44
 {
     void FUN_00a6d730(MyStream* kStream);
-    void FUN_00a6d5e0(MyStreamWriter* kStream);
-    bool RegisterStreamables(void* stream);
-    void LinkObject(void* stream);
 };
 
 // Keep the stream argument opaque across the approved and working NiStream tags.
@@ -166,10 +165,9 @@ void NiUVController::GetViewerStrings_00a46150(StrArr* pStrArr)
 
 // @fnv 0x00a45970
 // src: XBOX_PDB 0x00a45970
-bool __thiscall NiUVController::RegisterStreamables_00a45970(void* stream)
+bool NiUVController::RegisterStreamables(NiStream& kStream)
 {
-    NiStream& kStream = *(NiStream*)stream;
-    if (!((Base44*)this)->RegisterStreamables(stream))
+    if (!NiTimeController::RegisterStreamables(kStream))
         return false;
     NiUVData* pkUVData = m_spUVData.m_pObject;
     if (pkUVData)
@@ -213,26 +211,12 @@ void __thiscall NiUVController::AssignRefObj(NiUVData* apRefObj)
     ResetKeyTimeExtrema();
 }
 
-// Links the controller to the stream, replacing its UV data pointer with the stream's object and updating reference counts.
 // @fnv 0x00a45910
-// pdb: NiUVData::`scalar deleting destructor' | NiUVData.obj | debug, object-file run extension, low
-void NiUVController::LinkUVData(void* stream)
+void NiUVController::LinkObject(NiStream& stream)
 {
-    NiStream& kStream = *(NiStream*)stream;
-    ((Base44*)this)->LinkObject(stream);
-    NiUVData* pkData = (NiUVData*)kStream.GetLoadedObject();
-    NiUVData* pOld = m_spUVData.m_pObject;
-    if (pOld != pkData)
-    {
-        if (pOld)
-        {
-            if (InterlockedDecrement((volatile long*)&pOld->m_uiRefCount) == 0)
-                pOld->DeleteThis();
-        }
-        m_spUVData.m_pObject = pkData;
-        if (pkData)
-            InterlockedIncrement((volatile long*)&pkData->m_uiRefCount);
-    }
+    NiTimeController::LinkObject(stream);
+    // Unlike AssignRefObj, linking must not reset the key indices or time range.
+    m_spUVData = static_cast<NiUVData*>(stream.GetLoadedObject());
 }
 
 // @fnv 0x00a45b40
@@ -297,10 +281,6 @@ int __thiscall NiUVController::ProcessAndReturnValue_00a45b60()
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size) throw();
 
-// The construction adapter initializes this member after installing the vtable.
-template <> inline NiPointer<NiUVData>::NiPointer()
-{
-}
 
 // The header has no explicit constructor; keep its initialization here while
 // inheriting all layout and member declarations from the shared class.
@@ -335,42 +315,13 @@ NiUVController* __cdecl NiUVController_CreateObject() throw()
     return p;
 }
 
-struct OutputWriter
-{
-    int reserved00;
-    int writtenBytes;
-    int(__cdecl* writeCallback)(OutputWriter*, void*, unsigned int, unsigned int*, unsigned int);
-    int Write(void* bytes, unsigned int count)
-    {
-        unsigned int written = count;
-        int result = writeCallback(this, bytes, count, &written, 1);
-        writtenBytes += result;
-        return result;
-    }
-};
-struct MyStreamWriter : MyStream
-{
-    void ReadLinkID();
-    OutputWriter* Output()
-    {
-        return *reinterpret_cast<OutputWriter**>(&_004[0x248]);
-    }
-};
-
-
 // @fnv 0x00a46020
-void NiUVController::WriteToStream(MyStreamWriter* stream)
+void NiUVController::LoadBinary(NiStream& stream)
 {
-    ((Base44*)this)->FUN_00a6d5e0(stream);
-    stream->Output()->Write(&m_usTextureSet, sizeof(m_usTextureSet));
-    stream->ReadLinkID();
-}
-
-// IsEqual: base comparison, then the type value and the (optional) child object must match.
-
-template <> inline NiPointer<NiUVData>::operator NiUVData*() const
-{
-    return m_pObject;
+    NiTimeController::LoadBinary(stream);
+    unsigned width = sizeof(m_usTextureSet);
+    stream.m_pkIstr->BinaryRead(&m_usTextureSet, width, &width, 1);
+    stream.ReadLinkID();
 }
 
 struct UVControllerBaseComparison
@@ -378,10 +329,6 @@ struct UVControllerBaseComparison
     bool IsEqual(UVControllerBaseComparison* object);
 };
 
-inline bool operator==(const NiPointer<NiUVData>& pointer, const NiUVData* object)
-{
-    return pointer.m_pObject == object;
-}
 
 // @fnv 0x00a459a0
 // pdb: NiUVController::IsEqual | NiUVController.obj | retail, upstream name already matches, high
@@ -396,7 +343,7 @@ bool NiUVController::IsEqual(NiObject* pkObject) const
     if (m_usTextureSet != pkOther->m_usTextureSet)
         return false;
 
-    if ((m_spUVData == 0) != (pkOther->m_spUVData == 0))
+    if ((m_spUVData.m_pObject == nullptr) != (pkOther->m_spUVData.m_pObject == nullptr))
         return false;
 
     if (m_spUVData && !static_cast<const NiObject*>((NiUVData*)m_spUVData)->IsEqual((NiUVData*)pkOther->m_spUVData))

@@ -23,6 +23,9 @@ PARTS = {
         'const unsigned char* NiUVController::GetVOffsetKeys(',
         'const unsigned char* NiUVController::GetUTilingKeys(',
         'const unsigned char* NiUVController::GetVTilingKeys(',
+        'void NiUVController::LoadBinary(',
+        'void NiUVController::LinkObject(',
+        'bool NiUVController::RegisterStreamables(',
         'void NiUVController::SetTarget(',
         'void NiUVController::Update(',
         'void NiUVController::OnPreDisplay(',
@@ -30,6 +33,7 @@ PARTS = {
     MAIN + 'nitimecontroller.cpp': (
         'void NiTimeController::LoadBinary(',
         'void NiTimeController::LinkObject(',
+        'bool NiTimeController::RegisterStreamables(',
         'void NiTimeController::SetTarget(',
         'bool NiTimeController::DontDoUpdate(',
     ),

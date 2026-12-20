@@ -65,19 +65,14 @@ void Unknown::ReleaseReference_00a360d0()
     FUN_00a6d290(this);
 }
 
-struct FakeTransformController : NiSingleInterpController
-{
-    void NiTransformController_LoadBinary(NiStream&);
-};
+#include "../../../../include/NiTransformController.h"
+
 // @fnv 0x00a36190
-// src: XBOX_PDB 0x00a36190
-// pdb: NiTransformController::LoadBinary | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void FakeTransformController::NiTransformController_LoadBinary(NiStream& kStream)
+void NiTransformController::LoadBinary(NiStream& stream)
 {
-    NiSingleInterpController::LoadBinary(kStream);
-    if (*(unsigned int*)((char*)&kStream + 0xD8) < 0x0A010068)
-        kStream.ResetStreamState();
+    NiSingleInterpController::LoadBinary(stream);
+    if (stream.m_uiNifFileVersion < 0x0a010068)
+        stream.ReadLinkID();
 }
 
 extern int NiBlendAccumTransformInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f371c (old: g_011f371c)
