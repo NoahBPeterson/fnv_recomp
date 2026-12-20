@@ -339,6 +339,12 @@ PARTS.update({
         'static NiQuaternion TransformRotation(', 'static void SetRotation(',
         'static void SetReferenceRotation('),
     DATA: ('void NiTransformData::SetPositionKeyStorage(', 'void NiTransformData::SetScaleKeyStorage(',
+           'void NiTransformData::ReplaceRotAnim(', 'void NiTransformData::ReplacePosAnim(',
+           'void NiTransformData::ReplaceScaleAnim(', 'NiTransformData::~NiTransformData(',
+           'NiObject* __cdecl NiTransformData::CreateObject(', 'const NiRTTI* NiTransformData::GetRTTI(',
+           'void NiTransformData::GetViewerStrings(', 'bool NiTransformData::IsEqual(',
+           'void NiTransformData::LoadBinary(', 'void NiTransformData::SaveBinary(',
+           'void NiTransformData::GuaranteeKeysAtStartAndEnd(', 'void NiTransformData::GetSequenceData(',
            'void FnvKeys::EulerKey::ClearFloatKeys(',
            'NiBlendInterpolator* NiFloatsExtraDataPoint3Controller::GetBlendInterpolator(',
            'bool NiFloatsExtraDataPoint3Controller::ControlsTransform('),
@@ -347,6 +353,8 @@ PARTS.update({
         'TimedRotationKey* NiTransformInterpolator::GetRotData('),
     INTERP: (
         'static inline bool TransformIsValid(',
+        'NiInterpolator* NiTransformInterpolator::CloneForTimeRange(',
+        'void NiTransformInterpolator::SetActiveTimeRange(',
         'NiObject* __cdecl NiTransformInterpolator::CreateObject(',
         'const NiRTTI* NiTransformInterpolator::GetRTTI(',
         'bool NiTransformInterpolator::IsTransformValueSupported(',
@@ -375,7 +383,6 @@ PARTS.update({
 
 def bodies():
     # Include the native table declarations, not test aliases for PC addresses.
-    rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
         bool_data_bodies(),
         section(MAIN + 'nitimecontroller.h', 'inline NiTimeController* NiTimeController::GetNext()',
@@ -447,8 +454,7 @@ def bodies():
         *(section('src/staging/blk_00a40000_o2.cpp', f'void NiLookAtInterpolator::Set{kind}Interpolator(')
           .replace('void NiLookAtInterpolator::', 'void LegacyLookSlots::', 1)
           for kind in ('Translate', 'Roll', 'Scale')),
-        section(rows, 'static auto* const DAT_011f375e', end=';'),
-        section(rows, 'static auto* const DAT_011f3758', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiTransformData::ms_RTTI(', end=';'),
         section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),
         section(ANIM + 'niblendquaternioninterpolator.cpp', 'inline NiQuaternion::NiQuaternion()', end='{}'),
         section(QUAT, 'constexpr NiQuaternion NiQuaternion::IDENTITY(', end=';'),

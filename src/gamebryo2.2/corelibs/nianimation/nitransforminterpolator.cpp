@@ -192,33 +192,17 @@ const NiRTTI* NiTransformInterpolator::GetRTTI() const
     return &ms_RTTI;
 }
 
-// Time-range operations not yet declared by the shared header.
-struct NiTransformDataTimeRange : NiTransformData
-{
-    void NiTransformData_GetSequenceData(float, float, NiTransformData**);
-    void GuaranteeTimeRange(float, float);
-};
-__declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
 // @fnv 0x00a3fd10
-// pdb: NiTransformInterpolator::GetSequenceInterpolator | NiTransformInterpolator.obj | debug, object-file run extension, low
-// pdb params: fStartTime, fEndTime
-// pdb locals: pkSeqInterp, spNewData
-NiInterpolator* NiTransformInterpolator::CloneForTimeRange(float m_fStartTime, float m_fMaximumDistance)
+NiInterpolator* NiTransformInterpolator::CloneForTimeRange(float start, float end)
 {
-    NiTransformInterpolator* pkSeqInterp =
-        (NiTransformInterpolator*)NiInterpolator::CloneForTimeRange(m_fStartTime, m_fMaximumDistance);
-    if (pkSeqInterp && m_spData.m_pObject)
+    auto* clone = static_cast<NiTransformInterpolator*>(NiInterpolator::CloneForTimeRange(start, end));
+    if (clone && m_spData.m_pObject)
     {
-        NiTransformData* spNewData = 0;
-        ((NiTransformDataTimeRange*)m_spData.m_pObject)->NiTransformData_GetSequenceData(m_fStartTime, m_fMaximumDistance, &spNewData);
-        pkSeqInterp->SetTransformData(spNewData);
-        if (spNewData)
-        {
-            spNewData->DecRefCount();
-        }
+        NiPointer<NiTransformData> slice;
+        m_spData->GetSequenceData(start, end, slice);
+        clone->SetTransformData(slice.m_pObject);
     }
-    return (NiInterpolator*)pkSeqInterp;
+    return clone;
 }
 
 // @fnv 0x00a3f5b0
@@ -252,11 +236,10 @@ unsigned char NiTransformInterpolator::GetColorKeySize(unsigned short usChannel)
 }
 
 // @fnv 0x00a3f6f0
-void NiTransformInterpolator::SetActiveTimeRange(float afArg1, float afArg2)
+void NiTransformInterpolator::SetActiveTimeRange(float start, float end)
 {
-    NiTransformDataTimeRange* pkData = (NiTransformDataTimeRange*)m_spData.m_pObject;
-    if (pkData)
-        pkData->GuaranteeTimeRange(afArg1, afArg2);
+    if (m_spData.m_pObject)
+        m_spData->GuaranteeKeysAtStartAndEnd(start, end);
 }
 
 // Returns the scale key array from the interpolator's transform data, filling in key count, interpolation type and key size, or zeroes if no data exists.

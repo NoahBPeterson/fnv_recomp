@@ -15,6 +15,7 @@
 #include "NiBSplineCompPoint3Interpolator.h"
 #include "NiBSplineCompColorInterpolator.h"
 #include "NiPathInterpolator.h"
+#include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
 #include "NiFloatController.h"
@@ -132,7 +133,7 @@ GlobalObjectO2_00a7b610 g_011f3fa8(g_011f3fa8_arg0, g_011f3fa8_arg1);
 // @fnv 0x00fb5100
 GlobalObjectO2_00a7b610 NiKeyframeManager_ms_RTTI(g_011f3fb4_arg0, g_011f3fb4_arg1);
 // @fnv 0x00fb5120
-GlobalObjectO2_00a7b610 NiTransformData_ms_RTTI(g_011f3fbc_arg0, g_011f3fbc_arg1);
+const NiRTTI NiTransformData::ms_RTTI("NiTransformData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5140
 GlobalObjectO2_00a7b610 g_011f3fc4(g_011f3fc4_arg0, g_011f3fc4_arg1);
 // @fnv 0x00fb5160

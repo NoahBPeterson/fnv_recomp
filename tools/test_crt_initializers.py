@@ -320,6 +320,7 @@ def check_registrations(arch, objects):
         28: ('NiFloatData', None),
         30: ('NiFloatInterpolator', STAGING),
         33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),
+        35: ('NiTransformData', ANIM + 'nitransformdata.cpp'),  # NiKeyframeData
         40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
         47: ('NiPosData', ANIM + 'niposdata.cpp'),
@@ -327,6 +328,7 @@ def check_registrations(arch, objects):
         51: ('NiSequence', ANIM + 'nisequence.cpp'),
         52: ('NiSequenceStreamHelper', 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp'),
         54: ('NiTextKeyExtraData', ANIM + 'nitextkeyextradata.cpp'),
+        57: ('NiTransformData', ANIM + 'nitransformdata.cpp'),
         58: ('NiTransformInterpolator', ANIM + 'nitransforminterpolator.cpp'),
         59: ('NiUVController', ANIM + 'niuvcontroller.cpp'),
         60: ('NiUVData', bool_data_unit),
@@ -334,7 +336,7 @@ def check_registrations(arch, objects):
     }
     for index, (cls, unit) in typed.items():
         factory = f'?CreateObject@{cls}@@SA{ptr}VNiObject@@XZ'
-        if start.count(factory) != (2 if cls == 'NiBoolData' else 1):
+        if start.count(factory) != sum(name == cls for name, _ in typed.values()):
             raise ValueError(f'NiAnimationSDM missing typed {cls} factory')
         if unit and not any(s and s.storage == 2 and s.section > 0 and s.name == factory
                             for s in read(unit).symbols):

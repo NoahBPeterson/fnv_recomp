@@ -11,6 +11,7 @@
 #include <limits>
 #include <memory>
 #include <mutex>
+#include <vector>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
@@ -108,8 +109,6 @@ UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(bool NiTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 UNTESTED(void NiTransformInterpolator::Collapse())
 UNTESTED(void NiTransformInterpolator::GetInterpolatorTimeRange(float&, float&) const)
-UNTESTED(void NiTransformInterpolator::SetActiveTimeRange(float, float))
-UNTESTED(NiInterpolator* NiTransformInterpolator::CloneForTimeRange(float, float))
 #undef UNTESTED
 
 namespace {

@@ -236,6 +236,125 @@ void CheckPointControllerLink(unsigned version, bool constant)
     assert(next->GetRefCount() == 1 && direct->GetRefCount() == 1 && data->GetRefCount() == 2);
 }
 
+// Use the point fixture's registered linear position callbacks. The scalar
+// and Euler callbacks below are the production track registrations.
+void CheckTransformTracks()
+{
+    using K = NiAnimationKey;
+    using Data = NiTransformData;
+    FnvKeys::RegisterTrack(K::LINKEY);
+    FnvKeys::RegisterTrack(K::EULERKEY + K::ROTKEY * FnvKeys::Modes);
+    assert(!NiStream::RegisterObjectLoader("NiKeyframeData", Data::CreateObject));
+    assert(!NiStream::RegisterObjectLoader("NiTransformData", Data::CreateObject));
+    assert(!NiStream::RegisterObjectLoader("NiTransformInterpolator", NiTransformInterpolator::CreateObject));
+
+    struct Transfer final : NiBinaryStream {
+        std::vector<unsigned char> bytes;
+        Transfer()
+        {
+            m_pfnRead = [](NiBinaryStream* io, void* p, unsigned n, unsigned* width, unsigned count) {
+                const auto& bytes = static_cast<Transfer*>(io)->bytes;
+                assert(width && count && n <= bytes.size() && io->GetPosition() <= bytes.size() - n);
+                std::memcpy(p, bytes.data() + io->GetPosition(), n);
+                return n;
+            };
+            m_pfnWrite = [](NiBinaryStream* io, const void* p, unsigned n, unsigned*, unsigned) {
+                auto* out = static_cast<Transfer*>(io);
+                assert(out->bytes.size() == io->GetPosition());
+                out->append(p, n);
+                return n;
+            };
+        }
+        void append(const void* p, unsigned n)
+        {
+            auto* bytesIn = static_cast<const unsigned char*>(p);
+            bytes.insert(bytes.end(), bytesIn, bytesIn + n);
+        }
+        void word(unsigned n) { append(&n, sizeof(n)); }
+    };
+    {
+        NiPointer<NiObject> owner(Data::CreateObject());
+        auto* data = static_cast<Data*>(owner.m_pObject);
+        TestContext context;
+        assert(data->GetRTTI() == &Data::ms_RTTI && owner->MakeClone(context) == data);
+        assert(!data->m_usNumPosKeys && !data->m_usNumScaleKeys && !data->m_usNumRotKeys);
+        Transfer in, out, empty;
+        // A single Euler key containing one non-empty axis, followed by
+        // two linear positions and two scale keys at distinct timestamps.
+        const float angles[] = {2,.25f,6,.75f};
+        const float points[] = {2,1,2,3,6,5,6,7};
+        const float scale[] = {2,4,6,12};
+        in.word(1); in.word(K::EULERKEY);
+        in.word(2); in.word(K::LINKEY); in.append(angles, sizeof(angles));
+        in.word(0); in.word(0);
+        in.word(2); in.word(K::LINKEY); in.append(points, sizeof(points));
+        in.word(2); in.word(K::LINKEY); in.append(scale, sizeof(scale));
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x14020007;
+        stream.m_pkIstr = &in;
+        stream.m_pkOstr = &out;
+        owner->LoadBinary(stream);
+        assert(in.GetPosition() == in.bytes.size() && in.bytes.size() == 104);
+        assert(data->m_usNumRotKeys == 1 && data->m_usNumPosKeys == 2 && data->m_usNumScaleKeys == 2);
+        assert(data->m_ucRotSize == 72 && data->m_ucPosSize == 16 && data->m_ucScaleSize == 8);
+        empty.bytes.resize(12);
+        stream.m_pkIstr = &empty;
+        owner->LoadBinary(stream);
+        owner->SaveBinary(stream);
+        assert(empty.GetPosition() == 12 && in.bytes == out.bytes);
+        stream.m_pkIstr = stream.m_pkOstr = nullptr;
+
+        NiPointer<NiObject> restored;
+        owner->ResolveObjectPointer(restored);
+        auto* copy = static_cast<Data*>(restored.m_pObject);
+        assert(copy && data != copy && owner->IsEqual(copy));
+        assert(copy->m_pkPositionKeys != data->m_pkPositionKeys);
+        assert(copy->m_pkScaleKeyArray != data->m_pkScaleKeyArray);
+        assert(copy->m_pkRotationKeys != data->m_pkRotationKeys);
+        copy->m_pkPositionKeys[1].m_fTime += .5f;
+        assert(!owner->IsEqual(copy));
+        copy->m_pkPositionKeys[1].m_fTime -= .5f;
+        assert(owner->IsEqual(copy));
+
+        NiPointer<NiObject> track(NiTransformInterpolator::CreateObject());
+        auto* source = static_cast<NiTransformInterpolator*>(track.m_pObject);
+        source->SetTransformData(data);
+        source->SetActiveTimeRange(3, 5);
+        assert(data->m_usNumPosKeys == 4 && data->m_usNumScaleKeys == 4);
+        NiPointer<NiInterpolator> clipped(source->CloneForTimeRange(3, 5));
+        auto* slice = static_cast<NiTransformInterpolator*>(clipped.m_pObject)->m_spData.m_pObject;
+        assert(slice && slice != data && slice->m_usNumRotKeys == 1 && slice->m_usNumScaleKeys == 2);
+        assert(slice->m_usNumPosKeys == 2 && slice->m_pkPositionKeys[0].m_fTime == 0);
+        assert(slice->m_pkPositionKeys[1].m_fTime == 2 && slice->m_pkPositionKeys[0].m_kPositionValue.x == 2);
+        const auto* values = reinterpret_cast<const FnvKeys::Linear*>(slice->m_pkScaleKeyArray);
+        assert(values[0].value == 6 && values[1].value == 10);
+        assert(data->m_pkPositionKeys[0].m_fTime == 2 && data->m_usNumPosKeys == 4);
+    }
+    {
+        // Load every position before clamping its WORD count. The scale
+        // record immediately after it must still start at the right byte.
+        Transfer in;
+        in.word(0);
+        in.word(65536); in.word(K::LINKEY);
+        in.bytes.resize(in.bytes.size() + 65536 * 16);
+        in.word(1); in.word(K::LINKEY);
+        const float scale[] = {7, 13};
+        in.append(scale, sizeof(scale));
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x14020007;
+        stream.m_pkIstr = &in;
+        Data data;
+        data.LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(in.GetPosition() == in.bytes.size() && data.m_usNumPosKeys == 65535);
+        assert(data.m_usNumScaleKeys == 1 && !std::memcmp(data.m_pkScaleKeyArray, scale, sizeof(scale)));
+    }
+    NiStream::UnregisterObjectLoader("NiTransformInterpolator");
+    NiStream::UnregisterObjectLoader("NiTransformData");
+    NiStream::UnregisterObjectLoader("NiKeyframeData");
+    std::puts("Win32 transform tracks: R/P/S round-trip, empty rows, 65536-key alignment and independent range copy passed");
+}
+
 void CheckPointDataStreams()
 {
     using K = NiAnimationKey;
@@ -262,6 +381,7 @@ void CheckPointDataStreams()
     assert(!NiStream::RegisterObjectLoader("NiPoint3Interpolator", NiPoint3Interpolator::CreateObject));
     assert(!NiStream::RegisterObjectLoader("NiPosData", NiPosData::CreateObject));
     CheckPointConstruction();
+    CheckTransformTracks();
     CheckPointLinks();
     CheckPointTrack(K::LINKEY);
     CheckPointTrack(K::STEPKEY);

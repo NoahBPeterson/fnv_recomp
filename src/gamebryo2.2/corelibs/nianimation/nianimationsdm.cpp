@@ -4,6 +4,7 @@
 
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiBoneLODController.h"
+#include "../../../../include/NiTransformData.h"
 #include "../../../../include/NiTransformInterpolator.h"
 #include "../../../../include/NiUVController.h"
 #include "../../../../include/NiUVData.h"
@@ -210,7 +211,6 @@ void NiFloatExtraDataController_CreateObject();
 void NiFloatsExtraDataController_CreateObject();
 void NiFloatsExtraDataPoint3Controller_CreateObject();
 void NiTransformController_CreateObject();
-void FUN_00a4e040();
 void NiKeyframeManager_CreateObject();
 void NiLightColorController_CreateObject();
 void NiLightDimmerController_CreateObject();
@@ -224,7 +224,6 @@ void NiRollController_CreateObject();
 void NiStringPalette_CreateObject();
 void NiTextureTransformController_CreateObject();
 void NiTransformController_CreateObject();
-void FUN_00a4e040();
 void NiVisController_CreateObject();
 void BSAnimNotes_CreateObject();
 void BSGrabIKNote_CreateObject();
@@ -277,7 +276,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz32, NiFloatsExtraDataPoint3Controller_CreateObject);
         NiStream::RegisterObjectLoader(s_sz33, NiGeomMorpherController::CreateObject);
         FUN_00a64900(s_sz34, NiTransformController_CreateObject);
-        FUN_00a64900(s_sz35, FUN_00a4e040);
+        NiStream::RegisterObjectLoader(s_sz35, NiTransformData::CreateObject);
         FUN_00a64900(s_sz36, NiKeyframeManager_CreateObject);
         FUN_00a64900(s_sz37, NiLightColorController_CreateObject);
         FUN_00a64900(s_sz38, NiLightDimmerController_CreateObject);
@@ -299,7 +298,7 @@ void NiAnimationSDM_Init()
         NiStream::RegisterObjectLoader(s_sz54, NiTextKeyExtraData::CreateObject);
         FUN_00a64900(s_sz55, NiTextureTransformController_CreateObject);
         FUN_00a64900(s_sz56, NiTransformController_CreateObject);
-        FUN_00a64900(s_sz57, FUN_00a4e040);
+        NiStream::RegisterObjectLoader(s_sz57, NiTransformData::CreateObject);
         NiStream::RegisterObjectLoader(s_sz58, NiTransformInterpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz59, NiUVController::CreateObject);
         NiStream::RegisterObjectLoader(s_sz60, NiUVData::CreateObject);
