@@ -1,8 +1,10 @@
 // gamebryo2.2/corelibs/nianimation/nifloatextradatacontroller.cpp: NiFloatExtraDataController (9 functions)
 
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiColorInterpolator.h"
-#include "../../../../include/NiPSysModifierCtlr.h"
+#include "../../../../include/NiColorData.h"
+#include "../../../../include/NiColorExtraDataController.h"
 #include "../../../../include/NiFloatExtraDataController.h"
 #include "../../../../include/NiFloatExtraData.h"
 #include "../../../../include/NiFloatInterpolator.h"
@@ -54,13 +56,11 @@ void NiFloatExtraDataController::Update(NiUpdateData& UpdateData)
 }
 
 // @fnv 0x00a4fbd0
-void __fastcall LoadBinaryWithVersionCheck(NiPSysModifierCtlr* pThis, int, NiStream& kStream)
+void NiColorExtraDataController::LoadBinary(NiStream& stream)
 {
-    pThis->NiPSysModifierCtlr::LoadBinary(kStream);
-    if (*(unsigned int*)((char*)&kStream + 0xd8) < 0x0a010068)
-    {
-        kStream.ResetStreamState();
-    }
+    NiExtraDataController::LoadBinary(stream);
+    if (stream.m_uiNifFileVersion < 0x0a010068)
+        stream.ReadLinkID();
 }
 
 extern int DAT_0109aa14;
@@ -184,31 +184,17 @@ void __stdcall AppendGlobalObject(ArrHelper* pkStrings)
 }
 }  // namespace fnv_00a41380
 
-namespace fnv_00a4fc00 {
 // @fnv 0x00a4fc00
-// pdb: NiColorExtraDataController::LinkObject | NiColorExtraDataController.obj | retail, object-file run extension, low
-// pdb params: kStream
-// pdb locals: pkColorData
-void __fastcall LinkColorInterpolator(NiPSysModifierCtlr* self, int edx, NiStream* kStream)
+void NiColorExtraDataController::LinkObject(NiStream& stream)
 {
-    self->NiPSysModifierCtlr::LinkObject(*kStream);
-    if (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(kStream) + 0xd8) < 0x0a010068)
-    {
-        NiColorData* pkColorData = (NiColorData*)kStream->GetLoadedObject();
-        NiColorInterpolator* p = new NiColorInterpolator(pkColorData);
-        NiColorInterpolator** ppInterpolatorSlot = reinterpret_cast<NiColorInterpolator**>(&self->m_spInterpolator.m_pObject);
-        if (*ppInterpolatorSlot != p)
-        {
-            if (*ppInterpolatorSlot)
-                (*ppInterpolatorSlot)->DecRefCount();
-            *ppInterpolatorSlot = p;
-            if (p)
-                p->IncRefCount();
-        }
-        (*ppInterpolatorSlot)->Collapse();
+    // A57630 jumps to the single-interpolator link; name resolution happens later.
+    NiSingleInterpController::LinkObject(stream);
+    if (stream.m_uiNifFileVersion < 0x0a010068) {
+        auto* data = static_cast<NiColorData*>(stream.GetLoadedObject());
+        m_spInterpolator = new NiColorInterpolator(data);
+        m_spInterpolator->Collapse();
     }
 }
-}  // namespace fnv_00a4fc00
 
 // NiFloatExtraDataController helper: push the controller's float extra-data value
 // into the fade node that owns it (if the node is registered for this controller).

@@ -41,7 +41,7 @@ class NiObjectNET : public NiObject
     bool AddExtraData(NiExtraData* extra);
     void DeleteExtraData(unsigned short usExtraDataIndex);
     bool SetExtraDataSize(unsigned short usSize);
-    void RefreshExtraData();
+    NiExtraData* GetExtraData(const NiFixedString& key);
     void IncRefCount();
     void DecRefCount();
     void PrependController(NiTimeController* pkControl);

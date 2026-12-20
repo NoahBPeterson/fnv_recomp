@@ -26,7 +26,7 @@ void NiInterpController::LoadBinary(NiStream& kStream)
     NiTimeController::LoadBinary(kStream);
     if (kStream.m_uiNifFileVersion >= 0x0a010068 && kStream.m_uiNifFileVersion < 0x0a01006d)
     {
-        bool value;
+        unsigned char value;
         kStream.m_pkIstr->Read(&value, 1);
         if (value)
             m_uiObjectFlags |= 0x20;

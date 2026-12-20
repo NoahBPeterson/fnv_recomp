@@ -7,35 +7,38 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/StrArr.h"
 
-inline unsigned int NiStream::version()
+// A571A0 is folded: the name follows the interpolator in both classes.
+// The final field (+3c) and the post-link operations are not interchangeable.
+static void ReadControllerName(NiStream& stream, NiFixedString& name)
 {
-    return *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0xd8);
+    if (stream.m_uiNifFileVersion < 0x14010001)
+        stream.ReadFixedString(name);
+    else
+        stream.ReadStringTableEntry(name);
 }
 
-// The shared controller lacks this out-of-line helper. ECX holds self.
-void __fastcall RefreshExtraData(NiExtraDataController* self);
-
 // @fnv 0x00a571a0
-// pdb: NiPSysModifierCtlr::LoadBinary | NiPSysModifierCtlr.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiPSysModifierCtlr::LoadBinary(NiStream& kStream)
+void NiPSysModifierCtlr::LoadBinary(NiStream& stream)
 {
-    NiSingleInterpController::LoadBinary(kStream);
-    if (kStream.version() < 0x14010001)
-        kStream.ReadFixedString(m_kModifierName);
-    else
-        kStream.ReadStringTableEntry(m_kModifierName);
+    NiSingleInterpController::LoadBinary(stream);
+    ReadControllerName(stream, m_kModifierName);
+}
+
+void NiExtraDataController::LoadBinary(NiStream& stream)
+{
+    NiSingleInterpController::LoadBinary(stream);
+    ReadControllerName(stream, m_kExtraDataName);
 }
 
 // @fnv 0x00a57400
 // src: XBOX_PDB 0x00a57400
 // pdb: NiExtraDataController::PostLinkObject | NiExtraDataController.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void NiExtraDataController::PostLinkObject_00a57400(NiStream& kStream)
+void NiExtraDataController::PostLinkObject(NiStream& kStream)
 {
-    NiObject::LinkObject(kStream);
+    NiObject::PostLinkObject(kStream);
     if (m_pkTarget)
-        RefreshExtraData(this);
+        RefreshExtraData();
 }
 
 // Registers the base streamables and then the extra-data name.
@@ -65,7 +68,7 @@ void __fastcall SetExtraDataTarget(NiExtraDataController* self, int, NiObjectNET
     }
     self->NiTimeController::SetTarget(pkTarget);
     if (self->m_pkTarget)
-        RefreshExtraData(self);
+        self->RefreshExtraData();
 }
 
 extern char const* const g_011f3e6c_arg1;

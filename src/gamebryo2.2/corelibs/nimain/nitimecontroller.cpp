@@ -468,13 +468,13 @@ after_list:
 void NiTimeController::LoadBinary(NiStream& kStream)
 {
     NiObject::LoadBinary(kStream);
-    kStream.ResetStreamState();
+    kStream.ReadLinkID();
     ReadBinaryValue(kStream, m_uiObjectFlags);
     ReadBinaryValue(kStream, m_fFrequency);
     ReadBinaryValue(kStream, m_fPhase);
     ReadBinaryValue(kStream, m_fLoKeyTime);
     ReadBinaryValue(kStream, m_fHiKeyTime);
-    kStream.ResetStreamState();
+    kStream.ReadLinkID();
     if (kStream.GetFileVersion() < 0x0A000101)
     {
         unsigned short preserved = m_uiObjectFlags;

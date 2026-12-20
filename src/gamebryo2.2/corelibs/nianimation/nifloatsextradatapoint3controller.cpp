@@ -7,6 +7,7 @@
 #include "../../../../include/NiFloatsExtraDataPoint3Controller.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPSysModifierCtlr.h"
+#include "../../../../include/NiTrackStream.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/StrArr.h"
 
@@ -55,14 +56,10 @@ NiFloatsExtraDataPoint3Controller* __fastcall ClonePoint3Controller(
 }
 
 // @fnv 0x00a4ee90
-void __fastcall LoadPoint3Controller(NiFloatsExtraDataPoint3Controller* self, int, void* stream)
+void NiFloatsExtraDataPoint3Controller::LoadBinary(NiStream& stream)
 {
-    ((NiPSysModifierCtlr*)self)->NiPSysModifierCtlr::LoadBinary(*(NiStream*)stream);
-    // The shared stream types keep their binary storage opaque.
-    NiBinaryStream* __restrict input = *(NiBinaryStream**)((char*)stream + 0x24c);
-    unsigned int size = 4;
-    *(unsigned int*)((char*)input + 4) +=
-        (*(NiBinaryStream::ReadFunction*)((char*)input + 8))(input, &self->m_iFloatsExtraDataIndex, 4, &size, 1);
+    NiExtraDataController::LoadBinary(stream);
+    NiTrackStream::Read(stream, m_iFloatsExtraDataIndex);
 }
 
 struct GlobalObjectO2_00a7b610;

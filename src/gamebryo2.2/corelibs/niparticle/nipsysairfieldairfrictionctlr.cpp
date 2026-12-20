@@ -4,6 +4,7 @@
 
 #include "../../../../include/NiObjectNET.h"
 #include "../../../../include/NiPSysAirFieldAirFrictionCtlr.h"
+#include "../../../../include/NiStream.h"
 #include "../../../../include/NiPSysModifier.h"
 #include "../../../../include/NiPSysModifierFloatCtlr.h"
 #include "../../../../include/StrArr.h"
@@ -119,15 +120,13 @@ NiPSysAirFieldAirFrictionCtlr* __fastcall CreateSpawnedObject(NiPSysAirFieldAirF
     return obj;
 }
 
-void __cdecl LoadBinaryWithVersionCheck(NiPSysModifierCtlr*, int, NiStream&);
-
 // @fnv 0x00c29e80
-// src: XBOX_PDB 0x00c29e80
-// pdb: NiPSysAirFieldAirFrictionCtlr::LoadBinary | NiPSysAirFieldAirFrictionCtlr.obj | debug, upstream name already matches, high
-// pdb params: kStream
-void __cdecl NiPSysAirFieldAirFrictionCtlr_LoadBinary(NiPSysModifierCtlr* a1, int a2, NiStream& a3)
+// Tail jump to A4FBD0 in the PC image. Keep the particle receiver distinct.
+void NiPSysAirFieldAirFrictionCtlr::LoadBinary(NiStream& stream)
 {
-    LoadBinaryWithVersionCheck(a1, a2, a3);
+    NiPSysModifierCtlr::LoadBinary(stream);
+    if (stream.m_uiNifFileVersion < 0x0a010068)
+        stream.ReadLinkID();
 }
 
 extern "C" void __cdecl BSFrustumFOVController_RegisterStreamables();

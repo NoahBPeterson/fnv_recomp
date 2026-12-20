@@ -28,6 +28,8 @@ PARTS = {
         'void NiUVController::OnPreDisplay(',
     ),
     MAIN + 'nitimecontroller.cpp': (
+        'void NiTimeController::LoadBinary(',
+        'void NiTimeController::LinkObject(',
         'void NiTimeController::SetTarget(',
         'bool NiTimeController::DontDoUpdate(',
     ),
@@ -40,7 +42,9 @@ def production_methods():
     header = MAIN + 'nitimecontroller.h'
     return '\n'.join((
         section(header, 'inline NiTimeController* NiObjectNET::GetControllers()',
-                'inline NiGeometryData* NiGeometry::GetModelData() {', end=' }'),
+                'inline unsigned int NiStream::GetFileVersion() const', end=' }'),
+        section(header, 'template <class T> void NiBinaryStreamLoad(',
+                'template <class T> void ReadBinaryValue('),
         section(header, 'inline void NiTimeController::SetControllerActive(',
                 'inline bool GetControllerComputeScaledTime(', end=' }'),
         selected_bodies(ROOT, PARTS),

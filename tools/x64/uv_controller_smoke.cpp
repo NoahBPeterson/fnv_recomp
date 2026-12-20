@@ -1,4 +1,4 @@
-// Test the actual UV update path on a native scene object. No renderer or file I/O.
+// Test controller loading, linking and UV updates on native scene objects. No renderer or file I/O.
 #ifdef NDEBUG
 #error The UV controller checks require assertions
 #endif
@@ -47,8 +47,6 @@ NiUVData::~NiUVData() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(void NiTimeController::LoadBinary(NiStream&))
-UNTESTED(void NiTimeController::LinkObject(NiStream&))
 UNTESTED(bool NiTimeController::RegisterStreamables(NiStream&))
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Start(float))
@@ -143,6 +141,102 @@ void releaseTracks(NiUVData& data)
     release[data.m_eVTilingType](data.m_pkVTilingKeys);
     data.m_pkUOffsetKeys = data.m_pkVOffsetKeys = nullptr;
     data.m_pkUTilingKeys = data.m_pkVTilingKeys = nullptr;
+}
+
+struct ControllerInput final : NiBinaryStream
+{
+    unsigned char bytes[30]; // optional group, next, flags, four floats, target
+    unsigned size = 0;
+
+    template<class T> void put(T value)
+    {
+        assert(size + sizeof(value) <= sizeof(bytes));
+        std::memcpy(bytes + size, &value, sizeof(value));
+        size += sizeof(value);
+    }
+
+    explicit ControllerInput(bool group)
+    {
+        if (group)
+            put(0xffffffffu);
+        put(1u);
+        put<unsigned short>(0x01bd);
+        put(2.5f);
+        put(-0.5f);
+        put(-3.0f);
+        put(7.0f);
+        put(0u);
+        m_pfnRead = [](NiBinaryStream* io, void* dst, unsigned n, unsigned* width, unsigned count) {
+            auto& input = *static_cast<ControllerInput*>(io);
+            assert(count == 1 && width && *width == n && input.GetPosition() + n <= input.size);
+            std::memcpy(dst, input.bytes + input.GetPosition(), n);
+            return n;
+        };
+    }
+};
+
+void checkTimeStream()
+{
+    constexpr unsigned short untouched = 0x55aa;
+    constexpr struct {
+        unsigned version;
+        bool group;
+        unsigned short flags, saved;
+        bool makeMutable;
+    } cases[] = {
+        {0x05000005, false, 0x004d, 0x036d,    true},
+        {0x05000006, true,  0x004d, 0x036d,    true},
+        {0x0a000100, true,  0x004d, 0x036d,    true},
+        {0x0a000101, true,  0x005d, 0x01bd,    true},
+        {0x0a000102, true,  0x005d, 0x01bd,    true},
+        {0x0a000103, true,  0x015d, untouched, true},
+        {0x0a00010f, true,  0x015d, untouched, true},
+        {0x0a000110, true,  0x015d, untouched, false},
+        {0x0a01006c, true,  0x015d, untouched, false},
+        {0x0a01006d, true,  0x017d, untouched, false},
+        {0x0a010071, true,  0x017d, untouched, false},
+        {0x0a010072, false, 0x017d, untouched, false},
+    };
+    for (const auto& item : cases) {
+        NiPointer<NiGeometry> target(new NiGeometry);
+        target->m_spModelData = new NiTriShapeData;
+        auto& mesh = *target->m_spModelData;
+        constexpr auto dirty = NiGeometryData::STATIC | 2;
+        mesh.m_usDirtyFlags = dirty;
+        NiPointer<NiUVController> oldNext(new NiUVController{}), next(new NiUVController{});
+        NiPointer<NiUVController> controller(new NiUVController{});
+        controller->m_spNext = oldNext.m_pObject;
+        controller->m_pkTarget = nullptr;
+        ControllerInput input(item.group);
+        NiStream stream;
+        stream.m_uiNifFileVersion = item.version;
+        stream.m_usNiTimeControllerFlags = untouched;
+        assert(stream.RegisterSaveObject(target.m_pObject));
+        assert(stream.RegisterSaveObject(next.m_pObject));
+
+        // Only the base record is present. Keep virtual geometry dispatch on the UV controller.
+        stream.m_pkIstr = &input;
+        controller->NiTimeController::LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(input.GetPosition() == input.size && stream.m_kObjects.m_uiSize == 2);
+        assert(stream.m_uiLinkIndex == 0 && stream.m_kLinkIDs.m_uiUsed == 2);
+        assert(stream.m_kLinkIDs.m_pBase[0] == 1 && stream.m_kLinkIDs.m_pBase[1] == 0);
+        assert(controller->m_uiObjectFlags == item.flags && stream.m_usNiTimeControllerFlags == item.saved);
+        assert(controller->m_fFrequency == 2.5f && controller->m_fPhase == -0.5f);
+        assert(controller->m_fLoKeyTime == -3 && controller->m_fHiKeyTime == 7);
+        assert(controller->GetNext() == oldNext.m_pObject && !controller->m_pkTarget);
+        assert(oldNext->GetRefCount() == 2 && next->GetRefCount() == 2 && target->GetRefCount() == 2);
+        assert(mesh.m_usDirtyFlags == dirty);
+
+        controller->NiTimeController::LinkObject(stream);
+        assert(stream.m_uiLinkIndex == 2 && controller->GetNext() == next.m_pObject);
+        assert(oldNext->GetRefCount() == 1 && next->GetRefCount() == 3);
+        assert(controller->m_pkTarget == target.m_pObject && target->GetRefCount() == 2);
+        assert(!target->GetControllers() && controller->GetRefCount() == 1);
+        assert(mesh.m_usDirtyFlags == (item.makeMutable ? 2 : dirty));
+        controller = nullptr;
+        assert(next->GetRefCount() == 2);
+    }
 }
 
 void checkUV()
@@ -260,6 +354,9 @@ void checkUV()
 int main()
 {
     const auto before = NiRefObject::ms_lObjectCount;
+    checkTimeStream();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 NiTimeController: versioned payload, flags, link queue, ownership and geometry fixup passed");
     checkUV();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV: four tracks, target ownership, update gates, dirty retry, scale, offsets, rewind and empty mesh passed");

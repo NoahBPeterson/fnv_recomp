@@ -17,6 +17,7 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiExtraData.h"
+#include "../../../../include/NiExtraDataController.h"
 #include <cstdint>
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -148,23 +149,11 @@ bhkSphereShape::bhkSphereShape(float afRadius, bool abBS)
 #pragma optimize("", on)
 
 
-// Looks up extra data by name on the target NiAVObject and updates the cached reference, adjusting ref counts when it changes.
 // @fnv 0x00a57240
-// pdb: NiExtraDataController::GetExtraDataPointerFromName | NiExtraDataController.obj | debug, call graph, medium
-void NiObjectNET::RefreshExtraData()
+// The receiver is the controller. The target stores the named extra data.
+void NiExtraDataController::RefreshExtraData()
 {
-    NiAVObject* target = *(NiAVObject**)((char*)this + 0x2c);
-    NiFixedString& name = *(NiFixedString*)((char*)this + 0x38);
-    NiExtraData*& cached = *(NiExtraData**)((char*)this + 0x3c);
-    NiExtraData* data = target->GetExtraData(name);
-    if (cached != data)
-    {
-        if (cached)
-            cached->DecRefCount();
-        cached = data;
-        if (cached)
-            cached->IncRefCount();
-    }
+    m_spExtraData = m_pkTarget->GetExtraData(m_kExtraDataName);
 }
 
 extern NiFixedString EmptyFS;

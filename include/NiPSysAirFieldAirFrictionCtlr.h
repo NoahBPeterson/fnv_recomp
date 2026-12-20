@@ -6,6 +6,7 @@
 class NiPSysAirFieldAirFrictionCtlr : public NiPSysModifierFloatCtlr
 {
 public:
+    void LoadBinary(NiStream& stream) override;
     void CopyMemberData(NiPSysAirFieldAirFrictionCtlr*, CloningProcess&);
     void GetTargetFloatValue_00c307d0(float& rfValue);
 };

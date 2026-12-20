@@ -225,15 +225,12 @@ void NiSingleInterpController::AdvanceControllerTime()
         interpolator->GetInterpolatorTimeRange(m_fLoKeyTime, m_fHiKeyTime);
 }
 
-extern void FUN_00c9a6b0();
-
 // @fnv 0x00a35850
 // src: XBOX_PDB 0x00a35850
-// pdb: BSMultiTargetTreadTransfController::LinkObject | BSMultiTargetTreadTransfController.obj | debug, upstream name already matches, high
-// pdb params: arStream
-void BSMultiTargetTreadTransfController_LinkObject()
+// PC slot 20 is shared with BSMultiTargetTreadTransfController::LinkObject.
+void NiSingleInterpController::LinkObject(NiStream& stream)
 {
-    FUN_00c9a6b0();
+    NiInterpController::LinkObject(stream);
 }
 
 // @fnv 0x00a35870

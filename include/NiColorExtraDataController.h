@@ -9,6 +9,8 @@ class StrArr;
 class NiColorExtraDataController : public NiExtraDataController
 {
 public:
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
     virtual void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
 
     void SynchronizePoseInterpolator(NiInterpolator* pkInterp, unsigned short usIndex);

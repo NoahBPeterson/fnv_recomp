@@ -8,6 +8,7 @@
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPSysModifierCtlr.h"
+#include "../../../../include/NiTrackStream.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTransformController.h"
 // src/gamebryo2.2/corelibs/nianimation/nifloatsextradatacontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nifloatsextradatacontroller.cpp).
@@ -113,22 +114,13 @@ void NiFloatsExtraDataController::ApplyInterpolatorValue(NiInterpolator* pkInter
         m_iFloatsExtraDataIndex));
 }
 
-inline void NiBinaryStream::ReadFloat(float& value)
-{
-    unsigned int size = 4;
-    reinterpret_cast<unsigned int*>(this)[1] +=
-        reinterpret_cast<ReadFunction*>(this)[2](this, &value, 4, &size, 1);
-}
-
 // @fnv 0x00a4f150
-void __fastcall LoadFloatsExtraDataController(
-    NiFloatsExtraDataController* controller, void*, NiStream& kStream)
+void NiFloatsExtraDataController::LoadBinary(NiStream& stream)
 {
-    reinterpret_cast<NiPSysModifierCtlr*>(controller)->NiPSysModifierCtlr::LoadBinary(kStream);
-    NiBinaryStream* input = *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x24c);
-    input->ReadFloat(reinterpret_cast<float&>(controller->m_iFloatsExtraDataIndex));
-    if (*reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(&kStream) + 0xd8) < 0x0A010068)
-        kStream.ResetStreamState();
+    NiExtraDataController::LoadBinary(stream);
+    NiTrackStream::Read(stream, m_iFloatsExtraDataIndex);
+    if (stream.m_uiNifFileVersion < 0x0a010068)
+        stream.ReadLinkID();
 }
 
 extern int DAT_01099270;

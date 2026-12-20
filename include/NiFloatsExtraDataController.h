@@ -7,6 +7,7 @@
 class NiFloatsExtraDataController : public NiExtraDataController
 {
 public:
+    void LoadBinary(NiStream& stream) override;
     virtual bool IsEqual(NiObject* pkObject) const;
 
     void ApplyInterpolatorValue(NiInterpolator* interpolator, unsigned short index);

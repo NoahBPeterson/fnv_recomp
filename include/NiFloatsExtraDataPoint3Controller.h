@@ -7,6 +7,7 @@
 class NiFloatsExtraDataPoint3Controller : public NiExtraDataController
 {
 public:
+    void LoadBinary(NiStream& stream) override;
     virtual const NiRTTI* GetRTTI() const;
     virtual NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
                                                      bool accumulateAnimations, float threshold, unsigned char size);

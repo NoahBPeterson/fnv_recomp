@@ -161,7 +161,6 @@ void Interface_TileIsBeingDeleted(Tile* tile)
 
     if path == 'include/NiObjectNET.h':
         return source.replace('    bool AddExtraData(NiExtraData* extra);', '''    bool AddExtraData(NiExtraData* extra);
-    NiExtraData* GetExtraData(const NiFixedString& key);
     NiPointer<NiExtraData> FindExtraData(const NiFixedString& key);''')
 
     if path == 'src/gamebryo2.2/corelibs/niconsolerenderer/niconsolerenderstate.inl':
