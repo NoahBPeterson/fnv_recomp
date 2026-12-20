@@ -11,9 +11,7 @@
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiTexture.h"
 #include "../../../../include/NiStream.h"
-#include "NiTStringPointerMap.h"
-#include "fnv_native_allocator.h"
-#include <cstring>
+#include "NiSequenceMap.h"
 
 // src/gamebryo2.2/corelibs/nianimation/niflipcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niflipcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -235,35 +233,6 @@ NiFlipController::NiFlipController() : m_kTextures(1, 1)
     m_uiAffectedMap = 0;
     m_pcCtlrID = 0;
 }
-
-class NiSequence;
-using SequenceMapBase = NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiPointer<NiSequence>>;
-using SequencePointerMap = NiTPointerMap<const char*, NiPointer<NiSequence>>;
-using SequenceStringMap = NiTStringTemplateMap<SequencePointerMap, NiPointer<NiSequence>>;
-
-// The sequence map destructor and hash are already provided by blk_00a40000_o2.
-template <> SequenceMapBase::NiTMapBase(unsigned int size) : m_uiHashSize(size)
-{
-    m_kItemCount.m_uiCount = 0;
-    const unsigned bytes = static_cast<unsigned>(sizeof(*m_ppkHashTable) * size);
-    m_ppkHashTable = static_cast<EntryType**>(_NiMalloc_00aa1070(bytes));
-    std::memset(m_ppkHashTable, 0, bytes);
-}
-
-template <> SequencePointerMap::NiTPointerMap(unsigned int size) : SequenceMapBase(size)
-{}
-
-template <> SequenceStringMap::NiTStringTemplateMap(unsigned int size, bool copyKeys)
-    : SequencePointerMap(size), m_bCopy(copyKeys)
-{}
-
-// PC 01098f08 and 01098f28 share all seven slots, but have distinct RTTI.
-using SequenceTable = NiTStringPointerMap<NiPointer<NiSequence>>;
-template <> SequenceTable::NiTStringPointerMap(unsigned int size, bool copyKeys)
-    : SequenceStringMap(size, copyKeys)
-{}
-
-template <> SequenceTable::~NiTStringPointerMap() = default;
 
 // PC vtable 01098f4c. The sequence map at +34 borrows its string keys.
 struct NiKeyframeManager : NiTimeController

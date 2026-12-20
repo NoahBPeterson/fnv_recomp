@@ -38,6 +38,7 @@
 #include "../../include/NiPointer.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiSequence.h"
+#include "NiSequenceMap.h"
 #include "../../include/NiStream.h"
 #include "../../include/NiTMapBase.h"
 #include "../../include/NiTPointerMap.h"
@@ -47,9 +48,6 @@
 #include "../../include/NiTexturingProperty.h"
 
 class NiNode;
-typedef NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiPointer<NiSequence> > SequenceMapBase;
-typedef NiTPointerMap<const char*, NiPointer<NiSequence> > SequencePointerMap;
-typedef NiTStringTemplateMap<SequencePointerMap, NiPointer<NiSequence> > SequenceStringMap;
 typedef NiTMapBase<NiTPointerAllocator<unsigned int>, NiNode*, unsigned int> NodeMapBase;
 typedef NiTPointerMap<NiNode*, unsigned int> NodePointerMap;
 
@@ -219,21 +217,9 @@ void FUN_00a44850_holder::CopyMembersStreamAndFields(FUN_00a44850_holder* dst, C
 
 extern MemoryManager g_memoryManager;
 
-void __cdecl NiFreeA4D(void* pvMem) throw();
+#include "NiSequenceMap.inl"
 
-template <> void SequenceMapBase::RemoveAll() throw();
 template <> void NodeMapBase::RemoveAll() throw();
-
-template <> __forceinline SequenceMapBase::~NiTMapBase()
-{
-    RemoveAll();
-    NiFreeA4D(m_ppkHashTable);
-}
-
-template <> __forceinline SequencePointerMap::~NiTPointerMap()
-{
-    RemoveAll();
-}
 
 // Scalar-deleting entry points use ECX for the shared object and pop the flags argument.
 // @fnv 0x00a4da00
@@ -301,20 +287,6 @@ void* __cdecl BSBlendTreadTransfInterpolator_CreateObject()
         return p;
     }
     return 0;
-}
-
-// @fnv 0x00a4d6d0
-template <> unsigned int SequenceStringMap::KeyToHashIndex(const char* acString) const
-{
-    unsigned int h = 0;
-    signed char c = *acString;
-    while (c)
-    {
-        h = h * 33 + (unsigned int)(signed char)c;
-        ++acString;
-        c = *acString;
-    }
-    return h % m_uiHashSize;
 }
 
 extern "C" void NiFree(void*);
@@ -1192,7 +1164,6 @@ void __cdecl NiGlobalStringTable_FreeUnusedStrings()
     g_011f42c0->NiGlobalStringTable_FreeStrings();
 }
 
-extern void __cdecl _NiFree_00aa10f0(char* psz);
 extern int DAT_0102102c;
 
 struct Ent
@@ -2153,25 +2124,6 @@ void NiSequence_CreateFromKFFile(BinaryDataRecord* kStream, unsigned int uiIndex
     aspSequence = program;
 }
 
-// Destructor that, when m_bCopy is set, walks every hash bucket and frees each item's key string.
-// @fnv 0x00a4d660
-template <> SequenceStringMap::~NiTStringTemplateMap()
-{
-    if (m_bCopy)
-    {
-        for (unsigned int i = 0; i < m_uiHashSize; i++)
-        {
-            EntryType* pkItem = m_ppkHashTable[i];
-            while (pkItem)
-            {
-                EntryType* pkSave = pkItem;
-                pkItem = pkItem->m_pkNext;
-                NiFreeA4D((char*)pkSave->m_key);
-            }
-        }
-    }
-}
-
 void __cdecl FUN_00a57130(int a1);
 // @fnv 0x00a41220
 // src: XBOX_PDB 0x00a41220
@@ -2419,16 +2371,6 @@ void __cdecl NiOldAnimationConverter_ConvertRollController(NiRollController* sou
         break;
     }
     target->RemoveController(source);
-}
-
-// Stores the key and referenced sequence in a map entry.
-// @fnv 0x00a4d5f0
-// pdb: NiLightColorController::`scalar deleting destructor' | NiLightColorController.obj | debug, object-file run extension, low
-template <> void SequenceMapBase::SetValue(EntryType* apItem, const char* key,
-                                           NiPointer<NiSequence> obj) throw()
-{
-    apItem->m_key = key;
-    apItem->m_val = obj;
 }
 
 void __cdecl _NiFree_00aa10f0(void*);
