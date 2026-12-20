@@ -128,6 +128,19 @@ bool NiTimeController::IsEqual(NiObject* object) const
 // PC 01015F5C holds FF7FFFFF, not IEEE negative infinity.
 static const float kNegInfinity = -3.402823466e+38f;
 
+// @fnv 0x00a6d220
+NiTimeController::NiTimeController()
+    : m_uiObjectFlags((CLAMP << 1) | ACTIVE_MASK | COMPUTESCALEDTIME_MASK),
+      m_fFrequency(1.0f), m_fPhase(0.0f), m_fLoKeyTime(-kNegInfinity), m_fHiKeyTime(kNegInfinity),
+      m_fStartTime(kNegInfinity), m_fLastTime(kNegInfinity), m_fWeightedLastTime(0.0f),
+      m_fScaledTime(kNegInfinity), m_pkTarget(nullptr), m_spNext()
+{}
+
+// @fnv 0x00a6d290
+// The target is borrowed. Only the next controller owns a reference.
+// PC 00a6d590 is the compiler's deleting destructor (NiMemObject sized delete).
+NiTimeController::~NiTimeController() = default;
+
 // @fnv 0x00a6cd10
 void NiTimeController::Start(float time)
 {

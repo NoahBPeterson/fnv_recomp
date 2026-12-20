@@ -11,6 +11,9 @@
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiTexture.h"
 #include "../../../../include/NiStream.h"
+#include "NiTStringPointerMap.h"
+#include "fnv_native_allocator.h"
+#include <cstring>
 
 // src/gamebryo2.2/corelibs/nianimation/niflipcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niflipcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -233,70 +236,47 @@ NiFlipController::NiFlipController() : m_kTextures(1, 1)
     m_pcCtlrID = 0;
 }
 
-void* _NiMalloc_00aa1070(unsigned int uiSize);
-void* FUN_00ec61c0(void* pDest, int iValue, int iCount);
+class NiSequence;
+using SequenceMapBase = NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiPointer<NiSequence>>;
+using SequencePointerMap = NiTPointerMap<const char*, NiPointer<NiSequence>>;
+using SequenceStringMap = NiTStringTemplateMap<SequencePointerMap, NiPointer<NiSequence>>;
 
-struct FUN_00a6d220
+// The sequence map destructor and hash are already provided by blk_00a40000_o2.
+template <> SequenceMapBase::NiTMapBase(unsigned int size) : m_uiHashSize(size)
 {
-    FUN_00a6d220();
-    virtual void v00();
-    int unk;
-    int unkCur;
-    int unk0c;
-    int unkValue;
-    int uNewnk;
-    int uTmpnk;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-};
+    m_kItemCount.m_uiCount = 0;
+    const unsigned bytes = static_cast<unsigned>(sizeof(*m_ppkHashTable) * size);
+    m_ppkHashTable = static_cast<EntryType**>(_NiMalloc_00aa1070(bytes));
+    std::memset(m_ppkHashTable, 0, bytes);
+}
 
-struct MapBase_a4d
-{
-    MapBase_a4d(unsigned int uiHashSize = 37)
-    {
-        m_uiHashSize = uiHashSize;
-        m_uiCount = 0;
-        unsigned int uiSize = sizeof(void*) * m_uiHashSize;
-        m_ppkHashTable = (void**)_NiMalloc_00aa1070(uiSize);
-        FUN_00ec61c0(m_ppkHashTable, 0, m_uiHashSize * sizeof(void*));
-    }
-    virtual void v00();
-    unsigned int m_uiHashSize;
-    void** m_ppkHashTable;
-    unsigned int m_uiCount;
-};
+template <> SequencePointerMap::NiTPointerMap(unsigned int size) : SequenceMapBase(size)
+{}
 
-struct MapMid_a4d : MapBase_a4d
-{
-    MapMid_a4d(unsigned int uiHashSize = 37) : MapBase_a4d(uiHashSize)
-    {
-        m_bCopy = false;
-    }
-    bool m_bCopy;
-};
+template <> SequenceStringMap::NiTStringTemplateMap(unsigned int size, bool copyKeys)
+    : SequencePointerMap(size), m_bCopy(copyKeys)
+{}
 
-struct Map_a4d : MapMid_a4d
-{
-    Map_a4d(unsigned int uiHashSize = 37) : MapMid_a4d(uiHashSize)
-    {}
-    virtual void v00();
-};
+// PC 01098f08 and 01098f28 share all seven slots, but have distinct RTTI.
+using SequenceTable = NiTStringPointerMap<NiPointer<NiSequence>>;
+template <> SequenceTable::NiTStringPointerMap(unsigned int size, bool copyKeys)
+    : SequenceStringMap(size, copyKeys)
+{}
 
-// pdb: class NiKeyframeManager, size 0x48, bases: NiTimeController, 1 members
-struct NiKeyframeManager : FUN_00a6d220 // src: EXE 0x01098f4c (vtable; old: FUN_00a4da20_cls)
+template <> SequenceTable::~NiTStringPointerMap() = default;
+
+// PC vtable 01098f4c. The sequence map at +34 borrows its string keys.
+struct NiKeyframeManager : NiTimeController
 {
     NiKeyframeManager();
-    virtual void v00();
-    Map_a4d m_kMap; // src: XBOX_RETAIL_PDB +0x34 (old: kMap)
+    SequenceTable m_kMap;
 };
 
-// Default constructor for a class that embeds a Map_a4d, which initialises its hash table with the default size.
+static_assert(sizeof(void*) != 4 || sizeof(NiKeyframeManager) == 0x48);
+static_assert(sizeof(void*) != 4 || offsetof(NiKeyframeManager, m_kMap) == 0x34);
+
 // @fnv 0x00a4da20
-NiKeyframeManager::NiKeyframeManager()
+NiKeyframeManager::NiKeyframeManager() : m_kMap(37, false)
 {}
 
 // NiFlipController::Update: advance the interpolator, round its value to a texture index, clamp it,

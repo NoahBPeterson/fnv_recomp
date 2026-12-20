@@ -178,25 +178,6 @@ struct S_00c53cf0_Cls
     bool ProcessEntries_00c53cf0();
 };
 
-class FUN_00a6d220
-{
-  public:
-    FUN_00a6d220();
-    virtual ~FUN_00a6d220();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-};
-
 class FUN_00a54190
 {
   public:
@@ -219,7 +200,7 @@ class PrimitiveArray475 : public FUN_00a54190
     virtual ~PrimitiveArray475();
 };
 
-class FUN_00c53d70 : public FUN_00a6d220
+class FUN_00c53d70 : public NiTimeController
 {
   public:
     FUN_00c53d70();
@@ -236,24 +217,6 @@ class FUN_00c53d70 : public FUN_00a6d220
 FUN_00c53d70::FUN_00c53d70() : m_iIndex(-1), m_iArrayLength(0)
 {}
 
-struct ControllerBase
-{
-    virtual void vf();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    ~ControllerBase();
-};
-
 struct GroupArray
 {
     virtual void vf();
@@ -268,7 +231,7 @@ struct GroupArray
     }
 };
 
-class FUN_00c53e40 : public ControllerBase
+class FUN_00c53e40 : public NiTimeController
 {
   public:
     int unk34;

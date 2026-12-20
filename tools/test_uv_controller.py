@@ -58,14 +58,16 @@ def production_methods():
         section(header, 'inline void NiTimeController::SetForceUpdate(',
                 'inline bool GetControllerComputeScaledTime(', end=' }'),
         section(MAIN + 'nitimecontroller.cpp', 'static const float kNegInfinity =', end=';'),
+        section(MAIN + 'nitimecontroller.cpp', 'NiTimeController::NiTimeController()', end='{}'),
+        section(MAIN + 'nitimecontroller.cpp', 'NiTimeController::~NiTimeController()', end=';'),
         section(MAIN + 'nitimecontroller.cpp', 'template <class T> inline void BinarySave_a6d730(',
                 'template <class T> inline void Save_a6d730('),
         selected_bodies(ROOT, PARTS),
     ))
 
 
-def run(out, headers):
-    libs = [BUILD / (name + '.lib') for name in (*SCENE_CONSUMERS, *PROVIDERS)]
+def run(out, headers, ni_libs=BUILD):
+    libs = [ni_libs.resolve() / (name + '.lib') for name in (*SCENE_CONSUMERS, *PROVIDERS)]
     if not all(path.is_file() for path in libs):
         raise SystemExit('Run tools/build_niobject.py before the UV controller test')
     if headers is None:
@@ -102,6 +104,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reuse-headers', type=Path, metavar='SOURCES',
                         help='Use an existing prepared Win32 sources tree, without changing it')
+    parser.add_argument('--ni-libs', type=Path, default=BUILD, help='Precompiled Win32 provider libraries')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='fnv-uv-') as directory:
-        run(Path(directory), args.reuse_headers)
+        run(Path(directory), args.reuse_headers, args.ni_libs)

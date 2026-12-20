@@ -3119,50 +3119,6 @@ FUN_00a64470::~FUN_00a64470()
     _NiFree(m_pData);
 }
 
-extern "C" void _ReadWriteBarrier(void);
-struct S_00a6d290_Obj
-{
-    virtual void v00() throw();
-    virtual void v04() throw();
-    long refs;
-};
-
-struct S_00a6d290_Base
-{
-    long refs;
-    virtual ~S_00a6d290_Base() throw();
-};
-
-struct FUN_00a6d290 : S_00a6d290_Base
-{
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    S_00a6d290_Obj* unk30;
-    virtual ~FUN_00a6d290() throw();
-};
-
-// Destructor that releases the referenced object in unk30 by decrementing its refs and calling v04 when it reaches zero.
-// @fnv 0x00a6d290
-// pdb: NiTimeController::~NiTimeController | NiTimeController.obj | retail, call graph (shared callers), medium
-FUN_00a6d290::~FUN_00a6d290() throw()
-{
-    _ReadWriteBarrier();
-    S_00a6d290_Obj* o = unk30;
-    if (o)
-    {
-        if (!InterlockedDecrement(&o->refs))
-            o->v04();
-    }
-}
-
 struct PixelConvertFormat
 {
     unsigned short m_mask0;

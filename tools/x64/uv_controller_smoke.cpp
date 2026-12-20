@@ -27,6 +27,8 @@
 #include "archive_nif_test_stream.inl"
 #include "uv_controller_bodies.inl"
 
+static_assert(sizeof(NiTimeController) == 0x34);
+static_assert(offsetof(NiTimeController, m_pkTarget) == 0x2c && offsetof(NiTimeController, m_spNext) == 0x30);
 static_assert(sizeof(NiUVController) == 0x50 && sizeof(NiUVData) == 0x4c);
 static_assert(offsetof(NiUVController, m_uiLastUOffsetIdx) == 0x34);
 static_assert(offsetof(NiUVController, m_uiLastUTilingIdx) == 0x38);
@@ -38,10 +40,8 @@ static_assert(offsetof(NiUVController, m_bChanged) == 0x4c);
 static_assert(offsetof(NiUVData, m_fLastUOffset) == 0x38);
 static_assert(offsetof(NiUVData, m_ucUOffsetSize) == 0x48);
 
-// Only this fixture supplies the lifetime of the isolated animation objects.
+// Only the UV-specific destructors are supplied by this fixture.
 // No missing game virtual is allowed to satisfy an operation under test.
-NiTimeController::NiTimeController() = default;
-NiTimeController::~NiTimeController() = default;
 NiUVController::~NiUVController() = default;
 NiUVData::~NiUVData() = default;
 
@@ -166,6 +166,33 @@ struct ControllerInput final : NiBinaryStream
         };
     }
 };
+
+void checkTimeLifetime()
+{
+    // Pre-fill so a zero-valued default must come from the constructor.
+    alignas(NiTimeController) unsigned char storage[sizeof(NiTimeController)];
+    std::memset(storage, 0xa5, sizeof(storage));
+    auto* controller = ::new (storage) NiTimeController;
+    assert(controller->m_uiObjectFlags == 0x4c);
+    assert(controller->m_fFrequency == 1.f && controller->m_fPhase == 0.f);
+    assert(controller->m_fLoKeyTime == FLT_MAX && controller->m_fHiKeyTime == -FLT_MAX);
+    assert(controller->m_fStartTime == -FLT_MAX && controller->m_fLastTime == -FLT_MAX);
+    assert(controller->m_fWeightedLastTime == 0.f && controller->m_fScaledTime == -FLT_MAX);
+    assert(!controller->m_pkTarget && !controller->m_spNext);
+
+    NiPointer<NiObjectNET> target(new NiObjectNET);
+    NiPointer<NiTimeController> next(new NiTimeController);
+    next->SetTarget(target.m_pObject);
+    assert(target->GetControllers() == next.m_pObject && next->GetRefCount() == 2);
+    controller->m_pkTarget = target.m_pObject;
+    controller->m_spNext = next;
+    assert(target->GetRefCount() == 1 && next->GetRefCount() == 3);
+    controller->~NiTimeController();
+    assert(target->GetRefCount() == 1 && next->GetRefCount() == 2);
+    assert(target->GetControllers() == next.m_pObject && next->m_pkTarget == target.m_pObject);
+    next->SetTarget(nullptr);
+    assert(!target->GetControllers() && next->GetRefCount() == 1);
+}
 
 void checkTimeStream()
 {
@@ -582,6 +609,9 @@ void checkUV()
 int main()
 {
     const auto before = NiRefObject::ms_lObjectCount;
+    checkTimeLifetime();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 NiTimeController: defaults, borrowed target and next-controller release passed");
     checkTimeStream();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 NiTimeController: versioned payload, flags, link queue, ownership and geometry fixup passed");
