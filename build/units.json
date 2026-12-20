@@ -315500,6 +315500,16 @@
    ],
    "functions": [
     {
+     "address": "0x00a5f9a0",
+     "symbol": "?LinkObject@NiSourceTexture@@UAEXAAUNiStream@@@Z",
+     "size": 163
+    },
+    {
+     "address": "0x00a5fa90",
+     "symbol": "?RegisterStreamables@NiSourceTexture@@UAE_NAAUNiStream@@@Z",
+     "size": 70
+    },
+    {
      "address": "0x00a5fba0",
      "symbol": "?SetTexturePath@NiSourceTexture@@QAEXABVNiFixedString@@@Z",
      "size": 84
@@ -315538,6 +315548,11 @@
      "address": "0x00a60070",
      "symbol": "?CreateObject@NiSourceTexture@@SAPAVNiObject@@XZ",
      "size": 24
+    },
+    {
+     "address": "0x00a60600",
+     "symbol": "?SaveBinary@NiSourceTexture@@UAEXAAUNiStream@@@Z",
+     "size": 355
     },
     {
      "address": "0x00a60770",
@@ -315592,7 +315607,9 @@
     "?CreateObject@NiSourceTexture@@SAPAVNiObject@@XZ": "0x00a60070",
     "?ConvertFilenameToPlatformSpecific@NiImagePath@@YAXABVNiFixedString@@AAV2@@Z": "0x00a76960",
     "?AddString@NiGlobalStringTable@@SAPADPBD@Z": "0x00a5b690",
-    "?ms_pcEmptyString@NiGlobalStringTable@@2PADA": "0x0109b220"
+    "?ms_pcEmptyString@NiGlobalStringTable@@2PADA": "0x0109b220",
+    "??4?$NiPointer@VNiPersistentSrcTextureRendererData@@@@QAEAAV0@PAVNiPersistentSrcTextureRendererData@@@Z": "0x00a5f860",
+    "??4?$NiPointer@VNiPixelData@@@@QAEAAV0@PAVNiPixelData@@@Z": "0x00a5f860"
    }
   },
   {
@@ -593508,19 +593525,9 @@
      "size": 40
     },
     {
-     "address": "0x00a5f9a0",
-     "symbol": "?Load@Controller@sa5f9a0@@QAEXPAUStream@2@@Z",
-     "size": 163
-    },
-    {
      "address": "0x00a5fa50",
      "symbol": "?NiSourceTexture_PostLinkObject@FUN_00a5fa50_Obj@@QAEXH@Z",
      "size": 54
-    },
-    {
-     "address": "0x00a5fa90",
-     "symbol": "?AttachToListener@Owner@sa5fa90@@QAE_NPAVItem@2@@Z",
-     "size": 70
     },
     {
      "address": "0x00a5fae0",
@@ -593585,7 +593592,6 @@
     "??_C@_0N@LOKADLPD@m_uiRefCount?$AA@": "0x0109b580",
     "?A1450NiFree@@YAXPAX@Z": "0x00aa10f0",
     "?NiTextKey_SetText@FUN_00a57890_shell@@QAEXPAPBD@Z": "0x00a57890",
-    "?AttachToListener@Owner@sa5fa90@@QAE_NPAVItem@2@@Z": "0x00a5fa90",
     "?BaseCleanup@FUN_00a53540_cls@@QAEXXZ": "0x00a3ca30",
     "?ClearAndDestroy@A1450OwnedArray@@QAEXXZ": "0x00a41450",
     "?CopyControllerSettings@@YAXPBVNiTimeController@@PAV1@@Z": "0x00a424e0",
@@ -593632,7 +593638,6 @@
     "??0LcCtlrNew@@QAE@XZ": "0x00a36560",
     "?SetKeys@NiFloatData@@QAEXPAVTimedAnimationKey@@IW4KeyType@NiAnimationKey@@@Z": "0x00a3ccb0",
     "??0NiPathInterpolator@@QAE@PAVNiPosData@@PAVNiFloatData@@@Z": "0x00a3f060",
-    "?NiSequenceStreamHelper_LinkObject@Controller@sa5f9a0@@QAEXPAUStream@2@@Z": "0x00a47360",
     "?FUN_00a57130@@YAXH@Z": "0x00a57130",
     "?CopyMembers@NiBSplineInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a57fd0",
     "?FUN_00a5aa20@NiObjectBase@@QAEXXZ": "0x00a5aa20",
@@ -593644,10 +593649,7 @@
     "?FUN_00a5d320@FUN_00a5d320_Class@@QAEXPAXI@Z": "0x00a5d320",
     "?FUN_00a5d3a0@A51BF0@@QAEXXZ": "0x00a5d3a0",
     "?NiTexture_RemoveTextureFromList@FUN_00a5fca0_cls@@QAEXXZ": "0x00a5f800",
-    "?NiSequenceStreamHelper_RegisterStreamables@Owner@sa5fa90@@QAE_NPAVItem@2@@Z": "0x00a62130",
     "?GetFilename_00a62660@NiTexture@@QAEABUExtraName@@XZ": "0x00a62660",
-    "?FUN_00a63430@Stream@sa5f9a0@@QAEIXZ": "0x00a63430",
-    "?FUN_00a63460@Stream@sa5f9a0@@QAEIXZ": "0x00a63460",
     "?FUN_00a6d290@ParentData@@QAEXXZ": "0x00a6d290",
     "?FUN_00a76640@@YAPAVImageConverterFFE0@@XZ": "0x00a76640",
     "?NiViewerStrings_NiGetViewerString_Title@@YAPAXH@Z": "0x00a7d330",
@@ -593663,7 +593665,6 @@
     "?GetValue@Owner@sa5f940@@QAEHXZ": "0x00a5f940",
     "?InitTimeController@fnv_00a411f0@@YIPAHPAH@Z": "0x00a572a0",
     "?InvokeAndAccumulate@@YAHPAUFUN_00a57580_cls@@H@Z": "0x00a57580",
-    "?Load@Controller@sa5f9a0@@QAEXPAUStream@2@@Z": "0x00a5f9a0",
     "?LoadPixelData@SourceTextureFFE0@@QAEXXZ": "0x00a5ffe0",
     "?NiFreeAlias@@YAXPAX@Z": "0x00aa10f0",
     "?NiMalloc@@YAPAXI@Z": "0x00aa1070",
@@ -593676,7 +593677,6 @@
     "?SetAt@?$NiTArray@PAVBGSCameraPath@@V?$NiTMallocInterface@PAVBGSCameraPath@@@@@@QAEXIABQAVBGSCameraPath@@@Z": "0x0096ae90",
     "?SetEntry@FUN_00a5b870_cls@@QAEXIPAG@Z": "0x00a5b870",
     "?SetSize@?$NiTArray@PADV?$NiTMallocInterface@PAD@@@@QAEXI@Z": "0x0096ad30",
-    "?StoreLinkID@sa5f9a0@@YAXXZ": "0x00a5f860",
     "?SetConstantVelocityData@NiPathInterpolator@@QAEXXZ": "0x00a3ea40",
     "?_Call_a5d3a0@@YIXPAX@Z": "0x00a5d3a0",
     "?_EmptyFS@@3PBDB": "0x0109b220",
@@ -593864,11 +593864,6 @@
      "address": "0x00a60180",
      "symbol": "?LoadBinary@NiSourceTexture@@UAEXAAUNiStream@@@Z",
      "size": 1145
-    },
-    {
-     "address": "0x00a60600",
-     "symbol": "?NiSourceTexture_SaveBinary@ControllerA606@@QAEXAAUNiStream@@@Z",
-     "size": 355
     },
     {
      "address": "0x00a614d0",
@@ -594413,7 +594408,6 @@
     "?DispatchIfStateFour@This@@QAEXXZ": "0x00a60100",
     "?FUN_00a5c200@FUN_00a7fb80_Class@@QAEPAXXZ": "0x00a5c200",
     "?NiProperty_CopyMembers@NiCullingProperty@@QAEXPAXAAVCloningProcess@@@Z": "0x00a5d7a0",
-    "?NiSequenceStreamHelper_SaveBinary@ControllerA606@@QAEXAAUNiStream@@@Z": "0x00a5d7b0",
     "?NiTexture_AddTextureToList@Z2Setup@@QAEPAXXZ": "0x00a5f7b0",
     "?UpdateFields_00a5fca0@FUN_00a5fca0_cls@@QAEXXZ": "0x00a5fca0",
     "?BSTexturePalette_GetContainerNumber@@YAIPBD@Z": "0x00a61530",
@@ -594459,7 +594453,6 @@
     "?BSEntryMap_Remove@FUN_00a61670_Map@@QAEPAUHashValue_00a61670@@I@Z": "0x00a61670",
     "?BSTexMap_Remove@NameTableA61@@QAEXPAUNodeA61@@@Z": "0x00a61890",
     "?RemoveObject@ObjectRegistry@@QAE_NI_N@Z": "0x00a72600",
-    "?SerializeString@NiStream@@QAEXPBD@Z": "0x00a641f0",
     "?Set@FUN_00a6db50_V@@QAEPAU1@MMMM@Z": "0x00a6db50",
     "?SetFromFrustum@CallTarget_00a74e10@@QAEHHH@Z": "0x00a74e10",
     "?SetLinkIDCount@NiStream@@QAEXI@Z": "0x00a64700",

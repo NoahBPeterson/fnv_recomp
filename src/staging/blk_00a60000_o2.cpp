@@ -2095,49 +2095,7 @@ void* FUN_00a60160_cls::DestroyIfFlagged(unsigned int flags)
     return this;
 }
 
-struct ControllerA606
-{
-    char m_acUnk00[0x18];
-    unsigned int m_uiUnk18;
-    unsigned int m_uiUnk1c;
-    unsigned int m_uiUnk20;
-    char m_acUnk24[0xc];
-    void* m_kName;
-    int m_iUnk34;
-    void* m_pkTarget1;
-    void* m_pkTarget2;
-    bool m_bUnk40;
-    bool m_bUnk41;
-    bool m_bUseFirst;
-    void NiSequenceStreamHelper_SaveBinary(NiStream& kStream);
-    void NiSourceTexture_SaveBinary(NiStream& kStream);
-};
-
-// @fnv 0x00a60600
-// src: XBOX_PDB 0x00a60600
-// pdb: NiSourceTexture::SaveBinary | NiSourceTexture.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: bSrcRendererDataIsPersistent, bExternalImage, bStatic, bLoadDirectToRendererHint
-void ControllerA606::NiSourceTexture_SaveBinary(NiStream& kStream)
-{
-    NiSequenceStreamHelper_SaveBinary(kStream);
-    bool bNoTargets = !m_pkTarget1 && !m_pkTarget2;
-    SerializeValue(kStream, bNoTargets);
-    kStream.SerializeString(reinterpret_cast<const char*>(&m_kName));
-    if (m_bUseFirst)
-        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(m_pkTarget1));
-    else
-        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(m_pkTarget2));
-    SerializeValue(kStream, m_uiUnk18);
-    SerializeValue(kStream, m_uiUnk20);
-    SerializeValue(kStream, m_uiUnk1c);
-    bool bUnk40 = m_bUnk40;
-    SerializeValue(kStream, bUnk40);
-    bool bUnk41 = m_bUnk41;
-    SerializeValue(kStream, bUnk41);
-    bool bUseFirst = m_bUseFirst;
-    SerializeValue(kStream, bUseFirst);
-}
+// PC 00a60600: NiSourceTexture::SaveBinary lives in fnv_native_nisourcetexture.inl.
 
 // @fnv 0x00a61610
 void BSFileEntryMap::SetAt(const BSFileEntry* entry, BSTexMapItem* item)

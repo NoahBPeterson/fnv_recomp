@@ -181,6 +181,7 @@ void NiSourceTexture::Unk_24() // PC 0x00a60100: upload when the asynchronous de
         m_pkRendererData->FinishSourceLoad(*this);
 }
 
+// @fnv 0x00a5f9a0
 void NiSourceTexture::LinkObject(NiStream& stream)
 {
     NiObjectNET::LinkObject(stream);
@@ -189,26 +190,31 @@ void NiSourceTexture::LinkObject(NiStream& stream)
     auto* object = stream.GetLoadedObject();
     if (stream.m_uiNifFileVersion >= 0x14020004 && m_bSrcRendererDataIsPersistent)
     {
-        AssignTextureObject(m_spPersistentSrcRendererData, static_cast<NiPersistentSrcTextureRendererData*>(object));
-        SetAppPixelData(nullptr);
+        // 00a5f860 releases before storing, then retains the selected link.
+        m_spPersistentSrcRendererData = static_cast<NiPersistentSrcTextureRendererData*>(object);
+        m_spSrcPixelData = static_cast<NiPixelData*>(nullptr);
     }
     else
     {
-        SetAppPixelData(static_cast<NiPixelData*>(object));
-        AssignTextureObject(m_spPersistentSrcRendererData, static_cast<NiPersistentSrcTextureRendererData*>(nullptr));
+        m_spSrcPixelData = static_cast<NiPixelData*>(object);
+        m_spPersistentSrcRendererData = static_cast<NiPersistentSrcTextureRendererData*>(nullptr);
     }
 }
 
+// @fnv 0x00a5fa90
 bool NiSourceTexture::RegisterStreamables(NiStream& stream)
 {
-    if (!NiTexture::RegisterStreamables(stream) || !stream.RegisterFixedString(m_kFilename))
+    if (!NiTexture::RegisterStreamables(stream))
         return false;
+    // PC 00a5fab2 ignores this result, then returns the selected child's.
+    stream.RegisterFixedString(m_kFilename);
     if (auto* persistent = m_spPersistentSrcRendererData.m_pObject)
         return persistent->RegisterStreamables(stream);
     auto* pixels = m_spSrcPixelData.m_pObject;
     return !pixels || pixels->RegisterStreamables(stream);
 }
 
+// @fnv 0x00a60600
 void NiSourceTexture::SaveBinary(NiStream& stream)
 {
     using FnvStartup::WriteStreamValue;

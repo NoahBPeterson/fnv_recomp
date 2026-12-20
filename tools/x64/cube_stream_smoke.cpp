@@ -873,6 +873,109 @@ struct TrackedFile final : NiFile
     ~TrackedFile() override { ++closes; }
 };
 
+static void CheckTextureLinks()
+{
+    using Prefs = NiTexture::TextureFormatPreferences;
+    const unsigned none = 0xffffffffu;
+    NiPixelFormat format;
+    NiPointer<NiPixelData> pixels = new NiPixelData(2, 2, format, 1, 1);
+    for (unsigned version : {0x14020003u, 0x14020004u})
+    for (bool persistent : {false, true})
+    for (bool hasLink : {false, true})
+    {
+        NiPointer<NiSourceTexture> texture = new NiSourceTexture;
+        texture->m_bSrcRendererDataIsPersistent = persistent;
+        texture->m_bLoadDirectToRendererHint = false;
+        texture->m_kFormatPrefs = {Prefs::COMPRESSED, Prefs::SMOOTH, Prefs::YES};
+        NiStream stream;
+        stream.m_uiNifFileVersion = version;
+        assert(stream.RegisterSaveObject(pixels.m_pObject));
+        const bool usePersistent = persistent && version >= 0x14020004u;
+        // A null persistent link must clear any previous app pixels.
+        if (usePersistent || !hasLink)
+            texture->SetAppPixelData(pixels.m_pObject);
+        Input links;
+        links.put(none);
+        if (hasLink)
+            links.put(usePersistent ? none : 0u);
+        links.put(none);
+        stream.m_pkIstr = &links;
+        stream.SetLinkIDCount(0); // no extra data
+        stream.ReadLinkID();      // no controller
+        stream.SetLinkIDCount(hasLink ? 1 : 0);
+        if (hasLink)
+            stream.ReadLinkID();
+        stream.ReadLinkID();      // sentinel belongs to next record
+        stream.m_pkIstr = nullptr;
+        texture->LinkObject(stream);
+        assert(stream.m_uiLinkIndex == (hasLink ? 2u : 1u) && !stream.GetLoadedObject());
+        const bool retainsPixels = !hasLink || !usePersistent;
+        assert(texture->m_spSrcPixelData.m_pObject == (retainsPixels ? pixels.m_pObject : nullptr));
+        assert(!texture->m_spPersistentSrcRendererData.m_pObject);
+        assert(pixels->GetRefCount() == (retainsPixels ? 3u : 2u));
+
+        Input written, expected;
+        stream.m_pkOstr = &written;
+        texture->SaveBinary(stream);
+        stream.m_pkOstr = nullptr;
+        expected.put(none); expected.put(0u); expected.put(none);
+        expected.put<unsigned char>(!retainsPixels);
+        expected.put(none); // no filename
+        expected.put(!persistent && retainsPixels ? 0u : none);
+        expected.put(3u); expected.put(1u); expected.put(2u); // layout, mip, alpha
+        expected.put<unsigned char>(1);
+        expected.put<unsigned char>(0);
+        expected.put<unsigned char>(persistent);
+        assert(written.bytes == expected.bytes);
+    }
+    assert(pixels->GetRefCount() == 1);
+    std::puts("Win32 texture links: version cutoff, absent/null IDs, references and saved bytes passed.");
+}
+
+static void CheckTextureRegistration()
+{
+    // PC 00a5fa90 checks the parent and the selected child, not the
+    // filename registration result. Reject one step at a time.
+    struct Probe final : NiStream
+    {
+        const NiFixedString* reject = nullptr;
+        unsigned calls = 0;
+        bool RegisterFixedString(const NiFixedString& value) override
+        {
+            ++calls;
+            return &value != reject && NiStream::RegisterFixedString(value);
+        }
+    };
+    NiPointer<NiSourceTexture> texture = new NiSourceTexture;
+    texture->NiObjectNET::SetName(NiFixedString("object-name"));
+    texture->SetTexturePath(NiFixedString("filename.dds"));
+    NiPixelFormat format;
+    NiPointer<NiPixelData> pixels = new NiPixelData(2, 2, format, 1, 1);
+    {
+        Probe stream;
+        stream.reject = &texture->m_kName;
+        assert(!texture->RegisterStreamables(stream) && stream.calls == 1);
+    }
+    {
+        Probe stream;
+        stream.reject = &texture->m_kFilename;
+        assert(texture->RegisterStreamables(stream) && stream.calls == 2);
+        assert(stream.m_kObjects.m_uiSize == 1);
+    }
+    texture->SetAppPixelData(pixels.m_pObject);
+    for (bool visited : {false, true})
+    {
+        Probe stream;
+        if (visited)
+            assert(stream.RegisterSaveObject(pixels.m_pObject));
+        stream.reject = &texture->m_kFilename;
+        assert(texture->RegisterStreamables(stream) == !visited);
+        assert(stream.calls == 2 && stream.m_kObjects.m_uiSize == 2);
+    }
+    assert(texture->GetRefCount() == 1 && pixels->GetRefCount() == 2);
+    std::puts("Win32 texture registration: base rejection, filename failure and child result passed.");
+}
+
 static void CheckSourceTextures(const char* input)
 {
     using Prefs = NiTexture::TextureFormatPreferences;
@@ -1268,6 +1371,8 @@ int main(int argc, char** argv)
     CheckLeafRows();
     CheckBlurCamera();
     CheckCustomSplatter();
+    CheckTextureRegistration();
+    CheckTextureLinks();
     CheckSourceTextures(argv[1]);
     CheckTextureQueue();
     CheckTextureInputs();

@@ -377,6 +377,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E347: Three unused proxy bodies retired after checking all 3,020 strict object inputs. The Win32 texture unit now owns PC 00a5f9a0, 00a5fa90 and 00a60600. Link uses NiPointer release/store/retain; registration preserves the base and child results but does not propagate the filename result. Cube smoke failed before the change and passed Od/O2 afterward: 8 link/version combinations, absent and null entries, adjacent ID, saved bytes, registration, texture queue and cube faces. D3D9/9Ex renderer-target smoke passed. No live persistent-renderer payload or real game scene claimed. This unit is outside the modular set; E346 remains the latest modular measurement.
+
 - E346: Matched PC 00a5c0e0 reserve-before-insertion and controller handoff; the new regression failed before the change, then passed Od/O2 with four linked IDs, two retained extras and old-controller release before incoming retain. Verified all 3,020 COFF inputs before retiring nine obsolete wrappers or alternative bodies. Reassigned five mapped owners; four PC JMP records remain separate from their destinations. Restored archive smoke with the real property-state, spin lock, vector and shade units and shared clone-map fixture. Win32 archive smoke passed 18 factory round trips, endian graphs, scene and collision; tile and menu/scene tests passed. No retail game launched.
 
 - E345: Replaced the legacy NiSequence helper conversion and NiStringExtraData stand-ins with typed methods. Checked 20 address records, the string-extra virtual slots and 6,925 callback relocations. Win32 Od/O2 tests cover helper names, text keys, payload/controller pairing, controller ownership, stream versions, clone and reverse/reentrant extra removal; sequence maps, UV, transform keys, accumulator, tile cleanup and D3D9/9Ex renderer-target checks passed. Conversion starts with an already loaded helper; pre-5.0.0.11 linked-list input is still unsupported. The new E346 capacity/order regression is deliberately separate.
@@ -1356,6 +1358,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int344m/strict-x86 (23 rebuilt) | 116,407 | 590 | 1,149 | Strict -24/+0 names, no duplicate changes, startup -1/+0 (text-key factory). Net vs E280 -1,247/-7/-32, no additions; LNK1120 remains. |
 | int345m/strict-x86 (66 rebuilt) | 116,388 | 590 | 1,149 | Strict -19/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,266/-7/-32, no additions; LNK1120 remains. |
 | int346m/strict-x86 (5 rebuilt) | 116,379 | 590 | 1,149 | Strict -9/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,275/-7/-32, no additions; LNK1120 remains. |
+| int347m/strict-x86 (3 rebuilt) | 116,372 | 590 | 1,149 | Strict -7/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,282/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1476,7 +1479,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Verify NiSourceTexture registration and the three duplicate stream paths against PC 00a5f9a0, 00a5fa90 and 00a60600, then test the filename and child registration results independently.
+- Next: Verify the preload callback at PC 00a5fa50, sharing its recursive lock (011f4800) with the two stream cleanup paths at 00a644f0 and 00a64ca0. Check slot 43 on both texture and cube classes before changing virtual dispatch.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.
