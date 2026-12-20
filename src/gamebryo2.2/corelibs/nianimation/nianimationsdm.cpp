@@ -14,6 +14,7 @@
 #include "../../../../include/NiFloatData.h"
 #include "../../../../include/NiFloatInterpolator.h"
 #include "../../../../include/NiGeomMorpherController.h"
+#include "../../../../include/NiMultiTargetTransformController.h"
 #include "../../../../include/NiLookAtInterpolator.h"
 #include "../../../../include/NiPathInterpolator.h"
 #include "../../../../include/NiPosData.h"
@@ -217,7 +218,6 @@ void NiLightColorController_CreateObject();
 void NiLightDimmerController_CreateObject();
 void CreateMorphData();
 void NiMaterialColorController_CreateObject();
-void CreateCtl();
 void NiPathController_CreateObject();
 void CreateNiQuaternionInterpolator();
 void NiRollController_CreateObject();
@@ -283,7 +283,7 @@ void NiAnimationSDM_Init()
         NiStream::RegisterObjectLoader(s_sz40, NiLookAtInterpolator::CreateObject);
         FUN_00a64900(s_sz41, NiMaterialColorController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz42, NiMorphData::CreateObject);
-        FUN_00a64900(s_sz43, CreateCtl);
+        NiStream::RegisterObjectLoader(s_sz43, NiMultiTargetTransformController::CreateObject);
         FUN_00a64900(s_sz44, NiPathController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz45, NiPathInterpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz46, NiPoint3Interpolator::CreateObject);

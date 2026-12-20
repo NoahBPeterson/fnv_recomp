@@ -44,7 +44,8 @@ PARTS.update({
         'void NiTimeController::LoadBinary(', 'void NiTimeController::LinkObject(', 'void __cdecl NiNoInterp::Color(',
         'bool NiTimeController::DontDoUpdate(', 'bool NiTimeController::IsEqual(',
         'bool NiTimeController::RegisterStreamables(', 'void NiTimeController::SaveBinary('),
-    BASE: ('void NiInterpController::LoadBinary(', 'void NiInterpController::LinkObject(',
+    BASE: ('void NiInterpController::AdvanceControllerTime(',
+           'void NiInterpController::LoadBinary(', 'void NiInterpController::LinkObject(',
            'const char* NiInterpController::GetControllerID('),
     SINGLE: ('void NiSingleInterpController::LinkObject(', 'bool NiSingleInterpController::TargetIsRequiredType(',
              'bool NiSingleInterpController::RegisterStreamables(', 'void NiSingleInterpController::SaveBinary(',
@@ -506,6 +507,23 @@ def bodies():
         section(MAIN + 'nifixedstring.inl', 'NiFixedString& NiFixedString::operator=(const char*'),
         section(TIME, 'void NiTimeController::ProcessClone('),
         section(TIME, 'void NiTimeController::SetTarget('),
+        section('src/staging/blk_00a40000_o2.cpp', 'NiBlendTransformInterpolator::NiBlendTransformInterpolator()', end='{}'),
+        section(ANIM + 'niblendtransforminterpolator.cpp', 'const NiRTTI NiBlendTransformInterpolator::ms_RTTI(', end=';'),
+        section(ANIM + 'niblendtransforminterpolator.cpp', 'NiBlendTransformInterpolator::NiBlendTransformInterpolator(bool', end='{}'),
+        section(ANIM + 'niblendtransforminterpolator.cpp', 'NiBlendTransformInterpolator::~NiBlendTransformInterpolator()', end='{}'),
+        selected_bodies(ROOT, {
+            ANIM + 'niblendtransforminterpolator.cpp': (
+                'const NiRTTI* NiBlendTransformInterpolator::GetRTTI(',
+                'NiObject* NiBlendTransformInterpolator::MakeClone(',
+                'void NiBlendTransformInterpolator::LoadBinary(',
+                'bool NiBlendTransformInterpolator::UpdateTransform(',
+                'bool NiBlendTransformInterpolator::BlendValues(',
+                'bool NiBlendTransformInterpolator::IsEqual(',
+                'bool NiBlendTransformInterpolator::InterpolatorIsCorrectType(',
+                'void NiBlendTransformInterpolator::CreateCloneInPlace('),
+            ANIM + 'niblendtransforminterpolator_decl_variant.cpp': (
+                'bool NiBlendTransformInterpolator::StoreSingleValue(',),
+        }),
         section('src/staging/blk_00a60000_o2.cpp', 'void __cdecl AddScaledPoints('),
         section(POSITION, 'bool __fastcall NiParallelUpdateTaskManager_AddTask('),
         section(ANIM + 'nifloatinterpolator.inl', 'void NiFloatInterpolator::SetAnimationKeys('),
@@ -576,6 +594,8 @@ def run(headers, optimize=False, ni_libs=None):
             headers = out / 'sources'
             prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, CTRL, TIME,
                                                   ANIM + 'nimorphdata.cpp', ANIM + 'nimorphdata_noehsc_variant.cpp',
+                                                  ANIM + 'nimultitargettransformcontroller.cpp',
+                                                  ANIM + 'nimultitargettransformcontroller_noehsc_variant.cpp',
                                                   ANIM + 'nibsplinecomptransforminterpolator.cpp'], 'x86')
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'fnv_float_track.h', 'NiTransformController.h',
@@ -597,7 +617,8 @@ def run(headers, optimize=False, ni_libs=None):
             '/I' + str(inc), '/I' + str(headers.resolve() / ANIM), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
             str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
             *(str(headers.resolve() / ANIM / file)
-              for file in ('nimorphdata.cpp', 'nimorphdata_noehsc_variant.cpp')),
+              for file in ('nimorphdata.cpp', 'nimorphdata_noehsc_variant.cpp',
+                           'nimultitargettransformcontroller.cpp', 'nimultitargettransformcontroller_noehsc_variant.cpp')),
             *(str(support / (name + '.cpp')) for name in (
                 'fnv_native_scene_stream', 'fnv_native_packed_collision',
                 'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',

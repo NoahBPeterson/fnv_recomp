@@ -68,11 +68,6 @@ NiFloatInterpController::~NiFloatInterpController() = default;
 NiRollController::NiRollController() = default;
 NiRollController::~NiRollController() = default;
 
-// The outer controller lifetime remains local. Tests using AllocateStorage
-// explicitly release both arrays; other cases borrow stack arrays.
-NiMultiTargetTransformController::NiMultiTargetTransformController()
-    : m_pkBlendInterpolators(nullptr), m_ppTargetObjects(nullptr), m_usNumInterps(0) {}
-NiMultiTargetTransformController::~NiMultiTargetTransformController() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
@@ -96,11 +91,7 @@ UNTESTED(void NiSingleInterpController::ProcessClone(CloningProcess&))
 UNTESTED(bool NiSingleInterpController::TargetIsRequired(NiObjectNET*) const)
 UNTESTED(NiObject* NiMultiTargetTransformController::MakeClone(CloningProcess&))
 UNTESTED(void NiMultiTargetTransformController::LoadBinary(NiStream&))
-UNTESTED(void NiMultiTargetTransformController::LinkObject(NiStream&))
-UNTESTED(bool NiMultiTargetTransformController::RegisterStreamables(NiStream&))
-UNTESTED(void NiMultiTargetTransformController::SetTarget(NiObjectNET*))
 UNTESTED(void NiMultiTargetTransformController::SetInterpolator(NiInterpolator*, unsigned short))
-UNTESTED(const char* NiMultiTargetTransformController::GetControllerID() const)
 UNTESTED(NiInterpolator* NiMultiTargetTransformController::GetInterpolatorAtIndex(unsigned short))
 UNTESTED(void NiMultiTargetTransformController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
 UNTESTED(bool NiMultiTargetTransformController::ControlsTransform(NiInterpolator*, unsigned short) const)
@@ -497,9 +488,13 @@ void checkSelectivePasses()
     NiAVObject selected, ordinary, last, replacement;
     selected.m_uFlags = last.m_uFlags = 0x8000e;
     ordinary.m_uFlags = 0x8000c;
-    NiAVObject* targets[] = {&selected, nullptr, &ordinary, &last};
+    controller.AllocateStorage(4);
+    auto** targets = controller.m_ppTargetObjects;
+    targets[0] = &selected;
+    targets[2] = &ordinary;
+    targets[3] = &last;
     TransformSample samples[4];
-    NiBlendTransformInterpolator blends[4];
+    auto* blends = controller.m_pkBlendInterpolators;
     for (unsigned i = 0; i < 4; ++i) {
         blends[i].m_ucInterpCount = 1;
         blends[i].m_ucSingleIdx = 0;
@@ -515,9 +510,6 @@ void checkSelectivePasses()
     samples[2].pose.m_kRotate = 1; // X still invalid, as is translation X.
     samples[2].pose.y = 99;
     samples[3].success = false;
-    controller.m_ppTargetObjects = targets;
-    controller.m_pkBlendInterpolators = blends;
-    controller.m_usNumInterps = 4;
     controller.m_fLastTime = 71;
     controller.m_fScaledTime = 72;
     controller.m_fWeightedLastTime = 73;
@@ -664,13 +656,12 @@ struct ComparedTarget final : NiAVObject
 void checkMultiClone()
 {
     TestContext context;
-    Multi source, dest;
+    Multi source(4), dest;
     NiAVObject hit, miss, mappedNull, replacement;
-    NiAVObject* targets[] = {&hit, &miss, &mappedNull, nullptr};
-    NiBlendTransformInterpolator inputs[4];
-    source.m_pkBlendInterpolators = inputs;
-    source.m_ppTargetObjects = targets;
-    source.m_usNumInterps = 4;
+    source.m_ppTargetObjects[0] = &hit;
+    source.m_ppTargetObjects[1] = &miss;
+    source.m_ppTargetObjects[2] = &mappedNull;
+    auto* inputs = source.m_pkBlendInterpolators;
     hit.NiObject::CopyMemberData(&replacement, context);
     mappedNull.NiObject::CopyMemberData(nullptr, context);
     source.m_pkTarget = &hit;
@@ -735,7 +726,6 @@ void checkMultiClone()
         inputs[i].m_pkInterpArray = nullptr; // borrowed from the stack; outputs own their copies
     }
     assert(child->GetRefCount() == 2);
-    releaseMultiStorage(dest);
     assert(child->GetRefCount() == 2 && !hit.GetRefCount() && !replacement.GetRefCount());
 }
 
@@ -755,11 +745,10 @@ void checkMultiController()
     checkAdvance(controller, false);
     checkMultiSave(multi);
 
-    NiBlendTransformInterpolator blends[4];
-    NiAVObject* targets[] = {hip.m_pObject, nullptr, hand.m_pObject, hip.m_pObject};
-    multi.m_pkBlendInterpolators = blends;
-    multi.m_ppTargetObjects = targets;
-    multi.m_usNumInterps = 4;
+    multi.AllocateStorage(4);
+    auto* blends = multi.m_pkBlendInterpolators;
+    multi.m_ppTargetObjects[0] = multi.m_ppTargetObjects[3] = hip.m_pObject;
+    multi.m_ppTargetObjects[2] = hand.m_pObject;
     assert(controller.GetTargetCount() == 4);
     assert(controller.GetTargetName(2) == handName.m_kHandle);
     assert(controller.GetTargetIndex(hipName) == 0 && controller.GetTargetIndex("Hip") == 0);
@@ -785,15 +774,17 @@ void checkMultiController()
 
     ComparedTarget copy;
     copy.SetName(handName);
-    NiAVObject* others[] = {hip.m_pObject, nullptr, &copy, hip.m_pObject};
-    Multi peer;
+    Multi peer(4);
+    auto** others = peer.m_ppTargetObjects;
+    others[0] = others[3] = hip.m_pObject;
+    others[2] = &copy;
     peer.m_uiObjectFlags = multi.m_uiObjectFlags;
     peer.m_fFrequency = multi.m_fFrequency;
     peer.m_fPhase = multi.m_fPhase;
     peer.m_fLoKeyTime = multi.m_fLoKeyTime;
     peer.m_fHiKeyTime = multi.m_fHiKeyTime;
     peer.m_pkTarget = hip.m_pObject;
-    peer.m_ppTargetObjects = others;
+    peer.m_usNumInterps = 0;
     assert(!controller.IsEqual(&peer)); // count differs
     peer.m_usNumInterps = 4;
     assert(controller.IsEqual(&peer) && copy.compared == hand.m_pObject);
@@ -826,7 +817,7 @@ int main()
     std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
     std::puts("Win32 light dimmer: managed sentinel, active and force gates, repeated and clamped times passed");
     std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
-    std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
+    std::puts("Win32 multi-target: owned arrays, borrowed targets, lookup slots, blend dispatch, save links and equality passed");
     std::puts("Win32 multi-target: transform factory, array allocation, repeated clear, clone and target remapping passed");
     std::puts("Win32 multi-target: transform payloads, selective updates, weighted channels and hemisphere passed");
     std::puts("Win32 bip-node: two selective passes, last target, cached targets and partial transforms passed");

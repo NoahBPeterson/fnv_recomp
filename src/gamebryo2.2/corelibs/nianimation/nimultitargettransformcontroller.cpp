@@ -6,7 +6,6 @@
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiControllerTypes.h"
 #include "../../../../include/NiViewerStrings.h"
-#include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiBlendTransformInterpolator.h"
@@ -20,14 +19,10 @@
 #include "../../../../include/NiTransformController.h"
 #include "../../../../include/NiTransformInterpolator.h"
 #include "../../../../include/NiMatrix3.h"
-#include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/NiCloningProcess.h"
 
-inline void* operator new(size_t, void* pointer) throw()
-{
-    return pointer;
-}
+void _NiFree_00aa10f0(void*);
 
 inline NiQuaternion::NiQuaternion() {}
 inline NiQuaternion& NiQuaternion::operator=(const NiQuaternion& value)
@@ -53,9 +48,10 @@ NiInterpolator* NiMultiTargetTransformController::GetInterpolatorAtIndex(unsigne
     NiQuatTransform transform;
     rotate.FromRotationMatrix(source->m_kLocal.m_Rotate);
     memcpy(&transform.m_kTranslate, &source->m_kLocal.m_Translate, sizeof(NiPoint3));
-    *reinterpret_cast<NiQuaternion*>(&transform.m_kRotate) = rotate;
+    memcpy(&transform.m_kRotate, &rotate, sizeof(rotate));
     transform.m_fScale = source->m_kLocal.m_fScale;
-    return (NiInterpolator*)::new (NiMemObject::operator new(sizeof(NiTransformInterpolator))) NiTransformInterpolator(transform);
+    void* storage = NiMemObject::operator new(sizeof(NiTransformInterpolator));
+    return storage ? new (storage) NiTransformInterpolator(transform) : nullptr;
 }
 
 // @fnv 0x00a2fd40
@@ -64,9 +60,6 @@ const char* NiMultiTargetTransformController::GetTargetName(unsigned short index
     return m_ppTargetObjects[index]->m_kName.m_kHandle;
 }
 
-void __cdecl FUN_00aa1460(void* ptr, unsigned int size);
-
-// The typed delete[] expressions now supply the vector destruction at 0x00a2ff70.
 
 // @fnv 0x00a30070
 // src: XBOX_RETAIL_PDB 0x00a30070
@@ -100,18 +93,15 @@ void NiMultiTargetTransformController::ProcessClone(CloningProcess& process)
     }
 }
 
-void __fastcall DestroyMultiTargetController(NiMultiTargetTransformController* self) throw();
+// PC vtable 01096444 slots 50 and 54 both return immediately (00d070a0).
+// The blends live in the controller array and cannot be replaced by the caller.
+void NiMultiTargetTransformController::SetInterpolator(NiInterpolator*, unsigned short) {}
+void NiMultiTargetTransformController::SetInterpolatorForTarget(NiInterpolator*, unsigned short) {}
 
-// Destroys the controller and optionally frees its storage.
-// @fnv 0x00a30280
-void* __fastcall FUN_00a30280(void* pThis, int, unsigned int flags)
+// PC 00a2fac0: interpolator slot 46, independent of the target index.
+bool NiMultiTargetTransformController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
 {
-    DestroyMultiTargetController(static_cast<NiMultiTargetTransformController*>(pThis));
-    if (flags & 1)
-    {
-        FUN_00aa1460(pThis, 0x40);
-    }
-    return pThis;
+    return interpolator->IsTransformValueSupported();
 }
 
 // @fnv 0x00a2fa30
@@ -156,35 +146,31 @@ bool NiMultiTargetTransformController::TargetIsRequiredType() const
     return HasAVObjectTarget();
 }
 
-// The shared controller has no default-construction entry point. Keep its
-// original construction sequence here without duplicating its class layout.
-extern void* const g_multiTargetTransformControllerVtable[];
-void* __fastcall ConstructInterpController(void*) throw();
-inline NiMultiTargetTransformController* ConstructMultiTargetController(void* memory) throw()
+// The PC factory and clone both inline the same initialization after the base.
+NiMultiTargetTransformController::NiMultiTargetTransformController()
+    : m_pkBlendInterpolators(nullptr), m_ppTargetObjects(nullptr), m_usNumInterps(0)
+{}
+
+// PC 00a31ae3: the sequence also allocates one blend per target slot.
+NiMultiTargetTransformController::NiMultiTargetTransformController(unsigned short count)
+    : NiMultiTargetTransformController()
 {
-    NiMultiTargetTransformController* self = static_cast<NiMultiTargetTransformController*>(memory);
-    ConstructInterpController(self);
-    *reinterpret_cast<void* const**>(self) = g_multiTargetTransformControllerVtable;
-    self->m_pkBlendInterpolators = 0;
-    self->m_ppTargetObjects = 0;
-    self->m_usNumInterps = 0;
-    return self;
+    AllocateStorage(count);
 }
 
 // @fnv 0x00a302d0
-NiObject* __fastcall CloneMultiTargetController(NiMultiTargetTransformController* self, int, CloningProcess* process)
+NiObject* NiMultiTargetTransformController::MakeClone(CloningProcess& process)
 {
-    void* memory = BSFadeNode::operator new(sizeof(NiMultiTargetTransformController));
-    NiMultiTargetTransformController* clone = memory ? ConstructMultiTargetController(memory) : 0;
-    self->CopyMemberData(clone, *process);
+    auto* clone = static_cast<NiMultiTargetTransformController*>(CreateObject());
+    CopyMemberData(clone, process);
     return clone;
 }
 
 // @fnv 0x00a30330
-NiMultiTargetTransformController* __cdecl CreateCtl()
+NiObject* __cdecl NiMultiTargetTransformController::CreateObject()
 {
-    void* memory = BSFadeNode::operator new(sizeof(NiMultiTargetTransformController));
-    return memory ? ConstructMultiTargetController(memory) : 0;
+    void* storage = NiMemObject::operator new(sizeof(NiMultiTargetTransformController));
+    return storage ? new (storage) NiMultiTargetTransformController : nullptr;
 }
 
 // @fnv 0x00a30370
@@ -316,14 +302,9 @@ void NiMultiTargetTransformController::LoadBinary(NiStream& stream)
         m_ppTargetObjects[i] = static_cast<NiAVObject*>(stream.DeserializeObject());
 }
 
-extern MemoryManager g_memoryManager;
-void NiFree(void*);
-void __fastcall DestroyControllerBase(NiTimeController*) throw();
 // @fnv 0x00a2fb70
-void __fastcall DestroyMultiTargetController(NiMultiTargetTransformController* self) throw()
+NiMultiTargetTransformController::~NiMultiTargetTransformController()
 {
-    *reinterpret_cast<void* const**>(self) = g_multiTargetTransformControllerVtable;
-    delete[] self->m_pkBlendInterpolators;
-    NiFree(self->m_ppTargetObjects);
-    DestroyControllerBase(self);
+    delete[] m_pkBlendInterpolators;
+    _NiFree_00aa10f0(m_ppTargetObjects); // The table is owned; the nodes are borrowed.
 }

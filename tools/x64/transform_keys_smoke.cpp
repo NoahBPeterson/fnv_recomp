@@ -61,6 +61,7 @@
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
 #include "NiTransformController.h"
+#include "NiMultiTargetTransformController.h"
 #include "NiUpdateData.h"
 #include "NiMorphData.h"
 #include "NiGeomMorpherController.h"
@@ -1161,6 +1162,84 @@ void CheckControllerRecord(unsigned version, bool present)
     }
 }
 
+void CheckMultiTargetController()
+{
+    using Multi = NiMultiTargetTransformController;
+    NiPointer<NiAVObject> root(new NiAVObject), first(new NiAVObject), second(new NiAVObject);
+    NiAVObject replacement;
+    root->m_kLocal.m_fScale = 2.f;
+    first->m_kLocal.m_fScale = 3.f;
+    auto& local = second->m_kLocal;
+    NiQuaternion(0, 1, 0, 0).ToRotationMatrix(local.m_Rotate);
+    local.m_fScale = 7.f;
+    local.m_Translate.x = 8.f;
+    local.m_Translate.y = -3.f;
+    local.m_Translate.z = 5.f;
+    for (unsigned short count : {0, 4}) {
+        NiStream stream;
+        assert(stream.RegisterSaveObject(root.m_pObject));
+        assert(stream.RegisterSaveObject(first.m_pObject));
+        assert(stream.RegisterSaveObject(second.m_pObject));
+        const auto refs = second->GetRefCount();
+        SplineTransfer input;
+        const auto put = [&](auto value) { input.Append(&value, sizeof(value)); };
+        put(~0u); // Next controller.
+        put(static_cast<unsigned short>(0x4c));
+        put(2.f); put(.5f); put(0.f); put(3.f);
+        put(0u); // Root.
+        put(count);
+        if (count)
+            for (unsigned id : {1u, ~0u, 2u, 1u})
+                put(id);
+        stream.m_uiNifFileVersion = 0x14020007;
+        NiPointer<NiObject> owner(Multi::CreateObject());
+        auto& multi = *static_cast<Multi*>(owner.m_pObject);
+        NiInterpController& dispatch = multi;
+        assert(multi.GetRTTI() == &NiControllerTypes::MultiTargetTransform);
+        assert(!dispatch.GetControllerID() && !dispatch.IsTransformController());
+        assert(!multi.m_usNumInterps && !multi.m_ppTargetObjects && !multi.m_pkBlendInterpolators);
+        stream.m_pkIstr = &input;
+        owner->LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(input.GetPosition() == input.used && stream.m_kLinkIDs.m_uiUsed == 2);
+        assert(!multi.m_pkTarget && dispatch.GetTargetCount() == count);
+        owner->LinkObject(stream);
+        assert(multi.m_pkTarget == root.m_pObject && stream.m_uiLinkIndex == 2);
+        SplineTransfer output;
+        stream.m_pkOstr = &output;
+        owner->SaveBinary(stream);
+        stream.m_pkOstr = nullptr;
+        assert(input.used == 28u + 4u * count && input.used == output.used);
+        assert(!std::memcmp(input.bytes, output.bytes, input.used));
+        if (!count)
+            continue;
+        assert(!multi.m_ppTargetObjects[1] && multi.m_ppTargetObjects[2] == second.m_pObject);
+        assert(multi.m_ppTargetObjects[0] == first.m_pObject && multi.m_ppTargetObjects[3] == first.m_pObject);
+        NiPointer<NiInterpolator> pose(dispatch.GetInterpolatorAtIndex(2));
+        const auto& result = static_cast<Track*>(pose.m_pObject)->m_kTransformValue;
+        assert(result.m_kTranslate == 8.f && result.y == -3.f && result.z == 5.f && result.m_fScale == 7.f);
+        CheckRotation(TransformRotation(result), {0, 1, 0, 0});
+        NiPointer<NiInterpolator> point(new NiPoint3Interpolator);
+        assert(dispatch.ControlsTransform(pose.m_pObject, 2) && !dispatch.ControlsTransform(point.m_pObject, 2));
+        auto* embedded = &multi.m_pkBlendInterpolators[2];
+        assert(dispatch.GetInterpolator(2) == embedded && embedded->GetRefCount() == 1);
+        dispatch.SetInterpolator(pose.m_pObject, 2);
+        dispatch.SetInterpolatorForTarget(pose.m_pObject, 2);
+        assert(dispatch.GetInterpolator(2) == embedded && pose->GetRefCount() == 1 && !embedded->m_ucInterpCount);
+        TestContext clones;
+        second->NiObject::CopyMemberData(&replacement, clones);
+        NiPointer<NiObject> cloned(owner->MakeClone(clones));
+        auto* copy = static_cast<Multi*>(cloned.m_pObject);
+        assert(copy->m_usNumInterps == 4 && copy->m_pkBlendInterpolators != multi.m_pkBlendInterpolators);
+        assert(copy->m_ppTargetObjects != multi.m_ppTargetObjects && !copy->m_ppTargetObjects[2]);
+        owner->ProcessClone(clones);
+        assert(!copy->m_ppTargetObjects[0] && !copy->m_ppTargetObjects[1] && !copy->m_ppTargetObjects[3]);
+        assert(copy->m_ppTargetObjects[2] == &replacement && !replacement.GetRefCount());
+        assert(second->GetRefCount() == refs);
+    }
+    assert(second->GetRefCount() == 1 && first->GetRefCount() == 1 && root->GetRefCount() == 1);
+}
+
 void CheckTransformUpdates()
 {
     NiAVObject target, replacement;
@@ -1633,6 +1712,8 @@ int main()
     CheckSplineTransformStreams();
     CheckTransformLifecycle();
     CheckTransformController();
+    CheckMultiTargetController();
+    std::puts("Win32 multi-target: factory, indexed poses, zero and four-target streams and clone remapping passed");
     CheckMorphController();
     CheckSplineFloats();
     CheckSplinePoints();

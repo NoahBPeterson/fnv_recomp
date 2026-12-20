@@ -1,4 +1,5 @@
 #include <cstring>
+#include <new>
 #include "../../../../include/NiControllerTypes.h"
 #include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiFixedString.h"
@@ -257,10 +258,7 @@ void NiControllerSequence::AttachInterpolators(char cPriority)
     }
 }
 
-struct A51BF0Base
-{
-    static void* __cdecl operator new(unsigned int);
-};
+static_assert(sizeof(void*) != 4 || sizeof(NiControllerSequence) == 0x74);
 
 
 // @fnv 0x00a326c0
@@ -269,7 +267,7 @@ struct A51BF0Base
 // pdb locals: pkObject
 void* __cdecl NiControllerSequence_CreateObject()
 {
-    void* p = A51BF0Base::operator new(0x74);
+    void* p = NiMemObject::operator new(sizeof(NiControllerSequence));
     if (p)
         return reinterpret_cast<NiControllerSequence*>(p)->FUN_00a316a0();
     return 0;
@@ -1852,7 +1850,6 @@ void A33950Object::LoadFromStream(void* streamObject)
         SequenceReadStream(*stream)->ReadScalar(&flag0d, 1);
 }
 
-extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int size);
 
 
 // @fnv 0x00a344f0
@@ -1861,7 +1858,7 @@ extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int size);
 // pdb locals: pkObject
 NiObject* NiControllerSequence::MakeClone(CloningProcess& cloning)
 {
-    void* p = Object_DispatchCommandFour(0x74);
+    void* p = NiMemObject::operator new(sizeof(NiControllerSequence));
     void* result = p ? ((NiControllerSequence*)p)->FUN_00a316a0() : 0;
     NiControllerSequence_CopyMembers((NiControllerSequence*)result, (int)&cloning);
     return (NiObject*)result;
@@ -2169,31 +2166,10 @@ extern unsigned int DAT_011f36c8, DAT_011f36d0;
 extern const char* DAT_011f36c4;
 extern const char* DAT_011f36cc;
 extern const char DAT_01096564, DAT_0101e460;
-extern unsigned short DAT_01096320;
-extern void* DAT_01096444;
 char* __cdecl FUN_00a5b690(const char*);
 void __cdecl FUN_00fdad60();
 void __cdecl FUN_00fdad80();
 extern "C" int __cdecl atexit(void(__cdecl*)());
-void* __cdecl Object_DispatchCommandFour(unsigned int);
-// The shared NiInterpController has no explicit constructor declaration.
-// Initialize that base through the original constructor before the shared fields.
-void* __fastcall NiInterpController_NiInterpController(void*);
-static inline NiMultiTargetTransformController* ConstructMultiTargetController(
-    NiMultiTargetTransformController* controller, unsigned short count)
-{
-    NiInterpController_NiInterpController(controller);
-    *reinterpret_cast<void**>(controller) = &DAT_01096444;
-    controller->m_usNumInterps = 0;
-    controller->m_pkBlendInterpolators = 0;
-    controller->m_ppTargetObjects = 0;
-    controller->AllocateStorage(count);
-    return controller;
-}
-void* __cdecl operator new(unsigned int, void* p)
-{
-    return p;
-}
 static bool IsKind31910(Node31910* node, Rtti31910* type)
 {
     Rtti31910* rtti = node->GetRTTI();
@@ -2265,7 +2241,7 @@ static __forceinline unsigned short FindTarget31910(NiMultiTargetTransformContro
     for (unsigned short i = 0; i < c->m_usNumInterps; ++i)
         if (c->m_ppTargetObjects[i] == (NiAVObject*)node)
             return i;
-    return DAT_01096320;
+    return NiInterpController::INVALID_INDEX;
 }
 static __forceinline unsigned short AddTarget31910(NiMultiTargetTransformController* c, Node31910* node)
 {
@@ -2276,7 +2252,7 @@ static __forceinline unsigned short AddTarget31910(NiMultiTargetTransformControl
             node->flags30 |= 0x80;
             return i;
         }
-    return DAT_01096320;
+    return NiInterpController::INVALID_INDEX;
 }
 // @fnv 0x00a31910
 // src: COMMUNITY 0x00a31910
@@ -2331,11 +2307,10 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
         }
         if (usExistingTargets && !ctrl)
         {
-            MorphController31910* tag;
-            tag = (MorphController31910*)Object_DispatchCommandFour(0x40);
-            if (tag)
+            void* storage = NiMemObject::operator new(sizeof(NiMultiTargetTransformController));
+            if (storage)
             {
-                ctrl = ConstructMultiTargetController((NiMultiTargetTransformController*)tag, usExistingTargets);
+                ctrl = new (storage) NiMultiTargetTransformController(usExistingTargets);
                 Retain31910((Node31910*)ctrl);
             }
             ctrl->SetTarget((NiObjectNET*)target);
@@ -2350,7 +2325,7 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
         }
         if (uiMorphEntries && !pMorphCtrl)
         {
-            MorphController31910* tag = (MorphController31910*)Object_DispatchCommandFour(0x44);
+            MorphController31910* tag = (MorphController31910*)NiMemObject::operator new(0x44);
             if (tag)
             {
                 tag = tag->FUN_00a36070(uiMorphEntries, usMorphTargetCount);
@@ -2390,10 +2365,10 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
             auto* transformOwner = reinterpret_cast<NiAVObject*>(spTransformController);
             auto* z = reinterpret_cast<Node31910*>(transformOwner->GetController(&NiControllerTypes::Transform));
             unsigned short s = FindTarget31910(ctrl, spTransformController);
-            if (s == DAT_01096320)
+            if (s == NiInterpController::INVALID_INDEX)
             {
                 s = AddTarget31910(ctrl, spTransformController);
-                if (s == DAT_01096320)
+                if (s == NiInterpController::INVALID_INDEX)
                     continue;
             }
             else
@@ -2416,7 +2391,7 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
                 MorphItem31910* item = &interp->items[j];
                 Node31910* spTransformController = root->FindObject(&item->name);
                 unsigned short usMorphSlot = pMorphCtrl->FindIndexByValue(spTransformController);
-                if (usMorphSlot == DAT_01096320)
+                if (usMorphSlot == NiInterpController::INVALID_INDEX)
                     s = pMorphCtrl->BSMultiTargetTreadTransfController_AddInterpolatorTarget(spTransformController, idx, item);
                 else
                     pMorphCtrl->SetSlotEntry(usMorphSlot, spTransformController, idx, item);
@@ -3320,7 +3295,7 @@ bool NiControllerSequence::StoreTargets(bool pkRoot)
         }
         const char* interpolatorName = tag.interpolator;
         unsigned short interpIndex = controller->FindIndex(interpolatorName);
-        if (interpIndex == DAT_01096320)
+        if (interpIndex == NiInterpController::INVALID_INDEX)
             continue;
         {
             Blend* blend = controller->GetBlend(interpIndex);
@@ -3492,7 +3467,6 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volati
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 
-extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int);
 
 
 namespace a3 {
@@ -3627,7 +3601,7 @@ void __cdecl ConvertOldSequence(OldSequence* pkOld, SeqPtr<NiControllerSequence>
 
 {
 
-    void* pvRaw = Object_DispatchCommandFour(0x74);
+    void* pvRaw = NiMemObject::operator new(sizeof(NiControllerSequence));
 
     unsigned int ItemUpdateArray = pvRaw != 0 ? pkOld->m_usElementCount : 0;
 
@@ -3788,7 +3762,6 @@ struct S00a32fa0_Tag
 
 
 extern int DAT_011f49e0;
-extern unsigned short DAT_01096320;
 
 // Copies cycleType, frequency, beginTime, endTime and interpolator slots from this sequence into destination, optionally clearing destination slots first.
 // @fnv 0x00a32fa0
@@ -3821,7 +3794,7 @@ void NiControllerSequence::PopulatePoseSequence(NiControllerSequence* pkPoseSequ
         {
             const FUN_00a312d0* info = (FUN_00a312d0*)&m_pkIDTags[i];
             unsigned short index = controller->GetTargetIndex(*info);
-            if (index != DAT_01096320)
+            if (index != NiInterpController::INVALID_INDEX)
             {
                 NiRefObject* interpolator = controller->GetInterpolator(index);
                 S00a32fa0_Tag tag;

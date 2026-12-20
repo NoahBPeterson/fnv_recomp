@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E366
+## Win32 checkpoint: E367
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,058 | **10,121** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,053 | **10,126** |
 | Full-game duplicate names | 617 | 586 | **31** |
-| Unresolved names in the six-level startup trace | 1,494 | 1,139 | **355** |
-| Separate modular check, with the expanded provider set (rechecked E366) | 8,057 | 4,061 | **3,996** |
+| Unresolved names in the six-level startup trace | 1,494 | 1,138 | **356** |
+| Separate modular check, with the expanded provider set (rechecked E367) | 8,057 | 4,061 | **3,996** |
 
-Compared with E365 (ae713a88), the strict link cleared 21 unresolved names and 0 duplicates. The six-level trace cleared 1 startup name. No new errors in any set. The modular count is a separate check.
+Compared with E366 (8a2dd71a), the strict link cleared 5 unresolved names and 0 duplicates. The six-level trace cleared 1 startup name. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,596 unresolved names, 11 duplicates and 42 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,579, 8 and 69 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,601 unresolved names, 11 duplicates and 43 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,584, 8 and 70 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E367: Rechecked 82, 90 and 93 libraries in int367v/modreprobe against int366v: same 93 input hashes and missing sets (0, 4,267, 4,061), no duplicates. This was not a fresh run of the 255 subsets.
 
 E366: Rebuilt BSAudio, BSMenu and BSSystem in int366bm. All 255 Bethesda combinations had zero duplicates. The eight together have 4,474 missing names. In int366v/modreprobe, the 82 independent Gamebryo components still link; 90 libraries have 4,267 missing names and 93 have 4,061, all without duplicates. Relative to E365, the larger checks drop three names and add two: the corrected DirectSound wrapper and mouse recreation signatures are provided outside these archives in the strict build. The menu no longer needs MainWindow for that call. All 93 input hashes held stable through the checks.
 
@@ -405,6 +407,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E367: Restored the typed NiMultiTargetTransformController factory, lifetime, clone and virtual slots from PC 01096444. The sequence allocates the actual controller; its blend array and pointer table are owned but the target objects are borrowed. A2FFE0 creates a pose for the indexed target, not the root. The genuine PC empty setters remain separate from blend dispatch. Win32 viewer and transform tests exercised the production controller, including zero/four-target stream reads, remapping, pose selection, comparison and cleanup; the transform suite also passed optimized. The strict build no longer asks for either raw table name or the three placeholder factory/lifetime helpers.
 - E366: Audited the 15 suspect source bindings in 14 units flagged by [RedWatchWanderer/Recomp-FNV](https://github.com/RedWatchWanderer/Recomp-FNV/blob/main/docs/rebase_091be58e.md) against 12 import slots in the local PC reference, including two caller paths replaced by native code generation. Corrected COM before DirectSound, active-window selection, ANSI copies, first-save UTC vs per-save local time, user name, file-time comparison, reference releases and handle cleanup. Restored the suspended BSTaskThread worker, per-thread arena handoff, virtual callback and reverse-order semaphore destruction; both movie paths request the existing Bink pause dependency (still unresolved, not a working video backend). Rebuilt 25 units including both generated input callers, verified object references and checked 6,925 CRT relocations. `tools/test_win32_imports.py` passed /Od and /O2 with real Windows thread/semaphore handles, signed FILETIME ordering and deterministic clock-field writes. The fixture observes arena/debugger callbacks and tests selected save fields only. Win32 controls/menu tests passed including the negative label-count check. No retail executable input to the build, game launch, playback or complete save/load test.
 - E365: Reconnected NiGeomMorpherController and NiMorphData to their own virtual tables and the animation loader. Restored legacy per-target keys, names, weights and modern links, typed vertex accumulation, shared fixed-string release and the queue result. Checked 37 Win32 units, CRT slot 42, controller viewers, sequences and emitter selection. `tools/test_transform_keys.py` passed with /Od and /O2: seven NIF versions, modern byte round trips, cloning, geometry targets, deferred updates and both 0.001 cutoffs. The test deliberately does not dispatch background tasks; task pool and in-game animation remain unverified.
 - E364: Restored NiTransformController to the shared PC factory 00A36810 (legacy NiKeyframeController slot 34, modern slot 56) and real constructor 00A36560 for both old converters. PC table 0109687C: typed load/link, clone, base registration/save/equality, viewer, update and pose slots; AVObject target test, base constructor/ID and three pure target queries. Two tread users now share the eight-sentinel NiQuatTransform constructor, removing a duplicate. Win32 controller viewers, emitter and sequence passed. Expanded test_transform_keys.py (/Od and /O2) linked production scene and track registry, exercised six old/new/null records at 0A010067/68 and 14020007, 30-byte current saves, constant collapse, child ownership/clone, eight pose masks, managed/AlwaysUpdate and mid-call target changes. Checked 6,925 callback relocations, 71 class slots, 34 typed. Not a playback test.
@@ -1433,6 +1436,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int364n/strict-x86 (17 rebuilt) | 116,122 | 586 | 1,141 | Strict -25/+0 names, -1/+0 duplicates and -2/+0 startup. Net vs E280 recovery -1,532/-11/-40. LNK1120 remains. |
 | int365t/strict-x86 (37 rebuilt) | 116,079 | 586 | 1,140 | Strict -43/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,575/-11/-41. LNK1120 remains. |
 | int366p/strict-x86 (25 rebuilt) | 116,058 | 586 | 1,139 | Strict -21/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,596/-11/-42. LNK1120 remains. |
+| int367s/strict-x86 (10 rebuilt) | 116,053 | 586 | 1,138 | Strict -5/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,601/-11/-43. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1553,7 +1557,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Verify remaining same-address RTTI/cast and worker declarations, including the separate task manager. Keep NiGeomMorpherUpdateTask and NiMultiTargetTransformController on the Gamebryo list.
+- Next: Trace ordinary and tread controller target removal and their caller through PC 004F05C0.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

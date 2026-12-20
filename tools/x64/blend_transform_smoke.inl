@@ -65,20 +65,12 @@ void checkTransformBlendLifetime()
     assert(child->GetRefCount() == 2); // managed children are not copied
 }
 
-void releaseMultiStorage(Multi& multi)
-{
-    delete[] multi.m_pkBlendInterpolators;
-    _NiFree_00aa10f0(multi.m_ppTargetObjects);
-    multi.m_pkBlendInterpolators = nullptr;
-    multi.m_ppTargetObjects = nullptr;
-    multi.m_usNumInterps = 0;
-}
-
 void checkMultiStorage()
 {
-    Multi multi;
     NiPointer<NiAVObject> target(new NiAVObject);
     NiPointer<TransformSample> child(new TransformSample);
+    NiPointer<Multi> owner(new Multi);
+    Multi& multi = *owner.m_pObject;
     NiAVObject* borrowed = target.m_pObject;
     multi.m_ppTargetObjects = &borrowed;
     multi.m_usNumInterps = 1;
@@ -109,7 +101,7 @@ void checkMultiStorage()
         if (pass < 2)
             multi.ClearInterpolators();
     }
-    releaseMultiStorage(multi);
+    owner = nullptr;
     assert(!FnvMemory::Size(targets) && child->GetRefCount() == 1 && target->GetRefCount() == 1);
 }
 
@@ -238,18 +230,18 @@ void checkMultiUpdate()
     NiAVObject skip, target, replacement;
     skip.m_uFlags &= ~2;
     target.m_uFlags |= 2;
-    NiAVObject* targets[] = {nullptr, &skip, &target};
-    NiBlendTransformInterpolator blends[3];
+    Multi controller(3);
+    auto** targets = controller.m_ppTargetObjects;
+    targets[1] = &skip;
+    targets[2] = &target;
+    auto* blends = controller.m_pkBlendInterpolators;
     TransformSample sample;
-    for (auto& blend : blends) {
+    for (unsigned i = 0; i < 3; ++i) {
+        auto& blend = blends[i];
         blend.m_ucInterpCount = 1;
         blend.m_ucSingleIdx = 0;
         blend.m_pkSingleInterpolator = &sample;
     }
-    Multi controller;
-    controller.m_ppTargetObjects = targets;
-    controller.m_pkBlendInterpolators = blends;
-    controller.m_usNumInterps = 3;
     controller.m_uiObjectFlags = 0xfff7;
     NiTimeController& dispatch = controller;
     NiUpdateData update(3.25f);

@@ -30,7 +30,9 @@ UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
     UNTESTED(void T::AdvanceControllerTime()) \
     UNTESTED(void T::SetActiveTimeRange(float, float))
 UNTESTED(const NiRTTI* NiInterpController::GetRTTI() const)
+#ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(void NiInterpController::AdvanceControllerTime())
+#endif
 UNTESTED_INTERP(NiSingleInterpController)
 #undef UNTESTED_INTERP
 #ifndef TEST_TRANSFORM_CONTROLLER
