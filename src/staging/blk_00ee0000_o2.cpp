@@ -3,6 +3,7 @@
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 
 #include "../../include/layout_support.h"
+#include "../../include/BSDirectSoundCreate.h"
 
 extern "C" void __cdecl _Call_a5d3a0();
 extern int DAT_011011ec;

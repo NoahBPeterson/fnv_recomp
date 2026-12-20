@@ -44,7 +44,7 @@ def port_main(source):
     # them by address. Use the SDK declarations and stop truncating handles.
     source = re.sub(r'(?m)^namespace main_win32 \{\n[^{}]+?\n\}  // namespace main_win32\n', '', source)
     source = re.sub(r'(?m)^extern "C" __declspec\(dllimport\) [^\n]+'
-                    r'\b(?:GetForegroundWindow|DebugBreak|GetAsyncKeyState|CreateDirectoryA|GetWindowLongA|'
+                    r'\b(?:GetActiveWindow|DebugBreak|GetAsyncKeyState|CreateDirectoryA|GetWindowLongA|'
                     r'AdjustWindowRectEx|SetWindowPos)\([^\n;]*\);\n', '', source)
     source = re.sub(r'\b(?:main_win32|fnv_00872570)::'
                     r'(?=(?:MessageBoxA|ExitProcess|GetWindowLongA|AdjustWindowRectEx|SetWindowPos)\()', '::', source)
@@ -159,7 +159,7 @@ def port_main(source):
          '                FnvStartup::DestroyFaderManager();'),
         ('ourMemset(&message0, 0, 0x1c);', 'message0 = {};'),
         ('gameWindow3 = ((Receiver86*)_DAT_011dea0c)->FUN_0044ddc0();', 'gameWindow3 = window1;'),
-        ('(int)GetForegroundWindow() == gameWindow3', '::GetForegroundWindow() == gameWindow3'),
+        ('(int)GetActiveWindow() == gameWindow3', '::GetActiveWindow() == gameWindow3'),
     ):
         body = body.replace(old, new)
     body = re.sub(r'(?m)^ +Receiver86\* (?:interfaceAllocation2|newInterface17|interfaceToDelete85|interfaceDeleteTarget24);\n', '', body)
@@ -319,7 +319,7 @@ namespace FnvStartup { void ApplyMainActive(void*, bool); bool HandleMainMouseMo
     proc = proc.replace('DAT_011dea0c->E()', 'FnvStartup::MainActivationFlag(main)')
     # 00877720 returns the controls singleton; the pushed zero belongs to
     # 00a23c00 (foreground exclusive), not to the getter.
-    proc = proc.replace('DAT_011dea0c->B(0)->C();', 'FnvInput::RecreateMouse(hWnd, false);')
+    proc = proc.replace('DAT_011dea0c->B(0)->C();', 'FnvInput::RecreateMouse(false);')
     proc = proc.replace('DAT_011dea0c->B0()', 'FnvInput::Instance()')
     proc = proc.replace('if (DAT_011dea0c->H((WORD)(lParam & 0xffff), (WORD)(((unsigned)lParam >> 16) & 0xffff)))',
                         'if (main && FnvStartup::HandleMainMouseMove(main, static_cast<short>(LOWORD(lParam)),'

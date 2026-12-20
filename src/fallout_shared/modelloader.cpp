@@ -7272,7 +7272,7 @@ struct VTask
 // @fnv 0x00442350
 // pdb: BackgroundCloneThread::ThreadUpdate | ModelLoader.obj | retail, vtable slot, high
 // pdb locals: spqueuedReference, estate, pqueuedRef
-void BackgroundCloneThread::RunBackgroundClone()
+void BackgroundCloneThread::ThreadUpdate()
 {
     while (bExit != true)
     {

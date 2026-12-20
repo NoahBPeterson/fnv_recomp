@@ -2622,7 +2622,7 @@ unsigned int ListBox<T>::CountUnfilteredItems()
 template unsigned int ListBox<StartMenu::Option*>::CountUnfilteredItems();
 
 struct HWND__;
-extern "C" __declspec(dllimport) HWND__* __stdcall GetForegroundWindow();
+extern "C" __declspec(dllimport) HWND__* __stdcall GetActiveWindow();
 struct DIGUID
 {
     unsigned long Data1;
@@ -2679,12 +2679,12 @@ void MouseInputStandIn::RecreateDevice(bool abNonExclusive)
         *(IDirectInputDevice8A**)((char*)this + 0x30) = pDevice;
         if (abNonExclusive)
         {
-            hr = (*(IDirectInputDevice8A**)((char*)this + 0x30))->SetCooperativeLevel(GetForegroundWindow(), 2 | 4);
+            hr = (*(IDirectInputDevice8A**)((char*)this + 0x30))->SetCooperativeLevel(GetActiveWindow(), 2 | 4);
             *(unsigned int*)((char*)this + 4) |= 8;
         }
         else
         {
-            hr = (*(IDirectInputDevice8A**)((char*)this + 0x30))->SetCooperativeLevel(GetForegroundWindow(), 1 | 4);
+            hr = (*(IDirectInputDevice8A**)((char*)this + 0x30))->SetCooperativeLevel(GetActiveWindow(), 1 | 4);
             *(unsigned int*)((char*)this + 4) &= ~8;
         }
         switch (hr)

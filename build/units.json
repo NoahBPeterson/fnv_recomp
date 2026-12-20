@@ -2794,13 +2794,13 @@
     "?g_011f6d9c@@3VSetting@@A": "0x011f6d9c",
     "_BSAudio_Shutdown": "0x00ad7150",
     "_FUN_00ec61c0": "0x00ec61c0",
-    "_DirectSoundCreate8_00ee81e0@12": "0x00ee81e0",
+    "?DirectSoundCreate8_00ee81e0@@YGJPBXPAPAXPAX@Z": "0x00ee81e0",
     "___security_cookie": "0x011c16bc",
     "__ehhandler$??1BSGameSound@@UAE@XZ": "0x00f22b3a",
     "__ehhandler$?Create@FUN_00aea5c0@@QAEPAUFUN_00aeac20@@I@Z": "0x00f22beb",
     "__ehhandler$?Prepare@BSGameSound@@UAE_NXZ": "0x00f22b63",
     "__ehhandler$?SetWindow@BSWin32AudioInitialization@@QAEXH@Z": "0x00f22bbb",
-    "__imp__GetModuleHandleA@4": "0x00fdf454",
+    "__imp__CoInitialize@4": "0x00fdf454",
     "__real@3fb8000000000000": "0x01034200",
     "__real@42480000": "0x0101b268",
     "__real@7f7fffff": "0x01016970",
@@ -26516,7 +26516,7 @@
     },
     {
      "address": "0x00afc720",
-     "symbol": "?EnterInnerCriticalSection@FUN_00afc720_shell@@QAEXXZ",
+     "symbol": "??1?$NiPointer@VArchive@@@@QAE@XZ",
      "size": 65
     },
     {
@@ -26669,7 +26669,7 @@
     "?Archive_GetFileByFileEntry@ArchiveStand@fnv_00afa750@@QAEPAVArchiveFile@@PAUArchiveFileEntryStand@2@II@Z": "0x00afa750",
     "?DAT_011f4400@fnv_00af8e60@@3JC": "0x011f4400",
     "?DestroyCompressedArchiveFile@FUN_00afbfe0_shell@@QAEXXZ": "0x00afbfe0",
-    "?EnterInnerCriticalSection@FUN_00afc720_shell@@QAEXXZ": "0x00afc720",
+    "??1?$NiPointer@VArchive@@@@QAE@XZ": "0x00afc720",
     "?LoadBSAFileHook@fnv_00af4be0@@YAPAUPluginFile@1@PBDG_N@Z": "0x00af4be0",
     "?Archive_GetFileString@PathArchive@fnv_00af7800@@QAEPBDII@Z": "0x00af96d0",
     "?FindFile_00af9bf0@S_af9@fnv_00af5fa0@@QAE_NHHPAHHH@Z": "0x00af9bf0",
@@ -27089,7 +27089,6 @@
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
     "__imp__LeaveCriticalSection@4": "0x00fdf100",
-    "__imp__TryEnterCriticalSection@4": "0x00fdf1c4",
     "__real@4040000000000000": "0x0102f070",
     "__real@42000000": "0x0101e340",
     "__real@43000000": "0x0101e704",
@@ -120497,7 +120496,7 @@
     "__imp__FindClose@4": "0x00fdf064",
     "__imp__FindFirstFileA@8": "0x00fdf070",
     "__imp__FindNextFileA@8": "0x00fdf068",
-    "__imp__GetForegroundWindow@0": "0x00fdf2fc",
+    "__imp__GetActiveWindow@0": "0x00fdf2fc",
     "__imp__GetTickCount@0": "0x00fdf060",
     "__real@0000000000000000": "0x01012060",
     "__real@3e21af29": "0x01076f60",
@@ -137124,7 +137123,7 @@
     "__imp__CreateDirectoryA@8": "0x00fdf0b8",
     "__imp__DebugBreak@0": "0x00fdf0c8",
     "__imp__GetAsyncKeyState@4": "0x00fdf308",
-    "__imp__GetForegroundWindow@0": "0x00fdf2fc",
+    "__imp__GetActiveWindow@0": "0x00fdf2fc",
     "__imp__GetWindowLongA@8": "0x00fdf2e8",
     "__imp__SetWindowPos@28": "0x00fdf2a4",
     "__imp__WaitForSingleObject@8": "0x00fdf1c8",
@@ -186736,7 +186735,7 @@
     },
     {
      "address": "0x00442350",
-     "symbol": "?RunBackgroundClone@BackgroundCloneThread@@UAEXXZ",
+     "symbol": "?ThreadUpdate@BackgroundCloneThread@@UAEXXZ",
      "size": 355
     },
     {
@@ -188287,7 +188286,7 @@
     "?ReleaseAndInitScriptRunLock@FUN_00442550_shell@@QAEHXZ": "0x00442550",
     "?ReleaseScriptRunLock@ModelStub@@QAEXXZ": "0x0043acb0",
     "?ReleaseSemaphoreAndIncrement@FUN_00ae78e0_Class@@QAEXXZ": "0x00ae78e0",
-    "?RunBackgroundClone@BackgroundCloneThread@fnv_00442350@@QAEXXZ": "0x00442350",
+    "?ThreadUpdate@BackgroundCloneThread@@UAEXXZ": "0x00442350",
     "?RunIdleTask@OwnerX@fnv_00447980@@QAEXHH@Z": "0x00447980",
     "?RunVirtualMethod28@FUN_0043c610_shell@@QAEXXZ": "0x0043c610",
     "?SetFieldCToFive@@YIXPAD@Z": "0x00449150",
@@ -189883,7 +189882,7 @@
     "__ehhandler$?QueueTextureLoad@TextureLoader@@QAE_NPAVBSFileEntry@@HPAVQueuedFile@@@Z": "0x00eec6de",
     "__ehhandler$?ReleaseAllObjects@fnv_00448c10@@YI_NPAD@Z": "0x00eec4a8",
     "__ehhandler$?Run@QueuedFileLoad@@UAEXXZ": "0x00eec3a7",
-    "__ehhandler$?RunBackgroundClone@BackgroundCloneThread@@UAEXXZ": "0x00eec4a8",
+    "__ehhandler$?ThreadUpdate@BackgroundCloneThread@@UAEXXZ": "0x00eec4a8",
     "__ehhandler$?RunIdleTask@OwnerX@fnv_00447980@@QAEXHH@Z": "0x00eec893",
     "__ehhandler$?ExteriorCellLoader_ClearData@FUN_00527fc0_cls@@QAEXXZ": "0x00ef4ff0",
     "__ftol2": "0x00ec62f6",
@@ -228901,7 +228900,7 @@
     "__imp__GetFileSize@8": "0x00fdf084",
     "__imp__ReadFile@20": "0x00fdf080",
     "__imp__lstrcatA@8": "0x00fdf074",
-    "__imp__lstrcpy@8": "0x00fdf078",
+    "__imp__lstrcpyA@8": "0x00fdf078",
     "__mbsicmp": "0x0046fd30",
     "__mbsnicmp": "0x004564f0",
     "__real@3fc99999a0000000": "0x01018a90",
@@ -261424,10 +261423,10 @@
     "__ehhandler$?TESSaveLoadGame_SaveHeader@SaveHeader@@QAEXPAXPBD@Z": "0x00f13898",
     "__ftol2_sse": "0x00ec62c0",
     "__imp_?GetTickCount@@YGKXZ": "0x00fdf060",
-    "__imp__CoCreateGuid@4": "0x00fdf0e0",
+    "__imp__GetSystemTime@4": "0x00fdf0e0",
     "__imp__CreateDirectoryA@8": "0x00fdf0b8",
     "__imp__DeleteFileA@4": "0x00fdf0d4",
-    "__imp__GetSystemTime@4": "0x00fdf0d8",
+    "__imp__GetLocalTime@4": "0x00fdf0d8",
     "__imp__InterlockedCompareExchange@12": "0x00fdf1bc",
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
@@ -303806,7 +303805,7 @@
     },
     {
      "address": "0x00a5aa20",
-     "symbol": "?ConstructAVObject@@YIPAVNiAVObject@@PAV1@@Z",
+     "symbol": "??0NiAVObject@@QAE@XZ",
      "size": 108
     },
     {
@@ -303858,7 +303857,6 @@
     "??_7FUN_00b4e150@@6B@": "0x010a8f90",
     "??_C@_0BA@CPLGNDNJ@NiCollisionData?$AA@": "0x0109b0e8",
     "??_C@_0BC@CANEPBAA@NiCollisionSwitch?$AA@": "0x0109b0f8",
-    "?ConstructNiObjectNET@@YIPAVNiObjectNET@@PAV1@@Z": "0x00a5c200",
     "?DAT_0109b10c@@3DA": "0x0109b10c",
     "?DAT_0109b118@@3DA": "0x0109b118",
     "?DAT_0109b124@@3DA": "0x0109b124",
@@ -303891,16 +303889,13 @@
     "?LoadFromStream@Matrix3x3@@QAEXAAUNiStream@@@Z": "0x00a59a30",
     "?LoadNiObjectNET@@YAXXZ": "0x00a5c080",
     "?ReadMultipleLinkIDs@NiStream@@QAEIXZ": "0x00a64670",
-    "?Reset@Sub34@@QAEXXZ": "0x00a86bf0",
     "?UpdateTimeControllers@NiAVObject@@QAEXAAVNiUpdateData@@_N@Z": "0x004eff50",
     "?_Call_439090@LoadVector@@QAE_NPBX@Z": "0x00439090",
     "?_delete@@YAXPAXI@Z": "0x00aa1460",
     "?g_011f4428_arg1@@3QBDB": "0x011f4280",
-    "?g_NiAVObject_vtable@@3PAPBXA": "0x0109b00c",
     "?g_memoryManager@@3VMemoryManager@@A": "0x011f6238",
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
-    "__imp__IsBadCodePtr@4": "0x00fdf1c4",
     "__real@7f7fffff": "0x01016970",
     "?OnVisible@NiAVObject@@UAEXAAVNiCullingProcess@@@Z": "0x00a89af0",
     "?UpdateWorldBound@NiAVObject@@UAEXXZ": "0x00a29680",
@@ -549222,7 +549217,7 @@
     "?_ref_006815c0@Sub6815@@QAEXXZ": "0x006815c0",
     "?dtor@GlobalObject_004a9bf0@fnv_004a9c20@@QAEXXZ": "0x004a9cc0",
     "?g_011c63cc@@3UGlobalObject_0045cfe0@@A": "0x011c63cc",
-    "?g_acB4A30ComputerName@@3PADA": "0x011c5fa0",
+    "?xg_PlayerName@@3PADA": "0x011c5fa0",
     "?g_d100@@3NA": "0x01017a40",
     "?g_kRefBoolMap4A8@@3VRefBoolMap4A8@@A": "0x011c5c40",
     "?memset@@YAPAXPAXHI@Z": "0x00403d30",
@@ -549269,7 +549264,7 @@
     "__ehhandler$?GetOrCreateInstance@@YAPAUFUN_004b0880@@_N@Z": "0x00f109cb",
     "__ehhandler$?PopFront@FUN_004a4860_cls@@QAE?AV?$NiPointer@VNiNode@@@@XZ": "0x00ef7971",
     "__ehhandler$?TrimTrailingNullPointers@Pn4afe@@QAEXXZ": "0x00efea18",
-    "__imp__GetComputerNameA@8": "0x00fdf014",
+    "__imp__GetUserNameA@8": "0x00fdf014",
     "__real@3f000000": "0x01016248",
     "__real@3fe0000000000000": "0x01011588",
     "__real@3ff6a09e60000000": "0x0101ff98",
@@ -592625,7 +592620,7 @@
     },
     {
      "address": "0x00a25e00",
-     "symbol": "?Object_LstrcpyA_Thunk@@YAPADPAD0@Z",
+     "symbol": "?CompareRecordFileTimes@@YAJPBX0@Z",
      "size": 25
     },
     {
@@ -592839,7 +592834,7 @@
     "__imp__GetPrivateProfileStringA@24": "0x00fdf164",
     "__imp__GetTickCount@0": "0x00fdf060",
     "__imp__WritePrivateProfileStringA@16": "0x00fdf0bc",
-    "__imp__lstrcpyA@8": "0x00fdf06c",
+    "__imp__CompareFileTime@8": "0x00fdf06c",
     "__real@4000000000000000": "0x01011590",
     "__real@408f400000000000": "0x01017b70",
     "__real@40efffe000000000": "0x010217d0",
@@ -601297,7 +601292,7 @@
     "__imp__CompareFileTime@8": "0x00fdf06c",
     "__imp__CreateSemaphoreA@16": "0x00fdf0b4",
     "__imp__CreateThread@24": "0x00fdf124",
-    "__imp__DestroyWindow@4": "0x00fdf058",
+    "__imp__DeleteCriticalSection@4": "0x00fdf058",
     "__imp__EnterCriticalSection@4": "0x00fdf05c",
     "__imp__FindClose@4": "0x00fdf064",
     "__imp__FindFirstFileA@4": "0x00fdf070",
@@ -601319,7 +601314,7 @@
     "_wcslen": "0x00ecdb00",
     "$SG77963": "0x010a4830",
     "$SG77972": "0x010a4834",
-    "__imp__fnv_Import_CloseHandle_00fdf07c@4": "0x00fdf07c"
+    "__imp__CloseHandle@4": "0x00fdf07c"
    }
   },
   {
@@ -607567,7 +607562,7 @@
     },
     {
      "address": "0x00ba1230",
-     "symbol": "?FUN_00ba1230@FUN_00ba1230_Class@@QAEPAX_N@Z",
+     "symbol": "??_GFUN_00ba0400@@UAEPAXI@Z",
      "size": 32
     },
     {
@@ -609174,7 +609169,7 @@
     "?FUN_00b8ab10@S00ba1770_Param@@QAEXHH@Z": "0x00b8ab10",
     "?FUN_00b9efa0@List_b9fcc0@@QAE?AURefPtr_b9fcc0@@AAPAX@Z": "0x00b9efa0",
     "?FUN_00b9fcc0@List_b9fcc0@@QAE?AURefPtr_b9fcc0@@ABU2@@Z": "0x00b9fcc0",
-    "?FUN_00ba0400@@YAXXZ": "0x00ba0400",
+    "??1FUN_00ba0400@@UAE@XZ": "0x00ba0400",
     "?FUN_00ba12d0@fnv_00ba1750@@YAXXZ": "0x00ba12d0",
     "?ImageSpaceTexture_SetBorrowed@IST@@QAEXH@Z": "0x00ba3750",
     "?ImageSpaceTexture_GetRenderedTexture@IST@@QAEPAXXZ": "0x00ba3770",
@@ -609465,7 +609460,6 @@
     "__imp__CreateSemaphoreA@16": "0x00fdf0b4",
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
-    "__imp__TryEnterCriticalSection@4": "0x00fdf1c4",
     "__real@3c23d70a": "0x01013ea4",
     "__real@3d4ccccd": "0x010181bc",
     "__real@3dcccccd": "0x0101e2bc",
@@ -613963,7 +613957,7 @@
     },
     {
      "address": "0x00c3f130",
-     "symbol": "?FUN_00c3f130@FUN_00c42f00_Class@@QAEPAXI@Z",
+     "symbol": "??_GBSTaskThread@@UAEPAXI@Z",
      "size": 46
     },
     {
@@ -614101,7 +614095,7 @@
     "?DAT_01202fa0@fnv_00c3bc80@@3PADA": "0x01202fa0",
     "?Deallocate@C3D3E0Heap@@QAEXPAX@Z": "0x00aa4060",
     "?Deallocate@MemoryManager@@QAEXPAX@Z": "0x00aa4060",
-    "?DestroyResources@FUN_00c42f00_Class@@QAEXXZ": "0x00c42f00",
+    "??1BSTaskThread@@UAE@XZ": "0x00c42f00",
     "?BSTask_int64_DecRefCount@@YIXPAX@Z": "0x0044dd60",
     "?BSTaskManager_int64_RemoveTask@FUN_00c3fca0_Class@@QAEXPAX@Z": "0x0044e050",
     "?NiTPointerAllocator_unsigned_int_Deallocate@FUN_00c3a4b0_sub@@QAEXPAUFUN_00c3a4b0_node@@@Z": "0x0045cee0",
@@ -614860,12 +614854,12 @@
     },
     {
      "address": "0x00c42da0",
-     "symbol": "?BSTaskThread_ThreadProc@@YGHPAUFUN_00c42da0_Class@@@Z",
+     "symbol": "?ThreadProc@BSTaskThread@@SGKPAX@Z",
      "size": 37
     },
     {
      "address": "0x00c42f00",
-     "symbol": "?DestroyResources@@YIXPAX@Z",
+     "symbol": "??1BSTaskThread@@UAE@XZ",
      "size": 72
     },
     {
@@ -616456,7 +616450,7 @@
     "?Deallocate@MemoryManager@fnv_00c4a990@@QAEXPAX@Z": "0x00aa4060",
     "?Deallocate@MemoryManager@fnv_00c54d70@@QAEXPAX@Z": "0x00aa4060",
     "?DestroyEntries@S_00c422d0_Foo@@QAEXXZ": "0x00c422d0",
-    "?DestroyResources@@YIXPAX@Z": "0x00c42f00",
+    "??1BSTaskThread@@UAE@XZ": "0x00c42f00",
     "?Equals@FUN_00c5f100_cls@@QAE_NPAV1@@Z": "0x00c5f100",
     "?EvaluateQuery@DecisionTree@@QAE_NPAUSSNode@@@Z": "0x00c49560",
     "?EvaluateQuinticPolynomial@@YAMM@Z": "0x00c5d2b0",
@@ -616621,7 +616615,7 @@
     "?DAT_010a2720@@3IA": "0x010a2720",
     "?DAT_010c1040@@3IA": "0x010c1040",
     "?DAT_010c1670@@3HA": "0x010c1670",
-    "?DAT_010c1844@@3HA": "0x010c1844",
+    "??_7BSTaskThread@@6B@": "0x010c1844",
     "?DAT_010c1854@@3HA": "0x010c1854",
     "?DAT_010c195c@@3HA": "0x010c195c",
     "?DAT_010c1b2c@@3HA": "0x010c1b2c",
@@ -617030,7 +617024,7 @@
     "__ehhandler$?BSMasterParticleSystem_CreateObject@fnv_00c5e5a0@@YAPAUFUN_00c5da70_Class@1@XZ": "0x00f2fe48",
     "__ehhandler$?BSNiNode_CreateClone@CloneOwnerObj@@QAEPAUCloneNode@@PAX@Z": "0x00f2ff73",
     "__imp__DebugBreak@0": "0x00fdf0c8",
-    "__imp__DeleteObject@4": "0x00fdf07c",
+    "__imp__CloseHandle@4": "0x00fdf07c",
     "__imp__EnterCriticalSection@4": "0x00fdf05c",
     "__imp__GetCurrentThreadId@0": "0x00fdf1d0",
     "__imp__InterlockedCompareExchange@12": "0x00fdf1bc",
@@ -617092,7 +617086,7 @@
     "$SG81737": "0x010c2e48",
     "$SG71515": "0x010c2f98",
     "$SG71520": "0x010c2f84",
-    "__imp__fnv_Import_SuspendThread_00fdf15c@4": "0x00fdf15c",
+    "__imp__SuspendThread@4": "0x00fdf15c",
     "??0BSScissorTriShape@@QAE@GPAVNiPoint3@@0PAVNiColorA@@PAVNiPoint2@@GW4NiGeometryData__DataFlags@@GPAGHHHH@Z": "0x00c5cf30",
     "??0NiTriShape@@QAE@GPAVNiPoint3@@0PAVNiColorA@@PAVNiPoint2@@GW4NiGeometryData__DataFlags@@GPAG@Z": "0x00a74410",
     "??_7BSScissorTriShape@@6B@": "0x010c2e7c",
@@ -617267,7 +617261,7 @@
     },
     {
      "address": "0x00c42dd0",
-     "symbol": "??0FUN_00c42dd0@@QAE@HPBD@Z",
+     "symbol": "??0BSTaskThread@@QAE@IPBD@Z",
      "size": 292
     },
     {
@@ -617958,7 +617952,7 @@
     "??_7C55010Obj@@6B@": "0x010c2b64",
     "??_7FNV_Base_c40aa0@@6B@": "0x01017458",
     "??_7FUN_00c40aa0@@6B@": "0x010c1760",
-    "??_7FUN_00c42dd0@@6B@": "0x010c1844",
+    "??_7BSTaskThread@@6B@": "0x010c1844",
     "??_7FUN_00c46af0@mb@@6B@": "0x010c1d14",
     "??_7FUN_00c504e0@@6B@": "0x010c23fc",
     "??_7FUN_00c517b0@fnv_00c517b0@@6B@": "0x010c2714",
@@ -618158,7 +618152,7 @@
     "?_NiMalloc_00aa1070@fnv_00c5a0f0@@YAPAXI@Z": "0x00aa1070",
     "?_NiFree_00aa10f0@@YAXPAX@Z": "0x00aa10f0",
     "?Object_DispatchCommandFour@@YAPAXI@Z": "0x00aa13e0",
-    "?FUN_00aa2740@@YAXKPBD@Z": "0x00aa2740",
+    "?SetDebuggerThreadName@@YAXKPBD@Z": "0x00aa2740",
     "?Game_DoHeapAlloc@Alloc086@@QAEPAXI@Z": "0x00aa3e40",
     "?Game_DoHeapAlloc@FUN_00aa3e40_alloc@fnv_00c58f00@@QAEPAXI@Z": "0x00aa3e40",
     "?Game_DoHeapAlloc@MemMgrQ@fnv_00c42180@@QAEPAXI@Z": "0x00aa3e40",
@@ -618192,7 +618186,7 @@
     "?LockFreeMap_int64_NiPointer_BSTask_int64_LockFreeMapInterface_GetNext@Bucket40@@QAE_NPA_JH@Z": "0x00c42560",
     "?LockFreeMap_TESObjectREFR_NiPointer_QueuedReference_LockFreeMapInterface_ScanForDeletedNodes@Pool41f40_cls@@QAEXXZ": "0x00c42960",
     "?StepUntilStateIsZero@FUN_00c42b40_cls@@QAEXXZ": "0x00c42b40",
-    "?BSTaskThread_ThreadProc@@YGHPAUFUN_00c42da0_Class@@@Z": "0x00c42da0",
+    "?ThreadProc@BSTaskThread@@SGKPAX@Z": "0x00c42da0",
     "?BSXFlags_Init@FUN_00c42ff0@@QAEXXZ": "0x00c43470",
     "?BSXFlags_Init@Node_c42f70@@QAEXXZ": "0x00c43470",
     "?FUN_00c4a070@CommandRecords@@QAEXH_N@Z": "0x00c4a070",
@@ -618312,7 +618306,7 @@
     "_FUN_00fdf1c0": "0x00fdf1c0",
     "___security_cookie": "0x011c16bc",
     "__ehhandler$??0FUN_00c42180@fnv_00c42180@@QAE@I@Z": "0x00f2e128",
-    "__ehhandler$??0FUN_00c42dd0@@QAE@HPBD@Z": "0x00f2e346",
+    "__ehhandler$??0BSTaskThread@@QAE@IPBD@Z": "0x00f2e346",
     "__ehhandler$??0FUN_00c42ff0@@QAE@H@Z": "0x00f2e39b",
     "__ehhandler$??0FUN_00c436a0@@QAE@PAUAVX@@@Z": "0x00f2e418",
     "__ehhandler$??0FUN_00c44980@fnv_00c44980@@QAE@XZ": "0x00f2e49e",
@@ -652231,7 +652225,7 @@
     },
     {
      "address": "0x00ec1fb0",
-     "symbol": "?DisableThreadPriorityBoost@FUN_00ec1fb0_class@@QAEXXZ",
+     "symbol": "?PauseBink@FUN_00ec1fb0_class@@QAEXXZ",
      "size": 25
     },
     {
@@ -652335,7 +652329,7 @@
     "?DAT_0126fae4@@3HA": "0x0126fae4",
     "?Deallocate@MemoryManager@@QAEXPAX@Z": "0x00aa4060",
     "?DecodeBinkFrame@@YAEPAUFUN_00ec14d0_bink@@IH@Z": "0x00ec14d0",
-    "?DisableThreadPriorityBoost@FUN_00ec1fb0_class@@QAEXXZ": "0x00ec1fb0",
+    "?PauseBink@FUN_00ec1fb0_class@@QAEXXZ": "0x00ec1fb0",
     "?FNV_Warning@@YAXPBD@Z": "0x005b5e40",
     "?FNV_Warning@@YAXPBDZZ": "0x005b5e40",
     "?ProgramFlow@@YAXPBDZZ": "0x0040fbe0",
@@ -652407,7 +652401,6 @@
     "__imp__ReleaseSemaphore@12": "0x00fdf1b4",
     "__imp__ResumeThread@4": "0x00fdf158",
     "__imp__SetThreadPriority@8": "0x00fdf11c",
-    "__imp__SetThreadPriorityBoost@8": "0x00fdf3b0",
     "__imp__Sleep@4": "0x00fdf104",
     "__imp__TranslateMessage@4": "0x00fdf298",
     "__imp__WaitForSingleObject@8": "0x00fdf1c8",
@@ -657858,7 +657851,7 @@
     "__imp__FindFirstFileA@8": "0x00fdf070",
     "__imp__FindNextFileA@8": "0x00fdf068",
     "__imp__lstrcatA@8": "0x00fdf074",
-    "__imp__lstrcpy@8": "0x00fdf078",
+    "__imp__lstrcpyA@8": "0x00fdf078",
     "$SG6890": "0x01081a4c",
     "$SG6900": "0x0104f208"
    }

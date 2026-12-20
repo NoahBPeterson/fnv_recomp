@@ -69,13 +69,15 @@ unsigned int FUN_00a25d50_Class::GetField14278()
     return *(unsigned int*)((char*)this + 0x14278);
 }
 
-extern "C" __declspec(dllimport) char* __stdcall lstrcpyA(char* dst, const char* src);
+struct _FILETIME;
+extern "C" __declspec(dllimport) long __stdcall CompareFileTime(const _FILETIME*, const _FILETIME*);
 
 // @fnv 0x00a25e00
-// src: GUESS 0x00a25e00 (confidence: medium)
-char* __cdecl Object_LstrcpyA_Thunk(char* dst, char* src)
+// PC 00a25e11: return the signed comparison of two inline file times.
+long __cdecl CompareRecordFileTimes(const void* left, const void* right)
 {
-    return lstrcpyA(dst + 4, src + 4);
+    return CompareFileTime(reinterpret_cast<const _FILETIME*>(static_cast<const char*>(left) + 4),
+                           reinterpret_cast<const _FILETIME*>(static_cast<const char*>(right) + 4));
 }
 
 struct FUN_00a24f10_Class

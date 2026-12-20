@@ -10,7 +10,7 @@ class BackgroundCloneThread : public BSTaskThread
 public:
     BackgroundCloneThread(unsigned int aiMaxThreads);
     virtual ~BackgroundCloneThread();
-    virtual void RunBackgroundClone();
+    void ThreadUpdate() override;
 
     void* __thiscall FUN_00442290(unsigned int flags);
 

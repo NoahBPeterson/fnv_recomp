@@ -302,12 +302,7 @@ struct FUN_00c42b60_class
     void ProcessEntries_00c42b60();
 };
 void __cdecl EnsureArenaAllocated(void*);
-struct FUN_00c42da0_Class
-{
-    virtual void vfn_0000();
-    virtual void vfn_0004();
-};
-int __stdcall BSTaskThread_ThreadProc(FUN_00c42da0_Class* p);
+#include "../../include/BSTaskThread.h"
 struct FUN_00c430a0_class
 {
     int __thiscall BSXFlags_CreateClone(int);
@@ -4780,58 +4775,25 @@ FUN_00c40aa0::~FUN_00c40aa0()
     ((FNV_MM_c40aa0*)&DAT_011f6238)->Deallocate(pvMem);
 }
 
-typedef void* HANDLE;
-typedef unsigned long(__stdcall* LPTHREAD_START_ROUTINE)(void*);
-void __cdecl FUN_00aa2740(unsigned long, const char*);
-struct Semaphore42A
-{
-    long count;
-    HANDLE handle;
-    long maximum;
-    Semaphore42A()
-    {
-        count = 0;
-        maximum = 0x7fffffff;
-        handle = CreateSemaphoreA(0, count, maximum, 0);
-    }
-    ~Semaphore42A();
-};
-struct Semaphore42B
-{
-    long count;
-    HANDLE handle;
-    long maximum;
-    Semaphore42B()
-    {
-        count = 1;
-        maximum = 1;
-        handle = CreateSemaphoreA(0, count, maximum, 0);
-    }
-    ~Semaphore42B();
-};
-struct FUN_00c42dd0
-{
-    virtual void vfn();
-    HANDLE thread;
-    unsigned long threadId;
-    Semaphore42A first;
-    Semaphore42B second;
-    int unk24;
-    int unk28;
-    unsigned long unk2c;
-    FUN_00c42dd0(int, const char* apThreadName);
-};
+void __cdecl SetDebuggerThreadName(unsigned long, const char*);
+
+BSTaskThread::Semaphore::Semaphore(long initial, long maximum)
+    : iCount(initial), hSemaphore(CreateSemaphoreA(nullptr, initial, maximum, nullptr)), iMaxCount(maximum)
+{}
+
+static_assert(sizeof(void*) != 4 || (sizeof(BSTaskThread) == 0x30 &&
+              offsetof(BSTaskThread, kStartSemaphore) == 0x0c && offsetof(BSTaskThread, PauseSemaphore) == 0x18 &&
+              offsetof(BSTaskThread, HavokThreadMemory) == 0x24 && offsetof(BSTaskThread, uiOwnerThreadID) == 0x2c));
+
 // @fnv 0x00c42dd0
-// pdb: BSTaskThread::BSTaskThread | BSTaskManager_Xenon.obj | retail, call graph (shared callers), high
-// pdb params: aiProcessor, apThreadName
-FUN_00c42dd0::FUN_00c42dd0(int, const char* apThreadName)
+BSTaskThread::BSTaskThread(unsigned int, const char* apThreadName)
+    : kStartSemaphore(0, 0x7fffffff), PauseSemaphore(1, 1)
 {
-    thread = CreateThread(0, 0, (LPTHREAD_START_ROUTINE)BSTaskThread_ThreadProc, this, 4, &threadId);
+    hThreadHandle = CreateThread(nullptr, 0, ThreadProc, this, CREATE_SUSPENDED, &iThreadID);
     if (apThreadName)
-        FUN_00aa2740(threadId, apThreadName);
-    unk24 = 0;
-    unk28 = 0;
-    unk2c = threadId;
+        SetDebuggerThreadName(iThreadID, apThreadName);
+    HavokThreadMemory = {};
+    uiOwnerThreadID = iThreadID;
 }
 
 extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();

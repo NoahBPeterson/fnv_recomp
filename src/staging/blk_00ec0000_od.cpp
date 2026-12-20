@@ -213,7 +213,7 @@ unsigned char FUN_00ec1f60_Class::InitAndCheck(int aiValue, unsigned char b)
 void __cdecl FNV_Warning(const char*);
 struct FUN_00ec1fb0_class
 {
-    void __thiscall DisableThreadPriorityBoost();
+    void __thiscall PauseBink();
 };
 struct FUN_00ec2a10_class
 {
@@ -224,7 +224,7 @@ struct FUN_00ec2a10_class
     int m_0010;
     void __thiscall MoviePlayer_Pause();
 };
-// If a movie is set, warns when another is already paused, calls DisableThreadPriorityBoost on it, stores it as the paused movie and clears the active movie pointer.
+// If a movie is set, warns when another is already paused, calls PauseBink on it, stores it as the paused movie and clears the active movie pointer.
 // @fnv 0x00ec2a10
 // src: XBOX_DEBUG_PDB 0x00ec2a10
 // pdb: MoviePlayer::Pause | MoviePlayer.obj | debug, unique string literal, high
@@ -235,7 +235,7 @@ void __thiscall FUN_00ec2a10_class::MoviePlayer_Pause()
     if (m_0010)
         FNV_Warning(
             "DEFAULT: Trying to pause a movie while another movie is already paused.  This is not currently supported.");
-    ((FUN_00ec1fb0_class*)m_000c)->DisableThreadPriorityBoost();
+    ((FUN_00ec1fb0_class*)m_000c)->PauseBink();
     m_0010 = m_000c;
     m_000c = 0;
 }
@@ -1010,16 +1010,15 @@ FUN_00ec1ee0_cls* FUN_00ec1ee0_cls::FUN_00ec1ee0(unsigned int auiFlags)
 }
 }  // namespace fnv_00ec1ee0
 
-extern "C" __declspec(dllimport) int __stdcall SetThreadPriorityBoost(void* hThread, int fDisable);
+// PC 00ec1fbf and 00ec1fdf call the same external movie API.
+extern "C" __declspec(dllimport) void __stdcall _BinkPause_8(void*, int);
 
 // @fnv 0x00ec1fb0
 // pdb: Movie::Pause | MoviePlayer.obj | debug, object-file gap fill, medium
-void FUN_00ec1fb0_class::DisableThreadPriorityBoost()
+void FUN_00ec1fb0_class::PauseBink()
 {
-    SetThreadPriorityBoost(reinterpret_cast<void*>(reinterpret_cast<int*>(this)[0]), 1);
+    _BinkPause_8(*reinterpret_cast<void**>(this), 1);
 }
-
-extern "C" __declspec(dllimport) void __stdcall _BinkPause_8(void*, int);
 
 // @fnv 0x00ec1fd0
 // pdb: Movie::Resume | MoviePlayer.obj | debug, object-file gap fill, medium

@@ -18,8 +18,8 @@ static_assert(sizeof(Bindings) == 112, "four control maps");
 
 class Controls;
 Controls* Instance() noexcept;
-void Create(void* instance, void* window);
-bool RecreateMouse(void* window, bool nonExclusive);
+void Create(void* instance);
+bool RecreateMouse(bool nonExclusive);
 bool MouseNonExclusive();
 void Poll();
 void ClearActions();

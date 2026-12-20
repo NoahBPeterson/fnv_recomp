@@ -17,7 +17,7 @@ def port_input_menu(source):
                             'FnvInput::SetRumblePreference(apUOpt->field_14 == 1);')
     source = source.replace('g_011e0850.GetBoolValue()', 'FnvInput::RumblePreference()')
     for begin, end in (
-        ('struct HWND__;\nextern "C" __declspec(dllimport) HWND__* __stdcall GetForegroundWindow();',
+        ('struct HWND__;\nextern "C" __declspec(dllimport) HWND__* __stdcall GetActiveWindow();',
          'struct FUN_007cf5c0_Class'),
         ('struct Input151\n{', 'struct Settings151\n{'),
         ('static InputDevice_7d* GetInputDevice_7d()', 'static void ShowInvalidBindingMessage_7d()'),
@@ -357,7 +357,7 @@ def port_controls(source, path):
         source = source.replace('DAT_011dea0c->GetInputControls()->Controls_IsMouseInBackground()',
                                 'FnvInput::MouseNonExclusive()')
         source = source.replace('DAT_011dea0c->GetInputControls()->RecreateDevice(1);',
-                                'FnvInput::RecreateMouse(FnvStartup::MainWindow(main), true);')
+                                'FnvInput::RecreateMouse(true);')
         source = source.replace('DAT_011dea0c->GetInputControls()', 'FnvInput::Instance()')
         source = source.replace('DAT_011dea0c->GetThreadId()', 'FnvStartup::MainThread(main)')
         return '#include "fnv_native_controls.h"\n#include "fnv_startup_state.h"\n' + source.replace(

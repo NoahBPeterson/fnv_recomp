@@ -88,11 +88,10 @@ public:
     unsigned short status = 0;
     Bindings bindings;
 
-    Controls(void* instance, HWND window, bool useJoystick, bool backgroundKeyboard, bool backgroundMouse);
+    Controls(void* instance, bool useJoystick, bool backgroundKeyboard, bool backgroundMouse);
     Controls(const Controls&) = delete;
     Controls& operator=(const Controls&) = delete;
     ~Controls();
-    struct Enumeration { Controls& owner; HWND window; };
     static BOOL CALLBACK AddJoystick(const DIDEVICEINSTANCEA*, void*);
 };
 
@@ -103,8 +102,7 @@ static_assert(sizeof(Controls) == (sizeof(void*) == 4 ? 0x1c04 : 0x1c40), "contr
 
 // 00a24830, 00a236f0, 00a23740. Configure at most eight physical controllers.
 BOOL CALLBACK Controls::AddJoystick(const DIDEVICEINSTANCEA* instance, void* context) {
-    const auto& enumeration = *static_cast<Enumeration*>(context);
-    auto& owner = enumeration.owner;
+    auto& owner = *static_cast<Controls*>(context);
     const auto type = GET_DIDEVICE_TYPE(instance->dwDevType);
     if (type != DI8DEVTYPE_JOYSTICK && type != DI8DEVTYPE_GAMEPAD)
         return DIENUM_CONTINUE;
@@ -113,7 +111,7 @@ BOOL CALLBACK Controls::AddJoystick(const DIDEVICEINSTANCEA* instance, void* con
     IDirectInputDevice8A* device = nullptr;
     if (FAILED(owner.input->CreateDevice(instance->guidInstance, &device, nullptr)))
         return DIENUM_CONTINUE;
-    if (FAILED(device->SetCooperativeLevel(enumeration.window, DISCL_NONEXCLUSIVE | DISCL_FOREGROUND)) ||
+    if (FAILED(device->SetCooperativeLevel(GetActiveWindow(), DISCL_NONEXCLUSIVE | DISCL_FOREGROUND)) ||
         FAILED(device->SetDataFormat(&c_dfDIJoystick))) {
         ReleaseDevice(device);
         return DIENUM_CONTINUE;
@@ -131,7 +129,7 @@ BOOL CALLBACK Controls::AddJoystick(const DIDEVICEINSTANCEA* instance, void* con
     return owner.count < 8 ? DIENUM_CONTINUE : DIENUM_STOP;
 }
 
-Controls::Controls(void* instance, HWND window, bool useJoystick, bool backgroundKeyboard, bool backgroundMouse) {
+Controls::Controls(void* instance, bool useJoystick, bool backgroundKeyboard, bool backgroundMouse) {
     // Complete fallible allocations before acquiring any COM resources.
     auto channels = std::make_unique<Rumble>();
     auto idle = std::make_unique<RumbleEvent>();
@@ -145,13 +143,12 @@ Controls::Controls(void* instance, HWND window, bool useJoystick, bool backgroun
     if (SUCCEEDED(DirectInput8Create(static_cast<HINSTANCE>(instance), DIRECTINPUT_VERSION,
                                     IID_IDirectInput8A, reinterpret_cast<void**>(&input), nullptr))) {
         if (useJoystick) {
-            Enumeration enumeration{*this, window};
-            input->EnumDevices(DI8DEVCLASS_GAMECTRL, AddJoystick, &enumeration, DIEDFL_ATTACHEDONLY);
+            input->EnumDevices(DI8DEVCLASS_GAMECTRL, AddJoystick, this, DIEDFL_ATTACHEDONLY);
             if (count)
                 flags |= 1;
         }
         if (SUCCEEDED(input->CreateDevice(GUID_SysKeyboard, &keyboard, nullptr))) {
-            keyboard->SetCooperativeLevel(window, DISCL_NOWINKEY | DISCL_FOREGROUND |
+            keyboard->SetCooperativeLevel(GetActiveWindow(), DISCL_NOWINKEY | DISCL_FOREGROUND |
                                                   (backgroundKeyboard ? DISCL_NONEXCLUSIVE : DISCL_EXCLUSIVE));
             if (SUCCEEDED(keyboard->SetDataFormat(&c_dfDIKeyboard))) {
                 flags |= 4;
@@ -160,7 +157,7 @@ Controls::Controls(void* instance, HWND window, bool useJoystick, bool backgroun
             } else
                 ReleaseDevice(keyboard);
         }
-        Detail::ReplaceMouse(*this, window, backgroundMouse);
+        Detail::ReplaceMouse(*this, GetActiveWindow(), backgroundMouse);
     }
     bindings.Defaults(4, count != 0);
     // Both idle channels begin on the same event (00a262d0, 00a26310).
@@ -206,10 +203,10 @@ bool MouseNonExclusive() {
     std::lock_guard guard(deviceLock);
     return controls && (controls->flags & 8u);
 }
-bool RecreateMouse(void* window, bool nonExclusive) {
+bool RecreateMouse(bool nonExclusive) {
     std::lock_guard guard(deviceLock);
     return controls && controls->mouse &&
-           Detail::ReplaceMouse(*controls, static_cast<HWND>(window), nonExclusive);
+           Detail::ReplaceMouse(*controls, GetActiveWindow(), nonExclusive);
 }
 void Poll() {
     std::lock_guard guard(deviceLock);
@@ -337,10 +334,10 @@ int ControllerAxis(int axis) {
     }
     return 0;
 }
-void Create(void* instance, void* window) {
+void Create(void* instance) {
     Destroy();
     std::lock_guard guard(deviceLock);
-    controls = new Controls(instance, static_cast<HWND>(window), *g_011f35d0.Bool(),
+    controls = new Controls(instance, *g_011f35d0.Bool(),
                             *g_011f35dc.Bool(), *g_011f35e8.Bool());
     controls->controllerDisabled = ControllerDisabled();
     controls->rumbleEnabled = RumblePreference();

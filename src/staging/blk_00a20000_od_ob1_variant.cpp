@@ -47,8 +47,6 @@ struct FUN_00a25d50_Class
 {
     unsigned int GetField14278();
 };
-extern "C" __declspec(dllimport) char* __stdcall lstrcpyA(char* dst, const char* src);
-char* __cdecl Object_LstrcpyA_Thunk(char* dst, char* src);
 struct FUN_00a24f10_Class
 {
     unsigned int Controls_GetKeybind(unsigned int i);

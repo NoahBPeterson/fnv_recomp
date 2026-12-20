@@ -305,22 +305,8 @@ const char* const* __cdecl SpeedTreeShaderPPLightingProperty_GetRTTI()
 }
 
 extern MemoryManager g_memoryManager;
-void __cdecl FUN_00ba0400();
-struct FUN_00ba1230_Class
-{
-    void* __thiscall FUN_00ba1230(bool flag);
-};
-// @fnv 0x00ba1230
-// pdb: BSSimpleArray<NiPoint2,1024>::GetAt | ImageSpaceEffectWaterDisplacement.obj | debug, object-file run extension, low
-// pdb params: aiIndex
-void* __thiscall FUN_00ba1230_Class::FUN_00ba1230(bool flag)
-{
-    void* p = this;
-    FUN_00ba0400();
-    if (flag & 1)
-        g_memoryManager.Deallocate(p);
-    return p;
-}
+// PC 00ba1230 is the scalar deleting destructor of the 00ba0400 class.
+// MSVC supplies the flag handling and passes this to the destructor.
 
 namespace fnv_00ba1750 {
 extern MemoryManager g_memoryManager;
@@ -14332,27 +14318,6 @@ class Sub_ba
     void Remove(unsigned int aiIndex, Elem_ba** ppOut);
 };
 
-class Lock_ba
-{
-  public:
-    virtual void v00();
-    virtual void v04();
-    CRITICAL_SECTION cs;
-};
-
-class LockMember_ba
-{
-  public:
-    Lock_ba* m_pLock;
-    ~LockMember_ba()
-    {
-        Lock_ba* pLock = m_pLock;
-        if (pLock != 0 && !TryEnterCriticalSection(&pLock->cs))
-        {
-            pLock->v04();
-        }
-    }
-};
 
 class FUN_00ba0400 : public BaseObj_ba
 {
@@ -14362,9 +14327,13 @@ class FUN_00ba0400 : public BaseObj_ba
     Elem_ba** m_pArr;
     int unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
     int unk40, unk44, unk48, unk4c, unk50, unk54;
-    LockMember_ba m_58;
+    NiPointer<NiRefObject> m_spResource; // PC +0x58, released after the nine elements.
     virtual ~FUN_00ba0400();
+    static void operator delete(void* storage) noexcept { g_memoryManager.Deallocate(storage); }
 };
+#if defined(_M_IX86)
+static_assert(offsetof(FUN_00ba0400, m_spResource) == 0x58);
+#endif
 
 // Deletes each non-null element of m_pArr and removes it from m_18 for all 9 slots.
 // @fnv 0x00ba0400

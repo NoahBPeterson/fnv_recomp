@@ -1324,32 +1324,9 @@ int FUN_00afc400_shell::CompressedArchiveFile_DoWrite(int a, int b)
     return 0;
 }
 
-struct Inner
-{
-    virtual void Slot0();
-    virtual void Slot1();
-    int field;
-};
-
-struct FUN_00afc720_shell
-{
-    Archive* owner;
-    void EnterInnerCriticalSection();
-};
-// If owner is set, tries to enter the critical section in owner->inner and calls Slot1 when that fails.
-// @fnv 0x00afc720
-// pdb: CompressedArchiveFile::GetDecompressionContext | Archive.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiPointer<Archive>::~NiPointer<Archive>
-// pdb locals: isize
-void FUN_00afc720_shell::EnterInnerCriticalSection()
-{
-    if (owner)
-    {
-        Inner* p = reinterpret_cast<Inner*>(reinterpret_cast<char*>(owner) + sizeof(BSFile));
-        if (!TryEnterCriticalSection((CRITICAL_SECTION*)&p->field))
-            p->Slot1();
-    }
-}
+// PC 00afc720 releases a NiPointer<Archive>. The shared destructor in
+// NiPointer.h adjusts to Archive's NiRefObject base and calls DeleteThis
+// only on the last release. This is not a critical-section operation.
 
 namespace fnv_00afcd10 {
 extern MemoryManager g_memoryManager;
@@ -3201,12 +3178,6 @@ struct FUN_00afb520_mm
 };
 extern FUN_00afb520_mm DAT_011f6238;
 
-struct FUN_00afb520_sub
-{
-    virtual void Slot0();
-    virtual void Slot1();
-    int unk08;
-};
 
 // @fnv 0x00afb520
 // pdb: ArchiveFile::~ArchiveFile | Archive.obj | retail, upstream name already matches, high
@@ -3219,20 +3190,8 @@ ArchiveFile::~ArchiveFile()
     }
     m_pBuffer = 0;
     m_bGood = 0;
-    {
-        FUN_00afb520_sub* sub;
-        {
-            int* pSp = reinterpret_cast<int*>(&m_pArchive);
-            if (*pSp != 0)
-            {
-                sub = (FUN_00afb520_sub*)((char*)(*pSp) + 0x158);
-                if (TryEnterCriticalSection((CRITICAL_SECTION*)&sub->unk08) == 0)
-                {
-                    sub->Slot1();
-                }
-            }
-        }
-    }
+    if (m_pArchive)
+        m_pArchive->DecRefCount();
 }
 
 extern int DAT_010a2484;

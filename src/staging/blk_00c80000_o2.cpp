@@ -1058,11 +1058,7 @@ extern unsigned int DAT_01267e48;
 extern "C" __declspec(dllimport) void __stdcall ArenaEnterCriticalSection(void*);
 extern "C" __declspec(dllimport) void __stdcall ArenaLeaveCriticalSection(void*);
 
-struct ArenaOwner
-{
-    TemporaryArena* arena;
-    char* buffer;
-};
+#include "../../include/BSTaskArena.h"
 
 // If owner->arena is null, allocates a 0x5000-byte arena under a critical section, registers and initialises it, and stores it in owner->arena.
 // @fnv 0x00c80130

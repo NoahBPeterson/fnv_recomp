@@ -45,8 +45,6 @@ inline unsigned int NiBinaryStream::Write(const void* source, unsigned int bytes
 }
 
 // The original load and link helpers below still use their local stream views.
-NiObjectNET* __fastcall ConstructNiObjectNET(NiObjectNET* object);
-extern const void* g_NiAVObject_vtable[];
 void __cdecl LoadNiObjectNET();
 void __cdecl LinkNiObjectNET();
 
@@ -131,49 +129,9 @@ int NiAVObject::GetObjectByName_00a59e20(int param)
 // PC 00a59f00 and 00a5a900: fnv_native_avobject_stream.inl owns both
 // stream methods. Register head-first, save properties in reverse order.
 
-extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(void* p);
-
-struct Child
-{
-    virtual void v00();
-    virtual void v01();
-    int m_04;
-};
-
-struct Sub34
-{
-    int s00, s04, s08, s0c, s10, s14, s18, s1c, s20, s24, s28, s2c, s30;
-    void Reset();
-};
-
-// @fnv 0x00a5aa20
-// pdb: NiAVObject::NiAVObject | NiAVObject.obj | retail, call graph, medium
-NiAVObject* __fastcall ConstructAVObject(NiAVObject* object)
-{
-    ConstructNiObjectNET(object);
-    *reinterpret_cast<const void***>(object) = g_NiAVObject_vtable;
-    (*reinterpret_cast<Child* volatile*>(&object->m_spCollisionObject.m_pObject)) = 0;
-    Sub34* sub = reinterpret_cast<Sub34*>(&object->m_kLocal);
-    (*reinterpret_cast<volatile int*>(&object->m_kPropertyList.m_kItemCount.m_uiCount)) = 0;
-    (*reinterpret_cast<volatile int*>(&object->m_kPropertyList.m_pkHead)) = 0;
-    (*reinterpret_cast<volatile int*>(&object->m_kPropertyList.m_pkTail)) = 0;
-    object->m_pkParent = 0;
-    object->m_uFlags = 0;
-    sub->Reset();
-    reinterpret_cast<Sub34*>(&object->m_kWorld)->Reset();
-    int flags = object->m_uFlags;
-    object->m_kWorldBound = 0;
-    *(volatile int*)&object->m_uFlags = (flags & 0xffffffef) | 0x8000e;
-
-    Child* p = (*reinterpret_cast<Child* volatile*>(&object->m_spCollisionObject.m_pObject));
-    if (p != 0)
-    {
-        if (!IsBadCodePtr(&p->m_04))
-            p->v01();
-        (*reinterpret_cast<Child* volatile*>(&object->m_spCollisionObject.m_pObject)) = 0;
-    }
-    return object;
-}
+// PC 00a5aa20: fnv_native_avobject.inl supplies NiAVObject::NiAVObject.
+// Its collision smart pointer is initialized empty. There is no code-pointer
+// probe; the PC release branch is the usual zero-count NiRefObject cleanup.
 
 // 0x00a71b70 is NiFrustum::Init(bool), defined in nifrustum.cpp.
 

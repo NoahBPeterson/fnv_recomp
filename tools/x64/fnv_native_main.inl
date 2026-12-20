@@ -49,7 +49,7 @@ FUN_0086c160::FUN_0086c160(void* window, void* instance)
         describe(GetCurrentThread(), L"Main");
     {
         AutoMemContext context(13, true, __FILE__, 3526);
-        FnvInput::Create(instance, window);
+        FnvInput::Create(instance);
         FnvInput::Load();
     }
     {

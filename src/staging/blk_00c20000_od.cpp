@@ -789,19 +789,8 @@ void* QueuedParents::FUN_00c3d3b0(unsigned int flags)
     return this;
 }
 
-struct FUN_00c42f00_Class
-{
-    void __thiscall DestroyResources();
-    void* __thiscall FUN_00c3f130(unsigned int flags);
-};
-// @fnv 0x00c3f130
-void* __thiscall FUN_00c42f00_Class::FUN_00c3f130(unsigned int flags)
-{
-    this->DestroyResources();
-    if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
-    return this;
-}
+// PC 00c3f130 is the compiler-emitted scalar deleting destructor
+// for BSTaskThread (00c42f00). Its vtable is owned by the typed class.
 
 int __cdecl FUN_00ec6130(int value);
 

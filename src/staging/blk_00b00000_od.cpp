@@ -1,6 +1,3 @@
-// Matched operands prove the original import slot named below.
-#define FreeLibrary fnv_Import_CloseHandle_00fdf07c
-
 #include "../../include/BSThreadCriticalSectionPC.h"
 
 // src/staging/blk_00b00000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
@@ -345,8 +342,10 @@ FUN_00b01c20::~FUN_00b01c20()
 
 extern int DAT_010a4880;
 extern int DAT_010a48ac;
-extern "C" __declspec(dllimport) void __stdcall FreeLibrary(void*);
-extern "C" __declspec(dllimport) void __stdcall DestroyWindow(void*);
+// Share the existing SDK namespace with the other handle cleanup below.
+namespace fnv_00b00980 {
+#include <windows.h>
+}
 
 struct FUN_00b01f00_class
 {
@@ -357,10 +356,11 @@ struct FUN_00b01f00_class
 void FUN_00b01f00_class::DestroyAndFreeLibraries()
 {
     *(int*)this = (int)&DAT_010a4880;
-    FreeLibrary(*(void**)((char*)this + 0x270));
-    DestroyWindow((void*)((char*)this + 0x54));
+    using namespace fnv_00b00980;
+    CloseHandle(*reinterpret_cast<HANDLE*>(reinterpret_cast<char*>(this) + 0x270));
+    DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION*>(reinterpret_cast<char*>(this) + 0x54));
     *(int*)this = (int)&DAT_010a48ac;
-    FreeLibrary(*(void**)((char*)this + 0xc));
+    CloseHandle(*reinterpret_cast<HANDLE*>(reinterpret_cast<char*>(this) + 0xc));
 }
 
 extern MemoryManager g_memoryManager;
@@ -1217,8 +1217,6 @@ bool FUN_00b17e90_cls::ResizeArray(unsigned int count)
 }
 
 namespace fnv_00b00980 {
-#include <windows.h>
-
 extern unsigned int DAT_011f826c;
 extern CRITICAL_SECTION DAT_011f8254;
 void __cdecl FUN_00fdc3f0();

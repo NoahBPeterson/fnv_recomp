@@ -93,7 +93,7 @@ struct FUN_00ec1f60_Class
 void __cdecl FNV_Warning(const char*);
 struct FUN_00ec1fb0_class
 {
-    void __thiscall DisableThreadPriorityBoost();
+    void __thiscall PauseBink();
 };
 struct FUN_00ec2a10_class
 {
@@ -439,7 +439,6 @@ struct FUN_00ec1df0_cls
 
     FUN_00ec1df0_cls* FUN_00ec1df0(unsigned int acFlags);
 };
-extern "C" __declspec(dllimport) int __stdcall SetThreadPriorityBoost(void* hThread, int fDisable);
 extern "C" __declspec(dllimport) void __stdcall _BinkPause_8(void*, int);
 struct S_00ec2b20
 {

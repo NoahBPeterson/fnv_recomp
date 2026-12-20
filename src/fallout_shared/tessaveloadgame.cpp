@@ -1,3 +1,4 @@
+#include <string.h>
 #include "../../include/BSSimpleArray.h"
 #include "../../include/BSStringT.h"
 // fallout_shared/tessaveloadgame.cpp: TESSaveLoadGame, NiTMapBase, Holder, ChangesMap and more (142 functions)
@@ -1495,7 +1496,6 @@ unsigned int FUN_00861cd0Class::GetArrayValueChecked(unsigned short index)
 }
 }  // namespace fnv_00861cd0
 
-void __cdecl memset(void*, int, unsigned int);
 void* __cdecl _NiMalloc(unsigned int);
 extern int DAT_01081ef8;
 
@@ -1548,7 +1548,6 @@ FUN_00863640::~FUN_00863640()
 namespace fnv_008636d0 {
 extern int DAT_01081f18;
 void* __cdecl _NiMalloc(unsigned int);
-void* __cdecl memset(void*, int, unsigned int);
 
 struct FUN_008636d0
 {
@@ -1574,7 +1573,6 @@ FUN_008636d0::FUN_008636d0(int aiCount)
 
 namespace fnv_008637d0 {
 void* __cdecl _NiMalloc(unsigned int);
-void* __cdecl memset(void*, int, unsigned int);
 extern int DAT_01081f38;
 struct FUN_008637d0
 {
@@ -1621,7 +1619,6 @@ FUN_00863860::~FUN_00863860()
 }  // namespace fnv_00863860
 
 void* __cdecl _NiMalloc(unsigned int);
-void __cdecl memset(void*, int, unsigned int);
 extern int DAT_01081f58;
 
 struct FUN_008638f0
@@ -1647,7 +1644,6 @@ FUN_008638f0::FUN_008638f0(unsigned int uiSize)
 
 namespace fnv_008639f0 {
 void* __cdecl _NiMalloc(unsigned int);
-void* __cdecl memset(void*, int, unsigned int);
 extern int DAT_01081f78;
 struct FUN_008639f0
 {
@@ -2025,7 +2021,7 @@ struct LLD_TESHelper
 extern unsigned int DAT_011de464;
 extern int g_TES;
 
-__declspec(dllimport) unsigned long __stdcall GetTickCount();
+#include <windows.h>
 
 // @fnv 0x00861ea0
 // src: COMMUNITY 0x00861ea0
@@ -3765,8 +3761,6 @@ struct SaveSetting
 extern SaveSetting g_011c3f74;
 const char* PrepareScriptMessage(const char*, bool);
 char* BSUtilities_GetPersonalPath();
-int strcpy_s(char*, unsigned int, const char*);
-int strcat_s(char*, unsigned int, const char*);
 int sprintf_s(char*, unsigned int, const char*, ...);
 char* strrchr_0040ab30(char*, int);
 unsigned int BSStringLength(const char*);
@@ -3775,8 +3769,6 @@ char* FUN_004812f0(const char*, const char*);
 int FUN_00ec862c(const char*, const char*);
 // FileFinder::Exist (0x00456a20) is static; no shared FileFinder header exists yet.
 int SavePathExists(const char*, char*, unsigned int, unsigned int);
-extern "C" __declspec(dllimport) int __stdcall CreateDirectoryA(const char*, void*);
-extern "C" __declspec(dllimport) int __stdcall DeleteFileA(const char*);
 struct SaveOwner
 {
     void TESSaveLoadGame_GenerateSaveGameFileName(char*);
@@ -5539,7 +5531,6 @@ struct SaveFormatSetting
 extern SaveFormatSetting g_011d2028;
 extern SaveFormatSetting g_011d4624;
 extern unsigned int DAT_010a2480;
-int strcpy_s(char*, unsigned int, const char*);
 struct SaveMetadataReader
 {
     SaveMetadataFile* TESSaveLoadGame_PrepForLoadSave(const char*, int, int);
@@ -6002,12 +5993,7 @@ struct CalendarHeader
     double GetHours();
 };
 extern CalendarHeader g_calendar;
-struct TimeHeader
-{
-    unsigned short year, month, dayOfWeek, day, hour, minute, second, milliseconds;
-};
-extern "C" __declspec(dllimport) void __stdcall GetSystemTime(TimeHeader*);
-extern "C" __declspec(dllimport) int __stdcall CoCreateGuid(void*);
+static_assert(sizeof(SYSTEMTIME) == 16, "PC save timestamps store eight 16-bit fields");
 struct PixelHeader
 {
     virtual ~PixelHeader();
@@ -6068,11 +6054,8 @@ struct SaveHeader
     unsigned int unk8c;
     unsigned int unk90;
     unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9c;
-    unsigned int unka0;
-    unsigned int unka4;
-    unsigned int unka8;
+    SYSTEMTIME firstSaveUTC;
+    unsigned int firstSaveRevision;
     void Init();
     void Reset();
     void Write(void*, const void*, unsigned int);
@@ -6080,6 +6063,8 @@ struct SaveHeader
     unsigned int NextSave();
     void TESSaveLoadGame_SaveHeader(void* apFile, const char* apFileName);
 };
+static_assert(sizeof(void*) != 4 || (offsetof(SaveHeader, firstSaveUTC) == 0x98 &&
+              offsetof(SaveHeader, firstSaveRevision) == 0xa8 && sizeof(SYSTEMTIME) == 16));
 // @fnv 0x00861130
 // src: XBOX_RETAIL_PDB 0x00861130
 // pdb: TESSaveLoadGame::SaveHeader | TESSaveLoadGame.obj | retail, string-set bridge, high
@@ -6092,13 +6077,14 @@ void SaveHeader::TESSaveLoadGame_SaveHeader(void* apFile, const char* apFileName
     Write(apFile, DAT_011a2224, BSStringLength(DAT_011a2224));
     Write(apFile, &version, 1);
     Write(apFile, &revision, 1);
-    if (!unka8)
+    // PC 008611cd: the first time is UTC and persists with its revision.
+    if (!firstSaveRevision)
     {
-        CoCreateGuid(&unk98);
-        unka8 = revision;
+        GetSystemTime(&firstSaveUTC);
+        firstSaveRevision = revision;
     }
-    Write(apFile, &unk98, 16);
-    Write(apFile, &unka8, 4);
+    Write(apFile, &firstSaveUTC, sizeof(firstSaveUTC));
+    Write(apFile, &firstSaveRevision, sizeof(firstSaveRevision));
     const char* _c = headerPlayer->GetFullName();
     unsigned char _f = BSStringLength(_c) + 1;
     unsigned short _b2 = headerPlayer->GetLevel();
@@ -6111,8 +6097,8 @@ void SaveHeader::TESSaveLoadGame_SaveHeader(void* apFile, const char* apFileName
     if (_h)
         _c0 = BSStringLength(_h) + 1;
     float _b = g_calendar.GetDaysPassed() + g_calendar.GetHours() / 24.0;
-    TimeHeader _n;
-    GetSystemTime(&_n);
+    SYSTEMTIME localTime;
+    GetLocalTime(&localTime);
     unsigned int _image = 0;
     int _ap = 256;
     int _cb_ = 256;
@@ -6157,7 +6143,7 @@ void SaveHeader::TESSaveLoadGame_SaveHeader(void* apFile, const char* apFileName
         Write(apFile, _h, _c0);
     Write(apFile, &_b, 4);
     Write(apFile, &_play3, 4);
-    Write(apFile, &_n, 16);
+    Write(apFile, &localTime, sizeof(localTime));
     Write(apFile, &_image, 4);
     if (!GetLoading())
     {
@@ -8625,11 +8611,11 @@ void SaveHandler85A520::TESSaveLoadGame_SaveInitialData(SaveForm85A520* form, un
         {
             if (aiFlags & 0)
             {
-                SmallCellRecord85A520 small;
-                small.id = ProcessEntries_00861c60(((SaveForm85A520*)cell->GetParentWorldSpace())->GetHavokWorldObjectCountInSceneGraph_0084e3a0());
-                small.x = (unsigned char)cell->GetCellGridX();
-                small.y = (unsigned char)cell->GetCellGridY();
-                ((SaveStream85A520*)::DAT_011de45c)->TESSaveLoadGame_SaveGameDataOLD(&small, 4);
+                SmallCellRecord85A520 cellRecord;
+                cellRecord.id = ProcessEntries_00861c60(((SaveForm85A520*)cell->GetParentWorldSpace())->GetHavokWorldObjectCountInSceneGraph_0084e3a0());
+                cellRecord.x = (unsigned char)cell->GetCellGridX();
+                cellRecord.y = (unsigned char)cell->GetCellGridY();
+                ((SaveStream85A520*)::DAT_011de45c)->TESSaveLoadGame_SaveGameDataOLD(&cellRecord, 4);
             }
             else if (aiFlags & 0)
             {

@@ -3119,27 +3119,25 @@ NiPoint3* __cdecl CreateElementArray(NiGeometry* source)
     return elements;
 }
 
-// Log a heading and the machine's computer name.
-
-extern "C" __declspec(dllimport) int __stdcall GetComputerNameA(char* lpBuffer, unsigned long* nSize);
+// PC 004b4a53 calls ADVAPI32 GetUserNameA. The original log label is misleading.
+extern "C" __declspec(dllimport) int __stdcall GetUserNameA(char* lpBuffer, unsigned long* nSize);
 extern "C" int __cdecl sprintf(char* pcBuffer, const char* pcFormat, ...);
 
 void __cdecl B4A30Log(const char* pcFormat, ...);
 const char* __cdecl PrepareScriptMessage(const char* pcText, bool bUnk);
 
-extern char g_acB4A30ComputerName[];
+char xg_PlayerName[260]{}; // PC 011c5fa0; also read by PlayerCharacter.
 
-// Retrieves the computer name, logs the heading, then logs a formatted "Computer Name: %s" line using the prepared script message.
 // @fnv 0x004b4a30
 // src: COMMUNITY 0x004b4a30
 void __cdecl FillUserNameGlobal(const char* pcHeading)
 {
     char acLine[264];
-    unsigned long ulSize = 260;
-    if (GetComputerNameA(g_acB4A30ComputerName, &ulSize))
+    unsigned long ulSize = sizeof(xg_PlayerName);
+    if (GetUserNameA(xg_PlayerName, &ulSize))
     {
         B4A30Log("%s", pcHeading);
-        sprintf(acLine, "Computer Name: %s", PrepareScriptMessage(g_acB4A30ComputerName, false));
+        sprintf(acLine, "Computer Name: %s", PrepareScriptMessage(xg_PlayerName, false));
         B4A30Log(acLine);
     }
 }

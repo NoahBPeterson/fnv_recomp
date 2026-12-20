@@ -1,6 +1,3 @@
-// Matched operands prove the original import slot named below.
-#define FreeLibrary fnv_Import_SuspendThread_00fdf15c
-
 
 // src/staging/blk_00c40000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -81,17 +78,14 @@ void FUN_00c42b60_class::ProcessEntries_00c42b60()
 
 void __cdecl EnsureArenaAllocated(void*);
 
-struct FUN_00c42da0_Class {
-    virtual void vfn_0000();
-    virtual void vfn_0004();
-};
+#include "../../include/BSTaskThread.h"
 
 // @fnv 0x00c42da0
-// src: COMMUNITY 0x00c42da0
-int __stdcall BSTaskThread_ThreadProc(FUN_00c42da0_Class* p)
+unsigned long __stdcall BSTaskThread::ThreadProc(void* context)
 {
-    EnsureArenaAllocated((char*)p + 0x24);
-    p->vfn_0004();
+    auto* thread = static_cast<BSTaskThread*>(context);
+    EnsureArenaAllocated(&thread->HavokThreadMemory);
+    thread->ThreadUpdate();
     return 0;
 }
 
@@ -2521,17 +2515,17 @@ void FUN_00c42060_Class::SetArg(int arg)
     }
 }
 
-extern int DAT_010c1844;
+BSTaskThread::Semaphore::~Semaphore()
+{
+    CloseHandle(hSemaphore);
+}
 
 // @fnv 0x00c42f00
-// pdb: BSTaskThread::~BSTaskThread | BSTaskManager_Xenon.obj | retail, object-file run extension, high
-void __fastcall DestroyResources(void* thisPtr)
+BSTaskThread::~BSTaskThread()
 {
-    *(int*)thisPtr = (int)&DAT_010c1844;
-    FreeLibrary(*(HMODULE*)((char*)thisPtr + 4));
-    DeleteObject(*(void**)((char*)thisPtr + 4));
-    DeleteObject(*(void**)((char*)thisPtr + 0x1c));
-    DeleteObject(*(void**)((char*)thisPtr + 0x10));
+    SuspendThread(hThreadHandle);
+    CloseHandle(hThreadHandle);
+    // Members follow in reverse order: pause semaphore, start semaphore.
 }
 
 extern int DAT_010a0d24;
