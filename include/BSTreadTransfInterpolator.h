@@ -20,19 +20,17 @@ class BSTreadTransfInterpolator : public NiKeyBasedInterpolator
     virtual bool IsEqual(NiObject* apObject) const;
     virtual bool UpdateTransform(float afTime, NiObjectNET* apTarget, NiQuatTransform& arValue);
 
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short usChannel) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short usChannel) const;
-    virtual unsigned char GetColorKeySize(unsigned short usChannel) const;
-    virtual void vf61(unsigned short usChannel);
+    unsigned short GetKeyChannelCount() const override;
+    unsigned int GetColorKeyCount(unsigned short usChannel) const override;
+    NiAnimationKey::KeyType GetKeyType(unsigned short usChannel) const override;
+    NiAnimationKey::KeyContent GetKeyContent(unsigned short usChannel) const override;
+    NiAnimationKey* GetChannelKeys(unsigned short usChannel) const override;
+    unsigned char GetColorKeySize(unsigned short usChannel) const override;
+    bool GetChannelPosed(unsigned short usChannel) const override;
 
     void CopyMembers(BSTreadTransfInterpolator* pkDest, void* kCloning);
     BSTreadTransfInterpolator* CreateClone_00a439e0(void* kCloning);
     void FUN_00a43690(BSTreadTransfInterpolator* pkDest, void* kCloning);
-    void* GetKeyType(unsigned short usChannel);
-    bool GetChannelPosed(int usChannel);
     void* FUN_00a43a50(unsigned int flags);
 
     TreadTransformEntry* Links; // src: XBOX_RETAIL_PDB +0xc (old: entries)

@@ -14,6 +14,8 @@ class NiFloatInterpolator : public NiKeyBasedInterpolator
     virtual ~NiFloatInterpolator();
     NiFloatInterpolator& operator=(const NiFloatInterpolator&);
 
+    NiObject* MakeClone(CloningProcess& cloning) override;
+    void CopyMembers(NiFloatInterpolator* dest, CloningProcess& cloning);
     void LoadBinary(NiStream& kStream) override;
     bool RegisterStreamables(NiStream& kStream) override;
     void SaveBinary(NiStream& kStream) override;
@@ -21,13 +23,13 @@ class NiFloatInterpolator : public NiKeyBasedInterpolator
     virtual bool UpdateFloat(float time, NiObjectNET* target, float& result);
     virtual void Collapse();
 
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short channel) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short channel) const;
-    virtual unsigned char GetColorKeySize(unsigned short channel) const;
-    virtual void vf61(unsigned short channel);
+    unsigned short GetKeyChannelCount() const override;
+    unsigned int GetColorKeyCount(unsigned short usChannel) const override;
+    NiAnimationKey::KeyType GetKeyType(unsigned short usChannel) const override;
+    NiAnimationKey::KeyContent GetKeyContent(unsigned short usChannel) const override;
+    NiAnimationKey* GetChannelKeys(unsigned short usChannel) const override;
+    unsigned char GetColorKeySize(unsigned short usChannel) const override;
+    bool GetChannelPosed(unsigned short usChannel) const override;
 
     void IncRefCount();
     void DecRefCount();

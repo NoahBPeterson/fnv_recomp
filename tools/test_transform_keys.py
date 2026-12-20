@@ -106,6 +106,10 @@ PARTS.update({
         'NiTransformInterpolator::NiTransformInterpolator(NiQuatTransform ',
         'PositionKeyInterpolator* NiTransformInterpolator::GetPosData(',
         'TimedAnimationKey* NiTransformInterpolator::GetScaleData(',
+        'unsigned short NiTransformInterpolator::GetKeyChannelCount(',
+        'NiAnimationKey::KeyContent NiTransformInterpolator::GetKeyContent(',
+        'NiAnimationKey::KeyType NiTransformInterpolator::GetKeyType(',
+        'bool NiTransformInterpolator::GetChannelPosed(',
         'unsigned int NiTransformInterpolator::GetColorKeyCount(',
         'unsigned char NiTransformInterpolator::GetColorKeySize(',
         'NiAnimationKey* NiTransformInterpolator::GetChannelKeys(',
@@ -118,6 +122,7 @@ def bodies():
     rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
         bool_data_bodies(),
+        section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(rows, 'static auto* const DAT_011f375e', end=';'),
         section(rows, 'static auto* const DAT_011f3758', end=';'),
         section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),

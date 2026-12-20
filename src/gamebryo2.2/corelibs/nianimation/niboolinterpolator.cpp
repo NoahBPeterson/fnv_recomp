@@ -7,11 +7,38 @@
 // src/gamebryo2.2/corelibs/nianimation/niboolinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niboolinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-// @fnv 0x00a53070
-// src: GUESS 0x00a53070 (confidence: high)
-int __stdcall NiBoolInterpolator_ReturnConstant_5(unsigned short usChannel)
+// Both Boolean interpolators use the same single-channel queries on PC.
+bool NiBoolInterpolator::IsBoolValueSupported() const
 {
-    return 5;
+    return true;
+}
+
+NiBoolInterpolator* NiBoolInterpolator::IsNiBoolInterpolator() const
+{
+    return const_cast<NiBoolInterpolator*>(this);
+}
+
+unsigned short NiBoolInterpolator::GetKeyChannelCount() const
+{
+    return 1;
+}
+
+NiAnimationKey::KeyType NiBoolInterpolator::GetKeyType(unsigned short) const
+{
+    const auto* data = m_spBoolData.m_pObject;
+    return data ? data->m_eType : NiAnimationKey::NOINTERP;
+}
+
+unsigned char NiBoolInterpolator::GetColorKeySize(unsigned short) const
+{
+    const auto* data = m_spBoolData.m_pObject;
+    return data ? data->m_ucKeySize : 0;
+}
+
+// @fnv 0x00a53070
+NiAnimationKey::KeyContent NiBoolInterpolator::GetKeyContent(unsigned short) const
+{
+    return NiAnimationKey::BOOLKEY;
 }
 
 // @fnv 0x00a53080
@@ -75,12 +102,9 @@ void NiBoolInterpolator::SetActiveTimeRange(float afArg1, float afArg2)
 
 // The shared class inherits IsPoseValue without declaring this override.
 // @fnv 0x00a530a0
-unsigned char __fastcall IsBoolPoseValue(const NiBoolInterpolator* self, int, int unused)
+bool NiBoolInterpolator::GetChannelPosed(unsigned short) const
 {
-    if (self->m_spBoolData.m_pObject != 0)
-        return 0;
-
-    return self->m_bBoolValue != NiInterpolator::INVALID_BOOL;
+    return !m_spBoolData.m_pObject && m_bBoolValue != NiInterpolator::INVALID_BOOL;
 }
 
 // @fnv 0x00a53680

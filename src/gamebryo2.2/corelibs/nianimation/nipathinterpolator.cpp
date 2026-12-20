@@ -14,6 +14,7 @@
 #include "../../../../include/NiPointer.h"
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/StrArr.h"
+#include <cfloat>
 
 // src/gamebryo2.2/corelibs/nianimation/nipathinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nipathinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -27,91 +28,74 @@ void* __cdecl NiPosData_GetRTTI()
     return &g_011f3f68;
 }
 
-// Returns the pointer stored at offset 8 of the object at this+0x18 for idx 0 or this+0x1c for idx 1, or null if absent.
+// The path and its percent-along-path curve are independent channels.
+unsigned short NiPathInterpolator::GetKeyChannelCount() const
+{
+    return 2;
+}
+
+// @fnv 0x00a3da80
+NiAnimationKey::KeyContent NiPathInterpolator::GetKeyContent(unsigned short usChannel) const
+{
+    if (usChannel == 0)
+        return NiAnimationKey::POSKEY;
+    return usChannel == 1 ? NiAnimationKey::FLOATKEY : NiAnimationKey::NUMKEYCONTENTS;
+}
+
 // @fnv 0x00a3dae0
 // src: GAMEBRYO_LIB 0x00a3dae0
 // pdb: NiPathInterpolator::GetKeyCount | NiPathInterpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
-void* __thiscall NiPathInterpolator::GetKeyCount(short usChannel)
+unsigned int NiPathInterpolator::GetColorKeyCount(unsigned short usChannel) const
 {
-    if (usChannel == 0)
-    {
-        void* p = m_spPathData;
-        if (p)
-            return *(void**)((char*)p + 8);
-    }
-    else if (usChannel == 1)
-    {
-        void* p = m_spPctData;
-        if (p)
-            return *(void**)((char*)p + 8);
-    }
+    if (usChannel == 0 && m_spPathData)
+        return m_spPathData->m_uiNumKeys;
+    if (usChannel == 1 && m_spPctData)
+        return static_cast<const NiFloatData*>(m_spPctData)->m_uiNumKeys;
     return 0;
 }
 
-// Returns the int at offset 0x10 of the pointer stored at this+0x18 for arg 0 or this+0x1c for arg 1, or 0 if that pointer is null or arg is other.
 // @fnv 0x00a3db10
-int __thiscall NiPathInterpolator::GetValueByIndex(short aiIndex)
+NiAnimationKey::KeyType NiPathInterpolator::GetKeyType(unsigned short usChannel) const
 {
-    if (aiIndex == 0)
-    {
-        int* p = (int*)m_spPathData;
-        if (p)
-            return *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(p) + 0x10);
-    }
-    else if (aiIndex == 1)
-    {
-        int* p = (int*)m_spPctData;
-        if (p)
-            return *reinterpret_cast<int*>(reinterpret_cast<unsigned char*>(p) + 0x10);
-    }
-    return 0;
+    if (usChannel == 0 && m_spPathData)
+        return m_spPathData->m_eType;
+    if (usChannel == 1 && m_spPctData)
+        return static_cast<const NiFloatData*>(m_spPctData)->m_eType;
+    return NiAnimationKey::NOINTERP;
 }
 
-// Returns the int at offset 0xC of the object stored at this+0x18 when arg is 0, or at this+0x1C when arg is 1; otherwise returns 0.
 // @fnv 0x00a3db40
 // src: GAMEBRYO_LIB 0x00a3db40
 // pdb: NiPathInterpolator::GetKeyArray | NiPathInterpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
 // pdb locals: uiNumKeys, pkKeys, ucSize, eType
-int __thiscall NiPathInterpolator::GetKeyArray(short usChannel)
+NiAnimationKey* NiPathInterpolator::GetChannelKeys(unsigned short usChannel) const
 {
-    if (usChannel == 0)
-    {
-        int* p = (int*)m_spPathData;
-        if (p)
-            return *(p + 3);
-    }
-    else if (usChannel == 1)
-    {
-        int* p = (int*)m_spPctData;
-        if (p)
-            return *(p + 3);
-    }
-    return 0;
+    if (usChannel == 0 && m_spPathData)
+        return reinterpret_cast<NiAnimationKey*>(m_spPathData->m_pkKeys);
+    if (usChannel == 1 && m_spPctData)
+        return reinterpret_cast<NiAnimationKey*>(static_cast<const NiFloatData*>(m_spPctData)->m_pkKeys);
+    return nullptr;
 }
 
-// Returns byte at offset 0x14 of the object stored at this+0x18 for arg 0 or this+0x1c for arg 1, otherwise 0.
 // @fnv 0x00a3db70
 // src: GAMEBRYO_LIB 0x00a3db70
 // pdb: NiPathInterpolator::GetKeyStride | NiPathInterpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
 // pdb locals: uiNumKeys, ucSize, eType
-char __thiscall NiPathInterpolator::GetKeyStride(unsigned short usChannel)
+unsigned char NiPathInterpolator::GetColorKeySize(unsigned short usChannel) const
 {
-    if (usChannel == 0)
-    {
-        void* p = m_spPathData;
-        if (p)
-            return *reinterpret_cast<unsigned char*>(reinterpret_cast<unsigned char*>(p) + 0x14);
-    }
-    else if (usChannel == 1)
-    {
-        void* p = m_spPctData;
-        if (p)
-            return *reinterpret_cast<unsigned char*>(reinterpret_cast<unsigned char*>(p) + 0x14);
-    }
+    if (usChannel == 0 && m_spPathData)
+        return m_spPathData->m_ucKeySize;
+    if (usChannel == 1 && m_spPctData)
+        return static_cast<const NiFloatData*>(m_spPctData)->m_ucKeySize;
     return 0;
+}
+
+bool NiPathInterpolator::GetChannelPosed(unsigned short) const
+{
+    return false;
 }
 
 extern "C" void* g_011f3e48;
@@ -138,17 +122,6 @@ void __thiscall NiPathInterpolator::GuaranteeTimeRange_00a3dc50(float m_fStartTi
     {
         p->FUN_00a3cc40(m_fStartTime, m_fMaximumDistance);
     }
-}
-
-// Maps channel 0 to 1, channel 1 to 0, and any other channel to 6.
-// @fnv 0x00a3da80
-// pdb: NiAnimationKey::Copy | NiAnimationKey.obj | debug, object-file run extension, low
-// pdb params: __formal, __formal
-int NiPathInterpolator::GetChannelIndex(unsigned short usChannel)
-{
-    if (usChannel == 0)
-        return 1;
-    return usChannel == 1 ? 0 : 6;
 }
 
 extern "C" void __cdecl FUN_00a48fb0();
@@ -273,50 +246,27 @@ NiObject* __cdecl NiPathInterpolator::CreateObject()
     return storage ? new (storage) NiPathInterpolator(nullptr, nullptr) : nullptr;
 }
 
-extern float DAT_01097170;
-extern float DAT_01015f5c;
-extern double DAT_010231b0;
-extern double DAT_010241b0;
-
-// NiKeyBasedInterpolator's key-access overloads are not shared yet.
-struct KeyDataAccess
-{
-    float* FUN_00a3ca80(int index, int mode);
-    float* FUN_00a3ca80(int index);
-};
-
 // @fnv 0x00a3dba0
-// pdb: NiPathInterpolator::ReplacePathKeys | NiPathInterpolator.obj | debug, object-file run extension, low
-// pdb params: pkKeys, uiNumKeys, eType
-// pdb locals: pfnCF, ucSize
-void __thiscall NiPathInterpolator::GetRange(float* pfMin, float* pfMax)
+void NiPathInterpolator::GetInterpolatorTimeRange(float& begin, float& end) const
 {
-    *pfMin = DAT_01097170;
-    *pfMax = DAT_01015f5c;
-
-    unsigned int count = ((unsigned int (__thiscall*)(NiPathInterpolator*, unsigned int))(*(void***)this)[56])(this, 1);
-
-    if (count > 0)
+    // Only the percent-along-path track controls playback time on PC.
+    constexpr unsigned short percent = 1;
+    begin = FLT_MAX;
+    end = -FLT_MAX;
+    if (GetColorKeyCount(percent))
     {
-        float* first = ((KeyDataAccess*)this)->FUN_00a3ca80(0, 1);
-        unsigned int index = ((unsigned int (__thiscall*)(NiPathInterpolator*, unsigned int, unsigned int))(*(void***)this)[56])(this, 1, 1) - 1;
-        float* last = ((KeyDataAccess*)this)->FUN_00a3ca80(index);
-
-        if (first != 0 && last != 0)
+        const auto* first = GetKeyAt(0, percent);
+        const auto* last = GetKeyAt(GetColorKeyCount(percent) - 1, percent);
+        if (first && last)
         {
-            if (*first < *pfMin)
-                *pfMin = *first;
-
-            if (*last > *pfMax)
-                *pfMax = *last;
+            if (first->m_fTime < begin)
+                begin = first->m_fTime;
+            if (last->m_fTime > end)
+                end = last->m_fTime;
         }
     }
-
-    if ((double)*pfMin == DAT_010231b0 && (double)*pfMax == DAT_010241b0)
-    {
-        *pfMin = 0.0f;
-        *pfMax = 0.0f;
-    }
+    if (begin == FLT_MAX && end == -FLT_MAX)
+        begin = end = 0.f;
 }
 
 __forceinline NiBinaryStream* NiStream::GetBinaryStream()

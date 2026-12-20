@@ -98,24 +98,14 @@ NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
 NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managed, float threshold, unsigned char size)
     : NiBlendInterpolator(managed, threshold, size), m_bBoolValue(INVALID_BOOL) {}
 UNTESTED(bool NiBlendBoolInterpolator::UpdateBool(float, NiObjectNET*, bool&))
-UNTESTED(bool NiBoolInterpolator::IsBoolValueSupported() const)
 UNTESTED(void NiBoolInterpolator::Collapse())
-UNTESTED(void NiBoolInterpolator::GetInterpolatorTimeRange(float&, float&) const)
 UNTESTED(void NiBoolInterpolator::SetActiveTimeRange(float, float))
 UNTESTED(NiInterpolator* NiBoolInterpolator::CloneForTimeRange(float, float))
-UNTESTED(NiBoolInterpolator* NiBoolInterpolator::IsNiBoolInterpolator() const)
 #define UNTESTED_BOOL_SLOTS(T) \
     UNTESTED(const NiRTTI* T::GetRTTI() const) \
     UNTESTED(NiObject* T::MakeClone(CloningProcess&)) \
     UNTESTED(bool T::IsEqual(NiObject*) const) \
-    UNTESTED(void T::GetViewerStrings(NiViewerStringsArray*)) \
-    UNTESTED(unsigned short T::GetKeyChannelCount() const) \
-    UNTESTED(unsigned int T::GetColorKeyCount(unsigned short) const) \
-    UNTESTED(void T::vf57()) \
-    UNTESTED(void T::vf58()) \
-    UNTESTED(NiAnimationKey* T::GetChannelKeys(unsigned short) const) \
-    UNTESTED(unsigned char T::GetColorKeySize(unsigned short) const) \
-    UNTESTED(void T::vf61(unsigned short))
+    UNTESTED(void T::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED_BOOL_SLOTS(NiBoolInterpolator)
 UNTESTED_BOOL_SLOTS(NiBoolTimelineInterpolator)
 #undef UNTESTED_BOOL_SLOTS
@@ -126,9 +116,6 @@ UNTESTED(bool NiBlendQuaternionInterpolator::IsEqual(NiObject*) const)
 UNTESTED(void NiBlendQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendQuaternionInterpolator::UpdateQuaternion(float, NiObjectNET*, NiQuaternion&))
 UNTESTED(bool NiBlendQuaternionInterpolator::ControlsTransform(NiInterpolator*))
-UNTESTED(void NiFloatInterpolator::vf57())
-UNTESTED(void NiFloatInterpolator::vf58())
-UNTESTED(void NiFloatInterpolator::vf61(unsigned short))
 #undef UNTESTED
 
 namespace {
@@ -305,6 +292,23 @@ void checkBaseAnimation()
     assert(!source.calls && copy.calls == 1);
 }
 
+void checkChannel(NiKeyBasedInterpolator& item, NiAnimationKey::KeyContent content, bool posed,
+                  const void* keys = nullptr, unsigned count = 0,
+                  NiAnimationKey::KeyType type = NiAnimationKey::NOINTERP, unsigned char stride = 0)
+{
+    const bool boolean = content == NiAnimationKey::BOOLKEY;
+    assert(item.IsBoolValueSupported() == boolean && item.IsFloatValueSupported() == !boolean);
+    assert(item.IsNiBoolInterpolator() == (boolean ? &item : nullptr));
+    assert(item.GetKeyChannelCount() == 1);
+    for (unsigned short channel : {0, 0xffff})
+    {
+        assert(item.GetColorKeyCount(channel) == count);
+        assert(item.GetKeyType(channel) == type && item.GetKeyContent(channel) == content);
+        assert(item.GetChannelKeys(channel) == keys && item.GetColorKeySize(channel) == stride);
+        assert(item.GetChannelPosed(channel) == posed);
+    }
+}
+
 void checkFloatSampling()
 {
     NiFloatInterpolator item;
@@ -371,9 +375,8 @@ void checkFloatStreams()
     NiStream::UnregisterObjectLoader(name);
     assert(!FnvNif::FindFactory(name));
     auto* item = static_cast<NiFloatInterpolator*>(owner.m_pObject);
-    assert(item && item->IsFloatValueSupported() && item->GetKeyChannelCount() == 1);
-    assert(item->m_fFloatValue == -FLT_MAX && !item->m_uiLastIdx);
-    assert(!item->GetChannelKeys(0) && !item->GetColorKeyCount(0) && !item->GetColorKeySize(0));
+    assert(item && item->m_fFloatValue == -FLT_MAX && !item->m_uiLastIdx);
+    checkChannel(*item, NiAnimationKey::FLOATKEY, false);
 
     NiPointer<NiFloatData> first(new NiFloatData), second(new NiFloatData);
     {
@@ -395,6 +398,7 @@ void checkFloatStreams()
             item->LinkObject(stream);
             assert(item->m_fFloatValue == -7.75f && cursor == stream.m_uiLinkIndex);
             assert(first->GetRefCount() == 2u + (id == 1) && second->GetRefCount() == 2u + (id == 2));
+            checkChannel(*item, NiAnimationKey::FLOATKEY, id == 0xffffffffu);
             transfer(stream, *item, record, true, 8);
         }
     }
@@ -406,6 +410,19 @@ void checkFloatStreams()
     }
     item->m_fLastTime = 8.f;
     item->m_uiLastIdx = 37;
+    {
+        TestContext context;
+        NiPointer<NiObject> result(owner->MakeClone(context));
+        NiObject* mapped = nullptr;
+        assert(result.m_pObject != item && item->FindClone(context, mapped) && mapped == result.m_pObject);
+        auto* copy = static_cast<NiFloatInterpolator*>(mapped);
+        assert(copy && copy->m_fFloatValue == -7.75f && copy->m_uiLastIdx == 37);
+        assert(copy->m_fLastTime == -FLT_MAX && copy->m_spFloatData.m_pObject == first.m_pObject);
+        assert(first->GetRefCount() == 3);
+        copy->m_uiLastIdx = 0;
+        assert(item->m_uiLastIdx == 37);
+    }
+    assert(first->GetRefCount() == 2);
     item->SetFloatValue(42.f);
     item->Collapse();
     assert(!item->m_spFloatData && first->GetRefCount() == 1 && item->m_fFloatValue == 42.f);
@@ -429,8 +446,11 @@ void checkFloatStreams()
             }
             first->ReplaceAnim(reinterpret_cast<TimedAnimationKey*>(keys), n, type);
             item->m_spFloatData = first.m_pObject;
-            assert(item->GetChannelKeys(0) == reinterpret_cast<NiAnimationKey*>(keys));
-            assert(item->GetColorKeySize(0) == stride && item->GetColorKeyCount(0) == n);
+            checkChannel(*item, NiAnimationKey::FLOATKEY, false, keys, n, type, stride);
+            // Metadata is read from the attached data even if its count is zero.
+            first->m_uiNumKeys = 0;
+            checkChannel(*item, NiAnimationKey::FLOATKEY, false, keys, 0, type, stride);
+            first->m_uiNumKeys = n;
             float start = -1.f, end = -1.f;
             item->GetInterpolatorTimeRange(start, end);
             assert(start == 0.f && end == float(n - 1));
@@ -439,6 +459,7 @@ void checkFloatStreams()
             assert(first->GetRefCount() == (fixed ? 1u : 2u));
             assert(item->m_spFloatData.m_pObject == (fixed ? nullptr : first.m_pObject));
             assert(item->m_fFloatValue == (fixed ? 9.f : -FLT_MAX));
+            assert(item->GetChannelPosed(0) == fixed);
             assert(item->m_uiLastIdx == 37 && item->m_fLastTime == 8.f);
             item->SetFloatValue(-FLT_MAX);
         }
@@ -480,6 +501,16 @@ void checkBoolUpdates()
         update(ordinary, 5.f, true);
         update(timeline, 5.f, true);
         assert(ordinary.m_bBoolValue == 1 && timeline.m_bBoolValue == 1 && timeline.m_bPreviousValue == 0xfe);
+        for (NiKeyBasedInterpolator* item : {&ordinary, static_cast<NiBoolInterpolator*>(&timeline)})
+        {
+            checkChannel(*item, NiAnimationKey::BOOLKEY, false, keys, 6, NiAnimationKey::STEPKEY, sizeof(TrackBoolKey));
+            float start = -1.f, end = -1.f;
+            item->GetInterpolatorTimeRange(start, end);
+            assert(start == 0.f && end == 5.f);
+            ordinary.m_spBoolData->m_uiNumKeys = 0;
+            checkChannel(*item, NiAnimationKey::BOOLKEY, false, keys, 0, NiAnimationKey::STEPKEY, sizeof(TrackBoolKey));
+            ordinary.m_spBoolData->m_uiNumKeys = 6;
+        }
     }
     FnvKeys::registry = saved;
 }
@@ -584,7 +615,7 @@ void checkBoolStreams()
         const auto index = stream.m_uiLinkIndex;
         for (unsigned id : {1u, 3u, 3u, 0xffffffffu})
         {
-            for (unsigned char value : {0, 1, 2})
+            for (unsigned char value : {0, 1, 2, 0xfe})
             {
                 Bytes record{value};
                 put(record, id);
@@ -594,6 +625,7 @@ void checkBoolStreams()
                 assert(item->m_spBoolData.m_pObject == (id == 1 ? first : id == 3 ? second : nullptr));
                 assert(first->GetRefCount() == owners - (id != 1));
                 assert(second->GetRefCount() == 1u + (id == 3));
+                checkChannel(*item, NiAnimationKey::BOOLKEY, id == 0xffffffffu && value != 2);
                 transfer(stream, *item, record, true, 5);
             }
         }
@@ -860,14 +892,14 @@ int main()
     std::puts("Win32 interpolator: descriptor, viewer, unchanged output, ranges and clone setup passed");
     checkFloatStreams();
     checkFloatSampling();
-    std::puts("Win32 float: factory, 8-byte payload, references and pose changes passed");
+    std::puts("Win32 float: factory, 8-byte payload, channel metadata and pose changes passed");
     checkBoolUpdates();
     std::puts("Win32 Boolean virtuals: skipped pulses, wrap, raw samples and same-time cache passed");
     checkBoolDataFactories();
     checkBoolFactories();
     std::puts("Win32 Boolean factories: register, instantiate, defaults, release and unregister passed");
     checkBoolStreams();
-    std::puts("Win32 Boolean blend and timeline: raw byte, references, registration and link cursor passed");
+    std::puts("Win32 Boolean blend and timeline: raw byte, references, channel metadata, pose and link cursor passed");
     checkValueBlends();
     std::puts("Win32 XYZ/RGBA blend: sentinel, per-channel validity and exact virtual round trips passed");
     checkBlend(false);

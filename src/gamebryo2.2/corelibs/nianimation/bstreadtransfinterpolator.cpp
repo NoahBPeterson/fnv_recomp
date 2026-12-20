@@ -7,17 +7,22 @@
 #include "../../../../include/NiFloatData.h"
 #include <windows.h>
 
-// @fnv 0x00a43560
-unsigned int BSTreadTransfInterpolator::GetColorKeyCount(unsigned short arg) const
+unsigned short BSTreadTransfInterpolator::GetKeyChannelCount() const
 {
-    if (arg == 0)
-    {
-        if (spLerpData.m_pObject)
-        {
-            return *reinterpret_cast<int*>(reinterpret_cast<char*>(spLerpData.m_pObject) + 8);
-        }
-    }
-    return 0;
+    return 1;
+}
+
+NiAnimationKey::KeyContent BSTreadTransfInterpolator::GetKeyContent(unsigned short usChannel) const
+{
+    return usChannel == 0 ? NiAnimationKey::FLOATKEY : NiAnimationKey::NUMKEYCONTENTS;
+}
+
+// @fnv 0x00a43560
+unsigned int BSTreadTransfInterpolator::GetColorKeyCount(unsigned short usChannel) const
+{
+    if (usChannel != 0 || !spLerpData.m_pObject)
+        return 0;
+    return static_cast<const NiFloatData*>(spLerpData.m_pObject)->m_uiNumKeys;
 }
 
 // @fnv 0x00a43580
@@ -25,26 +30,20 @@ unsigned int BSTreadTransfInterpolator::GetColorKeyCount(unsigned short arg) con
 // pdb: BSTreadTransfInterpolator::GetKeyType | BSTreadTransfInterpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
 // pdb locals: uinumKeys, etype, ucsize
-void* BSTreadTransfInterpolator::GetKeyType(unsigned short usChannel)
+NiAnimationKey::KeyType BSTreadTransfInterpolator::GetKeyType(unsigned short usChannel) const
 {
-    if (!usChannel)
-    {
-        void* p = spLerpData.m_pObject;
-        if (p)
-            return *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(p) + 0x10);
-    }
-    return 0;
+    if (usChannel != 0 || !spLerpData.m_pObject)
+        return NiAnimationKey::NOINTERP;
+    return static_cast<const NiFloatData*>(spLerpData.m_pObject)->m_eType;
 }
 
 // @fnv 0x00a435a0
-NiAnimationKey* BSTreadTransfInterpolator::GetChannelKeys(unsigned short arg1) const
+NiAnimationKey* BSTreadTransfInterpolator::GetChannelKeys(unsigned short usChannel) const
 {
-    if (arg1 != 0)
-        return 0;
-    void* obj = spLerpData.m_pObject;
-    if (obj)
-        return *reinterpret_cast<NiAnimationKey**>(reinterpret_cast<char*>(obj) + 0xc);
-    return 0;
+    if (usChannel != 0 || !spLerpData.m_pObject)
+        return nullptr;
+    const auto* data = static_cast<const NiFloatData*>(spLerpData.m_pObject);
+    return reinterpret_cast<NiAnimationKey*>(data->m_pkKeys);
 }
 
 extern "C" void __cdecl __Dummy_00b6fef0(void* ptr, unsigned int flags);
@@ -59,14 +58,11 @@ void* BSTreadTransfInterpolator::FUN_00a43a50(unsigned int flags)
 }
 
 // @fnv 0x00a435c0
-unsigned char BSTreadTransfInterpolator::GetColorKeySize(unsigned short arg) const
+unsigned char BSTreadTransfInterpolator::GetColorKeySize(unsigned short usChannel) const
 {
-    if (arg != 0)
+    if (usChannel != 0 || !spLerpData.m_pObject)
         return 0;
-    void* p = spLerpData.m_pObject;
-    if (p)
-        return *reinterpret_cast<unsigned char*>(reinterpret_cast<unsigned char*>(p) + 0x14);
-    return 0;
+    return static_cast<const NiFloatData*>(spLerpData.m_pObject)->m_ucKeySize;
 }
 
 // Samples the track, updates the sample index and value delta, and stores the current value and time.
@@ -102,12 +98,11 @@ bool BSTreadTransfInterpolator::UpdateTransform(float time, NiObjectNET*, NiQuat
 // src: XBOX_PDB 0x00a435e0
 // pdb: BSTreadTransfInterpolator::GetChannelPosed | BSTreadTransfInterpolator.obj | retail, upstream name already matches, high
 // pdb params: usChannel
-bool BSTreadTransfInterpolator::GetChannelPosed(int usChannel)
+bool BSTreadTransfInterpolator::GetChannelPosed(unsigned short usChannel) const
 {
-    if (spLerpData.m_pObject != 0)
-    {
-        GetColorKeyCount(static_cast<unsigned short>(usChannel));
-    }
+    // PC calls the virtual count query when data is attached, but ignores the result.
+    if (spLerpData.m_pObject)
+        GetColorKeyCount(usChannel);
     return false;
 }
 

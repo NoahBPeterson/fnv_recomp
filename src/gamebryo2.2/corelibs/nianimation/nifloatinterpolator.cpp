@@ -51,12 +51,15 @@ void NiFloatInterpolator::LoadBinary(NiStream& kStream)
 // pdb: NiFloatInterpolator::GetKeyType | NiFloatInterpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
 // pdb locals: uiNumKeys, ucSize, eType
-int __fastcall NiFloatInterpolator_GetKeyType(void* thisPtr, int, unsigned short)
+NiAnimationKey::KeyType NiFloatInterpolator::GetKeyType(unsigned short) const
 {
-    void* pData = *(void**)((char*)thisPtr + 0x10);
-    if (!pData)
-        return 0;
-    return *(int*)((char*)pData + 0x10);
+    const auto* data = m_spFloatData.m_pObject;
+    return data ? data->m_eType : NiAnimationKey::NOINTERP;
+}
+
+NiAnimationKey::KeyContent NiFloatInterpolator::GetKeyContent(unsigned short) const
+{
+    return NiAnimationKey::FLOATKEY;
 }
 
 // @fnv 0x00a3c3d0
@@ -197,27 +200,11 @@ class FUN_00a3c390 : public NiKeyBasedInterpolator
 FUN_00a3c390::FUN_00a3c390(float fPoseValue) : m_fFloatValue(fPoseValue), m_spFloatData(0), m_uiLastKeyIndex(0)
 {}
 
-namespace fnv_00a3c3f0 {
-
-struct NiFloatInterpolatorShell_00a3c3f0 : NiFloatInterpolator
-{
-    unsigned char NiFloatInterpolator_GetChannelPosed(unsigned int usChannel) const;
-};
-
-// Returns 0 if m_spFloatData.m_pObject is set or m_fFloatValue equals NiInterpolator::INVALID_FLOAT, otherwise returns 1.
 // @fnv 0x00a3c3f0
-// src: GAMEBRYO_LIB 0x00a3c3f0
-// pdb: NiFloatInterpolator::GetChannelPosed | NiFloatInterpolator.obj | debug, upstream name already matches, high
-// pdb params: usChannel
-unsigned char NiFloatInterpolatorShell_00a3c3f0::NiFloatInterpolator_GetChannelPosed(unsigned int usChannel) const
+bool NiFloatInterpolator::GetChannelPosed(unsigned short) const
 {
-    if (m_spFloatData.m_pObject)
-        return 0;
-    if (m_fFloatValue == NiInterpolator::INVALID_FLOAT)
-        return 0;
-    return 1;
+    return !m_spFloatData.m_pObject && m_fFloatValue != NiInterpolator::INVALID_FLOAT;
 }
-}  // namespace fnv_00a3c3f0
 
 // Base equality operation absent from the shared key-based declaration.
 struct KeyBasedInterpolatorEqualityOps : NiKeyBasedInterpolator
@@ -319,35 +306,22 @@ bool NiFloatInterpolator::UpdateFloat(float fTime, NiObjectNET*, float& fValue)
     return true;
 }
 
-struct FUN_00a3c780_cls : NiFloatInterpolator
-{
-    void CopyBase(NiFloatInterpolator* dst, unsigned int uiArg);
-    void NiFloatInterpolator_CopyMembers(NiFloatInterpolator* pkDest, unsigned int kCloning);
-};
-
 // @fnv 0x00a3c780
-// src: GAMEBRYO_LIB 0x00a3c780
-// pdb: NiFloatInterpolator::CopyMembers | NiFloatInterpolator.obj | debug, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void FUN_00a3c780_cls::NiFloatInterpolator_CopyMembers(NiFloatInterpolator* pkDest, unsigned int kCloning)
+void NiFloatInterpolator::CopyMembers(NiFloatInterpolator* dest, CloningProcess& cloning)
 {
-    CopyBase(pkDest, kCloning);
-    *(volatile float*)&pkDest->m_fFloatValue = m_fFloatValue;
-    NiFloatData* pOld = *(NiFloatData* volatile*)&pkDest->m_spFloatData.m_pObject;
-    if (pOld != m_spFloatData.m_pObject)
+    NiObject::CopyMemberData(dest, cloning);
+    dest->m_fFloatValue = m_fFloatValue;
+    // Share the key data; the cursor is an index, not another owned reference.
+    auto& target = dest->m_spFloatData.m_pObject;
+    if (target != m_spFloatData.m_pObject)
     {
-        if (pOld)
-        {
-            pOld->DecRefCount();
-        }
-        NiFloatData* pNew = m_spFloatData.m_pObject;
-        pkDest->m_spFloatData.m_pObject = pNew;
-        if (pNew)
-        {
-            pNew->IncRefCount();
-        }
+        if (target)
+            target->DecRefCount();
+        target = m_spFloatData.m_pObject;
+        if (target)
+            target->IncRefCount();
     }
-    pkDest->m_uiLastIdx = m_uiLastIdx;
+    dest->m_uiLastIdx = m_uiLastIdx;
 }
 
 // GetViewerStrings: base strings, then the class name, m_fFloatValue and m_spFloatData.
@@ -479,42 +453,10 @@ void NiFloatInterpolator::Collapse()
     SetFloatValue(first);
 }
 
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-class A3C8D0_Object : public NiKeyBasedInterpolator
-{
-  public:
-    float m_0C;
-    int m_10;
-    NiPointer<NiObject> m_14;
-
-    static void* operator new(unsigned int size)
-    {
-        return Object_DispatchCommandFour(size);
-    }
-    A3C8D0_Object() : m_0C(NiInterpolator::INVALID_FLOAT), m_10(0)
-    {}
-    virtual void vf00();
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short) const;
-    virtual unsigned char GetColorKeySize(unsigned short) const;
-    virtual void vf61(unsigned short);
-};
-struct A3C8D0_Owner
-{
-    void NiFloatInterpolator_CopyMembers(A3C8D0_Object* pkDest, int kCloning);
-    A3C8D0_Object* CreateObject(int kCloning);
-};
-// Allocates an A3C8D0_Object, calls FUN_00a3c780 with the object and arg, and returns the object.
 // @fnv 0x00a3c8d0
-// pdb: NiFloatInterpolator::CreateClone | NiFloatInterpolator.obj | retail, object-file gap fill, high
-// pdb params: kCloning
-// pdb locals: pkObject
-A3C8D0_Object* A3C8D0_Owner::CreateObject(int kCloning)
+NiObject* NiFloatInterpolator::MakeClone(CloningProcess& cloning)
 {
-    A3C8D0_Object* object = new A3C8D0_Object;
-    NiFloatInterpolator_CopyMembers(object, kCloning);
-    return object;
+    auto* result = new NiFloatInterpolator;
+    CopyMembers(result, cloning);
+    return result;
 }

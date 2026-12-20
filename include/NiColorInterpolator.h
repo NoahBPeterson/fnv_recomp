@@ -28,25 +28,21 @@ class NiColorInterpolator : public NiKeyBasedInterpolator
     virtual bool UpdateColorA(float, NiObjectNET*, NiColorA&);
     virtual bool IsColorAValueSupported() const;
     virtual void Collapse();
-    virtual void GetInterpolatorTimeRange(float&, float&) const;
     virtual void SetActiveTimeRange(float, float);
     virtual NiInterpolator* CloneForTimeRange(float, float);
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short) const;
-    virtual unsigned char GetColorKeySize(unsigned short) const;
-    virtual void vf61(unsigned short);
+    unsigned short GetKeyChannelCount() const override;
+    unsigned int GetColorKeyCount(unsigned short usChannel) const override;
+    NiAnimationKey::KeyType GetKeyType(unsigned short usChannel) const override;
+    NiAnimationKey::KeyContent GetKeyContent(unsigned short usChannel) const override;
+    NiAnimationKey* GetChannelKeys(unsigned short usChannel) const override;
+    unsigned char GetColorKeySize(unsigned short usChannel) const override;
+    bool GetChannelPosed(unsigned short usChannel) const override;
 
     bool Update(float, NiObjectNET*, NiColorA&);
     NiColorData* GetColorData() const;
     void SetColorData(NiColorData*);
     void SetColorValue(NiColorA);
     void ReplaceKeys(ColorAnimationKey*, unsigned int, NiAnimationKey::KeyType);
-    NiAnimationKey::KeyContent GetColorKeyContent(unsigned short) const;
-    NiAnimationKey::KeyType GetColorKeyType(unsigned short) const;
-    bool IsColorConstant(unsigned short) const;
 
 
     NiColorA m_kColorValue;

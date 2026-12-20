@@ -231,55 +231,38 @@ NiPoint3Interpolator* __fastcall FUN_00a49ae0(NiPoint3Interpolator* pThis, int, 
     return pThis;
 }
 
-// @fnv 0x00a49410
-// src: GAMEBRYO_LIB 0x00a49410
-// pdb: NiPoint3Interpolator::GetKeyCount | NiPoint3Interpolator.obj | debug, upstream name already matches, high
-// pdb params: usChannel
-void* __fastcall NiPoint3Interpolator_GetKeyCount(char* self, int, int)
+unsigned short NiPoint3Interpolator::GetKeyChannelCount() const
 {
-    void* d = *(void**)(self + 0x18);
-    if (!d)
-        return 0;
-    return *(void**)((char*)d + 8);
+    return 1;
+}
+
+// @fnv 0x00a49410
+unsigned int NiPoint3Interpolator::GetColorKeyCount(unsigned short) const
+{
+    return m_spPosData ? m_spPosData->m_uiNumKeys : 0;
 }
 
 // @fnv 0x00a49420
-// src: GAMEBRYO_LIB 0x00a49420
-// pdb: NiPoint3Interpolator::GetKeyType | NiPoint3Interpolator.obj | debug, upstream name already matches, high
-// pdb params: usChannel
-// pdb locals: uiNumKeys, ucSize, eType
-void* __fastcall NiPoint3Interpolator_GetKeyType(char* self, int, int)
+NiAnimationKey::KeyType NiPoint3Interpolator::GetKeyType(unsigned short) const
 {
-    void* d = *(void**)(self + 0x18);
-    if (!d)
-        return 0;
-    return *(void**)((char*)d + 0x10);
+    return m_spPosData ? m_spPosData->m_eType : NiAnimationKey::NOINTERP;
+}
+
+NiAnimationKey::KeyContent NiPoint3Interpolator::GetKeyContent(unsigned short) const
+{
+    return NiAnimationKey::POSKEY;
 }
 
 // @fnv 0x00a49430
-// src: GAMEBRYO_LIB 0x00a49430
-// pdb: NiPoint3Interpolator::GetKeyArray | NiPoint3Interpolator.obj | debug, upstream name already matches, high
-// pdb params: usChannel
-// pdb locals: uiNumKeys, pkKeys, ucSize, eType
-void* __fastcall NiPoint3Interpolator_GetKeyArray(char* self, int, int)
+NiAnimationKey* NiPoint3Interpolator::GetChannelKeys(unsigned short) const
 {
-    void* d = *(void**)(self + 0x18);
-    if (!d)
-        return 0;
-    return *(void**)((char*)d + 0xc);
+    return m_spPosData ? reinterpret_cast<NiAnimationKey*>(m_spPosData->m_pkKeys) : nullptr;
 }
 
 // @fnv 0x00a49440
-// src: GAMEBRYO_LIB 0x00a49440
-// pdb: NiPoint3Interpolator::GetKeyStride | NiPoint3Interpolator.obj | debug, upstream name already matches, high
-// pdb params: usChannel
-// pdb locals: uiNumKeys, ucSize, eType
-unsigned char __fastcall NiPoint3Interpolator_GetKeyStride(char* self, int, int)
+unsigned char NiPoint3Interpolator::GetColorKeySize(unsigned short) const
 {
-    void* d = *(void**)(self + 0x18);
-    if (!d)
-        return 0;
-    return *((unsigned char*)d + 0x14);
+    return m_spPosData ? m_spPosData->m_ucKeySize : 0;
 }
 
 struct HC1Base
@@ -356,11 +339,11 @@ GlobalObjectO2_00a7b610* NiPoint3Interpolator_GetRTTI()
 // src: GAMEBRYO_LIB 0x00a49460
 // pdb: NiPoint3Interpolator::GetChannelPosed | NiPoint3Interpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
-bool __fastcall NiPoint3Interpolator_GetChannelPosed(NiPoint3Interpolator* self, int, unsigned short channel)
+bool NiPoint3Interpolator::GetChannelPosed(unsigned short) const
 {
-    if (self->m_spPosData)
+    if (m_spPosData)
         return false;
-    const NiPoint3& value = self->m_kValue;
+    const NiPoint3& value = m_kValue;
     const NiPoint3& invalid = NiInterpolator::INVALID_POINT3;
     return value.x != invalid.x || value.y != invalid.y || value.z != invalid.z;
 }

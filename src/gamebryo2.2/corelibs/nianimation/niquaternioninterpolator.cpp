@@ -11,11 +11,39 @@
 // src/gamebryo2.2/corelibs/nianimation/niquaternioninterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niquaternioninterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+unsigned short NiQuaternionInterpolator::GetKeyChannelCount() const
+{
+    return 1;
+}
+
+unsigned int NiQuaternionInterpolator::GetColorKeyCount(unsigned short) const
+{
+    const auto* data = m_spQuaternionData.m_pObject;
+    return data ? data->m_uiNumKeys : 0;
+}
+
+NiAnimationKey::KeyType NiQuaternionInterpolator::GetKeyType(unsigned short) const
+{
+    const auto* data = m_spQuaternionData.m_pObject;
+    return data ? data->m_eType : NiAnimationKey::NOINTERP;
+}
+
 // @fnv 0x00a487e0
-// src: GUESS 0x00a487e0 (confidence: low)
-NiAnimationKey::KeyContent __stdcall NiQuaternionInterpolator::ComputeValue_00a487e0()
+NiAnimationKey::KeyContent NiQuaternionInterpolator::GetKeyContent(unsigned short) const
 {
     return NiAnimationKey::ROTKEY;
+}
+
+NiAnimationKey* NiQuaternionInterpolator::GetChannelKeys(unsigned short) const
+{
+    const auto* data = m_spQuaternionData.m_pObject;
+    return data ? reinterpret_cast<NiAnimationKey*>(data->m_pkKeys) : nullptr;
+}
+
+unsigned char NiQuaternionInterpolator::GetColorKeySize(unsigned short) const
+{
+    const auto* data = m_spQuaternionData.m_pObject;
+    return data ? data->m_ucKeySize : 0;
 }
 
 // @fnv 0x00a48960
@@ -93,11 +121,9 @@ inline bool QuaternionEqual(const NiQuaternion& a, const NiQuaternion& b)
 }
 
 // @fnv 0x00a48800
-bool __fastcall IsQuaternionPose(NiQuaternionInterpolator* self, void*, unsigned int nTime)
+bool NiQuaternionInterpolator::GetChannelPosed(unsigned short) const
 {
-    if (self->m_spQuaternionData.m_pObject != 0)
-        return false;
-    return !QuaternionEqual(self->m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION);
+    return !m_spQuaternionData.m_pObject && !QuaternionEqual(m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION);
 }
 
 inline void CopyQuaternionValue(NiQuaternion& dst, const NiQuaternion& src)

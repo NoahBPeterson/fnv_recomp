@@ -34,13 +34,13 @@ class NiTransformInterpolator : public NiKeyBasedInterpolator
     virtual void GetInterpolatorTimeRange(float&, float&) const;
     virtual void SetActiveTimeRange(float, float);
     virtual NiInterpolator* CloneForTimeRange(float, float);
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short) const;
-    virtual unsigned char GetColorKeySize(unsigned short) const;
-    virtual void vf61(unsigned short);
+    unsigned short GetKeyChannelCount() const override;
+    unsigned int GetColorKeyCount(unsigned short usChannel) const override;
+    NiAnimationKey::KeyType GetKeyType(unsigned short usChannel) const override;
+    NiAnimationKey::KeyContent GetKeyContent(unsigned short usChannel) const override;
+    NiAnimationKey* GetChannelKeys(unsigned short usChannel) const override;
+    unsigned char GetColorKeySize(unsigned short usChannel) const override;
+    bool GetChannelPosed(unsigned short usChannel) const override;
 
     PositionKeyInterpolator* GetPosData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
     TimedRotationKey* GetRotData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;

@@ -167,62 +167,36 @@ void* __fastcall FUN_00a40410(NiTransformInterpolator* pThis, int, unsigned int 
     return pThis;
 }
 
-enum KeyContent
+unsigned short NiTransformInterpolator::GetKeyChannelCount() const
 {
-    KEY_CONTENT_NONE = 0,
-    KEY_CONTENT_QUATERNION = 1,
-    KEY_CONTENT_POSITION = 2,
-    KEY_CONTENT_ROTATION = 3,
-    KEY_CONTENT_SCALE = 4,
-    KEY_CONTENT_NORMAL = 5,
-    KEY_CONTENT_TANGENT = 6
-};
-
-// Maps a channel index to a KeyContent: 0 quaternion, 1 position, 2 none, otherwise tangent.
-// @fnv 0x00a3f570
-// src: XBOX_PDB 0x00a3f570
-// pdb: NiTransformInterpolator::GetKeyContent | NiTransformInterpolator.obj | debug, upstream name already matches, high
-// pdb params: usChannel
-KeyContent __stdcall NiTransformInterpolator_GetKeyContent(unsigned short usChannel)
-{
-    if (usChannel == 0)
-        return KEY_CONTENT_QUATERNION;
-    if (usChannel == 1)
-        return KEY_CONTENT_POSITION;
-    if (usChannel == 2)
-        return KEY_CONTENT_NONE;
-    return KEY_CONTENT_TANGENT;
+    return 3;
 }
 
-// Channel key types (data offsets 0x10-0x18) are not declared by the shared interpolator header.
-struct TransformChannelTypeAccess : NiTransformInterpolator
+// @fnv 0x00a3f570
+NiAnimationKey::KeyContent NiTransformInterpolator::GetKeyContent(unsigned short channel) const
 {
-    void* GetChannelType(short channel);
-};
+    switch (channel)
+    {
+    case 0: return NiAnimationKey::POSKEY;
+    case 1: return NiAnimationKey::ROTKEY;
+    case 2: return NiAnimationKey::FLOATKEY;
+    default: return NiAnimationKey::NUMKEYCONTENTS;
+    }
+}
 
-// Returns the pointer stored at offset 0x14, 0x10 or 0x18 of the object at this+0x2c depending on a (0, 1, 2), or null.
 // @fnv 0x00a3f600
-void* TransformChannelTypeAccess::GetChannelType(short aiIndex)
+NiAnimationKey::KeyType NiTransformInterpolator::GetKeyType(unsigned short channel) const
 {
-    if (aiIndex == 0)
+    const auto* data = m_spData.m_pObject;
+    if (!data)
+        return NiAnimationKey::NOINTERP;
+    switch (channel)
     {
-        void* p = *(void**)((char*)this + 0x2c);
-        if (p)
-            return *(void**)((char*)p + 0x14);
+    case 0: return data->m_ePosType;
+    case 1: return data->m_eRotationKeyType;
+    case 2: return data->m_eScaleType;
+    default: return NiAnimationKey::NOINTERP;
     }
-    else if (aiIndex == 1)
-    {
-        void* p = *(void**)((char*)this + 0x2c);
-        if (p)
-            return *(void**)((char*)p + 0x10);
-    }
-    else if (aiIndex == 2)
-    {
-        void* p = *(void**)((char*)this + 0x2c);
-        if (p)
-            return *(void**)((char*)p + 0x18);
-    }
-    return 0;
 }
 
 // @fnv 0x00a3f650
@@ -593,48 +567,19 @@ void NiTransformInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
 }
 
 
-extern double DAT_010241b0;
-
-// The shared header lacks the channel pose query; reuse its layout and virtual key-count method.
-struct TransformChannelPoseQuery : NiTransformInterpolator
-{
-    bool IsChannelPosed(unsigned short mode);
-};
-
-// For modes 0-2, rejects when m_2c is set and v56(mode) > 0, otherwise compares the mode's float field against DAT_010241b0.
 // @fnv 0x00a3f720
-// pdb: NiTransformInterpolator::GetChannelPosed | NiTransformInterpolator.obj | retail, object-file run extension, low
-// pdb params: usChannel
-bool TransformChannelPoseQuery::IsChannelPosed(unsigned short mode)
+bool NiTransformInterpolator::GetChannelPosed(unsigned short channel) const
 {
-    double value;
-    switch (mode)
-    {
-    case 0:
-        if (m_spData.m_pObject != 0 && GetColorKeyCount(mode) > 0)
-        {
-            return false;
-        }
-        value = m_kTransformValue.m_kTranslate;
-        break;
-    case 1:
-        if (m_spData.m_pObject != 0 && GetColorKeyCount(mode) > 0)
-        {
-            return false;
-        }
-        value = m_kTransformValue.qy;
-        break;
-    case 2:
-        if (m_spData.m_pObject != 0 && GetColorKeyCount(mode) > 0)
-        {
-            return false;
-        }
-        value = m_kTransformValue.m_fScale;
-        break;
-    default:
+    if (channel >= 3 || (m_spData.m_pObject && GetColorKeyCount(channel)))
         return false;
+
+    // PC tests one float per channel. Rotation checks this+0x1c, not +0x18.
+    switch (channel)
+    {
+    case 0: return m_kTransformValue.m_kTranslate != NiInterpolator::INVALID_FLOAT;
+    case 1: return m_kTransformValue.qy != NiInterpolator::INVALID_FLOAT;
+    default: return m_kTransformValue.m_fScale != NiInterpolator::INVALID_FLOAT;
     }
-    return DAT_010241b0 != value;
 }
 
 

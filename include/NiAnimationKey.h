@@ -25,7 +25,8 @@ public:
         ROTKEY,
         COLORKEY,
         TEXTKEY,
-        BOOLKEY
+        BOOLKEY,
+        NUMKEYCONTENTS
     };
 
 

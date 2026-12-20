@@ -1,8 +1,7 @@
 #pragma once
 
+#include "NiAnimationKey.h"
 #include "NiInterpolator.h"
-
-class NiAnimationKey;
 
 // pdb: class NiKeyBasedInterpolator, size 0xc, bases: NiInterpolator, 0 members
 class NiKeyBasedInterpolator : public NiInterpolator
@@ -11,6 +10,7 @@ class NiKeyBasedInterpolator : public NiInterpolator
     NiKeyBasedInterpolator() throw();
     virtual ~NiKeyBasedInterpolator();
     NiKeyBasedInterpolator& operator=(const NiKeyBasedInterpolator&);
+    NiAnimationKey* GetKeyAt(unsigned int index, unsigned short channel) const;
 
     static const NiRTTI ms_RTTI;
     const NiRTTI* GetRTTI() const override;
@@ -20,9 +20,9 @@ class NiKeyBasedInterpolator : public NiInterpolator
 
     virtual unsigned short GetKeyChannelCount() const = 0;
     virtual unsigned int GetColorKeyCount(unsigned short usChannel) const = 0;
-    virtual void vf57() = 0;
-    virtual void vf58() = 0;
+    virtual NiAnimationKey::KeyType GetKeyType(unsigned short usChannel) const = 0;
+    virtual NiAnimationKey::KeyContent GetKeyContent(unsigned short usChannel) const = 0;
     virtual NiAnimationKey* GetChannelKeys(unsigned short usChannel) const = 0;
     virtual unsigned char GetColorKeySize(unsigned short usChannel) const = 0;
-    virtual void vf61(unsigned short usChannel) = 0;
+    virtual bool GetChannelPosed(unsigned short usChannel) const = 0;
 };

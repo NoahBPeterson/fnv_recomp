@@ -15,6 +15,20 @@ from x64_sources import prepare_selected_tree
 OUT = ROOT / 'out/win32-dec14-blend-test'
 ANIM = 'src/gamebryo2.2/corelibs/nianimation/'
 QUAT = 'src/gamebryo2.2/corelibs/nimain/niquaternion.cpp'
+
+
+def channel_slots(cls):
+    return (
+        f'unsigned short {cls}::GetKeyChannelCount(',
+        f'unsigned int {cls}::GetColorKeyCount(',
+        f'NiAnimationKey::KeyType {cls}::GetKeyType(',
+        f'NiAnimationKey::KeyContent {cls}::GetKeyContent(',
+        f'NiAnimationKey* {cls}::GetChannelKeys(',
+        f'unsigned char {cls}::GetColorKeySize(',
+        f'bool {cls}::GetChannelPosed(',
+    )
+
+
 PARTS = {
     'src/staging/blk_00a40000_o2.cpp': ('NiObject* NiObject::Clone()',),
     ANIM + 'niinterpolator.cpp': (
@@ -50,17 +64,18 @@ PARTS = {
     'src/staging/blk_00a20000_o2.cpp': ('NiObject* __cdecl NiFloatInterpolator::CreateObject()',),
     ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(', 'float NiFloatKey::GetValueAtTime('),
     ANIM + 'nifloatinterpolator.cpp': (
+        'void NiFloatInterpolator::CopyMembers(', 'NiObject* NiFloatInterpolator::MakeClone(',
         'bool NiFloatInterpolator::UpdateFloat(',
         'void NiFloatInterpolator::LoadBinary(', 'bool NiFloatInterpolator::RegisterStreamables(',
         'void NiFloatInterpolator::SaveBinary(', 'void NiFloatInterpolator::SetFloatValue(',
         'void NiFloatInterpolator::Collapse(', 'bool NiFloatInterpolator::IsFloatValueSupported(',
-        'unsigned short NiFloatInterpolator::GetKeyChannelCount(',
-        'unsigned int NiFloatInterpolator::GetColorKeyCount(', 'NiAnimationKey* NiFloatInterpolator::GetChannelKeys(',
-        'unsigned char NiFloatInterpolator::GetColorKeySize('),
+        *channel_slots('NiFloatInterpolator')),
     ANIM + 'niboolinterpolator.cpp': (
         'bool NiBoolInterpolator::UpdateBool(',
         'void NiBoolInterpolator::LoadBinary(', 'void NiBoolInterpolator::LinkObject(',
-        'bool NiBoolInterpolator::RegisterStreamables(', 'void NiBoolInterpolator::SaveBinary('),
+        'bool NiBoolInterpolator::RegisterStreamables(', 'void NiBoolInterpolator::SaveBinary(',
+        'bool NiBoolInterpolator::IsBoolValueSupported(', 'NiBoolInterpolator* NiBoolInterpolator::IsNiBoolInterpolator(',
+        *channel_slots('NiBoolInterpolator')),
     ANIM + 'nibooltimelineinterpolator.cpp': (
         'NiObject* __cdecl NiBoolInterpolator::CreateObject()',
         'NiObject* __cdecl NiBoolTimelineInterpolator::CreateObject()',

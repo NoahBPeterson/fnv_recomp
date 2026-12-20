@@ -73,10 +73,6 @@ UNTESTED(void NiTransformInterpolator::Collapse())
 UNTESTED(void NiTransformInterpolator::GetInterpolatorTimeRange(float&, float&) const)
 UNTESTED(void NiTransformInterpolator::SetActiveTimeRange(float, float))
 UNTESTED(NiInterpolator* NiTransformInterpolator::CloneForTimeRange(float, float))
-UNTESTED(unsigned short NiTransformInterpolator::GetKeyChannelCount() const)
-UNTESTED(void NiTransformInterpolator::vf57())
-UNTESTED(void NiTransformInterpolator::vf58())
-UNTESTED(void NiTransformInterpolator::vf61(unsigned short))
 #undef UNTESTED
 
 namespace {
@@ -949,6 +945,12 @@ void CheckChannel(const Track& track, unsigned short channel, const void* keys, 
                   Key::KeyType type, unsigned char stride)
 {
     const NiKeyBasedInterpolator& base = track;
+    assert(base.GetKeyChannelCount() == 3);
+    assert(base.GetKeyContent(channel) == (channel == 0 ? Key::POSKEY : channel == 1 ? Key::ROTKEY :
+                                           channel == 2 ? Key::FLOATKEY : Key::NUMKEYCONTENTS));
+    assert(base.GetKeyType(channel) == type);
+    if (count || channel >= 3)
+        assert(!base.GetChannelPosed(channel));
     assert(base.GetColorKeyCount(channel) == count);
     assert(base.GetColorKeySize(channel) == stride);
     assert(base.GetChannelKeys(channel) == keys);
@@ -1027,13 +1029,22 @@ void CheckOwnership()
 void CheckStorage()
 {
     NiQuatTransform value;
+    value.m_kTranslate = -FLT_MAX;
+    value.m_kRotate = 1.f;
+    value.qy = -FLT_MAX;
     value.m_fScale = 2.f;
     Track track(value);
     assert(!track.bPose && track.m_kTransformValue.m_fScale == 2.f);
     for (unsigned short i = 0; i < 4; ++i)
         Empty(track, i);
+    const NiKeyBasedInterpolator& base = track;
+    assert(!base.GetChannelPosed(0) && !base.GetChannelPosed(1) && base.GetChannelPosed(2));
+    track.m_kTransformValue.m_kTranslate = 0.f;
+    track.m_kTransformValue.m_kRotate = -FLT_MAX;
+    track.m_kTransformValue.qy = 0.f;
     auto* data = new ObservedData{};
     Assign(track, data);
+    assert(base.GetChannelPosed(0) && base.GetChannelPosed(1) && base.GetChannelPosed(2));
     for (unsigned short i = 0; i < 3; ++i)
         Empty(track, i);
 

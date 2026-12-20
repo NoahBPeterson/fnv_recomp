@@ -126,13 +126,16 @@ const NiRTTI* NiColorInterpolator::GetRTTI() const
     return reinterpret_cast<const NiRTTI*>(&NiColorInterpolator_ms_RTTI);
 }
 
+unsigned short NiColorInterpolator::GetKeyChannelCount() const
+{
+    return 1;
+}
+
 // @fnv 0x00a487f0
 NiAnimationKey* NiColorInterpolator::GetChannelKeys(unsigned short) const
 {
-    void* ptr = *(void**)((char*)this + 0x1c);
-    if (!ptr)
-        return 0;
-    return *(NiAnimationKey**)((char*)ptr + 0xc);
+    const auto* data = m_spColorData.m_pObject;
+    return data ? reinterpret_cast<NiAnimationKey*>(data->m_pkKeys) : nullptr;
 }
 
 // Clears m_spColorData and stores the given color value in m_kColorValue.

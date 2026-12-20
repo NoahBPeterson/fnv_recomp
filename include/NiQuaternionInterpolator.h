@@ -28,16 +28,14 @@ class NiQuaternionInterpolator : public NiKeyBasedInterpolator
     virtual void GetInterpolatorTimeRange(float& arBeginKeyTime, float& arEndKeyTime) const;
     virtual void SetActiveTimeRange(float afStartTime, float afEndTime);
     virtual NiInterpolator* CloneForTimeRange(float afStartTime, float afEndTime);
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short usChannel) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short usChannel) const;
-    virtual unsigned char GetColorKeySize(unsigned short usChannel) const;
-    virtual void vf61(unsigned short usChannel);
+    unsigned short GetKeyChannelCount() const override;
+    unsigned int GetColorKeyCount(unsigned short usChannel) const override;
+    NiAnimationKey::KeyType GetKeyType(unsigned short usChannel) const override;
+    NiAnimationKey::KeyContent GetKeyContent(unsigned short usChannel) const override;
+    NiAnimationKey* GetChannelKeys(unsigned short usChannel) const override;
+    unsigned char GetColorKeySize(unsigned short usChannel) const override;
+    bool GetChannelPosed(unsigned short usChannel) const override;
 
-    NiAnimationKey::KeyContent __stdcall GetKeyContent();
-    NiAnimationKey::KeyContent __stdcall ComputeValue_00a487e0();
     void GuaranteeTimeRange_00a48960(float m_fStartTime, float m_fMaximumDistance);
     bool TimeHasChanged(float fTime);
     TimedRotationKey* GetKeys(unsigned int& uiNumKeys, int& eType, unsigned char& ucSize) const;

@@ -130,7 +130,7 @@ unsigned short NiGeomMorpherController::GetTargetIndex(const char* pcName) const
 }
 
 // @fnv 0x00a3bbf0
-NiAnimationKey::KeyContent NiColorInterpolator::GetColorKeyContent(unsigned short) const
+NiAnimationKey::KeyContent NiColorInterpolator::GetKeyContent(unsigned short) const
 {
     return NiAnimationKey::COLORKEY;
 }
@@ -145,7 +145,7 @@ unsigned int NiColorInterpolator::GetColorKeyCount(unsigned short) const
 }
 
 // @fnv 0x00a3bc10
-NiAnimationKey::KeyType NiColorInterpolator::GetColorKeyType(unsigned short) const
+NiAnimationKey::KeyType NiColorInterpolator::GetKeyType(unsigned short) const
 {
     if (!m_spColorData.m_pObject)
         return NiAnimationKey::NOINTERP;
@@ -163,7 +163,7 @@ unsigned char NiColorInterpolator::GetColorKeySize(unsigned short) const
 }
 
 // @fnv 0x00a3bc40
-bool NiColorInterpolator::IsColorConstant(unsigned short) const
+bool NiColorInterpolator::GetChannelPosed(unsigned short) const
 {
     if (m_spColorData.m_pObject)
         return false;

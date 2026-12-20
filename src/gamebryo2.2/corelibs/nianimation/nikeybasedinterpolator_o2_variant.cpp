@@ -41,16 +41,12 @@ const NiRTTI* NiKeyBasedInterpolator::GetRTTI() const
     return &ms_RTTI;
 }
 
-// The shared class has no declaration for the indexed-key helper.
 // @fnv 0x00a3ca80
-// pdb: NiKeyBasedInterpolator::GetKeyAt | NiKeyBasedInterpolator.obj | retail, object-file run extension, low
-// pdb params: uiWhichKey, usChannel
-NiAnimationKey* __fastcall GetInterpolatorKey(NiKeyBasedInterpolator* self, void*, unsigned int uiWhichKey,
-                                          unsigned short usChannel)
+NiAnimationKey* NiKeyBasedInterpolator::GetKeyAt(unsigned int index, unsigned short channel) const
 {
-    unsigned char stride = self->GetColorKeySize(usChannel);
-    NiAnimationKey* keys = self->GetChannelKeys(usChannel);
-    return (NiAnimationKey*)((char*)keys + uiWhichKey * stride);
+    const unsigned char stride = GetColorKeySize(channel);
+    NiAnimationKey* keys = GetChannelKeys(channel);
+    return keys ? reinterpret_cast<NiAnimationKey*>(reinterpret_cast<unsigned char*>(keys) + index * stride) : nullptr;
 }
 
 // @fnv 0x00a3cbf0

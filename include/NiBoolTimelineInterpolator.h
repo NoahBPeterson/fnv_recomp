@@ -23,13 +23,6 @@ class NiBoolTimelineInterpolator : public NiBoolInterpolator
     virtual bool IsEqual(NiObject* apObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* apStrings);
     bool UpdateBool(float afTime, NiObjectNET* apTarget, bool& arValue) override;
-    virtual unsigned short GetKeyChannelCount() const;
-    virtual unsigned int GetColorKeyCount(unsigned short usChannel) const;
-    virtual void vf57();
-    virtual void vf58();
-    virtual NiAnimationKey* GetChannelKeys(unsigned short usChannel) const;
-    virtual unsigned char GetColorKeySize(unsigned short usChannel) const;
-    virtual void vf61(unsigned short usChannel);
 
 
     void* ReleaseRef(unsigned int flags);
