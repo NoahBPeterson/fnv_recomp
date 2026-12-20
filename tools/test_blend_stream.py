@@ -117,8 +117,12 @@ PARTS = {
         'void NiBlendFloatInterpolator::SaveBinary(',
         'bool NiBlendFloatInterpolator::InterpolatorIsCorrectType('),
     ANIM + 'niblendcolorinterpolator.cpp': (
+        'NiObject* __cdecl NiBlendColorInterpolator::CreateObject(',
+        'NiObject* NiBlendColorInterpolator::MakeClone(',
         'NiBlendColorInterpolator::NiBlendColorInterpolator(',
         'bool NiBlendColorInterpolator::InterpolatorIsCorrectType(',
+        'bool NiBlendColorInterpolator::StoreSingleValue(', 'bool NiBlendColorInterpolator::UpdateBlend(',
+        'bool NiBlendColorInterpolator::UpdateColorA(',
         'const NiRTTI* NiBlendColorInterpolator::GetRTTI(', 'bool NiBlendColorInterpolator::IsEqual(',
         'void NiBlendColorInterpolator::LoadBinary(', 'void NiBlendColorInterpolator::SaveBinary('),
     ANIM + 'niblendpoint3interpolator.cpp': (
@@ -306,6 +310,8 @@ def run(reuse_headers):
                              'NiFloatInterpolator::NiFloatInterpolator(float', end='{}'))
     constants.append(section('src/fallout_shared/tesimagespacemodifier.cpp',
                              'NiFloatInterpolator::~NiFloatInterpolator()', end=';'))
+    constants.append(section(ANIM + 'niblendcolorinterpolator.cpp',
+                             'NiBlendColorInterpolator::~NiBlendColorInterpolator()', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
     for name in ('NiBoolInterpolator', 'NiFloatInterpolator', 'NiBlendInterpolator',
                  'NiBlendBoolInterpolator', 'NiBlendFloatInterpolator', 'NiBlendColorInterpolator',

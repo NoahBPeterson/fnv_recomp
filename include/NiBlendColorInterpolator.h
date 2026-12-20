@@ -10,28 +10,24 @@ class NiBlendColorInterpolator : public NiBlendInterpolator
 {
 public:
     NiBlendColorInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize);
-    virtual ~NiBlendColorInterpolator();
+    ~NiBlendColorInterpolator() override;
+    static NiObject* __cdecl CreateObject();
 
     static const NiRTTI ms_RTTI;
     const NiRTTI* GetRTTI() const override;
-    virtual NiObject* MakeClone(CloningProcess& cloning);
+    NiObject* MakeClone(CloningProcess& cloning) override;
     void LoadBinary(NiStream& stream) override;
     void SaveBinary(NiStream& stream) override;
-    virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
-    virtual bool UpdateColorA(float time, NiObjectNET* target, NiColorA& value);
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    bool UpdateColorA(float time, NiObjectNET* target, NiColorA& value) override;
     bool IsColorAValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
 
-    bool GetColorAtTime(float time, NiObjectNET* target, NiColorA* value);
-    bool UpdateBlend(float time, NiObjectNET* target, NiColorA* value);
+    bool StoreSingleValue(float time, NiObjectNET* target, NiColorA& value);
     bool UpdateBlend(float time, NiObjectNET* target, NiColorA& value);
-    bool InterpolateValue(float time, NiObjectNET* target, NiColorA& value);
-    bool GetUpdateTimeForItem(float& time, NiBlendInterpolator__InterpArrayItem& item);
     void AppendTwoEntries(ArraySource* pkStrings);
 
-    void* FUN_00a56070(unsigned int flags);
-
     NiColorA m_kColorValue;
-    bool m_bValidValue; // src: XBOX_RETAIL_PDB +0x40 (old: m_bValueValid)
+    unsigned char m_bValidValue; // PC +0x40: copied verbatim, not serialized.
 };

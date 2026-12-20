@@ -281382,7 +281382,6 @@
     "?ClearNodeList@@YAXXZ": "0x00a2de40",
     "?ResetRegistry@@YAXXZ": "0x00a56df0",
     "?CreateFloatInterpController@@YAXXZ": "0x00a56b30",
-    "?CreateBlendColorInterpolator@@YAXXZ": "0x00a55ff0",
     "?CreateBoneLODController@@YAXXZ": "0x00a55300",
     "?CreateObject@NiBSplineBasisData@@SAPAVNiObject@@XZ": "0x00a52b60",
     "?CreateObject@NiBSplineCompColorInterpolator@@SAPAVNiObject@@XZ": "0x00a518f0",
@@ -281414,7 +281413,8 @@
     "?CreateObject@NiPosData@@SAPAVNiObject@@XZ": "0x00a49020",
     "?CreateObject@NiBlendTransformInterpolator@@SAPAVNiObject@@XZ": "0x00a409d0",
     "?CreateObject@NiBlendBoolInterpolator@@SAPAVNiObject@@XZ": "0x00a565c0",
-    "?CreateObject@NiBlendFloatInterpolator@@SAPAVNiObject@@XZ": "0x00a40580"
+    "?CreateObject@NiBlendFloatInterpolator@@SAPAVNiObject@@XZ": "0x00a40580",
+    "?CreateObject@NiBlendColorInterpolator@@SAPAVNiObject@@XZ": "0x00a55ff0"
    }
   },
   {
@@ -281803,7 +281803,7 @@
     },
     {
      "address": "0x00a55ff0",
-     "symbol": "?CreateBlendColorInterpolator@@YAPAVNiBlendColorInterpolator@@XZ",
+     "symbol": "?CreateObject@NiBlendColorInterpolator@@SAPAVNiObject@@XZ",
      "size": 76
     },
     {
@@ -281828,7 +281828,7 @@
     },
     {
      "address": "0x00a56110",
-     "symbol": "?GetColorAtTime@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@PAVNiColorA@@@Z",
+     "symbol": "?StoreSingleValue@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z",
      "size": 169
     },
     {
@@ -281838,7 +281838,7 @@
     },
     {
      "address": "0x00a56400",
-     "symbol": "?InterpolateValue@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z",
+     "symbol": "?UpdateColorA@NiBlendColorInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z",
      "size": 96
     },
     {
@@ -281866,12 +281866,7 @@
     "?InterpolatorIsCorrectType@NiBlendColorInterpolator@@UAE_NPAVNiInterpolator@@@Z": "0x00a55fd0",
     "?MakeClone@NiBlendColorInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a56090",
     "?AppendTwoEntries@FUN_00a564d0_shell@@QAEXPAUArraySource@@@Z": "0x00a564d0",
-    "?CreateBlendColorInterpolator@@YAPAUNiBlendColorInterpolator@@XZ": "0x00a55ff0",
     "?FUN_004a4c90@NiColorA_shell@@QAE_NPAX@Z": "0x004a4c90",
-    "?GetColorAtTime@FUN_00a56400_shell@@QAE_NMPAUNiObjectNET@@PAURgbaColor@@@Z": "0x00a56110",
-    "?GetColorAtTime@FUN_00a56400_shell@@QAE_NMPAVNiObjectNET@@PAURgbaColor@@@Z": "0x00a56110",
-    "?InterpolateValue@FUN_00a56400_shell@@QAE_NMPAUNiObjectNET@@AAURgbaColor@@@Z": "0x00a56400",
-    "?UpdateBlend@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@PAVRgbaColor@@@Z": "0x00a561c0",
     "??0NiBlendInterpolator@@QAE@_NME@Z": "0x00a370b0",
     "??1NiBlendColorInterpolator@@UAE@XZ": "0x00a37170",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
@@ -281880,19 +281875,14 @@
     "??_7NiBlendColorInterpolator@@6B@": "0x0109a58c",
     "?AppendInterpolatorStrings@BlendViewerStrings@@QAEXPAUArraySource@@@Z": "0x00a38080",
     "?DAT_01096f1c@@3HA": "0x01096f1c",
-    "?DAT_0109a58c@@3HA": "0x0109a58c",
-    "?DestroyInterpolatorArray@@YIXPAX@Z": "0x00a37170",
     "?FUN_0096ad30@ArraySource@@QAEXI@Z": "0x0096ad30",
     "?FUN_0096ae90@ArraySource@@QAEXIPAPAX@Z": "0x0096ae90",
-    "?NiBlendInterpolator_NiBlendInterpolator@@YIXPAX@Z": "0x00a36890",
     "?CopyMembers@NiBlendInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a37510",
     "?LoadBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37980",
     "?LoadBinary@NiColorA@@QAEXAAUNiStream@@@Z": "0x00a69800",
     "?NormalizeWeights@NiBlendInterpolator@@QAEXXZ": "0x00a37260",
     "?SaveBinary@NiColorA@@QAEXAAUNiStream@@@Z": "0x00a698a0",
     "?ToString@AssignmentMember@@QAEPAXPBH@Z": "0x00a69720",
-    "?UpdateBlend@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@PAVNiColorA@@@Z": "0x00a561c0",
-    "?_delete@@YAXPAXI@Z": "0x00aa1460",
     "?SaveBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37ec0",
     "?INVALID_COLOR@NiInterpolator@@2VNiColorA@@B": "0x011a9430",
     "?INVALID_TIME@NiBlendInterpolator@@2MB": "0x0109696c",
@@ -281922,7 +281912,14 @@
     "?NiViewerStrings_NiGetViewerString_Title@@YAPADPBD@Z": "0x00a7d330",
     "??0NiRTTI@@QAE@PBDPBV0@@Z": "0x00a7b610",
     "?GrowInterpolatorArray@NiBlendInterpolator@@UAE_NXZ": "0x00a37690",
-    "?IsColorAValueSupported@NiBlendColorInterpolator@@UBE_NXZ": "0x00b606e0"
+    "?IsColorAValueSupported@NiBlendColorInterpolator@@UBE_NXZ": "0x00b606e0",
+    "??1NiBlendInterpolator@@UAE@XZ": "0x00a37170",
+    "??0NiBlendColorInterpolator@@QAE@_NME@Z": "0x00a55f80",
+    "?CreateObject@NiBlendColorInterpolator@@SAPAVNiObject@@XZ": "0x00a55ff0",
+    "??_GNiBlendColorInterpolator@@UAEPAXI@Z": "0x00a56070",
+    "?StoreSingleValue@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a56110",
+    "?UpdateBlend@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a561c0",
+    "?UpdateColorA@NiBlendColorInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a56400"
    }
   },
   {
@@ -284697,12 +284694,12 @@
    "functions": [
     {
      "address": "0x00a4fa70",
-     "symbol": "?NiColorExtraDataController_CreateBlendInterpolator@@YGPAXHHHMH@Z",
+     "symbol": "?GetBlendInterpolator@NiColorExtraDataController@@UAEPAVNiBlendInterpolator@@G_N0ME@Z",
      "size": 47
     },
     {
      "address": "0x00a4faa0",
-     "symbol": "?NiColorExtraDataController_InterpolatorIsCorrectType@@YG_NPAVNiInterpolator@@G@Z",
+     "symbol": "?ControlsTransform@NiColorExtraDataController@@UBE_NPAVNiInterpolator@@G@Z",
      "size": 17
     },
     {
@@ -284760,7 +284757,6 @@
     "?DAT_0109947c@@3HA": "0x0109947c",
     "?DynamicCast@NiObject@@QAEPAV1@PBVNiRTTI@@@Z": "0x00653290",
     "??0NiColorInterpolator@@QAE@VNiColorA@@@Z": "0x00a3bd80",
-    "?FUN_00a55f80@Holder_00a55f80@@QAEPAXHMH@Z": "0x00a55f80",
     "?FUN_00a57420@Base57420@@QAEXPAUStrArr@@@Z": "0x00a57420",
     "?Object_DispatchCommandFour@@YAPAXI@Z": "0x00aa13e0",
     "?NiInterpController_INVALID_TIME@@3MB": "0x01096324",
@@ -284775,7 +284771,10 @@
     "_FUN_00c312f0": "0x00c312f0",
     "_IsEquivalent": "0x00a571e0",
     "___Dummy_00b6fef0": "0x00aa1460",
-    "_g_011f3fdc": "0x011f3fdc"
+    "_g_011f3fdc": "0x011f3fdc",
+    "??0NiBlendColorInterpolator@@QAE@_NME@Z": "0x00a55f80",
+    "?GetBlendInterpolator@NiColorExtraDataController@@UAEPAVNiBlendInterpolator@@G_N0ME@Z": "0x00a4fa70",
+    "?ControlsTransform@NiColorExtraDataController@@UBE_NPAVNiInterpolator@@G@Z": "0x00a4faa0"
    }
   },
   {

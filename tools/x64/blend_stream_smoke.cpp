@@ -64,6 +64,7 @@ static_assert(sizeof(NiBlendBoolInterpolator) == 0x34 && offsetof(NiBlendBoolInt
 static_assert(sizeof(NiBlendFloatInterpolator) == 0x34 && offsetof(NiBlendFloatInterpolator, m_fFloatValue) == 0x30);
 static_assert(sizeof(NiBlendAccumTransformInterpolator) == 88);
 static_assert(sizeof(NiBlendColorInterpolator) == 0x44 && sizeof(NiBlendPoint3Interpolator) == 0x40);
+static_assert(sizeof(NiColorA) == 16 && offsetof(NiBlendColorInterpolator, m_kColorValue) == 0x30);
 static_assert(offsetof(NiBlendColorInterpolator, m_bValidValue) == 0x40);
 static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 
@@ -76,10 +77,7 @@ UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 // Isolate the actual virtual payload methods from unrelated vtable entries.
 NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(bool managed, float threshold, unsigned char size)
     : NiBlendInterpolator(managed, threshold, size), m_kPoint3Value(INVALID_POINT3), m_bValidValue(false) {}
-NiBlendColorInterpolator::~NiBlendColorInterpolator() = default;
-UNTESTED(NiObject* NiBlendColorInterpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray*))
-UNTESTED(bool NiBlendColorInterpolator::UpdateColorA(float, NiObjectNET*, NiColorA&))
 NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator() = default;
 UNTESTED(NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiBlendPoint3Interpolator::GetViewerStrings(NiViewerStringsArray*))
@@ -481,9 +479,10 @@ Bytes blendPayload(bool managed)
     return bytes;
 }
 
-template<class Blend, class Scalar>
-void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar invalid, Scalar value)
+template<class Blend, class Value>
+void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value invalid, Value value)
 {
+    constexpr bool color = std::is_same_v<Blend, NiBlendColorInterpolator>;
     assert(!FnvNif::FindFactory(name));
     assert(NiStream::RegisterObjectLoader(name, Blend::CreateObject) == 0);
     auto factory = FnvNif::FindFactory(name);
@@ -496,6 +495,10 @@ void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar in
     assert(!source.m_uFlags && !source.m_ucArraySize && !source.m_pkInterpArray && !source.m_ucInterpCount);
     assert(source.m_ucSingleIdx == 0xff && !source.m_pkSingleInterpolator && source.m_fWeightThreshold == 0.f);
     assert(source.m_fLastTime == -FLT_MAX && source.*field == invalid);
+    if constexpr (color) {
+        assert(!source.m_bValidValue);
+        source.m_bValidValue = 0xa5; // copied verbatim but ignored by equality
+    }
 
     Blend peer(false, 0.f, 0);
     NiInterpolator other;
@@ -511,12 +514,18 @@ void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar in
     auto* child = new Blend(false, 0.f, 0);
     assert(stream.RegisterSaveObject(child));
     for (bool managed : {false, true}) {
-        for (Scalar sample : {invalid, value}) {
+        for (Value sample : {invalid, value}) {
             Bytes record = blendPayload(managed);
-            put(record, sample);
-            const unsigned length = (managed ? 6u : 64u) + sizeof(Scalar);
+            if constexpr (color) {
+                for (float component : {sample.r, sample.g, sample.b, sample.a})
+                    put(record, component);
+            } else
+                put(record, sample);
+            const unsigned length = (managed ? 6u : 64u) + sizeof(Value);
             transfer(stream, source, record, false, length);
             assert(source.*field == sample && source.m_ucArraySize == 2);
+            if constexpr (color)
+                assert(source.m_bValidValue == (sample == invalid ? 0xa5 : 1));
             assert(source.m_pkSingleInterpolator == (managed ? nullptr : child));
             assert(child->GetRefCount() == (managed ? 1 : 2));
             transfer(stream, source, record, true, length);
@@ -528,6 +537,8 @@ void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar in
             for (unsigned i = 0; i < 2; ++i)
                 source.m_pkInterpArray[i].m_fLastEvaluationTime = 4.f + i;
         source.m_fLastTime = 11.f;
+        if constexpr (color)
+            source.m_bValidValue = 0xa5;
         TestContext context;
         NiPointer<NiObject> clone(owner->MakeClone(context));
         NiObject* mapped = nullptr;
@@ -535,6 +546,8 @@ void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar in
         assert(clone && clone.m_pObject != owner.m_pObject && clone->GetRTTI() == &Blend::ms_RTTI);
         auto& copy = *static_cast<Blend*>(clone.m_pObject);
         assert(copy.*field == value && copy.m_fLastTime == -FLT_MAX);
+        if constexpr (color)
+            assert(copy.m_bValidValue == 0xa5);
         assert(copy.m_uFlags == source.m_uFlags && copy.m_fWeightThreshold == 0.125f);
         assert(copy.m_ucArraySize == 2 && copy.m_pkInterpArray != source.m_pkInterpArray);
         assert(copy.m_ucInterpCount == (managed ? 0 : 1) && copy.m_ucSingleIdx == (managed ? 0xff : 1));
@@ -556,9 +569,9 @@ void checkScalarBlendLifecycle(const char* name, Scalar Blend::*field, Scalar in
 
 void checkScalarBlendObjects()
 {
-    checkScalarBlendLifecycle("NiBlendBoolInterpolator", &NiBlendBoolInterpolator::m_bBoolValue,
+    checkCachedBlendLifecycle("NiBlendBoolInterpolator", &NiBlendBoolInterpolator::m_bBoolValue,
                               NiInterpolator::INVALID_BOOL, static_cast<unsigned char>(0xfe));
-    checkScalarBlendLifecycle("NiBlendFloatInterpolator", &NiBlendFloatInterpolator::m_fFloatValue,
+    checkCachedBlendLifecycle("NiBlendFloatInterpolator", &NiBlendFloatInterpolator::m_fFloatValue,
                               NiInterpolator::INVALID_FLOAT, -6.25f);
 
     NiBlendFloatInterpolator left(false, 0.f, 0), right(false, 0.f, 0);
@@ -596,6 +609,119 @@ void checkScalarBlendObjects()
     }
 }
 
+void checkColorBlend()
+{
+    const NiColorA first(4.f, 8.f, -4.f, 0.f), second(12.f, -12.f, 6.f, 3.f);
+    const NiColorA invalid = NiInterpolator::INVALID_COLOR;
+    checkCachedBlendLifecycle("NiBlendColorInterpolator", &NiBlendColorInterpolator::m_kColorValue,
+                              invalid, second);
+
+    // A56110 passes the cache directly. A561C0 uses fresh zeroed scratch
+    // space and reloads the item's weight after each virtual child call.
+    struct Source final : NiInterpolator
+    {
+        NiColorA sample;
+        NiColorA* direct = nullptr;
+        Item* reweight = nullptr;
+        unsigned calls = 0;
+        bool success = true;
+        bool IsColorAValueSupported() const override { return true; }
+        bool UpdateColorA(float time, NiObjectNET*, NiColorA& value) override
+        {
+            assert(direct ? &value == direct : value == NiColorA());
+            ++calls;
+            m_fLastTime = time;
+            value = sample;
+            if (reweight)
+                reweight->m_fNormalizedWeight = 0.25f;
+            return success;
+        }
+    };
+
+    NiBlendColorInterpolator color(true, 0.125f, 5);
+    auto* items = color.m_pkInterpArray;
+    for (unsigned i = 0; i < 5; ++i)
+        items[i] = Item{};
+    using ColorSlot = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, NiColorA&);
+    auto slot = reinterpret_cast<ColorSlot>((*reinterpret_cast<void***>(&color))[36]);
+    NiColorA out = first;
+    color.m_kColorValue = second;
+    color.m_bValidValue = 0xa5;
+    color.m_uFlags |= 4;
+    auto update = [&](float time, bool ok, unsigned char valid) {
+        assert(slot(&color, time, nullptr, out) == ok);
+        assert(color.m_fLastTime == time && color.m_bValidValue == valid);
+    };
+    auto result = [&](const NiColorA& expected) {
+        assert(out == expected && color.m_kColorValue == expected);
+    };
+    update(1.f, false, 0xa5);
+    assert(out == first && color.m_kColorValue == second && color.m_uFlags == 5);
+
+    auto* a = new Source;
+    a->sample = first;
+    a->direct = &color.m_kColorValue;
+    items[1].m_spControllerInterpolator = a;
+    color.m_pkSingleInterpolator = a;
+    color.m_ucSingleIdx = 1;
+    color.m_ucInterpCount = 1;
+    update(2.f, false, 0xa5);
+    assert(!a->calls && out == first && color.m_kColorValue == second);
+    color.m_fSingleTime = -3.f;
+    update(3.f, true, 0xa5);
+    result(first);
+    assert(a->calls == 1 && a->m_fLastTime == -3.f && color.m_uFlags == 5);
+    a->success = false;
+    update(3.f, false, 0xa5); // repeated parent time still dispatches
+    result(invalid);
+    assert(a->calls == 2);
+
+    a->direct = nullptr;
+    a->success = true;
+    auto* b = new Source;
+    b->sample = second;
+    items[4].m_spControllerInterpolator = b;
+    color.m_pkSingleInterpolator = nullptr;
+    color.m_ucSingleIdx = 0xff;
+    color.m_ucInterpCount = 2;
+    items[1].m_fWeight = items[4].m_fWeight = 1.f;
+    items[1].m_fEaseSpinner = items[4].m_fEaseSpinner = 1.f;
+    items[1].m_fLastEvaluationTime = 9.f;
+    items[4].m_fLastEvaluationTime = 11.f;
+    items[2].m_fNormalizedWeight = 0.125f; // empty slot
+    update(4.f, true, 1);
+    result(NiColorA(8.f, -2.f, 1.f, 1.5f));
+    assert(color.m_uFlags == 1 && a->m_fLastTime == 9.f && b->m_fLastTime == 11.f);
+    a->reweight = &items[1];
+    update(5.f, true, 1);
+    result(NiColorA(7.f, -4.f, 2.f, 1.5f));
+    items[1].m_fNormalizedWeight = 0.5f;
+    items[4].m_fNormalizedWeight = 0.25f;
+    a->success = false;
+    update(6.f, true, 1);
+    result(NiColorA(4.f, -4.f, 2.f, 1.f)); // second * .25 / (1 - .25)
+    a->reweight = nullptr;
+    a->success = true;
+    items[1].m_fNormalizedWeight = 0.75f;
+    items[1].m_fLastEvaluationTime = -FLT_MAX;
+    update(7.f, true, 1);
+    result(second);
+    b->success = false;
+    update(8.f, false, 0);
+    result(invalid);
+    assert(a->calls == 5 && b->calls == 5);
+
+    color.m_uFlags = 0;
+    items[1].m_fNormalizedWeight = 1.f;
+    items[4].m_fNormalizedWeight = -1.f;
+    update(12.f, true, 1);
+    result(first);
+    assert(a->m_fLastTime == 12.f && b->calls == 5);
+    items[4].m_fNormalizedWeight = 1.f;
+    update(13.f, true, 1); // failed unit weight leaves a zero divisor
+    assert(std::isinf(out.r) && out.r > 0.f && std::isinf(out.b) && out.b < 0.f && std::isnan(out.a));
+}
+
 // The derived PC streams append one scalar per component. Only a non-sentinel
 // payload sets validity; the loader never clears a previously valid value.
 void checkValueBlends()
@@ -622,7 +748,7 @@ void checkValueBlends()
             }
             transfer(stream, color, data, false, 22);
             assert(!std::memcmp(&color.m_kColorValue, data.data() + 6, 16));
-            assert(color.m_bValidValue == (changed >= 0));
+            assert(color.m_bValidValue == (changed >= 0 ? 1 : 0));
             transfer(stream, color, data, true, 22);
         }
     }
@@ -1438,6 +1564,8 @@ int main()
     std::puts("Win32 scalar blends: virtual updates, single time, weighted failures and Boolean ties passed");
     checkScalarBlendObjects();
     std::puts("Win32 scalar blend objects: factories, stream bytes, NaN equality and clone ownership passed");
+    checkColorBlend();
+    std::puts("Win32 color blend: factory, RGBA streams, clone byte, slot 36 and sparse weights passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);

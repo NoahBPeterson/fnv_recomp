@@ -24,10 +24,12 @@ POSITION = 'src/staging/blk_00a20000_o2.cpp'
 ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
 BLEND_BASE = ANIM + 'niblendinterpolator.cpp'
 BLEND_FLOAT = ANIM + 'niblendfloatinterpolator.cpp'
+BLEND_COLOR = ANIM + 'niblendcolorinterpolator.cpp'
 PARTS = {
     path: BLEND[path] for path in (
         'src/staging/blk_00a40000_o2.cpp', ANIM + 'niinterpolator.cpp',
-        BLEND_BASE, ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp', ANIM + 'niblendinterpolator_noehsc_variant.cpp',
+        BLEND_BASE, BLEND_COLOR, ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp',
+        ANIM + 'niblendinterpolator_noehsc_variant.cpp',
         'src/bsshader/imagespaceeffectparam.h', 'src/gamebryo2.2/corelibs/nimain/nicolor.cpp',
         ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
 }
@@ -46,6 +48,9 @@ PARTS.update({
         'NiExtraData* LookupExtraData(', 'NiExtraData* NiObjectNET::GetExtraData('),
     ANIM + 'nifloatextradatacontroller.cpp': (
         'void NiColorExtraDataController::LoadBinary(', 'void NiColorExtraDataController::LinkObject('),
+    ANIM + 'nicolorextradatacontroller.cpp': (
+        'NiBlendInterpolator* NiColorExtraDataController::GetBlendInterpolator(',
+        'bool NiColorExtraDataController::ControlsTransform('),
     ANIM + 'nifloatsextradatacontroller.cpp': (
         'void NiFloatsExtraDataController::LoadBinary(',
         'NiInterpolator* NiFloatsExtraDataController::GetInterpolatorAtIndex(',
@@ -402,6 +407,8 @@ def bodies():
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(BLEND_BASE, 'const NiRTTI NiBlendInterpolator::ms_RTTI(', end=';'),
         section(BLEND_FLOAT, 'const NiRTTI NiBlendFloatInterpolator::ms_RTTI(', end=';'),
+        section(BLEND_COLOR, 'const NiRTTI NiBlendColorInterpolator::ms_RTTI(', end=';'),
+        section(BLEND_COLOR, 'NiBlendColorInterpolator::~NiBlendColorInterpolator()', end=';'),
         section(BLEND_BASE, 'const float NiBlendInterpolator::INVALID_TIME', end=';'),
         section(ANIM + 'niblendinterpolator_noehsc_variant.cpp', 'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy',
                 end=';'),

@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E327: Animation loader #03 uses NiBlendColorInterpolator::CreateObject (00A55FF0). A real constructor, deleting destructor and MakeClone replace the injected 0109A58C table. Sample through slot 36, with managed times, sparse positive weights read again after dispatch, failure subtraction and direct division per RGBA channel. The cached validity byte copies verbatim, does not participate in equality or serialization, and is unchanged for a single child. NiColorExtraDataController slots 55 and 57 now use the same constructor and capability query. Win32 blend tests passed for stream sizes 22/80 bytes, cloning and sparse reweighting. Transform/controller tests passed /Od and /O2 including size 0x81, virtual dispatch, timings, mixing and reference counts. Viewer still separate.
+
 - E326: The real NiBlendInterpolator registration slot (00A36F80) registers the parent first, skips children for managed blends, and visits all occupied capacity slots otherwise. The PC tread methods (00A40A00, 00A40A10, 00A42FC0) forward registration, saving and loading to that base, preserving the registration result. Point3 inherits registration and the no-op link. Win32 blend stream (fresh inputs) checked sparse slot 254, a shared child, recursive child data, duplicate parent and managed suppression. Controller, emitter and optimized transform tests passed. Relinked the same 93 archived inputs: 82 Gamebryo components link alone; BS+base 4,269, with support 4,065, zero duplicates. Animation is checked by the strict game link, not that subset.
 
 - E325: Replaced original table writes and mismatched void-returning loader declarations with typed NiBlendBoolInterpolator and NiBlendFloatInterpolator factories (animation slots 02/04). Restored real clone, equality, scalar deletion and float stream writing. Win32 tests passed for both factory defaults, managed/unmanaged and child clone maps, raw 0xfe, signed zero, NaN, sentinel comparisons, byte transfers and short reads/writes. Emitter and optimized transform regressions passed. No in-game loading claimed.
@@ -1275,6 +1277,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int324m/strict-x86 (62 rebuilt) | 116,670 | 593 | 1,158 | Strict -6/+0; duplicates and depth-6 unchanged. Net vs E280 -984/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 | int325m/strict-x86 (15 rebuilt) | 116,666 | 593 | 1,156 | Strict -4/+0; no duplicate changes. Two factory names cleared from the startup trace. Net vs E280 -988/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 | int326m/strict-x86 (43 rebuilt) | 116,662 | 593 | 1,156 | Strict -4/+0 names, no duplicate or depth changes. Net vs E280 -992/-4/-25, no additions. LNK1120 remains. |
+| int327m/strict-x86 (16 rebuilt) | 116,656 | 593 | 1,155 | Strict -6/+0 names, unchanged duplicates, -1/+0 startup (color factory). Net vs E280 -998/-4/-26; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1395,7 +1398,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Reconnect the color blend factory, channel update and controller slots; check the viewer implementation separately.
+- Next: Connect the viewer manager pointers and typed active-sequence lookup, then restore the blend viewer before bringing up the Point3 blend table.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

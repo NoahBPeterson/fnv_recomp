@@ -2,7 +2,7 @@
 // src/gamebryo2.2/corelibs/nianimation/niblendcolorinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niblendcolorinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include "../../../../include/BSFadeNode.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "../../../../include/NiBlendColorInterpolator.h"
 #include "../../../../include/NiRTTI.h"
 
@@ -14,7 +14,6 @@ void NiBlendColorInterpolator::SaveBinary(NiStream& kStream)
     m_kColorValue.SaveBinary(kStream);
 }
 
-extern "C" void* NiBlendColorInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4074 (old: g_011f4074)
 const NiRTTI NiBlendColorInterpolator::ms_RTTI("NiBlendColorInterpolator", &NiBlendInterpolator::ms_RTTI);
 
 // @fnv 0x00a56060
@@ -23,25 +22,10 @@ const NiRTTI* NiBlendColorInterpolator::GetRTTI() const
     return &ms_RTTI;
 }
 
-void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
-extern int DAT_0109a58c;
-
 // @fnv 0x00a55ff0
-NiBlendColorInterpolator* __cdecl CreateBlendColorInterpolator()
+NiObject* __cdecl NiBlendColorInterpolator::CreateObject()
 {
-    NiBlendColorInterpolator* pInterpolator = (NiBlendColorInterpolator*)BSFadeNode::operator new(0x44);
-    if (pInterpolator)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(pInterpolator);
-        *(int*)pInterpolator = (int)&DAT_0109a58c;
-        pInterpolator->m_kColorValue = NiInterpolator::INVALID_COLOR;
-        pInterpolator->m_bValidValue = false;
-    }
-    else
-    {
-        pInterpolator = 0;
-    }
-    return pInterpolator;
+    return new NiBlendColorInterpolator(false, 0.f, 0);
 }
 
 // Initialize the cached color to the invalid sentinel.
@@ -54,16 +38,8 @@ NiBlendColorInterpolator::NiBlendColorInterpolator(bool bManagerControlled, floa
     m_bValidValue = 0;
 }
 
-void __fastcall DestroyInterpolatorArray(void*);
-void __cdecl _delete(void*, unsigned int);
 // @fnv 0x00a56070
-void* NiBlendColorInterpolator::FUN_00a56070(unsigned int flags)
-{
-    DestroyInterpolatorArray(this);
-    if (flags & 1)
-        _delete(this, 0x44);
-    return this;
-}
+NiBlendColorInterpolator::~NiBlendColorInterpolator() = default;
 
 // @fnv 0x00a56460
 // src: GAMEBRYO_LIB 0x00a56460
@@ -85,67 +61,44 @@ bool NiBlendColorInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpo
     return interpolator->IsColorAValueSupported();
 }
 
-// Allocates a NiBlendColorInterpolator, initialises it from NiInterpolator::INVALID_COLOR, copies color fields from this, and returns the clone.
 // @fnv 0x00a56090
-// src: XBOX_PDB 0x00a56090
-NiObject* NiBlendColorInterpolator::MakeClone(CloningProcess& kCloning)
+NiObject* NiBlendColorInterpolator::MakeClone(CloningProcess& process)
 {
-    auto* pkObject = static_cast<NiBlendColorInterpolator*>(NiMemObject::operator new(sizeof(NiBlendColorInterpolator)));
-    if (pkObject)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(pkObject);
-        *(void**)pkObject = &DAT_0109a58c;
-        pkObject->m_kColorValue = NiInterpolator::INVALID_COLOR;
-        pkObject->m_bValidValue = false;
-    }
-    else
-    {
-        pkObject = 0;
-    }
-    NiBlendInterpolator::CopyMembers(pkObject, kCloning);
-    pkObject->m_kColorValue = m_kColorValue;
-    pkObject->m_bValidValue = m_bValidValue;
-    return pkObject;
+    auto* copy = new NiBlendColorInterpolator(false, 0.f, 0);
+    NiBlendInterpolator::CopyMembers(copy, process);
+    copy->m_kColorValue = m_kColorValue;
+    copy->m_bValidValue = m_bValidValue;
+    return copy;
 }
 
 // @fnv 0x00a56400
-bool NiBlendColorInterpolator::InterpolateValue(float fTime, NiObjectNET* pkInterpTarget, NiColorA& kValue)
+bool NiBlendColorInterpolator::UpdateColorA(float time, NiObjectNET* target, NiColorA& value)
 {
-    bool bReturnValue = false;
-    unsigned char ucInterpCount = m_ucInterpCount;
-    if (ucInterpCount == 1)
+    bool result = false;
+    if (m_ucInterpCount == 1)
+        result = StoreSingleValue(time, target, value);
+    else if (m_ucInterpCount)
     {
-        bReturnValue = GetColorAtTime(fTime, pkInterpTarget, &kValue);
+        NormalizeWeights();
+        result = UpdateBlend(time, target, value);
     }
-    else if (ucInterpCount > 0)
-    {
-        NiBlendInterpolator::NormalizeWeights();
-        bReturnValue = UpdateBlend(fTime, pkInterpTarget, &kValue);
-    }
-    m_fLastTime = fTime;
-    return bReturnValue;
+    m_fLastTime = time;
+    return result;
 }
 
-
 // @fnv 0x00a56110
-bool NiBlendColorInterpolator::GetColorAtTime(float fTime, NiObjectNET* pkTarget, NiColorA* kOut)
+bool NiBlendColorInterpolator::StoreSingleValue(float time, NiObjectNET* target, NiColorA& value)
 {
     if (m_uFlags & 1)
-    {
-        fTime = m_fSingleTime;
-    }
-    if (fTime == NiBlendInterpolator::INVALID_TIME)
-    {
+        time = m_fSingleTime;
+    if (time == INVALID_TIME)
         return false;
-    }
-    if (m_pkSingleInterpolator->UpdateColorA(fTime, pkTarget, m_kColorValue))
-    {
-        *kOut = m_kColorValue;
-        return true;
-    }
-    *kOut = NiInterpolator::INVALID_COLOR;
-    m_kColorValue = *kOut;
-    return false;
+    // Unlike a multi-child update, this path never changes the validity byte.
+    const bool valid = m_pkSingleInterpolator->UpdateColorA(time, target, m_kColorValue);
+    if (!valid)
+        m_kColorValue = NiInterpolator::INVALID_COLOR;
+    value = m_kColorValue;
+    return valid;
 }
 
 // @fnv 0x00a564a0
@@ -196,112 +149,42 @@ void NiBlendColorInterpolator::AppendTwoEntries(ArraySource* pkStrings)
     pkStrings->FUN_0096ae90(index, &result);
 }
 
-inline NiColorA NiColorA::operator*(float f) const
-{
-    NiColorA res = *this;
-    res.r *= f;
-    res.g *= f;
-    res.b *= f;
-    res.a *= f;
-    return res;
-}
-
-// Out-of-class body as this unit's original inlines it: c is added from a private copy and this is named two ways
-// (t for r and b, this for g and a), which keeps every component of this loaded before its add.
-__forceinline NiColorA& NiColorA::operator+=(const NiColorA& c)
-{
-    NiColorA k = c;
-    NiColorA& t = *this;
-    t.r += k.r;
-    g += k.g;
-    t.b += k.b;
-    a += k.a;
-    return t;
-}
-
-inline NiColorA& NiColorA::operator/=(float fScalar)
-{
-    r /= fScalar;
-    g /= fScalar;
-    b /= fScalar;
-    a /= fScalar;
-    return *this;
-}
-
-struct ColorInterpolatorPointer
-{
-    NiInterpolator* m_pObject;
-    operator NiInterpolator*() const
-    {
-        return m_pObject;
-    }
-    NiInterpolator* operator->() const
-    {
-        return m_pObject;
-    }
-};
-class NiBlendInterpolator__InterpArrayItem
-{
-public:
-    ColorInterpolatorPointer m_spControllerInterpolator;
-    float m_fWeight;
-    float m_fNormalizedWeight;
-    char m_cPriority;
-    float m_fEaseSpinner;
-    float m_fLastEvaluationTime;
-};
-inline bool NiBlendColorInterpolator::GetUpdateTimeForItem(float& fTime, NiBlendInterpolator__InterpArrayItem& kItem)
-{
-    NiInterpolator* pkInterpolator = kItem.m_spControllerInterpolator;
-    if (pkInterpolator && kItem.m_fNormalizedWeight != 0.0f)
-    {
-        if (m_uFlags & 1)
-            fTime = kItem.m_fLastEvaluationTime;
-        if (fTime == NiBlendInterpolator::INVALID_TIME)
-            return false;
-        return true;
-    }
-    return false;
-}
-
 // @fnv 0x00a561c0
-bool NiBlendColorInterpolator::UpdateBlend(float fTime, NiObjectNET* pkInterpTarget, NiColorA& kValue)
+bool NiBlendColorInterpolator::UpdateBlend(float time, NiObjectNET* target, NiColorA& value)
 {
-    m_bValidValue = false;
-    m_kColorValue = NiColorA(0.0f, 0.0f, 0.0f, 0.0f);
-    float fTotalWeight = 1.0f;
-    for (unsigned char uc = 0; uc < m_ucArraySize; uc++)
+    m_bValidValue = 0;
+    m_kColorValue = NiColorA(0.f, 0.f, 0.f, 0.f);
+    float total = 1.f;
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
     {
-        NiBlendInterpolator__InterpArrayItem& kItem = m_pkInterpArray[uc];
-        if (kItem.m_spControllerInterpolator && kItem.m_fNormalizedWeight > 0.0f)
+        const auto& item = m_pkInterpArray[i];
+        auto* child = item.m_spControllerInterpolator.m_pObject;
+        if (!child || !(item.m_fNormalizedWeight > 0.f))
+            continue;
+        const float when = (m_uFlags & 1) ? item.m_fLastEvaluationTime : time;
+        NiColorA sample(0.f, 0.f, 0.f, 0.f);
+        if (when == INVALID_TIME || !child->UpdateColorA(when, target, sample))
         {
-            NiColorA kTempValue(0.0f, 0.0f, 0.0f, 0.0f);
-            float fUpdateTime = fTime;
-            NiBlendInterpolator__InterpArrayItem& kItem2 = m_pkInterpArray[uc];
-            if (!GetUpdateTimeForItem(fUpdateTime, kItem2))
-            {
-                fTotalWeight -= kItem.m_fNormalizedWeight;
-                continue;
-            }
-            bool bSuccess = kItem.m_spControllerInterpolator->UpdateColorA(fUpdateTime, pkInterpTarget, kTempValue);
-            if (bSuccess)
-            {
-                m_kColorValue += kTempValue * m_pkInterpArray[uc].m_fNormalizedWeight;
-                m_bValidValue = true;
-            }
-            else
-            {
-                fTotalWeight -= m_pkInterpArray[uc].m_fNormalizedWeight;
-            }
+            total -= m_pkInterpArray[i].m_fNormalizedWeight;
+            continue;
         }
+        // Re-read the slot after dispatch, as a child may have changed the weight.
+        const float weight = m_pkInterpArray[i].m_fNormalizedWeight;
+        m_kColorValue.r += sample.r * weight;
+        m_kColorValue.g += sample.g * weight;
+        m_kColorValue.b += sample.b * weight;
+        m_kColorValue.a += sample.a * weight;
+        m_bValidValue = 1;
     }
-    if (!m_bValidValue)
+    if (m_bValidValue)
     {
-        m_kColorValue = NiInterpolator::INVALID_COLOR;
-        kValue = m_kColorValue;
-        return false;
+        m_kColorValue.r /= total;
+        m_kColorValue.g /= total;
+        m_kColorValue.b /= total;
+        m_kColorValue.a /= total;
     }
-    m_kColorValue /= fTotalWeight;
-    kValue = m_kColorValue;
-    return true;
+    else
+        m_kColorValue = NiInterpolator::INVALID_COLOR;
+    value = m_kColorValue;
+    return m_bValidValue != 0;
 }

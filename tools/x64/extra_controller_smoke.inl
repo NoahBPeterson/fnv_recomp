@@ -183,14 +183,65 @@ void CheckIndexedController(ControllerRecord record, bool legacyLink)
         assert(stream.m_kLinkIDs.m_pBase[2] == 0xffffffffu);
 }
 
+using CreateBlend = NiBlendInterpolator* (__thiscall*)(NiInterpController*, unsigned short, bool, bool,
+                                                       float, unsigned char);
+using AcceptsBlend = bool (__thiscall*)(const NiInterpController*, NiInterpolator*, unsigned short);
+
+void CheckColorBlend()
+{
+    NiColorExtraDataController controller{};
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    auto create = reinterpret_cast<CreateBlend>(slots[55]);
+    auto accepts = reinterpret_cast<AcceptsBlend>(slots[57]);
+    using Update = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, NiColorA&);
+    NiBSplineColorInterpolator spline;
+    NiFloatInterpolator scalar(0.f);
+    const NiColorA first(1.f, .5f, 0.f, .125f), second(0.f, .25f, 1.f, .625f);
+    NiPointer<NiColorInterpolator> a(new NiColorInterpolator(first)), b(new NiColorInterpolator(second));
+    for (bool managed : {false, true}) {
+        const unsigned short channel = managed ? 0xffff : 0;
+        const unsigned char size = managed ? 0x81 : 2;
+        const float threshold = managed ? .125f : .0625f;
+        // A4FA70 ignores the channel and accumulation arguments, including on a high-bit size.
+        NiPointer<NiBlendInterpolator> blend(create(&controller, channel, managed, !managed, threshold, size));
+        assert(blend && blend->GetRefCount() == 1 && blend->GetRTTI() == &NiBlendColorInterpolator::ms_RTTI);
+        assert(blend->m_uFlags == (managed ? 1 : 0) && blend->m_fWeightThreshold == threshold);
+        assert(blend->m_ucArraySize == size && blend->m_pkInterpArray);
+        assert(!blend->m_pkInterpArray[size - 1].m_spControllerInterpolator.m_pObject);
+        auto* color = static_cast<NiBlendColorInterpolator*>(blend.m_pObject);
+        assert(color->m_kColorValue == NiInterpolator::INVALID_COLOR && !color->m_bValidValue);
+        assert(accepts(&controller, a.m_pObject, channel) && accepts(&controller, &spline, channel));
+        assert(accepts(&controller, color, channel) && !accepts(&controller, &scalar, channel));
+
+        auto update = reinterpret_cast<Update>((*reinterpret_cast<void***>(color))[36]);
+        assert(blend->AddInterpolatorItem(a.m_pObject, .25f, 0, 1.f) == 0 && a->GetRefCount() == 2);
+        NiColorA value = second;
+        if (managed) {
+            assert(!update(color, 10.f, nullptr, value) && value == second);
+            blend->m_fSingleTime = 6.f;
+        }
+        assert(update(color, 10.f, nullptr, value) && value == first && !color->m_bValidValue);
+        assert(a->m_fLastTime == (managed ? 6.f : 10.f));
+        assert(blend->AddInterpolatorItem(b.m_pObject, .75f, 0, 1.f) == 1 && b->GetRefCount() == 2);
+        if (managed) {
+            blend->m_pkInterpArray[0].m_fLastEvaluationTime = 7.f;
+            blend->m_pkInterpArray[1].m_fLastEvaluationTime = 8.f;
+        }
+        assert(update(color, 11.f, nullptr, value) && color->m_bValidValue);
+        assert(value == NiColorA(.25f, .3125f, .75f, .5f) && color->m_kColorValue == value);
+        assert(a->m_fLastTime == (managed ? 7.f : 11.f) && b->m_fLastTime == (managed ? 8.f : 11.f));
+        assert(blend->m_fLastTime == 11.f);
+        blend->RemoveInterpolatorAt(1);
+        assert(b->GetRefCount() == 1);
+    }
+    assert(a->GetRefCount() == 1 && !controller.m_spInterpolator);
+}
+
 void CheckIndexedBlend(NiInterpController& controller, NiInterpolator* pose)
 {
-    using Create = NiBlendInterpolator* (__thiscall*)(NiInterpController*, unsigned short, bool, bool,
-                                                     float, unsigned char);
-    using Accepts = bool (__thiscall*)(const NiInterpController*, NiInterpolator*, unsigned short);
     auto** slots = *reinterpret_cast<void***>(&controller);
-    auto create = reinterpret_cast<Create>(slots[55]);
-    auto accepts = reinterpret_cast<Accepts>(slots[57]);
+    auto create = reinterpret_cast<CreateBlend>(slots[55]);
+    auto accepts = reinterpret_cast<AcceptsBlend>(slots[57]);
     NiBSplineFloatInterpolator spline;
     NiColorInterpolator color;
     for (bool managed : {false, true}) {
@@ -266,6 +317,7 @@ void CheckIndexedPose()
 void CheckExtraControllerStreams()
 {
     CheckIndexedPose();
+    CheckColorBlend();
     constexpr ControllerRecord records[] = {
         {0x05000005, 0x004d, -1}, {0x0a010067, 0x015d, -1},
         {0x0a010068, 0x017d, 2}, {0x0a01006c, 0x015d, 0},
@@ -277,6 +329,6 @@ void CheckExtraControllerStreams()
         CheckIndexedController<NiFloatsExtraDataController>(record, record.version < 0x0a010068);
         CheckIndexedController<NiFloatsExtraDataPoint3Controller>(record, false);
     }
-    std::puts("Win32 named controllers: manager flags, pose slots 53/54, blend slots 55/57, names, indices and color links passed");
+    std::puts("Win32 named controllers: manager flags, pose slots 53/54, float and RGBA blend slots 55/57, names, indices and color links passed");
 }
 }

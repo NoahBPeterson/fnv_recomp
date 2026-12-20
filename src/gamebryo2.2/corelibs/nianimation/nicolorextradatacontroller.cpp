@@ -3,6 +3,7 @@
 #include "../../../../include/NiColorExtraDataController.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiColorInterpolator.h"
+#include "../../../../include/NiBlendColorInterpolator.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiColorA.h"
 #include "../../../../include/StrArr.h"
@@ -61,20 +62,12 @@ void* __cdecl NiColorExtraDataController_CreateObject()
     return 0;
 }
 
-struct Holder_00a55f80
-{
-    void* __thiscall FUN_00a55f80(int, float, int);
-};
+// PC slot 55 ignores channel and accumulation, just like the scalar controllers.
 // @fnv 0x00a4fa70
-// src: XBOX_PDB 0x00a4fa70
-// pdb: NiColorExtraDataController::CreateBlendInterpolator | NiColorExtraDataController.obj | retail, upstream name already matches, high
-// pdb params: usIndex, bManagerControlled, bAccumulateAnimations, fWeightThreshold, ucArraySize
-void* __stdcall NiColorExtraDataController_CreateBlendInterpolator(int usIndex, int bManagerControlled, int bAccumulateAnimations, float fWeightThreshold, int ucArraySize)
+NiBlendInterpolator* NiColorExtraDataController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
 {
-    void* p = BSFadeNode::operator new(0x44);
-    if (p)
-        return ((Holder_00a55f80*)p)->FUN_00a55f80(bManagerControlled, fWeightThreshold, ucArraySize);
-    return 0;
+    return new NiBlendColorInterpolator(managerControlled, threshold, size);
 }
 
 // @fnv 0x00a4fb30
@@ -126,12 +119,9 @@ void __thiscall NiColorExtraDataController::AppendString(StrArr* pkStrings)
 
 // A4FAA0 invokes NiInterpolator slot 45 (+0xb4 on Win32).
 // @fnv 0x00a4faa0
-// src: XBOX_PDB 0x00a4faa0
-// pdb: NiColorExtraDataController::InterpolatorIsCorrectType | NiColorExtraDataController.obj | debug, upstream name already matches, high
-// pdb params: pkInterpolator, usIndex
-bool __stdcall NiColorExtraDataController_InterpolatorIsCorrectType(NiInterpolator* pkInterpolator, unsigned short usIndex)
+bool NiColorExtraDataController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
 {
-    return pkInterpolator->IsColorAValueSupported();
+    return interpolator->IsColorAValueSupported();
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);

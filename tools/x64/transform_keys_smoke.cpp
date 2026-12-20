@@ -34,6 +34,7 @@
 #include "NiPoint3Interpolator.h"
 #include "NiFloatInterpolator.h"
 #include "NiBlendFloatInterpolator.h"
+#include "NiBlendColorInterpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "NiFloatKey.h"
 #include "NiLookAtInterpolator.h"
@@ -105,6 +106,7 @@ static_assert(offsetof(NiQuaternion, m_fX) == 4 && offsetof(NiQuaternion, m_fY) 
 NiTransformInterpolator::~NiTransformInterpolator() = default;
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
+UNTESTED(void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(const NiRTTI* NiTransformInterpolator::GetRTTI() const)
 UNTESTED(NiObject* NiTransformInterpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiTransformInterpolator::LoadBinary(NiStream&))
