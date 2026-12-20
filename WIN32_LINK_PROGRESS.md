@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E291 left the modular results unchanged. E291 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E296 are strict-link and focused animation checks; no modular delta claimed.
+E282–E291 left the modular results unchanged. E291 and E296 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E297 use strict-link and focused animation checks; no modular delta claimed.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E297: Rebuilt 82 standalone and 37 scene components at E296: 4,269 with Bethesda, 4,065 with IO/HK/Scene (unchanged; all 93 inputs hash-checked), standalone resolved, menu and scene regressions passed. E297 wires the plain/compact transform factories, reference-counted base, slots 35/46 and 55–63; checked six abstract slots on the base, 71 SDM registrations including 15 typed loaders (18, 21 new). /Od and /O2 tests cover invalid/cached output, channel selection, clone map, shared controls vs cloned basis, viewer labels and exact 60/84-byte streams. Blend tests passed with E296 archives. Initial -47/+1 exposed an accidental Holder::AppendString collision; split both grass viewers from the unrelated compressed transform viewer per 010BCC90/010BCDC8 and checked C4/C8 offsets.
 
 - E296: Typed NiBSplineBasisData + NiBSplineData Win32 factories replace both retail vtable writes. Verified PC tables 1099F24/1099E54 and type names, compiler slots 0,2,18,19,22,23,24, 71 SDM names + 13 typed registrations. Win32 /Od and /O2 tested shared data vs cloned basis/cache, clone map, count-only equality, NIF group ID boundaries 05000006/0A010072, 4/4/4/2 component widths, round trips and release of both allocations. Placement new C4291 as for prior factories.
 
@@ -1185,6 +1187,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int294m/strict-x86 (55 rebuilt) | 117,250 | 594 | 1,175 | Strict -15/+0, unchanged duplicates and startup. Net vs E280 -404/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int295m/strict-x86 (21 rebuilt) | 117,241 | 594 | 1,175 | Strict -9/+0. No duplicate or startup change. Net vs E280 -413/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
 | int296m/strict-x86 (21 rebuilt) | 117,223 | 594 | 1,173 | Strict -18/+0, unchanged duplicates. Depth-six -2/+0: SDM 12 and 13. Net vs E280 -431/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
+| int297r/strict-x86 (47 + 1 rebuilt) | 117,173 | 594 | 1,171 | Strict -50/+0, unchanged duplicates. Depth-six -2/+0. Net vs E280 -481/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1305,7 +1308,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Recheck fresh Gamebryo/scene modules, then verify plain/compact B-spline transform update slots A50200/A50F60.
+- Next: Wire the plain and compressed float interpolators to their actual loaders; test cached, streamed and cloned values.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

@@ -3,6 +3,9 @@
 #include "NiPoint3.h"
 #include "NiQuaternion.h"
 
+template<class T> class NiTPrimitiveArray;
+typedef NiTPrimitiveArray<const char*> NiViewerStringsArray;
+
 struct NiStream;
 
 // pdb: class NiQuatTransform, size 0x20, 3 members
@@ -19,7 +22,8 @@ public:
     float m_fScale; // src: XBOX_RETAIL_PDB +0x1c (old: scale)
 
     NiQuatTransform();
-    NiQuatTransform& operator=(const NiQuatTransform& rhs);
+    NiQuatTransform& operator=(const NiQuatTransform& rhs) = default;
+    bool operator==(const NiQuatTransform& other) const;
 
     const NiPoint3& GetTranslate();
     void GetTransformScale(void* kTranslate);
@@ -51,5 +55,5 @@ public:
     void LoadBinary(NiStream* stream);
     void LoadBinary(NiStream& kStream);
     void SaveBinary(NiStream* stream);
-    void GetViewerStrings(void* strings);
+    void GetViewerStrings(NiViewerStringsArray* strings);
 };

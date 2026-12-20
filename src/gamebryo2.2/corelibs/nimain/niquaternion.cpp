@@ -156,13 +156,12 @@ void NiQuaternion::Squad(float t, const NiQuaternion& p, const NiQuaternion& a,
     Slerp(2.0f * t * (1.0f - t), q1, q2);
 }
 
-extern unsigned char DAT_011F3FE4;
+#include "../../../../include/NiBSplineTransformInterpolator.h"
 
 // @fnv 0x00a4ffe0
-// src: COMMUNITY 0x00a4ffe0
-unsigned char* __cdecl NiBSplineTransformInterpolator_GetRTTI()
+const NiRTTI* NiBSplineTransformInterpolator::GetRTTI() const
 {
-    return &DAT_011F3FE4;
+    return &ms_RTTI;
 }
 
 static inline float isqrt_approx_in_neighborhood(float s)
@@ -383,9 +382,7 @@ void NiQuaternion::SetRotationFromEulerXYZ(float afXAngle, float afYAngle, float
     m_fZ = cx * cy * sz - sx * sy * cz;
 }
 
-#include <string.h>
-extern char* __cdecl NiSprintf(char*, unsigned int, const char*, ...);
-extern void* __cdecl _NiMalloc(unsigned int);
+#include "fnv_native_viewer_strings.inl"
 
 // Allocates a buffer and writes the prefix and quaternion components using the shown format string.
 // @fnv 0x00a6e190
@@ -395,8 +392,5 @@ extern void* __cdecl _NiMalloc(unsigned int);
 // pdb locals: pcString, uiLen
 char* NiQuaternion::GetViewerString(char* pcPrefix)
 {
-    unsigned int uiLen = strlen(pcPrefix) + 0x80;
-    char* pcString = (char*)_NiMalloc(uiLen);
-    NiSprintf(pcString, uiLen, "%s: (w=%g,x=%g,y=%g,z=%g)", pcPrefix, m_fW, m_fX, m_fY, m_fZ);
-    return pcString;
+    return FormatViewerText(pcPrefix, 0x80, "%s: (w=%g,x=%g,y=%g,z=%g)", m_fW, m_fX, m_fY, m_fZ);
 }

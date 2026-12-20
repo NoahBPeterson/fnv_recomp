@@ -70,7 +70,8 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/NiCamera.h"
 #include "../../include/ShadowSceneNode.h"
 #include "../../include/NiLight.h"
-#include "../../include/StrArr.h"
+#include "../../include/TallGrassGeometry.h"
+#include "../../include/NiViewerStrings.h"
 #include <cstring>
 
 
@@ -598,15 +599,10 @@ void FUN_00c0d1b0_class::ParallaxShader_PresetPasses()
     v170();
 }
 
-struct FUN_00c1a640_class
-{
-    unsigned short __thiscall TallGrassTriStrips_SetCount(unsigned short a);
-};
 // @fnv 0x00c1a640
-// src: COMMUNITY 0x00c1a640
-unsigned short __thiscall FUN_00c1a640_class::TallGrassTriStrips_SetCount(unsigned short a)
+unsigned short TallGrassTriStrips::SetCount(unsigned short count)
 {
-    return ((unsigned short*)((char*)this + 0xc4))[0] = a;
+    return m_usInstanceCount = count;
 }
 
 extern float DAT_011ae6cc;
@@ -1081,40 +1077,17 @@ int FUN_00c1a480_class::SetVirtualTable_00c1a480(int aiArg)
 }
 
 
-struct Holder
+static void AppendGrassBounds(NiViewerStringsArray& strings, NiBound& bound, unsigned short count)
 {
-    unsigned char pad00[0xC4];
-    unsigned short m_instanceCount;
-    unsigned char padC6[2];
-    NiBound m_bound;
+    AppendViewerString(strings, bound.GetViewerString_00a7fb20("pLocalBound"));
+    AppendViewerString(strings, NiGetViewerString_00a7d490("instance count", count));
+}
 
-    void __thiscall AppendString(StrArr* strings);
-    void __thiscall AppendBoundInfo(StrArr* strings);
-};
-
-char* __cdecl NiGetViewerString_00a7d490(char const* pcPrefix, unsigned short usValue);
-
-// Appends the pLocalBound string and the instance count string to the given string array, growing it as needed.
 // @fnv 0x00c1a5a0
-void Holder::AppendBoundInfo(StrArr* strings)
+void TallGrassTriStrips::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    AppendString(strings);
-
-    char* value = m_bound.FormatToBuffer("pLocalBound");
-    unsigned int index = strings->m_usSize;
-
-    if (index >= strings->m_usMaxSize)
-        strings->SetSize(strings->m_usGrowBy + index);
-
-    strings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d490("instance count", m_instanceCount);
-    index = strings->m_usSize;
-
-    if (index >= strings->m_usMaxSize)
-        strings->SetSize(strings->m_usGrowBy + index);
-
-    strings->SetAt(index, value);
+    NiTriStrips::GetViewerStrings(strings);
+    AppendGrassBounds(*strings, m_kLocalBound, m_usInstanceCount);
 }
 
 
@@ -1132,50 +1105,12 @@ void __thiscall FUN_00c1a680_class::TallGrassTriShape_UpdateWorldBound()
         ->Update((char*)this + 0xc8, (char*)this + 0x68);
 }
 
-namespace fnv_00c1a740 {
-
-
-struct Caller74690
-{
-    void __thiscall FUN_00a74690(StrArr* value);
-};
-
-char* __cdecl NiGetViewerString_00a7d490(char const* pcPrefix, unsigned short usValue);
-
-
-struct FUN_00c1a740_class
-{
-    unsigned char pad00[0xc4];
-    unsigned short m_c4;
-    unsigned char padc6[2];
-    NiBound m_c8;
-
-    void __thiscall SetLocalBoundAndInstanceCount(StrArr* value);
-};
-
-// Calls FUN_00a74690, then appends the "pLocalBound" and "instance count" strings to the StrArr, growing it as needed.
 // @fnv 0x00c1a740
-void __thiscall FUN_00c1a740_class::SetLocalBoundAndInstanceCount(StrArr* pStrArr)
+void TallGrassTriShape::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<Caller74690*>(this)->FUN_00a74690(pStrArr);
-
-    char* text = m_c8.FormatToBuffer("pLocalBound");
-
-    unsigned int index = pStrArr->m_usSize;
-    if (index >= pStrArr->m_usMaxSize)
-        pStrArr->SetSize(pStrArr->m_usGrowBy + index);
-
-    pStrArr->SetAt(index, text);
-
-    text = NiGetViewerString_00a7d490("instance count", m_c4);
-
-    index = pStrArr->m_usSize;
-    if (index >= pStrArr->m_usMaxSize)
-        pStrArr->SetSize(pStrArr->m_usGrowBy + index);
-
-    pStrArr->SetAt(index, text);
+    NiTriShape::GetViewerStrings(strings);
+    AppendGrassBounds(*strings, m_kLocalBound, m_usInstanceCount);
 }
-}  // namespace fnv_00c1a740
 
 struct FnvObj;
 
@@ -3178,7 +3113,7 @@ RefObject* __cdecl Object_ProcessAndReturnValue_00c163a0(unsigned int index)
 }
 
 // @fnv 0x00c1a3a0
-const NiRTTI* __cdecl TallGrassTriStrips_GetRTTI()
+const NiRTTI* TallGrassTriStrips::GetRTTI() const
 {
     return &NiGeometryTypes::TallGrassTriStrips;
 }
@@ -3523,7 +3458,7 @@ void C1A550Object::RenderIfActive(NiRenderer* pkRenderer)
 }
 
 // @fnv 0x00c1a650
-const NiRTTI* __cdecl TallGrassTriShape_GetRTTI()
+const NiRTTI* TallGrassTriShape::GetRTTI() const
 {
     return &NiGeometryTypes::TallGrassTriShape;
 }

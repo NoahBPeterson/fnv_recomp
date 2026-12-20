@@ -7,6 +7,7 @@
 
 
 #include "../../../../include/NiQuatTransform.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
@@ -141,67 +142,26 @@ QXform QXform::ProcessAndReturnValue_00a38a00(const QXform& kTransform) const
     return kResult;
 }
 
-char* GetViewerStringName(const char* pcName);
-char* GetViewerStringFloat(const char* pcName, float fValue);
-
-struct ViewerPoint3 : NiPoint3
-{
-    char* FormatToBuffer(const char* pPrefix) const;
-};
-struct ViewerQuaternion : NiQuaternion
-{
-    char* GetViewerString(const char* pcName) const;
-};
-
-struct ViewerStrings
-{
-    virtual ~ViewerStrings();
-    char** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    void SetSize(unsigned int uiMaxSize);
-    void SetAt(unsigned int uiIndex, char*& pcElement);
-    unsigned int Add(char*& pcElement)
-    {
-        unsigned int uiIndex = m_usSize;
-        if (uiIndex >= m_usMaxSize)
-            SetSize(uiIndex + m_usGrowBy);
-        SetAt(uiIndex, pcElement);
-        return uiIndex;
-    }
-};
-
-struct QXformViewer : QXform
-{
-    void NiQuatTransform_GetViewerStrings(ViewerStrings* pkStrings);
-};
-
-// Appends the class name and, when valid, the translate, rotate and scale members to the viewer string list.
 // @fnv 0x00a38cb0
-// src: XBOX_PDB 0x00a38cb0
-// pdb: NiQuatTransform::GetViewerStrings | NiQuatTransform.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void QXformViewer::NiQuatTransform_GetViewerStrings(ViewerStrings* pkStrings)
+void NiQuatTransform::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    char* pcString = GetViewerStringName("NiQuatTransform");
-    pkStrings->Add(pcString);
-    if (IsTranslateValid())
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("NiQuatTransform"));
+    if (m_kTranslate != -FLT_MAX)
     {
-        char* pcString = static_cast<ViewerPoint3&>(m_kTranslate).FormatToBuffer("m_kTranslate");
-        pkStrings->Add(pcString);
+        NiPoint3 point;
+        point.x = m_kTranslate;
+        point.y = y;
+        point.z = z;
+        AppendViewerString(*strings, point.GetViewerString_00a59af0("m_kTranslate"));
     }
-    if (IsRotateValid())
+    if (qy != -FLT_MAX)
     {
-        char* pcString = static_cast<ViewerQuaternion&>(m_kRotate).GetViewerString("m_kRotate");
-        pkStrings->Add(pcString);
+        NiQuaternion rotation(m_kRotate, qy, qz, qw);
+        char label[] = "m_kRotate";
+        AppendViewerString(*strings, rotation.GetViewerString(label));
     }
-    if (IsScaleValid())
-    {
-        char* pcString = GetViewerStringFloat("m_fScale", m_fScale);
-        pkStrings->Add(pcString);
-    }
+    if (m_fScale != -FLT_MAX)
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fScale", m_fScale));
 }
 
 extern NiPoint3 DAT_011a8400;

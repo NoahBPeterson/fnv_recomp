@@ -10,11 +10,6 @@
 #include <math.h>
 
 // Preserve the original inline value copies and invalid-component tests.
-inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& other)
-{
-    memcpy(this, &other, sizeof(*this));
-    return *this;
-}
 inline NiQuaternion& NiQuaternion::operator=(const NiQuaternion& other)
 {
     memcpy(this, &other, sizeof(*this));
@@ -70,20 +65,13 @@ bool NiBlendAccumTransformInterpolator::StoreSingleValue(float fTime, NiObjectNE
     return true;
 }
 
-struct Q
-{
-    float w, x, y, z;
-    bool Object_HasEqualFloatComponents(const Q&) const;
-};
-// The shared transform has no equality declaration; retain the implementation as a free function.
 // @fnv 0x00a391c0
-// pdb: NiQuatTransform::operator!= | NiBlendAccumTransformInterpolator.obj | debug, call graph, medium
-// pdb params: kTransform
-bool __fastcall EqualQuatTransforms(const NiQuatTransform* self, int, const NiQuatTransform& other)
+// A92660 tests all four quaternion components, not sign-equivalent rotations.
+bool NiQuatTransform::operator==(const NiQuatTransform& other) const
 {
-    return self->m_kTranslate == other.m_kTranslate && self->y == other.y && self->z == other.z &&
-           reinterpret_cast<const Q*>(&self->m_kRotate)->Object_HasEqualFloatComponents(*reinterpret_cast<const Q*>(&other.m_kRotate)) &&
-           self->m_fScale == other.m_fScale;
+    return m_kTranslate == other.m_kTranslate && y == other.y && z == other.z &&
+           m_kRotate == other.m_kRotate && qy == other.qy && qz == other.qz && qw == other.qw &&
+           m_fScale == other.m_fScale;
 }
 
 extern int DAT_01096784;
@@ -173,9 +161,8 @@ bool __fastcall IsAccumulatedTransformEqual(NiBlendAccumTransformInterpolator* s
 {
     if (!self->NiBlendInterpolator::IsEqual(pkObject))
         return false;
-    return reinterpret_cast<char (__thiscall*)(const NiQuatTransform*, const NiQuatTransform&)>(&EqualQuatTransforms)(
-        &self->m_kAccumulatedTransformValue,
-        reinterpret_cast<NiBlendAccumTransformInterpolator*>(pkObject)->m_kAccumulatedTransformValue);
+    return self->m_kAccumulatedTransformValue ==
+           static_cast<NiBlendAccumTransformInterpolator*>(pkObject)->m_kAccumulatedTransformValue;
 }
 
 // @fnv 0x00a39ec0

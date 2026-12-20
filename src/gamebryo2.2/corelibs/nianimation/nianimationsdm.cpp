@@ -13,6 +13,7 @@
 #include "../../../../include/NiPosData.h"
 #include "../../../../include/NiBSplineData.h"
 #include "../../../../include/NiBSplineBasisData.h"
+#include "../../../../include/NiBSplineCompTransformInterpolator.h"
 #include "../../../../include/NiRotData.h"
 
 void __cdecl NiStream_UnregisterLoader(const char* pcClassName);
@@ -196,10 +197,8 @@ void NiBSplineColorInterpolator_CreateObject();
 void CreateSplineCompColorInterpolator();
 void NiBSplineCompFloatInterpolator_CreateObject();
 void CreateComp4();
-void CreateEvaluator();
 void NiBSplineFloatInterpolator_CreateObject();
 void NiBSplinePoint3Interpolator_CreateObject();
-void NiBSplineTransformInterpolator_CreateObject();
 void CreateNiColorData();
 void NiColorExtraDataController_CreateObject();
 void NiColorInterpolator_CreateObject();
@@ -267,10 +266,10 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz15, CreateSplineCompColorInterpolator);
         FUN_00a64900(s_sz16, NiBSplineCompFloatInterpolator_CreateObject);
         FUN_00a64900(s_sz17, CreateComp4);
-        FUN_00a64900(s_sz18, CreateEvaluator);
+        NiStream::RegisterObjectLoader(s_sz18, NiBSplineCompTransformInterpolator::CreateObject);
         FUN_00a64900(s_sz19, NiBSplineFloatInterpolator_CreateObject);
         FUN_00a64900(s_sz20, NiBSplinePoint3Interpolator_CreateObject);
-        FUN_00a64900(s_sz21, NiBSplineTransformInterpolator_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz21, NiBSplineTransformInterpolator::CreateObject);
         FUN_00a64900(s_sz22, CreateNiColorData);
         FUN_00a64900(s_sz23, NiColorExtraDataController_CreateObject);
         FUN_00a64900(s_sz24, NiColorInterpolator_CreateObject);

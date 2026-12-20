@@ -7,6 +7,7 @@
 #include "NiPosData.h"
 #include "NiBSplineData.h"
 #include "NiBSplineBasisData.h"
+#include "NiBSplineCompTransformInterpolator.h"
 #include "NiPathInterpolator.h"
 #include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
@@ -135,13 +136,13 @@ GlobalObjectO2_00a7b610 g_011f3fd4(g_011f3fd4_arg0, g_011f3fd4_arg1);
 // @fnv 0x00fb51a0
 GlobalObjectO2_00a7b610 g_011f3fdc(g_011f3fdc_arg0, g_011f3fdc_arg1);
 // @fnv 0x00fb5210
-GlobalObjectO2_00a7b610 g_011f3fe4(g_011f3fe4_arg0, g_011f3fe4_arg1);
+const NiRTTI NiBSplineTransformInterpolator::ms_RTTI("NiBSplineTransformInterpolator", &NiBSplineInterpolator::ms_RTTI);
 // @fnv 0x00fb5230
 GlobalObjectO2_00a7b610 g_011f3ff4(g_011f3ff4_arg0, g_011f3ff4_arg1);
 // @fnv 0x00fb5250
 GlobalObjectO2_00a7b610 g_011f3ffc(g_011f3ffc_arg0, g_011f3ffc_arg1);
 // @fnv 0x00fb52c0
-GlobalObjectO2_00a7b610 NiBSplineCompTransformInterpolator_ms_RTTI(g_011f4004_arg0, g_011f4004_arg1);
+const NiRTTI NiBSplineCompTransformInterpolator::ms_RTTI("NiBSplineCompTransformInterpolator", &NiBSplineTransformInterpolator::ms_RTTI);
 // @fnv 0x00fb52e0
 GlobalObjectO2_00a7b610 NiBSplineCompPoint3Interpolator_ms_RTTI(g_011f4014_arg0, g_011f4014_arg1);
 // @fnv 0x00fb5300
@@ -195,7 +196,7 @@ GlobalObjectO2_00a7b610 g_011f4230(g_011f4230_arg0, g_011f4230_arg1);
 GlobalObjectO2_00a7b610 g_011f4238(g_011f4238_arg0, g_011f4238_arg1);
 // @fnv 0x00fb5600
 // pdb: `dynamic initializer for 'NiBSplineInterpolator::ms_RTTI'' | NiBSplineInterpolator.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f4240(g_011f4240_arg0, g_011f4240_arg1);
+const NiRTTI NiBSplineInterpolator::ms_RTTI("NiBSplineInterpolator", &NiInterpolator::ms_RTTI);
 // @fnv 0x00fb5690
 // pdb: `dynamic initializer for 'NiMainSDMObject'' | NiObject.obj | debug, object-file run extension, low
 GlobalObjectO2_00a7b610 NiAlphaProperty_ms_RTTI(g_011f4408_arg0, g_011f4408_arg1);

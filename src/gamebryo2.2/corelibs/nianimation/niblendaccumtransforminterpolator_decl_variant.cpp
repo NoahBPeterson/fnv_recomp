@@ -5,11 +5,6 @@
 #include "niblendaccumtransforminterpolator_decls_decl_niblendaccumtransforminterpolator.h"
 #include <string.h>
 
-inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& other)
-{
-    memcpy(this, &other, sizeof(*this));
-    return *this;
-}
 
 inline bool NiQuatTransform::IsMarkedInvalid() const
 {

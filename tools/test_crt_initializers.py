@@ -303,6 +303,8 @@ def check_registrations(arch, objects):
         11: ('NiBoolTimelineInterpolator', bool_unit),
         12: ('NiBSplineBasisData', ANIM + 'nibsplinebasisdata.cpp'),
         13: ('NiBSplineData', bool_data_unit),
+        18: ('NiBSplineCompTransformInterpolator', ANIM + 'nibsplinecomptransforminterpolator.cpp'),
+        21: ('NiBSplineTransformInterpolator', ANIM + 'nibsplinetransforminterpolator.cpp'),
         28: ('NiFloatData', None),
         30: ('NiFloatInterpolator', STAGING),
         33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),

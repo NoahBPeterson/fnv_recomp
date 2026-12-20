@@ -89,14 +89,12 @@ GlobalObjX* NiBSplineFloatInterpolator_GetRTTI()
     return &g_011f401c_arg1;
 }
 
-__declspec(noinline) void __fastcall DestroyBSplineInterpolator(NiBSplineInterpolator* self, int);
-void __cdecl __Dummy_00b6fef0(void*, unsigned int);
 // @fnv 0x00a50b80
 void* __fastcall FUN_00a50b80(void* self, int, unsigned int flags)
 {
-    (((ThisCallStub*)static_cast<NiBSplineInterpolator*>(self))->*MemberCall<void (ThisCallStub::*)()>(DestroyBSplineInterpolator))();
+    static_cast<NiBSplineInterpolator*>(self)->NiBSplineInterpolator::~NiBSplineInterpolator();
     if (flags & 1)
-        __Dummy_00b6fef0(self, 0x24);
+        NiMemObject::operator delete(self, 0x24);
     return self;
 }
 
@@ -206,33 +204,4 @@ void __fastcall SaveFloatInterpolator(NiBSplineFloatInterpolator* self, int, NiS
     (((ThisCallStub*)self)->*MemberCall<void (ThisCallStub::*)(NiStream&)>(SaveBSplineInterpolator))(stream);
     WriteValue(stream.m_pkOstr, &self->m_fFloatValue);
     WriteValue(stream.m_pkOstr, &self->m_kFloatCPHandle);
-}
-
-#include <windows.h>
-
-extern int DAT_0109ae8c;
-void __fastcall DestroyInterpolator(NiInterpolator* self, int);
-
-// @fnv 0x00a57f80
-// pdb: NiBSplineInterpolator::~NiBSplineInterpolator | NiBSplineInterpolator.obj | retail, call graph (shared callers), medium
-__declspec(noinline) void __fastcall DestroyBSplineInterpolator(NiBSplineInterpolator* self, int)
-{
-    *(void* volatile*)self = (void*)&DAT_0109ae8c;
-    NiBSplineBasisData* second = *(NiBSplineBasisData* volatile*)&self->m_spBasisData.m_pObject;
-    if (second != 0)
-    {
-        if (InterlockedDecrement(reinterpret_cast<long*>(&second->m_uiRefCount)) == 0)
-        {
-            second->DeleteThis();
-        }
-    }
-    NiBSplineData* first = self->m_spData.m_pObject;
-    if (first != 0)
-    {
-        if (InterlockedDecrement(reinterpret_cast<long*>(&first->m_uiRefCount)) == 0)
-        {
-            first->DeleteThis();
-        }
-    }
-    (((ThisCallStub*)self)->*MemberCall<void (ThisCallStub::*)()>(DestroyInterpolator))();
 }

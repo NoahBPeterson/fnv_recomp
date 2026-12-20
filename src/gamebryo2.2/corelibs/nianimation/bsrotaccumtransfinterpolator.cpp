@@ -142,12 +142,6 @@ static NiQuaternion AccumulateRotation(const NiQuaternion& sample, const NiQuate
     return result;
 }
 
-inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& r)
-{
-    memcpy(this, &r, sizeof(*this));
-    return *this;
-}
-
 __forceinline bool HasValidTransform(const NiQuatTransform& value)
 {
     if (value.m_fScale == -3.4028234663852886e38 && value.qy == -3.4028234663852886e38 &&

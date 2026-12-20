@@ -102,7 +102,7 @@ PARTS = {
         'void NiBlendInterpolator::SaveBinary('),
     ANIM + 'niblendinterpolator_noehsc_variant.cpp': ('void NiBlendInterpolator::LoadBinary(',),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
-        'inline NiQuatTransform& NiQuatTransform::operator=(', 'void AccumItem::ResetRotation(',
+        'void AccumItem::ResetRotation(',
         'AccumItem::AccumItem()', 'void NiBlendAccumTransformInterpolator::SaveBinary(',
         'void NiBlendAccumTransformInterpolator::LoadBinary('),
     ANIM + 'niquattransform.cpp': (

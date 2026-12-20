@@ -93,7 +93,7 @@ struct SplineTransfer final : NiBinaryStream
     unsigned char bytes[128]{};
     unsigned used = 0;
     unsigned calls = 0;
-    unsigned widths[6]{}, lengths[6]{};
+    unsigned widths[16]{}, lengths[16]{};
 
     SplineTransfer()
     {
@@ -119,7 +119,7 @@ struct SplineTransfer final : NiBinaryStream
     }
     unsigned Record(unsigned size, unsigned* width, unsigned n)
     {
-        assert(n == 1 && calls < 6);
+        assert(n == 1 && calls < sizeof(widths) / sizeof(widths[0]));
         lengths[calls] = size;
         widths[calls++] = *width;
         return size;
@@ -210,4 +210,229 @@ static void CheckSplineObjects()
         object = static_cast<NiObject*>(nullptr);
         assert(!FnvMemory::Size(floats) && !FnvMemory::Size(shorts));
     }
+}
+
+static void CheckSplineTransformStreams()
+{
+    for (bool packed : {false, true}) {
+        auto create = packed ? NiBSplineCompTransformInterpolator::CreateObject
+                             : NiBSplineTransformInterpolator::CreateObject;
+        NiPointer<NiObject> owner(create()), other(create());
+        auto* src = static_cast<NiBSplineTransformInterpolator*>(owner.m_pObject);
+        auto* dst = static_cast<NiBSplineTransformInterpolator*>(other.m_pObject);
+        src->m_spData = new NiBSplineData;
+        src->m_spBasisData = new NiBSplineBasisData;
+        SplineTransfer input, output;
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x14020007;
+        assert(owner->RegisterStreamables(stream) && !owner->RegisterStreamables(stream));
+        assert(stream.m_kObjects.m_uiSize == 3);
+        assert(stream.GetLinkIDFromObject(src->m_spData.m_pObject) == 1);
+        assert(stream.GetLinkIDFromObject(src->m_spBasisData.m_pObject) == 2);
+        const float times[] = {-1.25f, 3.5f};
+        const unsigned ids[] = {1, 2}, handles[] = {0x10005, 0xffff, 0x20128};
+        const float pose[] = {1.f, -2.f, 3.f, .5f, -.5f, .5f, -.5f, 2.f};
+        const float scales[] = {4.f, -9.f, 7.f, -12.f, .25f, 1.25f};
+        input.Append(times, sizeof(times));
+        input.Append(ids, sizeof(ids));
+        input.Append(pose, sizeof(pose));
+        input.Append(handles, sizeof(handles));
+        if (packed)
+            input.Append(scales, sizeof(scales));
+        stream.m_pkIstr = &input;
+        stream.m_pkOstr = &output;
+        other->LoadBinary(stream);
+        assert(dst->m_spData == src->m_spData && dst->m_spBasisData == src->m_spBasisData);
+        assert(!std::memcmp(&dst->m_kTransformValue, pose, sizeof(pose)));
+        for (unsigned short i = 0; i != 3; ++i)
+            assert(dst->GetChannelHandle(i) == handles[i]);
+        other->SaveBinary(stream);
+        assert(input.used == (packed ? 84 : 60) && input.used == output.used);
+        assert(input.calls == (packed ? 16 : 15) && input.calls == output.calls);
+        for (unsigned i = 0; i < input.calls; ++i) {
+            assert(input.widths[i] == 4 && output.widths[i] == 4);
+            assert(input.lengths[i] == (i < 15 ? 4 : 24) && output.lengths[i] == input.lengths[i]);
+        }
+        assert(!std::memcmp(input.bytes, output.bytes, input.used));
+        stream.m_pkIstr = stream.m_pkOstr = nullptr;
+
+        NiViewerStringsArray lines(0, 2);
+        other->GetViewerStrings(&lines);
+        const char* labels[] = {"--- NiBSplineTransformInterpolator ---", "--- NiQuatTransform ---",
+            "m_kTranslate", "m_kRotate", "m_fScale", "m_kTransCPHandle", "m_kRotCPHandle", "m_kScaleCPHandle",
+            "--- NiBSplineCompTransformInterpolator ---"};
+        const unsigned tail = packed ? 9 : 8;
+        assert(lines.m_usSize > tail);
+        for (unsigned i = 0; i < tail; ++i)
+            assert(std::strstr(lines.m_pBase[lines.m_usSize - tail + i], labels[i]));
+        for (unsigned i = 0; i < lines.m_usSize; ++i)
+            _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+}
+
+static void CheckSplineTransforms()
+{
+    using Plain = NiBSplineTransformInterpolator;
+    using Compact = NiBSplineCompTransformInterpolator;
+    static_assert(sizeof(Plain) == 0x48 && sizeof(Compact) == 0x60);
+
+    NiPointer<NiBSplineData> data(new NiBSplineData);
+    NiPointer<NiBSplineBasisData> basis(new NiBSplineBasisData);
+    basis->GetBSplineBasis().m_iNumControlPoints = 4;
+    // Unaligned element handles and gaps distinguish the three channels.
+    constexpr unsigned trans = 5, rot = 21, scale = 42, count = scale + 4;
+    const unsigned handles[] = {trans, rot, scale}, dimensions[] = {3, 4, 1};
+    auto* floats = static_cast<float*>(_NiMalloc_00aa1070(count * sizeof(float)));
+    auto* shorts = static_cast<short*>(_NiMalloc_00aa1070(count * sizeof(short)));
+    assert(floats && shorts);
+    data->m_pafControlPoints = floats;
+    data->m_pasCompactControlPoints = shorts;
+    data->m_uiControlPointCount = data->m_uiCompactControlPointCount = count;
+    std::memset(floats, 0, count * sizeof(float));
+    std::memset(shorts, 0, count * sizeof(short));
+    for (int i = 0; i < 4; ++i) {
+        floats[trans + i*3] = 1.f + 2*i;
+        floats[trans + i*3 + 1] = 4.f + 2*i;
+        floats[trans + i*3 + 2] = -2.f - 2*i;
+        floats[rot + i*4] = i < 2 ? .5f : 1.f;
+        floats[rot + i*4 + 1] = .25f;
+        floats[rot + i*4 + 2] = -.375f;
+        floats[rot + i*4 + 3] = .125f;
+        floats[scale + i] = 1.f + 2*i;
+
+        shorts[trans + i*3] = i < 2 ? -32767 : 32767;
+        shorts[trans + i*3 + 1] = 32767;
+        shorts[trans + i*3 + 2] = -32767;
+        shorts[rot + i*4] = 32767;
+        shorts[rot + i*4 + 1] = i == 1 ? 32767 : 0;
+        shorts[rot + i*4 + 2] = -32767;
+        shorts[scale + i] = i == 3 ? 32767 : -32767;
+    }
+
+    {
+        Plain explicitHandles(data.m_pObject, trans, rot, scale, basis.m_pObject);
+        assert(data->GetRefCount() == 2 && basis->GetRefCount() == 2);
+        for (unsigned short i = 0; i < 3; ++i)
+            assert(explicitHandles.GetChannelHandle(i) == handles[i]);
+    }
+    assert(data->GetRefCount() == 1 && basis->GetRefCount() == 1);
+    {
+        NiPointer<NiObject> a(Plain::CreateObject()), b(Compact::CreateObject());
+        assert(a && b && a->GetRTTI() == &Plain::ms_RTTI && b->GetRTTI() == &Compact::ms_RTTI);
+        auto* plain = static_cast<Plain*>(a.m_pObject);
+        auto* compact = static_cast<Compact*>(b.m_pObject);
+        assert(!a->IsEqual(b.m_pObject));
+        const float ranges[] = {-2.f, 4.f, .125f, .5f, 10.f, 2.f};
+        for (float f : compact->m_afCompScalars)
+            assert(f == FLT_MAX);
+        std::memcpy(compact->m_afCompScalars, ranges, sizeof(ranges));
+
+        for (Plain* track : {plain, static_cast<Plain*>(compact)}) {
+            NiBSplineInterpolator& spline = *track;
+            NiInterpolator& interp = spline;
+            const bool packed = track == compact;
+            assert(interp.IsTransformValueSupported() && spline.IsCompressed() == packed);
+            assert(spline.GetChannelCount() == 3 && !spline.m_spData && !spline.m_spBasisData);
+            assert(spline.m_fStartTime == FLT_MAX && spline.m_fEndTime == -FLT_MAX && interp.m_fLastTime == -FLT_MAX);
+            for (unsigned short i = 0; i < 3; ++i) {
+                assert(spline.GetDimension(i) == dimensions[i] && spline.GetDegree(i) == 3);
+                assert(spline.GetChannelHandle(i) == 0xffff && !spline.GetChannelPosed(i));
+                assert(!spline.vf56(i) && !spline.vf61(i));
+            }
+            spline.SetControlPointHandle(123, 3);
+            assert(spline.GetChannelHandle(3) == 0xffff && !spline.GetDimension(3) && !spline.GetDegree(3));
+            assert(!spline.GetChannelPosed(3) && !spline.vf56(3) && !spline.vf61(3));
+
+            spline.m_fStartTime = 2.f;
+            spline.m_fEndTime = 6.f;
+            float begin = FLT_MAX, end = -FLT_MAX;
+            interp.GetInterpolatorTimeRange(begin, end);
+            assert(begin == 0.f && end == 0.f);
+            interp.GetInterpolatorTimeRange(begin, end);
+            assert(begin == 2.f && end == 6.f && !interp.CloneForTimeRange(3.f, 5.f));
+
+            NiQuatTransform out;
+            auto& cache = track->m_kTransformValue;
+            assert(cache.m_kTranslate == -FLT_MAX && cache.y == -FLT_MAX && cache.z == -FLT_MAX);
+            assert(cache.m_kRotate == -FLT_MAX && cache.qy == -FLT_MAX && cache.qz == -FLT_MAX);
+            assert(cache.qw == -FLT_MAX && cache.m_fScale == -FLT_MAX);
+            cache.m_kRotate = 1.f; // W alone is insufficient: the PC checks rotation X.
+            for (float t : {-FLT_MAX, 2.f}) {
+                out.m_fScale = 3.f;
+                assert(!interp.UpdateTransform(t, nullptr, out) && interp.m_fLastTime == -FLT_MAX);
+                assert(!std::memcmp(&out, &cache, sizeof(out)) && !spline.GetChannelPosed(1));
+            }
+            cache.qy = 0.f;
+            assert(spline.GetChannelPosed(1) && interp.UpdateTransform(2.f, nullptr, out));
+            assert(interp.m_fLastTime == 2.f && out.qy == 0.f);
+            spline.m_spData = data;
+            spline.m_spBasisData = basis;
+            for (unsigned short i = 0; i < 3; ++i) {
+                spline.SetControlPointHandle(handles[i], i);
+                assert(spline.GetChannelHandle(i) == handles[i] && !spline.GetChannelPosed(i));
+                assert(spline.vf56(i) == 4 && spline.vf61(i) == dimensions[i] * 4 * (packed ? 2 : 4));
+            }
+
+            assert(interp.UpdateTransform(4.f, nullptr, out) && interp.m_fLastTime == 4.f);
+            assert(out.m_kTranslate == (packed ? -2.f : 4.f) && out.y == (packed ? 2.f : 7.f));
+            assert(out.z == (packed ? -6.f : -5.f) && out.m_fScale == (packed ? 8.5f : 4.f));
+            // Midpoint WXYZ before PC FastNormalize: (.625,.3125,-.375,.125)
+            // or (.75,.25,-.375,.125). These exercise different refinement counts.
+            assert(std::fabs(out.m_kRotate - (packed ? .77824867f : .84872293f)) < 2.e-6f);
+            assert(std::fabs(out.qy - (packed ? .38912433f : .28290763f)) < 2.e-6f);
+            assert(std::fabs(out.qz - (packed ? -.46694922f : -.42436147f)) < 2.e-6f);
+            assert(std::fabs(out.qw - (packed ? .15564974f : .14145382f)) < 2.e-6f);
+            assert(!std::memcmp(&out, &cache, sizeof(out)));
+
+            // The cached value wins even if the source has changed. At the next
+            // time, disabled channels stay posed and the enabled scale resamples.
+            cache.y = 99.f;
+            if (packed)
+                compact->m_afCompScalars[4] = 20.f;
+            assert(interp.UpdateTransform(4.f, nullptr, out) && out.y == 99.f);
+            assert(out.m_fScale == (packed ? 8.5f : 4.f));
+            spline.SetControlPointHandle(0xffff, 0);
+            spline.SetControlPointHandle(0xffff, 1);
+            assert(spline.GetChannelPosed(0) && spline.GetChannelPosed(1) && !spline.GetChannelPosed(2));
+            assert(!spline.vf56(0) && !spline.vf61(1));
+            assert(interp.UpdateTransform(6.f, nullptr, cache));
+            assert(cache.y == 99.f && cache.qy == out.qy && cache.m_fScale == (packed ? 22.f : 7.f));
+            spline.SetControlPointHandle(trans, 0);
+            spline.SetControlPointHandle(rot, 1);
+            spline.SetControlPointHandle(0xffff, 2);
+            assert(spline.GetChannelPosed(2) && interp.UpdateTransform(2.f, nullptr, out));
+            assert(out.m_kTranslate == (packed ? -6.f : 1.f) && out.m_fScale == (packed ? 22.f : 7.f));
+            spline.SetControlPointHandle(scale, 2);
+            if (packed)
+                compact->m_afCompScalars[4] = ranges[4];
+            assert(interp.UpdateTransform(4.f, nullptr, out) && out.y == (packed ? 2.f : 7.f));
+        }
+
+        assert(data->GetRefCount() == 3 && basis->GetRefCount() == 3);
+        TestContext cloning;
+        NiPointer<NiObject> copyA(a->MakeClone(cloning)), copyB(b->MakeClone(cloning));
+        auto* cloned = static_cast<Plain*>(copyA.m_pObject);
+        auto* compressed = static_cast<Compact*>(copyB.m_pObject);
+        assert(cloned && compressed && cloned != plain && compressed != compact);
+        assert(a->IsEqual(cloned) && b->IsEqual(compressed));
+        assert(cloned->m_fLastTime == -FLT_MAX && compressed->m_fLastTime == -FLT_MAX);
+        assert(!std::memcmp(compressed->m_afCompScalars, ranges, sizeof(ranges)));
+        assert(cloned->m_spData.m_pObject == data.m_pObject && compressed->m_spData.m_pObject == data.m_pObject);
+        auto* shared = cloned->m_spBasisData.m_pObject;
+        assert(shared && shared != basis.m_pObject && shared == compressed->m_spBasisData.m_pObject);
+        assert(shared->GetRefCount() == 2 && data->GetRefCount() == 5 && basis->GetRefCount() == 3);
+        assert(a->CreateSharedClone(cloning) == cloned && b->CreateSharedClone(cloning) == compressed);
+        NiObject* registered = nullptr;
+        assert(NiObject::LookupClone(basis.m_pObject, cloning, registered) && registered == shared);
+        assert(!NiObject::LookupClone(data.m_pObject, cloning, registered));
+        assert(!NiObject::HasProcessedClone(plain, cloning));
+        a->ProcessClone(cloning);
+        assert(NiObject::HasProcessedClone(plain, cloning) && !NiObject::HasProcessedClone(compact, cloning));
+        cloned->m_kScaleCPHandle = 0xffff;
+        compressed->m_afCompScalars[5] += 1.f;
+        assert(!a->IsEqual(cloned) && !b->IsEqual(compressed));
+    }
+    assert(data->GetRefCount() == 1 && basis->GetRefCount() == 1);
+    data = static_cast<NiBSplineData*>(nullptr);
+    assert(!FnvMemory::Size(floats) && !FnvMemory::Size(shorts));
 }

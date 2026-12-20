@@ -1,15 +1,8 @@
-// Inline assignment used while loading the two spline objects.
 #pragma once
 
-template <class T>
-__forceinline void AssignSplineObject(NiPointer<T>& slot, NiObject* object)
-{
-    if (slot.m_pObject != object)
-    {
-        if (slot.m_pObject)
-            slot.m_pObject->DecRefCount();
-        slot.m_pObject = static_cast<T*>(object);
-        if (object)
-            object->IncRefCount();
-    }
-}
+#include "NiRefObject_inline.h"
+#include "../../../../include/NiBSplineInterpolator.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiTrackStream.h"
+#include "../../../../include/NiViewerStrings.h"
+#include <cfloat>

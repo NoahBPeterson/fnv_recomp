@@ -28,7 +28,8 @@ PARTS = {
 }
 PARTS.update({
     QUAT: ('void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
-           'inline float NiAbsA6E(', 'void NiQuaternion::Snap(',
+           'inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
+           'char* NiQuaternion::GetViewerString(', 'const NiRTTI* NiBSplineTransformInterpolator::GetRTTI(',
            'void NiQuaternion::FromRotationMatrix(const NiMatrix3&',
            'float NiQuaternion::CalculateSlerpWeight(', 'static inline float isqrt_approx_in_neighborhood(',
            'void NiQuaternion::FastNormalize(', 'void NiQuaternion::Slerp(', 'void NiQuaternion::Squad(',
@@ -55,7 +56,38 @@ PARTS.update({
                                  '                                         NiBSplineBasisData* basisData, unsigned int handle,',
                                  'void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int dimension,\n'
                                  '                                         NiBSplineBasisData* basisData, unsigned int handle)'),
-    ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',),
+    ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',
+                                    'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary(',
+                                    'void NiQuatTransform::GetViewerStrings('),
+    ANIM + 'niquattransform.inl': ('bool NiQuatTransform::IsInvalid(',),
+    ANIM + 'nibsplineinterpolator.cpp': (
+        'NiBSplineInterpolator::NiBSplineInterpolator(', 'const NiRTTI* NiBSplineInterpolator::GetRTTI(',
+        'void NiBSplineInterpolator::LoadBinary(', 'bool NiBSplineInterpolator::RegisterStreamables(',
+        'void NiBSplineInterpolator::SaveBinary(', 'bool NiBSplineInterpolator::IsEqual(',
+        'void NiBSplineInterpolator::GetViewerStrings(', 'void NiBSplineInterpolator::GetInterpolatorTimeRange(',
+        'NiInterpolator* NiBSplineInterpolator::CloneForTimeRange(', 'bool NiBSplineInterpolator::IsCompressed(',
+        'unsigned int NiBSplineInterpolator::vf56(', 'unsigned int NiBSplineInterpolator::vf61('),
+    ANIM + 'nibsplinetransforminterpolator.cpp': (
+        'void NiBSplineInterpolator::CopyMembers(', 'void NiBSplineTransformInterpolator::LoadBinary(',
+        'unsigned short NiBSplineTransformInterpolator::GetChannelCount(',
+        'bool NiBSplineTransformInterpolator::IsTransformValueSupported(',
+        'unsigned int NiBSplineTransformInterpolator::GetDimension(',
+        'unsigned int NiBSplineTransformInterpolator::GetDegree(',
+        'unsigned int NiBSplineTransformInterpolator::GetChannelHandle(',
+        'void NiBSplineTransformInterpolator::SetControlPointHandle(',
+        'bool NiBSplineTransformInterpolator::GetChannelPosed(', 'NiObject* NiBSplineTransformInterpolator::MakeClone(',
+        'NiObject* __cdecl NiBSplineTransformInterpolator::CreateObject(', 'bool NiBSplineTransformInterpolator::IsEqual(',
+        'bool NiBSplineTransformInterpolator::UpdateTransform(', 'void NiBSplineTransformInterpolator::SaveBinary(',
+        'void NiBSplineTransformInterpolator::GetViewerStrings('),
+    ANIM + 'nibsplinecomptransforminterpolator.cpp': (
+        'NiBSplineTransformInterpolator::NiBSplineTransformInterpolator(',
+        'void NiBSplineTransformInterpolator::CopyMembers(', 'NiBSplineCompTransformInterpolator::NiBSplineCompTransformInterpolator()',
+        'NiObject* __cdecl NiBSplineCompTransformInterpolator::CreateObject(',
+        'const NiRTTI* NiBSplineCompTransformInterpolator::GetRTTI(',
+        'NiObject* NiBSplineCompTransformInterpolator::MakeClone(', 'bool NiBSplineCompTransformInterpolator::IsEqual(',
+        'void NiBSplineCompTransformInterpolator::LoadBinary(', 'void NiBSplineCompTransformInterpolator::SaveBinary(',
+        'void NiBSplineCompTransformInterpolator::GetViewerStrings(', 'bool NiBSplineCompTransformInterpolator::IsCompressed(',
+        'bool NiBSplineCompTransformInterpolator::UpdateTransform('),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
     ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(',),
     'src/gamebryo2.2/corelibs/nimain/nitimecontroller.cpp': ('void __cdecl NiNoInterp::Color(',),
@@ -124,6 +156,7 @@ PARTS.update({
     'src/gamebryo2.2/corelibs/nimain/niquaternion_od_variant.cpp': (
         'void NiQuaternion::ToRotationMatrix(NiMatrix3&',),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
+        'bool NiQuatTransform::operator==(',
         'static NiQuaternion TransformRotation(', 'static void SetRotation(',
         'static void SetReferenceRotation('),
     DATA: ('void NiTransformData::SetPositionKeyStorage(', 'void NiTransformData::SetScaleKeyStorage(',
@@ -152,9 +185,14 @@ def bodies():
     rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
         bool_data_bodies(),
+        section(ANIM + 'niquattransform.inl', 'NiQuatTransform::NiQuatTransform()', end='{}'),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineData::ms_RTTI(', end=';'),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineBasisData::ms_RTTI(', end=';'),
         section(ANIM + 'nibsplinebasisdata.cpp', 'NiBSplineBasisData::~NiBSplineBasisData()', end=';'),
+        section(ANIM + 'nibsplineinterpolator.cpp', 'NiBSplineInterpolator::~NiBSplineInterpolator()', end=';'),
+        section(ANIM + 'niquattransform.cpp', 'static constexpr float kInvalidTransformValue', end=';'),
+        *(section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';')
+          for name in ('NiBSplineInterpolator', 'NiBSplineTransformInterpolator', 'NiBSplineCompTransformInterpolator')),
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(rows, 'static auto* const DAT_011f375e', end=';'),
         section(rows, 'static auto* const DAT_011f3758', end=';'),
@@ -191,7 +229,7 @@ def run(headers, optimize=False):
         env.update(TEMP=folder, TMP=folder)
         if headers is None:
             headers = out / 'sources'
-            prepare_selected_tree(ROOT, headers, [DATA, INTERP], 'x86')
+            prepare_selected_tree(ROOT, headers, [DATA, INTERP, ANIM + 'nibsplinecomptransforminterpolator.cpp'], 'x86')
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
                      'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',

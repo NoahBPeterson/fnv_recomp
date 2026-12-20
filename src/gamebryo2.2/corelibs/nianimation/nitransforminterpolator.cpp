@@ -25,30 +25,12 @@ inline void NiRefObject::DecRefCount()
         DeleteThis();
 }
 
-extern NiPoint3 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-extern float DAT_01096b8c;
-struct TransformWords
-{
-    unsigned int words[8];
-};
 static inline void CopyTransformRotation(NiQuaternion& destination, const NiQuaternion& source)
 {
     *(unsigned int*)&destination.m_fW = *(const unsigned int*)&source.m_fW;
     *(unsigned int*)&destination.m_fX = *(const unsigned int*)&source.m_fX;
     *(unsigned int*)&destination.m_fY = *(const unsigned int*)&source.m_fY;
     *(unsigned int*)&destination.m_fZ = *(const unsigned int*)&source.m_fZ;
-}
-inline NiQuatTransform::NiQuatTransform()
-{
-    *(NiPoint3*)&m_kTranslate = DAT_011a8400;
-    CopyTransformRotation(*(NiQuaternion*)&m_kRotate, DAT_011f3704);
-    m_fScale = DAT_01096b8c;
-}
-inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& rhs)
-{
-    *(TransformWords*)this = *(const TransformWords*)&rhs;
-    return *this;
 }
 
 template <> inline NiPointer<NiTransformData>::NiPointer(NiTransformData* object) : m_pObject(object)
