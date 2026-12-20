@@ -309,7 +309,65 @@ _ATOMIC_IMPORT = re.compile(
 _ATOMIC_USE = re.compile(r'(?<![\w"])' r'(?:fnv_00a41660::)?(' + _ATOMIC_NAME + r')\b(?!")')
 
 
+def port_pathing_location_default(source, relative):
+    # The matching recipe retains its original 006DCBB0 body and VC9 identity.
+    # Both native targets use the existing typed default symbol, not a raw vtable.
+    if relative == 'src/staging/blk_006a0000_od.cpp':
+        placeholder = 'PathingLocation::PathingLocation()\n{}\n'
+        if source.count(placeholder) != 1:
+            raise ValueError('Expected the single legacy empty PathingLocation default')
+        return source.replace(placeholder, '', 1)
+    if relative == 'src/fallout_shared/tesobjectrefr.cpp':
+        raw_default = '''extern int DAT_0102583c;
+void __fastcall _ref_006815c0(void* pThis);
+
+// @fnv 0x006dcbb0
+// src: GUESS 0x006dcbb0 (confidence: low)
+// pdb: PathingLocation::PathingLocation | PathingLocation.obj | debug, call graph, medium
+PathingLocation* __fastcall TESObjectREFR_UpdateState_006dcbb0(PathingLocation* pThis)
+{
+    *(int**)pThis = &DAT_0102583c;
+    (fnv_006dcbb0::_ref_006815c0)(&pThis->Location);
+    *(float*)((char*)&pThis->Location + 0) = 3.4028234663852886e+38f;
+    *(float*)((char*)&pThis->Location + 4) = 3.4028234663852886e+38f;
+    *(float*)((char*)&pThis->Location + 8) = 3.4028234663852886e+38f;
+    pThis->pCell = 0;
+    pThis->pWorldSpace = 0;
+    pThis->usTriangle = 0xFFFF;
+    pThis->iCellKey = 0xDEADDEAD;
+    pThis->pNavMesh = 0;
+    pThis->pNavMeshes = 0;
+    pThis->uiFlags = 0;
+    return pThis;
+}
+}  // namespace fnv_006dcbb0
+'''
+        typed_default = '''}  // namespace fnv_006dcbb0
+
+// @fnv 0x006dcbb0
+// Existing original defaults; C++ constructs the vtable and NiPoint3.
+PathingLocation::PathingLocation()
+{
+    Location.x = 3.4028234663852886e+38f;
+    Location.y = 3.4028234663852886e+38f;
+    Location.z = 3.4028234663852886e+38f;
+    pCell = nullptr;
+    pWorldSpace = nullptr;
+    usTriangle = 0xFFFF;
+    iCellKey = 0xDEADDEADu;
+    pNavMesh = nullptr;
+    pNavMeshes = nullptr;
+    uiFlags = 0;
+}
+'''
+        if source.count(raw_default) != 1:
+            raise ValueError('Expected the single original 0x006DCBB0 PathingLocation default')
+        return source.replace(raw_default, typed_default, 1)
+    return source
+
+
 def port_source(source, relative, arch='x64'):
+    source = port_pathing_location_default(source, relative)
     if relative in {'include/hkpWorldObject.h', 'include/hkpEntity.h'}:
         # Override the actual referenced-object slot; these were reconstructed
         # as unrelated stream-writer methods in the matching sources.
