@@ -196,10 +196,6 @@ void __fastcall NiBSplinePoint3Interpolator_GetViewerStrings(NiBSplinePoint3Inte
     }
 }
 
-struct BSplineData
-{
-    void __thiscall FUN_00a52550(float time, float* output, int components, int offset, int handle);
-};
 // @fnv 0x00a50710
 // pdb: NiBSplinePoint3Interpolator::Update | NiBSplinePoint3Interpolator.obj | retail, object-file run extension, low
 // pdb note: debug build links it to NiBSplinePoint3Interpolator::CreateClone
@@ -216,9 +212,9 @@ bool __fastcall NiBSplinePoint3Interpolator_SampleBSpline(NiBSplinePoint3Interpo
     if (self->m_kPoint3CPHandle != 0xffff)
     {
         float sample[3];
-        reinterpret_cast<BSplineData*>(self->m_spData.m_pObject)->FUN_00a52550(
+        self->m_spData.m_pObject->CalculateSplineValue(
             (time - self->m_fStartTime) / (self->m_fEndTime - self->m_fStartTime), sample, 3,
-            reinterpret_cast<int>(self->m_spBasisData.m_pObject), self->m_kPoint3CPHandle);
+            self->m_spBasisData.m_pObject, self->m_kPoint3CPHandle);
         NiPoint3 value;
         value.x = sample[0];
         value.y = sample[1];

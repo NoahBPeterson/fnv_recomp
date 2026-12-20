@@ -124,8 +124,7 @@ unsigned int __fastcall NiBSplineInterpolator_ControlPointCount(NiBSplineInterpo
             int r1 = self->vf62(param);
             if (r1 != 0xffff)
             {
-                void* p = &self->m_spBasisData.m_pObject->GetBSplineBasis();
-                return *(int*)p;
+                return self->m_spBasisData.m_pObject->GetBSplineBasis().m_iNumControlPoints;
             }
         }
     }

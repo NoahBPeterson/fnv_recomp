@@ -166,9 +166,6 @@ void __fastcall SerializeToStrings(NiBSplineFloatInterpolator* self, int, StrArr
     strings->SetAt(index, value);
 }
 
-void __fastcall EvaluateSpline(NiBSplineData* self, int, float t, float* out, int one,
-                               NiBSplineBasisData* basis, unsigned int handle);
-
 // @fnv 0x00a50ba0
 // pdb: NiBSplineFloatInterpolator::Update | NiBSplineFloatInterpolator.obj | retail, object-file run extension, low
 // pdb params: fTime, pkInterpTarget, fValue
@@ -185,8 +182,8 @@ bool __fastcall EvaluateAt(NiBSplineFloatInterpolator* self, int, float afTime, 
     if (handle != 0xffff)
     {
         t = (afTime - self->m_fStartTime) / (self->m_fEndTime - self->m_fStartTime);
-        (((ThisCallStub*)self->m_spData.m_pObject)->*MemberCall<void (ThisCallStub::*)(float, float*, int, NiBSplineBasisData*, unsigned int)>(EvaluateSpline))(
-            t, &self->m_fFloatValue, 1, self->m_spBasisData.m_pObject, handle);
+        self->m_spData.m_pObject->CalculateSplineValue(t, &self->m_fFloatValue, 1,
+                                                     self->m_spBasisData.m_pObject, handle);
     }
     *pfOut = self->m_fFloatValue;
     self->m_fLastTime = afTime;

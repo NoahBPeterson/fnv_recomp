@@ -230,32 +230,11 @@ NiBSplineTransformInterpolator* __fastcall DestroyBSplineTransform(NiBSplineTran
     return self;
 }
 
-struct SplineVector
-{
-    float x, y, z;
-    SplineVector(float a, float b, float c) : x(a), y(b), z(c)
-    {}
-};
-struct SplineQuaternion
-{
-    float w, x, y, z;
-    SplineQuaternion(float a, float b, float c, float d)
-    {
-        Set(a, b, c, d);
-    }
-    void Set(float, float, float, float);
-    void FastNormalize();
-};
 inline bool IsTransformValid(const NiQuatTransform& transform)
 {
     return transform.m_fScale != -3.4028234663852886e+38 || transform.qy != -3.4028234663852886e+38 ||
            transform.m_kTranslate != -3.4028234663852886e+38;
 }
-class BSplineDataCalls : public NiBSplineData
-{
-public:
-    void EvaluateSplineData(float, float*, unsigned, NiBSplineBasisData*, unsigned);
-};
 // Samples translation, rotation and scale from the spline data at the given time, caches the transform, and returns whether it is valid.
 // @fnv 0x00a50200
 // pdb: NiBSplineTransformInterpolator::Update | NiBSplineTransformInterpolator.obj | retail, object-file gap fill, high
@@ -274,19 +253,24 @@ bool __fastcall EvaluateSpline(NiBSplineTransformInterpolator* self, int, float 
     float values[4];
     if (self->m_kTransCPHandle != 0xffff)
     {
-        static_cast<BSplineDataCalls*>(self->m_spData.m_pObject)->EvaluateSplineData(ratio, values, 3, self->m_spBasisData.m_pObject, self->m_kTransCPHandle);
-        reinterpret_cast<SplineVector&>(self->m_kTransformValue.m_kTranslate) = SplineVector(values[0], values[1], values[2]);
+        self->m_spData.m_pObject->CalculateSplineValue(ratio, values, 3, self->m_spBasisData.m_pObject, self->m_kTransCPHandle);
+        self->m_kTransformValue.m_kTranslate = values[0];
+        self->m_kTransformValue.y = values[1];
+        self->m_kTransformValue.z = values[2];
     }
     if (self->m_kRotCPHandle != 0xffff)
     {
-        static_cast<BSplineDataCalls*>(self->m_spData.m_pObject)->EvaluateSplineData(ratio, values, 4, self->m_spBasisData.m_pObject, self->m_kRotCPHandle);
-        SplineQuaternion quat(values[0], values[1], values[2], values[3]);
+        self->m_spData.m_pObject->CalculateSplineValue(ratio, values, 4, self->m_spBasisData.m_pObject, self->m_kRotCPHandle);
+        NiQuaternion quat(values[0], values[1], values[2], values[3]);
         quat.FastNormalize();
-        reinterpret_cast<SplineQuaternion&>(self->m_kTransformValue.m_kRotate) = quat;
+        self->m_kTransformValue.m_kRotate = quat.m_fW;
+        self->m_kTransformValue.qy = quat.m_fX;
+        self->m_kTransformValue.qz = quat.m_fY;
+        self->m_kTransformValue.qw = quat.m_fZ;
     }
     if (self->m_kScaleCPHandle != 0xffff)
     {
-        static_cast<BSplineDataCalls*>(self->m_spData.m_pObject)->EvaluateSplineData(ratio, values, 1, self->m_spBasisData.m_pObject, self->m_kScaleCPHandle);
+        self->m_spData.m_pObject->CalculateSplineValue(ratio, values, 1, self->m_spBasisData.m_pObject, self->m_kScaleCPHandle);
         self->m_kTransformValue.m_fScale = values[0];
     }
     output = self->m_kTransformValue;

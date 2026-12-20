@@ -11,9 +11,11 @@ class BSplineBasis
     T m_fLastTime;
     int m_iMinControlPoint;
     int m_iMaxControlPoint;
+
+    void ComputeBasisWeights(float time, int& first, int& last);
 };
 
-class NiBSplineBasis_float_3_;
+template<> void BSplineBasis<float, 3>::ComputeBasisWeights(float, int&, int&);
 
 // pdb: class NiBSplineBasisData, size 0x28, bases: NiObject, 1 members
 class NiBSplineBasisData : public NiObject
@@ -21,7 +23,7 @@ class NiBSplineBasisData : public NiObject
   public:
     virtual void LoadBinary(NiStream& kStream);
 
-    NiBSplineBasis_float_3_& GetBSplineBasis();
+    BSplineBasis<float, 3>& GetBSplineBasis() { return m_kBasisDegree3; }
 
     BSplineBasis<float, 3> m_kBasisDegree3; // src: XBOX_RETAIL_PDB +0x8 (old: m_kBSplineBasis)
 };

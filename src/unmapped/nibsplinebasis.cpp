@@ -10,29 +10,25 @@ GlobalObjectO2_00a7b610* NiBSplineData_GetRTTI()
     return &NiBSplineData_ms_RTTI;
 }
 
-struct CubicSplineBasis
-{
-    int count;
-    float weight0, weight1, weight2, weight3;
-    float lastTime;
-    int first, last;
-    void ComputeBasisWeights(float time, int& start, int& end);
-};
-// Caches the span for a time value and computes the four cubic spline basis weights, handling counts from 4 to 7 and above.
+#include "../../include/NiBSplineBasisData.h"
+#include <cstring>
+
+// PC A51E80 compares the previous time by bits, not float equality.
 // @fnv 0x00a51e80
-void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
+template<> void BSplineBasis<float, 3>::ComputeBasisWeights(float time, int& start, int& end)
 {
-    if (*reinterpret_cast<unsigned int*>(&time) == *reinterpret_cast<unsigned int*>(&lastTime))
+    if (std::memcmp(&time, &m_fLastTime, sizeof(time)) == 0)
     {
-        start = first;
-        end = last;
+        start = m_iMinControlPoint;
+        end = m_iMaxControlPoint;
         return;
     }
-    *reinterpret_cast<unsigned int*>(&lastTime) = *reinterpret_cast<unsigned int*>(&time);
+    std::memcpy(&m_fLastTime, &time, sizeof(time));
+    const int count = m_iNumControlPoints;
     int iSpanCount = count - 3;
     int span = time < 1.0f ? int(time * iSpanCount) + 3 : count - 1;
-    first = start = span - 3;
-    last = end = span;
+    m_iMinControlPoint = start = span - 3;
+    m_iMaxControlPoint = end = span;
     time *= iSpanCount;
     const float third = 1.0f / 3.0f;
     if (count >= 7)
@@ -59,12 +55,12 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
         float left = dt * invDA * lower;
         float middle = (lower * tb + upper * et) * invEB;
         float right = upper * (tc * invFC);
-        weight0 = dt * left;
+        m_afWeights[0] = dt * left;
         float ta = time - a;
-        weight1 = et * middle + left * ta;
+        m_afWeights[1] = et * middle + left * ta;
         float ft = f - time;
-        weight2 = middle * tb + ft * right;
-        weight3 = tc * right;
+        m_afWeights[2] = middle * tb + ft * right;
+        m_afWeights[3] = tc * right;
     }
     else if (count == 6)
     {
@@ -76,11 +72,11 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
             float left = dt * dt;
             float middle = 0.5f * (upper * et + dt * time);
             float right = upper * (time * third);
-            weight0 = dt * left;
-            weight1 = left * time + et * middle;
+            m_afWeights[0] = dt * left;
+            m_afWeights[1] = left * time + et * middle;
             float ft = 3.0f - time;
-            weight2 = middle * time + ft * right;
-            weight3 = time * right;
+            m_afWeights[2] = middle * time + ft * right;
+            m_afWeights[3] = time * right;
         }
         else if (span == 4)
         {
@@ -93,10 +89,10 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
             float middle = (lower * time + upper * et) * third;
             float right = upper * upper;
             float dt = 2.0f - time;
-            weight0 = dt * left;
-            weight1 = left * time + middle * et;
-            weight2 = time * middle + et * right;
-            weight3 = right * tc;
+            m_afWeights[0] = dt * left;
+            m_afWeights[1] = left * time + middle * et;
+            m_afWeights[2] = time * middle + et * right;
+            m_afWeights[3] = right * tc;
         }
         else
         {
@@ -107,10 +103,10 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
             float right = tc * tc;
             float left = (dt * third) * lower;
             float middle = 0.5f * (lower * tb + dt * tc);
-            weight0 = left * dt;
-            weight1 = time * left + middle * dt;
-            weight2 = tb * middle + dt * right;
-            weight3 = right * tc;
+            m_afWeights[0] = left * dt;
+            m_afWeights[1] = time * left + middle * dt;
+            m_afWeights[2] = tb * middle + dt * right;
+            m_afWeights[3] = right * tc;
         }
     }
     else if (count == 5)
@@ -123,10 +119,10 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
             float left = dt * dt;
             float middle = 0.5f * (upper * et + dt * time);
             float right = upper * upper;
-            weight0 = dt * left;
-            weight1 = left * time + middle * et;
-            weight2 = middle * time + et * right;
-            weight3 = time * right;
+            m_afWeights[0] = dt * left;
+            m_afWeights[1] = left * time + middle * et;
+            m_afWeights[2] = middle * time + et * right;
+            m_afWeights[3] = time * right;
         }
         else
         {
@@ -137,10 +133,10 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
             float lower = 1.0f - halfTime;
             float left = lower * lower;
             float middle = (halfTime + tc) * lower;
-            weight0 = left * dt;
-            weight1 = left * time + middle * dt;
-            weight2 = time * middle + dt * right;
-            weight3 = right * tc;
+            m_afWeights[0] = left * dt;
+            m_afWeights[1] = left * time + middle * dt;
+            m_afWeights[2] = time * middle + dt * right;
+            m_afWeights[3] = right * tc;
         }
     }
     else if (count == 4)
@@ -148,9 +144,9 @@ void CubicSplineBasis::ComputeBasisWeights(float time, int& start, int& end)
         float lower = 1.0f - time;
         float right = time * time;
         float left = lower * lower;
-        weight0 = left * lower;
-        weight1 = left * (time * 3.0f);
-        weight2 = lower * (3.0f * right);
-        weight3 = time * right;
+        m_afWeights[0] = left * lower;
+        m_afWeights[1] = left * (time * 3.0f);
+        m_afWeights[2] = lower * (3.0f * right);
+        m_afWeights[3] = time * right;
     }
 }

@@ -193,11 +193,6 @@ void __fastcall SetValueIfFlagClear(NiBSplineColorInterpolator* self, void* unus
 // for the last time stamp.  Evaluating the same time stamp twice is a
 // no-op: the colour that is already stored is handed back unchanged.
 
-struct SplineCurveOperations
-{
-    void Evaluate(float, float*, int, NiBSplineBasisData*, unsigned int);
-};
-
 // @fnv 0x00a51b10
 // pdb: NiBSplineColorInterpolator::Update | NiBSplineColorInterpolator.obj | retail, object-file run extension, low
 // pdb note: debug build links it to NiBSplineColorInterpolator::SetPoseValue
@@ -217,7 +212,8 @@ bool __fastcall EvaluateColorAtTime(NiBSplineColorInterpolator* self, void* unus
     {
         float fNormalizedTime = (fTime - self->m_fStartTime) / (self->m_fEndTime - self->m_fStartTime);
         float afCurveOut[4];
-        ((SplineCurveOperations*)self->m_spData.m_pObject)->Evaluate(fNormalizedTime, afCurveOut, 4, self->m_spBasisData.m_pObject, self->m_kColorACPHandle);
+        self->m_spData.m_pObject->CalculateSplineValue(fNormalizedTime, afCurveOut, 4,
+                                                     self->m_spBasisData.m_pObject, self->m_kColorACPHandle);
         float colorResult[4];
         colorResult[0] = afCurveOut[0];
         colorResult[1] = afCurveOut[1];

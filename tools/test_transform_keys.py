@@ -34,7 +34,17 @@ PARTS.update({
            'void NiQuaternion::FastNormalize(', 'void NiQuaternion::Slerp(', 'void NiQuaternion::Squad(',
            'inline float NiACos(', 'inline float NiSin(', 'inline float NiAbs(',
            'NiQuaternion NiQuaternion::Log(', 'NiQuaternion NiQuaternion::Intermediate('),
-    'src/staging/blk_00a80000_o2.cpp': ('NiQuaternion NiQuaternion::Exp(',),
+    'src/staging/blk_00a80000_o2.cpp': ('NiQuaternion NiQuaternion::Exp(',
+                                     'void NiCompUtility_DecompressFloatArray('),
+    'src/unmapped/nibsplinebasis.cpp': ('template<> void BSplineBasis<float, 3>::ComputeBasisWeights(',),
+    ANIM + 'nibsplinebasisdata.cpp': ('template <class T> inline void NiBinaryStream::ReadScalar(',
+                                      'void NiBSplineBasisData::LoadBinary('),
+    ANIM + 'nibsplinedata.cpp': ('inline unsigned int* ComponentSize(',
+                                 'void NiBSplineData::LoadBinary(', 'static void AccumulateSpline(',
+                                 'void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int dimension,\n'
+                                 '                                         NiBSplineBasisData* basisData, unsigned int handle,',
+                                 'void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int dimension,\n'
+                                 '                                         NiBSplineBasisData* basisData, unsigned int handle)'),
     ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
     ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(',),

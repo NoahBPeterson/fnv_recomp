@@ -21,6 +21,8 @@
 #include "fnv_native_stream_bytes.h"
 #include "NiMatrix3.h"
 #include "NiQuaternion.h"
+#include "NiBSplineBasisData.h"
+#include "NiBSplineData.h"
 #include <fnv_asm_helpers.h>
 #include "NiTransformKeys.h"
 #include "NiTrackSampling.h"
@@ -37,6 +39,7 @@
 #include "ni_clone_maps_smoke.inl"
 #include "transform_bodies.inl"
 #include "key_stream_smoke.inl"
+#include "bspline_smoke.inl"
 #include "bool_data_stream_smoke.inl"
 #include "step_bool_smoke.inl"
 
@@ -1267,6 +1270,8 @@ int main()
     CheckSamples();
     CheckPayloadSamples();
     CheckLoadedControls();
+    CheckSplineBasis();
+    CheckSplineValues();
     CheckFillRotations();
     CheckSimpleInsertions(Key::LINKEY, NiTrackSampling::InsertLinearPosition, NiTrackSampling::InsertLinearRotation);
     CheckSimpleInsertions(Key::STEPKEY, NiTrackSampling::InsertStepPosition, NiTrackSampling::InsertStepRotation);

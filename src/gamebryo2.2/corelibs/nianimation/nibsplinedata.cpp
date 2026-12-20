@@ -19,7 +19,7 @@ inline unsigned int* ComponentSize(const unsigned int& size)
 // pdb params: kStream
 void NiBSplineData::LoadBinary(NiStream& kStream)
 {
-    ReadGroup(kStream);
+    NiObject::LoadBinary(kStream);
 
     NiBinaryStream* pStream = kStream.m_pkIstr;
     unsigned int* puiControlPointCount = &m_uiControlPointCount;
@@ -48,7 +48,17 @@ void NiBSplineData::LoadBinary(NiStream& kStream)
     }
 }
 
-// Evaluates the B-spline at the given time using the basis weights and control points, accumulating the weighted result into value.
+static void AccumulateSpline(const BSplineBasis<float, 3>& basis, const float* source,
+                             unsigned dimension, float* value, int lastWeight)
+{
+    for (unsigned j = 0; j < dimension; ++j)
+        value[j] = *source++ * basis.m_afWeights[0];
+    for (int i = 1; i <= lastWeight; ++i)
+        for (unsigned j = 0; j < dimension; ++j)
+            value[j] += *source++ * basis.m_afWeights[i];
+}
+
+// Evaluate four compressed control points from the selected span.
 // @fnv 0x00a526b0
 // pdb: NiBSplineData::GetValueDegree3 | NiBSplineData.obj | retail, object-file run extension, low
 // pdb params: fTime, afPos, uiDimension, pkBasisData, kControlPointHandle
@@ -57,33 +67,17 @@ void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int 
                                          NiBSplineBasisData* basisData, unsigned int handle, float offset,
                                          float halfRange)
 {
-    NiBSplineBasis_float_3_& basis = basisData->GetBSplineBasis();
-    int iCount, max;
-    basis.Compute(time, iCount, max);
+    auto& basis = basisData->GetBSplineBasis();
+    int first, last;
+    basis.ComputeBasisWeights(time, first, last);
     float points[16];
-    NiCompUtility_DecompressFloatArray(m_pasCompactControlPoints + dimension * iCount + handle, dimension * 4, offset, halfRange, points,
-                 dimension * 4);
-    unsigned int index = 0;
-    time = basis.weights[0];
-    for (unsigned int j = 0; j < dimension; ++j)
-        value[j] = points[index++] * time;
-    int i = iCount + 1;
-    if (i <= max)
-    {
-        float* pfNextWeight = &basis.weights[i - iCount];
-        iCount = max - i + 1;
-        do
-        {
-            time = *pfNextWeight;
-            for (unsigned int j = 0; j < dimension; ++j)
-                value[j] += points[index++] * time;
-            ++pfNextWeight;
-        } while (--iCount);
-    }
+    NiCompUtility_DecompressFloatArray(m_pasCompactControlPoints + dimension * first + handle,
+                                       dimension * 4, offset, halfRange, points, dimension * 4);
+    AccumulateSpline(basis, points, dimension, value, last - first);
 }
 
 extern int DAT_01099e54;
-void __cdecl _NiFreeAlias(void*);
+void __cdecl _NiFree_00aa10f0(void*);
 void __fastcall FUN_00a5d3d0(void*);
 void __cdecl FUN_00aa1460(void*, unsigned int);
 
@@ -91,8 +85,8 @@ void __cdecl FUN_00aa1460(void*, unsigned int);
 void* __fastcall FUN_00a52510(void** pThis, int, unsigned int flags)
 {
     *pThis = &DAT_01099e54;
-    _NiFreeAlias(pThis[2]);
-    _NiFreeAlias(pThis[3]);
+    _NiFree_00aa10f0(pThis[2]);
+    _NiFree_00aa10f0(pThis[3]);
     FUN_00a5d3d0(pThis);
     if (flags & 1)
     {
@@ -203,33 +197,12 @@ void __fastcall GetSplineViewerStrings(NiBSplineData* self, int, ArrayArg& kStre
 
 // Evaluates a B-spline at fTime by accumulating weighted control points into afPos using basis weights and uiDimension.
 // @fnv 0x00a52550
-void __fastcall CalculateSplineValue(NiBSplineData* self, int, float fTime, float* afPos, unsigned int uiDimension,
-                                     NiBSplineBasisData* pkBasisData, unsigned int uiControlPointOffset)
+void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int dimension,
+                                         NiBSplineBasisData* basisData, unsigned int handle)
 {
-    NiBSplineBasis_float_3_& kBasis = pkBasisData->GetBSplineBasis();
-    int iMax;
-    int& iMin = (int&)fTime;
-    kBasis.Compute(fTime, iMin, iMax);
-
-    const int iFirst = iMin;
-    const float* pkSource = &self->m_pafControlPoints[uiControlPointOffset + iFirst * uiDimension];
-    float fBasisValue = kBasis.weights[0];
-    unsigned int j;
-    for (j = 0; j < uiDimension; j++)
-        afPos[j] = fBasisValue * (*pkSource++);
-
-    int i = iFirst + 1;
-    if (i <= iMax)
-    {
-        const float* pfW = &kBasis.weights[i - iFirst];
-        int& n = iMin;
-        n = iMax - i + 1;
-        do
-        {
-            fBasisValue = *pfW;
-            for (j = 0; j < uiDimension; j++)
-                afPos[j] += fBasisValue * (*pkSource++);
-            pfW++;
-        } while (--n);
-    }
+    auto& basis = basisData->GetBSplineBasis();
+    int first, last;
+    basis.ComputeBasisWeights(time, first, last);
+    AccumulateSpline(basis, m_pafControlPoints + handle + first * dimension,
+                     dimension, value, last - first);
 }
