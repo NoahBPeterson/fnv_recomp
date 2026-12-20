@@ -93,11 +93,11 @@ UNTESTED(bool NiBlendBoolInterpolator::UpdateBool(float, NiObjectNET*, bool&))
 UNTESTED(void NiBoolInterpolator::Collapse())
 UNTESTED(void NiBoolInterpolator::SetActiveTimeRange(float, float))
 UNTESTED(NiInterpolator* NiBoolInterpolator::CloneForTimeRange(float, float))
+UNTESTED(const NiRTTI* NiBoolTimelineInterpolator::GetRTTI() const)
+UNTESTED(void NiBoolTimelineInterpolator::GetViewerStrings(NiViewerStringsArray*))
 #define UNTESTED_BOOL_SLOTS(T) \
-    UNTESTED(const NiRTTI* T::GetRTTI() const) \
     UNTESTED(NiObject* T::MakeClone(CloningProcess&)) \
-    UNTESTED(bool T::IsEqual(NiObject*) const) \
-    UNTESTED(void T::GetViewerStrings(NiViewerStringsArray*))
+    UNTESTED(bool T::IsEqual(NiObject*) const)
 UNTESTED_BOOL_SLOTS(NiBoolInterpolator)
 UNTESTED_BOOL_SLOTS(NiBoolTimelineInterpolator)
 #undef UNTESTED_BOOL_SLOTS
@@ -144,6 +144,30 @@ void checkBlendTypes()
     Accumulated transform;
     NiBoolInterpolator boolChild;
     NiFloatInterpolator floatChild;
+    struct TypeCase {
+        NiObject* object;
+        const NiRTTI* type;
+        const NiRTTI* parent;
+        const char* name;
+    };
+    const TypeCase cases[] = {
+        {&boolChild, &NiBoolInterpolator::ms_RTTI, &NiKeyBasedInterpolator::ms_RTTI, "NiBoolInterpolator"},
+        {&floatChild, &NiFloatInterpolator::ms_RTTI, &NiKeyBasedInterpolator::ms_RTTI, "NiFloatInterpolator"},
+        {&boolean, &NiBlendBoolInterpolator::ms_RTTI, &NiBlendInterpolator::ms_RTTI, "NiBlendBoolInterpolator"},
+        {&scalar, &NiBlendFloatInterpolator::ms_RTTI, &NiBlendInterpolator::ms_RTTI, "NiBlendFloatInterpolator"},
+    };
+    using GetType = const NiRTTI* (__thiscall*)(const NiObject*);
+    for (const auto& item : cases) {
+        auto** slots = *reinterpret_cast<void***>(item.object);
+        assert(reinterpret_cast<GetType>(slots[2])(item.object) == item.type);
+        assert(item.object->GetRTTI() == item.type && !std::strcmp(item.type->m_pcName, item.name));
+        assert(item.type->m_pkBaseRTTI == item.parent && item.parent->m_pkBaseRTTI == &NiInterpolator::ms_RTTI);
+        assert(item.object->IsKindOfType(item.parent) && item.object->IsKindOfType(&NiObject::ms_RTTI));
+        for (const auto& other : cases) {
+            assert(item.object->IsKindOfType(other.type) == (item.type == other.type));
+            assert(item.object->DynamicCast(other.parent) == (item.parent == other.parent ? item.object : nullptr));
+        }
+    }
     NiPathInterpolator path;
     NiInterpolator unsupported;
     NiBlendInterpolator* blends[] = {&boolean, &scalar, &rotation, &point, &color, &transform};
@@ -428,6 +452,23 @@ void checkFloatSampling()
     }
 }
 
+void checkScalarViewer(NiObject& object, const char* title, const char* value, const char* field, void* data)
+{
+    NiViewerStringsArray lines(0, 2);
+    object.GetViewerStrings(&lines);
+    assert(lines.m_usSize == 8 && lines.m_usESize == 8);
+    char address[48];
+    sprintf_s(address, "%s = %p", field, data);
+    const char* expected[] = {"--- NiInterpolator ---", "--- NiKeyBasedInterpolator ---", title, value, address};
+    for (unsigned i = 0; i < lines.m_usSize; ++i) {
+        auto* text = lines.m_pBase[i];
+        assert(text && FnvMemory::Size(text) > std::strlen(text));
+        if (i >= 3)
+            assert(!std::strcmp(text, expected[i - 3]));
+        _NiFree_00aa10f0(const_cast<char*>(text));
+    }
+}
+
 void checkFloatStreams()
 {
     static_assert(sizeof(NiFloatInterpolator) == 0x18);
@@ -444,6 +485,7 @@ void checkFloatStreams()
     assert(!FnvNif::FindFactory(name));
     auto* item = static_cast<NiFloatInterpolator*>(owner.m_pObject);
     assert(item && item->m_fFloatValue == -FLT_MAX && !item->m_uiLastIdx);
+    assert(owner->GetRTTI() == &NiFloatInterpolator::ms_RTTI);
     checkChannel(*item, NiAnimationKey::FLOATKEY, false);
 
     NiPointer<NiFloatData> first(new NiFloatData), second(new NiFloatData);
@@ -478,11 +520,13 @@ void checkFloatStreams()
     }
     item->m_fLastTime = 8.f;
     item->m_uiLastIdx = 37;
+    checkScalarViewer(*item, "--- NiFloatInterpolator ---", "m_fFloatValue = -7.75", "m_spFloatData", first.m_pObject);
     {
         TestContext context;
         NiPointer<NiObject> result(owner->MakeClone(context));
         NiObject* mapped = nullptr;
         assert(result.m_pObject != item && item->FindClone(context, mapped) && mapped == result.m_pObject);
+        assert(result->GetRTTI() == owner->GetRTTI());
         auto* copy = static_cast<NiFloatInterpolator*>(mapped);
         assert(copy && copy->m_fFloatValue == -7.75f && copy->m_uiLastIdx == 37);
         assert(copy->m_fLastTime == -FLT_MAX && copy->m_spFloatData.m_pObject == first.m_pObject);
@@ -653,6 +697,7 @@ void checkBoolFactories()
         auto* base = static_cast<NiBoolInterpolator*>(a.m_pObject);
         auto* line = static_cast<NiBoolTimelineInterpolator*>(b.m_pObject);
         assert(base && line && base != line);
+        assert(a->GetRTTI() == &NiBoolInterpolator::ms_RTTI);
         assert(!base->m_spBoolData && !line->m_spBoolData);
         assert(base->m_bBoolValue == 2 && line->m_bBoolValue == 2);
         assert(!line->m_uiPreviousIdx && !line->m_bPreviousValue);
@@ -700,6 +745,11 @@ void checkBoolStreams()
                 assert(item->m_spBoolData.m_pObject == (id == 1 ? first : id == 3 ? second : nullptr));
                 assert(first->GetRefCount() == owners - (id != 1));
                 assert(second->GetRefCount() == 1u + (id == 3));
+                if (item == base) {
+                    char text[40];
+                    sprintf_s(text, "m_bBoolValue = %u", static_cast<unsigned>(value));
+                    checkScalarViewer(*item, "--- NiBoolInterpolator ---", text, "m_spBoolData", item->m_spBoolData.m_pObject);
+                }
                 checkChannel(*item, NiAnimationKey::BOOLKEY, id == 0xffffffffu && value != 2);
                 transfer(stream, *item, record, true, 5);
             }
@@ -986,7 +1036,7 @@ int main()
     checkValueBlends();
     std::puts("Win32 XYZ/RGBA blend: sentinel, per-channel validity and exact virtual round trips passed");
     checkBlendTypes();
-    std::puts("Win32 blend types: six value support slots and slot 57 child compatibility passed");
+    std::puts("Win32 blend types: four scalar RTTI chains, six value support slots and slot 57 child compatibility passed");
     checkBlend(false);
     checkBlend(true);
     checkBlendCloning();

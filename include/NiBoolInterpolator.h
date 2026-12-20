@@ -15,7 +15,8 @@ class NiBoolInterpolator : public NiKeyBasedInterpolator
     explicit NiBoolInterpolator(NiBoolData* pkBoolData) throw();
     virtual ~NiBoolInterpolator() throw();
 
-    virtual const NiRTTI* GetRTTI() const;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess& kCloning);
     virtual void LoadBinary(NiStream& arStream);
     virtual void LinkObject(NiStream& arStream);

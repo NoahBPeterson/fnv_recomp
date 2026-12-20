@@ -390,6 +390,7 @@ def bodies():
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
                 'inline void NiInterpolator::DecRefCount('),
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
+        section(ANIM + 'nifloatinterpolator.cpp', 'const NiRTTI NiFloatInterpolator::ms_RTTI(', end=';'),
         section(POSITION, 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
         section(ANIM + 'nifloatinterpolator.cpp', 'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'),
         section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiFloatInterpolator::~NiFloatInterpolator()', end=';'),

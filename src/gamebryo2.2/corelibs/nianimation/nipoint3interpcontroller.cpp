@@ -74,14 +74,6 @@ void __stdcall NiPoint3InterpController_GetViewerStrings(CombatGroupArray* pkStr
     pkStrings->SetAt(uiIndex, pGroup);
 }
 
-extern unsigned int DAT_011f404c;
-
-// @fnv 0x00a532c0
-// src: COMMUNITY 0x00a532c0
-unsigned int* __cdecl NiBoolInterpolator_GetRTTI()
-{
-    return &DAT_011f404c;
-}
 
 #include "NiBoolInterpolator.h"
 #include "NiBoolDataPointer.inl"

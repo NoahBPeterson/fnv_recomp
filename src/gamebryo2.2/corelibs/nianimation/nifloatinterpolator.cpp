@@ -4,6 +4,8 @@
 #include "../../../../include/NiFloatKey.h"
 #include "nifloatinterpolator.h"
 #include "../../../../include/NiFloatData.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include <cstring>
 
 // NOTE (matcher worker): the constructor below compiles byte-identically for
@@ -96,17 +98,13 @@ NiAnimationKey* NiFloatInterpolator::GetChannelKeys(unsigned short) const
     return data ? reinterpret_cast<NiAnimationKey*>(data->m_pkKeys) : nullptr;
 }
 
-struct GlobalObjectO2_00a7b610
-{
-    int pad;
-};
-extern GlobalObjectO2_00a7b610 g_011f3738;
+// @fnv 0x00fb4c10
+const NiRTTI NiFloatInterpolator::ms_RTTI("NiFloatInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 
 // @fnv 0x00a3c380
-// src: COMMUNITY 0x00a3c380
-const GlobalObjectO2_00a7b610* __cdecl NiFloatInterpolator_GetRTTI()
+const NiRTTI* NiFloatInterpolator::GetRTTI() const
 {
-    return &g_011f3738;
+    return &ms_RTTI;
 }
 
 struct FloatDataHelper : NiFloatData
@@ -324,76 +322,13 @@ void NiFloatInterpolator::CopyMembers(NiFloatInterpolator* dest, CloningProcess&
     dest->m_uiLastIdx = m_uiLastIdx;
 }
 
-// GetViewerStrings: base strings, then the class name, m_fFloatValue and m_spFloatData.
-
-class C940StringArray
-{
-  public:
-    virtual ~C940StringArray();
-    void SetSize(unsigned int uiMaxSize);
-    void SetAt(unsigned int uiIndex, char* const& pcElement);
-
-    unsigned int SetAtGrow(unsigned int uiIndex, char* const& pcElement)
-    {
-        if (uiIndex >= m_usMaxSize)
-            SetSize(uiIndex + m_usGrowBy);
-        SetAt(uiIndex, pcElement);
-        return uiIndex;
-    }
-    unsigned int Add(char* const& pcElement)
-    {
-        return SetAtGrow(m_usSize, pcElement);
-    }
-
-    char** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-};
-
-template <class T> class C940Pointer
-{
-  public:
-    operator T*() const
-    {
-        return m_pObject;
-    }
-
-    T* m_pObject;
-};
-
-
-extern const char* g_pcC940ClassName;
-
-char* __cdecl C940GetViewerString(const char* pcName);
-char* __cdecl C940GetViewerString(const char* pcPrefix, float fValue);
-char* __cdecl C940GetViewerString(const char* pcPrefix, void* pvValue);
-
-class C940FloatInterpolator
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    float m_fFloatValue;
-    C940Pointer<NiFloatData> m_spFloatData;
-
-    void BaseGetViewerStrings(C940StringArray* pkStrings);
-    void NiFloatInterpolator_GetViewerStrings(C940StringArray* pkStrings);
-};
-
-// Appends the base viewer strings plus the class name, m_fFloatValue and m_spFloatData entries to pkStrings.
 // @fnv 0x00a3c940
-// src: XBOX_PDB 0x00a3c940
-// pdb: NiFloatInterpolator::GetViewerStrings | NiFloatInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void C940FloatInterpolator::NiFloatInterpolator_GetViewerStrings(C940StringArray* pkStrings)
+void NiFloatInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    BaseGetViewerStrings(pkStrings);
-    pkStrings->Add(C940GetViewerString(g_pcC940ClassName));
-    pkStrings->Add(C940GetViewerString("m_fFloatValue", m_fFloatValue));
-    pkStrings->Add(C940GetViewerString("m_spFloatData", m_spFloatData));
+    NiKeyBasedInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fFloatValue", m_fFloatValue));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_spFloatData", m_spFloatData.m_pObject));
 }
 
 // A3C5B0: stop on duplicate parent, otherwise register the referenced data.

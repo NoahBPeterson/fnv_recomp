@@ -8,6 +8,8 @@ class NiBoolInterpolator;
 class NiBlendBoolInterpolator : public NiBlendInterpolator
 {
 public:
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     bool IsBoolValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendBoolInterpolator(bool onlyUseHighestWeight, float weightThreshold, unsigned char arraySize);

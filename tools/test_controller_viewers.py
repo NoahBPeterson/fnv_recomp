@@ -57,7 +57,7 @@ def production_methods():
     for name, path in (('NiInterpolator', base), ('NiKeyBasedInterpolator', keyed)):
         definitions.append(section(path, 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
         definitions.append(section(path, name + '::~' + name + '()', end=';'))
-    for name in ('NiBlendInterpolator', 'NiBlendTransformInterpolator'):
+    for name in ('NiFloatInterpolator', 'NiBlendInterpolator', 'NiBlendTransformInterpolator'):
         definitions.append(section(unit(name), 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
     parts = {
         TIME: ['char* __cdecl BuildAppTimeOrInitString(const char* pcPrefix',

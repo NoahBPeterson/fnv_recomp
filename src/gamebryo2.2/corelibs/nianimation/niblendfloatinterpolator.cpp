@@ -5,6 +5,8 @@
 #include "../../../../include/BSStreamHeader.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiBlendFloatInterpolator.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiStream.h"
@@ -159,16 +161,13 @@ bool __fastcall IsFloatValueEqual(NiBlendFloatInterpolator* self, int, NiObject*
     return true;
 }
 
-struct GlobalObjectO2_00a7b610
-{
-    int pad;
-};
-extern GlobalObjectO2_00a7b610 g_011f3e58;
+// @fnv 0x00fb4cd0
+const NiRTTI NiBlendFloatInterpolator::ms_RTTI("NiBlendFloatInterpolator", &NiBlendInterpolator::ms_RTTI);
+
 // @fnv 0x00a405e0
-// src: COMMUNITY 0x00a405e0
-void* __cdecl NiBlendFloatInterpolator_GetRTTI()
+const NiRTTI* NiBlendFloatInterpolator::GetRTTI() const
 {
-    return &g_011f3e58;
+    return &ms_RTTI;
 }
 
 // @fnv 0x00a408b0
@@ -201,13 +200,6 @@ struct M76Arr
         SetAt(index, item);
     }
 };
-struct M76Glob
-{
-    int pad;
-};
-extern M76Glob* g_011f3e58;
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(M76Glob*);
-char* __cdecl NiGetViewerString_00a7d550(const char*, float);
 // Appends the base interpolator strings, type name, and formatted float value.
 // @fnv 0x00a408f0
 // pdb: NiBlendFloatInterpolator::GetViewerStrings | NiBlendFloatInterpolator.obj | retail, string-set bridge, high
@@ -215,7 +207,7 @@ char* __cdecl NiGetViewerString_00a7d550(const char*, float);
 void __fastcall AppendFloatValueStrings(NiBlendFloatInterpolator* self, int, M76Arr* pkStrings)
 {
     self->NiBlendInterpolator::AppendInterpolatorStrings(reinterpret_cast<StrArr*>(pkStrings));
-    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(g_011f3e58));
+    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(NiBlendFloatInterpolator::ms_RTTI.m_pcName));
     pkStrings->Add(NiGetViewerString_00a7d550("m_fFloatValue", self->m_fFloatValue));
 }
 }  // namespace fnv_00a408f0

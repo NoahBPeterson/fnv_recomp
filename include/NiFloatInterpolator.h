@@ -9,6 +9,9 @@ class NiFloatInterpolator : public NiKeyBasedInterpolator
 {
   public:
     static NiObject* __cdecl CreateObject();
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     NiFloatInterpolator();
     NiFloatInterpolator(NiFloatData* pkFloatData);
     virtual ~NiFloatInterpolator();

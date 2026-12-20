@@ -59,8 +59,7 @@ GlobalObjectO2_00a7b610 NiBlendAccumTransformInterpolator_ms_RTTI(g_011f371c_arg
 GlobalObjectO2_00a7b610 NiGeomMorpherController_ms_RTTI(g_011f3728_arg0, g_011f3728_arg1);
 // @fnv 0x00fb4bf0
 const NiRTTI NiColorInterpolator::ms_RTTI("NiColorInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
-// @fnv 0x00fb4c10
-GlobalObjectO2_00a7b610 g_011f3738(g_011f3738_arg0, g_011f3738_arg1);
+// 00FB4C10: NiFloatInterpolator owns its RTTI.
 // @fnv 0x00fb4c30
 // pdb: `dynamic initializer for 'NiKeyBasedInterpolator::ms_RTTI'' | NiKeyBasedInterpolator.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f3740(g_011f3740_arg0, g_011f3740_arg1);
@@ -72,8 +71,7 @@ const NiRTTI NiColorData::ms_RTTI("NiColorData", &NiObject::ms_RTTI);
 const NiRTTI NiPathInterpolator::ms_RTTI("NiPathInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 // @fnv 0x00fb4cb0
 const NiRTTI NiTransformInterpolator::ms_RTTI("NiTransformInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
-// @fnv 0x00fb4cd0
-GlobalObjectO2_00a7b610 g_011f3e58(g_011f3e58_arg0, g_011f3e58_arg1);
+// 00FB4CD0: NiBlendFloatInterpolator owns its RTTI.
 // 00FB4CF0: NiBlendTransformInterpolator::ms_RTTI is owned by its class unit.
 // @fnv 0x00fb4d10
 GlobalObjectO2_00a7b610 g_011f3e6c(g_011f3e6c_arg0, g_011f3e6c_arg1);
@@ -168,8 +166,7 @@ const NiRTTI NiBSplineData::ms_RTTI("NiBSplineData", &NiObject::ms_RTTI);
 const NiRTTI NiBSplineBasisData::ms_RTTI("NiBSplineBasisData", &NiObject::ms_RTTI);
 // @fnv 0x00fb53a0
 GlobalObjectO2_00a7b610 NiBoolTimelineInterpolator_ms_RTTI(g_011f4044_arg0, g_011f4044_arg1);
-// @fnv 0x00fb53c0
-GlobalObjectO2_00a7b610 g_011f404c(g_011f404c_arg0, g_011f404c_arg1);
+// 00FB53C0: NiBoolInterpolator owns its RTTI.
 // @fnv 0x00fb53e0
 const NiRTTI NiBoolData::ms_RTTI("NiBoolData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5400
@@ -177,8 +174,7 @@ GlobalObjectO2_00a7b610 g_011f405c(g_011f405c_arg0, g_011f405c_arg1);
 // @fnv 0x00fb5420
 GlobalObjectO2_00a7b610 g_011f4064(g_011f4064_arg0, g_011f4064_arg1);
 // 00FB5440/00FB5460: NiBlendPoint3Interpolator and NiBlendColorInterpolator own their RTTI.
-// @fnv 0x00fb5480
-GlobalObjectO2_00a7b610 g_011f407c(g_011f407c_arg0, g_011f407c_arg1);
+// 00FB5480: NiBlendBoolInterpolator owns its RTTI.
 // @fnv 0x00fb54a0
 GlobalObjectO2_00a7b610 NiAlphaController_ms_RTTI(g_011f4084_arg0, g_011f4084_arg1);
 // @fnv 0x00fb54c0

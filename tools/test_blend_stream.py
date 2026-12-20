@@ -64,6 +64,7 @@ PARTS = {
     'src/staging/blk_00a20000_o2.cpp': ('NiObject* __cdecl NiFloatInterpolator::CreateObject()',),
     ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(', 'float NiFloatKey::GetValueAtTime('),
     ANIM + 'nifloatinterpolator.cpp': (
+        'const NiRTTI* NiFloatInterpolator::GetRTTI(', 'void NiFloatInterpolator::GetViewerStrings(',
         'void NiFloatInterpolator::CopyMembers(', 'NiObject* NiFloatInterpolator::MakeClone(',
         'bool NiFloatInterpolator::UpdateFloat(',
         'void NiFloatInterpolator::LoadBinary(', 'bool NiFloatInterpolator::RegisterStreamables(',
@@ -71,6 +72,7 @@ PARTS = {
         'void NiFloatInterpolator::Collapse(', 'bool NiFloatInterpolator::IsFloatValueSupported(',
         *channel_slots('NiFloatInterpolator')),
     ANIM + 'niboolinterpolator.cpp': (
+        'const NiRTTI* NiBoolInterpolator::GetRTTI(', 'void NiBoolInterpolator::GetViewerStrings(',
         'bool NiBoolInterpolator::UpdateBool(',
         'void NiBoolInterpolator::LoadBinary(', 'void NiBoolInterpolator::LinkObject(',
         'bool NiBoolInterpolator::RegisterStreamables(', 'void NiBoolInterpolator::SaveBinary(',
@@ -89,9 +91,11 @@ PARTS = {
         'bool NiBlendQuaternionInterpolator::UpdateSingle('),
     ANIM + 'niquaternioninterpolator.cpp': ('inline bool QuaternionEqual(',),
     ANIM + 'niblendboolinterpolator.cpp': (
+        'const NiRTTI* NiBlendBoolInterpolator::GetRTTI(',
         'bool NiBlendBoolInterpolator::InterpolatorIsCorrectType(',
         'void NiBlendBoolInterpolator::LoadBinary(', 'void NiBlendBoolInterpolator::SaveBinary('),
     ANIM + 'niblendfloatinterpolator.cpp': (
+        'const NiRTTI* NiBlendFloatInterpolator::GetRTTI(',
         'NiBlendFloatInterpolator::NiBlendFloatInterpolator(',
         '__forceinline void ReadFloat(', 'void NiBlendFloatInterpolator::LoadBinary(',
         'bool NiBlendFloatInterpolator::InterpolatorIsCorrectType('),
@@ -283,7 +287,9 @@ def run(reuse_headers):
     constants.append(section('src/fallout_shared/tesimagespacemodifier.cpp',
                              'NiFloatInterpolator::~NiFloatInterpolator()', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
-    for name in ('NiBlendInterpolator', 'NiBlendColorInterpolator', 'NiBlendPoint3Interpolator'):
+    for name in ('NiBoolInterpolator', 'NiFloatInterpolator', 'NiBlendInterpolator',
+                 'NiBlendBoolInterpolator', 'NiBlendFloatInterpolator', 'NiBlendColorInterpolator',
+                 'NiBlendPoint3Interpolator'):
         constants.append(section(ANIM + name.lower() + '.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator_noehsc_variant.cpp',
                              'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy', end=';'))

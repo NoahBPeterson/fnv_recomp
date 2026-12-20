@@ -3,9 +3,20 @@
 #include "NiBoolTrack.h"
 #include "../../../../include/NiBoolInterpolator.h"
 #include "../../../../include/NiStream.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 
 // src/gamebryo2.2/corelibs/nianimation/niboolinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niboolinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
+
+// @fnv 0x00fb53c0
+const NiRTTI NiBoolInterpolator::ms_RTTI("NiBoolInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
+
+// @fnv 0x00a532c0
+const NiRTTI* NiBoolInterpolator::GetRTTI() const
+{
+    return &ms_RTTI;
+}
 
 // Both Boolean interpolators use the same single-channel queries on PC.
 bool NiBoolInterpolator::IsBoolValueSupported() const
@@ -61,7 +72,6 @@ NiAnimationKey* NiBoolInterpolator::GetChannelKeys(unsigned short usChannel) con
 
 #include "NiBoolDataPointer.inl"
 void __cdecl bhkCharacterProxy_IsEqual();
-void __cdecl FUN_00a3cbf0();
 
 // @fnv 0x00a3c5b0
 // src: XBOX_PDB 0x00a3c5b0
@@ -119,57 +129,13 @@ void NiBoolInterpolator::SaveBinary(NiStream& stream)
     stream.SaveLinkID(m_spBoolData.m_pObject);
 }
 
-struct FUN_00a536d0_arr
-{
-    int unk00;
-    int unk04;
-    unsigned short m_usCapacity;
-    unsigned short m_usElementCount;
-    unsigned short boolValue;
-    unsigned short m_usGrowBy;
-    void FUN_0096ad30(unsigned int newSize);
-    void FUN_0096ae90(unsigned int index, void* item);
-};
-
-void* NiViewerStrings_NiGetViewerString_Title(int value);
-void* NiGetViewerString_00a7d410(const char* pcPrefix, unsigned int ucValue);
-void* NiGetViewerString_00a7d5a0(const char* pcPrefix, void* pvValue);
-extern int DAT_011f404c;
-
 // @fnv 0x00a536d0
-// pdb: NiBoolInterpolator::GetViewerStrings | NiBoolInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiBoolInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
+void NiBoolInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    FUN_00a536d0_arr* pArr = reinterpret_cast<FUN_00a536d0_arr*>(pkStrings);
-    void* v;
-    unsigned int idx;
-
-    reinterpret_cast<void (__thiscall*)(NiKeyBasedInterpolator*, NiViewerStringsArray*)>(&FUN_00a3cbf0)(this, pkStrings);
-    v = NiViewerStrings_NiGetViewerString_Title(DAT_011f404c);
-    idx = pArr->m_usElementCount;
-    if (idx >= pArr->m_usCapacity)
-    {
-        pArr->FUN_0096ad30(idx + pArr->m_usGrowBy);
-    }
-    pArr->FUN_0096ae90(idx, &v);
-
-    v = NiGetViewerString_00a7d410("m_bBoolValue", m_bBoolValue);
-    idx = pArr->m_usElementCount;
-    if (idx >= pArr->m_usCapacity)
-    {
-        pArr->FUN_0096ad30(idx + pArr->m_usGrowBy);
-    }
-    pArr->FUN_0096ae90(idx, &v);
-
-    void* pBoolData = m_spBoolData.m_pObject;
-    v = NiGetViewerString_00a7d5a0("m_spBoolData", pBoolData);
-    idx = pArr->m_usElementCount;
-    if (idx >= pArr->m_usCapacity)
-    {
-        pArr->FUN_0096ad30(idx + pArr->m_usGrowBy);
-    }
-    pArr->FUN_0096ae90(idx, &v);
+    NiKeyBasedInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("m_bBoolValue", m_bBoolValue));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_spBoolData", m_spBoolData.m_pObject));
 }
 
 // @fnv 0x00a53220

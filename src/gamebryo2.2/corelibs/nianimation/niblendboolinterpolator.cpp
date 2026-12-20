@@ -3,6 +3,8 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiBlendBoolInterpolator.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiInterpolator.h"
 // NiStream.h defines BSStreamHeader itself; including BSStreamHeader.h as well causes C2011.
@@ -88,16 +90,13 @@ bool __fastcall IsBoolValueEqual(NiBlendBoolInterpolator* self, int, NiBlendBool
     return self->m_bBoolValue == object->m_bBoolValue ? true : false;
 }
 
-struct GlobalObjectO2_00a7b610
-{
-    int pad;
-};
-extern GlobalObjectO2_00a7b610 g_011f407c;
+// @fnv 0x00fb5480
+const NiRTTI NiBlendBoolInterpolator::ms_RTTI("NiBlendBoolInterpolator", &NiBlendInterpolator::ms_RTTI);
+
 // @fnv 0x00a56620
-// src: COMMUNITY 0x00a56620
-void* __cdecl NiBlendBoolInterpolator_GetRTTI()
+const NiRTTI* NiBlendBoolInterpolator::GetRTTI() const
 {
-    return &g_011f407c;
+    return &ms_RTTI;
 }
 
 void __fastcall DestroyInterpolatorArray(void*);
@@ -187,13 +186,6 @@ struct M76Arr
         SetAt(index, item);
     }
 };
-struct M76Glob
-{
-    int pad;
-};
-extern M76Glob* g_011f407c;
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(M76Glob*);
-char* __cdecl NiGetViewerString_00a7d410(const char*, unsigned int);
 // Calls FUN_00a38080, then appends the result of FUN_00a7d330 and the formatted "m_bBoolValue" string to pkStrings.
 // @fnv 0x00a56960
 // pdb: NiBlendBoolInterpolator::GetViewerStrings | NiBlendBoolInterpolator.obj | retail, string-set bridge, high
@@ -201,7 +193,7 @@ char* __cdecl NiGetViewerString_00a7d410(const char*, unsigned int);
 void __fastcall AddBoolValueStrings(NiBlendBoolInterpolator* self, int, M76Arr* pkStrings)
 {
     self->NiBlendInterpolator::AppendInterpolatorStrings(reinterpret_cast<StrArr*>(pkStrings));
-    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(g_011f407c));
+    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(NiBlendBoolInterpolator::ms_RTTI.m_pcName));
     pkStrings->Add(NiGetViewerString_00a7d410("m_bBoolValue", self->m_bBoolValue));
 }
 }  // namespace fnv_00a56960

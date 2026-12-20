@@ -242,15 +242,18 @@ void checkAdvance(NiInterpController& controller, bool keyed)
     }
 }
 
-void checkChildViewer(NiSingleInterpController& single, NiInterpolator* child)
+void checkChildViewer(NiSingleInterpController& single, NiInterpolator* child, NiFloatData* data)
 {
     NiViewerStringsArray lines(0, 2);
     single.GetViewerStrings(&lines);
-    assert(lines.m_usSize == 20 && lines.m_usESize == 20);
-    char address[48];
+    assert(lines.m_usSize == 23 && lines.m_usESize == 23);
+    char address[48], value[48], track[48];
     sprintf_s(address, "this = %p", static_cast<void*>(child));
+    sprintf_s(value, "m_fFloatValue = %g", -FLT_MAX);
+    sprintf_s(track, "m_spFloatData = %p", static_cast<void*>(data));
     const char* expected[] = {"--- NiSingleInterpController ---", "--- NiObject ---", address,
-                              "m_uiRefCount = 2", "--- NiInterpolator ---", "--- NiKeyBasedInterpolator ---"};
+                              "m_uiRefCount = 2", "--- NiInterpolator ---", "--- NiKeyBasedInterpolator ---",
+                              "--- NiFloatInterpolator ---", value, track};
     for (unsigned i = 0; i < lines.m_usSize; ++i) {
         auto* text = lines.m_pBase[i];
         if (i >= 14)
@@ -361,7 +364,7 @@ void checkInterpControllers()
     controller.SetInterpolator(child.m_pObject, 0);
     assert(controller.GetInterpolator(0) == child.m_pObject && child->GetRefCount() == 2);
     checkAdvance(single, true);
-    checkChildViewer(single, child.m_pObject);
+    checkChildViewer(single, child.m_pObject, data.m_pObject);
     checkSingleStream(single, child.m_pObject, data.m_pObject);
     assert(child->GetRefCount() == 2 && data->GetRefCount() == 2 && single.GetRefCount() == 1);
 

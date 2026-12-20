@@ -6,6 +6,8 @@
 class NiBlendFloatInterpolator : public NiBlendInterpolator
 {
 public:
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     bool IsFloatValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendFloatInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize);
