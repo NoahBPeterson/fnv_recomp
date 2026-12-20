@@ -21,6 +21,7 @@ class NiRotData : public NiObject
 
     void SetKeys(TimedRotationKey* pkKeys, unsigned int uiNumKeys, NiAnimationKey::KeyType eType);
     void GuaranteeKeysAtStartAndEnd(float fStartTime, float fEndTime);
+    void GetSequenceData(float start, float end, NiPointer<NiRotData>& output);
     TimedRotationKey* ComputePositionAtTime(unsigned int& uiNumKeys, int& eType, unsigned char& ucSize) const;
 
     unsigned int m_uiNumKeys = 0;

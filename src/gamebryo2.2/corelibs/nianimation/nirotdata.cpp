@@ -2,7 +2,11 @@
 // src/gamebryo2.2/corelibs/nianimation/nirotdata.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nirotdata.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiPointer.h"
 #include "../../../../include/NiRotData.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
+#include "NiRefObject_inline.h"
 #include "../../../../include/NiTrackStream.h"
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiRTTI.h"
@@ -329,56 +333,21 @@ void NiRotData::SaveBinary(NiStream& stream)
     }
 }
 
-extern int(__stdcall* DAT_00fdf1c0)(void*);
-extern int(__stdcall* DAT_00fdf1c4)(void*);
-
-// Obtains an object, fills its keys using the current key data and time arguments, then assigns it to ppRival with reference counting.
 // @fnv 0x00a48280
-void __fastcall CopyRotData(NiRotData* self, int, float fTime, float fDuration, NiRotData** ppRival)
+void NiRotData::GetSequenceData(float start, float end, NiPointer<NiRotData>& output)
 {
-    NiRotData* pNew = 0;
-
-    self->ResolveObjectPointer(reinterpret_cast<NiPointer<NiObject>&>(pNew));
-
-    NiRotData* pCopy = pNew;
-    if (pCopy != 0)
-        DAT_00fdf1c0(&pCopy->m_uiRefCount);
-
-    if (self->m_uiNumKeys > 0)
+    NiPointer<NiObject> deepCopy;
+    NiObject::ResolveObjectPointer(deepCopy);
+    NiPointer<NiRotData> copy(static_cast<NiRotData*>(deepCopy.m_pObject));
+    if (m_uiNumKeys)
     {
-        void* pKeys = nullptr;
-        unsigned int uiNumKeys = 0;
-        NiAnimationKey::CopySequence(NiAnimationKey::ROTKEY, self->m_eType, self->m_pkKeys, self->m_uiNumKeys, fTime, fDuration, pKeys, uiNumKeys);
-        pCopy->SetKeys(static_cast<TimedRotationKey*>(pKeys), uiNumKeys, self->m_eType);
+        // A48280 clips the source keys after the stream round trip, not
+        // the reloaded keys (which can have a different sign or magnitude).
+        void* keys = nullptr;
+        unsigned count = 0;
+        NiAnimationKey::CopySequence(NiAnimationKey::ROTKEY, m_eType, m_pkKeys, m_uiNumKeys,
+                                     start, end, keys, count);
+        copy->SetKeys(static_cast<TimedRotationKey*>(keys), count, m_eType);
     }
-
-    NiRotData* pOld = *ppRival;
-    int(__stdcall * releaseRef)(void*) = DAT_00fdf1c4;
-
-    if (pOld != pCopy)
-    {
-        if (pOld != 0)
-        {
-            if (releaseRef(&pOld->m_uiRefCount) == 0)
-                pOld->DeleteThis();
-        }
-
-        *ppRival = pCopy;
-
-        if (pCopy != 0)
-            DAT_00fdf1c0(&pCopy->m_uiRefCount);
-    }
-
-    if (pCopy != 0)
-    {
-        if (releaseRef(&pCopy->m_uiRefCount) == 0)
-            pCopy->DeleteThis();
-    }
-
-    NiRotData* pDestroy = pNew;
-    if (pDestroy != 0)
-    {
-        if (releaseRef(&pDestroy->m_uiRefCount) == 0)
-            pDestroy->DeleteThis();
-    }
+    output = copy;
 }

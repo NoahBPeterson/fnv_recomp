@@ -115,7 +115,6 @@ const NiRTTI NiRotData::ms_RTTI("NiRotData", &NiObject::ms_RTTI);
 // @fnv 0x00fb4fc0
 const NiRTTI NiRollController::ms_RTTI("NiRollController", &NiFloatController::ms_RTTI);
 // @fnv 0x00fb4fe0
-GlobalObjectO2_00a7b610 NiQuaternionInterpolator_ms_RTTI(g_011f3f60_arg0, g_011f3f60_arg1);
 // @fnv 0x00fb5000
 const NiRTTI NiPosData::ms_RTTI("NiPosData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5020

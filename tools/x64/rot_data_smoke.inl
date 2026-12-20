@@ -12,6 +12,8 @@ void checkRotDataStreams()
         const unsigned slot = row + type;
         FnvKeys::registry.registered[slot] = true;
         FnvKeys::registry.sizes[slot] = sizeof(BasicRotationKey);
+        FnvKeys::Set(slot, FnvKeys::Allocate, NiTrackSampling::AllocateBasicRotation);
+        FnvKeys::Set(slot, FnvKeys::Copy, NiTrackSampling::CopyFourComponentKey);
         FnvKeys::Set(slot, FnvKeys::Create, NiTrackSampling::LoadBasicRotation);
         FnvKeys::Set(slot, FnvKeys::Save, NiTrackSampling::SaveBasicRotation);
         FnvKeys::Set(slot, FnvKeys::Fill, NiTrackSampling::FillLinearOrStepRotation);
@@ -19,6 +21,10 @@ void checkRotDataStreams()
         FnvKeys::Set(slot, FnvKeys::Delete, NiStepPosKey_DeleteArray);
     }
     FnvKeys::RegisterTrack(row + NiAnimationKey::EULERKEY);
+    const char* name = "NiRotData";
+    assert(!FnvNif::FindFactory(name));
+    assert(!NiStream::RegisterObjectLoader(name, NiRotData::CreateObject));
+    assert(FnvNif::FindFactory(name) == NiRotData::CreateObject);
 
     NiPointer<NiObject> first(NiRotData::CreateObject()), second(NiRotData::CreateObject());
     auto* a = static_cast<NiRotData*>(first.m_pObject);
@@ -79,10 +85,43 @@ void checkRotDataStreams()
     transfer(stream, *a, empty, false, 4);
     assert(block(a->m_pkKeys) == replacement);
     transfer(stream, *a, step, true, 48);
+
+    NiPointer<NiRotData> clip(b);
+    assert(second->GetRefCount() == 2);
+    for (auto* source : {b, a}) {
+        auto* src = reinterpret_cast<BasicRotationKey*>(source->m_pkKeys);
+        // The stream copy snaps the original during save. The final keys
+        // come from that original, not the copy whose loader clamps W.
+        src[0].rotation[0] = 1.25f;
+        src[0].rotation[1] = 1.e-8f;
+        source->GetSequenceData(-2.f, 3.f, clip);
+        assert(clip && clip.m_pObject != source && clip->GetRTTI() == &NiRotData::ms_RTTI);
+        assert(clip->GetRefCount() == 1 && first->GetRefCount() == 1 && second->GetRefCount() == 1);
+        assert(clip->m_eType == source->m_eType && clip->m_uiNumKeys == 2 && clip->m_ucKeySize == 20);
+        auto* result = reinterpret_cast<BasicRotationKey*>(clip->m_pkKeys);
+        assert(result != src && result[0].time == 0.f && result[1].time == 5.f);
+        assert(src[0].rotation[1] == 0.f && result[0].rotation[0] == 1.25f);
+        assert(!std::memcmp(result[0].rotation, src[0].rotation, sizeof(src[0].rotation)));
+        assert(!std::memcmp(result[1].rotation, src[1].rotation, sizeof(src[1].rotation)));
+        result[1].rotation[0] = 0.f;
+        assert(src[1].rotation[0] == 0.75f);
+
+        source->GetSequenceData(-1.f, 3.f, clip);
+        assert(clip->m_uiNumKeys == 1 && clip->m_eType == source->m_eType);
+        result = reinterpret_cast<BasicRotationKey*>(clip->m_pkKeys);
+        assert(result->time == 4.f && result->rotation[0] == 0.75f);
+        source->GetSequenceData(-1.f, 2.f, clip);
+        assert(!clip->m_pkKeys && !clip->m_uiNumKeys && !clip->m_ucKeySize && clip->m_eType == NiAnimationKey::NOINTERP);
+        assert(source->m_uiNumKeys == 2 && src[0].time == -2.f && src[1].time == 3.f);
+    }
+
     a->SetKeys(nullptr, 0, NiAnimationKey::STEPKEY);
     assert(!FnvMemory::Size(replacement) && !a->m_pkKeys && !a->m_uiNumKeys);
     assert(a->m_eType == NiAnimationKey::NOINTERP && !a->m_ucKeySize);
     transfer(stream, *a, empty, true, 4);
+    a->GetSequenceData(1.f, 2.f, clip);
+    assert(clip && clip.m_pObject != a && clip->GetRefCount() == 1 && a->GetRefCount() == 1);
+    assert(clip->IsEqual(a) && !clip->m_pkKeys && !clip->m_uiNumKeys);
 
     Bytes euler;
     put(euler, 1u);
@@ -102,6 +141,25 @@ void checkRotDataStreams()
     assert(a->m_eType == NiAnimationKey::EULERKEY && a->m_uiNumKeys == 1 && a->m_ucKeySize == sizeof(FnvKeys::EulerKey));
     auto* tracks = reinterpret_cast<FnvKeys::EulerKey*>(a->m_pkKeys);
     assert(tracks->keys[0] && !tracks->keys[1] && tracks->keys[2]);
+    a->GetSequenceData(3.f, 4.f, clip);
+    assert(clip->m_eType == NiAnimationKey::EULERKEY && clip->m_uiNumKeys == 1);
+    auto* copied = reinterpret_cast<FnvKeys::EulerKey*>(clip->m_pkKeys);
+    assert(copied != tracks && !copied->keys[1] && !copied->counts[1]);
+    for (unsigned axis : {0u, 2u}) {
+        assert(copied->keys[axis] && copied->keys[axis] != tracks->keys[axis]);
+        assert(copied->counts[axis] == 1 && copied->types[axis] == tracks->types[axis]);
+        assert(copied->strides[axis] == 8 && !copied->last[axis]);
+        float pair[2];
+        std::memcpy(pair, copied->keys[axis], sizeof(pair));
+        assert(pair[0] == 1.f && pair[1] == (axis == 0 ? .25f : -.5f));
+    }
+    a->GetSequenceData(5.f, 6.f, clip);
+    assert(clip->m_eType == NiAnimationKey::EULERKEY && clip->m_uiNumKeys == 1);
+    copied = reinterpret_cast<FnvKeys::EulerKey*>(clip->m_pkKeys);
+    for (unsigned axis = 0; axis < 3; ++axis)
+        assert(!copied->counts[axis] && !copied->keys[axis] && !copied->strides[axis]);
+    clip = static_cast<NiRotData*>(nullptr);
+    transfer(stream, *a, euler, true, 44);
     const auto* mainBlock = block(tracks);
     const auto* x = block(tracks->keys[0]);
     const auto* z = block(tracks->keys[2]);
@@ -110,5 +168,8 @@ void checkRotDataStreams()
     assert(!FnvMemory::Size(mainBlock) && !FnvMemory::Size(x) && !FnvMemory::Size(z));
     second = static_cast<NiObject*>(nullptr);
     assert(!FnvMemory::Size(other));
+    NiStream::UnregisterObjectLoader(name);
+    assert(!FnvNif::FindFactory(name));
     FnvKeys::registry = saved;
+    std::puts("Win32 rotation sequences: stream copies, clipped linear/STEP, empty and nested Euler keys passed");
 }

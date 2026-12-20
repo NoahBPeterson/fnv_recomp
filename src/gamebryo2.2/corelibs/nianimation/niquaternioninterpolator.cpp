@@ -1,5 +1,11 @@
-#include "../../../../include/BSFadeNode.h"
+#include "NiRTTI.h"
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiPointer.h"
 #include "../../../../include/NiQuaternionInterpolator.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
+#include "NiRefObject_inline.h"
+#include "NiViewerStrings.h"
+#include <cfloat>
 #include <cstring>
 #include "../../../../include/NiKeyBasedInterpolator.h"
 #include "../../../../include/NiQuaternion.h"
@@ -55,13 +61,12 @@ void NiQuaternionInterpolator::GuaranteeTimeRange_00a48960(float m_fStartTime, f
         p->GuaranteeKeysAtStartAndEnd(m_fStartTime, m_fMaximumDistance);
 }
 
-extern "C" const void* NiQuaternionInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f60 (old: g_011f3f60)
+const NiRTTI NiQuaternionInterpolator::ms_RTTI("NiQuaternionInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 
 // @fnv 0x00a48ab0
-// src: COMMUNITY 0x00a48ab0
-const void* __cdecl NiQuaternionInterpolator_GetRTTI()
+const NiRTTI* NiQuaternionInterpolator::GetRTTI() const
 {
-    return &NiQuaternionInterpolator_ms_RTTI;
+    return &ms_RTTI;
 }
 
 extern int DAT_010986f4;
@@ -69,7 +74,7 @@ extern int DAT_010986f4;
 // @fnv 0x00a48d70
 NiQuaternionInterpolator* __cdecl CreateNiQuaternionInterpolator()
 {
-    NiQuaternionInterpolator* p = (NiQuaternionInterpolator*)BSFadeNode::operator new(sizeof(NiQuaternionInterpolator));
+    NiQuaternionInterpolator* p = (NiQuaternionInterpolator*)NiMemObject::operator new(sizeof(NiQuaternionInterpolator));
     if (p)
     {
         p->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
@@ -82,21 +87,14 @@ NiQuaternionInterpolator* __cdecl CreateNiQuaternionInterpolator()
     return 0;
 }
 
-// These adapters retain the original calling conventions where the shared
-// headers do not provide the exact declarations (including the stream class key).
-void SaveInterpolatorBase();
-void SaveQuaternionValue();
-
 // @fnv 0x00a48a20
-void __fastcall SaveQuaternionInterpolator(NiQuaternionInterpolator* self, void*, void* stream)
+void NiQuaternionInterpolator::SaveBinary(NiStream& stream)
 {
-    NiStream* kStream = (NiStream*)stream;
-    reinterpret_cast<void (__thiscall*)(NiInterpolator*, NiStream*)>(&SaveInterpolatorBase)(self, kStream);
-    reinterpret_cast<void (__thiscall*)(NiQuaternion*, NiStream*)>(&SaveQuaternionValue)(&self->m_kQuaternionValue, kStream);
-    kStream->SaveLinkID(reinterpret_cast<const NiObject*>(self->m_spQuaternionData.m_pObject));
+    NiKeyBasedInterpolator::SaveBinary(stream);
+    m_kQuaternionValue.SaveBinary(&stream);
+    stream.SaveLinkID(m_spQuaternionData.m_pObject);
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 void __cdecl _delete(void*, unsigned int);
 
 // @fnv 0x00a48dd0
@@ -129,12 +127,6 @@ bool NiQuaternionInterpolator::GetChannelPosed(unsigned short) const
 inline void CopyQuaternionValue(NiQuaternion& dst, const NiQuaternion& src)
 {
     memcpy(&dst, &src, sizeof(dst));
-}
-
-inline void NiRefObject::DecRefCount()
-{
-    if (InterlockedDecrement((long volatile*)&m_uiRefCount) == 0)
-        DeleteThis();
 }
 
 inline TimedRotationKey* NiRotData::ComputePositionAtTime(unsigned int& uiNumKeys, int& eType, unsigned char& ucSize) const
@@ -192,129 +184,42 @@ void NiQuaternionInterpolator::CollapseQuatInterp()
     }
 }
 
-// The original base equality stub is not declared by the shared header.
-void InterpolatorBaseIsEqual();
-
-template <class T> inline NiPointer<T>::operator T*() const
-{
-    return m_pObject;
-}
-
-template <class T> inline T* NiPointer<T>::operator->() const
-{
-    return m_pObject;
-}
-
 // @fnv 0x00a48a50
-// pdb: NiQuaternionInterpolator::IsEqual | NiQuaternionInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkDest
-bool NiQuaternionInterpolator::IsEqual(NiObject* pkObject) const
+bool NiQuaternionInterpolator::IsEqual(NiObject* object) const
 {
-    if (!reinterpret_cast<bool (__thiscall*)(const NiKeyBasedInterpolator*, NiObject*)>(&InterpolatorBaseIsEqual)(this, pkObject))
+    if (!NiKeyBasedInterpolator::IsEqual(object))
         return false;
-
-    NiQuaternionInterpolator* pkOther = (NiQuaternionInterpolator*)pkObject;
-
-    if (m_kQuaternionValue != pkOther->m_kQuaternionValue)
+    const auto* other = static_cast<const NiQuaternionInterpolator*>(object);
+    if (m_kQuaternionValue != other->m_kQuaternionValue)
         return false;
-
-    if ((m_spQuaternionData && !pkOther->m_spQuaternionData) || (!m_spQuaternionData && pkOther->m_spQuaternionData))
-        return false;
-
-    if (m_spQuaternionData && !static_cast<const NiObject*>(m_spQuaternionData.operator->())->IsEqual(pkOther->m_spQuaternionData))
-        return false;
-
-    return true;
-}
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* p);
-
-// NiRotData's range-copy helper is not declared by the shared header.
-void CopyRotationData();
-
-inline void DecRef(NiRefObject* p)
-{
-    if (InterlockedDecrement((long volatile*)&p->m_uiRefCount) == 0)
-        p->DeleteThis();
-}
-
-inline void Assign(NiRefObject*& dst, NiRefObject* src)
-{
-    if (dst != src)
-    {
-        if (dst)
-            DecRef(dst);
-        dst = src;
-        if (dst)
-            InterlockedIncrement((long volatile*)&dst->m_uiRefCount);
-    }
+    auto* otherData = other->m_spQuaternionData.m_pObject;
+    if (!m_spQuaternionData.m_pObject)
+        return !otherData;
+    return otherData && m_spQuaternionData->IsEqual(otherData);
 }
 
 // @fnv 0x00a48bc0
-NiInterpolator* NiQuaternionInterpolator::CloneForTimeRange(float a, float b)
+NiInterpolator* NiQuaternionInterpolator::CloneForTimeRange(float start, float end)
 {
-    NiQuaternionInterpolator* pResult = (NiQuaternionInterpolator*)NiInterpolator::CloneForTimeRange(a, b);
+    auto* copy = static_cast<NiQuaternionInterpolator*>(NiInterpolator::CloneForTimeRange(start, end));
     if (m_spQuaternionData.m_pObject)
     {
-        NiRefObject* pInterp = 0;
-        reinterpret_cast<void (__thiscall*)(NiRotData*, float, float, NiRefObject**)>(&CopyRotationData)(
-            m_spQuaternionData.m_pObject, a, b, &pInterp);
-        Assign(reinterpret_cast<NiRefObject*&>(pResult->m_spQuaternionData.m_pObject), pInterp);
-        pResult->m_uiLastIdx = 0;
-        if (pInterp)
-            ::DecRef(pInterp);
+        NiPointer<NiRotData> clipped;
+        m_spQuaternionData->GetSequenceData(start, end, clipped);
+        copy->m_spQuaternionData = clipped;
+        copy->m_uiLastIdx = 0;
     }
-    return pResult;
+    return copy;
 }
 
-extern "C" char DAT_01098800;
-extern "C" char DAT_010987ec;
-
-struct Stream
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short unk08;
-    unsigned short unk0a;
-    unsigned short unk0c;
-    unsigned short unk0e;
-
-    void __thiscall FUN_0096ad30(unsigned int index);
-    void __thiscall FUN_0096ae90(unsigned int index, void** value);
-};
-
-void* __cdecl NiViewerStrings_NiGetViewerString_Title(const void* value);
-void* __cdecl NiGetViewerString_00a7d5a0(const void* pcPrefix, void* pvValue);
-
-// The shared base does not declare its viewer-string override.
-void GetKeyBasedViewerStrings();
-
 // @fnv 0x00a48ea0
-// pdb: NiQuaternionInterpolator::GetViewerStrings | NiQuaternionInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
+void NiQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    Stream* stream = (Stream*)pkStrings;
-    reinterpret_cast<void (__thiscall*)(NiKeyBasedInterpolator*, NiViewerStringsArray*)>(&GetKeyBasedViewerStrings)(this, pkStrings);
-    void* value = NiViewerStrings_NiGetViewerString_Title(NiQuaternionInterpolator_ms_RTTI);
-    unsigned int index = stream->unk0a;
-    if (index >= stream->unk08)
-        stream->FUN_0096ad30(index + stream->unk0e);
-    stream->FUN_0096ae90(index, &value);
-
-    value = m_kQuaternionValue.GetViewerString(&DAT_01098800);
-    index = stream->unk0a;
-    if (index >= stream->unk08)
-        stream->FUN_0096ad30(index + stream->unk0e);
-    stream->FUN_0096ae90(index, &value);
-
-    void* payload = m_spQuaternionData.m_pObject;
-    value = NiGetViewerString_00a7d5a0(&DAT_010987ec, payload);
-    index = stream->unk0a;
-    if (index >= stream->unk08)
-        stream->FUN_0096ad30(index + stream->unk0e);
-    stream->FUN_0096ae90(index, &value);
+    NiKeyBasedInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    char prefix[] = "m_kQuaternionValue";
+    AppendViewerString(*strings, m_kQuaternionValue.GetViewerString(prefix));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_spQuaternionData", m_spQuaternionData.m_pObject));
 }
 
 inline bool NiQuaternionInterpolator::TimeHasChanged(float fTime)
@@ -361,8 +266,6 @@ bool NiQuaternionInterpolator::GetQuaternionAtTime(float fTime, NiObjectNET* pkI
     return true;
 }
 
-extern const float DAT_010986e8;
-extern const float DAT_01015f5c;
 struct KeyTrackData
 {
     float m_00;
@@ -391,8 +294,8 @@ void NiQuaternionInterpolator::GetInterpolatorTimeRange(float& begin, float& end
             if (type == 4)
             {
                 float fKey;
-                float lo = DAT_010986e8;
-                float hi = DAT_01015f5c;
+                float lo = FLT_MAX;
+                float hi = -FLT_MAX;
                 unsigned char* pucStride = &base->m_2c;
                 float** pk = &base->m_30;
                 int iTrack = 3;
@@ -442,7 +345,7 @@ inline NiQuaternionInterpolator* InitializeQuaternionInterpolator(NiQuaternionIn
 // pdb locals: pkObject
 NiObject* NiQuaternionInterpolator::MakeClone(CloningProcess& cloning)
 {
-    NiQuaternionInterpolator* storage = (NiQuaternionInterpolator*)BSFadeNode::operator new(sizeof(NiQuaternionInterpolator));
+    NiQuaternionInterpolator* storage = (NiQuaternionInterpolator*)NiMemObject::operator new(sizeof(NiQuaternionInterpolator));
     NiQuaternionInterpolator* clone = storage ? InitializeQuaternionInterpolator(storage) : 0;
     reinterpret_cast<void (__thiscall*)(NiQuaternionInterpolator*, NiQuaternionInterpolator*, CloningProcess*)>(
         &CopyQuaternionInterpolator)(this, clone, &cloning);

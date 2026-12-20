@@ -1,7 +1,7 @@
 #pragma once
 
 #include "NiKeyBasedInterpolator.h"
-#include "NiColorInterpolator.h"
+#include "NiPointer.h"
 #include "NiQuaternion.h"
 
 class NiRotData;
@@ -14,12 +14,13 @@ class NiQuaternionInterpolator : public NiKeyBasedInterpolator
     NiQuaternionInterpolator();
     virtual ~NiQuaternionInterpolator();
 
-    virtual const NiRTTI* GetRTTI() const;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess& arCloning);
     virtual void LoadBinary(NiStream& arStream);
     virtual void LinkObject(NiStream& arStream);
     virtual bool RegisterStreamables(NiStream& arStream);
-    virtual void SaveBinary(NiStream& arStream);
+    void SaveBinary(NiStream& arStream) override;
     virtual bool IsEqual(NiObject* apObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* pkStrings);
     virtual bool UpdateQuaternion(float afTime, NiObjectNET* apTarget, NiQuaternion& arValue);

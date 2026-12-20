@@ -222,15 +222,19 @@ def pos_data_bodies():
 
 
 def rot_data_bodies():
-    """Use the registered linear, STEP and Euler storage with real rotation virtuals."""
+    """Use the registered linear, STEP and Euler storage with real stream and sequence copies."""
     stage = 'src/staging/blk_00a20000_o2.cpp'
     return '\n'.join((
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiRotData::ms_RTTI(', end=';'),
         selected_bodies(ROOT, {
             'src/staging/blk_00a60000_o2.cpp': ('NiQuaternion NiQuaternion::Negate()',),
+            'src/staging/blk_00a40000_o2_noehsc_variant.cpp': ('void NiObject::ResolveObjectPointer(',),
+            ANIM + 'nianimationkey.cpp': ('void NiAnimationKey::CopySequence(',),
+            ANIM + 'nieulerrotkey.cpp': ('void FnvKeys::EulerKey::SetChannelValues(',),
+            ANIM + 'nitransformdata.cpp': ('void FnvKeys::EulerKey::ClearFloatKeys(',),
             stage: (
                 'inline float NiQuaternion::Dot(', 'NiQuaternion NiQuaternion::ScaleFourComponents(',
-                'void NiTrackSampling::FillRotations(',
+                'void __cdecl NiTrackSampling::CopyFourComponentKey(', 'void NiTrackSampling::FillRotations(',
                 'void __cdecl NiTrackSampling::FillLinearOrStepRotation(',
                 'bool __cdecl NiNoInterp::EqualRotation(', 'bool __cdecl Object_ForwardCall_00a2d680(',
                 'void NiTrackStream::ReadTime(', 'void NiTrackStream::WriteTime(',
@@ -242,7 +246,8 @@ def rot_data_bodies():
             'src/gamebryo2.2/corelibs/nimain/nistream.cpp': ('NiObject* __cdecl NiRotData::CreateObject(',),
             ANIM + 'nirotdata.cpp': (
                 'NiRotData::~NiRotData()', 'const NiRTTI* NiRotData::GetRTTI(',
-                'void NiRotData::SetKeys(', 'void NiRotData::LoadBinary(', 'void NiRotData::SaveBinary(',
+                'void NiRotData::SetKeys(', 'void NiRotData::GetSequenceData(',
+                'void NiRotData::LoadBinary(', 'void NiRotData::SaveBinary(',
                 'bool NiRotData::IsEqual(', 'void NiRotData::GetViewerStrings('),
         }),
     ))
