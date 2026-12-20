@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E291 left the modular results unchanged. E291 and E296 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E299 use strict-link and focused animation checks; no modular delta claimed.
+E282–E291 left the modular results unchanged. E291 and E296 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E300 use strict-link and focused animation checks; no modular delta claimed.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E300: Real plain/compact RGBA factories SDM 14–15 complete the eight interpolator registrations. One A51A60 CopyMembers, ctor A51AB0 and deleting entry A51AF0 in u1190, table slots 21/36/45/60 match PC. Extra word +30 remains outside copy, equality and streaming. Optimized and unoptimized tests verified unclamped values, direct copy to preinitialized sentinel, registration, clone, cached pose and all three single-channel stream pairs (RGBA 36/44 bytes). All 71 loader slots including 21 typed and 78 channel checks passed.
 
 - E299: Plain and compact XYZ splines: A50680 copies Point3, not Transform. Both PC and compiled 64-slot tables dispatch update 37, support 44. Tested the real NiPoint3 stream callbacks, independent coordinates with nonzero control offsets, four control points, same-time and missing-handle cache behavior, clone map and 32/40-byte streams in /Od and /O2. Rebuilt the whole 21-unit group from one consistent source tree. 71 registration slots, 19 typed factories and all 78 channel-method checks passed.
 
@@ -1194,6 +1196,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int297r/strict-x86 (47 + 1 rebuilt) | 117,173 | 594 | 1,171 | Strict -50/+0, unchanged duplicates. Depth-six -2/+0. Net vs E280 -481/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
 | int298p/strict-x86 (21 rebuilt) | 117,155 | 594 | 1,169 | Strict -18/+0, unchanged duplicates. Depth-six -2/+0: SDM 16 and 19. Net vs E280 -499/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
 | int299m/strict-x86 (21 rebuilt) | 117,134 | 594 | 1,167 | Strict -21/+0, unchanged duplicates. Depth-six -2/+0: SDM 17 and 20. Net vs E280 -520/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
+| int300m/strict-x86 (21 rebuilt) | 117,108 | 593 | 1,165 | Strict -26/+0, duplicates -1/+0 (CopyTo). Depth-six -2/+0. Net vs E280 -546/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1314,7 +1317,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Resolve the color spline copy collision and connect the last two spline factories; preserve the unused word at +30.
+- Next: Restore native NiColorData loader, streams and cleanup, then connect the color interpolator.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

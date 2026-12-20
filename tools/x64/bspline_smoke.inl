@@ -270,6 +270,38 @@ static void CheckSplineTransformStreams()
     }
 }
 
+// PC A58080/A58160: start, end, two link IDs. Single-channel splines then
+// stream each scalar and the handle individually, and compact classes add
+// exactly one 8-byte transfer of two floats.
+template <unsigned N>
+static void RoundTripSplineChannel(NiObject& owner, const float (&pose)[N], const float (&ranges)[2], bool packed)
+{
+    SplineTransfer input, output;
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x14020007;
+    const float times[] = {2.f, 6.f};
+    const unsigned ids[] = {0xffffffff, 0xffffffff}, handle = 0xffff;
+    input.Append(times, sizeof(times));
+    input.Append(ids, sizeof(ids));
+    input.Append(pose, sizeof(pose));
+    input.Append(&handle, sizeof(handle));
+    if (packed)
+        input.Append(ranges, sizeof(ranges));
+    stream.m_pkIstr = &input;
+    stream.m_pkOstr = &output;
+    owner.LoadBinary(stream);
+    owner.SaveBinary(stream);
+    stream.m_pkIstr = stream.m_pkOstr = nullptr;
+    constexpr unsigned words = 5 + N;
+    assert(input.used == words * 4 + (packed ? 8 : 0) && output.used == input.used);
+    assert(input.calls == words + (packed ? 1 : 0) && input.calls == output.calls);
+    for (unsigned i = 0; i < input.calls; ++i) {
+        assert(input.widths[i] == 4 && output.widths[i] == 4);
+        assert(input.lengths[i] == (i == words ? 8 : 4) && output.lengths[i] == input.lengths[i]);
+    }
+    assert(!std::memcmp(input.bytes, output.bytes, input.used));
+}
+
 static void CheckSplineFloats()
 {
     using Plain = NiBSplineFloatInterpolator;
@@ -292,29 +324,8 @@ static void CheckSplineFloats()
             for (float f : static_cast<Compact*>(track)->m_afCompScalars)
                 assert(f == FLT_MAX);
 
-        SplineTransfer input, output;
-        NiStream stream;
-        stream.m_uiNifFileVersion = 0x14020007;
-        const float times[] = {2.f, 6.f}, value = -FLT_MAX, ranges[] = {10.f, 2.f};
-        const unsigned ids[] = {0xffffffff, 0xffffffff}, handle = 0xffff;
-        input.Append(times, sizeof(times));
-        input.Append(ids, sizeof(ids));
-        input.Append(&value, sizeof(value));
-        input.Append(&handle, sizeof(handle));
-        if (packed)
-            input.Append(ranges, sizeof(ranges));
-        stream.m_pkIstr = &input;
-        stream.m_pkOstr = &output;
-        owner->LoadBinary(stream);
-        owner->SaveBinary(stream);
-        stream.m_pkIstr = stream.m_pkOstr = nullptr;
-        assert(input.used == (packed ? 32 : 24) && output.used == input.used);
-        assert(input.calls == (packed ? 7 : 6) && input.calls == output.calls);
-        for (unsigned i = 0; i < input.calls; ++i) {
-            assert(input.widths[i] == 4 && output.widths[i] == 4);
-            assert(input.lengths[i] == (i == 6 ? 8 : 4) && output.lengths[i] == input.lengths[i]);
-        }
-        assert(!std::memcmp(input.bytes, output.bytes, input.used));
+        const float value = -FLT_MAX, pose[] = {value}, ranges[] = {10.f, 2.f};
+        RoundTripSplineChannel(*track, pose, ranges, packed);
         float out = 0.f;
         assert(interp.UpdateFloat(2.f, nullptr, out) && out == value && interp.m_fLastTime == 2.f);
 
@@ -380,29 +391,8 @@ static void CheckSplinePoints()
             for (float f : static_cast<Compact*>(track)->m_afCompScalars)
                 assert(f == FLT_MAX);
 
-        SplineTransfer input, output;
-        NiStream stream;
-        stream.m_uiNifFileVersion = 0x14020007;
-        const float times[] = {2.f, 6.f}, pose[] = {1.f, -2.f, 3.f}, ranges[] = {-2.f, 4.f};
-        const unsigned ids[] = {0xffffffff, 0xffffffff}, handle = 0xffff;
-        input.Append(times, sizeof(times));
-        input.Append(ids, sizeof(ids));
-        input.Append(pose, sizeof(pose));
-        input.Append(&handle, sizeof(handle));
-        if (packed)
-            input.Append(ranges, sizeof(ranges));
-        stream.m_pkIstr = &input;
-        stream.m_pkOstr = &output;
-        owner->LoadBinary(stream);
-        owner->SaveBinary(stream);
-        stream.m_pkIstr = stream.m_pkOstr = nullptr;
-        assert(input.used == (packed ? 40 : 32) && output.used == input.used);
-        assert(input.calls == (packed ? 9 : 8) && input.calls == output.calls);
-        for (unsigned i = 0; i < input.calls; ++i) {
-            assert(input.widths[i] == 4 && output.widths[i] == 4);
-            assert(input.lengths[i] == (i == 8 ? 8 : 4) && output.lengths[i] == input.lengths[i]);
-        }
-        assert(!std::memcmp(input.bytes, output.bytes, input.used));
+        const float pose[] = {1.f, -2.f, 3.f}, ranges[] = {-2.f, 4.f};
+        RoundTripSplineChannel(*track, pose, ranges, packed);
         NiPoint3 out;
         assert(spline.GetChannelPosed(0) && interp.UpdatePoint3(2.f, nullptr, out));
         assert(out.x == 1.f && out.y == -2.f && out.z == 3.f && interp.m_fLastTime == 2.f);
@@ -436,6 +426,80 @@ static void CheckSplinePoints()
             static_cast<Compact*>(dst)->m_afCompScalars[0] += 1.f;
         else
             dst->m_kPoint3Value.z += 1.f;
+        assert(!owner->IsEqual(dst));
+    }
+}
+
+static void CheckSplineColors()
+{
+    using Plain = NiBSplineColorInterpolator;
+    using Compact = NiBSplineCompColorInterpolator;
+    static_assert(sizeof(Plain) == 0x34 && sizeof(Compact) == 0x3c);
+    for (bool packed : {false, true}) {
+        auto create = packed ? Compact::CreateObject : Plain::CreateObject;
+        NiPointer<NiObject> owner(create());
+        auto* track = static_cast<Plain*>(owner.m_pObject);
+        NiBSplineInterpolator& spline = *track;
+        NiInterpolator& interp = spline;
+        assert(owner->GetRTTI() == (packed ? &Compact::ms_RTTI : &Plain::ms_RTTI));
+        assert(interp.IsColorAValueSupported() && spline.IsCompressed() == packed);
+        assert(spline.GetChannelCount() == 1 && spline.GetDimension(0) == 4 && spline.GetDegree(0) == 3);
+        assert(spline.GetDimension(1) == 0 && spline.GetDegree(1) == 0 && !spline.GetChannelPosed(1));
+        assert(spline.GetChannelPosed(0) && spline.GetChannelHandle(0) == 0xffff);
+        if (packed)
+            for (float f : static_cast<Compact*>(track)->m_afCompScalars)
+                assert(f == FLT_MAX);
+        const NiColorA& initial = track->m_kColorAValue;
+        assert(initial.r == 0.f && initial.g == 0.f && initial.b == 0.f && initial.a == 0.f);
+
+        // PC A51A60 copies RGBA and the control handle, not the trailing word.
+        track->m_kBasisHandle = 0x180421;
+        {
+            TestContext direct;
+            NiPointer<NiObject> target(create());
+            auto* dst = static_cast<Plain*>(target.m_pObject);
+            dst->m_kBasisHandle = 0xabcdef;
+            track->CopyMembers(dst, direct);
+            assert(dst->m_kBasisHandle == 0xabcdef && owner->IsEqual(dst));
+            NiStream stream;
+            assert(owner->RegisterStreamables(stream) && !owner->RegisterStreamables(stream));
+            assert(stream.m_kObjects.m_uiSize == 1);
+        }
+        const float pose[] = {.5f, -2.f, 3.f, .125f}, ranges[] = {10.f, 2.f};
+        RoundTripSplineChannel(*track, pose, ranges, packed);
+        assert(track->m_kBasisHandle == 0x180421);
+        NiColorA out;
+        assert(interp.UpdateColorA(2.f, nullptr, out) && !std::memcmp(&out, pose, sizeof(pose)));
+        assert(interp.m_fLastTime == 2.f);
+        spline.m_spData = new NiBSplineData;
+        spline.m_spBasisData = new NiBSplineBasisData;
+        spline.m_spBasisData->GetBSplineBasis().m_iNumControlPoints = 4;
+        auto& data = *spline.m_spData.m_pObject;
+        const float colors[] = {-99.f, 1,4,-2,0, 3,6,-4,0, 5,8,-6,0, 7,10,-8,1};
+        const short shorts[] = {0, -32767,32767,-32767,-32767, -32767,32767,-32767,-32767,
+                                   32767,32767,-32767,-32767, 32767,32767,-32767,32767};
+        data.m_uiControlPointCount = data.m_uiCompactControlPointCount = 17;
+        data.m_pafControlPoints = static_cast<float*>(_NiMalloc_00aa1070(sizeof(colors)));
+        data.m_pasCompactControlPoints = static_cast<short*>(_NiMalloc_00aa1070(sizeof(shorts)));
+        std::memcpy(data.m_pafControlPoints, colors, sizeof(colors));
+        std::memcpy(data.m_pasCompactControlPoints, shorts, sizeof(shorts));
+        spline.SetControlPointHandle(1, 0);
+        assert(!spline.GetChannelPosed(0) && spline.vf56(0) == 4 && spline.vf61(0) == (packed ? 32 : 64));
+        assert(interp.UpdateColorA(2.f, nullptr, out) && !std::memcmp(&out, pose, sizeof(pose)));
+        assert(interp.UpdateColorA(4.f, nullptr, out));
+        assert(out.r == (packed ? 10.f : 4.f) && out.g == (packed ? 12.f : 7.f));
+        assert(out.b == (packed ? 8.f : -5.f) && out.a == (packed ? 8.5f : .125f));
+        TestContext cloning;
+        NiPointer<NiObject> copy(owner->MakeClone(cloning));
+        auto* dst = static_cast<Plain*>(copy.m_pObject);
+        dst->m_kBasisHandle = 0xabcdef;
+        assert(dst != track && owner->IsEqual(dst) && dst->m_fLastTime == -FLT_MAX);
+        assert(dst->m_spData == track->m_spData && dst->m_spBasisData.m_pObject != track->m_spBasisData.m_pObject);
+        assert(!std::memcmp(&dst->m_kColorAValue, &out, sizeof(out)) && dst->m_kColorACPHandle == 1);
+        if (packed)
+            static_cast<Compact*>(dst)->m_afCompScalars[0] += 1.f;
+        else
+            dst->m_kColorAValue.a += 1.f;
         assert(!owner->IsEqual(dst));
     }
 }

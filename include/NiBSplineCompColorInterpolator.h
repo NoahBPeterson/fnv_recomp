@@ -1,47 +1,31 @@
 #pragma once
 
 #include "NiBSplineColorInterpolator.h"
+#include <cstddef>
 
 // pdb: class NiBSplineCompColorInterpolator, size 0x3c, bases: NiBSplineColorInterpolator, 1 members
 class NiBSplineCompColorInterpolator : public NiBSplineColorInterpolator
 {
 public:
     NiBSplineCompColorInterpolator();
-    NiBSplineCompColorInterpolator(const NiBSplineCompColorInterpolator& other);
-    virtual ~NiBSplineCompColorInterpolator();
 
-    virtual const NiRTTI* GetRTTI() const;
-    virtual NiObject* MakeClone(CloningProcess& cloning);
-    virtual void LoadBinary(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
-    virtual bool UpdateColorA(float time, NiObjectNET* target, NiColorA& value);
-    virtual bool vf60();
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& cloning) override;
+    void LoadBinary(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* other) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    bool UpdateColorA(float time, NiObjectNET* target, NiColorA& value) override;
+    bool IsCompressed() const override;
 
-    void SaveToStream(NiStream& stream);
-    void LoadFromStream(NiStream& stream);
-    void* Destroy(unsigned int flags);
-    void GetViewerStrings_00a519b0(NiTPrimitiveArray<char*>* strings);
-    NiBSplineCompColorInterpolator* CreateClone_00a51890(CloningProcess& cloning);
-    char EvaluateColor(float time, void* unused, NiColorA* output);
-
-    union
-    {
-        float m_afOffsetAndHalfRange[2];
-        float m_afScalars[2];
-        float m_data[2];
-        int m_iFourthElementInteger[2];
-        struct
-        {
-            float bias;
-            float multiplier;
-        };
-        struct
-        {
-            volatile float m_fStartValue;
-            volatile float m_fEndValue;
-        };
-    };
+    float m_afCompScalars[2]; // src: XBOX_RETAIL_PDB +0x34 (offset, half-range)
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiBSplineCompColorInterpolator) == 0x3c &&
+              offsetof(NiBSplineCompColorInterpolator, m_afCompScalars) == 0x34,
+              "NiBSplineCompColorInterpolator Win32 layout");
+#endif

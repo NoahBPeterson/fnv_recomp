@@ -24,10 +24,11 @@ ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
 PARTS = {
     path: BLEND[path] for path in (
         'src/staging/blk_00a40000_o2.cpp', ANIM + 'niinterpolator.cpp',
+        'src/bsshader/imagespaceeffectparam.h', 'src/gamebryo2.2/corelibs/nimain/nicolor.cpp',
         ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
 }
 PARTS.update({
-    QUAT: ('void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
+    QUAT: ('void NiColorA::LoadBinary(', 'void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
            'inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
            'char* NiQuaternion::GetViewerString(', 'const NiRTTI* NiBSplineTransformInterpolator::GetRTTI(',
            'void NiQuaternion::FromRotationMatrix(const NiMatrix3&',
@@ -40,6 +41,36 @@ PARTS.update({
     'src/staging/blk_00a40000_o2.cpp': BLEND['src/staging/blk_00a40000_o2.cpp'] + (
         'NiObject* __cdecl NiBSplineData::CreateObject(', 'NiObject* __cdecl NiBSplineFloatInterpolator::CreateObject(',
         'void NiBSplineFloatInterpolator::CopyMembers('),
+    ANIM + 'nibsplinecolorinterpolator.cpp': (
+        'NiObject* __cdecl NiBSplineColorInterpolator::CreateObject(',
+        'const NiRTTI* NiBSplineColorInterpolator::GetRTTI(',
+        'NiObject* NiBSplineColorInterpolator::MakeClone(',
+        'void NiBSplineColorInterpolator::LoadBinary(',
+        'bool NiBSplineColorInterpolator::RegisterStreamables(',
+        'void NiBSplineColorInterpolator::SaveBinary(',
+        'bool NiBSplineColorInterpolator::IsEqual(',
+        'void NiBSplineColorInterpolator::GetViewerStrings(',
+        'bool NiBSplineColorInterpolator::UpdateColorA(',
+        'bool NiBSplineColorInterpolator::IsColorAValueSupported(',
+        'unsigned short NiBSplineColorInterpolator::GetChannelCount(',
+        'unsigned int NiBSplineColorInterpolator::GetDimension(',
+        'unsigned int NiBSplineColorInterpolator::GetDegree(',
+        'bool NiBSplineColorInterpolator::GetChannelPosed(',
+        'unsigned int NiBSplineColorInterpolator::GetChannelHandle(',
+        'void NiBSplineColorInterpolator::SetControlPointHandle('),
+    ANIM + 'nibsplinecompcolorinterpolator.cpp': (
+        'void NiBSplineColorInterpolator::CopyMembers(',
+        'NiBSplineCompColorInterpolator::NiBSplineCompColorInterpolator(',
+        'NiObject* __cdecl NiBSplineCompColorInterpolator::CreateObject(',
+        'const NiRTTI* NiBSplineCompColorInterpolator::GetRTTI(',
+        'NiObject* NiBSplineCompColorInterpolator::MakeClone(',
+        'bool NiBSplineCompColorInterpolator::IsEqual(',
+        'void NiBSplineCompColorInterpolator::LoadBinary(',
+        'bool NiBSplineCompColorInterpolator::RegisterStreamables(',
+        'void NiBSplineCompColorInterpolator::SaveBinary(',
+        'void NiBSplineCompColorInterpolator::GetViewerStrings(',
+        'bool NiBSplineCompColorInterpolator::IsCompressed(',
+        'bool NiBSplineCompColorInterpolator::UpdateColorA('),
     ANIM + 'nibsplinepoint3interpolator.cpp': (
         'NiBSplinePoint3Interpolator::NiBSplinePoint3Interpolator(',
         'NiObject* __cdecl NiBSplinePoint3Interpolator::CreateObject(',
@@ -98,7 +129,8 @@ PARTS.update({
         'bool NiBSplineCompFloatInterpolator::UpdateFloat('),
     'src/unmapped/nibsplinebasis.cpp': ('template<> void BSplineBasis<float, 3>::ComputeBasisWeights(',
                                         'const NiRTTI* NiBSplineData::GetRTTI('),
-    ANIM + 'nibsplinebasisdata.cpp': ('template <class T> inline void NiBinaryStream::ReadScalar(',
+    ANIM + 'nibsplinebasisdata.cpp': ('NiBSplineColorInterpolator::NiBSplineColorInterpolator(',
+                                      'template <class T> inline void NiBinaryStream::ReadScalar(',
                                       'void NiBSplineBasisData::LoadBinary(',
                                       'bool NiBSplineBasisData::IsEqual(', 'const NiRTTI* NiBSplineBasisData::GetRTTI(',
                                       'void NiBSplineBasisData::GetViewerStrings(', 'NiObject* NiBSplineBasisData::MakeClone(',
@@ -251,7 +283,8 @@ def bodies():
         *(section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';')
           for name in ('NiBSplineInterpolator', 'NiBSplineTransformInterpolator', 'NiBSplineCompTransformInterpolator',
                        'NiBSplineFloatInterpolator', 'NiBSplineCompFloatInterpolator',
-                       'NiBSplinePoint3Interpolator', 'NiBSplineCompPoint3Interpolator')),
+                       'NiBSplinePoint3Interpolator', 'NiBSplineCompPoint3Interpolator',
+                       'NiBSplineColorInterpolator', 'NiBSplineCompColorInterpolator')),
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(rows, 'static auto* const DAT_011f375e', end=';'),
         section(rows, 'static auto* const DAT_011f3758', end=';'),

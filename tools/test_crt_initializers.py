@@ -303,6 +303,8 @@ def check_registrations(arch, objects):
         11: ('NiBoolTimelineInterpolator', bool_unit),
         12: ('NiBSplineBasisData', ANIM + 'nibsplinebasisdata.cpp'),
         13: ('NiBSplineData', bool_data_unit),
+        14: ('NiBSplineColorInterpolator', ANIM + 'nibsplinecolorinterpolator.cpp'),
+        15: ('NiBSplineCompColorInterpolator', ANIM + 'nibsplinecompcolorinterpolator.cpp'),
         16: ('NiBSplineCompFloatInterpolator', ANIM + 'nibsplinecompfloatinterpolator.cpp'),
         17: ('NiBSplineCompPoint3Interpolator', ANIM + 'nibsplinecomppoint3interpolator.cpp'),
         18: ('NiBSplineCompTransformInterpolator', ANIM + 'nibsplinecomptransforminterpolator.cpp'),
