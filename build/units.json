@@ -83908,7 +83908,7 @@
     "?Update@MediaLocationController@@QAE_N_N@Z": "0x00595600",
     "?Update@MediaSet@@QAE_NI_NPAUMediaLocationController@@@Z": "0x00597990",
     "?UpdateCombatMusic@WorldSpace@@QAE_NXZ": "0x00992d90",
-    "?FalloutAudioMedia_MediaClear@StartMenu@@SAXXZ": "0x0082fa30",
+    "?FalloutAudioMedia_MediaClear@@YAXXZ": "0x0082fa30",
     "?WaitForTasksDuringRendering@ActorTaskManager@@QAEXXZ": "0x004538c0",
     "?WaitForThread@FAMThread@fnv_anon_falloutaudiomedia@@QAEXXZ": "0x0082f790",
     "?Write@BSFile@@QAE_NXZ": "0x00affc60",

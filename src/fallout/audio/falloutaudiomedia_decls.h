@@ -7,6 +7,7 @@
 
 unsigned long GetCurrentThreadId();
 void FalloutAudioMedia_MediaAccessLeave();
+void __cdecl FalloutAudioMedia_MediaClear();
 
 extern char DAT_011dd310;
 extern char DAT_011dd311;

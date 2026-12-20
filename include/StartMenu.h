@@ -165,5 +165,4 @@ public:
 
     static bool IsInGame();
     static bool __cdecl Create(bool, bool);
-    static void FalloutAudioMedia_MediaClear();
 };

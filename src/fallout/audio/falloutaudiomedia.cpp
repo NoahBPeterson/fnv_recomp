@@ -18,7 +18,7 @@
 void FalloutAudioMedia::BeginMediaUpdate()
 {
     GetCurrentThreadId();
-    StartMenu::FalloutAudioMedia_MediaClear();
+    ::FalloutAudioMedia_MediaClear();
     FalloutAudioMedia_MediaAccessLeave();
 }
 
@@ -907,7 +907,7 @@ void __cdecl PlayAudioMedia(int aeMediaType, char const* apFileName, unsigned in
 
     if (aeMediaType == 9)
     {
-        StartMenu::FalloutAudioMedia_MediaClear();
+        ::FalloutAudioMedia_MediaClear();
         FalloutAudioMedia_MediaAccessLeave();
         return;
     }
