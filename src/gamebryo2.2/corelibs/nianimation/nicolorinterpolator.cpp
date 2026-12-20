@@ -146,16 +146,11 @@ void NiColorInterpolator::SetColorValue(NiColorA akColorValue)
     m_kColorValue = akColorValue;
 }
 
-struct ColorDataTimeRange
-{
-    void SetActiveTimeRange(float, float);
-};
-// If m_spColorData is set, forwards the two float arguments to its FUN_00a3d0e0 method.
 // @fnv 0x00a3bcb0
-void NiColorInterpolator::SetActiveTimeRange(float afArg1, float afArg2)
+void NiColorInterpolator::SetActiveTimeRange(float begin, float end)
 {
-    if ((NiColorData*)m_spColorData)
-        ((ColorDataTimeRange*)(NiColorData*)m_spColorData)->SetActiveTimeRange(afArg1, afArg2);
+    if (m_spColorData.m_pObject)
+        m_spColorData->GuaranteeKeysAtStartAndEnd(begin, end);
 }
 
 struct InterpolatorSaveBase
@@ -294,33 +289,18 @@ void NiColorInterpolator::Collapse()
     }
 }
 
-struct InterpolatorTimeRangeClone
-{
-    NiColorInterpolator* CloneForTimeRange(float fStartTime, float fEndTime);
-};
-struct ColorDataTimeRangeClone
-{
-    void NiColorData_GetSequenceData(float fStartTime, float fEndTime, NiColorData** aspColorData);
-};
-// Creates a color interpolator for the given time range and, if color data exists, clips it and assigns the clipped data to the new interpolator.
 // @fnv 0x00a3bef0
-// pdb: NiColorInterpolator::GetSequenceInterpolator | NiColorInterpolator.obj | retail, object-file gap fill, high
-// pdb params: fStartTime, fEndTime
-// pdb locals: pkSeqInterp, spNewColorData
-NiInterpolator* NiColorInterpolator::CloneForTimeRange(float fStartTime, float fEndTime)
+NiInterpolator* NiColorInterpolator::CloneForTimeRange(float begin, float end)
 {
-    NiColorInterpolator* interpolator = reinterpret_cast<InterpolatorTimeRangeClone*>(this)->CloneForTimeRange(fStartTime, fEndTime);
+    auto* copy = static_cast<NiColorInterpolator*>(NiInterpolator::CloneForTimeRange(begin, end));
     if (m_spColorData.m_pObject)
     {
-        NiColorData* clippedData = 0;
-        reinterpret_cast<ColorDataTimeRangeClone*>(m_spColorData.m_pObject)
-            ->NiColorData_GetSequenceData(fStartTime, fEndTime, &clippedData);
-        interpolator->m_spColorData = clippedData;
-        interpolator->m_uiLastIdx = 0;
-        if (clippedData)
-            clippedData->DecRefCount();
+        NiPointer<NiColorData> clipped;
+        m_spColorData->GetSequenceData(begin, end, clipped);
+        copy->m_spColorData = clipped;
+        copy->m_uiLastIdx = 0;
     }
-    return interpolator;
+    return copy;
 }
 
 struct ColorInterpolatorCopyBase

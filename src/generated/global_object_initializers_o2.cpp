@@ -5,6 +5,7 @@
 #include "NiBoolData.h"
 #include "NiRotData.h"
 #include "NiPosData.h"
+#include "NiColorData.h"
 #include "NiBSplineData.h"
 #include "NiBSplineBasisData.h"
 #include "NiBSplineCompTransformInterpolator.h"
@@ -58,7 +59,7 @@ GlobalObjectO2_00a7b610 g_011f3740(g_011f3740_arg0, g_011f3740_arg1);
 // @fnv 0x00fb4c50
 GlobalObjectO2_00a7b610 NiFloatData_ms_RTTI(g_011f3748_arg0, g_011f3748_arg1);
 // @fnv 0x00fb4c70
-GlobalObjectO2_00a7b610 NiColorData_ms_RTTI(g_011f3750_arg0, g_011f3750_arg1);
+const NiRTTI NiColorData::ms_RTTI("NiColorData", &NiObject::ms_RTTI);
 // @fnv 0x00fb4c90
 const NiRTTI NiPathInterpolator::ms_RTTI("NiPathInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 // @fnv 0x00fb4cb0

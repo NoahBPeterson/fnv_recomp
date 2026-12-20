@@ -27,6 +27,7 @@
 #include "NiBSplineCompFloatInterpolator.h"
 #include "NiBSplineCompPoint3Interpolator.h"
 #include "NiBSplineCompColorInterpolator.h"
+#include "NiColorData.h"
 #include "fnv_native_viewer_strings.inl"
 #include <fnv_asm_helpers.h>
 #include "NiTransformKeys.h"
@@ -46,6 +47,7 @@
 #include "key_stream_smoke.inl"
 #include "bspline_smoke.inl"
 #include "bool_data_stream_smoke.inl"
+#include "color_data_stream_smoke.inl"
 #include "step_bool_smoke.inl"
 
 static_assert(sizeof(NiTransformData) == 0x2c && sizeof(NiTransformInterpolator) == 0x48);
@@ -1255,6 +1257,7 @@ int main()
     assert(FnvMemory::Initialize());
     const auto before = NiRefObject::ms_lObjectCount;
     CheckKeyStreams();
+    CheckColorDataStreams();
     {
         const auto saved = FnvKeys::registry;
         FnvKeys::registry = {};

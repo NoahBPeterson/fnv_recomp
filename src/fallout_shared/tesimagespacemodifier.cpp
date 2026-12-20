@@ -768,22 +768,6 @@ void* Obj52::FUN_0052cf90(unsigned int flags)
     return this;
 }
 
-// Exposes this unit's deleting-destructor entry without duplicating NiColorData's layout.
-struct ImageSpaceColorData : NiColorData
-{
-    void* Destroy(unsigned int flags);
-};
-
-// @fnv 0x0052d130
-// pdb: NiColorData::`scalar deleting destructor' | TESImageSpaceModifier.obj | retail, vtable slot, high
-void* ImageSpaceColorData::Destroy(unsigned int flags)
-{
-    NiColorData::~NiColorData();
-    if (flags & 1)
-        NiColorData::operator delete(this, sizeof(NiColorData));
-    return this;
-}
-
 // Clamps the float pointed to by aVal to the range [aMin, aMax], writing the bound back when it is out of range.
 // @fnv 0x005330e0
 // src: XBOX_PDB 0x005330e0
@@ -810,12 +794,10 @@ GlobalObjectO2_00a7b610* FUN_0052cf80_shell::GetGlobalObject()
     return &NiFloatData_ms_RTTI;
 }
 
-extern NiRTTI NiColorData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3750 (old: DAT_011f3750/g_011f3750)
-
 // @fnv 0x0052d120
 const NiRTTI* NiColorData::GetRTTI() const
 {
-    return &NiColorData_ms_RTTI;
+    return &ms_RTTI;
 }
 
 struct ImageSpaceModifierDeleting : TESImageSpaceModifier

@@ -41,6 +41,12 @@ PARTS.update({
     'src/staging/blk_00a40000_o2.cpp': BLEND['src/staging/blk_00a40000_o2.cpp'] + (
         'NiObject* __cdecl NiBSplineData::CreateObject(', 'NiObject* __cdecl NiBSplineFloatInterpolator::CreateObject(',
         'void NiBSplineFloatInterpolator::CopyMembers('),
+    ANIM + 'nicolordata.inl': ('NiColorData::NiColorData()',),
+    'src/fallout_shared/tesimagespacemodifier.cpp': ('const NiRTTI* NiColorData::GetRTTI(',),
+    ANIM + 'nicolordata.cpp': (
+        'NiColorData::~NiColorData()', 'NiObject* __cdecl NiColorData::CreateObject(',
+        'void NiColorData::ReplaceAnim(', 'void NiColorData::LoadBinary(', 'void NiColorData::SaveBinary(',
+        'bool NiColorData::IsEqual(', 'void NiColorData::GetViewerStrings('),
     ANIM + 'nibsplinecolorinterpolator.cpp': (
         'NiObject* __cdecl NiBSplineColorInterpolator::CreateObject(',
         'const NiRTTI* NiBSplineColorInterpolator::GetRTTI(',
@@ -274,6 +280,7 @@ def bodies():
     rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
         bool_data_bodies(),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiColorData::ms_RTTI(', end=';'),
         section(ANIM + 'niquattransform.inl', 'NiQuatTransform::NiQuatTransform()', end='{}'),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineData::ms_RTTI(', end=';'),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineBasisData::ms_RTTI(', end=';'),
