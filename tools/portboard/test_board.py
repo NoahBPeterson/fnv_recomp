@@ -108,9 +108,15 @@ class Tests(unittest.TestCase):
                     headers={'Content-Type':'application/json','X-Portboard':'1'}
                     with urlopen(Request(url+'claim',data,headers),timeout=5) as r:
                         self.assertEqual(json.load(r)[0]['address'],'0x00001234')
-                    with self.assertRaises(HTTPError) as err:
-                        urlopen(Request(url+'claim',data,dict(headers,Origin='http://example.org')),timeout=5)
-                    self.assertEqual(err.exception.code,403)
+                    foreign = dict(headers,Origin='http://example.org')
+                    other = json.dumps(dict(owner='other',task='Other',address='4567')).encode()
+                    for payload in (other, b'not json'):
+                        with self.assertRaises(HTTPError) as err:
+                            urlopen(Request(url+'claim',payload,foreign),timeout=5)
+                        self.assertEqual(err.exception.code,403)
+                        err.exception.close()
+                    with urlopen(url+'state',timeout=5) as response:
+                        self.assertEqual([c['owner'] for c in json.load(response)['claims']], ['test'])
                 finally:
                     server.shutdown()
                     worker.join()

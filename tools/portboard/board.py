@@ -177,7 +177,18 @@ class Handler(BaseHTTPRequestHandler):
     def handle_board(self):
         b = self.server.board
         origin = 'http://127.0.0.1:'+str(self.server.server_port)
-        if self.headers.get('Host')!=origin[7:] or self.headers.get('Origin',origin)!=origin:
+        allowed = self.headers.get('Host')==origin[7:] and self.headers.get('Origin',origin)==origin
+        if self.command=='POST':
+            # Closing a socket with unread POST bytes can reset the connection
+            # on Windows before the client receives our 403. Drain only small,
+            # bounded bodies; never parse or dispatch an untrusted request.
+            size = self.headers.get('Content-Length','')
+            length = int(size) if size.isascii() and size.isdecimal() and len(size)<=5 else 0
+            if not 0 < length <= 16384:
+                return self.send_error(400 if allowed else 403)
+            self.connection.settimeout(5)
+            body = self.rfile.read(length)
+        if not allowed:
             return self.send_error(403)
         p = urlsplit(self.path)
         if self.command=='GET':
@@ -188,11 +199,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_error(404)
             result = b.get(p.path, parse_qs(p.query))
         else:
-            length = int(self.headers.get('Content-Length','0'))
-            if not (0<length<=16384 and self.headers.get('X-Portboard')=='1'
+            if not (len(body)==length and self.headers.get('X-Portboard')=='1'
                     and self.headers.get_content_type()=='application/json'):
                 return self.send_error(400)
-            data = json.loads(self.rfile.read(length))
+            data = json.loads(body)
             if not isinstance(data,dict):
                 raise ValueError('JSON object required')
             result = b.post(p.path, data)
