@@ -81,6 +81,9 @@
 #include "../../include/NiPoint3.h"
 #include "../../include/NiRTTI.h"
 #include "../../include/NiControllerTypes.h"
+#include "../../include/NiMultiTargetTransformController.h"
+#include "../../include/BSMultiTargetTreadTransfController.h"
+#include "../gamebryo2.2/corelibs/nimain/nitimecontroller.h"
 #include "../../include/NiObjectTypeChecks.h"
 #include "../../include/NiStream.h"
 #include "../../include/BSStream.h"
@@ -10861,57 +10864,20 @@ FUN_0044df40_cls::FUN_0044df40_cls(unsigned int uiValue, const void* pPointer) :
     m_04.Assign(pPointer);
 }
 
-class LoaderNode;
-class LoaderEntryA;
-class LoaderEntryB;
-
-
-
-class LoaderEntryA
-{
-  public:
-    void Method(unsigned int flags);
-};
-
-class LoaderEntryB
-{
-  public:
-    void Method(unsigned int flags);
-};
-
-class LoaderNode
-{
-  public:
-    LoaderNode* Next();
-};
-
-class FUN_004f05c0_cls
-{
-  public:
-    LoaderNode* First();
-    void ApplyFlagsToEntries(unsigned int flags);
-};
-
-// Iterates the node list from First(), looks up two entries per node via FUN_00653270 and calls Method(flags) on each non-null entry.
 // @fnv 0x004f05c0
-// pdb: BSBipNode::RemoveObject | BSBipNode.obj | debug, object-file run extension, low
-// pdb params: apObject
-// pdb locals: pkControl, pmtt, pmt
-void FUN_004f05c0_cls::ApplyFlagsToEntries(unsigned int flags)
+// pdb: BSBipNode::RemoveObject. Only the inherited controller chain is used.
+void NiNode::RemoveControlledTargets(NiAVObject* object)
 {
-    for (LoaderNode* node = First(); node != 0; node = node->Next())
+    for (NiTimeController* control = NiObjectNET::GetControllers(); control; control = control->GetNext())
     {
-        auto* object = reinterpret_cast<NiObject*>(node);
-        auto* a = reinterpret_cast<LoaderEntryA*>(::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, object));
-        auto* b = reinterpret_cast<LoaderEntryB*>(::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTread, object));
-        if (a != 0)
-        {
-            a->Method(flags);
-        }
-        if (b != 0)
-        {
-            b->Method(flags);
-        }
+        auto* transform = static_cast<NiMultiTargetTransformController*>(
+            ::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, control));
+        auto* tread = static_cast<BSMultiTargetTreadTransfController*>(
+            ::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTread, control));
+        if (transform)
+            transform->RemoveNodeRecurse(object);
+        if (tread)
+            tread->RemoveNodeRecurse(object);
     }
 }
 
@@ -11641,7 +11607,7 @@ extern char DAT_0101666c[];
 extern char DAT_01016618[];
 extern char DAT_010165c8[];
 extern unsigned char DAT_01185520;
-extern int DAT_011f36ac;
+extern NiRTTI DAT_011f36ac;
 
 struct SubRef
 {

@@ -62,6 +62,8 @@
 #include "NiTransformInterpolator.h"
 #include "NiTransformController.h"
 #include "NiMultiTargetTransformController.h"
+#include "NiNode.h"
+#include "bsmultitargettreadtransfcontroller_decls.h"
 #include "NiUpdateData.h"
 #include "NiMorphData.h"
 #include "NiGeomMorpherController.h"
@@ -1162,6 +1164,69 @@ void CheckControllerRecord(unsigned version, bool present)
     }
 }
 
+// Only target storage and dispatch are under test here. The PC tread
+// controller's remaining virtuals must not be reached in this fixture.
+struct TreadRemovalFixture final : BSMultiTargetTreadTransfController
+{
+    unsigned short GetTargetCount() const override { std::abort(); }
+    const char* GetTargetName(unsigned short) const override { std::abort(); }
+    unsigned short GetTargetIndex(const NiFixedString&) const override { std::abort(); }
+    unsigned short GetTargetIndex(const char*) const override { std::abort(); }
+    void SetInterpolator(NiInterpolator*, unsigned short) override { std::abort(); }
+    void SetActiveTimeRange(float, float) override { std::abort(); }
+};
+
+void CheckTargetRemoval()
+{
+    NiPointer<NiNode> root(new NiNode(1)), parent(new NiNode(1)), child(new NiNode(1));
+    NiPointer<NiAVObject> leaf(new NiAVObject), outside(new NiAVObject);
+    parent->AttachChildInAvailableSlot(child.m_pObject, true);
+    child->AttachChildInAvailableSlot(leaf.m_pObject, true);
+    const unsigned refs = leaf->GetRefCount();
+    NiPointer<NiMultiTargetTransformController> ordinary(new NiMultiTargetTransformController(5));
+    NiPointer<TreadRemovalFixture> tread(new TreadRemovalFixture);
+    TreadRemovalFixture::TargetSlot slots[5]{};
+    TreadRemovalFixture::TargetSlot* targets[5]{};
+    tread->entries = nullptr;
+    tread->blendCount = 2;
+    tread->targets = targets;
+    tread->targetCount = 5;
+    for (unsigned short i = 0; i < 5; ++i)
+        targets[i] = slots + i;
+
+    int links[5]{};
+    NiAVObject* nodes[]{parent.m_pObject, child.m_pObject, leaf.m_pObject, outside.m_pObject, leaf.m_pObject};
+    leaf->m_uFlags = 0x1021u;
+    for (unsigned short i = 0; i < 5; ++i)
+    {
+        ordinary->SetInterpolatorTarget(i, nodes[i]);
+        assert(tread->AddInterpolatorTarget(nodes[i], i % 2, &links[i]) == i);
+    }
+    assert(leaf->m_uFlags == 0x10a1u);
+    assert(tread->AddInterpolatorTarget(root.m_pObject, 1, nullptr) == NiInterpController::INVALID_INDEX);
+    assert(ordinary->FindTarget(root.m_pObject) == NiInterpController::INVALID_INDEX);
+    assert(tread->FindTarget(root.m_pObject) == NiInterpController::INVALID_INDEX);
+    ordinary->m_spNext = tread.m_pObject;
+    root->m_spControllers = ordinary.m_pObject;
+    root->RemoveControlledTargets(parent.m_pObject);
+    root->m_spControllers = nullptr;
+    ordinary->m_spNext = nullptr;
+    for (unsigned short i = 0; i < 5; ++i)
+    {
+        NiAVObject* expected = i < 3 ? nullptr : nodes[i];
+        assert(ordinary->m_ppTargetObjects[i] == expected);
+        assert(slots[i].target == expected && slots[i].blendIndex == i % 2 && slots[i].link == &links[i]);
+    }
+    assert(ordinary->FindTarget(leaf.m_pObject) == 4 && tread->FindTarget(leaf.m_pObject) == 4);
+    assert(ordinary->FindTarget(nullptr) == 0 && tread->FindTarget(nullptr) == 0);
+    assert(tread->AddInterpolatorTarget(child.m_pObject, 1, &links[3]) == 0);
+    tread->SetTargetEntry(0, leaf.m_pObject, 0, &links[4]);
+    assert(slots[0].target == leaf.m_pObject && !slots[0].blendIndex && slots[0].link == &links[4]);
+    assert(leaf->GetRefCount() == refs && leaf->m_uFlags == 0x10a1u);
+    leaf->SetSelectiveUpdateTransformsOverride(false);
+    assert(leaf->m_uFlags == 0x1021u);
+}
+
 void CheckMultiTargetController()
 {
     using Multi = NiMultiTargetTransformController;
@@ -1712,6 +1777,8 @@ int main()
     CheckSplineTransformStreams();
     CheckTransformLifecycle();
     CheckTransformController();
+    CheckTargetRemoval();
+    std::puts("Win32 target removal: controller chain, nested nodes, first match, borrowed links and slot reuse passed");
     CheckMultiTargetController();
     std::puts("Win32 multi-target: factory, indexed poses, zero and four-target streams and clone remapping passed");
     CheckMorphController();

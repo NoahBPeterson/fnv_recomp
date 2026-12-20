@@ -336,6 +336,7 @@ class Animation
     AnimationList<IdleReplayDelayEntry*> replayDelayList;  // +0x134, 8 bytes // src: XBOX_RETAIL_PDB +0x134 (old: m_acTrailingData)
 
     Animation();
+    void RemoveObject(NiAVObject* object);
     bool Init(AnimationList<const char*>*, NiNode*, TESObjectREFR*, bool);
     void SpecialIdleFree(bool, bool);
     void AssignControllerManager(AnimationPointer<LocalAnimIdle>&);
@@ -3380,29 +3381,15 @@ void FUN_004970e0_shell::AssignGO(void* apValue)
     ((GO*)((char*)this + 0x18))->operator=(apValue);
 }
 
-struct FUN_0049bd90_shell : KFModel
-{
-    void Animation_RemoveObject(void* apObject);
-};
-
-struct FUN_004f05c0_shell
-{
-    void ApplyFlagsToEntries(void* a1);
-};
-
-void FUN_004f05c0_shell::ApplyFlagsToEntries(void* a1)
-{}
-
 // @fnv 0x0049bd90
 // src: COMMUNITY 0x0049bd90
 // pdb: Animation::RemoveObject | Animation.obj | debug, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: pn
-void FUN_0049bd90_shell::Animation_RemoveObject(void* apObject)
+void Animation::RemoveObject(NiAVObject* object)
 {
-    void* seq = GetControllerSequence();
-    if (seq)
-        ((FUN_004f05c0_shell*)seq)->ApplyFlagsToEntries(apObject);
+    if (NiNode* root = pAnimRoot.m_pObject)
+        root->RemoveControlledTargets(object);
 }
 
 
@@ -8723,7 +8710,6 @@ struct Manager496
 struct Anim496
 {
     Manager496* GetControllerManager_00496940();
-    void Animation_RemoveObject(void*);
 };
 
 struct Node496 : Slots496<58>
@@ -8804,9 +8790,9 @@ void Target496::DetachObjectModels(PendingIdleRecord* data)
                 void* anim = ((Anim496*)data->actor->GetAnimData())->GetControllerManager_00496940()->GetStringAtOffset();
                 void* copy7 = anim;
                 RecurseAndRemoveObjectsFromPalette(data->objects[i].Modelloader_GetReferencedThis(), copy7);
-                Anim496* manager5 = ((Anim496*)data->actor->GetAnimData());
-                if (manager5)
-                    manager5->Animation_RemoveObject(data->objects[i].Modelloader_GetReferencedThis());
+                auto* animation = reinterpret_cast<Animation*>(data->actor->GetAnimData());
+                if (animation)
+                    animation->RemoveObject(reinterpret_cast<NiAVObject*>(data->objects[i].Modelloader_GetReferencedThis()));
             }
             if (AILinearTaskThreadManager_ShouldQueue3DTask())
                 Queue496::FUN_004537b0()->TaskQueueInterface_QueueNodeDetach(data->objects[i].Modelloader_GetReferencedThis());

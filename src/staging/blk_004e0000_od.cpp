@@ -34,7 +34,8 @@ public:
 };
 #include "../../include/NiAVObject.h"
 #include "../../include/NiNode.h"
-#include "../../include/NiInterpController.h"
+#include "../../include/NiMultiTargetTransformController.h"
+#include "../../include/BSMultiTargetTreadTransfController.h"
 #include "../../include/MagicTarget.h"
 // NiTexture and NiNode currently declare different NiTArray interfaces.
 #include "../../include/NiSourceTexture.h"
@@ -1318,92 +1319,34 @@ void* __thiscall FUN_004ede90_Class::InsertBefore(void* apNode, void** apNewNode
 
 
 
-// Call declarations for target-list helpers not exposed by the shared controller.
-struct InterpControllerTargetAccess
-{
-    unsigned short NiMultiTargetTransformController_HasTarget(unsigned int value);
-    void NiMultiTargetTransformController_SetInterpolatorTarget(unsigned short index, TaskQueueInterface* pkTarget);
-};
-
-// @fnv 0x004f0640
-// src: COMMUNITY 0x004f0640
-// pdb: BSTransCon::RemoveControlledItems | BSBipNode.obj | debug, object-file run extension, low
-// pdb params: apObject
-// pdb locals: pnode, usindex, I
-void NiInterpController::NiMultiTargetTransformController_RemoveNodeRecurse(NiAVObject* object)
+// PC 004F0640 and 004F06D0 walk dense subtrees. Clear only the first
+// matching target per visit; the controllers have different storage.
+template <class Controller>
+static void RemoveControlledSubtree(Controller& controller, NiAVObject* object)
 {
     if (object)
     {
-        unsigned short index;
-        index = reinterpret_cast<InterpControllerTargetAccess*>(this)->NiMultiTargetTransformController_HasTarget(reinterpret_cast<unsigned int>(object));
-
+        const unsigned short index = controller.FindTarget(object);
         if (index != NiInterpController::INVALID_INDEX)
-        {
-            reinterpret_cast<InterpControllerTargetAccess*>(this)->NiMultiTargetTransformController_SetInterpolatorTarget(index, 0);
-        }
+            controller.SetInterpolatorTarget(index, nullptr);
     }
-
-    NiNode* node;
-    node = object->IsSceneNode();
-    if (node)
+    if (NiNode* node = object->IsSceneNode())
     {
-        unsigned int i;
-        for (i = 0; i < node->GetNumChildren(); ++i)
-        {
-            this->NiMultiTargetTransformController_RemoveNodeRecurse(node->GetAt(i));
-        }
+        for (unsigned int i = 0; i < node->GetNumChildren(); ++i)
+            controller.RemoveNodeRecurse(node->GetAt(i));
     }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-class FUN_00a35fc0_shell
+// @fnv 0x004f0640
+void NiMultiTargetTransformController::RemoveNodeRecurse(NiAVObject* object)
 {
-  public:
-    void SetSlotValue(unsigned short index, void* data);
-};
-
-class FUN_00a35910_shell : public FUN_00a35fc0_shell
-{
-  public:
-    unsigned short FindIndexByValue(NiAVObject* object);
-    void BSMultiTargetTreadTransfController_RemoveNodeRecurse(NiAVObject* object);
-};
+    RemoveControlledSubtree(*this, object);
+}
 
 // @fnv 0x004f06d0
-// src: COMMUNITY 0x004f06d0
-// pdb: BSTransCon::RemoveTreadControlledItems | BSBipNode.obj | debug, object-file run extension, low
-// pdb params: apObject
-// pdb locals: pmtt, pnode, usindex, I
-void FUN_00a35910_shell::BSMultiTargetTreadTransfController_RemoveNodeRecurse(NiAVObject* object)
+void BSMultiTargetTreadTransfController::RemoveNodeRecurse(NiAVObject* object)
 {
-    NiNode* node;
-    {
-        FUN_00a35910_shell* self = this;
-
-        if (object)
-        {
-            unsigned short index = self->FindIndexByValue(object);
-            if (index != NiInterpController::INVALID_INDEX)
-                self->SetSlotValue(index, 0);
-        }
-
-        node = object->IsSceneNode();
-        if (node)
-        {
-            for (unsigned int i = 0; i < node->GetNumChildren(); ++i)
-                this->BSMultiTargetTreadTransfController_RemoveNodeRecurse(node->GetAt(i));
-        }
-    }
+    RemoveControlledSubtree(*this, object);
 }
 
 struct FUN_00564f00_shell

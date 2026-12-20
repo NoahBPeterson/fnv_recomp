@@ -14,6 +14,7 @@
 #include "../../../../include/NiTextKeyExtraData.h"
 #include "../../../../include/NiNode.h"
 #include "../../../../include/NiMultiTargetTransformController.h"
+#include "../../../../include/BSMultiTargetTreadTransfController.h"
 
 inline NiFixedString& NiFixedString::operator=(const NiFixedString& other)
 {
@@ -2115,10 +2116,6 @@ struct MorphController31910 : NiSingleInterpControllerBase
     Node31910** targets;
     unsigned short count;
     unsigned short unk3e;
-    unsigned short FindIndexByValue(Node31910*);
-    unsigned short BSMultiTargetTreadTransfController_AddInterpolatorTarget(Node31910*, unsigned short, MorphItem31910*);
-    void SetSlotEntry(unsigned short, Node31910*, unsigned short, MorphItem31910*);
-    Blend31910* FUN_00a358a0(unsigned short);
     MorphController31910* FUN_00a36070(unsigned short, unsigned short);
 };
 struct Owner31910
@@ -2236,24 +2233,6 @@ static const char* MorphType31910()
     }
     return DAT_011f36c4;
 }
-static __forceinline unsigned short FindTarget31910(NiMultiTargetTransformController* c, Node31910* node)
-{
-    for (unsigned short i = 0; i < c->m_usNumInterps; ++i)
-        if (c->m_ppTargetObjects[i] == (NiAVObject*)node)
-            return i;
-    return NiInterpController::INVALID_INDEX;
-}
-static __forceinline unsigned short AddTarget31910(NiMultiTargetTransformController* c, Node31910* node)
-{
-    for (unsigned short i = 0; i < c->m_usNumInterps; ++i)
-        if (!c->m_ppTargetObjects[i])
-        {
-            c->m_ppTargetObjects[i] = (NiAVObject*)node;
-            node->flags30 |= 0x80;
-            return i;
-        }
-    return NiInterpController::INVALID_INDEX;
-}
 // @fnv 0x00a31910
 // src: COMMUNITY 0x00a31910
 // pdb: NiControllerSequence::ResolveTransformInterpolators | NiControllerSequence.obj | retail, string-set bridge, high
@@ -2364,18 +2343,14 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
                 continue;
             auto* transformOwner = reinterpret_cast<NiAVObject*>(spTransformController);
             auto* z = reinterpret_cast<Node31910*>(transformOwner->GetController(&NiControllerTypes::Transform));
-            unsigned short s = FindTarget31910(ctrl, spTransformController);
+            unsigned short s = ctrl->FindTarget(transformOwner);
             if (s == NiInterpController::INVALID_INDEX)
             {
-                s = AddTarget31910(ctrl, spTransformController);
+                s = ctrl->FindTarget(nullptr);
                 if (s == NiInterpController::INVALID_INDEX)
                     continue;
             }
-            else
-            {
-                ctrl->m_ppTargetObjects[s] = (NiAVObject*)spTransformController;
-                spTransformController->flags30 |= 0x80;
-            }
+            ctrl->SetInterpolatorTarget(s, transformOwner);
             if (spTransformController->name != DAT_011f36cc)
                 transformOwner->RemoveController(reinterpret_cast<NiTimeController*>(z));
             Assign31910(entry.controller, (Node31910*)ctrl);
@@ -2384,20 +2359,20 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
         }
         else if (v.third != (const char*)DAT_0109b220 && MorphType31910() == v.third)
         {
+            auto* tread = reinterpret_cast<BSMultiTargetTreadTransfController*>(pMorphCtrl);
             Morph31910* interp = entry.interpolator;
-            volatile unsigned int s;
             for (unsigned int j = 0; j < interp->count; j++)
             {
                 MorphItem31910* item = &interp->items[j];
-                Node31910* spTransformController = root->FindObject(&item->name);
-                unsigned short usMorphSlot = pMorphCtrl->FindIndexByValue(spTransformController);
-                if (usMorphSlot == NiInterpController::INVALID_INDEX)
-                    s = pMorphCtrl->BSMultiTargetTreadTransfController_AddInterpolatorTarget(spTransformController, idx, item);
+                auto* object = reinterpret_cast<NiAVObject*>(root->FindObject(&item->name));
+                const unsigned short slot = tread->FindTarget(object);
+                if (slot == NiInterpController::INVALID_INDEX)
+                    tread->AddInterpolatorTarget(object, idx, item);
                 else
-                    pMorphCtrl->SetSlotEntry(usMorphSlot, spTransformController, idx, item);
+                    tread->SetTargetEntry(slot, object, idx, item);
             }
             Assign31910(entry.controller, pMorphCtrl);
-            entry.blend = pMorphCtrl->FUN_00a358a0(idx);
+            entry.blend = reinterpret_cast<Blend31910*>(tread->BSMultiTargetTreadTransfController::GetInterpolator(idx));
             entry.blend->flags |= 1;
             idx += 1;
         }

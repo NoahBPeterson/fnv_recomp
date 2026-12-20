@@ -5,7 +5,7 @@
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiQuatTransform.h"
 #include <string.h>
-#include "../../../../include/NiInterpController.h"
+#include "../../../../include/NiAVObject.h"
 // @fnv 0x00a358a0
 NiInterpolator* BSMultiTargetTreadTransfController::GetInterpolator(unsigned short index) const
 {
@@ -43,46 +43,21 @@ char* FUN_00a35e90_shell::BSMultiTargetTreadTransfController_GetInterpolatorID(u
     return q[2];
 }
 
-struct FUN_00a35fc0_shell
-{
-    void __thiscall SetSlotValue(unsigned short idx, void* val);
-};
-
-// Stores val into the slot at idx in the array at this+0x3c and, if val is non-null, sets bit 0x80 in val's field at 0x30.
 // @fnv 0x00a35fc0
-void __thiscall FUN_00a35fc0_shell::SetSlotValue(unsigned short usIndex, void* pValue)
+void BSMultiTargetTreadTransfController::SetInterpolatorTarget(unsigned short index, NiAVObject* target)
 {
-    void* arr = *(void**)((char*)this + 0x3c);
-    void* slot = *(void**)((char*)arr + usIndex * 4);
-    *(void**)((char*)slot + 4) = pValue;
-    if (pValue)
-        *(int*)((char*)pValue + 0x30) |= 0x80;
+    targets[index]->target = target;
+    if (target)
+        target->SetSelectiveUpdateTransformsOverride(true);
 }
 
-struct FUN_00a35910_shell
-{
-    unsigned short __thiscall FindIndexByValue(unsigned short a);
-};
-
-// Scans the array at this+0x3c for an entry whose field at offset 4 equals a, returning its index or INVALID_INDEX.
 // @fnv 0x00a35910
-// pdb: BSMultiTargetTreadTransfController::GetInterpolatorTarget | BSMultiTargetTreadTransfController.obj | debug, object-file run extension, low
-// pdb params: ausIndex
-unsigned short __thiscall FUN_00a35910_shell::FindIndexByValue(unsigned short a)
+unsigned short BSMultiTargetTreadTransfController::FindTarget(NiAVObject* target) const
 {
-    unsigned short i = 0;
-    unsigned short n = *(unsigned short*)((char*)this + 0x40);
-    if (i < n)
-    {
-        unsigned int* arr = *(unsigned int**)((char*)this + 0x3c);
-        do
-        {
-            if (*(unsigned int*)(arr[i] + 4) == *(unsigned int*)&a)
-                return i;
-            ++i;
-        } while (i < n);
-    }
-    return NiInterpController::INVALID_INDEX;
+    for (unsigned short i = 0; i < targetCount; ++i)
+        if (targets[i]->target == target)
+            return i;
+    return INVALID_INDEX;
 }
 
 struct Inner_00a35f30
@@ -122,19 +97,16 @@ unsigned short Holder_00a35f30::FindLinkIndex(const Arg_00a35f30& arName)
     return NiInterpController::INVALID_INDEX;
 }
 
-struct FUN_00a35f70_struct
-{
-    void __thiscall SetSlotEntry(unsigned short, void*, unsigned short, void*);
-};
 // @fnv 0x00a35f70
-void __thiscall FUN_00a35f70_struct::SetSlotEntry(unsigned short usIndex, void* a2, unsigned short a3, void* a4)
+void BSMultiTargetTreadTransfController::SetTargetEntry(
+    unsigned short index, NiAVObject* target, unsigned short blendIndex, void* link)
 {
-    int iOffset = usIndex * 4;
-    *(void**)(*(char**)((char*)*(char***)((char*)this + 0x3c) + iOffset) + 4) = a2;
-    *(void**)(*(char**)((char*)*(char***)((char*)this + 0x3c) + iOffset) + 8) = a4;
-    *(unsigned short*)*(char**)((char*)*(char***)((char*)this + 0x3c) + iOffset) = a3;
-    if (a2)
-        *(int*)((char*)a2 + 0x30) |= 0x80;
+    TargetSlot& slot = *targets[index];
+    slot.target = target;
+    slot.link = link;
+    slot.blendIndex = blendIndex;
+    if (target)
+        target->SetSelectiveUpdateTransformsOverride(true);
 }
 
 struct S_00a36050
@@ -422,78 +394,20 @@ void* FUN_00a35b90_cls::Destroy(unsigned int acFlags)
     return this;
 }
 
-struct Entry_00a35fe0
-{
-    unsigned short unk00;
-    void* unk04;
-    void* unk08;
-};
-
-struct Target_00a35fe0
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    unsigned int unk30;
-};
-
-struct FUN_00a35fe0_shell
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    Entry_00a35fe0** unk3C;
-    unsigned short unk40;
-
-    unsigned short __thiscall BSMultiTargetTreadTransfController_AddInterpolatorTarget(Target_00a35fe0* apTarget, unsigned short ausBlendIdx, void* apLink);
-};
-
-extern unsigned short DAT_01096320;
-
-// Finds the first free entry slot, stores the value, id and target in it, sets bit 0x80 on the target, and returns the slot index or DAT_01096320 if none is free.
 // @fnv 0x00a35fe0
-// src: XBOX_PDB 0x00a35fe0
-// pdb: BSMultiTargetTreadTransfController::AddInterpolatorTarget | BSMultiTargetTreadTransfController.obj | retail, upstream name already matches, high
-// pdb params: apTarget, ausBlendIdx, apLink
-// pdb locals: usIndex
-unsigned short __thiscall FUN_00a35fe0_shell::BSMultiTargetTreadTransfController_AddInterpolatorTarget(Target_00a35fe0* apTarget, unsigned short ausBlendIdx, void* apLink)
+unsigned short BSMultiTargetTreadTransfController::AddInterpolatorTarget(
+    NiAVObject* target, unsigned short blendIndex, void* link)
 {
-    for (unsigned short index = 0; index < unk40; ++index)
+    const unsigned short index = FindTarget(nullptr);
+    if (index != INVALID_INDEX)
     {
-        Entry_00a35fe0* entry = unk3C[index];
-
-        if (entry->unk04 == 0)
-        {
-            unk3C[index]->unk08 = apLink;
-            unk3C[index]->unk00 = ausBlendIdx;
-            unk3C[index]->unk04 = apTarget;
-            apTarget->unk30 |= 0x80;
-            return index;
-        }
+        TargetSlot& slot = *targets[index];
+        slot.link = link;
+        slot.blendIndex = blendIndex;
+        slot.target = target;
+        target->SetSelectiveUpdateTransformsOverride(true);
     }
-
-    return DAT_01096320;
+    return index;
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
@@ -806,7 +720,6 @@ void S00a35960_Cls::ProcessEntries_00a35960()
 }
 
 #include <string.h>
-extern unsigned short DAT_01096320;
 
 struct Interp_00a35eb0
 {
@@ -896,7 +809,7 @@ struct FUN_00a35eb0_shell
     unsigned short __thiscall FindByName(const char* name);
 };
 
-// Searches the entry array for an interpolator whose name matches name and returns its index, or DAT_01096320 if not found.
+// Searches the entry array for an interpolator whose name matches name and returns its index, or NiInterpController::INVALID_INDEX if not found.
 // @fnv 0x00a35eb0
 // pdb: BSMultiTargetTreadTransfController::GetInterpolatorIndex | BSMultiTargetTreadTransfController.obj | debug, object-file run extension, low
 // pdb params: pcID
@@ -904,7 +817,7 @@ struct FUN_00a35eb0_shell
 unsigned short __thiscall FUN_00a35eb0_shell::FindByName(const char* name)
 {
     if (name == 0)
-        return DAT_01096320;
+        return NiInterpController::INVALID_INDEX;
 
     unsigned short count = unk40;
 
@@ -920,5 +833,5 @@ unsigned short __thiscall FUN_00a35eb0_shell::FindByName(const char* name)
         }
     }
 
-    return DAT_01096320;
+    return NiInterpController::INVALID_INDEX;
 }

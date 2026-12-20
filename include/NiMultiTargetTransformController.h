@@ -42,7 +42,7 @@ public:
     NiAVObject* GetTarget(unsigned short index) const;
     unsigned short FindTarget(NiAVObject* target) const;
     unsigned short AddTarget(NiAVObject* target);
-    unsigned short FindIndexByValue(NiAVObject* target);
+    void RemoveNodeRecurse(NiAVObject* object);
     void SetInterpolatorTarget(unsigned short index, NiAVObject* target);
     void CopyMemberData(NiMultiTargetTransformController* clone, CloningProcess& process);
     void AllocateStorage(unsigned short usCount);

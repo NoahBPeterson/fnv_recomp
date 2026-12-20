@@ -107,6 +107,7 @@ class NiNode : public NiAVObject
     void UpdateDownwardPass_00a7dae0(NiUpdateData& data, unsigned int flags);
     void BSMultiBoundNode_LoadBinary(NiStream& arStream);
 
+    void RemoveControlledTargets(NiAVObject* object);
     unsigned int GetNumChildren();
     NiAVObject* GetAt(unsigned int i);
     NiAVObject* GetChildAt(unsigned int i);

@@ -406,6 +406,30 @@ def bodies():
     # Include the native table declarations, not test aliases for PC addresses.
     declarations = [
         bool_data_bodies(),
+        section('src/fallout_shared/animation.cpp', 'NiObject* __cdecl NiObject_DynamicCast('),
+        section('src/bscore/bssimplearray.h', 'NiAVObject* NiNode::GetAt('),
+        section('src/staging/blk_004e0000_od.cpp', 'template <class Controller>\nstatic void RemoveControlledSubtree('),
+        selected_bodies(ROOT, {
+            'src/staging/blk_00420000_od.cpp': (
+                'void NiAVObject::SetSelectiveUpdateTransformsOverride(',
+                'void NiMultiTargetTransformController::SetInterpolatorTarget(',
+                'unsigned short NiMultiTargetTransformController::FindTarget('),
+            'src/staging/blk_004e0000_od.cpp': (
+                'void NiMultiTargetTransformController::RemoveNodeRecurse(',
+                'void BSMultiTargetTreadTransfController::RemoveNodeRecurse('),
+            ANIM + 'bsmultitargettreadtransfcontroller.cpp': (
+                'const NiRTTI* BSMultiTargetTreadTransfController::GetRTTI(',
+                'NiInterpolator* BSMultiTargetTreadTransfController::GetInterpolator(',
+                'void BSMultiTargetTreadTransfController::SetInterpolatorTarget(',
+                'void BSMultiTargetTreadTransfController::SetTargetEntry(',
+                'unsigned short BSMultiTargetTreadTransfController::FindTarget(',
+                'unsigned short BSMultiTargetTreadTransfController::AddInterpolatorTarget('),
+            SINGLE: (
+                'void BSMultiTargetTreadTransfController::SaveBinary(',
+                'bool BSMultiTargetTreadTransfController::RegisterStreamables(',
+                'bool BSMultiTargetTreadTransfController::IsEqual('),
+            'src/fallout_shared/modelloader.cpp': ('void NiNode::RemoveControlledTargets(',),
+        }),
         section(MAIN + 'nitimecontroller.h', 'inline NiTimeController* NiTimeController::GetNext()',
                 'inline unsigned int NiStream::GetFileVersion() const', end=' }'),
         section(MAIN + 'nitimecontroller.h', 'template <class T> void NiBinaryStreamLoad(',
@@ -594,6 +618,7 @@ def run(headers, optimize=False, ni_libs=None):
             headers = out / 'sources'
             prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, CTRL, TIME,
                                                   ANIM + 'nimorphdata.cpp', ANIM + 'nimorphdata_noehsc_variant.cpp',
+                                                  ANIM + 'bsmultitargettreadtransfcontroller.cpp',
                                                   ANIM + 'nimultitargettransformcontroller.cpp',
                                                   ANIM + 'nimultitargettransformcontroller_noehsc_variant.cpp',
                                                   ANIM + 'nibsplinecomptransforminterpolator.cpp'], 'x86')

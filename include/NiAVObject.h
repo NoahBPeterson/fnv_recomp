@@ -173,6 +173,7 @@ class NiAVObject : public NiObjectNET
     void SetHasMovingSound(bool abSound);
     void NiAVObject_SetWorldTranslate(void* value);
     bool GetSelectiveUpdate();
+    void SetSelectiveUpdateTransformsOverride(bool enable);
     void NiNode_SetRotate(const NiQuaternion& rotation);
     void FUN_0050dd50(const NiPoint3& value);
     bool GetDisplayObject();

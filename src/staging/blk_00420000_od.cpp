@@ -24,7 +24,7 @@
 #include "../../include/ExtraLock.h"
 #include "../../include/NiAVObject.h"
 #include "../../include/NiFixedString.h"
-#include "../../include/NiInterpController.h"
+#include "../../include/NiMultiTargetTransformController.h"
 #include "../../include/NiObjectNET.h"
 #include "../../include/TESLeveledList.h"
 #include "../../include/TESObjectREFR.h"
@@ -360,20 +360,13 @@ bool __thiscall FUN_0043b260_Class::NiZBufferProperty_IsEqualFast(unsigned short
     return *(unsigned short*)((char*)this + 0x18) == *(unsigned short*)((char*)pOther + 0x18);
 }
 
-// pdb: class TaskQueueInterface, size 0x10 (here 0x1), 4 members
-struct TaskQueueInterface
-{
-    void SetTaskFlagDWord(bool, unsigned int);
-    void NiAVObject_SetSelectiveUpdateTransformsOverride(bool bOverride);
-};
-
 // @fnv 0x0043b350
-// src: COMMUNITY 0x0043b350
-// pdb: NiAVObject::SetSelectiveUpdateTransformsOverride | ModelLoader.obj | debug, upstream name already matches, high
-// pdb params: bOverride
-void TaskQueueInterface::NiAVObject_SetSelectiveUpdateTransformsOverride(bool bOverride)
+void NiAVObject::SetSelectiveUpdateTransformsOverride(bool enable)
 {
-    SetTaskFlagDWord(bOverride, 0x80);
+    if (enable)
+        m_uFlags |= 0x80u;
+    else
+        m_uFlags &= ~0x80u;
 }
 
 
@@ -1236,22 +1229,12 @@ unsigned int __cdecl NiZBufferProperty_GetDefault()
 }
 }  // namespace fnv_0043b2a0
 
-struct S_0043b320
-{
-    char _pad0[0x38];
-    TaskQueueInterface** arr;
-    void __thiscall NiMultiTargetTransformController_SetInterpolatorTarget(unsigned short a, TaskQueueInterface* pkTarget);
-};
-// Stores b in arr[a] and, when b is non-null, calls b->FUN_0043b350(true).
 // @fnv 0x0043b320
-// src: COMMUNITY 0x0043b320
-// pdb: NiMultiTargetTransformController::SetInterpolatorTarget | ModelLoader.obj | debug, upstream name already matches, high
-// pdb params: usIndex, pkTarget
-void __thiscall S_0043b320::NiMultiTargetTransformController_SetInterpolatorTarget(unsigned short usIndex, TaskQueueInterface* pkTarget)
+void NiMultiTargetTransformController::SetInterpolatorTarget(unsigned short index, NiAVObject* target)
 {
-    arr[usIndex] = pkTarget;
-    if (pkTarget)
-        pkTarget->NiAVObject_SetSelectiveUpdateTransformsOverride(true);
+    m_ppTargetObjects[index] = target;
+    if (target)
+        target->SetSelectiveUpdateTransformsOverride(true);
 }
 
 namespace fnv_0043ba60 {
@@ -1425,22 +1408,13 @@ NiPoint3* FUN_00439ef0_class::SubtractIntoVector(NiPoint3* apResult, const NiPoi
     return apResult;
 }
 
-struct FUN_0043b3b0_class
-{
-    unsigned short NiMultiTargetTransformController_HasTarget(unsigned int value);
-};
-// Scans the array at offset 0x38 up to the count at 0x3c and returns the index of the first element equal to value, or INVALID_INDEX if none matches.
 // @fnv 0x0043b3b0
-// src: COMMUNITY 0x0043b3b0
-unsigned short FUN_0043b3b0_class::NiMultiTargetTransformController_HasTarget(unsigned int value)
+unsigned short NiMultiTargetTransformController::FindTarget(NiAVObject* target) const
 {
-    unsigned short i = 0;
-    for (; i < *(unsigned short*)((char*)this + 0x3c); ++i)
-    {
-        if (*(unsigned int*)(*(unsigned int*)((char*)this + 0x38) + i * 4) == value)
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
+        if (m_ppTargetObjects[i] == target)
             return i;
-    }
-    return NiInterpController::INVALID_INDEX;
+    return INVALID_INDEX;
 }
 
 struct G2
