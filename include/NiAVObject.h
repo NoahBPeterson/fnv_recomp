@@ -85,11 +85,7 @@ class NiAVObject : public NiObjectNET
     void SetName(const NiFixedString& name);
     void SetName(const FixedText& name);
     using NiObjectNET::SetName;
-    bool NiObjectNET_InsertExtraData(void* pkExtra);
-    bool NiObjectNET_AddExtraData(const NiFixedString& kKey, NiExtraData* pkExtra);
     using NiObjectNET::AddExtraData;
-    bool DeleteExtraDataByKey(const NiFixedString& name);
-    bool RemoveExtraDataByName(const NiFixedString& name);
     NiExtraData* GetExtraData(const NiFixedString& kKey);
     NiTimeController* GetController(const NiRTTI* rtti);
     NiFixedString& GetName();
@@ -191,7 +187,6 @@ class NiAVObject : public NiObjectNET
         const NiTPointerList<NiPointer<NiProperty>>& properties, CloningProcess& context);
     void CopyMembers_00a5ac90(NiAVObject* object, CloningProcess& process);
     NiExtraData* FUN_00a5bdd0(const NiFixedString& kKey);
-    bool SetExtraDataName(NiExtraData* extra);
     NiAVObjectPalette* FUN_00a64620();
     void NiStream_ReadMultipleLinkIDs();
     void FUN_00a67050(unsigned int flags);

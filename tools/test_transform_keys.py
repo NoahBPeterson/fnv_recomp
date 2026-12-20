@@ -44,9 +44,9 @@ PARTS.update({
         'static void ReadControllerName(', 'void NiExtraDataController::LoadBinary(',
         'void NiExtraDataController::PostLinkObject('),
     MAIN + 'niobjectnet.cpp': ('void NiExtraDataController::RefreshExtraData(',),
-    'tools/x64/fnv_native_objectnet_postlink.inl': ('std::mutex& ExtraDataLock(',),
+    'tools/x64/fnv_native_objectnet_postlink.inl': ('std::recursive_mutex& ExtraDataLock(',),
     'tools/x64/fnv_native_objectnet_stream.inl': (
-        'NiExtraData* LookupExtraData(', 'NiExtraData* NiObjectNET::GetExtraData('),
+        'int FindExtraDataIndex(', 'NiExtraData* LookupExtraData(', 'NiExtraData* NiObjectNET::GetExtraData('),
     ANIM + 'nifloatextradatacontroller.cpp': (
         'void NiColorExtraDataController::LoadBinary(', 'void NiColorExtraDataController::LinkObject('),
     ANIM + 'nicolorextradatacontroller.cpp': (

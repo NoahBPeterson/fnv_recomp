@@ -30,35 +30,7 @@ inline NiFixedString::operator const char*() const
 }
 
 
-// @fnv 0x00a5bba0
-// src: XBOX_RETAIL_PDB 0x00a5bba0
-// pdb: NiObjectNET::SetExtraDataSize | NiObjectNET.obj | retail, object-file run extension, high
-// pdb params: usSize
-// pdb locals: uiDestSize, ppkNewExtra
-bool NiObjectNET::SetExtraDataSize(unsigned short usSize)
-{
-    if (usSize == 0)
-        return false;
-
-    EnterCriticalSection(&g_NiObjectNETExtraDataLock);
-
-    if (m_usMaxSize == 0)
-    {
-        m_usMaxSize = usSize;
-        m_ppkExtra = (NiExtraData**)_NiMalloc(usSize * sizeof(NiExtraData*));
-        m_usExtraDataSize = 0;
-        LeaveCriticalSection(&g_NiObjectNETExtraDataLock);
-        return true;
-    }
-
-    m_usMaxSize = usSize;
-    NiExtraData** pNewExtraData = (NiExtraData**)_NiMalloc(usSize * sizeof(NiExtraData*));
-    fnv_zlib_memcpy(pNewExtraData, m_ppkExtra, m_usExtraDataSize * sizeof(NiExtraData*));
-    NiFree(m_ppkExtra);
-    m_ppkExtra = pNewExtraData;
-    LeaveCriticalSection(&g_NiObjectNETExtraDataLock);
-    return true;
-}
+// PC 00a5bba0: SetExtraDataSize shares the native scene lock with insertion.
 
 // @fnv 0x00a5c080
 // pdb: NiObjectNET::LoadBinary | NiObjectNET.obj | retail, upstream name already matches, high
@@ -173,36 +145,7 @@ void __fastcall AssignFixedString(char* pThis, int, char** ppkName)
     }
 }
 
-struct FUN_00a5bfa0_shell : public NiObjectNET
-{
-    void ClearExtraData();
-};
-
-extern "C" __declspec(dllimport) void __stdcall EnterCriticalSection(void*);
-extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(void*);
-
-struct NiExtraDataDeleteProxy : public NiObjectNET
-{
-    void DeleteExtraData(unsigned short);
-};
-
-// Under the extra-data lock, deletes all extra data entries, frees the extra data array, and resets the count and max size.
-// @fnv 0x00a5bfa0
-// pdb: NiObjectNET::RemoveAllExtraData | NiObjectNET.obj | retail, call graph (shared callers), medium
-// pdb locals: i
-void FUN_00a5bfa0_shell::ClearExtraData()
-{
-    EnterCriticalSection(&g_NiObjectNETExtraDataLock);
-    for (short i = static_cast<short>(m_usExtraDataSize) - 1; i >= 0; --i)
-    {
-        reinterpret_cast<NiExtraDataDeleteProxy*>(this)->DeleteExtraData(static_cast<unsigned short>(i));
-    }
-    NiFree(m_ppkExtra);
-    m_ppkExtra = 0;
-    m_usMaxSize = 0;
-    m_usExtraDataSize = 0;
-    LeaveCriticalSection(&g_NiObjectNETExtraDataLock);
-}
+// PC 00a5bfa0: RemoveAllExtraData lives with DeleteExtraData in fnv_native_objectnet_postlink.inl.
 
 extern int DAT_0109b23c;
 
@@ -455,190 +398,13 @@ void __fastcall SaveNiObjectLinks(char* self, int, VStream* kStream)
 
 // PC 0x00a5c290: shared scene CopyMemberData lives in fnv_native_objectnet_stream.inl.
 
-// Deleting destructor of an NiObjectNET-style object: drop extra data, the controller and the name, then free.
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* plAddend);
-
-class C7B0RefObject
-{
-  public:
-    virtual void Unk00();
-    virtual void DeleteThis();
-
-    long m_lRefCount;
-
-    void DecRefCount()
-    {
-        if (::InterlockedDecrement(&m_lRefCount) == 0)
-            DeleteThis();
-    }
-};
-
-template <class T> class C7B0Pointer
-{
-  public:
-    __forceinline ~C7B0Pointer()
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-    }
-
-    T* m_pObject;
-};
-
-class C7B0Object
-{
-  public:
-    virtual ~C7B0Object() throw();
-
-    int unk04;
-};
-
-class C7B0ObjectNET : public C7B0Object
-{
-  public:
-    __forceinline virtual ~C7B0ObjectNET() throw()
-    {
-        DeleteExtraData();
-    }
-
-    static void operator delete(void* pvMem, unsigned int uiSize);
-
-    void DeleteExtraData() throw();
-    C7B0ObjectNET* DestroyObject(unsigned int uiFlags);
-
-    NiFixedString m_kName;
-    C7B0Pointer<C7B0RefObject> m_spController;
-    int unk10;
-    int unk14;
-};
-
-// Runs the C7B0ObjectNET destructor and, when uiFlags has bit 0 set, frees the object, returning this.
-// @fnv 0x00a5c7b0
-C7B0ObjectNET* C7B0ObjectNET::DestroyObject(unsigned int uiFlags)
-{
-    this->C7B0ObjectNET::~C7B0ObjectNET();
-    if (uiFlags & 1)
-        C7B0ObjectNET::operator delete(this, sizeof(C7B0ObjectNET));
-    return this;
-}
+// PC 00a5c7b0 is the compiler-generated deleting destructor of NiObjectNET.
 
 // PC 0x00a5c820: the typed comparison is shared in NiObjectNETEquality.inl.
 
 // PC 0x00a5c6a0: NiObjectNET::PostLinkObject lives with the native extra-data storage.
 
-struct FUN_00a5bca0_shell : public NiObjectNET
-{
-    bool SetExtraDataName(NiExtraData*);
-};
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-
-extern char* _EmptyFS;
-class NiTexture;
-struct Holder
-{
-    bool NiObjectNET_InsertExtraData(NiTexture*);
-};
-struct RTTIName
-{
-    const char* m_pcName;
-};
-struct RTTISource
-{
-    virtual void V0();
-    virtual void V1();
-    virtual const RTTIName* GetRTTI() const;
-};
-int NiSprintf(char*, unsigned int, const char*, ...);
-char* FUN_00ec7750(const char*, const char*);
-char* CopyFilePath(char*, unsigned int, const char*, unsigned int);
-int _strcat_s(char*, unsigned int, const char*);
-void NiFree(void*);
-
-// When the extra has no name, derive one from its RTTI and index before insertion.
-// @fnv 0x00a5bca0
-// pdb: NiObjectNET::AddExtraData | NiObjectNET.obj | retail, string-set bridge, medium
-// pdb note: debug build links it to NiExtraDataController::SetExtraDataName
-// pdb params: kKey, pkExtra
-bool FUN_00a5bca0_shell::SetExtraDataName(NiExtraData* pkExtra)
-{
-    if (!pkExtra)
-        return false;
-    if (!pkExtra->m_kName.m_kHandle)
-    {
-        const char* pcRTTI = ((RTTISource*)pkExtra)->GetRTTI()->m_pcName;
-        if (pcRTTI && strlen(pcRTTI))
-        {
-            char pcSuffix[6];
-            NiSprintf(pcSuffix, 6, "ED%03d", *(unsigned short*)((char*)this + 0x14));
-            const char* pcSubstr = FUN_00ec7750(pcRTTI, "ExtraData");
-            unsigned int uiStrLength = 0;
-            if (pcSubstr > pcRTTI)
-                uiStrLength = pcSubstr - pcRTTI;
-            unsigned int uiLen = uiStrLength + strlen(pcSuffix) + 1;
-            char* pcGeneratedKey = (char*)_NiMalloc(uiLen);
-            CopyFilePath(pcGeneratedKey, uiLen, pcRTTI, uiStrLength);
-            _strcat_s(pcGeneratedKey, uiLen, pcSuffix);
-            pkExtra->SetName(::NiFixedString(static_cast<const char*>(pcGeneratedKey)));
-            NiFree(pcGeneratedKey);
-        }
-    }
-    return ((Holder*)this)->NiObjectNET_InsertExtraData((NiTexture*)pkExtra);
-}
-
-struct FUN_00a5be90_shell : public NiObjectNET
-{
-    bool DeleteExtraDataByKey(const NiFixedString& kKey);
-};
-
-// Search by interned name handle, preserving the Win32 address ordering.
-// @fnv 0x00a5be90
-// pdb: NiObjectNET::RemoveExtraData | NiObjectNET.obj | retail, call graph, high
-// pdb params: kKey
-// pdb locals: sBottom, sTop, sMiddle, dtCompare
-bool FUN_00a5be90_shell::DeleteExtraDataByKey(const NiFixedString& kKey)
-{
-    if (m_usExtraDataSize == 0)
-        return false;
-
-    EnterCriticalSection(&g_NiObjectNETExtraDataLock);
-
-    if ((const char*)kKey == _EmptyFS)
-    {
-        LeaveCriticalSection(&g_NiObjectNETExtraDataLock);
-        return false;
-    }
-
-    short sLow = 0;
-    short sHigh = m_usExtraDataSize - 1;
-    short sMiddle;
-    int dtCompare;
-
-    while (sLow <= sHigh)
-    {
-        sMiddle = (sLow + sHigh) >> 1;
-        dtCompare = static_cast<int>(reinterpret_cast<std::uintptr_t>(kKey.m_kHandle) -
-                                     reinterpret_cast<std::uintptr_t>(m_ppkExtra[sMiddle]->m_kName.m_kHandle));
-        if (dtCompare == 0)
-        {
-            ((NiExtraDataDeleteProxy*)this)->DeleteExtraData(sMiddle);
-            LeaveCriticalSection(&g_NiObjectNETExtraDataLock);
-            return true;
-        }
-        if (dtCompare > 0)
-        {
-            sLow = sMiddle + 1;
-        }
-        else
-        {
-            sHigh = sMiddle - 1;
-        }
-    }
-
-    LeaveCriticalSection(&g_NiObjectNETExtraDataLock);
-    return false;
-}
+// PC 00a5bca0, 00a5be90: AddExtraData and RemoveExtraData share the stream implementation.
 
 extern ::MemoryManager g_memoryManager;
 struct FUN_00a5c780

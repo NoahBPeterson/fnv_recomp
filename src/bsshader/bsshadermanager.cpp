@@ -3421,7 +3421,7 @@ NativeB66810* __cdecl BSShaderManager_CreateTangentSpaceSimple(NiGeometry* apGeo
         result->second = new TangentPoint3[count];
         memmove(result->GetFirst(), firstData, bytes);
         memmove(result->GetSecond(), secondData, bytes);
-        apGeom->DeleteExtraDataByKey(NiFixedString(NiGlobalStringTable::AddString(DAT_010ad7a8), 0));
+        apGeom->RemoveExtraData(NiFixedString(NiGlobalStringTable::AddString(DAT_010ad7a8), 0));
         return result;
     }
     if (!apGeom->IsTriBasedGeometry())

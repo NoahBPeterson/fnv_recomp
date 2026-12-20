@@ -2,7 +2,9 @@
 #if !defined(_M_IX86) || defined(NDEBUG)
 #error The sequence test requires Win32 with assertions enabled
 #endif
+#include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,18 +15,21 @@
 #include "NiStream.h"
 #include "NiRTTI.h"
 #include "NiControllerTypes.h"
+#include "NiSceneTypes.h"
+#include "NiSequenceStreamHelper.h"
+#include "NiStringExtraData.h"
+#include "NiTimeController.h"
 #include "NiTransformController.h"
 #include "NiTextKeyExtraData.h"
 #include "NiSequence.h"
 #include "fnv_native_allocator.h"
 #include "fnv_native_binary_stream.inl"
+#include "fnv_native_nistream.h"
 #include "archive_nif_test_stream.inl"
 #include "MemoryManagerGlobals.h"
 #include "fnv_native_file_streams.inl"
 #include "sequence_targets.inl"
 
-// Conversion of pre-4.1.0.3 files is outside this test.
-UNTESTED(NiSequence* __cdecl NiSequence_ConvertSequence(NiStream&, unsigned, const char*))
 #include "sequence_kf.inl"
 
 // Only empty controller targets use local lifetimes. Text keys and the
@@ -265,6 +270,91 @@ void checkTopObjects()
     }
 }
 
+// The old KF branch receives a populated helper, not a modern NiSequence.
+// This fixture starts after the separate legacy linked-list reader.
+void checkLegacyHelper()
+{
+    NiPointer<NiTransformController> first(new NiTransformController), last(new NiTransformController);
+    NiPointer<NiTimeController> other(new NiTimeController);
+    NiPointer<NiTextKeyExtraData> text(new NiTextKeyExtraData);
+    NiPointer<NiSequence> result;
+    {
+        NiPointer<NiObject> owner(NiSequenceStreamHelper::CreateObject());
+        assert(owner && owner->GetRTTI() == &NiSequenceStreamHelper::ms_RTTI);
+        auto& helper = *static_cast<NiSequenceStreamHelper*>(owner.m_pObject);
+        helper.SetName(NiFixedString("Walk"));
+        helper.SetControllers(first.m_pObject);
+        first->m_spNext = other.m_pObject;
+        other->m_spNext = last.m_pObject;
+
+        // AddExtraData sorts by interned handle, not name text. Ensure the text
+        // record is in the middle so its removal must compact the other rows.
+        NiFixedString tags[] = {"A", "B", "C", "D"};
+        const NiFixedString* order[] = {&tags[0], &tags[1], &tags[2], &tags[3]};
+        std::sort(order, order + 4, [](const NiFixedString* a, const NiFixedString* b) {
+            return reinterpret_cast<std::uintptr_t>(a->m_kHandle) < reinterpret_cast<std::uintptr_t>(b->m_kHandle);
+        });
+        const char* bones[] = {"Head", "Arm", "Foot"};
+        NiPointer<NiStringExtraData> names[3];
+        for (unsigned i = 0; i < 3; ++i) {
+            names[i] = new NiStringExtraData;
+            names[i]->SetName(*order[i ? i + 1 : 0]);
+            FnvNif::AssignFixedString(names[i]->m_kString, NiFixedString(bones[i]));
+            assert(helper.AddExtraData(names[i].m_pObject));
+        }
+        text->SetName(*order[1]);
+        assert(helper.AddExtraData(text.m_pObject));
+        assert(helper.m_usExtraDataSize == 4 && helper.m_ppkExtra[1] == text.m_pObject);
+
+        NiStream stream;
+        stream.InsertObject(new NiObject);
+        stream.InsertObject(&helper);
+        stream.InsertObject(nullptr);
+        stream.m_uiNifFileVersion = 0x04010003;
+        assert(!NiSequence::ConvertSequence(stream, 1, nullptr));
+        stream.m_uiNifFileVersion = 0x04010002;
+        for (unsigned index : {0u, 2u, 3u, 0xffffffffu})
+            assert(!NiSequence::ConvertSequence(stream, index, nullptr));
+        assert(helper.m_usExtraDataSize == 4 && text->GetRefCount() == 2);
+        assert(first->GetRefCount() == 2 && other->GetRefCount() == 2 && last->GetRefCount() == 2);
+
+        NiSequence::CreateFromKFFile(stream, 1, result, nullptr);
+        assert(result && result->GetRefCount() == 1 && !result->m_uiSequenceValue);
+        assert(result->m_pcName != helper.m_kName.m_kHandle && !std::strcmp(result->m_pcName, "Walk"));
+        assert(result->m_spTextKeyData.m_pObject == text.m_pObject && text->GetRefCount() == 2);
+        assert(!helper.m_ppkExtra && !helper.m_usExtraDataSize && !helper.m_usMaxSize);
+        assert(helper.m_spControllers == first.m_pObject && !first->m_spNext && !other->m_spNext && !last->m_spNext);
+        assert(first->GetRefCount() == 3 && other->GetRefCount() == 1 && last->GetRefCount() == 2);
+        auto& labels = result->m_kStringArray;
+        auto& links = result->m_kControllers;
+        assert(labels.m_usSize == 3 && labels.m_usESize == 3 && links.m_usSize == 3 && links.m_usESize == 2);
+        for (unsigned i = 0; i < 3; ++i) {
+            assert(names[i]->GetRefCount() == 1 && labels.m_pBase[i] != names[i]->GetString().m_kHandle);
+            assert(!std::strcmp(labels.m_pBase[i], bones[i]));
+        }
+        assert(links.m_pBase[0].m_pObject == first.m_pObject && !links.m_pBase[1]);
+        assert(links.m_pBase[2].m_pObject == last.m_pObject);
+    }
+    assert(first->GetRefCount() == 2 && last->GetRefCount() == 2 && text->GetRefCount() == 2);
+    result = nullptr;
+    assert(first->GetRefCount() == 1 && last->GetRefCount() == 1 && text->GetRefCount() == 1);
+
+    // Go directly through the converter so the outer reader's SetName cannot
+    // hide failure to honor an explicit name inside ConvertSequence itself.
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x04010002;
+    auto* helper = static_cast<NiSequenceStreamHelper*>(NiSequenceStreamHelper::CreateObject());
+    helper->SetName(NiFixedString("Idle"));
+    stream.InsertObject(helper);
+    char name[] = "Turn";
+    result = NiSequence::ConvertSequence(stream, 0, name);
+    name[0] = 'B';
+    assert(result && !std::strcmp(result->m_pcName, "Turn") && !std::strcmp(helper->m_kName.m_kHandle, "Idle"));
+    assert(!result->m_spTextKeyData && !result->m_kControllers.m_usSize && !result->m_kStringArray.m_usSize);
+    NiSequence::CreateFromKFFile(stream, 1, result, nullptr);
+    assert(!result);
+}
+
 void checkKFFile()
 {
     assert(NiStream::RegisterObjectLoader("NiSequence", &NiSequence::CreateObject) == 0);
@@ -301,8 +391,10 @@ int main()
     checkEmptyStream();
     assert(NiRefObject::ms_lObjectCount == before);
     checkTopObjects();
+    checkLegacyHelper();
     checkKFFile();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 NiSequence: factory, RTTI, names, growth, deferred text/controller links and ownership passed");
     std::puts("Win32 NiSequence: KF file loading, root selection, aliases, renaming and failure cleanup passed");
+    std::puts("Win32 NiSequence: preloaded legacy helper conversion, names, extras and controller ownership passed");
 }

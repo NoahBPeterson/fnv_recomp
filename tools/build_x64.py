@@ -85,9 +85,9 @@ def compile_unit(index, unit, compiler, env, out, sources, syntax_only, arch='x6
     command = [compiler, '/c', '/nologo', '/Od', '/MT', '/EHsc', '/Gy', '/bigobj', '/w',
                '/permissive', '/Zc:sizedDealloc-', '/I' + str(sources / 'include'),
                '/FI' + str(sources / 'include/fnv_x64.h'), *defines]
-    # The text key descriptor shares NiExtraData's inline RTTI identity with
-    # the native NIF registry. Use its language mode for this consumer too.
-    if source == 'src/gamebryo2.2/corelibs/nianimation/nitextkeyextradata.cpp':
+    # Both descriptors share NiExtraData's inline RTTI with the native registry.
+    if source in ('src/gamebryo2.2/corelibs/nianimation/nitextkeyextradata.cpp',
+                  'src/gamebryo2.2/corelibs/nimain/nistringextradata.cpp'):
         command.append('/std:c++17')
     if source == 'src/fallout_shared/tesfile.cpp':
         command.append('/I' + str(ROOT / 'third_party/zlib-1.2.1'))

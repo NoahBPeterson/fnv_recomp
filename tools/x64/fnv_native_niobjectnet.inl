@@ -13,16 +13,7 @@ NiObjectNET::NiObjectNET()
 
 NiObjectNET::~NiObjectNET()
 {
-    // PC 0x00a5c240/0x00a5bfa0: release the counted members, then
-    // let the fixed string and NiObject base destruct normally.
-    while (m_usExtraDataSize)
-    {
-        auto* extra = m_ppkExtra[--m_usExtraDataSize];
-        if (extra)
-            extra->NiRefObject::DecRefCount();
-    }
-    if (m_ppkExtra)
-        _NiFree_00aa10f0(m_ppkExtra);
+    RemoveAllExtraData();
     if (m_spControllers)
         m_spControllers->NiRefObject::DecRefCount();
 }

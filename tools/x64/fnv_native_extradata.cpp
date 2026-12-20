@@ -3,7 +3,6 @@
 #include "NiBooleanExtraData.h"
 #include "NiFloatExtraData.h"
 #include "NiRTTI.h"
-#include "NiStringExtraData.h"
 #include "fnv_native_extradata.h"
 #include "fnv_native_nistream.h"
 #include "fnv_native_stream_bytes.h"
@@ -15,7 +14,6 @@ using FnvNif::kExtra;
 const NiRTTI kBool("NiBooleanExtraData", &kExtra);
 const NiRTTI kFloat("NiFloatExtraData", &kExtra);
 const NiRTTI kInt("NiIntegerExtraData", &kExtra);
-const NiRTTI kString("NiStringExtraData", &kExtra);
 const NiRTTI kFlags("BSXFlags", &kInt);
 
 void ReadName(NiStream& stream, NiFixedString& name)
@@ -134,36 +132,6 @@ bool NiIntegerExtraData::IsEqual(NiObject* other) const
 }
 NiObject* NiIntegerExtraData::MakeClone(CloningProcess&) { return CloneValue(*this, &NiIntegerExtraData::m_iValue); }
 
-NiStringExtraData::~NiStringExtraData() = default;
-const NiRTTI* NiStringExtraData::GetRTTI() const { return &kString; }
-const NiFixedString& NiStringExtraData::GetString() { return m_kString; }
-void NiStringExtraData::LoadBinary(NiStream& stream)
-{
-    NiExtraData::LoadBinary(stream);
-    ReadName(stream, m_kString);
-}
-bool NiStringExtraData::RegisterStreamables(NiStream& stream)
-{
-    return NiExtraData::RegisterStreamables(stream) && stream.RegisterFixedString(m_kString);
-}
-void NiStringExtraData::SaveBinary(NiStream& stream)
-{
-    NiExtraData::SaveBinary(stream);
-    stream.WriteFixedString(m_kString);
-}
-bool NiStringExtraData::IsEqual(NiObject* other) const
-{
-    auto* typed = SameType<NiStringExtraData>(other, kString);
-    return typed && typed->m_kString.m_kHandle == m_kString.m_kHandle;
-}
-NiObject* NiStringExtraData::MakeClone(CloningProcess&)
-{
-    auto* clone = new NiStringExtraData;
-    clone->SetName(m_kName);
-    FnvNif::AssignFixedString(clone->m_kString, m_kString);
-    return clone;
-}
-
 BSXFlags::BSXFlags() { SetName(NiFixedString("BSX")); }
 const NiRTTI* BSXFlags::GetRTTI() const { return &kFlags; }
 NiObject* BSXFlags::MakeClone(CloningProcess&)
@@ -186,7 +154,6 @@ NiObject* NiExtraData_CreateObject() { return new NiExtraData; }
 NiObject* NiBooleanExtraData_CreateObject() { return new NiBooleanExtraData; }
 NiObject* NiFloatExtraData_CreateObject() { return new NiFloatExtraData; }
 NiObject* NiIntegerExtraData_CreateObject() { return new NiIntegerExtraData; }
-NiObject* NiStringExtraData_CreateObject() { return new NiStringExtraData; }
 NiObject* BSXFlags_CreateObject() { return new BSXFlags; }
 
 #include "fnv_native_bs_extra.inl"

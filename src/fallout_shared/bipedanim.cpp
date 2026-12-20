@@ -38,8 +38,8 @@ NiAVObject* BipedAnim::AttachSkinnedObject(NiNode* model, NiNode* apParentNode, 
         {
             NiNode* boneNode = GetBoneNode(BIPED_BONE_BIPED_BONE_WEAPON);
             if (boneNode)
-                boneNode->RemoveExtraDataByName(FixedStrings_QDVPG());
-            boneNode->NiObjectNET_AddExtraData(FixedStrings_QDVPG(), metadata.bones);
+                boneNode->RemoveExtraData(FixedStrings_QDVPG());
+            boneNode->AddExtraData(FixedStrings_QDVPG(), metadata.bones);
             for (unsigned int j = 0; j < model->GetNumChildren(); ++j)
             {
                 NiAVObject* child = model->GetChildAt(j);
@@ -356,10 +356,10 @@ void BipedAnim::AttachFaceGenNode(NiNode* rootNode, NiNode* objectNode, NiNode* 
                 attachment.metadata = objectNode->GetExtraData(FixedStrings_QPrn());
             if (attachment.metadata)
             {
-                pName = (NiStringExtraData*)NiObject_DynamicCast(&DAT_011f4a38, (NiProperty*)attachment.metadata);
+                pName = static_cast<NiStringExtraData*>(attachment.metadata->DynamicCast(&NiStringExtraData::ms_RTTI));
                 if (pName)
                 {
-                    NiAVObject* found = BSUtilities_GetObjectByName_004ade00(rootNode, BIPED_EXTRA_STRING(pName));
+                    NiAVObject* found = BSUtilities_GetObjectByName_004ade00(rootNode, pName->GetString());
                     attachment.parent = (NiNode*)found;
                     if (!attachment.parent)
                     {
@@ -368,7 +368,7 @@ void BipedAnim::AttachFaceGenNode(NiNode* rootNode, NiNode* objectNode, NiNode* 
                             RemoveScabard(objectNode);
                         else
                             Warning("MODELS: Could not find parent node '%s' for object '%s'.",
-                                    BIPED_STRING_TEXT(BIPED_EXTRA_STRING(pName)), BIPED_OBJECT_TEXT(objectNode));
+                                    pName->GetString().m_kHandle, BIPED_OBJECT_TEXT(objectNode));
                     }
                 }
                 else
@@ -406,10 +406,10 @@ void BipedAnim::AttachFaceGenNode(NiNode* rootNode, NiNode* objectNode, NiNode* 
                     attachment.metadata = pBackpackNode->GetExtraData(NiFixedString("UPB"));
                     if (attachment.metadata)
                     {
-                        pName = (NiStringExtraData*)NiObject_DynamicCast(&DAT_011f4a38, (NiProperty*)attachment.metadata);
+                        pName = static_cast<NiStringExtraData*>(attachment.metadata->DynamicCast(&NiStringExtraData::ms_RTTI));
                         if (pName)
                         {
-                            NiAVObject* found = BSUtilities_GetObjectByName_004ade00(rootNode, BIPED_EXTRA_STRING(pName));
+                            NiAVObject* found = BSUtilities_GetObjectByName_004ade00(rootNode, pName->GetString());
                             attachment.parent = (NiNode*)found;
                             if (attachment.parent)
                                 attachment.parent->AttachChildInAvailableSlot(static_cast<NiAVObject*>(pBackpackNode), true);
@@ -2132,7 +2132,6 @@ struct CloneContext
 struct ObjectOps : NiAVObject
 {
     NiAVObject* CloneWith(CloneContext&);
-    void ClearData();
     int ParentCount();
     void SetType(int);
 };
@@ -2188,10 +2187,10 @@ NiAVObject* __cdecl BipedAnim_LoadAndAttachAddOn(TESForm* apObject, TESModel* mo
     FUN_004af240(loaded6, result5, aeAttachmentType, apRequester);
     TESObjectREFR_AddMasterParticleAddonNodes(result5);
     NiPointer<NiExtraData> extra(result5->GetExtraData(FixedStrings_QDVPG()));
-    ((ObjectOps*)result5)->ClearData();
+    result5->RemoveAllExtraData();
     if (extra)
     {
-        result5->NiObjectNET_AddExtraData(FixedStrings_QDVPG(), extra);
+        result5->AddExtraData(FixedStrings_QDVPG(), extra);
         extra = 0;
     }
     if (result5)

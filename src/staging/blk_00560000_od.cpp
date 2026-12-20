@@ -2252,7 +2252,7 @@ void SceneSounds57::TESObjectREFR_UpdateAddonNodeSoundsRecursive(NiAVObject* apR
             {
                 if (extra.operator->())
                 {
-                    apRoot->DeleteExtraDataByKey(BGSAddonNodeSoundHandleExtra_Tag());
+                    apRoot->RemoveExtraData(BGSAddonNodeSoundHandleExtra_Tag());
                     extra->handle.Stop();
                     extra->handle.Release();
                 }
@@ -2269,7 +2269,7 @@ void SceneSounds57::TESObjectREFR_UpdateAddonNodeSoundsRecursive(NiAVObject* apR
                 position = reinterpret_cast<const PositionBits&>(apRoot->NiAVObject_GetWorldTranslate());
                 extra->handle.SetPosition(*(float*)&position.words[0], *(float*)&position.words[1], *(float*)&position.words[2]);
                 extra->handle.Play(false);
-                apRoot->SetExtraDataName(reinterpret_cast<NiExtraData*>(extra.operator->()));
+                apRoot->AddExtraData(reinterpret_cast<NiExtraData*>(extra.operator->()));
             }
         }
     }

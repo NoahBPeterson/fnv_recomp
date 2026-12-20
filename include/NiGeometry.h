@@ -111,7 +111,6 @@ class NiGeometry : public NiAVObject
     void SetFlag22(bool value);
     const NiTransform& GetWorldTransform() const;
     const char* GetName() const;
-    void DeleteExtraDataByKey(const NiFixedString& name);
 
     NiPropertyState m_PropertyState;
     NiPointer<NiGeometryData> m_spModelData;

@@ -191,7 +191,7 @@ NiNode* TESObjectDOOR::Create3DModel(TESObjectREFR* apRequester)
             if (!extra)
             {
                 extra = new BSXFlags;
-                node->NiObjectNET_AddExtraData(BSXFlags_Tag(), extra);
+                node->AddExtraData(BSXFlags_Tag(), extra);
             }
             static_cast<BSXFlags*>(extra)->BSXFlags_SetFlags(true, true);
         }

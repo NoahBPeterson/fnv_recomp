@@ -67,7 +67,8 @@ Tile::Extra::Extra(Tile* tile, NiNode* node)
 // it releases its model reference. The NiExtraData base owns the key.
 Tile::Extra::~Extra()
 {
-    TileUpdateGuard lock;
+    // A0ABE0 skips all tile work for a severed entry. GetTileFromNode
+    // takes the tile lock for its lookup when this entry is still attached.
     if (pTile) {
         pTile->pParent = Tile::GetTileFromNode(pNode ? pNode->m_pkParent : nullptr);
         pTile->spModel = static_cast<NiNode*>(nullptr);

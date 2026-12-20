@@ -8,38 +8,7 @@
 #include "../../../../include/NiExtraData.h"
 #include "../../../../include/NiTexture.h"
 
-extern "C" void(__stdcall* fnv_EnterCriticalSection)(void*);
-extern "C" void(__stdcall* fnv_LeaveCriticalSection)(void*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
-extern unsigned char DAT_011f4380;
-
-// Removes the extra-data entry at index under a critical section, releasing its reference and shifting the remaining entries down.
-// @fnv 0x00a5b990
-// pdb: NiObjectNET::DeleteExtraData | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: usExtraDataIndex
-// pdb locals: i
-void NiObjectNET::DeleteExtraData(unsigned short usExtraDataIndex)
-{
-    fnv_EnterCriticalSection(&DAT_011f4380);
-    if (usExtraDataIndex >= m_usExtraDataSize)
-    {
-        fnv_LeaveCriticalSection(&DAT_011f4380);
-        return;
-    }
-
-    if (m_ppkExtra[usExtraDataIndex])
-    {
-        NiExtraData* extra = m_ppkExtra[usExtraDataIndex];
-        if (InterlockedDecrement(reinterpret_cast<volatile long*>(&extra->m_uiRefCount)) == 0)
-            extra->DeleteThis();
-    }
-
-    for (unsigned short i = usExtraDataIndex; i < m_usExtraDataSize - 1; ++i)
-        m_ppkExtra[i] = m_ppkExtra[i + 1];
-    --m_usExtraDataSize;
-    m_ppkExtra[m_usExtraDataSize] = 0;
-    fnv_LeaveCriticalSection(&DAT_011f4380);
-}
+// PC 00a5b990: NiObjectNET::DeleteExtraData shares the native scene critical section.
 
 // @fnv 0x00a47350
 // pdb: NiTexture::LoadBinary | NiTexture.obj | debug, upstream name already matches, high

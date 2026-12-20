@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <initializer_list>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
@@ -15,6 +16,7 @@
 #include "NiObjectNET.h"
 #include "NiViewerStrings.h"
 #include "NiTextKeyExtraData.h"
+#include "NiStringExtraData.h"
 #include "fnv_native_extradata.h"
 #include "nitextkey_decls.h"
 #include "fnv_native_nistream.h"
@@ -205,6 +207,110 @@ void checkExtraViewers()
     checkExtraViewer(NiVectorExtraData_CreateObject, vector, vectorLines);
 }
 
+void checkStringExtra()
+{
+    NiPointer<NiObject> owner(NiStringExtraData_CreateObject());
+    NiExtraData parent;
+    auto& data = *static_cast<NiStringExtraData*>(owner.m_pObject);
+    assert(owner->GetRTTI() == &NiStringExtraData::ms_RTTI);
+    assert(owner->GetRTTI()->m_pkBaseRTTI == parent.GetRTTI());
+    NiStream stream;
+    const unsigned char bytes[] = {3,0,0,0, 'P','r','n', 4,0,0,0, 'H','e','a','d'};
+    readKeys(*owner, stream, 0x14010000, bytes, sizeof(bytes));
+    assert(!std::strcmp(data.m_kName.m_kHandle, "Prn") && !std::strcmp(data.GetString().m_kHandle, "Head"));
+    assert(owner->RegisterStreamables(stream) && !owner->RegisterStreamables(stream));
+    assert(stream.m_kFixedStrings.m_uiSize == 2);
+    const unsigned indices[] = {0, 1};
+    stream.m_uiNifFileVersion = 0x14010001;
+    Payload output(indices, sizeof(indices));
+    stream.m_pkOstr = &output;
+    owner->SaveBinary(stream);
+    stream.m_pkOstr = nullptr;
+    assert(output.GetPosition() == sizeof(indices));
+    NiStringExtraData copy;
+    readKeys(copy, stream, 0x14010001, indices, sizeof(indices));
+    copy.SetName(NiFixedString("Different key"));
+    assert(owner->IsEqual(&copy) && !owner->IsEqual(nullptr));
+    FnvNif::AssignFixedString(copy.m_kString, NiFixedString("Arm"));
+    assert(!owner->IsEqual(&copy));
+    TestContext clones;
+    const auto before = refs(data.GetString());
+    NiPointer<NiObject> clone(owner->CreateSharedClone(clones));
+    assert(clone && clone.m_pObject != owner.m_pObject && owner->IsEqual(clone.m_pObject));
+    assert(owner->CreateSharedClone(clones) == clone.m_pObject && refs(data.GetString()) == before + 1);
+    assert(static_cast<NiStringExtraData*>(clone.m_pObject)->m_kName.m_kHandle == data.m_kName.m_kHandle);
+    clone = nullptr;
+    assert(refs(data.GetString()) == before);
+    NiViewerStringsArray lines(0, 1);
+    owner->GetViewerStrings(&lines);
+    const char* expected[] = {"--- NiExtraData ---", "m_pcName = Prn", "--- NiStringExtraData ---", "m_kString = Head"};
+    assert(lines.m_usSize == 4 && lines.m_usESize == 4);
+    for (unsigned i = 0; i < 4; ++i) {
+        assert(!std::strcmp(lines.m_pBase[i], expected[i]));
+        _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+}
+
+// The PC calls DeleteThis before shifting slots. Re-enter the accessor
+// while the owner's lock is held, as a tile does during teardown.
+struct TrackedExtra final : NiExtraData
+{
+    NiObjectNET& owner;
+    unsigned& trace;
+    unsigned tag;
+    unsigned expectedSize;
+    TrackedExtra(NiObjectNET& node, unsigned& order, unsigned id, unsigned count)
+        : owner(node), trace(order), tag(id), expectedSize(count) {}
+    ~TrackedExtra() override
+    {
+        assert(owner.m_usExtraDataSize == expectedSize && !GetRefCount());
+        assert(owner.m_ppkExtra[expectedSize - 1] == this);
+        if (expectedSize > 1) {
+            auto* first = owner.m_ppkExtra[0];
+            assert(owner.GetExtraData(first->m_kName) == first);
+        }
+        trace = trace * 10 + tag;
+    }
+};
+
+void checkExtraRemoval()
+{
+    NiObjectNET parent;
+    unsigned trace = 0;
+    NiFixedString key("Parent");
+    NiPointer<NiExtraData> existing(new NiExtraData);
+    assert(!parent.SetExtraDataSize(0) && !parent.AddExtraData(nullptr));
+    assert(!parent.AddExtraData(NiFixedString(), existing.m_pObject) && !parent.m_ppkExtra);
+    assert(parent.AddExtraData(key, existing.m_pObject) && parent.m_usMaxSize == 1);
+    assert(!parent.AddExtraData(NiFixedString("Other"), existing.m_pObject));
+    auto* rejected = new TrackedExtra(parent, trace, 9, 2);
+    assert(!parent.AddExtraData(key, rejected) && trace == 9);
+    assert(!parent.AddExtraData(existing.m_pObject) && existing->GetRefCount() == 2);
+    assert(parent.m_usMaxSize == 3 && parent.m_usExtraDataSize == 1);
+    assert(!parent.m_ppkExtra[1] && !parent.m_ppkExtra[2]);
+    assert(!parent.RemoveExtraDataAt(1) && !parent.RemoveExtraData(NiFixedString("Absent")));
+    assert(parent.RemoveExtraData(key) && existing->GetRefCount() == 1 && !parent.m_usExtraDataSize);
+    auto* unnamed = new NiStringExtraData;
+    assert(parent.AddExtraData(unnamed) && !std::strcmp(unnamed->m_kName.m_kHandle, "NiStringED000"));
+    parent.RemoveAllExtraData();
+    assert(!parent.m_ppkExtra && !parent.m_usMaxSize && !parent.m_usExtraDataSize);
+    // Record the actual slot order after handle sorting and check that
+    // RemoveAllExtraData releases the last remaining slot each time.
+    for (const char* name : {"A", "B", "C"})
+        assert(parent.AddExtraData(NiFixedString(name), new TrackedExtra(parent, trace, 0, 0)));
+    for (unsigned i = 0; i < 3; ++i) {
+        auto* entry = static_cast<TrackedExtra*>(parent.m_ppkExtra[i]);
+        entry->tag = entry->expectedSize = i + 1;
+    }
+    parent.RemoveAllExtraData();
+    assert(trace == 9321 && !parent.m_ppkExtra && !parent.m_usMaxSize && !parent.m_usExtraDataSize);
+    assert(parent.SetExtraDataSize(1));
+    parent.m_ppkExtra[0] = nullptr;
+    parent.m_usExtraDataSize = 1;
+    assert(parent.RemoveExtraDataAt(0) && !parent.m_usExtraDataSize);
+    parent.RemoveAllExtraData();
+}
+
 void checkTextKeys()
 {
     NiFixedString start("start"), stop("stop"), name("Keys");
@@ -237,6 +343,9 @@ int main()
     assert(NiStream::RegisterObjectLoader("NiTextKeyExtraData", &NiTextKeyExtraData::CreateObject) == 0);
     checkTextKeys();
     checkExtraViewers();
+    checkStringExtra();
+    checkExtraRemoval();
+    std::puts("Win32 string extras: registration, streams, clone map, reentrant release and duplicate ownership passed");
     NiStream::UnregisterObjectLoader("NiTextKeyExtraData");
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 text keys: factory, streams, registration, equality, clone, viewer and ownership passed");

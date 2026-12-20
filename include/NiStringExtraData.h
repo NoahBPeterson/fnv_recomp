@@ -1,25 +1,25 @@
 #pragma once
 
 #include "NiExtraData.h"
+#include "NiLayoutCheck.h"
 
-#pragma pack(push, 1)
-// pdb: class NiStringExtraData, size 0x10 (here 0x35), bases: NiExtraData, 1 members
+// PC 0109D39C: one interned payload following the base extra-data key.
 class NiStringExtraData : public NiExtraData
 {
-  public:
-    virtual ~NiStringExtraData();
-    virtual void SaveBinary(NiStream& stream);
-
+public:
+    ~NiStringExtraData() override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream&) override;
+    bool RegisterStreamables(NiStream&) override;
+    void SaveBinary(NiStream&) override;
+    bool IsEqual(NiObject*) const override;
+    NiObject* MakeClone(CloningProcess&) override;
+    void GetViewerStrings(NiViewerStringsArray*) override;
     const NiFixedString& GetString();
-    virtual bool IsEqual(NiObject* other) const;
-    char BSXFlags_IsEqual(const char* apObject);
-    void SaveBinary_00a74200(NiStream& stream);
-
-    union
-    {
-        char m_kStringBuffer[1];
-        char* m_p;
-    };
-    unsigned char unk10[0x25];
+    char BSXFlags_IsEqual(const char*);
+    static const NiRTTI ms_RTTI;
+    NiFixedString m_kString;
 };
-#pragma pack(pop)
+
+FNV_NI_LAYOUT_CHECK(StringExtraSize, sizeof(NiStringExtraData), 0x10, 0x20);
+FNV_NI_LAYOUT_CHECK(StringExtraValue, offsetof(NiStringExtraData, m_kString), 0xc, 0x18);

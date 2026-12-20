@@ -12,27 +12,7 @@
 #include "../../include/bhkBlendCollisionObject.h"
 #include "../../include/NiGeometry.h"
 
-// @fnv 0x00a5bc40
-// src: XBOX_RETAIL_PDB 0x00a5bc40
-// pdb: NiObjectNET::AddExtraData | NiObjectNET.obj | retail, call graph (shared callers), high
-// pdb params: kKey, pkExtra
-bool NiAVObject::NiObjectNET_AddExtraData(const NiFixedString& kKey, NiExtraData* pkExtra)
-{
-    if (kKey.m_kHandle == NiGlobalStringTable::ms_pcEmptyString)
-        return false;
-    if (!pkExtra)
-        return false;
-    if (pkExtra->m_kName.m_kHandle == NiGlobalStringTable::ms_pcEmptyString)
-    {
-        pkExtra->SetName(kKey);
-    }
-    else
-    {
-        if (kKey.m_kHandle != pkExtra->m_kName.m_kHandle)
-            return false;
-    }
-    return NiObjectNET_InsertExtraData((void*)pkExtra);
-}
+// PC 00a5bc40: the keyed NiObjectNET overload shares InsertExtraData with scene loading.
 
 // @fnv 0x00b553d0
 // src: COMMUNITY 0x00b553d0

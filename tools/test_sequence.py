@@ -17,6 +17,8 @@ from test_pass_pool import native, section
 
 ANIM = 'src/gamebryo2.2/corelibs/nianimation/'
 TIME = 'src/gamebryo2.2/corelibs/nimain/nitimecontroller.cpp'
+HELPER = 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp'
+KF = 'src/staging/blk_00a40000_o2.cpp'
 
 
 def target_lifetimes():
@@ -39,7 +41,12 @@ def kf_bodies():
     return '\n'.join((
         section('tools/x64/fnv_file_finder.inc', 'NiFile* (*DAT_011ac224)(', end=';'),
         section('tools/x64/fnv_native_archive_io.cpp', 'NiFile* NiFile::GetFile(const char* name, OpenMode', end='}'),
-        section('src/staging/blk_00a40000_o2.cpp', 'void NiSequence::CreateFromKFFile(NiStream&'),
+        section(HELPER, 'const NiRTTI NiSequenceStreamHelper::ms_RTTI(', end=';'),
+        section(HELPER, 'const NiRTTI* NiSequenceStreamHelper::GetRTTI(', end='}'),
+        section(HELPER, 'NiObject* NiSequenceStreamHelper::CreateObject(', end='}'),
+        section(HELPER, 'NiSequenceStreamHelper::~NiSequenceStreamHelper()', end=';'),
+        section(KF, 'NiSequence* NiSequence::ConvertSequence('),
+        section(KF, 'void NiSequence::CreateFromKFFile(NiStream&'),
         section('src/gamebryo2.2/corelibs/nimain/nistream.cpp', 'void NiSequence::CreateFromKFFile(const char*'),
     ))
 

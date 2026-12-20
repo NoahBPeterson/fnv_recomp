@@ -1,5 +1,5 @@
 #pragma once
-#include "NiObject.h"
+#include <NiObject.h>
 #include "NiRTTI.h"
 
 // Both the factory and post-link cleanup compare RTTI by identity.

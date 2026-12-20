@@ -34,10 +34,12 @@ def main():
         clone = selected_bodies(native, {'fnv_native_objectnet_stream.inl': ('void NiObjectNET::CopyMemberData(',)})
         handles = selected_bodies(native, {
             'fnv_native_scene_handles.inl': ('void NiObjectNET::SetName(',),
-            'fnv_native_objectnet_postlink.inl': ('std::mutex& ExtraDataLock(',
+            'fnv_native_objectnet_postlink.inl': ('std::recursive_mutex& ExtraDataLock(',
+                                                 'void NiObjectNET::DeleteExtraData(',
                                                  'bool NiObjectNET::RemoveExtraDataAt('),
             'fnv_native_objectnet_stream.inl': ('bool NiObjectNET::SetExtraDataSize(',
-                                               'bool NiObjectNET::AddExtraData('),
+                                               'bool NiObjectNET::InsertExtraData(',
+                                               'bool NiObjectNET::AddExtraData(NiExtraData*'),
         })
         assign = selected_bodies(native, {'fnv_native_nistream_strings.cpp': ('void AssignFixedString(',)})
         extra = (native / 'fnv_native_extradata.cpp').read_text(encoding='latin1')

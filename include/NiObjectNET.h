@@ -38,8 +38,13 @@ class NiObjectNET : public NiObject
     virtual void ProcessClone(CloningProcess& kCloning);
     void GetViewerStrings(NiViewerStringsArray* strings) override;
 
+    bool InsertExtraData(NiExtraData* extra);
+    bool AddExtraData(const NiFixedString& key, NiExtraData* extra);
     bool AddExtraData(NiExtraData* extra);
+    NiPointer<NiExtraData> FindExtraData(const NiFixedString& key);
     void DeleteExtraData(unsigned short usExtraDataIndex);
+    bool RemoveExtraData(const NiFixedString& key);
+    void RemoveAllExtraData();
     bool SetExtraDataSize(unsigned short usSize);
     NiExtraData* GetExtraData(const NiFixedString& key);
     void IncRefCount();

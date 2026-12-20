@@ -9,7 +9,7 @@ NIMAIN = 'src/gamebryo2.2/corelibs/nimain/'
 UNITS = {
     NIMAIN + 'nistream.cpp', NIMAIN + 'nimainsdm.cpp', NIMAIN + 'ninode.cpp',
     NIMAIN + 'nipersistentsrctexturerendererdata.cpp',
-    NIMAIN + 'niextradata.cpp', NIMAIN + 'niintegerextradata.cpp', NIMAIN + 'nistringextradata.cpp',
+    NIMAIN + 'niextradata.cpp', NIMAIN + 'niintegerextradata.cpp',
     NIMAIN + 'nibooleanextradata.cpp', NIMAIN + 'nifloatextradata.cpp', NIMAIN + 'niobjectnet.cpp',
     NIMAIN + 'nisourcetexture.cpp',
     NIMAIN + 'nistream_h_unit.cpp',
@@ -160,16 +160,6 @@ NATIVE_EXTRA_SHELLS = {
     ),
     'nibooleanextradata.cpp': (r'void\* __cdecl NiBooleanExtraData_CreateObject\(\)',),
     'nifloatextradata.cpp': (r'void\* __cdecl NiFloatExtraData_CreateObject\(\)',),
-    'nistringextradata.cpp': (
-        r'void\* __cdecl NiStringExtraData_CreateObject\(\)',
-        r'void NiStringExtraData::SaveBinary_00a74200\(NiStream& stream\)',
-        r'void __fastcall NiStringExtraData_LoadBinary\([^\n]*\)',
-        r'bool __fastcall NiStringExtraData_RegisterStreamables\([^\n]*\)',
-        r'unsigned char __fastcall NiStringExtraData_Equals\([^\n]*\)',
-        r'NiStringExtraData\* __fastcall NiStringExtraData_Destroy\([^\n]*\)',
-        r'void\* __fastcall NiStringExtraData_CreateCopy\([^\n]*\)',
-        r'void __fastcall NiStringExtraData_GetViewerStrings\([^\n]*\)',
-    ),
 }
 UNITS.update(NIMAIN + name for name in NATIVE_EXTRA_SHELLS)
 UNITS.add('src/staging/blk_00a80000_o2.cpp')
@@ -344,20 +334,6 @@ private:
     if path == 'include/NiIntegerExtraData.h':
         return source.replace('    virtual void LoadBinary(NiStream& kStream);\n', EXTRA_VIRTUALS).replace(
             '    int m_iValue;', '    int m_iValue = 0;')
-    if path == 'include/NiStringExtraData.h':
-        return '''#pragma once
-#include "NiExtraData.h"
-
-class NiStringExtraData : public NiExtraData
-{
-public:
-    ~NiStringExtraData() override;
-''' + EXTRA_VIRTUALS + '''    bool RegisterStreamables(NiStream&) override;
-    const NiFixedString& GetString();
-    char BSXFlags_IsEqual(const char*);
-    NiFixedString m_kString;
-};
-'''
     if path == 'include/BSXFlags.h':
         return source.replace('    BSXFlags();', '    const NiRTTI* GetRTTI() const override;\n'
                               '    NiObject* MakeClone(CloningProcess&) override;\n    BSXFlags();')
@@ -369,7 +345,6 @@ public:
         return drop_functions(source, r'(?m)^template <>\ninline NiTObjectArray<NiPointer<NiAVObject> >::NiTObjectArray\([^{};]*\{')
     if path == NIMAIN + 'niobjectnet.cpp':
         for signature in (r'void NiObjectNET::(?:LoadBinary|LinkObject)\(NiStream& kStream\)',
-                          r'bool NiObjectNET::SetExtraDataSize\(unsigned short usSize\)',
                           r'unsigned int NiNode::GetNumChildren\(\)'):
             source = drop_functions(source, r'(?m)^' + signature + r'\s*\{')
         return '#include "NiStream.h"\n' + source.replace('#include "fnv_native_niobjectnet.inl"\n', '')

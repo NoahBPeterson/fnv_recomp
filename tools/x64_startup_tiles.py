@@ -159,16 +159,9 @@ void Interface_TileIsBeingDeleted(Tile* tile)
         # Construct the same member types as the native destructor.
         return replace_region(source, '// @fnv 0x00709860', None, '')
 
-    if path == 'include/NiObjectNET.h':
-        return source.replace('    bool AddExtraData(NiExtraData* extra);', '''    bool AddExtraData(NiExtraData* extra);
-    NiPointer<NiExtraData> FindExtraData(const NiFixedString& key);''')
-
     if path == 'src/gamebryo2.2/corelibs/niconsolerenderer/niconsolerenderstate.inl':
         # The native scene unit owns this lookup (and locks it with insertion).
         return drop_functions(source, r'(?m)^NiExtraData\* NiAVObject::GetExtraData\([^\n]+\)\s*\{')
-
-    if path == 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp':
-        return drop_functions(source, r'(?m)^void NiObjectNET::DeleteExtraData\([^\n]+\)\s*\{')
 
     if path == MENU + 'menu.cpp':
         # A real interned fixed string, allocated by the existing SDM routine.

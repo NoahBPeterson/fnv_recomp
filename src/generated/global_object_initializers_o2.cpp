@@ -229,8 +229,7 @@ GlobalObjectO2_00a7b610 g_011f4a0c(g_011f4a0c_arg0, g_011f4a0c_arg1);
 GlobalObjectO2_00a7b610 g_011f4a20(g_011f4a20_arg0, g_011f4a20_arg1);
 // @fnv 0x00fb5b50
 GlobalObjectO2_00a7b610 g_011f4a30(g_011f4a30_arg0, g_011f4a30_arg1);
-// @fnv 0x00fb5b70
-GlobalObjectO2_00a7b610 g_011f4a38(g_011f4a38_arg0, g_011f4a38_arg1);
+// PC 00fb5b70: NiStringExtraData::ms_RTTI is initialized by nistringextradata.cpp.
 // @fnv 0x00fb5b90
 GlobalObjectO2_00a7b610 g_011f4a40(g_011f4a40_arg0, g_011f4a40_arg1);
 // @fnv 0x00fb5bb0

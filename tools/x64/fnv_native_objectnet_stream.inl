@@ -162,38 +162,45 @@ void NiObjectNET::CopyMemberData(NiObjectNET* pkDest, CloningProcess& kCloning)
 #include "fnv_native_objectnet_postlink.inl"
 
 namespace {
-// The list is sorted on the native-width interned-name address, not text.
-NiExtraData* LookupExtraData(const NiObjectNET& object, const NiFixedString& key)
+// A5BDD0 and A5BE90 both use signed 16-bit bounds and compare the
+// difference of the interned handles, never their text.
+int FindExtraDataIndex(const NiObjectNET& object, const NiFixedString& key)
 {
     if (key.m_kHandle == NiGlobalStringTable::ms_pcEmptyString)
-        return nullptr;
-    const auto target = reinterpret_cast<std::uintptr_t>(key.m_kHandle);
-    unsigned first = 0;
-    unsigned last = object.m_usExtraDataSize;
-    while (first < last) {
-        const auto middle = first + (last - first) / 2;
+        return -1;
+    short first = 0;
+    short last = static_cast<short>(object.m_usExtraDataSize - 1);
+    while (first <= last) {
+        const int middle = (first + last) >> 1;
         auto* extra = object.m_ppkExtra[middle];
-        const auto name = reinterpret_cast<std::uintptr_t>(extra->m_kName.m_kHandle);
-        if (name == target)
-            return extra;
-        if (name < target)
-            first = middle + 1;
+        const auto diff = static_cast<std::intptr_t>(reinterpret_cast<std::uintptr_t>(key.m_kHandle) -
+            reinterpret_cast<std::uintptr_t>(extra->m_kName.m_kHandle));
+        if (!diff)
+            return middle;
+        if (diff > 0)
+            first = static_cast<short>(middle + 1);
         else
-            last = middle;
+            last = static_cast<short>(middle - 1);
     }
-    return nullptr;
+    return -1;
+}
+
+NiExtraData* LookupExtraData(const NiObjectNET& object, const NiFixedString& key)
+{
+    const int index = FindExtraDataIndex(object, key);
+    return index < 0 ? nullptr : object.m_ppkExtra[index];
 }
 }
 
 NiExtraData* NiObjectNET::GetExtraData(const NiFixedString& key)
 {
-    std::lock_guard<std::mutex> lock(ExtraDataLock());
+    std::lock_guard<std::recursive_mutex> lock(ExtraDataLock());
     return LookupExtraData(*this, key);
 }
 
 NiPointer<NiExtraData> NiObjectNET::FindExtraData(const NiFixedString& key)
 {
-    std::lock_guard<std::mutex> lock(ExtraDataLock());
+    std::lock_guard<std::recursive_mutex> lock(ExtraDataLock());
     // Pin the reference before unlocking so removal cannot free it while
     // the Tile helper reads the payload.
     return NiPointer<NiExtraData>(LookupExtraData(*this, key));
@@ -209,9 +216,15 @@ NiExtraData* NiAVObject::FUN_00a5bdd0(const NiFixedString& key)
     return NiObjectNET::GetExtraData(key);
 }
 
-void NiObjectNET::DeleteExtraData(unsigned short index)
+// @fnv 0x00a5be90
+bool NiObjectNET::RemoveExtraData(const NiFixedString& key)
 {
-    RemoveExtraDataAt(index);
+    std::lock_guard<std::recursive_mutex> lock(ExtraDataLock());
+    const int index = FindExtraDataIndex(*this, key);
+    if (index < 0)
+        return false;
+    DeleteExtraData(static_cast<unsigned short>(index));
+    return true;
 }
 
 void NiObjectNET::LoadBinary(NiStream& stream)
@@ -312,10 +325,12 @@ void NiObjectNET::LinkObject(NiStream& stream)
     }
 }
 
+// @fnv 0x00a5bba0
 bool NiObjectNET::SetExtraDataSize(unsigned short capacity)
 {
-    if (capacity <= m_usMaxSize)
-        return true;
+    if (!capacity)
+        return false;
+    std::lock_guard<std::recursive_mutex> lock(ExtraDataLock());
     auto** slots = static_cast<NiExtraData**>(_NiMalloc_00aa1070(
         static_cast<unsigned>(sizeof(*m_ppkExtra) * capacity)));
     if (!slots)
@@ -328,45 +343,72 @@ bool NiObjectNET::SetExtraDataSize(unsigned short capacity)
     return true;
 }
 
+// @fnv 0x00a5bc40
+bool NiObjectNET::AddExtraData(const NiFixedString& key, NiExtraData* extra)
+{
+    if (key.m_kHandle == NiGlobalStringTable::ms_pcEmptyString || !extra)
+        return false;
+    if (extra->m_kName.m_kHandle == NiGlobalStringTable::ms_pcEmptyString)
+        extra->SetName(key);
+    else if (extra->m_kName.m_kHandle != key.m_kHandle)
+        return false;
+    return InsertExtraData(extra);
+}
+
+// @fnv 0x00a5bca0
 bool NiObjectNET::AddExtraData(NiExtraData* extra)
 {
-    std::lock_guard<std::mutex> lock(ExtraDataLock());
-    if (!extra || m_usExtraDataSize == 0xffffu)
+    if (!extra)
         return false;
-    // Retail sorts the array by interned name address. Preserve that order
-    // because legacy lookup callers binary-search the handle, not the text.
     if (!extra->m_kName.m_kHandle) {
         const char* className = extra->GetRTTI()->m_pcName;
-        char name[256];
-        unsigned length = 0;
-        const char* suffix = std::strstr(className, "ExtraData");
-        if (suffix)
-            length = static_cast<unsigned>(suffix - className);
-        const int result = std::snprintf(name, sizeof(name), "%.*sED%03u",
-                                         static_cast<int>(length), className,
-                                         static_cast<unsigned>(m_usExtraDataSize));
-        if (result < 0 || static_cast<size_t>(result) >= sizeof(name))
-            return false;
-        extra->SetName(NiFixedString(static_cast<const char*>(name)));
+        if (className && *className) {
+            char suffix[6];
+            sprintf_s(suffix, sizeof(suffix), "ED%03d", static_cast<int>(m_usExtraDataSize));
+            const char* end = std::strstr(className, "ExtraData");
+            const auto length = end ? static_cast<unsigned>(end - className) : 0u;
+            const auto size = length + static_cast<unsigned>(std::strlen(suffix)) + 1;
+            auto* name = static_cast<char*>(_NiMalloc_00aa1070(size));
+            std::memcpy(name, className, length);
+            std::memcpy(name + length, suffix, size - length);
+            extra->SetName(NiFixedString(static_cast<const char*>(name)));
+            _NiFree_00aa10f0(name);
+        }
     }
-    const auto key = reinterpret_cast<std::uintptr_t>(extra->m_kName.m_kHandle);
-    unsigned index = 0;
-    while (index < m_usExtraDataSize) {
-        const auto current = reinterpret_cast<std::uintptr_t>(m_ppkExtra[index]->m_kName.m_kHandle);
-        if (current >= key)
-            break;
-        ++index;
-    }
-    if (index < m_usExtraDataSize && m_ppkExtra[index]->m_kName.m_kHandle == extra->m_kName.m_kHandle)
+    return InsertExtraData(extra);
+}
+
+// @fnv 0x00a5ba40
+bool NiObjectNET::InsertExtraData(NiExtraData* extra)
+{
+    if (!extra)
+        return false;
+    // PC A5BA40 inserts first. On a duplicate the new entry must go
+    // through DeleteExtraData, even when nobody else owns a reference.
+    std::lock_guard<std::recursive_mutex> lock(ExtraDataLock());
+    if (m_usExtraDataSize == 0xffffu)
         return false;
     if (m_usExtraDataSize == m_usMaxSize) {
-        const unsigned next = (std::min)(0xffffu, m_usMaxSize ? 2u * m_usMaxSize : 1u);
+        const unsigned next = (std::min)(0xffffu, 2u * m_usMaxSize + 1u);
         SetExtraDataSize(static_cast<unsigned short>(next));
     }
-    for (unsigned i = m_usExtraDataSize; i > index; --i)
-        m_ppkExtra[i] = m_ppkExtra[i - 1];
     extra->NiRefObject::IncRefCount();
+    unsigned short index = m_usExtraDataSize++;
     m_ppkExtra[index] = extra;
-    ++m_usExtraDataSize;
+    for (unsigned i = m_usExtraDataSize; i < m_usMaxSize; ++i)
+        m_ppkExtra[i] = nullptr;
+    const auto key = reinterpret_cast<std::uintptr_t>(extra->m_kName.m_kHandle);
+    while (index) {
+        const auto prev = reinterpret_cast<std::uintptr_t>(m_ppkExtra[index - 1]->m_kName.m_kHandle);
+        const auto diff = static_cast<std::intptr_t>(prev - key);
+        if (!diff) {
+            DeleteExtraData(index);
+            return false;
+        }
+        if (diff < 0)
+            break;
+        std::swap(m_ppkExtra[index], m_ppkExtra[index - 1]);
+        --index;
+    }
     return true;
 }

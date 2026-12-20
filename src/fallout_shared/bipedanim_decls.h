@@ -319,7 +319,7 @@ extern TESDataHandler* g_dataHandler;
 class BGSListForm;
 
 class SkyShaderProperty;
-extern NiRTTI DAT_011f4a38, DAT_011f9140, DAT_011f444c;
+extern NiRTTI DAT_011f9140, DAT_011f444c;
 SkyShaderProperty* NiObject_DynamicCast(const NiRTTI*, NiProperty*);
 const NiFixedString& FixedStrings_QPrn();
 class TimeGlobal
@@ -457,7 +457,6 @@ class TESHairCanBeNPCData
 #define BIPED_OBJECT_NAME(object) (*(const NiFixedString*)((TESTopicInfoData*)(object))->GetLinkToList())
 #define BIPED_STRING_TEXT(value) ((const char*)((BSFadeNode*)&(value))->FUN_0043b1b0())
 #define BIPED_OBJECT_TEXT(object) BIPED_STRING_TEXT(BIPED_OBJECT_NAME(object))
-#define BIPED_EXTRA_STRING(extra) (*(const NiFixedString*)((TESSpellList*)(extra))->GetOffsetC())
 
 struct BipedSkinTextureTarget
 {

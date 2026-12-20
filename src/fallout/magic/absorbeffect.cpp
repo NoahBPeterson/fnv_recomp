@@ -1062,7 +1062,7 @@ void AbsorbEffect::Start3D()
     if (!pkDataZ)
     {
         pkDataZ = new BoltExtraData;
-        ((NiAVObject*)spBoltNode)->NiObjectNET_AddExtraData(*reinterpret_cast<const NiFixedString*>(BSXFlags_Tag()), reinterpret_cast<NiExtraData*>(pkDataZ));
+        ((NiAVObject*)spBoltNode)->AddExtraData(*reinterpret_cast<const NiFixedString*>(BSXFlags_Tag()), reinterpret_cast<NiExtraData*>(pkDataZ));
     }
     pkDataZ->BSXFlags_SetFlags(1, 1);
 

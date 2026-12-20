@@ -5,6 +5,8 @@
 #include "fnv_native_niobject.inl"
 #include "NiPropertyLookup.inl"
 #include "../../src/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp"
+#include "fnv_native_extra_types.h"
+#include "../../src/gamebryo2.2/corelibs/nimain/nistringextradata.cpp"
 #include "fnv_native_string_table.inl"
 #include "../../src/gamebryo2.2/corelibs/nimain/nibound.cpp"
 #include "../../src/gamebryo2.2/corelibs/nimain/nipoint3.cpp"

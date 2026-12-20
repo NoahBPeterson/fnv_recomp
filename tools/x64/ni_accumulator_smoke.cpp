@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <type_traits>
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <algorithm>
 #include <climits>
@@ -113,7 +114,7 @@ static NiObject* __fastcall MakeClone(NiObject* self, void*, CloningProcess& pro
 static void __fastcall Release(NiRefObject* self, void*)
 {
     if (self == cloned) {
-        assert(!dest->m_usExtraDataSize && !self->m_uiRefCount);
+        assert(dest->m_usExtraDataSize == 1 && dest->m_ppkExtra[0] == self && !self->m_uiRefCount);
         ++removals;
         return;
     }
@@ -194,6 +195,7 @@ static void Check()
     assert(controls == 3 && releases == 2 && !dest->m_spControllers);
     assert(!replacement.get()->m_uiRefCount);
     assert(dest->RemoveExtraDataAt(0) && removals == 1);
+    assert(dest->m_usExtraDataSize == 0 && !dest->m_ppkExtra[0]);
     assert(!dest->RemoveExtraDataAt(0) && removals == 1);
     _NiFree_00aa10f0(dest->m_ppkExtra);
     cloned->SetName(NiFixedString());

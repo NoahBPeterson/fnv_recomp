@@ -40,6 +40,7 @@
 #include "../../include/NiSequence.h"
 #include "NiSequenceStreamHelper.h"
 #include "NiTextKeyExtraData.h"
+#include "NiStringExtraData.h"
 #include "NiSequenceMap.h"
 #include "../../include/NiStream.h"
 #include "../../include/NiTMapBase.h"
@@ -1517,129 +1518,51 @@ void __cdecl NiOldAnimationConverter_ConvertPathController(NiPathController* sou
         target->RemoveController(source);
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-struct RTT
-{
-    const char* name;
-    const RTT* base;
-};
-extern RTT g_011f4a38;
-struct Obj
-{
-    virtual void slot0() throw();
-    virtual void DeleteThis() throw();
-    virtual const RTT* GetType() const throw();
-    volatile long refs;
-    const char* name;
-    Obj* controller;
-    Obj** extras;
-    unsigned short count;
-    unsigned short capacity;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    Obj* next;
-    Obj* Cast(const RTT*) throw();
-    bool RemoveExtraDataAt(unsigned short) throw();
-    void ClearExtraData() throw();
-    void IncRefCount() throw()
-    {
-        InterlockedIncrement(&refs);
-    }
-    void DecRefCount() throw()
-    {
-        if (!InterlockedDecrement(&refs))
-            DeleteThis();
-    }
-};
-template <> inline NiPointer<Obj>::NiPointer(Obj* q) throw() : m_pObject(q)
-{
-    if (m_pObject)
-        m_pObject->IncRefCount();
-}
-
-template <> inline NiPointer<Obj>::~NiPointer() throw()
-{
-    if (m_pObject)
-        m_pObject->DecRefCount();
-}
-
-template <> inline NiPointer<Obj>& NiPointer<Obj>::operator=(Obj* q) throw()
-{
-    if (m_pObject != q)
-    {
-        if (m_pObject)
-            m_pObject->DecRefCount();
-        m_pObject = q;
-        if (m_pObject)
-            m_pObject->IncRefCount();
-    }
-    return *this;
-}
-
-inline bool IsKind(const RTT* type, const Obj* object) throw()
-{
-    for (const RTT* r = object->GetType(); r; r = r->base)
-        if (r == type)
-            return true;
-    return false;
-}
-inline Obj* CastInline(const RTT* type, Obj* object) throw()
-{
-    if (!object)
-        return 0;
-    return (int)IsKind(type, object) ? object : 0;
-}
-
 // @fnv 0x00a47ce0
 // src: XBOX_RETAIL_PDB 0x00a47ce0
 // pdb: NiSequence::ConvertSequence | NiSequence.obj | retail, object-file gap fill, high
 // pdb params: kStream, uiIndex, pcSequenceName
 // pdb locals: pkStringData, pkContainer, pkController, i, pkSequence, spTimeController, pkTextKeys, pkExtra, spNextTimeController
-NiSequence* __cdecl NiSequence_ConvertSequence(NiStream& stream, unsigned uiIndex, const char* pcSequenceName)
+NiSequence* NiSequence::ConvertSequence(NiStream& stream, unsigned index, const char* name)
 {
-    if (stream.m_uiNifFileVersion >= 0x04010003 || uiIndex >= stream.m_kTopObjects.m_uiSize)
+    if (stream.m_uiNifFileVersion >= 0x04010003 || index >= stream.m_kTopObjects.m_uiSize)
         return nullptr;
-    auto* object = stream.m_kTopObjects.m_pBase[uiIndex].m_pObject;
-    auto* source = object ? reinterpret_cast<Obj*>(object->DynamicCast(&NiSequenceStreamHelper::ms_RTTI)) : nullptr;
-    if (!source)
-        return 0;
-    if (!pcSequenceName)
-        pcSequenceName = source->name;
-    auto* result = new NiSequence(pcSequenceName, 12, 12);
-    result->m_uiSequenceValue = 0;
-    for (unsigned int i = 0; i < source->count; ++i)
+    auto* root = stream.m_kTopObjects.m_pBase[index].m_pObject;
+    auto* helper = root ? static_cast<NiSequenceStreamHelper*>(
+        root->DynamicCast(&NiSequenceStreamHelper::ms_RTTI)) : nullptr;
+    if (!helper)
+        return nullptr;
+
+    auto* sequence = new NiSequence(name ? name : helper->m_kName.m_kHandle, 12, 12);
+    sequence->m_uiSequenceValue = 0;
+    for (unsigned short i = 0; i < helper->m_usExtraDataSize; ++i)
     {
-        auto* extra = reinterpret_cast<NiObject*>(source->extras[i]);
-        auto* found = extra ? extra->DynamicCast(&NiTextKeyExtraData::ms_RTTI) : nullptr;
-        if (found)
+        auto* extra = helper->m_ppkExtra[i];
+        auto* keys = extra ? extra->DynamicCast(&NiTextKeyExtraData::ms_RTTI) : nullptr;
+        if (keys)
         {
-            result->SetTextKeyData(static_cast<NiTextKeyExtraData*>(found));
-            source->RemoveExtraDataAt((unsigned short)i);
+            sequence->SetTextKeyData(static_cast<NiTextKeyExtraData*>(keys));
+            helper->RemoveExtraDataAt(i);
             break;
         }
     }
-    NiPointer<Obj> controller(source->controller);
-    for (unsigned int j = 0; j < source->count; ++j)
+
+    // Legacy helpers pair each remaining string payload with one controller.
+    // The helper keeps the head. Only the links between controllers are cut.
+    NiPointer<NiTimeController> controller(helper->m_spControllers);
+    for (unsigned short i = 0; i < helper->m_usExtraDataSize; ++i)
     {
-        Obj* extra = CastInline(&g_011f4a38, source->extras[(unsigned short)j]);
-        auto* ctrl = reinterpret_cast<NiObject*>(controller.m_pObject);
-        result->AddNameControllerPair(reinterpret_cast<const char*>(extra->controller),
-            ctrl ? static_cast<NiTransformController*>(ctrl->DynamicCast(&NiControllerTypes::Transform)) : nullptr);
-        NiPointer<Obj> next(controller.m_pObject->next);
-        if (controller.m_pObject->next)
-        {
-            controller.m_pObject->next->DecRefCount();
-            controller.m_pObject->next = 0;
-        }
-        controller = next.m_pObject;
+        auto* extra = static_cast<NiStringExtraData*>(
+            helper->m_ppkExtra[i]->DynamicCast(&NiStringExtraData::ms_RTTI));
+        auto* transform = static_cast<NiTransformController*>(
+            controller->DynamicCast(&NiControllerTypes::Transform));
+        sequence->AddNameControllerPair(extra->GetString().m_kHandle, transform);
+        NiPointer<NiTimeController> next(controller->m_spNext);
+        controller->m_spNext = nullptr;
+        controller = next;
     }
-    source->ClearExtraData();
-    return result;
+    helper->RemoveAllExtraData();
+    return sequence;
 }
 
 // @fnv 0x00a47f40
@@ -1648,7 +1571,7 @@ void NiSequence::CreateFromKFFile(NiStream& stream, unsigned index, NiPointer<Ni
 {
     NiPointer<NiSequence> sequence;
     if (stream.m_uiNifFileVersion < 0x04010003)
-        sequence = NiSequence_ConvertSequence(stream, index, name);
+        sequence = ConvertSequence(stream, index, name);
     else if (index < stream.m_kTopObjects.m_uiSize)
     {
         auto* object = stream.m_kTopObjects.m_pBase[index].m_pObject;
@@ -3040,78 +2963,7 @@ char* StringTable169::NiGlobalStringTable_FindString(const char* pcString, unsig
     return 0;
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
-extern "C" __declspec(dllimport) void __stdcall fnv_EnterCriticalSection(void* cs);
-extern "C" __declspec(dllimport) void __stdcall fnv_LeaveCriticalSection(void* cs);
-extern unsigned char DAT_011f4380;
-void* __cdecl _NiMalloc_00aa1070(unsigned int size);
-void __cdecl NiFreeAlias(void*);
-extern "C" void* __cdecl memmove(void* dst, const void* src, unsigned int n);
-struct ExtraName
-{
-    const char* handle;
-    operator const char*() const
-    {
-        return handle;
-    }
-};
-
-struct Holder : NiObjectNET
-{
-    bool NiObjectNET_InsertExtraData(NiTexture* pkExtra);
-};
-// Inserts p into the sorted texture array, growing it as needed, and returns false if a duplicate name is found.
-// @fnv 0x00a5ba40
-// src: XBOX_RETAIL_PDB 0x00a5ba40 (was COMMUNITY)
-// pdb: NiObjectNET::InsertExtraData | NiObjectNET.obj | retail, call graph (shared callers), high
-// pdb params: pkExtra
-// pdb locals: i, uiDestSize, ppkNewExtra, dtCompare, pkTmpED
-bool Holder::NiObjectNET_InsertExtraData(NiTexture* pkExtra)
-{
-    if (!pkExtra)
-        return false;
-    InterlockedIncrement((volatile long*)&pkExtra->m_uiRefCount);
-    fnv_EnterCriticalSection(&DAT_011f4380);
-    if (m_usMaxSize < 1)
-    {
-        m_usExtraDataSize = m_usMaxSize = 1;
-        m_ppkExtra = (NiExtraData**)_NiMalloc_00aa1070(4);
-        m_ppkExtra[0] = (NiExtraData*)pkExtra;
-        fnv_LeaveCriticalSection(&DAT_011f4380);
-        return true;
-    }
-    if (m_usExtraDataSize == m_usMaxSize)
-    {
-        m_usMaxSize = (unsigned short)(m_usMaxSize * 2 + 1);
-        NiTexture** newData = (NiTexture**)_NiMalloc_00aa1070(m_usMaxSize * 4);
-        memmove(newData, m_ppkExtra, m_usExtraDataSize * 4);
-        NiFreeAlias(m_ppkExtra);
-        m_ppkExtra = (NiExtraData**)newData;
-    }
-    m_ppkExtra[m_usExtraDataSize] = (NiExtraData*)pkExtra;
-    ++m_usExtraDataSize;
-    unsigned short j;
-    for (j = m_usExtraDataSize; j < m_usMaxSize; ++j)
-        m_ppkExtra[j] = 0;
-    for (j = (unsigned short)(m_usExtraDataSize - 1); j > 0; --j)
-    {
-        NiTexture**& data = reinterpret_cast<NiTexture**&>(m_ppkExtra);
-        int diff = data[j - 1]->GetFilename_00a62660() - data[j]->GetFilename_00a62660();
-        if (diff == 0)
-        {
-            DeleteExtraData(j);
-            fnv_LeaveCriticalSection(&DAT_011f4380);
-            return false;
-        }
-        if (diff <= 0)
-            break;
-        NiExtraData* tmp = m_ppkExtra[j - 1];
-        m_ppkExtra[j - 1] = m_ppkExtra[j];
-        m_ppkExtra[j] = tmp;
-    }
-    fnv_LeaveCriticalSection(&DAT_011f4380);
-    return true;
-}
+// PC 00a5ba40: NiObjectNET::InsertExtraData is shared by both AddExtraData overloads.
 
 struct a53540_Counted
 {
