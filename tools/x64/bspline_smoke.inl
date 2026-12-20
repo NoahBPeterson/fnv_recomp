@@ -270,6 +270,95 @@ static void CheckSplineTransformStreams()
     }
 }
 
+static void CheckSplineFloats()
+{
+    using Plain = NiBSplineFloatInterpolator;
+    using Compact = NiBSplineCompFloatInterpolator;
+    static_assert(sizeof(Plain) == 0x24 && sizeof(Compact) == 0x2c);
+    for (bool packed : {false, true}) {
+        auto create = packed ? Compact::CreateObject : Plain::CreateObject;
+        NiPointer<NiObject> owner(create());
+        auto* track = static_cast<Plain*>(owner.m_pObject);
+        NiBSplineInterpolator& spline = *track;
+        NiInterpolator& interp = spline;
+        assert(owner->GetRTTI() == (packed ? &Compact::ms_RTTI : &Plain::ms_RTTI));
+        assert(interp.IsFloatValueSupported() && spline.IsCompressed() == packed);
+        assert(spline.GetChannelCount() == 1 && spline.GetDimension(0) == 1 && spline.GetDegree(0) == 3);
+        assert(spline.GetDimension(1) == 0 && spline.GetDegree(1) == 0 && !spline.GetChannelPosed(1));
+        spline.SetControlPointHandle(7, 1);
+        assert(spline.GetChannelHandle(1) == 0xffff && spline.GetChannelHandle(0) == 0xffff);
+        assert(spline.GetChannelPosed(0));
+        if (packed)
+            for (float f : static_cast<Compact*>(track)->m_afCompScalars)
+                assert(f == FLT_MAX);
+
+        SplineTransfer input, output;
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x14020007;
+        const float times[] = {2.f, 6.f}, value = -FLT_MAX, ranges[] = {10.f, 2.f};
+        const unsigned ids[] = {0xffffffff, 0xffffffff}, handle = 0xffff;
+        input.Append(times, sizeof(times));
+        input.Append(ids, sizeof(ids));
+        input.Append(&value, sizeof(value));
+        input.Append(&handle, sizeof(handle));
+        if (packed)
+            input.Append(ranges, sizeof(ranges));
+        stream.m_pkIstr = &input;
+        stream.m_pkOstr = &output;
+        owner->LoadBinary(stream);
+        owner->SaveBinary(stream);
+        stream.m_pkIstr = stream.m_pkOstr = nullptr;
+        assert(input.used == (packed ? 32 : 24) && output.used == input.used);
+        assert(input.calls == (packed ? 7 : 6) && input.calls == output.calls);
+        for (unsigned i = 0; i < input.calls; ++i) {
+            assert(input.widths[i] == 4 && output.widths[i] == 4);
+            assert(input.lengths[i] == (i == 6 ? 8 : 4) && output.lengths[i] == input.lengths[i]);
+        }
+        assert(!std::memcmp(input.bytes, output.bytes, input.used));
+        float out = 0.f;
+        assert(interp.UpdateFloat(2.f, nullptr, out) && out == value && interp.m_fLastTime == 2.f);
+
+        spline.m_spData = new NiBSplineData;
+        spline.m_spBasisData = new NiBSplineBasisData;
+        spline.m_spBasisData->GetBSplineBasis().m_iNumControlPoints = 4;
+        auto& data = *spline.m_spData.m_pObject;
+        const float floats[] = {-99.f, 1.f, 3.f, 5.f, 7.f};
+        const short shorts[] = {0, -32767, -32767, -32767, 32767};
+        data.m_uiControlPointCount = data.m_uiCompactControlPointCount = 5;
+        data.m_pafControlPoints = static_cast<float*>(_NiMalloc_00aa1070(sizeof(floats)));
+        data.m_pasCompactControlPoints = static_cast<short*>(_NiMalloc_00aa1070(sizeof(shorts)));
+        std::memcpy(data.m_pafControlPoints, floats, sizeof(floats));
+        std::memcpy(data.m_pasCompactControlPoints, shorts, sizeof(shorts));
+        spline.SetControlPointHandle(1, 0);
+        assert(spline.GetChannelHandle(0) == 1 && !spline.GetChannelPosed(0));
+        assert(spline.vf56(0) == 4 && spline.vf61(0) == (packed ? 8 : 16));
+        assert(interp.UpdateFloat(2.f, nullptr, out) && out == value); // Same-time cache.
+        assert(interp.UpdateFloat(4.f, nullptr, out) && out == (packed ? 8.5f : 4.f));
+        assert(interp.UpdateFloat(6.f, nullptr, out) && out == (packed ? 12.f : 7.f));
+
+        TestContext cloning;
+        NiPointer<NiObject> copy(owner->MakeClone(cloning));
+        auto* dst = static_cast<Plain*>(copy.m_pObject);
+        assert(dst != track && owner->IsEqual(dst) && dst->m_fLastTime == -FLT_MAX);
+        assert(dst->m_spData == track->m_spData && dst->m_spBasisData.m_pObject != track->m_spBasisData.m_pObject);
+        assert(dst->m_fFloatValue == out && dst->m_kFloatCPHandle == 1);
+        if (packed)
+            static_cast<Compact*>(dst)->m_afCompScalars[1] += 1.f;
+        else
+            dst->m_fFloatValue += 1.f;
+        assert(!owner->IsEqual(dst));
+        NiViewerStringsArray lines(0, 2);
+        owner->GetViewerStrings(&lines);
+        const unsigned end = lines.m_usSize - (packed ? 1 : 0);
+        assert(end >= 3 && std::strstr(lines.m_pBase[end - 3], "--- NiBSplineFloatInterpolator ---"));
+        assert(std::strstr(lines.m_pBase[end - 2], "m_fFloatValue"));
+        assert(std::strstr(lines.m_pBase[end - 1], "m_kFloatCPHandle"));
+        assert(!packed || std::strstr(lines.m_pBase[end], "--- NiBSplineCompFloatInterpolator ---"));
+        for (unsigned i = 0; i < lines.m_usSize; ++i)
+            _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+}
+
 static void CheckSplineTransforms()
 {
     using Plain = NiBSplineTransformInterpolator;

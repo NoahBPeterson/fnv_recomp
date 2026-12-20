@@ -1,33 +1,108 @@
-// gamebryo2.2/corelibs/nianimation/nibsplinecompfloatinterpolator.cpp: NiBSplineCompFloatInterpolator (10 functions)
-
+// Gamebryo NiBSplineCompFloatInterpolator and the shared float spline constructor.
 #include "../../../../include/NiBSplineCompFloatInterpolator.h"
-#include "../../../../include/NiBSplineFloatInterpolator.h"
 #include "../../../../include/NiBinaryStream.h"
+#include "../../../../include/NiMemObject.h"
+#include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiViewerStrings.h"
+#include <float.h>
 
-inline void NiBinaryStream::Read(float* values)
+// @fnv 0x00a509f0
+// The PC leaves m_fFloatValue untouched until a pose is loaded or evaluated.
+NiBSplineFloatInterpolator::NiBSplineFloatInterpolator(NiBSplineData* data, unsigned handle, NiBSplineBasisData* basis)
+    : NiBSplineInterpolator(data, basis), m_kFloatCPHandle(handle)
 {
-    unsigned int componentSize = 4;
-    m_uiAbsoluteCurrentPos += m_pfnRead(this, values, 8, &componentSize, 1);
+}
+
+// Inlined in the PC factory and clone.
+NiBSplineCompFloatInterpolator::NiBSplineCompFloatInterpolator()
+{
+    m_afCompScalars[0] = FLT_MAX;
+    m_afCompScalars[1] = FLT_MAX;
+}
+
+// @fnv 0x00a51620
+NiObject* __cdecl NiBSplineCompFloatInterpolator::CreateObject()
+{
+    void* storage = NiMemObject::operator new(sizeof(NiBSplineCompFloatInterpolator));
+    return storage ? new (storage) NiBSplineCompFloatInterpolator() : nullptr;
+}
+
+// @fnv 0x00a51520
+const NiRTTI* NiBSplineCompFloatInterpolator::GetRTTI() const
+{
+    return &ms_RTTI;
+}
+
+// @fnv 0x00a515c0
+NiObject* NiBSplineCompFloatInterpolator::MakeClone(CloningProcess& cloning)
+{
+    auto* dest = static_cast<NiBSplineCompFloatInterpolator*>(CreateObject());
+    NiBSplineFloatInterpolator::CopyMembers(dest, cloning);
+    dest->m_afCompScalars[0] = m_afCompScalars[0];
+    dest->m_afCompScalars[1] = m_afCompScalars[1];
+    return dest;
+}
+
+// @fnv 0x00a514e0
+bool NiBSplineCompFloatInterpolator::IsEqual(NiObject* other) const
+{
+    if (!NiBSplineFloatInterpolator::IsEqual(other))
+        return false;
+    const auto* rhs = static_cast<const NiBSplineCompFloatInterpolator*>(other);
+    return m_afCompScalars[0] == rhs->m_afCompScalars[0] && m_afCompScalars[1] == rhs->m_afCompScalars[1];
 }
 
 // @fnv 0x00a51660
-// pdb: NiBSplineCompFloatInterpolator::LoadBinary | NiBSplineCompFloatInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiBSplineCompFloatInterpolator::LoadBinary(NiStream& kStream)
+void NiBSplineCompFloatInterpolator::LoadBinary(NiStream& stream)
 {
-    NiBSplineFloatInterpolator::LoadBinary(kStream);
-    kStream.m_pkIstr->Read(m_afCompScalars);
+    NiBSplineFloatInterpolator::LoadBinary(stream);
+    auto* input = stream.m_pkIstr;
+    unsigned int width = sizeof(float);
+    const unsigned int bytes = input->m_pfnRead(input, m_afCompScalars, sizeof(m_afCompScalars), &width, 1);
+    input->m_uiAbsoluteCurrentPos += bytes;
 }
 
-extern int g_011f401c;
-
-// @fnv 0x00a51520
-// src: COMMUNITY 0x00a51520
-int* __cdecl NiBSplineCompFloatInterpolator_GetRTTI()
+// @fnv 0x00a516a0
+void NiBSplineCompFloatInterpolator::SaveBinary(NiStream& stream)
 {
-    return &g_011f401c;
+    NiBSplineFloatInterpolator::SaveBinary(stream);
+    auto* output = stream.m_pkOstr;
+    unsigned int width = sizeof(float);
+    const unsigned int bytes = output->m_pfnWrite(output, m_afCompScalars, sizeof(m_afCompScalars), &width, 1);
+    output->m_uiAbsoluteCurrentPos += bytes;
+}
+
+// @fnv 0x00a516e0
+void NiBSplineCompFloatInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiBSplineFloatInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+}
+
+// PC slot 60: shared true return at 00B606E0.
+bool NiBSplineCompFloatInterpolator::IsCompressed() const
+{
+    return true;
+}
+
+// @fnv 0x00a51530
+bool NiBSplineCompFloatInterpolator::UpdateFloat(float time, NiObjectNET*, float& value)
+{
+    if (m_fLastTime == time)
+    {
+        value = m_fFloatValue;
+        return true;
+    }
+    if (m_kFloatCPHandle != 0xffff)
+    {
+        const float ratio = (time - m_fStartTime) / (m_fEndTime - m_fStartTime);
+        m_spData.m_pObject->CalculateSplineValue(ratio, &m_fFloatValue, 1, m_spBasisData.m_pObject,
+            m_kFloatCPHandle, m_afCompScalars[0], m_afCompScalars[1]);
+    }
+    value = m_fFloatValue;
+    m_fLastTime = time;
+    return true;
 }
 
 struct FUN_00a52d20_shell
@@ -53,151 +128,5 @@ int __thiscall FUN_00a52d20_shell::NiBoolInterpolator_GetKeys(int* uiNumKeys, in
     *uiNumKeys = 0;
     *eType = 0;
     *ucSize = 0;
-    return 0;
-}
-
-// The unused fastcall register lets these free functions implement the original
-// member ABI. Call through a thiscall pointer so callers pass only ECX and stack arguments.
-void __fastcall NiBSplineInterpolator_ctor(NiBSplineInterpolator* self, int, int a, int b);
-extern int DAT_010997f4;
-
-// @fnv 0x00a509f0
-// pdb: NiBSplineFloatInterpolator::NiBSplineFloatInterpolator | NiBSplineFloatInterpolator.obj | retail, call graph, medium
-// pdb note: debug build links it to NiBSplinePoint3Interpolator::`scalar deleting destructor'
-// pdb params: pkData, kFloatCPHandle, pkBasisData
-NiBSplineFloatInterpolator* __fastcall InitializeFloatInterpolator(NiBSplineFloatInterpolator* self, int,
-                                                                  int a, int b, int c)
-{
-    reinterpret_cast<void (__thiscall*)(NiBSplineInterpolator*, int, int)>(NiBSplineInterpolator_ctor)(self, a, c);
-    *(int*)self = (int)&DAT_010997f4;
-    self->m_kFloatCPHandle = b;
-    return self;
-}
-
-char* __cdecl _FUN_00a7d330(const char*);
-void __fastcall SerializeToStrings(NiBSplineFloatInterpolator* self, int, StrArr* strings);
-
-// @fnv 0x00a516e0
-// pdb: NiBSplineCompFloatInterpolator::GetViewerStrings | NiBSplineCompFloatInterpolator.obj | retail, object-file run extension, low
-// pdb params: pkStrings
-void __fastcall AppendString(NiBSplineCompFloatInterpolator* self, int, StrArr* pkStrings)
-{
-    reinterpret_cast<void (__thiscall*)(NiBSplineFloatInterpolator*, StrArr*)>(SerializeToStrings)(self, pkStrings);
-    char* pszString = _FUN_00a7d330((const char*)g_011f401c);
-    unsigned int uiSize = pkStrings->m_usSize;
-    unsigned int uiMax = pkStrings->m_usMaxSize;
-    if (uiSize >= uiMax)
-    {
-        pkStrings->SetSize(uiSize + pkStrings->m_usGrowBy);
-    }
-    pkStrings->SetAt(uiSize, pszString);
-}
-
-bool __fastcall IsInterpEqual(NiBSplineFloatInterpolator* self, int, NiBSplineFloatInterpolator* object);
-
-// @fnv 0x00a514e0
-bool __fastcall Equals(NiBSplineCompFloatInterpolator* self, int, NiBSplineCompFloatInterpolator* pkObject)
-{
-    NiBSplineCompFloatInterpolator* pkDest;
-    unsigned int iIndex;
-    if (!reinterpret_cast<bool (__thiscall*)(NiBSplineFloatInterpolator*, NiBSplineFloatInterpolator*)>(IsInterpEqual)(self, pkObject))
-        return false;
-    pkDest = pkObject;
-    for (iIndex = 0; iIndex < 2; iIndex++)
-    {
-        if (self->m_afCompScalars[iIndex] != pkDest->m_afCompScalars[iIndex])
-            return false;
-    }
-    return true;
-}
-
-void __fastcall SaveFloatInterpolator(NiBSplineFloatInterpolator* self, int, NiStream& stream);
-
-// @fnv 0x00a516a0
-// pdb: NiBSplineCompFloatInterpolator::SaveBinary | NiBSplineCompFloatInterpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBSplineCompFloatInterpolator::LinkObject
-// pdb params: kStream
-void __fastcall WriteToStream(NiBSplineCompFloatInterpolator* self, int, NiStream& kStream)
-{
-    reinterpret_cast<void (__thiscall*)(NiBSplineFloatInterpolator*, NiStream&)>(SaveFloatInterpolator)(self, kStream);
-    NiBinaryStream* __restrict pkOstr = kStream.m_pkOstr;
-    unsigned int size = 4;
-    pkOstr->m_uiAbsoluteCurrentPos += pkOstr->m_pfnWrite(pkOstr, self->m_afCompScalars, 8, &size, 1);
-}
-
-// @fnv 0x00a51530
-// pdb: NiBSplineCompFloatInterpolator::Update | NiBSplineCompFloatInterpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBSplineCompFloatInterpolator::CreateClone
-// pdb params: fTime, pkInterpTarget, fValue
-// pdb locals: fNormTime
-bool __fastcall EvaluateAtTime(NiBSplineCompFloatInterpolator* self, int, float afTime, unsigned int unused, float* pfOut)
-{
-    float t;
-    if (self->m_fLastTime == afTime)
-    {
-        *pfOut = self->m_fFloatValue;
-        return true;
-    }
-    unsigned int handle = self->m_kFloatCPHandle;
-    if (handle != 0xffff)
-    {
-        t = (afTime - self->m_fStartTime) / (self->m_fEndTime - self->m_fStartTime);
-        self->m_spData.m_pObject->CalculateSplineValue(t, &self->m_fFloatValue, 1,
-            self->m_spBasisData.m_pObject, handle, self->m_afCompScalars[0], self->m_afCompScalars[1]);
-    }
-    *pfOut = self->m_fFloatValue;
-    self->m_fLastTime = afTime;
-    return true;
-}
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-static const float kMaxCompScalar = 3.402823466e+38F;
-extern int DAT_01099b2c;
-
-inline void InitializeCompFloatInterpolator(NiBSplineCompFloatInterpolator* self)
-{
-    reinterpret_cast<NiBSplineFloatInterpolator* (__thiscall*)(NiBSplineFloatInterpolator*, int, int, int)>(InitializeFloatInterpolator)(self, 0, 0xffff, 0);
-    *(int*)self = (int)&DAT_01099b2c;
-    float* pfScalars = self->m_afCompScalars;
-    pfScalars[0] = kMaxCompScalar;
-    pfScalars[1] = kMaxCompScalar;
-}
-
-void __fastcall CopyFloatInterpolator(NiBSplineFloatInterpolator* pkDest, int, NiBSplineFloatInterpolator* object, CloningProcess& cloning);
-
-// @fnv 0x00a515c0
-// pdb: NiBSplineCompFloatInterpolator::CreateClone | NiBSplineCompFloatInterpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBSplineCompFloatInterpolator::CopyMembers
-// pdb params: kCloning
-// pdb locals: pkObject
-NiBSplineCompFloatInterpolator* __fastcall CloneCompFloatInterpolator(NiBSplineCompFloatInterpolator* self, int, CloningProcess& cloning)
-{
-    NiBSplineCompFloatInterpolator* p = (NiBSplineCompFloatInterpolator*)Object_DispatchCommandFour(0x2c);
-    if (p)
-    {
-        InitializeCompFloatInterpolator(p);
-    }
-    else
-    {
-        p = 0;
-    }
-    reinterpret_cast<void (__thiscall*)(NiBSplineFloatInterpolator*, NiBSplineFloatInterpolator*, CloningProcess&)>(CopyFloatInterpolator)(self, p, cloning);
-    p->m_afCompScalars[0] = self->m_afCompScalars[0];
-    p->m_afCompScalars[1] = self->m_afCompScalars[1];
-    return p;
-}
-
-// @fnv 0x00a51620
-// src: EXE 0x00a51620
-// pdb: NiBSplineCompFloatInterpolator::CreateObject | NiBSplineCompFloatInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-NiBSplineCompFloatInterpolator* NiBSplineCompFloatInterpolator_CreateObject()
-{
-    NiBSplineCompFloatInterpolator* p = (NiBSplineCompFloatInterpolator*)NiBSplineCompFloatInterpolator::operator new(0x2c);
-    if (p)
-    {
-        InitializeCompFloatInterpolator(p);
-        return p;
-    }
     return 0;
 }

@@ -24,6 +24,7 @@ extern int DAT_0109750c;
 #include "../../include/NiObject.h"
 #include "../../include/NiBoolData.h"
 #include "../../include/NiBSplineData.h"
+#include "../../include/NiBSplineFloatInterpolator.h"
 #include "../../include/NiObjectNET.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiRefObject.h"
@@ -354,27 +355,11 @@ void* __fastcall DeleteSequenceMapBase(SequenceMapBase* map, void*, unsigned cha
     return map;
 }
 
-extern int DAT_010997f4;
-struct BaseHolder
-{
-    void NiBSplineInterpolator_ctor(int, int);
-};
-// Allocates a 0x24-byte BSFadeNode, initialises it via FUN_00a57f20, sets its vtable and a 0xffff field, and returns it (or null).
 // @fnv 0x00a50ad0
-// src: EXE 0x00a50ad0
-// pdb: NiBSplineFloatInterpolator::CreateObject | NiBSplineFloatInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiBSplineFloatInterpolator_CreateObject()
+NiObject* __cdecl NiBSplineFloatInterpolator::CreateObject()
 {
-    void* p = NiObject::operator new(0x24);
-    if (p)
-    {
-        ((BaseHolder*)p)->NiBSplineInterpolator_ctor(0, 0);
-        *(int*)p = (int)&DAT_010997f4;
-        *(int*)((char*)p + 0x20) = 0xffff;
-        return p;
-    }
-    return 0;
+    void* storage = NiMemObject::operator new(sizeof(NiBSplineFloatInterpolator));
+    return storage ? new (storage) NiBSplineFloatInterpolator : nullptr;
 }
 
 void __fastcall _Call_a5d3a0(void*);
@@ -651,27 +636,13 @@ void* __fastcall DeleteSequencePointerMap(SequencePointerMap* map, void*, unsign
     return map;
 }
 
-namespace fnv_00a50aa0 {
-struct A51BF0Base
-{
-    void* __thiscall NiBSplineInterpolator_CopyMembers(void* pkDest, void* kCloning);
-};
-struct FUN_00a50aa0_class : A51BF0Base
-{
-    void NiBSplineFloatInterpolator_CopyMembers(void* pkDest, void* kCloning);
-};
-// Copies the base part via FUN_00a57fd0, then copies the float at offset 0x1c and the int at offset 0x20 from this into dst.
 // @fnv 0x00a50aa0
-// src: GAMEBRYO_LIB 0x00a50aa0
-// pdb: NiBSplineFloatInterpolator::CopyMembers | NiBSplineFloatInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void FUN_00a50aa0_class::NiBSplineFloatInterpolator_CopyMembers(void* pkDest, void* kCloning)
+void NiBSplineFloatInterpolator::CopyMembers(NiBSplineFloatInterpolator* dest, CloningProcess& cloning)
 {
-    NiBSplineInterpolator_CopyMembers(pkDest, kCloning);
-    *(float*)((char*)pkDest + 0x1c) = *(float*)((char*)this + 0x1c);
-    *(int*)((char*)pkDest + 0x20) = *(int*)((char*)this + 0x20);
+    NiBSplineInterpolator::CopyMembers(dest, cloning);
+    dest->m_fFloatValue = m_fFloatValue;
+    dest->m_kFloatCPHandle = m_kFloatCPHandle;
 }
-}  // namespace fnv_00a50aa0
 
 // @fnv 0x00a537f0
 NiObject* __cdecl NiBoolData::CreateObject()

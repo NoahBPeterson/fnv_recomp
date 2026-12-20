@@ -8,6 +8,7 @@
 #include "NiBSplineData.h"
 #include "NiBSplineBasisData.h"
 #include "NiBSplineCompTransformInterpolator.h"
+#include "NiBSplineCompFloatInterpolator.h"
 #include "NiPathInterpolator.h"
 #include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
@@ -140,13 +141,13 @@ const NiRTTI NiBSplineTransformInterpolator::ms_RTTI("NiBSplineTransformInterpol
 // @fnv 0x00fb5230
 GlobalObjectO2_00a7b610 g_011f3ff4(g_011f3ff4_arg0, g_011f3ff4_arg1);
 // @fnv 0x00fb5250
-GlobalObjectO2_00a7b610 g_011f3ffc(g_011f3ffc_arg0, g_011f3ffc_arg1);
+const NiRTTI NiBSplineFloatInterpolator::ms_RTTI("NiBSplineFloatInterpolator", &NiBSplineInterpolator::ms_RTTI);
 // @fnv 0x00fb52c0
 const NiRTTI NiBSplineCompTransformInterpolator::ms_RTTI("NiBSplineCompTransformInterpolator", &NiBSplineTransformInterpolator::ms_RTTI);
 // @fnv 0x00fb52e0
 GlobalObjectO2_00a7b610 NiBSplineCompPoint3Interpolator_ms_RTTI(g_011f4014_arg0, g_011f4014_arg1);
 // @fnv 0x00fb5300
-GlobalObjectO2_00a7b610 g_011f401c(g_011f401c_arg0, g_011f401c_arg1);
+const NiRTTI NiBSplineCompFloatInterpolator::ms_RTTI("NiBSplineCompFloatInterpolator", &NiBSplineFloatInterpolator::ms_RTTI);
 // @fnv 0x00fb5320
 GlobalObjectO2_00a7b610 g_011f4024(g_011f4024_arg0, g_011f4024_arg1);
 // @fnv 0x00fb5340
