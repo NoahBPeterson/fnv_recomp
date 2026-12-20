@@ -19,12 +19,9 @@ public:
 
     TimedAnimationKey* GetFloatKeys(unsigned int& numKeys, NiAnimationKey::KeyType& keyType,
                                     unsigned char& keySize);
-    void __thiscall SaveBinary_00a57b00(NiStream& stream);
-    bool IsEqual_00a57b20(NiFloatController* other);
     void CopyInterpTo(NiFloatController* destination, void* process);
     void AppendString(StrArr* strings);
     void FUN_00a6cfe0(NiFloatController* destination, void* process);
-    bool NiTimeController_IsEqual(NiFloatController* other);
     void FUN_00a6d830(StrArr* strings);
 
     unsigned int m_uiLastIdx; // src: XBOX_RETAIL_PDB +0x34 (old: unk34)

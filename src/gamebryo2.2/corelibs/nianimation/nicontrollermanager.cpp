@@ -873,45 +873,24 @@ inline unsigned int NiBinaryStream::BinaryWrite(const void* pvBuffer, unsigned i
     return uiBytesWritten;
 }
 
-// The shared stream keeps its backing-stream field in the opaque layout.
-inline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x250);
-}
-
-template <class T> inline unsigned int WriteStreamValue(NiBinaryStream* stream, const T* value)
-{
-    unsigned int uiSize = sizeof(T);
-    return stream->BinaryWrite(value, sizeof(T), &uiSize, 1);
-}
-
 template <class T> inline void SerializeValue(NiStream& stream, const T& value)
 {
-    WriteStreamValue(stream.GetBinaryStream(), &value);
+    unsigned width = sizeof(T);
+    stream.m_pkOstr->BinaryWrite(&value, width, &width, 1);
 }
 
-extern "C" void SaveTimeController();
-
-// Calls FUN_00a6d730, writes m_bFlag and m_usArraySize, saves link IDs for each non-null m_ppArray entry and for m_pkLast.
 // @fnv 0x00a2e9f0
-// src: XBOX_PDB 0x00a2e9f0
-// pdb: NiControllerManager::SaveBinary | NiControllerManager.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: uiNumSequences, bCumulative, ui, pkSequence
-void __fastcall NiControllerManager_SaveBinary(NiControllerManager* self, int, NiStream& stream)
+void NiControllerManager::SaveBinary(NiStream& stream)
 {
-    ((void (__thiscall*)(NiTimeController*, NiStream&))&SaveTimeController)(self, stream);
-    bool bFlag = self->m_bCumulative;
-    SerializeValue(stream, bFlag);
-    unsigned int uiSize = self->m_kSequenceArray.m_usSize;
-    SerializeValue(stream, uiSize);
-    for (unsigned int i = 0; i < uiSize; i++)
-    {
-        void* pkObj = self->m_kSequenceArray.m_pBase[i].m_pObject;
-        if (pkObj)
-            stream.SaveLinkID(reinterpret_cast<const NiObject*>(pkObj));
-    }
-    stream.SaveLinkID(reinterpret_cast<const NiObject*>(self->m_spControllerManager.m_pObject));
+    NiTimeController::SaveBinary(stream);
+    SerializeValue(stream, m_bCumulative);
+    // The PC writes the full 32-bit array extent, but skips null links.
+    const unsigned count = m_kSequenceArray.m_usSize;
+    SerializeValue(stream, count);
+    for (unsigned i = 0; i < count; ++i)
+        if (auto* sequence = m_kSequenceArray.m_pBase[i].m_pObject)
+            stream.SaveLinkID(sequence);
+    stream.SaveLinkID(m_spControllerManager.m_pObject);
 }
 
 void __stdcall FUN_00a6d5e0(NiAVObject*);
@@ -1109,10 +1088,6 @@ struct FNV_Comparable
     virtual void v22();
     virtual bool NiTimeController_IsEqual(FNV_Comparable* rhs);
 };
-struct FNV_EqualBase
-{
-    bool NiTimeController_IsEqual(FNV_EqualBase* rhs);
-};
 
 // Compares this controller manager with rhs: base equality, map entries by key, then each object pointer pair, returning false on any mismatch.
 // @fnv 0x00a2e320
@@ -1123,7 +1098,7 @@ struct FNV_EqualBase
 bool __fastcall NiControllerManager_IsEqual(NiControllerManager* self, int, NiControllerManager* apOther)
 {
     NiControllerManager* other = apOther;
-    if (!reinterpret_cast<FNV_EqualBase*>(self)->NiTimeController_IsEqual(reinterpret_cast<FNV_EqualBase*>(other)))
+    if (!self->NiTimeController::IsEqual(other))
         return false;
     if (self->m_kSequenceArray.m_usSize != other->m_kSequenceArray.m_usSize)
         return false;

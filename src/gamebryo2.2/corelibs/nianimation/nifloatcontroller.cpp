@@ -1,13 +1,3 @@
-// BaseHack_nifloatcontroller: local type (was include/BaseHack.h, which had no evidence of one real class); its methods are 0x00a57130 NiExtraDataController::SaveBinary, 0x00a6d730 NiTimeController::SaveBinary, 0x00c31b80 NiPSysVolumeEmitter::IsEqual
-class NiObject;
-struct NiStream;
-
-class BaseHack_nifloatcontroller
-{
-public:
-    void __thiscall FUN_00a6d730(NiStream&);
-    bool FUN_00c31b80(NiObject*);
-};
 #include "../../../../include/NiFloatController.h"
 #include "../../../../include/NiFloatData.h"
 #include "../../../../include/StrArr.h"
@@ -102,13 +92,10 @@ bool NiFloatController::RegisterStreamables(NiStream& stream)
 }
 
 // @fnv 0x00a57b00
-// src: XBOX_PDB 0x00a57b00
-// pdb: NiBoolInterpController::CopyMembers | NiBoolInterpController.obj | debug, object-file run extension, low
-// pdb params: pkDest, kCloning
-void __thiscall NiFloatController::SaveBinary_00a57b00(NiStream& stream)
+void NiFloatController::SaveBinary(NiStream& stream)
 {
-    ((BaseHack_nifloatcontroller*)this)->FUN_00a6d730(stream);
-    stream.SaveLinkID(reinterpret_cast<const NiObject*>(m_spFloatData));
+    NiTimeController::SaveBinary(stream);
+    stream.SaveLinkID(m_spFloatData);
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -202,21 +189,10 @@ NiFloatController::~NiFloatController()
 
 // Compare the controller base and the referenced float data.
 // @fnv 0x00a57b20
-// src: XBOX_PDB 0x00a57b20
-// pdb: NiBoolInterpController::LoadBinary | NiBoolInterpController.obj | debug, object-file run extension, low
-// pdb params: kStream
-bool NiFloatController::IsEqual_00a57b20(NiFloatController* other)
+bool NiFloatController::IsEqual(NiObject* object) const
 {
-    if (!NiTimeController_IsEqual(other))
-    {
+    if (!NiTimeController::IsEqual(object))
         return false;
-    }
-    NiFloatData* pInterface = m_spFloatData;
-    NiFloatData* pOtherInterface = other->m_spFloatData;
-    unsigned char bResult = static_cast<const NiObject*>(pInterface)->IsEqual(pOtherInterface);
-    if (bResult != 0)
-    {
-        return true;
-    }
-    return false;
+    const auto* other = static_cast<const NiFloatController*>(object);
+    return m_spFloatData->IsEqual(other->m_spFloatData);
 }

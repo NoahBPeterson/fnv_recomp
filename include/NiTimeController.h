@@ -40,9 +40,12 @@ public:
 
     NiTimeController();
     virtual ~NiTimeController();
+    const NiRTTI* GetRTTI() const override;
     virtual void LoadBinary(NiStream& kStream);
     virtual void LinkObject(NiStream& stream);
     virtual bool RegisterStreamables(NiStream& stream);
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* other) const override;
     virtual void ProcessClone(CloningProcess& process);
     void CopyMemberData(NiTimeController* dest, CloningProcess& process);
 
@@ -55,8 +58,16 @@ public:
     virtual bool IsGeometryController() const { return false; } // PC slot 40, 0047C850
     virtual float ComputeScaledTime(float time);
     virtual void OnPreDisplay() {} // PC slot 42, 00A29680 returns immediately.
-    virtual void Unk_2B();
+    virtual bool IsStreamable() const { return true; } // PC slot 43, 008D0360
     virtual void Unk_2C();
+
+    // PC A5C661 and A6D750 filter the saved link, not the registered chain.
+    static NiTimeController* FirstStreamable(NiTimeController* current)
+    {
+        while (current && !current->IsStreamable())
+            current = current->m_spNext.m_pObject;
+        return current;
+    }
 
     void SetFrequency(float frequency);
     float GetFrequency() const;

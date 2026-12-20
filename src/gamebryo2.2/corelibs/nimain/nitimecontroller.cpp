@@ -108,34 +108,30 @@ void __cdecl NiNoInterp::Color(float, const char*, const char*, void* out)
 // pdb: NiTimeController::IsEqual | NiTimeController.obj | retail, upstream name already matches, high
 // pdb params: pkObject
 // pdb locals: pkControl
-bool __fastcall NiTimeController_IsEqual(NiTimeController* pThis, int edx, NiObject* pkObject)
+bool NiTimeController::IsEqual(NiObject* object) const
 {
-    NiTimeController* pkControl = (NiTimeController*)pkObject;
-    if (pThis->IsSameAs(pkObject) && pThis->m_uiObjectFlags == pkControl->m_uiObjectFlags &&
-        pThis->m_fFrequency == pkControl->m_fFrequency && pThis->m_fPhase == pkControl->m_fPhase &&
-        pThis->m_fLoKeyTime == pkControl->m_fLoKeyTime && pThis->m_fHiKeyTime == pkControl->m_fHiKeyTime)
-    {
-        if ((pThis->m_pkTarget && !pkControl->m_pkTarget) || (!pThis->m_pkTarget && pkControl->m_pkTarget))
-            return false;
-        return true;
-    }
-    return false;
+    if (!NiObject::IsEqual(object))
+        return false;
+    const auto* other = static_cast<const NiTimeController*>(object);
+    return m_uiObjectFlags == other->m_uiObjectFlags &&
+           m_fFrequency == other->m_fFrequency && m_fPhase == other->m_fPhase &&
+           m_fLoKeyTime == other->m_fLoKeyTime && m_fHiKeyTime == other->m_fHiKeyTime &&
+           (m_pkTarget != nullptr) == (other->m_pkTarget != nullptr);
 }
 
 
 // PC 0x00a6cd00: the controller count is shared in NiObjectNETEquality.inl.
 
-extern const float DAT_01015f5c;
+// PC 01015F5C holds FF7FFFFF, not IEEE negative infinity.
+static const float kNegInfinity = -3.402823466e+38f;
 
 // @fnv 0x00a6cd10
-// pdb: NiTimeController::Start | NiTimeController.obj | debug, vtable slot, medium
-// pdb params: fTime
-void __fastcall InitStartTime(NiTimeController* p, int edx, float fTime)
+void NiTimeController::Start(float time)
 {
-    p->m_uiObjectFlags |= 8;
-    p->m_fLastTime = DAT_01015f5c;
-    if (p->m_uiObjectFlags & 1)
-        p->m_fStartTime = fTime;
+    m_uiObjectFlags |= ACTIVE_MASK;
+    m_fLastTime = kNegInfinity;
+    if (m_uiObjectFlags & ANIMTYPE_MASK)
+        m_fStartTime = time;
 }
 
 
@@ -154,10 +150,6 @@ bool NiTimeController::RegisterStreamables(NiStream& kStream)
     return true;
 }
 
-// Stops a time controller: clears the ACTIVE flag and applies the
-// negative-infinity sentinel (-FLT_MAX) to the last time and, for
-// init-type controllers, to the start time as well.
-static const float kNegInfinity = -3.402823466e+38f;
 
 
 
@@ -418,7 +410,7 @@ void __cdecl NiTimeController_StartAnimations(TCTimeNode* pkObj)
     TCTimeNode* p = pkObj->m_pChildObject;
     while (p != 0)
     {
-        p->Slot35(DAT_01015f5c);
+        p->Slot35(kNegInfinity);
         p = p->m_pNext;
     }
 
@@ -509,24 +501,16 @@ template <class T> inline void Save_a6d730(NiStream& stream, T& value)
 // pdb: NiTimeController::SaveBinary | NiTimeController.obj | retail, vtable slot, high
 // pdb params: kStream
 // pdb locals: pkController
-inline bool CanSaveController(NiTimeController* controller)
+void NiTimeController::SaveBinary(NiStream& stream)
 {
-    typedef bool (__thiscall* Query)(NiTimeController*);
-    return reinterpret_cast<Query>((*reinterpret_cast<void***>(controller))[43])(controller);
-}
-void __fastcall SaveTimeController(NiTimeController* controller, int, NiStream& stream)
-{
-    controller->NiObject::SaveBinary(stream);
-    NiTimeController* next = controller->m_spNext.m_pObject;
-    while (next && !CanSaveController(next))
-        next = next->m_spNext.m_pObject;
-    stream.SaveLinkID(next);
-    Save_a6d730(stream, controller->m_uiObjectFlags);
-    Save_a6d730(stream, controller->m_fFrequency);
-    Save_a6d730(stream, controller->m_fPhase);
-    Save_a6d730(stream, controller->m_fLoKeyTime);
-    Save_a6d730(stream, controller->m_fHiKeyTime);
-    stream.SaveLinkID(controller->m_pkTarget);
+    NiObject::SaveBinary(stream);
+    stream.SaveLinkID(FirstStreamable(m_spNext.m_pObject));
+    Save_a6d730(stream, m_uiObjectFlags);
+    Save_a6d730(stream, m_fFrequency);
+    Save_a6d730(stream, m_fPhase);
+    Save_a6d730(stream, m_fLoKeyTime);
+    Save_a6d730(stream, m_fHiKeyTime);
+    stream.SaveLinkID(m_pkTarget);
 }
 
 extern const char* DAT_011f49e4;

@@ -14,7 +14,8 @@ UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
-UNTESTED(void NiTimeController::Unk_2B())
+UNTESTED(void NiTimeController::SaveBinary(NiStream&))
+UNTESTED(bool NiTimeController::IsEqual(NiObject*) const)
 UNTESTED(void NiTimeController::Unk_2C())
 #define UNTESTED_INTERP(T) \
     UNTESTED(const NiRTTI* T::GetRTTI() const) \

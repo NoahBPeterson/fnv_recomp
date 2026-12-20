@@ -94,50 +94,13 @@ void* __thiscall NiUVController::DestroyIfFlagged(unsigned int flags)
     return this;
 }
 
-struct MyOstr
-{
-    int _0;
-    int _4;
-    void* _8;
-    int(__cdecl* _C)(MyOstr*, void*, unsigned int, unsigned int*, unsigned int);
-    int Write(void* pBuf, unsigned int uiSize)
-    {
-        unsigned int ui = uiSize;
-        int i = _C(this, pBuf, uiSize, &ui, 1);
-        _4 += i;
-        return i;
-    }
-};
-struct MyStream
-{
-    virtual void f00();
-    virtual void f01();
-    virtual void f02();
-    virtual void f03();
-    virtual void f04();
-    virtual void f05();
-    virtual void f06();
-    virtual void f07();
-    virtual void f08();
-    virtual void f09();
-    virtual void f10();
-    virtual void f11();
-    virtual void SaveObject(void* p);
-    char _004[0x24C];
-    MyOstr* m_pBackingStream;
-};
-struct Base44
-{
-    void FUN_00a6d730(MyStream* kStream);
-};
-
-// Keep the stream argument opaque across the approved and working NiStream tags.
 // @fnv 0x00a46070
-void __fastcall SaveUVController(NiUVController* controller, void*, MyStream* kStream)
+void NiUVController::SaveBinary(NiStream& stream)
 {
-    ((Base44*)controller)->FUN_00a6d730(kStream);
-    kStream->m_pBackingStream->Write(&controller->m_usTextureSet, 2);
-    kStream->SaveObject(controller->m_spUVData.m_pObject);
+    NiTimeController::SaveBinary(stream);
+    unsigned width = sizeof(m_usTextureSet);
+    stream.m_pkOstr->BinaryWrite(&m_usTextureSet, width, &width, 1);
+    stream.SaveLinkID(m_spUVData.m_pObject);
 }
 
 struct BaseCall
@@ -324,32 +287,19 @@ void NiUVController::LoadBinary(NiStream& stream)
     stream.ReadLinkID();
 }
 
-struct UVControllerBaseComparison
-{
-    bool IsEqual(UVControllerBaseComparison* object);
-};
-
-
 // @fnv 0x00a459a0
-// pdb: NiUVController::IsEqual | NiUVController.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkCtrl
-bool NiUVController::IsEqual(NiObject* pkObject) const
+bool NiUVController::IsEqual(NiObject* object) const
 {
-    NiUVController* pkOther = (NiUVController*)pkObject;
-    if (!((UVControllerBaseComparison*)this)->IsEqual((UVControllerBaseComparison*)pkOther))
+    if (!NiTimeController::IsEqual(object))
         return false;
-
-    if (m_usTextureSet != pkOther->m_usTextureSet)
+    const auto* other = static_cast<const NiUVController*>(object);
+    if (m_usTextureSet != other->m_usTextureSet)
         return false;
-
-    if ((m_spUVData.m_pObject == nullptr) != (pkOther->m_spUVData.m_pObject == nullptr))
-        return false;
-
-    if (m_spUVData && !static_cast<const NiObject*>((NiUVData*)m_spUVData)->IsEqual((NiUVData*)pkOther->m_spUVData))
-        return false;
-
-    return true;
+    auto* data = m_spUVData.m_pObject;
+    auto* rhs = other->m_spUVData.m_pObject;
+    if (!data || !rhs)
+        return data == rhs;
+    return data->IsEqual(rhs);
 }
 
 struct CloneableObj

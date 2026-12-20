@@ -15,5 +15,6 @@ void NiTimeController::Stop() { std::abort(); }
 void NiTimeController::Update(NiUpdateData&) { std::abort(); }
 void NiTimeController::SetTarget(NiObjectNET*) { std::abort(); }
 float NiTimeController::ComputeScaledTime(float) { std::abort(); }
-void NiTimeController::Unk_2B() { std::abort(); }
+void NiTimeController::SaveBinary(NiStream&) { std::abort(); }
+bool NiTimeController::IsEqual(NiObject*) const { std::abort(); }
 void NiTimeController::Unk_2C() { std::abort(); }

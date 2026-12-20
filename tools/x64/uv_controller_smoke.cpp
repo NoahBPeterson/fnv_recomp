@@ -48,16 +48,11 @@ NiUVData::~NiUVData() = default;
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
-UNTESTED(void NiTimeController::Start(float))
-UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
-UNTESTED(void NiTimeController::Unk_2B())
 UNTESTED(void NiTimeController::Unk_2C())
 UNTESTED(const NiRTTI* NiUVController::GetRTTI() const)
 UNTESTED(NiObject* NiUVController::MakeClone(CloningProcess&))
-UNTESTED(void NiUVController::SaveBinary(NiStream&))
-UNTESTED(bool NiUVController::IsEqual(NiObject*) const)
 UNTESTED(void NiUVController::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(const NiRTTI* NiUVData::GetRTTI() const)
 UNTESTED(void NiUVData::LoadBinary(NiStream&))
@@ -343,6 +338,134 @@ void checkUVRegistration()
     assert(!next->RegisterStreamables(shared));
 }
 
+template<unsigned N> void checkSaved(NiObject& object, NiStream& stream, const unsigned char (&expected)[N])
+{
+    struct Output final : NiBinaryStream { unsigned char bytes[N]; } output;
+    output.m_pfnWrite = [](NiBinaryStream* io, const void* src, unsigned n, unsigned* width, unsigned count) {
+        auto& out = *static_cast<Output*>(io);
+        assert(count == 1 && width && *width == n && out.GetPosition() + n <= N);
+        std::memcpy(out.bytes + out.GetPosition(), src, n);
+        return n;
+    };
+    stream.m_pkOstr = &output;
+    object.SaveBinary(stream);
+    stream.m_pkOstr = nullptr;
+    assert(output.GetPosition() == N && std::memcmp(output.bytes, expected, N) == 0);
+}
+
+void checkUVSave()
+{
+    struct Skipped final : NiUVController {
+        mutable unsigned queries = 0;
+        bool IsStreamable() const override { ++queries; return false; }
+    };
+    NiPointer<NiObjectNET> target(new NiObjectNET);
+    NiPointer<NiUVController> uv(new NiUVController{});
+    auto* hidden = new Skipped{};
+    auto* visible = new NiUVController{};
+    hidden->m_spNext = visible;
+    hidden->IncRefCount(); // NiObjectNET releases its controller head.
+    target->m_spControllers = hidden;
+    uv->m_spNext = hidden;
+    uv->m_pkTarget = target.m_pObject;
+    uv->m_uiObjectFlags = 0x01bd;
+    uv->m_fFrequency = 2.5f;
+    uv->m_fPhase = -0.5f;
+    uv->m_fLoKeyTime = -3;
+    uv->m_fHiKeyTime = 7;
+    uv->m_usTextureSet = 0xfedc;
+    uv->m_spUVData = new NiUVData{};
+
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x0a000100; // Save never emits the legacy group or translates flags.
+    assert(target->RegisterStreamables(stream) && uv->RegisterStreamables(stream));
+    assert(stream.m_kObjects.m_uiSize == 5 && stream.GetLoadedObject(1) == hidden);
+    assert(stream.GetLoadedObject(2) == visible && stream.GetLoadedObject(4) == uv->m_spUVData.m_pObject);
+    assert(hidden->queries == 0 && visible->IsStreamable());
+    ControllerInput pending(false);
+    stream.m_pkIstr = &pending;
+    stream.ReadLinkID();
+    stream.m_pkIstr = nullptr;
+
+    // A6D730 writes the filtered next ID, flags, timing fields and target.
+    // A46070 appends the two-byte texture set and UV data ID, without padding.
+    const unsigned char record[32] = {
+        2, 0, 0, 0, 0xbd, 1,
+        0, 0, 0x20, 0x40, 0, 0, 0, 0xbf, 0, 0, 0x40, 0xc0, 0, 0, 0xe0, 0x40,
+        0, 0, 0, 0, 0xdc, 0xfe, 4, 0, 0, 0,
+    };
+    const unsigned char net[12] = {0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 2, 0, 0, 0};
+    checkSaved(*uv, stream, record);
+    checkSaved(*target, stream, net);
+    assert(hidden->queries == 2 && uv->GetNext() == hidden && hidden->GetNext() == visible);
+    assert(target->m_spControllers == hidden && stream.GetLinkIDFromObject(hidden) == 1);
+    assert(stream.m_kObjects.m_uiSize == 5 && stream.m_kLinkIDs.m_uiUsed == 1);
+    assert(stream.m_uiLinkIndex == 0 && stream.GetLoadedObject() == hidden);
+}
+
+void checkControllerTiming()
+{
+    NiUVController uv{};
+    NiTimeController& controller = uv;
+    for (unsigned short mode : {0, 1}) {
+        controller.m_uiObjectFlags = 0x8040 | mode;
+        controller.m_fStartTime = 3;
+        controller.m_fLastTime = 4;
+        controller.Start(12.5f);
+        assert(controller.m_uiObjectFlags == (0x8048 | mode) && controller.m_fLastTime == -FLT_MAX);
+        assert(controller.m_fStartTime == (mode ? 12.5f : 3.0f));
+        controller.m_fLastTime = 8;
+        controller.Stop();
+        assert(controller.m_uiObjectFlags == (0x8040 | mode) && controller.m_fLastTime == -FLT_MAX);
+        assert(controller.m_fStartTime == (mode ? -FLT_MAX : 3.0f));
+    }
+}
+
+void checkControllerEquality()
+{
+    NiObjectNET firstTarget, secondTarget;
+    NiTimeController a, b;
+    a.m_uiObjectFlags = b.m_uiObjectFlags = 0x48;
+    a.m_fFrequency = b.m_fFrequency = 2;
+    a.m_fPhase = b.m_fPhase = 3;
+    a.m_fLoKeyTime = b.m_fLoKeyTime = 4;
+    a.m_fHiKeyTime = b.m_fHiKeyTime = 5;
+    a.m_pkTarget = b.m_pkTarget = nullptr;
+    a.m_spNext = new NiTimeController;
+    assert(a.IsEqual(&b) && !a.IsEqual(nullptr) && !a.IsEqual(&firstTarget));
+    a.m_pkTarget = &firstTarget;
+    assert(!a.IsEqual(&b) && !b.IsEqual(&a));
+    b.m_pkTarget = &secondTarget;
+    assert(a.IsEqual(&b) && b.IsEqual(&a));
+    b.m_uiObjectFlags ^= 8;
+    assert(!a.IsEqual(&b));
+    b.m_uiObjectFlags = a.m_uiObjectFlags;
+    for (auto* field : {&b.m_fFrequency, &b.m_fPhase, &b.m_fLoKeyTime, &b.m_fHiKeyTime}) {
+        *field += 1;
+        assert(!a.IsEqual(&b));
+        *field -= 1;
+    }
+
+    // Only the test subtype supplies a UV type descriptor. Use the real base
+    // RTTI chain and both production equality implementations.
+    struct ComparableUV final : NiUVController {
+        const NiRTTI* GetRTTI() const override {
+            static const NiRTTI type("ComparableUV", NiTimeController::GetRTTI());
+            return &type;
+        }
+    };
+    ComparableUV x{}, y{};
+    x.m_bChanged = true;
+    x.m_uiLastVTilingIdx = 5;
+    assert(x.IsEqual(&y) && !x.IsEqual(&a));
+    x.m_usTextureSet = 1;
+    assert(!x.IsEqual(&y));
+    y.m_usTextureSet = 1;
+    assert(x.IsEqual(&y));
+    x.m_spUVData = new NiUVData{};
+    assert(!x.IsEqual(&y) && !y.IsEqual(&x));
+}
+
 void checkUV()
 {
     NiGeometry target;
@@ -467,6 +590,11 @@ int main()
     checkUVRegistration();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV registration: next chain, UV data order, borrowed target, duplicate visits and ownership passed");
+    checkUVSave();
+    checkControllerTiming();
+    checkControllerEquality();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 UV: filtered save links, exact payload, start/stop and controller equality passed");
     checkUV();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV: four tracks, target ownership, update gates, dirty retry, scale, offsets, rewind and empty mesh passed");

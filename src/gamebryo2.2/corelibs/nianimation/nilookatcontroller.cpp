@@ -604,18 +604,13 @@ void* __cdecl CreateMorphData()
     return AllocateLookAtController();
 }
 
-struct BaseEqual
-{
-    bool NiTimeController_IsEqual(NiLookAtController* other);
-};
-
 // Compares the base controller and the optional look-at object.
 // @fnv 0x00a4c890
 // src: XBOX_PDB 0x00a4c890
 // pdb: NiLookAtController::`scalar deleting destructor' | NiLookAtController.obj | retail, object-file run extension, low
 bool NiLookAtController::IsEqual_00a4c890(NiLookAtController* other)
 {
-    if (!reinterpret_cast<BaseEqual*>(this)->NiTimeController_IsEqual(other))
+    if (!NiTimeController::IsEqual(other))
         return false;
     if ((m_pkLookAt && !other->m_pkLookAt) || (!m_pkLookAt && other->m_pkLookAt))
         return false;

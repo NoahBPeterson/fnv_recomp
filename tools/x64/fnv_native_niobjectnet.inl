@@ -54,5 +54,5 @@ void NiObjectNET::SaveBinary(NiStream& stream)
     for (unsigned i = 0; i < m_usExtraDataSize; ++i)
         if (m_ppkExtra[i] && m_ppkExtra[i]->IsGeometryController())
             stream.SaveLinkID(m_ppkExtra[i]);
-    stream.SaveLinkID(m_spControllers);
+    stream.SaveLinkID(NiTimeController::FirstStreamable(m_spControllers));
 }

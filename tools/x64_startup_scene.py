@@ -41,10 +41,6 @@ def native_scene_refcounts(source):
 
 
 def port_scene_names(source, path):
-    if path in ('include/NiTimeController.h', 'include/NiControllerManager.h'):
-        cls = Path(path).stem
-        return source.replace('    virtual ~' + cls + '();',
-                              '    virtual ~' + cls + '();\n    const NiRTTI* GetRTTI() const override;')
     if path == 'src/generated/global_object_initializers_o2.cpp':
         # Typed scene and shader descriptors already supply these initializers.
         return re.sub(r'(?m)^GlobalObjectO2_00a7b610 (?:g_011f(?:49e4|4420|5ae0|a010|a560|5f74|6058|6060)'

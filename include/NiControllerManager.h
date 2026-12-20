@@ -21,6 +21,8 @@ public:
     NiControllerManager() throw();
     NiControllerManager(NiNode* target, bool useCumulativeAnimation);
     virtual ~NiControllerManager();
+    const NiRTTI* GetRTTI() const override;
+    void SaveBinary(NiStream& stream) override;
     using NiTimeController::Update;
     virtual void Update(NiUpdateData& UpdateData);
     virtual void vf45();

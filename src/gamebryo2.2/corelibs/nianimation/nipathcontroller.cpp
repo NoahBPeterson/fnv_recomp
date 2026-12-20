@@ -361,9 +361,6 @@ template <class T> inline NiPointer<T>::operator T*() const
     return m_pObject;
 }
 
-// NiTimeController::IsEqual (0x00a6cc80) is absent from the shared declarations.
-extern bool __cdecl TimeControllerIsEqual();
-
 inline bool NiPathController::GetBit(int n) const
 {
     return ((m_usFlags >> n) & 1) ? true : false;
@@ -377,7 +374,7 @@ inline bool NiPathController::GetBit(int n) const
 // pdb locals: pkCtrl, uiNumPathKeys, pkPathKeys, uiCount, ePathType, ucSize
 bool NiPathController::IsEqual_00a4a710(NiObject* pkObject)
 {
-    if (!reinterpret_cast<bool (__thiscall*)(NiTimeController*, NiObject*)>(&TimeControllerIsEqual)(this, pkObject))
+    if (!NiTimeController::IsEqual(pkObject))
         return false;
 
     NiPathController* pkOther = (NiPathController*)pkObject;

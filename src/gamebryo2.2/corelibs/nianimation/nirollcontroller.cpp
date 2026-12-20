@@ -120,25 +120,16 @@ bool NiRollController::RegisterStreamables(NiStream& stream)
     return NiFloatController::RegisterStreamables(stream);
 }
 
-void __cdecl SaveBinary_00a57b00();
-
 // @fnv 0x00a48580
-// src: XBOX_PDB 0x00a48580
-// pdb: NiRollController::SaveBinary | NiRollController.obj | debug, upstream name already matches, high
-// pdb params: stream
-void __cdecl NiRollController_SaveBinary() {
-    SaveBinary_00a57b00();
+void NiRollController::SaveBinary(NiStream& stream)
+{
+    NiFloatController::SaveBinary(stream);
 }
 
-void __cdecl IsEqual_00a57b20();
-
 // @fnv 0x00a48590
-// src: XBOX_PDB 0x00a48590
-// pdb: NiRollController::IsEqual | NiRollController.obj | debug, upstream name already matches, high
-// pdb params: pObject
-void __cdecl NiRollController_IsEqual()
+bool NiRollController::IsEqual(NiObject* object) const
 {
-    IsEqual_00a57b20();
+    return NiFloatController::IsEqual(object);
 }
 
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
