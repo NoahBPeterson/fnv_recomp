@@ -106,7 +106,6 @@ static_assert(offsetof(NiQuaternion, m_fX) == 4 && offsetof(NiQuaternion, m_fY) 
 NiTransformInterpolator::~NiTransformInterpolator() = default;
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(const NiRTTI* NiTransformInterpolator::GetRTTI() const)
 UNTESTED(NiObject* NiTransformInterpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiTransformInterpolator::LoadBinary(NiStream&))

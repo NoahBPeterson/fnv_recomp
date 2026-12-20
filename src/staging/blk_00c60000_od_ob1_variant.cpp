@@ -1300,7 +1300,6 @@ unsigned int __cdecl strlen(const char*);
 void* __cdecl _NiMalloc_00aa1070(unsigned int);
 int __cdecl FUN_00a305b0(char*, unsigned int, const char*, ...);
 extern const char str_0109dcec[];
-extern const char str_0109c360[];
 // src: XBOX_PDB 0x00a7d550
 inline unsigned int __cdecl NiGetViewerString_00a7d550(const char* label, float value)
 {
@@ -1325,15 +1324,7 @@ struct ModifierBase_Stub
 };
 }  // namespace fnv_00c60b20
 
-// NiColorA::GetViewerString (0x00a69720), inlined by this unit's original.
-inline char* NiColorA::GetViewerString(const char* label) const
-{
-    using namespace fnv_00c60b20;
-    unsigned int length = fnv_00c60b20::strlen(label) + 36;
-    char* result = static_cast<char*>(fnv_00c60b20::_NiMalloc_00aa1070(length));
-    fnv_00c60b20::FUN_00a305b0(result, length, str_0109c360, r, g, b, a);
-    return result;
-}
+// Use the shared NiColorA formatter (0x00a69720), including the prefix argument.
 
 // @fnv 0x00c60b20
 // src: XBOX_PDB 0x00c60b20

@@ -5,6 +5,7 @@
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "../../../../include/NiBlendColorInterpolator.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 
 // @fnv 0x00a56040
 // src: XBOX_PDB 0x00a56040
@@ -108,45 +109,12 @@ bool NiBlendColorInterpolator::IsEqual(NiObject* object) const
            !(m_kColorValue != static_cast<NiBlendColorInterpolator*>(object)->m_kColorValue);
 }
 
-extern int DAT_01096f1c;
-char* NiViewerStrings_NiGetViewerString_Title(const char* name);
-
-struct ArraySource
-{
-    virtual ~ArraySource();
-    void* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    void FUN_0096ad30(unsigned int newSize);
-    void FUN_0096ae90(unsigned int index, void** result);
-};
-struct BlendViewerStrings
-{
-    void AppendInterpolatorStrings(ArraySource* pkStrings);
-};
-struct AssignmentMember
-{
-    void* ToString(const int*);
-};
-// Calls FUN_00a38080, then appends the result of FUN_00a7d330 and a member lookup from offset 0x30 into the array source, growing it as needed.
 // @fnv 0x00a564d0
-// pdb: NiBlendColorInterpolator::GetViewerStrings | NiBlendColorInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiBlendColorInterpolator::AppendTwoEntries(ArraySource* pkStrings)
+void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<BlendViewerStrings*>(this)->AppendInterpolatorStrings(pkStrings);
-    void* result = NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName);
-    unsigned int index = pkStrings->m_usSize;
-    if (index >= pkStrings->m_usMaxSize)
-        pkStrings->FUN_0096ad30(index + pkStrings->m_usGrowBy);
-    pkStrings->FUN_0096ae90(index, &result);
-    result = reinterpret_cast<AssignmentMember*>(reinterpret_cast<char*>(this) + 0x30)->ToString(&DAT_01096f1c);
-    index = pkStrings->m_usSize;
-    if (index >= pkStrings->m_usMaxSize)
-        pkStrings->FUN_0096ad30(index + pkStrings->m_usGrowBy);
-    pkStrings->FUN_0096ae90(index, &result);
+    NiBlendInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, m_kColorValue.GetViewerString("m_kColorValue"));
 }
 
 // @fnv 0x00a561c0

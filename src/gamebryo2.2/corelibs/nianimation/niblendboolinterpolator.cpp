@@ -119,36 +119,13 @@ void NiBlendBoolInterpolator::SaveBinary(NiStream& stream)
     out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &m_bBoolValue, 1, &size, 1);
 }
 
-namespace fnv_00a56960 {
-struct M76Arr
-{
-    void* vtbl;
-    void* data;
-    unsigned short m_usMaxSize;
-    unsigned short m_usESize;
-    unsigned short pad0c;
-    unsigned short m_usGrowBy;
-    void SetSize(unsigned int);
-    void SetAt(unsigned int, char*&);
-    void Add(char* item)
-    {
-        unsigned int index = m_usESize;
-        if (index >= m_usMaxSize)
-            SetSize(index + m_usGrowBy);
-        SetAt(index, item);
-    }
-};
-// Calls FUN_00a38080, then appends the result of FUN_00a7d330 and the formatted "m_bBoolValue" string to pkStrings.
 // @fnv 0x00a56960
-// pdb: NiBlendBoolInterpolator::GetViewerStrings | NiBlendBoolInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall AddBoolValueStrings(NiBlendBoolInterpolator* self, int, M76Arr* pkStrings)
+void NiBlendBoolInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    self->NiBlendInterpolator::AppendInterpolatorStrings(reinterpret_cast<StrArr*>(pkStrings));
-    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(NiBlendBoolInterpolator::ms_RTTI.m_pcName));
-    pkStrings->Add(NiGetViewerString_00a7d410("m_bBoolValue", self->m_bBoolValue));
+    NiBlendInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("m_bBoolValue", m_bBoolValue));
 }
-}  // namespace fnv_00a56960
 
 // Accumulates successful interpolator updates by normalized weight; when any update succeeds, sets both boolean values using a 0.5 threshold.
 // @fnv 0x00a56710

@@ -3,8 +3,6 @@
 #include "NiBlendInterpolator.h"
 #include "NiColorA.h"
 
-class ArraySource;
-
 // pdb: class NiBlendColorInterpolator, size 0x44, bases: NiBlendInterpolator, 2 members
 class NiBlendColorInterpolator : public NiBlendInterpolator
 {
@@ -26,7 +24,6 @@ public:
 
     bool StoreSingleValue(float time, NiObjectNET* target, NiColorA& value);
     bool UpdateBlend(float time, NiObjectNET* target, NiColorA& value);
-    void AppendTwoEntries(ArraySource* pkStrings);
 
     NiColorA m_kColorValue;
     unsigned char m_bValidValue; // PC +0x40: copied verbatim, not serialized.

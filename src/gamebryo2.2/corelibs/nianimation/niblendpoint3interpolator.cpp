@@ -4,7 +4,6 @@
 #include "../../../../include/NiBlendPoint3Interpolator.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiViewerStrings.h"
-#include "../../../../include/StrArr.h"
 
 
 // @fnv 0x00a55b90
@@ -64,39 +63,13 @@ bool NiBlendPoint3Interpolator::IsEqual(NiObject* object) const
            m_kPoint3Value == static_cast<NiBlendPoint3Interpolator*>(object)->m_kPoint3Value;
 }
 
-namespace fnv_00a55ef0 {
-struct FUN_00a55ef0_shell : public NiBlendPoint3Interpolator
-{
-    void AppendPoint3Value(void*);
-};
-
-struct ViewerBase
-{
-    void NiBlendInterpolator_GetViewerStrings(void*);
-};
-struct ViewerPoint3
-{
-    char* GetViewerString_00a59af0(const char*);
-};
 // @fnv 0x00a55ef0
-// pdb: NiBlendPoint3Interpolator::GetViewerStrings | NiBlendPoint3Interpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void FUN_00a55ef0_shell::AppendPoint3Value(void* pkStrings)
+void NiBlendPoint3Interpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ((ViewerBase*)this)->NiBlendInterpolator_GetViewerStrings(pkStrings);
-    StrArr* arr = (StrArr*)pkStrings;
-    char* pElement = ::NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName);
-    unsigned int i = arr->m_usSize;
-    if (i >= arr->m_usMaxSize)
-        arr->SetSize(arr->m_usGrowBy + i);
-    arr->SetAt(i, pElement);
-    pElement = ((ViewerPoint3*)((char*)this + 0x30))->GetViewerString_00a59af0("m_kPoint3Value");
-    i = arr->m_usSize;
-    if (i >= arr->m_usMaxSize)
-        arr->SetSize(arr->m_usGrowBy + i);
-    arr->SetAt(i, pElement);
+    NiBlendInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, m_kPoint3Value.GetViewerString_00a59af0("m_kPoint3Value"));
 }
-}  // namespace fnv_00a55ef0
 
 // Calls the virtual function at vtable offset 0xb0 on p and returns its bool result.
 // @fnv 0x00a55a60

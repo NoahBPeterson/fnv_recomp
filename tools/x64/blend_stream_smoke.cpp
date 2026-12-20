@@ -78,10 +78,8 @@ UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 // Isolate the actual virtual payload methods from unrelated vtable entries.
 NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(bool managed, float threshold, unsigned char size)
     : NiBlendInterpolator(managed, threshold, size), m_kPoint3Value(INVALID_POINT3), m_bValidValue(false) {}
-UNTESTED(void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray*))
 NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator() = default;
 UNTESTED(NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess&))
-UNTESTED(void NiBlendPoint3Interpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendPoint3Interpolator::UpdatePoint3(float, NiObjectNET*, NiPoint3&))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
@@ -1554,6 +1552,8 @@ int main()
     std::puts("Win32 blend registration: sparse children, duplicate IDs, managed suppression and Point3 links passed");
     checkBlendViewer();
     std::puts("Win32 blend viewer: live manager lookup, sequence precedence, sparse children and ownership passed");
+    checkDerivedBlendViewers();
+    std::puts("Win32 blend viewer slot 24: unsigned Boolean, float, Point3 and RGBA text passed");
     checkBlend(false);
     checkBlend(true);
     checkBlendCloning();

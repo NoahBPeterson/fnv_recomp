@@ -281735,7 +281735,7 @@
     },
     {
      "address": "0x00a56960",
-     "symbol": "?AddBoolValueStrings@fnv_00a56960@@YIXPAVNiBlendBoolInterpolator@@HPAUM76Arr@1@@Z",
+     "symbol": "?GetViewerStrings@NiBlendBoolInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 139
     },
     {
@@ -281747,20 +281747,16 @@
    "symbols": {
     "?InterpolatorIsCorrectType@NiBlendBoolInterpolator@@UAE_NPAVNiInterpolator@@@Z": "0x00a565a0",
     "??2M76Obj@fnv_00a56650@blend_bool_legacy@@SAPAXI@Z": "0x00aa13e0",
-    "?AddBoolValueStrings@fnv_00a56960@@YIXPAUM76Obj@1@HPAUM76Arr@1@@Z": "0x00a56960",
     "?LoadBinary@NiBlendBoolInterpolator@@UAEXAAVNiStream@@@Z": "0x00a568e0",
     "?UpdateInterpBool@M76Obj@fnv_00a566a0@@QAE_NMPAXPA_N@Z": "0x00a566a0",
     "??0NiBlendInterpolator@@QAE@_NME@Z": "0x00a370b0",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
     "??_C@_0N@OGIOCMEC@m_bBoolValue?$AA@": "0x0109a1bc",
-    "?AppendInterpolatorStrings@NiBlendInterpolator@@QAEXPAUStrArr@@@Z": "0x00a38080",
     "?CopyMembers@NiBlendInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a37510",
     "?IsEqual@NiBlendInterpolator@@UBE_NPAVNiObject@@@Z": "0x00a36fd0",
     "?LoadBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37980",
     "?NormalizeWeights@NiBlendInterpolator@@QAEXXZ": "0x00a37260",
     "?SaveBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37ec0",
-    "?SetAt@M76Arr@fnv_00a56960@@QAEXIAAPAD@Z": "0x0096ae90",
-    "?SetSize@M76Arr@fnv_00a56960@@QAEXI@Z": "0x0096ad30",
     "?StoreSingleValue@NiBlendBoolInterpolator@@QAE_NMPAVNiObjectNET@@AA_N@Z": "0x00a566a0",
     "?BlendValues@NiBlendBoolInterpolator@@QAE_NMPAVNiObjectNET@@AA_N@Z": "0x00a56710",
     "__real@3f000000": "0x01016248",
@@ -281777,7 +281773,9 @@
     "?CreateObject@NiBlendBoolInterpolator@@SAPAVNiObject@@XZ": "0x00a565c0",
     "?IsEqual@NiBlendBoolInterpolator@@UBE_NPAVNiObject@@@Z": "0x00a565f0",
     "?MakeClone@NiBlendBoolInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a56650",
-    "??_GNiBlendBoolInterpolator@@UAEPAXI@Z": "0x00a56630"
+    "??_GNiBlendBoolInterpolator@@UAEPAXI@Z": "0x00a56630",
+    "?GetViewerStrings@NiBlendBoolInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a56960",
+    "?GetViewerStrings@NiBlendInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a38080"
    }
   },
   {
@@ -281853,7 +281851,7 @@
     },
     {
      "address": "0x00a564d0",
-     "symbol": "?AppendTwoEntries@NiBlendColorInterpolator@@QAEXPAUArraySource@@@Z",
+     "symbol": "?GetViewerStrings@NiBlendColorInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 134
     },
     {
@@ -281865,7 +281863,6 @@
    "symbols": {
     "?InterpolatorIsCorrectType@NiBlendColorInterpolator@@UAE_NPAVNiInterpolator@@@Z": "0x00a55fd0",
     "?MakeClone@NiBlendColorInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a56090",
-    "?AppendTwoEntries@FUN_00a564d0_shell@@QAEXPAUArraySource@@@Z": "0x00a564d0",
     "?FUN_004a4c90@NiColorA_shell@@QAE_NPAX@Z": "0x004a4c90",
     "??0NiBlendInterpolator@@QAE@_NME@Z": "0x00a370b0",
     "??1NiBlendColorInterpolator@@UAE@XZ": "0x00a37170",
@@ -281873,16 +281870,11 @@
     "??3NiMemObject@@SAXPAXI@Z": "0x00aa1460",
     "??9NiColorA@@QBE_NABV0@@Z": "0x004a4c90",
     "??_7NiBlendColorInterpolator@@6B@": "0x0109a58c",
-    "?AppendInterpolatorStrings@BlendViewerStrings@@QAEXPAUArraySource@@@Z": "0x00a38080",
-    "?DAT_01096f1c@@3HA": "0x01096f1c",
-    "?FUN_0096ad30@ArraySource@@QAEXI@Z": "0x0096ad30",
-    "?FUN_0096ae90@ArraySource@@QAEXIPAPAX@Z": "0x0096ae90",
     "?CopyMembers@NiBlendInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a37510",
     "?LoadBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37980",
     "?LoadBinary@NiColorA@@QAEXAAUNiStream@@@Z": "0x00a69800",
     "?NormalizeWeights@NiBlendInterpolator@@QAEXXZ": "0x00a37260",
     "?SaveBinary@NiColorA@@QAEXAAUNiStream@@@Z": "0x00a698a0",
-    "?ToString@AssignmentMember@@QAEPAXPBH@Z": "0x00a69720",
     "?SaveBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37ec0",
     "?INVALID_COLOR@NiInterpolator@@2VNiColorA@@B": "0x011a9430",
     "?INVALID_TIME@NiBlendInterpolator@@2MB": "0x0109696c",
@@ -281919,7 +281911,10 @@
     "??_GNiBlendColorInterpolator@@UAEPAXI@Z": "0x00a56070",
     "?StoreSingleValue@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a56110",
     "?UpdateBlend@NiBlendColorInterpolator@@QAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a561c0",
-    "?UpdateColorA@NiBlendColorInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a56400"
+    "?UpdateColorA@NiBlendColorInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiColorA@@@Z": "0x00a56400",
+    "?GetViewerStrings@NiBlendColorInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a564d0",
+    "?GetViewerStrings@NiBlendInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a38080",
+    "?GetViewerString@NiColorA@@QBEPADPBD@Z": "0x00a69720"
    }
   },
   {
@@ -281990,7 +281985,7 @@
     },
     {
      "address": "0x00a408f0",
-     "symbol": "?AppendFloatValueStrings@fnv_00a408f0@@YIXPAVNiBlendFloatInterpolator@@HPAUM76Arr@1@@Z",
+     "symbol": "?GetViewerStrings@NiBlendFloatInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 141
     },
     {
@@ -282001,19 +281996,15 @@
    ],
    "symbols": {
     "?InterpolatorIsCorrectType@NiBlendFloatInterpolator@@UAE_NPAVNiInterpolator@@@Z": "0x00a40560",
-    "?AppendFloatValueStrings@fnv_00a408f0@@YIXPAUM76Obj@1@HPAUM76Arr@1@@Z": "0x00a408f0",
     "__real@ff7fffff": "0x0109a918",
     "??0NiBlendInterpolator@@QAE@_NME@Z": "0x00a370b0",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
     "??_7NiBlendFloatInterpolator@@6B@": "0x01097414",
     "??_C@_0O@MLKJLHCJ@m_fFloatValue?$AA@": "0x0109703c",
-    "?AppendInterpolatorStrings@NiBlendInterpolator@@QAEXPAUStrArr@@@Z": "0x00a38080",
     "?IsEqual@NiBlendInterpolator@@UBE_NPAVNiObject@@@Z": "0x00a36fd0",
     "?LoadBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37980",
     "?NormalizeWeights@NiBlendInterpolator@@QAEXXZ": "0x00a37260",
     "?SaveBinary@NiBlendInterpolator@@UAEXAAUNiStream@@@Z": "0x00a37ec0",
-    "?SetAt@M76Arr@fnv_00a408f0@@QAEXIAAPAD@Z": "0x0096ae90",
-    "?SetSize@M76Arr@fnv_00a408f0@@QAEXI@Z": "0x0096ad30",
     "?CopyMembers@NiBlendInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a37510",
     "?INVALID_FLOAT@NiInterpolator@@2MB": "0x0109a918",
     "?INVALID_TIME@NiBlendInterpolator@@2MB": "0x0109696c",
@@ -282052,7 +282043,9 @@
     "?CreateObject@NiBlendFloatInterpolator@@SAPAVNiObject@@XZ": "0x00a40580",
     "?IsEqual@NiBlendFloatInterpolator@@UBE_NPAVNiObject@@@Z": "0x00a405b0",
     "?MakeClone@NiBlendFloatInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a405f0",
-    "?SaveBinary@NiBlendFloatInterpolator@@UAEXAAUNiStream@@@Z": "0x00a408b0"
+    "?SaveBinary@NiBlendFloatInterpolator@@UAEXAAUNiStream@@@Z": "0x00a408b0",
+    "?GetViewerStrings@NiBlendFloatInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a408f0",
+    "?GetViewerStrings@NiBlendInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a38080"
    }
   },
   {
@@ -282359,7 +282352,7 @@
     },
     {
      "address": "0x00a55ef0",
-     "symbol": "?AppendPoint3Value@FUN_00a55ef0_shell@fnv_00a55ef0@@QAEXPAX@Z",
+     "symbol": "?GetViewerStrings@NiBlendPoint3Interpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 134
     },
     {
@@ -282373,19 +282366,14 @@
     "?MakeClone@NiBlendPoint3Interpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a55b20",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
     "??_C@_0P@LMOJHEEP@m_kPoint3Value?$AA@": "0x01098924",
-    "?AppendPoint3Value@FUN_00a55ef0_shell@fnv_00a55ef0@@QAEXPAX@Z": "0x00a55ef0",
     "?DAT_0109a49c@@3HA": "0x0109a49c",
     "?DAT_011f426c@@3VNiPoint3@@B": "0x011f426c",
     "?DestroyIfFlagged@Cls_00a55b00@@QAEPAXI@Z": "0x00a55b00",
     "?DestroyInterpolatorArray@@YIXPAX@Z": "0x00a37170",
     "?NiBlendInterpolator_NiBlendInterpolator@@YIXPAX@Z": "0x00a36890",
     "?CopyMembers@NiBlendInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a37510",
-    "?NiBlendInterpolator_GetViewerStrings@ViewerBase@fnv_00a55ef0@@QAEXPAX@Z": "0x00a38080",
-    "?GetViewerString_00a59af0@ViewerPoint3@fnv_00a55ef0@@QAEPADPBD@Z": "0x00a59af0",
     "?Init@FUN_00a370b0_tgt@@QAEXPAXM0@Z": "0x00a370b0",
     "?NormalizeWeights@NiBlendInterpolator@@QAEXXZ": "0x00a37260",
-    "?SetAt@StrArr@@QAEXIAAPAD@Z": "0x0096ae90",
-    "?SetSize@StrArr@@QAEXI@Z": "0x0096ad30",
     "?StoreSingleValue@NiBlendPoint3Interpolator@@QAE_NMPAVNiObjectNET@@AAVNiPoint3@@@Z": "0x00a55b90",
     "?UpdateSingleInterpolator@NiBlendPoint3Interpolator@@QAE_NMPAVNiObjectNET@@AAVNiPoint3@@@Z": "0x00a55c30",
     "?_delete@@YAXPAXI@Z": "0x00aa1460",
@@ -282402,7 +282390,10 @@
     "?IsEqual@NiBlendPoint3Interpolator@@UBE_NPAVNiObject@@@Z": "0x00a55ec0",
     "?NiViewerStrings_NiGetViewerString_Title@@YAPADPBD@Z": "0x00a7d330",
     "??0NiRTTI@@QAE@PBDPBV0@@Z": "0x00a7b610",
-    "??8NiPoint3@@QBE_NABV0@@Z": "0x004390c0"
+    "??8NiPoint3@@QBE_NABV0@@Z": "0x004390c0",
+    "?GetViewerStrings@NiBlendPoint3Interpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a55ef0",
+    "?GetViewerStrings@NiBlendInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a38080",
+    "?GetViewerString_00a59af0@NiPoint3@@QAEPADPBD@Z": "0x00a59af0"
    }
   },
   {

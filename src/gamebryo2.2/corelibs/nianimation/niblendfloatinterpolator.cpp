@@ -156,36 +156,13 @@ void NiBlendFloatInterpolator::SaveBinary(NiStream& stream)
     out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &m_fFloatValue, 4, &size, 1);
 }
 
-namespace fnv_00a408f0 {
-struct M76Arr
-{
-    void* vtbl;
-    void* data;
-    unsigned short m_usMaxSize;
-    unsigned short m_usESize;
-    unsigned short pad0c;
-    unsigned short m_usGrowBy;
-    void SetSize(unsigned int);
-    void SetAt(unsigned int, char*&);
-    void Add(char* item)
-    {
-        unsigned int index = m_usESize;
-        if (index >= m_usMaxSize)
-            SetSize(index + m_usGrowBy);
-        SetAt(index, item);
-    }
-};
-// Appends the base interpolator strings, type name, and formatted float value.
 // @fnv 0x00a408f0
-// pdb: NiBlendFloatInterpolator::GetViewerStrings | NiBlendFloatInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall AppendFloatValueStrings(NiBlendFloatInterpolator* self, int, M76Arr* pkStrings)
+void NiBlendFloatInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    self->NiBlendInterpolator::AppendInterpolatorStrings(reinterpret_cast<StrArr*>(pkStrings));
-    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(NiBlendFloatInterpolator::ms_RTTI.m_pcName));
-    pkStrings->Add(NiGetViewerString_00a7d550("m_fFloatValue", self->m_fFloatValue));
+    NiBlendInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fFloatValue", m_fFloatValue));
 }
-}  // namespace fnv_00a408f0
 
 // @fnv 0x00a405f0
 NiObject* NiBlendFloatInterpolator::MakeClone(CloningProcess& process)

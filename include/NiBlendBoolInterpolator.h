@@ -13,6 +13,7 @@ public:
     NiObject* MakeClone(CloningProcess& process) override;
     bool IsEqual(NiObject* object) const override;
     const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     bool IsBoolValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendBoolInterpolator(bool managerControlled, float weightThreshold, unsigned char arraySize);

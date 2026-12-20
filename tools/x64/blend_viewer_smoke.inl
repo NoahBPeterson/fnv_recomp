@@ -133,3 +133,45 @@ void checkBlendViewer()
     NiBlendViewer::Clear();
     assert(!NiBlendViewer::current && !NiBlendViewer::previous);
 }
+
+void checkDerivedBlendViewers()
+{
+    auto inspect = [](NiBlendInterpolator& blend, const NiRTTI& type, const char* title, const char* value) {
+        assert(blend.GetRTTI() == &type && type.m_pkBaseRTTI == &NiBlendInterpolator::ms_RTTI);
+        assert(!blend.m_ucArraySize && !blend.m_ucInterpCount);
+        using ViewerSlot = void (__thiscall*)(NiObject*, NiViewerStringsArray*);
+        auto slot = reinterpret_cast<ViewerSlot>((*reinterpret_cast<void***>(&blend))[24]);
+        NiViewerStringsArray lines(0, 2);
+        slot(&blend, &lines);
+        assert(lines.m_usSize == 18 && lines.m_usESize == 18);
+        assert(!std::strcmp(lines.m_pBase[4], "--- NiBlendInterpolator ---"));
+        assert(!std::strcmp(lines.m_pBase[5], "m_ucArraySize = 0"));
+        assert(!std::strcmp(lines.m_pBase[15], "m_ucSingleIdx = 255"));
+        assert(!std::strcmp(lines.m_pBase[16], title));
+        assert(!std::strcmp(lines.m_pBase[17], value));
+        for (unsigned i = 0; i < lines.m_usSize; ++i)
+            _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    };
+
+    NiBlendBoolInterpolator flag(false, 0.f, 0);
+    inspect(flag, NiBlendBoolInterpolator::ms_RTTI, "--- NiBlendBoolInterpolator ---", "m_bBoolValue = 2");
+    flag.m_bBoolValue = 0xfe;
+    inspect(flag, NiBlendBoolInterpolator::ms_RTTI, "--- NiBlendBoolInterpolator ---", "m_bBoolValue = 254");
+
+    NiBlendFloatInterpolator scalar(false, 0.f, 0);
+    scalar.m_fFloatValue = -3.125f;
+    inspect(scalar, NiBlendFloatInterpolator::ms_RTTI, "--- NiBlendFloatInterpolator ---", "m_fFloatValue = -3.125");
+
+    NiBlendPoint3Interpolator point(false, 0.f, 0);
+    point.m_kPoint3Value.x = 5.f;
+    point.m_kPoint3Value.y = -1.25f;
+    point.m_kPoint3Value.z = 0.5f;
+    inspect(point, NiBlendPoint3Interpolator::ms_RTTI, "--- NiBlendPoint3Interpolator ---",
+            "m_kPoint3Value = (5,-1.25,0.5)");
+
+    NiBlendColorInterpolator color(false, 0.f, 0);
+    color.m_kColorValue = NiColorA(0.f, 0.25f, 1.5f, -0.125f);
+    inspect(color, NiBlendColorInterpolator::ms_RTTI, "--- NiBlendColorInterpolator ---",
+            "m_kColorValue = (0.000,0.250,1.500,-0.125)");
+    assert(!point.m_bValidValue && !color.m_bValidValue);
+}

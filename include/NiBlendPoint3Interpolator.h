@@ -16,7 +16,7 @@ class NiBlendPoint3Interpolator : public NiBlendInterpolator
     void LoadBinary(NiStream& stream) override;
     void SaveBinary(NiStream& kStream) override;
     virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual bool UpdatePoint3(float time, NiObjectNET* target, NiPoint3& value);
     bool IsPoint3ValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;

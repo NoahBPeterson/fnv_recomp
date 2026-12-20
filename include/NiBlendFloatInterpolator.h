@@ -11,6 +11,7 @@ public:
     NiObject* MakeClone(CloningProcess& process) override;
     bool IsEqual(NiObject* object) const override;
     const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     bool IsFloatValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendFloatInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize);
