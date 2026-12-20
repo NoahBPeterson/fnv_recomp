@@ -29,8 +29,6 @@ public:
 
     void CopyMembers(NiBSplineTransformInterpolator* dest, CloningProcess& cloning);
 
-    void CopyUnknownFields(NiBSplineTransformInterpolator* interpolator, CloningProcess& cloning);
-
     NiQuatTransform m_kTransformValue; // src: XBOX_RETAIL_PDB +0x1c (old: m_kDefaultTransform)
     unsigned int m_kTransCPHandle;
     unsigned int m_kRotCPHandle;

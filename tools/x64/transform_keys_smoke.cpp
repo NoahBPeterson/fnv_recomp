@@ -25,6 +25,7 @@
 #include "NiBSplineData.h"
 #include "NiBSplineCompTransformInterpolator.h"
 #include "NiBSplineCompFloatInterpolator.h"
+#include "NiBSplineCompPoint3Interpolator.h"
 #include "fnv_native_viewer_strings.inl"
 #include <fnv_asm_helpers.h>
 #include "NiTransformKeys.h"
@@ -1279,6 +1280,7 @@ int main()
     CheckSplineTransforms();
     CheckSplineTransformStreams();
     CheckSplineFloats();
+    CheckSplinePoints();
     std::puts("Win32 cubic B-splines: basis cache, sampling, factories, cloning, streams and release passed");
     CheckFillRotations();
     CheckSimpleInsertions(Key::LINKEY, NiTrackSampling::InsertLinearPosition, NiTrackSampling::InsertLinearRotation);

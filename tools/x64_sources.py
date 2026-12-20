@@ -404,6 +404,7 @@ def port_source(source, relative, arch='x64'):
                         'include/NiBSplineInterpolator.h', 'include/NiBSplineTransformInterpolator.h',
                         'include/NiBSplineCompTransformInterpolator.h', 'include/TallGrassGeometry.h',
                         'include/NiBSplineFloatInterpolator.h', 'include/NiBSplineCompFloatInterpolator.h',
+                        'include/NiBSplinePoint3Interpolator.h', 'include/NiBSplineCompPoint3Interpolator.h',
                         'src/gamebryo2.2/corelibs/nianimation/nirotdata.cpp',
                         'include/NiPosData.h', 'src/gamebryo2.2/corelibs/nianimation/niposdata.cpp',
                         'src/staging/blk_00a20000_o2.cpp', 'src/staging/blk_00a20000_o2_noehsc_variant.cpp',

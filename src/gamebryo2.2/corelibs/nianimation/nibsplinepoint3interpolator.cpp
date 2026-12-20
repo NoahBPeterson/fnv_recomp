@@ -1,301 +1,142 @@
-// gamebryo2.2/corelibs/nianimation/nibsplinepoint3interpolator.cpp: NiBSplinePoint3Interpolator, NiBSplineTransformInterpolator (13 functions)
-
-#include "../../../../include/BSFadeNode.h"
-#include "../../../../include/NiBinaryStream.h"
+// PC table 010996DC. The compiler emits the deleting destructor at A506F0;
+// the spline base owns the references to the data and basis.
 #include "../../../../include/NiBSplinePoint3Interpolator.h"
-#include "../../../../include/NiBSplineTransformInterpolator.h"
-#include "../../../../include/NiStream.h"
-#include "../../../../include/NiPoint3.h"
-#include "../../../../include/StrArr.h"
-
-// The shared header declares these helpers but does not yet expose the stream state.
-inline void NiBinaryStream::ReadUInt(unsigned int& value)
-{
-    unsigned int size = 4;
-    reinterpret_cast<unsigned int*>(this)[1] +=
-        (*reinterpret_cast<NIBINARYSTREAM_READFN*>(reinterpret_cast<char*>(this) + 8))(
-            this, &value, 4, &size, 1);
-}
-
-inline unsigned int NiBinaryStream::BinaryWrite(const void* p, unsigned int n, unsigned int* sizes, unsigned int count)
-{
-    unsigned int written =
-        (*reinterpret_cast<NIBINARYSTREAM_WRITEFN*>(reinterpret_cast<char*>(this) + 12))(
-            this, p, n, sizes, count);
-    reinterpret_cast<unsigned int*>(this)[1] += written;
-    return written;
-}
-
-// Loads the base interpolator, the point3 value, and the control point handle from the stream.
-// @fnv 0x00a50910
-// pdb: NiBSplinePoint3Interpolator::LoadBinary | NiBSplinePoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiBSplinePoint3Interpolator::LoadBinary(NiStream& kStream)
-{
-    NiBSplineInterpolator::LoadBinary(kStream);
-    m_kPoint3Value.LoadBinary(kStream);
-    (*reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x24c))->ReadUInt(m_kPoint3CPHandle);
-}
-
-// The shared base header does not yet declare its clone-copy helper.
-struct BSplineCloneBase
-{
-    void __thiscall NiBSplineInterpolator_CopyMembers(BSplineCloneBase*, CloningProcess&);
-};
-
-// Calls FUN_00a57fd0, then copies the four int fields at offsets 0x1C-0x28 from this into dest.
-// @fnv 0x00a50680
-void NiBSplineTransformInterpolator::CopyUnknownFields(NiBSplineTransformInterpolator* dest, CloningProcess& process)
-{
-    reinterpret_cast<BSplineCloneBase*>(this)->NiBSplineInterpolator_CopyMembers(
-        reinterpret_cast<BSplineCloneBase*>(dest), process);
-    int* p = (int*)this;
-    int* d = (int*)dest;
-    d[7] = p[7];
-    d[8] = p[8];
-    d[9] = p[9];
-    d[10] = p[10];
-}
-
-// These file-local entry points provide routines not yet declared by the shared header.
-extern char const* const g_011f4014_arg1;
-
-// @fnv 0x00a506b0
-void* __fastcall NiBSplinePoint3Interpolator_GetRTTI(NiBSplinePoint3Interpolator*, void*)
-{
-    return (void*)&g_011f4014_arg1;
-}
-
-void __fastcall FUN_00a57f80(void*);
-void __cdecl __Dummy_00b6fef0(void*, int);
-
-// @fnv 0x00a506f0
-void* __fastcall NiBSplinePoint3Interpolator_Destroy(NiBSplinePoint3Interpolator* self, void*, unsigned char a2)
-{
-    FUN_00a57f80(self);
-    if (a2 & 1)
-        __Dummy_00b6fef0(self, 0x2c);
-    return self;
-}
-
-// @fnv 0x00a50640
-unsigned int __fastcall NiBSplinePoint3Interpolator_GetChannelValue(NiBSplinePoint3Interpolator* self, void*, unsigned short usChannel)
-{
-    if (usChannel != 0)
-        return 0xFFFF;
-    return self->m_kPoint3CPHandle;
-}
-
-// @fnv 0x00a50660
-void __fastcall NiBSplinePoint3Interpolator_SetPoint3ControlHandle(NiBSplinePoint3Interpolator* self, void*, unsigned int kControlHandle, unsigned short usChannel)
-{
-    if (!usChannel)
-        self->m_kPoint3CPHandle = kControlHandle;
-}
-
-extern int DAT_010996dc;
-struct FUN_00a57f20_shell
-{
-    void __thiscall NiBSplineInterpolator_ctor(int, int);
-};
-
-// @fnv 0x00a50840
-// src: EXE 0x00a50840
-// pdb: NiBSplinePoint3Interpolator::CreateObject | NiBSplinePoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiBSplinePoint3Interpolator_CreateObject()
-{
-    void* p = BSFadeNode::operator new(0x2c);
-    if (p)
-    {
-        ((FUN_00a57f20_shell*)p)->NiBSplineInterpolator_ctor(0, 0);
-        *(void**)p = &DAT_010996dc;
-        *(int*)((char*)p + 0x28) = 0xffff;
-    }
-    else
-    {
-        p = 0;
-    }
-    return p;
-}
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiTrackStream.h"
+#include "../../../../include/NiViewerStrings.h"
 
 // @fnv 0x00a506c0
-void* __fastcall NiBSplinePoint3Interpolator_Construct(NiBSplinePoint3Interpolator* self, void*, int a1, int aiValue, int a3)
+// The PC does not initialize the point until it is loaded or sampled.
+NiBSplinePoint3Interpolator::NiBSplinePoint3Interpolator(NiBSplineData* data, unsigned handle, NiBSplineBasisData* basis)
+    : NiBSplineInterpolator(data, basis), m_kPoint3CPHandle(handle)
 {
-    ((FUN_00a57f20_shell*)self)->NiBSplineInterpolator_ctor(a1, a3);
-    *(void**)self = (void*)&DAT_010996dc;
-    self->m_kPoint3CPHandle = aiValue;
-    return self;
+}
+
+// @fnv 0x00a50840
+NiObject* __cdecl NiBSplinePoint3Interpolator::CreateObject()
+{
+    void* storage = NiMemObject::operator new(sizeof(NiBSplinePoint3Interpolator));
+    return storage ? new (storage) NiBSplinePoint3Interpolator() : nullptr;
+}
+
+// @fnv 0x00a506b0
+const NiRTTI* NiBSplinePoint3Interpolator::GetRTTI() const
+{
+    return &ms_RTTI;
+}
+
+// @fnv 0x00a50680
+void NiBSplinePoint3Interpolator::CopyMembers(NiBSplinePoint3Interpolator* dest, CloningProcess& cloning)
+{
+    NiBSplineInterpolator::CopyMembers(dest, cloning);
+    dest->m_kPoint3Value = m_kPoint3Value;
+    dest->m_kPoint3CPHandle = m_kPoint3CPHandle;
 }
 
 // @fnv 0x00a507e0
-// pdb: NiBSplinePoint3Interpolator::CreateClone | NiBSplinePoint3Interpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBSplinePoint3Interpolator::CopyMembers
-// pdb params: kCloning
-// pdb locals: pkObject
-NiObject* __fastcall NiBSplinePoint3Interpolator_Clone(NiBSplinePoint3Interpolator* self, void*, CloningProcess& kCloning)
+NiObject* NiBSplinePoint3Interpolator::MakeClone(CloningProcess& cloning)
 {
-    NiBSplinePoint3Interpolator* pkObject = (NiBSplinePoint3Interpolator*)BSFadeNode::operator new(44);
-    if (pkObject)
-    {
-        ((FUN_00a57f20_shell*)pkObject)->NiBSplineInterpolator_ctor(0, 0);
-        *(int*)pkObject = (int)&DAT_010996dc;
-        pkObject->m_kPoint3CPHandle = 0xffff;
-    }
-    else
-    {
-        pkObject = 0;
-    }
-    reinterpret_cast<BSplineCloneBase*>(self)->NiBSplineInterpolator_CopyMembers(
-        reinterpret_cast<BSplineCloneBase*>(pkObject), kCloning);
-    int* dest = reinterpret_cast<int*>(&pkObject->m_kPoint3Value);
-    const int* source = reinterpret_cast<const int*>(&self->m_kPoint3Value);
-    dest[0] = source[0];
-    dest[1] = source[1];
-    dest[2] = source[2];
-    pkObject->m_kPoint3CPHandle = self->m_kPoint3CPHandle;
-    return (NiObject*)pkObject;
+    auto* dest = static_cast<NiBSplinePoint3Interpolator*>(CreateObject());
+    CopyMembers(dest, cloning);
+    return dest;
 }
 
-struct Base
+// @fnv 0x00a50910
+void NiBSplinePoint3Interpolator::LoadBinary(NiStream& stream)
 {
-    void FUN_00a58200(NiViewerStringsArray*);
-};
+    NiBSplineInterpolator::LoadBinary(stream);
+    m_kPoint3Value.LoadBinary(stream);
+    NiTrackStream::Read(stream, m_kPoint3CPHandle);
+}
 
-char* __cdecl _FUN_00a7d330(char const*);
-char* __cdecl NiGetViewerString_00a7d510(char const*, unsigned int);
+// @fnv 0x00a50880
+void NiBSplinePoint3Interpolator::SaveBinary(NiStream& stream)
+{
+    NiBSplineInterpolator::SaveBinary(stream);
+    m_kPoint3Value.SaveBinary(&stream);
+    NiTrackStream::Write(stream, m_kPoint3CPHandle);
+}
+
+// @fnv 0x00a508d0
+bool NiBSplinePoint3Interpolator::IsEqual(NiObject* other) const
+{
+    if (!NiBSplineInterpolator::IsEqual(other))
+        return false;
+    const auto* rhs = static_cast<const NiBSplinePoint3Interpolator*>(other);
+    return m_kPoint3Value.x == rhs->m_kPoint3Value.x &&
+           m_kPoint3Value.y == rhs->m_kPoint3Value.y &&
+           m_kPoint3Value.z == rhs->m_kPoint3Value.z &&
+           m_kPoint3CPHandle == rhs->m_kPoint3CPHandle;
+}
 
 // @fnv 0x00a50960
-// pdb: NiBSplinePoint3Interpolator::GetViewerStrings | NiBSplinePoint3Interpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall NiBSplinePoint3Interpolator_GetViewerStrings(NiBSplinePoint3Interpolator* self, void*, StrArr* pkStrings)
+void NiBSplinePoint3Interpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<Base*>(self)->FUN_00a58200(
-        reinterpret_cast<NiViewerStringsArray*>(pkStrings));
-
-    char* pcString = _FUN_00a7d330(g_011f4014_arg1);
-
-    {
-        unsigned int index = pkStrings->m_usSize;
-
-        if (index >= pkStrings->m_usMaxSize)
-            pkStrings->SetSize(index + pkStrings->m_usGrowBy);
-
-        pkStrings->SetAt(index, pcString);
-    }
-
-    pcString = NiGetViewerString_00a7d510("m_kPoint3CPHandle", self->m_kPoint3CPHandle);
-
-    {
-        unsigned int index = pkStrings->m_usSize;
-
-        if (index >= pkStrings->m_usMaxSize)
-            pkStrings->SetSize(index + pkStrings->m_usGrowBy);
-
-        pkStrings->SetAt(index, pcString);
-    }
+    NiBSplineInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("m_kPoint3CPHandle", m_kPoint3CPHandle));
 }
 
 // @fnv 0x00a50710
-// pdb: NiBSplinePoint3Interpolator::Update | NiBSplinePoint3Interpolator.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiBSplinePoint3Interpolator::CreateClone
-// pdb params: fTime, pkInterpTarget, kValue
-// pdb locals: fNormTime, afValues
-bool __fastcall NiBSplinePoint3Interpolator_SampleBSpline(NiBSplinePoint3Interpolator* self, void*, float time, int aiUnused, NiPoint3* output)
+bool NiBSplinePoint3Interpolator::UpdatePoint3(float time, NiObjectNET*, NiPoint3& value)
 {
-    NiPoint3& lastValue = *reinterpret_cast<NiPoint3*>(&self->m_kPoint3Value);
-    if (self->m_fLastTime == time)
+    if (m_fLastTime == time)
     {
-        *output = lastValue;
+        value = m_kPoint3Value;
         return true;
     }
-    if (self->m_kPoint3CPHandle != 0xffff)
+
+    if (m_kPoint3CPHandle != 0xffff)
     {
+        const float ratio = (time - m_fStartTime) / (m_fEndTime - m_fStartTime);
         float sample[3];
-        self->m_spData.m_pObject->CalculateSplineValue(
-            (time - self->m_fStartTime) / (self->m_fEndTime - self->m_fStartTime), sample, 3,
-            self->m_spBasisData.m_pObject, self->m_kPoint3CPHandle);
-        NiPoint3 value;
-        value.x = sample[0];
-        value.y = sample[1];
-        value.z = sample[2];
-        lastValue = value;
+        m_spData.m_pObject->CalculateSplineValue(ratio, sample, 3, m_spBasisData.m_pObject, m_kPoint3CPHandle);
+        m_kPoint3Value.x = sample[0];
+        m_kPoint3Value.y = sample[1];
+        m_kPoint3Value.z = sample[2];
     }
-    *output = lastValue;
-    self->m_fLastTime = time;
+    value = m_kPoint3Value;
+    m_fLastTime = time;
     return true;
 }
 
-template <class T>
-inline void A50880BinaryStreamSave(NiBinaryStream& kOstr, const T* pValue, unsigned int uiNumEls = 1)
+// Shared PC returns B606E0 and B6F470.
+bool NiBSplinePoint3Interpolator::IsPoint3ValueSupported() const
 {
-    unsigned int uiSize = sizeof(T);
-    kOstr.BinaryWrite(pValue, uiNumEls * uiSize, &uiSize, 1);
+    return true;
 }
 
-template <class T> inline void A50880SaveBinary(NiStream& kStream, const T& value)
+unsigned short NiBSplinePoint3Interpolator::GetChannelCount() const
 {
-    A50880BinaryStreamSave(**reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x250), &value);
+    return 1;
 }
 
-struct A50880Color
+// Both dimension and degree use A50A40 for this single cubic XYZ channel.
+unsigned int NiBSplinePoint3Interpolator::GetDimension(unsigned short channel) const
 {
-    float r;
-    float g;
-    float b;
-
-    void SaveBinary(NiStream& kStream);
-};
-
-class A50880Base
-{
-  public:
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-
-    void SaveToStream(NiStream& kStream);
-};
-
-// SaveBinary
-// @fnv 0x00a50880
-// pdb: NiBSplinePoint3Interpolator::SaveBinary | NiBSplinePoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void __fastcall NiBSplinePoint3Interpolator_SaveBinary(NiBSplinePoint3Interpolator* self, void*, NiStream& kStream)
-{
-    reinterpret_cast<A50880Base*>(self)->SaveToStream(kStream);
-    reinterpret_cast<A50880Color*>(&self->m_kPoint3Value)->SaveBinary(kStream);
-    A50880SaveBinary(kStream, self->m_kPoint3CPHandle);
+    return channel == 0 ? 3 : 0;
 }
 
-struct S_00a508d0_Sub
+unsigned int NiBSplinePoint3Interpolator::GetDegree(unsigned short channel) const
 {
-    int unk00;
-    int unk04;
-    int unk08;
-    bool FUN_00439090(S_00a508d0_Sub* p);
-};
+    return channel == 0 ? 3 : 0;
+}
 
-struct BSplineEqualityBase
+// A50610 is shared with the float and color splines.
+bool NiBSplinePoint3Interpolator::GetChannelPosed(unsigned short channel)
 {
-    bool FUN_00a57e90(BSplineEqualityBase* p);
-};
+    return channel == 0 && vf56(0) == 0;
+}
 
-// @fnv 0x00a508d0
-// pdb: NiBSplinePoint3Interpolator::IsEqual | NiBSplinePoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkDest
-bool __fastcall NiBSplinePoint3Interpolator_IsEqual(NiBSplinePoint3Interpolator* self, void*, NiBSplinePoint3Interpolator* pOther)
+// @fnv 0x00a50640
+unsigned int NiBSplinePoint3Interpolator::GetChannelHandle(unsigned short channel) const
 {
-    if (!reinterpret_cast<BSplineEqualityBase*>(self)->FUN_00a57e90(reinterpret_cast<BSplineEqualityBase*>(pOther)))
-        return false;
-    if (reinterpret_cast<S_00a508d0_Sub*>(&self->m_kPoint3Value)->FUN_00439090(
-            reinterpret_cast<S_00a508d0_Sub*>(&pOther->m_kPoint3Value)))
-        return false;
-    bool r = pOther->m_kPoint3CPHandle == self->m_kPoint3CPHandle;
-    return r;
+    return channel == 0 ? m_kPoint3CPHandle : 0xffff;
+}
+
+// @fnv 0x00a50660
+void NiBSplinePoint3Interpolator::SetControlPointHandle(unsigned int handle, unsigned short channel)
+{
+    if (channel == 0)
+        m_kPoint3CPHandle = handle;
 }
