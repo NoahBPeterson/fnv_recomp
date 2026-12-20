@@ -1,5 +1,9 @@
-// gamebryo2.2/corelibs/nianimation/nitransforminterpolator.cpp: NiTransformInterpolator (26 functions)
-
+// Gamebryo transform interpolation and stream factory.
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include <cfloat>
+#include <cstring>
+#include "../../../../include/NiViewerStrings.h"
+#include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiFloatKey.h"
 #include "../../../../include/NiTransformKeys.h"
 #include "../../../../include/NiObject.h"
@@ -8,9 +12,6 @@
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTransformInterpolator.h"
-#include "../../../../include/BSFadeNode.h"
-#include "../../../../include/BSRotAccumTransfInterpolator.h"
-#include "../../../../include/StrArr.h"
 #include "../../../../include/NiTransformData.h"
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -31,29 +32,6 @@ static inline void CopyTransformRotation(NiQuaternion& destination, const NiQuat
     *(unsigned int*)&destination.m_fX = *(const unsigned int*)&source.m_fX;
     *(unsigned int*)&destination.m_fY = *(const unsigned int*)&source.m_fY;
     *(unsigned int*)&destination.m_fZ = *(const unsigned int*)&source.m_fZ;
-}
-
-template <> inline NiPointer<NiTransformData>::NiPointer(NiTransformData* object) : m_pObject(object)
-{
-    if (m_pObject)
-        InterlockedIncrement((volatile long*)((char*)m_pObject + 4));
-}
-template <> inline NiPointer<NiTransformData>::~NiPointer()
-{
-    if (m_pObject != 0)
-        m_pObject->DecRefCount();
-}
-template <> inline NiPointer<NiTransformData>& NiPointer<NiTransformData>::operator=(NiTransformData* object)
-{
-    if (m_pObject != object)
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-        m_pObject = object;
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    return *this;
 }
 
 // @fnv 0x00a3fae0
@@ -133,20 +111,12 @@ bool NiTransformInterpolator::UpdateTransform(float fTime, NiObjectNET* pkInterp
     return true;
 }
 
-void __fastcall UpdateState_00a3ca30(void* pThis);
-void __cdecl FUN_00aa1460(void* p, unsigned int s);
+// @fnv 0x00a40410 (scalar deleting destructor)
+NiTransformInterpolator::~NiTransformInterpolator() = default;
 
-// @fnv 0x00a40410
-// pdb: NiTransformInterpolator::`scalar deleting destructor' | NiTransformInterpolator.obj | retail, object-file gap fill, high
-void* __fastcall FUN_00a40410(NiTransformInterpolator* pThis, int, unsigned int flags)
+bool NiTransformInterpolator::IsTransformValueSupported() const
 {
-    NiRefObject* pkData = *(NiRefObject**)((char*)pThis + 0x2c);
-    if (pkData)
-        pkData->DecRefCount();
-    UpdateState_00a3ca30(pThis);
-    if (flags & 1)
-        FUN_00aa1460(pThis, 0x48);
-    return pThis;
+    return true;
 }
 
 unsigned short NiTransformInterpolator::GetKeyChannelCount() const
@@ -311,35 +281,14 @@ TimedAnimationKey* NiTransformInterpolator::GetScaleData(unsigned int& uiNumKeys
     return 0;
 }
 
-struct CloningProcess
-{
-    void __dflt_ctor_closure();
-    void* __vecDelDtor(unsigned int);
-    void* m_pCloneMap;
-    void* m_pProcessMap;
-    int m_eCloneCopyMode;
-    char m_bExactType;
-    char _pad_d[3];
-};
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
-inline void* operator new(unsigned int, void* pkMem)
-{
-    return pkMem;
-}
-// Allocates a new NiTransformInterpolator and copies this interpolator's data into it via FUN_00a40360, returning it as a NiObject.
 // @fnv 0x00a40460
-// pdb: NiTransformInterpolator::CreateClone | NiTransformInterpolator.obj | retail, object-file gap fill, high
-// pdb params: kCloning
-// pdb locals: pkObject
 NiObject* NiTransformInterpolator::MakeClone(CloningProcess& kCloning)
 {
-    NiTransformInterpolator* pkObject = ::new (BSFadeNode::operator new(sizeof(NiTransformInterpolator))) NiTransformInterpolator((NiTransformData*)0);
-    CopyMembers(pkObject, kCloning);
-    return (NiObject*)pkObject;
+    auto* clone = static_cast<NiTransformInterpolator*>(CreateObject());
+    CopyMembers(clone, kCloning);
+    return clone;
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 // Replaces the held NiTransformData pointer with pkData, adjusting reference counts, and resets the three counters to zero.
 // @fnv 0x00a3f930
 // pdb: NiTransformInterpolator::SetTransformData | NiTransformInterpolator.obj | debug, object-file run extension, low
@@ -413,8 +362,6 @@ struct TransformAnimationData : public TimedRotationKey
     char m_uiLastKeyIndex[12];
 };
 typedef char _sizecheck_NiEulerRotKey[sizeof(TransformAnimationData) == 72 ? 1 : -1];
-extern float DAT_01097308;
-extern float _DAT_01015f5c;
 struct EulerK
 {
     char pad[0x14];
@@ -438,8 +385,8 @@ void NiTransformInterpolator::GetInterpolatorTimeRange(float& begin, float& end)
     using namespace fnv_00a3fb20;
     float* fBeginKeyTime = &begin;
     float* fEndKeyTime = &end;
-    *fBeginKeyTime = DAT_01097308;
-    *fEndKeyTime = _DAT_01015f5c;
+    *fBeginKeyTime = FLT_MAX;
+    *fEndKeyTime = -FLT_MAX;
     bool bHasKeys = false;
 
     unsigned int uiNumKeys;
@@ -513,39 +460,15 @@ void NiTransformInterpolator::GetInterpolatorTimeRange(float& begin, float& end)
     }
 }
 
-namespace fnv_00a404b0 {
-// Viewer helpers at 0x00a3cbf0 and 0x00a38cb0 are absent from the shared class declarations.
-struct InterpolatorViewerBase : NiKeyBasedInterpolator
-{
-    void GetBaseViewerStrings(StrArr*);
-};
-struct TransformViewerFields : NiQuatTransform
-{
-    void GetTransformViewerStrings(StrArr*);
-};
-extern char* _FUN_00a7d330(char*);
-extern char* g_011f3ee0_arg1;
-}  // namespace fnv_00a404b0
-
 // @fnv 0x00a404b0
-// pdb: NiTransformInterpolator::GetViewerStrings | NiTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkStrings
 void NiTransformInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
 {
-    using namespace fnv_00a404b0;
-    ((InterpolatorViewerBase*)this)->GetBaseViewerStrings((StrArr*)pkStrings);
-    char* pString = _FUN_00a7d330(fnv_00a404b0::g_011f3ee0_arg1);
-    unsigned int count = ((StrArr*)pkStrings)->m_usSize;
-    unsigned int size = ((StrArr*)pkStrings)->m_usMaxSize;
-    if (count >= size)
-        ((StrArr*)pkStrings)->SetSize(((StrArr*)pkStrings)->m_usGrowBy + count);
-    ((StrArr*)pkStrings)->SetAt(count, pString);
-    ((TransformViewerFields*)&m_kTransformValue)->GetTransformViewerStrings((StrArr*)pkStrings);
-    void* pData = *(void**)((char*)this + 0x2c);
-    if (pData)
-        ((void(__thiscall*)(void*, StrArr*))(*(void***)pData)[24])(pData, (StrArr*)pkStrings);
+    NiKeyBasedInterpolator::GetViewerStrings(pkStrings);
+    AppendViewerString(*pkStrings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    m_kTransformValue.GetViewerStrings(pkStrings);
+    if (auto* data = m_spData.m_pObject)
+        data->GetViewerStrings(pkStrings);
 }
-
 
 // @fnv 0x00a3f720
 bool NiTransformInterpolator::GetChannelPosed(unsigned short channel) const
@@ -563,166 +486,76 @@ bool NiTransformInterpolator::GetChannelPosed(unsigned short channel) const
 }
 
 
-// The base registration stub at 0x00aa0ad0 is not declared by the shared base class.
-struct InterpolatorRegistrationBase : NiKeyBasedInterpolator
-{
-    bool RegisterBase(NiStream& stream);
-};
-
-// Calls FUN_00aa0ad0(arg); if it succeeds, invokes v21(arg) on unk2c when non-null and returns true, otherwise returns false.
 // @fnv 0x00a3f870
-// pdb: NiTransformInterpolator::RegisterStreamables | NiTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
 bool NiTransformInterpolator::RegisterStreamables(NiStream& kStream)
 {
-    if (!((InterpolatorRegistrationBase*)this)->RegisterBase(kStream))
+    if (!NiKeyBasedInterpolator::RegisterStreamables(kStream))
         return false;
-
-    NiTransformData* data = m_spData.m_pObject;
-    if (data)
+    if (auto* data = m_spData.m_pObject)
         data->RegisterStreamables(kStream);
-
     return true;
 }
-
-// Equality at 0x00a391c0 takes two NiQuatTransforms; its declaration is absent from the shared header.
-struct TransformComparison : NiQuatTransform
-{
-    bool Equals(const NiQuatTransform& kOther) const;
-};
-template <> inline NiPointer<NiTransformData>::operator NiTransformData*() const
-{
-    return m_pObject;
-}
-template <> inline NiTransformData* NiPointer<NiTransformData>::operator->() const
-{
-    return m_pObject;
-}
-
-// The inherited NiObject::IsEqual is a different function; this unit calls the base stub at 0x00c85800.
-struct InterpolatorComparisonBase : NiKeyBasedInterpolator
-{
-    bool BaseIsEqual(NiObject* pkObject) const;
-};
 
 // @fnv 0x00a3f8d0
-// pdb: NiTransformInterpolator::IsEqual | NiTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkDest
 bool NiTransformInterpolator::IsEqual(NiObject* pkObject) const
 {
-    if (!((const InterpolatorComparisonBase*)this)->BaseIsEqual(pkObject))
+    if (!NiKeyBasedInterpolator::IsEqual(pkObject))
         return false;
-    NiTransformInterpolator* pkOther = (NiTransformInterpolator*)pkObject;
-    if (!((const TransformComparison*)&m_kTransformValue)->Equals(pkOther->m_kTransformValue))
+
+    auto* other = static_cast<NiTransformInterpolator*>(pkObject);
+    if (!(m_kTransformValue == other->m_kTransformValue))
         return false;
-    if ((m_spData && !pkOther->m_spData) || (!m_spData && pkOther->m_spData))
-        return false;
-    if (m_spData && !m_spData->IsEqual(pkOther->m_spData))
-        return false;
-    return true;
+
+    auto* data = m_spData.m_pObject;
+    auto* otherData = other->m_spData.m_pObject;
+    if (!data || !otherData)
+        return data == otherData;
+    return data->IsEqual(otherData);
 }
 
-// Transform serialization at 0x00a38b60 is absent from NiQuatTransform's shared declarations.
-struct TransformBinaryWriter : NiQuatTransform
-{
-    void SaveTransform(NiStream& stream);
-};
-
 // @fnv 0x00a3f8a0
-// pdb: NiTransformInterpolator::SaveBinary | NiTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
 void NiTransformInterpolator::SaveBinary(NiStream& kStream)
 {
-    NiObject::SaveBinary(kStream);
-    ((TransformBinaryWriter*)&m_kTransformValue)->SaveTransform(kStream);
+    NiKeyBasedInterpolator::SaveBinary(kStream);
+    m_kTransformValue.SaveBinary(&kStream);
     kStream.SaveLinkID(m_spData.m_pObject);
 }
 
-#include <string.h>
-
-void __stdcall NiKeyBasedInterpolator_CopyMembers(NiTransformInterpolator* pkDest, CloningProcess* kCloning);
-
-template <> inline NiPointer<NiTransformData>& NiPointer<NiTransformData>::operator=(const NiPointer& rhs)
-{
-    if (m_pObject != rhs.m_pObject)
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-        m_pObject = rhs.m_pObject;
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    return *this;
-}
-
-// Calls FUN_00aa0ab0, then copies 32 bytes at offset 0x0c plus fields 0x38-0x40, the ref-counted pointer at 0x2c and the shorts at 0x30-0x34 into pkDest.
 // @fnv 0x00a40360
-// src: XBOX_RETAIL_PDB 0x00a40360
-// pdb: NiTransformInterpolator::CopyMembers | NiTransformInterpolator.obj | retail, object-file gap fill, high
-// pdb params: pkDest, kCloning
 void NiTransformInterpolator::CopyMembers(NiTransformInterpolator* pkDest, CloningProcess& kCloning)
 {
-    NiKeyBasedInterpolator_CopyMembers(pkDest, &kCloning);
-
-    memcpy(&pkDest->m_kTransformValue, &m_kTransformValue, 32);
-
-    *(unsigned int*)&pkDest->m_origTranslate.x = *(unsigned int*)&m_origTranslate.x;
-    *(unsigned int*)&pkDest->m_origTranslate.y = *(unsigned int*)&m_origTranslate.y;
-    *(unsigned int*)&pkDest->m_origTranslate.z = *(unsigned int*)&m_origTranslate.z;
+    NiObject::CopyMemberData(pkDest, kCloning);
+    // Copy the original translation and key cursors, not the time/pose cache.
+    std::memcpy(&pkDest->m_kTransformValue, &m_kTransformValue, sizeof(m_kTransformValue));
+    std::memcpy(&pkDest->m_origTranslate, &m_origTranslate, sizeof(m_origTranslate));
     pkDest->m_spData = m_spData;
     pkDest->m_usLastTransIdx = m_usLastTransIdx;
     pkDest->m_usLastRotIdx = m_usLastRotIdx;
     pkDest->m_usLastScaleIdx = m_usLastScaleIdx;
 }
 
-namespace fnv_00a403f0 {
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-inline void* __cdecl operator new(unsigned int, void* address)
-{
-    return address;
-}
 // @fnv 0x00a403f0
-// src: EXE 0x00a403f0
-// pdb: NiTransformInterpolator::CreateObject | NiTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-NiTransformInterpolator* __cdecl NiTransformInterpolator_CreateObject()
+NiObject* __cdecl NiTransformInterpolator::CreateObject()
 {
-    void* storage = Object_DispatchCommandFour(sizeof(NiTransformInterpolator));
-    if (storage)
-        return ::new (storage) NiTransformInterpolator(static_cast<NiTransformData*>(0));
-    return 0;
-}
-}  // namespace fnv_00a403f0
-
-inline bool NiQuatTransform::IsTranslateValid()
-{
-    return m_kTranslate != -3.4028234663852886e+38;
-}
-inline bool NiQuatTransform::IsRotateValid()
-{
-    return qy != -3.4028234663852886e+38;
-}
-inline bool NiQuatTransform::IsScaleValid()
-{
-    return m_fScale != -3.4028234663852886e+38;
-}
-inline bool NiQuatTransform::IsMarkedInvalid()
-{
-    return !IsScaleValid() && !IsRotateValid() && !IsTranslateValid();
+    return new NiTransformInterpolator(static_cast<NiTransformData*>(nullptr));
 }
 
-// Deserializes the default transform, data object, and pose flag after loading the base class.
 // @fnv 0x00a3f7b0
-// pdb: NiTransformInterpolator::LoadBinary | NiTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
 void NiTransformInterpolator::LoadBinary(NiStream& kStream)
 {
     NiKeyBasedInterpolator::LoadBinary(kStream);
     m_kTransformValue.LoadBinary(kStream);
-    m_origTranslate = *(NiPoint3*)&m_kTransformValue.m_kTranslate;
-    m_spData = (NiTransformData*)kStream.DeserializeObject();
-    bPose = !m_spData.m_pObject && !m_kTransformValue.IsMarkedInvalid();
+    m_origTranslate.x = m_kTransformValue.m_kTranslate;
+    m_origTranslate.y = m_kTransformValue.y;
+    m_origTranslate.z = m_kTransformValue.z;
+    m_spData = static_cast<NiTransformData*>(kStream.DeserializeObject());
+    bPose = !m_spData.m_pObject && TransformIsValid(m_kTransformValue);
+}
+
+void NiTransformInterpolator::LinkObject(NiStream& kStream)
+{
+    // LoadBinary resolves the data ID immediately; there is no second link.
+    NiKeyBasedInterpolator::LinkObject(kStream);
 }
 
 __declspec(noinline) bool NiPoint3::operator!=(const NiPoint3& p)

@@ -103,20 +103,9 @@ static_assert(offsetof(NiQuaternion, m_fX) == 4 && offsetof(NiQuaternion, m_fY) 
               offsetof(NiQuaternion, m_fZ) == 12);
 
 // As in blend_stream_smoke, abort on entry into any untested virtual or file I/O.
-// The test destructor runs the real NiPointer<NiTransformData> and base teardown.
-NiTransformInterpolator::~NiTransformInterpolator() = default;
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(const NiRTTI* NiTransformInterpolator::GetRTTI() const)
-UNTESTED(NiObject* NiTransformInterpolator::MakeClone(CloningProcess&))
-UNTESTED(void NiTransformInterpolator::LoadBinary(NiStream&))
-UNTESTED(void NiTransformInterpolator::LinkObject(NiStream&))
-UNTESTED(bool NiTransformInterpolator::RegisterStreamables(NiStream&))
-UNTESTED(void NiTransformInterpolator::SaveBinary(NiStream&))
-UNTESTED(bool NiTransformInterpolator::IsEqual(NiObject*) const)
-UNTESTED(void NiTransformInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
-UNTESTED(bool NiTransformInterpolator::IsTransformValueSupported() const)
 UNTESTED(void NiTransformInterpolator::Collapse())
 UNTESTED(void NiTransformInterpolator::GetInterpolatorTimeRange(float&, float&) const)
 UNTESTED(void NiTransformInterpolator::SetActiveTimeRange(float, float))
@@ -1097,6 +1086,100 @@ void CheckRecordCopies()
 }
 
 // Observe pre-release state and fail if retention of the replacement came first.
+// PC 00a3f7b0 resolves the ID before LinkObject; 00a40360 shares the
+// data object but leaves the fresh clone's pose and time caches alone.
+void CheckTransformLifecycle()
+{
+    for (bool withData : {false, true}) {
+        NiPointer<NiObject> source(Track::CreateObject()), loaded(Track::CreateObject());
+        auto* src = static_cast<Track*>(source.m_pObject);
+        auto* dst = static_cast<Track*>(loaded.m_pObject);
+        assert(source->GetRTTI() == &Track::ms_RTTI && dst->IsTransformValueSupported());
+        assert(!TransformIsValid(src->m_kTransformValue) && !src->bPose);
+        assert(!src->m_spData.m_pObject && !src->m_usLastTransIdx && !src->m_usLastRotIdx && !src->m_usLastScaleIdx);
+        // Compare through the child virtual even when both objects share it.
+        struct Child final : NiTransformData {
+            bool equal = true;
+            bool IsEqual(NiObject* other) const override { return equal && this == other; }
+        };
+        auto* data = withData ? new Child{} : nullptr;
+        src->SetTransformData(data);
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x14020007;
+        assert(source->RegisterStreamables(stream) && !source->RegisterStreamables(stream));
+        assert(stream.m_kObjects.m_uiSize == 1 + unsigned(withData));
+        const unsigned id = withData ? 1 : ~0u, next = 0;
+        const float pose[] = {8.f, -2.f, 3.f, .5f, -.5f, .5f, -.5f, 1.25f};
+        SplineTransfer input, output;
+        input.Append(pose, sizeof(pose));
+        input.Append(&id, 4);
+        input.Append(&next, 4);
+        stream.m_pkIstr = &input;
+        stream.m_pkOstr = &output;
+        dst->m_usLastTransIdx = 7;
+        dst->m_usLastRotIdx = 4;
+        dst->m_usLastScaleIdx = 5;
+        loaded->LoadBinary(stream);
+        assert(dst->m_spData.m_pObject == data && dst->bPose == !withData);
+        assert(!std::memcmp(&dst->m_kTransformValue, pose, sizeof(pose)));
+        assert(!std::memcmp(&dst->m_origTranslate, pose, 12));
+        assert(input.GetPosition() == 36 && !stream.m_kLinkIDs.m_uiUsed);
+        stream.ReadLinkID();
+        loaded->LinkObject(stream);
+        assert(!stream.m_uiLinkIndex && stream.GetLoadedObject() == src);
+        loaded->SaveBinary(stream);
+        assert(output.used == 36 && output.calls == 9 && !std::memcmp(output.bytes, input.bytes, 36));
+        stream.m_pkIstr = stream.m_pkOstr = nullptr;
+
+        TestContext cloning;
+        dst->m_fLastTime = 1.5f;
+        const unsigned refs = data ? data->GetRefCount() : 0;
+        {
+            NiPointer<NiObject> copy(loaded->MakeClone(cloning));
+            auto* clone = static_cast<Track*>(copy.m_pObject);
+            NiObject* found = nullptr;
+            assert(NiObject::LookupClone(dst, cloning, found) && found == clone && clone != dst);
+            assert(clone->m_spData.m_pObject == data && !clone->bPose && clone->m_fLastTime == -FLT_MAX);
+            assert(clone->m_usLastTransIdx == 7 && clone->m_usLastRotIdx == 4 && clone->m_usLastScaleIdx == 5);
+            assert(!std::memcmp(&clone->m_origTranslate, pose, 12));
+            assert(loaded->IsEqual(clone));
+            clone->m_kTransformValue.z += 1;
+            assert(!loaded->IsEqual(clone));
+            clone->m_kTransformValue.z -= 1;
+            if (data) {
+                assert(data->GetRefCount() == refs + 1);
+                data->equal = false;
+                assert(!loaded->IsEqual(clone));
+                data->equal = true;
+                clone->SetTransformData(nullptr);
+                assert(!loaded->IsEqual(clone) && !copy->IsEqual(dst));
+            }
+        }
+        if (data)
+            assert(data->GetRefCount() == refs);
+    }
+
+    for (unsigned mask = 0; mask < 8; ++mask) {
+        NiPointer<NiObject> track(Track::CreateObject());
+        const float pose[] = {1,2,3,4,5,6,7,8};
+        const unsigned char valid[] = {bool(mask & 1), bool(mask & 2), bool(mask & 4)};
+        const unsigned none = ~0u;
+        SplineTransfer input;
+        input.Append(&none, 4); // base group
+        input.Append(pose, sizeof(pose));
+        input.Append(valid, 3);
+        input.Append(&none, 4);
+        NiStream stream;
+        stream.m_uiNifFileVersion = 0x0a01006d;
+        stream.m_pkIstr = &input;
+        track->LoadBinary(stream);
+        assert(static_cast<Track*>(track.m_pObject)->bPose == (mask != 0));
+        assert(input.GetPosition() == 43);
+        stream.m_pkIstr = nullptr;
+    }
+    std::puts("Win32 transform factory: immediate links, 36-byte stream, 8 legacy masks and shared clones passed");
+}
+
 unsigned destroyed;
 struct ObservedData final : NiTransformData {
     const Track* owner = nullptr;
@@ -1321,6 +1404,7 @@ int main()
     CheckSplineObjects();
     CheckSplineTransforms();
     CheckSplineTransformStreams();
+    CheckTransformLifecycle();
     CheckSplineFloats();
     CheckSplinePoints();
     CheckSplineColors();
