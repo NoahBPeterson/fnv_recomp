@@ -335,6 +335,35 @@ def port_copy_string_call(source, path, address, arguments):
     return source[:begin] + scope + source[end:]
 
 
+def port_script_personal_paths(source):
+    # PC 0x004dc110 returns the address of the same static storage that
+    # the native getter exposes. These calls use it only as a copy source.
+    getter = 'BSUtilities_GetPersonalPath()'
+    sites = (
+        ('005b72f0', 'buf, 260, ' + getter, 3),
+        ('005ba7c0', '\n            customIni, 0x104, ' + getter, 1),
+    )
+    for address, arguments, count in sites:
+        namespace = 'fnv_' + address
+        start = f'\nnamespace {namespace} {{\n'
+        stop = f'\n}}  // namespace {namespace}\n'
+        if source.count(start) != 1 or source.count(stop) != 1:
+            raise ValueError(f'tesscriptfunctions: missing unique path scope 0x{address}')
+        begin = source.index(start) + len(start)
+        end = source.index(stop, begin)
+        scope = source[begin:end]
+        marker = f'// @fnv 0x{address}\n'
+        call = f'::FnvStartup::CopyStringToBuffer({arguments});\n'
+        if scope.count(marker) != 1 or scope.count(call) != count:
+            raise ValueError(f'tesscriptfunctions: unexpected path use at 0x{address}')
+        entry = scope.index(marker)
+        if call in scope[:entry]:
+            raise ValueError(f'tesscriptfunctions: path call outside recovered body 0x{address}')
+        body = scope[entry:].replace(call, call.replace(getter, '::' + getter))
+        source = source[:begin] + scope[:entry] + body + source[end:]
+    return 'char* __cdecl BSUtilities_GetPersonalPath();\n' + source
+
+
 def port_companion(source, path):
     copy_sites = COPY_STRING_CALLS.get(path)
     if copy_sites:
@@ -342,6 +371,8 @@ def port_companion(source, path):
             source = port_copy_string_call(source, path, address, arguments)
         source = ('namespace FnvStartup { void CopyStringToBuffer(char*, unsigned int, const char*); }\n' +
                   source)
+    if path == 'src/fallout_shared/tesscriptfunctions.cpp':
+        source = port_script_personal_paths(source)
     if path in ('include/BSTaskletManager.h', 'include/BSWin32TaskletManager.h'):
         return '#pragma once\n#include "fnv_native_tasklets.h"\n'
     if path == 'src/bssystemutilities/bsmsgdialogsystemutility.cpp':
