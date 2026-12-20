@@ -7,6 +7,9 @@ class BSBlendTreadTransfInterpolator : public NiBlendInterpolator
 {
   public:
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
+    void LoadBinary(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
     virtual bool UpdateTransform(float, NiObjectNET*, NiQuatTransform&);
     virtual NiObject* MakeClone(CloningProcess&);
     bool IsEqual(NiObject* object) const override;

@@ -105,6 +105,7 @@ def production_methods():
                                       'void LoadBlendInterpolatorItem(',
                                       'bool NiBlendInterpolator__InterpArrayItem::IsEqual(',
                                       'bool NiBlendInterpolator::IsEqual(',
+                                      'bool NiBlendInterpolator::RegisterStreamables(',
                                       'void NiBlendInterpolator::SetActiveTimeRange(',
                                       'void NiBlendInterpolator::ProcessClone('],
         ANIM + 'niblendinterpolator_noehsc_variant.cpp': [

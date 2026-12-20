@@ -134,6 +134,7 @@ PARTS = {
         'const NiRTTI* NiBlendInterpolator::GetRTTI(', 'bool NiBlendInterpolator::IsEqual(',
         'bool NiBlendInterpolator__InterpArrayItem::IsEqual(',
         'void SaveBlendInterpolatorItem(', 'void LoadBlendInterpolatorItem(',
+        'bool NiBlendInterpolator::RegisterStreamables(',
         'void NiBlendInterpolator::SaveBinary(', 'void NiBlendInterpolator::SetActiveTimeRange(',
         'void NiBlendInterpolator::ProcessClone('),
     ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp': ('NiBlendInterpolator::NiBlendInterpolator(',),

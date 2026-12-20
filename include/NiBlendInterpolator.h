@@ -17,6 +17,7 @@ class NiBlendInterpolator : public NiInterpolator
     const NiRTTI* GetRTTI() const override;
 
     virtual void LoadBinary(NiStream& kStream);
+    bool RegisterStreamables(NiStream& stream) override;
     virtual void ProcessClone(CloningProcess& kCloning);
     void SetActiveTimeRange(float start, float end) override;
 

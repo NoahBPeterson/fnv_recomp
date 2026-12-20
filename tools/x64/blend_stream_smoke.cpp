@@ -84,8 +84,6 @@ NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator() = default;
 UNTESTED(NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiBlendPoint3Interpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendPoint3Interpolator::UpdatePoint3(float, NiObjectNET*, NiPoint3&))
-UNTESTED(void NiBlendPoint3Interpolator::LinkObject(NiStream&))
-UNTESTED(bool NiBlendPoint3Interpolator::RegisterStreamables(NiStream&))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
 UNTESTED(void NiBoolInterpolator::Collapse())
@@ -1102,6 +1100,58 @@ void checkBoolStreams()
     }
 }
 
+void checkBlendRegistration()
+{
+    // Count slot visits independently of NiStream's duplicate-ID suppression.
+    struct Child final : NiFloatInterpolator {
+        unsigned visits = 0;
+        bool RegisterStreamables(NiStream& stream) override
+        {
+            ++visits;
+            return NiFloatInterpolator::RegisterStreamables(stream);
+        }
+    };
+    for (bool managed : {false, true}) {
+        NiPointer<NiObject> owner(new NiBlendFloatInterpolator(managed, 0.f, 255));
+        auto& blend = *static_cast<NiBlendFloatInterpolator*>(owner.m_pObject);
+        blend.m_uFlags |= 2;
+        blend.m_ucInterpCount = 3;
+        auto* repeated = new Child;
+        auto* last = new Child;
+        auto* data = new NiFloatData;
+        last->m_spFloatData = data;
+        blend.m_pkInterpArray[0].m_spControllerInterpolator = repeated;
+        blend.m_pkInterpArray[2].m_spControllerInterpolator = repeated;
+        blend.m_pkInterpArray[254].m_spControllerInterpolator = last;
+        {
+            NiStream stream;
+            assert(owner->RegisterStreamables(stream));
+            assert(!owner->RegisterStreamables(stream)); // no second traversal
+            assert(stream.GetLinkIDFromObject(owner.m_pObject) == 0);
+            assert(stream.GetLinkIDFromObject(repeated) == (managed ? 0xffffffffu : 1u));
+            assert(stream.GetLinkIDFromObject(last) == (managed ? 0xffffffffu : 2u));
+            assert(stream.GetLinkIDFromObject(data) == (managed ? 0xffffffffu : 3u));
+            assert(repeated->visits == (managed ? 0u : 2u) && last->visits == (managed ? 0u : 1u));
+            assert(repeated->GetRefCount() == (managed ? 2u : 3u) && data->GetRefCount() == (managed ? 1u : 2u));
+        }
+        assert(owner->GetRefCount() == 1 && repeated->GetRefCount() == 2);
+        assert(last->GetRefCount() == 1 && data->GetRefCount() == 1);
+    }
+
+    // Point3 inherits the same recursive registration and the empty link slot.
+    NiPointer<NiObject> point(new NiBlendPoint3Interpolator(false, 0.f, 2));
+    auto& parent = *static_cast<NiBlendPoint3Interpolator*>(point.m_pObject);
+    auto* nested = new NiBlendPoint3Interpolator(false, 0.f, 0);
+    parent.m_ucInterpCount = parent.m_ucSingleIdx = 1;
+    parent.m_pkInterpArray[1].m_spControllerInterpolator = nested;
+    parent.m_pkSingleInterpolator = nested;
+    NiStream stream;
+    assert(point->RegisterStreamables(stream) && stream.GetLinkIDFromObject(nested) == 1);
+    const auto cursor = stream.m_uiLinkIndex;
+    point->LinkObject(stream);
+    assert(stream.m_uiLinkIndex == cursor && parent.m_pkSingleInterpolator == nested);
+}
+
 void checkBlend(bool managed)
 {
     NiStream stream;
@@ -1372,6 +1422,8 @@ int main()
     std::puts("Win32 XYZ/RGBA blend: sentinel, per-channel validity and exact virtual round trips passed");
     checkBlendTypes();
     std::puts("Win32 blend types: four scalar RTTI chains, six value support slots and slot 57 child compatibility passed");
+    checkBlendRegistration();
+    std::puts("Win32 blend registration: sparse children, duplicate IDs, managed suppression and Point3 links passed");
     checkBlend(false);
     checkBlend(true);
     checkBlendCloning();

@@ -144,36 +144,23 @@ bool BSBlendTreadTransfInterpolator::UpdateAccumulatedTransform(float time, NiOb
     return true;
 }
 
-void __cdecl NiBlendInterpolator_RegisterStreamables();
+// PC forwarding entries share the blend stream contract, including the registration result.
 // @fnv 0x00a40a00
-// src: XBOX_PDB 0x00a40a00
-// pdb: BSBlendTreadTransfInterpolator::RegisterStreamables | BSBlendTreadTransfInterpolator.obj | debug, upstream name already matches, high
-// pdb params: arStream
-// pdb locals: bret
-void __cdecl BSBlendTreadTransfInterpolator_RegisterStreamables()
+bool BSBlendTreadTransfInterpolator::RegisterStreamables(NiStream& stream)
 {
-    NiBlendInterpolator_RegisterStreamables();
+    return NiBlendInterpolator::RegisterStreamables(stream);
 }
 
-void __cdecl NiBlendInterpolator_SaveBinary();
 // @fnv 0x00a40a10
-// src: XBOX_PDB 0x00a40a10
-// pdb: BSBlendTreadTransfInterpolator::SaveBinary | BSBlendTreadTransfInterpolator.obj | debug, upstream name already matches, high
-// pdb params: arStream
-void __cdecl BSBlendTreadTransfInterpolator_SaveBinary()
+void BSBlendTreadTransfInterpolator::SaveBinary(NiStream& stream)
 {
-    NiBlendInterpolator_SaveBinary();
+    NiBlendInterpolator::SaveBinary(stream);
 }
-
-void __cdecl NiBlendInterpolator_LoadBinary();
 
 // @fnv 0x00a42fc0
-// src: XBOX_PDB 0x00a42fc0
-// pdb: BSBlendTreadTransfInterpolator::LoadBinary | BSBlendTreadTransfInterpolator.obj | debug, upstream name already matches, high
-// pdb params: arStream
-void __cdecl BSBlendTreadTransfInterpolator_LoadBinary()
+void BSBlendTreadTransfInterpolator::LoadBinary(NiStream& stream)
 {
-    NiBlendInterpolator_LoadBinary();
+    NiBlendInterpolator::LoadBinary(stream);
 }
 
 // @fnv 0x00a42fd0

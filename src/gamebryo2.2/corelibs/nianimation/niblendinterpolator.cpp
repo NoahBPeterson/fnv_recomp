@@ -523,96 +523,23 @@ void NiBlendInterpolator::SetActiveTimeRange(float start, float end)
             child->SetActiveTimeRange(start, end);
 }
 
-namespace fnv_00a36f80 {
-struct InterpS
-{
-    virtual void v0();
-    bool BSTextureSet_RegisterStreamables(NiStream& kStream);
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual bool RegisterStreamables(NiStream& s);
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void Collapse2();
-};
-struct ItemS
-{
-    InterpS* m_spControllerInterpolator;
-    int a[5];
-};
-struct BlendInterpS : InterpS
-{
-    unsigned char pad4[8];
-    unsigned char m_uiObjectFlags;
-    unsigned char m_ucArraySize;
-    unsigned char m_ucInterpCount;
-    unsigned char pad0f[5];
-    ItemS* m_pInterpArray;
-    InterpS* m_pSingleInterpolator;
-};
-// Registers the base streamables, then registers each item's interpolator when the flag bit is clear; returns false if the base call fails.
 // @fnv 0x00a36f80
-// src: XBOX_PDB 0x00a36f80
-// pdb: NiBlendInterpolator::RegisterStreamables | NiBlendInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: uc
-bool __fastcall NiBlendInterpolator_RegisterStreamables(BlendInterpS* self, int, NiStream& kStream)
+bool NiBlendInterpolator::RegisterStreamables(NiStream& stream)
 {
-    if (!self->BSTextureSet_RegisterStreamables(kStream))
+    if (!NiObject::RegisterStreamables(stream))
         return false;
-    if (!(self->m_uiObjectFlags & 1))
+    if (!(m_uFlags & 1))
     {
-        for (unsigned char uc = 0; uc < self->m_ucArraySize; uc++)
+        // Sparse unmanaged blends own their children. A child may already be registered.
+        for (unsigned int i = 0; i < m_ucArraySize; ++i)
         {
-            ItemS* kItem = &self->m_pInterpArray[uc];
-            if (kItem->m_spControllerInterpolator)
-                kItem->m_spControllerInterpolator->RegisterStreamables(kStream);
+            NiInterpolator* child = m_pkInterpArray[i].m_spControllerInterpolator.m_pObject;
+            if (child)
+                child->RegisterStreamables(stream);
         }
     }
     return true;
 }
-}  // namespace fnv_00a36f80
 
 // @fnv 0x00a36fd0
 bool NiBlendInterpolator::IsEqual(NiObject* object) const
