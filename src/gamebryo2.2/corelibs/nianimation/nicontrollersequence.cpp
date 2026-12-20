@@ -1,5 +1,6 @@
 #include <cstring>
 #include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiGlobalStringTable.h"
 #include "../../../../include/NiControllerSequence.h"
@@ -3201,7 +3202,6 @@ struct Blend
 {
     Blend* FUN_00653290(const void*);
 };
-extern const int DAT_011f36fc;
 extern int DAT_0109b220;
 
 struct BindOwner
@@ -3335,7 +3335,7 @@ bool NiControllerSequence::StoreTargets(bool pkRoot)
             if (!blend)
                 blend = 0;
             else
-                blend = blend->FUN_00653290(&DAT_011f36fc);
+                blend = blend->FUN_00653290(&NiBlendInterpolator::ms_RTTI);
             bool special = false;
             if ((*(BindObj**)&m_pkAccumulationRoot) == object && ((BindOwner*)m_pkOwnerManager)->managerFlag)
                 special = true;

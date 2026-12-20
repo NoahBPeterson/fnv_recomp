@@ -108,7 +108,6 @@ UNTESTED(void NiMultiTargetTransformController::SetInterpolatorForTarget(NiInter
 UNTESTED(bool NiMultiTargetTransformController::ControlsTransform(NiInterpolator*, unsigned short) const)
 UNTESTED(void NiBlendInterpolator::LoadBinary(NiStream&))
 UNTESTED(void NiBlendInterpolator::SaveBinary(NiStream&))
-UNTESTED(bool NiBlendInterpolator::IsEqual(NiObject*) const)
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))

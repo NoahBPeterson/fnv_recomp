@@ -10,7 +10,8 @@ class NiBlendPoint3Interpolator : public NiBlendInterpolator
     NiBlendPoint3Interpolator(bool managerControlled, float weightThreshold, unsigned char arraySize);
     virtual ~NiBlendPoint3Interpolator();
 
-    virtual const NiRTTI* GetRTTI() const;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess& cloning);
     void LoadBinary(NiStream& stream) override;
     virtual void LinkObject(NiStream& stream);

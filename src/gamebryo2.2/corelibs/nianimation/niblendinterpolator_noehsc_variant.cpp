@@ -45,53 +45,27 @@ void NiBlendInterpolator::CopyMembers(NiBlendInterpolator* dest, CloningProcess&
     dest->m_cNextHighPriority = m_cNextHighPriority;
 }
 
-extern unsigned char DAT_011a83ff;
-
-extern MemoryManager _g_memoryManager;
-
-class FUN_00a370a0 : public NiBlendInterpolator__InterpArrayItem
-{
-  public:
-    __declspec(nothrow) FUN_00a370a0();
-    static void* operator new[](unsigned int uiSize)
-    {
-        return _g_memoryManager.Allocate(uiSize);
-    }
-    static void operator delete[](void* pvMem)
-    {
-        _g_memoryManager.Deallocate(pvMem);
-    }
-};
-
-class NiBlendInterpolatorW : public NiBlendInterpolator
-{
-  public:
-    bool NiBlendInterpolator_ReallocateArrays();
-};
+unsigned char NiBlendInterpolator::ms_ucArrayGrowBy = 2;
 
 // @fnv 0x00a37690
 // src: XBOX_PDB 0x00a37690
 // pdb: NiBlendInterpolator::ReallocateArrays | NiBlendInterpolator.obj | retail, upstream name already matches, high
 // pdb locals: ucNewArraySize, uc, pkNewInterpArray
-bool NiBlendInterpolatorW::NiBlendInterpolator_ReallocateArrays()
+bool NiBlendInterpolator::GrowInterpolatorArray()
 {
-    if (DAT_011a83ff == 0)
+    if (ms_ucArrayGrowBy == 0)
         return false;
+    // PC 00A37690 adds in a byte before applying the minimum.
+    unsigned char newSize = static_cast<unsigned char>(m_ucArraySize + ms_ucArrayGrowBy);
+    if (newSize < 4)
+        newSize = 4;
 
-    unsigned char ucNewArraySize = m_ucArraySize + DAT_011a83ff;
-    if (ucNewArraySize < 4)
-        ucNewArraySize = 4;
-
-    FUN_00a370a0* pkNewInterpArray = new FUN_00a370a0[ucNewArraySize];
-    for (unsigned char uc = 0; uc < m_ucArraySize; uc++)
-    {
-        *(NiBlendInterpolator__InterpArrayItem*)&pkNewInterpArray[uc] = m_pkInterpArray[uc];
-    }
-    delete[] (FUN_00a370a0*)m_pkInterpArray;
-
-    m_pkInterpArray = pkNewInterpArray;
-    m_ucArraySize = ucNewArraySize;
-
+    auto* items = new NiBlendInterpolator__InterpArrayItem[newSize];
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
+        items[i] = m_pkInterpArray[i];
+    delete[] m_pkInterpArray;
+    m_pkInterpArray = items;
+    m_ucArraySize = newSize;
     return true;
 }
 

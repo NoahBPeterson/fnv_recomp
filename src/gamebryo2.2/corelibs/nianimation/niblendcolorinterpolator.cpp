@@ -4,6 +4,7 @@
 
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBlendColorInterpolator.h"
+#include "../../../../include/NiRTTI.h"
 
 // @fnv 0x00a56040
 // src: XBOX_PDB 0x00a56040
@@ -14,12 +15,12 @@ void NiBlendColorInterpolator::SaveBinary(NiStream& kStream)
 }
 
 extern "C" void* NiBlendColorInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4074 (old: g_011f4074)
+const NiRTTI NiBlendColorInterpolator::ms_RTTI("NiBlendColorInterpolator", &NiBlendInterpolator::ms_RTTI);
 
 // @fnv 0x00a56060
-// src: COMMUNITY 0x00a56060
-void* __cdecl NiBlendColorInterpolator_GetRTTI()
+const NiRTTI* NiBlendColorInterpolator::GetRTTI() const
 {
-    return &NiBlendColorInterpolator_ms_RTTI;
+    return &ms_RTTI;
 }
 
 void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
@@ -147,24 +148,15 @@ bool NiBlendColorInterpolator::GetColorAtTime(float fTime, NiObjectNET* pkTarget
     return false;
 }
 
-bool __stdcall NiBlendInterpolator_IsEqual(void* pkObject);
-
 // @fnv 0x00a564a0
-// src: XBOX_PDB 0x00a564a0
-bool NiBlendColorInterpolator::IsEqual_00a564a0(void* pkOther)
+bool NiBlendColorInterpolator::IsEqual(NiObject* object) const
 {
-    if (!NiBlendInterpolator_IsEqual(pkOther))
-    {
-        return false;
-    }
-    void* pkSub = (char*)pkOther + 0x30;
-    unsigned char bOk = m_kColorValue.operator!=(*static_cast<NiColorA*>(pkSub)) == 0;
-    return bOk;
+    return NiBlendInterpolator::IsEqual(object) &&
+           !(m_kColorValue != static_cast<NiBlendColorInterpolator*>(object)->m_kColorValue);
 }
 
-extern "C" void* NiBlendColorInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4074 (old: g_011f4074)
 extern int DAT_01096f1c;
-void* __cdecl NiViewerStrings_NiGetViewerString_Title(void*);
+char* NiViewerStrings_NiGetViewerString_Title(const char* name);
 
 struct ArraySource
 {
@@ -192,7 +184,7 @@ struct AssignmentMember
 void NiBlendColorInterpolator::AppendTwoEntries(ArraySource* pkStrings)
 {
     reinterpret_cast<BlendViewerStrings*>(this)->AppendInterpolatorStrings(pkStrings);
-    void* result = NiViewerStrings_NiGetViewerString_Title(NiBlendColorInterpolator_ms_RTTI);
+    void* result = NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName);
     unsigned int index = pkStrings->m_usSize;
     if (index >= pkStrings->m_usMaxSize)
         pkStrings->FUN_0096ad30(index + pkStrings->m_usGrowBy);

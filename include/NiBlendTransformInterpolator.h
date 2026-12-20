@@ -8,6 +8,9 @@ class NiBlendTransformInterpolator : public NiBlendInterpolator
   public:
     NiBlendTransformInterpolator() throw();
     virtual ~NiBlendTransformInterpolator() throw();
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    bool IsEqual(NiObject* object) const override;
     void CreateCloneInPlace(NiBlendTransformInterpolator* dest, CloningProcess& process);
 
     virtual bool UpdateTransform(float fTime, NiObjectNET* pkObject, NiQuatTransform& kTransform);

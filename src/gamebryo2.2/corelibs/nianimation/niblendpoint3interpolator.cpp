@@ -2,6 +2,8 @@
 
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBlendPoint3Interpolator.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/StrArr.h"
 
 
@@ -47,46 +49,19 @@ bool NiBlendPoint3Interpolator::Update(float fTime, NiObjectNET* pkInterpTarget,
     return bSuccess;
 }
 
-struct GlobalObjectO2_00a7b610
-{
-    int x;
-};
-extern GlobalObjectO2_00a7b610 g_011f406c;
+const NiRTTI NiBlendPoint3Interpolator::ms_RTTI("NiBlendPoint3Interpolator", &NiBlendInterpolator::ms_RTTI);
+
 // @fnv 0x00a55af0
-// src: COMMUNITY 0x00a55af0
-GlobalObjectO2_00a7b610* __cdecl NiBlendPoint3Interpolator_GetRTTI()
+const NiRTTI* NiBlendPoint3Interpolator::GetRTTI() const
 {
-    return &g_011f406c;
+    return &ms_RTTI;
 }
 
-struct FUN_00a55ec0_shell : public NiBlendPoint3Interpolator
-{
-    bool NiBlendPoint3Interpolator_IsEqual(NiObject*);
-};
-
-struct FUN_00a36fd0_tgt
-{
-    bool NiBlendInterpolator_IsEqual(NiObject*);
-};
-struct Call_439090_tgt
-{
-    bool _Call_439090(const void*);
-};
-
-// Calls FUN_00a36fd0 on pkObject; if that succeeds, calls _Call_439090 on pkObject+0x30 and returns its negation.
 // @fnv 0x00a55ec0
-// src: XBOX_PDB 0x00a55ec0
-// pdb: NiBlendPoint3Interpolator::IsEqual | NiBlendPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkDest
-bool FUN_00a55ec0_shell::NiBlendPoint3Interpolator_IsEqual(NiObject* pkObject)
+bool NiBlendPoint3Interpolator::IsEqual(NiObject* object) const
 {
-    bool r = ((FUN_00a36fd0_tgt*)this)->NiBlendInterpolator_IsEqual(pkObject);
-    if (!r)
-        return r;
-    r = ((Call_439090_tgt*)((char*)this + 0x30))->_Call_439090((char*)pkObject + 0x30);
-    r = !r;
-    return r;
+    return NiBlendInterpolator::IsEqual(object) &&
+           m_kPoint3Value == static_cast<NiBlendPoint3Interpolator*>(object)->m_kPoint3Value;
 }
 
 namespace fnv_00a55ef0 {
@@ -95,12 +70,6 @@ struct FUN_00a55ef0_shell : public NiBlendPoint3Interpolator
     void AppendPoint3Value(void*);
 };
 
-struct GlobalObjectO2_00a7b610
-{
-    void* p;
-};
-extern GlobalObjectO2_00a7b610 g_011f406c;
-char* NiViewerStrings_NiGetViewerString_Title(GlobalObjectO2_00a7b610);
 struct ViewerBase
 {
     void NiBlendInterpolator_GetViewerStrings(void*);
@@ -116,7 +85,7 @@ void FUN_00a55ef0_shell::AppendPoint3Value(void* pkStrings)
 {
     ((ViewerBase*)this)->NiBlendInterpolator_GetViewerStrings(pkStrings);
     StrArr* arr = (StrArr*)pkStrings;
-    char* pElement = NiViewerStrings_NiGetViewerString_Title(g_011f406c);
+    char* pElement = ::NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName);
     unsigned int i = arr->m_usSize;
     if (i >= arr->m_usMaxSize)
         arr->SetSize(arr->m_usGrowBy + i);

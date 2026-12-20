@@ -33,6 +33,7 @@
 #include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiQuatTransform.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiBlendInterpolator.h"
 #include "../../include/NiControllerTypes.h"
 #include "../../include/NiObjectTypeChecks.h"
 #include "../../include/NiTimeController.h"
@@ -5626,7 +5627,6 @@ extern unsigned int DAT_011c56e8;
 extern bool DAT_011e0783;
 extern PlayerCharacter* g_thePlayer;
 extern TESAnimGroupActionEntry DAT_011977e4[];
-extern GlobalObjectO2_00a7b610 g_011f36fc;
 bool __fastcall IsWeaponReloadType(int aiType);
 bool __cdecl IsVATSCameraActive();
 
@@ -6152,7 +6152,7 @@ void FUN_00491180_shell::Animation_Update(TESObjectREFR* ownerObject, float fSec
                     {
                         int iHighPriority = pBlend->GetHighPriority();
                         void* pSeqInterp = ((SeqStub*)pCurrentSequence[1])->GetInterpolator(0);
-                        pBlend = (BlendStub*)NiObject_DynamicCast((const NiRTTI*)&g_011f36fc, (NiObject*)pSeqInterp);
+                        pBlend = (BlendStub*)NiObject_DynamicCast(&NiBlendInterpolator::ms_RTTI, (NiObject*)pSeqInterp);
                         if (((SeqStub*)pCurrentSequence[1])->GetPriority(((AccumRootStub*)pAccumRoot)->GetName(), 0) <
                             iHighPriority)
                             bUseMoveData = false;

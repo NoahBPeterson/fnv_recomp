@@ -78,24 +78,18 @@ UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))
-UNTESTED(bool NiBlendInterpolator::GrowInterpolatorArray())
-UNTESTED(bool NiBlendInterpolator::IsEqual(NiObject*) const)
 UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 // Isolate the actual virtual payload methods from unrelated vtable entries.
 NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(bool managed, float threshold, unsigned char size)
     : NiBlendInterpolator(managed, threshold, size), m_kPoint3Value(INVALID_POINT3), m_bValidValue(false) {}
 NiBlendColorInterpolator::~NiBlendColorInterpolator() = default;
-UNTESTED(const NiRTTI* NiBlendColorInterpolator::GetRTTI() const)
 UNTESTED(NiObject* NiBlendColorInterpolator::MakeClone(CloningProcess&))
-UNTESTED(bool NiBlendColorInterpolator::IsEqual(NiObject*) const)
 UNTESTED(void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendColorInterpolator::UpdateColorA(float, NiObjectNET*, NiColorA&))
 UNTESTED(bool NiBlendColorInterpolator::IsColorAValueSupported() const)
 UNTESTED(bool NiBlendColorInterpolator::ControlsTransform(NiInterpolator*))
 NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator() = default;
-UNTESTED(const NiRTTI* NiBlendPoint3Interpolator::GetRTTI() const)
 UNTESTED(NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess&))
-UNTESTED(bool NiBlendPoint3Interpolator::IsEqual(NiObject*) const)
 UNTESTED(void NiBlendPoint3Interpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendPoint3Interpolator::UpdatePoint3(float, NiObjectNET*, NiPoint3&))
 UNTESTED(bool NiBlendPoint3Interpolator::IsPoint3ValueSupported() const)
@@ -510,6 +504,7 @@ void checkFloatStreams()
 #include "rot_data_smoke.inl"
 #include "pos_data_smoke.inl"
 #include "blend_clone_smoke.inl"
+#include "blend_equal_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -959,6 +954,10 @@ int main()
     checkBlend(true);
     checkBlendCloning();
     std::puts("Win32 blend clones: sparse, managed, repeated children, single remapping and ownership passed");
+    checkBlendGrowth();
+    checkBlendEquality();
+    checkValueBlendEquality();
+    std::puts("Win32 blend equality: slot values, single identity, XYZ/RGBA RTTI and 0-4-6 growth passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);

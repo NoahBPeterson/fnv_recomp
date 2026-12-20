@@ -12,7 +12,8 @@ public:
     NiBlendColorInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize);
     virtual ~NiBlendColorInterpolator();
 
-    virtual const NiRTTI* GetRTTI() const;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess& cloning);
     void LoadBinary(NiStream& stream) override;
     void SaveBinary(NiStream& stream) override;
@@ -30,7 +31,6 @@ public:
     void AppendTwoEntries(ArraySource* pkStrings);
 
     void* FUN_00a56070(unsigned int flags);
-    bool IsEqual_00a564a0(void* other);
 
     NiColorA m_kColorValue;
     bool m_bValidValue; // src: XBOX_RETAIL_PDB +0x40 (old: m_bValueValid)

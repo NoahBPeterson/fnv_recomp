@@ -2,6 +2,7 @@
 
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiLayoutCheck.h"
+#include "../../../../include/NiRTTI.h"
 #include "../../../../include/MemoryManager.h"
 
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
@@ -489,12 +490,12 @@ void FUN_00a37260_shell::UpdateNormalizedWeights()
     }
 }
 
-extern const char* const g_011f371c_arg1;
+const NiRTTI NiBlendInterpolator::ms_RTTI("NiBlendInterpolator", &NiInterpolator::ms_RTTI);
+
 // @fnv 0x00a36960
-// src: COMMUNITY 0x00a36960
-const char* const* __cdecl NiBlendInterpolator_GetRTTI()
+const NiRTTI* NiBlendInterpolator::GetRTTI() const
 {
-    return &g_011f371c_arg1;
+    return &ms_RTTI;
 }
 
 struct InterpS
@@ -683,98 +684,28 @@ bool __fastcall NiBlendInterpolator_RegisterStreamables(BlendInterpS* self, int,
 }
 }  // namespace fnv_00a36f80
 
-namespace fnv_00a36fd0 {
-struct ObjS;
-struct InterpS
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual bool IsEqual(ObjS* o);
-};
-struct ItemS
-{
-    InterpS* m_spControllerInterpolator;
-    float f4;
-    float f8;
-    unsigned char c;
-    float f10;
-    int tail;
-    bool NiBlendInterpolator_InterpArrayItem_IsEqual(ItemS& kDest);
-};
-struct BlendS
-{
-    void* vptr;
-    unsigned char pad4[8];
-    unsigned char m_uiObjectFlags;
-    unsigned char m_ucArraySize;
-    unsigned char m_ucInterpCount;
-    unsigned char m_ucSingleIdx;
-    char m_cHighPriority;
-    char m_cNextHighPriority;
-    unsigned char pad12[2];
-    ItemS* m_pInterpArray;
-    InterpS* m_pSingleInterpolator;
-    float m_fWeightThreshold;
-    float m_fSingleInterpolatorTime;
-    bool BSAnimNotes_IsEqual(ObjS* apObject);
-};
 // @fnv 0x00a36fd0
-// src: XBOX_PDB 0x00a36fd0
-// pdb: NiBlendInterpolator::IsEqual | NiBlendInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: us, pkDest
-bool __fastcall NiBlendInterpolator_IsEqual(BlendS* self, int, ObjS* pkObject)
+bool NiBlendInterpolator::IsEqual(NiObject* object) const
 {
-    if (!self->BSAnimNotes_IsEqual(pkObject))
+    if (!NiObject::IsEqual(object))
         return false;
-    BlendS* pkDest = (BlendS*)pkObject;
-    if (self->m_ucArraySize != pkDest->m_ucArraySize)
+    const auto* other = static_cast<const NiBlendInterpolator*>(object);
+    if (m_ucArraySize != other->m_ucArraySize)
         return false;
-    for (unsigned char us = 0; us < self->m_ucArraySize; us++)
-    {
-        if (!self->m_pInterpArray[us].NiBlendInterpolator_InterpArrayItem_IsEqual(pkDest->m_pInterpArray[us]))
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
+        if (!m_pkInterpArray[i].IsEqual(other->m_pkInterpArray[i]))
             return false;
-    }
-    if (self->m_uiObjectFlags != pkDest->m_uiObjectFlags)
+    if (m_uFlags != other->m_uFlags || m_fWeightThreshold != other->m_fWeightThreshold ||
+        m_ucInterpCount != other->m_ucInterpCount || m_ucSingleIdx != other->m_ucSingleIdx)
         return false;
-    if (self->m_fWeightThreshold != pkDest->m_fWeightThreshold)
+
+    // The PC checks the virtual comparison AND identity for the borrowed shortcut.
+    if (m_pkSingleInterpolator && !m_pkSingleInterpolator->IsEqual(other->m_pkSingleInterpolator))
         return false;
-    if (self->m_ucInterpCount != pkDest->m_ucInterpCount)
-        return false;
-    if (self->m_ucSingleIdx != pkDest->m_ucSingleIdx)
-        return false;
-    if (self->m_pSingleInterpolator && !self->m_pSingleInterpolator->IsEqual((ObjS*)pkDest->m_pSingleInterpolator))
-        return false;
-    if (self->m_pSingleInterpolator != pkDest->m_pSingleInterpolator)
-        return false;
-    if (self->m_fSingleInterpolatorTime != pkDest->m_fSingleInterpolatorTime)
-        return false;
-    if (self->m_cHighPriority != pkDest->m_cHighPriority || self->m_cNextHighPriority != pkDest->m_cNextHighPriority)
-        return false;
-    return true;
+    return m_pkSingleInterpolator == other->m_pkSingleInterpolator &&
+           m_fSingleTime == other->m_fSingleTime && m_cHighPriority == other->m_cHighPriority &&
+           m_cNextHighPriority == other->m_cNextHighPriority;
 }
-}  // namespace fnv_00a36fd0
 
 struct FUN_00a370a0_obj
 {
@@ -788,70 +719,15 @@ FUN_00a370a0_obj* __fastcall Object_InitializeFields_00a370a0(FUN_00a370a0_obj* 
     return self;
 }
 
-class FUN_00a36f10_cls;
-
-class EqPeer
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual bool v23(EqPeer* other);
-};
-
-class FUN_00a36f10_cls
-{
-  public:
-    EqPeer* m_pPeer;
-    float m_fCoefficientA;
-    float m_fB;
-    unsigned char m_ucC;
-    float m_fD;
-    bool NiBlendInterpolator_InterpArrayItem_IsEqual(FUN_00a36f10_cls* kDest);
-};
-
-// Compares peer pointers (both null or equal via v23) and the four value fields against another instance, returning true only if all match.
 // @fnv 0x00a36f10
-// src: XBOX_RETAIL_PDB 0x00a36f10
-// pdb: NiBlendInterpolator::InterpArrayItem::IsEqual | NiBlendInterpolator.obj | retail, object-file gap fill, high
-// pdb params: kDest
-bool FUN_00a36f10_cls::NiBlendInterpolator_InterpArrayItem_IsEqual(FUN_00a36f10_cls* kDest)
+bool NiBlendInterpolator__InterpArrayItem::IsEqual(const NiBlendInterpolator__InterpArrayItem& other) const
 {
-    if (m_pPeer != 0 && kDest->m_pPeer == 0)
+    auto* child = m_spControllerInterpolator.m_pObject;
+    auto* peer = other.m_spControllerInterpolator.m_pObject;
+    if ((child == nullptr) != (peer == nullptr) || (child && !child->IsEqual(peer)))
         return false;
-    if (m_pPeer == 0 && kDest->m_pPeer != 0)
-        return false;
-    if (m_pPeer != 0 && !m_pPeer->v23(kDest->m_pPeer))
-        return false;
-    if (m_fCoefficientA != kDest->m_fCoefficientA)
-        return false;
-    if (m_fB != kDest->m_fB)
-        return false;
-    if (m_ucC != kDest->m_ucC)
-        return false;
-    if (m_fD != kDest->m_fD)
-        return false;
-    return true;
+    return m_fWeight == other.m_fWeight && m_fNormalizedWeight == other.m_fNormalizedWeight &&
+           m_cPriority == other.m_cPriority && m_fEaseSpinner == other.m_fEaseSpinner;
 }
 
 // @fnv 0x00a378d0
@@ -902,17 +778,15 @@ struct LinkedInterpolator
     unsigned int m_iSecondInteger;
     void* m_object;
 };
-extern "C" void* DAT_011f36fc;
 extern "C" InterpolatorRegistry* DAT_011f36f4;
 extern "C" InterpolatorRegistry* DAT_011f36f8;
-extern "C" unsigned char DAT_011a83ff;
 extern "C" char UNK_01096b68, UNK_01096b54, UNK_01096b40;
 extern "C" char UNK_01096b2c, UNK_01096b1c, UNK_01096b08;
 extern "C" char UNK_01096af4, UNK_01096adc, UNK_01096ac4;
 extern "C" char UNK_01096ab4, UNK_01096aa4;
 extern "C" char UNK_01095dbc, UNK_01096a98, UNK_01096a8c;
 extern "C" char UNK_01096a78, UNK_01096a68;
-extern "C" const char* __cdecl NiViewerStrings_NiGetViewerString_Title(void*);
+char* NiViewerStrings_NiGetViewerString_Title(const char* name);
 extern "C" const char* __cdecl NiGetViewerString_00a7d410(const void*, unsigned int);
 struct ViewerBool
 {
@@ -948,11 +822,11 @@ void BlendSerializer::NiBlendInterpolator_GetViewerStrings(NiViewerStringsArray*
     const char* uiValue;
     {
         ViewerValue temp;
-        temp.value = NiViewerStrings_NiGetViewerString_Title(DAT_011f36fc);
+        temp.value = NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName);
         pkStrings->Add(temp.value);
         temp.value = NiGetViewerString_00a7d410(&UNK_01096b68, this->m_ucArraySize);
         pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d410(&UNK_01096b54, DAT_011a83ff);
+        temp.value = NiGetViewerString_00a7d410(&UNK_01096b54, ms_ucArrayGrowBy);
         pkStrings->Add(temp.value);
         temp.boolean.flag = (this->m_uFlags & 1) != 0;
         temp.value = NiGetViewerString(&UNK_01096b40, temp.boolean);

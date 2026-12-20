@@ -91,17 +91,22 @@ PARTS = {
         'void NiBlendBoolInterpolator::LoadBinary(', 'void NiBlendBoolInterpolator::SaveBinary('),
     ANIM + 'niblendcolorinterpolator.cpp': (
         'NiBlendColorInterpolator::NiBlendColorInterpolator(',
+        'const NiRTTI* NiBlendColorInterpolator::GetRTTI(', 'bool NiBlendColorInterpolator::IsEqual(',
         'void NiBlendColorInterpolator::LoadBinary(', 'void NiBlendColorInterpolator::SaveBinary('),
     ANIM + 'niblendpoint3interpolator.cpp': (
+        'const NiRTTI* NiBlendPoint3Interpolator::GetRTTI(', 'bool NiBlendPoint3Interpolator::IsEqual(',
         'void NiBlendPoint3Interpolator::LoadBinary(', 'void NiBlendPoint3Interpolator::SaveBinary('),
     'src/gamebryo2.2/corelibs/nimain/nicolor.cpp': ('void NiColorA::SaveBinary(',),
     'src/fallout_shared/bgsprimitive.cpp': ('bool NiColorA::operator==(', 'bool NiColorA::operator!=('),
     'src/bsshader/imagespaceeffectparam.h': ('NiColorA::NiColorA(',),
     ANIM + 'niblendinterpolator.cpp': (
+        'const NiRTTI* NiBlendInterpolator::GetRTTI(', 'bool NiBlendInterpolator::IsEqual(',
+        'bool NiBlendInterpolator__InterpArrayItem::IsEqual(',
         'void SaveBlendInterpolatorItem(', 'void LoadBlendInterpolatorItem(',
         'void NiBlendInterpolator::SaveBinary(', 'void NiBlendInterpolator::SetActiveTimeRange(',
         'void NiBlendInterpolator::ProcessClone('),
     ANIM + 'niblendinterpolator_noehsc_variant.cpp': (
+        'bool NiBlendInterpolator::GrowInterpolatorArray(',
         'void NiBlendInterpolator::LoadBinary(', 'void NiBlendInterpolator::CopyMembers('),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
         'void AccumItem::ResetRotation(',
@@ -262,6 +267,15 @@ def run(reuse_headers):
     constants.append(section('src/fallout_shared/tesimagespacemodifier.cpp',
                              'NiFloatInterpolator::~NiFloatInterpolator()', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
+    for name in ('NiBlendInterpolator', 'NiBlendColorInterpolator', 'NiBlendPoint3Interpolator'):
+        constants.append(section(ANIM + name.lower() + '.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
+    constants.append(section(ANIM + 'niblendinterpolator_noehsc_variant.cpp',
+                             'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy', end=';'))
+    # Use the generated Win32 atomic call names for slot assignment.
+    constants.append(section(ANIM + 'niblendinterpolator.cpp',
+                             'NiBlendInterpolator__InterpArrayItem& NiBlendInterpolator__InterpArrayItem::operator=('))
+    constants.append(section('src/gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp',
+                             'inline bool NiPoint3::operator==(const NiPoint3& other) const'))
     constants.append(section(ANIM + 'niblendquaternioninterpolator.cpp',
                              'inline NiQuaternion::NiQuaternion()', end='{}'))
     constants.append(section(ANIM + 'nipoint3interpcontroller.cpp',

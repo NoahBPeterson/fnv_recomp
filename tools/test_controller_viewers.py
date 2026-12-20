@@ -49,6 +49,8 @@ def production_methods():
     for name, path in (('NiInterpolator', base), ('NiKeyBasedInterpolator', keyed)):
         definitions.append(section(path, 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
         definitions.append(section(path, name + '::~' + name + '()', end=';'))
+    for name in ('NiBlendInterpolator', 'NiBlendTransformInterpolator'):
+        definitions.append(section(unit(name), 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
     parts = {
         TIME: ['char* __cdecl BuildAppTimeOrInitString(const char* pcPrefix',
                'char* __cdecl NiTimeController_GetViewerString(const char* pcPrefix',
@@ -82,10 +84,15 @@ def production_methods():
                 'void NiMultiTargetTransformController::SaveBinary(',
                 'bool NiMultiTargetTransformController::IsEqual(',
                 'void NiMultiTargetTransformController::GetViewerStrings('],
-        unit('NiBlendInterpolator'): ['void NiBlendInterpolator::SetActiveTimeRange(',
+        unit('NiBlendInterpolator'): ['const NiRTTI* NiBlendInterpolator::GetRTTI(',
+                                      'bool NiBlendInterpolator__InterpArrayItem::IsEqual(',
+                                      'bool NiBlendInterpolator::IsEqual(',
+                                      'void NiBlendInterpolator::SetActiveTimeRange(',
                                       'void NiBlendInterpolator::ProcessClone('],
         ANIM + 'niblendinterpolator_noehsc_variant.cpp': ['void NiBlendInterpolator::CopyMembers('],
-        unit('NiBlendTransformInterpolator'): ['void NiBlendTransformInterpolator::CreateCloneInPlace('],
+        unit('NiBlendTransformInterpolator'): ['const NiRTTI* NiBlendTransformInterpolator::GetRTTI(',
+                                               'bool NiBlendTransformInterpolator::IsEqual(',
+                                               'void NiBlendTransformInterpolator::CreateCloneInPlace('],
         base: [sig for sig in BLEND[base] if 'CloneForTimeRange' not in sig],
         keyed: BLEND[keyed],
         unit('NiFloatInterpolator'): BLEND[unit('NiFloatInterpolator')],

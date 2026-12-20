@@ -169,16 +169,14 @@ void __cdecl BSBlendTreadTransfInterpolator_LoadBinary()
     NiBlendInterpolator_LoadBinary();
 }
 
-void __cdecl NiBlendInterpolator_IsEqual();
-
 // @fnv 0x00a42fd0
 // src: XBOX_PDB 0x00a42fd0
 // pdb: BSBlendTreadTransfInterpolator::IsEqual | BSBlendTreadTransfInterpolator.obj | debug, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: bret
-void __cdecl BSBlendTreadTransfInterpolator_IsEqual()
+bool BSBlendTreadTransfInterpolator::IsEqual(NiObject* object) const
 {
-    NiBlendInterpolator_IsEqual();
+    return NiBlendInterpolator::IsEqual(object);
 }
 
 // Parameterless quaternion member call: the quaternion address is passed in ECX.

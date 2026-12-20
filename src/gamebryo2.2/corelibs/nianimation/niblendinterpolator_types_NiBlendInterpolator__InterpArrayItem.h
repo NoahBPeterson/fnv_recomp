@@ -17,6 +17,7 @@ class NiBlendInterpolator__InterpArrayItem
     float m_fEaseSpinner;         // +0x10, 4 bytes
     float m_fLastEvaluationTime;  // +0x14, 4 bytes
     NiBlendInterpolator__InterpArrayItem& operator=(const NiBlendInterpolator__InterpArrayItem& source);
+    bool IsEqual(const NiBlendInterpolator__InterpArrayItem& other) const;
     // InterpArrayItem
     // void __cdecl NiBlendInterpolator::InterpArrayItem::*()
     // void __cdecl NiBlendInterpolator::InterpArrayItem::*(NiStream&)

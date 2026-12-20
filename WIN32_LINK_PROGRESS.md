@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E315: Restored four typed blend RTTI initializers and getters, switched animation/sequence casts to the same record. PC equality checks all slots (excluding last-evaluation times), compares the single child by virtual equality and identity, and ignores runtime sums; XYZ and RGBA compare all components, not the validity bit. A37690 uses the PC growth byte (2), four-slot minimum and typed assignment/ownership. Preserved byte arithmetic; wraparound is not exercised. Win32 fresh-header test_blend_stream passed RTTI, null/sparse entries, metadata, single identity, channels, 0→4→6, disabled growth, lifetime and prior clone tests. Controller viewer suite passed with production blend RTTI and equality. No new modular providers.
+
 - E314: NiBlendInterpolator copy registers the destination before cloning children (A37510); managed blends leave their slots empty. Restored deferred single-pointer lookup (A36E80), mixed-type blend callers, in-place transform copy (A40AA0), and multi-target CopyMemberData/ProcessClone (A30070/A300D0) through the object map. Win32 blend suite passed 255 slots, repeated children, management, mapped/null/missing clones and lifetime. Controller suite passed real in-place copies and target remapping on preallocated arrays. Transform regression passed /Od and optimized. The outer allocation path and factories using retail tables are not runtime-tested. No new modular providers.
 
 - E313: Reconnected multi-target animation slots for target names and indices, blend selection, active ranges, equality, load/save and viewer. A30440 saves the controller record before count/IDs and A303D0 reads immediate targets after allocation. A36E10 walks occupied items unless the single fast path applies. Verified Win32 test_blend_stream and test_controller_viewers (9 RTTI chains, 384 flag cases, actual C-string and fixed slots, single and sparse range dispatch, reversed receiver equality, 28/44-byte records with null and repeated target links). The latter uses scoped arrays: construction, destruction and live load remain open, including u1250. No new modular providers.
@@ -1239,6 +1241,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int312m/strict-x86 (69 rebuilt) | 116,845 | 593 | 1,159 | Strict -18/+0, duplicates and depth-six unchanged. Net vs E280 -809/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int313m/strict-x86 (23 rebuilt) | 116,837 | 593 | 1,159 | Strict -8/+0, duplicates and depth-six unchanged. Net vs E280 -817/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int314m/strict-x86 (23 rebuilt) | 116,825 | 593 | 1,159 | Strict -12/+0, duplicates and depth-six unchanged. Net vs E280 -829/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int315m/strict-x86 (24 rebuilt) | 116,794 | 593 | 1,159 | Strict -31/+0, duplicates and depth-six unchanged. Net vs E280 -860/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1359,7 +1362,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Restore blend equality and array growth, then real transform array construction, lifecycle, factory and multi-target load/clone using game ownership.
+- Next: Connect normalized weights, slot selection and blend lifecycle. Distinguish emitter time from child lookup, and verify native transform construction before changing the multi-target allocation path.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

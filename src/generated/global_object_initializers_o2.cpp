@@ -49,9 +49,7 @@ GlobalObjectO2_00a7b610 g_011f36dc(g_011f36dc_arg0, g_011f36dc_arg1);
 GlobalObjectO2_00a7b610 g_011f36e4(g_011f36e4_arg0, g_011f36e4_arg1);
 // @fnv 0x00fb4b20
 GlobalObjectO2_00a7b610 g_011f36ec(g_011f36ec_arg0, g_011f36ec_arg1);
-// @fnv 0x00fb4b40
-// pdb: `dynamic initializer for 'NiBlendInterpolator::ms_RTTI'' | NiBlendInterpolator.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f36fc(g_011f36fc_arg0, g_011f36fc_arg1);
+// 00FB4B40: NiBlendInterpolator::ms_RTTI is defined in niblendinterpolator.cpp.
 // @fnv 0x00fb4b90
 // pdb: `dynamic initializer for 'NiSingleInterpController::ms_RTTI'' | NiSingleInterpController.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f3714(g_011f3714_arg0, g_011f3714_arg1);
@@ -76,8 +74,7 @@ const NiRTTI NiPathInterpolator::ms_RTTI("NiPathInterpolator", &NiKeyBasedInterp
 const NiRTTI NiTransformInterpolator::ms_RTTI("NiTransformInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 // @fnv 0x00fb4cd0
 GlobalObjectO2_00a7b610 g_011f3e58(g_011f3e58_arg0, g_011f3e58_arg1);
-// @fnv 0x00fb4cf0
-GlobalObjectO2_00a7b610 g_011f3e64(g_011f3e64_arg0, g_011f3e64_arg1);
+// 00FB4CF0: NiBlendTransformInterpolator::ms_RTTI is owned by its class unit.
 // @fnv 0x00fb4d10
 GlobalObjectO2_00a7b610 g_011f3e6c(g_011f3e6c_arg0, g_011f3e6c_arg1);
 // @fnv 0x00fb4d30
@@ -179,10 +176,7 @@ const NiRTTI NiBoolData::ms_RTTI("NiBoolData", &NiObject::ms_RTTI);
 GlobalObjectO2_00a7b610 g_011f405c(g_011f405c_arg0, g_011f405c_arg1);
 // @fnv 0x00fb5420
 GlobalObjectO2_00a7b610 g_011f4064(g_011f4064_arg0, g_011f4064_arg1);
-// @fnv 0x00fb5440
-GlobalObjectO2_00a7b610 g_011f406c(g_011f406c_arg0, g_011f406c_arg1);
-// @fnv 0x00fb5460
-GlobalObjectO2_00a7b610 NiBlendColorInterpolator_ms_RTTI(g_011f4074_arg0, g_011f4074_arg1);
+// 00FB5440/00FB5460: NiBlendPoint3Interpolator and NiBlendColorInterpolator own their RTTI.
 // @fnv 0x00fb5480
 GlobalObjectO2_00a7b610 g_011f407c(g_011f407c_arg0, g_011f407c_arg1);
 // @fnv 0x00fb54a0

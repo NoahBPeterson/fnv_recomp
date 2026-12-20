@@ -2,6 +2,8 @@
 // gamebryo2.2/corelibs/nianimation/niblendtransforminterpolator.cpp: NiBlendTransformInterpolator, BlendTransformInterpolator (9 functions)
 
 #include "../../../../include/NiBlendTransformInterpolator.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiObjectNET.h"
 class NiRTTI;
@@ -24,37 +26,21 @@ bool NiBlendTransformInterpolator::Update(float fTime, NiObjectNET* pkInterpTarg
     return bSuccess;
 }
 
-struct FUN_00a40a40_shell : public NiBlendTransformInterpolator
-{
-    void* NiBlendTransformInterpolator_GetRTTI();
-};
-
-extern "C" const NiRTTI* g_011f3e64;
+const NiRTTI NiBlendTransformInterpolator::ms_RTTI("NiBlendTransformInterpolator", &NiBlendInterpolator::ms_RTTI);
 
 // @fnv 0x00a40a40
-// src: COMMUNITY 0x00a40a40
-void* FUN_00a40a40_shell::NiBlendTransformInterpolator_GetRTTI()
+const NiRTTI* NiBlendTransformInterpolator::GetRTTI() const
 {
-    return &g_011f3e64;
+    return &ms_RTTI;
 }
-
-struct FUN_00a40a20_shell : public NiBlendTransformInterpolator
-{
-    bool NiBlendTransformInterpolator_IsEqual(NiObject*);
-};
-
-struct FUN_00a36fd0_tgt
-{
-    char NiBlendInterpolator_IsEqual(NiObject*);
-};
 
 // @fnv 0x00a40a20
 // src: XBOX_PDB 0x00a40a20
 // pdb: NiBlendTransformInterpolator::IsEqual | NiBlendTransformInterpolator.obj | retail, upstream name already matches, high
 // pdb params: pkObject
-bool FUN_00a40a20_shell::NiBlendTransformInterpolator_IsEqual(NiObject* pkObject)
+bool NiBlendTransformInterpolator::IsEqual(NiObject* object) const
 {
-    return ((FUN_00a36fd0_tgt*)this)->NiBlendInterpolator_IsEqual(pkObject);
+    return NiBlendInterpolator::IsEqual(object);
 }
 
 class FUN_00a40980_base
@@ -239,9 +225,7 @@ template <class T, class TAlloc> inline unsigned int NiTArray<T, TAlloc>::Add(co
         return SetAtGrow(m_usSize, element);
     }
 typedef NiTArray<const char*, NiTMallocInterface<const char*> > AGViewerStrings;
-extern "C" const char* DAT_011f3e64;
 void __stdcall NiBlendInterpolator_GetViewerStrings(AGViewerStrings* pkStrings);
-const char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* pcText);
 
 // @fnv 0x00a41170
 // src: XBOX_PDB 0x00a41170
@@ -250,7 +234,7 @@ const char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* pcText);
 void __stdcall NiBlendTransformInterpolator_GetViewerStrings(AGViewerStrings* pkStrings)
 {
     NiBlendInterpolator_GetViewerStrings(pkStrings);
-    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(DAT_011f3e64));
+    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(NiBlendTransformInterpolator::ms_RTTI.m_pcName));
 }
 
 // @fnv 0x00a40aa0

@@ -13,6 +13,8 @@ class NiBlendInterpolator : public NiInterpolator
 
     NiBlendInterpolator(bool onlyUseHighestWeight, float weightThreshold, unsigned char arraySize);
     virtual ~NiBlendInterpolator();
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
 
     virtual void LoadBinary(NiStream& kStream);
     virtual void ProcessClone(CloningProcess& kCloning);
@@ -52,4 +54,5 @@ class NiBlendInterpolator : public NiInterpolator
     float m_fHighEaseSpinner; // src: XBOX_RETAIL_PDB +0x2c (old: m_fTrailingValue)
 
     static const float INVALID_TIME;
+    static unsigned char ms_ucArrayGrowBy; // PC 0x011A83FF
 };
