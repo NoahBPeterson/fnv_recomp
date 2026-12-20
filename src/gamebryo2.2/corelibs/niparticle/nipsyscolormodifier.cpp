@@ -3,6 +3,7 @@
 #include "../../../../include/NiPSysModifier.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiColorData.h"
+#include "../../../../include/NiTrackSampling.h"
 #include "../../../../include/StrArr.h"
 
 #include "NiPSysColorModifier.h"
@@ -193,14 +194,6 @@ void* __cdecl CreateColorModifier()
     return new NiPSysColorModifier;
 }
 
-struct FnvColorAView
-{
-    float r;
-    float g;
-    float b;
-    float a;
-};
-
 struct PInfo
 {
     float unk00;
@@ -224,7 +217,7 @@ struct PData
     unsigned int unk1c;
     unsigned int unk20;
     unsigned int unk24;
-    FnvColorAView* m_pkParticleColors;
+    NiColorA* m_pkParticleColors;
     unsigned int unk2c;
     unsigned int unk30;
     unsigned int unk34;
@@ -253,9 +246,6 @@ struct PData
     PInfo* m_pkInfo;
 };
 
-void __cdecl NiColorKey_GenInterp(FnvColorAView* fTime, float pkKeys, char* eType, unsigned int uiNumKeys, unsigned int uiLastIdx,
-                              unsigned int* ucSize, unsigned char stride);
-
 inline float Mx(float a, float b)
 {
     return (a > b) ? a : b;
@@ -273,29 +263,25 @@ inline float Mn(float a, float b)
 void NiPSysColorModifier::Update(float fTime, NiPSysData* pkData)
 {
     PData* d = (PData*)pkData;
-    FnvColorAView* pParticleColors = d->m_pkParticleColors;
+    NiColorA* pParticleColors = d->m_pkParticleColors;
     PInfo* pParticleInfo = d->m_pkInfo;
     if (!pParticleColors)
         return;
 
     unsigned short usActiveCount = d->m_usActive;
     NiColorData* pColorData = m_spColorData.m_pObject;
-    unsigned int idx = 0;
     unsigned int n = pColorData->m_uiNumKeys;
-    unsigned int uiTypeBits = pColorData->m_eType;
+    const auto type = pColorData->m_eType;
     unsigned char ucStride = pColorData->m_ucKeySize;
-    char* keys = reinterpret_cast<char*>(pColorData->m_pkKeys);
+    const auto* keys = pColorData->m_pkKeys;
 
     for (unsigned short iIndex = 0; iIndex < usActiveCount; iIndex++)
     {
-        FnvColorAView& r = pParticleColors[iIndex];
         float t = pParticleInfo[iIndex].m_fXValue / pParticleInfo[iIndex].m_fYValue;
         t = Mx(t, m_fLoKeyTime);
         t = Mn(t, m_fHiKeyTime);
 
-        FnvColorAView cColor;
-        idx = 0;
-        NiColorKey_GenInterp(&cColor, t, keys, uiTypeBits, n, &idx, ucStride);
-        r = cColor;
+        unsigned cursor = 0;
+        pParticleColors[iIndex] = NiTrackSampling::Color(t, keys, type, n, cursor, ucStride);
     }
 }

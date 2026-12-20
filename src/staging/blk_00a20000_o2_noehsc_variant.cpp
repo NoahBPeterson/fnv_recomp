@@ -17,6 +17,7 @@
 #include "../../include/MemoryManager.h"
 #include "../../include/NiBound.h"
 #include "../../include/NiColor.h"
+#include "../../include/NiColorA.h"
 #include "../../include/NiFloatInterpolator.h"
 #include "../../include/NiKeyBasedInterpolator.h"
 #include "../../include/NiStream.h"
@@ -2832,56 +2833,23 @@ void* __cdecl NiTrackSampling::LoadBezierRotation(NiStream& stream, unsigned cou
         });
 }
 
-struct RotKeyQuat
+static bool InsertColor(float time, void** data, unsigned* count, NiAnimationKey::KeyType type)
 {
-    float w;
-    float x;
-    float y;
-    float z;
-};
-
-struct TimedRotationKey : AnimKeyBase
-{
-    RotKeyQuat m_kRotationValue;
-    TimedRotationKey();
-    static void* operator new[](unsigned int n)
-    {
-        return g_memoryManager.Allocate(n);
-    }
-    static void operator delete[](void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-void NiColorA_K_InterpolateColorClampedToKeys(RotKeyQuat* pkResult, float fTime, TimedRotationKey* pkKeys, int eType, unsigned int uiNumKeys,
-                  unsigned int uiKeySize);
+    return NiTrackSampling::InsertKey<TrackColorKey>(time, data, count,
+        [=](TrackColorKey* keys, unsigned i, const void* old, unsigned n) {
+            const NiColorA value = NiTrackSampling::ColorClamped(time, old, type, n, sizeof(TrackColorKey));
+            keys[i].time = time;
+            keys[i].color[0] = value.r;
+            keys[i].color[1] = value.g;
+            keys[i].color[2] = value.b;
+            keys[i].color[3] = value.a;
+        });
+}
 
 // @fnv 0x00a2a390
-// src: GUESS 0x00a2a390 (confidence: low)
-bool Runtime_AllocateStorage_00a2a390(float fTime, TimedRotationKey*& pkKeys, unsigned int& uiNumKeys)
+bool __cdecl NiTrackSampling::InsertLinearColor(float time, void** data, unsigned* count)
 {
-    TimedRotationKey* pkOld = pkKeys;
-    unsigned int uiIndex;
-    if (NiAnimationKey::FindKeyIndex(fTime, pkOld, uiNumKeys, uiIndex, sizeof(TimedRotationKey)))
-    {
-        TimedRotationKey* pkNew = new TimedRotationKey[uiNumKeys + 1];
-        _memmove(pkNew, pkOld, uiIndex * sizeof(TimedRotationKey));
-        if (uiNumKeys > uiIndex)
-            _memmove(&pkNew[uiIndex + 1], &pkOld[uiIndex], (uiNumKeys - uiIndex) * sizeof(TimedRotationKey));
-
-        RotKeyQuat kQuat;
-        NiColorA_K_InterpolateColorClampedToKeys(&kQuat, fTime, pkOld, 1, uiNumKeys, sizeof(TimedRotationKey));
-        TimedRotationKey* pkKey = &pkNew[uiIndex];
-        pkKey->time = fTime;
-        pkKey->m_kRotationValue = kQuat;
-        uiNumKeys++;
-
-        delete[] pkOld;
-        pkKeys = pkNew;
-        return true;
-    }
-    return false;
+    return InsertColor(time, data, count, NiAnimationKey::LINKEY);
 }
 
 static bool InsertSimpleRotation(float time, void** data, unsigned* count, NiAnimationKey::KeyType type)
@@ -2972,67 +2940,11 @@ void* __cdecl NiTrackSampling::LoadStepColor(NiStream& stream, unsigned count)
         });
 }
 
-namespace fnv_00a2d000 {
-struct QuatS
-{
-    float w, x, y, z;
-};
-struct QuatR : QuatS
-{
-    QuatR()
-    {}
-};
-
-struct QuatKey
-{
-    float time;
-    QuatS q;
-    QuatKey()
-    {
-        q.w = 0.0f;
-        q.x = 0.0f;
-        q.y = 0.0f;
-        q.z = 0.0f;
-    }
-    ~QuatKey()
-    {}
-    static void* operator new[](unsigned int n)
-    {
-        return g_memoryManager.Allocate(n);
-    }
-    static void operator delete[](void* p, unsigned int)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-QuatR NiColorA_K_InterpolateColorClampedToKeys(float t, QuatKey* keys, int type, unsigned int count, unsigned int stride);
-
 // @fnv 0x00a2d000
-// src: GUESS 0x00a2d000 (confidence: low)
-bool Object_ProcessAndReturnValue_00a2d000(float t, QuatKey** pKeys, unsigned int* pCount)
+bool __cdecl NiTrackSampling::InsertStepColor(float time, void** data, unsigned* count)
 {
-    QuatKey* keys = *pKeys;
-    unsigned int idx;
-    if (NiAnimationKey::FindKeyIndex(t, keys, *pCount, idx, sizeof(QuatKey)))
-    {
-        unsigned int count = *pCount + 1;
-        QuatKey* newKeys = new QuatKey[count];
-        _memmove(newKeys, keys, idx * sizeof(QuatKey));
-        if (*pCount > idx)
-            _memmove(&newKeys[idx + 1], &keys[idx], (*pCount - idx) * sizeof(QuatKey));
-        QuatR q = NiColorA_K_InterpolateColorClampedToKeys(t, keys, 5, *pCount, sizeof(QuatKey));
-        QuatKey& key = newKeys[idx];
-        key.time = t;
-        key.q = q;
-        ++*pCount;
-        delete[] keys;
-        *pKeys = newKeys;
-        return true;
-    }
-    return false;
+    return InsertColor(time, data, count, NiAnimationKey::STEPKEY);
 }
-}  // namespace fnv_00a2d000
 
 // @fnv 0x00a2d6c0
 bool __cdecl NiTrackSampling::InsertStepRotation(float time, void** data, unsigned* count)

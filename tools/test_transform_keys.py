@@ -192,8 +192,11 @@ PARTS.update({
     'src/generated/crt_callback_status_o2_variant.cpp': (
         'int __cdecl CrtCallbackStatus_UpdateState_00a28cb0(', 'int NiPosKey_RegisterLoader(',
         'int __cdecl Object_ComputeValue_00a2ce20(',
+        'int __cdecl NiStepPosKey_DeleteArray_FillMemory_00a2a4d0(', 'int Object_ComputeValue_00a2d140(',
         'int NiBoolKey_RegisterLoader(', 'int CrtCallbackStatus_FillMemory_00a299f0('),
+    ANIM + 'nicolorkey.cpp': ('NiColorA NiTrackSampling::Color(',),
     POSITION: (
+        'NiColorA NiTrackSampling::ColorClamped(',
         'static NiQuaternion KeyQuaternion(', 'static void StoreKeyQuaternion(',
         'void __cdecl NiTrackSampling::FillBezierRotation(', 'void TCBRotationKey::CalculateDVals(',
         'void __cdecl NiTrackSampling::FillTCBRotation(',
@@ -230,6 +233,8 @@ PARTS.update({
     ROTATION: ('static bool InsertSimpleRotation(', 'bool __cdecl NiTrackSampling::InsertLinearRotation(',
                'bool __cdecl NiTrackSampling::InsertStepRotation(',
                'bool __cdecl NiTrackSampling::InsertStepBool(',
+               'static bool InsertColor(', 'bool __cdecl NiTrackSampling::InsertLinearColor(',
+               'bool __cdecl NiTrackSampling::InsertStepColor(',
                'void* __cdecl NiTrackSampling::AllocateBasicRotation(',
                'void* __cdecl NiTrackSampling::AllocateBezierRotation(',
                *(f'void* __cdecl NiTrackSampling::Load{kind}(' for kind in (

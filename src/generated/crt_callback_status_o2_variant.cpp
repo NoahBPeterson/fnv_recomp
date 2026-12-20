@@ -7292,43 +7292,27 @@ int __cdecl Object_ComputeValue_00a2ce20()
     return 1;
 }
 
-typedef void(__cdecl* RuntimeCallbackFn)();
-
-extern char DAT_011f3699;
-extern int DAT_011f3d7c;
-extern int DAT_011f3c5c;
-extern int DAT_011f3bcc;
-extern int DAT_011f37dc;
-extern RuntimeCallbackFn DAT_011f3e0c;
-extern RuntimeCallbackFn DAT_011f3aac;
-extern RuntimeCallbackFn DAT_011f3a1c;
-extern RuntimeCallbackFn DAT_011f398c;
-extern RuntimeCallbackFn DAT_011f38fc;
-extern char DAT_011f376f;
-extern RuntimeCallbackFn DAT_011f3b3c;
-extern RuntimeCallbackFn DAT_011f386c;
-
-void __cdecl Object_ProcessAndReturnValue_00a2d000();
-
 // @fnv 0x00a2d140
-// src: GUESS 0x00a2d140 (confidence: low)
 int Object_ComputeValue_00a2d140()
 {
-    if (DAT_011f3699 != 0)
+    constexpr unsigned slot = NiAnimationKey::COLORKEY * FnvKeys::Modes + NiAnimationKey::STEPKEY;
+    static_assert(slot == 23, "Step color key registry slot");
+    if (FnvKeys::registry.registered[slot])
         return 0;
-    *(volatile char*)&DAT_011f3699 = 1;
-    DAT_011f3d7c = 0;
-    DAT_011f3c5c = 0;
-    DAT_011f3bcc = 0;
-    DAT_011f37dc = 0;
-    FnvKeys::SetStreams<23>(NiTrackSampling::LoadStepColor, NiTrackSampling::SaveColor);
-    DAT_011f3a1c = NiTrackSampling::CopyFourComponentKey;
-    DAT_011f398c = NiTrackSampling::AllocateStepColor;
-    DAT_011f38fc = NiStepPosKey_DeleteArray;
-    DAT_011f376f = 0x14;
-    NiNoInterp::Set(23, FnvKeys::Interpolate, NiStepColorKey_Interpolate);
-    DAT_011f3b3c = Object_CompareHelpers_Thunk;
-    DAT_011f386c = Object_ProcessAndReturnValue_00a2d000;
+
+    FnvKeys::registry.functions[FnvKeys::Curvature][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative1][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative2][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Fill][slot] = nullptr;
+    FnvKeys::registry.registered[slot] = true;
+    FnvKeys::SetStreams<slot>(NiTrackSampling::LoadStepColor, NiTrackSampling::SaveColor);
+    NiNoInterp::Set(slot, FnvKeys::Copy, NiTrackSampling::CopyFourComponentKey);
+    NiNoInterp::Set(slot, FnvKeys::Allocate, NiTrackSampling::AllocateStepColor);
+    NiNoInterp::Set(slot, FnvKeys::Delete, NiStepPosKey_DeleteArray);
+    FnvKeys::registry.sizes[slot] = sizeof(TrackColorKey);
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiStepColorKey_Interpolate);
+    NiNoInterp::Set(slot, FnvKeys::Equal, Object_CompareHelpers_Thunk);
+    NiNoInterp::Set(slot, FnvKeys::Insert, NiTrackSampling::InsertStepColor);
     return 1;
 }
 
@@ -7484,36 +7468,27 @@ int __cdecl NiEulerRotKey_SaveToStream_FillMemory_00a2a110()
     return 1;
 }
 
-extern unsigned char DAT_011f3691;
-extern unsigned char DAT_011f376b;
-extern int DAT_011f3d6c, DAT_011f3c4c, DAT_011f3bbc, DAT_011f37cc;
-extern void (*volatile DAT_011f3dfc)();
-extern void (*volatile DAT_011f3a9c)();
-extern void (*volatile DAT_011f3a0c)();
-extern void (*volatile DAT_011f397c)();
-extern void (*volatile DAT_011f38ec)();
-extern void (*volatile DAT_011f3b2c)();
-extern void (*volatile DAT_011f385c)();
-void Runtime_AllocateStorage_00a2a390();
 // @fnv 0x00a2a4d0
-// src: GUESS 0x00a2a4d0 (confidence: low)
 int __cdecl NiStepPosKey_DeleteArray_FillMemory_00a2a4d0()
 {
-    if (DAT_011f3691 != 0)
+    constexpr unsigned slot = NiAnimationKey::COLORKEY * FnvKeys::Modes + NiAnimationKey::LINKEY;
+    static_assert(slot == 19, "Linear color key registry slot");
+    if (FnvKeys::registry.registered[slot])
         return 0;
-    DAT_011f3d6c = 0;
-    DAT_011f3c4c = 0;
-    DAT_011f3bbc = 0;
-    DAT_011f37cc = 0;
-    memset(&DAT_011f3691, 1, 1);
-    FnvKeys::SetStreams<19>(NiTrackSampling::LoadLinearColor, NiTrackSampling::SaveColor);
-    DAT_011f3a0c = &NiTrackSampling::CopyFourComponentKey;
-    DAT_011f397c = &NiTrackSampling::AllocateLinearColor;
-    DAT_011f38ec = &NiStepPosKey_DeleteArray;
-    DAT_011f376b = 0x14;
-    NiNoInterp::Set(19, FnvKeys::Interpolate, NiLinColorKey_Interpolate);
-    DAT_011f3b2c = &Object_CompareHelpers_Thunk;
-    DAT_011f385c = &Runtime_AllocateStorage_00a2a390;
+
+    FnvKeys::registry.functions[FnvKeys::Curvature][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative1][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative2][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Fill][slot] = nullptr;
+    FnvKeys::registry.registered[slot] = true;
+    FnvKeys::SetStreams<slot>(NiTrackSampling::LoadLinearColor, NiTrackSampling::SaveColor);
+    NiNoInterp::Set(slot, FnvKeys::Copy, NiTrackSampling::CopyFourComponentKey);
+    NiNoInterp::Set(slot, FnvKeys::Allocate, NiTrackSampling::AllocateLinearColor);
+    NiNoInterp::Set(slot, FnvKeys::Delete, NiStepPosKey_DeleteArray);
+    FnvKeys::registry.sizes[slot] = sizeof(TrackColorKey);
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiLinColorKey_Interpolate);
+    NiNoInterp::Set(slot, FnvKeys::Equal, Object_CompareHelpers_Thunk);
+    NiNoInterp::Set(slot, FnvKeys::Insert, NiTrackSampling::InsertLinearColor);
     return 1;
 }
 

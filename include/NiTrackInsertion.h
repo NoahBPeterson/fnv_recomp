@@ -15,6 +15,8 @@ namespace NiTrackSampling
     bool __cdecl InsertBezierRotation(float, void**, unsigned*);
     bool __cdecl InsertTCBRotation(float, void**, unsigned*);
     bool __cdecl InsertStepRotation(float, void**, unsigned*);
+    bool __cdecl InsertLinearColor(float, void**, unsigned*);
+    bool __cdecl InsertStepColor(float, void**, unsigned*);
 
     void __cdecl FillBezierPosition(void*, unsigned, unsigned char);
     void __cdecl FillTCBPosition(void*, unsigned, unsigned char);

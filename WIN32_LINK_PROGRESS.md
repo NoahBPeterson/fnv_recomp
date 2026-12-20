@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E291 left the modular results unchanged. E291 and E296 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E301 use strict-link and focused animation checks; no modular delta claimed.
+E282–E291 left the modular results unchanged. E291 and E296 rebuilt all 82 standalone and 37 scene components and matched all 4,065 outstanding names. E292–E302 use strict-link and focused animation checks; no modular delta claimed.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E302: The PC raw color sampler (A296C0) and its clamped wrapper (A298F0) now use the same RGBA records as the stream, the interpolator at slot 36 and the particle modifier. Replaced the two misidentified rotation callbacks with the real LIN/STEP color insertion callbacks (A2A390/A2D000); no Fill pass. Win32 /Od and /O2 tests passed raw and clamped sampling, warm and cold boundaries, rewind and sentinel time, opaque black for an empty track, insertion at endpoints and between keys, duplicate rejection and allocator release. Compiled checks verify 11 insertion callbacks, including both color registrations; not a playback test.
 
 - E301: NiColorData lifecycle, RTTI, SDM 22, virtual stream callbacks, viewer, equality and range operations. The range clone uses the existing NiObject deep copy and resets the cursor only when data exists. Both Win32 compiler modes passed production linear and STEP RGBA streams, time/alpha mismatches, zero-load retention, explicit empty reset and heap ownership including final release. The test does not exercise stream-based deep cloning. All 71 slots, 22 typed registrations and 78 key-method checks passed.
 
@@ -1200,6 +1202,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int299m/strict-x86 (21 rebuilt) | 117,134 | 594 | 1,167 | Strict -21/+0, unchanged duplicates. Depth-six -2/+0: SDM 17 and 20. Net vs E280 -520/+0 unresolved and -3/+0 duplicates. LNK1120 remains. |
 | int300m/strict-x86 (21 rebuilt) | 117,108 | 593 | 1,165 | Strict -26/+0, duplicates -1/+0 (CopyTo). Depth-six -2/+0. Net vs E280 -546/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int301m/strict-x86 (17 rebuilt) | 117,094 | 593 | 1,164 | Strict -14/+0, unchanged duplicates. Depth-six -1/+0. Net vs E280 -560/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int302m/strict-x86 (28 rebuilt) | 117,083 | 593 | 1,164 | Strict -11/+0, unchanged duplicates and depth-six. Net vs E280 -571/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1320,7 +1323,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect actual color playback and insertion callbacks before using the interpolator factory.
+- Next: Wire the actual NiColorInterpolator factory and both constructors into the animation loader, then test its stream and clone lifecycle.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

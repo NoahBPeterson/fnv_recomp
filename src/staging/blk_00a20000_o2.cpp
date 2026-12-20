@@ -3205,35 +3205,26 @@ unsigned char __cdecl NiTrackSampling::SampleBoolDefault(float time, const void*
     return SampleBool(time, keys, type, count, &cursor, stride);
 }
 
-struct NiColorA_K { float r, g, b, a; NiColorA_K() {} };
-extern NiColorA_K DAT_011f3680;
-struct NiColorKey_K {
-    float m_fTime;
-    NiColorA_K m_kFogTint;
-    float GetTime() const { return m_fTime; }
-    NiColorA_K GetColor() const { return m_kFogTint; }
-    NiColorKey_K* GetKeyPointerByIndex(unsigned int ui, unsigned char ucSize) { return (NiColorKey_K*)((char*)this + ui * ucSize); }
-};
-NiColorA_K __cdecl NiColorKey_GenInterp(float fTime, NiColorKey_K* pkKeys, unsigned int eType,
-    unsigned int uiNumKeys, unsigned int& uiLastIdx, unsigned char ucSize);
-// Returns the color at fTime by clamping to the first or last key when out of range, otherwise calling InterpolateColor to interpolate between keys.
 // @fnv 0x00a298f0
-// src: GUESS 0x00a298f0 (confidence: high)
-// pdb: NiColorKey::GenInterpDefault | NiColorKey.obj | retail, object-file run extension, low
-// pdb params: fTime, pkKeys, eType, uiNumKeys, ucSize
-// pdb locals: uiLastIdx
-NiColorA_K __cdecl NiColorA_K_InterpolateColorClampedToKeys(float fTime, NiColorKey_K* pkKeys, unsigned int eType,
-    unsigned int uiNumKeys, unsigned char ucSize)
+// NiColorKey::GenInterpDefault: insertion alone clamps outside the track.
+NiColorA NiTrackSampling::ColorClamped(float time, const void* keys, NiAnimationKey::KeyType type,
+                                       unsigned count, unsigned char stride)
 {
-    if (uiNumKeys) {
-        if (fTime < pkKeys->GetTime())
-            return pkKeys->GetColor();
-        if (fTime > pkKeys->GetKeyPointerByIndex(uiNumKeys - 1, ucSize)->GetTime())
-            return pkKeys->GetKeyPointerByIndex(uiNumKeys - 1, ucSize)->GetColor();
-        unsigned int uiLastIdx = 0;
-        return NiColorKey_GenInterp(fTime, pkKeys, eType, uiNumKeys, uiLastIdx, ucSize);
+    if (!count)
+        return NiColorA(0.f, 0.f, 0.f, 1.f); // FB4A50 copies opaque black to 011F3680.
+    const auto* first = static_cast<const char*>(keys);
+    const auto* last = first + (count - 1) * stride;
+    float begin, end;
+    std::memcpy(&begin, first, sizeof(begin));
+    std::memcpy(&end, last, sizeof(end));
+    if (time < begin || time > end) {
+        NiColorA value;
+        const auto* endpoint = time < begin ? first : last;
+        std::memcpy(&value, endpoint + offsetof(TrackColorKey, color), sizeof(value));
+        return value;
     }
-    return DAT_011f3680;
+    unsigned cursor = 0;
+    return Color(time, keys, type, count, cursor, stride);
 }
 
 struct RotationChannels {

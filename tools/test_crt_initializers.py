@@ -227,8 +227,11 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
             prefix = 'Lin' if slot == 19 else 'Step'
             sample = f'?Ni{prefix}ColorKey_Interpolate@@YAXM{const_ptr}D0{ptr}X@Z'
             definition(positions, sample)
-            if targets(owners[OWNER], handler).count(sample) != 1:
-                raise ValueError(f'{arch} {handler} expected color sample {sample}')
+            insert = f'?Insert{kind}@NiTrackSampling@@YA_NM{ptr}{ptr}X{ptr}I@Z'
+            definition(rotations, insert)
+            refs = targets(owners[OWNER], handler)
+            if refs.count(sample) != 1 or refs.count(insert) != 1:
+                raise ValueError(f'{arch} {handler} expected {sample} and {insert}')
         if slot == 35:
             refs = targets(owners[OWNER], handler)
             for obj, callback in (
@@ -336,7 +339,7 @@ def check_registrations(arch, objects):
     print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
           f'5 NOINTERP rows, 4 position sampling/derivative/curvature rows, '
           f'4 curve comparisons, 11 typed stream pairs and slots, '
-          f'9 typed Insert, STEP Boolean interpolation and 33 Allocate/Copy/Delete registrations, '
+          f'11 typed Insert, STEP Boolean interpolation and 33 Allocate/Copy/Delete registrations, '
           f'71 class slots and {len(typed)} typed registrations.')
 
 

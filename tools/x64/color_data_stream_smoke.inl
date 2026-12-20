@@ -1,18 +1,62 @@
 // Exercise the real NiColorData vtable with the same providers as CRT
 // registrations A2A4D0 (linear) and A2D140 (step). Neither uses a Fill pass.
 namespace {
+void CheckColorInsertion(NiAnimationKey::KeyType mode)
+{
+    using namespace NiTrackSampling;
+    const unsigned slot = NiAnimationKey::COLORKEY * FnvKeys::Modes + mode;
+    const bool step = mode == NiAnimationKey::STEPKEY;
+    const auto& table = FnvKeys::registry;
+    const auto insert = reinterpret_cast<InsertCallback>(table.functions[FnvKeys::Insert][slot]);
+    assert(insert == (step ? InsertStepColor : InsertLinearColor));
+    assert(table.registered[slot] && table.sizes[slot] == sizeof(TrackColorKey));
+    assert(!table.functions[FnvKeys::Fill][slot]);
+    auto equal = [](NiColorA c, float r, float g, float b, float a) {
+        return c.r == r && c.g == g && c.b == b && c.a == a;
+    };
+
+    // Adjacent intervals, rewind, exact endpoints and the time sentinel.
+    const TrackColorKey keys[] = {{2,{1,2,3,4}}, {6,{5,6,7,8}}, {10,{9,10,11,12}}};
+    unsigned cursor = 0;
+    auto sample = [&](float t) { return NiTrackSampling::Color(t, keys, mode, 3, cursor, sizeof(*keys)); };
+    assert(equal(sample(6), 5,6,7,8) && cursor == 0);
+    assert(equal(sample(10), 9,10,11,12) && cursor == 1);
+    assert(equal(sample(-FLT_MAX), 1,2,3,4) && cursor == 1);
+    assert(equal(sample(6), 5,6,7,8) && cursor == 1);
+    assert(equal(sample(2), 1,2,3,4) && cursor == 0);
+    assert(equal(ColorClamped(1, keys, mode, 3, sizeof(*keys)), 1,2,3,4));
+    assert(equal(ColorClamped(11, keys, mode, 3, sizeof(*keys)), 9,10,11,12));
+    assert(equal(ColorClamped(7, nullptr, mode, 0, sizeof(*keys)), 0,0,0,1));
+
+    void* data = nullptr;
+    unsigned count = 0;
+    assert(insert(2, &data, &count) && count == 1);
+    auto* first = static_cast<TrackColorKey*>(data);
+    assert(first->color[0] == 0.f && first->color[1] == 0.f && first->color[2] == 0.f && first->color[3] == 1.f);
+    *first = keys[0];
+    assert(insert(6, &data, &count) && count == 2);
+    static_cast<TrackColorKey*>(data)[1] = keys[1];
+    assert(insert(4, &data, &count) && count == 3);
+    auto* result = static_cast<TrackColorKey*>(data);
+    const TrackColorKey middle = {4,{3,4,5,6}};
+    assert(result[1].time == 4 && !std::memcmp(result[1].color, step ? keys[0].color : middle.color, 16));
+    assert(!std::memcmp(result, keys, sizeof(*keys)) && !std::memcmp(result + 2, keys + 1, sizeof(*keys)));
+    assert(!insert(4, &data, &count) && data == result && count == 3);
+    NiStepPosKey_DeleteArray(data);
+}
+
 void CheckColorDataStreams()
 {
     using ColorKey = NiAnimationKey;
-    using namespace NiTrackSampling;
     const auto saved = FnvKeys::registry;
-    FnvKeys::SetStreams<19>(LoadLinearColor, SaveColor);
-    FnvKeys::SetStreams<23>(LoadStepColor, SaveColor);
-    for (unsigned slot : {19u, 23u}) {
-        FnvKeys::registry.sizes[slot] = sizeof(TrackColorKey);
-        FnvKeys::Set(slot, FnvKeys::Delete, &NiStepPosKey_DeleteArray);
-        FnvKeys::Set(slot, FnvKeys::Equal, &NiNoInterp::EqualColor);
-    }
+    FnvKeys::registry = {};
+    assert(CrtCallbackStatus_FillMemory_00a299f0() == 1);
+    assert(NiStepPosKey_DeleteArray_FillMemory_00a2a4d0() == 1);
+    assert(Object_ComputeValue_00a2d140() == 1);
+    assert(NiStepPosKey_DeleteArray_FillMemory_00a2a4d0() == 0);
+    assert(Object_ComputeValue_00a2d140() == 0);
+    CheckColorInsertion(ColorKey::LINKEY);
+    CheckColorInsertion(ColorKey::STEPKEY);
 
     const TrackColorKey records[] = {{1.f, {.25f, 0.f, 2.f, .5f}}, {5.f, {1.f, -1.f, .25f, 0.f}}};
     auto load = [&](NiObject* target, ColorKey::KeyType mode, unsigned count) {

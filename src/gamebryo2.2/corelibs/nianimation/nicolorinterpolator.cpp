@@ -6,6 +6,7 @@
 #include "../../../../include/NiKeyBasedInterpolator.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiColorA.h"
+#include "../../../../include/NiTrackSampling.h"
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -51,8 +52,6 @@ class ColorAnimationKey : public NiAnimationKey
 {
   public:
     NiColorA m_kRgbaColor;
-    static NiColorA NiColorKey_GenInterp(float, ColorAnimationKey*, KeyType, unsigned int, unsigned int&,
-                                         unsigned char);
 };
 inline void NiRefObject::IncRefCount()
 {
@@ -68,7 +67,7 @@ inline void NiRefObject::DecRefCount()
 // pdb: NiColorInterpolator::Update | NiColorInterpolator.obj | retail, upstream name already matches, high
 // pdb params: fTime, pkInterpTarget, kValue
 // pdb locals: uiNumKeys, pkKeys, ucSize, eType
-bool NiColorInterpolator::Update(float fTime, NiObjectNET*, NiColorA& kValue)
+bool NiColorInterpolator::UpdateColorA(float fTime, NiObjectNET*, NiColorA& kValue)
 {
     if (m_fLastTime == fTime)
     {
@@ -85,14 +84,18 @@ bool NiColorInterpolator::Update(float fTime, NiObjectNET*, NiColorA& kValue)
         unsigned char ucKeySize = m_spColorData.m_pObject->m_ucKeySize;
         ColorAnimationKey* pkKeys = m_spColorData.m_pObject->m_pkKeys;
         if (uiNumKeys > 0)
-            m_kColorValue =
-                ColorAnimationKey::NiColorKey_GenInterp(fTime, pkKeys, eType, uiNumKeys, m_uiLastIdx, ucKeySize);
+            m_kColorValue = NiTrackSampling::Color(fTime, pkKeys, eType, uiNumKeys, m_uiLastIdx, ucKeySize);
     }
 
     if (m_kColorValue.operator==(NiInterpolator::INVALID_COLOR))
         return false;
     kValue = m_kColorValue;
     m_fLastTime = fTime;
+    return true;
+}
+
+bool NiColorInterpolator::IsColorAValueSupported() const
+{
     return true;
 }
 

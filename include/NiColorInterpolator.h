@@ -38,7 +38,6 @@ class NiColorInterpolator : public NiKeyBasedInterpolator
     unsigned char GetColorKeySize(unsigned short usChannel) const override;
     bool GetChannelPosed(unsigned short usChannel) const override;
 
-    bool Update(float, NiObjectNET*, NiColorA&);
     NiColorData* GetColorData() const;
     void SetColorData(NiColorData*);
     void SetColorValue(NiColorA);
