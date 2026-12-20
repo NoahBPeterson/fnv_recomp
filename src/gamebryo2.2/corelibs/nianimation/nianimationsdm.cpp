@@ -15,6 +15,7 @@
 #include "../../../../include/NiFloatInterpolator.h"
 #include "../../../../include/NiGeomMorpherController.h"
 #include "../../../../include/NiMultiTargetTransformController.h"
+#include "../../../../include/BSBlendTreadTransfInterpolator.h"
 #include "../../../../include/NiLookAtInterpolator.h"
 #include "../../../../include/NiPathInterpolator.h"
 #include "../../../../include/NiPosData.h"
@@ -229,7 +230,6 @@ void BSGrabIKNote_CreateObject();
 void CreateLookIKNote();
 void CreateRotAccumTransfInterpolator();
 void CreateDerivedA43370();
-void BSBlendTreadTransfInterpolator_CreateObject();
 void BSMultiTargetTreadTransfController_CreateObject();
 void BSFrustumFOVController_CreateObject();
 // @fnv 0x00a2d8a0
@@ -307,7 +307,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz64, CreateLookIKNote);
         FUN_00a64900(s_sz65, CreateRotAccumTransfInterpolator);
         FUN_00a64900(s_sz66, CreateDerivedA43370);
-        FUN_00a64900(s_sz67, BSBlendTreadTransfInterpolator_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz67, BSBlendTreadTransfInterpolator::CreateObject);
         FUN_00a64900(s_sz68, BSMultiTargetTreadTransfController_CreateObject);
         FUN_00a64900(s_sz69, BSFrustumFOVController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz70, NiBoolData::CreateObject);

@@ -324,6 +324,7 @@ def check_registrations(arch, objects):
         35: ('NiTransformData', ANIM + 'nitransformdata.cpp'),  # NiKeyframeData
         40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
         42: ('NiMorphData', bool_data_unit),
+        43: ('NiMultiTargetTransformController', ANIM + 'nimultitargettransformcontroller.cpp'),
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
         47: ('NiPosData', ANIM + 'niposdata.cpp'),
         50: ('NiRotData', 'src/gamebryo2.2/corelibs/nimain/nistream.cpp'),
@@ -335,6 +336,7 @@ def check_registrations(arch, objects):
         58: ('NiTransformInterpolator', ANIM + 'nitransforminterpolator.cpp'),
         59: ('NiUVController', ANIM + 'niuvcontroller.cpp'),
         60: ('NiUVData', bool_data_unit),
+        67: ('BSBlendTreadTransfInterpolator', bool_data_unit),
         70: ('NiBoolData', bool_data_unit),  # NiVisData is the legacy name for this loader.
     }
     for index, (cls, unit) in typed.items():

@@ -1,4 +1,5 @@
 #include "../../include/NiBlendTransformInterpolator.h"
+#include "../../include/BSBlendTreadTransfInterpolator.h"
 
 #include "../../include/NiTArray.h"
 #include "../../include/NiPath.h"
@@ -137,7 +138,6 @@ NP::~NP()
 }
 
 // The other staged blend types still use the separate base constructor entry point.
-extern "C" void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
 
 // @fnv 0x00a409b0
 NiBlendTransformInterpolator::NiBlendTransformInterpolator() throw()
@@ -179,24 +179,10 @@ float NiInterpScalar_Linear(float afT, float afFrom, float afTo)
     return afFrom * (1.0f - afT) + afTo * afT;
 }
 
-void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
-extern int DAT_01097904;
-
-struct FUN_00a42f60
-{
-    void* m_pVTable;
-    char m_auiShapeKeys[0x2C];
-    float m_f;
-    FUN_00a42f60();
-};
-
 // @fnv 0x00a42f60
-FUN_00a42f60::FUN_00a42f60()
-{
-    NiBlendInterpolator_NiBlendInterpolator(this);
-    m_f = 0.0f;
-    m_pVTable = &DAT_01097904;
-}
+BSBlendTreadTransfInterpolator::BSBlendTreadTransfInterpolator() throw()
+    : NiBlendInterpolator(), fCurrLerp(0.0f)
+{}
 
 struct FUN_00a44850_holder : NiObject
 {
@@ -257,22 +243,10 @@ void FUN_00a57870_Class::ReleaseString()
         InterlockedDecrement((long*)(m_cByteAtOffset1 - 8));
 }
 
-// Allocates a 0x34-byte BSFadeNode, runs FUN_00a36890 on it, zeroes the float at offset 0x30, sets its vtable, and returns it (or null).
 // @fnv 0x00a42f90
-// src: EXE 0x00a42f90
-// pdb: BSBlendTreadTransfInterpolator::CreateObject | BSBlendTreadTransfInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl BSBlendTreadTransfInterpolator_CreateObject()
+NiObject* __cdecl BSBlendTreadTransfInterpolator::CreateObject()
 {
-    void* p = NiObject::operator new(0x34);
-    if (p)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(p);
-        *(float*)((char*)p + 0x30) = 0.0f;
-        *(int*)p = (int)&DAT_01097904;
-        return p;
-    }
-    return 0;
+    return new BSBlendTreadTransfInterpolator();
 }
 
 extern "C" void NiFree(void*);
@@ -676,19 +650,8 @@ void __cdecl NiOldAnimationConverter_Convert(NiStream& stream, NiObject* object)
         NiOldAnimationConverter_RecurseScene(stream, object);
 }
 
-struct FUN_00a42f80_base
-{
-    virtual ~FUN_00a42f80_base();
-};
-
-struct FUN_00a42f80_cls : FUN_00a42f80_base
-{
-    virtual ~FUN_00a42f80_cls();
-};
-
 // @fnv 0x00a42f80
-FUN_00a42f80_cls::~FUN_00a42f80_cls()
-{}
+BSBlendTreadTransfInterpolator::~BSBlendTreadTransfInterpolator() = default;
 
 struct FUN_00a44830_base
 {

@@ -6,10 +6,11 @@
 #include "../../../../include/NiQuatTransform.h"
 #include <string.h>
 #include "../../../../include/NiAVObject.h"
+#include "../../../../include/BSBlendTreadTransfInterpolator.h"
 // @fnv 0x00a358a0
 NiInterpolator* BSMultiTargetTreadTransfController::GetInterpolator(unsigned short index) const
 {
-    return reinterpret_cast<NiInterpolator*>(&entries[index]);
+    return &entries[index];
 }
 // Increments DAT_011f36a0 and, when the previous value was zero, calls FUN_00aa2080 with DAT_00a2d8a0 and DAT_00a2de70.
 // @fnv 0x00a2e180

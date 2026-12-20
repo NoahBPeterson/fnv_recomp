@@ -2,7 +2,9 @@
 #include "../../../../include/BSBlendTreadTransfInterpolator.h"
 #include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiBlendAccumTransformInterpolator.h"
-#include "../../../../include/BSFadeNode.h"
+#include "../../../../include/NiRTTI.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
+#include <cfloat>
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/BSTreadTransfInterpolator.h"
@@ -23,36 +25,22 @@ bool BSBlendTreadTransfInterpolator::UpdateTransform(float time, NiObjectNET* ta
     return result;
 }
 
-struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 BSBlendTreadTransfInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3ed0 (old: g_011f3ed0)
+// @fnv 0x00fb4dc0
+const NiRTTI BSBlendTreadTransfInterpolator::ms_RTTI("BSBlendTreadTransfInterpolator", &NiBlendInterpolator::ms_RTTI);
 
 // @fnv 0x00a42fe0
-// src: COMMUNITY 0x00a42fe0
-GlobalObjectO2_00a7b610* __cdecl BSBlendTreadTransfInterpolator_GetRTTI()
+const NiRTTI* BSBlendTreadTransfInterpolator::GetRTTI() const
 {
-    return &BSBlendTreadTransfInterpolator_ms_RTTI;
+    return &ms_RTTI;
 }
 
-extern int DAT_01097904;
-NiBlendInterpolator* __fastcall NiBlendInterpolator_NiBlendInterpolator(NiBlendInterpolator*);
 // @fnv 0x00a42ff0
-NiObject* BSBlendTreadTransfInterpolator::MakeClone(CloningProcess& kCloning)
+NiObject* BSBlendTreadTransfInterpolator::MakeClone(CloningProcess& process)
 {
-    BSBlendTreadTransfInterpolator* pkObject;
-    pkObject = (BSBlendTreadTransfInterpolator*)BSFadeNode::operator new(0x34);
-    if (pkObject)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(pkObject);
-        pkObject->fCurrLerp = 0.0f;
-        *(void**)pkObject = (void*)&DAT_01097904;
-    }
-    else
-    {
-        pkObject = 0;
-    }
-    CopyMembers(pkObject, kCloning);
-    pkObject->fCurrLerp = fCurrLerp;
-    return pkObject;
+    auto* clone = new BSBlendTreadTransfInterpolator();
+    CopyMembers(clone, process);
+    clone->fCurrLerp = fCurrLerp;
+    return clone;
 }
 
 // @fnv 0x00a39100
@@ -70,54 +58,26 @@ bool BSBlendTreadTransfInterpolator::InterpolatorIsCorrectType(NiInterpolator* i
     return interpolator->IsTransformValueSupported();
 }
 
-namespace fnv_00a43160 {
-extern const double DAT_01012070;
-extern const float DAT_01015f5c;
-
-} // namespace fnv_00a43160
-
-// Keep the original bitwise quaternion copies independent of operator= in the headers.
-static __forceinline void CopyTreadQuaternion(NiQuaternion& destination, const NiQuaternion& source)
-{
-    unsigned int* out = reinterpret_cast<unsigned int*>(&destination);
-    const unsigned int* in = reinterpret_cast<const unsigned int*>(&source);
-    out[0] = in[0];
-    out[1] = in[1];
-    out[2] = in[2];
-    out[3] = in[3];
-}
-
-class NiBlendInterpolator__InterpArrayItem
-{
-  public:
-    NiInterpolator* interpolator;
-    float weight;
-    float normalizedWeight;
-    int priority;
-    float easeSpinner;
-    float time;
-};
 // @fnv 0x00a43160
 bool BSBlendTreadTransfInterpolator::UpdateAccumulatedTransform(float time, NiObjectNET* object, NiQuatTransform& arResult)
 {
-    using namespace fnv_00a43160;
     float total = 0.0f;
     for (unsigned char i = 0; i < m_ucArraySize; ++i)
     {
         NiBlendInterpolator__InterpArrayItem& item = m_pkInterpArray[i];
-        if (item.interpolator && item.normalizedWeight > 0.0f)
+        if (item.m_spControllerInterpolator.m_pObject && item.m_fNormalizedWeight > 0.0f)
         {
             float sampleTime = time;
-            if (item.normalizedWeight != 0.0f)
+            if (item.m_fNormalizedWeight != 0.0f)
             {
                 if (m_uFlags & 1)
-                    sampleTime = item.time;
+                    sampleTime = item.m_fLastEvaluationTime;
                 if (sampleTime != NiBlendInterpolator::INVALID_TIME)
                 {
                     NiQuatTransform transform;
-                    if (item.interpolator->UpdateTransform(sampleTime, object, transform))
+                    if (item.m_spControllerInterpolator.m_pObject->UpdateTransform(sampleTime, object, transform))
                     {
-                        total += static_cast<BSTreadTransfInterpolator*>(item.interpolator)->fDiffLerp * item.normalizedWeight;
+                        total += static_cast<BSTreadTransfInterpolator*>(item.m_spControllerInterpolator.m_pObject)->fDiffLerp * item.m_fNormalizedWeight;
                     }
                 }
             }
@@ -126,11 +86,10 @@ bool BSBlendTreadTransfInterpolator::UpdateAccumulatedTransform(float time, NiOb
     float& combined = fCurrLerp;
     combined += total;
     if (combined > 1.0f)
-        fCurrLerp = combined - DAT_01012070;
+        fCurrLerp = combined - 1.0;
     else if (combined < 0.0f)
-        fCurrLerp = combined + DAT_01012070;
-    float* __restrict pfOut = (float*)&arResult;
-    pfOut[7] = pfOut[4] = pfOut[0] = DAT_01015f5c;
+        fCurrLerp = combined + 1.0;
+    arResult.m_fScale = arResult.qy = arResult.m_kTranslate = -FLT_MAX;
     return true;
 }
 
@@ -163,8 +122,6 @@ bool BSBlendTreadTransfInterpolator::IsEqual(NiObject* object) const
     return NiBlendInterpolator::IsEqual(object);
 }
 
-// Parameterless quaternion member call: the quaternion address is passed in ECX.
-void __fastcall FUN_00a38560(NiQuaternion* quaternion);
 // @fnv 0x00a43040
 bool BSBlendTreadTransfInterpolator::UpdateSingleInterpolator(float afTime, NiObjectNET* target, NiQuatTransform& arTransform)
 {
@@ -186,9 +143,12 @@ bool BSBlendTreadTransfInterpolator::UpdateSingleInterpolator(float afTime, NiOb
             fCurrLerp = fCurrLerp + 1.0;
         if (arTransform.qy != -3.4028234663852886e38)
         {
-            NiQuaternion qRotation = reinterpret_cast<NiQuaternion&>(arTransform.m_kRotate);
-            FUN_00a38560(&qRotation);
-            CopyTreadQuaternion(reinterpret_cast<NiQuaternion&>(arTransform.m_kRotate), qRotation);
+            NiQuaternion rotation(arTransform.m_kRotate, arTransform.qy, arTransform.qz, arTransform.qw);
+            rotation.MakeUnitLength();
+            arTransform.m_kRotate = rotation.m_fW;
+            arTransform.qy = rotation.m_fX;
+            arTransform.qz = rotation.m_fY;
+            arTransform.qw = rotation.m_fZ;
         }
         return true;
     }
@@ -198,32 +158,6 @@ bool BSBlendTreadTransfInterpolator::UpdateSingleInterpolator(float afTime, NiOb
     return false;
 }
 
-extern int DAT_0109697c;
-
-// The shared class has no default constructor; initialize its declared fields here.
-void __fastcall InitializeInterpolator(NiInterpolator* interpolator);
-
 // @fnv 0x00a36890
-// src: GAMEBRYO_LIB 0x00a36890
-// pdb: NiBlendPoint3Interpolator::NiBlendPoint3Interpolator | NiBlendPoint3Interpolator.obj | retail, call graph, low
-// pdb note: debug build links it to NiTransformController::`scalar deleting destructor'
-// pdb params: bManagerControlled, fWeightThreshold, ucArraySize
-NiBlendInterpolator* __fastcall NiBlendInterpolator_NiBlendInterpolator(NiBlendInterpolator* interpolator)
-{
-    InitializeInterpolator(interpolator);
-    *reinterpret_cast<void**>(interpolator) = &DAT_0109697c;
-    interpolator->m_uFlags = 0;
-    interpolator->m_ucArraySize = 0;
-    interpolator->m_ucInterpCount = 0;
-    interpolator->m_ucSingleIdx = 0xff;
-    interpolator->m_cHighPriority = -128;
-    interpolator->m_cNextHighPriority = -128;
-    interpolator->m_pkInterpArray = 0;
-    interpolator->m_pkSingleInterpolator = 0;
-    interpolator->m_fWeightThreshold = 0.0f;
-    interpolator->m_fSingleTime = NiBlendInterpolator::INVALID_TIME;
-    interpolator->m_fHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
-    interpolator->m_fNextHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
-    interpolator->m_fHighEaseSpinner = NiBlendInterpolator::INVALID_TIME;
-    return interpolator;
-}
+NiBlendInterpolator::NiBlendInterpolator() : NiBlendInterpolator(false, 0.f, 0)
+{}

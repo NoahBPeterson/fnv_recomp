@@ -2,7 +2,7 @@
 
 #include "NiInterpController.h"
 
-class TreadEntry;
+class BSBlendTreadTransfInterpolator;
 
 // pdb: class BSMultiTargetTreadTransfController, size 0x44, bases: NiInterpController, 4 members
 class BSMultiTargetTreadTransfController : public NiInterpController
@@ -29,7 +29,9 @@ public:
     unsigned short AddInterpolatorTarget(NiAVObject* target, unsigned short blendIndex, void* link);
     void RemoveNodeRecurse(NiAVObject* object);
 
-    TreadEntry* entries;
+    void AllocateStorage(unsigned short count, unsigned short links);
+
+    BSBlendTreadTransfInterpolator* entries;
     unsigned short blendCount;
     TargetSlot** targets;
     unsigned short targetCount;

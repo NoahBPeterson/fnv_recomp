@@ -4,6 +4,8 @@
 // to their real unit once identified.
 
 #include "bsmultitargettreadtransfcontroller_decls.h"
+#include "../../../../include/BSBlendTreadTransfInterpolator.h"
+#include <cstring>
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiQuatTransform.h"
@@ -453,100 +455,23 @@ struct Controller112
     void BSMultiTargetTreadTransfController_Update(float* UpdateData);
 };
 
-struct ArrayCount
-{
-    unsigned int value;
-    ArrayCount(unsigned int count) : value(count)
-    {}
-};
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-struct MemoryManagerAllocHelper
-{
-    void* Allocate(unsigned int);
-};
-extern MemoryManagerAllocHelper DAT_011f6238;
-void* __cdecl FUN_00aa1420(unsigned int);
-struct SNAEntry
-{
-    static void* operator new(unsigned int n)
-    {
-        return DAT_011f6238.Allocate(n);
-    }
-    static void* operator new[](unsigned int s, ArrayCount count)
-    {
-        if (count.value == 0)
-            return ::operator new(4);
-        return FUN_00aa1420(s);
-    }
-    static void operator delete[](void*, unsigned int);
-};
-struct FUN_00a42f60 : SNAEntry
-{
-    long refs;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    __declspec(nothrow) FUN_00a42f60();
-    virtual ~FUN_00a42f60();
-};
-struct NodeA35
-{
-    static void* operator new(unsigned int n)
-    {
-        return DAT_011f6238.Allocate(n);
-    }
-    int a;
-    int b;
-    int c;
-};
-void* __cdecl _NiMalloc_00aa1070(unsigned int);
-void* __cdecl FUN_00ec61c0(void*, int, unsigned int);
-struct TargetA35
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    FUN_00a42f60* entries;
-    unsigned short count;
-    NodeA35** nodes;
-    unsigned short nodeCount;
-    void BSMultiTargetTreadTransfController_AllocateStorage(unsigned short, unsigned short);
-};
+void* __cdecl _NiMalloc_00aa1070(unsigned int bytes);
+
 // @fnv 0x00a35a80
-// src: XBOX_PDB 0x00a35a80
-// pdb: BSMultiTargetTreadTransfController::AllocateStorage | BSMultiTargetTreadTransfController.obj | retail, upstream name already matches, high
-// pdb params: usCount, ausLinkCount
-// pdb locals: us
-void TargetA35::BSMultiTargetTreadTransfController_AllocateStorage(unsigned short usCount, unsigned short ausLinkCount)
+void BSMultiTargetTreadTransfController::AllocateStorage(unsigned short count, unsigned short links)
 {
-    count = usCount;
-    nodeCount = ausLinkCount;
-    if (usCount)
-    {
-        entries = new (ArrayCount(usCount)) FUN_00a42f60[usCount];
-        for (unsigned short i = 0; i < usCount; ++i)
-            InterlockedIncrement(&entries[i].refs);
-        nodes = (NodeA35**)_NiMalloc_00aa1070(sizeof(NodeA35*) * ausLinkCount);
-        FUN_00ec61c0(nodes, 0, sizeof(NodeA35*) * ausLinkCount);
-        for (unsigned short i = 0; i < ausLinkCount; ++i)
-            nodes[i] = new NodeA35();
-    }
+    blendCount = count;
+    targetCount = links;
+    if (!count)
+        return;
+
+    entries = new BSBlendTreadTransfInterpolator[count];
+    for (unsigned short i = 0; i < count; ++i)
+        entries[i].IncRefCount();
+
+    const unsigned int bytes = links * sizeof(*targets);
+    targets = static_cast<TargetSlot**>(_NiMalloc_00aa1070(bytes));
+    std::memset(targets, 0, bytes);
+    for (unsigned short i = 0; i < links; ++i)
+        targets[i] = new TargetSlot();
 }

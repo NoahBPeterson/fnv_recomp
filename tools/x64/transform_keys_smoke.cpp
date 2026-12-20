@@ -64,6 +64,9 @@
 #include "NiMultiTargetTransformController.h"
 #include "NiNode.h"
 #include "bsmultitargettreadtransfcontroller_decls.h"
+#include "BSBlendTreadTransfInterpolator.h"
+#include "BSTreadTransfInterpolator.h"
+#include "fnv_native_allocator.h"
 #include "NiUpdateData.h"
 #include "NiMorphData.h"
 #include "NiGeomMorpherController.h"
@@ -1176,6 +1179,64 @@ struct TreadRemovalFixture final : BSMultiTargetTreadTransfController
     void SetActiveTimeRange(float, float) override { std::abort(); }
 };
 
+void CheckTreadBlend()
+{
+    using Blend = BSBlendTreadTransfInterpolator;
+    NiPointer<NiObject> owner(Blend::CreateObject());
+    auto& blend = *static_cast<Blend*>(owner.m_pObject);
+    assert(blend.GetRTTI() == &Blend::ms_RTTI);
+    assert(blend.GetRTTI()->m_pkBaseRTTI == &NiBlendInterpolator::ms_RTTI);
+    assert(!std::strcmp(blend.GetRTTI()->m_pcName, "BSBlendTreadTransfInterpolator"));
+    assert(!blend.IsTransformValueSupported() && !blend.m_uFlags && !blend.m_ucArraySize);
+    assert(!blend.m_ucInterpCount && blend.m_ucSingleIdx == 0xff && !blend.m_pkInterpArray);
+    assert(!blend.m_pkSingleInterpolator && blend.m_fSingleTime == Blend::INVALID_TIME);
+    assert(blend.m_fWeightThreshold == 0.f && blend.fCurrLerp == 0.f);
+    NiQuatTransform value;
+    value.m_fScale = 9.f;
+    assert(!blend.UpdateTransform(5.f, nullptr, value) && value.m_fScale == 9.f && blend.m_fLastTime == 5.f);
+    Track transform(value);
+    assert(blend.InterpolatorIsCorrectType(&transform) && !blend.InterpolatorIsCorrectType(&blend));
+    blend.m_uFlags = 1;
+    blend.m_fWeightThreshold = 0.25f;
+    blend.fCurrLerp = 0.875f;
+    TestContext clones;
+    NiPointer<NiObject> cloned(owner->MakeClone(clones));
+    auto* other = static_cast<Blend*>(cloned.m_pObject);
+    assert(other != &blend && other->GetRTTI() == &Blend::ms_RTTI);
+    assert(other->m_uFlags == 1 && other->m_fWeightThreshold == .25f && other->fCurrLerp == .875f);
+    assert(!other->m_pkSingleInterpolator && !other->m_ucInterpCount);
+
+    value.m_kTranslate = 1.f;
+    value.qy = 2.f;
+    value.z = 3.f;
+    assert(!blend.UpdateSingleInterpolator(7.f, nullptr, value)); // manager-controlled, invalid sample time
+    assert(value.m_kTranslate == -FLT_MAX && value.qy == -FLT_MAX && value.m_fScale == -FLT_MAX && value.z == 3.f);
+    for (float phase : {0.f, 1.f, 1.25f, -0.125f})
+    {
+        blend.fCurrLerp = phase;
+        assert(blend.UpdateAccumulatedTransform(8.f, nullptr, value));
+        assert(blend.fCurrLerp == (phase > 1.f ? .25f : (phase < 0.f ? .875f : phase)));
+    }
+
+    TreadRemovalFixture controller;
+    controller.AllocateStorage(2, 5);
+    assert(controller.blendCount == 2 && controller.targetCount == 5);
+    for (unsigned short i = 0; i < 2; ++i)
+    {
+        auto* entry = &controller.entries[i];
+        assert(controller.GetInterpolator(i) == entry && entry->GetRefCount() == 1);
+        assert(entry->GetRTTI() == &Blend::ms_RTTI && entry->fCurrLerp == 0.f);
+    }
+    delete[] controller.entries;
+    for (unsigned short i = 0; i < 5; ++i)
+    {
+        auto* record = controller.targets[i];
+        assert(record && !record->blendIndex && !record->link && !record->target);
+        delete record;
+    }
+    _NiFree_00aa10f0(controller.targets);
+}
+
 void CheckTargetRemoval()
 {
     NiPointer<NiNode> root(new NiNode(1)), parent(new NiNode(1)), child(new NiNode(1));
@@ -1777,6 +1838,8 @@ int main()
     CheckSplineTransformStreams();
     CheckTransformLifecycle();
     CheckTransformController();
+    CheckTreadBlend();
+    std::puts("Win32 tread blend: factory, type, empty update and clone progress passed");
     CheckTargetRemoval();
     std::puts("Win32 target removal: controller chain, nested nodes, first match, borrowed links and slot reuse passed");
     CheckMultiTargetController();

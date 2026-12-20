@@ -10,6 +10,7 @@ class NiBlendInterpolator : public NiInterpolator
   public:
     class InterpArrayItem;
 
+    NiBlendInterpolator();
     NiBlendInterpolator(bool managerControlled, float weightThreshold, unsigned char arraySize);
     virtual ~NiBlendInterpolator();
     static const NiRTTI ms_RTTI;

@@ -83,7 +83,7 @@ const NiRTTI NiMorphData::ms_RTTI("NiMorphData", &NiObject::ms_RTTI);
 // @fnv 0x00fb4da0
 GlobalObjectO2_00a7b610 BSFrustumFOVController_ms_RTTI(g_011f3ec8_arg0, g_011f3ec8_arg1);
 // @fnv 0x00fb4dc0
-GlobalObjectO2_00a7b610 BSBlendTreadTransfInterpolator_ms_RTTI(g_011f3ed0_arg0, g_011f3ed0_arg1);
+// 00FB4DC0: BSBlendTreadTransfInterpolator::ms_RTTI is owned by its class unit.
 // @fnv 0x00fb4de0
 GlobalObjectO2_00a7b610 BSTreadTransfInterpolator_ms_RTTI(g_011f3ed8_arg0, g_011f3ed8_arg1);
 // @fnv 0x00fb4e00
