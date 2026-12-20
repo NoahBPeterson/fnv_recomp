@@ -1749,8 +1749,6 @@ NiObject* NiObject::Clone()
     return pkClone;
 }
 
-extern bool DAT_011a9594;
-
 // @fnv 0x00a427e0
 void __cdecl NiOldAnimationConverter_ConvertRollController(NiRollController* source)
 {
@@ -2285,120 +2283,7 @@ int Owner::NiSourceTexture_GetHeight()
 
 // PC 00a5f9a0: NiSourceTexture::LinkObject lives in fnv_native_nisourcetexture.inl.
 
-extern "C" void(__stdcall* DAT_00fdf05c)(CRITICAL_SECTION_STUB*);
-extern "C" void(__stdcall* DAT_00fdf100)(CRITICAL_SECTION_STUB*);
-extern CRITICAL_SECTION_STUB DAT_011f4800;
-
-struct FUN_00a5fa50_Obj
-{
-    virtual void vf00()
-    {}
-    virtual void vf04()
-    {}
-    virtual void vf08()
-    {}
-    virtual void vf0C()
-    {}
-    virtual void vf10()
-    {}
-    virtual void vf14()
-    {}
-    virtual void vf18()
-    {}
-    virtual void vf1C()
-    {}
-    virtual void vf20()
-    {}
-    virtual void vf24()
-    {}
-    virtual void vf28()
-    {}
-    virtual void vf2C()
-    {}
-    virtual void vf30()
-    {}
-    virtual void vf34()
-    {}
-    virtual void vf38()
-    {}
-    virtual void vf3C()
-    {}
-    virtual void vf40()
-    {}
-    virtual void vf44()
-    {}
-    virtual void vf48()
-    {}
-    virtual void vf4C()
-    {}
-    virtual void vf50()
-    {}
-    virtual void vf54()
-    {}
-    virtual void vf58()
-    {}
-    virtual void vf5C()
-    {}
-    virtual void vf60()
-    {}
-    virtual void vf64()
-    {}
-    virtual void vf68()
-    {}
-    virtual void vf6C()
-    {}
-    virtual void vf70()
-    {}
-    virtual void vf74()
-    {}
-    virtual void vf78()
-    {}
-    virtual void vf7C()
-    {}
-    virtual void vf80()
-    {}
-    virtual void vf84()
-    {}
-    virtual void vf88()
-    {}
-    virtual void vf8C()
-    {}
-    virtual void vf90()
-    {}
-    virtual void vf94()
-    {}
-    virtual void vf98()
-    {}
-    virtual void vf9C()
-    {}
-    virtual void vfA0()
-    {}
-    virtual void vfA4()
-    {}
-    virtual void vfA8()
-    {}
-// src: XBOX_PDB 0x00a5f8b0
-    virtual void NiSourceTexture_CreateRendererData()
-    {}
-
-    void NiSourceTexture_PostLinkObject(int kStream);
-};
-
-// If DAT_011a9594 is set, acquires DAT_011f4800, calls FUN_00a5f8b0, and releases the critical section.
-// @fnv 0x00a5fa50
-// src: XBOX_PDB 0x00a5fa50
-// pdb: NiSourceTexture::PostLinkObject | NiSourceTexture.obj | debug, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: bRet
-void __thiscall FUN_00a5fa50_Obj::NiSourceTexture_PostLinkObject(int kStream)
-{
-    if (DAT_011a9594)
-    {
-        DAT_00fdf05c(&DAT_011f4800);
-        NiSourceTexture_CreateRendererData();
-        return DAT_00fdf100(&DAT_011f4800);
-    }
-}
+// PC 00a5fa50: NiSourceTexture::PostLinkObject shares the stream cleanup lock.
 
 // PC 00a5fa90: NiSourceTexture::RegisterStreamables uses the shared texture and stream types.
 

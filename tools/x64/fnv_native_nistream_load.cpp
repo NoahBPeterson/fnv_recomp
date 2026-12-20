@@ -16,6 +16,7 @@
 #include "fnv_native_nistream_group.inl"
 #endif
 #include "fnv_native_stream_bytes.h"
+#include "fnv_native_stream_lock.h"
 
 #include <algorithm>
 #include <cstring>
@@ -296,6 +297,7 @@ void NiStream::vf07() {} // PC 0x00A29680 is the empty virtual callback.
 
 void NiStream::ResetStreamState()
 {
+    std::lock_guard<std::recursive_mutex> guard(FnvNif::StreamObjectLock());
     ReplaceArray(m_kObjects, 0);
     ClearGroups(*this);
     if (m_pkSaveLinks) {
@@ -307,6 +309,7 @@ void NiStream::ResetStreamState()
 
 void NiStream::ClearTopLevelObjects()
 {
+    std::lock_guard<std::recursive_mutex> guard(FnvNif::StreamObjectLock());
     ReplaceArray(m_kTopObjects, 0);
     ReplaceArray(m_kObjectSizes, 0);
     ClearFixedStrings();

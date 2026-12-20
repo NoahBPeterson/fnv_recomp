@@ -827,7 +827,7 @@ void NiTexture_SetMipmapByDefault(unsigned char value)
     DAT_011f4508 = value;
 }
 
-extern bool DAT_011a9594;
+bool DAT_011a9594 = true; // PC source textures preload until explicitly disabled.
 // @fnv 0x004dc050
 // src: COMMUNITY 0x004dc050
 void NiSourceTexture_SetUsePreloading(bool value)

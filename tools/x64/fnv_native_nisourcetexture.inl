@@ -7,6 +7,7 @@
 #include "NiRTTI.h"
 #include "NiViewerStrings.h"
 #include "fnv_native_stream_bytes.h"
+#include "fnv_native_stream_lock.h"
 #include <memory>
 #include <utility>
 
@@ -199,6 +200,16 @@ void NiSourceTexture::LinkObject(NiStream& stream)
         m_spSrcPixelData = static_cast<NiPixelData*>(object);
         m_spPersistentSrcRendererData = static_cast<NiPersistentSrcTextureRendererData*>(nullptr);
     }
+}
+
+// @fnv 0x00a5fa50
+void NiSourceTexture::PostLinkObject(NiStream&)
+{
+    if (!DAT_011a9594)
+        return;
+    std::lock_guard<std::recursive_mutex> guard(FnvNif::StreamObjectLock());
+    // Cube maps override this slot. A failed upload does not fail the stream.
+    CreateRendererData();
 }
 
 // @fnv 0x00a5fa90

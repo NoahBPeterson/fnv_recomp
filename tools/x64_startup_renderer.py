@@ -267,7 +267,6 @@ private:
         return WINDOWS + source[:start] + '#include "fnv_native_renderer_lock.inl"\n\n' + source[end:]
     if path == 'src/staging/blk_004c0000_od.cpp':
         source = source.replace('extern unsigned char DAT_011f4508;', 'unsigned char DAT_011f4508 = 1;')
-        source = source.replace('extern bool DAT_011a9594;', 'bool DAT_011a9594 = false;')
         # The primary getter is native. Leave legacy recreate's independently
         # declared view unresolved until that whole path has native layouts.
         source = source.replace('extern int DAT_011c6fbc;', 'extern void* DAT_011c6fbc;', 1)

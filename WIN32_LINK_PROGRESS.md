@@ -17,6 +17,8 @@ Measured against the phase-one Win32 report at 85676127, 6,551 previously missin
 
 ## Modular measurements
 
+E348: Rebuilt 82 independent and 39 scene libraries plus IO/HK/Scene with the same Bethesda inputs. All three exact sets held: 0 standalone, 4,268 with Bethesda and 4,062 including IO/HK/Scene. No duplicates; all 93 input hashes stayed fixed during the checks.
+
 E346: Rebuilt Scene in int346rni with the E345 Bethesda, standalone, IO and HK inputs. All three symbol sets held: 0 standalone, 4,268 with Bethesda and 4,062 with IO/HK/Scene. No duplicates, all 93 combined input hashes stable.
 
 E345: Rebuilt all 255 Bethesda combinations in int345bs with no duplicates. The eight-library count stayed at 4,475: the 128 shader-containing subsets exchanged one stale geometry call for the typed NiObjectNET removal method. Rebuilt 82 independent and 39 scene libraries in int345rni. Independent: 0; Bethesda plus independent: 4,268 (same one-for-one change); with IO/HK/Scene: 4,063 to 4,062, one cleared and none added. Zero duplicates throughout; all 93 combined input hashes stayed fixed during the probes.
@@ -376,6 +378,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E348: PC 00a5fa50 preloads only when 011a9594 is enabled (initial value 1). Both Win32 texture tables now dispatch slot 27 to the override and slot 43 to their respective renderer methods. A single recursive lock covers preload, 00a644f0 top-level cleanup and 00a64ca0 stream reset. Removed the integer receiver and three unresolved lock/import placeholders. 68,666 map records retained. Cube /Od and /O2 passed with disabled/enabled callbacks, false/true results, unchanged refcounts, nested stream release and worker-thread exclusion during both array teardowns. Renderer targets D3D9/9Ex, menu and archive stream tests passed. The callback probe overrides the upload; it does not prove live cube rendering or direct file decode. PC E68A80 may consume the file before returning failure; the native pixel-backed upload has no equivalent direct file path yet.
 
 - E347: Three unused proxy bodies retired after checking all 3,020 strict object inputs. The Win32 texture unit now owns PC 00a5f9a0, 00a5fa90 and 00a60600. Link uses NiPointer release/store/retain; registration preserves the base and child results but does not propagate the filename result. Cube smoke failed before the change and passed Od/O2 afterward: 8 link/version combinations, absent and null entries, adjacent ID, saved bytes, registration, texture queue and cube faces. D3D9/9Ex renderer-target smoke passed. No live persistent-renderer payload or real game scene claimed. This unit is outside the modular set; E346 remains the latest modular measurement.
 
@@ -1359,6 +1363,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int345m/strict-x86 (66 rebuilt) | 116,388 | 590 | 1,149 | Strict -19/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,266/-7/-32, no additions; LNK1120 remains. |
 | int346m/strict-x86 (5 rebuilt) | 116,379 | 590 | 1,149 | Strict -9/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,275/-7/-32, no additions; LNK1120 remains. |
 | int347m/strict-x86 (3 rebuilt) | 116,372 | 590 | 1,149 | Strict -7/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,282/-7/-32, no additions; LNK1120 remains. |
+| int348m/strict-x86 (4 rebuilt) | 116,369 | 590 | 1,149 | Strict -3/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,285/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1479,7 +1484,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Verify the preload callback at PC 00a5fa50, sharing its recursive lock (011f4800) with the two stream cleanup paths at 00a644f0 and 00a64ca0. Check slot 43 on both texture and cube classes before changing virtual dispatch.
+- Next: Connect legacy pixel-format conversion at 00a7c9f0 to the 15 PC descriptors and reuse the three existing owners. Check complete 68-byte values including the 011aa330 mask quirk, and keep foreign descriptor types separate.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

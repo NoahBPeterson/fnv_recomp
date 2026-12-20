@@ -10,6 +10,7 @@
 #include <cstring>
 #include <limits>
 #include <mutex>
+#include <thread>
 #include <vector>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "NiStream.h"
@@ -873,6 +874,69 @@ struct TrackedFile final : NiFile
     ~TrackedFile() override { ++closes; }
 };
 
+static bool StreamLockAvailableToWorker()
+{
+    bool acquired = false;
+    std::thread worker([&] {
+        std::unique_lock<std::recursive_mutex> lock(FnvNif::StreamObjectLock(), std::try_to_lock);
+        acquired = lock.owns_lock();
+    });
+    worker.join();
+    return acquired;
+}
+
+template<class T> struct PreloadProbe final : T
+{
+    unsigned calls = 0;
+    bool CreateRendererData() override
+    {
+        ++calls;
+        assert(!StreamLockAvailableToWorker());
+        // Releasing another stream inside the upload must be reentrant.
+        NiStream nested;
+        return calls != 1;
+    }
+};
+
+static void CheckTexturePostLink()
+{
+    struct Cleanup final : NiSourceTexture
+    {
+        unsigned& releases;
+        explicit Cleanup(unsigned& count) : releases(count) {}
+        ~Cleanup() override
+        {
+            assert(!StreamLockAvailableToWorker());
+            ++releases;
+        }
+    };
+
+    assert(!DAT_011a9594 && StreamLockAvailableToWorker());
+    NiStream stream;
+    PreloadProbe<NiSourceTexture> flat;
+    PreloadProbe<NiSourceCubeMap> cube;
+    for (bool enabled : {false, true, true, false})
+    {
+        DAT_011a9594 = enabled;
+        const auto expected = flat.calls + unsigned(enabled);
+        for (NiObject* object : {static_cast<NiObject*>(&flat), static_cast<NiObject*>(&cube)})
+        {
+            const auto refs = object->GetRefCount();
+            object->PostLinkObject(stream);
+            assert(object->GetRefCount() == refs && StreamLockAvailableToWorker());
+        }
+        assert(flat.calls == expected && cube.calls == expected);
+    }
+    unsigned released = 0;
+    stream.InsertObject(new Cleanup(released));
+    assert(stream.RegisterSaveObject(new Cleanup(released)));
+    stream.ClearTopLevelObjects();
+    assert(released == 1 && StreamLockAvailableToWorker());
+    stream.ResetStreamState();
+    assert(released == 2 && StreamLockAvailableToWorker());
+    std::puts("Win32 texture post-link: preload gate, virtual dispatch and shared cleanup lock passed.");
+}
+
 static void CheckTextureLinks()
 {
     using Prefs = NiTexture::TextureFormatPreferences;
@@ -1373,6 +1437,7 @@ int main(int argc, char** argv)
     CheckCustomSplatter();
     CheckTextureRegistration();
     CheckTextureLinks();
+    CheckTexturePostLink();
     CheckSourceTextures(argv[1]);
     CheckTextureQueue();
     CheckTextureInputs();

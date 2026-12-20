@@ -28,6 +28,7 @@ class NiSourceTexture : public NiTexture
     void SetTexturePath(const NiFixedString& name);
     void LoadBinary(NiStream&) override;
     void LinkObject(NiStream&) override;
+    void PostLinkObject(NiStream&) override;
     bool RegisterStreamables(NiStream&) override;
     void SaveBinary(NiStream&) override;
     bool IsEqual(NiObject*) const override;
