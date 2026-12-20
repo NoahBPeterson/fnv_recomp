@@ -167,41 +167,24 @@ void __stdcall NiBlendInterpolator_GetViewerStrings(AGViewerStrings* pkStrings);
 const char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* pcText);
 void __stdcall NiBlendTransformInterpolator_GetViewerStrings(AGViewerStrings* pkStrings);
 
-extern const float DAT_01015f5c;
-extern const double DAT_010241b0;
-// The rotation part of NiQuatTransform (qx..qw) copied as plain words, as the POD assignment does.
-struct QuatWords
-{
-    unsigned int w[4];
-};
-__forceinline void Invalidate850(NiQuatTransform& value)
-{
-    value.m_fScale = value.qy = value.m_kTranslate = -3.402823466e+38F;
-}
 // @fnv 0x00a40b30
-// src: XBOX_PDB 0x00a40b30
-// pdb: NiBlendTransformInterpolator::StoreSingleValue | NiBlendTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: fTime, pkInterpTarget, kValue
-// pdb locals: rot
-bool NiBlendTransformInterpolator::StoreSingleValue(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue)
+bool NiBlendTransformInterpolator::StoreSingleValue(float time, NiObjectNET* target, NiQuatTransform& value)
 {
     if (m_uFlags & 1)
-        fTime = m_fSingleTime;
-    if (fTime == NiBlendInterpolator::INVALID_TIME)
+        time = m_fSingleTime;
+    if (time == INVALID_TIME || !m_pkSingleInterpolator->UpdateTransform(time, target, value))
     {
-        Invalidate850(kValue);
+        value.m_kTranslate = value.qy = value.m_fScale = INVALID_TIME;
         return false;
     }
-    if (m_pkSingleInterpolator->UpdateTransform(fTime, pkInterpTarget, kValue))
+    if (value.qy != INVALID_TIME)
     {
-        if (kValue.qy != DAT_010241b0)
-        {
-            NiQuaternion rotation = *reinterpret_cast<NiQuaternion*>(&kValue.m_kRotate);
-            rotation.MakeUnitLength();
-            *reinterpret_cast<QuatWords*>(&kValue.m_kRotate) = *reinterpret_cast<QuatWords*>(&rotation);
-        }
-        return true;
+        NiQuaternion rotation(value.m_kRotate, value.qy, value.qz, value.qw);
+        rotation.MakeUnitLength();
+        value.m_kRotate = rotation.m_fW;
+        value.qy = rotation.m_fX;
+        value.qz = rotation.m_fY;
+        value.qw = rotation.m_fZ;
     }
-    Invalidate850(kValue);
-    return false;
+    return true;
 }

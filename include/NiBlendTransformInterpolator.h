@@ -15,11 +15,10 @@ class NiBlendTransformInterpolator : public NiBlendInterpolator
     bool IsEqual(NiObject* object) const override;
     void CreateCloneInPlace(NiBlendTransformInterpolator* dest, CloningProcess& process);
 
-    virtual bool UpdateTransform(float fTime, NiObjectNET* pkObject, NiQuatTransform& kTransform);
+    void LoadBinary(NiStream& stream) override;
+    bool UpdateTransform(float fTime, NiObjectNET* pkObject, NiQuatTransform& kTransform) override;
 
-    bool Update(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue);
-    bool UpdateAccumulatedTransform(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue);
-    bool UpdateSingleInterpolator(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue);
+    bool BlendValues(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue);
     bool StoreSingleValue(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue);
 
 };

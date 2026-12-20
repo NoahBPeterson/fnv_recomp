@@ -6,21 +6,22 @@
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiObjectNET.h"
-class NiRTTI;
+#include "../../../../include/NiStream.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 
 // @fnv 0x00a41110
 // pdb: NiBlendTransformInterpolator::Update | NiBlendTransformInterpolator.obj | retail, upstream name already matches, high
 // pdb params: fTime, pkInterpTarget, kValue
 // pdb locals: bReturnValue
-bool NiBlendTransformInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue)
+bool NiBlendTransformInterpolator::UpdateTransform(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue)
 {
     bool bSuccess = false;
     if (m_ucInterpCount == 1)
-        bSuccess = UpdateAccumulatedTransform(fTime, pkInterpTarget, kValue);
+        bSuccess = StoreSingleValue(fTime, pkInterpTarget, kValue);
     else if (m_ucInterpCount > 0)
     {
         NormalizeWeights();
-        bSuccess = UpdateSingleInterpolator(fTime, pkInterpTarget, kValue);
+        bSuccess = BlendValues(fTime, pkInterpTarget, kValue);
     }
     m_fLastTime = fTime;
     return bSuccess;
@@ -111,111 +112,14 @@ NiBlendObject_b9169* FUN_00a40a50_cls::CreateBlendObject(int aiValue)
     return p;
 }
 
-extern unsigned int DAT_011a8400;
-extern unsigned int DAT_011a8404;
-extern unsigned int DAT_011a8408;
-extern unsigned int DAT_011f3704;
-extern unsigned int DAT_011f3708;
-extern unsigned int DAT_011f370c;
-extern unsigned int DAT_011f3710;
-extern float DAT_01096b8c;
-
-void __stdcall NiBlendInterpolator_LoadBinary(void* kStream);
-
-class FUN_00a40ab0_obj
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9C;
-    unsigned int unkA0;
-    unsigned int unkA4;
-    unsigned int unkA8;
-    unsigned int unkAC;
-    unsigned int unkB0;
-    unsigned int unkB4;
-    unsigned int unkB8;
-    unsigned int unkBC;
-    unsigned int unkC0;
-    unsigned int unkC4;
-    unsigned int unkC8;
-    unsigned int unkCC;
-    unsigned int unkD0;
-    unsigned int unkD4;
-    unsigned int m_uiD8;
-};
-
-class QuatBlockArg
-{
-  public:
-    unsigned int m_00;
-    unsigned int m_04;
-    unsigned int m_08;
-    unsigned int m_0C;
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    unsigned int m_1C;
-    void Apply(FUN_00a40ab0_obj* kStream);
-};
-
 // @fnv 0x00a40ab0
-// src: XBOX_PDB 0x00a40ab0
-// pdb: NiBlendTransformInterpolator::LoadBinary | NiBlendTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: kValue
-void __stdcall NiBlendTransformInterpolator_LoadBinary(FUN_00a40ab0_obj* kStream)
+void NiBlendTransformInterpolator::LoadBinary(NiStream& stream)
 {
-    NiBlendInterpolator_LoadBinary(kStream);
-    if (kStream->m_uiD8 < 0xa01006e)
+    NiBlendInterpolator::LoadBinary(stream);
+    if (stream.m_uiNifFileVersion < 0x0a01006e)
     {
-        QuatBlockArg b;
-        *(volatile float*)&b.m_1C = DAT_01096b8c;
-        b.m_00 = DAT_011a8400;
-        b.m_04 = DAT_011a8404;
-        b.m_08 = DAT_011a8408;
-        b.m_0C = DAT_011f3704;
-        b.m_10 = DAT_011f3708;
-        b.m_14 = DAT_011f370c;
-        b.m_18 = DAT_011f3710;
-        b.Apply(kStream);
+        NiQuatTransform legacy;
+        legacy.LoadBinary(stream);
     }
 }
 
@@ -252,229 +156,77 @@ void NiBlendTransformInterpolator::CreateCloneInPlace(NiBlendTransformInterpolat
     NiBlendInterpolator::CopyMembers(dest, process);
 }
 
-#include <math.h>
-inline void RoundedProduct(float& out, float a, float b)
-{
-    out = a * b;
-}
-inline double AddComponents(double left, double right)
-{
-    return left + right;
-}
-struct BlendPoint
-{
-    float x, y, z;
-    BlendPoint& operator+=(const BlendPoint& p)
-    {
-        const float& sourceX = p.x;
-        float& targetX = x;
-        targetX = (float)AddComponents(sourceX, targetX);
-        y += p.y;
-        z += p.z;
-        return *this;
-    }
-    BlendPoint& operator*=(float f)
-    {
-        x *= f;
-        y *= f;
-        z *= f;
-        return *this;
-    }
-};
-inline BlendPoint operator*(float f, const BlendPoint& p)
-{
-    BlendPoint r;
-    r.x = f * p.x;
-    r.y = f * p.y;
-    r.z = f * p.z;
-    return r;
-}
-// local form of NiQuaternion: 0x00a40c10 needs POD construction and inline component assignment; the shared ctor/operator= split changes bytes.
-struct BlendQuaternion
-{
-    float m_fVectorX, m_fVectorY, m_fVectorZ, m_fScalarPart;
-    BlendQuaternion Negate() const;
-    BlendQuaternion& operator*=(double f)
-    {
-        m_fVectorX *= f;
-        m_fVectorY *= f;
-        m_fVectorZ *= f;
-        m_fScalarPart *= f;
-        return *this;
-    }
-    BlendQuaternion operator+=(const BlendQuaternion& p)
-    {
-        m_fVectorX += p.m_fVectorX;
-        m_fVectorY = static_cast<const volatile BlendQuaternion&>(*this).m_fVectorY + p.m_fVectorY;
-        m_fVectorZ = static_cast<const volatile BlendQuaternion&>(*this).m_fVectorZ + p.m_fVectorZ;
-        m_fScalarPart += p.m_fScalarPart;
-        return *this;
-    }
-    void ScaleXYZ(double f)
-    {
-        m_fVectorY *= f;
-        m_fVectorZ *= f;
-        m_fScalarPart *= f;
-    }
-    float HemisphereDot(const BlendQuaternion& p) const
-    {
-        double d = m_fVectorY * p.m_fVectorY;
-        d += m_fVectorX * p.m_fVectorX;
-        d += m_fVectorZ * p.m_fVectorZ;
-        d += m_fScalarPart * p.m_fScalarPart;
-        return (float)d;
-    }
-    float Dot(const BlendQuaternion& p) const
-    {
-        return m_fVectorX * p.m_fVectorX + m_fVectorY * p.m_fVectorY + m_fVectorZ * p.m_fVectorZ +
-               m_fScalarPart * p.m_fScalarPart;
-    }
-};
-extern BlendPoint DAT_011f426c;
-extern BlendQuaternion DAT_011f49ec;
-extern float DAT_01096b8c;
-extern const float DAT_01015f5c;
-struct NiBlendInterpolator__InterpArrayItem
-{
-    NiInterpolator* interpolator;
-    float weight;
-    float normalizedWeight;
-    unsigned char priority;
-    float easeSpinner;
-    float updateTime;
-};
-struct BlendTransform
-{
-    BlendPoint m_kTranslate;
-    BlendQuaternion m_kRotate;
-    float m_fScale;
-    BlendTransform()
-    {
-        m_kTranslate = *(BlendPoint*)&DAT_011a8400;
-        m_kRotate = *(BlendQuaternion*)&DAT_011f3704;
-        m_fScale = DAT_01096b8c;
-    }
-};
-struct BlendTransformInterpolator : NiBlendTransformInterpolator
-{
-    bool GetTime(NiBlendInterpolator__InterpArrayItem& item, float& time)
-    {
-        if (item.normalizedWeight == 0.0f)
-            return false;
-        if (m_uFlags & 1)
-            time = item.updateTime;
-        return time != NiBlendInterpolator::INVALID_TIME;
-    }
-    bool NiBlendTransformInterpolator_BlendValues(float fTime, NiObjectNET* pkInterpTarget, BlendTransform& kValue);
-};
-// Blends available interpolator components into output, normalizing translation and scale by their weights and rotation by its length.
 // @fnv 0x00a40c10
-// src: XBOX_PDB 0x00a40c10
-// pdb: NiBlendTransformInterpolator::BlendValues | NiBlendTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb params: fTime, pkInterpTarget, kValue
-// pdb locals: kFinalTranslate, bTransChanged, kFinalRotate, fFinalScale, fTotalScaleWeight, bRotChanged, bFirstRotation, bScaleChanged, fTotalTransWeight, uc, kItem, fUpdateTime, kTransform, bSuccess, kRotValue, fCos
-bool BlendTransformInterpolator::NiBlendTransformInterpolator_BlendValues(float fTime, NiObjectNET* pkInterpTarget, BlendTransform& kValue)
+bool NiBlendTransformInterpolator::BlendValues(float time, NiObjectNET* target, NiQuatTransform& output)
 {
-    float translationWeight = 1.0f;
-    float scaleWeight = 1.0f;
-    BlendPoint translation = DAT_011f426c;
-    BlendQuaternion rotation = DAT_011f49ec;
-    float scale = 0.0f;
-    bool hasTranslation = false;
-    bool hasRotation = false;
-    bool hasScale = false;
-    bool firstRotation = true;
-    for (unsigned char iIndex = 0; iIndex < m_ucArraySize; ++iIndex)
+    float translationWeight = 1.0f, scaleWeight = 1.0f;
+    float tx = 0.0f, ty = 0.0f, tz = 0.0f, scale = 0.0f;
+    NiQuaternion rotation(0.0f, 0.0f, 0.0f, 0.0f);
+    bool hasTranslation = false, hasRotation = false, hasScale = false;
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
     {
-        NiBlendInterpolator__InterpArrayItem& item = m_pkInterpArray[iIndex];
-        if (item.interpolator && item.normalizedWeight > 0.0f)
+        const auto& item = m_pkInterpArray[i];
+        auto* child = item.m_spControllerInterpolator.m_pObject;
+        if (!child || !(item.m_fNormalizedWeight > 0.0f))
+            continue;
+        const float weight = item.m_fNormalizedWeight;
+        const float sampleTime = (m_uFlags & 1) ? item.m_fLastEvaluationTime : time;
+        NiQuatTransform value;
+        if (sampleTime == INVALID_TIME || !child->UpdateTransform(sampleTime, target, value))
         {
-            float updateTime = fTime;
-            if (!GetTime(item, updateTime))
-            {
-                translationWeight -= item.normalizedWeight;
-                scaleWeight -= item.normalizedWeight;
-                continue;
-            }
-            BlendTransform value;
-            if (item.interpolator->UpdateTransform(updateTime, pkInterpTarget, *reinterpret_cast<NiQuatTransform*>(&value)))
-            {
-                if (value.m_kTranslate.x != -3.4028234663852886e+38)
-                {
-                    hasTranslation = true;
-                    translation += item.normalizedWeight * value.m_kTranslate;
-                }
-                else
-                    translationWeight -= item.normalizedWeight;
-                if (value.m_kRotate.m_fVectorY != -3.4028234663852886e+38)
-                {
-                    BlendQuaternion current;
-                    current = value.m_kRotate;
-                    if (!firstRotation)
-                    {
-                        if (rotation.HemisphereDot(current) < 0.0f)
-                            current = current.Negate();
-                    }
-                    else
-                        firstRotation = false;
-                    hasRotation = true;
-                    float w = item.normalizedWeight;
-                    current.m_fVectorX *= w;
-                    current.m_fVectorY *= w;
-                    current.m_fVectorZ *= w;
-                    rotation.m_fVectorX =
-                        static_cast<const volatile BlendQuaternion&>(current).m_fVectorX + rotation.m_fVectorX;
-                    rotation.m_fVectorY =
-                        static_cast<const volatile BlendQuaternion&>(rotation).m_fVectorY + current.m_fVectorY;
-                    rotation.m_fVectorZ =
-                        static_cast<const volatile BlendQuaternion&>(rotation).m_fVectorZ + current.m_fVectorZ;
-                    float weightedZ;
-                    RoundedProduct(weightedZ, current.m_fScalarPart, w);
-                    rotation.m_fScalarPart += weightedZ;
-                }
-                if (value.m_fScale != -3.4028234663852886e+38)
-                {
-                    hasScale = true;
-                    scale += value.m_fScale * item.normalizedWeight;
-                }
-                else
-                    scaleWeight -= item.normalizedWeight;
-            }
-            else
-            {
-                translationWeight -= item.normalizedWeight;
-                scaleWeight -= item.normalizedWeight;
-            }
+            translationWeight -= weight;
+            scaleWeight -= weight;
+            continue;
         }
+        if (value.m_kTranslate != INVALID_TIME)
+        {
+            hasTranslation = true;
+            tx += weight * value.m_kTranslate;
+            ty += weight * value.y;
+            tz += weight * value.z;
+        }
+        else
+            translationWeight -= weight;
+
+        // The legacy names m_kRotate/qy/qz/qw are W/X/Y/Z. Only X marks invalid rotation.
+        if (value.qy != INVALID_TIME)
+        {
+            const NiQuaternion sample(value.m_kRotate, value.qy, value.qz, value.qw);
+            const float dot = rotation.m_fX * sample.m_fX + rotation.m_fW * sample.m_fW +
+                              rotation.m_fY * sample.m_fY + rotation.m_fZ * sample.m_fZ;
+            const NiQuaternion aligned = hasRotation && dot < 0.0f ? sample.Negate() : sample;
+            rotation.m_fW += weight * aligned.m_fW;
+            rotation.m_fX += weight * aligned.m_fX;
+            rotation.m_fY += weight * aligned.m_fY;
+            rotation.m_fZ += weight * aligned.m_fZ;
+            hasRotation = true;
+        }
+        if (value.m_fScale != INVALID_TIME)
+        {
+            hasScale = true;
+            scale += weight * value.m_fScale;
+        }
+        else
+            scaleWeight -= weight;
     }
-    BlendTransform* __restrict result = &kValue;
-    result->m_kTranslate.x = DAT_01015f5c;
-    result->m_kRotate.m_fVectorY = DAT_01015f5c;
-    result->m_fScale = DAT_01015f5c;
-    if (hasTranslation || hasRotation || hasScale)
+
+    output.m_kTranslate = output.qy = output.m_fScale = INVALID_TIME;
+    if (hasTranslation && translationWeight != 0.0f)
     {
-        if (translationWeight == 0.0f)
-            hasTranslation = false;
-        if (scaleWeight < 0.0001)
-            hasScale = false;
-        if (hasTranslation)
-        {
-            translation *= 1.0f / translationWeight;
-            result->m_kTranslate = translation;
-        }
-        if (hasRotation)
-        {
-            float length = (float)sqrt(rotation.Dot(rotation));
-            float inverseLength = 1.0f / length;
-            rotation.m_fVectorX *= inverseLength;
-            rotation.ScaleXYZ(inverseLength);
-            result->m_kRotate = rotation;
-        }
-        if (hasScale)
-            result->m_fScale = scale / scaleWeight;
+        const float inverse = 1.0f / translationWeight;
+        output.m_kTranslate = tx * inverse;
+        output.y = ty * inverse;
+        output.z = tz * inverse;
     }
-    if (result->m_fScale == -3.4028234663852886e+38 && result->m_kRotate.m_fVectorY == -3.4028234663852886e+38 &&
-        result->m_kTranslate.x == -3.4028234663852886e+38)
-        return false;
-    return true;
+    if (hasRotation)
+    {
+        rotation.MakeUnitLength();
+        output.m_kRotate = rotation.m_fW;
+        output.qy = rotation.m_fX;
+        output.qz = rotation.m_fY;
+        output.qw = rotation.m_fZ;
+    }
+    if (hasScale && !(scaleWeight < 0.0001))
+        output.m_fScale = scale / scaleWeight;
+    return !output.IsInvalid();
 }

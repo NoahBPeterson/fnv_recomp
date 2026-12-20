@@ -4,10 +4,13 @@
 #endif
 #include <cassert>
 #include <cfloat>
+#include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <memory>
 #include <new>
 #include <fnv_x64.h>
 
@@ -27,6 +30,8 @@
 #include "NiSingleInterpController.h"
 #include "NiMultiTargetTransformController.h"
 #include "NiAVObject.h"
+#include "NiQuatTransform.h"
+#include "NiUpdateData.h"
 #include "NiTrackStream.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "NiFloatInterpolator.h"
@@ -34,6 +39,7 @@
 #include "fnv_animation_keys.h"
 #include "fnv_native_allocator.h"
 #include "fnv_native_binary_stream.inl"
+#include "fnv_native_stream_bytes.h"
 #include "archive_nif_test_stream.inl"
 #include "ni_clone_maps_smoke.inl"
 
@@ -96,19 +102,16 @@ UNTESTED(NiObject* NiMultiTargetTransformController::MakeClone(CloningProcess&))
 UNTESTED(void NiMultiTargetTransformController::LoadBinary(NiStream&))
 UNTESTED(void NiMultiTargetTransformController::LinkObject(NiStream&))
 UNTESTED(bool NiMultiTargetTransformController::RegisterStreamables(NiStream&))
-UNTESTED(void NiMultiTargetTransformController::Update(NiUpdateData&))
 UNTESTED(void NiMultiTargetTransformController::SetTarget(NiObjectNET*))
 UNTESTED(void NiMultiTargetTransformController::SetInterpolator(NiInterpolator*, unsigned short))
 UNTESTED(const char* NiMultiTargetTransformController::GetControllerID() const)
 UNTESTED(NiInterpolator* NiMultiTargetTransformController::GetInterpolatorAtIndex(unsigned short))
 UNTESTED(void NiMultiTargetTransformController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
 UNTESTED(bool NiMultiTargetTransformController::ControlsTransform(NiInterpolator*, unsigned short) const)
-UNTESTED(void NiBlendInterpolator::LoadBinary(NiStream&))
 UNTESTED(void NiBlendInterpolator::SaveBinary(NiStream&))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendInterpolator::GrowInterpolatorArray())
-UNTESTED(bool NiBlendTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 #define UNUSED_STREAM(T) \
     UNTESTED(void T::LoadBinary(NiStream&)) \
     UNTESTED(void T::LinkObject(NiStream&)) \
@@ -390,6 +393,8 @@ static_assert(sizeof(Multi) == 0x40 && offsetof(Multi, m_pkBlendInterpolators) =
 static_assert(offsetof(Multi, m_ppTargetObjects) == 0x38 && offsetof(Multi, m_usNumInterps) == 0x3c);
 static_assert(sizeof(NiBlendTransformInterpolator) == 0x30);
 
+#include "blend_transform_smoke.inl"
+
 // Only observe the leaf calls. Both controller and blend dispatch use the
 // production SetActiveTimeRange bodies, including the cached single child.
 struct RangeObserver final : NiInterpolator
@@ -613,9 +618,13 @@ int main()
     checkInterpControllers();
     checkMultiController();
     checkMultiClone();
+    checkTransformBlendLoad();
+    checkMultiUpdate();
+    checkWeightedTransforms();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
     std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
     std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
     std::puts("Win32 multi-target: base copy, in-place blends and target remapping on fixture arrays passed");
+    std::puts("Win32 multi-target: transform payloads, selective updates, weighted channels and hemisphere passed");
 }

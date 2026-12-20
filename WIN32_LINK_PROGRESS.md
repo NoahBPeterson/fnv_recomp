@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E318: Connected the real multi-target controller update to the transform blend virtual slot and its single/weighted paths; removed the empty local transform constructor and the placeholder stream reader. The Win32 controller test passed with fresh headers, failed/missing channel samples, time/target gating, target replacement, quaternion hemisphere and scale rules. Legacy records 0x0A01006D/6E stop before the next field, including the obsolete transform only on the older side. Current managed/single records, transform keys and blend stream regressions passed. No new modular providers.
+
 - E317: Restored abstract blend slot 57 (PC 00EC60FA) and the typed child support calls to slots 41–46. Bool/float/quaternion/point/color check their own capability; regular, accumulated and tread transform accept transform children, but tread itself retains the PC false capability. Win32 test_blend_stream passed all 36 channel pairs, virtual slot checks and all prior blend tests. Controller suite passed transform acceptance, float rejection and prior clone checks. No new modular providers.
 
 - E316: Restored the managed flag, invalid-time fields, typed slot array and borrowed single pointer in the production constructor/destructor (A370B0/A37170). A37260 now normalizes on the real blend layout; both emitter time paths call it, A368F0 and C1BB90 directly. The latter is a time, not the child lookup at 495D50. Fresh Win32 blend tests passed ownership, sparse/cached priority sums, single, tie and threshold behavior (including the PC two-item .8/1 result). Controller test passed production base construction and destruction on scoped transform arrays. No in-game particle test or new modular providers.
@@ -1248,6 +1250,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int315m/strict-x86 (24 rebuilt) | 116,794 | 593 | 1,159 | Strict -31/+0, duplicates and depth-six unchanged. Net vs E280 -860/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int316m/strict-x86 (25 rebuilt) | 116,782 | 593 | 1,159 | Strict -12/+0, duplicates and depth-six unchanged. Net vs E280 -872/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int317m/strict-x86 (25 rebuilt) | 116,779 | 593 | 1,159 | Strict -3/+0, duplicates and depth-six unchanged. Net vs E280 -875/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int318m/strict-x86 (25 rebuilt) | 116,765 | 593 | 1,159 | Strict -14/+0, duplicate and startup sets unchanged. Vs E280 -889 names and -4 duplicates, no additions. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1368,7 +1371,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Use the actual single and multi transform update methods, load the legacy stream suffix and test the controller dispatch. Then address typed transform allocation and emitter child lookup.
+- Next: Restore the transform blend factory, clone, array ownership and reset paths against the PC constructors.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

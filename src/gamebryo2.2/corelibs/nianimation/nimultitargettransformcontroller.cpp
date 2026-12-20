@@ -29,28 +29,18 @@ inline void* operator new(size_t, void* pointer) throw()
     return pointer;
 }
 
-// These value temporaries are uninitialized in the original functions.
 inline NiQuaternion::NiQuaternion() {}
-inline NiQuatTransform::NiQuatTransform() {}
 inline NiQuaternion& NiQuaternion::operator=(const NiQuaternion& value)
 {
     memcpy(this, &value, sizeof(value));
     return *this;
 }
 
-inline bool ControllerActive(const NiTimeController* self)
-{
-    return (self->m_uiObjectFlags >> 3) & 1;
-}
 inline bool NiTimeController::GetManagerControlled() const
 {
     return (m_uiObjectFlags >> 5) & 1;
 }
 
-inline bool TargetSelectiveUpdate(const NiAVObject* target)
-{
-    return (target->m_uFlags >> 1) & 1;
-}
 
 // @fnv 0x00a2ffe0
 // pdb: NiMultiTargetTransformController::CreatePoseInterpolator | NiMultiTargetTransformController.obj | retail, object-file gap fill, high
@@ -253,39 +243,35 @@ typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : -1];
 
 extern "C" double __cdecl fabs(double);
 
-extern NiPoint3 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-extern float DAT_01096b8c;
-
-// If active, iterates targets with selective update, blends each via Update, and applies non-sentinel translate, rotate and scale values.
 // @fnv 0x00a2fbe0
-// pdb: CombatGroup::UpdateTargets | CombatGroup.obj | retail, upstream name already matches, high
-// pdb locals: itargetCount, plastRemoved, flastRemovedLastDetectedTimeStamp, i, pcombatTarget, pclosestMember
-void __fastcall UpdateTargets(NiMultiTargetTransformController* self, int, NiUpdateData* UpdateData)
+void NiMultiTargetTransformController::Update(NiUpdateData& update)
 {
-    if (ControllerActive(self))
+    if (!(m_uiObjectFlags & 8))
+        return;
+    NiQuatTransform value;
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
     {
-        NiQuatTransform kTransform;
-        memcpy(&kTransform.m_kTranslate, &DAT_011a8400, sizeof(NiPoint3));
-        memcpy(&kTransform.m_kRotate, &DAT_011f3704, sizeof(NiQuaternion));
-        kTransform.m_fScale = DAT_01096b8c;
-        for (int us = 0; us < self->m_usNumInterps; us++)
+        auto* target = m_ppTargetObjects[i];
+        if (!target || !(target->m_uFlags & 2))
+            continue;
+        if (!m_pkBlendInterpolators[i].UpdateTransform(update.fTime, target, value))
+            continue;
+
+        // The target can change during dispatch. The PC reloads it from the array.
+        auto& local = m_ppTargetObjects[i]->m_kLocal;
+        if (value.m_kTranslate != NiBlendInterpolator::INVALID_TIME)
         {
-            if (self->m_ppTargetObjects[us] &&
-                TargetSelectiveUpdate(self->m_ppTargetObjects[us]))
-            {
-                if (self->m_pkBlendInterpolators[us].UpdateTransform(
-                        UpdateData->fTime, (NiAVObject*)self->m_ppTargetObjects[us], kTransform))
-                {
-                    if (kTransform.m_kTranslate != -3.4028234663852886e+38)
-                        memcpy(&self->m_ppTargetObjects[us]->m_kLocal.m_Translate, &kTransform.m_kTranslate, sizeof(NiPoint3));
-                    if (kTransform.qy != -3.4028234663852886e+38)
-                        reinterpret_cast<NiQuaternion*>(&kTransform.m_kRotate)->ToRotationMatrix(self->m_ppTargetObjects[us]->m_kLocal.m_Rotate);
-                    if (kTransform.m_fScale != -3.4028234663852886e+38)
-                        self->m_ppTargetObjects[us]->m_kLocal.m_fScale = (float)fabs(kTransform.m_fScale);
-                }
-            }
+            local.m_Translate.x = value.m_kTranslate;
+            local.m_Translate.y = value.y;
+            local.m_Translate.z = value.z;
         }
+        if (value.qy != NiBlendInterpolator::INVALID_TIME)
+        {
+            NiQuaternion rotation(value.m_kRotate, value.qy, value.qz, value.qw);
+            rotation.ToRotationMatrix(local.m_Rotate);
+        }
+        if (value.m_fScale != NiBlendInterpolator::INVALID_TIME)
+            local.m_fScale = static_cast<float>(fabs(value.m_fScale));
     }
 }
 
