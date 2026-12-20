@@ -35,6 +35,9 @@ public:
     void OnPreDisplay() override;
     NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
     void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
+    NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                             bool accumulateAnimations, float threshold, unsigned char size) override;
+    bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
     virtual NiObject* MakeClone(CloningProcess& kCloning);
 
     virtual unsigned short GetTargetCount() const;

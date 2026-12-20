@@ -12,7 +12,7 @@ from build_niobject import BUILD
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import ANIM, PARTS as BLEND, QUAT, bool_data_bodies, channel_slots
+from test_blend_stream import ANIM, PARTS as BLEND, QUAT, SCALAR_BLEND_UPDATES, bool_data_bodies, channel_slots
 from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
@@ -22,9 +22,12 @@ INTERP = ANIM + 'nitransforminterpolator.cpp'
 MAIN = 'src/gamebryo2.2/corelibs/nimain/'
 POSITION = 'src/staging/blk_00a20000_o2.cpp'
 ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
+BLEND_BASE = ANIM + 'niblendinterpolator.cpp'
+BLEND_FLOAT = ANIM + 'niblendfloatinterpolator.cpp'
 PARTS = {
     path: BLEND[path] for path in (
         'src/staging/blk_00a40000_o2.cpp', ANIM + 'niinterpolator.cpp',
+        BLEND_BASE, ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp', ANIM + 'niblendinterpolator_noehsc_variant.cpp',
         'src/bsshader/imagespaceeffectparam.h', 'src/gamebryo2.2/corelibs/nimain/nicolor.cpp',
         ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
 }
@@ -46,7 +49,10 @@ PARTS.update({
     ANIM + 'nifloatsextradatacontroller.cpp': (
         'void NiFloatsExtraDataController::LoadBinary(',
         'NiInterpolator* NiFloatsExtraDataController::GetInterpolatorAtIndex(',
-        'void NiFloatsExtraDataController::SetInterpolatorForTarget('),
+        'void NiFloatsExtraDataController::SetInterpolatorForTarget(',
+        'NiBlendInterpolator* NiFloatsExtraDataController::GetBlendInterpolator(',
+        'bool NiFloatsExtraDataController::ControlsTransform('),
+    BLEND_FLOAT: BLEND[BLEND_FLOAT] + SCALAR_BLEND_UPDATES[BLEND_FLOAT],
     MAIN + 'nifloatsextradata.cpp': ('float __thiscall NiFloatsExtraData::GetValueAt(',),
     ANIM + 'nifloatsextradatapoint3controller.cpp': ('void NiFloatsExtraDataPoint3Controller::LoadBinary(',),
     QUAT: ('void NiColorA::LoadBinary(', 'void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
@@ -394,6 +400,14 @@ def bodies():
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
                 'inline void NiInterpolator::DecRefCount('),
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
+        section(BLEND_BASE, 'const NiRTTI NiBlendInterpolator::ms_RTTI(', end=';'),
+        section(BLEND_FLOAT, 'const NiRTTI NiBlendFloatInterpolator::ms_RTTI(', end=';'),
+        section(BLEND_BASE, 'const float NiBlendInterpolator::INVALID_TIME', end=';'),
+        section(ANIM + 'niblendinterpolator_noehsc_variant.cpp', 'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy',
+                end=';'),
+        section(BLEND_BASE, 'NiBlendInterpolator__InterpArrayItem& NiBlendInterpolator__InterpArrayItem::operator=('),
+        section(BLEND_BASE, 'unsigned char NiBlendInterpolator::AddInterpolatorItem('),
+        section(BLEND_BASE, 'void NiBlendInterpolator::RemoveInterpolatorAt('),
         section(ANIM + 'nifloatinterpolator.cpp', 'const NiRTTI NiFloatInterpolator::ms_RTTI(', end=';'),
         section(POSITION, 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
         section(ANIM + 'nifloatinterpolator.cpp', 'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'),
@@ -438,7 +452,8 @@ def run(headers, optimize=False):
         env.update(TEMP=folder, TMP=folder)
         if headers is None:
             headers = out / 'sources'
-            prepare_selected_tree(ROOT, headers, [DATA, INTERP, ANIM + 'nibsplinecomptransforminterpolator.cpp'], 'x86')
+            prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, ANIM + 'nibsplinecomptransforminterpolator.cpp'],
+                                  'x86')
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
                      'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',
@@ -455,7 +470,7 @@ def run(headers, optimize=False):
             cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/O2' if optimize else '/Od',
             '/Zc:sizedDealloc-', '/FIintrin.h',
             '/FI' + str(inc / 'fnv_x64.h'), '/DFNV_TEST_COMPILED_NIOBJECT',
-            '/I' + str(inc), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
+            '/I' + str(inc), '/I' + str(headers.resolve() / ANIM), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
             *(str(support / (name + '.cpp')) for name in (
                 'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',
                 'fnv_native_extradata', 'fnv_native_global_new')),

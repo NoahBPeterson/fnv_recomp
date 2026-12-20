@@ -19,6 +19,7 @@
 #include "../../../../include/NiColorData.h"
 #include "../../../../include/NiD3DShaderProgram.h"
 #include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiStream.h"
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
@@ -246,6 +247,19 @@ void __fastcall NiGeomMorpherController_SetInterpolator(NiGeomMorpherController*
         if (pkInterpolator)
             pkInterpolator->IncRefCount();
     }
+}
+
+// PC slot 55 shares 0x00a411c0 with other float controllers.
+NiBlendInterpolator* NiGeomMorpherController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
+{
+    return new NiBlendFloatInterpolator(managerControlled, threshold, size);
+}
+
+// PC slot 57 shares 0x00a3a710 with other float controllers.
+bool NiGeomMorpherController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
+{
+    return interpolator->IsFloatValueSupported();
 }
 
 // @fnv 0x00a3a900

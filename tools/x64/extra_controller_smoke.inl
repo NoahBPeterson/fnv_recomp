@@ -183,6 +183,42 @@ void CheckIndexedController(ControllerRecord record, bool legacyLink)
         assert(stream.m_kLinkIDs.m_pBase[2] == 0xffffffffu);
 }
 
+void CheckIndexedBlend(NiInterpController& controller, NiInterpolator* pose)
+{
+    using Create = NiBlendInterpolator* (__thiscall*)(NiInterpController*, unsigned short, bool, bool,
+                                                     float, unsigned char);
+    using Accepts = bool (__thiscall*)(const NiInterpController*, NiInterpolator*, unsigned short);
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    auto create = reinterpret_cast<Create>(slots[55]);
+    auto accepts = reinterpret_cast<Accepts>(slots[57]);
+    NiBSplineFloatInterpolator spline;
+    NiColorInterpolator color;
+    for (bool managed : {false, true}) {
+        const unsigned short channel = managed ? 0xffff : 0;
+        const unsigned char size = managed ? 3 : 0;
+        const float threshold = managed ? 0.375f : 0.125f;
+        NiPointer<NiBlendInterpolator> blend(create(&controller, channel, managed, !managed, threshold, size));
+        assert(blend && blend->GetRefCount() == 1 && blend->GetRTTI() == &NiBlendFloatInterpolator::ms_RTTI);
+        assert(blend->m_uFlags == (managed ? 1 : 0) && blend->m_fWeightThreshold == threshold);
+        assert(blend->m_ucArraySize == size && (blend->m_pkInterpArray != nullptr) == (size != 0));
+        assert(!blend->m_ucInterpCount && blend->m_ucSingleIdx == 0xff);
+        assert(static_cast<NiBlendFloatInterpolator*>(blend.m_pObject)->m_fFloatValue == -FLT_MAX);
+        // Slot 57 checks float support, not a particular key type or RTTI.
+        assert(accepts(&controller, pose, channel) && accepts(&controller, blend.m_pObject, channel));
+        assert(accepts(&controller, &spline, channel) && !accepts(&controller, &color, channel));
+        assert(blend->AddInterpolatorItem(pose, 1.f, 0, 1.f) == 0 && pose->GetRefCount() == 2);
+        float value = 42.f;
+        if (managed) {
+            assert(!blend->UpdateFloat(10.f, nullptr, value) && value == 42.f);
+            blend->m_fSingleTime = 6.f;
+        }
+        assert(blend->UpdateFloat(10.f, nullptr, value) && value == -9.f);
+        assert(blend->m_fLastTime == 10.f && pose->m_fLastTime == (managed ? 6.f : 10.f));
+        blend->RemoveInterpolatorAt(0);
+        assert(!blend->m_pkSingleInterpolator && !blend->m_ucInterpCount && pose->GetRefCount() == 1);
+    }
+}
+
 void CheckIndexedPose()
 {
     NiFloatsExtraDataController controller{};
@@ -206,6 +242,7 @@ void CheckIndexedPose()
     auto* scalar = static_cast<NiFloatInterpolator*>(pose.m_pObject);
     float result = 0.f;
     assert(!scalar->m_spFloatData && !scalar->m_uiLastIdx && pose->UpdateFloat(6.f, nullptr, result) && result == -9.f);
+    CheckIndexedBlend(dispatch, pose.m_pObject);
     NiPointer<NiFloatData> previous(new NiFloatData);
     scalar->m_spFloatData = previous.m_pObject;
     scalar->m_uiLastIdx = 13;
@@ -240,6 +277,6 @@ void CheckExtraControllerStreams()
         CheckIndexedController<NiFloatsExtraDataController>(record, record.version < 0x0a010068);
         CheckIndexedController<NiFloatsExtraDataPoint3Controller>(record, false);
     }
-    std::puts("Win32 named controllers: manager flags, pose slots 53/54, names, indices, deferred color collapse and immediate links passed");
+    std::puts("Win32 named controllers: manager flags, pose slots 53/54, blend slots 55/57, names, indices and color links passed");
 }
 }

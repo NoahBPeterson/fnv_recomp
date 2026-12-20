@@ -23,8 +23,8 @@ public:
     virtual bool IsEqual(NiObject* object) const;
     virtual void Update(NiUpdateData& update);
     virtual const char* GetControllerID() const;
-    virtual NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
-                                                     bool accumulateAnimations, float threshold, unsigned char size);
+    NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                             bool accumulateAnimations, float threshold, unsigned char size) override;
     virtual bool TargetIsRequired(NiObjectNET* object) const;
     virtual void UpdateFloatValue(float* value);
 

@@ -6,6 +6,7 @@
 #include "../../../../include/NiAlphaController.h"
 #include "../../../../include/NiFloatData.h"
 #include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiObjectNET.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiTexture.h"
@@ -109,28 +110,13 @@ void __thiscall NiFlipController::CopyMembers_00a4f920(NiAlphaController* dst, C
     }
 }
 
-struct FUN_00a40520
-{
-    static void* operator new(unsigned int size)
-    {
-        return BSFadeNode::operator new(size);
-    }
-    unsigned char _pad[12];
-    unsigned char m_uiObjectFlags;
-    unsigned char _pad2[39];
-    __declspec(nothrow) FUN_00a40520(bool, float, unsigned char);
-};
 // @fnv 0x00a4f2c0
-// src: XBOX_PDB 0x00a4f2c0
-// pdb: NiFlipController::CreateBlendInterpolator | NiFlipController.obj | retail, upstream name already matches, high
-// pdb params: usIndex, bManagerControlled, bAccumulateAnimations, fWeightThreshold, ucArraySize
-// pdb locals: pkInterp
-FUN_00a40520* __stdcall NiFlipController_CreateBlendInterpolator(unsigned short usIndex, bool bManagerControlled, bool bAccumulateAnimations,
-                                     float fWeightThreshold, unsigned char ucArraySize)
+NiBlendInterpolator* NiFlipController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
 {
-    FUN_00a40520* pkInterp = new FUN_00a40520(bManagerControlled, fWeightThreshold, ucArraySize);
-    pkInterp->m_uiObjectFlags |= 2;
-    return pkInterp;
+    auto* blend = new NiBlendFloatInterpolator(managerControlled, threshold, size);
+    blend->m_uFlags |= 2;
+    return blend;
 }
 
 // @fnv 0x00a4f350

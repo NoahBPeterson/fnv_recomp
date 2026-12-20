@@ -4,22 +4,23 @@
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiSingleInterpController.h"
 #include "../../../../include/NiBoolInterpolator.h"
+#include "../../../../include/NiBlendBoolInterpolator.h"
 #include "../../../../include/StrArr.h"
 
 // src/gamebryo2.2/corelibs/nianimation/niboolinterpcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niboolinterpcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-NiBlendInterpolator* __fastcall ConstructBlendInterpolator(NiBlendInterpolator*, int, int, float, int);
 // @fnv 0x00a57750
-// src: XBOX_PDB 0x00a57750
-// pdb: NiBoolInterpController::CreateBlendInterpolator | NiBoolInterpController.obj | debug, upstream name already matches, high
-// pdb params: usIndex, bManagerControlled, bAccumulateAnimations, fWeightThreshold, ucArraySize
-NiBlendInterpolator* __stdcall NiBoolInterpController_CreateBlendInterpolator(int usIndex, int bManagerControlled, int bAccumulateAnimations, float fWeightThreshold, int ucArraySize)
+NiBlendInterpolator* NiBoolInterpController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
 {
-    void* pMemory = NiMemObject::operator new(0x34);
-    if (pMemory)
-        return ConstructBlendInterpolator((NiBlendInterpolator*)pMemory, bManagerControlled, bManagerControlled, fWeightThreshold, ucArraySize);
-    return 0;
+    return new NiBlendBoolInterpolator(managerControlled, threshold, size);
+}
+
+// PC slot 57 shares 0x00c32bc0 with other bool controllers.
+bool NiBoolInterpController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
+{
+    return interpolator->IsBoolValueSupported();
 }
 
 extern char const* const g_011f3f08_arg1;

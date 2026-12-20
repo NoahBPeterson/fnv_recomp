@@ -33,6 +33,8 @@
 #include "NiPosData.h"
 #include "NiPoint3Interpolator.h"
 #include "NiFloatInterpolator.h"
+#include "NiBlendFloatInterpolator.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "NiFloatKey.h"
 #include "NiLookAtInterpolator.h"
 #include "NiColorExtraDataController.h"

@@ -17,9 +17,9 @@ public:
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual NiInterpolator* GetInterpolatorAtIndex(unsigned short index);
     virtual void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index);
-    virtual NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
-                                                     bool accumulateAnimations, float threshold, unsigned char size);
-    virtual bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const;
+    NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                             bool accumulateAnimations, float threshold, unsigned char size) override;
+    bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
     virtual void GetPoseValue(bool& value);
 
     void CopyMemberData(NiBoolInterpController* clone, CloningProcess& process);

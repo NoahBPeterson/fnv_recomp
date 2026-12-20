@@ -3,6 +3,7 @@
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiFloatsExtraData.h"
 #include "../../../../include/NiFloatsExtraDataController.h"
 #include "../../../../include/NiInterpolator.h"
@@ -49,6 +50,19 @@ int* __cdecl NiFloatsExtraDataController_CreateObject()
 // Cast their addresses to the original thiscall signatures at each call site.
 void __cdecl FUN_00a57130();
 void __cdecl FUN_00a572d0();
+
+// PC slot 55 shares 0x00a411c0 with other float controllers.
+NiBlendInterpolator* NiFloatsExtraDataController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
+{
+    return new NiBlendFloatInterpolator(managerControlled, threshold, size);
+}
+
+// PC slot 57 shares 0x00a3a710 with other float controllers.
+bool NiFloatsExtraDataController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
+{
+    return interpolator->IsFloatValueSupported();
+}
 
 // @fnv 0x00a4ef70
 NiInterpolator* NiFloatsExtraDataController::GetInterpolatorAtIndex(unsigned short index)

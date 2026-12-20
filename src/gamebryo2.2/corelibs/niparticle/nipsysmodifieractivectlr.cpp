@@ -4,6 +4,7 @@
 #include "../../../../include/NiPSysAirFieldAirFrictionCtlr.h"
 #include "../../../../include/NiPSysModifierBoolCtlr.h"
 #include "../../../../include/NiBoolInterpolator.h"
+#include "../../../../include/NiBlendBoolInterpolator.h"
 #include "../../../../include/StrArr.h"
 
 // @fnv 0x00c32de0
@@ -34,11 +35,17 @@ NiInterpolator* NiPSysModifierBoolCtlr::GetInterpolatorAtIndex(unsigned short in
     return new NiBoolInterpolator(value);
 }
 
-// @fnv 0x00c32bc0
-// src: GUESS 0x00c32bc0 (confidence: low)
-bool __fastcall Object_InvokeVirtualMethod_00c32bc0(const void* pThis, int, void* pkInterpolator, unsigned short usIndex)
+// PC slot 55 shares 0x00a57750 with other bool controllers.
+NiBlendInterpolator* NiPSysModifierBoolCtlr::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
 {
-    return (*(bool(__thiscall**)(void*))(*(int*)pkInterpolator + 0xa4))(pkInterpolator);
+    return new NiBlendBoolInterpolator(managerControlled, threshold, size);
+}
+
+// @fnv 0x00c32bc0
+bool NiPSysModifierBoolCtlr::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
+{
+    return interpolator->IsBoolValueSupported();
 }
 
 struct FUN_00c29d50_shell

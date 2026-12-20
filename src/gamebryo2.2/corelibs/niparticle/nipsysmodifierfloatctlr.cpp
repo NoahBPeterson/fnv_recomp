@@ -3,6 +3,7 @@
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPSysModifierCtlr.h"
 #include "../../../../include/NiPSysModifierFloatCtlr.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiStream.h"
 #include "nipsysmodifierfloatctlr_decls.h"
 #include "../../../../include/StrArr.h"
@@ -38,17 +39,17 @@ const char* const* __cdecl NiPSysModifierFloatCtlr_GetRTTI()
     return &g_012026d8_arg1;
 }
 
-struct FUN_00a3a710_shell
+// PC slot 55 shares 0x00a411c0 with other float controllers.
+NiBlendInterpolator* NiPSysModifierFloatCtlr::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
 {
-    void __thiscall CallVirtualMethodAtOffsetA8(void* arg, void* dummy);
-};
+    return new NiBlendFloatInterpolator(managerControlled, threshold, size);
+}
 
 // @fnv 0x00a3a710
-void __thiscall FUN_00a3a710_shell::CallVirtualMethodAtOffsetA8(void* pObject, void* pUnused)
+bool NiPSysModifierFloatCtlr::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
 {
-    typedef void(__thiscall * fp)(void*);
-    fp f = *(fp*)((char*)(*(void**)pObject) + 0xa8);
-    f(pObject);
+    return interpolator->IsFloatValueSupported();
 }
 
 char* __cdecl _FUN_00a7d330(const char*);

@@ -682,23 +682,6 @@ void __fastcall NiTexture_AddTextureToList(int pNode)
     LeaveCriticalSection((CRITICAL_SECTION_STUB*)&DAT_011f4580);
 }
 
-struct ControllerAllocation
-{
-    ControllerAllocation* FUN_00a40520(void* bManagerControlled, float fWeightThreshold, unsigned int ucArraySize);
-};
-
-// @fnv 0x00a411c0
-// src: COMMUNITY 0x00a411c0
-// pdb: NiGeomMorpherController::CreateBlendInterpolator | NiGeomMorpherController.obj | debug, upstream name already matches, high
-// pdb params: usIndex, bManagerControlled, bAccumulateAnimations, fWeightThreshold, ucArraySize
-ControllerAllocation* __stdcall NiGeomMorpherController_CreateBlendInterpolator(unsigned int usIndex, void* bManagerControlled, unsigned int bAccumulateAnimations, float fWeightThreshold,
-                                             unsigned int ucArraySize)
-{
-    ControllerAllocation* controller = static_cast<ControllerAllocation*>(NiObject::operator new(52));
-    if (controller)
-        return controller->FUN_00a40520(bManagerControlled, fWeightThreshold, ucArraySize);
-    return 0;
-}
 
 struct FUN_00a413d0_pair
 {

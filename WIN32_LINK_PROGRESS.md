@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E324: Restored PC scalar slot 55 construction and slot 57 capability checks for controller, extra-data, particle and morph owners. Flip also sets bit 1. Kept the abstract base free of new fallback methods. Verified MSVC relocations for ten controller vtables, and fresh /Od and /O2 Win32 extra-data tests using real float blends, managed timing, growth, ownership and typed input checks. The u1273 and u1599 shadow classes still reference base methods. PC emitter named construction clears +44 but default and clone paths leave it untouched; do not blanket-zero this field.
+
 - E323: Reconnected float and Boolean blend virtual slots 39/40 and restored the parameterized bool constructor. The PC emitter factory at 00c1bb20 uses slot 55 and the manager flag, not the accumulate flag. Checked MSVC table relocations, emitter construction, typed and invalid channels, and timed updates. Fresh Win32 blend tests invoke the production methods: repeated timestamps, sparse and managed blends, invalid and failed children, normalization, tie and post-callback weight changes. Number of exercised methods differs from the count of previously unresolved symbols.
 
 - E322: Routed particle birth rate and activation through the typed float/bool and blend paths, including shared child selection (00495d50), controller slots 37/49/57 and real key readers. Reconnected the unsigned 011ae75c cap (default 15) to the script parser, age allocation and both frees to Gamebryo. Win32 emitter regression passed on the production selections, Update and EmitParticles with a scene-backed fixture and observing vf41: invalid and missing channels, weight ties, single child, rewind, inactive/posed, wrap, managed priming, count zero, growth, clipping, cap, ages and 16-bit wrap. No rendering, real script execution or keyed-interval simulation claimed.
@@ -1266,6 +1268,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int321m/strict-x86 (61 rebuilt) | 116,700 | 593 | 1,158 | Strict -24/+0, duplicates and depth-6 unchanged. Net vs E280 -954/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 | int322m/strict-x86 (31 rebuilt) | 116,679 | 593 | 1,158 | Strict -21/+0; duplicates and depth-6 unchanged. Net vs E280 -975/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 | int323m/strict-x86 (32 rebuilt) | 116,676 | 593 | 1,158 | Strict -3/+0; duplicates and depth-6 unchanged. Net vs E280 -978/+0 missing, -4/+0 duplicates. LNK1120 remains. |
+| int324m/strict-x86 (62 rebuilt) | 116,670 | 593 | 1,158 | Strict -6/+0; duplicates and depth-6 unchanged. Net vs E280 -984/+0 missing, -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1386,7 +1389,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect slot 55 to the PC-confirmed typed scalar controller factories, including the flip controller's extra bit. Avoid a fallback at the abstract base slot.
+- Next: Connect scalar blend streaming factories, copy, equality and float serialization; defer emitter/transform shadow lifetimes until parent constructors and tables are reconciled.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

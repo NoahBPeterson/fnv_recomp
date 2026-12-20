@@ -8,6 +8,7 @@
 #include "../../../../include/NiFloatExtraDataController.h"
 #include "../../../../include/NiFloatExtraData.h"
 #include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/NiStream.h"
 
@@ -95,6 +96,19 @@ extern GlobalObjectO2_00a7b610 g_011f3e6c;
 const GlobalObjectO2_00a7b610* __cdecl NiFloatExtraDataController_GetRTTI()
 {
     return &g_011f3e6c;
+}
+
+// PC slot 55 shares 0x00a411c0 with other float controllers.
+NiBlendInterpolator* NiFloatExtraDataController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
+{
+    return new NiBlendFloatInterpolator(managerControlled, threshold, size);
+}
+
+// PC slot 57 shares 0x00a3a710 with other float controllers.
+bool NiFloatExtraDataController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
+{
+    return interpolator->IsFloatValueSupported();
 }
 
 // @fnv 0x00a41240

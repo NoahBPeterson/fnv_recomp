@@ -1,6 +1,7 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiFloatInterpController.h"
 #include "../../../../include/NiFloatInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiSingleInterpController.h"
@@ -13,6 +14,19 @@
 extern "C" void __stdcall FUN_00a390a0(StrArr*);
 extern "C" char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
 extern "C" const char* const g_011f3ec8_arg1;
+
+// @fnv 0x00a411c0
+NiBlendInterpolator* NiFloatInterpController::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
+{
+    return new NiBlendFloatInterpolator(managerControlled, threshold, size);
+}
+
+// PC slot 57 shares 0x00a3a710 with other float controllers.
+bool NiFloatInterpController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
+{
+    return interpolator->IsFloatValueSupported();
+}
 
 // @fnv 0x00a576c0
 // src: XBOX_PDB 0x00a576c0
