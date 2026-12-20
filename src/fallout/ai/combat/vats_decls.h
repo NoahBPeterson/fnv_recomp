@@ -67,40 +67,7 @@ class BGSCameraShot
     bool m_bFlag75;
     char _pdbpad_77[1];
 };
-class NiPoint3Interpolator
-{
-  public:
-    void CreateObject(int mode, bool force);
-};
-
-class VATS
-{
-  public:
-    BSSimpleList<VATSCommand*> m_kCommandList;
-    int eMode;
-    BSSimpleList<BGSCameraShot*>* m_pCameraShotList;
-    BGSCameraShot* pCamera;
-    float m_fCameraTime;
-    float m_fCameraDuration;
-    Projectile* m_pSource;
-    Projectile* m_pTargetProjectile;
-    TESIdleForm* m_pIdleForm;
-    ImageSpaceModifierInstanceForm* m_pImagespaceModifier;
-    ImageSpaceModifierInstanceRB* pTransitionImagespaceMod;
-    bool bIsPlayer;
-    unsigned char layoutPadding31[3];
-    NiPointer<ShadowSceneLight> m_spShadowSceneLight;
-    bool m_bShadowLightEnabled;
-    unsigned char layoutPadding39[3];
-    int m_iShadowLightState;
-    TESBoundObject* m_pCurrentWeaponObject;
-    ExtraDataList* m_pWeaponExtraData;
-    void Update(int mode, bool force);
-    float GetModeTimeMultiplier();
-};
-FNV_STATIC_ASSERT(sizeof(VATS) == 0x48);
-FNV_STATIC_ASSERT(offsetof(VATS, eMode) == 8);
-FNV_STATIC_ASSERT(offsetof(VATS, pCamera) == 0x10);
+#include "VATS.h"
 
 union SETTING_VALUE
 {
@@ -127,7 +94,6 @@ float BSTimer_QGlobalTimeMultiplierTarget();
 
 extern TimeGlobal g_timeGlobal;
 extern PlayerCharacter* g_thePlayer;
-extern VATS DAT_011f2250;
 extern bool DAT_011f21d0;
 extern SettingT_GameSettingCollection_ DAT_011cf374;
 

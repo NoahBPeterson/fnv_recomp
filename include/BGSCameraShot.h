@@ -23,7 +23,6 @@ public:
     virtual bool Compare(TESForm* form);
 
     bool Load(TESFile* apFile);
-    void ResetCameraShot();
     void ResetFormData();
     void InitCamera(void* apTargetRef, int aeZoom);
     void Update(float time);

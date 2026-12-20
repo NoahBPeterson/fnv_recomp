@@ -12,6 +12,7 @@
 #include <stddef.h>
 #pragma pack(push, 4)
 #include "../../include/Actor.h"
+#include "../../include/PlayerCharacter.h"
 #include "../../include/ActorValueModifierList.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/BGSSaveFormBuffer.h"
@@ -6000,7 +6001,6 @@ struct TickPlayer : VSlot<AV17, 0>
     void PlayerCharacter_SetFirstPerson(bool);
     bool PlayerCharacter_Is3rdPerson();
     TickAnimation* FUN_00950a60(bool);
-    void FUN_0093e770(int, bool);
     float GetFieldE28();
     void SetFieldE28(float);
     void TESObjectREFR_AttachWeapon(int);
@@ -6268,7 +6268,7 @@ void TickPlayer::PlayerCharacter_Update(float afDelta)
             FUN_00950a60(PlayerCharacter_Is3rdPerson())->Animation_SetGlobalTimeMultiplier(DAT_0108b084);
         }
         if (unke18 <= 0.0)
-            FUN_0093e770(unk7c0, false);
+            reinterpret_cast<PlayerCharacter*>(this)->EndSlowMotion(unk7c0, false);
         else
             slowing = true;
     }

@@ -17636,6 +17636,9 @@
     <ClInclude Include="include\VampirismEffect.h">
       <Filter>include</Filter>
     </ClInclude>
+    <ClInclude Include="include\VATS.h">
+      <Filter>include</Filter>
+    </ClInclude>
     <ClInclude Include="include\VATSCommand.h">
       <Filter>include</Filter>
     </ClInclude>
@@ -20244,9 +20247,6 @@
       <Filter>src\gamebryo2.2\corelibs\nianimation</Filter>
     </ClInclude>
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nipoint3interpcontroller_decls.h">
-      <Filter>src\gamebryo2.2\corelibs\nianimation</Filter>
-    </ClInclude>
-    <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nipoint3interpolator_create.h">
       <Filter>src\gamebryo2.2\corelibs\nianimation</Filter>
     </ClInclude>
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nipoint3interpolator_unit.h">

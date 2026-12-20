@@ -200,6 +200,18 @@ template BSSimpleList<DistantBlockItem>* BSSimpleList<DistantBlockItem>::GetNext
 
 template class BSSimpleList<InventoryStackRecord*>;
 
+class VATSCommand;
+template BSSimpleList<VATSCommand*>::BSSimpleList();
+template BSSimpleList<VATSCommand*>::~BSSimpleList();
+template bool BSSimpleList<VATSCommand*>::IsEmpty();
+template VATSCommand*& BSSimpleList<VATSCommand*>::GetItem();
+template void BSSimpleList<VATSCommand*>::RemoveHead();
+template BSSimpleList<VATSCommand*>* BSSimpleList<VATSCommand*>::GetNext();
+template<> void BSSimpleList<VATSCommand*>::Remove(VATSCommand* const& item)
+{
+    RemoveSourceItem(this, item);
+}
+
 struct ListX
 {
     ~ListX();

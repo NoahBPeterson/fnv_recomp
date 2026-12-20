@@ -231,22 +231,15 @@ void* PathBuilder::BSSimpleArray_VirtualPathingNode_1024_GetLast()
 }
 
 
-// VATS (singleton 0x011f2250, 0x48 bytes): the current weapon object is at +0x40, its extra data at +0x44;
-// 0x009c8950 is VATS's command-playback update.
-// pdb: class VATS, size 0x48 (here 0x1), 17 members
-struct VATS
-{
-    void QuitVATSPlayback(bool abForceQuit, bool abFinishCommandPlayback);
-    void SetPointers(void* pFirst, void* pSecond);
-};
+#include "VATS.h"
 
 // @fnv 0x009c8a90
 // pdb: VATS::QuitVATSPlayback | VATS.obj | debug, object-file gap fill, medium
 // pdb params: apObject, apExtra
 void VATS::SetPointers(void* pFirst, void* pSecond)
 {
-    *(void**)((char*)this + 0x40) = pFirst;
-    *(void**)((char*)this + 0x44) = pSecond;
+    pUnEquipWeapon = static_cast<TESBoundObject*>(pFirst);
+    pUnEquipExtra = static_cast<ExtraDataList*>(pSecond);
     QuitVATSPlayback(true, true);
 }
 
@@ -376,14 +369,11 @@ void bhkWorld_SetVatsReplay(unsigned char value)
     DAT_012677cc = value;
 }
 
-struct FUN_009ca4c0_shell
-{
-    void VATS_COMMAND_dtor();
-};
+#include "VATSCommand.h"
 
-void __cdecl Deallocate(void*);
+extern "C" void __cdecl Deallocate(void*);
 
-struct FUN_009c8870_Class : FUN_009ca4c0_shell
+struct FUN_009c8870_Class : VATSCommand
 {
     void* VATS_COMMAND_ScalarDtor(unsigned int flags);
 };
@@ -394,7 +384,7 @@ struct FUN_009c8870_Class : FUN_009ca4c0_shell
 // pdb: VATS_COMMAND::`scalar deleting destructor' | VATS.obj | debug, call graph (shared callers), high
 void* FUN_009c8870_Class::VATS_COMMAND_ScalarDtor(unsigned int flags)
 {
-    VATS_COMMAND_dtor();
+    this->VATSCommand::~VATSCommand();
     if (flags & 1)
         Deallocate(this);
     return this;
@@ -426,47 +416,6 @@ bool FUN_009d7c80_Class::CombatProcedureMove_CreatePath()
 
 extern int DAT_011f21b8;
 
-struct FUN_009c6a30 : SL
-{
-    int a_8;
-    int a_c;
-    int a_10;
-    float a_14;
-    float a_18;
-    int a_1c;
-    int a_20;
-    int a_24;
-    int a_28;
-    int a_2c;
-    int a_30;
-    GO a_34;
-    bool a_38;
-    int a_3c;
-    int a_40;
-    int a_44;
-    FUN_009c6a30();
-};
-
-// @fnv 0x009c6a30
-FUN_009c6a30::FUN_009c6a30() : a_34(0)
-{
-    a_8 = 0;
-    DAT_011f21b8 = 0;
-    a_c = 0;
-    a_10 = 0;
-    a_14 = 0.0f;
-    a_18 = 0.0f;
-    a_1c = 0;
-    a_20 = 0;
-    a_24 = 0;
-    a_28 = 0;
-    a_2c = 0;
-    a_34 = 0;
-    a_38 = true;
-    a_3c = 0;
-    a_40 = 0;
-    a_44 = 0;
-}
 
 struct CF845
 {
@@ -2514,18 +2463,6 @@ FUN_009ca680::FUN_009ca680()
 }
 }  // namespace fnv_009ca680
 
-struct FUN_009c6b30 : BSSimpleList<int>
-{
-    char pad[0x34 - 8];
-    NiPointer<NiNode> m_spNode;
-    void FUN_009c6ba0();
-    ~FUN_009c6b30();
-};
-// @fnv 0x009c6b30
-FUN_009c6b30::~FUN_009c6b30()
-{
-    FUN_009c6ba0();
-}
 
 namespace ProjectileImpact {
 

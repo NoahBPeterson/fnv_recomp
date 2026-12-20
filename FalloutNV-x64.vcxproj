@@ -5435,6 +5435,7 @@
     <ClInclude Include="include\value_entW.h" />
     <ClInclude Include="include\val_context.h" />
     <ClInclude Include="include\VampirismEffect.h" />
+    <ClInclude Include="include\VATS.h" />
     <ClInclude Include="include\VATSCommand.h" />
     <ClInclude Include="include\VATSEffectTarget.h" />
     <ClInclude Include="include\VATSMenu.h" />
@@ -6318,7 +6319,6 @@
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nigeommorphercontroller_decls.h" />
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\niinterpcontroller_decls.h" />
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nipoint3interpcontroller_decls.h" />
-    <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nipoint3interpolator_create.h" />
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\nipoint3interpolator_unit.h" />
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\niposdata_local.h" />
     <ClInclude Include="src\gamebryo2.2\corelibs\nianimation\niposkey_decls.h" />

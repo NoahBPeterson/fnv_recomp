@@ -4744,11 +4744,7 @@ struct ShutdownProcess
     void ProcessLists_UnloadAllActorPermanentMagic();
 };
 extern ShutdownProcess g_011e0e80;
-struct ShutdownVATS
-{
-    void FUN_009c6ba0();
-};
-extern ShutdownVATS g_011f2250;
+#include "VATS.h"
 struct ShutdownPlayer
 {
     virtual void slot000();
@@ -4945,7 +4941,7 @@ FUN_00450770::~FUN_00450770()
     ClearIdlePointer();
     UnloadDecalData();
     ClearGlobalArray();
-    g_011f2250.FUN_009c6ba0();
+    g_011f2250.ResetCameraShot();
     ((ShutdownDataHandler*)g_dataHandler)->TESDataHandler_ClearData();
     TES_FreeWater();
     ((ShutdownDataHandler*)g_dataHandler)->TESDataHandler_SetClearingData(1);

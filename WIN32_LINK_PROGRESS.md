@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E309: Separated the 0x48 VATS singleton and SetMode (009C6C30) from the 0x20 Gamebryo point interpolator. The actual PC startup FAE180 and exit FD9E10 construct and destroy the same object. Moved reset, light removal, player slow-motion termination and command ownership to the correct classes, and retired the obsolete nipoint3interpolator_create.h overlay. No change to untouched bAiming in the constructor. Win32 /Od and /O2 test_vats_lifecycle.py passed placement guards, real list and allocator cleanup, modifier order, repeated reset and CRT shutdown; external renderer and game callbacks are recorders, not a gameplay test. All 149 affected units compiled, the strict objects match the updated owners and the point unit no longer refers to VATS. Fresh int309bs: all 255 combinations unchanged, duplicate-free (eight 4,476); int309m/modreprobe, 82 providers alone clean, with BS 4,269, plus IO/HK/Scene 4,065, zero duplicates, 93 hashes stable.
+
 - E308: Connected the five animation controller RTTI chains (Roll derives from Float) and slot 24 viewer dispatch through NiTimeController. The PC A6D830 generates the twelve base lines directly; Roll skips the Float title. A6D190's unknown cycle uses the bounded text returned by the PC formatter. Fixed controller conversion and sequence type references in source and updated the unit records. Production viewers passed 192 flag combinations, the six RTTI chains, cast matrix and titles in Win32 default and optimized builds. Extra/UV/path controllers, transform samples, menu, scene, cube and stream tests passed. The two negative controller layout probes failed as expected. No game startup or rendered frame claimed.
 
 - E307: Reconnected the actual LookAt and Path controller stream slots, parent checks, and path data ownership. PC A4CE20/A4ACB0 read packed flags before 0A000102 with distinct 8-bit vs 11-bit masks. A4ADC0 retains position then float tracks and uses the curvature registry. Moved A49D00 from a spurious rotation-data cast into the path unit with one address-map owner. A4A710 preserves bytewise cached distances; A4B00D still passes the path stride. All 45 mapped methods in the three affected units emit matching names. tools/test_path_controllers.py passed default and optimized MSVC across five versions, 32/50-byte records, borrowed and retained links, duplicate registration, equality, both key-accessor branches and a length-five constant-velocity path. Both injected wrong offsets were rejected. This fixture isolates construction; it does not exercise the production factories.
@@ -1221,6 +1223,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int306m/strict-x86 (100 rebuilt) | 117,026 | 593 | 1,163 | Strict -15/+0, duplicates and depth-six unchanged. Net vs E280 -628/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int307m/strict-x86 (4 rebuilt) | 117,009 | 593 | 1,163 | Strict -17/+0, duplicates and depth-six unchanged. Net vs E280 -645/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int308m/strict-x86 (102 rebuilt) | 116,981 | 593 | 1,163 | Strict -28/+0, duplicates and depth-six unchanged. Net vs E280 -673/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int309m/strict-x86 (149 rebuilt) | 116,945 | 593 | 1,163 | Strict -36/+0, duplicates and depth-six unchanged. Net vs E280 -709/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1341,7 +1344,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Separate the 009C6C30 VATS mode setter from the 32-byte NiPoint3Interpolator before connecting the point factory and stream methods.
+- Next: Connect the NiPoint3Interpolator loader and RTTI, production point track, clone/clip and immediate data links. More VATS UI aliases remain separate.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

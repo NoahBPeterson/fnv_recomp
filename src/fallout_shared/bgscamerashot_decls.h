@@ -12,28 +12,10 @@ class ValidBip01Names;
 class ScriptLocals;
 class NiAVObject;
 int __cdecl Warning(const char*, ...);
-// pdb: class VATS, size 0x48 (here 0x1), 17 members
-class VATS
-{
-  public:
-    void ProcessVATSCommands();
-};
 class StateNode
 {
   public:
     void BGSCameraShot_FreeCamera();
-};
-class ImageSpaceModifierInstanceDOF;
-void ImageSpaceModifierInstance_Stop(ImageSpaceModifierInstanceDOF*);
-struct CameraTargetResetFields
-{
-    char pad[12];
-    void* field0c;
-    StateNode* node;
-    float f14, f18;
-    char pad1c[12];
-    ImageSpaceModifierInstanceDOF* a;
-    ImageSpaceModifierInstanceDOF* b;
 };
 class TESFileFormInt
 {

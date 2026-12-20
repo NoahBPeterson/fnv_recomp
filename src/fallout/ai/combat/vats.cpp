@@ -1,3 +1,5 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "NiRefObject_inline.h"
 #include "../../../../include/SettingT.h"
 // fallout/ai/combat/vats.cpp: VATS, PlayerCharacter, SoundListView, ListHolder and more (26 functions)
 
@@ -7,7 +9,38 @@
 #include "../../../../include/GO.h"
 #include "../../../../include/InventoryStackRecord.h"
 #include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiPoint3Interpolator.h"
+#include "../../../../include/VATS.h"
+#include "../../../../include/ShadowSceneLight.h"
+#include "../../../../include/ImageSpaceModifierInstance.h"
+#include "../../../../include/CameraPathState.h"
+#include "../../../../include/OSGlobals.h"
+#include "../../../../include/GameTimerRecord.h"
+#include "../../../../include/NiPoint2.h"
+
+void __cdecl ImageSpaceModifierInstance_Stop(ImageSpaceModifierInstance*);
+namespace fnv_0052a440
+{
+    ImageSpaceModifierInstance* __cdecl ImageSpaceModifierInstanceRB_Trigger(
+        float, float, float, float, float, const NiPoint2&, float);
+}
+extern SettingT_GameSettingCollection_ DAT_011ce424, DAT_011ce564, DAT_011ce6d8, DAT_011cf1f8;
+class ShadowLightData* GetVATSEffect();
+class ShadowLightData
+{
+  public:
+    void FOVATSEffectManager_DisableScan();
+};
+class InputManager
+{
+  public:
+    void Controls_ClearUserAction();
+};
+extern OSGlobals* g_osGlobals;
+extern int DAT_011f21c8;
+extern bool DAT_011f21d2, DAT_011f21e4;
+extern float DAT_011f21d4, DAT_011f21d8;
+extern const float DAT_01016248;
+void BSShaderManager_SetFullScreenMotionBlurVATS(unsigned char);
 #include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/SettingT_GameSettingCollection_.h"
 #include "../../../../include/hkpCharacterContext.h"
@@ -24,7 +57,6 @@
 #include "../../../../include/VATSCommand.h"
 class GameSettingCollection;
 class VATSCommand;
-struct Node;
 class Projectile;
 class ImageSpaceModifierInstanceForm;
 class ImageSpaceModifierInstanceRB;
@@ -64,61 +96,59 @@ struct CameraShotExtra : BGSCameraShot
     void SetByteAt76(unsigned char value);
 };
 
-// No include/VATS.h exists yet; keep one VATS definition for the 0x48-byte state.
-// pdb: class VATS, size 0x48, 17 members
-class VATS
+int DAT_011f21b8;
+PlayerCharacter* DAT_011f21f0;
+
+// @fnv 0x009c6a30
+VATS::VATS() : spVATSLight(nullptr)
 {
-  public:
-    BSSimpleList<VATSCommand*> commandList; // src: XBOX_RETAIL_PDB +0x0 (old: m_kCommandList)
-    int eMode;
-    BSSimpleList<BGSCameraShot*>* pCameraList; // src: XBOX_RETAIL_PDB +0xc (old: m_pCameraShotList)
-    BGSCameraShot* pCamera;
-    float fCameraTimer; // src: XBOX_RETAIL_PDB +0x14 (old: m_fCameraTime)
-    float fCameraMinTimer; // src: XBOX_RETAIL_PDB +0x18 (old: m_fCameraDuration)
-    Projectile* pFirstProjectile; // src: XBOX_RETAIL_PDB +0x1c (old: m_pSource)
-    Projectile* pLastProjectile; // src: XBOX_RETAIL_PDB +0x20 (old: m_pTargetProjectile)
-    TESIdleForm* pMeleeAttack; // src: XBOX_RETAIL_PDB +0x24 (old: m_pIdleForm)
-    ImageSpaceModifierInstanceForm* pImagespaceMod; // src: XBOX_RETAIL_PDB +0x28 (old: m_pImagespaceModifier)
-    ImageSpaceModifierInstanceRB* pTransitionImagespaceMod;
-    bool bAiming; // src: XBOX_RETAIL_PDB +0x30 (old: bIsPlayer)
-    unsigned char layoutPadding31[3];
-    NiPointer<ShadowSceneLight> spVATSLight; // src: XBOX_RETAIL_PDB +0x34 (old: m_spShadowSceneLight)
-    bool bFirstVatsAttack; // src: XBOX_RETAIL_PDB +0x38 (old: m_bShadowLightEnabled)
-    unsigned char layoutPadding39[3];
-    int iKillCount; // src: XBOX_RETAIL_PDB +0x3c (old: m_iShadowLightState)
-    TESBoundObject* pUnEquipWeapon; // src: XBOX_RETAIL_PDB +0x40 (old: m_pCurrentWeaponObject)
-    ExtraDataList* pUnEquipExtra; // src: XBOX_RETAIL_PDB +0x44 (old: m_pWeaponExtraData)
-    void Update(int mode, bool force);
-    float GetModeTimeMultiplier();
-    void QuitVATSPlayback(bool abForceQuit, bool abFinishCommandPlayback);
-    void QueueAction(VATSCommand*);
-    void FUN_009c6c30(int, bool);
-    void ForceTargetKillShot(TESObjectREFR*, int);
-    void UpdateVATSLight(Actor*);
-    void ProcessVATSCommands();
-    bool FUN_008256d0();
-    Node* FUN_006815c0();
-    void FUN_0063f7b0();
-    void RemoveCommandsForTarget(TESObjectREFR*);
-    bool IsMeleeCommand(VATSCommand*);
-    bool VATS_GetLineOfSight(VATSCommand*);
-    void UpdateMeleeAttack(VATSCommand*);
-    void FreeHeadAction();
-    bool UseNextCamera();
-    VATSCommand* VATS_GetCurrentAction();
-    void HandleCommand(VATSCommand*);
-    void SetValue(int);
-    void EvaluateCommand(VATSCommand*);
-};
-typedef char VATSSizeCheck[sizeof(VATS) == 0x48 ? 1 : -1];
-typedef char VATSModeOffsetCheck[offsetof(VATS, eMode) == 8 ? 1 : -1];
-typedef char VATSCameraOffsetCheck[offsetof(VATS, pCamera) == 0x10 ? 1 : -1];
+    eMode = 0;
+    DAT_011f21b8 = 0;
+    pCameraList = nullptr;
+    pCamera = nullptr;
+    fCameraTimer = fCameraMinTimer = 0.0f;
+    pFirstProjectile = pLastProjectile = nullptr;
+    pMeleeAttack = nullptr;
+    pImagespaceMod = pTransitionImagespaceMod = nullptr;
+    // The PC constructor leaves bAiming alone (zero-initialized in the singleton).
+    spVATSLight = nullptr;
+    bFirstVatsAttack = true;
+    iKillCount = 0;
+    pUnEquipWeapon = nullptr;
+    pUnEquipExtra = nullptr;
+}
+
+// @fnv 0x009c6b30
+VATS::~VATS()
+{
+    ResetCameraShot();
+}
+
+// @fnv 0x009c6ba0
+void VATS::ResetCameraShot()
+{
+    ProcessVATSCommands();
+    if (pCamera)
+        static_cast<CameraShotExtra*>(pCamera)->BGSCameraShot_FreeCamera();
+    pCameraList = nullptr;
+    pCamera = nullptr;
+    fCameraTimer = fCameraMinTimer = 0.0f;
+    if (pImagespaceMod)
+    {
+        ImageSpaceModifierInstance_Stop(pImagespaceMod);
+        pImagespaceMod = nullptr;
+    }
+    if (pTransitionImagespaceMod)
+    {
+        ImageSpaceModifierInstance_Stop(pTransitionImagespaceMod);
+        pTransitionImagespaceMod = nullptr;
+    }
+}
 
 float BSTimer_QGlobalTimeMultiplierTarget();
 
 extern TimeGlobal g_timeGlobal;
 extern PlayerCharacter* g_thePlayer;
-extern VATS DAT_011f2250;
 extern bool DAT_011f21d0;
 extern SettingT_GameSettingCollection_ DAT_011cf374;
 
@@ -126,27 +156,24 @@ extern SettingT_GameSettingCollection_ DAT_011cf374;
 #include "../../../../include/bhkWorld.h"
 
 // @fnv 0x0093e770
-// pdb: VATS::Update | VATS.obj | retail, upstream name already matches, high
-// pdb locals: bgetNextCamera, pcurrentProcess, panimIdle, pcommand, pcontrols, fuseActionPoints, bnewCamera, bnewCameraList, ptargetTorso, pattacker3d, ptarget, ptarget3d, pattackerWeapon, pbodyPartData, pactor, pbodyPart, pbodyPartArray, pdismemberedRoot, ftransstrength, pWeap, bremoveCommand, pplayerWeapon, fapReward
-void VATS::Update(int mode, bool force)
+// PC restores the player animation and resets the receiver timer at +0xe18.
+void PlayerCharacter::EndSlowMotion(int mode, bool force)
 {
     g_timeGlobal.BSTimer_RestoreGlobalTimeMultiplierCache();
-    if (reinterpret_cast<PlayerCharacter*>(this)->GetAnimation(
-            !reinterpret_cast<PlayerCharacter*>(this)->PlayerCharacter_Is3rdPerson()))
+    if (GetAnimation(!PlayerCharacter_Is3rdPerson()))
     {
-        reinterpret_cast<PlayerCharacter*>(this)
-            ->GetAnimation(!reinterpret_cast<PlayerCharacter*>(this)->PlayerCharacter_Is3rdPerson())
+        GetAnimation(!PlayerCharacter_Is3rdPerson())
             ->Animation_SetGlobalTimeMultiplier(1.0f);
     }
     if (mode == 2 && (force || !PlayerCharacter::UpdatePlayerStatus()))
     {
         reinterpret_cast<CameraPathManager*>(g_thePlayer)->SetCameraPathEnabled(false, 3);
-        DAT_011f2250.QuitVATSPlayback(false, true);
-        reinterpret_cast<BGSCameraShot*>(&DAT_011f2250)->ResetCameraShot();
-        reinterpret_cast<NiPoint3Interpolator*>(&DAT_011f2250)->CreateObject(0, true);
+        g_011f2250.QuitVATSPlayback(false, true);
+        g_011f2250.ResetCameraShot();
+        g_011f2250.SetMode(0, true);
         DAT_011f21d0 = true;
     }
-    reinterpret_cast<PlayerCharacter*>(this)->fVATSTimer = 0.0f;
+    fVATSTimer = 0.0f;
 }
 
 // @fnv 0x009c8cc0
@@ -171,7 +198,6 @@ float VATS::GetModeTimeMultiplier()
 class HitData;
 typedef char _sizecheck_VATS_COMMAND[sizeof(VATSCommand) == 40 ? 1 : -1];
 
-extern PlayerCharacter* DAT_011f21f0;
 
 struct Animation;
 
@@ -181,36 +207,18 @@ struct FUN_00498910_shell
     void Animation_SpecialIdleFree(bool, bool);
 };
 
-struct Node
-{
-    VATSCommand* item;
-    Node* next;
-};
-
-
-struct StandIn
-{
-    void* VATS_COMMAND_ScalarDtor(unsigned int);
-};
-
 // @fnv 0x009ca410
-// pdb: VATS::~VATS | VATS.obj | retail, object-file run extension, low
-// pdb note: debug build links it to VATS::ClearCommandList
 void VATS::ProcessVATSCommands()
 {
-    if (*(void**)((char*)this + 0x24))
+    if (pMeleeAttack)
     {
         ((FUN_00498910_shell*)((const Actor*)DAT_011f21f0)->GetAnimation())->Animation_SpecialIdleFree(true, false);
-        *(void**)((char*)this + 0x24) = 0;
+        pMeleeAttack = nullptr;
     }
-
-    while (!FUN_008256d0())
+    while (!commandList.IsEmpty())
     {
-        VATSCommand* pcommand = FUN_006815c0()->item;
-        VATSCommand* pItem = pcommand;
-        VATSCommand* pItemCopy = pItem;
-        pItemCopy ? ((StandIn*)pItemCopy)->VATS_COMMAND_ScalarDtor(1) : 0;
-        FUN_0063f7b0();
+        delete commandList.GetItem();
+        commandList.RemoveHead();
     }
 }
 
@@ -385,7 +393,7 @@ void __thiscall VATS_COMMAND_LIST::VATS_InitPlayerDeath()
     pCommand->bFlag = true;
     pCommand->pOwner = g_thePlayer;
     ((SoundListView*)this)->VATS_QueueAction((SoundListEntry*)pCommand);
-    ((NiPoint3Interpolator*)this)->CreateObject(4, false);
+    ((VATS*)this)->SetMode(4, false);
     HUDMainMenu::UpdateVisibilityState(4);
 }
 
@@ -453,33 +461,15 @@ void VATS::EvaluateCommand(VATSCommand* apCommand)
     }
 }
 
-struct NiLight;
-struct ShadowSceneLight;
-
-
-struct FUN_009c9a50_shell
-{
-    char pad_00[0x34];
-    GO m_34;
-
-    void VATS_SetVATSLight(NiLight* apLight, bool abRemoveOld);
-};
-
 // @fnv 0x009c9a50
-// src: XBOX_RETAIL_PDB 0x009c9a50
-// pdb: VATS::SetVATSLight | VATS.obj | retail, object-file gap fill, high
-// pdb params: apLight, abRemoveOld
-void FUN_009c9a50_shell::VATS_SetVATSLight(NiLight* apLight, bool abRemoveOld)
+void VATS::SetVATSLight(NiLight* apLight, bool abRemoveOld)
 {
-    if (abRemoveOld && m_34 != 0)
-    {
-        m_34 = 0;
-    }
-
+    if (abRemoveOld && spVATSLight.m_pObject)
+        spVATSLight = nullptr;
     if (apLight)
     {
-        m_34 = NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->AddLight(apLight, true);
-        NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->AttachChildInAvailableSlot((NiAVObject*)apLight, true);
+        spVATSLight = NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->AddLight(apLight, true);
+        NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->AttachChildInAvailableSlot(apLight, true);
     }
 }
 
@@ -513,7 +503,6 @@ void FUN_009ca500_shell::VATS_COMMAND_Initialize()
 }
 
 
-extern int DAT_011f21b8;
 
 // @fnv 0x009c8c40
 // pdb: VATS::SetLastProjectile | VATS.obj | debug, call graph (shared callers), high
@@ -554,9 +543,7 @@ void VATS::RemoveCommandsForTarget(TESObjectREFR* target)
         VATSCommand* command = current->GetItem();
         if (command->pTarget == target)
         {
-            VATSCommand* temporary = command;
-            VATSCommand* deleting = temporary;
-            deleting ? reinterpret_cast<StandIn*>(deleting)->VATS_COMMAND_ScalarDtor(1) : 0;
+            delete command;
 
             if (previous)
             {
@@ -623,6 +610,11 @@ struct ThisStub
 class TemporaryEffect
 {
   public:
+    virtual void vfn_0();
+    virtual void vfn_4();
+    virtual void vfn_8();
+    virtual void vfn_c();
+    virtual ~TemporaryEffect();
     float GetAlphaMult();
     void SetProcessValue(float);
     void FUN_008c4640();
@@ -744,10 +736,7 @@ namespace fnv_009c9ae0 {
 // thiscall, 1 stack arg (ret 4) - VATS point-light update.
 
 
-struct LightTarget9c9
-{
-    NiAVObject* ShadowSceneLight_GetLight();
-};
+
 struct FloatGlobal9c9
 {
     float FUN_00450410();
@@ -783,7 +772,7 @@ void VATS::UpdateVATSLight(Actor* apVictim)
     {
         if (apVictim->GetNiNode())
         {
-            if (reinterpret_cast<LightTarget9c9*>(spVATSLight.operator->()))
+            if (spVATSLight.m_pObject)
             {
                 Actor* pOwner = apVictim;
                 if (pOwner->GetProcess())
@@ -813,7 +802,7 @@ void VATS::UpdateVATSLight(Actor* apVictim)
 
                     float fScaleTmp =
                         ((ShadowSceneNode*)NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0U))->GetViewLuminanceAtPoint(_kSpawn, &iOutVal, &fA9, &fB_, *(const NiPoint3*)((const Actor*)g_pkPlayer9c9)->GetPos(),
-                                                      reinterpret_cast<LightTarget9c9*>(spVATSLight.operator->())->ShadowSceneLight_GetLight()) *
+                                                      spVATSLight.m_pObject->spLight.m_pObject) *
                         100.0;
 
                     float fRadiusTmp;
@@ -825,10 +814,10 @@ void VATS::UpdateVATSLight(Actor* apVictim)
 
                     fRadiusTmp = (kCenter5 - (const NiPoint3&)((const NiAVObject*)apVictim->GetNiNode())->NiAVObject_GetWorldBound().GetNavMeshData()).Length() * 2.0f;
 
-                    reinterpret_cast<LightTarget9c9*>(spVATSLight.operator->())->ShadowSceneLight_GetLight()->NiAVObject_SetWorldTranslate(&kCenter5);
-                    reinterpret_cast<LightTarget9c9*>(spVATSLight.operator->())->ShadowSceneLight_GetLight()->FUN_0050dd50((const ::NiPoint3&)NiPoint3(fRadiusTmp, 0.0f, 0.0f));
-                    ((NiPointLight*)reinterpret_cast<LightTarget9c9*>(spVATSLight.operator->())->ShadowSceneLight_GetLight())->SetEffectColor((const ::NiPoint3&)kOffset5);
-                    reinterpret_cast<LightTarget9c9*>(spVATSLight.operator->())->ShadowSceneLight_GetLight()->SetAppCulled(false);
+                    spVATSLight.m_pObject->spLight.m_pObject->NiAVObject_SetWorldTranslate(&kCenter5);
+                    spVATSLight.m_pObject->spLight.m_pObject->FUN_0050dd50((const ::NiPoint3&)NiPoint3(fRadiusTmp, 0.0f, 0.0f));
+                    ((NiPointLight*)spVATSLight.m_pObject->spLight.m_pObject)->SetEffectColor((const ::NiPoint3&)kOffset5);
+                    spVATSLight.m_pObject->spLight.m_pObject->SetAppCulled(false);
                 }
             }
         }
@@ -900,7 +889,6 @@ struct FUN_009c95e0_Anim
 };
 extern SettingT_GameSettingCollection_ DAT_011cf81c;
 
-extern int DAT_011f21b8;
 
 // Processes a VATS command, updating the camera state flag DAT_011f21b8 based on validity, animation, and target distance checks.
 // @fnv 0x009c95e0
@@ -1001,7 +989,7 @@ void VATS::ForceTargetKillShot(TESObjectREFR* apTarget, int eDamageLimb)
     cmd->m_pActionObject->SetFlag(0x10, true);
     DAT_011f21f0 = g_thePlayer;
     QueueAction(cmd);
-    FUN_009c6c30(4, false);
+    SetMode(4, false);
 }
 
 extern SettingT_GameSettingCollection_ g_011ce7e4;
@@ -1012,11 +1000,6 @@ extern TemporaryEffect* DAT_011f21ec;
 void __cdecl FUN_004d5c60(int);
 
 
-struct VATS_COMMAND_Del : public VATSCommand
-{
-    ~VATS_COMMAND_Del();
-};
-
 
 // Deletes the current command, removes commands meeting the target checks, then sets player state and triggers action callbacks.
 // @fnv 0x009c86b0
@@ -1025,24 +1008,24 @@ struct VATS_COMMAND_Del : public VATSCommand
 // pdb locals: pcommand, bkillNextCommandToo
 void VATS::FreeHeadAction()
 {
-    if (FUN_008256d0())
+    if (commandList.IsEmpty())
     {
         return;
     }
-    VATSCommand* pCmd = FUN_006815c0()->item;
+    VATSCommand* pCmd = commandList.GetItem();
     if (pCmd)
     {
-        delete (VATS_COMMAND_Del*)pCmd;
+        delete pCmd;
         pCmd = 0;
-        FUN_0063f7b0();
+        commandList.RemoveHead();
         if (pMeleeAttack)
         {
             ((FUN_00498910_shell*)((const Actor*)DAT_011f21f0)->GetAnimation())->Animation_SpecialIdleFree(true, false);
             pMeleeAttack = 0;
         }
-        while (!FUN_008256d0())
+        while (!commandList.IsEmpty())
         {
-            pCmd = FUN_006815c0()->item;
+            pCmd = commandList.GetItem();
             bool bRemove = false;
             if (pCmd && pCmd->pTarget)
             {
@@ -1060,9 +1043,9 @@ void VATS::FreeHeadAction()
             }
             if (bRemove)
             {
-                delete (VATS_COMMAND_Del*)pCmd;
+                delete pCmd;
                 pCmd = 0;
-                FUN_0063f7b0();
+                commandList.RemoveHead();
             }
             else
             {
@@ -1134,4 +1117,132 @@ bool __thiscall VATS::UseNextCamera()
         pCamera = 0;
     }
     return found;
+}
+
+// The transition runs on the receiver. The two light paths explicitly use
+// the global instance, even if the mode was unchanged and force was false.
+// @fnv 0x009c6c30
+void VATS::SetMode(int state, bool force)
+{
+    if (state != eMode || force)
+    {
+        DAT_011f21f0 = g_thePlayer;
+        switch (state)
+        {
+        case 3:
+            pUnEquipWeapon = 0;
+            pUnEquipExtra = 0;
+            if (!g_011f2250.spVATSLight.m_pObject)
+            {
+                NiPointLight* pPointLight = new NiPointLight;
+                g_011f2250.SetVATSLight(pPointLight, true);
+            }
+            break;
+        case 2:
+            pUnEquipWeapon = 0;
+            pUnEquipExtra = 0;
+            GetVATSEffect()->FOVATSEffectManager_DisableScan();
+            if (!g_011f2250.spVATSLight.m_pObject)
+            {
+                NiPointLight* pPointLight = new NiPointLight;
+                g_011f2250.SetVATSLight(pPointLight, true);
+            }
+            break;
+        case 4:
+            pUnEquipWeapon = 0;
+            pUnEquipExtra = 0;
+            iKillCount = 0;
+            DAT_011f21d4 = 0.0f;
+            DAT_011f21d8 = 0.0f;
+            DAT_011f21d2 = false;
+            DAT_011f21e4 = false;
+            if (pImagespaceMod)
+            {
+                ImageSpaceModifierInstance_Stop(pImagespaceMod);
+                pImagespaceMod = 0;
+            }
+            if (pTransitionImagespaceMod)
+            {
+                ImageSpaceModifierInstance_Stop(pTransitionImagespaceMod);
+                pTransitionImagespaceMod = 0;
+            }
+            pTransitionImagespaceMod = fnv_0052a440::ImageSpaceModifierInstanceRB_Trigger(0.0f, DAT_011ce564.Float()->f, DAT_011ce424.Float()->f, DAT_011cf1f8.Float()->f,
+                                   DAT_011ce6d8.Float()->f, NiPoint2(DAT_01016248, DAT_01016248), 0.0f);
+            if (pTransitionImagespaceMod)
+                pTransitionImagespaceMod->iFlags |= 1; // 005BBD60(true)
+            break;
+        case 0:
+            if (DAT_011f21e8)
+            {
+                delete DAT_011f21e8;
+                DAT_011f21e8 = 0;
+            }
+            if (DAT_011f21ec)
+            {
+                delete DAT_011f21ec;
+                DAT_011f21ec = 0;
+            }
+            reinterpret_cast<GameTimerRecord*>(&g_timeGlobal)->SetGlobalTimeMultiplier(1.0f, true);
+            g_forcedCameraPath = 0;
+            g_queuedCameraPath = 0;
+            DAT_011f21c8 = 0;
+            if (pCamera)
+                static_cast<CameraShotExtra*>(pCamera)->BGSCameraShot_FreeCamera();
+            DAT_011f21b8 = 0;
+            pCameraList = 0;
+            pCamera = 0;
+            fCameraTimer = 0.0f;
+            fCameraMinTimer = 0.0f;
+            pFirstProjectile = 0;
+            pLastProjectile = 0;
+            g_currentCameraPath = 0;
+            DAT_011f21d3 = false;
+            if (pImagespaceMod)
+            {
+                ImageSpaceModifierInstance_Stop(pImagespaceMod);
+                pImagespaceMod = 0;
+            }
+            if (pTransitionImagespaceMod)
+            {
+                ImageSpaceModifierInstance_Stop(pTransitionImagespaceMod);
+                pTransitionImagespaceMod = 0;
+            }
+            bFirstVatsAttack = true;
+            g_thePlayer->SetAimingWeapon(false, false, false);
+            g_thePlayer->CanStartCombat(false);
+            g_osGlobals->Main_GetControls(6)->Controls_ClearUserAction();
+            if (pUnEquipWeapon)
+            {
+                g_thePlayer->UnEquipObject(pUnEquipWeapon, 1, pUnEquipExtra, false, true, true);
+                pUnEquipWeapon = 0;
+                pUnEquipExtra = 0;
+            }
+            break;
+        }
+        BSShaderManager_SetFullScreenMotionBlurVATS(state == 2);
+        eMode = state;
+        if (eMode == 0)
+        {
+            HUDMainMenu::UpdateVisibilityState(1);
+            DAT_011f21d0 = true;
+        }
+    }
+    switch (state)
+    {
+    case 2:
+    case 3:
+        if (DAT_011f21cc)
+            g_011f2250.UpdateVATSLight(static_cast<Actor*>(DAT_011f21cc));
+        break;
+    case 0:
+        if (g_011f2250.spVATSLight.m_pObject)
+        {
+            NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->RemoveLight(
+                g_011f2250.spVATSLight.m_pObject->spLight.m_pObject);
+            NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->RemoveObject(
+                g_011f2250.spVATSLight.m_pObject->spLight.m_pObject);
+            g_011f2250.SetVATSLight(0, true);
+        }
+        break;
+    }
 }

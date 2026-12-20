@@ -11,6 +11,7 @@
 // a file-scope object; constructors, exit thunks and argument data remain original (bound by address). Owner classes
 // are named after their constructor address. Excluded from the runtime hook (they run only at CRT startup).
 #include "original_global_object_initializers.h"
+#include "VATS.h"
 #include "../../include/INIPrefSettingCollection.h"
 
 // @fnv 0x00f35420
@@ -12413,7 +12414,7 @@ GlobalObject_00a2e180 g_011f22f8;
 // @fnv 0x00fae180
 // @fnv 0x00fd9e10
 // pdb: `dynamic initializer for 'pVATS'' | VATS.obj | debug, object-file run extension, low
-GlobalObject_009c6a30 g_011f2250;
+VATS g_011f2250;
 // @fnv 0x00fae1a0
 // @fnv 0x00fd9e20
 // pdb: `dynamic initializer for 'VATS::fVATSLightLevelMin'' | VATS.obj | debug, unique string literal, high

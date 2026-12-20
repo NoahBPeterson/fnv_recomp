@@ -197,21 +197,15 @@ void WeightedResultList::BSWeightedRandom_BGSBodyPart_AddWeightedResult(BGSBodyP
 }
 
 extern "C" void __cdecl Deallocate(void*);
-struct FUN_009ca4c0_shell
-{
-    void VATS_COMMAND_dtor();
-};
-// If the pointer at offset 0x14 is set, deallocates it and clears that field.
+#include "VATSCommand.h"
+
 // @fnv 0x009ca4c0
-// src: XBOX_DEBUG_PDB 0x009ca4c0
-// pdb: VATS_COMMAND::~VATS_COMMAND | VATS.obj | debug, call graph, high
-void FUN_009ca4c0_shell::VATS_COMMAND_dtor()
+VATSCommand::~VATSCommand()
 {
-    if (*(void**)((char*)this + 0x14))
+    if (m_pActionObject)
     {
-        void* p = *(void**)((char*)this + 0x14);
-        Deallocate(p);
-        *(void**)((char*)this + 0x14) = 0;
+        Deallocate(m_pActionObject);
+        m_pActionObject = nullptr;
     }
 }
 

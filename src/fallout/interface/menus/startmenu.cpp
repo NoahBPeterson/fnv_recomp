@@ -49,6 +49,7 @@ public:
 #include "../../../../include/OSGlobals.h"
 #include "../../../../include/OptionListBox.h"
 #include "../../../../include/PlayerCharacter.h"
+#include "../../../../include/VATS.h"
 #include "../../../../include/SettingT_GameSettingCollection_.h"
 #include "../../../../include/TES.h"
 #include "../../../../include/TESBoundObject.h"
@@ -3794,10 +3795,6 @@ struct FUN_007d1320_Class
 {
     void PlayerCharacter_SetKillCamMode(int);
 };
-struct VATS
-{
-    void Update(int, bool);
-};
 struct FUN_007d1360_Class
 {
     unsigned char PlayerCharacter_IsInSlowMo();
@@ -3813,7 +3810,7 @@ void FUN_007d12d0_Class::PlayerCharacter_ToggleKillCamMode(int arg)
     int oldValue = GetKillCamMode();
     ((FUN_007d1320_Class*)this)->PlayerCharacter_SetKillCamMode(arg);
     if (oldValue != GetKillCamMode() && ((FUN_007d1360_Class*)this)->PlayerCharacter_IsInSlowMo())
-        ((VATS*)this)->Update(oldValue, true);
+        EndSlowMotion(oldValue, true);
 }
 }  // namespace fnv_007d12d0
 
@@ -7957,11 +7954,6 @@ struct OSAccess
 {
     void Main_RenderMenuBackground();
 };
-struct VATSAccess
-{
-    void FUN_009c6c30(int, bool);
-};
-extern VATSAccess DAT_011f2250;
 
 extern TESGlobal* DAT_011c3f3c;
 struct CallbackAccess
@@ -8138,7 +8130,7 @@ void StartMenuInit::StartMenu__Create(bool abInGame, bool abForceReload)
     }
     else
     {
-        DAT_011f2250.FUN_009c6c30(0, false);
+        g_011f2250.SetMode(0, false);
         ((TileAccess*)m_pTiles[3])->FUN_00700320(0xfa3, 1);
         if (Interface_IsTopMenuID(0x3f5))
             ((TileAccess*)m_pTiles[3])->Tile_Set(0xfa9, 0.0f, true);

@@ -1,20 +1,13 @@
-// gamebryo2.2/corelibs/nianimation/nipoint3interpolator.cpp: NiPoint3Interpolator (24 functions)
+// gamebryo2.2/corelibs/nianimation/nipoint3interpolator.cpp: NiPoint3Interpolator
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "NiRefObject_inline.h"
 
-#include "../../../../include/Actor.h"
-#include "../../../../include/ExtraDataList.h"
-#include "../../../../include/HUDMainMenu.h"
-#include "../../../../include/ImageSpaceModifierInstanceDOF.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiKeyBasedInterpolator.h"
-#include "../../../../include/NiPoint2.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiPoint3Interpolator.h"
 #include <new>
-#include "../../../../include/NiPointLight.h"
 #include "../../../../include/NiPosData.h"
-#include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/NiColor.h"
 #include "../../../../include/NiStream.h"
 #include "nipoint3interpolator_unit.h"
@@ -55,137 +48,6 @@ bool NiPoint3Interpolator::Update(float fTime, NiObjectNET* pkInterpTarget, NiPo
     m_fLastTime = fTime;
     return true;
 }
-
-#include "nipoint3interpolator_create.h"
-#pragma optimize("", off)
-// Switches on state (and force) to set up or tear down VATS objects, lights and player state, then updates the last-time field and HUD visibility.
-// @fnv 0x009c6c30
-// pdb: NiPoint3Interpolator::CreateObject | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void NiPoint3Interpolator::CreateObject(int state, bool force)
-{
-    if (state != reinterpret_cast<int&>(m_fLastTime) || force)
-    {
-        DAT_011f21f0 = g_thePlayer;
-        switch (state)
-        {
-        case 3:
-            state40 = 0;
-            state44 = 0;
-            if (!reinterpret_cast<VATS*>(&g_011f2250)->VATS_GetVATSLight())
-            {
-                NiPointLight* pPointLight = new NiPointLight;
-                reinterpret_cast<VATS*>(&g_011f2250)->SetVATSLight(pPointLight, true);
-            }
-            break;
-        case 2:
-            state40 = 0;
-            state44 = 0;
-            GetVATSEffect()->FOVATSEffectManager_DisableScan();
-            if (!reinterpret_cast<VATS*>(&g_011f2250)->VATS_GetVATSLight())
-            {
-                NiPointLight* pPointLight = new NiPointLight;
-                reinterpret_cast<VATS*>(&g_011f2250)->SetVATSLight(pPointLight, true);
-            }
-            break;
-        case 4:
-            state40 = 0;
-            state44 = 0;
-            state3c = 0;
-            DAT_011f21d4 = 0.0f;
-            DAT_011f21d8 = 0.0f;
-            DAT_011f21d2 = false;
-            DAT_011f21e4 = false;
-            if (state28)
-            {
-                ImageSpaceModifierInstance_Stop(state28);
-                state28 = 0;
-            }
-            if (state2c)
-            {
-                ImageSpaceModifierInstance_Stop(state2c);
-                state2c = 0;
-            }
-            state2c = ImageSpaceModifierInstanceRB_Trigger(0.0f, DAT_011ce564.Float()->f, DAT_011ce424.Float()->f, DAT_011cf1f8.Float()->f,
-                                   DAT_011ce6d8.Float()->f, &NiPoint2(DAT_01016248, DAT_01016248), 0.0f);
-            if (state2c)
-                state2c->ImageSpaceModifierInstance_SetPermanent(true);
-            break;
-        case 0:
-            if (DAT_011f21e8)
-            {
-                delete DAT_011f21e8;
-                DAT_011f21e8 = 0;
-            }
-            if (DAT_011f21ec)
-            {
-                delete DAT_011f21ec;
-                DAT_011f21ec = 0;
-            }
-            reinterpret_cast<GameTimerRecord*>(&g_timeGlobal)->SetGlobalTimeMultiplier(1.0f, true);
-            g_forcedCameraPath = 0;
-            g_queuedCameraPath = 0;
-            DAT_011f21c8 = 0;
-            if (state10)
-                state10->BGSCameraShot_FreeCamera();
-            DAT_011f21b8 = 0;
-            state0c = 0;
-            state10 = 0;
-            state14 = 0.0f;
-            state18 = 0.0f;
-            state1c = 0;
-            state20 = 0;
-            g_currentCameraPath = 0;
-            DAT_011f21d3 = false;
-            if (state28)
-            {
-                ImageSpaceModifierInstance_Stop(state28);
-                state28 = 0;
-            }
-            if (state2c)
-            {
-                ImageSpaceModifierInstance_Stop(state2c);
-                state2c = 0;
-            }
-            state38 = true;
-            g_thePlayer->SetAimingWeapon(false, false, false);
-            g_thePlayer->CanStartCombat(false);
-            g_osGlobals->Main_GetControls(6)->Controls_ClearUserAction();
-            if (state40)
-            {
-                g_thePlayer->UnEquipObject(state40, 1, state44, false, true, true);
-                state40 = 0;
-                state44 = 0;
-            }
-            break;
-        }
-        BSShaderManager_SetFullScreenMotionBlurVATS(state == 2);
-        reinterpret_cast<int&>(m_fLastTime) = state;
-        if (reinterpret_cast<int&>(m_fLastTime) == 0)
-        {
-            HUDMainMenu::UpdateVisibilityState(1);
-            DAT_011f21d0 = true;
-        }
-    }
-    switch (state)
-    {
-    case 2:
-    case 3:
-        if (DAT_011f21cc)
-            reinterpret_cast<VATS*>(&g_011f2250)->SetCurrentTarget(DAT_011f21cc);
-        break;
-    case 0:
-        if (reinterpret_cast<VATS*>(&g_011f2250)->VATS_GetVATSLight())
-        {
-            reinterpret_cast<ExtraDataList*>(FUN_00450b80(0))
-                ->Set3DObject(reinterpret_cast<VATS*>(&g_011f2250)->VATS_GetVATSLight()->ShadowSceneLight_GetLight());
-            static_cast<NiNode*>(FUN_00450b80(0))->RemoveObject(reinterpret_cast<VATS*>(&g_011f2250)->VATS_GetVATSLight()->ShadowSceneLight_GetLight());
-            reinterpret_cast<VATS*>(&g_011f2250)->SetVATSLight(0, true);
-        }
-        break;
-    }
-}
-#pragma optimize("", on)
 
 // Loads the base interpolator and a NiColor from the stream, then reads a NiObject and stores it as a ref-counted member.
 // @fnv 0x00a49530

@@ -2407,13 +2407,7 @@ LevelUpMenu::LevelUpMenu()
     DAT_011d9ff4 = TraitNameToID("_TextAlpha", -1);
 }
 
-class GlobalObject_009c6a30;
-extern GlobalObject_009c6a30 g_011f2250;
-
-struct FUN_00525430_Class
-{
-    bool VATS_IsInVats();
-};
+#include "VATS.h"
 bool __cdecl IsStartMenuFlag1Set(void);
 
 // If m_eFadeState equals 4 and neither FUN_00525430 nor IsStartMenuFlag1Set is true, plays the MUSSuccess sound and calls FUN_00a1dc20(0).
@@ -2423,7 +2417,7 @@ void LevelUpMenu::PlayLevelUpSuccessSound()
 {
     if (xFadeState == 4)
     {
-        if (!((FUN_00525430_Class*)&g_011f2250)->VATS_IsInVats() && !IsStartMenuFlag1Set())
+        if (!g_011f2250.eMode && !IsStartMenuFlag1Set())
         {
             BSAudio::BSAudio_QInstance()->GetSoundHandleByEditorID("MUSSuccess", 0x901).Play(false);
             ((Menu*)this)->FUN_00a1dc20(false);

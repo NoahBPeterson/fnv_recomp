@@ -33,7 +33,7 @@ public:
 #include "../../../../include/BSAudio.h"
 #include "../../../../include/GameTimerRecord.h"
 #include "../../../../include/GridCellArray.h"
-#include "../../../../include/NiPoint3Interpolator.h"
+#include "../../../../include/VATS.h"
 #include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/TES.h"
 #include "../../../../include/TESQueuedCellManager.h"
@@ -140,20 +140,6 @@ class ModelLoader
     void ModelLoader_ClearUnusedModels(bool);
     void CancelAllFiles_00448420();
 };
-// pdb: class VATS, size 0x48 (here 0x1), 17 members
-class VATS
-{
-  public:
-    void ProcessVATSCommands();
-    void Update(int, bool);
-};
-// The VATS camera singleton at 0x011f2250; 0x009c8950 is its (bool, bool) reset (a VATS-area method, not InventoryStackRecord).
-class GlobalObject_009c6a30
-{
-  public:
-    void QuitVATSPlayback(bool, bool);
-};
-extern GlobalObject_009c6a30 g_011f2250;
 extern PlayerCharacter* g_thePlayer;
 extern TES* g_TES;
 extern ModelLoader* g_modelLoader;
@@ -469,7 +455,7 @@ void BGSSaveLoadManager::EndLoadGame()
     reinterpret_cast<ActorMover*>(g_osGlobals)->RefreshMovementState();
     reinterpret_cast<GridCellArray*>(reinterpret_cast<BSSimpleArray<unsigned int, 1024>*>(g_TES)->GetSize())
         ->ReleaseGridCells();
-    reinterpret_cast<VATS*>(&g_011f2250)->ProcessVATSCommands();
+    g_011f2250.ProcessVATSCommands();
     TESWorldSpace* world = g_thePlayer->GetParentWorldSpace();
     if (world)
         world->GetWorldTerrainManager()->Update(*static_cast<const TESObjectREFR*>(g_thePlayer)->GetPos(), 15);
@@ -507,14 +493,14 @@ void BGSSaveLoadManager::StartLoadGame()
     for (unsigned int index = 0; index < 10; ++index)
         BSAudio::GetSingleton()->Update(false);
     BSAudio::GetSingleton()->SetUseMultipleThreads(wasMultiThreaded);
-    if (reinterpret_cast<HUDMainMenu*>(&g_011f2250)->RefreshTargetDisplay())
+    if (g_011f2250.eMode != 0)
     {
         g_011f2250.QuitVATSPlayback(true, false);
-        reinterpret_cast<NiPoint3Interpolator*>(&g_011f2250)->CreateObject(0, false);
+        g_011f2250.SetMode(0, false);
     }
     reinterpret_cast<GameTimerRecord*>(&g_timeGlobal)->SetGlobalTimeMultiplier(1.0f, true);
     if (g_thePlayer)
-        reinterpret_cast<VATS*>(g_thePlayer)->Update(2, true);
+        g_thePlayer->EndSlowMotion(2, true);
     g_TES->RefreshWorldState(1, 0, 0);
     while (!PathManager::GetRandomGenerator()->QIdle())
     {
@@ -571,7 +557,7 @@ bool BGSSaveLoadManager::CanSave(bool aiDeviceID)
         if (g_thePlayer->GetUnderAIControl())
             return false;
     }
-    if (((HUDMainMenu*)&g_011f2250)->RefreshTargetDisplay())
+    if (g_011f2250.eMode != 0)
         return false;
     if (!aiDeviceID)
     {

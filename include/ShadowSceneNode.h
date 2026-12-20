@@ -84,6 +84,7 @@ class ShadowSceneNode : public NiNode
     void SetFogPropertyForIndex(BSFogProperty* property);
     ShadowSceneLight* AddLight(NiLight* light, bool dynamic);
     void QueueLightRemoval(const NiPointer<ShadowSceneLight>& light);
+    void RemoveLight(NiLight* light);
     void SetCreatureType(unsigned char type);
     unsigned char ShadowSceneNode_GetDisableLightUpdate();
     void RemoveObject_00b5b1c0(NiAVObject* object);

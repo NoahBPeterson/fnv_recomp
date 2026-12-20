@@ -59,29 +59,6 @@ void BGSCameraShot::InitItem()
     SetInitializationState(true);
 }
 
-// @fnv 0x009c6ba0
-// pdb: NiPoint3Interpolator::CopyMembers | NiPoint3Interpolator.obj | debug, object-file run extension, low
-// pdb params: pkDest, kCloning
-void BGSCameraShot::ResetCameraShot()
-{
-    ((VATS*)this)->ProcessVATSCommands();
-    if (((CameraTargetResetFields*)this)->node)
-        ((CameraTargetResetFields*)this)->node->BGSCameraShot_FreeCamera();
-    ((CameraTargetResetFields*)this)->field0c = 0;
-    ((CameraTargetResetFields*)this)->node = 0;
-    ((CameraTargetResetFields*)this)->f14 = 0.0f;
-    ((CameraTargetResetFields*)this)->f18 = 0.0f;
-    if (((CameraTargetResetFields*)this)->a)
-    {
-        ImageSpaceModifierInstance_Stop(((CameraTargetResetFields*)this)->a);
-        ((CameraTargetResetFields*)this)->a = 0;
-    }
-    if (((CameraTargetResetFields*)this)->b)
-    {
-        ImageSpaceModifierInstance_Stop(((CameraTargetResetFields*)this)->b);
-        ((CameraTargetResetFields*)this)->b = 0;
-    }
-}
 
 // Reads a BGSCameraShot record from a TESFile: validates the form type, then parses EDID, OBND, MODL/MODT, MNAM and DATA chunks into the shot's data.
 // @fnv 0x0058c090

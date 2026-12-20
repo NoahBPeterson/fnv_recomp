@@ -4,12 +4,8 @@
 #include "NiPoint3.h"
 
 class NiPosData;
-class StateNode;
-class ImageSpaceModifierInstanceDOF;
-class TESBoundObject;
-class ExtraDataList;
 
-// pdb: class NiPoint3Interpolator, size 0x20 (here 0x48), bases: NiKeyBasedInterpolator, 3 members
+// PC A49A30 allocates exactly 0x20 bytes. The unrelated 009C6C30 receiver is VATS.
 class NiPoint3Interpolator : public NiKeyBasedInterpolator
 {
   public:
@@ -41,7 +37,6 @@ class NiPoint3Interpolator : public NiKeyBasedInterpolator
     bool GetChannelPosed(unsigned short usChannel) const override;
 
     bool Update(float fTime, NiObjectNET* pkInterpTarget, NiPoint3& kValue);
-    void CreateObject(int mode, bool force);
     void CopyMemberData(NiPoint3Interpolator* pkDest, CloningProcess& kCloning);
     void CopyMemberData(NiPoint3Interpolator* pkDest, void* pvCloning);
     void CloneTo(NiPoint3Interpolator* pkDest, CloningProcess& kCloning);
@@ -50,32 +45,12 @@ class NiPoint3Interpolator : public NiKeyBasedInterpolator
     void CollapseConstantPosData();
     void SetPoseValue(NiPoint3 kPoseValue);
 
-    union
-    {
-        struct
-        {
-            NiPoint3 m_kValue;
-            NiPosData* m_spPosData;
-            unsigned int m_uiLastKeyIndex;
-        };
-        struct
-        {
-            void* state0c;
-            StateNode* state10;
-            float state14;
-            float state18;
-            int state1c;
-            int state20;
-            int state24;
-            ImageSpaceModifierInstanceDOF* state28;
-            ImageSpaceModifierInstanceDOF* state2c;
-            int state30;
-            int state34;
-            bool state38;
-            char pad39[3];
-            int state3c;
-            TESBoundObject* state40;
-            ExtraDataList* state44;
-        };
-    };
+    NiPoint3 m_kValue;
+    NiPosData* m_spPosData;
+    unsigned int m_uiLastKeyIndex;
 };
+
+static_assert(sizeof(void*) != 4 ||
+              (sizeof(NiPoint3Interpolator) == 0x20 && offsetof(NiPoint3Interpolator, m_kValue) == 0x0c &&
+               offsetof(NiPoint3Interpolator, m_spPosData) == 0x18 && offsetof(NiPoint3Interpolator, m_uiLastKeyIndex) == 0x1c),
+              "NiPoint3Interpolator Win32 layout");

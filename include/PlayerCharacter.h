@@ -277,6 +277,7 @@ public:
     void PlayerCharacter_UpdatePlayer3d();
     unsigned int QCameraRigidBody();
     int GetKillCamMode();
+    void EndSlowMotion(int mode, bool force);
     bool GetAllowEGMCacheClear();
     WeatherCell* PlayerCharacter_GetCurrentRegion();
     void SetLastAntiCheatTime();

@@ -1,4 +1,5 @@
 #include "../../../include/InterfaceManager.h"
+#include "VATS.h"
 #include "../../../include/SettingT.h"
 #include "../../../include/BSFadeMultipliers.h"
 #include "../../../include/BSStringT.h"
@@ -11694,14 +11695,6 @@ namespace fnv_0093e530 {
 
 
 
-class VATS
-{
-  public:
-    int GetFlags();
-    void ForceTargetKillShot(int a1, unsigned int eDamageLimb);
-};
-
-extern VATS DAT_011f2250;
 extern bool DAT_011f21d1;
 extern PlayerCharacter* _g_thePlayer;
 
@@ -11737,7 +11730,7 @@ void PlayerQuestNotificationOperations::PlayerCharacter_SetSlowMoCamera(int pTar
     soundHandle = static_cast<PlayerSoundAudioOperations*>(BSAudio::GetSingleton())->GetSoundHandleByEditorID("UIPopUpQuestNew", 0x121);
     soundHandle.Play(false);
 
-    if (!pTarget || DAT_011f2250.GetFlags())
+    if (!pTarget || g_011f2250.eMode)
         return;
 
     if (bKillShot && (*reinterpret_cast<float*>(unkE1C)) <= 0.0)
@@ -11761,7 +11754,7 @@ void PlayerQuestNotificationOperations::PlayerCharacter_SetSlowMoCamera(int pTar
         {
             DAT_011f21d1 = !_g_thePlayer->PlayerCharacter_Is3rdPerson();
         }
-        DAT_011f2250.ForceTargetKillShot(pTarget, eLimb);
+        g_011f2250.ForceTargetKillShot(reinterpret_cast<TESObjectREFR*>(pTarget), eLimb);
         if (this->Actor_GetIronSights())
         {
             Interface_SetGunScopeVisible(false);
@@ -25426,12 +25419,6 @@ class TimeGlobal
 };
 extern TimeGlobal g_timeGlobal;
 
-class GlobalObject_009c6a30
-{
-  public:
-    double FUN_009c8cc0();
-};
-extern GlobalObject_009c6a30 g_011f2250;
 
 extern unsigned char DAT_011e07a8;
 
@@ -25459,7 +25446,7 @@ class PlayerCharacterUpdate : public PlayerCharacter
 void PlayerCharacterUpdate::PlayerCharacter_UpdateAnimation()
 {
     ++DAT_011e07a8;
-    float fTime = (float)(g_timeGlobal.FUN_0084d030() * g_011f2250.FUN_009c8cc0());
+    float fTime = (float)(g_timeGlobal.FUN_0084d030() * g_011f2250.GetModeTimeMultiplier());
     Animation* pAnim = GetAnimation(false);
     if (pAnim)
         ((AnimationUpdate*)pAnim)->Animation_Update(this, fTime, -1.0f);
