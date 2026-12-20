@@ -293,7 +293,43 @@ void ResetGame(void* main, bool createMenu)
     return prefix, body, suffix
 
 
+# Only these calls have both a verified PC edge to 0x00406d30 and a
+# destination whose native capacity is visible at the call site. Keep the
+# original matching symbols and all other private class spellings intact.
+COPY_STRING_CALLS = {
+    'src/fallout_shared/tesscriptcompiler.cpp': (
+        '005afeb0', 'checkword.pText, 512, apVarName'),
+    'src/fallout_shared/facegen/bsfacegenmanager.cpp': (
+        '00653520', 'porigFilename, 260, apModel'),
+    'src/fallout/interface/interface.cpp': (
+        '007073d0', 'xstr, 0x104, apString + istartIndex'),
+}
+
+
+def port_copy_string_call(source, path, address, args):
+    namespace = 'fnv_' + address
+    start = f'\nnamespace {namespace} {{\n'
+    stop = f'\n}}  // namespace {namespace}\n'
+    if source.count(start) != 1 or source.count(stop) != 1:
+        raise ValueError(f'{path}: expected exactly one scoped copy site at 0x{address}')
+    begin = source.index(start) + len(start)
+    end = source.index(stop)
+    scope = source[begin:end]
+    marker = f'// @fnv 0x{address}\n'
+    call = f'\n    TaskQueueInterface::CopyStringToBuffer({args});\n'
+    if (scope.count(marker) != 1 or scope.count(call) != 1 or
+            scope.count('TaskQueueInterface::CopyStringToBuffer(') != 1 or
+            scope.index(call) < scope.index(marker)):
+        raise ValueError(f'{path}: unexpected copy call at 0x{address}')
+    scope = scope.replace(call, call.replace('TaskQueueInterface::', '::FnvStartup::'), 1)
+    return ('namespace FnvStartup { void CopyStringToBuffer(char*, unsigned int, const char*); }\n' +
+            source[:begin] + scope + source[end:])
+
+
 def port_companion(source, path):
+    copy_site = COPY_STRING_CALLS.get(path)
+    if copy_site is not None:
+        source = port_copy_string_call(source, path, *copy_site)
     if path in ('include/BSTaskletManager.h', 'include/BSWin32TaskletManager.h'):
         return '#pragma once\n#include "fnv_native_tasklets.h"\n'
     if path == 'src/bssystemutilities/bsmsgdialogsystemutility.cpp':
