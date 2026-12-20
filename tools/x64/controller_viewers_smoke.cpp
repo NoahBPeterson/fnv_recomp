@@ -60,9 +60,6 @@ NiRollController::~NiRollController() = default;
 NiMultiTargetTransformController::NiMultiTargetTransformController()
     : m_pkBlendInterpolators(nullptr), m_ppTargetObjects(nullptr), m_usNumInterps(0) {}
 NiMultiTargetTransformController::~NiMultiTargetTransformController() = default;
-NiBlendInterpolator::NiBlendInterpolator(bool, float, unsigned char)
-    : m_ucArraySize(0), m_ucInterpCount(0), m_pkInterpArray(nullptr), m_pkSingleInterpolator(nullptr) {}
-NiBlendInterpolator::~NiBlendInterpolator() = default;
 NiBlendTransformInterpolator::NiBlendTransformInterpolator() throw() : NiBlendInterpolator(false, 0.f, 0) {}
 NiBlendTransformInterpolator::~NiBlendTransformInterpolator() throw() = default;
 
@@ -533,8 +530,7 @@ void checkMultiClone()
     for (unsigned i = 0; i < 4; ++i) {
         assert(NiObject::HasProcessedClone(&inputs[i], context));
         assert(!NiObject::HasProcessedClone(&outputs[i], context));
-        delete[] outputs[i].m_pkInterpArray;
-        outputs[i].m_pkInterpArray = nullptr;
+        inputs[i].m_pkInterpArray = nullptr; // borrowed from the stack; outputs own their copies
     }
     assert(child->GetRefCount() == 2);
 }

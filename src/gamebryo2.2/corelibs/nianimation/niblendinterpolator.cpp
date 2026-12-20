@@ -283,102 +283,32 @@ void NiBlendInterpolator::ProcessClone(CloningProcess& process)
             ? static_cast<NiInterpolator*>(mapped) : m_pkSingleInterpolator;
 }
 
-extern int DAT_0109697c;
-
-extern MemoryManager g_memoryManager;
-
-void __fastcall FUN_00a57010(void* pThis);
-
-struct InterpArrayItem_Temp
-{
-    NiPointer<NiObject> m_spControllerInterpolator;
-    float f1;
-    float f2;
-    char c1;
-    float f3;
-    float f4;
-};
-
-// Sets the vtable pointer, destroys each element of the array at offset 0x14, frees it, then calls FUN_00a57010.
 // @fnv 0x00a37170
-// pdb: NiBlendInterpolator::~NiBlendInterpolator | NiBlendInterpolator.obj | retail, call graph, medium
-void __fastcall DestroyInterpolatorArray(NiBlendInterpolator* pThis, int)
+NiBlendInterpolator::~NiBlendInterpolator()
 {
-    *reinterpret_cast<int**>(pThis) = &DAT_0109697c;
-    InterpArrayItem_Temp* pArray = *reinterpret_cast<InterpArrayItem_Temp**>(reinterpret_cast<char*>(pThis) + 0x14);
-    if (pArray)
-    {
-        int* pAlloc = reinterpret_cast<int*>(pArray) - 1;
-        int count = *pAlloc;
-        InterpArrayItem_Temp* pCur = pArray + count;
-        while (--count >= 0)
-        {
-            --pCur;
-            pCur->~InterpArrayItem_Temp();
-        }
-        g_memoryManager.Deallocate(pAlloc);
-    }
-    FUN_00a57010(pThis);
+    // The single-interpolator shortcut borrows its reference.
+    delete[] m_pkInterpArray;
 }
-
-struct FUN_00a37260_shell : public NiBlendInterpolator
-{
-    void UpdateNormalizedWeights();
-};
-
-extern double _DAT_010241b0;
-
-struct InterpArrayItem_Layout
-{
-    void* m_spControllerInterpolator;  // +0x0
-    float m_fWeight;                   // +0x4
-    float m_fNormalizedWeight;         // +0x8
-    char m_cPriority;                  // +0xC
-    char padD[3];
-    float m_fEaseSpinner;         // +0x10
-    float m_fLastEvaluationTime;  // +0x14
-};
-
-struct NiBlendInterpolator_Layout
-{
-    char pad0[0xC];
-    unsigned char m_uiObjectFlags;         // +0xC
-    unsigned char m_ucArraySize;    // +0xD
-    unsigned char m_ucInterpCount;  // +0xE
-    unsigned char m_ucSingleIdx;    // +0xF
-    char m_cHighPriority;           // +0x10
-    char m_cNextHighPriority;       // +0x11
-    char pad12[2];
-    InterpArrayItem_Layout* m_pInterpArray;  // +0x14
-    NiInterpolator* m_pSingleInterpolator;   // +0x18
-    float m_fWeightThreshold;                // +0x1C
-    float m_fSingleInterpolatorTime;         // +0x20
-    float m_fHighSumOfWeights;               // +0x24
-    float m_fNextHighSumOfWeights;           // +0x28
-    float m_fTrailingValue;                  // +0x2C
-};
 
 // Recomputes per-item normalized blend weights from weights, ease spinners and priorities, applying the weight threshold and optional single-winner selection.
 // @fnv 0x00a37260
 // pdb: NiBlendInterpolator::ComputeNormalizedWeights | NiBlendInterpolator.obj | debug, call graph, medium
 // pdb locals: uc, fOneMinusHighEaseSpinner, fTotalSumOfWeights, fOneOverTotalSumOfWeights, fSumOfNormalizedWeights, kItem, fRealWeight, fOneOverSumOfNormalizedWeights, ucHighIndex, fHighest
-void FUN_00a37260_shell::UpdateNormalizedWeights()
+void NiBlendInterpolator::NormalizeWeights()
 {
-    NiBlendInterpolator_Layout* pThis = reinterpret_cast<NiBlendInterpolator_Layout*>(this);
-
-    if ((pThis->m_uiObjectFlags & 4) == 0)
+    if ((m_uFlags & 4) == 0)
     {
         return;
     }
 
-    pThis->m_uiObjectFlags &= ~4;
+    m_uFlags &= ~4;
 
-    if (pThis->m_ucInterpCount == 1)
+    if (m_ucInterpCount == 1)
     {
-        pThis->m_pInterpArray[pThis->m_ucSingleIdx].m_fNormalizedWeight = 1.0f;
+        m_pkInterpArray[m_ucSingleIdx].m_fNormalizedWeight = 1.0f;
         return;
     }
-    else if (pThis->m_ucInterpCount == 2)
+    else if (m_ucInterpCount == 2)
     {
         UpdatePriorityData();
         return;
@@ -386,49 +316,49 @@ void FUN_00a37260_shell::UpdateNormalizedWeights()
 
     unsigned char uc;
 
-    if (pThis->m_fHighSumOfWeights == _DAT_010241b0)
+    if (m_fHighSumOfWeights == INVALID_TIME)
     {
-        pThis->m_fHighSumOfWeights = 0.0f;
-        pThis->m_fNextHighSumOfWeights = 0.0f;
-        pThis->m_fTrailingValue = 0.0f;
-        for (uc = 0; uc < pThis->m_ucArraySize; uc++)
+        m_fHighSumOfWeights = 0.0f;
+        m_fNextHighSumOfWeights = 0.0f;
+        m_fHighEaseSpinner = 0.0f;
+        for (uc = 0; uc < m_ucArraySize; uc++)
         {
-            InterpArrayItem_Layout& kItem = pThis->m_pInterpArray[uc];
-            if (kItem.m_spControllerInterpolator != 0)
+            auto& kItem = m_pkInterpArray[uc];
+            if (kItem.m_spControllerInterpolator.m_pObject)
             {
                 float fRealWeight = kItem.m_fWeight * kItem.m_fEaseSpinner;
-                if (kItem.m_cPriority == pThis->m_cHighPriority)
+                if (kItem.m_cPriority == m_cHighPriority)
                 {
-                    pThis->m_fHighSumOfWeights += fRealWeight;
-                    if (kItem.m_fEaseSpinner > pThis->m_fTrailingValue)
+                    m_fHighSumOfWeights += fRealWeight;
+                    if (kItem.m_fEaseSpinner > m_fHighEaseSpinner)
                     {
-                        pThis->m_fTrailingValue = kItem.m_fEaseSpinner;
+                        m_fHighEaseSpinner = kItem.m_fEaseSpinner;
                     }
                 }
-                else if (kItem.m_cPriority == pThis->m_cNextHighPriority)
+                else if (kItem.m_cPriority == m_cNextHighPriority)
                 {
-                    pThis->m_fNextHighSumOfWeights += fRealWeight;
+                    m_fNextHighSumOfWeights += fRealWeight;
                 }
             }
         }
     }
 
-    float fOneMinusHighEaseSpinner = 1.0f - pThis->m_fTrailingValue;
-    float fTotalSumOfWeights = pThis->m_fTrailingValue * pThis->m_fHighSumOfWeights +
-                               fOneMinusHighEaseSpinner * pThis->m_fNextHighSumOfWeights;
+    float fOneMinusHighEaseSpinner = 1.0f - m_fHighEaseSpinner;
+    float fTotalSumOfWeights = m_fHighEaseSpinner * m_fHighSumOfWeights +
+                               fOneMinusHighEaseSpinner * m_fNextHighSumOfWeights;
     float fOneOverTotalSumOfWeights = (fTotalSumOfWeights > 0.0f) ? (1.0f / fTotalSumOfWeights) : 0.0f;
 
-    for (uc = 0; uc < pThis->m_ucArraySize; uc++)
+    for (uc = 0; uc < m_ucArraySize; uc++)
     {
-        InterpArrayItem_Layout& kItem = pThis->m_pInterpArray[uc];
-        if (kItem.m_spControllerInterpolator != 0)
+        auto& kItem = m_pkInterpArray[uc];
+        if (kItem.m_spControllerInterpolator.m_pObject)
         {
-            if (kItem.m_cPriority == pThis->m_cHighPriority)
+            if (kItem.m_cPriority == m_cHighPriority)
             {
                 kItem.m_fNormalizedWeight =
-                    pThis->m_fTrailingValue * kItem.m_fWeight * kItem.m_fEaseSpinner * fOneOverTotalSumOfWeights;
+                    m_fHighEaseSpinner * kItem.m_fWeight * kItem.m_fEaseSpinner * fOneOverTotalSumOfWeights;
             }
-            else if (kItem.m_cPriority == pThis->m_cNextHighPriority)
+            else if (kItem.m_cPriority == m_cNextHighPriority)
             {
                 kItem.m_fNormalizedWeight =
                     fOneMinusHighEaseSpinner * kItem.m_fWeight * kItem.m_fEaseSpinner * fOneOverTotalSumOfWeights;
@@ -440,15 +370,15 @@ void FUN_00a37260_shell::UpdateNormalizedWeights()
         }
     }
 
-    if (pThis->m_fWeightThreshold > 0.0f)
+    if (m_fWeightThreshold > 0.0f)
     {
         float fSumOfNormalizedWeights = 0.0f;
-        for (uc = 0; uc < pThis->m_ucArraySize; uc++)
+        for (uc = 0; uc < m_ucArraySize; uc++)
         {
-            InterpArrayItem_Layout& kItem = pThis->m_pInterpArray[uc];
-            if (kItem.m_spControllerInterpolator != 0 && kItem.m_fNormalizedWeight != 0.0f)
+            auto& kItem = m_pkInterpArray[uc];
+            if (kItem.m_spControllerInterpolator.m_pObject && kItem.m_fNormalizedWeight != 0.0f)
             {
-                if (kItem.m_fNormalizedWeight < pThis->m_fWeightThreshold)
+                if (kItem.m_fNormalizedWeight < m_fWeightThreshold)
                 {
                     kItem.m_fNormalizedWeight = 0.0f;
                 }
@@ -461,9 +391,9 @@ void FUN_00a37260_shell::UpdateNormalizedWeights()
             float fOneOverSumOfNormalizedWeights =
                 (fSumOfNormalizedWeights > 0.0f) ? (1.0f / fSumOfNormalizedWeights) : 0.0f;
 
-            for (uc = 0; uc < pThis->m_ucArraySize; uc++)
+            for (uc = 0; uc < m_ucArraySize; uc++)
             {
-                InterpArrayItem_Layout& kItem = pThis->m_pInterpArray[uc];
+                auto& kItem = m_pkInterpArray[uc];
                 if (kItem.m_fNormalizedWeight != 0.0f)
                 {
                     kItem.m_fNormalizedWeight = kItem.m_fNormalizedWeight * fOneOverSumOfNormalizedWeights;
@@ -472,21 +402,21 @@ void FUN_00a37260_shell::UpdateNormalizedWeights()
         }
     }
 
-    if ((pThis->m_uiObjectFlags & 2) != 0)
+    if ((m_uFlags & 2) != 0)
     {
         unsigned char ucHighIndex = 0xFF;
         float fHighest = -1.0f;
-        for (uc = 0; uc < pThis->m_ucArraySize; uc++)
+        for (uc = 0; uc < m_ucArraySize; uc++)
         {
-            if (pThis->m_pInterpArray[uc].m_fNormalizedWeight > fHighest)
+            if (m_pkInterpArray[uc].m_fNormalizedWeight > fHighest)
             {
                 ucHighIndex = uc;
-                fHighest = pThis->m_pInterpArray[uc].m_fNormalizedWeight;
+                fHighest = m_pkInterpArray[uc].m_fNormalizedWeight;
             }
-            pThis->m_pInterpArray[uc].m_fNormalizedWeight = 0.0f;
+            m_pkInterpArray[uc].m_fNormalizedWeight = 0.0f;
         }
 
-        pThis->m_pInterpArray[ucHighIndex].m_fNormalizedWeight = 1.0f;
+        m_pkInterpArray[ucHighIndex].m_fNormalizedWeight = 1.0f;
     }
 }
 

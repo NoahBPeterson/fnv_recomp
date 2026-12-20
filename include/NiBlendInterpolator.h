@@ -11,7 +11,7 @@ class NiBlendInterpolator : public NiInterpolator
   public:
     class InterpArrayItem;
 
-    NiBlendInterpolator(bool onlyUseHighestWeight, float weightThreshold, unsigned char arraySize);
+    NiBlendInterpolator(bool managerControlled, float weightThreshold, unsigned char arraySize);
     virtual ~NiBlendInterpolator();
     static const NiRTTI ms_RTTI;
     const NiRTTI* GetRTTI() const override;
@@ -34,6 +34,8 @@ class NiBlendInterpolator : public NiInterpolator
 
     virtual bool IsEqual(NiObject* object) const;
     void NormalizeWeights();
+    unsigned char FindHighestWeightIndex() const;
+    float GetLastEvaluationTime(unsigned char index) const;
     void UpdatePriorityData();
     bool GetBlendUpdateTime(float& time, NiBlendInterpolator__InterpArrayItem& item);
     void GetTimeRange(float* minTime, float* maxTime);

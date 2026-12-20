@@ -100,11 +100,17 @@ PARTS = {
     'src/fallout_shared/bgsprimitive.cpp': ('bool NiColorA::operator==(', 'bool NiColorA::operator!=('),
     'src/bsshader/imagespaceeffectparam.h': ('NiColorA::NiColorA(',),
     ANIM + 'niblendinterpolator.cpp': (
+        'NiBlendInterpolator::~NiBlendInterpolator(',
+        'void NiBlendInterpolator::UpdatePriorityData(', 'void NiBlendInterpolator::NormalizeWeights(',
         'const NiRTTI* NiBlendInterpolator::GetRTTI(', 'bool NiBlendInterpolator::IsEqual(',
         'bool NiBlendInterpolator__InterpArrayItem::IsEqual(',
         'void SaveBlendInterpolatorItem(', 'void LoadBlendInterpolatorItem(',
         'void NiBlendInterpolator::SaveBinary(', 'void NiBlendInterpolator::SetActiveTimeRange(',
         'void NiBlendInterpolator::ProcessClone('),
+    ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp': ('NiBlendInterpolator::NiBlendInterpolator(',),
+    'src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp': (
+        'unsigned char NiBlendInterpolator::FindHighestWeightIndex(',
+        'float NiBlendInterpolator::GetLastEvaluationTime('),
     ANIM + 'niblendinterpolator_noehsc_variant.cpp': (
         'bool NiBlendInterpolator::GrowInterpolatorArray(',
         'void NiBlendInterpolator::LoadBinary(', 'void NiBlendInterpolator::CopyMembers('),
@@ -245,8 +251,8 @@ def run(reuse_headers):
         raise SystemExit('Run tools/build_niobject.py before the blend stream test')
     if not reuse_headers:
         prepare_selected_tree(ROOT, sources, [ANIM + 'niblendinterpolator.cpp'], 'x86')
-    # No production constructor yet. Inherit the fixture constructor in these
-    # private test copies only. Check their layouts in the test translation unit.
+    # These subclasses lack typed constructors. Inherit the real base
+    # constructor in private test copies and check their layouts in the test.
     for name, local in (('AccumTransform', 'accum'), ('Quaternion', 'quaternion')):
         header = (ROOT / f'include/NiBlend{name}Interpolator.h').read_text(encoding='latin1')
         if header.count('public:') != 1:

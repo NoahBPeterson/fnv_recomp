@@ -63,15 +63,6 @@ static_assert(sizeof(NiBlendColorInterpolator) == 0x44 && sizeof(NiBlendPoint3In
 static_assert(offsetof(NiBlendColorInterpolator, m_bValidValue) == 0x40);
 static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 
-// Only the blend subclass still needs a fixture constructor.
-NiBlendInterpolator::NiBlendInterpolator(bool managed, float threshold, unsigned char size)
-    : m_uFlags(managed), m_ucArraySize(size), m_ucInterpCount(0), m_ucSingleIdx(0xff),
-      m_cHighPriority(-128), m_cNextHighPriority(-128), m_pkInterpArray(size ? new Item[size]() : nullptr),
-      m_pkSingleInterpolator(nullptr), m_fWeightThreshold(threshold), m_fSingleTime(-FLT_MAX),
-      m_fHighSumOfWeights(-FLT_MAX), m_fNextHighSumOfWeights(-FLT_MAX), m_fHighEaseSpinner(-FLT_MAX)
-{}
-NiBlendInterpolator::~NiBlendInterpolator() { delete[] m_pkInterpArray; }
-
 // Fail on out-of-scope virtual calls and attempts to open files.
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
@@ -505,6 +496,7 @@ void checkFloatStreams()
 #include "pos_data_smoke.inl"
 #include "blend_clone_smoke.inl"
 #include "blend_equal_smoke.inl"
+#include "blend_weights_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -958,6 +950,8 @@ int main()
     checkBlendEquality();
     checkValueBlendEquality();
     std::puts("Win32 blend equality: slot values, single identity, XYZ/RGBA RTTI and 0-4-6 growth passed");
+    checkBlendWeights();
+    std::puts("Win32 blend weights: lifetime, time lookup, priorities, thresholds, ties and cached sums passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);

@@ -5,91 +5,14 @@
 
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
-#include "niblendinterpolator_types_NiCloningProcess.h"
-
-struct S_00a370b0_Class
-{
-    int* unk00;
-    unsigned char unk04;
-    unsigned char unk05;
-    unsigned char unk06;
-    unsigned char unk07;
-    unsigned char unk08;
-    unsigned char unk09;
-    unsigned char unk0a;
-    unsigned char unk0b;
-    unsigned char m_uiObjectFlags;
-    unsigned char m_ucArraySize;
-    unsigned char m_ucInterpCount;
-    unsigned char m_ucSingleIdx;
-    unsigned char m_cHighPriority;
-    unsigned char m_cNextHighPriority;
-    unsigned char unk12;
-    unsigned char unk13;
-    void* m_pInterpArray;
-    void* m_pSingleInterpolator;
-    float m_fWeightThreshold;
-    float m_fSingleInterpolatorTime;
-    float m_fHighSumOfWeights;
-    float m_fNextHighSumOfWeights;
-    float m_fTrailingValue;
-
-    void FUN_00a56ff0();
-    S_00a370b0_Class* NiBlendInterpolator_NiBlendInterpolator_00a370b0(bool bFlags, float fWeightThreshold, unsigned char volatile ucArraySize);
-};
-
-struct S_00a370b0_Allocator
-{
-    void* Game_DoHeapAlloc(unsigned int nSize);
-};
-
-extern int DAT_0109697c;
-extern S_00a370b0_Allocator DAT_011f6238;
-
-struct BlendItem
-{
-    void* m_spControllerInterpolator;
-    float m_fWeight;
-    float m_fNormalizedWeight;
-    char m_cPriority;
-    float m_fEaseSpinner;
-    float m_fLastEvaluationTime;
-    BlendItem() throw();
-    ~BlendItem() throw();
-    static void* operator new[](unsigned int size)
-    {
-        return DAT_011f6238.Game_DoHeapAlloc(size);
-    }
-};
 
 // @fnv 0x00a370b0
-// src: EXE 0x00a370b0
-// pdb: NiBlendInterpolator::NiBlendInterpolator | NiBlendInterpolator.obj | retail, call graph (shared callers), medium
-// pdb params: bManagerControlled, fWeightThreshold, ucArraySize
-S_00a370b0_Class* __thiscall S_00a370b0_Class::NiBlendInterpolator_NiBlendInterpolator_00a370b0(bool bFlags, float fWeightThreshold,
-                                                            unsigned char volatile ucArraySize)
+NiBlendInterpolator::NiBlendInterpolator(bool managerControlled, float weightThreshold, unsigned char arraySize)
+    : m_uFlags(managerControlled ? 1 : 0), m_ucArraySize(arraySize), m_ucInterpCount(0), m_ucSingleIdx(0xff),
+      m_cHighPriority(-128), m_cNextHighPriority(-128), m_pkInterpArray(nullptr), m_pkSingleInterpolator(nullptr),
+      m_fWeightThreshold(weightThreshold), m_fSingleTime(INVALID_TIME), m_fHighSumOfWeights(INVALID_TIME),
+      m_fNextHighSumOfWeights(INVALID_TIME), m_fHighEaseSpinner(INVALID_TIME)
 {
-    unsigned int nCount;
-    unsigned int nSize;
-
-    FUN_00a56ff0();
-    unsigned char arraySize = ucArraySize;
-
-    m_fWeightThreshold = fWeightThreshold;
-    m_fSingleInterpolatorTime = NiBlendInterpolator::INVALID_TIME;
-    m_fHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
-    m_cHighPriority = (char)0x80;
-    m_fNextHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
-    m_cNextHighPriority = (char)0x80;
-    m_fTrailingValue = NiBlendInterpolator::INVALID_TIME;
-    unk00 = &DAT_0109697c;
-    m_ucArraySize = arraySize;
-    m_ucInterpCount = 0;
-    m_ucSingleIdx = 0xff;
-    m_pInterpArray = 0;
-    m_pSingleInterpolator = 0;
-    m_uiObjectFlags = bFlags ? 1 : 0;
-    if (arraySize > 0)
-        m_pInterpArray = new BlendItem[arraySize];
-    return this;
+    if (arraySize)
+        m_pkInterpArray = new NiBlendInterpolator__InterpArrayItem[arraySize];
 }

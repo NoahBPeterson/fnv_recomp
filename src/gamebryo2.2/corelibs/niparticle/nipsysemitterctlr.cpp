@@ -6,6 +6,8 @@
 #include "../../../../include/NiBoolInterpolator.h"
 #include "../../../../include/NiInterpController.h"
 #include "../../../../include/NiInterpolator.h"
+#include "../../../../include/NiBlendInterpolator.h"
+#include "../nianimation/niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "../../../../include/NiPSysEmitterCtlr.h"
 #include "../../../../include/NiPointer.h"
 #include "../../../../include/NiPSysModifierBoolCtlr.h"
@@ -301,23 +303,12 @@ NiInterpolator* __stdcall CreateInterpolatorByIndex(unsigned short usIndex)
     return 0;
 }
 
-struct FUN_00c1bb90_Inner
-{
-    char pad[0x14];
-    float v;
-};
-struct S_00c1bb90
-{
-    float GetValueForIndex(unsigned char);
-};
-// Returns the cached float at offset 0x20 when the flag at 0xE is 1 and a matches the byte at 0xF, otherwise the float from the array at 0x14 indexed by a.
 // @fnv 0x00c1bb90
-// pdb: NiBoolData::NiBoolData | NiPSysEmitterCtlr.obj | retail, object-file run extension, low
-float S_00c1bb90::GetValueForIndex(unsigned char a)
+float NiBlendInterpolator::GetLastEvaluationTime(unsigned char index) const
 {
-    if (*(unsigned char*)((char*)this + 0xE) == 1 && a == *(unsigned char*)((char*)this + 0xF))
-        return *(float*)((char*)this + 0x20);
-    return ((FUN_00c1bb90_Inner*)*(char**)((char*)this + 0x14))[a].v;
+    if (m_ucInterpCount == 1 && index == m_ucSingleIdx)
+        return m_fSingleTime;
+    return m_pkInterpArray[index].m_fLastEvaluationTime;
 }
 
 // Returns the NiInterpolator pointer stored at offset 0x34 for index 0, at 0x40 for index 1, otherwise null.
@@ -541,7 +532,6 @@ void __fastcall SetEmitterActiveTimeRange(NiPSysEmitterCtlr* self, int unused, f
         pk->SetActiveTimeRange(afValue1, afValue2);
 }
 
-struct NiBlendInterpolator;
 struct FUN_00a40520
 {
     FUN_00a40520(bool, float, unsigned char);
@@ -927,51 +917,23 @@ void EmitCtlr::NiPSysEmitterCtlr_EmitParticles(float fTime, float fCurTime, floa
     }
 }
 
-struct Entry_a36
-{
-    int unk;
-    int unkCur;
-    float weight;
-    int unk0C;
-    int uNewnk;
-    int uTmpnk;
-};
-
-namespace nsa {
-struct FUN_00a368f0_cls
-{
-    int unk;
-    int unkCur;
-    int unkValue;
-    unsigned char unk0C;
-    unsigned char count;
-    unsigned char fixed;
-    unsigned char fixedIndex;
-    int uNewnk;
-    Entry_a36* entries;
-    unsigned char FindHighestWeightIndex();
-};
-}
-
-// Returns fixedIndex if fixed is 1, otherwise scans entries for the highest weight and returns its index, or 0xff if none exceed zero.
 // @fnv 0x00a368f0
-unsigned char nsa::FUN_00a368f0_cls::FindHighestWeightIndex()
+unsigned char NiBlendInterpolator::FindHighestWeightIndex() const
 {
-    if (fixed == 1)
-        return fixedIndex;
-    float fBestWeight = 0.0f;
-    unsigned char bestIndex = 0xff;
-    for (unsigned char i = 0; i < count; i++)
+    if (m_ucInterpCount == 1)
+        return m_ucSingleIdx;
+    float bestWeight = 0.0f;
+    unsigned char best = 0xff;
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
     {
-        if (entries[i].weight > fBestWeight)
+        const float weight = m_pkInterpArray[i].m_fNormalizedWeight;
+        if (weight > bestWeight)
         {
-            fBestWeight = entries[i].weight;
-            bestIndex = i;
+            bestWeight = weight;
+            best = static_cast<unsigned char>(i);
         }
     }
-    if (bestIndex == 0xff)
-        return 0xff;
-    return bestIndex;
+    return best;
 }
 
 extern char DAT_011f3738;
@@ -1095,12 +1057,6 @@ struct EmitterKeyInterpolator : NiInterpolator
     __declspec(noalias) ActiveKey* NiBoolInterpolator_GetKeys(unsigned int&, unsigned int&, unsigned char&);
     __declspec(noalias) ActiveKey* NiFloatInterpolator_GetKeys_0(unsigned int&, unsigned int&, unsigned char&);
 };
-struct C630Blend
-{
-    void UpdateNormalizedWeights();
-    unsigned char FindHighestWeightIndex();
-    float GetValueForIndex(unsigned char);
-};
 struct C630Modifier
 {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
@@ -1180,22 +1136,22 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
     float activeBlendTime = DAT_01015f5c;
     if (NiObject_IsKindOf(&DAT_011f407c, m_spVisibilityInterpolator))
     {
-        C630Blend* blend = (C630Blend*)m_spVisibilityInterpolator.m_pObject;
-        blend->UpdateNormalizedWeights();
+        auto* blend = static_cast<NiBlendInterpolator*>(m_spVisibilityInterpolator.m_pObject);
+        blend->NormalizeWeights();
         unsigned char index = blend->FindHighestWeightIndex();
-        if (index != DAT_01096968)
-            activeBlendTime = blend->GetValueForIndex(index);
+        if (index != 0xff)
+            activeBlendTime = blend->GetLastEvaluationTime(index);
     }
     EmitterKeyInterpolator* emitterActive = GetObjectValueByKey();
     bool activeTimeSet = activeBlendTime != DAT_010241b0;
     float birthRateTime = DAT_01015f5c;
     if (NiObject_IsKindOf(&DAT_011f3e58, m_spControllerInterpolator))
     {
-        C630Blend* blend = (C630Blend*)m_spControllerInterpolator.m_pObject;
-        blend->UpdateNormalizedWeights();
+        auto* blend = static_cast<NiBlendInterpolator*>(m_spControllerInterpolator.m_pObject);
+        blend->NormalizeWeights();
         unsigned char index = blend->FindHighestWeightIndex();
-        if (index != DAT_01096968)
-            birthRateTime = blend->GetValueForIndex(index);
+        if (index != 0xff)
+            birthRateTime = blend->GetLastEvaluationTime(index);
     }
     EmitterKeyInterpolator* rateInterp = NiPSysEmitterCtlr_GetBirthRateInterpolator();
     bool rateTimeSet = birthRateTime != DAT_010241b0;

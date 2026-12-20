@@ -58,6 +58,11 @@ struct ComparedInterpolator final : NiInterpolator
 void checkBlendEquality()
 {
     NiBlendInterpolator left(false, 0.25f, 3), right(false, 0.25f, 3), smaller(false, 0.25f, 2);
+    // Retail constructors initialize item pointers, not the scalar fields
+    // that equality reads even in unused slots.
+    for (auto* blend : {&left, &right, &smaller})
+        for (unsigned i = 0; i < blend->m_ucArraySize; ++i)
+            blend->m_pkInterpArray[i] = Item{};
     NiObject& lhs = left;
     assert(lhs.GetRTTI() == &NiBlendInterpolator::ms_RTTI);
     assert(lhs.GetRTTI()->m_pkBaseRTTI == &NiInterpolator::ms_RTTI);
