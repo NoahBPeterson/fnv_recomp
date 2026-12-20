@@ -2517,27 +2517,9 @@ struct Animation_Layout
 
 
 
-// The speed setter is not declared by the shared header.
-struct AnimGroupMovementAccess : public TESAnimGroup
-{
-    void SetSpeed(AnimationVector*);
-};
-
 struct NiFixedString_access
 {
     operator const char*() const;
-};
-
-struct NiPoint3_sub : public AnimationVector
-{
-    AnimationVector operator-(const AnimationVector&) const;
-};
-
-
-
-struct FUN_004941c0_shell
-{
-    AnimationVector* ScaleByInverse(float);
 };
 
 struct AnimGroupInfo
@@ -2626,7 +2608,6 @@ void FUN_00493d50_shell::Animation_InitGroupSpeed(TESAnimGroup* apAnimGroup)
     if (bcheckForMovement)
     {
         AnimationPointer<LocalAnimIdle> spseq(((AnimSequenceBase_Helper*)panimSeq)->vfn_04(-1));
-        AnimationVector interpDelta = AnimationVector::ZERO;
         for (unsigned int n = 0; n < ((AnimIdle_Helper*)(unsigned int)(*(Flt*)&spseq))->Deallocate(); ++n)
         {
             if (((AnimIdle_Helper*)(unsigned int)(*(Flt*)&spseq))->GetItemIconFormID(n) ==
@@ -2641,9 +2622,16 @@ void FUN_00493d50_shell::Animation_InitGroupSpeed(TESAnimGroup* apAnimGroup)
                 pinterp->UpdateTransform(fstopTime, 0, quatStop);
                 if (quatStart.IsTranslateXNotNegatedConstant() && quatStop.IsTranslateXNotNegatedConstant())
                 {
-                    AnimationVector delta = ((const NiPoint3_sub&)quatStop.GetTranslate()) - ((const NiPoint3_sub&)quatStart.GetTranslate());
-                    ((FUN_004941c0_shell*)&delta)->ScaleByInverse(fstopTime - fstartTime);
-                    ((AnimGroupMovementAccess*)apAnimGroup)->SetSpeed(&delta);
+                    NiPoint3 delta;
+                    delta.x = quatStop.m_kTranslate - quatStart.m_kTranslate;
+                    delta.y = quatStop.y - quatStart.y;
+                    delta.z = quatStop.z - quatStart.z;
+                    // 004941C0 obtains one float reciprocal before scaling each component.
+                    const float reciprocal = 1.0f / (fstopTime - fstartTime);
+                    delta.x *= reciprocal;
+                    delta.y *= reciprocal;
+                    delta.z *= reciprocal;
+                    apAnimGroup->SetSpeed(&delta);
                 }
                 break;
             }

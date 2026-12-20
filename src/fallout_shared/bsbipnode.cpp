@@ -1,4 +1,4 @@
-// fallout_shared/bsbipnode.cpp: AnimationInterpolatorNode (5 functions)
+// fallout_shared/bsbipnode.cpp: biped controller updates
 
 #include "bsbipnode_decls.h"
 #include "../../include/NiControllerTypes.h"
@@ -9,50 +9,26 @@
 // pdb: BSTransCon::UpdateAllButTarget | BSBipNode.obj | retail, call graph, high
 // pdb params: afTime, abSkipSelectiveUpdateTest
 // pdb locals: isize, kTransform, pt, i
-void AnimationInterpolatorNode::BSTransCon_UpdateAllButTarget(float afTime, bool abSkipSelectiveUpdateTest)
+void NiMultiTargetTransformController::UpdateInterpolatorsAtTime(float time, bool skipSelectiveUpdateTest)
 {
-    if (!NiTimeController_GetActive() || !m_usNumInterps)
+    if (!(m_uiObjectFlags & 8) || !m_usNumInterps)
         return;
 
-    int iIndex;
-    NiAVObject* target;
     NiQuatTransform transform;
-    // Cache the pass limit while the shared transform remains available.
+    const int lastIndex = m_usNumInterps - 1;
+    for (int i = 0; i <= lastIndex; ++i)
     {
-        const int lastIndex = m_usNumInterps - 1;
-        for (iIndex = 0; iIndex < lastIndex; ++iIndex)
-        {
-            target = m_ppTargetObjects[iIndex];
-            if (!target)
-                continue;
-            if (!abSkipSelectiveUpdateTest && !target->GetSelectiveUpdate())
-                continue;
-            else if (abSkipSelectiveUpdateTest && target->GetSelectiveUpdate())
-                continue;
+        NiAVObject* target = m_ppTargetObjects[i];
+        if (!target)
+            continue;
+        // The second pass selects nonselective targets, but always includes the last one.
+        const bool selective = (target->m_uFlags & 2) != 0;
+        if (skipSelectiveUpdateTest ? (i != lastIndex && selective) : !selective)
+            continue;
 
-            if (m_pkBlendInterpolators[iIndex].UpdateTransform(afTime, target, transform))
-            {
-                if (transform.IsTranslateXNotNegatedConstant())
-                    target->NiAVObject_SetTranslate(transform.GetTranslate());
-                if (transform.IsRotateValid())
-                    target->NiNode_SetRotate(transform.GetOffsetC());
-                if (transform.IsScaleValid())
-                    target->NiAVObject_SetScale(transform.GetFloatAtOffset1C());
-            }
-        }
-
-        target = m_ppTargetObjects[iIndex];
-        if (!target || (!abSkipSelectiveUpdateTest && !target->GetSelectiveUpdate()))
-            return;
-        if (m_pkBlendInterpolators[iIndex].UpdateTransform(afTime, target, transform))
-        {
-            if (transform.IsTranslateXNotNegatedConstant())
-                target->NiAVObject_SetTranslate(transform.GetTranslate());
-            if (transform.IsRotateValid())
-                target->NiNode_SetRotate(transform.GetOffsetC());
-            if (transform.IsScaleValid())
-                target->NiAVObject_SetScale(transform.GetFloatAtOffset1C());
-        }
+        // Unlike Update, 004F0380 retains the target captured before dispatch.
+        if (m_pkBlendInterpolators[i].UpdateTransform(time, target, transform))
+            transform.ApplyTo(target->m_kLocal);
     }
 }
 
@@ -104,7 +80,7 @@ void FUN_004f0040_shell::UpdateControls(float afTime)
     {
         if (pkControl->GetRTTI() == &NiControllerTypes::MultiTargetTransform)
         {
-            ((AnimationInterpolatorNode*)pkControl)->BSTransCon_UpdateAllButTarget(afTime, false);
+            static_cast<NiMultiTargetTransformController*>(pkControl)->UpdateInterpolatorsAtTime(afTime, false);
         }
         else if (pkControl->GetRTTI() == &NiControllerTypes::MultiTargetTread)
         {

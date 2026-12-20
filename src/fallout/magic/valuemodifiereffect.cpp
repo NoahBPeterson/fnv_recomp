@@ -23,7 +23,6 @@ bool ActorValue_IsAttribute(ActorValue::Index);
 #include "../../../include/TESIcon.h"
 #include "../../../include/TESTexture.h"
 #include "../../../include/BSThread.h"
-#include "../../../include/NiQuatTransform.h"
 #include "../../../include/TESObjectREFR.h"
 #include "../../../include/TESScriptableForm.h"
 #include "../../../include/TESWeightForm.h"
@@ -499,7 +498,8 @@ void Cls::ApplyEffect()
         {
             if (pActor != 0 && pActor->GetProcess() != 0)
             {
-                pActor->GetProcess()->SetMovementTimer(((NiQuatTransform*)this)->GetFloatAtOffset1C());
+                // 0082CA1B reads this effect's +1C field, not an animation scale.
+                pActor->GetProcess()->SetMovementTimer(m_fElapsedTime);
             }
             if (pActor == (Actor*)g_thePlayer)
                 g_thePlayer->UpdateRadiationEffects();
@@ -1007,7 +1007,6 @@ struct ProcessRads
 
 
 float BSMIN(float, float);
-float __fastcall GetFloatAtOffset1C(char*);
 extern double _gModifierZero;
 
 // Updates a modifier, may add misc stats or call Kill, and may update radiation rate and player effects.
@@ -1079,7 +1078,7 @@ void FUN_0082c000_shell::ValueModifierEffect_Start()
     if (*(int*)((char*)this + 0x48) == 0x36 && (*(EffectItem**)((char*)this + 0xc))->GetEffectSetting()->IsFlagSet(4))
     {
         if (pActor && pActor->GetProcess())
-            ((ProcessRads*)pActor->GetProcess())->SetRadsSec(::GetFloatAtOffset1C((char*)this));
+            ((ProcessRads*)pActor->GetProcess())->SetRadsSec(m_fElapsedTime);
         if (pActor == (Actor*)g_thePlayer)
             g_thePlayer->UpdateRadiationEffects();
     }

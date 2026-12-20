@@ -213,8 +213,6 @@ void __cdecl NiStreamSaveBinary_unsigned_short(NiStream* stream, const void* dat
 
 typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : -1];
 
-extern "C" double __cdecl fabs(double);
-
 // @fnv 0x00a2fbe0
 void NiMultiTargetTransformController::Update(NiUpdateData& update)
 {
@@ -230,20 +228,7 @@ void NiMultiTargetTransformController::Update(NiUpdateData& update)
             continue;
 
         // The target can change during dispatch. The PC reloads it from the array.
-        auto& local = m_ppTargetObjects[i]->m_kLocal;
-        if (value.m_kTranslate != NiBlendInterpolator::INVALID_TIME)
-        {
-            local.m_Translate.x = value.m_kTranslate;
-            local.m_Translate.y = value.y;
-            local.m_Translate.z = value.z;
-        }
-        if (value.qy != NiBlendInterpolator::INVALID_TIME)
-        {
-            NiQuaternion rotation(value.m_kRotate, value.qy, value.qz, value.qw);
-            rotation.ToRotationMatrix(local.m_Rotate);
-        }
-        if (value.m_fScale != NiBlendInterpolator::INVALID_TIME)
-            local.m_fScale = static_cast<float>(fabs(value.m_fScale));
+        value.ApplyTo(m_ppTargetObjects[i]->m_kLocal);
     }
 }
 

@@ -1,5 +1,6 @@
 #include "../../../../include/NiMatrix3.h"
 #include "../../../../include/NiQuatTransform.h"
+#include "../../../../include/NiTransform.h"
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiBinaryStream.h"
@@ -8,6 +9,26 @@
 #include <float.h>
 
 static constexpr float kInvalidTransformValue = -FLT_MAX;
+extern "C" double __cdecl fabs(double);
+
+// The PC blend controllers write only valid channels; local scale uses the
+// absolute value even though the animation sample itself can be negative.
+void NiQuatTransform::ApplyTo(NiTransform& local) const
+{
+    if (m_kTranslate != kInvalidTransformValue)
+    {
+        local.m_Translate.x = m_kTranslate;
+        local.m_Translate.y = y;
+        local.m_Translate.z = z;
+    }
+    if (qy != kInvalidTransformValue)
+    {
+        NiQuaternion rotation(m_kRotate, qy, qz, qw);
+        rotation.ToRotationMatrix(local.m_Rotate);
+    }
+    if (m_fScale != kInvalidTransformValue)
+        local.m_fScale = static_cast<float>(fabs(m_fScale));
+}
 
 // Reads translation, rotation and scale from the stream; for older versions reads validity bytes and sets invalid components to kInvalidTransformValue.
 // @fnv 0x00a38bb0

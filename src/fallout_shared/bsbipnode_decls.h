@@ -1,4 +1,4 @@
-// fallout_shared/bsbipnode_decls.h: AnimationInterpolatorNode declarations
+// BSBipNode updates the existing multi-target controller, not a derived allocation.
 #ifndef FNV_BSBIPNODE_DECLS_H
 #define FNV_BSBIPNODE_DECLS_H
 
@@ -11,16 +11,11 @@
 #include "../../include/NiQuaternion.h"
 #include "../../include/NiTimeController.h"
 
-class AnimationInterpolatorNode : public NiMultiTargetTransformController
-{
-  public:
-    bool NiTimeController_GetActive();
-    void BSTransCon_UpdateAllButTarget(float afTime, bool abSkipSelectiveUpdateTest);
-};
+#include "../../include/NiLayoutCheck.h"
 
-typedef char AnimationInterpolatorNode_size_check[(sizeof(AnimationInterpolatorNode) == 64) ? 1 : -1];
-typedef char AnimationInterpolatorNode_blend_offset_check[(offsetof(AnimationInterpolatorNode, m_pkBlendInterpolators) == 0x34) ? 1 : -1];
-typedef char AnimationInterpolatorNode_targets_offset_check[(offsetof(AnimationInterpolatorNode, m_ppTargetObjects) == 0x38) ? 1 : -1];
-typedef char AnimationInterpolatorNode_count_offset_check[(offsetof(AnimationInterpolatorNode, m_usNumInterps) == 0x3c) ? 1 : -1];
+FNV_NI_LAYOUT_CHECK(BSBipMulti_size, sizeof(NiMultiTargetTransformController), 0x40, 0x60);
+FNV_NI_LAYOUT_CHECK(BSBipMulti_blend, offsetof(NiMultiTargetTransformController, m_pkBlendInterpolators), 0x34, 0x48);
+FNV_NI_LAYOUT_CHECK(BSBipMulti_targets, offsetof(NiMultiTargetTransformController, m_ppTargetObjects), 0x38, 0x50);
+FNV_NI_LAYOUT_CHECK(BSBipMulti_count, offsetof(NiMultiTargetTransformController, m_usNumInterps), 0x3c, 0x58);
 
 #endif

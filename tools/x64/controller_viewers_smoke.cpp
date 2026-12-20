@@ -396,6 +396,106 @@ static_assert(sizeof(NiBlendTransformInterpolator) == 0x30);
 
 #include "blend_transform_smoke.inl"
 
+void checkSelectivePasses()
+{
+    Multi controller;
+    controller.m_uiObjectFlags = 8;
+    controller.UpdateInterpolatorsAtTime(1.f, false);
+    controller.UpdateInterpolatorsAtTime(2.f, true); // Empty, both arrays null.
+    NiAVObject selected, ordinary, last, replacement;
+    selected.m_uFlags = last.m_uFlags = 0x8000e;
+    ordinary.m_uFlags = 0x8000c;
+    NiAVObject* targets[] = {&selected, nullptr, &ordinary, &last};
+    TransformSample samples[4];
+    NiBlendTransformInterpolator blends[4];
+    for (unsigned i = 0; i < 4; ++i) {
+        blends[i].m_ucInterpCount = 1;
+        blends[i].m_ucSingleIdx = 0;
+        blends[i].m_pkSingleInterpolator = &samples[i];
+        samples[i].pose.m_fScale = -(2.f + i);
+    }
+    auto& pose = samples[0].pose;
+    pose.m_kTranslate = 4;
+    pose.y = -5;
+    pose.z = 6;
+    pose.m_kRotate = pose.qz = pose.qw = 0;
+    pose.qy = 2; // WXYZ, a half turn around X after the real blend normalizes it.
+    samples[2].pose.m_kRotate = 1; // X still invalid, as is translation X.
+    samples[2].pose.y = 99;
+    samples[3].success = false;
+    controller.m_ppTargetObjects = targets;
+    controller.m_pkBlendInterpolators = blends;
+    controller.m_usNumInterps = 4;
+    controller.m_fLastTime = 71;
+    controller.m_fScaledTime = 72;
+    controller.m_fWeightedLastTime = 73;
+    auto pass = [&](float time, bool skip, unsigned mask) {
+        auto flags = controller.m_uiObjectFlags;
+        NiAVObject* before[] = {targets[0], targets[1], targets[2], targets[3]};
+        for (auto& sample : samples)
+            sample.calls = 0;
+        controller.UpdateInterpolatorsAtTime(time, skip);
+        assert(controller.m_uiObjectFlags == flags && controller.m_fLastTime == 71);
+        assert(controller.m_fScaledTime == 72 && controller.m_fWeightedLastTime == 73);
+        for (unsigned i = 0; i < 4; ++i) {
+            const bool visited = (mask & (1u << i)) != 0;
+            const bool sampled = visited && blends[i].m_ucInterpCount;
+            assert((blends[i].m_fLastTime == time) == visited);
+            assert(samples[i].calls == unsigned(sampled));
+            if (sampled)
+                assert(samples[i].sampled == time && samples[i].received == before[i]);
+        }
+    };
+    controller.m_uiObjectFlags = 0xfff7;
+    pass(3, false, 0);
+    pass(4, true, 0);
+    controller.m_uiObjectFlags |= 8;
+    const auto untouched = last.m_kLocal;
+    // An empty blend fails without clearing a preceding target's valid sample.
+    blends[3].m_ucInterpCount = 0;
+    pass(5, false, 0x9);
+    assert(!std::memcmp(&last.m_kLocal, &untouched, sizeof(untouched)));
+    blends[3].m_ucInterpCount = 1;
+    pass(5.5f, false, 0x9);
+    assert(!std::memcmp(&last.m_kLocal, &untouched, sizeof(untouched))); // Failed child.
+    const auto& local = selected.m_kLocal;
+    assert(local.m_fScale == 2 && local.m_Translate.x == 4 && local.m_Translate.y == -5 && local.m_Translate.z == 6);
+    assert(local.m_Rotate.m_pEntry[0][0] == 1 && local.m_Rotate.m_pEntry[1][1] == -1 &&
+           local.m_Rotate.m_pEntry[2][2] == -1);
+    auto scaleOnly = local;
+    ordinary.m_kLocal = scaleOnly;
+    scaleOnly.m_fScale = 4;
+    samples[3].success = true;
+    pass(-6.25f, true, 0xc);
+    assert(!std::memcmp(&ordinary.m_kLocal, &scaleOnly, sizeof(scaleOnly)));
+    assert(last.m_kLocal.m_fScale == 5);
+    last.m_uFlags &= ~2u;
+    pass(7, false, 0x1);
+    pass(8, true, 0xc);
+    targets[3] = nullptr;
+    pass(9, true, 0x4);
+    targets[3] = &last;
+    last.m_uFlags |= 2;
+
+    // Unlike normal Update, 4F0380 writes the cached target on both paths.
+    samples[0].slot = &targets[0];
+    samples[3].slot = &targets[3];
+    samples[0].replacement = samples[3].replacement = &replacement;
+    pose.m_fScale = -FLT_MAX;
+    pose.m_kTranslate = 11;
+    samples[3].pose.m_fScale = -12;
+    pass(10, false, 0x9);
+    assert(targets[0] == &replacement && targets[3] == &replacement);
+    assert(local.m_Translate.x == 11 && local.m_fScale == 2 && last.m_kLocal.m_fScale == 12);
+    assert(!std::memcmp(&replacement.m_kLocal, &untouched, sizeof(untouched)));
+    assert(selected.m_uFlags == 0x8000e && ordinary.m_uFlags == 0x8000c && last.m_uFlags == 0x8000e);
+
+    controller.m_usNumInterps = 1;
+    samples[0].slot = nullptr;
+    targets[0] = &selected;
+    pass(11, true, 0x1); // With one target the last-slot rule applies to slot zero.
+}
+
 // Only observe the leaf calls. Both controller and blend dispatch use the
 // production SetActiveTimeRange bodies, including the cached single child.
 struct RangeObserver final : NiInterpolator
@@ -627,6 +727,7 @@ int main()
     checkMultiClone();
     checkTransformBlendLoad();
     checkMultiUpdate();
+    checkSelectivePasses();
     checkWeightedTransforms();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
@@ -634,4 +735,5 @@ int main()
     std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
     std::puts("Win32 multi-target: transform factory, array allocation, repeated clear, clone and target remapping passed");
     std::puts("Win32 multi-target: transform payloads, selective updates, weighted channels and hemisphere passed");
+    std::puts("Win32 bip-node: two selective passes, last target, cached targets and partial transforms passed");
 }

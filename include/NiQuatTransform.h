@@ -7,6 +7,7 @@ template<class T> class NiTPrimitiveArray;
 typedef NiTPrimitiveArray<const char*> NiViewerStringsArray;
 
 struct NiStream;
+class NiTransform;
 
 // pdb: class NiQuatTransform, size 0x20, 3 members
 class NiQuatTransform
@@ -25,14 +26,12 @@ public:
     NiQuatTransform& operator=(const NiQuatTransform& rhs) = default;
     bool operator==(const NiQuatTransform& other) const;
 
-    const NiPoint3& GetTranslate();
+    void ApplyTo(NiTransform& local) const;
     void GetTransformScale(void* kTranslate);
     void* GetRotate();
     void SetLocalRotation(void* value);
     float GetScale();
     void SetScale(float value);
-    const NiQuaternion& GetOffsetC();
-    float GetFloatAtOffset1C();
 
     bool IsInvalid() const;
     bool IsTranslateValid();

@@ -38,13 +38,6 @@ public:
 };
 
 extern const NiRTTI g_012031b8;
-// The shared transform controller lacks this animation-update member.
-class AnimationInterpolatorNode : public NiMultiTargetTransformController
-{
-  public:
-    void BSTransCon_UpdateAllButTarget(float, bool);
-};
-
 
 extern PlayerCharacter* g_thePlayer;
 extern TESDataHandler* g_dataHandler;
@@ -112,8 +105,8 @@ bool BSAnimGroupSequence::Deactivate(float afEaseOutTime, bool abTransition)
                 {
                     controller = m_pkAccumulationRoot->GetParent()->GetController(&NiControllerTypes::MultiTargetTransform);
                     if (controller)
-                        static_cast<AnimationInterpolatorNode*>(controller)
-                            ->BSTransCon_UpdateAllButTarget(m_fLastTime, true);
+                        static_cast<NiMultiTargetTransformController*>(controller)
+                            ->UpdateInterpolatorsAtTime(m_fLastTime, true);
                 }
             }
         }
