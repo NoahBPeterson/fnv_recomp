@@ -115,6 +115,32 @@ void __cdecl FileFinder_AddPath_0(const char* path)
     return prefix, body
 
 
+def port_find_single_file_staging(source):
+    # PC 00b01510 and 00b01af0 perform the same successful-search/close check.
+    # The original virtual getter is slot six, returns the pathname, and takes
+    # no argument. The early push in 00b01510 is the SDK's find-data argument.
+    old_import = 'extern "C" __declspec(dllimport) int __stdcall FindFirstFileA(const char* pattern);'
+    old_getter = '    virtual int vfn_6(char* data);'
+    archive = 'bool FUN_00b01510_cls::Archive_PlatformGetLastWriteTime(int apResult)\n{'
+    old_cast = 'typedef int(__stdcall* FindFirstFileAFn)(const char* pattern, _WIN32_FIND_DATAA* findData);'
+    old_finder = 'bool __cdecl FileFinder_PlatformFindSingleFile(const char* apSearchName)\n{'
+    if any(source.count(text) != 1 for text in (old_import, old_getter, archive, old_cast, old_finder)):
+        raise ValueError('PC file-search staging anchors have changed')
+    start = source.index(archive)
+    end = source.index('\n}', start) + 2
+    if 'FindFirstFileA((const char*)vfn_6(data))' not in source[start:end]:
+        raise ValueError('PC archive search body has changed')
+    source = source[:start] + archive + '\n    return FileFinder_PlatformFindSingleFile(vfn_6());\n}' + source[end:]
+    source = source.replace(old_getter, '    virtual char* vfn_6();')
+    source = source.replace(old_import, 'bool __cdecl FileFinder_PlatformFindSingleFile(const char*);')
+    start = source.index(old_cast)
+    finder = source.index(old_finder, start)
+    end = source.index('\n}', finder) + 2
+    if '((FindFirstFileAFn)(FindFirstFileA1Fn)&FindFirstFileA)' not in source[finder:end]:
+        raise ValueError('PC single-file search body has changed')
+    return source[:start] + source[end:]
+
+
 def port_files(source, path):
     source = port_streams(source, path)
     if path == 'include/BSFileCache.h':
@@ -157,7 +183,30 @@ private:
     FnvStartup::LooseFilePaths loose;
     int fileLogging = 0;''')
         return source
+    if path == 'src/staging/blk_00b00000_od.cpp':
+        return port_find_single_file_staging(source)
     if path == 'src/bssystem/filefinder.cpp':
+        old_finder = 'bool __cdecl FileFinder_PlatformFindSingleFile(const char*);'
+        if source.count(old_finder) != 1:
+            raise ValueError('PC single-file search declaration has changed')
+        # Move the existing PC 00b01af0 provider to the SDK-clean FileFinder TU.
+        source = source.replace(old_finder, '''// @fnv 0x00b01af0
+bool __cdecl FileFinder_PlatformFindSingleFile(const char* apSearchName)
+{
+    WIN32_FIND_DATAA findData;
+    const HANDLE handle = ::FindFirstFileA(apSearchName, &findData);
+    bool found;
+    if (handle != INVALID_HANDLE_VALUE)
+    {
+        found = true;
+        ::FindClose(handle);
+    }
+    else
+    {
+        found = false;
+    }
+    return found;
+}''')
         start = source.index('// Returns the file location from g_fileFinder')
         end = source.index('int __cdecl _sprintf_s', start)
         source = source[:start] + 'extern bool DAT_011acdf8, DAT_011acdf9;\n' + source[end:]
