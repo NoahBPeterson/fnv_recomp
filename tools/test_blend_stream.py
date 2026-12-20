@@ -116,6 +116,37 @@ PARTS = {
 }
 
 
+def path_bodies():
+    path = ANIM + 'nipathinterpolator.cpp'
+    stage = 'src/staging/blk_00a20000_o2.cpp'
+    return '\n'.join((
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiPathInterpolator::ms_RTTI(', end=';'),
+        section(path, 'static const float kNegMax =', end=';'),
+        section(path, 'inline void NiPathInterpolator::SetBit(', 'inline bool NiPathInterpolator::TimeHasChanged(', end='}'),
+        selected_bodies(ROOT, {
+            ANIM + 'nikeybasedinterpolator_o2_variant.cpp': ('NiAnimationKey* NiKeyBasedInterpolator::GetKeyAt(',),
+            stage: ('NiPathInterpolator::~NiPathInterpolator()', 'void NiPathInterpolator::SetConstantVelocityData(',
+                    'float NiPathInterpolator::PathSpeed(', 'void __cdecl NiLinPosKey_InterpolateD1(',
+                    'void __cdecl NiLinPosKey_Interpolate('),
+            ANIM + 'nirotkey.cpp': ('float NiPathInterpolator::CalcTotalLength(',),
+            ANIM + 'nigeommorphercontroller.cpp': ('float NiPathInterpolator::PathLength(',),
+            'src/staging/blk_00580000_od.cpp': ('bool NiPathInterpolator::GetFollow(',),
+            path: (
+                'template <class T> static __forceinline void IncrementPathPointer(',
+                'template <class T> static void AssignPathPointer(',
+                '__declspec(noinline) NiPathInterpolator::NiPathInterpolator(',
+                'NiObject* __cdecl NiPathInterpolator::CreateObject(',
+                'const NiRTTI* NiPathInterpolator::GetRTTI(',
+                'bool NiPathInterpolator::IsTransformValueSupported(', 'NiPoint3 NiPathInterpolator::GenPathInterp(',
+                'void NiPathInterpolator::GetInterpolatorTimeRange(',
+                'void NiPathInterpolator::LoadBinary(', 'void NiPathInterpolator::LinkObject(',
+                'void NiPathInterpolator::SaveBinary(', 'bool NiPathInterpolator::RegisterStreamables(',
+                'bool NiPathInterpolator::IsEqual(', 'void NiPathInterpolator::ProcessClone(',
+                'void NiPathInterpolator::GetViewerStrings(', *channel_slots('NiPathInterpolator')),
+        }),
+    ))
+
+
 def bool_data_bodies():
     """Production binary/lifetime vtable for both Win32 animation tests."""
     return '\n'.join((
@@ -180,6 +211,7 @@ def run(reuse_headers):
                         if line.startswith('static ') and f'float {name} =' in line)
         constants.append(declaration)
     constants.append(bool_data_bodies())
+    constants.append(path_bodies())
     constants.append(section(ANIM + 'niboolkey.cpp', 'unsigned char __cdecl NiTrackSampling::SampleBool('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void __cdecl NiTrackSampling::InterpolateStepBool('))
     constants.append(section('src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp',

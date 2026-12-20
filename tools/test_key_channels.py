@@ -51,6 +51,29 @@ def check(objects):
             expected[41] = '?IsBoolValueSupported@NiBoolInterpolator@@UBE_NXZ'
             expected[54] = '?IsNiBoolInterpolator@NiBoolInterpolator@@UBEPAV1@XZ'
             providers.update((expected[41], expected[54]))
+        if track == 'NiPath':
+            path_methods = {
+                2: '?GetRTTI@NiPathInterpolator@@UBEPBVNiRTTI@@XZ',
+                18: '?MakeClone@NiPathInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z',
+                19: '?LoadBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z',
+                20: '?LinkObject@NiPathInterpolator@@UAEXAAUNiStream@@@Z',
+                21: '?RegisterStreamables@NiPathInterpolator@@UAE_NAAUNiStream@@@Z',
+                22: '?SaveBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z',
+                23: '?IsEqual@NiPathInterpolator@@UBE_NPAVNiObject@@@Z',
+                24: '?GetViewerStrings@NiPathInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z',
+                26: '?ProcessClone@NiPathInterpolator@@UAEXAAVCloningProcess@@@Z',
+                35: '?UpdateTransform@NiPathInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiQuatTransform@@@Z',
+                46: '?IsTransformValueSupported@NiPathInterpolator@@UBE_NXZ',
+                49: '?SetActiveTimeRange@NiPathInterpolator@@UAEXMM@Z',
+                50: '?CloneForTimeRange@NiPathInterpolator@@UAEPAVNiInterpolator@@MM@Z',
+            }
+            expected.update(path_methods)
+            providers.update(path_methods.values())
+            providers.update((
+                '?GenPathInterp@NiPathInterpolator@@QAE?AVNiPoint3@@IIM@Z',
+                '?FindKeyPair@NiPathInterpolator@@QAEXMAAI0AAM@Z',
+                '?CalcRefFrame@NiPathInterpolator@@QAEXIIMPAVNiMatrix3@@@Z',
+            ))
         # The legacy quaternion factory does not yet emit its own method table.
         # Its definitions must still be present; check dispatch as soon as it does.
         if cls not in tables and track != 'NiQuaternion':

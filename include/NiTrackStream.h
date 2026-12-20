@@ -13,7 +13,7 @@ namespace NiTrackStream
     template<class T>
     void Read(NiStream& stream, T& value)
     {
-        static_assert(sizeof(T) == 4 || sizeof(T) == 1, "key stream scalar");
+        static_assert(sizeof(T) == 4 || sizeof(T) == 2 || sizeof(T) == 1, "key stream scalar");
         unsigned width = sizeof(T);
         auto* input = stream.m_pkIstr;
         const unsigned bytes = input->m_pfnRead(input, &value, width, &width, 1);
@@ -23,7 +23,7 @@ namespace NiTrackStream
     template<class T>
     void Write(NiStream& stream, const T& value)
     {
-        static_assert(sizeof(T) == 4 || sizeof(T) == 1, "key stream scalar");
+        static_assert(sizeof(T) == 4 || sizeof(T) == 2 || sizeof(T) == 1, "key stream scalar");
         unsigned width = sizeof(T);
         auto* output = stream.m_pkOstr;
         const unsigned bytes = output->m_pfnWrite(output, &value, width, &width, 1);

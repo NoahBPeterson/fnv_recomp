@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E287 change animation units outside this module set; 4,065 is the last measured E281 modular result.
+E282–E288 change animation units outside this module set; 4,065 is the last measured E281 modular result.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E288: NiPathInterpolator now owns the two links, percent-only timing, 24-byte payload, real cleanup and path-length integration; both camera checks use the shared path/transform descriptors. PC A3F120 calls A3EC30, A3DE50 and A3DDF0; the last returns a point through a hidden output pointer. Removed conflicting overloads and reconnected the position registry. Preserved the +08 time read and +58 write. The Win32 blend test passed repeated, null and individual link IDs, cleanup, interpolation and partial lengths [0,5,17], including cached reuse. Both transform builds and the 6,925-entry CRT check passed. The E287+E288 object union passed 78 typed methods and 12 compiled tables across 8 types. CalcRefFrame still requests its own unbound vector helpers; this does not establish complete path playback.
 
 - E287: Compared PC animation slots 55–61 across nine key-based types. Corrected the three placeholder virtual signatures; Boolean timeline shares ordinary queries, and Boolean/color use the existing base time range. Path range uses the percent track and real indexed accessor. Float cloning uses the real class, shares key data and preserves its numeric cursor. `py -3 -B tools/test_key_channels.py out/int287m/obj-x86/report.json` checked 62 definitions and all 11 emitted tables across 8 concrete types. Quaternion methods are present but its factory and clone still install retail table 010986F4. Win32 blend tests passed including virtual metadata, empty-data vs unposed, float clone map/data ownership and independent cursor. Both transform builds passed (including 3 channels, invalid channel, zero-count metadata, rotation sentinel at +1C). Checked mapped PC target names and 6,925 CRT callback relocations. No runtime coverage claim for all other classes.
 
@@ -1158,6 +1160,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int285m/strict-x86 (10 rebuilt) | 117,446 | 594 | 1,177 | Strict -11/+0, duplicates unchanged. Depth-six -1/+0 (NiBoolData_CreateObject). Net vs E280 recovery -208/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int286m/strict-x86 (8 rebuilt) | 117,439 | 594 | 1,177 | Strict -7/+0, duplicates and depth-six stops unchanged. Net vs E280 recovery -215/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int287m/strict-x86 (21 rebuilt) | 117,380 | 594 | 1,177 | Strict -59/+0, no duplicate or depth-six changes. Net vs E280 recovery -274/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
+| int288m/strict-x86 (17 rebuilt) | 117,338 | 594 | 1,177 | Strict -42/+0, unchanged duplicates and depth-six. Net vs E280 -316/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1278,7 +1281,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: NiPathInterpolator load/save, link IDs and cleanup. Then NiRotData before replacing the quaternion table (verify the actual PC position vs rotation key callbacks). Legacy screen-space camera and ProcessQueuedLights remain open.
+- Next: Real NiRotData factory, owned rotation tracks and SDM slot 50. Then path orientation and quaternion dispatch. The PC position vs rotation key callbacks differ. Legacy screen-space camera and ProcessQueuedLights remain open.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

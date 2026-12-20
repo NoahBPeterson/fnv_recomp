@@ -73,60 +73,28 @@ int __fastcall Object_HasEqualFloatComponents(const float* pThis, int, const flo
     return pThis[0] == q[0] && pThis[1] == q[1] && pThis[2] == q[2] && pThis[3] == q[3];
 }
 
-struct FUN_00a3e9a0_src
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int m_08;
-};
+#include "../../../../include/NiPathInterpolator.h"
+#include "../../../../include/NiPosData.h"
 
-class FUN_00a3e9a0_cls
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    FUN_00a3e9a0_src* m_18;
-    unsigned int unk1C;
-    float* m_20;
-    float m_24;
+void* __cdecl NiMalloc(unsigned bytes);
+void __cdecl _NiFree(void* storage);
 
-    float NiPathInterpolator_PathLength(unsigned int iI0, unsigned int iI1, float fTime);
-    float GetAccumulatedValue();
-};
-
-void __cdecl _NiFree_00aa10f0(float* p);
-void* __cdecl _NiMalloc_00aa1070(unsigned int n);
-
-// If m_24 is negative, allocates a float array sized from m_18->m_08, fills running sums via FUN_00a3e680, stores the last value in m_24, and returns m_24.
 // @fnv 0x00a3e9a0
-// pdb: NiPathInterpolator::GetTotalPathLength | NiPathInterpolator.obj | retail, object-file gap fill, high
-// pdb locals: uiNumPathKeys, ePathType, ucSize, ui0, ui1, fLength
-float FUN_00a3e9a0_cls::GetAccumulatedValue()
+float NiPathInterpolator::CalcTotalLength()
 {
-    if (m_24 < 0.0f)
+    if (m_fTotalLength < 0.f)
     {
-        unsigned int count = m_18 ? m_18->m_08 : 0;
-        unsigned int bytes = count * 4;
-        _NiFree_00aa10f0(m_20);
-        m_20 = (float*)_NiMalloc_00aa1070(bytes);
-        m_20[0] = 0.0f;
-        unsigned int uiIndex = 0;
-        unsigned int last = count - 1;
-        if (last != 0)
+        // As on PC this path requires at least one position key.
+        const unsigned count = m_spPathData ? m_spPathData->m_uiNumKeys : 0;
+        _NiFree(m_pfPartialLength);
+        m_pfPartialLength = static_cast<float*>(NiMalloc(count * sizeof(float)));
+        m_pfPartialLength[0] = 0.f;
+        for (unsigned i = 1; i < count; ++i)
         {
-            do
-            {
-                volatile float t = NiPathInterpolator_PathLength(uiIndex, uiIndex + 1, 1.0f);
-                float* p = m_20;
-                p[uiIndex + 1] = p[uiIndex] + t;
-                uiIndex = uiIndex + 1;
-            } while (uiIndex < last);
+            const float segment = PathLength(i - 1, i, 1.f);
+            m_pfPartialLength[i] = m_pfPartialLength[i - 1] + segment;
         }
-        *(volatile float*)&m_24 = m_20[count - 1];
+        m_fTotalLength = m_pfPartialLength[count - 1];
     }
-    return m_24;
+    return m_fTotalLength;
 }

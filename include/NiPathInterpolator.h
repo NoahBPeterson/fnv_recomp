@@ -14,22 +14,24 @@ class StrArr;
 class NiPathInterpolator : public NiKeyBasedInterpolator
 {
   public:
+    static const NiRTTI ms_RTTI;
     static NiObject* __cdecl CreateObject();
     NiPathInterpolator(NiPosData* pkPathData = 0, NiFloatData* pkPctData = 0);
     virtual ~NiPathInterpolator();
 
-    virtual const NiRTTI* GetRTTI() const;
-    virtual NiObject* MakeClone(CloningProcess& arCloning);
-    virtual void LoadBinary(NiStream& arStream);
-    virtual void LinkObject(NiStream& arStream);
-    virtual bool RegisterStreamables(NiStream& arStream);
-    virtual void SaveBinary(NiStream& arStream);
-    virtual bool IsEqual(NiObject* apObject) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* apStrings);
-    virtual void ProcessClone(CloningProcess& arCloning);
-    virtual bool UpdateTransform(float afTime, NiObjectNET* apTarget, NiQuatTransform& arValue);
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& arCloning) override;
+    void LoadBinary(NiStream& arStream) override;
+    void LinkObject(NiStream& arStream) override;
+    bool RegisterStreamables(NiStream& arStream) override;
+    void SaveBinary(NiStream& arStream) override;
+    bool IsEqual(NiObject* apObject) const override;
+    void GetViewerStrings(NiViewerStringsArray* apStrings) override;
+    void ProcessClone(CloningProcess& arCloning) override;
+    bool UpdateTransform(float afTime, NiObjectNET* apTarget, NiQuatTransform& arValue) override;
+    bool IsTransformValueSupported() const override;
     void GetInterpolatorTimeRange(float& begin, float& end) const override;
-    virtual void SetActiveTimeRange(float afStartTime, float afEndTime);
+    void SetActiveTimeRange(float afStartTime, float afEndTime) override;
     virtual NiInterpolator* CloneForTimeRange(float fStartTime, float fEndTime);
     unsigned short GetKeyChannelCount() const override;
     unsigned int GetColorKeyCount(unsigned short usChannel) const override;
@@ -39,31 +41,16 @@ class NiPathInterpolator : public NiKeyBasedInterpolator
     unsigned char GetColorKeySize(unsigned short usChannel) const override;
     bool GetChannelPosed(unsigned short usChannel) const override;
 
-    void GuaranteeTimeRange_00a3dc50(float m_fStartTime, float m_fMaximumDistance);
-    void* GenPathInterp(void* pData, int i1, int i2, float fTime);
-    NiPoint3 GenPathInterp(int i1, int i2, float fTime);
-    void ProcessClone_00a3dc80(CloningProcess& kCloning);
-    bool RegisterStreamables_00a3dcc0(void* pkStream);
-    void ReadFromStream(NiStream* source);
-    void WriteToStream(NiStream* pStream);
-    void AppendString(StrArr* pkStrings);
-    void CopyMemberData(NiPathInterpolator* pDest, CloningProcess& kCloning);
-    void CopyMembers_00a3f2f0(NiPathInterpolator* pDest, CloningProcess& kCloning);
-    void LinkObject_00a3ee80(NiStream& stream);
-    bool IsEqual_00a3e7b0(NiObject* pkObject);
-    bool BaseIsEqual(NiObject* pkObject);
-    bool PartialLengthsEqual(NiPathInterpolator* pkPath);
-    int GetPathKeys(int& uiNumKeys, int& eType, char& ucSize);
+    NiPoint3 GenPathInterp(unsigned first, unsigned second, float time);
+    void CopyMembers(NiPathInterpolator* dest, CloningProcess& cloning);
     PositionKeyInterpolator* GetPathKeys(unsigned int& count, unsigned int& type,
         unsigned char& stride) const;
     float CalcTotalLength();
-    float GetAccumulatedValue();
-    float NiPathInterpolator_PathLength(int iI0, int iI1, float fTime);
-    float PathSpeed(int iI0, int iI1, float fTime);
+    void SetConstantVelocityData();
+    float PathLength(unsigned int first, unsigned int second, float time);
+    float PathSpeed(unsigned int first, unsigned int second, float time);
     void GetPercentLoc(float fPercent, unsigned int& uiI1, unsigned int& uiI2, float& fNormTime);
     void FindKeyPair(float fTime, unsigned int& i1, unsigned int& i2, float& fNormTime);
-    void FindKeyPair(float fTime, int& i1, int& i2, float& fNormTime);
-    void CalcRefFrame(int ui1, int ui2, float fNormTime, NiMatrix3& kRefFrame);
     void CalcRefFrame(unsigned int ui1, unsigned int ui2, float fNormTime,
         NiMatrix3* kRefFrame);
     void SetBit(bool bVal, unsigned short uMask);
@@ -89,7 +76,7 @@ class NiPathInterpolator : public NiKeyBasedInterpolator
         int unk14;
     };
     NiPosData* m_spPathData; // src: XBOX_RETAIL_PDB +0x18 (old: m_pPathObject)
-    void* m_spPctData; // src: XBOX_RETAIL_PDB +0x1c (old: m_pPathInterp)
+    NiFloatData* m_spPctData; // src: XBOX_RETAIL_PDB +0x1c (old: m_pPathInterp)
     float* m_pfPartialLength; // src: XBOX_RETAIL_PDB +0x20 (old: m_pfPathLengths)
     float m_fTotalLength; // src: XBOX_RETAIL_PDB +0x24 (old: m_fTotalPathLength)
     float m_fMaxBankAngle; // src: XBOX_RETAIL_PDB +0x28 (old: m_fPreviousTime)

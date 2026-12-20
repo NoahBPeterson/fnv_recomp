@@ -50,11 +50,11 @@ void __fastcall DestroyFloatData(NiFloatData* self, void*)
 }
 
 // @fnv 0x00a3cc40
-void __fastcall SetFloatDataRange(NiFloatData* self, void*, float m_fStartTime, float m_fMaximumDistance)
+void NiFloatData::GuaranteeKeysAtStartAndEnd(float start, float end)
 {
-    void* pkKeys = self->m_pkKeys;
-    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::FLOATKEY, self->m_eType, pkKeys, self->m_uiNumKeys, m_fStartTime, m_fMaximumDistance);
-    self->m_pkKeys = static_cast<TimedAnimationKey*>(pkKeys);
+    void* keys = m_pkKeys;
+    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::FLOATKEY, m_eType, keys, m_uiNumKeys, start, end);
+    m_pkKeys = static_cast<TimedAnimationKey*>(keys);
 }
 
 extern unsigned char DAT_41890871[];

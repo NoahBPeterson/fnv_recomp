@@ -234,12 +234,10 @@ PositionKeyInterpolator* NiTransformInterpolator::GetPosData(unsigned int& count
     return nullptr;
 }
 
-extern "C" const char* g_011f3ee0_arg1;
-
 // @fnv 0x00a3fad0
 const NiRTTI* NiTransformInterpolator::GetRTTI() const
 {
-    return (const NiRTTI*)&g_011f3ee0_arg1;
+    return &ms_RTTI;
 }
 
 // Time-range operations not yet declared by the shared header.

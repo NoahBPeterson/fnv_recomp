@@ -17,6 +17,7 @@ extern "C" const float DAT_0101e2bc;
 #include "../../include/NiUpdateData.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiTransformInterpolator.h"
+#include "../../include/NiPathInterpolator.h"
 #include "NiCamera.h"
 #include "NiNode.h"
 #include "SceneGraph.h"
@@ -371,11 +372,8 @@ extern float DAT_011ca730;
 extern float DAT_011ca734;
 extern NiPoint3 DAT_011ca7a8;
 extern NiPoint3 DAT_011ca75c;
-extern int DAT_011f3e50;
-extern int DAT_011f3e48;
 
 int __cdecl Warning_005b5e40(const char*, const char*);
-void* __cdecl NiObject_DynamicCast(void*, void*);
 void __cdecl BSUtils_SetPhaseRecurse(void*, float);
 
 struct CamNodeX
@@ -447,11 +445,7 @@ struct LookupObj
     virtual void Unk_2e();
     virtual void Unk_2f();
     virtual void Unk_30();
-    virtual int vfn_c4(int);
-};
-struct Lookup2
-{
-    bool NiPathInterpolator_GetFollow();
+    virtual NiObject* vfn_c4(int);
 };
 struct Glob79c
 {
@@ -527,27 +521,24 @@ void BGSCameraShot::InitCamera(void* apTargetRef, int aeZoom)
             if (queriedVal)
             {
                 void* clonePtr = queriedVal;
-                int held2 = ((LookupObj*)clonePtr)->vfn_c4(0);
-                void* altObj2Val = NiObject_DynamicCast(&DAT_011f3e50, (void*)held2);
-                void* myAltPtr = 0;
-                if (altObj2Val)
+                NiObject* interpolator = static_cast<LookupObj*>(clonePtr)->vfn_c4(0);
+                auto* transform = interpolator ? interpolator->DynamicCast(&NiTransformInterpolator::ms_RTTI) : nullptr;
+                if (transform)
                 {
                     unsigned int count;
                     NiAnimationKey::KeyType type;
                     unsigned char stride;
-                    static_cast<NiTransformInterpolator*>(altObj2Val)->GetRotData(count, type, stride);
+                    static_cast<NiTransformInterpolator*>(transform)->GetRotData(count, type, stride);
                     if (count)
                     {
                         cCameraHasRotation = 1;
                     }
                 }
-                else
+                else if (interpolator)
                 {
-                    myAltPtr = NiObject_DynamicCast(&DAT_011f3e48, (void*)held2);
-                }
-                if (myAltPtr && ((Lookup2*)myAltPtr)->NiPathInterpolator_GetFollow())
-                {
-                    cCameraHasRotation = 1;
+                    auto* path = static_cast<NiPathInterpolator*>(interpolator->DynamicCast(&NiPathInterpolator::ms_RTTI));
+                    if (path && path->GetFollow())
+                        cCameraHasRotation = 1;
                 }
                 if ((signed char)cCameraHasRotation == -1)
                 {

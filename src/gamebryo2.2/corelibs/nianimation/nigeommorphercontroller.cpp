@@ -424,30 +424,18 @@ MorphPoint3* __fastcall GetMorphVertices(NiGeomMorpherController* self, int)
     return pkNew;
 }
 
-extern float DAT_011a854c[5];
-extern float DAT_011a8538[5];
+#include "../../../../include/NiPathInterpolator.h"
 
-struct FUN_00a3e680_shell
-{
-    float NiPathInterpolator_PathSpeed(int iI0, int iI1, float fTime);
-    float NiPathInterpolator_PathLength(int iI0, int iI1, float fTime);
-};
-
-// Samples SampleLength at five scaled points from DAT_011a854c, weights each by DAT_011a8538, sums them and multiplies by fT.
 // @fnv 0x00a3e680
-// src: XBOX_PDB 0x00a3e680
-// pdb: NiPathInterpolator::PathLength | NiPathInterpolator.obj | retail, upstream name already matches, high
-// pdb params: iI0, iI1, fTime
-// pdb locals: iDegree, fResult, i
-float FUN_00a3e680_shell::NiPathInterpolator_PathLength(int iI0, int iI1, float fTime)
+float NiPathInterpolator::PathLength(unsigned first, unsigned second, float time)
 {
-    float fWeightedSum = 0.0f;
-    for (int i = 0; i < 5; i++)
-    {
-        float fSampleTime = DAT_011a854c[i] * fTime;
-        fWeightedSum += NiPathInterpolator_PathSpeed(iI0, iI1, fSampleTime) * DAT_011a8538[i];
-    }
-    return fWeightedSum * fTime;
+    // Five quadrature weights and nodes, rounded as on PC (011A8538 / 011A854C).
+    static constexpr float weights[] = {0x1.e539ecp-4f, 0x1.ea1da2p-3f, 0x1.234568p-2f, 0x1.ea1da2p-3f, 0x1.e539ecp-4f};
+    static constexpr float nodes[] = {0x1.804990p-5f, 0x1.d89b80p-3f, 0.5f, 0x1.89d920p-1f, 0x1.e7fb66p-1f};
+    float sum = 0.f;
+    for (unsigned i = 0; i < 5; ++i)
+        sum += PathSpeed(first, second, nodes[i] * time) * weights[i];
+    return sum * time;
 }
 
 namespace fnv_00a3aa10 {

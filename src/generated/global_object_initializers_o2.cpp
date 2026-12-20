@@ -3,6 +3,8 @@
 // the 2026-10-11 function-index repair. Constructors, exit thunks and argument data stay original (bound by address).
 #include "original_global_object_initializers_o2.h"
 #include "NiBoolData.h"
+#include "NiPathInterpolator.h"
+#include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
 
 // @fnv 0x00fc78a6
@@ -50,9 +52,9 @@ GlobalObjectO2_00a7b610 NiFloatData_ms_RTTI(g_011f3748_arg0, g_011f3748_arg1);
 // @fnv 0x00fb4c70
 GlobalObjectO2_00a7b610 NiColorData_ms_RTTI(g_011f3750_arg0, g_011f3750_arg1);
 // @fnv 0x00fb4c90
-GlobalObjectO2_00a7b610 g_011f3e48(g_011f3e48_arg0, g_011f3e48_arg1);
+const NiRTTI NiPathInterpolator::ms_RTTI("NiPathInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 // @fnv 0x00fb4cb0
-GlobalObjectO2_00a7b610 g_011f3e50(g_011f3e50_arg0, g_011f3e50_arg1);
+const NiRTTI NiTransformInterpolator::ms_RTTI("NiTransformInterpolator", &NiKeyBasedInterpolator::ms_RTTI);
 // @fnv 0x00fb4cd0
 GlobalObjectO2_00a7b610 g_011f3e58(g_011f3e58_arg0, g_011f3e58_arg1);
 // @fnv 0x00fb4cf0

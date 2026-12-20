@@ -1,4 +1,5 @@
 #include "../../../../include/NiFloatKey.h"
+#include "fnv_animation_keys.h"
 #include "../../../../include/NiMathTolerance.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiPoint3Unitize.h"
@@ -13,8 +14,13 @@
 #include "../../../../include/NiMatrix3.h"
 #include "../../../../include/NiPointer.h"
 #include "../../../../include/NiQuatTransform.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiTrackStream.h"
+#include "../../../../include/NiViewerStrings.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiCloningProcess.h"
 #include <cfloat>
+#include <cstring>
+#include <new>
 
 // src/gamebryo2.2/corelibs/nianimation/nipathinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nipathinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -51,7 +57,7 @@ unsigned int NiPathInterpolator::GetColorKeyCount(unsigned short usChannel) cons
     if (usChannel == 0 && m_spPathData)
         return m_spPathData->m_uiNumKeys;
     if (usChannel == 1 && m_spPctData)
-        return static_cast<const NiFloatData*>(m_spPctData)->m_uiNumKeys;
+        return m_spPctData->m_uiNumKeys;
     return 0;
 }
 
@@ -61,7 +67,7 @@ NiAnimationKey::KeyType NiPathInterpolator::GetKeyType(unsigned short usChannel)
     if (usChannel == 0 && m_spPathData)
         return m_spPathData->m_eType;
     if (usChannel == 1 && m_spPctData)
-        return static_cast<const NiFloatData*>(m_spPctData)->m_eType;
+        return m_spPctData->m_eType;
     return NiAnimationKey::NOINTERP;
 }
 
@@ -75,7 +81,7 @@ NiAnimationKey* NiPathInterpolator::GetChannelKeys(unsigned short usChannel) con
     if (usChannel == 0 && m_spPathData)
         return reinterpret_cast<NiAnimationKey*>(m_spPathData->m_pkKeys);
     if (usChannel == 1 && m_spPctData)
-        return reinterpret_cast<NiAnimationKey*>(static_cast<const NiFloatData*>(m_spPctData)->m_pkKeys);
+        return reinterpret_cast<NiAnimationKey*>(m_spPctData->m_pkKeys);
     return nullptr;
 }
 
@@ -89,7 +95,7 @@ unsigned char NiPathInterpolator::GetColorKeySize(unsigned short usChannel) cons
     if (usChannel == 0 && m_spPathData)
         return m_spPathData->m_ucKeySize;
     if (usChannel == 1 && m_spPctData)
-        return static_cast<const NiFloatData*>(m_spPctData)->m_ucKeySize;
+        return m_spPctData->m_ucKeySize;
     return 0;
 }
 
@@ -98,30 +104,22 @@ bool NiPathInterpolator::GetChannelPosed(unsigned short) const
     return false;
 }
 
-extern "C" void* g_011f3e48;
-
 // @fnv 0x00a3dde0
 const NiRTTI* NiPathInterpolator::GetRTTI() const
 {
-    return (const NiRTTI*)&g_011f3e48;
+    return &ms_RTTI;
 }
 
-// NiFloatData.h lacks the time-range method; this bridge declares only that call.
-struct FloatDataHelper
+bool NiPathInterpolator::IsTransformValueSupported() const
 {
-    void __thiscall FUN_00a3cc40(float m_fStartTime, float m_fMaximumDistance);
-};
+    return true;
+}
 
-// Forwards the two float arguments to the FloatDataHelper stored at offset 0x1c, if that pointer is non-null.
 // @fnv 0x00a3dc50
-// src: XBOX_PDB 0x00a3dc50
-void __thiscall NiPathInterpolator::GuaranteeTimeRange_00a3dc50(float m_fStartTime, float m_fMaximumDistance)
+void NiPathInterpolator::SetActiveTimeRange(float start, float end)
 {
-    FloatDataHelper* p = (FloatDataHelper*)m_spPctData;
-    if (p)
-    {
-        p->FUN_00a3cc40(m_fStartTime, m_fMaximumDistance);
-    }
+    if (m_spPctData)
+        m_spPctData->GuaranteeKeysAtStartAndEnd(start, end);
 }
 
 extern "C" void __cdecl FUN_00a48fb0();
@@ -142,102 +140,57 @@ void* __thiscall FUN_00a3dac0_shell::DestroyIfOdd(short idx)
     return this;
 }
 
-extern void* DAT_011f3ca8[];
-// Reads a type index, element size and base pointer from this+0x18, then calls the DAT_011f3ca8 entry for that type with two element pointers and pData.
 // @fnv 0x00a3ddf0
 // src: GAMEBRYO_LIB 0x00a3ddf0
 // pdb: NiPathInterpolator::GenPathInterp | NiPathInterpolator.obj | retail, upstream name already matches, high
 // pdb params: iI1, iI2, fNormTime
 // pdb locals: kResult, uiNumPathKeys, pkPathKeys, pfnInterp, ePathType, ucSize
-void* NiPathInterpolator::GenPathInterp(void* pData, int aiIndexA, int aiIndexB, float fTime)
+NiPoint3 NiPathInterpolator::GenPathInterp(unsigned first, unsigned second, float time)
 {
-    char* pcElementBase = 0;
-    int iType;
-    unsigned char ucSize;
-    void* pkObj = m_spPathData;
-    if (pkObj)
-    {
-        iType = *(int*)((char*)pkObj + 0x10);
-        ucSize = *(unsigned char*)((char*)pkObj + 0x14);
-        pcElementBase = *(char**)((char*)pkObj + 0xC);
-    }
-    else
-    {
-        iType = 0;
-        ucSize = 0;
-    }
-    ((void(__cdecl*)(float, void const*, void const*, void*))DAT_011f3ca8[iType])(
-        fTime, pcElementBase + ucSize * aiIndexA, pcElementBase + ucSize * aiIndexB, pData);
-    return pData;
+    const auto* data = m_spPathData;
+    const auto type = data ? data->m_eType : NiAnimationKey::NOINTERP;
+    const auto stride = data ? data->m_ucKeySize : 0;
+    const auto* keys = data ? reinterpret_cast<const unsigned char*>(data->m_pkKeys) : nullptr;
+    using Sample = void (__cdecl*)(float, const NiAnimationKey*, const NiAnimationKey*, void*);
+    const FnvKeys::View<Sample> sample{FnvKeys::Interpolate, NiAnimationKey::POSKEY * FnvKeys::Modes};
+    NiPoint3 result;
+    sample[type](time, keys ? reinterpret_cast<const NiAnimationKey*>(keys + first * stride) : nullptr,
+        keys ? reinterpret_cast<const NiAnimationKey*>(keys + second * stride) : nullptr, &result);
+    return result;
 }
 
 // @fnv 0x00a3e980 is the compiler-generated scalar deleting destructor.
 // pdb: NiPathInterpolator::`scalar deleting destructor' | NiPathInterpolator.obj | retail, object-file gap fill, high
 
-struct FUN_00a3cbf0_shell
-{
-    void __thiscall FUN_00a3cbf0(StrArr*);
-};
-char* __cdecl _FUN_00a7d330(const char*);
-extern const char* _g_011f3e48;
-
-// Appends the string returned by _FUN_00a7d330(_g_011f3e48) to pkStrings, growing the array if the size limit is reached.
 // @fnv 0x00a3f4d0
-void __thiscall NiPathInterpolator::AppendString(StrArr* pkStrings)
+void NiPathInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ((FUN_00a3cbf0_shell*)this)->FUN_00a3cbf0(pkStrings);
-    char* pcString = _FUN_00a7d330(_g_011f3e48);
-    unsigned int uiIndex = pkStrings->m_usSize;
-    if (uiIndex >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(uiIndex + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(uiIndex, pcString);
+    NiKeyBasedInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiPathInterpolator::GetRTTI()->m_pcName));
 }
 
-class CloningProcess
-{
-  public:
-    void* m_pCloneMap;
-};
-
-// Calls ProcessClone on this object and on the path and percentage objects if they are set.
 // @fnv 0x00a3dc80
-// src: XBOX_PDB 0x00a3dc80
-// pdb: NiPathInterpolator::SetPathData | NiPathInterpolator.obj | debug, object-file run extension, low
-// pdb params: pPathData
-void __thiscall NiPathInterpolator::ProcessClone_00a3dc80(CloningProcess& kCloning)
+void NiPathInterpolator::ProcessClone(CloningProcess& cloning)
 {
-    ((NiObject*)this)->NiObject::ProcessClone(kCloning);
-    NiObject* pkPath = m_spPathData;
-    if (pkPath)
-        pkPath->ProcessClone(kCloning);
-    NiObject* pkPct = (NiObject*)m_spPctData;
-    if (pkPct)
-        pkPct->ProcessClone(kCloning);
+    NiObject::ProcessClone(cloning);
+    if (m_spPathData)
+        m_spPathData->ProcessClone(cloning);
+    if (m_spPctData)
+        m_spPctData->ProcessClone(cloning);
 }
-
-struct HC1Base
-{
-    bool __thiscall BSPackedAdditionalGeometryData_RegisterStreamables(void*);
-};
 
 // @fnv 0x00a3dcc0
-// src: XBOX_PDB 0x00a3dcc0
-// pdb: NiPathInterpolator::SetPctData | NiPathInterpolator.obj | debug, object-file run extension, low
-// pdb params: pPctData
-bool NiPathInterpolator::RegisterStreamables_00a3dcc0(void* pkStream)
+bool NiPathInterpolator::RegisterStreamables(NiStream& stream)
 {
-    if (!((HC1Base*)this)->BSPackedAdditionalGeometryData_RegisterStreamables(pkStream))
+    if (!NiKeyBasedInterpolator::RegisterStreamables(stream))
         return false;
-    NiObject* pPath = m_spPathData;
-    if (pPath)
-        pPath->RegisterStreamables(*(NiStream*)pkStream);
-    NiObject* pPct = (NiObject*)m_spPctData;
-    if (pPct)
-        pPct->RegisterStreamables(*(NiStream*)pkStream);
+    if (m_spPathData)
+        m_spPathData->RegisterStreamables(stream);
+    if (m_spPctData)
+        m_spPctData->RegisterStreamables(stream);
     return true;
 }
 
-inline void* operator new(unsigned int, void* p) { return p; }
 
 // @fnv 0x00a3f4b0
 NiObject* __cdecl NiPathInterpolator::CreateObject()
@@ -269,91 +222,35 @@ void NiPathInterpolator::GetInterpolatorTimeRange(float& begin, float& end) cons
         begin = end = 0.f;
 }
 
-__forceinline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *(NiBinaryStream**)((char*)this + 0x24c);
-}
-__forceinline WriteStream* NiStream::GetWriter()
-{
-    return *(WriteStream**)((char*)this + 0x250);
-}
-
-struct Stream
-{
-    unsigned int flags, bytesRead;
-    int(__cdecl* readProc)(Stream*, void*, unsigned int, unsigned int*, int);
-    __forceinline int Read(void* dst, unsigned int count)
-    {
-        unsigned int actual = count;
-        return readProc(this, dst, count, &actual, 1);
-    }
-};
-void __stdcall NiKeyBasedInterpolator_LoadBinary(NiStream*);
-
-// Reads channel, value38, value28, value2c and channel30 from the source's stream, accumulating bytesRead, then calls FUN_00a645b0 twice.
 // @fnv 0x00a3ed90
-// pdb: NiPathInterpolator::LoadBinary | NiPathInterpolator.obj | retail, object-file run extension, low
-// pdb params: kStream
-void NiPathInterpolator::ReadFromStream(NiStream* source)
+void NiPathInterpolator::LoadBinary(NiStream& stream)
 {
-    NiKeyBasedInterpolator_LoadBinary(source);
-    Stream* stream = (Stream*)source->GetBinaryStream();
-    stream->bytesRead += stream->Read(&m_uFlags, 2);
-    unsigned int value;
-    stream = (Stream*)source->GetBinaryStream();
-    stream->bytesRead += stream->Read(&value, 4);
-    m_eBankDir = value;
-    stream = (Stream*)source->GetBinaryStream();
-    stream->bytesRead += stream->Read(&m_fMaxBankAngle, 4);
-    stream = (Stream*)source->GetBinaryStream();
-    stream->bytesRead += stream->Read(&m_fSmoothing, 4);
-    stream = (Stream*)source->GetBinaryStream();
-    stream->bytesRead += stream->Read(&m_sFollowAxis, 2);
-    source->ResetStreamState();
-    source->ResetStreamState();
+    NiKeyBasedInterpolator::LoadBinary(stream);
+    NiTrackStream::Read(stream, m_uFlags);
+    NiTrackStream::Read(stream, m_eBankDir);
+    NiTrackStream::Read(stream, m_fMaxBankAngle);
+    NiTrackStream::Read(stream, m_fSmoothing);
+    NiTrackStream::Read(stream, m_sFollowAxis);
+    // Path and percent are deferred links; LinkObject consumes them in order.
+    stream.ReadLinkID();
+    stream.ReadLinkID();
 }
 
-struct FNV_WriteStream;
-typedef int(__cdecl* FNV_WriteFn)(FNV_WriteStream* stream, void* data, int size, int* written, int flag);
-
-struct FNV_WriteStream
-{
-    int unk00;
-    int m_uiItemCount;
-    void* unk08;
-    FNV_WriteFn m_pfn;
-};
-
-struct StreamBase { void NiKeyBasedInterpolator_LinkObject(NiStream*); void NiKeyBasedInterpolator_LinkObject(NiStream&); };
-
-// The single write the record layout performs: hand the payload and its size
-// to the stream's callback and accumulate the byte count it returns.
-static __forceinline void FNV_WriteField(FNV_WriteStream* pWriter, void* pData, int nSize)
-{
-    int n = nSize;
-    int r = pWriter->m_pfn(pWriter, pData, n, &n, 1);
-    pWriter->m_uiItemCount += r;
-}
-
-// Writes unk0c, unk38, unk28, unk2c and unk30 to the stream's writer, then calls f12 with unk18 and unk1c after FUN_00a95ca0.
 // @fnv 0x00a3ef70
-// pdb: NiPathInterpolator::SaveBinary | NiPathInterpolator.obj | retail, object-file run extension, low
-// pdb params: kStream
-void NiPathInterpolator::WriteToStream(NiStream* pStream)
+void NiPathInterpolator::SaveBinary(NiStream& stream)
 {
-    ((StreamBase*)this)->NiKeyBasedInterpolator_LinkObject(pStream);
-    FNV_WriteField((FNV_WriteStream*)pStream->GetWriter(), &m_uFlags, 2);
-    FNV_WriteField((FNV_WriteStream*)pStream->GetWriter(), &m_eBankDir, 4);
-    FNV_WriteField((FNV_WriteStream*)pStream->GetWriter(), &m_fMaxBankAngle, 4);
-    FNV_WriteField((FNV_WriteStream*)pStream->GetWriter(), &m_fSmoothing, 4);
-    FNV_WriteField((FNV_WriteStream*)pStream->GetWriter(), &m_sFollowAxis, 2);
-    pStream->SaveLinkID(reinterpret_cast<const NiObject*>(m_spPathData));
-    pStream->SaveLinkID(reinterpret_cast<const NiObject*>(m_spPctData));
+    NiKeyBasedInterpolator::SaveBinary(stream);
+    NiTrackStream::Write(stream, m_uFlags);
+    NiTrackStream::Write(stream, m_eBankDir);
+    NiTrackStream::Write(stream, m_fMaxBankAngle);
+    NiTrackStream::Write(stream, m_fSmoothing);
+    NiTrackStream::Write(stream, m_sFollowAxis);
+    stream.SaveLinkID(m_spPathData);
+    stream.SaveLinkID(m_spPctData);
 }
 
 __declspec(dllimport) long __stdcall InterlockedIncrement(long* p);
 __declspec(dllimport) long __stdcall InterlockedDecrement(long* p);
-extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 void* __cdecl NiMalloc(unsigned int);
 
 __forceinline void NiRefObject::IncRefCount()
@@ -366,50 +263,20 @@ __forceinline void NiRefObject::DecRefCount()
         DeleteThis();
 }
 
-template <class T> __forceinline NiPointer<T>::operator T*() const
-{
-    return m_pObject;
-}
-template <class T> __forceinline T* NiPointer<T>::operator->() const
-{
-    return m_pObject;
-}
-template <class T> __forceinline NiPointer<T>& NiPointer<T>::operator=(T* pObject)
-{
-    if (m_pObject != pObject)
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-        m_pObject = pObject;
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    return *this;
-}
-
-struct NiInterpolatorBase
-{
-    void CopyMemberData(NiInterpolatorBase* pDest, CloningProcess& kCloning);
-};
-
-// Preserve the ownership operations of the pointer fields represented as raw pointers in the shared layout.
-template <class T> static __forceinline NiPointer<NiPosData>& NiPathPointer(T*& value)
-{
-    return (NiPointer<NiPosData>&)value;
-}
 template <class T> static __forceinline void IncrementPathPointer(T* value) throw()
 {
     if (value)
         value->IncRefCount();
 }
-template <class T, class U> static __forceinline void AssignPathPointer(T*& slot, U* value)
+template <class T> static void AssignPathPointer(T*& slot, T* value)
 {
-    if (slot != value)
-    {
-        if (slot) ((NiObject*)slot)->DecRefCount();
-        slot = (T*)value;
-        if (slot) ((NiObject*)slot)->IncRefCount();
-    }
+    if (slot == value)
+        return;
+    if (slot)
+        slot->DecRefCount();
+    slot = value;
+    if (slot)
+        slot->IncRefCount();
 }
 inline void NiPathInterpolator::SetBit(bool value, unsigned short mask)
 {
@@ -421,7 +288,6 @@ inline unsigned short NiPathInterpolator::GetField(unsigned short mask, unsigned
 inline bool NiPathInterpolator::GetConstVelocity() const { return (GetField(0x10, 4) & 1) != 0; }
 inline bool NiPathInterpolator::GetCVDataNeedsUpdate() const { return GetBit(1); }
 inline void NiPathInterpolator::SetCVDataNeedsUpdate(bool value) { SetBit(value, 1); }
-inline bool NiPathInterpolator::GetFollow() const { return (bool)GetField(0x20, 5); }
 inline bool NiPathInterpolator::TimeHasChanged(float time) const { return m_fLastTime != time; }
 inline void NiPathInterpolator::SetConstVelocity(bool b)
 {
@@ -440,14 +306,14 @@ inline PositionKeyInterpolator* NiPathInterpolator::GetPathKeys(unsigned int& co
 // pdb: NiPathInterpolator::CopyMembers | NiPathInterpolator.obj | retail, object-file run extension, low
 // pdb params: pkDest, kCloning
 // pdb locals: uiNumPathKeys, ePathType, ucSize, uiDestSize
-void NiPathInterpolator::CopyMembers_00a3f2f0(NiPathInterpolator* pDest, CloningProcess& kCloning)
+void NiPathInterpolator::CopyMembers(NiPathInterpolator* pDest, CloningProcess& kCloning)
 {
-    ((NiInterpolatorBase*)this)->CopyMemberData((NiInterpolatorBase*)pDest, kCloning);
+    NiObject::CopyMemberData(pDest, kCloning);
     pDest->m_uFlags = m_uFlags;
-    if (NiPathPointer(m_spPathData))
-        NiPathPointer(pDest->m_spPathData) = (NiPosData*)NiPathPointer(m_spPathData)->MakeClone(kCloning);
-    if (NiPathPointer(m_spPctData))
-        NiPathPointer(pDest->m_spPctData) = (NiPosData*)NiPathPointer(m_spPctData)->MakeClone(kCloning);
+    if (m_spPathData)
+        AssignPathPointer(pDest->m_spPathData, static_cast<NiPosData*>(m_spPathData->MakeClone(kCloning)));
+    if (m_spPctData)
+        AssignPathPointer(pDest->m_spPctData, static_cast<NiFloatData*>(m_spPctData->MakeClone(kCloning)));
     pDest->SetBit(GetBit(4), 4);
     pDest->SetBit(GetBit(8), 8);
     pDest->m_eBankDir = m_eBankDir;
@@ -473,7 +339,7 @@ NiObject* NiPathInterpolator::MakeClone(CloningProcess& kCloning)
 {
     void* memory = NiObject::operator new(sizeof(NiPathInterpolator));
     NiPathInterpolator* pkClone = memory ? ::new (memory) NiPathInterpolator(0, 0) : 0;
-    CopyMemberData(pkClone, kCloning);
+    CopyMembers(pkClone, kCloning);
     return pkClone;
 }
 
@@ -579,7 +445,7 @@ static const float kNegMax = -3.402823466e+38f;
 __declspec(noinline) NiPathInterpolator::NiPathInterpolator(NiPosData* pkPathData, NiFloatData* pkPctData)
     : m_spPathData(pkPathData),
       m_spPctData((IncrementPathPointer(m_spPathData), pkPctData)),
-      m_kRotation((IncrementPathPointer((NiFloatData*)m_spPctData), NiInterpolator::INVALID_QUATERNION)),
+      m_kRotation((IncrementPathPointer(m_spPctData), NiInterpolator::INVALID_QUATERNION)),
       m_kPosition()
 {
     m_kPosition = NiInterpolator::INVALID_POINT3;
@@ -597,7 +463,6 @@ __declspec(noinline) NiPathInterpolator::NiPathInterpolator(NiPosData* pkPathDat
 }
 
 #include <math.h>
-extern double DAT_01032980;
 
 // Normalizes fTime to [0,1], locates the path key segment containing the target distance, and refines the local parameter via Newton iteration.
 // @fnv 0x00a3ea60
@@ -642,8 +507,8 @@ void NiPathInterpolator::GetPercentLoc(float fPercent, unsigned int& uiI1, unsig
     }
     for (int it = 0; it < 32; it++)
     {
-        float fError = NiPathInterpolator_PathLength(i1, i2, fLocalTime) - fAccumulatedDistance;
-        if ((float)fabs(fError) <= DAT_01032980)
+        float fError = PathLength(i1, i2, fLocalTime) - fAccumulatedDistance;
+        if (fabs(fError) <= 0.0001f)
             break;
         fLocalTime = (float)(fLocalTime - fError / PathSpeed(i1, i2, fLocalTime));
     }
@@ -652,51 +517,20 @@ void NiPathInterpolator::GetPercentLoc(float fPercent, unsigned int& uiI1, unsig
     fNormTime = fLocalTime;
 }
 
-struct AnimInfo
-{
-    unsigned int count;
-    int type;
-    MyPosKey* keys;
-};
-static __forceinline AnimInfo ComputePositionAtTime(const NiPosData* data)
-{
-    AnimInfo info;
-    info.count = data->m_uiNumKeys;
-    info.type = data->m_eType;
-    info.keys = (MyPosKey*)data->m_pkKeys;
-    return info;
-}
-typedef float (*CurvatureFunction)(MyPosKey*, unsigned int);
-extern CurvatureFunction DAT_011f3d38[];
-
-// Reads path data from a stream, updates constant-velocity state, and computes curvature from the path object's position keys.
 // @fnv 0x00a3ee80
-// src: GAMEBRYO_LIB 0x00a3ee80
-// pdb: NiPathInterpolator::LinkObject | NiPathInterpolator.obj | retail, object-file run extension, low
-// pdb params: kStream
-// pdb locals: uiNumPathKeys, pkPathKeys, ePathType, ucSize, pfnCF
-void NiPathInterpolator::LinkObject_00a3ee80(NiStream& stream)
+void NiPathInterpolator::LinkObject(NiStream& stream)
 {
-    ((StreamBase*)this)->NiKeyBasedInterpolator_LinkObject(stream);
-    AssignPathPointer(m_spPathData, (NiPosData*)stream.GetLoadedObject());
-    AssignPathPointer(m_spPctData, stream.GetLoadedObject());
+    NiKeyBasedInterpolator::LinkObject(stream);
+    AssignPathPointer(m_spPathData, static_cast<NiPosData*>(stream.GetLoadedObject()));
+    AssignPathPointer(m_spPctData, static_cast<NiFloatData*>(stream.GetLoadedObject()));
     SetCVDataNeedsUpdate(true);
-    if (GetConstVelocity() && GetCVDataNeedsUpdate())
+    if (GetConstVelocity())
+        SetConstantVelocityData();
+    if (m_spPathData && m_spPathData->m_uiNumKeys)
     {
-        m_fTotalLength = GetAccumulatedValue();
-        SetCVDataNeedsUpdate(false);
-    }
-    if (m_spPathData)
-    {
-        AnimInfo info = ComputePositionAtTime((NiPosData*)(NiPosData*)m_spPathData);
-        unsigned int count = info.count;
-        int type = info.type;
-        MyPosKey* keys = info.keys;
-        if (count > 0)
-        {
-            CurvatureFunction curvature = DAT_011f3d38[type];
-            *(float*)&unk34 = curvature(keys, count);
-        }
+        using Curvature = float (__cdecl*)(PositionKeyInterpolator*, unsigned);
+        const FnvKeys::View<Curvature> curve{FnvKeys::Curvature, NiAnimationKey::POSKEY * FnvKeys::Modes};
+        m_fPathLength = curve[m_spPathData->m_eType](m_spPathData->m_pkKeys, m_spPathData->m_uiNumKeys);
     }
 }
 
@@ -721,21 +555,13 @@ inline void NiQuatTransform::MakeInvalid()
     m_fScale = qy = m_kTranslate = kInvalidValue;
 }
 
-// The shared declaration lacks the original no-alias call annotation.
-struct PathKeySearch
-{
-    __declspec(noalias) void FindKeyPair(float, int&, int&, float&);
-};
-
 // Computes the path position and optional rotation at fTime, writes them into kValue, and returns whether the transform was updated.
 // @fnv 0x00a3f120
 // pdb: NiPathInterpolator::Update | NiPathInterpolator.obj | retail, object-file run extension, low
 // pdb params: fTime, pkInterpTarget, kValue
 // pdb locals: fNormTime, uiNumPathKeys, pkPathKeys, uiNumPctKeys, ui2, pkPctKeys, fPct, ePctType, ePathType, ucPctSize, ucPathSize, ui1, kRefFrame
-bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET* pkTarget, NiQuatTransform& arValue)
-
+bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET*, NiQuatTransform& kValue)
 {
-    NiQuatTransform& kValue = arValue;
     if (!TimeHasChanged(fTime))
     {
         if (PointEquals(m_kPosition, NiInterpolator::INVALID_POINT3))
@@ -749,34 +575,18 @@ bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET* pkTarget, NiQ
         return true;
     }
 
-    unsigned int uiNumKeys;
-    int eType;
-    unsigned char ucSize;
-    void* pkKeys = 0;
-    if (m_spPctData)
-        {
-        uiNumKeys = ((NiFloatData*)m_spPctData)->m_uiNumKeys;
-        eType = ((NiFloatData*)m_spPctData)->m_eType;
-        ucSize = ((NiFloatData*)m_spPctData)->m_ucKeySize;
-        pkKeys = ((NiFloatData*)m_spPctData)->m_pkKeys;
-    }
-    if (!pkKeys)
+    if (!m_spPctData || !m_spPctData->m_pkKeys || !m_spPathData || !m_spPathData->m_pkKeys)
         return false;
-    void* pkPathKeys = 0;
-    if (m_spPathData)
-        pkPathKeys = m_spPathData->m_pkKeys;
-    if (!pkPathKeys)
-        return false;
-    float fPct = NiFloatKey::InterpolatePosition(fTime, pkKeys,
-        static_cast<NiAnimationKey::KeyType>(eType), uiNumKeys, m_uiPercentKeyCount, ucSize);
+    float fPct = NiFloatKey::InterpolatePosition(fTime, m_spPctData->m_pkKeys,
+        m_spPctData->m_eType, m_spPctData->m_uiNumKeys, m_uiPercentKeyCount, m_spPctData->m_ucKeySize);
 
-    int iI1, iI2;
-    ((PathKeySearch*)this)->FindKeyPair(fPct, iI1, iI2, fPct);
+    unsigned iI1, iI2;
+    FindKeyPair(fPct, iI1, iI2, fPct);
 
     if (GetFollow())
     {
         NiMatrix3 kRot;
-        CalcRefFrame(iI1, iI2, fPct, kRot);
+        CalcRefFrame(iI1, iI2, fPct, &kRot);
         m_kRotation.FromRotationMatrix(kRot);
     }
 
@@ -790,51 +600,30 @@ bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET* pkTarget, NiQ
     return true;
 }
 
-#include <string.h>
-template <class T> static __forceinline NiPointer<NiObject>& EqualityPointer(T*& value)
-{
-    return (NiPointer<NiObject>&)value;
-}
-
-// Compares base equality, path objects and interpolator, path lengths, total length, point count, flags, and timing state.
 // @fnv 0x00a3e7b0
-// src: XBOX_PDB 0x00a3e7b0
-// pdb: NiPathInterpolator::IsEqual | NiPathInterpolator.obj | retail, object-file gap fill, high
-// pdb params: pkObject
-// pdb locals: pkDest, uiNumPathKeys, uiCount, ePathType, ucPathSize
-bool NiPathInterpolator::IsEqual_00a3e7b0(NiObject* pkObject)
+bool NiPathInterpolator::IsEqual(NiObject* other) const
 {
-    if (!BaseIsEqual(pkObject))
+    if (!NiObject::IsEqual(other))
+        return false;
+    const auto* path = static_cast<NiPathInterpolator*>(other);
+    if ((m_spPathData != nullptr) != (path->m_spPathData != nullptr) ||
+        (m_spPathData && !m_spPathData->IsEqual(path->m_spPathData)))
+        return false;
+    if ((m_spPctData != nullptr) != (path->m_spPctData != nullptr) ||
+        (m_spPctData && !m_spPctData->IsEqual(path->m_spPctData)))
         return false;
 
-    NiPathInterpolator* pkPath = (NiPathInterpolator*)pkObject;
-
-    if ((EqualityPointer(m_spPathData) && !EqualityPointer(pkPath->m_spPathData)) || (!EqualityPointer(m_spPathData) && EqualityPointer(pkPath->m_spPathData)) ||
-        (EqualityPointer(m_spPathData) && !EqualityPointer(m_spPathData)->IsEqual(EqualityPointer(pkPath->m_spPathData))))
+    if ((m_pfPartialLength != nullptr) != (path->m_pfPartialLength != nullptr))
         return false;
-
-    if ((EqualityPointer(m_spPctData) && !EqualityPointer(pkPath->m_spPctData)) || (!EqualityPointer(m_spPctData) && EqualityPointer(pkPath->m_spPctData)) ||
-        (EqualityPointer(m_spPctData) && !EqualityPointer(m_spPctData)->IsEqual(EqualityPointer(pkPath->m_spPctData))))
-        return false;
-
-    int uiNumKeys;
-    int eType;
-    char ucSize;
-    float* pfPartialLength = m_pfPartialLength;
-    if ((m_pfPartialLength && !pkPath->m_pfPartialLength) || (!m_pfPartialLength && pkPath->m_pfPartialLength) ||
-        (m_pfPartialLength && (GetPathKeys(uiNumKeys, eType, ucSize),
-                             memcmp(pfPartialLength, pkPath->m_pfPartialLength, uiNumKeys * sizeof(float)) != 0)))
-        return false;
-
-    if (m_fTotalLength != pkPath->m_fTotalLength || GetBit(1) != pkPath->GetBit(1) ||
-        GetBit(2) != pkPath->GetBit(2) || m_eBankDir != pkPath->m_eBankDir ||
-        GetBit(4) != pkPath->GetBit(4) || GetBit(8) != pkPath->GetBit(8) || GetBit(16) != pkPath->GetBit(16) ||
-        GetBit(32) != pkPath->GetBit(32) || m_fMaxBankAngle != pkPath->m_fMaxBankAngle ||
-        m_fSmoothing != pkPath->m_fSmoothing || m_sFollowAxis != pkPath->m_sFollowAxis ||
-        GetBit(64) != pkPath->GetBit(64))
-        return false;
-
-    return true;
+    if (m_pfPartialLength)
+    {
+        const unsigned count = m_spPathData ? m_spPathData->m_uiNumKeys : 0;
+        if (std::memcmp(m_pfPartialLength, path->m_pfPartialLength, count * sizeof(float)))
+            return false;
+    }
+    return m_fTotalLength == path->m_fTotalLength && (m_uFlags & 0x7f) == (path->m_uFlags & 0x7f) &&
+           m_eBankDir == path->m_eBankDir && m_fMaxBankAngle == path->m_fMaxBankAngle &&
+           m_fSmoothing == path->m_fSmoothing && m_sFollowAxis == path->m_sFollowAxis;
 }
 
 inline void NiMatrix3::SetCol(unsigned int column, const NiPoint3& point)
@@ -876,7 +665,6 @@ struct PathBlend
     FV3* __thiscall FUN_00439e90(FV3*, const FV3*);
 };
 extern char DAT_011a9448;
-extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 extern float DAT_011f3e40;
 extern unsigned int DAT_011f3e44;
 extern float DAT_01097304;

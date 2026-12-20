@@ -184,18 +184,12 @@ bool FUN_0058cac0_Class::IsFlag20Set() const
     return (*reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0x44) & 0x20) ? true : false;
 }
 
-struct FUN_00573eb0_Class
-{
-    int NiPathInterpolator_GetBit(int);
-    int NiPathInterpolator_GetFollow();
-};
+#include "../../include/NiPathInterpolator.h"
 
 // @fnv 0x0058cae0
-// src: XBOX_PDB 0x0058cae0
-// pdb: NiPathInterpolator::GetFollow | BGSCameraShot.obj | debug, upstream name already matches, high
-int FUN_00573eb0_Class::NiPathInterpolator_GetFollow()
+bool NiPathInterpolator::GetFollow() const
 {
-    return NiPathInterpolator_GetBit(0x20);
+    return (m_uFlags & 0x20) != 0;
 }
 
 struct FUN_0058cba0_class

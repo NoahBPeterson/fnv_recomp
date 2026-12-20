@@ -147695,8 +147695,6 @@
     "?DAT_011f21d4@@3MA": "0x011f21d4",
     "?DAT_011f21f0@@3PAUHost56@@A": "0x011f21f0",
     "?DAT_011f2250@@3UVATSLocation@@A": "0x011f2250",
-    "?DAT_011f3e48@@3HA": "0x011f3e48",
-    "?DAT_011f3e50@@3HA": "0x011f3e50",
     "?DAT_011f426c@@3VNiPoint3@@A": "0x011f426c",
     "?DecomposeToEulerAngles@Rotation@@QAEXPAM00@Z": "0x00a592c0",
     "?TESForm_QEndianSwapOnSave@@YA_NXZ": "0x00401500",
@@ -147728,11 +147726,9 @@
     "?TESObjectREFR_GetOrientation@Host56@@QAE?AUM3@@XZ": "0x0056fa00",
     "?ProcessState_0058c2e0@CameraShotLegacyData@@QAEXXZ": "0x0058c2e0",
     "?BGSCameraShot_CAMERA_SHOT_DATA_Endian@BGSCameraShot__CAMERA_SHOT_DATA@@QAEXXZ": "0x0058c3c0",
-    "?NiPathInterpolator_GetFollow@Lookup2@@QAE_NXZ": "0x0058cae0",
     "?EffectSetting_IsFlagSetAny@VatsSub@@QAE_NH@Z": "0x0058cba0",
     "?Warning_005b5e40@@YAHPBD0@Z": "0x005b5e40",
     "?ComputeValue_0063c8a0@NiPoint3@@QAEPAV1@ABV1@@Z": "0x0063c8a0",
-    "?NiObject_DynamicCast@@YAPAXPAX0@Z": "0x00653270",
     "?FUN_0066b0d0@NodePtrObj@@QAEXPAX@Z": "0x0066b0d0",
     "?NiAVObject_GetRotate_006a9540@CameraNode@@QAEPAURotation@@XZ": "0x006a9540",
     "?NiAVObject_GetRotate_006a9540@Node60@@QAEPAUHost56@@XZ": "0x006a9540",
@@ -147807,7 +147803,11 @@
     "?IsKindOfType@NiObject@@QBE_NPBVNiRTTI@@@Z": "0x006532c0",
     "?SingleInterp@NiControllerTypes@@3VNiRTTI@@A": "0x011f3714",
     "?GetController@NiAVObject@@QAEPAVNiTimeController@@PBVNiRTTI@@@Z": "0x00a5c570",
-    "?GetRotData@NiTransformInterpolator@@QBEPAVTimedRotationKey@@AAIAAW4KeyType@NiAnimationKey@@AAE@Z": "0x0058cb00"
+    "?GetRotData@NiTransformInterpolator@@QBEPAVTimedRotationKey@@AAIAAW4KeyType@NiAnimationKey@@AAE@Z": "0x0058cb00",
+    "?DynamicCast@NiObject@@QAEPAV1@PBVNiRTTI@@@Z": "0x00653290",
+    "?GetFollow@NiPathInterpolator@@QBE_NXZ": "0x0058cae0",
+    "?ms_RTTI@NiPathInterpolator@@2VNiRTTI@@B": "0x011f3e48",
+    "?ms_RTTI@NiTransformInterpolator@@2VNiRTTI@@B": "0x011f3e50"
    },
    "eh_tails": [
     {
@@ -286428,7 +286428,7 @@
    "functions": [
     {
      "address": "0x00a3cc40",
-     "symbol": "?SetFloatDataRange@@YIXPAVNiFloatData@@PAXMM@Z",
+     "symbol": "?GuaranteeKeysAtStartAndEnd@NiFloatData@@QAEXMM@Z",
      "size": 64
     },
     {
@@ -286508,7 +286508,8 @@
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
     "?CopySequence@NiAnimationKey@@SAXW4KeyContent@1@W4KeyType@1@PBXIMMAAPAXAAI@Z": "0x00a3d630",
-    "?GuaranteeKeyAtStartAndEnd@NiAnimationKey@@SAXW4KeyContent@1@W4KeyType@1@AAPAXAAIMM@Z": "0x00a3d930"
+    "?GuaranteeKeyAtStartAndEnd@NiAnimationKey@@SAXW4KeyContent@1@W4KeyType@1@AAPAXAAIMM@Z": "0x00a3d930",
+    "?GuaranteeKeysAtStartAndEnd@NiFloatData@@QAEXMM@Z": "0x00a3cc40"
    }
   },
   {
@@ -287369,7 +287370,7 @@
     },
     {
      "address": "0x00a3e680",
-     "symbol": "?NiPathInterpolator_PathLength@FUN_00a3e680_shell@@QAEMHHM@Z",
+     "symbol": "?PathLength@NiPathInterpolator@@QAEMIIM@Z",
      "size": 109
     },
     {
@@ -287419,8 +287420,6 @@
     "?DAT_01015f5c@@3MB": "0x01015f5c",
     "?NiInterpController_INVALID_TIME@@3MA": "0x01096324",
     "?DAT_01096ce0@@3MB": "0x01096ce0",
-    "?DAT_011a8538@@3PAMA": "0x011a8538",
-    "?DAT_011a854c@@3PAMA": "0x011a854c",
     "?DAT_011f3724@@3_NA": "0x011f3724",
     "?DAT_011f3725@@3EA": "0x011f3725",
     "?DAT_011f426c@@3VNiPoint3@@B": "0x011f426c",
@@ -287445,7 +287444,6 @@
     "?LinkObject@NiInterpController@@UAEXAAUNiStream@@@Z": "0x00c9a6b0",
     "?NiStricmp@@YAHPBD0@Z": "0x00AA1360",
     "?RegisterInterpStreamables@@YA_NXZ": "0x00a2f8b0",
-    "?NiPathInterpolator_PathSpeed@FUN_00a3e680_shell@@QAEMHHM@Z": "0x00a3e5f0",
     "?SetFloatValue@NiFloatInterpolator@@QAEXM@Z": "0x00a3c500",
     "?SetMorphData@NiGeomMorpherController@@QAEXPAVNiMorphData@@_N@Z": "0x00a3ba10",
     "?SetTarget@NiTimeController@@UAEXPAVNiObjectNET@@@Z": "0x00a6d450",
@@ -287473,7 +287471,9 @@
     "?GetColorKeyCount@NiColorInterpolator@@UBEIG@Z": "0x00a3bc00",
     "?GetColorKeySize@NiColorInterpolator@@UBEEG@Z": "0x00a3bc20",
     "?GetKeyContent@NiColorInterpolator@@UBE?AW4KeyContent@NiAnimationKey@@G@Z": "0x00a3bbf0",
-    "?GetKeyType@NiColorInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3bc10"
+    "?GetKeyType@NiColorInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3bc10",
+    "?PathLength@NiPathInterpolator@@QAEMIIM@Z": "0x00a3e680",
+    "?PathSpeed@NiPathInterpolator@@QAEMIIM@Z": "0x00a3e5f0"
    }
   },
   {
@@ -289451,17 +289451,17 @@
     },
     {
      "address": "0x00a3dc50",
-     "symbol": "?GuaranteeTimeRange_00a3dc50@NiPathInterpolator@@QAEXMM@Z",
+     "symbol": "?SetActiveTimeRange@NiPathInterpolator@@UAEXMM@Z",
      "size": 33
     },
     {
      "address": "0x00a3dc80",
-     "symbol": "?ProcessClone_00a3dc80@NiPathInterpolator@@QAEXAAVCloningProcess@@@Z",
+     "symbol": "?ProcessClone@NiPathInterpolator@@UAEXAAVCloningProcess@@@Z",
      "size": 49
     },
     {
      "address": "0x00a3dcc0",
-     "symbol": "?RegisterStreamables_00a3dcc0@NiPathInterpolator@@QAE_NPAX@Z",
+     "symbol": "?RegisterStreamables@NiPathInterpolator@@UAE_NAAUNiStream@@@Z",
      "size": 60
     },
     {
@@ -289471,7 +289471,7 @@
     },
     {
      "address": "0x00a3ddf0",
-     "symbol": "?GenPathInterp@NiPathInterpolator@@QAEPAXPAXHHM@Z",
+     "symbol": "?GenPathInterp@NiPathInterpolator@@QAE?AVNiPoint3@@IIM@Z",
      "size": 81
     },
     {
@@ -289481,7 +289481,7 @@
     },
     {
      "address": "0x00a3e7b0",
-     "symbol": "?IsEqual_00a3e7b0@NiPathInterpolator@@QAE_NPAVNiObject@@@Z",
+     "symbol": "?IsEqual@NiPathInterpolator@@UBE_NPAVNiObject@@@Z",
      "size": 462
     },
     {
@@ -289501,17 +289501,17 @@
     },
     {
      "address": "0x00a3ed90",
-     "symbol": "?ReadFromStream@NiPathInterpolator@@QAEXPAUNiStream@@@Z",
+     "symbol": "?LoadBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z",
      "size": 231
     },
     {
      "address": "0x00a3ee80",
-     "symbol": "?LinkObject_00a3ee80@NiPathInterpolator@@QAEXAAUNiStream@@@Z",
+     "symbol": "?LinkObject@NiPathInterpolator@@UAEXAAUNiStream@@@Z",
      "size": 230
     },
     {
      "address": "0x00a3ef70",
-     "symbol": "?WriteToStream@NiPathInterpolator@@QAEXPAUNiStream@@@Z",
+     "symbol": "?SaveBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z",
      "size": 233
     },
     {
@@ -289526,7 +289526,7 @@
     },
     {
      "address": "0x00a3f2f0",
-     "symbol": "?CopyMembers_00a3f2f0@NiPathInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z",
+     "symbol": "?CopyMembers@NiPathInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z",
      "size": 440
     },
     {
@@ -289536,7 +289536,7 @@
     },
     {
      "address": "0x00a3f4d0",
-     "symbol": "?AppendString@NiPathInterpolator@@QAEXPAUStrArr@@@Z",
+     "symbol": "?GetViewerStrings@NiPathInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 74
     },
     {
@@ -289548,18 +289548,8 @@
    "symbols": {
     "??0NiObjectA3F@@QAE@PAX0@Z": "0x00a3f060",
     "??2NiObjectA3F@@SAPAXI@Z": "0x00aa13e0",
-    "?AppendString@TargetHolder@@QAEXPAUStrArr@@@Z": "0x00a3f4d0",
-    "?CloneObject@NiOwnerA3F@@QAEPAVNiObjectA3F@@AAVNiCloningProcessA3F@@@Z": "0x00a3f520",
-    "?Destroy@FUN_00a3e980_shell@@QAEPAXI@Z": "0x00a3e980",
-    "?CalcRefFrame@PathMotion@fnv_00a3de50@@QAEXIIMPAUFM3@2@@Z": "0x00a3de50",
-    "?ProcessClone_00a3dc80@FUN_00a3dc80_shell@@QAEXAAVCloningProcess@@@Z": "0x00a3dc80",
     "?GetPercentLoc@PathInterpExt@@QAEXMAAI0AAM@Z": "0x00a3ea60",
     "?FUN_00a3f060@FUN_00a3f060_shell@@QAEPAXFF@Z": "0x00a3f060",
-    "?CopyMembers_00a3f2f0@NiPathInterp@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a3f2f0",
-    "?FindKeyPair@PathInterpExt@@QAEXMAAI0AAM@Z": "0x00a3ec30",
-    "?ReadFromStream@PathData@@QAEXPAUSource@@@Z": "0x00a3ed90",
-    "?UpdateTransform@NiPathInterpQ@@QAE_NMPAVNiObjectNETQ@@AAVNiQuatTransformQ@@@Z": "0x00a3f120",
-    "?WriteToStream@FNV_Writer@@QAEXPAUFNV_NiStream@@@Z": "0x00a3ef70",
     "_kNegMax": "0x01015f5c",
     "??0NiKeyBasedInterpolator@@QAE@XZ": "0x00a3ca10",
     "??1NiPathInterpolator@@UAE@XZ": "0x00a3dd40",
@@ -289567,43 +289557,21 @@
     "??3NiMemObject@@SAXPAXI@Z": "0x00aa1460",
     "??DNiMatrix3@@QBE?AV0@ABV0@@Z": "0x0043f8d0",
     "??_7NiPathInterpolator@@6B@": "0x0109720c",
-    "?BaseIsEqual@NiPathInterpolator@@QAE_NPAVNiObject@@@Z": "0x00c85800",
     "?CalcTotalLength@NiPathInterpolator@@QAEMXZ": "0x00a3e9a0",
     "?ComputeFrenetFrame@fnv_00a3de50@@YAXMPAUMyPosKey@@0IPAUFV3@1@11PAM@Z": "0x00a277c0",
-    "?CopyMemberData@NiInterpolatorBase@@QAEXPAU1@AAVCloningProcess@@@Z": "0x00aa0ab0",
-    "?CopyMemberData@NiPathInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a3f2f0",
-    "?DAT_01032980@@3NA": "0x01032980",
     "?DAT_01097304@fnv_00a3de50@@3MA": "0x01097304",
     "?DAT_011a9448@fnv_00a3de50@@3DA": "0x011a9448",
     "?DAT_011f3ca8@@3PAPAXA": "0x011f3ca8",
     "?DAT_011f3d38@@3PAP6AMPAUMyPosKey@@I@ZA": "0x011f3d38",
     "?DestroyIfOdd@FUN_00a3dac0_shell@@QAEPAXF@Z": "0x00a3dac0",
-    "?CalcRefFrame@NiPathInterpolator@@QAEXHHMAAVNiMatrix3@@@Z": "0x00a3de50",
     "?FUN_00439e90@FV3@fnv_00a3de50@@QBE?AU12@ABU12@@Z": "0x00439e90",
     "?FUN_004a3760@fnv_00a3de50@@YA?AUFV3@1@MABU21@@Z": "0x004a3760",
     "?FUN_004b3800@FV3@fnv_00a3de50@@QBE?AU12@ABU12@@Z": "0x004b3800",
-    "?FUN_00a3cbf0@FUN_00a3cbf0_shell@@QAEXPAUStrArr@@@Z": "0x00a3cbf0",
-    "?FUN_00a3cc40@FloatDataHelper@@QAEXMM@Z": "0x00a3cc40",
-    "?GenPathInterp@NiPathInterpolator@@QAE?AVNiPoint3@@HHM@Z": "0x00a3ddf0",
-    "?NiPathInterpolator_PathLength@NiPathInterpolator@@QAEMHHM@Z": "0x00a3e680",
-    "?NiKeyBasedInterpolator_LinkObject@StreamBase@@QAEXAAUNiStream@@@Z": "0x00a95ca0",
-    "?NiKeyBasedInterpolator_LinkObject@StreamBase@@QAEXPAUNiStream@@@Z": "0x00a95ca0",
-    "?NiKeyBasedInterpolator_LoadBinary@@YGXPAUNiStream@@@Z": "0x00aa0ac0",
-    "?BSPackedAdditionalGeometryData_RegisterStreamables@HC1Base@@QAE_NPAX@Z": "0x00aa0ad0",
-    "?FindKeyPair@PathKeySearch@@QAEXMAAH0AAM@Z": "0x00a3ec30",
     "?FromRotationMatrix@NiQuaternion@@QAEXABVNiMatrix3@@@Z": "0x00a6df40",
-    "?GetAccumulatedValue@NiPathInterpolator@@QAEMXZ": "0x00a3e9a0",
     "?GetLoadedObject@NiStream@@QAEPAVNiObject@@XZ": "0x00a63430",
-    "?GetPathKeys@NiPathInterpolator@@QAEHAAH0AAD@Z": "0x00a3dd00",
     "?MakeRotation@NiMatrix3@@QAEXMMMM@Z": "0x004168a0",
     "?NiMalloc@@YAPAXI@Z": "0x00aa1070",
     "?ProcessClone@NiObject@@UAEXAAVCloningProcess@@@Z": "0x00a5d430",
-    "?ResetStreamState@NiStream@@QAEXXZ": "0x00a645b0",
-    "?PathSpeed@NiPathInterpolator@@QAEMHHM@Z": "0x00a3e5f0",
-    "?SetAt@StrArr@@QAEXIAAPAD@Z": "0x0096ae90",
-    "?SetSize@StrArr@@QAEXI@Z": "0x0096ad30",
-    "?_FUN_00a7d330@@YAPADPBD@Z": "0x00a7d330",
-    "?_g_011f3e48@@3PBDB": "0x011f3e48",
     "?g_pathBankFactor@fnv_00a3de50@@3MA": "0x011f3e40",
     "?g_pathBankFactorInitialized@fnv_00a3de50@@3IA": "0x011f3e44",
     "_FUN_00a48fb0": "0x00a48fb0",
@@ -289613,7 +289581,6 @@
     "__imp_?InterlockedDecrement@@YGJPAJ@Z": "0x00fdf1c4",
     "__imp_?InterlockedIncrement@@YGJPAJ@Z": "0x00fdf1c0",
     "__real@bf800000": "0x01012054",
-    "_g_011f3e48": "0x011f3e48",
     "_g_011f3f68": "0x011f3f68",
     "_kInvalidValue": "0x01015f5c",
     "_memcpy": "0x00ec44d0",
@@ -289632,7 +289599,6 @@
     "?IsNiBoolInterpolator@NiInterpolator@@UBEPAVNiBoolInterpolator@@XZ": "0x00e7cd40",
     "?IsPoint3ValueSupported@NiInterpolator@@UBE_NXZ": "0x00ee8990",
     "?IsQuaternionValueSupported@NiInterpolator@@UBE_NXZ": "0x00ee8990",
-    "?IsTransformValueSupported@NiInterpolator@@UBE_NXZ": "0x00ee8990",
     "?ResolveTargetObject@NiInterpolator@@UAE_NPAVNiAVObjectPalette@@@Z": "0x00aa09d0",
     "?SetUpDependencies@NiInterpolator@@UAE_NXZ": "0x00b606e0",
     "?UpdateBool@NiInterpolator@@UAE_NMPAVNiObjectNET@@AA_N@Z": "0x00a57020",
@@ -289649,7 +289615,34 @@
     "?GetKeyAt@NiKeyBasedInterpolator@@QBEPAVNiAnimationKey@@IG@Z": "0x00a3ca80",
     "?GetKeyChannelCount@NiPathInterpolator@@UBEGXZ": "0x00c1ba40",
     "?GetKeyContent@NiPathInterpolator@@UBE?AW4KeyContent@NiAnimationKey@@G@Z": "0x00a3da80",
-    "?GetKeyType@NiPathInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3db10"
+    "?GetKeyType@NiPathInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3db10",
+    "??_GNiPathInterpolator@@UAEPAXI@Z": "0x00a3e980",
+    "?CalcRefFrame@NiPathInterpolator@@QAEXIIMPAVNiMatrix3@@@Z": "0x00a3de50",
+    "?CloneForTimeRange@NiPathInterpolator@@UAEPAVNiInterpolator@@MM@Z": "0x00a3e6f0",
+    "?CopyMemberData@NiObject@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00aa0ab0",
+    "?CopyMembers@NiPathInterpolator@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a3f2f0",
+    "?FindKeyPair@NiPathInterpolator@@QAEXMAAI0AAM@Z": "0x00a3ec30",
+    "?GenPathInterp@NiPathInterpolator@@QAE?AVNiPoint3@@IIM@Z": "0x00a3ddf0",
+    "?GetFollow@NiPathInterpolator@@QBE_NXZ": "0x0058cae0",
+    "?GetRTTI@NiPathInterpolator@@UBEPBVNiRTTI@@XZ": "0x00a3dde0",
+    "?GetViewerStrings@NiKeyBasedInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a3cbf0",
+    "?GetViewerStrings@NiPathInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a3f4d0",
+    "?GuaranteeKeysAtStartAndEnd@NiFloatData@@QAEXMM@Z": "0x00a3cc40",
+    "?IsEqual@NiPathInterpolator@@UBE_NPAVNiObject@@@Z": "0x00a3e7b0",
+    "?IsTransformValueSupported@NiPathInterpolator@@UBE_NXZ": "0x00b606e0",
+    "?LinkObject@NiPathInterpolator@@UAEXAAUNiStream@@@Z": "0x00a3ee80",
+    "?LoadBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z": "0x00a3ed90",
+    "?MakeClone@NiPathInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a3f520",
+    "?PathLength@NiPathInterpolator@@QAEMIIM@Z": "0x00a3e680",
+    "?PathSpeed@NiPathInterpolator@@QAEMIIM@Z": "0x00a3e5f0",
+    "?ProcessClone@NiPathInterpolator@@UAEXAAVCloningProcess@@@Z": "0x00a3dc80",
+    "?ReadLinkID@NiStream@@QAEXXZ": "0x00a645b0",
+    "?RegisterStreamables@NiPathInterpolator@@UAE_NAAUNiStream@@@Z": "0x00a3dcc0",
+    "?SaveBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z": "0x00a3ef70",
+    "?SetActiveTimeRange@NiPathInterpolator@@UAEXMM@Z": "0x00a3dc50",
+    "?SetConstantVelocityData@NiPathInterpolator@@QAEXXZ": "0x00a3ea40",
+    "?UpdateTransform@NiPathInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiQuatTransform@@@Z": "0x00a3f120",
+    "?ms_RTTI@NiPathInterpolator@@2VNiRTTI@@B": "0x011f3e48"
    }
   },
   {
@@ -290648,7 +290641,7 @@
     },
     {
      "address": "0x00a3e9a0",
-     "symbol": "?GetAccumulatedValue@FUN_00a3e9a0_cls@@QAEMXZ",
+     "symbol": "?CalcTotalLength@NiPathInterpolator@@QAEMXZ",
      "size": 147
     },
     {
@@ -290658,12 +290651,10 @@
     }
    ],
    "symbols": {
-    "?NiPathInterpolator_PathLength@FUN_00a3e9a0_cls@@QAEMIIM@Z": "0x00a3e680",
-    "?_NiMalloc_00aa1070@@YAPAXI@Z": "0x00aa1070",
-    "?_NiFree_00aa10f0@@YAXPAM@Z": "0x00aa10f0",
-    "?GetAccumulatedValue@FUN_00a3e9a0_cls@@QAEMXZ": "0x00a3e9a0",
     "_DAT_011f3cc0": "0x011f3cc0",
-    "?InterpolatePosition@TimedRotationKey@@SA?AVNiQuaternion@@MPAV1@W4KeyType@NiAnimationKey@@IAAIE@Z": "0x00a28740"
+    "?InterpolatePosition@TimedRotationKey@@SA?AVNiQuaternion@@MPAV1@W4KeyType@NiAnimationKey@@IAAIE@Z": "0x00a28740",
+    "?CalcTotalLength@NiPathInterpolator@@QAEMXZ": "0x00a3e9a0",
+    "?PathLength@NiPathInterpolator@@QAEMIIM@Z": "0x00a3e680"
    }
   },
   {
@@ -291823,7 +291814,6 @@
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
     "__real@c7efffffe0000000": "0x010241b0",
     "__real@ff7fffff": "0x01015f5c",
-    "_g_011f3ee0_arg1": "0x011f3e50",
     "??1NiKeyBasedInterpolator@@UAE@XZ": "0x00a3ca30",
     "??3NiMemObject@@SAXPAXI@Z": "0x00aa1460",
     "?AlwaysUpdate@NiInterpolator@@UBE_NXZ": "0x00ee8990",
@@ -291854,7 +291844,8 @@
     "?GetKeyChannelCount@NiTransformInterpolator@@UBEGXZ": "0x00a6a000",
     "?GetKeyContent@NiTransformInterpolator@@UBE?AW4KeyContent@NiAnimationKey@@G@Z": "0x00a3f570",
     "?GetKeyType@NiTransformInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3f600",
-    "?INVALID_FLOAT@NiInterpolator@@2MB": "0x0109a918"
+    "?INVALID_FLOAT@NiInterpolator@@2MB": "0x0109a918",
+    "?ms_RTTI@NiTransformInterpolator@@2VNiRTTI@@B": "0x011f3e50"
    }
   },
   {
@@ -448439,12 +448430,12 @@
     },
     {
      "address": "0x00fb4c90",
-     "symbol": "??__Eg_011f3e48@@YAXXZ",
+     "symbol": "??__E?ms_RTTI@NiPathInterpolator@@2VNiRTTI@@B@@YAXXZ",
      "size": 21
     },
     {
      "address": "0x00fb4cb0",
-     "symbol": "??__Eg_011f3e50@@YAXXZ",
+     "symbol": "??__E?ms_RTTI@NiTransformInterpolator@@2VNiRTTI@@B@@YAXXZ",
      "size": 21
     },
     {
@@ -452628,12 +452619,6 @@
     "?g_011f3750_arg0@@3QBDB": "0x1095e18",
     "?g_011f3750_arg1@@3QBDB": "0x11f4418",
     "?NiColorData_ms_RTTI@@3VGlobalObjectO2_00a7b610@@A": "0x11f3750",
-    "?g_011f3e48_arg0@@3QBDB": "0x1095c08",
-    "?g_011f3e48_arg1@@3QBDB": "0x11f3740",
-    "?g_011f3e48@@3VGlobalObjectO2_00a7b610@@A": "0x11f3e48",
-    "?g_011f3e50_arg0@@3QBDB": "0x1095b00",
-    "?g_011f3e50_arg1@@3QBDB": "0x11f3740",
-    "?g_011f3e50@@3VGlobalObjectO2_00a7b610@@A": "0x11f3e50",
     "?g_011f3e58_arg0@@3QBDB": "0x1095fec",
     "?g_011f3e58_arg1@@3QBDB": "0x11f36fc",
     "?g_011f3e58@@3VGlobalObjectO2_00a7b610@@A": "0x11f3e58",
@@ -455324,7 +455309,10 @@
     "??0NiRTTI@@QAE@PBDPBV0@@Z": "0x00a7b610",
     "??__E?ms_RTTI@NiBoolData@@2VNiRTTI@@B@@YAXXZ": "0x00fb53e0",
     "?ms_RTTI@NiBoolData@@2VNiRTTI@@B": "0x011f4054",
-    "?ms_RTTI@NiObject@@2VNiRTTI@@B": "0x011f4418"
+    "?ms_RTTI@NiObject@@2VNiRTTI@@B": "0x011f4418",
+    "?ms_RTTI@NiKeyBasedInterpolator@@2VNiRTTI@@B": "0x011f3740",
+    "?ms_RTTI@NiPathInterpolator@@2VNiRTTI@@B": "0x011f3e48",
+    "?ms_RTTI@NiTransformInterpolator@@2VNiRTTI@@B": "0x011f3e50"
    }
   },
   {
@@ -555608,7 +555596,7 @@
     },
     {
      "address": "0x0058cae0",
-     "symbol": "?NiPathInterpolator_GetFollow@FUN_00573eb0_Class@@QAEHXZ",
+     "symbol": "?GetFollow@NiPathInterpolator@@QBE_NXZ",
      "size": 21
     },
     {
@@ -555867,7 +555855,6 @@
     "?NiSqrt_004579e0@@YAMM@Z": "0x004579e0",
     "?ModelLoader_ReleaseFile@ModelLoader@@QAEXPBD@Z": "0x0045a5e0",
     "?TESFile_GetTESChunk@FUN_004726b0_class@@QAEHXZ": "0x004726b0",
-    "?NiPathInterpolator_GetBit@FUN_00573eb0_Class@@QAEHH@Z": "0x0047b4d0",
     "?FUN_00483710@FUN_00483370@@QAEXXZ": "0x00483710",
     "?TESForm_AddChunkArray@@YAXIPAXI@Z": "0x004856f0",
     "?TESForm_AddChunk_00485910@@YAXHH@Z": "0x00485910",
@@ -555955,7 +555942,8 @@
     "_memset": "0x00403d30",
     "$SG71612": "0x01032988",
     "?GetRotData@NiTransformInterpolator@@QBEPAVTimedRotationKey@@AAIAAW4KeyType@NiAnimationKey@@AAE@Z": "0x0058cb00",
-    "?GetRotAnim@NiTransformData@@QBEPAVTimedRotationKey@@AAIAAW4KeyType@NiAnimationKey@@AAE@Z": "0x0058cb60"
+    "?GetRotAnim@NiTransformData@@QBEPAVTimedRotationKey@@AAIAAW4KeyType@NiAnimationKey@@AAE@Z": "0x0058cb60",
+    "?GetFollow@NiPathInterpolator@@QBE_NXZ": "0x0058cae0"
    },
    "eh_tails": [
     {
@@ -591753,12 +591741,12 @@
     },
     {
      "address": "0x00a2a7f0",
-     "symbol": "?NiLinPosKey_Interpolate@@YAXMPBUS_00a2a7f0_Key@@0PAUS_00a2a7f0_V3@@@Z",
+     "symbol": "?NiLinPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z",
      "size": 145
     },
     {
      "address": "0x00a2a890",
-     "symbol": "?NiLinPosKey_InterpolateD1@@YAXMABUA2A890Key@@0AAVA2A890Point3@@@Z",
+     "symbol": "?NiLinPosKey_InterpolateD1@@YAXMPBVNiAnimationKey@@0PAX@Z",
      "size": 67
     },
     {
@@ -592178,17 +592166,17 @@
     },
     {
      "address": "0x00a3dd40",
-     "symbol": "??1FUN_00a3dd40@@UAE@XZ",
+     "symbol": "??1NiPathInterpolator@@UAE@XZ",
      "size": 157
     },
     {
      "address": "0x00a3e5f0",
-     "symbol": "?NiPathInterpolator_PathSpeed@TexelSampler@@QAEMIIM@Z",
+     "symbol": "?PathSpeed@NiPathInterpolator@@QAEMIIM@Z",
      "size": 132
     },
     {
      "address": "0x00a3ea40",
-     "symbol": "?NiPathInterpolator_SetConstantVelocityData@FUN_00a3ea40_cls@@QAEXXZ",
+     "symbol": "?SetConstantVelocityData@NiPathInterpolator@@QAEXXZ",
      "size": 28
     }
    ],
@@ -592200,13 +592188,11 @@
     "??0ControllerBase@sa359d0@@QAE@XZ": "0x00a2f8c0",
     "??0FUN_00a362f0@fnv_00a363b0@@QAE@XZ": "0x00a362f0",
     "??0NiKeyBasedInterpolator@@QAE@XZ": "0x00a3ca10",
-    "??1FUN_00a3ca30@@UAE@XZ": "0x00a3ca30",
     "??2ControllerBase@sa359d0@@SAPAXI@Z": "0x00aa13e0",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
     "??D@YA?AUTQuat@@MABU0@@Z": "0x00a2bc90",
     "??GTQuat@@QBE?AU0@ABU0@@Z": "0x00a6dba0",
     "??HTQuat@@QBE?AU0@ABU0@@Z": "0x00a6db70",
-    "??_7FUN_00a3dd40@@6B@": "0x0109720c",
     "??_7NiFloatInterpolator@@6B@": "0x01096f34",
     "??_H@YGXPAXIHP6EPAX0@Z@Z": "0x00401050",
     "?Alloc@Pool@fnv_00a2a5a0@@QAEPAXI@Z": "0x00aa3e40",
@@ -592284,8 +592270,6 @@
     "?NiBezPosKey_ComputeMaxCurvature@@YAXXZ": "0x00a28060",
     "?NiBoolKey_Equal@@YAXXZ": "0x00a291a0",
     "?NiLinFloatKey_Interpolate@@YAXMPBVNiPoint3@@0PAM@Z": "0x00a2a560",
-    "?NiLinPosKey_Interpolate@@YAXMPBUS_00a2a7f0_Key@@0PAUS_00a2a7f0_V3@@@Z": "0x00a2a7f0",
-    "?NiLinPosKey_InterpolateD1@@YAXMABUA2A890Key@@0AAVA2A890Point3@@@Z": "0x00a2a890",
     "?NiTCBPosKey_Interpolate@@YAXXZ": "0x00a2af70",
     "?NiTCBPosKey_InterpolateD2@@YAXMPBMIPAVLocalVector3@@@Z": "0x00a2b130",
     "?NiTCBPosKey_InterpolateD2@@YAXXZ": "0x00a2b130",
@@ -592327,13 +592311,11 @@
     "?ReleaseRefs@FUN_00a30700_T@@QAEXXZ": "0x00a30700",
     "?RemoveAll@?$NiTMapBase@V?$NiTPointerAllocator@I@@PBDPAVNiControllerSequence@@@@QAEXXZ": "0x00b601a0",
     "?RemoveAll@NiTFixedStringMap_NiAVObject___@@QAEXXZ": "0x00aa01f0",
-    "?NiPathInterpolator_PathSpeed@TexelSampler@@QAEMIIM@Z": "0x00a3e5f0",
     "?SelectKeyVec@@YAXMPBUKeyData@@0PAUKeyOut@@@Z": "0x00a2d3f0",
     "?SelectKeyVec@fnv_00a2d5b0@@YAXXZ": "0x00a2d3f0",
     "?SelectPayloadByThreshold@@YAXMPAUFUN_00a2cf20_Value@@0PAUFUN_00a2cf20_Payload@@@Z": "0x00a2cf20",
     "?SetValues@NiQuaternion@@QAEXMMMM@Z": "0x00a6db50",
     "?NiEulerRotKey_Insert@@YA_NMPAPAXPAH@Z": "0x00a29e40",
-    "?NiPathInterpolator_SetConstantVelocityData@FUN_00a3ea40_cls@@QAEXXZ": "0x00a3ea40",
     "?WriteFloatToStream@@YAXPAUNiStreamStandInW_blk_00a20000_o2@@PAUFUN_00a2ca60_Obj@@@Z": "0x00a26ef0",
     "?WriteFloatToStream@@YAXPAUSStream@@PAUSObj@@@Z": "0x00a26ef0",
     "?_NiFree@@YAXPAX@Z": "0x00aa10f0",
@@ -592363,9 +592345,7 @@
     "_FNV_array_ctor_iterator@16": "0x00401050",
     "_FNV_element_ctor": "0x00a29a70",
     "_Object_WriteKeyFields": "0x00a2ca60",
-    "__NiFree_00aa10f0": "0x00aa10f0",
     "_FUN_00fdad30": "0x00fdad30",
-    "_GetAccumulatedValue": "0x00a3e9a0",
     "_NiEulerRotKey_LoadBinary": "0x00a29fe0",
     "__CIsqrt": "0x00ec6040",
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
@@ -592493,7 +592473,36 @@
     "?GetInterpolatorTimeRange@NiKeyBasedInterpolator@@UBEXAAM0@Z": "0x00a3cac0",
     "?GetKeyContent@NiFloatInterpolator@@UBE?AW4KeyContent@NiAnimationKey@@G@Z": "0x00a38de0",
     "?GetKeyType@NiFloatInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3c3c0",
-    "?MakeClone@NiFloatInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a3c8d0"
+    "?MakeClone@NiFloatInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a3c8d0",
+    "??1NiPathInterpolator@@UAE@XZ": "0x00a3dd40",
+    "??_7NiPathInterpolator@@6B@": "0x0109720c",
+    "??_GNiPathInterpolator@@UAEPAXI@Z": "0x00a3e980",
+    "?CalcTotalLength@NiPathInterpolator@@QAEMXZ": "0x00a3e9a0",
+    "?CloneForTimeRange@NiPathInterpolator@@UAEPAVNiInterpolator@@MM@Z": "0x00a3e6f0",
+    "?GetChannelKeys@NiPathInterpolator@@UBEPAVNiAnimationKey@@G@Z": "0x00a3db40",
+    "?GetChannelPosed@NiPathInterpolator@@UBE_NG@Z": "0x00c9a420",
+    "?GetColorKeyCount@NiPathInterpolator@@UBEIG@Z": "0x00a3dae0",
+    "?GetColorKeySize@NiPathInterpolator@@UBEEG@Z": "0x00a3db70",
+    "?GetInterpolatorTimeRange@NiPathInterpolator@@UBEXAAM0@Z": "0x00a3dba0",
+    "?GetKeyChannelCount@NiPathInterpolator@@UBEGXZ": "0x00c1ba40",
+    "?GetKeyContent@NiPathInterpolator@@UBE?AW4KeyContent@NiAnimationKey@@G@Z": "0x00a3da80",
+    "?GetKeyType@NiPathInterpolator@@UBE?AW4KeyType@NiAnimationKey@@G@Z": "0x00a3db10",
+    "?GetRTTI@NiPathInterpolator@@UBEPBVNiRTTI@@XZ": "0x00a3dde0",
+    "?GetViewerStrings@NiPathInterpolator@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a3f4d0",
+    "?IsEqual@NiPathInterpolator@@UBE_NPAVNiObject@@@Z": "0x00a3e7b0",
+    "?IsTransformValueSupported@NiPathInterpolator@@UBE_NXZ": "0x00b606e0",
+    "?LinkObject@NiPathInterpolator@@UAEXAAUNiStream@@@Z": "0x00a3ee80",
+    "?LoadBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z": "0x00a3ed90",
+    "?MakeClone@NiPathInterpolator@@UAEPAVNiObject@@AAVCloningProcess@@@Z": "0x00a3f520",
+    "?NiLinPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a2a7f0",
+    "?NiLinPosKey_InterpolateD1@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a2a890",
+    "?PathSpeed@NiPathInterpolator@@QAEMIIM@Z": "0x00a3e5f0",
+    "?ProcessClone@NiPathInterpolator@@UAEXAAVCloningProcess@@@Z": "0x00a3dc80",
+    "?RegisterStreamables@NiPathInterpolator@@UAE_NAAUNiStream@@@Z": "0x00a3dcc0",
+    "?SaveBinary@NiPathInterpolator@@UAEXAAUNiStream@@@Z": "0x00a3ef70",
+    "?SetActiveTimeRange@NiPathInterpolator@@UAEXMM@Z": "0x00a3dc50",
+    "?SetConstantVelocityData@NiPathInterpolator@@QAEXXZ": "0x00a3ea40",
+    "?UpdateTransform@NiPathInterpolator@@UAE_NMPAVNiObjectNET@@AAVNiQuatTransform@@@Z": "0x00a3f120"
    }
   },
   {

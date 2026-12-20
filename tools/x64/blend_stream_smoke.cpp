@@ -36,6 +36,9 @@
 #include "NiBlendBoolInterpolator.h"
 #include "NiBoolTimelineInterpolator.h"
 #include "NiFloatInterpolator.h"
+#include "NiPathInterpolator.h"
+#include "NiPosData.h"
+#include "NiTransformKeys.h"
 #include "NiFloatKey.h"
 #include "fnv_native_allocator.h"
 #include "fnv_native_animation_tracks.inl"
@@ -44,6 +47,8 @@
 #include "NiObjectNET.h"
 #include "NiAnimationKey.h"
 #include "ni_clone_maps_smoke.inl"
+void* __cdecl NiMalloc(unsigned);
+void __cdecl _NiFree(void*);
 #include "blend_stream_bodies.inl"
 
 using Item = NiBlendInterpolator__InterpArrayItem;
@@ -116,6 +121,11 @@ UNTESTED(bool NiBlendQuaternionInterpolator::IsEqual(NiObject*) const)
 UNTESTED(void NiBlendQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendQuaternionInterpolator::UpdateQuaternion(float, NiObjectNET*, NiQuaternion&))
 UNTESTED(bool NiBlendQuaternionInterpolator::ControlsTransform(NiInterpolator*))
+UNTESTED(void NiPosData::LoadBinary(NiStream&))
+UNTESTED(NiObject* NiPathInterpolator::MakeClone(CloningProcess&))
+UNTESTED(bool NiPathInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
+UNTESTED(void NiPathInterpolator::SetActiveTimeRange(float, float))
+UNTESTED(NiInterpolator* NiPathInterpolator::CloneForTimeRange(float, float))
 #undef UNTESTED
 
 namespace {
@@ -465,6 +475,8 @@ void checkFloatStreams()
         }
     }
 }
+
+#include "path_stream_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -891,6 +903,8 @@ int main()
     checkBaseAnimation();
     std::puts("Win32 interpolator: descriptor, viewer, unchanged output, ranges and clone setup passed");
     checkFloatStreams();
+    checkPathStreams();
+    std::puts("Win32 path: two deferred links, 24-byte record, percent timing and ownership passed");
     checkFloatSampling();
     std::puts("Win32 float: factory, 8-byte payload, channel metadata and pose changes passed");
     checkBoolUpdates();

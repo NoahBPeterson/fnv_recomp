@@ -27,6 +27,7 @@ extern int DAT_011f3810;
 #include <cstddef>
 #include "../../include/NiFloatInterpolator.h"
 #include "../../include/NiKeyBasedInterpolator.h"
+#include "../../include/NiPathInterpolator.h"
 #include "../../include/NiQuaternion.h"
 #include "../../include/NiTMapBase.h"
 #include "../../include/NiTPointerMap.h"
@@ -224,21 +225,13 @@ void __cdecl Object_ForwardCall_00a31680()
     FUN_00a312d0((int)&DAT_011f49e0, (int)&DAT_011f49e0, (int)&DAT_011f49e0, (int)&DAT_011f49e0, (int)&DAT_011f49e0);
 }
 
-extern "C" float __cdecl GetAccumulatedValue();
-
-struct FUN_00a3ea40_cls {
-    void NiPathInterpolator_SetConstantVelocityData();
-};
-
 // @fnv 0x00a3ea40
-// src: XBOX_RETAIL_PDB 0x00a3ea40
-// pdb: NiPathInterpolator::SetConstantVelocityData | NiPathInterpolator.obj | retail, object-file gap fill, high
-void FUN_00a3ea40_cls::NiPathInterpolator_SetConstantVelocityData()
+void NiPathInterpolator::SetConstantVelocityData()
 {
-    if ((*(unsigned short*)((char*)this + 0xc) & 1) != 0)
+    if (m_uFlags & 1)
     {
-        *(float*)((char*)this + 0x24) = GetAccumulatedValue();
-        *(unsigned short*)((char*)this + 0xc) &= 0xfffe;
+        m_fTotalLength = CalcTotalLength();
+        m_uFlags &= ~1u;
     }
 }
 
@@ -1776,29 +1769,20 @@ void __cdecl NiTrackSampling::CopyBasicPosition(void* dest, const void* source)
     std::memmove(dest, source, sizeof(LinearPositionKey));
 }
 
-class A2A890Point3 {
-public:
-    float x, y, z;
-
-    A2A890Point3() {}
-    A2A890Point3(float fX, float fY, float fZ) : x(fX), y(fY), z(fZ) {}
-
-    A2A890Point3 operator-(const A2A890Point3& pt) const { return A2A890Point3(x - pt.x, y - pt.y, z - pt.z); }
-};
-
-struct A2A890Key {
-    float m_fTime;
-    A2A890Point3 m_kValue;
-};
-
 // Stores into kResult the difference of kKey1.m_kValue and kKey0.m_kValue; fTime is unused.
 // @fnv 0x00a2a890
 // src: GAMEBRYO_LIB 0x00a2a890
 // pdb: NiLinPosKey::InterpolateD1 | NiLinPosKey.obj | debug, upstream name already matches, high
 // pdb params: fTime, pKey0, pKey1, pResult
 // pdb locals: pPosKey1, pPosKey0
-void NiLinPosKey_InterpolateD1(float fTime, const A2A890Key& pKey0, const A2A890Key& pKey1, A2A890Point3& pResult) {
-    pResult = pKey1.m_kValue - pKey0.m_kValue;
+void __cdecl NiLinPosKey_InterpolateD1(float, const NiAnimationKey* first, const NiAnimationKey* second, void* output)
+{
+    const auto& a = static_cast<const PositionKeyInterpolator*>(first)->GetPos();
+    const auto& b = static_cast<const PositionKeyInterpolator*>(second)->GetPos();
+    auto& result = *static_cast<NiPoint3*>(output);
+    result.x = b.x - a.x;
+    result.y = b.y - a.y;
+    result.z = b.z - a.z;
 }
 
 // @fnv 0x00a2a8e0
@@ -3079,50 +3063,17 @@ void NiTrackStream::WriteTime(NiStream& stream, const float& time)
 
 __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 
-struct S_a3dd40_Obj {
-    virtual ~S_a3dd40_Obj();
-    virtual void DeleteThis() throw();
-    volatile long m_uiRefCount;
-    void DecRefCount() throw() { if (!InterlockedDecrement(&m_uiRefCount)) DeleteThis(); }
-};
-
-struct S_a3dd40_Ptr {
-    S_a3dd40_Obj* m_p;
-    S_a3dd40_Ptr& operator=(S_a3dd40_Obj* p) {
-        if (m_p != p) {
-            if (m_p) m_p->DecRefCount();
-            m_p = p;
-        }
-        return *this;
-    }
-    ~S_a3dd40_Ptr() throw() { if (m_p) m_p->DecRefCount(); }
-};
-
-struct FUN_00a3ca30 {
-    virtual ~FUN_00a3ca30() throw();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-};
-
-extern "C" void __cdecl _NiFree_00aa10f0(void*) throw();
-
-struct FUN_00a3dd40 : FUN_00a3ca30 {
-    S_a3dd40_Ptr m_kPointA;
-    S_a3dd40_Ptr m_kPointB;
-    void* m_p;
-    virtual ~FUN_00a3dd40() throw();
-};
-
 // @fnv 0x00a3dd40
-// pdb: NiPathInterpolator::~NiPathInterpolator | NiPathInterpolator.obj | debug, call graph, medium
-FUN_00a3dd40::~FUN_00a3dd40() throw()
+NiPathInterpolator::~NiPathInterpolator()
 {
-    m_kPointA = 0;
-    m_kPointB = 0;
-    _NiFree_00aa10f0(m_p);
+    // Release in PC order, before the partial-length buffer and base object.
+    if (m_spPathData)
+        m_spPathData->DecRefCount();
+    m_spPathData = nullptr;
+    if (m_spPctData)
+        m_spPctData->DecRefCount();
+    m_spPctData = nullptr;
+    _NiFree(m_pfPartialLength);
 }
 
 extern "C" float __cdecl func_0x00a42070(float input, float leftStart, float leftExtent, float rightStart, float rightEnd);
@@ -3650,30 +3601,21 @@ bool NiEulerRotKey_Equal(const void* key0, const CompareBlock* key1)
     return true;
 }
 
-struct S_00a2a7f0_V3 {
-    float x, y, z;
-    S_00a2a7f0_V3() {}
-    S_00a2a7f0_V3(float a, float b, float c) : x(a), y(b), z(c) {}
-    S_00a2a7f0_V3 operator*(float s) const { return S_00a2a7f0_V3(x * s, y * s, z * s); }
-    S_00a2a7f0_V3 operator+(const S_00a2a7f0_V3& o) const { return S_00a2a7f0_V3(x + o.x, y + o.y, z + o.z); }
-};
-struct S_00a2a7f0_Key {
-    float time;
-    S_00a2a7f0_V3 v;
-};
-
 // Computes a linear interpolation between two keyframe vectors using factor t and stores the result in out.
 // @fnv 0x00a2a7f0
 // src: GAMEBRYO_LIB 0x00a2a7f0
 // pdb: NiLinPosKey::Interpolate | NiLinPosKey.obj | debug, upstream name already matches, high
 // pdb params: fTime, pKey0, pKey1, pResult
 // pdb locals: pPosKey1, pPosKey0
-void __cdecl NiLinPosKey_Interpolate(float fTime, const S_00a2a7f0_Key* pKey0, const S_00a2a7f0_Key* pKey1, S_00a2a7f0_V3* pResult)
+void __cdecl NiLinPosKey_Interpolate(float time, const NiAnimationKey* first, const NiAnimationKey* second, void* output)
 {
-    const S_00a2a7f0_Key* pFrom = pKey0;
-    float s = 1.0f - fTime;
-    *(float*)&pKey0 = s;
-    *pResult = pKey1->v * fTime + pFrom->v * *(float*)&pKey0;
+    const auto& a = static_cast<const PositionKeyInterpolator*>(first)->GetPos();
+    const auto& b = static_cast<const PositionKeyInterpolator*>(second)->GetPos();
+    auto& result = *static_cast<NiPoint3*>(output);
+    const float weight = 1.0f - time;
+    result.x = b.x * time + a.x * weight;
+    result.y = b.y * time + a.y * weight;
+    result.z = b.z * time + a.z * weight;
 }
 
 // @fnv 0x00a2b1d0
@@ -3796,27 +3738,19 @@ ControllerBase* BSMultiTargetTreadTransfController_CreateObject()
 }
 
 #include <math.h>
-struct TextureCodec { unsigned int unk00,unk04,unk08,offset0c,converterIndex; unsigned char bytesPerElement; };
-struct TexelSampler { unsigned int unk00,unk04,unk08,unk0c,unk10,unk14; TextureCodec* codec;
-float NiPathInterpolator_PathSpeed(unsigned int iI0,unsigned int iI1,float fTime); };
-typedef void (__cdecl *ConverterFn)(float,unsigned int,unsigned int,float*);
-extern ConverterFn DAT_011f3c18[];
-// Calls the codec's converter (by converterIndex) with value and offsets derived from x and y, and returns the length of the resulting 3-float vector.
 // @fnv 0x00a3e5f0
-// src: XBOX_DEBUG_PDB 0x00a3e5f0
-// pdb: NiPathInterpolator::PathSpeed | NiPathInterpolator.obj | debug, call graph (shared callers), high
-// pdb params: iI0, iI1, fTime
-// pdb locals: uiNumPathKeys, pkPathKeys, ePathType, interpD1, ucSize, deriv
-float TexelSampler::NiPathInterpolator_PathSpeed(unsigned int iI0,unsigned int iI1,float fTime) {
-  unsigned int rgb=0, type;
-  TextureCodec* pCodec=codec;
-  unsigned char base;
-  if(pCodec) {type=pCodec->converterIndex;base=pCodec->bytesPerElement;rgb=pCodec->offset0c;}
-  else {type=0;base=0;}
-  float afComponents[3];
-  DAT_011f3c18[type](fTime,base*iI0+rgb,base*iI1+rgb,afComponents);
-  float stride=afComponents[0]*afComponents[0]+afComponents[1]*afComponents[1]+afComponents[2]*afComponents[2];
-  return sqrtf(stride);
+float NiPathInterpolator::PathSpeed(unsigned first, unsigned second, float time)
+{
+    const auto* data = m_spPathData;
+    const auto type = data ? data->m_eType : NiAnimationKey::NOINTERP;
+    const auto stride = data ? data->m_ucKeySize : 0;
+    const auto* keys = data ? reinterpret_cast<const unsigned char*>(data->m_pkKeys) : nullptr;
+    using Derivative = void (__cdecl*)(float, const NiAnimationKey*, const NiAnimationKey*, void*);
+    const FnvKeys::View<Derivative> derivative{FnvKeys::Derivative1, NiAnimationKey::POSKEY * FnvKeys::Modes};
+    NiPoint3 v;
+    derivative[type](time, keys ? reinterpret_cast<const NiAnimationKey*>(keys + first * stride) : nullptr,
+        keys ? reinterpret_cast<const NiAnimationKey*>(keys + second * stride) : nullptr, &v);
+    return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
 extern "C" double DAT_01011588;

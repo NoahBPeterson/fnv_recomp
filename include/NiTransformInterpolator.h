@@ -20,7 +20,8 @@ class NiTransformInterpolator : public NiKeyBasedInterpolator
     virtual ~NiTransformInterpolator();
     NiTransformInterpolator& operator=(const NiTransformInterpolator&);
 
-    virtual const NiRTTI* GetRTTI() const;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess&);
     virtual void LoadBinary(NiStream&);
     virtual void LinkObject(NiStream&);

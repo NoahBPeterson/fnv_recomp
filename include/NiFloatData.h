@@ -11,6 +11,7 @@ class NiFloatData : public NiObject
   public:
     static NiObject* CreateObject();
     NiFloatData();
+    void GuaranteeKeysAtStartAndEnd(float start, float end);
     virtual void LoadBinary(NiStream&);
 
     void ReplaceAnim(TimedAnimationKey*, unsigned int, NiAnimationKey::KeyType);
