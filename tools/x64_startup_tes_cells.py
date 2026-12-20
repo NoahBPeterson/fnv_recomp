@@ -6,6 +6,15 @@ from x64_startup_tasks import replace_region
 
 
 def port_tes_cell(source, path):
+    if path == 'src/staging/blk_00560000_od.cpp':
+        # 00567d90 returns the result of the typed CELL lookup at 00546c20.
+        # Complete the canonical struct at this staged caller only: an
+        # incomplete class tag otherwise emits a different MSVC symbol.
+        declaration = 'struct BGSEncounterZone;\n// The +0x40 cell and GetParentWorldSpace'
+        if source.count(declaration) != 1:
+            raise ValueError('Unexpected encounter-zone declaration at 00567d90')
+        return source.replace(declaration, '#include "../../include/BGSEncounterZone.h"\n'
+                              '// The +0x40 cell and GetParentWorldSpace', 1)
     if path in ('src/fallout_shared/tesform.cpp', 'src/fallout_shared/tesobjectrefr.cpp',
                 'src/staging/blk_00580000_od.cpp'):
         source = re.sub(r'(?m)^(?:extern "C" )?(?:bool|void|unsigned char) __cdecl TESObjectCELL_IsFormTypeCellChild\([^;]*\);',
