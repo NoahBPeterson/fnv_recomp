@@ -358,6 +358,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E339: Restored the two emitter channel names and index dispatch (PC slots 45–47), both typed assignments (50), extrema (51) and active-range forwarding (56). Preserve 48 as the inherited target-name handle lookup. Kept the ICF address owner at C1BA40; name lookup uses the real NiSystem comparison. Only unit 1599 changed external names in the 15-object check. Isolated Win32 checks passed for both lookup modes, ownership, strict range expansion including signed zero and unordered values, manager gating, missing children and forwarding order. The three removals are the two data aliases and invalid-index alias, not three missing functions.
+
 - E338: Use one typed definition for seven particle RTTI records in the tracked initializer and the new NiParticleRTTI scene archive. PC parent links and four GetRTTI entries distinguish exact strip/mesh checks from inheritance walks. Reconnected five particle viewer overrides (C1B850, C21DC0, C25770, C315B0, C1CE70) and their existing consumers. Win32 emitter tests passed all seven descriptors, pointer identity vs same-name data, virtual dispatch, viewer title/counts (including 70,000 modifiers) and update regressions. UV and controller viewer tests passed. Count fixture uses a bounded particle-data layout, not a live renderer.
 
 - E337: One NiInterpController::INVALID_TIME (PC 01096324, bits FF7FFFFF) and the actual NiTimeController::DontDoUpdate (A36250) now serve all 20 verified sites, including nine former AdvanceController calls. Checked PC loads and calls, and 20+20 COFF relocations. Preserved the emitter’s timing adjustment and force-vs-active flags. Win32 controller/light-dimmer tests passed managed, inactive, repeated, clamped, forced and unscaled cases. UV, emitter and optimized transform-key suites passed.
@@ -1313,6 +1315,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int336m/strict-x86 (34 rebuilt) | 116,547 | 591 | 1,152 | Strict -3/+0 names, no duplicate or startup changes. Net vs E280 -1,107/-6/-29, no additions; LNK1120 remains. |
 | int337m/strict-x86 (57 rebuilt) | 116,543 | 591 | 1,152 | Strict -4/+0 names, no duplicate or startup changes. Net vs E280 -1,111/-6/-29, no additions; LNK1120 remains. |
 | int338m/strict-x86 (36 rebuilt) | 116,499 | 591 | 1,152 | Strict -44/+0 names, no duplicate or startup changes. Net vs E280 -1,155/-6/-29, no additions; LNK1120 remains. |
+| int339m/strict-x86 (15 rebuilt) | 116,496 | 591 | 1,152 | Strict -3/+0 names, no duplicate or startup changes. Net vs E280 -1,158/-6/-29, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1433,7 +1436,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect emitter channel names, indices and time-range slots to their PC virtuals. Preserve the distinct interned target-name overload and manager-controlled range gate.
+- Next: Restore the real NiTimeController lifecycle, next ownership and constructor aliases, without filling pure PC slots with fallback bodies.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

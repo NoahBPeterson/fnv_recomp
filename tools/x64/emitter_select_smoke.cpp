@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <memory>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
@@ -21,6 +22,7 @@
 #include "fnv_startup_scene.h"
 #include "NiRTTI.h"
 #include "NiControllerTypes.h"
+#include "NiStringCompare.h"
 #include "NiGeometryRTTI.h"
 #include "NiParticleTypes.h"
 #include "NiViewerStrings.h"
@@ -315,14 +317,47 @@ void checkUpdate()
     assert(sink.calls == 3 && sink.time == 21.f && sink.count == 2 && emitter.m_fLastScaledTime == 5.f);
 }
 
+void checkChannels()
+{
+    NiParticleSystem target;
+    Controller emitter;
+    NiInterpController& controller = emitter;
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    using Count = unsigned short (__thiscall*)(const NiInterpController*);
+    using Name = const char* (__thiscall*)(const NiInterpController*, unsigned short);
+    using Index = unsigned short (__thiscall*)(const NiInterpController*, const char*);
+    using Handle = unsigned short (__thiscall*)(const NiInterpController*, const NiFixedString&);
+    const auto name = reinterpret_cast<Name>(slots[46]);
+    const auto index = reinterpret_cast<Index>(slots[47]);
+    const auto handle = reinterpret_cast<Handle>(slots[48]);
+    assert(reinterpret_cast<Count>(slots[45])(&controller) == 2);
+    assert(!std::strcmp(name(&controller, 0), "BirthRate"));
+    assert(!std::strcmp(name(&controller, 1), "EmitterActive"));
+    assert(!name(&controller, 2) && !name(&controller, 0xffff));
+    assert(index(&controller, "BIRTHrate") == 0 && index(&controller, "emitterACTIVE") == 1);
+    assert(NiInterpController::INVALID_INDEX == 0xffff);
+    for (const char* miss : {"", "Birth", "EmitterActiveX", "Torch"})
+        assert(index(&controller, miss) == NiInterpController::INVALID_INDEX);
+
+    // Slot 48 is inherited and compares the target handle, not channel text.
+    target.SetName(NiFixedString("Torch"));
+    emitter.m_pkTarget = &target;
+    assert(handle(&controller, NiFixedString("Torch")) == 0);
+    assert(handle(&controller, NiFixedString("torch")) == 0xffff);
+    assert(handle(&controller, NiFixedString("EmitterActive")) == 0xffff);
+    emitter.m_pkTarget = nullptr;
+}
+
 void checkDirect()
 {
     Controller emitter;
     NiInterpController& controller = emitter;
     auto** slots = *reinterpret_cast<void***>(&controller);
     using Lookup = NiInterpolator* (__thiscall*)(const NiInterpController*, unsigned short);
+    using Assign = void (__thiscall*)(NiInterpController*, NiInterpolator*, unsigned short);
     using Accepts = bool (__thiscall*)(const NiInterpController*, NiInterpolator*, unsigned short);
     const auto lookup = reinterpret_cast<Lookup>(slots[49]);
+    const auto assign = reinterpret_cast<Assign>(slots[50]);
     const auto accepts = reinterpret_cast<Accepts>(slots[57]);
     assert(!controller.GetInterpolator(0) && !controller.GetInterpolator(1) && !emitter.GetBirthRateInterpolator());
     NiPointer<NiInterpolator> rate(controller.GetInterpolatorAtIndex(0)), active(controller.GetInterpolatorAtIndex(1));
@@ -337,19 +372,109 @@ void checkDirect()
         assert(accepts(&controller, rate.m_pObject, channel) == (channel == 0));
         assert(accepts(&controller, active.m_pObject, channel) == (channel == 1));
     }
-    controller.SetInterpolator(rate.m_pObject, 0);
-    controller.SetInterpolator(active.m_pObject, 1);
-    controller.SetInterpolator(active.m_pObject, 0xffff);
+    assign(&controller, rate.m_pObject, 0);
+    assign(&controller, active.m_pObject, 1);
+    assign(&controller, rate.m_pObject, 0);
+    assign(&controller, active.m_pObject, 1);
+    assign(&controller, nullptr, 2);
+    assign(&controller, active.m_pObject, 0xffff);
     assert(lookup(&controller, 0) == rate.m_pObject && lookup(&controller, 1) == active.m_pObject);
     assert(!lookup(&controller, 2) && !lookup(&controller, 0xffff));
     assert(emitter.GetBirthRateInterpolator() == rate.m_pObject && emitter.GetActiveInterpolator() == active.m_pObject);
     assert(rate->GetRefCount() == 2 && active->GetRefCount() == 2);
+    emitter.m_uiObjectFlags = 0;
+    emitter.m_fLoKeyTime = -5.f;
+    emitter.m_fHiKeyTime = 7.f;
+    controller.AdvanceControllerTime(); // both production channels are posed
+    assert(emitter.m_fLoKeyTime == 0.f && emitter.m_fHiKeyTime == 0.f);
     controller.SetInterpolator(active.m_pObject, 0);
+    assert(rate->GetRefCount() == 1 && active->GetRefCount() == 3);
     controller.SetInterpolator(rate.m_pObject, 1);
     assert(!emitter.GetBirthRateInterpolator() && !emitter.GetActiveInterpolator());
     controller.SetInterpolator(nullptr, 0);
     controller.SetInterpolator(nullptr, 1);
     assert(rate->GetRefCount() == 1 && active->GetRefCount() == 1);
+}
+
+// Observe child virtual calls while the controller computes and forwards ranges.
+struct RangeInput final : NiInterpolator
+{
+    explicit RangeInput(unsigned& calls) : order(calls) {}
+    unsigned& order;
+    mutable unsigned read = 0;
+    unsigned written = 0;
+    float low = 0, high = 0;
+    void GetInterpolatorTimeRange(float& start, float& end) const override
+    {
+        read = ++order;
+        start = low;
+        end = high;
+    }
+    void SetActiveTimeRange(float start, float end) override
+    {
+        written = ++order;
+        low = start;
+        high = end;
+    }
+};
+
+void checkRanges()
+{
+    unsigned order = 0;
+    NiPointer<RangeInput> rate(new RangeInput(order)), active(new RangeInput(order));
+    Controller emitter;
+    NiInterpController& controller = emitter;
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    using Advance = void (__thiscall*)(NiInterpController*);
+    using SetRange = void (__thiscall*)(NiInterpController*, float, float);
+    const auto advance = reinterpret_cast<Advance>(slots[51]);
+    const auto setRange = reinterpret_cast<SetRange>(slots[56]);
+    controller.SetInterpolator(rate.m_pObject, 0);
+    controller.SetInterpolator(active.m_pObject, 1);
+    auto& lo = emitter.m_fLoKeyTime;
+    auto& hi = emitter.m_fHiKeyTime;
+    lo = -11.f;
+    hi = 23.f;
+    emitter.m_uiObjectFlags = 0x20;
+    advance(&controller);
+    assert(order == 0 && lo == -11.f && hi == 23.f);
+    setRange(&controller, -3.5f, 9.f);
+    assert(rate->written == 1 && active->written == 2);
+    assert(rate->low == -3.5f && active->low == -3.5f && rate->high == 9.f && active->high == 9.f);
+    assert(lo == -11.f && hi == 23.f);
+
+    emitter.m_uiObjectFlags = 0;
+    auto combine = [&](float a, float b, float c, float d) {
+        rate->low = a;
+        rate->high = b;
+        active->low = c;
+        active->high = d;
+        order = 0;
+        advance(&controller);
+        assert(order == 2 && rate->read == 1 && active->read == 2);
+    };
+    combine(-2, 8, -5, 4);
+    assert(lo == -5 && hi == 8);
+    combine(-2, 8, 1, 14);
+    assert(lo == -2 && hi == 14);
+    combine(-0.f, 0.f, 0.f, -0.f);
+    assert(lo == 0 && hi == 0 && std::signbit(lo) && !std::signbit(hi));
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    combine(nan, 3, -5, nan);
+    assert(std::isnan(lo) && hi == 3);
+    combine(-4, nan, nan, 6);
+    assert(lo == -4 && std::isnan(hi));
+
+    order = 0;
+    controller.SetInterpolator(nullptr, 1);
+    setRange(&controller, 1, 5);
+    assert(order == 1 && rate->low == 1 && rate->high == 5);
+    controller.SetInterpolator(nullptr, 0);
+    setRange(&controller, 2, 6);
+    assert(order == 1);
+    controller.SetInterpolator(active.m_pObject, 1);
+    setRange(&controller, 3, 7);
+    assert(order == 2 && active->low == 3 && active->high == 7);
 }
 
 void checkBlends()
@@ -425,12 +550,15 @@ int main()
     const auto before = NiRefObject::ms_lObjectCount;
     checkParticleTypes();
     checkParticleViewer();
+    checkChannels();
     checkDirect();
+    checkRanges();
     checkBlends();
     checkEmission();
     checkUpdate();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 particles: seven descriptors, virtual getters, parent chains and viewer counts passed");
+    std::puts("Win32 emitter slots: channel names, fixed handles, ownership and time ranges passed");
     std::puts("Win32 emitter: direct, absent, sparse blend, ties, cached single and invalid channels passed");
     std::puts("Win32 emission: guards, zero count, clipped ages, cap, growth and uint16 wrap passed");
     std::puts("Win32 emitter update: rewind, missing channels, posed timing, wrap and managed blend passed");

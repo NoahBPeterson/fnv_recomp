@@ -20,8 +20,14 @@ public:
     virtual void ProcessClone(CloningProcess& kCloning);
     virtual NiObject* MakeClone(CloningProcess& kCloning);
     void Update(NiUpdateData& update) override;
+    unsigned short GetTargetCount() const override;
+    const char* GetTargetName(unsigned short index) const override;
+    using NiSingleInterpController::GetTargetIndex;
+    unsigned short GetTargetIndex(const char* id) const override;
     NiInterpolator* GetInterpolator(unsigned short index) const override;
-    virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index);
+    void SetInterpolator(NiInterpolator* interpolator, unsigned short index) override;
+    void AdvanceControllerTime() override;
+    void SetActiveTimeRange(float startTime, float endTime) override;
     NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
     NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
                                              bool accumulateAnimations, float threshold, unsigned char size) override;
@@ -42,4 +48,8 @@ public:
     bool m_bLastActive; // src: XBOX_RETAIL_PDB +0x4c (old: m_bIsInitialized)
     unsigned char layoutPadding4D[3];
     NiTPrimitiveSet_float_ m_kParticleAges; // src: XBOX_RETAIL_PDB +0x50 (old: m_kBirthRateKeys)
+
+private:
+    static const char* const ms_pcBirthRate;
+    static const char* const ms_pcEmitterActive;
 };

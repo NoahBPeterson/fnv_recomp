@@ -2,6 +2,7 @@
 
 #include "NiObject.h"
 #include "NiParticleTypes.h"
+#include "NiStringCompare.h"
 #include "NiViewerStrings.h"
 #include "NiRefObject_inline.h"
 #include "../../../../include/NiBoolInterpController.h"
@@ -206,47 +207,37 @@ const NiRTTI* NiPSysEmitterCtlr::GetRTTI() const
     return &NiParticleTypes::EmitterController;
 }
 
-extern int DAT_011ae754;
-extern int DAT_011ae758;
+const char* const NiPSysEmitterCtlr::ms_pcBirthRate = "BirthRate";
+const char* const NiPSysEmitterCtlr::ms_pcEmitterActive = "EmitterActive";
+
+// PC slot 45 shares the constant-return body at 0x00c1ba40.
+unsigned short NiPSysEmitterCtlr::GetTargetCount() const
+{
+    return 2;
+}
 
 // @fnv 0x00c1ba50
 // src: XBOX_PDB 0x00c1ba50
 // pdb: NiPSysEmitterCtlr::GetInterpolatorID | NiPSysEmitterCtlr.obj | debug, upstream name already matches, high
 // pdb params: usIndex
-const char* const* __stdcall NiPSysEmitterCtlr_GetInterpolatorID(unsigned short usIndex)
+const char* NiPSysEmitterCtlr::GetTargetName(unsigned short usIndex) const
 {
     if (usIndex == 0)
-        return reinterpret_cast<const char* const*>(DAT_011ae754);
-    int r = (usIndex != 1) - 1;
-    r = r & DAT_011ae758;
-    return reinterpret_cast<const char* const*>(r);
+        return ms_pcBirthRate;
+    if (usIndex == 1)
+        return ms_pcEmitterActive;
+    return nullptr;
 }
 
-// Stores pkInterpolator into the interpolator slot at offset 0x34 (ref-counted) when usIndex is 0, or at offset 0x40 when usIndex is 1.
 // @fnv 0x00c1bcc0
 // pdb: NiPSysEmitterCtlr::SetInterpolator | NiPSysEmitterCtlr.obj | debug, upstream name already matches, high
 // pdb params: pkInterpolator, usIndex
 void NiPSysEmitterCtlr::SetInterpolator(NiInterpolator* pkInterpolator, unsigned short usIndex)
 {
     if (usIndex == 0)
-    {
-        char* p = (char*)this + 0x34;
-        NiPointer<NiInterpolator>* pInterpolatorPtr = (NiPointer<NiInterpolator>*)p;
-        if (pInterpolatorPtr->m_pObject != pkInterpolator)
-        {
-            if (pInterpolatorPtr->m_pObject)
-                pInterpolatorPtr->m_pObject->DecRefCount();
-            pInterpolatorPtr->m_pObject = pkInterpolator;
-            if (pInterpolatorPtr->m_pObject)
-                pInterpolatorPtr->m_pObject->IncRefCount();
-        }
-    }
+        m_spInterpolator = pkInterpolator;
     else if (usIndex == 1)
-    {
-        char* p = (char*)this + 0x40;
-        NiPointer<NiInterpolator>* pInterpolatorPtr = (NiPointer<NiInterpolator>*)p;
-        *pInterpolatorPtr = pkInterpolator;
-    }
+        m_spEmitterActiveInterpolator = pkInterpolator;
 }
 
 // @fnv 0x00a53a10
@@ -256,19 +247,16 @@ NiBoolData::~NiBoolData()
     NiStepPosKey_DeleteArray(m_pkKeys);
 }
 
-extern "C" int __cdecl NiStricmp(const char*, const char*);
-extern const unsigned short DAT_NiInterpController_INVALID_INDEX;
-// Compares pcID against two strings and returns 0, 1, or DAT_NiInterpController_INVALID_INDEX when neither matches.
 // @fnv 0x00c1ba80
 // pdb: NiPSysEmitterCtlr::GetInterpolatorIndex | NiPSysEmitterCtlr.obj | retail, vtable slot, high
 // pdb params: pcID
-unsigned short __stdcall GetInterpControllerIndex(const char* pcID)
+unsigned short NiPSysEmitterCtlr::GetTargetIndex(const char* pcID) const
 {
-    if (NiStricmp(pcID, (const char*)DAT_011ae754) == 0)
+    if (NiStricmp(pcID, ms_pcBirthRate) == 0)
         return 0;
-    if (NiStricmp(pcID, (const char*)DAT_011ae758) == 0)
+    if (NiStricmp(pcID, ms_pcEmitterActive) == 0)
         return 1;
-    return DAT_NiInterpController_INVALID_INDEX;
+    return INVALID_INDEX;
 }
 
 // @fnv 0x00c1bad0
@@ -500,12 +488,11 @@ bool Holder00c2b7d0::NiPSysEmitterCtlr_InterpTargetIsCorrectType(void* pkTarget)
 // @fnv 0x00c1bbc0
 // pdb: NiPSysEmitterCtlr::GuaranteeTimeRange | NiPSysEmitterCtlr.obj | retail, vtable slot, high
 // pdb params: fStartTime, fEndTime
-void __fastcall SetEmitterActiveTimeRange(NiPSysEmitterCtlr* self, int unused, float afValue1, float afValue2)
+void NiPSysEmitterCtlr::SetActiveTimeRange(float startTime, float endTime)
 {
-    self->NiSingleInterpController::SetActiveTimeRange(afValue1, afValue2);
-    NiInterpolator* pk = self->m_spEmitterActiveInterpolator.m_pObject;
-    if (pk)
-        pk->SetActiveTimeRange(afValue1, afValue2);
+    NiSingleInterpController::SetActiveTimeRange(startTime, endTime);
+    if (m_spEmitterActiveInterpolator)
+        m_spEmitterActiveInterpolator->SetActiveTimeRange(startTime, endTime);
 }
 
 // @fnv 0x00c1bb20
@@ -660,18 +647,12 @@ class FUN_00c1c280_cls : public BC1C280Base
 FUN_00c1c280_cls::FUN_00c1c280_cls(const char* pcName) throw() : BC1C280Base(pcName)
 {}
 
-// The shared emitter has no declaration for this operation; it needs no additional storage.
-struct EmitterKeyTimeRange : NiPSysEmitterCtlr
-{
-    void UpdateKeyTimeRange();
-};
-
 // @fnv 0x00c1bc10
 // pdb: NiPSysEmitterCtlr::ResetTimeExtrema | NiPSysEmitterCtlr.obj | retail, vtable slot, high
 // pdb locals: fLoKeyTime, fHiKeyTime
-void EmitterKeyTimeRange::UpdateKeyTimeRange()
+void NiPSysEmitterCtlr::AdvanceControllerTime()
 {
-    if ((bool)(static_cast<unsigned short>((m_uiObjectFlags & MANAGERCONTROLLED_MASK) >> 5) & 1))
+    if (m_uiObjectFlags & MANAGERCONTROLLED_MASK)
         return;
     m_spInterpolator->GetInterpolatorTimeRange(m_fLoKeyTime, m_fHiKeyTime);
     float fBegin;

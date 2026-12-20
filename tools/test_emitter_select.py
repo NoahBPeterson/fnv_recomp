@@ -29,14 +29,29 @@ def production_methods():
         ANIM + 'nifloatinterpolator.cpp', ANIM + 'niboolinterpolator.cpp', ANIM + 'nifloatkey.cpp',
         'src/bsshader/imagespaceeffectparam.h')}
     base = ANIM + 'niinterpolator.cpp'
+    single = ANIM + 'nisingleinterpcontroller.cpp'
     parts[base] = [sig for sig in BLEND[base] if 'CloneForTimeRange' not in sig]
+    parts[single] = (
+        'const NiRTTI* NiSingleInterpController::GetRTTI(',
+        'unsigned short NiSingleInterpController::GetTargetCount(',
+        'const char* NiSingleInterpController::GetTargetName(',
+        'unsigned short NiSingleInterpController::GetTargetIndex(const char*',
+        'unsigned short NiSingleInterpController::GetTargetIndex(const NiFixedString&',
+        'NiInterpolator* NiSingleInterpController::GetInterpolator(',
+        'void NiSingleInterpController::AdvanceControllerTime(',
+        'void NiSingleInterpController::SetActiveTimeRange(')
     parts[ANIM + 'niblendinterpolator_noehsc_variant.cpp'] = (
         'void NiBlendInterpolator::LoadBinary(', 'void NiBlendInterpolator::CopyMembers(')
     parts[EMITTER] = (*BLEND[EMITTER],
                       'const NiRTTI* NiPSysEmitterCtlr::GetRTTI(',
+                      'unsigned short NiPSysEmitterCtlr::GetTargetCount(',
+                      'const char* NiPSysEmitterCtlr::GetTargetName(',
+                      'unsigned short NiPSysEmitterCtlr::GetTargetIndex(const char*',
                       'NiInterpolator* NiBlendInterpolator::GetInterpolator(',
                       'NiInterpolator* NiPSysEmitterCtlr::GetInterpolator(',
                       'void NiPSysEmitterCtlr::SetInterpolator(',
+                      'void NiPSysEmitterCtlr::AdvanceControllerTime(',
+                      'void NiPSysEmitterCtlr::SetActiveTimeRange(',
                       'NiInterpolator* NiPSysEmitterCtlr::GetInterpolatorAtIndex(',
                       'NiBlendInterpolator* NiPSysEmitterCtlr::GetBlendInterpolator(',
                       'bool NiPSysEmitterCtlr::ControlsTransform(',
@@ -53,6 +68,10 @@ def production_methods():
     parts[PARTICLE + 'nipsysemitterctlr_od_variant.cpp'] = (
         'NiFloatInterpolator* NiPSysEmitterCtlr::GetBirthRateInterpolator(',)
     definitions = [
+        section('src/gamebryo2.2/corelibs/nisystem/console/nisystem.cpp', 'int NiStricmp('),
+        section(single, 'const unsigned short NiInterpController::INVALID_INDEX', end=';'),
+        section(EMITTER, 'const char* const NiPSysEmitterCtlr::ms_pcBirthRate', end=';'),
+        section(EMITTER, 'const char* const NiPSysEmitterCtlr::ms_pcEmitterActive', end=';'),
         section(EMITTER, 'unsigned short DAT_011ae75c', end=';'),
         section(EMITTER, 'static const float kNegInfinity', end=';'),
         section(ANIM + 'niinterpcontroller.cpp', 'const float NiInterpController::INVALID_TIME', end=';'),
@@ -83,6 +102,7 @@ def production_methods():
     fixture = section('tools/x64/extra_controller_smoke.inl', 'NiTimeController::NiTimeController()',
                       'UNTESTED(bool NiSingleInterpController::TargetIsRequired(', end=')\n')
     fixture = fixture.replace('UNTESTED(const NiRTTI* NiTimeController::GetRTTI() const)', '')
+    fixture = fixture.replace('UNTESTED_INTERP(NiSingleInterpController)', '')
     return '\n'.join((*definitions, selected_bodies(ROOT, parts), selected_bodies(ROOT, SCALAR_BLEND_UPDATES), fixture))
 
 
