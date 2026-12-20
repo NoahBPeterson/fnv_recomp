@@ -2,20 +2,22 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Published Win32 checkpoint: E343
+## Published Win32 checkpoint: E344
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
-| Comparison | Start | E343 | Net fewer |
+| Comparison | Start | E344 | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,431 | **9,748** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,407 | **9,772** |
 | Full-game duplicate names | 617 | 590 | **27** |
-| Unresolved names in the six-level startup trace | 1,494 | 1,150 | **344** |
-| Separate modular check, with the expanded provider set (last run E338) | 8,057 | 4,063 | **3,994** |
+| Unresolved names in the six-level startup trace | 1,494 | 1,149 | **345** |
+| Separate modular check, with the expanded provider set (last run E344) | 8,057 | 4,063 | **3,994** |
 
-Measured against the phase-one Win32 report at 85676127, 6,527 previously missing names disappeared and 12 appeared (net 6,515 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,223 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete. The eight-file sequence-stream update alone removed ten names, including one on the startup trace.
+Measured against the phase-one Win32 report at 85676127, 6,551 previously missing names disappeared and 12 appeared (net 6,539 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,247 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete. The latest text-key and viewer update removed 24 unresolved names, including one on the startup trace, with no new unresolved or duplicate names.
 
 ## Modular measurements
+
+E344: Rebuilt all 82 standalone and 38 scene libraries in int344ni. With the same Bethesda inputs as E338, the independent, Bethesda-plus-standalone and combined IO/HK/Scene checks held at 0, 4,268 and 4,063 unresolved names respectively. No symbol-set changes, no duplicate names, all 93 combined input hashes stable.
 
 | Inputs (cumulative within each batch) | Missing | Duplicate names |
 | --- | ---: | ---: |
@@ -370,6 +372,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E344: Replaced the text-key placeholder records and retail method table with a typed factory, RTTI, timed entries, stream methods, cloning, equality and cleanup. The PC constructor at A46B50 initializes the key string; a zero-count read preserves existing storage. Equality ignores the base name; cloning registers the object and copies the name. Shared viewer methods now cover base, single-float, float-array and vector data. Verified 18 mapped definitions and 6,925 startup relocations, including the typed factory in slot 54. Win32 text-key, sequence, sequence-map and UV tests passed at /Od and /O2, including both sides of the fixed-string stream transition.
 
 - E343: KF filename loading now uses a real NiStream with the typed sequence overload. The stream-helper factory creates a 0x18-byte NiObjectNET subclass with its own RTTI and no retail table. Confirmed all four mapped COFF definitions, the five inherited stream/equality slots, and 6,925 startup relocations including the sequence callbacks at 51 and 52. Win32 /Od and /O2 tests loaded a two-root temporary KF in reversed root order and covered aliases, wrong/null/out-of-bounds objects, rename and failure cleanup. Sequence map and UV controller regressions passed. The pre-4.1.0.3 converter is separate and was not exercised here.
 
@@ -1341,6 +1345,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int341m/strict-x86 (5 rebuilt) | 116,474 | 591 | 1,152 | Strict -11/+0 names, no duplicate or startup changes. Net vs E280 -1,180/-6/-29, no additions; LNK1120 remains. |
 | int342r/strict-x86 (14 rebuilt) | 116,441 | 590 | 1,151 | Strict -33/+0 names, -1/+0 duplicates, -1 startup (sequence factory). Net vs E280 -1,213/-7/-30, no additions; LNK1120 remains. |
 | int343m/strict-x86 (8 rebuilt) | 116,431 | 590 | 1,150 | Strict -10/+0 names, no duplicate changes, startup -1/+0 (stream-helper factory). Net vs E280 -1,223/-7/-31, no additions; LNK1120 remains. |
+| int344m/strict-x86 (23 rebuilt) | 116,407 | 590 | 1,149 | Strict -24/+0 names, no duplicate changes, startup -1/+0 (text-key factory). Net vs E280 -1,247/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1461,7 +1466,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect NiTextKeyExtraData to its typed loader, text records, ownership and registration; then check preloaded legacy sequence conversion.
+- Next: Verify preloaded legacy sequence conversion, including controller transfer and shared extra-data removal.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

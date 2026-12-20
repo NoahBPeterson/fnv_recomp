@@ -30,6 +30,7 @@
 #include "../../../../include/NiRotData.h"
 #include "NiSequence.h"
 #include "NiSequenceStreamHelper.h"
+#include "NiTextKeyExtraData.h"
 
 void __cdecl NiStream_UnregisterLoader(const char* pcClassName);
 void __cdecl NiOldAnimationConverter_Convert(NiStream& stream, NiObject* object);
@@ -218,7 +219,6 @@ void NiPathController_CreateObject();
 void CreateNiQuaternionInterpolator();
 void NiRollController_CreateObject();
 void NiStringPalette_CreateObject();
-void NiTextKeyExtraData_CreateObject();
 void NiTextureTransformController_CreateObject();
 void NiTransformController_CreateObject();
 void FUN_00a4e040();
@@ -296,7 +296,7 @@ void NiAnimationSDM_Init()
         NiStream::RegisterObjectLoader(s_sz51, NiSequence::CreateObject);
         NiStream::RegisterObjectLoader(s_sz52, NiSequenceStreamHelper::CreateObject);
         FUN_00a64900(s_sz53, NiStringPalette_CreateObject);
-        FUN_00a64900(s_sz54, NiTextKeyExtraData_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz54, NiTextKeyExtraData::CreateObject);
         FUN_00a64900(s_sz55, NiTextureTransformController_CreateObject);
         FUN_00a64900(s_sz56, NiTransformController_CreateObject);
         FUN_00a64900(s_sz57, FUN_00a4e040);

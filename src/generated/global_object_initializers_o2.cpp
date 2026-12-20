@@ -102,7 +102,6 @@ const NiRTTI NiUVController::ms_RTTI("NiUVController", &DAT_011f49e4);
 // @fnv 0x00fb4f00
 GlobalObjectO2_00a7b610 NiTextureTransformController_ms_RTTI(g_011f3f20_arg0, g_011f3f20_arg1);
 // @fnv 0x00fb4f20
-GlobalObjectO2_00a7b610 g_011f3f28(g_011f3f28_arg0, g_011f3f28_arg1);
 // @fnv 0x00fb4f40
 GlobalObjectO2_00a7b610 g_011f3f30(g_011f3f30_arg0, g_011f3f30_arg1);
 // @fnv 0x00fb4f60

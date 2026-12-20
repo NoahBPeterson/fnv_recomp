@@ -7,6 +7,8 @@ from struct import pack
 import subprocess
 from tempfile import TemporaryDirectory
 
+from test_text_keys import text_key_sources
+
 from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
@@ -71,11 +73,13 @@ def run(out, headers, ni_libs):
     (out / 'sequence.kf').write_bytes(kf_fixture())
     cl, env = find_msvc('x86')
     support = ROOT / 'tools/x64'
+    text_keys = text_key_sources(out)
     for opt in ('Od', 'O2'):
         image = out / ('sequence-' + opt + '.exe')
         subprocess.run([
             cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/' + opt, '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',
             '/DFNV_TEST_COMPILED_NIOBJECT', '/I' + str(out), '/I' + str(include), '/FI' + str(include / 'fnv_x64.h'),
+            '/I' + str(support), *map(str, text_keys),
             str(out / 'nisequence.cpp'), str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
             *(str(support / (name + '.cpp')) for name in (
                 'sequence_smoke', 'fnv_native_oei_io', 'fnv_native_scene_stream', 'fnv_native_nistream', 'fnv_native_nistream_strings',

@@ -39,6 +39,7 @@
 #include "../../include/NiRefObject.h"
 #include "../../include/NiSequence.h"
 #include "NiSequenceStreamHelper.h"
+#include "NiTextKeyExtraData.h"
 #include "NiSequenceMap.h"
 #include "../../include/NiStream.h"
 #include "../../include/NiTMapBase.h"
@@ -1523,7 +1524,7 @@ struct RTT
     const char* name;
     const RTT* base;
 };
-extern RTT g_011f3f28, g_011f4a38;
+extern RTT g_011f4a38;
 struct Obj
 {
     virtual void slot0() throw();
@@ -1613,11 +1614,11 @@ NiSequence* __cdecl NiSequence_ConvertSequence(NiStream& stream, unsigned uiInde
     result->m_uiSequenceValue = 0;
     for (unsigned int i = 0; i < source->count; ++i)
     {
-        Obj* extra = source->extras[(unsigned short)i];
-        Obj* found = extra ? extra->Cast(&g_011f3f28) : 0;
+        auto* extra = reinterpret_cast<NiObject*>(source->extras[i]);
+        auto* found = extra ? extra->DynamicCast(&NiTextKeyExtraData::ms_RTTI) : nullptr;
         if (found)
         {
-            result->SetTextKeyData(reinterpret_cast<NiTextKeyExtraData*>(found));
+            result->SetTextKeyData(static_cast<NiTextKeyExtraData*>(found));
             source->RemoveExtraDataAt((unsigned short)i);
             break;
         }

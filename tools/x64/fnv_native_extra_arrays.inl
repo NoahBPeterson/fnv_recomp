@@ -3,6 +3,7 @@
 #include "NiBinaryExtraData.h"
 #include "NiColorExtraData.h"
 #include "NiFloatsExtraData.h"
+#include "NiExtraDataViewer.h"
 #include "NiIntegersExtraData.h"
 #include "NiStringsExtraData.h"
 #include "fnv_native_allocator.h"
@@ -95,10 +96,7 @@ void ViewExtraArray(T& object, NiViewerStringsArray* strings, const char* name)
         if constexpr (std::is_same_v<T, NiStringsExtraData>)
             AppendNativeViewerText(strings, name, object.m_ppcValue[i] ? object.m_ppcValue[i] : "");
         else {
-            if constexpr (std::is_same_v<T, NiFloatsExtraData>)
-                sprintf_s(value, "%g", object.m_pfValue[i]);
-            else
-                sprintf_s(value, "%d", object.m_piValue[i]);
+            sprintf_s(value, "%d", object.m_piValue[i]);
             AppendNativeViewerText(strings, name, value);
         }
     }
@@ -143,7 +141,6 @@ void NiFloatsExtraData::SaveBinary(NiStream& stream)
 }
 bool NiFloatsExtraData::IsEqual(NiObject* other) const { return EqualArrays(*this, other, &NiFloatsExtraData::m_pfValue); }
 NiObject* NiFloatsExtraData::MakeClone(CloningProcess&) { return CloneArray(*this, &NiFloatsExtraData::m_pfValue); }
-void NiFloatsExtraData::GetViewerStrings(NiViewerStringsArray* strings) { ViewExtraArray(*this, strings, "m_pfValue[i]"); }
 
 NiIntegersExtraData::~NiIntegersExtraData() { FnvMemory::Free(m_piValue); }
 const NiRTTI* NiIntegersExtraData::GetRTTI() const { return &kIntegers; }
@@ -318,6 +315,10 @@ class VectorData final : public NiExtraData {
 public:
     std::array<float, 4> data{};
     const NiRTTI* GetRTTI() const override { return &kVector; }
+    void GetViewerStrings(NiViewerStringsArray* strings) override
+    {
+        GetVectorExtraDataViewerStrings(*this, data.data(), strings);
+    }
     NiObject* MakeClone(CloningProcess&) override { return CloneExtra(*this); }
     void LoadBinary(NiStream& stream) override
     {

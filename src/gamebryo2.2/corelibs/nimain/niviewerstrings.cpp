@@ -2,6 +2,10 @@
 // src/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 #include "NiViewerStrings.h"
+#include "NiExtraDataViewer.h"
+#include "NiExtraData.h"
+#include "NiFloatExtraData.h"
+#include "NiFloatsExtraData.h"
 #include "NiColor.h"
 #include "NiColorA.h"
 #include "NiAlphaProperty.h"
@@ -199,4 +203,43 @@ char* NiGetViewerString_00a7d5e0(char const* pcPrefix, char const* pcValue)
     if (length > UINT_MAX - 4)
         return nullptr;
     return FormatViewerText(pcPrefix, length + 4, "%s = %s", pcValue);
+}
+
+// @fnv 0x00a7b580
+void GetExtraDataViewerStrings(const NiExtraData& data, NiViewerStringsArray* strings)
+{
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("NiExtraData"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5e0("m_pcName", data.m_kName.m_kHandle));
+}
+
+// @fnv 0x00a9a520
+void NiFloatExtraData::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    GetExtraDataViewerStrings(*this, strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("NiFloatExtraData"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fValue", m_fValue));
+}
+
+// @fnv 0x00a89280
+void NiFloatsExtraData::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    GetExtraDataViewerStrings(*this, strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("NiFloatsExtraData"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("m_uiSize", m_uiSize));
+    for (unsigned i = 0; i < m_uiSize; ++i)
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("m_pfValue[i]", m_pfValue[i]));
+}
+
+// @fnv 0x00a92290
+void GetVectorExtraDataViewerStrings(const NiExtraData& data, const float* values, NiViewerStringsArray* strings)
+{
+    GetExtraDataViewerStrings(data, strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title("NiVectorExtraData"));
+    auto* line = static_cast<char*>(_NiMalloc_00aa1070(0x37));
+    if (line)
+    {
+        std::snprintf(line, 0x37, "Vector = (%5.3f,%5.3f,%5.3f,%5.3f)",
+                      values[0], values[1], values[2], values[3]);
+        AppendViewerString(*strings, line);
+    }
 }

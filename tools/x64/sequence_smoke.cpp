@@ -27,9 +27,8 @@
 UNTESTED(NiSequence* __cdecl NiSequence_ConvertSequence(NiStream&, unsigned, const char*))
 #include "sequence_kf.inl"
 
-// Only empty link targets need local lifetimes. No NiSequence methods or
-// stream operations are supplied by the fixture.
-NiTextKeyExtraData::~NiTextKeyExtraData() = default;
+// Only empty controller targets use local lifetimes. Text keys and the
+// sequence use production constructors, virtual methods and destructors.
 NiTransformController::NiTransformController() = default;
 NiTransformController::~NiTransformController() = default;
 #define UNUSED_LINKS(T) \

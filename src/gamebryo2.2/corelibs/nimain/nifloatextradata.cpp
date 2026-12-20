@@ -4,7 +4,6 @@
 #include "../../../../include/NiFloatExtraData.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/StrArr.h"
 
 // src/gamebryo2.2/corelibs/nimain/nifloatextradata.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nifloatextradata.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -109,36 +108,3 @@ void __fastcall SaveFloatExtraData(NiFloatExtraData* self, void*, NiStream& stre
             output, &self->m_fValue, 4, &size, 1);
 }
 }  // namespace fnv_00a9a4e0
-
-// The shared NiExtraData header does not declare its StrArr viewer overload.
-extern void __fastcall GetExtraDataViewerStrings(NiExtraData* self, void*, StrArr* strings);
-
-char* __cdecl _FUN_00a7d330(GlobalObjectO2_00a7b610* object);
-char* __cdecl NiGetViewerString_00a7d550(char const* name, float value);
-
-// @fnv 0x00a9a520
-// pdb: NiFloatExtraData::GetViewerStrings | NiFloatExtraData.obj | retail, string-set bridge, high
-// pdb params: pStrings
-void __fastcall AppendViewerStrings(NiFloatExtraData* self, void* unused, StrArr* strings)
-{
-    GetExtraDataViewerStrings(self, unused, strings);
-
-    char* value =
-        _FUN_00a7d330(reinterpret_cast<GlobalObjectO2_00a7b610*>(*reinterpret_cast<unsigned int*>(&NiFloatExtraData_ms_RTTI)));
-
-    unsigned int index = strings->m_usSize;
-
-    if (index >= strings->m_usMaxSize)
-        strings->SetSize(index + strings->m_usGrowBy);
-
-    strings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d550("m_fValue", self->m_fValue);
-
-    index = strings->m_usSize;
-
-    if (index >= strings->m_usMaxSize)
-        strings->SetSize(index + strings->m_usGrowBy);
-
-    strings->SetAt(index, value);
-}

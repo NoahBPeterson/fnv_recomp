@@ -1,7 +1,6 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiExtraData.h"
 #include "../../../../include/NiObject.h"
-#include "../../../../include/StrArr.h"
 
 
 // src/gamebryo2.2/corelibs/nimain/nivectorextradata.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nivectorextradata.cpp).
@@ -97,45 +96,6 @@ NiObject* FUN_00a920b0_shell::NiVectorExtraData_CreateClone(CloningProcess& kClo
     return pkObject;
 }
 
-// The shared NiExtraData header does not declare its StrArr viewer overload.
-extern void __fastcall GetExtraDataViewerStrings(NiExtraData* self, void*, StrArr* strings);
-
-char* __cdecl _FUN_00a7d330(char* pString);
-void* __cdecl _NiMalloc(unsigned int uiSize);
-int __cdecl _NiSprintf(char* pBuffer, unsigned int uiSize, const char* pFormat, double EntryPointTwoValueFunctionData,
-                       double fSecondFunctionValue, double fValue3, double fValue4);
-
-// @fnv 0x00a92290
-// pdb: NiVectorExtraData::GetViewerStrings | NiVectorExtraData.obj | retail, string-set bridge, high
-// pdb params: pStrings
-// pdb locals: pcVectorString
-void __fastcall AppendVectorViewerStrings(NiVectorExtraData* self, void* unused, StrArr* pStringArray)
-{
-    GetExtraDataViewerStrings(self, unused, pStringArray);
-
-    char* pcVectorString = _FUN_00a7d330(reinterpret_cast<char*>(NiVectorExtraData_ms_RTTI));
-
-    unsigned int uiIndex = pStringArray->m_usSize;
-    unsigned int ItemUpdateArray = pStringArray->m_usMaxSize;
-    if (uiIndex >= ItemUpdateArray)
-    {
-        pStringArray->SetSize(static_cast<unsigned int>(pStringArray->m_usGrowBy) + uiIndex);
-    }
-    pStringArray->SetAt(uiIndex, pcVectorString);
-
-    pcVectorString = static_cast<char*>(_NiMalloc(0x37));
-
-    _NiSprintf(pcVectorString, 0x37, "Vector = (%5.3f,%5.3f,%5.3f,%5.3f)", self->m_afVector[0],
-               self->m_afVector[1], self->m_afVector[2], self->m_afVector[3]);
-
-    uiIndex = pStringArray->m_usSize;
-    ItemUpdateArray = pStringArray->m_usMaxSize;
-    if (uiIndex >= ItemUpdateArray)
-    {
-        pStringArray->SetSize(static_cast<unsigned int>(pStringArray->m_usGrowBy) + uiIndex);
-    }
-    pStringArray->SetAt(uiIndex, pcVectorString);
-}
 
 struct S_00a921f0_File
 {

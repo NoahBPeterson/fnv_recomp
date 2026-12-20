@@ -7,7 +7,6 @@
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiGlobalStringTable.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/StrArr.h"
 
 // Unit-specific stream declarations and inline string operations.
 
@@ -134,17 +133,8 @@ bool __fastcall RegisterExtraDataStreamables(NiExtraData* self, void*, NiStream&
 void NiExtraData::CopyMembers_00a7b330(void* destination, CloningProcess* kCloning)
 {
     NiExtraData* pkDest = static_cast<NiExtraData*>(destination);
-    NiObject::CreateVertexBufferSet(pkDest, *kCloning);
-    char* src = m_kName.m_kHandle;
-    if (pkDest->m_kName.m_kHandle != src)
-    {
-        if (src != NiGlobalStringTable::ms_pcEmptyString)
-            InterlockedIncrement((long*)(src - 8));
-        char* dst = pkDest->m_kName.m_kHandle;
-        if (dst != NiGlobalStringTable::ms_pcEmptyString)
-            InterlockedDecrement((long*)(dst - 8));
-        pkDest->m_kName.m_kHandle = src;
-    }
+    NiObject::CopyMemberData(pkDest, *kCloning);
+    pkDest->SetName(m_kName);
 }
 
 inline void* __cdecl operator new(unsigned int, void* p)
@@ -234,25 +224,4 @@ NiExtraData* __fastcall DestroyExtraData(NiExtraData* self, void*, unsigned char
         FUN_00aa1460(self, sizeof(NiExtraData));
     }
     return self;
-}
-
-inline void AppendExtraDataString(StrArr* strings, char* value)
-{
-    unsigned int index = strings->m_usSize;
-    if (index >= strings->m_usMaxSize)
-        strings->SetSize(index + strings->m_usGrowBy);
-    strings->SetAt(index, value);
-}
-extern const char* const g_01270908_arg1;
-extern const char DAT_01097790[];
-extern "C" char* NiViewerStrings_NiGetViewerString_Title(const char*);
-char* NiGetViewerString_00a7d5e0(const char*, const char*);
-// The shared header does not declare the StrArr viewer-string overload.
-// @fnv 0x00a7b580
-// pdb: NiExtraData::GetViewerStrings | NiExtraData.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall GetExtraDataViewerStrings(NiExtraData* self, void*, StrArr* strings)
-{
-    AppendExtraDataString(strings, NiViewerStrings_NiGetViewerString_Title(g_01270908_arg1));
-    AppendExtraDataString(strings, NiGetViewerString_00a7d5e0(DAT_01097790, static_cast<const char*>(self->m_kName)));
 }

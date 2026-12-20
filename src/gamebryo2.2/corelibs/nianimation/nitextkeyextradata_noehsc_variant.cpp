@@ -1,102 +1,40 @@
-// Text key cloning and loading, compiled without /EHsc.
-#include "../../../../include/BSFadeNode.h"
-#include "../../../../include/NiExtraData.h"
-#include "../../../../include/NiFixedString.h"
-#include "../../../../include/NiStream.h"
-#include "../../../../include/NiStringsExtraData.h"
-#include "../../../../include/NiTextKeyExtraData.h"
+#include "NiTextKeyExtraData.h"
+#include "nitextkey_decls.h"
+#include "fnv_native_nistream.h"
+#include "fnv_native_stream_bytes.h"
+#include <memory>
 
-extern void* g_011f3f28;
-
-struct DynamicMemoryAllocator
-{
-    void* __thiscall Allocate(unsigned int uiSize);
-};
-extern "C" DynamicMemoryAllocator g_allocator;
-
-class TimedTextEntry
-{
-  public:
-    float m_fTime;
-    NiFixedString m_kText;
-    TimedTextEntry() throw();
-    ~TimedTextEntry() {}
-    static void* operator new[](unsigned int uiSize) throw()
-    {
-        return g_allocator.Allocate(uiSize);
-    }
-    static void operator delete[](void* p);
-    const NiFixedString& GetText() const
-    {
-        return m_kText;
-    }
-    void NiTextKey_SetText(const NiFixedString& kText);
-    void __thiscall FUN_00a578d0(NiStream& stream);
-};
-
-inline bool IsExactTextKeyKind(const NiRTTI* pkRTTI, const NiExtraData* pkObject)
-{
-    if (!pkObject)
-        return false;
-    return pkObject->GetRTTI() == pkRTTI;
-}
-
-// These operations are not yet declared by the shared NiTextKeyExtraData header.
 // @fnv 0x00a46c20
-// src: XBOX_RETAIL_PDB 0x00a46c20
-// pdb: NiTextKeyExtraData::CopyMembers | NiTextKeyExtraData.obj | retail, object-file gap fill, high
-// pdb params: pDest, kCloning
-// pdb locals: uiI
-void __fastcall NiTextKeyExtraData_CopyMembers(NiTextKeyExtraData* self, void*, NiTextKeyExtraData* pkDest, CloningProcess* kCloning)
+void NiTextKeyExtraData::CopyMembers(NiTextKeyExtraData* destination, CloningProcess& cloning)
 {
-    self->NiExtraData::CopyMembers_00a7b330(pkDest, kCloning);
-    pkDest->m_uiNumKeys = self->m_uiNumKeys;
-    if (self->m_uiNumKeys > 0 && IsExactTextKeyKind((const NiRTTI*)&g_011f3f28, self))
+    NiExtraData::CopyMembers_00a7b330(destination, &cloning);
+    destination->m_uiNumKeys = m_uiNumKeys;
+    if (!m_uiNumKeys || GetRTTI() != &ms_RTTI)
     {
-        pkDest->m_pKeys = new TimedTextEntry[self->m_uiNumKeys];
-        for (unsigned int i = 0; i < self->m_uiNumKeys; i++)
-        {
-            pkDest->m_pKeys[i].m_fTime = self->m_pKeys[i].m_fTime;
-            pkDest->m_pKeys[i].NiTextKey_SetText(self->m_pKeys[i].GetText());
-        }
+        destination->m_pKeys = nullptr;
+        return;
     }
-    else
+
+    destination->m_pKeys = new TimedTextEntry[m_uiNumKeys];
+    for (unsigned i = 0; i < m_uiNumKeys; ++i)
     {
-        pkDest->m_pKeys = 0;
+        destination->m_pKeys[i].m_fTime = m_pKeys[i].m_fTime;
+        FnvNif::AssignFixedString(destination->m_pKeys[i].m_kText, m_pKeys[i].m_kText);
     }
 }
-
-struct BsStream
-{
-    unsigned int unk00;
-    unsigned int m_uiPosition;
-    unsigned int(__cdecl* m_pfnRead)(BsStream* pSelf, unsigned int* pCount, unsigned int uiSize, unsigned int* pSize,
-                                     unsigned int uiFlags);
-};
 
 // @fnv 0x00a46e00
-// pdb: NiTextKeyExtraData::LoadBinary | NiTextKeyExtraData.obj | retail, object-file gap fill, high
-// pdb params: stream
-// pdb locals: uiCount, pTextKeys, uiI
-void __fastcall LoadTextKeys(NiTextKeyExtraData* self, void*, NiStream& stream)
+void NiTextKeyExtraData::LoadBinary(NiStream& stream)
 {
-    self->NiExtraData::LoadBinary(stream);
+    NiExtraData::LoadBinary(stream);
+    unsigned count;
+    FnvStartup::ReadStreamValue(stream, count);
+    if (!count)
+        return; // In the PC loader zero does not replace the existing array.
 
-    BsStream* pStream = reinterpret_cast<BsStream*&>(stream.m_pkIstr);
-    unsigned int uiNumKeys;
-    {
-        unsigned int uiSize = 4;
-        pStream->m_uiPosition += pStream->m_pfnRead(pStream, &uiNumKeys, 4, &uiSize, 1);
-    }
-
-    if (uiNumKeys > 0)
-    {
-        TimedTextEntry* keys = new TimedTextEntry[uiNumKeys];
-        for (unsigned int i = 0; i < uiNumKeys; i++)
-        {
-            keys[i].FUN_00a578d0(stream);
-        }
-        self->m_uiNumKeys = uiNumKeys;
-        self->m_pKeys = keys;
-    }
+    std::unique_ptr<TimedTextEntry[]> keys(new TimedTextEntry[count]);
+    for (unsigned i = 0; i < count; ++i)
+        keys[i].LoadBinary(stream);
+    m_uiNumKeys = count;
+    m_pKeys = keys.release();
 }

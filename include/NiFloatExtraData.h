@@ -6,6 +6,7 @@
 class NiFloatExtraData : public NiExtraData
 {
   public:
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     void* Destroy(unsigned int flags);
 
     float m_fValue;
