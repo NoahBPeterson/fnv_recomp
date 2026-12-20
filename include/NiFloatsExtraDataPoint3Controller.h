@@ -8,12 +8,12 @@ class NiFloatsExtraDataPoint3Controller : public NiExtraDataController
 {
 public:
     void LoadBinary(NiStream& stream) override;
-    virtual const NiRTTI* GetRTTI() const;
-    virtual NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
-                                                     bool accumulateAnimations, float threshold, unsigned char size);
+    const NiRTTI* GetRTTI() const override;
+    NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                             bool accumulateAnimations, float threshold, unsigned char size) override;
 
 protected:
-    virtual bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const;
+    bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
 
 public:
     int* __fastcall InitTimeController();

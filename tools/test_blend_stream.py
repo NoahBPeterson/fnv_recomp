@@ -129,6 +129,10 @@ PARTS = {
         'void NiBlendColorInterpolator::GetViewerStrings(',
         'void NiBlendColorInterpolator::LoadBinary(', 'void NiBlendColorInterpolator::SaveBinary('),
     ANIM + 'niblendpoint3interpolator.cpp': (
+        'NiObject* __cdecl NiBlendPoint3Interpolator::CreateObject(',
+        'NiObject* NiBlendPoint3Interpolator::MakeClone(',
+        'bool NiBlendPoint3Interpolator::StoreSingleValue(', 'bool NiBlendPoint3Interpolator::BlendValues(',
+        'bool NiBlendPoint3Interpolator::UpdatePoint3(',
         'bool NiBlendPoint3Interpolator::InterpolatorIsCorrectType(',
         'const NiRTTI* NiBlendPoint3Interpolator::GetRTTI(', 'bool NiBlendPoint3Interpolator::IsEqual(',
         'void NiBlendPoint3Interpolator::GetViewerStrings(',
@@ -331,6 +335,10 @@ def run(reuse_headers):
                              'NiFloatInterpolator::~NiFloatInterpolator()', end=';'))
     constants.append(section(ANIM + 'niblendcolorinterpolator.cpp',
                              'NiBlendColorInterpolator::~NiBlendColorInterpolator()', end=';'))
+    constants.append(section(ANIM + 'niblendpoint3interpolator.cpp',
+                             'NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(', end='{}'))
+    constants.append(section(ANIM + 'niblendpoint3interpolator.cpp',
+                             'NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator()', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
     for name in ('NiBoolInterpolator', 'NiFloatInterpolator', 'NiBlendInterpolator',
                  'NiBlendBoolInterpolator', 'NiBlendFloatInterpolator', 'NiBlendColorInterpolator',

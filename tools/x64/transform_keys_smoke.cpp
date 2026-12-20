@@ -35,6 +35,7 @@
 #include "NiFloatInterpolator.h"
 #include "NiBlendFloatInterpolator.h"
 #include "NiBlendColorInterpolator.h"
+#include "NiBlendPoint3Interpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "NiFloatKey.h"
 #include "NiLookAtInterpolator.h"

@@ -25,10 +25,11 @@ ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
 BLEND_BASE = ANIM + 'niblendinterpolator.cpp'
 BLEND_FLOAT = ANIM + 'niblendfloatinterpolator.cpp'
 BLEND_COLOR = ANIM + 'niblendcolorinterpolator.cpp'
+BLEND_POINT3 = ANIM + 'niblendpoint3interpolator.cpp'
 PARTS = {
     path: BLEND[path] for path in (
         'src/staging/blk_00a40000_o2.cpp', ANIM + 'niinterpolator.cpp',
-        BLEND_BASE, BLEND_COLOR, ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp',
+        BLEND_BASE, BLEND_COLOR, BLEND_POINT3, ANIM + 'niblendinterpolator_ehsc_noehsc_variant.cpp',
         ANIM + 'niblendinterpolator_noehsc_variant.cpp',
         'src/bsshader/imagespaceeffectparam.h', 'src/gamebryo2.2/corelibs/nimain/nicolor.cpp',
         ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
@@ -338,7 +339,9 @@ PARTS.update({
         'static NiQuaternion TransformRotation(', 'static void SetRotation(',
         'static void SetReferenceRotation('),
     DATA: ('void NiTransformData::SetPositionKeyStorage(', 'void NiTransformData::SetScaleKeyStorage(',
-           'void FnvKeys::EulerKey::ClearFloatKeys('),
+           'void FnvKeys::EulerKey::ClearFloatKeys(',
+           'NiBlendInterpolator* NiFloatsExtraDataPoint3Controller::GetBlendInterpolator(',
+           'bool NiFloatsExtraDataPoint3Controller::ControlsTransform('),
     'src/staging/blk_00580000_od.cpp': (
         'TimedRotationKey* NiTransformData::GetRotAnim(',
         'TimedRotationKey* NiTransformInterpolator::GetRotData('),
@@ -409,6 +412,11 @@ def bodies():
         section(BLEND_FLOAT, 'const NiRTTI NiBlendFloatInterpolator::ms_RTTI(', end=';'),
         section(BLEND_COLOR, 'const NiRTTI NiBlendColorInterpolator::ms_RTTI(', end=';'),
         section(BLEND_COLOR, 'NiBlendColorInterpolator::~NiBlendColorInterpolator()', end=';'),
+        section(BLEND_POINT3, 'const NiRTTI NiBlendPoint3Interpolator::ms_RTTI(', end=';'),
+        section(BLEND_POINT3, 'NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(', end='{}'),
+        section(BLEND_POINT3, 'NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator()', end=';'),
+        section(MAIN + 'console/nimatrix3.cpp', '__forceinline NiPoint3::NiPoint3(float', end='{}'),
+        section(MAIN + 'console/nimatrix3.cpp', 'inline bool NiPoint3::operator==(const NiPoint3& other) const'),
         section(BLEND_BASE, 'const float NiBlendInterpolator::INVALID_TIME', end=';'),
         blend_viewer_bodies(),
         section(ANIM + 'niblendinterpolator_noehsc_variant.cpp', 'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy',

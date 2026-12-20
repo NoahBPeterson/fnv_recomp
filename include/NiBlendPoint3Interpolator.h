@@ -8,24 +8,24 @@ class NiBlendPoint3Interpolator : public NiBlendInterpolator
 {
   public:
     NiBlendPoint3Interpolator(bool managerControlled, float weightThreshold, unsigned char arraySize);
-    virtual ~NiBlendPoint3Interpolator();
+    ~NiBlendPoint3Interpolator() override;
+    static NiObject* __cdecl CreateObject();
 
     static const NiRTTI ms_RTTI;
     const NiRTTI* GetRTTI() const override;
-    virtual NiObject* MakeClone(CloningProcess& cloning);
+    NiObject* MakeClone(CloningProcess& cloning) override;
     void LoadBinary(NiStream& stream) override;
     void SaveBinary(NiStream& kStream) override;
-    virtual bool IsEqual(NiObject* object) const;
+    bool IsEqual(NiObject* object) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
-    virtual bool UpdatePoint3(float time, NiObjectNET* target, NiPoint3& value);
+    bool UpdatePoint3(float time, NiObjectNET* target, NiPoint3& value) override;
     bool IsPoint3ValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
 
-    bool Update(float time, NiObjectNET* pkInterpTarget, NiPoint3& value);
-    bool StoreSingleValue(float time, NiObjectNET* pkInterpTarget, NiPoint3& value);
-    bool UpdateSingleInterpolator(float fTime, NiObjectNET* pkInterpTarget, NiPoint3& kValue);
+    bool StoreSingleValue(float time, NiObjectNET* target, NiPoint3& value);
+    bool BlendValues(float time, NiObjectNET* target, NiPoint3& value);
     NiBlendPoint3Interpolator& operator=(const NiBlendPoint3Interpolator& other);
 
     NiPoint3 m_kPoint3Value;
-    bool m_bValidValue; // src: XBOX_RETAIL_PDB +0x3c (old: m_bValueValid)
+    unsigned char m_bValidValue; // PC +0x3c: cloned verbatim, omitted from the stream.
 };

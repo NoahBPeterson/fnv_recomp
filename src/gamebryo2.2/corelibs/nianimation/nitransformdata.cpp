@@ -7,6 +7,7 @@
 #include "../../../../include/NiExtraDataController.h"
 #include "../../../../include/NiFloatsExtraDataController.h"
 #include "../../../../include/NiFloatsExtraDataPoint3Controller.h"
+#include "../../../../include/NiBlendPoint3Interpolator.h"
 #include "../../../../include/NiInterpController.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiObject.h"
@@ -223,19 +224,11 @@ const NiRTTI* __cdecl NiTransformData_GetRTTI()
     return &NiTransformData_ms_RTTI;
 }
 
-struct BlendPoint3Stub
-{
-    BlendPoint3Stub* FUN_00a55a10(bool, float, unsigned char);
-};
 // @fnv 0x00a4eaa0
-NiBlendInterpolator* NiFloatsExtraDataPoint3Controller::GetBlendInterpolator(unsigned short usIndex, bool bManagerControlled,
-                                                      bool bAccumulateAnimations, float fWeightThreshold,
-                                                      unsigned char ucArraySize)
+NiBlendInterpolator* NiFloatsExtraDataPoint3Controller::GetBlendInterpolator(
+    unsigned short, bool managerControlled, bool, float threshold, unsigned char size)
 {
-    BlendPoint3Stub* p = (BlendPoint3Stub*)BSFadeNode::operator new(0x40);
-    if (p)
-        return (NiBlendInterpolator*)p->FUN_00a55a10(bManagerControlled, fWeightThreshold, ucArraySize);
-    return 0;
+    return new NiBlendPoint3Interpolator(managerControlled, threshold, size);
 }
 
 inline TransformDataOperations::TransformDataOperations() throw()

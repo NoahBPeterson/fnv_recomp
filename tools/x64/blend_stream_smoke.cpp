@@ -67,6 +67,7 @@ static_assert(sizeof(NiBlendAccumTransformInterpolator) == 88);
 static_assert(sizeof(NiBlendColorInterpolator) == 0x44 && sizeof(NiBlendPoint3Interpolator) == 0x40);
 static_assert(sizeof(NiColorA) == 16 && offsetof(NiBlendColorInterpolator, m_kColorValue) == 0x30);
 static_assert(offsetof(NiBlendColorInterpolator, m_bValidValue) == 0x40);
+static_assert(sizeof(NiPoint3) == 12 && offsetof(NiBlendPoint3Interpolator, m_kPoint3Value) == 0x30);
 static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 
 // Fail on out-of-scope virtual calls and attempts to open files.
@@ -75,12 +76,6 @@ UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
-// Isolate the actual virtual payload methods from unrelated vtable entries.
-NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(bool managed, float threshold, unsigned char size)
-    : NiBlendInterpolator(managed, threshold, size), m_kPoint3Value(INVALID_POINT3), m_bValidValue(false) {}
-NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator() = default;
-UNTESTED(NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess&))
-UNTESTED(bool NiBlendPoint3Interpolator::UpdatePoint3(float, NiObjectNET*, NiPoint3&))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
 UNTESTED(void NiBoolInterpolator::Collapse())
@@ -479,9 +474,10 @@ Bytes blendPayload(bool managed)
 }
 
 template<class Blend, class Value>
-void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value invalid, Value value)
+void checkCachedBlendLifecycle(const char* name, Value Blend::*field, const Value& invalid, const Value& value)
 {
     constexpr bool color = std::is_same_v<Blend, NiBlendColorInterpolator>;
+    constexpr bool point = std::is_same_v<Blend, NiBlendPoint3Interpolator>;
     assert(!FnvNif::FindFactory(name));
     assert(NiStream::RegisterObjectLoader(name, Blend::CreateObject) == 0);
     auto factory = FnvNif::FindFactory(name);
@@ -493,8 +489,8 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value inva
     auto& source = *static_cast<Blend*>(owner.m_pObject);
     assert(!source.m_uFlags && !source.m_ucArraySize && !source.m_pkInterpArray && !source.m_ucInterpCount);
     assert(source.m_ucSingleIdx == 0xff && !source.m_pkSingleInterpolator && source.m_fWeightThreshold == 0.f);
-    assert(source.m_fLastTime == -FLT_MAX && source.*field == invalid);
-    if constexpr (color) {
+    assert(source.m_fLastTime == -FLT_MAX && invalid == source.*field);
+    if constexpr (color || point) {
         assert(!source.m_bValidValue);
         source.m_bValidValue = 0xa5; // copied verbatim but ignored by equality
     }
@@ -513,17 +509,20 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value inva
     auto* child = new Blend(false, 0.f, 0);
     assert(stream.RegisterSaveObject(child));
     for (bool managed : {false, true}) {
-        for (Value sample : {invalid, value}) {
+        for (const Value& sample : {invalid, value}) {
             Bytes record = blendPayload(managed);
             if constexpr (color) {
                 for (float component : {sample.r, sample.g, sample.b, sample.a})
+                    put(record, component);
+            } else if constexpr (point) {
+                for (float component : {sample.x, sample.y, sample.z})
                     put(record, component);
             } else
                 put(record, sample);
             const unsigned length = (managed ? 6u : 64u) + sizeof(Value);
             transfer(stream, source, record, false, length);
-            assert(source.*field == sample && source.m_ucArraySize == 2);
-            if constexpr (color)
+            assert(sample == source.*field && source.m_ucArraySize == 2);
+            if constexpr (color || point)
                 assert(source.m_bValidValue == (sample == invalid ? 0xa5 : 1));
             assert(source.m_pkSingleInterpolator == (managed ? nullptr : child));
             assert(child->GetRefCount() == (managed ? 1 : 2));
@@ -536,7 +535,7 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value inva
             for (unsigned i = 0; i < 2; ++i)
                 source.m_pkInterpArray[i].m_fLastEvaluationTime = 4.f + i;
         source.m_fLastTime = 11.f;
-        if constexpr (color)
+        if constexpr (color || point)
             source.m_bValidValue = 0xa5;
         TestContext context;
         NiPointer<NiObject> clone(owner->MakeClone(context));
@@ -544,8 +543,8 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value inva
         assert(owner->FindClone(context, mapped) && mapped == clone.m_pObject);
         assert(clone && clone.m_pObject != owner.m_pObject && clone->GetRTTI() == &Blend::ms_RTTI);
         auto& copy = *static_cast<Blend*>(clone.m_pObject);
-        assert(copy.*field == value && copy.m_fLastTime == -FLT_MAX);
-        if constexpr (color)
+        assert(value == copy.*field && copy.m_fLastTime == -FLT_MAX);
+        if constexpr (color || point)
             assert(copy.m_bValidValue == 0xa5);
         assert(copy.m_uFlags == source.m_uFlags && copy.m_fWeightThreshold == 0.125f);
         assert(copy.m_ucArraySize == 2 && copy.m_pkInterpArray != source.m_pkInterpArray);
@@ -562,7 +561,7 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, Value inva
         assert(NiObject::HasProcessedClone(owner.m_pObject, context));
         assert(copy.m_pkSingleInterpolator == nested && child->GetRefCount() == (managed ? 1 : 2));
         source.*field = invalid;
-        assert(copy.*field == value);
+        assert(value == copy.*field);
     }
 }
 
@@ -721,6 +720,124 @@ void checkColorBlend()
     assert(std::isinf(out.r) && out.r > 0.f && std::isinf(out.b) && out.b < 0.f && std::isnan(out.a));
 }
 
+void checkPointBlend()
+{
+    auto xyz = [](float x, float y, float z) {
+        NiPoint3 p;
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        return p;
+    };
+    const NiPoint3 first = xyz(4.f, 0.f, -4.f), second = xyz(5.f, 12.f, -6.f);
+    const NiPoint3 invalid = NiInterpolator::INVALID_POINT3;
+    checkCachedBlendLifecycle("NiBlendPoint3Interpolator", &NiBlendPoint3Interpolator::m_kPoint3Value,
+                              invalid, second);
+
+    struct Source final : NiInterpolator
+    {
+        NiPoint3 sample;
+        NiPoint3* cache;
+        Item* reweight = nullptr;
+        unsigned calls = 0;
+        bool single = false, success = true;
+        bool IsPoint3ValueSupported() const override { return true; }
+        bool UpdatePoint3(float time, NiObjectNET*, NiPoint3& value) override
+        {
+            assert((&value == cache) == single); // multi-child scratch is uninitialized
+            ++calls;
+            m_fLastTime = time;
+            value = sample;
+            if (reweight)
+                reweight->m_fNormalizedWeight = 0.25f;
+            return success;
+        }
+    };
+    NiBlendPoint3Interpolator point(true, 0.125f, 5);
+    auto* items = point.m_pkInterpArray;
+    for (unsigned i = 0; i < 5; ++i)
+        items[i] = Item{};
+    using PointSlot = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, NiPoint3&);
+    auto slot = reinterpret_cast<PointSlot>((*reinterpret_cast<void***>(&point))[37]);
+    NiPoint3 out = first;
+    point.m_kPoint3Value = second;
+    point.m_bValidValue = 0xa5;
+    point.m_uFlags |= 4;
+    auto update = [&](float time, bool ok, unsigned char valid) {
+        assert(slot(&point, time, nullptr, out) == ok);
+        assert(point.m_fLastTime == time && point.m_bValidValue == valid);
+    };
+    auto result = [&](const NiPoint3& expected) {
+        assert(expected == out && expected == point.m_kPoint3Value);
+    };
+    update(1.f, false, 0xa5);
+    assert(first == out && second == point.m_kPoint3Value && point.m_uFlags == 5);
+    auto* a = new Source;
+    a->cache = &point.m_kPoint3Value;
+    a->single = true;
+    a->sample = first;
+    items[1].m_spControllerInterpolator = a;
+    point.m_pkSingleInterpolator = a;
+    point.m_ucSingleIdx = 1;
+    point.m_ucInterpCount = 1;
+    update(2.f, false, 0xa5);
+    assert(!a->calls && first == out && second == point.m_kPoint3Value);
+    point.m_fSingleTime = -3.f;
+    update(3.f, true, 0xa5);
+    result(first);
+    assert(a->m_fLastTime == -3.f && point.m_uFlags == 5);
+    a->success = false;
+    update(3.f, false, 0xa5);
+    result(invalid);
+    assert(a->calls == 2);
+
+    a->single = false;
+    a->success = true;
+    auto* b = new Source;
+    b->cache = &point.m_kPoint3Value;
+    b->sample = second;
+    items[4].m_spControllerInterpolator = b;
+    point.m_pkSingleInterpolator = nullptr;
+    point.m_ucSingleIdx = 0xff;
+    point.m_ucInterpCount = 2;
+    items[1].m_fWeight = items[4].m_fWeight = 1.f;
+    items[1].m_fEaseSpinner = items[4].m_fEaseSpinner = 1.f;
+    items[1].m_fLastEvaluationTime = 9.f;
+    items[4].m_fLastEvaluationTime = 11.f;
+    items[2].m_fNormalizedWeight = 0.125f; // hole
+    update(4.f, true, 1);
+    result(xyz(4.5f, 6.f, -5.f));
+    assert(point.m_uFlags == 1 && a->m_fLastTime == 9.f && b->m_fLastTime == 11.f);
+    a->reweight = &items[1];
+    update(5.f, true, 1);
+    result(xyz(3.5f, 6.f, -4.f));
+    items[1].m_fNormalizedWeight = 0.5f;
+    items[4].m_fNormalizedWeight = 0.25f;
+    a->success = false;
+    update(6.f, true, 1);
+    // A55DBA stores a float reciprocal before scaling. 1.25 / .75 directly is one ULP lower.
+    result(xyz(1.66666675f, 4.f, -2.f));
+    a->reweight = nullptr;
+    a->success = true;
+    items[1].m_fNormalizedWeight = 0.75f;
+    items[1].m_fLastEvaluationTime = -FLT_MAX;
+    update(7.f, true, 1);
+    result(second);
+    b->success = false;
+    update(8.f, false, 0);
+    result(invalid);
+    assert(a->calls == 5 && b->calls == 5);
+    point.m_uFlags = 0;
+    items[1].m_fNormalizedWeight = 1.f;
+    items[4].m_fNormalizedWeight = -1.f;
+    update(12.f, true, 1);
+    result(first);
+    assert(a->m_fLastTime == 12.f && b->calls == 5);
+    items[4].m_fNormalizedWeight = 1.f;
+    update(13.f, true, 1);
+    assert(std::isinf(out.x) && out.x > 0.f && std::isnan(out.y) && std::isinf(out.z) && out.z < 0.f);
+}
+
 // The derived PC streams append one scalar per component. Only a non-sentinel
 // payload sets validity; the loader never clears a previously valid value.
 void checkValueBlends()
@@ -741,7 +858,7 @@ void checkValueBlends()
                 {
                     transfer(stream, point, data, false, 18);
                     assert(!std::memcmp(&point.m_kPoint3Value, data.data() + 6, 12));
-                    assert(point.m_bValidValue == (changed >= 0 && changed < 3));
+                    assert(point.m_bValidValue == (changed >= 0 && changed < 3 ? 1 : 0));
                     transfer(stream, point, data, true, 18);
                 }
             }
@@ -1570,6 +1687,8 @@ int main()
     std::puts("Win32 scalar blend objects: factories, stream bytes, NaN equality and clone ownership passed");
     checkColorBlend();
     std::puts("Win32 color blend: factory, RGBA streams, clone byte, slot 36 and sparse weights passed");
+    checkPointBlend();
+    std::puts("Win32 Point3 blend: factory, XYZ streams, clone byte, slot 37 and reciprocal scaling passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);

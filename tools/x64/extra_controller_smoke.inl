@@ -46,9 +46,6 @@ UNTESTED(bool NiExtraDataController::IsEqual(NiObject*) const)
 UNTESTED(void NiColorExtraDataController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
 UNTESTED(bool NiFloatsExtraDataController::IsEqual(NiObject*) const)
 UNTESTED(const NiRTTI* NiFloatsExtraDataPoint3Controller::GetRTTI() const)
-UNTESTED(NiBlendInterpolator* NiFloatsExtraDataPoint3Controller::GetBlendInterpolator(
-    unsigned short, bool, bool, float, unsigned char))
-UNTESTED(bool NiFloatsExtraDataPoint3Controller::ControlsTransform(NiInterpolator*, unsigned short) const)
 #undef UNTESTED
 
 namespace {
@@ -237,6 +234,56 @@ void CheckColorBlend()
     assert(a->GetRefCount() == 1 && !controller.m_spInterpolator);
 }
 
+void CheckPoint3Blend()
+{
+    NiFloatsExtraDataPoint3Controller controller{};
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    auto create = reinterpret_cast<CreateBlend>(slots[55]);
+    auto accepts = reinterpret_cast<AcceptsBlend>(slots[57]);
+    using Update = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, NiPoint3&);
+    NiBSplinePoint3Interpolator spline;
+    NiColorInterpolator color;
+    const NiPoint3 first(4.f, -2.f, 0.f), second(0.f, 6.f, 1.f), mixed(1.f, 4.f, .75f);
+    NiPointer<NiPoint3Interpolator> a(new NiPoint3Interpolator(first)), b(new NiPoint3Interpolator(second));
+    for (bool managed : {false, true}) {
+        const unsigned short channel = managed ? 0xffff : 0;
+        const unsigned char size = managed ? 0x82 : 2;
+        const float threshold = managed ? .125f : .0625f;
+        // A4EAA0 forwards the managed flag, threshold and byte size to A55A10.
+        NiPointer<NiBlendInterpolator> blend(create(&controller, channel, managed, !managed, threshold, size));
+        assert(blend && blend->GetRefCount() == 1 && blend->GetRTTI() == &NiBlendPoint3Interpolator::ms_RTTI);
+        assert(blend->GetRTTI()->m_pkBaseRTTI == &NiBlendInterpolator::ms_RTTI);
+        assert(blend->m_uFlags == (managed ? 1 : 0) && blend->m_fWeightThreshold == threshold);
+        assert(blend->m_ucArraySize == size && blend->m_pkInterpArray);
+        assert(!blend->m_pkInterpArray[size - 1].m_spControllerInterpolator.m_pObject);
+        auto* point = static_cast<NiBlendPoint3Interpolator*>(blend.m_pObject);
+        assert(NiInterpolator::INVALID_POINT3 == point->m_kPoint3Value && !point->m_bValidValue);
+        assert(accepts(&controller, a.m_pObject, channel) && accepts(&controller, &spline, channel));
+        assert(accepts(&controller, point, channel) && !accepts(&controller, &color, channel));
+
+        auto update = reinterpret_cast<Update>((*reinterpret_cast<void***>(point))[37]);
+        assert(blend->AddInterpolatorItem(a.m_pObject, .25f, 0, 1.f) == 0 && a->GetRefCount() == 2);
+        NiPoint3 value = second;
+        if (managed) {
+            assert(!update(point, 10.f, nullptr, value) && second == value);
+            blend->m_fSingleTime = 6.f;
+        }
+        assert(update(point, 10.f, nullptr, value) && first == value && !point->m_bValidValue);
+        assert(first == point->m_kPoint3Value && a->m_fLastTime == (managed ? 6.f : 10.f));
+        assert(blend->AddInterpolatorItem(b.m_pObject, .75f, 0, 1.f) == 1 && b->GetRefCount() == 2);
+        if (managed) {
+            blend->m_pkInterpArray[0].m_fLastEvaluationTime = 7.f;
+            blend->m_pkInterpArray[1].m_fLastEvaluationTime = 8.f;
+        }
+        assert(update(point, 11.f, nullptr, value) && point->m_bValidValue);
+        assert(mixed == value && mixed == point->m_kPoint3Value && blend->m_fLastTime == 11.f);
+        assert(a->m_fLastTime == (managed ? 7.f : 11.f) && b->m_fLastTime == (managed ? 8.f : 11.f));
+        blend->RemoveInterpolatorAt(1);
+        assert(b->GetRefCount() == 1);
+    }
+    assert(a->GetRefCount() == 1 && !controller.m_spInterpolator);
+}
+
 void CheckIndexedBlend(NiInterpController& controller, NiInterpolator* pose)
 {
     auto** slots = *reinterpret_cast<void***>(&controller);
@@ -318,6 +365,7 @@ void CheckExtraControllerStreams()
 {
     CheckIndexedPose();
     CheckColorBlend();
+    CheckPoint3Blend();
     constexpr ControllerRecord records[] = {
         {0x05000005, 0x004d, -1}, {0x0a010067, 0x015d, -1},
         {0x0a010068, 0x017d, 2}, {0x0a01006c, 0x015d, 0},
@@ -329,6 +377,6 @@ void CheckExtraControllerStreams()
         CheckIndexedController<NiFloatsExtraDataController>(record, record.version < 0x0a010068);
         CheckIndexedController<NiFloatsExtraDataPoint3Controller>(record, false);
     }
-    std::puts("Win32 named controllers: manager flags, pose slots 53/54, float and RGBA blend slots 55/57, names, indices and color links passed");
+    std::puts("Win32 named controllers: manager flags, pose slots 53/54, float, RGBA and XYZ blend slots 55/57, names, indices and color links passed");
 }
 }
