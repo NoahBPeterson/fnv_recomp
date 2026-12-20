@@ -1,4 +1,4 @@
-// Win32 NiSequence, using only in-memory payloads and the real link queue.
+// Win32 NiSequence, using in-memory payloads and a temporary two-root KF.
 #if !defined(_M_IX86) || defined(NDEBUG)
 #error The sequence test requires Win32 with assertions enabled
 #endif
@@ -19,14 +19,19 @@
 #include "fnv_native_allocator.h"
 #include "fnv_native_binary_stream.inl"
 #include "archive_nif_test_stream.inl"
+#include "MemoryManagerGlobals.h"
+#include "fnv_native_file_streams.inl"
 #include "sequence_targets.inl"
+
+// Conversion of pre-4.1.0.3 files is outside this test.
+UNTESTED(NiSequence* __cdecl NiSequence_ConvertSequence(NiStream&, unsigned, const char*))
+#include "sequence_kf.inl"
 
 // Only empty link targets need local lifetimes. No NiSequence methods or
 // stream operations are supplied by the fixture.
 NiTextKeyExtraData::~NiTextKeyExtraData() = default;
 NiTransformController::NiTransformController() = default;
 NiTransformController::~NiTransformController() = default;
-UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 #define UNUSED_LINKS(T) \
     UNTESTED(void T::LoadBinary(NiStream&)) \
     UNTESTED(void T::LinkObject(NiStream&))
@@ -232,6 +237,57 @@ void checkEmptyStream()
     assert(sequence.m_kStringArray.m_usSize == 1 && sequence.m_kControllers.m_usSize == 1);
     assert(sequence.m_kStringArray.m_usESize == 1 && !sequence.m_kControllers.m_usESize);
 }
+
+void checkTopObjects()
+{
+    NiPointer<NiSequence> first(new NiSequence("Walk")), second(new NiSequence("Run")), result(first);
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x04010003;
+    stream.InsertObject(second.m_pObject);
+    stream.InsertObject(new NiObject);
+    stream.InsertObject(nullptr);
+    stream.InsertObject(first.m_pObject);
+    assert(stream.GetObjectCount() == 4 && first->GetRefCount() == 3 && second->GetRefCount() == 2);
+    NiSequence::CreateFromKFFile(stream, 0, result, nullptr);
+    assert(result.m_pObject == second.m_pObject && !std::strcmp(result->m_pcName, "Run"));
+    assert(first->GetRefCount() == 2 && second->GetRefCount() == 3);
+
+    char name[] = "Sprint";
+    NiSequence::CreateFromKFFile(stream, 0, result, name);
+    name[0] = 'P';
+    assert(result.m_pObject == second.m_pObject && stream.GetRootObject(0) == second.m_pObject);
+    assert(!std::strcmp(second->m_pcName, "Sprint") && second->GetRefCount() == 3);
+    NiSequence::CreateFromKFFile(stream, 3, result, nullptr);
+    assert(result.m_pObject == first.m_pObject && second->GetRefCount() == 2);
+    for (unsigned index : {1u, 2u, 4u, 0xffffffffu}) {
+        result = first;
+        NiSequence::CreateFromKFFile(stream, index, result, "ignored");
+        assert(!result && first->GetRefCount() == 2 && !std::strcmp(first->m_pcName, "Walk"));
+    }
+}
+
+void checkKFFile()
+{
+    assert(NiStream::RegisterObjectLoader("NiSequence", &NiSequence::CreateObject) == 0);
+    NiPointer<NiSequence> result;
+    NiSequence::CreateFromKFFile("sequence.kf", 0, result, nullptr);
+    assert(result && result->GetRefCount() == 1 && !std::strcmp(result->m_pcName, "Run"));
+    assert(result->m_uiSequenceValue == 29 && !result->m_spTextKeyData);
+    assert(result->m_kStringArray.m_usSize == 1 && !std::strcmp(result->m_kStringArray.m_pBase[0], "Arm"));
+    assert(result->m_kControllers.m_usSize == 1 && !result->m_kControllers.m_pBase[0]);
+    NiPointer<NiSequence> previous(result);
+    NiSequence::CreateFromKFFile("sequence.kf", 1, result, "Override");
+    assert(result && result->GetRefCount() == 1 && previous->GetRefCount() == 1);
+    assert(!std::strcmp(result->m_pcName, "Override") && result->m_uiSequenceValue == 17);
+    assert(result->m_kStringArray.m_usSize == 1 && !std::strcmp(result->m_kStringArray.m_pBase[0], "Foot"));
+    NiSequence::CreateFromKFFile("sequence.kf", 2, result, nullptr);
+    assert(!result);
+    result = previous;
+    assert(previous->GetRefCount() == 2);
+    NiSequence::CreateFromKFFile("missing.kf", 0, result, nullptr);
+    assert(!result && previous->GetRefCount() == 1);
+    NiStream::UnregisterObjectLoader("NiSequence");
+}
 }
 
 int main()
@@ -245,5 +301,9 @@ int main()
     checkStream(0x0a010072, false);
     checkEmptyStream();
     assert(NiRefObject::ms_lObjectCount == before);
+    checkTopObjects();
+    checkKFFile();
+    assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 NiSequence: factory, RTTI, names, growth, deferred text/controller links and ownership passed");
+    std::puts("Win32 NiSequence: KF file loading, root selection, aliases, renaming and failure cleanup passed");
 }

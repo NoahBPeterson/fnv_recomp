@@ -38,6 +38,7 @@
 #include "../../include/NiPointer.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiSequence.h"
+#include "NiSequenceStreamHelper.h"
 #include "NiSequenceMap.h"
 #include "../../include/NiStream.h"
 #include "../../include/NiTMapBase.h"
@@ -1522,7 +1523,7 @@ struct RTT
     const char* name;
     const RTT* base;
 };
-extern RTT g_011f3f38, g_011f3f28, g_011f4a38;
+extern RTT g_011f3f28, g_011f4a38;
 struct Obj
 {
     virtual void slot0() throw();
@@ -1602,8 +1603,8 @@ NiSequence* __cdecl NiSequence_ConvertSequence(NiStream& stream, unsigned uiInde
 {
     if (stream.m_uiNifFileVersion >= 0x04010003 || uiIndex >= stream.m_kTopObjects.m_uiSize)
         return nullptr;
-    auto* object = reinterpret_cast<Obj*>(stream.m_kTopObjects.m_pBase[uiIndex].m_pObject);
-    Obj* source = object ? object->Cast(&g_011f3f38) : 0;
+    auto* object = stream.m_kTopObjects.m_pBase[uiIndex].m_pObject;
+    auto* source = object ? reinterpret_cast<Obj*>(object->DynamicCast(&NiSequenceStreamHelper::ms_RTTI)) : nullptr;
     if (!source)
         return 0;
     if (!pcSequenceName)

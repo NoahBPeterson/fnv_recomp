@@ -1102,7 +1102,6 @@ void __cdecl CopyControllerSettings(StubController*, ConvertedController*);
 void __cdecl NiOldAnimationConverter_ConvertPathController(StubController* pkController);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern NiRTTI g_011f3f38, g_011f3f28, g_011f4a38, g_011f36ec;
 struct Obj
 {
     virtual void slot0() throw();

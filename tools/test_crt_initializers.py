@@ -323,6 +323,8 @@ def check_registrations(arch, objects):
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
         47: ('NiPosData', ANIM + 'niposdata.cpp'),
         50: ('NiRotData', 'src/gamebryo2.2/corelibs/nimain/nistream.cpp'),
+        51: ('NiSequence', ANIM + 'nisequence.cpp'),
+        52: ('NiSequenceStreamHelper', 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp'),
         70: ('NiBoolData', bool_data_unit),  # NiVisData is the legacy name for this loader.
     }
     for index, (cls, unit) in typed.items():

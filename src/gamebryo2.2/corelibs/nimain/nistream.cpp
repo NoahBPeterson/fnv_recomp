@@ -113,6 +113,7 @@ template <class T> inline bool operator!=(const NiPointer<T>& a, const NiPointer
 #include "../../../../include/NiTPrimitiveSet.h"
 
 #include "../../../../include/NiStream.h"
+#include "NiSequence.h"
 #include "../../../../include/bhkExtendedMeshShape.h"
 #include "../../../../include/bhkFixedConstraint.h"
 #include "../../../../include/bhkListShape.h"
@@ -796,216 +797,14 @@ void __cdecl ClearGlobalStrings()
     }
 }
 
-struct S_00a48070_Obj
-{
-    int unk0;
-    int unk4;
-    int unk8;
-    int unkC;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    char m_acInputFilePath[0x104];
-    int unk1E4;
-    int unk1E8;
-    int unk1EC;
-    int unk1F0;
-    int unk1F4;
-    int unk1F8;
-    int unk1FC;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20C;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21C;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22C;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24C;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25C;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26C;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27C;
-    int unk280;
-    int unk284;
-    int unk288;
-    int unk28C;
-    int unk290;
-    int unk294;
-    int unk298;
-    int unk29C;
-    int unk2A0;
-    int unk2A4;
-    int unk2A8;
-    int unk2AC;
-    int unk2B0;
-    int unk2B4;
-    int unk2B8;
-    int unk2BC;
-    int unk2C0;
-    int unk2C4;
-    int unk2C8;
-    int unk2CC;
-    int unk2D0;
-    int unk2D4;
-    int unk2D8;
-    int unk2DC;
-    int unk2E0;
-    int unk2E4;
-    int unk2E8;
-    int unk2EC;
-    int unk2F0;
-    int unk2F4;
-    int unk2F8;
-    int unk2FC;
-    int unk300;
-    int unk304;
-    int unk308;
-    int unk30C;
-    int unk310;
-    int unk314;
-    int unk318;
-    int unk31C;
-    int unk320;
-    int unk324;
-    int unk328;
-    int unk32C;
-    int unk330;
-    int unk334;
-    int unk338;
-    int unk33C;
-    int unk340;
-    int unk344;
-    int unk348;
-    int unk34C;
-    int unk350;
-    int unk354;
-    int unk358;
-    int unk35C;
-    int unk360;
-    int unk364;
-    int unk368;
-    int unk36C;
-    int unk370;
-    int unk374;
-    int unk378;
-    int unk37C;
-    int unk380;
-    int unk384;
-    int unk388;
-    int unk38C;
-    int unk390;
-    int unk394;
-    int unk398;
-    int unk39C;
-    int unk3A0;
-    int unk3A4;
-    int unk3A8;
-    int unk3AC;
-    int unk3B0;
-    int unk3B4;
-    unsigned int m_uiNativeThreadId;
-    char m_acSecondPathBuffer[0x104];
-    char m_acLastPath[0x104];
-    void FUN_00a66150();
-    void Object_ReleaseStorage_00a65300();
-    bool OpenFile(const char* pcFileName);
-};
-
-void NiSequence_CreateFromKFFile(S_00a48070_Obj* kStream, int uiIndex, NiObject** aspSequence, void* pcSequenceName);
-// Initializes obj, releases and clears p3 when OpenFile returns false, otherwise calls FUN_00a47f40, then finalizes obj.
 // @fnv 0x00a48070
-// pdb: NiSequence::CreateFromKFFile | NiSequence.obj | retail, call graph, medium
-// pdb note: debug build links it to NiRotData::GetSequenceData
-// pdb params: pcSequenceFile, uiIndex, aspSequence, pcSequenceName
-// pdb locals: kStream
-void CreateOrReleaseRef(const char* apPath, int p2, NiObject** ppRef, void* p4)
+void NiSequence::CreateFromKFFile(const char* path, unsigned index, NiPointer<NiSequence>& result, const char* name)
 {
-    S_00a48070_Obj obj;
-    obj.FUN_00a66150();
-    if (!obj.OpenFile(apPath))
-    {
-        NiObject* pOldRef = *ppRef;
-        if (pOldRef)
-        {
-            if (InterlockedDecrement((long*)&pOldRef->m_uiRefCount) == 0)
-                pOldRef->DeleteThis();
-            *ppRef = 0;
-        }
-    }
+    NiStream stream;
+    if (stream.Load(path))
+        CreateFromKFFile(stream, index, result, name);
     else
-    {
-        NiSequence_CreateFromKFFile(&obj, p2, ppRef, p4);
-    }
-    obj.Object_ReleaseStorage_00a65300();
+        result = nullptr;
 }
 
 // @fnv 0x00a48110

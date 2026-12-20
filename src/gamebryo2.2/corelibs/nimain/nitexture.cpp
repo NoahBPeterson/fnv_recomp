@@ -2,6 +2,8 @@
 
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiObjectNET.h"
+#include "NiSceneTypes.h"
+#include "NiSequenceStreamHelper.h"
 
 #include "../../../../include/NiExtraData.h"
 #include "../../../../include/NiTexture.h"
@@ -47,24 +49,16 @@ void NiTexture::LoadBinary(NiStream& kStream)
     NiObjectNET::LoadBinary(kStream);
 }
 
-extern int DAT_010983bc;
+const NiRTTI NiSequenceStreamHelper::ms_RTTI("NiSequenceStreamHelper", &FnvStartup::NiObjectNETRTTI);
 
-// The stream helper initializes NiObjectNET directly, without a property type slot.
+// @fnv 0x00a47370
+const NiRTTI* NiSequenceStreamHelper::GetRTTI() const { return &ms_RTTI; }
+
 // @fnv 0x00a47380
-// src: EXE 0x00a47380
-// pdb: NiSequenceStreamHelper::CreateObject | NiSequenceStreamHelper.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiSequenceStreamHelper_CreateObject()
-{
-    void* p = NiRefObject::operator new(sizeof(NiObjectNET));
-    if (p)
-    {
-        new (p) NiObjectNET;
-        *(int**)p = &DAT_010983bc;
-        return p;
-    }
-    return 0;
-}
+NiObject* NiSequenceStreamHelper::CreateObject() { return new NiSequenceStreamHelper; }
+
+// @fnv 0x00a473b0 (scalar deleting destructor)
+NiSequenceStreamHelper::~NiSequenceStreamHelper() = default;
 
 extern MemoryManager g_memoryManager;
 
@@ -94,29 +88,6 @@ void __cdecl NiScreenGeometryData__SDMInit()
         return;
     }
     DAT_011f5e50 = 0;
-}
-
-struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f3f38;
-// Returns a pointer to the global object g_011f3f38, ignoring both arguments.
-// @fnv 0x00a47370
-// src: COMMUNITY 0x00a47370
-GlobalObjectO2_00a7b610* __fastcall NiSequenceStreamHelper_GetRTTI(void*, int)
-{
-    return &g_011f3f38;
-}
-
-void __fastcall DestroyFogProperty(void*);
-void __cdecl __Dummy_00b6fef0(void*, unsigned int);
-// @fnv 0x00a473b0
-// pdb: NiSequenceStreamHelper::LoadBinary | NiSequenceStreamHelper.obj | debug, object-file run extension, low
-// pdb params: stream
-void* __fastcall FUN_00a473b0(void* self, int, unsigned int flags)
-{
-    DestroyFogProperty(self);
-    if (flags & 1)
-        __Dummy_00b6fef0(self, 0x18);
-    return self;
 }
 
 struct TexInfo

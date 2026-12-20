@@ -20,6 +20,7 @@ public:
     void LinkObject(NiStream& stream) override;
     static NiObject* CreateObject();
     static void CreateFromKFFile(NiStream& stream, unsigned index, NiPointer<NiSequence>& result, const char* name);
+    static void CreateFromKFFile(const char* path, unsigned index, NiPointer<NiSequence>& result, const char* name);
     static const NiRTTI ms_RTTI;
 
     void SetName(const char* name);

@@ -106,7 +106,6 @@ GlobalObjectO2_00a7b610 g_011f3f28(g_011f3f28_arg0, g_011f3f28_arg1);
 // @fnv 0x00fb4f40
 GlobalObjectO2_00a7b610 g_011f3f30(g_011f3f30_arg0, g_011f3f30_arg1);
 // @fnv 0x00fb4f60
-GlobalObjectO2_00a7b610 g_011f3f38(g_011f3f38_arg0, g_011f3f38_arg1);
 // @fnv 0x00fb4f80
 // @fnv 0x00fb4fa0
 const NiRTTI NiRotData::ms_RTTI("NiRotData", &NiObject::ms_RTTI);
