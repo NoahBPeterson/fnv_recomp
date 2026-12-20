@@ -56,8 +56,6 @@ NiParticles::~NiParticles() = default;
 NiParticleSystem::NiParticleSystem() : m_kModifiers{}, m_fLastTime(0.f) {}
 NiParticleSystem::~NiParticleSystem() = default;
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
-NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managed, float threshold, unsigned char size)
-    : NiBlendInterpolator(managed, threshold, size), m_bBoolValue(INVALID_BOOL) {}
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(NiInterpolator* NiInterpolator::CloneForTimeRange(float, float))
 UNTESTED(NiObject* NiBoolInterpolator::MakeClone(CloningProcess&))
@@ -68,8 +66,6 @@ UNTESTED(NiInterpolator* NiBoolInterpolator::CloneForTimeRange(float, float))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendInterpolator::GrowInterpolatorArray())
-UNTESTED(bool NiBlendFloatInterpolator::UpdateFloat(float, NiObjectNET*, float&))
-UNTESTED(bool NiBlendBoolInterpolator::UpdateBool(float, NiObjectNET*, bool&))
 #define UNUSED_LINKS(T) \
     UNTESTED(void T::LoadBinary(NiStream&)) \
     UNTESTED(void T::LinkObject(NiStream&))
@@ -281,8 +277,19 @@ void checkBlends()
 {
     Controller emitter;
     NiInterpController& controller = emitter;
-    NiPointer<NiInterpolator> rates(new NiBlendFloatInterpolator(false, 0.f, 4));
-    NiPointer<NiInterpolator> states(new NiBlendBoolInterpolator(false, 0.f, 4));
+    using Factory = NiBlendInterpolator* (__thiscall*)(NiInterpController*, unsigned short, bool, bool, float, unsigned char);
+    const auto create = reinterpret_cast<Factory>((*reinterpret_cast<void***>(&controller))[55]);
+    assert(!create(&controller, 2, true, true, .75f, 1));
+    assert(!create(&controller, 0xffff, false, false, 0.f, 0));
+    NiPointer<NiInterpolator> rates(create(&controller, 0, true, false, .25f, 4));
+    NiPointer<NiInterpolator> states(create(&controller, 1, false, true, .125f, 4));
+    auto* rate = static_cast<NiBlendFloatInterpolator*>(rates.m_pObject);
+    auto* active = static_cast<NiBlendBoolInterpolator*>(states.m_pObject);
+    assert(rate && rate->GetRTTI() == &NiBlendFloatInterpolator::ms_RTTI);
+    assert(active && active->GetRTTI() == &NiBlendBoolInterpolator::ms_RTTI);
+    assert(rate->m_uFlags == 1 && rate->m_ucArraySize == 4 && rate->m_fWeightThreshold == .25f);
+    assert(active->m_uFlags == 0 && active->m_ucArraySize == 4 && active->m_fWeightThreshold == .125f);
+    assert(rate->m_fFloatValue == -FLT_MAX && active->m_bBoolValue == 2);
     controller.SetInterpolator(rates.m_pObject, 0);
     controller.SetInterpolator(states.m_pObject, 1);
     for (unsigned short channel : {0, 1, 2, 0xffff}) {

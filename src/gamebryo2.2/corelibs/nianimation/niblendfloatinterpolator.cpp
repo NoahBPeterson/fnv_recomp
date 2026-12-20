@@ -10,7 +10,7 @@
 #include "../../../../include/NiBlendInterpolator.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiStream.h"
-#include "niblendfloatinterpolator_types_NiBlendFloatInterpolator.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 
 
 // Updates the blend interpolator for the given time and target, delegating to single or multi-interpolator update paths and storing the last time.
@@ -18,15 +18,15 @@
 // pdb: NiBlendFloatInterpolator::Update | NiBlendFloatInterpolator.obj | retail, upstream name already matches, high
 // pdb params: fTime, pkInterpTarget, fValue
 // pdb locals: bReturnValue
-bool NiBlendFloatInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, float& fValue)
+bool NiBlendFloatInterpolator::UpdateFloat(float fTime, NiObjectNET* pkInterpTarget, float& fValue)
 {
     bool result = false;
     if (m_ucInterpCount == 1)
-        result = NiBlendFloatInterpolator::UpdateAccumulatedTransform(fTime, pkInterpTarget, fValue);
+        result = StoreSingleValue(fTime, pkInterpTarget, fValue);
     else if (m_ucInterpCount > 0)
     {
         NiBlendInterpolator::NormalizeWeights();
-        result = NiBlendFloatInterpolator::UpdateSingleInterpolator(fTime, pkInterpTarget, fValue);
+        result = BlendValues(fTime, pkInterpTarget, fValue);
     }
     m_fLastTime = fTime;
     return result;
@@ -50,7 +50,7 @@ void NiBlendFloatInterpolator::LoadBinary(NiStream& kStream)
 // @fnv 0x00a40640
 // pdb: NiBlendFloatInterpolator::StoreSingleValue | NiBlendFloatInterpolator.obj | retail, object-file run extension, high
 // pdb params: fTime, pkInterpTarget, fValue
-bool NiBlendFloatInterpolator::UpdateAccumulatedTransform(float fTime, NiObjectNET* pkInterpTarget, float& fValue)
+bool NiBlendFloatInterpolator::StoreSingleValue(float fTime, NiObjectNET* pkInterpTarget, float& fValue)
 {
     if (m_uFlags & 1)
         fTime = m_fSingleTime;
@@ -66,21 +66,12 @@ bool NiBlendFloatInterpolator::UpdateAccumulatedTransform(float fTime, NiObjectN
     return false;
 }
 
-__forceinline bool NiBlendInterpolator::GetBlendUpdateTime(float& time, NiBlendInterpolator__InterpArrayItem& item)
-{
-    if (!item.m_spControllerInterpolator || item.m_fNormalizedWeight == 0.0f)
-        return false;
-    if (m_uFlags & 1)
-        time = item.m_fLastEvaluationTime;
-    return time != NiBlendInterpolator::INVALID_TIME;
-}
-
 // Blends weighted float values from the interpolator array into m_fFloatValue, normalizing by total weight, and writes the result to value.
 // @fnv 0x00a406c0
 // pdb: NiBlendFloatInterpolator::BlendValues | NiBlendFloatInterpolator.obj | retail, object-file run extension, high
 // pdb params: fTime, pkInterpTarget, fValue
 // pdb locals: bModifiedValue, fTotalNormalizedWeight, uc, pkInterpolator, fUpdateTime, bSuccess
-bool NiBlendFloatInterpolator::UpdateSingleInterpolator(float fTime, NiObjectNET* pkInterpTarget, float& fValue)
+bool NiBlendFloatInterpolator::BlendValues(float fTime, NiObjectNET* pkInterpTarget, float& fValue)
 {
     m_fFloatValue = 0.0f;
     bool valid = false;
@@ -88,12 +79,12 @@ bool NiBlendFloatInterpolator::UpdateSingleInterpolator(float fTime, NiObjectNET
     float currentValue;
     for (unsigned char i = 0; i < m_ucArraySize; ++i)
     {
-        NiInterpolator* interpolator = m_pkInterpArray[i].m_spControllerInterpolator;
+        NiInterpolator* interpolator = m_pkInterpArray[i].m_spControllerInterpolator.m_pObject;
         if (interpolator && m_pkInterpArray[i].m_fNormalizedWeight > 0.0f)
         {
             NiBlendInterpolator__InterpArrayItem& item = m_pkInterpArray[i];
-            float updateTime = fTime;
-            if (!GetBlendUpdateTime(updateTime, item))
+            const float updateTime = (m_uFlags & 1) ? item.m_fLastEvaluationTime : fTime;
+            if (updateTime == NiBlendInterpolator::INVALID_TIME)
                 totalWeight -= item.m_fNormalizedWeight;
             else if (interpolator->UpdateFloat(updateTime, pkInterpTarget, currentValue))
             {

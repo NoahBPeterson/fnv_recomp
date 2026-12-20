@@ -507,41 +507,16 @@ void __fastcall SetEmitterActiveTimeRange(NiPSysEmitterCtlr* self, int unused, f
         pk->SetActiveTimeRange(afValue1, afValue2);
 }
 
-struct FUN_00a40520
-{
-    FUN_00a40520(bool, float, unsigned char);
-};
-struct FUN_00a40520_shell
-{
-    NiBlendInterpolator* FUN_00a40520(bool, float, unsigned char);
-};
-struct FUN_00a56560_shell
-{
-    NiBlendInterpolator* ConstructBlendInterpolator(bool, float, unsigned char);
-};
-// Allocates a 0x34-byte NiBlendInterpolator and constructs variant 0 or 1 based on usIndex, returning null otherwise.
 // @fnv 0x00c1bb20
-// src: XBOX_PDB 0x00c1bb20
-// pdb: NiPSysEmitterCtlr::CreateBlendInterpolator | NiPSysEmitterCtlr.obj | retail, upstream name already matches, high
-// pdb params: usIndex, bManagerControlled, bAccumulateAnimations, fWeightThreshold, ucArraySize
-NiBlendInterpolator* __stdcall NiPSysEmitterCtlr_CreateBlendInterpolator(unsigned short usIndex, bool bAccumulateAnimations,
-                                            bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize)
+// This controller forwards the manager flag and ignores the accumulate-animations flag.
+NiBlendInterpolator* NiPSysEmitterCtlr::GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                                            bool, float threshold, unsigned char size)
 {
-    if (usIndex == 0)
-    {
-        void* p = BSFadeNode::operator new(0x34);
-        if (p)
-            return reinterpret_cast<FUN_00a40520_shell*>(p)->FUN_00a40520(bAccumulateAnimations, fWeightThreshold,
-                                                                          ucArraySize);
-    }
-    else if (usIndex == 1)
-    {
-        void* p = BSFadeNode::operator new(0x34);
-        if (p)
-            return reinterpret_cast<FUN_00a56560_shell*>(p)->ConstructBlendInterpolator(bAccumulateAnimations,
-                                                                                        fWeightThreshold, ucArraySize);
-    }
-    return 0;
+    if (index == 0)
+        return new NiBlendFloatInterpolator(managerControlled, threshold, size);
+    if (index == 1)
+        return new NiBlendBoolInterpolator(managerControlled, threshold, size);
+    return nullptr;
 }
 
 char* __cdecl _FUN_00a7d330(char*);

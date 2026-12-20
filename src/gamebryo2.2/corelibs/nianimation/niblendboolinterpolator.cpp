@@ -10,13 +10,14 @@
 // NiStream.h defines BSStreamHeader itself; including BSStreamHeader.h as well causes C2011.
 #include "../../../../include/NiStream.h"
 #include "NiRefObject_inline.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 
 
 // @fnv 0x00a56880
 // pdb: NiBlendBoolInterpolator::Update | NiBlendBoolInterpolator.obj | retail, upstream name already matches, high
 // pdb params: fTime, pkInterpTarget, bValue
 // pdb locals: bReturnValue
-bool NiBlendBoolInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, bool& bValue)
+bool NiBlendBoolInterpolator::UpdateBool(float fTime, NiObjectNET* pkInterpTarget, bool& bValue)
 {
     bool updated = false;
     if (m_ucInterpCount == 1)
@@ -69,17 +70,10 @@ void NiBlendBoolInterpolator::LoadBinary(NiStream& kStream)
     input->m_uiAbsoluteCurrentPos += input->m_pfnRead(input, &m_bBoolValue, 1, &size, 1);
 }
 
-// Constructs a NiBlendInterpolator with the given arguments, installs the vtable at DAT_0109a67c and sets byte 0x30 from NiInterpolator::INVALID_BOOL.
 // @fnv 0x00a56560
-// pdb: NiBlendBoolInterpolator::NiBlendBoolInterpolator | NiBlendBoolInterpolator.obj | retail, call graph, medium
-// pdb params: bManagerControlled, fWeightThreshold, ucArraySize
-NiBlendInterpolator* __fastcall ConstructBlendInterpolator(NiBlendInterpolator* self, int unused, bool a, float b,
-                                                           unsigned char c)
+NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managerControlled, float weightThreshold, unsigned char arraySize)
+    : NiBlendInterpolator(managerControlled, weightThreshold, arraySize), m_bBoolValue(NiInterpolator::INVALID_BOOL)
 {
-    self->NiBlendInterpolator::NiBlendInterpolator(a, b, c);
-    *(int**)self = &DAT_0109a67c;
-    *((unsigned char*)self + 0x30) = NiInterpolator::INVALID_BOOL;
-    return self;
 }
 
 // @fnv 0x00a565f0
@@ -198,45 +192,6 @@ void __fastcall AddBoolValueStrings(NiBlendBoolInterpolator* self, int, M76Arr* 
 }
 }  // namespace fnv_00a56960
 
-struct NiInterpolatorPtr
-{
-    NiInterpolator* m_pObject;
-    operator NiInterpolator*() const
-    {
-        return m_pObject;
-    }
-    NiInterpolator* operator->() const
-    {
-        return m_pObject;
-    }
-};
-
-class NiBlendInterpolator__InterpArrayItem
-{
-  public:
-    NiInterpolatorPtr m_spControllerInterpolator;
-    float m_fWeight;
-    float m_fNormalizedWeight;
-    char m_cPriority;
-    float m_fEaseSpinner;
-    float m_fLastEvaluationTime;
-};
-
-inline bool GetUpdateTimeForItem(NiBlendBoolInterpolator* self, float& time,
-                                 NiBlendInterpolator__InterpArrayItem& item)
-{
-    NiInterpolator* interpolator = item.m_spControllerInterpolator;
-    if (interpolator && item.m_fNormalizedWeight != 0.0f)
-    {
-        if (self->m_uFlags & 1)
-            time = item.m_fLastEvaluationTime;
-        if (time == NiBlendInterpolator::INVALID_TIME)
-            return false;
-        return true;
-    }
-    return false;
-}
-
 // Accumulates successful interpolator updates by normalized weight; when any update succeeds, sets both boolean values using a 0.5 threshold.
 // @fnv 0x00a56710
 // src: XBOX_RETAIL_PDB 0x00a56710
@@ -250,30 +205,23 @@ bool NiBlendBoolInterpolator::BlendValues(float fTime, NiObjectNET* pkInterpTarg
     bool bModifiedValue = false;
     for (unsigned char uc = 0; uc < m_ucArraySize; uc++)
     {
-        unsigned int uOff = uc * sizeof(NiBlendInterpolator__InterpArrayItem);
-        NiBlendInterpolator__InterpArrayItem& kItem = m_pkInterpArray[uc];
-        if (kItem.m_spControllerInterpolator && m_pkInterpArray[uc].m_fNormalizedWeight > 0.0f)
+        const auto& item = m_pkInterpArray[uc];
+        NiInterpolator* child = item.m_spControllerInterpolator.m_pObject;
+        if (!child || !(item.m_fNormalizedWeight > 0.0f))
+            continue;
+
+        const float time = (m_uFlags & 1) ? item.m_fLastEvaluationTime : fTime;
+        bool value;
+        if (time == NiBlendInterpolator::INVALID_TIME || !child->UpdateBool(time, pkInterpTarget, value))
         {
-            float fUpdateTime = fTime;
-            if (!::GetUpdateTimeForItem(this, fUpdateTime, m_pkInterpArray[uc]))
-            {
-                fTotalWeight -= kItem.m_fNormalizedWeight;
-                continue;
-            }
-            unsigned char bInterpValue;
-            if (kItem.m_spControllerInterpolator->UpdateBool(fUpdateTime, pkInterpTarget, reinterpret_cast<bool&>(bInterpValue)))
-            {
-                int iV;
-                NiBlendInterpolator__InterpArrayItem* pA = m_pkInterpArray;
-                *(volatile int*)&iV = bInterpValue;
-                fTotalValue += ((NiBlendInterpolator__InterpArrayItem*)((char*)pA + uOff))->m_fNormalizedWeight * iV;
-                bModifiedValue = true;
-            }
-            else
-            {
-                fTotalWeight -= m_pkInterpArray[uc].m_fNormalizedWeight;
-            }
+            fTotalWeight -= m_pkInterpArray[uc].m_fNormalizedWeight;
+            continue;
         }
+
+        // PC reloads the weight after the child runs and accumulates the output byte.
+        const unsigned char raw = *reinterpret_cast<const unsigned char*>(&value);
+        fTotalValue += m_pkInterpArray[uc].m_fNormalizedWeight * raw;
+        bModifiedValue = true;
     }
     if (!bModifiedValue)
     {

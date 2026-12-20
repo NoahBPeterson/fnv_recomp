@@ -12,13 +12,11 @@ public:
     const NiRTTI* GetRTTI() const override;
     bool IsBoolValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
-    NiBlendBoolInterpolator(bool onlyUseHighestWeight, float weightThreshold, unsigned char arraySize);
+    NiBlendBoolInterpolator(bool managerControlled, float weightThreshold, unsigned char arraySize);
 
     void LoadBinary(NiStream& kStream) override;
     void SaveBinary(NiStream& kStream) override;
-    virtual bool UpdateBool(float time, NiObjectNET* target, bool& value);
-
-    bool Update(float fTime, NiObjectNET* pkInterpTarget, bool& bValue);
+    bool UpdateBool(float time, NiObjectNET* target, bool& value) override;
     bool StoreSingleValue(float fTime, NiObjectNET* pkInterpTarget, bool& bValue);
     bool BlendValues(float time, NiObjectNET* target, bool& value);
 

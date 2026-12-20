@@ -29,6 +29,17 @@ def channel_slots(cls):
     )
 
 
+SCALAR_BLEND_UPDATES = {
+    ANIM + 'niblendboolinterpolator.cpp': (
+        'NiBlendBoolInterpolator::NiBlendBoolInterpolator(',
+        'bool NiBlendBoolInterpolator::StoreSingleValue(', 'bool NiBlendBoolInterpolator::BlendValues(',
+        'bool NiBlendBoolInterpolator::UpdateBool('),
+    ANIM + 'niblendfloatinterpolator.cpp': (
+        'bool NiBlendFloatInterpolator::StoreSingleValue(', 'bool NiBlendFloatInterpolator::BlendValues(',
+        'bool NiBlendFloatInterpolator::UpdateFloat('),
+}
+
+
 PARTS = {
     'src/staging/blk_00a40000_o2.cpp': ('NiObject* NiObject::Clone()',),
     ANIM + 'niinterpolator.cpp': (
@@ -325,7 +336,8 @@ def run(reuse_headers):
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void* __cdecl NiTrackSampling::AllocateStepBool('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void NiStepPosKey_DeleteArray('))
     (OUT / 'blend_stream_bodies.inl').write_text(
-        '\n'.join(constants) + '\n' + selected_bodies(ROOT, PARTS), encoding='latin1')
+        '\n'.join((*constants, selected_bodies(ROOT, PARTS), selected_bodies(ROOT, SCALAR_BLEND_UPDATES))),
+        encoding='latin1')
     image = OUT / 'blend-stream.exe'
     subprocess.run([
         cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',

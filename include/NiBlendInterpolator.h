@@ -38,7 +38,6 @@ class NiBlendInterpolator : public NiInterpolator
     NiInterpolator* GetInterpolator(unsigned char index) const;
     float GetLastEvaluationTime(unsigned char index) const;
     void UpdatePriorityData();
-    bool GetBlendUpdateTime(float& time, NiBlendInterpolator__InterpArrayItem& item);
     void GetTimeRange(float* minTime, float* maxTime);
 
     unsigned char m_uFlags; // src: XBOX_RETAIL_PDB +0xc (old: m_uiObjectFlags)

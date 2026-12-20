@@ -10,7 +10,7 @@ from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import ANIM, PARTS as BLEND
+from test_blend_stream import ANIM, PARTS as BLEND, SCALAR_BLEND_UPDATES
 from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
@@ -36,6 +36,7 @@ def production_methods():
                       'NiInterpolator* NiPSysEmitterCtlr::GetInterpolator(',
                       'void NiPSysEmitterCtlr::SetInterpolator(',
                       'NiInterpolator* NiPSysEmitterCtlr::GetInterpolatorAtIndex(',
+                      'NiBlendInterpolator* NiPSysEmitterCtlr::GetBlendInterpolator(',
                       'bool NiPSysEmitterCtlr::ControlsTransform(',
                       'NiBoolInterpolator* NiPSysEmitterCtlr::GetActiveInterpolator(',
                       'void NiTPrimitiveSet_float_::Reallocate(', 'void NiTPrimitiveSet_float_::PushBack(',
@@ -70,7 +71,7 @@ def production_methods():
     fixture = section('tools/x64/extra_controller_smoke.inl', 'NiTimeController::NiTimeController()',
                       'UNTESTED(bool NiSingleInterpController::TargetIsRequired(', end=')\n')
     fixture = fixture.replace('UNTESTED(const NiRTTI* NiTimeController::GetRTTI() const)', '')
-    return '\n'.join((*definitions, selected_bodies(ROOT, parts), fixture))
+    return '\n'.join((*definitions, selected_bodies(ROOT, parts), selected_bodies(ROOT, SCALAR_BLEND_UPDATES), fixture))
 
 
 def run(out, headers, ni_libs):

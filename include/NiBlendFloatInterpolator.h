@@ -13,11 +13,9 @@ public:
     NiBlendFloatInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize);
 
     virtual void LoadBinary(NiStream& kStream);
-    virtual bool UpdateFloat(float time, NiObjectNET* target, float& value);
-
-    bool Update(float fTime, NiObjectNET* pkInterpTarget, float& fValue);
-    bool UpdateAccumulatedTransform(float fTime, NiObjectNET* pkInterpTarget, float& fValue);
-    bool UpdateSingleInterpolator(float fTime, NiObjectNET* pkInterpTarget, float& fValue);
+    bool UpdateFloat(float time, NiObjectNET* target, float& value) override;
+    bool StoreSingleValue(float time, NiObjectNET* target, float& value);
+    bool BlendValues(float time, NiObjectNET* target, float& value);
 
     float m_fFloatValue;
 };

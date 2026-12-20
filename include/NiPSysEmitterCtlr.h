@@ -23,6 +23,8 @@ public:
     NiInterpolator* GetInterpolator(unsigned short index) const override;
     virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index);
     NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                             bool accumulateAnimations, float threshold, unsigned char size) override;
     bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
     virtual void vf60();
 

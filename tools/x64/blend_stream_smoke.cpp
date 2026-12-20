@@ -60,6 +60,8 @@ void __cdecl _NiFree(void*);
 
 using Item = NiBlendInterpolator__InterpArrayItem;
 static_assert(sizeof(Item) == 24 && sizeof(NiBlendInterpolator) == 48);
+static_assert(sizeof(NiBlendBoolInterpolator) == 0x34 && offsetof(NiBlendBoolInterpolator, m_bBoolValue) == 0x30);
+static_assert(sizeof(NiBlendFloatInterpolator) == 0x34 && offsetof(NiBlendFloatInterpolator, m_fFloatValue) == 0x30);
 static_assert(sizeof(NiBlendAccumTransformInterpolator) == 88);
 static_assert(sizeof(NiBlendColorInterpolator) == 0x44 && sizeof(NiBlendPoint3Interpolator) == 0x40);
 static_assert(offsetof(NiBlendColorInterpolator, m_bValidValue) == 0x40);
@@ -70,7 +72,6 @@ static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
-UNTESTED(bool NiBlendFloatInterpolator::UpdateFloat(float, NiObjectNET*, float&))
 UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 // Isolate the actual virtual payload methods from unrelated vtable entries.
 NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(bool managed, float threshold, unsigned char size)
@@ -87,9 +88,6 @@ UNTESTED(void NiBlendPoint3Interpolator::LinkObject(NiStream&))
 UNTESTED(bool NiBlendPoint3Interpolator::RegisterStreamables(NiStream&))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
-NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managed, float threshold, unsigned char size)
-    : NiBlendInterpolator(managed, threshold, size), m_bBoolValue(INVALID_BOOL) {}
-UNTESTED(bool NiBlendBoolInterpolator::UpdateBool(float, NiObjectNET*, bool&))
 UNTESTED(void NiBoolInterpolator::Collapse())
 UNTESTED(void NiBoolInterpolator::SetActiveTimeRange(float, float))
 UNTESTED(NiInterpolator* NiBoolInterpolator::CloneForTimeRange(float, float))
@@ -192,6 +190,181 @@ void checkBlendTypes()
             assert(accepts(&blend, children[j]) == matches);
         }
     }
+}
+
+// Observe the PC child-output addresses and changes made during dispatch,
+// while keeping the actual pose, last-time and failure logic in the child.
+struct BlendFloatChild final : NiFloatInterpolator
+{
+    using NiFloatInterpolator::NiFloatInterpolator;
+    float* expected = nullptr;
+    Item* reweight = nullptr;
+    bool UpdateFloat(float time, NiObjectNET* target, float& value) override
+    {
+        assert(!expected || expected == &value);
+        bool ok = NiFloatInterpolator::UpdateFloat(time, target, value);
+        if (reweight)
+            reweight->m_fNormalizedWeight = 0.25f;
+        return ok;
+    }
+};
+
+struct BlendBoolChild final : NiBoolInterpolator
+{
+    using NiBoolInterpolator::NiBoolInterpolator;
+    bool* expected = nullptr;
+    Item* reweight = nullptr;
+    bool UpdateBool(float time, NiObjectNET* target, bool& value) override
+    {
+        assert(!expected || expected == &value);
+        bool ok = NiBoolInterpolator::UpdateBool(time, target, value);
+        if (reweight)
+            reweight->m_fNormalizedWeight = 0.25f;
+        return ok;
+    }
+};
+
+void checkScalarBlendUpdates()
+{
+    NiBlendFloatInterpolator scalar(true, 0.125f, 5);
+    NiBlendBoolInterpolator flag(true, 0.125f, 5);
+    assert(scalar.m_fFloatValue == -FLT_MAX && flag.m_bBoolValue == 2);
+    NiBlendInterpolator* blends[] = {&scalar, &flag};
+    for (auto* blend : blends) {
+        assert(blend->m_uFlags == 1 && blend->m_fWeightThreshold == 0.125f);
+        assert(blend->m_ucArraySize == 5 && !blend->m_ucInterpCount && blend->m_fLastTime == -FLT_MAX);
+        for (unsigned i = 0; i < 5; ++i)
+            blend->m_pkInterpArray[i] = Item{};
+    }
+    using FloatSlot = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, float&);
+    using BoolSlot = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, bool&);
+    auto updateFloat = reinterpret_cast<FloatSlot>((*reinterpret_cast<void***>(&scalar))[39]);
+    auto updateBool = reinterpret_cast<BoolSlot>((*reinterpret_cast<void***>(&flag))[40]);
+    float number = 13.f;
+    bool bit = true;
+    auto update = [&](float time, bool success) {
+        assert(updateFloat(&scalar, time, nullptr, number) == success);
+        assert(updateBool(&flag, time, nullptr, bit) == success);
+        assert(scalar.m_fLastTime == time && flag.m_fLastTime == time);
+    };
+    auto result = [&](float value, bool state) {
+        assert(number == value && scalar.m_fFloatValue == value);
+        assert(bit == state && flag.m_bBoolValue == static_cast<unsigned char>(state));
+    };
+    scalar.m_fFloatValue = 7.f;
+    flag.m_bBoolValue = 0;
+    update(1.f, false);
+    assert(number == 13.f && bit && scalar.m_fFloatValue == 7.f && flag.m_bBoolValue == 0);
+
+    auto* a = new BlendFloatChild(4.f);
+    auto* b = new BlendBoolChild(false);
+    a->expected = &scalar.m_fFloatValue;
+    b->expected = &bit;
+    scalar.m_pkSingleInterpolator = a;
+    flag.m_pkSingleInterpolator = b;
+    for (auto* blend : blends) {
+        blend->m_ucSingleIdx = 1;
+        blend->m_ucInterpCount = 1;
+        blend->m_pkInterpArray[1].m_spControllerInterpolator = blend->m_pkSingleInterpolator;
+        blend->m_uFlags |= 4;
+    }
+    update(2.f, false); // invalid single time leaves both destination and cache alone
+    assert(number == 13.f && bit && scalar.m_fFloatValue == 7.f && flag.m_bBoolValue == 0);
+    assert(a->m_fLastTime == -FLT_MAX && b->m_fLastTime == -FLT_MAX);
+    scalar.m_fSingleTime = flag.m_fSingleTime = -3.f;
+    update(3.f, true);
+    result(4.f, false);
+    assert(a->m_fLastTime == -3.f && b->m_fLastTime == -3.f);
+    a->SetFloatValue(8.f);
+    b->SetPoseValue(true);
+    update(3.f, true); // no same-time shortcut in the parent
+    result(8.f, true);
+    assert(scalar.m_uFlags == 5 && flag.m_uFlags == 5);
+    a->SetFloatValue(-FLT_MAX);
+    b->m_bBoolValue = 2;
+    update(4.f, false);
+    assert(number == -FLT_MAX && scalar.m_fFloatValue == -FLT_MAX && !bit && flag.m_bBoolValue == 2);
+
+    a->expected = nullptr;
+    b->expected = nullptr;
+    a->SetFloatValue(4.f);
+    b->SetPoseValue(true);
+    auto* c = new NiFloatInterpolator(12.f);
+    auto* d = new NiBoolInterpolator(false);
+    scalar.m_pkInterpArray[4].m_spControllerInterpolator = c;
+    flag.m_pkInterpArray[4].m_spControllerInterpolator = d;
+    for (auto* blend : blends) {
+        blend->m_ucInterpCount = 2;
+        blend->m_ucSingleIdx = 0xff;
+        blend->m_pkSingleInterpolator = nullptr;
+        auto* items = blend->m_pkInterpArray;
+        items[1].m_fWeight = items[4].m_fWeight = 1.f;
+        items[1].m_fEaseSpinner = items[4].m_fEaseSpinner = 1.f;
+        items[1].m_fLastEvaluationTime = 9.f;
+        items[4].m_fLastEvaluationTime = 11.f;
+        items[2].m_fNormalizedWeight = 0.125f; // empty slot, not a failed child
+    }
+    update(5.f, true);
+    result(8.f, true); // exactly half of the normalized weight votes true
+    assert(scalar.m_uFlags == 1 && flag.m_uFlags == 1);
+    assert(a->m_fLastTime == 9.f && b->m_fLastTime == 9.f);
+    assert(c->m_fLastTime == 11.f && d->m_fLastTime == 11.f);
+
+    // Both helpers reload weights after dispatch and start the denominator
+    // at one; successful weights need not sum to one.
+    a->reweight = &scalar.m_pkInterpArray[1];
+    b->reweight = &flag.m_pkInterpArray[1];
+    update(6.f, true);
+    result(7.f, false);
+    for (auto* blend : blends) {
+        blend->m_pkInterpArray[1].m_fNormalizedWeight = 0.5f;
+        blend->m_pkInterpArray[4].m_fNormalizedWeight = 0.25f;
+    }
+    a->SetFloatValue(-FLT_MAX);
+    b->m_bBoolValue = 2;
+    d->SetPoseValue(true);
+    update(7.f, true);
+    result(4.f, false); // 12 * .25 / (1 - .25), true weight .25 / .75
+
+    a->reweight = b->reweight = nullptr;
+    for (auto* blend : blends) {
+        blend->m_pkInterpArray[1].m_fNormalizedWeight = 0.75f;
+        blend->m_pkInterpArray[1].m_fLastEvaluationTime = -FLT_MAX;
+    }
+    a->SetFloatValue(8.f);
+    b->SetPoseValue(false);
+    update(8.f, true);
+    result(12.f, true);
+    assert(a->m_fLastTime == 9.f && b->m_fLastTime == 9.f);
+    c->SetFloatValue(-FLT_MAX);
+    d->m_bBoolValue = 2;
+    update(9.f, false);
+    assert(number == -FLT_MAX && scalar.m_fFloatValue == -FLT_MAX && !bit && flag.m_bBoolValue == 2);
+
+    for (auto* blend : blends) {
+        blend->m_uFlags = 0;
+        blend->m_pkInterpArray[1].m_fNormalizedWeight = 1.f;
+        blend->m_pkInterpArray[4].m_fNormalizedWeight = -1.f;
+    }
+    c->SetFloatValue(100.f);
+    d->SetPoseValue(true);
+    update(10.f, true);
+    result(8.f, false);
+    assert(a->m_fLastTime == 10.f && b->m_fLastTime == 10.f);
+    assert(c->m_fLastTime == 11.f && d->m_fLastTime == 11.f);
+
+    // A36BD0 promotes the second weight to one when it falls below the
+    // threshold. Its failure leaves a zero divisor despite a valid first child.
+    for (auto* blend : blends) {
+        blend->m_uFlags = 4;
+        blend->m_fWeightThreshold = 0.3f;
+        blend->m_pkInterpArray[1].m_fWeight = 4.f;
+    }
+    c->SetFloatValue(-FLT_MAX);
+    d->m_bBoolValue = 2;
+    update(12.f, true);
+    assert(std::isinf(number) && number > 0.f && scalar.m_fFloatValue == number);
+    assert(bit && flag.m_bBoolValue == 1); // NaN is not below 0.5
 }
 
 using Bytes = std::vector<unsigned char>;
@@ -1094,6 +1267,8 @@ int main()
     std::puts("Win32 blend equality: slot values, single identity, XYZ/RGBA RTTI and 0-4-6 growth passed");
     checkBlendWeights();
     std::puts("Win32 blend weights: lifetime, time lookup, priorities, thresholds, ties and cached sums passed");
+    checkScalarBlendUpdates();
+    std::puts("Win32 scalar blends: virtual updates, single time, weighted failures and Boolean ties passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);
