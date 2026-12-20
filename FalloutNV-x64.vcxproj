@@ -64,6 +64,7 @@
     <FnvFfmpegOption Condition="'$(FnvFfmpegRoot)'!=''">--ffmpeg "$(FnvFfmpegRoot)"</FnvFfmpegOption>
     <FnvLinkBaselineOption Condition="'$(FnvLinkBaseline)'!=''">--link-baseline "$(FnvLinkBaseline)"</FnvLinkBaselineOption>
     <FnvBuildOptions Condition="'$(FnvBuildMode)'=='game' Or '$(FnvBuildMode)'=='probe'">$(FnvFfmpegOption) $(FnvLinkBaselineOption)</FnvBuildOptions>
+    <FnvBuildOptions Condition="'$(Platform)'=='Win32' And '$(FnvTraceWarnings)'=='true'">$(FnvBuildOptions) --trace-warnings</FnvBuildOptions>
     <NMakeBuildCommandLine>py -3 -B -u "$(ProjectDir)tools\vs_x64.py" $(FnvBuildMode) --arch $(FnvArch) $(FnvBuildOptions)</NMakeBuildCommandLine>
     <NMakeReBuildCommandLine>py -3 -B -u "$(ProjectDir)tools\vs_x64.py" $(FnvBuildMode) --arch $(FnvArch) --rebuild $(FnvBuildOptions)</NMakeReBuildCommandLine>
     <NMakeCleanCommandLine>py -3 -B -u "$(ProjectDir)tools\vs_x64.py" clean --arch $(FnvArch)</NMakeCleanCommandLine>
@@ -3815,6 +3816,8 @@
     <ClInclude Include="include\FlameProjectile.h" />
     <ClInclude Include="include\FleePackage.h" />
     <ClInclude Include="include\fnv_asm_helpers.h" />
+    <ClInclude Include="include\FnvWarning.h" />
+    <ClInclude Include="src\fallout_shared\fnv_warning.inl" />
     <ClInclude Include="include\FOHUDEffectManager.h" />
     <ClInclude Include="include\Font.h" />
     <ClInclude Include="include\FontData.h" />

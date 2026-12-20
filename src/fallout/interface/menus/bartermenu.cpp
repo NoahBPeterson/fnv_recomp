@@ -1,4 +1,5 @@
 #include "../../../../include/BSSimpleList.h"
+#include "../../../../include/FnvWarning.h"
 #include "../../../../include/ListBox_ItemChange___.h"
 #include "../../../../include/ListBoxBase.h"
 #include "../../../../include/Menu.h"
@@ -253,9 +254,10 @@ BarterMenu::~BarterMenu()
     DAT_011d8fa4 = 0;
 }
 
-extern const char str_010707d0[];
+static const char s_nullVendor[] = "Barter menu called with NULL vendor!  Oh, noes!"; // 010707D0
 extern const char str_010707b4[];
-extern const char str_01070760[];
+static const char s_barterMenuFailed[] = // 01070760
+    "MENUS: Barter Menu Creation Failed... Are your menu and art resources up to date?";
 extern const char str_010704d4[];
 extern const char str_0107074c[];
 extern const char str_01070740[];
@@ -308,13 +310,7 @@ struct SubEA
     int FUN_0066ef20(int aiWhich);
 };
 
-struct ErrLog
-{
-    static void __cdecl Warning_005b5e40(const char* a);
-};
-
 void* __cdecl InterfaceManager_GetSingleton();
-int __cdecl Warning_005b5e40(int a, const char* b);
 int __cdecl BarterMenu_GetClassStatic();
 ObjA* __cdecl Tile_GetMenuByClass(int a);
 int __cdecl Tile_TextToTrait(const char* a);
@@ -348,7 +344,7 @@ int __cdecl BarterMenu_Create(int apVendor, int aiDiscount)
 
     if (apVendor == 0)
     {
-        Warning_005b5e40(0x12, str_010707d0);
+        ::Warning(18, s_nullVendor);
         return 0;
     }
     ah = Tile_GetMenuByClass(BarterMenu_GetClassStatic());
@@ -372,7 +368,7 @@ int __cdecl BarterMenu_Create(int apVendor, int aiDiscount)
         ((BarterMenu*)DAT_011d8fa4)->FUN_00a1dc70(reinterpret_cast<TileMenu*>(bb), 0);
         if (((BarterMenu*)DAT_011d8fa4)->HasNoZeroEntries() == 0)
         {
-            ErrLog::Warning_005b5e40(str_01070760);
+            ::Warning(s_barterMenuFailed);
             return 0;
         }
         if (bb->FUN_00a011b0(0xfa7) == DAT_010704f0 || bb->FUN_00a011b0(0xfa7) == DAT_010704e8)

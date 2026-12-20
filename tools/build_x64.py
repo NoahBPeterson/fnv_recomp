@@ -74,7 +74,7 @@ def is_amd64_coff(path):
     return is_native_coff(path, 'x64')
 
 
-def compile_unit(index, unit, compiler, env, out, sources, syntax_only, arch='x64'):
+def compile_unit(index, unit, compiler, env, out, sources, syntax_only, arch='x64', trace_warnings=False):
     source = unit['source']
     identity = f'{index:04d}-{Path(source).stem}'
     obj = out / 'obj' / (identity + '.obj')
@@ -89,6 +89,8 @@ def compile_unit(index, unit, compiler, env, out, sources, syntax_only, arch='x6
     if source in ('src/gamebryo2.2/corelibs/nianimation/nitextkeyextradata.cpp',
                   'src/gamebryo2.2/corelibs/nimain/nistringextradata.cpp'):
         command.append('/std:c++17')
+    if trace_warnings and source == 'src/fallout_shared/tesscriptfunctions.cpp':
+        command.append('/DFNV_TRACE_WARNINGS=1')
     if source == 'src/fallout_shared/tesfile.cpp':
         command.append('/I' + str(ROOT / 'third_party/zlib-1.2.1'))
     if syntax_only:
@@ -132,7 +134,11 @@ def main():
                         help='Refresh selected units and headers in the existing sources under --out')
     parser.add_argument('--retry-failed', action='store_true', help='Select the failed entries in an existing report')
     parser.add_argument('--syntax-only', action='store_true', help='Check translation units without emitting objects')
+    parser.add_argument('--trace-warnings', action='store_true',
+                        help='Win32 only: send verified warning message templates to the debugger')
     args = parser.parse_args()
+    if args.trace_warnings and args.arch != 'x86':
+        parser.error('--trace-warnings requires --arch x86')
     selected_overlay = (args.archive_stream_units or args.native_allocator_units or args.native_sdm_units or
                         args.native_nistream_units or args.native_havok_units)
     selectors = sum(bool(arg) for arg in (args.only, args.retry_failed, selected_overlay))
@@ -194,7 +200,7 @@ def main():
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         def build(entry):
             index, unit = entry
-            return compile_unit(index, unit, compiler, env, out, sources, args.syntax_only, args.arch)
+            return compile_unit(index, unit, compiler, env, out, sources, args.syntax_only, args.arch, args.trace_warnings)
 
         for result in pool.map(build, units):
             results.append(result)
@@ -202,7 +208,7 @@ def main():
                 print(f'{len(results)}/{len(units)} units processed', flush=True)
 
     failures = [result for result in results if result['error']]
-    summary = dict(target=target, syntax_only=args.syntax_only, units=len(results),
+    summary = dict(target=target, syntax_only=args.syntax_only, trace_warnings=args.trace_warnings, units=len(results),
                    passed=len(results) - len(failures), failed=len(failures), results=results)
     if args.retry_failed:
         report = out / 'retry.json'

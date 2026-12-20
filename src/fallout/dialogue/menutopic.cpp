@@ -128,7 +128,7 @@ bool TopicMenuController::Initialize(MobileObject* apSpeaker, TESTopic* apForceG
         locals.menuTopic->GetTopicInfo()->RunResultScript(false, (MobileObject*)m_pDialogueSpeaker);
     }
     else
-        Warning((const char*)6, "No GREETING topic was found for %s. Selecting stock GREETING.",
+        ::Warning(6, "No GREETING topic was found for %s. Selecting stock GREETING.",
                 m_pDialogueSpeaker->GetFullName());
     SelectTopic(false);
     return locals.menuTopic && locals.menuTopic->GetTopicInfo() &&
@@ -933,7 +933,8 @@ void TopicLoad::MenuTopic_LoadGame(void*)
 }
 
 
-extern "C" char DAT_0107dd28;
+static const char s_speechChallengeFailure[] = // 0107DD28
+    "SpeechChallengeFailure topic had no matching info for this topic; returning to original list.";
 
 class SpeakerVt
 {
@@ -1261,7 +1262,6 @@ extern FloatSetting g_011d0a24;
 
 int ExperiencePoints_GetExperiencePoints(int a, int b);
 unsigned int DialogueRandom();
-int Warning_005b5e40(int a, const char* b);
 int FUN_004d5c60(int a);
 TESTopic* GetTopicSubTypeName(int a, int b);
 float GamePlayFormulas_GetSpeechFailPenalty(int aiSuccessChance);
@@ -1308,7 +1308,7 @@ bool Mgr::MenuTopicManager_DoSpeechChallengeCheck(MenuTopic* pSpeechTopic)
                                                      ((ProcShell*)pSpeechTopic)->GetProcessLevel(), 0);
             if (!pInfo)
             {
-                Warning_005b5e40(6, (const char*)&DAT_0107dd28);
+                ::Warning(6, s_speechChallengeFailure);
             }
             else
             {

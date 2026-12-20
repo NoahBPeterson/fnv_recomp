@@ -31,12 +31,14 @@ def clear_files(out, relatives):
         path.unlink(missing_ok=True)
 
 
-def build_key():
+def build_key(trace_warnings=False):
     """Conservatively rebuild when source/overlay inputs change, not on every F7."""
     paths = [ROOT / 'build/units.json', *ROOT.joinpath('tools').glob('*.py')]
     for directory in ('include', 'src', 'third_party', 'tools/x64'):
         paths.extend(p for p in ROOT.joinpath(directory).rglob('*') if p.is_file())
     digest = sha256()
+    if trace_warnings:
+        digest.update(b'FNV_TRACE_WARNINGS=1\n')
     for path in sorted(set(paths)):
         info = path.stat()
         digest.update(f'{path.relative_to(ROOT).as_posix()}\0{info.st_size}\0{info.st_mtime_ns}\n'.encode('utf-8'))
@@ -63,11 +65,11 @@ def show_diagnostics(path, pattern, limit=20):
                     break
 
 
-def build_objects(out, rebuild, jobs, arch):
+def build_objects(out, rebuild, jobs, arch, trace_warnings=False):
     objects = out / 'objects'
     report = objects / 'report.json'
     stamp = out / 'compile.ok'
-    key = build_key()
+    key = build_key(trace_warnings)
     if not rebuild and stamp.is_file() and report.is_file() and stamp.read_text().strip() == key:
         data = json.loads(report.read_bytes())
         if data['target'] == TARGETS[arch] and not data['syntax_only'] and not data['failed'] and all(
@@ -76,14 +78,17 @@ def build_objects(out, rebuild, jobs, arch):
             print(f'Using current Visual Studio {arch} objects.', flush=True)
             return objects
     clear_files(out, ('compile.ok', 'objects/report.json'))
-    status = run_tool('build_x64.py', ['--arch', arch, '--out', objects, '--jobs', jobs])
+    options = ['--arch', arch, '--out', objects, '--jobs', jobs]
+    if trace_warnings:
+        options.append('--trace-warnings')
+    status = run_tool('build_x64.py', options)
     if status:
         if report.is_file():
             report_data = json.loads(report.read_bytes())
             for row in [result for result in report_data['results'] if result['error']][:12]:
                 show_diagnostics(row['log'], re.compile(r'\b(?:fatal )?error C\d+:'))
         raise ValueError(f'{arch} object build failed; see {report}')
-    if build_key() == key:
+    if build_key(trace_warnings) == key:
         stamp.write_text(key + '\n', encoding='ascii')
     else:
         print('Source files changed during compilation; the next build will recompile them.', flush=True)
@@ -164,8 +169,13 @@ def main():
     parser.add_argument('--jobs', type=int, default=min(8, os.cpu_count() or 1))
     parser.add_argument('--ffmpeg', type=Path)
     parser.add_argument('--link-baseline', type=Path, help='Reuse the object reports named by an existing strict link report')
+    parser.add_argument('--trace-warnings', action='store_true', help='Opt into Win32 warning output in the debugger')
     parser.add_argument('--rebuild', action='store_true')
     args = parser.parse_args()
+    if args.trace_warnings and args.arch != 'x86':
+        parser.error('--trace-warnings requires --arch x86')
+    if args.trace_warnings and args.link_baseline and not args.rebuild:
+        parser.error('warning tracing needs a source build; use --rebuild or remove --link-baseline')
     if args.mode in ('probe', 'clean-probe') and args.arch != 'x86':
         parser.error('the decomp probe requires --arch x86')
     try:
@@ -188,7 +198,7 @@ def main():
         if args.mode in ('game', 'probe') and args.link_baseline and not args.rebuild:
             build, overrides = load_baseline(args.link_baseline, args.arch)
         else:
-            build, overrides = build_objects(out, args.rebuild, args.jobs, args.arch), []
+            build, overrides = build_objects(out, args.rebuild, args.jobs, args.arch, args.trace_warnings), []
         if args.mode in ('game', 'probe'):
             link_game(out, build, overrides, find_ffmpeg(args.ffmpeg, args.arch), args.arch, probe=args.mode == 'probe')
         return 0

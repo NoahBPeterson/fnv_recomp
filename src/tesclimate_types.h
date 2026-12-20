@@ -24,6 +24,6 @@ FNV_STATIC_ASSERT(offsetof(TESClimate, m_kStarsModel) == 24);
 FNV_STATIC_ASSERT(offsetof(TESClimate, weatherList) == 48);
 FNV_STATIC_ASSERT(offsetof(TESClimate, m_kSunTextures) == 56);
 FNV_STATIC_ASSERT(offsetof(TESClimate, m_ucTimeSettings) == 80);
-extern int __cdecl Warning(const char* format, ...);
+#include "../include/FnvWarning.h"
 #endif
 

@@ -1,4 +1,5 @@
 #include "../../../../include/NiUpdateData.h"
+#include "../../../../include/FnvWarning.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiAVObject.h"
@@ -877,10 +878,10 @@ struct UpdateWorld
     void FUN_00458e20(void*, float);
 };
 extern UpdateWorld* DAT_011dea10;
-extern const char DAT_0108fd78[];
+static const char s_missingProjectile3D[] = // 0108FD78
+    "---> Get3D() has failed in MissileProjectile::UpdateProjectile for projectile: %s!";
 UpdateRef* __cdecl GetAVObjectForCollidable(void*);
 void* __cdecl MakeLine(const UpdateVec*, const void*, const UpdateVec*, const void*, int);
-void __cdecl Warning_005b5e40(int, const char*, ...);
 struct UpdateColor
 {
     float r, g, b, a;
@@ -982,7 +983,8 @@ void MissileProjectile::UpdateProjectile_009b8030(float afDelta)
                 reinterpret_cast<UpdateNode*>(GetNiNode())->SetRotate_0043fa80(&matrix);
             }
             else
-                Warning_005b5e40(11, DAT_0108fd78, reinterpret_cast<const char*(__thiscall*)(void*)>(MissileLocal::GetName)(this));
+                ::Warning(11, s_missingProjectile3D,
+                          reinterpret_cast<const char*(__thiscall*)(void*)>(MissileLocal::GetName)(this));
         }
     }
     reinterpret_cast<void(__thiscall*)(void*, float)>(MissileLocal::Projectile_CheckExplosion)(this, afDelta);

@@ -8,5 +8,7 @@
     <!-- Optional: relink an existing, full x64 build including its ordered object overrides. -->
     <FnvLinkBaseline></FnvLinkBaseline>
     <FnvLinkBaselineWin32></FnvLinkBaselineWin32>
+    <!-- Win32 source builds only. Trace warning templates in the debugger without expanding varargs. -->
+    <FnvTraceWarnings>false</FnvTraceWarnings>
   </PropertyGroup>
 </Project>

@@ -12,7 +12,7 @@ class PlayerCharacter;
 void* __cdecl operator new(unsigned int);
 void __cdecl operator delete(void*);
 extern PlayerCharacter* g_thePlayer;
-int __cdecl Warning(const char*, ...);
+#include "../../../include/FnvWarning.h"
 class MenuTopicText
 {
   public:

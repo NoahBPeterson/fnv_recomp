@@ -1838,6 +1838,9 @@ bool __cdecl Script_ActivateFunction(const ScriptParameter* apParameters, const 
     return true;
 }
 
+#include "fnv_warning.inl"
+
+// No-argument callers of the same release routine have no message to trace.
 // @fnv 0x005b5e40
 // src: COMMUNITY 0x005b5e40
 int __cdecl Warning_005b5e40()

@@ -46,7 +46,7 @@ void BGSEncounterZone::ResetFormData()
 #include "../include/ExtraDataList.h"
 void* __cdecl operator new(unsigned int);
 extern TESDataHandler* g_dataHandler;
-int __cdecl Warning(const char*, ...);
+#include "../include/FnvWarning.h"
 
 // Creates the NoZoneZone BGSEncounterZone once, sets its ref ID and editor ID, and adds it to the data handler.
 // @fnv 0x00526340

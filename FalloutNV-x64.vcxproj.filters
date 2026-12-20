@@ -12773,6 +12773,12 @@
     <ClInclude Include="include\FleePackage.h">
       <Filter>include</Filter>
     </ClInclude>
+    <ClInclude Include="include\FnvWarning.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="src\fallout_shared\fnv_warning.inl">
+      <Filter>src\fallout_shared</Filter>
+    </ClInclude>
     <ClInclude Include="include\fnv_asm_helpers.h">
       <Filter>include</Filter>
     </ClInclude>

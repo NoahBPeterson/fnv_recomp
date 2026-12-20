@@ -3,6 +3,7 @@
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
 #include "../../include/BSSimpleList.h"
+#include "../../include/FnvWarning.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/BSSimpleArray.h"
 #include "../../include/BSSoundHandle.h"
@@ -879,7 +880,6 @@ struct WeatherEntry
 };
 void* __cdecl operator new(unsigned int);
 int __cdecl strcpy_s(char*, unsigned int, const char*);
-void __cdecl Warning_005b5e40(int, const char*, ...);
 void __cdecl QuestUpdateManager_AddQuestNamesTail(char*);
 // Allocates a WeatherEntry, copies the title, subtitle and icon strings, validates the fonts, and queues the entry by priority.
 // @fnv 0x0076b960
@@ -898,7 +898,7 @@ void __cdecl QuestUpdateManager_SetCustomQuestText(const char* apCustomTextTitle
     entry->priority = aiCustomQueuePriority;
     if (aiCustomTextTitleFont == 0)
     {
-        Warning_005b5e40(
+        ::Warning(
             7,
             "QuestUpdateManager::SetCustomQuestText() - FONT_1 is an invalid value for aiCustomTextTitleFont.  Setting to FONT_NONE.");
         aiCustomTextTitleFont = -1;
@@ -906,7 +906,7 @@ void __cdecl QuestUpdateManager_SetCustomQuestText(const char* apCustomTextTitle
     entry->titleFont = aiCustomTextTitleFont;
     if (aiCustomTextSubtitleFont == 0)
     {
-        Warning_005b5e40(
+        ::Warning(
             7,
             "QuestUpdateManager::SetCustomQuestText() - FONT_1 is an invalid value for aiCustomTextSubtitleFont.  Setting to FONT_NONE.");
         aiCustomTextSubtitleFont = -1;
@@ -923,7 +923,7 @@ void __cdecl QuestUpdateManager_SetCustomQuestText(const char* apCustomTextTitle
         QuestUpdateManager_AddQuestNamesHead(entry);
         break;
     default:
-        Warning_005b5e40(
+        ::Warning(
             7,
             "QuestUpdateManager::SetCustomQuestText() - Invalid aiCustomQueuePriority (%i)!  Setting to HCQQP_NORMAL.",
             aiCustomQueuePriority);
