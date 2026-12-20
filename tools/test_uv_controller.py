@@ -33,6 +33,7 @@ PARTS = {
         'void NiUVController::OnPreDisplay(',
     ),
     MAIN + 'nitimecontroller.cpp': (
+        'void NiTimeController::ProcessClone(',
         'void NiTimeController::LoadBinary(',
         'void NiTimeController::LinkObject(',
         'bool NiTimeController::RegisterStreamables(',
@@ -44,6 +45,9 @@ PARTS = {
         'bool NiTimeController::DontDoUpdate(',
     ),
     ANIM + 'nibonelodcontroller_od_variant.cpp': (
+        'const NiRTTI* NiBSBoneLODController::GetRTTI(',
+        'void NiBSBoneLODController::CopyMemberData(',
+        'void NiBSBoneLODController::GetViewerStrings(',
         'bool NiBSBoneLODController::RegisterStreamables(',
         'void NiBSBoneLODController::LinkObject(',
         'void NiBSBoneLODController::SaveBinary(',
@@ -60,6 +64,8 @@ PARTS = {
         'void NiBSBoneLODController::SubObj::SetAt(',
         'void NiBSBoneLODController::SubObj::SetAtGrow(',
         'NiBSBoneLODController::~NiBSBoneLODController(',
+        'NiObject* NiBSBoneLODController::MakeClone(',
+        'void NiBSBoneLODController::ProcessClone(',
         'bool NiBSBoneLODController::IsEqual(',
         'void NiBSBoneLODController::LoadBinary(',
     ),
@@ -88,6 +94,8 @@ def production_methods():
                 'template <class T> inline void Save_a6d730('),
         section(ANIM + 'nibonelodcontroller_od_variant_ob1_variant.cpp',
                 'NiBSBoneLODController::NiBSBoneLODController()', end='{}'),
+        section('src/generated/global_object_initializers.cpp',
+                'const NiRTTI NiBSBoneLODController::ms_RTTI(', end=';'),
         selected_bodies(ROOT, PARTS),
     ))
 

@@ -2,6 +2,8 @@
 #include "../../include/TESLandTextureState.h"
 #include "../../include/ScreenCustomSplatter.h"
 #include "../../include/NiCamera.h"
+#include "../../include/NiBSBoneLODController.h"
+#include "../../include/NiRTTI.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiTexture.h"
 #include "../../include/SettingT.h"
@@ -12666,7 +12668,8 @@ GlobalObject_00a7b610 g_01203110(g_01203110_arg0, g_01203110_arg1);
 // pdb: `dynamic initializer for 'BSSceneGraph::ms_RTTI'' | BSSceneGraph.obj | debug, unique string literal, high
 GlobalObject_00a7b610 g_01203180(g_01203180_arg0, g_01203180_arg1);
 // @fnv 0x00fbc540
-GlobalObject_00a7b610 g_012031b8(g_012031b8_arg0, g_012031b8_arg1);
+extern NiRTTI DAT_011f49e4;
+const NiRTTI NiBSBoneLODController::ms_RTTI("NiBSBoneLODController", &DAT_011f49e4);
 // @fnv 0x00fbc580
 GlobalObject_00a7b610 g_012031c4(g_012031c4_arg0, g_012031c4_arg1);
 // @fnv 0x00fbc5a0

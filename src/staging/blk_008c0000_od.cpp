@@ -50,7 +50,7 @@
 #include "../../include/NiNode.h"
 #include "../../include/GO.h"
 #include "../../include/HighProcess.h"
-#include "../../include/NiTimeController.h"
+#include "../../include/NiBSBoneLODController.h"
 #include "../../include/PathingRequest.h"
 // ActorValueUtility_blk_008c0000_od: local type (was include/ActorValueUtility.h, which had no evidence of one real class); its methods are 0x00648b50 GamePlayFormulas::GetRequiredExperiencePoints
 class ActorValueUtility_blk_008c0000_od
@@ -1038,11 +1038,6 @@ struct Model
 {
     NiTimeController* GetObject3D();
 };
-struct GlobalObject_00a7b610
-{
-    bool __cdecl NiObject_IsExactKindOf(NiTimeController*);
-};
-extern GlobalObject_00a7b610 g_012031b8;
 struct FUN_00571550_shell
 {
     int GetReferenceType();
@@ -1071,12 +1066,12 @@ void FUN_008da1a0_Class::HighProcess_InitBoneLOD(FUN_00571550_shell* apActor)
     NiTimeController* controller = model->GetObject3D();
     while (controller)
     {
-        if (g_012031b8.NiObject_IsExactKindOf(controller))
+        if (controller->GetRTTI() == &NiBSBoneLODController::ms_RTTI)
         {
             *(int*)((char*)this + 0x2e4) = (int)controller;
             return;
         }
-        controller = controller->GetNext();
+        controller = controller->m_spNext.m_pObject;
     }
 }
 

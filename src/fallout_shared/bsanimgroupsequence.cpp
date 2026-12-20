@@ -1,7 +1,7 @@
 // fallout_shared/bsanimgroupsequence.cpp: animation sequences and sound playback (20 functions)
 
 #include "../../include/BSAnimGroupSequence.h"
-#include "../../include/BGSCameraPath.h"
+#include "../../include/NiBSBoneLODController.h"
 #include "../../include/BGSLoadFormBuffer.h"
 #include "../../include/BGSSaveFormBuffer.h"
 #include "../../include/GO.h"
@@ -36,8 +36,6 @@ public:
     char fields[16];
     NiFixedString* GetObjectName();
 };
-
-extern const NiRTTI g_012031b8;
 
 extern PlayerCharacter* g_thePlayer;
 extern TESDataHandler* g_dataHandler;
@@ -97,11 +95,10 @@ bool BSAnimGroupSequence::Deactivate(float afEaseOutTime, bool abTransition)
         case 24:
         case 25: {
             NiTimeController* controller =
-                m_pkAccumulationRoot->GetController(&g_012031b8);
+                m_pkAccumulationRoot->GetController(&NiBSBoneLODController::ms_RTTI);
             if (controller)
             {
-                BGSCameraPath* state = reinterpret_cast<BGSCameraPath*>(controller);
-                if (state->GetPrevPath())
+                if (static_cast<NiBSBoneLODController*>(controller)->GetBoneLOD())
                 {
                     controller = m_pkAccumulationRoot->GetParent()->GetController(&NiControllerTypes::MultiTargetTransform);
                     if (controller)

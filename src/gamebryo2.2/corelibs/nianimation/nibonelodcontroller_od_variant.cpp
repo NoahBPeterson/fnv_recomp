@@ -1,7 +1,7 @@
 #include "../../../../include/NiBSBoneLODController.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiRTTI.h"
-#include "../../../../include/NiTPrimitiveArray.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "fnv_native_stream_bytes.h"
 
 
@@ -9,19 +9,12 @@
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
 // src/gamebryo2.2/corelibs/nianimation/nibonelodcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nibonelodcontroller.cpp).
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
-// The shared header supplies the controller layout. These method-only
-// declarations cover implementations it does not declare yet.
+// The target test is still separate from the base controller's untyped slot.
 struct NiBSBoneLODControllerMethods : NiBSBoneLODController
 {
-    NiRTTI* __thiscall NiBSBoneLODController_GetRTTI();
-    void FUN_00a6cfe0(NiBSBoneLODController*, CloningProcess*);
-    void NiBSBoneLODController_CopyMembers(NiBSBoneLODController*, CloningProcess*);
-    void FUN_00c53e40();
-    void* FUN_00c53e10(unsigned int);
     bool NiBSBoneLODController_TargetIsRequiredType();
-    void NiBSBoneLODController_GetViewerStrings(NiTPrimitiveArray<unsigned int>* pkStrings);
 };
+
 // @fnv 0x00c536a0
 // src: XBOX_PDB 0x00c536a0
 // pdb: NiBSBoneLODController::RegisterStreamables | NiBSBoneLODController.obj | retail, upstream name already matches, high
@@ -45,46 +38,28 @@ void NiBSBoneLODController::PostLinkObject(NiStream& kStream)
 }
 
 namespace fnv_00c53cd0 {
-extern const char g_012031b8_arg0[];
 NiObject* __cdecl NiBSBoneLODController_CreateObject();
 // @fnv 0x00c53cd0
 // src: GUESS 0x00c53cd0 (confidence: medium)
 // pdb: NiBSBoneLODController::InitLoaders | NiBSBoneLODController.obj | debug, object-file run extension, low
 int __cdecl NiStream_RegisterObjectLoader_Thunk()
 {
-    return NiStream::RegisterObjectLoader(g_012031b8_arg0, NiBSBoneLODController_CreateObject);
+    return NiStream::RegisterObjectLoader("NiBSBoneLODController", NiBSBoneLODController_CreateObject);
 }
 }  // namespace fnv_00c53cd0
 
-extern NiRTTI g_012031b8;
 // @fnv 0x00c53e00
-// src: COMMUNITY 0x00c53e00
-NiRTTI* __thiscall NiBSBoneLODControllerMethods::NiBSBoneLODController_GetRTTI()
+const NiRTTI* NiBSBoneLODController::GetRTTI() const
 {
-    return &g_012031b8;
+    return &ms_RTTI;
 }
 
 // @fnv 0x00c533f0
-// src: XBOX_PDB 0x00c533f0
-// pdb: NiBSBoneLODController::CopyMembers | NiBSBoneLODController.obj | debug, upstream name already matches, high
-// pdb params: pkDest, arCloneData
-void NiBSBoneLODControllerMethods::NiBSBoneLODController_CopyMembers(NiBSBoneLODController* pkDest, CloningProcess* arCloneData)
+void NiBSBoneLODController::CopyMemberData(NiBSBoneLODController* dest, CloningProcess& process)
 {
-    FUN_00a6cfe0(pkDest, arCloneData);
-    pkDest->m_iLOD = m_iLOD;
-    pkDest->m_uiNumLODs = m_uiNumLODs;
-}
-
-void operator delete(void*, unsigned int);
-// @fnv 0x00c53e10
-// pdb: NiBSBoneLODController::`scalar deleting destructor' | NiBSBoneLODController.obj | retail, vtable slot, high
-void* NiBSBoneLODControllerMethods::FUN_00c53e10(unsigned int flags)
-{
-    int pad[2];
-    this->FUN_00c53e40();
-    if (flags & 1)
-        ::operator delete(this, 0x4c);
-    return this;
+    NiTimeController::CopyMemberData(dest, process);
+    dest->m_iLOD = m_iLOD;
+    dest->m_uiNumLODs = m_uiNumLODs;
 }
 
 // @fnv 0x00c53ed0
@@ -165,55 +140,10 @@ bool NiBSBoneLODController::ProcessEntries_00c53cf0()
     return false;
 }
 
-extern "C" char* __cdecl NiViewerStrings_NiGetViewerString_Title(unsigned int);
-extern "C" char* __cdecl NiGetViewerString_00a7d4d0(char const*, unsigned int);
-extern "C" char* __cdecl NiGetViewerString_00a7d510(char const*, unsigned int);
-
-extern "C" char str_0109a388[];
-extern "C" char str_0109a394[];
-
-// The /Od original reserves 0x30 unused stack bytes before its four string
-// temporaries; these helpers describe that stack frame, not a game class.
-struct ViewerStringStackPadding
-{
-    unsigned int p00;
-    unsigned int p04;
-    unsigned int p08;
-    unsigned int p0c;
-    unsigned int p10;
-    unsigned int p14;
-    unsigned int p18;
-    unsigned int p1c;
-    unsigned int p20;
-    unsigned int p24;
-    unsigned int p28;
-    unsigned int p2c;
-};
-
-struct ViewerStringValues
-{
-    unsigned int value3;
-    unsigned int value2;
-    unsigned int value1;
-    unsigned int value0;
-};
-
 // @fnv 0x00c53c50
-// src: XBOX_PDB 0x00c53c50
-// pdb: NiBSBoneLODController::GetViewerStrings | NiBSBoneLODController.obj | retail, upstream name already matches, high
-// pdb params: pkStrings
-void __thiscall NiBSBoneLODControllerMethods::NiBSBoneLODController_GetViewerStrings(NiTPrimitiveArray<unsigned int>* pkStrings)
+void NiBSBoneLODController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ViewerStringStackPadding padding;
-    ViewerStringValues values;
-
-    values.value3 = *(unsigned int*)&g_012031b8;
-    values.value0 = (unsigned int)NiViewerStrings_NiGetViewerString_Title(values.value3);
-    pkStrings->AddFirstEmpty(values.value0);
-
-    values.value1 = (unsigned int)NiGetViewerString_00a7d4d0(str_0109a394, (unsigned int)this->m_iLOD);
-    pkStrings->AddFirstEmpty(values.value1);
-
-    values.value2 = (unsigned int)NiGetViewerString_00a7d510(str_0109a388, this->m_uiNumLODs);
-    pkStrings->AddFirstEmpty(values.value2);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d4d0("m_iLOD", m_iLOD));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("m_uiNumLODs", m_uiNumLODs));
 }

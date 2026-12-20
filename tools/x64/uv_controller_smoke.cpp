@@ -28,6 +28,10 @@
 #include "MemoryManager.h"
 #include "NiBSBoneLODController.h"
 #include "fnv_native_stream_bytes.h"
+#include "NiViewerStrings.h"
+#include "NiTPrimitiveArray.h"
+#include "ni_clone_maps_smoke.inl"
+extern NiRTTI DAT_011f49e4;
 #include "uv_controller_bodies.inl"
 
 static_assert(sizeof(NiTimeController) == 0x34);
@@ -52,7 +56,6 @@ NiUVData::~NiUVData() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
 UNTESTED(void NiTimeController::Unk_2C())
@@ -497,6 +500,55 @@ void checkBoneLinks()
     assert(a->GetRefCount() == 2 && b->GetRefCount() == 2);
 }
 
+void checkBoneClone()
+{
+    NiPointer<NiGeometry> a(new NiGeometry), missing(new NiGeometry), cloned(new NiGeometry);
+    NiPointer<NiBSBoneLODController> source(new NiBSBoneLODController);
+    TestContext process;
+    a->NiObject::CopyMemberData(cloned.m_pObject, process);
+    source->m_fPhase = 3.25f;
+    source->m_fScaledTime = 123.f;
+    source->m_uiNumLODs = 4;
+    source->m_iLOD = 2;
+    auto& groups = source->m_kBoneArray;
+    groups.SetAtGrow(0, new LinkSet);
+    groups.SetAtGrow(2, new LinkSet);
+    groups.SetAtGrow(3, nullptr);
+    groups.data[0]->Append(a.m_pObject);
+    groups.data[2]->Append(missing.m_pObject);
+    groups.data[2]->Append(nullptr);
+    groups.data[2]->Append(a.m_pObject);
+    a->m_uFlags = 0x40;
+    cloned->m_uFlags = 0x50;
+    NiObject& object = *source.m_pObject;
+    NiPointer<NiObject> copy(object.MakeClone(process));
+    NiObject* found = nullptr;
+    assert(copy && copy.m_pObject != &object && source->FindClone(process, found) && found == copy.m_pObject);
+    assert(copy->GetRTTI() == &NiBSBoneLODController::ms_RTTI);
+    assert(copy->GetRTTI()->m_pkBaseRTTI == &DAT_011f49e4);
+    auto* dst = static_cast<NiBSBoneLODController*>(found);
+    assert(dst->m_iLOD == 2 && dst->m_uiNumLODs == 4 && dst->m_fPhase == 3.25f);
+    assert(dst->m_fScaledTime != 123.f && !dst->m_kBoneArray.high);
+    object.ProcessClone(process);
+    assert(NiObject::HasProcessedClone(&object, process));
+    const auto& out = dst->m_kBoneArray;
+    assert(out.high == 4 && out.used == 2 && !out.data[1] && !out.data[3]);
+    assert(out.data[0] != groups.data[0] && out.data[0]->data[0] == cloned.m_pObject);
+    assert(out.data[2]->count == 3 && !out.data[2]->data[0] && !out.data[2]->data[1]);
+    assert(out.data[2]->data[2] == cloned.m_pObject && cloned->m_uFlags == 0x52);
+    assert(a->m_uFlags == 0x40 && cloned->GetRefCount() == 1 && a->GetRefCount() == 1);
+    assert(dst->m_iLOD == 2 && !missing->FindClone(process, found));
+    NiViewerStringsArray lines(0, 2);
+    const char* expected[]{"--- NiBSBoneLODController ---", "m_iLOD = 2", "m_uiNumLODs = 4"};
+    copy->GetViewerStrings(&lines);
+    assert(lines.m_usSize == 3 && lines.m_usESize == 3);
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        assert(!std::strcmp(lines.m_pBase[i], expected[i]));
+        _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+}
+
 void checkBoneEquality()
 {
     struct Bone final : NiGeometry
@@ -772,6 +824,7 @@ int main()
     std::puts("Win32 UV registration: next chain, UV data order, borrowed target, duplicate visits and ownership passed");
     checkBoneLinks();
     checkBoneEquality();
+    checkBoneClone();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 BS bone LOD: sparse groups, loader, links, save, post-link, equality and cleanup passed");
     checkUVSave();

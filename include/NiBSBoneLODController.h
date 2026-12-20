@@ -20,7 +20,6 @@ struct LinkSet
     ~LinkSet();
     void Append(NiObject* bone);
 };
-class NiTPrimitiveArray_unsigned_int;
 
 // pdb: class NiBSBoneLODController, size 0x4c, bases: NiTimeController, 3 members
 class NiBSBoneLODController : public NiTimeController
@@ -45,6 +44,14 @@ public:
 
     NiBSBoneLODController();
     ~NiBSBoneLODController() override;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& process) override;
+    void CopyMemberData(NiBSBoneLODController* dest, CloningProcess& process);
+    void ProcessClone(CloningProcess& process) override;
+    using NiTimeController::Update;
+    // PC slot 37 points at 004534f0: this controller is driven by SetBoneLOD.
+    void Update(NiUpdateData&) override {}
     // PC table slot 45 (0047c850): returns a zero byte, no arguments.
     virtual bool vf45() const { return false; }
 
@@ -61,7 +68,7 @@ public:
     bool RegisterStreamables(NiStream& stream) override;
     void SaveBinary(NiStream& stream) override;
     void PostLinkObject(NiStream& stream) override;
-    void __thiscall NiBSBoneLODController_GetViewerStrings(NiTPrimitiveArray_unsigned_int* array);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     bool ProcessEntries_00c53cf0();
 
     int m_iLOD; // src: XBOX_RETAIL_PDB +0x34 (old: m_34)

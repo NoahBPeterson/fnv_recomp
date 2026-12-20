@@ -90,141 +90,32 @@ NiBSBoneLODController::~NiBSBoneLODController()
     CleanUp();
 }
 
-class CloningProcess
-{
-};
-class CloneableObj
-{
-  public:
-    char _pad[0x34];
-    int m34;
-    int m38;
-    void FUN_00a6cfe0(NiBSBoneLODController*, CloningProcess*);
-    void NiBSBoneLODController_CopyMembers(NiBSBoneLODController*, CloningProcess*);
-};
-
-extern MemoryManager DAT_011f6238;
-void* _NiMalloc_00aa1070(unsigned int n);
-struct ArrW
-{
-    void** m_pBase;
-    unsigned int m_uiMax;
-    unsigned int m_uiSize;
-    static void* operator new(unsigned int n)
-    {
-        int aiD[2];
-        return DAT_011f6238.Game_DoHeapAlloc(n);
-    }
-    ArrW(unsigned int uiMax = 0)
-    {
-        if (uiMax > 0)
-            m_pBase = (void**)_NiMalloc_00aa1070(sizeof(void*) * uiMax);
-        else
-            m_pBase = 0;
-        m_uiMax = 0;
-        m_uiSize = 0;
-    }
-    unsigned int GetSize()
-    {
-        unsigned int n = m_uiSize;
-        int aiD[14];
-        return n;
-    }
-    void AppendLinkID(void* const& p);
-};
-struct TArrW
-{
-    void* m0;
-    void* m4;
-    unsigned short m_us8;
-    unsigned short m_usA;
-    unsigned short m_usC;
-    unsigned short m_usGrow;
-    void FUN_00a90180(unsigned int n);
-    void FUN_00ba3aa0(unsigned int i, ArrW* const& p);
-    void SetAtGrow(unsigned int i, ArrW* const& p)
-    {
-        if (i >= m_us8)
-            FUN_00a90180(i + m_usGrow);
-        FUN_00ba3aa0(i, p);
-    }
-};
-struct TargetW
-{
-    char pad[0x34];
-    int m_i34;
-    char pad2[0x3c - 0x38];
-    TArrW m_kArr;
-};
-struct ObjW;
-struct MapW
-{
-    bool FUN_00a53c30(void* k, void* pv);
-};
-struct StreamW
-{
-    MapW* m_pTaskMap;
-};
-class SelfW
-{
-  public:
-    char pad[0x40];
-    ArrW** m_ppkArr;
-    unsigned short m44;
-    unsigned short m_usElementCount;
-    void FUN_00a6d0c0(StreamW* p);
-    void NiBSBoneLODController_ProcessClone(StreamW* arCloneData);
-};
 // @fnv 0x00c53430
-// src: XBOX_PDB 0x00c53430
-// pdb: NiBSBoneLODController::ProcessClone | NiBSBoneLODController.obj | retail, upstream name already matches, high
-// pdb params: arCloneData
-// pdb locals: pkDest, ui, bSuccess, iLOD, pkOldSet, pkNewSet, uj, pkOldBone, bCloned, pkNewBone
-void SelfW::NiBSBoneLODController_ProcessClone(StreamW* arCloneData)
+void NiBSBoneLODController::ProcessClone(CloningProcess& process)
 {
-    int iSaved;
+    NiTimeController::ProcessClone(process);
+    NiObject* mapped = nullptr;
+    FindClone(process, mapped);
+    auto* dest = static_cast<NiBSBoneLODController*>(mapped);
+    for (unsigned i = 0; i < m_kBoneArray.high; ++i)
     {
-        unsigned int i;
-        FUN_00a6d0c0(arCloneData);
+        const auto* group = m_kBoneArray.data[i];
+        auto* copy = group ? new LinkSet : nullptr;
+        dest->m_kBoneArray.SetAtGrow(i, copy);
+        if (!group)
+            continue;
+        for (unsigned j = 0; j < group->count; ++j)
         {
-            TargetW* pkTarget = 0;
-            arCloneData->m_pTaskMap->FUN_00a53c30(this, &pkTarget);
-            for (i = 0; i < m_usElementCount; i++)
-            {
-                ArrW* pkSrc = m_ppkArr[i];
-                if (pkSrc)
-                {
-                    ArrW* pkNew = new ArrW;
-                    pkTarget->m_kArr.SetAtGrow(i, pkNew);
-                    for (unsigned int j = 0; j < pkSrc->GetSize(); j++)
-                    {
-                        void* pkObj = pkSrc->m_pBase[j];
-                        if (pkObj)
-                        {
-                            void* pkLinked = 0;
-                            bool bFound = arCloneData->m_pTaskMap->FUN_00a53c30(pkObj, &pkLinked);
-                            if (bFound)
-                                pkNew->AppendLinkID(pkLinked);
-                            else
-                                pkNew->AppendLinkID(0);
-                        }
-                        else
-                        {
-                            pkNew->AppendLinkID(0);
-                        }
-                    }
-                }
-                else
-                {
-                    pkTarget->m_kArr.SetAtGrow(i, 0);
-                }
-            }
-            auto* controller = reinterpret_cast<NiBSBoneLODController*>(pkTarget);
-            iSaved = controller->GetBoneLOD();
-            controller->m_iLOD = -1;
-            controller->SetBoneLOD(iSaved);
+            // Only borrow an already cloned bone; don't recursively clone
+            // the node or retain the original when the mapping is absent.
+            auto* bone = group->data[j];
+            NiObject* replacement = nullptr;
+            copy->Append(bone && LookupClone(bone, process, replacement) ? replacement : nullptr);
         }
     }
+    const int saved = dest->m_iLOD;
+    dest->m_iLOD = -1;
+    dest->SetBoneLOD(saved);
 }
 
 // @fnv 0x00c53af0
@@ -279,48 +170,13 @@ void NiBSBoneLODController::LoadBinary(NiStream& stream)
     }
 }
 
-namespace fnv_00c53360 {
-struct Allocator_c53360
-{
-    virtual void slot0();
-    virtual void* Allocate(unsigned int& size, unsigned int& alignment, int eventType, bool accurate, const char* file,
-                           int line, const char* function);
-};
-struct Manager_c53360
-{
-    Allocator_c53360* allocator;
-};
-extern Manager_c53360* DAT_011f6080;
-class FUN_00c53d70 : public NiBSBoneLODController
-{
-  public:
-    // NiMemObject::operator new (0x00aa13e0) as an inline-declared body: 0x00c53360 calls it out of line but its
-    // frame keeps the slots of the inline candidate's two locals.
-    static void* operator new(unsigned int size)
-    {
-        unsigned int requested = size ? size : 1;
-        unsigned int alignment = 4;
-        return DAT_011f6080->allocator->Allocate(requested, alignment, 1, true, 0, -1, 0);
-    }
-    FUN_00c53d70();
-};
-class CloneOwner_c53360 : public CloneableObj
-{
-  public:
-    NiBSBoneLODController* NiBSBoneLODController_CreateClone(CloningProcess* arCloneData);
-};
 // @fnv 0x00c53360
-// src: XBOX_PDB 0x00c53360
-// pdb: NiBSBoneLODController::CreateClone | NiBSBoneLODController.obj | retail, upstream name already matches, high
-// pdb params: arCloneData
-// pdb locals: pkCtlr
-NiBSBoneLODController* CloneOwner_c53360::NiBSBoneLODController_CreateClone(CloningProcess* arCloneData)
+NiObject* NiBSBoneLODController::MakeClone(CloningProcess& process)
 {
-    NiBSBoneLODController* result = new FUN_00c53d70;
-    this->NiBSBoneLODController_CopyMembers(result, arCloneData);
-    return result;
+    auto* dest = new NiBSBoneLODController;
+    CopyMemberData(dest, process);
+    return dest;
 }
-}  // namespace fnv_00c53360
 
 namespace fnv_00c537f0 {
 void* __cdecl Object_DispatchCommandFour(unsigned int size);

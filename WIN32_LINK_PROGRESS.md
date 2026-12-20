@@ -2,20 +2,20 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E352
+## Win32 checkpoint: E353
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,283 | **9,896** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,264 | **9,915** |
 | Full-game duplicate names | 617 | 590 | **27** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,149 | **345** |
 | Separate modular check, with the expanded provider set (last run E348) | 8,057 | 4,062 | **3,995** |
 
-Compared with E344 (113fb75a), the strict link has 124 fewer unresolved names, none added, and no duplicate or startup-set changes. The last two batches cleared 14 and 16 names respectively. The modular count above is from E348 and is not a full-game result.
+Compared with E344 (113fb75a), the strict link has 143 fewer unresolved names, none added, and no duplicate or startup-set changes. The last two batches cleared 16 and 19 names respectively. The modular count above is from E348 and is not a full-game result.
 
-Against the phase-one Win32 report at 85676127, 6,675 previously missing names disappeared and 12 appeared (net 6,663 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,371 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete.
+Against the phase-one Win32 report at 85676127, 6,694 previously missing names disappeared and 12 appeared (net 6,682 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,390 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete.
 
 ## Modular measurements
 
@@ -380,6 +380,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E353: Reconnected PC 00c53360, 00c533f0 and 00c53430 to the controller clone map and parent copy. A missing group stays absent; an unmapped or null bone keeps its slot without referencing the original. Reapplies the saved LOD only after remapping. Fbc540 initializes one type record (012031b8) shared by the actor scan, animation deactivation and three viewer lines. Replaced the old manual deleting wrapper with the compiler-emitted destructor entry. All eight Win32 units compiled; both controller objects have all 18 mapped definitions. The UV test passed normally and with /O2, including shared, unmapped and null links, holes, destination-only flag updates, RTTI, and viewer output. E352 + E353 removed 35 strict names with no additions; modular checks were not rerun.
 
 - E352: Restored NiBSBoneLODController construction, destruction, CleanUp, IsEqual and binary load. PC 00c53870 reserves a group even when its length is zero; 00c52880 frees the group objects and their Ni buffers, retaining the outer allocation and borrowed scene links. Five Win32 units rebuilt. The UV test (default and /O2) used the production loader, allocator and cleanup, checked deferred links, sparse versus empty groups, virtual comparisons, a second cleanup and reuse. All 66 bytes matched after the expected 00a6d5e0 base-flag conversion (01bd to 017d). No new modular count claimed.
 
@@ -1378,6 +1380,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int350r/strict-x86 (13 rebuilt) | 116,313 | 590 | 1,149 | Strict -17/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,341/-7/-32, no additions; LNK1120 remains. |
 | int351m/strict-x86 (5 rebuilt) | 116,299 | 590 | 1,149 | Strict -14/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,355/-7/-32, no additions; LNK1120 remains. |
 | int352m/strict-x86 (5 rebuilt) | 116,283 | 590 | 1,149 | Strict -16/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,371/-7/-32, no additions; LNK1120 remains. |
+| int353m/strict-x86 (8 rebuilt) | 116,264 | 590 | 1,149 | Strict -19/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,390/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1498,7 +1501,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Check the BS bone controller clone remapping (00c53360/00c53430), factory (00c537f0), RTTI and target-check dispatch against the PC table before switching the remaining callers.
+- Next: Validate the PC controller target-check slot (44, 00c53ed0) and factory (00c537f0) together before switching startup registration. Verify 00c52a80 scene traversal and root detection separately.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.
