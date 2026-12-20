@@ -1272,6 +1272,8 @@ int main()
     CheckLoadedControls();
     CheckSplineBasis();
     CheckSplineValues();
+    CheckSplineObjects();
+    std::puts("Win32 cubic B-splines: basis cache, sampling, factories, cloning, streams and release passed");
     CheckFillRotations();
     CheckSimpleInsertions(Key::LINKEY, NiTrackSampling::InsertLinearPosition, NiTrackSampling::InsertLinearRotation);
     CheckSimpleInsertions(Key::STEPKEY, NiTrackSampling::InsertStepPosition, NiTrackSampling::InsertStepRotation);

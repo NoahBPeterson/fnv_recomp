@@ -36,10 +36,20 @@ PARTS.update({
            'NiQuaternion NiQuaternion::Log(', 'NiQuaternion NiQuaternion::Intermediate('),
     'src/staging/blk_00a80000_o2.cpp': ('NiQuaternion NiQuaternion::Exp(',
                                      'void NiCompUtility_DecompressFloatArray('),
-    'src/unmapped/nibsplinebasis.cpp': ('template<> void BSplineBasis<float, 3>::ComputeBasisWeights(',),
+    'src/staging/blk_00a40000_o2.cpp': BLEND['src/staging/blk_00a40000_o2.cpp'] + (
+        'NiObject* __cdecl NiBSplineData::CreateObject(',),
+    'src/unmapped/nibsplinebasis.cpp': ('template<> void BSplineBasis<float, 3>::ComputeBasisWeights(',
+                                        'const NiRTTI* NiBSplineData::GetRTTI('),
     ANIM + 'nibsplinebasisdata.cpp': ('template <class T> inline void NiBinaryStream::ReadScalar(',
-                                      'void NiBSplineBasisData::LoadBinary('),
+                                      'void NiBSplineBasisData::LoadBinary(',
+                                      'bool NiBSplineBasisData::IsEqual(', 'const NiRTTI* NiBSplineBasisData::GetRTTI(',
+                                      'void NiBSplineBasisData::GetViewerStrings(', 'NiObject* NiBSplineBasisData::MakeClone(',
+                                      'NiObject* __cdecl NiBSplineBasisData::CreateObject(',
+                                      'template <class T> inline void WriteScalar(', 'void NiBSplineBasisData::SaveBinary('),
     ANIM + 'nibsplinedata.cpp': ('inline unsigned int* ComponentSize(',
+                                 'NiBSplineData::~NiBSplineData()', 'bool NiBSplineData::IsEqual(',
+                                 'template <class T> inline void WriteSplineValue(',
+                                 'void NiBSplineData::SaveBinary(', 'void NiBSplineData::GetViewerStrings(',
                                  'void NiBSplineData::LoadBinary(', 'static void AccumulateSpline(',
                                  'void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int dimension,\n'
                                  '                                         NiBSplineBasisData* basisData, unsigned int handle,',
@@ -142,6 +152,9 @@ def bodies():
     rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
         bool_data_bodies(),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineData::ms_RTTI(', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineBasisData::ms_RTTI(', end=';'),
+        section(ANIM + 'nibsplinebasisdata.cpp', 'NiBSplineBasisData::~NiBSplineBasisData()', end=';'),
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(rows, 'static auto* const DAT_011f375e', end=';'),
         section(rows, 'static auto* const DAT_011f3758', end=';'),

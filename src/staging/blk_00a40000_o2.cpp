@@ -23,6 +23,7 @@ extern int DAT_0109750c;
 #include "../../include/NiGPUProgram.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiBoolData.h"
+#include "../../include/NiBSplineData.h"
 #include "../../include/NiObjectNET.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiRefObject.h"
@@ -377,26 +378,15 @@ void* __cdecl NiBSplineFloatInterpolator_CreateObject()
 }
 
 void __fastcall _Call_a5d3a0(void*);
-extern int DAT_01099e54;
 
 // @fnv 0x00a51e10
 // src: EXE 0x00a51e10
 // pdb: NiBSplineData::CreateObject | NiBSplineData.obj | retail, upstream name already matches, high
 // pdb locals: pkObject
-void* __cdecl NiBSplineData_CreateObject()
+NiObject* __cdecl NiBSplineData::CreateObject()
 {
-    void* p = NiObject::operator new(0x18);
-    if (p)
-    {
-        _Call_a5d3a0(p);
-        *(int*)((char*)p + 8) = 0;
-        *(int*)((char*)p + 12) = 0;
-        *(int*)((char*)p + 16) = 0;
-        *(int*)((char*)p + 20) = 0;
-        *(int*)p = (int)&DAT_01099e54;
-        return p;
-    }
-    return 0;
+    void* storage = NiMemObject::operator new(sizeof(NiBSplineData));
+    return storage ? new (storage) NiBSplineData : nullptr;
 }
 
 void* __cdecl NiMalloc(unsigned int);

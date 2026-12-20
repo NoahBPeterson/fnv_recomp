@@ -6,11 +6,11 @@ template <class T, int Degree>
 class BSplineBasis
 {
   public:
-    int m_iNumControlPoints;
+    int m_iNumControlPoints = 0;
     T m_afWeights[Degree + 1];
-    T m_fLastTime;
-    int m_iMinControlPoint;
-    int m_iMaxControlPoint;
+    T m_fLastTime = T(-1);
+    int m_iMinControlPoint = 0;
+    int m_iMaxControlPoint = Degree;
 
     void ComputeBasisWeights(float time, int& first, int& last);
 };
@@ -21,7 +21,15 @@ template<> void BSplineBasis<float, 3>::ComputeBasisWeights(float, int&, int&);
 class NiBSplineBasisData : public NiObject
 {
   public:
-    virtual void LoadBinary(NiStream& kStream);
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    ~NiBSplineBasisData() override;
+    NiObject* MakeClone(CloningProcess& cloning) override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* other) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     BSplineBasis<float, 3>& GetBSplineBasis() { return m_kBasisDegree3; }
 

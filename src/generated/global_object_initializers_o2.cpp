@@ -5,6 +5,8 @@
 #include "NiBoolData.h"
 #include "NiRotData.h"
 #include "NiPosData.h"
+#include "NiBSplineData.h"
+#include "NiBSplineBasisData.h"
 #include "NiPathInterpolator.h"
 #include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
@@ -149,9 +151,9 @@ GlobalObjectO2_00a7b610 g_011f4024(g_011f4024_arg0, g_011f4024_arg1);
 // @fnv 0x00fb5340
 GlobalObjectO2_00a7b610 g_011f402c(g_011f402c_arg0, g_011f402c_arg1);
 // @fnv 0x00fb5360
-GlobalObjectO2_00a7b610 NiBSplineData_ms_RTTI(g_011f4034_arg0, g_011f4034_arg1);
+const NiRTTI NiBSplineData::ms_RTTI("NiBSplineData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5380
-GlobalObjectO2_00a7b610 g_011f403c(g_011f403c_arg0, g_011f403c_arg1);
+const NiRTTI NiBSplineBasisData::ms_RTTI("NiBSplineBasisData", &NiObject::ms_RTTI);
 // @fnv 0x00fb53a0
 GlobalObjectO2_00a7b610 NiBoolTimelineInterpolator_ms_RTTI(g_011f4044_arg0, g_011f4044_arg1);
 // @fnv 0x00fb53c0

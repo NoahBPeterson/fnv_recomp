@@ -8,13 +8,20 @@ class NiBSplineBasisData;
 class NiBSplineData : public NiObject
 {
   public:
-    virtual void LoadBinary(NiStream& kStream);
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    ~NiBSplineData() override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* other) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     void CalculateSplineValue(float, float*, unsigned int, NiBSplineBasisData*, unsigned int);
     void CalculateSplineValue(float, float*, unsigned int, NiBSplineBasisData*, unsigned int, float, float);
 
-    float* m_pafControlPoints; // src: XBOX_RETAIL_PDB +0x8 (old: m_pfControlPoints)
-    short* m_pasCompactControlPoints; // src: XBOX_RETAIL_PDB +0xc (old: m_psCompactControlPoints)
-    unsigned int m_uiControlPointCount;
-    unsigned int m_uiCompactControlPointCount;
+    float* m_pafControlPoints = nullptr;
+    short* m_pasCompactControlPoints = nullptr;
+    unsigned int m_uiControlPointCount = 0;
+    unsigned int m_uiCompactControlPointCount = 0;
 };

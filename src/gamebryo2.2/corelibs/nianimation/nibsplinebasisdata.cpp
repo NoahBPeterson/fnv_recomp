@@ -4,6 +4,9 @@
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiStream.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
+#include <cstring>
 
 template <class T> inline void NiBinaryStream::ReadScalar(T& value)
 {
@@ -23,72 +26,27 @@ void NiBSplineBasisData::LoadBinary(NiStream& kStream)
 }
 
 // @fnv 0x00a52bb0
-bool __fastcall IsBSplineBasisDataEqual(NiBSplineBasisData* pkThis, void*, NiObject* pkObject)
+bool NiBSplineBasisData::IsEqual(NiObject* object) const
 {
-    if (!pkThis->NiObject::IsSameAs(pkObject))
-        return false;
-
-    return static_cast<NiBSplineBasisData*>(pkObject)->m_kBasisDegree3.m_iNumControlPoints ==
-           pkThis->m_kBasisDegree3.m_iNumControlPoints;
+    return NiObject::IsEqual(object) && m_kBasisDegree3.m_iNumControlPoints ==
+           static_cast<const NiBSplineBasisData*>(object)->m_kBasisDegree3.m_iNumControlPoints;
 }
-
-extern int DAT_01099f24;
-void __fastcall FUN_00a5d3d0(void* pThis);
-void __cdecl FUN_00aa1460(void* pMem, unsigned int uiSize);
 
 // @fnv 0x00a52be0
-void* __fastcall FUN_00a52be0(void* pThis, int, unsigned char flags)
-{
-    *reinterpret_cast<int**>(pThis) = &DAT_01099f24;
-    FUN_00a5d3d0(pThis);
-    if (flags & 1)
-    {
-        FUN_00aa1460(pThis, 0x28);
-    }
-    return pThis;
-}
+NiBSplineBasisData::~NiBSplineBasisData() = default;
 
-struct GlobalObjectO2_00a7b610
-{
-    int x;
-};
-extern GlobalObjectO2_00a7b610 g_011f403c;
 // @fnv 0x00a52af0
-// src: COMMUNITY 0x00a52af0
-GlobalObjectO2_00a7b610* NiBSplineBasisData_GetRTTI()
+const NiRTTI* NiBSplineBasisData::GetRTTI() const
 {
-    return &g_011f403c;
+    return &ms_RTTI;
 }
 
-class ActorCombatGroup;
-namespace fnv_00a52c90 {
-extern int g_011f403c;
-void __stdcall AppendCameraPathEntries(void*);
-ActorCombatGroup* __cdecl NiViewerStrings_NiGetViewerString_Title(int);
-struct ArrX
-{
-    void SetSize(unsigned);
-    void SetAt(unsigned, ActorCombatGroup*&);
-    unsigned char pad[8];
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-};
 // @fnv 0x00a52c90
-// src: XBOX_PDB 0x00a52c90
-// pdb: NiBSplineBasisData::GetViewerStrings | NiBSplineBasisData.obj | retail, upstream name already matches, high
-// pdb params: pStrings
-void __stdcall NiBSplineBasisData_GetViewerStrings(ArrX* pStrings)
+void NiBSplineBasisData::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    AppendCameraPathEntries(pStrings);
-    ActorCombatGroup* pObject = NiViewerStrings_NiGetViewerString_Title(g_011f403c);
-    unsigned n = pStrings->m_usSize;
-    if (n >= pStrings->m_usMaxSize)
-        pStrings->SetSize(n + pStrings->m_usGrowBy);
-    pStrings->SetAt(n, pObject);
+    NiObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
-}  // namespace fnv_00a52c90
 
 extern int DAT_01099d3c;
 
@@ -132,42 +90,21 @@ FUN_00a51ab0_cls* FUN_00a51ab0_cls::NiBSplineColorInterpolator_NiBSplineColorInt
     return this;
 }
 
-void* __cdecl Object_DispatchCommandFour(unsigned int uiSize);
-
-inline void* operator new(unsigned int, void* pMemory) throw()
-{
-    return pMemory;
-}
-
-// Construct in separately allocated storage so constructor failure has no delete cleanup.
-inline NiBSplineBasisData* AllocateBSplineBasisData()
-{
-    void* pMemory = Object_DispatchCommandFour(sizeof(NiBSplineBasisData));
-    if (pMemory)
-    {
-        NiBSplineBasisData* pResult = ::new (pMemory) NiBSplineBasisData;
-        *(volatile float*)&pResult->m_kBasisDegree3.m_fLastTime = -1.0f;
-        pResult->m_kBasisDegree3.m_iNumControlPoints = 0;
-        pResult->m_kBasisDegree3.m_iMinControlPoint = 0;
-        pResult->m_kBasisDegree3.m_iMaxControlPoint = 3;
-        return pResult;
-    }
-    return 0;
-}
-
 // @fnv 0x00a52b00
-NiBSplineBasisData* __fastcall CloneBSplineBasisData(NiBSplineBasisData* pkThis, void*, CloningProcess& cloning)
+NiObject* NiBSplineBasisData::MakeClone(CloningProcess& cloning)
 {
-    NiBSplineBasisData* pResult = AllocateBSplineBasisData();
-    pkThis->CreateVertexBufferSet(pResult, cloning);
-    pResult->m_kBasisDegree3 = pkThis->m_kBasisDegree3;
-    return pResult;
+    auto* result = static_cast<NiBSplineBasisData*>(CreateObject());
+    NiObject::CopyMemberData(result, cloning);
+    // The cache includes four weights which can be uninitialized before the first sample.
+    std::memcpy(&result->m_kBasisDegree3, &m_kBasisDegree3, sizeof(m_kBasisDegree3));
+    return result;
 }
 
 // @fnv 0x00a52b60
-NiBSplineBasisData* CreateNiBSplineBasisData()
+NiObject* __cdecl NiBSplineBasisData::CreateObject()
 {
-    return AllocateBSplineBasisData();
+    void* storage = NiMemObject::operator new(sizeof(NiBSplineBasisData));
+    return storage ? new (storage) NiBSplineBasisData : nullptr;
 }
 
 template <class T> inline void WriteScalar(NiBinaryStream* pkOstr, const T& value)
@@ -180,10 +117,10 @@ template <class T> inline void WriteScalar(NiBinaryStream* pkOstr, const T& valu
 // @fnv 0x00a52c50
 // pdb: NiBSplineBasisData::SaveBinary | NiBSplineBasisData.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void __fastcall SaveBSplineBasisData(NiBSplineBasisData* pkThis, void*, NiStream& stream)
+void NiBSplineBasisData::SaveBinary(NiStream& stream)
 {
-    pkThis->NiObject::SaveBinary(stream);
-    WriteScalar(stream.m_pkOstr, pkThis->m_kBasisDegree3.m_iNumControlPoints);
+    NiObject::SaveBinary(stream);
+    WriteScalar(stream.m_pkOstr, m_kBasisDegree3.m_iNumControlPoints);
 }
 
 extern int DAT_0109a2a4;

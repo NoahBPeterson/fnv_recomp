@@ -5,6 +5,8 @@
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiStream.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "nibsplinedata_decls.h"
 
 // Preserve the per-transfer component size temporary used by the stream callbacks.
@@ -76,36 +78,24 @@ void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int 
     AccumulateSpline(basis, points, dimension, value, last - first);
 }
 
-extern int DAT_01099e54;
 void __cdecl _NiFree_00aa10f0(void*);
-void __fastcall FUN_00a5d3d0(void*);
-void __cdecl FUN_00aa1460(void*, unsigned int);
 
 // @fnv 0x00a52510
-void* __fastcall FUN_00a52510(void** pThis, int, unsigned int flags)
+NiBSplineData::~NiBSplineData()
 {
-    *pThis = &DAT_01099e54;
-    _NiFree_00aa10f0(pThis[2]);
-    _NiFree_00aa10f0(pThis[3]);
-    FUN_00a5d3d0(pThis);
-    if (flags & 1)
-    {
-        FUN_00aa1460(pThis, 0x18);
-    }
-    return pThis;
+    _NiFree_00aa10f0(m_pafControlPoints);
+    _NiFree_00aa10f0(m_pasCompactControlPoints);
 }
 
 // @fnv 0x00a51e50
-bool __fastcall IsSplineDataEqual(NiBSplineData* self, int, NiObject* pkObject)
+bool NiBSplineData::IsEqual(NiObject* object) const
 {
-    if (self->NiObject::IsSameAs(pkObject))
-    {
-        NiBSplineData* pkData = static_cast<NiBSplineData*>(pkObject);
-        if (pkData->m_uiControlPointCount == self->m_uiControlPointCount &&
-            pkData->m_uiCompactControlPointCount == self->m_uiCompactControlPointCount)
-            return true;
-    }
-    return false;
+    if (!NiObject::IsEqual(object))
+        return false;
+    // The PC compares the counts, not the samples in the two buffers.
+    const auto* other = static_cast<const NiBSplineData*>(object);
+    return m_uiControlPointCount == other->m_uiControlPointCount &&
+           m_uiCompactControlPointCount == other->m_uiCompactControlPointCount;
 }
 
 template <class T> inline void WriteSplineValue(NiBinaryStream* stream, T* value)
@@ -124,75 +114,24 @@ inline void NiBinaryStream::BinaryWrite(const void* buffer, unsigned int totalBy
 // @fnv 0x00a52950
 // pdb: NiBSplineData::SaveBinary | NiBSplineData.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void __fastcall SaveSplineControlPoints(NiBSplineData* self, int, NiStream& stream)
+void NiBSplineData::SaveBinary(NiStream& stream)
 {
-    self->NiObject::SaveBinary(stream);
-    WriteSplineValue(stream.m_pkOstr, &self->m_uiControlPointCount);
-    if (self->m_uiControlPointCount != 0)
-    {
-        void* buf = self->m_pafControlPoints;
-        unsigned int bytes = self->m_uiControlPointCount * 4;
-        stream.m_pkOstr->BinaryWrite(buf, bytes, 4);
-    }
-    WriteSplineValue(stream.m_pkOstr, &self->m_uiCompactControlPointCount);
-    if (self->m_uiCompactControlPointCount != 0)
-    {
-        stream.m_pkOstr->BinaryWrite(self->m_pasCompactControlPoints, self->m_uiCompactControlPointCount * 2, 2);
-    }
+    NiObject::SaveBinary(stream);
+    WriteSplineValue(stream.m_pkOstr, &m_uiControlPointCount);
+    if (m_uiControlPointCount)
+        stream.m_pkOstr->BinaryWrite(m_pafControlPoints, m_uiControlPointCount * 4, 4);
+    WriteSplineValue(stream.m_pkOstr, &m_uiCompactControlPointCount);
+    if (m_uiCompactControlPointCount)
+        stream.m_pkOstr->BinaryWrite(m_pasCompactControlPoints, m_uiCompactControlPointCount * 2, 2);
 }
 
-extern void* NiBSplineData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4034 (old: g_011f4034)
-extern const char str_01099f08[];
-extern const char str_01099ee8[];
-
-void* __cdecl NiViewerStrings_NiGetViewerString_Title(void* pv);
-void* __cdecl NiGetViewerString_00a7d510(const char* pcName, unsigned int uiValue);
-
-struct ArrayArg
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short m_08;
-    unsigned short m_0a;
-    unsigned short unk0c;
-    unsigned short m_0e;
-    void FUN_0096ad30(unsigned int uiNewEnd);
-    void FUN_0096ae90(unsigned int uiPos, void* pvData);
-};
-
 // @fnv 0x00a52a20
-// pdb: NiBSplineData::GetViewerStrings | NiBSplineData.obj | retail, string-set bridge, high
-// pdb params: pStrings
-void __fastcall GetSplineViewerStrings(NiBSplineData* self, int, ArrayArg& kStream)
+void NiBSplineData::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    self->NiObject::AddViewerStrings(reinterpret_cast<NiViewerStringsArray*>(&kStream));
-    {
-        void* p = NiViewerStrings_NiGetViewerString_Title(NiBSplineData_ms_RTTI);
-        unsigned int uiPos = kStream.m_0a;
-        if (uiPos >= kStream.m_08)
-        {
-            kStream.FUN_0096ad30(uiPos + kStream.m_0e);
-        }
-        kStream.FUN_0096ae90(uiPos, &p);
-    }
-    {
-        void* q = NiGetViewerString_00a7d510(str_01099f08, self->m_uiControlPointCount);
-        unsigned int uiPos = kStream.m_0a;
-        if (uiPos >= kStream.m_08)
-        {
-            kStream.FUN_0096ad30(uiPos + kStream.m_0e);
-        }
-        kStream.FUN_0096ae90(uiPos, &q);
-    }
-    {
-        void* r = NiGetViewerString_00a7d510(str_01099ee8, self->m_uiCompactControlPointCount);
-        unsigned int uiPos = kStream.m_0a;
-        if (uiPos >= kStream.m_08)
-        {
-            kStream.FUN_0096ad30(uiPos + kStream.m_0e);
-        }
-        kStream.FUN_0096ae90(uiPos, &r);
-    }
+    NiObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("m_uiControlPointCount", m_uiControlPointCount));
+    AppendViewerString(*strings, NiGetViewerString_00a7d510("m_uiCompactControlPointCount", m_uiCompactControlPointCount));
 }
 
 // Evaluates a B-spline at fTime by accumulating weighted control points into afPos using basis weights and uiDimension.
