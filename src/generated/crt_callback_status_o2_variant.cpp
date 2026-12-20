@@ -7,6 +7,7 @@
 #include "original_callback_initializers.h"
 #include "../../include/NiTrackInsertion.h"
 #include "../../include/NiTrackCallbacks.h"
+#include "NiBoolTrack.h"
 #include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiTrackSampling.h"
 void InitializeRuntimeCallbackStatus2();
@@ -7272,45 +7273,27 @@ int __cdecl Object_ComputeValue_00a2cb80()
     return 1;
 }
 
-extern unsigned char DAT_011f3698;
-extern unsigned char DAT_011f377b;
-extern int DAT_011f3dac;
-extern int DAT_011f3c8c;
-extern int DAT_011f3bfc;
-extern void* DAT_011f3e3c;
-extern void* DAT_011f3adc;
-extern void* DAT_011f3a4c;
-extern void* DAT_011f39bc;
-extern void* DAT_011f392c;
-extern void* DAT_011f3d1c;
-extern void* DAT_011f3b6c;
-extern void* DAT_011f380c;
-extern void* DAT_011f389c;
-void __cdecl SelectByteByThreshold();
-void __cdecl Object_DoNothing();
-void __cdecl Runtime_AllocateStorage_00a2ccd0();
-
 // @fnv 0x00a2ce20
-// src: GUESS 0x00a2ce20 (confidence: low)
 int __cdecl Object_ComputeValue_00a2ce20()
 {
-    if (DAT_011f3698 != 0)
-    {
+    constexpr unsigned slot = NiAnimationKey::BOOLKEY * FnvKeys::Modes + NiAnimationKey::STEPKEY;
+    static_assert(slot == 35, "STEP Boolean key registry slot");
+    if (FnvKeys::registry.registered[slot])
         return 0;
-    }
-    DAT_011f3698 = 1;
-    DAT_011f3dac = 0;
-    DAT_011f3c8c = 0;
-    DAT_011f3bfc = 0;
-    FnvKeys::SetStreams<35>(NiTrackSampling::LoadStepBool, NiTrackSampling::SaveStepBool);
-    DAT_011f3a4c = (void*)NiTrackSampling::CopyStepBool;
-    DAT_011f39bc = (void*)NiTrackSampling::AllocateStepBool;
-    DAT_011f392c = (void*)NiStepPosKey_DeleteArray;
-    DAT_011f377b = 8;
-    DAT_011f3d1c = (void*)SelectByteByThreshold;
-    DAT_011f3b6c = (void*)NiBoolKey_Equal_ForwardCall_00a2cc30;
-    DAT_011f380c = (void*)NiNoInterp::Fill;
-    DAT_011f389c = (void*)Runtime_AllocateStorage_00a2ccd0;
+
+    FnvKeys::registry.registered[slot] = true;
+    FnvKeys::registry.functions[FnvKeys::Curvature][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative1][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative2][slot] = nullptr;
+    FnvKeys::SetStreams<slot>(NiTrackSampling::LoadStepBool, NiTrackSampling::SaveStepBool);
+    FnvKeys::registry.functions[FnvKeys::Copy][slot] = reinterpret_cast<FnvKeys::Callback>(&NiTrackSampling::CopyStepBool);
+    FnvKeys::registry.functions[FnvKeys::Allocate][slot] = reinterpret_cast<FnvKeys::Callback>(&NiTrackSampling::AllocateStepBool);
+    FnvKeys::registry.functions[FnvKeys::Delete][slot] = reinterpret_cast<FnvKeys::Callback>(&NiStepPosKey_DeleteArray);
+    FnvKeys::registry.sizes[slot] = sizeof(TrackBoolKey);
+    FnvKeys::registry.functions[FnvKeys::Interpolate][slot] = reinterpret_cast<FnvKeys::Callback>(&NiTrackSampling::InterpolateStepBool);
+    FnvKeys::registry.functions[FnvKeys::Equal][slot] = reinterpret_cast<FnvKeys::Callback>(&NiBoolKey_Equal_ForwardCall_00a2cc30);
+    FnvKeys::registry.functions[FnvKeys::Fill][slot] = reinterpret_cast<FnvKeys::Callback>(&NiNoInterp::Fill);
+    FnvKeys::registry.functions[FnvKeys::Insert][slot] = reinterpret_cast<FnvKeys::Callback>(&NiTrackSampling::InsertStepBool);
     return 1;
 }
 

@@ -39,8 +39,10 @@ PARTS.update({
     'src/staging/blk_00a20000_o2_decl_variant.cpp': ('float __cdecl NiNoInterp::Curvature(',),
     'src/generated/crt_callback_status_o2_variant.cpp': (
         'int __cdecl CrtCallbackStatus_UpdateState_00a28cb0(', 'int NiPosKey_RegisterLoader(',
+        'int __cdecl Object_ComputeValue_00a2ce20(',
         'int NiBoolKey_RegisterLoader(', 'int CrtCallbackStatus_FillMemory_00a299f0('),
     POSITION: (
+        'void __cdecl NiTrackSampling::InterpolateStepBool(', 'unsigned char __cdecl NiTrackSampling::SampleBoolDefault(',
         *(f'void NiTrackStream::{name}(' for name in (
             'ReadTime', 'WriteTime', 'ReadPosition', 'WritePosition', 'ReadFour', 'WriteRotation',
             'ReadTCBPosition', 'WriteTCBPosition', 'ReadTCBRotation', 'WriteTCBRotation', 'WriteColor')),
@@ -70,6 +72,7 @@ PARTS.update({
             'BezierRotation', 'TCBRotation', 'StepBool'))),
     ROTATION: ('static bool InsertSimpleRotation(', 'bool __cdecl NiTrackSampling::InsertLinearRotation(',
                'bool __cdecl NiTrackSampling::InsertStepRotation(',
+               'bool __cdecl NiTrackSampling::InsertStepBool(',
                'void* __cdecl NiTrackSampling::AllocateBasicRotation(',
                'void* __cdecl NiTrackSampling::AllocateBezierRotation(',
                *(f'void* __cdecl NiTrackSampling::Load{kind}(' for kind in (
@@ -78,7 +81,7 @@ PARTS.update({
         'void* __cdecl NiTrackSampling::AllocateTCBRotation(', 'void* __cdecl NiTrackSampling::LoadLinearColor('),
     'src/gamebryo2.2/corelibs/niconsolerenderer/niconsolepersistentsrctexturerendererdata.cpp': (
         'void* __cdecl NiTrackSampling::LoadStepBool(',),
-    ANIM + 'niboolkey.cpp': ('void NiTrackStream::WriteBool(',),
+    ANIM + 'niboolkey.cpp': ('void NiTrackStream::WriteBool(', 'unsigned char __cdecl NiTrackSampling::SampleBool('),
     'src/gamebryo2.2/corelibs/nisystem/nibinaryloadsave.h': ('void NiTrackStream::ReadBool(',),
     ANIM + 'niposkey.cpp': ('NiPoint3 PositionKeyInterpolator::InterpolatePosition(',
                              'NiPoint3 NiTrackSampling::Position(', 'bool __cdecl NiNoInterp::EqualPosition('),

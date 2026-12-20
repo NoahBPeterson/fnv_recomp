@@ -1,6 +1,7 @@
 #include "../../include/NiFloatKey.h"
 #include "../../include/NiTrackStorage.h"
 #include "../../include/NiTrackStream.h"
+#include "NiBoolTrack.h"
 #include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiTransformKeys.h"
 #include <cstring>
@@ -2452,21 +2453,12 @@ void __cdecl NiTCBFloatKey_SaveToStream(void* stream, void* pkKeys, unsigned int
     } while (n != 0);
 }
 
-struct FUN_00a2cc40_S
-{
-    unsigned int unk00;
-    unsigned char m_04;
-};
-
 // @fnv 0x00a2cc40
-void SelectByteByThreshold(float afThreshold, FUN_00a2cc40_S* apFirst, FUN_00a2cc40_S* apSecond, unsigned char* apResult)
+void __cdecl NiTrackSampling::InterpolateStepBool(float t, const NiAnimationKey* left,
+                                                 const NiAnimationKey* right, void* out)
 {
-    unsigned char* src = &apSecond->m_04;
-    if (afThreshold < 1.0f)
-    {
-        src = &apFirst->m_04;
-    }
-    *apResult = *src;
+    const auto* key = reinterpret_cast<const unsigned char*>(t < 1.f ? left : right);
+    *static_cast<unsigned char*>(out) = key[4];
 }
 
 // @fnv 0x00a2cc60
@@ -3518,24 +3510,20 @@ void NiTrackSampling::FillRotations(void* keys, unsigned count, unsigned char st
     }
 }
 
-extern "C" unsigned char __cdecl NiBoolKey_GenInterp(float, const void*, int, unsigned int, unsigned int*, unsigned char);
-
-// Returns the value at the first or last key when fTime is out of range, otherwise calls InterpolateBooleanKey to interpolate between keys.
 // @fnv 0x00a29470
-// src: GAMEBRYO_LIB 0x00a29470
-// pdb: NiBoolKey::GenInterpDefault | NiBoolKey.obj | retail, upstream name already matches, high
-// pdb params: fTime, pkKeys, eType, uiNumKeys, ucSize
-// pdb locals: uiLastIdx
-extern "C" unsigned char __cdecl NiBoolKey_GenInterpDefault(float fTime, const void* pkKeys, int eType, unsigned int uiNumKeys, unsigned char ucSize) {
-    if (uiNumKeys) {
-        if (fTime < *(const float*)pkKeys)
-            return *((const unsigned char*)pkKeys + 4);
-        if (fTime > *(const float*)((const char*)pkKeys + (uiNumKeys - 1) * ucSize))
-            return *((const unsigned char*)pkKeys + (uiNumKeys - 1) * ucSize + 4);
-        unsigned int uiLastIdx = 0;
-        return NiBoolKey_GenInterp(fTime, pkKeys, eType, uiNumKeys, &uiLastIdx, ucSize);
-    }
-    return 0; // Same default as NiNoInterp::Boolean.
+unsigned char __cdecl NiTrackSampling::SampleBoolDefault(float time, const void* keys, unsigned type,
+                                                        unsigned count, unsigned char stride)
+{
+    if (!count)
+        return 0; // 011F367D, shared with the no-interpolation default.
+    const auto* first = static_cast<const unsigned char*>(keys);
+    const auto* last = first + (count - 1) * stride;
+    if (time < BoolKeyTime(first))
+        return first[4];
+    if (time > BoolKeyTime(last))
+        return last[4];
+    unsigned cursor = 0;
+    return SampleBool(time, keys, type, count, &cursor, stride);
 }
 
 struct NiColorA_K { float r, g, b, a; NiColorA_K() {} };

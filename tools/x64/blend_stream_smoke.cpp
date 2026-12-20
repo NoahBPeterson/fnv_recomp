@@ -32,6 +32,7 @@
 #include "NiBoolDataPointer.inl"
 #include "NiTrackStream.h"
 #include "NiTrackStorage.h"
+#include "NiBoolTrack.h"
 #include "NiBlendBoolInterpolator.h"
 #include "NiBoolTimelineInterpolator.h"
 #include "NiFloatInterpolator.h"
@@ -108,7 +109,6 @@ UNTESTED(NiBoolInterpolator* NiBoolInterpolator::IsNiBoolInterpolator() const)
     UNTESTED(NiObject* T::MakeClone(CloningProcess&)) \
     UNTESTED(bool T::IsEqual(NiObject*) const) \
     UNTESTED(void T::GetViewerStrings(NiViewerStringsArray*)) \
-    UNTESTED(bool T::UpdateBool(float, NiObjectNET*, bool&)) \
     UNTESTED(unsigned short T::GetKeyChannelCount() const) \
     UNTESTED(unsigned int T::GetColorKeyCount(unsigned short) const) \
     UNTESTED(void T::vf57()) \
@@ -443,6 +443,45 @@ void checkFloatStreams()
             item->SetFloatValue(-FLT_MAX);
         }
     }
+}
+
+void checkBoolUpdates()
+{
+    const auto saved = FnvKeys::registry;
+    FnvKeys::Set(35, FnvKeys::Interpolate, NiTrackSampling::InterpolateStepBool);
+    FnvKeys::registry.sizes[35] = sizeof(TrackBoolKey);
+    {
+        NiPointer<NiObject> a(NiBoolInterpolator::CreateObject());
+        NiPointer<NiObject> b(NiBoolTimelineInterpolator::CreateObject());
+        auto& ordinary = *static_cast<NiBoolInterpolator*>(a.m_pObject);
+        auto& timeline = *static_cast<NiBoolTimelineInterpolator*>(b.m_pObject);
+        auto update = [](NiInterpolator& item, float time, bool expected) {
+            bool out = !expected;
+            assert(item.UpdateBool(time, nullptr, out) && out == expected);
+        };
+        bool initial = true;
+        assert(!timeline.UpdateBool(0.f, nullptr, initial) && !initial);
+        auto* keys = static_cast<TrackBoolKey*>(NiTrackSampling::AllocateStepBool(6));
+        const unsigned char values[] = {0, 1, 0, 0, 1, 0xfe};
+        for (unsigned i = 0; i < 6; ++i)
+            keys[i] = {float(i), values[i]};
+        ordinary.SetAnimationKeys(keys, NiAnimationKey::STEPKEY, 6);
+        timeline.m_spBoolData = ordinary.m_spBoolData;
+        assert(ordinary.m_spBoolData->GetRefCount() == 2);
+        update(ordinary, .25f, false);
+        update(timeline, .25f, false);
+        update(ordinary, 2.25f, false);
+        update(timeline, 2.25f, true); // Skipped the pulse at index 1.
+        assert(timeline.m_uiPreviousIdx == 0 && timeline.m_uiLastIdx == 2 && !timeline.m_bPreviousValue);
+        update(timeline, 2.25f, true); // Same-time cache keeps the pulse.
+        update(timeline, 3.25f, false);
+        update(timeline, .25f, true); // Wrap past index 4.
+        update(timeline, .5f, false);
+        update(ordinary, 5.f, true);
+        update(timeline, 5.f, true);
+        assert(ordinary.m_bBoolValue == 1 && timeline.m_bBoolValue == 1 && timeline.m_bPreviousValue == 0xfe);
+    }
+    FnvKeys::registry = saved;
 }
 
 void checkBoolDataFactories()
@@ -822,6 +861,8 @@ int main()
     checkFloatStreams();
     checkFloatSampling();
     std::puts("Win32 float: factory, 8-byte payload, references and pose changes passed");
+    checkBoolUpdates();
+    std::puts("Win32 Boolean virtuals: skipped pulses, wrap, raw samples and same-time cache passed");
     checkBoolDataFactories();
     checkBoolFactories();
     std::puts("Win32 Boolean factories: register, instantiate, defaults, release and unregister passed");

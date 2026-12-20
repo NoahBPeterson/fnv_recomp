@@ -58,12 +58,14 @@ PARTS = {
         'unsigned int NiFloatInterpolator::GetColorKeyCount(', 'NiAnimationKey* NiFloatInterpolator::GetChannelKeys(',
         'unsigned char NiFloatInterpolator::GetColorKeySize('),
     ANIM + 'niboolinterpolator.cpp': (
+        'bool NiBoolInterpolator::UpdateBool(',
         'void NiBoolInterpolator::LoadBinary(', 'void NiBoolInterpolator::LinkObject(',
         'bool NiBoolInterpolator::RegisterStreamables(', 'void NiBoolInterpolator::SaveBinary('),
     ANIM + 'nibooltimelineinterpolator.cpp': (
         'NiObject* __cdecl NiBoolInterpolator::CreateObject()',
         'NiObject* __cdecl NiBoolTimelineInterpolator::CreateObject()',
         'NiBoolTimelineInterpolator::NiBoolTimelineInterpolator(NiBoolData*',
+        'bool NiBoolTimelineInterpolator::UpdateBool(',
         'void NiBoolTimelineInterpolator::LoadBinary(', 'void NiBoolTimelineInterpolator::LinkObject(',
         'bool NiBoolTimelineInterpolator::RegisterStreamables(', 'void NiBoolTimelineInterpolator::SaveBinary('),
     ANIM + 'niblendquaternioninterpolator.cpp': (
@@ -163,6 +165,8 @@ def run(reuse_headers):
                         if line.startswith('static ') and f'float {name} =' in line)
         constants.append(declaration)
     constants.append(bool_data_bodies())
+    constants.append(section(ANIM + 'niboolkey.cpp', 'unsigned char __cdecl NiTrackSampling::SampleBool('))
+    constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void __cdecl NiTrackSampling::InterpolateStepBool('))
     constants.append(section('src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp',
                              'void NiBoolInterpolator::SetAnimationKeys('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void* __cdecl NiTrackSampling::AllocateStepBool('))

@@ -200,6 +200,14 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         storage(owners[OWNER], handler, kind, positions, 'FourComponentKey' if color else None)
         slot = {'LinearColor': 19, 'StepColor': 23, 'StepBool': 35}[kind]
         streams(owners[OWNER], handler, slot, kind, provider, 'Color' if color else None)
+        if slot == 35:
+            refs = targets(owners[OWNER], handler)
+            for obj, callback in (
+                    (positions, f'?InterpolateStepBool@NiTrackSampling@@YAXM{const_ptr}VNiAnimationKey@@0{ptr}X@Z'),
+                    (rotations, f'?InsertStepBool@NiTrackSampling@@YA_NM{ptr}{ptr}X{ptr}I@Z')):
+                definition(obj, callback)
+                if refs.count(callback) != 1:
+                    raise ValueError(f'{arch} {handler} expected one reference to {callback}')
 
 
 def check_registrations(arch, objects):
@@ -283,7 +291,7 @@ def check_registrations(arch, objects):
                 raise ValueError(f'Wrong NiAnimationSDM registration for {cls}')
     print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
           f'5 NOINTERP rows, 4 curve comparisons, 11 typed stream pairs and slots, '
-          f'8 typed Insert and 33 Allocate/Copy/Delete registrations, '
+          f'9 typed Insert, STEP Boolean interpolation and 33 Allocate/Copy/Delete registrations, '
           f'71 class slots and {len(typed)} typed registrations.')
 
 

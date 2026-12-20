@@ -26,6 +26,7 @@ public:
 };
 #include "nipsysemitterctlr_external.h"
 #include "NiBoolDataPointer.inl"
+#include "NiBoolTrack.h"
 #include "NiTrackCallbacks.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/MemoryManager.h"
@@ -1124,8 +1125,6 @@ extern double DAT_010241b0;
 extern double DAT_01011588;
 extern GlobalObjectO2_00a7b610 DAT_011f407c;
 extern char DAT_011f3e58;
-extern "C" bool __cdecl NiBoolKey_GenInterp(float, ActiveKey*, unsigned int, unsigned int, unsigned int&,
-                                              unsigned char);
 // Retained emitter layout: inheriting the shared emitter changes 0x00c1c630 (2105 bytes to 2082).
 struct C630Ctlr
 {
@@ -1262,8 +1261,8 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
         return;
     }
     unsigned int uiLastIndex = 0;
-    bool bActive;
-    bActive = NiBoolKey_GenInterp(newTime, emitterKeys, activeType, activeCount, uiLastIndex, boolKeySize);
+    bool bActive = NiTrackSampling::SampleBool(newTime, emitterKeys, activeType, activeCount,
+                                                &uiLastIndex, boolKeySize) != 0;
     if (m_fScaledLastTime == DAT_010241b0)
     {
         m_bIsInitialized = bActive;
@@ -1376,8 +1375,8 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
         if (pkEnd->time < newTime)
         {
             oldTime = fCurrentEnd;
-            bLastActive =
-                NiBoolKey_GenInterp(oldTime, emitterKeys, activeType, activeCount, uiLastIndex, boolKeySize);
+            bLastActive = NiTrackSampling::SampleBool(oldTime, emitterKeys, activeType, activeCount,
+                                                       &uiLastIndex, boolKeySize) != 0;
         }
         else
         {

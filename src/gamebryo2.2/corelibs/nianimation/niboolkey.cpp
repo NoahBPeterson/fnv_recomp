@@ -12,63 +12,42 @@ void NiTrackStream::WriteBool(NiStream& stream, const TrackBoolKey& key)
     Write(stream, value);
 }
 
-#include "../../../../include/NiAnimationKey.h"
+#include "NiBoolTrack.h"
+#include "fnv_animation_keys.h"
 
-struct BooleanKey : public NiAnimationKey
-{
-    bool m_bValue;
-};
-
-typedef void(__cdecl* InterpFn)(float, const NiAnimationKey*, const NiAnimationKey*, void*);
-extern InterpFn DAT_011f3d08[];
-
-// Returns the single BooleanKey value for one key or sentinel time; otherwise interpolates between bracketing keys and returns the result.
 // @fnv 0x00a29250
-// src: XBOX_RETAIL_PDB 0x00a29250
-// pdb: NiBoolKey::GenInterp | NiBoolKey.obj | retail, call graph (shared callers), high
-// pdb params: fTime, pkKeys, eType, uiNumKeys, uiLastIdx, ucSize
-// pdb locals: fLastTime, uiNextIdx, fNormTime, uiNumKeysM1, kResult, interp, fNextTime, uiLastIdxCopy
-bool NiBoolKey_GenInterp(float fTime, const NiAnimationKey* pkKeys, unsigned int eType, unsigned int uiNumKeys,
-                           unsigned int* puiLastIdx, unsigned char ucSize)
+// The caller supplies a nonempty track and a cached lower endpoint.
+// Default sampling (00A29470) handles empty tracks and outer bounds.
+unsigned char __cdecl NiTrackSampling::SampleBool(float time, const void* keys, unsigned type,
+                                                 unsigned count, unsigned* last, unsigned char stride)
 {
-    if (uiNumKeys == 1 || fTime == -3.4028234663852886e+38)
-        return ((const BooleanKey*)pkKeys)[0].m_bValue;
+    const auto* bytes = static_cast<const unsigned char*>(keys);
+    if (count == 1 || time == -FLT_MAX)
+        return bytes[4];
 
-    unsigned int uiNumKeysM1 = uiNumKeys - 1;
-    unsigned int uiLastIdx = *puiLastIdx;
-    float fLastTime = ((const NiAnimationKey*)((const char*)pkKeys + uiLastIdx * ucSize))->m_fTime;
-
-    if (fTime < fLastTime)
-    {
-        uiLastIdx = 0;
-        fLastTime = pkKeys->m_fTime;
+    unsigned lower = *last;
+    float start = BoolKeyTime(bytes + lower * stride);
+    if (time < start) {
+        lower = 0;
+        start = BoolKeyTime(bytes);
     }
-
-    float fNextTime = 0.0f;
-    unsigned int i;
-    i = uiLastIdx + 1;
-    __assume(i <= uiNumKeysM1);
-    for (; i <= uiNumKeysM1; i++)
-    {
-        const NiAnimationKey* pkKey = (const NiAnimationKey*)((const char*)pkKeys + i * ucSize);
-        fNextTime = pkKey->m_fTime;
-        if (fTime <= fNextTime)
+    float end = 0.f;
+    unsigned upper = lower + 1;
+    for (; upper < count; ++upper) {
+        end = BoolKeyTime(bytes + upper * stride);
+        if (time <= end)
             break;
-        fLastTime = fNextTime;
-        uiLastIdx++;
+        start = end;
+        ++lower;
     }
-
-    float fNormTime = (fTime - fLastTime) / (fNextTime - fLastTime);
-    const NiAnimationKey* pkKey0 = (const NiAnimationKey*)((const char*)pkKeys + uiLastIdx * ucSize);
-    const NiAnimationKey* pkKey1 = (const NiAnimationKey*)((const char*)pkKeys + i * ucSize);
-
-    bool bResult;
-    typedef void(__cdecl * InterpFnType)(float, const NiAnimationKey*, const NiAnimationKey*, void*);
-    InterpFnType pfnInterp = DAT_011f3d08[eType];
-    pfnInterp(fNormTime, pkKey0, pkKey1, &bResult);
-
-    *puiLastIdx = uiLastIdx;
-    return bResult;
+    const auto interpolate = FnvKeys::View<BoolInterpolator>{
+        FnvKeys::Interpolate, NiAnimationKey::BOOLKEY * FnvKeys::Modes}[type];
+    unsigned char result;
+    interpolate((time - start) / (end - start),
+                reinterpret_cast<const NiAnimationKey*>(bytes + lower * stride),
+                reinterpret_cast<const NiAnimationKey*>(bytes + upper * stride), &result);
+    *last = lower;
+    return result;
 }
 
 namespace sa27320 {

@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E285 change animation units outside this module set; 4,065 is the last measured E281 modular result.
+E282–E286 change animation units outside this module set; 4,065 is the last measured E281 modular result.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E286: Win32 Boolean keys. Bound 00A29250 (cursor sampler), 00A29470 (default/boundary sampling), 00A2CC40 and 00A2CCD0 to the STEP registry and both particle paths. The ordinary and timeline interpolators now dispatch through slot 40 (00A533C0 / 00A52D80); timeline preserves raw samples and detects skipped pulses. Both `/Od` and `/O2` transform tests passed registration, nonstandard stride, reverse traversal, byte values, sentinel, cursor boundaries, insertion/duplicate rejection and storage ownership. The blend test passed virtual updates, wrapped playback and same-time caching. COFF checks verified 6,925 CRT relocations including both typed STEP callbacks. No change to the E281 modular input list.
 
 - E285: Startup entries 9 (NiBoolData) and 70 (NiVisData) use one factory at 00A537F0. The RTTI constructor at 00FB53E0 installs NiBoolData with parent NiObject. Replaced the raw table and legacy emitter shell; the latter keeps its existing data and cached index on a clear (00C1BF10). Verified the COFF startup registrations, 12 mapped method/initializer addresses and the 24-byte layout. Win32 /Od and /O2 tests passed empty, legacy (<0A010068), explicit-mode, NOINTERP, packed save, replacement and lifetime. Blend test passed real registration under both names, viewer strings, typed emitter transfer, clear and prior regressions. The range copy is compiled but not runtime-tested.
 
@@ -1152,6 +1154,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int283/strict-x86 (5 rebuilt) | 117,515 | 594 | 1,178 | Strict -10/+0, duplicates and depth-six sets unchanged. Net vs recovery E280: -139/+0 missing, -3/+0 duplicates, -3/+0 depth-six stops. Still fails with LNK1120. |
 | int284m/strict-x86 (8 rebuilt) | 117,457 | 594 | 1,178 | Strict -58/+0 vs int283, duplicate and depth-six sets unchanged. Net vs E280 recovery -197/+0 unresolved, -3/+0 duplicates. Still fails with LNK1120. |
 | int285m/strict-x86 (10 rebuilt) | 117,446 | 594 | 1,177 | Strict -11/+0, duplicates unchanged. Depth-six -1/+0 (NiBoolData_CreateObject). Net vs E280 recovery -208/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
+| int286m/strict-x86 (8 rebuilt) | 117,439 | 594 | 1,177 | Strict -7/+0, duplicates and depth-six stops unchanged. Net vs E280 recovery -215/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1272,7 +1275,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Verify Boolean sampler 00A29250, default 00A29470, STEP interpolation and insertion. Check virtual dispatch at slot 40 on ordinary and timeline controllers. Legacy screen-space camera and ProcessQueuedLights remain open.
+- Next: Check NiKeyBasedInterpolator slots 55–61 against PC tables. Share the ordinary Boolean queries with the timeline, including the empty-data distinction. Legacy screen-space camera and ProcessQueuedLights remain open.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

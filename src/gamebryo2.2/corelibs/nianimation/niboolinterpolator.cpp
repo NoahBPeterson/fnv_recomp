@@ -1,5 +1,6 @@
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiBoolData.h"
+#include "NiBoolTrack.h"
 #include "../../../../include/NiBoolInterpolator.h"
 #include "../../../../include/NiStream.h"
 
@@ -178,8 +179,6 @@ NiBoolInterpolator::NiBoolInterpolator(bool bFlag) throw() : m_bBoolValue(bFlag)
     m_uiLastIdx = 0;
 }
 
-int __cdecl NiBoolKey_GenInterp(float fValue, BooleanKey* pkKeys, unsigned int eType, unsigned int uiArg3,
-                                  void* pArg4, unsigned char ucSize);
 // @fnv 0x00a533c0
 // pdb: NiBoolInterpolator::Update | NiBoolInterpolator.obj | retail, object-file gap fill, high
 // pdb params: fTime, pkInterpTarget, bValue
@@ -199,18 +198,10 @@ bool NiBoolInterpolator::UpdateBool(float fTime, NiObjectNET* pkInterpTarget, bo
         return true;
     }
 
-    NiBoolData* pData = m_spBoolData.m_pObject;
-    if (pData != 0)
-    {
-        unsigned int uiOther = pData->m_eType;
-        unsigned int ItemUpdateArray = pData->m_uiNumKeys;
-        unsigned char ucFlag = pData->m_ucKeySize;
-        BooleanKey* pkKeys = pData->m_pkKeys;
-        if (ItemUpdateArray > 0)
-        {
-            boolValue = ((unsigned char)NiBoolKey_GenInterp(fTime, pkKeys, uiOther, ItemUpdateArray, &m_uiLastIdx, ucFlag) != 0);
-        }
-    }
+    const auto* data = m_spBoolData.m_pObject;
+    if (data && data->m_uiNumKeys)
+        boolValue = NiTrackSampling::SampleBool(fTime, data->m_pkKeys, data->m_eType, data->m_uiNumKeys,
+                                               &m_uiLastIdx, data->m_ucKeySize) != 0;
 
     if (boolValue == NiInterpolator::INVALID_BOOL)
     {

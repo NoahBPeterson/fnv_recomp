@@ -8,6 +8,7 @@
 #include "../../include/NiFloatKey.h"
 #include "../../include/NiTrackStorage.h"
 #include "../../include/NiTrackStream.h"
+#include "NiBoolTrack.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiTObjectArray.h"
 #include "../../include/NiTPrimitiveSet.h"
@@ -2792,45 +2793,15 @@ void* __cdecl NiTrackSampling::LoadBasicRotation(NiStream& stream, unsigned coun
         });
 }
 
-struct BoolKeyS
-{
-    float time;
-    bool value;
-    ~BoolKeyS() throw()
-    {}
-    static void* operator new[](unsigned int n)
-    {
-        return g_memoryManager.Allocate(n);
-    }
-    static void operator delete[](void* p, unsigned int)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-bool GenInterpBool(float t, BoolKeyS* keys, int eType, unsigned int count, unsigned int stride);
-
 // @fnv 0x00a2ccd0
-// src: GUESS 0x00a2ccd0 (confidence: low)
-bool Runtime_AllocateStorage_00a2ccd0(float fTime, BoolKeyS*& pkKeys, unsigned int& uiNumKeys)
+bool __cdecl NiTrackSampling::InsertStepBool(float time, void** data, unsigned* count)
 {
-    unsigned int uiIndex;
-    BoolKeyS* pkOldKeys = pkKeys;
-    if (NiAnimationKey::FindKeyIndex(fTime, pkOldKeys, uiNumKeys, uiIndex, sizeof(BoolKeyS)))
-    {
-        BoolKeyS* pkNewKeys = new BoolKeyS[uiNumKeys + 1];
-        _memmove(pkNewKeys, pkOldKeys, uiIndex * sizeof(BoolKeyS));
-        if (uiNumKeys > uiIndex)
-            _memmove(&pkNewKeys[uiIndex + 1], &pkOldKeys[uiIndex], (uiNumKeys - uiIndex) * sizeof(BoolKeyS));
-        bool bValue = GenInterpBool(fTime, pkOldKeys, 5, uiNumKeys, sizeof(BoolKeyS));
-        BoolKeyS* pkKey = &pkNewKeys[uiIndex];
-        pkKey->time = fTime;
-        pkKey->value = bValue;
-        uiNumKeys++;
-        delete[] pkOldKeys;
-        pkKeys = pkNewKeys;
-        return true;
-    }
-    return false;
+    return InsertKey<TrackBoolKey>(time, data, count,
+        [time](TrackBoolKey* keys, unsigned i, const void* old, unsigned n) {
+            const auto value = SampleBoolDefault(time, old, NiAnimationKey::STEPKEY, n, sizeof(TrackBoolKey));
+            keys[i].time = time;
+            keys[i].value = value;
+        });
 }
 
 // @fnv 0x00a28f00

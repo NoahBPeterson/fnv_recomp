@@ -1,6 +1,7 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBoolInterpController.h"
 #include "../../../../include/NiBoolData.h"
+#include "NiBoolTrack.h"
 #include "../../../../include/NiBoolInterpolator.h"
 #include "../../../../include/NiBoolTimelineInterpolator.h"
 #include "../../../../include/NiKeyBasedInterpolator.h"
@@ -91,18 +92,12 @@ NiBoolTimelineInterpolator::NiBoolTimelineInterpolator(NiBoolData* pkBoolData)
     m_bPreviousValue = 0;
 }
 
-struct BoolKey
-{
-    float time;
-    unsigned char opposite;
-};
-unsigned char __cdecl NiBoolKey_GenInterp(float, BoolKey*, unsigned int, unsigned int, unsigned int&, unsigned char);
 // Evaluates the boolean key timeline at time, updating index, cached and m_bBoolValue, and returns whether a value is available via out.
 // @fnv 0x00a52d80
 // pdb: NiBoolTimelineInterpolator::Update | NiBoolTimelineInterpolator.obj | retail, object-file run extension, low
 // pdb params: fTime, pkInterpTarget, bValue
 // pdb locals: uiNumKeys, pkKeys, ucSize, eType, bInterpValue, bBoolValue, uiCurrentIdx, bValueToFind, ui
-bool NiBoolTimelineInterpolator::EvaluateBoolAtTime(float time, void*, bool& out)
+bool NiBoolTimelineInterpolator::UpdateBool(float time, NiObjectNET*, bool& out)
 {
     unsigned char& cached = m_bBoolValue;
     if (m_fLastTime == time)
@@ -115,60 +110,34 @@ bool NiBoolTimelineInterpolator::EvaluateBoolAtTime(float time, void*, bool& out
         out = cached != 0;
         return true;
     }
-    if (m_spBoolData.m_pObject)
-    {
-        unsigned int type = m_spBoolData.m_pObject->m_eType;
-        unsigned char stride = m_spBoolData.m_pObject->m_ucKeySize;
-        BoolKey* keys = reinterpret_cast<BoolKey*>(m_spBoolData.m_pObject->m_pkKeys);
-        unsigned int count = m_spBoolData.m_pObject->m_uiNumKeys;
-        if (count > 0)
-        {
-            m_uiPreviousIdx = m_uiLastIdx;
-            unsigned char opposite = NiBoolKey_GenInterp(time, keys, type, count, m_uiLastIdx, stride);
-            unsigned int current = m_uiLastIdx;
-            unsigned char result = opposite;
-            unsigned char value;
-            if (opposite == reinterpret_cast<unsigned char&>(m_bPreviousValue))
-            {
-                value = !opposite;
-                if (m_uiPreviousIdx != current && m_uiPreviousIdx + 1 > current)
-                {
-                    for (unsigned int uiIndex = m_uiPreviousIdx + 1; uiIndex < count; uiIndex++)
-                    {
-                        if (((BoolKey*)((char*)keys + stride * uiIndex))->opposite == value)
-                        {
-                            goto changed;
-                        }
-                    }
-                    if (opposite != value)
-                    {
-                        for (unsigned int uiIndex2 = 0; uiIndex2 < current; uiIndex2++)
-                        {
-                            if (((BoolKey*)((char*)keys + stride * uiIndex2))->opposite == value)
-                            {
-                                goto changed;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    for (unsigned int uiIndex3 = m_uiPreviousIdx + 1; uiIndex3 < current && uiIndex3 < count; uiIndex3++)
-                    {
-                        if (((BoolKey*)((char*)keys + stride * uiIndex3))->opposite == value)
-                        {
-                            goto changed;
-                        }
-                    }
-                }
+    const auto* data = m_spBoolData.m_pObject;
+    if (data && data->m_uiNumKeys) {
+        const auto* keys = reinterpret_cast<const unsigned char*>(data->m_pkKeys);
+        const unsigned count = data->m_uiNumKeys;
+        const unsigned char stride = data->m_ucKeySize;
+        m_uiPreviousIdx = m_uiLastIdx;
+        const unsigned char sample = NiTrackSampling::SampleBool(time, keys, data->m_eType, count,
+                                                                 &m_uiLastIdx, stride);
+        unsigned char result = sample;
+        if (sample == m_bPreviousValue) {
+            // A timeline must expose a skipped transition, including across wrap.
+            // Neither cached endpoint participates in the search.
+            const unsigned char opposite = !sample;
+            const auto skipped = [&](unsigned first, unsigned end) {
+                for (unsigned i = first; i < end; ++i)
+                    if (keys[i * stride + 4] == opposite)
+                        return true;
+                return false;
+            };
+            if (m_uiPreviousIdx > m_uiLastIdx) {
+                if (skipped(m_uiPreviousIdx + 1, count) || skipped(0, m_uiLastIdx))
+                    result = opposite;
+            } else if (skipped(m_uiPreviousIdx + 1, m_uiLastIdx)) {
+                result = opposite;
             }
-            goto ready;
-        changed:
-            result = value;
-        ready:
-            cached = result != 0;
-            reinterpret_cast<unsigned char&>(m_bPreviousValue) = opposite;
         }
+        cached = result != 0;
+        m_bPreviousValue = sample;
     }
     if (cached == NiInterpolator::INVALID_BOOL)
     {

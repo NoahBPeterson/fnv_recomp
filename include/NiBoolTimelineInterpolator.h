@@ -22,7 +22,7 @@ class NiBoolTimelineInterpolator : public NiBoolInterpolator
     void SaveBinary(NiStream& arStream) override;
     virtual bool IsEqual(NiObject* apObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* apStrings);
-    virtual bool UpdateBool(float afTime, NiObjectNET* apTarget, bool& arValue);
+    bool UpdateBool(float afTime, NiObjectNET* apTarget, bool& arValue) override;
     virtual unsigned short GetKeyChannelCount() const;
     virtual unsigned int GetColorKeyCount(unsigned short usChannel) const;
     virtual void vf57();
@@ -36,10 +36,9 @@ class NiBoolTimelineInterpolator : public NiBoolInterpolator
     void AppendString(StrArr* pkStrings);
     void CloneTo(NiBoolTimelineInterpolator* dest, CloningProcess& cloning);
     NiBoolTimelineInterpolator* CreateClone_00a52f80(CloningProcess& cloning);
-    bool EvaluateBoolAtTime(float time, void* target, bool& out);
     bool Update(float time, NiObjectNET* target, bool& out);
     bool IsEqual_00a52d10();
 
     unsigned int m_uiPreviousIdx; // src: XBOX_RETAIL_PDB +0x18 (old: m_uiLastIndex)
-    bool m_bPreviousValue; // src: XBOX_RETAIL_PDB +0x1c (old: m_bBoolValue)
+    unsigned char m_bPreviousValue; // +0x1c: raw sample; m_bBoolValue stores the normalized result.
 };
