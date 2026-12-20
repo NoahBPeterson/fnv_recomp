@@ -8,8 +8,7 @@ NiFixedString& NiFixedString::operator=(const char* pcString)
     if (oldHandle != pcString)
     {
         m_kHandle = NiGlobalStringTable::AddString(pcString);
-        if (oldHandle != EmptyFS.m_kHandle)
-            InterlockedDecrement(reinterpret_cast<volatile long*>(oldHandle - 8));
+        NiGlobalStringTable::DecRefCount(oldHandle);
     }
     return *this;
 }

@@ -32,6 +32,15 @@ public:
     }
     virtual ~NiGeomMorpherController() throw();
     const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* other) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void ProcessClone(CloningProcess& process) override;
+    void Update(NiUpdateData& update) override;
+    void SetTarget(NiObjectNET* target) override;
     bool IsGeometryController() const override { return true; }
     void OnPreDisplay() override;
     NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
@@ -41,12 +50,18 @@ public:
     bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
     virtual NiObject* MakeClone(CloningProcess& kCloning);
 
-    virtual unsigned short GetTargetCount() const;
-    virtual unsigned short GetTargetIndex(const char* pcID) const;
-    virtual unsigned short GetTargetIndex(const NiFixedString& kID) const;
+    unsigned short GetTargetCount() const override;
+    const char* GetTargetName(unsigned short index) const override;
+    unsigned short GetTargetIndex(const char* pcID) const override;
+    unsigned short GetTargetIndex(const NiFixedString& kID) const override;
+    NiInterpolator* GetInterpolator(unsigned short index) const override;
+    void SetInterpolator(NiInterpolator* interpolator, unsigned short index) override;
+    void AdvanceControllerTime() override;
+    void SetActiveTimeRange(float startTime, float endTime) override;
 
-    virtual void vf58();
-    virtual void vf59();
+    virtual NiPoint3* GetVertexData(); // PC slots 58 and 59
+    virtual void CalculateMorphBound();
+    void UpdateMorphWeights(float time);
 
     unsigned int GetNumTargets() const;
     void CopyMemberData(NiGeomMorpherController* pkClone, CloningProcess& kCloning);

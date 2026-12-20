@@ -22,3 +22,6 @@ public:
     MorphController* m_spMorphController; // src: XBOX_RETAIL_PDB +0xc (old: m_pkMorphController)
     FakeGeo* m_spTarget; // src: XBOX_RETAIL_PDB +0x10 (old: m_spReferencedObject)
 };
+
+NiGeomMorpherUpdateTask* __cdecl PopMorpherUpdateTask();
+void __fastcall SetMorpherRefObjects(NiGeomMorpherUpdateTask* task, void*, NiRefObject* controller, NiRefObject* target);

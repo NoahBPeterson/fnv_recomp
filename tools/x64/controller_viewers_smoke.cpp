@@ -87,14 +87,10 @@ UNTESTED(void NiSingleInterpController::LoadBinary(NiStream&))
 UNTESTED(void NiSingleInterpController::LinkObject(NiStream&))
 UNTESTED(void NiInterpController::LoadBinary(NiStream&))
 UNTESTED(void NiInterpController::LinkObject(NiStream&))
-UNTESTED(const char* NiInterpController::GetTargetName(unsigned short) const)
-UNTESTED(NiInterpolator* NiInterpController::GetInterpolator(unsigned short) const)
-UNTESTED(void NiInterpController::SetInterpolator(NiInterpolator*, unsigned short))
 UNTESTED(const char* NiInterpController::GetControllerID() const)
 UNTESTED(NiInterpolator* NiInterpController::GetInterpolatorAtIndex(unsigned short))
 UNTESTED(void NiInterpController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
 UNTESTED(NiBlendInterpolator* NiInterpController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
-UNTESTED(void NiInterpController::SetActiveTimeRange(float, float))
 UNTESTED(bool NiInterpController::ControlsTransform(NiInterpolator*, unsigned short) const)
 UNTESTED(void NiSingleInterpController::ProcessClone(CloningProcess&))
 UNTESTED(bool NiSingleInterpController::TargetIsRequired(NiObjectNET*) const)
@@ -194,11 +190,15 @@ void checkViewer(NiTimeController& controller, const char* title)
     controller.m_pkTarget = nullptr;
 }
 
-// The PC base leaves these three target lookups pure. This fixture only
+// The PC base leaves target lookup and track access pure. This fixture only
 // exercises the inherited metadata, viewer strings and timing.
 struct InterpViewerFixture final : ControllerFixture<NiInterpController>
 {
     unsigned short GetTargetCount() const override { std::abort(); }
+    const char* GetTargetName(unsigned short) const override { std::abort(); }
+    NiInterpolator* GetInterpolator(unsigned short) const override { std::abort(); }
+    void SetInterpolator(NiInterpolator*, unsigned short) override { std::abort(); }
+    void SetActiveTimeRange(float, float) override { std::abort(); }
     unsigned short GetTargetIndex(const char*) const override { std::abort(); }
     unsigned short GetTargetIndex(const NiFixedString&) const override { std::abort(); }
 };

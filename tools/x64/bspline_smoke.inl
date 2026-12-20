@@ -93,7 +93,7 @@ struct SplineTransfer final : NiBinaryStream
     unsigned char bytes[128]{};
     unsigned used = 0;
     unsigned calls = 0;
-    unsigned widths[16]{}, lengths[16]{};
+    unsigned widths[48]{}, lengths[48]{};
 
     SplineTransfer()
     {

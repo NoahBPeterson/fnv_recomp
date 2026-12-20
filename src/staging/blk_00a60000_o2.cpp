@@ -2578,11 +2578,11 @@ void __cdecl NiPSysData_LinkObject()
 // @fnv 0x00a7ec90
 void __cdecl AddScaledPoints(NiPoint3* dest, float scale, const NiPoint3* src, unsigned int count)
 {
-    LocalVec3* d = reinterpret_cast<LocalVec3*>(dest);
-    const LocalVec3* s = reinterpret_cast<const LocalVec3*>(src);
     for (unsigned int i = 0; i < count; ++i)
     {
-        d[i] += s[i] * scale;
+        dest[i].x += src[i].x * scale;
+        dest[i].y += src[i].y * scale;
+        dest[i].z += src[i].z * scale;
     }
 }
 

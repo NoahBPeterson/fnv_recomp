@@ -5,6 +5,7 @@
 #include "NiBoolData.h"
 #include "NiRotData.h"
 #include "NiPosData.h"
+#include "NiMorphData.h"
 #include "NiPoint3Interpolator.h"
 #include "NiColorData.h"
 #include "NiColorInterpolator.h"
@@ -78,7 +79,7 @@ const NiRTTI NiTransformInterpolator::ms_RTTI("NiTransformInterpolator", &NiKeyB
 // @fnv 0x00fb4d10
 GlobalObjectO2_00a7b610 g_011f3e6c(g_011f3e6c_arg0, g_011f3e6c_arg1);
 // @fnv 0x00fb4d30
-GlobalObjectO2_00a7b610 NiMorphData_ms_RTTI(g_011f3e74_arg0, g_011f3e74_arg1);
+const NiRTTI NiMorphData::ms_RTTI("NiMorphData", &NiObject::ms_RTTI);
 // @fnv 0x00fb4da0
 GlobalObjectO2_00a7b610 BSFrustumFOVController_ms_RTTI(g_011f3ec8_arg0, g_011f3ec8_arg1);
 // @fnv 0x00fb4dc0

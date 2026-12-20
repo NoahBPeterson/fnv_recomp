@@ -323,6 +323,7 @@ def check_registrations(arch, objects):
         34: ('NiTransformController', ANIM + 'nitransformcontroller_o2_nood_variant.cpp'),  # NiKeyframeController
         35: ('NiTransformData', ANIM + 'nitransformdata.cpp'),  # NiKeyframeData
         40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
+        42: ('NiMorphData', bool_data_unit),
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
         47: ('NiPosData', ANIM + 'niposdata.cpp'),
         50: ('NiRotData', 'src/gamebryo2.2/corelibs/nimain/nistream.cpp'),

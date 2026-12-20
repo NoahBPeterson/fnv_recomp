@@ -20,13 +20,31 @@ class NiMorphData : public NiObject
         float m_fLegacyWeight; // src: XBOX_RETAIL_PDB +0x8 (old: m_fMorphWeight)
         NiPointer<NiInterpolator> m_spLegacyInterpolator; // src: XBOX_RETAIL_PDB +0xc (old: m_spTargetInterpolator)
 
+        MorphTarget();
+        ~MorphTarget();
+        static void* operator new[](size_t size);
+        static void operator delete[](void* p);
+        void LoadBinary(NiStream& stream, unsigned int vertices);
+        void RegisterName(NiStream& stream);
+        bool IsEqual(const MorphTarget& other, unsigned int vertices) const;
         const NiFixedString& GetName();
-        void SetTargetInterpolator(NiInterpolator*);
     };
 
-    virtual ~NiMorphData();
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    NiMorphData() : m_uiNumTargets(0), m_uiNumVertsPerTarget(0), m_aMorphTargets(nullptr), m_bRelativeTargets(false) {}
+    ~NiMorphData() override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
-    MorphTarget* GetTarget(unsigned int uiIndex) const;
+    MorphTarget* GetTarget(unsigned int i) const
+    {
+        return i < m_uiNumTargets ? &m_aMorphTargets[i] : nullptr;
+    }
 
     unsigned int m_uiNumTargets;
     unsigned int m_uiNumVertsPerTarget;

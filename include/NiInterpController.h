@@ -22,20 +22,20 @@ public:
     void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     virtual unsigned short GetTargetCount() const = 0;
-    virtual const char* GetTargetName(unsigned short index) const;
+    virtual const char* GetTargetName(unsigned short index) const = 0;
     // MSVC assigns overloaded virtuals in reverse declaration order:
     // PC slot 47 takes a C string; 48 takes an interned string handle.
     virtual unsigned short GetTargetIndex(const NiFixedString& id) const = 0;
     virtual unsigned short GetTargetIndex(const char* id) const = 0;
-    virtual NiInterpolator* GetInterpolator(unsigned short index) const;
-    virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index);
+    virtual NiInterpolator* GetInterpolator(unsigned short index) const = 0;
+    virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index) = 0;
     virtual void AdvanceControllerTime();
     virtual const char* GetControllerID() const;
     virtual NiInterpolator* GetInterpolatorAtIndex(unsigned short index);
     virtual void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index);
     virtual NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
                                                      bool accumulateAnimations, float threshold, unsigned char size);
-    virtual void SetActiveTimeRange(float startTime, float endTime);
+    virtual void SetActiveTimeRange(float startTime, float endTime) = 0;
     virtual bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const;
 
     void CopyMemberData(NiInterpController* pkDest, CloningProcess& kCloning);

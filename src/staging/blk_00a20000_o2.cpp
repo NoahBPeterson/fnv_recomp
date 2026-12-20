@@ -2562,60 +2562,16 @@ bool FUN_00a305e0_cls::Equals(const char* other)
 //   ret 8
 // Forwards two arguments to the virtual slot 0xa0 of this object.
 
-class FUN_00a3a730_cls
-{
-public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40(int a, int b, int c, int d);
-    void NiParallelUpdateTaskManager_AddTask(int pkTask, int ePriority);
-};
+#include "../../include/NiParallelUpdateQueue.h"
 
 // @fnv 0x00a3a730
-// src: COMMUNITY 0x00a3a730
-// pdb: NiParallelUpdateTaskManager::AddTask | NiParallelUpdateTaskManager.obj | debug, upstream name already matches, high
-// pdb params: pkTask, ePriority
-void FUN_00a3a730_cls::NiParallelUpdateTaskManager_AddTask(int pkTask, int ePriority)
+bool __fastcall NiParallelUpdateTaskManager_AddTask(unsigned char* manager, void*, NiTask* task, int priority)
 {
-    v40(0, pkTask, ePriority, 1);
+    // The PC caller tests AL. This is the manager's queue slot, not
+    // NiParticleSystem's separate task interface.
+    using Submit = bool (__thiscall*)(void*, int, NiTask*, int, int);
+    auto** table = *reinterpret_cast<void***>(manager);
+    return reinterpret_cast<Submit>(table[40])(manager, 0, task, priority, 1);
 }
 
 #include "../../include/NiMemObject.h"

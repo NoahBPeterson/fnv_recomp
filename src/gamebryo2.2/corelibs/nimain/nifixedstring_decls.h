@@ -2,6 +2,5 @@
 #ifndef FNV_NIFIXEDSTRING_DECLS_H
 #define FNV_NIFIXEDSTRING_DECLS_H
 #include "../../../../include/NiFixedString.h"
-extern NiFixedString EmptyFS;
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 #endif

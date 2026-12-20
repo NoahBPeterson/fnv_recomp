@@ -2,14 +2,10 @@
 
 #include "../../../../include/NiGeomMorpherController.h"
 
-// NiMorphData's shared declaration does not yet expose its target-count getter.
-unsigned int __fastcall GetMorphTargetCount(NiMorphData* pkMorphData);
-
 // @fnv 0x008d3ed0
 // pdb: NiGeomMorpherController::GetNumTargets | Character.obj | debug, upstream name already matches, high
 unsigned int NiGeomMorpherController::GetNumTargets() const
 {
-    return m_spMorphData.operator->()
-               ? GetMorphTargetCount(m_spMorphData.operator->())
-               : 0;
+    const auto* data = m_spMorphData.m_pObject;
+    return data ? data->m_uiNumTargets : 0;
 }

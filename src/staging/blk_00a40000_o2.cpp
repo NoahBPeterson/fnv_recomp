@@ -405,36 +405,13 @@ FUN_00a414c0_class* __thiscall FUN_00a414c0_class::FUN_00a414c0(unsigned char fl
     return this;
 }
 
-extern int DAT_010976fc;
+#include "../../include/NiMorphData.h"
 
-struct A51BF0
-{
-    void* vtbl;
-    int pad;
-    int a;
-    int b;
-    int c;
-    bool d;
-    void FUN_00a5d3a0();
-};
 // @fnv 0x00a415a0
-A51BF0* CreateA51BF0()
+NiObject* __cdecl NiMorphData::CreateObject()
 {
-    A51BF0* p = (A51BF0*)NiObject::operator new(0x18);
-    if (p)
-    {
-        p->FUN_00a5d3a0();
-        p->a = 0;
-        p->b = 0;
-        p->c = 0;
-        p->d = false;
-        p->vtbl = (void*)&DAT_010976fc;
-    }
-    else
-    {
-        p = 0;
-    }
-    return p;
+    void* storage = NiMemObject::operator new(sizeof(NiMorphData));
+    return storage ? new (storage) NiMorphData : nullptr;
 }
 
 // @fnv 0x00a42070

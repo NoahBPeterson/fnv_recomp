@@ -6,11 +6,13 @@
 UNTESTED(const NiRTTI* NiTimeController::GetRTTI() const)
 UNTESTED(bool NiTimeController::RegisterStreamables(NiStream&))
 #endif
+#ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
+UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
+#endif
 UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
-UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
 #ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(void NiTimeController::SaveBinary(NiStream&))
@@ -27,8 +29,8 @@ UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
     UNTESTED(NiInterpolator* T::GetInterpolator(unsigned short) const) \
     UNTESTED(void T::AdvanceControllerTime()) \
     UNTESTED(void T::SetActiveTimeRange(float, float))
-UNTESTED_INTERP(NiInterpController)
-UNTESTED(void NiInterpController::SetInterpolator(NiInterpolator*, unsigned short))
+UNTESTED(const NiRTTI* NiInterpController::GetRTTI() const)
+UNTESTED(void NiInterpController::AdvanceControllerTime())
 UNTESTED_INTERP(NiSingleInterpController)
 #undef UNTESTED_INTERP
 #ifndef TEST_TRANSFORM_CONTROLLER

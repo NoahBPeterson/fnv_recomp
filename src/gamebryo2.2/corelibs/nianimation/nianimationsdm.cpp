@@ -17,6 +17,7 @@
 #include "../../../../include/NiLookAtInterpolator.h"
 #include "../../../../include/NiPathInterpolator.h"
 #include "../../../../include/NiPosData.h"
+#include "../../../../include/NiMorphData.h"
 #include "../../../../include/NiPoint3Interpolator.h"
 #include "../../../../include/NiBlendAccumTransformInterpolator.h"
 #include "../../../../include/NiBlendBoolInterpolator.h"
@@ -216,7 +217,6 @@ void NiLightColorController_CreateObject();
 void NiLightDimmerController_CreateObject();
 void CreateMorphData();
 void NiMaterialColorController_CreateObject();
-void CreateA51BF0();
 void CreateCtl();
 void NiPathController_CreateObject();
 void CreateNiQuaternionInterpolator();
@@ -282,7 +282,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz39, CreateMorphData);
         NiStream::RegisterObjectLoader(s_sz40, NiLookAtInterpolator::CreateObject);
         FUN_00a64900(s_sz41, NiMaterialColorController_CreateObject);
-        FUN_00a64900(s_sz42, CreateA51BF0);
+        NiStream::RegisterObjectLoader(s_sz42, NiMorphData::CreateObject);
         FUN_00a64900(s_sz43, CreateCtl);
         FUN_00a64900(s_sz44, NiPathController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz45, NiPathInterpolator::CreateObject);

@@ -62,6 +62,14 @@
 #include "NiTransformInterpolator.h"
 #include "NiTransformController.h"
 #include "NiUpdateData.h"
+#include "NiMorphData.h"
+#include "NiGeomMorpherController.h"
+#include "NiGeomMorpherUpdateTask.h"
+#include "NiParallelUpdateQueue.h"
+#include "NiTriShapeData.h"
+#include "NiGeometryRTTI.h"
+#include "NiStringCompare.h"
+#include "MemoryManagerGlobals.h"
 #include "NiViewerStrings.h"
 #include "NiControllerTypes.h"
 #include <fnv_float_track.h>
@@ -1588,6 +1596,8 @@ void CheckStorage()
 }
 }
 
+#include "morph_controller_smoke.inl"
+
 int main()
 {
     assert(FnvMemory::Initialize());
@@ -1623,6 +1633,7 @@ int main()
     CheckSplineTransformStreams();
     CheckTransformLifecycle();
     CheckTransformController();
+    CheckMorphController();
     CheckSplineFloats();
     CheckSplinePoints();
     CheckSplineColors();

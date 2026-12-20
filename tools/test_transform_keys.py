@@ -40,7 +40,6 @@ PARTS = {
         ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
 }
 PARTS.update({
-    'include/NiMeshData.inl': ('void NiGeometryData::SetDataConsistency(',),
     TIME: (
         'void NiTimeController::LoadBinary(', 'void NiTimeController::LinkObject(', 'void __cdecl NiNoInterp::Color(',
         'bool NiTimeController::DontDoUpdate(', 'bool NiTimeController::IsEqual(',
@@ -499,6 +498,63 @@ def bodies():
         path = ANIM + unit + '.cpp'
         declarations.append(section(path, 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
         declarations.append(section(path, name + '::~' + name + '()', end=';'))
+    morph = ANIM + 'nigeommorphercontroller.cpp'
+    declarations.extend((
+        section(MAIN + 'nitimecontroller.h', 'inline NiTimeController* NiObjectNET::GetControllers()', end=' }'),
+        section('src/gamebryo2.2/corelibs/nisystem/console/nisystem.cpp', 'int NiStricmp('),
+        section(SINGLE, 'const unsigned short NiInterpController::INVALID_INDEX', end=';'),
+        section(MAIN + 'nifixedstring.inl', 'NiFixedString& NiFixedString::operator=(const char*'),
+        section(TIME, 'void NiTimeController::ProcessClone('),
+        section(TIME, 'void NiTimeController::SetTarget('),
+        section('src/staging/blk_00a60000_o2.cpp', 'void __cdecl AddScaledPoints('),
+        section(POSITION, 'bool __fastcall NiParallelUpdateTaskManager_AddTask('),
+        section(ANIM + 'nifloatinterpolator.inl', 'void NiFloatInterpolator::SetAnimationKeys('),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiMorphData::ms_RTTI(', end=';'),
+        section('src/staging/blk_00a40000_o2.cpp', 'NiObject* __cdecl NiMorphData::CreateObject('),
+        section(morph, 'bool DAT_011f3724 =', 'unsigned char DAT_011f3725 =', end=';'),
+        section(ANIM + 'nikeyframemanager.cpp', 'unsigned int NiGeomMorpherController::GetNumTargets('),
+        section(ANIM + 'nigeommorphercontroller.inl', 'void NiGeomMorpherController::AllocateInterpArray('),
+        section(ANIM + 'nigeommorphercontroller_noehsc_variant.cpp', 'void NiGeomMorpherController::LoadBinary('),
+        section(ANIM + 'nigeommorphercontroller_od_variant_o2_nood_variant.cpp',
+                'void NiGeomMorpherController::GetViewerStrings('),
+        selected_bodies(ROOT, {morph: (
+            'unsigned short NiGeomMorpherController::GetTargetIndex(const char*',
+            'unsigned short NiGeomMorpherController::GetTargetIndex(const NiFixedString&',
+            'void NiGeomMorpherController::CopyMemberData(',
+            'const char* NiGeomMorpherController::GetTargetName(',
+            'NiInterpolator* NiGeomMorpherController::GetInterpolator(',
+            'void NiGeomMorpherController::SetInterpolator(',
+            'NiBlendInterpolator* NiGeomMorpherController::GetBlendInterpolator(',
+            'bool NiGeomMorpherController::ControlsTransform(',
+            'NiInterpolator* NiGeomMorpherController::GetInterpolatorAtIndex(',
+            'void NiGeomMorpherController::OnPreDisplay(',
+            'unsigned short NiGeomMorpherController::GetTargetCount(',
+            'void NiGeomMorpherController::SetInterpolatorForTarget(',
+            'const NiRTTI* NiGeomMorpherController::GetRTTI(',
+            'bool NiGeomMorpherController::TargetIsRequiredType(',
+            'NiPoint3* NiGeomMorpherController::GetVertexData(',
+            'void NiGeomMorpherController::UpdateMorphWeights(',
+            'void NiGeomMorpherController::LinkObject(',
+            'void NiGeomMorpherController::SetTarget(',
+            'void NiGeomMorpherController::SetActiveTimeRange(',
+            'bool NiGeomMorpherController::RegisterStreamables(',
+            'void NiGeomMorpherController::AdvanceControllerTime(',
+            'void NiGeomMorpherController::CalculateMorphBound(',
+            'void NiGeomMorpherController::ProcessClone(',
+            'void* NiGeomMorpherController::InterpItem::operator new[](',
+            'void NiGeomMorpherController::InterpItem::operator delete[](',
+            'inline NiGeomMorpherController::InterpItem::~InterpItem(',
+            'void NiGeomMorpherController::SetMorphData(',
+            'void NiGeomMorpherController::Update(',
+            'NiObject* __cdecl NiGeomMorpherController::CreateObject(',
+            'bool NiGeomMorpherController::IsEqual(',
+            'const NiFixedString& NiMorphData::MorphTarget::GetName(',
+            'NiObject* NiGeomMorpherController::MakeClone(',
+            'void NiGeomMorpherController::SaveBinary(',
+            'NiGeomMorpherController::InterpItem::InterpItem(',
+            'NiGeomMorpherController::~NiGeomMorpherController(',
+        )}),
+    ))
     methods = selected_bodies(ROOT, PARTS)
     return '\n'.join((*declarations, methods, '#undef KEY_TIME\n#undef KEY_AT',
                       section(INTERP, 'namespace fnv_00a3fb20 {', 'void NiTransformInterpolator::GetInterpolatorTimeRange('),
@@ -519,6 +575,7 @@ def run(headers, optimize=False, ni_libs=None):
         if headers is None:
             headers = out / 'sources'
             prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, CTRL, TIME,
+                                                  ANIM + 'nimorphdata.cpp', ANIM + 'nimorphdata_noehsc_variant.cpp',
                                                   ANIM + 'nibsplinecomptransforminterpolator.cpp'], 'x86')
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'fnv_float_track.h', 'NiTransformController.h',
@@ -539,6 +596,8 @@ def run(headers, optimize=False, ni_libs=None):
             '/FI' + str(inc / 'fnv_x64.h'), '/DFNV_TEST_COMPILED_NIOBJECT',
             '/I' + str(inc), '/I' + str(headers.resolve() / ANIM), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
             str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
+            *(str(headers.resolve() / ANIM / file)
+              for file in ('nimorphdata.cpp', 'nimorphdata_noehsc_variant.cpp')),
             *(str(support / (name + '.cpp')) for name in (
                 'fnv_native_scene_stream', 'fnv_native_packed_collision',
                 'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',
