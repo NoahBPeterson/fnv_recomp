@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E307: Reconnected the actual LookAt and Path controller stream slots, parent checks, and path data ownership. PC A4CE20/A4ACB0 read packed flags before 0A000102 with distinct 8-bit vs 11-bit masks. A4ADC0 retains position then float tracks and uses the curvature registry. Moved A49D00 from a spurious rotation-data cast into the path unit with one address-map owner. A4A710 preserves bytewise cached distances; A4B00D still passes the path stride. All 45 mapped methods in the three affected units emit matching names. tools/test_path_controllers.py passed default and optimized MSVC across five versions, 32/50-byte records, borrowed and retained links, duplicate registration, equality, both key-accessor branches and a length-five constant-velocity path. Both injected wrong offsets were rejected. This fixture isolates construction; it does not exercise the production factories.
+
 - E306: PC A6D730 and A5C661 select the first streamable controller at slot 43 without altering the registered list. A6CC80 compares parent, flags, frequency, phase, bounds and target presence; A6CD10 starts with the PC -FLT_MAX sentinel. Connected the real time, UV, float, roll and manager writers and time comparisons, including the look-at and path parent calls. Updated RTTI declarations in the headers, not the generator. Rebuilt 100 Win32 units and all 82+37 Gamebryo groups. UV tests verified 32-byte controller and 12-byte object records, skip chains, link queue, startup timing and equality including absent targets; two non-null UV data payloads not compared. Both transform-key modes, scene/menu and cube/terrain passed. No game startup claim.
 
 - E305: Reconnected UV load (A46020 reads, not writes), link (A45910 does not reset animation caches) and recursive registration. Float and roll now call the original load/link/registration paths, and transform queues the old data link only below 0A010068. All twelve updated function labels match compiled definitions. Real UV dispatch: six load/link cases plus registration order, duplicate visits, target exclusion, key indices and reference counts passed. /Od and /O2 passed 24 color/float/point3 cases for manager bytes, legacy color collapse vs immediate interpolator references, string tables and index handling. Only null post-link targets exercised here.
@@ -1215,6 +1217,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int304m/strict-x86 (31 rebuilt) | 117,056 | 593 | 1,163 | Strict -5/+0, unchanged duplicates and depth-six. Net vs E280 -598/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int305m/strict-x86 (11 rebuilt) | 117,041 | 593 | 1,163 | Strict -15/+0, duplicates and depth-six unchanged. Net vs E280 -613/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int306m/strict-x86 (100 rebuilt) | 117,026 | 593 | 1,163 | Strict -15/+0, duplicates and depth-six unchanged. Net vs E280 -628/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int307m/strict-x86 (4 rebuilt) | 117,009 | 593 | 1,163 | Strict -17/+0, duplicates and depth-six unchanged. Net vs E280 -645/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1335,7 +1338,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect LookAt and Path stream overrides, preserve the different legacy masks, raw target vs retained data and the PC length/curvature rebuild.
+- Next: Connect typed controller RTTI and viewer slots, then investigate construction and clone behavior. Preserve the shared time-controller parent and roll's direct call to its viewer.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

@@ -3,8 +3,9 @@
 #include "NiTimeController.h"
 
 class StrArr;
-class SpawnedArg;
-class PositionKey;
+class NiPosData;
+class NiFloatData;
+class PositionKeyInterpolator;
 class NiMatrix3;
 
 // pdb: class NiPathController, size 0x64, bases: NiTimeController, 12 members
@@ -16,31 +17,25 @@ public:
     virtual ~NiPathController();
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& process);
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual void ProcessClone(CloningProcess& process);
     virtual void Update(NiUpdateData& update);
 
     void AppendString(StrArr* strings);
-    void ReadFromStream(NiStream* stream);
-    void LoadFromStream(NiStream& stream);
-    void SetSpawnedArgs(SpawnedArg* args);
-    void FUN_00a6d500(SpawnedArg* args);
     NiPathController* CreatePathObject(int value);
     void CopyMembers_00a4b0b0(NiPathController* destination, void* cloning);
     void CopyMembers_00a4b0b0(NiPathController* destination, int cloning);
-    bool IsEqual_00a4a710(NiObject* object);
 
     NiPoint3 GenPathInterp(unsigned first, unsigned second, float time);
     float PathSpeed(unsigned first, unsigned second, float time);
     float PathLength(unsigned first, unsigned second, float time);
     float GetTotalPathLength();
-    void GetLengths(unsigned int* keys, unsigned int* count, int* type, unsigned char* stride);
-    PositionKey* GetKeys(unsigned int& count, int& type, unsigned char& stride) const;
+    void GetPathKeyData(PositionKeyInterpolator*& keys, unsigned& count, int& type, unsigned char& stride) const;
     void GetPercentLoc(float fPercent, unsigned& uiI1, unsigned& uiI2, float& fNormTime);
     void GetLoc(float fTime, unsigned& uiI1, unsigned& uiI2, float& fNormTime);
     void CalcRefFrame(unsigned ui1, unsigned ui2, float fNormTime, NiMatrix3& kRefFrame);
@@ -76,8 +71,8 @@ public:
         int m3c;
         int unk3c;
     };
-    NiPointer<NiTimeController> m_spPathData; // src: XBOX_RETAIL_PDB +0x40 (old: m_pPathObject)
-    NiPointer<NiTimeController> m_spPctData; // src: XBOX_RETAIL_PDB +0x44 (old: m_pPathInterp)
+    NiPointer<NiPosData> m_spPathData; // +0x40
+    NiPointer<NiFloatData> m_spPctData; // +0x44
     union
     {
         float* m_pfPathLengths;

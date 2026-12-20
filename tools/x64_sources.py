@@ -408,6 +408,8 @@ def port_source(source, relative, arch='x64'):
                         'include/NiBSplineColorInterpolator.h', 'include/NiBSplineCompColorInterpolator.h',
                         'src/gamebryo2.2/corelibs/nianimation/nirotdata.cpp',
                         'include/NiPosData.h', 'src/gamebryo2.2/corelibs/nianimation/niposdata.cpp',
+                        'src/gamebryo2.2/corelibs/nianimation/nilookatcontroller.cpp',
+                        'src/gamebryo2.2/corelibs/nianimation/nipathcontroller.cpp',
                         'include/NiColorData.h', 'src/gamebryo2.2/corelibs/nianimation/nicolordata.cpp',
                         'include/NiColorInterpolator.h',
                         'src/staging/blk_00a20000_o2.cpp', 'src/staging/blk_00a20000_o2_noehsc_variant.cpp',

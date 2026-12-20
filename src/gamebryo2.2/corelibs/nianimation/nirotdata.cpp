@@ -64,29 +64,6 @@ NiRotData::~NiRotData()
     }
 }
 
-namespace fnv_00a49d00 {
-// Reads the rotation key data stored at offset 0x40 of the NiRotData and writes its key, count, key size and key array to the output pointers, or zeros if absent.
-// @fnv 0x00a49d00
-void __fastcall GetRotKeyData(NiRotData* pThis, int, TimedRotationKey** ppkKeysOut, int* piKeyOut, int* piCountOut,
-                              unsigned char* pKeySize)
-{
-    NiRotData* pkKey = *(NiRotData**)((char*)pThis + 0x40);
-    if (pkKey)
-    {
-        *piKeyOut = pkKey->m_uiNumKeys;
-        *piCountOut = pkKey->m_eType;
-        *pKeySize = pkKey->m_ucKeySize;
-        *ppkKeysOut = pkKey->m_pkKeys;
-    }
-    else
-    {
-        *piKeyOut = 0;
-        *piCountOut = 0;
-        *ppkKeysOut = 0;
-        *pKeySize = 0;
-    }
-}
-}  // namespace fnv_00a49d00
 
 struct SelfStub
 {

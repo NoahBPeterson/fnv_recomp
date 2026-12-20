@@ -2,6 +2,15 @@
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiLookAtController.h"
+#include "../../../../include/NiTrackStream.h"
+#include "../../../../include/NiStream.h"
+#include <cstddef>
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiLookAtController) == 0x3c &&
+              offsetof(NiLookAtController, m_uFlags) == 0x34 &&
+              offsetof(NiLookAtController, m_pkLookAt) == 0x38, "NiLookAtController Win32 layout");
+#endif
 #include "../../../../include/StrArr.h"
 #include "../../../../include/NiTPointerMap.h"
 #include "../../../../include/NiPoint3.h"
@@ -53,232 +62,33 @@ void NiLookAtController::AppendString(StrArr* pkStrings)
     pkStrings->SetAt(sz, s);
 }
 
-// The stream stays opaque here; this accessor takes only the this register.
-NiObject* __fastcall GetLoadedObject(NiStream* stream);
-
 // @fnv 0x00a4c840
-// src: XBOX_PDB 0x00a4c840
-void NiLookAtController::LinkObject_00a4c840(NiStream& stream)
+void NiLookAtController::LinkObject(NiStream& stream)
 {
     NiTimeController::LinkObject(stream);
-    m_pkLookAt = static_cast<NiAVObject*>(GetLoadedObject(&stream));
+    // Look-at is a borrowed scene reference, unlike the animation tracks.
+    m_pkLookAt = static_cast<NiAVObject*>(stream.GetLoadedObject());
 }
 
-struct TCReg
-{
-    bool __thiscall NiTimeController_RegisterStreamables(NiStream&);
-};
-
 // @fnv 0x00a4c860
-// src: XBOX_PDB 0x00a4c860
-bool __thiscall NiLookAtController::RegisterStreamables_00a4c860(NiStream& s)
+bool NiLookAtController::RegisterStreamables(NiStream& stream)
 {
-    if (!((TCReg*)this)->NiTimeController_RegisterStreamables(s))
+    if (!NiTimeController::RegisterStreamables(stream))
         return false;
     if (m_pkLookAt)
-        m_pkLookAt->RegisterStreamables(s);
+        m_pkLookAt->RegisterStreamables(stream);
     return true;
 }
 
-struct BinaryInput
-{
-    unsigned int flags;
-    unsigned int position;
-    unsigned int(__cdecl* read)(BinaryInput*, void*, unsigned int, unsigned int*, unsigned int);
-};
-struct StreamLayout
-{
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    unsigned int unk0b0;
-    unsigned int unk0b4;
-    unsigned int unk0b8;
-    unsigned int unk0bc;
-    unsigned int unk0c0;
-    unsigned int unk0c4;
-    unsigned int unk0c8;
-    unsigned int unk0cc;
-    unsigned int unk0d0;
-    unsigned int unk0d4;
-    unsigned int version;
-    unsigned int unk0dc;
-    unsigned int unk0e0;
-    unsigned int unk0e4;
-    unsigned int unk0e8;
-    unsigned int unk0ec;
-    unsigned int unk0f0;
-    unsigned int unk0f4;
-    unsigned int unk0f8;
-    unsigned int unk0fc;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10c;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11c;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12c;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13c;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14c;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15c;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16c;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17c;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18c;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19c;
-    unsigned int unk1a0;
-    unsigned int unk1a4;
-    unsigned int unk1a8;
-    unsigned int unk1ac;
-    unsigned int unk1b0;
-    unsigned int unk1b4;
-    unsigned int unk1b8;
-    unsigned int unk1bc;
-    unsigned int unk1c0;
-    unsigned int unk1c4;
-    unsigned int unk1c8;
-    unsigned int unk1cc;
-    unsigned int unk1d0;
-    unsigned int unk1d4;
-    unsigned int unk1d8;
-    unsigned int unk1dc;
-    unsigned int unk1e0;
-    unsigned int unk1e4;
-    unsigned int unk1e8;
-    unsigned int unk1ec;
-    unsigned int unk1f0;
-    unsigned int unk1f4;
-    unsigned int unk1f8;
-    unsigned int unk1fc;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20c;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21c;
-    unsigned int unk220;
-    unsigned int unk224;
-    unsigned int unk228;
-    unsigned int unk22c;
-    unsigned int unk230;
-    unsigned int unk234;
-    unsigned int unk238;
-    unsigned int unk23c;
-    unsigned int unk240;
-    unsigned int unk244;
-    unsigned int unk248;
-    BinaryInput* input;
-    unsigned int unk250;
-    unsigned int unk254;
-    unsigned int unk258;
-    unsigned int unk25c;
-    unsigned int unk260;
-    unsigned int unk264;
-    unsigned int unk268;
-    unsigned int unk26c;
-    unsigned int unk270;
-    unsigned int unk274;
-    unsigned int unk278;
-    unsigned int unk27c;
-    unsigned int unk280;
-    unsigned short unk284;
-    unsigned short controllerFlags;
-};
-struct BaseLoad
-{
-    void FUN_00a6d5e0(NiStream&);
-};
-struct StreamFinish
-{
-    void ReadLinkID();
-};
-
 // @fnv 0x00a4ce20
-// src: XBOX_PDB 0x00a4ce20
-void NiLookAtController::LoadBinary_00a4ce20(NiStream& stream)
+void NiLookAtController::LoadBinary(NiStream& stream)
 {
-    reinterpret_cast<BaseLoad*>(this)->FUN_00a6d5e0(stream);
-    StreamLayout& streamLayout = reinterpret_cast<StreamLayout&>(stream);
-    if (streamLayout.version < 0x0a000102)
-    {
-        *reinterpret_cast<unsigned short*>(m_uFlags) = (streamLayout.controllerFlags >> 5) & 0xff;
-    }
+    NiTimeController::LoadBinary(stream);
+    if (stream.m_uiNifFileVersion < 0x0A000102)
+        m_uFlags = (stream.m_usNiTimeControllerFlags >> 5) & 0xff;
     else
-    {
-        BinaryInput* input = streamLayout.input;
-        unsigned int(__cdecl * read)(BinaryInput*, void*, unsigned int, unsigned int*, unsigned int) = input->read;
-        unsigned int size = 2;
-        input->position += read(input, m_uFlags, 2, &size, 1);
-    }
-    reinterpret_cast<StreamFinish*>(&stream)->ReadLinkID();
+        NiTrackStream::Read(stream, m_uFlags);
+    stream.ReadLinkID();
 }
 
 struct BaseClone
@@ -320,240 +130,12 @@ void NiLookAtController::LookupAndLinkItem(void* apItem)
     }
 }
 
-// The object the stream keeps at +0x250: a counter that is accumulated over
-// the callback plus the callback slot itself.
-struct Handler
-{
-    unsigned int unk000;
-    int counter;
-    unsigned int unk008;
-    typedef int(__cdecl* FnType)(Handler* self, void* arg2, int arg3, int* arg4, int arg5);
-    FnType fn;
-};
-
-// The stream the controller reads its data from.  Its virtual table entry 12
-// (vtable offset 0x30) is the method the controller calls back into.
-struct StreamObj
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12(NiAVObject* arg);
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    unsigned int unk0b0;
-    unsigned int unk0b4;
-    unsigned int unk0b8;
-    unsigned int unk0bc;
-    unsigned int unk0c0;
-    unsigned int unk0c4;
-    unsigned int unk0c8;
-    unsigned int unk0cc;
-    unsigned int unk0d0;
-    unsigned int unk0d4;
-    unsigned int unk0d8;
-    unsigned int unk0dc;
-    unsigned int unk0e0;
-    unsigned int unk0e4;
-    unsigned int unk0e8;
-    unsigned int unk0ec;
-    unsigned int unk0f0;
-    unsigned int unk0f4;
-    unsigned int unk0f8;
-    unsigned int unk0fc;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10c;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11c;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12c;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13c;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14c;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15c;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16c;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17c;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18c;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19c;
-    unsigned int unk1a0;
-    unsigned int unk1a4;
-    unsigned int unk1a8;
-    unsigned int unk1ac;
-    unsigned int unk1b0;
-    unsigned int unk1b4;
-    unsigned int unk1b8;
-    unsigned int unk1bc;
-    unsigned int unk1c0;
-    unsigned int unk1c4;
-    unsigned int unk1c8;
-    unsigned int unk1cc;
-    unsigned int unk1d0;
-    unsigned int unk1d4;
-    unsigned int unk1d8;
-    unsigned int unk1dc;
-    unsigned int unk1e0;
-    unsigned int unk1e4;
-    unsigned int unk1e8;
-    unsigned int unk1ec;
-    unsigned int unk1f0;
-    unsigned int unk1f4;
-    unsigned int unk1f8;
-    unsigned int unk1fc;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20c;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21c;
-    unsigned int unk220;
-    unsigned int unk224;
-    unsigned int unk228;
-    unsigned int unk22c;
-    unsigned int unk230;
-    unsigned int unk234;
-    unsigned int unk238;
-    unsigned int unk23c;
-    unsigned int unk240;
-    unsigned int unk244;
-    unsigned int unk248;
-    unsigned int unk24c;
-    Handler* m250;
-};
-
-// The base class that owns the shared stream handling.
-struct Base44
-{
-    void FUN_00a6d730(StreamObj* stream);
-};
-
 // @fnv 0x00a4cea0
-// src: XBOX_PDB 0x00a4cea0
-void NiLookAtController::SaveBinary_00a4cea0(NiStream* pkStream)
+void NiLookAtController::SaveBinary(NiStream& stream)
 {
-    StreamObj* stream = reinterpret_cast<StreamObj*>(pkStream);
-    reinterpret_cast<Base44*>(this)->FUN_00a6d730(stream);
-    Handler* handler = stream->m250;
-    {
-        // The out-value is kept in an inner block on purpose: that way the
-        // callback expression is a genuine call operand, so it is loaded into
-        // the caller's register (EDX) and hoisted to the top of the block,
-        // while the store into the out-value stays ordered after the load.
-        int local = 2;
-        handler->counter += handler->fn(handler, m_uFlags, 2, &local, 1);
-    }
-    stream->v12(m_pkLookAt);
-}
-
-// The shared header leaves the controller flag word unnamed at +0x34.
-struct LookAtFlags
-{
-    void SetBit(bool bVal, unsigned short usMask)
-    {
-        if (bVal)
-            value |= usMask;
-        else
-            value &= ~usMask;
-    }
-    bool GetBit(unsigned short usMask) const
-    {
-        return (value & usMask) != 0;
-    }
-    void SetField(unsigned short us, unsigned short usMask, unsigned short usPos)
-    {
-        value = (value & ~usMask) | (us << usPos);
-    }
-    unsigned short GetField(unsigned short usMask, unsigned short usPos) const
-    {
-        return (value & usMask) >> usPos;
-    }
-
-    unsigned short value;
-};
-inline LookAtFlags& Flags(NiLookAtController* controller)
-{
-    return *reinterpret_cast<LookAtFlags*>(controller->m_uFlags);
-}
-inline const LookAtFlags& Flags(const NiLookAtController* controller)
-{
-    return *reinterpret_cast<const LookAtFlags*>(controller->m_uFlags);
+    NiTimeController::SaveBinary(stream);
+    NiTrackStream::Write(stream, m_uFlags);
+    stream.SaveLinkID(m_pkLookAt);
 }
 
 struct BaseCopy
@@ -574,7 +156,7 @@ inline NiLookAtController* AllocateLookAtController()
         FUN_00a6d220(controller);
         *reinterpret_cast<void**>(controller) = &DAT_01098c14;
         controller->m_pkLookAt = 0;
-        *reinterpret_cast<unsigned short*>(controller->m_uFlags) = 0;
+        controller->m_uFlags = 0;
         controller->m_uiObjectFlags &= ~0x40;
         result = controller;
     }
@@ -589,11 +171,7 @@ NiLookAtController* NiLookAtController::CreateClone_00a4cd60(void* pkCloning)
 {
     NiLookAtController* pkClone = AllocateLookAtController();
     reinterpret_cast<BaseCopy*>(this)->FUN_00a6cfe0(pkClone, pkCloning);
-    LookAtFlags& source = Flags(this);
-    LookAtFlags& destination = Flags(pkClone);
-    destination.value = source.value;
-    destination.SetBit(source.GetBit(1), 1);
-    destination.SetField(source.GetField(6, 1), 6, 1);
+    pkClone->m_uFlags = m_uFlags;
     pkClone->m_pkLookAt = m_pkLookAt;
     return pkClone;
 }
@@ -604,19 +182,16 @@ void* __cdecl CreateMorphData()
     return AllocateLookAtController();
 }
 
-// Compares the base controller and the optional look-at object.
+// PC compares the optional target, not the look-at axis or flip bits.
 // @fnv 0x00a4c890
-// src: XBOX_PDB 0x00a4c890
-// pdb: NiLookAtController::`scalar deleting destructor' | NiLookAtController.obj | retail, object-file run extension, low
-bool NiLookAtController::IsEqual_00a4c890(NiLookAtController* other)
+bool NiLookAtController::IsEqual(NiObject* object) const
 {
-    if (!NiTimeController::IsEqual(other))
+    if (!NiTimeController::IsEqual(object))
         return false;
-    if ((m_pkLookAt && !other->m_pkLookAt) || (!m_pkLookAt && other->m_pkLookAt))
-        return false;
-    if (m_pkLookAt && !m_pkLookAt->IsEqual(other->m_pkLookAt))
-        return false;
-    return true;
+    auto* rhs = static_cast<NiLookAtController*>(object)->m_pkLookAt;
+    if (!m_pkLookAt || !rhs)
+        return m_pkLookAt == rhs;
+    return m_pkLookAt->IsEqual(rhs);
 }
 
 struct S00a4c8e0_Pt
@@ -699,11 +274,11 @@ extern S00a4c8e0_Mat DAT_011a9448;
 
 inline bool NiLookAtController::GetFlip() const
 {
-    return (Flags(this).value & 1) != 0;
+    return (m_uFlags & 1) != 0;
 }
 inline unsigned short NiLookAtController::GetAxis() const
 {
-    return (Flags(this).value & 6) >> 1;
+    return (m_uFlags & 6) >> 1;
 }
 inline bool NiLookAtController::IsActive() const
 {
