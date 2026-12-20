@@ -5,8 +5,6 @@
 #include <array>
 #include <cstring>
 
-void ConvertLegacyPixelFormat(NiPixelFormat&, NiPixelFormat::Format, unsigned char, unsigned*);
-
 namespace {
 using FnvStartup::ReadStreamBytes;
 using FnvStartup::ReadStreamValue;
@@ -26,7 +24,7 @@ void ReadPixelFormat(NiStream& stream, NiPixelFormat& format)
         ReadStreamValue(stream, legacy);
         if (stream.m_uiNifFileVersion >= 0x0a00010b)
             ReadStreamValue(stream, legacy);
-        ConvertLegacyPixelFormat(format, format.m_eFormat, static_cast<unsigned char>(bits), masks);
+        format.NiPixelFormat_ConvertOldPixelFormat(format.m_eFormat, static_cast<unsigned char>(bits), masks);
         return;
     }
     ReadStreamValue(stream, format.m_ucBitsPerPixel);

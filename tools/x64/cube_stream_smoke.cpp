@@ -89,7 +89,6 @@ void CheckTextureViewer(NiObject*, NiTexture*, NiTexture*, NiTexture*);
 bool DAT_011a9594 = false;
 NiFixedString* DAT_011f34cc = nullptr;
 void NiSourceTexture::LoadBinary(NiStream&) { std::abort(); }
-void ConvertLegacyPixelFormat(NiPixelFormat&, NiPixelFormat::Format, unsigned char, unsigned*) { std::abort(); }
 NiImageConverter* NiImageConverter::GetSharedImageConverter() { std::abort(); }
 unsigned NiPersistentSrcTextureRendererData::GetWidth(unsigned) const { std::abort(); }
 unsigned NiPersistentSrcTextureRendererData::GetHeight(unsigned) const { std::abort(); }
@@ -123,6 +122,45 @@ struct Input final : NiBinaryStream
         };
     }
 };
+
+static void CheckPixelStreamVersions()
+{
+    for (unsigned version : {0x0a00010au, 0x0a00010bu, 0x0a030002u, 0x0a030003u})
+    {
+        NiStream stream;
+        stream.m_uiNifFileVersion = version;
+        Input input;
+        if (version < 0x0a030003)
+        {
+            input.put(NiPixelFormat::FORMAT_RGBA);
+            for (unsigned mask : {0x1fu, 0x3e0u, 0x7c00u, 0x8000u})
+                input.put(mask);
+            input.put(16u);
+            input.put(0x11111111u);
+            input.put(0x22222222u);
+            if (version >= 0x0a00010b)
+                input.put(0x33333333u);
+        }
+        else
+        {
+            Input output;
+            stream.m_pkOstr = &output;
+            WritePixelFormat(stream, DAT_011aa330);
+            stream.m_pkOstr = nullptr;
+            input.bytes.swap(output.bytes);
+        }
+        input.put(0xf00d55aau);
+        stream.m_pkIstr = &input;
+        NiPixelFormat loaded;
+        ReadPixelFormat(stream, loaded);
+        assert(!std::memcmp(&loaded, &DAT_011aa330, sizeof(loaded)));
+        unsigned marker{};
+        FnvStartup::ReadStreamValue(stream, marker);
+        assert(marker == 0xf00d55aau && input.GetPosition() == input.bytes.size());
+        stream.m_pkIstr = nullptr;
+    }
+    std::puts("Win32 legacy pixels: 4 versions, 5551 mask quirk and adjacent records passed.");
+}
 
 // Use six different faces and three different level sizes. A seventh link
 // belongs to a following record and must survive both passes unconsumed.
@@ -1272,6 +1310,8 @@ static void CheckPreviousCamera()
 static void CheckLeafRows()
 {
     using namespace SpeedTreeLeafConstants;
+    using SpeedTreeLeafConstants::offsetU;
+    using SpeedTreeLeafConstants::offsetV;
     assert(!std::strcmp(BSShaderConstantNames::grouped, "grouped constants"));
     const Group clear{};
     assert(!std::memcmp(&group, &clear, sizeof(group)) && offsetU == 0 && offsetV == 0);
@@ -1438,6 +1478,7 @@ int main(int argc, char** argv)
     CheckTextureRegistration();
     CheckTextureLinks();
     CheckTexturePostLink();
+    CheckPixelStreamVersions();
     CheckSourceTextures(argv[1]);
     CheckTextureQueue();
     CheckTextureInputs();

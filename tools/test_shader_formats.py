@@ -16,6 +16,15 @@ BASE = 'src/gamebryo2.2/corelibs/nimain/'
 FORMATS = BASE + 'console/nipoint3_console.cpp'
 
 
+def legacy_formats():
+    pixels = BASE + 'nipixelformat.cpp'
+    return '\n'.join((
+        '#include "NiPixelFormatConstants.h"',
+        section(pixels, 'namespace {', 'const NiPixelFormat DAT_011aaa80(', end=';'),
+        section(pixels, 'void NiPixelFormat::NiPixelFormat_ConvertOldPixelFormat('),
+    ))
+
+
 def fixture():
     return '\n'.join((
         '#include <math.h>',
@@ -26,6 +35,7 @@ def fixture():
         section(MANAGER, 'NiTexture::TextureFormatPreferences DAT_011a9598 =', end='\n};'),
         section(MANAGER, 'extern const NiPixelFormat DAT_011aaac8(', end=';'),
         section(MANAGER, 'extern const NiPixelFormat DAT_011aa2e8(', end=';'),
+        legacy_formats(),
         section(MANAGER, '__forceinline float AttenuationCoordinate(', '__forceinline unsigned char ToByte('),
         'static void FillAttenuation(unsigned char* pixel) {',
         section(MANAGER, '    float staged16;', '    float staged18;', end=';'),

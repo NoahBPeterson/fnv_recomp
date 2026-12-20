@@ -54,21 +54,6 @@ def port_textures(source, path):
         # These stand-in declarations all name retail's one byte, not per-unit globals.
         return ('extern "C" unsigned char DAT_011f4448;\n' + source.replace(
             'extern unsigned char DAT_011f4448;\n', '').replace('extern bool DAT_011f4448;\n', ''))
-    if path == NIMAIN + 'nipixelformat.cpp':
-        begin = source.index('void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(')
-        end = source.index('\n}', begin) + 2
-        legacy = source[begin:end]
-        # Keep a single implementation of the retail mask migration on the
-        # actual descriptor, not a downcast to the old stream-reader shell.
-        result = legacy.replace('void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat,',
-            'void NiPixelFormat::NiPixelFormat_ConvertOldPixelFormat(Format eFormat,')
-        return source[:end] + '\n' + result + '''
-
-void ConvertLegacyPixelFormat(NiPixelFormat& target, NiPixelFormat::Format format, unsigned char bits, unsigned* masks)
-{
-    target.NiPixelFormat_ConvertOldPixelFormat(format, bits, masks);
-}
-''' + source[end:]
     if path == NIMAIN + 'nipixeldata.cpp':
         for routine in (
             r'NiPixelData::NiPixelData\([^{};]*?\) throw\(\)',

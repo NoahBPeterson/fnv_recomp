@@ -5,6 +5,7 @@
 #include "../../../../include/NiBMPReader.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiPixelData.h"
+#include "../../../../include/NiPixelFormatConstants.h"
 inline void* operator new(size_t, void* memory) throw()
 {
     return memory;
@@ -48,7 +49,6 @@ static __forceinline void ReadStreamBytes(NiBinaryStream& stream, void* buffer, 
     stream.BinaryRead(buffer, size, reinterpret_cast<unsigned int*>(&size), 1);
 }
 
-extern const NiPixelFormat DAT_011aa2e8;
 extern void(__stdcall* DAT_00fdf054)(void*);
 
 inline NiImageReader::NiImageReader()
@@ -131,7 +131,6 @@ bool __stdcall IsValidBitDepth(int a, int b, int c, int d, unsigned int bits)
     return false;
 }
 
-extern const NiPixelFormat gNiPoint3StartupSrc;
 struct NiPixelFormatMaskView : NiPixelFormat
 {
     unsigned int GetMask(int) const;
@@ -155,7 +154,6 @@ NiPixelFormat __stdcall NormalizePixelFormat(NiPixelFormat aFormat)
     return aFormat;
 }
 
-extern NiPixelFormat DAT_011aa498;
 struct FUN_00a8c190 : NiImageReader
 {
     unsigned int m_kPointA;
@@ -550,9 +548,6 @@ inline void NiSwap32(char* pcValue)
     pcValue[2] = cTemp;
 }
 
-extern NiPixelFormat DAT_011aa498;
-extern NiPixelFormat DAT_011aa4e0;
-extern NiPixelFormat DAT_011aa528;
 extern NiPixelFormat DAT_011aa570;
 extern NiPixelFormat DAT_011aa5b8;
 extern NiPixelFormat DAT_011aa600;
@@ -1005,9 +1000,6 @@ extern void(__stdcall* DAT_00fdf100)(void*);
 extern int DAT_010a2484;
 extern const NiPixelFormat DAT_011aa180;
 extern const NiPixelFormat DAT_011aa1c8;
-extern const NiPixelFormat DAT_011aa210;
-extern const NiPixelFormat DAT_011aa258;
-extern const NiPixelFormat DAT_011aa2a0;
 void __fastcall DecodeBytes(char* self, int edx, const unsigned char* src, unsigned char* dst);
 void __fastcall Object_CopyBytesWithOffset(char* self, int edx, const unsigned char* src, unsigned char* dst);
 void __fastcall ExpandGrayToRgb(void* thisPtr, int, unsigned char* src, unsigned char* dst);
@@ -1101,7 +1093,7 @@ bool DDSReader::NiTGAReader_ReadHeader(NiBinaryStream* stream, int* apWidth, int
     }
     else
     {
-        m_eFormat = bIs32Bit ? DAT_011aa2a0 : DAT_011aa2e8;
+        m_eFormat = bIs32Bit ? gNiPoint3StartupSrc : DAT_011aa2e8;
     }
     switch (b112)
     {
@@ -1172,7 +1164,6 @@ FUN_00a8e480::~FUN_00a8e480()
 }
 
 namespace fnv_00a8cc40 {
-extern const NiPixelFormat DAT_011aa2a0;
 struct FormatAccess
 {
     unsigned int GetMask(int) const;
@@ -1278,7 +1269,7 @@ void __cdecl NiDDSReader_Read16Bit(NiBinaryStream* stream, NiPixelData* apPixelD
         if (total - done < 0x200)
             uiChunkBytes = total - done;
         stream->Read(buf, uiChunkBytes);
-        if (dstFmt == DAT_011aa2a0)
+        if (dstFmt == gNiPoint3StartupSrc)
         {
             unsigned short* p = buf;
             for (unsigned int i = 0; i < (uiChunkBytes >> 1); i++)

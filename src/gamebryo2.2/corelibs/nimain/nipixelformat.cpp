@@ -1,7 +1,7 @@
 
 // NiPixelFormat: Gamebryo pixel format description.
 #include "layout_support.h"
-#include "../../../../include/NiPixelFormat.h"
+#include "../../../../include/NiPixelFormatConstants.h"
 
 
 FNV_STATIC_ASSERT(sizeof(NiPixelFormat) == 0x44);
@@ -307,7 +307,6 @@ template <class T> inline void LoadPixelEnum(PixelStream& stream, T& value)
 class PixelFormatReader : public NiPixelFormat
 {
   public:
-    void NiPixelFormat_ConvertOldPixelFormat(Format format, unsigned char ucBPP, unsigned int* auiColorMasks);
     void NiPixelFormat_LoadBinary(PixelStream& kStream);
 };
 // @fnv 0x00a7ced0
@@ -356,21 +355,37 @@ void PixelFormatReader::NiPixelFormat_LoadBinary(PixelStream& kStream)
     }
 }
 
-extern const NiPixelFormat kBGR888;
-extern const NiPixelFormat kRGB888;
-extern const NiPixelFormat kRGB565;
-extern const NiPixelFormat kRGBA32;
-extern const NiPixelFormat kBGRA32;
-extern const NiPixelFormat kRGBA5551;
-extern const NiPixelFormat kBGRA5551;
-extern const NiPixelFormat kRGBA4444;
-extern const NiPixelFormat kPAL8;
-extern const NiPixelFormat kPALA8;
-extern const NiPixelFormat kDXT1;
-extern const NiPixelFormat kDXT3;
-extern const NiPixelFormat kDXT5;
-extern const NiPixelFormat kBUMP16;
-extern const NiPixelFormat kBUMPLUMA32;
+namespace {
+using PF = NiPixelFormat;
+constexpr PF::NiComponentSpec Fixed(PF::Component channel, unsigned char bits)
+{
+    return {channel, PF::REP_FIXED, bits, true, 0};
+}
+constexpr PF::NiComponentSpec emptyChannel{PF::COMP_EMPTY, PF::REP_UNKNOWN, 0, true, 0};
+constexpr PF::NiComponentSpec indexChannel{PF::COMP_INDEX, PF::REP_INDEX, 8, true, 0};
+constexpr PF::NiComponentSpec compressedChannel{PF::COMP_COMPRESSED, PF::REP_COMPRESSED, 0, true, 0};
+constexpr auto offsetU = Fixed(PF::COMP_OFFSET_U, 8);
+constexpr auto offsetV = Fixed(PF::COMP_OFFSET_V, 8);
+}
+
+const NiPixelFormat DAT_011aa210(PF::FORMAT_PAL, 8, indexChannel, emptyChannel, emptyChannel, emptyChannel);
+const NiPixelFormat DAT_011aa258(PF::FORMAT_PALALPHA, 8, indexChannel, emptyChannel, emptyChannel, emptyChannel);
+const NiPixelFormat DAT_011aa330(PF::FORMAT_RGBA, 16,
+    Fixed(PF::COMP_RED, 4), Fixed(PF::COMP_GREEN, 4), Fixed(PF::COMP_BLUE, 4), Fixed(PF::COMP_ALPHA, 4));
+const NiPixelFormat DAT_011aa3c0(PF::FORMAT_RGBA, 16,
+    Fixed(PF::COMP_BLUE, 5), Fixed(PF::COMP_GREEN, 5), Fixed(PF::COMP_RED, 5), Fixed(PF::COMP_ALPHA, 1));
+const NiPixelFormat DAT_011aa408(PF::FORMAT_BUMP, 16, offsetU, offsetV, emptyChannel, emptyChannel);
+const NiPixelFormat DAT_011aa450(PF::FORMAT_BUMPLUMA, 32, offsetU, offsetV,
+    {PF::COMP_LUMA, PF::REP_FIXED, 8, false, 0}, {PF::COMP_PADDING, PF::REP_UNKNOWN, 8, false, 0});
+const NiPixelFormat DAT_011aa498(PF::FORMAT_DXT1, 0, compressedChannel, emptyChannel, emptyChannel, emptyChannel);
+const NiPixelFormat DAT_011aa4e0(PF::FORMAT_DXT3, 0, compressedChannel, emptyChannel, emptyChannel, emptyChannel);
+const NiPixelFormat DAT_011aa528(PF::FORMAT_DXT5, 0, compressedChannel, emptyChannel, emptyChannel, emptyChannel);
+const NiPixelFormat DAT_011aa8d0(PF::FORMAT_RGB, 16,
+    Fixed(PF::COMP_BLUE, 5), Fixed(PF::COMP_GREEN, 6), Fixed(PF::COMP_RED, 5), emptyChannel);
+const NiPixelFormat DAT_011aa9f0(PF::FORMAT_RGBA, 16,
+    Fixed(PF::COMP_BLUE, 4), Fixed(PF::COMP_GREEN, 4), Fixed(PF::COMP_RED, 4), Fixed(PF::COMP_ALPHA, 4));
+const NiPixelFormat DAT_011aaa80(PF::FORMAT_RGB, 24,
+    Fixed(PF::COMP_BLUE, 8), Fixed(PF::COMP_GREEN, 8), Fixed(PF::COMP_RED, 8), emptyChannel);
 
 // Stores the format, bits per pixel, and renderer hint, then maps the format and color masks to a NiPixelFormat constant or marks it unknown.
 // @fnv 0x00a7c9f0
@@ -378,7 +393,7 @@ extern const NiPixelFormat kBUMPLUMA32;
 // pdb: NiPixelFormat::ConvertOldPixelFormat | NiPixelFormat.obj | debug, upstream name already matches, high
 // pdb params: eFormat, ucBPP, auiColorMasks
 // pdb locals: pcInvalidString
-void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsigned char ucBPP, unsigned int* auiColorMasks)
+void NiPixelFormat::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsigned char ucBPP, unsigned int* auiColorMasks)
 {
     m_ucBitsPerPixel = ucBPP;
     m_eFormat = eFormat;
@@ -394,15 +409,15 @@ void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsi
         {
         case 16:
             if (auiColorMasks[0] == 0xf800 && auiColorMasks[1] == 0x7e0 && auiColorMasks[2] == 0x1f && auiColorMasks[3] == 0)
-                *(NiPixelFormat*)this = kRGB565;
+                *this = DAT_011aa8d0;
             else
                 m_eFormat = FORMAT_UNKNOWN;
             break;
         case 24:
             if (auiColorMasks[0] == 0xff && auiColorMasks[1] == 0xff00 && auiColorMasks[2] == 0xff0000 && auiColorMasks[3] == 0)
-                *(NiPixelFormat*)this = kBGR888;
+                *this = DAT_011aa2e8;
             else if (auiColorMasks[0] == 0xff0000 && auiColorMasks[1] == 0xff00 && auiColorMasks[2] == 0xff && auiColorMasks[3] == 0)
-                *(NiPixelFormat*)this = kRGB888;
+                *this = DAT_011aaa80;
             else
                 m_eFormat = FORMAT_UNKNOWN;
             break;
@@ -415,21 +430,22 @@ void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsi
         switch (ucBPP)
         {
         case 16:
+            // PC 00a7cb5b uses RGBA4444 even for these 5551 masks.
             if (auiColorMasks[0] == 0x1f && auiColorMasks[1] == 0x3e0 && auiColorMasks[2] == 0x7c00 && auiColorMasks[3] == 0x8000)
-                *(NiPixelFormat*)this = kBGRA5551;
+                *this = DAT_011aa330;
             else if (auiColorMasks[0] == 0x7c00 && auiColorMasks[1] == 0x3e0 && auiColorMasks[2] == 0x1f && auiColorMasks[3] == 0x8000)
-                *(NiPixelFormat*)this = kRGBA5551;
+                *this = DAT_011aa3c0;
             else if (auiColorMasks[0] == 0xf00 && auiColorMasks[1] == 0xf0 && auiColorMasks[2] == 0xf && auiColorMasks[3] == 0xf000)
-                *(NiPixelFormat*)this = kRGBA4444;
+                *this = DAT_011aa9f0;
             else
                 m_eFormat = FORMAT_UNKNOWN;
             break;
         case 32:
             if (auiColorMasks[0] == 0xff0000 && auiColorMasks[1] == 0xff00 && auiColorMasks[2] == 0xff &&
                 auiColorMasks[3] == 0xff000000)
-                *(NiPixelFormat*)this = kRGBA32;
+                *this = DAT_011aaac8;
             else
-                *(NiPixelFormat*)this = kBGRA32;
+                *this = gNiPoint3StartupSrc;
             break;
         default:
             m_eFormat = FORMAT_UNKNOWN;
@@ -440,7 +456,7 @@ void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsi
         switch (ucBPP)
         {
         case 8:
-            *(NiPixelFormat*)this = kPAL8;
+            *this = DAT_011aa210;
             break;
         default:
             m_eFormat = FORMAT_UNKNOWN;
@@ -451,7 +467,7 @@ void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsi
         switch (ucBPP)
         {
         case 8:
-            *(NiPixelFormat*)this = kPALA8;
+            *this = DAT_011aa258;
             break;
         default:
             m_eFormat = FORMAT_UNKNOWN;
@@ -459,19 +475,19 @@ void PixelFormatReader::NiPixelFormat_ConvertOldPixelFormat(Format eFormat, unsi
         }
         break;
     case FORMAT_DXT1:
-        *(NiPixelFormat*)this = kDXT1;
+        *this = DAT_011aa498;
         break;
     case FORMAT_DXT3:
-        *(NiPixelFormat*)this = kDXT3;
+        *this = DAT_011aa4e0;
         break;
     case FORMAT_DXT5:
-        *(NiPixelFormat*)this = kDXT5;
+        *this = DAT_011aa528;
         break;
     case FORMAT_BUMP:
-        *(NiPixelFormat*)this = kBUMP16;
+        *this = DAT_011aa408;
         break;
     case FORMAT_BUMPLUMA:
-        *(NiPixelFormat*)this = kBUMPLUMA32;
+        *this = DAT_011aa450;
         break;
     default:
         m_eFormat = FORMAT_UNKNOWN;

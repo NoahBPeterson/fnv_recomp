@@ -9,6 +9,7 @@ from build_native_support import BUILD as SUPPORT
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_pass_pool import native, section
+from test_shader_formats import legacy_formats
 from x64_sources import prepare_selected_tree
 
 OUT = ROOT / 'out' / 'cube-stream-x86'
@@ -351,6 +352,9 @@ def run():
         section('src/staging/blk_004c0000_od.cpp', 'void ScreenCustomSplatter::Shutdown()'),
         section(MANAGER, 'NiTexture::TextureFormatPreferences DAT_011a9598 =', end=';'),
         section(MANAGER, 'extern const NiPixelFormat DAT_011aa2e8(', end=';'),
+        section(MANAGER, 'extern const NiPixelFormat DAT_011aaac8(', end=';'),
+        # gNiPoint3StartupSrc is already owned by NiMeshNormals.lib.
+        legacy_formats(),
         section(UTIL, 'class BSShaderUtil // src:', end='\n};'),
         section(UTIL, 'NiFixedString* DAT_011fa050 =', end=';'),
         section(UTIL, 'NiFixedString* DAT_011fa054 =', end=';'),

@@ -19,7 +19,7 @@
 #include "../../include/NiPixelData.h"
 #include "../../include/NiProperty.h"
 #include "../../include/NiRefObject.h"
-#include "../../include/NiPixelFormat.h"
+#include "../../include/NiPixelFormatConstants.h"
 #include "../../include/NiTFixedStringMap_NiAVObject___.h"
 extern "C" void __cdecl _Call_a5d3a0();
 extern const void* NiCollisionObject_vftable;
@@ -1185,9 +1185,6 @@ FUN_00a911d0::~FUN_00a911d0()
 extern void(__stdcall* DAT_00fdf05c)(void*);
 extern void(__stdcall* DAT_00fdf100)(void*);
 extern int DAT_010a2484;
-extern const NiPixelFormat DAT_011aa210;
-extern const NiPixelFormat DAT_011aa2e8;
-extern const NiPixelFormat DAT_011aa2a0;
 typedef NiPalette::PaletteColorEntry BmpColor;
 // These operations are inline in this unit in the original binary.
 inline void NiRefObject::IncRefCount()
@@ -1421,7 +1418,7 @@ NiPixelData* BmpReader::AllocateStorage_00a8e810(BmpStream& stream, NiPixelData*
             }
         }
     }
-    if (format == DAT_011aa2e8 || format == DAT_011aa2a0)
+    if (format == DAT_011aa2e8 || format == gNiPoint3StartupSrc)
     {
         unsigned int pixelStride = dest->m_uiPixelStride;
         unsigned int count = width * height;

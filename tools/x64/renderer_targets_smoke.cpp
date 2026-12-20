@@ -73,7 +73,7 @@ NiObject* NiStream::GetLoadedObject() { std::abort(); }
 unsigned NiStream::GetLinkID() { std::abort(); }
 void NiStream::ReadLinkID() { std::abort(); }
 void NiStream::WriteFixedString(const NiFixedString&) { std::abort(); }
-void ConvertLegacyPixelFormat(NiPixelFormat&, NiPixelFormat::Format, unsigned char, unsigned*) { std::abort(); }
+void NiPixelFormat::NiPixelFormat_ConvertOldPixelFormat(Format, unsigned char, unsigned*) { std::abort(); }
 NiImageConverter* NiImageConverter::GetSharedImageConverter() { std::abort(); }
 unsigned NiPersistentSrcTextureRendererData::GetWidth(unsigned) const { std::abort(); }
 unsigned NiPersistentSrcTextureRendererData::GetHeight(unsigned) const { std::abort(); }

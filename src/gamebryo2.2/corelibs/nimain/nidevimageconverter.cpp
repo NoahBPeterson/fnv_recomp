@@ -10,7 +10,7 @@
 #include "../../../../include/NiImageReader.h"
 #include "../../../../include/NiPalette.h"
 #include "../../../../include/NiPixelData.h"
-#include "../../../../include/NiPixelFormat.h"
+#include "../../../../include/NiPixelFormatConstants.h"
 #include "../../../../include/NiRefObject.h"
 #include "../../../../include/PixelDataExpander.h"
 #include "../../../../include/RecursiveSpinLock.h"
@@ -786,13 +786,8 @@ NiDevImageConverter::PixelFormatBitLayout::PixelFormatBitLayout(const NiPixelFor
     m_ucAlphaSourceShift = 8 - FindComponentBits(kFmt, 3);
 }
 
-extern const NiPixelFormat g_kFmtDXT1_a78a50;
-extern const NiPixelFormat g_kFmtDXT3_a78a50;
-extern const NiPixelFormat g_kFmtDXT5_a78a50;
 extern const NiPixelFormat g_kFmtRGBA128_a78a50;
 extern const NiPixelFormat g_kFmtRGBA64_a78a50;
-extern const NiPixelFormat g_kFmtRGBA16_a78a50;
-extern const NiPixelFormat g_kFmtRGB16_a78a50;
 extern const NiPixelFormat g_kFmtDefault_a78a50;
 
 static inline unsigned char FindAlphaBits_a78a50(const NiPixelFormat& kFmt)
@@ -835,26 +830,26 @@ const NiPixelFormat* NiDevImageConverter::FindClosestPixelFormatPS3(const NiText
         return &g_kFmtRGBA64_a78a50;
     if (eLayout == 1)
     {
-        return bAlpha ? &g_kFmtRGBA16_a78a50 : &g_kFmtRGB16_a78a50;
+        return bAlpha ? &DAT_011aa9f0 : &DAT_011aa8d0;
     }
     if (eLayout == 0 || eLayout == 5)
     {
         if (kFmtPrefs.m_eAlphaFormat == 2)
-            return &g_kFmtDXT5_a78a50;
-        return &g_kFmtDXT1_a78a50;
+            return &DAT_011aa528;
+        return &DAT_011aa498;
     }
     if (eLayout == 3)
     {
         int eDestFormat = kDesiredFmt.m_eFormat;
         if (eDestFormat == NiPixelFormat::FORMAT_DXT1)
-            return &g_kFmtDXT1_a78a50;
+            return &DAT_011aa498;
         if (eDestFormat == NiPixelFormat::FORMAT_DXT3)
-            return &g_kFmtDXT3_a78a50;
+            return &DAT_011aa4e0;
         if (eDestFormat == NiPixelFormat::FORMAT_DXT5)
-            return &g_kFmtDXT5_a78a50;
+            return &DAT_011aa528;
         if (kFmtPrefs.m_eAlphaFormat == 2)
-            return &g_kFmtDXT5_a78a50;
-        return &g_kFmtDXT1_a78a50;
+            return &DAT_011aa528;
+        return &DAT_011aa498;
     }
     if (eLayout == 6)
     {
@@ -863,14 +858,14 @@ const NiPixelFormat* NiDevImageConverter::FindClosestPixelFormatPS3(const NiText
         {
             int eDestFormat = kDesiredFmt.m_eFormat;
             if (eDestFormat == NiPixelFormat::FORMAT_DXT1)
-                return &g_kFmtDXT1_a78a50;
+                return &DAT_011aa498;
             if (eDestFormat == NiPixelFormat::FORMAT_DXT3)
-                return &g_kFmtDXT3_a78a50;
+                return &DAT_011aa4e0;
             if (eDestFormat == NiPixelFormat::FORMAT_DXT5)
-                return &g_kFmtDXT5_a78a50;
+                return &DAT_011aa528;
             if (kFmtPrefs.m_eAlphaFormat == 2)
-                return &g_kFmtDXT5_a78a50;
-            return &g_kFmtDXT1_a78a50;
+                return &DAT_011aa528;
+            return &DAT_011aa498;
         }
         if (kDesiredFmt.m_ucBitsPerPixel == 16)
         {
@@ -885,8 +880,8 @@ const NiPixelFormat* NiDevImageConverter::FindClosestPixelFormatPS3(const NiText
             int iAlphaMode = kFmtPrefs.m_eAlphaFormat;
             bool bUseAlpha = (iAlphaMode == 1 || iAlphaMode == 2 || (iAlphaMode != 0 && bDestAlpha));
             if (bUseAlpha)
-                return &g_kFmtRGBA16_a78a50;
-            return &g_kFmtRGB16_a78a50;
+                return &DAT_011aa9f0;
+            return &DAT_011aa8d0;
         }
     }
     return &g_kFmtDefault_a78a50;
@@ -977,13 +972,7 @@ extern const NiPixelFormat DAT_011aa690;
 extern const NiPixelFormat DAT_011aa570;
 extern const NiPixelFormat DAT_011aa5b8;
 extern const NiPixelFormat DAT_011aab58;
-extern const NiPixelFormat DAT_011aaac8;
 extern const NiPixelFormat DAT_011aa960;
-extern const NiPixelFormat DAT_011aa9f0;
-extern const NiPixelFormat DAT_011aa8d0;
-extern const NiPixelFormat DAT_011aa498;
-extern const NiPixelFormat DAT_011aa4e0;
-extern const NiPixelFormat DAT_011aa528;
 
 // @fnv 0x00a786e0
 // src: GAMEBRYO_LIB 0x00a786e0

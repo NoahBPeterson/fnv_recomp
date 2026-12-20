@@ -305576,14 +305576,7 @@
     "?DAT_010a2484@fnv_00a8dce0@@3HA": "0x010a2484",
     "?DAT_011aa180@fnv_00a8dce0@@3VNiPixelFormat@@B": "0x011aa180",
     "?DAT_011aa1c8@fnv_00a8dce0@@3VNiPixelFormat@@B": "0x011aa1c8",
-    "?DAT_011aa210@fnv_00a8dce0@@3VNiPixelFormat@@B": "0x011aa210",
-    "?DAT_011aa258@fnv_00a8dce0@@3VNiPixelFormat@@B": "0x011aa258",
-    "?DAT_011aa2a0@fnv_00a8cc40@@3VNiPixelFormat@@B": "0x011aa2a0",
-    "?DAT_011aa2a0@fnv_00a8dce0@@3VNiPixelFormat@@B": "0x011aa2a0",
     "?DAT_011aa2e8@@3VNiPixelFormat@@B": "0x011aa2e8",
-    "?DAT_011aa498@@3VNiPixelFormat@@A": "0x011aa498",
-    "?DAT_011aa4e0@@3VNiPixelFormat@@A": "0x011aa4e0",
-    "?DAT_011aa528@@3VNiPixelFormat@@A": "0x011aa528",
     "?DAT_011aa570@@3VNiPixelFormat@@A": "0x011aa570",
     "?DAT_011aa5b8@@3VNiPixelFormat@@A": "0x011aa5b8",
     "?DAT_011aa600@@3VNiPixelFormat@@A": "0x011aa600",
@@ -305624,7 +305617,12 @@
     "@__security_check_cookie@4": "0x00ec408c",
     "___security_cookie": "0x011c16bc",
     "__imp_?DeleteCriticalSection@@YGXPAX@Z": "0x00fdf058",
-    "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0"
+    "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
+    "?DAT_011aa210@@3VNiPixelFormat@@B": "0x011aa210",
+    "?DAT_011aa258@@3VNiPixelFormat@@B": "0x011aa258",
+    "?DAT_011aa498@@3VNiPixelFormat@@B": "0x011aa498",
+    "?DAT_011aa4e0@@3VNiPixelFormat@@B": "0x011aa4e0",
+    "?DAT_011aa528@@3VNiPixelFormat@@B": "0x011aa528"
    }
   },
   {
@@ -306154,13 +306152,8 @@
     "?_delete@@YAXPAXI@Z": "0x00aa1460",
     "?_strcpy_s@fnv_00a77bd0@@YAHPADIPBD@Z": "0x00ec65a6",
     "?g_011c5f80@@3VRecursiveSpinLock@@A": "0x011c5f80",
-    "?g_kFmtDXT1_a78a50@@3VNiPixelFormat@@B": "0x011aa498",
-    "?g_kFmtDXT3_a78a50@@3VNiPixelFormat@@B": "0x011aa4e0",
-    "?g_kFmtDXT5_a78a50@@3VNiPixelFormat@@B": "0x011aa528",
     "?g_kFmtDefault_a78a50@@3VNiPixelFormat@@B": "0x011aab10",
-    "?g_kFmtRGB16_a78a50@@3VNiPixelFormat@@B": "0x011aa8d0",
     "?g_kFmtRGBA128_a78a50@@3VNiPixelFormat@@B": "0x011aa570",
-    "?g_kFmtRGBA16_a78a50@@3VNiPixelFormat@@B": "0x011aa9f0",
     "?g_kFmtRGBA64_a78a50@@3VNiPixelFormat@@B": "0x011aa5b8",
     "?ms_pFreeList@?$PoolAllocatorBase@I@@2PAULinkedListEntry@1@A": "0x011c5f58",
     "?strcpy_s@@YAXPADIPBD@Z": "0x00ec65a6",
@@ -311683,7 +311676,8 @@
     "__imp__InterlockedIncrement@4": "0x00fdf1c0",
     "_fnv_zlib_memcpy": "0x00ec44d0",
     "_memcpy": "0x00ec44d0",
-    "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0"
+    "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
+    "?NiPixelFormat_ConvertOldPixelFormat@NiPixelFormat@@QAEXW4Format@1@EPAI@Z": "0x00a7c9f0"
    }
   },
   {
@@ -311699,7 +311693,7 @@
    "functions": [
     {
      "address": "0x00a7c9f0",
-     "symbol": "?NiPixelFormat_ConvertOldPixelFormat@PixelFormatReader@@QAEXW4Format@NiPixelFormat@@EPAI@Z",
+     "symbol": "?NiPixelFormat_ConvertOldPixelFormat@NiPixelFormat@@QAEXW4Format@1@EPAI@Z",
      "size": 676
     },
     {
@@ -311721,23 +311715,23 @@
    "symbols": {
     "??0NiPixelFormat@@QAE@XZ": "0x00a7cca0",
     "?CreateFromMasks@NiPixelFormatMasks@@SA?AU1@EIIII@Z": "0x00a7cd20",
-    "?NiPixelFormat_ConvertOldPixelFormat@PixelFormatReader@@QAEXW4Format@NiPixelFormat@@EPAI@Z": "0x00a7c9f0",
     "?NiPixelFormat_LoadBinary@PixelFormatReader@@QAEXAAUPixelStream@@@Z": "0x00a7ced0",
-    "?kBGR888@@3VNiPixelFormat@@B": "0x011aa2e8",
-    "?kBGRA32@@3VNiPixelFormat@@B": "0x011aa2a0",
-    "?kBGRA5551@@3VNiPixelFormat@@B": "0x011aa330",
-    "?kBUMP16@@3VNiPixelFormat@@B": "0x011aa408",
-    "?kBUMPLUMA32@@3VNiPixelFormat@@B": "0x011aa450",
-    "?kDXT1@@3VNiPixelFormat@@B": "0x011aa498",
-    "?kDXT3@@3VNiPixelFormat@@B": "0x011aa4e0",
-    "?kDXT5@@3VNiPixelFormat@@B": "0x011aa528",
-    "?kPAL8@@3VNiPixelFormat@@B": "0x011aa210",
-    "?kPALA8@@3VNiPixelFormat@@B": "0x011aa258",
-    "?kRGB565@@3VNiPixelFormat@@B": "0x011aa8d0",
-    "?kRGB888@@3VNiPixelFormat@@B": "0x011aaa80",
-    "?kRGBA32@@3VNiPixelFormat@@B": "0x011aaac8",
-    "?kRGBA4444@@3VNiPixelFormat@@B": "0x011aa9f0",
-    "?kRGBA5551@@3VNiPixelFormat@@B": "0x011aa3c0"
+    "?DAT_011aa210@@3VNiPixelFormat@@B": "0x011aa210",
+    "?DAT_011aa258@@3VNiPixelFormat@@B": "0x011aa258",
+    "?DAT_011aa2e8@@3VNiPixelFormat@@B": "0x011aa2e8",
+    "?DAT_011aa330@@3VNiPixelFormat@@B": "0x011aa330",
+    "?DAT_011aa3c0@@3VNiPixelFormat@@B": "0x011aa3c0",
+    "?DAT_011aa408@@3VNiPixelFormat@@B": "0x011aa408",
+    "?DAT_011aa450@@3VNiPixelFormat@@B": "0x011aa450",
+    "?DAT_011aa498@@3VNiPixelFormat@@B": "0x011aa498",
+    "?DAT_011aa4e0@@3VNiPixelFormat@@B": "0x011aa4e0",
+    "?DAT_011aa528@@3VNiPixelFormat@@B": "0x011aa528",
+    "?DAT_011aa8d0@@3VNiPixelFormat@@B": "0x011aa8d0",
+    "?DAT_011aa9f0@@3VNiPixelFormat@@B": "0x011aa9f0",
+    "?DAT_011aaa80@@3VNiPixelFormat@@B": "0x011aaa80",
+    "?DAT_011aaac8@@3VNiPixelFormat@@B": "0x011aaac8",
+    "?NiPixelFormat_ConvertOldPixelFormat@NiPixelFormat@@QAEXW4Format@1@EPAI@Z": "0x00a7c9f0",
+    "?gNiPoint3StartupSrc@@3VNiPixelFormat@@B": "0x011aa2a0"
    }
   },
   {
@@ -595361,7 +595355,6 @@
     "?DAT_00fdf100@@3P6GXPAX@ZA": "0x00fdf100",
     "?DAT_010a2484@@3HA": "0x010a2484",
     "?DAT_011aa210@@3VNiPixelFormat@@B": "0x011aa210",
-    "?DAT_011aa2a0@@3VNiPixelFormat@@B": "0x011aa2a0",
     "?DAT_011aa2e8@@3VNiPixelFormat@@B": "0x011aa2e8",
     "?DAT_011f5e50@@3PAVS911d0_EntryPool@@A": "0x011f5e50",
     "?DAT_011f6238@@3UFUN_00aa4060_class@@A": "0x011f6238",
@@ -595381,7 +595374,8 @@
     "?_memmove@@YAXPAXPBXI@Z": "0x00ec44d0",
     "?g_memoryManager@@3VMemoryManager@@A": "0x011f6238",
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
-    "__imp__InterlockedIncrement@4": "0x00fdf1c0"
+    "__imp__InterlockedIncrement@4": "0x00fdf1c0",
+    "?gNiPoint3StartupSrc@@3VNiPixelFormat@@B": "0x011aa2a0"
    }
   },
   {

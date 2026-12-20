@@ -129,6 +129,14 @@ public:
                static_cast<unsigned char>(layout == ByteLayout::RGB ? 0 : 8), true, 0}}
     {
     }
+    // Constant descriptors used by the legacy stream reader and image converters.
+    constexpr NiPixelFormat(Format format, unsigned char bitsPerPixel, NiComponentSpec c0,
+                            NiComponentSpec c1, NiComponentSpec c2, NiComponentSpec c3) noexcept
+        : m_uiObjectFlags(1), m_ucBitsPerPixel(bitsPerPixel), unk02(0), m_eFormat(format),
+          m_eTiling(TILE_NONE), m_uiRendererHint(0xffffffffu), m_uiExtraData(0),
+          m_akComponents{c0, c1, c2, c3}
+    {
+    }
     bool operator==(const NiPixelFormat& other) const throw();
     bool operator!=(const NiPixelFormat& other) const;
 

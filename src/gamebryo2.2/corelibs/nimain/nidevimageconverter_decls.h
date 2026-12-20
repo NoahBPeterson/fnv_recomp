@@ -3,16 +3,9 @@
 #define NIDEVIMAGECONVERTER_DECLS_H
 
 #include "../../../../include/NiMemObject.h"
-extern const NiPixelFormat gNiPoint3StartupSrc;
+#include "../../../../include/NiPixelFormatConstants.h"
 extern const NiPixelFormat DAT_011aa180;
 extern const NiPixelFormat DAT_011aa1c8;
-extern const NiPixelFormat DAT_011aa210;
-extern const NiPixelFormat DAT_011aa258;
-extern const NiPixelFormat DAT_011aa2e8;
-extern const NiPixelFormat DAT_011aa330;
-extern const NiPixelFormat DAT_011aa3c0;
-extern const NiPixelFormat DAT_011aa408;
-extern const NiPixelFormat DAT_011aa450;
 template <class T> class ImageConverterPointer
 {
   public:
