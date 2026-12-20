@@ -13,6 +13,12 @@ void checkMatrixMath()
     NiMatrix3 a, b;
     std::memcpy(a.m_pEntry, left, sizeof(left));
     std::memcpy(b.m_pEntry, right, sizeof(right));
+    for (unsigned column = 0; column < 3; ++column) {
+        NiPoint3 out;
+        a.GetCol(column, out);
+        assert(out.x == left[0][column] && out.y == left[1][column] && out.z == left[2][column]);
+    }
+    assert(std::memcmp(a.m_pEntry, left, sizeof(left)) == 0);
     const auto product = a * b;
     assert(std::memcmp(product.m_pEntry, expected, sizeof(expected)) == 0);
     checkViewerText(product.GetViewerString("matrix"), "matrix = ((2,-1,6),(5,4,12),(8,-7,18))");

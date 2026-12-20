@@ -3,6 +3,7 @@
 #include "PointStorage.h"
 #include "niposkey_decls.h"
 #include "../../../../include/NiTrackSampling.h"
+#include "../../../../include/NiPathFrame.h"
 #include "../../../../include/NiNoInterpKeys.h"
 #include <cfloat>
 
@@ -71,8 +72,6 @@ NiPoint3 NiTrackSampling::Position(float time, const void* keys, NiAnimationKey:
 }
 
 #include <math.h>
-extern NiPosInterpFunction DAT_011f3c18[NiAnimationKey::NUMKEYTYPES];
-extern NiPosInterpFunction DAT_011f3b88[NiAnimationKey::NUMKEYTYPES];
 // The curve helpers hand their results back as plain point storage (copied out through a temporary).
 inline PointStorage ScaleCurveVector(const NiPoint3& v, float s)
 {
@@ -108,14 +107,18 @@ void __cdecl ComputeFrenetFrame(float time, const NiAnimationKey* key0, const Ni
                                 NiAnimationKey::KeyType type, NiPoint3& tangent, NiPoint3& normal, NiPoint3& binormal,
                                 float& curvature)
 {
-    NiPosInterpFunction pFirstDerivative = DAT_011f3c18[type];
-    NiPosInterpFunction pSecondDerivative = DAT_011f3b88[type];
+    const auto row = NiAnimationKey::POSKEY * FnvKeys::Modes;
+    const FnvKeys::View<NiPathFrame::Callback> first{FnvKeys::Derivative1, row};
+    const FnvKeys::View<NiPathFrame::Callback> second{FnvKeys::Derivative2, row};
     NiPoint3 velocity, vAcceleration;
-    pFirstDerivative(time, key0, key1, &velocity);
-    pSecondDerivative(time, key0, key1, &vAcceleration);
+    first[type](time, key0, key1, &velocity);
+    second[type](time, key0, key1, &vAcceleration);
     float lengthSquared = velocity.Dot(velocity);
     float invLength = 1.0f / (float)sqrt(lengthSquared);
-    reinterpret_cast<PointStorage&>(tangent) = ScaleCurveVector(velocity, invLength);
+    auto unit = ScaleCurveVector(velocity, invLength);
+    tangent.x = unit.x;
+    tangent.y = unit.y;
+    tangent.z = unit.z;
     PointStorage vCross = InitialCrossCurveVectors(velocity, vAcceleration);
 
     float crossLength = (float)sqrt(vCross.x * vCross.x + vCross.y * vCross.y + vCross.z * vCross.z);
@@ -147,5 +150,8 @@ void __cdecl ComputeFrenetFrame(float time, const NiAnimationKey* key0, const Ni
         }
     }
     normal.Unitize_004a0c10();
-    reinterpret_cast<PointStorage&>(binormal) = CrossCurveVectors(tangent, normal);
+    const auto cross = CrossCurveVectors(tangent, normal);
+    binormal.x = cross.x;
+    binormal.y = cross.y;
+    binormal.z = cross.z;
 }

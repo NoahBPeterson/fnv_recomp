@@ -175,6 +175,17 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         helper = f'?{setter}@@YAXHH@Z'
         if targets(pos_owner, pos_handler).count(helper) != 1:
             raise ValueError(f'Incorrect {mode} position registration via {helper}')
+        # Each curve writes both derivative slots. Linear and STEP have
+        # opposite first derivatives and the same zero second derivative.
+        prefix = {'Linear': 'Lin', 'Bezier': 'Bez', 'TCB': 'TCB', 'Step': 'Step'}[mode]
+        signature = f'@@YAXM{const_ptr}VNiAnimationKey@@0{ptr}X@Z'
+        d1 = f'?Ni{prefix}PosKey_InterpolateD1' + signature
+        d2 = ('?Position@NiNoInterp' if layout == 'Basic' else f'?Ni{prefix}PosKey_InterpolateD2') + signature
+        references = targets(positions, helper)
+        for derivative in (d1, d2):
+            definition(positions, derivative)
+            if references.count(derivative) != 1:
+                raise ValueError(f'{arch} {helper} expected derivative {derivative}')
         for kind, provider, registrar, name in (
                 ('Position', positions, positions, helper), ('Rotation', rotations, owners[OWNER], rot_handler)):
             callback = f'?Insert{mode}{kind}@NiTrackSampling@@YA_NM{ptr}{ptr}X{ptr}I@Z'

@@ -1,3 +1,103 @@
+void checkPathFrames()
+{
+    const auto saved = FnvKeys::registry;
+    using Derivative = void (__cdecl*)(float, const NiAnimationKey*, const NiAnimationKey*, void*);
+    auto bind = [](NiAnimationKey::KeyType mode, unsigned char stride, Derivative d1, Derivative d2) {
+        const unsigned slot = NiAnimationKey::POSKEY * FnvKeys::Modes + mode;
+        FnvKeys::registry.sizes[slot] = stride;
+        FnvKeys::Set(slot, FnvKeys::Derivative1, d1);
+        FnvKeys::Set(slot, FnvKeys::Derivative2, d2);
+    };
+    bind(NiAnimationKey::LINKEY, sizeof(PositionKeyInterpolator), NiLinPosKey_InterpolateD1, NiNoInterp::Position);
+    bind(NiAnimationKey::STEPKEY, sizeof(PositionKeyInterpolator), NiStepPosKey_InterpolateD1, NiNoInterp::Position);
+    bind(NiAnimationKey::BEZKEY, sizeof(BezierPositionKey), NiBezPosKey_InterpolateD1, NiBezPosKey_InterpolateD2);
+    bind(NiAnimationKey::TCBKEY, sizeof(TCBPositionKey), NiTCBPosKey_InterpolateD1, NiTCBPosKey_InterpolateD2);
+
+    constexpr PointStorage x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1}, nx{-1, 0, 0}, ny{0, -1, 0}, nz{0, 0, -1};
+    auto expect = [](NiPathInterpolator& path, unsigned first, unsigned second, float t,
+                     PointStorage a, PointStorage b, PointStorage c) {
+        NiMatrix3 frame = NiMatrix3::ZERO;
+        path.CalcRefFrame(first, second, t, &frame);
+        const PointStorage columns[] = {a, b, c};
+        for (unsigned i = 0; i < 3; ++i)
+        {
+            assert(std::fabs(frame.m_pEntry[0][i] - columns[i].x) < 1.e-5f);
+            assert(std::fabs(frame.m_pEntry[1][i] - columns[i].y) < 1.e-5f);
+            assert(std::fabs(frame.m_pEntry[2][i] - columns[i].z) < 1.e-5f);
+        }
+    };
+    NiPathInterpolator absent;
+    expect(absent, 0, 0, 0.f, x, y, z);
+    NiPointer<NiPosData> data(new NiPosData{});
+    NiPathInterpolator path(data.m_pObject);
+    PositionKeyInterpolator points[4]{};
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        points[i].m_fTime = float(i);
+        auto& p = points[i].m_kPositionValue;
+        p.x = i >= 1 ? 1.f : 0.f;
+        p.y = i >= 2 ? 1.f : 0.f;
+        p.z = i >= 3 ? 1.f : 0.f;
+    }
+    data->SetKeys(points, 1, NiAnimationKey::LINKEY);
+    path.m_uFlags = 0x44;
+    path.m_sFollowAxis = 2;
+    expect(path, 0, 0, 0.f, x, y, z);
+    data->SetKeys(points, 4, NiAnimationKey::LINKEY);
+    expect(path, 0, 1, .5f, nz, ny, nx);
+    path.m_sFollowAxis = 0;
+    path.m_uFlags = 0;
+    expect(path, 2, 3, .5f, z, {}, {});
+    path.m_uFlags = 4;
+    expect(path, 2, 3, .5f, z, y, nx);
+    data->SetKeys(points, 3, NiAnimationKey::STEPKEY);
+    expect(path, 0, 1, .5f, nx, ny, z);
+
+    // Smoothing blends the normals, retaining the original tangent and the raw cross product.
+    data->SetKeys(points, 3, NiAnimationKey::LINKEY);
+    path.m_fSmoothing = .25f;
+    constexpr float s = .70710678f;
+    expect(path, 0, 1, 1.f, x, {-s, s, 0}, {0, 0, s});
+    expect(path, 1, 2, 0.f, y, {-s, s, 0}, {0, 0, s});
+    expect(path, 1, 2, 1.f, y, {-s, s, 0}, {0, 0, s});
+    path.m_uFlags = 6;
+    expect(path, 1, 2, 1.f, y, nx, z);
+
+    // p(t) = (2t, t^2 + t^3, 0). Curvature at the start is 1 under the PC's |v x a| / |v|^2 rule.
+    BezierPositionKey curve[2]{};
+    curve[0].out.x = 2.f;
+    curve[0].extra[1] = curve[0].extra[4] = 1.f;
+    curve[1].time = 1.f;
+    curve[1].pos = {2.f, 2.f, 0.f};
+    curve[1].in = {2.f, 5.f, 0.f};
+    data->SetKeys(reinterpret_cast<PositionKeyInterpolator*>(curve), 2, NiAnimationKey::BEZKEY);
+    path.m_fSmoothing = 0.f;
+    const float q = 1.f / std::sqrt(113.f);
+    expect(path, 0, 1, .5f, {8 * q, 7 * q, 0}, {7 * q, -8 * q, 0}, nz);
+    path.m_uFlags = 0x0c;
+    path.m_fMaxBankAngle = 1.57079633f;
+    path.m_fPathLength = .5f;
+    expect(path, 0, 1, 0.f, x, z, ny);
+    path.m_fPathLength = 2.f;
+    path.m_eBankDir = -1;
+    path.m_sFollowAxis = 1;
+    expect(path, 0, 1, 0.f, {0, .6f, .8f}, x, {0, .8f, -.6f});
+
+    // Same polynomial as the Bézier test, but the TCB coefficients start 12 bytes later.
+    TCBPositionKey tcb[2]{};
+    tcb[0].outTangent = {2.f, 0.f, 0.f};
+    tcb[0].quadratic = {0.f, 1.f, 0.f};
+    tcb[0].cubic = {0.f, 1.f, 0.f};
+    tcb[1].time = 1.f;
+    data->SetKeys(reinterpret_cast<PositionKeyInterpolator*>(tcb), 2, NiAnimationKey::TCBKEY);
+    path.m_uFlags = 4;
+    path.m_sFollowAxis = 0;
+    expect(path, 0, 1, .5f, {8 * q, 7 * q, 0}, {7 * q, -8 * q, 0}, nz);
+
+    data->SetKeys(nullptr, 0, NiAnimationKey::NOINTERP);
+    FnvKeys::registry = saved;
+}
+
 void checkPathStreams()
 {
     static_assert(sizeof(NiPathInterpolator) == 0x5c);
@@ -129,6 +229,18 @@ void checkPathStreams()
         assert(path->m_uFlags == 0x22 && FnvMemory::Size(lengths) >= 3 * sizeof(float));
         assert(lengths[0] == 0.f && std::fabs(lengths[1] - 5.f) < 1.e-5f);
         assert(std::fabs(lengths[2] - 17.f) < 1.e-5f && path->m_fTotalLength == lengths[2]);
+        auto locate = [&](float pct, unsigned index, float expected) {
+            unsigned first = ~0u, second = ~0u;
+            float t = -1.f;
+            path->GetPercentLoc(pct, first, second, t);
+            assert(first == index && second == index + 1 && std::fabs(t - expected) < 1.e-5f);
+        };
+        locate(0.f, 0, 0.f);
+        locate(1.f, 1, 1.f);
+        locate(2.5f / 17.f, 0, .5f);
+        locate(11.f / 17.f, 1, .5f);
+        locate(-6.f / 17.f, 1, .5f);
+        locate(28.f / 17.f, 1, .5f);
         points[2].m_kPositionValue.z = 0.f;
         assert(std::fabs(path->CalcTotalLength() - 17.f) < 1.e-5f && path->m_pfPartialLength == lengths);
         sample = oldSample;
@@ -140,4 +252,5 @@ void checkPathStreams()
         position->m_uiNumKeys = 0;
     }
     assert(position->GetRefCount() == 1 && percent->GetRefCount() == 1);
+    checkPathFrames();
 }

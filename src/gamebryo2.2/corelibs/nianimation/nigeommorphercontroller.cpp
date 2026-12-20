@@ -425,17 +425,12 @@ MorphPoint3* __fastcall GetMorphVertices(NiGeomMorpherController* self, int)
 }
 
 #include "../../../../include/NiPathInterpolator.h"
+#include "../../../../include/NiPathFrame.h"
 
 // @fnv 0x00a3e680
 float NiPathInterpolator::PathLength(unsigned first, unsigned second, float time)
 {
-    // Five quadrature weights and nodes, rounded as on PC (011A8538 / 011A854C).
-    static constexpr float weights[] = {0x1.e539ecp-4f, 0x1.ea1da2p-3f, 0x1.234568p-2f, 0x1.ea1da2p-3f, 0x1.e539ecp-4f};
-    static constexpr float nodes[] = {0x1.804990p-5f, 0x1.d89b80p-3f, 0.5f, 0x1.89d920p-1f, 0x1.e7fb66p-1f};
-    float sum = 0.f;
-    for (unsigned i = 0; i < 5; ++i)
-        sum += PathSpeed(first, second, nodes[i] * time) * weights[i];
-    return sum * time;
+    return NiPathFrame::Length(*this, first, second, time);
 }
 
 namespace fnv_00a3aa10 {

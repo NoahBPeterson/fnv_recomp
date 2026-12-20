@@ -36,6 +36,15 @@ const NiMatrix3 NiMatrix3::ZERO{};
 // PC 011A9448: nine row-major floats (not the zero matrix above).
 const NiMatrix3 NiMatrix3::IDENTITY{IdentityTag{}};
 
+// @fnv 0x00439f50
+// pdb: NiMatrix3::GetCol | MultiBoundMarkerData.obj
+void NiMatrix3::GetCol(unsigned column, NiPoint3& out) const
+{
+    out.x = m_pEntry[0][column];
+    out.y = m_pEntry[1][column];
+    out.z = m_pEntry[2][column];
+}
+
 // @fnv 0x004769c0
 void NiMatrix3::SetCol(unsigned int column, const float* values)
 {

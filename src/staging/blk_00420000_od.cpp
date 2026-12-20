@@ -1135,22 +1135,6 @@ void __thiscall Bound::BSMultiBoundAABB_SetAxis(const Matrix& aMatrix)
     *(Mat9*)((char*)this + 0x24) = *(const Mat9*)&aMatrix;
 }
 
-struct FUN_00439f50_class
-{
-    void NiMatrix3_GetCol(unsigned int uiCol, NiPoint3* col);
-};
-// Reads three floats at offsets col*4, col*4+0xc and col*4+0x18 from this into out as x, y and z.
-// @fnv 0x00439f50
-// src: XBOX_PDB 0x00439f50
-// pdb: NiMatrix3::GetCol | MultiBoundMarkerData.obj | debug, call graph, high
-// pdb params: uiCol, col
-void FUN_00439f50_class::NiMatrix3_GetCol(unsigned int uiCol, NiPoint3* col)
-{
-    col->x = *(float*)((char*)this + uiCol * 4);
-    col->y = *(float*)((char*)this + uiCol * 4 + 0xc);
-    col->z = *(float*)((char*)this + uiCol * 4 + 0x18);
-}
-
 struct Node
 {
     void* p;

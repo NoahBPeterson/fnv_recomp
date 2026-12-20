@@ -35,21 +35,15 @@ public:
     void CopyMembers_00a4b0b0(NiPathController* destination, int cloning);
     bool IsEqual_00a4a710(NiObject* object);
 
-    void* InvokeIndexedCallback(void* result, int first, int second, float time);
-    void InvokeIndexedCallback(NiPoint3* result, int first, int second, float time);
-    float PathSpeed(int iI0, int iI1, float time);
-    float PathSpeed(unsigned int iI0, unsigned int iI1, float time);
-    float PathLength(int iI0, int iI1, float fTime);
-    double PathLength(unsigned int iI0, unsigned int iI1, float fTime);
+    NiPoint3 GenPathInterp(unsigned first, unsigned second, float time);
+    float PathSpeed(unsigned first, unsigned second, float time);
+    float PathLength(unsigned first, unsigned second, float time);
     float GetTotalPathLength();
     void GetLengths(unsigned int* keys, unsigned int* count, int* type, unsigned char* stride);
     PositionKey* GetKeys(unsigned int& count, int& type, unsigned char& stride) const;
-    void GetPercentLoc_00a4a980(float fPercent, unsigned int* uiI1, unsigned int* uiI2, float* fNormTime);
-    void GetPercentLoc_00a4a980(float fPercent, unsigned int& uiI1, unsigned int& uiI2, float& fNormTime);
-    void GetLoc(float fTime, int* uiI1, int* uiI2, float* fNormTime);
-    void GetLoc(float fTime, unsigned int& uiI1, unsigned int& uiI2, float& fNormTime);
-    void CalcRefFrame(int ui1, int ui2, float fNormTime, NiMatrix3* kRefFrame);
-    void CalcRefFrame(unsigned int ui1, unsigned int ui2, float fNormTime, NiMatrix3& kRefFrame);
+    void GetPercentLoc(float fPercent, unsigned& uiI1, unsigned& uiI2, float& fNormTime);
+    void GetLoc(float fTime, unsigned& uiI1, unsigned& uiI2, float& fNormTime);
+    void CalcRefFrame(unsigned ui1, unsigned ui2, float fNormTime, NiMatrix3& kRefFrame);
     void UpdatePathTarget(float* time);
 
     bool GetFollow() const;

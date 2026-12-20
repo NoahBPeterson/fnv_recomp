@@ -7,6 +7,7 @@
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiPathController.h"
+#include "../../../../include/NiPathFrame.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiPosData.h"
 #include "../../../../include/NiRefObject.h"
@@ -22,34 +23,15 @@ NiRTTI* __cdecl NiPathController_GetRTTI()
     return reinterpret_cast<NiRTTI*>(&g_011f3f80);
 }
 
-extern void(__cdecl* DAT_011f3ca8[])(float, NiAnimationKey const*, NiAnimationKey const*, void*);
-
 // Interpolates between two path keys using the key type and stride from NiPosData.
 // @fnv 0x00a49e10
 // pdb: NiPathController::GenPathInterp | NiPathController.obj | retail, object-file run extension, low
 // pdb params: iI1, iI2, fNormTime
 // pdb locals: kResult, uiNumPathKeys, pkPathKeys, pfnInterp, ePathType, ucSize
-void* NiPathController::InvokeIndexedCallback(void* a1, int iIndexA, int iIndexB, float fValue)
+NiPoint3 NiPathController::GenPathInterp(unsigned first, unsigned second, float time)
 {
-    NiPosData* pInner = reinterpret_cast<NiPosData*>(m_spPathData.m_pObject);
-    int idx;
-    NiAnimationKey const* base;
-    unsigned char sz;
-    if (pInner)
-    {
-        idx = pInner->m_eType;
-        sz = pInner->m_ucKeySize;
-        base = reinterpret_cast<NiAnimationKey const*>(pInner->m_pkKeys);
-    }
-    else
-    {
-        idx = 0;
-        base = 0;
-        sz = 0;
-    }
-    DAT_011f3ca8[idx](fValue, (NiAnimationKey const*)((char const*)base + (unsigned)sz * (unsigned)iIndexA),
-                      (NiAnimationKey const*)((char const*)base + (unsigned)sz * (unsigned)iIndexB), a1);
-    return a1;
+    return NiPathFrame::Sample(reinterpret_cast<const NiPosData*>(m_spPathData.m_pObject),
+                               first, second, time, FnvKeys::Interpolate);
 }
 
 void __cdecl FUN_00a49d60();
@@ -114,24 +96,15 @@ bool NiPathController::RegisterStreamables(NiStream& kStream)
     return true;
 }
 
-extern float DAT_011a8b40[5];
-extern float DAT_011a8b2c[5];
-
 // Sums five weighted samples of GetKeyDerivativeLength at offsets scaled by a3, then multiplies the total by a3.
 // @fnv 0x00a4a6a0
 // src: XBOX_PDB 0x00a4a6a0
 // pdb: NiPathController::PathLength | NiPathController.obj | retail, upstream name already matches, high
 // pdb params: iI0, iI1, fTime
 // pdb locals: iDegree, fResult, i
-float NiPathController::PathLength(int iI0, int iI1, float fTime)
+float NiPathController::PathLength(unsigned first, unsigned second, float time)
 {
-    float sum = 0.0f;
-    for (int i = 0; i < 5; i++)
-    {
-        float t = DAT_011a8b40[i] * fTime;
-        sum += PathSpeed(iI0, iI1, t) * DAT_011a8b2c[i];
-    }
-    return sum * fTime;
+    return NiPathFrame::Length(*this, first, second, time);
 }
 
 void __stdcall FUN_00a6d730(StrArr*);
@@ -267,77 +240,17 @@ void NiPathController::ReadFromStream(NiStream* stream)
     ReadLinkID(stream);
 }
 
-extern "C" double __cdecl fmod(double, double);
-extern "C" double __cdecl fabs(double);
-extern double DAT_01032980;
-inline float PathRemainder(float x, float y)
-{
-    return (float)fmod(x, y);
-}
-
 // Adjusts time to the unit interval, then finds the path segment and refines its local parameter for that distance.
 // @fnv 0x00a4a980
 // src: XBOX_PDB 0x00a4a980
 // pdb: NiPathController::GetPercentLoc | NiPathController.obj | retail, object-file gap fill, high
 // pdb params: fPercent, uiI1, uiI2, fNormTime
 // pdb locals: uiNumPathKeys, pkPathKeys, iMaxIterations, fDist, fTime, ui0, ePathType, ucSize, fLength, ui1, i, fDiff, fTolerance
-void NiPathController::GetPercentLoc_00a4a980(float fPercent, unsigned int* uiI1, unsigned int* uiI2, float* fNormTime)
+void NiPathController::GetPercentLoc(float percent, unsigned& first, unsigned& second, float& time)
 {
-    unsigned int count = m_spPathData ? reinterpret_cast<NiPosData*>(m_spPathData.m_pObject)->m_uiNumKeys : 0;
-    if (fPercent == 0.0f)
-    {
-        *uiI1 = 0;
-        *uiI2 = 1;
-        *fNormTime = 0.0f;
-        return;
-    }
-    if (fPercent < 0.0f)
-        fPercent = PathRemainder(fPercent, 1.0f) + 1.0f;
-    if (fPercent == 1.0f)
-    {
-        *uiI1 = count - 2;
-        *uiI2 = count - 1;
-        *fNormTime = 1.0f;
-        return;
-    }
-    if (fPercent > 1.0f)
-    {
-        volatile float remainder = PathRemainder(fPercent, 1.0f);
-        fPercent = remainder;
-    }
-    float distance = fPercent * totalLength;
-    unsigned int i = 0;
-    unsigned int uiSecondKey = 1;
-    float base = 0.0f;
-    float t = 0.0f;
-    for (; i < count - 1; ++i, ++uiSecondKey)
-    {
-        if (lengths[uiSecondKey] >= distance)
-        {
-            base = distance - lengths[i];
-            t = base / (lengths[uiSecondKey] - lengths[i]);
-            break;
-        }
-    }
-    int iteration = 0;
-    do
-    {
-        float error = PathLength((int)i, (int)uiSecondKey, t) - base;
-        if ((float)fabs(error) <= DAT_01032980)
-            break;
-        t = t - (double)error / PathSpeed((int)i, (int)uiSecondKey, t);
-        ++iteration;
-    } while (iteration < 32);
-    *uiI1 = i;
-    *uiI2 = uiSecondKey;
-    *fNormTime = t;
+    NiPathFrame::Percent(*this, reinterpret_cast<const NiPosData*>(m_spPathData.m_pObject),
+                         m_fTotalPathLength, m_pfPathLengths, percent, first, second, time);
 }
-
-struct PathIndices
-{
-    int first;
-    int second;
-};
 
 inline void* GetKeyData(const NiPosData* data, unsigned int& count, int& type, unsigned char& size)
 {
@@ -378,24 +291,16 @@ void NiPathController::UpdatePathTarget(float* apfTime)
     // A4B00D passes the path stride, not the percentage stride.
     float fPct = NiFloatKey::InterpolatePosition(m_fScaledTime, pkPctKeys,
         static_cast<NiAnimationKey::KeyType>(ePctType), uiNumPctKeys, m_uiPercentKeyCount, ucPathSize);
+    unsigned first, second;
+    GetLoc(fPct, first, second, fPct);
+    if (GetFollow())
     {
-        PathIndices stIndices;
-        GetLoc(fPct, (int*)&stIndices.first, (int*)&stIndices.second, &fPct);
-        int i2;
-        if ((GetFollow() ? (i2 = stIndices.second, true) : (i2 = stIndices.second, false)))
-        {
-            NiMatrix3 kRot;
-            CalcRefFrame(stIndices.first, i2, fPct, &kRot);
-            static_cast<NiAVObject*>(m_pkTarget)->m_kLocal.m_Rotate = kRot;
-        }
-        NiPoint3 kPos;
-        InvokeIndexedCallback(&kPos, stIndices.first, i2, fPct);
-        static_cast<NiAVObject*>(m_pkTarget)->m_kLocal.m_Translate = kPos;
+        NiMatrix3 rotation;
+        CalcRefFrame(first, second, fPct, rotation);
+        static_cast<NiAVObject*>(m_pkTarget)->m_kLocal.m_Rotate = rotation;
     }
+    static_cast<NiAVObject*>(m_pkTarget)->m_kLocal.m_Translate = GenPathInterp(first, second, fPct);
 }
-
-#include <math.h>
-extern void(__cdecl* DAT_011f3c18[])(float, NiAnimationKey const*, NiAnimationKey const*, void*);
 
 // Computes the length of the derivative vector between two animation keys at a given time using a type-specific function pointer.
 // @fnv 0x00a4a610
@@ -405,28 +310,7 @@ extern void(__cdecl* DAT_011f3c18[])(float, NiAnimationKey const*, NiAnimationKe
 // pdb locals: uiNumPathKeys, pkPathKeys, ePathType, interpD1, ucSize, deriv
 float NiPathController::PathSpeed(unsigned int iI0, unsigned int iI1, float fTime)
 {
-    unsigned int uiRequestType;
-    unsigned char ucSize;
-    NiAnimationKey* pkKeys;
-    NiPosData* pkData = reinterpret_cast<NiPosData*>(m_spPathData.m_pObject);
-    if (pkData)
-    {
-        uiRequestType = pkData->m_eType;
-        ucSize = pkData->m_ucKeySize;
-        pkKeys = reinterpret_cast<NiAnimationKey*>(pkData->m_pkKeys);
-    }
-    else
-    {
-        uiRequestType = 0;
-        pkKeys = 0;
-        ucSize = 0;
-    }
-
-    NiPoint3 kDeriv;
-    DAT_011f3c18[uiRequestType](fTime, (NiAnimationKey*)((char*)pkKeys + iI0 * ucSize),
-                                (NiAnimationKey*)((char*)pkKeys + iI1 * ucSize), &kDeriv);
-    float fLengthSquared = kDeriv.x * kDeriv.x + kDeriv.y * kDeriv.y + kDeriv.z * kDeriv.z;
-    return (float)sqrt(fLengthSquared);
+    return NiPathFrame::Speed(reinterpret_cast<const NiPosData*>(m_spPathData.m_pObject), iI0, iI1, fTime);
 }
 
 template <class T> inline NiPointer<T>::NiPointer() : m_pObject(0) {}
@@ -689,78 +573,6 @@ void NiPathController::CopyMembers_00a4b0b0(NiPathController* pDest, void* kClon
     pDest->m_fTotalPathLength = m_fTotalPathLength;
 }
 
-#include <math.h>
-inline NiPoint3::NiPoint3(float a, float b, float c) : x(a), y(b), z(c) {}
-inline NiPoint3 NiPoint3::operator-() const
-{
-    NiPoint3 r(-x, -y, -z);
-    return r;
-}
-inline NiPoint3 NiPoint3::InlineCross(const NiPoint3& v) const
-{
-    NiPoint3 r(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x);
-    return r;
-}
-namespace fnv_00a49e70 {
-// Refines the prior NiPathController draft, another contributor (2026-10-23).
-extern "C" double __cdecl atan(double);
-extern "C" double __cdecl sqrt(double);
-NiPoint3 __cdecl FUN_004a3760(float, const NiPoint3&);
-
-struct PathMatrix
-{
-    float m00, m01, m02, m10, m11, m12, m20, m21, m22;
-    PathMatrix()
-    {}
-    PathMatrix(float, float, float, float);
-    PathMatrix FUN_0043f8d0(const PathMatrix&) const;
-    void Set0(const NiPoint3& v)
-    {
-        m00 = v.x;
-        m10 = v.y;
-        m20 = v.z;
-    }
-    void Set1(const NiPoint3& v)
-    {
-        m01 = v.x;
-        m11 = v.y;
-        m21 = v.z;
-    }
-    void Set2(const NiPoint3& v)
-    {
-        m02 = v.x;
-        m12 = v.y;
-        m22 = v.z;
-    }
-    void Get0(NiPoint3& v) const
-    {
-        v.x = m00;
-        v.y = m10;
-        v.z = m20;
-    }
-    NiPoint3 Get1() const
-    {
-        NiPoint3 v(m01, m11, m21);
-        return v;
-    }
-    NiPoint3 Get2() const
-    {
-        NiPoint3 v(m02, m12, m22);
-        return v;
-    }
-};
-extern const PathMatrix DAT_011a9448;
-extern float DAT_01097304;
-void __cdecl ComputeFrenetFrame(float, const NiAnimationKey*, const NiAnimationKey*, int, NiPoint3*, NiPoint3*, NiPoint3*,
-                                float*);
-inline float& GetBankFactor()
-{
-    static float f = DAT_01097304;
-    return f;
-}
-
-} // namespace fnv_00a49e70
-
 inline bool NiPathController::IsFollow() const { return (m_usFlags & 4) >> 2; }
 inline bool NiPathController::IsReverse() const { return (m_usFlags & 64) >> 6; }
 inline bool NiPathController::IsBank() const { return (m_usFlags & 8) >> 3; }
@@ -774,132 +586,9 @@ inline bool NiPathController::IsFlag1() const { return (m_usFlags & 2) >> 1; }
 // pdb locals: uiNumPathKeys, pkPathKeys, kTmp2, kTm, kNormal, ePathType, kBinormal, ucSize, kTmp, fCurvature, kTangent, fA1, kNormal1, fA0, kTmpTan, fCurvature1, ui2a, ui1a, right, up, kTemp, kBankMat, fBankAmt
 void NiPathController::CalcRefFrame(unsigned ui1, unsigned ui2, float fNormTime, NiMatrix3& kRefFrame)
 {
-    using namespace fnv_00a49e70;
-    PathMatrix& output = reinterpret_cast<PathMatrix&>(kRefFrame);
-    NiPosData* data = reinterpret_cast<NiPosData*>(m_spPathData.m_pObject);
-    NiPoint3 vTangent;
-    PathMatrix result;
-    NiPoint3 position;
-    NiPoint3 normal;
-    result = DAT_011a9448;
-    if (data)
-    {
-        unsigned count = data->m_uiNumKeys;
-        int type = data->m_eType;
-        unsigned char size = data->m_ucKeySize;
-        const NiAnimationKey* base = reinterpret_cast<NiAnimationKey const*>(data->m_pkKeys);
-        if (count < 2)
-        {
-            output = result;
-            return;
-        }
-
-        float curvature, w1;
-        if (IsFollow())
-        {
-            float otherCurvature;
-            ComputeFrenetFrame(fNormTime, (const NiAnimationKey*)((const char*)base + size * ui1),
-                               (const NiAnimationKey*)((const char*)base + size * ui2), type, &position,
-                               &vTangent, &normal, &curvature);
-            if (smoothing != 0.0f)
-            {
-                unsigned adjacent;
-                float w0;
-                NiPoint3 vScratch, vOther;
-
-                if (fNormTime >= 1.0f - smoothing)
-                {
-                    adjacent = !IsFlag1() && ui2 == count - 1 ? 0 : ui2;
-                    if (adjacent < count - 1)
-                    {
-                        w0 = (1.0f - fNormTime + smoothing) / (smoothing * 2.0f);
-                        w1 = 1.0f - w0;
-                        float u = 1.0f - smoothing;
-                        ComputeFrenetFrame(u, (const NiAnimationKey*)((const char*)base + size * ui1),
-                                           (const NiAnimationKey*)((const char*)base + size * ui2), type,
-                                           &vScratch, &vTangent, &normal, &curvature);
-                        ComputeFrenetFrame(smoothing, (const NiAnimationKey*)((const char*)base + size * adjacent),
-                                           (const NiAnimationKey*)((const char*)base + size * (adjacent + 1)), type,
-                                           &vScratch, &vOther, &normal, &otherCurvature);
-                        vTangent = FUN_004a3760(w0, vTangent) + FUN_004a3760(w1, vOther);
-                        vTangent.Unitize_004a0c10();
-                        curvature = w1 * otherCurvature + w0 * curvature;
-                        normal = position.Cross(vTangent);
-                    }
-                }
-                else if (fNormTime <= smoothing)
-                {
-                    adjacent = !IsFlag1() && ui1 == 0 ? count - 1 : ui1;
-                    if (adjacent >= 1)
-                    {
-                        w1 = (smoothing - fNormTime) / (smoothing * 2.0f);
-                        w0 = 1.0f - w1;
-                        ComputeFrenetFrame(smoothing, (const NiAnimationKey*)((const char*)base + size * ui1),
-                                           (const NiAnimationKey*)((const char*)base + size * ui2), type,
-                                           &vScratch, &vTangent, &normal, &curvature);
-                        float u = 1.0f - smoothing;
-                        ComputeFrenetFrame(u, (const NiAnimationKey*)((const char*)base + size * (adjacent - 1)),
-                                           (const NiAnimationKey*)((const char*)base + size * adjacent), type, &vScratch,
-                                           &vOther, &normal, &otherCurvature);
-                        vTangent = FUN_004a3760(w0, vTangent) + FUN_004a3760(w1, vOther);
-                        vTangent.Unitize_004a0c10();
-                        curvature = w1 * otherCurvature + w0 * curvature;
-                        normal = position.Cross(vTangent);
-                    }
-                }
-            }
-            result.Set0(position);
-            result.Set1(-vTangent);
-            result.Set2(-normal);
-        }
-        else
-        {
-            ComputeFrenetFrame(fNormTime, (const NiAnimationKey*)((const char*)base + size * ui1),
-                               (const NiAnimationKey*)((const char*)base + size * ui2), type, &position,
-                               &vTangent, &normal, &curvature);
-            result.Set0(position);
-            NiPoint3 vUp = NiPoint3::UNIT_Z.CrossProduct(position);
-            result.Set1(vUp);
-            result.Set2(position.InlineCross(vUp));
-        }
-        if (IsReverse())
-        {
-            result.Set0(-position);
-            result.Set1(-result.Get1());
-        }
-        NiPoint3 old;
-        switch (axis)
-        {
-        case 1: {
-            result.Get0(old);
-            result.Set0(-result.Get1());
-            result.Set1(old);
-            break;
-        }
-        case 2: {
-            result.Get0(old);
-            result.Set0(-result.Get2());
-            result.Set2(old);
-            break;
-        }
-        }
-        if (IsBank())
-        {
-            NiPoint3 vAxis;
-            vAxis = position;
-            float& factor = GetBankFactor();
-            float angle = bankDirection * bankAngle;
-            if (curvature < maxCurvature)
-            {
-                float ratio = curvature / maxCurvature;
-                ratio = (float)atan(ratio);
-                angle = ratio * factor * angle;
-            }
-            PathMatrix bank(angle, vAxis.x, vAxis.y, vAxis.z);
-            result = bank.FUN_0043f8d0(result);
-        }
-    }
-    output = result;
+    static NiPathFrame::BankFactor factor{}; // 011F3F78, guard 011F3F7C
+    NiPathFrame::Calculate(reinterpret_cast<const NiPosData*>(m_spPathData.m_pObject), ui1, ui2, fNormTime,
+        {m_usFlags, smoothing, axis, bankDirection, bankAngle, maxCurvature}, factor, kRefFrame);
 }
 
 struct TimeKey
@@ -932,7 +621,7 @@ void NiPathController::GetLoc(float fTime, unsigned int& uiI1, unsigned int& uiI
 {
     if (GetBit(4))
     {
-        GetPercentLoc_00a4a980(fTime, uiI1, uiI2, fNormTime);
+        GetPercentLoc(fTime, uiI1, uiI2, fNormTime);
         lastIdx = uiI1;
         return;
     }

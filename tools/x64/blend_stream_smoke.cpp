@@ -37,6 +37,8 @@
 #include "NiBoolTimelineInterpolator.h"
 #include "NiFloatInterpolator.h"
 #include "NiPathInterpolator.h"
+#include "NiPathFrame.h"
+#include <fnv_asm_helpers.h>
 #include "NiPosData.h"
 #include "NiRotData.h"
 #include "NiNoInterpKeys.h"
