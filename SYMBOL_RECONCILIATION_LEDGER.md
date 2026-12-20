@@ -98,3 +98,64 @@ Both arches have actual Lighting30 and projected texture storage providers. x64 
 The real separate depth-three startup stop is `?InvalidateCanopyShadowMasksForDeviceReset@FnvStartup@@YAXXZ` from `0577-main.obj` (x86 section 235 +0x47; x64 section 268 +0x5B). This spelling is the native port adapter, not a separate original function. The existing decompiled PC callback `0x00872570` has the inline loop; original PC calls `0x00457050` at `0x0087264C` and `0x005477F0` at `0x00872667`, then clears state+4 at `0x00872684` if both returned pointers and the flag are nonzero. That is not the standalone projected-shadow texture clear at `0x004BAEC0`. The only exact-name definition discovered is the aborting diagnostic stub, which stays out of strict links. Next verify typed grid owner, cell lookup, output-state ownership and reset order on both targets before restoring the existing inline sequence through the native route.
 
 No pushes; no game installation or save changes.
+
+## Accepted-baseline cross-architecture audit — 2026-12-19 Central
+
+Primary inputs remain the strict reports and link logs under `verified-include-order/` (2,989 compiled, 2,979 retained per target). `cross-arch-evidence/accepted-baseline-sha256.json` records 13 controls. Report SHA-256: x86 `4a2eecc9ef4d9c2cfce85fdfd44743c4a4e27f20ad9c56a87bbea3d8a585129f`; x64 `075aa74c35b353ff652e30757082b6e2555190311cc8e6317b71e85a3051d941`.
+
+Run `py -3 -B tools/compare_arch_symbols.py <strict-x86/report.json> <strict-x64/report.json> <new-output-dir>`. The reviewed comparator keeps every raw spelling and count, records full MSVC DbgHelp displays, retains C++ widths/tags/cv/references/indirection, keeps import and direct references separate, and rejects ambiguous or unmatched names. It normalizes native pointer markers and the native member calling convention only for cross-target spelling analysis, with a second gate on raw decoration changes. C-linkage names do not encode a full prototype; explicit Win32 outer calling conventions that disappear on Win64 are separately classified. This is not an ABI or provider equivalence test. System DbgHelp used here: 10.0.19041.5848. Eight checked-in tests and 18 independent controls passed; the inventory reconstructed both original raw name/count maps exactly.
+
+| Comparison tier | Unresolved pairs | Duplicate pairs |
+|---|---:|---:|
+| Exact literal overlap (independent count, not additive) | 23,561 | 31 |
+| Raw identical in unambiguous one-to-one groups | 23,463 | 31 |
+| Full C++ spelling pair with reviewed architecture-normalization rules | 93,908 | 520 |
+| C-linkage name only | 2,745 | 50 |
+| Explicit x86 convention lost on x64: candidate only | 1,994 | 8 |
+| Total one-to-one spelling counterparts | 122,110 | 609 |
+
+Unresolved: 84 ambiguous buckets contain 90 x86 and 167 x64 names; 761 x86 and 768 x64 names are one-sided by the conservative rule. Supplemental nonmerging triage links 611 width-bearing candidate pairs (352 operator-new, 183 operator-delete, 76 other) and 115 nested-calling-convention candidates. The 35 x86 and 42 x64 residual spellings are **not** a count of genuine target-only dependencies: nested/template and array-return spelling limits still leave recognizable counterparts among them. Complete per-name inventories, raw widths, and summary: `cross-arch-comparison-v2/` and `cross-arch-residuals-v2/`.
+
+Confirmed target-specific **link** cases: the old x64-only IAT imports `__imp_InterlockedIncrement` (144 diagnostics), `__imp_InterlockedDecrement` (168), `__imp_InterlockedCompareExchange` (6) and `__imp_InterlockedExchangeAdd` (1) have no corresponding entries in the linked x64 SDK `kernel32.lib`; the Win32 SDK library has the stdcall forms `@4`, `@4`, `@12`, `@8`, respectively. This is one common x64 declaration/routing family, not four missing algorithms. Conversely x86-only `__imp__FindFirstFileA@4` in `2745-blk_00b00000_od.obj` comes from a one-argument reconstruction (original catalog IAT `0x00FDF070`); x64 emits the SDK's undecorated import and link accepts the spelling even though the source still omits the output parameter. Do not infer x64 behavioral correctness. Other residuals require source, SDK and COFF evidence before being labeled target-only.
+
+All 613 duplicate families are accounted for: the last four are width-bearing `operator new` declarations (three members and global placement allocation), correlated by source owner and original full LNK2005 owner sets, not collapsed to one prototype. Comparing actual LNK2005 owner sets across all pairs produced **612 identical and one different**. `std::basic_string::assign(char const*, unsigned int)` has x86 listed units 0100/0805 versus x64 0805/2746/2928. COFF unit 0100 uses the widened overload on x64; 2746 and 2928 also carry x86 definitions that LINK did not report as conflicts, so these sets are not an inventory of every compatible COMDAT. Full owner sets and input log hashes: `cross-arch-evidence/duplicate-owner-comparison.json` (replay matched SHA-256 `559a8d964b5985e1f4fed68ee6800a225f5f123acda18c4cf0729c911d9ee9bb`).
+
+### Prioritized recurring causes
+
+1. **Scoped placeholder names referring to one real provider on both targets.** 18 unresolved `CopyStringToBuffer` spellings per target map to the existing `TaskQueueInterface::CopyStringToBuffer` at `0x00406D30`, retained unit 0607. The PC audit found 24 call sites across 18 containing functions, and the x86 native COFF counts match by caller. Next confirm each x64 declaration's argument/operation and canonical provider before rebinding, then use per-caller relocation checks and exact deltas. MediaClear and the indexed mesh store are separate narrow examples below.
+2. **Recipe variants emit overlapping external helpers.** LNK2005 lists 53 shared names from monitor-stream analyzer units 1796/1797, with 35 of those also duplicated by unit 1798, on both targets. Do not drop either variant: 1797 uniquely owns original `0x00E0DA00`, 1798 owns `0x00E0DAF0` and `0x00E0E0C0`. Partition only verified identical/link-compatible helper bodies while retaining unique originals and their call ownership. No blanket COMDAT or force-link workaround.
+3. **Distinct ABI or ownership despite name similarity.** Audio lock-enter/leave names map to real PC routines but currently reference different declarations of the same original storage `0x011DD3D8`, whose generated owner uses another type. Hold that pair until a shared, correct owner and balanced operations are verified. The x64 atomic-import family and the x86 FindFirstFileA issue above are separate tracks, not shared fixes.
+
+### Pathfinding native layout and lifetime gate
+
+All 18 isolated MSVC layout probes decoded, across nine exact staged TUs on each architecture. Measurements are from native object constants, with no game runtime:
+
+| Type or slot | x86 | x64 |
+|---|---:|---:|
+| Canonical `PathingLocation`, size/alignment | `0x28/4` | `0x40/8` |
+| Plain `BSSimpleArray<NavMeshPtr>`, size; buffer/count/capacity | `0x10; 4/8/C` | `0x18; 8/10/14` |
+| Default and parameterized scratch ctor types, size; heap offset | `0x14; 0x10` | `0x20; 0x18` |
+| Three `BSScrapArray` virtuals' compiled types, size; heap offset | `0x14; 0x10` | `0x28; 0x20` |
+| Grid `Loc14` and cover `MeshCollection` storage, size | `0x14` | `0x14` |
+
+x64 grid ctor code stages the location at `this+0x30` and radius at `+0x70`; the initializer uses location `+0x24` and both takes the lock and writes radius at `+0x4C`. The scratch locals are too small even for the x64 ctor view, and that view writes the heap pointer eight bytes before the allocator view expects it. The original x86 scratch vtable `0x0106C6E0` preserves a chosen heap at `+0x10`; scratch dtor `0x006C6CE0` clears through the scratch vtable before invoking plain base dtor `0x0042F830`. Its allocator slots (`0x006F2870`, `0x006CF4A0`, `0x006CFC20`) dispatch through the saved heap; existing staged specialization bodies still use a four-byte element stride, not a native 8-byte NavMeshPtr. Do not swap in a generic array, mask a wrong offset, or assume destructor lifetime from names.
+
+Original x86 wrappers pass mutable location address, float radius and output address in three caller-cleaned stack slots, forward their 0/1 selector and AL result, and the existing LOS grid tests AL. Fresh x64 machine code has the previous pointer narrowing and incompatible ownership. **Keep all four wrapper dependencies open.** Next gate is a shared typed location/storage owner and two-architecture mode/early-failure fixture that checks allocation/free owner identity and return propagation. Existing Win32 LOS can exercise traversal only. Directly observed PC smart-pointer assignment releases the old handle before storing/retaining the new one; the native helper retains new first and releases old last. That distinction was not changed or validated for destructor reentrancy.
+
+### Two independently reviewed shared corrections
+
+- `6e3490a1`: in `NavMeshSearch::BuildNodePath` (`0x006A6B70`), use the existing typed `BSSimpleArray<NavMeshPtr>::GetAt(unsigned)` provider from unit 0722 for the guarded store. Original `0x006A6E4D` calls the slot helper `0x00877A30`; `0x006A6E54` assigns the retained handle through `0x0042F4C0`. No change to the branch, ownership sequence, or loop. The active unit-0855 recipe key moved to the typed spelling at the same PC address.
+- `3faba7d8`: both `FalloutAudioMedia_MediaClear` calls in unit 0412 now target the already-retained global routine in unit 0498 instead of the erroneous `StartMenu` static declaration. Original `0x008300F6` and `0x008304A8` both target `0x0082FA30`, as does unchanged correct caller `0x007D0ACD`. The matching recipe key follows the same address. No lock-enter/leave or provider behavior changed. The provider's pre-existing media-bank dependencies still prevent full execution.
+
+Serial fresh verification under `post-shared-reconciliation-v1/`: both architectures compiled all 2,989 units, retained 2,979 object inputs, and ran normal strict links with no overrides or diagnostic stubs. Both still fail with LNK1120; no game executable. All 13 accepted-baseline hashes were unchanged after verification.
+
+| Target | Before / after distinct unresolved | Before / after duplicates | Exact added/removed names |
+|---|---:|---:|---|
+| x86 | 122,961 / 122,959 | 613 / 613 | Two intended names removed; no additions, no duplicate deltas |
+| x64 | 123,045 / 123,043 | 613 / 613 | Two intended names removed; no additions, no duplicate deltas |
+
+Removed on both: `?FalloutAudioMedia_MediaClear@StartMenu@@SAXXZ`. Removed on x86: `??A?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QAEAAUNavMeshPtr@@I@Z`. Removed on x64: `??A?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QEAAAEAUNavMeshPtr@@I@Z`. All three changed caller sections had identical code bytes and exactly one retargeted relocation each; both retained providers had the same function bytes and relocation targets (including associated sections where present and equivalent renumbered local strings). The initial whole-object byte gate rejected unrelated path/metadata and compiler-local identifiers; exact scoped evidence is in each `*-exact-edge-verification.json`, with the initial run preserved.
+
+Each depth-six startup frontier now includes 28 previously unresolved names newly reachable through the corrected call graph; none is a newly introduced global unresolved symbol. The old MediaClear spelling leaves the frontier. The Win32 LOS and Audio/Core fixtures passed. The targeted production-store fixture (`7e57e45b`) confirms old exact operator[] unresolved failures on both targets, and new Win32/Win64 executables pass distinct indexed slots, full native pointer stride, guarded success/failure and retained-handle lifetime. It uses a controlled resolver and payload, not the full engine or scratch wrapper chain. No game was launched, no installation or saves changed, and nothing was pushed.
+
+Native worker assignments: comparator, independent comparator review, shared root-cause/media correction, independent media review, pathing lifetime/accessor correction, native layout and independent accessor/test review. All requested GPT-6.2 Astra / ultra. Effective settings not independently echoed. Separate worktrees for authors; central sequential MSVC runs.
