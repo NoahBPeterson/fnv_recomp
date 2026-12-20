@@ -27,9 +27,9 @@ public:
     bool operator==(const NiQuatTransform& other) const;
 
     void ApplyTo(NiTransform& local) const;
-    void GetTransformScale(void* kTranslate);
+    void SetTranslate(const NiPoint3& value);
     void* GetRotate();
-    void SetLocalRotation(void* value);
+    void SetRotate(const NiQuaternion& value);
     float GetScale();
     void SetScale(float value);
 

@@ -11,6 +11,61 @@
 static constexpr float kInvalidTransformValue = -FLT_MAX;
 extern "C" double __cdecl fabs(double);
 
+// The PC stores validity in each channel's first tested float; setting a
+// channel valid never invents a missing value. Quaternion X is at +0x10.
+// @fnv 0x004942c0
+bool NiQuatTransform::IsTranslateXNotNegatedConstant()
+{
+    return m_kTranslate != kInvalidTransformValue;
+}
+
+// @fnv 0x004963b0
+void NiQuatTransform::SetTranslate(const NiPoint3& value)
+{
+    m_kTranslate = value.x;
+    y = value.y;
+    z = value.z;
+    SetTranslateValid(true);
+}
+
+// @fnv 0x004963e0
+void NiQuatTransform::SetRotate(const NiQuaternion& value)
+{
+    m_kRotate = value.m_fW;
+    qy = value.m_fX;
+    qz = value.m_fY;
+    qw = value.m_fZ;
+    SetRotateValid(true);
+}
+
+// @fnv 0x00496420
+void NiQuatTransform::SetScale(float value)
+{
+    m_fScale = value;
+    SetScaleValid(true);
+}
+
+// @fnv 0x00496440
+void NiQuatTransform::SetTranslateValid(bool valid)
+{
+    if (!valid)
+        m_kTranslate = kInvalidTransformValue;
+}
+
+// @fnv 0x00496470
+void NiQuatTransform::SetRotateValid(bool valid)
+{
+    if (!valid)
+        qy = kInvalidTransformValue;
+}
+
+// @fnv 0x004964a0
+void NiQuatTransform::SetScaleValid(bool valid)
+{
+    if (!valid)
+        m_fScale = kInvalidTransformValue;
+}
+
 // The PC blend controllers write only valid channels; local scale uses the
 // absolute value even though the animation sample itself can be negative.
 void NiQuatTransform::ApplyTo(NiTransform& local) const

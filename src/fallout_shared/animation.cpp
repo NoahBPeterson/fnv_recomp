@@ -32,6 +32,7 @@
 #include "../../include/NiObject.h"
 #include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiQuatTransform.h"
+#include <float.h>
 #include "../../include/NiRTTI.h"
 #include "../../include/NiBlendInterpolator.h"
 #include "../../include/NiControllerTypes.h"
@@ -1049,16 +1050,6 @@ struct blob32
 
 typedef char _sizecheck_NiQuatTransform[sizeof(NiQuatTransform) == 32 ? 1 : -1];
 
-
-extern float DAT_0101d890;
-
-// Returns whether m_kTranslate.x differs from the negation of DAT_0101d890.
-// @fnv 0x004942c0
-bool NiQuatTransform::IsTranslateXNotNegatedConstant()
-{
-    return m_kTranslate != -DAT_0101d890;
-}
-
 struct FUN_00494300_shell : public Animation
 {
     short Animation_GetGroupSpeed(unsigned short);
@@ -1481,17 +1472,6 @@ void FUN_00496280_shell::Animation_ZeroGlobalTransform()
         }
         pTimeController = pTimeController->GetNext();
     }
-}
-
-
-
-// @fnv 0x00496420
-// pdb: NiQuatTransform::SetScale | Animation.obj | debug, upstream name already matches, high
-// pdb params: fScale
-void NiQuatTransform::SetScale(float fScale)
-{
-    m_fScale = fScale;
-    SetScaleValid(true);
 }
 
 
@@ -3031,12 +3011,10 @@ void __fastcall FinishScriptRunLockIfActive(void* p)
         FinishScriptRunLock((char*)p + 0x10);
 }
 
-extern float DAT_0101d890;
-
 // @fnv 0x004954c0
 void __fastcall SetNegatedGlobal(void* thisPtr)
 {
-    *(float*)((char*)thisPtr + 0x48) = -DAT_0101d890;
+    *(float*)((char*)thisPtr + 0x48) = -FLT_MAX;
 }
 
 struct FUN_00497280_shell
@@ -3380,19 +3358,6 @@ int FUN_00495560_shell::GetFieldAt(int index)
 }
 
 
-
-extern float DAT_0101d890;
-
-// If abFlag is false, stores the negated DAT_0101d890 into the float at this+0x1c.
-// @fnv 0x004964a0
-void NiQuatTransform::SetScaleValid(bool abFlag)
-{
-    if (!abFlag)
-        m_fScale = -DAT_0101d890;
-}
-
-
-
 // @fnv 0x00496960
 void AnimationActorOperations::SetByteAt14E(unsigned char value)
 {
@@ -3525,33 +3490,6 @@ bool C00493930::Animation_UpdateQueuedScenegraph()
         return true;
     }
     return false;
-}
-
-extern float DAT_0101d890;
-
-// If b is false, sets field0 to the negation of DAT_0101d890.
-// @fnv 0x00496440
-void NiQuatTransform::SetTranslateValid(bool b)
-{
-    if (!b)
-        m_kTranslate = -DAT_0101d890;
-}
-
-// pdb: class Modifier, size 0x8 (here 0x1), 2 members
-struct Modifier
-{
-    void SetValue(float);
-};
-extern float DAT_0101d890;
-
-// If flag is false, sets the modifier's value to the negation of DAT_0101d890.
-// @fnv 0x00496470
-// pdb: NiQuatTransform::SetRotateValid | Animation.obj | debug, upstream name already matches, high
-// pdb params: bValid
-void NiQuatTransform::SetRotateValid(bool bValid)
-{
-    if (!bValid)
-        ((Modifier*)&m_kRotate)->SetValue(-DAT_0101d890);
 }
 
 struct EBase
@@ -6259,7 +6197,7 @@ void FUN_00491180_shell::Animation_Update(TESObjectREFR* ownerObject, float fSec
                     if (bPlaySounds)
                     {
                         float fNewTime = pForwardSequence->GetEaseTime(time);
-                        if (-DAT_0101d890 != fNewTime && -DAT_0101d890 != afPrevTimes[i] && fNewTime != afPrevTimes[i])
+                        if (-FLT_MAX != fNewTime && -FLT_MAX != afPrevTimes[i] && fNewTime != afPrevTimes[i])
                             pForwardSequence->GetAnimGroup()->UpdateSounds(ownerObject, afPrevTimes[i], fNewTime, pForwardSequence);
                     }
                 }

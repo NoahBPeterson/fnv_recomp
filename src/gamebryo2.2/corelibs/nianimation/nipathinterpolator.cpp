@@ -472,16 +472,6 @@ inline bool PointEquals(const NiPoint3& a, const NiPoint3& b)
     return a.x == b.x && a.y == b.y && a.z == b.z;
 }
 
-inline void NiQuatTransform::GetTransformScale(void* kTranslate)
-{
-    *reinterpret_cast<NiPoint3*>(&m_kTranslate) = *static_cast<const NiPoint3*>(kTranslate);
-}
-
-__forceinline void NiQuatTransform::SetLocalRotation(void* value)
-{
-    memcpy(&m_kRotate, value, sizeof(NiQuaternion));
-}
-
 inline void NiQuatTransform::MakeInvalid()
 {
     m_fScale = qy = m_kTranslate = kInvalidValue;
@@ -501,9 +491,9 @@ bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET*, NiQuatTransf
             kValue.MakeInvalid();
             return false;
         }
-        kValue.GetTransformScale(&m_kPosition);
+        kValue.SetTranslate(m_kPosition);
         if (GetFollow())
-            kValue.SetLocalRotation(&m_kRotation);
+            kValue.SetRotate(m_kRotation);
         return true;
     }
 
@@ -524,9 +514,9 @@ bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET*, NiQuatTransf
 
     m_kPosition = GenPathInterp(iI1, iI2, fPct);
 
-    kValue.GetTransformScale(&m_kPosition);
+    kValue.SetTranslate(m_kPosition);
     if (GetFollow())
-        kValue.SetLocalRotation(&m_kRotation);
+        kValue.SetRotate(m_kRotation);
 
     m_fZValue = fTime;
     return true;

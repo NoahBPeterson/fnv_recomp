@@ -144688,11 +144688,6 @@
      "size": 70
     },
     {
-     "address": "0x004942c0",
-     "symbol": "?IsTranslateXNotNegatedConstant@NiQuatTransform@@QAE_NXZ",
-     "size": 54
-    },
-    {
      "address": "0x00494300",
      "symbol": "?Animation_GetGroupSpeed@FUN_00494300_shell@@QAEFG@Z",
      "size": 138
@@ -144821,26 +144816,6 @@
      "address": "0x00496280",
      "symbol": "?Animation_ZeroGlobalTransform@FUN_00496280_shell@@QAEXXZ",
      "size": 187
-    },
-    {
-     "address": "0x00496420",
-     "symbol": "?SetScale@NiQuatTransform@@QAEXM@Z",
-     "size": 32
-    },
-    {
-     "address": "0x00496440",
-     "symbol": "?SetTranslateValid@NiQuatTransform@@QAEX_N@Z",
-     "size": 34
-    },
-    {
-     "address": "0x00496470",
-     "symbol": "?SetRotateValid@NiQuatTransform@@QAEX_N@Z",
-     "size": 44
-    },
-    {
-     "address": "0x004964a0",
-     "symbol": "?SetScaleValid@NiQuatTransform@@QAEX_N@Z",
-     "size": 35
     },
     {
      "address": "0x004964d0",
@@ -145434,7 +145409,6 @@
     "?DAT_01015718@@3QBDB": "0x01015718",
     "?DAT_01016248@AnimationBlend@@3MB": "0x01016248",
     "?DAT_01016408@AnimationBlend@@3NB": "0x01016408",
-    "?DAT_0101d890@@3MA": "0x0101d890",
     "?DAT_0101d8c8@@3HA": "0x0101d8c8",
     "?DAT_0101d8e8@@3HA": "0x0101d8e8",
     "?DAT_0101d908@@3HA": "0x0101d908",
@@ -145954,13 +145928,11 @@
     "?SetFlag@ST_00493860@fnv_004939b0@@QAEX_NH@Z": "0x00493880",
     "?SetIdleState@IdleStub@@QAEXI@Z": "0x00403550",
     "?SetNegatedGlobal@BlendSequence@AnimationBlend@@QAEXXZ": "0x004954c0",
-    "?SetScaleValid@NiQuatTransform@@QAEX_N@Z": "0x004964a0",
     "?SetSequenceTime@NiControllerSequence@@QAEXM_N@Z": "0x00a328b0",
     "?SetTaskFlagDWord@TaskQueueInterface@@QAEX_NI@Z": "0x0043b370",
     "?SetTime@GroupSeqStub@@QAEXM@Z": "0x004efbc0",
     "?SetTime@ResetManager@@QAEXM@Z": "0x0048fef0",
     "?SetTime@SeqStub@@QAEXM@Z": "0x00a328b0",
-    "?SetValue@Modifier@@QAEXM@Z": "0x004f5d90",
     "?SetVersion@SaveLoadStub@@QAEXI@Z": "0x00857bd0",
     "?SetVisibilityMask@FUN_008b0140_shell@fnv_004939d0@@QAEX_NH@Z": "0x008b0140",
     "?ShouldQueueAnimations@S_00490400_Anim@@QAE_NXZ": "0x00490e60",
@@ -281645,11 +281617,11 @@
    "symbols": {
     "?ClearAccumulatedTransform@NiBlendAccumTransformInterpolator@@QAEXXZ": "0x00496340",
     "??0NiQuatTransform@@QAE@XZ": "0x00494260",
-    "?GetTransformScale@NiQuatTransform@@QAEXPAX@Z": "0x004963b0",
     "?IDENTITY@NiQuaternion@@2V1@B": "0x011a9ea4",
-    "?SetLocalRotation@NiQuatTransform@@QAEXPAX@Z": "0x004963e0",
     "?SetScale@NiQuatTransform@@QAEXM@Z": "0x00496420",
-    "?ZERO@NiPoint3@@2V1@B": "0x011f426c"
+    "?ZERO@NiPoint3@@2V1@B": "0x011f426c",
+    "?SetTranslate@NiQuatTransform@@QAEXABVNiPoint3@@@Z": "0x004963b0",
+    "?SetRotate@NiQuatTransform@@QAEXABVNiQuaternion@@@Z": "0x004963e0"
    }
   },
   {
@@ -289672,7 +289644,9 @@
     "??0NiMatrix3@@QAE@ABVNiPoint3@@00@Z": "0x00476980",
     "?ComputeFrenetFrame@@YAXMPBVNiAnimationKey@@0W4KeyType@1@AAVNiPoint3@@22AAM@Z": "0x00a277c0",
     "?Cross@NiPoint3@@QBE?AV1@ABV1@@Z": "0x004b3800",
-    "?IDENTITY@NiMatrix3@@2V1@B": "0x011a9448"
+    "?IDENTITY@NiMatrix3@@2V1@B": "0x011a9448",
+    "?SetTranslate@NiQuatTransform@@QAEXABVNiPoint3@@@Z": "0x004963b0",
+    "?SetRotate@NiQuatTransform@@QAEXABVNiQuaternion@@@Z": "0x004963e0"
    }
   },
   {
@@ -290292,6 +290266,41 @@
    ],
    "functions": [
     {
+     "address": "0x004942c0",
+     "symbol": "?IsTranslateXNotNegatedConstant@NiQuatTransform@@QAE_NXZ",
+     "size": 54
+    },
+    {
+     "address": "0x004963b0",
+     "symbol": "?SetTranslate@NiQuatTransform@@QAEXABVNiPoint3@@@Z",
+     "size": 45
+    },
+    {
+     "address": "0x004963e0",
+     "symbol": "?SetRotate@NiQuatTransform@@QAEXABVNiQuaternion@@@Z",
+     "size": 54
+    },
+    {
+     "address": "0x00496420",
+     "symbol": "?SetScale@NiQuatTransform@@QAEXM@Z",
+     "size": 32
+    },
+    {
+     "address": "0x00496440",
+     "symbol": "?SetTranslateValid@NiQuatTransform@@QAEX_N@Z",
+     "size": 34
+    },
+    {
+     "address": "0x00496470",
+     "symbol": "?SetRotateValid@NiQuatTransform@@QAEX_N@Z",
+     "size": 44
+    },
+    {
+     "address": "0x004964a0",
+     "symbol": "?SetScaleValid@NiQuatTransform@@QAEX_N@Z",
+     "size": 35
+    },
+    {
      "address": "0x00a2bcf0",
      "symbol": "??DNiQuaternion@@QBE?AV0@ABV0@@Z",
      "size": 184
@@ -290359,7 +290368,14 @@
     "??DNiQuatTransform@@QBE?AV0@ABV0@@Z": "0x00a38a00",
     "?IDENTITY@NiMatrix3@@2V1@B": "0x011a9448",
     "??DNiMatrix3@@QBE?AVNiPoint3@@ABV1@@Z": "0x004b4500",
-    "??0NiQuatTransform@@QAE@XZ": "0x00494260"
+    "??0NiQuatTransform@@QAE@XZ": "0x00494260",
+    "?IsTranslateXNotNegatedConstant@NiQuatTransform@@QAE_NXZ": "0x004942c0",
+    "?SetScale@NiQuatTransform@@QAEXM@Z": "0x00496420",
+    "?SetTranslateValid@NiQuatTransform@@QAEX_N@Z": "0x00496440",
+    "?SetRotateValid@NiQuatTransform@@QAEX_N@Z": "0x00496470",
+    "?SetScaleValid@NiQuatTransform@@QAEX_N@Z": "0x004964a0",
+    "?SetTranslate@NiQuatTransform@@QAEXABVNiPoint3@@@Z": "0x004963b0",
+    "?SetRotate@NiQuatTransform@@QAEXABVNiQuaternion@@@Z": "0x004963e0"
    }
   },
   {
@@ -547308,16 +547324,6 @@
      "size": 20
     },
     {
-     "address": "0x004963b0",
-     "symbol": "?NiQuatTransform_SetTranslate@S00496440@@QAEXABU1@@Z",
-     "size": 45
-    },
-    {
-     "address": "0x004963e0",
-     "symbol": "?SetFromFourInts@S_004963e0@@QAEXPAUFourInts@@@Z",
-     "size": 54
-    },
-    {
      "address": "0x00497bc0",
      "symbol": "?SaveFields_00497bc0@FUN_00497bc0_Class@@QAEXPAVBGSSaveFormBuffer@@H@Z",
      "size": 70
@@ -547602,7 +547608,6 @@
     "?SaveAnimData@AnimDataN@@QAEXPAUSaveBufN@@@Z": "0x0049ab40",
     "?SaveData@SaveBufN@@QAEXPAXIH@Z": "0x00865e50",
     "?SetFields@FUN_0049c4e0_Class@@QAEXPAXF0@Z": "0x0049c4e0",
-    "?SetFromFourInts@S_004963e0@@QAEXPAUFourInts@@@Z": "0x004963e0",
     "?SetString@FUN_00486ae0_Class@@QAEXPAHPADH@Z": "0x00486ae0",
     "?UpdateFlags@FUN_0048fb20_Class@@QAEXEEE@Z": "0x0048fb20",
     "?WriteAt@SaveBufN@@QAEXII@Z": "0x00865ff0",
@@ -547751,8 +547756,6 @@
     "?Animation_ClearGroup@FUN_0049a920_s@fnv_0049a920@@QAEXIM@Z": "0x00496080",
     "?Animation_ZeroGlobalTransform@AnimSelf@@QAEXXZ": "0x00496280",
     "?Animation_ZeroGlobalTransform@FUN_00496280_shell@fnv_0049a920@@QAEXXZ": "0x00496280",
-    "?FUN_00496440@S00496440@@QAEX_N@Z": "0x00496440",
-    "?FUN_00496470@FUN_00496470_shell@@QAEX_N@Z": "0x00496470",
     "?Animation_SkipNextBlend@AnimSelf@@QAEXXZ": "0x004974a0",
     "?SpecialIdlePlay@@YIXPAUAnimation@@@Z": "0x00498290",
     "?Animation_ClearBlendInterps@H00499080@fnv_0049a920@@QAEXXZ": "0x00499080",

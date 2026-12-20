@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E336: Moved seven transform methods into NiQuatTransform and corrected the accumulated reset and live path callers. PC 00496340 clears one child to invalid, otherwise uses zero translation, identity rotation and unit scale. The three validity setters do nothing on true; false writes only the corresponding marker (+00/+10/+1C). Kept the path update’s distinct +08 comparison and +58 store. Win32 blend-stream passed 0/1/2-child byte checks and live, repeated-time, missing and cached path updates; controller, emitter and transform-key suites also passed.
+
 - E335: Reconnected 4F0380 to the actual multi-target controller, both callers and the common valid-channel local transform writes. Kept cached-target vs base reload, selective and last-target rules, quaternion X validity and absolute local scale. The fresh Win32 controller suite passed empty, active, failed, sparse, clock and slot-replacement checks. Verified the PC 493D50 stop-minus-start speed computation with one rounded reciprocal and the existing TESAnimGroup::SetSpeed provider, plus distinct 82C44B/82CA1B effect +1C reads rather than a transform cast. These last two game paths were checked against PC code and COFF, not executed in-game.
 
 - E334: Replaced the two stand-in transform structures and staging inverse with the actual NiQuatTransform pairs at A385D0, A386A0, A38830 and A38A00. The new Win32 objects use the real methods for all 17 calls (7 HierApply, 2 HierInvert, 5 multiply, 3 Invert). Hierarchical translation uses the raw left rotation and the product of both valid scales; ordinary composition just adds translations. Conjugation preserves the scalar, and invalid inverse components write only markers. Fresh isolated Win32 blend tests now run the actual Add, Remove, Update and GetValue slots, plus the base add/remove code. Checked 0-1-2-1-0 transitions, growth, managed timing, rewinds, valid and invalid channels, and distinct results with rotation and non-unit scale. Controller, emitter and optimized transform-key tests passed.
@@ -1302,6 +1304,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int333m/strict-x86 (18 rebuilt) | 116,564 | 591 | 1,152 | Strict -26/+0 names, -1/+0 startup (accumulated factory), no duplicate changes. Net vs E280 -1,090/-6/-29, no additions; LNK1120 remains. |
 | int334m/strict-x86 (25 rebuilt) | 116,556 | 591 | 1,152 | Strict -8/+0 names, no duplicate or startup changes. Net vs E280 -1,098/-6/-29, no additions; LNK1120 remains. |
 | int335m/strict-x86 (32 rebuilt) | 116,550 | 591 | 1,152 | Strict -6/+0 names, no duplicate or startup changes. Net vs E280 -1,104/-6/-29, no additions; LNK1120 remains. |
+| int336m/strict-x86 (34 rebuilt) | 116,547 | 591 | 1,152 | Strict -3/+0 names, no duplicate or startup changes. Net vs E280 -1,107/-6/-29, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1422,7 +1425,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Check accumulated clear and transform setters against the PC markers and the path update, retaining the separate +8 time read and +58 write.
+- Next: Unify the managed-controller invalid time and the PC A36250 timing gate while retaining the particle emitter’s separate adjustment.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

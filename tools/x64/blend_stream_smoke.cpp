@@ -92,7 +92,6 @@ UNTESTED_BOOL_SLOTS(NiBoolInterpolator)
 UNTESTED_BOOL_SLOTS(NiBoolTimelineInterpolator)
 #undef UNTESTED_BOOL_SLOTS
 UNTESTED(NiObject* NiPathInterpolator::MakeClone(CloningProcess&))
-UNTESTED(bool NiPathInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 UNTESTED(void NiPathInterpolator::SetActiveTimeRange(float, float))
 UNTESTED(NiInterpolator* NiPathInterpolator::CloneForTimeRange(float, float))
 #undef UNTESTED
@@ -1548,6 +1547,106 @@ void checkTransformMath()
     }
 }
 
+void checkAccumulatedClear()
+{
+    const NiQuaternion rotation(4, 5, 6, 7);
+    const auto full = makeTransform(1, 2, 3, rotation, -8);
+    NiQuatTransform value;
+    assert(!value.IsTranslateXNotNegatedConstant());
+    value.SetTranslate(NiPoint3(1, 2, 3));
+    value.SetRotate(rotation);
+    value.SetScale(-8);
+    assert(value == full && value.IsTranslateXNotNegatedConstant());
+    value.SetRotateValid(false);
+    assert(value == makeTransform(1, 2, 3, NiQuaternion(4, -FLT_MAX, 6, 7), -8));
+    value.SetScaleValid(false);
+    assert(value == makeTransform(1, 2, 3, NiQuaternion(4, -FLT_MAX, 6, 7), -FLT_MAX));
+    value.SetTranslateValid(false);
+    assert(!value.IsTranslateXNotNegatedConstant() && value.IsInvalid());
+    value.SetTranslateValid(true);
+    value.SetRotateValid(true);
+    value.SetScaleValid(true);
+    assert(value == makeTransform(-FLT_MAX, 2, 3, NiQuaternion(4, -FLT_MAX, 6, 7), -FLT_MAX));
+
+    using Blend = NiBlendAccumTransformInterpolator;
+    Blend blend(true, 0.25f, 2);
+    for (unsigned count = 0; count <= 2; ++count) {
+        if (count)
+            assert(blend.AddInterpolatorItem(new Blend, 1, 0, 1) == count - 1);
+        auto* slots = blend.m_pkAccumArray;
+        slots[0].time = 7;
+        slots[0].value = full;
+        slots[1].accum = full;
+        slots[1].rotation.m_pEntry[1][0] = -3;
+        unsigned char before[2 * sizeof(AccumItem)];
+        std::memcpy(before, slots, sizeof(before));
+        blend.m_bReset = false;
+        blend.m_kAccumulatedTransformValue = full;
+        const auto flags = blend.m_uFlags;
+        blend.ClearAccumulatedTransform();
+        assert(blend.m_bReset && blend.m_ucInterpCount == count && blend.m_uFlags == flags);
+        assert(blend.m_kAccumulatedTransformValue == (count == 1 ? NiQuatTransform() : makeTransform(0)));
+        assert(blend.m_pkAccumArray == slots && !std::memcmp(slots, before, sizeof(before)));
+    }
+}
+
+void checkPathUpdate()
+{
+    const NiQuaternion seed(4, 5, 6, 7);
+    const auto original = makeTransform(1, 2, 3, seed, 8);
+    auto value = original;
+    NiPathInterpolator empty;
+    NiInterpolator& cached = empty;
+    empty.m_fLastTime = 7;
+    assert(!cached.UpdateTransform(5, nullptr, value) && value == original);
+    assert(!cached.UpdateTransform(7, nullptr, value));
+    assert(value == makeTransform(-FLT_MAX, 2, 3, NiQuaternion(4, -FLT_MAX, 6, 7), -FLT_MAX));
+    empty.m_kPosition = NiPoint3(9, 10, 11);
+    empty.m_kRotation = NiQuaternion(12, 13, 14, 15);
+    value = original;
+    assert(cached.UpdateTransform(7, nullptr, value) && value == makeTransform(9, 10, 11, seed, 8));
+    empty.m_uFlags |= 0x20;
+    assert(cached.UpdateTransform(7, nullptr, value) && value == makeTransform(9, 10, 11, empty.m_kRotation, 8));
+    assert(empty.m_uFlags == 0x23 && empty.m_fLastTime == 7 && empty.m_fZValue == -FLT_MAX);
+
+    const auto saved = FnvKeys::registry;
+    constexpr auto linear = NiAnimationKey::LINKEY;
+    constexpr unsigned slot = NiAnimationKey::POSKEY * FnvKeys::Modes + linear;
+    FnvKeys::registry.sizes[slot] = sizeof(PositionKeyInterpolator);
+    FnvKeys::Set(slot, FnvKeys::Interpolate, NiLinPosKey_Interpolate);
+    FnvKeys::Set(slot, FnvKeys::Derivative1, NiLinPosKey_InterpolateD1);
+    FnvKeys::Set(slot, FnvKeys::Derivative2, NiNoInterp::Position);
+    FnvKeys::RegisterTrack(linear);
+    {
+        PositionKeyInterpolator points[2]{};
+        points[0].m_fTime = 0;
+        points[1].m_fTime = 1;
+        points[0].m_kPositionValue = NiPoint3(0, 2, 3);
+        points[1].m_kPositionValue = NiPoint3(8, 2, 3);
+        NiPointer<NiPosData> position(new NiPosData{});
+        position->SetKeys(points, 2, linear);
+        NiPointer<NiFloatData> percent(new NiFloatData);
+        auto allocate = FnvKeys::FloatOp<void* (*)(unsigned)>(FnvKeys::Allocate, linear);
+        auto* keys = static_cast<TimedAnimationKey*>(allocate(2));
+        const float fields[] = {0, 0, 4, 1};
+        std::memcpy(keys, fields, sizeof(fields));
+        percent->ReplaceAnim(keys, 2, linear);
+        NiPathInterpolator path(position.m_pObject, percent.m_pObject);
+        NiInterpolator& live = path;
+        path.m_fLastTime = 9;
+        path.m_uFlags |= 0x20;
+        value = original;
+        assert(live.UpdateTransform(2, nullptr, value) && value == makeTransform(4, 2, 3, NiQuaternion::IDENTITY, 8));
+        assert(path.m_fLastTime == 9 && path.m_fZValue == 2 && path.m_uFlags == 0x23);
+        // A3F126 checks +08, but A3F2E4 stores +58. A repeat still samples this path.
+        points[1].m_kPositionValue.x = 16;
+        assert(live.UpdateTransform(2, nullptr, value) && value.m_kTranslate == 8);
+        assert(path.m_kPosition.x == 8 && path.m_fLastTime == 9 && path.m_fZValue == 2);
+        position->SetKeys(nullptr, 0, NiAnimationKey::NOINTERP);
+    }
+    FnvKeys::registry = saved;
+}
+
 void checkAccumulatedUpdates()
 {
     // The child records sample order; all accumulation and cycle logic is production code.
@@ -2071,6 +2170,7 @@ int main()
     checkRotDataStreams();
     std::puts("Win32 rotation data: factory, linear, STEP and Euler streams, equality and cleanup passed");
     checkPathStreams();
+    checkPathUpdate();
     std::puts("Win32 path: two deferred links, 24-byte record, percent timing and ownership passed");
     checkScalarPoses();
     checkFloatSampling();
@@ -2112,7 +2212,9 @@ int main()
     std::puts("Win32 Point3 blend: factory, XYZ streams, clone byte, slot 37 and reciprocal scaling passed");
     checkLegacy();
     checkTransformMath();
+    checkAccumulatedClear();
     checkAccumulatedUpdates();
+    std::puts("Win32 transforms: channel validity, clear for zero through two children and path cache passed");
     std::puts("Win32 accumulated blend: hierarchical and plain transforms, add/remove, rewind and managed updates passed");
     checkAccumulatedObject();
     checkAccumulated(false);

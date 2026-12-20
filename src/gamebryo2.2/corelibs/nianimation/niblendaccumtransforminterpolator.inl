@@ -14,9 +14,6 @@
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiRefObject.h"
-#include <string.h>
-
-#pragma intrinsic(memcpy)
 
 // @fnv 0x00496340
 // src: XBOX_DEBUG_PDB 0x00496340
@@ -26,17 +23,12 @@ void NiBlendAccumTransformInterpolator::ClearAccumulatedTransform()
 {
     if (m_ucInterpCount == 1)
     {
-        // A single interpolator contributes no accumulation, so the
-        // accumulated transform is left invalid.
-        NiQuatTransform kTransform;
-        // Preserve the original inline copy instead of calling the shared
-        // out-of-line assignment operator.
-        memcpy(&m_kAccumulatedTransformValue, &kTransform, sizeof(kTransform));
+        m_kAccumulatedTransformValue = NiQuatTransform();
     }
     else
     {
-        m_kAccumulatedTransformValue.GetTransformScale(const_cast<NiPoint3*>(&NiPoint3::ZERO));
-        m_kAccumulatedTransformValue.SetLocalRotation(const_cast<NiQuaternion*>(&NiQuaternion::IDENTITY));
+        m_kAccumulatedTransformValue.SetTranslate(NiPoint3::ZERO);
+        m_kAccumulatedTransformValue.SetRotate(NiQuaternion::IDENTITY);
         m_kAccumulatedTransformValue.SetScale(1.0f);
     }
     m_bReset = true;

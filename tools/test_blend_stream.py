@@ -41,12 +41,21 @@ SCALAR_BLEND_UPDATES = {
 
 
 ACCUM_UPDATES = {
+    QUAT: ('inline float QuaternionSqrt(', 'void NiQuaternion::FromRotationMatrix(const NiMatrix3&'),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
     ANIM + 'niquattransform.cpp': (
+        'void NiQuatTransform::SetTranslate(', 'void NiQuatTransform::SetRotate(', 'void NiQuatTransform::SetScale(',
+        'void NiQuatTransform::SetTranslateValid(', 'void NiQuatTransform::SetRotateValid(',
+        'void NiQuatTransform::SetScaleValid(', 'bool NiQuatTransform::IsTranslateXNotNegatedConstant(',
         'NiQuaternion NiQuaternion::operator*(const NiQuaternion&',
         'static NiQuatTransform ComposeTransforms(', 'static void InvertTransform(',
         'NiQuatTransform NiQuatTransform::HierApply(', 'NiQuatTransform NiQuatTransform::operator*(',
         'void NiQuatTransform::HierInvert(', 'void NiQuatTransform::Invert('),
+    ANIM + 'nipathinterpolator.cpp': (
+        'inline bool PointEquals(', 'inline void NiQuatTransform::MakeInvalid(',
+        'void NiPathInterpolator::FindKeyPair(', 'bool NiPathInterpolator::UpdateTransform('),
+    ANIM + 'niblendaccumtransforminterpolator.inl': (
+        'void NiBlendAccumTransformInterpolator::ClearAccumulatedTransform(',),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
         '__forceinline void InvalidateAccumulatedValue(',
         'unsigned char NiBlendAccumTransformInterpolator::AddInterpolatorItem(',
@@ -293,6 +302,8 @@ def path_bodies():
     return '\n'.join((
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiPathInterpolator::ms_RTTI(', end=';'),
         section(path, 'static const float kNegMax =', end=';'),
+        section(path, 'static const float kInvalidValue =', end=';'),
+        section(path, 'struct MyPosKey', 'static __forceinline MyPosKey* GetKey('),
         section(path, 'inline void NiPathInterpolator::SetBit(', 'inline bool NiPathInterpolator::TimeHasChanged(', end='}'),
         section(ANIM + 'niposkey.cpp', 'inline PointStorage ScaleCurveVector(', 'void __cdecl ComputeFrenetFrame('),
         section('src/fallout_shared/tesobjectweap.cpp', 'void __cdecl NiSinCos_004169a0(float fRadians,'),

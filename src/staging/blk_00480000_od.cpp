@@ -759,51 +759,6 @@ float __cdecl Animation_GetDuration_0(NiControllerSequence* apSequence)
     return g - f;
 }
 
-struct S00496440
-{
-    int m0;
-    int m1;
-    int m2;
-    void __thiscall NiQuatTransform_SetTranslate(const S00496440&);
-    void __thiscall FUN_00496440(bool);
-};
-// Copies p into this object and then calls FUN_00496440 with true.
-// @fnv 0x004963b0
-// src: COMMUNITY 0x004963b0
-// pdb: NiQuatTransform::SetTranslate | Animation.obj | debug, upstream name already matches, high
-// pdb params: kTranslate
-// pdb locals: bisgood
-void __thiscall S00496440::NiQuatTransform_SetTranslate(const S00496440& kTranslate)
-{
-    *this = kTranslate;
-    FUN_00496440(true);
-}
-
-struct FUN_00496470_shell
-{
-    void __thiscall FUN_00496470(bool);
-};
-struct FourInts
-{
-    int a;
-    int b;
-    int c;
-    int d;
-};
-struct S_004963e0
-{
-    char pad[12];
-    FourInts m;
-    void __thiscall SetFromFourInts(FourInts* p);
-};
-// Copies the four ints pointed to by p into m, then calls FUN_00496470 with true.
-// @fnv 0x004963e0
-void __thiscall S_004963e0::SetFromFourInts(FourInts* apValues)
-{
-    m = *apValues;
-    ((FUN_00496470_shell*)this)->FUN_00496470(true);
-}
-
 struct FUN_00497bc0_Class
 {
     void SaveFields_00497bc0(BGSSaveFormBuffer* buffer, int a);
