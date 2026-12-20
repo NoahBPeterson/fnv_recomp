@@ -1,4 +1,6 @@
 #include "../../include/BSStringT.h"
+#include "../../include/FalloutAudioMediaState.h"
+#include "fnv_native_task_interface.h"
 
 // src/staging/blk_00820000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -3073,7 +3075,6 @@ AudTimer* __cdecl AudGetTimer();
 unsigned int __cdecl AudMin(unsigned int a, unsigned int b);
 void __cdecl AudLock();
 void __cdecl AudUnlock();
-void __cdecl AudStrCpy(char* dst, unsigned int size, const char* src);
 void __cdecl AudPrint(const char* fmt, ...);
 int __cdecl AudStrStr(char* s, const char* sub);
 float __cdecl AudTargetVolume(int type, float value);
@@ -3094,37 +3095,6 @@ extern AudGuid DAT_0107caa8;
 extern AudGuid DAT_0107cac8;
 extern AudGuid DAT_0107cab8;
 
-extern float DAT_011dd300;
-extern float DAT_011dd304;
-extern float DAT_011dd308;
-extern float DAT_011dd30c;
-extern char DAT_011dd310;
-extern int DAT_011dd314;
-extern unsigned int DAT_011dd318;
-extern unsigned int DAT_011dd31c;
-extern unsigned int DAT_011dd320;
-extern unsigned int DAT_011dd324;
-extern unsigned int DAT_011dd328;
-extern unsigned int DAT_011dd32c;
-extern unsigned int DAT_011dd330;
-extern int DAT_011dd334;
-extern char DAT_011dd0f0[];
-
-extern float DAT_011dd338;
-extern float DAT_011dd33c;
-extern float DAT_011dd340;
-extern float DAT_011dd344;
-extern char DAT_011dd311;
-extern int DAT_011dd348;
-extern unsigned int DAT_011dd34c;
-extern unsigned int DAT_011dd350;
-extern unsigned int DAT_011dd354;
-extern unsigned int DAT_011dd358;
-extern unsigned int DAT_011dd35c;
-extern unsigned int DAT_011dd360;
-extern unsigned int DAT_011dd364;
-extern int DAT_011dd368;
-extern char DAT_011dd1f8[];
 
 // @fnv 0x00830b30
 // src: XBOX_RETAIL_PDB 0x00830b30
@@ -3199,7 +3169,7 @@ int __cdecl FalloutAudioMedia_ThreadProc(int* input)
         startTime = DAT_011dd318;
         fadeTimeNow = DAT_011dd328;
         fadeEnd2 = DAT_011dd32c;
-        AudStrCpy(path8, 0x104, DAT_011dd0f0);
+        TaskQueueInterface::CopyStringToBuffer(path8, sizeof path8, DAT_011dd0f0);
     }
     else
     {
@@ -3215,7 +3185,7 @@ int __cdecl FalloutAudioMedia_ThreadProc(int* input)
         startTime = DAT_011dd34c;
         fadeTimeNow = DAT_011dd35c;
         fadeEnd2 = DAT_011dd360;
-        AudStrCpy(path8, 0x104, DAT_011dd1f8);
+        TaskQueueInterface::CopyStringToBuffer(path8, sizeof path8, DAT_011dd1f8);
     }
     AudUnlock();
 
@@ -3510,7 +3480,7 @@ int __cdecl FalloutAudioMedia_ThreadProc(int* input)
         DAT_011dd308 = 0.0f;
         DAT_011dd30c = 0.0f;
         DAT_011dd310 = 0;
-        AudStrCpy(DAT_011dd0f0, 0x104, "NONE");
+        TaskQueueInterface::CopyStringToBuffer(DAT_011dd0f0, sizeof DAT_011dd0f0, "NONE");
         DAT_011dd314 = 0;
         DAT_011dd318 = 0;
         DAT_011dd31c = 0;
@@ -3528,7 +3498,7 @@ int __cdecl FalloutAudioMedia_ThreadProc(int* input)
         DAT_011dd340 = 0.0f;
         DAT_011dd344 = 0.0f;
         DAT_011dd311 = 0;
-        AudStrCpy(DAT_011dd1f8, 0x104, "NONE");
+        TaskQueueInterface::CopyStringToBuffer(DAT_011dd1f8, sizeof DAT_011dd1f8, "NONE");
         DAT_011dd348 = 0;
         DAT_011dd34c = 0;
         DAT_011dd350 = 0;

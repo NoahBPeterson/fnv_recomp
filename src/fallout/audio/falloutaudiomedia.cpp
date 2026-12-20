@@ -12,6 +12,40 @@
 #include "../../../include/MediaLocationController.h"
 #include "../../../include/MediaSet.h"
 #include "../../../include/SETTING_VALUE.h"
+#include "fnv_native_task_interface.h"
+
+// Shared, zero-initialized PC media storage. 0082FA30 writes the two
+// "NONE" markers on reset; neither path starts with that value at load.
+char DAT_011dd0f0[260];
+char DAT_011dd1f8[260];
+float DAT_011dd300;
+float DAT_011dd304;
+float DAT_011dd308;
+float DAT_011dd30c;
+char DAT_011dd310;
+char DAT_011dd311;
+unsigned long DAT_011dd314;
+unsigned int DAT_011dd318;
+unsigned int DAT_011dd31c;
+unsigned int DAT_011dd320;
+unsigned int DAT_011dd324;
+unsigned int DAT_011dd328;
+unsigned int DAT_011dd32c;
+unsigned int DAT_011dd330;
+int DAT_011dd334;
+float DAT_011dd338;
+float DAT_011dd33c;
+float DAT_011dd340;
+float DAT_011dd344;
+unsigned long DAT_011dd348;
+unsigned int DAT_011dd34c;
+unsigned int DAT_011dd350;
+unsigned int DAT_011dd354;
+unsigned int DAT_011dd358;
+unsigned int DAT_011dd35c;
+unsigned int DAT_011dd360;
+unsigned int DAT_011dd364;
+int DAT_011dd368;
 
 // @fnv 0x008304a0
 // pdb: FalloutAudioMedia::MediaClose | FalloutAudioMedia.obj | retail, call graph (shared callers), medium
@@ -338,9 +372,6 @@ bool __cdecl FalloutAudioMedia_MediaIsPlaying(unsigned long aeType, bool abInclu
     return ret;
 }
 
-extern int DAT_011dd324;
-extern int DAT_011dd358;
-extern int DAT_011dd36c;
 
 // @fnv 0x00830970
 // src: COMMUNITY 0x00830970
@@ -367,9 +398,6 @@ int __cdecl FalloutAudioMedia_MediaGetSubDuration(int aeType)
 }
 
 namespace fnv_00830a20 {
-extern unsigned long DAT_011dd31c;
-extern unsigned long DAT_011dd350;
-extern unsigned long DAT_011dd36c;
 
 // @fnv 0x00830a20
 // src: COMMUNITY 0x00830a20
@@ -417,13 +445,6 @@ void __cdecl FalloutAudioMedia_MediaAccessLeave()
 }  // namespace fnv_00830490
 
 float __cdecl ComputeAttenuatedVolume(int, float);
-extern float DAT_011dd30c;
-extern int DAT_011dd318;
-extern float DAT_011dd344;
-extern int DAT_011dd34c;
-extern int DAT_011dd350;
-extern int DAT_011dd36c;
-extern unsigned long DAT_011dd31c;
 
 // @fnv 0x008304f0
 // src: COMMUNITY 0x008304f0
@@ -487,9 +508,6 @@ void __cdecl FalloutAudioMedia_MediaMenuPause()
     FalloutAudioMedia_MediaAccessLeave();
 }
 
-extern int DAT_011dd36c;
-extern int DAT_011dd320;
-extern int DAT_011dd354;
 
 // @fnv 0x008308c0
 // src: COMMUNITY 0x008308c0
@@ -865,10 +883,6 @@ struct S2f760
     void CopyAndSleep(void const*);
 };
 
-struct TaskQueueInterface
-{
-    static void __cdecl CopyStringToBuffer(char*, unsigned int, char const*);
-};
 
 struct GlobalObject_0096a2d0
 {
@@ -880,16 +894,7 @@ float __cdecl ComputeAttenuatedVolume(int, float);
 
 extern int DAT_011a163c;
 extern unsigned char DAT_011dcfa5;
-extern char DAT_011dd0f0[260];
-extern char DAT_011dd1f8[260];
 extern S2f760* DAT_011dd1f4;
-extern float DAT_011dd30c;
-extern int DAT_011dd318;
-extern float DAT_011dd344;
-extern int DAT_011dd330;
-extern int DAT_011dd34c;
-extern int DAT_011dd364;
-extern int DAT_011dd36c;
 extern int DAT_011dd3c8;
 extern GlobalObject_0096a2d0 g_011dd3c4;
 
@@ -954,7 +959,7 @@ void __cdecl PlayAudioMedia(int aeMediaType, char const* apFileName, unsigned in
         DAT_011dd30c = afAttenuation;
         DAT_011dd310 = static_cast<char>((abLoop ? 0x20 : 0) | 0x10);
 
-        TaskQueueInterface::CopyStringToBuffer(DAT_011dd0f0, 0x104, apFileName);
+        ::TaskQueueInterface::CopyStringToBuffer(DAT_011dd0f0, sizeof DAT_011dd0f0, apFileName);
 
         DAT_011dd314 = static_cast<unsigned long>(aeMediaType);
         DAT_011dd318 = static_cast<int>(auiSynchTime);
@@ -981,7 +986,7 @@ void __cdecl PlayAudioMedia(int aeMediaType, char const* apFileName, unsigned in
         DAT_011dd344 = afAttenuation;
         DAT_011dd311 = static_cast<char>((abLoop ? 0x20 : 0) | 0x10);
 
-        TaskQueueInterface::CopyStringToBuffer(DAT_011dd1f8, 0x104, apFileName);
+        ::TaskQueueInterface::CopyStringToBuffer(DAT_011dd1f8, sizeof DAT_011dd1f8, apFileName);
 
         DAT_011dd348 = static_cast<unsigned long>(aeMediaType);
         DAT_011dd34c = static_cast<int>(auiSynchTime);

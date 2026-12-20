@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Run the native Win32 media reset paths without starting playback or loading assets."""
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from build_x64 import ROOT, find_msvc
+from link_x64 import is_native_image
+from test_pass_pool import native, section
+
+
+def run():
+    media = 'src/fallout/audio/falloutaudiomedia.cpp'
+    worker = native('src/staging/blk_00820000_od.cpp')
+    start = worker.index('    if (channel == 0 && id2 == DAT_011dd334)')
+    end = worker.index('    DAT_011dd370 = DAT_011dd370 - 1;', start)
+    bodies = [
+        section(media, 'char DAT_011dd0f0[260];', 'int DAT_011dd368;', end=';'),
+        section('tools/x64/fnv_native_media_threads.cpp', 'int DAT_011dd36c = 0;', end=';'),
+        section('src/fallout/misc/taskqueueinterface.cpp', 'void TaskQueueInterface::CopyStringToBuffer('),
+        section('src/fallout/interface/menus/startmenu.cpp', 'void __cdecl FalloutAudioMedia_MediaClear()'),
+    ]
+    cl, env = find_msvc('x86')
+    support = ROOT / 'tools/x64'
+    with TemporaryDirectory(prefix='fnv-media-') as temp:
+        out = Path(temp)
+        (out / 'media_state.inl').write_text('\n'.join(bodies), encoding='latin1')
+        (out / 'worker_finish.inl').write_text(worker[start:end], encoding='latin1')
+        for optimization in ('/Od', '/O2'):
+            image = out / ('media-' + optimization[1:] + '.exe')
+            subprocess.run([
+                cl, '/nologo', '/std:c++17', '/EHsc', '/MT', optimization,
+                '/I' + str(out), '/I' + str(ROOT / 'include'),
+                str(support / 'media_state_smoke.cpp'), '/Fe:' + str(image),
+                '/link', '/MACHINE:X86', '/INCREMENTAL:NO',
+            ], cwd=out, env=env, check=True)
+            if not is_native_image(image, 'x86'):
+                raise RuntimeError('Expected a Win32 test image')
+            subprocess.run([image], cwd=out, env=env, check=True, timeout=10)
+
+
+if __name__ == '__main__':
+    run()

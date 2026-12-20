@@ -1396,8 +1396,7 @@ class TESSound;
 #include "../../../../include/MEDIATYPE.h"
 extern bool DAT_011a0295;
 extern bool DAT_011da0c9;
-extern float DAT_011dd300;
-extern float DAT_011dd338;
+#include "../../../../include/FalloutAudioMediaState.h"
 extern double DAT_01073fb8;
 extern double DAT_0101db88;
 extern const double runtimeInitializationDouble5;

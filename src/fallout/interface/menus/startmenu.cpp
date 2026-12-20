@@ -4,6 +4,8 @@
 
 #include "../../../../include/SettingT.h"
 #include "../../../../include/BSFadeMultipliers.h"
+#include "../../../../include/FalloutAudioMediaState.h"
+#include "fnv_native_task_interface.h"
 // fallout/interface/menus/startmenu.cpp: StartMenu, BGSSaveLoadUI_startmenu, StartMenu_Wrap, ListBox_Option and more (184 functions)
 
 #include "../../../../include/NiMemObject.h"
@@ -1181,44 +1183,6 @@ bool __fastcall ListBox_BGSSaveLoadFileEntry_IsEnabled(void* pThis)
 }
 }  // namespace fnv_007d88a0
 
-// pdb: class TaskQueueInterface, size 0x10 (here 0x1), 4 members
-class TaskQueueInterface
-{
-  public:
-    static void __cdecl CopyStringToBuffer(char*, unsigned int, char const*);
-};
-
-extern char DAT_011dd0f0;
-extern char DAT_011dd1f8;
-extern float DAT_011dd300;
-extern float DAT_011dd304;
-extern float DAT_011dd308;
-extern float DAT_011dd30c;
-extern char DAT_011dd310;
-extern char DAT_011dd311;
-extern unsigned long DAT_011dd314;
-extern int DAT_011dd318;
-extern int DAT_011dd31c;
-extern int DAT_011dd320;
-extern int DAT_011dd324;
-extern unsigned long DAT_011dd328;
-extern unsigned long DAT_011dd32c;
-extern int DAT_011dd330;
-extern unsigned long DAT_011dd334;
-extern float DAT_011dd338;
-extern float DAT_011dd33c;
-extern float DAT_011dd340;
-extern float DAT_011dd344;
-extern unsigned long DAT_011dd348;
-extern int DAT_011dd34c;
-extern int DAT_011dd350;
-extern int DAT_011dd354;
-extern int DAT_011dd358;
-extern unsigned long DAT_011dd35c;
-extern unsigned long DAT_011dd360;
-extern int DAT_011dd364;
-extern unsigned long DAT_011dd368;
-extern int DAT_011dd36c;
 
 // @fnv 0x0082fa30
 // src: XBOX_RETAIL_PDB 0x0082fa30
@@ -1230,7 +1194,7 @@ void __cdecl FalloutAudioMedia_MediaClear()
     DAT_011dd308 = 0.0f;
     DAT_011dd30c = 0.0f;
     DAT_011dd310 = 0;
-    TaskQueueInterface::CopyStringToBuffer(&DAT_011dd0f0, 0x104, "NONE");
+    TaskQueueInterface::CopyStringToBuffer(DAT_011dd0f0, sizeof DAT_011dd0f0, "NONE");
     DAT_011dd314 = 0;
     DAT_011dd318 = 0;
     DAT_011dd31c = 0;
@@ -1245,7 +1209,7 @@ void __cdecl FalloutAudioMedia_MediaClear()
     DAT_011dd340 = 0.0f;
     DAT_011dd344 = 0.0f;
     DAT_011dd311 = 0;
-    TaskQueueInterface::CopyStringToBuffer(&DAT_011dd1f8, 0x104, "NONE");
+    TaskQueueInterface::CopyStringToBuffer(DAT_011dd1f8, sizeof DAT_011dd1f8, "NONE");
     DAT_011dd348 = 0;
     DAT_011dd34c = 0;
     DAT_011dd350 = 0;

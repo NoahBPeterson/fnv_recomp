@@ -264,6 +264,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E278: Register typed position and rotation insertion callbacks (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E279: Share animation bounds and subsequence copying across six data types (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
+| E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -352,6 +353,10 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E281: Local integration on phase-one 85676127, with recovery 710da93 imported at d73c95ab. Fresh Win32 generation showed three stale NiTimeController callers missed by earlier incremental builds. c2d66bc2 restores 00A80610 slot 42 before following the next controller, 005FB940 death-item copy at actor-data +1C, and 0060AB1B cached SHADE slot 3 with the signed 8..12 check on both eyes and texture slot 63. The latter two are verified by PC and compiled instructions, not gameplay. Win32 Lighting30, UV, cube/mesh dispatch (40 cases including controller redirection), and 6,925 CRT relocations passed. 255 Bethesda combinations duplicate-free; eight together 4,476 missing, with Gamebryo 4,269; 82-provider standalone linked.
+- E281 media: 0082FA30 writes two 260-byte paths, eight floats, two flag bytes and eighteen DWORDs, then resets the existing selector. The four source units share these globals. The two menu, two open and four worker copies reach 00406D30. Win32 test_media_state /Od and /O2 verified zero-initialization, full-length paths, stale completion, per-channel and repeated clearing. Does not prove playback: check media lock acquisition at 008304A0 separately. Keep 011DD312/313, thread state and lock out of MediaClear.
+- Versus the independent phase cycle 004 (122,946/610), the integrated pre-media link removed 5,327 unresolved spellings and 16 duplicates but exposed 18 spellings: 17 class/struct NiStream changes and the previously documented E101 SpawnedBase conflict. All 18 were already unresolved in E280. Reaching MediaClear exposed 28 already-missing globals in the depth-six trace; E281 resolves these plus both flags.
 
 - E280: Verified 33 allocation/copy/delete registrations, eight insertion handlers, 6,925 x86 CRT relocations and 17 PC owners. Real Win32 /Od and /O2 allocator and CopySequence tests cover the 11 nonempty position/rotation/color/bool modes, zero-count prefixes, control fields, Boolean padding, source preservation and cleanup. Shared record layouts have eight generated size checks. PC 00A3D886 assumes ordinary key allocation succeeds even when the callback can return null; out-of-memory handling remains outside this parity pass, not exercised. The strict game still cannot start.
 
@@ -1131,6 +1136,8 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | strict-E278 (4 rebuilt) | 117,689 | 597 | 1,181 | Strict -15/+0; duplicate sets and six-level frontier unchanged. Modular sets unchanged. All 255 Bethesda combinations duplicate-free. |
 | strict-E279 (8 rebuilt) | 117,678 | 597 | 1,181 | Strict -11/+0; duplicate and six-level frontier sets unchanged. All modular sets unchanged; 255 Bethesda combinations duplicate-free. |
 | strict-E280 (5 rebuilt) | 117,654 | 597 | 1,181 | Strict -24/+0: 18 callback names plus 6 dependencies, duplicate and frontier sets unchanged. All modular sets unchanged, 255 Bethesda combinations duplicate-free. |
+| int280/strict-x86 (2,986 + 3 retries) | 117,637 | 594 | 1,208 | Strict -17/+0 vs E280, duplicates -3/+0. Frontier -1/+28 behind the corrected media call. |
+| int281/strict-x86 (5 rebuilt) | 117,574 | 594 | 1,178 | Strict -63/+0 (61 globals, two copy functions); duplicates unchanged. Frontier -30/+0. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1186,6 +1193,12 @@ The strict relinks layer the listed reports in order using `--override out/win32
 The matrix rebuild removed three duplicate names but exposed class/struct disagreement on NiStream in NiMatrix3::LoadBinary and SaveBinary. The animation link resolves both. No additions against ordered. PC 00a39720/00a3a4f0 store two transforms and a rotation per allocated slot, not the runtime time. PC 00a362f0 constructs each 104-byte slot; 00fb4b60 initializes all four quaternion sentinels to -FLT_MAX. Use out/win32-dec14-full-matrix as the fresh base for subsequent overrides.
 
 ## Reproduce from the repository root
+
+E281 uses a full Win32 build, with the successful three-unit retry as an explicit link override. Later links also supply the numbered partial reports in order. New clean builds do not need those historical overrides.
+
+```powershell
+py -3 -B tools/test_media_state.py
+```
 
 ```powershell
 py -3 -B tools/build_native_modules.py --jobs 6

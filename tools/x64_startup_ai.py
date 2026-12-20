@@ -135,12 +135,11 @@ def port_media_threads(source, path):
             ('namespace fnv_anon_falloutaudiomedia {}', '#include "../../../include/SettingT_GameSettingCollection_.h"'),
             ('struct FUN_0082f950_shell', 'extern "C" __declspec(dllimport) int __stdcall SetEvent'),
             ('struct FAMThread : BSThread', 'namespace fnv_008300c0 {'),
-            ('struct EmptyType\n{', 'struct TaskQueueInterface\n{'),
-            ('struct GlobalObject_0096a2d0\n{', 'void _FNV_Warning'),
+            ('struct EmptyType\n{', 'void _FNV_Warning'),
         ):
             source = replace_region(source, start, end)
         source = re.sub(r'(?m)^extern (?:int|unsigned long|S2f760\*|GlobalObject_0096a2d0) '
-                        r'(?:DAT_011dd36c|DAT_011a163c|DAT_011dd3c8|DAT_011dd1f4|g_011dd3c4);\n', '', source)
+                        r'(?:DAT_011a163c|DAT_011dd3c8|DAT_011dd1f4|g_011dd3c4);\n', '', source)
         source = source.replace('    EmptyType* pTask;', '')
         source = replace_region(source, '    pTask = reinterpret_cast<EmptyType*>(', '    if (DAT_011dd36c == 0)',
                                 '''    const auto now = reinterpret_cast<FORenderedMenu*>(

@@ -4,28 +4,11 @@
 
 
 #include "../../../include/MEDIATYPE.h"
+#include "../../../include/FalloutAudioMediaState.h"
 
 unsigned long GetCurrentThreadId();
 void FalloutAudioMedia_MediaAccessLeave();
-void __cdecl FalloutAudioMedia_MediaClear();
-
-extern char DAT_011dd310;
-extern char DAT_011dd311;
 extern unsigned char DAT_011dd313;
-extern unsigned long DAT_011dd314;
-extern unsigned long DAT_011dd334;
-extern unsigned long DAT_011dd348;
-extern unsigned long DAT_011dd368;
-extern float DAT_011dd300;
-extern float DAT_011dd304;
-extern float DAT_011dd308;
-extern unsigned long DAT_011dd328;
-extern unsigned long DAT_011dd32c;
-extern float DAT_011dd338;
-extern float DAT_011dd33c;
-extern float DAT_011dd340;
-extern unsigned long DAT_011dd35c;
-extern unsigned long DAT_011dd360;
 // pdb: class FalloutAudioMedia, size 0x1, 0 members
 class FalloutAudioMedia
 {

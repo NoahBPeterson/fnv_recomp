@@ -1,0 +1,90 @@
+// Compiled with the production storage, copy, reset and per-channel teardown.
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include "FalloutAudioMediaState.h"
+#include "fnv_native_task_interface.h"
+#include "media_state.inl"
+
+// The production thread only clears its slot if the command is still current.
+static void Finish(int channel, int id2)
+{
+#include "worker_finish.inl"
+}
+
+struct Channel
+{
+    char (*path)[260];
+    float *volume, *base, *target, *attenuation;
+    char* flags;
+    unsigned long* type;
+    unsigned *start, *position, *duration, *length, *fade, *end, *tick;
+    int* track;
+
+    void Seed(int n) const
+    {
+        char full[260];
+        std::memset(full, '0' + n, 259);
+        full[259] = 0;
+        TaskQueueInterface::CopyStringToBuffer(*path, sizeof *path, full);
+        *volume = *base = *target = *attenuation = static_cast<float>(n);
+        *flags = static_cast<char>(n);
+        *type = *start = *position = *duration = *length = *fade = *end = *tick = n;
+        *track = n;
+    }
+
+    void Check(unsigned n, bool cold = false) const
+    {
+        assert(*volume == n && *base == n && *target == n && *attenuation == n);
+        assert(*flags == n && *type == n && *start == n && *position == n);
+        assert(*duration == n && *length == n && *fade == n && *end == n && *tick == n);
+        assert(*track == static_cast<int>(n));
+        if (n)
+        {
+            for (int i = 0; i < 259; ++i)
+                assert((*path)[i] == '0' + n);
+            assert((*path)[259] == 0);
+        }
+        else if (cold)
+            for (char c : *path) assert(c == 0);
+        else
+            assert(std::memcmp(*path, "NONE", 5) == 0);
+    }
+};
+
+int main()
+{
+    const Channel first{&DAT_011dd0f0, &DAT_011dd300, &DAT_011dd304, &DAT_011dd308, &DAT_011dd30c,
+                        &DAT_011dd310, &DAT_011dd314, &DAT_011dd318, &DAT_011dd31c, &DAT_011dd320,
+                        &DAT_011dd324, &DAT_011dd328, &DAT_011dd32c, &DAT_011dd330, &DAT_011dd334};
+    const Channel second{&DAT_011dd1f8, &DAT_011dd338, &DAT_011dd33c, &DAT_011dd340, &DAT_011dd344,
+                         &DAT_011dd311, &DAT_011dd348, &DAT_011dd34c, &DAT_011dd350, &DAT_011dd354,
+                         &DAT_011dd358, &DAT_011dd35c, &DAT_011dd360, &DAT_011dd364, &DAT_011dd368};
+    first.Check(0, true);
+    second.Check(0, true);
+    assert(DAT_011dd36c == 0);
+    DAT_011dd36c = 1;
+    first.Seed(5);
+    second.Seed(7);
+    Finish(0, 7);
+    Finish(1, 5);
+    first.Check(5);
+    second.Check(7);
+    Finish(1, 7);
+    first.Check(5);
+    second.Check(0);
+    second.Seed(7);
+    Finish(0, 5);
+    first.Check(0);
+    second.Check(7);
+    assert(DAT_011dd36c == 1);
+    first.Seed(5);
+    for (int i = 0; i < 2; ++i)
+    {
+        FalloutAudioMedia_MediaClear();
+        first.Check(0);
+        second.Check(0);
+        assert(DAT_011dd36c == 0);
+    }
+    std::puts("Win32 media: 30 fields, cold state, full paths, stale commands, isolated and repeated resets passed");
+}
