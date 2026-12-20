@@ -10,7 +10,7 @@
 #include "../../../../include/NiPSysModifierCtlr.h"
 #include "../../../../include/NiTrackStream.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/NiTransformController.h"
+#include "../../../../include/NiCloningProcess.h"
 // src/gamebryo2.2/corelibs/nianimation/nifloatsextradatacontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nifloatsextradatacontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
@@ -218,8 +218,7 @@ void __fastcall UpdateFloatsExtraDataController(NiFloatsExtraDataController* con
 void __fastcall CopyFloatsExtraDataController(
     NiFloatsExtraDataController* controller, void*, NiFloatsExtraDataController* pkDest, void* kCloning)
 {
-    reinterpret_cast<NiTransformController*>(controller)->CopyMemberData(
-        reinterpret_cast<NiTransformController*>(pkDest), kCloning);
+    controller->NiSingleInterpController::CopyMemberData(pkDest, *static_cast<CloningProcess*>(kCloning));
     char* pcName = controller->m_kExtraDataName.m_kHandle;
     if (pkDest->m_kExtraDataName.m_kHandle != pcName)
     {

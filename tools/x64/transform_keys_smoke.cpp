@@ -55,6 +55,7 @@
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
 #include "NiViewerStrings.h"
+#include "NiControllerTypes.h"
 #include <fnv_native_animation_tracks.inl>
 #include "ni_clone_maps_smoke.inl"
 // Exercise only the link methods on their common, typed controller storage.

@@ -7,15 +7,9 @@
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiObjectNET.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/StrArr.h"
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-// Base implementations not yet declared by the shared NiInterpController header.
-void __cdecl NiInterpController_RegisterStreamables(int arg);
-void NiInterpController_SaveBinary();
-unsigned short __cdecl NiInterpController_IsEqual(void*, void*);
-void FUN_00a2f980();
 
 // Calls the base NiTimeController::ProcessClone, then forwards the clone process to the interpolator if one is set.
 // @fnv 0x00a38f50
@@ -108,7 +102,7 @@ void NiSingleInterpController::SetActiveTimeRange(float m_fStartTime, float m_fM
 // pdb params: kStream
 bool NiSingleInterpController::RegisterStreamables(NiStream& kStream)
 {
-    if (!reinterpret_cast<bool(__thiscall*)(NiInterpController*, NiStream&)>(&NiInterpController_RegisterStreamables)(this, kStream))
+    if (!NiInterpController::RegisterStreamables(kStream))
         return false;
     NiInterpolator* pkInterp = m_spInterpolator.m_pObject;
     if (pkInterp)
@@ -121,7 +115,7 @@ bool NiSingleInterpController::RegisterStreamables(NiStream& kStream)
 // pdb params: kStream
 void NiSingleInterpController::SaveBinary(NiStream& kStream)
 {
-    reinterpret_cast<void(__thiscall*)(NiInterpController*, NiStream&)>(&NiInterpController_SaveBinary)(this, kStream);
+    NiInterpController::SaveBinary(kStream);
     kStream.SaveLinkID(reinterpret_cast<const NiObject*>(m_spInterpolator.m_pObject));
 }
 
@@ -130,13 +124,8 @@ void NiSingleInterpController::SaveBinary(NiStream& kStream)
 // pdb params: pkStrings
 void NiSingleInterpController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    StrArr* pkStrings = reinterpret_cast<StrArr*>(strings);
-    reinterpret_cast<void(__thiscall*)(NiInterpController*, StrArr*)>(&FUN_00a2f980)(this, pkStrings);
-    char* psz = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::SingleInterp.m_pcName);
-    unsigned int uiIdx = pkStrings->m_usSize;
-    if (uiIdx >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(uiIdx + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(uiIdx, psz);
+    NiInterpController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::SingleInterp.m_pcName));
     NiInterpolator* pInterp = m_spInterpolator.m_pObject;
     if (pInterp)
         pInterp->GetViewerStrings(strings);
@@ -174,7 +163,7 @@ void NiSingleInterpController::SetInterpolator(NiInterpolator* pkInterpolator, u
 bool NiSingleInterpController::IsEqual(NiObject* pkObject) const
 {
     NiSingleInterpController* other = static_cast<NiSingleInterpController*>(pkObject);
-    if (!reinterpret_cast<bool(__thiscall*)(const NiInterpController*, NiObject*)>(&NiInterpController_IsEqual)(this, pkObject))
+    if (!NiInterpController::IsEqual(pkObject))
         return false;
     if ((m_spInterpolator.m_pObject && !other->m_spInterpolator.m_pObject) ||
         (!m_spInterpolator.m_pObject && other->m_spInterpolator.m_pObject))
@@ -189,7 +178,24 @@ bool NiSingleInterpController::IsEqual(NiObject* pkObject) const
     return true;
 }
 
-extern "C" short DAT_01096320;
+// PC 01096320 is the shared no-match value.
+const unsigned short NiInterpController::INVALID_INDEX = 0xffff;
+
+// PC slots 45-47: one unnamed interpolator, C-string lookup always selects it.
+unsigned short NiSingleInterpController::GetTargetCount() const
+{
+    return 1;
+}
+
+const char* NiSingleInterpController::GetTargetName(unsigned short) const
+{
+    return nullptr;
+}
+
+unsigned short NiSingleInterpController::GetTargetIndex(const char*) const
+{
+    return 0;
+}
 
 // @fnv 0x00a39080
 // pdb: NiSingleInterpController::GetInterpolatorIndexFx | NiSingleInterpController.obj | debug, vtable slot, medium
@@ -201,23 +207,14 @@ unsigned short NiSingleInterpController::GetTargetIndex(const NiFixedString& id)
     {
         return 0;
     }
-    return DAT_01096320;
+    return NiInterpController::INVALID_INDEX;
 }
 
-static inline unsigned short GetControllerField(const NiTimeController* controller, unsigned short mask, unsigned short position)
-{
-    return (controller->m_uiObjectFlags & mask) >> position;
-}
-
-static inline bool IsManagerControlled(const NiTimeController* controller)
-{
-    return (bool)(GetControllerField(controller, NiTimeController::MANAGERCONTROLLED_MASK, 5) & 1);
-}
 
 // @fnv 0x00a38ec0
 void NiSingleInterpController::AdvanceControllerTime()
 {
-    if (IsManagerControlled(this))
+    if (m_uiObjectFlags & MANAGERCONTROLLED_MASK)
         return;
     NiInterpController::AdvanceControllerTime();
     NiInterpolator* interpolator = m_spInterpolator.m_pObject;
@@ -234,22 +231,15 @@ void NiSingleInterpController::LinkObject(NiStream& stream)
 }
 
 // @fnv 0x00a35870
-// src: XBOX_PDB 0x00a35870
-// pdb: BSMultiTargetTreadTransfController::SaveBinary | BSMultiTargetTreadTransfController.obj | debug, upstream name already matches, high
-// pdb params: arStream
-void __fastcall BSMultiTargetTreadTransfController_SaveBinary(NiInterpController* controller, void*, NiStream& arStream)
+void BSMultiTargetTreadTransfController::SaveBinary(NiStream& stream)
 {
-    reinterpret_cast<void(__thiscall*)(NiInterpController*, NiStream&)>(&NiInterpController_SaveBinary)(controller, arStream);
+    NiInterpController::SaveBinary(stream);
 }
 
 // @fnv 0x00a35880
-// src: XBOX_PDB 0x00a35880
-// pdb: BSMultiTargetTreadTransfController::IsEqual | BSMultiTargetTreadTransfController.obj | debug, upstream name already matches, high
-// pdb params: apObject
-// pdb locals: bret
-unsigned short __cdecl BSMultiTargetTreadTransfController_IsEqual(void* param1, void* param2)
+bool BSMultiTargetTreadTransfController::IsEqual(NiObject* object) const
 {
-    return NiInterpController_IsEqual(param1, param2);
+    return NiInterpController::IsEqual(object);
 }
 
 // @fnv 0x00a35890
@@ -261,11 +251,7 @@ unsigned short __fastcall BSMultiTargetTreadTransfController_GetInterpolatorCoun
 }
 
 // @fnv 0x00a35860
-// src: XBOX_PDB 0x00a35860
-// pdb: BSMultiTargetTreadTransfController::RegisterStreamables | BSMultiTargetTreadTransfController.obj | debug, upstream name already matches, high
-// pdb params: arStream
-// pdb locals: bret
-void __cdecl BSMultiTargetTreadTransfController_RegisterStreamables(int arStream)
+bool BSMultiTargetTreadTransfController::RegisterStreamables(NiStream& stream)
 {
-    NiInterpController_RegisterStreamables(arStream);
+    return NiInterpController::RegisterStreamables(stream);
 }

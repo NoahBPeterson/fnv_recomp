@@ -352,7 +352,16 @@ def bodies():
                 'inline unsigned int NiStream::GetFileVersion() const', end=' }'),
         section(MAIN + 'nitimecontroller.h', 'template <class T> void NiBinaryStreamLoad(',
                 'template <class T> void ReadBinaryValue('),
+        section('tools/x64/fnv_native_scene_names.inl', 'NiRTTI DAT_011f49e4(', 'NiRTTI Force(', end='\n}'),
+        section('tools/x64/fnv_native_scene_stream.cpp', 'void NiTimeController::CopyMemberData(',
+                'void NiInterpController::CopyMemberData('),
+        section(ANIM + 'nitransformcontroller_o2_variant.cpp', 'void NiSingleInterpController::CopyMemberData('),
+        section('src/gamebryo2.2/corelibs/niparticle/nipsysresetonloopctlr.cpp', 'bool NiInterpController::RegisterStreamables(',
+                'void NiInterpController::SaveBinary('),
+        section('src/gamebryo2.2/corelibs/niparticle/nipsysresetonloopctlr.cpp', 'bool NiInterpController::IsEqual('),
+        section(ANIM + 'niinterpcontroller.cpp', 'void NiInterpController::GetViewerStrings('),
         section(ANIM + 'nisingleinterpcontroller.cpp', 'void NiSingleInterpController::LoadBinary('),
+        section(ANIM + 'nisingleinterpcontroller.cpp', 'void NiSingleInterpController::SetInterpolator('),
         section(ANIM + 'nimaterialcolorcontroller.cpp', 'inline unsigned int NiStream::version()', end=' }'),
         # NiPoint3InterpController::vf59 has no provider. Keep both production bodies intact;
         # only rebind the receiver to the fixture's shared NiSingleInterpController prefix.

@@ -7,7 +7,6 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTimeController.h"
 #include "niinterpcontroller_decls.h"
-#include "../../../../include/StrArr.h"
 
 inline unsigned int NiBinaryStream::Read(void* buffer, unsigned int bytes)
 {
@@ -50,56 +49,20 @@ void NiInterpControllerTriple::ResetTriple()
     f2 = v;
 }
 
-class NiInterpControllerFlagCheck : public NiInterpController
-{
-  public:
-    void ResetIfFlagClear();
-};
-
 // @fnv 0x00a2f8f0
-void NiInterpControllerFlagCheck::ResetIfFlagClear()
+void NiInterpController::AdvanceControllerTime()
 {
-    unsigned char value = (unsigned char)m_uiObjectFlags;
-    for (int i = 0; i < 5; ++i)
-        value = (unsigned char)(value >> 1);
-    if (!(value & 1))
+    if (!(m_uiObjectFlags & MANAGERCONTROLLED_MASK))
     {
         m_fLoKeyTime = 0.0f;
         m_fHiKeyTime = 0.0f;
     }
 }
 
-// The shared controller headers do not declare these viewer-string helpers.
-// Inherit their storage from the shared controller instead of duplicating it.
-struct NiTimeControllerViewerStrings : NiTimeController
-{
-    void WriteControllerStrings(StrArr*);
-};
-extern "C" char* __cdecl NiGetViewerString(const char*, int);
-struct NiInterpControllerViewerStrings : NiTimeControllerViewerStrings
-{
-    void WriteManagerControlledFlag(StrArr*);
-};
-// Calls the base writer, then appends a string and an "IsManagerControlled" entry derived from bit 5 of flags to the stream.
 // @fnv 0x00a2f980
-// pdb: NiInterpController::GetViewerStrings | NiInterpController.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiInterpControllerViewerStrings::WriteManagerControlledFlag(StrArr* pkStrings)
+void NiInterpController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    WriteControllerStrings(pkStrings);
-    char* value = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::Interp.m_pcName);
-    unsigned int index = pkStrings->m_usSize;
-    if (index >= pkStrings->m_usMaxSize)
-    {
-        pkStrings->SetSize(pkStrings->m_usGrowBy + index);
-    }
-    pkStrings->SetAt(index, &value);
-    *(unsigned char*)&value = (m_uiObjectFlags >> 5) & 1;
-    value = NiGetViewerString("IsManagerControlled", *(int*)&value);
-    index = pkStrings->m_usSize;
-    if (index >= pkStrings->m_usMaxSize)
-    {
-        pkStrings->SetSize(pkStrings->m_usGrowBy + index);
-    }
-    pkStrings->SetAt(index, &value);
+    NiTimeController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::Interp.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString("IsManagerControlled", (m_uiObjectFlags & MANAGERCONTROLLED_MASK) != 0));
 }

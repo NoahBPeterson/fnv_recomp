@@ -25,10 +25,10 @@ UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
     UNTESTED(unsigned short T::GetTargetIndex(const char*) const) \
     UNTESTED(unsigned short T::GetTargetIndex(const NiFixedString&) const) \
     UNTESTED(NiInterpolator* T::GetInterpolator(unsigned short) const) \
-    UNTESTED(void T::SetInterpolator(NiInterpolator*, unsigned short)) \
     UNTESTED(void T::AdvanceControllerTime()) \
     UNTESTED(void T::SetActiveTimeRange(float, float))
 UNTESTED_INTERP(NiInterpController)
+UNTESTED(void NiInterpController::SetInterpolator(NiInterpolator*, unsigned short))
 UNTESTED_INTERP(NiSingleInterpController)
 #undef UNTESTED_INTERP
 UNTESTED(const char* NiInterpController::GetControllerID() const)

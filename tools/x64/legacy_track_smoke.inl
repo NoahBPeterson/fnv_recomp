@@ -26,6 +26,33 @@ void CheckLegacySettings()
     }
 }
 
+void CheckSingleControllerCopy()
+{
+    TestContext context;
+    NiSingleInterpController source{}, first{}, second{}, empty{};
+    NiPointer<NiInterpolator> old(new NiPoint3Interpolator);
+    NiPointer<NiInterpolator> original(new NiPoint3Interpolator);
+    first.SetInterpolator(old.m_pObject, 0);
+    assert(old->GetRefCount() == 2);
+    empty.CopyMemberData(&first, context);
+    assert(first.m_spInterpolator == old && old->GetRefCount() == 2);
+
+    source.SetInterpolator(original.m_pObject, 0);
+    source.m_fFrequency = -3.f;
+    source.CopyMemberData(&first, context);
+    NiInterpolator* cloned = first.m_spInterpolator.m_pObject;
+    assert(cloned && cloned != original.m_pObject && first.m_fFrequency == -3.f);
+    assert(old->GetRefCount() == 1 && cloned->GetRefCount() == 1);
+    NiObject* mapped = nullptr;
+    assert(NiObject::LookupClone(original.m_pObject, context, mapped) && mapped == cloned);
+    source.CopyMemberData(&second, context);
+    assert(second.m_spInterpolator.m_pObject == cloned && cloned->GetRefCount() == 2);
+    source.CopyMemberData(&first, context);
+    assert(first.m_spInterpolator.m_pObject == cloned && cloned->GetRefCount() == 2);
+    second.SetInterpolator(nullptr, 0);
+    assert(cloned->GetRefCount() == 1 && original->GetRefCount() == 2);
+}
+
 void CheckLegacyChildren()
 {
     LegacyLookSlots slots{};
@@ -117,6 +144,7 @@ void CheckLegacyTracks()
 {
     CheckLegacySettings();
     CheckLegacyChildren();
+    CheckSingleControllerCopy();
     CheckLegacyTransfer();
     std::puts("Win32 legacy conversion: 32 flag patterns, aliasing, look-at child ownership and key transfers passed");
 }

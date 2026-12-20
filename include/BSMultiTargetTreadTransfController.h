@@ -9,6 +9,9 @@ class BSMultiTargetTreadTransfController : public NiInterpController
 {
 public:
     const NiRTTI* GetRTTI() const override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
     virtual NiInterpolator* GetInterpolator(unsigned short index) const;
 
     TreadEntry* entries;

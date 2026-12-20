@@ -163,32 +163,15 @@ NiTransformInterpolator* S00a36100::NiTransformController_CreatePoseInterpolator
     return new NiTransformInterpolator(kTransform);
 }
 
-struct FUN_00a38ef0_Class : NiInterpController
-{
-    NiInterpolator* m_spControllerInterpolator;
-    void NiSingleInterpController_CopyMembers(FUN_00a38ef0_Class* pkDest, CloningProcess& kCloning);
-};
-
 // @fnv 0x00a38ef0
-// src: GAMEBRYO_LIB 0x00a38ef0
-// pdb: NiSingleInterpController::CopyMembers | NiSingleInterpController.obj | retail, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void FUN_00a38ef0_Class::NiSingleInterpController_CopyMembers(FUN_00a38ef0_Class* pkDest, CloningProcess& kCloning)
+void NiSingleInterpController::CopyMemberData(NiSingleInterpController* dest, CloningProcess& process)
 {
-    NiInterpController::CopyMemberData(pkDest, kCloning);
-
-    if (m_spControllerInterpolator != 0)
+    NiInterpController::CopyMemberData(dest, process);
+    if (NiInterpolator* source = m_spInterpolator.m_pObject)
     {
-        auto* pkNew = static_cast<NiInterpolator*>(m_spControllerInterpolator->CreateSharedClone(kCloning));
-        NiInterpolator* pkOld = pkDest->m_spControllerInterpolator;
-        if (pkOld != pkNew)
-        {
-            if (pkOld != 0)
-                pkOld->NiRefObject::DecRefCount();
-            pkDest->m_spControllerInterpolator = pkNew;
-            if (pkNew != 0)
-                pkNew->NiRefObject::IncRefCount();
-        }
+        auto* child = static_cast<NiInterpolator*>(source->CreateSharedClone(process));
+        // The PC routine replaces the single slot directly, without virtual dispatch.
+        dest->NiSingleInterpController::SetInterpolator(child, 0);
     }
 }
 

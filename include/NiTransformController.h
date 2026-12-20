@@ -26,7 +26,5 @@ public:
     virtual bool TargetIsRequired(NiObjectNET* target) const;
     virtual bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const;
 
-    void CopyMemberData(NiTransformController* clone, CloningProcess& process);
-    void CopyMemberData(NiTransformController* clone, void* process);
     bool IsTargetOfType(NiObjectNET* target) const;
 };

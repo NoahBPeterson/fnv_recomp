@@ -10,6 +10,7 @@ from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
+from test_blend_stream import PARTS as BLEND
 from test_pass_pool import section
 from test_uv_controller import ANIM, MAIN
 from x64_sources import prepare_selected_tree
@@ -27,10 +28,49 @@ def unit(name):
 def production_methods():
     definitions = [section(DESCRIPTORS, 'const NiRTTI ' + name + '::ms_RTTI(', end=';')
                    for name in TYPES]
+    interp = unit('NiInterpController')
+    single = unit('NiSingleInterpController')
+    base = unit('NiInterpolator')
+    keyed = ANIM + 'nikeybasedinterpolator_o2_variant.cpp'
+    definitions.extend((
+        section(TIME, 'template <class T> inline void BinarySave_a6d730(',
+                'template <class T> inline void Save_a6d730('),
+        section(single, 'const unsigned short NiInterpController::INVALID_INDEX', end=';'),
+        section(single, 'void NiSingleInterpController::SetInterpolator('),
+        section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
+                'inline void NiInterpolator::DecRefCount('),
+        section(base, 'const float NiInterpolator::INVALID_FLOAT', end=';'),
+        section('src/staging/blk_00a20000_o2.cpp', 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
+        section(unit('NiFloatInterpolator'), 'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'),
+        section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiFloatInterpolator::~NiFloatInterpolator()', end=';'),
+    ))
+    for name, path in (('NiInterpolator', base), ('NiKeyBasedInterpolator', keyed)):
+        definitions.append(section(path, 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
+        definitions.append(section(path, name + '::~' + name + '()', end=';'))
     parts = {
         TIME: ['char* __cdecl BuildAppTimeOrInitString(const char* pcPrefix',
                'char* __cdecl NiTimeController_GetViewerString(const char* pcPrefix',
+               'bool NiTimeController::RegisterStreamables(', 'void NiTimeController::SaveBinary(',
+               'bool NiTimeController::IsEqual(',
                'void NiTimeController::GetViewerStrings('],
+        interp: ['void NiInterpController::AdvanceControllerTime(', 'void NiInterpController::GetViewerStrings('],
+        'src/gamebryo2.2/corelibs/niparticle/nipsysresetonloopctlr.cpp': [
+            'bool NiInterpController::RegisterStreamables(', 'void NiInterpController::SaveBinary(',
+            'bool NiInterpController::IsEqual('],
+        single: ['const NiRTTI* NiInterpController::GetRTTI(', 'const NiRTTI* NiSingleInterpController::GetRTTI(',
+                 'unsigned short NiSingleInterpController::GetTargetCount(',
+                 'const char* NiSingleInterpController::GetTargetName(',
+                 'unsigned short NiSingleInterpController::GetTargetIndex(const char*',
+                 'NiInterpolator* NiSingleInterpController::GetInterpolator(',
+                 'void NiSingleInterpController::SetActiveTimeRange(',
+                 'unsigned short NiSingleInterpController::GetTargetIndex(const NiFixedString&',
+                 'void NiSingleInterpController::AdvanceControllerTime(',
+                 'bool NiSingleInterpController::RegisterStreamables(', 'void NiSingleInterpController::SaveBinary(',
+                 'bool NiSingleInterpController::IsEqual(', 'void NiSingleInterpController::GetViewerStrings('],
+        base: [sig for sig in BLEND[base] if 'CloneForTimeRange' not in sig],
+        keyed: BLEND[keyed],
+        unit('NiFloatInterpolator'): BLEND[unit('NiFloatInterpolator')],
+        unit('NiFloatKey'): BLEND[unit('NiFloatKey')],
     }
     for name in TYPES:
         getter = 'NiRollController' if name == 'NiFloatController' else name

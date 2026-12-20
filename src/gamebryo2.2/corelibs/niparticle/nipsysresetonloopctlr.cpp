@@ -4,16 +4,7 @@
 
 #include "../../../../include/StrArr.h"
 #include "../../../../include/NiStream.h"
-// BaseHack_nipsysresetonloopctlr: local type (was include/BaseHack.h, which had no evidence of one real class); its methods are 0x00a57130 NiExtraDataController::SaveBinary, 0x00a6d730 NiTimeController::SaveBinary, 0x00c31b80 NiPSysVolumeEmitter::IsEqual
-class NiObject;
-struct NiStream;
-
-class BaseHack_nipsysresetonloopctlr
-{
-public:
-    void __thiscall FUN_00a6d730(NiStream&);
-    bool FUN_00c31b80(NiObject*);
-};
+#include "../../../../include/NiInterpController.h"
 
 extern "C"
 {
@@ -197,30 +188,16 @@ void FUN_00c28490_shell::NiPSysResetOnLoopCtlr_Update(float* UpdateData)
     }
 }
 
-void __cdecl NiTimeController_RegisterStreamables();
-
 // @fnv 0x00a2f8b0
-// src: XBOX_PDB 0x00a2f8b0
-// pdb: NiInterpController::RegisterStreamables | NiInterpController.obj | debug, upstream name already matches, high
-// pdb params: kStream
-void __cdecl NiInterpController_RegisterStreamables()
+bool NiInterpController::RegisterStreamables(NiStream& stream)
 {
-    NiTimeController_RegisterStreamables();
+    return NiTimeController::RegisterStreamables(stream);
 }
 
-
-struct C27120Class : BaseHack_nipsysresetonloopctlr
-{
-    void NiInterpController_SaveBinary(NiStream& kStream);
-};
-
 // @fnv 0x00c27120
-// src: XBOX_PDB 0x00c27120
-// pdb: NiInterpController::SaveBinary | NiInterpController.obj | debug, upstream name already matches, high
-// pdb params: kStream
-void C27120Class::NiInterpController_SaveBinary(NiStream& kStream)
+void NiInterpController::SaveBinary(NiStream& stream)
 {
-    FUN_00a6d730(kStream);
+    NiTimeController::SaveBinary(stream);
 }
 
 struct NiStream;
@@ -240,12 +217,8 @@ void SubNiPSysResetOnLoopCtlr::NiPSysResetOnLoopCtlr_LoadBinary(NiStream& kStrea
     FUN_00a6d5e0(kStream);
 }
 
-void __cdecl NiTimeController_IsEqual();
 // @fnv 0x00c283f0
-// src: XBOX_PDB 0x00c283f0
-// pdb: NiInterpController::IsEqual | NiInterpController.obj | debug, upstream name already matches, high
-// pdb params: pkObject
-void __cdecl NiInterpController_IsEqual()
+bool NiInterpController::IsEqual(NiObject* object) const
 {
-    NiTimeController_IsEqual();
+    return NiTimeController::IsEqual(object);
 }

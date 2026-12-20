@@ -3,14 +3,16 @@
 #error The controller viewer checks require assertions
 #endif
 #include <cassert>
+#include <cfloat>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <new>
+#include <fnv_x64.h>
 
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
-#define FNV_TEST_CONTROLLER_VIEWERS
 #include "fnv_native_tes_array.inl"
 #include "NiStream.h"
 #include "NiRTTI.h"
@@ -21,17 +23,24 @@
 #include "NiUVController.h"
 #include "NiFloatController.h"
 #include "NiRollController.h"
+#include "NiControllerTypes.h"
+#include "NiSingleInterpController.h"
+#include "NiFloatInterpolator.h"
+#include "NiFloatKey.h"
+#include "fnv_animation_keys.h"
 #include "fnv_native_allocator.h"
 #include "fnv_native_binary_stream.inl"
 #include "archive_nif_test_stream.inl"
-#include "ni_controller_fixture.inl"
 
 extern NiRTTI DAT_011f49e4; // NiTimeController, defined by fnv_native_scene_stream.cpp
 int __cdecl NiSprintf(char*, unsigned, const char*, ...);
 #include "controller_viewer_bodies.inl"
 
-// Only lifetimes are local. The getters, descriptors, formatters and
-// GetViewerStrings implementations come from the Win32 sources.
+// Keep the local controller lifetimes, but use the real stream and viewer slots.
+NiTimeController::NiTimeController() = default;
+NiTimeController::~NiTimeController() = default;
+NiInterpController::NiInterpController() throw() = default;
+NiInterpController::~NiInterpController() throw() = default;
 NiLookAtController::NiLookAtController() = default;
 NiLookAtController::~NiLookAtController() = default;
 NiPathController::NiPathController() = default;
@@ -43,6 +52,34 @@ NiRollController::~NiRollController() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
+UNTESTED(void NiTimeController::LoadBinary(NiStream&))
+UNTESTED(void NiTimeController::LinkObject(NiStream&))
+UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
+UNTESTED(void NiTimeController::Start(float))
+UNTESTED(void NiTimeController::Stop())
+UNTESTED(void NiTimeController::Update(NiUpdateData&))
+UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
+UNTESTED(float NiTimeController::ComputeScaledTime(float))
+UNTESTED(void NiTimeController::Unk_2C())
+UNTESTED(NiInterpolator* NiInterpolator::CloneForTimeRange(float, float))
+UNTESTED(void NiSingleInterpController::LoadBinary(NiStream&))
+UNTESTED(void NiSingleInterpController::LinkObject(NiStream&))
+UNTESTED(void NiInterpController::LoadBinary(NiStream&))
+UNTESTED(void NiInterpController::LinkObject(NiStream&))
+UNTESTED(unsigned short NiInterpController::GetTargetCount() const)
+UNTESTED(const char* NiInterpController::GetTargetName(unsigned short) const)
+UNTESTED(unsigned short NiInterpController::GetTargetIndex(const char*) const)
+UNTESTED(unsigned short NiInterpController::GetTargetIndex(const NiFixedString&) const)
+UNTESTED(NiInterpolator* NiInterpController::GetInterpolator(unsigned short) const)
+UNTESTED(void NiInterpController::SetInterpolator(NiInterpolator*, unsigned short))
+UNTESTED(const char* NiInterpController::GetControllerID() const)
+UNTESTED(NiInterpolator* NiInterpController::GetInterpolatorAtIndex(unsigned short))
+UNTESTED(void NiInterpController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
+UNTESTED(NiBlendInterpolator* NiInterpController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
+UNTESTED(void NiInterpController::SetActiveTimeRange(float, float))
+UNTESTED(bool NiInterpController::ControlsTransform(NiInterpolator*, unsigned short) const)
+UNTESTED(void NiSingleInterpController::ProcessClone(CloningProcess&))
+UNTESTED(bool NiSingleInterpController::TargetIsRequired(NiObjectNET*) const)
 #define UNUSED_STREAM(T) \
     UNTESTED(void T::LoadBinary(NiStream&)) \
     UNTESTED(void T::LinkObject(NiStream&)) \
@@ -81,8 +118,11 @@ void checkViewer(NiTimeController& controller, const char* title)
     const char* cycles[] = {
         "cycle type = LOOP", "cycle type = REVERSE", "cycle type = CLAMP", "cycle type = UNKNOWN",
     };
-    for (unsigned flags = 0; flags < 32; ++flags) {
-        controller.m_uiObjectFlags = static_cast<unsigned short>(flags | 0xa5e0);
+    const bool interp = controller.IsKindOfType(&NiControllerTypes::Interp);
+    const bool single = controller.IsKindOfType(&NiControllerTypes::SingleInterp);
+    const unsigned upper = interp ? 0xa5c0 : 0xa5e0;
+    for (unsigned flags = 0; flags < (interp ? 64u : 32u); ++flags) {
+        controller.m_uiObjectFlags = static_cast<unsigned short>(flags | upper);
         controller.m_pkTarget = flags & 1 ? &target : nullptr;
         char address[48];
         sprintf_s(address, "m_pkTarget = %p", static_cast<void*>(controller.m_pkTarget));
@@ -93,18 +133,22 @@ void checkViewer(NiTimeController& controller, const char* title)
             flags & 1 ? "anim type = APP_INIT" : "anim type = APP_TIME",
             cycles[(flags >> 1) & 3],
             flags & 8 ? "Active = true" : "Active = false",
-            flags & 16 ? "Play Backwards = true" : "Play Backwards = false", title,
+            flags & 16 ? "Play Backwards = true" : "Play Backwards = false",
+            interp ? "--- NiInterpController ---" : title,
+            flags & 32 ? "IsManagerControlled = true" : "IsManagerControlled = false",
+            "--- NiSingleInterpController ---",
         };
         NiViewerStringsArray lines(0, 2);
         object.GetViewerStrings(&lines);
-        assert(lines.m_usSize == (title ? 13 : 12) && lines.m_usESize == lines.m_usSize);
+        const unsigned count = single ? 15 : interp ? 14 : title ? 13 : 12;
+        assert(lines.m_usSize == count && lines.m_usESize == lines.m_usSize);
         for (unsigned i = 0; i < lines.m_usSize; ++i) {
             auto* text = lines.m_pBase[i];
             assert(text && !std::strcmp(text, expected[i]));
             assert(FnvMemory::Size(text) > std::strlen(text));
             _NiFree_00aa10f0(const_cast<char*>(text));
         }
-        assert(controller.m_uiObjectFlags == (flags | 0xa5e0));
+        assert(controller.m_uiObjectFlags == (flags | upper));
     }
     controller.m_pkTarget = nullptr;
 }
@@ -117,6 +161,8 @@ void checkControllers()
     NiUVController uv;
     NiFloatController scalar;
     NiRollController roll;
+    NiInterpController interp;
+    NiSingleInterpController single;
     const struct {
         NiTimeController* object;
         const NiRTTI *type, *parent;
@@ -129,6 +175,8 @@ void checkControllers()
         {&scalar, &NiFloatController::ms_RTTI, &DAT_011f49e4, "NiFloatController", "--- NiFloatController ---"},
         // A48790 calls the time viewer directly, despite the RTTI parent being Float.
         {&roll, &NiRollController::ms_RTTI, &NiFloatController::ms_RTTI, "NiRollController", "--- NiRollController ---"},
+        {&interp, &NiControllerTypes::Interp, &DAT_011f49e4, "NiInterpController", nullptr},
+        {&single, &NiControllerTypes::SingleInterp, &NiControllerTypes::Interp, "NiSingleInterpController", nullptr},
     };
     for (const auto& item : cases) {
         auto* type = item.object->GetRTTI();
@@ -143,12 +191,166 @@ void checkControllers()
         checkViewer(*item.object, item.title);
     }
 }
+
+void checkAdvance(NiInterpController& controller, bool keyed)
+{
+    for (unsigned short flags : {0xffdf, 0xffff}) {
+        controller.m_uiObjectFlags = flags;
+        controller.m_fLoKeyTime = 7.f;
+        controller.m_fHiKeyTime = 13.f;
+        controller.m_fPhase = -2.5f;
+        controller.AdvanceControllerTime();
+        const bool managed = (flags & 0x20) != 0;
+        assert(controller.m_fLoKeyTime == (managed ? 7.f : keyed ? -3.f : 0.f));
+        assert(controller.m_fHiKeyTime == (managed ? 13.f : keyed ? 9.f : 0.f));
+        assert(controller.m_fPhase == -2.5f && controller.m_uiObjectFlags == flags);
+    }
+}
+
+void checkChildViewer(NiSingleInterpController& single, NiInterpolator* child)
+{
+    NiViewerStringsArray lines(0, 2);
+    single.GetViewerStrings(&lines);
+    assert(lines.m_usSize == 20 && lines.m_usESize == 20);
+    char address[48];
+    sprintf_s(address, "this = %p", static_cast<void*>(child));
+    const char* expected[] = {"--- NiSingleInterpController ---", "--- NiObject ---", address,
+                              "m_uiRefCount = 2", "--- NiInterpolator ---", "--- NiKeyBasedInterpolator ---"};
+    for (unsigned i = 0; i < lines.m_usSize; ++i) {
+        auto* text = lines.m_pBase[i];
+        if (i >= 14)
+            assert(text && !std::strcmp(text, expected[i - 14]));
+        _NiFree_00aa10f0(const_cast<char*>(text));
+    }
+}
+
+struct ControllerOutput final : NiBinaryStream
+{
+    unsigned char bytes[30]{};
+    ControllerOutput()
+    {
+        m_pfnWrite = [](NiBinaryStream* stream, const void* source, unsigned n, unsigned* width, unsigned count) {
+            auto& output = *static_cast<ControllerOutput*>(stream);
+            assert(count == 1 && *width == n && output.GetPosition() + n <= sizeof(output.bytes));
+            std::memcpy(output.bytes + output.GetPosition(), source, n);
+            return n;
+        };
+    }
+};
+
+void checkSingleStream(NiSingleInterpController& single, NiInterpolator* child, NiFloatData* data)
+{
+    NiStream stream;
+    NiObject& object = single;
+    assert(object.RegisterStreamables(stream) && !object.RegisterStreamables(stream));
+    assert(stream.m_kObjects.m_uiSize == (child ? 4 : 2));
+    assert(stream.GetLoadedObject(0) == &single && stream.GetLoadedObject(1) == single.m_spNext.m_pObject);
+    if (child) {
+        assert(stream.GetLoadedObject(2) == child && stream.GetLoadedObject(3) == data);
+        assert(child->GetRefCount() == 3 && data->GetRefCount() == 3);
+    }
+    // The target is not recursively registered by the controller.
+    assert(stream.RegisterSaveObject(single.m_pkTarget));
+    ControllerOutput output;
+    stream.m_pkOstr = &output;
+    object.SaveBinary(stream);
+    stream.m_pkOstr = nullptr;
+    assert(output.GetPosition() == sizeof(output.bytes));
+    unsigned offset = 0;
+    auto expect = [&](auto value) {
+        assert(!std::memcmp(output.bytes + offset, &value, sizeof(value)));
+        offset += sizeof(value);
+    };
+    expect(1u);
+    expect(single.m_uiObjectFlags);
+    expect(single.m_fFrequency);
+    expect(single.m_fPhase);
+    expect(single.m_fLoKeyTime);
+    expect(single.m_fHiKeyTime);
+    expect(child ? 4u : 2u);
+    expect(child ? 2u : 0xffffffffu);
+    assert(offset == sizeof(output.bytes));
+}
+
+void checkInterpControllers()
+{
+    NiInterpController base;
+    checkAdvance(base, false);
+    NiPointer<NiObjectNET> target(new NiObjectNET);
+    NiPointer<NiSingleInterpController> owner(new NiSingleInterpController{});
+    NiSingleInterpController& single = *owner;
+    NiInterpController& controller = single;
+    single.m_pkTarget = target.m_pObject;
+    single.m_spNext = new NiTimeController{};
+    single.m_fFrequency = 1.25f;
+    single.m_fStartTime = 0.f;
+    single.m_fLastTime = 3.75f;
+    target->SetName(NiFixedString("Torso"));
+    const NiFixedString match("Torso"), miss("Head");
+    assert(target->m_kName.m_kHandle == match.m_kHandle);
+    assert(controller.GetTargetCount() == 1 && !controller.GetTargetName(0));
+    assert(!controller.GetTargetName(0xffff) && controller.GetTargetIndex("Head") == 0);
+    assert(controller.GetTargetIndex(match) == 0 && controller.GetTargetIndex(miss) == 0xffff);
+    // Check the Win32 ABI too: the adjacent C-string overload has a different argument.
+    using Count = unsigned short (__thiscall*)(const NiInterpController*);
+    using Name = const char* (__thiscall*)(const NiInterpController*, unsigned short);
+    using CString = unsigned short (__thiscall*)(const NiInterpController*, const char*);
+    using Lookup = unsigned short (__thiscall*)(const NiInterpController*, const NiFixedString&);
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    assert(reinterpret_cast<Count>(slots[45])(&controller) == 1);
+    assert(!reinterpret_cast<Name>(slots[46])(&controller, 0));
+    assert(reinterpret_cast<CString>(slots[47])(&controller, "Head") == 0);
+    const auto lookup = reinterpret_cast<Lookup>(slots[48]);
+    assert(lookup(&controller, match) == 0 && lookup(&controller, miss) == 0xffff);
+    checkAdvance(single, false);
+    checkSingleStream(single, nullptr, nullptr);
+    assert(single.GetRefCount() == 1 && target->GetRefCount() == 1 && single.m_spNext->GetRefCount() == 1);
+
+    // Exercise real NiKeyBasedInterpolator time queries with a non-zero interval.
+    const auto mode = NiAnimationKey::LINKEY;
+    FnvKeys::RegisterTrack(mode);
+    const auto allocate = FnvKeys::View<void* (*)(unsigned)>{FnvKeys::Allocate, 0}[mode];
+    const float samples[][2] = {{-3, 4}, {1, 0}, {9, 2}};
+    auto* keys = static_cast<TimedAnimationKey*>(allocate(3));
+    std::memcpy(keys, samples, sizeof(samples));
+    NiPointer<NiFloatData> data(new NiFloatData);
+    data->ReplaceAnim(keys, 3, mode);
+    NiPointer<NiInterpolator> child(new NiFloatInterpolator(data.m_pObject));
+    controller.SetInterpolator(child.m_pObject, 0);
+    assert(controller.GetInterpolator(0) == child.m_pObject && child->GetRefCount() == 2);
+    checkAdvance(single, true);
+    checkChildViewer(single, child.m_pObject);
+    checkSingleStream(single, child.m_pObject, data.m_pObject);
+    assert(child->GetRefCount() == 2 && data->GetRefCount() == 2 && single.GetRefCount() == 1);
+
+    NiSingleInterpController other{};
+    NiObjectNET differentTarget;
+    other.m_pkTarget = &differentTarget;
+    other.m_uiObjectFlags = single.m_uiObjectFlags;
+    other.m_fFrequency = single.m_fFrequency;
+    other.m_fPhase = single.m_fPhase;
+    other.m_fLoKeyTime = single.m_fLoKeyTime;
+    other.m_fHiKeyTime = single.m_fHiKeyTime;
+    assert(!single.IsEqual(&other) && !other.IsEqual(&single));
+    other.SetInterpolator(new NiInterpolator, 0);
+    assert(!single.IsEqual(&other)); // child RTTI differs
+    other.SetInterpolator(new NiFloatInterpolator(data.m_pObject), 0);
+    assert(single.IsEqual(&other) && other.IsEqual(&single));
+    other.m_fPhase += 1.f;
+    assert(!single.IsEqual(&other));
+    other.m_fPhase = single.m_fPhase;
+    other.SetInterpolator(nullptr, 0);
+    controller.SetInterpolator(nullptr, 0);
+    assert(single.IsEqual(&other) && child->GetRefCount() == 1 && data->GetRefCount() == 2);
+}
 }
 
 int main()
 {
     const auto before = NiRefObject::ms_lObjectCount;
     checkControllers();
+    checkInterpControllers();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 controller viewers: 6 RTTI chains, 192 flag cases, bounded cycle text and exact titles passed");
+    std::puts("Win32 controller viewers: 8 RTTI chains, 320 flag cases, bounded cycle text and exact titles passed");
+    std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
 }

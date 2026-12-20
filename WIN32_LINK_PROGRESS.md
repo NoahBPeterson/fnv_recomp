@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E312: Bound NiInterpController register/save/equality to NiTimeController (A2F8B0/C27120/C283F0), time extrema and viewer; Single and Tread forward to the typed methods. Verified 01096320 and the C-string/fixed-string order at PC slots 47/48, then checked the compiled morph and transform tables. Restored Single shared cloning A38EF0 with no source/no write and identity retained on repeated copies. Win32 controller_viewers passed 8 RTTI chains, 320 viewer cases, direct slot calls 45–48, range and exact 30-byte stream records with child/no child. test_transform_keys /Od and /O2 passed with the production copies, one-bucket test maps and scoped lifetimes. Not full transform construction or playback. No new modular providers.
+
 - E311: Restored the NiStream postprocessor pair, legacy controller walk (before 0A010068), key transfer and three child setters for roll, look-at and path animation. Shared look-at RTTI, fixed-string ownership, clone and viewer calls. Checked the compiled scalar destructor against A4C5C0 (virtual destruction, flag bit 0, 44h sized delete) and the updated unit map. test_transform_keys passed fresh /Od and /O2 on Win32: 32 flag patterns, aliasing, transfer and disposal, cursors and child-slot order. These are isolated method tests, not end-to-end NIF playback. The old LcCtlrNew constructor remains unresolved at A36560; no substitute factory or new modular provider.
 
 - E310: Restored NiPoint3Interpolator (0109881C) and SDM factory 46, typed point RTTI, key storage, LIN/STEP collapse, unclamped sampling, shared versus clipped copies and immediate data links. Both legacy light and material controllers consume a queued position ID below 0A010068; only the light path holds a temporary reference. The scalar and point extra-data calls use the real unsigned bounds checks at A89020/A89000. Verified emitted slots 0, 2, 18–24, 37, 44, 47, 49–50 and 55–61 and the 23 point-unit map entries. Win32 test_transform_keys /Od and /O2 passed guards, cached invalid samples, stream links, clone cursors and collapse. Eight supplementary light/material tests exercise the actual LinkObject bodies with the common controller storage; full derived loader and table coverage still require slot 59. No new modular providers.
@@ -1230,6 +1232,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int309m/strict-x86 (149 rebuilt) | 116,945 | 593 | 1,163 | Strict -36/+0, duplicates and depth-six unchanged. Net vs E280 -709/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int310m/strict-x86 (17 rebuilt) | 116,912 | 593 | 1,162 | Strict -33/+0, duplicates unchanged, depth-six -1/+0 (point factory). Net vs E280 -742/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int311m/strict-x86 (35 rebuilt) | 116,863 | 593 | 1,159 | Strict -49/+0, duplicates unchanged, depth-six -3/+0 (stream callbacks). Net vs E280 -791/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int312m/strict-x86 (69 rebuilt) | 116,845 | 593 | 1,159 | Strict -18/+0, duplicates and depth-six unchanged. Net vs E280 -809/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1350,7 +1353,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect the interpolation controller parent stream, timing, viewer and shared clone methods and verify the two index slots before taking on transform construction.
+- Next: Follow multi-target lookups, stream, comparison and timing to the shared parent. Keep the blend array lifetime and transform factory dependencies visible until verified.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

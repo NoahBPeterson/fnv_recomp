@@ -142,11 +142,6 @@ void FUN_00a361c0_cls::NiTransformController_LinkObject(NiStream& kStream)
     }
 }
 
-struct FUN_00a367c0_helper
-{
-    void NiSingleInterpController_CopyMembers(ObjectA36810* pkClone, CloningProcess& cloning);
-};
-
 // @fnv 0x00a367c0
 // src: XBOX_PDB 0x00a367c0
 // pdb: NiTransformController::CreateClone | NiTransformController.obj | retail, upstream name already matches, high
@@ -155,6 +150,6 @@ struct FUN_00a367c0_helper
 ObjectA36810* __fastcall NiTransformController_CreateClone(ObjectA36810* pThis, void*, CloningProcess& cloning)
 {
     ObjectA36810* pNewInstance = new ObjectA36810;
-    ((FUN_00a367c0_helper*)pThis)->NiSingleInterpController_CopyMembers(pNewInstance, cloning);
+    pThis->NiSingleInterpController::CopyMemberData(pNewInstance, cloning);
     return pNewInstance;
 }

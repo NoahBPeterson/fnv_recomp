@@ -1,15 +1,14 @@
 // gamebryo2.2/corelibs/nianimation/nialphacontroller.cpp: NiAlphaController (9 functions)
 
 #include "../../../../include/NiAlphaController.h"
-#include "../../../../include/NiTransformController.h"
+#include "../../../../include/NiCloningProcess.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiFloatInterpController.h"
 
 // @fnv 0x00a57620
 __declspec(noinline) void NiAlphaController::CopyMemberData(NiAlphaController* clone, CloningProcess& process)
 {
-    reinterpret_cast<NiTransformController*>(this)->CopyMemberData(reinterpret_cast<NiTransformController*>(clone),
-                                                                   process);
+    NiSingleInterpController::CopyMemberData(clone, process);
 }
 
 // The unused EDX parameter keeps the original thiscall stack arguments in place.
