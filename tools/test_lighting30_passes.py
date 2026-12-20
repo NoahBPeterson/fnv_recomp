@@ -52,7 +52,8 @@ def fixture():
         body(native('src/staging/blk_00c00000_o2.cpp'), 'int PackBits(char a,'),
         body(header, 'inline void NiD3DPass::IncRefCount()'),
         body(header, 'inline void NiD3DPass::DecRefCount()'),
-        tables[tables.index('namespace Lighting30 {\nNiPointer<NiD3DPixelShader> pixelShaders['):
+        'namespace Lighting30 {',
+        tables[tables.index('NiPointer<NiD3DPixelShader> pixelShaders['):
                tables.index('NiPointer<NiShaderConstantMapEntry> vertexEntries[')] + '}',
         preset[preset.index('unsigned int DAT_01200868['):preset.index('void ResetPasses()')],
         body(preset, 'void ResetPasses()'),
