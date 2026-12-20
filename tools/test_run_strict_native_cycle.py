@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run_strict_native_cycle import build_lock, delta, load, validate_pair, write
+from run_strict_native_cycle import build_lock, delta, load, normalize_expected, validate_pair, write
 
 
 class StrictCycleTests(unittest.TestCase):
@@ -25,6 +25,17 @@ class StrictCycleTests(unittest.TestCase):
             'unresolved':{'added':['new'],'removed':['old']},
             'duplicate_definitions':{'added':['dup2'],'removed':['dup']},
         })
+
+    def test_explicit_duplicate_delta_and_legacy_list(self):
+        expected=normalize_expected({'x86':['b','a'],'x64':{
+            'unresolved':{'removed':[],'added':[]},
+            'duplicate_definitions':{'removed':['dup'],'added':[]},
+        }})
+        self.assertEqual(expected['x86']['unresolved']['removed'],['a','b'])
+        self.assertEqual(expected['x64']['duplicate_definitions']['removed'],['dup'])
+        for source in ({'x86':[]},{'x86':'word','x64':[]},{'x86':['x','x'],'x64':[]}):
+            with self.assertRaises(ValueError):
+                normalize_expected(source)
 
     @staticmethod
     def setup_target(root):

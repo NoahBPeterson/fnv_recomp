@@ -71,6 +71,31 @@ def delta(before,after):
     }
 
 
+def normalize_expected(expected):
+    if not isinstance(expected,dict) or set(expected)!=set(ARCHES):
+        raise ValueError('Expected one x86 and one x64 delta.')
+    result={}
+    for arch,record in expected.items():
+        if isinstance(record,list):
+            # Compatible shorthand for an unresolved-only removal batch.
+            record={k:{'removed':record if k=='unresolved' else [],'added':[]} for k in SETS}
+        if not isinstance(record,dict) or set(record)!=set(SETS):
+            raise ValueError(f'{arch}: expected both unresolved and duplicate-definitions sets.')
+        result[arch]={}
+        for name,changes in record.items():
+            if not isinstance(changes,dict) or set(changes)!={'removed','added'}:
+                raise ValueError(f'{arch} {name}: expected explicit removed and added lists.')
+            result[arch][name]={}
+            for kind,values in changes.items():
+                if (not isinstance(values,list) or not all(isinstance(x,str) and x for x in values)
+                        or len(values)!=len(set(values))):
+                    raise ValueError(f'{arch} {name}: expected a list of unique exact raw names.')
+                result[arch][name][kind]=sorted(values)
+            if set(changes['removed'])&set(changes['added']):
+                raise ValueError(f'{arch} {name}: the same name cannot be both removed and added.')
+    return result
+
+
 def read_strict(path, arch):
     r=load(path)
     if r['target']!=TARGETS[arch] or r['mode']!='strict Windows executable link' or r.get('override_reports')!=[]:
@@ -121,7 +146,7 @@ def main():
     parser.add_argument('new_output',type=Path)
     parser.add_argument('--protect',type=Path,action='append',default=[])
     parser.add_argument('--expect',type=Path,required=True,
-                        help='JSON mapping x86/x64 to reviewed exact unresolved names expected to disappear')
+                        help='JSON of exact per-target deltas, or per-target unresolved-removal lists')
     parser.add_argument('--ffmpeg-root',type=Path,required=True,
                         help='Parent of x86-windows and x64-windows FFmpeg installations')
     parser.add_argument('--jobs',type=int,default=6)
@@ -130,21 +155,20 @@ def main():
     protected=(base,*(f.resolve() for f in p.protect))
     if any(dest.is_relative_to(f) or f.is_relative_to(dest) for f in protected):
         parser.error('New output must be separate from all protected inputs.')
-    expected=load(p.expect)
+    expected=normalize_expected(load(p.expect))
     for a in ARCHES:
-        wanted=expected[a]
-        if (not isinstance(wanted,list) or not all(isinstance(x,str) and x for x in wanted)
-                or len(wanted)!=len(set(wanted))):
-            parser.error(f'{a}: expected names must be unique exact strings')
-        if not set(wanted)<=read_strict(base/f'strict-{a}'/'report.json',a)['unresolved'].keys():
-            parser.error(f'{a}: some expected removal names are absent at baseline.')
+        previous=read_strict(base/f'strict-{a}'/'report.json',a)
+        for name,changes in expected[a].items():
+            present=previous[name].keys()
+            if set(changes['removed'])-present or set(changes['added'])&present:
+                parser.error(f'{a} {name}: expected delta does not match baseline membership.')
     dest.parent.mkdir(parents=True,exist_ok=True)
     lock=ROOT.parent/'.sugarbombs-native-build.lock.json'
     with build_lock(lock,dest):
         dest.mkdir(exist_ok=False)
         pre_hash=snapshot(protected)
         write(dest/'protected-input-sha256.json',pre_hash)
-        s={'started_utc':now(),'baseline':str(base),'expected_removals':expected,'runs':{}}
+        s={'started_utc':now(),'baseline':str(base),'expected_delta':expected,'runs':{}}
         try:
             for a in ARCHES:
                 b=dest/f'objects-{a}'; l=dest/f'strict-{a}'
@@ -161,8 +185,7 @@ def main():
                 d.update(link_exit=r['return_code'],image=r['image'],object_count=r['object_count'],
                          input_count=r['link_input_object_count'],unresolved=len(r['unresolved']),
                          duplicates=len(r['duplicate_definitions']),
-                         expected_exact_delta=x=={'unresolved':{'removed':sorted(expected[a]),'added':[]},
-                                                  'duplicate_definitions':{'removed':[],'added':[]}},finished_utc=now())
+                         expected_exact_delta=x==expected[a],finished_utc=now())
                 write(dest/'summary.json',s)
         finally:
             s['protected_inputs_unchanged']=snapshot(protected)==pre_hash
