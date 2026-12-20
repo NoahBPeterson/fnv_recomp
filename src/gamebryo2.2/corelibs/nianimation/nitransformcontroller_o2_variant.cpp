@@ -1,45 +1,17 @@
-
-// src/gamebryo2.2/corelibs/nianimation/nitransformcontroller_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/gamebryo2.2/corelibs/nianimation/nitransformcontroller.cpp functions whose prologue its flags cannot
-// produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
-
-#include "../../../../include/BSFadeNode.h"
+// Transform animation controller and the shared single-track clone path.
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "NiRefObject_inline.h"
 #include "../../../../include/NiControllerTypes.h"
 #include "../../../../include/NiViewerStrings.h"
-#include "../../../../include/NiAVObject.h"
-#include "../../../../include/StrArr.h"
-#define FNV_V4_UNALIGNED
-#include "../../../../include/V4.h"
-#include <string.h>
-
-// The generated animation headers must use the shared base and container types.
-#define FNV_LAYOUT_SUPPORT_H
-#define FNV_NIOBJECT_H
-#define FNV_NIOBJECTNET_H
-#define FNV_NIPOINT3_H
-#define FNV_NIFIXEDSTRING_H
-#define FNV_JOIN_IMPL(a, b) a##b
-#define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
-#define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
-template <class K, class V> class NiTPointerMap;
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
-
-#include "nitransformcontroller_nimemobject_decl.h"
 #include "../../../../include/NiCloningProcess.h"
-#include "nitransformcontroller_types_NiBoolInterpController.h"
-#include "nitransformcontroller_types_NiTransformInterpolator.h"
-#include "nitransformcontroller_stream_decl.h"
-
-// Preserve the generated animation code's inline reference-count operations.
-inline void NiRefObject::IncRefCount()
-{
-    InterlockedIncrement(reinterpret_cast<volatile long*>(&m_uiRefCount));
-}
-inline void NiRefObject::DecRefCount()
-{
-    if (InterlockedDecrement(reinterpret_cast<volatile long*>(&m_uiRefCount)) == 0)
-        DeleteThis();
-}
+#include "../../../../include/NiTransformController.h"
+#include "../../../../include/NiTransformData.h"
+#include "../../../../include/NiTransformInterpolator.h"
+#include "../../../../include/NiBlendAccumTransformInterpolator.h"
+#include "../../../../include/NiBlendTransformInterpolator.h"
+#include "../../../../include/NiStream.h"
+#include "../../../../include/NiUpdateData.h"
+#include <cfloat>
 
 struct RefObj
 {
@@ -65,9 +37,11 @@ void Unknown::ReleaseReference_00a360d0()
     FUN_00a6d290(this);
 }
 
-#include "../../../../include/NiTransformController.h"
-#include "../../../../include/NiBlendAccumTransformInterpolator.h"
-#include "../../../../include/NiBlendTransformInterpolator.h"
+// @fnv 0x00a36560
+NiTransformController::NiTransformController() = default;
+
+// Shared deleting destructor 00a56a90 releases the interpolator via the base's NiPointer.
+NiTransformController::~NiTransformController() = default;
 
 // @fnv 0x00a36190
 void NiTransformController::LoadBinary(NiStream& stream)
@@ -84,60 +58,40 @@ const NiRTTI* NiTransformController::GetRTTI() const
     return &NiControllerTypes::Transform;
 }
 
-namespace fnv_00a36840 {
-void __stdcall FUN_00a390a0(StrArr*);
-// @fnv 0x00a36840
-// src: XBOX_PDB 0x00a36840
-// pdb: NiTransformController::GetViewerStrings | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: pkStrings
-void __stdcall NiTransformController_GetViewerStrings(StrArr* pkStrings)
+// @fnv 0x00a57780
+bool NiTransformController::RegisterStreamables(NiStream& stream)
 {
-    FUN_00a390a0(pkStrings);
-    char* pszString = ::NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::Transform.m_pcName);
-    unsigned int uiSize = pkStrings->m_usSize;
-    if (uiSize >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(uiSize + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(uiSize, pszString);
+    return NiSingleInterpController::RegisterStreamables(stream);
 }
-}  // namespace fnv_00a36840
 
-// NiQuatTransform parts copied as plain words, as the POD assignments of the original do.
-struct Point3Words
+// @fnv 0x00a57c00
+void NiTransformController::SaveBinary(NiStream& stream)
 {
-    unsigned int w[3];
-};
-struct QuatWords
-{
-    unsigned int w[4];
-};
-__forceinline NiQuaternion::NiQuaternion()
-{}
-__forceinline NiQuatTransform::NiQuatTransform()
-{}
-struct S00a36100
-{
-    char _pad[0x2c];
-    NiAVObject* m_spReferencedObject;
+    NiSingleInterpController::SaveBinary(stream);
+}
 
-    NiTransformInterpolator* NiTransformController_CreatePoseInterpolator(unsigned short usIndex);
-};
+// @fnv 0x00a36840
+void NiTransformController::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiSingleInterpController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::Transform.m_pcName));
+}
+
+static NiQuatTransform TransformControllerPose(const NiAVObject& target)
+{
+    NiQuaternion rotation(0.f, 0.f, 0.f, 0.f);
+    rotation.FromRotationMatrix(target.m_kLocal.m_Rotate);
+    NiQuatTransform pose;
+    pose.SetRotate(rotation);
+    pose.SetTranslate(target.m_kLocal.m_Translate);
+    pose.SetScale(target.m_kLocal.m_fScale);
+    return pose;
+}
 
 // @fnv 0x00a36100
-// src: XBOX_PDB 0x00a36100
-// pdb: NiTransformController::CreatePoseInterpolator | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: usIndex
-// pdb locals: kTransform, pkTarget, kRotate
-NiTransformInterpolator* S00a36100::NiTransformController_CreatePoseInterpolator(unsigned short usIndex)
+NiInterpolator* NiTransformController::GetInterpolatorAtIndex(unsigned short)
 {
-    NiAVObject* pkTarget = m_spReferencedObject;
-    NiQuaternion kRotate;
-    kRotate.FromRotationMatrix(pkTarget->m_kLocal.m_Rotate);
-    NiQuatTransform kTransform;
-    kTransform.m_fScale = pkTarget->m_kLocal.m_fScale;
-    *reinterpret_cast<Point3Words*>(&kTransform.m_kTranslate) = *reinterpret_cast<const Point3Words*>(&pkTarget->m_kLocal.m_Translate);
-    *reinterpret_cast<QuatWords*>(&kTransform.m_kRotate) = *reinterpret_cast<const QuatWords*>(&kRotate);
-
-    return new NiTransformInterpolator(kTransform);
+    return new NiTransformInterpolator(TransformControllerPose(*static_cast<NiAVObject*>(m_pkTarget)));
 }
 
 // @fnv 0x00a38ef0
@@ -150,25 +104,6 @@ void NiSingleInterpController::CopyMemberData(NiSingleInterpController* dest, Cl
         // The PC routine replaces the single slot directly, without virtual dispatch.
         dest->NiSingleInterpController::SetInterpolator(child, 0);
     }
-}
-
-extern int DAT_0109687c;
-struct NiTimeController_Call
-{
-    void SetControllerActive();
-};
-struct S_00a36560
-{
-    void* NiTransformController_NiTransformController();
-};
-// @fnv 0x00a36560
-// src: EXE 0x00a36560
-// pdb: NiTransformController::NiTransformController | NiTransformController.obj | retail, upstream name already matches, high
-void* S_00a36560::NiTransformController_NiTransformController()
-{
-    ((NiTimeController_Call*)this)->SetControllerActive();
-    *(void**)this = &DAT_0109687c;
-    return this;
 }
 
 extern int DAT_01096694;
@@ -202,8 +137,7 @@ struct FUN_00a36070 : NiSingleInterpControllerBase
     FUN_00a36070(int a1, int a2);
 };
 // @fnv 0x00a36070
-// pdb: NiTransformController::SaveBinary | NiTransformController.obj | debug, object-file run extension, low
-// pdb params: kStream
+// This is the multi-target tread constructor, not the transform stream writer.
 FUN_00a36070::FUN_00a36070(int a1, int a2)
 {
     m_spControllerInterpolator = 0;
@@ -214,155 +148,41 @@ FUN_00a36070::FUN_00a36070(int a1, int a2)
     ((FUN_00a35a80_Obj*)this)->BSMultiTargetTreadTransfController_AllocateStorage(a1, a2);
 }
 
-extern double DAT_010241b0;
-extern "C" void _ReadWriteBarrier(void);
-
-struct Tgt
-{
-    void ReplaceRotAnim(unsigned int pkKeys, unsigned int uiNumKeys, unsigned int eType);
-    void ReplaceScaleAnim(unsigned int pkKeys, unsigned int uiNumKeys, unsigned int eType);
-    void ReplacePosAnim(unsigned int pkKeys, unsigned int uiNumKeys, unsigned int eType);
-};
-
-struct V3
-{
-    float f0;
-    float f1;
-    float f2;
-};
-
-struct FUN_00a364b0_cls
-{
-    virtual void vf00();
-    unsigned int unk04;
-    unsigned int unk08;
-    V3 m_t;
-    V4 m_r;
-    float unk28;
-    Tgt* unk2c;
-
-    void NiTransformInterpolator_SetPoseValue(V3 aT0, V4 aR0, float fScale);
-};
-
 // @fnv 0x00a364b0
-// src: XBOX_PDB 0x00a364b0
-// pdb: NiTransformInterpolator::SetPoseValue | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: kPoseValue
-void FUN_00a364b0_cls::NiTransformInterpolator_SetPoseValue(V3 aT0, V4 aR0, float fScale)
+void NiTransformInterpolator::SetPoseValue(NiQuatTransform pose)
 {
-    if (aR0.f1 != DAT_010241b0)
+    // Each valid channel replaces its keys, but not the data object or cursors.
+    // In this layout quaternion X is the second float of the WXYZ group.
+    if (pose.qy != -FLT_MAX)
     {
-        memcpy(&m_r, &aR0, sizeof(m_r));
-        _ReadWriteBarrier();
-        if (unk2c)
-            unk2c->ReplaceRotAnim(0, 0, 0);
+        m_kTransformValue.m_kRotate = pose.m_kRotate;
+        m_kTransformValue.qy = pose.qy;
+        m_kTransformValue.qz = pose.qz;
+        m_kTransformValue.qw = pose.qw;
+        if (m_spData.m_pObject)
+            m_spData.m_pObject->ReplaceRotAnim(nullptr, 0, NiAnimationKey::NOINTERP);
     }
-    if (fScale != DAT_010241b0)
+    if (pose.m_fScale != -FLT_MAX)
     {
-        unk28 = fScale;
-        if (unk2c)
-            unk2c->ReplaceScaleAnim(0, 0, 0);
+        m_kTransformValue.m_fScale = pose.m_fScale;
+        if (m_spData.m_pObject)
+            m_spData.m_pObject->ReplaceScaleAnim(nullptr, 0, NiAnimationKey::NOINTERP);
     }
-    if (aT0.f0 != DAT_010241b0)
+    if (pose.m_kTranslate != -FLT_MAX)
     {
-        m_t = aT0;
-        _ReadWriteBarrier();
-        if (unk2c)
-            unk2c->ReplacePosAnim(0, 0, 0);
+        m_kTransformValue.m_kTranslate = pose.m_kTranslate;
+        m_kTransformValue.y = pose.y;
+        m_kTransformValue.z = pose.z;
+        if (m_spData.m_pObject)
+            m_spData.m_pObject->ReplacePosAnim(nullptr, 0, NiAnimationKey::NOINTERP);
     }
 }
 
-// Apply the source object's local transform (as a quaternion transform) to the given node.
-
-class A36590RTTI;
-extern const A36590RTTI g_kA36590NodeRTTI;
-
-struct A36590Point3
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct A36590Matrix3
-{
-    float m_pEntry00;
-    float m_pEntry01;
-    float m_pEntry02;
-    float m_pEntry10;
-    float m_pEntry11;
-    float m_pEntry12;
-    float m_pEntry20;
-    float m_pEntry21;
-    float m_pEntry22;
-};
-
-// local form of NiQuaternion: 0x00a36590 needs the local ctor/assignment split; the shared form changes bytes.
-struct A36590Quaternion
-{
-    float m_fVectorX;
-    float m_fVectorY;
-    float m_fVectorZ;
-    float m_fScalarPart;
-    void FromRotationMatrix(const A36590Matrix3& rot);
-};
-
-struct A36590QuatTransform
-{
-    A36590Point3 m_kTranslate;
-    A36590Quaternion m_kRotate;
-    float m_fScale;
-};
-
-class A36590Object
-{
-  public:
-    A36590Object* DynamicCast(const A36590RTTI* pkRTTI);
-};
-
-class A36590Node : public A36590Object
-{
-  public:
-    void SetTargetTransform(A36590QuatTransform kTransform);
-};
-
-class A36590Controller
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    NiAVObject* m_pkSource;
-
-    void NiTransformController_SynchronizePoseInterpolator(A36590Object* pkInterp, int usIndex);
-};
-
 // @fnv 0x00a36590
-// src: XBOX_PDB 0x00a36590
-// pdb: NiTransformController::SynchronizePoseInterpolator | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: pkInterp, usIndex
-// pdb locals: kTransform, pkTransformInterp, pkTarget, kRotate
-void A36590Controller::NiTransformController_SynchronizePoseInterpolator(A36590Object* pkInterp, int usIndex)
+void NiTransformController::SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short)
 {
-    A36590Node* pkNode = !pkInterp ? 0 : (A36590Node*)pkInterp->DynamicCast(&g_kA36590NodeRTTI);
-    NiAVObject* pkSource = m_pkSource;
-
-    A36590Quaternion kRotate;
-    kRotate.FromRotationMatrix(reinterpret_cast<const A36590Matrix3&>(pkSource->m_kLocal.m_Rotate));
-
-    A36590QuatTransform kTransform;
-    kTransform.m_kTranslate = reinterpret_cast<const A36590Point3&>(pkSource->m_kLocal.m_Translate);
-    kTransform.m_kRotate = kRotate;
-    kTransform.m_fScale = pkSource->m_kLocal.m_fScale;
-    pkNode->SetTargetTransform(kTransform);
+    auto* track = static_cast<NiTransformInterpolator*>(interpolator->DynamicCast(&NiTransformInterpolator::ms_RTTI));
+    track->SetPoseValue(TransformControllerPose(*static_cast<NiAVObject*>(m_pkTarget)));
 }
 
 // @fnv 0x00a36620
@@ -375,131 +195,25 @@ NiBlendInterpolator* NiTransformController::GetBlendInterpolator(unsigned short,
     return new NiBlendTransformInterpolator(managerControlled, threshold, size);
 }
 
-#include <math.h>
-struct Interp_00a36680
+// @fnv 0x00a2fac0
+bool NiTransformController::ControlsTransform(NiInterpolator* interpolator, unsigned short) const
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual bool Update(float, void*, void*);
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual bool AlwaysUpdate();
-};
-struct UpdData_00a36680
-{
-    float fTime;
-};
-struct QuatXf_00a36680
-{
-    NiPoint3 m_kTranslate;
-    NiQuaternion m_kRotate;
-    float m_fScale;
-};
-extern NiPoint3 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-extern float DAT_01096b8c;
-struct Flags_00a36680
-{
-    bool b0 : 1;
-    bool b1 : 1;
-    bool b2 : 1;
-    bool b3 : 1;
-    bool b4 : 1;
-    bool bManager : 1;
-};
-
-struct TransformCtl_t : NiTimeController
-{
-    void NiTransformController_Update(UpdData_00a36680&);
-    unsigned short GetField(unsigned short uMask, unsigned short uPos) const
-    {
-        return (*(const unsigned short*)((const char*)this + 8) & uMask) >> uPos;
-    }
-    bool GetManagerControlled() const
-    {
-        return (bool)GetField(0x20, 5);
-    }
-};
+    return interpolator->IsTransformValueSupported();
+}
 
 // @fnv 0x00a36680
-// src: XBOX_PDB 0x00a36680
-// pdb: NiTransformController::Update | NiTransformController.obj | retail, upstream name already matches, high
-// pdb params: UpdateData
-// pdb locals: kTransform, pkTarget
-void TransformCtl_t::NiTransformController_Update(UpdData_00a36680& UpdateData)
+void NiTransformController::Update(NiUpdateData& update)
 {
-    Interp_00a36680*& spInterp = *(Interp_00a36680**)((char*)this + 0x34);
-    if (GetManagerControlled())
-    {
-        m_fScaledTime = NiInterpController::INVALID_TIME;
-    }
-    else if (DontDoUpdate(UpdateData.fTime) && (!spInterp || !spInterp->AlwaysUpdate()))
-    {
+    if (m_uiObjectFlags & MANAGERCONTROLLED_MASK)
+        m_fScaledTime = INVALID_TIME;
+    else if (DontDoUpdate(update.fTime) &&
+             (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate()))
         return;
-    }
-    if (spInterp)
+
+    if (auto* track = m_spInterpolator.m_pObject)
     {
-        QuatXf_00a36680 kTransform;
-        kTransform.m_kTranslate = DAT_011a8400;
-        *reinterpret_cast<QuatWords*>(&kTransform.m_kRotate) = *reinterpret_cast<const QuatWords*>(&DAT_011f3704);
-        kTransform.m_fScale = DAT_01096b8c;
-        if (spInterp->Update(m_fScaledTime, m_pkTarget, &kTransform))
-        {
-            NiAVObject* pkTarget = *(NiAVObject**)((char*)this + 0x2c);
-            if (kTransform.m_kTranslate.x != -3.4028234663852886e+38)
-                pkTarget->m_kLocal.m_Translate = kTransform.m_kTranslate;
-            if (kTransform.m_kRotate.m_fX != -3.4028234663852886e+38)
-                kTransform.m_kRotate.ToRotationMatrix(pkTarget->m_kLocal.m_Rotate);
-            if (kTransform.m_fScale != -3.4028234663852886e+38)
-                pkTarget->m_kLocal.m_fScale = fabs(kTransform.m_fScale);
-        }
+        NiQuatTransform sample;
+        if (track->UpdateTransform(m_fScaledTime, m_pkTarget, sample))
+            sample.ApplyTo(static_cast<NiAVObject*>(m_pkTarget)->m_kLocal);
     }
 }

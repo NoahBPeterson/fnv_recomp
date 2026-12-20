@@ -86,25 +86,10 @@ void __stdcall BSFrustumFOVController_LoadBinary(void* kStream)
         pStream->ResetStreamState();
 }
 
-extern NiRTTI g_011f4428_arg1;
-// Walks the target's RTTI base chain and returns true if it reaches g_011f4428_arg1, otherwise false.
 // @fnv 0x00a44de0
-bool NiTransformController::IsTargetOfType(NiObjectNET* pkTarget) const
+bool NiTransformController::TargetIsRequired(NiObjectNET* target) const
 {
-    if (pkTarget)
-    {
-        const NiRTTI* pkRTTI = pkTarget->GetRTTI();
-        if (pkRTTI)
-        {
-            do
-            {
-                if (pkRTTI == &g_011f4428_arg1)
-                    return true;
-                pkRTTI = pkRTTI->m_pkBaseRTTI;
-            } while (pkRTTI);
-        }
-    }
-    return false;
+    return target && target->IsKindOfType(&FnvStartup::NiAVObjectRTTI);
 }
 
 // The shared header has no declaration for this controller base initializer.

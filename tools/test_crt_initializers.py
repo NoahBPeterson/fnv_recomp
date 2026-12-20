@@ -320,6 +320,7 @@ def check_registrations(arch, objects):
         28: ('NiFloatData', None),
         30: ('NiFloatInterpolator', STAGING),
         33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),
+        34: ('NiTransformController', ANIM + 'nitransformcontroller_o2_nood_variant.cpp'),  # NiKeyframeController
         35: ('NiTransformData', ANIM + 'nitransformdata.cpp'),  # NiKeyframeData
         40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
@@ -328,6 +329,7 @@ def check_registrations(arch, objects):
         51: ('NiSequence', ANIM + 'nisequence.cpp'),
         52: ('NiSequenceStreamHelper', 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp'),
         54: ('NiTextKeyExtraData', ANIM + 'nitextkeyextradata.cpp'),
+        56: ('NiTransformController', ANIM + 'nitransformcontroller_o2_nood_variant.cpp'),
         57: ('NiTransformData', ANIM + 'nitransformdata.cpp'),
         58: ('NiTransformInterpolator', ANIM + 'nitransforminterpolator.cpp'),
         59: ('NiUVController', ANIM + 'niuvcontroller.cpp'),

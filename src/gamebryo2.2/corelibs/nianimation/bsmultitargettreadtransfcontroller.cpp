@@ -626,16 +626,6 @@ struct Mat112
 {
     float xx, xy, xz, yx, yy, yz, zx, zy, zz;
 };
-extern Vec112 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-extern float DAT_01096b8c;
-// This unit inlines the invalid-value constructor; keep its definition here because the shared header only declares it.
-inline NiQuatTransform::NiQuatTransform()
-{
-    *reinterpret_cast<Vec112*>(&m_kTranslate) = DAT_011a8400;
-    memcpy(&m_kRotate, &DAT_011f3704, sizeof(DAT_011f3704));
-    m_fScale = DAT_01096b8c;
-}
 struct Blend112
 {
     virtual void v00();

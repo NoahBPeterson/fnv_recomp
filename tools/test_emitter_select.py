@@ -97,9 +97,13 @@ def production_methods():
     for name in ('NiFloatInterpolator', 'NiBoolInterpolator', 'NiBlendInterpolator',
                  'NiBlendFloatInterpolator', 'NiBlendBoolInterpolator'):
         definitions.append(section(ANIM + name.lower() + '.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
-    # Reuse the named-controller fixture's base lifetimes and abort-only
-    # out-of-scope methods. MSVC builds every table from the real class headers.
-    fixture = section('tools/x64/extra_controller_smoke.inl', 'NiTimeController::NiTimeController()',
+    definitions.extend((
+        section(MAIN + 'nitimecontroller.cpp', 'NiTimeController::NiTimeController()', end='{}'),
+        section(MAIN + 'nitimecontroller.cpp', 'NiTimeController::~NiTimeController()', end=';'),
+        section(ANIM + 'niinterpcontroller.cpp', 'NiInterpController::NiInterpController() throw()'),
+        section(ANIM + 'niinterpcontroller.cpp', 'NiInterpController::~NiInterpController()', end=';'),
+    ))
+    fixture = section('tools/x64/extra_controller_smoke.inl', '#define UNTESTED(method)',
                       'UNTESTED(bool NiSingleInterpController::TargetIsRequired(', end=')\n')
     fixture = fixture.replace('UNTESTED(const NiRTTI* NiTimeController::GetRTTI() const)', '')
     fixture = fixture.replace('UNTESTED_INTERP(NiSingleInterpController)', '')

@@ -71,9 +71,6 @@ bool BSBlendTreadTransfInterpolator::InterpolatorIsCorrectType(NiInterpolator* i
 }
 
 namespace fnv_00a43160 {
-extern const NiPoint3 DAT_011a8400;
-extern const NiQuaternion DAT_011f3704;
-extern const float DAT_01096b8c;
 extern const double DAT_01012070;
 extern const float DAT_01015f5c;
 
@@ -88,13 +85,6 @@ static __forceinline void CopyTreadQuaternion(NiQuaternion& destination, const N
     out[1] = in[1];
     out[2] = in[2];
     out[3] = in[3];
-}
-
-__forceinline NiQuatTransform::NiQuatTransform()
-{
-    reinterpret_cast<NiPoint3&>(m_kTranslate) = fnv_00a43160::DAT_011a8400;
-    CopyTreadQuaternion(reinterpret_cast<NiQuaternion&>(m_kRotate), fnv_00a43160::DAT_011f3704);
-    m_fScale = fnv_00a43160::DAT_01096b8c;
 }
 
 class NiBlendInterpolator__InterpArrayItem

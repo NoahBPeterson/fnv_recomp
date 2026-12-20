@@ -57,7 +57,7 @@ void __cdecl NiOldAnimationConverter_ConvertLookAtController(NiLookAtController*
     const bool created = !original || !original->IsKindOfType(&NiTransformInterpolator::ms_RTTI);
     if (created)
     {
-        controller = new LcCtlrNew;
+        controller = new NiTransformController;
         CopyControllerSettings(old, controller);
     }
 

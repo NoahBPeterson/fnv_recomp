@@ -48,6 +48,7 @@ class NiTransformInterpolator : public NiKeyBasedInterpolator
     TimedRotationKey* GetRotData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
     TimedAnimationKey* GetScaleData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
     void SetTransformData(NiTransformData*);
+    void SetPoseValue(NiQuatTransform pose);
 
     void CopyMembers(NiTransformInterpolator*, CloningProcess&);
     void CopyMemberData(int);

@@ -1395,7 +1395,7 @@ void __cdecl NiOldAnimationConverter_ConvertPathController(NiPathController* sou
     }
     else
     {
-        controller = new LcCtlrNew;
+        controller = new NiTransformController;
         controller->SetInterpolator(path, 0);
         controller->SetTarget(target);
         CopyControllerSettings(source, controller.m_pObject);

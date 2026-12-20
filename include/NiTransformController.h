@@ -8,23 +8,22 @@ class NiTransformController : public NiSingleInterpController
 public:
     bool IsTransformController() const override { return true; }
     NiTransformController();
-    virtual ~NiTransformController();
+    ~NiTransformController() override;
+    static NiObject* __cdecl CreateObject();
 
-    virtual const NiRTTI* GetRTTI() const;
-    virtual NiObject* MakeClone(CloningProcess& process);
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
-    virtual void Update(NiUpdateData& update);
-    virtual NiInterpolator* GetInterpolatorAtIndex(unsigned short index);
-    virtual void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index);
-    virtual NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
-                                                     bool accumulateAnimations, float threshold, unsigned char size);
-    virtual bool TargetIsRequired(NiObjectNET* target) const;
-    virtual bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const;
-
-    bool IsTargetOfType(NiObjectNET* target) const;
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& process) override;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void Update(NiUpdateData& update) override;
+    NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    void SetInterpolatorForTarget(NiInterpolator* interpolator, unsigned short index) override;
+    NiBlendInterpolator* GetBlendInterpolator(unsigned short index, bool managerControlled,
+                                                     bool accumulateAnimations, float threshold, unsigned char size) override;
+    bool TargetIsRequired(NiObjectNET* target) const override;
+    bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
 };

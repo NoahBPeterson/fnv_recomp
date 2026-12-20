@@ -1,6 +1,6 @@
 // PC NiFloatKey and NiEulerRotKey callbacks. Native memory contains derived
 // tangents, pointers and lookup indices; none of these are serialized.
-#include "fnv_animation_keys.h"
+#include "fnv_float_track.h"
 #include "fnv_native_nistream.h"
 #include <cmath>
 #include <memory>
@@ -16,11 +16,6 @@ using FnvStartup::ReadStreamValue;
 using FnvStartup::WriteStreamValue;
 constexpr unsigned MaxKeys = 0x100000;
 constexpr unsigned Euler = 2 * Modes + 4;
-
-struct Linear { float time, value; };
-struct Bezier { float time, value, in, out; };
-struct TCB { float time, value, tension, continuity, bias, in, out; };
-static_assert(sizeof(Linear) == 8 && sizeof(Bezier) == 16 && sizeof(TCB) == 28, "float keys");
 
 template<class T> T* AllocateKeys(unsigned count)
 {
@@ -158,11 +153,6 @@ template<class T, bool step> bool InsertFloat(float time, void** data, unsigned*
     return true;
 }
 
-template<class Function> void Set(unsigned slot, Operation op, Function callback)
-{
-    registry.functions[op][slot] = reinterpret_cast<Callback>(callback);
-}
-
 template<class T, bool step = false> void RegisterFloat(unsigned mode)
 {
     registry.sizes[mode] = sizeof(T);
@@ -177,18 +167,6 @@ template<class T, bool step = false> void RegisterFloat(unsigned mode)
     Set(mode, Interpolate, +[](float t, const void* a, const void* b, float* result) {
         *result = Segment<T,step>(t, *static_cast<const T*>(a), *static_cast<const T*>(b));
     });
-}
-
-void VerifyTrack(unsigned type)
-{
-    if (type == 0 || type >= Modes || type == 4 || !registry.registered[type])
-        throw std::runtime_error("Unsupported float animation mode");
-}
-
-template<class Fn> Fn FloatOp(Operation op, unsigned type)
-{
-    VerifyTrack(type);
-    return View<Fn>{op, 0}[type];
 }
 
 void ReleaseTracks(EulerKey& key)

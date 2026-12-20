@@ -12,6 +12,20 @@
 // PC 01096324: the manager supplies the evaluation time, not the controller.
 const float NiInterpController::INVALID_TIME = -FLT_MAX;
 
+// @fnv 0x00a2f8c0
+NiInterpController::NiInterpController() throw()
+{
+    m_uiObjectFlags &= ~MANAGERCONTROLLED_MASK;
+}
+
+NiInterpController::~NiInterpController() throw() = default;
+
+// PC 0109632c slot 52: the base controller has no identifier.
+const char* NiInterpController::GetControllerID() const
+{
+    return nullptr;
+}
+
 inline unsigned int NiBinaryStream::Read(void* buffer, unsigned int bytes)
 {
     unsigned int size = 1;

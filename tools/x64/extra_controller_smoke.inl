@@ -1,22 +1,22 @@
 // Isolate the named controller stream path. The base lifetime runs the real
 // smart-pointer and string destructors; unrelated virtual calls must abort.
-NiTimeController::NiTimeController() = default;
-NiTimeController::~NiTimeController() = default;
-NiInterpController::NiInterpController() throw() = default;
-NiInterpController::~NiInterpController() throw() = default;
 
 #define UNTESTED(method) method { std::abort(); }
+#ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(const NiRTTI* NiTimeController::GetRTTI() const)
 UNTESTED(bool NiTimeController::RegisterStreamables(NiStream&))
+#endif
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
+#ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(void NiTimeController::SaveBinary(NiStream&))
 UNTESTED(bool NiTimeController::IsEqual(NiObject*) const)
 UNTESTED(bool NiSingleInterpController::TargetIsRequiredType() const)
+#endif
 UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
 #define UNTESTED_INTERP(T) \
     UNTESTED(const NiRTTI* T::GetRTTI() const) \
@@ -31,15 +31,19 @@ UNTESTED_INTERP(NiInterpController)
 UNTESTED(void NiInterpController::SetInterpolator(NiInterpolator*, unsigned short))
 UNTESTED_INTERP(NiSingleInterpController)
 #undef UNTESTED_INTERP
+#ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(const char* NiInterpController::GetControllerID() const)
+#endif
 UNTESTED(NiInterpolator* NiInterpController::GetInterpolatorAtIndex(unsigned short))
 UNTESTED(void NiInterpController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
 UNTESTED(NiBlendInterpolator* NiInterpController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
 UNTESTED(bool NiInterpController::ControlsTransform(NiInterpolator*, unsigned short) const)
+#ifndef TEST_TRANSFORM_CONTROLLER
 UNTESTED(bool NiSingleInterpController::RegisterStreamables(NiStream&))
 UNTESTED(void NiSingleInterpController::SaveBinary(NiStream&))
 UNTESTED(bool NiSingleInterpController::IsEqual(NiObject*) const)
 UNTESTED(void NiSingleInterpController::GetViewerStrings(NiViewerStringsArray*))
+#endif
 UNTESTED(void NiSingleInterpController::ProcessClone(CloningProcess&))
 UNTESTED(bool NiSingleInterpController::TargetIsRequired(NiObjectNET*) const)
 UNTESTED(bool NiExtraDataController::IsEqual(NiObject*) const)

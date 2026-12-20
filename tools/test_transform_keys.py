@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 import time
 
-from build_niobject import BUILD
+from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
@@ -19,6 +19,11 @@ from x64_sources import prepare_selected_tree
 
 DATA = ANIM + 'nitransformdata.cpp'
 INTERP = ANIM + 'nitransforminterpolator.cpp'
+CTRL = ANIM + 'nitransformcontroller_o2_variant.cpp'
+FACTORY = ANIM + 'nitransformcontroller_o2_nood_variant.cpp'
+TIME = 'src/gamebryo2.2/corelibs/nimain/nitimecontroller.cpp'
+SINGLE = ANIM + 'nisingleinterpcontroller.cpp'
+BASE = ANIM + 'niinterpcontroller.cpp'
 MAIN = 'src/gamebryo2.2/corelibs/nimain/'
 POSITION = 'src/staging/blk_00a20000_o2.cpp'
 ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
@@ -36,17 +41,28 @@ PARTS = {
 }
 PARTS.update({
     'include/NiMeshData.inl': ('void NiGeometryData::SetDataConsistency(',),
-    MAIN + 'nitimecontroller.cpp': (
-        'void NiTimeController::LoadBinary(', 'void NiTimeController::LinkObject(', 'void __cdecl NiNoInterp::Color('),
-    ANIM + 'niinterpcontroller.cpp': ('void NiInterpController::LoadBinary(', 'void NiInterpController::LinkObject('),
-    ANIM + 'nisingleinterpcontroller.cpp': ('void NiSingleInterpController::LinkObject(',),
+    TIME: (
+        'void NiTimeController::LoadBinary(', 'void NiTimeController::LinkObject(', 'void __cdecl NiNoInterp::Color(',
+        'bool NiTimeController::DontDoUpdate(', 'bool NiTimeController::IsEqual(',
+        'bool NiTimeController::RegisterStreamables(', 'void NiTimeController::SaveBinary('),
+    BASE: ('void NiInterpController::LoadBinary(', 'void NiInterpController::LinkObject(',
+           'const char* NiInterpController::GetControllerID('),
+    SINGLE: ('void NiSingleInterpController::LinkObject(', 'bool NiSingleInterpController::TargetIsRequiredType(',
+             'bool NiSingleInterpController::RegisterStreamables(', 'void NiSingleInterpController::SaveBinary(',
+             'bool NiSingleInterpController::IsEqual(', 'void NiSingleInterpController::GetViewerStrings('),
+    CTRL: ('const NiRTTI* NiTransformController::GetRTTI(', 'void NiTransformController::LoadBinary(',
+           'bool NiTransformController::RegisterStreamables(', 'void NiTransformController::SaveBinary(',
+           'void NiTransformController::GetViewerStrings(', 'static NiQuatTransform TransformControllerPose(',
+           'NiInterpolator* NiTransformController::GetInterpolatorAtIndex(',
+           'void NiTransformController::SetInterpolatorForTarget(', 'void NiTransformInterpolator::SetPoseValue(',
+           'bool NiTransformController::ControlsTransform(', 'void NiTransformController::Update('),
+    FACTORY: ('NiObject* __cdecl NiTransformController::CreateObject(', 'bool NiTransformController::IsEqual(',
+              'void NiTransformController::LinkObject(', 'NiObject* NiTransformController::MakeClone('),
+    ANIM + 'niviscontroller.cpp': ('bool NiTransformController::TargetIsRequired(',),
     ANIM + 'niextradatacontroller.cpp': (
         'static void ReadControllerName(', 'void NiExtraDataController::LoadBinary(',
         'void NiExtraDataController::PostLinkObject('),
     MAIN + 'niobjectnet.cpp': ('void NiExtraDataController::RefreshExtraData(',),
-    'tools/x64/fnv_native_objectnet_postlink.inl': ('std::recursive_mutex& ExtraDataLock(',),
-    'tools/x64/fnv_native_objectnet_stream.inl': (
-        'int FindExtraDataIndex(', 'NiExtraData* LookupExtraData(', 'NiExtraData* NiObjectNET::GetExtraData('),
     ANIM + 'nifloatextradatacontroller.cpp': (
         'void NiColorExtraDataController::LoadBinary(', 'void NiColorExtraDataController::LinkObject('),
     ANIM + 'nicolorextradatacontroller.cpp': (
@@ -232,6 +248,10 @@ PARTS.update({
                                  'void NiBSplineData::CalculateSplineValue(float time, float* value, unsigned int dimension,\n'
                                  '                                         NiBSplineBasisData* basisData, unsigned int handle)'),
     ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',
+                                    'void NiQuatTransform::ApplyTo(', 'void NiQuatTransform::SetTranslate(',
+                                    'void NiQuatTransform::SetRotate(', 'void NiQuatTransform::SetScale(',
+                                    'void NiQuatTransform::SetTranslateValid(', 'void NiQuatTransform::SetRotateValid(',
+                                    'void NiQuatTransform::SetScaleValid(',
                                     'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary(',
                                     'void NiQuatTransform::GetViewerStrings('),
     ANIM + 'niquattransform.inl': ('bool NiQuatTransform::IsInvalid(',),
@@ -352,7 +372,8 @@ PARTS.update({
         'TimedRotationKey* NiTransformData::GetRotAnim(',
         'TimedRotationKey* NiTransformInterpolator::GetRotData('),
     INTERP: (
-        'static inline bool TransformIsValid(',
+        'static inline bool TransformIsValid(', 'static inline void CopyTransformRotation(',
+        'static inline void SetTransformPosition(', 'bool NiTransformInterpolator::UpdateTransform(',
         'NiInterpolator* NiTransformInterpolator::CloneForTimeRange(',
         'void NiTransformInterpolator::SetActiveTimeRange(',
         'NiObject* __cdecl NiTransformInterpolator::CreateObject(',
@@ -389,9 +410,18 @@ def bodies():
                 'inline unsigned int NiStream::GetFileVersion() const', end=' }'),
         section(MAIN + 'nitimecontroller.h', 'template <class T> void NiBinaryStreamLoad(',
                 'template <class T> void ReadBinaryValue('),
-        section('tools/x64/fnv_native_scene_names.inl', 'NiRTTI DAT_011f49e4(', 'NiRTTI Force(', end='\n}'),
-        section('tools/x64/fnv_native_scene_stream.cpp', 'void NiTimeController::CopyMemberData(',
-                'void NiInterpController::CopyMemberData('),
+        section(TIME, 'static const float kNegInfinity =', end=';'),
+        section(TIME, 'NiTimeController::NiTimeController()', end='{}'),
+        section(TIME, 'NiTimeController::~NiTimeController()', end=';'),
+        section(TIME, 'template <class T> inline void BinarySave_a6d730(', 'template <class T> inline void Save_a6d730('),
+        section(MAIN + 'nitimecontroller.h', 'inline void NiTimeController::SetForceUpdate(',
+                'inline bool GetControllerComputeScaledTime(', end='}'),
+        section(BASE, 'const float NiInterpController::INVALID_TIME', end=';'),
+        section(BASE, 'NiInterpController::NiInterpController() throw()'),
+        section(BASE, 'NiInterpController::~NiInterpController()', end=';'),
+        section(CTRL, 'NiTransformController::NiTransformController()', end=';'),
+        section(CTRL, 'NiTransformController::~NiTransformController()', end=';'),
+        section('src/bsshader/imagespacemanager.cpp', 'inline NiUpdateData::NiUpdateData(float time)', end='{}'),
         section(ANIM + 'nitransformcontroller_o2_variant.cpp', 'void NiSingleInterpController::CopyMemberData('),
         section('src/gamebryo2.2/corelibs/niparticle/nipsysresetonloopctlr.cpp', 'bool NiInterpController::RegisterStreamables(',
                 'void NiInterpController::SaveBinary('),
@@ -455,7 +485,6 @@ def bodies():
           .replace('void NiLookAtInterpolator::', 'void LegacyLookSlots::', 1)
           for kind in ('Translate', 'Roll', 'Scale')),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiTransformData::ms_RTTI(', end=';'),
-        section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),
         section(ANIM + 'niblendquaternioninterpolator.cpp', 'inline NiQuaternion::NiQuaternion()', end='{}'),
         section(QUAT, 'constexpr NiQuaternion NiQuaternion::IDENTITY(', end=';'),
         section(QUAT, 'static const float g_fSnapEpsilonA6E', end=';'),
@@ -470,14 +499,15 @@ def bodies():
         path = ANIM + unit + '.cpp'
         declarations.append(section(path, 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
         declarations.append(section(path, name + '::~' + name + '()', end=';'))
-    return '\n'.join(declarations) + '\n' + selected_bodies(ROOT, PARTS) + '\n#undef KEY_TIME\n#undef KEY_AT\n'
+    methods = selected_bodies(ROOT, PARTS)
+    return '\n'.join((*declarations, methods, '#undef KEY_TIME\n#undef KEY_AT',
+                      section(INTERP, 'namespace fnv_00a3fb20 {', 'void NiTransformInterpolator::GetInterpolatorTimeRange('),
+                      section(INTERP, 'struct S00a3ffd0_PosKey', 'void NiTransformInterpolator::Collapse(')))
 
 
-def run(headers, optimize=False):
+def run(headers, optimize=False, ni_libs=None):
     support = ROOT / 'tools/x64'
-    providers = ('NiObject', 'NiRefObject', 'NiMemObject', 'NiViewerStrings', 'NiRTTI',
-                 'NiStreamGroup', 'NiStrings', 'NiMatrix3', 'NiPoint3', 'NiPoint3Length')
-    libs = [BUILD / (name + '.lib') for name in providers]
+    libs = [(ni_libs or BUILD).resolve() / (name + '.lib') for name in (*SCENE_CONSUMERS, *PROVIDERS)]
     if not all(lib.is_file() for lib in libs):
         raise SystemExit('Run tools/build_niobject.py first')
     with TemporaryDirectory(prefix='fnv-transform-keys-') as folder:
@@ -488,10 +518,11 @@ def run(headers, optimize=False):
         env.update(TEMP=folder, TMP=folder)
         if headers is None:
             headers = out / 'sources'
-            prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, ANIM + 'nibsplinecomptransforminterpolator.cpp'],
-                                  'x86')
+            prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, CTRL, TIME,
+                                                  ANIM + 'nibsplinecomptransforminterpolator.cpp'], 'x86')
         inc = headers.resolve() / 'include'
-        for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
+        for name in ('fnv_x64.h', 'fnv_float_track.h', 'NiTransformController.h',
+                     'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
                      'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',
                      'NiNoInterpKeys.h', 'NiPayloadCallbacks.h', 'NiTrackStream.h',
                      'NiPositionCallbacks.h', 'NiPosData.h', 'NiPoint3Interpolator.h'):
@@ -507,10 +538,13 @@ def run(headers, optimize=False):
             '/Zc:sizedDealloc-', '/FIintrin.h',
             '/FI' + str(inc / 'fnv_x64.h'), '/DFNV_TEST_COMPILED_NIOBJECT',
             '/I' + str(inc), '/I' + str(headers.resolve() / ANIM), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
+            str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
             *(str(support / (name + '.cpp')) for name in (
+                'fnv_native_scene_stream', 'fnv_native_packed_collision',
                 'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',
                 'fnv_native_extradata', 'fnv_native_global_new')),
             *map(str, libs), '/Fe:' + str(exe), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
+            'user32.lib', 'advapi32.lib',
         ], cwd=folder, env=env, check=True)
         if not is_native_image(exe, 'x86'):
             raise RuntimeError('Not a native Win32 image')
@@ -531,5 +565,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reuse-headers', type=Path, metavar='SOURCES', help='Existing Win32 generated source tree')
     parser.add_argument('--optimize', action='store_true', help='Compile with /O2 instead of /Od')
+    parser.add_argument('--ni-libs', type=Path, default=BUILD, help='Precompiled Win32 scene provider libraries')
     args = parser.parse_args()
-    run(args.reuse_headers, args.optimize)
+    run(args.reuse_headers, args.optimize, args.ni_libs)

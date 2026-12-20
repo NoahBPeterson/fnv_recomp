@@ -24,12 +24,14 @@ KF = 'src/staging/blk_00a40000_o2.cpp'
 def target_lifetimes():
     # Keep the target controllers' unused virtuals fail-fast. Only their
     # lifetimes and reference counts are involved in a sequence link.
-    fixture = section('tools/x64/extra_controller_smoke.inl', 'NiInterpController::NiInterpController() throw()',
+    fixture = section('tools/x64/extra_controller_smoke.inl', '#define UNTESTED(method)',
                       'UNTESTED(bool NiSingleInterpController::TargetIsRequired(', end=')\n')
     return '\n'.join((
         section(TIME, 'static const float kNegInfinity =', end=';'),
         section(TIME, 'NiTimeController::NiTimeController()', end='{}'),
         section(TIME, 'NiTimeController::~NiTimeController()', end=';'),
+        section(ANIM + 'niinterpcontroller.cpp', 'NiInterpController::NiInterpController() throw()'),
+        section(ANIM + 'niinterpcontroller.cpp', 'NiInterpController::~NiInterpController()', end=';'),
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
                 'inline void NiInterpolator::DecRefCount('),
         section(ANIM + 'nitransformcontroller_o2_variant.cpp', 'const NiRTTI* NiTransformController::GetRTTI('),

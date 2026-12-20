@@ -60,9 +60,12 @@
 #include "NiPayloadCallbacks.h"
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
+#include "NiTransformController.h"
+#include "NiUpdateData.h"
 #include "NiViewerStrings.h"
 #include "NiControllerTypes.h"
-#include <fnv_native_animation_tracks.inl>
+#include <fnv_float_track.h>
+#include "../../src/bsshader/bsfadenode_viewer.inl"
 #include "ni_clone_maps_smoke.inl"
 // Exercise only the link methods on their common, typed controller storage.
 struct PointLightLink : NiSingleInterpController { void LinkObject(NiStream&) override; };
@@ -81,7 +84,9 @@ static_assert(offsetof(LegacyLookSlots, m_aspInterpolators) == offsetof(NiLookAt
 #include "key_stream_smoke.inl"
 #include "bspline_smoke.inl"
 #include "bool_data_stream_smoke.inl"
+#define TEST_TRANSFORM_CONTROLLER
 #include "extra_controller_smoke.inl"
+#undef TEST_TRANSFORM_CONTROLLER
 #include "color_data_stream_smoke.inl"
 #include "point_data_stream_smoke.inl"
 #include "legacy_track_smoke.inl"
@@ -106,9 +111,7 @@ static_assert(offsetof(NiQuaternion, m_fX) == 4 && offsetof(NiQuaternion, m_fY) 
 // As in blend_stream_smoke, abort on entry into any untested virtual or file I/O.
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(bool NiTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
-UNTESTED(void NiTransformInterpolator::Collapse())
-UNTESTED(void NiTransformInterpolator::GetInterpolatorTimeRange(float&, float&) const)
+UNTESTED(NiBlendInterpolator* NiTransformController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
 #undef UNTESTED
 
 namespace {
@@ -1087,6 +1090,221 @@ void CheckRecordCopies()
 // Observe pre-release state and fail if retention of the replacement came first.
 // PC 00a3f7b0 resolves the ID before LinkObject; 00a40360 shares the
 // data object but leaves the fresh clone's pose and time caches alone.
+void CheckControllerRecord(unsigned version, bool present)
+{
+    const bool legacy = version < 0x0a010068;
+    NiPointer<NiObject> owner(NiTransformController::CreateObject());
+    auto* controller = static_cast<NiTransformController*>(owner.m_pObject);
+    assert(controller->GetRTTI() == &NiControllerTypes::Transform && controller->IsTransformController());
+    assert(!controller->GetControllerID() && !controller->m_spInterpolator.m_pObject);
+    assert(controller->m_uiObjectFlags == 0x4c && !controller->m_pkTarget);
+    NiPointer<NiInterpolator> old(new Track(nullptr)), direct(new Track(nullptr));
+    NiPointer<NiTransformData> data(new NiTransformData);
+    NiStream stream;
+    if (legacy && present) {
+        const float scale[]{0.f,-4.f,3.f,-4.f};
+        auto* keys = FnvKeys::FloatOp<void* (*)(unsigned)>(FnvKeys::Allocate, Key::LINKEY)(2);
+        std::memcpy(keys, scale, sizeof(scale));
+        data->ReplaceScaleAnim(static_cast<TimedAnimationKey*>(keys), 2, Key::LINKEY);
+    }
+    if (present)
+        assert(stream.RegisterSaveObject(legacy ? static_cast<NiObject*>(data.m_pObject) : direct.m_pObject));
+    SplineTransfer bytes;
+    const auto put = [&](auto value) { bytes.Append(&value, sizeof(value)); };
+    if (version < 0x0a010072)
+        put(~0u);
+    put(~0u);
+    put(static_cast<unsigned short>(0x4c));
+    put(2.f);
+    put(.5f);
+    put(0.f);
+    put(3.f);
+    put(~0u);
+    if (!legacy && version < 0x0a01006d)
+        put(static_cast<unsigned char>(1));
+    put(present ? 0u : ~0u);
+    stream.m_uiNifFileVersion = version;
+    stream.m_pkIstr = &bytes;
+    controller->SetInterpolator(old.m_pObject, 0);
+    owner->LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    assert(bytes.GetPosition() == bytes.used);
+    assert(stream.m_kLinkIDs.m_uiUsed == (legacy ? 3u : 2u) && !stream.m_uiLinkIndex);
+    assert(controller->m_spInterpolator.m_pObject == (legacy ? old.m_pObject : present ? direct.m_pObject : nullptr));
+    assert(old->GetRefCount() == (legacy ? 2u : 1u));
+    owner->LinkObject(stream);
+    assert(stream.m_uiLinkIndex == (legacy ? 3u : 2u) && old->GetRefCount() == 1);
+    auto* result = static_cast<Track*>(controller->m_spInterpolator.m_pObject);
+    assert(!controller->m_pkTarget && !controller->m_spNext.m_pObject);
+    if (legacy) {
+        assert(result && result != old.m_pObject && result != direct.m_pObject);
+        assert(result->GetRefCount() == 1 && result->GetRTTI() == &Track::ms_RTTI);
+        assert(!result->m_spData.m_pObject && !data->m_usNumScaleKeys);
+        assert(result->m_kTransformValue.m_fScale == (present ? -4.f : -FLT_MAX));
+    } else {
+        assert(result == (present ? direct.m_pObject : nullptr));
+        if (version == 0x14020007) {
+            SplineTransfer saved;
+            stream.m_pkOstr = &saved;
+            owner->SaveBinary(stream);
+            stream.m_pkOstr = nullptr;
+            assert(saved.used == 30 && !std::memcmp(bytes.bytes, saved.bytes, saved.used));
+        }
+    }
+}
+
+void CheckTransformUpdates()
+{
+    NiAVObject target, replacement;
+    NiObjectNET nonScene;
+    NiPointer<NiObject> owner(NiTransformController::CreateObject());
+    auto& controller = *static_cast<NiTransformController*>(owner.m_pObject);
+    NiInterpController& dispatch = controller;
+    assert(!dispatch.TargetIsRequiredType() && !controller.TargetIsRequired(&nonScene));
+    controller.m_pkTarget = &target;
+    assert(dispatch.TargetIsRequiredType() && !controller.TargetIsRequired(nullptr));
+
+    auto& local = target.m_kLocal;
+    NiQuaternion(0,1,0,0).ToRotationMatrix(local.m_Rotate);
+    local.m_Translate.x = 7;
+    local.m_Translate.y = -4;
+    local.m_Translate.z = 2;
+    local.m_fScale = -3;
+    NiPointer<NiInterpolator> pose(dispatch.GetInterpolatorAtIndex(0xffff));
+    auto* track = static_cast<Track*>(pose.m_pObject);
+    assert(track->GetRTTI() == &Track::ms_RTTI && dispatch.ControlsTransform(track, 7));
+    assert(!track->bPose && !track->m_spData.m_pObject && !controller.m_spInterpolator.m_pObject);
+    auto& sample = track->m_kTransformValue;
+    assert(sample.m_kTranslate == 7 && sample.y == -4 && sample.z == 2 && sample.m_fScale == -3);
+    CheckRotation(TransformRotation(sample), {0,1,0,0});
+    NiPointer<NiInterpolator> other(new NiPoint3Interpolator);
+    assert(!dispatch.ControlsTransform(other.m_pObject, 0));
+    controller.SetInterpolator(other.m_pObject, 0);
+    local.m_Translate.y = 12;
+    dispatch.SetInterpolatorForTarget(track, 88);
+    assert(sample.y == 12 && controller.m_spInterpolator == other && !track->bPose);
+    controller.SetInterpolator(track, 0);
+    assert(track->GetRefCount() == 2 && other->GetRefCount() == 1);
+    local.m_Translate.y = 0;
+    local.m_fScale = 9;
+    NiUpdateData update(5.f);
+    controller.m_uiObjectFlags = NiTimeController::ACTIVE_MASK;
+    controller.m_fScaledTime = 3.f;
+    dispatch.Update(update);
+    assert(local.m_Translate.y == 12 && local.m_fScale == 3 && track->m_fLastTime == 3.f);
+    assert(local.m_Rotate.m_pEntry[1][1] == -1 && local.m_Rotate.m_pEntry[2][2] == -1);
+    {
+        TestContext clones;
+        NiPointer<NiObject> copy(controller.MakeClone(clones));
+        auto* clone = static_cast<NiTransformController*>(copy.m_pObject);
+        assert(clone != &controller && !clone->m_pkTarget && clone->m_fScaledTime == -FLT_MAX);
+        assert(clone->m_spInterpolator.m_pObject && clone->m_spInterpolator.m_pObject != track);
+        assert(!controller.IsEqual(clone));
+        clone->m_pkTarget = &target;
+        assert(controller.IsEqual(clone));
+        static_cast<Track*>(clone->m_spInterpolator.m_pObject)->m_kTransformValue.z += 1;
+        assert(!controller.IsEqual(clone));
+    }
+    struct Probe final : Track {
+        Probe() : Track(nullptr) {}
+        bool always = false, succeed = false;
+        unsigned calls = 0;
+        NiTransformController* controller = nullptr;
+        NiAVObject* nextTarget = nullptr;
+        bool AlwaysUpdate() const override { return always; }
+        bool UpdateTransform(float t, NiObjectNET* borrowed, NiQuatTransform& out) override {
+            assert(borrowed == controller->m_pkTarget && t == controller->m_fScaledTime);
+            const NiQuatTransform invalid;
+            assert(!std::memcmp(&out, &invalid, sizeof(out)));
+            ++calls;
+            out.y = 77;             // Invalid X: leave translation intact.
+            out.m_kRotate = 1;      // Invalid quaternion X: leave rotation intact.
+            out.m_fScale = -6;
+            if (nextTarget)
+                controller->m_pkTarget = nextTarget;
+            return succeed;
+        }
+    };
+    NiPointer<Probe> probe(new Probe);
+    probe->controller = &controller;
+    controller.SetInterpolator(probe.m_pObject, 0);
+    assert(track->GetRefCount() == 1);
+    controller.m_uiObjectFlags = 0;
+    dispatch.Update(update);
+    assert(!probe->calls);
+    probe->always = true;
+    const auto original = local;
+    dispatch.Update(update);
+    assert(probe->calls == 1 && !std::memcmp(&original, &local, sizeof(original)));
+    probe->succeed = true;
+    dispatch.Update(update);
+    assert(probe->calls == 2 && local.m_fScale == 6);
+    assert(!std::memcmp(&original, &local, offsetof(NiTransform, m_fScale)));
+    controller.m_uiObjectFlags = NiTimeController::MANAGERCONTROLLED_MASK;
+    probe->always = false;
+    probe->nextTarget = &replacement;
+    local.m_fScale = 8;
+    dispatch.Update(update);
+    assert(probe->calls == 3 && controller.m_fScaledTime == -FLT_MAX);
+    assert(replacement.m_kLocal.m_fScale == 6 && local.m_fScale == 8);
+    owner = static_cast<NiObject*>(nullptr);
+    assert(probe->GetRefCount() == 1);
+}
+
+void CheckPoseChannels()
+{
+    for (auto kind : {Key::ROTKEY, Key::POSKEY}) {
+        const unsigned slot = kind * FnvKeys::Modes + Key::LINKEY;
+        FnvKeys::registry.sizes[slot] = kind == Key::ROTKEY ? 20 : 16;
+        FnvKeys::Set(slot, FnvKeys::Delete, NiStepPosKey_DeleteArray);
+    }
+    for (unsigned mask = 0; mask < 8; ++mask) {
+        auto* data = new NiTransformData;
+        Track sampled(data);
+        data->ReplaceRotAnim(static_cast<TimedRotationKey*>(NiTrackSampling::AllocateBasicRotation(1)), 1, Key::LINKEY);
+        data->ReplacePosAnim(static_cast<PositionKeyInterpolator*>(NiTrackSampling::AllocateBasicPosition(1)), 1, Key::LINKEY);
+        auto* scale = FnvKeys::FloatOp<void* (*)(unsigned)>(FnvKeys::Allocate, Key::LINKEY)(1);
+        data->ReplaceScaleAnim(static_cast<TimedAnimationKey*>(scale), 1, Key::LINKEY);
+        sampled.m_usLastTransIdx = 9;
+        sampled.m_usLastRotIdx = 7;
+        sampled.m_usLastScaleIdx = 5;
+        sampled.m_fLastTime = 2;
+        sampled.bPose = true;
+        NiQuatTransform pose;
+        pose.m_kRotate = 1;
+        pose.y = 6;
+        pose.z = 4;
+        if (mask & 1) pose.m_kTranslate = -3;
+        if (mask & 2) pose.qy = pose.qz = pose.qw = 0;
+        if (mask & 4) pose.m_fScale = -4;
+        sampled.SetPoseValue(pose);
+        assert(sampled.m_spData.m_pObject == data && data->GetRefCount() == 1);
+        assert(data->m_usNumPosKeys == !(mask & 1) && data->m_usNumRotKeys == !(mask & 2));
+        assert(data->m_usNumScaleKeys == !(mask & 4));
+        assert(sampled.m_kTransformValue.m_kRotate == (mask & 2 ? 1.f : -FLT_MAX));
+        assert(sampled.m_kTransformValue.y == (mask & 1 ? 6.f : -FLT_MAX));
+        assert(sampled.m_kTransformValue.m_fScale == pose.m_fScale);
+        assert(sampled.m_usLastTransIdx == 9 && sampled.m_usLastRotIdx == 7 && sampled.m_usLastScaleIdx == 5);
+        assert(sampled.bPose && sampled.m_fLastTime == 2);
+    }
+}
+
+void CheckTransformController()
+{
+    static_assert(sizeof(NiTransformController) == 0x38);
+    static_assert(offsetof(NiTransformController, m_pkTarget) == 0x2c);
+    static_assert(offsetof(NiTransformController, m_spInterpolator) == 0x34);
+    const auto original = FnvKeys::registry;
+    FnvKeys::RegisterTrack(Key::LINKEY);
+    for (unsigned version : {0x0a010067u, 0x0a010068u, 0x14020007u})
+        for (bool present : {false, true})
+            CheckControllerRecord(version, present);
+    CheckTransformUpdates();
+    CheckPoseChannels();
+    FnvKeys::registry = original;
+    std::puts("Win32 transform controller: six versioned records, eight pose masks, updates, clones and saved links passed");
+}
+
 void CheckTransformLifecycle()
 {
     for (bool withData : {false, true}) {
@@ -1404,6 +1622,7 @@ int main()
     CheckSplineTransforms();
     CheckSplineTransformStreams();
     CheckTransformLifecycle();
+    CheckTransformController();
     CheckSplineFloats();
     CheckSplinePoints();
     CheckSplineColors();

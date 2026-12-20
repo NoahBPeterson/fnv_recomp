@@ -87,10 +87,7 @@ UNTESTED(void NiSingleInterpController::LoadBinary(NiStream&))
 UNTESTED(void NiSingleInterpController::LinkObject(NiStream&))
 UNTESTED(void NiInterpController::LoadBinary(NiStream&))
 UNTESTED(void NiInterpController::LinkObject(NiStream&))
-UNTESTED(unsigned short NiInterpController::GetTargetCount() const)
 UNTESTED(const char* NiInterpController::GetTargetName(unsigned short) const)
-UNTESTED(unsigned short NiInterpController::GetTargetIndex(const char*) const)
-UNTESTED(unsigned short NiInterpController::GetTargetIndex(const NiFixedString&) const)
 UNTESTED(NiInterpolator* NiInterpController::GetInterpolator(unsigned short) const)
 UNTESTED(void NiInterpController::SetInterpolator(NiInterpolator*, unsigned short))
 UNTESTED(const char* NiInterpController::GetControllerID() const)
@@ -197,6 +194,15 @@ void checkViewer(NiTimeController& controller, const char* title)
     controller.m_pkTarget = nullptr;
 }
 
+// The PC base leaves these three target lookups pure. This fixture only
+// exercises the inherited metadata, viewer strings and timing.
+struct InterpViewerFixture final : ControllerFixture<NiInterpController>
+{
+    unsigned short GetTargetCount() const override { std::abort(); }
+    unsigned short GetTargetIndex(const char*) const override { std::abort(); }
+    unsigned short GetTargetIndex(const NiFixedString&) const override { std::abort(); }
+};
+
 void checkControllers()
 {
     ControllerFixture<> base;
@@ -205,7 +211,7 @@ void checkControllers()
     NiUVController uv;
     ControllerFixture<NiFloatController> scalar;
     NiRollController roll;
-    ControllerFixture<NiInterpController> interp;
+    InterpViewerFixture interp;
     NiSingleInterpController single;
     NiMultiTargetTransformController multi;
     multi.m_usNumInterps = 0xfffe; // viewer reads only the unsigned count, not the arrays
@@ -405,7 +411,7 @@ void checkInterpControllers()
     probe.m_pkTarget = &invalid;
     assert(!check.TargetIsRequiredType() && probe.calls == 2);
     probe.m_pkTarget = nullptr;
-    ControllerFixture<NiInterpController> base;
+    InterpViewerFixture base;
     checkAdvance(base, false);
     NiPointer<NiObjectNET> target(new NiObjectNET);
     NiPointer<NiSingleInterpController> owner(new NiSingleInterpController{});

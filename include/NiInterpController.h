@@ -21,12 +21,12 @@ public:
     bool IsEqual(NiObject* object) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
 
-    virtual unsigned short GetTargetCount() const;
+    virtual unsigned short GetTargetCount() const = 0;
     virtual const char* GetTargetName(unsigned short index) const;
     // MSVC assigns overloaded virtuals in reverse declaration order:
     // PC slot 47 takes a C string; 48 takes an interned string handle.
-    virtual unsigned short GetTargetIndex(const NiFixedString& id) const;
-    virtual unsigned short GetTargetIndex(const char* id) const;
+    virtual unsigned short GetTargetIndex(const NiFixedString& id) const = 0;
+    virtual unsigned short GetTargetIndex(const char* id) const = 0;
     virtual NiInterpolator* GetInterpolator(unsigned short index) const;
     virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index);
     virtual void AdvanceControllerTime();
