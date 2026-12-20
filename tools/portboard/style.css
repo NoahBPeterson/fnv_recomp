@@ -16,7 +16,13 @@ button:hover{background:#f3f5f1}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid #e88650;outline-offset:2px}
 .link{color:var(--accent);gap:6px}
-.link:hover{text-decoration:underline}
+.link:hover,.file:hover{text-decoration:underline}
+.file{color:var(--accent)}
+.public-claim{display:flex;flex-direction:column;align-items:flex-start;gap:7px;flex-shrink:0}
+.steps h2:not(:first-child){margin-top:20px}
+.steps p{max-width:84ch;overflow-wrap:anywhere}
+.public-intro{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+a#refresh{font-size:13px}
 .primary{background:#c74e1c;color:white;border-color:#ba4717}
 .primary:hover{background:#aa3c13}
 .row,.between,.filters,.buttons{display:flex;align-items:center;gap:12px}

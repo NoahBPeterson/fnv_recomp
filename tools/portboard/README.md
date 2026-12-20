@@ -1,5 +1,24 @@
 # Win32 Portboard
 
+[Public dashboard](https://wowjinxy.github.io/fnv_decomp/) ·
+[How to contribute](https://wowjinxy.github.io/fnv_decomp/#tasks) ·
+[GitHub Issues](https://github.com/wowjinxy/fnv_decomp/issues)
+
+Public claims are GitHub issues, independent from the local advisory queue.
+Check existing issues first. The claim link opens a prefilled draft; submit
+it to announce your work. Include the issue number in your pull request.
+Local agents should also check open issues to avoid duplicate work.
+
+To refresh the **published snapshot**, run
+`py -3 -B tools/portboard/export_site.py` after the local refresh and export
+described below. Review the generated folder under `out/portboard`. Its
+only inputs are the public dashboard assets, the tracked checkpoint, and
+selected fields from the corresponding local index. Publish just the eight
+exported files (including .nojekyll) in a new commit on the existing
+`gh-pages` branch, replacing its prior versioned files. Never publish the
+parent directory, cache, working tree or local queue. Verify the deployed
+checkpoint, symbol search and issue links before sharing.
+
 Run **Open Win32 Dashboard.cmd** from the repository root, or from PowerShell:
 
 ```powershell

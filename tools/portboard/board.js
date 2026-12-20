@@ -1,4 +1,5 @@
 'use strict';
+const site = typeof PortboardSite==='undefined'?null:PortboardSite;
 const $ = selector => document.querySelector(selector);
 const main = $('main');
 const num = n => Number(n).toLocaleString('en-US');
@@ -28,6 +29,7 @@ const claimFor = t=>active().find(c=>(c.address && c.address===t.address)||(c.sy
 const link = (key,name)=>`<a class="link" href="#${key}">${name} ${ico('arrow')}</a>`;
 const title = (name,sub,side='')=>`<div class="heading between"><div><h1>${name}</h1><p>${sub}</p></div>${side}</div>`;
 async function api(route, data) {
+ if(site)return site.api(route);
  const res = await fetch('/api/'+route,data===undefined?{}:{
     method:'POST',headers:{'Content-Type':'application/json','X-Portboard':'1'},body:JSON.stringify(data)});
  if(!res.ok) throw Error((await res.json()).error||'Request failed');
@@ -45,6 +47,7 @@ function chrome(){
    <a href="#${k}" ${page===k?'aria-current="page"':''}>${ico(k)}${pages[k]}${k==='tasks'&&n?tag(n):''}</a>`).join('');
  $('#branch').innerHTML=`<div>${ico('branch')} Local branch</div><code>${esc(s.branch||'detached HEAD')}</code><div class="hash">${esc(s.current.slice(0,8))}</div>`;
  $('#crumb').innerHTML=`<strong>Fallout: New Vegas</strong><span>/</span> ${pages[page]}`;
+ if(site)return site.chrome();
  $('#sync').textContent=s.busy?'Indexing…':(s.saved?'Saved snapshot · ':'Indexed ')+when(s.generated);
  $('#refresh').innerHTML=ico('refresh')+'Refresh';
  $('#refresh').disabled=!!s.busy;
@@ -68,7 +71,7 @@ async function sync(first=false){
       if(page==='activity' && s.current!==prev.current) historyPage();
    }
  }catch(e){toast('Unable to sync · '+e.message)}
- timer=setTimeout(()=>sync(!s),s?.busy?1600:15000);
+ if(!site)timer=setTimeout(()=>sync(!s),s?.busy?1600:15000);
 }
 function kpi(name,value,base,to,detail){
  const diff=base-value;
@@ -162,7 +165,7 @@ const options=(items,value)=>Object.entries(items).map(([k,v])=>`<option value="
 const pagesBar=(n,pg,size)=>`<div class="pager row"><span>${n?num((pg-1)*size+1)+'–'+num(Math.min(pg*size,n)):'0'} of ${num(n)}</span>
  <button data-page="${pg-1}" ${pg===1?'disabled':''} aria-label="Previous page">←</button>
  <button data-page="${pg+1}" ${pg*size>=n?'disabled':''} aria-label="Next page">→</button></div>`;
-const reserve=(i,t)=>claimFor(t)?tag(claimFor(t).owner,'orange'):`<button data-claim="${i}">Claim</button>`;
+const reserve=(i,t)=>site?site.claim(t):claimFor(t)?tag(claimFor(t).owner,'orange'):`<button data-claim="${i}">Claim</button>`;
 const noData=`<section class="panel">This view requires the local index. Use Refresh with the original build reports present.</section>`;
 function linker(params) {
  const types={'all':'All diagnostics','missing':'Unresolved','duplicates':'Duplicates','startup':'Startup blockers','single':'One compiled candidate'};
@@ -184,7 +187,12 @@ function linker(params) {
 async function runSearch(pg=1){
  const id=++queryId;
  const params=new URLSearchParams({q:$('#query').value,group:$('#group').value,kind:$('#kind').value,page:pg,path:$('#path')?.textContent||''});
- const data=await api('tasks?'+params);
+ let data;
+ try{data=await api('tasks?'+params)}
+ catch(e){
+   if(id===queryId&&page==='linker')$('#results').innerHTML='<p>'+esc(e.message)+' · <button data-page="1">Retry</button></p>';
+   return;
+ }
  if(id!==queryId || page!=='linker') return;
  tasks=data.items;
  $('#results').innerHTML=`<div class="between listhead"><p>Sorted by single provider, startup, duplicate, then mentions</p>${pagesBar(data.total,pg,data.size)}</div>`+
@@ -194,7 +202,7 @@ async function runSearch(pg=1){
    <div class="detail"><h3>Alternative names · ${num(t.total)} mapped</h3>
    ${t.candidates.map(([name,providers])=>`<code>${esc(name)}</code><p>${providers.length?'Defined in '+esc(providers.join(', ')):'No verified provider in this scan'}</p>`).join('')||'<p>No alternative in the address map.</p>'}
    ${t.total?'<p>Showing up to eight names, preferring compiled candidates. An address match does not establish type, ownership or behavior.</p>':''}
-   <h3>Diagnostic sources · ${num(t.files.length)}</h3>${t.files.map(f=>`<code>${esc(f)}</code>`).join('')||'Not mapped to a manifest unit.'}
+   <h3>Diagnostic sources · ${num(t.files.length)}</h3>${t.files.map(f=>`<code>${site?site.source(f):esc(f)}</code>`).join('')||'Not mapped to a manifest unit.'}
    </div></details>${reserve(i,t)}</div>`).join('')+
    (tasks.length?'':'<p>No matching symbols. Try an address or clear the filters.</p>');
 }
@@ -259,7 +267,7 @@ function runAudit(pg=1){
      .sort((a,b)=>b.counts[area]-a.counts[area]||a.path.localeCompare(b.path));
  tasks=list.slice((pg-1)*25,pg*25);
  $('#results').innerHTML=`<div class="between listhead"><p>${esc(s.categories[cats[area]])} · highest first</p>${pagesBar(list.length,pg,25)}</div>`+
- tasks.map((f,i)=>`<div class="entry"><div><code>${esc(f.path)}</code><p>${esc(f.module)} · ${num(f.counts[area])} ${cats[area].toLowerCase()} signals
+ tasks.map((f,i)=>`<div class="entry"><div><code>${site?site.source(f.path):esc(f.path)}</code><p>${esc(f.module)} · ${num(f.counts[area])} ${cats[area].toLowerCase()} signals
  ${f.counts[4]?link('linker?path='+encodeURIComponent(f.path),'See '+num(f.counts[4])+' names'):''}</p></div>${reserve(i,f)}</div>`).join('');
 }
 
@@ -288,10 +296,11 @@ function historyPage(params=new URLSearchParams()){
  <p>${esc(h.key)}/strict-x86 · ${num(h.inputs)} primary inputs · ${num(h.overlays)} overlays</p>
  ${detail(h)}</div></details>`).join('')}</section>
  ${contributors(a)}
- <section class="panel"><h2>Without a matching checkpoint</h2><p>${pending.length} of the last ${s.recent.length} first-parent commits have no measured link in this timeline.</p>
+ <section ${site?'hidden':''} class="panel"><h2>Without a matching checkpoint</h2><p>${pending.length} of the last ${s.recent.length} first-parent commits have no measured link in this timeline.</p>
  ${pending.map(c=>`<div class="entry"><code>${esc(c.sha.slice(0,8))}</code>${esc(c.title)}${tag('Unmeasured')}</div>`).join('')}</section>`;
 }
 function taskBoard(){
+ if(site)return site.tasks();
  const rows=items=>items.map(t=>`<div class="entry">
  <div><strong>#${t.id} · ${esc(t.task)}</strong><p>${esc(t.owner)} · ${t.status==='active'?'expires '+when(t.expires*1000):esc(t.status)+' '+when(t.updated*1000)}</p>
  ${[t.path,t.address,t.symbol].filter(Boolean).map(v=>`<code>${esc(v)}</code>`).join('')}</div>
@@ -337,7 +346,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('button'); if(!b)return;
  const d=b.dataset;
  try{
-    if(b.id==='refresh'){
+    if(b.id==='refresh'&&!site){
        b.disabled=true;
        await api('refresh',{});
        await sync();

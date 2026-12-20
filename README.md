@@ -11,7 +11,13 @@ yet. Existing 32-bit DLL plugins cannot load directly into a 64-bit process.
 See [Native Windows builds](#native-windows-builds)
 for the Visual Studio setup.
 
-**Win32 dashboard:** Run [Open Win32 Dashboard.cmd](Open%20Win32%20Dashboard.cmd)
+**Want to help?** [Open the public Win32 dashboard](https://wowjinxy.github.io/fnv_decomp/),
+[pick a task](https://wowjinxy.github.io/fnv_decomp/#tasks), and
+[check existing claims](https://github.com/wowjinxy/fnv_decomp/issues)
+before starting. Target `wowjinxy/fnv_decomp:win32/gamebryo-integration-20261219`
+for Win32 port pull requests, not the upstream matching project.
+
+**Local dashboard:** Run [Open Win32 Dashboard.cmd](Open%20Win32%20Dashboard.cmd)
 or `py -3 -B tools/portboard/board.py serve --open`. See
 [Portboard](tools/portboard/README.md) for checkpoint history, regression
 checks, the source and linker queues, and shared local work claims. Opening
