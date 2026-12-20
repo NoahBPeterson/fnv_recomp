@@ -446,7 +446,7 @@ void __fastcall LoadScreenPolygon(NiScreenPolygon* self, void*, NiStream& kStrea
                 &ScreenPolygonMember<NiColorA*>(self->m_pkColor)[i], kStream);
     }
 
-    kStream.ReadUnsignedInteger();
+    kStream.ReadMultipleLinkIDs();
 }
 
 NiScreenGeometryData* __fastcall ConstructScreenGeometryData(NiScreenGeometryData*);

@@ -181,7 +181,8 @@ public:
     void SerializeString(const char* string);
     void ReadFixedString(NiFixedString& kString);
     void ReadStringTableEntry(NiFixedString& kString);
-    unsigned int ReadUnsignedInteger();
+    // 00A64670: queue a block of deferred IDs and return its count without consuming it.
+    unsigned int ReadMultipleLinkIDs();
     void ReadUnsignedInteger(unsigned int uiLinks);
     void ReadCString(char*& string);
     void SetLinkIDCount(unsigned int uiLinks);

@@ -1875,7 +1875,7 @@ class LoadObjectC1E
 void LoadObjectC1E::Load(NiStream& kStream)
 {
     FUN_00c223b0(kStream);
-    kStream.ReadUnsignedInteger();
+    kStream.ReadMultipleLinkIDs();
     m_uiValue74 = ReadC1E<unsigned int>(*(*reinterpret_cast<NiBinaryStream**>((char*)&kStream + 0x24c)));
     m_uiValue78 = ReadC1E<unsigned int>(*(*reinterpret_cast<NiBinaryStream**>((char*)&kStream + 0x24c)));
     m_kMember7C.FUN_00a59be0(kStream);

@@ -459,7 +459,7 @@ void NiObject::BSReference_SaveBinary(NiStream* arStream)
 void NiObject::BSNodeReferences_LoadBinary(NiStream& arStream)
 {
     NiObject::LoadBinary(arStream);
-    arStream.ReadUnsignedInteger();
+    arStream.ReadMultipleLinkIDs();
 }
 
 struct FUN_00c64b70 : NiObject

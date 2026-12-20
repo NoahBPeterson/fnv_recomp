@@ -1487,12 +1487,12 @@ void MeshShape::bhkNiTriStripsShape_LoadBinary(NiStream& arStream)
         material = old.material;
         mesh->material = 0;
         mesh->radius = DAT_010c72c0;
-        arStream.ReadUnsignedInteger();
+        arStream.ReadMultipleLinkIDs();
     }
     else
     {
         bhkShape_LoadBinary(arStream);
-        arStream.ReadUnsignedInteger();
+        arStream.ReadMultipleLinkIDs();
         unsigned count = 0;
         StreamReader(arStream)->ReadScalar(&count, sizeof(count));
         if (arStream.m_bSourceIsLittleEndian != 1)

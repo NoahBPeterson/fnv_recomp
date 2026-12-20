@@ -4,6 +4,7 @@
 #include "original_global_object_initializers_o2.h"
 #include "NiBoolData.h"
 #include "NiRotData.h"
+#include "NiPosData.h"
 #include "NiPathInterpolator.h"
 #include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
@@ -104,7 +105,7 @@ GlobalObjectO2_00a7b610 g_011f3f58(g_011f3f58_arg0, g_011f3f58_arg1);
 // @fnv 0x00fb4fe0
 GlobalObjectO2_00a7b610 NiQuaternionInterpolator_ms_RTTI(g_011f3f60_arg0, g_011f3f60_arg1);
 // @fnv 0x00fb5000
-GlobalObjectO2_00a7b610 g_011f3f68(g_011f3f68_arg0, g_011f3f68_arg1);
+const NiRTTI NiPosData::ms_RTTI("NiPosData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5020
 GlobalObjectO2_00a7b610 g_011f3f70(g_011f3f70_arg0, g_011f3f70_arg1);
 // @fnv 0x00fb5040

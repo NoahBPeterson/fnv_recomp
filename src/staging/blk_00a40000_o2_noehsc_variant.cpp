@@ -1594,7 +1594,7 @@ void __thiscall NiFlipController::LoadFromStream(NiStream* stream)
         float fStep;
         (*(A4F610StreamIo**)((char*)stream + 0x24c))->Read4(&fStart);
         (*(A4F610StreamIo**)((char*)stream + 0x24c))->Read4(&fStep);
-        unsigned int count = stream->ReadUnsignedInteger();
+        unsigned int count = stream->ReadMultipleLinkIDs();
         NiFloatData* data = new NiFloatData();
         if (count > 0)
         {
@@ -1629,6 +1629,6 @@ void __thiscall NiFlipController::LoadFromStream(NiStream* stream)
     }
     else
     {
-        stream->ReadUnsignedInteger();
+        stream->ReadMultipleLinkIDs();
     }
 }

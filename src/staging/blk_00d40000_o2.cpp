@@ -100,7 +100,7 @@ struct FUN_00d53200_class
 void FUN_00d53200_class::hkConstraintChainCinfo_LoadBinary(void* arStream)
 {
     NiStream& input = *static_cast<NiStream*>(arStream);
-    input.ReadUnsignedInteger();
+    input.ReadMultipleLinkIDs();
     hkConstraintCinfo_LoadBinary(input);
 }
 

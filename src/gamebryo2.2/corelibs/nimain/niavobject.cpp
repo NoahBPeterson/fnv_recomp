@@ -640,7 +640,7 @@ void __fastcall LoadAVObject(NiAVObject* object, void*, NiStream& stream)
         object->m_uFlags |= low & 1;
         LoadVector oldTranslation = {0.0f, 0.0f, 0.0f};
         oldTranslation.FUN_00a59be0(stream);
-        stream.ReadUnsignedInteger();
+        stream.ReadMultipleLinkIDs();
         unsigned char enabled;
         unsigned int oldEnabled;
         if (StreamField<unsigned int>(stream, 0xd8) < 0x04010000)
@@ -671,7 +671,7 @@ void __fastcall LoadAVObject(NiAVObject* object, void*, NiStream& stream)
     }
     else
     {
-        stream.ReadUnsignedInteger();
+        stream.ReadMultipleLinkIDs();
         stream.ReadLinkIDStub();
     }
     if (StreamField<unsigned int>(stream, 0xd8) < 0x0a000102)

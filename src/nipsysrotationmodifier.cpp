@@ -50,7 +50,7 @@ void NiPSysMeshUpdateModifier::LoadBinary(NiStream& kStream)
 {
     NiPSysModifier::LoadBinary(kStream);
     m_uiUpdateOrder = 0x1964;
-    kStream.ReadUnsignedInteger();
+    kStream.ReadMultipleLinkIDs();
 }
 
 struct FUN_00c206a0_shell : public NiPSysRotationModifier

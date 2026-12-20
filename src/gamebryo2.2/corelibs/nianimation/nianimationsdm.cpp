@@ -10,6 +10,7 @@
 #include "../../../../include/NiGeomMorpherController.h"
 #include "../../../../include/NiLookAtInterpolator.h"
 #include "../../../../include/NiPathInterpolator.h"
+#include "../../../../include/NiPosData.h"
 #include "../../../../include/NiRotData.h"
 
 void __cdecl NiStream_UnregisterLoader(const char* pcClassName);
@@ -219,7 +220,6 @@ void CreateA51BF0();
 void CreateCtl();
 void NiPathController_CreateObject();
 void NiPoint3Interpolator_CreateObject();
-void NiPosData_CreateObject();
 void CreateNiQuaternionInterpolator();
 void NiRollController_CreateObject();
 void NiSequence_CreateObject();
@@ -296,7 +296,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz44, NiPathController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz45, NiPathInterpolator::CreateObject);
         FUN_00a64900(s_sz46, NiPoint3Interpolator_CreateObject);
-        FUN_00a64900(s_sz47, NiPosData_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz47, NiPosData::CreateObject);
         FUN_00a64900(s_sz48, CreateNiQuaternionInterpolator);
         FUN_00a64900(s_sz49, NiRollController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz50, NiRotData::CreateObject);

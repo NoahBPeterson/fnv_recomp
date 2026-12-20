@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E289 change animation units outside this module set; 4,065 is the last measured E281 modular result.
+E282–E290 left the modular results unchanged. E290 rebuilt Scene support and matched all 4,065 outstanding names.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E290: NiPosData: registered factory 47 and 0109717C vtable slots, actual load/save, equality and key ownership. Removing its private DWORD reader exposed a dependency in other loaders. All 12 live calls in nine units plus the master particle loader target PC 00A64670: the method queues a count and all deferred IDs, then returns the count (consumed at A4F6B3). The stream now implements this once; the raw position count remains a plain DWORD. Empty and populated blocks, null IDs, consumption order, all four position modes, legacy/current streams, key transfer and cleanup passed Win32 tests. CRT: 6,925 callbacks, 71 slots, 11 typed registrations, plus 78 methods across 12 tables. Recompiled the eight support objects, archived Scene with all 62 objects, and compared entire symbol sets. The 82-provider link passed; the other probes matched the 4,269/4,065 baseline exactly.
 
 - E289: NiRotData registration 50 now points to the 00A48110 factory; the PC table 010984EC and typed descriptor 011F3F50 are represented by the C++ class. SaveBinary is slot 22, not a link action. The two object tables match PC slots 0/2/19/22/23/24. The actual Win32 loader, save, equality, deletion and key callbacks passed legacy and current linear input, STEP, empty-on-populated, quaternion sign/snap and nested Euler tracks. Header and registry layout checks survived generation. CRT validation: 6,925 callbacks, 71 class slots, 10 typed factory registrations. Reprobed saved archives: all 82 standalone providers linked cleanly; adding eight Bethesda libraries gave 4,269 missing; adding IO/HK/Scene matched all 4,065 names and zero duplicates from E281. These archives do not contain the animation units.
 
@@ -1164,6 +1166,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int287m/strict-x86 (21 rebuilt) | 117,380 | 594 | 1,177 | Strict -59/+0, no duplicate or depth-six changes. Net vs E280 recovery -274/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int288m/strict-x86 (17 rebuilt) | 117,338 | 594 | 1,177 | Strict -42/+0, unchanged duplicates and depth-six. Net vs E280 -316/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 | int289m/strict-x86 (9 rebuilt) | 117,333 | 594 | 1,176 | Strict -5/+0, duplicates unchanged, startup -1/+0 (NiRotData factory). Net vs E280 -321/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
+| int290r/strict-x86 (46 rebuilt) | 117,318 | 594 | 1,175 | Strict -15/+0, duplicates unchanged, startup -1/+0 (NiPosData factory). Net vs E280 -336/+0 unresolved, -3/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1284,7 +1287,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Path reference frames A3DE50/A49E70, then position data, quaternion dispatch and range ownership. Legacy screen-space camera and ProcessQueuedLights remain open.
+- Next: Path reference frames A3DE50/A49E70, position derivatives, quaternion dispatch and range ownership. Legacy screen-space camera and ProcessQueuedLights remain open.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

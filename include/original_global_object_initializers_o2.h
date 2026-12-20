@@ -170,8 +170,6 @@ extern const char g_011f3f58_arg0[];
 extern const char g_011f3f58_arg1[];
 extern const char g_011f3f60_arg0[];
 extern const char g_011f3f60_arg1[];
-extern const char g_011f3f68_arg0[];
-extern const char g_011f3f68_arg1[];
 extern const char g_011f3f70_arg0[];
 extern const char g_011f3f70_arg1[];
 extern const char g_011f3f80_arg0[];
@@ -2093,7 +2091,6 @@ extern GlobalObjectO2_00a7b610 g_011f3f38;
 extern GlobalObjectO2_00a7b610 NiSequence_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f48 (old: g_011f3f48)
 extern GlobalObjectO2_00a7b610 g_011f3f58;
 extern GlobalObjectO2_00a7b610 NiQuaternionInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f60 (old: g_011f3f60)
-extern GlobalObjectO2_00a7b610 g_011f3f68;
 extern GlobalObjectO2_00a7b610 g_011f3f70;
 extern GlobalObjectO2_00a7b610 g_011f3f80;
 extern GlobalObjectO2_00a7b610 g_011f3f88;

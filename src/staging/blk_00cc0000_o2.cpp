@@ -486,7 +486,7 @@ struct FUN_00cc1970 : NiExtraData {
 void FUN_00cc1970::LoadBinary(NiStream& stream)
 {
     NiExtraData::LoadBinary(stream);
-    stream.ReadUnsignedInteger();
+    stream.ReadMultipleLinkIDs();
 }
 
 struct FUN_00a7b290_shell

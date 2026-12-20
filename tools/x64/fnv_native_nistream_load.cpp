@@ -508,7 +508,8 @@ NiObject* NiStream::GetLoadedObject()
 
 NiObject* NiStream::DeserializeObject() { return GetLoadedObject(ReadUnsigned(*this)); }
 void NiStream::ReadLinkID() { AppendLink(m_kLinkIDs, ReadUnsigned(*this)); }
-void NiStream::ReadLinkArray()
+void NiStream::ReadLinkArray() { ReadMultipleLinkIDs(); }
+unsigned NiStream::ReadMultipleLinkIDs()
 {
     const auto count = ReadUnsigned(*this);
     if (count > kMaxObjects)
@@ -516,6 +517,7 @@ void NiStream::ReadLinkArray()
     SetLinkIDCount(count);
     for (unsigned i = 0; i < count; ++i)
         ReadLinkID();
+    return count;
 }
 
 void NiStream::SetLinkIDCount(unsigned links) { AppendLink(m_kLinkIDBlocks, links); }

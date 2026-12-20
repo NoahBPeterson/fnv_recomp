@@ -78,7 +78,7 @@ void NiObjectNET::LoadBinary(NiStream& kStream)
     }
     else
     {
-        kStream.ReadUnsignedInteger();
+        kStream.ReadMultipleLinkIDs();
         kStream.ResetStreamState();
     }
 }

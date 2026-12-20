@@ -25,13 +25,10 @@
 // src/gamebryo2.2/corelibs/nianimation/nipathinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nipathinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern "C" void* g_011f3f68;
-
 // @fnv 0x00a3dab0
-// src: COMMUNITY 0x00a3dab0
-void* __cdecl NiPosData_GetRTTI()
+const NiRTTI* NiPosData::GetRTTI() const
 {
-    return &g_011f3f68;
+    return &ms_RTTI;
 }
 
 // The path and its percent-along-path curve are independent channels.
@@ -122,23 +119,7 @@ void NiPathInterpolator::SetActiveTimeRange(float start, float end)
         m_spPctData->GuaranteeKeysAtStartAndEnd(start, end);
 }
 
-extern "C" void __cdecl FUN_00a48fb0();
-extern "C" void __cdecl _delete(void*, unsigned int);
-
-struct FUN_00a3dac0_shell
-{
-    void* __thiscall DestroyIfOdd(short idx);
-};
-
-// Calls FUN_00a48fb0, then deletes this with size 24 when idx has bit 0 set, and returns this.
-// @fnv 0x00a3dac0
-void* __thiscall FUN_00a3dac0_shell::DestroyIfOdd(short idx)
-{
-    FUN_00a48fb0();
-    if (idx & 1)
-        _delete(this, 24);
-    return this;
-}
+// @fnv 0x00a3dac0 is the compiler-generated scalar deleting destructor for NiPosData.
 
 // @fnv 0x00a3ddf0
 // src: GAMEBRYO_LIB 0x00a3ddf0

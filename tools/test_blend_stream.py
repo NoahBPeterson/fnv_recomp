@@ -116,6 +116,31 @@ PARTS = {
 }
 
 
+def pos_data_bodies():
+    """Win32 position factory, stream dispatch and actual position track callbacks."""
+    stage = 'src/staging/blk_00a20000_o2.cpp'
+    return '\n'.join((
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiPosData::ms_RTTI(', end=';'),
+        selected_bodies(ROOT, {
+            ANIM + 'niposkey.cpp': ('bool __cdecl NiNoInterp::EqualPosition(',),
+            stage: (
+                'bool __cdecl Object_AreDataEqual_Thunk(', 'void TCBPositionKey::NiTCBPosKey_CalculateDVals(',
+                *(f'void NiTrackStream::{name}Position(' for name in ('Read', 'Write', 'ReadTCB', 'WriteTCB')),
+                *(f'void* __cdecl NiTrackSampling::{name}{mode}Position('
+                  for name in ('Allocate', 'Load') for mode in ('Basic', 'Bezier', 'TCB')),
+                *(f'void __cdecl NiTrackSampling::Save{mode}Position(' for mode in ('Basic', 'Bezier', 'TCB')),
+                *(f'void __cdecl NiTrackSampling::Fill{mode}Position(' for mode in ('Bezier', 'TCB')),
+                *(f'bool __cdecl NiTrackSampling::Equal{mode}Position(' for mode in ('Bezier', 'TCB'))),
+            ANIM + 'nipathinterpolator.cpp': ('const NiRTTI* NiPosData::GetRTTI(',),
+            ANIM + 'niposdata.cpp': (
+                'NiObject* __cdecl NiPosData::CreateObject(', 'NiPosData::~NiPosData()',
+                'void NiPosData::SetKeys(', 'void NiPosData::ReplaceAnim(',
+                'void NiPosData::LoadBinary(', 'void NiPosData::SaveBinary(',
+                'bool NiPosData::IsEqual(', 'void NiPosData::GetViewerStrings('),
+        }),
+    ))
+
+
 def rot_data_bodies():
     """Use the registered linear, STEP and Euler storage with real rotation virtuals."""
     stage = 'src/staging/blk_00a20000_o2.cpp'
@@ -239,6 +264,7 @@ def run(reuse_headers):
     constants.append(bool_data_bodies())
     constants.append(path_bodies())
     constants.append(rot_data_bodies())
+    constants.append(pos_data_bodies())
     constants.append(section(ANIM + 'niboolkey.cpp', 'unsigned char __cdecl NiTrackSampling::SampleBool('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void __cdecl NiTrackSampling::InterpolateStepBool('))
     constants.append(section('src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp',

@@ -2465,10 +2465,6 @@ struct FUN_00c5e620_Class {
 };
 
 
-struct NiStream_ReadMultipleLinkIDs_Helper {
-    unsigned int __thiscall ReadUnsignedInteger();
-};
-
 // @fnv 0x00c5e620
 // src: XBOX_PDB 0x00c5e620
 // pdb: BSMasterParticleSystem::LoadBinary | BSMasterParticleSystem.obj | retail, upstream name already matches, high
@@ -2478,7 +2474,7 @@ void __thiscall FUN_00c5e620_Class::BSMasterParticleSystem_LoadBinary(NiStream* 
     reinterpret_cast<NiNode*>(this)->NiNode::LoadBinary(*kStream);
     NiStreamLoadBinary_unsigned_short(kStream, (char*)this + 0xba);
     if (*(unsigned int*)((char*)kStream + 4) > 0xf) {
-        ((NiStream_ReadMultipleLinkIDs_Helper*)kStream)->ReadUnsignedInteger();
+        kStream->ReadMultipleLinkIDs();
     }
 }
 

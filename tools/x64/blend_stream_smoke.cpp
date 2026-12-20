@@ -124,7 +124,6 @@ UNTESTED(bool NiBlendQuaternionInterpolator::IsEqual(NiObject*) const)
 UNTESTED(void NiBlendQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendQuaternionInterpolator::UpdateQuaternion(float, NiObjectNET*, NiQuaternion&))
 UNTESTED(bool NiBlendQuaternionInterpolator::ControlsTransform(NiInterpolator*))
-UNTESTED(void NiPosData::LoadBinary(NiStream&))
 UNTESTED(NiObject* NiPathInterpolator::MakeClone(CloningProcess&))
 UNTESTED(bool NiPathInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 UNTESTED(void NiPathInterpolator::SetActiveTimeRange(float, float))
@@ -179,6 +178,33 @@ struct Payload final : NiBinaryStream
         return (std::min)(n, limit - GetPosition());
     }
 };
+
+void checkLinkLists()
+{
+    Bytes record;
+    for (unsigned word : {0u, 3u, 7u, 0xffffffffu, 13u, 1u, 42u})
+        put(record, word);
+    Payload input(record, false, static_cast<unsigned>(record.size()));
+    NiStream stream;
+    stream.m_pkIstr = &input;
+    // A4F6AC needs the immediate count; subsequent LinkObject calls still
+    // consume the count blocks and IDs independently, including empty lists.
+    assert(stream.ReadMultipleLinkIDs() == 0);
+    assert(input.GetPosition() == 4 && stream.m_kLinkIDs.m_uiUsed == 0);
+    assert(stream.ReadMultipleLinkIDs() == 3);
+    assert(input.GetPosition() == 20);
+    stream.ReadLinkArray();
+    stream.m_pkIstr = nullptr;
+    assert(input.GetPosition() == record.size() && input.bytes.back() == 0xa5);
+    assert(stream.m_uiLinkBlockIndex == 0 && stream.m_uiLinkIndex == 0);
+    assert(stream.m_kLinkIDBlocks.m_uiUsed == 3);
+    for (unsigned count : {0u, 3u, 1u})
+        assert(stream.GetLinkID() == count);
+    assert(stream.m_uiLinkIndex == 0 && stream.m_kLinkIDs.m_uiUsed == 4);
+    unsigned index = 0;
+    for (unsigned id : {7u, 0xffffffffu, 13u, 42u})
+        assert(stream.m_kLinkIDs.m_pBase[index++] == id);
+}
 
 void transfer(NiStream& stream, NiObject& object, const Bytes& record, bool write, unsigned length)
 {
@@ -481,6 +507,7 @@ void checkFloatStreams()
 
 #include "path_stream_smoke.inl"
 #include "rot_data_smoke.inl"
+#include "pos_data_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -907,6 +934,10 @@ int main()
     checkBaseAnimation();
     std::puts("Win32 interpolator: descriptor, viewer, unchanged output, ranges and clone setup passed");
     checkFloatStreams();
+    checkLinkLists();
+    std::puts("Win32 link lists: immediate counts, deferred blocks and IDs passed");
+    checkPosDataStreams();
+    std::puts("Win32 position data: factory, streams, equality and cleanup passed");
     checkRotDataStreams();
     std::puts("Win32 rotation data: factory, linear, STEP and Euler streams, equality and cleanup passed");
     checkPathStreams();
