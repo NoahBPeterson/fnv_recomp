@@ -114,7 +114,7 @@ bool NavMeshSearch::BuildNodePath(const PathingRequest* apRequest, const NavMesh
         {
             NavMeshPtr mesh;
             if (m_pNavMeshInfos->GetAt((int)i)->ResolveNavMesh(mesh))
-                meshes[i] = mesh;
+                meshes.GetAt(i) = mesh;
         }
     }
     if (!Search(apReturnNodeArray, apReturnLinkArray, true))

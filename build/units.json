@@ -200276,7 +200276,7 @@
     "??2@YAPAXIPAUA83A0ScrapHeap@@@Z": "0x006a1f90",
     "??3@YAXPAX@Z": "0x00401030",
     "??4NavMeshPtr@@QAEAAU0@ABU0@@Z": "0x0042f4c0",
-    "??A?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QAEAAUNavMeshPtr@@I@Z": "0x00877a30",
+    "?GetAt@?$BSSimpleArray@UNavMeshPtr@@$0EAA@@@QAEAAUNavMeshPtr@@I@Z": "0x00877a30",
     "??GNiPoint3@@QBE?AV0@ABV0@@Z": "0x00439ef0",
     "??_7FUN_006a7bc0_Class@@6B@": "0x0106b650",
     "??_7FUN_006a7bc0_Class@FUN_006a7b10@fnv_006a7b10@@6B@": "0x0106b650",
