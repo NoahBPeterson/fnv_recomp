@@ -21,6 +21,8 @@ class NiPosData : public NiObject
     bool IsEqual(NiObject* other) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
 
+    void GuaranteeKeysAtStartAndEnd(float start, float end);
+    void GetSequenceData(float start, float end, NiPointer<NiPosData>& output);
     void SetKeys(PositionKeyInterpolator*, unsigned int, NiAnimationKey::KeyType);
     void ReplaceAnim(PositionKeyInterpolator*, unsigned int, NiAnimationKey::KeyType);
     static NiPoint3* ComputePositionAtTime(NiPoint3*, float, const NiPoint3*);

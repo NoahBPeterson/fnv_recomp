@@ -1,9 +1,13 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiPoint3Interpolator.h"
+#include "../../../../include/NiPosData.h"
+#include "../../../../include/NiRefObject_inline.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiAlphaController.h"
 #include "../../../../include/NiColor.h"
 #include "../../../../include/NiMaterialProperty.h"
 #include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiPoint3Interpolator.h"
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/NiLightColorController.h"
 #include "../../../../include/NiMaterialColorController.h"
@@ -135,52 +139,18 @@ const char* NiMaterialColorController::GetChannelName()
     }
 }
 
-#include <windows.h>
-// Preserve this unit's inlined smart-pointer assignment and reference counting.
-template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* apObject)
-{
-    T* pOld = m_pObject;
-    if (pOld != apObject)
-    {
-        if (pOld)
-        {
-            if (InterlockedDecrement((LONG*)&pOld->m_uiRefCount) == 0)
-                pOld->DeleteThis();
-        }
-        m_pObject = apObject;
-        if (apObject)
-            InterlockedIncrement((LONG*)&apObject->m_uiRefCount);
-    }
-    return *this;
-}
-
-// 0x00a495f0 is NiPoint3Interpolator(NiPosData*) in nipoint3interpolator.cpp.
-// Allocate its animation fields only: the shared header also overlays unrelated VATS state.
-static __forceinline NiPoint3Interpolator* CreateMaterialInterpolator(NiPosData* source)
-{
-    NiPoint3Interpolator* interpolator = static_cast<NiPoint3Interpolator*>(
-        NiPoint3Interpolator::operator new(offsetof(NiPoint3Interpolator, m_uiLastKeyIndex) + sizeof(unsigned int)));
-    if (interpolator)
-        return new (interpolator) NiPoint3Interpolator(source);
-    return 0;
-}
-
-// The shared class has no declaration for this legacy material linker.
-// An explicit ECX object parameter preserves its original member-function ABI.
 // @fnv 0x00a4b4b0
-// pdb: NiMaterialColorController::LinkObject | NiMaterialColorController.obj | retail, object-file run extension, low
-// pdb params: kStream
-// pdb locals: pkPosData
-void __fastcall LinkMaterialColor(NiMaterialColorController* self, void*, NiStream* apStream)
+void NiMaterialColorController::LinkObject(NiStream& stream)
 {
-    self->NiInterpController::LinkObject(*apStream);
+    NiInterpController::LinkObject(stream);
+    if (stream.version() >= 0x0a010068)
+        return;
 
-    if (*(unsigned int*)((char*)apStream + 0xd8) < 0xa010068)
-    {
-        NiPosData* pSource = (NiPosData*)apStream->GetLoadedObject();
-        self->m_spInterpolator = CreateMaterialInterpolator(pSource);
-        self->m_spInterpolator.m_pObject->Collapse();
-    }
+    // Legacy streams queue a NiPosData ID, not an interpolator ID.
+    NiPosData* source = static_cast<NiPosData*>(stream.GetLoadedObject());
+    void* memory = NiMemObject::operator new(sizeof(NiPoint3Interpolator));
+    m_spInterpolator = memory ? new (memory) NiPoint3Interpolator(source) : nullptr;
+    m_spInterpolator->Collapse();
 }
 
 // Compares the base controller and the low three material-channel flag bits.

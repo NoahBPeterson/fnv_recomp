@@ -1,6 +1,9 @@
 // gamebryo2.2/corelibs/nianimation/niposdata.cpp: NiPosData (10 functions)
 
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/NiPosData.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
+#include "NiRefObject_inline.h"
 #include "../../../../include/NiTrackStream.h"
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiRTTI.h"
@@ -8,25 +11,6 @@
 #include <windows.h>
 
 static_assert(NiAnimationKey::NUMKEYTYPES == FnvKeys::Modes, "position key registry width");
-
-// The range helpers still use their original local aliases.
-class NiPosDataOperations : public NiPosData
-{
-  public:
-    void UpdateKeyRange(float, float);
-    void FUN_00a5d510(NiPosDataOperations**);
-    void NiPosData_GetSequenceData(float, float, NiPosDataOperations**);
-
-    void IncRefCount()
-    {
-        InterlockedIncrement((volatile long*)&m_uiRefCount);
-    }
-    void DecRefCount()
-    {
-        if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0)
-            DeleteThis();
-    }
-};
 
 // @fnv 0x00a490e0
 // src: XBOX_RETAIL_PDB 0x00a490e0
@@ -75,12 +59,13 @@ NiObject* __cdecl NiPosData::CreateObject()
 }
 
 // @fnv 0x00a48f70
-void NiPosDataOperations::UpdateKeyRange(float afArg1, float afArg2)
+void NiPosData::GuaranteeKeysAtStartAndEnd(float start, float end)
 {
-    void* pkKeys = m_pkKeys;
-    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::POSKEY, m_eType, pkKeys, m_uiNumKeys, afArg1, afArg2);
-    m_pkKeys = (PositionKeyInterpolator*)pkKeys;
+    void* keys = m_pkKeys;
+    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::POSKEY, m_eType, keys, m_uiNumKeys, start, end);
+    m_pkKeys = static_cast<PositionKeyInterpolator*>(keys);
 }
+
 
 // @fnv 0x00a48fb0
 NiPosData::~NiPosData()
@@ -149,43 +134,17 @@ void NiPosData::GetViewerStrings(NiViewerStringsArray* strings)
 // pdb: NiPosData::GetSequenceData | NiPosData.obj | retail, object-file gap fill, high
 // pdb params: fStartTime, fEndTime, aspPosData
 // pdb locals: spDeepCopy, spNewData, pkNewKeys, uiNewNumKeys
-void NiPosDataOperations::NiPosData_GetSequenceData(float fStartTime, float fEndTime, NiPosDataOperations** aspPosData)
+void NiPosData::GetSequenceData(float start, float end, NiPointer<NiPosData>& output)
 {
-    NiPosDataOperations* tmp;
-    tmp = 0;
-    FUN_00a5d510(&tmp);
-    NiPosDataOperations* p = tmp;
-    if (p != 0)
-    {
-        p->IncRefCount();
-    }
-    if (m_uiNumKeys > 0)
-    {
+    NiPointer<NiObject> deepCopy;
+    NiObject::ResolveObjectPointer(deepCopy);
+    NiPointer<NiPosData> copy(static_cast<NiPosData*>(deepCopy.m_pObject));
+    if (m_uiNumKeys) {
         void* keys = nullptr;
         unsigned count = 0;
         NiAnimationKey::CopySequence(NiAnimationKey::POSKEY, m_eType, m_pkKeys, m_uiNumKeys,
-                                     fStartTime, fEndTime, keys, count);
-        p->ReplaceAnim(static_cast<PositionKeyInterpolator*>(keys), count, m_eType);
+                                     start, end, keys, count);
+        copy->ReplaceAnim(static_cast<PositionKeyInterpolator*>(keys), count, m_eType);
     }
-    NiPosDataOperations* old = *aspPosData;
-    if (old != p)
-    {
-        if (old != 0)
-        {
-            old->DecRefCount();
-        }
-        *aspPosData = p;
-        if (p != 0)
-        {
-            p->IncRefCount();
-        }
-    }
-    if (p != 0)
-    {
-        p->DecRefCount();
-    }
-    if (tmp != 0)
-    {
-        tmp->DecRefCount();
-    }
+    output = copy;
 }

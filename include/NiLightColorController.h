@@ -6,4 +6,5 @@
 class NiLightColorController : public NiPoint3InterpController
 {
 public:
+    void LinkObject(NiStream& stream) override;
 };

@@ -12,7 +12,7 @@ from build_niobject import BUILD
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import ANIM, PARTS as BLEND, QUAT, bool_data_bodies
+from test_blend_stream import ANIM, PARTS as BLEND, QUAT, bool_data_bodies, channel_slots
 from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
@@ -87,6 +87,25 @@ PARTS.update({
         'void NiColorData::GuaranteeKeysAtStartAndEnd(', 'void NiColorData::GetSequenceData(',
         'void NiColorData::ReplaceAnim(', 'void NiColorData::LoadBinary(', 'void NiColorData::SaveBinary(',
         'bool NiColorData::IsEqual(', 'void NiColorData::GetViewerStrings('),
+    ANIM + 'nipathinterpolator.cpp': ('const NiRTTI* NiPosData::GetRTTI(',),
+    ANIM + 'niposdata.cpp': (
+        'NiObject* __cdecl NiPosData::CreateObject(', 'NiPosData::~NiPosData()',
+        'void NiPosData::SetKeys(', 'void NiPosData::ReplaceAnim(',
+        'void NiPosData::GuaranteeKeysAtStartAndEnd(', 'void NiPosData::GetSequenceData(',
+        'void NiPosData::LoadBinary(', 'void NiPosData::SaveBinary(',
+        'bool NiPosData::IsEqual(', 'void NiPosData::GetViewerStrings('),
+    ANIM + 'nipoint3interpolator.cpp': (
+        'NiPoint3Interpolator::NiPoint3Interpolator(NiPosData*',
+        'NiPoint3Interpolator::NiPoint3Interpolator(NiPoint3 ',
+        'NiObject* __cdecl NiPoint3Interpolator::CreateObject(',
+        'const NiRTTI* NiPoint3Interpolator::GetRTTI(', 'NiObject* NiPoint3Interpolator::MakeClone(',
+        'void NiPoint3Interpolator::CopyMembers(', 'void NiPoint3Interpolator::SetPoseValue(',
+        'void NiPoint3Interpolator::LoadBinary(', 'void NiPoint3Interpolator::LinkObject(',
+        'bool NiPoint3Interpolator::RegisterStreamables(', 'void NiPoint3Interpolator::SaveBinary(',
+        'bool NiPoint3Interpolator::IsEqual(', 'void NiPoint3Interpolator::GetViewerStrings(',
+        'bool NiPoint3Interpolator::UpdatePoint3(', 'bool NiPoint3Interpolator::IsPoint3ValueSupported(',
+        'void NiPoint3Interpolator::Collapse(', 'void NiPoint3Interpolator::SetActiveTimeRange(',
+        'NiInterpolator* NiPoint3Interpolator::CloneForTimeRange(', *channel_slots('NiPoint3Interpolator')),
     ANIM + 'nibsplinecolorinterpolator.cpp': (
         'NiObject* __cdecl NiBSplineColorInterpolator::CreateObject(',
         'const NiRTTI* NiBSplineColorInterpolator::GetRTTI(',
@@ -240,7 +259,7 @@ PARTS.update({
         'void __cdecl NiTrackSampling::FillBezierRotation(', 'void TCBRotationKey::CalculateDVals(',
         'void __cdecl NiTrackSampling::FillTCBRotation(',
         *(f'void __cdecl Ni{kind}Key_Interpolate(' for kind in (
-            'LinRot', 'BezRot', 'TCBRot', 'StepRot', 'LinColor', 'StepColor')),
+            'LinRot', 'BezRot', 'TCBRot', 'StepRot', 'LinColor', 'StepColor', 'LinPos', 'StepPos')),
         'void __cdecl NiTrackSampling::InterpolateStepBool(', 'unsigned char __cdecl NiTrackSampling::SampleBoolDefault(',
         *(f'void NiTrackStream::{name}(' for name in (
             'ReadTime', 'WriteTime', 'ReadPosition', 'WritePosition', 'ReadFour', 'WriteRotation',
@@ -329,6 +348,12 @@ def bodies():
         section(MAIN + 'nitimecontroller.h', 'template <class T> void NiBinaryStreamLoad(',
                 'template <class T> void ReadBinaryValue('),
         section(ANIM + 'nisingleinterpcontroller.cpp', 'void NiSingleInterpController::LoadBinary('),
+        section(ANIM + 'nimaterialcolorcontroller.cpp', 'inline unsigned int NiStream::version()', end=' }'),
+        # NiPoint3InterpController::vf59 has no provider. Keep both production bodies intact;
+        # only rebind the receiver to the fixture's shared NiSingleInterpController prefix.
+        *(section(ANIM + 'ni' + kind.lower() + 'colorcontroller.cpp', f'void Ni{kind}ColorController::LinkObject(')
+          .replace(f'void Ni{kind}ColorController::', f'void Point{kind}Link::', 1)
+          for kind in ('Light', 'Material')),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiColorData::ms_RTTI(', end=';'),
         section(ANIM + 'niquattransform.inl', 'NiQuatTransform::NiQuatTransform()', end='{}'),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBSplineData::ms_RTTI(', end=';'),
@@ -343,6 +368,10 @@ def bodies():
                        'NiBSplineColorInterpolator', 'NiBSplineCompColorInterpolator')),
         section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiColorInterpolator::ms_RTTI(', end=';'),
         section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiColorInterpolator::~NiColorInterpolator()', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiPosData::ms_RTTI(', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiPoint3Interpolator::ms_RTTI(', end=';'),
+        section(ANIM + 'nipoint3interpolator.cpp', 'NiPoint3Interpolator::~NiPoint3Interpolator()', end=';'),
+        section(ANIM + 'niinterpolator.cpp', 'constexpr NiPoint3 NiInterpolator::INVALID_POINT3', end=';'),
         section(ANIM + 'niinterpolator.cpp', 'constexpr NiColorA NiInterpolator::INVALID_COLOR', end=';'),
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
                 'inline void NiInterpolator::DecRefCount('),
@@ -386,7 +415,8 @@ def run(headers, optimize=False):
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
                      'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',
-                     'NiNoInterpKeys.h', 'NiPayloadCallbacks.h', 'NiTrackStream.h'):
+                     'NiNoInterpKeys.h', 'NiPayloadCallbacks.h', 'NiTrackStream.h',
+                     'NiPositionCallbacks.h', 'NiPosData.h', 'NiPoint3Interpolator.h'):
             if not (inc / name).is_file():
                 raise FileNotFoundError(inc / name)
         stream_header = (inc / 'NiTrackStream.h').read_text(encoding='latin1')

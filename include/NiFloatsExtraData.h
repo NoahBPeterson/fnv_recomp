@@ -18,10 +18,8 @@ class NiFloatsExtraData : public NiExtraData
     virtual bool IsEqual(NiObject* apObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* apStrings);
 
-    float GetValueAt(int index);
     float GetValueAt(unsigned int uiIndex);
     bool SetValue(unsigned int uiIndex, float fValue);
-    void SetValue(int index, float value);
 
     void CopyFloatsExtraData(NiFloatsExtraData* pDest, CloningProcess* pCloning);
     using NiExtraData::CopyMembers_00a7b330;

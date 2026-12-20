@@ -5,6 +5,7 @@
 #include "NiBoolData.h"
 #include "NiRotData.h"
 #include "NiPosData.h"
+#include "NiPoint3Interpolator.h"
 #include "NiColorData.h"
 #include "NiColorInterpolator.h"
 #include "NiBSplineData.h"
@@ -122,7 +123,7 @@ GlobalObjectO2_00a7b610 NiQuaternionInterpolator_ms_RTTI(g_011f3f60_arg0, g_011f
 // @fnv 0x00fb5000
 const NiRTTI NiPosData::ms_RTTI("NiPosData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5020
-GlobalObjectO2_00a7b610 g_011f3f70(g_011f3f70_arg0, g_011f3f70_arg1);
+const NiRTTI NiPoint3Interpolator::ms_RTTI("NiPoint3Interpolator", &NiKeyBasedInterpolator::ms_RTTI);
 // @fnv 0x00fb5040
 const NiRTTI NiPathController::ms_RTTI("NiPathController", &DAT_011f49e4);
 // @fnv 0x00fb5060

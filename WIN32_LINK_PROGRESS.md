@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E310: Restored NiPoint3Interpolator (0109881C) and SDM factory 46, typed point RTTI, key storage, LIN/STEP collapse, unclamped sampling, shared versus clipped copies and immediate data links. Both legacy light and material controllers consume a queued position ID below 0A010068; only the light path holds a temporary reference. The scalar and point extra-data calls use the real unsigned bounds checks at A89020/A89000. Verified emitted slots 0, 2, 18–24, 37, 44, 47, 49–50 and 55–61 and the 23 point-unit map entries. Win32 test_transform_keys /Od and /O2 passed guards, cached invalid samples, stream links, clone cursors and collapse. Eight supplementary light/material tests exercise the actual LinkObject bodies with the common controller storage; full derived loader and table coverage still require slot 59. No new modular providers.
+
 - E309: Separated the 0x48 VATS singleton and SetMode (009C6C30) from the 0x20 Gamebryo point interpolator. The actual PC startup FAE180 and exit FD9E10 construct and destroy the same object. Moved reset, light removal, player slow-motion termination and command ownership to the correct classes, and retired the obsolete nipoint3interpolator_create.h overlay. No change to untouched bAiming in the constructor. Win32 /Od and /O2 test_vats_lifecycle.py passed placement guards, real list and allocator cleanup, modifier order, repeated reset and CRT shutdown; external renderer and game callbacks are recorders, not a gameplay test. All 149 affected units compiled, the strict objects match the updated owners and the point unit no longer refers to VATS. Fresh int309bs: all 255 combinations unchanged, duplicate-free (eight 4,476); int309m/modreprobe, 82 providers alone clean, with BS 4,269, plus IO/HK/Scene 4,065, zero duplicates, 93 hashes stable.
 
 - E308: Connected the five animation controller RTTI chains (Roll derives from Float) and slot 24 viewer dispatch through NiTimeController. The PC A6D830 generates the twelve base lines directly; Roll skips the Float title. A6D190's unknown cycle uses the bounded text returned by the PC formatter. Fixed controller conversion and sequence type references in source and updated the unit records. Production viewers passed 192 flag combinations, the six RTTI chains, cast matrix and titles in Win32 default and optimized builds. Extra/UV/path controllers, transform samples, menu, scene, cube and stream tests passed. The two negative controller layout probes failed as expected. No game startup or rendered frame claimed.
@@ -1224,6 +1226,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int307m/strict-x86 (4 rebuilt) | 117,009 | 593 | 1,163 | Strict -17/+0, duplicates and depth-six unchanged. Net vs E280 -645/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int308m/strict-x86 (102 rebuilt) | 116,981 | 593 | 1,163 | Strict -28/+0, duplicates and depth-six unchanged. Net vs E280 -673/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int309m/strict-x86 (149 rebuilt) | 116,945 | 593 | 1,163 | Strict -36/+0, duplicates and depth-six unchanged. Net vs E280 -709/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int310m/strict-x86 (17 rebuilt) | 116,912 | 593 | 1,162 | Strict -33/+0, duplicates unchanged, depth-six -1/+0 (point factory). Net vs E280 -742/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1344,7 +1347,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect the NiPoint3Interpolator loader and RTTI, production point track, clone/clip and immediate data links. More VATS UI aliases remain separate.
+- Next: Follow animation conversion: synchronize controller settings, transfer position and scale keys, and hook the look-at interpolator children; keep the three slots and releases distinct.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

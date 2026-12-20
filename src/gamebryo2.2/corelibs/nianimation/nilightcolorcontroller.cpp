@@ -1,3 +1,8 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiPoint3Interpolator.h"
+#include "../../../../include/NiPosData.h"
+#include "../../../../include/NiRefObject_inline.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiAlphaController.h"
 #include "../../../../include/NiBinaryStream.h"
@@ -225,100 +230,18 @@ void __fastcall WriteToStream(NiLightColorController* self, void*, NiStream& str
     out->BinaryWrite(&LightColorFlags(self), 2, &size, 1);
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-void* __cdecl Object_DispatchCommandFour(unsigned int);
-
-struct RefObject
-{
-    virtual void Unknown00();
-    virtual void ReleaseObject();
-    virtual void Unknown02();
-    virtual void Unknown03();
-    virtual void Unknown04();
-    virtual void Unknown05();
-    virtual void Unknown06();
-    virtual void Unknown07();
-    virtual void Unknown08();
-    virtual void Unknown09();
-    virtual void Unknown10();
-    virtual void Unknown11();
-    virtual void Unknown12();
-    virtual void Unknown13();
-    virtual void Unknown14();
-    virtual void Unknown15();
-    virtual void Unknown16();
-    virtual void Unknown17();
-    virtual void Unknown18();
-    virtual void Unknown19();
-    virtual void Unknown20();
-    virtual void Unknown21();
-    virtual void Unknown22();
-    virtual void Unknown23();
-    virtual void Unknown24();
-    virtual void Unknown25();
-    virtual void Unknown26();
-    virtual void Unknown27();
-    virtual void Unknown28();
-    virtual void Unknown29();
-    virtual void Unknown30();
-    virtual void Unknown31();
-    virtual void Unknown32();
-    virtual void Unknown33();
-    virtual void Unknown34();
-    virtual void Unknown35();
-    virtual void Unknown36();
-    virtual void Unknown37();
-    virtual void Unknown38();
-    virtual void Unknown39();
-    virtual void Unknown40();
-    virtual void Unknown41();
-    virtual void Unknown42();
-    virtual void Unknown43();
-    virtual void Unknown44();
-    virtual void Unknown45();
-    virtual void Unknown46();
-    virtual void Activate();
-    volatile long referenceCount;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    RefObject* __thiscall FUN_00a495f0(RefObject* source);
-};
-void __stdcall FUN_00a57630(NiStream* stream);
-void __cdecl FUN_00a63430();
-// Reads a stream, and for older versions creates a RefObject from it, swaps it into activeObject with reference counting, then activates it.
 // @fnv 0x00a4d3a0
-// pdb: NiLightColorController::LinkObject | NiLightColorController.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiLightColorController::GetTargetPoint3Value
-// pdb params: kStream
-// pdb locals: spPosData
-void __fastcall LoadActiveObject(NiLightColorController* self, void*, NiStream* stream)
+void NiLightColorController::LinkObject(NiStream& stream)
 {
-    FUN_00a57630(stream);
-    if (stream->version() >= 0x0a010068)
+    NiInterpController::LinkObject(stream);
+    if (stream.version() >= 0x0a010068)
         return;
-    RefObject* source = ((RefObject*(__thiscall*)(NiStream*))FUN_00a63430)(stream);
-    if (source)
-        InterlockedIncrement(&source->referenceCount);
-    void* memory = Object_DispatchCommandFour(sizeof(RefObject));
-    RefObject* fresh = memory ? static_cast<RefObject*>(memory)->FUN_00a495f0(source) : 0;
-    RefObject*& activeObject = *(RefObject**)&self->m_spInterpolator.m_pObject;
-    RefObject* old = activeObject;
-    if (old != fresh)
-    {
-        if (old && InterlockedDecrement(&old->referenceCount) == 0)
-            old->ReleaseObject();
-        activeObject = fresh;
-        if (fresh)
-            InterlockedIncrement(&fresh->referenceCount);
-    }
-    activeObject->Activate();
-    if (source && InterlockedDecrement(&source->referenceCount) == 0)
-        source->ReleaseObject();
+
+    // Legacy streams queue a NiPosData ID, not an interpolator ID.
+    NiPointer<NiPosData> source(static_cast<NiPosData*>(stream.GetLoadedObject()));
+    void* memory = NiMemObject::operator new(sizeof(NiPoint3Interpolator));
+    m_spInterpolator = memory ? new (memory) NiPoint3Interpolator(source.m_pObject) : nullptr;
+    m_spInterpolator->Collapse();
 }
 
 extern float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)

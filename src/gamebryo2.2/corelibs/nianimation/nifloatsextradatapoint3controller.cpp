@@ -6,6 +6,7 @@
 #include "../../../../include/NiFloatsExtraData.h"
 #include "../../../../include/NiFloatsExtraDataPoint3Controller.h"
 #include "../../../../include/NiObject.h"
+#include "../../../../include/NiPoint3Interpolator.h"
 #include "../../../../include/NiPSysModifierCtlr.h"
 #include "../../../../include/NiTrackStream.h"
 #include "../../../../include/NiStream.h"
@@ -62,32 +63,29 @@ void NiFloatsExtraDataPoint3Controller::LoadBinary(NiStream& stream)
     NiTrackStream::Read(stream, m_iFloatsExtraDataIndex);
 }
 
-struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f3f70;
+// The mesh conversion code below copies 12 bytes per position and normal.
 struct Vec12 {
     float x, y, z;
 };
-struct Holder00 {
-    void SetPoseValue(Vec12);
-};
+
+static NiPoint3 ReadPoint3(NiFloatsExtraDataPoint3Controller* self)
+{
+    auto* data = static_cast<NiFloatsExtraData*>(self->m_spExtraData.m_pObject);
+    const unsigned int index = static_cast<unsigned int>(self->m_iFloatsExtraDataIndex);
+    NiPoint3 value;
+    value.x = data->GetValueAt(index);
+    value.y = data->GetValueAt(index + 1);
+    value.z = data->GetValueAt(index + 2);
+    return value;
+}
 
 // @fnv 0x00a4ed50
 void __fastcall SetInterpolatorPoint3(NiFloatsExtraDataPoint3Controller* self, int,
-                                     NiObject* pkInterp, unsigned short usIndex)
+                                      NiObject* pkInterp, unsigned short usIndex)
 {
-    NiObject* pkFloatInterp;
-    NiFloatsExtraData* pkFloatsED;
-    Vec12 kPt;
-    if (!pkInterp) {
-        pkFloatInterp = 0;
-    } else {
-        pkFloatInterp = pkInterp->DynamicCast((const NiRTTI*)&g_011f3f70);
-    }
-    pkFloatsED = (NiFloatsExtraData*)self->m_spExtraData.m_pObject;
-    kPt.x = pkFloatsED->GetValueAt(self->m_iFloatsExtraDataIndex);
-    kPt.y = pkFloatsED->GetValueAt(self->m_iFloatsExtraDataIndex + 1);
-    kPt.z = pkFloatsED->GetValueAt(self->m_iFloatsExtraDataIndex + 2);
-    ((Holder00*)pkFloatInterp)->SetPoseValue(kPt);
+    auto* interp = pkInterp ?
+        static_cast<NiPoint3Interpolator*>(pkInterp->DynamicCast(&NiPoint3Interpolator::ms_RTTI)) : nullptr;
+    interp->SetPoseValue(ReadPoint3(self));
 }
 
 void __stdcall AddExtraDataViewerStrings(StrArr* strings);
@@ -120,27 +118,13 @@ void __fastcall GetPoint3ControllerViewerStrings(NiFloatsExtraDataPoint3Controll
     }
 }
 
-void* __cdecl Object_DispatchCommandFour(unsigned int);
-struct Vec12Sink {
-    int FUN_00a49650(Vec12 v);
-};
-
 // @fnv 0x00a4eb50
-// pdb: NiFloatsExtraDataController::CreatePoseInterpolator | NiFloatsExtraDataController.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiFloatsExtraDataPoint3Controller::CreateBlendInterpolator
-// pdb params: usIndex
-int __fastcall BuildAndDispatchVec12(NiFloatsExtraDataPoint3Controller* self, int, int unused)
+NiPoint3Interpolator* __fastcall CreatePoint3PoseInterpolator(
+    NiFloatsExtraDataPoint3Controller* self, int, unsigned short usIndex)
 {
-    NiFloatsExtraData* stub = (NiFloatsExtraData*)self->m_spExtraData.m_pObject;
-    Vec12 v;
-    v.x = stub->GetValueAt(self->m_iFloatsExtraDataIndex);
-    v.y = stub->GetValueAt(self->m_iFloatsExtraDataIndex + 1);
-    v.z = stub->GetValueAt(self->m_iFloatsExtraDataIndex + 2);
-    Vec12Sink* p = (Vec12Sink*)Object_DispatchCommandFour(0x20);
-    if (p != 0) {
-        return p->FUN_00a49650(v);
-    }
-    return 0;
+    const NiPoint3 value = ReadPoint3(self);
+    void* memory = NiMemObject::operator new(sizeof(NiPoint3Interpolator));
+    return memory ? new (memory) NiPoint3Interpolator(value) : nullptr;
 }
 
 extern "C" char* DAT_0109b220;

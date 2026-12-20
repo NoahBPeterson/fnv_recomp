@@ -5,8 +5,8 @@
 #include "../../../../include/NiPoint3Interpolator.h"
 #include "../../../../include/NiRTTI.h"
 #include "nipoint3interpcontroller_decls.h"
-#include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiObject.h"
+#include "../../../../include/NiMemObject.h"
 
 typedef void(__thiscall* GetPoint3Fn)(void*, NiPoint3*);
 
@@ -19,7 +19,7 @@ void* __fastcall NiPoint3InterpController_CreatePoseInterpolator(void* self, int
 {
     NiPoint3 kValue;
     (*(GetPoint3Fn**)self)[0xec / 4](self, &kValue);
-    void* pMemory = BSFadeNode::operator new(0x20);
+    void* pMemory = NiMemObject::operator new(sizeof(NiPoint3Interpolator));
     if (pMemory)
         return new (pMemory) NiPoint3Interpolator(kValue);
     return 0;
@@ -34,7 +34,6 @@ const char* const* NiPoint3InterpController_GetRTTI()
 }
 
 namespace fnv_00a57cb0 {
-extern const NiRTTI g_011f3f70;
 typedef void(__thiscall* GetPoint3Fn)(void*, NiPoint3*);
 
 // Casts pkInterp to a NiPoint3 interpolator, reads a NiPoint3 from self via a virtual call, and passes it to the interpolator.
@@ -46,7 +45,7 @@ typedef void(__thiscall* GetPoint3Fn)(void*, NiPoint3*);
 void __fastcall NiPoint3InterpController_SynchronizePoseInterpolator(void* self, int, NiObject* pkInterp, int)
 {
     NiPoint3Interpolator* pkPoint3Interp =
-        !pkInterp ? 0 : (NiPoint3Interpolator*)pkInterp->DynamicCast(&g_011f3f70);
+        pkInterp ? static_cast<NiPoint3Interpolator*>(pkInterp->DynamicCast(&NiPoint3Interpolator::ms_RTTI)) : nullptr;
     NiPoint3 kValue;
     (*(GetPoint3Fn**)self)[0xec / 4](self, &kValue);
     pkPoint3Interp->SetPoseValue(kValue);

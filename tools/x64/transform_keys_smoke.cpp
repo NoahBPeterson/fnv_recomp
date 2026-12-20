@@ -30,6 +30,8 @@
 #include "NiBSplineCompColorInterpolator.h"
 #include "NiColorData.h"
 #include "NiColorInterpolator.h"
+#include "NiPosData.h"
+#include "NiPoint3Interpolator.h"
 #include "NiColorExtraDataController.h"
 #include "NiFloatsExtraDataController.h"
 #include "NiFloatsExtraDataPoint3Controller.h"
@@ -45,18 +47,23 @@
 #include "NiTrackStream.h"
 #include "NiBoolDataPointer.inl"
 #include "NiNoInterpKeys.h"
+#include "NiPositionCallbacks.h"
 #include "NiPayloadCallbacks.h"
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
 #include "NiViewerStrings.h"
 #include <fnv_native_animation_tracks.inl>
 #include "ni_clone_maps_smoke.inl"
+// Exercise only the link methods on their common, typed controller storage.
+struct PointLightLink : NiSingleInterpController { void LinkObject(NiStream&) override; };
+struct PointMaterialLink : NiSingleInterpController { void LinkObject(NiStream&) override; };
 #include "transform_bodies.inl"
 #include "key_stream_smoke.inl"
 #include "bspline_smoke.inl"
 #include "bool_data_stream_smoke.inl"
 #include "extra_controller_smoke.inl"
 #include "color_data_stream_smoke.inl"
+#include "point_data_stream_smoke.inl"
 #include "step_bool_smoke.inl"
 
 static_assert(sizeof(NiTransformData) == 0x2c && sizeof(NiTransformInterpolator) == 0x48);
@@ -1267,6 +1274,7 @@ int main()
     const auto before = NiRefObject::ms_lObjectCount;
     CheckKeyStreams();
     CheckColorDataStreams();
+    CheckPointDataStreams();
     {
         const auto saved = FnvKeys::registry;
         FnvKeys::registry = {};

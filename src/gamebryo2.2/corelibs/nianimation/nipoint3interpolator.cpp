@@ -1,96 +1,61 @@
-// gamebryo2.2/corelibs/nianimation/nipoint3interpolator.cpp: NiPoint3Interpolator
+// PC vtable 0109881C; the data reference is a single retained pointer at +18.
 #define FNV64_NIPOINTER_INLINE_BODIES
+#include "NiPoint3Interpolator.h"
+#include "NiPosData.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
 #include "NiRefObject_inline.h"
-
-#include "../../../../include/NiInterpolator.h"
-#include "../../../../include/NiKeyBasedInterpolator.h"
-#include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiPoint3Interpolator.h"
-#include <new>
-#include "../../../../include/NiPosData.h"
-#include "../../../../include/NiColor.h"
-#include "../../../../include/NiStream.h"
+#include "NiRTTI.h"
+#include "NiStream.h"
+#include "NiViewerStrings.h"
 #include "nipoint3interpolator_unit.h"
+#include <new>
 
-// Samples the interpolator's position data at the given time into m_kValue and returns whether the value differs from the default point.
-// @fnv 0x00a49870
-// pdb: NiPoint3Interpolator::Update | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: fTime, pkInterpTarget, kValue
-// pdb locals: uiNumKeys, pkKeys, ucSize, eType
-bool NiPoint3Interpolator::Update(float fTime, NiObjectNET* pkInterpTarget, NiPoint3& kValue)
+// @fnv 0x00a495f0
+NiPoint3Interpolator::NiPoint3Interpolator(NiPosData* data) throw()
+    : m_kValue(NiInterpolator::INVALID_POINT3), m_spPosData(data), m_uiLastKeyIndex(0)
 {
-    if (m_fLastTime == fTime)
-    {
-        kValue = m_kValue;
-        if (m_kValue.x != NiInterpolator::INVALID_POINT3.x || m_kValue.y != NiInterpolator::INVALID_POINT3.y || m_kValue.z != NiInterpolator::INVALID_POINT3.z)
-            return true;
-        return false;
-    }
+}
 
-    NiPosData* pData = m_spPosData;
-    if (pData)
-    {
-        unsigned int numKeys = pData->m_uiNumKeys;
-        NiAnimationKey::KeyType type = pData->m_eType;
-        unsigned char keySize = pData->m_ucKeySize;
-        PositionKeyInterpolator* keys = pData->m_pkKeys;
-        if (numKeys > 0)
-        {
-            m_kValue =
-                PositionKeyInterpolator::InterpolatePosition(fTime, keys, type, numKeys, m_uiLastKeyIndex, keySize);
-        }
-    }
+// @fnv 0x00a49650
+NiPoint3Interpolator::NiPoint3Interpolator(NiPoint3 value) throw()
+    : m_kValue(value), m_spPosData(), m_uiLastKeyIndex(0)
+{
+}
 
-    if (m_kValue.x == NiInterpolator::INVALID_POINT3.x && m_kValue.y == NiInterpolator::INVALID_POINT3.y && m_kValue.z == NiInterpolator::INVALID_POINT3.z)
-        return false;
+// @fnv 0x00a49ae0
+NiPoint3Interpolator::~NiPoint3Interpolator() = default;
 
-    kValue = m_kValue;
-    m_fLastTime = fTime;
+// @fnv 0x00a49640
+const NiRTTI* NiPoint3Interpolator::GetRTTI() const
+{
+    return &ms_RTTI;
+}
+
+bool NiPoint3Interpolator::IsPoint3ValueSupported() const
+{
     return true;
 }
 
-// Loads the base interpolator and a NiColor from the stream, then reads a NiObject and stores it as a ref-counted member.
-// @fnv 0x00a49530
-// pdb: NiPoint3Interpolator::LoadBinary | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiPoint3Interpolator::LoadBinary(NiStream& kStream)
+// @fnv 0x00a49870
+bool NiPoint3Interpolator::UpdatePoint3(float time, NiObjectNET*, NiPoint3& value)
 {
-    NiStream* pkStream = &kStream;
-    NiKeyBasedInterpolator::LoadBinary(*pkStream);
-    reinterpret_cast<NiColor*>(reinterpret_cast<char*>(this) + 0x0c)->LoadBinary(*pkStream);
-    NiObject* pkData = pkStream->DeserializeObject();
-    NiObject*& rspData = *reinterpret_cast<NiObject**>(reinterpret_cast<char*>(this) + 0x18);
-    if (rspData != pkData)
+    const NiPoint3& invalid = NiInterpolator::INVALID_POINT3;
+    if (m_fLastTime == time)
     {
-        if (rspData)
-            rspData->DecRefCount();
-        rspData = pkData;
-        if (pkData)
-            pkData->IncRefCount();
+        // Unlike a failed fresh sample, a cache hit always writes the output.
+        value = m_kValue;
+        return value.x != invalid.x || value.y != invalid.y || value.z != invalid.z;
     }
-}
 
-void __fastcall UpdateState_00a3ca30(void* pThis);
-
-struct NiMemObject_Delete : public NiMemObject
-{
-    static void __cdecl operator delete(void* pvMem, size_t stElementSize);
-};
-
-// @fnv 0x00a49ae0
-// pdb: NiPoint3Interpolator::`scalar deleting destructor' | NiPoint3Interpolator.obj | retail, object-file gap fill, high
-NiPoint3Interpolator* __fastcall FUN_00a49ae0(NiPoint3Interpolator* pThis, int, unsigned int uiFlags)
-{
-    NiPosData* pkData = *(NiPosData**)((char*)pThis + 0x18);
-    if (pkData)
-        pkData->DecRefCount();
-
-    UpdateState_00a3ca30(pThis);
-
-    if (uiFlags & 1)
-        NiMemObject_Delete::operator delete(pThis, 0x20);
-
-    return pThis;
+    auto* data = m_spPosData.m_pObject;
+    if (data && data->m_uiNumKeys)
+        m_kValue = PositionKeyInterpolator::InterpolatePosition(
+            time, data->m_pkKeys, data->m_eType, data->m_uiNumKeys, m_uiLastKeyIndex, data->m_ucKeySize);
+    if (m_kValue.x == invalid.x && m_kValue.y == invalid.y && m_kValue.z == invalid.z)
+        return false;
+    value = m_kValue;
+    m_fLastTime = time;
+    return true;
 }
 
 unsigned short NiPoint3Interpolator::GetKeyChannelCount() const
@@ -101,13 +66,13 @@ unsigned short NiPoint3Interpolator::GetKeyChannelCount() const
 // @fnv 0x00a49410
 unsigned int NiPoint3Interpolator::GetColorKeyCount(unsigned short) const
 {
-    return m_spPosData ? m_spPosData->m_uiNumKeys : 0;
+    return m_spPosData.m_pObject ? m_spPosData->m_uiNumKeys : 0;
 }
 
 // @fnv 0x00a49420
 NiAnimationKey::KeyType NiPoint3Interpolator::GetKeyType(unsigned short) const
 {
-    return m_spPosData ? m_spPosData->m_eType : NiAnimationKey::NOINTERP;
+    return m_spPosData.m_pObject ? m_spPosData->m_eType : NiAnimationKey::NOINTERP;
 }
 
 NiAnimationKey::KeyContent NiPoint3Interpolator::GetKeyContent(unsigned short) const
@@ -118,84 +83,14 @@ NiAnimationKey::KeyContent NiPoint3Interpolator::GetKeyContent(unsigned short) c
 // @fnv 0x00a49430
 NiAnimationKey* NiPoint3Interpolator::GetChannelKeys(unsigned short) const
 {
-    return m_spPosData ? reinterpret_cast<NiAnimationKey*>(m_spPosData->m_pkKeys) : nullptr;
+    return m_spPosData.m_pObject ? reinterpret_cast<NiAnimationKey*>(m_spPosData->m_pkKeys) : nullptr;
 }
 
 // @fnv 0x00a49440
 unsigned char NiPoint3Interpolator::GetColorKeySize(unsigned short) const
 {
-    return m_spPosData ? m_spPosData->m_ucKeySize : 0;
+    return m_spPosData.m_pObject ? m_spPosData->m_ucKeySize : 0;
 }
-
-struct HC1Base
-{
-    bool BSPackedAdditionalGeometryData_RegisterStreamables(NiStream*);
-};
-struct HC1Data
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void RegisterStreamables(NiStream&);
-};
-
-// Calls FUN_00aa0ad0 on this as HC1Base; if it succeeds, registers the HC1Data at offset 0x18 with the stream and returns true.
-// @fnv 0x00a49590
-// pdb: NiPoint3Interpolator::RegisterStreamables | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-bool NiPoint3Interpolator::RegisterStreamables(NiStream& stream)
-{
-    NiStream* kStream = &stream;
-    if (!reinterpret_cast<HC1Base*>(this)->BSPackedAdditionalGeometryData_RegisterStreamables(kStream))
-        return false;
-    HC1Data* d = *reinterpret_cast<HC1Data**>(reinterpret_cast<char*>(this) + 0x18);
-    if (d)
-        d->RegisterStreamables(*kStream);
-    return true;
-}
-
-struct FUN_00a95ca0_helper
-{
-    void NiKeyBasedInterpolator_LinkObject(NiStream*);
-};
-// @fnv 0x00a495c0
-// pdb: NiPoint3Interpolator::SaveBinary | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiPoint3Interpolator::SaveBinary(NiStream& kStream)
-{
-    NiStream* stream = &kStream;
-    ((FUN_00a95ca0_helper*)this)->NiKeyBasedInterpolator_LinkObject(stream);
-    reinterpret_cast<NiColor*>(reinterpret_cast<char*>(this) + 0xc)->SaveBinary(*stream);
-    stream->SaveLinkID(reinterpret_cast<const NiObject*>(*(void**)((char*)this + 0x18)));
-}
-
-struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f3f70;
-// @fnv 0x00a49640
-// src: COMMUNITY 0x00a49640
-GlobalObjectO2_00a7b610* NiPoint3Interpolator_GetRTTI()
-{
-    return &g_011f3f70;
-}
-
 
 // @fnv 0x00a49460
 // src: GAMEBRYO_LIB 0x00a49460
@@ -203,330 +98,142 @@ GlobalObjectO2_00a7b610* NiPoint3Interpolator_GetRTTI()
 // pdb params: usChannel
 bool NiPoint3Interpolator::GetChannelPosed(unsigned short) const
 {
-    if (m_spPosData)
+    if (m_spPosData.m_pObject)
         return false;
     const NiPoint3& value = m_kValue;
     const NiPoint3& invalid = NiInterpolator::INVALID_POINT3;
     return value.x != invalid.x || value.y != invalid.y || value.z != invalid.z;
 }
 
-struct FUN_00a48f70_shell
-{
-    void FUN_00a48f70(float m_fStartTime, float m_fMaximumDistance);
-};
-// Retrieves the object stored at offset 0x18 and, if non-null, forwards the two float arguments to its FUN_00a48f70 method.
-// @fnv 0x00a49500
-void NiPoint3Interpolator::SetActiveTimeRange(float afArg1, float afArg2)
-{
-    FUN_00a48f70_shell* p = *(FUN_00a48f70_shell**)((char*)this + 0x18);
-    if (p)
-        p->FUN_00a48f70(afArg1, afArg2);
-}
-
-struct RefObj00
-{
-    virtual void F0();
-    virtual void F1();
-    long ref;
-};
 // @fnv 0x00a494b0
-// src: XBOX_PDB 0x00a494b0
-// pdb: NiPoint3Interpolator::SetPoseValue | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: kPoseValue
-void NiPoint3Interpolator::SetPoseValue(NiPoint3 kPoseValue)
+void NiPoint3Interpolator::SetPoseValue(NiPoint3 value)
 {
-    RefObj00* pRef = reinterpret_cast<RefObj00*>(m_spPosData);
-    if (pRef)
-    {
-        if (InterlockedDecrement(&pRef->ref) == 0)
-            pRef->F1();
-        m_spPosData = 0;
+    m_spPosData = nullptr;
+    m_kValue = value;
+}
+
+// @fnv 0x00a49500
+void NiPoint3Interpolator::SetActiveTimeRange(float begin, float end)
+{
+    if (m_spPosData.m_pObject)
+        m_spPosData->GuaranteeKeysAtStartAndEnd(begin, end);
+}
+
+// @fnv 0x00a495c0
+void NiPoint3Interpolator::SaveBinary(NiStream& stream)
+{
+    NiKeyBasedInterpolator::SaveBinary(stream);
+    m_kValue.SaveBinary(&stream);
+    stream.SaveLinkID(m_spPosData.m_pObject);
+}
+
+// @fnv 0x00a49a30
+NiObject* __cdecl NiPoint3Interpolator::CreateObject()
+{
+    void* storage = NiMemObject::operator new(sizeof(NiPoint3Interpolator));
+    return storage ? new (storage) NiPoint3Interpolator : nullptr;
+}
+
+// @fnv 0x00a49530
+void NiPoint3Interpolator::LoadBinary(NiStream& stream)
+{
+    NiKeyBasedInterpolator::LoadBinary(stream);
+    m_kValue.LoadBinary(stream);
+    m_spPosData = static_cast<NiPosData*>(stream.DeserializeObject());
+}
+
+// PC A43330: LoadBinary has already consumed the data link.
+void NiPoint3Interpolator::LinkObject(NiStream& stream)
+{
+    NiKeyBasedInterpolator::LinkObject(stream);
+}
+
+// @fnv 0x00a49590
+bool NiPoint3Interpolator::RegisterStreamables(NiStream& stream)
+{
+    if (!NiKeyBasedInterpolator::RegisterStreamables(stream))
+        return false;
+    if (m_spPosData.m_pObject)
+        m_spPosData->RegisterStreamables(stream);
+    return true;
+}
+
+// @fnv 0x00a49690
+void NiPoint3Interpolator::Collapse()
+{
+    const auto* data = m_spPosData.m_pObject;
+    if (!data)
+        return;
+    if (!data->m_uiNumKeys) {
+        SetPoseValue(NiInterpolator::INVALID_POINT3);
+        return;
     }
-    m_kValue = kPoseValue;
-}
 
-
-// @fnv 0x00a495f0
-// pdb: NiPoint3Interpolator::NiPoint3Interpolator | NiPoint3Interpolator.obj | retail, object-file run extension, low
-// pdb params: pkPoint3Data
-NiPoint3Interpolator::NiPoint3Interpolator(NiPosData* pkPosData)
-    : m_kValue(NiInterpolator::INVALID_POINT3)
-{
-    m_spPosData = pkPosData;
-    if (pkPosData)
-        pkPosData->IncRefCount();
-    m_uiLastKeyIndex = 0;
-}
-
-struct NiPosDataRangeHelper : NiPosData
-{
-    void NiPosData_GetSequenceData(float fStartTime, float fEndTime, NiPosData*& aspPosData);
-};
-NiPoint3Interpolator* __stdcall NiInterpolator_GetSequenceInterpolator(float fStartTime, float fEndTime);
-
-inline void AssignPosData(NiPosData*& destination, NiPosData* nextData)
-{
-    NiPosData* oldData = destination;
-    if (oldData != nextData)
-    {
-        if (oldData)
-            oldData->DecRefCount();
-        destination = nextData;
-        if (nextData)
-            nextData->IncRefCount();
+    // The position prefix is shared, but key strides differ between formats.
+    const NiPoint3 first = data->m_pkKeys->GetPos();
+    if (data->m_uiNumKeys > 1) {
+        if (data->m_eType != NiAnimationKey::LINKEY && data->m_eType != NiAnimationKey::STEPKEY)
+            return;
+        for (unsigned i = 1; i < data->m_uiNumKeys; ++i) {
+            const auto& value = data->m_pkKeys->GetKeyAtIndex(i, data->m_ucKeySize)->GetPos();
+            if (value.x != first.x || value.y != first.y || value.z != first.z)
+                return;
+        }
     }
+    SetPoseValue(first);
 }
 
-// Creates a point3 interpolator for the given time range and copies the extracted position data from m_spPosData into it.
 // @fnv 0x00a497b0
-// pdb: NiPoint3Interpolator::GetSequenceInterpolator | NiPoint3Interpolator.obj | retail, object-file gap fill, high
-// pdb params: fStartTime, fEndTime
-// pdb locals: pkSeqInterp, spNewPoint3Data
-NiPoint3Interpolator* NiPoint3Interpolator::CreateRangeInterpolator(float fStartTime, float fEndTime)
+NiInterpolator* NiPoint3Interpolator::CloneForTimeRange(float begin, float end)
 {
-    NiPoint3Interpolator* result = NiInterpolator_GetSequenceInterpolator(fStartTime, fEndTime);
-    if (m_spPosData)
+    auto* copy = static_cast<NiPoint3Interpolator*>(NiInterpolator::CloneForTimeRange(begin, end));
+    if (m_spPosData.m_pObject)
     {
-        NiPosData* extractedData = 0;
-        static_cast<NiPosDataRangeHelper*>(m_spPosData)->NiPosData_GetSequenceData(fStartTime, fEndTime, extractedData);
-        AssignPosData(result->m_spPosData, extractedData);
-        result->m_uiLastKeyIndex = 0;
-        if (extractedData)
-            extractedData->DecRefCount();
+        NiPointer<NiPosData> clipped;
+        m_spPosData->GetSequenceData(begin, end, clipped);
+        copy->m_spPosData = clipped;
+        copy->m_uiLastKeyIndex = 0;
     }
-    return result;
+    return copy;
 }
-
-class InterpolatorCloning : public NiInterpolator
-{
-  public:
-
-    void CopyMemberData(InterpolatorCloning* pkDest, CloningProcess& kCloning);
-};
 
 // @fnv 0x00a499a0
-void NiPoint3Interpolator::CloneTo(NiPoint3Interpolator* pkDest, CloningProcess& kCloning)
+void NiPoint3Interpolator::CopyMembers(NiPoint3Interpolator* dest, CloningProcess& cloning)
 {
-    reinterpret_cast<InterpolatorCloning*>(this)->CopyMemberData(reinterpret_cast<InterpolatorCloning*>(pkDest), kCloning);
-    pkDest->m_kValue = m_kValue;
-    reinterpret_cast<NiPointer<NiRefObject>&>(pkDest->m_spPosData) = reinterpret_cast<NiPointer<NiRefObject>&>(m_spPosData);
-    pkDest->m_uiLastKeyIndex = m_uiLastKeyIndex;
-}
-
-
-inline NiPoint3Interpolator::NiPoint3Interpolator() throw()
-: m_kValue(NiInterpolator::INVALID_POINT3)
-{
-    m_spPosData = 0;
-    // Keep VC9's stores ordered as in the original smart-pointer constructor.
-    reinterpret_cast<unsigned int volatile&>(m_uiLastKeyIndex) = 0;
+    NiObject::CopyMemberData(dest, cloning);
+    dest->m_kValue = m_kValue;
+    dest->m_spPosData = m_spPosData;
+    dest->m_uiLastKeyIndex = m_uiLastKeyIndex;
 }
 
 // @fnv 0x00a49b30
-// src: XBOX_PDB 0x00a49b30
-// pdb: NiPoint3Interpolator::CreateClone | NiPoint3Interpolator.obj | retail, object-file gap fill, high
-// pdb params: kCloning
-// pdb locals: pkObject
-NiPoint3Interpolator* NiPoint3Interpolator::CreateClone_00a49b30(void* kCloning)
+NiObject* NiPoint3Interpolator::MakeClone(CloningProcess& cloning)
 {
-    // The original point3 allocation is 0x20 bytes; the shared union also describes VATS state.
-    NiPoint3Interpolator* pkClone = ::new (NiPoint3Interpolator::operator new(0x20)) NiPoint3Interpolator;
-    CopyMemberData(pkClone, kCloning);
-    return pkClone;
+    auto* dest = static_cast<NiPoint3Interpolator*>(CreateObject());
+    CopyMembers(dest, cloning);
+    return dest;
 }
-
-struct StrArrList
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short cap;
-    unsigned short count;
-    unsigned short unkC;
-    unsigned short growBy;
-    void Grow(unsigned int newCount);
-    void SetAt(unsigned int index, unsigned int* value);
-};
-
-struct Sub0cHelper
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int GetViewerString_00a59af0(const char* pPrefix);
-};
-
-extern "C" unsigned int DAT_011f3f70;
-unsigned int __cdecl NiViewerStrings_NiGetViewerString_Title(unsigned int v);
-unsigned int __cdecl NiGetViewerString_00a7d5a0(const char* pcPrefix, unsigned int pvValue);
-
-// The shared base does not declare its viewer-string helper.
-struct InterpolatorViewerHelper
-{
-    void GetViewerStrings(StrArrList*);
-};
-
-// @fnv 0x00a49bb0
-// pdb: NiPoint3Interpolator::GetViewerStrings | NiPoint3Interpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiPoint3Interpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
-{
-    StrArrList* list = reinterpret_cast<StrArrList*>(pkStrings);
-    unsigned int value;
-
-    reinterpret_cast<InterpolatorViewerHelper*>(this)->GetViewerStrings(list);
-    value = NiViewerStrings_NiGetViewerString_Title(DAT_011f3f70);
-    {
-        unsigned int count = list->count;
-        if (count >= list->cap)
-        {
-            list->Grow(count + list->growBy);
-        }
-        list->SetAt(count, &value);
-    }
-
-    value = reinterpret_cast<Sub0cHelper*>(&m_kValue)->GetViewerString_00a59af0("m_kPoint3Value");
-    {
-        unsigned int count = list->count;
-        if (count >= list->cap)
-        {
-            list->Grow(count + list->growBy);
-        }
-        list->SetAt(count, &value);
-    }
-
-    unsigned int v18 = reinterpret_cast<unsigned int>(m_spPosData);
-    value = NiGetViewerString_00a7d5a0("m_spPoint3Data", v18);
-    {
-        unsigned int count = list->count;
-        if (count >= list->cap)
-        {
-            list->Grow(count + list->growBy);
-        }
-        list->SetAt(count, &value);
-    }
-}
-
-// @fnv 0x00d46c90
-// src: GUESS 0x00d46c90 (confidence: high)
-unsigned int __stdcall NiPoint3Interpolator_ReturnOne(unsigned int a1)
-{
-    return 1;
-}
-
-// @fnv 0x00a49650
-// pdb: NiPoint3Interpolator::NiPoint3Interpolator | NiPoint3Interpolator.obj | retail, call graph, high
-// pdb params: pkPoint3Data
-NiPoint3Interpolator::NiPoint3Interpolator(NiPoint3 kPoseValue) throw()
-    : m_kValue(kPoseValue)
-{
-    // Keep VC9's stores ordered as in the original smart-pointer constructor.
-    reinterpret_cast<NiPosData* volatile&>(m_spPosData) = 0;
-    m_uiLastKeyIndex = 0;
-}
-
-struct PosKeyValue496
-{
-    float m_fTime;
-    NiPoint3 m_kPos;
-};
-
-__forceinline void ClearPosData(NiPosData*& rpkData)
-{
-    if (rpkData != 0)
-    {
-        if (rpkData)
-            rpkData->DecRefCount();
-        rpkData = 0;
-    }
-}
-
-struct PosDataView496 : NiPosData
-{
-    __forceinline PositionKeyInterpolator* ComputePositionAtTime(unsigned int& uiNumKeys, NiAnimationKey::KeyType& eType,
-                                                                 unsigned char& ucSize) const
-    {
-        uiNumKeys = m_uiNumKeys;
-        eType = m_eType;
-        ucSize = m_ucKeySize;
-        return m_pkKeys;
-    }
-};
-
-// If the position data has zero keys, clears it and resets m_kValue; if all keys share one value, clears the data and stores that value in m_kValue.
-// @fnv 0x00a49690
-// pdb: NiPoint3Interpolator::Collapse | NiPoint3Interpolator.obj | retail, object-file gap fill, high
-// pdb locals: uiNumKeys, pkKeys, ucSize, eType, kValue, bCollapse, ui
-void NiPoint3Interpolator::CollapseConstantPosData()
-{
-    NiPosData* pkData = m_spPosData;
-    if (!pkData)
-        return;
-
-    unsigned int uiNumKeys;
-    NiAnimationKey::KeyType eType;
-    unsigned char ucSize;
-    PositionKeyInterpolator* pkKeys = ((PosDataView496*)pkData)->ComputePositionAtTime(uiNumKeys, eType, ucSize);
-
-    if (uiNumKeys == 0)
-    {
-        ClearPosData(m_spPosData);
-        m_kValue = NiInterpolator::INVALID_POINT3;
-        return;
-    }
-    else
-    {
-        NiPoint3 kValue = (NiPoint3&)((PosKeyValue496*)pkKeys)->m_kPos;
-        if (uiNumKeys != 1)
-        {
-            if (eType != NiAnimationKey::LINKEY && eType != NiAnimationKey::STEPKEY)
-                return;
-            bool bAllEqual = true;
-            for (unsigned int i = 1; bAllEqual && i < uiNumKeys; i++)
-            {
-                if (((PosKeyValue496*)((char*)pkKeys + ucSize * i))->m_kPos.operator!=(kValue))
-                    bAllEqual = false;
-            }
-            if (!bAllEqual)
-                return;
-        }
-
-        ClearPosData(m_spPosData);
-        m_kValue = kValue;
-    }
-}
-
-// Allocates and returns a point3 interpolator.
-// @fnv 0x00a49a30
-// src: EXE 0x00a49a30
-NiPoint3Interpolator* __cdecl NiPoint3Interpolator_CreateObject()
-{
-    return ::new (NiPoint3Interpolator::operator new(0x20)) NiPoint3Interpolator();
-}
-
-struct InterpolatorComparisonBase
-{
-    bool IsEqual(NiObject*);
-};
 
 // @fnv 0x00a49a80
-// pdb: NiPoint3Interpolator::IsEqual | NiPoint3Interpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkDest
-bool NiPoint3Interpolator::IsEqual(NiObject* pkObject) const
+bool NiPoint3Interpolator::IsEqual(NiObject* object) const
 {
-    NiPoint3Interpolator* other = static_cast<NiPoint3Interpolator*>(pkObject);
-    if (!reinterpret_cast<InterpolatorComparisonBase*>(const_cast<NiPoint3Interpolator*>(this))->IsEqual(other))
+    if (!NiKeyBasedInterpolator::IsEqual(object))
         return false;
-    if (const_cast<NiPoint3&>(m_kValue).operator!=(other->m_kValue))
+    const auto* other = static_cast<const NiPoint3Interpolator*>(object);
+    if (m_kValue.x != other->m_kValue.x || m_kValue.y != other->m_kValue.y || m_kValue.z != other->m_kValue.z)
         return false;
-    if ((m_spPosData != 0 && other->m_spPosData == 0) || (m_spPosData == 0 && other->m_spPosData != 0))
-        return false;
-    NiPosData* pPosData = m_spPosData;
-    if (pPosData != 0)
-    {
-        NiPosData* pOtherPosData = other->m_spPosData;
-        if (!pPosData->IsEqual(pOtherPosData))
-            return false;
-    }
-    return true;
+
+    auto* otherData = other->m_spPosData.m_pObject;
+    if (!m_spPosData.m_pObject)
+        return !otherData;
+    return otherData && m_spPosData->IsEqual(otherData);
+}
+
+// @fnv 0x00a49bb0
+void NiPoint3Interpolator::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiKeyBasedInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, m_kValue.GetViewerString_00a59af0("m_kPoint3Value"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_spPoint3Data", m_spPosData.m_pObject));
 }
