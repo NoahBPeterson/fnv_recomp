@@ -50,66 +50,20 @@ bool NiBlendTransformInterpolator::InterpolatorIsCorrectType(NiInterpolator* int
     return interpolator->IsTransformValueSupported();
 }
 
-class FUN_00a40980_base
-{
-  public:
-    virtual ~FUN_00a40980_base();
-    FUN_00a40980_base(int a, float b, int c);
-    int m_i04;
-};
-
-class FUN_00a40980 : public FUN_00a40980_base
-{
-  public:
-    FUN_00a40980(int a, float b, int c);
-    virtual ~FUN_00a40980();
-};
-
-// Forwards the three constructor arguments to the base class constructor.
 // @fnv 0x00a40980
-// pdb: NiBlendTransformInterpolator::NiBlendTransformInterpolator | NiBlendTransformInterpolator.obj | retail, call graph, medium
-// pdb note: debug build links it to NiBlendFloatInterpolator::`scalar deleting destructor'
-// pdb params: bManagerControlled, fWeightThreshold, ucArraySize
-FUN_00a40980::FUN_00a40980(int a, float b, int c) : FUN_00a40980_base(a, b, c)
+NiBlendTransformInterpolator::NiBlendTransformInterpolator(bool managed, float threshold, unsigned char size)
+    : NiBlendInterpolator(managed, threshold, size)
 {}
 
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-
-struct NiBlendObject_b9169
-{
-    virtual void Update();
-    char m04[0x2c];
-    NiBlendObject_b9169() throw();
-};
-
-struct NiBlendObjectDerived_b9169 : NiBlendObject_b9169
-{
-    virtual void Update();
-    static void* operator new(unsigned int size) throw()
-    {
-        return Object_DispatchCommandFour(size);
-    }
-};
-
-struct NiUpdateOwner_b9169
-{
-    void NiBlendInterpolator_CopyMembers(NiBlendObject_b9169* pkDest, int kCloning);
-};
-
-struct FUN_00a40a50_cls : NiUpdateOwner_b9169
-{
-    NiBlendObject_b9169* CreateBlendObject(int a1);
-};
+NiBlendTransformInterpolator::~NiBlendTransformInterpolator() throw()
+{}
 
 // @fnv 0x00a40a50
-// pdb: NiBlendTransformInterpolator::CreateClone | NiBlendTransformInterpolator.obj | debug, object-file run extension, low
-// pdb params: kCloning
-// pdb locals: pkObject
-NiBlendObject_b9169* FUN_00a40a50_cls::CreateBlendObject(int aiValue)
+NiObject* NiBlendTransformInterpolator::MakeClone(CloningProcess& process)
 {
-    NiBlendObject_b9169* p = new NiBlendObjectDerived_b9169();
-    NiBlendInterpolator_CopyMembers(p, aiValue);
-    return p;
+    auto* clone = new NiBlendTransformInterpolator();
+    NiBlendInterpolator::CopyMembers(clone, process);
+    return clone;
 }
 
 // @fnv 0x00a40ab0

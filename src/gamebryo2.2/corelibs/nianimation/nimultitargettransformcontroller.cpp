@@ -64,37 +64,9 @@ const char* NiMultiTargetTransformController::GetTargetName(unsigned short index
     return m_ppTargetObjects[index]->m_kName.m_kHandle;
 }
 
-void __fastcall DestroyInterpolatorArray(void* pThis);
 void __cdecl FUN_00aa1460(void* ptr, unsigned int size);
-void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* ptr, unsigned int size);
 
-// @fnv 0x00a2ff70
-// pdb: NiBlendTransformInterpolator::`vector deleting destructor' | NiMultiTargetTransformController.obj | retail, object-file gap fill, high
-void* __fastcall FUN_00a2ff70(char* pThis, int, unsigned int flags)
-{
-    if (flags & 2)
-    {
-        int count = *(int*)(pThis - 4);
-        char* base = pThis - 4;
-        char* cur = pThis + count * 0x30;
-        while (--count >= 0)
-        {
-            cur -= 0x30;
-            DestroyInterpolatorArray(cur);
-        }
-        if (flags & 1)
-        {
-            NiMemObject_ReleaseStorage_00aa1490(base, 0x30);
-        }
-        return base;
-    }
-    DestroyInterpolatorArray(pThis);
-    if (flags & 1)
-    {
-        FUN_00aa1460(pThis, 0x30);
-    }
-    return pThis;
-}
+// The typed delete[] expressions now supply the vector destruction at 0x00a2ff70.
 
 // @fnv 0x00a30070
 // src: XBOX_RETAIL_PDB 0x00a30070

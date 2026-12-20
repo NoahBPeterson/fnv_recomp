@@ -61,13 +61,11 @@ NiFloatController::~NiFloatController() = default;
 NiRollController::NiRollController() = default;
 NiRollController::~NiRollController() = default;
 
-// The fixtures supply the two arrays and their lifetimes; these checks do
-// not cover the retail array constructor, allocator or deleting destructor.
+// The outer controller lifetime remains local. Tests using AllocateStorage
+// explicitly release both arrays; other cases borrow stack arrays.
 NiMultiTargetTransformController::NiMultiTargetTransformController()
     : m_pkBlendInterpolators(nullptr), m_ppTargetObjects(nullptr), m_usNumInterps(0) {}
 NiMultiTargetTransformController::~NiMultiTargetTransformController() = default;
-NiBlendTransformInterpolator::NiBlendTransformInterpolator() throw() : NiBlendInterpolator(false, 0.f, 0) {}
-NiBlendTransformInterpolator::~NiBlendTransformInterpolator() throw() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
@@ -470,20 +468,14 @@ struct ComparedTarget final : NiAVObject
 
 void checkMultiClone()
 {
-    // The outer CopyMemberData still depends on an unresolved BlendInterp[]
-    // allocator. Exercise the base copy and each real in-place clone on
-    // fixture-owned arrays, then dispatch the full production ProcessClone.
     TestContext context;
     Multi source, dest;
     NiAVObject hit, miss, mappedNull, replacement;
     NiAVObject* targets[] = {&hit, &miss, &mappedNull, nullptr};
-    NiAVObject* copies[] = {nullptr, &hit, &hit, &hit};
-    NiBlendTransformInterpolator inputs[4], outputs[4];
+    NiBlendTransformInterpolator inputs[4];
     source.m_pkBlendInterpolators = inputs;
-    dest.m_pkBlendInterpolators = outputs;
     source.m_ppTargetObjects = targets;
-    dest.m_ppTargetObjects = copies;
-    source.m_usNumInterps = dest.m_usNumInterps = 4;
+    source.m_usNumInterps = 4;
     hit.NiObject::CopyMemberData(&replacement, context);
     mappedNull.NiObject::CopyMemberData(nullptr, context);
     source.m_pkTarget = &hit;
@@ -497,9 +489,6 @@ void checkMultiClone()
     source.m_fWeightedLastTime = 13.f;
     source.m_fScaledTime = 14.f;
     dest.m_fScaledTime = 17.f;
-    source.NiInterpController::CopyMemberData(&dest, context);
-    assert(dest.m_pkTarget == &replacement && dest.m_uiObjectFlags == source.m_uiObjectFlags);
-    assert(dest.m_fWeightedLastTime == 13.f && dest.m_fScaledTime == 17.f);
 
     NiPointer<NiInterpolator> child(new NiFloatInterpolator);
     NiBlendInterpolator& acceptsTransforms = inputs[0];
@@ -518,7 +507,18 @@ void checkMultiClone()
         input.m_pkSingleInterpolator = items[i].m_spControllerInterpolator.m_pObject;
         input.m_fWeightThreshold = 0.125f * i;
         input.m_fSingleTime = 7.f;
-        input.CreateCloneInPlace(&outputs[i], context);
+    }
+    source.CopyMemberData(&dest, context);
+    assert(dest.m_pkTarget == &replacement && dest.m_uiObjectFlags == source.m_uiObjectFlags);
+    assert(dest.m_fWeightedLastTime == 13.f && dest.m_fScaledTime == 17.f);
+    auto* outputs = dest.m_pkBlendInterpolators;
+    auto** copies = dest.m_ppTargetObjects;
+    assert(dest.m_usNumInterps == 4 && outputs && copies);
+    for (unsigned i = 0; i < 4; ++i) {
+        auto& input = inputs[i];
+        assert(outputs[i].GetRefCount() == 1 && !copies[i]);
+        if (i)
+            copies[i] = &hit; // distinguish cleared from untouched in ProcessClone
         NiObject* mapped = nullptr;
         assert(input.FindClone(context, mapped) && mapped == &outputs[i]);
         assert(outputs[i].m_fWeightThreshold == input.m_fWeightThreshold);
@@ -540,6 +540,8 @@ void checkMultiClone()
         inputs[i].m_pkInterpArray = nullptr; // borrowed from the stack; outputs own their copies
     }
     assert(child->GetRefCount() == 2);
+    releaseMultiStorage(dest);
+    assert(child->GetRefCount() == 2 && !hit.GetRefCount() && !replacement.GetRefCount());
 }
 
 void checkMultiController()
@@ -617,6 +619,8 @@ int main()
     checkControllers();
     checkInterpControllers();
     checkMultiController();
+    checkTransformBlendLifetime();
+    checkMultiStorage();
     checkMultiClone();
     checkTransformBlendLoad();
     checkMultiUpdate();
@@ -625,6 +629,6 @@ int main()
     std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
     std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
     std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
-    std::puts("Win32 multi-target: base copy, in-place blends and target remapping on fixture arrays passed");
+    std::puts("Win32 multi-target: transform factory, array allocation, repeated clear, clone and target remapping passed");
     std::puts("Win32 multi-target: transform payloads, selective updates, weighted channels and hemisphere passed");
 }

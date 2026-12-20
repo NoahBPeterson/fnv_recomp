@@ -22,6 +22,97 @@ struct TransformSample final : NiInterpolator
     }
 };
 
+void expectEmptyTransform(const NiBlendTransformInterpolator& blend)
+{
+    assert(blend.GetRTTI() == &NiBlendTransformInterpolator::ms_RTTI);
+    assert(!blend.m_uFlags && !blend.m_ucArraySize && !blend.m_ucInterpCount && blend.m_ucSingleIdx == 0xff);
+    assert(!blend.m_pkInterpArray && !blend.m_pkSingleInterpolator && blend.m_fWeightThreshold == 0.f);
+    assert(blend.m_cHighPriority == -128 && blend.m_cNextHighPriority == -128);
+    assert(blend.m_fSingleTime == -FLT_MAX && blend.m_fHighSumOfWeights == -FLT_MAX);
+    assert(blend.m_fNextHighSumOfWeights == -FLT_MAX && blend.m_fHighEaseSpinner == -FLT_MAX);
+}
+
+void checkTransformBlendLifetime()
+{
+    auto* created = NiBlendTransformInterpolator::CreateObject();
+    assert(created && !created->GetRefCount() && FnvMemory::Size(created) >= sizeof(NiBlendTransformInterpolator));
+    {
+        NiPointer<NiObject> owner(created);
+        assert(owner->GetRefCount() == 1);
+        expectEmptyTransform(*static_cast<NiBlendTransformInterpolator*>(created));
+    }
+    assert(!FnvMemory::Size(created));
+
+    NiBlendTransformInterpolator source(true, 0.375f, 3);
+    assert(source.m_uFlags == 1 && source.m_fWeightThreshold == 0.375f && source.m_ucArraySize == 3);
+    assert(source.m_pkInterpArray && !source.m_ucInterpCount);
+    for (unsigned i = 0; i < 3; ++i)
+        assert(!source.m_pkInterpArray[i].m_spControllerInterpolator);
+    NiPointer<TransformSample> child(new TransformSample);
+    source.m_pkInterpArray[2].m_spControllerInterpolator = child.m_pObject;
+    source.m_ucInterpCount = 1;
+    TestContext context;
+    NiObject& dispatch = source;
+    NiPointer<NiObject> clone(dispatch.MakeClone(context));
+    assert(clone && clone->GetRefCount() == 1 && clone->GetRTTI() == source.GetRTTI());
+    assert(FnvMemory::Size(clone.m_pObject) >= sizeof(NiBlendTransformInterpolator));
+    NiObject* mapped = nullptr;
+    assert(source.FindClone(context, mapped) && mapped == clone.m_pObject);
+    auto& copy = *static_cast<NiBlendTransformInterpolator*>(mapped);
+    assert(copy.m_uFlags == 1 && copy.m_fWeightThreshold == 0.375f && copy.m_ucArraySize == 3);
+    assert(copy.m_pkInterpArray && copy.m_pkInterpArray != source.m_pkInterpArray);
+    assert(!copy.m_ucInterpCount && !copy.m_pkInterpArray[2].m_spControllerInterpolator);
+    assert(child->GetRefCount() == 2); // managed children are not copied
+}
+
+void releaseMultiStorage(Multi& multi)
+{
+    delete[] multi.m_pkBlendInterpolators;
+    _NiFree_00aa10f0(multi.m_ppTargetObjects);
+    multi.m_pkBlendInterpolators = nullptr;
+    multi.m_ppTargetObjects = nullptr;
+    multi.m_usNumInterps = 0;
+}
+
+void checkMultiStorage()
+{
+    Multi multi;
+    NiPointer<NiAVObject> target(new NiAVObject);
+    NiPointer<TransformSample> child(new TransformSample);
+    NiAVObject* borrowed = target.m_pObject;
+    multi.m_ppTargetObjects = &borrowed;
+    multi.m_usNumInterps = 1;
+    multi.ClearInterpolators(); // no blend array
+    assert(multi.m_usNumInterps == 1 && !multi.m_pkBlendInterpolators && borrowed == target.m_pObject);
+    multi.AllocateStorage(0);
+    multi.ClearInterpolators();
+    assert(!multi.m_usNumInterps && !multi.m_pkBlendInterpolators && multi.m_ppTargetObjects == &borrowed);
+    multi.m_ppTargetObjects = nullptr;
+    multi.AllocateStorage(3);
+    auto** targets = multi.m_ppTargetObjects;
+    assert(targets && FnvMemory::Size(targets) >= 3 * sizeof(*targets));
+    for (unsigned pass = 0; pass <= 2; ++pass) {
+        assert(multi.m_usNumInterps == 3 && multi.m_ppTargetObjects == targets && multi.m_pkBlendInterpolators);
+        assert(target->GetRefCount() == 1 && child->GetRefCount() == 1);
+        for (unsigned i = 0; i < 3; ++i) {
+            auto& blend = multi.m_pkBlendInterpolators[i];
+            assert(!targets[i] && blend.GetRefCount() == 1);
+            expectEmptyTransform(blend);
+            targets[i] = target.m_pObject;
+            blend.m_ucArraySize = blend.m_ucInterpCount = 1;
+            blend.m_pkInterpArray = new NiBlendInterpolator__InterpArrayItem[1]{};
+            blend.m_pkInterpArray[0].m_spControllerInterpolator = child.m_pObject;
+            blend.m_pkSingleInterpolator = child.m_pObject;
+            blend.m_ucSingleIdx = 0;
+        }
+        assert(child->GetRefCount() == 4);
+        if (pass < 2)
+            multi.ClearInterpolators();
+    }
+    releaseMultiStorage(multi);
+    assert(!FnvMemory::Size(targets) && child->GetRefCount() == 1 && target->GetRefCount() == 1);
+}
+
 struct TransformBlendInput final : NiBinaryStream
 {
     unsigned char bytes[128];

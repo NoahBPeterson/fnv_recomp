@@ -1,4 +1,4 @@
-extern int DAT_0109750c;
+#include "../../include/NiBlendTransformInterpolator.h"
 
 #include "../../include/NiTArray.h"
 #include "../../include/NiPath.h"
@@ -138,36 +138,18 @@ NP::~NP()
     }
 }
 
+// The other staged blend types still use the separate base constructor entry point.
 extern "C" void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
-extern int DAT_0109750c;
-struct FUN_00a409b0_class
-{
-    void* vtbl;
-    FUN_00a409b0_class();
-};
-// @fnv 0x00a409b0
-FUN_00a409b0_class::FUN_00a409b0_class()
-{
-    NiBlendInterpolator_NiBlendInterpolator(this);
-    vtbl = (void*)&DAT_0109750c;
-}
 
-void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
+// @fnv 0x00a409b0
+NiBlendTransformInterpolator::NiBlendTransformInterpolator() throw()
+    : NiBlendInterpolator(false, 0.f, 0)
+{}
 
 // @fnv 0x00a409d0
-// src: EXE 0x00a409d0
-// pdb: NiBlendTransformInterpolator::CreateObject | NiBlendTransformInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiBlendTransformInterpolator_CreateObject()
+NiObject* __cdecl NiBlendTransformInterpolator::CreateObject()
 {
-    void* p = NiObject::operator new(0x30);
-    if (p)
-    {
-        NiBlendInterpolator_NiBlendInterpolator(p);
-        *(void**)p = (void*)&DAT_0109750c;
-        return p;
-    }
-    return 0;
+    return new NiBlendTransformInterpolator();
 }
 
 namespace fnv_00a411f0 {

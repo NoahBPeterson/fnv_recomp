@@ -9,6 +9,9 @@ class NiBlendTransformInterpolator : public NiBlendInterpolator
     bool IsTransformValueSupported() const override { return true; }
     bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendTransformInterpolator() throw();
+    NiBlendTransformInterpolator(bool managed, float threshold, unsigned char size);
+    static NiObject* __cdecl CreateObject();
+    NiObject* MakeClone(CloningProcess& process) override;
     virtual ~NiBlendTransformInterpolator() throw();
     static const NiRTTI ms_RTTI;
     const NiRTTI* GetRTTI() const override;
