@@ -74,6 +74,7 @@ PARTS = {
         'void NiBSBoneLODController::LoadBinary(',
     ),
     'src/staging/blk_00c40000_od_ob1_variant.cpp': (
+        'void NiBSBoneLODController::FindBoneRootNodes(',
         'void NiBSBoneLODController::CleanUp(',
         'bool NiBSBoneLODController::SetBoneLOD(',
     ),

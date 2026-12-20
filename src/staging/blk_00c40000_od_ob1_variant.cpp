@@ -7289,129 +7289,31 @@ void ArrW::AllocateStorage_00c4e760(unsigned int uiIndex, bool bShrink)
     m_uiSize--;
 }
 
-extern "C" char* __cdecl FUN_00ec7750(const char* pcString, const char* pcSearch);  // strstr
-
-struct BoneRootRTTI
-{
-    const char* m_pcName;
-    const BoneRootRTTI* m_pBaseRTTI;
-};
-extern BoneRootRTTI DAT_011f4a38;
-
-struct FixedQ
-{
-    char* m;
-    operator const char*() const
-    {
-        return m;
-    }
-};
-class BoneRootExtraData
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual const BoneRootRTTI* GetRTTI() const;
-    int unk04;
-    int unk08;
-    FixedQ m_kString;  // +0x0c
-
-    bool IsKindOfType(const BoneRootRTTI* pkTarget) const
-    {
-        const BoneRootRTTI* pkRTTI = GetRTTI();
-        while (pkRTTI)
-        {
-            if (pkRTTI == pkTarget)
-                return true;
-            pkRTTI = pkRTTI->m_pBaseRTTI;
-        }
-        return false;
-    }
-    const char* GetValue() const
-    {
-        return m_kString;
-    }
-};
-
-class BoneRootNode;
-class BoneRootChild
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual BoneRootNode* IsSceneNode();  // +0x0c
-};
-
-struct PtrQ
-{
-    BoneRootChild* m;
-    operator BoneRootChild*() const
-    {
-        return m;
-    }
-};
-
-
-class BoneRootNode
-{
-  public:
-    int unk00[4];
-    BoneRootExtraData** m_ppExtraData;  // +0x10
-    unsigned short m_usExtraCount;      // +0x14
-    unsigned short unk16;
-    int unk18[33];
-    NiTObjectArray<PtrQ> m_kChildList;  // +0x9c
-
-    BoneRootChild* GetChild(unsigned int ui)
-    {
-        int aiD[3];
-        return m_kChildList.GetAt(ui);
-    }
-    unsigned short GetExtraDataSize() const
-    {
-        return m_usExtraCount;
-    }
-};
-
-class BoneRootSet
-{
-  public:
-    void AppendLinkID(BoneRootNode*& pkNode);
-};
-
 // @fnv 0x00c52c30
 // src: XBOX_PDB 0x00c52c30
 // pdb: NiBSBoneLODController::FindBoneRootNodes | NiBSBoneLODController.obj | debug, upstream name already matches, high
 // pdb params: pkNode, kBoneRootNodes
 // pdb locals: ui, pkStringExtra, pkExtra, pcString, pkChild
-void __cdecl NiBSBoneLODController_FindBoneRootNodes(BoneRootNode* pkNode, BoneRootSet* kBoneRootNodes)
+void NiBSBoneLODController::FindBoneRootNodes(NiNode* node, LinkSet& roots)
 {
-    unsigned int i;
-    BoneRootExtraData* pkExtra;
-    for (i = 0; i < pkNode->GetExtraDataSize(); i++)
+    for (unsigned i = 0; i < node->m_usExtraDataSize; ++i)
     {
-        BoneRootExtraData* pkString;
-        pkExtra = pkNode->m_ppExtraData[(unsigned short)i];
-        if (!pkExtra)
-            pkString = 0;
-        else
-            pkString = pkExtra->IsKindOfType(&DAT_011f4a38) ? pkExtra : 0;
-        if (pkString)
+        NiExtraData* extra = node->m_ppkExtra[i];
+        if (!extra || !extra->IsKindOfType(&NiStringExtraData::ms_RTTI))
+            continue;
+        const char* value = static_cast<NiStringExtraData*>(extra)->m_kString.m_kHandle;
+        if (value && strstr(value, "BSBoneLOD#BoneRoot#"))
         {
-            const char* pcValue = pkString->GetValue();
-            if (pcValue && FUN_00ec7750(pcValue, "BSBoneLOD#BoneRoot#"))
-            {
-                kBoneRootNodes->AppendLinkID(pkNode);
-                return;
-            }
+            // PC 00c52cf8: the first marker owns the whole subtree.
+            roots.Append(node);
+            return;
         }
     }
-    for (i = 0; i < pkNode->m_kChildList.m_usSize; i++)
+    for (unsigned i = 0; i < node->m_kChildren.m_usSize; ++i)
     {
-        BoneRootChild* pkChild = pkNode->GetChild(i);
-        if (pkChild && pkChild->IsSceneNode())
-            NiBSBoneLODController_FindBoneRootNodes((BoneRootNode*)pkChild, kBoneRootNodes);
+        NiAVObject* child = node->m_kChildren.m_pBase[i].m_pObject;
+        if (child && child->IsSceneNode())
+            FindBoneRootNodes(static_cast<NiNode*>(child), roots);
     }
 }
 
@@ -12971,78 +12873,29 @@ bool NiBSBoneLODController::SetBoneLOD(int lod)
     return true;
 }
 
-void* __cdecl _NiMalloc_00aa1070(unsigned int);
-void __cdecl _NiFree_00aa10f0(void*);
-void* __cdecl Object_DispatchCommandFour(unsigned int);
-struct Q5Item;
-struct Q5Hold
-{
-    Q5Item** m_data;
-    unsigned m_alloc;
-    unsigned m_uiItemCount;
-    inline Q5Hold(unsigned n = 0)
-    {
-        if (n > 0)
-            m_data = (Q5Item**)_NiMalloc_00aa1070(n * 4);
-        else
-            m_data = 0;
-        m_alloc = 0;
-        m_uiItemCount = 0;
-    }
-    inline ~Q5Hold()
-    {
-        void* p = m_data;
-        _NiFree_00aa10f0(p);
-    }
-    inline unsigned Count()
-    {
-        return m_uiItemCount;
-    }
-};
-struct Q5Obj
-{
-    virtual void v00(), v04(), v08(), v0c(), v10(), v14(), v18(), v1c(), v20(), v24(), v28(), v2c(), v30(), v34(),
-        v38(), v3c(), v40(), v44(), v48(), v4c(), v50(), v54(), v58(), v5c(), v60(), v64(), v68(), v6c(), v70(), v74(),
-        v78(), v7c(), v80(), v84(), v88(), v8c(), v90(), v94();
-    virtual void v98(Q5Item*);
-    char pad[0x48];
-    static __forceinline void* operator new(unsigned int amount)
-    {
-        int dq[2];
-        return Object_DispatchCommandFour(amount);
-    }
-    Q5Obj();
-    bool InitializeData_00c52d80(Q5Item* pkBoneRoot);
-};
-struct Q5Item
-{
-    void NiObjectNET_RemoveController(Q5Obj* pkControl);
-};
-void __cdecl NiBSBoneLODController_FindBoneRootNodes(void* p, Q5Hold* kBoneRootNodes);
 // @fnv 0x00c52a80
 // src: COMMUNITY 0x00c52a80
 // pdb: NiBSBoneLODController::ProcessScene | NiBSBoneLODController.obj | debug, upstream name already matches, high
 // pdb params: pkSceneRoot
 // pdb locals: kBoneRootNodes, ui, pkCtlr, pkBoneRoot, bSuccess
-bool __cdecl NiBSBoneLODController_ProcessScene(void* pkSceneRoot)
+bool NiBSBoneLODController::ProcessScene(NiNode* root)
 {
-    Q5Hold items9;
-    NiBSBoneLODController_FindBoneRootNodes(pkSceneRoot, &items9);
-    if (items9.Count() == 0)
+    LinkSet roots;
+    FindBoneRootNodes(root, roots);
+    if (!roots.count)
         return false;
-    for (unsigned i6 = 0; i6 < items9.Count(); i6++)
+
+    for (unsigned i = 0; i < roots.count; ++i)
     {
-        Q5Item* it2 = items9.m_data[i6];
-        Q5Obj* obj = new Q5Obj;
-        obj->v98(it2);
-        bool ok = obj->InitializeData_00c52d80(it2);
-        if (ok)
-            reinterpret_cast<NiBSBoneLODController*>(obj)->SetBoneLOD(0);
-        if (!ok)
+        auto* boneRoot = static_cast<NiNode*>(roots.data[i]);
+        auto* controller = new NiBSBoneLODController;
+        controller->SetTarget(boneRoot);
+        if (!controller->InitializeData_00c52d80(reinterpret_cast<Node_cls*>(boneRoot)))
         {
-            it2->NiObjectNET_RemoveController(obj);
+            boneRoot->RemoveController(controller);
             return false;
         }
+        controller->SetBoneLOD(0);
     }
     return true;
 }

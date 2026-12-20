@@ -29,6 +29,7 @@
 #include "archive_nif_test_stream.inl"
 #include "MemoryManager.h"
 #include "NiBSBoneLODController.h"
+#include "NiStringExtraData.h"
 #include "NiNode.h"
 #include "fnv_native_nistream.h"
 #include "fnv_native_stream_bytes.h"
@@ -504,6 +505,44 @@ void checkBoneLinks()
     assert(a->GetRefCount() == 2 && b->GetRefCount() == 2);
 }
 
+void addBoneString(NiObjectNET* owner, const char* name, const char* payload)
+{
+    auto* extra = new NiStringExtraData;
+    extra->SetName(NiFixedString(name));
+    if (payload)
+        FnvNif::AssignFixedString(extra->m_kString, NiFixedString(payload));
+    assert(owner->AddExtraData(extra));
+}
+
+void checkBoneRootSearch()
+{
+    NiPointer<NiNode> scene(new NiNode(0)), left(new NiNode(0)), right(new NiNode(0));
+    NiPointer<NiNode> nested(new NiNode(0)), branch(new NiNode(0));
+    NiPointer<NiGeometry> mesh(new NiGeometry);
+    const char* marker = "BSBoneLOD#BoneRoot#";
+    scene->ReplaceNthObject(1, branch);
+    scene->ReplaceNthObject(2, mesh);
+    scene->ReplaceNthObject(4, right);
+    branch->ReplaceNthObject(0, left);
+    left->ReplaceNthObject(1, nested);
+    addBoneString(scene, marker, "BSBoneLOD#Bone#1");
+    addBoneString(branch, "case", "BSBoneLOD#Boneroot#");
+    addBoneString(branch, "none", nullptr);
+    addBoneString(mesh, "geometry", marker);
+    LinkSet empty;
+    NiBSBoneLODController::FindBoneRootNodes(scene, empty);
+    assert(!empty.count);
+
+    addBoneString(left, "prefix", "notes: BSBoneLOD#BoneRoot# visible");
+    addBoneString(nested, "below", marker);
+    addBoneString(right, "first", marker);
+    addBoneString(right, "second", marker);
+    LinkSet roots;
+    NiBSBoneLODController::FindBoneRootNodes(scene, roots);
+    assert(roots.count == 2 && roots.data[0] == left.m_pObject && roots.data[1] == right.m_pObject);
+    assert(left->GetRefCount() == 2 && right->GetRefCount() == 2);
+}
+
 void checkBoneFactory()
 {
     assert(NiStream_RegisterObjectLoader_Thunk() == 0);
@@ -856,6 +895,7 @@ int main()
     checkBoneEquality();
     checkBoneClone();
     checkBoneFactory();
+    checkBoneRootSearch();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 BS bone LOD: sparse groups, loader, links, save, post-link, equality and cleanup passed");
     checkUVSave();

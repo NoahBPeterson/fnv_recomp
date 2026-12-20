@@ -55,6 +55,8 @@ public:
     // PC table slot 45 (0047c850): returns a zero byte, no arguments.
     virtual bool vf45() const { return false; }
 
+    static void FindBoneRootNodes(NiNode* node, LinkSet& roots);
+    static bool ProcessScene(NiNode* root);
     void UpdateMaxValue(Node_cls* a, ArrA* b, unsigned int* out);
     int GetBoneLOD() const { return m_iLOD; }
     int GetLODCount() const { return static_cast<int>(m_uiNumLODs); }

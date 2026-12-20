@@ -617739,12 +617739,12 @@
     },
     {
      "address": "0x00c52a80",
-     "symbol": "?NiBSBoneLODController_ProcessScene@@YA_NPAX@Z",
+     "symbol": "?ProcessScene@NiBSBoneLODController@@SA_NPAVNiNode@@@Z",
      "size": 419
     },
     {
      "address": "0x00c52c30",
-     "symbol": "?NiBSBoneLODController_FindBoneRootNodes@@YAXPAVBoneRootNode@@PAVBoneRootSet@@@Z",
+     "symbol": "?FindBoneRootNodes@NiBSBoneLODController@@SAXPAVNiNode@@AAULinkSet@@@Z",
      "size": 322
     },
     {
@@ -618029,7 +618029,6 @@
     "??0ObjC57@fnv_00c57d70@@QAE@HPAULocalVec3@@0PAUVec4@@HHHHHPAG2@Z": "0x00a71c40",
     "??0Pointer351@@QAE@XZ": "0x00c46230",
     "??0Pool@@QAE@H@Z": "0x00c42180",
-    "??0Q5Obj@@QAE@XZ": "0x00c53d70",
     "??0S_00c4aca0_Base@@QAE@XZ": "0x00c450d0",
     "??0SpawnedBase@fnv_00c46970@@QAE@XZ": "0x00c5f570",
     "??0SpawnedObject_b10495@fnv_00c58f00@@QAE@GPAUVec3Item@1@PAUVec4@@HHHPAE@Z": "0x00a746e0",
@@ -618105,7 +618104,6 @@
     "?Allocate@P03MM@@QAEPAXI@Z": "0x00aa3e40",
     "?Append@FUN_006917d0_Arr@@QAEIABG@Z": "0x00691820",
     "?Append@Shorts086@@QAEIABG@Z": "0x00691820",
-    "?AppendLinkID@BoneRootSet@@QAEXAAPAVBoneRootNode@@@Z": "0x00a543b0",
     "?AssignRefCounted@C45Pointer@@QAEAAU1@ABU1@@Z": "0x00c46270",
     "?AssignRefCounted@FUN_00c46270_Class@@QAEAAU1@ABU1@@Z": "0x00c46270",
     "?AttachChildInAvailableSlot@C5Base@@QAEXPAX_N@Z": "0x00a5ed10",
@@ -618170,7 +618168,6 @@
     "?DAT_011f4400@@3HA": "0x011f4400",
     "?DAT_011f4748@fnv_00c4ecf0@@3PAVNiDX9Renderer@@A": "0x011f4748",
     "?DAT_011f49e0@@3HA": "0x011f49e0",
-    "?DAT_011f4a38@@3UBoneRootRTTI@@A": "0x011f4a38",
     "?DAT_011f4a38@fnv_00c53030@@3VNiRTTI@@A": "0x011f4a38",
     "?DAT_012027d8@@3UC50Type@@A": "0x012027d8",
     "?DAT_01202800@@3TSETTING_VALUE@@A": "0x01202800",
@@ -618262,7 +618259,6 @@
     "?SetExtraDataSize@C5Base@@QAEXG@Z": "0x00a5bba0",
     "?FUN_00a5bdd0@AvCaller@fnv_00c55170@@QAEPAVNiExtraData@@ABVNiFixedString@@@Z": "0x00a5bdd0",
     "?RemoveExtraDataAt@C5Base@@QAE_NG@Z": "0x00a5bf50",
-    "?NiObjectNET_RemoveController@Q5Item@@QAEXPAUQ5Obj@@@Z": "0x00a5c480",
     "?NiNode_DetachChild_00a5e780@C50c30@fnv_00c50c30@@QAEXHPAV?$SmartPtr@UNodeC4@fnv_00c50c30@@@2@@Z": "0x00a5e780",
     "?NiNode_GetViewerStrings@FUN_00c43ab0_cls@@QAEPAXPAX@Z": "0x00a5ea70",
     "?NiTArray_NiPointer_NiAVObject_NiTNewInterface_NiPointer_NiAVObject_AddFirstEmpty@LocalObjectArrayForB5F0@fnv5b5f0@@QAEIABURefPtr@2@@Z": "0x00a5eb20",
@@ -618334,8 +618330,6 @@
     "?SceneGraph_SetCameraFOV@C52520Camera@@QAEXMEPAUC52020Obj@@E@Z": "0x00c52020",
     "?SceneGraph_SetCameraFOV@FUN_00c517b0@fnv_00c517b0@@QAEXMHHH@Z": "0x00c52020",
     "?BSSceneGraph_GetFarDistance@FUN_00c517b0@fnv_00c517b0@@QAEMXZ": "0x00c52450",
-    "?NiBSBoneLODController_FindBoneRootNodes@@YAXPAXPAUQ5Hold@@@Z": "0x00c52c30",
-    "?InitializeData_00c52d80@Q5Obj@@QAE_NPAUQ5Item@@@Z": "0x00c52d80",
     "?NiBSBoneLODController_CollectMarkedBones@NiBSBoneLODController@@QAEXPAUNode_cls@@PAVArrA@@PAVArrB@@@Z": "0x00c53030",
     "?BSTestObjects_CreateBox@fnv_00c5a0f0@@YAPAVNiAVObject@@ABULocalVec3@@0MMMMPBUColor4@1@1@Z": "0x00c55d50",
     "?ProcessAndReturnValue_00c5bda0@RefSetB06@@QAE?AV?$NiPointer@VNiRefObject@@@@ABV2@@Z": "0x00c5bda0",
@@ -618428,7 +618422,6 @@
     "_NiViewerStrings_NiGetViewerString_Title": "0x00a7d330",
     "_NiGetViewerString_00a7d4d0": "0x00a7d4d0",
     "_NiGetViewerString_00a7d5e0": "0x00a7d5e0",
-    "_FUN_00ec7750": "0x00ec7750",
     "_FUN_00fdf1bc": "0x00fdf1bc",
     "_FUN_00fdf1c0": "0x00fdf1c0",
     "___security_cookie": "0x011c16bc",
@@ -618479,7 +618472,6 @@
     "__ehhandler$?BSParticleSystemManager_SetAt@DispatchHelper@@QAEXHH@Z": "0x00f2eda5",
     "__ehhandler$?BSParticleSystemManager_RemoveMasterParticleSystem_00c51700@Owner@@QAEXH@Z": "0x00f2ee28",
     "__ehhandler$?BSSceneGraph_SetViewDistanceBasedOnFrameRate@DistanceController189@fnv_00c52590@@QAEXM@Z": "0x00f2ef2c",
-    "__ehhandler$?NiBSBoneLODController_ProcessScene@@YA_NPAX@Z": "0x00f2f3e7",
     "__ehhandler$?InitializeData_00c52d80@NiBSBoneLODController@@QAE_NPAUNode_cls@@@Z": "0x00f2f41d",
     "__ehhandler$?BSBound_CreateObject@@YAPAUC55010Obj@@XZ": "0x00f2f5ff",
     "__ehhandler$?BSTestObjects_CreateSquare@@YAPAVNiTriShape@@MPAVNiPoint3@@PAUColorA@@@Z": "0x00f2f655",
@@ -618606,7 +618598,11 @@
     "?SetBoneLOD@NiBSBoneLODController@@QAE_NH@Z": "0x00c52960",
     "?Append@LinkSet@@QAEXPAVNiObject@@@Z": "0x00a543b0",
     "?Resize@SubObj@NiBSBoneLODController@@QAEXI@Z": "0x00a90180",
-    "?SetAt@SubObj@NiBSBoneLODController@@QAEXIPAULinkSet@@@Z": "0x00ba3aa0"
+    "?SetAt@SubObj@NiBSBoneLODController@@QAEXIPAULinkSet@@@Z": "0x00ba3aa0",
+    "__ehhandler$?ProcessScene@NiBSBoneLODController@@SA_NPAVNiNode@@@Z": "0x00f2f3e7",
+    "??0NiBSBoneLODController@@QAE@XZ": "0x00c53d70",
+    "?RemoveController@NiObjectNET@@QAEXPAVNiTimeController@@@Z": "0x00a5c480",
+    "?ms_RTTI@NiStringExtraData@@2VNiRTTI@@B": "0x011f4a38"
    }
   },
   {
