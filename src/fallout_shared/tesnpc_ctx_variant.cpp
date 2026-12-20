@@ -19,7 +19,8 @@
 #include "../../include/TESEyes.h"
 #include "../../include/NiNode.h"
 #include "../../include/MiddleHighProcess.h"
-#include "../../include/NiTimeController.h"
+#include "../../include/NiGeometry.h"
+#include "../../include/NiShadeProperty.h"
 #include "../../include/NiControllerManager.h"
 
 class PlayerCharacter;
@@ -282,9 +283,20 @@ void TESNPC::LoadFaceGen(Actor* apCharacter)
 }
 
 struct ElemT;
-// The runtime controller subtype provides slot 63; NiTimeController itself
-// does not declare this extension.
-typedef void (__thiscall *SetControllerData)(NiTimeController*, int, void*);
+// 0060AB1B: the eye meshes use the cached shade slot, not the controller chain.
+static NiShadeProperty* EyeLightingProperty(const NiGeometry* mesh)
+{
+    auto* shade = static_cast<NiShadeProperty*>(mesh->m_PropertyState.m_aspProps[NiProperty::SHADE]);
+    return shade && shade->iShaderPropertyType >= 8 && shade->iShaderPropertyType <= 12 ? shade : nullptr;
+}
+
+static void SetEyeDiffuseTexture(NiShadeProperty* shade, NiTexture* texture)
+{
+    // 0060AC55/70 dispatch slot 63; the shared lighting header declares it nonvirtual.
+    using SetDiffuse = void (__thiscall*)(NiShadeProperty*, unsigned, NiTexture*);
+    (*reinterpret_cast<SetDiffuse**>(shade))[63](shade, 0, texture);
+}
+
 struct ElemRet;
 struct ListT
 {
@@ -330,7 +342,6 @@ struct ListT
     virtual ElemT* v39(const NiFixedString&);
     unsigned int FUN_0043b480();
     ElemT* FUN_0043b4a0(unsigned int);
-    NiObjectNET* FUN_0050d100();
 };
 struct PartT;
 struct ElemT
@@ -409,27 +420,13 @@ void TESNPC::SwapEyes(TESEyes* apSwapToEyes)
             DAT_011dea10->FUN_004568c0(p40.Modelloader_GetReferencedThis(), &c, 0, 0);
             if (c.Modelloader_GetReferencedThis())
             {
-                NiObjectNET* x;
-                x = a.Modelloader_GetReferencedThis()->FUN_0050d100();
-                NiObjectNET* x2;
-                x2 = eye.Modelloader_GetReferencedThis()->FUN_0050d100();
-                if (x && x2)
+                auto* first = EyeLightingProperty(reinterpret_cast<NiGeometry*>(a.Modelloader_GetReferencedThis()));
+                auto* second = EyeLightingProperty(reinterpret_cast<NiGeometry*>(eye.Modelloader_GetReferencedThis()));
+                if (first && second)
                 {
-                    NiTimeController* b3;
-                    b3 = x->GetControllers();
-                    (!b3 ? 0 : ((int)b3->FUN_00441110() >= 8 && (int)b3->FUN_00441110() <= 12));
-                    NiTimeController* nw;
-                    nw = (!b3 ? 0 : ((int)b3->FUN_00441110() >= 8 && (int)b3->FUN_00441110() <= 12)) ? b3 : 0;
-                    NiTimeController* m40;
-                    m40 = x2->GetControllers();
-                    NiTimeController* found;
-                    found = (!m40 ? 0 : ((int)m40->FUN_00441110() >= 8 && (int)m40->FUN_00441110() <= 12)) ? m40 : 0;
-                    if (nw && found)
-                    {
-                        (*reinterpret_cast<SetControllerData**>(nw))[63](nw, 0, c.Modelloader_GetReferencedThis());
-                        (*reinterpret_cast<SetControllerData**>(found))[63](found, 0, c.Modelloader_GetReferencedThis());
-                        return;
-                    }
+                    SetEyeDiffuseTexture(first, reinterpret_cast<NiTexture*>(c.Modelloader_GetReferencedThis()));
+                    SetEyeDiffuseTexture(second, reinterpret_cast<NiTexture*>(c.Modelloader_GetReferencedThis()));
+                    return;
                 }
                 auto* p44 = new NiTexturingProperty;
                 p44->SetBaseTexture(reinterpret_cast<NiTexture*>(c.Modelloader_GetReferencedThis()));

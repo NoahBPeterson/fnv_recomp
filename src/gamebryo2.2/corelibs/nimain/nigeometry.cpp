@@ -219,7 +219,7 @@ void NiGeometry::RenderImmediate(NiRenderer* pkRenderer)
     pkRenderer->m_pkCurrProp = &m_PropertyState;
     // PC reads the next link after the pre-display callback (slot 42).
     for (auto* controller = m_spControllers; controller; controller = controller->m_spNext.m_pObject)
-        controller->Unk_2A();
+        controller->OnPreDisplay();
 }
 
 struct BSStripParticleSystem;

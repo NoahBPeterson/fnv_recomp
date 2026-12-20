@@ -150,11 +150,8 @@ void TESCreature::CopyFromTemplateForm(TESActorBase* apForceTemplate)
         }
         if (GetTemplateUseFlag(TU_TRAITS))
         {
-            // Folded death-item getter followed by its setter.
-            FUN_0050f9a0((TESLevItem*)reinterpret_cast<NiTimeController*>(
-                             reinterpret_cast<char*>(&templateSelection.creature->actorData) -
-                             offsetof(TESActorBaseData, actorData))
-                             ->FUN_00441110());
+            // 005FB940: the folded getter/setter access +1C of TESActorBaseData.
+            pDeathItem = templateSelection.creature->pDeathItem;
             reinterpret_cast<TESResponse*>(reinterpret_cast<char*>(&actorData) - offsetof(TESActorBaseData, actorData))
                 ->SetSpeakerIdle((TESIdleForm*)static_cast<const TESCreature*>(templateSelection.creature)->GetVoiceType());
             SetKarmaValue(static_cast<const TESCreature*>(templateSelection.creature)->GetHealthRegeneration());
