@@ -1,50 +1,27 @@
 #pragma once
 
 #include "NiObject.h"
-#include "StrArr.h"
+#include "NiRTTI.h"
+#include <cstddef>
 
-class TimedAnimationKey;
-class NiUVKey;
-class NiUVStream;
-struct NiStreamX;
-
-enum NiUVKeyType
-{
-    NOINTERP,
-    LINKEY,
-    BEZKEY,
-    TCBKEY,
-    EULERKEY,
-    STEPKEY,
-    NUMKEYTYPES
-};
-
-// pdb: class NiUVData, size 0x4c, bases: NiObject, 20 members
+// PC 01097f84. UV controllers share the underlying data through NiObject::MakeClone.
 class NiUVData : public NiObject
 {
 public:
-    virtual ~NiUVData();
-    virtual const NiRTTI* GetRTTI() const;
-    virtual void LoadBinary(NiStream& arStream);
-    virtual void SaveBinary(NiStream& arStream);
-    virtual bool IsEqual(NiObject* apObject) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* apStrings);
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    NiUVData();
+    ~NiUVData() override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
-    void Destructor();
-    void* FUN_00a45200(unsigned int flags);
-    void ReplaceUOffsetAnim(TimedAnimationKey* pkKeys, unsigned int uiNumKeys, unsigned int eType);
-    void ReplaceVOffsetAnim(void* pkKeys, unsigned int uiNumKeys, int eType);
-    void ReplaceUTilingAnim(void* pkKeys, unsigned int uiNumKeys, unsigned int eType);
-    void ReplaceVTilingAnim(void* pkKeys, unsigned int uiNumKeys, unsigned int eType);
-    bool IsEqual_00a45090(NiUVData* pkOther);
-    void FUN_00a453a0(NiUVStream& kStream);
-    void FUN_00a45610(NiStreamX& kStream);
-    void AppendKeyNames(StrArr* pStrings);
-    void ReplaceUOffsetKeys(NiUVKey* pkKeys, unsigned int uiNumKeys, NiUVKeyType eType);
-    void ReplaceVOffsetKeys(NiUVKey* pkKeys, unsigned int uiNumKeys, NiUVKeyType eType);
-    void ReplaceUTilingKeys(NiUVKey* pkKeys, unsigned int uiNumKeys, NiUVKeyType eType);
-    void ReplaceVTilingKeys(NiUVKey* pkKeys, unsigned int uiNumKeys, NiUVKeyType eType);
-    static unsigned char* GetKeyPointerByIndex(unsigned char* pk, unsigned int i, unsigned char uc);
+    void ReplaceUOffsetAnim(void* keys, unsigned count, unsigned type);
+    void ReplaceVOffsetAnim(void* keys, unsigned count, unsigned type);
+    void ReplaceUTilingAnim(void* keys, unsigned count, unsigned type);
+    void ReplaceVTilingAnim(void* keys, unsigned count, unsigned type);
 
     unsigned int m_uiNumUOffsetKeys;
     unsigned char* m_pkUOffsetKeys; // src: XBOX_RETAIL_PDB +0xc (old: m_pUOffsetKeys)
@@ -67,3 +44,10 @@ public:
     unsigned char m_ucUTilingSize; // src: XBOX_RETAIL_PDB +0x4a (old: m_ucByte4A)
     unsigned char m_ucVTilingSize; // src: XBOX_RETAIL_PDB +0x4b (old: m_ucByte4B)
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiUVData) == 0x4c && offsetof(NiUVData, m_uiNumUOffsetKeys) == 8 &&
+              offsetof(NiUVData, m_uiNumVOffsetKeys) == 0x14 && offsetof(NiUVData, m_uiNumUTilingKeys) == 0x20 &&
+              offsetof(NiUVData, m_uiNumVTilingKeys) == 0x2c && offsetof(NiUVData, m_fLastUOffset) == 0x38 &&
+              offsetof(NiUVData, m_ucUOffsetSize) == 0x48, "NiUVData Win32 layout");
+#endif

@@ -328,6 +328,7 @@ def check_registrations(arch, objects):
         52: ('NiSequenceStreamHelper', 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp'),
         54: ('NiTextKeyExtraData', ANIM + 'nitextkeyextradata.cpp'),
         59: ('NiUVController', ANIM + 'niuvcontroller.cpp'),
+        60: ('NiUVData', bool_data_unit),
         70: ('NiBoolData', bool_data_unit),  # NiVisData is the legacy name for this loader.
     }
     for index, (cls, unit) in typed.items():

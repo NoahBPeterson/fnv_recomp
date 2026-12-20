@@ -23,6 +23,7 @@
 #include "NiPathController.h"
 #include "NiRollController.h"
 #include "NiUVController.h"
+#include "NiUVData.h"
 #include "NiBoneLODController.h"
 
 extern NiRTTI DAT_011f49e4; // NiTimeController, owned by the scene module
@@ -97,7 +98,7 @@ GlobalObjectO2_00a7b610 g_011f3f00(g_011f3f00_arg0, g_011f3f00_arg1);
 // @fnv 0x00fb4ea0
 GlobalObjectO2_00a7b610 g_011f3f08(g_011f3f08_arg0, g_011f3f08_arg1);
 // @fnv 0x00fb4ec0
-GlobalObjectO2_00a7b610 g_011f3f10(g_011f3f10_arg0, g_011f3f10_arg1);
+const NiRTTI NiUVData::ms_RTTI("NiUVData", &NiObject::ms_RTTI);
 // @fnv 0x00fb4ee0
 const NiRTTI NiUVController::ms_RTTI("NiUVController", &DAT_011f49e4);
 // @fnv 0x00fb4f00

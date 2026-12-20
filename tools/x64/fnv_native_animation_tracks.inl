@@ -97,7 +97,9 @@ template<class T> bool EqualFloat(const void* left, const void* right)
     if (a.time != b.time || a.value != b.value)
         return false;
     if constexpr (std::is_same_v<T, TCB>)
-        return a.tension == b.tension && a.continuity == b.continuity && a.bias == b.bias;
+        // PC 00a2c550 also compares the derived tangents. They are not serialized.
+        return a.tension == b.tension && a.continuity == b.continuity && a.bias == b.bias &&
+               a.in == b.in && a.out == b.out;
     else if constexpr (std::is_same_v<T, Bezier>)
         return a.in == b.in && a.out == b.out;
     else

@@ -5,6 +5,7 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiBoneLODController.h"
 #include "../../../../include/NiUVController.h"
+#include "../../../../include/NiUVData.h"
 #include "../../../../include/NiBoolTimelineInterpolator.h"
 #include "NiBoolData.h"
 #include "../../../../include/NiFloatData.h"
@@ -224,7 +225,6 @@ void NiTextureTransformController_CreateObject();
 void NiTransformController_CreateObject();
 void FUN_00a4e040();
 void NiTransformInterpolator_CreateObject();
-void CreateControllerAllocation();
 void NiVisController_CreateObject();
 void BSAnimNotes_CreateObject();
 void BSGrabIKNote_CreateObject();
@@ -302,7 +302,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz57, FUN_00a4e040);
         FUN_00a64900(s_sz58, NiTransformInterpolator_CreateObject);
         NiStream::RegisterObjectLoader(s_sz59, NiUVController::CreateObject);
-        FUN_00a64900(s_sz60, CreateControllerAllocation);
+        NiStream::RegisterObjectLoader(s_sz60, NiUVData::CreateObject);
         FUN_00a64900(s_sz61, NiVisController_CreateObject);
         FUN_00a64900(s_sz62, BSAnimNotes_CreateObject);
         FUN_00a64900(s_sz63, BSGrabIKNote_CreateObject);

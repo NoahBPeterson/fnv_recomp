@@ -64,18 +64,11 @@ static_assert(offsetof(NiUVController, m_bChanged) == 0x4c);
 static_assert(offsetof(NiUVData, m_fLastUOffset) == 0x38);
 static_assert(offsetof(NiUVData, m_ucUOffsetSize) == 0x48);
 
-NiUVData::~NiUVData() = default;
-
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(float NiTimeController::ComputeScaledTime(float))
 UNTESTED(void NiTimeController::GetViewerStrings(NiViewerStringsArray*))
-UNTESTED(const NiRTTI* NiUVData::GetRTTI() const)
-UNTESTED(void NiUVData::LoadBinary(NiStream&))
-UNTESTED(void NiUVData::SaveBinary(NiStream&))
-UNTESTED(bool NiUVData::IsEqual(NiObject*) const)
-UNTESTED(void NiUVData::GetViewerStrings(NiViewerStringsArray*))
 #undef UNTESTED
 
 namespace {
@@ -138,17 +131,6 @@ void setupTracks(NiUVController& controller, NiUVData& data)
     checkGetter(controller, getters[1], data.m_pkVOffsetKeys, 4, Key::BEZKEY, 16);
     checkGetter(controller, getters[2], data.m_pkUTilingKeys, 5, Key::TCBKEY, 28);
     checkGetter(controller, getters[3], data.m_pkVTilingKeys, 6, Key::STEPKEY, 8);
-}
-
-void releaseTracks(NiUVData& data)
-{
-    constexpr FnvKeys::View<void (*)(void*)> release{FnvKeys::Delete, 0};
-    release[data.m_eUOffsetType](data.m_pkUOffsetKeys);
-    release[data.m_eVOffsetType](data.m_pkVOffsetKeys);
-    release[data.m_eUTilingType](data.m_pkUTilingKeys);
-    release[data.m_eVTilingType](data.m_pkVTilingKeys);
-    data.m_pkUOffsetKeys = data.m_pkVOffsetKeys = nullptr;
-    data.m_pkUTilingKeys = data.m_pkVTilingKeys = nullptr;
 }
 
 struct ControllerInput final : NiBinaryStream
@@ -983,15 +965,7 @@ void checkControllerEquality()
         *field -= 1;
     }
 
-    // Only the test subtype supplies a UV type descriptor. Use the real base
-    // RTTI chain and both production equality implementations.
-    struct ComparableUV final : NiUVController {
-        const NiRTTI* GetRTTI() const override {
-            static const NiRTTI type("ComparableUV", NiTimeController::GetRTTI());
-            return &type;
-        }
-    };
-    ComparableUV x{}, y{};
+    NiUVController x{}, y{};
     x.m_bChanged = true;
     x.m_uiLastVTilingIdx = 5;
     assert(x.IsEqual(&y) && !x.IsEqual(&a));
@@ -1001,6 +975,134 @@ void checkControllerEquality()
     assert(x.IsEqual(&y));
     x.m_spUVData = new NiUVData{};
     assert(!x.IsEqual(&y) && !y.IsEqual(&x));
+    y.m_spUVData = new NiUVData{};
+    assert(x.IsEqual(&y) && y.IsEqual(&x));
+}
+
+// Independent NIF fixture. TCB records have five serialized floats but
+// seven floats in memory; the extra two are generated during LoadBinary.
+struct UVPayload {
+    unsigned uCount = 1, uMode = 1;
+    float u[2] = {1, 2};
+    unsigned vCount = 2, vMode = 2;
+    float v[8] = {0, 2, 3, 4, 1, 3, 4, 5};
+    unsigned suCount = 3, suMode = 3;
+    float su[15] = {0, 1, 0, 0, 0, 1, 3, 0, 0, 0, 2, 9, 0, 0, 0};
+    unsigned svCount = 4, svMode = 5;
+    float sv[8] = {0, 1, 1, 3, 2, 5, 3, 7};
+};
+static_assert(sizeof(UVPayload) == 164);
+
+struct UVBytes final : NiBinaryStream {
+    unsigned char bytes[sizeof(UVPayload)]{};
+    UVBytes()
+    {
+        m_pfnRead = [](NiBinaryStream* io, void* dst, unsigned n, unsigned* width, unsigned count) {
+            auto& in = *static_cast<UVBytes*>(io);
+            assert(count == 1 && *width == 4 && n % 4 == 0 && in.GetPosition() + n <= sizeof(in.bytes));
+            std::memcpy(dst, in.bytes + in.GetPosition(), n);
+            return n;
+        };
+        m_pfnWrite = [](NiBinaryStream* io, const void* src, unsigned n, unsigned* width, unsigned count) {
+            auto& out = *static_cast<UVBytes*>(io);
+            assert(count == 1 && *width == 4 && n % 4 == 0 && out.GetPosition() + n <= sizeof(out.bytes));
+            std::memcpy(out.bytes + out.GetPosition(), src, n);
+            return n;
+        };
+    }
+};
+
+void checkUVData()
+{
+    for (auto type : {Key::LINKEY, Key::BEZKEY, Key::TCBKEY, Key::STEPKEY})
+        FnvKeys::RegisterTrack(type);
+
+    NiPointer<NiObject> owner(NiUVData::CreateObject());
+    assert(owner->GetRTTI() == &NiUVData::ms_RTTI && owner->GetRTTI()->m_pkBaseRTTI == &NiObject::ms_RTTI);
+    auto* a = static_cast<NiUVData*>(owner.m_pObject);
+    TestContext process;
+    assert(owner->MakeClone(process) == a && a->GetRefCount() == 1);
+    assert(a->m_fLastUOffset == 0 && a->m_fLastVOffset == 0);
+    assert(a->m_fLastUTiling == 1 && a->m_fLastVTiling == 1);
+    assert(!a->m_pkUOffsetKeys && !a->m_pkVOffsetKeys && !a->m_pkUTilingKeys && !a->m_pkVTilingKeys);
+    NiUVData b;
+    assert(a->IsEqual(&b));
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x14020007;
+    const unsigned char empty[16]{};
+    checkSaved(*owner, stream, empty);
+    const UVPayload expected{};
+    auto load = [&](NiObject& target) {
+        UVBytes input;
+        std::memcpy(input.bytes, &expected, sizeof(expected));
+        stream.m_pkIstr = &input;
+        target.LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(input.GetPosition() == sizeof(expected));
+    };
+    auto save = [&] {
+        UVBytes output;
+        stream.m_pkOstr = &output;
+        owner->SaveBinary(stream);
+        stream.m_pkOstr = nullptr;
+        assert(output.GetPosition() == sizeof(expected) && !std::memcmp(output.bytes, &expected, sizeof(expected)));
+    };
+    load(*owner);
+    assert(a->m_uiNumUOffsetKeys == 1 && a->m_uiNumVOffsetKeys == 2);
+    assert(a->m_uiNumUTilingKeys == 3 && a->m_uiNumVTilingKeys == 4);
+    assert(a->m_ucUOffsetSize == 8 && a->m_ucVOffsetSize == 16);
+    assert(a->m_ucUTilingSize == 28 && a->m_ucVTilingSize == 8);
+    assert(!owner->IsEqual(&b));
+    load(b);
+    assert(a->IsEqual(&b) && b.IsEqual(a));
+    a->m_fLastUOffset = a->m_fLastVOffset = -2;
+    a->m_fLastUTiling = a->m_fLastVTiling = 7;
+    assert(a->IsEqual(&b));
+    UVBytes blank;
+    stream.m_pkIstr = &blank;
+    auto* original = a->m_pkUOffsetKeys;
+    a->LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    assert(blank.GetPosition() == 16 && a->m_pkUOffsetKeys == original && a->IsEqual(&b));
+    save();
+    for (unsigned offset : {20u, 24u}) {
+        // Interior key slopes: (2 + 6) / 2 = 4 at zero tension/continuity/bias.
+        auto* field = a->m_pkUTilingKeys + 28 + offset;
+        float slope = 0;
+        std::memcpy(&slope, field, sizeof(float));
+        assert(slope == 4.f);
+        const float changed = -1;
+        std::memcpy(field, &changed, sizeof(float));
+        assert(!owner->IsEqual(&b));
+        save(); // Generated tangents must never enter the payload.
+        std::memcpy(field, &slope, sizeof(float));
+        assert(a->IsEqual(&b));
+    }
+    NiViewerStringsArray lines(0, 2);
+    owner->GetViewerStrings(&lines);
+    const char* labels[]{"--- NiUVData ---", "m_uiNumUOffsetKeys = 1", "m_uiNumUTilingKeys = 3",
+                         "m_uiNumVOffsetKeys = 2", "m_uiNumVTilingKeys = 4"};
+    assert(lines.m_usSize == 8);
+    for (unsigned i = 0; i < 8; ++i) {
+        if (i >= 3)
+            assert(!std::strcmp(lines.m_pBase[i], labels[i - 3]));
+        _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+
+    auto* first = original - sizeof(unsigned);
+    assert(FnvMemory::Size(first));
+    a->ReplaceUOffsetAnim(nullptr, 9, Key::TCBKEY);
+    assert(!FnvMemory::Size(first) && !a->m_uiNumUOffsetKeys && !a->m_pkUOffsetKeys);
+    assert(!a->m_eUOffsetType && !a->m_ucUOffsetSize && !owner->IsEqual(&b));
+    load(*owner);
+    assert(a->IsEqual(&b));
+    unsigned char* allocations[]{a->m_pkUOffsetKeys - 4, a->m_pkVOffsetKeys - 4,
+                                 a->m_pkUTilingKeys - 4, a->m_pkVTilingKeys - 4};
+    for (auto* p : allocations)
+        assert(FnvMemory::Size(p));
+    owner = nullptr;
+    for (auto* p : allocations)
+        assert(!FnvMemory::Size(p));
 }
 
 void checkUVFactoryAndCloning()
@@ -1053,7 +1155,6 @@ void checkUVFactoryAndCloning()
     assert(!src->m_uiLastVOffsetIdx && !src->m_uiLastVTilingIdx);
     owner = nullptr;
     assert(!FnvMemory::Size(src) && data->GetRefCount() == 1);
-    releaseTracks(*data);
 }
 
 void checkUV()
@@ -1164,7 +1265,6 @@ void checkUV()
     assert(dispatch.GetRefCount() == 2 && dispatch.GetNext() == nullptr);
     dispatch.SetTarget(nullptr);
     assert(!target.GetControllers() && !dispatch.m_pkTarget && dispatch.GetRefCount() == 1);
-    releaseTracks(data);
 }
 }
 
@@ -1177,6 +1277,9 @@ int main()
     checkTimeStream();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 NiTimeController: versioned payload, flags, link queue, ownership and geometry fixup passed");
+    checkUVData();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 UV data: 164-byte round trip, TCB tangents, empty tracks, viewer order and cleanup passed");
     checkUVFactoryAndCloning();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV: factory, both clone paths, shared tracks, cache reset and release passed");

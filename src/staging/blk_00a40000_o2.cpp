@@ -33,6 +33,7 @@
 #include "../../include/NiObject.h"
 #include "../../include/NiBoolData.h"
 #include "../../include/NiBSplineData.h"
+#include "../../include/NiUVData.h"
 #include "../../include/NiBSplineFloatInterpolator.h"
 #include "../../include/NiObjectNET.h"
 #include "../../include/NiPointer.h"
@@ -292,8 +293,6 @@ NiObject* __cdecl NiBSplineFloatInterpolator::CreateObject()
     return storage ? new (storage) NiBSplineFloatInterpolator : nullptr;
 }
 
-void __fastcall _Call_a5d3a0(void*);
-
 // @fnv 0x00a51e10
 // src: EXE 0x00a51e10
 // pdb: NiBSplineData::CreateObject | NiBSplineData.obj | retail, upstream name already matches, high
@@ -447,62 +446,15 @@ float Runtime_UpdateState_00a42070(float param_1, float param_2, float param_3, 
     return param_2 + ((param_1 * fTerm1 + fTerm2) * param_1 + param_3) * param_1;
 }
 
-struct FUN_00a44f90_class
-{
-    void* vtbl;
-    int m_04;
-    int m_08;
-    int m_0c;
-    int m_10;
-    int m_14;
-    int m_18;
-    int m_1c;
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2c;
-    int m_30;
-    int m_34;
-    float m_38;
-    float m_3c;
-    float m_40;
-    float m_44;
-    char m_48;
-    char m_49;
-    char m_4a;
-    char m_4b;
-    FUN_00a44f90_class();
-};
-
-extern int DAT_01097f84;
-
 // @fnv 0x00a44f90
-// pdb: NiVisController::`scalar deleting destructor' | NiVisController.obj | debug, object-file run extension, low
-FUN_00a44f90_class::FUN_00a44f90_class()
-{
-    _Call_a5d3a0(this);
-    m_38 = 0.0f;
-    m_3c = 0.0f;
-    m_08 = 0;
-    m_0c = 0;
-    m_40 = 1.0f;
-    m_10 = 0;
-    m_14 = 0;
-    m_44 = 1.0f;
-    m_18 = 0;
-    m_1c = 0;
-    m_20 = 0;
-    m_24 = 0;
-    m_28 = 0;
-    m_2c = 0;
-    m_30 = 0;
-    m_34 = 0;
-    m_48 = 0;
-    m_49 = 0;
-    m_4a = 0;
-    m_4b = 0;
-    vtbl = &DAT_01097f84;
-}
+NiUVData::NiUVData()
+    : m_uiNumUOffsetKeys(0), m_pkUOffsetKeys(nullptr), m_eUOffsetType(0),
+      m_uiNumVOffsetKeys(0), m_pkVOffsetKeys(nullptr), m_eVOffsetType(0),
+      m_uiNumUTilingKeys(0), m_pkUTilingKeys(nullptr), m_eUTilingType(0),
+      m_uiNumVTilingKeys(0), m_pkVTilingKeys(nullptr), m_eVTilingType(0),
+      m_fLastUOffset(0), m_fLastVOffset(0), m_fLastUTiling(1), m_fLastVTiling(1),
+      m_ucUOffsetSize(0), m_ucVOffsetSize(0), m_ucUTilingSize(0), m_ucVTilingSize(0)
+{}
 
 void __cdecl _NiFree(void*);
 
@@ -775,21 +727,11 @@ struct FUN_00a44830_cls : FUN_00a44830_base
 FUN_00a44830_cls::~FUN_00a44830_cls()
 {}
 
-namespace fnv_00a44ff0 {
-struct ControllerAllocation : FUN_00a44f90_class
-
-{
-    static void* operator new(unsigned int size) { return NiObject::operator new(size); }
-    ControllerAllocation() throw();
-};
-
 // @fnv 0x00a44ff0
-// pdb: NiVisController::~NiVisController | NiVisController.obj | debug, object-file run extension, low
-ControllerAllocation* CreateControllerAllocation()
+NiObject* __cdecl NiUVData::CreateObject()
 {
-    return new ControllerAllocation;
+    return new NiUVData;
 }
-}  // namespace fnv_00a44ff0
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern int DAT_0109893c;

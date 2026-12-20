@@ -103,6 +103,10 @@ def production_methods():
                 'const NiRTTI NiBoneLODController::ms_RTTI(', end=';'),
         section('src/generated/global_object_initializers_o2.cpp',
                 'const NiRTTI NiUVController::ms_RTTI(', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp',
+                'const NiRTTI NiUVData::ms_RTTI(', end=';'),
+        section('src/staging/blk_00a40000_o2.cpp', 'NiUVData::NiUVData()', end='{}'),
+        section('src/staging/blk_00a40000_o2.cpp', 'NiObject* __cdecl NiUVData::CreateObject('),
         section(MAIN + 'nitristrips.cpp', 'NiTriBasedGeom::NiTriBasedGeom() throw()', end=';'),
         section(MAIN + 'nitribasedgeom_iso_variant.cpp', 'NiTriBasedGeom::~NiTriBasedGeom()', end=';'),
         selected_bodies(ROOT, PARTS),
@@ -133,6 +137,7 @@ def run(out, headers, ni_libs=BUILD):
         str(support / 'uv_controller_smoke.cpp'),
         str(ROOT / ANIM / 'nibonelodcontroller.cpp'),
         str(ROOT / CONTROLLER),
+        str(ROOT / ANIM / 'niuvdata.cpp'),
         str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
         *(str(support / (name + '.cpp')) for name in (
             'fnv_native_scene_stream', 'fnv_native_nistream', 'fnv_native_nistream_strings',
