@@ -1,6 +1,9 @@
 #include "../../../../include/NiLookAtInterpolator.h"
 #include <float.h>
+#include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiAVObjectPalette.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiPoint3Unitize.h"
@@ -14,28 +17,13 @@
 // src/gamebryo2.2/corelibs/nianimation/nilookatinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nilookatinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern "C" void* g_011f3f90;
-
 // @fnv 0x00a4be10
 const NiRTTI* NiLookAtInterpolator::GetRTTI() const
 {
-    return (const NiRTTI*)&g_011f3f90;
+    return &ms_RTTI;
 }
 
-extern "C" void __cdecl FUN_00a4be20();
-extern "C" void __cdecl __Dummy_00b6fef0(void* p, unsigned int flags);
-
-// @fnv 0x00a4c5c0
-// pdb: NiLookAtInterpolator::`scalar deleting destructor' | NiLookAtInterpolator.obj | retail, object-file gap fill, high
-void* __thiscall NiLookAtInterpolator::FUN_00a4c5c0(unsigned int flags)
-{
-    FUN_00a4be20();
-    if (flags & 1)
-    {
-        __Dummy_00b6fef0(this, 0x44);
-    }
-    return this;
-}
+// @fnv 0x00a4c5c0 is emitted by MSVC for the virtual destructor (sized NiMemObject delete).
 
 // @fnv 0x00a4b8d0
 // Resolves the named look-at target via the animation palette.
@@ -223,52 +211,19 @@ void NiLookAtInterpolator::GetInterpolatorTimeRange(float& fBeginKeyTime, float&
     }
 }
 
-extern "C" void* g_0109b220;
-extern "C" void* g_011f49e0;
-void* __cdecl FUN_00a5b690(void* p);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* pTarget);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* pTarget);
-
-struct RegObj
-{
-    int m_i00;
-    int m_i04;
-    void* m_08;
-};
-
 // @fnv 0x00a4bae0
 // pdb: NiLookAtInterpolator::SetUpDependencies | NiLookAtInterpolator.obj | retail, object-file gap fill, high
 // pdb locals: pcName
 bool NiLookAtInterpolator::SetUpDependencies()
 {
-    RegObj* pRegObj = (RegObj*)m_pkLookAt;
-    void* p = pRegObj->m_08;
-    if (p != 0)
+    const char* pcName = m_pkLookAt->m_kName.m_kHandle;
+    if (pcName)
     {
-        char* pNewHandle = (char*)FUN_00a5b690(p);
-        long(__stdcall * pfnDecrement)(volatile long*) = InterlockedDecrement;
-        if (m_kLookAtName.m_kHandle != pNewHandle)
-        {
-            if (pNewHandle != g_0109b220)
-                (void)InterlockedIncrement((volatile long*)((char*)pNewHandle - 8));
-            if (m_kLookAtName.m_kHandle != g_0109b220)
-                (void)pfnDecrement((volatile long*)((char*)m_kLookAtName.m_kHandle - 8));
-            m_kLookAtName.m_kHandle = pNewHandle;
-        }
-        if (pNewHandle != g_0109b220)
-            (void)pfnDecrement((volatile long*)((char*)pNewHandle - 8));
-        m_pkLookAt = 0;
+        SetLookAtName(NiFixedString(pcName));
+        m_pkLookAt = nullptr;
         return true;
     }
-    char* pFallbackHandle = (char*)g_011f49e0;
-    if (m_kLookAtName.m_kHandle != pFallbackHandle)
-    {
-        if (pFallbackHandle != g_0109b220)
-            (void)InterlockedIncrement((volatile long*)((char*)pFallbackHandle - 8));
-        if (m_kLookAtName.m_kHandle != g_0109b220)
-            (void)InterlockedDecrement((volatile long*)((char*)m_kLookAtName.m_kHandle - 8));
-        m_kLookAtName.m_kHandle = pFallbackHandle;
-    }
+    SetLookAtName(DAT_011f49e0);
     return false;
 }
 
@@ -339,96 +294,20 @@ NiObject* NiLookAtInterpolator::MakeClone(CloningProcess& kCloning)
     return node;
 }
 
-struct Arg_b9286
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned short m08;
-    unsigned short m0a;
-    unsigned short m0c;
-    unsigned short m0e;
-    void __thiscall FUN_0096ad30(unsigned int n);
-    void __thiscall FUN_0096ae90(unsigned int n, void** out);
-};
-
-struct Holder_b9286
-{
-    void __thiscall NiQuatTransform_GetViewerStrings(Arg_b9286* a);
-    void __thiscall NiInterpolator_GetViewerStrings(Arg_b9286* a);
-};
-
-struct Obj_b9286
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void Visit(Arg_b9286* a);
-};
-
-extern "C" void* g_011f3f90;
-extern "C" void* __cdecl NiViewerStrings_NiGetViewerString_Title(void* p);
-extern "C" void* __cdecl NiGetViewerString_00a7d5a0(const char* pcPrefix, void* pvValue);
-
 // @fnv 0x00a4c780
 // pdb: NiLookAtInterpolator::GetViewerStrings | NiLookAtInterpolator.obj | retail, string-set bridge, high
 // pdb params: pkStrings
 // pdb locals: ui
 void NiLookAtInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
 {
-    Arg_b9286* a = (Arg_b9286*)pkStrings;
     NiInterpolator::GetViewerStrings(pkStrings);
-    void* p = NiViewerStrings_NiGetViewerString_Title(g_011f3f90);
-    unsigned int b = a->m0a;
-    unsigned int c = a->m08;
-    if (b >= c)
-    {
-        a->FUN_0096ad30((unsigned int)a->m0e + b);
-    }
-    a->FUN_0096ae90(b, &p);
-    p = NiGetViewerString_00a7d5a0("m_pkLookAt", m_pkLookAt);
-    b = a->m0a;
-    c = a->m08;
-    if (b >= c)
-    {
-        a->FUN_0096ad30((unsigned int)a->m0e + b);
-    }
-    a->FUN_0096ae90(b, &p);
-    reinterpret_cast<Holder_b9286*>(&m_kTransformValue)->NiQuatTransform_GetViewerStrings(a);
-    Obj_b9286** pp = (Obj_b9286**)m_aspInterpolators;
-    for (unsigned int i = 3; i != 0; --i)
-    {
-        Obj_b9286* o = *pp;
-        if (o)
-        {
-            o->Visit(a);
-        }
-        ++pp;
-    }
+    AppendViewerString(*pkStrings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*pkStrings, NiGetViewerString_00a7d5a0("m_pkLookAt", m_pkLookAt));
+    m_kTransformValue.GetViewerStrings(pkStrings);
+    for (NiInterpolator* child : m_aspInterpolators)
+        if (child)
+            child->GetViewerStrings(pkStrings);
 }
-
-namespace fnv_00eea6d0 { extern char* EmptyFS; }
-using fnv_00eea6d0::EmptyFS;
 
 // Assigns kName's handle to the interpolator's name field, incrementing the new string's refcount and decrementing the old one's.
 // @fnv 0x00eea6d0
@@ -437,15 +316,12 @@ using fnv_00eea6d0::EmptyFS;
 // pdb params: kName
 void NiLookAtInterpolator::SetLookAtName(const NiFixedString& kName)
 {
-    char* pcNewHandle = kName.m_kHandle;
-    if (m_kLookAtName.m_kHandle != pcNewHandle)
+    GlobalStringHandle handle = kName.m_kHandle;
+    if (m_kLookAtName.m_kHandle != handle)
     {
-        if (pcNewHandle != EmptyFS)
-            InterlockedIncrement((long*)(pcNewHandle - 8));
-        char* pcOldHandle = m_kLookAtName.m_kHandle;
-        if (pcOldHandle != EmptyFS)
-            InterlockedDecrement((long*)(pcOldHandle - 8));
-        m_kLookAtName.m_kHandle = pcNewHandle;
+        NiGlobalStringTable::IncRefCount(handle);
+        NiGlobalStringTable::DecRefCount(m_kLookAtName.m_kHandle);
+        m_kLookAtName.m_kHandle = handle;
     }
 }
 
@@ -643,79 +519,13 @@ NiInterpolator* __thiscall NiLookAtInterpolator::CloneForTimeRange(float fStartT
     return pResult;
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-extern int DAT_0109b220;
-extern int DAT_011a8400;
-extern int DAT_011a8404;
-extern int DAT_011a8408;
-extern int DAT_011f3704;
-extern int DAT_011f3708;
-extern int DAT_011f370c;
-extern int DAT_011f3710;
-extern float DAT_01096b8c;
-
-struct RefObj
-{
-    virtual void Destroy();
-    virtual void DeleteThis() throw();
-    long m_uiRefCount;
-    inline void DecRefCount()
-    {
-        if (InterlockedDecrement(&m_uiRefCount) == 0)
-            DeleteThis();
-    }
-};
-
-struct SmartPtr
-{
-    RefObj* m_pObject;
-    SmartPtr(RefObj* p = 0)
-    {
-        if (p)
-            m_pObject = p;
-        else
-            memset(&m_pObject, 0, sizeof(m_pObject));
-    }
-    SmartPtr& operator=(RefObj* p) throw()
-    {
-        if (m_pObject)
-        {
-            m_pObject->DecRefCount();
-            m_pObject = p;
-        }
-        return *this;
-    }
-};
-
-// Preserve the bitwise default values used by the look-at constructor.
-__declspec(nothrow) inline NiQuatTransform::NiQuatTransform()
-{
-    *(int*)&m_kTranslate = DAT_011a8400;
-    *(int*)&y = DAT_011a8404;
-    *(int*)&z = DAT_011a8408;
-    *(int*)&m_kRotate = DAT_011f3704;
-    *(int*)&qy = DAT_011f3708;
-    *(int*)&qz = DAT_011f370c;
-    *(int*)&qw = DAT_011f3710;
-    m_fScale = DAT_01096b8c;
-}
-
 // @fnv 0x00a4bcf0
 // pdb: NiLookAtInterpolator::NiLookAtInterpolator | NiLookAtInterpolator.obj | retail, upstream name already matches, high
 // pdb params: pkLookAt, eAxis, bFlip
 NiLookAtInterpolator::NiLookAtInterpolator(unsigned int pkLookAt, unsigned int eAxis, bool bFlip)
-    : m_uFlags(0), m_pkLookAt((NiAVObject*)pkLookAt)
+    : m_uFlags(0), m_pkLookAt(reinterpret_cast<NiAVObject*>(pkLookAt)), m_aspInterpolators{}
 {
-    memset(m_aspInterpolators, 0, sizeof(m_aspInterpolators));
-    if (bFlip)
-        m_uFlags |= 1;
-    else
-        m_uFlags &= 0xFFFE;
-    m_uFlags = (m_uFlags & 0xFFF9) | (eAxis * 2);
-    ((SmartPtr*)m_aspInterpolators)[0] = 0;
-    ((SmartPtr*)m_aspInterpolators)[1] = 0;
-    ((SmartPtr*)m_aspInterpolators)[2] = 0;
+    m_uFlags = static_cast<unsigned short>((eAxis << 1) | (bFlip ? 1u : 0u));
 }
 
 extern "C" void _ReadWriteBarrier(void);
@@ -1018,63 +828,6 @@ bool NiLookAtInterpolator::UpdateTransform(float fTime, NiObjectNET* pkInterpTar
     return true;
 }
 
-namespace fnv_00a4c4b0 {
-extern char* DAT_011f49e0;
-extern char* DAT_0109b220;
-
-struct S_00a4c4b0_Ref
-{
-    virtual void vf0();
-    virtual void vf1();
-    long m_refs;
-    S_00a4c4b0_Ref* FUN_00a5d680();
-};
-struct S_00a4c4b0_Ptr
-{
-    S_00a4c4b0_Ref* m_p;
-    S_00a4c4b0_Ptr& operator=(S_00a4c4b0_Ref* p)
-    {
-        S_00a4c4b0_Ref* old = m_p;
-        if (old != p)
-        {
-            if (old)
-            {
-                if (InterlockedDecrement(&old->m_refs) == 0)
-                    old->vf1();
-            }
-            m_p = p;
-            if (p)
-                InterlockedIncrement(&p->m_refs);
-        }
-        return *this;
-    }
-};
-union S_00a4c4b0_Flags
-{
-    unsigned short w;
-    struct
-    {
-        unsigned short b0 : 1;
-        unsigned short mid : 2;
-        unsigned short rest : 13;
-    } f;
-};
-struct S_00a4c4b0_Xform
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-};
-
-// Copies the flags, target, name, transform and cloned interpolators after the base data.
-} // namespace fnv_00a4c4b0
-using namespace fnv_00a4c4b0;
-
 // @fnv 0x00a4c4b0
 // src: XBOX_PDB 0x00a4c4b0
 // pdb: NiLookAtInterpolator::CopyMembers | NiLookAtInterpolator.obj | retail, object-file gap fill, high
@@ -1082,30 +835,15 @@ using namespace fnv_00a4c4b0;
 // pdb locals: ui
 void __thiscall NiLookAtInterpolator::CopyMembers_00a4c4b0(NiLookAtInterpolator* pkDest, CloningProcess& kCloning)
 {
-    ((NiObject*)this)->CopyMemberData(pkDest, kCloning);
-    unsigned int f = m_uFlags;
-    pkDest->m_uFlags = f;
-    pkDest->m_uFlags = (m_uFlags & 1) ? (f | 1) : (f & 0xfffe);
-    {
-        S_00a4c4b0_Flags* pDestFlags = (S_00a4c4b0_Flags*)&pkDest->m_uFlags;
-        pDestFlags->f.mid = ((S_00a4c4b0_Flags*)&m_uFlags)->f.mid;
-    }
+    NiObject::CopyMemberData(pkDest, kCloning);
+    pkDest->m_uFlags = m_uFlags;
     pkDest->m_pkLookAt = m_pkLookAt;
-    char* s = fnv_00a4c4b0::DAT_011f49e0;
-    if (pkDest->m_kLookAtName.m_kHandle != s)
-    {
-        if (s != fnv_00a4c4b0::DAT_0109b220)
-            InterlockedIncrement((volatile LONG*)(s - 8));
-        char* o = pkDest->m_kLookAtName.m_kHandle;
-        if (o != fnv_00a4c4b0::DAT_0109b220)
-            InterlockedDecrement((volatile LONG*)(o - 8));
-        pkDest->m_kLookAtName.m_kHandle = s;
-    }
-    (S_00a4c4b0_Xform&)pkDest->m_kTransformValue = (const S_00a4c4b0_Xform&)m_kTransformValue;
-    for (int i = 0; i < 3; i++)
-    {
-        if (m_aspInterpolators[i])
-            ((S_00a4c4b0_Ptr*)pkDest->m_aspInterpolators)[i] = ((S_00a4c4b0_Ref*)m_aspInterpolators[i])->FUN_00a5d680();
-    }
+    pkDest->SetLookAtName(DAT_011f49e0);
+    pkDest->m_kTransformValue = m_kTransformValue;
+    if (m_aspInterpolators[0])
+        pkDest->SetTranslateInterpolator(static_cast<NiInterpolator*>(m_aspInterpolators[0]->Clone()));
+    if (m_aspInterpolators[1])
+        pkDest->SetRollInterpolator(static_cast<NiInterpolator*>(m_aspInterpolators[1]->Clone()));
+    if (m_aspInterpolators[2])
+        pkDest->SetScaleInterpolator(static_cast<NiInterpolator*>(m_aspInterpolators[2]->Clone()));
 }
-

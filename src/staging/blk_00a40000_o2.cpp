@@ -15,6 +15,11 @@ extern int DAT_0109750c;
 #include "../../include/NiRTTI.h"
 #include "../../include/NiControllerTypes.h"
 #include "../../include/NiLookAtController.h"
+#include "NiLookAtInterpolator.h"
+#include "NiOldAnimationConverter.h"
+#include "NiFloatInterpolator.h"
+#include "NiPathInterpolator.h"
+#include "NiNode.h"
 #include "../../include/NiPathController.h"
 #include "../../include/NiRollController.h"
 #include "../../include/NiSceneTypes.h"
@@ -791,237 +796,84 @@ void FUN_00a41410_cls::DispatchByKey(HandlerArg* a1)
     }
 }
 
-struct S_00a42290_Q : NiObject
-{
-    int unk08;
-    int unk0c;
-    int unk10;
-    bool unk14;
-    S_00a42290_Q() throw() : unk08(0), unk0c(0), unk10(0), unk14(false)
-    {}
-    virtual ~S_00a42290_Q() throw()
-    {}
-    void FUN_00a3ccb0(void* a, unsigned int b, int c);
-};
-template <> NiPointer<S_00a42290_Q>&
-NiPointer<S_00a42290_Q>::operator=(S_00a42290_Q* object);
-
-struct S_00a42290_Cls
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    NiPointer<S_00a42290_Q> m10;
-    int unk14;
-    void NiFloatInterpolator_SetKeys(void* pkKeys, unsigned int uiNumKeys, int eType);
-};
 // @fnv 0x00a42290
-// src: COMMUNITY 0x00a42290
-// pdb: NiFloatInterpolator::SetKeys | NiOldAnimationConverter.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys, eType
-void S_00a42290_Cls::NiFloatInterpolator_SetKeys(void* pkKeys, unsigned int uiNumKeys, int eType)
+void NiFloatInterpolator::SetKeys(TimedAnimationKey* keys, unsigned count, NiAnimationKey::KeyType type)
 {
-    if (uiNumKeys > 0)
+    if (count)
     {
-        if (m10.m_pObject == 0)
-        {
-            S_00a42290_Q* q = new S_00a42290_Q;
-            m10 = q;
-        }
-        m10.m_pObject->FUN_00a3ccb0(pkKeys, uiNumKeys, eType);
-        unk14 = 0;
+        if (!m_spFloatData.m_pObject)
+            m_spFloatData = new NiFloatData;
+        m_spFloatData->SetKeys(keys, count, type);
+        m_uiLastIdx = 0;
     }
-    else if (m10.m_pObject != 0)
-    {
-        m10.m_pObject->FUN_00a3ccb0(0, 0, 0);
-    }
+    else if (m_spFloatData.m_pObject)
+        m_spFloatData->SetKeys(nullptr, 0, NiAnimationKey::NOINTERP);
 }
 
-class A42380Owner
+// The original setters release the old child before storing and retaining the new one.
+// This array is released explicitly in reverse order by the look-at destructor.
+static void ReplaceLookAtChild(NiInterpolator*& current, NiInterpolator* value)
 {
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    NiPointer<NiRefObject> m_spTransformData;
+    if (current == value)
+        return;
+    if (current)
+        current->NiRefObject::DecRefCount();
+    current = value;
+    if (current)
+        current->NiRefObject::IncRefCount();
+}
 
-    void UpdateFields_00a42380(NiRefObject* pkData);
-};
+// @fnv 0x00a42310
+void NiLookAtInterpolator::SetTranslateInterpolator(NiInterpolator* value)
+{
+    ReplaceLookAtChild(m_aspInterpolators[0], value);
+}
 
 // @fnv 0x00a42380
-// src: GUESS 0x00a42380 (confidence: low)
-// pdb: NiLookAtInterpolator::SetRollInterpolator | NiOldAnimationConverter.obj | debug, object-file gap fill, medium
-// pdb params: pkInterp
-void A42380Owner::UpdateFields_00a42380(NiRefObject* pkData)
+void NiLookAtInterpolator::SetRollInterpolator(NiInterpolator* value)
 {
-    if (pkData)
-        m_spTransformData = pkData;
-    else
-        m_spTransformData = 0;
+    ReplaceLookAtChild(m_aspInterpolators[1], value);
 }
 
-
-struct StubController : NiObject
+// @fnv 0x00a423f0
+void NiLookAtInterpolator::SetScaleInterpolator(NiInterpolator* value)
 {
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    StubController* m_pkNext;
-};
-
-struct StubAVObject;
-
-struct StubChildArray
-{
-    void* m_pVTable;
-    StubAVObject** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-};
-
-struct StubAVObject : NiObject
-{
-    int unk08;
-    StubController* m_pControllers;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    StubChildArray m_kChildList;
-};
-
-static inline bool IsKindOfRTTI(const NiRTTI* pkTarget, const NiObject* pkObj)
-{
-    for (const NiRTTI* r = pkObj->GetRTTI(); r; r = r->m_pkBaseRTTI)
-        if (r == pkTarget)
-            return true;
-    return false;
+    ReplaceLookAtChild(m_aspInterpolators[2], value);
 }
 
-void __cdecl NiOldAnimationConverter_ConvertRollController(StubController* pkController);
-void __cdecl CreateInterpolator(StubController* p);
-void __cdecl NiOldAnimationConverter_ConvertPathController(StubController* pkController);
+void __cdecl NiOldAnimationConverter_ConvertRollController(NiRollController* source);
+void __cdecl NiOldAnimationConverter_ConvertPathController(NiPathController* source);
 
 // @fnv 0x00a42b70
-// src: COMMUNITY 0x00a42b70
-// pdb: NiOldAnimationConverter::RecurseScene | NiOldAnimationConverter.obj | retail, upstream name already matches, high
-// pdb params: kStream, pkObject
-// pdb locals: pkController, pkNextController, pkNode, ui
-void __cdecl NiOldAnimationConverter_RecurseScene(void* kStream, StubAVObject* pkObject)
+void __cdecl NiOldAnimationConverter_RecurseScene(NiStream& stream, NiObject* object)
 {
-    if (!pkObject)
+    if (!object || !object->IsKindOfType(&FnvStartup::NiAVObjectRTTI))
         return;
-    if (!IsKindOfRTTI(&FnvStartup::NiAVObjectRTTI, pkObject))
-        return;
-
-    StubController* pkCtrl = pkObject->m_pControllers;
-    while (pkCtrl)
+    auto* scene = static_cast<NiAVObject*>(object);
+    auto* controller = scene->m_spControllers;
+    while (controller)
     {
-        StubController* pkNext = pkCtrl->m_pkNext;
-        if (IsKindOfRTTI(&NiRollController::ms_RTTI, pkCtrl))
-            NiOldAnimationConverter_ConvertRollController(pkCtrl);
-        else if (IsKindOfRTTI(&NiLookAtController::ms_RTTI, pkCtrl))
-            CreateInterpolator(pkCtrl);
-        else if (IsKindOfRTTI(&NiPathController::ms_RTTI, pkCtrl))
-            NiOldAnimationConverter_ConvertPathController(pkCtrl);
-        pkCtrl = pkNext;
+        // Conversion may unlink the controller being visited.
+        auto* next = controller->m_spNext.m_pObject;
+        if (controller->IsKindOfType(&NiRollController::ms_RTTI))
+            NiOldAnimationConverter_ConvertRollController(static_cast<NiRollController*>(controller));
+        else if (controller->IsKindOfType(&NiLookAtController::ms_RTTI))
+            NiOldAnimationConverter_ConvertLookAtController(static_cast<NiLookAtController*>(controller));
+        else if (controller->IsKindOfType(&NiPathController::ms_RTTI))
+            NiOldAnimationConverter_ConvertPathController(static_cast<NiPathController*>(controller));
+        controller = next;
     }
 
-    if (pkObject->IsSceneNode())
-    {
-        for (unsigned int i = 0; i < pkObject->m_kChildList.m_usSize; i++)
-            NiOldAnimationConverter_RecurseScene(kStream, pkObject->m_kChildList.m_pBase[i]);
-    }
+    if (auto* node = scene->IsSceneNode())
+        for (unsigned i = 0; i < node->m_kChildren.m_usSize; ++i)
+            NiOldAnimationConverter_RecurseScene(stream, node->m_kChildren.m_pBase[i].m_pObject);
 }
 
-extern int DAT_011f4304;
-
-struct FUN_00a42c80_virtual
-{
-    virtual void f00();
-    virtual void f01();
-    virtual int* f02();
-};
-
-void __cdecl NiOldAnimationConverter_RecurseScene(void* kStream, void* a2);
-
 // @fnv 0x00a42c80
-// src: COMMUNITY 0x00a42c80
-// pdb: NiOldAnimationConverter::Convert | NiOldAnimationConverter.obj | retail, upstream name already matches, high
-// pdb params: kStream, pkObject
-void __cdecl NiOldAnimationConverter_Convert(int* kStream, FUN_00a42c80_virtual* pkObject)
+void __cdecl NiOldAnimationConverter_Convert(NiStream& stream, NiObject* object)
 {
-    if (*(unsigned int*)((char*)kStream + 0xD8) >= 0xA010068u)
-        return;
-
-    if (pkObject == 0)
-        return;
-
-    int* node = pkObject->f02();
-    if (node == 0)
-        return;
-
-    while (node != 0)
-    {
-        if (node == &DAT_011f4304)
-        {
-            NiOldAnimationConverter_RecurseScene(kStream, pkObject);
-            break;
-        }
-
-        node = *(int**)((char*)node + 4);
-    }
+    if (stream.m_uiNifFileVersion < 0x0a010068 && object && object->IsKindOfType(&FnvStartup::NiObjectNETRTTI))
+        NiOldAnimationConverter_RecurseScene(stream, object);
 }
 
 struct FUN_00a42f80_base
@@ -1776,371 +1628,46 @@ void A1450OwnedArray::ClearAndDestroy()
     A1450Array::~A1450Array();
 }
 
-namespace fnv_00a42310 {
-#include <windows.h>
-
-class FUN_00a42310_cls
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    NiRefObject* m_pObject;
-
-    void NiLookAtInterpolator_SetTranslateInterpolator(NiRefObject* pkInterp);
-};
-
-// Releases the current m_pObject and stores obj with an incremented reference count, or clears m_pObject when obj is null.
-// @fnv 0x00a42310
-// src: COMMUNITY 0x00a42310
-// pdb: NiLookAtInterpolator::SetTranslateInterpolator | NiOldAnimationConverter.obj | debug, upstream name already matches, high
-// pdb params: pkInterp
-void FUN_00a42310_cls::NiLookAtInterpolator_SetTranslateInterpolator(NiRefObject* pkInterp)
-{
-    if (pkInterp != 0)
-    {
-        if (m_pObject == pkInterp)
-        {
-            return;
-        }
-        if (m_pObject != 0)
-        {
-            m_pObject->DecRefCount();
-        }
-        m_pObject = pkInterp;
-        pkInterp->IncRefCount();
-    }
-    else
-    {
-        if (m_pObject != 0)
-        {
-            m_pObject->DecRefCount();
-            m_pObject = 0;
-        }
-    }
-}
-}  // namespace fnv_00a42310
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-class FUN_00a423f0_cls
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    NiRefObject* m_pObject;
-
-    void NiLookAtInterpolator_SetScaleInterpolator(NiRefObject* pkInterp);
-};
-
-// Releases the previous m_pObject reference and stores obj with an incremented ref count, or clears m_pObject when obj is null.
-// @fnv 0x00a423f0
-// src: COMMUNITY 0x00a423f0
-// pdb: NiLookAtInterpolator::SetScaleInterpolator | NiOldAnimationConverter.obj | debug, upstream name already matches, high
-// pdb params: pkInterp
-void FUN_00a423f0_cls::NiLookAtInterpolator_SetScaleInterpolator(NiRefObject* pkInterp)
-{
-    if (pkInterp != 0)
-    {
-        if (m_pObject == pkInterp)
-        {
-            return;
-        }
-        if (m_pObject != 0)
-        {
-            m_pObject->DecRefCount();
-        }
-        m_pObject = pkInterp;
-        pkInterp->IncRefCount();
-    }
-    else
-    {
-        if (m_pObject != 0)
-        {
-            m_pObject->DecRefCount();
-            m_pObject = 0;
-        }
-    }
-}
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-
-struct ConvertedController;
-struct ControllerInterpolator;
-struct ControllerHost
-{
-};
-struct ControllerFields
-{
-    virtual void Slot00();
-    virtual void DeleteThis() throw();
-    virtual void Slot02();
-    virtual void Slot03();
-    virtual void Slot04();
-    virtual void Slot05();
-    virtual void Slot06();
-    virtual void Slot07();
-    virtual void Slot08();
-    virtual void Slot09();
-    virtual void Slot10();
-    virtual void Slot11();
-    virtual void Slot12();
-    virtual void Slot13();
-    virtual void Slot14();
-    virtual void Slot15();
-    virtual void Slot16();
-    virtual void Slot17();
-    virtual void Slot18();
-    virtual void Slot19();
-    virtual void Slot20();
-    virtual void Slot21();
-    virtual void Slot22();
-    virtual void Slot23();
-    virtual void Slot24();
-    virtual void Slot25();
-    virtual void Slot26();
-    virtual void Slot27();
-    virtual void Slot28();
-    virtual void Slot29();
-    virtual void Slot30();
-    virtual void Slot31();
-    virtual void Slot32();
-    virtual void Slot33();
-    virtual void Slot34();
-    virtual void Slot35();
-    virtual void Slot36();
-    virtual void Slot37();
-    virtual void SetTarget(ControllerHost*);
-    virtual void Slot39();
-    virtual void Slot40();
-    virtual void Slot41();
-    virtual void Slot42();
-    virtual void Slot43();
-    virtual void Slot44();
-    virtual void Slot45();
-    virtual void Slot46();
-    virtual void Update();
-    virtual void Slot48();
-    virtual void* GetInterpolator(unsigned int);
-    virtual void SetInterpolator(ControllerInterpolator*, unsigned int);
-    unsigned int refCount;
-    int unk08;
-    unsigned short flags;
-    unsigned short unk0e;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    float startTime;
-    float stopTime;
-    void IncRefCount() throw()
-    {
-        InterlockedIncrement((volatile long*)&refCount);
-    }
-    void DecRefCount() throw()
-    {
-        if (!InterlockedDecrement((volatile long*)&refCount))
-            DeleteThis();
-    }
-};
-struct ConvertedController : ControllerFields
-{
-    NiPointer<ConvertedController> next;
-    ConvertedController* NiTransformController_NiTransformController();
-};
-struct ControllerInterpolator : ControllerFields
-{
-    unsigned short cycle;
-    unsigned short unk32;
-    int unk34;
-    int data;
-    ControllerInterpolator* FUN_00a3f060(void*, void*);
-    void NiPathInterpolator_SetConstantVelocityData();
-    void SetFlag1(bool value)
-    {
-        if (value)
-            flags |= 2;
-        else
-            flags &= (unsigned short)~2;
-    }
-    void SetFlag2(bool value)
-    {
-        if (value)
-            flags |= 4;
-        else
-            flags &= (unsigned short)~4;
-    }
-    void SetFlag3(bool value)
-    {
-        if (value)
-            flags |= 8;
-        else
-            flags &= (unsigned short)~8;
-    }
-    void SetFlag5(bool value)
-    {
-        if (value)
-            flags |= 32;
-        else
-            flags &= (unsigned short)~32;
-    }
-    void SetFlag6(bool value)
-    {
-        if (value)
-            flags |= 64;
-        else
-            flags &= (unsigned short)~64;
-    }
-    void SetFlag4(bool value)
-    {
-        if (value)
-            flags |= 16;
-        else
-            flags &= (unsigned short)~16;
-        if (value)
-            NiPathInterpolator_SetConstantVelocityData();
-    }
-};
-struct LegacyController : StubController
-{
-    unsigned short flags;
-    unsigned short unk36;
-    int unk38;
-    int unk3c;
-    void* firstData;
-    void* secondData;
-    int unk48;
-    int unk4c;
-    float startTime;
-    float stopTime;
-    unsigned short cycle;
-    unsigned short unk5a;
-    int unk5c;
-    int data;
-    bool Flag1() const
-    {
-        return (flags >> 1) & 1;
-    }
-    bool Flag2() const
-    {
-        return (flags >> 2) & 1;
-    }
-    bool Flag3() const
-    {
-        return (flags >> 3) & 1;
-    }
-    bool Flag4() const
-    {
-        return (flags >> 4) & 1;
-    }
-    bool Flag5() const
-    {
-        return (flags >> 5) & 1;
-    }
-    bool Flag6() const
-    {
-        return (flags >> 6) & 1;
-    }
-};
-void __cdecl CopyControllerSettings(StubController*, ConvertedController*);
-
-// Builds a ControllerInterpolator from the legacy controller's data and flags, attaches it to a converted controller, and links that controller into the host.
 // @fnv 0x00a42900
-// src: XBOX_RETAIL_PDB 0x00a42900
-// pdb: NiOldAnimationConverter::ConvertPathController | NiOldAnimationConverter.obj | retail, object-file gap fill, high
-// pdb params: pkController
-// pdb locals: spTransformController, pkInterp, pkTarget
-void __cdecl NiOldAnimationConverter_ConvertPathController(StubController* pkController)
+void __cdecl NiOldAnimationConverter_ConvertPathController(NiPathController* source)
 {
-    LegacyController* old = static_cast<LegacyController*>(pkController);
-    ControllerHost* host = reinterpret_cast<ControllerHost*>(old->unk2C);
-    auto* owner = reinterpret_cast<NiAVObject*>(host);
-    auto* controller = reinterpret_cast<ConvertedController*>(owner->GetController(&NiControllerTypes::Transform));
-    if (controller)
-        controller->IncRefCount();
-    ControllerInterpolator* allocation = static_cast<ControllerInterpolator*>(NiObject::operator new(0x5c));
-    ControllerInterpolator* interpolator;
-    if (allocation)
+    auto* target = static_cast<NiAVObject*>(source->m_pkTarget);
+    NiPointer<NiTransformController> controller(
+        static_cast<NiTransformController*>(target->GetController(&NiControllerTypes::Transform)));
+    auto* path = new NiPathInterpolator(source->m_spPathData.m_pObject, source->m_spPctData.m_pObject);
+    auto copyBits = [&](unsigned mask) {
+        path->m_uFlags = (path->m_uFlags & ~mask) | (source->m_usFlags & mask);
+    };
+    copyBits(4 | 8);
+    path->m_eBankDir = source->bankDirection;
+    copyBits(0x10);
+    if (path->m_uFlags & 0x10)
+        path->SetConstantVelocityData();
+    copyBits(0x20);
+    path->m_fMaxBankAngle = source->bankAngle;
+    path->m_fSmoothing = source->smoothing;
+    path->m_sFollowAxis = source->axis;
+    copyBits(0x40 | 2);
+
+    if (controller.m_pObject && !controller->GetInterpolator(0))
     {
-        void* percentData = old->secondData;
-        void* pathData = old->firstData;
-        interpolator = allocation->FUN_00a3f060(pathData, percentData);
-    }
-    else
-        interpolator = 0;
-    interpolator->SetFlag2(old->Flag2());
-    interpolator->SetFlag3(old->Flag3());
-    interpolator->data = old->data;
-    interpolator->SetFlag4(old->Flag4());
-    interpolator->SetFlag5(old->Flag5());
-    interpolator->startTime = old->startTime;
-    interpolator->stopTime = old->stopTime;
-    interpolator->cycle = old->cycle;
-    interpolator->SetFlag6(old->Flag6());
-    interpolator->SetFlag1(old->Flag1());
-    if (controller && !controller->GetInterpolator(0))
-    {
-        controller->SetInterpolator(interpolator, 0);
-        CopyControllerSettings(pkController, controller);
+        controller->SetInterpolator(path, 0);
+        CopyControllerSettings(source, controller.m_pObject);
     }
     else
     {
-        ConvertedController* fresh = static_cast<ConvertedController*>(NiObject::operator new(0x38));
-        fresh = fresh ? fresh->NiTransformController_NiTransformController() : 0;
-        if (controller != fresh)
-        {
-            if (controller)
-                controller->DecRefCount();
-            controller = fresh;
-            if (controller)
-                controller->IncRefCount();
-        }
-        controller->SetInterpolator(interpolator, 0);
-        controller->SetTarget(host);
-        CopyControllerSettings(pkController, controller);
-        owner->SetControllers(reinterpret_cast<NiTimeController*>(controller->next.m_pObject));
-        controller->next = reinterpret_cast<ConvertedController*>(old->m_pkNext);
-        ConvertedController* previous = reinterpret_cast<ConvertedController*>(old->m_pkNext);
-        if (previous != controller)
-        {
-            if (previous)
-                previous->DecRefCount();
-            old->m_pkNext = reinterpret_cast<StubController*>(controller);
-            controller->IncRefCount();
-        }
+        controller = new LcCtlrNew;
+        controller->SetInterpolator(path, 0);
+        controller->SetTarget(target);
+        CopyControllerSettings(source, controller.m_pObject);
+        // SetTarget prepends the new controller. Splice it in place of the old one.
+        target->SetControllers(controller->m_spNext.m_pObject);
+        controller->m_spNext = source->m_spNext;
+        source->m_spNext = controller.m_pObject;
     }
-    interpolator->Update();
-    if (host)
-        owner->RemoveController(reinterpret_cast<NiTimeController*>(pkController));
-    controller->DecRefCount();
+    path->Collapse();
+    if (target)
+        target->RemoveController(source);
 }
 
 namespace fnv_00a47420 {
@@ -2903,127 +2430,30 @@ NiObject* NiObject::Clone()
 
 extern bool DAT_011a9594;
 
-extern const NiRTTI DAT_011f3f90;
-
-inline bool S00a427e0_NiIsKindOf(const NiRTTI* r, NiObject* o)
-{
-    if (!o)
-        return false;
-    return o->IsKindOfType(r);
-}
-struct S00a427e0_Interp
-{
-    unsigned int unk00, unk04, unk08, unk0c, unk10, unk14;
-    static void* operator new(unsigned int size) { return NiObject::operator new(size); }
-    S00a427e0_Interp(void*) throw();
-};
-struct S00a427e0_Track : NiObject
-{
-    virtual void Slot35();
-    virtual void Slot36();
-    virtual void Slot37();
-    virtual void Slot38();
-    virtual void Slot39();
-    virtual void Slot40();
-    virtual void Slot41();
-    virtual void Slot42();
-    virtual void Slot43();
-    virtual void Slot44();
-    virtual void Slot45();
-    virtual void Slot46();
-    virtual void Reset();
-    virtual void GetTimeRange(float&, float&);
-    virtual void SetTimeRange(float, float);
-    void UpdateFields_00a42380(S00a427e0_Interp*);
-};
-struct S00a427e0_Ctrl : NiObject
-{
-    virtual void Slot35();
-    virtual void Slot36();
-    virtual void Slot37();
-    virtual void Slot38();
-    virtual void Slot39();
-    virtual void Slot40();
-    virtual void Slot41();
-    virtual void Slot42();
-    virtual void Slot43();
-    virtual void Slot44();
-    virtual void Slot45();
-    virtual void Slot46();
-    virtual void Slot47();
-    virtual void Slot48();
-    virtual S00a427e0_Track* GetTrack(int);
-    virtual void Slot50();
-    virtual void Finish();
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    S00a427e0_Ctrl* next;
-};
-struct S00a427e0_Seq;
-struct S00a427e0_Mgr
-{
-    unsigned int unk00, unk04, unk08;
-    S00a427e0_Ctrl* head;
-    void NiObjectNET_RemoveController(S00a427e0_Seq*);
-};
-struct S00a427e0_Seq
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    S00a427e0_Mgr* manager;
-    unsigned int unk30, unk34;
-    void* data;
-};
-void __cdecl CopyControllerSettings(S00a427e0_Seq*, S00a427e0_Ctrl*);
-// Finds the first controller with a matching track, installs a new interpolator on the track, resets it, then calls manager->FUN_00a5c480(sequence).
 // @fnv 0x00a427e0
-// src: COMMUNITY 0x00a427e0
-// pdb: NiOldAnimationConverter::ConvertRollController | NiOldAnimationConverter.obj | retail, upstream name already matches, high
-// pdb params: pkController
-// pdb locals: pkLookAtInterpolator, pkTransformController, pkCtlr, pkTarget, pkInterp, pkData, pkRollInterp, fStart, fEnd
-void __cdecl NiOldAnimationConverter_ConvertRollController(StubController* pkController)
+void __cdecl NiOldAnimationConverter_ConvertRollController(NiRollController* source)
 {
-    S00a427e0_Seq* sequence = (S00a427e0_Seq*)pkController;
-    S00a427e0_Mgr* manager = sequence->manager;
-    S00a427e0_Ctrl* controller = manager->head;
-    while (controller)
+    auto* target = source->m_pkTarget;
+    for (auto* current = target->m_spControllers; current; current = current->m_spNext.m_pObject)
     {
-        if (S00a427e0_NiIsKindOf(&NiControllerTypes::Transform, controller))
-        {
-            S00a427e0_Track* track = controller->GetTrack(0);
-            if (S00a427e0_NiIsKindOf(&DAT_011f3f90, track))
-            {
-                void* data = sequence->data;
-                track->UpdateFields_00a42380(new S00a427e0_Interp(data));
-                CopyControllerSettings(sequence, controller);
-                float start, end;
-                track->GetTimeRange(start, end);
-                track->SetTimeRange(start, end);
-                controller->Finish();
-                track->Reset();
-                break;
-            }
-        }
-        controller = controller->next;
+        if (!current->IsKindOfType(&NiControllerTypes::Transform))
+            continue;
+        auto* controller = static_cast<NiTransformController*>(current);
+        auto* track = controller->GetInterpolator(0);
+        if (!track || !track->IsKindOfType(&NiLookAtInterpolator::ms_RTTI))
+            continue;
+
+        auto* look = static_cast<NiLookAtInterpolator*>(track);
+        look->SetRollInterpolator(new NiFloatInterpolator(source->m_spFloatData));
+        CopyControllerSettings(source, controller);
+        float start, end;
+        look->GetInterpolatorTimeRange(start, end);
+        look->SetActiveTimeRange(start, end);
+        controller->AdvanceControllerTime();
+        look->Collapse();
+        break;
     }
-    manager->NiObjectNET_RemoveController(sequence);
+    target->RemoveController(source);
 }
 
 // Stores the key and referenced sequence in a map entry.

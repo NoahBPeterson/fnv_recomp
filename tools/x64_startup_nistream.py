@@ -406,10 +406,7 @@ public:
                               'bool LoadRTTIString(char* name, unsigned capacity);\n    bool LoadFixedStrings();\n'
                               '    void ClearFixedStrings();\n'
                               '    NiObject* GetRootObject(unsigned index) const;\n'
-                              '    void WriteFixedString(const NiFixedString&);').replace(
-            '    static void RegisterPostProcess(void(__cdecl* function)(NiStream&, NiObject*));',
-            '    static void RegisterPostProcess(void(__cdecl* function)(NiStream&, NiObject*));\n'
-            '    static void RemovePostProcess(void(__cdecl* function)(NiStream&, NiObject*));')
+                              '    void WriteFixedString(const NiFixedString&);')
     if path == NIMAIN + 'nistream.cpp':
         # The actual ABI now lives in fnv_native_nistream_load.cpp. Neither
         # this x86 shell nor its independent map is safe to instantiate.

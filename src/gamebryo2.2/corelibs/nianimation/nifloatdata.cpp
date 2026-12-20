@@ -4,6 +4,7 @@
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiStream.h"
 #include "nifloatdata_decls.h"
+#include "fnv_animation_keys.h"
 #include "../../../../include/StrArr.h"
 
 // @fnv 0x00a3cdc0
@@ -57,27 +58,15 @@ void NiFloatData::GuaranteeKeysAtStartAndEnd(float start, float end)
     m_pkKeys = static_cast<TimedAnimationKey*>(keys);
 }
 
-extern unsigned char DAT_41890871[];
-// Stores the keys pointer, key count and type, caching DAT_41890871[type] as a byte; clears all fields when any argument is null or zero.
 // @fnv 0x00a3ccb0
-// pdb: NiFloatData::~NiFloatData | NiFloatData.obj | retail, object-file run extension, low
-// pdb locals: pfnDeleteFunc
-void __fastcall SetFloatDataKeys(NiFloatData* self, void*, TimedAnimationKey* keys, unsigned int numKeys, NiAnimationKey::KeyType type)
+// The converter moves an existing allocation. Unlike ReplaceAnim, never free it here.
+void NiFloatData::SetKeys(TimedAnimationKey* keys, unsigned count, NiAnimationKey::KeyType type)
 {
-    if (keys && numKeys && type)
-    {
-        self->m_ucKeySize = DAT_41890871[type];
-        self->m_pkKeys = keys;
-        self->m_uiNumKeys = numKeys;
-        self->m_eType = type;
-    }
-    else
-    {
-        self->m_uiNumKeys = 0;
-        self->m_pkKeys = 0;
-        self->m_eType = NiAnimationKey::NOINTERP;
-        self->m_ucKeySize = 0;
-    }
+    const bool populated = keys && count && type != NiAnimationKey::NOINTERP;
+    m_uiNumKeys = populated ? count : 0;
+    m_pkKeys = populated ? keys : nullptr;
+    m_eType = populated ? type : NiAnimationKey::NOINTERP;
+    m_ucKeySize = populated ? FnvKeys::registry.sizes[type] : 0;
 }
 
 namespace fnv_00a3cd00 {

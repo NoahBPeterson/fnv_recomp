@@ -23,8 +23,7 @@
 #include "../../../../include/NiRotData.h"
 
 void __cdecl NiStream_UnregisterLoader(const char* pcClassName);
-void __cdecl RemovePostProcess(void(__cdecl* pfnCallback)());
-void __cdecl NiOldAnimationConverter_Convert();
+void __cdecl NiOldAnimationConverter_Convert(NiStream& stream, NiObject* object);
 void __cdecl ClearNodeList();
 void __cdecl ClearGlobalStrings();
 void __cdecl ResetRegistry();
@@ -180,15 +179,13 @@ void __cdecl ShutdownAnimationClasses()
     NiStream_UnregisterLoader(s_sz68);
     NiStream_UnregisterLoader(s_sz69);
     NiStream_UnregisterLoader(s_sz70);
-    RemovePostProcess(NiOldAnimationConverter_Convert);
+    NiStream::RemovePostProcess(NiOldAnimationConverter_Convert);
     ClearNodeList();
     ClearGlobalStrings();
     ResetRegistry();
 }
 
 void FUN_00a64900(const char*, void (*)());
-void FUN_00a64920(void (*)());
-void NiOldAnimationConverter_Convert();
 void NiActorManager__SDMInit();
 void CreateFloatInterpController();
 void NiBlendAccumTransformInterpolator_CreateObject();
@@ -316,7 +313,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz68, BSMultiTargetTreadTransfController_CreateObject);
         FUN_00a64900(s_sz69, BSFrustumFOVController_CreateObject);
         NiStream::RegisterObjectLoader(s_sz70, NiBoolData::CreateObject);
-        FUN_00a64920(NiOldAnimationConverter_Convert);
+        NiStream::RegisterPostProcess(NiOldAnimationConverter_Convert);
         NiActorManager__SDMInit();
     }
 }

@@ -32,6 +32,9 @@
 #include "NiColorInterpolator.h"
 #include "NiPosData.h"
 #include "NiPoint3Interpolator.h"
+#include "NiFloatInterpolator.h"
+#include "NiFloatKey.h"
+#include "NiLookAtInterpolator.h"
 #include "NiColorExtraDataController.h"
 #include "NiFloatsExtraDataController.h"
 #include "NiFloatsExtraDataPoint3Controller.h"
@@ -57,6 +60,16 @@
 // Exercise only the link methods on their common, typed controller storage.
 struct PointLightLink : NiSingleInterpController { void LinkObject(NiStream&) override; };
 struct PointMaterialLink : NiSingleInterpController { void LinkObject(NiStream&) override; };
+// Only the child slots are touched by the setters; no LookAt vtable is required.
+struct LegacyLookSlots {
+    unsigned char prefix[0x38];
+    decltype(NiLookAtInterpolator::m_aspInterpolators) m_aspInterpolators;
+    void SetTranslateInterpolator(NiInterpolator*);
+    void SetRollInterpolator(NiInterpolator*);
+    void SetScaleInterpolator(NiInterpolator*);
+};
+static_assert(sizeof(LegacyLookSlots) == sizeof(NiLookAtInterpolator));
+static_assert(offsetof(LegacyLookSlots, m_aspInterpolators) == offsetof(NiLookAtInterpolator, m_aspInterpolators));
 #include "transform_bodies.inl"
 #include "key_stream_smoke.inl"
 #include "bspline_smoke.inl"
@@ -64,6 +77,7 @@ struct PointMaterialLink : NiSingleInterpController { void LinkObject(NiStream&)
 #include "extra_controller_smoke.inl"
 #include "color_data_stream_smoke.inl"
 #include "point_data_stream_smoke.inl"
+#include "legacy_track_smoke.inl"
 #include "step_bool_smoke.inl"
 
 static_assert(sizeof(NiTransformData) == 0x2c && sizeof(NiTransformInterpolator) == 0x48);
@@ -1275,6 +1289,7 @@ int main()
     CheckKeyStreams();
     CheckColorDataStreams();
     CheckPointDataStreams();
+    CheckLegacyTracks();
     {
         const auto saved = FnvKeys::registry;
         FnvKeys::registry = {};

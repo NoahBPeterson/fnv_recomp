@@ -36,6 +36,7 @@ class NiFloatInterpolator : public NiKeyBasedInterpolator
     bool Update(float time, NiObjectNET* target, float& result);
     NiFloatInterpolator* FUN_00a3c390(float value);
     void SetFloatValue(float value);
+    void SetKeys(TimedAnimationKey* keys, unsigned count, NiAnimationKey::KeyType type);
     void FUN_007fc2b0(NiFloatData* data);
     void SetKeyData(void* pkKeys, unsigned int uiNumKeys, unsigned int eType);
     void SetAnimationKeys(TimedAnimationKey* pkKeys, unsigned int uiNumKeys, NiAnimationKey::KeyType eType);

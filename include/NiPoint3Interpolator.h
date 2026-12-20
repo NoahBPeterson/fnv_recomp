@@ -5,6 +5,7 @@
 #include "NiPointer.h"
 
 class NiPosData;
+class PositionKeyInterpolator;
 
 // PC A49A30 allocates exactly 0x20 bytes. The unrelated 009C6C30 receiver is VATS.
 class NiPoint3Interpolator : public NiKeyBasedInterpolator
@@ -41,6 +42,7 @@ class NiPoint3Interpolator : public NiKeyBasedInterpolator
     bool GetChannelPosed(unsigned short usChannel) const override;
 
     void SetPoseValue(NiPoint3 kPoseValue);
+    void SetKeys(PositionKeyInterpolator* keys, unsigned count, NiAnimationKey::KeyType type);
 
     NiPoint3 m_kValue;
     NiPointer<NiPosData> m_spPosData;

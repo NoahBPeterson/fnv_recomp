@@ -210,6 +210,7 @@ public:
     static int __cdecl RegisterObjectLoader(const char* pcName, NiObject*(__cdecl* pfnFunc)());
     static void __cdecl UnregisterObjectLoader(const char* pcClassName);
     static void RegisterPostProcess(void(__cdecl* function)(NiStream&, NiObject*));
+    static void RemovePostProcess(void(__cdecl* function)(NiStream&, NiObject*));
 };
 #if defined(_M_X64)
 #pragma pack(pop)

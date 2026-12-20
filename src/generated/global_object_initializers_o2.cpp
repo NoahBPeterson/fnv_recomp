@@ -19,6 +19,7 @@
 #include "NiRTTI.h"
 #include "NiFloatController.h"
 #include "NiLookAtController.h"
+#include "NiLookAtInterpolator.h"
 #include "NiPathController.h"
 #include "NiRollController.h"
 #include "NiUVController.h"
@@ -129,7 +130,7 @@ const NiRTTI NiPathController::ms_RTTI("NiPathController", &DAT_011f49e4);
 // @fnv 0x00fb5060
 GlobalObjectO2_00a7b610 g_011f3f88(g_011f3f88_arg0, g_011f3f88_arg1);
 // @fnv 0x00fb5080
-GlobalObjectO2_00a7b610 g_011f3f90(g_011f3f90_arg0, g_011f3f90_arg1);
+const NiRTTI NiLookAtInterpolator::ms_RTTI("NiLookAtInterpolator", &NiInterpolator::ms_RTTI);
 // @fnv 0x00fb50a0
 const NiRTTI NiLookAtController::ms_RTTI("NiLookAtController", &DAT_011f49e4);
 // @fnv 0x00fb50c0
@@ -230,6 +231,8 @@ GlobalObjectO2_00a7b610 g_011f4884(g_011f4884_arg0, g_011f4884_arg1);
 GlobalObjectO2_00a7b610 g_011f4990(g_011f4990_arg0, (const char*)0);
 // @fnv 0x00fb59f0
 GlobalObjectO2_00a7b610 g_011f49d8(g_011f49d8_arg0, g_011f49d8_arg1);
+// @fnv 0x00fb5a10
+NiFixedString DAT_011f49e0;
 // @fnv 0x00fb5a30
 // pdb: `dynamic initializer for 'NiTimeController::ms_RTTI'' | NiTimeController.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f49e4(g_011f49e4_arg0, g_011f49e4_arg1);

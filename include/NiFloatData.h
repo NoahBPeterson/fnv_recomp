@@ -14,6 +14,7 @@ class NiFloatData : public NiObject
     void GuaranteeKeysAtStartAndEnd(float start, float end);
     virtual void LoadBinary(NiStream&);
 
+    void SetKeys(TimedAnimationKey*, unsigned int, NiAnimationKey::KeyType);
     void ReplaceAnim(TimedAnimationKey*, unsigned int, NiAnimationKey::KeyType);
 
     unsigned int m_uiNumKeys;

@@ -56,8 +56,13 @@ PARTS.update({
     'src/staging/blk_00a80000_o2.cpp': ('NiQuaternion NiQuaternion::Exp(',
                                      'void NiCompUtility_DecompressFloatArray('),
     'src/staging/blk_00a40000_o2.cpp': BLEND['src/staging/blk_00a40000_o2.cpp'] + (
+        'void NiFloatInterpolator::SetKeys(',
         'NiObject* __cdecl NiBSplineData::CreateObject(', 'NiObject* __cdecl NiBSplineFloatInterpolator::CreateObject(',
         'void NiBSplineFloatInterpolator::CopyMembers('),
+    ANIM + 'nioldanimationconverter.cpp': (
+        'void NiPoint3Interpolator::SetKeys(', 'void __cdecl CopyControllerSettings('),
+    ANIM + 'nifloatdata.cpp': ('void NiFloatData::SetKeys(',),
+    ANIM + 'nifloatinterpolator.cpp': BLEND[ANIM + 'nifloatinterpolator.cpp'],
     ANIM + 'nicolordata.inl': ('NiColorData::NiColorData()',),
     'src/fallout_shared/tesimagespacemodifier.cpp': (
         'const NiRTTI* NiColorData::GetRTTI(', 'void NiColorInterpolator::SetColorData('),
@@ -243,7 +248,7 @@ PARTS.update({
         'void NiBSplineCompTransformInterpolator::GetViewerStrings(', 'bool NiBSplineCompTransformInterpolator::IsCompressed(',
         'bool NiBSplineCompTransformInterpolator::UpdateTransform('),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
-    ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(',),
+    ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(', *BLEND[ANIM + 'nifloatkey.cpp']),
     'src/gamebryo2.2/corelibs/niconsolerenderer/niconsoledirect3dtexture.cpp': (
         'bool __cdecl NiNoInterp::EqualColor(',),
     'src/staging/blk_00a20000_o2_decl_variant.cpp': ('float __cdecl NiNoInterp::Curvature(',),
@@ -376,6 +381,13 @@ def bodies():
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
                 'inline void NiInterpolator::DecRefCount('),
         section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'),
+        section(POSITION, 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
+        section(ANIM + 'nifloatinterpolator.cpp', 'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'),
+        section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiFloatInterpolator::~NiFloatInterpolator()', end=';'),
+        section('src/staging/blk_00a40000_o2.cpp', 'static void ReplaceLookAtChild('),
+        *(section('src/staging/blk_00a40000_o2.cpp', f'void NiLookAtInterpolator::Set{kind}Interpolator(')
+          .replace('void NiLookAtInterpolator::', 'void LegacyLookSlots::', 1)
+          for kind in ('Translate', 'Roll', 'Scale')),
         section(rows, 'static auto* const DAT_011f375e', end=';'),
         section(rows, 'static auto* const DAT_011f3758', end=';'),
         section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),

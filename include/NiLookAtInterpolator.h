@@ -6,10 +6,14 @@
 
 class NiAVObjectPalette;
 
+// PC 011F49E0: a default-constructed fixed string, distinct from its null handle.
+extern NiFixedString DAT_011f49e0;
+
 // pdb: class NiLookAtInterpolator, size 0x44, bases: NiInterpolator, 5 members
 class NiLookAtInterpolator : public NiInterpolator
 {
   public:
+    static const NiRTTI ms_RTTI;
     static NiObject* __cdecl CreateObject();
     NiLookAtInterpolator(unsigned int pkLookAt, unsigned int eAxis, bool bFlip);
     virtual ~NiLookAtInterpolator();
@@ -33,8 +37,10 @@ class NiLookAtInterpolator : public NiInterpolator
     bool AlwaysUpdate() const override;
 
     void __thiscall CopyMembers_00a4c4b0(NiLookAtInterpolator* pkDest, CloningProcess& kCloning);
-    void* __thiscall FUN_00a4c5c0(unsigned int flags);
     void SetLookAtName(const NiFixedString& kName);
+    void SetTranslateInterpolator(NiInterpolator* value);
+    void SetRollInterpolator(NiInterpolator* value);
+    void SetScaleInterpolator(NiInterpolator* value);
 
     unsigned short m_uFlags; // src: XBOX_RETAIL_PDB +0xc (old: m_usFlags)
     unsigned short unk0E;
