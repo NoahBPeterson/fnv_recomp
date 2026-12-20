@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E331: Restored loader #6, RTTI FB5420, 0x40 quaternion blend, clone, WXYZ reads and slot 38. Compared PC 0109A3AC against the compiled slots, A55470/A55510 initialization and A556B0 per-child sign correction, weight reload and normalization. The single invalid-time path clears both outputs; no zero-norm fix added. Four scalar callbacks match A69800 including all truncated lengths. Sole comparison provider 1237 matches 0064A290; 1238 no longer defines it. Win32 production-body blend tests (stream, clone, viewer, opposite and orthogonal samples), controller, emitter, and optimized transform suites passed.
+
 - E330: Replaced the Point3 blend shell, retail vtable and raw controller allocation with the typed 0x40 object, loader #5 and production virtuals. PC A55A10/A55A80/A55B20/A55E00 and A4EAA0 checked. Single invalid time leaves the value alone; weighted samples subtract failed weights and multiply by the rounded reciprocal. The raw validity byte is copied, not streamed. Win32 blend stream (18/76 bytes), factory, clone, sparse timing, failure and rounding checks passed. Controller slots 55/57 and XYZ sampling at 37 passed unoptimized and optimized, as did viewer and emitter regressions. Reprobed 93 unchanged archive hashes: standalone 0, plus Bethesda 4,269, with IO/HK/Scene 4,065; no duplicates.
 
 - E329: Replaced four shadow blend viewers with slot 24 overrides (00A56960, 00A408F0, 00A564D0, 00A55EF0) using the base plus the concrete name and typed value. Removed the particle unit’s duplicate NiColorA formatter: that private copy omitted the format prefix. Both users call the scene implementation at 00A69720. Direct viewer dispatch checked all 18 lines, numeric bool 2/254, negative float, distinct XYZ and RGBA, and validity preserved. Controller, emitter and optimized transform tests passed. Point3 still had fixture construction in this batch.
@@ -1287,6 +1289,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int328m/strict-x86 (79 rebuilt) | 116,631 | 593 | 1,155 | Strict -25/+0 names, no duplicate or startup changes. Net vs E280 -1,023/-4/-26, no additions; LNK1120 remains. |
 | int329m/strict-x86 (29 rebuilt) | 116,618 | 592 | 1,155 | Strict -13/+0 names, -1/+0 duplicate (NiColorA::GetViewerString), unchanged startup. Net vs E280 -1,036/-5/-26; LNK1120 remains. |
 | int330m/strict-x86 (24 rebuilt) | 116,613 | 592 | 1,154 | Strict -5/+0 names, -1/+0 startup, unchanged duplicates. Net vs E280 -1,041/-5/-27, no additions; LNK1120 remains. |
+| int331m/strict-x86 (51 rebuilt) | 116,604 | 591 | 1,153 | Strict -9/+0 names, -1/+0 duplicate (NiQuaternion::operator!=), -1/+0 startup. Net vs E280 -1,050/-6/-28, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1407,7 +1410,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Wire the quaternion blend factory and slot 38 to typed storage. Check WXYZ streams, hemisphere alignment, iterative normalization and equality ownership.
+- Next: Wire the ROTKEY range-copy helper A48280 and its A48BC0 caller. Review A48960 separately: A48F70 selects position keys in the PC executable, which is not evidence that the key strides match.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

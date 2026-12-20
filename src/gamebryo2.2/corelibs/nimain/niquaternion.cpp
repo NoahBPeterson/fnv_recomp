@@ -199,6 +199,21 @@ void NiQuaternion::FastNormalize()
     m_fW = m_fW * fScale;
 }
 
+// PC 00A69800 folds this with NiColorA's four scalar reads. Keep each
+// component typed and advance by the actual count returned by that read.
+void NiQuaternion::LoadBinary(NiStream* stream)
+{
+    auto read = [stream](float& component) {
+        NiBinaryStream* input = stream->m_pkIstr;
+        unsigned int width = sizeof(component);
+        input->m_uiAbsoluteCurrentPos += input->m_pfnRead(input, &component, sizeof(component), &width, 1);
+    };
+    read(m_fW);
+    read(m_fX);
+    read(m_fY);
+    read(m_fZ);
+}
+
 // @fnv 0x00a6e4a0
 // pdb: NiQuaternion::SaveBinary | NiQuaternion.obj | retail, upstream name already matches, high
 // pdb params: stream

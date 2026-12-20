@@ -27,7 +27,7 @@
 #include "fnv_native_stream_bytes.h"
 #include "NiAccumItem.h"
 #include "blend_test_accum.h"
-#include "blend_test_quaternion.h"
+#include "NiBlendQuaternionInterpolator.h"
 #include "NiBlendColorInterpolator.h"
 #include "NiBlendPoint3Interpolator.h"
 #include "NiBoolDataPointer.inl"
@@ -50,6 +50,7 @@
 // Use the same registry header as NiNoInterpKeys in the generated include tree.
 #include <fnv_native_animation_tracks.inl>
 #include "NiViewerStrings.h"
+#include "fnv_native_viewer_strings.inl"
 #include "NiTPrimitiveArray.h"
 #include "NiObjectNET.h"
 #include "NiInterpController.h"
@@ -89,12 +90,6 @@ UNTESTED(void NiBoolTimelineInterpolator::GetViewerStrings(NiViewerStringsArray*
 UNTESTED_BOOL_SLOTS(NiBoolInterpolator)
 UNTESTED_BOOL_SLOTS(NiBoolTimelineInterpolator)
 #undef UNTESTED_BOOL_SLOTS
-UNTESTED(NiObject* NiBlendQuaternionInterpolator::MakeClone(CloningProcess&))
-UNTESTED(void NiBlendQuaternionInterpolator::LoadBinary(NiStream&))
-UNTESTED(void NiBlendQuaternionInterpolator::SaveBinary(NiStream&))
-UNTESTED(bool NiBlendQuaternionInterpolator::IsEqual(NiObject*) const)
-UNTESTED(void NiBlendQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray*))
-UNTESTED(bool NiBlendQuaternionInterpolator::UpdateQuaternion(float, NiObjectNET*, NiQuaternion&))
 UNTESTED(NiObject* NiPathInterpolator::MakeClone(CloningProcess&))
 UNTESTED(bool NiPathInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 UNTESTED(void NiPathInterpolator::SetActiveTimeRange(float, float))
@@ -368,6 +363,7 @@ struct Payload final : NiBinaryStream
 {
     Bytes bytes;
     unsigned limit;
+    unsigned scalarReads = 0;
     Payload(const Bytes& record, bool write, unsigned length)
         : bytes(record), limit(length)
     {
@@ -377,6 +373,8 @@ struct Payload final : NiBinaryStream
         m_pfnRead = [](NiBinaryStream* io, void* dst, unsigned n, unsigned* width, unsigned count) {
             auto& p = *static_cast<Payload*>(io);
             unsigned size = p.available(n, width, count);
+            if (n == 4 && *width == 4)
+                ++p.scalarReads;
             std::memcpy(dst, p.bytes.data() + p.GetPosition(), size);
             return size;
         };
@@ -478,6 +476,12 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, const Valu
 {
     constexpr bool color = std::is_same_v<Blend, NiBlendColorInterpolator>;
     constexpr bool point = std::is_same_v<Blend, NiBlendPoint3Interpolator>;
+    auto equal = [](const Value& a, const Value& b) {
+        if constexpr (std::is_same_v<Value, NiQuaternion>)
+            return QuaternionEqual(a, b);
+        else
+            return a == b;
+    };
     assert(!FnvNif::FindFactory(name));
     assert(NiStream::RegisterObjectLoader(name, Blend::CreateObject) == 0);
     auto factory = FnvNif::FindFactory(name);
@@ -489,7 +493,7 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, const Valu
     auto& source = *static_cast<Blend*>(owner.m_pObject);
     assert(!source.m_uFlags && !source.m_ucArraySize && !source.m_pkInterpArray && !source.m_ucInterpCount);
     assert(source.m_ucSingleIdx == 0xff && !source.m_pkSingleInterpolator && source.m_fWeightThreshold == 0.f);
-    assert(source.m_fLastTime == -FLT_MAX && invalid == source.*field);
+    assert(source.m_fLastTime == -FLT_MAX && equal(invalid, source.*field));
     if constexpr (color || point) {
         assert(!source.m_bValidValue);
         source.m_bValidValue = 0xa5; // copied verbatim but ignored by equality
@@ -517,11 +521,14 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, const Valu
             } else if constexpr (point) {
                 for (float component : {sample.x, sample.y, sample.z})
                     put(record, component);
+            } else if constexpr (std::is_same_v<Value, NiQuaternion>) {
+                for (float component : {sample.m_fW, sample.m_fX, sample.m_fY, sample.m_fZ})
+                    put(record, component);
             } else
                 put(record, sample);
             const unsigned length = (managed ? 6u : 64u) + sizeof(Value);
             transfer(stream, source, record, false, length);
-            assert(sample == source.*field && source.m_ucArraySize == 2);
+            assert(equal(sample, source.*field) && source.m_ucArraySize == 2);
             if constexpr (color || point)
                 assert(source.m_bValidValue == (sample == invalid ? 0xa5 : 1));
             assert(source.m_pkSingleInterpolator == (managed ? nullptr : child));
@@ -543,7 +550,7 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, const Valu
         assert(owner->FindClone(context, mapped) && mapped == clone.m_pObject);
         assert(clone && clone.m_pObject != owner.m_pObject && clone->GetRTTI() == &Blend::ms_RTTI);
         auto& copy = *static_cast<Blend*>(clone.m_pObject);
-        assert(value == copy.*field && copy.m_fLastTime == -FLT_MAX);
+        assert(equal(value, copy.*field) && copy.m_fLastTime == -FLT_MAX);
         if constexpr (color || point)
             assert(copy.m_bValidValue == 0xa5);
         assert(copy.m_uFlags == source.m_uFlags && copy.m_fWeightThreshold == 0.125f);
@@ -561,7 +568,7 @@ void checkCachedBlendLifecycle(const char* name, Value Blend::*field, const Valu
         assert(NiObject::HasProcessedClone(owner.m_pObject, context));
         assert(copy.m_pkSingleInterpolator == nested && child->GetRefCount() == (managed ? 1 : 2));
         source.*field = invalid;
-        assert(value == copy.*field);
+        assert(equal(value, copy.*field));
     }
 }
 
@@ -1567,25 +1574,96 @@ void checkTransform()
     stream.m_pkIstr = nullptr;
 }
 
-void checkSingleRotation()
+void checkQuaternionBlendObject()
 {
     static_assert(sizeof(NiBlendQuaternionInterpolator) == 0x40);
     static_assert(offsetof(NiBlendQuaternionInterpolator, m_kQuaternionValue) == 0x30);
+    const NiQuaternion value(2.f, -3.5f, 4.25f, -5.f);
+    checkCachedBlendLifecycle("NiBlendQuaternionInterpolator", &NiBlendQuaternionInterpolator::m_kQuaternionValue,
+                              NiInterpolator::INVALID_QUATERNION, value);
+    NiBlendQuaternionInterpolator blend, peer;
+    assert(QuaternionEqual(blend.m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION));
+    blend.m_kQuaternionValue = value;
+    for (float NiQuaternion::* field : {&NiQuaternion::m_fW, &NiQuaternion::m_fX,
+                                        &NiQuaternion::m_fY, &NiQuaternion::m_fZ}) {
+        peer.m_kQuaternionValue = value;
+        peer.m_kQuaternionValue.*field += 0.5f;
+        assert(!blend.IsEqual(&peer));
+    }
+    using ViewerSlot = void (__thiscall*)(NiObject*, NiViewerStringsArray*);
+    auto viewer = reinterpret_cast<ViewerSlot>((*reinterpret_cast<void***>(&blend))[24]);
+    NiViewerStringsArray lines(0, 2);
+    viewer(&blend, &lines);
+    assert(lines.m_usSize == 18 && lines.m_usESize == 18);
+    assert(!std::strcmp(lines.m_pBase[4], "--- NiBlendInterpolator ---"));
+    assert(!std::strcmp(lines.m_pBase[16], "--- NiBlendQuaternionInterpolator ---"));
+    assert(!std::strcmp(lines.m_pBase[17], "m_kQuaternionValue: (w=2,x=-3.5,y=4.25,z=-5)"));
+    for (unsigned i = 0; i < lines.m_usSize; ++i)
+        _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+
+    // A554C0 reads WXYZ unchanged. A554E0 snaps the cache before writing.
+    NiStream stream;
+    Bytes raw = blendPayload(true);
+    raw[1] = 0;
+    Bytes snapped = raw;
+    for (float f : {1.e-8f, -1.e-8f, -0.f, 2.e-8f})
+        put(raw, f);
+    for (float f : {0.f, 0.f, -0.f, 2.e-8f})
+        put(snapped, f);
+    for (unsigned n = 0; n <= 16; ++n) {
+        Payload in(raw, false, 6 + n);
+        stream.m_pkIstr = &in;
+        blend.m_kQuaternionValue = value;
+        blend.LoadBinary(stream);
+        stream.m_pkIstr = nullptr;
+        assert(in.GetPosition() == 6 + n && in.scalarReads == 5); // threshold + all four, even on short input
+        unsigned char expected[16];
+        std::memcpy(expected, &value, 16);
+        std::memcpy(expected, raw.data() + 6, n);
+        assert(!std::memcmp(&blend.m_kQuaternionValue, expected, 16));
+    }
+    transfer(stream, blend, snapped, true, 22);
+    assert(!std::memcmp(&blend.m_kQuaternionValue, snapped.data() + 6, 16));
+}
+
+void checkQuaternionBlendUpdates()
+{
+    // Observe only the external sample callback. The parent dispatch, time
+    // selection, weighting and normalization all come from the PC providers.
     struct Source final : NiInterpolator
     {
         unsigned calls = 0;
         float sampled = 0.f;
-        bool valid = true;
+        bool valid = true, direct = false;
+        NiQuaternion sample;
+        NiQuaternion* cache;
+        Item* reweight = nullptr;
+        bool IsQuaternionValueSupported() const override { return true; }
         bool UpdateQuaternion(float time, NiObjectNET*, NiQuaternion& value) override
         {
+            assert((&value == cache) == direct);
             ++calls;
             sampled = time;
-            value = NiQuaternion(1.f, 2.f, 3.f, 4.f);
+            value = sample;
+            if (reweight)
+                reweight->m_fNormalizedWeight = 0.25f;
             return valid;
         }
-    } source;
-    NiBlendQuaternionInterpolator blend(false, 0.f, 0);
-    blend.m_pkSingleInterpolator = &source;
+    };
+    NiBlendQuaternionInterpolator blend(false, 0.125f, 6);
+    auto* items = blend.m_pkInterpArray;
+    for (unsigned i = 0; i < 6; ++i)
+        items[i] = Item{};
+    auto attach = [&](unsigned i, const NiQuaternion& sample, float time) {
+        auto* child = new Source;
+        child->sample = sample;
+        child->cache = &blend.m_kQuaternionValue;
+        items[i].m_spControllerInterpolator = child;
+        items[i].m_fWeight = items[i].m_fEaseSpinner = 1.f;
+        items[i].m_fLastEvaluationTime = time;
+        ++blend.m_ucInterpCount;
+        return child;
+    };
     const NiQuaternion invalid(-FLT_MAX, -FLT_MAX, -FLT_MAX, -FLT_MAX);
     const NiQuaternion expected(1.f, 2.f, 3.f, 4.f);
     assert(QuaternionEqual(invalid, NiInterpolator::INVALID_QUATERNION));
@@ -1596,27 +1674,78 @@ void checkSingleRotation()
         different.*field = 1.f;
         assert(!QuaternionEqual(different, invalid));
     }
-    NiQuaternion out;
+    NiQuaternion out = expected;
+    using RotationSlot = bool (__thiscall*)(NiInterpolator*, float, NiObjectNET*, NiQuaternion&);
+    auto slot = reinterpret_cast<RotationSlot>((*reinterpret_cast<void***>(&blend))[38]);
+    auto update = [&](float time, bool ok) {
+        assert(slot(&blend, time, nullptr, out) == ok);
+        assert(blend.m_fLastTime == time);
+    };
+    blend.m_uFlags |= 4;
+    update(1.f, false);
+    assert(QuaternionEqual(out, expected) && QuaternionEqual(blend.m_kQuaternionValue, invalid));
+    auto* a = attach(1, expected, 11.f);
+    a->direct = true;
+    blend.m_pkSingleInterpolator = a;
+    blend.m_ucSingleIdx = 1;
     auto check = [&](float time, bool ok) {
-        assert(blend.UpdateSingle(time, nullptr, out) == ok);
+        update(time, ok);
         assert(QuaternionEqual(out, ok ? expected : invalid));
         assert(QuaternionEqual(blend.m_kQuaternionValue, out));
     };
     check(3.f, true);
-    assert(source.calls == 1 && source.sampled == 3.f);
+    assert(a->calls == 1 && a->sampled == 3.f);
     check(-FLT_MAX, false);
-    assert(source.calls == 1);
-    blend.m_uFlags = 1;
+    assert(a->calls == 1 && blend.m_uFlags == 4);
+    blend.m_uFlags |= 1;
     blend.m_fSingleTime = 7.f;
     check(4.f, true);
-    assert(source.calls == 2 && source.sampled == 7.f);
-    source.valid = false;
-    check(5.f, false);
-    assert(source.calls == 3);
+    assert(a->calls == 2 && a->sampled == 7.f);
+    a->valid = false;
+    check(4.f, false);
+    assert(a->calls == 3);
     blend.m_fSingleTime = -FLT_MAX;
     check(6.f, false);
-    assert(source.calls == 3);
+    assert(a->calls == 3 && blend.m_uFlags == 5);
     blend.m_pkSingleInterpolator = nullptr;
+    blend.m_ucSingleIdx = 0xff;
+    a->direct = false;
+    a->valid = true;
+    a->sample = NiQuaternion(1.f, 0.f, 0.f, 0.f);
+    auto* b = attach(3, NiQuaternion(-1.f, 0.f, 0.f, 0.f), 13.f);
+    update(7.f, true);
+    assert(QuaternionEqual(out, a->sample) && QuaternionEqual(out, blend.m_kQuaternionValue));
+    assert(a->sampled == 11.f && b->sampled == 13.f && blend.m_uFlags == 1);
+    assert(items[1].m_fNormalizedWeight == 0.5f && items[3].m_fNormalizedWeight == 0.5f);
+
+    // Orthogonal W, X, Y at equal weights: normalize W+X, multiply that unit
+    // result by the two accumulated weights, add Y, then normalize again.
+    auto* c = attach(5, NiQuaternion(0.f, 0.f, 1.f, 0.f), 15.f);
+    a->reweight = &items[1];
+    b->sample = NiQuaternion(0.f, 1.f, 0.f, 0.f);
+    items[3].m_fNormalizedWeight = items[5].m_fNormalizedWeight = 0.25f;
+    update(8.f, true);
+    assert(c->sampled == 15.f && QuaternionEqual(out, blend.m_kQuaternionValue));
+    assert(std::fabs(out.m_fW - std::sqrt(0.4f)) < 1.e-6f &&
+           std::fabs(out.m_fX - std::sqrt(0.4f)) < 1.e-6f &&
+           std::fabs(out.m_fY - std::sqrt(0.2f)) < 1.e-6f && out.m_fZ == 0.f);
+    a->reweight = nullptr;
+    items[1].m_fLastEvaluationTime = -FLT_MAX;
+    b->valid = false;
+    c->sample = NiQuaternion(0.f, 0.f, 0.f, -2.f);
+    update(9.f, true);
+    assert(QuaternionEqual(out, NiQuaternion(0.f, 0.f, 0.f, -1.f)));
+    c->valid = false;
+    check(10.f, false);
+    assert(a->calls == 5 && b->calls == 4 && c->calls == 3);
+
+    blend.m_uFlags = 0;
+    items[3].m_fNormalizedWeight = 0.f;
+    items[5].m_fNormalizedWeight = -1.f;
+    a->sample = NiQuaternion(0.f, 0.f, 0.f, 0.f);
+    update(19.f, true); // A38560 does not special-case zero length
+    assert(a->sampled == 19.f && b->calls == 4 && c->calls == 3);
+    assert(std::isnan(out.m_fW) && std::isnan(out.m_fX) && std::isnan(out.m_fY) && std::isnan(out.m_fZ));
 }
 
 void checkRotation()
@@ -1694,8 +1823,9 @@ int main()
     checkAccumulated(true);
     checkTransform();
     checkRotation();
-    checkSingleRotation();
-    std::puts("Win32 quaternion: four-component comparison, blend time, output and cache passed");
+    checkQuaternionBlendObject();
+    checkQuaternionBlendUpdates();
+    std::puts("Win32 quaternion: factory, WXYZ streams, clone, viewer, slot 38 and iterative hemisphere blend passed");
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 blend: rich, managed, legacy, short transfers and link ownership passed");
     std::puts("Win32 accumulated blend: both formats, transform snapping and quaternion rotation passed");

@@ -4,7 +4,6 @@
 
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiKeyBasedInterpolator.h"
-#include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiViewerStrings.h"
 #include <float.h>
@@ -14,14 +13,6 @@ void NiKeyBasedInterpolator::LoadBinary(NiStream& stream)
     NiInterpolator::LoadBinary(stream);
 }
 
-// NiQuaternion component-wise inequality comparison.
-// Returns true when any of the four quaternion components differs.
-// @fnv 0x0064a290
-bool NiQuaternion::operator!=(const NiQuaternion& kOther) const
-{
-    return m_fW != kOther.m_fW || m_fX != kOther.m_fX || m_fY != kOther.m_fY ||
-           m_fZ != kOther.m_fZ;
-}
 
 // @fnv 0x00a3ca10
 // pdb: NiKeyBasedInterpolator::NiKeyBasedInterpolator | NiKeyBasedInterpolator.obj | retail, upstream name already matches, high

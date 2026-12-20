@@ -1,7 +1,6 @@
 #pragma once
 
 #include "NiInterpolator.h"
-#include "StrArr.h"
 
 class NiBlendInterpolator__InterpArrayItem;
 
@@ -30,9 +29,6 @@ class NiBlendInterpolator : public NiInterpolator
     virtual void SaveBinary(NiStream& kStream);
     void CopyMembers(NiBlendInterpolator* dest, CloningProcess& process);
     void GetViewerStrings(NiViewerStringsArray* strings) override;
-    void AppendInterpolatorStrings(StrArr* pkStrings);
-    bool Probe(void* object);
-    bool GetUpdateTimeForItem(float& time, unsigned char index);
 
     virtual bool IsEqual(NiObject* object) const;
     void NormalizeWeights();

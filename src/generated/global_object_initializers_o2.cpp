@@ -172,7 +172,6 @@ const NiRTTI NiBoolData::ms_RTTI("NiBoolData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5400
 GlobalObjectO2_00a7b610 g_011f405c(g_011f405c_arg0, g_011f405c_arg1);
 // @fnv 0x00fb5420
-GlobalObjectO2_00a7b610 g_011f4064(g_011f4064_arg0, g_011f4064_arg1);
 // 00FB5440/00FB5460: NiBlendPoint3Interpolator and NiBlendColorInterpolator own their RTTI.
 // 00FB5480: NiBlendBoolInterpolator owns its RTTI.
 // @fnv 0x00fb54a0

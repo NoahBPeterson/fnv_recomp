@@ -98,9 +98,16 @@ PARTS = {
         'void NiBoolTimelineInterpolator::LoadBinary(', 'void NiBoolTimelineInterpolator::LinkObject(',
         'bool NiBoolTimelineInterpolator::RegisterStreamables(', 'void NiBoolTimelineInterpolator::SaveBinary('),
     ANIM + 'niblendquaternioninterpolator.cpp': (
-        'inline NiQuaternion& NiQuaternion::operator=(',
+        'inline NiQuaternion& NiQuaternion::operator=(', 'inline void NiQuaternion::SetValues(',
+        'NiObject* __cdecl NiBlendQuaternionInterpolator::CreateObject(',
+        'NiObject* NiBlendQuaternionInterpolator::MakeClone(',
+        'const NiRTTI* NiBlendQuaternionInterpolator::GetRTTI(',
+        'bool NiBlendQuaternionInterpolator::IsEqual(', 'void NiBlendQuaternionInterpolator::GetViewerStrings(',
+        'void NiBlendQuaternionInterpolator::LoadBinary(', 'void NiBlendQuaternionInterpolator::SaveBinary(',
         'bool NiBlendQuaternionInterpolator::InterpolatorIsCorrectType(',
-        'bool NiBlendQuaternionInterpolator::UpdateSingle('),
+        'bool NiBlendQuaternionInterpolator::UpdateSingle(', 'bool NiBlendQuaternionInterpolator::BlendValues(',
+        'bool NiBlendQuaternionInterpolator::UpdateQuaternion('),
+    ANIM + 'nikeybasedinterpolator.cpp': ('bool NiQuaternion::operator!=(',),
     ANIM + 'niquaternioninterpolator.cpp': ('inline bool QuaternionEqual(',),
     ANIM + 'niblendboolinterpolator.cpp': (
         'NiObject* __cdecl NiBlendBoolInterpolator::CreateObject(',
@@ -166,7 +173,8 @@ PARTS = {
         'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary('),
     ANIM + 'niquattransform.inl': ('NiQuatTransform::NiQuatTransform()',),
     QUAT: ('inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
-           'void NiColorA::LoadBinary('),
+           'void NiQuaternion::LoadBinary(NiStream*', 'void NiQuaternion::MakeUnitLength(',
+           'char* NiQuaternion::GetViewerString(', 'void NiColorA::LoadBinary('),
     'src/gamebryo2.2/corelibs/nimain/niquaternion_od_variant.cpp': (
         'void NiQuaternion::ToRotationMatrix(NiMatrix3&', 'void NiQuaternion::ToRotationMatrix(NiMatrix3*'),
     'src/fallout_shared/bgsdecalmanager.cpp': ('void NiMatrix3::SetCol(unsigned int uiIndex, float',),
@@ -221,7 +229,8 @@ def rot_data_bodies():
         selected_bodies(ROOT, {
             'src/staging/blk_00a60000_o2.cpp': ('NiQuaternion NiQuaternion::Negate()',),
             stage: (
-                'inline float NiQuaternion::Dot(', 'void NiTrackSampling::FillRotations(',
+                'inline float NiQuaternion::Dot(', 'NiQuaternion NiQuaternion::ScaleFourComponents(',
+                'void NiTrackSampling::FillRotations(',
                 'void __cdecl NiTrackSampling::FillLinearOrStepRotation(',
                 'bool __cdecl NiNoInterp::EqualRotation(', 'bool __cdecl Object_ForwardCall_00a2d680(',
                 'void NiTrackStream::ReadTime(', 'void NiTrackStream::WriteTime(',
@@ -310,14 +319,12 @@ def run(reuse_headers):
         raise SystemExit('Run tools/build_niobject.py before the blend stream test')
     if not reuse_headers:
         prepare_selected_tree(ROOT, sources, [ANIM + 'niblendinterpolator.cpp'], 'x86')
-    # These subclasses lack typed constructors. Inherit the real base
-    # constructor in private test copies and check their layouts in the test.
-    for name, local in (('AccumTransform', 'accum'), ('Quaternion', 'quaternion')):
-        header = (ROOT / f'include/NiBlend{name}Interpolator.h').read_text(encoding='latin1')
-        if header.count('public:') != 1:
-            raise RuntimeError(f'Check the {name} interpolator declaration')
-        header = header.replace('public:', 'public:\n    using NiBlendInterpolator::NiBlendInterpolator;')
-        (OUT / f'blend_test_{local}.h').write_text(header, encoding='latin1')
+    # Only the accumulated transform still lacks a typed constructor.
+    header = (ROOT / 'include/NiBlendAccumTransformInterpolator.h').read_text(encoding='latin1')
+    if header.count('public:') != 1:
+        raise RuntimeError('Check the accumulated transform interpolator declaration')
+    header = header.replace('public:', 'public:\n    using NiBlendInterpolator::NiBlendInterpolator;')
+    (OUT / 'blend_test_accum.h').write_text(header, encoding='latin1')
     # SaveStream checks the scene root type. Include the descriptor from the
     # real node provider; NiObject.lib already owns its parent descriptor.
     constants = [section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';')]
@@ -342,7 +349,7 @@ def run(reuse_headers):
     constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
     for name in ('NiBoolInterpolator', 'NiFloatInterpolator', 'NiBlendInterpolator',
                  'NiBlendBoolInterpolator', 'NiBlendFloatInterpolator', 'NiBlendColorInterpolator',
-                 'NiBlendPoint3Interpolator'):
+                 'NiBlendPoint3Interpolator', 'NiBlendQuaternionInterpolator'):
         constants.append(section(ANIM + name.lower() + '.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
     constants.append(section(ANIM + 'niblendinterpolator_noehsc_variant.cpp',
                              'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy', end=';'))
@@ -353,6 +360,8 @@ def run(reuse_headers):
                              'inline bool NiPoint3::operator==(const NiPoint3& other) const'))
     constants.append(section(ANIM + 'niblendquaternioninterpolator.cpp',
                              'inline NiQuaternion::NiQuaternion()', end='{}'))
+    constants.append(section(ANIM + 'niblendquaternioninterpolator.cpp',
+                             'NiBlendQuaternionInterpolator::NiBlendQuaternionInterpolator(', end='{}'))
     constants.append(section(ANIM + 'nipoint3interpcontroller.cpp',
                              'NiBoolInterpolator::NiBoolInterpolator(NiBoolData*', end='{}'))
     constants.append(section(ANIM + 'niboolinterpolator.cpp',
