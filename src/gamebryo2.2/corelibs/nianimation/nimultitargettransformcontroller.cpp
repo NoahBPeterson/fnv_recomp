@@ -1,4 +1,6 @@
-#include "../../../../include/NiTStringPointerMap.h"
+#include "../../../../include/NiTrackStream.h"
+#include "../../../../include/NiSceneTypes.h"
+#include <float.h>
 #include <string.h>
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiRTTI.h"
@@ -67,12 +69,9 @@ NiInterpolator* NiMultiTargetTransformController::GetInterpolatorAtIndex(unsigne
 }
 
 // @fnv 0x00a2fd40
-// src: XBOX_PDB 0x00a2fd40
-// pdb: NiMultiTargetTransformController::GetInterpolatorID | NiMultiTargetTransformController.obj | debug, upstream name already matches, high
-// pdb params: usIndex
-char* __fastcall NiMultiTargetTransformController_GetInterpolatorID(NiMultiTargetTransformController* self, int, unsigned short usIndex)
+const char* NiMultiTargetTransformController::GetTargetName(unsigned short index) const
 {
-    return self->m_ppTargetObjects[usIndex]->m_kName.m_kHandle;
+    return m_ppTargetObjects[index]->m_kName.m_kHandle;
 }
 
 void __fastcall DestroyInterpolatorArray(void* pThis);
@@ -119,8 +118,6 @@ struct CloningProcess
 };
 typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
 
-void __fastcall ResizeTargets(NiMultiTargetTransformController*, int, unsigned short);
-
 void __fastcall CopyBlendMemberData(NiBlendTransformInterpolator*, int, NiBlendTransformInterpolator*, CloningProcess*);
 
 // @fnv 0x00a30070
@@ -131,7 +128,7 @@ void __fastcall CopyBlendMemberData(NiBlendTransformInterpolator*, int, NiBlendT
 void __fastcall NiMultiTargetTransformController_CopyMembers(NiMultiTargetTransformController* self, int, NiMultiTargetTransformController* pkDest, CloningProcess* kCloning)
 {
     self->NiInterpController::CopyMemberData(pkDest, *kCloning);
-    reinterpret_cast<void (__thiscall*)(NiMultiTargetTransformController*, unsigned short)>(&ResizeTargets)(pkDest, self->m_usNumInterps);
+    pkDest->AllocateStorage(self->m_usNumInterps);
     for (unsigned short us = 0; us < self->m_usNumInterps; ++us)
     {
         reinterpret_cast<void (__thiscall*)(NiBlendTransformInterpolator*, NiBlendTransformInterpolator*, CloningProcess*)>(&CopyBlendMemberData)(
@@ -185,28 +182,23 @@ void* __fastcall FUN_00a30280(void* pThis, int, unsigned int flags)
 }
 
 // @fnv 0x00a2fa30
-// src: XBOX_PDB 0x00a2fa30
-char* __fastcall NiMultiTargetTransformController_GetInterpolator(NiMultiTargetTransformController* self, int, unsigned short ausIndex)
+NiInterpolator* NiMultiTargetTransformController::GetInterpolator(unsigned short index) const
 {
-    return reinterpret_cast<char*>(&self->m_pkBlendInterpolators[ausIndex]);
+    return &m_pkBlendInterpolators[index];
 }
 
 // @fnv 0x00a2fa50
-// src: XBOX_PDB 0x00a2fa50
-char* __fastcall NiMultiTargetTransformController_CreateBlendInterpolator(NiMultiTargetTransformController* self, int, unsigned short ausIndex, bool a, bool b, float c, unsigned char d)
+NiBlendInterpolator* NiMultiTargetTransformController::GetBlendInterpolator(
+    unsigned short index, bool, bool, float, unsigned char)
 {
-    return reinterpret_cast<char*>(&self->m_pkBlendInterpolators[ausIndex]);
+    return &m_pkBlendInterpolators[index];
 }
 
 // @fnv 0x00a2fa70
-// src: XBOX_PDB 0x00a2fa70
-// pdb: NiMultiTargetTransformController::GuaranteeTimeRange | NiMultiTargetTransformController.obj | retail, upstream name already matches, high
-// pdb params: fStartTime, fEndTime
-// pdb locals: us
-void __fastcall NiMultiTargetTransformController_GuaranteeTimeRange(NiMultiTargetTransformController* self, int, float afValueA, float afValueB)
+void NiMultiTargetTransformController::SetActiveTimeRange(float start, float end)
 {
-    for (unsigned short us = 0; us < self->m_usNumInterps; us++)
-        self->m_pkBlendInterpolators[us].SetActiveTimeRange(afValueA, afValueB);
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
+        m_pkBlendInterpolators[i].SetActiveTimeRange(start, end);
 }
 
 // @fnv 0x00a2fbd0
@@ -217,34 +209,18 @@ const NiRTTI* NiMultiTargetTransformController::GetRTTI() const
 }
 
 // @fnv 0x00a30240
-// pdb: NiMultiTargetTransformController::`scalar deleting destructor' | NiMultiTargetTransformController.obj | retail, object-file run extension, low
-unsigned short __fastcall FindTargetIndex(NiMultiTargetTransformController* self, int, const NiFixedString* arName)
+unsigned short NiMultiTargetTransformController::GetTargetIndex(const NiFixedString& id) const
 {
-    unsigned short us;
-    for (us = 0; us < self->m_usNumInterps; us++)
-    {
-        if (self->m_ppTargetObjects[us] && self->m_ppTargetObjects[us]->m_kName.m_kHandle == arName->m_kHandle)
-            return us;
-    }
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
+        if (m_ppTargetObjects[i] && m_ppTargetObjects[i]->m_kName.m_kHandle == id.m_kHandle)
+            return i;
     return NiInterpController::INVALID_INDEX;
 }
 
-extern const NiRTTI g_targetRTTI;
 // @fnv 0x00a302a0
 bool __fastcall IsTargetOfType(NiTimeController* self)
 {
-    NiObjectNET* target = self->m_pkTarget;
-    if (target)
-    {
-        const NiRTTI* type = target->GetRTTI();
-        while (type)
-        {
-            if (type == &g_targetRTTI)
-                return true;
-            type = type->m_pkBaseRTTI;
-        }
-    }
-    return false;
+    return self->m_pkTarget && self->m_pkTarget->IsKindOfType(&FnvStartup::NiAVObjectRTTI);
 }
 
 // The shared controller has no default-construction entry point. Keep its
@@ -342,192 +318,88 @@ void __fastcall UpdateTargets(NiMultiTargetTransformController* self, int, NiUpd
     }
 }
 
-unsigned char __fastcall ControllersCompatible(NiMultiTargetTransformController*, int, void*);
 // @fnv 0x00a2fae0
-bool __fastcall EqualMultiTargetControllers(NiMultiTargetTransformController* self, int, NiMultiTargetTransformController* other)
+bool NiMultiTargetTransformController::IsEqual(NiObject* object) const
 {
-    if (!reinterpret_cast<unsigned char (__thiscall*)(NiMultiTargetTransformController*, void*)>(&ControllersCompatible)(self, other))
+    if (!NiInterpController::IsEqual(object))
         return false;
-    if (other->m_usNumInterps != self->m_usNumInterps)
+    auto* other = static_cast<NiMultiTargetTransformController*>(object);
+    if (other->m_usNumInterps != m_usNumInterps)
         return false;
-    for (unsigned short index = 0; index < self->m_usNumInterps; index++)
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
     {
-        if (self->m_ppTargetObjects[index] && !other->m_ppTargetObjects[index])
+        auto* left = m_ppTargetObjects[i];
+        const NiObject* right = other->m_ppTargetObjects[i];
+        if ((left == nullptr) != (right == nullptr))
             return false;
-        if (!self->m_ppTargetObjects[index] && other->m_ppTargetObjects[index])
-            return false;
-        if (self->m_ppTargetObjects[index] && !static_cast<const NiObject*>(other->m_ppTargetObjects[index])->IsEqual(self->m_ppTargetObjects[index]))
+        // The PC dispatches slot 23 on the other target, passing this target.
+        if (right && !right->IsEqual(left))
             return false;
     }
     return true;
 }
 
-extern float DAT_0109643c;
-extern float DAT_01015f5c;
-extern double DAT_010231b0;
-extern double DAT_010241b0;
-
 // @fnv 0x00a2fde0
-// pdb: NiMultiTargetTransformController::ResetTimeExtrema | NiMultiTargetTransformController.obj | retail, object-file run extension, high
-// pdb locals: us, fHi, fLo
-void __fastcall ResetIfFlagClear(NiTimeController*);
-
-void __fastcall UpdateTimeRange(NiMultiTargetTransformController* self)
+void NiMultiTargetTransformController::AdvanceControllerTime()
 {
-    if (!self->GetManagerControlled())
+    if (m_uiObjectFlags & MANAGERCONTROLLED_MASK)
+        return;
+    m_fLoKeyTime = FLT_MAX;
+    m_fHiKeyTime = -FLT_MAX;
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
     {
-        self->m_fLoKeyTime = DAT_0109643c;
-        self->m_fHiKeyTime = DAT_01015f5c;
-        for (unsigned short index = 0; index < self->m_usNumInterps; ++index)
-        {
-            float endTime = DAT_01015f5c;
-            float startTime = DAT_0109643c;
-            static_cast<NiBlendInterpolator*>(self->m_pkBlendInterpolators)[index].GetInterpolatorTimeRange(startTime, endTime);
-            if (startTime < self->m_fLoKeyTime)
-                self->m_fLoKeyTime = startTime;
-            if (endTime > self->m_fHiKeyTime)
-                self->m_fHiKeyTime = endTime;
-        }
-        if (self->m_fLoKeyTime == DAT_010231b0 && self->m_fHiKeyTime == DAT_010241b0)
-            ResetIfFlagClear(self);
+        float start = FLT_MAX, end = -FLT_MAX;
+        m_pkBlendInterpolators[i].GetInterpolatorTimeRange(start, end);
+        if (start < m_fLoKeyTime)
+            m_fLoKeyTime = start;
+        if (end > m_fHiKeyTime)
+            m_fHiKeyTime = end;
     }
+    if (m_fLoKeyTime == FLT_MAX && m_fHiKeyTime == -FLT_MAX)
+        NiInterpController::AdvanceControllerTime();
 }
 
-// Stream storage is opaque in the shared headers; retain the original inline
-// callback and position access through the shared method declarations.
-inline unsigned int NiBinaryStream::BinaryRead(void* data, unsigned int size, unsigned int* sizes, unsigned int count)
-{
-    unsigned int result = reinterpret_cast<ReadFunction*>(this)[2](this, data, size, sizes, count);
-    reinterpret_cast<unsigned int*>(this)[1] += result;
-    return result;
-}
-inline unsigned int NiBinaryStream::BinaryWrite(const void* data, unsigned int size, unsigned int* sizes, unsigned int count)
-{
-    unsigned int result = reinterpret_cast<WriteFunction*>(this)[3](this, data, size, sizes, count);
-    reinterpret_cast<unsigned int*>(this)[1] += result;
-    return result;
-}
-inline NiBinaryStream& NiStream::Istr()
-{
-    return **reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c);
-}
-inline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x250);
-}
-
-template <class T>
-inline void NiBinaryStreamSave(NiBinaryStream& kOstr, const T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiSize = sizeof(T);
-    kOstr.BinaryWrite(pValue, uiNumEls * uiSize, &uiSize, 1);
-}
-
-template <class T> inline void WriteBinaryValue(NiStream& kStream, const T& value)
-{
-    NiBinaryStreamSave(*kStream.GetBinaryStream(), &value);
-}
-
-// SaveBinary
-// Saves the base controller, the target count, then each target's link ID to the stream.
 // @fnv 0x00a30440
-// pdb: NiMultiTargetTransformController::SaveBinary | NiMultiTargetTransformController.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiTNewInterface<FurnitureMark>::Allocate
-// pdb params: kStream
-// pdb locals: us
-void __fastcall SaveMultiTargetBinary(NiMultiTargetTransformController* self, int, NiStream& kStream)
+void NiMultiTargetTransformController::SaveBinary(NiStream& stream)
 {
-    self->NiObject::SaveBinary(kStream);
-    WriteBinaryValue(kStream, self->m_usNumInterps);
-    for (unsigned short us = 0; us < self->m_usNumInterps; us++)
-        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(self->m_ppTargetObjects[us]));
+    NiInterpController::SaveBinary(stream);
+    NiTrackStream::Write(stream, m_usNumInterps);
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
+        stream.SaveLinkID(m_ppTargetObjects[i]);
 }
-
-struct FUN_00a304b0_arr
-{
-    char pad00[8];
-    unsigned short m_usCapacity;
-    unsigned short m_usElementCount;
-    unsigned short m_usPad0c;
-    unsigned short m_usGrow;
-
-    void FUN_0096ad30(unsigned int ItemUpdateArray);
-    void FUN_0096ae90(unsigned int uiIndex, void** ppItem);
-};
-
-
-void __fastcall WriteManagerControlledFlag(NiMultiTargetTransformController*, int, FUN_00a304b0_arr*);
 
 // @fnv 0x00a304b0
-// pdb: NiMultiTargetTransformController::GetViewerStrings | NiMultiTargetTransformController.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall GetMultiTargetViewerStrings(NiMultiTargetTransformController* self, int, FUN_00a304b0_arr* pArr)
+void NiMultiTargetTransformController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<void (__thiscall*)(NiMultiTargetTransformController*, FUN_00a304b0_arr*)>(&WriteManagerControlledFlag)(self, pArr);
-    void* pItem = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::MultiTargetTransform.m_pcName);
-    unsigned int usIndex = pArr->m_usElementCount;
-    if (usIndex >= pArr->m_usCapacity)
-    {
-        pArr->FUN_0096ad30(usIndex + pArr->m_usGrow);
-    }
-    pArr->FUN_0096ae90(usIndex, &pItem);
-
-    pItem = NiGetViewerString_00a7d490("m_usNumInterps", self->m_usNumInterps);
-    usIndex = pArr->m_usElementCount;
-    if (usIndex >= pArr->m_usCapacity)
-    {
-        pArr->FUN_0096ad30(usIndex + pArr->m_usGrow);
-    }
-    pArr->FUN_0096ae90(usIndex, &pItem);
+    NiInterpController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::MultiTargetTransform.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d490("m_usNumInterps", m_usNumInterps));
 }
 
-extern "C" int __cdecl strcmp(const char* pcA, const char* pcB);
-
 // @fnv 0x00a2fd60
-// pdb: NiMultiTargetTransformController::GetInterpolatorIndex | NiMultiTargetTransformController.obj | debug, object-file gap fill, medium
-// pdb params: pcID
-// pdb locals: us
-unsigned short __fastcall FindItemIndexByName(const NiMultiTargetTransformController* self, int, const char* name)
+unsigned short NiMultiTargetTransformController::GetTargetIndex(const char* name) const
 {
-    if (!name)
-        return NiInterpController::INVALID_INDEX;
-    for (unsigned short index = 0; index < self->m_usNumInterps; index++)
-    {
-        if (self->m_ppTargetObjects[index] && strcmp(self->m_ppTargetObjects[index]->m_kName.m_kHandle, name) == 0)
-            return index;
-    }
+    if (name)
+        for (unsigned short i = 0; i < m_usNumInterps; ++i)
+            if (m_ppTargetObjects[i] && strcmp(m_ppTargetObjects[i]->m_kName.m_kHandle, name) == 0)
+                return i;
     return NiInterpController::INVALID_INDEX;
 }
 
 // @fnv 0x00a2fa20
-unsigned short __fastcall GetMultiTargetCount(const NiMultiTargetTransformController* self)
+unsigned short NiMultiTargetTransformController::GetTargetCount() const
 {
-    return self->m_usNumInterps;
+    return m_usNumInterps;
 }
 
-template <class T> inline void NiBinaryStreamLoad(NiBinaryStream* pkStream, T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiComponentSize = sizeof(T);
-    pkStream->BinaryRead(pValue, uiNumEls * uiComponentSize, &uiComponentSize, 1);
-}
-inline void ReadBinaryValue(NiStream& kStream, unsigned short& usValue)
-{
-    NiBinaryStreamLoad(&kStream.Istr(), &usValue, 1);
-}
-
-// Calls FUN_00a2f910, reads m_usNumInterps, passes it to FUN_00a2feb0, then assigns returned pointers to m_ppTargetObjects.
 // @fnv 0x00a303d0
-// pdb: NiMultiTargetTransformController::LoadBinary | NiMultiTargetTransformController.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiTObjectArray<FurnitureMark>::`scalar deleting destructor'
-// pdb params: kStream
-// pdb locals: us
-void __fastcall LoadMultiTargetBinary(NiMultiTargetTransformController* self, int, NiStream& kStream)
+void NiMultiTargetTransformController::LoadBinary(NiStream& stream)
 {
-    self->NiInterpController::LoadBinary(kStream);
-    ReadBinaryValue(kStream, self->m_usNumInterps);
-    reinterpret_cast<void (__thiscall*)(NiMultiTargetTransformController*, unsigned short)>(&ResizeTargets)(self, self->m_usNumInterps);
-    for (unsigned short us = 0; us < self->m_usNumInterps; us++)
-        self->m_ppTargetObjects[us] = reinterpret_cast<NiAVObject*>(kStream.DeserializeObject());
+    NiInterpController::LoadBinary(stream);
+    NiTrackStream::Read(stream, m_usNumInterps);
+    AllocateStorage(m_usNumInterps);
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
+        m_ppTargetObjects[i] = static_cast<NiAVObject*>(stream.DeserializeObject());
 }
 
 extern MemoryManager g_memoryManager;

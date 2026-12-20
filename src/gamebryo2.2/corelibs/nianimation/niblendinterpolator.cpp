@@ -586,100 +586,18 @@ void __fastcall CollapseAllInterps(BlendInterpS* self, int)
     }
 }
 
-namespace fnv_00a36e10 {
-struct InterpS
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual bool IsEqual(InterpS* o);
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void SetActiveTimeRange(float a, float b);
-};
-struct ItemS
-{
-    InterpS* m_spControllerInterpolator;
-    float f4;
-    float f8;
-    unsigned char c;
-    float f10;
-    int tail;
-    bool IsEqual(ItemS& kDest);
-};
-struct BlendInterpS : InterpS
-{
-    unsigned char pad4[8];
-    unsigned char m_uiObjectFlags;
-    unsigned char m_ucArraySize;
-    unsigned char m_ucInterpCount;
-    unsigned char pad0f[5];
-    ItemS* m_pInterpArray;
-    InterpS* m_pSingleInterpolator;
-};
 // @fnv 0x00a36e10
-// src: XBOX_PDB 0x00a36e10
-// pdb: NiBlendInterpolator::GuaranteeTimeRange | NiBlendInterpolator.obj | retail, upstream name already matches, high
-// pdb params: fStartTime, fEndTime
-// pdb locals: uc, kItem
-void __fastcall NiBlendInterpolator_GuaranteeTimeRange(BlendInterpS* self, int, float m_fStartTime, float m_fMaximumDistance)
+void NiBlendInterpolator::SetActiveTimeRange(float start, float end)
 {
-    if (self->m_ucInterpCount == 1)
+    if (m_ucInterpCount == 1)
     {
-        self->m_pSingleInterpolator->SetActiveTimeRange(m_fStartTime, m_fMaximumDistance);
+        m_pkSingleInterpolator->SetActiveTimeRange(start, end);
         return;
     }
-    for (unsigned char uc = 0; uc < self->m_ucArraySize; uc++)
-    {
-        ItemS* kItem = &self->m_pInterpArray[uc];
-        if (kItem->m_spControllerInterpolator)
-            kItem->m_spControllerInterpolator->SetActiveTimeRange(m_fStartTime, m_fMaximumDistance);
-    }
+    for (unsigned index = 0; index < m_ucArraySize; ++index)
+        if (auto* child = m_pkInterpArray[index].m_spControllerInterpolator.m_pObject)
+            child->SetActiveTimeRange(start, end);
 }
-}  // namespace fnv_00a36e10
 
 namespace fnv_00a36f80 {
 struct InterpS

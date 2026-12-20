@@ -16,6 +16,7 @@ class NiBlendInterpolator : public NiInterpolator
 
     virtual void LoadBinary(NiStream& kStream);
     virtual void ProcessClone(CloningProcess& kCloning);
+    void SetActiveTimeRange(float start, float end) override;
 
     virtual unsigned char AddInterpolatorItem(NiInterpolator* interpolator, float weight, char priority,
                                               float easeSpinner);

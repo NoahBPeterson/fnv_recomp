@@ -25,6 +25,10 @@
 #include "NiRollController.h"
 #include "NiControllerTypes.h"
 #include "NiSingleInterpController.h"
+#include "NiMultiTargetTransformController.h"
+#include "NiAVObject.h"
+#include "NiTrackStream.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "NiFloatInterpolator.h"
 #include "NiFloatKey.h"
 #include "fnv_animation_keys.h"
@@ -49,6 +53,17 @@ NiUVController::~NiUVController() = default;
 NiFloatController::~NiFloatController() = default;
 NiRollController::NiRollController() = default;
 NiRollController::~NiRollController() = default;
+
+// The fixtures supply the two arrays and their lifetimes; these checks do
+// not cover the retail array constructor, allocator or deleting destructor.
+NiMultiTargetTransformController::NiMultiTargetTransformController()
+    : m_pkBlendInterpolators(nullptr), m_ppTargetObjects(nullptr), m_usNumInterps(0) {}
+NiMultiTargetTransformController::~NiMultiTargetTransformController() = default;
+NiBlendInterpolator::NiBlendInterpolator(bool, float, unsigned char)
+    : m_ucArraySize(0), m_ucInterpCount(0), m_pkInterpArray(nullptr), m_pkSingleInterpolator(nullptr) {}
+NiBlendInterpolator::~NiBlendInterpolator() = default;
+NiBlendTransformInterpolator::NiBlendTransformInterpolator() throw() : NiBlendInterpolator(false, 0.f, 0) {}
+NiBlendTransformInterpolator::~NiBlendTransformInterpolator() throw() = default;
 
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
@@ -80,6 +95,27 @@ UNTESTED(void NiInterpController::SetActiveTimeRange(float, float))
 UNTESTED(bool NiInterpController::ControlsTransform(NiInterpolator*, unsigned short) const)
 UNTESTED(void NiSingleInterpController::ProcessClone(CloningProcess&))
 UNTESTED(bool NiSingleInterpController::TargetIsRequired(NiObjectNET*) const)
+UNTESTED(NiObject* NiMultiTargetTransformController::MakeClone(CloningProcess&))
+UNTESTED(void NiMultiTargetTransformController::LoadBinary(NiStream&))
+UNTESTED(void NiMultiTargetTransformController::LinkObject(NiStream&))
+UNTESTED(bool NiMultiTargetTransformController::RegisterStreamables(NiStream&))
+UNTESTED(void NiMultiTargetTransformController::ProcessClone(CloningProcess&))
+UNTESTED(void NiMultiTargetTransformController::Update(NiUpdateData&))
+UNTESTED(void NiMultiTargetTransformController::SetTarget(NiObjectNET*))
+UNTESTED(void NiMultiTargetTransformController::SetInterpolator(NiInterpolator*, unsigned short))
+UNTESTED(const char* NiMultiTargetTransformController::GetControllerID() const)
+UNTESTED(NiInterpolator* NiMultiTargetTransformController::GetInterpolatorAtIndex(unsigned short))
+UNTESTED(void NiMultiTargetTransformController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
+UNTESTED(bool NiMultiTargetTransformController::ControlsTransform(NiInterpolator*, unsigned short) const)
+UNTESTED(void NiBlendInterpolator::LoadBinary(NiStream&))
+UNTESTED(void NiBlendInterpolator::SaveBinary(NiStream&))
+UNTESTED(bool NiBlendInterpolator::IsEqual(NiObject*) const)
+UNTESTED(void NiBlendInterpolator::ProcessClone(CloningProcess&))
+UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
+UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
+UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))
+UNTESTED(bool NiBlendInterpolator::GrowInterpolatorArray())
+UNTESTED(bool NiBlendTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 #define UNUSED_STREAM(T) \
     UNTESTED(void T::LoadBinary(NiStream&)) \
     UNTESTED(void T::LinkObject(NiStream&)) \
@@ -120,6 +156,7 @@ void checkViewer(NiTimeController& controller, const char* title)
     };
     const bool interp = controller.IsKindOfType(&NiControllerTypes::Interp);
     const bool single = controller.IsKindOfType(&NiControllerTypes::SingleInterp);
+    const bool multi = controller.IsKindOfType(&NiControllerTypes::MultiTargetTransform);
     const unsigned upper = interp ? 0xa5c0 : 0xa5e0;
     for (unsigned flags = 0; flags < (interp ? 64u : 32u); ++flags) {
         controller.m_uiObjectFlags = static_cast<unsigned short>(flags | upper);
@@ -136,11 +173,11 @@ void checkViewer(NiTimeController& controller, const char* title)
             flags & 16 ? "Play Backwards = true" : "Play Backwards = false",
             interp ? "--- NiInterpController ---" : title,
             flags & 32 ? "IsManagerControlled = true" : "IsManagerControlled = false",
-            "--- NiSingleInterpController ---",
+            multi ? title : "--- NiSingleInterpController ---", "m_usNumInterps = 65534",
         };
         NiViewerStringsArray lines(0, 2);
         object.GetViewerStrings(&lines);
-        const unsigned count = single ? 15 : interp ? 14 : title ? 13 : 12;
+        const unsigned count = multi ? 16 : single ? 15 : interp ? 14 : title ? 13 : 12;
         assert(lines.m_usSize == count && lines.m_usESize == lines.m_usSize);
         for (unsigned i = 0; i < lines.m_usSize; ++i) {
             auto* text = lines.m_pBase[i];
@@ -163,6 +200,8 @@ void checkControllers()
     NiRollController roll;
     NiInterpController interp;
     NiSingleInterpController single;
+    NiMultiTargetTransformController multi;
+    multi.m_usNumInterps = 0xfffe; // viewer reads only the unsigned count, not the arrays
     const struct {
         NiTimeController* object;
         const NiRTTI *type, *parent;
@@ -177,6 +216,8 @@ void checkControllers()
         {&roll, &NiRollController::ms_RTTI, &NiFloatController::ms_RTTI, "NiRollController", "--- NiRollController ---"},
         {&interp, &NiControllerTypes::Interp, &DAT_011f49e4, "NiInterpController", nullptr},
         {&single, &NiControllerTypes::SingleInterp, &NiControllerTypes::Interp, "NiSingleInterpController", nullptr},
+        {&multi, &NiControllerTypes::MultiTargetTransform, &NiControllerTypes::Interp,
+         "NiMultiTargetTransformController", "--- NiMultiTargetTransformController ---"},
     };
     for (const auto& item : cases) {
         auto* type = item.object->GetRTTI();
@@ -224,9 +265,27 @@ void checkChildViewer(NiSingleInterpController& single, NiInterpolator* child)
     }
 }
 
+template<unsigned Size>
 struct ControllerOutput final : NiBinaryStream
 {
-    unsigned char bytes[30]{};
+    unsigned char bytes[Size]{};
+    unsigned offset = 0;
+    template<class T> void expect(T value)
+    {
+        assert(offset + sizeof(value) <= GetPosition());
+        assert(!std::memcmp(bytes + offset, &value, sizeof(value)));
+        offset += sizeof(value);
+    }
+    void expectBase(const NiTimeController& controller, unsigned next, unsigned target)
+    {
+        expect(next);
+        expect(controller.m_uiObjectFlags);
+        expect(controller.m_fFrequency);
+        expect(controller.m_fPhase);
+        expect(controller.m_fLoKeyTime);
+        expect(controller.m_fHiKeyTime);
+        expect(target);
+    }
     ControllerOutput()
     {
         m_pfnWrite = [](NiBinaryStream* stream, const void* source, unsigned n, unsigned* width, unsigned count) {
@@ -251,25 +310,14 @@ void checkSingleStream(NiSingleInterpController& single, NiInterpolator* child, 
     }
     // The target is not recursively registered by the controller.
     assert(stream.RegisterSaveObject(single.m_pkTarget));
-    ControllerOutput output;
+    ControllerOutput<30> output;
     stream.m_pkOstr = &output;
     object.SaveBinary(stream);
     stream.m_pkOstr = nullptr;
     assert(output.GetPosition() == sizeof(output.bytes));
-    unsigned offset = 0;
-    auto expect = [&](auto value) {
-        assert(!std::memcmp(output.bytes + offset, &value, sizeof(value)));
-        offset += sizeof(value);
-    };
-    expect(1u);
-    expect(single.m_uiObjectFlags);
-    expect(single.m_fFrequency);
-    expect(single.m_fPhase);
-    expect(single.m_fLoKeyTime);
-    expect(single.m_fHiKeyTime);
-    expect(child ? 4u : 2u);
-    expect(child ? 2u : 0xffffffffu);
-    assert(offset == sizeof(output.bytes));
+    output.expectBase(single, 1u, child ? 4u : 2u);
+    output.expect(child ? 2u : 0xffffffffu);
+    assert(output.offset == sizeof(output.bytes));
 }
 
 void checkInterpControllers()
@@ -343,6 +391,152 @@ void checkInterpControllers()
     controller.SetInterpolator(nullptr, 0);
     assert(single.IsEqual(&other) && child->GetRefCount() == 1 && data->GetRefCount() == 2);
 }
+
+using Multi = NiMultiTargetTransformController;
+static_assert(sizeof(Multi) == 0x40 && offsetof(Multi, m_pkBlendInterpolators) == 0x34);
+static_assert(offsetof(Multi, m_ppTargetObjects) == 0x38 && offsetof(Multi, m_usNumInterps) == 0x3c);
+static_assert(sizeof(NiBlendTransformInterpolator) == 0x30);
+
+// Only observe the leaf calls. Both controller and blend dispatch use the
+// production SetActiveTimeRange bodies, including the cached single child.
+struct RangeObserver final : NiInterpolator
+{
+    unsigned calls = 0;
+    void SetActiveTimeRange(float start, float end) override
+    {
+        assert(start == -5.25f && end == 16.5f);
+        ++calls;
+    }
+};
+
+void checkMultiRanges(NiInterpController& controller, NiBlendTransformInterpolator* blends)
+{
+    NiPointer<RangeObserver> first(new RangeObserver), last(new RangeObserver), single(new RangeObserver);
+    NiBlendInterpolator__InterpArrayItem items[4]{};
+    items[0].m_spControllerInterpolator = first.m_pObject;
+    items[3].m_spControllerInterpolator = last.m_pObject;
+    blends[0].m_pkSingleInterpolator = single.m_pObject;
+    blends[0].m_ucInterpCount = 1;
+    blends[2].m_pkInterpArray = items;
+    blends[2].m_ucArraySize = 4;
+    blends[2].m_ucInterpCount = 2;
+    for (unsigned short index = 0; index < 4; ++index) {
+        assert(controller.GetInterpolator(index) == &blends[index]);
+        assert(controller.GetBlendInterpolator(index, true, false, -2.75f, 255) == &blends[index]);
+    }
+    // PC transform blends inherit NiInterpolator's zero-range query, even
+    // when populated. The active-range setter, by contrast, visits children.
+    checkAdvance(controller, false);
+    controller.SetActiveTimeRange(-5.25f, 16.5f);
+    assert(first->calls == 1 && last->calls == 1 && single->calls == 1);
+    assert(first->GetRefCount() == 2 && last->GetRefCount() == 2 && single->GetRefCount() == 1);
+    blends[0].m_pkSingleInterpolator = nullptr;
+    blends[0].m_ucInterpCount = 0;
+    blends[2].m_pkInterpArray = nullptr;
+    blends[2].m_ucArraySize = blends[2].m_ucInterpCount = 0;
+}
+
+void checkMultiSave(Multi& multi)
+{
+    NiStream stream;
+    NiObject& object = multi;
+    assert(stream.RegisterSaveObject(multi.m_pkTarget));
+    assert(stream.RegisterSaveObject(multi.m_spNext.m_pObject));
+    if (multi.m_usNumInterps) {
+        assert(stream.RegisterSaveObject(multi.m_ppTargetObjects[2]));
+        assert(stream.RegisterSaveObject(multi.m_ppTargetObjects[0]));
+    }
+    ControllerOutput<44> output;
+    stream.m_pkOstr = &output;
+    object.SaveBinary(stream);
+    stream.m_pkOstr = nullptr;
+    output.expectBase(multi, 1u, 0u);
+    output.expect(multi.m_usNumInterps);
+    if (multi.m_usNumInterps) {
+        for (unsigned id : {3u, 0xffffffffu, 2u, 3u})
+            output.expect(id);
+    }
+    assert(output.GetPosition() == (multi.m_usNumInterps ? 44u : 28u));
+    assert(output.offset == output.GetPosition());
+}
+
+struct ComparedTarget final : NiAVObject
+{
+    mutable NiObject* compared = nullptr;
+    bool IsEqual(NiObject* object) const override
+    {
+        compared = object;
+        return NiAVObject::IsEqual(object);
+    }
+};
+
+void checkMultiController()
+{
+    NiPointer<NiAVObject> owner(new NiAVObject), hip(new NiAVObject), hand(new NiAVObject);
+    const NiFixedString hipName("Hip"), handName("Hand"), absent("Elbow");
+    hip->SetName(hipName);
+    hand->SetName(handName);
+    Multi multi;
+    NiInterpController& controller = multi;
+    multi.m_pkTarget = owner.m_pObject;
+    multi.m_spNext = new NiTimeController{};
+    multi.m_fFrequency = 4.25f;
+    assert(!controller.GetTargetCount() && controller.GetTargetIndex(hipName) == 0xffff);
+    assert(controller.GetTargetIndex("Hip") == 0xffff);
+    checkAdvance(controller, false);
+    checkMultiSave(multi);
+
+    NiBlendTransformInterpolator blends[4];
+    NiAVObject* targets[] = {hip.m_pObject, nullptr, hand.m_pObject, hip.m_pObject};
+    multi.m_pkBlendInterpolators = blends;
+    multi.m_ppTargetObjects = targets;
+    multi.m_usNumInterps = 4;
+    assert(controller.GetTargetCount() == 4);
+    assert(controller.GetTargetName(2) == handName.m_kHandle);
+    assert(controller.GetTargetIndex(hipName) == 0 && controller.GetTargetIndex("Hip") == 0);
+    assert(controller.GetTargetIndex(absent) == 0xffff && controller.GetTargetIndex("hand") == 0xffff);
+    assert(controller.GetTargetIndex(static_cast<const char*>(nullptr)) == 0xffff);
+    // The two PC slots take different argument types and compare by content
+    // and identity respectively. Borrow a non-interned buffer for this call.
+    char name[] = "Hand";
+    using CString = unsigned short (__thiscall*)(const NiInterpController*, const char*);
+    using Fixed = unsigned short (__thiscall*)(const NiInterpController*, const NiFixedString&);
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    assert(reinterpret_cast<CString>(slots[47])(&controller, name) == 2);
+    auto lookup = reinterpret_cast<Fixed>(slots[48]);
+    assert(lookup(&controller, handName) == 2);
+    NiFixedString borrowed;
+    auto* original = borrowed.m_kHandle;
+    borrowed.m_kHandle = name;
+    assert(lookup(&controller, borrowed) == 0xffff);
+    borrowed.m_kHandle = original;
+    checkMultiRanges(controller, blends);
+    checkMultiSave(multi);
+    assert(owner->GetRefCount() == 1 && hip->GetRefCount() == 1 && hand->GetRefCount() == 1);
+
+    ComparedTarget copy;
+    copy.SetName(handName);
+    NiAVObject* others[] = {hip.m_pObject, nullptr, &copy, hip.m_pObject};
+    Multi peer;
+    peer.m_uiObjectFlags = multi.m_uiObjectFlags;
+    peer.m_fFrequency = multi.m_fFrequency;
+    peer.m_fPhase = multi.m_fPhase;
+    peer.m_fLoKeyTime = multi.m_fLoKeyTime;
+    peer.m_fHiKeyTime = multi.m_fHiKeyTime;
+    peer.m_pkTarget = hip.m_pObject;
+    peer.m_ppTargetObjects = others;
+    assert(!controller.IsEqual(&peer)); // count differs
+    peer.m_usNumInterps = 4;
+    assert(controller.IsEqual(&peer) && copy.compared == hand.m_pObject);
+    copy.m_uFlags ^= NiAVObject::APP_CULLED;
+    assert(!controller.IsEqual(&peer));
+    copy.m_uFlags ^= NiAVObject::APP_CULLED;
+    others[1] = &copy;
+    assert(!controller.IsEqual(&peer) && !peer.IsEqual(&multi));
+    others[1] = nullptr;
+    peer.m_fPhase += 1.f;
+    assert(!controller.IsEqual(&peer));
+}
 }
 
 int main()
@@ -350,7 +544,9 @@ int main()
     const auto before = NiRefObject::ms_lObjectCount;
     checkControllers();
     checkInterpControllers();
+    checkMultiController();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 controller viewers: 8 RTTI chains, 320 flag cases, bounded cycle text and exact titles passed");
+    std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
     std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
+    std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
 }

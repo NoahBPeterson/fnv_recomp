@@ -30,6 +30,7 @@ def production_methods():
                    for name in TYPES]
     interp = unit('NiInterpController')
     single = unit('NiSingleInterpController')
+    multi = unit('NiMultiTargetTransformController')
     base = unit('NiInterpolator')
     keyed = ANIM + 'nikeybasedinterpolator_o2_variant.cpp'
     definitions.extend((
@@ -67,6 +68,19 @@ def production_methods():
                  'void NiSingleInterpController::AdvanceControllerTime(',
                  'bool NiSingleInterpController::RegisterStreamables(', 'void NiSingleInterpController::SaveBinary(',
                  'bool NiSingleInterpController::IsEqual(', 'void NiSingleInterpController::GetViewerStrings('],
+        multi: ['const NiRTTI* NiMultiTargetTransformController::GetRTTI(',
+                'unsigned short NiMultiTargetTransformController::GetTargetCount(',
+                'const char* NiMultiTargetTransformController::GetTargetName(',
+                'unsigned short NiMultiTargetTransformController::GetTargetIndex(const char*',
+                'unsigned short NiMultiTargetTransformController::GetTargetIndex(const NiFixedString&',
+                'NiInterpolator* NiMultiTargetTransformController::GetInterpolator(',
+                'NiBlendInterpolator* NiMultiTargetTransformController::GetBlendInterpolator(',
+                'void NiMultiTargetTransformController::SetActiveTimeRange(',
+                'void NiMultiTargetTransformController::AdvanceControllerTime(',
+                'void NiMultiTargetTransformController::SaveBinary(',
+                'bool NiMultiTargetTransformController::IsEqual(',
+                'void NiMultiTargetTransformController::GetViewerStrings('],
+        unit('NiBlendInterpolator'): ['void NiBlendInterpolator::SetActiveTimeRange('],
         base: [sig for sig in BLEND[base] if 'CloneForTimeRange' not in sig],
         keyed: BLEND[keyed],
         unit('NiFloatInterpolator'): BLEND[unit('NiFloatInterpolator')],
@@ -85,7 +99,8 @@ def run(out, headers, ni_libs):
         raise SystemExit('Run tools/build_niobject.py before the controller viewer test')
     if headers is None:
         headers = out / 'sources'
-        prepare_selected_tree(ROOT, headers, [TIME, *map(unit, TYPES)], 'x86')
+        prepare_selected_tree(ROOT, headers, [TIME, *map(unit, TYPES), unit('NiMultiTargetTransformController'),
+                                             unit('NiBlendInterpolator')], 'x86')
     else:
         headers = headers.resolve()
         if not (headers / 'include/fnv_x64.h').is_file():
@@ -98,7 +113,7 @@ def run(out, headers, ni_libs):
     subprocess.run([
         cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',
         '/DFNV_TEST_COMPILED_NIOBJECT', '/I' + str(headers / 'include'),
-        '/I' + str(headers / MAIN), '/I' + str(out),
+        '/I' + str(headers / MAIN), '/I' + str(headers / ANIM), '/I' + str(out),
         str(support / 'controller_viewers_smoke.cpp'),
         str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
         *(str(support / (name + '.cpp')) for name in (

@@ -99,7 +99,7 @@ PARTS = {
     'src/bsshader/imagespaceeffectparam.h': ('NiColorA::NiColorA(',),
     ANIM + 'niblendinterpolator.cpp': (
         'void SaveBlendInterpolatorItem(', 'void LoadBlendInterpolatorItem(',
-        'void NiBlendInterpolator::SaveBinary('),
+        'void NiBlendInterpolator::SaveBinary(', 'void NiBlendInterpolator::SetActiveTimeRange('),
     ANIM + 'niblendinterpolator_noehsc_variant.cpp': ('void NiBlendInterpolator::LoadBinary(',),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
         'void AccumItem::ResetRotation(',
