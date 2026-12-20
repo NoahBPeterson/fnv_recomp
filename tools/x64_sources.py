@@ -421,6 +421,20 @@ def port_source(source, relative, arch='x64'):
         # Route address-taken and direct uses through the same stdcall wrappers.
         result = _ATOMIC_IMPORT.sub(lambda m: '\n' * m[0].count('\n'), result)
         result = _ATOMIC_USE.sub(r'FnvWin32\1', result)
+    elif arch == 'x64' and relative == 'src/staging/blk_00de0000_o2.cpp':
+        # PC 00df7a60 / 00df9840 increment a LONG before releasing a semaphore.
+        # The x64 SDK expresses this scalar operation as an intrinsic, not an import.
+        old_import = ('extern "C" __declspec(dllimport) long __stdcall '
+                      'InterlockedExchangeAdd(volatile long* value, long increment);')
+        calls = ('InterlockedExchangeAdd(static_cast<volatile long*>(m_p1c), 1);',
+                 'InterlockedExchangeAdd(member18, 1);')
+        if result.count('InterlockedExchangeAdd') != 3 or any(
+                result.count(text) != 1 for text in (old_import, *calls)):
+            raise ValueError('Expected only the two PC ExchangeAdd callers in blk_00de0000_o2.cpp')
+        result = result.replace(old_import, 'extern "C" long _InterlockedExchangeAdd(volatile long*, long);\n'
+                                            '#pragma intrinsic(_InterlockedExchangeAdd)')
+        for call in calls:
+            result = result.replace(call, '_' + call)
     return result
 
 
