@@ -723,6 +723,20 @@ void checkBoneMaps()
     assert(!pos && used.m_kItemCount.m_uiCount == 3);
 }
 
+void checkCloneMapResults()
+{
+    NiPointer<NiNode> source(new NiNode(0)), second(new NiNode(0)), dest(new NiNode(0));
+    TestContext process;
+    NiObject* found = dest.m_pObject;
+    assert(!NiObject::LookupClone(source, process, found) && found == dest.m_pObject);
+    source->NiObject::CopyMemberData(nullptr, process);
+    second->NiObject::CopyMemberData(dest.m_pObject, process);
+    // A mapped null must not trigger MakeClone. Misses leave the output alone.
+    assert(NiObject::LookupClone(source, process, found) && !found);
+    assert(NiObject::LookupClone(second, process, found) && found == dest.m_pObject);
+    assert(!NiObject::LookupClone(nullptr, process, found) && found == dest.m_pObject);
+}
+
 void checkBoneScene()
 {
     NiPointer<NiNode> root(new NiNode(0)), marked(new NiNode(0)), high(new NiNode(0));
@@ -735,7 +749,14 @@ void checkBoneScene()
     addBoneString(marked, "low", "BSBoneLOD#Bone#0");
     addBoneString(high, "high", "BSBoneLOD#Bone#3tail");
     addBoneString(mesh, "ignore", "BSBoneLOD#Bone#7");
-    addBoneString(plain, "ignore", "prefixBSBoneLOD#Bone#4");
+    // Extra data is sorted by key. Set payloads in actual traversal order:
+    // the first marker is malformed and still ends this node's search.
+    addBoneString(plain, "ignore", nullptr);
+    addBoneString(plain, "later", nullptr);
+    FnvNif::AssignFixedString(static_cast<NiStringExtraData*>(plain->m_ppkExtra[0])->m_kString,
+        NiFixedString("prefixBSBoneLOD#Bone#4"));
+    FnvNif::AssignFixedString(static_cast<NiStringExtraData*>(plain->m_ppkExtra[1])->m_kString,
+        NiFixedString("BSBoneLOD#Bone#6"));
     assert(!NiBSBoneLODController::ProcessScene(root));
     addBoneString(root, "root", "BSBoneLOD#BoneRoot#");
     assert(NiBSBoneLODController::ProcessScene(root));
@@ -1122,6 +1143,7 @@ int main()
     checkBoneFactory();
     checkBoneRootSearch();
     checkBoneMaps();
+    checkCloneMapResults();
     checkBoneScene();
     std::puts("Win32 bone maps: collisions, traversal, ProcessScene, sparse levels and reuse passed");
     assert(NiRefObject::ms_lObjectCount == before);

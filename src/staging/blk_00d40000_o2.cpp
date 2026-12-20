@@ -33,8 +33,6 @@ typedef union __declspec(intrin_type) __declspec(align(16)) {
 #include "../../include/hkOstream.h"
 #include "../../include/hkBaseObject.h"
 #include "../../include/NiObject.h"
-#include "../../include/NiTPointerMap.h"
-#include "../../include/NiTMapItem.h"
 #include "../../include/bhkRefObject.h"
 #include "../../include/bhkListShape.h"
 #include "../../include/bhkWorldObject.h"
@@ -4424,23 +4422,6 @@ template <typename T, typename A> __forceinline hkArray<T, A>::~hkArray()
 }
 
 
-template <class A, class K, class V>
-inline bool NiTMapBase<A, K, V>::GetAt(K key, V& val) const
-{
-    unsigned int index = KeyToHashIndex(key);
-    NiTMapItem<K, V>* item = m_ppkHashTable[index];
-    while (item)
-    {
-        if (IsKeysEqual(key, item->m_key))
-        {
-            val = item->m_val;
-            return true;
-        }
-        item = item->m_pkNext;
-    }
-    return false;
-}
-
 // The shared bhkListShape hierarchy does not declare the base copy routine at 0x00c89730.
 extern "C" void CopyListShapeBase();
 
@@ -4497,8 +4478,9 @@ void __fastcall bhkConstraintChain_CopyMembers(bhkListShape* self, void*, NiObje
     for (int j = 0; j < kChildren.GetLogicalSize(); j++)
     {
         NiObject* pkClone;
-        // CloningProcess is opaque in the shared headers; its clone-map pointer is at +0.
-        if (!(*reinterpret_cast<NiTPointerMap<NiObject*, NiObject*>**>(&kCloning))->GetAt(kChildren[j], pkClone))
+        // PC 00d53ba6 inlines the wrapper-key lookup. Only a missing
+        // entry calls MakeClone; a present null value is still a hit.
+        if (!NiObject::LookupClone(kChildren[j], kCloning, pkClone))
             pkClone = kChildren[j]->MakeClone(kCloning);
         WrapperLinkedHavokObject* pkShape = reinterpret_cast<WrapperLinkedHavokObject*>(static_cast<bhkRefObject*>(pkClone)->phkObject);
         kShapes[j] = pkShape;

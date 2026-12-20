@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E357
+## Win32 checkpoint: E358
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
 | Full-game unresolved names from the original strict baseline | 126,179 | 116,189 | **9,990** |
-| Full-game duplicate names | 617 | 589 | **28** |
+| Full-game duplicate names | 617 | 588 | **29** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,147 | **347** |
-| Separate modular check, with the expanded provider set (rechecked E357) | 8,057 | 4,062 | **3,995** |
+| Separate modular check, with the expanded provider set (rechecked E358) | 8,057 | 4,062 | **3,995** |
 
-Compared with E356 (dca3c776), the strict link cleared 35 unresolved names and 0 duplicates. The six-level trace cleared 1 startup name. No new errors in any set. The modular count is a separate check.
+Compared with E357 (6973045b), the strict link cleared 0 unresolved names and 1 duplicate. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,465 unresolved names, 8 duplicates and 34 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,448, 5 and 61 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,465 unresolved names, 9 duplicates and 34 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,448, 6 and 61 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E358: Re-linked the same 93 library inputs in int358m/modreprobe. Gamebryo independently 0 missing, Bethesda plus Gamebryo 4,268, with IO/HK/Scene 4,062. All three probes had no duplicates or changed names. The staging unit is outside those libraries.
 
 E357: Re-probed the same 93 inputs in int357r/modreprobe. Gamebryo alone 0 missing, Bethesda plus Gamebryo 4,268, with IO/HK/Scene 4,062. No duplicate names or changes to symbol sets or library hashes. The five rebuilt game units are not modular inputs.
 
@@ -387,6 +389,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E358: Removed the redundant GetAt definition in the 00d53a80 list-shape caller. The PC walk uses the wrapper as key and falls back to MakeClone on misses only. NiObject::LookupClone now handles that distinction, including a hit holding null. The controller manager still provides GetAt for other callers. Win32 normal and /O2 UV and sequence-map tests passed, including the mapped-null distinction and first malformed bone marker. The rebuilt object requests LookupClone; registration checks still pass. No end-to-end physics test.
 - E357: Restored NiBoneLODController dispatch (PC 0109a2d4), animation loader slot 8, inherited clone state, borrowed node and mesh links and retained skin instances. Removed guessed array table writes. Win32 tests passed normally and at /O2: full controller source, saved bytes, deferred links, empty vs absent sets, signed level bounds, missing/remapped clone keys, skin ownership, cleanup and buffer lifetime. Checked 6,925 callback relocations, 71 animation slots and 27 typed registrations on final objects. The factory cleared from startup. Not a gameplay test.
 - E356: Restored NiBSBoneLODController scene initialization at PC 00c52d80/00c53030/00c53280. Both 37-bucket maps use BSCore pointer entries and one owner for the node-map destructor. Only explicit marks populate groups before inheritance. Win32 UV/controller tests passed normally and at /O2, including collisions, sparse levels, subtree traversal, reset and reinitialization on an empty tree. Sequence-map ownership and pool reuse also passed at /Od and /O2. No in-game animation claim.
 - E355: Restored PC 00c52c30 root discovery and 00c52a80 scene attachment with real NiNodes, borrowed LinkSet entries and the BS bone controller. Search matches a case-sensitive substring in a string payload, not the key. A match prunes its descendants. Attach after collecting all roots; on initialization failure remove only the failing controller. Nine Win32 units compiled. The UV test passed normally and at /O2: sparse children, geometry filtering, wrong-case and name-only markers, duplicates, subtree pruning, order, reference counts and teardown. No full ProcessScene runtime claim until initialization uses the real maps.
@@ -1397,6 +1400,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int355m/strict-x86 (9 rebuilt) | 116,247 | 590 | 1,148 | Strict -6/+0 names, duplicates and startup unchanged. Net vs E280 -1,407/-7/-33, no additions; LNK1120 remains. |
 | int356r/strict-x86 (12 rebuilt) | 116,224 | 589 | 1,148 | Strict -23/+0 names, -1/+0 duplicates and unchanged startup. Identical sets before/after map refresh. Net vs E280 recovery -1,430/-8/-33. LNK1120 remains. |
 | int357s/strict-x86 (5 rebuilt) | 116,189 | 589 | 1,147 | Strict -35/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,465/-8/-34. LNK1120 remains. |
+| int358m/strict-x86 (1 rebuilt) | 116,189 | 588 | 1,147 | Strict -0/+0 names, -1/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,465/-9/-34. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1517,7 +1521,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Consolidate the duplicate NiObject clone lookup in the 00d53a80 caller. Keep the controller manager provider for other callers and verify the hit/miss split before relinking.
+- Next: Connect the UV controller factory at animation slot 59. Verify both clone branches, registration, cleanup and parent timing against the PC game.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.
