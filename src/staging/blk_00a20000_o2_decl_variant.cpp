@@ -7,6 +7,7 @@
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/NiAnimationKey.h"
 #include "../../include/MemoryManager.h"
+#include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiQuaternion.h"
@@ -3101,7 +3102,7 @@ struct Dtor00a2dd70
 
 // @fnv 0x00a291e0
 // src: GUESS 0x00a291e0 (confidence: low)
-float __cdecl Object_ComputeValue_00a291e0()
+float __cdecl NiNoInterp::Curvature(const void*, unsigned)
 {
     return 0.0f;
 }

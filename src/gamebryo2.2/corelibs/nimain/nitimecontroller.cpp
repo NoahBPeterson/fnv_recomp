@@ -93,25 +93,15 @@ void NiTimeController::LinkObject(NiStream& kStream)
 //---------------------------------------------------------------------------
 //---------------------------------------------------------------------------
 
-extern int DAT_011a9bd0;
-extern int DAT_011a9bd4;
-extern int DAT_011a9bd8;
-extern int DAT_011a9bdc;
+#include "../../../../include/NiNoInterpKeys.h"
 
-// Copies the four globals DAT_011a9bd0 through DAT_011a9bdc into p[0..3] and returns p.
 // @fnv 0x00a29690
-// pdb: NiColorKey::SaveBinary | NiColorKey.obj | retail, object-file run extension, low
-// pdb params: stream, pkKey
-// pdb locals: pkColorKey
-int* __cdecl CopyGlobalsToBuffer(int, int, int, int* pDest)
+// The registered color interpolator reads opaque black at 011A9BD0.
+void __cdecl NiNoInterp::Color(float, const char*, const char*, void* out)
 {
-    pDest[0] = DAT_011a9bd0;
-    pDest[1] = DAT_011a9bd4;
-    pDest[2] = DAT_011a9bd8;
-    pDest[3] = DAT_011a9bdc;
-    return pDest;
+    const float rgba[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    std::memcpy(out, rgba, sizeof rgba);
 }
-
 
 // @fnv 0x00a6cc80
 // src: GAMEBRYO_LIB 0x00a6cc80

@@ -1,5 +1,6 @@
 #include "../../include/NiFloatKey.h"
 #include "../../include/NiTrackStorage.h"
+#include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiTransformKeys.h"
 #include <cstring>
 #include <initializer_list>
@@ -155,17 +156,10 @@ void NiBezFloatKey_Copy(float* afDest, const float* afSrc)
     afDest[3] = afSrc[3];
 }
 
-extern "C" int _NiPoint3_ZERO;
-extern "C" unsigned int DAT_011f4270;
-extern "C" unsigned int DAT_011f4274;
-
 // @fnv 0x00a27470
-// src: GUESS 0x00a27470 (confidence: low)
-void __cdecl Runtime_UpdateState_00a27470(int a, int b, int c, int* pOut)
+void __cdecl NiNoInterp::Position(float, const NiAnimationKey*, const NiAnimationKey*, void* out)
 {
-    pOut[0] = _NiPoint3_ZERO;
-    pOut[1] = DAT_011f4270;
-    pOut[2] = DAT_011f4274;
+    std::memcpy(out, &NiPoint3::ZERO, sizeof(NiPoint3));
 }
 
 extern "C" void __cdecl NiEulerRotKey_LoadBinary(void*, void*);
@@ -283,11 +277,11 @@ bool __cdecl NiTrackSampling::InsertBezierPosition(float time, void** data, unsi
         }, FillBezierPosition);
 }
 
-extern "C" unsigned char DAT_011f367d;
 // @fnv 0x00a291d0
-void StoreGlobalByte(int a, int b, int c, unsigned char* pDest)
+void __cdecl NiNoInterp::Boolean(float, const NiAnimationKey*, const NiAnimationKey*, void* out)
 {
-    *pDest = DAT_011f367d;
+    // PC 011F367D is the zero-initialized bool default.
+    *static_cast<unsigned char*>(out) = 0;
 }
 
 
@@ -538,18 +532,12 @@ void NiBezPosKey_RegisterSupportedFunctions(int eContent, int eType)
     *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)NiTrackSampling::InsertBezierPosition;
 }
 
-struct Helper { unsigned int a; char b; };
-bool AreFloatsEqual(const Helper* x, const Helper* y);
-// Returns false if AreFloatsEqual fails for the two Helpers, otherwise returns whether their b fields are equal.
 // @fnv 0x00a291a0
-// src: GAMEBRYO_LIB 0x00a291a0
-// pdb: NiBoolKey::Equal | NiBoolKey.obj | retail, upstream name already matches, high
-// pdb params: key0, key1
-// pdb locals: Bool0, Bool1
-bool NiBoolKey_Equal(const Helper* key0, const Helper* key1)
+bool __cdecl NiNoInterp::EqualBool(const void* left, const void* right)
 {
-    if (!AreFloatsEqual(key0, key1)) return false;
-    return key0->b == key1->b;
+    return EqualPrefix<1>(left, right) &&
+           static_cast<const unsigned char*>(left)[sizeof(float)] ==
+           static_cast<const unsigned char*>(right)[sizeof(float)];
 }
 
 // NiColorA does not yet declare LoadBinary; preserve its original member-call ABI.
@@ -599,11 +587,8 @@ void __cdecl NiAnimationKey_SaveToStream(SStream* stream, SObj* pkKeys, unsigned
 }
 
 namespace fnv_00a2d5b0 {
-void __cdecl Object_ComputeValue_00a291e0();
 void __cdecl SelectKeyVec();
 void __cdecl NiStepPosKey_InterpolateD1();
-void __cdecl Object_AreDataEqual_Thunk();
-void __cdecl Object_DoNothing();
 extern unsigned int DAT_011f3d20;
 extern unsigned int DAT_011f3c90;
 extern unsigned int DAT_011f3c00;
@@ -620,12 +605,12 @@ extern unsigned int DAT_011f3810;
 void NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers(int param_1, int param_2)
 {
     int iVar1 = (param_2 + param_1 * 6) * 4;
-    *(void**)((char*)&DAT_011f3d20 + iVar1) = (void*)&Object_ComputeValue_00a291e0;
+    *(void**)((char*)&DAT_011f3d20 + iVar1) = (void*)&NiNoInterp::Curvature;
     *(void**)((char*)&DAT_011f3c90 + iVar1) = (void*)&SelectKeyVec;
     *(void**)((char*)&DAT_011f3c00 + iVar1) = (void*)&NiStepPosKey_InterpolateD1;
-    *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)&Runtime_UpdateState_00a27470;
+    *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)&NiNoInterp::Position;
     *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)&Object_AreDataEqual_Thunk;
-    *(void**)((char*)&DAT_011f3780 + iVar1) = (void*)&Object_DoNothing;
+    *(void**)((char*)&DAT_011f3780 + iVar1) = (void*)&NiNoInterp::Fill;
     *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)&NiTrackSampling::InsertStepPosition;
 }
 }  // namespace fnv_00a2d5b0
@@ -660,26 +645,10 @@ NiQuaternion NiQuaternion::ScaleFourComponents(float scale) const
     return *this * scale;
 }
 
-struct FloatRecord_b5532
-{
-    int unk00;
-    float m_04;
-};
-
-bool AreFloatsEqual(FloatRecord_b5532* a, FloatRecord_b5532* b);
-
-// Returns true if AreFloatsEqual(a, b) succeeds and the two records' m_04 floats are equal.
 // @fnv 0x00a26b00
-// pdb: NiFloatKey::Equal | NiFloatKey.obj | retail, object-file run extension, low
-// pdb params: key0, key1
-// pdb locals: float1, float0
-bool AreRecordsEqual(FloatRecord_b5532* apRecordA, FloatRecord_b5532* apRecordB)
+bool __cdecl NiNoInterp::EqualFloat(const void* left, const void* right)
 {
-    if (!AreFloatsEqual(apRecordA, apRecordB))
-    {
-        return false;
-    }
-    return apRecordA->m_04 == apRecordB->m_04;
+    return EqualPrefix<2>(left, right);
 }
 
 typedef void (__thiscall *Fn_00a26fa0_cb)(void *);
@@ -1088,19 +1057,10 @@ void __cdecl NiBezPosKey_SaveToStream(NiStream& stream, A28260Key* pkKeys, unsig
     }
 }
 
-// The identity quaternion setter at 0x00a6db50 returns this in EAX; the shared declaration discards it.
-typedef NiQuaternion* (NiQuaternion::*ReturningQuaternionSetter)(float, float, float, float);
-
 // @fnv 0x00a286e0
-// src: GAMEBRYO_LIB 0x00a286e0
-// pdb: NiRotKey::Interpolate | NiRotKey.obj | retail, upstream name already matches, high
-// pdb params: __formal, __formal, __formal, pResult
-void NiRotKey_Interpolate(unsigned int auiUnused0, unsigned int auiUnused1, unsigned int auiUnused2, NiQuaternion* pResult)
+void __cdecl NiNoInterp::Rotation(float, const TimedRotationKey*, const TimedRotationKey*, NiQuaternion* out)
 {
-    unsigned int storage[sizeof(NiQuaternion) / sizeof(unsigned int)];
-    NiQuaternion* holder = reinterpret_cast<NiQuaternion*>(storage);
-    NiQuaternion* src = (holder->*reinterpret_cast<ReturningQuaternionSetter>(&NiQuaternion::SetValues))(1.0f, 0.0f, 0.0f, 0.0f);
-    memcpy(pResult, src, sizeof(*pResult));
+    std::memcpy(out, &NiQuaternion::IDENTITY, sizeof(*out));
 }
 
 struct FUN_00a28720_target {
@@ -1137,26 +1097,10 @@ NiQuaternion NiTrackSampling::Rotation(float time, const void* keys, NiAnimation
     return TimedRotationKey::InterpolatePosition(time, first, type, count, cursor, stride);
 }
 
-struct Sub_a28 {
-    int unk00;
-    bool Object_HasEqualFloatComponents(Sub_a28* other);
-};
-
-struct Obj_a28 {
-    int unk00;
-    Sub_a28 m_kSub;
-};
-
-bool __cdecl AreFloatsEqual(Obj_a28* a, Obj_a28* b);
-
-// Returns false if AreFloatsEqual(a, b) fails, otherwise returns the result of comparing a->m_kSub with b->m_kSub via FUN_00a92660.
 // @fnv 0x00a28a80
-// src: GUESS 0x00a28a80 (confidence: low)
-bool __cdecl Object_ProcessAndReturnValue_00a28a80(Obj_a28* apObjA, Obj_a28* apObjB)
+bool __cdecl NiNoInterp::EqualRotation(const void* left, const void* right)
 {
-    if (!AreFloatsEqual(apObjA, apObjB))
-        return false;
-    return apObjA->m_kSub.Object_HasEqualFloatComponents(&apObjB->m_kSub);
+    return EqualPrefix<5>(left, right);
 }
 
 // @fnv 0x00a28d40
@@ -1212,10 +1156,7 @@ struct UHelper {
     NiBound unk14;
 };
 
-// The primary comparison: the float at +0 and the NiBound sub-object at +4.
-bool Object_ProcessAndReturnValue_00a28a80(UHelper* a, UHelper* b);
-
-// Adds the comparison of the NiBound sub-object at +0x14.
+// Compare the time and quaternion, then the Bezier control quaternion.
 // Returns false if FUN_00a28a80 fails; otherwise compares the unk14 NiBound of both UHelper objects via FUN_00a92660.
 // @fnv 0x00a28ea0
 // src: XBOX_RETAIL_PDB 0x00a28ea0
@@ -1223,7 +1164,7 @@ bool Object_ProcessAndReturnValue_00a28a80(UHelper* a, UHelper* b);
 // pdb params: key0, key1
 // pdb locals: bez0, bez1
 bool NiBezRotKey_Equal(UHelper* key0, UHelper* key1) {
-    if (!Object_ProcessAndReturnValue_00a28a80(key0, key1)) {
+    if (!NiNoInterp::EqualRotation(key0, key1)) {
         return false;
     }
     return key0->unk14.Object_HasEqualFloatComponents(key1->unk14);
@@ -1256,36 +1197,17 @@ void __cdecl NiBezRotKey_SaveToStream(void* stream, char* pkKeys, unsigned int u
 }
 }  // namespace fnv_00a28ed0
 
-typedef void (__cdecl *A291F0Func)();
-
-void __cdecl Object_ComputeValue_00a291e0();
-void __cdecl A291F0CurveA();
-void __cdecl A291F0CurveB();
-void __cdecl A291F0CurveC();
-void __cdecl NiBoolKey_Equal();
-void __cdecl Object_DoNothing();
-
-extern A291F0Func g_akA291F0FillDerived[6][6];
-extern A291F0Func g_akA291F0CurveA[6][6];
-extern A291F0Func g_akA291F0CurveB[6][6];
-extern A291F0Func g_akA291F0CurveC[6][6];
-extern A291F0Func g_akA291F0Insert[6][6];
-extern A291F0Func g_akA291F0Interp[6][6];
-extern A291F0Func g_akA291F0Cubic[6][6];
-
-// Fills the per-content/per-type slots of seven curve operation tables with the given function pointers, clearing the cubic slot.
 // @fnv 0x00a291f0
-// pdb: NiBoolKey::RegisterSupportedFunctions | NiBoolKey.obj | retail, object-file run extension, low
-// pdb params: eContent, eType
-void __cdecl RegisterCurveOps(int eContent, int eType)
+void __cdecl RegisterCurveOps(int content, int type)
 {
-    g_akA291F0FillDerived[eContent][eType] = Object_ComputeValue_00a291e0;
-    g_akA291F0CurveA[eContent][eType] = A291F0CurveA;
-    g_akA291F0CurveB[eContent][eType] = A291F0CurveB;
-    g_akA291F0CurveC[eContent][eType] = A291F0CurveC;
-    g_akA291F0Insert[eContent][eType] = NiBoolKey_Equal;
-    g_akA291F0Interp[eContent][eType] = Object_DoNothing;
-    g_akA291F0Cubic[eContent][eType] = 0;
+    const unsigned slot = content * FnvKeys::Modes + type;
+    NiNoInterp::Set(slot, FnvKeys::Curvature, NiNoInterp::Curvature);
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiNoInterp::Boolean);
+    NiNoInterp::Set(slot, FnvKeys::Derivative1, NiNoInterp::Boolean);
+    NiNoInterp::Set(slot, FnvKeys::Derivative2, NiNoInterp::Boolean);
+    NiNoInterp::Set(slot, FnvKeys::Equal, NiNoInterp::EqualBool);
+    NiNoInterp::Set(slot, FnvKeys::Fill, NiNoInterp::Fill);
+    FnvKeys::registry.functions[FnvKeys::Insert][slot] = nullptr;
 }
 
 struct FUN_00a29550_stream;
@@ -4374,13 +4296,10 @@ void __cdecl NiEulerRotKey_Copy(void* pkNewKey, void* pkOrigKey)
     }
 }
 
-void __cdecl CompareHelpers(int a, int b);
-
 // @fnv 0x00a2a1a0
-// src: GUESS 0x00a2a1a0 (confidence: medium)
-void __cdecl Object_CompareHelpers_Thunk(int a, int b)
+bool __cdecl Object_CompareHelpers_Thunk(const void* left, const void* right)
 {
-    CompareHelpers(a, b);
+    return NiNoInterp::EqualColor(left, right);
 }
 
 struct A2C550Key {
@@ -4392,13 +4311,12 @@ struct A2C550Key {
     float m_fData6;
     float m_fData7;
 };
-bool AreRecordsEqual(const A2C550Key& kA, const A2C550Key& kB);
-// Returns true if AreRecordsEqual accepts the pair and the remaining five float fields of kA and kB are all equal.
+// Compare the time/value pair, then the five additional fields.
 // @fnv 0x00a2c550
 // src: GUESS 0x00a2c550 (confidence: high)
 bool Runtime_AreRecordsAndFloatFieldsEqual(const A2C550Key& kA, const A2C550Key& kB)
 {
-    if (!AreRecordsEqual(kA, kB))
+    if (!NiNoInterp::EqualFloat(&kA, &kB))
         return false;
     return kA.m_fValueX == kB.m_fValueX && kA.m_fValueY == kB.m_fValueY && kA.m_fValueZ == kB.m_fValueZ
         && kA.m_fData6 == kB.m_fData6 && kA.m_fData7 == kB.m_fData7;
@@ -4409,17 +4327,11 @@ void __cdecl Object_ProcessState_00a29660(void* dst, const void* src);
 // src: GUESS 0x00a2cfd0 (confidence: low)
 void __cdecl Runtime_ProcessEntries_00a2cfd0(void* target, const unsigned char* source, unsigned int count) { for (unsigned int remaining = count; remaining > 0; --remaining) { Object_ProcessState_00a29660(target, source); source += 20; } }
 
-namespace fnv_00a2d1d0 {
-struct FloatRecord_b5532;
-bool __cdecl AreRecordsEqual(FloatRecord_b5532* a, FloatRecord_b5532* b);
-
 // @fnv 0x00a2d1d0
-// src: GUESS 0x00a2d1d0 (confidence: medium)
-bool __cdecl Runtime_AreRecordsEqual_Thunk(FloatRecord_b5532* a, FloatRecord_b5532* b)
+bool __cdecl Runtime_AreRecordsEqual_Thunk(const void* left, const void* right)
 {
-    return AreRecordsEqual(a, b);
+    return NiNoInterp::EqualFloat(left, right);
 }
-}  // namespace fnv_00a2d1d0
 
 
 struct Key415 { float time; NiPoint3 value; };
@@ -4439,23 +4351,18 @@ void __cdecl NiTrackSampling::FillLinearOrStepRotation(void* keys, unsigned coun
     NiTrackSampling::FillRotations(keys, count, stride);
 }
 
-bool Object_ProcessAndReturnValue_00a28a80(UHelper* a, UHelper* b);
-
 // @fnv 0x00a2d680
-// src: GUESS 0x00a2d680 (confidence: low)
-bool Object_ForwardCall_00a2d680(UHelper* a, UHelper* b)
+bool __cdecl Object_ForwardCall_00a2d680(const void* left, const void* right)
 {
-    return Object_ProcessAndReturnValue_00a28a80(a, b);
+    return NiNoInterp::EqualRotation(left, right);
 }
 
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
 
-extern "C" bool __cdecl AreDataEqual(void* a, void* b);
-
 // @fnv 0x00a2a7e0
-// src: GUESS 0x00a2a7e0 (confidence: medium)
-bool __cdecl Object_AreDataEqual_Thunk(void* a, void* b) {
-    return AreDataEqual(a, b);
+bool __cdecl Object_AreDataEqual_Thunk(const void* left, const void* right)
+{
+    return NiNoInterp::EqualPosition(left, right);
 }
 
 struct FUN_00a31240_T {
@@ -4490,24 +4397,17 @@ extern KeyFn DAT_011f3ae0[][6];
 extern KeyFn DAT_011f3780[][6];
 extern KeyFn DAT_011f3810[][6];
 }
-struct NiKeyA { static void __cdecl Runtime_UpdateState_00a27470(); };
-struct NiKeyB { static void __cdecl Runtime_UpdateState_00a27470(); };
-struct NiKeyC { static void __cdecl Runtime_UpdateState_00a27470(); };
-// Stores six function pointers and a null into the KeyTables arrays at [eContent][eType].
 // @fnv 0x00a27aa0
-// src: GUESS 0x00a27aa0 (confidence: medium)
-// pdb: NiPosKey::RegisterSupportedFunctions | NiPosKey.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiPosKey::CreateFromStream
-// pdb params: eContent, eType
-void __cdecl Object_SetKeyFunctionTable(int eContent, int eType)
+void __cdecl Object_SetKeyFunctionTable(int content, int type)
 {
-    KeyTables::DAT_011f3d20[eContent][eType] = (void*)&Object_ComputeValue_00a291e0;
-    KeyTables::DAT_011f3c90[eContent][eType] = (void*)&NiKeyA::Runtime_UpdateState_00a27470;
-    KeyTables::DAT_011f3c00[eContent][eType] = (void*)&NiKeyB::Runtime_UpdateState_00a27470;
-    KeyTables::DAT_011f3b70[eContent][eType] = (void*)&NiKeyC::Runtime_UpdateState_00a27470;
-    KeyTables::DAT_011f3ae0[eContent][eType] = (void*)&AreDataEqual;
-    KeyTables::DAT_011f3780[eContent][eType] = (void*)&Object_DoNothing;
-    KeyTables::DAT_011f3810[eContent][eType] = 0;
+    const unsigned slot = content * FnvKeys::Modes + type;
+    NiNoInterp::Set(slot, FnvKeys::Curvature, NiNoInterp::Curvature);
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiNoInterp::Position);
+    NiNoInterp::Set(slot, FnvKeys::Derivative1, NiNoInterp::Position);
+    NiNoInterp::Set(slot, FnvKeys::Derivative2, NiNoInterp::Position);
+    NiNoInterp::Set(slot, FnvKeys::Equal, NiNoInterp::EqualPosition);
+    NiNoInterp::Set(slot, FnvKeys::Fill, NiNoInterp::Fill);
+    FnvKeys::registry.functions[FnvKeys::Insert][slot] = nullptr;
 }
 
 
@@ -4539,7 +4439,6 @@ void NiTrackSampling::FillRotations(void* keys, unsigned count, unsigned char st
     }
 }
 
-extern "C" unsigned char DAT_011f367d;
 extern "C" unsigned char __cdecl NiBoolKey_GenInterp(float, const void*, int, unsigned int, unsigned int*, unsigned char);
 
 // Returns the value at the first or last key when fTime is out of range, otherwise calls InterpolateBooleanKey to interpolate between keys.
@@ -4557,7 +4456,7 @@ extern "C" unsigned char __cdecl NiBoolKey_GenInterpDefault(float fTime, const v
         unsigned int uiLastIdx = 0;
         return NiBoolKey_GenInterp(fTime, pkKeys, eType, uiNumKeys, &uiLastIdx, ucSize);
     }
-    return DAT_011f367d;
+    return 0; // Same default as NiNoInterp::Boolean.
 }
 
 struct NiColorA_K { float r, g, b, a; NiColorA_K() {} };
@@ -4910,12 +4809,12 @@ namespace fnv_00a2aa50 {
 // pdb params: eContent, eType
 void NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int content, int type)
 {
-    KeyTables::DAT_011f3d20[content][type] = (void*)&Object_ComputeValue_00a291e0;
+    KeyTables::DAT_011f3d20[content][type] = (void*)&NiNoInterp::Curvature;
     KeyTables::DAT_011f3c90[content][type] = (void*)&NiLinPosKey_Interpolate;
     KeyTables::DAT_011f3c00[content][type] = (void*)&NiLinPosKey_InterpolateD1;
-    KeyTables::DAT_011f3b70[content][type] = (void*)&Runtime_UpdateState_00a27470;
+    KeyTables::DAT_011f3b70[content][type] = (void*)&NiNoInterp::Position;
     KeyTables::DAT_011f3ae0[content][type] = (void*)&Object_AreDataEqual_Thunk;
-    KeyTables::DAT_011f3780[content][type] = (void*)&Object_DoNothing;
+    KeyTables::DAT_011f3780[content][type] = (void*)&NiNoInterp::Fill;
     KeyTables::DAT_011f3810[content][type] = (void*)&NiTrackSampling::InsertLinearPosition;
 }
 }  // namespace fnv_00a2aa50
@@ -4926,14 +4825,8 @@ void* __cdecl NiTrackSampling::AllocateLinearColor(unsigned count)
     return AllocateNumericKeys<TrackColorKey>(count);
 }
 
-struct A2CC30_Shell {
-    static bool __cdecl NiBoolKey_Equal(const Helper* key0, const Helper* key1);
-};
-
 // @fnv 0x00a2cc30
-// src: GUESS 0x00a2cc30 (confidence: low)
-bool __cdecl NiBoolKey_Equal_ForwardCall_00a2cc30(int param_1, int param_2)
+bool __cdecl NiBoolKey_Equal_ForwardCall_00a2cc30(const void* left, const void* right)
 {
-    return A2CC30_Shell::NiBoolKey_Equal(reinterpret_cast<const Helper*>(param_1),
-                                      reinterpret_cast<const Helper*>(param_2));
+    return NiNoInterp::EqualBool(left, right);
 }

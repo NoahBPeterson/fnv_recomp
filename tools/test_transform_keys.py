@@ -31,7 +31,21 @@ PARTS.update({
            'void NiQuaternion::FromRotationMatrix(const NiMatrix3&'),
     ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
+    ANIM + 'nifloatkey.cpp': ('int __cdecl RegisterFloatKeyOps(',),
+    'src/gamebryo2.2/corelibs/nimain/nitimecontroller.cpp': ('void __cdecl NiNoInterp::Color(',),
+    'src/gamebryo2.2/corelibs/niconsolerenderer/niconsoledirect3dtexture.cpp': (
+        'bool __cdecl NiNoInterp::EqualColor(',),
+    'src/staging/blk_00a20000_o2_decl_variant.cpp': ('float __cdecl NiNoInterp::Curvature(',),
+    'src/generated/crt_callback_status_o2_variant.cpp': (
+        'int __cdecl CrtCallbackStatus_UpdateState_00a28cb0(', 'int NiPosKey_RegisterLoader(',
+        'int NiBoolKey_RegisterLoader(', 'int CrtCallbackStatus_FillMemory_00a299f0('),
     POSITION: (
+        *(f'void __cdecl NiNoInterp::{name}(' for name in ('Position', 'Rotation', 'Boolean')),
+        *(f'bool __cdecl NiNoInterp::Equal{name}(' for name in ('Float', 'Rotation', 'Bool')),
+        'void __cdecl RegisterCurveOps(', 'void __cdecl Object_SetKeyFunctionTable(',
+        'bool __cdecl Object_CompareHelpers_Thunk(', 'bool __cdecl Object_ForwardCall_00a2d680(',
+        'bool __cdecl NiBoolKey_Equal_ForwardCall_00a2cc30(', 'bool __cdecl Object_AreDataEqual_Thunk(',
+        'bool __cdecl Runtime_AreRecordsEqual_Thunk(',
         'NiQuaternion NiQuaternion::ScaleFourComponents(', 'inline float NiQuaternion::Dot(',
         'bool NiAnimationKey::FindKeyIndex(', 'NiQuaternion NiTrackSampling::Rotation(',
         'void NiTrackSampling::FillRotations(', 'void NiStepPosKey_DeleteArray(',
@@ -50,7 +64,7 @@ PARTS.update({
                'void* __cdecl NiTrackSampling::AllocateBezierRotation('),
     'src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp': ('void* __cdecl NiTrackSampling::AllocateTCBRotation(',),
     ANIM + 'niposkey.cpp': ('NiPoint3 PositionKeyInterpolator::InterpolatePosition(',
-                             'NiPoint3 NiTrackSampling::Position('),
+                             'NiPoint3 NiTrackSampling::Position(', 'bool __cdecl NiNoInterp::EqualPosition('),
     ANIM + 'nirotkey.cpp': ('NiQuaternion __cdecl TimedRotationKey::InterpolatePosition(',),
     ANIM + 'nianimationkey.cpp': ('void NiAnimationKey::GuaranteeKeyAtStartAndEnd(', 'void NiAnimationKey::CopySequence('),
     ANIM + 'nieulerrotkey.cpp': ('void FnvKeys::EulerKey::SetChannelValues(',),
@@ -119,7 +133,8 @@ def run(headers, optimize=False):
             prepare_selected_tree(ROOT, headers, [DATA, INTERP], 'x86')
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
-                     'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h'):
+                     'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',
+                     'NiNoInterpKeys.h'):
             if not (inc / name).is_file():
                 raise FileNotFoundError(inc / name)
         (out / 'transform_bodies.inl').write_text(bodies(), encoding='latin1')

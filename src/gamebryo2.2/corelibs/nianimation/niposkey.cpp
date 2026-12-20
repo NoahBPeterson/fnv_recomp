@@ -3,6 +3,7 @@
 #include "PointStorage.h"
 #include "niposkey_decls.h"
 #include "../../../../include/NiTrackSampling.h"
+#include "../../../../include/NiNoInterpKeys.h"
 #include <cfloat>
 
 // Finds the key interval containing time, interpolates between the lower and upper keys via DAT_011f3ca8[type], updates lastIndex and returns the result.
@@ -45,36 +46,10 @@ NiPoint3 PositionKeyInterpolator::InterpolatePosition(float fTime, PositionKeyIn
     return result;
 }
 
-struct A27760Point3
-{
-    float x;
-    float y;
-    float z;
-
-    bool operator==(const A27760Point3& pt) const
-    {
-        return x == pt.x && y == pt.y && z == pt.z;
-    }
-};
-
-struct A27760Data
-{
-    int unk00;
-    A27760Point3 m_kValue;
-};
-
-bool AreFloatsEqual(const A27760Data* pkA, const A27760Data* pkB);
-
-// Returns true when AreFloatsEqual succeeds for both records and their m_kValue points compare equal.
 // @fnv 0x00a27760
-// pdb: NiPosKey::Equal | NiPosKey.obj | retail, object-file run extension, low
-// pdb params: key0, key1
-// pdb locals: pos0, pos1
-bool AreDataEqual(const A27760Data* pkA, const A27760Data* pkB)
+bool __cdecl NiNoInterp::EqualPosition(const void* left, const void* right)
 {
-    if (!AreFloatsEqual(pkA, pkB))
-        return false;
-    return pkA->m_kValue == pkB->m_kValue;
+    return EqualPrefix<4>(left, right);
 }
 
 // @fnv 0x00a276a0

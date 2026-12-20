@@ -5,19 +5,12 @@
 #include "../../../../include/NiPersistentSrcTextureRendererData.h"
 #include "../../../../include/NiColorA.h"
 
-struct Helper
-{
-    char _0[4];
-    NiColorA _4;
-};
-bool __cdecl AreFloatsEqual(Helper const*, Helper const*);
-// Returns false if AreFloatsEqual(a, b) is false, otherwise returns the result of a->_4.operator==(b->_4).
+#include "../../../../include/NiNoInterpKeys.h"
+
 // @fnv 0x00a299c0
-bool __cdecl CompareHelpers(Helper const* apLeft, Helper const* apRight)
+bool __cdecl NiNoInterp::EqualColor(const void* left, const void* right)
 {
-    if (!AreFloatsEqual(apLeft, apRight))
-        return false;
-    return apLeft->_4.operator==(apRight->_4);
+    return EqualPrefix<5>(left, right);
 }
 
 void __fastcall NiTexture_RemoveTextureFromList(void*);

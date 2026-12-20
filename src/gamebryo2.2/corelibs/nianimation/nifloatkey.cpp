@@ -1,5 +1,5 @@
 #include "../../../../include/NiFloatKey.h"
-#include "fnv_animation_keys.h"
+#include "../../../../include/NiNoInterpKeys.h"
 #include <cfloat>
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
@@ -18,8 +18,7 @@ struct TimedAnimationKey : FloatKeyPrefixView
     float _08;
     float _0c;
 };
-bool __cdecl AreRecordsEqual(const FloatKeyPrefixView&, const FloatKeyPrefixView&);
-// Returns false if AreRecordsEqual rejects the keys, otherwise compares the two float fields of the keys for equality.
+// Bezier keys start with the timestamp and value of a plain float key.
 // @fnv 0x00a26f30
 // src: GAMEBRYO_LIB 0x00a26f30
 // pdb: NiBezFloatKey::Equal | NiBezFloatKey.obj | retail, upstream name already matches, high
@@ -29,7 +28,7 @@ bool NiBezFloatKey_Equal(const FloatKeyPrefixView& key0, const FloatKeyPrefixVie
 {
     const TimedAnimationKey* pKey1Floats = (const TimedAnimationKey*)&key1;
     const TimedAnimationKey* pKey0Floats = (const TimedAnimationKey*)&key0;
-    if (!AreRecordsEqual(key0, key1))
+    if (!NiNoInterp::EqualFloat(&key0, &key1))
         return false;
     return pKey0Floats->_08 == pKey1Floats->_08 && pKey0Floats->_0c == pKey1Floats->_0c;
 }
@@ -109,55 +108,20 @@ void WriteFloatToStream(NiStream* pStream, SObj* pObj)
     output->Write(static_cast<void*>(&pObj->v));
 }
 
-typedef void(__cdecl* BA26E20Func)(void*);
-
-void __cdecl CreateFloatKeys(void* pvKeys);
-void __cdecl DeleteFloatKeys(void* pvKeys);
-void __cdecl EqualFloatKeys(void* pvKeys);
-void __cdecl SaveFloatKeys(void* pvKeys);
-void __cdecl CopyFloatKeys(void* pvKeys);
-void __cdecl InsertFloatKey(void* pvKeys);
-void __cdecl InterpFloatKey(void* pvKeys);
-void __cdecl IsPosedFloatKey(void* pvKeys);
-
-extern bool g_bA26E20Registered;
-extern BA26E20Func g_apfnA26E20CurvesCopy[];
-extern BA26E20Func g_apfnA26E20Interp1[];
-extern BA26E20Func g_apfnA26E20Interp2[];
-extern BA26E20Func g_apfnA26E20Cubic[];
-extern BA26E20Func g_apfnA26E20Create[];
-extern BA26E20Func g_apfnA26E20Delete[];
-extern BA26E20Func g_apfnA26E20Equal[];
-extern BA26E20Func g_apfnA26E20Save[];
-extern BA26E20Func g_apfnA26E20Copy[];
-extern unsigned char g_aucA26E20KeySize[];
-extern BA26E20Func g_apfnA26E20Insert[];
-extern BA26E20Func g_apfnA26E20Interp[];
-extern BA26E20Func g_apfnA26E20IsPosed[];
-
-// Registers the float-key operations in the global function tables and key-size table, returning 1 on first registration and 0 if already registered.
 // @fnv 0x00a26e20
-// pdb: NiFloatKey::RegisterLoader | NiFloatKey.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiFloatKey::GenInterpDefault
+// NiFloatKey::RegisterLoader: the sample function leaves the output alone.
 int __cdecl RegisterFloatKeyOps()
 {
-    if (g_bA26E20Registered)
+    constexpr unsigned slot = NiAnimationKey::FLOATKEY * FnvKeys::Modes;
+    if (!NiNoInterp::RegisterStorage(slot, 2 * sizeof(float)))
         return 0;
-
-    g_bA26E20Registered = true;
-    g_apfnA26E20CurvesCopy[0] = 0;
-    g_apfnA26E20Interp1[0] = 0;
-    g_apfnA26E20Interp2[0] = 0;
-    g_apfnA26E20Cubic[0] = 0;
-    g_apfnA26E20Create[0] = CreateFloatKeys;
-    g_apfnA26E20Delete[0] = DeleteFloatKeys;
-    g_apfnA26E20Equal[0] = EqualFloatKeys;
-    g_apfnA26E20Save[0] = SaveFloatKeys;
-    g_apfnA26E20Copy[0] = CopyFloatKeys;
-    g_aucA26E20KeySize[0] = 8;
-    g_apfnA26E20Insert[0] = InsertFloatKey;
-    g_apfnA26E20Interp[0] = InterpFloatKey;
-    g_apfnA26E20IsPosed[0] = IsPosedFloatKey;
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiNoInterp::Float);
+    NiNoInterp::Set(slot, FnvKeys::Equal, NiNoInterp::EqualFloat);
+    NiNoInterp::Set(slot, FnvKeys::Fill, NiNoInterp::Fill);
+    FnvKeys::registry.functions[FnvKeys::Derivative1][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative2][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Curvature][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Insert][slot] = nullptr;
     return 1;
 }
 

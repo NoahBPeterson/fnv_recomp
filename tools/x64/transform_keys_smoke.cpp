@@ -14,7 +14,7 @@
 #define FNV64_NITARRAY_INLINE_BODIES
 #include "fnv_native_tes_array.inl"
 #include "NiStream.h"
-#include "fnv_native_nistream.h"
+#include <fnv_native_nistream.h>
 #include "NiRTTI.h"
 #include "fnv_startup_scene.h"
 #include "fnv_native_binary_stream.inl"
@@ -24,10 +24,11 @@
 #include "NiTransformKeys.h"
 #include "NiTrackSampling.h"
 #include "NiTrackStorage.h"
+#include "NiNoInterpKeys.h"
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
 #include "NiViewerStrings.h"
-#include "fnv_native_animation_tracks.inl"
+#include <fnv_native_animation_tracks.inl>
 #include "ni_clone_maps_smoke.inl"
 #include "transform_bodies.inl"
 
@@ -79,6 +80,123 @@ using Track = NiTransformInterpolator;
 void CheckBits(const NiQuaternion& got, const NiQuaternion& expected)
 {
     assert(std::memcmp(&got, &expected, sizeof(got)) == 0);
+}
+
+void __cdecl RegistrationMarker() {}
+
+template<class Function>
+Function CallbackAt(unsigned slot, FnvKeys::Operation op, Function expected)
+{
+    const auto result = FnvKeys::View<Function>{op, slot}[0];
+    assert(result == expected);
+    return result;
+}
+
+void CheckNoInterp()
+{
+    const auto saved = FnvKeys::registry;
+    auto& table = FnvKeys::registry;
+    table = {};
+    for (auto& size : table.sizes)
+        size = 0xcd;
+    for (auto& handlers : table.functions)
+        for (auto& handler : handlers)
+            handler = RegistrationMarker;
+
+    using EqualFn = bool (__cdecl*)(const void*, const void*);
+    struct Case {
+        unsigned content, stride, floats;
+        int (__cdecl* load)();
+        EqualFn equal, forward;
+    };
+    const Case cases[] = {
+        {Key::FLOATKEY, 8, 2, RegisterFloatKeyOps, NiNoInterp::EqualFloat, Runtime_AreRecordsEqual_Thunk},
+        {Key::POSKEY, 16, 4, NiPosKey_RegisterLoader, NiNoInterp::EqualPosition, Object_AreDataEqual_Thunk},
+        {Key::ROTKEY, 20, 5, CrtCallbackStatus_UpdateState_00a28cb0,
+            NiNoInterp::EqualRotation, Object_ForwardCall_00a2d680},
+        {Key::COLORKEY, 20, 5, CrtCallbackStatus_FillMemory_00a299f0,
+            NiNoInterp::EqualColor, Object_CompareHelpers_Thunk},
+        {Key::BOOLKEY, 8, 1, NiBoolKey_RegisterLoader, NiNoInterp::EqualBool, NiBoolKey_Equal_ForwardCall_00a2cc30},
+    };
+    NiStream stream;
+    bool used[FnvKeys::Entries]{};
+    for (const auto& test : cases) {
+        const unsigned slot = test.content * FnvKeys::Modes;
+        used[slot] = true;
+        assert(test.load() == 1);
+        assert(table.registered[slot] && table.sizes[slot] == test.stride);
+        assert(!table.functions[FnvKeys::Insert][slot]);
+        const auto equal = CallbackAt(slot, FnvKeys::Equal, test.equal);
+        float a[6]{}, b[6]{};
+        for (unsigned i = 0; i < test.floats; ++i) {
+            b[i] = -0.0f;
+            assert(equal(a, b) && test.forward(a, b));
+            b[i] = 2.f;
+            assert(!equal(a, b) && !test.forward(a, b));
+            b[i] = a[i] = std::numeric_limits<float>::quiet_NaN();
+            assert(!equal(a, b) && !test.forward(a, b));
+            b[i] = a[i] = 0;
+        }
+        auto* bytes = reinterpret_cast<unsigned char*>(b);
+        bytes[test.stride] = 0xab;
+        if (test.content == Key::BOOLKEY) {
+            bytes[5] = 0xef;
+            assert(equal(a, b));
+            bytes[4] = 1;
+            assert(!equal(a, b) && !test.forward(a, b));
+            bytes[4] = 0;
+        }
+        assert(equal(a, b) && test.forward(a, b));
+        assert(!CallbackAt(slot, FnvKeys::Create, NiNoInterp::Create)(stream, 2));
+        assert(!CallbackAt(slot, FnvKeys::Allocate, NiNoInterp::Allocate)(2));
+        CallbackAt(slot, FnvKeys::Save, NiNoInterp::Save)(stream, b, 1);
+        CallbackAt(slot, FnvKeys::Copy, NiNoInterp::Copy)(b, a);
+        CallbackAt(slot, FnvKeys::Delete, NiNoInterp::Delete)(b);
+        if (test.content == Key::ROTKEY)
+            CallbackAt(slot, FnvKeys::Fill, NiTrackSampling::FillRotations);
+        else if (test.content == Key::COLORKEY)
+            assert(!table.functions[FnvKeys::Fill][slot]);
+        else
+            CallbackAt(slot, FnvKeys::Fill, NiNoInterp::Fill)(b, 1, test.stride);
+        assert(bytes[test.stride] == 0xab && equal(a, b));
+        if (test.content == Key::POSKEY || test.content == Key::BOOLKEY) {
+            assert(CallbackAt(slot, FnvKeys::Curvature, NiNoInterp::Curvature)(a, 1) == 0.f);
+            for (auto op : {FnvKeys::Interpolate, FnvKeys::Derivative1, FnvKeys::Derivative2}) {
+                const bool position = test.content == Key::POSKEY;
+                const unsigned length = position ? 12 : 1;
+                std::memset(b, 0xab, sizeof b);
+                CallbackAt(slot, op, position ? NiNoInterp::Position : NiNoInterp::Boolean)(1, nullptr, nullptr, b);
+                assert(!std::memcmp(b, a, length) && bytes[length] == 0xab);
+            }
+        } else {
+            for (auto op : {FnvKeys::Derivative1, FnvKeys::Derivative2, FnvKeys::Curvature})
+                assert(!table.functions[op][slot]);
+            if (test.content == Key::ROTKEY) {
+                NiQuaternion result{2, 3, 4, 5};
+                CallbackAt(slot, FnvKeys::Interpolate, NiNoInterp::Rotation)(1, nullptr, nullptr, &result);
+                CheckBits(result, {1, 0, 0, 0});
+            } else if (test.content == Key::COLORKEY) {
+                CallbackAt(slot, FnvKeys::Interpolate, NiNoInterp::Color)(1, nullptr, nullptr, b);
+                assert(!b[0] && !b[1] && !b[2] && b[3] == 1.f);
+            } else {
+                b[0] = 9.f;
+                CallbackAt(slot, FnvKeys::Interpolate, NiNoInterp::Float)(1, nullptr, nullptr, b);
+                assert(b[0] == 9.f);
+            }
+        }
+        table.functions[FnvKeys::Equal][slot] = RegistrationMarker;
+        table.sizes[slot] = 123;
+        assert(test.load() == 0 && table.sizes[slot] == 123);
+        assert(table.functions[FnvKeys::Equal][slot] == RegistrationMarker);
+    }
+    for (unsigned slot = 0; slot < FnvKeys::Entries; ++slot) {
+        if (used[slot])
+            continue;
+        assert(table.sizes[slot] == 0xcd && !table.registered[slot]);
+        for (auto& handlers : table.functions)
+            assert(handlers[slot] == RegistrationMarker);
+    }
+    FnvKeys::registry = saved;
 }
 
 void CheckRotation(const NiQuaternion& got, const NiQuaternion& expected)
@@ -957,6 +1075,7 @@ int main()
 {
     assert(FnvMemory::Initialize());
     const auto before = NiRefObject::ms_lObjectCount;
+    CheckNoInterp();
     CheckOwnership();
     CheckStorage();
     CheckAccumulation();
@@ -970,5 +1089,5 @@ int main()
     CheckSequences();
     CheckRecordCopies();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 transform keys: lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy modes passed");
+    std::puts("Win32 transform keys: five NOINTERP registrations, lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy modes passed");
 }

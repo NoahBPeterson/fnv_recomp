@@ -85,9 +85,6 @@ def port_registration(source, path, aliases):
         return '    ' + store_slot(address, match[3])
     source = re.sub(r'(?m)^    (' + names + r')(?:\[(\d+)\])? = ([^;\n]+);', redirect, source)
     if path == OWNER:
-        # 00a29680 is shared by the no-op handlers. The create and allocate
-        # callbacks at 00e7cd40 have their correct types in the source.
-        source = re.sub(r'(?m)^extern void Object_DoNothing\(\w+\*\);\n', '', source)
         source = source.replace('void __cdecl NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int, int);',
             'namespace fnv_00a2aa50 { void NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int, int); }')
         source = source.replace('    NiLinPosKey_Interpolate_RegisterKeyTableHandlers(1, 1);',
@@ -107,7 +104,7 @@ def port_registration(source, path, aliases):
         source = source.replace(f'    {fn}(1, 5);', f'    fnv_00a2d5b0::{fn}(1, 5);')
     # Each guard belongs to a single (content, interpolation) pair.
     guards = re.compile(r'(?m)^extern (?:bool|char|unsigned char) '
-                        r'(DAT_011f36[0-9a-f]{2}|g_bA26E20Registered|g_A2AD80Initialized|FUN_00a28cb0_bRegistered);$')
+                        r'(DAT_011f36[0-9a-f]{2}|g_A2AD80Initialized);$')
     for guard in guards.findall(source):
         if path == OWNER and guard in ('DAT_011f3692', 'DAT_011f3655', 'DAT_011f3697',
                                         'DAT_011f369a', 'DAT_011f3690'):
@@ -126,17 +123,16 @@ def port_registration(source, path, aliases):
 
 
 def port_setters(source, aliases):
-    source = source.replace('void __cdecl NiBoolKey_Equal();', '')
     # The three reconstructed helpers compute a byte offset using x86
     # pointer size. Use the very same expression as a native array index.
     source = re.sub(r'(?m)^(    (?:unsigned )?int (?:idx|iVar1) = \([^;]+? \* 6\)) \* 4;'
                     r'(?=\s+\*\(void\*\*\)\()', r'\1;', source)
     source = re.sub(r'\*\(void\*\*\)\(\((?:char\*|int)\)&(DAT_011f3\w+) \+ (\w+)\) = (.*?);',
                     lambda m: store_slot(aliases[m[1]], m[3], m[2]), source)
-    source = re.sub(r'(?:KeyTables::(DAT_011f3\w+)|(g_akA291F0\w+))\[(\w+)\]\[(\w+)\] = (.*?);',
-                    lambda m: store_slot(aliases[m[1] or m[2]], m[5], m[3] + ' * 6 + ' + m[4]), source)
-    source = re.sub(r'(?m)^extern (?:(?:unsigned )?int DAT_011f3[789a-d]\w;|KeyFn DAT_011f3\w+\[\]\[6\];'
-                    r'|A291F0Func g_akA291F0\w+\[6\]\[6\];)\n', '', source)
+    source = re.sub(r'KeyTables::(DAT_011f3\w+)\[(\w+)\]\[(\w+)\] = (.*?);',
+                    lambda m: store_slot(aliases[m[1]], m[4], m[2] + ' * 6 + ' + m[3]), source)
+    source = re.sub(r'(?m)^extern (?:(?:unsigned )?int DAT_011f3[789a-d]\w;|KeyFn DAT_011f3\w+\[\]\[6\];)\n',
+                    '', source)
     return source
 
 

@@ -1,4 +1,4 @@
-# Win32 native link progress — 2026-12-14
+# Win32 native link progress — 2026-12-19
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
@@ -266,6 +266,8 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
+E282 changes animation units outside this module set; 4,065 is the last measured E281 modular result.
+
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
 E89: standalone 22-provider link clean; BS unchanged at 5,065, BS + base 4,931. Union supplies two char-pointer array methods already provided in the full link. No modular additions or duplicates. 208 header-backed Ni families with visible full-link issues, 57 modular.
@@ -353,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E282: PC 00A26E20 / 00A27B00 / 00A28CB0 / 00A299F0 / 00A294F0 register NOINTERP slots 0/6/12/18/30 exactly once. In-memory strides are 8/16/20/20/8. 00E7CD40 returns null for Create/Allocate, while 00A29680 is a callable no-op; neither is an absent entry. Only rotation uses FillRotations, color leaves Fill null. Position and Boolean use their sample operation for both derivatives. Equality compares numeric fields (not raw bits), excluding Boolean padding. Verified all five via Win32 /Od and /O2 isolated production bodies, COFF registrations and all 6,925 startup references. This does not run an animated scene.
 
 - E281: Local integration on phase-one 85676127, with recovery 710da93 imported at d73c95ab. Fresh Win32 generation showed three stale NiTimeController callers missed by earlier incremental builds. c2d66bc2 restores 00A80610 slot 42 before following the next controller, 005FB940 death-item copy at actor-data +1C, and 0060AB1B cached SHADE slot 3 with the signed 8..12 check on both eyes and texture slot 63. The latter two are verified by PC and compiled instructions, not gameplay. Win32 Lighting30, UV, cube/mesh dispatch (40 cases including controller redirection), and 6,925 CRT relocations passed. 255 Bethesda combinations duplicate-free; eight together 4,476 missing, with Gamebryo 4,269; 82-provider standalone linked.
 - E281 media: 0082FA30 writes two 260-byte paths, eight floats, two flag bytes and eighteen DWORDs, then resets the existing selector. The four source units share these globals. The two menu, two open and four worker copies reach 00406D30. Win32 test_media_state /Od and /O2 verified zero-initialization, full-length paths, stale completion, per-channel and repeated clearing. Does not prove playback: check media lock acquisition at 008304A0 separately. Keep 011DD312/313, thread state and lock out of MediaClear.
@@ -1138,6 +1142,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | strict-E280 (5 rebuilt) | 117,654 | 597 | 1,181 | Strict -24/+0: 18 callback names plus 6 dependencies, duplicate and frontier sets unchanged. All modular sets unchanged, 255 Bethesda combinations duplicate-free. |
 | int280/strict-x86 (2,986 + 3 retries) | 117,637 | 594 | 1,208 | Strict -17/+0 vs E280, duplicates -3/+0. Frontier -1/+28 behind the corrected media call. |
 | int281/strict-x86 (5 rebuilt) | 117,574 | 594 | 1,178 | Strict -63/+0 (61 globals, two copy functions); duplicates unchanged. Frontier -30/+0. |
+| int282/strict-x86 (7 rebuilt) | 117,525 | 594 | 1,178 | Strict -49/+0, duplicates and depth-six count unchanged. Repeated build with updated manifest matches all seven sets of definitions and references. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1198,6 +1203,9 @@ E281 uses a full Win32 build, with the successful three-unit retry as an explici
 
 ```powershell
 py -3 -B tools/test_media_state.py
+# With the NiObject providers already built:
+py -3 -B tools/test_transform_keys.py
+py -3 -B tools/test_transform_keys.py --optimize
 ```
 
 ```powershell
@@ -1255,7 +1263,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Check the five NOINTERP rows against the PC registry, distinguishing real null-producing callbacks from unpopulated entries. Continue to equality and stream handlers. Legacy screen-space camera and ProcessQueuedLights remain open.
+- Next: Finish the four position and rotation equality rows at 00A27BD0, 00A2AE90, 00A28EA0 and 00A2BDE0. Check each field range before stream handlers. Legacy screen-space camera and ProcessQueuedLights remain open.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

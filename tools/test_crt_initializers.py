@@ -90,6 +90,42 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         if sorted(actual) != sorted((allocate, copy, release)):
             raise ValueError(f'{arch} {handler} expected {allocate}, {copy}, {release}; got {actual}')
 
+    # NOINTERP rows are wired by the actual CRT loaders, not RegisterTrack.
+    # Inspect the /Od objects in addition to exercising the bodies at runtime.
+    def check_row(unit, symbol, expected):
+        refs = targets(unit, symbol)
+        actual = [n.split('@@')[0][1:] for n in refs if n.startswith('?') and
+                  not n.startswith(('??', '?registry@FnvKeys@@'))]
+        if sorted(actual) != sorted(expected):
+            raise ValueError(f'{arch} unexpected NOINTERP targets in {symbol}: {actual}')
+
+    storage_name = 'RegisterStorage@NiNoInterp'
+    for unit in (owners[FLOAT], owners[OWNER]):
+        check_row(unit, f'?{storage_name}@@YA_NIE@Z',
+                  [op + '@NiNoInterp' for op in ('Create', 'Save', 'Copy', 'Allocate', 'Delete')])
+    for loader, kind, setter in (
+            ('RegisterFloatKeyOps', 'Float', None),
+            ('NiPosKey_RegisterLoader', 'Position', 'Object_SetKeyFunctionTable'),
+            ('CrtCallbackStatus_UpdateState_00a28cb0', 'Rotation', None),
+            ('CrtCallbackStatus_FillMemory_00a299f0', 'Color', None),
+            ('NiBoolKey_RegisterLoader', 'Boolean', 'RegisterCurveOps')):
+        name = f'?{loader}@@YAHXZ'
+        if name not in handlers:
+            raise ValueError(f'Missing {kind} NOINTERP loader')
+        sample = kind + '@NiNoInterp'
+        compare = 'Equal' + ('Bool' if kind == 'Boolean' else kind) + '@NiNoInterp'
+        if setter:
+            check_row(owners[OWNER], name, [storage_name, setter])
+            check_row(positions, f'?{setter}@@YAXHH@Z',
+                      ['Curvature@NiNoInterp', sample, sample, sample, compare, 'Fill@NiNoInterp'])
+        else:
+            expected = [storage_name, sample, compare]
+            if kind == 'Float':
+                expected.append('Fill@NiNoInterp')
+            elif kind == 'Rotation':
+                expected.append('FillRotations@NiTrackSampling')
+            check_row(owners[FLOAT if kind == 'Float' else OWNER], name, expected)
+
     # Position loaders delegate to row setters (A2AA50, A28620, A2BAA0, A2D5B0).
     # Rotation loaders store Insert directly (A2AD80, A29110, A2C4C0, A2D810).
     modes = (
@@ -207,7 +243,7 @@ def check_registrations(arch, objects):
             if start[pos - 1] != factory or start[pos + 1] != '?RegisterObjectLoader@NiStream@@SAHPBDP6APAVNiObject@@XZ@Z':
                 raise ValueError(f'Wrong NiAnimationSDM registration for {cls}')
     print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
-          f'8 typed Insert and 33 Allocate/Copy/Delete registrations, '
+          f'5 NOINTERP rows, 8 typed Insert and 33 Allocate/Copy/Delete registrations, '
           f'71 class slots and {len(typed)} typed registrations.')
 
 

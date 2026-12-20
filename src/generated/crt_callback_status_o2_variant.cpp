@@ -7,7 +7,9 @@
 #include "original_callback_initializers.h"
 #include "../../include/NiTrackInsertion.h"
 #include "../../include/NiTrackCallbacks.h"
-void InitializeRuntimeCallbackStatus1();
+#include "../../include/NiTrackCallbacks.h"
+#include "../../include/NiNoInterpKeys.h"
+#include "../../include/NiTrackSampling.h"
 void InitializeRuntimeCallbackStatus2();
 void InitializeRuntimeCallbackStatus3635();
 void InitializeRuntimeCallbackStatus3636();
@@ -7021,54 +7023,20 @@ int __cdecl NiTCBPosKey_RegisterLoader()
 }
 }  // namespace fnv_00a2bb90
 
-typedef void(__cdecl* FUN_00a28cb0_KeyFn)();
-
-extern bool FUN_00a28cb0_bRegistered;
-extern unsigned char FUN_00a28cb0_aucKeySize[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable0[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable1[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable2[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable3[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable4[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable5[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable6[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable7[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable8[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable9[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable10[36];
-extern FUN_00a28cb0_KeyFn FUN_00a28cb0_aTable11[36];
-
-void __cdecl FUN_00a28cb0_Fn11();
-void __cdecl FUN_00a28cb0_Fn5();
-void __cdecl FUN_00a28cb0_Fn4();
-void __cdecl FUN_00a28cb0_Fn3();
-void __cdecl FUN_00a28cb0_Fn2();
-void __cdecl FUN_00a28cb0_Fn9();
-void __cdecl FUN_00a28cb0_Fn6();
-void __cdecl FUN_00a28cb0_Fn0();
-
 // @fnv 0x00a28cb0
-// src: GUESS 0x00a28cb0 (confidence: low)
-// pdb: NiRotKey::RegisterLoader | NiRotKey.obj | retail, object-file run extension, low
+// NiRotKey::RegisterLoader
 int __cdecl CrtCallbackStatus_UpdateState_00a28cb0()
 {
-    if (FUN_00a28cb0_bRegistered)
+    constexpr unsigned slot = NiAnimationKey::ROTKEY * FnvKeys::Modes;
+    if (!NiNoInterp::RegisterStorage(slot, sizeof(BasicRotationKey)))
         return 0;
-
-    FUN_00a28cb0_aTable10[4] = 0;
-    FUN_00a28cb0_aTable8[4] = 0;
-    FUN_00a28cb0_aTable1[4] = 0;
-    FUN_00a28cb0_bRegistered = true;
-    FUN_00a28cb0_aTable11[4] = FUN_00a28cb0_Fn11;
-    FUN_00a28cb0_aTable3[4] = FUN_00a28cb0_Fn3;
-    FUN_00a28cb0_aTable5[4] = FUN_00a28cb0_Fn5;
-    FUN_00a28cb0_aTable2[4] = FUN_00a28cb0_Fn2;
-    FUN_00a28cb0_aTable4[4] = FUN_00a28cb0_Fn4;
-    FUN_00a28cb0_aucKeySize[4] = 20;
-    FUN_00a28cb0_aTable7[4] = 0;
-    FUN_00a28cb0_aTable6[4] = FUN_00a28cb0_Fn6;
-    FUN_00a28cb0_aTable0[4] = FUN_00a28cb0_Fn0;
-    FUN_00a28cb0_aTable9[4] = FUN_00a28cb0_Fn9;
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiNoInterp::Rotation);
+    NiNoInterp::Set(slot, FnvKeys::Equal, NiNoInterp::EqualRotation);
+    NiNoInterp::Set(slot, FnvKeys::Fill, NiTrackSampling::FillRotations);
+    FnvKeys::registry.functions[FnvKeys::Derivative1][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative2][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Curvature][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Insert][slot] = nullptr;
     return 1;
 }
 
@@ -7163,86 +7131,29 @@ int __cdecl Object_ComputeValue_00a273a0()
     return 1;
 }
 
-extern char DAT_011f3656;
-extern char DAT_011f375e;
-extern void* DAT_011f38b8;
-extern void* DAT_011f3948;
-extern void* DAT_011f39d8;
-extern void* DAT_011f3a68;
-extern void* DAT_011f3dc8;
-
-void Callback1();
-void Callback2();
-void Callback3();
-void Callback4();
-void Callback5();
-
-void __cdecl Object_SetKeyFunctionTable(int, int);
-
 // @fnv 0x00a27b00
-// src: GAMEBRYO_LIB 0x00a27b00
-// pdb: NiPosKey::RegisterLoader | NiPosKey.obj | retail, upstream name already matches, high
 int NiPosKey_RegisterLoader()
 {
-    if (DAT_011f3656)
+    constexpr unsigned slot = NiAnimationKey::POSKEY * FnvKeys::Modes;
+    if (!NiNoInterp::RegisterStorage(slot, sizeof(LinearPositionKey)))
         return 0;
-    DAT_011f3656 = 1;
-    DAT_011f3dc8 = (void*)Callback1;
-    DAT_011f3a68 = (void*)Callback2;
-    DAT_011f39d8 = (void*)Callback3;
-    DAT_011f3948 = (void*)Callback4;
-    DAT_011f38b8 = (void*)Callback5;
-    DAT_011f375e = 0x10;
-    Object_SetKeyFunctionTable(1, 0);
+    Object_SetKeyFunctionTable(NiAnimationKey::POSKEY, NiAnimationKey::NOINTERP);
     return 1;
 }
 
-typedef void(__cdecl* S_00a294f0_Fn)();
-
-extern char DAT_011f367e;
-extern char DAT_011f3776;
-extern S_00a294f0_Fn DAT_011f3918;
-extern void* (__cdecl* DAT_011f39a8)(unsigned);
-extern S_00a294f0_Fn DAT_011f3a38;
-extern S_00a294f0_Fn DAT_011f3ac8;
-struct NiStream;
-extern void* (__cdecl* DAT_011f3e28)(NiStream&, unsigned);
-
-// The original installs one handler address into several slots, and the
-// compiler duplicated that constant at every slot, so each slot below
-// takes its own alias of the handler it stores.
-void __cdecl Object_DoNothing();
-void __cdecl FUN_00a29680_b();
-void __cdecl FUN_00a29680_c();
-// PC E7CD40 (xor eax,eax; ret) is folded across unrelated classes.
-// NOINTERP color and bool keys register null-producing callbacks, not
-// null slots. Keep both actual callback shapes distinct from Map::GetClassID.
-static void* __cdecl CreateNoInterpKeys(NiStream&, unsigned) { return nullptr; }
-static void* __cdecl AllocateNoInterpKeys(unsigned) { return nullptr; }
-void __cdecl RegisterCurveOps(int, int);
-
 // @fnv 0x00a294f0
-// src: GAMEBRYO_LIB 0x00a294f0
-// pdb: NiBoolKey::RegisterLoader | NiBoolKey.obj | retail, upstream name already matches, high
 int NiBoolKey_RegisterLoader()
 {
-    if (DAT_011f367e)
+    constexpr unsigned slot = NiAnimationKey::BOOLKEY * FnvKeys::Modes;
+    if (!NiNoInterp::RegisterStorage(slot, sizeof(TrackBoolKey)))
         return 0;
-    DAT_011f367e = 1;
-    DAT_011f3e28 = &CreateNoInterpKeys;
-    DAT_011f3ac8 = &Object_DoNothing;
-    DAT_011f3a38 = &FUN_00a29680_b;
-    DAT_011f39a8 = &AllocateNoInterpKeys;
-    DAT_011f3918 = &FUN_00a29680_c;
-    DAT_011f3776 = 8;
-    RegisterCurveOps(5, 0);
+    RegisterCurveOps(NiAnimationKey::BOOLKEY, NiAnimationKey::NOINTERP);
     return 1;
 }
 
 void __cdecl Object_ProcessEntries_00a2abc0();
 void __cdecl Runtime_ProcessEntries_00a2d690();
 void __cdecl Runtime_ForwardCall_00a2ab90();
-void __cdecl Object_ForwardCall_00a2d680();
 
 typedef void(__cdecl* A2AD80Callback)();
 
@@ -7399,7 +7310,6 @@ extern void* DAT_011f389c;
 void __cdecl NiStream_ProcessEntries_00a2cdc0();
 void __cdecl Object_WriteEnabledFlags();
 void __cdecl SelectByteByThreshold();
-void __cdecl NiBoolKey_Equal_ForwardCall_00a2cc30();
 void __cdecl Object_DoNothing();
 void __cdecl Runtime_AllocateStorage_00a2ccd0();
 
@@ -7448,7 +7358,6 @@ extern RuntimeCallbackFn DAT_011f386c;
 void __cdecl Object_ProcessEntries_00a2cf60();
 void __cdecl Runtime_ProcessEntries_00a2cfd0();
 void __cdecl SelectPayloadByThreshold();
-void __cdecl Object_CompareHelpers_Thunk();
 void __cdecl Object_ProcessAndReturnValue_00a2d000();
 
 // @fnv 0x00a2d140
@@ -7492,7 +7401,6 @@ extern void* DAT_011f3854;
 void __cdecl Object_ProcessEntries_00a2abc0();
 void __cdecl Runtime_ProcessEntries_00a2d690();
 void __cdecl SelectPayloadByThreshold();
-void __cdecl Object_ForwardCall_00a2d680();
 
 // @fnv 0x00a2d810
 // src: GUESS 0x00a2d810 (confidence: low)
@@ -7570,53 +7478,20 @@ int __cdecl Object_ComputeValue_00a2d360()
 }
 
 #include <string.h>
-struct CallbackTypeA;
-struct CallbackTypeB;
-struct CallbackTypeC;
-struct CallbackTypeD;
-struct ColorAnimationKey;
-struct Helper;
-
-extern unsigned char DAT_011f367f;
-extern int DAT_011f3d68;
-extern int DAT_011f3c48;
-extern int DAT_011f3bb8;
-extern int DAT_011f37c8;
-extern int DAT_011f3858;
-extern void* (__cdecl* volatile DAT_011f3df8)(NiStream&, unsigned);
-extern void (*volatile DAT_011f3a98)(CallbackTypeA*);
-extern void (*volatile DAT_011f3a08)(CallbackTypeB*);
-extern void* (__cdecl* volatile DAT_011f3978)(unsigned);
-extern void (*volatile DAT_011f38e8)(ColorAnimationKey*);
-extern unsigned char DAT_011f376a;
-extern int* (*volatile DAT_011f3cd8)(int, int, int, int*);
-extern bool (*volatile DAT_011f3b28)(const Helper*, const Helper*);
-extern void Object_DoNothing(CallbackTypeA*);
-extern void Object_DoNothing(CallbackTypeB*);
-extern void Object_DoNothing(ColorAnimationKey*);
-extern int* CopyGlobalsToBuffer(int, int, int, int*);
-extern bool CompareHelpers(const Helper*, const Helper*);
-
 // @fnv 0x00a299f0
-// src: GUESS 0x00a299f0 (confidence: low)
+// NiColorKey::RegisterLoader
 int CrtCallbackStatus_FillMemory_00a299f0()
 {
-    if (DAT_011f367f != 0)
+    constexpr unsigned slot = NiAnimationKey::COLORKEY * FnvKeys::Modes;
+    if (!NiNoInterp::RegisterStorage(slot, sizeof(TrackColorKey)))
         return 0;
-    DAT_011f3d68 = 0;
-    DAT_011f3c48 = 0;
-    DAT_011f3bb8 = 0;
-    DAT_011f37c8 = 0;
-    DAT_011f3858 = 0;
-    memset(&DAT_011f367f, 1, 1);
-    DAT_011f3df8 = &CreateNoInterpKeys;
-    DAT_011f3a98 = &Object_DoNothing;
-    DAT_011f3a08 = &Object_DoNothing;
-    DAT_011f3978 = &AllocateNoInterpKeys;
-    DAT_011f38e8 = &Object_DoNothing;
-    DAT_011f376a = 0x14;
-    DAT_011f3cd8 = &CopyGlobalsToBuffer;
-    DAT_011f3b28 = &CompareHelpers;
+    NiNoInterp::Set(slot, FnvKeys::Interpolate, NiNoInterp::Color);
+    NiNoInterp::Set(slot, FnvKeys::Equal, NiNoInterp::EqualColor);
+    FnvKeys::registry.functions[FnvKeys::Fill][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative1][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Derivative2][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Curvature][slot] = nullptr;
+    FnvKeys::registry.functions[FnvKeys::Insert][slot] = nullptr;
     return 1;
 }
 
@@ -7679,7 +7554,6 @@ extern void (*volatile DAT_011f385c)();
 void Object_ProcessEntries_00a2a320();
 void Runtime_ProcessEntries_00a2cfd0();
 void InterpolateQuaternion();
-void Object_CompareHelpers_Thunk();
 void Runtime_AllocateStorage_00a2a390();
 // @fnv 0x00a2a4d0
 // src: GUESS 0x00a2a4d0 (confidence: low)
