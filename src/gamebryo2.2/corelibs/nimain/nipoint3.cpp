@@ -27,6 +27,18 @@ NiPoint3 NiPoint3::ApplyScaled(float scale) const
     return result;
 }
 
+// PC 00439090 negates the exact component comparison at 004390C0.
+// Both receiver qualifications occur in the reconstruction.
+bool NiPoint3::operator!=(const NiPoint3& point) const
+{
+    return !(x == point.x && y == point.y && z == point.z);
+}
+
+bool NiPoint3::operator!=(const NiPoint3& point)
+{
+    return static_cast<const NiPoint3&>(*this) != point;
+}
+
 // PC 004B6190: the intermediate products stay on the x87 stack until
 // the final sum is stored as a float. Both reference declarations are
 // in use; neither may depend on an incidental inline emission elsewhere.

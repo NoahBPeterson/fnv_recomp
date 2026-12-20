@@ -558,11 +558,6 @@ void NiTransformInterpolator::LinkObject(NiStream& kStream)
     NiKeyBasedInterpolator::LinkObject(kStream);
 }
 
-__declspec(noinline) bool NiPoint3::operator!=(const NiPoint3& p)
-{
-    return !(x == p.x && y == p.y && z == p.z);
-}
-
 struct S00a3ffd0_PosKey : NiAnimationKey
 {
     NiPoint3 m_kPositionValue;

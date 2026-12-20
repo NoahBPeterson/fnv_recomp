@@ -361,11 +361,6 @@ inline void* NiPoint2::operator new[](size_t size)
 {
     return _g_memoryManager.Allocate(size);
 }
-inline bool NiPoint3::operator!=(const NiPoint3& point)
-{
-    return !(x == point.x && y == point.y && z == point.z);
-}
-
 inline NiColor::NiColor() {}
 inline void* NiColor::operator new[](size_t size)
 {

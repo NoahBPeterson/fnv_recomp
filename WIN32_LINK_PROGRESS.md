@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E361
+## Win32 checkpoint: E362
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,156 | **10,023** |
-| Full-game duplicate names | 617 | 588 | **29** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,155 | **10,024** |
+| Full-game duplicate names | 617 | 587 | **30** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,144 | **350** |
-| Separate modular check, with the expanded provider set (rechecked E361) | 8,057 | 4,062 | **3,995** |
+| Separate modular check, with the expanded provider set (rechecked E362) | 8,057 | 4,062 | **3,995** |
 
-Compared with E360 (905bf5d7), the strict link cleared 17 unresolved names and 0 duplicates. The six-level trace cleared 1 startup name. No new errors in any set. The modular count is a separate check.
+Compared with E361 (c46f2921), the strict link cleared 1 unresolved names and 1 duplicate. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,498 unresolved names, 9 duplicates and 37 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,481, 6 and 64 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,499 unresolved names, 10 duplicates and 37 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,482, 7 and 64 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E362: Rebuilt all 82 Gamebryo providers and 39 scene consumers in int362ni. Rechecked the complete sets in int362r/modreprobe versus int361m: Gamebryo 0 missing, with Bethesda 4,268, with IO/HK/Scene 4,062, zero duplicates at each step. The two corrected references are outside those 93 libraries.
 
 E361: Rechecked 93 unchanged input archives in int361m/modreprobe versus int360su. Gamebryo independently 0 missing, with Bethesda 4,268 and with IO/HK/Scene 4,062. All three sets unchanged, zero duplicates. The transform factory is in the full game, not these archives.
 
@@ -395,6 +397,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E362: Moved both receiver forms of NiPoint3 inequality to the point library. PC 00439090 negates exact component equality; 00a40099 and 008ccd39/6c use the same function. Rebuilt transform, old screen, point and projectile units; only the point unit now owns the definitions. The strict link removed precisely the missing const and duplicate non-const names. Win32 menu/scene tests with the rebuilt provider exercised both receivers on signed zero, all axes, small differences and NaN; 28 invalid scene layouts rejected.
 - E361: Restored NiTransformInterpolator slot 58 at 00a403f0 and the real deleting destructor. PC 00a3f7b0 resolves the data ID in LoadBinary, leaving the queued link untouched. CopyMembers registers the clone and retains the data and key indices but not the time or pose cache. The Win32 transform suite passed /Od and /O2: factory, immediate and null references, exact 36-byte output, all eight old-format validity patterns, virtual equality and clone ownership. Checked 6,925 callback relocations, 71 slots and 30 typed registrations on the strict inputs. Data payload methods and time-range copies remain separate work.
 - E360: Restored NiUVData at animation slot 60 and RTTI 011f3f10. Removed the shadow allocation, raw dispatch table and mismatched key helpers; all four independent tracks use the Gamebryo float-key callbacks. The Win32 UV test in both modes verified an exact 164-byte mixed-mode payload, non-destructive zero-count reads, shared data on clone, viewer order, comparison, replacement and cleanup. TCB equality includes both derived tangents per PC 00a2c550 while the stream omits them. Optimized transform tests passed; 6,925 callbacks, 71 slots and 29 typed registrations verified on the final objects. No gameplay claim.
 - E359: Connected the NiUVController factory at slot 59 (PC 00a45f50). Replaced the hard-coded dispatch table, temporary construction class and guessed clone signature. The UV test now compiles the entire controller source; both Win32 default and /O2 runs verified the shared tracks, data-less indices, clone map, timing, dirty flag and release counts. The viewer test passed with newly generated headers after the minimal tree omitted a blend helper. All 6,925 callbacks, 71 slots and 28 typed registrations checked on the final objects. The missing factory cleared from startup. No rendering or gameplay claim.
@@ -1413,6 +1416,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int359m/strict-x86 (3 rebuilt) | 116,183 | 588 | 1,146 | Strict -6/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,471/-9/-35. LNK1120 remains. |
 | int360m/strict-x86 (5 rebuilt) | 116,173 | 588 | 1,145 | Strict -10/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,481/-9/-36. LNK1120 remains. |
 | int361m/strict-x86 (2 rebuilt) | 116,156 | 588 | 1,144 | Strict -17/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,498/-9/-37. LNK1120 remains. |
+| int362m/strict-x86 (4 rebuilt) | 116,155 | 587 | 1,144 | Strict -1/+0 names, -1/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,499/-10/-37. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1533,7 +1537,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Consolidate PC 00439090 point inequality in NiPoint3 for both const and non-const callers, then check NiTransformData (legacy NiKeyframeData alias) and its sequence extraction.
+- Next: Restore NiTransformData at both NiKeyframeData and NiTransformData registration slots, then verify stream order, key ownership and extraction of a time range.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

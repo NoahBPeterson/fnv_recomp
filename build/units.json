@@ -311816,6 +311816,8 @@
     }
    ],
    "symbols": {
+    "??9NiPoint3@@QAE_NABV0@@Z": "0x00439090",
+    "??9NiPoint3@@QBE_NABV0@@Z": "0x00439090",
     "??_C@_0BA@ONIEEHIJ@?$CFs?5?$DN?5?$CI?$CFg?0?$CFg?0?$CFg?$CJ?$AA@": "0x0109aff4",
     "?BuildSqrtLut@@YAPAIXZ": "0x00a59b50",
     "?_NiMalloc_00aa1070@@YAPAXI@Z": "0x00aa1070",

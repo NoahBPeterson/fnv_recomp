@@ -146,6 +146,18 @@ void checkPointMath()
     }
     const float ones[3] = {1, 1, 1};
     assert(!std::memcmp(&NiPoint3::UNIT_ALL, ones, sizeof(ones)));
+    // Both Win32 receivers reach 00439090 (exact comparison, no epsilon).
+    NiPoint3 testPoint(0, 0, 0);
+    const NiPoint3& readOnly = testPoint;
+    const NiPoint3 minusZero(-0.f, 0.f, -0.f);
+    assert(!(testPoint != minusZero) && !(readOnly != minusZero));
+    for (auto axis : axes)
+        assert(testPoint != *axis && readOnly != *axis);
+    testPoint.y = (std::numeric_limits<float>::min)();
+    assert(testPoint != minusZero && readOnly != minusZero);
+    testPoint.y = std::numeric_limits<float>::quiet_NaN();
+    assert(testPoint != testPoint && readOnly != testPoint);
+
     const auto scaled = NiPoint3::UNIT_X.ApplyScaled(-2.5f);
     const float negativeX[3] = {-2.5f, -0.0f, -0.0f};
     assert(!std::memcmp(&scaled, negativeX, sizeof(scaled)));
