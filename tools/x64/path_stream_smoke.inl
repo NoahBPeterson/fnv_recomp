@@ -12,6 +12,15 @@ void checkPathFrames()
     bind(NiAnimationKey::STEPKEY, sizeof(PositionKeyInterpolator), NiStepPosKey_InterpolateD1, NiNoInterp::Position);
     bind(NiAnimationKey::BEZKEY, sizeof(BezierPositionKey), NiBezPosKey_InterpolateD1, NiBezPosKey_InterpolateD2);
     bind(NiAnimationKey::TCBKEY, sizeof(TCBPositionKey), NiTCBPosKey_InterpolateD1, NiTCBPosKey_InterpolateD2);
+    auto set = [](auto mode, auto sample, auto curve) {
+        const unsigned slot = NiAnimationKey::POSKEY * FnvKeys::Modes + mode;
+        FnvKeys::Set(slot, FnvKeys::Interpolate, sample);
+        FnvKeys::Set(slot, FnvKeys::Curvature, curve);
+    };
+    set(NiAnimationKey::LINKEY, NiLinPosKey_Interpolate, NiNoInterp::Curvature);
+    set(NiAnimationKey::STEPKEY, NiStepPosKey_Interpolate, NiNoInterp::Curvature);
+    set(NiAnimationKey::BEZKEY, NiBezPosKey_Interpolate, NiBezPosKey_ComputeMaxCurvature);
+    set(NiAnimationKey::TCBKEY, NiTCBPosKey_Interpolate, NiTCBPosKey_ComputeMaxCurvature);
 
     constexpr PointStorage x{1, 0, 0}, y{0, 1, 0}, z{0, 0, 1}, nx{-1, 0, 0}, ny{0, -1, 0}, nz{0, 0, -1};
     auto expect = [](NiPathInterpolator& path, unsigned first, unsigned second, float t,
@@ -52,6 +61,8 @@ void checkPathFrames()
     expect(path, 2, 3, .5f, z, y, nx);
     data->SetKeys(points, 3, NiAnimationKey::STEPKEY);
     expect(path, 0, 1, .5f, nx, ny, z);
+    assert(path.GenPathInterp(0, 1, .999f).x == 0.f);
+    assert(path.GenPathInterp(0, 1, 1.f).x == 1.f);
 
     // Smoothing blends the normals, retaining the original tangent and the raw cross product.
     data->SetKeys(points, 3, NiAnimationKey::LINKEY);
@@ -72,6 +83,18 @@ void checkPathFrames()
     curve[1].in = {2.f, 5.f, 0.f};
     data->SetKeys(reinterpret_cast<PositionKeyInterpolator*>(curve), 2, NiAnimationKey::BEZKEY);
     path.m_fSmoothing = 0.f;
+    auto checkCubic = [&] {
+        const auto mid = path.GenPathInterp(0, 1, .5f);
+        assert(mid.x == 1.f && mid.y == .375f && mid.z == 0.f);
+        const FnvKeys::View<decltype(&NiNoInterp::Curvature)> curveFn{
+            FnvKeys::Curvature, NiAnimationKey::POSKEY * FnvKeys::Modes};
+        const auto measure = curveFn[data->m_eType];
+        assert(measure(data->m_pkKeys, 1) == 0.f);
+        // Maximum over the PC's 21 samples is at j=6, where t=.3.
+        const float expected = 2.f * 3.8f / (4.f + .87f * .87f);
+        assert(std::fabs(measure(data->m_pkKeys, 2) - expected) < 1.e-5f);
+    };
+    checkCubic();
     const float q = 1.f / std::sqrt(113.f);
     expect(path, 0, 1, .5f, {8 * q, 7 * q, 0}, {7 * q, -8 * q, 0}, nz);
     path.m_uFlags = 0x0c;
@@ -85,11 +108,13 @@ void checkPathFrames()
 
     // Same polynomial as the Bézier test, but the TCB coefficients start 12 bytes later.
     TCBPositionKey tcb[2]{};
+    tcb[0].value = {0.f, 0.f, 0.f};
     tcb[0].outTangent = {2.f, 0.f, 0.f};
     tcb[0].quadratic = {0.f, 1.f, 0.f};
     tcb[0].cubic = {0.f, 1.f, 0.f};
     tcb[1].time = 1.f;
     data->SetKeys(reinterpret_cast<PositionKeyInterpolator*>(tcb), 2, NiAnimationKey::TCBKEY);
+    checkCubic();
     path.m_uFlags = 4;
     path.m_sFollowAxis = 0;
     expect(path, 0, 1, .5f, {8 * q, 7 * q, 0}, {7 * q, -8 * q, 0}, nz);
@@ -180,6 +205,28 @@ void checkPathStreams()
         roundTrip(none, 2);
         roundTrip(none, none);
         roundTrip(1, 2);
+
+        // Link a straight segment followed by the bend from checkPathFrames.
+        // The stored banking scale must come from the second segment.
+        constexpr unsigned bezier = FnvKeys::Modes * NiAnimationKey::POSKEY + NiAnimationKey::BEZKEY;
+        auto& curvature = FnvKeys::registry.functions[FnvKeys::Curvature][bezier];
+        const auto oldCurvature = curvature;
+        FnvKeys::Set(bezier, FnvKeys::Curvature, NiBezPosKey_ComputeMaxCurvature);
+        BezierPositionKey bend[3]{};
+        bend[0].time = -1.f;
+        bend[0].pos.x = -2.f;
+        bend[0].out.x = bend[1].in.x = bend[1].out.x = 2.f;
+        bend[1].extra[1] = bend[1].extra[4] = 1.f;
+        bend[2].time = 1.f;
+        bend[2].pos = {2.f, 2.f, 0.f};
+        bend[2].in = {2.f, 5.f, 0.f};
+        position->m_pkKeys = reinterpret_cast<PositionKeyInterpolator*>(bend);
+        position->m_uiNumKeys = 3;
+        position->m_eType = NiAnimationKey::BEZKEY;
+        position->m_ucKeySize = sizeof(bend[0]);
+        roundTrip(1, 2);
+        assert(std::fabs(path->m_fPathLength - 1.59768f) < 1.e-5f);
+        curvature = oldCurvature;
 
         // The position track does not contribute to the playback interval.
         PositionKeyInterpolator points[3]{};

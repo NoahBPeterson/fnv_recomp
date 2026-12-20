@@ -57,7 +57,8 @@ int main() {
 '''
 
 
-def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rotations, bool_loader):
+def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rotations, bool_loader,
+                          linear_curves, cubic_curves):
     """Check numeric key storage, stream and insertion callback ABIs in the MSVC objects."""
     def definition(obj, name):
         matches = [s for s in obj.symbols if s and s.storage == 2 and s.section > 0 and s.name == name]
@@ -182,6 +183,13 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         d1 = f'?Ni{prefix}PosKey_InterpolateD1' + signature
         d2 = ('?Position@NiNoInterp' if layout == 'Basic' else f'?Ni{prefix}PosKey_InterpolateD2') + signature
         references = targets(positions, helper)
+        sample = f'?Ni{prefix}PosKey_Interpolate' + signature
+        curve = ('?Curvature@NiNoInterp' if layout == 'Basic' else f'?Ni{prefix}PosKey_ComputeMaxCurvature')
+        curve += f'@@YAM{const_ptr}XI@Z'
+        definition(positions, sample)
+        definition(linear_curves if layout == 'Basic' else cubic_curves, curve)
+        if references.count(sample) != 1 or references.count(curve) != 1:
+            raise ValueError(f'{arch} {helper} expected {sample} and {curve}')
         for derivative in (d1, d2):
             definition(positions, derivative)
             if references.count(derivative) != 1:
@@ -260,7 +268,9 @@ def check_registrations(arch, objects):
     check_track_callbacks(arch, required, owners, read(STAGING),
                           read('src/staging/blk_00a20000_o2_noehsc_variant.cpp'),
                           read('src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp'),
-                          read('src/gamebryo2.2/corelibs/niconsolerenderer/niconsolepersistentsrctexturerendererdata.cpp'))
+                          read('src/gamebryo2.2/corelibs/niconsolerenderer/niconsolepersistentsrctexturerendererdata.cpp'),
+                          read('src/staging/blk_00a20000_o2_decl_variant.cpp'),
+                          read('src/staging/blk_00a20000_od_o2_nood_variant.cpp'))
 
     sdm = read(ANIM + 'nianimationsdm.cpp')
     init = next(s for s in sdm.symbols if s and s.name == '?NiAnimationSDM_Init@@YAXXZ' and s.section > 0)
@@ -303,7 +313,8 @@ def check_registrations(arch, objects):
             if start[pos - 1] != factory or start[pos + 1] != '?RegisterObjectLoader@NiStream@@SAHPBDP6APAVNiObject@@XZ@Z':
                 raise ValueError(f'Wrong NiAnimationSDM registration for {cls}')
     print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
-          f'5 NOINTERP rows, 4 curve comparisons, 11 typed stream pairs and slots, '
+          f'5 NOINTERP rows, 4 position sampling/derivative/curvature rows, '
+          f'4 curve comparisons, 11 typed stream pairs and slots, '
           f'9 typed Insert, STEP Boolean interpolation and 33 Allocate/Copy/Delete registrations, '
           f'71 class slots and {len(typed)} typed registrations.')
 

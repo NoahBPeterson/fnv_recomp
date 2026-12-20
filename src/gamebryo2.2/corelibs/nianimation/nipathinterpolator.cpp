@@ -460,7 +460,7 @@ void NiPathInterpolator::LinkObject(NiStream& stream)
         SetConstantVelocityData();
     if (m_spPathData && m_spPathData->m_uiNumKeys)
     {
-        using Curvature = float (__cdecl*)(PositionKeyInterpolator*, unsigned);
+        using Curvature = float (__cdecl*)(const void*, unsigned);
         const FnvKeys::View<Curvature> curve{FnvKeys::Curvature, NiAnimationKey::POSKEY * FnvKeys::Modes};
         m_fPathLength = curve[m_spPathData->m_eType](m_spPathData->m_pkKeys, m_spPathData->m_uiNumKeys);
     }

@@ -5968,146 +5968,49 @@ struct WaveController
     void UpdateWaveChannel(int channel, short* output, unsigned int delta);
 };
 
+#include "../../include/NiPositionCallbacks.h"
 #include <math.h>
-struct Spl_a28060_Pt
-{
-    float x, y, z;
-    Spl_a28060_Pt()
-    {}
-    Spl_a28060_Pt(float fx, float fy, float afDepth) : x(fx), y(fy), z(afDepth)
-    {}
-    Spl_a28060_Pt Cross(const Spl_a28060_Pt& p) const
-    {
-        return Spl_a28060_Pt(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
-    }
-    float SqrLength() const
-    {
-        return x * x + y * y + z * z;
-    }
-    float Length() const
-    {
-        return sqrtf(x * x + y * y + z * z);
-    }
-};
-struct Spl_a28060_Key
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-};
-extern int DAT_011a7ed4;
-extern float DAT_011f3658;
-void __cdecl NiBezPosKey_InterpolateD1(float fTime, Spl_a28060_Key* pKey0, Spl_a28060_Key* pKey1, Spl_a28060_Pt* pResult);
-void __cdecl NiBezPosKey_InterpolateD2(float fTime, Spl_a28060_Key* pKey0, Spl_a28060_Key* pKey1, Spl_a28060_Pt* pResult);
 
-// @fnv 0x00a28060
-// src: GAMEBRYO_LIB 0x00a28060
-// pdb: NiBezPosKey::ComputeMaxCurvature | NiBezPosKey.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys
-// pdb locals: fMaxCurvature, pkBezPosKeys, uiI, pBez1, pBez0, uiJ, d1, fTime, d2, fCurvature
-float __cdecl NiBezPosKey_ComputeMaxCurvature(Spl_a28060_Key* pkKeys, int uiNumKeys)
+// The PC image stores 20 intervals at 011A7ED4. Startup FB49D0 writes
+// their reciprocal to 011F3658. These are the only two consumers.
+template<class Key, class Derivative>
+static float MaxPositionCurvature(const void* data, unsigned count, Derivative first, Derivative second)
 {
-    float fScaledValue = 0.0f;
-    for (unsigned int i = 0; i < (unsigned int)(uiNumKeys - 1); i++)
+    constexpr int intervals = 20;
+    constexpr float step = 1.0f / intervals;
+    const auto* keys = static_cast<const Key*>(data);
+    float maximum = 0.0f;
+    for (unsigned i = 0; i < count - 1; ++i)
     {
-        Spl_a28060_Key* a = &pkKeys[i];
-        Spl_a28060_Key* b = &pkKeys[i + 1];
-        for (int j = 0; j <= DAT_011a7ed4; j++)
+        const auto* a = reinterpret_cast<const NiAnimationKey*>(keys + i);
+        const auto* b = reinterpret_cast<const NiAnimationKey*>(keys + i + 1);
+        for (int sample = 0; sample <= intervals; ++sample)
         {
-            float t = j * DAT_011f3658;
-            Spl_a28060_Pt d1, d2;
-            NiBezPosKey_InterpolateD1(t, a, b, &d1);
-            NiBezPosKey_InterpolateD2(t, a, b, &d2);
-            float v = d1.Cross(d2).Length() / d1.SqrLength();
-            if (v > fScaledValue)
-                fScaledValue = v;
+            const float time = sample * step;
+            PointStorage v, w;
+            first(time, a, b, &v);
+            second(time, a, b, &w);
+            const float x = v.y * w.z - v.z * w.y;
+            const float y = v.z * w.x - v.x * w.z;
+            const float z = v.x * w.y - v.y * w.x;
+            const float ratio = sqrtf(x * x + y * y + z * z) / (v.x * v.x + v.y * v.y + v.z * v.z);
+            if (ratio > maximum)
+                maximum = ratio;
         }
     }
-    return fScaledValue;
+    return maximum;
 }
 
-struct Spl_a2b6d0_Pt
+// @fnv 0x00a28060
+// pdb: NiBezPosKey::ComputeMaxCurvature
+float __cdecl NiBezPosKey_ComputeMaxCurvature(const void* keys, unsigned count)
 {
-    float x, y, z;
-    Spl_a2b6d0_Pt()
-    {}
-    Spl_a2b6d0_Pt(float fx, float fy, float afDepth) : x(fx), y(fy), z(afDepth)
-    {}
-    Spl_a2b6d0_Pt Cross(const Spl_a2b6d0_Pt& p) const
-    {
-        return Spl_a2b6d0_Pt(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
-    }
-    float SqrLength() const
-    {
-        return x * x + y * y + z * z;
-    }
-    float Length() const
-    {
-        return sqrtf(x * x + y * y + z * z);
-    }
-};
-struct Spl_a2b6d0_Key
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-};
-extern int DAT_011a7ed4;
-extern float DAT_011f3658;
-void __cdecl ComputeInterpolatedPosition(float t, Spl_a2b6d0_Key* a, Spl_a2b6d0_Key* b, Spl_a2b6d0_Pt* out);
-void __cdecl NiTCBPosKey_InterpolateD2(float t, Spl_a2b6d0_Key* a, Spl_a2b6d0_Key* b, Spl_a2b6d0_Pt* out);
+    return MaxPositionCurvature<BezierPositionKey>(keys, count, NiBezPosKey_InterpolateD1, NiBezPosKey_InterpolateD2);
+}
 
 // @fnv 0x00a2b6d0
-// src: GAMEBRYO_LIB 0x00a2b6d0
-// pdb: NiTCBPosKey::ComputeMaxCurvature | NiTCBPosKey.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys
-// pdb locals: pkTCBPosKeys, fMaxCurvature, uiI, pTCB0, pTCB1, uiJ, d1, fTime, d2, fCurvature
-float __cdecl NiTCBPosKey_ComputeMaxCurvature(Spl_a2b6d0_Key* pkKeys, int uiNumKeys)
+// pdb: NiTCBPosKey::ComputeMaxCurvature
+float __cdecl NiTCBPosKey_ComputeMaxCurvature(const void* keys, unsigned count)
 {
-    float fScaledValue = 0.0f;
-    for (unsigned int i = 0; i < (unsigned int)(uiNumKeys - 1); i++)
-    {
-        Spl_a2b6d0_Key* a = &pkKeys[i];
-        Spl_a2b6d0_Key* b = &pkKeys[i + 1];
-        for (int j = 0; j <= DAT_011a7ed4; j++)
-        {
-            float t = j * DAT_011f3658;
-            Spl_a2b6d0_Pt d1, d2;
-            ComputeInterpolatedPosition(t, a, b, &d1);
-            NiTCBPosKey_InterpolateD2(t, a, b, &d2);
-            float v = d1.Cross(d2).Length() / d1.SqrLength();
-            if (v > fScaledValue)
-                fScaledValue = v;
-        }
-    }
-    return fScaledValue;
+    return MaxPositionCurvature<TCBPositionKey>(keys, count, NiTCBPosKey_InterpolateD1, NiTCBPosKey_InterpolateD2);
 }

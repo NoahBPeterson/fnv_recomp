@@ -591503,7 +591503,7 @@
     },
     {
      "address": "0x00a27c80",
-     "symbol": "?EvaluateCubicKey@@YAXMABUA27C80CubicKey@@IAAVA27C80Point3@@@Z",
+     "symbol": "?NiBezPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z",
      "size": 221
     },
     {
@@ -591773,7 +591773,7 @@
     },
     {
      "address": "0x00a2af70",
-     "symbol": "?NiTCBPosKey_Interpolate@@YAXMPAUS_00a2af70_P@@HPAUS_00a2af70_V@@@Z",
+     "symbol": "?NiTCBPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z",
      "size": 221
     },
     {
@@ -591993,7 +591993,7 @@
     },
     {
      "address": "0x00a2d3f0",
-     "symbol": "?SelectKeyVec@@YAXMPBUKeyData@@0PAUKeyOut@@@Z",
+     "symbol": "?NiStepPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z",
      "size": 43
     },
     {
@@ -592239,15 +592239,14 @@
     "?DestroyFixedStringMap@FUN_00a2e790_StandIn@@QAEPAXE@Z": "0x00a2e790",
     "?NiEulerRotKey_FillDerivedVals@fnv_00a29e00@@YAXPAX@Z": "0x00a29e00",
     "?Equals@FUN_00a305e0_cls@@QAE_NPBD@Z": "0x00a305e0",
-    "?EvaluateCubicKey@@YAXMABUA27C80CubicKey@@IAAVA27C80Point3@@@Z": "0x00a27c80",
-    "?EvaluateCubicKey@@YAXXZ": "0x00a27c80",
+    "?NiBezPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a27c80",
     "?Exp@TQuat@@SA?AU1@ABU1@@Z": "0x00a88970",
     "?LoadBaseAndMemberValue@FUN_00a2c9d0_cls@@QAEXPAUS_00a2c9d0_Owner@@@Z": "0x00a26eb0",
-    "?NiBezPosKey_ComputeMaxCurvature@@YAXXZ": "0x00a28060",
+    "?NiBezPosKey_ComputeMaxCurvature@@YAMPBXI@Z": "0x00a28060",
     "?NiBoolKey_Equal@@YAXXZ": "0x00a291a0",
     "?NiLinFloatKey_Interpolate@@YAXMPBVNiPoint3@@0PAM@Z": "0x00a2a560",
-    "?NiTCBPosKey_Interpolate@@YAXXZ": "0x00a2af70",
-    "?NiTCBPosKey_ComputeMaxCurvature@@YAXXZ": "0x00a2b6d0",
+    "?NiTCBPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a2af70",
+    "?NiTCBPosKey_ComputeMaxCurvature@@YAMPBXI@Z": "0x00a2b6d0",
     "?NiTCBFloatKey_CalculateDVals@@YAXPAUKey@@MMMM@Z": "0x00a2c6a0",
     "?LoadBaseAndThreeValues@KeyframeElement@@QAEXPAX@Z": "0x00a2c9d0",
     "?ReleaseReference_00a2dd10@FNVHolder@@QAEXXZ": "0x00a2dd10",
@@ -592284,8 +592283,7 @@
     "?ReleaseRefs@FUN_00a30700_T@@QAEXXZ": "0x00a30700",
     "?RemoveAll@?$NiTMapBase@V?$NiTPointerAllocator@I@@PBDPAVNiControllerSequence@@@@QAEXXZ": "0x00b601a0",
     "?RemoveAll@NiTFixedStringMap_NiAVObject___@@QAEXXZ": "0x00aa01f0",
-    "?SelectKeyVec@@YAXMPBUKeyData@@0PAUKeyOut@@@Z": "0x00a2d3f0",
-    "?SelectKeyVec@fnv_00a2d5b0@@YAXXZ": "0x00a2d3f0",
+    "?NiStepPosKey_Interpolate@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a2d3f0",
     "?SelectPayloadByThreshold@@YAXMPAUFUN_00a2cf20_Value@@0PAUFUN_00a2cf20_Payload@@@Z": "0x00a2cf20",
     "?SetValues@NiQuaternion@@QAEXMMMM@Z": "0x00a6db50",
     "?NiEulerRotKey_Insert@@YA_NMPAPAXPAH@Z": "0x00a29e40",
@@ -593202,23 +593200,23 @@
    "functions": [
     {
      "address": "0x00a28060",
-     "symbol": "?NiBezPosKey_ComputeMaxCurvature@@YAMPAUSpl_a28060_Key@@H@Z",
+     "symbol": "?NiBezPosKey_ComputeMaxCurvature@@YAMPBXI@Z",
      "size": 372
     },
     {
      "address": "0x00a2b6d0",
-     "symbol": "?NiTCBPosKey_ComputeMaxCurvature@@YAMPAUSpl_a2b6d0_Key@@H@Z",
+     "symbol": "?NiTCBPosKey_ComputeMaxCurvature@@YAMPBXI@Z",
      "size": 372
     }
    ],
    "symbols": {
-    "?ComputeInterpolatedPosition@@YAXMPAUSpl_a2b6d0_Key@@0PAUSpl_a2b6d0_Pt@@@Z": "0x00a2b050",
-    "?DAT_011a7ed4@@3HA": "0x011a7ed4",
-    "?DAT_011f3658@@3MA": "0x011f3658",
-    "?NiBezPosKey_InterpolateD1@@YAXMPAUSpl_a28060_Key@@0PAUSpl_a28060_Pt@@@Z": "0x00a27d60",
-    "?NiBezPosKey_InterpolateD2@@YAXMPAUSpl_a28060_Key@@0PAUSpl_a28060_Pt@@@Z": "0x00a27e40",
-    "?NiTCBPosKey_InterpolateD2@@YAXMPAUSpl_a2b6d0_Key@@0PAUSpl_a2b6d0_Pt@@@Z": "0x00a2b130",
-    "__CIsqrt": "0x00ec6040"
+    "?NiTCBPosKey_InterpolateD1@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a2b050",
+    "?NiBezPosKey_InterpolateD1@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a27d60",
+    "?NiBezPosKey_InterpolateD2@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a27e40",
+    "?NiTCBPosKey_InterpolateD2@@YAXMPBVNiAnimationKey@@0PAX@Z": "0x00a2b130",
+    "__CIsqrt": "0x00ec6040",
+    "?NiBezPosKey_ComputeMaxCurvature@@YAMPBXI@Z": "0x00a28060",
+    "?NiTCBPosKey_ComputeMaxCurvature@@YAMPBXI@Z": "0x00a2b6d0"
    }
   },
   {

@@ -1,5 +1,5 @@
 #include "../../include/NiFloatKey.h"
-#include "../../include/NiTrackRecords.h"
+#include "../../include/NiPositionCallbacks.h"
 #include "../../include/NiTrackStorage.h"
 #include "../../include/NiTrackStream.h"
 #include "NiBoolTrack.h"
@@ -318,16 +318,6 @@ FUN_00a29a70::FUN_00a29a70()
     *(char*)((char*)this + 0x2e) = 0;
 }
 
-// All position derivatives use the animation table's four-argument callback ABI.
-decltype(NiNoInterp::Position) NiStepPosKey_InterpolateD1;
-decltype(NiNoInterp::Position) NiBezPosKey_InterpolateD1;
-decltype(NiNoInterp::Position) NiBezPosKey_InterpolateD2;
-decltype(NiNoInterp::Position) NiTCBPosKey_InterpolateD1;
-decltype(NiNoInterp::Position) NiTCBPosKey_InterpolateD2;
-
-void __cdecl NiTCBPosKey_Interpolate();
-void __cdecl NiTCBPosKey_ComputeMaxCurvature();
-
 // Stores seven function pointers into seven global tables at the slot computed from a and b.
 // @fnv 0x00a2baa0
 // src: GUESS 0x00a2baa0 (confidence: medium)
@@ -434,9 +424,6 @@ void NiTrackStream::ReadPosition(NiStream& stream, float& time, float& x, float&
     Read(stream, z);
 }
 
-void EvaluateCubicKey();
-void NiBezPosKey_ComputeMaxCurvature();
-
 extern int DAT_011f3d20;
 extern int DAT_011f3c90;
 extern int DAT_011f3c00;
@@ -453,7 +440,7 @@ void NiBezPosKey_RegisterSupportedFunctions(int eContent, int eType)
 {
     int iVar1 = (eType + eContent * 6) * 4;
     *(void**)((char*)&DAT_011f3d20 + iVar1) = (void*)NiBezPosKey_ComputeMaxCurvature;
-    *(void**)((char*)&DAT_011f3c90 + iVar1) = (void*)EvaluateCubicKey;
+    *(void**)((char*)&DAT_011f3c90 + iVar1) = (void*)NiBezPosKey_Interpolate;
     *(void**)((char*)&DAT_011f3c00 + iVar1) = (void*)NiBezPosKey_InterpolateD1;
     *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)NiBezPosKey_InterpolateD2;
     *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)NiTrackSampling::EqualBezierPosition;
@@ -503,7 +490,6 @@ void __cdecl NiAnimationKey_SaveToStream(SStream* stream, SObj* pkKeys, unsigned
 }
 
 namespace fnv_00a2d5b0 {
-void __cdecl SelectKeyVec();
 extern unsigned int DAT_011f3d20;
 extern unsigned int DAT_011f3c90;
 extern unsigned int DAT_011f3c00;
@@ -521,7 +507,7 @@ void NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers(int param_1, int param_
 {
     int iVar1 = (param_2 + param_1 * 6) * 4;
     *(void**)((char*)&DAT_011f3d20 + iVar1) = (void*)&NiNoInterp::Curvature;
-    *(void**)((char*)&DAT_011f3c90 + iVar1) = (void*)&SelectKeyVec;
+    *(void**)((char*)&DAT_011f3c90 + iVar1) = (void*)&::NiStepPosKey_Interpolate;
     *(void**)((char*)&DAT_011f3c00 + iVar1) = (void*)&::NiStepPosKey_InterpolateD1;
     *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)&::NiNoInterp::Position;
     *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)&Object_AreDataEqual_Thunk;
@@ -758,32 +744,18 @@ void* __cdecl NiTrackSampling::AllocateBezierPosition(unsigned count)
     return AllocateNumericKeys<BezierPositionKey>(count);
 }
 
-class A27C80Point3 {
-public:
-    float x, y, z;
-
-    A27C80Point3() {}
-    A27C80Point3(float fX, float fY, float fZ) : x(fX), y(fY), z(fZ) {}
-
-    A27C80Point3 operator+(const A27C80Point3& pt) const { return A27C80Point3(x + pt.x, y + pt.y, z + pt.z); }
-    A27C80Point3 operator*(float fScalar) const { return A27C80Point3(x * fScalar, y * fScalar, z * fScalar); }
-};
-
-struct A27C80CubicKey {
-    float m_fTime;
-    A27C80Point3 m_kValue;
-    A27C80Point3 m_kTangent;
-    A27C80Point3 m_kB;
-    A27C80Point3 m_kC;
-    A27C80Point3 m_kCubicCoefficient;
-};
-
 // @fnv 0x00a27c80
 // pdb: NiBezPosKey::Interpolate | NiBezPosKey.obj | debug, object-file run extension, low
 // pdb params: fTime, pKey0, pKey1, pResult
 // pdb locals: pBezKey0
-void EvaluateCubicKey(float fTime, const A27C80CubicKey& kKey, unsigned int uiUnused, A27C80Point3& kResult) {
-    kResult = kKey.m_kValue + (kKey.m_kB + (kKey.m_kC + kKey.m_kCubicCoefficient * fTime) * fTime) * fTime;
+void __cdecl NiBezPosKey_Interpolate(float time, const NiAnimationKey* first, const NiAnimationKey*, void* output)
+{
+    const auto& key = *reinterpret_cast<const BezierPositionKey*>(first);
+    const auto sample = [&](float position, float tangent, unsigned axis) {
+        return position + time * (tangent + time * (key.extra[axis] + time * key.extra[axis + 3]));
+    };
+    const PointStorage value{sample(key.pos.x, key.out.x, 0), sample(key.pos.y, key.out.y, 1), sample(key.pos.z, key.out.z, 2)};
+    std::memcpy(output, &value, sizeof(value));
 }
 
 // @fnv 0x00a27d60
@@ -1779,31 +1751,16 @@ void* __cdecl NiTrackSampling::AllocateTCBPosition(unsigned count)
     return AllocateNumericKeys<TCBPositionKey>(count);
 }
 
-struct S_00a2af70_V { float x, y, z; };
-struct S_00a2af70_P {
-    int unk00;
-    S_00a2af70_V c1;
-    int unk10; int unk14; int unk18; int unk1c; int unk20; int unk24;
-    S_00a2af70_V c2;
-    S_00a2af70_V c3;
-    S_00a2af70_V c4;
-};
-
-static __forceinline S_00a2af70_V Scale(const S_00a2af70_V& v, float t) {
-    S_00a2af70_V r; r.x = v.x * t; r.y = v.y * t; r.z = v.z * t; return r;
-}
-static __forceinline S_00a2af70_V Add(const S_00a2af70_V& a, const S_00a2af70_V& b) {
-    S_00a2af70_V r; r.x = a.x + b.x; r.y = a.y + b.y; r.z = a.z + b.z; return r;
-}
-
 // @fnv 0x00a2af70
 // src: GAMEBRYO_LIB 0x00a2af70
 // pdb: NiTCBPosKey::Interpolate | NiTCBPosKey.obj | debug, upstream name already matches, high
 // pdb params: fTime, pKey0, pKey1, pResult
 // pdb locals: pTCBKey0
-void __cdecl NiTCBPosKey_Interpolate(float fTime, S_00a2af70_P* pKey0, int pKey1, S_00a2af70_V* pResult)
+void __cdecl NiTCBPosKey_Interpolate(float time, const NiAnimationKey* first, const NiAnimationKey*, void* output)
 {
-    *pResult = Add(pKey0->c1, Scale(Add(pKey0->c2, Scale(Add(pKey0->c3, Scale(pKey0->c4, fTime)), fTime)), fTime));
+    const auto& key = *reinterpret_cast<const TCBPositionKey*>(first);
+    const auto value = key.value + (key.outTangent + (key.quadratic + key.cubic * time) * time) * time;
+    std::memcpy(output, &value, sizeof(value));
 }
 
 // @fnv 0x00a2b050
@@ -2441,35 +2398,11 @@ bool InsertKeyPair(float afTime, KeyPair8** pKeys, unsigned int* pCount)
 }
 }  // namespace fnv_00a2d260
 
-struct KeyVec {
-    int m_iX;
-    int m_iY;
-    int m_iZ;
-};
-
-struct KeyData {
-    int m_iT;
-    KeyVec m_v;
-};
-
-struct KeyOut {
-    int m_iX;
-    int m_iY;
-    int m_iZ;
-};
-
 // @fnv 0x00a2d3f0
-void __cdecl SelectKeyVec(float afBlendWeight, const KeyData* pA, const KeyData* pB, KeyOut* pOut)
+void __cdecl NiStepPosKey_Interpolate(float time, const NiAnimationKey* first, const NiAnimationKey* second, void* output)
 {
-    if (afBlendWeight < 1.0f) {
-        pOut->m_iX = pA->m_v.m_iX;
-        pOut->m_iY = pA->m_v.m_iY;
-        pOut->m_iZ = pA->m_v.m_iZ;
-    } else {
-        pOut->m_iX = pB->m_v.m_iX;
-        pOut->m_iY = pB->m_v.m_iY;
-        pOut->m_iZ = pB->m_v.m_iZ;
-    }
+    const auto* key = reinterpret_cast<const LinearPositionKey*>(time < 1.f ? first : second);
+    std::memcpy(output, &key->pos, sizeof(key->pos));
 }
 
 // @fnv 0x00a2d690
