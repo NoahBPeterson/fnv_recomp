@@ -15,3 +15,4 @@ results*.json
 *.vcxproj.user
 __pycache__/
 /logs/
+/output/playwright/

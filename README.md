@@ -11,6 +11,12 @@ yet. Existing 32-bit DLL plugins cannot load directly into a 64-bit process.
 See [Native Windows builds](#native-windows-builds)
 for the Visual Studio setup.
 
+**Win32 dashboard:** Run [Open Win32 Dashboard.cmd](Open%20Win32%20Dashboard.cmd)
+or `py -3 -B tools/portboard/board.py serve --open`. See
+[Portboard](tools/portboard/README.md) for checkpoint history, regression
+checks, the source and linker queues, and shared local work claims. Opening
+the dashboard does not compile the game or require retail assets.
+
 The upstream decompilation covers FNV's Steam release for PC (version 1.4.0.525):
 C++ source code rebuilt function by function from the game's executable. Built
 with the original compilers, every function listed in `build/units.json`
