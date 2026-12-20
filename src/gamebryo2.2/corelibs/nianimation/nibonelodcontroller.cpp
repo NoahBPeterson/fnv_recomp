@@ -74,26 +74,7 @@ GlobalObjectO2_00a7b610* __cdecl NiBoneLODController_GetRTTI()
 
 extern MemoryManager g_memoryManager;
 
-// The original destructor has no exception cleanup around RemoveAll.
-template <>
-__declspec(nothrow) void NiTMapBase<NiTPointerAllocator<unsigned int>, NiNode*, unsigned int>::RemoveAll();
-
-template <class TAlloc, class TKEY, class TVAL>
-inline NiTMapBase<TAlloc, TKEY, TVAL>::~NiTMapBase()
-{
-    RemoveAll();
-    _NiFreeAlias(m_ppkHashTable);
-}
-
-// @fnv 0x00a54370 (scalar deleting destructor)
-// pdb: NiTPointerMap<NiNode *,unsigned int>::`scalar deleting destructor' | NiBSBoneLODController.obj | debug, vtable slot, medium
-template <class TKEY, class TVAL>
-inline NiTPointerMap<TKEY, TVAL>::~NiTPointerMap()
-{
-    RemoveAll();
-}
-
-template class NiTPointerMap<NiNode*, unsigned int>;
+// NiBoneLODMap.inl owns the node map and its deleting destructor (00a54370).
 
 // Grows the set's storage when full, then stores the given value at the end and increments the count.
 // @fnv 0x00a543b0

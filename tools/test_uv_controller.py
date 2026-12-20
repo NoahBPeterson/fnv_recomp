@@ -73,7 +73,13 @@ PARTS = {
         'bool NiBSBoneLODController::IsEqual(',
         'void NiBSBoneLODController::LoadBinary(',
     ),
+    'src/staging/blk_00c40000_od.cpp': (
+        'void NiBSBoneLODController::BuildBoneMap(',
+    ),
     'src/staging/blk_00c40000_od_ob1_variant.cpp': (
+        'bool NiBSBoneLODController::ProcessScene(',
+        'void NiBSBoneLODController::CollectMarkedBones(',
+        'bool NiBSBoneLODController::InitializeData(',
         'void NiBSBoneLODController::FindBoneRootNodes(',
         'void NiBSBoneLODController::CleanUp(',
         'bool NiBSBoneLODController::SetBoneLOD(',

@@ -50,9 +50,7 @@
 #include "../../include/NiTexture.h"
 #include "../../include/NiTexturingProperty.h"
 
-class NiNode;
-typedef NiTMapBase<NiTPointerAllocator<unsigned int>, NiNode*, unsigned int> NodeMapBase;
-typedef NiTPointerMap<NiNode*, unsigned int> NodePointerMap;
+#include "NiBoneLODMap.h"
 
 // Preserve the container operations that were inline in this unit.
 template <class T> inline NiPointer<T>::NiPointer() : m_pObject(0)
@@ -220,7 +218,7 @@ extern MemoryManager g_memoryManager;
 
 #include "NiSequenceMap.inl"
 
-template <> void NodeMapBase::RemoveAll() throw();
+#include "NiBoneLODMap.inl"
 
 // Scalar-deleting entry points use ECX for the shared object and pop the flags argument.
 // @fnv 0x00a4da00
@@ -230,20 +228,6 @@ void* __fastcall DeleteSequenceStringMap(SequenceStringMap* map, void*, int aiFl
     if (aiFlags & 1)
         g_memoryManager.Deallocate(map);
     return map;
-}
-
-void __cdecl NiFreeAlias(void*) throw();
-template <> inline NodeMapBase::~NiTMapBase()
-{
-    RemoveAll();
-    NiFreeAlias(m_ppkHashTable);
-}
-
-// @fnv 0x00a540a0
-// pdb: NiTPointerMap<NiNode *,unsigned int>::~NiTPointerMap<NiNode *,unsigned int> | NiBSBoneLODController.obj | debug, call graph, medium
-template <> NodePointerMap::~NiTPointerMap()
-{
-    RemoveAll();
 }
 
 extern "C" char* __cdecl _strcat_s(char* destination, unsigned int destinationSize, const char* source);
@@ -318,20 +302,6 @@ NiObject* __cdecl NiBSplineData::CreateObject()
 {
     void* storage = NiMemObject::operator new(sizeof(NiBSplineData));
     return storage ? new (storage) NiBSplineData : nullptr;
-}
-
-void* __cdecl NiMalloc(unsigned int);
-void* __cdecl fnv_zlib_memset(void* dst, void* src, unsigned int size);
-
-// @fnv 0x00a54060
-// pdb: NiTPointerMap<NiNode *,unsigned int>::NiTPointerMap<NiNode *,unsigned int> | NiBSBoneLODController.obj | debug, call graph, medium
-// pdb params: uiHashSize
-template <> NodeMapBase::NiTMapBase(unsigned int size)
-{
-    m_uiHashSize = size;
-    m_kItemCount.m_uiCount = 0;
-    m_ppkHashTable = static_cast<EntryType**>(NiMalloc(size * 4));
-    fnv_zlib_memset(m_ppkHashTable, 0, m_uiHashSize * 4);
 }
 
 // @fnv 0x00a540d0

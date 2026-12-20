@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E355
+## Win32 checkpoint: E356
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,247 | **9,932** |
-| Full-game duplicate names | 617 | 590 | **27** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,224 | **9,955** |
+| Full-game duplicate names | 617 | 589 | **28** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,148 | **346** |
-| Separate modular check, with the expanded provider set (last run E354) | 8,057 | 4,062 | **3,995** |
+| Separate modular check, with the expanded provider set (rechecked E356) | 8,057 | 4,062 | **3,995** |
 
-Compared with E344 (113fb75a), the strict link has 160 fewer unresolved names, none added, one fewer on startup paths, and no duplicate changes. The last two batches cleared 11 and 6 names respectively. The modular count above is from E354 and is not a full-game result.
+Compared with E355 (b8c84fbd), the strict link has 23 fewer unresolved names and one fewer duplicate, none added. The six-level startup trace is unchanged. The modular count is a separate check.
 
-Against the phase-one Win32 report at 85676127, 6,711 previously missing names disappeared and 12 appeared (net 6,699 fewer); 20 duplicate names disappeared and none appeared. Against the E280 recovery build, 1,407 unresolved and seven duplicate names disappeared with no additions. These comparisons overlap and must not be added. Counts describe linker names, not unique functions or percent of the game complete.
+Against the E280 recovery build, 1,430 unresolved names, eight duplicates and 33 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,413, five and 60 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E356: Re-probed the unchanged E354 and E345 archives in int356m/modreprobe. Exact sets held at 0 standalone, 4,268 with Bethesda, 4,062 with IO/HK/Scene. No duplicates; all 93 input hashes stable. The controller units are outside those archives.
 
 E354: Rebuilt 82 independent and 39 scene libraries plus IO/HK/Scene in int354rni, using the same eight E345 Bethesda archives. Compared to E348: zero standalone errors, 4,268 unresolved names with Bethesda and 4,062 with IO/HK/Scene. All three symbol sets unchanged, zero duplicates, 93 input hashes stable. No fresh Bethesda matrix in this pass.
 
@@ -383,6 +385,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E356: Restored NiBSBoneLODController scene initialization at PC 00c52d80/00c53030/00c53280. Both 37-bucket maps use BSCore pointer entries and one owner for the node-map destructor. Only explicit marks populate groups before inheritance. Win32 UV/controller tests passed normally and at /O2, including collisions, sparse levels, subtree traversal, reset and reinitialization on an empty tree. Sequence-map ownership and pool reuse also passed at /Od and /O2. No in-game animation claim.
 - E355: Restored PC 00c52c30 root discovery and 00c52a80 scene attachment with real NiNodes, borrowed LinkSet entries and the BS bone controller. Search matches a case-sensitive substring in a string payload, not the key. A match prunes its descendants. Attach after collecting all roots; on initialization failure remove only the failing controller. Nine Win32 units compiled. The UV test passed normally and at /O2: sparse children, geometry filtering, wrong-case and name-only markers, duplicates, subtree pruning, order, reference counts and teardown. No full ProcessScene runtime claim until initialization uses the real maps.
 
 - E354: Restored controller target checks at PC slot 44, including the slot 58 dispatch for single interpolators. Both registration objects use the same BS bone factory (00c537f0); its one definition clears the startup dependency. The base has no fabricated default target type. All 35 Win32 units built. Checked 23 compiled tables: 18 changed only at 44, one also at 58, four particle tables also inherit the modifier RTTI and viewer methods at 2 and 24. This does not verify all derived particle overrides. UV and controller viewers passed including /O2, as did path, emitter, sequence, map, transform, cube and Menu/scene checks. Verified the registered factory, node vs geometry checks, null forwarding and ownership.
@@ -1389,6 +1392,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int353m/strict-x86 (8 rebuilt) | 116,264 | 590 | 1,149 | Strict -19/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,390/-7/-32, no additions; LNK1120 remains. |
 | int354m/strict-x86 (35 rebuilt) | 116,253 | 590 | 1,148 | Strict -11/+0 names, no duplicate changes, one startup name removed. Net vs E280 -1,401/-7/-33, no additions; LNK1120 remains. |
 | int355m/strict-x86 (9 rebuilt) | 116,247 | 590 | 1,148 | Strict -6/+0 names, duplicates and startup unchanged. Net vs E280 -1,407/-7/-33, no additions; LNK1120 remains. |
+| int356r/strict-x86 (12 rebuilt) | 116,224 | 589 | 1,148 | Strict -23/+0 names, -1/+0 duplicates and unchanged startup. Identical sets before/after map refresh. Net vs E280 recovery -1,430/-8/-33. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1509,7 +1513,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Resolve the duplicate NiTPointerMap<NiNode*,unsigned> destructor and missing virtuals using the verified BSCore pool. Check PC 00c52d80/00c53030/00c53280 before exercising controller creation on a full tree.
+- Next: Check the distinct NiBoneLODController virtual table at 0109a2d4, factory 00a55300, skin ownership and level switching at 00a541f0. Do not alias to the BS controller.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

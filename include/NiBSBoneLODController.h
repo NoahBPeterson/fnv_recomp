@@ -2,9 +2,7 @@
 
 #include "NiTimeController.h"
 
-class Node_cls;
-class ArrA;
-class ArrB;
+#include "NiBoneLODMap.h"
 // PC 00a54110 and 00a543b0: pointer array, allocated slots, occupied slots.
 // Bones are borrowed scene links, not refcounted members of the controller.
 struct LinkSet
@@ -57,13 +55,13 @@ public:
 
     static void FindBoneRootNodes(NiNode* node, LinkSet& roots);
     static bool ProcessScene(NiNode* root);
-    void UpdateMaxValue(Node_cls* a, ArrA* b, unsigned int* out);
+    void BuildBoneMap(NiNode* bone, NodePointerMap& levels, unsigned& currentLOD);
     int GetBoneLOD() const { return m_iLOD; }
     int GetLODCount() const { return static_cast<int>(m_uiNumLODs); }
     void CleanUp();
-    void NiBSBoneLODController_CollectMarkedBones(Node_cls* pkBone, ArrA* kBoneToLOD, ArrB* kUsedLODs);
+    void CollectMarkedBones(NiNode* bone, NodePointerMap& levels, UsedLODMap& used);
     bool SetBoneLOD(int lod);
-    bool InitializeData_00c52d80(Node_cls* pkBoneRoot);
+    bool InitializeData(NiNode* root);
     bool TargetIsRequiredType() const override;
     bool IsEqual(NiObject* other) const override;
     void LoadBinary(NiStream& stream) override;

@@ -6289,97 +6289,29 @@ void __thiscall FUN_00c516a0_Class::UpdateMasterPsysTaskletData_Process()
     unk18->v41(unk1C, 0);
 }
 
-struct Node_cls
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual int v0c();
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9C;
-    Node_cls** m_a0;
-    unsigned short unkA4;
-    unsigned short m_a6;
-};
-
-struct ItemCtx_cls
-{
-    bool FUN_00a53c30(Node_cls* a1, unsigned int* out);
-    void InsertOrUpdate(Node_cls* a1, unsigned int v);
-};
-
-struct FUN_00c53280_cls
-{
-    void UpdateMaxValue(Node_cls* a1, ItemCtx_cls* a2, unsigned int* out);
-};
+#include "NiBSBoneLODController.h"
 
 // @fnv 0x00c53280
-// pdb: NiBSBoneLODController::BuildBoneMap | NiBSBoneLODController.obj | debug, object-file gap fill, medium
-// pdb params: pkBone, kBoneToLOD, uiCurrentLOD
-// pdb locals: uiLOD, uiOrigLOD, ui, pkChild, uiReturnedLOD
-void FUN_00c53280_cls::UpdateMaxValue(Node_cls* pNode, ItemCtx_cls* pContext, unsigned int* puiMax)
+// Each subtree starts at the entering level, not the previous sibling's maximum.
+void NiBSBoneLODController::BuildBoneMap(NiNode* bone, NodePointerMap& levels, unsigned& currentLOD)
 {
-    unsigned int bestX = *puiMax;
-    unsigned int local2;
-    for (unsigned int i = 0; i < pNode->m_a6; i++) {
-        Node_cls* item3;
-        Node_cls** slot = pNode->m_a0 + i;
-        Node_cls* cur4 = *slot;
-        item3 = cur4;
-        unsigned int local;
-        unsigned int spare[5];
-        if (item3 != 0 && item3->v0c()) {
-            local = bestX;
-            UpdateMaxValue(item3, pContext, &local);
-            if (local > *puiMax) {
-                *puiMax = local;
-            }
+    const unsigned entering = currentLOD;
+    for (unsigned i = 0; i < bone->m_kChildren.m_usSize; ++i)
+    {
+        NiAVObject* child = bone->m_kChildren.m_pBase[i].m_pObject;
+        if (child && child->IsSceneNode())
+        {
+            unsigned level = entering;
+            BuildBoneMap(static_cast<NiNode*>(child), levels, level);
+            if (level > currentLOD)
+                currentLOD = level;
         }
     }
-    if (pContext->FUN_00a53c30(pNode, &local2)) {
-        if (local2 > *puiMax) {
-            *puiMax = local2;
-        }
-    } else {
-        pContext->InsertOrUpdate(pNode, *puiMax);
-    }
+    unsigned marked;
+    if (!levels.GetAt(bone, marked))
+        levels.SetAt(bone, currentLOD);
+    else if (marked > currentLOD)
+        currentLOD = marked;
 }
 
 // Stand-in model of the destructor at 0x00c53fa0 (an /Od member function of a

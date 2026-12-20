@@ -101,6 +101,8 @@ extern RecursiveSpinLock g_pointerAllocatorPoolState;
 #include "../../include/BSThread.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiBSBoneLODController.h"
+#include "NiTMapIteration.inl"
+#include <stdlib.h>
 #include "../../include/BSShaderAccumulator.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/NavMeshPtr.h"
@@ -3017,64 +3019,6 @@ struct FUN_00c516a0_Class
     void* unk1C;
 
     void __thiscall UpdateMasterPsysTaskletData_Process();
-};
-struct Node_cls
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual int v0c();
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9C;
-    Node_cls** m_a0;
-    unsigned short unkA4;
-    unsigned short m_a6;
-};
-struct ItemCtx_cls
-{
-    bool FUN_00a53c30(Node_cls* a1, unsigned int* out);
-    void InsertOrUpdate(Node_cls* a1, unsigned int v);
-};
-struct FUN_00c53280_cls
-{
-    void UpdateMaxValue(Node_cls* a1, ItemCtx_cls* a2, unsigned int* out);
 };
 // Stand-in model of the destructor at 0x00c53fa0 (an /Od member function of a
 // polymorphic class with a non-trivial base).
@@ -12890,7 +12834,7 @@ bool NiBSBoneLODController::ProcessScene(NiNode* root)
         auto* boneRoot = static_cast<NiNode*>(roots.data[i]);
         auto* controller = new NiBSBoneLODController;
         controller->SetTarget(boneRoot);
-        if (!controller->InitializeData_00c52d80(reinterpret_cast<Node_cls*>(boneRoot)))
+        if (!controller->InitializeData(boneRoot))
         {
             boneRoot->RemoveController(controller);
             return false;
@@ -16082,348 +16026,92 @@ void C50c30::BSParticleSystemManager_DetachChild_00c50c30(int pkChild, SpOwner* 
 }  // namespace fnv_00c50c30
 
 
-namespace fnv_00c52d80 {
-extern int DAT_0109a284;
-extern int DAT_01030f8c;
-struct MapItem
-{
-    MapItem* next;
-    unsigned int key;
-    unsigned int value;
-};
-struct MapVTable
-{
-    void(__thiscall* destroy)(void*);
-    unsigned int(__thiscall* hash)(const void*, unsigned int);
-};
-struct FUN_00a54060_class
-{
-    void* InitBuffer(unsigned int n);
-};
-struct ArrA : FUN_00a54060_class
-{
-    int* vtable;
-    unsigned int count;
-    unsigned int* data;
-    unsigned int cap;
-    __forceinline ArrA(unsigned int n)
-    {
-        InitBuffer(n);
-        vtable = &DAT_0109a284;
-    }
-    ~ArrA();
-    __forceinline unsigned int First() const
-    {
-        for (unsigned int i = 0; i < count; ++i)
-            if (data[i])
-                return data[i];
-        return 0;
-    }
-    inline void AdvanceToNextEntry(unsigned int* cur, unsigned int* idxOut, unsigned int* valOut)
-    {
-        MapItem* item = (MapItem*)*cur;
-        *idxOut = item->key;
-        *valOut = item->value;
-        if (item->next)
-            *cur = (unsigned int)item->next;
-        else
-        {
-            unsigned int bucket = ((MapVTable*)vtable)->hash(this, item->key) + 1;
-            for (; bucket < count; ++bucket)
-                if (data[bucket])
-                {
-                    *cur = data[bucket];
-                    return;
-                }
-            *cur = 0;
-        }
-    }
-};
-struct FUN_0057c960
-{
-    int* vtable;
-    unsigned int count;
-    unsigned int* data;
-    unsigned int cap;
-    FUN_0057c960(int n);
-};
-struct ArrB : FUN_0057c960
-{
-    __forceinline ArrB(int n) : FUN_0057c960(n)
-    {
-        vtable = &DAT_01030f8c;
-    }
-    ~ArrB();
-    __forceinline unsigned int First() const
-    {
-        for (unsigned int i = 0; i < count; ++i)
-            if (data[i])
-                return data[i];
-        return 0;
-    }
-    inline void GetNextEntry(unsigned int* cur, unsigned int* out, unsigned char* outB)
-    {
-        MapItem* item = (MapItem*)*cur;
-        *out = item->key;
-        *outB = (unsigned char)item->value;
-        if (item->next)
-            *cur = (unsigned int)item->next;
-        else
-        {
-            unsigned int bucket = ((MapVTable*)vtable)->hash(this, item->key) + 1;
-            for (; bucket < count; ++bucket)
-                if (data[bucket])
-                {
-                    *cur = data[bucket];
-                    return;
-                }
-            *cur = 0;
-        }
-    }
-};
-}  // namespace fnv_00c52d80
 // @fnv 0x00c52d80
-// src: COMMUNITY 0x00c52d80
-// pdb: NiBSBoneLODController::InitializeData | NiBSBoneLODController.obj | debug, call graph, high
-// pdb params: pkBoneRoot
-// pdb locals: kBoneToLOD, uiCurrentLOD, kUsedLODs, ui, uiMaxLOD, kIter, bTemp, uiLOD, pkSet, pkBone
-bool NiBSBoneLODController::InitializeData_00c52d80(Node_cls* pkBoneRoot)
+bool NiBSBoneLODController::InitializeData(NiNode* root)
 {
     CleanUp();
-    fnv_00c52d80::ArrA a9(0x25);
-    fnv_00c52d80::ArrB b2(0x25);
-    NiBSBoneLODController_CollectMarkedBones(pkBoneRoot, reinterpret_cast<ArrA*>(&a9), reinterpret_cast<ArrB*>(&b2));
-    unsigned int maxVal = 0;
-    unsigned int cur5 = b2.First();
-    unsigned int i5;
-    while (cur5)
+    NodePointerMap levels(37);
+    UsedLODMap used(37);
+    CollectMarkedBones(root, levels, used);
+
+    unsigned maxLOD = 0;
+    for (void* pos = used.GetFirstPos(); pos; )
     {
-        unsigned int kOut1;
-        unsigned char outB6;
-        b2.GetNextEntry(&cur5, &kOut1, &outB6);
-        if (kOut1 > maxVal)
-            maxVal = kOut1;
+        unsigned level;
+        bool present;
+        used.GetNext(pos, level, present);
+        if (level > maxLOD)
+            maxLOD = level;
     }
-    m_uiNumLODs = maxVal + 1;
+    m_uiNumLODs = maxLOD + 1;
     m_kBoneArray.Resize(m_uiNumLODs);
-    for (i5 = 0; i5 < m_uiNumLODs; ++i5)
+    for (unsigned i = 0; i < m_uiNumLODs; ++i)
+        m_kBoneArray.SetAt(i, nullptr);
+
+    // Only explicit marks belong to groups. The later tree walk also
+    // records inherited levels, but must not put those bones in the sets.
+    for (void* pos = levels.GetFirstPos(); pos; )
     {
-        m_kBoneArray.SetAt(i5, nullptr);
-    }
-    cur5 = a9.First();
-    while (cur5)
-    {
-        unsigned int idxOutVal;
-        unsigned int valOut8;
-        a9.AdvanceToNextEntry(&cur5, &idxOutVal, &valOut8);
-        LinkSet* entry = m_kBoneArray.data[valOut8];
-        if (!entry)
+        NiNode* bone;
+        unsigned level;
+        levels.GetNext(pos, bone, level);
+        LinkSet* group = m_kBoneArray.data[level];
+        if (!group)
         {
-            entry = new LinkSet;
-            m_kBoneArray.SetAt(valOut8, entry);
+            group = new LinkSet;
+            m_kBoneArray.SetAt(level, group);
         }
-        entry->Append(reinterpret_cast<NiObject*>(static_cast<size_t>(idxOutVal)));
+        group->Append(bone);
     }
-    unsigned int out5 = 0;
-    UpdateMaxValue(pkBoneRoot, reinterpret_cast<ArrA*>(&a9), &out5);
+    unsigned current = 0;
+    BuildBoneMap(root, levels, current);
     SetBoneLOD(-1);
     return true;
 }
 
-
-namespace fnv_00c53030 {
-#include <string.h>
-#include <stdlib.h>
-
-extern NiRTTI DAT_011f4a38;
-
-struct TreeNode
-{
-    virtual void First();
-    virtual void Second();
-    virtual const NiRTTI* GetTypeList();
-    virtual void* IsActive();
-    int unk04;
-    int unk08;
-    const char* descriptor;
-    TreeNode** elements;
-    unsigned short elementCount;
-    unsigned short unk16;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    TreeNode** children;
-    unsigned short unka4;
-    unsigned short childCount;
-};
-
-struct MemoryMgr
-{
-    void* __thiscall Game_DoHeapAlloc(unsigned int);
-    void __thiscall MemoryManager_Deallocate(void*);
-};
-extern "C" char DAT_011f6238;
-
-struct CollectionSink
-{
-    void InsertOrUpdate(TreeNode*, unsigned int);
-};
-struct ValueSink
-{
-    void NiTMapBase_NiTPointerAllocator_unsigned_int_TESObjectREFR_bool_SetAt(unsigned int, bool);
-};
-
-// Two leading bytes keep the count at +2, which is where this frame spills elementCount.
-struct ElementCount
-{
-    char align0;
-    char align1;
-    unsigned short value;
-};
-
-struct FUN_00c53030_Shell
-{
-    void NiBSBoneLODController_CollectMarkedBones(TreeNode* pkBone, CollectionSink* kBoneToLOD, ValueSink* kUsedLODs);
-};
-
-// /Ob1 inline. return stores the caller bool and jumps once to the ternary.
-__forceinline void IsBoneLODExtra(TreeNode* node, const NiRTTI*& inner, bool& prior)
-{
-    inner = node->GetTypeList();
-    while (inner)
-    {
-        if (inner == &DAT_011f4a38)
-        {
-            prior = true;
-            return;
-        }
-        inner = inner->m_pkBaseRTTI;
-    }
-    prior = false;
-}
-
 // @fnv 0x00c53030
-// src: COMMUNITY 0x00c53030
-// pdb: NiBSBoneLODController::CollectMarkedBones | NiBSBoneLODController.obj | debug, upstream name already matches, high
-// pdb params: pkBone, kBoneToLOD, kUsedLODs
-// pdb locals: ui, pkStringExtra, pkExtra, pcString, pcLOD, iPtrLen, nextToken, pcPtr, uiLOD, pkChild
-void FUN_00c53030_Shell::NiBSBoneLODController_CollectMarkedBones(TreeNode* pkBone, CollectionSink* kBoneToLOD, ValueSink* kUsedLODs)
+void NiBSBoneLODController::CollectMarkedBones(NiNode* bone, NodePointerMap& levels, UsedLODMap& used)
 {
-    TreeNode* component;
-    unsigned int b;
+    for (unsigned i = 0; i < bone->m_usExtraDataSize; ++i)
     {
-        TreeNode* descriptorFromObject;
+        NiExtraData* extra = bone->m_ppkExtra[i];
+        if (!extra || !extra->IsKindOfType(&NiStringExtraData::ms_RTTI))
+            continue;
+        const char* text = static_cast<NiStringExtraData*>(extra)->m_kString.m_kHandle;
+        if (!text || !strstr(text, "BSBoneLOD#Bone#"))
+            continue;
+
+        const unsigned size = static_cast<unsigned>(strlen(text)) + 1;
+        char* copy = static_cast<char*>(g_memoryManager.Allocate(size));
+        strcpy_s(copy, size, text);
+        char* context = nullptr;
+        char* token = strtok_s(copy, "#", &context);
+        if (token && !strcmp(token, "BSBoneLOD"))
         {
-            const char* kIter;
-            char* slot;
-            char* child;
+            token = strtok_s(nullptr, "#", &context);
+            if (token && !strcmp(token, "Bone"))
             {
-                char* token;
-                unsigned long loadedChild;
-                unsigned int s;
+                token = strtok_s(nullptr, "#", &context);
+                if (token)
                 {
-                    TreeNode* count;
-                    char* allocatedBuffer;
-                    char* freedBuffer5;
-                    ElementCount lod;
-                    const NiRTTI* inner;
-                    bool prior;
-                    const char* z;
-                    unsigned int edge, feed, fire, frac, head, heap;
-                    TreeNode** state5;
-                    TreeNode* length4;
-
-                    for (b = 0; lod.value = pkBone->elementCount, b < lod.value; b++)
-                    {
-                        component = pkBone->elements[(unsigned short)b];
-                        if (0 == component)
-                        {
-                            descriptorFromObject = 0;
-                        }
-                        else
-                        {
-                            IsBoneLODExtra(component, inner, prior);
-                            descriptorFromObject = prior ? component : 0;
-                        }
-                        if (descriptorFromObject)
-                        {
-                            z = descriptorFromObject->descriptor;
-                            kIter = z;
-                            if (kIter && strstr(kIter, "BSBoneLOD#Bone#"))
-                            {
-                                loadedChild = strlen(kIter) + 1;
-                                allocatedBuffer = (char*)((MemoryMgr*)&DAT_011f6238)->Game_DoHeapAlloc(loadedChild);
-                                child = allocatedBuffer;
-                                strcpy_s(child, loadedChild, kIter);
-                                token = strtok_s(child, "#", &slot);
-                                if (token && !strcmp(token, "BSBoneLOD"))
-                                {
-                                    token = strtok_s(0, "#", &slot);
-                                    if (token && !strcmp(token, "Bone"))
-                                    {
-                                        token = strtok_s(0, "#", &slot);
-                                        if (token)
-                                        {
-                                            s = atoi(token);
-                                            kBoneToLOD->InsertOrUpdate(pkBone, s);
-                                            kUsedLODs->NiTMapBase_NiTPointerAllocator_unsigned_int_TESObjectREFR_bool_SetAt(s, true);
-                                        }
-                                    }
-                                }
-                                freedBuffer5 = child;
-                                ((MemoryMgr*)&DAT_011f6238)->MemoryManager_Deallocate(freedBuffer5);
-                                break;
-                            }
-                        }
-                    }
-
-                    for (b = 0; b < pkBone->childCount; b++)
-                    {
-                        state5 = &pkBone->children[b];
-                        length4 = *state5;
-                        count = length4;
-                        if (count && count->IsActive())
-                        {
-                            NiBSBoneLODController_CollectMarkedBones(count, kBoneToLOD, kUsedLODs);
-                        }
-                    }
+                    const unsigned level = static_cast<unsigned>(atoi(token));
+                    levels.SetAt(bone, level);
+                    used.SetAt(level, true);
                 }
             }
         }
+        g_memoryManager.Deallocate(copy);
+        // Even a failed token match consumes the first substring hit.
+        break;
+    }
+
+    for (unsigned i = 0; i < bone->m_kChildren.m_usSize; ++i)
+    {
+        NiAVObject* child = bone->m_kChildren.m_pBase[i].m_pObject;
+        if (child && child->IsSceneNode())
+            CollectMarkedBones(static_cast<NiNode*>(child), levels, used);
     }
 }
-}  // namespace fnv_00c53030
 
 namespace fnv_00c55170 {
 extern int DAT_012031e4;

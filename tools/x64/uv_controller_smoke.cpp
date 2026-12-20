@@ -35,6 +35,10 @@
 #include "fnv_native_stream_bytes.h"
 #include "NiViewerStrings.h"
 #include "NiTPrimitiveArray.h"
+#include "MemoryManagerGlobals.h"
+#include "fnv_native_pointer_pool.inl"
+#include "NiTMapIteration.inl"
+#include "NiBoneLODMap.inl"
 #include "ni_clone_maps_smoke.inl"
 extern NiRTTI DAT_011f49e4;
 #include "uv_controller_bodies.inl"
@@ -543,6 +547,80 @@ void checkBoneRootSearch()
     assert(left->GetRefCount() == 2 && right->GetRefCount() == 2);
 }
 
+void checkBoneMaps()
+{
+    NiPointer<NiNode> a(new NiNode(0)), b(new NiNode(0));
+    // One bucket forces pointer collisions, regardless of heap addresses.
+    NodePointerMap levels(1);
+    unsigned out = 71;
+    assert(!levels.GetAt(a, out) && out == 71);
+    levels.SetAt(a, 5);
+    auto* first = levels.m_ppkHashTable[0];
+    levels.SetAt(b, 8);
+    levels.SetAt(a, 4);
+    assert(levels.m_kItemCount.m_uiCount == 2 && levels.m_ppkHashTable[0]->m_pkNext == first);
+    assert(levels.GetAt(a, out) && out == 4 && a->GetRefCount() == 1);
+    levels.RemoveAll();
+    assert(!levels.m_ppkHashTable[0] && !levels.m_kItemCount.m_uiCount);
+
+    UsedLODMap used(37);
+    used.SetAt(38, true);
+    used.SetAt(1, true);
+    used.SetAt(38, false);
+    used.SetAt(36, true);
+    void* pos = used.GetFirstPos();
+    for (unsigned key : {1u, 38u, 36u})
+    {
+        bool present;
+        assert(pos);
+        used.GetNext(pos, out, present);
+        assert(out == key && present == (key != 38));
+    }
+    assert(!pos && used.m_kItemCount.m_uiCount == 3);
+}
+
+void checkBoneScene()
+{
+    NiPointer<NiNode> root(new NiNode(0)), marked(new NiNode(0)), high(new NiNode(0));
+    NiPointer<NiNode> plain(new NiNode(0)), empty(new NiNode(0));
+    NiPointer<NiGeometry> mesh(new NiGeometry);
+    root->ReplaceNthObject(1, marked);
+    root->ReplaceNthObject(3, plain);
+    root->ReplaceNthObject(4, mesh);
+    marked->ReplaceNthObject(2, high);
+    addBoneString(marked, "low", "BSBoneLOD#Bone#0");
+    addBoneString(high, "high", "BSBoneLOD#Bone#3tail");
+    addBoneString(mesh, "ignore", "BSBoneLOD#Bone#7");
+    addBoneString(plain, "ignore", "prefixBSBoneLOD#Bone#4");
+    assert(!NiBSBoneLODController::ProcessScene(root));
+    addBoneString(root, "root", "BSBoneLOD#BoneRoot#");
+    assert(NiBSBoneLODController::ProcessScene(root));
+    auto* ctl = static_cast<NiBSBoneLODController*>(root->NiObjectNET::GetControllers());
+    assert(ctl && ctl->GetRefCount() == 1 && ctl->m_pkTarget == root.m_pObject);
+    assert(ctl->GetLODCount() == 4 && ctl->GetBoneLOD() == 0);
+    auto& groups = ctl->m_kBoneArray;
+    assert(groups.high == 4 && groups.used == 2 && !groups.data[1] && !groups.data[2]);
+    assert(groups.data[0]->count == 1 && groups.data[0]->data[0] == marked.m_pObject);
+    assert(groups.data[3]->count == 1 && groups.data[3]->data[0] == high.m_pObject);
+    assert((marked->m_uFlags & 2) && (high->m_uFlags & 2));
+
+    NodePointerMap levels(37);
+    UsedLODMap used(37);
+    ctl->CollectMarkedBones(root, levels, used);
+    unsigned current = 1, out;
+    ctl->BuildBoneMap(root, levels, current);
+    assert(current == 3 && levels.m_kItemCount.m_uiCount == 4);
+    assert(levels.GetAt(plain, out) && out == 1);
+    assert(levels.GetAt(root, out) && out == 3);
+    assert(levels.GetAt(marked, out) && out == 0);
+    assert(ctl->InitializeData(root) && ctl->GetBoneLOD() == -1);
+    assert(!(marked->m_uFlags & 2) && !(high->m_uFlags & 2));
+    assert(ctl->InitializeData(empty) && groups.high == 1 && !groups.used && !groups.data[0]);
+    assert(marked->GetRefCount() == 2 && high->GetRefCount() == 2);
+    root->RemoveController(ctl);
+    assert(!root->NiObjectNET::GetControllers());
+}
+
 void checkBoneFactory()
 {
     assert(NiStream_RegisterObjectLoader_Thunk() == 0);
@@ -896,6 +974,9 @@ int main()
     checkBoneClone();
     checkBoneFactory();
     checkBoneRootSearch();
+    checkBoneMaps();
+    checkBoneScene();
+    std::puts("Win32 bone maps: collisions, traversal, ProcessScene, sparse levels and reuse passed");
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 BS bone LOD: sparse groups, loader, links, save, post-link, equality and cleanup passed");
     checkUVSave();
