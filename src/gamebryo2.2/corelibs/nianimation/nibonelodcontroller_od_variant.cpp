@@ -2,7 +2,7 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiTPrimitiveArray.h"
-#include "../../../../include/NiTPrimitiveSet.h"
+#include "fnv_native_stream_bytes.h"
 
 
 // src/gamebryo2.2/corelibs/nianimation/nibonelodcontroller_od_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/gamebryo2.2/corelibs/nianimation/nibonelodcontroller.cpp functions whose prologue its flags cannot
@@ -14,29 +14,21 @@
 // declarations cover implementations it does not declare yet.
 struct NiBSBoneLODControllerMethods : NiBSBoneLODController
 {
-    bool NiTimeController_RegisterStreamables(int);
-    bool NiBSBoneLODController_RegisterStreamables(int);
     NiRTTI* __thiscall NiBSBoneLODController_GetRTTI();
     void FUN_00a6cfe0(NiBSBoneLODController*, CloningProcess*);
     void NiBSBoneLODController_CopyMembers(NiBSBoneLODController*, CloningProcess*);
     void FUN_00c53e40();
     void* FUN_00c53e10(unsigned int);
     bool NiBSBoneLODController_TargetIsRequiredType();
-    void __thiscall FUN_00a6d730(NiStream*);
-    void __thiscall NiBSBoneLODController_SaveBinary(NiStream*);
-    void FUN_00a6d500(NiStream*);
-    void NiBSBoneLODController_LinkObject(NiStream*);
     void NiBSBoneLODController_GetViewerStrings(NiTPrimitiveArray<unsigned int>* pkStrings);
 };
 // @fnv 0x00c536a0
 // src: XBOX_PDB 0x00c536a0
 // pdb: NiBSBoneLODController::RegisterStreamables | NiBSBoneLODController.obj | retail, upstream name already matches, high
 // pdb params: kStream
-bool NiBSBoneLODControllerMethods::NiBSBoneLODController_RegisterStreamables(int kStream)
+bool NiBSBoneLODController::RegisterStreamables(NiStream& stream)
 {
-    if (NiTimeController_RegisterStreamables(kStream) == 0)
-        return false;
-    return true;
+    return NiTimeController::RegisterStreamables(stream);
 }
 
 // @fnv 0x00c53ab0
@@ -44,11 +36,11 @@ bool NiBSBoneLODControllerMethods::NiBSBoneLODController_RegisterStreamables(int
 // pdb: NiBSBoneLODController::PostLinkObject | NiBSBoneLODController.obj | retail, vtable slot, high
 // pdb params: kStream
 // pdb locals: iLOD
-void NiBSBoneLODController::PostLinkObject_00c53ab0(NiStream& kStream)
+void NiBSBoneLODController::PostLinkObject(NiStream& kStream)
 {
     NiObject::LinkObject(kStream);
-    void* old = m_iLOD;
-    m_iLOD = (void*)0xffffffff;
+    const int old = m_iLOD;
+    m_iLOD = -1;
     NiBSBoneLODController_SetBoneLOD(old);
 }
 
@@ -105,50 +97,24 @@ bool NiBSBoneLODControllerMethods::NiBSBoneLODController_TargetIsRequiredType()
     return false;
 }
 
-extern "C" void __cdecl CallAnimCallback(void*, const void*);
-extern "C" void __cdecl NiStreamSaveBinary_unsigned_int(void*, const void*);
 // @fnv 0x00c536d0
 // src: XBOX_PDB 0x00c536d0
 // pdb: NiBSBoneLODController::SaveBinary | NiBSBoneLODController.obj | retail, upstream name already matches, high
 // pdb params: kStream
 // pdb locals: ui, pkSet, uj, pkBone
-void __thiscall NiBSBoneLODControllerMethods::NiBSBoneLODController_SaveBinary(NiStream* kStream)
+void NiBSBoneLODController::SaveBinary(NiStream& stream)
 {
-    NiTPrimitiveSet<void*>* i;
-    unsigned int n;
-    unsigned int groupTotal;
-    void* group;
-    unsigned int savedCount;
-    unsigned int zero;
-    unsigned int object;
-    unsigned int innerCount;
-    unsigned int j;
-
-    FUN_00a6d730(kStream);
-    CallAnimCallback(kStream, &m_iLOD);
-    NiStreamSaveBinary_unsigned_int(kStream, &m_uiNumLODs);
-    savedCount = m_kBoneArray.high;
-    NiStreamSaveBinary_unsigned_int(kStream, &savedCount);
-
-    for (n = 0; n < m_kBoneArray.high; ++n)
+    NiTimeController::SaveBinary(stream);
+    FnvStartup::WriteStreamValue(stream, m_iLOD);
+    FnvStartup::WriteStreamValue(stream, m_uiNumLODs);
+    FnvStartup::WriteStreamValue(stream, static_cast<unsigned>(m_kBoneArray.high));
+    for (unsigned i = 0; i < m_kBoneArray.high; ++i)
     {
-        i = reinterpret_cast<NiTPrimitiveSet<void*>**>(m_kBoneArray.data)[n];
-        if (i)
-        {
-            innerCount = i->m_uiUsed;
-            zero = innerCount;
-            NiStreamSaveBinary_unsigned_int(kStream, &zero);
-            for (groupTotal = 0; groupTotal < (j = i->m_uiUsed); ++groupTotal)
-            {
-                group = i->m_pBase[groupTotal];
-                kStream->SaveLinkID(reinterpret_cast<const NiObject*>(group));
-            }
-        }
-        else
-        {
-            object = 0;
-            CallAnimCallback(kStream, &object);
-        }
+        const auto* bones = m_kBoneArray.data[i];
+        FnvStartup::WriteStreamValue(stream, bones ? bones->count : 0u);
+        if (bones)
+            for (unsigned j = 0; j < bones->count; ++j)
+                stream.SaveLinkID(bones->data[j]);
     }
 }
 
@@ -157,28 +123,19 @@ void __thiscall NiBSBoneLODControllerMethods::NiBSBoneLODController_SaveBinary(N
 // pdb: NiBSBoneLODController::LinkObject | NiBSBoneLODController.obj | retail, upstream name already matches, high
 // pdb params: kStream
 // pdb locals: ui, pkSet, uj
-void NiBSBoneLODControllerMethods::NiBSBoneLODController_LinkObject(NiStream* kStream)
+void NiBSBoneLODController::LinkObject(NiStream& stream)
 {
-    FUN_00a6d500(kStream);
-    for (unsigned int i = 0; i < m_kBoneArray.high; ++i)
+    NiTimeController::LinkObject(stream);
+    for (unsigned i = 0; i < m_kBoneArray.high; ++i)
     {
-        NiTPrimitiveSet<unsigned int>* list = reinterpret_cast<NiTPrimitiveSet<unsigned int>**>(m_kBoneArray.data)[i];
-        if (list != 0)
+        auto* bones = m_kBoneArray.data[i];
+        if (!bones)
+            continue;
+        for (unsigned j = 0; j < bones->count; ++j)
         {
-            unsigned int value = 0;
-            unsigned int size;
-            unsigned int j;
-            for (; value < (j = list->m_uiUsed); ++value)
-            {
-                size = reinterpret_cast<unsigned int>(kStream->FUN_00a63430());
-                if (value >= list->m_uiUsed)
-                {
-                }
-                else
-                {
-                    list->m_pBase[value] = size;
-                }
-            }
+            auto* object = stream.GetLoadedObject();
+            if (j < bones->count)
+                bones->data[j] = object;
         }
     }
 }
@@ -191,14 +148,14 @@ bool NiBSBoneLODController::ProcessEntries_00c53cf0()
 {
     for (unsigned int i = 0; i < m_kBoneArray.high; i++)
     {
-        NiTPrimitiveSet<void*>* a = reinterpret_cast<NiTPrimitiveSet<void*>**>(m_kBoneArray.data)[i];
+        const auto* a = m_kBoneArray.data[i];
         if (a)
         {
             unsigned int idx;
             unsigned int size;
-            for (idx = 0; idx < (size = a->m_uiUsed); idx++)
+            for (idx = 0; idx < (size = a->count); idx++)
             {
-                if (a->m_pBase[idx])
+                if (a->data[idx])
                 {
                     return true;
                 }

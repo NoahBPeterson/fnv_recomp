@@ -16408,22 +16408,14 @@ struct LinkAllocator
 {
     void* Game_DoHeapAlloc(unsigned int);
 };
-struct LinkSet
+__forceinline void* LinkSet::operator new(size_t n)
 {
-    int* data;
-    unsigned int count;
-    unsigned int capacity;
-    static __forceinline void* operator new(unsigned int n)
-    {
-        return ((LinkAllocator*)&DAT_011f6238)->Game_DoHeapAlloc(n);
-    }
-    __forceinline LinkSet(int n)
-    {
-        FUN_00a54110(n);
-    }
-    void FUN_00a54110(int);
-    void AppendLinkID(unsigned int* p);
-};
+    return ((LinkAllocator*)&DAT_011f6238)->Game_DoHeapAlloc(n);
+}
+__forceinline LinkSet::LinkSet(int n)
+{
+    FUN_00a54110(n);
+}
 namespace fnv_00c52d80 {
 void* __cdecl _NiMalloc_00aa1070(unsigned int);
 void __cdecl _NiFree_00aa10f0(void*);
@@ -16503,7 +16495,7 @@ bool NiBSBoneLODController::InitializeData_00c52d80(Node_cls* pkBoneRoot)
     }
     unsigned int out5 = 0;
     UpdateMaxValue(pkBoneRoot, reinterpret_cast<ArrA*>(&a9), &out5);
-    NiBSBoneLODController_SetBoneLOD((void*)-1);
+    NiBSBoneLODController_SetBoneLOD(-1);
     return true;
 }
 

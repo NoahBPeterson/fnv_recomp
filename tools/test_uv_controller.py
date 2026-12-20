@@ -43,6 +43,13 @@ PARTS = {
         'void NiTimeController::SetTarget(',
         'bool NiTimeController::DontDoUpdate(',
     ),
+    ANIM + 'nibonelodcontroller_od_variant.cpp': (
+        'bool NiBSBoneLODController::RegisterStreamables(',
+        'void NiBSBoneLODController::LinkObject(',
+        'void NiBSBoneLODController::SaveBinary(',
+        'void NiBSBoneLODController::PostLinkObject(',
+        'bool NiBSBoneLODController::ProcessEntries_00c53cf0(',
+    ),
     ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(',),
     'src/staging/blk_00a60000_o2.cpp': ('NiPoint2* NiGeometryData::NiGeometryData_GetTextureSet(',),
 }

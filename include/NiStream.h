@@ -154,7 +154,6 @@ public:
     void RegisterObject(NiObject* object);
     void FUN_0096ad30(unsigned int size);
     void FUN_0096ae90(unsigned int index, const unsigned int* value);
-    NiObject* FUN_00a63430();
     void NiTexture_SetTexture(NiSourceTexture* texture);
     void SaveCString(const char* pcString);
     void Read(void* data, unsigned int size, unsigned int count);
@@ -194,7 +193,6 @@ public:
     void ClearTopLevelObjects();
     void InsertObject(NiObject* pkObject);
     bool GetNextSearchPath(char* pcPath, unsigned int uiStringLen);
-    void ReadLinkIDStub();
     void ReadLinkID();
     unsigned int GetFileVersion() const;
     void SetLastNiTimeControllerFlags(unsigned short flags);

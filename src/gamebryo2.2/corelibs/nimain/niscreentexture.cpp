@@ -352,7 +352,7 @@ void NiScreenTexture::LoadBinary(NiStream& kStream)
         arr.buffer[arr.used] = rect;
         ++arr.used;
     }
-    kStream.ReadLinkIDStub();
+    kStream.ReadLinkID();
 }
 
 struct S_00a95660_Rect

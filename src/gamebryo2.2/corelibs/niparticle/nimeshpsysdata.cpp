@@ -600,6 +600,6 @@ void NiMeshPSysData::LoadBinary_00c31090(NiStream& kStream)
         }
     }
 
-    kStream.ReadLinkIDStub();
+    kStream.ReadLinkID();
 }
 

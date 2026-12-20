@@ -379,6 +379,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E350: Matched ten NiBoneLODController and NiBSBoneLODController virtual methods to the PC stream and comparison slots. Restored the NiTimeController parent calls, signed LOD selection and typed stream I/O. Ten PC reads (00a645b0) queue link IDs and three consumers (00a63430) borrow the objects. Group capacity at +4 and occupied count at +8 are distinct. All 13 Win32 units compiled. The initial link exposed two missing const NiTArray accessors in equality; both now use the Gamebryo inline body. The Win32 fixture passed sparse groups, an unused non-null slot, sentinel ID, borrowed lifetimes, the exact 66 saved bytes and reset-before-set order. It observes the setter handoff, not bone activation or factory lifetime. UV, sequence, sequence-map, text-key and full archive/stream smoke checks passed. The map retains 68,666 functions.
+
 - E349: The old stream reader and native pixel reader now call the same NiPixelFormat conversion at PC 00a7c9f0; retired the generated second body. Defined 12 read-only descriptors and reused the existing two shader descriptors and one renderer startup source. DDS/TGA and image converter callers now use the canonical typed globals. All 15 COFF descriptors (1,020 bytes) precisely match the PC data, including the 5551-to-4444 choice at 00a7cb5b and zero DXT bit counts. 68,666 addresses retained, all changed object names accounted for. Win32 shader-format test passed 15 recognized and 7 unsupported formats, startup copy and attenuation checks. Cube /Od and /O2 passed four stream versions and next-record alignment with the compiled NiMeshNormals source descriptor. D3D9/9Ex targets passed. No cross-type aliasing of the unrelated PixelTemplate and codec shells.
 
 - E348: PC 00a5fa50 preloads only when 011a9594 is enabled (initial value 1). Both Win32 texture tables now dispatch slot 27 to the override and slot 43 to their respective renderer methods. A single recursive lock covers preload, 00a644f0 top-level cleanup and 00a64ca0 stream reset. Removed the integer receiver and three unresolved lock/import placeholders. 68,666 map records retained. Cube /Od and /O2 passed with disabled/enabled callbacks, false/true results, unchanged refcounts, nested stream release and worker-thread exclusion during both array teardowns. Renderer targets D3D9/9Ex, menu and archive stream tests passed. The callback probe overrides the upload; it does not prove live cube rendering or direct file decode. PC E68A80 may consume the file before returning failure; the native pixel-backed upload has no equivalent direct file path yet.
@@ -1367,6 +1369,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int347m/strict-x86 (3 rebuilt) | 116,372 | 590 | 1,149 | Strict -7/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,282/-7/-32, no additions; LNK1120 remains. |
 | int348m/strict-x86 (4 rebuilt) | 116,369 | 590 | 1,149 | Strict -3/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,285/-7/-32, no additions; LNK1120 remains. |
 | int349m/strict-x86 (8 rebuilt) | 116,330 | 590 | 1,149 | Strict -39/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,324/-7/-32, no additions; LNK1120 remains. |
+| int350r/strict-x86 (13 rebuilt) | 116,313 | 590 | 1,149 | Strict -17/+0 names, no duplicate changes, startup unchanged. Net vs E280 -1,341/-7/-32, no additions; LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1487,7 +1490,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Use NiStream::ReadLinkID and GetLoadedObject for the confirmed stream receivers, then verify the NiTimeController parent methods for both bone LOD implementations. Recheck the registration, save and link order.
+- Next: Bind the verified NiBSBoneLODController setter (00c52960) to the real class and test activation at +0x30. Then verify the loader (00c53870), constructor, factory and cleanup together before changing the startup registration.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

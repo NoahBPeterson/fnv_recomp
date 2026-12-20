@@ -538,7 +538,7 @@ void __fastcall LoadAVObject(NiAVObject* object, void*, NiStream& stream)
     else
     {
         stream.ReadMultipleLinkIDs();
-        stream.ReadLinkIDStub();
+        stream.ReadLinkID();
     }
     if (StreamField<unsigned int>(stream, 0xd8) < 0x0a000102)
     {

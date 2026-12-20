@@ -2391,7 +2391,7 @@ void NiSourceTexture::LoadBinary(NiStream& kStream)
             if (ucHasPixels)
             {
                 kStream.SetLinkIDCount(1);
-                kStream.ReadLinkIDStub();
+                kStream.ReadLinkID();
             }
             else
             {
@@ -2412,7 +2412,7 @@ void NiSourceTexture::LoadBinary(NiStream& kStream)
         else
             kStream.ReadStringTableEntry(m_kFilename);
         kStream.SetLinkIDCount(1);
-        kStream.ReadLinkIDStub();
+        kStream.ReadLinkID();
     }
     if (m_kFilename.m_kHandle)
         NiImagePath::ConvertFilenameToPlatformSpecific(m_kFilename, m_kPlatformFilename);

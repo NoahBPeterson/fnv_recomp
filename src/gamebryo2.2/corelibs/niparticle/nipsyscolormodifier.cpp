@@ -97,7 +97,7 @@ void* __fastcall DestroyColorModifier(NiPSysColorModifier* pkModifier, void*, un
 void NiPSysColorModifier::LinkObject(NiStream& kStream)
 {
     NiPSysModifier::LinkObject(kStream);
-    SetColorData(static_cast<NiColorData*>(kStream.FUN_00a63430()));
+    SetColorData(static_cast<NiColorData*>(kStream.GetLoadedObject()));
 }
 
 char* _FUN_00a7d330(void*);

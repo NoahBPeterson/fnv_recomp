@@ -271,7 +271,7 @@ void NiPixelData::LoadBinary(NiStream& kStream)
     NiStream& stream = kStream;
     NiObject::LoadBinary(stream);
     m_kPixelFormat.LoadBinary(&stream);
-    stream.ReadLinkIDStub();
+    stream.ReadLinkID();
 
     unsigned int auiOffsetInBytes[16];
     unsigned int auiWidth[16];
@@ -379,7 +379,7 @@ static __forceinline void AssignPalette(NiPalettePointer& palette, NiObject* obj
 void NiPixelData::LinkObject(NiStream& kStream)
 {
     reinterpret_cast<RendererDataBase_s*>(this)->LinkObject(kStream);
-    AssignPalette(m_spPalette, kStream.FUN_00a63430());
+    AssignPalette(m_spPalette, kStream.GetLoadedObject());
 }
 
 

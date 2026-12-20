@@ -2,6 +2,7 @@
 #include "../../../../include/NiBoneLODController.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBinaryStream.h"
+#include "fnv_native_stream_bytes.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiRefObject.h"
@@ -183,7 +184,7 @@ void* NiBoneLODController::FUN_00a553f0(unsigned int flags)
 // Calls NiObject::LinkObject, saves m_iLOD, sets m_iLOD to -1, then passes the saved value to FUN_00a541f0.
 // @fnv 0x00a54340
 // src: GAMEBRYO_LIB 0x00a54340
-void NiBoneLODController::PostLinkObject_00a54340(NiStream& kStream)
+void NiBoneLODController::PostLinkObject(NiStream& kStream)
 {
     NiObject::LinkObject(kStream);
     int iLOD = m_iLOD;
@@ -258,7 +259,7 @@ class GeometrySkinInstancePair
 // Calls the base RegisterStreamables, then registers the skin instance of every skin info in each LOD skin info set, returning false if the base call fails.
 // @fnv 0x00a53d00
 // src: XBOX_PDB 0x00a53d00
-bool NiBoneLODController::RegisterStreamables_00a53d00(NiStream& kStream)
+bool NiBoneLODController::RegisterStreamables(NiStream& kStream)
 {
     if (!NiTimeController::RegisterStreamables(kStream))
         return false;
@@ -556,19 +557,12 @@ template <class T> class EqPrimitiveSet
 typedef EqPrimitiveSet<NiObject*> EqNodeSet;
 typedef EqPrimitiveSet<EqSkinInfo*> EqSkinInfoSet;
 
-// The shared controller header also omits its IsEqual override.
-class NiTimeControllerEqualityMethods : public NiTimeController
-{
-  public:
-    bool BaseIsEqual(NiObject* pkObject);
-};
-
-// Compares LOD, LOD counts, node/skin/shape sets and their elements against pkObject after BaseIsEqual, returning false on any mismatch.
+// Compare the controller state first, then the LOD groups in stream order.
 // @fnv 0x00a53ea0
 // src: XBOX_PDB 0x00a53ea0
-bool NiBoneLODController::IsEqual_00a53ea0(NiObject* pkObject)
+bool NiBoneLODController::IsEqual(NiObject* pkObject) const
 {
-    if (!reinterpret_cast<NiTimeControllerEqualityMethods*>(this)->BaseIsEqual(pkObject))
+    if (!NiTimeController::IsEqual(pkObject))
         return false;
 
     NiBoneLODController* pkDest = (NiBoneLODController*)pkObject;
@@ -624,7 +618,7 @@ bool NiBoneLODController::IsEqual_00a53ea0(NiObject* pkObject)
 
     for (ui = 0; ui < m_kSkinSet.GetSize(); ui++)
     {
-        if (!static_cast<const NiObject*>(reinterpret_cast<EqPrimitiveSet<NiObject*>&>(m_kSkinSet).GetAt(ui))->IsEqual(reinterpret_cast<EqPrimitiveSet<NiObject*>&>(pkDest->m_kSkinSet).GetAt(ui)))
+        if (!static_cast<const NiObject*>(reinterpret_cast<const EqPrimitiveSet<NiObject*>&>(m_kSkinSet).GetAt(ui))->IsEqual(reinterpret_cast<EqPrimitiveSet<NiObject*>&>(pkDest->m_kSkinSet).GetAt(ui)))
             return false;
     }
 
@@ -633,18 +627,6 @@ bool NiBoneLODController::IsEqual_00a53ea0(NiObject* pkObject)
 
 void* __cdecl _NiMalloc_00aa1070(unsigned int);
 void __cdecl _NiFree_00aa10f0(void*);
-
-inline unsigned int NiBinaryStream::Read(void* data, unsigned int size)
-{
-    unsigned int amount = (*reinterpret_cast<ReadFunction*>(reinterpret_cast<char*>(this) + 8))(this, data, size, &size, 1);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += amount;
-    return amount;
-}
-static inline void ReadLOD32(NiStream& stream, void* data)
-{
-    NiBinaryStream* file = *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&stream) + 0x24c);
-    file->Read(data, 4);
-}
 
 struct LODPool
 {
@@ -734,95 +716,70 @@ template <class T> struct LinkGroupArray
 // pdb: NiBoneLODController::LoadBinary | NiBoneLODController.obj | retail, object-file run extension, low
 // pdb params: kStream
 // pdb locals: uiBoneArraySize, ui, uiSkinArraySize, uiSkinSetSize, uiSetSize, pkSet, uj, pkInfo
-void NiBoneLODController::ReadFromStream(NiStream* stream)
+void NiBoneLODController::LoadBinary(NiStream& stream)
 {
     unsigned int i;
-    FUN_00a6d5e0(stream);
-    ReadLOD32(*stream, &m_iLOD);
-    ReadLOD32(*stream, &m_uiNumLODs);
+    NiTimeController::LoadBinary(stream);
+    FnvStartup::ReadStreamValue(stream, m_iLOD);
+    FnvStartup::ReadStreamValue(stream, m_uiNumLODs);
     unsigned int nodeCount = 0;
-    ReadLOD32(*stream, &nodeCount);
+    FnvStartup::ReadStreamValue(stream, nodeCount);
     for (i = 0; i < nodeCount; i++)
     {
         LinkGroup<void*>* group = new LinkGroup<void*>;
         reinterpret_cast<LinkGroupArray<void*>&>(m_kBoneArray).SetAt(i, group);
         unsigned int childCount = 0;
-        ReadLOD32(*stream, &childCount);
+        FnvStartup::ReadStreamValue(stream, childCount);
         for (unsigned int j = 0; j < childCount; j++)
         {
             void* object = this;
             group->Add(object);
-            stream->ReadLinkIDStub();
+            stream.ReadLinkID();
         }
     }
     unsigned int skinCount = 0;
-    ReadLOD32(*stream, &skinCount);
+    FnvStartup::ReadStreamValue(stream, skinCount);
     for (i = 0; i < skinCount; i++)
     {
         LinkGroup<LinkSkinInfo*>* group = new LinkGroup<LinkSkinInfo*>;
         reinterpret_cast<LinkGroupArray<LinkSkinInfo*>&>(m_kSkinArray).SetAt(i, group);
         unsigned int childCount = 0;
-        ReadLOD32(*stream, &childCount);
+        FnvStartup::ReadStreamValue(stream, childCount);
         for (unsigned int j = 0; j < childCount; j++)
         {
             LinkSkinInfo* info = new LinkSkinInfo;
             group->Add(info);
-            stream->ReadLinkIDStub();
-            stream->ReadLinkIDStub();
+            stream.ReadLinkID();
+            stream.ReadLinkID();
         }
     }
     unsigned int extraCount = 0;
-    ReadLOD32(*stream, &extraCount);
+    FnvStartup::ReadStreamValue(stream, extraCount);
     for (i = 0; i < extraCount; i++)
     {
         void* object = this;
         reinterpret_cast<LinkGroup<void*>&>(m_kSkinSet).Add(object);
-        stream->ReadLinkIDStub();
+        stream.ReadLinkID();
     }
 }
 
-inline unsigned int NiBinaryStream::BinaryWrite(const void* pvBuffer, unsigned int uiTotalBytes,
-    unsigned int* puiComponentSizes, unsigned int uiNumComponents)
-{
-    unsigned int uiBytesWritten = (*reinterpret_cast<WriteFunction*>(reinterpret_cast<char*>(this) + 0xc))(this, pvBuffer, uiTotalBytes, puiComponentSizes, uiNumComponents);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += uiBytesWritten;
-    return uiBytesWritten;
-}
-
-template <class T> inline void SerializeValue(NiBinaryStream& binstream, const T& value)
-{
-    unsigned int uiSize = sizeof(T);
-    binstream.BinaryWrite(&value, sizeof(T), &uiSize, 1);
-}
-
-// The shared controller header does not declare its SaveBinary override.
-// This method-only extension supplies that call without copying the base layout.
-struct NiTimeControllerStreamMethods : NiTimeController
-{
-    void SaveBinary(NiStream& stream);
-};
-
-template <class T> inline void SaveStream(NiStream& kStream, const T& value)
-{
-    SerializeValue(**reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x250), value);
-}
 // Serializes the LOD level, node groups, skin groups, and default nodes of a bone LOD entry to the stream.
 // @fnv 0x00a549d0
 // src: XBOX_PDB 0x00a549d0
 // pdb: NiBoneLODController::SaveBinary | NiBoneLODController.obj | retail, object-file run extension, low
 // pdb params: kStream
 // pdb locals: ui, pkSet, uj, pkBone, pkInfo, pkGeom
-void NiBoneLODController::SaveBinary_00a549d0(NiStream& stream)
+void NiBoneLODController::SaveBinary(NiStream& stream)
 {
-    reinterpret_cast<NiTimeControllerStreamMethods*>(this)->NiTimeControllerStreamMethods::SaveBinary(stream);
+    NiTimeController::SaveBinary(stream);
     NiTPrimitiveArray<BoneSet*>& nodes = m_kBoneArray;
     NiTPrimitiveArray<SkinInfoSet*>& skins = m_kSkinArray;
     NodeCollection& defaultNodes = reinterpret_cast<NodeCollection&>(m_kSkinSet);
-    SaveStream(stream, m_iLOD);
-    SaveStream(stream, m_uiNumLODs);
+    FnvStartup::WriteStreamValue(stream, m_iLOD);
+    FnvStartup::WriteStreamValue(stream, m_uiNumLODs);
     {
         unsigned int uiNumNodeGroups = nodes.GetSize();
-        SaveStream(stream, uiNumNodeGroups);
+        FnvStartup::WriteStreamValue(stream, uiNumNodeGroups);
     }
     unsigned int i;
     for (i = 0; i < nodes.GetSize(); i++)
@@ -831,19 +788,19 @@ void NiBoneLODController::SaveBinary_00a549d0(NiStream& stream)
         if (pkSet)
         {
             unsigned int uiElementCount = pkSet->count;
-            SaveStream(stream, uiElementCount);
+            FnvStartup::WriteStreamValue(stream, uiElementCount);
             for (unsigned int j = 0; j < pkSet->count; j++)
                 stream.SaveLinkID(reinterpret_cast<const NiObject*>(pkSet->elements[j]));
         }
         else
         {
             unsigned int uiElementCount = 0;
-            SaveStream(stream, uiElementCount);
+            FnvStartup::WriteStreamValue(stream, uiElementCount);
         }
     }
     {
         unsigned int uiNumSkinGroups = skins.GetSize();
-        SaveStream(stream, uiNumSkinGroups);
+        FnvStartup::WriteStreamValue(stream, uiNumSkinGroups);
     }
     for (i = 0; i < skins.GetSize(); i++)
     {
@@ -851,7 +808,7 @@ void NiBoneLODController::SaveBinary_00a549d0(NiStream& stream)
         if (pkSet)
         {
             unsigned int uiElementCount = pkSet->count;
-            SaveStream(stream, uiElementCount);
+            FnvStartup::WriteStreamValue(stream, uiElementCount);
             for (unsigned int j = 0; j < pkSet->count; j++)
             {
                 LinkPair* pkPair = pkSet->elements[j];
@@ -862,12 +819,12 @@ void NiBoneLODController::SaveBinary_00a549d0(NiStream& stream)
         else
         {
             unsigned int uiElementCount = 0;
-            SaveStream(stream, uiElementCount);
+            FnvStartup::WriteStreamValue(stream, uiElementCount);
         }
     }
     {
         unsigned int uiNumDefaultNodes = defaultNodes.count;
-        SaveStream(stream, uiNumDefaultNodes);
+        FnvStartup::WriteStreamValue(stream, uiNumDefaultNodes);
     }
     for (i = 0; i < defaultNodes.count; i++)
         stream.SaveLinkID(reinterpret_cast<const NiObject*>(defaultNodes.elements[i]));
@@ -893,6 +850,7 @@ __declspec(nothrow) inline NiTPrimitiveArray<T>::NiTPrimitiveArray(unsigned int 
 
 template <class T, class TAlloc> inline unsigned int NiTArray<T, TAlloc>::GetSize() const { return m_usSize; }
 template <class T, class TAlloc> inline T& NiTArray<T, TAlloc>::GetAt(unsigned int index) { return m_pBase[index]; }
+template <class T, class TAlloc> inline const T& NiTArray<T, TAlloc>::GetAt(unsigned int uiSlot) const { return this->m_pBase[uiSlot]; }
 template <class T, class TAlloc> inline unsigned int NiTSet<T, TAlloc>::GetSize() const { return m_uiUsed; }
 template <class T, class TAlloc> inline T& NiTSet<T, TAlloc>::GetAt(unsigned int index) { return m_pBase[index]; }
 template <class T, class TAlloc> __declspec(nothrow) inline NiTSet<T, TAlloc>::NiTSet(unsigned int size)
@@ -1296,7 +1254,7 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* p)
 // Calls the base LinkObject, then loads objects into bone sets, skin pair fields, and shape groups.
 // @fnv 0x00a53d70
 // src: GAMEBRYO_LIB 0x00a53d70
-void NiBoneLODController::LinkObject_00a53d70(NiStream& kStream)
+void NiBoneLODController::LinkObject(NiStream& kStream)
 {
     NiTimeController::LinkObject(kStream);
 

@@ -25,9 +25,15 @@
 #include "fnv_animation_keys.h"
 #include "fnv_native_binary_stream.inl"
 #include "archive_nif_test_stream.inl"
+#include "NiBSBoneLODController.h"
+#include "fnv_native_stream_bytes.h"
 #include "uv_controller_bodies.inl"
 
 static_assert(sizeof(NiTimeController) == 0x34);
+static_assert(sizeof(NiBSBoneLODController) == 0x4c && offsetof(NiBSBoneLODController, m_iLOD) == 0x34);
+static_assert(offsetof(NiBSBoneLODController, m_kBoneArray) == 0x3c);
+static_assert(offsetof(NiBSBoneLODController::SubObj, high) == 10);
+static_assert(sizeof(LinkSet) == 12 && offsetof(LinkSet, capacity) == 4 && offsetof(LinkSet, count) == 8);
 static_assert(offsetof(NiTimeController, m_pkTarget) == 0x2c && offsetof(NiTimeController, m_spNext) == 0x30);
 static_assert(sizeof(NiUVController) == 0x50 && sizeof(NiUVData) == 0x4c);
 static_assert(offsetof(NiUVController, m_uiLastUOffsetIdx) == 0x34);
@@ -40,12 +46,21 @@ static_assert(offsetof(NiUVController, m_bChanged) == 0x4c);
 static_assert(offsetof(NiUVData, m_fLastUOffset) == 0x38);
 static_assert(offsetof(NiUVData, m_ucUOffsetSize) == 0x48);
 
-// Only the UV-specific destructors are supplied by this fixture.
-// No missing game virtual is allowed to satisfy an operation under test.
+// The bone-array fixture borrows stack storage; the production allocator and
+// the bone activation code are not under test. Observe the post-link handoff.
+NiBSBoneLODController::SubObj::~SubObj() = default;
+static int requestedLOD = -1;
+void NiBSBoneLODController::NiBSBoneLODController_SetBoneLOD(int lod)
+{
+    assert(m_iLOD == -1);
+    requestedLOD = lod;
+}
+
 NiUVController::~NiUVController() = default;
 NiUVData::~NiUVData() = default;
 
 #define UNTESTED(method) method { std::abort(); }
+UNTESTED(void NiBSBoneLODController::vf45())
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
@@ -381,6 +396,67 @@ template<unsigned N> void checkSaved(NiObject& object, NiStream& stream, const u
     assert(output.GetPosition() == N && std::memcmp(output.bytes, expected, N) == 0);
 }
 
+void checkBoneLinks()
+{
+    NiPointer<NiObjectNET> a(new NiObjectNET), b(new NiObjectNET);
+    // Non-null spare slot to catch using capacity as the occupied count.
+    NiObject* first[]{nullptr, nullptr, a.m_pObject};
+    NiObject* last[]{nullptr, nullptr};
+    LinkSet x{}, y{};
+    x.data = first;
+    x.capacity = 3;
+    x.count = 2;
+    y.data = last;
+    y.capacity = y.count = 2;
+    LinkSet* groups[]{&x, nullptr, &y};
+
+    NiPointer<NiBSBoneLODController> controller(new NiBSBoneLODController{});
+    controller->m_uiObjectFlags = 0x01bd;
+    controller->m_fFrequency = 2.5f;
+    controller->m_fPhase = -0.5f;
+    controller->m_fLoKeyTime = -3.f;
+    controller->m_fHiKeyTime = 7.f;
+    controller->m_iLOD = 2;
+    controller->m_uiNumLODs = 3;
+    auto& array = controller->m_kBoneArray;
+    array.data = groups;
+    array.capacity = array.high = 3;
+    array.used = 2;
+    array.grow = 1;
+    assert(!controller->ProcessEntries_00c53cf0());
+
+    NiObject& dispatch = *controller.m_pObject;
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x14020007;
+    assert(stream.RegisterSaveObject(a.m_pObject) && stream.RegisterSaveObject(b.m_pObject));
+    assert(dispatch.RegisterStreamables(stream) && !dispatch.RegisterStreamables(stream));
+    ControllerInput input(false);
+    input.size = 0;
+    // Two parent links, four occupied bone slots, then a sentinel for the next object.
+    for (unsigned id : {~0u, ~0u, 1u, ~0u, 0u, 1u, 0u})
+        input.put(id);
+    stream.m_pkIstr = &input;
+    for (unsigned i = 0; i < 7; ++i)
+        stream.ReadLinkID();
+    stream.m_pkIstr = nullptr;
+    dispatch.LinkObject(stream);
+    assert(stream.m_uiLinkIndex == 6 && stream.GetLoadedObject() == a.m_pObject);
+    assert(first[0] == b.m_pObject && !first[1] && first[2] == a.m_pObject);
+    assert(last[0] == a.m_pObject && last[1] == b.m_pObject);
+    assert(controller->ProcessEntries_00c53cf0());
+    assert(a->GetRefCount() == 2 && b->GetRefCount() == 2);
+
+    unsigned char expected[66] = {
+        255,255,255,255, 0xbd,1, 0,0,0x20,0x40, 0,0,0,0xbf,
+        0,0,0x40,0xc0, 0,0,0xe0,0x40, 255,255,255,255
+    };
+    const unsigned body[]{2, 3, 3, 2, 1, ~0u, 0, 2, 0, 1};
+    std::memcpy(expected + 26, body, sizeof(body));
+    checkSaved(dispatch, stream, expected);
+    dispatch.PostLinkObject(stream);
+    assert(requestedLOD == 2);
+}
+
 void checkUVSave()
 {
     struct Skipped final : NiUVController {
@@ -621,6 +697,9 @@ int main()
     checkUVRegistration();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV registration: next chain, UV data order, borrowed target, duplicate visits and ownership passed");
+    checkBoneLinks();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 BS bone LOD: sparse groups, borrowed links, exact saved bytes and post-link handoff passed");
     checkUVSave();
     checkControllerTiming();
     checkControllerEquality();

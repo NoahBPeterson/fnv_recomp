@@ -557,7 +557,7 @@ void ReferenceContainer::CopyReferencesFromSource(NiStream* kStream)
     array->FUN_0060bef0(count);
     for (unsigned int index = 0; index < count; ++index)
     {
-        NiRefObject* object = kStream->FUN_00a63430();
+        NiRefObject* object = kStream->GetLoadedObject();
         NiRefObject* handle = object;
         if (object != 0)
             InterlockedIncrement(reinterpret_cast<volatile long*>(&object->m_uiRefCount));
