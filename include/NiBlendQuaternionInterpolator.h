@@ -15,7 +15,8 @@ public:
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual bool UpdateQuaternion(float time, NiObjectNET* target, NiQuaternion& value);
-    virtual bool ControlsTransform(NiInterpolator* interpolator);
+    bool IsQuaternionValueSupported() const override { return true; }
+    bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
 
     bool Interpolate(float time, void* target, NiQuaternion* value);
     void AppendInterpolatorStrings(StrArr* strings);

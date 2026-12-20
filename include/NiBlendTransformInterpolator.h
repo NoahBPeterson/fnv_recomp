@@ -6,6 +6,8 @@
 class NiBlendTransformInterpolator : public NiBlendInterpolator
 {
   public:
+    bool IsTransformValueSupported() const override { return true; }
+    bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendTransformInterpolator() throw();
     virtual ~NiBlendTransformInterpolator() throw();
     static const NiRTTI ms_RTTI;

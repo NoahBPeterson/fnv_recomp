@@ -43,6 +43,12 @@ bool NiBlendTransformInterpolator::IsEqual(NiObject* object) const
     return NiBlendInterpolator::IsEqual(object);
 }
 
+// Shares the PC slot-57 check at 00A39100 with the accumulated and tread variants.
+bool NiBlendTransformInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
+{
+    return interpolator->IsTransformValueSupported();
+}
+
 class FUN_00a40980_base
 {
   public:

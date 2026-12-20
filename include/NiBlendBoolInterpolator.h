@@ -8,6 +8,8 @@ class NiBoolInterpolator;
 class NiBlendBoolInterpolator : public NiBlendInterpolator
 {
 public:
+    bool IsBoolValueSupported() const override { return true; }
+    bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendBoolInterpolator(bool onlyUseHighestWeight, float weightThreshold, unsigned char arraySize);
 
     void LoadBinary(NiStream& kStream) override;

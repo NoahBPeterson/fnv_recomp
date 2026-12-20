@@ -31,10 +31,10 @@ struct BlendCloneChild final : NiFloatInterpolator
 void checkEmptyBlendClone()
 {
     NiPointer<NiInterpolator> external(new NiInterpolator);
-    NiBlendInterpolator source(false, 0.25f, 0);
+    BaseBlend source(false, 0.25f, 0);
     for (unsigned mode : {0u, 1u, 2u}) {
         TestContext context;
-        NiBlendInterpolator dest(false, 0.f, 0);
+        BaseBlend dest(false, 0.f, 0);
         source.m_pkSingleInterpolator = mode ? external.m_pObject : nullptr;
         if (mode == 2)
             external->CopyMemberData(nullptr, context); // a null map value is still a hit
@@ -55,7 +55,7 @@ void checkPopulatedBlendClone(bool managed, bool repeated)
 {
     constexpr unsigned last = 254;
     NiPointer<NiFloatData> data(new NiFloatData);
-    NiBlendInterpolator source(managed, 0.375f, last + 1);
+    BaseBlend source(managed, 0.375f, last + 1);
     auto* child = new BlendCloneChild(&source, data.m_pObject);
     child->m_fFloatValue = -6.125f;
     source.m_uFlags |= 0x82;
@@ -84,7 +84,7 @@ void checkPopulatedBlendClone(bool managed, bool repeated)
     assert(child->GetRefCount() == slots && data->GetRefCount() == 2);
     {
         TestContext context;
-        NiBlendInterpolator dest(false, 0.f, 0);
+        BaseBlend dest(false, 0.f, 0);
         source.CopyMembers(&dest, context);
         NiObject* mapped = nullptr;
         assert(source.FindClone(context, mapped) && mapped == &dest);

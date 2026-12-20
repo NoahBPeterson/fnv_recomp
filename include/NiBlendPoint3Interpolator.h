@@ -20,8 +20,8 @@ class NiBlendPoint3Interpolator : public NiBlendInterpolator
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual bool UpdatePoint3(float time, NiObjectNET* target, NiPoint3& value);
-    virtual bool IsPoint3ValueSupported() const;
-    virtual bool ControlsTransform(NiInterpolator* interpolator);
+    bool IsPoint3ValueSupported() const override { return true; }
+    bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
 
     bool Update(float time, NiObjectNET* pkInterpTarget, NiPoint3& value);
     bool StoreSingleValue(float time, NiObjectNET* pkInterpTarget, NiPoint3& value);

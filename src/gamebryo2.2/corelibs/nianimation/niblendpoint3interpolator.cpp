@@ -103,10 +103,9 @@ void FUN_00a55ef0_shell::AppendPoint3Value(void* pkStrings)
 // src: XBOX_PDB 0x00a55a60
 // pdb: NiBlendPoint3Interpolator::InterpolatorIsCorrectType | NiBlendPoint3Interpolator.obj | debug, upstream name already matches, high
 // pdb params: pkInterpolator
-bool __stdcall NiBlendPoint3Interpolator_InterpolatorIsCorrectType(NiBlendPoint3Interpolator* p)
+bool NiBlendPoint3Interpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
 {
-    return reinterpret_cast<bool(__thiscall*)(NiObject*)>(*reinterpret_cast<const unsigned int*>(
-        reinterpret_cast<const unsigned char*>(*reinterpret_cast<const unsigned int*>(p)) + 0xb0))(p);
+    return interpolator->IsPoint3ValueSupported();
 }
 
 void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);

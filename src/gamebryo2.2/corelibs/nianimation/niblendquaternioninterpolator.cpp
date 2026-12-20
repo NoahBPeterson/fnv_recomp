@@ -115,9 +115,9 @@ void* __cdecl NiBlendQuaternionInterpolator_CreateObject()
 // src: XBOX_PDB 0x00a55450
 // pdb: NiBlendQuaternionInterpolator::InterpolatorIsCorrectType | NiBlendQuaternionInterpolator.obj | debug, upstream name already matches, high
 // pdb params: pkInterpolator
-bool __stdcall NiBlendQuaternionInterpolator_InterpolatorIsCorrectType(NiInterpolator* pkInterpolator)
+bool NiBlendQuaternionInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
 {
-    return pkInterpolator->IsQuaternionValueSupported();
+    return interpolator->IsQuaternionValueSupported();
 }
 
 // @fnv 0x00a55510

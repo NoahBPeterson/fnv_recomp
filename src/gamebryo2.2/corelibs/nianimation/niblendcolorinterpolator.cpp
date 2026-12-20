@@ -80,9 +80,9 @@ void NiBlendColorInterpolator::LoadBinary(NiStream& kStream)
 // src: XBOX_PDB 0x00a55fd0
 // pdb: NiBlendColorInterpolator::InterpolatorIsCorrectType | NiBlendColorInterpolator.obj | debug, upstream name already matches, high
 // pdb params: pkInterpolator
-bool __stdcall NiBlendColorInterpolator_InterpolatorIsCorrectType(NiInterpolator* pkInterpolator)
+bool NiBlendColorInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
 {
-    return pkInterpolator->IsColorAValueSupported();
+    return interpolator->IsColorAValueSupported();
 }
 
 // Allocates a NiBlendColorInterpolator, initialises it from NiInterpolator::INVALID_COLOR, copies color fields from this, and returns the clone.

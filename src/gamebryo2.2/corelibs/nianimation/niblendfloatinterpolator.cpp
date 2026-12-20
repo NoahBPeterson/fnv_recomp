@@ -115,7 +115,7 @@ bool NiBlendFloatInterpolator::UpdateSingleInterpolator(float fTime, NiObjectNET
 
 // Returns whether the source interpolator supports float values.
 // @fnv 0x00a40560
-bool __fastcall ControlsFloatInterpolator(NiBlendFloatInterpolator*, int, NiInterpolator* interpolator)
+bool NiBlendFloatInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
 {
     return interpolator->IsFloatValueSupported();
 }

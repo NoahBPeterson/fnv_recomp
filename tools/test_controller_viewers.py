@@ -95,6 +95,7 @@ def production_methods():
         ANIM + 'niblendinterpolator_noehsc_variant.cpp': ['void NiBlendInterpolator::CopyMembers('],
         unit('NiBlendTransformInterpolator'): ['const NiRTTI* NiBlendTransformInterpolator::GetRTTI(',
                                                'bool NiBlendTransformInterpolator::IsEqual(',
+                                               'bool NiBlendTransformInterpolator::InterpolatorIsCorrectType(',
                                                'void NiBlendTransformInterpolator::CreateCloneInPlace('],
         base: [sig for sig in BLEND[base] if 'CloneForTimeRange' not in sig],
         keyed: BLEND[keyed],

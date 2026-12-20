@@ -20,8 +20,8 @@ public:
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual bool UpdateColorA(float time, NiObjectNET* target, NiColorA& value);
-    virtual bool IsColorAValueSupported() const;
-    virtual bool ControlsTransform(NiInterpolator* interpolator);
+    bool IsColorAValueSupported() const override { return true; }
+    bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
 
     bool GetColorAtTime(float time, NiObjectNET* target, NiColorA* value);
     bool UpdateBlend(float time, NiObjectNET* target, NiColorA* value);

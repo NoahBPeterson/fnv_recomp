@@ -2,12 +2,12 @@ void checkBlendLifetime()
 {
     const float invalid = NiBlendInterpolator::INVALID_TIME;
     assert(invalid == -FLT_MAX);
-    NiBlendInterpolator empty(false, 0.f, 0);
+    BaseBlend empty(false, 0.f, 0);
     assert(!empty.m_uFlags && !empty.m_pkInterpArray && !empty.m_ucArraySize);
     assert(empty.FindHighestWeightIndex() == 0xff);
     NiPointer<NiInterpolator> child(new NiInterpolator);
     {
-        NiBlendInterpolator blend(true, 0.25f, 4);
+        BaseBlend blend(true, 0.25f, 4);
         assert(blend.m_uFlags == 1 && blend.m_fWeightThreshold == 0.25f);
         assert(blend.m_ucArraySize == 4 && !blend.m_ucInterpCount && blend.m_ucSingleIdx == 0xff);
         assert(blend.m_cHighPriority == -128 && blend.m_cNextHighPriority == -128);
@@ -47,7 +47,7 @@ void checkBlendLifetime()
 
 void checkPairWeights()
 {
-    NiBlendInterpolator blend(true, 0.f, 4);
+    BaseBlend blend(true, 0.f, 4);
     auto* items = blend.m_pkInterpArray;
     for (unsigned i = 0; i < 4; ++i)
         items[i] = Item{};
@@ -88,7 +88,7 @@ void checkPairWeights()
 
 void checkManyWeights()
 {
-    NiBlendInterpolator blend(false, 0.f, 5);
+    BaseBlend blend(false, 0.f, 5);
     auto* items = blend.m_pkInterpArray;
     auto active = [&](unsigned i, float weight, char priority, float ease) {
         items[i] = Item{};

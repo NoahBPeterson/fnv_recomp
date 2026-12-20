@@ -31,7 +31,7 @@ bool NiBlendBoolInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, b
 }
 
 // @fnv 0x00a565a0
-bool __fastcall SupportsBoolInterpolator(NiBlendBoolInterpolator* self, int, NiInterpolator* interpolator)
+bool NiBlendBoolInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
 {
     return interpolator->IsBoolValueSupported();
 }

@@ -107,7 +107,6 @@ UNTESTED(void NiBlendInterpolator::LoadBinary(NiStream&))
 UNTESTED(void NiBlendInterpolator::SaveBinary(NiStream&))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
-UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))
 UNTESTED(bool NiBlendInterpolator::GrowInterpolatorArray())
 UNTESTED(bool NiBlendTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 #define UNUSED_STREAM(T) \
@@ -498,6 +497,9 @@ void checkMultiClone()
     assert(dest.m_fWeightedLastTime == 13.f && dest.m_fScaledTime == 17.f);
 
     NiPointer<NiInterpolator> child(new NiFloatInterpolator);
+    NiBlendInterpolator& acceptsTransforms = inputs[0];
+    assert(acceptsTransforms.InterpolatorIsCorrectType(&inputs[1]));
+    assert(!acceptsTransforms.InterpolatorIsCorrectType(child.m_pObject));
     NiBlendInterpolator__InterpArrayItem items[4]{};
     items[1].m_spControllerInterpolator = child.m_pObject;
     for (unsigned i = 0; i < 4; ++i) {

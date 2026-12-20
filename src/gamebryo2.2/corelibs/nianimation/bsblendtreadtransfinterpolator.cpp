@@ -1,6 +1,7 @@
 
 #include "../../../../include/BSBlendTreadTransfInterpolator.h"
 #include "../../../../include/NiBlendInterpolator.h"
+#include "../../../../include/NiBlendAccumTransformInterpolator.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiQuatTransform.h"
@@ -58,9 +59,15 @@ NiObject* BSBlendTreadTransfInterpolator::MakeClone(CloningProcess& kCloning)
 // src: COMMUNITY 0x00a39100
 // pdb: NiBlendAccumTransformInterpolator::InterpolatorIsCorrectType | NiBlendAccumTransformInterpolator.obj | debug, upstream name already matches, high
 // pdb params: pkInterpolator
-bool __stdcall NiBlendAccumTransformInterpolator_InterpolatorIsCorrectType(NiInterpolator* pkInterpolator)
+bool NiBlendAccumTransformInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
 {
-    return pkInterpolator->IsTransformValueSupported();
+    return interpolator->IsTransformValueSupported();
+}
+
+// The tread variant accepts transform children but is not itself a transform source (PC slot 46).
+bool BSBlendTreadTransfInterpolator::InterpolatorIsCorrectType(NiInterpolator* interpolator)
+{
+    return interpolator->IsTransformValueSupported();
 }
 
 namespace fnv_00a43160 {

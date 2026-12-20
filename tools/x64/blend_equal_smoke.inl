@@ -4,7 +4,7 @@ void checkBlendGrowth()
     assert(growth == 2);
     NiPointer<NiInterpolator> owner(new NiInterpolator);
     {
-        NiBlendInterpolator blend(false, 0.125f, 0);
+        BaseBlend blend(false, 0.125f, 0);
         growth = 0;
         assert(!blend.GrowInterpolatorArray() && !blend.m_pkInterpArray && !blend.m_ucArraySize);
         growth = 2;
@@ -57,7 +57,7 @@ struct ComparedInterpolator final : NiInterpolator
 
 void checkBlendEquality()
 {
-    NiBlendInterpolator left(false, 0.25f, 3), right(false, 0.25f, 3), smaller(false, 0.25f, 2);
+    BaseBlend left(false, 0.25f, 3), right(false, 0.25f, 3), smaller(false, 0.25f, 2);
     // Retail constructors initialize item pointers, not the scalar fields
     // that equality reads even in unused slots.
     for (auto* blend : {&left, &right, &smaller})

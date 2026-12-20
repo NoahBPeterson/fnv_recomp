@@ -85,15 +85,23 @@ PARTS = {
         'bool NiBoolTimelineInterpolator::RegisterStreamables(', 'void NiBoolTimelineInterpolator::SaveBinary('),
     ANIM + 'niblendquaternioninterpolator.cpp': (
         'inline NiQuaternion& NiQuaternion::operator=(',
+        'bool NiBlendQuaternionInterpolator::InterpolatorIsCorrectType(',
         'bool NiBlendQuaternionInterpolator::UpdateSingle('),
     ANIM + 'niquaternioninterpolator.cpp': ('inline bool QuaternionEqual(',),
     ANIM + 'niblendboolinterpolator.cpp': (
+        'bool NiBlendBoolInterpolator::InterpolatorIsCorrectType(',
         'void NiBlendBoolInterpolator::LoadBinary(', 'void NiBlendBoolInterpolator::SaveBinary('),
+    ANIM + 'niblendfloatinterpolator.cpp': (
+        'NiBlendFloatInterpolator::NiBlendFloatInterpolator(',
+        '__forceinline void ReadFloat(', 'void NiBlendFloatInterpolator::LoadBinary(',
+        'bool NiBlendFloatInterpolator::InterpolatorIsCorrectType('),
     ANIM + 'niblendcolorinterpolator.cpp': (
         'NiBlendColorInterpolator::NiBlendColorInterpolator(',
+        'bool NiBlendColorInterpolator::InterpolatorIsCorrectType(',
         'const NiRTTI* NiBlendColorInterpolator::GetRTTI(', 'bool NiBlendColorInterpolator::IsEqual(',
         'void NiBlendColorInterpolator::LoadBinary(', 'void NiBlendColorInterpolator::SaveBinary('),
     ANIM + 'niblendpoint3interpolator.cpp': (
+        'bool NiBlendPoint3Interpolator::InterpolatorIsCorrectType(',
         'const NiRTTI* NiBlendPoint3Interpolator::GetRTTI(', 'bool NiBlendPoint3Interpolator::IsEqual(',
         'void NiBlendPoint3Interpolator::LoadBinary(', 'void NiBlendPoint3Interpolator::SaveBinary('),
     'src/gamebryo2.2/corelibs/nimain/nicolor.cpp': ('void NiColorA::SaveBinary(',),
@@ -114,6 +122,8 @@ PARTS = {
     ANIM + 'niblendinterpolator_noehsc_variant.cpp': (
         'bool NiBlendInterpolator::GrowInterpolatorArray(',
         'void NiBlendInterpolator::LoadBinary(', 'void NiBlendInterpolator::CopyMembers('),
+    ANIM + 'bsblendtreadtransfinterpolator.cpp': (
+        'bool NiBlendAccumTransformInterpolator::InterpolatorIsCorrectType(',),
     ANIM + 'niblendaccumtransforminterpolator.cpp': (
         'void AccumItem::ResetRotation(',
         'AccumItem::AccumItem()', 'void NiBlendAccumTransformInterpolator::SaveBinary(',

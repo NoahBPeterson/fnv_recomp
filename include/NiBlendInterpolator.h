@@ -23,7 +23,7 @@ class NiBlendInterpolator : public NiInterpolator
     virtual unsigned char AddInterpolatorItem(NiInterpolator* interpolator, float weight, char priority,
                                               float easeSpinner);
     virtual void RemoveInterpolatorAt(unsigned char ucIndex);
-    virtual bool ControlsTransform(NiInterpolator* interpolator);
+    virtual bool InterpolatorIsCorrectType(NiInterpolator* interpolator) = 0;
     virtual bool GrowInterpolatorArray();
 
     virtual void SaveBinary(NiStream& kStream);

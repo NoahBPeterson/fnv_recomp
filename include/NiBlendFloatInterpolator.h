@@ -6,6 +6,8 @@
 class NiBlendFloatInterpolator : public NiBlendInterpolator
 {
 public:
+    bool IsFloatValueSupported() const override { return true; }
+    bool InterpolatorIsCorrectType(NiInterpolator* interpolator) override;
     NiBlendFloatInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize);
 
     virtual void LoadBinary(NiStream& kStream);

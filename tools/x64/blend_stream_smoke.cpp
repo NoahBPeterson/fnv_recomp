@@ -12,6 +12,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <type_traits>
 #include <vector>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
@@ -34,6 +35,7 @@
 #include "NiTrackStorage.h"
 #include "NiBoolTrack.h"
 #include "NiBlendBoolInterpolator.h"
+#include "NiBlendFloatInterpolator.h"
 #include "NiBoolTimelineInterpolator.h"
 #include "NiFloatInterpolator.h"
 #include "NiPathInterpolator.h"
@@ -68,7 +70,7 @@ static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
-UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))
+UNTESTED(bool NiBlendFloatInterpolator::UpdateFloat(float, NiObjectNET*, float&))
 UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 // Isolate the actual virtual payload methods from unrelated vtable entries.
 NiBlendPoint3Interpolator::NiBlendPoint3Interpolator(bool managed, float threshold, unsigned char size)
@@ -77,14 +79,10 @@ NiBlendColorInterpolator::~NiBlendColorInterpolator() = default;
 UNTESTED(NiObject* NiBlendColorInterpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiBlendColorInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendColorInterpolator::UpdateColorA(float, NiObjectNET*, NiColorA&))
-UNTESTED(bool NiBlendColorInterpolator::IsColorAValueSupported() const)
-UNTESTED(bool NiBlendColorInterpolator::ControlsTransform(NiInterpolator*))
 NiBlendPoint3Interpolator::~NiBlendPoint3Interpolator() = default;
 UNTESTED(NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess&))
 UNTESTED(void NiBlendPoint3Interpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendPoint3Interpolator::UpdatePoint3(float, NiObjectNET*, NiPoint3&))
-UNTESTED(bool NiBlendPoint3Interpolator::IsPoint3ValueSupported() const)
-UNTESTED(bool NiBlendPoint3Interpolator::ControlsTransform(NiInterpolator*))
 UNTESTED(void NiBlendPoint3Interpolator::LinkObject(NiStream&))
 UNTESTED(bool NiBlendPoint3Interpolator::RegisterStreamables(NiStream&))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
@@ -109,7 +107,6 @@ UNTESTED(void NiBlendQuaternionInterpolator::SaveBinary(NiStream&))
 UNTESTED(bool NiBlendQuaternionInterpolator::IsEqual(NiObject*) const)
 UNTESTED(void NiBlendQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray*))
 UNTESTED(bool NiBlendQuaternionInterpolator::UpdateQuaternion(float, NiObjectNET*, NiQuaternion&))
-UNTESTED(bool NiBlendQuaternionInterpolator::ControlsTransform(NiInterpolator*))
 UNTESTED(NiObject* NiPathInterpolator::MakeClone(CloningProcess&))
 UNTESTED(bool NiPathInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
 UNTESTED(void NiPathInterpolator::SetActiveTimeRange(float, float))
@@ -117,6 +114,16 @@ UNTESTED(NiInterpolator* NiPathInterpolator::CloneForTimeRange(float, float))
 #undef UNTESTED
 
 namespace {
+// Exercise the shared base implementation without giving its pure type
+// check any behavior. Slot 57 is tested only on the concrete classes.
+static_assert(std::is_abstract_v<NiBlendInterpolator>);
+struct BaseBlend final : NiBlendInterpolator
+{
+    using NiBlendInterpolator::NiBlendInterpolator;
+    bool InterpolatorIsCorrectType(NiInterpolator*) override { std::abort(); }
+};
+static_assert(sizeof(BaseBlend) == sizeof(NiBlendInterpolator));
+
 struct Accumulated final : NiBlendAccumTransformInterpolator
 {
     Accumulated() : NiBlendAccumTransformInterpolator(false, 0.f, 0)
@@ -126,6 +133,42 @@ struct Accumulated final : NiBlendAccumTransformInterpolator
     }
     ~Accumulated() override { delete[] m_pkAccumArray; }
 };
+
+void checkBlendTypes()
+{
+    NiBlendBoolInterpolator boolean(false, 0.f, 0);
+    NiBlendFloatInterpolator scalar(false, 0.f, 0);
+    NiBlendQuaternionInterpolator rotation(false, 0.f, 0), otherRotation(false, 0.f, 0);
+    NiBlendPoint3Interpolator point(false, 0.f, 0), otherPoint(false, 0.f, 0);
+    NiBlendColorInterpolator color(false, 0.f, 0), otherColor(false, 0.f, 0);
+    Accumulated transform;
+    NiBoolInterpolator boolChild;
+    NiFloatInterpolator floatChild;
+    NiPathInterpolator path;
+    NiInterpolator unsupported;
+    NiBlendInterpolator* blends[] = {&boolean, &scalar, &rotation, &point, &color, &transform};
+    NiInterpolator* children[] = {&boolChild, &floatChild, &otherRotation, &otherPoint, &otherColor, &path};
+    using Supports = bool (__thiscall*)(const NiInterpolator*);
+    using Accepts = bool (__thiscall*)(NiBlendInterpolator*, NiInterpolator*);
+    for (unsigned i = 0; i < 6; ++i) {
+        NiBlendInterpolator& blend = *blends[i];
+        const NiInterpolator& value = blend;
+        const bool supported[] = {
+            value.IsBoolValueSupported(), value.IsFloatValueSupported(), value.IsQuaternionValueSupported(),
+            value.IsPoint3ValueSupported(), value.IsColorAValueSupported(), value.IsTransformValueSupported(),
+        };
+        auto** slots = *reinterpret_cast<void***>(&blend);
+        auto accepts = reinterpret_cast<Accepts>(slots[57]);
+        assert(!blend.InterpolatorIsCorrectType(&unsupported));
+        for (unsigned j = 0; j < 6; ++j) {
+            bool matches = i == j;
+            assert(supported[j] == matches);
+            assert(reinterpret_cast<Supports>(slots[41 + j])(&value) == matches);
+            assert(blend.InterpolatorIsCorrectType(blends[j]) == matches);
+            assert(accepts(&blend, children[j]) == matches);
+        }
+    }
+}
 
 using Bytes = std::vector<unsigned char>;
 template<class T> void put(Bytes& bytes, T value)
@@ -683,7 +726,7 @@ void checkBlend(bool managed)
     auto record = blendPayload(managed);
     const unsigned length = record.size();
     assert(length == (managed ? 6u : 64u));
-    NiBlendInterpolator blend(false, 0.f, 1);
+    BaseBlend blend(false, 0.f, 1);
     auto* previous = blend.m_pkInterpArray;
     for (unsigned cut = 0; cut < length; ++cut)
     {
@@ -750,7 +793,7 @@ void checkLegacy()
 {
     NiStream stream;
     stream.m_uiNifFileVersion = 0x0a01006d;
-    NiBlendInterpolator blend(false, 0.f, 0);
+    BaseBlend blend(false, 0.f, 0);
     Bytes record;
     put(record, 0u); // Old NiObject group ID.
     put<unsigned short>(record, 1);
@@ -942,6 +985,8 @@ int main()
     std::puts("Win32 Boolean blend and timeline: raw byte, references, channel metadata, pose and link cursor passed");
     checkValueBlends();
     std::puts("Win32 XYZ/RGBA blend: sentinel, per-channel validity and exact virtual round trips passed");
+    checkBlendTypes();
+    std::puts("Win32 blend types: six value support slots and slot 57 child compatibility passed");
     checkBlend(false);
     checkBlend(true);
     checkBlendCloning();
