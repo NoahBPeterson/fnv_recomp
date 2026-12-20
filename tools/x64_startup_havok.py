@@ -79,7 +79,46 @@ def uses_native_havok(root, path):
                 re.search(r'#include[^\n]*\b(?:hkStreamWriter|hkFileSystem|hkArrayStreamWriter|hkError|HavokError|hkVtableClassRegistry|hkProcessFactory)\.h"', source))
 
 
+_MONITOR_ANALYZER_DIR = 'src/havok/common/base/monitor/monitorstreamanalyzer/'
+_MONITOR_ANALYZER_VARIANTS = {
+    _MONITOR_ANALYZER_DIR + 'hkmonitorstreamanalyzer_ehsc_noehsc_full_variant.cpp',
+    _MONITOR_ANALYZER_DIR + 'hkmonitorstreamanalyzer_ehsc_noehsc_variant.cpp',
+}
+_MONITOR_ANALYZER_LEAVES = (
+    ('0x00e0c260', '// src: GAMEBRYO_LIB 0x00e0c260\n',
+     'float __cdecl NiMin_00e0c260(float a, float b)', '    return (a < b) ? a : b;\n'),
+    ('0x00e0c290', '', 'float MaxFloat(float a, float b)', '    return a > b ? a : b;\n'),
+    ('0x00e0c2e0', '', 'unsigned int __fastcall RoundUpToNextPowerOfTwo(unsigned int uiValue)',
+     '    uiValue--;\n'
+     '    uiValue |= uiValue >> 1;\n'
+     '    uiValue |= uiValue >> 2;\n'
+     '    uiValue |= uiValue >> 4;\n'
+     '    uiValue |= uiValue >> 8;\n'
+     '    uiValue |= uiValue >> 16;\n'
+     '    return ++uiValue;\n'),
+)
+
+
+def _port_monitor_analyzer_leaves(source):
+    """Keep the three proven equivalent native scalar leaves in recipe unit 1796."""
+    edits = []
+    for address, provenance, signature, body in _MONITOR_ANALYZER_LEAVES:
+        anchor = f'\n// @fnv {address}\n{provenance}{signature}'
+        original = anchor + '\n{\n' + body + '}\n'
+        if (source.count(original) != 1 or source.count('\n' + signature + '\n{') != 1
+                or source.count(f'\n// @fnv {address}\n') != 1):
+            raise ValueError('Unexpected monitor analyzer leaf definition at ' + address)
+        edits.append((source.index(original), original, anchor + ';\n'))
+    if not edits[0][0] < edits[1][0] < edits[2][0]:
+        raise ValueError('Unexpected order of monitor analyzer leaf definitions')
+    for start, original, declaration in reversed(edits):
+        source = source[:start] + declaration + source[start+len(original):]
+    return source
+
+
 def port_havok_memory(source, path):
+    if path in _MONITOR_ANALYZER_VARIANTS:
+        source = _port_monitor_analyzer_leaves(source)
     source = drop_functions(source, SHARED_MEMBER)
     source = drop_functions(source, REF_ALLOC)
     if 'hkStringPtr::' in source:
