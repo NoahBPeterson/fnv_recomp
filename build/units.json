@@ -392384,11 +392384,11 @@
     "?CreateVertexRecords@@YAXXZ": "0x00a2a8e0",
     "_AllocateElement76Array": "0x00a2bb00",
     "?CallSpawnTarget@@YAXXZ": "0x00a28d90",
-    "?NiBezRotKey_Equal@@YAXXZ": "0x00a28ea0",
+    "?EqualBezierRotation@NiTrackSampling@@YA_NPBX0@Z": "0x00a28ea0",
     "?LoadFloatKeys@@YAXXZ": "0x00a27250",
     "?RegisterCurveOps@@YAXHH@Z": "0x00a291f0",
     "?InvokeSpawnTarget@@YAXXZ": "0x00a2bc60",
-    "?BezRotKeyEqual@@YAXXZ": "0x00a2bde0",
+    "?EqualTCBRotation@NiTrackSampling@@YA_NPBX0@Z": "0x00a2bde0",
     "?AllocateKeyframeElements@@YAXXZ": "0x00a2caf0",
     "?CopyFloat7@@YAXXZ": "0x00a2c5d0",
     "?AllocateElem28Array@@YAXXZ": "0x00a2c660",
@@ -591443,7 +591443,7 @@
     },
     {
      "address": "0x00a27bd0",
-     "symbol": "?BezKeyEqual@@YA_NABUA27BD0BezKey@@0@Z",
+     "symbol": "?EqualBezierPosition@NiTrackSampling@@YA_NPBX0@Z",
      "size": 101
     },
     {
@@ -591533,7 +591533,7 @@
     },
     {
      "address": "0x00a28ea0",
-     "symbol": "?NiBezRotKey_Equal@@YA_NPAUUHelper@@0@Z",
+     "symbol": "?EqualBezierRotation@NiTrackSampling@@YA_NPBX0@Z",
      "size": 42
     },
     {
@@ -591713,7 +591713,7 @@
     },
     {
      "address": "0x00a2ae90",
-     "symbol": "?IsLightEqual@@YA_NPAUA2AE90Light@@0@Z",
+     "symbol": "?EqualTCBPosition@NiTrackSampling@@YA_NPBX0@Z",
      "size": 149
     },
     {
@@ -591793,7 +591793,7 @@
     },
     {
      "address": "0x00a2bde0",
-     "symbol": "?BezRotKeyEqual@@YA_NABUA2BDE0BezRotKey@@0@Z",
+     "symbol": "?EqualTCBRotation@NiTrackSampling@@YA_NPBX0@Z",
      "size": 117
     },
     {
@@ -592114,7 +592114,6 @@
    ],
    "symbols": {
     "?ClearEntries@NiTMapBase_StandIn@@QAEXXZ": "0x00a2e9a0",
-    "?IsEqual@A2BDE0Quaternion@@QBE_NABU1@@Z": "0x00a92660",
     "?SaveKey@@YAXAAVBA2BA10Stream@@PAUBA2BA10Key@@@Z": "0x00a2ba10",
     "?ScaleAndApply@@YAPAUInner_00a6db50@@PAU1@MPBM@Z": "0x00a2bc90",
     "?Set@Inner_b5508@@QAEPAUVec4_b5508@@MMMM@Z": "0x00a6db50",
@@ -592130,9 +592129,6 @@
     "??_7FUN_00a3dd40@@6B@": "0x0109720c",
     "??_7NiFloatInterpolator@@6B@": "0x01096f34",
     "??_H@YGXPAXIHP6EPAX0@Z@Z": "0x00401050",
-    "?A27BD0KeyEqual@@YA_NABUA27BD0Key@@0@Z": "0x00a27760",
-    "?A2AE90BaseIsEqual@@YA_NPAUA2AE90Light@@0@Z": "0x00a27760",
-    "?A2BDE0KeyEqual@@YA_NABUA2BDE0Key@@0@Z": "0x00a28a80",
     "?NiAnimationKey_LoadBinary@Base_00a26eb0@@QAEXAAUNiStream@@@Z": "0x00a3da20",
     "?NiAnimationKey_LoadBinary@Base_00a26eb0@fnv_00a29640@@QAEXAAUNiStream@@@Z": "0x00a3da20",
     "?NiAnimationKey_LoadBinary@FUN_00a3da20_cls@@QAEXH@Z": "0x00a3da20",
@@ -592151,9 +592147,8 @@
     "?ApplyAnimToTarget@@YAXHPAUFUN_00a2d470_Entry@@@Z": "0x00a27450",
     "?ApplyCallbackBackwards@@YGXPADHHP6EXPAX@Z@Z": "0x00a26fa0",
     "?AreFloatsEqual@@YAHPBM0@Z": "0x00a3d520",
-    "?BezKeyEqual@@YAXXZ": "0x00a27bd0",
-    "?BezKeyEqual@@YA_NABUA27BD0BezKey@@0@Z": "0x00a27bd0",
-    "?BezRotKeyEqual@@YA_NABUA2BDE0BezRotKey@@0@Z": "0x00a2bde0",
+    "?EqualBezierPosition@NiTrackSampling@@YA_NPBX0@Z": "0x00a27bd0",
+    "?EqualTCBRotation@NiTrackSampling@@YA_NPBX0@Z": "0x00a2bde0",
     "?CallAnimCallback@@YAHPAUFUN_00a3da50_Owner@@H@Z": "0x00a3da50",
     "?CallAnimCallback@@YAXHPAX@Z": "0x00a3da50",
     "?CallAnimCallback@@YAXPAX0@Z": "0x00a3da50",
@@ -592163,7 +592158,7 @@
     "?Callee@SpawnTarget@@QAEXMPAX000@Z": "0x00a6e430",
     "?Callee@SpawnTarget@fnv_00a2bc60@@QAEXMPAX000@Z": "0x00a6e430",
     "?Clear@FUN_00a2ceb0_cls@@QAEAAU1@XZ": "0x00a2ceb0",
-    "?NiBezRotKey_Equal@@YA_NPAUUHelper@@0@Z": "0x00a28ea0",
+    "?EqualBezierRotation@NiTrackSampling@@YA_NPBX0@Z": "0x00a28ea0",
     "?ComputeInterpolatedPosition@@YAPAUS_00a2b050_V3@@MPAUS_00a2b050_Obj@@HPAU1@@Z": "0x00a2b050",
     "?ComputeInterpolatedPosition@@YAXXZ": "0x00a2b050",
     "?NiTCBRotKey_CalculateDVals@TCBRotKey@@QAEXABU1@0@Z": "0x00a2beb0",
@@ -592251,7 +592246,6 @@
     "?NiQuaternion_Intermediate@@YAPAUFNVQuat@@PAU1@000@Z": "0x00a6dd50",
     "?FUN_00a6e330@FUN_00a6e330_StandIn@@QAEXMPBX0@Z": "0x00a6e330",
     "?FUN_00a6e4a0@FUN_00a28720_target@@QAEXPAX@Z": "0x00a6e4a0",
-    "?Object_HasEqualFloatComponents@NiBound@@QAE_NABV1@@Z": "0x00a92660",
     "?Game_DoHeapAlloc@ArrayManager@fnv_00a363b0@@QAEPAXI@Z": "0x00aa3e40",
     "?Game_DoHeapAlloc@DynamicMemoryAllocator@fnv_00a2d260@@QAEPAXI@Z": "0x00aa3e40",
     "?Game_DoHeapAlloc@SpawnHeap@fnv_00a2bb00@@QAEPAXI@Z": "0x00aa3e40",
@@ -592266,10 +592260,7 @@
     "?InterpolateQuaternion@@YAXMPBUQuaternionKey@@0PAUQuaternion@@@Z": "0x00a2a200",
     "?InvertTransform@S_00a385d0_T@@QAEXPAU1@@Z": "0x00a385d0",
     "?InvokeSpawnTarget@fnv_00a2bc60@@YAXMPAD0PAUSpawnTarget@1@@Z": "0x00a2bc60",
-    "?IsEqual@A27BD0Point3@@QBE_NABU1@@Z": "0x004390c0",
-    "?IsEqual@A2AE90Point3@@QBE_NABU1@@Z": "0x004390c0",
-    "?IsLightEqual@@YAXXZ": "0x00a2ae90",
-    "?IsLightEqual@@YA_NPAUA2AE90Light@@0@Z": "0x00a2ae90",
+    "?EqualTCBPosition@NiTrackSampling@@YA_NPBX0@Z": "0x00a2ae90",
     "?NiBezPosKey_CreateFromStream@@YAPAVA281E0BezPosKey@@AAVA281E0Stream@@I@Z": "0x00a281e0",
     "?LoadBinary@A27250FloatKey@@QAEXAAVA27250Stream@@@Z": "0x00a26eb0",
     "?LoadBinary@A281E0BezPosKey@@QAEXAAVA281E0Stream@@@Z": "0x00a27430",

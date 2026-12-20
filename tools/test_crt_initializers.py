@@ -159,6 +159,12 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
             inserts = [ref for ref in refs if ref.startswith('?Insert') and '@NiTrackSampling@@' in ref]
             if inserts != [callback] or not any(r.startswith('?registry@FnvKeys@@') for r in refs):
                 raise ValueError(f'{arch} {name} expected {callback} registration, got {inserts}')
+            if mode in ('Bezier', 'TCB'):
+                equal = f'?Equal{mode}{kind}@NiTrackSampling@@YA_N{const_ptr}X0@Z'
+                definition(positions, equal)
+                comparisons = [r for r in refs if r.startswith('?Equal') and '@NiTrackSampling@@' in r]
+                if comparisons != [equal]:
+                    raise ValueError(f'{arch} {name} expected {equal}, got {comparisons}')
 
     # Slots 19, 23 and 35. Only the first two share the rotation copy callback.
     storage(owners[OWNER], '?NiStepPosKey_DeleteArray_FillMemory_00a2a4d0@@YAHXZ',
@@ -243,7 +249,7 @@ def check_registrations(arch, objects):
             if start[pos - 1] != factory or start[pos + 1] != '?RegisterObjectLoader@NiStream@@SAHPBDP6APAVNiObject@@XZ@Z':
                 raise ValueError(f'Wrong NiAnimationSDM registration for {cls}')
     print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
-          f'5 NOINTERP rows, 8 typed Insert and 33 Allocate/Copy/Delete registrations, '
+          f'5 NOINTERP rows, 4 curve comparisons, 8 typed Insert and 33 Allocate/Copy/Delete registrations, '
           f'71 class slots and {len(typed)} typed registrations.')
 
 

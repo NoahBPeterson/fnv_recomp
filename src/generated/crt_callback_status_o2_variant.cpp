@@ -7,7 +7,6 @@
 #include "original_callback_initializers.h"
 #include "../../include/NiTrackInsertion.h"
 #include "../../include/NiTrackCallbacks.h"
-#include "../../include/NiTrackCallbacks.h"
 #include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiTrackSampling.h"
 void InitializeRuntimeCallbackStatus2();
@@ -7056,7 +7055,6 @@ extern S_00a29110_Fn DAT_011f38d8;
 extern S_00a29110_Fn DAT_011f3cc8;
 void __cdecl CallSpawnTarget();
 extern S_00a29110_Fn DAT_011f3b18;
-void __cdecl NiBezRotKey_Equal();
 extern S_00a29110_Fn DAT_011f37b8;
 extern S_00a29110_Fn DAT_011f3848;
 // @fnv 0x00a29110
@@ -7077,7 +7075,7 @@ int NiBezRotKey_RegisterLoader()
     DAT_011f38d8 = NiStepPosKey_DeleteArray;
     DAT_011f3766 = 0x24;
     DAT_011f3cc8 = CallSpawnTarget;
-    DAT_011f3b18 = NiBezRotKey_Equal;
+    DAT_011f3b18 = NiTrackSampling::EqualBezierRotation;
     DAT_011f37b8 = NiTrackSampling::FillBezierRotation;
     DAT_011f3848 = NiTrackSampling::InsertBezierRotation;
     return 1;
@@ -7215,7 +7213,6 @@ extern RuntimeCallback DAT_011f384c;
 void __cdecl NiTCBRotKey_CreateFromStream();
 void __cdecl NiTCBRotKey_SaveToStream();
 void __cdecl InvokeSpawnTarget();
-void __cdecl BezRotKeyEqual();
 
 // @fnv 0x00a2c4c0
 // src: GUESS 0x00a2c4c0 (confidence: low)
@@ -7237,7 +7234,7 @@ int __cdecl Object_ComputeValue_00a2c4c0()
     DAT_011f38dc = NiStepPosKey_DeleteArray;
     DAT_011f3767 = 0x40;
     DAT_011f3ccc = InvokeSpawnTarget;
-    DAT_011f3b1c = BezRotKeyEqual;
+    DAT_011f3b1c = NiTrackSampling::EqualTCBRotation;
     DAT_011f37bc = NiTrackSampling::FillTCBRotation;
     DAT_011f384c = NiTrackSampling::InsertTCBRotation;
     return 1;

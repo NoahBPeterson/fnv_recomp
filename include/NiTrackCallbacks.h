@@ -6,6 +6,11 @@ void NiStepPosKey_DeleteArray(void* keys);
 
 namespace NiTrackSampling
 {
+    bool __cdecl EqualBezierPosition(const void* left, const void* right);
+    bool __cdecl EqualBezierRotation(const void* left, const void* right);
+    bool __cdecl EqualTCBPosition(const void* left, const void* right);
+    bool __cdecl EqualTCBRotation(const void* left, const void* right);
+
     void* __cdecl AllocateBasicPosition(unsigned count);
     void* __cdecl AllocateBezierPosition(unsigned count);
     void* __cdecl AllocateTCBPosition(unsigned count);

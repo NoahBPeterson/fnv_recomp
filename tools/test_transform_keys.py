@@ -42,6 +42,8 @@ PARTS.update({
     POSITION: (
         *(f'void __cdecl NiNoInterp::{name}(' for name in ('Position', 'Rotation', 'Boolean')),
         *(f'bool __cdecl NiNoInterp::Equal{name}(' for name in ('Float', 'Rotation', 'Bool')),
+        *(f'bool __cdecl NiTrackSampling::Equal{name}(' for name in (
+            'BezierPosition', 'TCBPosition', 'BezierRotation', 'TCBRotation')),
         'void __cdecl RegisterCurveOps(', 'void __cdecl Object_SetKeyFunctionTable(',
         'bool __cdecl Object_CompareHelpers_Thunk(', 'bool __cdecl Object_ForwardCall_00a2d680(',
         'bool __cdecl NiBoolKey_Equal_ForwardCall_00a2cc30(', 'bool __cdecl Object_AreDataEqual_Thunk(',

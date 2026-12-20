@@ -22,7 +22,7 @@ extern int DAT_011f3810;
 #include "../../include/NiAnimationKey.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiBinaryStream.h"
-#include "../../include/NiBound.h"
+#include <cstddef>
 #include "../../include/NiFloatInterpolator.h"
 #include "../../include/NiKeyBasedInterpolator.h"
 #include "../../include/NiQuaternion.h"
@@ -383,7 +383,6 @@ FUN_00a29a70::FUN_00a29a70()
     *(char*)((char*)this + 0x2e) = 0;
 }
 
-void __cdecl IsLightEqual();
 void __cdecl NiTCBPosKey_Interpolate();
 void __cdecl ComputeInterpolatedPosition();
 void __cdecl NiTCBPosKey_InterpolateD2();
@@ -399,7 +398,7 @@ void __cdecl Object_SetKeyFunctionTables(int a, int b)
     *(void**)((int)&DAT_011f3c90 + idx) = (void*)NiTCBPosKey_Interpolate;
     *(void**)((int)&DAT_011f3c00 + idx) = (void*)ComputeInterpolatedPosition;
     *(void**)((int)&DAT_011f3b70 + idx) = (void*)NiTCBPosKey_InterpolateD2;
-    *(void**)((int)&DAT_011f3ae0 + idx) = (void*)IsLightEqual;
+    *(void**)((int)&DAT_011f3ae0 + idx) = (void*)NiTrackSampling::EqualTCBPosition;
     *(void**)((int)&DAT_011f3780 + idx) = (void*)NiTrackSampling::FillTCBPosition;
     *(void**)((int)&DAT_011f3810 + idx) = (void*)NiTrackSampling::InsertTCBPosition;
 }
@@ -502,7 +501,6 @@ void FUN_00a27430_T::LoadBinaryFields_00a27430(NiStream& stream)
     m_kDiffuseColor.LoadBinary(stream);
 }
 
-void BezKeyEqual();
 void EvaluateCubicKey();
 void NiBezPosKey_InterpolateD1();
 void NiBezPosKey_InterpolateD2();
@@ -527,7 +525,7 @@ void NiBezPosKey_RegisterSupportedFunctions(int eContent, int eType)
     *(void**)((char*)&DAT_011f3c90 + iVar1) = (void*)EvaluateCubicKey;
     *(void**)((char*)&DAT_011f3c00 + iVar1) = (void*)NiBezPosKey_InterpolateD1;
     *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)NiBezPosKey_InterpolateD2;
-    *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)BezKeyEqual;
+    *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)NiTrackSampling::EqualBezierPosition;
     *(void**)((char*)&DAT_011f3780 + iVar1) = (void*)NiTrackSampling::FillBezierPosition;
     *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)NiTrackSampling::InsertBezierPosition;
 }
@@ -840,38 +838,11 @@ void __cdecl NiTrackSampling::CopyBezierPosition(void* dest, const void* source)
     std::memmove(dest, source, sizeof(BezierPositionKey));
 }
 
-struct A27BD0Point3 {
-    float x;
-    float y;
-    float z;
-
-    bool IsEqual(const A27BD0Point3& kOther) const;
-};
-
-struct A27BD0Key {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-};
-
-bool A27BD0KeyEqual(const A27BD0Key& kA, const A27BD0Key& kB);
-
-struct A27BD0BezKey : A27BD0Key {
-    float m_fValue;
-    float m_fInTangent;
-    float m_fOutTangent;
-    A27BD0Point3 m_kTCB;
-};
-
-// Compares two BezKey records: base key fields, value, in/out tangents and TCB point, returning true only if all are equal.
 // @fnv 0x00a27bd0
-bool BezKeyEqual(const A27BD0BezKey& kA, const A27BD0BezKey& kB)
+bool __cdecl NiTrackSampling::EqualBezierPosition(const void* left, const void* right)
 {
-    if (!A27BD0KeyEqual(kA, kB))
-        return false;
-    return kA.m_fValue == kB.m_fValue && kA.m_fInTangent == kB.m_fInTangent && kA.m_fOutTangent == kB.m_fOutTangent
-        && kA.m_kTCB.IsEqual(kB.m_kTCB);
+    // Only time, position and the two tangents participate, not the six cached terms.
+    return NiNoInterp::EqualPrefix<offsetof(BezierPositionKey, extra) / sizeof(float)>(left, right);
 }
 
 struct DynamicMemoryAllocator {
@@ -1145,29 +1116,10 @@ void __cdecl NiTrackSampling::FillBezierRotation(void* data, unsigned count, uns
     }
 }
 
-// The game class NiBound - a 16-byte bound (three position floats and a radius).
-
-
-// UHelper layout as read off the image: a float at +0, then two 16-byte
-// NiBound sub-objects at +4 and at +0x14.
-struct UHelper {
-    float unk00;
-    NiBound unk04;
-    NiBound unk14;
-};
-
-// Compare the time and quaternion, then the Bezier control quaternion.
-// Returns false if FUN_00a28a80 fails; otherwise compares the unk14 NiBound of both UHelper objects via FUN_00a92660.
 // @fnv 0x00a28ea0
-// src: XBOX_RETAIL_PDB 0x00a28ea0
-// pdb: NiBezRotKey::Equal | NiBezRotKey.obj | retail, object-file gap fill, high
-// pdb params: key0, key1
-// pdb locals: bez0, bez1
-bool NiBezRotKey_Equal(UHelper* key0, UHelper* key1) {
-    if (!NiNoInterp::EqualRotation(key0, key1)) {
-        return false;
-    }
-    return key0->unk14.Object_HasEqualFloatComponents(key1->unk14);
+bool __cdecl NiTrackSampling::EqualBezierRotation(const void* left, const void* right)
+{
+    return NiNoInterp::EqualPrefix<sizeof(BezierRotationKey) / sizeof(float)>(left, right);
 }
 
 namespace fnv_00a28ed0 {
@@ -2039,47 +1991,10 @@ void __cdecl Runtime_ForwardCall_00a2ab90(
     );
 }
 
-// Structural equality of two light-like objects: base equality, three scalar terms, four vectors.
-
-struct A2AE90Point3 {
-    float x;
-    float y;
-    float z;
-    bool IsEqual(const A2AE90Point3& kOther) const;
-};
-
-struct A2AE90Light {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    float m_fDimmer;
-    float m_fFirstLightParameter;
-    float m_fSecondLightParameter;
-    A2AE90Point3 m_kAmbient;
-    A2AE90Point3 m_kDiffuse;
-    A2AE90Point3 m_kSpecular;
-    A2AE90Point3 m_kLightVector;
-};
-
-bool __cdecl A2AE90BaseIsEqual(A2AE90Light* pkA, A2AE90Light* pkB);
-
-// Compares two lights: first the base fields, then dimmer, two floats and the ambient, diffuse, specular and remaining point values.
 // @fnv 0x00a2ae90
-// pdb: NiTCBPosKey::CreateArray | NiTCBPosKey.obj | debug, object-file run extension, low
-// pdb params: uiNumKeys
-bool __cdecl IsLightEqual(A2AE90Light* pkA, A2AE90Light* pkB)
+bool __cdecl NiTrackSampling::EqualTCBPosition(const void* left, const void* right)
 {
-    if (!A2AE90BaseIsEqual(pkA, pkB))
-        return false;
-
-    return pkA->m_fDimmer == pkB->m_fDimmer &&
-        pkA->m_fFirstLightParameter == pkB->m_fFirstLightParameter &&
-        pkA->m_fSecondLightParameter == pkB->m_fSecondLightParameter &&
-        pkA->m_kAmbient.IsEqual(pkB->m_kAmbient) &&
-        pkA->m_kDiffuse.IsEqual(pkB->m_kDiffuse) &&
-        pkA->m_kSpecular.IsEqual(pkB->m_kSpecular) &&
-        pkA->m_kLightVector.IsEqual(pkB->m_kLightVector);
+    return NiNoInterp::EqualPrefix<sizeof(TCBPositionKey) / sizeof(float)>(left, right);
 }
 
 // @fnv 0x00a2af30
@@ -2331,37 +2246,10 @@ void __cdecl InvokeSpawnTarget(float afValue, char* pFirst, char* pSecond, Spawn
 }
 }  // namespace fnv_00a2bc60
 
-
-
-struct A2BDE0Key {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-};
-
-bool A2BDE0KeyEqual(const A2BDE0Key& kA, const A2BDE0Key& kB);
-
-struct A2BDE0BezRotKey : A2BDE0Key {
-    float m_fValueX;
-    float m_fValueY;
-    float m_fValueZ;
-    NiBound m_kInQuat;
-    NiBound m_kOutQuat;
-};
-
-// Compares two rotation keys: base key equality, three floats, and the in/out quaternions.
 // @fnv 0x00a2bde0
-// pdb: NiTCBRotKey::DeleteArray | NiTCBRotKey.obj | debug, object-file run extension, low
-// pdb params: pkKeyArray
-// pdb locals: pkTCBRotKeyArray
-bool BezRotKeyEqual(const A2BDE0BezRotKey& kA, const A2BDE0BezRotKey& kB)
+bool __cdecl NiTrackSampling::EqualTCBRotation(const void* left, const void* right)
 {
-    if (!A2BDE0KeyEqual(kA, kB))
-        return false;
-    return kA.m_fValueX == kB.m_fValueX && kA.m_fValueY == kB.m_fValueY && kA.m_fValueZ == kB.m_fValueZ
-        && const_cast<NiBound&>(kA.m_kInQuat).Object_HasEqualFloatComponents(kB.m_kInQuat) && const_cast<NiBound&>(kA.m_kOutQuat).Object_HasEqualFloatComponents(kB.m_kOutQuat);
+    return NiNoInterp::EqualPrefix<sizeof(TCBRotationKey) / sizeof(float)>(left, right);
 }
 
 struct TQuat {

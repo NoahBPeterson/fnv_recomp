@@ -792,6 +792,35 @@ void CheckSequences()
     assert(!FnvMemory::Size(xBlock) && !FnvMemory::Size(zBlock) && !FnvMemory::Size(outerBlock));
 }
 
+void CheckCurveEquality()
+{
+    struct Case {
+        bool (__cdecl* equal)(const void*, const void*);
+        unsigned lanes, stride;
+    };
+    // PC comparisons at 00A27BD0/00A2AE90/00A28EA0/00A2BDE0.
+    const Case cases[] = {
+        {NiTrackSampling::EqualBezierPosition, 10, sizeof(BezierPositionKey)},
+        {NiTrackSampling::EqualTCBPosition, 19, sizeof(TCBPositionKey)},
+        {NiTrackSampling::EqualBezierRotation, 9, sizeof(BezierRotationKey)},
+        {NiTrackSampling::EqualTCBRotation, 16, sizeof(TCBRotationKey)},
+    };
+    for (const auto& test : cases) {
+        float a[20]{}, b[20]{};
+        assert(test.stride / sizeof(float) < 20 && test.lanes * sizeof(float) <= test.stride);
+        for (unsigned i = 0; i <= test.stride / sizeof(float); ++i) {
+            b[i] = -0.f;
+            assert(test.equal(a, b));
+            b[i] = 7.f;
+            const bool ignored = i >= test.lanes;
+            assert(test.equal(a, b) == ignored && test.equal(b, a) == ignored);
+            a[i] = b[i] = std::numeric_limits<float>::quiet_NaN();
+            assert(test.equal(a, b) == ignored);
+            a[i] = b[i] = 0.f;
+        }
+    }
+}
+
 void CheckRecordCopies()
 {
     using namespace NiTrackSampling;
@@ -1087,7 +1116,8 @@ int main()
     CheckSimpleInsertions(Key::STEPKEY, NiTrackSampling::InsertStepPosition, NiTrackSampling::InsertStepRotation);
     CheckPositionTangents();
     CheckSequences();
+    CheckCurveEquality();
     CheckRecordCopies();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 transform keys: five NOINTERP registrations, lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy modes passed");
+    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy modes passed");
 }
