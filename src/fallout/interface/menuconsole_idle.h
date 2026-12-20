@@ -42,10 +42,14 @@ FNV_STATIC_ASSERT(offsetof(NiTListBase_DFALL_NiTListItem_BSStringT_char______BSS
 #pragma pack(push, 4)
 
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiTListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(NiTListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___, m_pkHead) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NiTListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___, m_pkTail) == 4);
 FNV_STATIC_ASSERT(offsetof(NiTListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___, m_kItemCount) == 8);
+#endif
 #pragma pack(push, 4)
 class NiTPointerListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___
     : public NiTListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___
@@ -76,7 +80,9 @@ class NiTPointerListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___
     // void* __cdecl NiTPointerListBase<DFALL<NiTListItem<BSStringT<char> > >,BSStringT<char> >::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiTPointerListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___) == 12);
+#endif
 #pragma pack(push, 4)
 class NiTList_BSStringT_char___ : public NiTPointerListBase_DFALL_NiTListItem_BSStringT_char______BSStringT_char___
 {
@@ -88,7 +94,9 @@ class NiTList_BSStringT_char___ : public NiTPointerListBase_DFALL_NiTListItem_BS
     // void* __cdecl NiTList<BSStringT<char> >::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiTList_BSStringT_char___) == 12);
+#endif
 #pragma pack(push, 4)
 class ConsoleManager
 {
@@ -125,8 +133,11 @@ class ConsoleManager
     static ConsoleManager* pInstance;
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ConsoleManager) == 2324);
+#endif
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_pScriptCompiler) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_kOutputLines) == 4);
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_kCommandHistory) == 16);
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_iCommandHistoryPosition) == 28);
@@ -142,4 +153,5 @@ FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_bRecordingBatch) == 58);
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_iBatchCommandCount) == 60);
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_aacCommandHistory) == 64);
 FNV_STATIC_ASSERT(offsetof(ConsoleManager, m_acOutputFilename) == 2064);
+#endif
 #endif

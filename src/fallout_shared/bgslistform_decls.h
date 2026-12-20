@@ -14,9 +14,11 @@
 
 #include "../../include/BGSListForm.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BGSListForm) == 36);
 FNV_STATIC_ASSERT(offsetof(BGSListForm, m_kFormList) == 24);
 FNV_STATIC_ASSERT(offsetof(BGSListForm, m_uiFormCount) == 32);
+#endif
 
 int Warning(const char*, ...);
 #endif

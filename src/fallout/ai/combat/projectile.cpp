@@ -230,7 +230,9 @@ struct WorldRayCastOutput : public ShapeRayCastOutput
     void* m_pRootCollidable;
     char _pad_54[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_hkpWorldRayCastOutput[sizeof(WorldRayCastOutput) == 96 ? 1 : -1];
+#endif
 struct FUN_009c1a70_shell : public WorldRayCastOutput
 {
     WorldRayCastOutput* CopyRayCastResultAndRootCollidable(void*);
@@ -344,9 +346,13 @@ struct blob12
     char b[12];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
 using ::NiMemObject;
 typedef char _sizecheck_NiMemObject[sizeof(NiMemObject) == 1 ? 1 : -1];
 // The shared MobileObject has no setter for this flag.

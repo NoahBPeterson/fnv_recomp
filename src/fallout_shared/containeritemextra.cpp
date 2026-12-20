@@ -43,12 +43,16 @@ class ContainerItemExtra
     bool IsDefault();
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ContainerItemExtra) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(ContainerItemExtra, m_pForm) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ContainerItemExtra, m_pGlobal) == 4);
 FNV_STATIC_ASSERT(offsetof(ContainerItemExtra, m_cRank) == 4);
 FNV_STATIC_ASSERT(offsetof(ContainerItemExtra, m_uiRankFlags) == 4);
 FNV_STATIC_ASSERT(offsetof(ContainerItemExtra, m_fHealth) == 8);
+#endif
 
 // Initializes the form pointer and union member to null and sets the float value to 1.0.
 // @fnv 0x0040e690

@@ -91,20 +91,26 @@ class SandboxProcedureData
 
 typedef BSSimpleArray<Tile::Value*, 8> BSSimpleArrayTileLayout;
 typedef BSScrapArray<OffsetData, 1024> BSScrapArrayOffsetLayout;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_BSSA_ASSERT(sizeof(BSSimpleArrayTileLayout) == 16);
 FNV_BSSA_ASSERT(offsetof(BSSimpleArrayTileLayout, pBuffer) == 4);
 FNV_BSSA_ASSERT(offsetof(BSSimpleArrayTileLayout, iSize) == 8);
 FNV_BSSA_ASSERT(offsetof(BSSimpleArrayTileLayout, SimpleArrayStorage) == 12);
 FNV_BSSA_ASSERT(sizeof(BSScrapArrayOffsetLayout) == 20);
 FNV_BSSA_ASSERT(offsetof(BSScrapArrayOffsetLayout, m_pAllocator) == 16);
+#endif
 typedef BSSimpleArray<PathingAvoidNode, 1024> BSSimpleArrayAvoidLayout;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_BSSA_ASSERT(sizeof(BSSimpleArrayAvoidLayout) == 16);
 FNV_BSSA_ASSERT(offsetof(BSSimpleArrayAvoidLayout, pBuffer) == 4);
 FNV_BSSA_ASSERT(offsetof(BSSimpleArrayAvoidLayout, iSize) == 8);
 FNV_BSSA_ASSERT(offsetof(BSSimpleArrayAvoidLayout, SimpleArrayStorage) == 12);
 FNV_BSSA_ASSERT(sizeof(OffsetData) == 8);
+#endif
 FNV_BSSA_ASSERT(offsetof(OffsetData, iOffset) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_BSSA_ASSERT(offsetof(OffsetData, m_pFormLookupMap) == 4);
+#endif
 FNV_BSSA_ASSERT(sizeof(NiRect<float>) == 16);
 FNV_BSSA_ASSERT(offsetof(NiRect<float>, m_fMinimumU) == 0);
 FNV_BSSA_ASSERT(offsetof(NiRect<float>, m_fMaximumU) == 4);
@@ -116,11 +122,15 @@ FNV_BSSA_ASSERT(offsetof(ButtonIcon, m_fHorizontalOffset) == 4);
 FNV_BSSA_ASSERT(offsetof(ButtonIcon, m_fGlyphVerticalOffset) == 8);
 FNV_BSSA_ASSERT(offsetof(ButtonIcon, m_fHorizontalSpacing) == 12);
 FNV_BSSA_ASSERT(offsetof(ButtonIcon, m_kTextureCoordinates) == 16);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_BSSA_ASSERT(sizeof(SandboxProcedureData) == 16);
+#endif
 FNV_BSSA_ASSERT(offsetof(SandboxProcedureData, pTarget) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_BSSA_ASSERT(offsetof(SandboxProcedureData, eProcedure) == 4);
 FNV_BSSA_ASSERT(offsetof(SandboxProcedureData, m_iActivityState) == 8);
 FNV_BSSA_ASSERT(offsetof(SandboxProcedureData, m_iProcedureData) == 12);
+#endif
 FNV_BSSA_ASSERT(sizeof(NiPoint3) == 12);
 FNV_BSSA_ASSERT(offsetof(NiPoint3, x) == 0);
 FNV_BSSA_ASSERT(offsetof(NiPoint3, y) == 4);

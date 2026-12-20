@@ -393,22 +393,32 @@ typedef ActorValue::Index ActorValue__Index;
 #include "tesconditionfunctions_conditionfn_dep_TESDescription.h"
 #include "tesconditionfunctions_conditionfn_dep_TESTexture.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSSimpleList<TESForm*>) == 8);
+#endif
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESAttributes) == 12);
+#endif
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESClass) == 96);
 FNV_STATIC_ASSERT(offsetof(TESClass, data) == 68);
+#endif
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESReactionForm) == 16);
+#endif
 
 class TESReputation;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESFaction) == 76);
 FNV_STATIC_ASSERT(offsetof(TESFaction, data) == 52);
+#endif
 
 #endif
 
@@ -883,7 +893,9 @@ struct WorldRayCastOutput : public ShapeRayCastOutput
     void* m_pRootCollidable;
     char _pad_54[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_hkpWorldRayCastOutput[sizeof(WorldRayCastOutput) == 96 ? 1 : -1];
+#endif
 struct BhkPickData : public WorldRayCastInput, public WorldRayCastOutput
 {
     hkpRigidBody* GethkRigidBody();
@@ -918,7 +930,9 @@ struct BhkPickData : public WorldRayCastInput, public WorldRayCastOutput
     bool m_bPickFailed;
     char _pad_ad[3];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_bhkPickData[sizeof(BhkPickData) == 176 ? 1 : -1];
+#endif
 struct FUN_0059ceb0_shell : public BhkPickData
 {
     void bhkPickData_SetClosestCollector(hkpClosestRayHitCollector*);
@@ -2609,7 +2623,9 @@ struct Animation
     char spAnimIdleFreeWhenInactiveA[8]; // src: XBOX_RETAIL_PDB +0x12c (old: LocalOutput)
     char replayDelayList[8]; // src: XBOX_RETAIL_PDB +0x134 (old: m_acTrailingData)
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : -1];
+#endif
 
 void __cdecl DebugLog(char const*, ...);
 
@@ -4561,7 +4577,9 @@ namespace fnv_0059cf50 {
 struct FormFlagRecord;
 struct ScriptDefinition;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : -1];
+#endif
 
 void __cdecl DebugLog(char const*, ...);
 struct RefH
@@ -4644,13 +4662,19 @@ struct LockExtraData
     unsigned int m_uiLockDifficulty;
     unsigned int m_uiLockValue;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_REFR_LOCK[sizeof(LockExtraData) == 20 ? 1 : -1];
+#endif
 
 typedef char _sizecheck_TESMagicTargetForm[sizeof(TESMagicTargetForm) == 1 ? 1 : -1];
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSDestructibleObjectForm[sizeof(BGSDestructibleObjectForm) == 8 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSOpenCloseForm[sizeof(BGSOpenCloseForm) == 4 ? 1 : -1];
+#endif
 
 void __cdecl DebugLog(char const*, ...);
 int __fastcall _FNV_GetFormType(TESForm*);
@@ -5234,7 +5258,9 @@ struct blob12
     char b[12];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_InventoryChanges[sizeof(InventoryChanges) == 20 ? 1 : -1];
+#endif
 
 struct TLSConsoleData
 {
@@ -5314,7 +5340,9 @@ struct TESFile;
 struct TESLevItem;
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_InventoryChanges[sizeof(InventoryChanges) == 20 ? 1 : -1];
+#endif
 
 
 struct FUN_0059da90_List
@@ -6584,9 +6612,13 @@ struct FormFlagRecord;
 
 struct ScriptDefinition;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ItemChange[sizeof(InventoryStackRecord) == 12 ? 1 : -1];
+#endif
 
 
 

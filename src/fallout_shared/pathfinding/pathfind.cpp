@@ -359,7 +359,9 @@ struct ScrapHeapBuffer
     void* m_pBufferHeader;
     unsigned int m_uiBufferSize;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ScrapHeap[sizeof(ScrapHeapBuffer) == 20 ? 1 : -1];
+#endif
 
 MemoryManager* __cdecl MemoryManager_Instance();
 struct PathBuilderDetailedPathMeshes
@@ -397,7 +399,9 @@ struct ParentSpaceNode
     TESWorldSpace* m_pContainingWorldspace;
     TESObjectCELL* m_pReferenceCell;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ParentSpaceNode[sizeof(ParentSpaceNode) == 12 ? 1 : -1];
+#endif
 
 void* __cdecl operator new(unsigned int, void*);
 struct ArrHelper
@@ -2394,7 +2398,9 @@ struct SearchState
     ~SearchState();
     bool NavMeshSearchSLPoint_BuildPathToSafeStraightLine(void*, MeshTriangle&, MeshTriangle&, MeshRoute&, TransitionRoute&);
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char SearchSize[sizeof(SearchState) == 0x2108 ? 1 : -1];
+#endif
 struct DetailedBuilder
 {
     unsigned int unk00;

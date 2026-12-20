@@ -87,8 +87,12 @@ class ScriptParameter
     unsigned char layoutPadding9[3];
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ScriptParameter) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(ScriptParameter, m_pTypeString) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ScriptParameter, m_eParameterType) == 4);
 FNV_STATIC_ASSERT(offsetof(ScriptParameter, m_bIsOptional) == 8);
+#endif
 #endif

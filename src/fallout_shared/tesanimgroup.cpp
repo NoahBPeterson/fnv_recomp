@@ -32,9 +32,12 @@ enum ANIM_ENUM
 };
 
 char* __cdecl strchr(char*, int);                   // C++ <string.h> overload, ?strchr@@YAPADPADH@Z = 0x0043B9D0
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 TESANIMGROUP_ASSERT(sizeof(void*) == 4);
 TESANIMGROUP_ASSERT(sizeof(NiRefObject) == 8);
+#endif
 TESANIMGROUP_ASSERT(sizeof(NiPoint3) == 12);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 TESANIMGROUP_ASSERT(sizeof(TESAnimGroup) == 60);
 TESANIMGROUP_ASSERT(sizeof(TESAnimGroup::AnimGroupSound) == 16);
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup, m_ucSectionPriorities) == 8);
@@ -50,10 +53,13 @@ TESANIMGROUP_ASSERT(offsetof(TESAnimGroup, m_ucDecal) == 44);
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup, pParentName) == 48);
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup, m_uiSoundEntryCount) == 52);
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup, sounds) == 56);
+#endif
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup::AnimGroupSound, fTime) == 0);
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup::AnimGroupSound, ucVolume) == 4);
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup::AnimGroupSound, fCurrentSpeed) == 8);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 TESANIMGROUP_ASSERT(offsetof(TESAnimGroup::AnimGroupSound, SoundAssetTmp) == 12);
+#endif
 struct TESAnimGroupActionEntry
 {
     ANIM_GROUP_ACTION_TYPE action;
@@ -61,6 +67,7 @@ struct TESAnimGroupActionEntry
 };
 extern TESAnimGroupActionEntry DAT_011977e4[];
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 TESANIMGROUP_ASSERT(sizeof(NiControllerSequence) == 116);
 TESANIMGROUP_ASSERT(offsetof(NiControllerSequence, m_kName) == 8);
 TESANIMGROUP_ASSERT(offsetof(NiControllerSequence, m_uiNumControlledBlocks) == 12);
@@ -92,6 +99,7 @@ TESANIMGROUP_ASSERT(offsetof(NiControllerSequence, m_usNumAnimNotes) == 112);
 TESANIMGROUP_ASSERT(offsetof(NiControllerSequence, m_bHasAnimNotes) == 114);
 TESANIMGROUP_ASSERT(sizeof(BSAnimGroupSequence) == 120);
 TESANIMGROUP_ASSERT(offsetof(BSAnimGroupSequence, m_spAnimGroup) == 116);
+#endif
 extern const char* DAT_01199bcc[];
 
 // Combines powerArmor, move, weapon and group into a packed 16-bit animation group value via bit shifts.
@@ -585,8 +593,10 @@ struct TimedTextEntry
 };
 
 namespace fnv_005f3a20 {
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiTextKey[sizeof(TimedTextEntry) == 8 ? 1 : -1];
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 
 int _stricmp(const char* str1, const char* str2);
 int __strnicmp(const char* str1, const char* str2, int count);

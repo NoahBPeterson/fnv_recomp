@@ -57,10 +57,14 @@ class TopicMenuController
 };
 #pragma pack(pop)
 extern TopicMenuController* g_011ddde4;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TopicMenuController) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(TopicMenuController, m_pCurrentTopicList) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(TopicMenuController, m_kTopicListStack) == 4);
 FNV_STATIC_ASSERT(offsetof(TopicMenuController, m_pDialogueSpeaker) == 12);
 FNV_STATIC_ASSERT(offsetof(TopicMenuController, m_bControllerFlag) == 16);
 FNV_STATIC_ASSERT(offsetof(TopicMenuController, m_iTopicIndex) == 20);
+#endif
 #endif

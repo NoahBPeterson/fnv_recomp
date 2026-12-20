@@ -93,7 +93,9 @@ struct ShaderPropertyConversionData
     char _pad_b3[1];
     int m_iShaderDataFlags;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BSShaderData[sizeof(ShaderPropertyConversionData) == 184 ? 1 : -1];
+#endif
 struct FUN_00bb0180_shell : public ShaderPropertyConversionData
 {
     void BSShaderData_Convert(NiAVObject*, unsigned int);

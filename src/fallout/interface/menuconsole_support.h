@@ -22,7 +22,9 @@ typedef unsigned __int64 FNVUInt64;
 typedef long long FNVInt64;
 typedef unsigned long long FNVUInt64;
 #endif
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(void*) == 4);
+#endif
 FNV_STATIC_ASSERT(sizeof(long) == 4);
 #pragma pack(push, 4)
 template <class Collection> class SettingT;
@@ -253,24 +255,34 @@ typedef bool(FNV_CDECL* FNVScriptConditionFunction)(TESObjectREFR*, void*, void*
 #include "../../../include/BSStringT.h"
 #include "../../../include/NiTMapItem.h"
 #include "../../../include/NiTPointerMap.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSSimpleList<void*>) == 8);
 FNV_STATIC_ASSERT(sizeof(BSStringT<char>) == 8);
+#endif
 FNV_STATIC_ASSERT(offsetof(BSStringT<char>, pString) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(BSStringT<char>, sLen) == 4);
 FNV_STATIC_ASSERT(offsetof(BSStringT<char>, sMaxLen) == 6);
+#endif
 typedef NiTLargeArray<void*, NiTMallocInterface<void*> > FNVPointerArray;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(FNVPointerArray) == 24);
 FNV_STATIC_ASSERT(offsetof(FNVPointerArray, m_pBase) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVPointerArray, m_uiSize) == 12);
+#endif
 typedef BSSimpleArray<int, 1024> FNVSimpleArray;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(FNVSimpleArray) == 16);
 FNV_STATIC_ASSERT(offsetof(FNVSimpleArray, pBuffer) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVSimpleArray, iSize) == 8);
+#endif
 typedef NiTPointerMap<unsigned int, TESFile*> TESFileThreadMap;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESFileThreadMap) == 16);
 FNV_STATIC_ASSERT(offsetof(TESFileThreadMap, m_uiHashSize) == 4);
 FNV_STATIC_ASSERT(offsetof(TESFileThreadMap, m_ppkHashTable) == 8);
 FNV_STATIC_ASSERT(offsetof(TESFileThreadMap, m_kItemCount) == 12);
+#endif
 #ifdef _MSC_VER
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
@@ -286,10 +298,14 @@ FNV_FORCEINLINE long InterlockedIncrement(volatile long* value)
 #endif
 #include "../../../include/NiTListItem.h"
 typedef NiTListItem<void*> FNVPointerListItem;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(FNVPointerListItem) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_pkNext) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_pkPrev) == 4);
 FNV_STATIC_ASSERT(offsetof(FNVPointerListItem, m_element) == 8);
+#endif
 #include "../../../include/ACTOR_CRITICAL_STAGE.h"
 #include "../../../include/ACTOR_LIFE_STATE.h"
 #include "../../../include/ANIM_GROUP_ENUM.h"

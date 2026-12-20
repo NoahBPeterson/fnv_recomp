@@ -17,6 +17,8 @@ class hkpVehicleLinearCastWheelCollideWheelState
     hkVector4 m_vTo;                 // +0x50
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char fnv_hk_size_hkpVehicleLinearCastWheelCollideWheelState
     [(sizeof(hkpVehicleLinearCastWheelCollideWheelState) == 0x60) ? 1 : -1];
+#endif
 #endif

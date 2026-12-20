@@ -365,7 +365,9 @@ struct BGSSaveFormBuffer;
 struct TESForm;
 struct TESObjectREFR;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_PackageTarget[sizeof(PackageTargetRecord) == 16 ? 1 : -1];
+#endif
 struct FUN_006801a0_shell : public PackageTargetRecord
 {
     void PackageTarget_Copy(PackageTargetRecord*);
@@ -1913,7 +1915,9 @@ struct Animation
     char spAnimIdleFreeWhenInactiveA[8]; // src: XBOX_RETAIL_PDB +0x12c (old: LocalOutput)
     char replayDelayList[8]; // src: XBOX_RETAIL_PDB +0x134 (old: m_acTrailingData)
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : -1];
+#endif
 struct FUN_0091fe80_shell : public MiddleHighProcess
 {
     void MiddleHighProcess_SetAnimation(Animation*);
@@ -5975,11 +5979,17 @@ struct Animation
     char LocalOutput[8];
     char m_acTrailingData[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
+#endif
 struct FUN_00923960_shell : public MiddleHighProcess
 {
     void MiddleHighProcess_ReparentWeapon(bool, BipedAnim*, Animation*, Actor*);

@@ -8,6 +8,8 @@
 // The shared base is polymorphic (RTTI vftable 0x0106c944), so the water filter keeps m_bCheckWater at +4.
 #pragma pack(push, 4)
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(CheckLineOfSightFilterWater) == 8);
 FNV_STATIC_ASSERT(offsetof(CheckLineOfSightFilterWater, m_bCheckWater) == 4);
+#endif
 #endif

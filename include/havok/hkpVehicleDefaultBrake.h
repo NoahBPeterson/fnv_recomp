@@ -15,5 +15,7 @@ class hkpVehicleDefaultBrake : public hkpVehicleBrake
     hkReal m_wheelsMinTimeToBlock;                                                         // +0x14 // src: XBOX_RETAIL_PDB +0x14 (old: m_fWheelBlockTime)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char fnv_hk_size_hkpVehicleDefaultBrake[(sizeof(hkpVehicleDefaultBrake) == 0x18) ? 1 : -1];
+#endif
 #endif

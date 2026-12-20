@@ -706,7 +706,9 @@ struct ModelLoader
     bool bHasDelayedFree; // src: XBOX_RETAIL_PDB +0x2c (old: m_bLoadTexturesDegraded)
     char _pad_2d[3];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ModelLoader[sizeof(ModelLoader) == 48 ? 1 : -1];
+#endif
 struct FUN_004409e0_shell : public ModelLoader
 {
     void ModelLoader_RemoveReferenceFromMap(TESObjectREFR*);
@@ -735,7 +737,9 @@ using ::BGSLoadGameBuffer;
 using ::BGSSaveGameBuffer;
 using ::TESForm;
 using ::BGSLoadGameSubBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadGameSubBuffer[sizeof(BGSLoadGameSubBuffer) == 4 ? 1 : -1];
+#endif
 
 
 // @fnv 0x0044dee0
@@ -760,7 +764,9 @@ struct PlayerTargetLocation
     TESObjectREFR* m_pFirstReference;
     TESObjectREFR* m_pSecondMapReference;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_PLAYER_TARGET_LOC[sizeof(PlayerTargetLocation) == 52 ? 1 : -1];
+#endif
 struct FUN_00456540_shell : public PlayerTargetLocation
 {
     void PLAYER_TARGET_LOC_PLAYER_TARGET_LOC();
@@ -840,7 +846,9 @@ struct TESLevItem;
 struct TESObject;
 
 using ::InventoryChanges;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_InventoryChanges[sizeof(InventoryChanges) == 20 ? 1 : -1];
+#endif
 
 
 TESContainer* __fastcall TESObjectREFR_HasContainer(TESObjectREFR*);
@@ -870,7 +878,9 @@ struct ReferenceIntersectionData
     char Intersect[12];
     char Normal[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_REF_DECAL_DATA[sizeof(ReferenceIntersectionData) == 28 ? 1 : -1];
+#endif
 struct FUN_0055a400_shell : public ReferenceIntersectionData
 {
     void Object_ProcessAndReturnValue_0055a400();
@@ -1009,11 +1019,17 @@ struct blob12
     char b[12];
 };
 using ::CachedValuesOwner;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESFullName;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FUN_0055d420_shell : public TESObjectREFR
 {
     void TESObjectREFR_SetAltered(bool);
@@ -1120,9 +1136,13 @@ using ::TESFaction;
 using ::TESForm;
 struct TESLevItem;
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESActorBaseData;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESActorBaseData[sizeof(TESActorBaseData) == 52 ? 1 : -1];
+#endif
 
 
 // Returns true when flag bit 0x200 is not set on the actor base data.
@@ -1286,7 +1306,9 @@ struct blob4
     char b[4];
 };
 using ::BGSSaveLoadGame;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSSaveLoadGame[sizeof(BGSSaveLoadGame) == 588 ? 1 : -1];
+#endif
 
 
 // @fnv 0x005621d0
@@ -1307,9 +1329,13 @@ struct blob4
     char b[4];
 };
 using ::BGSLoadGameBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+#endif
 using ::BGSLoadFormBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
 
 }  // namespace fnv_00562d00
 
@@ -1325,9 +1351,13 @@ struct blob4
     char b[4];
 };
 using ::BGSLoadGameBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+#endif
 using ::BGSLoadFormBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
 struct FUN_005636e0_shell : public TESObjectREFR
 {
     void TESObjectREFR_LoadAnimationBGS(BGSLoadFormBuffer*);
@@ -1741,7 +1771,9 @@ struct _FILETIME;
 struct _SYSTEMTIME;
 struct _WIN32_FIND_DATAA;
 using ::TESFile;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFile[sizeof(TESFile) == 1068 ? 1 : -1];
+#endif
 struct FUN_005653d0_shell : public TESObjectREFR
 {
     bool TESObjectREFR_GetRefPersists_005653d0();
@@ -1882,7 +1914,9 @@ struct blob16
     char b[16];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00567960_shell : public TESObjectREFR
 {
     TESGlobal* TESObjectREFR_GetOwnershipGlobal();
@@ -1944,7 +1978,9 @@ struct blob8
     char b[8];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00567dd0_shell : public TESObjectREFR
 {
     void TESObjectREFR_SetEncounterZone(BGSEncounterZone*);
@@ -2235,7 +2271,9 @@ struct LockExtraData
     unsigned int m_uiLockDifficulty;
     unsigned int m_uiLockValue;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_REFR_LOCK[sizeof(LockExtraData) == 20 ? 1 : -1];
+#endif
 struct TeleportableReference
 {
     TESObjectREFR* GetLinkedDoor();
@@ -2272,7 +2310,9 @@ struct TeleportableReference
     unsigned char cFlags;
     char _pad_1d[3];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_DoorTeleportData[sizeof(TeleportableReference) == 32 ? 1 : -1];
+#endif
 struct FUN_00569160_shell : public TESObjectREFR
 {
     LockExtraData* TESObjectREFR_GetLock();
@@ -2482,7 +2522,9 @@ struct WorldLocation
     char m_kWorldPosition[12];
     float m_fRotation;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_WORLD_LOCATION[sizeof(WorldLocation) == 20 ? 1 : -1];
+#endif
 struct FUN_0056ad30_shell : public TESObjectREFR
 {
     TESWorldSpace* TESObjectREFR_GetPackageStartLocationWorld();
@@ -2570,7 +2612,9 @@ struct RadioReferenceData
     float m_fValueBeforeRadioReference;
     TESObjectREFR* m_pRadioReference;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_RADIO_DATA[sizeof(RadioReferenceData) == 16 ? 1 : -1];
+#endif
 struct FUN_0056b140_shell : public TESObjectREFR
 {
     TESObjectREFR* TESObjectREFR_GetRadioStationPositionRef();
@@ -2609,7 +2653,9 @@ struct RadioReferenceData
     float m_fValueBeforeRadioReference;
     TESObjectREFR* m_pRadioReference;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_RADIO_DATA[sizeof(RadioReferenceData) == 16 ? 1 : -1];
+#endif
 struct FUN_0056b190_shell : public TESObjectREFR
 {
     float TESObjectREFR_GetRadioStationRadius();
@@ -2650,7 +2696,9 @@ struct RadioReferenceData
     float m_fValueBeforeRadioReference;
     TESObjectREFR* m_pRadioReference;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_RADIO_DATA[sizeof(RadioReferenceData) == 16 ? 1 : -1];
+#endif
 struct FUN_0056b210_shell : public TESObjectREFR
 {
     int TESObjectREFR_GetRadioStationRangeType();
@@ -3002,7 +3050,9 @@ struct blob4
     char b[4];
 };
 using ::BGSSaveLoadGame;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSSaveLoadGame[sizeof(BGSSaveLoadGame) == 588 ? 1 : -1];
+#endif
 
 
 bool __fastcall BGSSaveLoadGame_GetThreadAllowChanges(BGSSaveLoadGame* pThis);
@@ -3057,7 +3107,9 @@ void FUN_00571080_shell::TESObjectREFR_Set3DVerySimple(NiAVObject* ap3D)
 namespace fnv_00571530 {
 using ::NiAVObject;
 using ::NiFixedString;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
+#endif
 struct FUN_00571530_shell : public TESObjectREFR
 {
     NiAVObject* TESObjectREFR_GetActorBone_00571530(NiAVObject*, NiFixedString*);
@@ -3554,9 +3606,13 @@ struct blob12
     char b[12];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESFullName;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FUN_00575d10_shell : public TESObjectREFR
 {
     bool TESObjectREFR_GetInterior();
@@ -3661,11 +3717,17 @@ struct blob12
     char b[12];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESFullName;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 using ::TESTexture;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
 struct FUN_00575d70_shell : public TESObjectREFR
 {
     TESWorldSpace* TESObjectREFR_GetWorldSpace();
@@ -3733,11 +3795,17 @@ struct IndexedPointerCollection;
 using ::TESForm;
 
 using ::InventoryStackRecord;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ItemChange[sizeof(InventoryStackRecord) == 12 ? 1 : -1];
+#endif
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESContainer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESContainer[sizeof(TESContainer) == 12 ? 1 : -1];
+#endif
 struct FUN_00576260_shell : public TESObjectREFR
 {
     InventoryStackRecord* TESObjectREFR_GetInventoryItem_00576260(TESBoundObject*, unsigned int);
@@ -5053,7 +5121,9 @@ struct TeleportableReference
     unsigned char cFlags;
     char _pad_1d[3];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_DoorTeleportData[sizeof(TeleportableReference) == 32 ? 1 : -1];
+#endif
 struct FUN_005789b0_shell : public TESObjectREFR
 {
     void TESObjectREFR_AddLockChange();
@@ -5235,7 +5305,9 @@ struct blob8
     char b[8];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_0057ace0_shell : public TESObjectREFR
 {
     void TESObjectREFR_SetSayToTopicInfo(TESTopicInfo*);
@@ -5306,9 +5378,13 @@ struct blob8
     char b[8];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESFullName;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FUN_0057ad20_shell : public TESObjectREFR
 {
     void TESObjectREFR_SetSayToTopic(TESTopic*);
@@ -5688,13 +5764,21 @@ struct blob12
     char b[12];
 };
 using ::PathingLocation;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_PathingLocation[sizeof(PathingLocation) == 40 ? 1 : -1];
+#endif
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESFullName;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 using ::TESTexture;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
 
 
 extern int DAT_0102583c;
@@ -7044,7 +7128,9 @@ void Fn40ea20::ContainerItemExtra_AddToExtraDataList(ExtraL* apExtra, HealthForm
 
 namespace fnv_0047a520 {
 using ::NiFixedString;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
+#endif
 
 using ::DummyPointerMap;
 struct NFSHelper : public NiFixedString
@@ -7856,13 +7942,21 @@ struct blob12
     char b[12];
 };
 using ::PathingLocation;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_PathingLocation[sizeof(PathingLocation) == 40 ? 1 : -1];
+#endif
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 using ::TESFullName;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 using ::TESTexture;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
 
 
 struct RefHelper;
@@ -10374,9 +10468,13 @@ struct blob4
     char b[4];
 };
 using ::BGSLoadGameBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+#endif
 using ::BGSLoadFormBuffer;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
 struct FUN_005627c0_shell : public TESObjectREFR
 {
     void TESObjectREFR_FinishLoadGame(BGSLoadFormBuffer*);
@@ -10782,7 +10880,9 @@ struct blob12
     char b[12];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00565870_shell : public TESObjectREFR
 {
     bool TESObjectREFR_RunScript();
@@ -11273,7 +11373,9 @@ struct blob12
     char b[12];
 };
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00568cb0_shell : public TESObjectREFR
 {
     float TESObjectREFR_GetRadius();
@@ -12606,7 +12708,9 @@ struct blob12
 using ::FurnitureMark;
 typedef char _sizecheck_FurnitureMark[sizeof(FurnitureMark) == 16 ? 1 : -1];
 using ::BaseFormComponent;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00568500_shell : public TESObjectREFR
 {
     bool TESObjectREFR_GetMarkerAtIndex(int, FurnitureMark*);

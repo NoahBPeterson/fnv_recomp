@@ -26,11 +26,13 @@ extern TESBoundObject* DAT_011ca248;
 void* __cdecl operator new(unsigned int size);
 void __cdecl operator delete(void* pointer);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(PackageTargetRecord) == 0x10);
 FNV_STATIC_ASSERT(sizeof(TESUseWeaponPackageData) == 0x24);
 FNV_STATIC_ASSERT(offsetof(TESUseWeaponPackageData, m_pUseTarget) == 4);
 FNV_STATIC_ASSERT(offsetof(TESUseWeaponPackageData, pWeapon) == 0x20);
 FNV_STATIC_ASSERT(sizeof(UseWeaponActorPackageData) == 8);
 FNV_STATIC_ASSERT(offsetof(UseWeaponActorPackageData, m_pUseTarget) == 4);
+#endif
 
 #endif

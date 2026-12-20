@@ -65,15 +65,19 @@ class NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVO
     // void __cdecl NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString,NiAVObject *> >,NiAVObject *>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char NiDefaultPalette_layout_check_5[(sizeof(NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVObject___) == 16) ? 1 : -1];
+#endif
 typedef char NiDefaultPalette_layout_check_6[(offsetof(NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVObject___,
                            m_ppVirtualMethodTable) == 0) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char NiDefaultPalette_layout_check_7[(offsetof(NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVObject___,
                            m_uiHashSize) == 4) ? 1 : -1];
 typedef char NiDefaultPalette_layout_check_8[(offsetof(NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVObject___,
                            m_ppkHashTable) == 8) ? 1 : -1];
 typedef char NiDefaultPalette_layout_check_9[(offsetof(NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVObject___,
                            m_kItemCount) == 12) ? 1 : -1];
+#endif
 #pragma pack(push, 4)
 class PaletteObjectMapView
     : public NiTFixedStringMapBase_DFALL_NiTMapItem_NiFixedString_NiAVObject______NiAVObject___
@@ -91,5 +95,7 @@ class PaletteObjectMapView
     // void __cdecl NiTFixedStringMap<NiAVObject *>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char NiDefaultPalette_layout_check_10[(sizeof(PaletteObjectMapView) == 16) ? 1 : -1];
+#endif
 #endif

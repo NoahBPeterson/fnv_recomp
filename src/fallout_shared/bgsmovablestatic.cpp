@@ -44,7 +44,9 @@ struct blob36
 {
     char b[36];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_004fbf00_shell : public BGSMovableStatic
 {
     void MobileObject_SetTalkingActivatorRef(TESSound*);

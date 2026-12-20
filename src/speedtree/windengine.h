@@ -14,8 +14,10 @@ class WindEngine
     void Resize(unsigned short numMatrices);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(WindEngine) == 8);
 FNV_STATIC_ASSERT(offsetof(WindEngine, m_pMatrices) == 4);
+#endif
 
 // @fnv 0x00b07f20
 void WindEngine::Resize(unsigned short numMatrices)

@@ -550,7 +550,9 @@ void FUN_0048ef40_shell::SetVirtualTable_0048ef40()
 
 namespace fnv_0048f010 {
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_AnimSequenceSingle[sizeof(AnimSequenceSingle) == 8 ? 1 : -1];
+#endif
 
 
 // NiTMapView: unit-local view (declares only what 0x0048f010 calls), not the shared NiTMap; renamed so no local type keeps the shared name
@@ -662,7 +664,9 @@ template <class T> struct NiTPointerList_SV
 };
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_AnimSequenceMultiple[sizeof(AnimSequenceMultiple) == 8 ? 1 : -1];
+#endif
 
 
 struct WaitableObject
@@ -779,7 +783,9 @@ NiAVObject* AnimationManagerRootAccess::NiControllerManager_GetAccumRoot()
 }  // namespace fnv_00490d90
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_AnimSequenceSingle[sizeof(AnimSequenceSingle) == 8 ? 1 : -1];
+#endif
 
 
 void __fastcall Animation_UpdateState_0048f1b0(void* pThis);
@@ -2327,7 +2333,9 @@ struct blob12
 
 typedef char _sizecheck_BSTimer[sizeof(GameTimerRecord) == 32 ? 1 : -1];
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_MagicCaster[sizeof(MagicCaster) == 12 ? 1 : -1];
+#endif
 
 
 }  // namespace fnv_00825c00
@@ -2393,7 +2401,9 @@ FUN_0048ee70::~FUN_0048ee70()
 
 namespace fnv_0048f450 {
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_AnimSequenceMultiple[sizeof(AnimSequenceMultiple) == 8 ? 1 : -1];
+#endif
 
 
 // Exe 0x0048f450: local storage view; GetFlags binds the folded DWORD-at-+8 accessor 0x0044ddc0.
@@ -3074,7 +3084,9 @@ int __fastcall Animation_GetAnimsLoadingCount(void* pThis)
 }
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiRTTI[sizeof(NiRTTI) == 8 ? 1 : -1];
+#endif
 
 
 
@@ -8665,7 +8677,9 @@ class FUN_0048f810
     AnimationList<IdleReplayDelayEntry*> m_acTrailingData;
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char AnimationSizeCheck[sizeof(FUN_0048f810) == 0x13c ? 1 : -1];
+#endif
 
 // @fnv 0x0048f810
 // pdb: Animation::Animation | Animation.obj | retail, call graph, high

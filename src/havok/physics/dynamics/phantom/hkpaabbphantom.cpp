@@ -317,7 +317,9 @@ class PhantomClone : public hkpAabbPhantom
     hkpWorldObject* Clone() const throw();
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char fnv_check_cf2d50[(sizeof(PhantomClone) == 0xe0) ? 1 : -1];
+#endif
 
 // @fnv 0x00cf2d50
 // pdb: hkpAabbPhantom::clone | hkpAabbPhantom.obj | retail, vtable slot, high

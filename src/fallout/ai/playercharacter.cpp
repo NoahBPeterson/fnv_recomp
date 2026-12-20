@@ -4521,7 +4521,9 @@ struct PlayerHealthValueOperations : public PlayerCharacter
     void PlayerCharacter_DamageModActorValueI(ActorValue::Index av, int delta, Actor* attacker);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(PlayerCharacter, unk77C) == 0x77c);
+#endif
 
 // Applies delta to actor value av when FUN_00952730 allows it, and for health switches the heartbeat sound according to the health ratio thresholds.
 // @fnv 0x0093b3a0
@@ -63534,6 +63536,7 @@ struct PCStandin
     PlayerList<StructD48*>* unkD48;
 };
 FNV_STATIC_ASSERT(offsetof(PCStandin, pProcess) == 0x68);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(PCStandin, unk208) == 0x208);
 FNV_STATIC_ASSERT(offsetof(PCStandin, unk210) == 0x210);
 FNV_STATIC_ASSERT(offsetof(PCStandin, unk224) == 0x224);
@@ -63544,6 +63547,7 @@ FNV_STATIC_ASSERT(offsetof(PCStandin, soundHandle77C) == 0x77c);
 FNV_STATIC_ASSERT(offsetof(PCStandin, unkD2C) == 0xd2c);
 FNV_STATIC_ASSERT(offsetof(PCStandin, unkD44) == 0xd44);
 FNV_STATIC_ASSERT(offsetof(PCStandin, unkD48) == 0xd48);
+#endif
 
 class LoadCameraView
 {

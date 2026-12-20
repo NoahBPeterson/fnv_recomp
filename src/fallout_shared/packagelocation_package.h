@@ -19,6 +19,8 @@ struct BGSMessageInitAccess : public TESForm
     unsigned int GetIconFormID();
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(BGSMessageInitAccess, iconFormID) == 0x2c);
+#endif
 
 #endif

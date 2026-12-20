@@ -60,6 +60,7 @@ public:
     void WriteProjectileSave();
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESModel) == 24);
 FNV_STATIC_ASSERT(sizeof(BGSPreloadable) == 4);
 FNV_STATIC_ASSERT(sizeof(BGSDestructibleObjectForm) == 8);
@@ -73,6 +74,7 @@ FNV_STATIC_ASSERT(offsetof(BGSProjectile, Data) == 0x60);
 FNV_STATIC_ASSERT(offsetof(BGSProjectile, m_kProjectileModel) == 0xB4);
 FNV_STATIC_ASSERT(offsetof(BGSProjectile, m_eSoundLevel) == 0xCC);
 FNV_STATIC_ASSERT(sizeof(BGSProjectile) == 0xD0);
+#endif
 
 class Tile;
 

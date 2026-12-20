@@ -11,7 +11,9 @@ class DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer___;
 class NiTMap_TESForm___BGSLoadGameSubBuffer_;
 class NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer_;
 class NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer___AntiBloatAllocator;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char SubBufferMapLayoutCheck1[(sizeof(BGSLoadGameSubBuffer) == 4) ? 1 : -1];
+#endif
 typedef char SubBufferMapLayoutCheck2[(offsetof(BGSLoadGameSubBuffer, pBuffer) == 0) ? 1 : -1];
 #pragma pack(push, 4)
 class DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer___
@@ -63,11 +65,14 @@ class NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BG
     // void __cdecl NiTMapBase<DFALL<NiTMapItem<TESForm *,BGSLoadGameSubBuffer> >,TESForm *,BGSLoadGameSubBuffer>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char SubBufferMapLayoutCheck6[(
     sizeof(NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer_) == 16) ? 1 : -1];
+#endif
 typedef char SubBufferMapLayoutCheck7[(
     offsetof(NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer_, m_ppVirtualMethodTable) ==
     0) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char SubBufferMapLayoutCheck8[(
     offsetof(NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer_,
              m_uiHashSize) == 4) ? 1 : -1];
@@ -77,6 +82,7 @@ typedef char SubBufferMapLayoutCheck9[(
 typedef char SubBufferMapLayoutCheck10[(
     offsetof(NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer_,
              m_kItemCount) == 12) ? 1 : -1];
+#endif
 #pragma pack(push, 4)
 class NiTMap_TESForm___BGSLoadGameSubBuffer_
     : public NiTMapBase_DFALL_NiTMapItem_TESForm___BGSLoadGameSubBuffer____TESForm___BGSLoadGameSubBuffer_
@@ -94,7 +100,9 @@ class NiTMap_TESForm___BGSLoadGameSubBuffer_
     // void __cdecl NiTMap<TESForm *,BGSLoadGameSubBuffer>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char SubBufferMapLayoutCheck11[(sizeof(NiTMap_TESForm___BGSLoadGameSubBuffer_) == 16) ? 1 : -1];
+#endif
 #pragma pack(push, 4)
 class LoadGameSubBufferQueue
 {
@@ -113,6 +121,8 @@ class LoadGameSubBufferQueue
     // void* __cdecl LoadGameSubBufferQueue::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char SubBufferMapLayoutCheck12[(sizeof(LoadGameSubBufferQueue) == 48) ? 1 : -1];
+#endif
 typedef char SubBufferMapLayoutCheck13[(offsetof(LoadGameSubBufferQueue, m_kSubBuffersByType) == 0) ? 1 : -1];
 #endif

@@ -18,7 +18,9 @@ class BipedAnimBone
     NiNode* pParent;  // +0x4, 4 bytes
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BipedAnimBone) == 8);
+#endif
 FNV_STATIC_ASSERT(offsetof(BipedAnimBone, cFlags) == 0);
 FNV_STATIC_ASSERT(offsetof(BipedAnimBone, pParent) == 4);
 #pragma pack(push, 4)
@@ -32,11 +34,15 @@ class BipedAnimObject
     unsigned char layoutPaddingD[3];
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BipedAnimObject) == 16);
+#endif
 FNV_STATIC_ASSERT(offsetof(BipedAnimObject, pParent) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(BipedAnimObject, m_pModel) == 4);
 FNV_STATIC_ASSERT(offsetof(BipedAnimObject, m_pSceneObject) == 8);
 FNV_STATIC_ASSERT(offsetof(BipedAnimObject, bHasAnimation) == 12);
+#endif
 #pragma pack(push, 4)
 // pdb: class BipedAnim, size 0x2b4, 6 members
 class BipedAnim
@@ -113,11 +119,15 @@ class BipedAnim
     // void* __cdecl BipedAnim::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BipedAnim) == 692);
+#endif
 FNV_STATIC_ASSERT(offsetof(BipedAnim, root) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(BipedAnim, bone) == 4);
 FNV_STATIC_ASSERT(offsetof(BipedAnim, object) == 44);
 FNV_STATIC_ASSERT(offsetof(BipedAnim, m_kPreviousObjects) == 364);
 FNV_STATIC_ASSERT(offsetof(BipedAnim, m_fFadeAlpha) == 684);
 FNV_STATIC_ASSERT(offsetof(BipedAnim, m_pActor) == 688);
+#endif
 #endif

@@ -34,9 +34,11 @@ void ConfigureBeamStage(BeamStage*, unsigned int, unsigned int, unsigned int, bo
 extern "C" void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
 extern "C" int __cdecl sprintf_s(char*, unsigned int, const char*, ...);
 extern NiD3DPass* DAT_0126f74c;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NiD3DPass, m_uiCurrentStage) == 0x14);
 FNV_STATIC_ASSERT(offsetof(NiD3DPass, m_pkRenderStateGroup) == 0x30);
 FNV_STATIC_ASSERT(offsetof(NiD3DPass, m_spPixelShader) == 0x44);
 FNV_STATIC_ASSERT(offsetof(NiD3DPass, m_spVertexShader) == 0x5c);
+#endif
 FNV_STATIC_ASSERT(offsetof(BeamStage, m_uiRefCount) == 0x60);
 #endif

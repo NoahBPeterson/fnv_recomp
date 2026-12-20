@@ -4,7 +4,9 @@
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiShaderRTTI.inl"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiRTTI) == 0x8);
+#endif
 
 // @fnv 0x00a7b610
 NiRTTI::NiRTTI(const char* pcName, const NiRTTI* pkBaseRTTI)

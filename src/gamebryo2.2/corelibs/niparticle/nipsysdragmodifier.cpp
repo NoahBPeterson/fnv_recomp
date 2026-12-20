@@ -60,12 +60,14 @@ class NiPSysDragModifier : public NiPSysModifier
     float m_fSecondLightParameter;
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char DragLayoutCheck104[(sizeof(NiPSysModifier) == 0x18) ? 1 : -1];
 typedef char DragLayoutCheck108[(sizeof(NiPSysDragModifier) == 0x34) ? 1 : -1];
 typedef char DragLayoutCheck109[(offsetof(NiPSysDragModifier, m_kDragDirection) == 0x1C) ? 1 : -1];
 typedef char DragLayoutCheck110[(offsetof(NiPSysDragModifier, m_fDragStrength) == 0x28) ? 1 : -1];
 typedef char DragLayoutCheck111[(offsetof(NiPSysDragModifier, m_fFirstLightParameter) == 0x2C) ? 1 : -1];
 typedef char DragLayoutCheck112[(offsetof(NiPSysDragModifier, m_fSecondLightParameter) == 0x30) ? 1 : -1];
+#endif
 
 // @fnv 0x00C2C450
 // pdb: NiPSysDragModifier::LoadBinary | NiPSysDragModifier.obj | retail, upstream name already matches, high

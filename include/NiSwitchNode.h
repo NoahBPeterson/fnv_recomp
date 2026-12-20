@@ -88,5 +88,7 @@ class NiSwitchNode : public NiNode
 };
 FNV_NI_LAYOUT_CHECK(NiSwitchNode_active_index_check, offsetof(NiSwitchNode, m_iIndex), 0xb0, 0xf0);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char NiSwitchNode_child_rev_id_offset_check[(offsetof(NiSwitchNode, m_kChildRevID) == 0xBC) ? 1 : -1];
 typedef char NiSwitchNode_size_check[(sizeof(NiSwitchNode) == 0xCC) ? 1 : -1];
+#endif

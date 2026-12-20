@@ -37,6 +37,8 @@ class ModifierPointerList
 void __cdecl operator delete(void* memory);
 
 FNV_STATIC_ASSERT(sizeof(Modifier) == 8);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ActorValueModifierList) == 0x10);
+#endif
 
 #endif

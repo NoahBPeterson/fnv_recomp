@@ -24,8 +24,12 @@ class FactionRankPresentation
     // void* __cdecl FactionRankPresentation::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(FactionRankPresentation) == 28);
+#endif
 FNV_STATIC_ASSERT(offsetof(FactionRankPresentation, m_kMaleRankName) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(FactionRankPresentation, m_kFemaleRankName) == 8);
 FNV_STATIC_ASSERT(offsetof(FactionRankPresentation, m_kRankTexture) == 16);
+#endif
 #endif

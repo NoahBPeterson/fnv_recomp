@@ -166,7 +166,9 @@ union BSPackedTask__PackedTaskVariantData;
 #pragma pack(push, 4)
 
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSPackedTask__PackedTaskVariantData) == 4);
+#endif
 FNV_STATIC_ASSERT(offsetof(BSPackedTask__PackedTaskVariantData, bData) == 0);
 FNV_STATIC_ASSERT(offsetof(BSPackedTask__PackedTaskVariantData, pcDataA) == 0);
 FNV_STATIC_ASSERT(offsetof(BSPackedTask__PackedTaskVariantData, psDataA) == 0);
@@ -176,7 +178,9 @@ FNV_STATIC_ASSERT(offsetof(BSPackedTask__PackedTaskVariantData, pData) == 0);
 #pragma pack(push, 4)
 
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSPackedTask) == 32);
+#endif
 FNV_STATIC_ASSERT(offsetof(BSPackedTask, m_akPackedTaskVariantData) == 0);
 #endif
 
@@ -200,7 +204,9 @@ class BSTMessageQueue_BSPackedTask_
     // void __cdecl BSTMessageQueue<BSPackedTask>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSTMessageQueue_BSPackedTask_) == 4);
+#endif
 FNV_STATIC_ASSERT(offsetof(BSTMessageQueue_BSPackedTask_, m_ppVirtualMethodTable) == 0);
 #pragma pack(push, 4)
 class BSTCommonMessageQueue_BSPackedTask_ : public BSTMessageQueue_BSPackedTask_
@@ -218,8 +224,10 @@ class BSTCommonMessageQueue_BSPackedTask_ : public BSTMessageQueue_BSPackedTask_
     // void __cdecl BSTCommonMessageQueue<BSPackedTask>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSTCommonMessageQueue_BSPackedTask_) == 8);
 FNV_STATIC_ASSERT(offsetof(BSTCommonMessageQueue_BSPackedTask_, m_uiLockState) == 4);
+#endif
 #pragma pack(push, 4)
 class BSTCommonScrapHeapMessageQueue_BSPackedTask_ : public BSTCommonMessageQueue_BSPackedTask_
 {
@@ -238,14 +246,18 @@ class BSTCommonScrapHeapMessageQueue_BSPackedTask_ : public BSTCommonMessageQueu
     // void __cdecl BSTCommonScrapHeapMessageQueue<BSPackedTask>::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSTCommonScrapHeapMessageQueue_BSPackedTask_) == 20);
 FNV_STATIC_ASSERT(offsetof(BSTCommonScrapHeapMessageQueue_BSPackedTask_, m_pAllocator) == 8);
 FNV_STATIC_ASSERT(offsetof(BSTCommonScrapHeapMessageQueue_BSPackedTask_, pHead) == 12);
 FNV_STATIC_ASSERT(offsetof(BSTCommonScrapHeapMessageQueue_BSPackedTask_, m_ppTailLink) == 16);
 FNV_STATIC_ASSERT(sizeof(CountingSemaphore) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(CountingSemaphore, iCount) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(CountingSemaphore, hSemaphore) == 4);
 FNV_STATIC_ASSERT(offsetof(CountingSemaphore, m_iMaximumCount) == 8);
+#endif
 #pragma pack(push, 4)
 class PackedTaskQueueProcessor
 {
@@ -270,11 +282,15 @@ class PackedTaskQueueProcessor
     // void* __cdecl PackedTaskQueueProcessor::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(PackedTaskQueueProcessor) == 40);
+#endif
 FNV_STATIC_ASSERT(offsetof(PackedTaskQueueProcessor, Queue) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(PackedTaskQueueProcessor, m_kQueuedTaskSemaphore) == 20);
 FNV_STATIC_ASSERT(offsetof(PackedTaskQueueProcessor, m_pTaskCompletionCallback) == 32);
 FNV_STATIC_ASSERT(offsetof(PackedTaskQueueProcessor, m_bIsProcessing) == 36);
+#endif
 #endif
 
 // Names of nested/template specializations use the canonical generator identifier mapping.
@@ -372,11 +388,15 @@ class TaskQueueInterface
     // void* __cdecl TaskQueueInterface::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TaskQueueInterface) == 16);
+#endif
 FNV_STATIC_ASSERT(offsetof(TaskQueueInterface, m_pPrimaryTaskProcessor) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(TaskQueueInterface, m_pSecondaryTaskProcessor) == 4);
 FNV_STATIC_ASSERT(offsetof(TaskQueueInterface, m_pTaskQueueProcessor) == 8);
 FNV_STATIC_ASSERT(offsetof(TaskQueueInterface, m_uiTaskFlags) == 12);
+#endif
 #endif
 
 extern "C" int strcpy_s(char* apDestination, unsigned int auiSize, const char* apSource);

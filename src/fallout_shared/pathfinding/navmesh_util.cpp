@@ -1406,7 +1406,9 @@ C006b39a0& C006b39a0::CopyFields_006b39a0(C006b39a0 const& rhs)
 }
 }  // namespace fnv_006b39a0
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_PathingLocation[sizeof(PathingLocation) == 40 ? 1 : -1];
+#endif
 
 // @fnv 0x006dcee0
 // pdb: PathingLocation::PathingLocation | PathingLocation.obj | retail, call graph (shared callers), high

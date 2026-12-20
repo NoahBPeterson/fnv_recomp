@@ -81,7 +81,9 @@ struct SandboxProcedureData
     int m_iActivityState;
     int m_iProcedureData;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_SandBoxChoiceListItem[sizeof(SandboxProcedureData) == 16 ? 1 : -1];
+#endif
 struct FUN_009f38b0_shell : public SandboxProcedureData
 {
     void SandBoxChoiceListItem_LoadGame(BGSLoadFormBuffer*);

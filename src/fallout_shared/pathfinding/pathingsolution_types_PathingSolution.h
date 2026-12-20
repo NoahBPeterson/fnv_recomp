@@ -72,10 +72,14 @@ class ParentSpaceNode
     TESObjectCELL* m_pReferenceCell;         // +0x8, 4 bytes
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ParentSpaceNode) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(ParentSpaceNode, m_bIsWorldspace) == 0);
 FNV_STATIC_ASSERT(offsetof(ParentSpaceNode, m_pContainingWorldspace) == 4);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ParentSpaceNode, m_pReferenceCell) == 8);
+#endif
 #pragma pack(push, 4)
 // pdb: structure TeleportLink, size 0x10, 2 members
 class TeleportLink
@@ -86,9 +90,13 @@ class TeleportLink
     // void __cdecl TeleportLink::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TeleportLink) == 16);
+#endif
 FNV_STATIC_ASSERT(offsetof(TeleportLink, pPathNodeDoor) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(TeleportLink, m_kDestinationPosition) == 4);
+#endif
 #pragma pack(push, 4)
 #pragma pack(pop)
 #pragma pack(push, 4)
@@ -100,10 +108,14 @@ class NavMeshInfoSearchNode
     float m_fCost;             // +0x8, 4 bytes
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NavMeshInfoSearchNode) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(NavMeshInfoSearchNode, pInfo) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NavMeshInfoSearchNode, m_fPathingCostCur) == 4);
 FNV_STATIC_ASSERT(offsetof(NavMeshInfoSearchNode, m_fCost) == 8);
+#endif
 #pragma pack(push, 4)
 class CompactNavMeshEdgeReference
 {
@@ -119,9 +131,13 @@ class CompactNavMeshEdgeReference
     // void __cdecl CompactNavMeshEdgeReference::*(char*, unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(CompactNavMeshEdgeReference) == 8);
+#endif
 FNV_STATIC_ASSERT(offsetof(CompactNavMeshEdgeReference, m_pLocationNavMesh) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(CompactNavMeshEdgeReference, m_usTriangleID) == 4);
+#endif
 #pragma pack(push, 4)
 class NavMeshTrianglePathEntry
 {
@@ -135,12 +151,16 @@ class NavMeshTrianglePathEntry
     // NavMeshTrianglePathEntry& __cdecl NavMeshTrianglePathEntry::*(const NavMeshTrianglePathEntry&)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NavMeshTrianglePathEntry) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(NavMeshTrianglePathEntry, Triangle) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NavMeshTrianglePathEntry, m_fPathingCostCur) == 8);
 FNV_STATIC_ASSERT(offsetof(NavMeshTrianglePathEntry, m_fCost) == 12);
 FNV_STATIC_ASSERT(offsetof(NavMeshTrianglePathEntry, NavMeshTrianglePathCostData) == 16);
 FNV_STATIC_ASSERT(offsetof(NavMeshTrianglePathEntry, NavMeshPathCostData) == 20);
+#endif
 #pragma pack(push, 4)
 class PathSmootherPOVDebugSphereTest
 {
@@ -263,10 +283,14 @@ class PathSmootherPOVDebugTests
     // void* __cdecl PathSmootherPOVDebugTests::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(PathSmootherPOVDebugTests) == 48);
+#endif
 FNV_STATIC_ASSERT(offsetof(PathSmootherPOVDebugTests, POVPointerArray) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(PathSmootherPOVDebugTests, Rays) == 16);
 FNV_STATIC_ASSERT(offsetof(PathSmootherPOVDebugTests, m_kThirdArray) == 32);
+#endif
 #pragma pack(push, 4)
 class PacketNodeRecord
 {
@@ -296,10 +320,14 @@ class PacketNodeRecord
     // void* __cdecl PacketNodeRecord::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(PacketNodeRecord) == 48);
+#endif
 FNV_STATIC_ASSERT(offsetof(PacketNodeRecord, iFlags) == 0);
 FNV_STATIC_ASSERT(offsetof(PacketNodeRecord, Location) == 4);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(PacketNodeRecord, m_pDoorRef) == 44);
+#endif
 #pragma pack(push, 4)
 #pragma pack(pop)
 #pragma pack(push, 4)

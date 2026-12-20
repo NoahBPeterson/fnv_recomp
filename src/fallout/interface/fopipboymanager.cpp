@@ -90,10 +90,12 @@ class SystemColorManager
     bool GetColor(unsigned int, NiColorA&);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char FOPipboyManagerButtonsOffset[(offsetof(FOPipboyManager, m_cPipBoyButtonAvailability) == 0xe8) ? 1 : -1];
 typedef char FOPipboyManagerKnobsOffset[(offsetof(FOPipboyManager, m_pGaugeObjects) == 0x100) ? 1 : -1];
 typedef char FOPipboyManagerLightOffset[(offsetof(FOPipboyManager, b1stPersonLightOn) == 0x160) ? 1 : -1];
 typedef char InterfacePipboyManagerOffset[(offsetof(PipboyInterface, pPipboyManager) == 0x174) ? 1 : -1];
+#endif
 typedef char NiUpdateDataSize[(sizeof(NiUpdateData) == 12) ? 1 : -1];
 typedef char NiMatrix3Size[(sizeof(NiMatrix3) == 36) ? 1 : -1];
 extern SettingT_GameSettingCollection_ DAT_011db514;

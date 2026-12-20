@@ -31,6 +31,8 @@ class TeleportLink
 };
 #include "../../include/PathingLocation.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(PathingPath) == 56);
 FNV_STATIC_ASSERT(sizeof(ParentSpaceNode) == 12);
+#endif
 #endif

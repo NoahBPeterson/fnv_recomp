@@ -65,10 +65,14 @@ class ActorData
     ActorData(Actor* actor);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(PathingActorData) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(PathingActorData, m_pActorBaseFormItem) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(PathingActorData, m_pInventoryChangesValue) == 4);
 FNV_STATIC_ASSERT(offsetof(PathingActorData, m_bCanIgnoreLocks) == 8);
+#endif
 
 
 class TESObjectCELL;
@@ -78,13 +82,17 @@ class TESClass;
 class InventoryChanges;
 #pragma pack(push, 4)
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(DoorAccessData) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pSourceCell) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pDestinationCell) == 4);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pTeleportData) == 8);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pKeyForm) == 12);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_iLockLevel) == 16);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pLockLevelGlobal) == 20);
+#endif
 
 // Copy-assigns another actor's data into this object's actor-data member at offset 0x5c via CopyFrom and returns it.
 // @fnv 0x006e2b20
@@ -144,12 +152,16 @@ class LockExtraData
     bool IsLocked();
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(LockExtraData) == 20);
+#endif
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockState) == 0);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, pKey) == 4);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(LockExtraData, cFlags) == 8);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockDifficulty) == 12);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockValue) == 16);
+#endif
 
 // @fnv 0x005021a0
 bool LockExtraData::IsLocked()
@@ -407,7 +419,9 @@ struct TeleportableReference
     unsigned char cFlags;
     char _pad_1d[3];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_DoorTeleportData[sizeof(TeleportableReference) == 32 ? 1 : -1];
+#endif
 struct FUN_00501e80_shell : public DoorAccessData
 {
     void DoorLock_SetFromDoorRef(TESObjectREFR*);

@@ -16,12 +16,16 @@ class NiTexture;
 // the exe's NiTPrimitiveArray<BSTextureManager::eTextureType> (the name spells the instantiation)
 typedef NiTPrimitiveArray<BSTextureManager::eTextureType> NiTPrimitiveArray_enum_BSTextureManager__eTextureType_;
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiTPrimitiveArray_enum_BSTextureManager__eTextureType_) == 16);
+#endif
 #pragma pack(push, 4)
 // the exe's NiTPrimitiveArray<NiTexturingProperty::FilterMode> (the name spells the instantiation)
 typedef NiTPrimitiveArray<NiTexturingProperty::FilterMode> NiTPrimitiveArray_enum_NiTexturingProperty__FilterMode_;
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiTPrimitiveArray_enum_NiTexturingProperty__FilterMode_) == 16);
+#endif
 #pragma pack(push, 4)
 class VatsManagerEffectParamLocalForm
 { // local form of ImageSpaceEffectParam: 0x00c82870 needs the 0x24-byte vtable/two-array base; the frozen shared size-1 declaration fails the exe-derived size/offset assertions.
@@ -34,10 +38,14 @@ class VatsManagerEffectParamLocalForm
     // void __cdecl VatsManagerEffectParamLocalForm::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(VatsManagerEffectParamLocalForm) == 36);
+#endif
 FNV_STATIC_ASSERT(offsetof(VatsManagerEffectParamLocalForm, m_ppVirtualMethodTable) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(VatsManagerEffectParamLocalForm, m_kTextureTypes) == 4);
 FNV_STATIC_ASSERT(offsetof(VatsManagerEffectParamLocalForm, m_kFilterModes) == 20);
+#endif
 FNV_STATIC_ASSERT(sizeof(NiColorA) == 16);
 FNV_STATIC_ASSERT(offsetof(NiColorA, r) == 0);
 FNV_STATIC_ASSERT(offsetof(NiColorA, g) == 4);
@@ -77,6 +85,7 @@ class ImageSpaceShaderParam : public VatsManagerEffectParamLocalForm
     // void __cdecl ImageSpaceShaderParam::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ImageSpaceShaderParam) == 136);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_eShaderFilterMode) == 36);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_eClearFlags) == 40);
@@ -91,4 +100,5 @@ FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_bTextureFlags) == 84);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_kShaderTextures) == 88);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_kTextureFilterModes) == 104);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_kRenderStateMap) == 120);
+#endif
 #endif

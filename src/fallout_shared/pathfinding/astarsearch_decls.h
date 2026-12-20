@@ -16,17 +16,25 @@
 #include "../../../include/NavMeshTriangleEdgeReference.h"
 #include "../../../include/NavMeshTriangleReference.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NavMeshTriangleReference) == 20);
+#endif
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleReference, m_pLocationNavMesh) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleReference, m_usTriangleIdentifier) == 4);
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleReference, m_fCenterX) == 8);
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleReference, m_fCenterY) == 12);
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleReference, m_fCenterZ) == 16);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NavMeshTriangleEdgeReference) == 12);
+#endif
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleEdgeReference, m_pLocationNavMesh) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleEdgeReference, m_usTriangleIdentifier) == 4);
 FNV_STATIC_ASSERT(offsetof(NavMeshTriangleEdgeReference, m_iEdgeIndex) == 8);
+#endif
 
 class AStarNodeData;
 class AStarNodeLink;
@@ -108,6 +116,7 @@ template <class BoundingVolumeNode, class TLink> class AStarConnectionArray
 typedef AStarNode<NavMeshTriangleReference, NavMeshTriangleEdgeReference> NavMeshAStarNode;
 typedef AStarNode<AStarNodeData*, AStarNodeLink*> CombatPlanAStarNode;
 typedef AStarSearch<NavMeshTriangleReference, NavMeshTriangleEdgeReference> NavMeshAStarSearch;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NavMeshAStarNode) == 0x3C);
 FNV_STATIC_ASSERT(offsetof(NavMeshAStarNode, iKey) == 0x34);
 FNV_STATIC_ASSERT(offsetof(NavMeshAStarNode, m_pNextHashNode) == 0x38);
@@ -120,6 +129,7 @@ FNV_STATIC_ASSERT(offsetof(NavMeshAStarSearch, AStarBucketQueue) == 0x1FF4);
 FNV_STATIC_ASSERT(offsetof(NavMeshAStarSearch, m_pFirstNode) == 0x2048);
 FNV_STATIC_ASSERT(offsetof(NavMeshAStarSearch, m_pLastCreatedNode) == 0x2050);
 FNV_STATIC_ASSERT(offsetof(NavMeshAStarSearch, m_bUseBestNode) == 0x2054);
+#endif
 
 unsigned int gm_GetCurrentThreadId();
 

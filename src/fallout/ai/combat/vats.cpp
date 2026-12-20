@@ -75,8 +75,10 @@ class TimeGlobal
     void BSTimer_RestoreGlobalTimeMultiplierCache();
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char VATSPlayerTimerOffsetCheck[offsetof(PlayerCharacter, fVATSTimer) == 0xE18 ? 1 : -1];
 typedef char VATSPlayerSizeCheck[sizeof(PlayerCharacter) == 0xE50 ? 1 : -1];
+#endif
 
 class CameraPathManager
 {
@@ -196,7 +198,9 @@ float VATS::GetModeTimeMultiplier()
 }
 
 class HitData;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_VATS_COMMAND[sizeof(VATSCommand) == 40 ? 1 : -1];
+#endif
 
 
 struct Animation;
@@ -431,7 +435,9 @@ class HitData
     void ClearData_009b4dc0();
     void SetFlag(int flag, bool val);
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char HitDataSizeCheck[sizeof(HitData) == 0x64 ? 1 : -1];
+#endif
 
 void __cdecl SetContextInfo(HitData*, VATSCommand*);
 

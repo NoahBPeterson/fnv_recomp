@@ -1936,7 +1936,9 @@ struct FUN_00b2e680
     BxString name;
     NiPoint3 first, second, third;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char FUN_00b2e680SizeCheck[(sizeof(FUN_00b2e680) == 0x54) ? 1 : -1];
+#endif
 struct CheckedRange
 {
 };

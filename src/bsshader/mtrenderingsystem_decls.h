@@ -17,5 +17,7 @@ void __cdecl MTRenderingSystem_TaskThreadCallback();
 #include "../../include/AILinearTaskThread.h"
 
 #include "../../include/NiRenderer.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char check_AILinearTaskThread_task[offsetof(AILinearTaskThread, m_pTaskFunction) == 0x4c ? 1 : -1];
+#endif
 #endif

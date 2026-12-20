@@ -473,9 +473,11 @@ struct blob48
 {
     char b[48];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
 typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
 typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
 struct FUN_00401190_shell : public TESForm
 {
     bool TESForm_GetQuestObject();
@@ -640,7 +642,9 @@ struct blob12
 {
     char b[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 // The shared cell has no declaration for this display-name helper.
 // Extend it locally without duplicating its fields or virtual functions.
 struct CellDisplayNameAccess : public TESObjectCELL
@@ -714,7 +718,9 @@ class TESQuest;
 class TESTopicInfo;
 class TopicInfoArray;
 namespace fnv_00618660 {
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FUN_00618660_shell : public TESForm
 {
     char* TESTopic_GetFormEditorID();

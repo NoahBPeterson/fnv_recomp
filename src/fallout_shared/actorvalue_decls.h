@@ -9,7 +9,9 @@
 #define FNV_JOIN_IMPL(a, b) a##b
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
 #define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(void*) == 4);
+#endif
 FNV_STATIC_ASSERT(sizeof(long) == 4);
 class EffectSetting;
 class TESFaction;
@@ -33,26 +35,34 @@ class TESSound;
 #include "../../include/TESObjectWEAP.h"
 #include "../../include/TESTexture.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSSimpleList<void*>) == 8);
 FNV_STATIC_ASSERT(sizeof(BSStringT<char>) == 8);
+#endif
 #include "../../include/ENUM_FORM_ID.h"
 
 extern "C" void* __cdecl _alloca(size_t auiBytes);
 #include "../../include/CHUNK_ID.h"
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BaseFormComponent) == 0x4);
+#endif
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESForm) == 0x18);
 FNV_STATIC_ASSERT(offsetof(TESForm, cFormType) == 0x4);
 FNV_STATIC_ASSERT(offsetof(TESForm, iFormFlags) == 0x8);
 FNV_STATIC_ASSERT(offsetof(TESForm, iFormID) == 0xC);
 FNV_STATIC_ASSERT(offsetof(TESForm, m_kSourceFiles) == 0x10);
+#endif
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESFullName) == 0xC);
 FNV_STATIC_ASSERT(offsetof(TESFullName, m_kName) == 0x4);
+#endif
 
 #include "../../include/ActorValue.h"
 
@@ -95,8 +105,10 @@ void UpdateStageTransition(ActorValueOwner*, ActorValue::Index, float, float, Ac
 void OnSleepDeprivationStageChanged(ActorValueOwner*, ActorValue::Index, float, float, ActorValueOwner*);
 float ActorValueOwner_GetTotalArmorDT(ActorValueOwner*, ActorValue::Index);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ActorValueInfo, m_pName) == 0x38);
 FNV_STATIC_ASSERT(offsetof(ActorValueInfo, m_pDerivedValueFunction) == 0x4c);
+#endif
 
 float BSMAX_00404010(float, float);
 float BSMIN(float, float);

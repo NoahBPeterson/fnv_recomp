@@ -345,7 +345,9 @@ struct CombatAvoidanceSphere
     float fRadius;
     unsigned int iFlags;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_CombatLocation[sizeof(CombatAvoidanceSphere) == 32 ? 1 : -1];
+#endif
 struct FUN_00819a50_shell : public CombatAvoidanceSphere
 {
     void CombatLocation_SetRadius(float);

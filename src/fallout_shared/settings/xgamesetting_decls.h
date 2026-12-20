@@ -11,10 +11,12 @@
 
 #include "../../../include/GameSettingCollection.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(Setting) == 0xC);
 FNV_STATIC_ASSERT(offsetof(Setting, uValue) == 0x4);
 FNV_STATIC_ASSERT(offsetof(Setting, pKey) == 0x8);
 FNV_STATIC_ASSERT(offsetof(GameSettingCollection, pFile) == 0x108);
+#endif
 
 extern "C" void* __cdecl _alloca(unsigned int size);
 const char* PrepareScriptMessage(const char* text, bool alternate);

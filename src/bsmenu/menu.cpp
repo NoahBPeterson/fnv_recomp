@@ -669,7 +669,9 @@ float Menu_GetMaxDepth()
     return fmaxdepth + 2.0;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
+#endif
 
 
 // 011f32d0 is restored after a nested RenderTemplate call.

@@ -36,12 +36,16 @@ class D3DRenderStateGroup
 };
 
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 NID3DPASS_STATIC_ASSERT(sizeof(D3DRenderStateGroup) == 20);
+#endif
 NID3DPASS_STATIC_ASSERT(offsetof(D3DRenderStateGroup, m_bHasBeenApplied) == 0);
 NID3DPASS_STATIC_ASSERT(offsetof(D3DRenderStateGroup, m_uiRenderStateEntryCount) == 4);
 NID3DPASS_STATIC_ASSERT(offsetof(D3DRenderStateGroup, m_pkRenderStateEntries) == 8);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 NID3DPASS_STATIC_ASSERT(offsetof(D3DRenderStateGroup, m_uiFreeEntryCount) == 12);
 NID3DPASS_STATIC_ASSERT(offsetof(D3DRenderStateGroup, m_pkFreeEntries) == 16);
+#endif
 // @fnv 0x00b80040
 // pdb: NiD3DPass::SetSrcDestBlendRenderState | BSShaderBloodSplatter.obj | retail, call graph, medium
 // pdb params: auiSrcValue, auiDestValue, abSave
@@ -54,6 +58,7 @@ void NiD3DPass::SetAlphaBlendMode(unsigned int uiSrcBlend, unsigned int uiDestBl
         m_pkRenderStateGroup = D3DRenderStateGroup::GetCurrentRenderStateGroup();
     m_pkRenderStateGroup->SetRenderState(0x14, uiDestBlend, true);
 }
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 NID3DPASS_STATIC_ASSERT(sizeof(NiD3DPass) == 104);
 NID3DPASS_STATIC_ASSERT(offsetof(NiD3DPass, m_szName) == 4);
 NID3DPASS_STATIC_ASSERT(offsetof(NiD3DPass, m_uiCurrentStage) == 20);
@@ -75,6 +80,7 @@ NID3DPASS_STATIC_ASSERT(offsetof(NiD3DPass, m_spVertexShader) == 92);
 NID3DPASS_STATIC_ASSERT(offsetof(NiD3DPass, m_bSoftwareVP) == 96);
 NID3DPASS_STATIC_ASSERT(offsetof(NiD3DPass, m_bRendererOwned) == 97);
 NID3DPASS_STATIC_ASSERT(offsetof(NiD3DPass, m_uiRefCount) == 100);
+#endif
 
 #undef NID3DPASS_STATIC_ASSERT
 #undef NID3DPASS_JOIN

@@ -61,4 +61,6 @@ public:
     TESGrass__GRASS_DATA Data;
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char TESGrass_Data_offset_check[offsetof(TESGrass, Data) == 0x48 ? 1 : -1];
+#endif

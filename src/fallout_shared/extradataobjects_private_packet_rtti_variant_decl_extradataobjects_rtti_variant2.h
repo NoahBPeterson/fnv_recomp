@@ -29,12 +29,16 @@ class LockExtraData
     int GetLockLevel(TESObjectREFR*);
     bool MeetsMinimumLockLevel();
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(LockExtraData) == 20);
+#endif
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockState) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(LockExtraData, pKey) == 4);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, cFlags) == 8);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockDifficulty) == 12);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockValue) == 16);
+#endif
 
 
 #endif

@@ -53,11 +53,15 @@ class std___Vector_val_float_std__allocator_float___ : public std___Container_ba
     // void* __cdecl std::_Vector_val<float,std::allocator<float> >::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(std___Vector_val_float_std__allocator_float___) == 16);
+#endif
 FNV_STATIC_ASSERT(offsetof(std___Vector_val_float_std__allocator_float___, _Myfirst) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(std___Vector_val_float_std__allocator_float___, _Mylast) == 4);
 FNV_STATIC_ASSERT(offsetof(std___Vector_val_float_std__allocator_float___, _Myend) == 8);
 FNV_STATIC_ASSERT(offsetof(std___Vector_val_float_std__allocator_float___, _Alval) == 12);
+#endif
 #pragma pack(push, 4)
 class std__vector_float_std__allocator_float___ : public std___Vector_val_float_std__allocator_float___
 {
@@ -113,7 +117,9 @@ class std__vector_float_std__allocator_float___ : public std___Vector_val_float_
     // void* __cdecl std::vector<float,std::allocator<float> >::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(std__vector_float_std__allocator_float___) == 16);
+#endif
 #pragma pack(push, 4)
 class FR2MatrixVTC_float_
 {
@@ -131,8 +137,12 @@ class FR2MatrixVTC_float_
     // operator-=
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(FR2MatrixVTC_float_) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(FR2MatrixVTC_float_, data) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(FR2MatrixVTC_float_, m_uiRowCount) == 16);
 FNV_STATIC_ASSERT(offsetof(FR2MatrixVTC_float_, m_uiColumnCount) == 20);
+#endif
 #endif

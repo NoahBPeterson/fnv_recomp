@@ -29,16 +29,22 @@ struct CaravanCardAccess : TESCaravanCard
 // Retained locally: the shared TESCaravanDeck lacks the accessors and comparison
 // used at 0x0059bb30, 0x004610d0 and 0x0059be50; this is the real deck layout.
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESValueForm) == 8);
 FNV_STATIC_ASSERT(offsetof(TESValueForm, iValue) == 4);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESScriptableForm) == 0xC);
 FNV_STATIC_ASSERT(offsetof(TESScriptableForm, m_pFormScript) == 0x4);
 FNV_STATIC_ASSERT(offsetof(TESScriptableForm, m_bHasScript) == 0x8);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BGSPickupPutdownSounds) == 12);
 FNV_STATIC_ASSERT(offsetof(BGSPickupPutdownSounds, m_pPickupSound) == 4);
 FNV_STATIC_ASSERT(offsetof(BGSPickupPutdownSounds, m_pPutdownSound) == 8);
+#endif
 
 FNV_STATIC_ASSERT(sizeof(UnsignedValuePair) == 8);
 FNV_STATIC_ASSERT(offsetof(UnsignedValuePair, m_uiFirstValue) == 0);
@@ -47,9 +53,11 @@ FNV_STATIC_ASSERT(offsetof(UnsignedValuePair, m_uiSecondValue) == 4);
 FNV_STATIC_ASSERT(sizeof(CaravanDeckData) == 4);
 FNV_STATIC_ASSERT(offsetof(CaravanDeckData, m_iValue) == 0);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESCaravanDeck) == 44);
 FNV_STATIC_ASSERT(offsetof(TESCaravanDeck, m_pCardListHeadCur) == 36);
 FNV_STATIC_ASSERT(offsetof(TESCaravanDeck, data) == 40);
+#endif
 
 class TESFileFormVersion
 {

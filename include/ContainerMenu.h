@@ -79,6 +79,7 @@ public:
     void ShowMessageWithSound(StrMem, BSSoundHandle);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char ContainerMenu_check_size[(sizeof(ContainerMenu) == 0x10C) ? 1 : -1];
 typedef char ContainerMenu_check_m_pTiles[(offsetof(ContainerMenu, m_pTiles) == 0x28) ? 1 : -1];
 typedef char ContainerMenu_check_m_pContainer[(offsetof(ContainerMenu, m_pContainer) == 0x74) ? 1 : -1];
@@ -96,3 +97,4 @@ typedef char ContainerMenu_check_m_kSecondItemChangeList[(offsetof(ContainerMenu
 typedef char ContainerMenu_check_m_pCurrentList[(offsetof(ContainerMenu, m_pCurrentList) == 0xF8) ? 1 : -1];
 typedef char ContainerMenu_check_m_uiCurrentItemIndex[(offsetof(ContainerMenu, m_uiCurrentItemIndex) == 0xFC) ? 1 : -1];
 typedef char ContainerMenu_check_m_kFadeSequence[(offsetof(ContainerMenu, m_kFadeSequence) == 0x100) ? 1 : -1];
+#endif

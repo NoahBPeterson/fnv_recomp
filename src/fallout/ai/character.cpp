@@ -318,7 +318,9 @@ struct MusicMarkerReference
     TESObjectREFR* m_pMarkerReference;
     MediaLocation* m_pAudioMarkerData;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_AudioMarkerInfo[sizeof(MusicMarkerReference) == 8 ? 1 : -1];
+#endif
 struct FUN_009698a0_shell : public PlayerCharacter
 {
     MediaLocationController* GetMediaLocationController();

@@ -97,9 +97,11 @@ class NiD3DVertexDeclaration : public NiD3DShaderDeclaration
     // void __cdecl NiD3DVertexDeclaration::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_NOLIGHTING_ASSERT(sizeof(NiD3DVertexDeclaration) == 52);
 FNV_NOLIGHTING_ASSERT(offsetof(NiD3DVertexDeclaration, m_pkVertexElements) == 44);
 FNV_NOLIGHTING_ASSERT(offsetof(NiD3DVertexDeclaration, m_pkD3DVertexDeclaration) == 48);
+#endif
 #endif
 
 // Names of nested/template specializations use the canonical generator identifier mapping.
@@ -181,6 +183,7 @@ class BSShaderNoLighting : public BSShader
     // BSShaderNoLighting& __cdecl BSShaderNoLighting::*(const BSShaderNoLighting&)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_NOLIGHTING_ASSERT(sizeof(BSShaderNoLighting) == 436);
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, spRenderPass) == 108);
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_spTreeVertexShader) == 228);
@@ -202,6 +205,7 @@ FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_pkVertexDeclarationVariant9
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_pkVertexDeclarationVariant10) == 424);
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_pkVertexDeclarationVariant11) == 428);
 FNV_NOLIGHTING_ASSERT(offsetof(BSShaderNoLighting, m_pkVertexDeclarationVariant12) == 432);
+#endif
 #endif
 
 #endif

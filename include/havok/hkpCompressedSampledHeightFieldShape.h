@@ -18,6 +18,8 @@ class hkpCompressedSampledHeightFieldShape : public hkpSampledHeightFieldShape
     char pad78[0x8];
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char
     fnv_hk_size_hkpCompressedSampledHeightFieldShape[(sizeof(hkpCompressedSampledHeightFieldShape) == 0x80) ? 1 : -1];
+#endif
 #endif

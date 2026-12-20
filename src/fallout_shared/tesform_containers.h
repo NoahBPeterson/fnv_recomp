@@ -35,6 +35,7 @@ typedef NiTPointerMap<unsigned int, TESForm*> TESFormNumericMap;
 typedef BSTCaseInsensitiveStringMap<TESForm*> TESFormEditorIDMap;
 typedef NiTLargePrimitiveArray<TESForm*> TESFormAlteredArray;
 typedef NiTMapItem<const char*, TESForm*> TESFormEditorIDMapItem;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESFormNumericMap) == 0x10);
 FNV_STATIC_ASSERT(offsetof(TESFormNumericMap, m_uiHashSize) == 0x4);
 FNV_STATIC_ASSERT(offsetof(TESFormNumericMap, m_ppkHashTable) == 0x8);
@@ -45,7 +46,9 @@ FNV_STATIC_ASSERT(offsetof(TESFormEditorIDMap, m_ppkHashTable) == 0x8);
 FNV_STATIC_ASSERT(offsetof(TESFormEditorIDMap, m_kItemCount) == 0xC);
 FNV_STATIC_ASSERT(offsetof(TESFormEditorIDMap, m_bCopy) == 0x10);
 FNV_STATIC_ASSERT(sizeof(TESFormEditorIDMapItem) == 0xC);
+#endif
 FNV_STATIC_ASSERT(offsetof(TESFormEditorIDMapItem, m_pkNext) == 0x0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(TESFormEditorIDMapItem, m_key) == 0x4);
 FNV_STATIC_ASSERT(offsetof(TESFormEditorIDMapItem, m_val) == 0x8);
 FNV_STATIC_ASSERT(sizeof(TESFormAlteredArray) == 0x18);
@@ -54,6 +57,7 @@ FNV_STATIC_ASSERT(offsetof(TESFormAlteredArray, m_uiMaxSize) == 0x8);
 FNV_STATIC_ASSERT(offsetof(TESFormAlteredArray, m_uiSize) == 0xC);
 FNV_STATIC_ASSERT(offsetof(TESFormAlteredArray, m_uiESize) == 0x10);
 FNV_STATIC_ASSERT(offsetof(TESFormAlteredArray, m_uiGrowBy) == 0x14);
+#endif
 
 // Global allocation/deallocation are declarations only. The covered new
 // expressions emit the allocation and exception cleanup naturally.

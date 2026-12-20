@@ -25,9 +25,13 @@ class TeleportableReference
     // InitLoadGame
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TeleportableReference) == 32);
+#endif
 FNV_STATIC_ASSERT(offsetof(TeleportableReference, m_pLinkedDoorReference) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(TeleportableReference, position) == 4);
 FNV_STATIC_ASSERT(offsetof(TeleportableReference, rotation) == 16);
 FNV_STATIC_ASSERT(offsetof(TeleportableReference, cFlags) == 28);
+#endif
 #endif

@@ -39,12 +39,16 @@ class MapMarkerData
     void SetTravelLocation(bool travelLoc);
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(MapMarkerData) == 20);
+#endif
 FNV_STATIC_ASSERT(offsetof(MapMarkerData, LocationName) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(MapMarkerData, cFlags) == 12);
 FNV_STATIC_ASSERT(offsetof(MapMarkerData, m_ucAdditionalFlags) == 13);
 FNV_STATIC_ASSERT(offsetof(MapMarkerData, sType) == 14);
 FNV_STATIC_ASSERT(offsetof(MapMarkerData, pReputationData) == 16);
+#endif
 
 // TESFile::GetChunkData(unsigned short*) and the offset-chunk accessors are not
 // declared in the bundled TESFile.h; declared here on shims following the same

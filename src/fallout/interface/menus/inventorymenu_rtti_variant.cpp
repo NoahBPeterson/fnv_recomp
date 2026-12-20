@@ -31,6 +31,7 @@
 #define FNV_CTOR_JOIN(a, b) FNV_CTOR_JOIN_(a, b)
 #define FNV_STATIC_ASSERT(c) typedef char FNV_CTOR_JOIN(fnv_layout_check_, __LINE__)[(c) ? 1 : -1]
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(InventoryMenu) == 0x124);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_pTiles) == 0x28);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_iCurrentTab) == 0x84);
@@ -38,12 +39,15 @@ FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kPageStates) == 0x88);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kItemList) == 0xB8);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kMenuData) == 0xE8);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kHotkeyObjects) == 0x11C);
+#endif
 
 // A normal base cast adds null checks under /Od with this compiler. Derive the
 // nonnull subobject address from the shared Actor layout to preserve the calls.
 static const size_t kActorValueOwnerOffset = offsetof(Actor, m_pRagdollController)
     - sizeof(CachedValuesOwner) - sizeof(ActorValueOwner);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(kActorValueOwnerOffset == 0xA4);
+#endif
 
 extern PlayerCharacter* g_thePlayer;
 

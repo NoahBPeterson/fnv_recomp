@@ -74,7 +74,9 @@ bool FUN_005fdf60_shell::TESHair_CanBeMale()
     return true;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESRaceForm[sizeof(TESRaceForm) == 8 ? 1 : -1];
+#endif
 struct FUN_005fdfa0_shell : public TESHair
 {
     bool IsHairValidForNPC(TESNPC*);

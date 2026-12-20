@@ -25,8 +25,10 @@ class TESActorBase;
 #include "../../include/TESRecipe.h"
 #include "../../include/TESQuest.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_ASSERT(FormSize, sizeof(TESForm) == 0x18);
 FNV_ASSERT(FormIDOffset, offsetof(TESForm, iFormID) == 0x0c);
+#endif
 void* __cdecl operator new(unsigned int size);
 void __cdecl operator delete(void* memory);
 void* __cdecl operator new[](unsigned int size);
@@ -130,6 +132,7 @@ extern "C" void* __cdecl _alloca(unsigned int size);
 class INISettingCollection;
 using ::SettingT;
 extern SettingT<INISettingCollection> bActivateAllQuestScripts;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_ASSERT(QuestSize, sizeof(TESQuest) == 0x6c);
 FNV_ASSERT(QuestStageListOffset, offsetof(TESQuest, m_kStageList) == 0x44);
 FNV_ASSERT(QuestLocalsOffset, offsetof(TESQuest, m_pScriptLocals) == 0x5c);
@@ -138,8 +141,11 @@ FNV_ASSERT(QuestStageSize, sizeof(QuestStage) == 0x0c);
 FNV_ASSERT(QuestObjectiveSize, sizeof(BGSQuestObjective) == 0x24);
 FNV_ASSERT(QuestStageItemSize, sizeof(PlayerQuestData) == 0x74);
 FNV_ASSERT(QuestTargetSize, sizeof(RegionObjectEntry) == 0x48);
+#endif
 FNV_ASSERT(DateSize, sizeof(Date) == 4);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_ASSERT(ScriptLocalsSize, sizeof(ScriptLocals) == 0x14);
+#endif
 
 // @fnv 0x0060d700
 unsigned int TESQuest::GetStageMask()

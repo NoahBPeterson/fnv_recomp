@@ -60,8 +60,11 @@ class MenuTopic
     TESTopicInfo* GetTopicInfo();
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(MenuTopic) == 44);
+#endif
 FNV_STATIC_ASSERT(offsetof(MenuTopic, m_kPrompt) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(MenuTopic, m_bFirstFlag) == 8);
 FNV_STATIC_ASSERT(offsetof(MenuTopic, m_bIsRefusal) == 9);
 FNV_STATIC_ASSERT(offsetof(MenuTopic, m_bThirdFlag) == 10);
@@ -73,4 +76,5 @@ FNV_STATIC_ASSERT(offsetof(MenuTopic, m_pCurrentResponseList) == 32);
 FNV_STATIC_ASSERT(offsetof(MenuTopic, m_bIsRemappedRumor) == 36);
 FNV_STATIC_ASSERT(offsetof(MenuTopic, m_bInfoHasBeenRead) == 37);
 FNV_STATIC_ASSERT(offsetof(MenuTopic, pTopic) == 40);
+#endif
 #endif

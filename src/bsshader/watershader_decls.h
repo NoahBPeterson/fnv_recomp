@@ -110,6 +110,7 @@ class WaterShader : public BSShader
     // void __cdecl WaterShader::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(WaterShader) == 592);
 FNV_STATIC_ASSERT(offsetof(WaterShader, spRenderPass) == 108);
 FNV_STATIC_ASSERT(offsetof(WaterShader, m_spVertexShader1) == 404);
@@ -122,6 +123,7 @@ FNV_STATIC_ASSERT(offsetof(WaterShader, m_spThirdTexture) == 576);
 FNV_STATIC_ASSERT(offsetof(WaterShader, m_spTexture4) == 580);
 FNV_STATIC_ASSERT(offsetof(WaterShader, WaterShaderTextures) == 584);
 FNV_STATIC_ASSERT(offsetof(WaterShader, m_spFourthWaterTexture) == 588);
+#endif
 
 class NiRenderer;
 

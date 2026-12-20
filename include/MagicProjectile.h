@@ -84,6 +84,7 @@ public:
     EffectSetting* GetAVEffect();
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char MagicProjectile_size_check[(sizeof(MagicProjectile) == 0x150) ? 1 : -1];
 typedef char MagicProjectile_unk88_offset_check[(offsetof(MagicProjectile, unk88) == 0x88) ? 1 : -1];
 typedef char MagicProjectile_unk8C_offset_check[(offsetof(MagicProjectile, unk8C) == 0x8C) ? 1 : -1];
@@ -103,3 +104,4 @@ typedef char MagicProjectile_sound_node_offset_check[(offsetof(MagicProjectile, 
 typedef char MagicProjectile_source_offset_check[(offsetof(MagicProjectile, sourceReference) == 0xC4) ? 1 : -1];
 typedef char MagicProjectile_sound_offset_check[(offsetof(MagicProjectile, sound) == 0xC8) ? 1 : -1];
 typedef char MagicProjectile_unkD4_offset_check[(offsetof(MagicProjectile, unkD4) == 0xD4) ? 1 : -1];
+#endif

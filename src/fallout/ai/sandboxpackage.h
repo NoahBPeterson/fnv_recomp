@@ -74,11 +74,15 @@ class SandboxProcedureData
     void InitLoadGame(BGSLoadFormBuffer* apLoadGameBuffer);
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(SandboxProcedureData) == 16);
+#endif
 FNV_STATIC_ASSERT(offsetof(SandboxProcedureData, pTarget) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(SandboxProcedureData, eProcedure) == 4);
 FNV_STATIC_ASSERT(offsetof(SandboxProcedureData, m_iActivityState) == 8);
 FNV_STATIC_ASSERT(offsetof(SandboxProcedureData, m_iProcedureData) == 12);
+#endif
 
 #pragma pack(push, 4)
 // pdb: class Calendar, size 0x1c, 7 members
@@ -97,14 +101,18 @@ class Calendar
     float GetGameTime();
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(Calendar) == 28);
+#endif
 FNV_STATIC_ASSERT(offsetof(Calendar, m_pYearGlobal) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(Calendar, m_pMonthGlobal) == 4);
 FNV_STATIC_ASSERT(offsetof(Calendar, m_pDayGlobal) == 8);
 FNV_STATIC_ASSERT(offsetof(Calendar, m_pHourGlobal) == 12);
 FNV_STATIC_ASSERT(offsetof(Calendar, m_pGameDaysPassedGlobal) == 16);
 FNV_STATIC_ASSERT(offsetof(Calendar, pHourGlobal) == 20);
 FNV_STATIC_ASSERT(offsetof(Calendar, m_uiDaysPassed) == 24);
+#endif
 extern Calendar g_calendar;
 
 // Community-evidenced global timer (JIP LN NVSE GameData.h Timer/TimeGlobal,

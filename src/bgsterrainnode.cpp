@@ -61,8 +61,11 @@ int Warning(const char* aFormat, ...);
 
 extern "C" void* memset(void* pDestination, int cValue, unsigned int uSize);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BGSTerrainNode) == 96);
+#endif
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, pManager) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, iLevel) == 4);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_sX) == 8);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_sY) == 10);
@@ -84,6 +87,7 @@ FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_bFlagBeforeParentPosition) == 84);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_eParentPosition) == 88);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_bPersistent) == 92);
 FNV_STATIC_ASSERT(offsetof(BGSTerrainNode, m_bNodeInitialized) == 93);
+#endif
 
 const char kBGSTerrainNodeFileLabel[] =
     "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Distant Terrain System\\BGSTerrainNode.cpp";

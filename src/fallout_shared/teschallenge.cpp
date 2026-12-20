@@ -24,8 +24,10 @@
 #include "../../include/TESQuest.h"
 #include "../../include/BGSSaveFormBuffer.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BGSMessageIcon) == 16);
 FNV_STATIC_ASSERT(offsetof(BGSMessageIcon, Icon) == 4);
+#endif
 FNV_STATIC_ASSERT(sizeof(ChallengeData) == 24);
 FNV_STATIC_ASSERT(offsetof(ChallengeData, m_iPrimaryValue) == 0);
 FNV_STATIC_ASSERT(offsetof(ChallengeData, m_iAuxiliaryValue) == 4);
@@ -37,11 +39,13 @@ FNV_STATIC_ASSERT(offsetof(ChallengeData, IndexedRecordValueTriple) == 20);
 FNV_STATIC_ASSERT(sizeof(ChallengeProgress) == 8);
 FNV_STATIC_ASSERT(offsetof(ChallengeProgress, iProgress) == 0);
 FNV_STATIC_ASSERT(offsetof(ChallengeProgress, m_iCompletionCount) == 4);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESChallenge) == 124);
 FNV_STATIC_ASSERT(offsetof(TESChallenge, data) == 84);
 FNV_STATIC_ASSERT(offsetof(TESChallenge, progress) == 108);
 FNV_STATIC_ASSERT(offsetof(TESChallenge, m_pPrimaryForm) == 116);
 FNV_STATIC_ASSERT(offsetof(TESChallenge, m_pSecondaryForm) == 120);
+#endif
 
 // @fnv 0x005F5080
 // pdb: TESChallenge::InitItem | TESChallenge.obj | retail, string-set bridge, high

@@ -101,6 +101,7 @@ public:
 // fastcall form passes the object in ECX, as in the original member calls.
 unsigned int __fastcall GetMagicItemFormID(MagicItem*);
 unsigned int __fastcall GetMagicTargetID(MagicTarget*);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSTempEffect) == 0x18);
 FNV_STATIC_ASSERT(offsetof(BSTempEffect, m_fParticleParameter5) == 0x8);
 FNV_STATIC_ASSERT(offsetof(BSTempEffect, bInitialized) == 0x14);
@@ -109,6 +110,7 @@ FNV_STATIC_ASSERT(offsetof(MagicHitEffect, pEffect) == 0x18);
 FNV_STATIC_ASSERT(offsetof(MagicHitEffect, pTarget) == 0x1C);
 FNV_STATIC_ASSERT(offsetof(MagicHitEffect, m_fFirstFloatValue) == 0x20);
 FNV_STATIC_ASSERT(offsetof(MagicHitEffect, bWasPlaying) == 0x24);
+#endif
 
 class EffectItem;
 class MagicCaster;
@@ -120,8 +122,11 @@ template <typename T> class BSSimpleList;
 #include "../../../include/BSSimpleList.h"
 #include "../../../include/BSSimpleList.h"
 #include "../../../include/BSSimpleList.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ActiveEffect) == 72);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, m_fEffectMagnitude) == 4);
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, pSpell) == 8);
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, pEffect) == 12);
@@ -140,6 +145,7 @@ FNV_STATIC_ASSERT(offsetof(ActiveEffect, m_kSoundHandle) == 48);
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, pSource) == 60);
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, pHitEffectList) == 64);
 FNV_STATIC_ASSERT(offsetof(ActiveEffect, pMagicItem) == 68);
+#endif
 
 #include "../../../include/BSSimpleList.h"
 void ActiveEffect_RevertActiveEffectList(BGSLoadFormBuffer*, BSSimpleList<ActiveEffect*>*);
@@ -467,7 +473,9 @@ struct blob12
 {
     char b[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 
 int __fastcall _FNV_GetFormType(TESBoundObject*);
 

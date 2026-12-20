@@ -786,7 +786,9 @@ struct LockExtraData
     unsigned int m_uiLockDifficulty;
     unsigned int m_uiLockValue;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_REFR_LOCK[sizeof(LockExtraData) == 20 ? 1 : -1];
+#endif
 struct FUN_00411b00_shell : public LockExtraData
 {
     void LockExtraData_ClearFields();
@@ -935,7 +937,9 @@ struct blob4
     char b[4];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSSaveLoadGame[sizeof(BGSSaveLoadGame) == 588 ? 1 : -1];
+#endif
 struct FUN_004121b0_shell : public BGSSaveLoadGame
 {
     bool BGSSaveLoadGame_GetReconstructingForms();
@@ -1201,7 +1205,9 @@ struct RadioReferenceData
     float m_fValueBeforeRadioReference;
     TESObjectREFR* m_pRadioReference;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_RADIO_DATA[sizeof(RadioReferenceData) == 16 ? 1 : -1];
+#endif
 struct FUN_00416b40_shell : public RadioReferenceData
 {
     void RadioReferenceData_InitializeFields();
@@ -1755,7 +1761,9 @@ struct blob8
 {
     char b[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00419ed0_shell : public ExtraDataList
 {
     void ExtraDataList_SetScript(Script*);
@@ -1786,7 +1794,9 @@ struct FormFlagRecord;
 struct ScriptDefinition;
 struct ScriptHeaderData;
 struct TESForm;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ScriptLocals[sizeof(ScriptLocals) == 20 ? 1 : -1];
+#endif
 struct FUN_00419f80_shell : public ExtraDataList
 {
     void ExtraDataList_SetScriptLocals(ScriptLocals*);
@@ -1901,10 +1911,14 @@ struct blob12
     char b[12];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
 struct FUN_0041ad00_shell : public ExtraDataList
 {
     void ExtraDataList_SetPackageStartLocation(TESWorldSpace*, TESObjectCELL*, void*, float);
@@ -1951,7 +1965,9 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_0041b1e0_shell : public ExtraDataList
 {
     void ExtraDataList_SetStartingWorldOrCell(TESForm*);
@@ -2009,10 +2025,14 @@ struct blob12
     char b[12];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
+#endif
 struct FUN_0041b2a0_shell : public ExtraDataList
 {
     void ExtraDataList_SetStartingWorldOrCellForRef(TESObjectREFR*);
@@ -2935,10 +2955,14 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESAttackDamageForm[sizeof(TESAttackDamageForm) == 8 ? 1 : -1];
+#endif
 struct FUN_0041e160_shell : public ExtraDataList
 {
     void ExtraDataList_SetWaterType(TESWaterForm*);
@@ -4431,7 +4455,9 @@ struct blob4
     char b[4];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSSaveLoadGame[sizeof(BGSSaveLoadGame) == 588 ? 1 : -1];
+#endif
 struct FUN_0042ce10_shell : public BGSSaveLoadGame
 {
     bool BGSSaveLoadGame_GetSaveGameLoading();
@@ -4479,9 +4505,13 @@ struct blob4
 {
     char b[4];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadGameBuffer[sizeof(BGSLoadGameBuffer) == 16 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadFormBuffer[sizeof(BGSLoadFormBuffer) == 48 ? 1 : -1];
+#endif
 struct FUN_0042d9e0_shell : public ExtraDataList
 {
     void ExtraDataList_FinishLoadGame(BGSLoadFormBuffer*);
@@ -4925,7 +4955,9 @@ struct blob12
 {
     char b[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESSaveLoadGame[sizeof(TESSaveLoadGame) == 456 ? 1 : -1];
+#endif
 struct FUN_004fd3c0_shell : public TESSaveLoadGame
 {
     FormRecordMetadata* BGSProjectile_GetExplosion();
@@ -4999,7 +5031,9 @@ struct blob12
     char b[12];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_0056af40_shell : public TESObjectREFR
 {
     bool TESObjectREFR_IsLeveledCreature();
@@ -5093,8 +5127,10 @@ struct blob4
     char b[4];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSSaveGameBuffer[sizeof(BGSSaveGameBuffer) == 20 ? 1 : -1];
 typedef char _sizecheck_BGSSaveFormBuffer[sizeof(BGSSaveFormBuffer) == 36 ? 1 : -1];
+#endif
 struct FUN_007af430_shell : public TESObjectREFR
 {
     TESBoundObject* BGSSaveFormBuffer_GetForm();
@@ -5522,7 +5558,9 @@ struct RadioReferenceData
     float m_fValueBeforeRadioReference;
     TESObjectREFR* m_pRadioReference;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_RADIO_DATA[sizeof(RadioReferenceData) == 16 ? 1 : -1];
+#endif
 struct FUN_00418310_shell : public ExtraDataList
 {
     void SetRadioData(RadioReferenceData*);
@@ -5600,7 +5638,9 @@ struct TeleportableReference
     unsigned char cFlags;
     char _pad_1d[3];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_DoorTeleportData[sizeof(TeleportableReference) == 32 ? 1 : -1];
+#endif
 struct FUN_00419120_shell : public ExtraDataList
 {
     ExtraTeleport* ExtraDataList_SetTeleportPtr(TeleportableReference*);
@@ -5679,7 +5719,9 @@ struct MapMarkerData
     unsigned short sType;
     TESReputation* pReputationData;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_MapMarkerData[sizeof(MapMarkerData) == 20 ? 1 : -1];
+#endif
 struct FUN_00419250_shell : public ExtraDataList
 {
     ExtraMapMarker* SetMapMarker(MapMarkerData*);
@@ -5840,7 +5882,9 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00419700_shell : public ExtraDataList
 {
     void ExtraDataList_SetOwnership(TESForm*);
@@ -6072,9 +6116,13 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESSoundFile[sizeof(TESSoundFile) == 12 ? 1 : -1];
+#endif
 struct FUN_0041bd10_shell : public ExtraDataList
 {
     void ExtraDataList_SetMusicType(BGSMusicType*);
@@ -6141,7 +6189,9 @@ struct blob12
     char b[12];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_0041c090_shell : public ExtraDataList
 {
     void SetAcousticSpace(BGSAcousticSpace*);
@@ -6193,7 +6243,9 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_0041c190_shell : public ExtraDataList
 {
     void SetClimate(TESClimate*);
@@ -6252,7 +6304,9 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_0041c290_shell : public ExtraDataList
 {
     void ExtraDataList_SetImageSpace(TESImageSpace*);
@@ -6520,7 +6574,9 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00421c60_shell : public ExtraDataList
 {
     void ExtraDataList_SetEncounterZone(BGSEncounterZone*);
@@ -6570,7 +6626,9 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
+#endif
 struct FUN_00421d50_shell : public ExtraDataList
 {
     void SetEmittanceSource(TESForm*);
@@ -6651,8 +6709,10 @@ struct blob8
     char b[8];
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FUN_0042ee00_shell : public ExtraDataList
 {
     void ExtraDataList_SetExtraSayToTopicOnExtra(TESTopic*);

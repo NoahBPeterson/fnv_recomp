@@ -11,4 +11,6 @@ struct BSBatchRenderer__PassBucketEntry
     unsigned char tail[12];
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__PassBucketEntry) == 20);
+#endif

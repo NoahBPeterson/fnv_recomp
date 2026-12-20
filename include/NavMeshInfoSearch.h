@@ -39,6 +39,7 @@ public:
     DoorAccessData m_kDoorAccessData;
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char NavMeshInfoSearch_size_check[(sizeof(NavMeshInfoSearch) == 0x209c) ? 1 : -1];
 typedef char NavMeshInfoSearch_start_position_offset_check[(offsetof(NavMeshInfoSearch, m_kPathStartPosition) == 0x2058) ? 1 : -1];
 typedef char NavMeshInfoSearch_start_mesh_offset_check[(offsetof(NavMeshInfoSearch, m_pStartNavMeshInfo) == 0x2064) ? 1 : -1];
@@ -48,3 +49,4 @@ typedef char NavMeshInfoSearch_actor_data_offset_check[(offsetof(NavMeshInfoSear
 typedef char NavMeshInfoSearch_lock_disposition_offset_check[(offsetof(NavMeshInfoSearch, m_eDoorLockDisposition) == 0x207c) ? 1 : -1];
 typedef char NavMeshInfoSearch_heuristic_offset_check[(offsetof(NavMeshInfoSearch, m_bUseGoalDistanceHeuristic) == 0x2080) ? 1 : -1];
 typedef char NavMeshInfoSearch_door_access_offset_check[(offsetof(NavMeshInfoSearch, m_kDoorAccessData) == 0x2084) ? 1 : -1];
+#endif

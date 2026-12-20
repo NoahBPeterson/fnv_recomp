@@ -797,7 +797,9 @@ struct MagicEffectContext
     MagicCaster* m_pEffectInstance;
     ActiveEffect* m_pLinkedEffect;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_SpellDispelData[sizeof(MagicEffectContext) == 12 ? 1 : -1];
+#endif
 
 void __cdecl Deallocate(void*);
 struct List_009e03e0

@@ -82,8 +82,10 @@ class IndexBufferManager : public NiRefObject
     COMBaseInterface* PackBuffer(const unsigned short*, unsigned int, unsigned int, COMBaseInterface*, unsigned int&,
                                  unsigned long, unsigned int);
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char IndexBufferManager_size_check[(sizeof(IndexBufferManager) == 76) ? 1 : -1];
 typedef char IndexBufferManager_device_offset_check[(offsetof(IndexBufferManager, m_pDirect3DDevice) == 8) ? 1 : -1];
+#endif
 typedef char D3DINDEXBUFFER_DESC_size_check[(sizeof(_D3DINDEXBUFFER_DESC) == 20) ? 1 : -1];
 
 extern "C" void* __cdecl memset(void*, int, unsigned int);

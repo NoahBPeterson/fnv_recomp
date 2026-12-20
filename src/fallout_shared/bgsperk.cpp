@@ -36,7 +36,9 @@
 #define FNV_JOIN(a, b) FNV_JOIN_IMPL(a, b)
 #define FNV_STATIC_ASSERT(condition) typedef char FNV_JOIN(fnv_static_assert_, __LINE__)[(condition) ? 1 : -1]
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(void*) == 4);
+#endif
 FNV_STATIC_ASSERT(sizeof(long) == 4);
 
 #include "../../include/ENUM_FORM_ID.h"
@@ -59,11 +61,13 @@ class RegionDataEntry
 };
 
 #ifndef __GNUC__
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BGSPerkEntry) == 0x8);
 FNV_STATIC_ASSERT(sizeof(BGSEntryPointPerkEntry) == 0x14);
 FNV_STATIC_ASSERT(offsetof(BGSEntryPointPerkEntry, Data) == 0x8);
 FNV_STATIC_ASSERT(offsetof(BGSEntryPointPerkEntry, m_pFunctionData) == 0xC);
 FNV_STATIC_ASSERT(offsetof(BGSEntryPointPerkEntry, m_pConditions) == 0x10);
+#endif
 #endif
 
 #endif
@@ -89,13 +93,16 @@ void __cdecl operator delete[](void*);
 BGSEntryPointFunctionData* BGSEntryPointFunctionData_CreateFunctionDataOfType(unsigned char);
 int Warning(const char*, ...);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESObjectREFR) == 0x68);
+#endif
 
 template <int N> struct EndianSizeTag
 {
 };
 void BSEndian(unsigned int*, EndianSizeTag<4>);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESForm) == 0x18);
 FNV_STATIC_ASSERT(sizeof(TESFullName) == 0x0c);
 FNV_STATIC_ASSERT(sizeof(TESDescription) == 0x08);
@@ -106,6 +113,7 @@ FNV_STATIC_ASSERT(offsetof(BGSPerk, m_kConditions) == 0x40);
 FNV_STATIC_ASSERT(offsetof(BGSPerk, m_kEntryList) == 0x48);
 FNV_STATIC_ASSERT(sizeof(BGSQuestPerkEntry) == 0x10);
 FNV_STATIC_ASSERT(sizeof(BGSAbilityPerkEntry) == 0x0c);
+#endif
 
 int ComparePerkEntries(BGSPerkEntry*, BGSPerkEntry*);
 

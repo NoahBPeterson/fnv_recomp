@@ -74,6 +74,7 @@ class MagicShaderHitEffect : public MagicHitEffect
     NiPointer<BSShaderPPLightingProperty::TextureEffectData> spTexEffectData;
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char MagicShaderHitEffect_actor_particles_offset[
     offsetof(MagicShaderHitEffect, m_bUseActorParticleEffects) == 0x28 ? 1 : -1];
 typedef char MagicShaderHitEffect_armor_offset[
@@ -96,3 +97,4 @@ typedef char MagicShaderHitEffect_addon_scale_offset[
     offsetof(MagicShaderHitEffect, m_fAddonModelScale) == 0x64 ? 1 : -1];
 typedef char MagicShaderHitEffect_texture_effect_offset[
     offsetof(MagicShaderHitEffect, spTexEffectData) == 0x68 ? 1 : -1];
+#endif

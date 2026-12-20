@@ -2283,8 +2283,10 @@ struct blob48
 {
     char b[48];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
 typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
+#endif
 struct FUN_006c45e0_shell : public NavMeshObstacleManager
 {
     void NavMeshObstacleManager_ProcessNewReferences();

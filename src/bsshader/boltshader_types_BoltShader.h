@@ -69,6 +69,7 @@ class BoltShader : public BSShader
     // void __cdecl BoltShader::*()
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char BoltShader_size_check[(sizeof(BoltShader) == 404) ? 1 : -1];
 typedef char BoltShader_m_ePass_offset_check[(offsetof(BoltShader, m_ePass) == 108) ? 1 : -1];
 typedef char BoltShader_BoltShaderSegmentState_offset_check[(offsetof(BoltShader, BoltShaderSegmentState) == 112) ? 1 : -1];
@@ -81,4 +82,5 @@ typedef char BoltShader_CoreColor_offset_check[(offsetof(BoltShader, CoreColor) 
 typedef char BoltShader_GlowColor_offset_check[(offsetof(BoltShader, GlowColor) == 380) ? 1 : -1];
 typedef char BoltShader_BoltShaderPass_offset_check[(offsetof(BoltShader, BoltShaderPass) == 396) ? 1 : -1];
 typedef char BoltShader_BoltShaderResources_offset_check[(offsetof(BoltShader, BoltShaderResources) == 400) ? 1 : -1];
+#endif
 #endif

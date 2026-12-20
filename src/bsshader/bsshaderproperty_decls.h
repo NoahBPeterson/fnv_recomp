@@ -22,6 +22,8 @@ struct BSShaderPropertyLightSlot
 };
 FNV_STATIC_ASSERT(sizeof(BSShaderPropertyLightSlot) == sizeof(ShadowSceneLight*));
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(BSShaderProperty::ShaderPassEntry) == 16);
 FNV_STATIC_ASSERT(sizeof(BSShaderProperty::ShaderPassList) == 20);
+#endif
 #endif

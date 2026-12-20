@@ -11,5 +11,7 @@ class hkpDefaultConvexListFilter : public hkpConvexListFilter
   public:
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char fnv_hk_size_hkpDefaultConvexListFilter[(sizeof(hkpDefaultConvexListFilter) == 0x8) ? 1 : -1];
+#endif
 #endif

@@ -23,7 +23,9 @@ typedef unsigned short UInt16;
 #define LIGHTING30_JOIN2(a, b) a##b
 #define LIGHTING30_JOIN(a, b) LIGHTING30_JOIN2(a, b)
 #define LIGHTING30_ASSERT(x) typedef char LIGHTING30_JOIN(lighting30_assert_, __LINE__)[(x) ? 1 : -1]
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 LIGHTING30_ASSERT(sizeof(void*) == 4);
+#endif
 class NiRTTI;
 class NiNode;
 class BSFadeNode;
@@ -77,6 +79,7 @@ class BSShaderProperty;
 static_assert(sizeof(NiDX9ShaderDeclaration) == 0x38, "PC DX9 vertex declaration");
 #endif
 #include "lighting30shader.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 LIGHTING30_ASSERT(sizeof(Lighting30Shader) == 0xa4);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spFillColorConstantMap) == 0x6c);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spSecondPassConstantMap) == 0x78);
@@ -90,6 +93,7 @@ LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pVertexDeclaration7) == 0x94);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pVertexDeclaration8) == 0x98);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pGeometryBufferData) == 0x9c);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_uiShaderOptions) == 0xa0);
+#endif
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 #endif

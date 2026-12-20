@@ -48,7 +48,9 @@ class SoundDescriptor
     unsigned char layoutPadding4[4];
     int eType;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(SoundDescriptor) == 12);
+#endif
 class DistantTreeTextureInfo;
 
 class BipedModelForm
@@ -69,12 +71,14 @@ FNV_STATIC_ASSERT(offsetof(ArmorData, fArmorProtectionValue) == 4);
 FNV_STATIC_ASSERT(offsetof(ArmorData, cFlags) == 8);
 FNV_STATIC_ASSERT(offsetof(ArmorData, m_ucSubtype) == 9);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESObjectARMO) == 400);
 FNV_STATIC_ASSERT(offsetof(TESObjectARMO, data) == 376);
 FNV_STATIC_ASSERT(offsetof(TESObjectARMO, flags) == 388);
 FNV_STATIC_ASSERT(offsetof(TESObjectARMO, m_pPickupPutdownSoundList) == 392);
 FNV_STATIC_ASSERT(offsetof(TESObjectARMO, m_pSoundSourceArmor) == 392);
 FNV_STATIC_ASSERT(offsetof(TESObjectARMO, m_bUsesSoundList) == 396);
+#endif
 
 // ArmorData does not yet declare its record endian helper.
 struct ArmorDataEndian

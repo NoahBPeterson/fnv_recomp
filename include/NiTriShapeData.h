@@ -13,8 +13,10 @@ class NiTriShapeData__SharedNormalArray
     unsigned short* m_pusNormalIndices;
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_NI_LAYOUT_CHECK(NiTriShape_shared_normal_size, sizeof(NiTriShapeData__SharedNormalArray), 8, 16);
 FNV_NI_LAYOUT_CHECK(NiTriShape_shared_normal_indices, offsetof(NiTriShapeData__SharedNormalArray, m_pusNormalIndices), 4, 8);
+#endif
 
 class NiTriShapeData__SNAMemBlock;
 

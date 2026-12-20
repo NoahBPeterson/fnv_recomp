@@ -32,12 +32,16 @@ typedef char loadingmenu_tagRECT_bottom_offset_check[(offsetof(tagRECT, bottom) 
 typedef char loadingmenu_NiTPointerAllocator_unsigned_int__size_check[(sizeof(NiTPointerAllocator_unsigned_int_) == 1) ? 1 : -1];
 typedef char loadingmenu_NiTListBase_NiTPointerAllocator_unsigned_int__Tile_____AntiBloatAllocator_size_check[(sizeof(NiTListBase_NiTPointerAllocator_unsigned_int__Tile_____AntiBloatAllocator) == 4) ? 1 : -1];
 typedef char loadingmenu_NiTListBase_NiTPointerAllocator_unsigned_int__Tile_____AntiBloatAllocator_m_uiCount_offset_check[(offsetof(NiTListBase_NiTPointerAllocator_unsigned_int__Tile_____AntiBloatAllocator, m_uiCount) == 0) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char loadingmenu_NiTListBase_NiTPointerAllocator_unsigned_int__Tile____size_check[(sizeof(NiTListBase_NiTPointerAllocator_unsigned_int__Tile___) == 12) ? 1 : -1];
+#endif
 typedef char loadingmenu_NiTListBase_NiTPointerAllocator_unsigned_int__Tile____m_pkHead_offset_check[(offsetof(NiTListBase_NiTPointerAllocator_unsigned_int__Tile___, m_pkHead) == 0) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char loadingmenu_NiTListBase_NiTPointerAllocator_unsigned_int__Tile____m_pkTail_offset_check[(offsetof(NiTListBase_NiTPointerAllocator_unsigned_int__Tile___, m_pkTail) == 4) ? 1 : -1];
 typedef char loadingmenu_NiTListBase_NiTPointerAllocator_unsigned_int__Tile____m_kItemCount_offset_check[(offsetof(NiTListBase_NiTPointerAllocator_unsigned_int__Tile___, m_kItemCount) == 8) ? 1 : -1];
 typedef char loadingmenu_NiTPointerListBase_NiTPointerAllocator_unsigned_int__Tile____size_check[(sizeof(NiTPointerListBase_NiTPointerAllocator_unsigned_int__Tile___) == 12) ? 1 : -1];
 typedef char loadingmenu_NiTPointerList_Tile____size_check[(sizeof(NiTPointerList_Tile___) == 12) ? 1 : -1];
+#endif
 typedef char loadingmenu_RgbaColor_size_check[(sizeof(NiColorA) == 16) ? 1 : -1];
 typedef char loadingmenu_RgbaColor_r_offset_check[(offsetof(NiColorA, r) == 0) ? 1 : -1];
 typedef char loadingmenu_RgbaColor_g_offset_check[(offsetof(NiColorA, g) == 4) ? 1 : -1];
@@ -50,6 +54,7 @@ typedef char loadingmenu_TileLayout_nHeight_offset_check[(offsetof(TileLayout, n
 typedef char loadingmenu_TileLayout_nWidth_offset_check[(offsetof(TileLayout, nWidth) == 12) ? 1 : -1];
 typedef char loadingmenu_TileLayout_m_eFont_offset_check[(offsetof(TileLayout, m_eFont) == 16) ? 1 : -1];
 typedef char loadingmenu_TileLayout_m_ucFontStyle_offset_check[(offsetof(TileLayout, m_ucFontStyle) == 20) ? 1 : -1];
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char loadingmenu_LoadingMenu_size_check[(sizeof(LoadingMenu) == 1472) ? 1 : -1];
 typedef char loadingmenu_LoadingMenu_m_pTiles_offset_check[(offsetof(LoadingMenu, m_pTiles) == 40) ? 1 : -1];
 typedef char loadingmenu_LoadingMenu_m_kTileRectangle_offset_check[(offsetof(LoadingMenu, m_kTileRectangle) == 192) ? 1 : -1];
@@ -79,6 +84,7 @@ typedef char loadingmenu_LoadingMenu_m_kTileLayouts_offset_check[(offsetof(Loadi
 typedef char loadingmenu_LoadingMenu_m_uiFirstStateValue_offset_check[(offsetof(LoadingMenu, m_uiFirstStateValue) == 1460) ? 1 : -1];
 typedef char loadingmenu_LoadingMenu_m_uiSecondStateValue_offset_check[(offsetof(LoadingMenu, m_uiSecondStateValue) == 1464) ? 1 : -1];
 typedef char loadingmenu_LoadingMenu_m_iStateFlags_offset_check[(offsetof(LoadingMenu, m_iStateFlags) == 1468) ? 1 : -1];
+#endif
 
 // @fnv 0x00788730
 int LoadingMenu::GetClass()

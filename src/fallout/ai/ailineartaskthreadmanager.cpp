@@ -225,7 +225,9 @@ struct TaskQueueInterface
     PackedTaskQueueProcessor* m_pTaskQueueProcessor;
     unsigned long m_uiTaskFlags;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TaskQueueInterface[sizeof(TaskQueueInterface) == 16 ? 1 : -1];
+#endif
 
 unsigned int __cdecl gm_GetCurrentThreadId(void);
 bool __cdecl AILinearTaskThreadManager_QRunningThreads(void);

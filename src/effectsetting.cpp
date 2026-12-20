@@ -18,10 +18,13 @@
 #include "../include/TES.h"
 #include "../include/TESFile.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(EffectSetting__EffectSettingData) == 72);
+#endif
 FNV_STATIC_ASSERT(offsetof(EffectSetting__EffectSettingData, iFlags) == 0);
 FNV_STATIC_ASSERT(offsetof(EffectSetting__EffectSettingData, m_fBaseCost) == 4);
 FNV_STATIC_ASSERT(offsetof(EffectSetting__EffectSettingData, m_pAssociatedForm) == 8);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(EffectSetting__EffectSettingData, m_iAssociatedSkill) == 12);
 FNV_STATIC_ASSERT(offsetof(EffectSetting__EffectSettingData, m_iResistanceActorValue) == 16);
 FNV_STATIC_ASSERT(offsetof(EffectSetting__EffectSettingData, m_sCounterEffectCount) == 20);
@@ -44,6 +47,7 @@ FNV_STATIC_ASSERT(offsetof(EffectSetting, data) == 88);
 FNV_STATIC_ASSERT(offsetof(EffectSetting, counterEffects) == 160);
 FNV_STATIC_ASSERT(offsetof(EffectSetting, m_iActorValue) == 168);
 FNV_STATIC_ASSERT(offsetof(EffectSetting, m_iEffectID) == 172);
+#endif
 
 class TESFullNameLoader
 {

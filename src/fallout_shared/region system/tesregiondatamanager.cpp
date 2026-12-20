@@ -52,35 +52,53 @@ FNV_STATIC_ASSERT(offsetof(RegionDataEntry, m_eRegionDataId) == 0);
 FNV_STATIC_ASSERT(offsetof(RegionDataEntry, bOverride) == 4);
 FNV_STATIC_ASSERT(offsetof(RegionDataEntry, m_ucRegionPriority) == 5);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionData) == 8);
 FNV_STATIC_ASSERT(offsetof(TESRegionData, bOverride) == 4);
 FNV_STATIC_ASSERT(offsetof(TESRegionData, m_bHasRegionData) == 5);
 FNV_STATIC_ASSERT(offsetof(TESRegionData, m_ucRegionPriority) == 6);
+#endif
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataWeather) == 16);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataWeather, weatherList) == 8);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataMap) == 16);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataMap, m_kMapName) == 8);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataLandscape) == 12);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataLandscape, m_pLandscapeTexture) == 8);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataGrass) == 12);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataGrass, m_pObjectList) == 8);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(RegionMusicData) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(RegionMusicData, pType) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(RegionMusicData, soundList) == 4);
 FNV_STATIC_ASSERT(offsetof(RegionMusicData, uiIncidentalMediaSet) == 12);
 FNV_STATIC_ASSERT(offsetof(RegionMusicData, battleMediaSetList) == 16);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataSound) == 32);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataSound, sounds) == 8);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataImposter) == 16);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataImposter, imposters) == 8);
+#endif
 
 class RegionDataList : public BSSimpleList<TESRegionData*>
 {
@@ -89,8 +107,10 @@ class RegionDataList : public BSSimpleList<TESRegionData*>
 };
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESRegionDataManager) == 8);
 FNV_STATIC_ASSERT(offsetof(TESRegionDataManager, m_pLastLoadedRegion) == 4);
+#endif
 
 TESRegionData* g_pLastLoadedRegionData;
 

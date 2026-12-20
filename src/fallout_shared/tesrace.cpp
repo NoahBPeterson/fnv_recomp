@@ -294,7 +294,9 @@ void FUN_00613fb0_C::Set(bool abIAmPC)
     bIAmPlayerCharacter = abIAmPC;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFile[sizeof(TESFile) == 1068 ? 1 : -1];
+#endif
 int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
 int __cdecl __mbsnicmp(const char*, const char*, unsigned int);
 

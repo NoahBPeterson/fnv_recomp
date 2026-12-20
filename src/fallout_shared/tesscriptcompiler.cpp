@@ -67,7 +67,9 @@ struct CStringArgument
     Script* m_pCurrentScript;
     char m_kLineList[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ScriptCompileData[sizeof(CStringArgument) == 88 ? 1 : -1];
+#endif
 // @fnv 0x00613790
 void* CStringArgument::GetScriptLineList()
 {

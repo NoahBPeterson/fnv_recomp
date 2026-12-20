@@ -20,6 +20,8 @@ class NiPointer_NiGPUProgram_
     // void* __cdecl NiPointer<NiGPUProgram>::*(unsigned int)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiPointer_NiGPUProgram_) == 4);
+#endif
 FNV_STATIC_ASSERT(offsetof(NiPointer_NiGPUProgram_, m_pObject) == 0);
 #endif

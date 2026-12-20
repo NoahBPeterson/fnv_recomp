@@ -28,6 +28,7 @@
 // The shared class lacks the 0x006e4ba0 entry; its only argument is this in ECX.
 int __fastcall GetHotkeySlotCount(HotkeyWheelDisplay*);
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(InventoryMenu) == 0x124);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_pTiles) == 0x28);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_iCurrentTab) == 0x84);
@@ -35,6 +36,7 @@ FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kPageStates) == 0x88);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kItemList) == 0xB8);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kMenuData) == 0xE8);
 FNV_STATIC_ASSERT(offsetof(InventoryMenu, m_kHotkeyObjects) == 0x11C);
+#endif
 
 
 #include "../../../../include/InventoryStackRecord.h"

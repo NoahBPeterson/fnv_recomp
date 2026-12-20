@@ -29,4 +29,6 @@ public:
     mutable int m_count;               // +0x08
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char hkDataRefCounted_size_check[(sizeof(hkDataRefCounted) == 12) ? 1 : -1];
+#endif

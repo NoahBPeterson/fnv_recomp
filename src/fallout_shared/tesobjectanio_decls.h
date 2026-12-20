@@ -9,5 +9,7 @@ extern "C" void* __cdecl _alloca(unsigned int);
 #include "../../include/TESFile.h"
 #include "../../include/TESObjectANIO.h"
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char TESObjectANIOSizeCheck[(sizeof(TESObjectANIO) == 0x3c) ? 1 : -1];
+#endif
 #endif

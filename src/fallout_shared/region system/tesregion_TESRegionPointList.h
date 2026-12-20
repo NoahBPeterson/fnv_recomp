@@ -56,6 +56,7 @@ class RegionPointList : public BSSimpleList<RegionPoint*>
     // void __cdecl RegionPointList::*()
     // void* __cdecl RegionPointList::*(unsigned int)
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(RegionPointList) == 40);
 FNV_STATIC_ASSERT(offsetof(RegionPointList, m_pScaleResult) == 8);
 FNV_STATIC_ASSERT(offsetof(RegionPointList, m_bOwnsPointMemory) == 12);
@@ -63,4 +64,5 @@ FNV_STATIC_ASSERT(offsetof(RegionPointList, m_kMinimums) == 16);
 FNV_STATIC_ASSERT(offsetof(RegionPointList, Maximums) == 24);
 FNV_STATIC_ASSERT(offsetof(RegionPointList, m_uiDistanceInsideAtMax) == 32);
 FNV_STATIC_ASSERT(offsetof(RegionPointList, iCount) == 36);
+#endif
 #endif

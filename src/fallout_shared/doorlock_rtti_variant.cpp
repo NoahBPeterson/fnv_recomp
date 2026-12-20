@@ -18,13 +18,17 @@ class PathingActorData;
 
 // Local fallback: shared DoorAccessData.h lacks the Actor* ownership overload at 0x005021c0 (also bound by doorlock.cpp).
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(DoorAccessData) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pSourceCell) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pDestinationCell) == 4);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pTeleportData) == 8);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pKeyForm) == 12);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_iLockLevel) == 16);
 FNV_STATIC_ASSERT(offsetof(DoorAccessData, m_pLockLevelGlobal) == 20);
+#endif
 
 extern Actor* g_thePlayer;
 

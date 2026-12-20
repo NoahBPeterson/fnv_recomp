@@ -14,5 +14,7 @@ class hkxMaterialShaderSet : public hkReferencedObject
     hkArray<hkxMaterialShader*> m_shaders;  // +0x8 // src: XBOX_RETAIL_PDB +0x8 (old: m_spPixelShaders)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char fnv_hk_size_hkxMaterialShaderSet[(sizeof(hkxMaterialShaderSet) == 0x14) ? 1 : -1];
+#endif
 #endif

@@ -16,5 +16,7 @@ class hkpPositionConstraintMotor : public hkpLimitedForceConstraintMotor
     hkReal m_constantRecoveryVelocity;      // +0x20 // src: XBOX_RETAIL_PDB +0x20 (old: m_fConstantRecoveryVelocity)
 };
 #pragma pack(pop)
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char fnv_hk_size_hkpPositionConstraintMotor[(sizeof(hkpPositionConstraintMotor) == 0x24) ? 1 : -1];
+#endif
 #endif

@@ -122,6 +122,7 @@ class TESAnimGroup : public NiRefObject
                                             ANIM_GROUP_WEAPON_ENUM& weapon, bool& flag);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char TESAnimGroup_size_check[(sizeof(TESAnimGroup) == 60) ? 1 : -1];
 typedef char TESAnimGroup_priorities_offset_check[(offsetof(TESAnimGroup, m_ucSectionPriorities) == 8) ? 1 : -1];
 typedef char TESAnimGroup_type_offset_check[(offsetof(TESAnimGroup, sType) == 16) ? 1 : -1];
@@ -137,3 +138,4 @@ typedef char TESAnimGroup_parentName_offset_check[(offsetof(TESAnimGroup, pParen
 typedef char TESAnimGroup_soundCount_offset_check[(offsetof(TESAnimGroup, m_uiSoundEntryCount) == 52) ? 1 : -1];
 typedef char TESAnimGroup_sounds_offset_check[(offsetof(TESAnimGroup, sounds) == 56) ? 1 : -1];
 typedef char TESAnimGroup_sound_size_check[(sizeof(TESAnimGroup::AnimGroupSound) == 16) ? 1 : -1];
+#endif

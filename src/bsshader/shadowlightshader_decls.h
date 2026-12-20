@@ -7,7 +7,9 @@
 #include "../../include/NiPointer.h"
 #include "../../include/NiD3DShaderConstantMap.h"
 #include "bsbatchrenderer_pass_state.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiD3DShaderConstantMap) == 0x44);
+#endif
 // pdb: class ShadowLightShader, size 0x8c, bases: BSShader, 8 members
 class ShadowLightShader
 {
@@ -28,9 +30,11 @@ class ShadowLightShader
         NiGeometryBufferData*, const NiPropertyState*, const NiDynamicEffectState*, const NiTransform&,
         const NiBound&);
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ShadowLightShader) == 0x8c);
 FNV_STATIC_ASSERT(offsetof(ShadowLightShader, m_spSecondShaderConstantMap) == 0x34);
 FNV_STATIC_ASSERT(offsetof(ShadowLightShader, m_spFillColorConstantMap) == 0x7c);
+#endif
 extern "C" const char DAT_01011584[];
 extern "C" const char DAT_010A1E50[];
 extern "C" const char DAT_010AF568[];

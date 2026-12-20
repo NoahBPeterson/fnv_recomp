@@ -137,9 +137,13 @@ class ReferenceFloatEntry
 
     ReferenceFloatEntry();
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ReferenceFloatEntry) == 8);
+#endif
 FNV_STATIC_ASSERT(offsetof(ReferenceFloatEntry, m_pWorldReferenceInfo) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ReferenceFloatEntry, m_fDelay) == 4);
+#endif
 
 // matched member-function declaration is added.
 #include "../../include/LOCK_LEVEL.h"
@@ -162,53 +166,81 @@ class LockExtraData
     int GetLockLevel(TESObjectREFR*);
     bool MeetsMinimumLockLevel();
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(LockExtraData) == 20);
+#endif
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockState) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(LockExtraData, pKey) == 4);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, cFlags) == 8);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockDifficulty) == 12);
 FNV_STATIC_ASSERT(offsetof(LockExtraData, m_uiLockValue) == 16);
+#endif
 
 // matched member-function declarations are added.
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraUsedMarkers) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraUsedMarkers, m_uiUsedMarkerFlags) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraAction) == 20);
 FNV_STATIC_ASSERT(offsetof(ExtraAction, eAction) == 12);
 FNV_STATIC_ASSERT(offsetof(ExtraAction, m_pActionReference) == 16);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraGlobal) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraGlobal, pGlobalForm) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraCount) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraCount, iCount) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraScript) == 20);
 FNV_STATIC_ASSERT(offsetof(ExtraScript, pScript) == 12);
 FNV_STATIC_ASSERT(offsetof(ExtraScript, m_pLocals) == 16);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraLeveledItem) == 20);
 FNV_STATIC_ASSERT(offsetof(ExtraLeveledItem, iIndex) == 12);
 FNV_STATIC_ASSERT(offsetof(ExtraLeveledItem, m_bIsLeveledItem) == 16);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraPersistentCell) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraPersistentCell, cell) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraRagDollData) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraRagDollData, m_pRagDollData) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraReservedMarkers) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraReservedMarkers, m_uiReservedMarkers) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraStartingWorldOrCell) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraStartingWorldOrCell, m_pStartingWorldOrCell) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraMultiBoundData) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraMultiBoundData, pBound) == 12);
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraPatrolRefInUseData) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraPatrolRefInUseData, User) == 12);
+#endif
 
 // vtbl 0x01015bdc (kVtbl_ExtraWorn, JIP-LN-NVSE); the 0x004322f0 ctor stores
 // only the derived vtable after BSExtraData(0x16), so the class adds no data.
@@ -238,8 +270,10 @@ class QuestDialogueInfo;
 class FactionReaction;
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(ExtraFactionChanges) == 16);
 FNV_STATIC_ASSERT(offsetof(ExtraFactionChanges, m_pFactionChanges) == 12);
+#endif
 
 extern PlayerCharacter* g_thePlayer;
 void __cdecl ApplyPerkModifiers(int, Actor*, ...);
@@ -922,7 +956,9 @@ struct Animation
     char LocalOutput[8];
     char m_acTrailingData[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_Animation[sizeof(Animation) == 316 ? 1 : -1];
+#endif
 struct FUN_004301b0_shell : public Animation
 {
     unsigned short Animation_GetGroup(int);
@@ -1018,7 +1054,9 @@ ExtraGuardedRefData::ExtraGuardedRefData() : BSExtraData(0x7c)
 
 struct TESActorBase;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraLeveledCreature[sizeof(ExtraLeveledCreature) == 20 ? 1 : -1];
+#endif
 
 extern int DAT_01015b7c;
 
@@ -1043,7 +1081,9 @@ ExtraTeleport::ExtraTeleport(TeleportableReference* p) : BSExtraData(0x2b)
     data = p;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraMapMarker[sizeof(ExtraMapMarker) == 16 ? 1 : -1];
+#endif
 
 extern int DAT_01015b88;
 
@@ -1058,7 +1098,9 @@ ExtraMapMarker::ExtraMapMarker(MapMarkerData* pMapMarkerData) : BSExtraData(0x2c
 
 struct MediaLocation;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraAudioMarker[sizeof(ExtraAudioMarker) == 16 ? 1 : -1];
+#endif
 
 extern int DAT_01015b94;
 
@@ -1096,7 +1138,9 @@ struct TESLevItem;
 struct TESObject;
 struct TESObjectWEAP;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraContainerChanges[sizeof(ExtraContainerChanges) == 16 ? 1 : -1];
+#endif
 
 extern int DAT_01015bb8;
 
@@ -1194,7 +1238,9 @@ ExtraActivateRefChildren::ExtraActivateRefChildren() : BSExtraData(0x54)
     f = 0.0f;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraReflectedRefs[sizeof(ExtraReflectedRefs) == 20 ? 1 : -1];
+#endif
 
 // Finds or creates the reflected-ref entry for apRef, adds it to RefList, and stores aiEffectFlags in the entry.
 // @fnv 0x004348a0
@@ -1213,7 +1259,9 @@ void ExtraReflectedRefs::AssignReferencedObject(TESObjectREFR* apRef, unsigned i
     ((unsigned int*)pEntry)[1] = aiEffectFlags;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraMerchantContainer[sizeof(ExtraMerchantContainer) == 16 ? 1 : -1];
+#endif
 
 extern int DAT_01015e04;
 
@@ -1228,7 +1276,9 @@ ExtraMerchantContainer* __fastcall ExtraMerchantContainerCtor(ExtraMerchantConta
     return pThis;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraLevCreaModifier[sizeof(ExtraLevCreaModifier) == 16 ? 1 : -1];
+#endif
 
 extern int DAT_01015e10;
 
@@ -1244,7 +1294,9 @@ ExtraLevCreaModifier* __fastcall ExtraLevCreaModifierCtor(ExtraLevCreaModifier* 
 
 namespace fnv_004350c0 {
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraLevCreaModifier[sizeof(ExtraLevCreaModifier) == 16 ? 1 : -1];
+#endif
 
 extern SettingT_GameSettingCollection_* DAT_01184ab0[];
 
@@ -1261,7 +1313,9 @@ float ExtraLevCreaModifier::GetMultiplier()
     return fretval;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraLevCreaModifier[sizeof(ExtraLevCreaModifier) == 16 ? 1 : -1];
+#endif
 
 // @fnv 0x00435100
 int ExtraLevCreaModifier::GetAllBelowForce()
@@ -1291,7 +1345,9 @@ ExtraLastFinishedSequence::~ExtraLastFinishedSequence()
 
 
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraXTarget[sizeof(ExtraXTarget) == 16 ? 1 : -1];
+#endif
 
 extern int DAT_01015e28;
 
@@ -1306,7 +1362,9 @@ ExtraXTarget* __fastcall ConstructExtraXTarget(ExtraXTarget* pThis)
     return pThis;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraEmittanceSource[sizeof(ExtraEmittanceSource) == 16 ? 1 : -1];
+#endif
 
 // @fnv 0x00435440
 // pdb: ExtraEmittanceSource::ExtraEmittanceSource | ExtraDataObjects.obj | debug, call graph, medium
@@ -1324,7 +1382,9 @@ struct BGSLoadGameBuffer;
 struct BGSSaveFormBuffer;
 struct BGSSaveGameBuffer;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_BGSLoadGameSubBuffer[sizeof(BGSLoadGameSubBuffer) == 4 ? 1 : -1];
+#endif
 
 // Deletes the buffer pointed to by pBuffer and sets pBuffer to null.
 // @fnv 0x00435b20
@@ -1408,7 +1468,9 @@ void FUN_00437240_Struct::RADIO_DATA_Copy(FUN_00437240_Struct* pSource)
 
 struct TESTopicInfo;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraSayToTopicInfo[sizeof(ExtraSayToTopicInfo) == 28 ? 1 : -1];
+#endif
 
 extern int DAT_01015f48;
 
@@ -1425,7 +1487,9 @@ ExtraSayToTopicInfo* __fastcall ExtraSayToTopicInfoConstructor(ExtraSayToTopicIn
     return pThis;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraIgnoredBySandbox[sizeof(ExtraIgnoredBySandbox) == 12 ? 1 : -1];
+#endif
 
 extern int DAT_01015f64;
 
@@ -1488,7 +1552,9 @@ bool FUN_00437bf0_shell::Actor_IsRestrained()
     return GameSettingCollection_File(this) == 5 ? true : false;
 }
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
+#endif
 
 // Stores pNode in field_60 and resets field_38 to 0.
 // @fnv 0x00438230
@@ -1678,7 +1744,9 @@ ExtraFollower::ExtraFollower() : BSExtraData(0x1d)
 
 struct TeleportableReference;
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_ExtraTeleport[sizeof(ExtraTeleport) == 16 ? 1 : -1];
+#endif
 
 struct Dummy_00419220
 {

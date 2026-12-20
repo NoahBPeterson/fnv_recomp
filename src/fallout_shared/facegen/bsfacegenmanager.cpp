@@ -953,9 +953,13 @@ struct FaceGenData
     int m_eFaceGenLOD;
     char Accessories[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_FaceGenNpcData[sizeof(FaceGenData) == 204 ? 1 : -1];
+#endif
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
+#endif
 
 typedef char _sizecheck_NiUpdateData[sizeof(NiUpdateData) == 12 ? 1 : -1];
 
@@ -2059,7 +2063,9 @@ struct FaceGenData
     int m_eFaceGenLOD;
     char Accessories[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_FaceGenNpcData[sizeof(FaceGenData) == 204 ? 1 : -1];
+#endif
 using ::AutoMemContext;
 
 
@@ -2239,7 +2245,9 @@ struct FaceGenData
     int m_eFaceGenLOD;
     char Accessories[8];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_FaceGenNpcData[sizeof(FaceGenData) == 204 ? 1 : -1];
+#endif
 using ::AutoMemContext;
 
 

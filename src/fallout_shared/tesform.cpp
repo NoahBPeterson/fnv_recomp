@@ -42,8 +42,10 @@
 
 extern BGSSaveLoadGame* g_BGSSaveLoadGame;
 extern TESSaveLoadGame* g_TESSaveLoadGame;
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESValueForm) == 8);
 FNV_STATIC_ASSERT(offsetof(TESValueForm, uiValue) == 4);
+#endif
 
 // Walks the source-file list, returning the last non-null TESFile, or the one at fileIndex when fileIndex is not -1.
 // @fnv 0x00484e60
@@ -667,7 +669,9 @@ struct IdleAnimationManager
     char _pad_15[3];
     NiTPrimitiveArray<unsigned int> m_kIdleForms;
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESIdleManager[sizeof(IdleAnimationManager) == 40 ? 1 : -1];
+#endif
 struct FUN_005ffbf0_shell : public IdleAnimationManager
 {
     void AddIdleToArray(TESIdleForm*);
@@ -814,9 +818,11 @@ struct blob48
 {
     char b[48];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
 typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
 typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
 struct FUN_004011d0_shell : public TESForm
 {
     bool TESForm_GetNeedToChangeProcess();
@@ -962,9 +968,11 @@ struct blob48
 {
     char b[48];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESChildCell[sizeof(TESChildCell) == 4 ? 1 : -1];
 typedef char _sizecheck_ActorValueOwner[sizeof(ActorValueOwner) == 4 ? 1 : -1];
 typedef char _sizecheck_CachedValuesOwner[sizeof(CachedValuesOwner) == 4 ? 1 : -1];
+#endif
 struct FUN_004011f0_shell : public TESForm
 {
     bool TESForm_GetHasPLSpecTex();
@@ -1851,7 +1859,9 @@ struct blob12
 {
     char b[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FormComponentArray
 {
     void InitializeFromForm(TESForm*);
@@ -1964,7 +1974,9 @@ struct blob12
 {
     char b[12];
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
+#endif
 struct FormComponentArray
 {
     void InitializeFromForm(TESForm*);
@@ -2032,11 +2044,13 @@ void FUN_00483870_shell::TESForm_ClearDataAllComponents()
 
 class TESObjectREFR;
 namespace fnv_00484730 {
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
 typedef char _sizecheck_TESDescription[sizeof(TESDescription) == 8 ? 1 : -1];
 typedef char _sizecheck_TESTexture[sizeof(TESTexture) == 12 ? 1 : -1];
 typedef char _sizecheck_TESIcon[sizeof(TESIcon) == 12 ? 1 : -1];
 typedef char _sizecheck_ActorValueInfo[sizeof(ActorValueInfo) == 196 ? 1 : -1];
+#endif
 struct FUN_00484730_shell : public TESForm
 {
     void TESForm_SetAltered(bool);
@@ -2088,11 +2102,13 @@ void FUN_00484730_shell::TESForm_SetAltered(bool abAltered)
 }
 }  // namespace fnv_00484730
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char _sizecheck_TESAttributes[sizeof(TESAttributes) == 12 ? 1 : -1];
 typedef char _sizecheck_BGSClipRoundsForm[sizeof(BGSClipRoundsForm) == 8 ? 1 : -1];
 typedef char _sizecheck_TESUsesForm[sizeof(TESUsesForm) == 8 ? 1 : -1];
 typedef char _sizecheck_TESQualityForm[sizeof(TESQualityForm) == 8 ? 1 : -1];
 typedef char _sizecheck_TESWeightForm[sizeof(TESWeightForm) == 8 ? 1 : -1];
+#endif
 struct FUN_00486620_shell : public TESForm
 {
     unsigned int TESForm_GetDataSizeAdded();

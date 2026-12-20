@@ -24,6 +24,7 @@ class BGSSaveLoadFormIDMap // src: XBOX_RETAIL_PDB 0x00846b60 (first retail link
     unsigned int AddFormID(unsigned int aiFormID);
 };
 
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 typedef char bgsSaveLoadFormIDMapSizeAssert[(sizeof(BGSSaveLoadFormIDMap) == 36) ? 1 : -1];
 typedef char bgsSaveLoadFormIDMapIndexToFormIDMapOffsetAssert
     [((int)&((BGSSaveLoadFormIDMap*)0)->IndexToFormIDMap == 0x10) ? 1 : -1];
@@ -31,5 +32,6 @@ typedef char
     bgsSaveLoadFormIDMapICurrentIndexOffsetAssert[((int)&((BGSSaveLoadFormIDMap*)0)->iCurrentIndex == 0x20) ? 1 : -1];
 typedef char
     niTPointerMapUnsignedUnsignedSizeAssert[(sizeof(NiTPointerMap<unsigned int, unsigned int>) == 16) ? 1 : -1];
+#endif
 
 #endif

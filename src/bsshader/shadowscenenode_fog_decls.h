@@ -69,5 +69,7 @@ FNV_STATIC_ASSERT(sizeof(BSFogProperty) == 100);
 FNV_STATIC_ASSERT(offsetof(BSFogProperty, nearDepth) == 0x2c);
 FNV_STATIC_ASSERT(offsetof(BSFogProperty, unk54) == 0x54);
 FNV_STATIC_ASSERT(offsetof(BSFogProperty, density) == 0x60);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(ShadowSceneNode, spFog) == 0x134);
+#endif
 #endif

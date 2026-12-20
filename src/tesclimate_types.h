@@ -15,6 +15,7 @@ class WeatherEntry
 };
 #include "../include/TESWeatherList.h"
 #include "../include/TESClimate.h"
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(TESModel) == 24);
 FNV_STATIC_ASSERT(sizeof(TESTexture) == 12);
 FNV_STATIC_ASSERT(sizeof(TESWeatherList) == 8);
@@ -24,6 +25,7 @@ FNV_STATIC_ASSERT(offsetof(TESClimate, m_kStarsModel) == 24);
 FNV_STATIC_ASSERT(offsetof(TESClimate, weatherList) == 48);
 FNV_STATIC_ASSERT(offsetof(TESClimate, m_kSunTextures) == 56);
 FNV_STATIC_ASSERT(offsetof(TESClimate, m_ucTimeSettings) == 80);
+#endif
 extern int __cdecl Warning(const char* format, ...);
 #endif
 

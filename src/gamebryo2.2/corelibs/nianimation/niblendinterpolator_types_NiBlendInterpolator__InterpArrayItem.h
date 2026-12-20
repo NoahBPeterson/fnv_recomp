@@ -28,11 +28,15 @@ class NiBlendInterpolator__InterpArrayItem
     // NiBlendInterpolator::InterpArrayItem& __cdecl NiBlendInterpolator::InterpArrayItem::*(const NiBlendInterpolator::InterpArrayItem&)
     // void* __cdecl NiBlendInterpolator::InterpArrayItem::*(unsigned int)
 };
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(sizeof(NiBlendInterpolator__InterpArrayItem) == 24);
+#endif
 FNV_STATIC_ASSERT(offsetof(NiBlendInterpolator__InterpArrayItem, m_spControllerInterpolator) == 0);
+#ifndef _WIN64   // a 32-bit layout (4-byte pointers): checked on 32-bit builds
 FNV_STATIC_ASSERT(offsetof(NiBlendInterpolator__InterpArrayItem, m_fWeight) == 4);
 FNV_STATIC_ASSERT(offsetof(NiBlendInterpolator__InterpArrayItem, m_fNormalizedWeight) == 8);
 FNV_STATIC_ASSERT(offsetof(NiBlendInterpolator__InterpArrayItem, m_cPriority) == 12);
 FNV_STATIC_ASSERT(offsetof(NiBlendInterpolator__InterpArrayItem, m_fEaseSpinner) == 16);
 FNV_STATIC_ASSERT(offsetof(NiBlendInterpolator__InterpArrayItem, m_fLastEvaluationTime) == 20);
+#endif
 #endif
