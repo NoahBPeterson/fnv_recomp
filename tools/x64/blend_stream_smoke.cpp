@@ -72,10 +72,9 @@ NiBlendInterpolator::NiBlendInterpolator(bool managed, float threshold, unsigned
 {}
 NiBlendInterpolator::~NiBlendInterpolator() { delete[] m_pkInterpArray; }
 
-// Fail if the serializers try to evaluate animation, clone, or open files.
+// Fail on out-of-scope virtual calls and attempts to open files.
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(void NiBlendInterpolator::ProcessClone(CloningProcess&))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))
@@ -510,6 +509,7 @@ void checkFloatStreams()
 #include "path_stream_smoke.inl"
 #include "rot_data_smoke.inl"
 #include "pos_data_smoke.inl"
+#include "blend_clone_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -957,6 +957,8 @@ int main()
     std::puts("Win32 XYZ/RGBA blend: sentinel, per-channel validity and exact virtual round trips passed");
     checkBlend(false);
     checkBlend(true);
+    checkBlendCloning();
+    std::puts("Win32 blend clones: sparse, managed, repeated children, single remapping and ownership passed");
     checkLegacy();
     checkAccumulated(false);
     checkAccumulated(true);

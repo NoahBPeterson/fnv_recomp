@@ -131,7 +131,7 @@ NiBlendBoolInterpolator* __fastcall CloneBoolInterpolator(NiBlendBoolInterpolato
     {
         object = 0;
     }
-    self->NiBlendInterpolator::CopyMembers(object, cloning);
+    self->NiBlendInterpolator::CopyMembers(object, *static_cast<CloningProcess*>(cloning));
     object->m_bBoolValue = self->m_bBoolValue;
     return object;
 }

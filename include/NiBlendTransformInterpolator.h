@@ -8,6 +8,7 @@ class NiBlendTransformInterpolator : public NiBlendInterpolator
   public:
     NiBlendTransformInterpolator() throw();
     virtual ~NiBlendTransformInterpolator() throw();
+    void CreateCloneInPlace(NiBlendTransformInterpolator* dest, CloningProcess& process);
 
     virtual bool UpdateTransform(float fTime, NiObjectNET* pkObject, NiQuatTransform& kTransform);
 

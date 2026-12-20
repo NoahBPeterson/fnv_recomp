@@ -6,7 +6,7 @@
 
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
-#include "niblendinterpolator_types_NiCloningProcess.h"
+#include "../../../../include/NiCloningProcess.h"
 #include "fnv_native_stream_bytes.h"
 #include <climits>
 #include <float.h>
@@ -266,27 +266,20 @@ void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char ucIndex)
 // pdb: NiBlendInterpolator::ProcessClone | NiBlendInterpolator.obj | retail, upstream name already matches, high
 // pdb params: kCloning
 // pdb locals: bCloned, pkClone, pkDest, uc, pkInterpolator, pkClonedInterpolator
-void NiBlendInterpolator::ProcessClone(CloningProcess& kCloning)
+void NiBlendInterpolator::ProcessClone(CloningProcess& process)
 {
-    NiObject::ProcessClone(kCloning);
-    NiObject* cloneObject = 0;
-    kCloning.m_pCloneMap->GetAt(this, cloneObject);
-    NiBlendInterpolator* clone = static_cast<NiBlendInterpolator*>(cloneObject);
-    for (unsigned char index = 0; index < m_ucArraySize; ++index)
-    {
-        NiInterpolator* interpolator = m_pkInterpArray[index].m_spControllerInterpolator.m_pObject;
-        if (interpolator)
-            interpolator->ProcessClone(kCloning);
-    }
+    NiObject::ProcessClone(process);
+    NiObject* mapped = nullptr;
+    FindClone(process, mapped);
+    auto* dest = static_cast<NiBlendInterpolator*>(mapped);
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
+        if (auto* child = m_pkInterpArray[i].m_spControllerInterpolator.m_pObject)
+            child->ProcessClone(process);
+
+    // A missing entry keeps the borrowed original. A mapped null is still a hit.
     if (m_pkSingleInterpolator)
-    {
-        NiInterpolator* singleClone;
-        if (kCloning.m_pCloneMap->GetAt(m_pkSingleInterpolator, cloneObject))
-            singleClone = static_cast<NiInterpolator*>(cloneObject);
-        else
-            singleClone = m_pkSingleInterpolator;
-        clone->m_pkSingleInterpolator = singleClone;
-    }
+        dest->m_pkSingleInterpolator = m_pkSingleInterpolator->FindClone(process, mapped)
+            ? static_cast<NiInterpolator*>(mapped) : m_pkSingleInterpolator;
 }
 
 extern int DAT_0109697c;

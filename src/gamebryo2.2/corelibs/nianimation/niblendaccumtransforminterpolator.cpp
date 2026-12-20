@@ -183,9 +183,6 @@ bool __fastcall ResizeAccumulationItems(NiBlendAccumTransformInterpolator* self,
     return bResized;
 }
 
-// This base helper is not declared by the approved shared header yet.
-void __fastcall CopyBlendInterpolatorMembers(NiBlendInterpolator*, int, void*, void*);
-
 // @fnv 0x00a3a450
 // src: XBOX_RETAIL_PDB 0x00a3a450
 // pdb: NiBlendAccumTransformInterpolator::CopyMembers | NiBlendAccumTransformInterpolator.obj | retail, object-file gap fill, high
@@ -194,8 +191,7 @@ void __fastcall CopyBlendInterpolatorMembers(NiBlendInterpolator*, int, void*, v
 void __fastcall NiBlendAccumTransformInterpolator_CopyMembers(NiBlendAccumTransformInterpolator* self, int,
                                       NiBlendAccumTransformInterpolator* dest, void* arg)
 {
-    reinterpret_cast<void (__thiscall*)(NiBlendInterpolator*, void*, void*)>(
-        &CopyBlendInterpolatorMembers)(self, dest, arg);
+    self->NiBlendInterpolator::CopyMembers(dest, *static_cast<CloningProcess*>(arg));
     dest->m_pkAccumArray = new AccumItem[self->m_ucArraySize];
     for (unsigned char i = 0; i < self->m_ucArraySize; i++)
         dest->m_pkAccumArray[i] = self->m_pkAccumArray[i];
@@ -285,8 +281,7 @@ NiBlendAccumTransformInterpolator* __fastcall CloneAccumulatedTransform(NiBlendA
         ? reinterpret_cast<NiBlendAccumTransformInterpolator* (__thiscall*)(NiBlendAccumTransformInterpolator*)>(
             &ConstructAccumulatedTransform)(static_cast<NiBlendAccumTransformInterpolator*>(storage))
         : 0;
-    reinterpret_cast<void (__thiscall*)(NiBlendAccumTransformInterpolator*, NiBlendAccumTransformInterpolator*, void*)>(
-        &NiBlendAccumTransformInterpolator_CopyMembers)(self, result, process);
+    NiBlendAccumTransformInterpolator_CopyMembers(self, 0, result, process);
     return result;
 }
 

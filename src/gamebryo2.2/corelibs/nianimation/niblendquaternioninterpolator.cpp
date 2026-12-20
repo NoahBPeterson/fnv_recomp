@@ -121,21 +121,21 @@ bool __stdcall NiBlendQuaternionInterpolator_InterpolatorIsCorrectType(NiInterpo
 }
 
 // @fnv 0x00a55510
-void* NiBlendQuaternionInterpolator::CloneInterpolator(void* kCloning)
+NiObject* NiBlendQuaternionInterpolator::MakeClone(CloningProcess& kCloning)
 {
-    void* pkObject = BSFadeNode::operator new(0x40);
+    auto* pkObject = static_cast<NiBlendQuaternionInterpolator*>(NiMemObject::operator new(sizeof(NiBlendQuaternionInterpolator)));
     if (pkObject)
     {
         NiBlendInterpolator_NiBlendInterpolator(pkObject);
-        *(int*)pkObject = (int)&DAT_0109a3ac;
-        std::memcpy((char*)pkObject + 0x30, &NiInterpolator::INVALID_QUATERNION, sizeof(NiQuaternion));
+        *reinterpret_cast<void**>(pkObject) = &DAT_0109a3ac;
+        pkObject->m_kQuaternionValue = NiInterpolator::INVALID_QUATERNION;
     }
     else
     {
         pkObject = 0;
     }
     NiBlendInterpolator::CopyMembers(pkObject, kCloning);
-    std::memcpy((char*)pkObject + 0x30, &m_kQuaternionValue, sizeof(NiQuaternion));
+    pkObject->m_kQuaternionValue = m_kQuaternionValue;
     return pkObject;
 }
 

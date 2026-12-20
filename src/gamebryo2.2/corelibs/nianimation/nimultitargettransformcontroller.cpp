@@ -22,7 +22,7 @@
 #include "../../../../include/NiMatrix3.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiUpdateData.h"
-#include "../../../../include/NiTStringPointerMap.h"
+#include "../../../../include/NiCloningProcess.h"
 
 inline void* operator new(size_t, void* pointer) throw()
 {
@@ -106,64 +106,35 @@ void* __fastcall FUN_00a2ff70(char* pThis, int, unsigned int flags)
     return pThis;
 }
 
-struct CloningProcess
-{
-    void __dflt_ctor_closure();
-    void* __vecDelDtor(unsigned int);
-    void* m_pCloneMap;
-    void* m_pProcessMap;
-    int m_eCloneCopyMode;
-    char m_bExactType;
-    char _pad_d[3];
-};
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
-
-void __fastcall CopyBlendMemberData(NiBlendTransformInterpolator*, int, NiBlendTransformInterpolator*, CloningProcess*);
-
 // @fnv 0x00a30070
 // src: XBOX_RETAIL_PDB 0x00a30070
 // pdb: NiMultiTargetTransformController::CopyMembers | NiMultiTargetTransformController.obj | retail, object-file gap fill, high
 // pdb params: pkDest, kCloning
 // pdb locals: us
-void __fastcall NiMultiTargetTransformController_CopyMembers(NiMultiTargetTransformController* self, int, NiMultiTargetTransformController* pkDest, CloningProcess* kCloning)
+void NiMultiTargetTransformController::CopyMemberData(NiMultiTargetTransformController* dest, CloningProcess& process)
 {
-    self->NiInterpController::CopyMemberData(pkDest, *kCloning);
-    pkDest->AllocateStorage(self->m_usNumInterps);
-    for (unsigned short us = 0; us < self->m_usNumInterps; ++us)
-    {
-        reinterpret_cast<void (__thiscall*)(NiBlendTransformInterpolator*, NiBlendTransformInterpolator*, CloningProcess*)>(&CopyBlendMemberData)(
-            &self->m_pkBlendInterpolators[us], &pkDest->m_pkBlendInterpolators[us], kCloning);
-    }
+    NiInterpController::CopyMemberData(dest, process);
+    dest->AllocateStorage(m_usNumInterps);
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
+        m_pkBlendInterpolators[i].CreateCloneInPlace(&dest->m_pkBlendInterpolators[i], process);
 }
 
-class ShaderBufferRecord;
-
-
-// Calls the base ProcessClone, then clones each target transform interpolator and remaps its target object through the cloning process's pointer map.
 // @fnv 0x00a300d0
 // src: XBOX_PDB 0x00a300d0
 // pdb: NiMultiTargetTransformController::ProcessClone | NiMultiTargetTransformController.obj | retail, upstream name already matches, high
 // pdb params: kCloning
 // pdb locals: bCloned, pkClone, pkDest, us
-void __fastcall NiMultiTargetTransformController_ProcessClone(NiMultiTargetTransformController* self, int, CloningProcess* kCloning)
+void NiMultiTargetTransformController::ProcessClone(CloningProcess& process)
 {
-    self->NiTimeController::ProcessClone(*kCloning);
-
-    ShaderBufferRecord* pkClone = 0;
-    ((NiTStringPointerMap<ShaderBufferRecord*>*)kCloning->m_pCloneMap)->GetAt((const char*)self, pkClone);
-    NiMultiTargetTransformController* pkDest = (NiMultiTargetTransformController*)pkClone;
-
-    unsigned short m_usPassCountLocal = self->m_usNumInterps;
-    for (unsigned short us = 0; us < m_usPassCountLocal; us++)
+    NiTimeController::ProcessClone(process);
+    NiObject* mapped = nullptr;
+    FindClone(process, mapped);
+    auto* dest = static_cast<NiMultiTargetTransformController*>(mapped);
+    for (unsigned short i = 0; i < m_usNumInterps; ++i)
     {
-        self->m_pkBlendInterpolators[us].ProcessClone(*kCloning);
-        if (self->m_ppTargetObjects[us] != 0)
-        {
-            bool bFound = ((NiTStringPointerMap<ShaderBufferRecord*>*)kCloning->m_pCloneMap)
-                              ->GetAt((const char*)self->m_ppTargetObjects[us], pkClone);
-            pkDest->m_ppTargetObjects[us] = bFound ? (NiAVObject*)pkClone : 0;
-        }
-        m_usPassCountLocal = self->m_usNumInterps;
+        m_pkBlendInterpolators[i].ProcessClone(process);
+        if (auto* target = m_ppTargetObjects[i])
+            dest->m_ppTargetObjects[i] = target->FindClone(process, mapped) ? static_cast<NiAVObject*>(mapped) : nullptr;
     }
 }
 
@@ -243,7 +214,7 @@ NiObject* __fastcall CloneMultiTargetController(NiMultiTargetTransformController
 {
     void* memory = BSFadeNode::operator new(sizeof(NiMultiTargetTransformController));
     NiMultiTargetTransformController* clone = memory ? ConstructMultiTargetController(memory) : 0;
-    reinterpret_cast<void (__thiscall*)(NiMultiTargetTransformController*, NiMultiTargetTransformController*, CloningProcess*)>(&NiMultiTargetTransformController_CopyMembers)(self, clone, process);
+    self->CopyMemberData(clone, *process);
     return clone;
 }
 

@@ -30,7 +30,6 @@ public:
     void AppendTwoEntries(ArraySource* pkStrings);
 
     void* FUN_00a56070(unsigned int flags);
-    void* CreateClone_00a56090(CloningProcess& cloning);
     bool IsEqual_00a564a0(void* other);
 
     NiColorA m_kColorValue;

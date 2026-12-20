@@ -49,7 +49,7 @@ NiObject* BSBlendTreadTransfInterpolator::MakeClone(CloningProcess& kCloning)
     {
         pkObject = 0;
     }
-    CopyMembers(pkObject, &kCloning);
+    CopyMembers(pkObject, kCloning);
     pkObject->fCurrLerp = fCurrLerp;
     return pkObject;
 }

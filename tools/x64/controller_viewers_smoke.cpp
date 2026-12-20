@@ -35,6 +35,7 @@
 #include "fnv_native_allocator.h"
 #include "fnv_native_binary_stream.inl"
 #include "archive_nif_test_stream.inl"
+#include "ni_clone_maps_smoke.inl"
 
 extern NiRTTI DAT_011f49e4; // NiTimeController, defined by fnv_native_scene_stream.cpp
 int __cdecl NiSprintf(char*, unsigned, const char*, ...);
@@ -69,7 +70,6 @@ NiBlendTransformInterpolator::~NiBlendTransformInterpolator() throw() = default;
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::LoadBinary(NiStream&))
 UNTESTED(void NiTimeController::LinkObject(NiStream&))
-UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
@@ -99,7 +99,6 @@ UNTESTED(NiObject* NiMultiTargetTransformController::MakeClone(CloningProcess&))
 UNTESTED(void NiMultiTargetTransformController::LoadBinary(NiStream&))
 UNTESTED(void NiMultiTargetTransformController::LinkObject(NiStream&))
 UNTESTED(bool NiMultiTargetTransformController::RegisterStreamables(NiStream&))
-UNTESTED(void NiMultiTargetTransformController::ProcessClone(CloningProcess&))
 UNTESTED(void NiMultiTargetTransformController::Update(NiUpdateData&))
 UNTESTED(void NiMultiTargetTransformController::SetTarget(NiObjectNET*))
 UNTESTED(void NiMultiTargetTransformController::SetInterpolator(NiInterpolator*, unsigned short))
@@ -110,7 +109,6 @@ UNTESTED(bool NiMultiTargetTransformController::ControlsTransform(NiInterpolator
 UNTESTED(void NiBlendInterpolator::LoadBinary(NiStream&))
 UNTESTED(void NiBlendInterpolator::SaveBinary(NiStream&))
 UNTESTED(bool NiBlendInterpolator::IsEqual(NiObject*) const)
-UNTESTED(void NiBlendInterpolator::ProcessClone(CloningProcess&))
 UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
 UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
 UNTESTED(bool NiBlendInterpolator::ControlsTransform(NiInterpolator*))
@@ -470,6 +468,78 @@ struct ComparedTarget final : NiAVObject
     }
 };
 
+void checkMultiClone()
+{
+    // The outer CopyMemberData still depends on an unresolved BlendInterp[]
+    // allocator. Exercise the base copy and each real in-place clone on
+    // fixture-owned arrays, then dispatch the full production ProcessClone.
+    TestContext context;
+    Multi source, dest;
+    NiAVObject hit, miss, mappedNull, replacement;
+    NiAVObject* targets[] = {&hit, &miss, &mappedNull, nullptr};
+    NiAVObject* copies[] = {nullptr, &hit, &hit, &hit};
+    NiBlendTransformInterpolator inputs[4], outputs[4];
+    source.m_pkBlendInterpolators = inputs;
+    dest.m_pkBlendInterpolators = outputs;
+    source.m_ppTargetObjects = targets;
+    dest.m_ppTargetObjects = copies;
+    source.m_usNumInterps = dest.m_usNumInterps = 4;
+    hit.NiObject::CopyMemberData(&replacement, context);
+    mappedNull.NiObject::CopyMemberData(nullptr, context);
+    source.m_pkTarget = &hit;
+    source.m_uiObjectFlags = 0x80a0;
+    source.m_fFrequency = 1.25f;
+    source.m_fPhase = -2.5f;
+    source.m_fLoKeyTime = -5.f;
+    source.m_fHiKeyTime = 8.f;
+    source.m_fStartTime = 11.f;
+    source.m_fLastTime = 12.f;
+    source.m_fWeightedLastTime = 13.f;
+    source.m_fScaledTime = 14.f;
+    dest.m_fScaledTime = 17.f;
+    source.NiInterpController::CopyMemberData(&dest, context);
+    assert(dest.m_pkTarget == &replacement && dest.m_uiObjectFlags == source.m_uiObjectFlags);
+    assert(dest.m_fWeightedLastTime == 13.f && dest.m_fScaledTime == 17.f);
+
+    NiPointer<NiInterpolator> child(new NiFloatInterpolator);
+    NiBlendInterpolator__InterpArrayItem items[4]{};
+    items[1].m_spControllerInterpolator = child.m_pObject;
+    for (unsigned i = 0; i < 4; ++i) {
+        auto& input = inputs[i];
+        input.m_uFlags = 2;
+        input.m_ucArraySize = 1;
+        input.m_ucInterpCount = i == 1 ? 1 : 0;
+        input.m_ucSingleIdx = i == 1 ? 0 : 0xff;
+        input.m_cHighPriority = input.m_cNextHighPriority = -128;
+        input.m_pkInterpArray = &items[i];
+        input.m_pkSingleInterpolator = items[i].m_spControllerInterpolator.m_pObject;
+        input.m_fWeightThreshold = 0.125f * i;
+        input.m_fSingleTime = 7.f;
+        input.CreateCloneInPlace(&outputs[i], context);
+        NiObject* mapped = nullptr;
+        assert(input.FindClone(context, mapped) && mapped == &outputs[i]);
+        assert(outputs[i].m_fWeightThreshold == input.m_fWeightThreshold);
+        assert(outputs[i].m_pkInterpArray != &items[i] && !outputs[i].m_pkSingleInterpolator);
+    }
+    auto* cloned = outputs[1].m_pkInterpArray[0].m_spControllerInterpolator.m_pObject;
+    assert(cloned && cloned != child.m_pObject && cloned->GetRefCount() == 1);
+    NiObject& original = source;
+    original.ProcessClone(context);
+    assert(NiObject::HasProcessedClone(&source, context));
+    assert(NiObject::HasProcessedClone(child.m_pObject, context));
+    assert(outputs[1].m_pkSingleInterpolator == cloned && cloned->GetRefCount() == 1);
+    assert(copies[0] == &replacement && !copies[1] && !copies[2]);
+    assert(copies[3] == &hit); // null source leaves destination untouched
+    assert(!NiObject::HasProcessedClone(&hit, context) && replacement.GetRefCount() == 0);
+    for (unsigned i = 0; i < 4; ++i) {
+        assert(NiObject::HasProcessedClone(&inputs[i], context));
+        assert(!NiObject::HasProcessedClone(&outputs[i], context));
+        delete[] outputs[i].m_pkInterpArray;
+        outputs[i].m_pkInterpArray = nullptr;
+    }
+    assert(child->GetRefCount() == 2);
+}
+
 void checkMultiController()
 {
     NiPointer<NiAVObject> owner(new NiAVObject), hip(new NiAVObject), hand(new NiAVObject);
@@ -545,8 +615,10 @@ int main()
     checkControllers();
     checkInterpControllers();
     checkMultiController();
+    checkMultiClone();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
     std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
     std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
+    std::puts("Win32 multi-target: base copy, in-place blends and target remapping on fixture arrays passed");
 }

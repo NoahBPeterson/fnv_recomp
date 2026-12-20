@@ -356,6 +356,8 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E314: NiBlendInterpolator copy registers the destination before cloning children (A37510); managed blends leave their slots empty. Restored deferred single-pointer lookup (A36E80), mixed-type blend callers, in-place transform copy (A40AA0), and multi-target CopyMemberData/ProcessClone (A30070/A300D0) through the object map. Win32 blend suite passed 255 slots, repeated children, management, mapped/null/missing clones and lifetime. Controller suite passed real in-place copies and target remapping on preallocated arrays. Transform regression passed /Od and optimized. The outer allocation path and factories using retail tables are not runtime-tested. No new modular providers.
+
 - E313: Reconnected multi-target animation slots for target names and indices, blend selection, active ranges, equality, load/save and viewer. A30440 saves the controller record before count/IDs and A303D0 reads immediate targets after allocation. A36E10 walks occupied items unless the single fast path applies. Verified Win32 test_blend_stream and test_controller_viewers (9 RTTI chains, 384 flag cases, actual C-string and fixed slots, single and sparse range dispatch, reversed receiver equality, 28/44-byte records with null and repeated target links). The latter uses scoped arrays: construction, destruction and live load remain open, including u1250. No new modular providers.
 
 - E312: Bound NiInterpController register/save/equality to NiTimeController (A2F8B0/C27120/C283F0), time extrema and viewer; Single and Tread forward to the typed methods. Verified 01096320 and the C-string/fixed-string order at PC slots 47/48, then checked the compiled morph and transform tables. Restored Single shared cloning A38EF0 with no source/no write and identity retained on repeated copies. Win32 controller_viewers passed 8 RTTI chains, 320 viewer cases, direct slot calls 45–48, range and exact 30-byte stream records with child/no child. test_transform_keys /Od and /O2 passed with the production copies, one-bucket test maps and scoped lifetimes. Not full transform construction or playback. No new modular providers.
@@ -1236,6 +1238,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int311m/strict-x86 (35 rebuilt) | 116,863 | 593 | 1,159 | Strict -49/+0, duplicates unchanged, depth-six -3/+0 (stream callbacks). Net vs E280 -791/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int312m/strict-x86 (69 rebuilt) | 116,845 | 593 | 1,159 | Strict -18/+0, duplicates and depth-six unchanged. Net vs E280 -809/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int313m/strict-x86 (23 rebuilt) | 116,837 | 593 | 1,159 | Strict -8/+0, duplicates and depth-six unchanged. Net vs E280 -817/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int314m/strict-x86 (23 rebuilt) | 116,825 | 593 | 1,159 | Strict -12/+0, duplicates and depth-six unchanged. Net vs E280 -829/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1356,7 +1359,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect in-place blend copies, remap cloned controller targets by object pointer, then address the blend array lifecycle without importing retail tables.
+- Next: Restore blend equality and array growth, then real transform array construction, lifecycle, factory and multi-target load/clone using game ownership.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

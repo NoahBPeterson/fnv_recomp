@@ -17,7 +17,6 @@ public:
     virtual bool UpdateQuaternion(float time, NiObjectNET* target, NiQuaternion& value);
     virtual bool ControlsTransform(NiInterpolator* interpolator);
 
-    void* CloneInterpolator(void* cloning);
     bool Interpolate(float time, void* target, NiQuaternion* value);
     void AppendInterpolatorStrings(StrArr* strings);
     unsigned char CheckWithOffset(void* object);

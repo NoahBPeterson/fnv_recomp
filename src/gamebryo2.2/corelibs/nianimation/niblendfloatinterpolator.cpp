@@ -220,14 +220,6 @@ void __fastcall AppendFloatValueStrings(NiBlendFloatInterpolator* self, int, M76
 }
 }  // namespace fnv_00a408f0
 
-extern void* __cdecl Object_DispatchCommandFour(unsigned int size);
-struct CopyMembersArguments
-{
-    NiBlendFloatInterpolator* destination;
-    void* cloningProcess;
-};
-extern "C" void __fastcall NiBlendInterpolator_CopyMembers(void* pkDest, CopyMembersArguments kCloning);
-
 // Allocates and initializes a clone, then copies the base and float members.
 // @fnv 0x00a405f0
 // pdb: NiBlendFloatInterpolator::CreateClone | NiBlendFloatInterpolator.obj | retail, object-file run extension, low
@@ -237,7 +229,7 @@ extern "C" void __fastcall NiBlendInterpolator_CopyMembers(void* pkDest, CopyMem
 NiBlendFloatInterpolator* __fastcall CloneFloatInterpolator(NiBlendFloatInterpolator* self, int, void* pCloningProcess)
 {
     NiBlendFloatInterpolator* copy =
-        static_cast<NiBlendFloatInterpolator*>(Object_DispatchCommandFour(sizeof(NiBlendFloatInterpolator)));
+        static_cast<NiBlendFloatInterpolator*>(NiMemObject::operator new(sizeof(NiBlendFloatInterpolator)));
     if (copy)
     {
         NiBlendInterpolator_NiBlendInterpolator(copy);
@@ -248,8 +240,7 @@ NiBlendFloatInterpolator* __fastcall CloneFloatInterpolator(NiBlendFloatInterpol
     {
         copy = 0;
     }
-    CopyMembersArguments args = {copy, pCloningProcess};
-    NiBlendInterpolator_CopyMembers(self, args);
+    self->NiBlendInterpolator::CopyMembers(copy, *static_cast<CloningProcess*>(pCloningProcess));
     copy->m_fFloatValue = self->m_fFloatValue;
     return copy;
 }

@@ -253,15 +253,13 @@ void __stdcall NiBlendTransformInterpolator_GetViewerStrings(AGViewerStrings* pk
     pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(DAT_011f3e64));
 }
 
-void __cdecl NiBlendInterpolator_CopyMembers();
-
 // @fnv 0x00a40aa0
 // src: XBOX_PDB 0x00a40aa0
 // pdb: NiBlendTransformInterpolator::CreateCloneInPlace | NiBlendTransformInterpolator.obj | debug, upstream name already matches, high
 // pdb params: pkClone, kCloning
-void __cdecl NiBlendTransformInterpolator_CreateCloneInPlace()
+void NiBlendTransformInterpolator::CreateCloneInPlace(NiBlendTransformInterpolator* dest, CloningProcess& process)
 {
-    NiBlendInterpolator_CopyMembers();
+    NiBlendInterpolator::CopyMembers(dest, process);
 }
 
 #include <math.h>

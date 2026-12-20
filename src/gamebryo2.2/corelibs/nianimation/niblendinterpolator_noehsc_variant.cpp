@@ -7,78 +7,42 @@
 #include "../../../../include/MemoryManager.h"
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
-#include "niblendinterpolator_types_NiCloningProcess.h"
+#include "../../../../include/NiCloningProcess.h"
 #include "fnv_native_stream_bytes.h"
 #include <climits>
 #include <memory>
 
 extern MemoryManager g_memoryManager;
 
-struct CloneInterpItem
-{
-    NiInterpolator* m_spControllerInterpolator;
-    float m_fWeight;
-    float m_fNormalizedWeight;
-    char m_cPriority;
-    char unk0d, unk0e, unk0f;
-    float m_fEaseSpinner;
-    float m_fLastEvaluationTime;
-
-    CloneInterpItem();
-    ~CloneInterpItem();
-};
-
-struct BlendCopy : NiBlendInterpolator
-{
-    void NiCollisionObject_CopyMembers(NiBlendInterpolator* destination, CloningProcess* process);
-    void NiBlendInterpolator_CopyMembers(NiBlendInterpolator* pkDest, CloningProcess* kCloning);
-};
-
 // @fnv 0x00a37510
-// src: XBOX_PDB 0x00a37510
-// pdb: NiBlendInterpolator::CopyMembers | NiBlendInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkDest, kCloning
-// pdb locals: uc, kDestItem, kItem
-void BlendCopy::NiBlendInterpolator_CopyMembers(NiBlendInterpolator* pkDest, CloningProcess* kCloning)
+void NiBlendInterpolator::CopyMembers(NiBlendInterpolator* dest, CloningProcess& process)
 {
-    NiCollisionObject_CopyMembers(pkDest, kCloning);
-    pkDest->m_uFlags = m_uFlags;
-    pkDest->m_ucArraySize = m_ucArraySize;
-    pkDest->m_pkInterpArray = (NiBlendInterpolator__InterpArrayItem*)new CloneInterpItem[m_ucArraySize];
-    pkDest->m_fWeightThreshold = m_fWeightThreshold;
+    // 00AA1000 jumps to NiObject::CopyMemberData. Register before cloning any child.
+    NiObject::CopyMemberData(dest, process);
+    dest->m_uFlags = m_uFlags;
+    dest->m_ucArraySize = m_ucArraySize;
+    dest->m_pkInterpArray = new NiBlendInterpolator__InterpArrayItem[m_ucArraySize];
+    dest->m_fWeightThreshold = m_fWeightThreshold;
+    if (m_uFlags & 1)
+        return;
 
-    if ((m_uFlags & 1) == 0)
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
     {
-        for (unsigned char i = 0; i < m_ucArraySize; ++i)
-        {
-            CloneInterpItem& sourceItem = ((CloneInterpItem*)m_pkInterpArray)[i];
-            CloneInterpItem& destinationItem = ((CloneInterpItem*)pkDest->m_pkInterpArray)[i];
-            if (sourceItem.m_spControllerInterpolator)
-            {
-                NiInterpolator* cloned =
-                    static_cast<NiInterpolator*>(sourceItem.m_spControllerInterpolator->MakeClone(*kCloning));
-                if (destinationItem.m_spControllerInterpolator != cloned)
-                {
-                    if (destinationItem.m_spControllerInterpolator)
-                        destinationItem.m_spControllerInterpolator->DecRefCount();
-                    destinationItem.m_spControllerInterpolator = cloned;
-                    if (cloned)
-                        cloned->IncRefCount();
-                }
-            }
-            destinationItem.m_fWeight = sourceItem.m_fWeight;
-            destinationItem.m_fNormalizedWeight = sourceItem.m_fNormalizedWeight;
-            destinationItem.m_cPriority = sourceItem.m_cPriority;
-            destinationItem.m_fEaseSpinner = sourceItem.m_fEaseSpinner;
-            destinationItem.m_fLastEvaluationTime = sourceItem.m_fLastEvaluationTime;
-        }
-
-        pkDest->m_ucInterpCount = m_ucInterpCount;
-        pkDest->m_ucSingleIdx = m_ucSingleIdx;
-        pkDest->m_fSingleTime = m_fSingleTime;
-        pkDest->m_cHighPriority = m_cHighPriority;
-        pkDest->m_cNextHighPriority = m_cNextHighPriority;
+        const auto& item = m_pkInterpArray[i];
+        auto& copy = dest->m_pkInterpArray[i];
+        if (auto* child = item.m_spControllerInterpolator.m_pObject)
+            copy.m_spControllerInterpolator = static_cast<NiInterpolator*>(child->MakeClone(process));
+        copy.m_fWeight = item.m_fWeight;
+        copy.m_fNormalizedWeight = item.m_fNormalizedWeight;
+        copy.m_cPriority = item.m_cPriority;
+        copy.m_fEaseSpinner = item.m_fEaseSpinner;
+        copy.m_fLastEvaluationTime = item.m_fLastEvaluationTime;
     }
+    dest->m_ucInterpCount = m_ucInterpCount;
+    dest->m_ucSingleIdx = m_ucSingleIdx;
+    dest->m_fSingleTime = m_fSingleTime;
+    dest->m_cHighPriority = m_cHighPriority;
+    dest->m_cNextHighPriority = m_cNextHighPriority;
 }
 
 extern unsigned char DAT_011a83ff;

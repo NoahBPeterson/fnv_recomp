@@ -187,24 +187,15 @@ void* Cls_00a55b00::DestroyIfFlagged(unsigned int auiFlags)
     return this;
 }
 
-struct CloningProcess;
-struct CloneOwner
-{
-    void NiBlendInterpolator_CopyMembers(void*, void*);
-};
-struct FUN_00a55b20_shell : public NiBlendPoint3Interpolator
-{
-    void* NiBlendPoint3Interpolator_CreateClone(CloningProcess*);
-};
 // Allocates a NiBlendPoint3Interpolator, initialises it, copies the point3 fields and flag from this, and returns the clone.
 // @fnv 0x00a55b20
 // src: XBOX_PDB 0x00a55b20
 // pdb: NiBlendPoint3Interpolator::CreateClone | NiBlendPoint3Interpolator.obj | retail, upstream name already matches, high
 // pdb params: kCloning
 // pdb locals: pkObject
-void* FUN_00a55b20_shell::NiBlendPoint3Interpolator_CreateClone(CloningProcess* kCloning)
+NiObject* NiBlendPoint3Interpolator::MakeClone(CloningProcess& kCloning)
 {
-    NiBlendPoint3Interpolator* pkObject = static_cast<NiBlendPoint3Interpolator*>(BSFadeNode::operator new(0x40));
+    auto* pkObject = static_cast<NiBlendPoint3Interpolator*>(NiMemObject::operator new(sizeof(NiBlendPoint3Interpolator)));
     if (pkObject)
     {
         NiBlendInterpolator_NiBlendInterpolator(pkObject);
@@ -216,7 +207,7 @@ void* FUN_00a55b20_shell::NiBlendPoint3Interpolator_CreateClone(CloningProcess* 
     {
         pkObject = 0;
     }
-    reinterpret_cast<CloneOwner*>(this)->NiBlendInterpolator_CopyMembers(pkObject, kCloning);
+    NiBlendInterpolator::CopyMembers(pkObject, kCloning);
     pkObject->m_kPoint3Value = m_kPoint3Value;
     pkObject->m_bValidValue = m_bValidValue;
     return pkObject;

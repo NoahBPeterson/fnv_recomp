@@ -84,20 +84,12 @@ bool __stdcall NiBlendColorInterpolator_InterpolatorIsCorrectType(NiInterpolator
     return pkInterpolator->IsColorAValueSupported();
 }
 
-struct CloningProcess
-{
-    void* m_pCloneMap;
-};
-struct CloneOwner
-{
-    void NiBlendInterpolator_CopyMembers(void*, void*);
-};
 // Allocates a NiBlendColorInterpolator, initialises it from NiInterpolator::INVALID_COLOR, copies color fields from this, and returns the clone.
 // @fnv 0x00a56090
 // src: XBOX_PDB 0x00a56090
-void* NiBlendColorInterpolator::CreateClone_00a56090(CloningProcess& kCloning)
+NiObject* NiBlendColorInterpolator::MakeClone(CloningProcess& kCloning)
 {
-    NiBlendColorInterpolator* pkObject = (NiBlendColorInterpolator*)BSFadeNode::operator new(0x44);
+    auto* pkObject = static_cast<NiBlendColorInterpolator*>(NiMemObject::operator new(sizeof(NiBlendColorInterpolator)));
     if (pkObject)
     {
         NiBlendInterpolator_NiBlendInterpolator(pkObject);
@@ -109,7 +101,7 @@ void* NiBlendColorInterpolator::CreateClone_00a56090(CloningProcess& kCloning)
     {
         pkObject = 0;
     }
-    ((CloneOwner*)this)->NiBlendInterpolator_CopyMembers(pkObject, &kCloning);
+    NiBlendInterpolator::CopyMembers(pkObject, kCloning);
     pkObject->m_kColorValue = m_kColorValue;
     pkObject->m_bValidValue = m_bValidValue;
     return pkObject;
