@@ -371,28 +371,14 @@ void FUN_00e91060_shell::NiDX9RenderState_ClearDeclaration(int arg)
     }
 }
 
-namespace fnv_00a2cdc0 {
-struct BooleanKey
-{
-    int _0;
-    int _4;
-    ~BooleanKey();
-    void LoadBinary(NiStream&);
-    void* operator new[](unsigned int s)
-    {
-        return g_memoryManager.Allocate(s);
-    }
-};
+#include "../../../../include/NiTrackStream.h"
+
 // @fnv 0x00a2cdc0
-// src: GUESS 0x00a2cdc0 (confidence: low)
-BooleanKey* __cdecl NiStream_ProcessEntries_00a2cdc0(NiStream& kStream, unsigned int uiElementCount)
+void* __cdecl NiTrackSampling::LoadStepBool(NiStream& stream, unsigned count)
 {
-    BooleanKey* p = new BooleanKey[uiElementCount];
-    for (unsigned int i = 0; i < uiElementCount; ++i)
-        p[i].LoadBinary(kStream);
-    return p;
+    return NiTrackStream::Load<TrackBoolKey>(stream, count, AllocateStepBool,
+        NiTrackStream::ReadBool);
 }
-}  // namespace fnv_00a2cdc0
 
 struct _Call_a5d3a0
 {

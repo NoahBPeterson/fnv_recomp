@@ -24,6 +24,7 @@
 #include "NiTransformKeys.h"
 #include "NiTrackSampling.h"
 #include "NiTrackStorage.h"
+#include "NiTrackStream.h"
 #include "NiNoInterpKeys.h"
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
@@ -31,6 +32,7 @@
 #include <fnv_native_animation_tracks.inl>
 #include "ni_clone_maps_smoke.inl"
 #include "transform_bodies.inl"
+#include "key_stream_smoke.inl"
 
 static_assert(sizeof(NiTransformData) == 0x2c && sizeof(NiTransformInterpolator) == 0x48);
 static_assert(offsetof(NiTransformInterpolator, m_spData) == 0x2c);
@@ -1104,6 +1106,7 @@ int main()
 {
     assert(FnvMemory::Initialize());
     const auto before = NiRefObject::ms_lObjectCount;
+    CheckKeyStreams();
     CheckNoInterp();
     CheckOwnership();
     CheckStorage();
@@ -1119,5 +1122,5 @@ int main()
     CheckCurveEquality();
     CheckRecordCopies();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy modes passed");
+    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy and stream modes passed");
 }

@@ -7,6 +7,7 @@
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/NiFloatKey.h"
 #include "../../include/NiTrackStorage.h"
+#include "../../include/NiTrackStream.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiTObjectArray.h"
 #include "../../include/NiTPrimitiveSet.h"
@@ -2782,36 +2783,13 @@ void* __cdecl NiTrackSampling::AllocateBasicRotation(unsigned count)
     return AllocateNumericKeys<BasicRotationKey>(count);
 }
 
-struct A2ABC0Stream;
-struct A2ABC0Key
-{
-    float unk00;
-    float unk04;
-    float unk08;
-    float unk0C;
-    float unk10;
-
-    A2ABC0Key();
-    ~A2ABC0Key()
-    {}
-    void ProcessState_00a29640(A2ABC0Stream* s);
-    static void* operator new[](unsigned int aSize)
-    {
-        return DAT_011f6238.Allocate(aSize);
-    }
-    static void operator delete[](void* apBlock)
-    {
-        DAT_011f6238.Free(apBlock);
-    }
-};
 // @fnv 0x00a2abc0
-// src: GUESS 0x00a2abc0 (confidence: low)
-void* Object_ProcessEntries_00a2abc0(A2ABC0Stream* s, unsigned int count)
+void* __cdecl NiTrackSampling::LoadBasicRotation(NiStream& stream, unsigned count)
 {
-    A2ABC0Key* p = new A2ABC0Key[count];
-    for (unsigned int i = 0; i < count; i++)
-        p[i].ProcessState_00a29640(s);
-    return p;
+    return NiTrackStream::Load<BasicRotationKey>(stream, count, AllocateBasicRotation,
+        [](NiStream& input, BasicRotationKey& key) {
+            NiTrackStream::ReadFour(input, key.time, key.rotation);
+        });
 }
 
 struct BoolKeyS
@@ -2874,40 +2852,13 @@ bool __cdecl NiTrackSampling::InsertBezierRotation(float time, void** data, unsi
         }, FillBezierRotation);
 }
 
-struct A290A0Stream;
-struct A290A0Key
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    A290A0Key();
-    ~A290A0Key();
-    void __thiscall ProcessState_00a29640(A290A0Stream* pkStream);
-    static void* operator new[](unsigned int uiSize)
-    {
-        return DAT_011f6238.Allocate(uiSize);
-    }
-};
-
 // @fnv 0x00a290a0
-// src: COMMUNITY 0x00a290a0
-// pdb: NiBezRotKey::CreateFromStream | NiBezRotKey.obj | retail, upstream name already matches, high
-// pdb params: stream, uiNumKeys
-// pdb locals: pkBezRotKeys, ui
-A290A0Key* __cdecl NiBezRotKey_CreateFromStream(A290A0Stream* stream, unsigned int uiNumKeys)
+void* __cdecl NiTrackSampling::LoadBezierRotation(NiStream& stream, unsigned count)
 {
-    A290A0Key* pkKeys = new A290A0Key[uiNumKeys];
-    for (unsigned int i = 0; i < uiNumKeys; i++)
-    {
-        pkKeys[i].ProcessState_00a29640(stream);
-    }
-    return pkKeys;
+    return NiTrackStream::Load<BezierRotationKey>(stream, count, AllocateBezierRotation,
+        [](NiStream& input, BezierRotationKey& key) {
+            NiTrackStream::ReadFour(input, key.time, key.rotation);
+        });
 }
 
 struct RotKeyQuat
@@ -2990,43 +2941,12 @@ bool __cdecl NiTrackSampling::InsertTCBRotation(float time, void** data, unsigne
         }, FillTCBRotation);
 }
 
-namespace fnv_00a2c420 {
-namespace na2c {
-struct Alloc
-{
-    void* Game_DoHeapAlloc(unsigned int size);
-};
-}
-struct FUN_00a2bdb0
-{
-    int d[16];
-    FUN_00a2bdb0() throw();
-    ~FUN_00a2bdb0() throw()
-    {}
-    static void* operator new[](unsigned int aSize)
-    {
-        return ((na2c::Alloc*)&DAT_011f6238)->Game_DoHeapAlloc(aSize);
-    }
-    static void operator delete[](void* apBlock)
-    {
-        DAT_011f6238.Free(apBlock);
-    }
-    void NiTCBRotKey_LoadBinary(S_a2c300_Stream* stream);
-};
-
 // @fnv 0x00a2c420
-// src: XBOX_RETAIL_PDB 0x00a2c420
-// pdb: NiTCBRotKey::CreateFromStream | NiTCBRotKey.obj | retail, object-file gap fill, high
-// pdb params: stream, uiNumKeys
-// pdb locals: pkTCBRotKeys, ui
-FUN_00a2bdb0* __cdecl NiTCBRotKey_CreateFromStream(S_a2c300_Stream* stream, unsigned int uiNumKeys)
+void* __cdecl NiTrackSampling::LoadTCBRotation(NiStream& stream, unsigned count)
 {
-    FUN_00a2bdb0* arr = new FUN_00a2bdb0[uiNumKeys];
-    for (unsigned int i = 0; i < uiNumKeys; i++)
-        arr[i].NiTCBRotKey_LoadBinary(stream);
-    return arr;
+    return NiTrackStream::Load<TCBRotationKey>(stream, count, AllocateTCBRotation,
+        NiTrackStream::ReadTCBRotation);
 }
-}  // namespace fnv_00a2c420
 
 struct ScalarKeyA2
 {
@@ -3072,37 +2992,13 @@ bool NiTCBFloatKey_FillDerivedVals_AllocateStorage_00a2c890(float time, ScalarKe
     return false;
 }
 
-struct A2CF60Elem
-{
-    float unk00;
-    float x;
-    float y;
-    float z;
-    float w;
-
-    A2CF60Elem();
-    ~A2CF60Elem()
-    {}
-    void ProcessState_00a29640(void* apStream);
-
-    static void* operator new[](unsigned int auiSize)
-    {
-        return DAT_011f6238.Allocate(auiSize);
-    }
-    static void operator delete[](void* apBlock)
-    {
-        DAT_011f6238.Free(apBlock);
-    }
-};
-
 // @fnv 0x00a2cf60
-// src: GUESS 0x00a2cf60 (confidence: low)
-A2CF60Elem* __cdecl Object_ProcessEntries_00a2cf60(void* apStream, unsigned int auiCount)
+void* __cdecl NiTrackSampling::LoadStepColor(NiStream& stream, unsigned count)
 {
-    A2CF60Elem* pkItems = new A2CF60Elem[auiCount];
-    for (unsigned int i = 0; i < auiCount; i++)
-        pkItems[i].ProcessState_00a29640(apStream);
-    return pkItems;
+    return NiTrackStream::Load<TrackColorKey>(stream, count, AllocateStepColor,
+        [](NiStream& input, TrackColorKey& key) {
+            NiTrackStream::ReadFour(input, key.time, key.color);
+        });
 }
 
 namespace fnv_00a2d000 {

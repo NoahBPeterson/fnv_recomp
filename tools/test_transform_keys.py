@@ -28,6 +28,7 @@ PARTS = {
 }
 PARTS.update({
     QUAT: ('void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
+           'inline float NiAbsA6E(', 'void NiQuaternion::Snap(',
            'void NiQuaternion::FromRotationMatrix(const NiMatrix3&'),
     ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',),
     ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
@@ -40,6 +41,13 @@ PARTS.update({
         'int __cdecl CrtCallbackStatus_UpdateState_00a28cb0(', 'int NiPosKey_RegisterLoader(',
         'int NiBoolKey_RegisterLoader(', 'int CrtCallbackStatus_FillMemory_00a299f0('),
     POSITION: (
+        *(f'void NiTrackStream::{name}(' for name in (
+            'ReadTime', 'WriteTime', 'ReadPosition', 'WritePosition', 'ReadFour', 'WriteRotation',
+            'ReadTCBPosition', 'WriteTCBPosition', 'ReadTCBRotation', 'WriteTCBRotation', 'WriteColor')),
+        *(f'void* __cdecl NiTrackSampling::Load{mode}Position(' for mode in ('Basic', 'Bezier', 'TCB')),
+        *(f'void __cdecl NiTrackSampling::Save{kind}(' for kind in (
+            'BasicPosition', 'BezierPosition', 'TCBPosition', 'BasicRotation',
+            'BezierRotation', 'TCBRotation', 'StepBool', 'Color')),
         *(f'void __cdecl NiNoInterp::{name}(' for name in ('Position', 'Rotation', 'Boolean')),
         *(f'bool __cdecl NiNoInterp::Equal{name}(' for name in ('Float', 'Rotation', 'Bool')),
         *(f'bool __cdecl NiTrackSampling::Equal{name}(' for name in (
@@ -63,8 +71,15 @@ PARTS.update({
     ROTATION: ('static bool InsertSimpleRotation(', 'bool __cdecl NiTrackSampling::InsertLinearRotation(',
                'bool __cdecl NiTrackSampling::InsertStepRotation(',
                'void* __cdecl NiTrackSampling::AllocateBasicRotation(',
-               'void* __cdecl NiTrackSampling::AllocateBezierRotation('),
-    'src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp': ('void* __cdecl NiTrackSampling::AllocateTCBRotation(',),
+               'void* __cdecl NiTrackSampling::AllocateBezierRotation(',
+               *(f'void* __cdecl NiTrackSampling::Load{kind}(' for kind in (
+                   'BasicRotation', 'BezierRotation', 'TCBRotation', 'StepColor'))),
+    'src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp': (
+        'void* __cdecl NiTrackSampling::AllocateTCBRotation(', 'void* __cdecl NiTrackSampling::LoadLinearColor('),
+    'src/gamebryo2.2/corelibs/niconsolerenderer/niconsolepersistentsrctexturerendererdata.cpp': (
+        'void* __cdecl NiTrackSampling::LoadStepBool(',),
+    ANIM + 'niboolkey.cpp': ('void NiTrackStream::WriteBool(',),
+    'src/gamebryo2.2/corelibs/nisystem/nibinaryloadsave.h': ('void NiTrackStream::ReadBool(',),
     ANIM + 'niposkey.cpp': ('NiPoint3 PositionKeyInterpolator::InterpolatePosition(',
                              'NiPoint3 NiTrackSampling::Position(', 'bool __cdecl NiNoInterp::EqualPosition('),
     ANIM + 'nirotkey.cpp': ('NiQuaternion __cdecl TimedRotationKey::InterpolatePosition(',),
@@ -104,6 +119,7 @@ def bodies():
         section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),
         section(ANIM + 'niblendquaternioninterpolator.cpp', 'inline NiQuaternion::NiQuaternion()', end='{}'),
         section(QUAT, 'constexpr NiQuaternion NiQuaternion::IDENTITY(', end=';'),
+        section(QUAT, 'static const float g_fSnapEpsilonA6E', end=';'),
         section(ANIM + 'niposkey_decls.h', 'typedef void(__cdecl* NiPosInterpFunction)',
                 'static constexpr FnvKeys::View<NiPosInterpFunction>', end=';'),
         section(ANIM + 'nirotkey_decls.h', 'typedef void(__cdecl* NiRotKeyInterpFn)',
@@ -136,9 +152,12 @@ def run(headers, optimize=False):
         inc = headers.resolve() / 'include'
         for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
                      'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h',
-                     'NiNoInterpKeys.h'):
+                     'NiNoInterpKeys.h', 'NiTrackStream.h'):
             if not (inc / name).is_file():
                 raise FileNotFoundError(inc / name)
+        stream_header = (inc / 'NiTrackStream.h').read_text(encoding='latin1')
+        if stream_header.count('static_assert(sizeof(T)') != 2:
+            raise ValueError('Generated key stream header lost its scalar width checks')
         (out / 'transform_bodies.inl').write_text(bodies(), encoding='latin1')
         exe = out / 'transform-keys.exe'
         subprocess.run([

@@ -1,6 +1,8 @@
 #pragma once
 #include <stddef.h>
 
+struct NiStream;
+
 // NiAnimationKey: six content rows and six interpolation modes per row.
 // These are separate arrays in the PC image. A pointer slot is not a DWORD.
 namespace FnvKeys {
@@ -17,6 +19,15 @@ struct Registry {
 };
 extern Registry registry;
 int RegisterTrack(unsigned slot);
+
+template<unsigned Slot>
+inline void SetStreams(void* (__cdecl* load)(NiStream&, unsigned),
+                       void (__cdecl* save)(NiStream&, void*, unsigned))
+{
+    static_assert(Slot < Entries, "animation key stream slot");
+    registry.functions[Create][Slot] = reinterpret_cast<Callback>(load);
+    registry.functions[Save][Slot] = reinterpret_cast<Callback>(save);
+}
 
 template<class Fn>
 struct View {

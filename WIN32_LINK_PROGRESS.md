@@ -1,4 +1,4 @@
-# Win32 native link progress — 2026-12-19
+# Win32 native link progress — 2026-12-20
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282 and E283 change animation units outside this module set; 4,065 is the last measured E281 modular result.
+E282–E284 change animation units outside this module set; 4,065 is the last measured E281 modular result.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E284: Reconnected 11 animation stream slots to 9 typed loaders and 8 saves: positions 7/8/9/11, rotations 13/14/15/17, colors 19/23 and Boolean 35. Verified all 30 method addresses (including 13 helpers) against the new COFF objects and units.json. The Win32 CRT check verifies each slot and pair plus all 6,925 callback relocations. The 9 distinct stream pairs passed /Od and /O2 production-body tests for zero and multi-key transfers, short reads/writes, per-scalar lengths, ignored tails, Boolean normalization, live quaternion Snap and release via the real allocator. PC 00A28ED0 uses 36 bytes in memory but writes just 20 via 00A28720. Rebuilt from source after refreshing the map and preserving both scalar size checks in generated NiTrackStream.h. This does not test full animation playback.
 
 - E283: The PC equality stores at 00A28620/00A2BAA0 select Bezier and TCB position (00A27BD0/00A2AE90). The latter was mislabeled IsLightEqual. 00A29110/00A2C4C0 select Bezier and TCB rotation (00A28EA0/00A2BDE0). 004390C0 compares three floats, 00A92660 compares four. The four operations compare 10/19/9/16 floats respectively, including time. The last six cached floats of the 64-byte Bezier position record never participate. Compiled all five affected units. Checked four typed registrations and definitions in Win32 objects, matched all four mapped addresses, and passed /Od and /O2 transform tests including the first ignored float, NaN and signed zero.
 
@@ -1146,6 +1148,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int281/strict-x86 (5 rebuilt) | 117,574 | 594 | 1,178 | Strict -63/+0 (61 globals, two copy functions); duplicates unchanged. Frontier -30/+0. |
 | int282/strict-x86 (7 rebuilt) | 117,525 | 594 | 1,178 | Strict -49/+0, duplicates and depth-six count unchanged. Repeated build with updated manifest matches all seven sets of definitions and references. |
 | int283/strict-x86 (5 rebuilt) | 117,515 | 594 | 1,178 | Strict -10/+0, duplicates and depth-six sets unchanged. Net vs recovery E280: -139/+0 missing, -3/+0 duplicates, -3/+0 depth-six stops. Still fails with LNK1120. |
+| int284m/strict-x86 (8 rebuilt) | 117,457 | 594 | 1,178 | Strict -58/+0 vs int283, duplicate and depth-six sets unchanged. Net vs E280 recovery -197/+0 unresolved, -3/+0 duplicates. Still fails with LNK1120. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1266,7 +1269,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: trace the animation stream callbacks. Bezier rotation save (00A28ED0) walks 36-byte records, calling 00A28720 for time and quaternion. Check 00A6E0F0 before changing the writer; disk representation need not equal record stride. Legacy screen-space camera and ProcessQueuedLights remain open.
+- Next: connect both NiBoolData and legacy NiVisData registrations to the PC factory at 00A537F0. Verify the versioned load, packed write, ownership and key replacement. Legacy screen-space camera and ProcessQueuedLights remain open.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

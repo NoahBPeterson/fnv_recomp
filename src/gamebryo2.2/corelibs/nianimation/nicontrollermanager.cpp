@@ -10,6 +10,7 @@
 #include "../../../../include/NiTFixedStringMap_NiAVObject___.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiTrackCallbacks.h"
+#include "fnv_animation_keys.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiTMapBase.h"
 #include "../../../../include/NiTMapItem.h"
@@ -99,8 +100,6 @@ extern void* DAT_011f39ec;
 extern void* DAT_011f395c;
 extern void* DAT_011f38cc;
 
-void __cdecl CreateVertexRecords();
-void __cdecl Runtime_ApplyAnimationsToTarget();
 void __cdecl NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers(int, int);
 
 // If not already initialized, marks it initialized, stores five function pointers into globals, sets a byte to 0x10, calls FUN_00a2d5b0(1, 5), and returns 1.
@@ -112,8 +111,7 @@ int __cdecl NiStepPosKey_RegisterLoader()
     if (DAT_011f369b)
         return 0;
     DAT_011f369b = true;
-    DAT_011f3ddc = (void*)&CreateVertexRecords;
-    DAT_011f3a7c = (void*)&Runtime_ApplyAnimationsToTarget;
+    FnvKeys::SetStreams<11>(NiTrackSampling::LoadBasicPosition, NiTrackSampling::SaveBasicPosition);
     DAT_011f39ec = (void*)&NiTrackSampling::CopyBasicPosition;
     DAT_011f395c = (void*)&NiTrackSampling::AllocateBasicPosition;
     DAT_011f38cc = (void*)&NiStepPosKey_DeleteArray;

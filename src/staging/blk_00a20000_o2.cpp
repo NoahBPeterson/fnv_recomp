@@ -1,5 +1,6 @@
 #include "../../include/NiFloatKey.h"
 #include "../../include/NiTrackStorage.h"
+#include "../../include/NiTrackStream.h"
 #include "../../include/NiNoInterpKeys.h"
 #include "../../include/NiTransformKeys.h"
 #include <cstring>
@@ -189,23 +190,13 @@ void NiStepPosKey_DeleteArray(void* pkKeyArray)
         g_memoryManager.Deallocate((char*)pkKeyArray - 4);
 }
 
-extern "C" void __cdecl SaveKey(int, int);
-
-// Calls SaveKey(a, b) count times, advancing b by 0x4c each iteration.
 // @fnv 0x00a2bb60
-// src: GAMEBRYO_LIB 0x00a2bb60
-// pdb: NiTCBPosKey::SaveToStream | NiTCBPosKey.obj | retail, upstream name already matches, high
-// pdb params: stream, pkKeys, uiNumKeys
-// pdb locals: pkTCBPosKeys, ui
-void __cdecl NiTCBPosKey_SaveToStream(int stream, int pkKeys, unsigned int uiNumKeys)
+void __cdecl NiTrackSampling::SaveTCBPosition(NiStream& stream, void* data, unsigned count)
 {
-    if (uiNumKeys > 0)
-    {
-        for (unsigned int i = 0; i < uiNumKeys; ++i)
-        {
-            SaveKey(stream, pkKeys);
-            pkKeys += 0x4c;
-        }
+    auto* keys = static_cast<TCBPositionKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WriteTCBPosition(stream, key);
     }
 }
 
@@ -485,20 +476,13 @@ void FUN_00a30700_T::ReleaseRefs()
     }
 }
 
-struct Base_00a26eb0 {
-    void NiAnimationKey_LoadBinary(NiStream&);
-};
-struct FUN_00a27430_T : Base_00a26eb0 {
-    char pad[4];
-    NiColor m_kDiffuseColor;
-    void LoadBinaryFields_00a27430(NiStream& stream);
-};
 // @fnv 0x00a27430
-// src: GUESS 0x00a27430 (confidence: medium)
-void FUN_00a27430_T::LoadBinaryFields_00a27430(NiStream& stream)
+void NiTrackStream::ReadPosition(NiStream& stream, float& time, float& x, float& y, float& z)
 {
-    Base_00a26eb0::NiAnimationKey_LoadBinary(stream);
-    m_kDiffuseColor.LoadBinary(stream);
+    ReadTime(stream, time);
+    Read(stream, x);
+    Read(stream, y);
+    Read(stream, z);
 }
 
 void EvaluateCubicKey();
@@ -541,27 +525,14 @@ bool __cdecl NiNoInterp::EqualBool(const void* left, const void* right)
 // NiColorA does not yet declare LoadBinary; preserve its original member-call ABI.
 extern "C" void NiColorA_LoadBinary();
 
-namespace fnv_00a29640 {
-struct Base_00a26eb0 {
-    void NiAnimationKey_LoadBinary(NiStream&);
-};
-
-struct FUN_00a29640_T : Base_00a26eb0 {
-    char pad[4];
-    NiColorA m_kDiffuseColor;
-    void ProcessState_00a29640(NiStream& stream);
-};
 // @fnv 0x00a29640
-// src: GUESS 0x00a29640 (confidence: low)
-// pdb: NiColorKey::LoadBinary | NiColorKey.obj | retail, call graph (shared callers), low
-// pdb note: debug build links it to NiBezRotKey::LoadBinary
-// pdb params: stream
-void FUN_00a29640_T::ProcessState_00a29640(NiStream& stream)
+// The raw input format is identical for WXYZ and RGBA; no Snap on input.
+void NiTrackStream::ReadFour(NiStream& stream, float& time, float (&value)[4])
 {
-    NiAnimationKey_LoadBinary(stream);
-    ((void (__thiscall*)(NiColorA*, NiStream&))NiColorA_LoadBinary)(&m_kDiffuseColor, stream);
+    ReadTime(stream, time);
+    for (float& component : value)
+        Read(stream, component);
 }
-}  // namespace fnv_00a29640
 
 struct SStream;
 struct SObj;
@@ -806,30 +777,13 @@ A27250FloatKey* LoadFloatKeys(A27250Stream& kStream, unsigned int uiNumKeys)
     return pkKeys;
 }
 
-// ApplyAnimToTarget: forwards two arguments to CallAnimCallback, then calls the
-// member at +4 of the second argument with the first argument.
-struct AnimNode
-{
-    void Apply(int n);
-};
-
-struct AnimTarget
-{
-    int unk00;
-    AnimNode m_node;
-};
-
-void __cdecl CallAnimCallback(int stream, void* pkKey);
-
-// Calls CallAnimCallback with a and b, then applies animation node in b using a.
 // @fnv 0x00a27450
-// pdb: NiPosKey::SaveBinary | NiPosKey.obj | retail, call graph, medium
-// pdb params: stream, pkKey
-// pdb locals: pkPos
-void __cdecl ApplyAnimToTarget(int a, AnimTarget* apTarget)
+void NiTrackStream::WritePosition(NiStream& stream, const float& time, const float& x, const float& y, const float& z)
 {
-    CallAnimCallback(a, apTarget);
-    apTarget->m_node.Apply(a);
+    WriteTime(stream, time);
+    Write(stream, x);
+    Write(stream, y);
+    Write(stream, z);
 }
 
 // @fnv 0x00a27b60
@@ -934,97 +888,32 @@ extern "C" void __cdecl NiBezPosKey_InterpolateD2(float fTime, const float* pKey
 }
 }  // namespace fnv_00a27e40
 
-class A281E0Heap {
-public:
-    void* Allocate(unsigned int uiSize);
-};
-
-class A281E0Stream;
-
-struct A281E0Point3 {
-    float x;
-    float y;
-    float z;
-
-    void LoadBinary(A281E0Stream& kStream);
-};
-
-class A281E0BezPosKey {
-public:
-    ~A281E0BezPosKey();
-
-    static void* operator new[](unsigned int uiSize)
-    {
-        return reinterpret_cast<A281E0Heap&>(g_memoryManager).Allocate(uiSize);
-    }
-
-    void LoadBinary(A281E0Stream& kStream);
-
-    float m_fTime;
-    A281E0Point3 m_kPos;
-    A281E0Point3 m_kInTan;
-    A281E0Point3 m_kOutTan;
-    int unk28; int unk2C; int unk30; int unk34; int unk38; int unk3C;
-};
-
 // @fnv 0x00a281e0
-// src: XBOX_RETAIL_PDB 0x00a281e0
-// pdb: NiBezPosKey::CreateFromStream | NiBezPosKey.obj | retail, object-file gap fill, high
-// pdb params: stream, uiNumKeys
-// pdb locals: pkBezPosKeys, ui
-A281E0BezPosKey* NiBezPosKey_CreateFromStream(A281E0Stream& stream, unsigned int uiNumKeys)
+void* __cdecl NiTrackSampling::LoadBezierPosition(NiStream& stream, unsigned count)
 {
-    A281E0BezPosKey* pkKeys = new A281E0BezPosKey[uiNumKeys];
-    for (unsigned int i = 0; i < uiNumKeys; i++) {
-        pkKeys[i].LoadBinary(stream);
-        pkKeys[i].m_kInTan.LoadBinary(stream);
-        pkKeys[i].m_kOutTan.LoadBinary(stream);
-    }
-    return pkKeys;
+    return NiTrackStream::Load<BezierPositionKey>(stream, count, AllocateBezierPosition,
+        [](NiStream& input, BezierPositionKey& key) {
+            NiTrackStream::ReadPosition(input, key.time, key.pos.x, key.pos.y, key.pos.z);
+            for (auto* point : {&key.in, &key.out}) {
+                NiTrackStream::Read(input, point->x);
+                NiTrackStream::Read(input, point->y);
+                NiTrackStream::Read(input, point->z);
+            }
+        });
 }
 
-class NiStream;
-
-class NiColorSaveHelper {
-public:
-    float r;
-    float g;
-    float b;
-
-    void SaveBinary(NiStream& kStream);
-};
-
-struct A28260Key {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    NiColorSaveHelper m_kColor0;
-    NiColorSaveHelper m_kColor1;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-};
-
-void __cdecl ApplyAnimToTarget(NiStream& kStream, A28260Key* pkKey);
-
-// For each of uiNumKeys keys, saves the key via ApplyAnimToTarget and then saves its two colors to kStream.
 // @fnv 0x00a28260
-// src: XBOX_RETAIL_PDB 0x00a28260
-// pdb: NiBezPosKey::SaveToStream | NiBezPosKey.obj | retail, object-file gap fill, high
-// pdb params: stream, pkKeys, uiNumKeys
-// pdb locals: pkBezPosKeys, ui
-void __cdecl NiBezPosKey_SaveToStream(NiStream& stream, A28260Key* pkKeys, unsigned int uiNumKeys)
+void __cdecl NiTrackSampling::SaveBezierPosition(NiStream& stream, void* data, unsigned count)
 {
-    for (unsigned int ui = 0; ui < uiNumKeys; ui++)
-    {
-        A28260Key* pkKey = &pkKeys[ui];
-        ApplyAnimToTarget(stream, pkKey);
-        pkKey->m_kColor0.SaveBinary(stream);
-        pkKey->m_kColor1.SaveBinary(stream);
+    auto* keys = static_cast<BezierPositionKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WritePosition(stream, key.time, key.pos.x, key.pos.y, key.pos.z);
+        for (const auto* point : {&key.in, &key.out}) {
+            NiTrackStream::Write(stream, point->x);
+            NiTrackStream::Write(stream, point->y);
+            NiTrackStream::Write(stream, point->z);
+        }
     }
 }
 
@@ -1034,19 +923,20 @@ void __cdecl NiNoInterp::Rotation(float, const TimedRotationKey*, const TimedRot
     std::memcpy(out, &NiQuaternion::IDENTITY, sizeof(*out));
 }
 
-struct FUN_00a28720_target {
-    void __thiscall FUN_00a6e4a0(void* value);
-};
-
-void __cdecl CallAnimCallback(void* stream, void* pkKey);
-
-// Calls CallAnimCallback with a and b, then invokes FUN_00a6e4a0 on the object at b+4 passing a.
 // @fnv 0x00a28720
-// src: GUESS 0x00a28720 (confidence: low)
-void __cdecl Object_ProcessState_00a28720(void* a, void* b) {
-    CallAnimCallback(a, b);
-    reinterpret_cast<FUN_00a28720_target*>(
-        reinterpret_cast<char*>(b) + 4)->FUN_00a6e4a0(a);
+void NiTrackStream::WriteRotation(NiStream& stream, const float& time, float (&rotation)[4])
+{
+    WriteTime(stream, time);
+    // 00A6E4A0 snaps the live WXYZ before the first component transfer.
+    // Record storage is float[4], not a constructed NiQuaternion.
+    NiQuaternion q(rotation[0], rotation[1], rotation[2], rotation[3]);
+    q.Snap();
+    rotation[0] = q.m_fW;
+    rotation[1] = q.m_fX;
+    rotation[2] = q.m_fY;
+    rotation[3] = q.m_fZ;
+    for (const float& component : rotation)
+        Write(stream, component);
 }
 
 // @fnv 0x00a289b0
@@ -1122,32 +1012,15 @@ bool __cdecl NiTrackSampling::EqualBezierRotation(const void* left, const void* 
     return NiNoInterp::EqualPrefix<sizeof(BezierRotationKey) / sizeof(float)>(left, right);
 }
 
-namespace fnv_00a28ed0 {
-// FUN_00a28ed0: cdecl loop calling FUN_00a28720(base, elem) over count elements of stride 0x24.
-
-void __cdecl Object_ProcessState_00a28720(void* base, void* elem);
-
-// Calls FUN_00a28720 on each 0x24-byte element in the array, iterating count times.
 // @fnv 0x00a28ed0
-// src: GAMEBRYO_LIB 0x00a28ed0
-// pdb: NiBezRotKey::SaveToStream | NiBezRotKey.obj | retail, upstream name already matches, high
-// pdb params: stream, pkKeys, uiNumKeys
-// pdb locals: pkBezRotKeys, ui
-void __cdecl NiBezRotKey_SaveToStream(void* stream, char* pkKeys, unsigned int uiNumKeys)
+void __cdecl NiTrackSampling::SaveBezierRotation(NiStream& stream, void* data, unsigned count)
 {
-    unsigned int n = uiNumKeys;
-    if (n > 0)
-    {
-        char* cur = pkKeys;
-        do
-        {
-            Object_ProcessState_00a28720(stream, cur);
-            cur += 0x24;
-            n--;
-        } while (n != 0);
+    auto* keys = static_cast<BezierRotationKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WriteRotation(stream, key.time, key.rotation);
     }
 }
-}  // namespace fnv_00a28ed0
 
 // @fnv 0x00a291f0
 void __cdecl RegisterCurveOps(int content, int type)
@@ -1335,21 +1208,12 @@ int __cdecl Runtime_UpdateState_00a29550(int apOwner, int a2) {
     return r;
 }
 
-struct Inner {
-    void FUN_00a698a0(void* target);
-};
-struct Outer {
-    int unk00;
-    Inner inner04;
-};
-void __cdecl CallAnimCallback(void* stream, Outer* pkKey);
-// Calls CallAnimCallback with target and source, then invokes source->inner04.FUN_00a698a0 on target.
 // @fnv 0x00a29660
-// src: GUESS 0x00a29660 (confidence: low)
-void __cdecl Object_ProcessState_00a29660(void* target, Outer* source)
+void NiTrackStream::WriteColor(NiStream& stream, const TrackColorKey& key)
 {
-    CallAnimCallback(target, source);
-    source->inner04.FUN_00a698a0(target);
+    WriteTime(stream, key.time);
+    for (const float& component : key.color)
+        Write(stream, component);
 }
 
 // Reconstruction of UpdateArrayElements (0x00a29e40, 189 bytes).
@@ -1936,19 +1800,13 @@ void NiLinPosKey_InterpolateD1(float fTime, const A2A890Key& pKey0, const A2A890
     pResult = pKey1.m_kValue - pKey0.m_kValue;
 }
 
-struct VertexRecord {
-    int x, y, z, w;
-    ~VertexRecord() {}
-    void LoadBinaryFields_00a27430(int);
-    static void* operator new[](unsigned int size) { return g_memoryManager.Allocate(size); }
-};
 // @fnv 0x00a2a8e0
-VertexRecord* __cdecl CreateVertexRecords(int v, unsigned int count)
+void* __cdecl NiTrackSampling::LoadBasicPosition(NiStream& stream, unsigned count)
 {
-    VertexRecord* items = new VertexRecord[count];
-    for (unsigned int i = 0; i < count; ++i)
-        items[i].LoadBinaryFields_00a27430(v);
-    return items;
+    return NiTrackStream::Load<LinearPositionKey>(stream, count, AllocateBasicPosition,
+        [](NiStream& input, LinearPositionKey& key) {
+            NiTrackStream::ReadPosition(input, key.time, key.pos.x, key.pos.y, key.pos.z);
+        });
 }
 
 // MemoryManager and NiPoint3 are declared above.
@@ -2105,126 +1963,30 @@ void __cdecl NiTCBPosKey_InterpolateD2(float amount, const float* transform, uns
     *result = (*start * DAT_01011590) + (*end * amount);
 }
 
-
-
-struct NiStreamImpl {
-    char pad[0x24c];
-    NiBinaryStream* m_pUnderlyingStream;
-};
-
-template <class T> inline void ReadBinaryValue(NiStreamImpl& stream, T& value)
-{
-    stream.m_pUnderlyingStream->Read(value);
-}
-
-struct FUN_00a2b980_cls {
-    char unk00[0x10];
-    unsigned int m_uiA;
-    unsigned int m_uiB;
-    unsigned int m_uiC;
-
-    void LoadBinaryFields_00a27430(NiStreamImpl& stream);
-    void ReadKeyFields(NiStreamImpl& stream);
-};
-
-// Calls FUN_00a27430, then reads m_uiA, m_uiB and m_uiC from the stream.
 // @fnv 0x00a2b980
-// src: GUESS 0x00a2b980 (confidence: medium)
-void FUN_00a2b980_cls::ReadKeyFields(NiStreamImpl& stream)
+void NiTrackStream::ReadTCBPosition(NiStream& stream, TCBPositionKey& key)
 {
-    LoadBinaryFields_00a27430(stream);
-    ReadBinaryValue(stream, m_uiA);
-    ReadBinaryValue(stream, m_uiB);
-    ReadBinaryValue(stream, m_uiC);
+    ReadPosition(stream, key.time, key.value.x, key.value.y, key.value.z);
+    Read(stream, key.tension);
+    Read(stream, key.continuity);
+    Read(stream, key.bias);
 }
-
-
-
-template <class T>
-inline void BA2BA10BinaryStreamSave(NiBinaryStream& kOstr, const T* pValue, unsigned int uiNumEls = 1)
-{
-    unsigned int uiSize = sizeof(T);
-    kOstr.BinaryWrite(pValue, uiNumEls * uiSize, &uiSize, 1);
-}
-
-template <class T>
-inline void BA2BA10SaveBinary(NiStreamStandInW_blk_00a20000_o2& kStream, const T& value)
-{
-    BA2BA10BinaryStreamSave(*(NiBinaryStream*)kStream.m_pBackingStream, &value);
-}
-
-struct BA2BA10Key {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    float m_fVectorY;
-    float m_fVectorZ;
-    float m_fScalarPart;
-};
-
-void __cdecl ApplyAnimToTarget(NiStreamStandInW_blk_00a20000_o2& kStream, BA2BA10Key* pkKey);
 
 // @fnv 0x00a2ba10
-void __cdecl SaveKey(NiStreamStandInW_blk_00a20000_o2& kStream, BA2BA10Key* pkKey)
+void NiTrackStream::WriteTCBPosition(NiStream& stream, const TCBPositionKey& key)
 {
-    ApplyAnimToTarget(kStream, pkKey);
-    BA2BA10SaveBinary(kStream, pkKey->m_fVectorY);
-    BA2BA10SaveBinary(kStream, pkKey->m_fVectorZ);
-    BA2BA10SaveBinary(kStream, pkKey->m_fScalarPart);
+    WritePosition(stream, key.time, key.value.x, key.value.y, key.value.z);
+    Write(stream, key.tension);
+    Write(stream, key.continuity);
+    Write(stream, key.bias);
 }
 
-namespace fnv_00a2bb00 {
-struct SpawnHeap {
-    int unk00;
-    void* Game_DoHeapAlloc(unsigned int auiSize);
-};
-
-extern "C" SpawnHeap DAT_011f6238;
-
-struct Element76 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    ~Element76() {}
-    void Init(int a1);
-    static void* operator new[](unsigned int auiSize) { return DAT_011f6238.Game_DoHeapAlloc(auiSize); }
-};
-
-// Allocates an array of Element76 objects and calls Init(a1) on each element.
 // @fnv 0x00a2bb00
-// pdb: NiTCBPosKey::LoadBinary | NiTCBPosKey.obj | debug, object-file run extension, low
-// pdb params: stream
-void* __cdecl AllocateElement76Array(int a1, unsigned int auiCount)
+void* __cdecl NiTrackSampling::LoadTCBPosition(NiStream& stream, unsigned count)
 {
-    Element76* items = new Element76[auiCount];
-    Element76* p;
-    if (auiCount > 0) {
-        p = items;
-        do {
-            p->Init(a1);
-            p = (Element76*)((char*)p + 0x4c);
-        } while (--auiCount != 0);
-    }
-    return items;
+    return NiTrackStream::Load<TCBPositionKey>(stream, count, AllocateTCBPosition,
+        NiTrackStream::ReadTCBPosition);
 }
-}  // namespace fnv_00a2bb00
 
 // @fnv 0x00a2bbf0
 void __cdecl NiTrackSampling::CopyTCBRotation(void* dest, const void* source)
@@ -2315,403 +2077,31 @@ void __cdecl NiTrackSampling::FillTCBRotation(void* data, unsigned count, unsign
         keys[i].NiTCBRotKey_CalculateDVals(keys[i ? i - 1 : 0], keys[i + 1 < count ? i + 1 : i]);
 }
 
-
-struct S_a2c300_Stream {
-    int unk0;
-    int unk4;
-    int unk8;
-    int unkc;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    int unkdc;
-    int unke0;
-    int unke4;
-    int unke8;
-    int unkec;
-    int unkf0;
-    int unkf4;
-    int unkf8;
-    int unkfc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16c;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19c;
-    int unk1a0;
-    int unk1a4;
-    int unk1a8;
-    int unk1ac;
-    int unk1b0;
-    int unk1b4;
-    int unk1b8;
-    int unk1bc;
-    int unk1c0;
-    int unk1c4;
-    int unk1c8;
-    int unk1cc;
-    int unk1d0;
-    int unk1d4;
-    int unk1d8;
-    int unk1dc;
-    int unk1e0;
-    int unk1e4;
-    int unk1e8;
-    int unk1ec;
-    int unk1f0;
-    int unk1f4;
-    int unk1f8;
-    int unk1fc;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20c;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21c;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22c;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23c;
-    int unk240;
-    int unk244;
-    int unk248;
-    NiBinaryStream* unk24c;
-};
-__forceinline void S_a2c300_SaveI(NiBinaryStream* i, void* src, unsigned bytes) {
-    unsigned sz = bytes;
-    i->m_uiAbsoluteCurrentPos += i->m_pfnRead(i, src, bytes, &sz, 1);
-}
-__forceinline void S_a2c300_Save(S_a2c300_Stream* s, void* src, unsigned bytes) {
-    S_a2c300_SaveI(s->unk24c, src, bytes);
-}
-struct S_a2c300_Obj {
-    int unk0;
-    int unk4;
-    int unk8;
-    int unkc;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    void ProcessState_00a29640(S_a2c300_Stream* s);
-    void NiTCBRotKey_LoadBinary(S_a2c300_Stream* stream);
-};
-// Calls FUN_00a29640, then serializes the 4-byte fields unk14, unk18 and unk1c to the stream via S_a2c300_Save.
 // @fnv 0x00a2c300
-// src: XBOX_RETAIL_PDB 0x00a2c300
-// pdb: NiTCBRotKey::LoadBinary | NiTCBRotKey.obj | retail, object-file gap fill, high
-// pdb params: stream
-void S_a2c300_Obj::NiTCBRotKey_LoadBinary(S_a2c300_Stream* stream) {
-    ProcessState_00a29640(stream);
-    S_a2c300_Save(stream, &unk14, 4);
-    S_a2c300_Save(stream, &unk18, 4);
-    S_a2c300_Save(stream, &unk1c, 4);
-}
-
-
-struct S_a2c390_Stream {
-    int unk0;
-    int unk4;
-    int unk8;
-    int unkc;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    int unkdc;
-    int unke0;
-    int unke4;
-    int unke8;
-    int unkec;
-    int unkf0;
-    int unkf4;
-    int unkf8;
-    int unkfc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16c;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19c;
-    int unk1a0;
-    int unk1a4;
-    int unk1a8;
-    int unk1ac;
-    int unk1b0;
-    int unk1b4;
-    int unk1b8;
-    int unk1bc;
-    int unk1c0;
-    int unk1c4;
-    int unk1c8;
-    int unk1cc;
-    int unk1d0;
-    int unk1d4;
-    int unk1d8;
-    int unk1dc;
-    int unk1e0;
-    int unk1e4;
-    int unk1e8;
-    int unk1ec;
-    int unk1f0;
-    int unk1f4;
-    int unk1f8;
-    int unk1fc;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20c;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21c;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22c;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23c;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24c;
-    NiBinaryStream* unk250;
-};
-void __cdecl Object_ProcessState_00a28720(S_a2c390_Stream* s, void* obj);
-inline void S_a2c390_BinLoad(NiBinaryStream* i, void* dst, unsigned bytes) {
-    unsigned comp = bytes;
-    i->m_uiAbsoluteCurrentPos += i->m_pfnWrite(i, dst, bytes, &comp, 1);
-}
-template<class T> inline void S_a2c390_Load(S_a2c390_Stream* s, T& v) {
-    S_a2c390_BinLoad(s->unk250, &v, sizeof(T));
-}
-struct S_a2c390_Obj {
-    int unk0;
-    int unk4;
-    int unk8;
-    int unkc;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-};
-// Calls FUN_00a28720 on s and o, then loads o->unk14, o->unk18 and o->unk1c from the stream.
-// @fnv 0x00a2c390
-// src: XBOX_RETAIL_PDB 0x00a2c390
-// pdb: NiTCBRotKey::RegisterSupportedFunctions | NiTCBRotKey.obj | retail, object-file gap fill, high
-// pdb params: eContent, eType
-void __cdecl NiTCBRotKey_RegisterSupportedFunctions(S_a2c390_Stream* eContent, S_a2c390_Obj* eType) {
-    Object_ProcessState_00a28720(eContent, eType);
-    S_a2c390_Load(eContent, eType->unk14);
-    S_a2c390_Load(eContent, eType->unk18);
-    S_a2c390_Load(eContent, eType->unk1c);
-}
-
-extern "C" void __cdecl NiTCBRotKey_RegisterSupportedFunctions(void* eContent, void* eType);
-
-struct Entry64 {
-    unsigned int unk00;
-    unsigned int unk01;
-    unsigned int unk02;
-    unsigned int unk03;
-    unsigned int unk04;
-    unsigned int unk05;
-    unsigned int unk06;
-    unsigned int unk07;
-    unsigned int unk08;
-    unsigned int unk09;
-    unsigned int unk10;
-    unsigned int unk11;
-    unsigned int unk12;
-    unsigned int unk13;
-    unsigned int unk14;
-    unsigned int unk15;
-};
-
-// Walk an array of 0x40-byte entries, passing each one to the helper.
-// Calls LoadObjFields with ctx and each entry in the array, advancing through count entries.
-// @fnv 0x00a2c490
-// src: GAMEBRYO_LIB 0x00a2c490
-// pdb: NiTCBRotKey::SaveToStream | NiTCBRotKey.obj | retail, upstream name already matches, high
-// pdb params: stream, pkKeys, uiNumKeys
-// pdb locals: pkTCBRotKeys, ui
-void __cdecl NiTCBRotKey_SaveToStream(void* stream, Entry64* pkKeys, unsigned int uiNumKeys)
+void NiTrackStream::ReadTCBRotation(NiStream& stream, TCBRotationKey& key)
 {
-    for (unsigned int i = 0; i < uiNumKeys; i++) {
-        NiTCBRotKey_RegisterSupportedFunctions(stream, pkKeys);
-        pkKeys++;
+    ReadFour(stream, key.time, key.rotation);
+    Read(stream, key.tension);
+    Read(stream, key.continuity);
+    Read(stream, key.bias);
+}
+
+// @fnv 0x00a2c390
+void NiTrackStream::WriteTCBRotation(NiStream& stream, TCBRotationKey& key)
+{
+    WriteRotation(stream, key.time, key.rotation);
+    Write(stream, key.tension);
+    Write(stream, key.continuity);
+    Write(stream, key.bias);
+}
+
+// @fnv 0x00a2c490
+void __cdecl NiTrackSampling::SaveTCBRotation(NiStream& stream, void* data, unsigned count)
+{
+    auto* keys = static_cast<TCBRotationKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WriteTCBRotation(stream, key);
     }
 }
 
@@ -3079,21 +2469,14 @@ void SelectByteByThreshold(float afThreshold, FUN_00a2cc40_S* apFirst, FUN_00a2c
     *apResult = *src;
 }
 
-struct A2CC60Stream;
-
-struct A2CC60Entry {
-    int unk00;
-    int unk04;
-};
-
-void WriteEnabledFlag(A2CC60Stream* pkStream, A2CC60Entry* pkEntry);
-
-// Calls WriteEnabledFlag for each of the given number of entries, passing the stream and a pointer to each entry.
 // @fnv 0x00a2cc60
-// src: GUESS 0x00a2cc60 (confidence: medium)
-void Object_WriteEnabledFlags(A2CC60Stream* pkStream, A2CC60Entry* pkEntries, unsigned int ItemUpdateArray) {
-    for (unsigned int i = 0; i < ItemUpdateArray; i++)
-        WriteEnabledFlag(pkStream, &pkEntries[i]);
+void __cdecl NiTrackSampling::SaveStepBool(NiStream& stream, void* data, unsigned count)
+{
+    auto* keys = static_cast<TrackBoolKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WriteBool(stream, key);
+    }
 }
 
 // @fnv 0x00a2cc90
@@ -3237,24 +2620,15 @@ void __cdecl SelectKeyVec(float afBlendWeight, const KeyData* pA, const KeyData*
     }
 }
 
-namespace fnv_00a2d690 {
-void __cdecl Object_ProcessState_00a28720(void*, void*);
-
-// Calls FUN_00a28720 for each of count elements, advancing b by 0x14 bytes per iteration; returns early when count is 0.
 // @fnv 0x00a2d690
-// src: GUESS 0x00a2d690 (confidence: low)
-void __cdecl Runtime_ProcessEntries_00a2d690(void* a, void* b, unsigned int count)
+void __cdecl NiTrackSampling::SaveBasicRotation(NiStream& stream, void* data, unsigned count)
 {
-    if (count <= 0)
-        return;
-
-    for (unsigned int i = count; i != 0; --i)
-    {
-        Object_ProcessState_00a28720(a, b);
-        b = static_cast<char*>(b) + 0x14;
+    auto* keys = static_cast<BasicRotationKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WriteRotation(stream, key.time, key.rotation);
     }
 }
-}  // namespace fnv_00a2d690
 
 extern char* DAT_0109b220;
 struct FNVRefObject {
@@ -3699,204 +3073,16 @@ int __cdecl AreFloatsEqual(const float* pfA, const float* pfB)
     return 0;
 }
 
-// AccumulateAnimSink: dispatch a request to the animation sink found at +0x24c
-// of the object passed in, and accumulate the returned count.
-
-struct AnimSink {
-    int m_00;
-    int m_04;
-    int (__cdecl *m_08)(AnimSink* self, void* ctx, int count, int* out, int flag);
-};
-
-class FUN_00a3da20_cls {
-public:
-    void NiAnimationKey_LoadBinary(int stream);
-};
-
-// Calls the sink's callback with count 4 and adds its return value to the sink's m_04 counter.
 // @fnv 0x00a3da20
-// src: XBOX_RETAIL_PDB 0x00a3da20
-// pdb: NiAnimationKey::LoadBinary | NiAnimationKey.obj | retail, call graph, high
-// pdb params: stream
-void FUN_00a3da20_cls::NiAnimationKey_LoadBinary(int stream)
+void NiTrackStream::ReadTime(NiStream& stream, float& time)
 {
-    AnimSink* sink = *(AnimSink**)((char*)stream + 0x24c);
-    int (__cdecl *fn)(AnimSink*, void*, int, int*, int) = sink->m_08;
-    stream = 4;
-    sink->m_04 += fn(sink, this, 4, &stream, 1);
+    Read(stream, time);
 }
 
-struct FUN_00a3da50_Anim {
-    int m_unk00;
-    int m_iArrayLength;
-    int m_unk08;
-    int (__cdecl *m_pfn)(FUN_00a3da50_Anim *pAnim, int iIndex, int iMode, int *pOut, int iFlag);
-};
-
-struct FUN_00a3da50_Owner {
-    int m_unk00;
-    int m_unk04;
-    int m_unk08;
-    int m_unk0C;
-    int m_unk10;
-    int m_unk14;
-    int m_unk18;
-    int m_unk1C;
-    int m_unk20;
-    int m_unk24;
-    int m_unk28;
-    int m_unk2C;
-    int m_unk30;
-    int m_unk34;
-    int m_unk38;
-    int m_unk3C;
-    int m_unk40;
-    int m_unk44;
-    int m_unk48;
-    int m_unk4C;
-    int m_unk50;
-    int m_unk54;
-    int m_unk58;
-    int m_unk5C;
-    int m_unk60;
-    int m_unk64;
-    int m_unk68;
-    int m_unk6C;
-    int m_unk70;
-    int m_unk74;
-    int m_unk78;
-    int m_unk7C;
-    int m_unk80;
-    int m_unk84;
-    int m_unk88;
-    int m_unk8C;
-    int m_unk90;
-    int m_unk94;
-    int m_unk98;
-    int m_unk9C;
-    int m_unkA0;
-    int m_unkA4;
-    int m_unkA8;
-    int m_unkAC;
-    int m_unkB0;
-    int m_unkB4;
-    int m_unkB8;
-    int m_unkBC;
-    int m_unkC0;
-    int m_unkC4;
-    int m_unkC8;
-    int m_unkCC;
-    int m_unkD0;
-    int m_unkD4;
-    int m_unkD8;
-    int m_unkDC;
-    int m_unkE0;
-    int m_unkE4;
-    int m_unkE8;
-    int m_unkEC;
-    int m_unkF0;
-    int m_unkF4;
-    int m_unkF8;
-    int m_unkFC;
-    int m_unk100;
-    int m_unk104;
-    int m_unk108;
-    int m_unk10C;
-    int m_unk110;
-    int m_unk114;
-    int m_unk118;
-    int m_unk11C;
-    int m_unk120;
-    int m_unk124;
-    int m_unk128;
-    int m_unk12C;
-    int m_unk130;
-    int m_unk134;
-    int m_unk138;
-    int m_unk13C;
-    int m_unk140;
-    int m_unk144;
-    int m_unk148;
-    int m_unk14C;
-    int m_unk150;
-    int m_unk154;
-    int m_unk158;
-    int m_unk15C;
-    int m_unk160;
-    int m_unk164;
-    int m_unk168;
-    int m_unk16C;
-    int m_unk170;
-    int m_unk174;
-    int m_unk178;
-    int m_unk17C;
-    int m_unk180;
-    int m_unk184;
-    int m_unk188;
-    int m_unk18C;
-    int m_unk190;
-    int m_unk194;
-    int m_unk198;
-    int m_unk19C;
-    int m_unk1A0;
-    int m_unk1A4;
-    int m_unk1A8;
-    int m_unk1AC;
-    int m_unk1B0;
-    int m_unk1B4;
-    int m_unk1B8;
-    int m_unk1BC;
-    int m_unk1C0;
-    int m_unk1C4;
-    int m_unk1C8;
-    int m_unk1CC;
-    int m_unk1D0;
-    int m_unk1D4;
-    int m_unk1D8;
-    int m_unk1DC;
-    int m_unk1E0;
-    int m_unk1E4;
-    int m_unk1E8;
-    int m_unk1EC;
-    int m_unk1F0;
-    int m_unk1F4;
-    int m_unk1F8;
-    int m_unk1FC;
-    int m_unk200;
-    int m_unk204;
-    int m_unk208;
-    int m_unk20C;
-    int m_unk210;
-    int m_unk214;
-    int m_unk218;
-    int m_unk21C;
-    int m_unk220;
-    int m_unk224;
-    int m_unk228;
-    int m_unk22C;
-    int m_unk230;
-    int m_unk234;
-    int m_unk238;
-    int m_unk23C;
-    int m_unk240;
-    int m_unk244;
-    int m_unk248;
-    int m_unk24C;
-    FUN_00a3da50_Anim *m_pAnim;
-};
-
 // @fnv 0x00a3da50
-// pdb: NiAnimationKey::SaveBinary | NiAnimationKey.obj | retail, call graph, high
-// pdb params: stream, pkKey
-int __cdecl CallAnimCallback(FUN_00a3da50_Owner *stream, int pkKey)
+void NiTrackStream::WriteTime(NiStream& stream, const float& time)
 {
-    int iOut;
-    FUN_00a3da50_Anim *pAnim = stream->m_pAnim;
-    int (__cdecl *pfn)(FUN_00a3da50_Anim *, int, int, int *, int) = pAnim->m_pfn;
-    iOut = 4;
-    int iResult = pfn(pAnim, pkKey, 4, &iOut, 1);
-    pAnim->m_iArrayLength += iResult;
-    return iResult;
+    Write(stream, time);
 }
 
 __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -4210,10 +3396,15 @@ bool Runtime_AreRecordsAndFloatFieldsEqual(const A2C550Key& kA, const A2C550Key&
         && kA.m_fData6 == kB.m_fData6 && kA.m_fData7 == kB.m_fData7;
 }
 
-void __cdecl Object_ProcessState_00a29660(void* dst, const void* src);
 // @fnv 0x00a2cfd0
-// src: GUESS 0x00a2cfd0 (confidence: low)
-void __cdecl Runtime_ProcessEntries_00a2cfd0(void* target, const unsigned char* source, unsigned int count) { for (unsigned int remaining = count; remaining > 0; --remaining) { Object_ProcessState_00a29660(target, source); source += 20; } }
+void __cdecl NiTrackSampling::SaveColor(NiStream& stream, void* data, unsigned count)
+{
+    auto* keys = static_cast<TrackColorKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WriteColor(stream, key);
+    }
+}
 
 // @fnv 0x00a2d1d0
 bool __cdecl Runtime_AreRecordsEqual_Thunk(const void* left, const void* right)
@@ -4555,22 +3746,13 @@ void* __cdecl NiTrackSampling::AllocateStepColor(unsigned count)
     return AllocateNumericKeys<TrackColorKey>(count);
 }
 
-struct FUN_00a2d470_Entry {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-};
-
-void __cdecl ApplyAnimToTarget(int a, FUN_00a2d470_Entry* e);
-
-// Iterates over an array of FUN_00a2d470_Entry records and calls ApplyAnimToTarget for each one against the given target.
 // @fnv 0x00a2d470
-// src: GUESS 0x00a2d470 (confidence: high)
-void __cdecl Runtime_ApplyAnimationsToTarget(int aiTarget, FUN_00a2d470_Entry* entries, unsigned int count)
+void __cdecl NiTrackSampling::SaveBasicPosition(NiStream& stream, void* data, unsigned count)
 {
-    for (unsigned int i = 0; i < count; i++) {
-        ApplyAnimToTarget(aiTarget, &entries[i]);
+    auto* keys = static_cast<LinearPositionKey*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto& key = keys[i];
+        NiTrackStream::WritePosition(stream, key.time, key.pos.x, key.pos.y, key.pos.z);
     }
 }
 

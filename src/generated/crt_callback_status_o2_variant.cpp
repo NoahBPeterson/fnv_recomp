@@ -6941,8 +6941,6 @@ extern void* DAT_011f3950;
 extern void* DAT_011f39e0;
 extern void* DAT_011f3a70;
 extern void* DAT_011f3dd0;
-void __cdecl NiBezPosKey_CreateFromStream();
-void __cdecl NiBezPosKey_SaveToStream();
 void __cdecl NiBezPosKey_RegisterSupportedFunctions(int, int);
 // @fnv 0x00a28680
 // src: GAMEBRYO_LIB 0x00a28680
@@ -6952,8 +6950,7 @@ int __cdecl NiBezPosKey_RegisterLoader()
     if (DAT_011f3668)
         return 0;
     DAT_011f3668 = 1;
-    DAT_011f3dd0 = (void*)NiBezPosKey_CreateFromStream;
-    DAT_011f3a70 = (void*)NiBezPosKey_SaveToStream;
+    FnvKeys::SetStreams<8>(NiTrackSampling::LoadBezierPosition, NiTrackSampling::SaveBezierPosition);
     DAT_011f39e0 = (void*)NiTrackSampling::CopyBezierPosition;
     DAT_011f3950 = (void*)NiTrackSampling::AllocateBezierPosition;
     DAT_011f38c0 = (void*)NiStepPosKey_DeleteArray;
@@ -6962,8 +6959,6 @@ int __cdecl NiBezPosKey_RegisterLoader()
     return 1;
 }
 
-void __cdecl CreateVertexRecords();
-void __cdecl Runtime_ApplyAnimationsToTarget();
 void __cdecl NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int, int);
 extern unsigned char DAT_011f3693;
 extern unsigned char DAT_011f375f;
@@ -6981,8 +6976,7 @@ int __cdecl NiLinPosKey_RegisterLoader()
     if (DAT_011f3693)
         return 0;
     DAT_011f3693 = 1;
-    DAT_011f3dcc = (int)CreateVertexRecords;
-    DAT_011f3a6c = (int)Runtime_ApplyAnimationsToTarget;
+    FnvKeys::SetStreams<7>(NiTrackSampling::LoadBasicPosition, NiTrackSampling::SaveBasicPosition);
     DAT_011f39dc = (int)NiTrackSampling::CopyBasicPosition;
     DAT_011f394c = (int)NiTrackSampling::AllocateBasicPosition;
     DAT_011f38bc = (int)NiStepPosKey_DeleteArray;
@@ -6993,8 +6987,6 @@ int __cdecl NiLinPosKey_RegisterLoader()
 
 namespace fnv_00a2bb90 {
 extern "C" void __cdecl Object_SetKeyFunctionTables(int, int);
-extern "C" void __cdecl AllocateElement76Array();
-extern "C" void __cdecl NiTCBPosKey_SaveToStream();
 extern unsigned char DAT_011f3695;
 extern unsigned char DAT_011f3761;
 extern int DAT_011f38c4;
@@ -7011,8 +7003,7 @@ int __cdecl NiTCBPosKey_RegisterLoader()
     if (DAT_011f3695)
         return 0;
     DAT_011f3695 = 1;
-    DAT_011f3dd4 = (int)&AllocateElement76Array;
-    DAT_011f3a74 = (int)&NiTCBPosKey_SaveToStream;
+    FnvKeys::SetStreams<9>(NiTrackSampling::LoadTCBPosition, NiTrackSampling::SaveTCBPosition);
     DAT_011f39e4 = (int)&NiTrackSampling::CopyTCBPosition;
     DAT_011f3954 = (int)&NiTrackSampling::AllocateTCBPosition;
     DAT_011f38c4 = (int)&NiStepPosKey_DeleteArray;
@@ -7046,9 +7037,7 @@ extern int DAT_011f3d58;
 extern int DAT_011f3c38;
 extern int DAT_011f3ba8;
 extern S_00a29110_Fn DAT_011f3de8;
-void __cdecl NiBezRotKey_CreateFromStream();
 extern S_00a29110_Fn DAT_011f3a88;
-void __cdecl NiBezRotKey_SaveToStream();
 extern S_00a29110_Fn DAT_011f39f8;
 extern S_00a29110_Fn DAT_011f3968;
 extern S_00a29110_Fn DAT_011f38d8;
@@ -7068,8 +7057,7 @@ int NiBezRotKey_RegisterLoader()
     DAT_011f3d58 = 0;
     DAT_011f3c38 = 0;
     DAT_011f3ba8 = 0;
-    DAT_011f3de8 = NiBezRotKey_CreateFromStream;
-    DAT_011f3a88 = NiBezRotKey_SaveToStream;
+    FnvKeys::SetStreams<14>(NiTrackSampling::LoadBezierRotation, NiTrackSampling::SaveBezierRotation);
     DAT_011f39f8 = NiTrackSampling::CopyBezierRotation;
     DAT_011f3968 = NiTrackSampling::AllocateBezierRotation;
     DAT_011f38d8 = NiStepPosKey_DeleteArray;
@@ -7149,8 +7137,6 @@ int NiBoolKey_RegisterLoader()
     return 1;
 }
 
-void __cdecl Object_ProcessEntries_00a2abc0();
-void __cdecl Runtime_ProcessEntries_00a2d690();
 void __cdecl Runtime_ForwardCall_00a2ab90();
 
 typedef void(__cdecl* A2AD80Callback)();
@@ -7180,8 +7166,7 @@ int __cdecl Object_ComputeValue_00a2ad80()
     g_A2AD80Callback0 = 0;
     g_A2AD80Callback1 = 0;
     g_A2AD80Callback2 = 0;
-    g_A2AD80Callback3 = Object_ProcessEntries_00a2abc0;
-    g_A2AD80Callback4 = Runtime_ProcessEntries_00a2d690;
+    FnvKeys::SetStreams<13>(NiTrackSampling::LoadBasicRotation, NiTrackSampling::SaveBasicRotation);
     g_A2AD80Callback5 = NiTrackSampling::CopyFourComponentKey;
     g_A2AD80Callback6 = NiTrackSampling::AllocateBasicRotation;
     g_A2AD80Callback7 = NiStepPosKey_DeleteArray;
@@ -7210,8 +7195,6 @@ extern RuntimeCallback DAT_011f3b1c;
 extern RuntimeCallback DAT_011f37bc;
 extern RuntimeCallback DAT_011f384c;
 
-void __cdecl NiTCBRotKey_CreateFromStream();
-void __cdecl NiTCBRotKey_SaveToStream();
 void __cdecl InvokeSpawnTarget();
 
 // @fnv 0x00a2c4c0
@@ -7227,8 +7210,7 @@ int __cdecl Object_ComputeValue_00a2c4c0()
     DAT_011f3d5c = 0;
     DAT_011f3c3c = 0;
     DAT_011f3bac = 0;
-    DAT_011f3dec = NiTCBRotKey_CreateFromStream;
-    DAT_011f3a8c = NiTCBRotKey_SaveToStream;
+    FnvKeys::SetStreams<15>(NiTrackSampling::LoadTCBRotation, NiTrackSampling::SaveTCBRotation);
     DAT_011f39fc = NiTrackSampling::CopyTCBRotation;
     DAT_011f396c = NiTrackSampling::AllocateTCBRotation;
     DAT_011f38dc = NiStepPosKey_DeleteArray;
@@ -7304,8 +7286,6 @@ extern void* DAT_011f3d1c;
 extern void* DAT_011f3b6c;
 extern void* DAT_011f380c;
 extern void* DAT_011f389c;
-void __cdecl NiStream_ProcessEntries_00a2cdc0();
-void __cdecl Object_WriteEnabledFlags();
 void __cdecl SelectByteByThreshold();
 void __cdecl Object_DoNothing();
 void __cdecl Runtime_AllocateStorage_00a2ccd0();
@@ -7322,15 +7302,14 @@ int __cdecl Object_ComputeValue_00a2ce20()
     DAT_011f3dac = 0;
     DAT_011f3c8c = 0;
     DAT_011f3bfc = 0;
-    DAT_011f3e3c = (void*)NiStream_ProcessEntries_00a2cdc0;
-    DAT_011f3adc = (void*)Object_WriteEnabledFlags;
+    FnvKeys::SetStreams<35>(NiTrackSampling::LoadStepBool, NiTrackSampling::SaveStepBool);
     DAT_011f3a4c = (void*)NiTrackSampling::CopyStepBool;
     DAT_011f39bc = (void*)NiTrackSampling::AllocateStepBool;
     DAT_011f392c = (void*)NiStepPosKey_DeleteArray;
     DAT_011f377b = 8;
     DAT_011f3d1c = (void*)SelectByteByThreshold;
     DAT_011f3b6c = (void*)NiBoolKey_Equal_ForwardCall_00a2cc30;
-    DAT_011f380c = (void*)Object_DoNothing;
+    DAT_011f380c = (void*)NiNoInterp::Fill;
     DAT_011f389c = (void*)Runtime_AllocateStorage_00a2ccd0;
     return 1;
 }
@@ -7352,8 +7331,6 @@ extern RuntimeCallbackFn DAT_011f3cec;
 extern RuntimeCallbackFn DAT_011f3b3c;
 extern RuntimeCallbackFn DAT_011f386c;
 
-void __cdecl Object_ProcessEntries_00a2cf60();
-void __cdecl Runtime_ProcessEntries_00a2cfd0();
 void __cdecl SelectPayloadByThreshold();
 void __cdecl Object_ProcessAndReturnValue_00a2d000();
 
@@ -7368,8 +7345,7 @@ int Object_ComputeValue_00a2d140()
     DAT_011f3c5c = 0;
     DAT_011f3bcc = 0;
     DAT_011f37dc = 0;
-    *(RuntimeCallbackFn volatile*)&DAT_011f3e0c = Object_ProcessEntries_00a2cf60;
-    DAT_011f3aac = Runtime_ProcessEntries_00a2cfd0;
+    FnvKeys::SetStreams<23>(NiTrackSampling::LoadStepColor, NiTrackSampling::SaveColor);
     DAT_011f3a1c = NiTrackSampling::CopyFourComponentKey;
     DAT_011f398c = NiTrackSampling::AllocateStepColor;
     DAT_011f38fc = NiStepPosKey_DeleteArray;
@@ -7395,8 +7371,6 @@ extern void* DAT_011f3b24;
 extern void* DAT_011f37c4;
 extern void* DAT_011f3854;
 
-void __cdecl Object_ProcessEntries_00a2abc0();
-void __cdecl Runtime_ProcessEntries_00a2d690();
 void __cdecl SelectPayloadByThreshold();
 
 // @fnv 0x00a2d810
@@ -7412,8 +7386,7 @@ int __cdecl NiStepPosKey_DeleteArray_UpdateState_00a2d810()
     DAT_011f3d64 = 0;
     DAT_011f3c44 = 0;
     DAT_011f3bb4 = 0;
-    DAT_011f3df4 = (void*)Object_ProcessEntries_00a2abc0;
-    DAT_011f3a94 = (void*)Runtime_ProcessEntries_00a2d690;
+    FnvKeys::SetStreams<17>(NiTrackSampling::LoadBasicRotation, NiTrackSampling::SaveBasicRotation);
     DAT_011f3a04 = (void*)NiTrackSampling::CopyFourComponentKey;
     DAT_011f3974 = (void*)NiTrackSampling::AllocateBasicRotation;
     DAT_011f38e4 = (void*)NiStepPosKey_DeleteArray;
@@ -7548,8 +7521,6 @@ extern void (*volatile DAT_011f38ec)();
 extern void (*volatile DAT_011f3cdc)();
 extern void (*volatile DAT_011f3b2c)();
 extern void (*volatile DAT_011f385c)();
-void Object_ProcessEntries_00a2a320();
-void Runtime_ProcessEntries_00a2cfd0();
 void InterpolateQuaternion();
 void Runtime_AllocateStorage_00a2a390();
 // @fnv 0x00a2a4d0
@@ -7563,8 +7534,7 @@ int __cdecl NiStepPosKey_DeleteArray_FillMemory_00a2a4d0()
     DAT_011f3bbc = 0;
     DAT_011f37cc = 0;
     memset(&DAT_011f3691, 1, 1);
-    DAT_011f3dfc = &Object_ProcessEntries_00a2a320;
-    DAT_011f3a9c = &Runtime_ProcessEntries_00a2cfd0;
+    FnvKeys::SetStreams<19>(NiTrackSampling::LoadLinearColor, NiTrackSampling::SaveColor);
     DAT_011f3a0c = &NiTrackSampling::CopyFourComponentKey;
     DAT_011f397c = &NiTrackSampling::AllocateLinearColor;
     DAT_011f38ec = &NiStepPosKey_DeleteArray;

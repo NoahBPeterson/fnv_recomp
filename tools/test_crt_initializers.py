@@ -57,8 +57,8 @@ int main() {
 '''
 
 
-def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rotations):
-    """Check numeric key storage and insertion callback ABIs in the MSVC objects."""
+def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rotations, bool_loader):
+    """Check numeric key storage, stream and insertion callback ABIs in the MSVC objects."""
     def definition(obj, name):
         matches = [s for s in obj.symbols if s and s.storage == 2 and s.section > 0 and s.name == name]
         if len(matches) != 1:
@@ -71,6 +71,27 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
     ptr, const_ptr = ('PA', 'PB') if arch == 'x86' else ('PEA', 'PEB')
     providers = (positions, rotations, tcb_rotations)
     release = f'?NiStepPosKey_DeleteArray@@YAX{ptr}X@Z'
+
+    def streams(registrar, handler, slot, kind, provider, save_kind=None):
+        stream = ('AA' if arch == 'x86' else 'AEA') + 'UNiStream@@'
+        load = f'?Load{kind}@NiTrackSampling@@YA{ptr}X{stream}I@Z'
+        save = f'?Save{save_kind or kind}@NiTrackSampling@@YAX{stream}{ptr}XI@Z'
+        definition(provider, load)
+        definition(positions, save)
+        # MSVC encodes template integers 1..10 as digits, then as hexadecimal
+        # nibbles A..P terminated by @. Verify the slot, not just the pair:
+        # linear and step position/rotation share the same stream callbacks.
+        value = str(slot - 1) if slot <= 10 else ''.join(
+            chr(ord('A') + int(n, 16)) for n in f'{slot:x}') + '@'
+        refs = targets(registrar, handler)
+        stores = [r for r in refs if r.startswith('??$SetStreams@')]
+        if len(stores) != 1 or not stores[0].startswith(f'??$SetStreams@$0{value}@FnvKeys@@'):
+            raise ValueError(f'{arch} {handler} expected stream slot {slot}, got {stores}')
+        definition(registrar, stores[0])
+        calls = [r for r in refs
+                 if r.startswith(('?Load', '?Save')) and '@NiTrackSampling@@' in r]
+        if sorted(calls) != [load, save]:
+            raise ValueError(f'{arch} {handler} expected {load} and {save}, got {calls}')
 
     def storage(registrar, handler, kind, allocator, copy_kind=None):
         if handler not in handlers:
@@ -145,6 +166,9 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
         pos_owner = owners[STEP if mode == 'Step' else OWNER]
         layout = 'Basic' if mode in ('Linear', 'Step') else mode
         storage(pos_owner, pos_handler, layout + 'Position', positions)
+        mode_index = {'Linear': 1, 'Bezier': 2, 'TCB': 3, 'Step': 5}[mode]
+        streams(pos_owner, pos_handler, 6 + mode_index, layout + 'Position', positions)
+        streams(owners[OWNER], rot_handler, 12 + mode_index, layout + 'Rotation', rotations)
         storage(owners[OWNER], rot_handler, layout + 'Rotation',
                 tcb_rotations if mode == 'TCB' else rotations,
                 'FourComponentKey' if layout == 'Basic' else None)
@@ -167,10 +191,15 @@ def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rota
                     raise ValueError(f'{arch} {name} expected {equal}, got {comparisons}')
 
     # Slots 19, 23 and 35. Only the first two share the rotation copy callback.
-    storage(owners[OWNER], '?NiStepPosKey_DeleteArray_FillMemory_00a2a4d0@@YAHXZ',
-            'LinearColor', positions, 'FourComponentKey')
-    storage(owners[OWNER], '?Object_ComputeValue_00a2d140@@YAHXZ', 'StepColor', positions, 'FourComponentKey')
-    storage(owners[OWNER], '?Object_ComputeValue_00a2ce20@@YAHXZ', 'StepBool', positions)
+    for name, kind, provider in (
+            ('NiStepPosKey_DeleteArray_FillMemory_00a2a4d0', 'LinearColor', tcb_rotations),
+            ('Object_ComputeValue_00a2d140', 'StepColor', rotations),
+            ('Object_ComputeValue_00a2ce20', 'StepBool', bool_loader)):
+        handler = f'?{name}@@YAHXZ'
+        color = kind.endswith('Color')
+        storage(owners[OWNER], handler, kind, positions, 'FourComponentKey' if color else None)
+        slot = {'LinearColor': 19, 'StepColor': 23, 'StepBool': 35}[kind]
+        streams(owners[OWNER], handler, slot, kind, provider, 'Color' if color else None)
 
 
 def check_registrations(arch, objects):
@@ -211,7 +240,8 @@ def check_registrations(arch, objects):
         raise ValueError(f'Invalid animation registrations: {required - definitions}')
     check_track_callbacks(arch, required, owners, read(STAGING),
                           read('src/staging/blk_00a20000_o2_noehsc_variant.cpp'),
-                          read('src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp'))
+                          read('src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp'),
+                          read('src/gamebryo2.2/corelibs/niconsolerenderer/niconsolepersistentsrctexturerendererdata.cpp'))
 
     sdm = read(ANIM + 'nianimationsdm.cpp')
     init = next(s for s in sdm.symbols if s and s.name == '?NiAnimationSDM_Init@@YAXXZ' and s.section > 0)
@@ -249,7 +279,8 @@ def check_registrations(arch, objects):
             if start[pos - 1] != factory or start[pos + 1] != '?RegisterObjectLoader@NiStream@@SAHPBDP6APAVNiObject@@XZ@Z':
                 raise ValueError(f'Wrong NiAnimationSDM registration for {cls}')
     print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
-          f'5 NOINTERP rows, 4 curve comparisons, 8 typed Insert and 33 Allocate/Copy/Delete registrations, '
+          f'5 NOINTERP rows, 4 curve comparisons, 11 typed stream pairs and slots, '
+          f'8 typed Insert and 33 Allocate/Copy/Delete registrations, '
           f'71 class slots and {len(typed)} typed registrations.')
 
 

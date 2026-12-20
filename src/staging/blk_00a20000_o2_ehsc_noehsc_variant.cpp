@@ -7,6 +7,7 @@
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/MemoryManager.h"
 #include "../../include/NiTrackStorage.h"
+#include "../../include/NiTrackStream.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiQuaternion.h"
@@ -2666,25 +2667,13 @@ LoadKey48* __cdecl NiEulerRotKey_CreateFromStream(A29F00Stream& stream, unsigned
     return pkKeys;
 }
 
-struct LoadKey20 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    LoadKey20();
-    ~LoadKey20() {}
-    void ProcessState_00a29640(S_a2c300_Stream* s);
-    static void* operator new[](unsigned int aSize) { return DAT_011f6238.Allocate(aSize); }
-    static void operator delete[](void* apBlock) { DAT_011f6238.Free(apBlock); }
-};
 // @fnv 0x00a2a320
-// src: GUESS 0x00a2a320 (confidence: low)
-LoadKey20* __cdecl Object_ProcessEntries_00a2a320(S_a2c300_Stream* s, unsigned int count) {
-    LoadKey20* keys = new LoadKey20[count];
-    for (unsigned int i = 0; i < count; i++)
-        keys[i].ProcessState_00a29640(s);
-    return keys;
+void* __cdecl NiTrackSampling::LoadLinearColor(NiStream& stream, unsigned count)
+{
+    return NiTrackStream::Load<TrackColorKey>(stream, count, AllocateLinearColor,
+        [](NiStream& input, TrackColorKey& key) {
+            NiTrackStream::ReadFour(input, key.time, key.color);
+        });
 }
 
 // @fnv 0x00a2be60
