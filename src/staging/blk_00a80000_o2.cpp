@@ -2626,26 +2626,21 @@ unsigned short __thiscall FUN_00a923a0_class::NiParticlesData_GetActiveVertexCou
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
 
 #include <math.h>
-extern "C" float epsilon;
-struct FUN_00a88970_q { float w, x, y, z; void Set(float fW, float fX, float fY, float fZ); };
-struct FUN_00a88970_v { void* m_pvVtbl; float x, y, z; };
+#include "../../include/NiQuaternion.h"
 // @fnv 0x00a88970
 // src: GAMEBRYO_LIB 0x00a88970
 // pdb: NiQuaternion::Exp | NiQuaternion_Xenon.obj | retail, upstream name already matches, high
 // pdb params: q
 // pdb locals: result, coeff, cs, fAngle, sn
-FUN_00a88970_q NiQuaternion_Exp(const FUN_00a88970_v& v)
+NiQuaternion NiQuaternion::Exp(const NiQuaternion& v)
 {
-    float fScaleMultiplier = v.x * v.x + v.y * v.y + v.z * v.z;
-    fScaleMultiplier = sqrt(fScaleMultiplier);
-    float fAngleDifference = fScaleMultiplier;
-    float fSin, fCos;
-    fnv_SinCos(fAngleDifference, fSin, fCos);
-    float fScale = fabs(fSin);
-    if (fScale < epsilon) fScale = 1.0f; else fScale = fSin / fAngleDifference;
-    FUN_00a88970_q q;
-    q.Set(fCos, v.x * fScale, v.y * fScale, v.z * fScale);
-    return q;
+    const float lengthSquared = v.m_fX * v.m_fX + v.m_fY * v.m_fY + v.m_fZ * v.m_fZ;
+    const float angle = sqrt(lengthSquared);
+    float sine, cosine;
+    fnv_SinCos(angle, sine, cosine);
+    // PC 0109C9C0: the fallback depends on sine, not the angle.
+    const float scale = fabs(sine) < .001f ? 1.f : sine / angle;
+    return NiQuaternion(cosine, v.m_fX * scale, v.m_fY * scale, v.m_fZ * scale);
 }
 
 struct FUN_00a81a40_shell {

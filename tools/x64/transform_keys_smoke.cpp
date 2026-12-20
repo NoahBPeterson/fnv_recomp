@@ -21,6 +21,7 @@
 #include "fnv_native_stream_bytes.h"
 #include "NiMatrix3.h"
 #include "NiQuaternion.h"
+#include <fnv_asm_helpers.h>
 #include "NiTransformKeys.h"
 #include "NiTrackSampling.h"
 #include "NiTrackStorage.h"
@@ -264,6 +265,73 @@ void CheckPayloadSamples()
     assert(!std::memcmp(c[0].color, rgba, sizeof(rgba)));
     NiStepColorKey_Interpolate(1.f, first, second, rgba);
     assert(!std::memcmp(c[1].color, rgba, sizeof(rgba)));
+    FnvKeys::registry = saved;
+}
+
+void CheckLoadedControls()
+{
+    using namespace NiTrackSampling;
+    using KeyStreamSmoke::Format;
+    // Q(a) is a rotation about Z with half-angle a. Products add angles,
+    // so the control angles can be checked without using the code under test.
+    auto q = [](float a) { return NiQuaternion(std::cos(a), 0.f, 0.f, std::sin(a)); };
+    auto check = [&](const float* v, float a) { CheckRotation(KeyQuaternion(v), q(a)); };
+    const float wire[][8] = {
+        {2, 1,0,0,0},
+        {4, std::cos(.4f),0,0,std::sin(.4f), .25f,.5f,-.25f},
+        {7, std::cos(.7f),0,0,std::sin(.7f)}
+    };
+    const auto saved = FnvKeys::registry;
+    NiStream stream;
+    for (bool tcb : {false, true}) {
+        const auto mode = tcb ? Key::TCBKEY : Key::BEZKEY;
+        const unsigned slot = Key::ROTKEY * FnvKeys::Modes + mode;
+        const auto fill = tcb ? FillTCBRotation : FillBezierRotation;
+        FnvKeys::Set(slot, FnvKeys::Interpolate, tcb ? NiTCBRotKey_Interpolate : NiBezRotKey_Interpolate);
+        const Format format = tcb ?
+            Format{LoadTCBRotation, SaveTCBRotation, sizeof(TCBRotationKey), 32, true} :
+            Format{LoadBezierRotation, SaveBezierRotation, sizeof(BezierRotationKey), 20, true};
+        KeyStreamSmoke::Payload input(format, false), output(format, false);
+        stream.m_pkIstr = &input;
+        stream.m_pkOstr = &output;
+        for (unsigned i = 0; i < 3; ++i)
+            std::memcpy(input.bytes + i * format.wire, wire[i], format.wire);
+        auto* data = format.load(stream, 3);
+        input.Check(format, 3);
+        const auto stride = static_cast<unsigned char>(format.stride);
+        auto* scratch = static_cast<unsigned char*>(data) + format.wire;
+        std::memset(scratch, 0x5a, stride - format.wire);
+        fill(nullptr, 0, stride);
+        fill(data, 1, stride);
+        for (unsigned i = 0; i < stride - format.wire; ++i)
+            assert(scratch[i] == 0x5a);
+        fill(data, 3, stride);
+        const auto sample = Rotation(2.5f, data, mode, 3, stride);
+        if (tcb) {
+            auto* keys = static_cast<TCBRotationKey*>(data);
+            check(keys[0].controls, -.2f);
+            check(keys[1].controls, .345625f);
+            check(keys[1].controls + 4, .4396875f);
+            check(keys[2].controls + 4, .85f);
+            CheckRotation(sample, {.99864745f,0,0,.04745473f});
+        } else {
+            auto* keys = static_cast<BezierRotationKey*>(data);
+            check(keys[0].intermediate, -.1f);
+            check(keys[1].intermediate, .425f);
+            check(keys[2].intermediate, .775f);
+            CheckRotation(sample, {.99689364f,0,0,.07426725f});
+        }
+        format.save(stream, data, 3);
+        output.Check(format, 3);
+        assert(!std::memcmp(input.bytes, output.bytes, 3 * format.wire));
+        stream.m_pkIstr = nullptr;
+        stream.m_pkOstr = nullptr;
+        NiStepPosKey_DeleteArray(data);
+    }
+    // The exponential ignores W. Its near-zero-sine fallback also applies near pi.
+    CheckBits(NiQuaternion::Exp({99,0,0,0}), {1,0,0,0});
+    const auto edge = NiQuaternion::Exp({99,kQuaternionPi,0,0});
+    assert(edge.m_fX == kQuaternionPi);
     FnvKeys::registry = saved;
 }
 
@@ -1198,6 +1266,7 @@ int main()
     CheckInsertIndex();
     CheckSamples();
     CheckPayloadSamples();
+    CheckLoadedControls();
     CheckFillRotations();
     CheckSimpleInsertions(Key::LINKEY, NiTrackSampling::InsertLinearPosition, NiTrackSampling::InsertLinearRotation);
     CheckSimpleInsertions(Key::STEPKEY, NiTrackSampling::InsertStepPosition, NiTrackSampling::InsertStepRotation);

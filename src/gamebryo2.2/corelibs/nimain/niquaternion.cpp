@@ -216,8 +216,8 @@ void NiQuaternion::SaveBinary(NiStream* stream)
 extern "C" double __cdecl sqrt(double);
 extern "C" double __cdecl acos(double);
 
-extern double DAT_0101a6b0;
-extern float DAT_0109c9c4;
+// PC 0109C9C4 is shared by angle-axis extraction and the quaternion logarithm.
+static constexpr float kQuaternionPi = 3.1415927410125732f;
 static const float epsilon = 0.001f;
 
 // Computes the rotation angle from the quaternion's w component and normalizes the xyz vector into an axis, zeroing both when the vector length is below epsilon.
@@ -243,7 +243,7 @@ void NiQuaternion::GetAngleAxis(float* angle, NiPoint3* axisPoint)
 
     float w = m_fW;
     float fHalfAngle;
-    if (w > DAT_0101a6b0)
+    if (w > -1.0f)
     {
         if (w < 1.0f)
         {
@@ -257,7 +257,7 @@ void NiQuaternion::GetAngleAxis(float* angle, NiPoint3* axisPoint)
     }
     else
     {
-        fHalfAngle = DAT_0109c9c4;
+        fHalfAngle = kQuaternionPi;
     }
 
     *angle = fHalfAngle + fHalfAngle;
@@ -292,57 +292,22 @@ void NiQuaternion::Snap()
         m_fW = 0.0f;
 }
 
-struct Quaternion
-{
-    float w, x, y, z;
-    Quaternion* MultiplyQuaternion(Quaternion* out, const Quaternion* right);
-};
-Quaternion* __cdecl NiQuaternion_Log(Quaternion* out, const Quaternion* in);
-void __cdecl NiQuaternion_Exp(Quaternion* out, const Quaternion* in);
-extern const double DAT_0109c9e0;
-
-// Combines two results from FUN_00a6dc90, scales their sum, passes it to FUN_00a88970, then multiplies by current.
 // @fnv 0x00a6dd50
 // src: COMMUNITY 0x00a6dd50
 // pdb: NiQuaternion::Intermediate | NiQuaternion.obj | retail, upstream name already matches, high
 // pdb params: q0, q1, q2
 // pdb locals: inv, exp
-Quaternion* __cdecl NiQuaternion_Intermediate(Quaternion* output, const Quaternion* previous, Quaternion* current,
-                                 const Quaternion* next)
+NiQuaternion NiQuaternion::Intermediate(const NiQuaternion& previous,
+                                         const NiQuaternion& current,
+                                         const NiQuaternion& next)
 {
-    Quaternion inverse;
-    inverse.w = current->w;
-    inverse.x = -current->x;
-    inverse.y = -current->y;
-    inverse.z = -current->z;
-
-    Quaternion qProductNext;
-    Quaternion qLogNext;
-    volatile Quaternion* pLogNext = NiQuaternion_Log(&qLogNext, inverse.MultiplyQuaternion(&qProductNext, next));
-
-    Quaternion qProductPrev;
-    Quaternion qLogPrev;
-    Quaternion* pLogPrev = NiQuaternion_Log(&qLogPrev, inverse.MultiplyQuaternion(&qProductPrev, previous));
-
-    inverse.w = pLogNext->w + pLogPrev->w;
-    inverse.x = pLogNext->x + pLogPrev->x;
-    inverse.y = pLogNext->y + pLogPrev->y;
-    inverse.z = pLogNext->z + pLogPrev->z;
-
-    Quaternion qScaled;
-    qScaled.w = (float)(DAT_0109c9e0 * inverse.w);
-    qScaled.x = (float)(DAT_0109c9e0 * inverse.x);
-    qScaled.y = (float)(DAT_0109c9e0 * inverse.y);
-    qScaled.z = (float)(DAT_0109c9e0 * inverse.z);
-
-    Quaternion qExponential;
-    NiQuaternion_Exp(&qExponential, &qScaled);
-    current->MultiplyQuaternion(output, &qExponential);
-    return output;
+    const NiQuaternion inverse = UnitInverse(current);
+    const NiQuaternion logNext = Log(inverse * next);
+    const NiQuaternion logPrev = Log(inverse * previous);
+    return current * Exp((logNext + logPrev) * -.25f);
 }
 
 #include <math.h>
-extern const float g_fQuatPi;  // 0x0109c9c4
 
 inline float NiACos(float fValue)
 {
@@ -355,7 +320,7 @@ inline float NiACos(float fValue)
     }
     else
     {
-        return g_fQuatPi;
+        return kQuaternionPi;
     }
 }
 
@@ -369,13 +334,13 @@ inline float NiAbs(float fValue)
     return float(fabs(fValue));
 }
 
-// Sets vector x to zero and scales the other vector components and scalar part by a coefficient derived from arccosine of vector x.
+// The logarithm has a zero scalar part; the PC uses the vector unchanged near a zero sine.
 // @fnv 0x00a6dc90
 // src: GAMEBRYO_LIB 0x00a6dc90
 // pdb: NiQuaternion::Log | NiQuaternion.obj | retail, upstream name already matches, high
 // pdb params: q
 // pdb locals: angle, coeff, sn
-NiQuaternion __cdecl NiQuaternion_Log(const NiQuaternion& q)
+NiQuaternion NiQuaternion::Log(const NiQuaternion& q)
 {
     // q = cos(A)+sin(A)*(x*i+y*j+z*k), log(q) = A*(x*i+y*j+z*k)
     float fAngleDifference = NiACos(q.m_fW);

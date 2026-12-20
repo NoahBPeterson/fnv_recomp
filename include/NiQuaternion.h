@@ -37,6 +37,12 @@ public:
                             m_fY * scalar, m_fZ * scalar);
     }
 
+    NiQuaternion operator-(const NiQuaternion& q) const
+    {
+        return NiQuaternion(m_fW - q.m_fW, m_fX - q.m_fX,
+                            m_fY - q.m_fY, m_fZ - q.m_fZ);
+    }
+
     NiQuaternion operator*(const NiQuaternion& other) const;
     static NiQuaternion UnitInverse(const NiQuaternion& value);
     NiQuaternion ScaleFourComponents(float scalar) const;
@@ -88,9 +94,10 @@ public:
 
     static float Dot(NiQuaternion* p, NiQuaternion* q);
     static NiQuaternion MakeUnitLength(NiQuaternion* quaternion);
-    static NiQuaternion Exp(NiQuaternion* quaternion);
-    static NiQuaternion Log(NiQuaternion* quaternion);
-    static NiQuaternion Intermediate(NiQuaternion* a, NiQuaternion* b, NiQuaternion* c);
+    static NiQuaternion Exp(const NiQuaternion& value);
+    static NiQuaternion Log(const NiQuaternion& value);
+    static NiQuaternion Intermediate(const NiQuaternion& previous, const NiQuaternion& current,
+                                     const NiQuaternion& next);
     static void LoadBinary(NiStream* stream, NiQuaternion* quaternions, unsigned int count);
     static void SaveBinary(NiStream* stream, NiQuaternion* quaternions, unsigned int count);
     static float ISqrt_approx_in_neighborhood(float value);

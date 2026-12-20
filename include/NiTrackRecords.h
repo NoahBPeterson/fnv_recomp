@@ -56,7 +56,8 @@ struct TCBRotationKey
     float time;
     float rotation[4]{};
     float tension, continuity, bias;
-    float controls[8];
+    float controls[8]; // outgoing WXYZ (+20h), incoming WXYZ (+30h)
+    void CalculateDVals(const TCBRotationKey& previous, const TCBRotationKey& next);
 };
 static_assert(sizeof(TCBRotationKey) == 64, "TCB rotation key stride");
 

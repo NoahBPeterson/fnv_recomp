@@ -886,14 +886,13 @@ void __cdecl NiBezRotKey_Interpolate(float t, const TimedRotationKey* first,
                KeyQuaternion(q.intermediate), KeyQuaternion(q.rotation));
 }
 
-struct FNVQuat { float w, x, y, z; };
-struct BezierRotationRecord
+static void StoreKeyQuaternion(float* values, const NiQuaternion& q)
 {
-    float time;
-    FNVQuat value, intermediate;
-};
-static_assert(sizeof(BezierRotationRecord) == 36, "Bezier rotation stride");
-extern FNVQuat* __cdecl NiQuaternion_Intermediate(FNVQuat* out, FNVQuat* a, FNVQuat* b, FNVQuat* c);
+    values[0] = q.m_fW;
+    values[1] = q.m_fX;
+    values[2] = q.m_fY;
+    values[3] = q.m_fZ;
+}
 
 // @fnv 0x00a28dc0
 void __cdecl NiTrackSampling::FillBezierRotation(void* data, unsigned count, unsigned char stride)
@@ -901,12 +900,12 @@ void __cdecl NiTrackSampling::FillBezierRotation(void* data, unsigned count, uns
     if (count < 2)
         return;
     FillRotations(data, count, stride);
-    auto* keys = static_cast<BezierRotationRecord*>(data);
+    auto* keys = static_cast<BezierRotationKey*>(data);
     for (unsigned i = 0; i < count; ++i) {
-        auto* prev = &keys[i ? i - 1 : 0].value;
-        auto* next = &keys[i + 1 < count ? i + 1 : i].value;
-        FNVQuat result;
-        keys[i].intermediate = *NiQuaternion_Intermediate(&result, prev, &keys[i].value, next);
+        const auto& previous = keys[i ? i - 1 : i];
+        const auto& next = keys[i + 1 < count ? i + 1 : i];
+        StoreKeyQuaternion(keys[i].intermediate, NiQuaternion::Intermediate(
+            KeyQuaternion(previous.rotation), KeyQuaternion(keys[i].rotation), KeyQuaternion(next.rotation)));
     }
 }
 
@@ -1796,57 +1795,27 @@ bool __cdecl NiTrackSampling::EqualTCBRotation(const void* left, const void* rig
     return NiNoInterp::EqualPrefix<sizeof(TCBRotationKey) / sizeof(float)>(left, right);
 }
 
-struct TQuat {
-    float w, x, y, z;
-    TQuat() {}
-    TQuat Mul(const TQuat& q) const;
-    TQuat operator+(const TQuat& q) const;
-    TQuat operator-(const TQuat& q) const;
-    static TQuat Log(const TQuat& q);
-    static TQuat Exp(const TQuat& q);
-};
-TQuat Conj(const TQuat& q);
-TQuat operator*(float s, const TQuat& q);
-
-struct TCBRotKey {
-    float m_fTime;
-    TQuat m_kRotationValue;
-    float m_fValueX;
-    float m_fValueY;
-    float m_fValueZ;
-    TQuat m_kOutgoingTangent;
-    TQuat m_kIncomingTangent;
-    void NiTCBRotKey_CalculateDVals(const TCBRotKey& pPrev, const TCBRotKey& pNext);
-};
-
 // @fnv 0x00a2beb0
 // src: XBOX_RETAIL_PDB 0x00a2beb0
 // pdb: NiTCBRotKey::CalculateDVals | NiTCBRotKey.obj | retail, object-file run extension, high
 // pdb params: pPrev, pNext
 // pdb locals: mc, d1, Tout, Tin, pb, d0, logNext, pc, fInv, mb, adjVal, logPrev, mt
-void TCBRotKey::NiTCBRotKey_CalculateDVals(const TCBRotKey& pPrev, const TCBRotKey& pNext)
+void TCBRotationKey::CalculateDVals(const TCBRotationKey& previous, const TCBRotationKey& next)
 {
-    TQuat qLogPrev = TQuat::Log(Conj(pPrev.m_kRotationValue).Mul(m_kRotationValue));
-    TQuat qLogNext = TQuat::Log(Conj(m_kRotationValue).Mul(pNext.m_kRotationValue));
+    const NiQuaternion current = KeyQuaternion(rotation);
+    const NiQuaternion logPrev = NiQuaternion::Log(NiQuaternion::UnitInverse(KeyQuaternion(previous.rotation)) * current);
+    const NiQuaternion logNext = NiQuaternion::Log(NiQuaternion::UnitInverse(current) * KeyQuaternion(next.rotation));
 
-    float invDelta = 1.0f / (pNext.m_fTime - pPrev.m_fTime);
-    float fTension, fContPlus, fContMinus, fBiasPlus, fBiasMinus;
-    fTension = 1.0f - m_fValueX;
-    fContMinus = 1.0f - m_fValueY;
-    fContPlus = 1.0f + m_fValueY;
-    fBiasMinus = 1.0f - m_fValueZ;
-    fBiasPlus = 1.0f + m_fValueZ;
-
-    float f = (m_fTime - pPrev.m_fTime) * invDelta;
-    TQuat qOutTangent = (f * fTension * fContMinus * fBiasMinus) * qLogNext + (f * fTension * fContPlus * fBiasPlus) * qLogPrev;
-    m_kOutgoingTangent = m_kRotationValue.Mul(TQuat::Exp(0.5f * (qOutTangent - qLogNext)));
-
-    f = (pNext.m_fTime - m_fTime) * invDelta;
-    TQuat qInTangent = (f * fTension * fContPlus * fBiasMinus) * qLogNext + (f * fTension * fContMinus * fBiasPlus) * qLogPrev;
-    m_kIncomingTangent = m_kRotationValue.Mul(TQuat::Exp(0.5f * (qLogPrev - qInTangent)));
+    const float invDelta = 1.f / (next.time - previous.time);
+    const float mt = 1.f - tension, mc = 1.f - continuity, pc = 1.f + continuity;
+    const float mb = 1.f - bias, pb = 1.f + bias;
+    const float d0 = (time - previous.time) * invDelta;
+    const float d1 = (next.time - time) * invDelta;
+    const NiQuaternion out = logNext * (d0 * mt * mc * mb) + logPrev * (d0 * mt * pc * pb);
+    const NiQuaternion in = logNext * (d1 * mt * pc * mb) + logPrev * (d1 * mt * mc * pb);
+    StoreKeyQuaternion(controls, current * NiQuaternion::Exp((out - logNext) * .5f));
+    StoreKeyQuaternion(controls + 4, current * NiQuaternion::Exp((logPrev - in) * .5f));
 }
-
-static_assert(sizeof(TCBRotKey) == 64, "TCB rotation stride");
 
 // @fnv 0x00a2c130
 void __cdecl NiTrackSampling::FillTCBRotation(void* data, unsigned count, unsigned char stride)
@@ -1854,9 +1823,9 @@ void __cdecl NiTrackSampling::FillTCBRotation(void* data, unsigned count, unsign
     if (count < 2)
         return;
     FillRotations(data, count, stride);
-    auto* keys = static_cast<TCBRotKey*>(data);
+    auto* keys = static_cast<TCBRotationKey*>(data);
     for (unsigned i = 0; i < count; ++i)
-        keys[i].NiTCBRotKey_CalculateDVals(keys[i ? i - 1 : 0], keys[i + 1 < count ? i + 1 : i]);
+        keys[i].CalculateDVals(keys[i ? i - 1 : i], keys[i + 1 < count ? i + 1 : i]);
 }
 
 // @fnv 0x00a2c300
