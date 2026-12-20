@@ -80,7 +80,6 @@ void NiPSysModifierFloatCtlr::SetInterpolatorForTarget(NiInterpolator* interpola
     pose->SetFloatValue(value);
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 // @fnv 0x00c32ee0
 // pdb: NiPSysModifierFloatCtlr::Update | NiPSysModifierFloatCtlr.obj | retail, object-file gap fill, high
@@ -91,9 +90,9 @@ void NiPSysModifierFloatCtlr::UpdateController(float& UpdateData)
     bool b = (m_uiObjectFlags & 0x20) != 0;
     if ((unsigned char)b & 1)
     {
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (AdvanceController(UpdateData))
+    else if (DontDoUpdate(UpdateData))
     {
         if (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate())
             return;

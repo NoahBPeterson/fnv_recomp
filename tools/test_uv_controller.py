@@ -55,7 +55,7 @@ def production_methods():
                 'inline unsigned int NiStream::GetFileVersion() const', end=' }'),
         section(header, 'template <class T> void NiBinaryStreamLoad(',
                 'template <class T> void ReadBinaryValue('),
-        section(header, 'inline void NiTimeController::SetControllerActive(',
+        section(header, 'inline void NiTimeController::SetForceUpdate(',
                 'inline bool GetControllerComputeScaledTime(', end=' }'),
         section(MAIN + 'nitimecontroller.cpp', 'static const float kNegInfinity =', end=';'),
         section(MAIN + 'nitimecontroller.cpp', 'template <class T> inline void BinarySave_a6d730(',

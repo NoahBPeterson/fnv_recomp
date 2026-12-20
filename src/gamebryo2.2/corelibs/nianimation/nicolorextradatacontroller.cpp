@@ -151,7 +151,6 @@ NiColorExtraDataController* __fastcall CreateObject(NiColorExtraDataController* 
     return p;
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 // Keep the update entry point local until the shared controller declares it.
 // @fnv 0x00a4fce0
@@ -162,9 +161,9 @@ void __fastcall UpdateColorController(NiColorExtraDataController* self, void*, N
 {
     if ((bool)(((self->m_uiObjectFlags & 0x0020) >> 5) & 1))
     {
-        self->m_fScaledTime = NiInterpController_INVALID_TIME;
+        self->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (self->AdvanceController(kUpdateData.fTime) &&
+    else if (self->DontDoUpdate(kUpdateData.fTime) &&
              (!self->m_spInterpolator.m_pObject || !self->m_spInterpolator.m_pObject->AlwaysUpdate()))
     {
         return;

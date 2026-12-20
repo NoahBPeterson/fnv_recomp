@@ -165,7 +165,6 @@ bool NiMaterialColorController::IsEqual(NiObject* pkObject) const
     return ((unsigned char)((NiMaterialColorController*)pkObject)->m_uiObjectFlags ^ (unsigned char)m_uiObjectFlags) & 7 ? false : true;
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 // NiColor is the three-float RGB type; NiColorA has a fourth alpha component.
 inline NiColor::NiColor()
@@ -217,7 +216,7 @@ void __fastcall UpdateMaterialColor(NiMaterialColorController* self, void*, NiUp
 {
     if (self->GetManagerControlled())
     {
-        self->m_fScaledTime = NiInterpController_INVALID_TIME;
+        self->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else if (self->DontDoUpdate(kUpdateData.fTime) &&
              (!((NiPoint3Interpolator*)self->m_spInterpolator.m_pObject) || !((NiPoint3Interpolator*)self->m_spInterpolator.m_pObject)->AlwaysUpdate()))

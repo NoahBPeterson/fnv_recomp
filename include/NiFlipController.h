@@ -45,7 +45,6 @@ public:
     void CopyMemberData(NiFlipController* clone, CloningProcess& process);
     unsigned short GetField(unsigned short mask, unsigned short position) const;
     bool GetManagerControlled() const;
-    bool AdvanceController(float time);
 
     NiTPrimitiveArray<NiPointer<NiTexture> > m_kTextures; // src: XBOX_RETAIL_PDB +0x38 (old: m_kTextureSwapList)
     unsigned int m_uiIndex; // src: XBOX_RETAIL_PDB +0x48 (old: m_uiPosition)

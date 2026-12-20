@@ -8843,16 +8843,15 @@ inline bool NiTimeController::GetManagerControlled() const
     return (bool)(((m_uiObjectFlags & MANAGERCONTROLLED_MASK) >> 5) & 1);
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 // @fnv 0x00bc34c0
 void ShaderRefractionController::UpdateFloatController(NiUpdateData& kUpdateData)
 {
     if (GetManagerControlled())
     {
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (AdvanceController(kUpdateData.fTime) &&
+    else if (DontDoUpdate(kUpdateData.fTime) &&
              (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate()))
     {
         return;
@@ -17349,9 +17348,9 @@ void FloatController3080::BSMaterialEmittanceMultController_Update(NiUpdateData&
 {
     if (GetManagerControlled())
     {
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (AdvanceController(UpdateData.fTime) &&
+    else if (DontDoUpdate(UpdateData.fTime) &&
              (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate()))
     {
         return;
@@ -17444,9 +17443,9 @@ void IntControllerBC3::BSRefractionFirePeriodController_Update(NiUpdateData& Upd
 {
     if (GetManagerControlled())
     {
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (AdvanceController(UpdateData.fTime) &&
+    else if (DontDoUpdate(UpdateData.fTime) &&
              (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate()))
     {
         return;

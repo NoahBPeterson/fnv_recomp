@@ -42,4 +42,5 @@ public:
     void NiMultiTargetTransformController_RemoveNodeRecurse(NiAVObject* object);
 
     static const unsigned short INVALID_INDEX;
+    static const float INVALID_TIME;
 };

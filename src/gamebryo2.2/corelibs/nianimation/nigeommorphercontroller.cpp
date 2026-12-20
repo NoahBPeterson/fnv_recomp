@@ -1040,7 +1040,6 @@ struct Mgr
 };
 extern Mgr* DAT_011f5b04;
 extern unsigned char DAT_011f3725;
-extern float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 struct Obj56
 {
     virtual void V00();
@@ -1114,7 +1113,7 @@ void __fastcall ApplySetterArg(NiGeomMorpherController* self, int, SetterArg* a1
     if ((uiFlags & 1) != 0)
     {
         self->m_bNeedPreDisplay = 1;
-        self->m_fScaledTime = NiInterpController_INVALID_TIME;
+        self->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else
     {

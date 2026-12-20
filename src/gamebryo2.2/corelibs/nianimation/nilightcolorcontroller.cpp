@@ -244,7 +244,6 @@ void NiLightColorController::LinkObject(NiStream& stream)
     m_spInterpolator->Collapse();
 }
 
-extern float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 extern NiColor DAT_011f4998;
 
 // Evaluates the controller output into a clamped 0..1 vector and writes it to the output object, swapping vector/color when the light channel flag is set.
@@ -255,7 +254,7 @@ extern NiColor DAT_011f4998;
 void NiTimeController::EvaluateAndApplyOutput(float& parameter)
 {
     if ((unsigned char)(m_uiObjectFlags >> 5) & 1)
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     else if (DontDoUpdate(parameter))
     {
         if (((NiSingleInterpController*)this)->m_spInterpolator.m_pObject == 0)

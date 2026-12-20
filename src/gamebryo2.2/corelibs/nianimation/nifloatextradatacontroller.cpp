@@ -12,7 +12,6 @@
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/NiStream.h"
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
 
@@ -40,8 +39,8 @@ inline void NiInterpolator::DecRefCount()
 void NiFloatExtraDataController::Update(NiUpdateData& UpdateData)
 {
     if (GetManagerControlled())
-        m_fScaledTime = NiInterpController_INVALID_TIME;
-    else if (AdvanceController(UpdateData.GetTime()))
+        m_fScaledTime = NiInterpController::INVALID_TIME;
+    else if (DontDoUpdate(UpdateData.GetTime()))
     {
         if (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate())
             return;

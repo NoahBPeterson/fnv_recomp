@@ -13,6 +13,7 @@
 #include <memory>
 #include <new>
 #include <fnv_x64.h>
+#include <fnv_native_pointer_pool.inl>
 
 #define FNV64_NIPOINTER_INLINE_BODIES
 #define FNV64_NITARRAY_INLINE_BODIES
@@ -25,6 +26,9 @@
 #include "NiPathController.h"
 #include "NiUVController.h"
 #include "NiFloatController.h"
+#include "NiLightDimmerController.h"
+#include "NiLight.h"
+#include "NiSceneTypes.h"
 #include "NiRollController.h"
 #include "NiControllerTypes.h"
 #include "NiSingleInterpController.h"
@@ -58,6 +62,8 @@ NiPathController::NiPathController() = default;
 NiPathController::~NiPathController() = default;
 NiUVController::~NiUVController() = default;
 NiFloatController::~NiFloatController() = default;
+NiFloatInterpController::NiFloatInterpController() = default;
+NiFloatInterpController::~NiFloatInterpController() = default;
 NiRollController::NiRollController() = default;
 NiRollController::~NiRollController() = default;
 
@@ -75,7 +81,6 @@ UNTESTED(void NiTimeController::Start(float))
 UNTESTED(void NiTimeController::Stop())
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
 UNTESTED(void NiTimeController::SetTarget(NiObjectNET*))
-UNTESTED(float NiTimeController::ComputeScaledTime(float))
 UNTESTED(void NiTimeController::Unk_2C())
 UNTESTED(NiInterpolator* NiInterpolator::CloneForTimeRange(float, float))
 UNTESTED(void NiSingleInterpController::LoadBinary(NiStream&))
@@ -125,6 +130,14 @@ UNUSED_ANIMATION(NiPathController)
 UNUSED_ANIMATION(NiUVController)
 UNUSED_ANIMATION(NiRollController)
 UNUSED_STREAM(NiFloatController)
+UNUSED_STREAM(NiFloatInterpController)
+UNTESTED(const NiRTTI* NiFloatInterpController::GetRTTI() const)
+UNTESTED(void NiFloatInterpController::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(NiInterpolator* NiFloatInterpController::GetInterpolatorAtIndex(unsigned short))
+UNTESTED(void NiFloatInterpController::SetInterpolatorForTarget(NiInterpolator*, unsigned short))
+UNTESTED(NiBlendInterpolator* NiFloatInterpController::GetBlendInterpolator(unsigned short, bool, bool, float, unsigned char))
+UNTESTED(bool NiFloatInterpController::ControlsTransform(NiInterpolator*, unsigned short) const)
+UNTESTED(void NiFloatInterpController::UpdateFloatValue(float*))
 UNTESTED(void NiLookAtController::ProcessClone(CloningProcess&))
 UNTESTED(void NiPathController::ProcessClone(CloningProcess&))
 UNTESTED(void NiFloatController::ProcessClone(CloningProcess&))
@@ -225,6 +238,62 @@ void checkControllers()
         }
         checkViewer(*item.object, item.title);
     }
+}
+
+void checkControllerTiming()
+{
+    unsigned bits;
+    std::memcpy(&bits, &NiInterpController::INVALID_TIME, sizeof(bits));
+    assert(bits == 0xff7fffff && NiInterpController::INVALID_TIME == -FLT_MAX);
+
+    NiLight target;
+    NiPointer<NiInterpolator> sample(new NiFloatInterpolator(0.375f));
+    NiLightDimmerController dimmer;
+    dimmer.SetInterpolator(sample, 0);
+    dimmer.m_pkTarget = &target;
+    dimmer.m_fFrequency = 2;
+    dimmer.m_fPhase = 0.5f;
+    dimmer.m_fLoKeyTime = 0;
+    dimmer.m_fHiKeyTime = 7;
+    dimmer.m_fStartTime = -FLT_MAX;
+    dimmer.m_fLastTime = 3;
+    dimmer.m_fWeightedLastTime = 42;
+    dimmer.m_fScaledTime = 17;
+    sample->m_fLastTime = 19;
+    target.revID = 10;
+    auto update = [&](float time, unsigned long revision, float expectedTime) {
+        UpdateDimmer(&dimmer, nullptr, time);
+        assert(target.revID == revision && target.m_fDimmer == 0.375f);
+        assert(dimmer.m_fScaledTime == expectedTime && sample->m_fLastTime == expectedTime);
+    };
+
+    // Managed updates bypass even the inactive, forced and same-time gates.
+    constexpr unsigned short clamp = 0xa504;
+    dimmer.m_uiObjectFlags = clamp | 0x20 | 0x40 | 0x80;
+    update(3, 11, -FLT_MAX);
+    assert(dimmer.m_uiObjectFlags == 0xa5e4 && dimmer.m_fStartTime == -FLT_MAX);
+    assert(dimmer.m_fLastTime == 3 && dimmer.m_fWeightedLastTime == 42);
+    dimmer.m_uiObjectFlags &= ~0x20;
+    update(4, 11, -FLT_MAX); // Force alone cannot activate a controller.
+    assert(dimmer.m_uiObjectFlags == 0xa5c4 && dimmer.m_fLastTime == 3);
+
+    dimmer.m_uiObjectFlags = clamp | 0x08 | 0x40;
+    dimmer.m_fLastTime = -FLT_MAX;
+    update(2, 12, 4.5f);
+    assert(dimmer.m_fStartTime == 2 && dimmer.m_fLastTime == 2 && dimmer.m_fWeightedLastTime == 4);
+    update(2, 12, 4.5f);
+    update(4, 13, 7);
+    update(5, 13, 7); // A new raw time still maps to the previous clamped time.
+    assert(dimmer.m_fLastTime == 5 && dimmer.m_fWeightedLastTime == 10);
+    dimmer.SetForceUpdate(true);
+    assert(dimmer.m_uiObjectFlags == 0xa5cc);
+    update(5, 14, 7);
+    assert(dimmer.m_uiObjectFlags == 0xa54c); // Only force was consumed.
+    update(5, 14, 7);
+    dimmer.m_uiObjectFlags &= ~0x40;
+    dimmer.m_fScaledTime = -3;
+    update(6, 15, -3);
+    assert(dimmer.m_fLastTime == 5 && dimmer.m_fWeightedLastTime == 10);
 }
 
 void checkAdvance(NiInterpController& controller, bool keyed)
@@ -720,6 +789,7 @@ int main()
 {
     const auto before = NiRefObject::ms_lObjectCount;
     checkControllers();
+    checkControllerTiming();
     checkInterpControllers();
     checkMultiController();
     checkTransformBlendLifetime();
@@ -731,6 +801,7 @@ int main()
     checkWeightedTransforms();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 controller viewers: 9 RTTI chains, 384 flag cases, bounded cycle text and exact titles passed");
+    std::puts("Win32 light dimmer: managed sentinel, active and force gates, repeated and clamped times passed");
     std::puts("Win32 interp controllers: managed ranges, child viewers, target indices, registration, save and equality passed");
     std::puts("Win32 multi-target: borrowed arrays, lookup slots, blend dispatch, save links and equality passed");
     std::puts("Win32 multi-target: transform factory, array allocation, repeated clear, clone and target remapping passed");

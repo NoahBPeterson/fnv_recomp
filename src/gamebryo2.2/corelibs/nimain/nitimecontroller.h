@@ -51,9 +51,9 @@ template <class T> void ReadBinaryValue(NiStream& stream, T& value)
     NiBinaryStreamLoad(*stream.m_pkIstr, &value, 1);
 }
 
-inline void NiTimeController::SetControllerActive(bool active)
+inline void NiTimeController::SetForceUpdate(bool force)
 {
-    m_uiObjectFlags = (m_uiObjectFlags & ~0x80) | (active << 7);
+    m_uiObjectFlags = (m_uiObjectFlags & ~FORCEUDPATE_MASK) | (force ? FORCEUDPATE_MASK : 0);
 }
 
 inline bool GetControllerActive(const NiTimeController* controller)

@@ -302,7 +302,6 @@ NiKeyframeManager::NiKeyframeManager()
 // NiFlipController::Update: advance the interpolator, round its value to a texture index, clamp it,
 // and assign that texture to the affected map (regular map slot, or shader map at index - 0x400).
 
-extern float NiInterpController_INVALID_TIME;         // NiTimeController::INVALID_TIME // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 extern const double DAT_01016408;  // 0.5
 struct NiUpdateDataF
 {
@@ -352,9 +351,9 @@ void NiFlipController::UpdateFlipController(NiUpdateDataF& kUpdate)
 {
     if (GetManagerControlled())
     {
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (AdvanceController(kUpdate.m_fTime) &&
+    else if (DontDoUpdate(kUpdate.m_fTime) &&
              (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate()))
     {
         return;

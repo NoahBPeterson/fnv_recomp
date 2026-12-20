@@ -87,8 +87,7 @@ public:
     void ResetModifierData();
     void SetGeometry(void* geometry);
     bool Unk_27();
-    bool AdvanceController(float time);
-    void SetControllerActive(bool active);
+    void SetForceUpdate(bool force);
     void SetComputeScaledTime(bool bComputeScaledTime);
     bool GetManagerControlled() const;
     NiTimeController* GetNext() const;

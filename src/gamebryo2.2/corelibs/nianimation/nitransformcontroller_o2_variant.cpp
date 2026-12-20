@@ -446,7 +446,6 @@ struct QuatXf_00a36680
 extern NiPoint3 DAT_011a8400;
 extern NiQuaternion DAT_011f3704;
 extern float DAT_01096b8c;
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 struct Flags_00a36680
 {
     bool b0 : 1;
@@ -480,9 +479,9 @@ void TransformCtl_t::NiTransformController_Update(UpdData_00a36680& UpdateData)
     Interp_00a36680*& spInterp = *(Interp_00a36680**)((char*)this + 0x34);
     if (GetManagerControlled())
     {
-        *(float*)((char*)this + 0x28) = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
-    else if (AdvanceController(UpdateData.fTime) && (!spInterp || !spInterp->AlwaysUpdate()))
+    else if (DontDoUpdate(UpdateData.fTime) && (!spInterp || !spInterp->AlwaysUpdate()))
     {
         return;
     }
@@ -492,7 +491,7 @@ void TransformCtl_t::NiTransformController_Update(UpdData_00a36680& UpdateData)
         kTransform.m_kTranslate = DAT_011a8400;
         *reinterpret_cast<QuatWords*>(&kTransform.m_kRotate) = *reinterpret_cast<const QuatWords*>(&DAT_011f3704);
         kTransform.m_fScale = DAT_01096b8c;
-        if (spInterp->Update(*(float*)((char*)this + 0x28), *(void**)((char*)this + 0x2c), &kTransform))
+        if (spInterp->Update(m_fScaledTime, m_pkTarget, &kTransform))
         {
             NiAVObject* pkTarget = *(NiAVObject**)((char*)this + 0x2c);
             if (kTransform.m_kTranslate.x != -3.4028234663852886e+38)

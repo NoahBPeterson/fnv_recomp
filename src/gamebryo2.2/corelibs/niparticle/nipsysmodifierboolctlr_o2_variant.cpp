@@ -70,7 +70,6 @@ void NiPSysModifierBoolCtlr::AppendModifierInfo(StrArr* pkStrings)
     pkStrings->SetAt(size, tmp);
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 class C32CB0Interpolator
 {
@@ -140,7 +139,7 @@ void __fastcall NiPSysModifierBoolCtlr_Update(NiPSysModifierBoolCtlr* controller
 {
     if (((unsigned char)(controller->m_uiObjectFlags >> 5) & 1) != 0)
     {
-        controller->m_fScaledTime = NiInterpController_INVALID_TIME;
+        controller->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else if (controller->DontDoUpdate(fTime) && (!controller->m_spInterpolator.m_pObject ||
              !((C32CB0Interpolator*)(NiInterpolator*)controller->m_spInterpolator.m_pObject)->IsChannelPosed()))

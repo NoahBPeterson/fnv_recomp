@@ -40,7 +40,6 @@ void NiFree(void* pointer);
 
 
 extern MemoryManager g_memoryManager;
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 struct TextureShaderMaps
 {
@@ -176,8 +175,8 @@ NiTextureTransformController::NiTextureTransformController(NiObjectNET* pkTarget
 void NiTextureTransformController::Update(NiUpdateData& UpdateData)
 {
     if (((unsigned char)(m_uiObjectFlags >> 5)) & 1)
-        m_fScaledTime = NiInterpController_INVALID_TIME;
-    else if (AdvanceController(UpdateData.fTime))
+        m_fScaledTime = NiInterpController::INVALID_TIME;
+    else if (DontDoUpdate(UpdateData.fTime))
     {
         if (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate())
             return;

@@ -226,7 +226,6 @@ NiVisController* __fastcall CloneVisController(NiVisController* controller, void
     return pkCtl;
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 inline bool GetVisManagerControlled(const NiVisController* controller)
 {
@@ -251,7 +250,7 @@ void __fastcall UpdateVisController(NiVisController* controller, void*, NiUpdate
 {
     if (GetVisManagerControlled(controller))
     {
-        controller->m_fScaledTime = NiInterpController_INVALID_TIME;
+        controller->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else if (controller->DontDoUpdate(kUpdateData.fTime) &&
              (!controller->m_spInterpolator.m_pObject || !controller->m_spInterpolator.m_pObject->AlwaysUpdate()))

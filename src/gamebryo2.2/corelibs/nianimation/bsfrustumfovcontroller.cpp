@@ -136,7 +136,6 @@ void Base840::BSFrustumFOVController_SaveBinary(NiStream& kStream)
     NiBoolInterpController_SaveBinary(kStream);
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 // Updates the camera controller time and, if not skipped, applies the interpolator's value to the target's view frustum bounds.
 // @fnv 0x00a42dc0
@@ -147,7 +146,7 @@ void BSFrustumFOVController::Update(NiUpdateData& UpdateData)
 {
     if ((bool)((m_uiObjectFlags >> 5) & 1))
     {
-        m_fScaledTime = NiInterpController_INVALID_TIME;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else if (DontDoUpdate(UpdateData.fTime) &&
              (!m_spInterpolator.m_pObject || !m_spInterpolator.m_pObject->AlwaysUpdate()))

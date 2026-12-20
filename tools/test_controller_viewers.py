@@ -37,6 +37,10 @@ def production_methods():
         section(TIME, 'template <class T> inline void BinarySave_a6d730(',
                 'template <class T> inline void Save_a6d730('),
         section(MAIN + 'nitimecontroller.h', 'inline NiTimeController* NiTimeController::GetNext()', end='}'),
+        section(MAIN + 'nitimecontroller.h', 'inline void NiTimeController::SetForceUpdate(',
+                'inline bool GetControllerComputeScaledTime(', end='}'),
+        section(TIME, 'namespace ScaledTimeMath {', 'float NiTimeController::ComputeScaledTime('),
+        section(interp, 'const float NiInterpController::INVALID_TIME', end=';'),
         section(single, 'const unsigned short NiInterpController::INVALID_INDEX', end=';'),
         section(single, 'void NiSingleInterpController::SetInterpolator('),
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',
@@ -55,6 +59,7 @@ def production_methods():
         section(unit('NiBlendQuaternionInterpolator'), 'inline NiQuaternion::NiQuaternion()', end='{}'),
         section('src/staging/blk_00a20000_o2.cpp', 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
         section(unit('NiFloatInterpolator'), 'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'),
+        section(unit('NiFloatInterpolator'), 'NiFloatInterpolator::NiFloatInterpolator(float', end='{}'),
         section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiFloatInterpolator::~NiFloatInterpolator()', end=';'),
     ))
     for name, path in (('NiInterpolator', base), ('NiKeyBasedInterpolator', keyed)):
@@ -67,7 +72,8 @@ def production_methods():
                'char* __cdecl NiTimeController_GetViewerString(const char* pcPrefix',
                'bool NiTimeController::RegisterStreamables(', 'void NiTimeController::SaveBinary(',
                'bool NiTimeController::IsEqual(', 'void NiTimeController::ProcessClone(',
-               'void NiTimeController::GetViewerStrings('],
+               'void NiTimeController::GetViewerStrings(', 'bool NiTimeController::DontDoUpdate('],
+        unit('NiLightDimmerController'): ['inline bool GetManagerControlled(', 'void __fastcall UpdateDimmer('],
         interp: ['void NiInterpController::AdvanceControllerTime(', 'void NiInterpController::GetViewerStrings('],
         'src/gamebryo2.2/corelibs/niparticle/nipsysresetonloopctlr.cpp': [
             'bool NiInterpController::RegisterStreamables(', 'void NiInterpController::SaveBinary(',

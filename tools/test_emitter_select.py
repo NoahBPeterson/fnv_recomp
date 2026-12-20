@@ -48,7 +48,8 @@ def production_methods():
     definitions = [
         section(EMITTER, 'unsigned short DAT_011ae75c', end=';'),
         section(EMITTER, 'static const float kNegInfinity', end=';'),
-        section(MAIN + 'nitimecontroller.h', 'inline void NiTimeController::SetControllerActive(',
+        section(ANIM + 'niinterpcontroller.cpp', 'const float NiInterpController::INVALID_TIME', end=';'),
+        section(MAIN + 'nitimecontroller.h', 'inline void NiTimeController::SetForceUpdate(',
                 'inline bool GetControllerComputeScaledTime(', end='}'),
         section('src/bsshader/imagespacemanager.cpp', 'inline NiUpdateData::NiUpdateData(float time)', end='{}'),
         section(ANIM + 'nigeommorphercontroller.cpp', 'inline void NiInterpolator::IncRefCount(',

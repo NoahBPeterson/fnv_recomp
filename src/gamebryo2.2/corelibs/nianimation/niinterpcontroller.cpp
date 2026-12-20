@@ -7,6 +7,10 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTimeController.h"
 #include "niinterpcontroller_decls.h"
+#include <float.h>
+
+// PC 01096324: the manager supplies the evaluation time, not the controller.
+const float NiInterpController::INVALID_TIME = -FLT_MAX;
 
 inline unsigned int NiBinaryStream::Read(void* buffer, unsigned int bytes)
 {

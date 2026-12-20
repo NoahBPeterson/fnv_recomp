@@ -151,7 +151,6 @@ NiFloatsExtraDataPoint3Controller* __fastcall DestroyPoint3Controller(
     return self;
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 struct Pt4edd { float x, y, z; };
 class Interp4edd {
 public:
@@ -183,7 +182,7 @@ static unsigned char GetManagerControlledFlag(const NiFloatsExtraDataPoint3Contr
 void __fastcall UpdateController(NiFloatsExtraDataPoint3Controller* self, int, const float& fTime)
 {
     if (GetManagerControlledFlag(self))
-        self->m_fScaledTime = NiInterpController_INVALID_TIME;
+        self->m_fScaledTime = NiInterpController::INVALID_TIME;
     else if (self->DontDoUpdate(fTime)
         && (!self->m_spInterpolator.m_pObject ||
             !((Interp4edd*)self->m_spInterpolator.m_pObject)->AlwaysUpdate()))

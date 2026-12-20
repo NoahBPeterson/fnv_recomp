@@ -133,7 +133,6 @@ NiFloatInterpController* __fastcall CreateAndCopy(NiAlphaController* self, void*
     return r;
 }
 
-static const float NiInterpController_INVALID_TIME = -3.402823466e+38f; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 struct FloatTarget
 {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
@@ -174,7 +173,7 @@ void __fastcall UpdateAlpha(NiAlphaController* self, void*, UpdateData& kData)
 {
     if (self->GetManagerControlled())
     {
-        self->m_fScaledTime = NiInterpController_INVALID_TIME;
+        self->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else if (self->DontDoUpdate(kData.m_fTime) &&
              (!self->m_spInterpolator.m_pObject ||

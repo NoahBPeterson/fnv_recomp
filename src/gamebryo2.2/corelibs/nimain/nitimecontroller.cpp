@@ -544,7 +544,7 @@ void __cdecl Object_DoNothing()
 
 
 
-// When active and time changed or force-update is set, it may return true if scaled time matches; otherwise it deactivates and returns false.
+// Accepted updates consume the one-shot force bit (0x80), not the active bit (0x08).
 // @fnv 0x00a36250
 // src: XBOX_PDB 0x00a36250
 // pdb: NiTimeController::DontDoUpdate | NiPSysEmitterCtlr.obj | retail, upstream name already matches, high
@@ -563,7 +563,7 @@ bool NiTimeController::DontDoUpdate(float fTime)
                     return true;
                 m_fScaledTime = fScaledTime;
             }
-            SetControllerActive(false);
+            SetForceUpdate(false);
             return false;
         }
     }

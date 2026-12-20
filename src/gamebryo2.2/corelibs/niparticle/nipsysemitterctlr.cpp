@@ -858,7 +858,7 @@ void NiPSysEmitterCtlr::Update(NiUpdateData& update)
     if (!m_pkTarget || !m_pkModifier)
         return;
     if (m_uiObjectFlags & 0x20)
-        m_fScaledTime = kNegInfinity;
+        m_fScaledTime = NiInterpController::INVALID_TIME;
     if (m_fLastTime != kNegInfinity && !(m_uiObjectFlags & 6) &&
         update.fTime - m_fLastTime > static_cast<NiPSysEmitter*>(m_pkModifier)->m_fLifeSpan)
         m_fLastTime = update.fTime;

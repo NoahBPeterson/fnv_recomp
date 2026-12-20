@@ -107,7 +107,6 @@ void* FloatInterpOwner::CreateFloatInterpController(int arg)
     return obj;
 }
 
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 inline bool GetManagerControlled(const NiLightDimmerController* controller)
 {
@@ -122,7 +121,7 @@ void __fastcall UpdateDimmer(NiLightDimmerController* controller, void*, const f
 {
     if (GetManagerControlled(controller))
     {
-        controller->m_fScaledTime = NiInterpController_INVALID_TIME;
+        controller->m_fScaledTime = NiInterpController::INVALID_TIME;
     }
     else if (controller->DontDoUpdate(fTime) && (!controller->m_spInterpolator.m_pObject || !controller->m_spInterpolator.m_pObject->AlwaysUpdate()))
     {
