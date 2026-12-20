@@ -10,7 +10,7 @@ from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import PARTS as BLEND
+from test_blend_stream import PARTS as BLEND, blend_viewer_bodies
 from test_pass_pool import section
 from test_uv_controller import ANIM, MAIN
 from x64_sources import prepare_selected_tree
@@ -43,6 +43,9 @@ def production_methods():
                 'inline void NiInterpolator::DecRefCount('),
         section(base, 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(unit('NiBlendInterpolator'), 'const float NiBlendInterpolator::INVALID_TIME', end=';'),
+        section(ANIM + 'niblendinterpolator_noehsc_variant.cpp', 'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy',
+                end=';'),
+        blend_viewer_bodies(),
         section('src/staging/blk_00a40000_o2.cpp', 'NiBlendTransformInterpolator::NiBlendTransformInterpolator()', end='{}'),
         section(unit('NiBlendTransformInterpolator'), 'NiBlendTransformInterpolator::NiBlendTransformInterpolator(bool', end='{}'),
         section(unit('NiBlendTransformInterpolator'), 'NiBlendTransformInterpolator::~NiBlendTransformInterpolator()', end='{}'),

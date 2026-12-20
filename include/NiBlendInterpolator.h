@@ -29,6 +29,7 @@ class NiBlendInterpolator : public NiInterpolator
 
     virtual void SaveBinary(NiStream& kStream);
     void CopyMembers(NiBlendInterpolator* dest, CloningProcess& process);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     void AppendInterpolatorStrings(StrArr* pkStrings);
     bool Probe(void* object);
     bool GetUpdateTimeForItem(float& time, unsigned char index);

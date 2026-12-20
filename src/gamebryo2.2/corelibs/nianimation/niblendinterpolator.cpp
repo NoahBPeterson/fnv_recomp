@@ -8,6 +8,9 @@
 #include "niblendinterpolator_types_NiBlendInterpolator.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "../../../../include/NiCloningProcess.h"
+#include "../../../../include/NiControllerManager.h"
+#include "../../../../include/NiBlendViewer.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "fnv_native_stream_bytes.h"
 #include <climits>
 #include <float.h>
@@ -616,124 +619,41 @@ void LoadBlendInterpolatorItem(NiBlendInterpolator__InterpArrayItem& item, NiStr
     FnvStartup::ReadStreamValue(stream, item.m_fEaseSpinner);
 }
 
-struct InterpolatorRegistry;
-#include "../../../../include/NiTMallocInterface.h"
-#include "../../../../include/NiTPrimitiveArray.h"
-// Gamebryo NiTArray.inl: the original inlines Add (SetAtGrow) and calls SetSize (0x0096ad30) / SetAt (0x0096ae90)
-template <class T, class TAlloc> inline unsigned int NiTArray<T, TAlloc>::Add(const T& element)
-{
-    unsigned int index = m_usSize;
-    unsigned int capacity = m_usMaxSize;
-    if (index >= capacity)
-        SetSize(index + m_usGrowBy);
-    SetAt(index, element);
-    return index;
-}
-struct LinkedInterpolator
-{
-    unsigned int m_pHeadNode;
-    unsigned int m_iSecondInteger;
-    void* m_object;
-};
-extern "C" InterpolatorRegistry* DAT_011f36f4;
-extern "C" InterpolatorRegistry* DAT_011f36f8;
-extern "C" char UNK_01096b68, UNK_01096b54, UNK_01096b40;
-extern "C" char UNK_01096b2c, UNK_01096b1c, UNK_01096b08;
-extern "C" char UNK_01096af4, UNK_01096adc, UNK_01096ac4;
-extern "C" char UNK_01096ab4, UNK_01096aa4;
-extern "C" char UNK_01095dbc, UNK_01096a98, UNK_01096a8c;
-extern "C" char UNK_01096a78, UNK_01096a68;
-char* NiViewerStrings_NiGetViewerString_Title(const char* name);
-extern "C" const char* __cdecl NiGetViewerString_00a7d410(const void*, unsigned int);
-struct ViewerBool
-{
-    bool flag;
-};
-union ViewerValue
-{
-    const char* value;
-    ViewerBool boolean;
-};
-extern "C" const char* __cdecl NiGetViewerString(const void*, ViewerBool);
-extern "C" const char* __cdecl NiGetViewerString_00a7d4d0(const void*, int);
-extern "C" const char* __cdecl NiGetViewerString_00a7d550(const void*, float);
-extern "C" const char* __cdecl NiGetViewerString_00a7d5e0(const void*, void*);
-struct InterpolatorRegistry
-{
-    LinkedInterpolator* func_0x00a2e570(NiInterpolator*, unsigned int);
-};
-class BlendSerializer : public NiBlendInterpolator
-{
-  public:
-    void NiBlendInterpolator_GetViewerStrings(NiViewerStringsArray* pkStrings);
-};
-// Appends viewer strings for the blend interpolator's fields and, for each array entry with a linked interpolator, its priority, weights and interpolator strings.
 // @fnv 0x00a38080
-// src: XBOX_PDB 0x00a38080
-// pdb: NiBlendInterpolator::GetViewerStrings | NiBlendInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-// pdb locals: n, pseq
-void BlendSerializer::NiBlendInterpolator_GetViewerStrings(NiViewerStringsArray* pkStrings)
+void NiBlendInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    this->NiInterpolator::GetViewerStrings(pkStrings);
-    const char* uiValue;
+    NiInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("m_ucArraySize", m_ucArraySize));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("ms_ucArrayGrowBy", ms_ucArrayGrowBy));
+    AppendViewerString(*strings, NiGetViewerString("ManagerControlled", (m_uFlags & 1) != 0));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fWeightThreshold", m_fWeightThreshold));
+    AppendViewerString(*strings, NiGetViewerString_00a7d4d0("m_cHighPriority", static_cast<signed char>(m_cHighPriority)));
+    AppendViewerString(*strings, NiGetViewerString_00a7d4d0("m_cNextHighPriority", static_cast<signed char>(m_cNextHighPriority)));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fHighSumOfWeights", m_fHighSumOfWeights));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fNextHighSumOfWeights", m_fNextHighSumOfWeights));
+    AppendViewerString(*strings, NiGetViewerString("m_bOnlyUseHighestWeight", (m_uFlags & 2) != 0));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("m_ucInterpCount", m_ucInterpCount));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("m_ucSingleIdx", m_ucSingleIdx));
+
+    for (unsigned i = 0; i < m_ucArraySize; ++i)
     {
-        ViewerValue temp;
-        temp.value = NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d410(&UNK_01096b68, this->m_ucArraySize);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d410(&UNK_01096b54, ms_ucArrayGrowBy);
-        pkStrings->Add(temp.value);
-        temp.boolean.flag = (this->m_uFlags & 1) != 0;
-        temp.value = NiGetViewerString(&UNK_01096b40, temp.boolean);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d550(&UNK_01096b2c, this->m_fWeightThreshold);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d4d0(&UNK_01096b1c, this->m_cHighPriority);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d4d0(&UNK_01096b08, this->m_cNextHighPriority);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d550(&UNK_01096af4, this->m_fHighSumOfWeights);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d550(&UNK_01096adc, this->m_fNextHighSumOfWeights);
-        pkStrings->Add(temp.value);
-        temp.boolean.flag = ((this->m_uFlags >> 1) & 1) != 0;
-        temp.value = NiGetViewerString(&UNK_01096ac4, temp.boolean);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d410(&UNK_01096ab4, this->m_ucInterpCount);
-        pkStrings->Add(temp.value);
-        temp.value = NiGetViewerString_00a7d410(&UNK_01096aa4, this->m_ucSingleIdx);
-        pkStrings->Add(temp.value);
-    }
-    for (unsigned int index = 0; index < this->m_ucArraySize; ++index)
-    {
-        if (this->m_pkInterpArray[index].m_spControllerInterpolator.m_pObject && DAT_011f36f4)
-        {
-            LinkedInterpolator* linked =
-                DAT_011f36f4->func_0x00a2e570(this->m_pkInterpArray[index].m_spControllerInterpolator.m_pObject, 1);
-            if (!linked && DAT_011f36f8)
-            {
-                NiInterpolator* retryInterpolator = this->m_pkInterpArray[index].m_spControllerInterpolator.m_pObject;
-                linked = DAT_011f36f8->func_0x00a2e570(retryInterpolator, 1);
-            }
-            if (linked)
-            {
-                void* linkedObject = linked->m_object;
-                uiValue = NiGetViewerString_00a7d5e0(&UNK_01095dbc, linkedObject);
-                pkStrings->Add(uiValue);
-                uiValue = NiGetViewerString_00a7d410(&UNK_01096a98, (unsigned char)this->m_pkInterpArray[index].m_cPriority);
-                pkStrings->Add(uiValue);
-                uiValue = NiGetViewerString_00a7d550(&UNK_01096a8c, this->m_pkInterpArray[index].m_fWeight);
-                pkStrings->Add(uiValue);
-                uiValue = NiGetViewerString_00a7d550(&UNK_01096a78, this->m_pkInterpArray[index].m_fNormalizedWeight);
-                pkStrings->Add(uiValue);
-                uiValue = NiGetViewerString_00a7d550(&UNK_01096a68, this->m_pkInterpArray[index].m_fEaseSpinner);
-                pkStrings->Add(uiValue);
-                NiInterpolator* finalInterpolator = this->m_pkInterpArray[index].m_spControllerInterpolator.m_pObject;
-                finalInterpolator->GetViewerStrings(pkStrings);
-            }
-        }
+        auto* child = m_pkInterpArray[i].m_spControllerInterpolator.m_pObject;
+        if (!child || !NiBlendViewer::current)
+            continue;
+        auto* sequence = NiBlendViewer::current->FindSequenceForInterpolator(child, true);
+        if (!sequence && NiBlendViewer::previous)
+            sequence = NiBlendViewer::previous->FindSequenceForInterpolator(
+                m_pkInterpArray[i].m_spControllerInterpolator.m_pObject, true);
+        if (!sequence)
+            continue;
+        AppendViewerString(*strings, NiGetViewerString_00a7d5e0("NiControllerSequence", sequence->m_kName.m_kHandle));
+        const auto& item = m_pkInterpArray[i];
+        AppendViewerString(*strings, NiGetViewerString_00a7d410("m_cPriority", static_cast<unsigned char>(item.m_cPriority)));
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fWeight", item.m_fWeight));
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fNormalizedWeight", item.m_fNormalizedWeight));
+        AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fEaseSpinner", item.m_fEaseSpinner));
+        item.m_spControllerInterpolator.m_pObject->GetViewerStrings(strings);
     }
 }
 

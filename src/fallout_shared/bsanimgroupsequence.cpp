@@ -26,18 +26,9 @@
 #include "../../include/NiBlendInterpolator.h"
 #include "../../include/NiMultiTargetTransformController.h"
 
-// NiControllerSequence.h only forward-declares these records; their shared
-// definitions and object-name accessor are not available yet.
-class NiControllerSequence__InterpArrayItem
-{
-public:
-    NiInterpolator* m_pkInterpolator;
-    NiPointer<NiInterpController> m_spInterpController;
-    NiBlendInterpolator* m_pkBlendInterpolator;
-    unsigned char m_ucPriority;
-    unsigned char m_ucArrayItemID;
-    char trailing[2];
-};
+#include "../../include/NiControllerSequenceItem.h"
+
+// ID tags still use the local object-name accessor.
 class NiControllerSequence__IDTag
 {
 public:
@@ -372,7 +363,7 @@ void BSAnimGroupSequence::ValidateTargets()
             root->AddNamedAVObject(*tag->GetObjectName(), 0);
             m_pInterpArray[index].m_spInterpController = static_cast<NiInterpController*>(0);
             m_pInterpArray[index].m_pkBlendInterpolator = 0;
-            m_pInterpArray[index].m_ucPriority = DAT_01096968;
+            m_pInterpArray[index].m_ucBlendIndex = DAT_01096968;
         }
     }
 }
@@ -397,7 +388,7 @@ void __fastcall BSAnimGroupSequence_ValidateTargetsFromPalette(NiControllerSeque
         {
             sequence->m_pInterpArray[i].m_spInterpController = static_cast<NiInterpController*>(0);
             sequence->m_pInterpArray[i].m_pkBlendInterpolator = 0;
-            sequence->m_pInterpArray[i].m_ucPriority = DAT_01096968;
+            sequence->m_pInterpArray[i].m_ucBlendIndex = DAT_01096968;
         }
     }
 }

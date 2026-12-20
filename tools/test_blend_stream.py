@@ -165,6 +165,21 @@ PARTS = {
 }
 
 
+def blend_viewer_bodies():
+    """The blend viewer and its two live manager slots are shared by all blend fixtures."""
+    manager = ANIM + 'nicontrollermanager.cpp'
+    return '\n'.join((
+        '#include "NiControllerManager.h"',
+        '#include "NiControllerSequenceItem.h"',
+        '#include "NiBlendViewer.h"',
+        '#include "NiViewerStrings.h"',
+        section(manager, 'NiControllerManager* NiBlendViewer::current', end=';'),
+        section(manager, 'NiControllerManager* NiBlendViewer::previous', end=';'),
+        section(manager, 'NiControllerSequence* NiControllerManager::FindSequenceForInterpolator('),
+        section(ANIM + 'niblendinterpolator.cpp', 'void NiBlendInterpolator::GetViewerStrings('),
+    ))
+
+
 def pos_data_bodies():
     """Win32 position factory, stream dispatch and actual position track callbacks."""
     stage = 'src/staging/blk_00a20000_o2.cpp'
@@ -345,6 +360,7 @@ def run(reuse_headers):
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void __cdecl NiTrackSampling::InterpolateStepBool('))
     constants.append(section('src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp',
                              'void NiBoolInterpolator::SetAnimationKeys('))
+    constants.append(blend_viewer_bodies())
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void* __cdecl NiTrackSampling::AllocateStepBool('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void NiStepPosKey_DeleteArray('))
     (OUT / 'blend_stream_bodies.inl').write_text(

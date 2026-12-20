@@ -52,6 +52,7 @@
 #include "NiViewerStrings.h"
 #include "NiTPrimitiveArray.h"
 #include "NiObjectNET.h"
+#include "NiInterpController.h"
 #include "NiAnimationKey.h"
 #include "ni_clone_maps_smoke.inl"
 void* __cdecl NiMalloc(unsigned);
@@ -1033,6 +1034,7 @@ void checkFloatStreams()
 #include "blend_clone_smoke.inl"
 #include "blend_equal_smoke.inl"
 #include "blend_weights_smoke.inl"
+#include "blend_viewer_smoke.inl"
 
 void checkBoolUpdates()
 {
@@ -1550,6 +1552,8 @@ int main()
     std::puts("Win32 blend types: four scalar RTTI chains, six value support slots and slot 57 child compatibility passed");
     checkBlendRegistration();
     std::puts("Win32 blend registration: sparse children, duplicate IDs, managed suppression and Point3 links passed");
+    checkBlendViewer();
+    std::puts("Win32 blend viewer: live manager lookup, sequence precedence, sparse children and ownership passed");
     checkBlend(false);
     checkBlend(true);
     checkBlendCloning();

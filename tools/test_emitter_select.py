@@ -10,7 +10,7 @@ from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import ANIM, PARTS as BLEND, SCALAR_BLEND_UPDATES
+from test_blend_stream import ANIM, PARTS as BLEND, SCALAR_BLEND_UPDATES, blend_viewer_bodies
 from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
@@ -56,6 +56,9 @@ def production_methods():
         section(base, 'const unsigned char NiInterpolator::INVALID_BOOL', end=';'),
         section(base, 'const float NiInterpolator::INVALID_FLOAT', end=';'),
         section(BLENDS, 'const float NiBlendInterpolator::INVALID_TIME', end=';'),
+        section(ANIM + 'niblendinterpolator_noehsc_variant.cpp', 'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy',
+                end=';'),
+        blend_viewer_bodies(),
         section('src/staging/blk_00a20000_o2.cpp', 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'),
         section(ANIM + 'nifloatinterpolator.cpp', 'NiFloatInterpolator::NiFloatInterpolator(float', end='{}'),
         section('src/fallout_shared/tesimagespacemodifier.cpp', 'NiFloatInterpolator::~NiFloatInterpolator()', end=';'),

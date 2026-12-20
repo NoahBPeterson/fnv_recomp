@@ -4,6 +4,7 @@
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiGlobalStringTable.h"
 #include "../../../../include/NiControllerSequence.h"
+#include "../../../../include/NiControllerSequenceItem.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiObject.h"
@@ -143,16 +144,7 @@ static inline unsigned int& SequenceStreamCount(NiStream& stream)
     return *(unsigned int*)((char*)&stream + 4);
 }
 
-// Interpolator and ID-tag records used by the shared sequence declaration.
-struct NiControllerSequence__InterpArrayItem
-{
-    void* m_spControllerInterpolator;
-    void* m_pkController;
-    void* m_pkBlendInterpolator;
-    unsigned char m_ucBlendIndex;
-    unsigned char m_ucArrayItemID;
-    unsigned char m_auiShapeKeys[2];
-};
+// ID tags used by the shared sequence declaration.
 struct NiControllerSequence__IDTag
 {
     char* m_kAVObjectName;
@@ -178,8 +170,8 @@ void NiControllerSequence::SaveToStream(NiStream& kStream)
     for (ui = 0; ui < m_uiNumControlledBlocks; ui++)
     {
         NiControllerSequence__InterpArrayItem& kItem = m_pInterpArray[ui];
-        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(kItem.m_spControllerInterpolator));
-        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(kItem.m_pkController));
+        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(kItem.m_spControllerInterpolator.m_pObject));
+        kStream.SaveLinkID(reinterpret_cast<const NiObject*>(kItem.m_spInterpController.m_pObject));
         SequenceSaveStream(kStream)->Write(&kItem.m_ucArrayItemID, 1);
         NiControllerSequence__IDTag& kTag = m_pkIDTags[ui];
         kStream.SerializeString((const char*)&kTag.m_kAVObjectName);
@@ -250,7 +242,7 @@ void NiControllerSequence::AttachInterpolators(char cPriority)
     for (ui = 0; ui < *(unsigned int*)((char*)this + 0xc); ++ui)
     {
         kItem = (NiControllerSequence__InterpArrayItem*)(*(unsigned int*)((char*)this + 0x14) + ui * 0x10);
-        if (kItem->m_spControllerInterpolator && kItem->m_pkBlendInterpolator)
+        if (kItem->m_spControllerInterpolator.m_pObject && kItem->m_pkBlendInterpolator)
         {
             unsigned int ucPriority;
             if (kItem->m_ucArrayItemID == 0xff)
@@ -259,7 +251,7 @@ void NiControllerSequence::AttachInterpolators(char cPriority)
                 ucPriority = kItem->m_ucArrayItemID;
             kItem->m_ucBlendIndex = ((unsigned char(__thiscall*)(void*, void*, float, unsigned int, float)) *
                                      (void**)(*(unsigned int*)kItem->m_pkBlendInterpolator + 0xdc))(
-                kItem->m_pkBlendInterpolator, kItem->m_spControllerInterpolator, *(float*)((char*)this + 0x1c),
+                kItem->m_pkBlendInterpolator, kItem->m_spControllerInterpolator.m_pObject, *(float*)((char*)this + 0x1c),
                 ucPriority, 1.0f);
         }
     }
@@ -445,7 +437,7 @@ void NiControllerSequence::ClearTargets()
     {
         do
         {
-            NiRefObject** ppRefObject = (NiRefObject**)&m_pInterpArray[uiIndex].m_pkController;
+            NiRefObject** ppRefObject = (NiRefObject**)&m_pInterpArray[uiIndex].m_spInterpController.m_pObject;
             NiRefObject* pRefObject = *ppRefObject;
 
             if (pRefObject != 0)
@@ -859,7 +851,7 @@ struct FUN_00a317e0_tag
 // pdb locals: spinterpolator
 __declspec(noalias) void __thiscall NiControllerSequence::AssignInterpolatorRef(int index, NiRefObject** output)
 {
-    NiRefObject* pNewRef = reinterpret_cast<NiRefObject*>(m_pInterpArray[index].m_spControllerInterpolator);
+    NiRefObject* pNewRef = reinterpret_cast<NiRefObject*>(m_pInterpArray[index].m_spControllerInterpolator.m_pObject);
 
     if (pNewRef)
         DAT_00fdf1c0((int*)&pNewRef->m_uiRefCount);
@@ -914,7 +906,7 @@ void NiControllerSequence::SetPhase(float afPhase, bool abUpdateControllers)
             do
             {
                 NiControllerSequence__IDTag& tag = m_pkIDTags[index];
-                void* controller = m_pInterpArray[index].m_pkController;
+                void* controller = m_pInterpArray[index].m_spInterpController.m_pObject;
                 if (controller && tag.m_kCtlrType != fnv_00a328b0::DAT_0109b220 &&
                     (!tag.m_kCtlrType || tag.m_kCtlrType[2] != 'T' || tag.m_kCtlrType[7] != 'f'))
                 {
@@ -3482,7 +3474,7 @@ bool NiControllerSequence::AssignControllers(void* pcObjectName, NiInterpControl
             tag.~FUN_00a312d0();
             return false;
         }
-        NiRefObject*& slot = *(NiRefObject**)&((NiControllerSequence*)this)->m_pInterpArray[index].m_pkController;
+        NiRefObject*& slot = *(NiRefObject**)&((NiControllerSequence*)this)->m_pInterpArray[index].m_spInterpController.m_pObject;
         if (slot != (NiRefObject*)controller)
         {
             NiRefObject* old = slot;

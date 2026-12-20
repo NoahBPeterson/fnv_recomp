@@ -12,7 +12,7 @@ from build_niobject import BUILD
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import ANIM, PARTS as BLEND, QUAT, SCALAR_BLEND_UPDATES, bool_data_bodies, channel_slots
+from test_blend_stream import ANIM, PARTS as BLEND, QUAT, SCALAR_BLEND_UPDATES, bool_data_bodies, channel_slots, blend_viewer_bodies
 from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
@@ -410,6 +410,7 @@ def bodies():
         section(BLEND_COLOR, 'const NiRTTI NiBlendColorInterpolator::ms_RTTI(', end=';'),
         section(BLEND_COLOR, 'NiBlendColorInterpolator::~NiBlendColorInterpolator()', end=';'),
         section(BLEND_BASE, 'const float NiBlendInterpolator::INVALID_TIME', end=';'),
+        blend_viewer_bodies(),
         section(ANIM + 'niblendinterpolator_noehsc_variant.cpp', 'unsigned char NiBlendInterpolator::ms_ucArrayGrowBy',
                 end=';'),
         section(BLEND_BASE, 'NiBlendInterpolator__InterpArrayItem& NiBlendInterpolator__InterpArrayItem::operator=('),

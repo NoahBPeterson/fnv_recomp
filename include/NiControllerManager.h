@@ -31,6 +31,7 @@ public:
     NiControllerSequence* CreateTempBlendSequence(NiControllerSequence* pkSequence, unsigned int pkSequenceToSynchronize);
     void SetBit(bool value, unsigned short mask);
     NiControllerSequence* FindSequenceByName(const NiFixedString& name);
+    NiControllerSequence* FindSequenceForInterpolator(NiInterpolator* interpolator, bool activeOnly);
     static NiFixedString* FindSequenceByName();
     bool StopSequence(NiControllerSequence* sequence, float easeOutTime = 0.0f);
     bool StopSequence(NiControllerSequenceX* sequence, float easeOutTime);

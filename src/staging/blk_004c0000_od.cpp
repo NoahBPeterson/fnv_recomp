@@ -1,6 +1,7 @@
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../include/ScreenCustomSplatter.h"
 #include "../../include/NiCamera.h"
+#include "../../include/NiBlendViewer.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiTexture.h"
 #include "../../include/BSShaderLevels.h"
@@ -1350,8 +1351,6 @@ int __cdecl StatsMenu_GetClassStatic()
     return (int)1003u;
 }
 
-extern int DAT_011f36f4;
-extern int DAT_011f36f8;
 void __cdecl _Deallocate(void* p);
 
 struct FUN_004d9070
@@ -1389,8 +1388,7 @@ FUN_004d62a0_Class::~FUN_004d62a0_Class()
     NiTreeCtrl_DestroyTree();
     NiTreeCtrl_DestroyImageList();
     NiTreeCtrl_DestroyWindows();
-    DAT_011f36f8 = 0;
-    DAT_011f36f4 = DAT_011f36f8;
+    NiBlendViewer::Clear();
 }
 
 struct InitCommonControls4d63

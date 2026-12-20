@@ -1,6 +1,8 @@
 // gamebryo2.2/corelibs/nianimation/nicontrollermanager.cpp (40 functions)
 
 #include "../../../../include/NiControllerManager.h"
+#include "../../../../include/NiControllerSequenceItem.h"
+#include "../../../../include/NiBlendViewer.h"
 #include "../../../../include/NiTFixedStringMap.h"
 #include "../../../../include/NiControllerSequence.h"
 #include "../../../../include/NiTimeController.h"
@@ -809,60 +811,39 @@ extern int DAT_01096124;
 void __cdecl _NiFree_00aa10f0(void* p);
 void __fastcall NiTPointerMap_RemoveAll_00b601a0(void* self);
 
-struct ItemBinding
-{
-    int m_iId;
-    int unk04;
-    int unk08;
-    int unk0c;
-};
+NiControllerManager* NiBlendViewer::current = nullptr;
+NiControllerManager* NiBlendViewer::previous = nullptr;
 
 // @fnv 0x00a2e570
-NiControllerSequence* __fastcall FindItemByBindingId(NiControllerManager* self, int, int aiBindingId, bool abRequireFlag)
+NiControllerSequence* NiControllerManager::FindSequenceForInterpolator(NiInterpolator* interpolator, bool activeOnly)
 {
-    unsigned int uiIndex = 0;
-
-    while (uiIndex < self->m_kSequenceArray.m_usSize)
+    for (unsigned index = 0; index < m_kSequenceArray.m_usSize; ++index)
     {
-        NiControllerSequence* pItem = self->m_kSequenceArray.m_pBase[uiIndex].m_pObject;
+        auto* sequence = m_kSequenceArray.m_pBase[index].m_pObject;
+        if (!sequence)
+            continue;
 
-        if (pItem != 0)
+        InterlockedIncrement(reinterpret_cast<volatile long*>(&sequence->m_uiRefCount));
+        bool found = false;
+        if (!activeOnly || sequence->m_eAnimationState != NiControllerSequence::INACTIVE)
         {
-            InterlockedIncrement((volatile long*)&pItem->m_uiRefCount);
-
-            if (!abRequireFlag || pItem->m_eAnimationState != 0)
+            for (unsigned i = 0; i < sequence->m_uiNumControlledBlocks; ++i)
             {
-                unsigned int uiBindingIndex = 0;
-
-                while (uiBindingIndex < pItem->m_uiNumControlledBlocks)
+                auto* child = sequence->m_pInterpArray[i].m_spControllerInterpolator.m_pObject;
+                if (child && child == interpolator)
                 {
-                    ItemBinding* pBinding = ((ItemBinding*)pItem->m_pInterpArray) + uiBindingIndex;
-                    int iBindingId = pBinding->m_iId;
-
-                    if (iBindingId != 0 && iBindingId == aiBindingId)
-                    {
-                        if (InterlockedDecrement((volatile long*)&pItem->m_uiRefCount) == 0)
-                        {
-                            pItem->DeleteThis();
-                        }
-
-                        return pItem;
-                    }
-
-                    ++uiBindingIndex;
+                    found = true;
+                    break;
                 }
             }
-
-            if (InterlockedDecrement((volatile long*)&pItem->m_uiRefCount) == 0)
-            {
-                pItem->DeleteThis();
-            }
         }
-
-        ++uiIndex;
+        // The manager keeps ownership of the result; drop the temporary reference on both paths.
+        if (InterlockedDecrement(reinterpret_cast<volatile long*>(&sequence->m_uiRefCount)) == 0)
+            sequence->DeleteThis();
+        if (found)
+            return sequence;
     }
-
-    return 0;
+    return nullptr;
 }
 
 inline unsigned int NiBinaryStream::BinaryWrite(const void* pvBuffer, unsigned int uiTotalBytes,

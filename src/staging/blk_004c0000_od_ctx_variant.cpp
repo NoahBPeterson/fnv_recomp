@@ -13,6 +13,8 @@
 #include "../../include/NiObjectTypeChecks.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiControllerSequence.h"
+#include "../../include/NiControllerManager.h"
+#include "../../include/NiBlendViewer.h"
 #include "../../include/NiTMallocInterface.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiObject.h"
@@ -493,8 +495,6 @@ extern void* DAT_011c6d50[43];
 extern "C" void* __cdecl memset(void* dest, int value, unsigned int count);
 void __cdecl ClearGlobalArray(void);
 int __cdecl StatsMenu_GetClassStatic();
-extern int DAT_011f36f4;
-extern int DAT_011f36f8;
 void __cdecl _Deallocate(void* p);
 struct FUN_004d9070
 {
@@ -1497,9 +1497,6 @@ class ViewerStrings
     const char*& GetAt(unsigned int index);
     void RemoveAll();
 };
-extern NiRTTI DAT_011f36ac;
-extern NiObject* DAT_011f36f4;
-extern NiObject* DAT_011f36f8;
 const char* PrepareScriptMessage(const char*, bool);
 int __cdecl sprintf_s(char*, unsigned int, const char*, ...);
 int __cdecl FUN_00406d50(char*, unsigned int, const char*);
@@ -1654,11 +1651,10 @@ void ObjectTree::NiTreeCtrl_CreateTreeRecursive(void* parent, NiAVObject* object
                                             SendMessageA(tree, 0x1100, 0, (LPARAM)&treeItem);
                                         }
                                         strings->RemoveAll();
-                                        typedController = NiObject_DynamicCast(&DAT_011f36ac, extra);
+                                        typedController = NiObject_DynamicCast(&::DAT_011f36ac, extra);
                                         if (typedController)
                                         {
-                                            DAT_011f36f8 = DAT_011f36f4;
-                                            DAT_011f36f4 = typedController;
+                                            NiBlendViewer::Push(static_cast<NiControllerManager*>(typedController));
                                             PopulateObjectTree(treeItem.parent, typedController);
                                         }
                                         else
@@ -1703,11 +1699,10 @@ void ObjectTree::NiTreeCtrl_CreateTreeRecursive(void* parent, NiAVObject* object
                                                     SendMessageA(tree, 0x1100, 0, (LPARAM)&treeItem);
                                                 }
                                                 strings->RemoveAll();
-                                                typedController = NiObject_DynamicCast(&DAT_011f36ac, propertyController);
+                                                typedController = NiObject_DynamicCast(&::DAT_011f36ac, propertyController);
                                                 if (typedController)
                                                 {
-                                                    DAT_011f36f8 = DAT_011f36f4;
-                                                    DAT_011f36f4 = typedController;
+                                                    NiBlendViewer::Push(static_cast<NiControllerManager*>(typedController));
                                                     PopulateObjectTree(treeItem.parent, typedController);
                                                 }
                                                 else
