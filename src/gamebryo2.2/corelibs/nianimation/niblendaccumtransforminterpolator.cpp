@@ -10,19 +10,11 @@
 #include <string.h>
 #include <math.h>
 
-// Preserve the original inline value copies and invalid-component tests.
+// Preserve the original inline value copies.
 inline NiQuaternion& NiQuaternion::operator=(const NiQuaternion& other)
 {
     memcpy(this, &other, sizeof(*this));
     return *this;
-}
-inline bool NiQuatTransform::IsMarkedInvalid() const
-{
-    return m_fScale == -3.4028234663852886e38 && qy == -3.4028234663852886e38 && m_kTranslate == -3.4028234663852886e38;
-}
-inline bool NiQuatTransform::IsMarkedInvalid()
-{
-    return static_cast<const NiQuatTransform&>(*this).IsMarkedInvalid();
 }
 void AccumItem::ResetRotation()
 {
@@ -50,19 +42,19 @@ bool NiBlendAccumTransformInterpolator::StoreSingleValue(float fTime, NiObjectNE
     if (fTime == NiBlendInterpolator::INVALID_TIME)
         return false;
     CalculateSingleValue(fTime, pkInterpTarget);
-    if (m_bReset || m_kAccumulatedTransformValue.IsMarkedInvalid())
+    if (m_bReset || m_kAccumulatedTransformValue.IsInvalid())
     {
         NiQuatTransform inverse;
-        m_pkAccumArray[m_ucSingleIdx].value.TransformBy(inverse);
-        if (m_kAccumulatedTransformValue.IsMarkedInvalid())
+        m_pkAccumArray[m_ucSingleIdx].value.HierInvert(inverse);
+        if (m_kAccumulatedTransformValue.IsInvalid())
             m_kAccumulatedTransformValue = inverse;
         else
-            m_kAccumulatedTransformValue = m_kAccumulatedTransformValue.CombineTransforms(inverse);
+            m_kAccumulatedTransformValue = m_kAccumulatedTransformValue.HierApply(inverse);
         m_bReset = false;
     }
-    if (m_kAccumulatedTransformValue.IsMarkedInvalid())
+    if (m_kAccumulatedTransformValue.IsInvalid())
         return false;
-    kValue = m_kAccumulatedTransformValue.CombineTransforms(m_pkAccumArray[m_ucSingleIdx].value);
+    kValue = m_kAccumulatedTransformValue.HierApply(m_pkAccumArray[m_ucSingleIdx].value);
     return true;
 }
 
@@ -108,11 +100,11 @@ NiBlendAccumTransformInterpolator::~NiBlendAccumTransformInterpolator()
 bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform* kValue)
 {
     const NiQuatTransform* pAcc = &m_kAccumulatedTransformValue;
-    if (pAcc->IsMarkedInvalid())
+    if (pAcc->IsInvalid())
         return false;
     if (m_ucInterpCount == 1)
     {
-        *kValue = m_kAccumulatedTransformValue.CombineTransforms(m_pkAccumArray[m_ucSingleIdx].value);
+        *kValue = m_kAccumulatedTransformValue.HierApply(m_pkAccumArray[m_ucSingleIdx].value);
         return true;
     }
     *kValue = *pAcc;
@@ -281,7 +273,7 @@ void NiBlendAccumTransformInterpolator::CalculateSingleValue(float fTime, NiObje
         if (item.time > fTime)
         {
             NiQuatTransform& cycle = item.accum;
-            if (cycle.IsMarkedInvalid())
+            if (cycle.IsInvalid())
             {
                 float begin, end;
                 interp->GetInterpolatorTimeRange(begin, end);
@@ -290,11 +282,11 @@ void NiBlendAccumTransformInterpolator::CalculateSingleValue(float fTime, NiObje
                 NiQuatTransform last;
                 interp->UpdateTransform(end, pkInterpTarget, last);
                 NiQuatTransform inverse;
-                first.TransformBy(inverse);
-                cycle = last.CombineTransforms(inverse);
+                first.HierInvert(inverse);
+                cycle = last.HierApply(inverse);
             }
-            if (!m_kAccumulatedTransformValue.IsMarkedInvalid())
-                m_kAccumulatedTransformValue = m_kAccumulatedTransformValue.CombineTransforms(cycle);
+            if (!m_kAccumulatedTransformValue.IsInvalid())
+                m_kAccumulatedTransformValue = m_kAccumulatedTransformValue.HierApply(cycle);
         }
         interp->UpdateTransform(fTime, pkInterpTarget, item.value);
     }
@@ -327,10 +319,10 @@ unsigned char NiBlendAccumTransformInterpolator::AddInterpolatorItem(NiInterpola
         }
         else if (m_ucInterpCount == 2)
         {
-            if (!m_kAccumulatedTransformValue.IsMarkedInvalid() && !m_pkAccumArray[oldIndex].value.IsMarkedInvalid())
+            if (!m_kAccumulatedTransformValue.IsInvalid() && !m_pkAccumArray[oldIndex].value.IsInvalid())
             {
                 m_kAccumulatedTransformValue =
-                    m_kAccumulatedTransformValue.CombineTransforms(m_pkAccumArray[oldIndex].value);
+                    m_kAccumulatedTransformValue.HierApply(m_pkAccumArray[oldIndex].value);
             }
             InvalidateAccumulatedValue(m_pkAccumArray[oldIndex]);
         }
@@ -405,16 +397,16 @@ void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTra
         NiQuatTransform current;
         interpolator->UpdateTransform(time, target, current);
         NiQuatTransform inverse;
-        state->value.Invert(&inverse);
-        state->accum = inverse.CombineTransforms(static_cast<void*>(&last));
+        state->value.Invert(inverse);
+        state->accum = inverse * last;
         if (state->accum.m_kTranslate != -3.4028234663852886e38)
             RotateTranslation(state->rotation, state->accum);
         SetReferenceRotation(self->m_kAccumulatedTransformValue, first, state->rotation);
-        first.Invert(&inverse);
-        state->value = inverse.CombineTransforms(static_cast<void*>(&current));
+        first.Invert(inverse);
+        state->value = inverse * current;
         if (state->value.m_kTranslate != -3.4028234663852886e38)
             RotateTranslation(state->rotation, state->value);
-        state->accum = state->accum.CombineTransforms(static_cast<void*>(&state->value));
+        state->accum = state->accum * state->value;
         state->value = current;
     }
     else
@@ -422,8 +414,8 @@ void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTra
         NiQuatTransform current;
         interpolator->UpdateTransform(time, target, current);
         NiQuatTransform inverse;
-        state->value.Invert(&inverse);
-        state->accum = inverse.CombineTransforms(static_cast<void*>(&current));
+        state->value.Invert(inverse);
+        state->accum = inverse * current;
         if (state->accum.m_kTranslate != -3.4028234663852886e38)
             RotateTranslation(state->rotation, state->accum);
         state->value = current;
@@ -432,25 +424,6 @@ void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTra
     state->time = time;
 }
 
-struct PositionOps
-{
-    float x, y, z;
-    PositionOps operator*(float f) const
-    {
-        PositionOps result;
-        result.x = x * f;
-        result.y = y * f;
-        result.z = z * f;
-        return result;
-    }
-    PositionOps& operator+=(const PositionOps& other)
-    {
-        x = x + other.x;
-        y = y + other.y;
-        z = z + other.z;
-        return *this;
-    }
-};
 // Combines available accumulated transform components, copies the result to output, and returns false if none are available or the result is invalid.
 // @fnv 0x00a39960
 // src: XBOX_RETAIL_PDB 0x00a39960
@@ -463,12 +436,12 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
     float positionWeight = 1.0f;
     float current = 1.0f;
     NiQuaternion firstRotation(0.0f, 0.0f, 0.0f, 0.0f);
-    PositionOps kAccumulatedPosition = {};
+    float positionX = 0.0f, positionY = 0.0f, positionZ = 0.0f;
     bool rot = false;
     bool hasRotation = false;
     float z = 0.0f;
     bool item = false;
-    bool j = self->m_kAccumulatedTransformValue.IsMarkedInvalid();
+    bool j = self->m_kAccumulatedTransformValue.IsInvalid();
     if (j)
     {
         SetTransformTranslationAndRotation(self->m_kAccumulatedTransformValue);
@@ -486,11 +459,9 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
         if (kSourceTransform.m_kTranslate != -3.4028234663852886e38)
         {
             rot = true;
-            const PositionOps sourcePosition = {kSourceTransform.m_kTranslate, kSourceTransform.y, kSourceTransform.z};
-            const PositionOps kWeightedPosition = sourcePosition * temp;
-            kAccumulatedPosition.x = kAccumulatedPosition.x + kWeightedPosition.x;
-            kAccumulatedPosition.y += kWeightedPosition.y;
-            kAccumulatedPosition.z += kWeightedPosition.z;
+            positionX += kSourceTransform.m_kTranslate * temp;
+            positionY += kSourceTransform.y * temp;
+            positionZ += kSourceTransform.z * temp;
         }
         else
         {
@@ -534,13 +505,9 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
         if (rot)
         {
             const float fInvPositionWeight = 1.0f / positionWeight;
-            kAccumulatedPosition.x = fInvPositionWeight * kAccumulatedPosition.x;
-            const double inv = fInvPositionWeight;
-            kAccumulatedPosition.y = inv * kAccumulatedPosition.y;
-            kAccumulatedPosition.z = inv * kAccumulatedPosition.z;
-            kIter.m_kTranslate = kAccumulatedPosition.x;
-            kIter.y = kAccumulatedPosition.y;
-            kIter.z = kAccumulatedPosition.z;
+            kIter.m_kTranslate = fInvPositionWeight * positionX;
+            kIter.y = fInvPositionWeight * positionY;
+            kIter.z = fInvPositionWeight * positionZ;
         }
         if (hasRotation)
         {
@@ -561,8 +528,8 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
             if (current > 0.00001f)
                 kIter.m_fScale = (1.0f / current) * z;
         }
-        self->m_kAccumulatedTransformValue = self->m_kAccumulatedTransformValue.CombineTransforms(static_cast<void*>(&kIter));
-        if (self->m_kAccumulatedTransformValue.IsMarkedInvalid())
+        self->m_kAccumulatedTransformValue = self->m_kAccumulatedTransformValue * kIter;
+        if (self->m_kAccumulatedTransformValue.IsInvalid())
             return false;
         output = self->m_kAccumulatedTransformValue;
         return true;

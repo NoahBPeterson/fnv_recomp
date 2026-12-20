@@ -5,12 +5,6 @@
 #include "../../../../include/NiAccumItem.h"
 #include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 
-
-inline bool NiQuatTransform::IsMarkedInvalid() const
-{
-    return m_fScale == -3.4028234663852886e38 && qy == -3.4028234663852886e38 && m_kTranslate == -3.4028234663852886e38;
-}
-
 // @fnv 0x00a393c0
 // pdb: NiBlendAccumTransformInterpolator::RemoveInterpInfo | NiBlendAccumTransformInterpolator.obj | retail, object-file gap fill, high
 // pdb params: ucIndex
@@ -18,11 +12,11 @@ inline bool NiQuatTransform::IsMarkedInvalid() const
 void NiBlendAccumTransformInterpolator::RemoveInterpolatorAt(unsigned char idx)
 {
     if (m_ucInterpCount == 1 && idx == m_ucSingleIdx &&
-        !static_cast<const NiQuatTransform&>(m_kAccumulatedTransformValue).IsMarkedInvalid())
+        !m_kAccumulatedTransformValue.IsInvalid())
     {
         NiQuatTransform* value = &m_pkAccumArray[m_ucSingleIdx].value;
         if (!value->IsInvalid())
-            m_kAccumulatedTransformValue = m_kAccumulatedTransformValue.CombineTransforms(*value);
+            m_kAccumulatedTransformValue = m_kAccumulatedTransformValue.HierApply(*value);
     }
     bool active = m_pkInterpArray[idx].m_spControllerInterpolator.m_pObject != nullptr;
     NiBlendInterpolator::RemoveInterpolatorAt(idx);

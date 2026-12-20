@@ -40,6 +40,30 @@ SCALAR_BLEND_UPDATES = {
 }
 
 
+ACCUM_UPDATES = {
+    ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
+    ANIM + 'niquattransform.cpp': (
+        'NiQuaternion NiQuaternion::operator*(const NiQuaternion&',
+        'static NiQuatTransform ComposeTransforms(', 'static void InvertTransform(',
+        'NiQuatTransform NiQuatTransform::HierApply(', 'NiQuatTransform NiQuatTransform::operator*(',
+        'void NiQuatTransform::HierInvert(', 'void NiQuatTransform::Invert('),
+    ANIM + 'niblendaccumtransforminterpolator.cpp': (
+        '__forceinline void InvalidateAccumulatedValue(',
+        'unsigned char NiBlendAccumTransformInterpolator::AddInterpolatorItem(',
+        'bool NiBlendAccumTransformInterpolator::vf59(',
+        'void NiBlendAccumTransformInterpolator::CalculateSingleValue(',
+        'bool NiBlendAccumTransformInterpolator::StoreSingleValue(',
+        'static NiQuaternion TransformRotation(', 'static void SetRotation(',
+        'static void SetReferenceRotation(', 'static void RotateTranslation(',
+        '__forceinline void SetTransformTranslationAndRotation(',
+        'void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTransformInterpolator* self',
+        'bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransformInterpolator* self',
+        'bool NiBlendAccumTransformInterpolator::UpdateTransform('),
+    ANIM + 'niblendaccumtransforminterpolator_decl_variant.cpp': (
+        'void NiBlendAccumTransformInterpolator::RemoveInterpolatorAt(',),
+}
+
+
 PARTS = {
     'src/staging/blk_00a40000_o2.cpp': ('NiObject* NiObject::Clone()',),
     ANIM + 'niinterpolator.cpp': (
@@ -181,7 +205,7 @@ PARTS = {
     ANIM + 'niquattransform.cpp': (
         'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary(',
         'void NiQuatTransform::GetViewerStrings('),
-    ANIM + 'niquattransform.inl': ('NiQuatTransform::NiQuatTransform()',),
+    ANIM + 'niquattransform.inl': ('bool NiQuatTransform::IsInvalid(',),
     QUAT: ('inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
            'void NiQuaternion::LoadBinary(NiStream*', 'void NiQuaternion::MakeUnitLength(',
            'char* NiQuaternion::GetViewerString(', 'void NiColorA::LoadBinary('),
@@ -365,6 +389,12 @@ def run(reuse_headers):
     # Use the generated Win32 atomic call names for slot assignment.
     constants.append(section(ANIM + 'niblendinterpolator.cpp',
                              'NiBlendInterpolator__InterpArrayItem& NiBlendInterpolator__InterpArrayItem::operator=('))
+    constants.append(section(ANIM + 'niblendinterpolator.cpp', 'unsigned char NiBlendInterpolator::AddInterpolatorItem('))
+    constants.append(section(ANIM + 'niblendinterpolator.cpp', 'void NiBlendInterpolator::RemoveInterpolatorAt('))
+    constants.append(section(QUAT, 'constexpr NiQuaternion NiQuaternion::IDENTITY(', end=';'))
+    constants.append(section(ANIM + 'niquattransform.inl', 'NiQuatTransform::NiQuatTransform()', end='{}'))
+    constants.append(section('src/gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp',
+                             '__forceinline NiPoint3::NiPoint3(float', end='{}'))
     constants.append(section('src/gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp',
                              'inline bool NiPoint3::operator==(const NiPoint3& other) const'))
     constants.append(section(ANIM + 'niblendquaternioninterpolator.cpp',
@@ -398,7 +428,8 @@ def run(reuse_headers):
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void* __cdecl NiTrackSampling::AllocateStepBool('))
     constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void NiStepPosKey_DeleteArray('))
     (OUT / 'blend_stream_bodies.inl').write_text(
-        '\n'.join((*constants, selected_bodies(ROOT, PARTS), selected_bodies(ROOT, SCALAR_BLEND_UPDATES))),
+        '\n'.join((*constants, selected_bodies(ROOT, PARTS), selected_bodies(ROOT, SCALAR_BLEND_UPDATES),
+                   selected_bodies(ROOT, ACCUM_UPDATES))),
         encoding='latin1')
     image = OUT / 'blend-stream.exe'
     subprocess.run([

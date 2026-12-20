@@ -2549,36 +2549,6 @@ bool FUN_00a305e0_cls::Equals(const char* other)
     return strcmp(m_00, other) == 0;
 }
 
-static double DAT_010241b0 = -3.4028234663852886e+38;
-static float DAT_01096b8c = -3.4028234663852886e+38f;
-struct S_00a385d0_V3 {
-    float x, y, z;
-    S_00a385d0_V3 Neg() const { S_00a385d0_V3 r; r.x = -x; r.y = -y; r.z = -z; return r; }
-};
-struct S_00a385d0_Q { float a, b, c, d; };
-S_00a385d0_Q* __cdecl FUN_00a6dc00(S_00a385d0_Q* dst, const S_00a385d0_Q* src);
-
-struct S_00a385d0_T {
-    S_00a385d0_V3 pos;
-    S_00a385d0_Q rot;
-    float scale;
-    void InvertTransform(S_00a385d0_T* out);
-};
-
-// @fnv 0x00a385d0
-// pdb: NiTMapBase<DFALL<NiTMapItem<unsigned int,VertexDist> >,unsigned int,VertexDist>::GetNext | GlobalFunc.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiQuatTransform::Invert
-// pdb params: pos, key, val
-// pdb locals: bfound, ihashIndex, pkItem, pcompItem, i
-void S_00a385d0_T::InvertTransform(S_00a385d0_T* out) {
-    if (scale == DAT_010241b0) out->scale = DAT_01096b8c;
-    else out->scale = 1.0f / scale;
-    if (rot.b == DAT_010241b0) out->rot.b = DAT_01096b8c;
-    else { S_00a385d0_Q t; out->rot = *FUN_00a6dc00(&t, &rot); }
-    if (pos.x == DAT_010241b0) out->pos.x = DAT_01096b8c;
-    else out->pos = pos.Neg();
-}
-
 // FUN_00a3a730 : __thiscall, 27 bytes
 //   mov edx, [esp+8]
 //   mov eax, [ecx]

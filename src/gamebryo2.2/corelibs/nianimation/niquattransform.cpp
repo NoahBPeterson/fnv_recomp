@@ -1,11 +1,4 @@
-// gamebryo2.2/corelibs/nianimation/niquattransform.cpp: NiQuatTransform, QXform, QXformViewer, QXform2 (8 functions)
-
-// Preserve the existing point declarations used by this generated unit.
-#pragma include_alias("NiPoint3.h", "../../../../include/NiPoint3.h")
-#include "PointStorage.h"
 #include "../../../../include/NiMatrix3.h"
-
-
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiQuaternion.h"
@@ -14,12 +7,6 @@
 #include "fnv_native_stream_bytes.h"
 #include <float.h>
 
-// NiQuaternion copied as plain data: the original copies the four floats inline, while the shared class declares an
-// out-of-line operator=.
-struct NiQuaternionValue
-{
-    float m_fVectorX, m_fVectorY, m_fVectorZ, m_fScalarPart;
-};
 static constexpr float kInvalidTransformValue = -FLT_MAX;
 
 // Reads translation, rotation and scale from the stream; for older versions reads validity bytes and sets invalid components to kInvalidTransformValue.
@@ -74,72 +61,62 @@ Outer_00a2bdb0* __thiscall Outer_00a2bdb0::ClearInnerVector()
     return this;
 }
 
-extern NiPoint3 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-struct QXform
+// PC +0x10 is rotation X (qy in the recovered layout), not the scalar at +0x0C.
+// Both compositions require two valid inputs for each output channel.
+static NiQuatTransform ComposeTransforms(const NiQuatTransform& left, const NiQuatTransform& right, bool hierarchical)
 {
-    NiPoint3 m_kTranslate;
-    NiQuaternion m_kRotate;
-    float m_fScale;
-    QXform() : m_kTranslate(DAT_011a8400), m_kRotate(DAT_011f3704), m_fScale(kInvalidTransformValue)
-    {}
-    bool IsScaleValid() const
+    NiQuatTransform result;
+    float scale = 1.0f;
+    if (left.m_fScale != kInvalidTransformValue && right.m_fScale != kInvalidTransformValue)
     {
-        return m_fScale != -3.4028234663852886e38;
+        scale = left.m_fScale * right.m_fScale;
+        result.m_fScale = scale;
     }
-    bool IsRotateValid() const
+
+    NiMatrix3 rotation = NiMatrix3::IDENTITY;
+    if (left.qy != kInvalidTransformValue && right.qy != kInvalidTransformValue)
     {
-        return m_kRotate.m_fX != -3.4028234663852886e38;
+        NiQuaternion lhs(left.m_kRotate, left.qy, left.qz, left.qw);
+        NiQuaternion product = lhs * NiQuaternion(right.m_kRotate, right.qy, right.qz, right.qw);
+        product.MakeUnitLength();
+        result.m_kRotate = product.m_fW;
+        result.qy = product.m_fX;
+        result.qz = product.m_fY;
+        result.qw = product.m_fZ;
+        if (hierarchical)
+            lhs.ToRotationMatrix(rotation);
     }
-    bool IsTranslateValid() const
+
+    if (left.m_kTranslate != kInvalidTransformValue && right.m_kTranslate != kInvalidTransformValue)
     {
-        return m_kTranslate.x != -3.4028234663852886e38;
+        if (hierarchical)
+        {
+            // A38830 applies the raw left rotation and the product of both scales.
+            const NiPoint3 point = rotation * NiPoint3(right.m_kTranslate, right.y, right.z);
+            result.m_kTranslate = left.m_kTranslate + scale * point.x;
+            result.y = left.y + scale * point.y;
+            result.z = left.z + scale * point.z;
+        }
+        else
+        {
+            result.m_kTranslate = right.m_kTranslate + left.m_kTranslate;
+            result.y = right.y + left.y;
+            result.z = right.z + left.z;
+        }
     }
-    void MakeScaleInvalid()
-    {
-        m_fScale = kInvalidTransformValue;
-    }
-    void MakeRotateInvalid()
-    {
-        m_kRotate.m_fX = kInvalidTransformValue;
-    }
-    void MakeTranslateInvalid()
-    {
-        m_kTranslate.x = kInvalidTransformValue;
-    }
-    QXform ProcessAndReturnValue_00a38a00(const QXform& kTransform) const;
-};
+    return result;
+}
+
 // @fnv 0x00a38a00
-// src: GUESS 0x00a38a00 (confidence: low)
-// pdb: NiQuatTransform::operator* | NiQuatTransform.obj | retail, object-file gap fill, high
-// pdb params: kTransform
-// pdb locals: kDest, fScale, kTempRot
-QXform QXform::ProcessAndReturnValue_00a38a00(const QXform& kTransform) const
+NiQuatTransform NiQuatTransform::operator*(const NiQuatTransform& other) const
 {
-    QXform kResult;
-    if (IsScaleValid() && kTransform.IsScaleValid())
-        kResult.m_fScale = kTransform.m_fScale * m_fScale;
-    else
-        kResult.MakeScaleInvalid();
-    if (IsRotateValid() && kTransform.IsRotateValid())
-    {
-        NiQuaternion kRotate = m_kRotate * kTransform.m_kRotate;
-        kRotate.MakeUnitLength();
-        *(NiQuaternionValue*)&kResult.m_kRotate = *(NiQuaternionValue*)&kRotate;
-    }
-    else
-        kResult.MakeRotateInvalid();
-    if (IsTranslateValid() && kTransform.IsTranslateValid())
-    {
-        NiPoint3 kTranslate;
-        kTranslate.x = kTransform.m_kTranslate.x + m_kTranslate.x;
-        kTranslate.y = kTransform.m_kTranslate.y + m_kTranslate.y;
-        kTranslate.z = kTransform.m_kTranslate.z + m_kTranslate.z;
-        kResult.m_kTranslate = kTranslate;
-    }
-    else
-        kResult.MakeTranslateInvalid();
-    return kResult;
+    return ComposeTransforms(*this, other, false);
+}
+
+// @fnv 0x00a38830
+NiQuatTransform NiQuatTransform::HierApply(const NiQuatTransform& other) const
+{
+    return ComposeTransforms(*this, other, true);
 }
 
 // @fnv 0x00a38cb0
@@ -162,109 +139,6 @@ void NiQuatTransform::GetViewerStrings(NiViewerStringsArray* strings)
     }
     if (m_fScale != -FLT_MAX)
         AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fScale", m_fScale));
-}
-
-extern NiPoint3 DAT_011a8400;
-extern NiQuaternion DAT_011f3704;
-
-struct QMat3
-{
-    float m00;
-    float m01;
-    float m02;
-    float m10;
-    float m11;
-    float m12;
-    float m20;
-    float m21;
-    float m22;
-    NiPoint3 MulPoint(const NiPoint3& p) const;
-};
-extern const QMat3 kQMat3Identity;
-
-
-// Hands the scaled point back as plain point storage.
-inline PointStorage ScalePoint(float f, const NiPoint3& p)
-{
-    PointStorage r;
-    r.x = f * p.x;
-    r.y = f * p.y;
-    r.z = f * p.z;
-    return r;
-}
-
-struct QQuatRot
-{
-    void ToRotationMatrix(QMat3& m) const;
-};
-
-struct QXform2
-{
-    NiPoint3 m_kTranslate;
-    NiQuaternion m_kRotate;
-    float m_fScale;
-    QXform2() : m_kTranslate(DAT_011a8400), m_kRotate(DAT_011f3704), m_fScale(kInvalidTransformValue)
-    {}
-    bool IsScaleValid() const
-    {
-        return m_fScale != -3.4028234663852886e38;
-    }
-    bool IsRotateValid() const
-    {
-        return m_kRotate.m_fX != -3.4028234663852886e38;
-    }
-    bool IsTranslateValid() const
-    {
-        return m_kTranslate.x != -3.4028234663852886e38;
-    }
-    QXform2 NiQuatTransform_HierApply(const QXform2& kTransform) const;
-};
-
-// @fnv 0x00a38830
-// src: COMMUNITY 0x00a38830
-// pdb: NiQuatTransform::HierApply | NiQuatTransform.obj | retail, upstream name already matches, high
-// pdb params: kTransform
-// pdb locals: kDest, fScale, kRotate, kTempRot
-QXform2 QXform2::NiQuatTransform_HierApply(const QXform2& kTransform) const
-{
-    QXform2 kRes;
-    float fScale = 1.0f;
-    if (IsScaleValid() && kTransform.IsScaleValid())
-    {
-        float fNew = m_fScale * kTransform.m_fScale;
-        kRes.m_fScale = fNew;
-        fScale = fNew;
-    }
-    else
-    {
-        kRes.m_fScale = kInvalidTransformValue;
-    }
-    QMat3 kRot = kQMat3Identity;
-    if (IsRotateValid() && kTransform.IsRotateValid())
-    {
-        NiQuaternion kQ = m_kRotate * kTransform.m_kRotate;
-        kQ.MakeUnitLength();
-        *(NiQuaternionValue*)&kRes.m_kRotate = *(NiQuaternionValue*)&kQ;
-        ((const QQuatRot*)&m_kRotate)->ToRotationMatrix(kRot);
-    }
-    else
-    {
-        kRes.m_kRotate.m_fX = kInvalidTransformValue;
-    }
-    if (IsTranslateValid() && kTransform.IsTranslateValid())
-    {
-        PointStorage kS = ScalePoint(fScale, kRot.MulPoint(kTransform.m_kTranslate));
-        NiPoint3 kSum;
-        kSum.x = m_kTranslate.x + kS.x;
-        kSum.y = m_kTranslate.y + kS.y;
-        kSum.z = m_kTranslate.z + kS.z;
-        kRes.m_kTranslate = kSum;
-    }
-    else
-    {
-        kRes.m_kTranslate.x = kInvalidTransformValue;
-    }
-    return kRes;
 }
 
 // PC 0x00a38b60 saves the point, the snapped quaternion, then scale.
@@ -299,84 +173,59 @@ NiQuaternion NiQuaternion::operator*(const NiQuaternion& q) const
         m_fW * q.m_fZ + m_fZ * q.m_fW + m_fX * q.m_fY - m_fY * q.m_fX);
 }
 
-#include <string.h>
-struct QuatPoint
+// Inverse writes into an existing transform. Invalid channels change only
+// the marker component, leaving the other destination floats untouched.
+static void InvertTransform(const NiQuatTransform& source, NiQuatTransform& dest, bool hierarchical)
 {
-    float x, y, z;
-    QuatPoint()
-    {}
-    QuatPoint(float a, float b, float c) : x(a), y(b), z(c)
-    {}
-    QuatPoint operator-() const
+    float scale = 1.0f;
+    if (source.m_fScale == kInvalidTransformValue)
+        dest.m_fScale = kInvalidTransformValue;
+    else
     {
-        return QuatPoint(-x, -y, -z);
+        scale = 1.0f / source.m_fScale;
+        dest.m_fScale = scale;
     }
-    QuatPoint operator*(float fScale) const
-    {
-        QuatPoint kR;
-        kR.x = x * fScale;
-        kR.y = y * fScale;
-        kR.z = z * fScale;
-        return kR;
-    }
-};
-// NiMatrix3::operator*(const NiPoint3&) const, inlined here over this unit's QuatPoint.
-struct NiMatrix3_QuatPointView : public NiMatrix3
-{
-    QuatPoint operator*(const QuatPoint& kPt) const
-    {
-        QuatPoint kR;
-        kR.x = m_pEntry[0][0] * kPt.x + m_pEntry[0][1] * kPt.y + m_pEntry[0][2] * kPt.z;
-        kR.y = m_pEntry[1][0] * kPt.x + m_pEntry[1][1] * kPt.y + m_pEntry[1][2] * kPt.z;
-        kR.z = m_pEntry[2][0] * kPt.x + m_pEntry[2][1] * kPt.y + m_pEntry[2][2] * kPt.z;
-        return kR;
-    }
-};
-extern char DAT_011a9448;
-static const double DAT_010241b0 = -3.4028234663852886e+38;
-static const float DAT_01096b8c = -3.402823466e+38f;
-struct FUN_00a386a0_shell : NiQuatTransform
-{
-    void Inverse(NiQuatTransform& kDest);
-};
 
-// Computes the inverse transform into kDest by inverting scale, conjugating and rotating the quaternion, and transforming the translation.
-// @fnv 0x00a386a0
-// pdb: NiMatrix3::Inverse | GlobalFunc.obj | retail, upstream name already matches, medium
-// pdb note: debug build links it to NiQuatTransform::HierInvert
-// pdb locals: inv
-void FUN_00a386a0_shell::Inverse(NiQuatTransform& kDest)
+    NiMatrix3 rotation = NiMatrix3::IDENTITY;
+    if (source.qy == kInvalidTransformValue)
+        dest.qy = kInvalidTransformValue;
+    else
+    {
+        NiQuaternion inverse = NiQuaternion::UnitInverse(
+            NiQuaternion(source.m_kRotate, source.qy, source.qz, source.qw));
+        dest.m_kRotate = inverse.m_fW;
+        dest.qy = inverse.m_fX;
+        dest.qz = inverse.m_fY;
+        dest.qw = inverse.m_fZ;
+        if (hierarchical)
+            inverse.ToRotationMatrix(rotation);
+    }
+
+    if (source.m_kTranslate == kInvalidTransformValue)
+        dest.m_kTranslate = kInvalidTransformValue;
+    else if (hierarchical)
+    {
+        const NiPoint3 point = rotation * NiPoint3(-source.m_kTranslate, -source.y, -source.z);
+        dest.m_kTranslate = point.x * scale;
+        dest.y = point.y * scale;
+        dest.z = point.z * scale;
+    }
+    else
+    {
+        dest.m_kTranslate = -source.m_kTranslate;
+        dest.y = -source.y;
+        dest.z = -source.z;
+    }
+}
+
+// @fnv 0x00a385d0
+void NiQuatTransform::Invert(NiQuatTransform& dest) const
 {
-    float fInvScale = 1.0f;
-    if (m_fScale == DAT_010241b0)
-    {
-        kDest.m_fScale = DAT_01096b8c;
-    }
-    else
-    {
-        kDest.m_fScale = 1.0f / m_fScale;
-        fInvScale = kDest.m_fScale;
-    }
-    NiMatrix3 kRot = *(NiMatrix3*)&DAT_011a9448;
-    if (qy == DAT_010241b0)
-    {
-        kDest.qy = DAT_01096b8c;
-    }
-    else
-    {
-        NiQuaternion inverse = NiQuaternion::UnitInverse(NiQuaternion(m_kRotate, qy, qz, qw));
-        kDest.m_kRotate = inverse.m_fW;
-        kDest.qy = inverse.m_fX;
-        kDest.qz = inverse.m_fY;
-        kDest.qw = inverse.m_fZ;
-        inverse.ToRotationMatrix(kRot);
-    }
-    if (m_kTranslate == DAT_010241b0)
-    {
-        kDest.m_kTranslate = DAT_01096b8c;
-    }
-    else
-    {
-        *(QuatPoint*)&kDest.m_kTranslate = ((const NiMatrix3_QuatPointView&)kRot * -*(QuatPoint*)&m_kTranslate) * fInvScale;
-    }
+    InvertTransform(*this, dest, false);
+}
+
+// @fnv 0x00a386a0
+void NiQuatTransform::HierInvert(NiQuatTransform& dest) const
+{
+    InvertTransform(*this, dest, true);
 }

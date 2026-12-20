@@ -46,11 +46,12 @@ public:
     void SetScaleValid(bool valid);
     void MakeInvalid();
 
-    void Invert(NiQuatTransform* result);
-    void TransformBy(NiQuatTransform* result);
-    void TransformBy(NiQuatTransform& result);
-    NiQuatTransform CombineTransforms(void* kTransform);
-    NiQuatTransform CombineTransforms(const NiQuatTransform& kTransform);
+    // Accumulation uses the hierarchical pair for a single child; weighted
+    // deltas use componentwise translation with the ordinary pair.
+    void Invert(NiQuatTransform& dest) const;
+    void HierInvert(NiQuatTransform& dest) const;
+    NiQuatTransform operator*(const NiQuatTransform& other) const;
+    NiQuatTransform HierApply(const NiQuatTransform& other) const;
 
     void LoadBinary(NiStream* stream);
     void LoadBinary(NiStream& kStream);

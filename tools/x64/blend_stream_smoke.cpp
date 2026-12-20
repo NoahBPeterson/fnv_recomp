@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <memory>
 #include <type_traits>
 #include <vector>
@@ -77,12 +78,6 @@ static_assert(offsetof(NiBlendPoint3Interpolator, m_bValidValue) == 0x3c);
 // Fail on out-of-scope virtual calls and attempts to open files.
 #define UNTESTED(method) method { std::abort(); }
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
-UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
-UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
-UNTESTED(bool NiBlendAccumTransformInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&))
-UNTESTED(unsigned char NiBlendAccumTransformInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
-UNTESTED(void NiBlendAccumTransformInterpolator::RemoveInterpolatorAt(unsigned char))
-UNTESTED(bool NiBlendAccumTransformInterpolator::vf59(NiQuatTransform*))
 NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
 UNTESTED(void NiBoolInterpolator::Collapse())
@@ -1500,6 +1495,182 @@ void checkLegacy()
     assert(blend.m_fSingleTime == 8.f);
 }
 
+NiQuatTransform makeTransform(float x, float y = 0.f, float z = 0.f,
+                              NiQuaternion rotation = NiQuaternion::IDENTITY, float scale = 1.f)
+{
+    NiQuatTransform t;
+    t.m_kTranslate = x;
+    t.y = y;
+    t.z = z;
+    t.m_kRotate = rotation.m_fW;
+    t.qy = rotation.m_fX;
+    t.qz = rotation.m_fY;
+    t.qw = rotation.m_fZ;
+    t.m_fScale = scale;
+    return t;
+}
+
+void checkTransformMath()
+{
+    // A38830 rotates by the unnormalized left operand and scales by the product.
+    const auto left = makeTransform(1, 2, 3, NiQuaternion(1, 0, 0, 1), 2);
+    auto right = makeTransform(1, 0, 0, NiQuaternion(0, 1, 0, 0), 3);
+    auto hier = left.HierApply(right);
+    const auto ordinary = left * right;
+    for (const auto& result : {hier, ordinary}) {
+        assert(result.m_fScale == 6 && result.m_kRotate == 0 && result.qw == 0);
+        assert(std::fabs(result.qy - std::sqrt(0.5f)) < 1e-6f);
+        assert(std::fabs(result.qz - std::sqrt(0.5f)) < 1e-6f);
+    }
+    assert(hier.m_kTranslate == -5 && hier.y == 14 && hier.z == 3);
+    assert(ordinary.m_kTranslate == 2 && ordinary.y == 2 && ordinary.z == 3);
+    NiQuatTransform inverse;
+    left.HierInvert(inverse);
+    assert(inverse == makeTransform(-1.5f, 2, -1.5f, NiQuaternion(1, 0, 0, -1), 0.5f));
+    left.Invert(inverse);
+    assert(inverse == makeTransform(-1, -2, -3, NiQuaternion(1, 0, 0, -1), 0.5f));
+
+    right.qy = -FLT_MAX; // Rotation validity is X, not W.
+    hier = left.HierApply(right);
+    assert(hier.m_kTranslate == 7 && hier.y == 2 && hier.z == 3 && hier.m_fScale == 6 && hier.qy == -FLT_MAX);
+    right.m_fScale = -FLT_MAX;
+    hier = left.HierApply(right);
+    assert(hier.m_kTranslate == 2 && hier.y == 2 && hier.z == 3 && hier.m_fScale == -FLT_MAX && hier.qy == -FLT_MAX);
+    right.m_kTranslate = -FLT_MAX;
+    assert(right.IsInvalid() && left.HierApply(right).IsInvalid() && (left * right).IsInvalid());
+    for (bool hierarchical : {false, true}) {
+        inverse = makeTransform(1, 2, 3, NiQuaternion(4, 5, 6, 7), 8);
+        if (hierarchical)
+            right.HierInvert(inverse);
+        else
+            right.Invert(inverse);
+        assert(inverse == makeTransform(-FLT_MAX, 2, 3, NiQuaternion(4, -FLT_MAX, 6, 7), -FLT_MAX));
+    }
+}
+
+void checkAccumulatedUpdates()
+{
+    // The child records sample order; all accumulation and cycle logic is production code.
+    struct Track final : NiInterpolator {
+        explicit Track(float speed) : speed(speed) {}
+        float speed;
+        std::vector<float> samples;
+        bool IsTransformValueSupported() const override { return true; }
+        void GetInterpolatorTimeRange(float& begin, float& end) const override { begin = 0; end = 8; }
+        bool UpdateTransform(float time, NiObjectNET*, NiQuatTransform& value) override
+        {
+            samples.push_back(time);
+            value = makeTransform(time * speed);
+            return true;
+        }
+        void expect(std::initializer_list<float> times)
+        {
+            assert(samples == std::vector<float>(times));
+            samples.clear();
+        }
+    };
+    using Blend = NiBlendAccumTransformInterpolator;
+    using Update = bool (__thiscall*)(Blend*, float, NiObjectNET*, NiQuatTransform&);
+    using Add = unsigned char (__thiscall*)(Blend*, NiInterpolator*, float, char, float);
+    using Remove = void (__thiscall*)(Blend*, unsigned char);
+    using GetValue = bool (__thiscall*)(Blend*, NiQuatTransform*);
+    NiPointer<Track> a(new Track(1)), b(new Track(3));
+    Blend blend;
+    auto** table = *reinterpret_cast<void***>(&blend);
+    auto update = reinterpret_cast<Update>(table[35]);
+    auto add = reinterpret_cast<Add>(table[55]);
+    auto remove = reinterpret_cast<Remove>(table[56]);
+    auto get = reinterpret_cast<GetValue>(table[59]);
+    auto output = makeTransform(-10);
+    auto check = [&](float time, float position) {
+        assert(update(&blend, time, nullptr, output));
+        assert(blend.m_fLastTime == time && output == makeTransform(position));
+        NiQuatTransform cached;
+        assert(get(&blend, &cached) && cached == output);
+    };
+    assert(!get(&blend, &output) && !update(&blend, 1, nullptr, output));
+    assert(output == makeTransform(-10) && blend.m_fLastTime == 1);
+    Blend::ms_ucArrayGrowBy = 0;
+    assert(add(&blend, a, 1, 2, 1) == 0xff && !blend.m_bReset && a->m_uiRefCount == 1);
+    Blend::ms_ucArrayGrowBy = 2;
+    assert(add(&blend, a, 1, 2, 1) == 0 && blend.m_ucArraySize == 4 && blend.m_bReset);
+    assert(blend.m_pkSingleInterpolator == a.m_pObject && a->m_uiRefCount == 2);
+    check(2, 0);
+    assert(!blend.m_bReset && blend.m_kAccumulatedTransformValue == makeTransform(-2));
+    check(2, 0);
+    check(6, 4);
+    a->expect({2, 6});
+    check(1, 7);
+    a->expect({0, 8, 1});
+    assert(blend.m_pkAccumArray[0].accum == makeTransform(8));
+    check(0, 14);
+    a->expect({0}); // Cached cycle.
+    check(1, 15);
+    a->expect({1});
+
+    assert(add(&blend, b, 3, 2, 1) == 1 && b->m_uiRefCount == 2);
+    assert(blend.m_ucInterpCount == 2 && blend.m_ucSingleIdx == 0xff && !blend.m_pkSingleInterpolator);
+    assert(blend.m_kAccumulatedTransformValue == makeTransform(15));
+    for (unsigned i : {0u, 1u}) {
+        auto& state = blend.m_pkAccumArray[i];
+        assert(state.time == -FLT_MAX && state.value.IsInvalid() && state.accum.IsInvalid());
+    }
+    check(3, 15);
+    assert(blend.m_pkInterpArray[0].m_fNormalizedWeight == 0.25f);
+    assert(blend.m_pkInterpArray[1].m_fNormalizedWeight == 0.75f);
+    check(5, 20);
+    check(5, 20);
+    a->expect({3, 3, 5});
+    b->expect({3, 3, 5});
+    check(1, 30);
+    a->expect({8, 0, 1});
+    b->expect({8, 0, 1});
+    assert(blend.m_pkAccumArray[0].accum == makeTransform(4));
+    assert(blend.m_pkAccumArray[1].accum == makeTransform(12));
+
+    remove(&blend, 0);
+    assert(blend.m_bReset && a->m_uiRefCount == 1 && b->m_uiRefCount == 2);
+    assert(blend.m_ucSingleIdx == 1 && blend.m_pkSingleInterpolator == b.m_pObject);
+    const auto& state = blend.m_pkAccumArray[1];
+    assert(state.time == -FLT_MAX && state.value.IsInvalid() && state.accum.IsInvalid());
+    check(3, 30);
+    check(4, 33);
+    b->expect({3, 4});
+    remove(&blend, 1);
+    assert(b->m_uiRefCount == 1 && !blend.m_pkSingleInterpolator && !blend.m_ucInterpCount);
+    assert(get(&blend, &output) && output == makeTransform(33));
+
+    Blend managed(true, 0.f, 2);
+    assert(add(&managed, a, 1, 0, 1) == 0);
+    assert(!update(&managed, 100, nullptr, output) && output == makeTransform(33));
+    assert(managed.m_fLastTime == 100 && managed.m_bReset);
+    a->expect({});
+    managed.m_fSingleTime = 4;
+    assert(update(&managed, 101, nullptr, output) && output == makeTransform(0));
+    a->expect({4});
+    assert(add(&managed, b, 1, 0, 1) == 1);
+    managed.m_pkInterpArray[0].m_fLastEvaluationTime = 2;
+    assert(update(&managed, 102, nullptr, output) && output == makeTransform(0));
+    managed.m_pkInterpArray[0].m_fLastEvaluationTime = 5;
+    assert(update(&managed, 103, nullptr, output) && output == makeTransform(3));
+    assert(managed.m_pkAccumArray[1].time == -FLT_MAX && managed.m_fLastTime == 103);
+    a->expect({2, 2, 5});
+    b->expect({});
+
+    // Single samples apply the parent's rotation and scale. Multi-track deltas
+    // are already rotated into the reference frame and must only be added.
+    Blend turned;
+    const NiQuaternion halfTurn(0, 0, 0, 1);
+    turned.m_kAccumulatedTransformValue = makeTransform(10, 0, 0, halfTurn, 2);
+    assert(add(&turned, a, 1, 0, 1) == 0);
+    assert(update(&turned, 0, nullptr, output) && output == makeTransform(10, 0, 0, halfTurn, 2));
+    assert(update(&turned, 1, nullptr, output) && output == makeTransform(8, 0, 0, halfTurn, 2));
+    assert(get(&turned, &output) && output == makeTransform(8, 0, 0, halfTurn, 2));
+    assert(add(&turned, b, 1, 0, 1) == 1 && turned.m_kAccumulatedTransformValue == output);
+    assert(update(&turned, 2, nullptr, output) && output == makeTransform(8, 0, 0, halfTurn, 2));
+    assert(update(&turned, 3, nullptr, output) && output == makeTransform(6, 0, 0, halfTurn, 2));
+}
+
 void checkAccumulatedObject()
 {
     using Blend = NiBlendAccumTransformInterpolator;
@@ -1940,6 +2111,9 @@ int main()
     checkPointBlend();
     std::puts("Win32 Point3 blend: factory, XYZ streams, clone byte, slot 37 and reciprocal scaling passed");
     checkLegacy();
+    checkTransformMath();
+    checkAccumulatedUpdates();
+    std::puts("Win32 accumulated blend: hierarchical and plain transforms, add/remove, rewind and managed updates passed");
     checkAccumulatedObject();
     checkAccumulated(false);
     checkAccumulated(true);
