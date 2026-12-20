@@ -223,7 +223,6 @@ struct GlobalObject_0044fae0
     void WaitForTasksDuringRendering();
 };
 extern GlobalObject_0044fae0 g_011d5df8;
-extern unsigned char treeCloneActive;
 struct TreeCloneProcess
 {
     unsigned int unk00, unk04, unk08, unk0c, unk10, unk14, unk18;

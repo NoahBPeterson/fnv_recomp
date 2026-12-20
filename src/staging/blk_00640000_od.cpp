@@ -34,28 +34,7 @@
 #include "../../include/BGSTerrainManager.h"
 #include "../../include/FaceGenMatrix.h"
 
-struct FUN_006427a0_Class
-{
-    void SetValue(float value);
-};
 
-// @fnv 0x006427a0
-void FUN_006427a0_Class::SetValue(float value)
-{
-    *(float*)((char*)this + 0x98) = value;
-}
-
-struct FUN_00642890_Class
-{
-    void Sun_StopSunOcclusion();
-};
-
-// @fnv 0x00642890
-// src: XBOX_PDB 0x00642890
-void FUN_00642890_Class::Sun_StopSunOcclusion()
-{
-    ((char*)this)[0x24] = 0;
-}
 
 
 extern Setting g_011ce00c;
@@ -1353,28 +1332,6 @@ struct Flt
     operator unsigned int();
 };
 
-struct FUN_00b64d60_Class
-{
-    void __thiscall UpdateQueries();
-};
-
-struct FUN_00642860_Class
-{
-    void Sun_StartSunOcclusion();
-};
-
-// Sets the byte at offset 0x24 to 1, then reads a pointer at 0x28 and, if non-null, calls its UpdateQueries method.
-// @fnv 0x00642860
-// src: COMMUNITY 0x00642860
-// pdb: Sun::StartSunOcclusion | Sun.obj | debug, upstream name already matches, high
-// pdb locals: paccum
-void FUN_00642860_Class::Sun_StartSunOcclusion()
-{
-    *reinterpret_cast<unsigned char*>(this + 0x24) = 1;
-    unsigned int p = reinterpret_cast<Flt*>(this + 0x28)->operator unsigned int();
-    if (p)
-        reinterpret_cast<FUN_00b64d60_Class*>(reinterpret_cast<void*>(p))->UpdateQueries();
-}
 
 extern Setting originalRuntimeFloatSetting332;
 extern Setting originalRuntimeFloatSetting333;
@@ -3576,40 +3533,6 @@ unsigned int FUN_0065f6e0_Class::GetNestedValue()
     return m8.std_allocator_char_max_size();
 }
 
-extern const char DAT_0104f2ac;
-struct FUN_00404eb0
-{
-    int state;
-    FUN_00404eb0(int memContext, int overridable, const char* source, int aiLine);
-    ~FUN_00404eb0();
-};
-struct FUN_00508050
-{
-    float FUN_00508050_value();
-};
-struct FUN_00559450
-{
-    FUN_00508050* FUN_00559450_value();
-};
-struct FUN_006427c0_Class
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24;
-    FUN_00559450 unk28;
-    float Sun_GetSunOcclusionPercent();
-};
-// Returns the value from the object obtained via unk28, or 0.0f if that object is null.
-// @fnv 0x006427c0
-// src: COMMUNITY 0x006427c0
-// pdb: Sun::GetSunOcclusionPercent | Sun.obj | debug, upstream name already matches, high
-// pdb locals: tempMemContext, paccum
-float FUN_006427c0_Class::Sun_GetSunOcclusionPercent()
-{
-    FUN_00404eb0 scope(0x21, 1, &DAT_0104f2ac, 0x235);
-    FUN_00508050* value = unk28.FUN_00559450_value();
-    if (value)
-        return value->FUN_00508050_value();
-    return 0.0f;
-}
 
 struct Value_006428b0
 {
@@ -7821,12 +7744,12 @@ bool BSFaceGenModel::CloneTriBasedGeom(NiPointer<NiTriBasedGeom>& out)
     out->ReplaceModelData(spModelData);
 
     NiSkinInstance* pObjectInstance = out->GetSkinInstance();
-    if (pObjectInstance && pObjectInstance->NiObjectNET_GetControllers())
+    if (pObjectInstance && pObjectInstance->GetSkinPartition())
     {
         NiPointer<NiObject> spPartitionCopy(0);
-        pObjectInstance->NiObjectNET_GetControllers()->ResolveObjectPointer(spPartitionCopy);
+        pObjectInstance->GetSkinPartition()->ResolveObjectPointer(spPartitionCopy);
         spSkinPartition = (NiSkinPartition*)(NiObject*)spPartitionCopy;
-        pObjectInstance->BSMultiBound_SetShape(spSkinPartition);
+        pObjectInstance->SetSkinPartition(spSkinPartition);
     }
 
     FUN_006624c0* pExtra3 = new FUN_006624c0(out, pMeshData->unk14, pMeshData->unk18);

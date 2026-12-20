@@ -402,7 +402,6 @@ struct Grid_8cc740
 void __cdecl FUN_00458620(NiPoint3* pkOut, const Rotation_8cc740* pkRot);
 
 extern NiMatrix3 DAT_011a9448;
-extern NiPoint3 DAT_011a9478;
 extern NiPoint3 DAT_011f426c;
 extern Grid_8cc740* DAT_011dea10;
 extern float DAT_01085910;
@@ -576,7 +575,7 @@ void Owner_8cc740::ArrowProjectile_CollideTerrain(const NiPoint3& aContactPoint,
         if (kRot.hkVector4_getSimdAt(0).EvaluateValue_004586d0() == -DAT_01085910)
         {
             if (GetNode())
-                m_pUserData->m_kValue = GetNode()->NiAVObject_GetWorldRotate()->operator*(DAT_011a9478 * m_fScale);
+                m_pUserData->m_kValue = GetNode()->NiAVObject_GetWorldRotate()->operator*(NiPoint3::UNIT_Y * m_fScale);
         }
         else
             FUN_00458620(&m_pUserData->m_kValue, &kRot);
@@ -623,7 +622,6 @@ void Owner_8cc740::ArrowProjectile_CollideTerrain(const NiPoint3& aContactPoint,
         EffectSetting_SetAreaSound(3);
 }
 
-extern NiPoint3 xg_11a9478;
 extern NiMatrix3 xg_11a9448;
 extern const float xg_1085910;
 union __declspec(align(16)) xM128
@@ -817,7 +815,7 @@ void xActor::ArrowProjectile_Bounce(const NiPoint3& aContactPoint, const NiPoint
         if (V.hkVector4_getSimdAt(0).EvaluateValue_004586d0() == -xg_1085910)
         {
             if (FUN_1d0())
-                m_88->m_1c = FUN_1d0()->NiAVObject_GetWorldRotate()->operator*(xg_11a9478 * m_98);
+                m_88->m_1c = FUN_1d0()->NiAVObject_GetWorldRotate()->operator*(NiPoint3::UNIT_Y * m_98);
         }
         else
             xFUN_00458620(&m_88->m_1c, &V);
@@ -826,7 +824,6 @@ void xActor::ArrowProjectile_Bounce(const NiPoint3& aContactPoint, const NiPoint
 }
 
 namespace fnv_008ccfb0 {
-extern NiPoint3 xg_11a9478;
 extern NiMatrix3 xg_11a9448;
 extern const float xg_1085910;
 union __declspec(align(16)) xM128
@@ -1014,7 +1011,7 @@ void xActor::ArrowProjectile_Simulate(int apCollidee)
             if (V.hkVector4_getSimdAt(0).EvaluateValue_004586d0() == -xg_1085910)
             {
                 if (FUN_1d0())
-                    m_88->m_1c = FUN_1d0()->NiAVObject_GetWorldRotate()->operator*(xg_11a9478 * m_98);
+                    m_88->m_1c = FUN_1d0()->NiAVObject_GetWorldRotate()->operator*(NiPoint3::UNIT_Y * m_98);
             }
             else
                 xFUN_00458620(&m_88->m_1c, &V);

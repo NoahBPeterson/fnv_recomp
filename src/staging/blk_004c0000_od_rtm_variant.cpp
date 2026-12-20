@@ -362,11 +362,6 @@ extern bool DAT_011a9594;
 void NiSourceTexture_SetUsePreloading(bool value);
 extern unsigned char DAT_011f9180;
 void BSShaderManager_EnableUseRefractionShader(unsigned char value);
-extern int DAT_011f91c0;
-extern int DAT_011f948c;
-unsigned int __cdecl BSStringCapacityMaximum(unsigned int a, unsigned int b);
-unsigned int __cdecl FUN_0042f5a0(unsigned int a, unsigned int b);
-void __cdecl SetBSStringCapacity(unsigned int a);
 extern int DAT_011f916c;
 void __cdecl BSShaderManager_SetMaxShadowMaps(int value);
 struct TgtOps

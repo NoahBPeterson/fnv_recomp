@@ -447,7 +447,7 @@ float ComputeDirectionalFalloff(Actor* actor, S_00828dc0_Obj* obj)
     float high = DAT_01013d84;
     float delta[sizeof(NiPoint3) / sizeof(float)];
     obj->SubtractIntoVector(reinterpret_cast<NiPoint3*>(delta), (int)static_cast<const Actor*>(actor)->GetPos());
-    float dist = reinterpret_cast<NiPoint3*>(delta)->FUN_00457990();
+    float dist = reinterpret_cast<NiPoint3*>(delta)->ComputeMagnitude();
     float scale = 1.0f;
     if (dist < low)
         scale = dist / low;

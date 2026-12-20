@@ -10,7 +10,8 @@ class NiBlendBoolInterpolator : public NiBlendInterpolator
 public:
     NiBlendBoolInterpolator(bool onlyUseHighestWeight, float weightThreshold, unsigned char arraySize);
 
-    virtual void LoadBinary(NiStream& kStream);
+    void LoadBinary(NiStream& kStream) override;
+    void SaveBinary(NiStream& kStream) override;
     virtual bool UpdateBool(float time, NiObjectNET* target, bool& value);
 
     bool Update(float fTime, NiObjectNET* pkInterpTarget, bool& bValue);

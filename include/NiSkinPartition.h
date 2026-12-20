@@ -1,8 +1,9 @@
 #pragma once
 
 #include "NiObject.h"
+#include <cstddef>
 
-// pdb: class NiSkinPartition, size 0x10 (here 0x8), bases: NiObject, 2 members
+// pdb: class NiSkinPartition, size 0x10, bases: NiObject, 2 members
 class NiSkinPartition : public NiObject
 {
 public:
@@ -25,4 +26,13 @@ public:
 
         unsigned int GetStripLengthSum();
     };
+
+    // PC 0xa83c30/0xa83ce0 stream the count and then iterate this array.
+    unsigned int m_uiPartitions;
+    Partition* m_pkPartitions;
 };
+
+#if !defined(_WIN64)
+static_assert(sizeof(NiSkinPartition) == 0x10 && sizeof(NiSkinPartition::Partition) == 0x2c);
+static_assert(offsetof(NiSkinPartition, m_uiPartitions) == 8 && offsetof(NiSkinPartition, m_pkPartitions) == 0xc);
+#endif

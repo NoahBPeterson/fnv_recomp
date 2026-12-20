@@ -26,7 +26,7 @@ struct FUN_0096aca0_shell : Arr
     void ResizeAndClear(int b);
 };
 
-extern __declspec(thread) int g_tlsMemContext;
+#include "../../../../include/AutoMemContext.h"
 extern void* bhkDashpotAction_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012685c8 (old: DAT_012685c8/g_012685c8)
 void* __cdecl NiViewerStrings_NiGetViewerString_Title(void*);
 
@@ -37,18 +37,6 @@ struct PrimitiveStringArray
     unsigned short capacity_at_08, size_at_0a, used_at_0c, growth_at_0e;
     void FUN_0096ad30(unsigned int);
     void FUN_0096ae90(unsigned int, void*&);
-};
-struct MemoryContextScope
-{
-    int previous;
-    __forceinline MemoryContextScope() : previous(g_tlsMemContext)
-    {
-        g_tlsMemContext = 16;
-    }
-    __forceinline ~MemoryContextScope()
-    {
-        g_tlsMemContext = previous;
-    }
 };
 struct __declspec(align(16)) ScalarVector4
 {
@@ -77,7 +65,7 @@ struct HavokOperation
 // pdb locals: tempMemContext, ci
 void HavokOperation::bhkDashpotAction_GetViewerStrings(PrimitiveStringArray* apStrings)
 {
-    MemoryContextScope context;
+    ::AutoMemContext context(16);
     bhkBinaryAction_GetViewerStrings(apStrings);
     void* entry = NiViewerStrings_NiGetViewerString_Title(bhkDashpotAction_ms_RTTI);
     unsigned int index = apStrings->size_at_0a;

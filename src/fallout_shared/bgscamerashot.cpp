@@ -5,6 +5,7 @@ extern "C" const float DAT_0101e2bc;
 // fallout_shared/bgscamerashot.cpp: BGSCameraShot (16 functions)
 
 #include "layout_support.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/BGSImpactData.h"
 #include "../../include/CombatProcedure.h"
 #include "../../include/FileEntryList.h"
@@ -15,6 +16,11 @@ extern "C" const float DAT_0101e2bc;
 #include "../../include/BSSoundHandle.h"
 #include "../../include/NiUpdateData.h"
 #include "../../include/NiPoint3.h"
+#include "../../include/NiTransformInterpolator.h"
+#include "NiCamera.h"
+#include "NiNode.h"
+#include "SceneGraph.h"
+#include "fnv_startup_scene.h"
 
 #include "bgscamerashot_decls.h"
 #include "../../include/BGSCameraShot.h"
@@ -365,8 +371,6 @@ extern float DAT_011ca730;
 extern float DAT_011ca734;
 extern NiPoint3 DAT_011ca7a8;
 extern NiPoint3 DAT_011ca75c;
-extern int DAT_011f4a18;
-extern int DAT_011f3714;
 extern int DAT_011f3e50;
 extern int DAT_011f3e48;
 
@@ -376,10 +380,8 @@ void __cdecl BSUtils_SetPhaseRecurse(void*, float);
 
 struct CamNodeX
 {
-    void* NiObjectNET_GetController(void*);
     void NiAVObject_Update(void*);
     NiPoint3* GetTranslate_0043c490();
-    int NiNode_GetAtChecked(int);
 };
 struct NodePtrObj
 {
@@ -449,22 +451,7 @@ struct LookupObj
 };
 struct Lookup2
 {
-    int NiTransformInterpolator_GetRotData(int*, int*, unsigned char*);
     bool NiPathInterpolator_GetFollow();
-};
-struct St28
-{
-    int f00;
-    float f04;
-    float f08;
-    int f0c;
-    int f10;
-    int f14;
-    int f18;
-};
-struct FoundObj
-{
-    St28* FUN_0045bbe0();
 };
 struct Glob79c
 {
@@ -511,15 +498,13 @@ extern PlayerObj_bgscamerashot* DAT_011dea3c;
 // pdb locals: pcurrentCommand, pcamera, vatsFrustum, UpdateData, ptransController, pinterp, ptrans, pinterpController, ppath, uiNumKeys, eRotType, ucSize, pkRotKeys, soundHand
 void BGSCameraShot::InitCamera(void* apTargetRef, int aeZoom)
 {
-    void* myFoundPtr;
     if (TESModel::GetModelLength())
     {
         ((NodePtrObj*)&spCameraNode)->FUN_0066b0d0((void*)g_modelLoader->ModelLoader_LoadFile(GetModelFilePath(), 0, 1, 1, 0, 0));
     }
-    myFoundPtr = ((NodePtrObj*)&spCameraNode)->Modelloader_GetReferencedThis()
-                     ? NiObject_DynamicCast(&DAT_011f4a18, (void*)((NodePtrObj*)&spCameraNode)->Modelloader_GetReferencedThis()->NiNode_GetAtChecked(0))
-                     : 0;
-    if (!myFoundPtr)
+    auto* cameraNode = reinterpret_cast<NiNode*>(((NodePtrObj*)&spCameraNode)->Modelloader_GetReferencedThis());
+    auto* child = cameraNode ? cameraNode->NiNode_GetAtChecked(0u) : nullptr;
+    if (!child || !child->IsKindOfType(&NiCamera::ms_kRTTI))
     {
         Warning_005b5e40(
             "DEFAULT: VATS Camera '%s' doesn't have an NiCamera as the first child. This camera will not be used.",
@@ -537,7 +522,8 @@ void BGSCameraShot::InitCamera(void* apTargetRef, int aeZoom)
         ((NodePtrObj*)&spCameraNode)->Modelloader_GetReferencedThis()->NiAVObject_Update(&auxPtr);
         if ((signed char)cCameraHasRotation == -1 && !bCameraIsKillCam)
         {
-            void* queriedVal = ((NodePtrObj*)&spCameraNode)->Modelloader_GetReferencedThis()->NiObjectNET_GetController(&DAT_011f3714);
+            auto* scene = reinterpret_cast<NiAVObject*>(((NodePtrObj*)&spCameraNode)->Modelloader_GetReferencedThis());
+            void* queriedVal = scene->GetController(&NiControllerTypes::SingleInterp);
             if (queriedVal)
             {
                 void* clonePtr = queriedVal;
@@ -546,12 +532,11 @@ void BGSCameraShot::InitCamera(void* apTargetRef, int aeZoom)
                 void* myAltPtr = 0;
                 if (altObj2Val)
                 {
-                    int resA;
-                    int chkBPtr;
-                    unsigned char flagCX;
-                    int answer = ((Lookup2*)altObj2Val)->NiTransformInterpolator_GetRotData(&resA, &chkBPtr, &flagCX);
-                    (void)answer;
-                    if (resA)
+                    unsigned int count;
+                    NiAnimationKey::KeyType type;
+                    unsigned char stride;
+                    static_cast<NiTransformInterpolator*>(altObj2Val)->GetRotData(count, type, stride);
+                    if (count)
                     {
                         cCameraHasRotation = 1;
                     }
@@ -574,9 +559,8 @@ void BGSCameraShot::InitCamera(void* apTargetRef, int aeZoom)
         {
             Warning_005b5e40("DEFAULT: VATS Camera '%s' doesn't have any position data.", GetModelFilePath());
         }
-        St28 attrs2;
-        attrs2 = *((FoundObj*)myFoundPtr)->FUN_0045bbe0();
-        if (attrs2.f08 / attrs2.f04 < (double)0.74f)
+        const NiFrustum& view = static_cast<NiCamera*>(child)->GetViewFrustum();
+        if (view.top / view.right < (double)0.74f)
         {
             Warning_005b5e40("DEFAULT: VATS Camera '%s' has a bad FOV that was not created for a 4x3 aspect ratio.",
                          GetModelFilePath());
@@ -639,16 +623,6 @@ struct M3
 {
     float m[9];
 };
-struct Frus
-{
-    float left;
-    float right;
-    float top;
-    float bottom;
-    float nearPlane;
-    float farPlane;
-    bool orthographic;
-};
 struct Host56
 {
     M3 TESObjectREFR_GetOrientation();
@@ -661,24 +635,10 @@ struct Node60
     const NiPoint3& NiAVObject_GetWorldTranslate();
     Host56* NiAVObject_GetRotate_006a9540();
 };
-struct Prop
-{
-    const Frus& FUN_0045bbe0();
-};
-struct Anim
-{
-    const Frus& FUN_0045bbe0();
-    void FUN_00a6faf0(Frus*);
-};
-struct MidX
-{
-    Anim* FUN_006629f0();
-};
 struct Node6c
 {
     void NiAVObject_Update(const NiUpdateData&);
     const NiPoint3& GetTranslate_0043c490();
-    Prop* NiNode_GetAtChecked(int);
 };
 struct NiPtr60
 {
@@ -696,7 +656,6 @@ struct Rend
     unsigned int FUN_004dee70();
 };
 Rend* __cdecl NiXenonRenderer_GetRenderer();
-MidX* __cdecl Main_GetWorldSceneGraph();
 struct GObj
 {
     virtual void w000();
@@ -936,19 +895,20 @@ void BGSCameraShot::Update(float afTime)
                         DAT_011e0808 = DAT_011ca75c + DAT_011ca7a8 * DAT_011ca730;
                 }
             }
-            Prop* pCam = ((NiPtr6c*)&spCameraNode)->Modelloader_GetReferencedThis()->NiNode_GetAtChecked(0);
+            auto* cameraNode = reinterpret_cast<NiNode*>(((NiPtr6c*)&spCameraNode)->Modelloader_GetReferencedThis());
+            auto* pCam = static_cast<NiCamera*>(cameraNode->NiNode_GetAtChecked(0u));
             if (pCam)
             {
-                Frus kOrigFrustum = pCam->FUN_0045bbe0();
-                Anim* pMainCamera = Main_GetWorldSceneGraph()->FUN_006629f0();
-                Frus kFrustum = pMainCamera->FUN_0045bbe0();
+                const NiFrustum kOrigFrustum = pCam->GetViewFrustum();
+                NiCamera* pMainCamera = FnvStartup::WorldScene()->GetCamera();
+                NiFrustum kFrustum = pMainCamera->GetViewFrustum();
                 float scale =
                     (double)NiXenonRenderer_GetRenderer()->FUN_004dee10() / (double)NiXenonRenderer_GetRenderer()->FUN_004dee70() / 1.3333334f;
                 kFrustum.left = kOrigFrustum.left * scale;
                 kFrustum.right = kOrigFrustum.right * scale;
                 kFrustum.top = kOrigFrustum.top;
                 kFrustum.bottom = kOrigFrustum.bottom;
-                pMainCamera->FUN_00a6faf0(&kFrustum);
+                pMainCamera->UpdateViewFrustum(kFrustum);
             }
         }
     }

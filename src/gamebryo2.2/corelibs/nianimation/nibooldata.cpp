@@ -48,14 +48,13 @@ void NiBoolData::SetColorKeys(BooleanKey* keys, unsigned int numKeys, NiAnimatio
     }
 }
 
-void __cdecl NiAnimationKey_GuaranteeKeyAtStartAndEnd(unsigned int, unsigned int, void*&, unsigned int&, float, float);
 // These entry points use ECX for the shared object and retain the original stack arguments.
 // The shared class does not yet declare these NiBoolData operations.
 // @fnv 0x00a537a0
 void __fastcall GuaranteeBoolKeys(NiBoolData* data, void*, float m_fStartTime, float m_fMaximumDistance)
 {
     void* pkKeys = data->m_pkKeys;
-    NiAnimationKey_GuaranteeKeyAtStartAndEnd(5, data->m_eType, pkKeys, data->m_uiNumKeys, m_fStartTime, m_fMaximumDistance);
+    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::BOOLKEY, data->m_eType, pkKeys, data->m_uiNumKeys, m_fStartTime, m_fMaximumDistance);
     data->m_pkKeys = static_cast<BooleanKey*>(pkKeys);
 }
 
@@ -162,10 +161,6 @@ void __fastcall SaveBoolData(NiBoolData* data, void*, NiStream& stream)
     }
 }
 
-void __cdecl NiAnimationKey_CopySequence(unsigned int eContent, NiAnimationKey::KeyType eType, BooleanKey* pkOrigKeys,
-                          unsigned int uiOrigNumKeys, float fStartTime, float fEndTime, BooleanKey** pkNewKeys,
-                          unsigned int* uiNewNumKeys);
-
 // Clones this NiBoolData, processes its keys with the requested time range when present, and assigns the result to output.
 // @fnv 0x00a53910
 // pdb: NiBoolData::ReplaceAnim | NiBoolData.obj | retail, object-file run extension, low
@@ -182,10 +177,10 @@ void __fastcall CloneBoolDataForTimeRange(NiBoolData* data, void*, float startTi
 
     if (data->m_uiNumKeys > 0)
     {
-        BooleanKey* keys = 0;
+        void* keys = nullptr;
         unsigned int count = 0;
-        NiAnimationKey_CopySequence(5, data->m_eType, data->m_pkKeys, data->m_uiNumKeys, startTime, endTime, &keys, &count);
-        copy->SetColorKeys(keys, count, data->m_eType);
+        NiAnimationKey::CopySequence(NiAnimationKey::BOOLKEY, data->m_eType, data->m_pkKeys, data->m_uiNumKeys, startTime, endTime, keys, count);
+        copy->SetColorKeys(static_cast<BooleanKey*>(keys), count, data->m_eType);
     }
 
     NiBoolData* previous = output.m_pObject;

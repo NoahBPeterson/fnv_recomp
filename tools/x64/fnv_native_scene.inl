@@ -1,5 +1,6 @@
 // Native implementation of BSSceneGraph (0x00c517b0) and SceneGraph (0x00878610).
 #include <cstdio>
+#include "NiStream.h"
 #include "fnv_startup_scene.h"
 #include "fnv_scene_projection.h"
 #include "fnv_setting_globals.h"

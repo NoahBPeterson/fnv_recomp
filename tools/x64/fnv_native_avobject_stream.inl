@@ -2,6 +2,8 @@
 #include "NiCollisionObject.h"
 #include "NiProperty.h"
 #include "NiAVObjectPropertyLink.h"
+#include "NiPropertyState.h"
+#include "RecursiveSpinLock.h"
 #include "NiTListItem.h"
 #include "fnv_native_stream_bytes.h"
 
@@ -28,6 +30,51 @@ NiAVObject::~NiAVObject()
 {
     FreeProperties(*this);
     _NiFree_00aa10f0(m_kWorldBound);
+}
+
+// @fnv 0x0062bc90
+void NiAVObject::AssignCollisionObject(NiCollisionObject* collision)
+{
+    m_spCollisionObject = collision;
+    auto* attached = m_spCollisionObject.m_pObject;
+    if (attached && attached->m_pkSceneObject != this)
+        attached->SetSceneObject(this);
+}
+
+// @fnv 0x00a5abe0
+void __stdcall NiAVObject::CloneProperties(NiAVObject* dest,
+    const NiTPointerList<NiPointer<NiProperty>>& list, CloningProcess& process)
+{
+    NiPropertyState::ms_kPropertyLock.Lock(nullptr);
+    struct UnlockOnExit {
+        ~UnlockOnExit() { NiPropertyState::ms_kPropertyLock.Unlock(); }
+    } unlock;
+
+    // The PC walks backwards and prepends. Repeated types must keep
+    // their original order; a shared clone can have a different type.
+    for (auto* link = list.m_pkTail; link; ) {
+        auto* source = link->m_element.m_pObject;
+        link = link->m_pkPrev;
+        if (!source || static_cast<int>(source->GetType()) >= NiProperty::COUNT)
+            continue;
+        auto* copy = static_cast<NiProperty*>(source->CreateSharedClone(process));
+        if (static_cast<int>(copy->GetType()) >= NiProperty::COUNT)
+            continue;
+        NiPointer<NiProperty> retained(copy);
+        AddPropertyLink(*dest, *copy);
+    }
+}
+
+// @fnv 0x00a5ac90
+void NiAVObject::CopyMembers_00a5ac90(NiAVObject* dest, CloningProcess& process)
+{
+    NiObjectNET::CopyMemberData(dest, process);
+    dest->m_uFlags = m_uFlags | 0x80000u;
+    dest->m_kLocal = m_kLocal;
+    if (m_kPropertyList.m_kItemCount.m_uiCount)
+        CloneProperties(dest, m_kPropertyList, process);
+    if (auto* collision = m_spCollisionObject.m_pObject)
+        dest->AssignCollisionObject(static_cast<NiCollisionObject*>(collision->MakeClone(process)));
 }
 
 void NiAVObject::LoadBinary(NiStream& stream)

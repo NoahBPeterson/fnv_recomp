@@ -3,6 +3,7 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from itertools import combinations
 import json
 from pathlib import Path
@@ -98,12 +99,23 @@ def archive(cl, env, out, name, objects):
     return {s.name for obj in objects for s in Object(obj).symbols if s and s.storage == 2 and s.section > 0}
 
 
+def probe_log(out, modules, extra_objects=()):
+    # Keep the full ordered member list in the JSON reports. Long cumulative
+    # links outgrow the Windows path limit, even with a short build root.
+    parts = [*modules, *(p.stem for p in extra_objects)]
+    name = '+'.join(parts)
+    if len(name) > 155 or len(str(out / (name + '.log'))) >= 245:
+        digest = sha256(json.dumps(parts).encode('utf-8')).hexdigest()[:20]
+        name = f'probe-{len(parts)}-{digest}'
+    return out / (name + '.log')
+
+
 def probe(cl, env, out, modules, *, extra_objects=(), library_dirs=None):
     # Side checks may supply real objects owned outside the module folders.
     # Keep those inputs and logs separate from the normal module comparison.
     name = '+'.join([*modules, *(p.stem for p in extra_objects)])
     roots = library_dirs or {}
-    log = out / (name + '.log')
+    log = probe_log(out, modules, extra_objects)
     # Never publish a DLL/import library from a diagnostic link.
     with TemporaryDirectory(dir=out) as work, log.open('wb') as stream:
         # Each call has its own directory. Long module lists can otherwise

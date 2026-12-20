@@ -1,3 +1,4 @@
+#include "../../../include/ImageSpaceLighting.h"
 #include "../../../include/Atmosphere.h"
 #include "../../../include/BSFaceGenAnimationData.h"
 #include "../../../include/BSFaceGenNiNode.h"
@@ -9,17 +10,8 @@
 // src/fallout_shared/sky/atmosphere.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/sky/atmosphere.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-void __cdecl _Deallocate(void* p);
-
-// @fnv 0x00633160
-// pdb: Atmosphere::`scalar deleting destructor' | Atmosphere.obj | retail, vtable slot, high
-void* __fastcall FUN_00633160(Atmosphere* pAtmosphere, void*, unsigned int flags)
-{
-    pAtmosphere->FUN_00633190();
-    if (flags & 1)
-        _Deallocate(pAtmosphere);
-    return pAtmosphere;
-}
+// The compiler emits the scalar deleting destructor at the head of the
+// Atmosphere table (PC 0x00633160). Member teardown belongs to ~Atmosphere.
 
 // @fnv 0x00633190
 // pdb: Atmosphere::~Atmosphere | Atmosphere.obj | retail, upstream name already matches, high
@@ -30,19 +22,6 @@ Atmosphere::~Atmosphere()
     spSkyQuad = (NiNode*)0;
     spSkyQuadNode = (NiNode*)0;
 }
-
-void __cdecl AtmoFree(void* pvMem);
-
-// Hide the inherited unsized delete so constructor unwinding uses the game's
-// sized node deallocation call. The shared NiNode supplies the complete layout.
-struct AtmosphereModelNode : NiNode
-{
-    AtmosphereModelNode(unsigned short iChildren);
-    static void operator delete(void* pvMem, unsigned int)
-    {
-        AtmoFree(pvMem);
-    }
-};
 
 struct AtmoObject;
 
@@ -91,15 +70,16 @@ struct AtmoLoadedModel
 // pdb: Atmosphere::Initialize | Atmosphere.obj | retail, unique string literal, high
 // pdb params: apSkyRoot, apFog
 // pdb locals: stream, model, ptrishape, pnode, pobj
-void Atmosphere::SetAtmosphere(NiNode* apSkyRoot, NiFogProperty* apFog)
+void Atmosphere::Initialize(NiNode* apSkyRoot, NiFogProperty* apFog)
 {
-    CreateSortAdjustNode(apSkyRoot);
+    SkyObject::Initialize(apSkyRoot);
     if (!g_bNoSky_011f941e)
     {
         SkyShader_CreateSkyQuad(&spSkyQuad);
         spSkyQuad->NiAVObject_SetSelectiveUpdate(true);
-        spSkyQuad->NiAVObject_SetTranslate((const NiPoint3*)Main_GetWorldSceneGraph()->BSSceneGraph_GetCameraRoot()->GetTranslate_0043c490());
-        spSkyQuadNode = new AtmosphereModelNode(0);
+        spSkyQuad->NiAVObject_SetTranslate(*static_cast<const NiPoint3*>(
+            Main_GetWorldSceneGraph()->BSSceneGraph_GetCameraRoot()->GetTranslate_0043c490()));
+        spSkyQuadNode = new NiNode(0);
         spSkyQuadNode->NiAVObject_SetSelectiveUpdate(true);
         spSkyQuadNode->AttachChildInAvailableSlot((NiAVObject*)spSkyQuad.operator->(), true);
         spRoot->AttachChildInAvailableSlot((NiAVObject*)spSkyQuadNode.operator->(), true);
@@ -267,7 +247,6 @@ extern Param DAT_011ff8e0;
 extern Param DAT_011ff8f0;
 extern Param DAT_011ff900;
 extern unsigned char DAT_011f941e;
-extern float DAT_011f9190;
 Fog* __cdecl BSShaderManager_GetFogProperty(int a0);
 void __cdecl FUN_00b55540(int a0, Fog* a1);
 AtmosphereSceneGraph* __cdecl Main_GetWorldSceneGraph();
@@ -280,7 +259,7 @@ Info* __fastcall NiAVObject_GetWorldTranslate(void* p);
 // pdb: Atmosphere::Update | Atmosphere.obj | retail, vtable slot, high
 // pdb params: apSky, afSecondsPassed
 // pdb locals: pfFogDistances, fheight, ffar, pcam, kfrustum
-void Atmosphere::UpdateAtmosphere(Sky* apSky, float afSecondsPassed)
+void Atmosphere::Update(Sky* apSky, float afSecondsPassed)
 {
     using namespace fnv_006335d0;
     float len;
@@ -311,7 +290,7 @@ void Atmosphere::UpdateAtmosphere(Sky* apSky, float afSecondsPassed)
                                             return;
                                         if (BSShaderManager_GetFogProperty(0) != reinterpret_cast<Fog*>(spFog.operator->()))
                                             FUN_00b55540(0, reinterpret_cast<Fog*>(spFog.operator->()));
-                                        FUN_008d0600(apSky, afSecondsPassed);
+                                        SkyObject::Update(apSky, afSecondsPassed);
                                         if (reinterpret_cast<Node*>(apSky)->Sky_GetMode() == 3 || 2 == reinterpret_cast<Node*>(apSky)->Sky_GetMode())
                                         {
                                             if (!(spAtmosphere.operator->()))
@@ -354,7 +333,7 @@ void Atmosphere::UpdateAtmosphere(Sky* apSky, float afSecondsPassed)
                                             }
                                             if (!(DAT_011f941e))
                                             {
-                                                p3 = DAT_011f9190 / 3.75f;
+                                                p3 = ImageSpaceLighting::sunlightDimmer / 3.75f;
                                                 reinterpret_cast<Fog*>(spFog.operator->())->NiFogProperty_SetFogColor(
                                                     reinterpret_cast<Node*>(apSky)->GetExtraPartList()->ScaleTo(reinterpret_cast<NiPoint3*>(pNode), p3));
                                             }

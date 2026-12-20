@@ -1,72 +1,76 @@
-#include "../../../../include/BSFadeNode.h"
-#include "../../../../include/NiObject.h"
-#include "../../../../include/NiSpecularProperty.h"
-#include "../../../../include/NiCullingProperty.h"
+#include "NiStream.h"
+#include "NiSpecularProperty.h"
+#include "NiRTTI.h"
+#include "NiViewerStrings.h"
+#include "fnv_native_stream_bytes.h"
+#include <new>
 
-// src/gamebryo2.2/corelibs/nimain/nispecularproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nispecularproperty.cpp).
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
+// Both PC construction sites initialize the flag word to zero.
+NiSpecularProperty::NiSpecularProperty() throw() : m_uFlags(0) {}
 
-extern int DAT_010a02e4;
-inline NiSpecularProperty::NiSpecularProperty() throw()
+// Shared deleting destructor 0x00a950f0 has no property-specific cleanup.
+NiSpecularProperty::~NiSpecularProperty() = default;
+
+// @fnv 0x00a950e0
+enum NiProperty::Type NiSpecularProperty::GetType() const
 {
-    *(void**)this = (void*)&DAT_010a02e4;
-    m_uFlags = 0;
+    return SPECULAR;
 }
+
 // @fnv 0x00a95110
-// pdb: NiSpecularProperty::CreateClone | NiSpecularProperty.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiSpecularProperty::CopyMembers
-// pdb params: kCloning
-// pdb locals: pkObject
-NiObject* NiSpecularProperty::MakeClone(CloningProcess& kCloning)
+NiObject* NiSpecularProperty::MakeClone(CloningProcess& cloning)
 {
-    NiSpecularProperty* pkObject = new NiSpecularProperty;
-    ((NiCullingProperty*)this)->NiProperty_CopyMembers(pkObject, kCloning);
-    pkObject->m_uFlags = m_uFlags;
-    return pkObject;
+    auto* copy = new NiSpecularProperty;
+    // 0x00a5d7a0 tail-calls NiObjectNET::CopyMemberData. The clone always
+    // owns a separate word, including bits not compared by IsEqual.
+    NiObjectNET::CopyMemberData(copy, cloning);
+    copy->m_uFlags = m_uFlags;
+    return copy;
 }
 
-extern unsigned int NiSpecularProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ecc (old: DAT_011f5ecc/g_011f5ecc)
-
-unsigned int __cdecl NiViewerStrings_NiGetViewerString_Title(unsigned int key);
-unsigned int __cdecl NiGetViewerString(const char* pcPrefix, unsigned int bValue);
-
-struct FUN_00a951f0_list
+// @fnv 0x00a95160
+NiObject* NiSpecularProperty::CreateObject()
 {
-    int unk00;
-    int unk04;
-    unsigned short m_08;
-    unsigned short m_0a;
-    unsigned short unk0c;
-    unsigned short m_0e;
-    void FUN_0096ad30(unsigned int newCapacity);
-    void FUN_0096ae90(unsigned int index, void* item);
-};
+    try
+    {
+        return new NiSpecularProperty;
+    }
+    catch (const std::bad_alloc&)
+    {
+        // NiMemObject throws where the PC factory returned null.
+        return nullptr;
+    }
+}
 
-// The shared headers do not declare the property viewer overrides. These
-// entry points pass this in ECX and leave EDX unused, as the original does.
-void __fastcall NiProperty_GetViewerStrings(NiProperty* property, void*, FUN_00a951f0_list* list);
+// 0x00a95190 is folded with NiShadeProperty's flag reader.
+void NiSpecularProperty::LoadBinary(NiStream& stream)
+{
+    NiProperty::LoadBinary(stream);
+    if (stream.m_uiNifFileVersion < 0x0a000102)
+        m_uFlags = stream.m_usNiPropertyFlags & 1;
+    else
+        FnvStartup::ReadStreamValue(stream, m_uFlags);
+}
+
+// Slots 20/21 forward to NiObjectNET. Slot 22 (0x00a815c0) always
+// writes the complete word separately from the parent data.
+void NiSpecularProperty::SaveBinary(NiStream& stream)
+{
+    NiObjectNET::SaveBinary(stream);
+    FnvStartup::WriteStreamValue(stream, m_uFlags);
+}
+
+// Shared 0x00a9a5b0 compares only the low bit after the base check.
+bool NiSpecularProperty::IsEqual(NiObject* object) const
+{
+    return NiProperty::IsEqual(object) &&
+           ((m_uFlags ^ static_cast<NiSpecularProperty*>(object)->m_uFlags) & 1) == 0;
+}
 
 // @fnv 0x00a951f0
-// pdb: NiSpecularProperty::GetViewerStrings | NiSpecularProperty.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall NiSpecularProperty_GetViewerStrings(NiSpecularProperty* property, void* unusedEDX,
-                                                   FUN_00a951f0_list* list)
+void NiSpecularProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    NiProperty_GetViewerStrings(property, unusedEDX, list);
-    unsigned int item = NiViewerStrings_NiGetViewerString_Title(NiSpecularProperty_ms_RTTI);
-    unsigned int count = list->m_0a;
-    if (count >= list->m_08)
-        list->FUN_0096ad30(count + list->m_0e);
-    list->FUN_0096ae90(count, &item);
-
-    unsigned char ucSpecFlag = (unsigned char)property->m_uFlags;
-    ucSpecFlag &= 1;
-    *(volatile unsigned char*)&item = ucSpecFlag;
-    unsigned int result = NiGetViewerString("m_bSpec", *(volatile unsigned int*)&item);
-    *(volatile unsigned int*)&item = result;
-
-    count = list->m_0a;
-    if (count >= list->m_08)
-        list->FUN_0096ad30(count + list->m_0e);
-    list->FUN_0096ae90(count, &item);
+    NiProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString("m_bSpec", (m_uFlags & 1) != 0));
 }

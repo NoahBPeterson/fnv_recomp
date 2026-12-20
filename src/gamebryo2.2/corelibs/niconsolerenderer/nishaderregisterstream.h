@@ -35,3 +35,11 @@ public:
     NiD3DShaderRegisterEntry* entries;
     unsigned int stride;
 };
+
+// Input records consumed by 0x00e7a200. Materialize just these fields
+// instead of reinterpreting a register or polymorphic skin partition.
+struct E7Descriptor { unsigned int unk00, unk04; int semantic; unsigned int format; };
+struct E7Skin { unsigned int unk00, unk04; void* weights; void* indices; void* packed; unsigned int unk14, unk18, unk1c, unk20; unsigned short components; };
+unsigned int __stdcall ConvertGeometryData(unsigned short count, NiGeometryData* geometry,
+    unsigned int unused, E7Skin* skin, E7Descriptor* desc, unsigned int destStride, void* dest,
+    bool flag, unsigned int extra);

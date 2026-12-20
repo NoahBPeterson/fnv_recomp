@@ -2538,38 +2538,25 @@ struct RefQ
     bool TESObjectREFR_HasTemp3D();
     BaseFQ* BGSSaveFormBuffer_GetForm();
 };
-struct LstQ
-{
-    RefQ** FUN_006815c0();
-    LstQ* FUN_00726070();
-};
-struct CellQ
-{
-    void FUN_00541ac0();
-    LstQ* GetRefList_009604f0();
-    void TESObjectCELL_CellRefLockLeave();
-    void TESObjectCELL_UpdateTrees();
-};
-// For each list entry with FUN_005651e0 false, FUN_00401170 equal to 0x25 and a Get3DQ() object, calls that object's GetHandlerQ()->Handle(obj).
 // @fnv 0x005570d0
 // src: COMMUNITY 0x005570d0
 // pdb: TESObjectCELL::UpdateTrees | TESObjectCELL.obj | retail, upstream name already matches, high
 // pdb locals: plist, pobj, ptreeNode
-void CellQ::TESObjectCELL_UpdateTrees()
+void TESObjectCELL::UpdateTrees()
 {
-    FUN_00541ac0();
-    LstQ* pIter = GetRefList_009604f0();
+    CellRefLockEnter();
+    auto* pIter = GetRefList_009604f0();
     while (pIter)
     {
-        RefQ* pRef = *pIter->FUN_006815c0();
+        RefQ* pRef = reinterpret_cast<RefQ*>(pIter->m_item);
         if (pRef && !pRef->TESObjectREFR_HasTemp3D() && pRef->BGSSaveFormBuffer_GetForm()->FUN_00401170() == 0x25 && pRef->Get3DQ())
         {
             ObjQ* pObj = pRef->Get3DQ();
             pObj->GetHandlerQ()->Handle(pObj);
         }
-        pIter = pIter->FUN_00726070();
+        pIter = pIter->m_pkNext;
     }
-    TESObjectCELL_CellRefLockLeave();
+    CellRefLockLeave();
 }
 
 class MapBase559F90

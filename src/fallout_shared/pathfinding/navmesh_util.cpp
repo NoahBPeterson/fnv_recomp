@@ -3,6 +3,7 @@
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../include/NiPointer.h"
 #undef FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../include/NiRefObject.h"
 #include "../../../include/NavMeshGrid.h"
 #include "../../../include/NavMeshTriangle.h"
 #include "../../../include/BSSimpleArray.h"
@@ -1008,8 +1009,8 @@ void NavMesh::BuildPortalPOVs()
             NiPoint3 edge2 = *pverts[2] - *pverts[1];
             edge1.z = 0;
             edge2.z = 0;
-            edge1.ComputeMagnitude();
-            edge2.ComputeMagnitude();
+            edge1.Unitize_004a0c10();
+            edge2.Unitize_004a0c10();
             NiPoint3 cross = edge1.Cross(edge2);
             float fdot = edge1.DotProduct(edge2);
             bool badd = false;
@@ -2455,13 +2456,6 @@ struct ItemPointer
     Item* item;
 };
 
-struct FUN_0045cec0
-{
-    int first;
-    int second;
-    ~FUN_0045cec0();
-};
-
 struct FUN_00982610
 {
     int first;
@@ -2483,10 +2477,11 @@ struct FUN_006bf890
 
 struct FUN_006bfad0
 {
+    void* vtable;
     ItemPointer* entries;
     unsigned int count;
     unsigned int capacity;
-    unsigned int flags;
+    unsigned int allocator;
 
     unsigned int FUN_0044ddc0();
     ItemPointer* FUN_00877a30(unsigned int index);
@@ -2496,12 +2491,14 @@ struct FUN_006bfad0
 struct FUN_006bbc50
 {
     int identifier;
-    FUN_0045cec0 first;
+    NiPointer<NiRefObject> first;
+    unsigned int unk08;
     FUN_00982610 second;
     FUN_006bf890 third;
     FUN_006bfad0 fourth;
     ~FUN_006bbc50();
 };
+static_assert(sizeof(void*) != 4 || sizeof(FUN_006bbc50) == 0x44, "NavMeshObstacleCutter containers");
 
 // Iterates the fourth container's entries and calls FUN_00401970 on each item's resource when FUN_00559450 returns non-null.
 // @fnv 0x006bbc50

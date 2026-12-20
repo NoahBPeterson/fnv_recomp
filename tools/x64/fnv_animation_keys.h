@@ -37,6 +37,11 @@ struct EulerKey {
     unsigned char strides[3];
     void* keys[3];
     unsigned last[3];
+
+    void ClearFloatKeys();
+    void SetChannelValues(void* x, unsigned xCount, unsigned xType,
+                          void* y, unsigned yCount, unsigned yType,
+                          void* z, unsigned zCount, unsigned zType);
 };
 static_assert(sizeof(EulerKey) == (sizeof(void*) == 8 ? 88 : 72), "Euler key layout");
 static_assert(offsetof(EulerKey, keys) == 48, "Euler key track offset");

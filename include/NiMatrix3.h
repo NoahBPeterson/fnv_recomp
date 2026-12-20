@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "NiPoint3.h"
 
-class NiStream;
+struct NiStream;
 struct _XMMATRIX;
 
 // Gamebryo NiMatrix3 (NiMain). Methods as the Xbox debug PDB (Fallout_Release_Beta.pdb) lists them; the PC game stores
@@ -87,6 +87,12 @@ public:
     void EigenSolveSymmetric(float* afEigenvalue, NiPoint3* pkVectors);
     static const NiMatrix3 ZERO;
     static const NiMatrix3 IDENTITY;
+
+  private:
+    // Keep the PC identity constant available before dynamic initialization.
+    struct IdentityTag {};
+    constexpr explicit NiMatrix3(IdentityTag) : m_pEntry{{1,0,0},{0,1,0},{0,0,1}} {}
+  public:
 
     void LoadBinary(NiStream& stream);
     void SaveBinary(NiStream& stream);

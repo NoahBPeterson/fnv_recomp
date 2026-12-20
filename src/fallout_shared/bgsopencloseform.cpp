@@ -161,7 +161,7 @@ bool BGSOpenCloseForm::SetOpenState(TESObjectREFR* apRef, bool abOpen, bool abSn
                     controller->ActivateControllerSequence(inactive, 0, false, 1.0f, 0.0f, static_cast<NiControllerSequence*>(0));
                     inactive->PathingLOSGridMap_SetSightRadius(-DAT_0101ab70);
                     NiUpdateData data(inactive->NiPSysSpawnModifier_GetLifeSpan(), true, false);
-                    apRef->GetNiNode()->Update(static_cast<const NiUpdateData&>(data));
+                    apRef->GetNiNode()->Update(data);
                     controller->StopSequence(inactive, 0.0f);
                     apRef->TESObjectREFR_SetLastFinishedSequence(static_cast<const NiControllerSequence*>(active)->GetName());
                     bhkNiCollisionObject_ResetSim(apRef->GetNiNode(), true);
@@ -172,7 +172,7 @@ bool BGSOpenCloseForm::SetOpenState(TESObjectREFR* apRef, bool abOpen, bool abSn
                     controller->ActivateControllerSequence(active, 0, false, 1.0f, 0.0f, static_cast<NiControllerSequence*>(0));
                     active->PathingLOSGridMap_SetSightRadius(-DAT_0101ab70);
                     NiUpdateData data(active->NiPSysSpawnModifier_GetLifeSpan(), true, false);
-                    apRef->GetNiNode()->Update(static_cast<const NiUpdateData&>(data));
+                    apRef->GetNiNode()->Update(data);
                 }
                 result = true;
             }

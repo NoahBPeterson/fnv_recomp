@@ -8,6 +8,7 @@
 class NiGeomMorpherController : public NiInterpController
 {
 public:
+    static NiObject* __cdecl CreateObject();
     struct InterpItem
     {
         NiPointer<NiInterpolator> m_spInterpolator; // src: XBOX_RETAIL_PDB +0x0 (old: m_spControllerInterpolator)
@@ -29,6 +30,9 @@ public:
         m_bBoundCalculated = false;
     }
     virtual ~NiGeomMorpherController() throw();
+    const NiRTTI* GetRTTI() const override;
+    bool IsGeometryController() const override { return true; }
+    void OnPreDisplay() override;
     virtual NiObject* MakeClone(CloningProcess& kCloning);
 
     virtual unsigned short GetTargetCount() const;

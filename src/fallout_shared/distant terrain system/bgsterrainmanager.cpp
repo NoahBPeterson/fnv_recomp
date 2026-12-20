@@ -1,28 +1,16 @@
 
 // fallout_shared/distant terrain system/bgsterrainmanager.cpp
+#include "../../../include/BGSTerrainChunkList.h"
+#include "../../../include/BGSDistantObjectBlock.h"
+#include "../../../include/BGSTerrainChunk.h"
 #include "../../../include/BGSTerrainManager.h"
 #include "../../../include/BGSDistantTreeBlock.h"
 #include "bgsterrainmanager_decls.h"
 #include "../../../include/NiPoint3.h"
 #include "../../../include/TES.h"
 #include "../../../include/NiNode.h"
-// NiNodeHolder_bgsterrainmanager: local type (was include/NiNodeHolder.h, which had no evidence of one real class); its methods are 0x00559450 NiPointer<PathingSolution>::operator->, 0x0066b0d0 NiPointer<PathingSolution>::operator=
+#include "../../../include/BGSTerrainRoots.h"
 #include "../../../include/NiRefObject.h"
-
-class NiNode;
-class CleanupObject;
-
-class NiNodeHolder_bgsterrainmanager
-{
-public:
-    NiRefObject* value;
-
-    NiNodeHolder_bgsterrainmanager(NiRefObject* p);
-    ~NiNodeHolder_bgsterrainmanager();
-    operator NiNode*() const;
-    void FUN_0066b0d0(CleanupObject* object);
-    CleanupObject* Modelloader_GetReferencedThis();
-};
 #include "../../../include/TESObjectREFR.h"
 #include "../../../include/BGSTerrainNode.h"
 
@@ -46,7 +34,6 @@ BGSTerrainManager* LoadBGSTerrainManager(const char* path)
 }
 
 void __cdecl BGSTerrainChunk_ResetCullResults();
-void __cdecl BGSDistantObjectBlock_ResetCullResults();
 
 // @fnv 0x006fd130
 // pdb: BGSTerrainManager::ResetMultiBoundResults | BGSTerrainManager.obj | retail, upstream name already matches, high
@@ -55,19 +42,14 @@ void BGSTerrainManager::ResetMultiBoundResults()
     if (pRootNode)
     {
         BGSTerrainChunk_ResetCullResults();
-        BGSDistantObjectBlock_ResetCullResults();
+        BGSDistantObjectBlock::ResetCullResults();
     }
 }
 
-void __cdecl SetSoundListFlag(bool);
-
 // @fnv 0x006fd1f0
-// src: XBOX_PDB 0x006fd1f0
-// pdb: BGSTerrainManager::EnableLODWaterProcessing | BGSTerrainManager.obj | debug, upstream name already matches, high
-// pdb params: abEnable
-void __cdecl BGSTerrainManager_EnableLODWaterProcessing(bool abEnable)
+void BGSTerrainManager::EnableLODWaterProcessing(bool abEnable)
 {
-    SetSoundListFlag(abEnable);
+    BGSTerrainChunk::EnableLODWaterProcessing(abEnable);
 }
 
 extern int DAT_011d8598;
@@ -94,11 +76,6 @@ void __thiscall BGSTerrainManager::UnloadAll_006fce00()
         ((FUN_006fd980_shell*)pRootNode)->BGSTerrainNode_UnloadDataRecurse(7);
 }
 
-// pdb: class BGSTerrainChunk, size 0x30 (here 0x1), 14 members
-struct BGSTerrainChunk
-{
-    int __thiscall BGSTerrainChunk_GetTexture(int);
-};
 
 // @fnv 0x006fce30
 // pdb: BGSTerrainManager::GetDiffuseTextureForPoint | BGSTerrainManager.obj | retail, upstream name already matches, high
@@ -335,7 +312,6 @@ void __cdecl SetRectCenterAndHalfExtents(tagRECT*);
 
 extern TES* g_TES;
 
-extern NiNodeHolder_bgsterrainmanager DAT_011d86bc;
 extern GlobalObject_0045cf30 DAT_011d869c;
 extern GlobalObject_0045cf30 DAT_011d8680;
 
@@ -373,7 +349,7 @@ struct LocalRefArray
     TESObjectREFR*& BSSimpleArray_NiAVObject_1024_GetAt(unsigned int);
 };
 
-extern BGSTerrainManager* DAT_011d8670;
+BGSTerrainManager* DAT_011d8670 = nullptr;
 
 // @fnv 0x006fca90
 // src: XBOX_PDB 0x006fca90
@@ -394,9 +370,9 @@ void BGSTerrainManager::Update_006fca90(const NiPoint3& aViewPosition, int aWhat
             BGSTerrainManager* pOld = DAT_011d8670;
             DAT_011d8670 = this;
             pOld->UnloadAll_006fce00();
-            if (DAT_011d86bc)
+            if (g_011d86bc.m_pObject)
             {
-                ((NiNode*)DAT_011d86bc)->DetachAllChildren_00572160();
+                g_011d86bc->DetachAllChildren_00572160();
             }
         }
         DAT_011d8670 = this;
@@ -474,7 +450,6 @@ class TerrainTempBuffer
 };
 
 void __cdecl UpdateSceneEntryRadii(TerrainRefProxy* apRef, TerrainTempBuffer* apBuf);
-void __cdecl BGSDistantObjectBlock_ResetCullResults();
 
 // @fnv 0x006fd080
 // pdb: ShadowSceneNode::UpdateMultiboundVisibility | ShadowSceneNode.obj | debug, call graph, medium
@@ -488,6 +463,6 @@ void BGSTerrainManager::UpdateMultiBoundResults(NiCamera* apCamera)
     if (pRootNode != 0)
     {
         UpdateSceneEntryRadii((TerrainRefProxy*)apCamera, &tempBuffer);
-        BGSDistantObjectBlock_ResetCullResults();
+        BGSDistantObjectBlock::ResetCullResults();
     }
 }

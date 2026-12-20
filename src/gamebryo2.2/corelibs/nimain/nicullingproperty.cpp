@@ -56,7 +56,7 @@ NiCullingProperty* NiCullingProperty::CreateClone_00a8f530(CloningProcess& kClon
     NiCullingProperty* p = static_cast<NiCullingProperty*>(BSFadeNode::operator new(0x1c));
     if (p)
     {
-        p->NiProperty::NiProperty();
+        new (p) NiObjectNET;
         p->m_uFlags &= 0xfffe;
         *(void**)p = &DAT_0109f68c;
     }
@@ -84,40 +84,8 @@ void __thiscall NiCullingProperty::LoadBinary_00a8f650(NiStream& kStream)
 }
 
 extern void* __cdecl Object_DispatchCommandFour(unsigned int);
-extern "C" void __fastcall FUN_00a5c200(void*);
 extern int DAT_0109f68c;
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-
-__forceinline void DecCullingPropertyRef(NiCullingProperty* property)
-{
-    if (InterlockedDecrement((volatile long*)&property->m_uiRefCount) == 0)
-        property->DeleteThis();
-}
-
-struct NiPointerProperty
-{
-    NiCullingProperty* pointer;
-    __forceinline void operator=(NiCullingProperty* fresh)
-    {
-        if (pointer != fresh)
-        {
-            if (pointer)
-                DecCullingPropertyRef(pointer);
-            pointer = fresh;
-            if (pointer)
-                InterlockedIncrement((volatile long*)&pointer->m_uiRefCount);
-        }
-    }
-};
-struct GlobalObjectO2_00a7b610
-{
-    int unk00;
-    int unk04;
-    NiPointerProperty cullingProperty;
-};
-
-// Allocates a NiCullingProperty, initialises it via FUN_00a5c200, clears flag bit 0, sets its vtable, and assigns it to g_011f5d20.cullingProperty.
+// The culling default is a separate pointer after the RTTI record.
 // @fnv 0x00a8f5b0
 // pdb: NiCullingProperty::_SDMInit | NiCullingProperty.obj | retail, call graph, high
 void __cdecl CreateCullingProperty()
@@ -126,7 +94,7 @@ void __cdecl CreateCullingProperty()
     NiCullingProperty* fresh;
     if (allocated)
     {
-        FUN_00a5c200(allocated);
+        new (allocated) NiObjectNET;
         allocated->m_uFlags &= 0xfffe;
         *(void**)allocated = &DAT_0109f68c;
         fresh = allocated;
@@ -135,26 +103,15 @@ void __cdecl CreateCullingProperty()
     {
         fresh = 0;
     }
-    g_011f5d20.cullingProperty = fresh;
+    NiCullingProperty::SetDefault(fresh);
 }
 
-extern NiCullingProperty* DAT_011f5d28;
-
-// If the global ref-counted object exists, decrements its reference count, destroys it when the count reaches zero, and clears the global pointer.
 // @fnv 0x00a8f620
 // src: XBOX_PDB 0x00a8f620
 // pdb: NiCullingProperty::_SDMShutdown | NiCullingProperty.obj | retail, upstream name already matches, high
 void __cdecl NiCullingProperty__SDMShutdown()
 {
-    if (DAT_011f5d28 != 0)
-    {
-        NiCullingProperty* p = DAT_011f5d28;
-        if (InterlockedDecrement((volatile long*)&DAT_011f5d28->m_uiRefCount) == 0)
-        {
-            p->DeleteThis();
-        }
-        DAT_011f5d28 = 0;
-    }
+    NiCullingProperty::SetDefault(nullptr);
 }
 
 void* __cdecl _NiMalloc_00aa1070(unsigned int bytes);
@@ -263,18 +220,14 @@ void __fastcall NiCullingProperty_GetViewerStrings(NiCullingProperty* property, 
 }
 
 extern int DAT_0109f68c;
-inline void* __cdecl operator new(unsigned int, void* p)
-{
-    return p;
-}
-// Allocates a NiProperty, clears the low bit of the 0x18 field, sets the vtable to DAT_0109f68c, and returns it.
+// Initializes the NiObjectNET base, then installs the culling flags and table.
 // @fnv 0x00a8f580
 NiProperty* __cdecl CreateProperty()
 {
     NiCullingProperty* pProperty = (NiCullingProperty*)BSFadeNode::operator new(0x1c);
     if (pProperty)
     {
-        ::new (pProperty) NiProperty();
+        new (pProperty) NiObjectNET;
         pProperty->m_uFlags &= 0xFFFE;
         *(void**)pProperty = (void*)&DAT_0109f68c;
         return pProperty;

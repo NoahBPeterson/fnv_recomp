@@ -5,15 +5,14 @@
 #include "../../../../include/NiGeometryData.h"
 #include "../../../../include/NiParticles.h"
 #include "../../../../include/NiRenderer.h"
-#include "../../../../include/StrArr.h"
-
-extern char const* const g_011f5f14_arg1;
+#include "NiGeometryRTTI.h"
+#include "NiViewerStrings.h"
 
 // @fnv 0x00a9b1b0
 // src: COMMUNITY 0x00a9b1b0
-char const* const* __cdecl NiParticles_GetRTTI()
+const NiRTTI* NiParticles::GetRTTI() const
 {
-    return &g_011f5f14_arg1;
+    return &NiGeometryTypes::NiParticles;
 }
 
 // @fnv 0x00a9b230
@@ -23,20 +22,6 @@ void NiParticles::CalculateConsistency(bool bTool)
 {
     NiGeometryData* p = m_spModelData.m_pObject;
     p->SetDataConsistency((NiGeometryData::Consistency)0);
-}
-
-// The shared NiGeometry declaration has no out-of-line destructor declaration.
-void __fastcall DestroyGeometry(NiGeometry*);
-void __cdecl _delete(void*, unsigned int);
-// Calls FUN_00a80580 on this, frees this with _delete when bit 0 of f is set, and returns this.
-// @fnv 0x00a9b1c0
-// pdb: NiParticles::NiParticles | NiParticles.obj | debug, object-file run extension, low
-void* __fastcall DeleteParticles(NiParticles* self, void*, unsigned int auiFlags)
-{
-    DestroyGeometry(self);
-    if (auiFlags & 1)
-        _delete(self, 0xC4);
-    return self;
 }
 
 // @fnv 0x00a9b1f0
@@ -53,22 +38,14 @@ void __fastcall SetupRenderer(NiParticles* self, void*, NiRenderer* apkRenderer)
     }
 }
 
-void __stdcall FUN_00a80e70(StrArr*);
-char* _FUN_00a7d330(const char*);
-// Grows the StrArr if it is full, then appends the string returned by _FUN_00a7d330(g_011f5f14_arg1) at the current size.
 // @fnv 0x00a9b2e0
 // src: XBOX_PDB 0x00a9b2e0
 // pdb: NiParticles::GetViewerStrings | NiParticles.obj | retail, upstream name already matches, high
 // pdb params: pStrings
-void __stdcall NiParticles_GetViewerStrings(StrArr* pStrings)
+void NiParticles::GetViewerStrings(NiViewerStringsArray* pStrings)
 {
-    FUN_00a80e70(pStrings);
-    char* psz = _FUN_00a7d330(g_011f5f14_arg1);
-    unsigned int uiSize = pStrings->m_usSize;
-    unsigned int uiMax = pStrings->m_usMaxSize;
-    if (uiSize >= uiMax)
-        pStrings->SetSize(pStrings->m_usGrowBy + uiSize);
-    pStrings->SetAt(uiSize, psz);
+    NiGeometry::GetViewerStrings(pStrings);
+    AppendViewerString(*pStrings, NiViewerStrings_NiGetViewerString_Title(NiGeometryTypes::NiParticles.m_pcName));
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);

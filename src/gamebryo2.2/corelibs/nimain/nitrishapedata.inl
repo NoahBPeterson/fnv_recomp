@@ -1,16 +1,6 @@
+#include "../../../../include/NiSharedNormalBlock.h"
+#include "../../../../include/NiLayoutCheck.h"
 
-class NiTriShapeData__SNAMemBlock {
-public:
-    NiTriShapeData__SNAMemBlock();
-    unsigned short* m_pIndices;
-    unsigned short* m_pCurrentIndex;
-    unsigned int m_uiIndexCapacity;
-    unsigned int m_uiUsedIndexCount;
-    NiTriShapeData__SNAMemBlock* m_pkNext;
-};
-
-// MSVC emits its vector constructor iterator for this array initialization.
-// @fnv 0x00401050
-// pdb: `vector constructor iterator' | BGSDehydration.obj | debug, call graph, medium
-// pdb params: __t, __s, __n, __f
-static NiTriShapeData__SNAMemBlock s_SNAMemBlocks[2];
+FNV_NI_LAYOUT_CHECK(NiSharedNormalBlock_size, sizeof(NiTriShapeData__SNAMemBlock), 0x14, 0x20);
+FNV_NI_LAYOUT_CHECK(NiSharedNormalBlock_remaining, offsetof(NiTriShapeData__SNAMemBlock, m_uiRemaining), 0x0c, 0x14);
+FNV_NI_LAYOUT_CHECK(NiSharedNormalBlock_next, offsetof(NiTriShapeData__SNAMemBlock, m_pkNext), 0x10, 0x18);

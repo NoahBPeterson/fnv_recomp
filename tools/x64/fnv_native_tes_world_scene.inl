@@ -6,54 +6,8 @@
 #include "NiRTTI.h"
 #include "NiUpdateData.h"
 
-namespace {
-const NiRTTI tempNodeManagerRTTI("BSTempNodeManager", &NiNode::ms_kRTTI);
-const NiRTTI tempNodeRTTI("BSTempNode", &NiNode::ms_kRTTI);
-const NiRTTI clearZRTTI("BSClearZNode", &NiNode::ms_kRTTI);
-}
-
-// 0x004505f0, 0x00c44e20. The base owns the scene children.
-BSTempNodeManager::BSTempNodeManager() : NiNode(0), lastUpdate(0.0f) {}
-BSTempNodeManager::~BSTempNodeManager() = default;
-const NiRTTI* BSTempNodeManager::GetRTTI() const { return &tempNodeManagerRTTI; }
-const NiRTTI* BSTempNode::GetRTTI() const { return &tempNodeRTTI; }
-
-// 0x00c44ed0. Track update time on the manager and remaining time on
-// each temporary child. Iterate backward because slots can be removed.
-void BSTempNodeManager::RemoveExpired(float time)
-{
-    const float elapsed = lastUpdate == 0.0f ? 0.0f : time - lastUpdate;
-    lastUpdate = time;
-    for (unsigned index = GetNumChildren(); index != 0;)
-    {
-        --index;
-        auto* temp = dynamic_cast<BSTempNode*>(GetChildAt(index));
-        if (temp)
-        {
-            temp->fTime -= elapsed;
-            if (temp->fTime <= 0.0f)
-                RemoveNthObject(index);
-        }
-    }
-}
-
-void BSTempNodeManager::UpdateDownwardPass(NiUpdateData& data, unsigned flags)
-{
-    RemoveExpired(data.GetTime());
-    NiNode::UpdateDownwardPass(data, flags);
-}
-
-void BSTempNodeManager::UpdateSelectedDownwardPass(NiUpdateData& data, unsigned flags)
-{
-    RemoveExpired(data.GetTime());
-    NiNode::UpdateSelectedDownwardPass(data, flags);
-}
-
-void BSTempNodeManager::UpdateRigidDownwardPass(NiUpdateData& data, unsigned flags)
-{
-    RemoveExpired(data.GetTime());
-    NiNode::UpdateRigidDownwardPass(data, flags);
-}
+// @fnv 0x00fba9c0
+const NiRTTI BSClearZNode::ms_RTTI("BSClearZNode", &NiNode::ms_kRTTI);
 
 void ExteriorCellLoader_Release();
 TES::~TES()
@@ -67,12 +21,37 @@ TES::~TES()
 // 0x00451530 is the aggregate of both cell-test flags.
 bool TES::IsTraveling() { return bRunningCellTests || bRunningCellTests2; }
 
+// @fnv 0x00bc2980
 BSClearZNode::BSClearZNode()
     : NiNode(0), useCustomFrustum(false), clearEnabled(false), farPlane(283840.0f), nearPlane(100.0f)
 {
 }
 
-const NiRTTI* BSClearZNode::GetRTTI() const { return &clearZRTTI; }
+// 0x00bc29e0 resets these fields before NiNode cleanup.
+BSClearZNode::~BSClearZNode()
+{
+    useCustomFrustum = clearEnabled = false;
+    farPlane = 283840.0f;
+    nearPlane = 100.0f;
+}
+
+// @fnv 0x00bc29c0
+void BSClearZNode::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiNode::GetViewerStrings(strings);
+}
+
+// @fnv 0x00bc29d0
+const NiRTTI* BSClearZNode::GetRTTI() const { return &ms_RTTI; }
+
+// @fnv 0x00bc2a30
+NiObject* BSClearZNode::MakeClone(CloningProcess& process)
+{
+    // Only the inherited node state is copied; the frustum keeps its defaults.
+    auto* copy = new BSClearZNode;
+    NiNode::CopyMemberData(copy, process);
+    return copy;
+}
 
 // 0x00bc2ae0. This branch marks its children as LOD for accumulation.
 void BSClearZNode::OnVisible(NiCullingProcess& culler)

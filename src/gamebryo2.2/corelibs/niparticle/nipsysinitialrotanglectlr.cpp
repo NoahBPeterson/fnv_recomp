@@ -18,17 +18,6 @@ const NiRTTI* __cdecl NiPSysInitialRotAngleCtlr_GetRTTI()
 }
 
 extern NiRTTI _g_01202528;
-inline bool NiObject::IsKindOfType(const NiRTTI* pkRTTI) const
-{
-    const NiRTTI* pkMy = GetRTTI();
-    while (pkMy)
-    {
-        if (pkMy == pkRTTI)
-            return true;
-        pkMy = pkMy->m_pkBaseRTTI;
-    }
-    return false;
-}
 
 struct BaseStandIn
 {

@@ -1,3 +1,4 @@
+#include "../../include/NiPoint3Unitize.h"
 // Matched operands prove the original import slot named below.
 #define SteamUser fnv_Import_SteamUtils_00fdf49c
 
@@ -6,6 +7,12 @@
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
 #include "../../include/BGSTerrainManager.h"
+#include "../../include/BGSTerrainRoots.h"
+#include "../../include/TESWorldInstance.h"
+#include "../../include/BGSTerrainNode.h"
+#include "../../include/BGSTerrainChunk.h"
+#include "../../include/BGSTerrainChunkList.h"
+#include "../../include/BGSDistantObjectBlock.h"
 #include "../../include/NavMeshTriangleReference.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/BGSLoadFormBuffer.h"
@@ -70,6 +77,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/NiTPointerMap.h"
 
 class BGSPerk;
+static const MEM_CONTEXT MEM_CONTEXT_MEM_CONTEXT_LODMANAGER = (MEM_CONTEXT)34;
 static const MEM_CONTEXT MEM_CONTEXT_MEM_CONTEXT_LODLANDSCAPE = (MEM_CONTEXT)35;
 static const MEM_CONTEXT MEM_CONTEXT_MEM_CONTEXT_LODTREES = (MEM_CONTEXT)37;
 
@@ -133,9 +141,6 @@ template <class T> NiPointer<T>& NiPointer<T>::operator=(const NiPointer<T>& kSr
 // Keep their original thiscall ABI without introducing substitute classes.
 void __cdecl BGSTerrainManager_SetNeedsImmediateUpdate();
 void __cdecl GetNavMeshInfo_0068efb0();
-void __cdecl BGSTerrainManager_GetLODLandRoot();
-void __cdecl NiAVObject_SetAlwaysDraw();
-void __cdecl NiAVObject_GetParent();
 
 // Exe 0x006ec0d0: unit-local Interface view; declarations and layout are preserved.
 struct BlkInterfaceView
@@ -2640,43 +2645,19 @@ GlobalObject_006fa100* __thiscall GlobalObject_006fa100::FUN_006fa130(unsigned i
     return this;
 }
 
-struct FUN_006fa670_Target;
-struct SoundListView
-{
-    void __thiscall AddTail(FUN_006fa670_Target*&);
-};
-extern SoundListView g_011d8624;
-struct FUN_006fa670_Target
-{
-    void __thiscall AddSelfToList();
-};
-// Appends this object to the list g_011d8624 via AddTail.
 // @fnv 0x006fa670
-void __thiscall FUN_006fa670_Target::AddSelfToList()
+void BGSTerrainChunk::AddSelfToList()
 {
-    FUN_006fa670_Target* p = this;
-    g_011d8624.AddTail(p);
+    auto* chunk = this;
+    g_011d8624.AddTail(chunk);
 }
 
-namespace fnv_006fa6a0 {
-struct S006FA6A0;
-struct List006FA6A0
-{
-    void __thiscall _ref_00905330(S006FA6A0* const& a1);
-};
-extern List006FA6A0 g_011d8624;
-struct S006FA6A0
-{
-    void __thiscall BGSTerrainChunk_RemoveFromTerrainChunksList();
-};
 // @fnv 0x006fa6a0
-// src: COMMUNITY 0x006fa6a0
-void __thiscall S006FA6A0::BGSTerrainChunk_RemoveFromTerrainChunksList()
+void BGSTerrainChunk::RemoveFromTerrainChunksList()
 {
-    S006FA6A0* result = this;
-    g_011d8624._ref_00905330(result);
+    auto* chunk = this;
+    g_011d8624.Remove(chunk);
 }
-}  // namespace fnv_006fa6a0
 
 struct Flt
 {
@@ -2718,27 +2699,12 @@ void* __thiscall FUN_006fca40_Class::FUN_006fca40(unsigned int auiFlags)
     return this;
 }
 
-struct FUN_00759d80_Class
-{
-    unsigned char AnimatingText_IsDisplayFinished();
-};
-struct FUN_006fea10_Class
-{
-    void* m_10;
-    unsigned char __thiscall BGSTerrainNode_CheckMeshSolid(bool abCheckIfLoadedOnly);
-    unsigned char __thiscall BGSTerrainNode_CheckMeshSolidUnderMe(bool abCheckIfLoadedOnly);
-};
 // @fnv 0x006fea10
-// src: COMMUNITY 0x006fea10
-// pdb: BGSTerrainNode::CheckMeshSolid | BGSTerrainNode.obj | debug, upstream name already matches, high
-// pdb params: abCheckIfLoadedOnly
-unsigned char __thiscall FUN_006fea10_Class::BGSTerrainNode_CheckMeshSolid(bool abCheckIfLoadedOnly)
+bool BGSTerrainNode::BGSTerrainNode_CheckMeshSolid(bool loadedOnly)
 {
-    if (*((void**)((char*)this + 0x10)) && ((FUN_00759d80_Class*)*((void**)((char*)this + 0x10)))->AnimatingText_IsDisplayFinished())
-        return 1;
-    if (*((void**)((char*)this + 0x10)) && ((FORenderedMenu*)*((void**)((char*)this + 0x10)))->GetInitialized())
-        return 1;
-    return BGSTerrainNode_CheckMeshSolidUnderMe(abCheckIfLoadedOnly);
+    if (pChunk && (pChunk->attached || pChunk->loaded))
+        return true;
+    return BGSTerrainNode_CheckMeshSolidUnderMe(loadedOnly);
 }
 
 extern int DAT_011d8794;
@@ -3227,8 +3193,6 @@ void __thiscall FakeArray::ResizeAndFill(unsigned int auiCapacity, unsigned int 
     }
 }
 
-extern SoundListView g_011d8624;
-extern unsigned char DAT_0119f154;
 struct FUN_006fb170_Class
 {
     void __thiscall UpdateWaterReferences(int a1);
@@ -3237,34 +3201,22 @@ struct FUN_006fb3d0_Class
 {
     void __thiscall BGSTerrainChunk_RemoveWaterFromSystem(int abForce);
 };
-struct ListNode_680910
-{
-    int* _ref_006815c0();
-    ListNode_680910* GetNext();
-};
-// If the flag differs from DAT_0119f154, walks the g_011d8624 list calling UpdateWaterReferences or FUN_006fb3d0 on each entry, then stores the flag.
 // @fnv 0x006fa920
-// pdb: BGSTerrainChunk::EnableLODWaterProcessing | BGSTerrainChunk.obj | retail, object-file run extension, low
-// pdb params: abEnable
-// pdb locals: pkList, item
-void SetSoundListFlag(unsigned char a1)
+void BGSTerrainChunk::EnableLODWaterProcessing(bool enable)
 {
-    if (DAT_0119f154 == a1)
+    if (DAT_0119f154 == enable)
         return;
-    ListNode_680910* p = (ListNode_680910*)&g_011d8624;
-    while (p)
+    for (auto* link = &g_011d8624; link; link = link->GetNext())
     {
-        void* q = (void*)*p->_ref_006815c0();
-        if (q)
+        if (auto* chunk = link->GetItem())
         {
-            if (a1)
-                ((FUN_006fb170_Class*)q)->UpdateWaterReferences(1);
+            if (enable)
+                reinterpret_cast<FUN_006fb170_Class*>(chunk)->UpdateWaterReferences(1);
             else
-                ((FUN_006fb3d0_Class*)q)->BGSTerrainChunk_RemoveWaterFromSystem(1);
+                reinterpret_cast<FUN_006fb3d0_Class*>(chunk)->BGSTerrainChunk_RemoveWaterFromSystem(1);
         }
-        p = p->GetNext();
     }
-    DAT_0119f154 = a1;
+    DAT_0119f154 = enable;
 }
 
 struct FUN_006f2510_Class
@@ -3956,117 +3908,36 @@ FUN_006f47f0_Class* __thiscall FUN_006f47f0_Class::Constructor()
 }
 }  // namespace fnv_006f47f0
 
-struct QIdlePtr : public GO
-{
-    QIdlePtr& operator=(void* a1);
-};
-
-struct FUN_006faa50_Class
-{
-    void __thiscall CopyHelperFromOffset(void* a1);
-};
-
-struct FUN_006faa70_Class
-{
-    void __thiscall BGSDistantObjectBlockLoadTask_GetRootNode(void* a1);
-};
-
-struct FUN_006fa990_Entry
-{
-    int m_uiFilterValue;
-};
-
-struct TargetObject
-{
-    GO* m_go;
-    FUN_006fa990_Entry m_entry4;
-    FUN_006fa990_Entry m_entry8;
-    FUN_006fa990_Entry m_entryC;
-    FUN_006fa990_Entry m_entry10;
-    char m_ucUnknownByte[0x10];
-    QIdlePtr m_idle;
-    bool m_flag;
-
-    void __thiscall BGSDistantObjectBlockLoadTask_GetWaterGeometry(void* a1);
-    void __thiscall AssignValue(void* a1);
-    void __thiscall BGSTerrainChunk_OnLoadFinished();
-};
-
-// Passes the four entry fields to methods on the object held by m_idle, clears m_idle, sets m_flag, and calls FUN_00929260(1) on the m_go object.
 // @fnv 0x006fa990
-// src: COMMUNITY 0x006fa990
-// pdb: BGSTerrainChunk::OnLoadFinished | BGSTerrainChunk.obj | retail, upstream name already matches, high
-void TargetObject::BGSTerrainChunk_OnLoadFinished()
+void BGSTerrainChunk::OnLoadFinished()
 {
-    reinterpret_cast<TargetObject*>(this->m_idle.operator unsigned int())->AssignValue(&this->m_entry4);
-
-    reinterpret_cast<TargetObject*>(this->m_idle.operator unsigned int())->BGSDistantObjectBlockLoadTask_GetWaterGeometry(&this->m_entry8);
-
-    reinterpret_cast<FUN_006faa50_Class*>(this->m_idle.operator unsigned int())->CopyHelperFromOffset(&this->m_entryC);
-
-    reinterpret_cast<FUN_006faa70_Class*>(this->m_idle.operator unsigned int())->BGSDistantObjectBlockLoadTask_GetRootNode(&this->m_entry10);
-
-    this->m_idle = 0;
-    this->m_flag = true;
-
-    reinterpret_cast<void (__thiscall*)(MiddleHighProcess*, unsigned char)>(&BGSTerrainManager_SetNeedsImmediateUpdate)(
-        reinterpret_cast<MiddleHighProcess*>(this->m_go->operator unsigned int()), 1);
+    queued->CopyTerrain(terrain);
+    water = queued->water;
+    queued->CopyReflection(reflectiveWater);
+    queued->CopyRoot(root);
+    queued = nullptr;
+    loaded = true;
+    owner->pManager->bNeedsImmediateUpdate = true;
 }
-
-namespace fnv_006faa50 {
-struct FUN_006faa50_Class
-{
-    void __thiscall CopyHelperFromOffset(Helper62d0* a1);
-};
 
 // @fnv 0x006faa50
-void FUN_006faa50_Class::CopyHelperFromOffset(Helper62d0* apTarget)
+void BGSTerrainChunkLoadTask::CopyReflection(NiPointer<NiAVObject>& output) const
 {
-    apTarget->operator=(*reinterpret_cast<Helper62d0*>(reinterpret_cast<unsigned char*>(this) + 0x50));
+    output = reflectiveWater;
 }
-}  // namespace fnv_006faa50
-
-struct FUN_006fe920_Class
-{
-    BGSTerrainManager* m_terrainManager;
-    int m_iValueAtOffset04;
-    unsigned char m_ucUnknownByte[0x18];
-    FUN_006fea10_Class* m_object20;
-    FUN_006fea10_Class* m_object24;
-    FUN_006fea10_Class* m_object28;
-    FUN_006fea10_Class* m_object2c;
-
-    bool __thiscall BGSTerrainNode_CheckMeshSolidUnderMe(bool abCheckIfLoadedOnly);
-};
 
 // @fnv 0x006fe920
-// src: COMMUNITY 0x006fe920
-// pdb: BGSTerrainNode::CheckMeshSolidUnderMe | BGSTerrainNode.obj | retail, upstream name already matches, high
-// pdb params: abCheckIfLoadedOnly
-// pdb locals: bsolid
-bool __thiscall FUN_006fe920_Class::BGSTerrainNode_CheckMeshSolidUnderMe(bool abCheckIfLoadedOnly)
+bool BGSTerrainNode::BGSTerrainNode_CheckMeshSolidUnderMe(bool loadedOnly)
 {
-    if (m_iValueAtOffset04 == m_terrainManager->GetMinLevel())
-    {
+    if (iLevel == pManager->GetMinLevel())
         return false;
-    }
 
-    bool result = this->m_object20->BGSTerrainNode_CheckMeshSolid(abCheckIfLoadedOnly) && this->m_object24->BGSTerrainNode_CheckMeshSolid(abCheckIfLoadedOnly) &&
-                  this->m_object28->BGSTerrainNode_CheckMeshSolid(abCheckIfLoadedOnly) && this->m_object2c->BGSTerrainNode_CheckMeshSolid(abCheckIfLoadedOnly);
-
-    if (static_cast<short>(reinterpret_cast<const TESActorBaseData*>(this)->TESActorBaseData::GetFatigue()) > 40 ||
-        static_cast<short>(reinterpret_cast<const TESActorBaseData*>(this)->TESActorBaseData::GetFatigue()) < -40)
-    {
-        return true;
-    }
-
-    if (static_cast<short>(reinterpret_cast<BSShaderPPLightingProperty*>(this)->GetDiffuseTextureIndex()) > 44 ||
-        static_cast<short>(reinterpret_cast<BSShaderPPLightingProperty*>(this)->GetDiffuseTextureIndex()) < -44)
-    {
-        return true;
-    }
-
-    return result;
+    // PC 006FE942 evaluates the children first, stopping at the first hole.
+    const bool solid = pChildren[0]->BGSTerrainNode_CheckMeshSolid(loadedOnly) &&
+                       pChildren[1]->BGSTerrainNode_CheckMeshSolid(loadedOnly) &&
+                       pChildren[2]->BGSTerrainNode_CheckMeshSolid(loadedOnly) &&
+                       pChildren[3]->BGSTerrainNode_CheckMeshSolid(loadedOnly);
+    return m_sX > 40 || m_sX < -40 || m_sY > 44 || m_sY < -44 || solid;
 }
 
 struct FUN_006fed30_Callee
@@ -5049,7 +4920,7 @@ struct FUN_006ec900_Class
 bool FUN_006ec900_Class::VisitUntilFound(int aiValue)
 {
     bool found = false;
-    reinterpret_cast<RecursiveSpinLock*>(lockStorage)->BSSpinLock_Lock(0);
+    reinterpret_cast<RecursiveSpinLock*>(lockStorage)->Lock(0);
     for (unsigned int i = 0; i < count && !found; ++i)
     {
         found = Visit(i, aiValue);
@@ -6889,7 +6760,6 @@ void FNVOwner_cls::ConstructElements(char* base, unsigned int count)
     }
 }
 
-extern int DAT_011d8624;
 
 struct Pair3Pool
 {
@@ -6929,7 +6799,7 @@ struct Cursor
 // pdb locals: pkList, item, pnode
 void __cdecl BGSTerrainChunk_ResetCullResults()
 {
-    Cursor* cur = (Cursor*)&DAT_011d8624;
+    Cursor* cur = reinterpret_cast<Cursor*>(&g_011d8624);
     while (cur != 0)
     {
         Item* item = *cur->Slot();
@@ -6957,29 +6827,10 @@ void __cdecl BGSTerrainChunk_ResetCullResults()
     }
 }
 
-struct MenuValueTarget
-{
-    void Assign(const void* value);
-};
-
-struct MenuValueSource : TargetObject
-{
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int value48;
-
-    void AssignValue(MenuValueTarget* target);
-};
-
 // @fnv 0x006faa30
-void MenuValueSource::AssignValue(MenuValueTarget* target)
+void BGSTerrainChunkLoadTask::CopyTerrain(NiPointer<NiAVObject>& output) const
 {
-    target->Assign(&value48);
+    output = terrain;
 }
 
 extern unsigned char g_fnvFlag006fe540;
@@ -7030,7 +6881,6 @@ class FE550Area
     int unk40;
     float m_fThreshold;
 
-    bool IsForced();
     float GetFalloff(FE550Point2 kTargetCenter, float fRadius, FE550Point2 kTestPoint);
     bool BGSTerrainNode_ShouldSplit(const NiPoint3* aViewPosition);
 };
@@ -7045,7 +6895,7 @@ bool FE550Area::BGSTerrainNode_ShouldSplit(const NiPoint3* aViewPosition)
 {
     if (m_uiCount == m_pkList->GetCount())
         return false;
-    if (IsForced())
+    if (reinterpret_cast<BGSTerrainNode*>(this)->BGSTerrainNode_CheckIntersectsLoadedRange())
         return true;
 
     FE550Point2 kTestPoint(aViewPosition->x, aViewPosition->y);
@@ -7877,7 +7727,7 @@ class PathCheck
 bool __thiscall PathCheck::CheckPathClear(NiPoint3* start, NiPoint3* end)
 {
     NiPoint3 diff2 = *end - *start;
-    float fLength2 = ((NiPoint3*)&diff2)->FUN_00457910();
+    float fLength2 = ((NiPoint3*)&diff2)->UnitizeGetLength();
     int count = (int)(fLength2 / m_spacing);
     NiPoint3 current_pos_2 = *(NiPoint3*)start;
     for (int i4 = 0; i4 < count; i4++)
@@ -8709,7 +8559,6 @@ struct HostP059
                       const NiPoint3&);
 };
 extern const NiPoint3 DAT_011f426c;
-extern const NiPoint3 DAT_011a9484;
 float atan2_004b5570(float, float);
 float tan_0057dd70(float);
 // Computes a node's direction from its neighbours' positions and radius, optionally spawning a new node, and returns the next index.
@@ -8733,8 +8582,8 @@ unsigned int HostP059::UpdateNodeDirection(unsigned int index, float radius, boo
     b.z = 0.0f;
     f.Unitize_004a0c10();
     b.Unitize_004a0c10();
-    NiPoint3 k = b.Cross(DAT_011a9484);
-    NiPoint3 e = f.Cross(DAT_011a9484);
+    NiPoint3 k = b.Cross(NiPoint3::UNIT_Z);
+    NiPoint3 e = f.Cross(NiPoint3::UNIT_Z);
     float i = f.Dot(k);
     float a = f.Dot(b);
     float h = (3.1415927410125732 - atan2_004b5570(i, a)) * 0.5;
@@ -9068,7 +8917,6 @@ struct TargetNavInfo
     TESWorldSpace* NavMeshInfo_GetWorldSpace();
     TESObjectCELL* GetCell();
 };
-extern NiPoint3 DAT_011a946c;
 bool __cdecl Pathing_CheckLineOfSight(PathingLocation&, PathingLocation&, PathingLocation*, void*);
 bool __cdecl FUN_006d7490(PathingLocation&, PathingLocation&, void*, void*);
 struct TargetHost
@@ -9081,8 +8929,8 @@ struct TargetHost
 bool TargetHost::UpdateState_006f0050(const NiPoint3& start, NiPoint3& output, TargetNavInfo* nav, int unused,
                               const NiPoint3& offset, PathingLocation& first, PathingLocation& second)
 {
-    PathingLocation endLocation(start + offset * 0.01f + DAT_011a946c, nav->GetCell(), nav->NavMeshInfo_GetWorldSpace());
-    PathingLocation startLocation(start - offset + DAT_011a946c, nav->GetCell(), nav->NavMeshInfo_GetWorldSpace());
+    PathingLocation endLocation(start + offset * 0.01f + NiPoint3::UNIT_X, nav->GetCell(), nav->NavMeshInfo_GetWorldSpace());
+    PathingLocation startLocation(start - offset + NiPoint3::UNIT_X, nav->GetCell(), nav->NavMeshInfo_GetWorldSpace());
     PathingLocation hitLocation;
     if (Pathing_CheckLineOfSight(endLocation, startLocation, &hitLocation, 0))
     {
@@ -10310,76 +10158,6 @@ FUN_006f5160::FUN_006f5160(ObjRef* apOwner, int lod, short x, short y, bool flag
     ((LoadTask*)task18)->Start();
 }
 
-struct SceneRelease
-{
-    virtual void slot00();
-    virtual void slot01();
-    virtual void slot02();
-    virtual void slot03();
-    virtual void slot04();
-    virtual void slot05();
-    virtual void slot06();
-    virtual void slot07();
-    virtual void slot08();
-    virtual void slot09();
-    virtual void slot0a();
-    virtual void slot0b();
-    virtual void slot0c();
-    virtual void slot0d();
-    virtual void slot0e();
-    virtual void slot0f();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot1a();
-    virtual void slot1b();
-    virtual void slot1c();
-    virtual void slot1d();
-    virtual void slot1e();
-    virtual void slot1f();
-    virtual void slot20();
-    virtual void slot21();
-    virtual void slot22();
-    virtual void slot23();
-    virtual void slot24();
-    virtual void slot25();
-    virtual void slot26();
-    virtual void slot27();
-    virtual void slot28();
-    virtual void slot29();
-    virtual void slot2a();
-    virtual void slot2b();
-    virtual void slot2c();
-    virtual void slot2d();
-    virtual void slot2e();
-    virtual void slot2f();
-    virtual void slot30();
-    virtual void slot31();
-    virtual void slot32();
-    virtual void slot33();
-    virtual void slot34();
-    virtual void slot35();
-    virtual void slot36();
-    virtual void slot37();
-    virtual void slot38();
-    virtual void slot39();
-    virtual void Detach(void*);
-};
-struct OwnerRef
-{
-    SceneRelease* GetScene();
-};
-struct OwnerHandle
-{
-    OwnerRef* Get() const;
-};
 struct SceneHandle
 {
     void* value;
@@ -10405,27 +10183,26 @@ void NiObjectGarbage_Add(void*);
 void ReleasePending();
 struct FUN_006f5370
 {
-    OwnerHandle* owner;
+    BGSTerrainNode* owner;
     SceneHandle scene04, scene08, scene0c, scene10, scene14;
     QueueHandle queue18, queue1c;
-    void RunLoop();
     ~FUN_006f5370();
 };
 // @fnv 0x006f5370
 // pdb: BGSDistantObjectBlock::~BGSDistantObjectBlock | BGSDistantObjectBlock.obj | debug, object-file run extension, low
 FUN_006f5370::~FUN_006f5370()
 {
-    RunLoop();
+    reinterpret_cast<BGSDistantObjectBlock*>(this)->RemoveFromGlobalList();
     if ((void*)scene08 || (void*)scene04)
     {
         --DAT_011d8514;
-        owner->Get()->GetScene()->Detach(scene08);
-        owner->Get()->GetScene()->Detach(scene04);
+        owner->pManager->GetLODObjectRoot()->RemoveObject(static_cast<NiAVObject*>((void*)scene08));
+        owner->pManager->GetLODObjectRoot()->RemoveObject(static_cast<NiAVObject*>((void*)scene04));
     }
     if ((void*)scene10)
     {
         --DAT_011d8514;
-        owner->Get()->GetScene()->Detach(scene10);
+        owner->pManager->GetLODObjectRoot()->RemoveObject(static_cast<NiAVObject*>((void*)scene10));
     }
     if ((void*)queue18)
         DAT_01202d98->Fn((unsigned int)(void*)queue18, 0);
@@ -10469,108 +10246,31 @@ void FUN_006fa180_StandIn::ConstructElementsInPlace(int apBuffer, unsigned int a
         new ((FUN_006f9060*)apBuffer + i) FUN_006f9060;
 }
 
-struct GlobalObject_00633c90
-{
-    void* object;
-    GlobalObject_00633c90(int value);
-    ~GlobalObject_00633c90();
-    GlobalObject_00633c90& operator=(void* value);
-    GlobalObject_00633c90& FUN_006e5cc0(const GlobalObject_00633c90& other);
-};
-struct WorldData
-{
-};
-struct WorldPointer
-{
-    WorldData* Modelloader_GetReferencedThis();
-};
-struct OwnerPointer
-{
-    WorldPointer* Modelloader_GetReferencedThis();
-};
-struct FUN_006fa210;
-struct FUN_006fb980
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void Start();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    bool active30;
-    int x34;
-    int y38;
-    int lod3c;
-    FUN_006fa210* owner40;
-    WorldData* world44;
-    void* node48;
-    void* node4c;
-    void* node50;
-    void* node54;
-    bool flag58;
-    int unk5c;
-    FUN_006fb980(FUN_006fa210*, WorldData*, int, int, int);
-};
-struct GlobalObject_00528cb0
-{
-    FUN_006fb980* object;
-    GlobalObject_00528cb0(int value);
-    ~GlobalObject_00528cb0();
-    void AssignTaskReference(FUN_006fb980* value);
-    FUN_006fb980* Modelloader_GetReferencedThis();
-};
-extern const char DAT_0106e068[];
-struct FUN_006fa210
-{
-    OwnerPointer* owner;
-    GlobalObject_00633c90 node04, node08, node0c, node10, node14, node18;
-    int state1c, state20;
-    GlobalObject_00528cb0 queued;
-    bool flag28, flag29, flag2a;
-    GlobalObject_00633c90 node2c;
-    FUN_006fa210(OwnerPointer* input, int lod, short x, short y);
-};
 // @fnv 0x006fa210
-FUN_006fa210::FUN_006fa210(OwnerPointer* apOwner, int lod, short x, short y)
-    : node04(0), node08(0), node0c(0), node10(0), node14(0), node18(0), queued(0), node2c(0)
+BGSTerrainChunk::BGSTerrainChunk(BGSTerrainNode* node, int level, short x, short y)
+    : owner(node), terrain(nullptr), water(nullptr), reflectiveWater(nullptr), root(nullptr),
+      extra14(nullptr), extra18(nullptr), queued(nullptr), shader(nullptr)
 {
-    AutoMemContext context(MEM_CONTEXT_MEM_CONTEXT_LODLANDSCAPE, true, DAT_0106e068, 48);
-    owner = apOwner;
-    WorldData* world = apOwner->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis();
-    queued.AssignTaskReference(new FUN_006fb980(this, world, x, y, lod));
-    queued.Modelloader_GetReferencedThis()->Start();
-    flag28 = false;
-    flag29 = false;
-    flag2a = false;
-    node04.FUN_006e5cc0(node08.FUN_006e5cc0(node0c = 0));
-    node10 = 0;
-    node14.FUN_006e5cc0(node18 = 0);
-    node2c = 0;
-    state1c = 0;
-    state20 = 0;
+    AutoMemContext context(MEM_CONTEXT_MEM_CONTEXT_LODLANDSCAPE, true,
+        "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Distant Terrain System\\BGSTerrainChunk.cpp", 48);
+    queued = new BGSTerrainChunkLoadTask(this, owner->pManager->pWorld, x, y, level);
+    queued->DispatchToManager();
+
+    // PC resets the chunk after dispatch, not before queuing the task.
+    loaded = attached = prepared = false;
+    terrain = water = reflectiveWater = nullptr;
+    root = nullptr;
+    extra14 = extra18 = nullptr;
+    shader = nullptr;
+    state1C = state20 = 0;
 }
 
 extern BSAudio* DAT_011dea0c;
-extern int DAT_011d85ec;
 void __cdecl BSTexturePalette_PurgeUnusedTextures();
 void __cdecl NiObjectGarbage_Add(NiNode* apObject);
 struct FUN_006fa420
 {
-    NiPointer<NiNode>* owner;
+    BGSTerrainNode* owner;
     NiPointer<NiNode> root;
     NiPointer<NiNode> node08;
     NiPointer<NiNode> node0C;
@@ -10596,11 +10296,11 @@ FUN_006fa420::~FUN_006fa420()
         --DAT_011d85ec;
         if (node10)
         {
-            reinterpret_cast<NiNode* (__thiscall*)(NiNode*)>(&BGSTerrainManager_GetLODLandRoot)((NiNode*)*owner)->RemoveObject(node10);
+            owner->pManager->GetLODLandRoot()->RemoveObject(node10.m_pObject);
         }
         else
         {
-            reinterpret_cast<NiNode* (__thiscall*)(NiNode*)>(&BGSTerrainManager_GetLODLandRoot)((NiNode*)*owner)->RemoveObject(root);
+            owner->pManager->GetLODLandRoot()->RemoveObject(root.m_pObject);
         }
     }
     else if (queued)
@@ -10665,7 +10365,7 @@ void UpdateSceneEntryRadii(const ScenePosition& aPosition, unsigned int radius)
 {
     unsigned int scale = radius;
     ScenePosition position8 = aPosition.NiAVObject_GetWorldTranslate();
-    SceneEntryLink* link6 = reinterpret_cast<SceneEntryLink*>(&DAT_011d8624);
+    SceneEntryLink* link6 = reinterpret_cast<SceneEntryLink*>(&g_011d8624);
     while (link6)
     {
         SceneEntry* entry = *link6->FUN_006815c0();
@@ -10686,15 +10386,10 @@ void UpdateSceneEntryRadii(const ScenePosition& aPosition, unsigned int radius)
 }
 }  // namespace fnv_006fa6d0
 
-struct FUN_006e5cc0_Class
-{
-    void __thiscall FUN_006e5cc0(void* a1);
-};
 // @fnv 0x006faa70
-// src: COMMUNITY 0x006faa70
-void __thiscall FUN_006faa70_Class::BGSDistantObjectBlockLoadTask_GetRootNode(void* pTarget)
+void BGSTerrainChunkLoadTask::CopyRoot(NiPointer<NiAVObject>& output) const
 {
-    ((FUN_006e5cc0_Class*)pTarget)->FUN_006e5cc0((char*)this + 0x54);
+    output = root;
 }
 
 namespace fnv_006fe510 {
@@ -11038,7 +10733,6 @@ class SMPPoint
     SMPPoint operator+(const SMPPoint& kOther) const;
     SMPPoint operator*(float fScalar) const;
     bool operator==(const SMPPoint& kOther) const;
-    void Unitize();
     float Dot(const SMPPoint& kOther) const;
     float Length() const;
 };
@@ -11144,9 +10838,9 @@ void SMPPath::SmoothNodes()
             m_kNodeArray.FUN_00877a30(i)->m_kSmoothed == m_kNodeArray.FUN_00877a30(i)->m_kRight)
         {
             SMPPoint kTravel = kAfterIn - kBeforeNew;
-            kTravel.Unitize();
+            FnvMath::UnitizeComponents(kTravel.x, kTravel.y, kTravel.z);
             SMPPoint kSpan = m_kNodeArray.FUN_00877a30(i)->m_kLeft - m_kNodeArray.FUN_00877a30(i)->m_kRight;
-            kSpan.Unitize();
+            FnvMath::UnitizeComponents(kSpan.x, kSpan.y, kSpan.z);
             if (i > 0 && FUN_00408840(kTravel.Dot(kSpan)) > 0.8f)
             {
                 float fLeftDistPtr =
@@ -11646,23 +11340,6 @@ FUN_006f9940::~FUN_006f9940()
 
 #include <stdio.h>
 namespace fnv_006fc490 {
-// Select the original sized constructor-failure deallocation. NiNode also
-// exposes an inherited unsized delete, which would change the unwind code.
-class TerrainSceneNode : public NiNode
-{
-public:
-    TerrainSceneNode(unsigned short);
-    static void* operator new(unsigned int);
-    static void operator delete(void*, unsigned int);
-};
-
-
-struct Mem490
-{
-    int value;
-    Mem490(int, bool, const char*, int);
-    ~Mem490();
-};
 struct Stream490
 {
     virtual ~Stream490();
@@ -11675,42 +11352,18 @@ struct FileFinder
     static int Exist(const char*, char*, unsigned, unsigned);
 };
 Stream490* __cdecl FileFinder_GetFile_(const char*, int, unsigned);
-struct TerrainNode490
-{
-    unsigned unk00;
-    unsigned unk04;
-    unsigned unk08;
-    unsigned unk0c;
-    unsigned unk10;
-    unsigned unk14;
-    unsigned unk18;
-    unsigned unk1c;
-    unsigned unk20;
-    unsigned unk24;
-    unsigned unk28;
-    unsigned unk2c;
-    unsigned unk30;
-    unsigned unk34;
-    unsigned unk38;
-    unsigned unk3c;
-    unsigned unk40;
-    unsigned unk44;
-    unsigned unk48;
-    unsigned unk4c;
-    unsigned unk50;
-    unsigned unk54;
-    unsigned unk58;
-    unsigned unk5c;
-    TerrainNode490(BGSTerrainManager*, TerrainNode490*, short, short, unsigned, bool);
-};
-struct Sky490
-{
-    NiNode* TESMain_GetThread();
-    NiNode* FUN_00825c00();
-};
-extern Sky490* DAT_011dea10;
-extern NiPointer<NiNode> DAT_011d86a8, DAT_011d8690;
 }  // namespace fnv_006fc490
+
+// The two LOD children are shared across worldspaces; the water root is not.
+static void EnsureTerrainRoots(NiNode* parent)
+{
+    if (g_011d86a8.m_pObject || !parent)
+        return;
+    g_011d86a8 = new NiNode(0);
+    parent->AttachChildInAvailableSlot(g_011d86a8.m_pObject, true);
+    g_011d8690 = new NiNode(0);
+    parent->AttachChildInAvailableSlot(g_011d8690.m_pObject, true);
+}
 
 // Reads the worldspace LOD settings and creates the terrain and scene roots.
 // @fnv 0x006fc490
@@ -11720,8 +11373,8 @@ extern NiPointer<NiNode> DAT_011d86a8, DAT_011d8690;
 BGSTerrainManager::BGSTerrainManager(TESWorldSpace* apWorld) : spLODRoot(0), spLODWaterRoot(0)
 {
     using namespace fnv_006fc490;
-    Mem490 context(
-        34, true,
+    AutoMemContext context(
+        MEM_CONTEXT_MEM_CONTEXT_LODMANAGER, true,
         "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Distant Terrain System\\BGSTerrainManager.cpp", 47);
     {
         bHasLOD = false;
@@ -11743,27 +11396,20 @@ BGSTerrainManager::BGSTerrainManager(TESWorldSpace* apWorld) : spLODRoot(0), spL
                     .ReadFromStream(reinterpret_cast<unsigned short&>(sMaxCellY))
                     .UpdateState_006fc950(iBlockLevel);
                 delete stream;
-                pRootNode = reinterpret_cast<BGSTerrainNode*>(new TerrainNode490(this, 0, sMinCellX, sMinCellY, iRootLevel, false));
+                pRootNode = new BGSTerrainNode(this, nullptr, sMinCellX, sMinCellY, iRootLevel, false);
                 bHasLOD = true;
             }
             else
                 pRootNode = 0;
-            spLODRoot = DAT_011dea10->TESMain_GetThread();
-            if ((NiNode*)spLODRoot)
+            spLODRoot = g_TES->pObjLandRoot;
+            if (spLODRoot.m_pObject)
             {
-                spLODWaterRoot = DAT_011dea10->FUN_00825c00();
-                reinterpret_cast<void (__thiscall*)(NiNode*, bool)>(&NiAVObject_SetAlwaysDraw)((NiNode*)spLODRoot, true);
-                reinterpret_cast<void (__thiscall*)(NiNode*, bool)>(&NiAVObject_SetAlwaysDraw)(
-                    reinterpret_cast<NiNode* (__thiscall*)(NiNode*)>(&NiAVObject_GetParent)((NiNode*)spLODRoot), true);
+                spLODWaterRoot = g_TES->pObjLODWaterRoot;
+                spLODRoot->NiAVObject_SetAlwaysDraw(true);
+                spLODRoot->m_pkParent->NiAVObject_SetAlwaysDraw(true);
             }
             bNeedsImmediateUpdate = false;
-            if (!(NiNode*)DAT_011d86a8 && (NiNode*)spLODRoot)
-            {
-                DAT_011d86a8 = new TerrainSceneNode(0);
-                ((NiNode*)spLODRoot)->AttachChildInAvailableSlot((NiAVObject*)(NiNode*)DAT_011d86a8, true);
-                DAT_011d8690 = new TerrainSceneNode(0);
-                ((NiNode*)spLODRoot)->AttachChildInAvailableSlot((NiAVObject*)(NiNode*)DAT_011d8690, true);
-            }
+            EnsureTerrainRoots(spLODRoot.m_pObject);
         }
     }
 }

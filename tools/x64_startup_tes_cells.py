@@ -76,6 +76,9 @@ struct RoomRefData
             '''    NiPointer<NiNode> portalRoot;
     NiTPointerList<BSOcclusionPlane*>& GetOccluderList();''')
     if path == 'include/TESObjectCELL.h':
+        source = source.replace('return formData[0xA8 + static_cast<unsigned>(field)];',
+                                'return attachmentState[static_cast<unsigned>(field)];')
+        source = source.replace('return *reinterpret_cast<float*>(formData + 0xA4);', 'return loadedFade;')
         source = source.replace('#include "ExtraDataList.h"', '''#include "ExtraDataList.h"
 #include "BSSimpleList.h"
 #include "InteriorData.h"
@@ -324,9 +327,6 @@ FlameProjectile::FlameProjectile(bool addToProcesses) : Projectile(addToProcesse
 ''' + source[end:]
         fields = {'unsigned short': {0x84: 'queuedReferenceCount'},
                   'short': {0x86: 'queuedDistantCount'},
-                  'bool': {0xac: 'attachmentState[4]', 0xaa: 'attachmentState[2]',
-                           0xab: 'attachmentState[3]', 0xae: 'attachmentState[6]'},
-                  'float': {0xa4: 'loadedFade'},
                   'void**': {0xa0: 'loadedData'},
                   'CellLoadedData**': {0xa0: 'loadedData'}}
         for kind, offsets in fields.items():

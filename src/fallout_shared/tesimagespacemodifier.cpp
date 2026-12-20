@@ -57,7 +57,7 @@ FNV_STATIC_ASSERT(offsetof(TESImageSpaceModifier, pEffectEntryTable) == 0x654);
 extern float DAT_0118aba0[2];
 extern float DAT_0118aba8[2];
 
-extern float DAT_011c96fc;
+#include "../../include/ImageSpaceModifierState.h"
 extern const float DAT_01018f98;
 void BSClamp_float(float&, float, float);
 extern TESImageSpaceModifier DAT_011c9750;
@@ -457,7 +457,7 @@ void TESImageSpaceModifier::Apply(float afStartTime, float afStrength, NiAVObjec
 {
     float effectTime;
     if (Data.m_bOverride)
-        effectTime = (DAT_011c96fc - afStartTime) / Data.fDuration;
+        effectTime = (ImageSpaceModifierState::currentTime - afStartTime) / Data.fDuration;
     else
         effectTime = 0.0f;
     BSClamp_float(effectTime, 0.0f, 1.0f);
@@ -478,11 +478,11 @@ void TESImageSpaceModifier::Apply(float afStartTime, float afStrength, NiAVObjec
     TintColorInterpolator.UpdateColorA(effectTime, 0, kCurrentColor);
     kCurrentColor.a *= afStrength;
     BSClamp_float(kCurrentColor.a, 0.0f, 1.0f);
-    pManager->FUN_00b8b540(kCurrentColor);
+    pManager->ApplyTintColorParamModifier(kCurrentColor);
     FadeColorInterpolator.UpdateColorA(effectTime, 0, kCurrentColor);
     kCurrentColor.a *= afStrength;
     BSClamp_float(kCurrentColor.a, 0.0f, 1.0f);
-    pManager->FUN_00b8b610(kCurrentColor);
+    pManager->SetFadeColorParamModifier(kCurrentColor);
     float interpolatedBlur;
     BlurInterpolator.UpdateFloat(effectTime, 0, interpolatedBlur);
     float localDouble;
@@ -547,7 +547,7 @@ void TESImageSpaceModifier::EvaluateInterpolators(float startTime, float strengt
 {
     float effectTime;
     if (Data.m_bOverride)
-        effectTime = (DAT_011c96fc - startTime) / Data.fDuration;
+        effectTime = (ImageSpaceModifierState::currentTime - startTime) / Data.fDuration;
     else
         effectTime = 0.0f;
     ImageSpaceManager* pManager = ImageSpaceManager::BSShaderManager_GetImageSpaceManager();
@@ -566,10 +566,10 @@ void TESImageSpaceModifier::EvaluateInterpolators(float startTime, float strengt
     NiColorA kCurrentColor(0.0f, 0.0f, 0.0f, 0.0f);
     TintColorInterpolator.UpdateColorA(effectTime, 0, kCurrentColor);
     kCurrentColor *= strength;
-    pManager->FUN_00b8b5c0(kCurrentColor);
+    pManager->ApplyTintColorParamModifierWeather(kCurrentColor);
     FadeColorInterpolator.UpdateColorA(effectTime, 0, kCurrentColor);
     kCurrentColor *= strength;
-    pManager->FUN_00b8b690(kCurrentColor);
+    pManager->ApplyFadeColorParamModifierWeather(kCurrentColor);
     float interpolatedBlur;
     BlurInterpolator.UpdateFloat(effectTime, 0, interpolatedBlur);
     float localDouble;
@@ -675,7 +675,7 @@ bool TESImageSpaceModifier::IsExpired(float startTime)
         return false;
     if (startTime < -10000.0)
         return false;
-    return DAT_011c96fc - startTime > Data.fDuration;
+    return ImageSpaceModifierState::currentTime - startTime > Data.fDuration;
 }
 // @fnv 0x005330a0
 // pdb: OBJ_LAND::Endian | TESLand.obj | debug, object-file run extension, low
@@ -1086,38 +1086,9 @@ void ImageSpaceModifierEffectData::Endian()
     BSEndian(&m_uiEffectEntryCountThirteenth, EndianSizeTag<4>());
 }
 
-struct FUN_0045cec0
-{
-    ~FUN_0045cec0();
-};
-
-struct FUN_00a3ca30
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-
-    ~FUN_00a3ca30();
-};
-
-struct FUN_0052bb10 : public FUN_00a3ca30
-{
-    FUN_0045cec0 unk10;
-
-    ~FUN_0052bb10();
-};
-
-FUN_0045cec0::~FUN_0045cec0()
-{}
-
-FUN_00a3ca30::~FUN_00a3ca30()
-{}
-
 // @fnv 0x0052bb10
-// pdb: NiFloatInterpolator::~NiFloatInterpolator | TESImageSpaceModifier.obj | retail, call graph, medium
-FUN_0052bb10::~FUN_0052bb10()
-{}
+// The member at +10 is released before the NiKeyBasedInterpolator base.
+NiFloatInterpolator::~NiFloatInterpolator() = default;
 
 namespace Real {
 struct InterpolatorBase
@@ -1566,13 +1537,13 @@ void TESImageSpaceModifier::BlendModifiers(float blend, TESImageSpaceModifier* p
     color = aFirstColor.AddDelta(Object_ProcessAndReturnValue_00532f40(blend, secondColor.FUN_00532ec0(aFirstColor)));
     color.a *= strength_15;
     BSClamp_float(color.a, 0.0f, 1.0f);
-    manager4->FUN_00b8b540((NiColorA&)color);
+    manager4->ApplyTintColorParamModifier((NiColorA&)color);
     pPreviousModifier->FadeColorInterpolator.UpdateColorA(time, 0, (NiColorA&)aFirstColor);
     pNextModifier->FadeColorInterpolator.UpdateColorA(time, 0, (NiColorA&)secondColor);
     color = aFirstColor.AddDelta(Object_ProcessAndReturnValue_00532f40(blend, secondColor.FUN_00532ec0(aFirstColor)));
     color.a *= strength_15;
     BSClamp_float(color.a, 0.0f, 1.0f);
-    manager4->FUN_00b8b610((NiColorA&)color);
+    manager4->SetFadeColorParamModifier((NiColorA&)color);
     float firstValue, secondValue3;
     pPreviousModifier->BlurInterpolator.UpdateFloat(time, 0, firstValue);
     pNextModifier->BlurInterpolator.UpdateFloat(time, 0, secondValue3);

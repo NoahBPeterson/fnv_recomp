@@ -3,6 +3,7 @@
 #ifndef FNV_TEST_COMPILED_NIOBJECT
 #include "fnv_native_nirtti.inl"
 #include "fnv_native_niobject.inl"
+#include "NiPropertyLookup.inl"
 #include "../../src/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp"
 #include "fnv_native_string_table.inl"
 #include "../../src/gamebryo2.2/corelibs/nimain/nibound.cpp"
@@ -15,27 +16,17 @@
 #include "../../src/bsshader/imagespaceeffectparam.h"
 
 // Same small constructor supplied by the reconstructed game object.
+#ifndef FNV_TEST_COMPILED_NIOBJECT
 NiUpdateData::NiUpdateData() : fTime(0), pad1(0), pad2(0), pad3(0), pad4(0), pad5(0), pad6(0), pad7(0), pad8(0) {}
+#endif
 
 // Unported or unrelated scene-system virtual slots. They are smoke-only;
 // a call to one is a test failure. No model/I/O/ownership operation is
 // substituted. The strict game link keeps reporting any missing ones.
 #define UNTESTED_SCENE(method) method { std::abort(); }
-UNTESTED_SCENE(NiObject* NiAVObject::MakeClone(CloningProcess&))
-UNTESTED_SCENE(void NiObjectNET::ProcessClone(CloningProcess&))
-UNTESTED_SCENE(void NiAVObject::SetMaterialNeedsUpdate(bool))
-UNTESTED_SCENE(void NiAVObject::SetDefaultMaterialNeedsUpdateFlag(bool))
-UNTESTED_SCENE(void NiAVObject::SetSelectiveUpdateFlags(bool&, bool, bool&))
-UNTESTED_SCENE(void NiAVObject::UpdateEffectsDownward(NiDynamicEffectState*))
-UNTESTED_SCENE(void NiAVObject::PreAttachUpdate(NiNode*, NiUpdateData&))
+#ifndef FNV_TEST_COMPILED_NIOBJECT
 UNTESTED_SCENE(void NiAVObject::PreAttachUpdateProperties(NiNode*))
-UNTESTED_SCENE(void NiAVObject::FinalizeAttachUpdate(NiNode*))
-UNTESTED_SCENE(void NiAVObject::CompleteAttachUpdate())
-UNTESTED_SCENE(void NiAVObject::PurgeRendererData(NiRenderer*))
-UNTESTED_SCENE(void NiNode::UpdateDownwardPass(NiUpdateData&, unsigned))
-UNTESTED_SCENE(void NiNode::UpdateSelectedDownwardPass(NiUpdateData&, unsigned))
 UNTESTED_SCENE(void NiNode::UpdatePropertiesDownwardPass(NiPropertyState*))
-UNTESTED_SCENE(void NiNode::UpdateTransformAndBounds(NiUpdateData&))
-UNTESTED_SCENE(void NiNode::UpdateUpwardPass())
+#endif
 #undef UNTESTED_SCENE
 

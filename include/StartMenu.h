@@ -161,6 +161,7 @@ public:
     void UpdateMouseover(int aiID, void* apTarget);
     bool IsStartMenuActive();
     bool IsFlagSet(Flag aFlag);
+    void SetFlag(Flag aFlag, bool enabled);
     bool IsFlagSet(int f);
 
     static bool IsInGame();

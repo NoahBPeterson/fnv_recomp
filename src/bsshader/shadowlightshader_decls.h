@@ -17,12 +17,16 @@ class ShadowLightShader
     unsigned char layoutPadding1c[0x14];
     NiPointer<NiD3DShaderConstantMap> m_spFirstShaderConstantMap;
     NiPointer<NiD3DShaderConstantMap> m_spSecondShaderConstantMap;
-    unsigned char layoutPadding38[0x44];
+    unsigned int m_uiCurrentPass;
+    unsigned char layoutPadding3c[0x40];
     NiPointer<NiD3DShaderConstantMap> m_spFillColorConstantMap;
     NiPointer<NiD3DShaderConstantMap> spTexEffectVConstantMap; // src: XBOX_RETAIL_PDB +0x80 (old: m_spFogConstantMap)
     NiPointer<NiD3DShaderConstantMap> spDefaultPixelConstantMap; // src: XBOX_RETAIL_PDB +0x84 (old: m_spFirstPassConstantMap)
     NiPointer<NiD3DShaderConstantMap> spDefaultVertexConstantMap; // src: XBOX_RETAIL_PDB +0x88 (old: m_spSecondPassConstantMap)
     void CreateConstantMaps();
+    unsigned int SetupBoneMatrices(NiGeometry*, const NiSkinInstance*, const NiSkinPartition::Partition*,
+        NiGeometryBufferData*, const NiPropertyState*, const NiDynamicEffectState*, const NiTransform&,
+        const NiBound&);
 };
 FNV_STATIC_ASSERT(sizeof(ShadowLightShader) == 0x8c);
 FNV_STATIC_ASSERT(offsetof(ShadowLightShader, m_spSecondShaderConstantMap) == 0x34);

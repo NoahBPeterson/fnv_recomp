@@ -34,8 +34,6 @@ struct RotationMatrix
 float __fastcall FUN_004a7290(const NiPoint3& point);
 bool __cdecl FUN_006d7490(PathingLocation*, NiPoint3*, PathingLocation*, int);
 bool __cdecl Pathing_CheckLineOfSight(PathingLocation&, PathingLocation&, PathingLocation*, Pathing::CheckLineOfSightFilter*);
-extern NiPoint3 DAT_011a9478;
-extern const NiPoint3 DAT_011a9484;
 extern const float DAT_01032adc;
 // @fnv 0x006da420
 // src: XBOX_PDB 0x006da420
@@ -46,7 +44,7 @@ NiPoint3 __cdecl Pathing_ComputeFinalTangentForActor(float afHeading, const Path
 {
     RotationMatrix seed_2;
     seed_2.FUN_004a0c90(afHeading);
-    NiPoint3 base8 = seed_2.FUN_004b4500(&DAT_011a9478);
+    NiPoint3 base8 = seed_2.FUN_004b4500(&NiPoint3::UNIT_Y);
     PathingLocation mainLocation(aLocation);
     NiPoint3 mainPoint4 = mainLocation.GetLocation();
     NiPoint3 endPoint6 = mainPoint4 - base8 * DAT_01032adc;
@@ -54,7 +52,7 @@ NiPoint3 __cdecl Pathing_ComputeFinalTangentForActor(float afHeading, const Path
     if (!FUN_006d7490(&mainLocation, &endPoint6, &hit, 0))
         endPoint6 = hit.GetLocation();
     NiPoint3 difference5 = endPoint6 - mainPoint4;
-    NiPoint3 offset_2 = difference5.CrossProduct(DAT_011a9484) * afRadius;
+    NiPoint3 offset_2 = difference5.CrossProduct(NiPoint3::UNIT_Z) * afRadius;
     PathingLocation leftStart4(mainPoint4 - offset_2, mainLocation);
     PathingLocation leftEnd(endPoint6 - offset_2, mainLocation);
     if (!Pathing_CheckLineOfSight(leftStart4, leftEnd, &hit, 0))

@@ -1,26 +1,38 @@
 #pragma once
 
 #include <windows.h>
+#include "NiObject.h"
+#include "NiPointer.h"
 
 class NiRenderTargetGroup;
 class NiRenderedTexture;
+class NiRenderer;
+class NiDepthStencilBuffer;
 
-// pdb: class BSRenderedTexture, size 0x40, bases: NiObject, 6 members
-class BSRenderedTexture
+// PC BSRenderedTexture owns six face groups and four texture slots.
+class BSRenderedTexture : public NiObject
 {
   public:
-    unsigned char base[8];
-    NiRenderTargetGroup* spGroup[6]; // src: XBOX_RETAIL_PDB +0x8 (old: m_apRenderTargetGroups)
-    char spPreRestoreGroup[4]; // src: XBOX_RETAIL_PDB +0x20 (old: unk20)
-    char spRestoreGroup[4]; // src: XBOX_RETAIL_PDB +0x24 (old: m_acDataAtOffset36)
-    char spPostRestoreGroup[4]; // src: XBOX_RETAIL_PDB +0x28 (old: m_acDataAtOffset40)
-    int iAliasedType; // src: XBOX_RETAIL_PDB +0x2c (old: m_iDataAtOffset44)
-    NiRenderedTexture* spTexture[4];
+    NiPointer<NiRenderTargetGroup> spGroup[6];
+    NiPointer<NiRenderTargetGroup> spPreRestoreGroup, spRestoreGroup, spPostRestoreGroup;
+    int iAliasedType = -1;
+    NiPointer<NiRenderedTexture> spTexture[4];
 
-    NiRenderTargetGroup* GetGroup();
+    BSRenderedTexture(NiRenderer&, NiRenderedTexture*, bool cube, bool needsDepth, NiDepthStencilBuffer*);
+    ~BSRenderedTexture() override;
+    NiRenderTargetGroup* GetGroup() const;
+    NiRenderedTexture* GetTexture(unsigned slot) const { return slot < 4 ? spTexture[slot].m_pObject : nullptr; }
+    unsigned GetWidth(unsigned) const;
+    unsigned GetHeight(unsigned) const;
     static void __cdecl EndAllAndResetRendererState();
+    void ClearRenderedTextures();
     static void EndAll();
     void* BSRenderedTexture_GetTexture();
     void __thiscall TESMain_DrawWorld_StopRenderTarget(int, int);
-    void IncRefCount();
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(BSRenderedTexture) == 0x40);
+static_assert(offsetof(BSRenderedTexture, spGroup) == 0x08);
+static_assert(offsetof(BSRenderedTexture, spTexture) == 0x30);
+#endif

@@ -1,3 +1,4 @@
+#include "../../include/BSShaderLevels.h"
 
 // src/bsshader/lighting30shader_preset.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/lighting30shader_preset.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -32,7 +33,6 @@ static unsigned FloatBits(float value)
 }
 
 extern float DAT_01200458;
-extern unsigned int DAT_011f91b0;
 
 // @fnv 0x00c072c0
 // src: XBOX_RETAIL_PDB 0x00c072c0
@@ -625,7 +625,7 @@ void Lighting30Shader::PresetStages()
     kIter = passes[76];
     SetStageMask(kIter.m_pObject, 5);
     kIter->m_kStages.m_pBase[2].m_pObject->ApplyPairToState(0);
-    if (1 == DAT_011f91b0 || 2 == DAT_011f91b0)
+    if (1 == BSShaderLevels::shadowMode || 2 == BSShaderLevels::shadowMode)
     {
         kIter->m_kStages.m_pBase[2].m_pObject->NiD3DTextureStage_SetFilterMode(0);
     }
@@ -641,7 +641,7 @@ void Lighting30Shader::PresetStages()
     kIter = passes[77];
     SetStageMask(kIter.m_pObject, 5);
     kIter->m_kStages.m_pBase[2].m_pObject->ApplyPairToState(0);
-    if (DAT_011f91b0 == 1 || 2 == DAT_011f91b0)
+    if (BSShaderLevels::shadowMode == 1 || 2 == BSShaderLevels::shadowMode)
     {
         kIter->m_kStages.m_pBase[2].m_pObject->NiD3DTextureStage_SetFilterMode(0);
     }
@@ -657,7 +657,7 @@ void Lighting30Shader::PresetStages()
     kIter = passes[78];
     SetStageMask(kIter.m_pObject, 5);
     kIter->m_kStages.m_pBase[2].m_pObject->ApplyPairToState(0);
-    if (DAT_011f91b0 == 1 || DAT_011f91b0 == 2)
+    if (BSShaderLevels::shadowMode == 1 || BSShaderLevels::shadowMode == 2)
     {
         kIter->m_kStages.m_pBase[2].m_pObject->NiD3DTextureStage_SetFilterMode(0);
     }
@@ -673,7 +673,7 @@ void Lighting30Shader::PresetStages()
     kIter = passes[79];
     SetStageMask(kIter.m_pObject, static_cast<char>(PackBits(1, 0, 1, 0, 0, 0, 0, 0)));
     kIter->m_kStages.m_pBase[2].m_pObject->ApplyPairToState(0);
-    if (DAT_011f91b0 == 1 || DAT_011f91b0 == 2)
+    if (BSShaderLevels::shadowMode == 1 || BSShaderLevels::shadowMode == 2)
     {
         kIter->m_kStages.m_pBase[2].m_pObject->NiD3DTextureStage_SetFilterMode(0);
     }

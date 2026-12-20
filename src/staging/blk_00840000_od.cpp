@@ -15,6 +15,7 @@ extern int DAT_0107f4e8;
 #include "../../include/BSFile.h"
 #include "../../include/ChangesMap.h"
 #include "../../include/NiPoint3.h"
+#include "../../include/TerrainLODGrass.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
 {}
@@ -5953,11 +5954,9 @@ extern Mgr98* DAT_01202d98;
 extern Mgr10* DAT_011dea10;
 extern Mgr3c* DAT_011c3b3c;
 extern NiPoint3 DAT_011f426c;
-extern NiPoint3 DAT_011a9478;
 void TESObjectREFR_MoveRefToNewSpace(Actor*, TESObjectCELL*, int);
 Node3d* TESObjectCELL_ExteriorWorld();
 void TallGrassShaderProperty_SetUseBackgroundLoading(int);
-void TESTerrainLODManager_UpdateGrass(NiPoint3, NiPoint3, float);
 void __cdecl operator delete(void*);
 
 struct ActorList2
@@ -6075,7 +6074,7 @@ void SaveGameInitForms::TESSaveLoadGame_InitForms(EntryListNode* apInitArray, En
             TESObjectCELL_ExteriorWorld()->bhkWorld_StopBatchingAdds(0);
         reinterpret_cast<NiPoint3&>(cameraPositionStorage) = *((VObj*)DAT_011dea3c)->GetPos();
         TallGrassShaderProperty_SetUseBackgroundLoading(0);
-        TESTerrainLODManager_UpdateGrass(reinterpret_cast<NiPoint3&>(cameraPositionStorage), DAT_011a9478, 1.0f);
+        TerrainLOD::TESTerrainLODManager_UpdateGrass(reinterpret_cast<NiPoint3&>(cameraPositionStorage), NiPoint3::UNIT_Y, 1.0f);
         TallGrassShaderProperty_SetUseBackgroundLoading(1);
     }
     if (apPlayerFlags && ((Actor*)DAT_011dea3c)->FUN_008d6f30())

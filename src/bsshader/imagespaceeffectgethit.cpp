@@ -4,6 +4,7 @@
 #include "imagespaceeffectgethit_types_ImageSpaceShaderParam.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/ImageSpaceManager.h"
+#include "../../include/ImageSpaceBlur.h"
 #include "imagespaceeffectgethit_decls.h"
 extern MemoryManager g_memoryManager;
 
@@ -21,7 +22,7 @@ bool ImageSpaceEffectWithTwoTextures::UpdateParams(GetHitEffectParamLocalForm* p
     shader->SetShaderConstantVector4(0, 0.0f, 0.0f, DAT_0120240c * DAT_012023fc, DAT_0120240c);
     float cosine = static_cast<float>(cos(angle));
     float sine = static_cast<float>(sin(angle));
-    shader->SetShaderConstantVector4(1, sine * DAT_01202400, cosine * DAT_01202400, 1.0f, 1.0f);
+    shader->SetShaderConstantVector4(1, sine * ImageSpaceBlur::doubleVision, cosine * ImageSpaceBlur::doubleVision, 1.0f, 1.0f);
     DAT_012003c4 = DAT_010162c0;
     return true;
 }

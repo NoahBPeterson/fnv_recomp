@@ -1,4 +1,6 @@
 #include "../../../../include/ProcessLists.h"
+#include "../../../../include/ScreenCustomSplatter.h"
+#include "../../../../include/TESAnimationTime.h"
 // fallout/misc/saveload/bgssaveloadglobaldata.cpp: SaveGameLoader (23 functions)
 
 #include "../../../../include/BGSSaveFormBuffer.h"
@@ -10,7 +12,6 @@
 #include "../../../../include/TESObjectREFR.h"
 #include "../../../../include/TESGlobal.h"
 #include "../../../../include/TESDataHandler.h"
-#include "../../../../include/NiTimeController.h"
 #include "../../../../include/FalloutRadio.h"
 #include "../../../../include/BGSSaveLoadGame.h"
 #include "../../../../include/BGSReconstructFormsInAllFilesMap.h"
@@ -40,12 +41,6 @@ class ScreenSplatter
   public:
     static void Clear();
 };
-// pdb: class ScreenCustomSplatter, size 0x1, 0 members
-class ScreenCustomSplatter
-{
-  public:
-    static void Clear();
-};
 BSPortal* Main_GetMasterParticleSystemManager();
 // Exe 0x0084d160: unit-local Interface view; declarations and layout are preserved.
 class BgssaveloadglobaldataInterfaceView
@@ -57,7 +52,6 @@ class BgssaveloadglobaldataInterfaceView
     static void PrintDebugMessage(BGSLoadGameBuffer*);
 };
 
-extern float DAT_011c3c08;
 
 class GlobalObject_0096d020
 {
@@ -114,25 +108,18 @@ void BGSSaveLoadGlobalData::UnloadGameData()
     ScreenSplatter::Clear();
     ScreenCustomSplatter::Clear();
     Main_GetMasterParticleSystemManager()->BSPortal::~BSPortal();
-    BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* node = (BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*)g_TES->FUN_0043b5d0();
+    auto* node = g_TES->GetActiveImageSpaceModifierList();
     while (node)
     {
-        ImageSpaceModifierInstance* effect =
-            (ImageSpaceModifierInstance*)((NiPointer<NiNode>*)&((BSSimpleList<BGSPerkEntry*>*)node)->GetItem())
-                ->
-                operator->();
+        ImageSpaceModifierInstance* effect = node->GetItem();
         if (effect && !effect->IsFlagSet())
         {
-            NiPointer<NiAVObject> ref((NiAVObject*)effect);
-            ((BSSimpleList<NiPointer<NiAVObject> >*)node)->Remove(ref);
+            node->Remove(NiPointer<ImageSpaceModifierInstance>(effect));
             continue;
         }
-        else
-        {
-            if (effect)
-                ((ImageSpaceModifierInstanceDOF*)effect)->FUN_0063f790(0.0f);
-        }
-        node = (BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*)((BSSimpleList<BGSPerkEntry*>*)node)->GetNext();
+        if (effect)
+            effect->fStrength = 0.0f;
+        node = node->GetNext();
     }
 }
 
@@ -205,7 +192,7 @@ void BGSSaveLoadGlobalData::LoadEffects(BGSLoadGameBuffer* apLoadGameBuffer)
                 ImageSpaceModifierInstanceForm* instance =
                     ImageSpaceModifierInstanceForm::Trigger(modifier, strength, 0);
                 if (instance)
-                    instance->SetPad5(DAT_011c3c08 - age);
+                    instance->SetPad5(g_cellAnimationTime - age);
             }
         }
     }
@@ -1017,9 +1004,14 @@ void BGSSaveLoadGlobalData_LoadGlobals(BGSLoadGameBuffer* apLoadGameBuffer)
     }
 }
 
-// These double-returning time helpers are absent from the shared interfaces.
-extern "C" double __cdecl GetImageSpaceModifierSaveTime();
-extern "C" void GetImageSpaceModifierStartTime();
+#ifndef _WIN64
+constexpr bool savedEffectLayout =
+    offsetof(ImageSpaceModifierInstanceForm, fStrength) == 0x0c &&
+    offsetof(ImageSpaceModifierInstanceForm, fStartTime) == 0x14 &&
+    offsetof(ImageSpaceModifierInstanceForm, iFlags) == 0x18 &&
+    offsetof(ImageSpaceModifierInstanceForm, pImageSpaceMod) == 0x1c;
+static_assert(savedEffectLayout, "PC image space modifier save layout");
+#endif
 
 // @fnv 0x0084cf30
 // src: XBOX_RETAIL_PDB 0x0084cf30
@@ -1032,28 +1024,26 @@ void __cdecl BGSSaveLoadGlobalData_SaveEffects(int apSaveGameBuffer)
     BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* i6;
     int v3;
     ImageSpaceModifierInstance* v8_2;
-    void* v2;
-    float aV6;
-    float v5;
+    ImageSpaceModifierInstanceForm* effect;
+    float strength;
+    float elapsed;
 
     v3 = 0;
     aV11 = ((BGSSaveFormBuffer*)apSaveGameBuffer)->StartVariableSizedValue();
-    i6 = (BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*)g_TES->FUN_0043b5d0();
+    i6 = g_TES->GetActiveImageSpaceModifierList();
     while (i6 != 0)
     {
         v8_2 = i6->GetItem().operator->();
         if (v8_2 != 0 && !v8_2->IsFlagSet())
         {
-            v2 = v8_2->GetInstanceForm();
-            if (v2 != 0)
+            effect = v8_2->GetInstanceForm();
+            if (effect)
             {
-                aV6 = ((NiBound*)v2)->FUN_0084d030();
-                ((BGSSaveFormBuffer*)apSaveGameBuffer)->SaveData(&aV6, 4, 0);
-                v5 = (float)(GetImageSpaceModifierSaveTime() -
-                    ((double (__thiscall*)(ImageSpaceModifierInstanceForm*))GetImageSpaceModifierStartTime)(
-                        (ImageSpaceModifierInstanceForm*)v2));
-                ((BGSSaveFormBuffer*)apSaveGameBuffer)->SaveData(&v5, 4, 0);
-                ((BGSSaveFormBuffer*)apSaveGameBuffer)->FUN_00865df0((void*)((NiTimeController*)v2)->FUN_00441110(), 0);
+                strength = effect->fStrength;
+                ((BGSSaveFormBuffer*)apSaveGameBuffer)->SaveData(&strength, 4, 0);
+                elapsed = static_cast<float>(static_cast<double>(ImageSpaceModifierInstance::GetTime()) - effect->fStartTime);
+                ((BGSSaveFormBuffer*)apSaveGameBuffer)->SaveData(&elapsed, 4, 0);
+                ((BGSSaveFormBuffer*)apSaveGameBuffer)->FUN_00865df0(effect->pImageSpaceMod, 0);
                 ++v3;
             }
         }

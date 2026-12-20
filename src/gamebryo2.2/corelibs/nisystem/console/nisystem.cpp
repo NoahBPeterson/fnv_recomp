@@ -5,6 +5,8 @@
 // the engine exposes it under its own name so shared game code does
 // not depend directly on the CRT spelling.
 
+#include "../../../../../include/NiStringCompare.h"
+
 extern "C" int _stricmp(const char* s1, const char* s2);
 
 // @fnv 0x00aa1360

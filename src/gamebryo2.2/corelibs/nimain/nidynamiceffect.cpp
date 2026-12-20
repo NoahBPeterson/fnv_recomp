@@ -1,3 +1,4 @@
+#include "../../../../include/NiSceneTypes.h"
 // gamebryo2.2/corelibs/nimain/nidynamiceffect.cpp: NiDynamicEffect (7 functions)
 
 #include "../../../../include/NiDynamicEffect.h"
@@ -5,9 +6,10 @@
 #include "../../../../include/BSStreamHeader.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/BSShaderLightingProperty.h"
+#include <new>
+#include <cstdio>
 #include "nidynamiceffect_decls.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiViewerStrings.h"
 
 // Exe 0x00a69070 uses NiTPointerList nodes (next, prev, value) and head/tail/count.
 static inline NiTPointerList<NiNode*>& EffectNodes(NiTPointerList<NiNode*>& nodes)
@@ -24,20 +26,6 @@ static inline void InitializeEffectNodes(NiTPointerList<NiNode*>& nodes)
     EffectNodes(nodes).m_kItemCount.m_uiCount = 0;
     EffectNodes(nodes).m_pkHead = 0;
     EffectNodes(nodes).m_pkTail = 0;
-}
-
-inline unsigned int NiBinaryStream::Read(void* data, unsigned int size)
-{
-    unsigned int componentSizes[1] = {size};
-    return BinaryRead(data, size, componentSizes, 1);
-}
-
-inline unsigned int NiBinaryStream::BinaryRead(void* data, unsigned int size, unsigned int* componentSizes,
-                                              unsigned int components)
-{
-    unsigned int read = m_pfnRead(this, data, size, componentSizes, components);
-    m_uiAbsoluteCurrentPos += read;
-    return read;
 }
 
 // @fnv 0x00a68ea0
@@ -64,7 +52,7 @@ void NiDynamicEffect::LoadBinary(NiStream& kStream)
         }
     }
     if (kStream.m_uiNifFileVersion >= 0x0a00010e)
-        kStream.ReadUnsignedInteger();
+        kStream.ReadLinkArray();
 }
 
 // @fnv 0x00a69070
@@ -82,7 +70,7 @@ void NiDynamicEffect::LinkObject(NiStream& kStream)
             NiNode* node = reinterpret_cast<NiNode*>(kStream.GetLoadedObject());
             if (node)
             {
-                NiTListItem<NiNode*>* item = NiDynamicEffectNewListItem();
+                auto* item = ::new (unaffectedNodes.m_kItemCount.Allocate()) NiTListItem<NiNode*>{};
                 item->m_element = node;
                 item->m_pkPrev = 0;
                 item->m_pkNext = EffectNodes(unaffectedNodes).m_pkHead;
@@ -97,6 +85,9 @@ void NiDynamicEffect::LinkObject(NiStream& kStream)
     }
 }
 
+// PC 011a9b58 starts at one. Each new effect increments before taking its ID.
+volatile long DAT_011a9b58 = 1;
+
 // @fnv 0x00a69320
 // pdb: NiDynamicEffect::NiDynamicEffect | NiDynamicEffect.obj | retail, upstream name already matches, high
 NiDynamicEffect::NiDynamicEffect()
@@ -104,82 +95,69 @@ NiDynamicEffect::NiDynamicEffect()
 {
     InitializeEffectNodes(shadowGenerator);
     InitializeEffectNodes(unaffectedNodes);
-    iIndex = InterlockedIncrement(&DAT_011a9b58);
+    iIndex = _InterlockedIncrement(&DAT_011a9b58);
 }
 
-void __fastcall ReleaseStorage_00a5a390(void*);
-void __fastcall NiDynamicEffect_DetachAllUnaffectedNodes(void*);
-void __cdecl _delete(void*, unsigned int);
-
-extern const void* vftable_NiDynamicEffect;
-
-// The scalar deleting destructor takes its flags on the stack and this in ECX.
-// A free fastcall helper preserves that ABI without a stand-in derived class.
-// @fnv 0x00a69390
-// pdb: NiDynamicEffect::`scalar deleting destructor' | NiDynamicEffect.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiDynamicEffect::~NiDynamicEffect
-void* __fastcall DestroyNiDynamicEffect(NiDynamicEffect* effect, void*, unsigned int flags)
+// @fnv 0x00a69060
+const NiRTTI* NiDynamicEffect::GetRTTI() const
 {
-    *reinterpret_cast<void**>(effect) = &vftable_NiDynamicEffect;
-    NiDynamicEffect_DetachAllUnaffectedNodes(effect);
-    reinterpret_cast<BSShaderLightingProperty*>(&effect->unaffectedNodes)->ClearLights();
-    reinterpret_cast<BSShaderLightingProperty*>(&effect->shadowGenerator)->ClearLights();
-    ReleaseStorage_00a5a390(effect);
-    if (flags & 1)
-        _delete(effect, 0xc4);
-    return effect;
+    return &NiSceneTypes::DynamicEffect;
 }
 
-inline unsigned int StrArr::Add(char* const& element)
+// @fnv 0x00a6ff10
+bool NiDynamicEffect::RegisterStreamables(NiStream& stream)
 {
-    unsigned int uiIndex = m_usSize;
-    if (uiIndex >= m_usMaxSize)
-        SetSize(uiIndex + m_usGrowBy);
-    SetAt(uiIndex, element);
-    return uiIndex;
+    return NiAVObject::RegisterStreamables(stream);
 }
-inline void StrArr::SetAtInline(unsigned int uiIndex, char* element)
+
+// @fnv 0x00a68d40
+void NiDynamicEffect::CopyMemberData(NiDynamicEffect* dest, CloningProcess& process)
 {
-    if (uiIndex >= m_usSize)
+    NiAVObject::CopyMembers_00a5ac90(dest, process);
+    dest->pushCount = pushCount;
+    dest->revID = revID;
+    dest->switchState = switchState;
+}
+
+// @fnv 0x00a68e30
+void NiDynamicEffect::DetachAllUnaffectedNodes()
+{
+    auto& nodes = unaffectedNodes;
+    while (nodes.m_kItemCount.m_uiCount)
     {
-        m_usSize = (unsigned short)(uiIndex + 1);
-        if (element)
-            m_usESize++;
-    }
-    else
-    {
-        if (element)
-        {
-            if (m_pBase[uiIndex] == 0)
-                m_usESize++;
-        }
+        auto* node = nodes.m_pkHead;
+        nodes.m_pkHead = node->m_pkNext;
+        if (nodes.m_pkHead)
+            nodes.m_pkHead->m_pkPrev = nullptr;
         else
-        {
-            if (m_pBase[uiIndex] != 0)
-                m_usESize--;
-        }
+            nodes.m_pkTail = nullptr;
+        node->m_element = nullptr;
+        nodes.m_kItemCount.Deallocate(node);
+        --nodes.m_kItemCount.m_uiCount;
     }
-    m_pBase[uiIndex] = element;
-}
-inline unsigned int StrArr::AddInline(char* element)
-{
-    unsigned int uiIndex = m_usSize;
-    if (uiIndex >= m_usMaxSize)
-        SetSize(uiIndex + m_usGrowBy);
-    SetAtInline(uiIndex, element);
-    return uiIndex;
 }
 
-// These NiAVObject entry points retain the signatures used by this unit.
-struct NiAVObjectEffectMethods
+// 00b71300 releases the nodes of a borrowed list, never the objects.
+static void ClearEffectNodes(NiTPointerList<NiNode*>& nodes)
 {
-    void AppendEffectProperties(StrArr*);
-    bool IsEqual(NiObject*) const;
-};
-int NiSprintf(char*, unsigned int, const char*, ...);
-char* NiViewerStrings_NiGetViewerString_Title(const char*);
-char* __cdecl NiGetViewerString_00a7d5a0(const char*, void*);
-extern const char* const g_011f4a28_arg1;
+    auto* node = nodes.m_pkHead;
+    while (node)
+    {
+        auto* next = node->m_pkNext;
+        nodes.m_kItemCount.Deallocate(node);
+        node = next;
+    }
+    InitializeEffectNodes(nodes);
+}
+
+// @fnv 0x00a69030
+NiDynamicEffect::~NiDynamicEffect()
+{
+    DetachAllUnaffectedNodes();
+    ClearEffectNodes(unaffectedNodes);
+    ClearEffectNodes(shadowGenerator);
+}
+
 static inline NiNode* GetNext(NiTListItem<NiNode*>*& node)
 {
     NiNode*& element = node->m_element;
@@ -190,10 +168,10 @@ static inline NiNode* GetNext(NiTListItem<NiNode*>*& node)
 // pdb: NiDynamicEffect::GetViewerStrings | NiDynamicEffect.obj | retail, string-set bridge, high
 // pdb params: pkStrings
 // pdb locals: kPos, i, acPrefix, pkNode
-void NiDynamicEffect::AppendEffectProperties(StrArr* pkStrings)
+void NiDynamicEffect::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<NiAVObjectEffectMethods*>(this)->AppendEffectProperties(pkStrings);
-    (pkStrings->*static_cast<unsigned int (StrArr::*)(char* const&)>(&StrArr::Add))(NiViewerStrings_NiGetViewerString_Title(g_011f4a28_arg1));
+    NiAVObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiSceneTypes::DynamicEffect.m_pcName));
     if (EffectNodes(shadowGenerator).m_kItemCount.m_uiCount)
     {
         NiTListItem<NiNode*>* kPos = EffectNodes(shadowGenerator).m_pkHead;
@@ -202,8 +180,8 @@ void NiDynamicEffect::AppendEffectProperties(StrArr* pkStrings)
         {
             NiNode* pkNode = GetNext(kPos);
             char acPrefix[64];
-            NiSprintf(acPrefix, 64, "affected node[%d]", i);
-            pkStrings->AddInline(NiGetViewerString_00a7d5a0(acPrefix, pkNode));
+            std::snprintf(acPrefix, 64, "affected node[%d]", i);
+            AppendViewerString(*strings, NiGetViewerString_00a7d5a0(acPrefix, pkNode));
             i++;
         }
         kPos = EffectNodes(unaffectedNodes).m_pkHead;
@@ -211,8 +189,8 @@ void NiDynamicEffect::AppendEffectProperties(StrArr* pkStrings)
         {
             NiNode* pkNode = GetNext(kPos);
             char acPrefix[64];
-            NiSprintf(acPrefix, 64, "unaffected node[%d]", i);
-            pkStrings->AddInline(NiGetViewerString_00a7d5a0(acPrefix, pkNode));
+            std::snprintf(acPrefix, 64, "unaffected node[%d]", i);
+            AppendViewerString(*strings, NiGetViewerString_00a7d5a0(acPrefix, pkNode));
             i++;
         }
     }
@@ -263,7 +241,7 @@ void NiDynamicEffect::SaveBinary(NiStream& kStream)
 bool NiDynamicEffect::IsEqual(NiObject* pkObject) const
 {
     const NiDynamicEffect* other = static_cast<NiDynamicEffect*>(pkObject);
-    if (!reinterpret_cast<const NiAVObjectEffectMethods*>(this)->IsEqual(pkObject))
+    if (!NiAVObject::IsEqual(pkObject))
         return false;
     if (EffectNodes(shadowGenerator).m_kItemCount.m_uiCount != EffectNodes(other->shadowGenerator).m_kItemCount.m_uiCount)
         return false;

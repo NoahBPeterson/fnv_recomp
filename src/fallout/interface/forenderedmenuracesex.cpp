@@ -1,3 +1,5 @@
+#include "../../../include/ShadowSceneNode.h"
+#include "../../../include/ShadowSceneGlobals.h"
 #include "../../../include/NiFrustum.h"
 #include "../../../include/InterfaceManager.h"
 #include "../../../include/BSAudio.h"
@@ -768,7 +770,6 @@ struct xAV
     virtual void v53();
     virtual void v54();
     virtual void AttachChildInAvailableSlot(struct xAV*, bool);
-    void NiAVObject_SetScale(float);
     void NiAVObject_Update(const xUpdateData&);
     void SetRotate_0043fa80(const xMat3&);
     void NiAVObject_SetTranslate_004bc1f0(float, float, float);
@@ -919,7 +920,6 @@ xFarObj* xF45c670();
 struct xShadow
 {
     void* FUN_00b5ca70(xAV*, float);
-    void FUN_00b5c940(xLight*, int);
 };
 xShadow* xF450b80(int);
 int xRand();
@@ -990,7 +990,7 @@ void xRenderedMenu::Init()
     {
         qdqWL = m_f8.Modelloader_GetReferencedThis();
     }
-    qdqWL->NiAVObject_SetScale(*xg_f_11db544.Setting_Float_00403e20());
+    reinterpret_cast<::NiAVObject*>(qdqWL)->NiAVObject_SetScale(*xg_f_11db544.Setting_Float_00403e20());
     NiTexturingProperty_Map_SetTexture(qdqWL);
     xAV* qSuoDt = qdqWL->GetObjectByName(xFixedStr(s_szScreen));
     SetScreenTexture(0);
@@ -1074,7 +1074,7 @@ void xRenderedMenu::Init()
         PLIGHT->NiLight_SetDimmer(1.0f);
         xUpdateData UPD3(0.0f, false, false);
         PLIGHT->NiAVObject_Update(UPD3);
-        xF450b80(1)->FUN_00b5c940(PLIGHT, 0);
+        ::DAT_011f91c8[1]->AddLight(reinterpret_cast<NiLight*>(PLIGHT), false);
         FORenderedMenuRaceSex_InitLight();
     }
     FUN_007fc150();

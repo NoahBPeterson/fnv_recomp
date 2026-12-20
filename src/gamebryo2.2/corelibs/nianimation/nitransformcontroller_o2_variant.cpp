@@ -3,6 +3,8 @@
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
 #include "../../../../include/BSFadeNode.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/StrArr.h"
 #define FNV_V4_UNALIGNED
@@ -23,10 +25,9 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile lo
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
 
 #include "nitransformcontroller_nimemobject_decl.h"
-#include "nitransformcontroller_types_NiCloningProcess.h"
+#include "../../../../include/NiCloningProcess.h"
 #include "nitransformcontroller_types_NiBoolInterpController.h"
 #include "nitransformcontroller_types_NiTransformInterpolator.h"
-#include "nitransformcontroller_types_NiControllerSequence__IDTag.h"
 #include "nitransformcontroller_stream_decl.h"
 
 // Preserve the generated animation code's inline reference-count operations.
@@ -103,19 +104,16 @@ void* __thiscall S_00a36490::FUN_00a36490(unsigned int flag)
     return this;
 }
 
-extern "C" void* g_011f36ec;
 
 // @fnv 0x00a36580
 // src: COMMUNITY 0x00a36580
-void* __cdecl NiTransformController_GetRTTI()
+const NiRTTI* NiTransformController::GetRTTI() const
 {
-    return &g_011f36ec;
+    return &NiControllerTypes::Transform;
 }
 
 namespace fnv_00a36840 {
 void __stdcall FUN_00a390a0(StrArr*);
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
-extern const char* g_011f36ec;
 // @fnv 0x00a36840
 // src: XBOX_PDB 0x00a36840
 // pdb: NiTransformController::GetViewerStrings | NiTransformController.obj | retail, upstream name already matches, high
@@ -123,7 +121,7 @@ extern const char* g_011f36ec;
 void __stdcall NiTransformController_GetViewerStrings(StrArr* pkStrings)
 {
     FUN_00a390a0(pkStrings);
-    char* pszString = NiViewerStrings_NiGetViewerString_Title(g_011f36ec);
+    char* pszString = ::NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::Transform.m_pcName);
     unsigned int uiSize = pkStrings->m_usSize;
     if (uiSize >= pkStrings->m_usMaxSize)
         pkStrings->SetSize(uiSize + pkStrings->m_usGrowBy);
@@ -170,11 +168,6 @@ NiTransformInterpolator* S00a36100::NiTransformController_CreatePoseInterpolator
     return new NiTransformInterpolator(kTransform);
 }
 
-struct FUN_00a2f8a0_Holder
-{
-    void BSMultiTargetTreadTransfController_CopyMembers(NiInterpController* pkDest, CloningProcess& kCloning);
-};
-
 struct FUN_00a38ef0_Class : NiInterpController
 {
     NiInterpolator* m_spControllerInterpolator;
@@ -187,13 +180,11 @@ struct FUN_00a38ef0_Class : NiInterpController
 // pdb params: pkDest, kCloning
 void FUN_00a38ef0_Class::NiSingleInterpController_CopyMembers(FUN_00a38ef0_Class* pkDest, CloningProcess& kCloning)
 {
-    ((FUN_00a2f8a0_Holder*)this)->BSMultiTargetTreadTransfController_CopyMembers(pkDest, kCloning);
+    NiInterpController::CopyMemberData(pkDest, kCloning);
 
     if (m_spControllerInterpolator != 0)
     {
-        NiInterpolator* pkNew = (NiInterpolator*)&((NiControllerSequence__IDTag*)m_spControllerInterpolator)
-                                    ->
-                                    operator=(*(const NiControllerSequence__IDTag*)&kCloning);
+        auto* pkNew = static_cast<NiInterpolator*>(m_spControllerInterpolator->CreateSharedClone(kCloning));
         NiInterpolator* pkOld = pkDest->m_spControllerInterpolator;
         if (pkOld != pkNew)
         {

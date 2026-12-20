@@ -1,24 +1,12 @@
-// Win32 test only. The scene stream provides the RTTI getter and all the
-// dispatch methods under test. No animation assets or controller I/O here.
-#include "NiTimeController.h"
+#include "ni_controller_fixture.inl"
 #include "NiAVObjectPropertyLink.h"
+#include "NiMaterialProperty.h"
 
-NiTimeController::NiTimeController() = default;
-NiTimeController::~NiTimeController() = default;
-void NiTimeController::LoadBinary(NiStream&) { std::abort(); }
-void NiTimeController::LinkObject(NiStream&) { std::abort(); }
-bool NiTimeController::RegisterStreamables(NiStream&) { std::abort(); }
-void NiTimeController::ProcessClone(CloningProcess&) { std::abort(); }
-void NiTimeController::Start(float) { std::abort(); }
-void NiTimeController::Stop() { std::abort(); }
-void NiTimeController::Update(NiUpdateData&) { std::abort(); }
-void NiTimeController::SetTarget(NiObjectNET*) { std::abort(); }
-void NiTimeController::SetGeometry(Mesh53*) { std::abort(); }
-void NiTimeController::Unk_28() { std::abort(); }
-float NiTimeController::ComputeScaledTime(float) { std::abort(); }
-void NiTimeController::Unk_2A() { std::abort(); }
-void NiTimeController::Unk_2B() { std::abort(); }
-void NiTimeController::Unk_2C() { std::abort(); }
+// Only the property type and its lifetime are used by the renderer callback.
+NiMaterialProperty::NiMaterialProperty() = default;
+void NiMaterialProperty::LoadBinary(NiStream&) { std::abort(); }
+
+bool __fastcall HasAVTransformController(const NiAVObject* object);
 
 namespace {
 static_assert(offsetof(NiObjectNET, m_spControllers) == 0xc);
@@ -68,6 +56,7 @@ struct TracedTimeController final : NiTimeController {
 };
 
 struct TracedProperty final : NiProperty {
+    enum NiProperty::Type GetType() const override { return SHADE; }
     ControllerTrace& trace;
     NiTListItem<NiPointer<NiProperty>>* cut = nullptr;
     explicit TracedProperty(ControllerTrace& t) : trace(t) {}
@@ -98,8 +87,78 @@ struct ControllerScene final : NiAVObject {
     void UpdateRigidDownwardPass(NiUpdateData&, unsigned) override { std::abort(); }
 };
 
+struct MaterialPurgeProbe {
+    void** table;
+    NiMaterialProperty* seen = nullptr;
+    unsigned calls = 0;
+    static void __fastcall record(NiRenderer* self, void*, NiMaterialProperty* property)
+    {
+        auto* probe = reinterpret_cast<MaterialPurgeProbe*>(self);
+        ++probe->calls;
+        probe->seen = property;
+    }
+};
+
+void checkSelectiveFlags()
+{
+    struct TrackingController final : NiTimeController {
+        mutable unsigned queries = 0;
+        bool transform = false;
+        bool IsTransformController() const override { ++queries; return transform; }
+    };
+    ControllerTrace trace;
+    ControllerScene scene(trace);
+    auto check = [&](unsigned before, bool requested, unsigned after, bool expectedRigid) {
+        scene.m_uFlags = before;
+        bool rigid = !expectedRigid, selected = !(after & 2);
+        scene.SetSelectiveUpdateFlags(selected, requested, rigid);
+        assert(selected == !!(after & 2) && rigid == expectedRigid);
+        assert(scene.m_uFlags == after);
+    };
+    check(0x4000fu, false, 0x40011u, true);
+    check(0x80000u, true, 0x80016u, true);
+    check(0x80u, false, 0x96u, false);
+    assert(!HasAVTransformController(&scene));
+
+    void* slots[62]{};
+    slots[61] = reinterpret_cast<void*>(&MaterialPurgeProbe::record);
+    MaterialPurgeProbe probe{slots};
+    auto* renderer = reinterpret_cast<NiRenderer*>(&probe);
+    scene.PurgeRendererData(renderer);
+    assert(probe.calls == 0);
+    auto* a = new NiMaterialProperty;
+    auto* b = new NiMaterialProperty;
+    AddPropertyLink(scene, *a);
+    AddPropertyLink(scene, *b);
+    AddPropertyLink(scene, *new TracedProperty(trace));
+    const auto refs = b->GetRefCount();
+    scene.PurgeRendererData(renderer);
+    assert(probe.calls == 1 && probe.seen == b && b->GetRefCount() == refs);
+
+    auto* head = new TrackingController;
+    head->IncRefCount();
+    scene.m_spControllers = head;
+    auto* tail = new TrackingController;
+    head->m_spNext = tail;
+    check(0, false, 0x12u, true);
+    assert(head->queries == 1 && tail->queries == 1);
+    tail->transform = true;
+    check(0, false, 0x16u, false);
+    assert(head->queries == 2 && tail->queries == 2);
+    head->transform = true;
+    assert(HasAVTransformController(&scene));
+    assert(head->queries == 3 && tail->queries == 2);
+    auto* materialController = new NiTimeController;
+    materialController->IncRefCount();
+    a->m_spControllers = materialController;
+    assert(!materialController->IsTransformController());
+    check(0, false, 0x1eu, false);
+    assert(head->queries == 4 && tail->queries == 2);
+}
+
 void checkSceneControllers()
 {
+    checkSelectiveFlags();
     constexpr unsigned cached = 0x40000u;
     const auto live = NiRefObject::ms_lObjectCount;
     {

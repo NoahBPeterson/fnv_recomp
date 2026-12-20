@@ -875,7 +875,7 @@ bool Host810::Explosion_RunLOSPick(NiPoint3 aLocation, Actor* apTarget)
         Hit810 hit(query.DialoguePackage_GetCurrentDialogItem()->TESDataHandler_GetWorldSpaceList()->GetEntryAt(i));
         NiPoint3 dir = points[0] - aLocation;
         NiPoint3 delta = FUN_004a3760(hit.unk10, dir);
-        if (!(array[2] < -0.98) || !(delta.FUN_00457990() < *DAT_011d150c.Setting_Float_00403e20()))
+        if (!(array[2] < -0.98) || !(delta.ComputeMagnitude() < *DAT_011d150c.Setting_Float_00403e20()))
         {
             if (!GetFieldC8() || !GetFieldC8()->TESForm_GetDestructible())
             {
@@ -905,7 +905,7 @@ bool Host810::Explosion_RunLOSPick(NiPoint3 aLocation, Actor* apTarget)
                 Hit810 hit(query.DialoguePackage_GetCurrentDialogItem()->TESDataHandler_GetWorldSpaceList()->GetEntryAt(j));
                 NiPoint3 dir = points[j] - aLocation;
                 NiPoint3 delta = FUN_004a3760(hit.unk10, dir);
-                if (!(array[2] < -0.98) || !(delta.FUN_00457990() < *DAT_011d150c.Setting_Float_00403e20()))
+                if (!(array[2] < -0.98) || !(delta.ComputeMagnitude() < *DAT_011d150c.Setting_Float_00403e20()))
                     blocked = true;
             }
         }
@@ -2008,7 +2008,7 @@ void ProjCls::Explosion_ApplyImpactDecals()
                     Big570 p;
                     NiPoint3 v = *((SelfVt*)this)->GetPos();
                     NiPoint3 w = FUN_004a3760(g_f4, pos.SubtractIntoVector(v));
-                    if (w.FUN_00457990() < g_maxLen)
+                    if (w.ComputeMagnitude() < g_maxLen)
                     {
                         v.Subtract(dir.ApplyScaled(g_f5));
                         memcpy(&w, &dir.ApplyScaled(g_f6), sizeof(w));
@@ -2082,7 +2082,7 @@ void ProjCls::Explosion_ApplyImpactDecals()
                         {
                             bool flag = true;
                             NiPoint3 dd = pos.SubtractIntoVector(*Main_WorldRootCamera()->NiAVObject_GetWorldTranslate());
-                            if (Main_GetSceneIsComplex() || dd.FUN_00457990() > *g_floatSetting.Setting_Float_00403e20() ||
+                            if (Main_GetSceneIsComplex() || dd.ComputeMagnitude() > *g_floatSetting.Setting_Float_00403e20() ||
                                 !PointInFrustum(pos, Main_WorldRootCamera(), g_f6))
                                 flag = false;
                             void* proj = wt->FUN_006733e0();

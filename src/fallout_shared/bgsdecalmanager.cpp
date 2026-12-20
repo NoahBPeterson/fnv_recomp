@@ -1,7 +1,3 @@
-// Distinct original implementations share reconstructed identifiers.
-// Keep each matched body under its own address-qualified name.
-#define CalculateNormals CalculateNormals_fnv_004a1ff0
-
 // fallout_shared/bgsdecalmanager.cpp: BGSDecalManager and decal helpers (61 functions)
 
 // Use the checked layouts in place of the generated legacy base layouts.
@@ -11,9 +7,12 @@
 #define FNV_NIPOINT3_H
 #include "../../include/NiColorA.h"
 #include "../../include/NiGeometry.h"
+#include "../../include/BSShaderProperty.h"
 #include "../../include/NiGeometryData.h"
+#include "../../include/NiTriBasedGeom.h"
 #include "../../include/NiTriBasedGeomData.h"
 #include "../../include/NiPoint3.h"
+#include "../../include/NiPoint3Unitize.h"
 #include "../../include/TESObjectREFR.h"
 #include "../../include/NiMatrix3.h"
 #include "../../include/NiPoint3.h"
@@ -137,16 +136,6 @@ int __fastcall TESDataHandler_GetWorldSpaceList(int apBase)
 }
 
 struct NiStream;
-// @fnv 0x004769c0
-// pdb: NiMatrix3::SetCol | BGSDecalManager.obj | debug, call graph, medium
-// pdb params: uiCol, col
-void NiMatrix3::SetCol(unsigned int uiCol, const float* col)
-{
-    ((float(*)[3])&m_pEntry[0][0])[0][uiCol] = col[0];
-    ((float(*)[3])&m_pEntry[0][0])[1][uiCol] = col[1];
-    ((float(*)[3])&m_pEntry[0][0])[2][uiCol] = col[2];
-}
-
 // pdb: class Date, size 0x4 (here 0x1), 2 members
 class Date
 {
@@ -252,27 +241,6 @@ struct FUN_004a1040_Helper
 void FUN_004a1040_Helper::Set(int val)
 {
     field_19c = val;
-}
-
-struct Fake_FUN_004a2020
-{
-    char pad[0x20];
-    unsigned int ulFlags[2];
-    bool GetFlag(unsigned int aiFlag) const;
-};
-
-static bool (Fake_FUN_004a2020::*pfn_FUN_004a2020)(unsigned int) const = &Fake_FUN_004a2020::GetFlag;
-
-// Tests whether the bit for aiFlag is set in the ulFlags bit array, indexing by aiFlag>>5 and masking with 1<<(aiFlag%32).
-// @fnv 0x004a2020
-// pdb: BSShaderProperty::CheckSilhouetteRenderPassArray | BSShaderProperty.obj | retail, call graph, medium
-// pdb params: aiNumPasses
-bool Fake_FUN_004a2020::GetFlag(unsigned int aiFlag) const
-{
-    unsigned int uiindex = aiFlag >> 5;
-    unsigned int uibit = aiFlag % 32;
-    unsigned int uimask = 1 << uibit;
-    return (ulFlags[uiindex] & uimask) > 0;
 }
 
 #include "../../include/BGSTerrainManager.h"
@@ -879,7 +847,6 @@ struct NiCullingProcess;
 struct NiLines;
 struct NiNode;
 struct NiParticles;
-struct NiTriBasedGeom;
 struct NiTriShape;
 struct NiTriStrips;
 struct NiVisibleArray;
@@ -1319,12 +1286,11 @@ unsigned int FUN_004a0330_shell::BSTempEffectSimpleDecal_GetDecalParent()
 }
 }  // namespace fnv_004a0330
 
-// Calls GetModelData and invokes the triangle data normal operation.
 // @fnv 0x004a1ff0
 // pdb: NiTriBasedGeom::GetActiveTriangleCount | BGSDecalManager.obj | debug, call graph, medium
-void NiGeometry::CalculateNormals()
+unsigned short NiTriBasedGeom::GetActiveTriangleCount()
 {
-    static_cast<NiTriBasedGeomData*>(GetModelData())->vf42();
+    return static_cast<NiTriBasedGeomData*>(m_spModelData.m_pObject)->GetActiveTriangleCount();
 }
 
 namespace fnv_004a2c00 {
@@ -1549,7 +1515,6 @@ struct Name
 };
 struct Ref
 {
-    float NiAVObject_GetWorldScale();
     Name* FUN_00413f40();
 };
 struct Query
@@ -1727,8 +1692,8 @@ void Camera::UpdateCamera(Input* apDecal)
     basisSlot28Slot36.FUN_004769c0(2, column1Slot41Slot18);
     NiPoint3 startSlot14Slot30;
     NiPoint3 endSlot11;
-    float widthSlot15Slot25 = (apDecal->FUN_00507b20() / DAT_01011590) * (1.0f / apDecal->BSTempEffectSimpleDecal_GetDecalParent()->NiAVObject_GetWorldScale());
-    float heightSlot21 = (apDecal->GetField11C() / DAT_01011590) * (1.0f / apDecal->BSTempEffectSimpleDecal_GetDecalParent()->NiAVObject_GetWorldScale());
+    float widthSlot15Slot25 = (apDecal->FUN_00507b20() / DAT_01011590) * (1.0f / reinterpret_cast<::NiAVObject*>(apDecal->BSTempEffectSimpleDecal_GetDecalParent())->GetWorldScale());
+    float heightSlot21 = (apDecal->GetField11C() / DAT_01011590) * (1.0f / reinterpret_cast<::NiAVObject*>(apDecal->BSTempEffectSimpleDecal_GetDecalParent())->GetWorldScale());
     float farPlaneSlot12Slot43 = apDecal->GetFloatAt120() + DAT_0101e2c0;
     Frustum frustumSlot18Slot39(0);
     frustumSlot18Slot39.ortho = true;
@@ -1818,7 +1783,6 @@ struct DecalPoint
     DecalPoint SubtractIntoVector(const DecalPoint& arOther) const;
     DecalPoint FUN_00439e90(const DecalPoint& arOther) const;
     float FUN_00457990() const;
-    void Unitize_004a0c10();
     DecalPoint ApplyScaled(float afScale) const;
 };
 
@@ -2281,7 +2245,8 @@ void DecalManager::BGSDecalManager_AddDecal(DecalRequest* arDecalData, int aeDec
         }
         else if (*DAT_011c5834.FUN_00408d60())
         {
-            arDecalData->kWorldPosition.Unitize_004a0c10();
+            DecalPoint& worldPosition = arDecalData->kWorldPosition;
+            FnvMath::UnitizeComponents(worldPosition.x, worldPosition.y, worldPosition.z);
             if (!DAT_011c57e0)
                 DAT_011c57e0 = FUN_00622a70(BSMAX_00404010(arDecalData->m_fGlyphExtent, arDecalData->m_fGlyphWidthInPixels), 1);
             DAT_011c57e0->DecalCaster_SetCollision(8, 0);
@@ -2293,7 +2258,7 @@ void DecalManager::BGSDecalManager_AddDecal(DecalRequest* arDecalData, int aeDec
             {
                 DecalPoint kNewDir =
                     arDecalData->kWorldPosition.FUN_00439e90(DAT_011a9484.GetNegatedVector().ApplyScaled(2.0f));
-                kNewDir.Unitize_004a0c10();
+                FnvMath::UnitizeComponents(kNewDir.x, kNewDir.y, kNewDir.z);
                 arDecalData->kWorldPosition = kNewDir;
                 iCount = DAT_011c57e0->DecalCaster_Pick(arDecalData, arDecalData->kPos.FUN_00439e90(kNewDir.ApplyScaled(80.0f)),
                                                     32.0f);
@@ -2309,7 +2274,7 @@ void DecalManager::BGSDecalManager_AddDecal(DecalRequest* arDecalData, int aeDec
                 if (pHitTmp)
                 {
                     DAT_011c57e0->SetTileSetValues(i, &kHitPos, &kHitNormal);
-                    kHitNormal.Unitize_004a0c10();
+                    FnvMath::UnitizeComponents(kHitNormal.x, kHitNormal.y, kHitNormal.z);
                     void* m_pShaderGeometry = TESObjectREFR_FindReferenceFor3D(pHitTmp);
                     if (pHitTmp->NiAVObject_GetNoDecals() || !m_pShaderGeometry ||
                         !BGSDecalManager_IsValidDecalImpact(m_pShaderGeometry, 1))
@@ -2370,14 +2335,6 @@ struct XList
     XItem* FUN_006815c0();
     XList* FUN_00726070();
 };
-struct XObj3D
-{
-    bool GetFlag(unsigned int flag);
-};
-struct XNet
-{
-    XObj3D* GetObject3D();
-};
 struct XNode
 {
     virtual void v0();
@@ -2385,7 +2342,6 @@ struct XNode
     virtual void v2();
     virtual int v3();
     bool GetAppCulled_00456610();
-    XNet* FUN_0050d100();
     unsigned int FUN_0043b480();
     XNode* GetAt(unsigned int i);
     unsigned short FUN_004a1ff0();
@@ -2477,7 +2433,6 @@ bool XMgr::BGSDecalManager_AddGeometryDecalRecurse(XRef* arDecalData)
 {
     const char* pName4;
     XNode* p9;
-    XObj3D* objVal;
     XTopicInfo* info2;
     unsigned int i5;
     XNode* av_;
@@ -2507,8 +2462,9 @@ bool XMgr::BGSDecalManager_AddGeometryDecalRecurse(XRef* arDecalData)
             p9 = arDecalData->m28;
             if (p9 != 0)
             {
-                objVal = p9->FUN_0050d100()->GetObject3D();
-                if (objVal != 0 && objVal->GetFlag(0x1a))
+                auto* geometry = reinterpret_cast<NiGeometry*>(p9);
+                auto* shader = static_cast<BSShaderProperty*>(geometry->m_PropertyState.m_aspProps[NiProperty::SHADE]);
+                if (shader && shader->GetFlag(0x1a))
                     return true;
             }
             info2 = ((XMenuTopic*)arDecalData->m28)->GetTopicInfo();

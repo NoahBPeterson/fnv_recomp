@@ -13,8 +13,36 @@
 #include "NiD3DPixelShader.h"
 #include "NiD3DVertexShader.h"
 #include "NiD3DShaderProgramCreator.h"
+#include "NiD3DShaderProgramFactory.h"
+#include "NiD3DProgramErase.inl"
 #include "NiShaderConstantMapEntry.h"
 #include "NiRTTI.h"
+
+// Program maps borrow the wrapper's name, not the D3D handle. Erase the
+// entry before base cleanup releases that string, never on device unload.
+NiD3DShaderProgramFactory* NiD3DShaderProgramFactory::ms_pkFactory = nullptr;
+
+// @fnv 0x00e93790
+void NiD3DShaderProgramFactory::ReleaseVertexShader(NiD3DVertexShader* shader)
+{
+    if (ms_pkFactory && shader)
+    {
+        const char* name = shader->GetName();
+        if (name && ms_pkFactory->m_pkVertexShaderMap)
+            ms_pkFactory->m_pkVertexShaderMap->RemoveAt(name);
+    }
+}
+
+// @fnv 0x00e937c0
+void NiD3DShaderProgramFactory::ReleasePixelShader(NiD3DPixelShader* shader)
+{
+    if (ms_pkFactory && shader)
+    {
+        const char* name = shader->GetName();
+        if (name && ms_pkFactory->m_pkPixelShaderMap)
+            ms_pkFactory->m_pkPixelShaderMap->RemoveAt(name);
+    }
+}
 
 using Microsoft::WRL::ComPtr;
 
@@ -178,8 +206,8 @@ bhkBlendCollisionObject* NiD3DShaderProgram::IsBhkBlendCollisionObject() { retur
 bhkRigidBody* NiD3DShaderProgram::IsBhkRigidBody() { return nullptr; }
 bhkLimitedHingeConstraint* NiD3DShaderProgram::IsBhkLimitedHingeConstraint() { return nullptr; }
 unsigned NiD3DShaderProgram::GetNumberOfVariables() { return 0; } // ASM/base programs have no D3DX table
-char* NiD3DShaderProgram::GetVariableName(unsigned) { return m_pszName; } // PC slot 20: 0x00cc0760
-char* NiD3DShaderProgram::GetName() { return m_pszName; }
+char* NiD3DShaderProgram::GetVariableName(unsigned) { return nullptr; } // PC slot 19: 0x00a38de0
+char* NiD3DShaderProgram::GetName() { return m_pszName; } // PC slot 20: 0x00cc0760
 void NiD3DShaderProgram::SetName(char* name)
 {
     CopyShaderName(m_pszName, name);
@@ -260,7 +288,11 @@ NiD3DPixelShader::NiD3DPixelShader(GraphicsRenderer* renderer)
     : NiD3DShaderProgram(static_cast<void*>(renderer), PROGRAM_PIXEL), m_hShader(nullptr) {}
 NiD3DPixelShader::NiD3DPixelShader(NiD3DRenderer* renderer)
     : NiD3DShaderProgram(renderer, PROGRAM_PIXEL), m_hShader(nullptr) {}
-NiD3DPixelShader::~NiD3DPixelShader() { UnloadShader(); }
+NiD3DPixelShader::~NiD3DPixelShader()
+{
+    NiD3DShaderProgramFactory::ReleasePixelShader(this);
+    UnloadShader();
+}
 void NiD3DPixelShader::DeleteThis() { delete this; }
 const NiRTTI* NiD3DPixelShader::GetRTTI() const { return &d3dPixelRTTI; }
 IDirect3DPixelShader9* NiD3DPixelShader::NativeShader() const noexcept
@@ -319,6 +351,7 @@ NiD3DVertexShader::NiD3DVertexShader(GraphicsRenderer* renderer)
     : NiD3DVertexShader(static_cast<void*>(renderer)) {}
 NiD3DVertexShader::~NiD3DVertexShader()
 {
+    NiD3DShaderProgramFactory::ReleaseVertexShader(this);
     UnloadShader();
     SetVertexDeclaration(nullptr);
 }

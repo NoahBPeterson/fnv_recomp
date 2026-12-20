@@ -28,17 +28,23 @@ class NiNode : public NiAVObject
 {
   public:
     NiNode(unsigned short arraySize);
+    const NiRTTI* GetRTTI() const override;
+    static const NiRTTI ms_kRTTI;
     virtual ~NiNode();
 
     virtual void LoadBinary(NiStream& stream);
     virtual void LinkObject(NiStream& kStream);
     virtual void SaveBinary(NiStream& stream);
+    bool IsEqual(NiObject* other) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void UpdateControllers(NiUpdateData& data) override;
     virtual void ProcessClone(CloningProcess& process);
     virtual NiAVObject* GetObjectByName(const NiFixedString& kName) const;
     virtual void UpdateDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags);
     virtual void UpdateSelectedDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags);
+    void UpdateRigidDownwardPass(NiUpdateData& data, unsigned flags) override;
     virtual void UpdatePropertiesDownwardPass(NiPropertyState* pkParentState);
+    void UpdatePropertiesUpward(NiPropertyState*& output);
     virtual void UpdateWorldBound();
     virtual void UpdateTransformAndBounds(NiUpdateData& UpdateData);
     virtual void OnVisible(NiCullingProcess& culler);
@@ -67,15 +73,11 @@ class NiNode : public NiAVObject
     GeometryData* GetGeometryData();
     void SetExtraBuffer(void* buffer);
     void SetHidden(bool hidden, unsigned int mask);
-    void SetAppCulled(bool culled);
-    void UpdateModel();
-    void Update(NiUpdateData& data);
-    void Update(const NiUpdateData& data);
-    void Update(NiUpdateData* data);
     void Update(const UpdData& data);
     using NiAVObject::Update;
-    using NiAVObject::SetSelectiveUpdateFlags;
-    void CopyMemberData(NiNode* source, CloningProcess& process);
+    void SetSelectiveUpdateFlags(bool& selective, bool transforms, bool& rigid) override;
+    void PurgeRendererData(NiRenderer* renderer) override;
+    void CopyMemberData(NiNode* target, CloningProcess& process);
     using NiAVObject::CopyMemberData;
     void ReadChildListFromStream(NiStream& kStream);
     void ReadChildListFromStream(void* kStream);
@@ -93,8 +95,6 @@ class NiNode : public NiAVObject
     bool PathingSolution_IsValid();
     void SetRotate_0043fa80(const FloatMatrix3& rotation);
     using NiAVObject::SetRotate_0043fa80;
-    void NiAVObject_SetTranslate(const NiPoint3* position);
-    using NiAVObject::NiAVObject_SetTranslate;
     void NiNode_RemoveAllChildren();
     void NiAVObject_SetSelectiveUpdate(bool enabled);
     void NiNode_CompactChildArray();
@@ -104,7 +104,6 @@ class NiNode : public NiAVObject
     using NiAVObject::NiAVObject_GetWorldRotate;
     void NiAVObject_SetDisplayObject(bool enabled);
     void FUN_006404b0(float fAngle, float x, float y, float z);
-    NiTimeController* NiObjectNET_GetController(NiRTTI* rtti);
     void UpdateDownwardPass_00a7dae0(NiUpdateData& data, unsigned int flags);
     void BSMultiBoundNode_LoadBinary(NiStream& arStream);
 
@@ -127,7 +126,6 @@ class NiNode : public NiAVObject
     void ApplyRDTNodeScales();
     NiAVObject* operator->();
 
-    void AttachChildInAvailableSlot(NiNode* child, bool bFirstAvail);
     void AttachChildInAvailableSlot(NiPointLight* child, bool firstAvailable);
     void AttachChildInAvailableSlot(NiObject* child, bool firstAvailable);
     void AddObject(NiAVObject* object, bool firstAvailable);
@@ -141,10 +139,9 @@ class NiNode : public NiAVObject
     void InsertChild(const char* child);
     void DetachChildAtAlt(unsigned int index, NiPointer<NiAVObject>& removed);
     void RemoveChildAt(unsigned int index);
-    void SetAtAlt(unsigned int index, NiAVObject* child, NiPointer<NiAVObject>& aspAVObject);
     void SetAt(unsigned int index, NiAVObject* child);
     NiAVObject* GetObjectByBone(int bone);
-    using NiAVObject::MakeClone;
+    NiObject* MakeClone(CloningProcess& process) override;
     int GetPropertyType();
     const void* GetType();
     NiNode* GetNiNode();
@@ -152,6 +149,11 @@ class NiNode : public NiAVObject
     void SetBool(int a, int b, int c);
 
     NiTObjectArray<NiPointer<NiAVObject> > m_kChildren;
+
+  protected:
+    static void AssignChildResult(NiAVObject** output, const NiPointer<NiAVObject>& child);
+  private:
+    void DetachChildAt(unsigned index, NiAVObject** removed);
 };
 
 FNV_NI_LAYOUT_CHECK(NiNode_size_check, sizeof(NiNode), 172, 232);

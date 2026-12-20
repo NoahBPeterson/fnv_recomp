@@ -81,46 +81,7 @@ public:
     static void operator delete[](void* memory);
     static const PodPoint3 ZERO;
 };
-// LocalPt3: unit-local copy of the former shared stand-in Pt3. Same layout as NiPoint3; with NiPoint3, OccShape::FUN_00c387f0 (0x00c387f0) does not match (constructor/inline bodies differ).
-class LocalPt3
-{
-public:
-    float x;
-    float y;
-    float z;
-
-    LocalPt3();
-    LocalPt3(float fX, float fY, float fZ);
-
-    LocalPt3 operator+(const LocalPt3& other) const;
-    LocalPt3 operator-(const LocalPt3& other) const;
-    LocalPt3 operator-() const;
-    LocalPt3 operator*(float scale) const;
-    LocalPt3& operator*=(float scale);
-    bool operator!=(const LocalPt3& other) const;
-
-    float Dot(const LocalPt3& other) const;
-    float DotAccumulated(const LocalPt3& other) const;
-    float DotPlane(const LocalPt3& other) const;
-    float DotProduct(const LocalPt3& other) const;
-    LocalPt3 Cross(const LocalPt3& other) const;
-    float SqrLength() const;
-    float Length2() const;
-    float Length() const;
-    float Len() const;
-    float GetSquaredXYLength();
-    float GetSquaredXYLength() const;
-
-    void Unitize_004a0c10();
-    LocalPt3* SubtractIntoVector(LocalPt3* out, LocalPt3* other);
-    LocalPt3 SubtractIntoVector(const LocalPt3& rhs);
-    bool FUN_00439090(LocalPt3* other);
-    float FUN_00457990() const;
-
-    static const LocalPt3 ms_kFirstPoint;
-    static const LocalPt3 ms_kSecondPoint;
-    static const LocalPt3 ms_kThirdPoint;
-};
+#include "NiBoxFrustum.h"
 #include "../../include/NiMatrix3.h"
 // LocalVec3: unit-local copy of the former shared stand-in Vec3. Same layout as NiPoint3; this unit defines inline bodies for both NiPoint3 and the stand-in in different forms (constructor/temporary, operand order), so one NiPoint3 cannot carry both.
 #include "../../include/NiPoint3.h"
@@ -423,22 +384,6 @@ void __thiscall C_00c36580::BSMultiBoundOBB_GetViewerStrings(Obj_0096a610* apStr
 
 // Previous geometry reconstruction credited to another contributor.
 
-// Preserve the original empty element-construction loop for the shared POD type.
-static __forceinline void InitializePoint3Array(PodPoint3* points, int count)
-{
-    while (--count >= 0)
-        ++points;
-}
-
-inline PodPoint3 PodPoint3::operator-(const PodPoint3& p) const
-{
-    PodPoint3 result;
-    result.x = x - p.x;
-    result.y = y - p.y;
-    result.z = z - p.z;
-    return result;
-}
-
 namespace BoxGeometry {
 
 
@@ -448,14 +393,13 @@ struct Color
 };
 
 extern Color DAT_011a9be0;
-extern PodPoint3 DAT_011a946c, DAT_011a9478, DAT_011a9484;
 
 struct GeometryData
 {
 
     unsigned int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
 
-    PodPoint3* vertices;
+    NiPoint3* vertices;
 
     unsigned int unk24;
 
@@ -467,9 +411,9 @@ struct GeometryData
 
     unsigned short* FUN_00a7b850();
 
-    __forceinline PodPoint3* GetVertices()
+    __forceinline NiPoint3* GetVertices()
     {
-        PodPoint3* result = vertices;
+        NiPoint3* result = vertices;
         return result;
     }
 
@@ -533,7 +477,7 @@ struct Geometry
 
     unsigned int unk54;
 
-    PodPoint3 position;
+    NiPoint3 position;
 
     unsigned int unk64;
 
@@ -584,47 +528,17 @@ struct Geometry
         return data;
     }
 };
-
-// BSMultiBoundAABB's layout seen through this unit's PodPoint3 math: Center at +0x0c, half extents (m_kOffset) at +0x18;
-// other units bind 0x00c39270 as BSMultiBoundAABB::FUN_00c39270. Not the 16-byte sphere Bound.
-struct AABBDebugView
-{
-
-    unsigned int unk00, unk04, unk08;
-
-    PodPoint3 center;
-
-    float extentX, extentY, extentZ;
-// src: XBOX_PDB 0x00c39270
-    void BSMultiBoundAABB_GetVertices(PodPoint3* apPoints)
-    {
-        PodPoint3 axisX = DAT_011a946c * extentX;
-        PodPoint3 axisY = DAT_011a9478 * extentY;
-        PodPoint3 axisZ = DAT_011a9484 * extentZ;
-        apPoints[0] = center + axisX + axisY + axisZ;
-        apPoints[1] = center + axisX + axisY - axisZ;
-        apPoints[2] = center + axisX - axisY + axisZ;
-        apPoints[3] = center + axisX - axisY - axisZ;
-        apPoints[4] = center - axisX + axisY + axisZ;
-        apPoints[5] = center - axisX + axisY - axisZ;
-        apPoints[6] = center - axisX - axisY + axisZ;
-        apPoints[7] = center - axisX - axisY - axisZ;
-    }
-
-    void BSMultiBoundAABB_MakeDebugGeom(Geometry*, Geometry*, Color);
-};
+} // namespace BoxGeometry
 
 // @fnv 0x00c38b00
 // src: XBOX_PDB 0x00c38b00
 // pdb: BSMultiBoundAABB::MakeDebugGeom | BSMultiBoundAABB.obj | retail, upstream name already matches, high
 // pdb params: apLines, apShape, akBaseColor
 // pdb locals: kpoints, klinecolor, kpvert, kpconn, ktriconn, kconn, kcolor, kpcol, kpflag, i
-void AABBDebugView::BSMultiBoundAABB_MakeDebugGeom(Geometry* apLines, Geometry* apShape, Color akBaseColor)
+void BSMultiBoundAABB::BSMultiBoundAABB_MakeDebugGeom(BoxGeometry::Geometry* apLines,
+    BoxGeometry::Geometry* apShape, BoxGeometry::Color akBaseColor)
 {
-
-    PodPoint3 corners[8];
-    InitializePoint3Array(corners, 8);
-
+    NiPoint3 corners[8];
     BSMultiBoundAABB_GetVertices(corners);
 
     unsigned short edgesA[12][2] = {{0, 1}, {0, 2}, {1, 3}, {3, 2}, {4, 5}, {4, 6},
@@ -633,26 +547,26 @@ void AABBDebugView::BSMultiBoundAABB_MakeDebugGeom(Geometry* apLines, Geometry* 
     unsigned short faces[12][3] = {{2, 3, 1}, {2, 1, 0}, {5, 7, 6}, {5, 6, 4}, {7, 2, 6}, {7, 3, 2},
                                    {4, 0, 5}, {5, 0, 1}, {6, 0, 4}, {6, 2, 0}, {3, 7, 1}, {7, 5, 1}};
 
-    Color faceColor9 = akBaseColor;
+    BoxGeometry::Color faceColor9 = akBaseColor;
 
-    Color edgeColor = DAT_011a9be0;
+    BoxGeometry::Color edgeColor = BoxGeometry::DAT_011a9be0;
 
-    PodPoint3* vertices9 = apLines->GetData()->GetVertices();
+    NiPoint3* vertices9 = apLines->GetData()->GetVertices();
 
-    Color* colors8 = apLines->GetData()->GetColors();
+    BoxGeometry::Color* colors8 = apLines->GetData()->GetColors();
 
     bool* lineFlags9 = apLines->GetData()->GetFlags();
 
-    apLines->position = center;
+    apLines->position = Center;
 
     for (int edge = 0; edge < 12; ++edge)
     {
 
-        vertices9[2 * edge] = corners[edgesA[edge][0]] - center;
+        vertices9[2 * edge] = corners[edgesA[edge][0]] - Center;
 
         colors8[2 * edge] = edgeColor;
 
-        vertices9[2 * edge + 1] = corners[edgesA[edge][1]] - center;
+        vertices9[2 * edge + 1] = corners[edgesA[edge][1]] - Center;
 
         colors8[2 * edge + 1] = edgeColor;
 
@@ -667,20 +581,20 @@ void AABBDebugView::BSMultiBoundAABB_MakeDebugGeom(Geometry* apLines, Geometry* 
 
     unsigned short* indices = apShape->GetData()->FUN_00a7b850();
 
-    apShape->position = center;
+    apShape->position = Center;
 
     for (unsigned short triangle3 = 0; triangle3 < 12; ++triangle3)
     {
 
-        vertices9[3 * triangle3] = corners[faces[triangle3][0]] - center;
+        vertices9[3 * triangle3] = corners[faces[triangle3][0]] - Center;
 
         colors8[3 * triangle3] = faceColor9;
 
-        vertices9[3 * triangle3 + 1] = corners[faces[triangle3][1]] - center;
+        vertices9[3 * triangle3 + 1] = corners[faces[triangle3][1]] - Center;
 
         colors8[3 * triangle3 + 1] = faceColor9;
 
-        vertices9[3 * triangle3 + 2] = corners[faces[triangle3][2]] - center;
+        vertices9[3 * triangle3 + 2] = corners[faces[triangle3][2]] - Center;
 
         colors8[3 * triangle3 + 2] = faceColor9;
 
@@ -690,8 +604,6 @@ void AABBDebugView::BSMultiBoundAABB_MakeDebugGeom(Geometry* apLines, Geometry* 
 
         indices[3 * triangle3 + 2] = 3 * triangle3 + 2;
     }
-}
-
 }
 
 inline NiPoint2::NiPoint2(float fX, float fY)
@@ -756,23 +668,6 @@ inline float NiPlane::Distance(const NiPoint3& kPoint) const
     return reinterpret_cast<const NiPoint3*>(this)->DotProduct(kPoint) - m_fConstant;
 }
 
-// src: COMMUNITY 0x00c37a00
-inline void BSMultiBoundShape::BSMultiBoundOBB_GetVertices(NiPoint3* apPoints)
-{
-    NiPoint3 axisX, axisY, axisZ;
-    axisX *= static_cast<BSMultiBoundOBB*>(this)->HalfExtents.x;
-    axisY *= static_cast<BSMultiBoundOBB*>(this)->HalfExtents.y;
-    axisZ *= static_cast<BSMultiBoundOBB*>(this)->HalfExtents.z;
-    apPoints[0] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) - axisX - axisY - axisZ;
-    apPoints[1] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) + axisX - axisY - axisZ;
-    apPoints[2] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) + axisX + axisY - axisZ;
-    apPoints[3] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) - axisX + axisY - axisZ;
-    apPoints[4] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) - axisX - axisY + axisZ;
-    apPoints[5] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) + axisX - axisY + axisZ;
-    apPoints[6] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) + axisX + axisY + axisZ;
-    apPoints[7] = reinterpret_cast<const NiPoint3&>(static_cast<BSMultiBoundOBB*>(this)->Center) - axisX + axisY + axisZ;
-}
-
 // src: XBOX_DEBUG_PDB 0x00c37e00
 inline void BSMultiBoundShape::BSMultiBoundOBB_GetPlanes(NiPlane* apPlanes)
 {
@@ -798,7 +693,7 @@ int BSMultiBoundShape::BSMultiBoundOBB_CheckBound_00c369b0(BSMultiBound* p)
     int v = p->GetShape()->GetShapeType();
     if (v == 1)
     {
-        BSMultiBoundShape* j = (BSMultiBoundShape*)p->GetShape();
+        auto* j = static_cast<BSMultiBoundAABB*>(p->GetShape());
         NiPoint3 e[8];
         j->BSMultiBoundAABB_GetVertices(e);
         NiPlane c[3];
@@ -819,7 +714,7 @@ int BSMultiBoundShape::BSMultiBoundOBB_CheckBound_00c369b0(BSMultiBound* p)
     }
     else if (v == 2)
     {
-        BSMultiBoundShape* c = (BSMultiBoundShape*)p->GetShape();
+        auto* c = static_cast<BSMultiBoundOBB*>(p->GetShape());
         NiPoint3 j[8];
         c->BSMultiBoundOBB_GetVertices(j);
         NiPlane e[3];
@@ -848,45 +743,12 @@ int BSMultiBoundShape::BSMultiBoundOBB_CheckBound_00c369b0(BSMultiBound* p)
     return 0;
 }
 
-struct C37050_Plane
-{
-    float a, b, c, d;
-    int ClassifyPoint(const PodPoint3& point) const;
-};
-inline bool NiFrustumPlanes::IsPlaneActive(unsigned int i)
-{
-    int unused[83];
-    (void)unused;
-    return ((1 << i) & m_uiActivePlanes) ? true : false;
-}
-// BSMultiBoundOBB has no FUN_00c37050 frustum overload in the shared header.
-struct C37050_Bound
-{
-    void BSMultiBoundOBB_GetVertices(PodPoint3* apPoints);
-    bool BSMultiBoundOBB_CompletelyWithinFrustum(const NiFrustumPlanes& aPlanes);
-};
 // @fnv 0x00c37050
-// src: XBOX_PDB 0x00c37050
-// pdb: BSMultiBoundOBB::CompletelyWithinFrustum | BSMultiBoundOBB.obj | retail, upstream name already matches, high
-// pdb params: aPlanes
-// pdb locals: kboxpoints, i, j
-bool C37050_Bound::BSMultiBoundOBB_CompletelyWithinFrustum(const NiFrustumPlanes& aPlanes)
+bool BSMultiBoundOBB::BSMultiBoundOBB_CompletelyWithinFrustum(const NiFrustumPlanes& planes)
 {
-    PodPoint3 corners[8];
-    InitializePoint3Array(corners, 8);
+    NiPoint3 corners[8];
     BSMultiBoundOBB_GetVertices(corners);
-    for (int i = 0; i < 6; i++)
-    {
-        if (const_cast<NiFrustumPlanes&>(aPlanes).IsPlaneActive(i))
-        {
-            for (int j = 0; j < 8; j++)
-            {
-                if (reinterpret_cast<const C37050_Plane&>(aPlanes.m_akCullingPlanes[i]).ClassifyPoint(corners[j]) == 2)
-                    return false;
-            }
-        }
-    }
-    return true;
+    return NiBoxFrustum::Contained(planes, corners);
 }
 
 static __forceinline void DeadQ1()
@@ -1118,75 +980,12 @@ int Prim::BSMultiBoundAABB_CheckBound(Param* aTargetBound)
 
 
 
-inline LocalPt3::LocalPt3() {}
-inline LocalPt3::LocalPt3(float a, float b, float c) : x(a), y(b), z(c) {}
-inline LocalPt3 LocalPt3::operator*(float f) const
-{ return LocalPt3(x * f, y * f, z * f); }
-
-struct Plane4
-{
-    float nx, ny, nz, d;
-    int WhichSide(const LocalPt3* p) const
-    {
-        float fDist = nx * p->x + ny * p->y + nz * p->z - d;
-        if (fDist < 0.0)
-            return 2;
-        if (fDist > 0.0)
-            return 1;
-        return 0;
-    }
-};
-
-struct OccShape
-{
-    int unk00, unk04, unk08;
-    LocalPt3 kTargetCenter;
-    float fScaleMultiplier, m_fGlyphExtent, m_fGlyphWidthInPixels;
-    void GetVertices(LocalPt3* apPoints)
-    {
-        LocalPt3 vX = LocalPt3::ms_kFirstPoint * fScaleMultiplier;
-        LocalPt3 vY = LocalPt3::ms_kSecondPoint * m_fGlyphExtent;
-        LocalPt3 vZ = LocalPt3::ms_kThirdPoint * m_fGlyphWidthInPixels;
-        apPoints[0] = kTargetCenter + vX + vY + vZ;
-        apPoints[1] = kTargetCenter + vX + vY - vZ;
-        apPoints[2] = kTargetCenter + vX - vY + vZ;
-        apPoints[3] = kTargetCenter + vX - vY - vZ;
-        apPoints[4] = kTargetCenter - vX + vY + vZ;
-        apPoints[5] = kTargetCenter - vX + vY - vZ;
-        apPoints[6] = kTargetCenter - vX - vY + vZ;
-        apPoints[7] = kTargetCenter - vX - vY - vZ;
-    }
-    bool BSMultiBoundAABB_WithinFrustum(NiFrustumPlanes* aPlanes);
-};
-
 // @fnv 0x00c387f0
-// src: XBOX_PDB 0x00c387f0
-// pdb: BSMultiBoundAABB::WithinFrustum | BSMultiBoundAABB.obj | retail, upstream name already matches, high
-// pdb params: aPlanes
-// pdb locals: kboxpoints, bzeroheight, i, ballneg, j
-bool OccShape::BSMultiBoundAABB_WithinFrustum(NiFrustumPlanes* aPlanes)
+bool BSMultiBoundAABB::WithinFrustum(NiFrustumPlanes* planes)
 {
-    LocalPt3 kVerts[8];
-    bool bFlat = (m_fGlyphWidthInPixels == 0.0);
-    GetVertices(kVerts);
-    for (int i = 0; i < 6; i++)
-    {
-        if (bool(aPlanes->m_uiActivePlanes & (1 << i)))
-        {
-            bool bAllOut = true;
-            for (int j = 0; j < 8; j++)
-            {
-                if (!bFlat || (j % 2) != 0)
-                {
-                    if (reinterpret_cast<const Plane4&>(aPlanes->m_akCullingPlanes[i]).WhichSide(&kVerts[j]) != 2)
-                        bAllOut = false;
-                }
-            }
-            if (bAllOut)
-                return false;
-        }
-    }
-    return true;
+    NiPoint3 corners[8];
+    BSMultiBoundAABB_GetVertices(corners);
+    return NiBoxFrustum::Visible(*planes, corners, HalfExtents.z == 0);
 }
 
 class CloningProcess;
@@ -1455,85 +1254,10 @@ bool __thiscall C50380_Sphere::BSMultiBoundSphere_QPointWithin(PodPoint3* aPoint
     return (fDist < m_fBoundRadius) ? true : false;
 }
 
-class NiPoint3OB
-{
-  public:
-    NiPoint3OB()
-    {}
-    NiPoint3OB(float fX, float fY, float fZ)
-    {
-        x = fX;
-        y = fY;
-        z = fZ;
-    }
-    NiPoint3OB operator+(const NiPoint3OB& kPt) const
-    {
-        return NiPoint3OB(x + kPt.x, y + kPt.y, z + kPt.z);
-    }
-    NiPoint3OB operator-(const NiPoint3OB& kPt) const
-    {
-        return NiPoint3OB(x - kPt.x, y - kPt.y, z - kPt.z);
-    }
-    NiPoint3OB& operator*=(float fScale)
-    {
-        x *= fScale;
-        y *= fScale;
-        z *= fScale;
-        return *this;
-    }
-    float x;
-    float y;
-    float z;
-    static const NiPoint3OB ZERO;
-};
-
-class NiMatrix3OB
-{
-  public:
-    void GetCol(unsigned int uiCol, NiPoint3OB& kCol) const
-    {
-        kCol.x = m_afEntries[0][uiCol];
-        kCol.y = m_afEntries[1][uiCol];
-        kCol.z = m_afEntries[2][uiCol];
-    }
-    float m_afEntries[3][3];
-};
-
-// Moving this method to BSMultiBoundOBB::FUN_00c37a00(NiPoint3*) changes its stack layout.
-class NiOBBOB
-{
-  public:
-    void BSMultiBoundOBB_GetVertices(NiPoint3OB* apPoints);
-    int m_aiPad[3];
-    NiPoint3OB m_kCenter;
-    float m_afExtents[3];
-    NiMatrix3OB m_kBasis;
-};
-
 // @fnv 0x00c37a00
-// src: COMMUNITY 0x00c37a00
-// pdb: BSMultiBoundOBB::GetVertices | BSMultiBoundOBB.obj | debug, upstream name already matches, high
-// pdb params: apPoints
-// pdb locals: kY, kZ, kX
-void NiOBBOB::BSMultiBoundOBB_GetVertices(NiPoint3OB* apPoints)
+void BSMultiBoundOBB::BSMultiBoundOBB_GetVertices(NiPoint3* corners)
 {
-    NiPoint3OB kX = NiPoint3OB::ZERO;
-    NiPoint3OB kY = NiPoint3OB::ZERO;
-    NiPoint3OB kZ = NiPoint3OB::ZERO;
-    m_kBasis.GetCol(0, kX);
-    kX *= m_afExtents[0];
-    m_kBasis.GetCol(1, kY);
-    kY *= m_afExtents[1];
-    m_kBasis.GetCol(2, kZ);
-    kZ *= m_afExtents[2];
-    apPoints[0] = m_kCenter + kX + kY + kZ;
-    apPoints[1] = m_kCenter + kX + kY - kZ;
-    apPoints[2] = m_kCenter + kX - kY + kZ;
-    apPoints[3] = m_kCenter + kX - kY - kZ;
-    apPoints[4] = m_kCenter - kX + kY + kZ;
-    apPoints[5] = m_kCenter - kX + kY - kZ;
-    apPoints[6] = m_kCenter - kX - kY + kZ;
-    apPoints[7] = m_kCenter - kX - kY - kZ;
+    NiBoxFrustum::OrientedVertices(Center, HalfExtents, axis, corners);
 }
 
 // 0x011f6238 is the MemoryManager; its allocator is bound at 0x00aa3e40.
@@ -1847,158 +1571,11 @@ FUN_00c4f8e0::FUN_00c4f8e0()
 }
 }  // namespace fnv_00c4f8e0
 
-struct OBPoint
-{
-    float x;
-    float y;
-    float z;
-
-    OBPoint()
-    {}
-    OBPoint(float fX, float fY, float fZ)
-    {
-        x = fX;
-        y = fY;
-        z = fZ;
-    }
-    OBPoint operator+(const OBPoint& arOther) const
-    {
-        return OBPoint(x + arOther.x, y + arOther.y, z + arOther.z);
-    }
-    OBPoint operator-(const OBPoint& arOther) const
-    {
-        return OBPoint(x - arOther.x, y - arOther.y, z - arOther.z);
-    }
-    OBPoint operator*(float afScale) const
-    {
-        return OBPoint(x * afScale, y * afScale, z * afScale);
-    }
-};
-
-extern const OBPoint g_kOBUnitX;
-extern const OBPoint g_kOBUnitY;
-extern const OBPoint g_kOBUnitZ;
-
-struct OBBox
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    OBPoint kTargetCenter;
-    float fExtentX;
-    float fExtentY;
-    float fExtentZ;
-
-    void BSMultiBoundAABB_GetVertices(OBPoint* apPoints);
-};
-
-// @fnv 0x00c39270
-// src: XBOX_PDB 0x00c39270
-// pdb: BSMultiBoundAABB::GetVertices | BSMultiBoundAABB.obj | debug, upstream name already matches, high
-// pdb params: apPoints
-// pdb locals: kY, kZ, kX
-void OBBox::BSMultiBoundAABB_GetVertices(OBPoint* apPoints)
-{
-    OBPoint kX = g_kOBUnitX * fExtentX;
-    OBPoint kY = g_kOBUnitY * fExtentY;
-    OBPoint kZ = g_kOBUnitZ * fExtentZ;
-
-    apPoints[0] = kTargetCenter + kX + kY + kZ;
-    apPoints[1] = kTargetCenter + kX + kY - kZ;
-    apPoints[2] = kTargetCenter + kX - kY + kZ;
-    apPoints[3] = kTargetCenter + kX - kY - kZ;
-    apPoints[4] = kTargetCenter - kX + kY + kZ;
-    apPoints[5] = kTargetCenter - kX + kY - kZ;
-    apPoints[6] = kTargetCenter - kX - kY + kZ;
-    apPoints[7] = kTargetCenter - kX - kY - kZ;
-}
-
-namespace FrustumBoxTest {
-
-
-
-struct Plane
-{
-    PodPoint3 normal;
-    float distance;
-    int ClassifyPoint(const PodPoint3&) const;
-};
-
-struct FloatMatrix3
-{
-    float entries[3][3];
-    void GetColumn(unsigned int column, PodPoint3& result) const
-    {
-        result.x = entries[0][column];
-        result.y = entries[1][column];
-        result.z = entries[2][column];
-    }
-};
-
-struct OrientedBox
-{
-    unsigned int unk00, unk04, unk08;
-    PodPoint3 center;
-    PodPoint3 extents;
-    FloatMatrix3 rotation;
-
-// src: COMMUNITY 0x00c37a00
-    void BSMultiBoundOBB_GetVertices(PodPoint3* apPoints)
-    {
-        PodPoint3 axisX = PodPoint3::ZERO;
-        PodPoint3 axisY = PodPoint3::ZERO;
-        PodPoint3 axisZ = PodPoint3::ZERO;
-        rotation.GetColumn(0, axisX);
-        axisX.ScaleComponents(extents.x);
-        rotation.GetColumn(1, axisY);
-        axisY.ScaleComponents(extents.y);
-        axisZ.x = rotation.entries[0][2];
-        axisZ.y = rotation.entries[1][2];
-        axisZ.z = rotation.entries[2][2];
-        axisZ.ScaleComponents(extents.z);
-        apPoints[0] = center + axisX + axisY + axisZ;
-        apPoints[1] = (center + axisX + axisY).SubtractIntoVector(axisZ);
-        apPoints[2] = (center + axisX).SubtractIntoVector(axisY) + axisZ;
-        apPoints[3] = (center + axisX).SubtractIntoVector(axisY).SubtractIntoVector(axisZ);
-        apPoints[4] = center.SubtractIntoVector(axisX) + axisY + axisZ;
-        apPoints[5] = (center.SubtractIntoVector(axisX) + axisY).SubtractIntoVector(axisZ);
-        apPoints[6] = center.SubtractIntoVector(axisX).SubtractIntoVector(axisY) + axisZ;
-        apPoints[7] = center.SubtractIntoVector(axisX).SubtractIntoVector(axisY).SubtractIntoVector(axisZ);
-    }
-
-    bool BSMultiBoundOBB_WithinFrustum(NiFrustumPlanes*);
-};
-
 // @fnv 0x00c36f20
-// src: XBOX_PDB 0x00c36f20
-// pdb: BSMultiBoundOBB::WithinFrustum | BSMultiBoundOBB.obj | retail, upstream name already matches, high
-// pdb params: aPlanes
-// pdb locals: kboxpoints, bzeroheight, i, ballneg, j
-bool OrientedBox::BSMultiBoundOBB_WithinFrustum(NiFrustumPlanes* aPlanes)
+bool BSMultiBoundOBB::WithinFrustum(NiFrustumPlanes* planes)
 {
-    PodPoint3 vertices[8];
-    InitializePoint3Array(vertices, 8);
-    bool flat = (extents.z == 0.0);
-    BSMultiBoundOBB_GetVertices(vertices);
-    for (int plane = 0; plane < 6; ++plane)
-    {
-        if ((bool)(aPlanes->m_uiActivePlanes & (1 << plane)))
-        {
-            bool outside = true;
-            for (int vertex = 0; vertex < 8; ++vertex)
-            {
-                if (!flat || vertex % 2)
-                {
-                    if (reinterpret_cast<const Plane&>(aPlanes->m_akCullingPlanes[plane]).ClassifyPoint(vertices[vertex]) != 2)
-                        outside = false;
-                }
-            }
-            if (outside)
-                return false;
-        }
-    }
-    return true;
-}
-
+    NiPoint3 corners[8];
+    BSMultiBoundOBB_GetVertices(corners);
+    return NiBoxFrustum::Visible(*planes, corners, HalfExtents.z == 0);
 }
 

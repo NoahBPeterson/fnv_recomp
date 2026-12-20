@@ -15,8 +15,6 @@ GlobalObjectO2_00ec3a75 g_0126fc10(g_0126fc10_arg0, 0, 1);
 // @fnv 0x00fc7926
 // @fnv 0x00fde577
 GlobalObjectO2_00ec3289 g_0126fc94;
-// @fnv 0x00fb4a80
-GlobalObjectO2_00a7b610 g_011f36ac(g_011f36ac_arg0, g_011f36ac_arg1);
 // @fnv 0x00fb4aa0
 // pdb: `dynamic initializer for 'NiInterpController::ms_RTTI'' | NiInterpController.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f36b4(g_011f36b4_arg0, g_011f36b4_arg1);
@@ -190,12 +188,6 @@ GlobalObjectO2_00a7b610 g_011f4238(g_011f4238_arg0, g_011f4238_arg1);
 // @fnv 0x00fb5600
 // pdb: `dynamic initializer for 'NiBSplineInterpolator::ms_RTTI'' | NiBSplineInterpolator.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f4240(g_011f4240_arg0, g_011f4240_arg1);
-// @fnv 0x00fb5620
-// pdb: `dynamic initializer for 'NiAVObject::ms_RTTI'' | NiAVObject.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f4280(g_011f4280_arg0, g_011f4280_arg1);
-// @fnv 0x00fb5650
-// pdb: `dynamic initializer for 'NiObjectNET::ms_RTTI'' | NiObjectNET.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f4304(g_011f4304_arg0, g_011f4304_arg1);
 // @fnv 0x00fb5690
 // pdb: `dynamic initializer for 'NiMainSDMObject'' | NiObject.obj | debug, object-file run extension, low
 GlobalObjectO2_00a7b610 NiAlphaProperty_ms_RTTI(g_011f4408_arg0, g_011f4408_arg1);
@@ -205,34 +197,15 @@ GlobalObjectO2_00a7b610 g_011f4418(g_011f4418_arg0, (const char*)0);
 // @fnv 0x00fb56f0
 // pdb: `dynamic initializer for 'NiProperty::ms_RTTI'' | NiProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f4420(g_011f4420_arg0, g_011f4420_arg1);
-// @fnv 0x00fb5710
-GlobalObjectO2_00a7b610 g_011f4428(g_011f4428_arg0, g_011f4428_arg1);
-// @fnv 0x00fb5730
-GlobalObjectO2_00a7b610 g_011f4430(g_011f4430_arg0, g_011f4430_arg1);
-// @fnv 0x00fb5760
-// pdb: `dynamic initializer for 'NiZBufferProperty::ms_RTTI'' | NiZBufferProperty.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 NiZBufferProperty_ms_RTTI(g_011f443c_arg0, g_011f443c_arg1);
-// @fnv 0x00fb5790
-GlobalObjectO2_00a7b610 g_011f444c(g_011f444c_arg0, g_011f444c_arg1);
-// @fnv 0x00fb57b0
-GlobalObjectO2_00a7b610 g_011f4454(g_011f4454_arg0, g_011f4454_arg1);
-// @fnv 0x00fb57e0
-// pdb: `dynamic initializer for 'NiTexture::ms_RTTI'' | NiTexture.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f450c(g_011f450c_arg0, g_011f450c_arg1);
 // @fnv 0x00fb5870
 // pdb: `dynamic initializer for 'NiRenderer::ms_RTTI'' | NiRenderer.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f4758(g_011f4758_arg0, g_011f4758_arg1);
 // @fnv 0x00fb58f0
 // pdb: `dynamic initializer for 'NiGeometryData::ms_RTTI'' | NiGeometryData.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f4884(g_011f4884_arg0, g_011f4884_arg1);
-// @fnv 0x00fb5930
-// pdb: `dynamic initializer for 'NiDynamicEffect::ms_RTTI'' | NiDynamicEffect.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f4988(g_011f4988_arg0, g_011f4988_arg1);
 // @fnv 0x00fb5950
 // pdb: `dynamic initializer for 'NiCullingProcess::ms_RTTI'' | NiCullingProcess.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f4990(g_011f4990_arg0, (const char*)0);
-// @fnv 0x00fb5970
-GlobalObjectO2_00a7b610 NiTexturingProperty_ms_RTTI(g_011f49a4_arg0, g_011f49a4_arg1);
 // @fnv 0x00fb59f0
 GlobalObjectO2_00a7b610 g_011f49d8(g_011f49d8_arg0, g_011f49d8_arg1);
 // @fnv 0x00fb5a30
@@ -243,12 +216,8 @@ GlobalObjectO2_00a7b610 NiDefaultAVObjectPalette_ms_RTTI(g_011f4a04_arg0, g_011f
 // @fnv 0x00fb5ac0
 GlobalObjectO2_00a7b610 g_011f4a0c(g_011f4a0c_arg0, g_011f4a0c_arg1);
 // @fnv 0x00fb5af0
-GlobalObjectO2_00a7b610 g_011f4a18(g_011f4a18_arg0, g_011f4a18_arg1);
 // @fnv 0x00fb5b10
 GlobalObjectO2_00a7b610 g_011f4a20(g_011f4a20_arg0, g_011f4a20_arg1);
-// @fnv 0x00fb5b30
-// pdb: `dynamic initializer for 'NiLight::ms_RTTI'' | NiLight.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f4a28(g_011f4a28_arg0, g_011f4a28_arg1);
 // @fnv 0x00fb5b50
 GlobalObjectO2_00a7b610 g_011f4a30(g_011f4a30_arg0, g_011f4a30_arg1);
 // @fnv 0x00fb5b70
@@ -259,8 +228,6 @@ GlobalObjectO2_00a7b610 g_011f4a40(g_011f4a40_arg0, g_011f4a40_arg1);
 GlobalObjectO2_00a7b610 NiLines_ms_RTTI(g_011f4a48_arg0, g_011f4a48_arg1);
 // @fnv 0x00fb5bd0
 GlobalObjectO2_00a7b610 NiMaterialProperty_ms_RTTI(g_011f4a5c_arg0, g_011f4a5c_arg1);
-// @fnv 0x00fb5c00
-GlobalObjectO2_00a7b610 g_011f4a68(g_011f4a68_arg0, g_011f4a68_arg1);
 // @fnv 0x00fb5c20
 GlobalObjectO2_00a7b610 g_011f4a70(g_011f4a70_arg0, g_011f4a70_arg1);
 // @fnv 0x00fb5c50
@@ -269,10 +236,6 @@ GlobalObjectO2_00a7b610 g_011f4a80(g_011f4a80_arg0, g_011f4a80_arg1);
 GlobalObjectO2_00a7b610 g_011f4a88(g_011f4a88_arg0, g_011f4a88_arg1);
 // @fnv 0x00fb5c90
 GlobalObjectO2_00a7b610 NiPixelData_ms_RTTI(g_011f4a90_arg0, g_011f4a90_arg1);
-// @fnv 0x00fb5cb0
-GlobalObjectO2_00a7b610 g_011f4a98(g_011f4a98_arg0, g_011f4a98_arg1);
-// @fnv 0x00fb5cd0
-GlobalObjectO2_00a7b610 g_011f4aa0(g_011f4aa0_arg0, g_011f4aa0_arg1);
 // @fnv 0x00fb5cf0
 GlobalObjectO2_00a7b610 BSPackedAdditionalGeometryData_ms_RTTI(g_011f4aac_arg0, g_011f4aac_arg1);
 // @fnv 0x00fb5d10
@@ -288,8 +251,6 @@ GlobalObjectO2_00a7b610 g_011f4acc(g_011f4acc_arg0, g_011f4acc_arg1);
 GlobalObjectO2_00a7b610 g_011f4ad4(g_011f4ad4_arg0, g_011f4ad4_arg1);
 // @fnv 0x00fb5d90
 GlobalObjectO2_00a7b610 g_011f5ae0(g_011f5ae0_arg0, g_011f5ae0_arg1);
-// @fnv 0x00fb5dc0
-GlobalObjectO2_00a7b610 g_011f5af4(g_011f5af4_arg0, g_011f5af4_arg1);
 // @fnv 0x00fb5de0
 // pdb: `dynamic initializer for 'NiTask::ms_RTTI'' | NiTask.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f5afc(g_011f5afc_arg0, g_011f5afc_arg1);
@@ -335,9 +296,6 @@ GlobalObjectO2_00a7b610 NiPalette_ms_RTTI(g_011f5c08_arg0, g_011f5c08_arg1);
 // @fnv 0x00fb60b0
 // pdb: `dynamic initializer for 'Ni2DBuffer::ms_RTTI'' | Ni2DBuffer.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f5d00(g_011f5d00_arg0, g_011f5d00_arg1);
-// @fnv 0x00fb60d0
-// pdb: `dynamic initializer for 'NiShader::ms_RTTI'' | NiShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f5d08(g_011f5d08_arg0, (const char*)0);
 // @fnv 0x00fb60f0
 // pdb: `dynamic initializer for 'NiShader::NiShaderInstanceDescriptor::ms_RTTI'' | NiShader.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f5d10(g_011f5d10_arg0, (const char*)0);
@@ -356,29 +314,18 @@ GlobalObjectO2_00a7b610 g_011f5e5c(g_011f5e5c_arg0, g_011f5e5c_arg1);
 // @fnv 0x00fb61d0
 GlobalObjectO2_00a7b610 g_011f5e64(g_011f5e64_arg0, g_011f5e64_arg1);
 // @fnv 0x00fb61f0
-GlobalObjectO2_00a7b610 NiScreenSpaceCamera_ms_RTTI(g_011f5e6c_arg0, g_011f5e6c_arg1);
 // @fnv 0x00fb6210
 GlobalObjectO2_00a7b610 NiVectorExtraData_ms_RTTI(g_011f5e84_arg0, g_011f5e84_arg1);
-// @fnv 0x00fb6230
-GlobalObjectO2_00a7b610 g_011f5e8c(g_011f5e8c_arg0, g_011f5e8c_arg1);
 // @fnv 0x00fb6250
 GlobalObjectO2_00a7b610 NiTextureEffect_ms_RTTI(g_011f5e94_arg0, g_011f5e94_arg1);
 // @fnv 0x00fb62a0
 GlobalObjectO2_00a7b610 NiSwitchStringExtraData_ms_RTTI(g_011f5eac_arg0, g_011f5eac_arg1);
-// @fnv 0x00fb62c0
-GlobalObjectO2_00a7b610 g_011f5eb4(g_011f5eb4_arg0, g_011f5eb4_arg1);
 // @fnv 0x00fb62e0
 GlobalObjectO2_00a7b610 NiStringsExtraData_ms_RTTI(g_011f5ebc_arg0, g_011f5ebc_arg1);
-// @fnv 0x00fb6300
-GlobalObjectO2_00a7b610 NiSpotLight_ms_RTTI(g_011f5ec4_arg0, g_011f5ec4_arg1);
-// @fnv 0x00fb6320
-GlobalObjectO2_00a7b610 NiSpecularProperty_ms_RTTI(g_011f5ecc_arg0, g_011f5ecc_arg1);
-// @fnv 0x00fb6350
-GlobalObjectO2_00a7b610 NiSortAdjustNode_ms_RTTI(g_011f5ed8_arg0, g_011f5ed8_arg1);
+// 0x00fb6350: owned by NiSortAdjustNode::ms_RTTI.
 // @fnv 0x00fb6370
 GlobalObjectO2_00a7b610 g_011f5ee0(g_011f5ee0_arg0, g_011f5ee0_arg1);
-// @fnv 0x00fb6390
-GlobalObjectO2_00a7b610 NiScreenLODData_ms_RTTI(g_011f5ee8_arg0, g_011f5ee8_arg1);
+// 0x00fb6390: owned by NiScreenLODData::ms_RTTI.
 // @fnv 0x00fb63b0
 GlobalObjectO2_00a7b610 g_011f5ef0(g_011f5ef0_arg0, g_011f5ef0_arg1);
 // 0x00fb63d0: owned by NiRangeLODData::ms_RTTI.
@@ -388,8 +335,7 @@ GlobalObjectO2_00a7b610 g_011f5f04(g_011f5f04_arg0, g_011f5f04_arg1);
 GlobalObjectO2_00a7b610 NiParticleMeshesData_ms_RTTI(g_011f5f0c_arg0, g_011f5f0c_arg1);
 // @fnv 0x00fb6430
 GlobalObjectO2_00a7b610 NiParticleMeshes_ms_RTTI(g_011f5f14_arg0, g_011f5f14_arg1);
-// @fnv 0x00fb6450
-GlobalObjectO2_00a7b610 NiLODNode_ms_RTTI(g_011f5f1c_arg0, g_011f5f1c_arg1);
+// 0x00fb6450: owned by NiLODNode::ms_RTTI.
 // @fnv 0x00fb6470
 GlobalObjectO2_00a7b610 g_011f5f24(g_011f5f24_arg0, g_011f5f24_arg1);
 // @fnv 0x00fb6490
@@ -406,8 +352,6 @@ GlobalObjectO2_00a7b610 NiBSPNode_ms_RTTI(g_011f5f54_arg0, g_011f5f54_arg1);
 GlobalObjectO2_00a7b610 g_011f5f5c(g_011f5f5c_arg0, g_011f5f5c_arg1);
 // @fnv 0x00fb6570
 GlobalObjectO2_00a7b610 g_011f5f64(g_011f5f64_arg0, g_011f5f64_arg1);
-// @fnv 0x00fb6590
-GlobalObjectO2_00a7b610 g_011f5f6c(g_011f5f6c_arg0, g_011f5f6c_arg1);
 // @fnv 0x00fb65b0
 GlobalObjectO2_00a7b610 g_011f5f74(g_011f5f74_arg0, g_011f5f74_arg1);
 // @fnv 0x00fb6600
@@ -477,26 +421,11 @@ GlobalObjectO2_00a7b610 g_011fa010(g_011fa010_arg0, g_011fa010_arg1);
 GlobalObjectO2_00a7b610 g_011fa018(g_011fa018_arg0, g_011fa018_arg1);
 // @fnv 0x00fb99d0
 GlobalObjectO2_00a7b610 BSShaderNoLightingProperty_ms_RTTI(g_011fa05c_arg0, g_011fa05c_arg1);
-// @fnv 0x00fb9a20
-// @fnv 0x00fdccf0
-GlobalObjectO2_00b9fda0 g_011fa310;
 // @fnv 0x00fb9a40
 GlobalObjectO2_00a7b610 g_011fa560(g_011fa560_arg0, g_011fa560_arg1);
-// @fnv 0x00fb9c50
-// pdb: `dynamic initializer for 'ShadowLightShader::ms_RTTI'' | ShadowLightShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011fed88(g_011fed88_arg0, g_011fed88_arg1);
-// @fnv 0x00fb9c80
-// pdb: `dynamic initializer for 'BSShaderBloodSplatter::ms_RTTI'' | BSShaderBloodSplatter.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 BSShaderBloodSplatter_ms_RTTI(g_011fedc8_arg0, g_011fedc8_arg1);
 // @fnv 0x00fb9ca0
 // pdb: `dynamic initializer for 'BSShaderBloodSplatterProperty::ms_RTTI'' | BSShaderBloodSplatterProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 BSShaderBloodSplatterProperty_ms_RTTI(g_011ff0f4_arg0, g_011ff0f4_arg1);
-// @fnv 0x00fb9cc0
-// pdb: `dynamic initializer for 'WaterShader::ms_RTTI'' | WaterShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 WaterShader_ms_RTTI(g_011ff498_arg0, g_011ff498_arg1);
-// @fnv 0x00fb9f40
-// pdb: `dynamic initializer for 'SkyShader::ms_RTTI'' | SkyShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 SkyShader_ms_RTTI(g_011ff8d8_arg0, g_011ff8d8_arg1);
 // @fnv 0x00fba000
 // pdb: `dynamic initializer for 'BSBatchRenderer::ms_RTTI'' | BSBatchRenderer.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011ffe3c(g_011ffe3c_arg0, g_011ffe3c_arg1);
@@ -511,9 +440,6 @@ GlobalObjectO2_0045cfe0 g_0120007c(g_0120007c_arg0, 1);
 // @fnv 0x00fba0e0
 // @fnv 0x00fdcec0
 GlobalObjectO2_00ba3690 g_01200088;
-// @fnv 0x00fba110
-// pdb: `dynamic initializer for 'ParticleShader::ms_RTTI'' | ParticleShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 ParticleShader_ms_RTTI(g_012003f8_arg0, g_012003f8_arg1);
 // @fnv 0x00fba130
 // pdb: `dynamic initializer for 'ParticleShaderProperty::ms_RTTI'' | ParticleShaderProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 ParticleShaderProperty_ms_RTTI(g_01200434_arg0, g_01200434_arg1);
@@ -527,20 +453,11 @@ GlobalObjectO2_00a7b610 g_01200444(g_01200444_arg0, g_01200444_arg1);
 GlobalObjectO2_00a7b610 BSShaderTextureSet_ms_RTTI(g_0120044c_arg0, g_0120044c_arg1);
 // @fnv 0x00fba1b0
 GlobalObjectO2_00a7b610 g_01200464(g_01200464_arg0, g_01200464_arg1);
-// @fnv 0x00fba1d0
-// pdb: `dynamic initializer for 'TallGrassShader::ms_RTTI'' | TallGrassShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 TallGrassShader_ms_RTTI(g_01200508_arg0, g_01200508_arg1);
 // @fnv 0x00fba440
 GlobalObjectO2_00a7b610 SkyShaderProperty_ms_RTTI(g_012005b8_arg0, g_012005b8_arg1);
-// @fnv 0x00fba460
-// pdb: `dynamic initializer for 'PrecipitationShader::ms_RTTI'' | PrecipitationShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_012005c0(g_012005c0_arg0, g_012005c0_arg1);
 // @fnv 0x00fba510
 // pdb: `dynamic initializer for 'PrecipitationShaderProperty::ms_RTTI'' | PrecipitationShaderProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 PrecipitationShaderProperty_ms_RTTI(g_012005fc_arg0, g_012005fc_arg1);
-// @fnv 0x00fba530
-// pdb: `dynamic initializer for 'SpeedTreeLeafShader::ms_RTTI'' | SpeedTreeLeafShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 SpeedTreeLeafShader_ms_RTTI(g_01200610_arg0, g_01200610_arg1);
 // @fnv 0x00fba5f0
 // pdb: `dynamic initializer for 'SpeedTreeBranchShaderProperty::ms_RTTI'' | SpeedTreeBranchShaderProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_01200788(g_01200788_arg0, g_01200788_arg1);
@@ -558,9 +475,6 @@ GlobalObjectO2_00a7b610 g_012007a0(g_012007a0_arg0, g_012007a0_arg1);
 GlobalObjectO2_00a7b610 GeometryDecalShaderProperty_ms_RTTI(g_012007a8_arg0, g_012007a8_arg1);
 // @fnv 0x00fba690
 GlobalObjectO2_00a7b610 g_012007b0(g_012007b0_arg0, g_012007b0_arg1);
-// @fnv 0x00fba6b0
-// pdb: `dynamic initializer for 'BSDistantTreeShader::ms_RTTI'' | BSDistantTreeShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 BSDistantTreeShader_ms_RTTI(g_012007bc_arg0, g_012007bc_arg1);
 // @fnv 0x00fba6e0
 GlobalObjectO2_00a7b610 BSDistantTreeShaderProperty_ms_RTTI(g_012007c8_arg0, g_012007c8_arg1);
 // @fnv 0x00fba710
@@ -568,18 +482,10 @@ GlobalObjectO2_00a7b610 TileShaderProperty_ms_RTTI(g_012007d8_arg0, g_012007d8_a
 // @fnv 0x00fba730
 // pdb: `dynamic initializer for 'BSFogProperty::ms_RTTI'' | BSFogProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 BSFogProperty_ms_RTTI(g_012007e0_arg0, g_012007e0_arg1);
-// @fnv 0x00fba920
-// pdb: `dynamic initializer for 'Lighting30Shader::ms_RTTI'' | Lighting30Shader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 Lighting30Shader_ms_RTTI(g_01201f20_arg0, g_01201f20_arg1);
-// @fnv 0x00fba980
-// pdb: `dynamic initializer for 'BoltShader::ms_RTTI'' | BoltShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 BoltShader_ms_RTTI(g_01201f5c_arg0, g_01201f5c_arg1);
 // @fnv 0x00fba9a0
 // pdb: `dynamic initializer for 'BoltShaderProperty::ms_RTTI'' | BoltShaderProperty.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 BoltShaderProperty_ms_RTTI(g_01201f68_arg0, g_01201f68_arg1);
-// @fnv 0x00fba9c0
-// pdb: `dynamic initializer for 'BSClearZNode::ms_RTTI'' | BSClearZNode.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 BSClearZNode_ms_RTTI(g_01201f74_arg0, g_01201f74_arg1);
+// 0x00fba9c0: owned by BSClearZNode::ms_RTTI.
 // @fnv 0x00fba9e0
 // pdb: `dynamic initializer for 'BSFadeNodeCuller::ms_RTTI'' | BSFadeNodeCuller.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 BSFadeNodeCuller_ms_RTTI(g_01201f7c_arg0, g_01201f7c_arg1);
@@ -595,39 +501,6 @@ GlobalObjectO2_00a7b610 g_01201fa8(g_01201fa8_arg0, g_01201fa8_arg1);
 GlobalObjectO2_00a7b610 g_01201fb0(g_01201fb0_arg0, g_01201fb0_arg1);
 // @fnv 0x00fbaad0
 GlobalObjectO2_00a7b610 g_01201fb8(g_01201fb8_arg0, g_01201fb8_arg1);
-// @fnv 0x00fbab00
-// pdb: `dynamic initializer for 'BeamShader::ms_RTTI'' | BeamShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 BeamShader_ms_RTTI(g_01201fc8_arg0, g_01201fc8_arg1);
-// @fnv 0x00fbab40
-// pdb: `dynamic initializer for 'VolumetricFogShader::ms_RTTI'' | VolumetricFogShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 VolumetricFogShader_ms_RTTI(g_01201fd8_arg0, g_01201fd8_arg1);
-// @fnv 0x00fbab60
-// pdb: `dynamic initializer for 'BSShaderNoLighting::ms_RTTI'' | BSShaderNoLighting.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 BSShaderNoLighting_ms_RTTI(g_01202040_arg0, g_01202040_arg1);
-// @fnv 0x00fbac30
-// pdb: `dynamic initializer for 'TileShader::ms_RTTI'' | TileShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 TileShader_ms_RTTI(g_012021b8_arg0, g_012021b8_arg1);
-// @fnv 0x00fbac70
-// pdb: `dynamic initializer for 'GeometryDecalShader::ms_RTTI'' | GeometryDecalShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 GeometryDecalShader_ms_RTTI(g_01202228_arg0, g_01202228_arg1);
-// @fnv 0x00fbacc0
-// pdb: `dynamic initializer for 'ParallaxShader::ms_RTTI'' | ParallaxShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 ParallaxShader_ms_RTTI(g_012022b4_arg0, g_012022b4_arg1);
-// @fnv 0x00fbad10
-// pdb: `dynamic initializer for 'SkinShader::ms_RTTI'' | SkinShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_01202328(g_01202328_arg0, g_01202328_arg1);
-// @fnv 0x00fbad30
-// pdb: `dynamic initializer for 'HairShader::ms_RTTI'' | HairShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 HairShader_ms_RTTI(g_01202330_arg0, g_01202330_arg1);
-// @fnv 0x00fbad50
-// pdb: `dynamic initializer for 'SpeedTreeFrondShader::ms_RTTI'' | SpeedTreeFrondShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 SpeedTreeFrondShader_ms_RTTI(g_0120233c_arg0, g_0120233c_arg1);
-// @fnv 0x00fbad70
-// pdb: `dynamic initializer for 'SpeedTreeBranchShader::ms_RTTI'' | SpeedTreeBranchShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 SpeedTreeBranchShader_ms_RTTI(g_01202348_arg0, g_01202348_arg1);
-// @fnv 0x00fbadc0
-// pdb: `dynamic initializer for 'DistantLODShader::ms_RTTI'' | DistantLODShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 DistantLODShader_ms_RTTI(g_012023c8_arg0, g_012023c8_arg1);
 // @fnv 0x00fbade0
 // @fnv 0x00fdd380
 // pdb: `dynamic initializer for 'bDoDepthOfField'' | ImageSpaceEffectDepthOfField.obj | debug, unique string literal, high
@@ -2546,9 +2419,6 @@ GlobalObjectO2_00d472a0 g_0126ee50(g_0126ee50_arg0, (const char*)0, 12, 0, 0, (c
                                    (const char*)0, (const char*)0, 0, 0);
 // @fnv 0x00fc72a0
 GlobalObjectO2_00a7b610 g_0126f0f0(g_0126f0f0_arg0, g_0126f0f0_arg1);
-// @fnv 0x00fc7300
-// pdb: `dynamic initializer for 'NiD3DDefaultShader::ms_RTTI'' | NiD3DDefaultShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_0126f554(g_0126f554_arg0, g_0126f554_arg1);
 // @fnv 0x00fc7320
 GlobalObjectO2_00a7b610 g_0126f59c(g_0126f59c_arg0, (const char*)0);
 // @fnv 0x00fc7340
@@ -2569,12 +2439,6 @@ GlobalObjectO2_00a7b610 g_0126f5e0(g_0126f5e0_arg0, g_0126f5e0_arg1);
 GlobalObjectO2_00a7b610 g_0126f5e8(g_0126f5e8_arg0, g_0126f5e8_arg1);
 // @fnv 0x00fc7470
 GlobalObjectO2_00a7b610 g_0126f5f0(g_0126f5f0_arg0, g_0126f5f0_arg1);
-// @fnv 0x00fc74c0
-// pdb: `dynamic initializer for 'NiD3DShader::ms_RTTI'' | NiD3DShader.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_0126f754(g_0126f754_arg0, g_0126f754_arg1);
-// @fnv 0x00fc74e0
-// pdb: `dynamic initializer for 'NiD3DShaderInterface::ms_RTTI'' | NiD3DShaderInterface.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_0126f75c(g_0126f75c_arg0, g_0126f75c_arg1);
 // @fnv 0x00fc7500
 // pdb: `dynamic initializer for 'NiD3DShaderConstantMap::ms_RTTI'' | NiD3DShaderConstantMap.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiD3DShaderConstantMap_ms_RTTI(g_0126f7c4_arg0, (const char*)0);
@@ -2590,12 +2454,8 @@ GlobalObjectO2_00a7b610 g_0126f9b4(g_0126f9b4_arg0, g_0126f9b4_arg1);
 // @fnv 0x00fc75a0
 // pdb: `dynamic initializer for 'NiD3DController::ms_RTTI'' | NiD3DController.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiD3DController_ms_RTTI(g_0126f9d0_arg0, g_0126f9d0_arg1);
-// @fnv 0x00fc75c0
-GlobalObjectO2_00a7b610 g_0126f9d8(g_0126f9d8_arg0, g_0126f9d8_arg1);
 // @fnv 0x00fc75e0
 GlobalObjectO2_00a7b610 g_0126f9e8(g_0126f9e8_arg0, g_0126f9e8_arg1);
-// @fnv 0x00fc7600
-GlobalObjectO2_00a7b610 g_0126f9f0(g_0126f9f0_arg0, g_0126f9f0_arg1);
 // @fnv 0x00fc7620
 GlobalObjectO2_00a7b610 g_0126f9f8(g_0126f9f8_arg0, g_0126f9f8_arg1);
 // @fnv 0x00fc7640
@@ -2604,8 +2464,6 @@ GlobalObjectO2_00a7b610 NiD3DHLSLPixelShader_ms_RTTI(g_0126fa40_arg0, g_0126fa40
 // @fnv 0x00fc7660
 // pdb: `dynamic initializer for 'NiD3DHLSLVertexShader::ms_RTTI'' | NiD3DHLSLVertexShader.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiD3DHLSLVertexShader_ms_RTTI(g_0126fa48_arg0, g_0126fa48_arg1);
-// @fnv 0x00fc76b0
-GlobalObjectO2_00a7b610 NiCollisionData_ms_RTTI(g_0126fab4_arg0, g_0126fab4_arg1);
 // @fnv 0x00fc7950
 // pdb: `dynamic initializer for 'NiRenderedCubeMap::ms_RTTI'' | NiRenderedCubeMap.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 NiRenderedCubeMap_ms_RTTI(g_012708e4_arg0, g_012708e4_arg1);

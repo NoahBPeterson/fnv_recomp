@@ -1,6 +1,8 @@
 #pragma once
 
 #include "NiRefObject.h"
+#include "NiLayoutCheck.h"
+#include <stddef.h>
 #include "NiFixedString.h"
 #include "NiSkinPartition.h"
 #include "NiAlphaProperty.h"
@@ -77,18 +79,18 @@ class NiShader : public NiRefObject
     virtual bhkBlendCollisionObject* IsBhkBlendCollisionObject();
     virtual bhkRigidBody* IsBhkRigidBody();
     virtual bhkLimitedHingeConstraint* IsBhkLimitedHingeConstraint();
-    virtual bool IsFormInitialized();
+    virtual bool IsInitialized();
     virtual bool Initialize();
     virtual bool SetupGeometry(NiGeometry* apGeometry);
     virtual unsigned int GetGeometryRenderCount(NiGeometry* apGeometry, const NiSkinInstance* apSkin,
                                           NiGeometryBufferData* apRendererData, const NiPropertyState* apState,
                                           const NiDynamicEffectState* apEffects, const NiTransform& arWorld,
                                           const NiBound& arWorldBound);
-    virtual void SetupGeometryShader(NiGeometry* apGeometry, const NiSkinInstance* apSkin,
+    virtual unsigned int SetupGeometryShader(NiGeometry* apGeometry, const NiSkinInstance* apSkin,
                                      NiGeometryBufferData* apRendererData, const NiPropertyState* apState,
                                      const NiDynamicEffectState* apEffects, const NiTransform& arWorld,
                                      const NiBound& arWorldBound);
-    virtual void UpdateGeometryEffects(NiGeometry* apGeometry, const NiSkinInstance* apSkin,
+    virtual unsigned int UpdateGeometryEffects(NiGeometry* apGeometry, const NiSkinInstance* apSkin,
                                        NiGeometryBufferData* apRendererData, const NiPropertyState* apState,
                                        const NiDynamicEffectState* apEffects, const NiTransform& arWorld,
                                        const NiBound& arWorldBound);
@@ -128,13 +130,13 @@ class NiShader : public NiRefObject
     virtual void PostRenderSetup(NiPropertyState* apState);
     virtual int HasPasses();
     virtual int GetMaxPasses();
-    virtual void StreamCanSkip();
+    virtual bool StreamCanSkip();
     virtual NiShaderDeclaration* BuildShaderDeclaration(unsigned int auiMaxStreamEntryCount, unsigned int auiStreamCount = 1);
     virtual bool GetNextPass(unsigned int& auiPassId);
     virtual bool SetAlphaBlend(unsigned int auiPassId, bool abAlphaBlend, bool abUsePreviousSrcBlendMode,
                                NiAlphaProperty::AlphaFunction aeSrcBlendMode, bool abUsePreviousDestBlendMode,
                                NiAlphaProperty::AlphaFunction aeDestBlendMode);
-    virtual void SetUsesVertexShader(bool abUses);
+    virtual bool SetUsesNiRenderState(bool uses);
     virtual bool BindGPUProgram(unsigned int auiPassId, NiGPUProgram* apProgram, unsigned int& auiProgramId);
     virtual NiShaderConstantMap* CreateShaderConstantMap(unsigned int auiPassId, unsigned int auiProgramId);
     virtual bool ResolveSamplerId(unsigned int auiPassId, unsigned int& auiSamplerId, const NiFixedString& arSemantic,
@@ -145,7 +147,8 @@ class NiShader : public NiRefObject
     static NiAVObject* __cdecl DynamicCast(NiAVObject* object);
     NiShader* DynamicCast(const NiRTTI* type);
     bool IsKindOfType(const NiRTTI* type) const;
-    const NiFixedString& GetFilename() const;
+    const NiFixedString& GetName() const { return m_kName; }
+    unsigned int GetImplementation() const { return m_uiImplementation; }
     void __thiscall SetRandomColorRenderStates(unsigned int, unsigned int, unsigned int,
                                                unsigned int, unsigned int, unsigned int,
                                                unsigned int);
@@ -155,3 +158,8 @@ class NiShader : public NiRefObject
     bool m_bInitialized;
     unsigned char _pad11[3];
 };
+
+FNV_NI_LAYOUT_CHECK(NiShader_size, sizeof(NiShader), 0x14, 0x20);
+FNV_NI_LAYOUT_CHECK(NiShader_name, offsetof(NiShader, m_kName), 8, 0x10);
+FNV_NI_LAYOUT_CHECK(NiShader_implementation, offsetof(NiShader, m_uiImplementation), 0xc, 0x18);
+FNV_NI_LAYOUT_CHECK(NiShader_initialized, offsetof(NiShader, m_bInitialized), 0x10, 0x1c);

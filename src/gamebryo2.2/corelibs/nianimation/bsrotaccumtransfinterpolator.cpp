@@ -2,6 +2,8 @@
 // src/gamebryo2.2/corelibs/nianimation/bsrotaccumtransfinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/bsrotaccumtransfinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/NiFloatKey.h"
+#include "../../../../include/NiTransformKeys.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/BSRotAccumTransfInterpolator.h"
 #include "../../../../include/NiAVObject.h"
@@ -25,11 +27,8 @@ NiRTTI* __cdecl BSRotAccumTransfInterpolator_GetRTTI()
 }
 
 extern int DAT_01097af4;
-extern int DAT_011a9ea8;
-extern int DAT_011a9eac;
-extern int DAT_011a9eb0;
 
-// Allocates a 0x58-byte BSRotAccumTransfInterpolator, initializes its vtable and quaternion fields from NiQuaternion::IDENTITY and globals, and returns it.
+// Both factory paths initialize PrevKeyRot from the same WXYZ identity.
 // @fnv 0x00a43e40
 BSRotAccumTransfInterpolator* CreateRotAccumTransfInterpolator()
 {
@@ -38,16 +37,11 @@ BSRotAccumTransfInterpolator* CreateRotAccumTransfInterpolator()
     {
         pInterpolator->NiTransformInterpolator::CopyMemberData(0);
         *(void**)pInterpolator = (void*)&DAT_01097af4;
-        *(int*)&pInterpolator->PrevKeyRot.m_fW = *(int*)&NiQuaternion::IDENTITY;
-        *(int*)&pInterpolator->PrevKeyRot.m_fX = DAT_011a9ea8;
-        *(int*)&pInterpolator->PrevKeyRot.m_fY = DAT_011a9eac;
-        *(int*)&pInterpolator->PrevKeyRot.m_fZ = DAT_011a9eb0;
+        memcpy(&pInterpolator->PrevKeyRot, &NiQuaternion::IDENTITY, sizeof(NiQuaternion));
         return pInterpolator;
     }
     return 0;
 }
-
-extern int DAT_011a9ea4;
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 
@@ -59,10 +53,7 @@ BSRotAccumTransfInterpolator* BSRotAccumTransfInterpolator::CreateInterpolator(i
     {
         obj->NiTransformInterpolator::CopyMemberData(0);
         *(void**)obj = (void*)&DAT_01097af4;
-        *(int*)&obj->PrevKeyRot.m_fW = DAT_011a9ea4;
-        *(int*)&obj->PrevKeyRot.m_fX = DAT_011a9ea8;
-        *(int*)&obj->PrevKeyRot.m_fY = DAT_011a9eac;
-        *(int*)&obj->PrevKeyRot.m_fZ = DAT_011a9eb0;
+        memcpy(&obj->PrevKeyRot, &NiQuaternion::IDENTITY, sizeof(NiQuaternion));
     }
     else
     {
@@ -73,35 +64,13 @@ BSRotAccumTransfInterpolator* BSRotAccumTransfInterpolator::CreateInterpolator(i
     return obj;
 }
 
-// The shared headers only forward-declare this key type.
-struct TimedRotationKey
-{
-    float m_fTime;
-    NiQuaternion m_kRotationValue;
-};
-
-inline TimedRotationKey* BSRotAccumTransfInterpolator::GetRotData(unsigned int& uiNumKeys, int& eType, unsigned char& ucSize) const
-{
-    if (m_spData.m_pObject)
-    {
-        uiNumKeys = m_spData.m_pObject->m_usNumRotKeys;
-        eType = m_spData.m_pObject->m_eRotationKeyType;
-        ucSize = m_spData.m_pObject->m_ucRotSize;
-        return m_spData.m_pObject->m_pkRotationKeys;
-    }
-    uiNumKeys = 0;
-    eType = 0;
-    ucSize = 0;
-    return 0;
-}
-
 // Calls FUN_00a43330, then copies the first rotation key's quaternion into the accumulated rotation when rotation keys exist.
 // @fnv 0x00a43ac0
 void BSRotAccumTransfInterpolator::UpdateRotValue(int a)
 {
     j_j_j_nullsub_3(a);
     unsigned int uiNumKeys;
-    int eType;
+    NiAnimationKey::KeyType eType;
     unsigned char ucSize;
     TimedRotationKey* pkKeys = GetRotData(uiNumKeys, eType, ucSize);
     if (uiNumKeys != 0)
@@ -160,40 +129,18 @@ inline NiPoint3& AssignPosition(NiPoint3& target, const NiPoint3& source)
     return target;
 }
 
-// NiQuaternion does not yet declare the quaternion product and matrix conversion
-// used here; retain these value adapters until those declarations are shared.
-struct QuaternionValue
+// The sampled key is kept unmodified for the next update. Only the target's output is normalized.
+static NiQuaternion AccumulateRotation(const NiQuaternion& sample, const NiQuaternion& previous, const NiMatrix3* local)
 {
-    float x, y, z, w;
-// src: GUESS 0x00a2bcf0 (confidence: medium)
-    __declspec(noinline) QuaternionValue MultiplyQuaternion(const QuaternionValue& q) const
-    {
-        QuaternionValue r;
-        r.w = w * q.w - x * q.x - y * q.y - z * q.z;
-        r.x = w * q.x + x * q.w + y * q.z - z * q.y;
-        r.y = w * q.y + y * q.w + z * q.x - x * q.z;
-        r.z = w * q.z + z * q.w + x * q.y - y * q.x;
-        return r;
-    }
-    void FUN_00a38560();
-    void FUN_00a6df40(const void*);
-};
-struct QQuatOps : QuaternionValue
-{
-    QQuatOps()
-    {}
-    QQuatOps(const QuaternionValue& r)
-    {
-        memcpy(this, &r, sizeof(r));
-    }
-};
-struct ConjugateValue : QuaternionValue
-{
-    ConjugateValue(const ConjugateValue& r)
-    {
-        memcpy(this, &r, sizeof(*this));
-    }
-};
+    if (!local)
+        return sample;
+    const NiQuaternion delta = sample * NiQuaternion::UnitInverse(previous);
+    NiQuaternion current = sample;
+    current.FromRotationMatrix(*local);
+    NiQuaternion result = current * delta;
+    result.MakeUnitLength();
+    return result;
+}
 
 inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& r)
 {
@@ -208,14 +155,6 @@ __forceinline bool HasValidTransform(const NiQuatTransform& value)
         return false;
     return true;
 }
-ConjugateValue __cdecl FUN_00a6dc00(const QuaternionValue&);
-NiPoint3 __cdecl FUN_00a27490(float, void*, int, unsigned int, unsigned int&, unsigned char);
-QuaternionValue __cdecl FUN_00a28740(float, void*, int, unsigned int, unsigned int&, unsigned char);
-float __cdecl InterpolateKey(float, void*, int, unsigned int, unsigned int&, unsigned char);
-void* FUN_00a3f990(unsigned int*, int*, unsigned char*);
-void* NiTransformInterpolator_GetRotData(unsigned int*, int*, unsigned char*);
-void* NiTransformInterpolator_GetScaleData(unsigned int*, int*, unsigned char*);
-typedef void* (__thiscall *GetTransformKeys)(NiTransformInterpolator*, unsigned int*, int*, unsigned char*);
 // Evaluates position, rotation and scale keys at time, applies rotation delta to object matrix, and stores the result in result.
 // @fnv 0x00a43b00
 bool BSRotAccumTransfInterpolator::UpdateTransform(float time, NiObjectNET* target, NiQuatTransform& output)
@@ -234,46 +173,36 @@ bool BSRotAccumTransfInterpolator::UpdateTransform(float time, NiObjectNET* targ
         return HasValidTransform(m_kTransformValue);
     }
     unsigned int count;
-    int type;
+    NiAnimationKey::KeyType type;
     unsigned char stride;
     unsigned int index;
-    void* keys = ((GetTransformKeys)FUN_00a3f990)(this, &count, &type, &stride);
+    auto* positionKeys = GetPosData(count, type, stride);
     if (count > 0)
     {
         index = m_usLastTransIdx;
-        AssignPosition(*(NiPoint3*)&m_kTransformValue.m_kTranslate, FUN_00a27490(time, keys, type, count, index, stride));
+        AssignPosition(*(NiPoint3*)&m_kTransformValue.m_kTranslate,
+                       PositionKeyInterpolator::InterpolatePosition(time, positionKeys, type, count, index, stride));
         m_usLastTransIdx = (unsigned short)index;
     }
-    keys = ((GetTransformKeys)NiTransformInterpolator_GetRotData)(this, &count, &type, &stride);
+    auto* rotationKeys = GetRotData(count, type, stride);
     if (count > 0)
     {
         index = m_usLastRotIdx;
-        QuaternionValue rotation = FUN_00a28740(time, keys, type, count, index, stride);
-        if (object)
-        {
-            QQuatOps delta = rotation.MultiplyQuaternion(FUN_00a6dc00((QuaternionValue&)PrevKeyRot));
-            QQuatOps objectRotation;
-            objectRotation.FUN_00a6df40(&object->m_kLocal.m_Rotate);
-            (QuaternionValue&)objectRotation = objectRotation.MultiplyQuaternion(delta);
-            objectRotation.FUN_00a38560();
-            *(QuaternionValue*)&m_kTransformValue.m_kRotate = objectRotation;
-        }
-        else
-        {
-            *(QuaternionValue*)&m_kTransformValue.m_kRotate = rotation;
-        }
-        (QuaternionValue&)PrevKeyRot = rotation;
+        const NiQuaternion sample = TimedRotationKey::InterpolatePosition(time, rotationKeys, type, count, index, stride);
+        const NiQuaternion rotation = AccumulateRotation(sample, PrevKeyRot, object ? &object->m_kLocal.m_Rotate : nullptr);
+        m_kTransformValue.m_kRotate = rotation.m_fW;
+        m_kTransformValue.qy = rotation.m_fX;
+        m_kTransformValue.qz = rotation.m_fY;
+        m_kTransformValue.qw = rotation.m_fZ;
+        memcpy(&PrevKeyRot, &sample, sizeof(sample));
         m_usLastRotIdx = (unsigned short)index;
     }
+    auto* scaleKeys = GetScaleData(count, type, stride);
+    if (count > 0)
     {
-        int scaleType;
-        keys = ((GetTransformKeys)NiTransformInterpolator_GetScaleData)(this, &count, &scaleType, &stride);
-        if (count > 0)
-        {
-            index = m_usLastScaleIdx;
-            m_kTransformValue.m_fScale = InterpolateKey(time, keys, scaleType, count, index, stride);
-            m_usLastScaleIdx = (unsigned short)index;
-        }
+        index = m_usLastScaleIdx;
+        m_kTransformValue.m_fScale = NiFloatKey::InterpolatePosition(time, scaleKeys, type, count, index, stride);
+        m_usLastScaleIdx = (unsigned short)index;
     }
     result = m_kTransformValue;
     if (!HasValidTransform(m_kTransformValue))

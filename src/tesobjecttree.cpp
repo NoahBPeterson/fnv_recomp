@@ -9,6 +9,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include "../include/TESObjectTREE.h"
+#include "../include/NiTexture.h"
+#include "../include/NiPointer.h"
+#include "../include/BSTexturePalette.h"
 #include "../include/NiTPrimitiveArray.h"
 // IsFormInitialized through a const view (the original calls the const member)
 class TESFormInitFlag
@@ -1920,15 +1923,9 @@ TreeSceneObject* TreeBillboardBuilder::CreateBillboardSceneObject(bool abZUp)
 }
 }  // namespace fnv_0051cba0
 
+bool __cdecl CleanPath(const char*, char*, unsigned int);
+
 namespace fnv_0051d440 {
-struct Texture;
-struct TexturePtr
-{
-    Texture* value;
-    TexturePtr(Texture*);
-    ~TexturePtr();
-    operator Texture*() const;
-};
 struct TreeWork
 {
     virtual ~TreeWork();
@@ -1954,8 +1951,6 @@ struct Loader
 extern Loader* g_modelLoader;
 unsigned char GetFirstProcessListByte();
 bool DistantLODShaderProperty_HasCachedGeometry(unsigned int);
-void CopyTexturePath(char*, char*, unsigned int);
-bool fnv_NiStreamGetTexture(char*, TexturePtr*);
 void ProcessTexture(int, int, int, TextureInfo*, int, int, unsigned short);
 struct TreeTexture
 {
@@ -1986,10 +1981,10 @@ void TreeTexture::ProcessTreeTexture(int apLocArray, int apRotArray, int apColor
         char path3[260];
         char normalized[260];
         GetPath(path3);
-        CopyTexturePath(path3, normalized, 260);
-        TexturePtr texture5(0);
-        fnv_NiStreamGetTexture(normalized, &texture5);
-        if (!texture5)
+        CleanPath(path3, normalized, 260);
+        NiPointer<NiTexture> texture5(nullptr);
+        FindTextureByPath(normalized, &texture5.m_pObject);
+        if (!texture5.m_pObject)
         {
             TreeWork* request = new TreeWork(this, aiCellChunk, aiCellKey, apInstancedNode, aiArraySize, apLocArray, apColorArray);
             g_modelLoader->Queue(normalized, request);

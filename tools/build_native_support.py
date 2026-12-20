@@ -8,8 +8,8 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
-from build_native_modules import MODULE_BUILD, MODULES, archive, probe
-from build_niobject import BUILD as NI_BUILD, PROVIDERS
+from build_native_modules import MODULE_BUILD, MODULES, archive, probe, probe_log
+from build_niobject import BUILD as NI_BUILD, PROVIDERS, SCENE_CONSUMERS
 from build_x64 import ROOT, compile_unit, find_msvc
 from link_x64 import compile_archive_io, compile_native_loading, compile_support, summarize
 
@@ -57,18 +57,33 @@ def compile_zlib(cl, env, sources):
     return objects
 
 
-def compile_scene(cl, env, sources):
+def compile_scene(cl, env):
+    # Use the same generated headers as the consumer objects and the
+    # standalone runtime test. The BS sources can predate new scene types.
+    sources = NI_BUILD / 'sources'
     # Match link_x64.compile_native_nistream. The modular link already has
     # native stream-group and scene-handle definitions in its Ni archives.
-    if not {'NiStreamGroup', 'NiHandles'}.issubset(PROVIDERS):
-        raise RuntimeError('Scene requires separate NiStreamGroup and NiHandles providers')
-    return [compile_support(cl, env, BUILD, name, (sources / 'include',), cxx=True,
+    if not {'NiStreamGroup', 'NiHandles', 'NiObjectNETEquality'}.issubset(PROVIDERS):
+        raise RuntimeError('Scene requires separate stream, handle and equality providers')
+    units = json.loads((ROOT / 'build/units.json').read_bytes())['units']
+    consumers = []
+    for name, members in SCENE_CONSUMERS.items():
+        for source in members if isinstance(members, list) else [members]:
+            if source.endswith('.inl'):
+                obj = NI_BUILD / 'obj' / (Path(source).stem + '.obj')
+            else:
+                index, = [i for i, u in enumerate(units, 1) if u['source'] == source]
+                obj = NI_BUILD / 'obj' / f'{index:04d}-{Path(source).stem}.obj'
+            if not obj.is_file() or (NI_BUILD / 'sources' / source).read_bytes() != (ROOT / source).read_bytes():
+                raise RuntimeError(f'Rebuild the Gamebryo libraries before probing {name}')
+            consumers.append(obj)
+    return consumers + [compile_support(cl, env, BUILD, name, (sources / 'include',), cxx=True,
                             defines=('FNV_SEPARATE_SCENE_PROVIDERS',),
                             options=('/std:c++17', '/FI' + str(ROOT / 'tools/x64/fnv_x64.h'),
                                      '/Zc:sizedDealloc-', '/O2', '/wd4099', '/wd4201'))
             for name in ('fnv_native_nistream', 'fnv_native_nistream_strings', 'fnv_native_extradata',
                          'fnv_native_nistream_load', 'fnv_native_bsstream', 'fnv_native_scene_stream',
-                         'fnv_native_packed_collision')]
+                         'fnv_native_packed_collision', 'fnv_native_dx9_skin')]
 
 
 def build_support(cl, env):
@@ -83,7 +98,7 @@ def build_support(cl, env):
     memory = compile_support(cl, env, BUILD, 'fnv_native_havok_memory', includes, cxx=True,
                              options=(*opts, '/wd4100', '/O2'))
     return {'IO': [io, oei, *files, *compile_zlib(cl, env, sources)], 'HK': [memory],
-            'Scene': compile_scene(cl, env, sources)}
+            'Scene': compile_scene(cl, env)}
 
 
 def delta(before, after, definitions):
@@ -104,7 +119,7 @@ def main():
     hashes = inputs()
     cl, env = find_msvc('x86')
     baseline = probe(cl, env, BUILD, BASE, library_dirs=ROOTS)
-    previous = summarize((NI_BUILD / ('+'.join(BASE) + '.log')).read_text(errors='replace'))
+    previous = summarize(probe_log(NI_BUILD, BASE).read_text(errors='replace'))
     if any(baseline[k] != previous[k] for k in ('unresolved', 'duplicate_definitions')):
         raise RuntimeError('Baseline differs from the last provider link; rebuild both inputs')
 

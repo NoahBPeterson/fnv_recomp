@@ -6,6 +6,7 @@
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiPlane.h"
+#include "../../../../include/NiFrustum.h"
 
 extern char const* const g_01201f7c_arg1;
 
@@ -89,21 +90,6 @@ void WorkerS694a0::NiCullingProcess_DoCulling(NiAVObject* apObject)
     flags = uiSavedFlags;
 }
 
-// local form of NiFrustum: 0x00a69400 needs constructor-initializer ordering and the ctor return contract; explicit shared Init changes bytes.
-class A69400Frustum
-{
-  public:
-    A69400Frustum(float fLeft, float fRight, float fTop, float fBottom, float fNear, float fFar, bool bOrtho);
-
-    float m_fLeftBound;
-    float m_fRightBound;
-    float m_fTopBound;
-    float m_fBottomBound;
-    float m_fNearPlane;
-    float m_fFarPlane;
-    bool m_bOrthographic;
-};
-
 class A69400FrustumPlanes
 {
   public:
@@ -125,7 +111,7 @@ class FUN_00a69400
     bool m_bUpdated;
     void* m_pkAccumulationCamera;
     int m_iArrayLength;
-    A69400Frustum m_kCameraFrustum;
+    NiFrustum m_kCameraFrustum;
     A69400FrustumPlanes m_kFrustumPlanes;
 };
 
@@ -133,8 +119,9 @@ class FUN_00a69400
 // pdb: NiCullingProcess::NiCullingProcess | NiCullingProcess.obj | retail, call graph (shared callers), medium
 // pdb params: pkVisibleSet
 FUN_00a69400::FUN_00a69400(void* pkCamera)
-    : m_bUpdated(false), m_kCameraFrustum(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false)
+    : m_bUpdated(false)
 {
+    m_kCameraFrustum.Init(0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false);
     m_pkAccumulationCamera = pkCamera;
     m_iArrayLength = 0;
 }

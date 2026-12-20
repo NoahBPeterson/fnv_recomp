@@ -5,6 +5,7 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiFloatInterpController.h"
 #include "../../../../include/NiLight.h"
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/NiLightDimmerController.h"
 
 extern "C" char __stdcall FUN_00a57c10(void* pkObject);
@@ -106,7 +107,6 @@ void* FloatInterpOwner::CreateFloatInterpController(int arg)
     return obj;
 }
 
-extern NiRTTI DAT_011f4a28;
 extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 
 inline bool GetManagerControlled(const NiLightDimmerController* controller)
@@ -136,7 +136,7 @@ void __fastcall UpdateDimmer(NiLightDimmerController* controller, void*, const f
         {
             if (controller->m_pkTarget)
             {
-                NiLight* pkLight = static_cast<NiLight*>(controller->m_pkTarget->DynamicCast(&DAT_011f4a28));
+                NiLight* pkLight = static_cast<NiLight*>(controller->m_pkTarget->DynamicCast(&NiSceneTypes::Light));
                 pkLight->m_fDimmer = fValue;
                 pkLight->revID++;
             }

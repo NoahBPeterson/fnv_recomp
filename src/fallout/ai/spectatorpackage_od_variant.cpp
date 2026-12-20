@@ -4,6 +4,7 @@
 
 #include "spectatorpackage_decls.h"
 #include "../../../include/SpectatorPackage.h"
+#include "../../../include/NiNode.h"
 #include "../../../include/BaseProcess.h"
 #include "../../../include/Actor.h"
 #include "../../../include/MobileObject.h"
@@ -822,72 +823,6 @@ FUN_009f72f0::FUN_009f72f0() : m_v94(DAT_011f426c), m_a0(0x20, 0), m_b0(0)
     FUN_00984f60(0xf);
 }
 
-struct ActorObject
-{
-    virtual void slot00();
-    virtual void slot01();
-    virtual void slot02();
-    virtual void slot03();
-    virtual void slot04();
-    virtual void slot05();
-    virtual void slot06();
-    virtual void slot07();
-    virtual void slot08();
-    virtual void slot09();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void slot18();
-    virtual void slot19();
-    virtual void slot20();
-    virtual void slot21();
-    virtual void slot22();
-    virtual void slot23();
-    virtual void slot24();
-    virtual void slot25();
-    virtual void slot26();
-    virtual void slot27();
-    virtual void slot28();
-    virtual void slot29();
-    virtual void slot30();
-    virtual void slot31();
-    virtual void slot32();
-    virtual void slot33();
-    virtual void slot34();
-    virtual void slot35();
-    virtual void slot36();
-    virtual void slot37();
-    virtual void slot38();
-    virtual void slot39();
-    virtual void slot40();
-    virtual void slot41();
-    virtual void slot42();
-    virtual void slot43();
-    virtual void slot44();
-    virtual void slot45();
-    virtual void slot46();
-    virtual void slot47();
-    virtual void slot48();
-    virtual void slot49();
-    virtual void slot50();
-    virtual void slot51();
-    virtual void slot52();
-    virtual void slot53();
-    virtual void slot54();
-    virtual void slot55();
-    virtual void slot56();
-    virtual void slot57();
-    virtual void RemoveReference(void* referencedObject);
-};
-struct ObjectRef
-{
-    ActorObject* NiAVObject_GetParent();
-};
 struct FUN_006708b0
 {
     virtual ~FUN_006708b0();
@@ -939,29 +874,22 @@ struct FUN_009f8b10
     unsigned int unk0c;
     ~FUN_009f8b10();
 };
-struct FUN_0045cec0
-{
-    ObjectRef* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(int release);
-    ~FUN_0045cec0();
-};
 struct FUN_009f7410 : FUN_006708b0
 {
     FUN_009f8b10 memberA0;
-    FUN_0045cec0 memberB0;
+    NiPointer<NiAVObject> spDebugGeometry;
     virtual ~FUN_009f7410();
 };
+static_assert(sizeof(void*) != 4 || sizeof(FUN_009f7410) == 0xb4, "SpectatorPackage debug geometry");
 // @fnv 0x009f7410
 // pdb: SpectatorPackage::~SpectatorPackage | SpectatorPackage.obj | retail, object-file run extension, high
 FUN_009f7410::~FUN_009f7410()
 {
-    if (memberB0.Modelloader_GetReferencedThis())
+    if (NiAVObject* object = spDebugGeometry.m_pObject)
     {
-        if (memberB0.Modelloader_GetReferencedThis()->NiAVObject_GetParent())
-        {
-            memberB0.Modelloader_GetReferencedThis()->NiAVObject_GetParent()->RemoveReference(memberB0.Modelloader_GetReferencedThis());
-        }
-        memberB0.FUN_0066b0d0(0);
+        if (NiNode* parent = object->m_pkParent)
+            parent->RemoveObject(object);
+        spDebugGeometry = static_cast<NiAVObject*>(nullptr);
     }
 }
 

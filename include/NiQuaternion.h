@@ -2,7 +2,7 @@
 
 class Mat112;
 class NiPoint3;
-class NiStream;
+struct NiStream;
 class NiMatrix3;
 
 // pdb: class NiQuaternion, size 0x10, 4 members
@@ -16,7 +16,7 @@ public:
 
     NiQuaternion();
 
-    NiQuaternion(float w, float x, float y, float z)
+    constexpr NiQuaternion(float w, float x, float y, float z)
         : m_fW(w), m_fX(x), m_fY(y), m_fZ(z)
     {}
 
@@ -37,6 +37,8 @@ public:
                             m_fY * scalar, m_fZ * scalar);
     }
 
+    NiQuaternion operator*(const NiQuaternion& other) const;
+    static NiQuaternion UnitInverse(const NiQuaternion& value);
     NiQuaternion ScaleFourComponents(float scalar) const;
     void FUN_00a38560();
     void NiQuaternion_ToRotation(Mat112* matrix);
@@ -95,4 +97,9 @@ public:
     static float Lerp(float a, float b, float t);
     static __declspec(noinline) float CalculateSlerpWeight(float t, float cosine);
     static const NiQuaternion IDENTITY;
+
+private:
+    friend class NiInterpolator;
+    struct Splat {};
+    constexpr NiQuaternion(Splat, float value) noexcept : m_fW(value), m_fX(value), m_fY(value), m_fZ(value) {}
 };

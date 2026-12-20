@@ -254,13 +254,13 @@ void FOPipboyManager::OnMenuOpen()
             {
                 NiUpdateData updateData(0.0f, false, false);
                 spPipboyRoot->Update(updateData);
-                spPipboyRoot->UpdateSceneObject();
+                spPipboyRoot->NiAVObject::UpdateProperties();
             }
             if (sp3rdPersonPipboyRoot)
             {
                 NiUpdateData updateData(0.0f, false, false);
                 sp3rdPersonPipboyRoot->Update(updateData);
-                sp3rdPersonPipboyRoot->UpdateSceneObject();
+                sp3rdPersonPipboyRoot->NiAVObject::UpdateProperties();
             }
         }
         NiColorA kColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -292,7 +292,7 @@ void FOPipboyManager::SetPipBoyObjectVisibility(bool ab3rdPerson, bool abShow, b
             pEffect = ((const NiNode*)pRoot)->GetObjectByName(NiFixedString("PipboyLightEffect:0"));
         if (pEffect)
         {
-            pEffect->FUN_00450f90(!abShow);
+            pEffect->SetAppCulled(!abShow);
             if (abUpdateVariable)
             {
                 if (ab3rdPerson)
@@ -317,7 +317,7 @@ void FOPipboyManager::SetPipBoyObjectVisibility(bool ab3rdPerson, bool abShow, b
                                     (BSShaderProperty*)m_pShaderGeometry->GetProperty(NiShadeProperty_GetType());
                                 pShaderProperty->SetAlpha((float)abShow);
                             }
-                            m_pShaderGeometry->UpdateSceneObject();
+                            m_pShaderGeometry->NiAVObject::UpdateProperties();
                         }
                     }
                 }
@@ -1219,11 +1219,6 @@ void PipboyKnobUpdateMethods::FOPipboyManager_UpdateKnobs(float afTime)
 extern SettingT_GameSettingCollection_ DAT_011db2bc;
 float __cdecl BSMIN(float, float);
 float __cdecl BSMAX_00404010(float, float);
-class FadeGeometry : public NiGeometry
-{
-  public:
-    void UpdateProperties();
-};
 
 // @fnv 0x007fa540
 // pdb: FOPipboyManager::UpdateLightEffect | FOPipboyManager.obj | debug, object-file gap fill, medium
@@ -1249,7 +1244,7 @@ void FOPipboyManager::UpdateFade(float now)
             current = effect->IsSceneNode();
         if (current && current->NiNode_GetChildCount())
         {
-            FadeGeometry* geometry = static_cast<FadeGeometry*>(current->GetAt(0)->IsGeometry());
+            NiGeometry* geometry = current->GetAt(0)->IsGeometry();
             if (geometry)
             {
                 NiProperty* property = geometry->GetProperty(NiMaterialProperty_GetType());

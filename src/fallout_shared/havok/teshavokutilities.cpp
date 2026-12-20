@@ -339,68 +339,6 @@ float __cdecl ComputeDistanceFactor(float value, float distance)
     return factor * scale;
 }
 
-class Target62B
-{
-  public:
-    virtual void vfn00();
-    virtual void vfn04();
-    virtual void vfn08();
-    virtual void vfn0C();
-    virtual void vfn10();
-    virtual void vfn14();
-    virtual void vfn18();
-    virtual void vfn1C();
-    virtual void vfn20();
-    virtual void vfn24();
-    virtual void vfn28();
-    virtual void vfn2C();
-    virtual void vfn30();
-    virtual void vfn34();
-    virtual void vfn38();
-    virtual void vfn3C();
-    virtual void vfn40();
-    virtual void vfn44();
-    virtual void vfn48();
-    virtual void vfn4C();
-    virtual void vfn50();
-    virtual void vfn54();
-    virtual void vfn58();
-    virtual void vfn5C();
-    virtual void vfn60();
-    virtual void vfn64();
-    virtual void vfn68();
-    virtual void vfn6C();
-    virtual void vfn70();
-    virtual void vfn74();
-    virtual void vfn78();
-    virtual void vfn7C();
-    virtual void vfn80();
-    virtual void vfn84();
-    virtual void vfn88();
-    virtual void SetOwner(NiAVObject* pkOwner);
-
-    NiAVObject* GetOwner();
-};
-
-class Handle62B
-{
-  public:
-    void Reset(void* pvObject);
-    Target62B* Get() const;
-
-    Target62B* m_pPointer;
-};
-
-// @fnv 0x0062bc90
-// pdb: NiAVObject::SetCollisionObject | TEShavokUtilities.obj | retail, call graph, high
-// pdb params: pkCollisionObject
-void NiAVObject::AssignCollisionObject(NiCollisionObject* pkCollisionObject)
-{
-    reinterpret_cast<Handle62B&>(m_spCollisionObject).Reset(pkCollisionObject);
-    if (reinterpret_cast<Handle62B&>(m_spCollisionObject).Get() && reinterpret_cast<Handle62B&>(m_spCollisionObject).Get()->GetOwner() != this)
-        reinterpret_cast<Handle62B&>(m_spCollisionObject).Get()->SetOwner(this);
-}
-
 struct BGSAcousticSpace;
 struct SoundPlaybackManager
 {

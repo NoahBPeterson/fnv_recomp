@@ -56,7 +56,6 @@ void ColorDataDestruction::DestroyColorData()
     this->NiObject::~NiObject();
 }
 
-void __cdecl NiAnimationKey_GuaranteeKeyAtStartAndEnd(int, int, void*, unsigned int*, float, float);
 // NiColorData.h lacks GuaranteeKeysAtStartAndEnd; the shared class supplies all of this adapter's storage.
 struct ColorDataKeyRange : public NiColorData
 {
@@ -66,7 +65,7 @@ struct ColorDataKeyRange : public NiColorData
 void ColorDataKeyRange::GuaranteeKeysAtStartAndEnd(float afValue1, float afValue2)
 {
     void* pkKeys = m_pkKeys;
-    NiAnimationKey_GuaranteeKeyAtStartAndEnd(3, m_eType, &pkKeys, &m_uiNumKeys, afValue1, afValue2);
+    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::COLORKEY, m_eType, pkKeys, m_uiNumKeys, afValue1, afValue2);
     m_pkKeys = (ColorAnimationKey*)pkKeys;
 }
 
@@ -316,10 +315,6 @@ template <class T> __declspec(nothrow) inline T* NiPointer<T>::operator->() cons
     return m_pObject;
 }
 
-void __cdecl BuildColorKeyRange(NiAnimationKey::KeyContent eContent, NiAnimationKey::KeyType eType,
-                                ColorAnimationKey* pkOrigKeys, unsigned int uiOrigNumKeys, float fStartTime, float fEndTime,
-                                ColorAnimationKey** pkNewKeys, unsigned int* uiNewNumKeys) throw();
-
 // NiColorData.h lacks the range-copy method; the adapter inherits all object storage from NiColorData.
 class ColorDataRangeCopy : public NiColorData
 {
@@ -341,11 +336,11 @@ void ColorDataRangeCopy::NiColorData_GetSequenceData(float fStartTime, float fEn
     NiPointer<NiColorData> spScreenData = spCreated;
     if (m_uiNumKeys > 0)
     {
-        ColorAnimationKey* keys = 0;
+        void* keys = nullptr;
         unsigned int count = 0;
-        BuildColorKeyRange(NiAnimationKey::COLORKEY, m_eType, m_pkKeys, m_uiNumKeys,
-                           fStartTime, fEndTime, &keys, &count);
-        spScreenData->ReplaceAnim(keys, count, m_eType);
+        NiAnimationKey::CopySequence(NiAnimationKey::COLORKEY, m_eType, m_pkKeys, m_uiNumKeys,
+                           fStartTime, fEndTime, keys, count);
+        spScreenData->ReplaceAnim(static_cast<ColorAnimationKey*>(keys), count, m_eType);
     }
     aspColorData = spScreenData;
 }

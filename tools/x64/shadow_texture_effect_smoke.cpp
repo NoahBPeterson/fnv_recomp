@@ -1,3 +1,4 @@
+#include "BSShaderLevels.inl"
 // The effect pass, sampler writes and DX9 cache are production code. Supply
 // only the data it consumes and record its outgoing geometry/device calls.
 #if !defined(_M_IX86) || defined(NDEBUG)
@@ -16,6 +17,7 @@
 #include "_D3DXMACRO.h"
 #include "BSShaderStage.h"
 #include "fnv_dx9_render_state_bridge.h"
+#include "bsnormalmap.h"
 
 struct Write { D3DRENDERSTATETYPE id; DWORD value; };
 struct Recorder {
@@ -53,7 +55,8 @@ struct BSShaderProperty {
     enum { TEXTYPE_NORMAL = 1 };
     struct ShaderPassEntry { unsigned short m_usShaderPassType; };
 };
-struct BSShaderPPLightingProperty {
+class BSShaderPPLightingProperty {
+public:
     struct TextureEffectData { unsigned char data[0x6c]; NiTexture* spTexture; };
     Handle<TextureEffectData> spTexEffectData;
     Handle<NiTexture>* spTextures[2]{};
@@ -136,8 +139,6 @@ static BSFogProperty* BSShaderManager_GetFogProperty(int node)
 static NiD3DVertexShader vsObjects[156];
 static NiD3DPixelShader psObjects[208];
 static unsigned vsCalls, psCalls;
-static int fnv_particle_shader_renderer_level;
-static unsigned DAT_011f91bc, DAT_011f91b0;
 static float shaderToneA = 1, shaderToneB = 2;
 static void VerifyDefines(const _D3DXMACRO* definitions)
 {
@@ -208,10 +209,10 @@ static void CheckLoaders()
     using namespace BSBatchPass;
     B71 vertex;
     ShaderCompiler pixel;
-    DAT_011f91bc = 4;
-    DAT_011f91b0 = 2;
+    BSShaderLevels::pixel = 4;
+    BSShaderLevels::shadowMode = 2;
     for (int level : {1, 2, 5}) {
-        fnv_particle_shader_renderer_level = level;
+        BSShaderLevels::renderer = level;
         vsCalls = psCalls = 0;
         NiD3DVertexShader priorVertex;
         NiD3DPixelShader priorPixel;

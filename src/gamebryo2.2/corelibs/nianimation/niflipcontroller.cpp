@@ -61,7 +61,7 @@ const char* __thiscall NiFlipController::GetFormattedValue()
     return pcFormattedValue;
 }
 
-extern NiRTTI NiTexturingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f49a4 (old: DAT_011f49a4/g_011f49a4/g_kTexturingPropertyRTTI)
+#include "../../../../include/NiTexturingProperty.h"
 
 // Walks pkTarget's NiRTTI base chain and returns true if it reaches g_011f49a4, false for a null target or RTTI.
 // @fnv 0x00a4f5e0
@@ -75,7 +75,7 @@ bool __stdcall Object_HasRTTIInBaseChain(NiObjectNET* pkTarget)
         return false;
     while (pkRTTI)
     {
-        if (pkRTTI == &NiTexturingProperty_ms_RTTI)
+        if (pkRTTI == &NiTexturingProperty::ms_RTTI)
             return true;
         pkRTTI = pkRTTI->m_pkBaseRTTI;
     }

@@ -33,8 +33,9 @@ class TileImage : public Tile
     void Tile_FinalPostParse(unsigned int aiTrait, float afValue);
 
     static void ReadFloatAttribute(const char* name, float& value, float defaultValue, char* buffer);
-    static void ReadTextureAttribute(const char* name, float& value, NiPointer<NiTexture>& texture,
-                                     float defaultValue, NiPointer<NiTexture> defaultTexture);
+    // PC A1FA20: the cached texture is held by value for the duration of this call.
+    static void AddToTesTextures(const char* filename, float& scale, NiPointer<NiTexture>& texture,
+                                 float zoom, NiPointer<NiTexture> cachedTexture);
 
     float fScale;
     NiPointer<NiTexture> spTexture;

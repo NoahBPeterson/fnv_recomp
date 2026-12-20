@@ -2,6 +2,7 @@
 // src/gamebryo2.2/corelibs/nianimation/bstreadtransfinterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/bstreadtransfinterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/NiFloatKey.h"
 #include "../../../../include/BSTreadTransfInterpolator.h"
 #include "../../../../include/NiFloatData.h"
 #include <windows.h>
@@ -68,28 +69,20 @@ unsigned char BSTreadTransfInterpolator::GetColorKeySize(unsigned short arg) con
     return 0;
 }
 
-struct TrackFlags
-{
-    unsigned char value;
-};
-float __cdecl InterpolateKey(float, float*, float*, unsigned int, unsigned int*, TrackFlags);
 // Samples the track, updates the sample index and value delta, and stores the current value and time.
 // @fnv 0x00a434b0
 // pdb: BSTreadTransfInterpolator::Update | BSTreadTransfInterpolator.obj | retail, object-file run extension, low
 // pdb params: afTime, apInterpTarget, arValue
 // pdb locals: uclerpSize, uinumLerpKeys, elerpType, uitempLast, plerpKeys, fnewLerp
-bool BSTreadTransfInterpolator::UpdateSampleValue(float time, int, int)
+bool BSTreadTransfInterpolator::UpdateTransform(float time, NiObjectNET*, NiQuatTransform&)
 {
     NiFloatData* pTrack = reinterpret_cast<NiFloatData*>(spLerpData.m_pObject);
     unsigned int count = pTrack->m_uiNumKeys;
-    float* values = reinterpret_cast<float*>(pTrack->m_eType);
-    TrackFlags flags;
-    flags.value = pTrack->m_ucKeySize;
-    float* times = reinterpret_cast<float*>(pTrack->m_pkKeys);
     if (count > 0)
     {
         unsigned int index = uiLastLerpIdx;
-        float value = InterpolateKey(time, times, values, count, &index, flags);
+        float value = NiFloatKey::InterpolatePosition(time, pTrack->m_pkKeys, pTrack->m_eType,
+            count, index, pTrack->m_ucKeySize);
         uiLastLerpIdx = index;
         if (m_fLastTime > time && fCurrLerp > value)
         {

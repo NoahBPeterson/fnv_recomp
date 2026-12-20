@@ -1000,7 +1000,6 @@ class NiAVObjectV
     virtual void v38();
     virtual NiAVObjectV* GetObjectByName(const NiFixedString&);
     NiProperty* GetProperty(unsigned int);
-    void NiAVObject_SetScale(float);
     void SetLocalRotation(float, float, float, float);
     void SetAppCulled(bool);
 };
@@ -1194,7 +1193,7 @@ void LoadingMenu::_Create(TESForm* apLocation)
 
     if (reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x54)))->GetModel_0056c7f0()))
     {
-        reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x54)))->GetModel_0056c7f0())
+        reinterpret_cast<::NiAVObject*>(((Tile3D*)(*(Tile**)((char*)this + 0x54)))->GetModel_0056c7f0())
             ->NiAVObject_SetScale(fnv_007890e0::originalRuntimeFloatSetting1218.FUN_00450410());
         (*(Tile**)((char*)this + 0x54))->Set(0x1004, ((SettingT_GameSettingCollection_*)&fnv_007890e0::originalRuntimeFloatSetting1218)->Float()->f, true);
         reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x54)))->GetModel_0056c7f0())->SetLocalRotation(1.5707964f, 1.0f, 0.0f, 0.0f);
@@ -1236,7 +1235,7 @@ void LoadingMenu::_Create(TESForm* apLocation)
             this->UpdateLoadingScreenTip();
         }
 
-        reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x28)))->GetModel_0056c7f0())->NiAVObject_SetScale(fnv_007890e0::DAT_01073f20);
+        reinterpret_cast<::NiAVObject*>(((Tile3D*)(*(Tile**)((char*)this + 0x28)))->GetModel_0056c7f0())->NiAVObject_SetScale(fnv_007890e0::DAT_01073f20);
         reinterpret_cast<fnv_007890e0::NiNodeV*>(((Tile3D*)(*(Tile**)((char*)this + 0x28)))->GetModel_0056c7f0())->SetLocalRotation(1.5707964f, 1.0f, 0.0f, 0.0f);
         (*(Tile**)((char*)this + 0x28))
             ->Set(0x1004, static_cast<double>(Interface::GetRealScreenWidth()) / Interface::GetRealScreenHeight(), true);

@@ -22,13 +22,15 @@
 #include "../../include/GO.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/SkyShaderProperty.h"
+#include "../../include/NiTriShape.h"
+#include "../../include/NiTriShapeDynamicData.h"
 #include "../../include/bhkFilter.h"
 #include "../../include/hkRotation.h"
 #include "../../include/hkStringPtr.h"
 #include "../../include/hkpShapePhantom.h"
 #include <cstring>
 
-extern "C" void* __cdecl _NiMalloc(unsigned int);
+void* __cdecl _NiMalloc(unsigned int);
 extern int DAT_0104e510;
 
 struct FUN_006318b0_Class
@@ -4085,7 +4087,6 @@ int __cdecl hkQuaternion_getIdentity()
     return (int)&DAT_012683b0;
 }
 
-struct NiTriBasedGeom;
 struct TES;
 struct FUN_00559450_h
 {
@@ -4453,14 +4454,6 @@ FUN_00636a40::FUN_00636a40() : m_04(0), m_08(0)
 namespace fnv_00637890 {
 NiPoint3 operator*(float s, const NiPoint3& p);
 
-struct Pt2
-{
-    float x, y;
-    Pt2();
-    Pt2(float fx, float fy);
-};
-
-
 struct Xform
 {
     Mat3 m_rot;
@@ -4548,12 +4541,6 @@ struct Obj
     float GetAngle2();
     float GetAngle2Var();
     float GetAnimationSpeed();
-    Obj* GetData();
-    unsigned short GetVertexCount();
-    unsigned short GetTriListLength();
-    NiPoint3* GetVertices();
-    Pt2* GetUVs();
-    unsigned short* GetTriangleList();
     Obj* GetObjA();
     Obj* GetObjB();
     const Xform& GetWorld();
@@ -4572,91 +4559,6 @@ struct Obj
     void SetDataConsistency(int a, NiPoint3* pucData, int uiTotalSize, int bCopyData);
     void SetActive(int uiStreamIndex, int uiBlockIndex, int uiBlockOffset, int uiType, unsigned short usCount, int uiUnitSize, int f);
     void SetSequenceTime(int f);
-};
-
-struct TriData : Obj
-{
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    static void* operator new(unsigned int size);
-    static void operator delete(void* p, unsigned int);
-    TriData(unsigned short nVerts, NiPoint3* verts, NiPoint3* normals, void* colors, Pt2* uvs, unsigned short nSets, int flags,
-            unsigned short nTris, unsigned short* tris, int a, int b);
-};
-
-struct TriShape : Obj
-{
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    static void* operator new(unsigned int size);
-    static void operator delete(void* p, unsigned int);
-    TriShape(TriData* d);
 };
 
 struct PartData : Obj
@@ -4726,7 +4628,6 @@ bool __cdecl NiObject_IsKindOf(Rtti* r, Obj* o);
 Obj* __cdecl NiObject_DynamicCast(Rtti* r, Obj* o);
 bool __cdecl NiObject_IsExactKindOf(Rtti* r, Obj* o);
 unsigned short __cdecl MinUnsignedShort(unsigned short a, unsigned short b);
-void* __cdecl _NiMalloc_00aa1070(unsigned int size);
 float __cdecl Object_ProcessAndReturnValue_00639780();
 float __cdecl BSMIN(float a, float b);
 float __cdecl BSMAX_00404010(float a, float b);
@@ -4739,7 +4640,6 @@ extern Rtti NiPSysMeshUpdateModifier_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202530
 extern Rtti DAT_01202528;
 extern Rtti DAT_011f4acc;
 extern Rtti DAT_011f4a20;
-extern Rtti DAT_011f4a88;
 extern Rtti DAT_01202518;
 extern Rtti DAT_01202510;
 extern Rtti DAT_01202508;
@@ -4767,14 +4667,14 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
     Obj* lim3;
     Obj* sig_2;
     Obj* pChild6;
-    TriShape* sA;
+    NiTriShape* shape;
     float ratio5;
     ratio5 = 0.0f;
     lim3 = 0;
     empty2 = 0;
     sig_2 = 0;
     aSrc5 = 0;
-    sA = 0;
+    shape = nullptr;
     pChild6 = apParticleSystem->GetFirstChild();
     while (pChild6)
     {
@@ -4844,29 +4744,21 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
             aLo = NiObject_DynamicCast(&DAT_011f4a20, aSrc5);
             if (aLo == 0)
             {
-                unsigned short* aTb;
-                Pt2* aU0;
-                int aTop;
-                NiPoint3* srcp_2;
-                unsigned short* saB;
-                NiPoint3* aV1;
-                Obj* sgB;
-                Pt2* sn5;
-                Obj* gl3;
-                unsigned short t2;
-                sgB = aSrc5->GetData();
-                gl3 = 0;
-                gl3 = NiObject_DynamicCast(&DAT_011f4a88, sgB);
-                pElem9 = gl3->GetVertexCount();
-                t2 = gl3->GetTriListLength();
-                srcp_2 = gl3->GetVertices();
-                sn5 = gl3->GetUVs();
-                saB = gl3->GetTriangleList();
+                // The mesh emitter supplies NiGeometry here. PC reads the capacity, not the
+                // active counts, and keeps only the low word of the source index count.
+                NiGeometryData* model = reinterpret_cast<NiGeometry*>(aSrc5)->m_spModelData.m_pObject;
+                auto* source = model ? static_cast<NiTriShapeData*>(model->DynamicCast(&NiTriShapeData::ms_kRTTI))
+                                     : nullptr;
+                pElem9 = source->m_usVertices;
+                const unsigned short t2 = static_cast<unsigned short>(source->m_uiTriListLength);
+                const NiPoint3* srcp_2 = source->m_pkVertex;
+                const NiPoint2* sn5 = source->m_pkTexture;
+                const unsigned short* saB = source->GetTriangleList();
                 count8 = MinUnsignedShort(count8, 0xffff / pElem9);
-                aV1 = new NiPoint3[pElem9 * count8];
-                aU0 = new Pt2[pElem9 * count8];
-                aTb = (unsigned short*)_NiMalloc_00aa1070(t2 * count8 * 2);
-                aTop = 0;
+                NiPoint3* aV1 = new NiPoint3[pElem9 * count8];
+                NiPoint2* aU0 = ::new NiPoint2[pElem9 * count8];
+                auto* aTb = static_cast<unsigned short*>(_NiMalloc(t2 * count8 * sizeof(unsigned short)));
+                int aTop = 0;
                 for (int akq4 = 0; akq4 < count8; akq4++)
                 {
                     int aBAny = pElem9 * akq4;
@@ -4882,12 +4774,14 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
                         aTop++;
                     }
                 }
-                sA = new TriShape(new TriData(pElem9 * count8, aV1, 0, 0, aU0, 1, 0, t2 / 3 * count8, aTb, 0, 0));
+                shape = new NiTriShape(new NiTriShapeDynamicData(
+                    static_cast<unsigned short>(pElem9 * count8), aV1, nullptr, nullptr, aU0, 1, DataFlags_None,
+                    static_cast<unsigned short>(t2 / 3 * count8), aTb, 0, 0));
             }
         }
         else
         {
-            Pt2* buffer5;
+            NiPoint2* buffer5;
             unsigned short* bt5;
             int bits7;
             NiPoint3* bVisible4;
@@ -4917,8 +4811,8 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
             nTmp = count8 * 2;
             n4 = count8 * 4;
             bVisible4 = new NiPoint3[n4];
-            buffer5 = new Pt2[n4];
-            bt5 = (unsigned short*)_NiMalloc_00aa1070(nTmp * 3 * 2);
+            buffer5 = ::new NiPoint2[n4];
+            bt5 = static_cast<unsigned short*>(_NiMalloc(nTmp * 3 * sizeof(unsigned short)));
             for (unsigned int b2 = 0; b2 < count8; b2++)
             {
                 float b6;
@@ -4930,10 +4824,14 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
                 bVisible4[b3a + 1] = fnv_00637890::operator*(b6, NiPoint3(1.0f, 0.0f, DAT_01012054));
                 bVisible4[b3a + 2] = fnv_00637890::operator*(b6, NiPoint3(1.0f, 0.0f, 1.0f));
                 bVisible4[b3a + 3] = fnv_00637890::operator*(b6, NiPoint3(DAT_01012054, 0.0f, 1.0f));
-                buffer5[b3a] = Pt2(0.0f, 1.0f);
-                buffer5[b3a + 1] = Pt2(1.0f, 1.0f);
-                buffer5[b3a + 2] = Pt2(1.0f, 0.0f);
-                buffer5[b3a + 3] = Pt2(0.0f, 0.0f);
+                buffer5[b3a].x = 0.0f;
+                buffer5[b3a].y = 1.0f;
+                buffer5[b3a + 1].x = 1.0f;
+                buffer5[b3a + 1].y = 1.0f;
+                buffer5[b3a + 2].x = 1.0f;
+                buffer5[b3a + 2].y = 0.0f;
+                buffer5[b3a + 3].x = 0.0f;
+                buffer5[b3a + 3].y = 0.0f;
                 bE4 = b2 * 6;
                 bt5[bE4] = b3a;
                 bt5[bE4 + 1] = b3a + 1;
@@ -4942,9 +4840,11 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
                 bt5[bE4 + 4] = b3a;
                 bt5[bE4 + 5] = b3a + 2;
             }
-            sA = new TriShape(new TriData(n4, bVisible4, 0, 0, buffer5, 1, 0, nTmp, bt5, 0, 0));
+            shape = new NiTriShape(new NiTriShapeDynamicData(
+                static_cast<unsigned short>(n4), bVisible4, nullptr, nullptr, buffer5, 1, DataFlags_None,
+                static_cast<unsigned short>(nTmp), bt5, 0, 0));
         }
-        if (sA == 0)
+        if (!shape)
         {
             return 0;
         }
@@ -5032,7 +4932,7 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
         }
         else
         {
-            delete sA;
+            delete shape;
             return 0;
         }
         int total5;
@@ -5100,6 +5000,9 @@ Obj* ParticleMgr::Precipitation_CreateShaderGeometry(Obj* apParticleSystem, int 
         data8->SetDataConsistency(0, pos5, total5 * 0xc, 1);
         delete[] pos5;
         data8->SetActive(0, 0, 0, 3, total5, 0xc, 0xc);
+        // 0x00539ef0 attaches additional geometry data, not a replacement model.
+        // Keep this and the remaining precipitation-specific operations on their legacy interface.
+        Obj* sA = reinterpret_cast<Obj*>(shape);
         sA->ReplaceModelData(data8);
         int dot4;
         Bnd bound9 = *sA->NiGeometry_GetModelBound();

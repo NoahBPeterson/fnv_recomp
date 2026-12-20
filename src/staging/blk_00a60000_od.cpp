@@ -1,138 +1,120 @@
-// staging/blk_00a60000_od.cpp: free functions (4 functions)
-
+#include "NiProcessorSpecificCode.h"
+#include "NiTransform.h"
 #include "fnv_asm_helpers.h"
-#include "../../include/NiPoint3.h"
-// src/staging/blk_00a60000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
-// (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
-#include "../../include/layout_support.h"
+namespace NiProcessorSpecificCode
+{
+    // PC 011AA04C / 011AA050, then the zero-filled CPU state at 011F4A50.
+    VectorTransform TransformVectors = NiProcessorSpecificCode_TransformVectorsBasic;
+    PointTransform TransformPoints = NiProcessorSpecificCode_TransformPointsBasic;
+    int processor;
+    bool identified;
+    int features;
+}
 
-extern unsigned char DAT_011f4a54;
-extern int DAT_011f4a50;
+// @fnv 0x00a74d80
+void __cdecl NiProcessorSpecificCode_SetVectorTransformFunction(NiProcessorSpecificCode::VectorTransform callback)
+{
+    NiProcessorSpecificCode::TransformVectors = callback;
+}
 
-int __cdecl NiTransformVectorsPentium();
-int __cdecl NiTransformPointsPentium();
-void __cdecl NiProcessorSpecificCode_IdentifyProcessor();
-int __cdecl NiProcessorSpecificCode_TransformPointsBasic();
-int __cdecl NiProcessorSpecificCode_TransformVectorsBasic();
-void __cdecl NiProcessorSpecificCode_SetVectorTransformFunction(int);
-void __cdecl NiProcessorSpecificCode_SetPointTransformFunction(int);
+// @fnv 0x00a74d90
+void __cdecl NiProcessorSpecificCode_SetPointTransformFunction(NiProcessorSpecificCode::PointTransform callback)
+{
+    NiProcessorSpecificCode::TransformPoints = callback;
+}
 
 // @fnv 0x00a74da0
 // src: COMMUNITY 0x00a74da0
-// pdb: NiFrustumPlanes::Set | NiFrustumPlanes.obj | debug, object-file run extension, low
-// pdb params: kCam
 void __cdecl NiProcessorSpecificCode_OptimizeMainEngineForProcessor()
 {
-    if (DAT_011f4a54 == 0)
+    if (!NiProcessorSpecificCode::identified)
         NiProcessorSpecificCode_IdentifyProcessor();
-    NiProcessorSpecificCode_SetPointTransformFunction((int)NiProcessorSpecificCode_TransformPointsBasic);
-    NiProcessorSpecificCode_SetVectorTransformFunction((int)NiProcessorSpecificCode_TransformVectorsBasic);
-    int count = DAT_011f4a50;
-    if (count > 0)
-    {
-        if (count > 6)
-            goto done;
-        NiProcessorSpecificCode_SetPointTransformFunction((int)NiTransformPointsPentium);
-        NiProcessorSpecificCode_SetVectorTransformFunction((int)NiTransformVectorsPentium);
-    }
-done:
-    ;
-}
 
-struct XfRSLocal {
-    float m00;
-    float m01;
-    float m02;
-    float m10;
-    float m11;
-    float m12;
-    float m20;
-    float m21;
-    float m22;
-    float tx;
-    float ty;
-    float tz;
-    float scale;
-};
+    NiProcessorSpecificCode_SetPointTransformFunction(NiProcessorSpecificCode_TransformPointsBasic);
+    NiProcessorSpecificCode_SetVectorTransformFunction(NiProcessorSpecificCode_TransformVectorsBasic);
+    const int level = NiProcessorSpecificCode::processor;
+    if (level > 0 && level <= 6)
+    {
+        NiProcessorSpecificCode_SetPointTransformFunction(NiTransformPointsPentium);
+        NiProcessorSpecificCode_SetVectorTransformFunction(NiTransformVectorsPentium);
+    }
+}
 
 // Transforms count points from in to out by the 3x3 matrix in xf, then scales and translates each result.
 // @fnv 0x00a74bc0
 // src: COMMUNITY 0x00a74bc0
-void NiProcessorSpecificCode_TransformPointsBasic(unsigned short count, NiPoint3* in, NiPoint3* out, XfRSLocal* xf)
+void __cdecl NiProcessorSpecificCode_TransformPointsBasic(unsigned short count, const NiPoint3* in,
+                                                       NiPoint3* out, const NiTransform* xf)
 {
-    XfRSLocal* pXf = xf;
-    for (unsigned int i = 0; i < count; i++, in++, out++) {
-        out->x = (pXf->m00 * in->x + in->y * pXf->m01 + in->z * pXf->m02) * xf->scale + xf->tx;
-        out->y = (pXf->m10 * in->x + in->y * pXf->m11 + in->z * pXf->m12) * xf->scale + xf->ty;
-        out->z = (pXf->m20 * in->x + in->y * pXf->m21 + in->z * pXf->m22) * xf->scale + xf->tz;
+    for (unsigned int i = 0; i < count; ++i, ++in, ++out)
+    {
+        const auto& m = xf->m_Rotate.m_pEntry;
+        out->x = (m[0][0] * in->x + in->y * m[0][1] + in->z * m[0][2]) * xf->m_fScale + xf->m_Translate.x;
+        out->y = (m[1][0] * in->x + in->y * m[1][1] + in->z * m[1][2]) * xf->m_fScale + xf->m_Translate.y;
+        out->z = (m[2][0] * in->x + in->y * m[2][1] + in->z * m[2][2]) * xf->m_fScale + xf->m_Translate.z;
     }
 }
-
-struct A74CB0Matrix3 {
-    float m_afEntries[3][3];
-};
 
 // @fnv 0x00a74cb0
 // src: COMMUNITY 0x00a74cb0
-void NiProcessorSpecificCode_TransformVectorsBasic(unsigned short ausCount, const NiPoint3* pkIn, NiPoint3* pkOut, const A74CB0Matrix3* pkMatrix) {
-    const A74CB0Matrix3* pkM = pkMatrix;
-    for (unsigned int i = 0; i < ausCount; i++, pkIn++, pkOut++) {
-        pkOut->x = pkM->m_afEntries[0][0] * pkIn->x + pkIn->y * pkM->m_afEntries[0][1] + pkIn->z * pkM->m_afEntries[0][2];
-        pkOut->y = pkM->m_afEntries[1][0] * pkIn->x + pkIn->y * pkM->m_afEntries[1][1] + pkIn->z * pkM->m_afEntries[1][2];
-        pkOut->z = pkM->m_afEntries[2][0] * pkIn->x + pkIn->y * pkM->m_afEntries[2][1] + pkIn->z * pkM->m_afEntries[2][2];
+void __cdecl NiProcessorSpecificCode_TransformVectorsBasic(unsigned short count, const NiPoint3* in,
+                                                        NiPoint3* out, const NiMatrix3* matrix)
+{
+    for (unsigned int i = 0; i < count; ++i, ++in, ++out)
+    {
+        const auto& m = matrix->m_pEntry;
+        out->x = m[0][0] * in->x + in->y * m[0][1] + in->z * m[0][2];
+        out->y = m[1][0] * in->x + in->y * m[1][1] + in->z * m[1][2];
+        out->z = m[2][0] * in->x + in->y * m[2][1] + in->z * m[2][2];
     }
 }
 
-extern unsigned char DAT_011f4a54;
-extern int DAT_011f4a50;
-extern int DAT_011f4a58;
-
-// Detects the CPU feature level by querying CPUID and stores the result in DAT_011f4a50, setting DAT_011f4a54 to 1 on entry.
 // @fnv 0x00a74a10
 // src: COMMUNITY 0x00a74a10
 void NiProcessorSpecificCode_IdentifyProcessor()
 {
-    DAT_011f4a54 = 1;
+    using namespace NiProcessorSpecificCode;
+    identified = true;
     __try {
-        fnv_CpuidMaxExtended(DAT_011f4a58);
+        fnv_CpuidMaxExtended(features);
     } __except (1) {
-        DAT_011f4a50 = 0;
+        processor = 0;
         return;
     }
-    if (DAT_011f4a58 & 0x80000000) {
+    if (features & 0x80000000) {
         __try {
-            fnv_CpuidLegacyExtended(DAT_011f4a58);
+            fnv_CpuidLegacyExtended(features);
         } __except (1) {
-            DAT_011f4a58 = 0;
+            features = 0;
         }
-        if (DAT_011f4a58 & 0x80000000) {
-            DAT_011f4a50 = 6;
+        if (features & 0x80000000) {
+            processor = 6;
             return;
         }
     }
     __try {
-        fnv_CpuidFeatures(DAT_011f4a58);
+        fnv_CpuidFeatures(features);
     } __except (1) {
-        DAT_011f4a50 = 0;
+        processor = 0;
         return;
     }
-    if ((DAT_011f4a58 & 0x800000) == 0) {
-        if ((DAT_011f4a58 & 0x8000) == 0) {
-            DAT_011f4a50 = 1;
+    if ((features & 0x800000) == 0) {
+        if ((features & 0x8000) == 0) {
+            processor = 1;
             return;
         } else {
-            DAT_011f4a50 = 3;
+            processor = 3;
             return;
         }
     } else {
-        if ((DAT_011f4a58 & 0x8000) == 0) {
-            DAT_011f4a50 = 2;
+        if ((features & 0x8000) == 0) {
+            processor = 2;
             return;
         } else {
-            DAT_011f4a50 = 4;
+            processor = 4;
         }
     }
-    if ((DAT_011f4a58 & 0x2000000) == 0) return;
-    DAT_011f4a50 = 5;
+    if ((features & 0x2000000) == 0) return;
+    processor = 5;
 }

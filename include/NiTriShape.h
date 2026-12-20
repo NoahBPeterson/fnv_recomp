@@ -4,7 +4,7 @@
 #include "NiGeometryData.h"
 #include "NiTriShapeData.h"
 
-class NiStream;
+struct NiStream;
 class NiPoint3V;
 class SkyShaderProperty;
 class ObjC;
@@ -20,7 +20,8 @@ enum NiGeometryDataFlags
 class NiTriShape : public NiTriBasedGeom
 {
   public:
-    NiTriShape(unsigned int data);
+    NiTriShape();
+    explicit NiTriShape(NiTriBasedGeomData* data);
     NiTriShape(unsigned short usVertices, NiPoint3* pkVertex, NiPoint3* pkNormal, void* pkColor,
                NiPoint2* pkTexture, unsigned short usNumTextureSets, unsigned int eNBTMethod,
                unsigned short usTriangles, unsigned short* pusTriList);
@@ -43,22 +44,17 @@ class NiTriShape : public NiTriBasedGeom
                int arg10, int arg11, int arg12, int arg13);
 
     virtual ~NiTriShape();
-    virtual const NiRTTI* GetRTTI() const;
-    virtual NiTriShape* IsTriShape() const;
+    const NiRTTI* GetRTTI() const override;
+    NiTriShape* IsTriShape() const override { return const_cast<NiTriShape*>(this); }
     virtual NiObject* MakeClone(CloningProcess& process);
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void RenderImmediate(NiRenderer* renderer);
     virtual void RenderWithRenderer(NiRenderer* renderer);
-    virtual void GetTrianglePoints(unsigned short triangle, NiPoint3** a, NiPoint3** b, NiPoint3** c);
+    void GetTrianglePoints(unsigned short triangle, NiPoint3** a, NiPoint3** b, NiPoint3** c) override;
 
     static NiObject* CreateObject();
 
-    void CopyMemberData(NiTriShape* source, CloningProcess* process);
+    void CopyMemberData(NiTriShape* dest, CloningProcess* process);
     unsigned int GetTriListLength();
     unsigned short* GetTriangleList();
     void AssignFixedString(const NiFixedString& name);
@@ -72,7 +68,6 @@ class NiTriShape : public NiTriBasedGeom
     using NiTriBasedGeom::SetRotate_0043fa80;
     void NiAVObject_SetTranslate(int position);
     using NiTriBasedGeom::NiAVObject_SetTranslate;
-    void NiAVObject_SetScale(float scale);
     void NiAVObject_SetSelectiveUpdate(bool value);
     void NiGeometry_SetSkinInstance(ObjD* data);
     void NiAVObject_SetTranslate_004bc1f0(float x, float y, float z);
@@ -81,8 +76,6 @@ class NiTriShape : public NiTriBasedGeom
     void* NiGeometry_GetModelData(ObjC* data, int a, int b, int d, int e, int f, int g);
     void NiAVObject_SetDisplayObject(bool value);
     void NiAVObject_SetWorldRotate(NineDw* transform);
-    void UpdateProperties();
-    void SetValue(float value);
     NiBound* NiGeometry_GetModelBound();
     void Method58();
     void __local_vftable_ctor_closure();

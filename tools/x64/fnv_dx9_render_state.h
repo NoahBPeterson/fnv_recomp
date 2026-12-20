@@ -205,7 +205,15 @@ public:
         };
         return mode < 4 ? SetState(D3DRS_CULLMODE, modes[mode][m_mirrored], false, lock) : D3DERR_INVALIDCALL;
     }
-    void SetMirrored(bool mirrored) noexcept { m_mirrored = mirrored; }
+    // PC 0x00e88730, slots 18-20 of the render state (0x010f088c).
+    struct CameraRange { float nearPlane, farPlane, depth; };
+    void SetCameraRange(float nearPlane, float farPlane) noexcept
+    {
+        m_cameraRange = {nearPlane, farPlane, farPlane - nearPlane};
+    }
+    const CameraRange& GetCameraRange() const noexcept { return m_cameraRange; }
+    bool IsMirrored() const noexcept { return m_mirrored; } // 0x00e88750
+    void SetMirrored(bool mirrored) noexcept { m_mirrored = mirrored; } // 0x00e88760
     void SetNonUnitScale(bool scaled) noexcept { m_nonUnitScale = scaled; } // 0x00e88ad0 only sets the flag
     bool HasNonUnitScale() const noexcept { return m_nonUnitScale; }
 
@@ -240,6 +248,7 @@ private:
     std::array<std::array<Value, D3DSAMP_DMAPOFFSET + 1>, 16> m_samplers{};
     bool m_mirrored = false;
     bool m_nonUnitScale = false;
+    CameraRange m_cameraRange{};
 };
 
 }

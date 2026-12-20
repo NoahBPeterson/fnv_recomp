@@ -1,13 +1,15 @@
 // gamebryo2.2/corelibs/nimain/nitrishape.cpp: NiTriShape (17 functions)
 
+#include "../../../../include/NiStream.h"
 #include "../../../../include/NiTriShape.h"
+#include "NiGeometryRTTI.h"
+#include "NiViewerStrings.h"
 #include "../../../../include/NiTriBasedGeom.h"
 #include "../../../../include/NiGeometry.h"
 #include "../../../../include/NiRenderer.h"
 #include "../../../../include/NiTriShapeData.h"
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiStream.h"
 #include "../../../../include/StrArr.h"
 
 // @fnv 0x00A74410
@@ -20,18 +22,8 @@ NiTriShape::NiTriShape(unsigned short usVertices, NiPoint3* pkVertex, NiPoint3* 
                                         usTriangles, pusTriList))
 {}
 
-void __fastcall FUN_00a89760(void* pThis);
-
-// Calls FUN_00a89760 on pThis, frees pThis with operator delete when flags has bit 0 set, and returns pThis.
-// @fnv 0x00a74530
-// pdb: NiTriShape::NiTriShape | NiTriShape.obj | debug, object-file run extension, low
-void* __fastcall DestroyNiTriShape(void* pThis, int, unsigned int flags)
-{
-    FUN_00a89760(pThis);
-    if (flags & 1)
-        NiMemObject::operator delete(pThis, sizeof(NiTriShape));
-    return pThis;
-}
+// @fnv 0x00a74530 (scalar deleting destructor, also used by NiTriStrips)
+NiTriShape::~NiTriShape() = default;
 
 // Calls FUN_00a80610 on this, then if the renderer's state at offset 0x200 is 1 or 2 and byte 0x208 is 1, invokes renderer vtable slot 0x1b4 with this.
 // @fnv 0x00a74600
@@ -48,38 +40,22 @@ void NiTriShape::RenderWithRenderer(NiRenderer* apkRenderer)
     }
 }
 
-// NiTriShape and NiTriBasedGeom lack shared default-constructor declarations.
-// 0x00a89740 initializes NiTriBasedGeom; 0x0109d454 is NiTriShape's vtable.
-NiTriBasedGeom* __fastcall InitTriBasedGeom(NiTriBasedGeom* self) throw();
-extern const void* const NiTriShape_vftable[];
+// @fnv 0x00a74480
+NiTriShape::NiTriShape(NiTriBasedGeomData* data) : NiTriBasedGeom(data) {}
 
 // @fnv 0x00a744a0
-// pdb: NiTriShape::NiTriShape | NiTriShape.obj | retail, call graph, medium
-// pdb params: usVertices, pkVertex, pkNormal, pkColor, pkTexture, usNumTextureSets, eNBTMethod, usTriangles, pusTriList
-NiTriShape* __fastcall InitTriShape(NiTriShape* self) throw()
-{
-    InitTriBasedGeom(self);
-    *reinterpret_cast<const void* const**>(self) = NiTriShape_vftable;
-    return self;
-}
+NiTriShape::NiTriShape() = default;
 
 // @fnv 0x00a744d0
-// pdb: NiTriShape::CreateObject | NiTriShape.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
 NiObject* NiTriShape::CreateObject()
 {
-    NiTriShape* self = static_cast<NiTriShape*>(NiMemObject::operator new(sizeof(NiTriShape)));
-    if (self)
-        return InitTriShape(self);
-    return 0;
+    return new NiTriShape;
 }
 
-extern const char g_011f5b34_arg1[];
 // @fnv 0x00a74520
-// src: COMMUNITY 0x00a74520
-const char* __cdecl NiTriShape_GetRTTI()
+const NiRTTI* NiTriShape::GetRTTI() const
 {
-    return g_011f5b34_arg1;
+    return &NiGeometryTypes::NiTriShape;
 }
 
 // @fnv 0x00a74560
@@ -131,47 +107,17 @@ void NiTriShape::RenderImmediate(NiRenderer* apkRenderer)
     }
 }
 
-namespace fnv_00a74690 {
-char* NiViewerStrings_NiGetViewerString_Title(const char*);
-extern const char* const g_011f5b34_arg1;
-}  // namespace fnv_00a74690
-
-// Calls the base handler, resolves g_011f5b34_arg1 to a string, grows pkStrings if its index reached the size, then stores the string at that index.
 // @fnv 0x00a74690
-// pdb: NiTriShape::GetViewerStrings | NiTriShape.obj | retail, upstream name already matches, high
-// pdb params: pkStrings
 void NiTriShape::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    StrArr* pkStrings = reinterpret_cast<StrArr*>(strings);
     NiTriBasedGeom::GetViewerStrings(strings);
-    char* pStr = fnv_00a74690::NiViewerStrings_NiGetViewerString_Title(fnv_00a74690::g_011f5b34_arg1);
-    unsigned int uiIndex = *(unsigned short*)((char*)pkStrings + 0xa);
-    if (uiIndex >= *(unsigned short*)((char*)pkStrings + 8))
-        pkStrings->SetSize(uiIndex + *(unsigned short*)((char*)pkStrings + 0xe));
-    pkStrings->SetAt(uiIndex, pStr);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiGeometryTypes::NiTriShape.m_pcName));
 }
-
-// The shared NiTriShape has no constructor taking NiTriBasedGeomData*.
-// @fnv 0x00a74480
-// src: XBOX_RETAIL_PDB 0x00a74480
-// pdb: NiTriShape::NiTriShape | NiTriShape.obj | retail, call graph, high
-// pdb params: usVertices, pkVertex, pkNormal, pkColor, pkTexture, usNumTextureSets, eNBTMethod, usTriangles, pusTriList
-NiTriShape* __fastcall NiTriShape_ctor(NiTriShape* self, void*, NiTriBasedGeomData* geometry)
-{
-    self->NiTriBasedGeom::NiTriBasedGeom(geometry);
-    *reinterpret_cast<const void* const**>(self) = NiTriShape_vftable;
-    return self;
-}
-
-extern void __cdecl NiParticleMeshes_CopyMembers();
 
 // @fnv 0x00a744c0
-// src: XBOX_PDB 0x00a744c0
-// pdb: NiTriShape::CopyMembers | NiTriShape.obj | debug, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void __cdecl NiTriShape_CopyMembers()
+void NiTriShape::CopyMemberData(NiTriShape* dest, CloningProcess* process)
 {
-    NiParticleMeshes_CopyMembers();
+    NiTriBasedGeom::CopyMemberData(dest, process);
 }
 
 void NiLines_RegisterStreamables();

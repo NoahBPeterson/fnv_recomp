@@ -35,7 +35,6 @@ VOID_CALLS = {
     'NiParallelUpdateTaskManager_Shutdown': '',
     'NiStaticDataManager_Shutdown': 'fnv_00aa2170',
     'Object_ClearGlobalObjectPointer_006ff620': '',
-    'Object_ProcessEntries_004def20': '',
     'Object_UpdateFields_0086bd00': '',
     'Object_UpdateFields_00bc2960': '',
     'Object_UpdateFields_00c5d520': '',
@@ -67,7 +66,6 @@ TYPED_CALLS = {
     'FUN_00bc2940': ('class BSShaderInitializer { public: static void InitializeMultiBounds(); };',
                      'BSShaderInitializer::InitializeMultiBounds'),
     'FUN_00876ad0': ('', 'BGSSaveLoadManager::GetSaveDirectory'),
-    'FUN_004deb30': ('', 'FnvStartup::InitCustomSplatter'),
     'FUN_004e0540': ('', 'FnvStartup::InitSplatter'),
     'FUN_00406d30': ('', 'FnvStartup::CopyStringToBuffer'),
     'GetInstalledPathRegistryKey': ('void GetInstalledPathRegistryKey(char*, unsigned long);', ''),
@@ -673,8 +671,6 @@ void SetMovingSoundFadeFlag(NiAVObject* object)
                 'char DAT_01202a40[260];\nchar DAT_01202c50[260];\n'
                 + source.replace('extern "C" unsigned char DAT_01202b48;', '')
                 .replace('return &DAT_01202b48;', 'return DAT_01202b48;'))
-    if path == 'src/fallout_shared/screencustomsplatter.cpp':
-        return source + '\nnamespace FnvStartup { void InitCustomSplatter() { ScreenCustomSplatter::Init(); } }\n'
     if path == 'src/fallout_shared/screensplatter.cpp':
         return source + '\nnamespace FnvStartup { void InitSplatter() { ScreenSplatter::Init(); } }\n'
     if path == 'src/fallout/misc/taskqueueinterface.cpp':

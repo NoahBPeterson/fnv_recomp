@@ -1,4 +1,5 @@
 
+#include "NiPropertyState.h"
 // src/staging/blk_00a80000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 
@@ -18,7 +19,7 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile lo
 #include "../../include/NiBound.h"
 #include "../../include/NiCollisionObject.h"
 #include "../../include/NiCullingProperty.h"
-#include "../../include/NiDirectionalLight.h"
+#include "../../include/NiSpotLight.h"
 #include "../../include/NiExtraData.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiParticleMeshes.h"
@@ -49,18 +50,6 @@ public:
 #include "../../include/Pair.h"
 #include "../../include/NiMatrix3.h"
 
-
-extern "C" void __cdecl _Call_a5d3a0();
-extern const void* NiCollisionObject_vftable;
-
-// @fnv 0x00a80fa0
-NiCollisionObject* NiCollisionObject::Construct()
-{
-    _Call_a5d3a0();
-    *(void**)this = (void*)&NiCollisionObject_vftable;
-    m_pkSceneObject = 0;
-    return this;
-}
 
 extern unsigned char* DAT_011f5b04;
 void __cdecl NiParallelUpdateTaskManager_WaitRenderSema(int);
@@ -380,27 +369,6 @@ void* __cdecl NiVectorExtraData_CreateObject()
     return 0;
 }
 
-extern int DAT_010a02e4;
-// Allocates a 0x1c-byte NiProperty, constructs it, sets m_18 to 0 and its vtbl to DAT_010a02e4, returning the object or null on allocation failure.
-// @fnv 0x00a95160
-// src: EXE 0x00a95160
-// pdb: NiSpecularProperty::CreateObject | NiSpecularProperty.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-NiProperty* __cdecl NiSpecularProperty_CreateObject()
-{
-    NiProperty* p = 0;
-    if (void* mem = BSFadeNode::operator new(0x1c))
-    {
-        p = (NiProperty*)mem;
-        p->NiProperty::NiProperty();
-        ((NiCullingProperty*)p)->m_uFlags = 0;
-        *(const void**)p = &DAT_010a02e4;
-    }
-    else
-        return 0;
-    return p;
-}
-
 extern const void* DAT_010a0a6c;
 // Allocates a 0xcc-byte NiParticleMeshes, calls Init, sets its vtable and m_flag to 1, and returns it (or null on allocation failure).
 // @fnv 0x00a98e70
@@ -444,25 +412,6 @@ void FUN_00a99800_shell::AssignPointerArray(unsigned int count, const void* src)
     }
 }
 
-extern const void* DAT_010a12cc;
-
-void __fastcall FUN_00a71f60(void*);
-
-// @fnv 0x00a9b330
-// src: EXE 0x00a9b330
-// pdb: NiAmbientLight::CreateObject | NiAmbientLight.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiAmbientLight_CreateObject()
-{
-    void* p = BSFadeNode::operator new(0xf0);
-    if (p) {
-        FUN_00a71f60(p);
-        *(const void**)p = &DAT_010a12cc;
-        ((unsigned char*)p)[0x9d] = 0;
-        return p;
-    }
-    return 0;
-}
 
 extern unsigned int kVtbl_NiAlphaAccumulator;
 // Allocates a 0x34-byte NiAlphaAccumulator, runs its constructor, sets the vtable and initializes bytes at offsets 0x30-0x32, returning the object or null.
@@ -481,23 +430,7 @@ NiAlphaAccumulator* CreateNiAlphaAccumulator()
     return 0;
 }
 
-struct FUN_00a9be80 {
-    const void* m_vft;
-    int m_ref;
-    int m_data;
-    FUN_00a9be80(int data);
-};
 extern volatile long DAT_011f4400;
-extern const void* DAT_010a1478;
-extern const void* vftable_NiRefObject;
-// @fnv 0x00a9be80
-FUN_00a9be80::FUN_00a9be80(int data) {
-    m_vft = &vftable_NiRefObject;
-    m_ref = 0;
-    InterlockedIncrement(&DAT_011f4400);
-    m_data = data;
-    m_vft = &DAT_010a1478;
-}
 
 struct FUN_00a84c90_class {
     char pad[0x44];
@@ -656,33 +589,14 @@ FUN_00a87140_class* BSSegmentedTriShape_CreateObject() {
     return p;
 }
 
-// This compatibility entry point is absent from the shared light declaration.
-extern "C" void __cdecl NiPointLight_CopyMembers();
-
-struct FUN_00a94c00_shell {
-    char m_iWordAt00[0xfc];
-    int m_fc;
-    int m_100;
-    int m_104;
-    float m_108;
-    float m_10c;
-    float m_110;
-    void NiSpotLight_CopyMembers(NiDirectionalLight* pDest, CloningProcess& kCloning);
-};
 // @fnv 0x00a94c00
-// src: XBOX_PDB 0x00a94c00
-// pdb: NiSpotLight::CopyMembers | NiSpotLight.obj | debug, upstream name already matches, high
-// pdb params: pDest, kCloning
-void FUN_00a94c00_shell::NiSpotLight_CopyMembers(NiDirectionalLight* pDest, CloningProcess& kCloning)
+void NiSpotLight::CopyMemberData(NiSpotLight* dest, CloningProcess& process)
 {
-    reinterpret_cast<void (__thiscall*)(NiDirectionalLight*, NiDirectionalLight*, CloningProcess&)>(NiPointLight_CopyMembers)((NiDirectionalLight*)this, pDest, kCloning);
-    FUN_00a94c00_shell* d = (FUN_00a94c00_shell*)pDest;
-    d->m_fc = m_fc;
-    d->m_100 = m_100;
-    d->m_104 = m_104;
-    d->m_108 = m_108;
-    d->m_10c = m_10c;
-    d->m_110 = m_110;
+    NiPointLight::CopyMemberData(dest, process);
+    dest->m_kWorldDir = m_kWorldDir;
+    dest->m_f0108 = m_f0108;
+    dest->m_f010c = m_f010c;
+    dest->m_f0110 = m_f0110;
 }
 
 extern MemoryManager g_memoryManager;
@@ -899,108 +813,7 @@ void __cdecl NiShaderConstantMapEntry__SDMInit()
     NiShaderConstantMapEntry_SDMInit_NiShaderConstantMapEntry_InitializeObjectTable();
 }
 
-extern int DAT_0109e04c;
-
-struct FUN_00a80580_sub {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-
-    void NiPropertyState_dtor();
-};
-
-struct FUN_00a80580_cls {
-    void* m_vptr;
-    int unk04, unk08, unk0C, unk10, unk14, unk18, unk1C, unk20, unk24, unk28, unk2C;
-    int unk30, unk34, unk38, unk3C, unk40, unk44, unk48, unk4C, unk50, unk54, unk58, unk5C;
-    int unk60, unk64, unk68, unk6C, unk70, unk74, unk78, unk7C, unk80, unk84, unk88, unk8C;
-    int unk90, unk94, unk98;
-    FUN_00a80580_sub m_sub9c;
-    NiRefObject* m_b8;
-    NiRefObject* m_bc;
-
-    void BaseTeardown();
-    void UpdateFields_00a80580();
-};
-
-// Releases the two NiRefObject members via reference counting, cleans up m_sub9c, then calls BaseTeardown.
-// @fnv 0x00a80580
-// src: GUESS 0x00a80580 (confidence: low)
-void FUN_00a80580_cls::UpdateFields_00a80580()
-{
-    *(void* volatile*)&m_vptr = (void*)&DAT_0109e04c;
-    NiRefObject* first = *(NiRefObject* volatile*)&m_b8;
-    if (first != 0) {
-        if (InterlockedDecrement((volatile long*)&first->m_uiRefCount) == 0) {
-            first->DeleteThis();
-        }
-        m_b8 = 0;
-    }
-    NiRefObject* second = m_bc;
-    if (second != 0) {
-        if (InterlockedDecrement((volatile long*)&second->m_uiRefCount) == 0) {
-            second->DeleteThis();
-        }
-    }
-    NiRefObject* third = m_b8;
-    if (third != 0) {
-        if (InterlockedDecrement((volatile long*)&third->m_uiRefCount) == 0) {
-            third->DeleteThis();
-        }
-    }
-    m_sub9c.NiPropertyState_dtor();
-    BaseTeardown();
-}
-
-extern const void* DAT_0109e174;
-
-void FUN_00a5d3d0();
-
-// @fnv 0x00a80fc0
-void __fastcall DestroyNiCollisionObject(NiCollisionObject* object, void*) {
-    *reinterpret_cast<void**>(object) = reinterpret_cast<void*>(&DAT_0109e174);
-    FUN_00a5d3d0();
-}
-
 extern "C" double __cdecl fabs(double);
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-extern int DAT_0109e32c;
-
-struct FUN_00a81760_obj
-{
-    void* m_pVTable;
-    char unk04[0x54];
-    unsigned short m_58;
-    unsigned short m_5a;
-
-    void NiTriShapeData_ctor();
-};
-
-// @fnv 0x00a81760
-// src: EXE 0x00a81760
-// pdb: NiTriShapeDynamicData::CreateObject | NiTriShapeDynamicData.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-FUN_00a81760_obj* __cdecl NiTriShapeDynamicData_CreateObject()
-{
-    FUN_00a81760_obj* p = (FUN_00a81760_obj*)Object_DispatchCommandFour(0x5c);
-    if (p != 0)
-    {
-        p->NiTriShapeData_ctor();
-        p->m_58 = 0;
-        p->m_pVTable = (void*)&DAT_0109e32c;
-        p->m_5a = 0;
-    }
-    else
-    {
-        p = 0;
-    }
-    return p;
-}
 
 struct S_a819e0_O {
 virtual ~S_a819e0_O() {}
@@ -1107,164 +920,10 @@ FUN_00a84c60_cls* FUN_00a84c60_cls::ClearField00_00a84c60()
     return this;
 }
 
-struct FUN_00a84ca0_entry {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    void* unk44;
-    int unk48;
-};
-
-
-
-extern MemoryManager g_memoryManager;
-
-struct FUN_00a84ca0_class {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    void* m_40;
-    unsigned int m_44;
-
-    void FreeEntryResources();
-};
-
-// Iterates m_44 entries in the array at m_40, deallocating each entry's unk44 pointer and clearing it.
-// @fnv 0x00a84ca0
-// pdb: NiSkinData::FreeBoneVertData | NiSkinData.obj | retail, object-file run extension, low
-// pdb locals: i
-void FUN_00a84ca0_class::FreeEntryResources()
-{
-    if (m_40 != 0) {
-        for (unsigned int i = 0; i < m_44; ++i) {
-            g_memoryManager.Deallocate(
-                reinterpret_cast<FUN_00a84ca0_entry*>(m_40)[i].unk44);
-            reinterpret_cast<FUN_00a84ca0_entry*>(m_40)[i].unk44 = 0;
-        }
-    }
-}
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 
-struct CloneObject {
-    int unk00;
-    int unk04;
-    NiRefObject* first;
-    NiRefObject* second;
-
-    void CreateVertexBufferSet(CloneObject* destination, void* process);
-    void CopyRefCountedPointers(CloneObject* destination, void* process);
-};
-
-// @fnv 0x00a86660
-// pdb: NiSkinInstance::NeedClone | NiSkinInstance.obj | debug, object-file run extension, low
-// pdb params: kCloning
-// pdb locals: uiBoneCount, bCloned, pkClone, i
-void CloneObject::CopyRefCountedPointers(CloneObject* destination, void* process)
-{
-    CreateVertexBufferSet(destination, process);
-
-    NiRefObject* previous = destination->first;
-    if (previous != first) {
-        if (previous && InterlockedDecrement((volatile long*)&previous->m_uiRefCount) == 0) {
-            previous->DeleteThis();
-        }
-        NiRefObject* replacement = first;
-        destination->first = replacement;
-        if (replacement) {
-            InterlockedIncrement((volatile long*)&replacement->m_uiRefCount);
-        }
-    }
-
-    previous = destination->second;
-    if (previous != second) {
-        if (previous && InterlockedDecrement((volatile long*)&previous->m_uiRefCount) == 0) {
-            previous->DeleteThis();
-        }
-        NiRefObject* replacement = second;
-        destination->second = replacement;
-        if (replacement) {
-            InterlockedIncrement((volatile long*)&replacement->m_uiRefCount);
-        }
-    }
-}
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size) throw();
-extern int DAT_01069b14;
-
-struct SpawnedObject
-{
-    void* m_pVTable;
-    int unk04;
-    int m08;
-    int m0c;
-    int m10;
-    int m14;
-    int m18;
-    int m1c;
-    int m20;
-    int m24;
-    int m28;
-    int unk2c;
-    int m30;
-
-    void InitBase() throw();
-};
-
-// Allocates a 0x34-byte SpawnedObject, runs InitBase, installs the vtable, zeroes most fields, sets m18 to -1, and returns it (or null).
-// @fnv 0x00a866f0
-// src: EXE 0x00a866f0
-// pdb: NiSkinInstance::CreateObject | NiSkinInstance.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-SpawnedObject* __cdecl NiSkinInstance_CreateObject() throw()
-{
-    SpawnedObject* p = (SpawnedObject*)Object_DispatchCommandFour(0x34);
-    if (p != 0)
-    {
-        p->InitBase();
-        *(int volatile*)&p->m_pVTable = (int)&DAT_01069b14;
-        *(int volatile*)&p->m08 = 0;
-        *(int volatile*)&p->m0c = 0;
-        *(int volatile*)&p->m10 = 0;
-        *(int volatile*)&p->m14 = 0;
-        *(int volatile*)&p->m1c = 0;
-        *(int volatile*)&p->m20 = 0;
-        *(int volatile*)&p->m24 = 0;
-        *(int volatile*)&p->m28 = 0;
-        *(int volatile*)&p->m30 = 0;
-        *(int volatile*)&p->m18 = -1;
-        return p;
-    }
-    return 0;
-}
+// PC 0x00a86660 and 0x00a866f0: typed members and factory in niskininstance.cpp.
 
 // FUN_00a87790: thiscall, 10 bytes.
 // Loads the vtable pointer of this, reads the function pointer stored in
@@ -1340,50 +999,6 @@ void FUN_00a87790_cls::NiScreenElements_Draw(int pkRenderer)
     this->Tail(pkRenderer);
 }
 
-struct FUN_00a88c60_Point2 {
-    float unk00;
-    float unk04;
-
-    bool __thiscall ForwardCall_0051c330(const FUN_00a88c60_Point2* other);
-};
-
-struct FUN_00a88c60_Class {
-    float unk00;
-    float unk04;
-    float unk08;
-    FUN_00a88c60_Point2 unk0C;
-    FUN_00a88c60_Point2 unk14;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-
-    int __thiscall ProcessAndReturnValue_00a88c60(FUN_00a88c60_Class* other);
-};
-
-// @fnv 0x00a88c60
-// src: GUESS 0x00a88c60 (confidence: low)
-// pdb: NiString::ToInt | NiString.obj | debug, object-file run extension, low
-// pdb params: i
-// pdb locals: pcString
-int __thiscall FUN_00a88c60_Class::ProcessAndReturnValue_00a88c60(FUN_00a88c60_Class* other) {
-    if (unk08 == other->unk08 && unk00 == other->unk00 && unk04 == other->unk04) {
-        if (!unk0C.ForwardCall_0051c330(&other->unk0C) && unk44 == other->unk44) {
-            if (!unk14.ForwardCall_0051c330(&other->unk14)) {
-                return 0;
-            }
-        }
-    }
-
-    return 1;
-}
 
 // @fnv 0x00a89650
 // src: GAMEBRYO_LIB 0x00a89650
@@ -1395,19 +1010,6 @@ void NiCompUtility_DecompressFloatArray(const short* psSrcArray, unsigned int ui
 {
     for (unsigned int i = 0; i < uiDestCount; i++)
         pfDestArray[i] = (float)(psSrcArray[i] / 32767.0 * fHalfRange + fOffset);
-}
-
-struct FUN_00a89760_base {
-    virtual ~FUN_00a89760_base();
-};
-
-struct FUN_00a89760_cls : FUN_00a89760_base {
-    virtual ~FUN_00a89760_cls();
-};
-
-// @fnv 0x00a89760
-FUN_00a89760_cls::~FUN_00a89760_cls()
-{
 }
 
 struct BaseCls {
@@ -1888,21 +1490,6 @@ NiParticleObject* __cdecl CreateNiParticleObject() {
     return 0;
 }
 
-extern int DAT_010a13ac;
-
-void __declspec(noreturn) FUN_00aa0dc0();
-
-struct FUN_00a9b4a0_Class {
-    void __thiscall UpdateFields_00a9b4a0();
-};
-
-// @fnv 0x00a9b4a0
-// src: GUESS 0x00a9b4a0 (confidence: low)
-void __thiscall FUN_00a9b4a0_Class::UpdateFields_00a9b4a0() {
-    *reinterpret_cast<void**>(this) = reinterpret_cast<void*>(&DAT_010a13ac);
-    FUN_00aa0dc0();
-}
-
 extern unsigned short DAT_011f5f7c;
 extern unsigned short DAT_011f5f7e;
 extern unsigned short DAT_011f5f80;
@@ -2342,82 +1929,6 @@ BA87920Object* __cdecl CreateBA87920Object()
     return new BA87920Object;
 }
 
-extern float g_fRadiansPerRevolution;
-extern float DAT_011f52e0[];
-extern float DAT_011f4ae0[];
-
-struct TexXformPoint2 {
-    float x;
-    float y;
-};
-
-inline void TexXformSinCos(float fRadians, float& fSin, float& fCos)
-{
-    int iIndex = (int)(512.0 / g_fRadiansPerRevolution * fRadians) & 0x1ff;
-    fSin = DAT_011f52e0[iIndex];
-    fCos = DAT_011f4ae0[iIndex];
-}
-
-struct TexXformMatrix3 {
-    float m_afEntries[3][3];
-    void SetCol(unsigned int uiCol, float f0, float f1, float f2)
-    {
-        m_afEntries[0][uiCol] = f0;
-        m_afEntries[1][uiCol] = f1;
-        m_afEntries[2][uiCol] = f2;
-    }
-};
-
-struct TexXform {
-    TexXformPoint2 m_kTranslate;
-    float m_fRotation;
-    TexXformPoint2 m_kScaleFactors;
-    TexXformPoint2 m_kCenter;
-    bool m_bTransform;
-    TexXformMatrix3 m_kTransformMatrix;
-    int m_eTransformMethod;
-
-    void UpdateMatrix();
-};
-
-// @fnv 0x00a88cd0
-// pdb: NiString::ToPoint3 | NiString.obj | debug, object-file run extension, low
-// pdb params: kPoint
-// pdb locals: acSeps, kHandle, kString3, pcContext, kString, kString2
-void TexXform::UpdateMatrix()
-{
-    float fSin, fCos;
-    TexXformSinCos(m_fRotation, fSin, fCos);
-
-    switch (m_eTransformMethod)
-    {
-    case 0:
-        m_kTransformMatrix.SetCol(0, fCos * m_kScaleFactors.x, fSin * m_kScaleFactors.x, 0.0f);
-        m_kTransformMatrix.SetCol(1, -fSin * m_kScaleFactors.y, fCos * m_kScaleFactors.y, 0.0f);
-        m_kTransformMatrix.SetCol(2,
-            (fCos * (m_kTranslate.x - m_kCenter.x) + (-fSin) * (m_kTranslate.y - m_kCenter.y)) + m_kCenter.x,
-            fSin * (m_kTranslate.x - m_kCenter.x) + fCos * (m_kTranslate.y - m_kCenter.y) + m_kCenter.y,
-            1.0f);
-        break;
-    case 1:
-        m_kTransformMatrix.SetCol(0, fCos * m_kScaleFactors.x, -fSin * m_kScaleFactors.y, 0.0f);
-        m_kTransformMatrix.SetCol(1, fSin * m_kScaleFactors.x, fCos * m_kScaleFactors.y, 0.0f);
-        m_kTransformMatrix.SetCol(2,
-            (fSin * (m_kTranslate.y - m_kCenter.y) + fCos * (-m_kCenter.x - m_kTranslate.x)) * m_kScaleFactors.x + m_kCenter.x,
-            (fCos * (m_kTranslate.y - m_kCenter.y) - fSin * (-m_kCenter.x - m_kTranslate.x)) * m_kScaleFactors.y + m_kCenter.y,
-            1.0f);
-        break;
-    case 2:
-        m_kTransformMatrix.SetCol(0, fCos * m_kScaleFactors.x, -fSin * m_kScaleFactors.x, 0.0f);
-        m_kTransformMatrix.SetCol(1, -fSin * m_kScaleFactors.y, -fCos * m_kScaleFactors.y, 0.0f);
-        m_kTransformMatrix.SetCol(2,
-            fSin * (1.0f - (m_kTranslate.y + m_kCenter.y)) + fCos * (m_kTranslate.x - m_kCenter.x) + m_kCenter.x,
-            fSin * (m_kCenter.x - m_kTranslate.x) + fCos * (1.0f - (m_kTranslate.y + m_kCenter.y)) + m_kCenter.y,
-            1.0f);
-        break;
-    }
-    m_bTransform = false;
-}
 
 extern int DAT_0109f23c;
 
@@ -3101,29 +2612,6 @@ void ImageConverter::ReadPixels(S_00a8d8b0* stream)
     }
 }
 
-inline NiRefObject::~NiRefObject() {
-    InterlockedDecrement(&DAT_011f4400);
-}
-struct StringHandle_a8f {
-    volatile long* value;
-    ~StringHandle_a8f() throw() {
-        if (value != DAT_0109b220)
-            InterlockedDecrement(value - 2);
-    }
-};
-class FUN_00a8f490 : public NiRefObject {
-public:
-    virtual ~FUN_00a8f490();
-    StringHandle_a8f m_08;
-};
-// Destructor of a NiRefObject-derived class holding a StringHandle_a8f member; the member's destructor releases the string reference.
-// @fnv 0x00a8f490
-// pdb: NiXenonRenderer::ReleaseDevice | NiD3DShaderDeclaration.obj | retail, call graph (shared callers), low
-// pdb params: pkDevice
-// pdb locals: pkTask
-FUN_00a8f490::~FUN_00a8f490() {
-}
-
 struct FUN_00a923a0_class {
     unsigned short __thiscall NiParticlesData_GetActiveVertexCount();
 };
@@ -3291,21 +2779,7 @@ void ByteDecoder::DecodeBytes(unsigned char* src, unsigned char* dst)
 }
 
 #include <string.h>
-// Returns 1 if a is null, -1 if b is null, otherwise returns the result of comparing the two strings pointed to by a and b.
-// @fnv 0x00a86280
-// src: COMMUNITY 0x00a86280
-// pdb: CompareBoneNames | NiSkinInstance.obj | debug, upstream name already matches, high
-// pdb params: pvName0, pvName1
-int __cdecl CompareBoneNames(const char** pvName0, const char** pvName1)
-{
-    if (pvName0 == 0)
-        return 1;
-
-    if (pvName1 == 0)
-        return -1;
-
-    return strcmp(*pvName0, *pvName1);
-}
+// PC 0x00a86280: the comparison lives with NiSkinInstance::GetViewerStrings.
 
 struct StaticKeyB5542 {
     StaticKeyB5542(int v) throw() { m_00 = v; }
@@ -3602,13 +3076,6 @@ inline NiPoint3 NiPoint3::operator*(float s) const {
 inline void NiPoint3::AddByValue(NiPoint3 p) { x += p[0]; y += p[1]; z += p[2]; }
 
 inline NiTransform::NiTransform() {}
-// M * v: each output coordinate is one matrix row dotted with v (x, y, z terms in that order)
-#define M3_ROW_DOT_V(i) m_pEntry[i][0] * kV.x + m_pEntry[i][1] * kV.y + m_pEntry[i][2] * kV.z
-inline NiPoint3 NiMatrix3::operator*(const NiPoint3& kV) const
-{
-    return NiPoint3(M3_ROW_DOT_V(0), M3_ROW_DOT_V(1), M3_ROW_DOT_V(2));
-}
-#undef M3_ROW_DOT_V
 // The skinning loops inline M*p+t in two parenthesisations (row sums kept apart differently).
 struct NiMatrix3_SkinView : public NiMatrix3
 {
@@ -3684,7 +3151,6 @@ struct SkinInstance {
 };
 extern const NiPoint3 NiPoint3_ZERO;
 void* __cdecl _fnv_zlib_memset(void*, int, unsigned int);
-void __cdecl NormalizePoints(NiPoint3*, unsigned int, unsigned int);
 // Applies per-bone weighted transforms to positions, normals, tangents and binormals, accumulating results into the destination arrays.
 // @fnv 0x00a855f0
 // src: COMMUNITY 0x00a855f0
@@ -3755,9 +3221,9 @@ void SkinInstance::NiSkinInstance_Deform(const NiPoint3* positions, const NiPoin
                     *(NiPoint3*)((char*)dstBin + offset) += b * weight;
                 }
             }
-            NormalizePoints(dstNorm, count, stride);
-            NormalizePoints(dstTan, count, stride);
-            NormalizePoints(dstBin, count, stride);
+            NiPoint3::NormalizePoints(dstNorm, count, stride);
+            NiPoint3::NormalizePoints(dstTan, count, stride);
+            NiPoint3::NormalizePoints(dstBin, count, stride);
             return;
         }
         if (stride == sizeof(NiPoint3)) {
@@ -3795,7 +3261,7 @@ void SkinInstance::NiSkinInstance_Deform(const NiPoint3* positions, const NiPoin
                 ((NiPoint3*)((char*)dstNorm + offset))->AddByValue(n * weight);
             }
         }
-        NormalizePoints(dstNorm, count, stride);
+        NiPoint3::NormalizePoints(dstNorm, count, stride);
         return;
     }
     if (stride == sizeof(NiPoint3)) {

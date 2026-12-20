@@ -1,3 +1,5 @@
+#include "../../../../include/ShadowSceneNode.h"
+#include "../../../../include/ShadowSceneGlobals.h"
 #include "../../../../include/RendererAspect.h"
 #include "../../../../include/InterfaceManager.h"
 #include "../../../../include/NiFrustum.h"
@@ -6,6 +8,9 @@
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiPick.h"
 #include "../../../../include/NiNode.h"
+#include "../../../../include/NiSceneTypes.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiObjectTypeChecks.h"
 #include "../../../../include/NiControllerSequence.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiProperty.h"
@@ -537,15 +542,15 @@ void __cdecl UpdateDigitDisplay(DigitView* view)
     int tens = ones % 10 < 0 ? 0 : ones % 10;
     if (value > 0)
     {
-        view->tensVisibility->FUN_00450f90(false);
+        view->tensVisibility->SetAppCulled(false);
         view->tens->Target(0, 0, (unsigned int)(NiSourceTexture*)DAT_011da2c8->tex[value]);
     }
     else
     {
-        view->tensVisibility->FUN_00450f90(false);
+        view->tensVisibility->SetAppCulled(false);
         view->tens->Target(0, 0, (unsigned int)(NiSourceTexture*)DAT_011da2c8->tex[0]);
     }
-    view->onesVisibility->FUN_00450f90(false);
+    view->onesVisibility->SetAppCulled(false);
     view->ones->Target(0, 0, (unsigned int)(NiSourceTexture*)DAT_011da2c8->tex[tens]);
 }
 
@@ -846,8 +851,6 @@ struct ModelOps
     NiTimeController* GetObject3D();
     void NiAVObject_Update(const NiUpdateData&);
 };
-extern const NiRTTI DAT_011f36bc;
-NiTimeController* NiObject_DynamicCast(const NiRTTI*, NiTimeController*);
 union AnimationNames
 {
     bool enabled;
@@ -897,7 +900,7 @@ void LoveTesterMenu::UpdateAnimation()
             finished = true;
         for (; iter; iter = iter->GetNext())
         {
-            NiTimeController* transform = NiObject_DynamicCast(&DAT_011f36bc, iter);
+            auto* transform = static_cast<NiTimeController*>(::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, iter));
             if (transform)
             {
                 NiUpdateData updateData(elapsed, false, false);
@@ -1224,7 +1227,6 @@ extern LoveTesterMenu* scene170;
 extern bool increasing170;
 extern const char* upNames170[];
 extern const char* downNames170[];
-extern const char rtti170;
 // Moves position up or down within bounds, plays page-turn or limit sounds, and triggers the matching animation sequence on the scene controller.
 // @fnv 0x007949f0
 // src: XBOX_RETAIL_PDB 0x007949f0
@@ -1277,7 +1279,7 @@ bool LoveTesterMenu::TurnPage(bool bForward)
     }
     if (changed)
     {
-        Controller170* object = (Controller170*)((NiNode*)scene170->root)->NiObjectNET_GetController((NiRTTI*)&rtti170);
+        Controller170* object = (Controller170*)((NiNode*)scene170->root)->GetController(&DAT_011f36ac);
         if (object)
         {
             Controller170* manager = object;
@@ -1588,14 +1590,11 @@ struct Scene109
     virtual void v0d4();
     virtual void v0d8();
     virtual void v0dc(Scene109*, bool);
-    void NiAVObject_SetScale(float);
     void NiAVObject_SetTranslate_004bc1f0(float, float, float);
     void SetRotate_0043fa80(const fnv_007928e0::Matrix109&);
     void NiAVObject_Update(const fnv_007928e0::Update109&);
-    fnv_007928e0::Controller109* NiObjectNET_GetController(const void*);
     Bound* NiAVObject_GetWorldBound();
     Scene109* FUN_00b5ca70(Scene109*, float);
-    void FUN_00b5c940(Scene109*, int);
     void NiAVObject_SetTranslate(const fnv_007928e0::Color109&);
     void SetEffectColor(const fnv_007928e0::Color109&);
     void FUN_0050dd50(const fnv_007928e0::Color109&);
@@ -1678,8 +1677,6 @@ struct Loader109
 extern Loader109* DAT_011c3b3c;
 void __cdecl FUN_004b7660(Scene109*);
 void __cdecl NiTimeController_StartAnimations(Scene109*);
-void* __cdecl NiObject_DynamicCast(const void*, Controller109*);
-extern int DAT_011f36ac, DAT_011f36bc;
 }  // namespace fnv_007928e0
 
 struct Button109
@@ -1745,19 +1742,19 @@ void LoveTesterMenu::Init()
     bool narrow3 = InterfaceManager::GetRealScreenWidth() <= 640.0;
     if (narrow3)
     {
-        DAT_011da2c8->front->NiAVObject_SetScale(1.0f);
+        reinterpret_cast<::NiAVObject*>(DAT_011da2c8->front)->NiAVObject_SetScale(1.0f);
         DAT_011da2c8->front->NiAVObject_SetTranslate_004bc1f0(0.0f, -85.0f, -75.0f);
         DAT_011da2c8->front->SetRotate_0043fa80(rotation5);
-        DAT_011da2c8->cabinet->NiAVObject_SetScale(1.0f);
+        reinterpret_cast<::NiAVObject*>(DAT_011da2c8->cabinet)->NiAVObject_SetScale(1.0f);
         DAT_011da2c8->cabinet->NiAVObject_SetTranslate_004bc1f0(0.0f, -85.0f, -75.0f);
         DAT_011da2c8->cabinet->SetRotate_0043fa80(rotation5);
     }
     else
     {
-        DAT_011da2c8->front->NiAVObject_SetScale(1.0f);
+        reinterpret_cast<::NiAVObject*>(DAT_011da2c8->front)->NiAVObject_SetScale(1.0f);
         DAT_011da2c8->front->NiAVObject_SetTranslate_004bc1f0(0.0f, -85.0f, -85.0f);
         DAT_011da2c8->front->SetRotate_0043fa80(rotation5);
-        DAT_011da2c8->cabinet->NiAVObject_SetScale(1.0f);
+        reinterpret_cast<::NiAVObject*>(DAT_011da2c8->cabinet)->NiAVObject_SetScale(1.0f);
         DAT_011da2c8->cabinet->NiAVObject_SetTranslate_004bc1f0(0.0f, -85.0f, -85.0f);
         DAT_011da2c8->cabinet->SetRotate_0043fa80(rotation5);
     }
@@ -1765,7 +1762,8 @@ void LoveTesterMenu::Init()
     DAT_011da2c8->front->NiAVObject_Update(update13);
     DAT_011da2c8->cabinet->NiAVObject_Update(update259);
     DAT_011da2c8->time += DAT_011f6394.FUN_0084d030();
-    Controller109* controller7 = DAT_011da2c8->front->NiObjectNET_GetController(&DAT_011f36ac);
+    auto* controller7 = reinterpret_cast<Controller109*>(
+        reinterpret_cast<::NiAVObject*>(DAT_011da2c8->front)->GetController(&::DAT_011f36ac));
     if (controller7)
     {
         Controller109* animationController20 = controller7;
@@ -1781,7 +1779,7 @@ void LoveTesterMenu::Init()
     NiTimeController_StartAnimations(front);
     for (; controller7; controller7 = controller7->NiTimeController_GetNext())
     {
-        void* special = fnv_007928e0::NiObject_DynamicCast(&fnv_007928e0::DAT_011f36bc, controller7);
+        void* special = ::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, reinterpret_cast<NiObject*>(controller7));
         if (special)
         {
             Update109 controllerUpdate(0.0f, false, false);
@@ -1803,7 +1801,7 @@ void LoveTesterMenu::Init()
         Update109 lightUpdate10(0.0f, false, false);
         light52->NiAVObject_Update(lightUpdate10);
         ((Scene109*)FUN_00450b80(1))->v0dc(light52, true);
-        ((Scene109*)FUN_00450b80(1))->FUN_00b5c940(light52, 0);
+        ::DAT_011f91c8[1]->AddLight(reinterpret_cast<NiLight*>(light52), false);
     }
     ((Scene109*)FUN_00450b80(1))->v0dc(DAT_011da2c8->front, true);
     ((Scene109*)FUN_00450b80(1))->v0dc(DAT_011da2c8->cabinet, true);
@@ -1963,7 +1961,7 @@ void LoveTesterMenu::RefreshPage()
             {
                 int iRequiredLevel = DAT_011da2c8->arr74.BSSimpleArray_NiAVObject_1024_GetAt(j)->level;
                 if (DAT_011da2c8->arr74.BSSimpleArray_NiAVObject_1024_GetAt(j)->obj)
-                    DAT_011da2c8->arr74.BSSimpleArray_NiAVObject_1024_GetAt(j)->obj->FUN_00450f90(iLevel < iRequiredLevel);
+                    DAT_011da2c8->arr74.BSSimpleArray_NiAVObject_1024_GetAt(j)->obj->SetAppCulled(iLevel < iRequiredLevel);
             }
         }
         for (unsigned int iIndex = 0; iIndex < pairs[idx].b.FUN_0044ddc0(); iIndex++)

@@ -84,38 +84,10 @@ unsigned int* __cdecl NiBoolInterpolator_GetRTTI()
     return &DAT_011f404c;
 }
 
-struct S_00a53280_Foo
-{
-    void* unk00;
-    int unk04;
-    int unk08;
-    unsigned char unk0c;
-    void* unk10;
-    int unk14;
-
-    void FUN_00a3ca10();
-    void* NiBoolInterpolator_NiBoolInterpolator(void* pkBoolData);
-};
-
-extern void(__stdcall* FUN_00fdf1c0)(void*);
+#include "NiBoolInterpolator.h"
+#include "NiBoolDataPointer.inl"
 
 // @fnv 0x00a53280
-// src: GAMEBRYO_LIB 0x00a53280
-// pdb: NiBoolInterpolator::NiBoolInterpolator | NiBoolInterpolator.obj | retail, call graph (shared callers), high
-// pdb params: pkBoolData
-void* S_00a53280_Foo::NiBoolInterpolator_NiBoolInterpolator(void* pkBoolData)
-{
-    FUN_00a3ca10();
-
-    unk00 = (void*)&DAT_0109a0b4;
-    unk0c = DAT_0109a914;
-    unk10 = pkBoolData;
-
-    if (pkBoolData)
-    {
-        FUN_00fdf1c0((void*)((unsigned char*)pkBoolData + 4));
-    }
-
-    unk14 = 0;
-    return this;
-}
+NiBoolInterpolator::NiBoolInterpolator(NiBoolData* data) throw()
+    : m_bBoolValue(INVALID_BOOL), m_spBoolData(data), m_uiLastIdx(0)
+{}

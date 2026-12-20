@@ -7,6 +7,9 @@
 #include "NiColorA.h"
 
 class NiAdditionalGeometryData;
+class NiTriShapeData;
+class NiTriStripsData;
+struct NiGeometryIterator;
 class GeometryBufferView;
 class GeometryVertexBuffer;
 class TangentPoint3;
@@ -25,6 +28,7 @@ class NiGeometryData : public NiObject
     {
       public:
         virtual ~RendererData();
+        virtual bool IsKindEnabled(int) = 0;
     };
 
     enum Consistency
@@ -45,45 +49,68 @@ class NiGeometryData : public NiObject
         TEXTURE_SET_MASK = 1
     };
 
+    NiGeometryData();
     NiGeometryData(unsigned short, NiPoint3*, NiPoint3*, NiColorA*, NiPoint2*,
                    unsigned short, NiGeometryData__DataFlags);
     virtual ~NiGeometryData();
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
 
     virtual void LoadBinary(NiStream&);
     virtual void LinkObject(NiStream&);
     virtual bool RegisterStreamables(NiStream&);
     virtual void SaveBinary(NiStream&);
+    bool IsEqual(NiObject*) const override;
+    void GetViewerStrings(NiViewerStringsArray*) override;
+    void SetObjectBound(NiBound* output) override;
+    unsigned int GetBlockAllocationSize() override;
+    NiObjectGroup* GetGroup() override;
+    void SetGroup(NiObjectGroup*) override;
 
-    virtual void vf35();
-    virtual unsigned short GetVertexCount();
-    virtual void vf37();
-    virtual void vf38();
+    virtual void SetActiveVertexCount(unsigned short);
+    virtual unsigned short GetActiveVertexCount() const;
+    virtual NiTriStripsData* IsTriStripsData();
+    virtual NiTriShapeData* IsTriShapeData();
     virtual bool ContainsVertexData(int);
-    virtual void vf40();
+    virtual void CalculateNormals() = 0;
+
+    void EnsureNormals(bool initialize);
+    void Replace(unsigned short vertices, NiPoint3*, NiPoint3*, NiColorA*, NiPoint2*,
+                 unsigned short textureSets, unsigned short nbtMethod);
+    void SetData(unsigned short vertices, NiPoint3*, NiPoint3*, NiColorA*, NiPoint2*,
+                 unsigned short textureSets, unsigned short nbtMethod);
 
     void SetDataConsistency(Consistency);
     void SetDataConsistency(int);
     void SetDirtyFlags(unsigned int);
     void SetCompressFlags(unsigned char);
     void SetCompressFlags(unsigned int);
+    bool LockPackedVertexData(bool writeAccess);
+    void UnlockPackedVertexData();
+    void GetVerticesIterator(NiGeometryIterator& out);
+    void GetNormalsIterator(NiGeometryIterator& out);
+    void GetColorsIterator(NiGeometryIterator& out);
+    void GetTextureSetIterator(unsigned int set, NiGeometryIterator& out);
+
+    // Existing face-generation and beam callers use earlier names for the lock.
     bool IsGeometryDataStreamable(bool);
     bool HasAdditionalGeometryData(unsigned int);
     void SetByteAtOffset38(int);
     void SetByteAtOffset38(unsigned char);
-    void IncRefCount();
-    void DecRefCount();
+    void IncRefCount() { NiRefObject::IncRefCount(); }
+    void DecRefCount() { NiRefObject::DecRefCount(); }
     void* GetSharedObject();
     void CreateCopy(NiPointer<NiGeometryData>*);
     void CreateCopy(LayoutNiPointer<NiGeometryData>*);
     NiPoint3* GetVertices();
     NiColorA* GetColors();
-    unsigned short GetVertexCount() const;
+    // The allocated count is independent of the dynamic active range.
+    unsigned short GetVertexCount() const { return m_usVertices; }
     unsigned short GetUVSetCount() const;
 
     int GetConsistency_00457b80();
     void FUN_004410f0(int);
     NiPoint2* NiGeometryData_GetTextureSet(unsigned short);
-    unsigned short* FUN_00a75f10();
     void NiGeometryData_ReplaceData(unsigned short, TangentPoint3*, TangentPoint3*, NiColorA*,
                       NiPoint2*, unsigned short, unsigned int);
     void FUN_00a67050(int);

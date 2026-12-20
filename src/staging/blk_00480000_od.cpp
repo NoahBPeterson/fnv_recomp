@@ -3,6 +3,8 @@
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
 #include <windows.h>
+#include "../../include/NiControllerTypes.h"
+#include "../../include/NiAVObject.h"
 #include "../../include/BSSimpleArray.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/BGSLoadFormBuffer.h"
@@ -2177,12 +2179,9 @@ struct VObj
     virtual void Mid1();
     virtual void Mid2();
     virtual int Call3();
-    void NiObjectNET_RemoveController(void*);
 };
 struct AVObj
 {
-    void* NiObjectNET_GetController(void*);
-    void NiObjectNET_RemoveController(void*);
     void FUN_0048fef0(float);
     void ClearEntries();
     VObj* FUN_0055b980();
@@ -2212,8 +2211,6 @@ struct ItemObj
     void FinishScriptRunLockIfActive();
 };
 extern Loader* DAT_011c3b3c;
-extern int DAT_011f36bc;
-extern int DAT_011f36e4;
 void __cdecl FormHeapFreeAndLog_00401030(void*);
 struct FUN_0048fb50
 {
@@ -2313,21 +2310,22 @@ FUN_0048fb50::~FUN_0048fb50()
     void* outKey3;
     VObj* outVal;
     VObj* acopyP;
-    void* ctlB0;
     VObj* objP_c;
-    void* ctrlA_b;
     ListX* nodeA5;
     void* pos5;
     FreeAllIdles();
     DAT_011c3b3c->ModelLoader_CancelReplacementKFList(this);
     if (mD8.Modelloader_GetReferencedThis())
     {
-        ctrlA_b = m8.Modelloader_GetReferencedThis() ? m8.Modelloader_GetReferencedThis()->NiObjectNET_GetController((void*)&DAT_011f36bc) : 0;
-        ctlB0 = m8.Modelloader_GetReferencedThis() ? m8.Modelloader_GetReferencedThis()->NiObjectNET_GetController((void*)&DAT_011f36e4) : 0;
+        auto currentRoot = [this]() {
+            return reinterpret_cast<NiAVObject*>(m8.Modelloader_GetReferencedThis());
+        };
+        auto* ctrlA_b = currentRoot() ? currentRoot()->GetController(&NiControllerTypes::MultiTargetTransform) : nullptr;
+        auto* ctlB0 = currentRoot() ? currentRoot()->GetController(&NiControllerTypes::MultiTargetTread) : nullptr;
         if (ctrlA_b)
-            m8.Modelloader_GetReferencedThis()->NiObjectNET_RemoveController(ctrlA_b);
+            currentRoot()->RemoveController(ctrlA_b);
         if (ctlB0)
-            m8.Modelloader_GetReferencedThis()->NiObjectNET_RemoveController(ctlB0);
+            currentRoot()->RemoveController(ctlB0);
         mD8.Modelloader_GetReferencedThis()->FUN_0048fef0(0.0f);
         mD8.Modelloader_GetReferencedThis()->ClearEntries();
         objP_c = mD8.Modelloader_GetReferencedThis()->FUN_0055b980();
@@ -2336,7 +2334,8 @@ FUN_0048fb50::~FUN_0048fb50()
             if (objP_c->Call3())
             {
                 acopyP = objP_c;
-                acopyP->NiObjectNET_RemoveController(mD8.Modelloader_GetReferencedThis());
+                reinterpret_cast<NiObjectNET*>(acopyP)->RemoveController(
+                    reinterpret_cast<NiTimeController*>(mD8.Modelloader_GetReferencedThis()));
             }
         }
         mD8.FUN_0066b0d0(0);

@@ -26,6 +26,11 @@ class NiTransformData : public NiObject
     PositionKeyInterpolator* m_pkPositionKeys;
     TimedAnimationKey* m_pkScaleKeyArray;
 
+    TimedRotationKey* GetRotAnim(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
+    // Assign storage without destroying the old keys. The converter transfers them to another track.
+    void SetPositionKeyStorage(PositionKeyInterpolator*, unsigned int, NiAnimationKey::KeyType);
+    void SetScaleKeyStorage(TimedAnimationKey*, unsigned int, NiAnimationKey::KeyType);
+
     void ReplaceRotAnim(TimedRotationKey*, unsigned int, NiAnimationKey::KeyType);
     void ReplacePosAnim(PositionKeyInterpolator*, unsigned int, NiAnimationKey::KeyType);
     void ReplaceScaleAnim(TimedAnimationKey*, unsigned int, NiAnimationKey::KeyType);

@@ -12,6 +12,8 @@ public:
     NiStaticGeometryGroup();
 
     virtual void Purge();
+    NiVBChip* CreateChip(NiGeometryBufferData*, unsigned int) override;
+    void ReleaseChip(NiGeometryBufferData*, unsigned int) override;
     virtual ~NiStaticGeometryGroup();
 
     void Purge_00e946b0();

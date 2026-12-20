@@ -11,10 +11,12 @@ class NiD3DShaderDeclaration;
 class NiDepthStencilBuffer;
 class NiDynamicEffect;
 class NiFragmentMaterial;
+class NiFrustum;
 class NiGeometry;
 class NiGeometryData;
 class NiMaterialProperty;
 class NiPixelData;
+class NiPoint3;
 class NiScreenTexture;
 class NiSkinInstance;
 class NiSkinPartition;
@@ -100,6 +102,9 @@ public:
     void FinishScene();
     RenderTargetGroup* GetDefaultRenderTargetGroup();
     void SetCurrentCamera(NiCamera* pkCamera);
+    void SetScreenSpaceCameraData(const NiRect<float>* viewport);
+    void SetCameraData(const NiPoint3& position, const NiPoint3& direction, const NiPoint3& up,
+                       const NiPoint3& right, const NiFrustum& frustum, const NiRect<float>& viewport);
     void TryUnlock();
     void CallFooForEachElement(int, int, const NiVec4*);
     bool MapScreenCoordinates(unsigned int x, unsigned int y,
@@ -116,8 +121,9 @@ public:
 
     static NiRenderer* ms_pRenderer;
     NiAccumulator* GetAccumulator() const;
+    void SetAccumulator(NiAccumulator* accumulator);
 
-    unsigned char m_spAccum[sizeof(void*)]; // 0x008 on Win32
+    NiAccumulator* m_spAccum; // owned, 0x008 on Win32
     NiPropertyState* m_pkCurrProp; // 0x00C
     NiDynamicEffectState* m_pkCurrEffects; // 0x010
     unsigned char m_spErrorShader[4]; // 0x014

@@ -19,7 +19,12 @@ class NiProperty : public NiObjectNET
         STENCIL,
         TEXTURING,
         WIREFRAME,
-        COUNT
+        COUNT, // Number of searchable slots, not the highest PC type code.
+        DITHER = 8,
+        SPECULAR = 9,
+        VERTEX_COLOR = 10,
+        ZBUFFER = 11,
+        FOG = 13
     };
 
     NiProperty();
@@ -28,15 +33,17 @@ class NiProperty : public NiObjectNET
 
     virtual const NiRTTI* GetRTTI() const;
     virtual void LoadBinary(NiStream& kStream);
+    bool IsEqual(NiObject* other) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
-    virtual Type GetType() const;
+    // PC vtable 0x01016374, slot 35: pure virtual. The property list
+    // checks COUNT independently of the IDs returned by concrete types.
+    virtual Type GetType() const = 0;
     virtual void Update(NiUpdateData& data);
 
     int Type();
     void BSShaderNoLightingProperty_SetBaseMap(NiTexture* pTexture);
     void NiMaterialProperty_SetEmittance(const NiColor* color);
     void NiMaterialProperty_SetAlpha(float c);
-    void BSShaderProperty_SetFlag(int, int);
     int FUN_00441110();
     void* DestroyAndFree(unsigned int flags);
 };

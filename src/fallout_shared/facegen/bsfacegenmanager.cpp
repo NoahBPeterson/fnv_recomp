@@ -77,6 +77,7 @@ class GeometryVertexBuffer
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/NiPixelData.h"
 #include "../../../include/NiSourceTexture.h"
+#include "../../../include/BSShaderTextureDefaults.h"
 #include "../../../include/NiObjectNET.h"
 #include "../../../include/NiGeometry.h"
 #include "../../../include/NiGeometryData.h"
@@ -1005,7 +1006,6 @@ struct Helper62d0
 struct LightPropHelper
 {
     int GetFltValue(int);
-    void BSShaderProperty_SetFlag(int, bool);
     void NiMaterialProperty_SetShine(float);
 };
 struct TextureFormatHelper
@@ -1267,7 +1267,7 @@ void BSFaceGenManager_PrepareHeadForShaders(NiAVObject* apNode, FaceGenData* arN
             int eFormat = ((TextureFormatHelper*)GetObjectiveTargetList((void*)(unsigned int)*(Flt*)&sptexNormal))
                               ->_ref_00726070();
             bspecular = (eFormat == 5 || eFormat == 6 || eFormat == 1);
-            ((LightPropHelper*)pshaderpropLighting)->BSShaderProperty_SetFlag(0, bspecular);
+            reinterpret_cast<BSShaderProperty*>(pshaderpropLighting)->SetFlag(0, bspecular);
         }
         else if (((LightPropHelper*)pshaderpropLighting)->GetFltValue(0) == 0)
         {
@@ -1278,7 +1278,7 @@ void BSFaceGenManager_PrepareHeadForShaders(NiAVObject* apNode, FaceGenData* arN
             pshaderpropLighting->SetTexture2(1, (void*)(unsigned int)*(Flt*)&sptexBaseMod);
             pshaderpropLighting->SetTexture(
                 1, (unsigned int)*(Flt*)&sptexDetailMod ? (void*)(unsigned int)*(Flt*)&sptexDetailMod : BSFaceGenUtils_GetDefaultDetailModulationTexture());
-            ((LightPropHelper*)pshaderpropLighting)->BSShaderProperty_SetFlag(0xa, true);
+            reinterpret_cast<BSShaderProperty*>(pshaderpropLighting)->SetFlag(0xa, true);
             void* pmatprop = ((PropHelper*)pobj)->GetProperty(2);
             if (pmatprop && ((CellLightingTemplate*)pmatprop)->TESCombatStyle_GetWeaponMinRangeMult() < 1.0)
                 ((LightPropHelper*)pmatprop)->NiMaterialProperty_SetShine(4.0f);
@@ -1356,7 +1356,7 @@ void BSFaceGenManager_PrepareHeadForShaders(NiAVObject* apNode, FaceGenData* arN
             SetGeometryCompressFlags(pchild, ishaderindex, icompress);
         }
     }
-    ((NiAVObject*)apNode)->UpdateSceneObject();
+    ((NiAVObject*)apNode)->NiAVObject::UpdateProperties();
     reinterpret_cast<NiUpdateData*>(UpdateData)->FUN_0043d410(0.0f, false, false);
     ((NiNodeHelper*)apNode)->Update(*reinterpret_cast<const NiUpdateData*>(UpdateData));
     BSFaceGenManager_UnlockFaceGenAccess();
@@ -1380,15 +1380,7 @@ struct Flt
 };
 
 
-// pdb: class ModelLoader, size 0x30 (here 0x1), 12 members
-struct ModelLoader
-{
-    void QueueModelFilePath(const char*, int, QueuedFile*);
-    void ProcessModelRequest(TESModel*, int, QueuedFile*, int, bool, bool, bool);
-    void QueueEGMFile(TESModel*, int, QueuedFile*, unsigned int);
-    void QueueTRIFile(TESModel*, int, QueuedFile*, unsigned int);
-};
-extern ModelLoader* g_modelLoader;
+#include "../../../include/ModelLoader.h"
 struct FUN_004ac110_shell
 {
     TESRace* TESNPC_GetRace();
@@ -1462,11 +1454,11 @@ void __cdecl QueueFaceGenAssets(TESActorBase* apNPC, int aePriority, QueuedFile*
         char pTexturePath[260];
         CopyStringChecked(pTexturePath, 260, "Textures\\");
         AppendStringChecked(pTexturePath, 260, ((FNStub*)((char*)faceGenData.pEyes + 0x24))->GetFullName());
-        g_modelLoader->QueueModelFilePath(pTexturePath, aePriority, apParent);
+        g_modelLoader->QueueTexture(pTexturePath, aePriority, apParent);
     }
     else
     {
-        g_modelLoader->QueueModelFilePath("Textures\\Characters\\Eyes\\EyeDefault.dds", aePriority, apParent);
+        g_modelLoader->QueueTexture("Textures\\Characters\\Eyes\\EyeDefault.dds", aePriority, apParent);
     }
     if (faceGenData.m_pHair)
     {
@@ -1475,13 +1467,13 @@ void __cdecl QueueFaceGenAssets(TESActorBase* apNPC, int aePriority, QueuedFile*
         char pTexturePath[260];
         CopyStringChecked(pTexturePath, 260, "Textures\\");
         AppendStringChecked(pTexturePath, 260, ((FNStub*)((char*)faceGenData.m_pHair + 0x3c))->GetFullName());
-        g_modelLoader->QueueModelFilePath(pTexturePath, aePriority, apParent);
+        g_modelLoader->QueueTexture(pTexturePath, aePriority, apParent);
         g_modelLoader->QueueEGMFile(faceGenData.m_pHair ? (TESModel*)((char*)faceGenData.m_pHair + 0x24) : 0, aePriority,
                                 apParent, 9);
     }
     char pheadModTexture[260];
     if (((FUN_00604310_shell*)apNPC)->TESNPC_GetHeadPartModTextureFileName(0, pheadModTexture, 260))
-        g_modelLoader->QueueModelFilePath(pheadModTexture, aePriority, apParent);
+        g_modelLoader->QueueTexture(pheadModTexture, aePriority, apParent);
     unsigned int ipart = 0;
     for (ipart = 0; ipart < 8; ++ipart)
     {
@@ -1496,22 +1488,22 @@ void __cdecl QueueFaceGenAssets(TESActorBase* apNPC, int aePriority, QueuedFile*
         char ptextureName[260];
         CopyStringChecked(ptextureName, 260, "Textures\\");
         AppendStringChecked(ptextureName, 260, ((FNStub*)*faceGenData.pTexture.GetAtPointer(ipart))->GetFullName());
-        g_modelLoader->QueueModelFilePath(ptextureName, aePriority, apParent);
+        g_modelLoader->QueueTexture(ptextureName, aePriority, apParent);
         if (ipart == 0 && cage >= 0 &&
             BSFaceGenManager_GetAsNearestDetailDDSFile(&fileDetail, faceGenData.m_eSex, cage,
                          ((FNStub*)*faceGenData.pTexture.GetAtPointer(ipart))->GetFullName()))
         {
             CopyStringChecked(ptextureName, 260, static_cast<const char*>(fileDetail));
-            g_modelLoader->QueueModelFilePath(ptextureName, aePriority, apParent);
+            g_modelLoader->QueueTexture(ptextureName, aePriority, apParent);
         }
         char pnormalFileName[260];
         TESTexture_GetAsNormalFile(ptextureName, pnormalFileName);
-        g_modelLoader->QueueModelFilePath(pnormalFileName, aePriority, apParent);
+        g_modelLoader->QueueTexture(pnormalFileName, aePriority, apParent);
         if (faceGenData.bFaceGenTexturing && ishaderindex == 14)
         {
             char pskinFileName[260];
             TESTexture::GetAsSkinFile(ptextureName, pskinFileName);
-            g_modelLoader->QueueModelFilePath(pskinFileName, aePriority, apParent);
+            g_modelLoader->QueueTexture(pskinFileName, aePriority, apParent);
         }
     }
     for (ipart = 0; ipart < 8; ++ipart)
@@ -1710,19 +1702,10 @@ class FaceGenAlphaProperty
 namespace fnv_00650ea0 {
 
 
-struct TextureFormatPreferences
-{
-    int ePixelLayout;
-    int eAlphaFmt;
-    int eMipMapped;
-};
 
 bool __cdecl fanReadCtlFile(const NarrowString& fname, FaceGenSam* basisKeyGeo, unsigned int* basisKeyTex, unsigned int* basisSize,
                           FaceGenCtls* linCtl, FaceGenModels* genCtl);
-NiTexture* __cdecl NiSourceTexture_Create(NiPixelData* pkPixelData, const char* pcName, const TextureFormatPreferences& kPrefs);
 int Warning(const char* pcFormat, ...);
-extern TextureFormatPreferences DAT_011a9598;
-extern const NiPixelFormat gNiPoint3StartupSrc;
 extern bool DAT_011d59e0;
 
 }  // namespace fnv_00650ea0
@@ -1778,14 +1761,14 @@ BSFaceGenManager::BSFaceGenManager()
     m_spAlpha->NiAlphaProperty_SetTestMode(4);
     m_spAlpha->NiAlphaProperty_SetTestRef(100);
 
-    pbasepixeldata = new NiPixelData(32, 32, &gNiPoint3StartupSrc, 1, 1);
+    pbasepixeldata = new NiPixelData(32, 32, gNiPoint3StartupSrc, 1, 1);
     pbasepixels = pbasepixeldata->GetPixels(0, 0);
     memset(pbasepixels, 128, 4096);
-    pbasepixeldata->AddString();
-    pbasepixeldata->SetOwnsPixelData(true);
-    m_spBaseTexture = NiSourceTexture_Create(pbasepixeldata, NiFixedString("DefaultBaseModFaceGenTexture"), DAT_011a9598);
+    ++pbasepixeldata->m_uiRevID;
+    pbasepixeldata->bNoConvert = true;
+    m_spBaseTexture = NiSourceTexture::Create(pbasepixeldata, NiFixedString("DefaultBaseModFaceGenTexture").m_kHandle, DAT_011a9598);
 
-    pdetailpixeldata = new NiPixelData(32, 32, &gNiPoint3StartupSrc, 1, 1);
+    pdetailpixeldata = new NiPixelData(32, 32, gNiPoint3StartupSrc, 1, 1);
     pdecalpixels = pdetailpixeldata->GetPixels(0, 0);
     for (int i = 0; i < 1024; ++i)
     {
@@ -1794,9 +1777,9 @@ BSFaceGenManager::BSFaceGenManager()
         pdecalpixels[i * 4 + 2] = 62;
         pdecalpixels[i * 4 + 3] = 64;
     }
-    pdetailpixeldata->AddString();
-    pdetailpixeldata->SetOwnsPixelData(true);
-    m_spDetailTexture = NiSourceTexture_Create(pdetailpixeldata, NiFixedString("DefaultDetailModFaceGenTexture"), DAT_011a9598);
+    ++pdetailpixeldata->m_uiRevID;
+    pdetailpixeldata->bNoConvert = true;
+    m_spDetailTexture = NiSourceTexture::Create(pdetailpixeldata, NiFixedString("DefaultDetailModFaceGenTexture").m_kHandle, DAT_011a9598);
 
     DAT_011d59e0 = true;
 }
@@ -2171,7 +2154,7 @@ void BSFaceGenManager_AttachHairToHead(BSFaceGenNiNode** apOutNodeBiped, BSFaceG
             if (spshape)
             {
                 if (ehairPart == 1)
-                    ((NiTriBasedGeom*)spshape)->FUN_00450f90(true);
+                    ((NiTriBasedGeom*)spshape)->SetAppCulled(true);
                 char tempHairName[32];
                 ((NiObjectNET*)(NiTriBasedGeom*)spshape)
                     ->SetName(NiFixedString(static_cast<const char*>(BSFaceGenManager::GetHairName(tempHairName, ehairPart))));
@@ -4232,7 +4215,6 @@ struct FG547Property
     virtual void Apply(int, int, void*);
     int FUN_00441110();
     void FUN_00b68d30();
-    void BSShaderProperty_SetFlag(int, int);
     void AssignFixedString(const NiFixedString&);
 };
 struct FG547Node
@@ -4573,7 +4555,7 @@ bool __cdecl BuildCharacterParts(FG547Node** root, FG547Node** alternate, FG547D
                 FG547Property* shader = ((FG547Node*)(FGEntry*)accessory)->FUN_00a59d30(3);
                 FG547Property* base = NiObject_DynamicCast(DAT_01200464, shader);
                 if (base)
-                    base->BSShaderProperty_SetFlag(1, 0);
+                    reinterpret_cast<BSShaderProperty*>(base)->SetFlag(1, 0);
             }
             else
                 (*alternate)->Attach((FG547Node*)(FGEntry*)accessory, 1);

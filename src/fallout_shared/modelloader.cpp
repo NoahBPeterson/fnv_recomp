@@ -5,6 +5,7 @@
 // fallout_shared/modelloader.cpp: DelStandIn, QueuedTreeModel, ModelLoader, QueuedHelmet and more (493 functions)
 
 #include "../../include/BSFileEntry.h"
+#include "../../include/BSTexturePalette.h"
 #include "../../include/BSFaceGenManager.h"
 #include "../../include/BSTreeManager.h"
 #include "../../include/NiTPointerMap.h"
@@ -16,6 +17,7 @@
 #include "../../include/BSSoundHandle.h"
 #include "../../include/BGSRepairItemList.h"
 #include "../../include/BGSTerrainChunkLoadTask.h"
+#include "../../include/BGSDistantObjectBlockLoadTask.h"
 #include "../../include/IOManager.h"
 #include "../../include/TESBipedModelForm.h"
 #include "../../include/TESEnchantableForm.h"
@@ -34,12 +36,14 @@
 #include "../../include/NiExtraData.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiObject.h"
+#include "../../include/BSShaderProperty.h"
 #include "../../include/TESObjectANIO.h"
 #include "../../include/QueuedFile.h"
 #include "../../include/QueuedKF.h"
 #include "../../include/QueuedModel.h"
 #include "../../include/QueuedReference.h"
 #include "../../include/QueuedTexture.h"
+#include "../../include/NiPersistentSrcTextureRendererData.h"
 #include "../../include/TESAttackDamageForm.h"
 #include "../../include/TESBoundAnimObject.h"
 #include "../../include/TESBoundObject.h"
@@ -76,6 +80,8 @@
 #include "../../include/NiFixedString.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
+#include "../../include/NiObjectTypeChecks.h"
 #include "../../include/NiStream.h"
 #include "../../include/BSStream.h"
 #include "../../include/NiRefObject.h"
@@ -103,7 +109,6 @@
 #include "../../include/ExtraDataList.h"
 #include "../../include/ExtraDismemberedLimbs.h"
 #include "../../include/MiddleHighProcess.h"
-#include "../../include/NiSortAdjustNode.h"
 #include "../../include/QueuedChildren.h"
 #include "../../include/TES.h"
 #include "../../include/TESAIForm.h"
@@ -163,14 +168,7 @@ class LocationDescriptor
     BSFileEntry* SetLocRef();
 };
 
-// pdb: class ArchiveManager, size 0x1, 0 members
-class ArchiveManager
-{
-  public:
-    // External archive-index helper (0x0043c030), not yet declared by Archive.h.
-    unsigned int FindArchiveForFileEntry();
-    static Archive* FindArchiveForFileEntry(BSFileEntry*, ARCHIVE_TYPE);
-};
+#include "../../include/BSArchiveLookup.h"
 
 
 
@@ -184,33 +182,7 @@ class TaskQueueInterface
     static void CopyStringToBuffer(char*, unsigned int, const char*);
 };
 
-// Retained: include/ModelLoader.h does not exist. External operations share this receiver.
-class Model;
-template <class T> struct NiPointer;
-namespace fnv_0043baf0 { struct FUN_0043baf0; }
-class Task43E;
-// pdb: class ModelLoader, size 0x30 (here 0x1), 12 members
-class ModelLoader
-{
-  public:
-    bool EnqueueFile(const char*, IO_TASK_PRIORITY, QueuedFile*);
-    bool DispatchVirtualCall(char*, fnv_0043baf0::FUN_0043baf0*);
-    void ForwardToVTableSlot(BSFileEntry*);
-    bool GetModel(char*, NiPointer<Model>&);
-    void LoadModel(const char*, NiPointer<Model>&);
-    void ProcessModelRequest(TESModel*, int, Task43E*, int, bool, int, int);
-    void QueueFileList(BSSimpleList<const char*>*, IO_TASK_PRIORITY, QueuedFile*, const char*);
-    void ProcessQueuedFile();
-    static void UpdateLoadingStatusCallback();
-    void UpdateLoadingStatus();
-    void DispatchAnimIdle(QueuedFile*);
-    void UpdateReferenceNode(TESObjectREFR*, NiNode*);
-    void UpdateModelNode(NiNode*);
-    void LockFreeStringMap_Model_LockFreeStringMapIterator_dtor();
-    void LockFreeStringMap_KFModel_LockFreeStringMapIterator_dtor();
-    void Object_SetVirtualTable_00449940();
-    void Object_SetVirtualTable_004499a0();
-};
+#include "../../include/ModelLoader.h"
 
 
 // Retained: include/Model.h does not exist.
@@ -259,7 +231,6 @@ struct ModelLoaderIOOperations
 };
 
 extern IOManager* DAT_01202d98;
-extern ModelLoader* g_modelLoader;
 
 class KFModel;
 class NiFixedString;
@@ -403,28 +374,42 @@ void QueuedPlayer::Attach()
 // pdb locals: pArchive
 unsigned char QueuedTexture::GetFileIndex()
 {
+    if (ownedEntry)
+        return QueuedFileEntry::GetFileIndex();
     if (GetFileEntry())
     {
-        Archive* archive = ArchiveManager::FindArchiveForFileEntry(GetFileEntry(), static_cast<ARCHIVE_TYPE>(2));
+        Archive* archive = ArchiveManager::FindArchiveForFileEntry(GetFileEntry(), ARCHIVE_TYPE_ARCHIVE_TYPE_TEXTURES);
         if (archive)
-            return reinterpret_cast<ArchiveManager*>(archive)->FindArchiveForFileEntry() + 4;
+            return static_cast<unsigned char>(archive->m_uiID + 4);
     }
     return 0;
 }
 
 // Returns the archive's file index plus 4 when the archive is found, otherwise returns 1.
-// @fnv 0x006fc440
-// pdb: BGSTerrainChunkLoadTask::GetFileIndex | BGSTerrainChunk.obj | retail, upstream name already matches, high
-// pdb locals: pArchive
-unsigned char BGSTerrainChunkLoadTask::GetFileIndex()
+// PC 006FC440 is shared by both LOD tasks. Named lookups can hold an
+// owned snapshot, whose archive index is already recorded by the base.
+static unsigned char LODFileIndex(QueuedFileEntry& task)
 {
-    if (GetFileEntry())
+    if (auto* entry = task.GetFileEntry())
     {
-        Archive* archive = ArchiveManager::FindArchiveForFileEntry(GetFileEntry(), static_cast<ARCHIVE_TYPE>(1));
+        if (entry == task.ownedEntry)
+            return task.QueuedFileEntry::GetFileIndex();
+        Archive* archive = ArchiveManager::FindArchiveForFileEntry(entry, ARCHIVE_TYPE_ARCHIVE_TYPE_MESHES);
         if (archive)
-            return reinterpret_cast<ArchiveManager*>(archive)->FindArchiveForFileEntry() + 4;
+            return static_cast<unsigned char>(archive->m_uiID + 4);
     }
     return 1;
+}
+
+// @fnv 0x006fc440
+unsigned char BGSTerrainChunkLoadTask::GetFileIndex()
+{
+    return LODFileIndex(*this);
+}
+
+unsigned char BGSDistantObjectBlockLoadTask::GetFileIndex()
+{
+    return LODFileIndex(*this);
 }
 
 // @fnv 0x00446500
@@ -913,20 +898,11 @@ struct _ModelLoaderStub00448370
     void ModelLoader_RemoveLoadedFileFromMap(char*);
 };
 
-struct _LogStub0043bd00
-{
-    virtual void vfn_00();
-    virtual void vfn_04();
-    virtual void vfn_08();
-    virtual void vfn_0c();
-    virtual void vfn_10();
-    virtual void vfn_14(int, const char*, int, int, int);
-};
+#include "../../include/BSCoreMessage.h"
 
 void __cdecl _FNV_Warning(const char*, ...);
 int __cdecl _sprintf(char*, const char*, ...);
 bool __cdecl IsHeapLoggerPresent();
-_LogStub0043bd00* __cdecl BSCoreMessage_GetInstance();
 
 // @fnv 0x0043bb80
 // src: XBOX_RETAIL_PDB 0x0043bb80
@@ -950,7 +926,7 @@ void FUN_0043bb80_shell::LoadedFile_dtor()
                  *reinterpret_cast<int*>(this));
         if (IsHeapLoggerPresent())
         {
-            BSCoreMessage_GetInstance()->vfn_14(4, szMessage, 0, 0, 0);
+            BSCoreMessage::Get()->vf05(4, szMessage, 0, 0, 0);
         }
     }
     delete pFileName;
@@ -967,161 +943,82 @@ int __fastcall QueuedChildren_AddFinishedChild(char* pThis)
     return InitScriptRunLock(pThis + 0x10);
 }
 
-struct FUN_0043bef0 : QueuedFileEntry
-{
-    GO g;
-    char flag;
-    FUN_0043bef0(NiNode* n, int a);
-    virtual ~FUN_0043bef0();
-    void SetFieldCToFive();
-};
 // @fnv 0x0043bef0
-// pdb: QueuedReplacementKFList::QueuedReplacementKFList | ModelLoader.obj | retail, object-file run extension, low
-// pdb note: debug build links it to QueuedTexture::QueuedTexture
-// pdb params: apAnim, aePriority
-FUN_0043bef0::FUN_0043bef0(NiNode* apNode, int aiArg) : QueuedFileEntry(aiArg), g(0)
+QueuedTexture::QueuedTexture(NiTexture* texture, int priority)
+    : QueuedFileEntry(priority), spTexture(texture), flags(0)
 {
-    flag = 0;
-    ((NiPointer<NiNode>*)&g)->operator=(apNode);
-    SetFieldCToFive();
+    eState = BS_TASK_STATE_COMPLETED;
 }
 
-struct ML_0043c050
-{
-    bool InsertQueuedTexture(BSFileEntry*, void*);
-    bool IsLoadTexturesDegraded();
-};
-struct Q_0043c050 : public QueuedTexture
-{
-    bool QueuedTexture_SetLoadDegraded(bool);
-    void QueuedTexture_SetInQueuedTextureMap(bool);
-    void QueuedTexture_QueueMe();
-};
 // @fnv 0x0043c050
-// src: XBOX_PDB 0x0043c050
-// pdb: QueuedTexture::QueueMe | ModelLoader.obj | retail, upstream name already matches, high
-// pdb locals: bresult
-void Q_0043c050::QueuedTexture_QueueMe()
+void QueuedTexture::DispatchToManager()
 {
     if (GetFileEntry())
-    {
-        bool bresult = reinterpret_cast<ML_0043c050*>(g_modelLoader)->InsertQueuedTexture(GetFileEntry(), this);
-        QueuedTexture_SetInQueuedTextureMap(bresult);
-    }
-    if (reinterpret_cast<ML_0043c050*>(g_modelLoader)->IsLoadTexturesDegraded())
-        QueuedTexture_SetLoadDegraded(true);
-    DAT_01202d98->AddTask(reinterpret_cast<QIOTask*>(this));
+        SetInQueuedTextureMap(g_modelLoader->InsertQueuedTexture(GetFileEntry(), this));
+    if (g_modelLoader->IsLoadTexturesDegraded())
+        SetLoadDegraded(true);
+    if (!DAT_01202d98->AddTask(this))
+        Cancel(eState, nullptr);
 }
 
-struct FUN_0043c100_shell : public QueuedTexture
-{
-    void QueuedTexture_SetInQueuedTextureMap(bool);
-};
-
-void __cdecl MLSetFlag_4(bool, void*);
-
-// Forwards abValue and the object's field at offset 0x34 to FUN_0044aea0.
 // @fnv 0x0043c100
-// src: COMMUNITY 0x0043c100
-// pdb: QueuedTexture::SetInQueuedTextureMap | ModelLoader.obj | debug, upstream name already matches, high
-// pdb params: abValue
-void FUN_0043c100_shell::QueuedTexture_SetInQueuedTextureMap(bool abValue)
+void QueuedTexture::SetInQueuedTextureMap(bool value)
 {
-    MLSetFlag_4(abValue, reinterpret_cast<char*>(this) + 0x34);
+    if (value)
+        flags |= InQueueMap;
+    else
+        flags &= ~InQueueMap;
 }
 
-struct FUN_0043c130_shell : public ModelLoader
-{
-    bool IsLoadTexturesDegraded();
-};
+// Independent slots in the PC TLS template: +25c (bool) and +29c (dword).
+namespace {
+thread_local bool loadTexturesDegraded = false;
+thread_local unsigned int textureLoadMethod = 3;
+}
 
-struct TLSData
-{
-    char _pad[0x25c];
-    bool bLoadTexturesDegraded;
-};
-
-extern __declspec(thread) TLSData g_tlsData;
-
-// Returns the thread-local flag that indicates whether textures are being loaded in degraded mode.
 // @fnv 0x0043c130
-bool FUN_0043c130_shell::IsLoadTexturesDegraded()
+bool ModelLoader::IsLoadTexturesDegraded()
 {
-    return g_tlsData.bLoadTexturesDegraded;
+    return loadTexturesDegraded;
 }
-
-struct FUN_0043c3d0_shell : public QueuedTexture
-{
-    bool QueuedTexture_GetLoadDegraded();
-};
-
-bool __cdecl MLGetFlag_2(unsigned char);
 
 // @fnv 0x0043c3d0
-// src: COMMUNITY 0x0043c3d0
-// pdb: QueuedTexture::GetLoadDegraded | ModelLoader.obj | debug, upstream name already matches, high
-bool FUN_0043c3d0_shell::QueuedTexture_GetLoadDegraded()
+bool QueuedTexture::GetLoadDegraded() const
 {
-    return MLGetFlag_2(*(unsigned char*)((char*)this + 0x34));
+    return (flags & Degraded) != 0;
 }
 
-struct _TLS_0043c3f0
-{
-    char _pad[0x29c];
-    unsigned int val;
-};
-extern __declspec(thread) _TLS_0043c3f0 _tls_0043c3f0;
-
 // @fnv 0x0043c3f0
-// src: COMMUNITY 0x0043c3f0
-void __cdecl NiTexture_SetLoadMethod(unsigned int aiLoadMethod)
+void __cdecl NiTexture_SetLoadMethod(unsigned int method)
 {
-    _tls_0043c3f0.val = aiLoadMethod;
+    textureLoadMethod = method;
 }
 
 // @fnv 0x0043c410
-// src: COMMUNITY 0x0043c410
-int NiTexture_GetLoadMethod()
+unsigned int __cdecl NiTexture_GetLoadMethod()
 {
-    static __declspec(thread) int tls_data[0x29c / 4 + 1];
-    return tls_data[0x29c / 4];
+    return textureLoadMethod;
 }
 
 #include "../gamebryo2.2/corelibs/nimain/bstexturepalette_maps.h"
-BSFileEntryMap* DAT_011f4468;
 
 // @fnv 0x0043c4c0
-void GetNodePointer(NiNode* apNode, NiPointer<NiNode>& apNodePtr)
+void __cdecl FindTextureByEntry(const BSFileEntry* entry, NiPointer<NiTexture>& texture)
 {
-    apNodePtr = 0;
-    DAT_011f4468->BSEntryMap_GetAt(apNode, apNodePtr);
+    texture = nullptr;
+    DAT_011f4468->BSEntryMap_GetAt(entry, texture);
 }
 
-int __cdecl BSEntryMap_KeyToHashIndex(int);
-
-struct FUN_0043c4f0_shell
-{
-    void GetByKey(int, int, int);
-    void BSEntryMap_GetAt(int apEntry, int arValue);
-};
-
-// Computes a value from a1 via FUN_0043c530, then calls GetByKey with that value, a1 and a2.
 // @fnv 0x0043c4f0
-// src: COMMUNITY 0x0043c4f0
-// pdb: BSEntryMap::GetAt | BSTexturePalette.obj | retail, upstream name already matches, high
-// pdb params: apEntry, arValue
-// pdb locals: iindex
-void FUN_0043c4f0_shell::BSEntryMap_GetAt(int apEntry, int arValue)
+void BSFileEntryMap::BSEntryMap_GetAt(const BSFileEntry* entry, NiPointer<NiTexture>& texture)
 {
-    int v = BSEntryMap_KeyToHashIndex(apEntry);
-    GetByKey(v, apEntry, arValue);
+    GetByKey(Index(entry), entry, texture);
 }
 
 // @fnv 0x0043c530
-// src: COMMUNITY 0x0043c530
-unsigned int __cdecl BSEntryMap_KeyToHashIndex(unsigned int uiValue)
+unsigned BSFileEntryMap::Index(const BSFileEntry* entry)
 {
-    return (uiValue >> 4) % 1001;
+    return static_cast<unsigned>((reinterpret_cast<size_t>(entry) >> 4) % BucketCount);
 }
 
 struct FUN_0043c610_shell : public QueuedFile
@@ -1136,19 +1033,10 @@ void FUN_0043c610_shell::RunVirtualMethod28()
     (*(void(__thiscall**)(QueuedFile*))(*(int*)this + 0x28))(this);
 }
 
-struct FUN_0043c630_shell : public QueuedTexture
-{
-    bool QueuedTexture_GetInQueuedTextureMap();
-};
-
-bool __cdecl MLGetFlag_4(unsigned char);
-
 // @fnv 0x0043c630
-// src: COMMUNITY 0x0043c630
-// pdb: QueuedTexture::GetInQueuedTextureMap | ModelLoader.obj | debug, upstream name already matches, high
-bool FUN_0043c630_shell::QueuedTexture_GetInQueuedTextureMap()
+bool QueuedTexture::GetInQueuedTextureMap() const
 {
-    return MLGetFlag_4(*((unsigned char*)this + 0x34));
+    return (flags & InQueueMap) != 0;
 }
 
 void __cdecl SetFlagBit0(unsigned char, void*);
@@ -1572,16 +1460,7 @@ void FUN_0043e810_shell::ModelLoader_RemoveAnimIdleFromMap(AnimIdle* apAnimIdle)
     (*reinterpret_cast<Vtbl0043e810**>(reinterpret_cast<char*>(this) + 0x10))->v5(apAnimIdle);
 }
 
-namespace fnv_0043fad0 {
-
-// @fnv 0x0043fad0
-// src: XBOX_PDB 0x0043fad0
-// pdb: NiGeometry::GetSkinInstance | ModelLoader.obj | debug, upstream name already matches, high
-const char* __fastcall NiGeometry_GetSkinInstance(const char* pThis)
-{
-    return *(const BSStringT<char>*)(pThis + 0xbc);
-}
-}  // namespace fnv_0043fad0
+// 0043FAD0 is NiGeometry::GetSkinInstance (niskininstance.cpp).
 
 extern ProcessLists g_011d5a44;
 
@@ -1593,22 +1472,6 @@ unsigned char BSFaceGenManager_GetUseFaceGenHeads()
     return *g_011d5a44.GetLifeStateControlFlag();
 }
 
-struct FUN_00440490_shell : public NiAVObject
-{
-    void NiAVObject_SetScale(float);
-};
-
-float __cdecl NiAbs_00408820(float);
-
-// Stores the result of FUN_00408820(fScale) into the float at offset 0x64 of this object.
-// @fnv 0x00440490
-// src: XBOX_PDB 0x00440490
-// pdb: NiAVObject::SetScale | ModelLoader.obj | debug, upstream name already matches, high
-// pdb params: fScale
-void FUN_00440490_shell::NiAVObject_SetScale(float fScale)
-{
-    *(float*)((char*)this + 0x64) = NiAbs_00408820(fScale);
-}
 
 struct FUN_004405b0_S
 {
@@ -1687,23 +1550,12 @@ S4411* S4411::SetVtableAndProcessState_004411d0(int aiArg1, int aiArg2)
     return this;
 }
 
-__declspec(thread) char _tls_pad_00441290[0x25c];
-__declspec(thread) bool _tls_var_00441290;
-
-struct _FUN_00441290_shell
-{
-    bool SetTlsFlag(bool bVal);
-};
-
-// Stores bVal into the thread-local flag and returns its previous value.
 // @fnv 0x00441290
-// pdb: QueuedCharacter::AttachHeadParts | ModelLoader.obj | retail, object-file run extension, low
-// pdb locals: pcharacter, pbiped
-bool _FUN_00441290_shell::SetTlsFlag(bool abValue)
+bool ModelLoader::SetLoadTexturesDegraded(bool degraded)
 {
-    bool bOld = _tls_var_00441290;
-    _tls_var_00441290 = abValue;
-    return bOld;
+    bool previous = loadTexturesDegraded;
+    loadTexturesDegraded = degraded;
+    return previous;
 }
 
 extern int DAT_01016cec;
@@ -2392,33 +2244,6 @@ bool __fastcall BSPrecisionTimer_Check(__int64* pThis)
     return (BSPrecisionTimer_GetTimer() - pThis[0]) > pThis[1];
 }
 
-namespace fnv_00448f50 {
-typedef char _sizecheck_BSFileEntry[sizeof(BSFileEntry) == 16 ? 1 : -1];
-struct FUN_00448f50_shell : public ModelLoader
-{
-    void ModelLoader_RemoveQueuedTextureFromMap(BSFileEntry*);
-};
-
-struct _DummyVTable_00448f50
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5(BSFileEntry*);
-};
-
-// Calls the virtual method at vtable slot 5 on the object stored at this+0x20, passing apFileEntry.
-// @fnv 0x00448f50
-// src: XBOX_DEBUG_PDB 0x00448f50
-// pdb: ModelLoader::RemoveQueuedTextureFromMap | ModelLoader.obj | debug, call graph (shared callers), high
-// pdb params: apFileEntry
-void FUN_00448f50_shell::ModelLoader_RemoveQueuedTextureFromMap(BSFileEntry* apFileEntry)
-{
-    (*reinterpret_cast<_DummyVTable_00448f50**>(reinterpret_cast<char*>(this) + 0x20))->v5(apFileEntry);
-}
-}  // namespace fnv_00448f50
 
 // @fnv 0x00449050
 // src: COMMUNITY 0x00449050
@@ -3290,26 +3115,8 @@ void* __fastcall Object_InitializeCriticalSection_Thunk(void* apCriticalSection)
 }
 
 class NiObject;
-namespace fnv_0045bad0 {
-
-typedef char _sizecheck_NiRTTI[sizeof(NiRTTI) == 8 ? 1 : -1];
-
-struct FUN_0045baf0_helper
-{
-    bool IsEqual(const NiRTTI*) const;
-};
-
-// @fnv 0x0045bad0
-// src: XBOX_PDB 0x0045bad0
-// pdb: NiObject::IsExactKindOf | ModelLoader.obj | retail, upstream name already matches, high
-// pdb params: pkRTTI, pkObject
-bool __cdecl NiObject_IsExactKindOf(const NiRTTI* pkRTTI, const NiObject* pkObject)
-{
-    if (!pkObject)
-        return false;
-    return ((const FUN_0045baf0_helper*)pkObject)->IsEqual(pkRTTI);
-}
-}  // namespace fnv_0045bad0
+static_assert(sizeof(NiRTTI) == 2 * sizeof(void*));
+#include "../../include/NiObjectExactCheck.inl"
 
 struct Item
 {
@@ -3402,16 +3209,7 @@ const char* __fastcall GetStringAtOffset(const char* pThis)
 }
 }  // namespace fnv_00537bd0
 
-namespace fnv_005495f0 {
-
-// @fnv 0x005495f0
-// src: XBOX_PDB 0x005495f0
-// pdb: NiGeometry::GetModelData | ModelLoader.obj | debug, upstream name already matches, high
-const char* __fastcall NiGeometry_GetModelData(const char* pThis)
-{
-    return *(const BSStringT<char>*)(pThis + 0xb8);
-}
-}  // namespace fnv_005495f0
+// 005495F0 is the NiGeometry model-data accessor (niskininstance.cpp).
 
 // @fnv 0x00559450
 // src: GUESS 0x00559450 (confidence: low)
@@ -3440,32 +3238,6 @@ NiAVObject* FUN_005d8710_shell::VATS_GetVATSLight()
 unsigned int BSFileEntry::Size()
 {
     return iSize & 0x3fffffff;
-}
-
-NiRTTI* __fastcall _ref_00726070(NiRTTI*);
-struct NiObject_b
-{
-    virtual void v0();
-    virtual void v1();
-    virtual NiRTTI* GetRTTI();
-    bool NiObject_IsKindOf_006532c0(const NiRTTI* pkRTTI);
-};
-// Walks the RTTI chain from GetRTTI() and returns true if pkRTTI is found, otherwise false.
-// @fnv 0x006532c0
-// src: XBOX_PDB 0x006532c0
-// pdb: BSFaceGenMorphData::IsKindOf | BSFaceGenManager.obj | debug, object-file run extension, low
-// pdb params: pkRTTI
-// pdb locals: pkTmp
-bool NiObject_b::NiObject_IsKindOf_006532c0(const NiRTTI* pkRTTI)
-{
-    const NiRTTI* pkThis = GetRTTI();
-    while (pkThis)
-    {
-        if (pkThis == pkRTTI)
-            return true;
-        pkThis = _ref_00726070(const_cast<NiRTTI*>(pkThis));
-    }
-    return false;
 }
 
 class NiCollisionObject;
@@ -3589,79 +3361,26 @@ long __fastcall LockFreeMap_int64_NiPointer_BSTask_int64_DecrementCount(char* pO
     return InterlockedDecrement((volatile long*)(pObject + 0x18));
 }
 
-namespace fnv_0043c550 {
-struct FUN_0043c550_shell : public QueuedTexture
+void QueuedTexture::UnlinkFromQueue()
 {
-    void ApplyQueuedTexture();
-};
-
-struct TextureFileEntrySetter
-{
-    static void SetTexture(const char*, const BSFileEntry*);
-};
-struct H0 : public LocationDescriptor
-{
-    bool QueuedKF_GetAlreadyInKFMap();
-    bool QueuedTexture_GetInQueuedTextureMap();
-    void QueuedTexture_SetInQueuedTextureMap(int);
-    void RunVirtualMethod28();
-};
-struct HM
-{
-    void ModelLoader_RemoveQueuedTextureFromMap(BSFileEntry*);
-};
-// @fnv 0x0043c550
-// pdb: QueuedTexture::Finish | ModelLoader.obj | retail, vtable slot, high
-void FUN_0043c550_shell::ApplyQueuedTexture()
-{
-    if (!((H0*)this)->QueuedKF_GetAlreadyInKFMap() && (const char*)(*(BSStringT<char>*)((char*)this + 0x30)))
+    if (GetFileEntry() && GetInQueuedTextureMap())
     {
-        if (((H0*)this)->SetLocRef())
-            TextureFileEntrySetter::SetTexture((const char*)(*(BSStringT<char>*)((char*)this + 0x30)),
-                                               ((H0*)this)->SetLocRef());
-        else if (((Tile*)this)->GetParent())
-            TextureFileEntrySetter::SetTexture((const char*)(*(BSStringT<char>*)((char*)this + 0x30)), 0);
+        SetInQueuedTextureMap(false);
+        g_modelLoader->RemoveQueuedTextureFromMap(GetFileEntry());
     }
-    if (((H0*)this)->SetLocRef() && ((H0*)this)->QueuedTexture_GetInQueuedTextureMap())
-    {
-        ((H0*)this)->QueuedTexture_SetInQueuedTextureMap(0);
-        ((HM*)g_modelLoader)->ModelLoader_RemoveQueuedTextureFromMap(((H0*)this)->SetLocRef());
-    }
-    ((H0*)this)->RunVirtualMethod28();
 }
-}  // namespace fnv_0043c550
 
-struct UW
+// @fnv 0x0043c550
+void QueuedTexture::Finish()
 {
-    unsigned int v;
-};
-struct BW
-{
-    bool v;
-};
-// Sets or clears bit f.v in the bit array at self+0x20 and resets the value at self+0x38 when the bit changes.
-// @fnv 0x00441130
-// src: XBOX_PDB 0x00441130
-// pdb: BSShaderProperty::SetFlag | ModelLoader.obj | debug, upstream name already matches, high
-// pdb params: aiFlag, abSetFlag
-// pdb locals: uiindex, uibit, uimask
-void __fastcall BSShaderProperty_SetFlag(char* aiFlag, UW abSetFlag, BW abSet)
-{
-    unsigned int uiindex = abSetFlag.v >> 5;
-    unsigned int uibit = abSetFlag.v % 32;
-    unsigned int uimask = 1 << uibit;
-    if (abSet.v)
+    if (!(flags & Cached) && spTexture.m_pObject && (GetFileEntry() || GetFileName()))
     {
-        if (!(((unsigned int*)(aiFlag + 0x20))[uiindex] & uimask))
-            *(unsigned int*)(aiFlag + 0x38) = 0;
-        ((unsigned int*)(aiFlag + 0x20))[uiindex] |= uimask;
+        // The palette retains the key, not the task. If this request owns
+        // a snapshot, resolve the canonical key from the texture's path.
+        TextureFileEntrySetter::SetTexture(spTexture.m_pObject, GetFileEntry() == ownedEntry ? nullptr : GetFileEntry());
     }
-    else
-    {
-        if (((unsigned int*)(aiFlag + 0x20))[uiindex] & uimask)
-            *(unsigned int*)(aiFlag + 0x38) = 0;
-        ((unsigned int*)(aiFlag + 0x20))[uiindex] &= ~uimask;
-    }
+    UnlinkFromQueue();
+    OnChildCompletion();
 }
 
 struct Struct_008b7b70;
@@ -3677,11 +3396,6 @@ struct Hx
 {
     void QueuedReference_QueueMe();
 };
-struct MLa
-{
-    bool IsLoadTexturesDegraded();
-    bool SetTlsFlag(bool);
-};
 // @fnv 0x00441200
 // src: XBOX_PDB 0x00441200
 // pdb: QueuedActor::QueueMe | ModelLoader.obj | retail, upstream name already matches, high
@@ -3691,52 +3405,18 @@ void __fastcall QueuedActor_QueueMe(char* self)
     void** a = *(void***)(self + 0x28);
     bool b;
     ((void(__thiscall*)(void*))(*(void***)a)[0x260 / 4])(a);
-    b = ((MLa*)g_modelLoader)->IsLoadTexturesDegraded();
+    b = g_modelLoader->IsLoadTexturesDegraded();
     if ((void*)a != g_thePlayer && !((A9*)a)->Actor_CheckHighDetail())
-        ((MLa*)g_modelLoader)->SetTlsFlag(true);
+        g_modelLoader->SetLoadTexturesDegraded(true);
     if (Actor_IsCrippled((Struct_008b7b70*)a))
         ((A9*)a)->Actor_QueueReplacementLocomotion(1, self);
     ((Hx*)self)->QueuedReference_QueueMe();
-    ((MLa*)g_modelLoader)->SetTlsFlag(b);
+    g_modelLoader->SetLoadTexturesDegraded(b);
 }
 
 void __cdecl Deallocate(void*);
-namespace p07 {
-struct DtorStandIn
-{
-    void FUN_0083dec0();
-};
-struct DelStandIn
-{
-    void* FUN_0043be30(unsigned int flags);
-};
-// Calls the destructor on this object, frees it when flags has bit 0 set, and returns this.
-// @fnv 0x0043be30
-// pdb: QueuedTexture::`scalar deleting destructor' | ModelLoader.obj | retail, vtable slot, high
-void* DelStandIn::FUN_0043be30(unsigned int flags)
-{
-    ((DtorStandIn*)this)->FUN_0083dec0();
-    if (flags & 1)
-        Deallocate(this);
-    return this;
-}
-}
-
-namespace p07 {
-struct FUN_0043bf80 : QueuedFileEntry
-{
-    NP np;
-    virtual ~FUN_0043bf80();
-};
-// Destructor for the object; destroys the embedded NP member and the base subobject.
-// @fnv 0x0043bf80
-// pdb: Model::ModManualRefCount | ModelLoader.obj | retail, object-file run extension, low
-// pdb note: debug build links it to QueuedTexture::~QueuedTexture
-// pdb params: aiVal
-// pdb locals: iCount
-FUN_0043bf80::~FUN_0043bf80()
-{}
-}
+// @fnv 0x0043bf80 (the compiler also supplies the deleting destructor at 0043BE30)
+QueuedTexture::~QueuedTexture() = default;
 
 namespace fnv_0043c800 {
 void __cdecl Deallocate(void*);
@@ -4212,48 +3892,24 @@ FUN_0043baf0::FUN_0043baf0(const char* name, int aiArg)
 }
 }  // namespace fnv_0043baf0
 
-namespace fnv_0043bd10 {
 bool __cdecl CleanPath(const char*, char*, unsigned int);
 
-struct FUN_0043bd10 : public QueuedFileEntry
-{
-    GO go;
-    bool flag;
-    FUN_0043bd10(const char* apFileName, int aePriority);
-    virtual ~FUN_0043bd10();
-};
 // @fnv 0x0043bd10
-// pdb: QueuedTexture::QueuedTexture | ModelLoader.obj | debug, object-file run extension, low
-// pdb params: apFileName, aePriority
-// pdb locals: pstandardPath
-FUN_0043bd10::FUN_0043bd10(const char* apFileName, int aePriority) : QueuedFileEntry(aePriority), go(0)
+QueuedTexture::QueuedTexture(const char* name, int priority)
+    : QueuedFileEntry(priority), spTexture(nullptr), flags(0)
 {
-    char szStandardPath[260];
-    flag = false;
-    CleanPath(apFileName, szStandardPath, 260);
-    SetFileName_00c3cee0(szStandardPath);
+    char path[260];
+    CleanPath(name, path, sizeof(path));
+    SetFileName_00c3cee0(path);
     LookupFileEntryByArchive(1);
 }
-}  // namespace fnv_0043bd10
 
-namespace fnv_0043be60 {
-struct GeometryRelatedType;
-
-struct FUN_0043be60 : public QueuedFileEntry
-{
-    GO go;
-    char flag;
-    FUN_0043be60(GeometryRelatedType*, int);
-};
 // @fnv 0x0043be60
-// pdb: QueuedTexture::QueuedTexture | ModelLoader.obj | debug, object-file gap fill, medium
-// pdb params: apFileEntry, aePriority
-FUN_0043be60::FUN_0043be60(GeometryRelatedType* shader, int arg) : QueuedFileEntry(arg), go(0)
+QueuedTexture::QueuedTexture(BSFileEntry* entry, int priority)
+    : QueuedFileEntry(priority), spTexture(nullptr), flags(0)
 {
-    flag = 0;
-    SetFileEntry(reinterpret_cast<::BSFileEntry*>(shader));
+    SetFileEntry(entry);
 }
-}  // namespace fnv_0043be60
 
 namespace fnv_0043c6e0 {
 // Use the model pointer so exception unwinding releases Model, not NiAVObject.
@@ -4942,82 +4598,6 @@ bool __fastcall ReleaseAllObjects(char* self)
 }
 }  // namespace fnv_00448c10
 
-namespace fnv_00448ed0 {
-typedef char _sizecheck_BSFileEntry[sizeof(BSFileEntry) == 16 ? 1 : -1];
-struct FUN_00448ed0_shell : public ModelLoader
-{
-    bool InsertQueuedTexture(BSFileEntry*, QueuedTexture*);
-};
-
-struct GlobalObject_00528cb0
-{
-    int value;
-    GlobalObject_00528cb0(int);
-    ~GlobalObject_00528cb0();
-};
-struct QueuedTextureMapStandIn
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual bool Insert(BSFileEntry*, GlobalObject_00528cb0*, int);
-};
-// Wraps apQueuedTexture in a GlobalObject_00528cb0 and inserts apFileEntry with it into the map at this+0x20, returning the insert result.
-// @fnv 0x00448ed0
-// pdb: ModelLoader::AddQueuedTextureToMap | ModelLoader.obj | debug, object-file gap fill, medium
-// pdb params: apFileEntry, apQueuedTexture
-// pdb locals: bresult
-bool FUN_00448ed0_shell::InsertQueuedTexture(BSFileEntry* apFileEntry, QueuedTexture* apQueuedTexture)
-{
-    bool bresult;
-    {
-        GlobalObject_00528cb0 obj((int)apQueuedTexture);
-        bresult = (*(QueuedTextureMapStandIn**)((char*)this + 0x20))->Insert(apFileEntry, &obj, 0);
-    }
-    return bresult;
-}
-}  // namespace fnv_00448ed0
-
-namespace fnv_00448f80 {
-struct Flt
-{
-    operator unsigned int() const;
-};
-struct GlobalObject_00528cb0 : public Flt
-{
-    GlobalObject_00528cb0(int);
-    ~GlobalObject_00528cb0();
-    void* pObj;
-};
-struct Target
-{
-    virtual void v0();
-    virtual void v1();
-    virtual bool Test(void*, void*);
-};
-struct Holder
-{
-    unsigned int ModelLoader_GetQueuedTextureFromMap(void* apFileEntry);
-    char pad[0x20];
-    Target* pTarget;
-};
-
-// @fnv 0x00448f80
-// src: COMMUNITY 0x00448f80
-// pdb: ModelLoader::GetQueuedTextureFromMap | ModelLoader.obj | retail, upstream name already matches, high
-// pdb params: apFileEntry
-// pdb locals: sptexture
-unsigned int Holder::ModelLoader_GetQueuedTextureFromMap(void* apFileEntry)
-{
-    GlobalObject_00528cb0 iter(0);
-    if (pTarget->Test(apFileEntry, &iter))
-    {
-        return iter;
-    }
-    return 0;
-}
-}  // namespace fnv_00448f80
 
 struct VecAllocBase
 {
@@ -5125,26 +4705,11 @@ int __cdecl NiGlobalStringTable_GetString(int* kHandle)
     return *kHandle;
 }
 
-struct AbstractHeapLogger;
-extern AbstractHeapLogger* DAT_011f6388;
-
 // @fnv 0x0043bce0
 bool IsHeapLoggerPresent()
 {
-    return DAT_011f6388 != 0;
+    return BSCoreMessage::Get() != nullptr;
 }
-
-namespace fnv_0043bd00 {
-struct AbstractHeapLogger;
-extern AbstractHeapLogger* DAT_011f6388;
-
-// @fnv 0x0043bd00
-// src: COMMUNITY 0x0043bd00
-AbstractHeapLogger* BSCoreMessage_GetInstance()
-{
-    return DAT_011f6388;
-}
-}  // namespace fnv_0043bd00
 
 void _Deallocate(void*);
 
@@ -5165,7 +4730,9 @@ void* FUN_0051d400_shell::DeleteIfFlagged(unsigned int flags)
 }
 
 void QueuedTreeBillboard::ApplyQueuedTexture()
-{}
+{
+    QueuedTexture::Finish();
+}
 
 // @fnv 0x0043d670
 // pdb: QueuedTreeBillboard::Finish | ModelLoader.obj | retail, vtable slot, high
@@ -5969,19 +5536,13 @@ void __thiscall FUN_0044df00Class::ClearLowBit_Thunk()
     ClearLowBit();
 }
 
-void __cdecl MLSetFlag_2(unsigned char, void*);
-struct FUN_0043c0d0_class
-{
-    void __thiscall QueuedTexture_SetLoadDegraded(unsigned char);
-};
-// Passes a to FUN_0044ae60 together with the pointer at this+0x34.
 // @fnv 0x0043c0d0
-// src: XBOX_DEBUG_PDB 0x0043c0d0
-// pdb: QueuedTexture::SetLoadDegraded | ModelLoader.obj | debug, call graph (shared callers), high
-// pdb params: abValue
-void __thiscall FUN_0043c0d0_class::QueuedTexture_SetLoadDegraded(unsigned char abValue)
+void QueuedTexture::SetLoadDegraded(bool value)
 {
-    MLSetFlag_2(abValue, reinterpret_cast<char*>(this) + 0x34);
+    if (value)
+        flags |= Degraded;
+    else
+        flags &= ~Degraded;
 }
 
 namespace fnv_0043c960 {
@@ -6388,10 +5949,6 @@ struct FUN_00978890_m
     unsigned char GetKey();
     BSFileEntry** _ref_00726070();
 };
-struct Loader_S
-{
-    void QueueTextureFile(BSFileEntry*, int, QueuedFile*);
-};
 
 struct SwapNode_0043cb50
 {
@@ -6433,7 +5990,7 @@ void FUN_0043cb50_shell::QueueTextureFiles(FileEntryList* apTextureList)
             for (unsigned int i = 0; i < itextureCount; i++)
             {
                 if (papFileEntries[i])
-                    ((Loader_S*)g_modelLoader)->QueueTextureFile(papFileEntries[i], IOTask_GetIOTaskPriority(), this);
+                    g_modelLoader->QueueTexture(papFileEntries[i], IOTask_GetIOTaskPriority(), this);
             }
         }
     }
@@ -7751,97 +7308,19 @@ void BackgroundCloneThread::RunBackgroundClone()
     }
 }
 
-namespace fnv_00443540 {
-typedef char _sizecheck_BSFileEntry[sizeof(BSFileEntry) == 16 ? 1 : -1];
-struct FUN_00443540_shell : public ModelLoader
-{
-    bool ModelLoader_ReuseQueuedTexture(BSFileEntry*, int, QueuedFile*);
-};
-
-struct QHeadPtr
-{
-    ~QHeadPtr();
-    void* m_pObject;
-};
-struct Flt : QHeadPtr
-{
-    operator unsigned int();
-};
-struct QueueObj : Flt
-{
-    QueueObj(int);
-};
-struct S_00448f80
-{
-    int ModelLoader_GetQueuedTextureFromMap(BSFileEntry*);
-};
-struct S_0084e3a0
-{
-    int _ref_0084e3a0();
-};
-struct FUN_00449190_cls
-{
-    bool BSTask_int64_SwitchState(int, int);
-};
-struct FUN_0043c3d0_shell
-{
-    bool QueuedTexture_GetLoadDegraded();
-};
-struct MLa
-{
-    bool IsLoadTexturesDegraded();
-};
-struct Q_0043c050
-{
-    bool QueuedTexture_SetLoadDegraded(bool);
-};
-struct S_00c3c7e0
-{
-    void QueuedFile_AddAdditionalParent(QueuedFile*);
-};
-struct V_00443540
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void SetPriority(int);
-};
-
 // @fnv 0x00443540
-// src: COMMUNITY 0x00443540
-// pdb: ModelLoader::ReuseQueuedTexture | ModelLoader.obj | retail, upstream name already matches, high
-// pdb params: apTextureFileEntry, aePriority, apParent
-// pdb locals: spexistingQueuedTexture, estate
-bool FUN_00443540_shell::ModelLoader_ReuseQueuedTexture(BSFileEntry* apTextureFileEntry, int aePriority, QueuedFile* apParent)
+bool ModelLoader::ReuseQueuedTexture(BSFileEntry* entry, int priority, QueuedFile* parent)
 {
-    QueueObj spexistingQueuedTexture(((S_00448f80*)this)->ModelLoader_GetQueuedTextureFromMap(apTextureFileEntry));
-    if (spexistingQueuedTexture)
-    {
-        int estate = ((S_0084e3a0*)(unsigned int)spexistingQueuedTexture)->_ref_0084e3a0();
-        if (estate < 3 && ((FUN_00449190_cls*)(unsigned int)spexistingQueuedTexture)->BSTask_int64_SwitchState(estate, 2))
-        {
-            if (((FUN_0043c3d0_shell*)(unsigned int)spexistingQueuedTexture)->QueuedTexture_GetLoadDegraded() &&
-                !((MLa*)this)->IsLoadTexturesDegraded())
-                ((Q_0043c050*)(unsigned int)spexistingQueuedTexture)->QueuedTexture_SetLoadDegraded(false);
-            if (apParent)
-                ((S_00c3c7e0*)(unsigned int)spexistingQueuedTexture)->QueuedFile_AddAdditionalParent(apParent);
-            if (((FUN_00449190_cls*)(unsigned int)spexistingQueuedTexture)->BSTask_int64_SwitchState(2, estate))
-            {
-                if (((IOTask*)(unsigned int)spexistingQueuedTexture)->IOTask_GetIOTaskPriority() > aePriority)
-                    ((V_00443540*)(unsigned int)spexistingQueuedTexture)->SetPriority(aePriority);
-                else
-                    ((ModelLoaderIOOperations*)DAT_01202d98)->BSTaskManager_int64_ForceSignal();
-                return true;
-            }
-        }
-    }
-    return false;
+    NiPointer<QueuedFile> existing = GetQueuedTextureFromMap(entry);
+    if (!existing.m_pObject)
+        return false;
+    return DAT_01202d98->ReuseTask(existing.m_pObject, priority, parent, IsLoadTexturesDegraded(),
+        [](QueuedFile* task, bool degraded) {
+            auto* texture = static_cast<QueuedTexture*>(task);
+            if (!degraded && texture->GetLoadDegraded())
+                texture->SetLoadDegraded(false);
+        });
 }
-}  // namespace fnv_00443540
 
 class NiControllerSequence;
 class TESAnimGroup;
@@ -8527,26 +8006,11 @@ BSFile* QueuedFileEntry::GetFile(int aeArchiveTypeIndex, int aeArchiveType)
     return pFile;
 }
 
-// QueuedTexture.h lacks the 0x0043c650 Cancel override; this adapter declares only that operation, with no layout copy.
-struct TextureCancellationOperations : QueuedTexture
-{
-    void CancelTexture(int aePreviousState, void* apTaskOwner);
-};
-
 // @fnv 0x0043c650
-// pdb: QueuedTexture::Cancel | ModelLoader.obj | retail, vtable slot, high
-// pdb params: aePreviousState, apTaskOwner
-void TextureCancellationOperations::CancelTexture(int aePreviousState, void* apTaskOwner)
+void QueuedTexture::Cancel(BS_TASK_STATE previous, void* owner)
 {
-    QueuedFile_Cancel(aePreviousState, reinterpret_cast<RefObj*>(apTaskOwner));
-    if (GetFileEntry())
-    {
-        if (reinterpret_cast<FUN_0043c630_shell*>(this)->QueuedTexture_GetInQueuedTextureMap())
-        {
-            reinterpret_cast<FUN_0043c100_shell*>(this)->QueuedTexture_SetInQueuedTextureMap(false);
-            g_modelLoader->ForwardToVTableSlot(GetFileEntry());
-        }
-    }
+    QueuedFile::Cancel(previous, owner);
+    UnlinkFromQueue();
 }
 
 struct FUN_00449130_s
@@ -8899,12 +8363,6 @@ struct FNStub
     char* GetFullName();
 };
 
-struct ModelLoaderQueueTexture : ModelLoader
-{
-    void QueueModelFilePath(const char*, int, QueuedFile*);
-};
-
-bool __cdecl CleanPath(const char*, char*, unsigned int);
 
 }  // namespace fnv_0043d910
 
@@ -10253,7 +9711,6 @@ struct Node4
 struct Node5
 {
     int FUN_00441110();
-    void BSShaderProperty_SetFlag(int, int);
 };
 void __cdecl FUN_00b57e30(Node3*, int, int);
 struct Owner
@@ -10305,8 +9762,9 @@ void Owner::QueuedTree_UseDistant3D()
                             : 0;
         if (action)
         {
-            action->BSShaderProperty_SetFlag(13, 1);
-            action->BSShaderProperty_SetFlag(22, 1);
+            auto* shader = reinterpret_cast<BSShaderProperty*>(action);
+            shader->SetFlag(13, 1);
+            shader->SetFlag(22, 1);
         }
         vfn_34(node2);
     }
@@ -11407,10 +10865,7 @@ class LoaderNode;
 class LoaderEntryA;
 class LoaderEntryB;
 
-extern unsigned char DAT_011f36bc;
-extern unsigned char DAT_011f36e4;
 
-void* __cdecl NiObject_DynamicCast(void* key, LoaderNode* node);
 
 class LoaderEntryA
 {
@@ -11446,8 +10901,9 @@ void FUN_004f05c0_cls::ApplyFlagsToEntries(unsigned int flags)
 {
     for (LoaderNode* node = First(); node != 0; node = node->Next())
     {
-        LoaderEntryA* a = (LoaderEntryA*)NiObject_DynamicCast(&DAT_011f36bc, node);
-        LoaderEntryB* b = (LoaderEntryB*)NiObject_DynamicCast(&DAT_011f36e4, node);
+        auto* object = reinterpret_cast<NiObject*>(node);
+        auto* a = reinterpret_cast<LoaderEntryA*>(::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, object));
+        auto* b = reinterpret_cast<LoaderEntryB*>(::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTread, object));
         if (a != 0)
         {
             a->Method(flags);
@@ -11894,7 +11350,6 @@ struct QueryObject
     QueryResult* __thiscall TESNPC_GetRace(QueryObject*, char*);
     QueryResult* __thiscall TESNPC_GetRace(QueryObject*, char*, char*);
 };
-extern "C" void __cdecl BSTexturePalette_RemoveTexture_0(char*);
 // @fnv 0x006570e0
 // src: COMMUNITY 0x006570e0
 // pdb: BSFaceGenManager::ClearBodyTexturesFromPalette | BSFaceGenManager.obj | retail, upstream name already matches, high
@@ -12160,7 +11615,7 @@ bool NiStream::BSStream_Load(const char* apFileName, BSFile* apFile)
     return result;
 }
 
-// FUN_0043ace0 worker2 a2run3 A1: NiSortAdjustNode drop m_a8 (pack NiMemObject is 1B, +4 align -> 42 fields = 0xac alloc like ORIG)
+// PC 0x0043ace0 allocates ordinary 0xac-byte NiNode wrappers.
 int __cdecl BSstrlen(const char*);
 void* __cdecl FormHeap_Allocate(unsigned int);
 int __cdecl FUN_00406d30(char*, unsigned int, const char*);
@@ -12191,10 +11646,6 @@ extern int DAT_011f36ac;
 struct SubRef
 {
     void FUN_0066b0d0(void*);
-};
-struct SortObj
-{
-    SortObj* FUN_00a5ecb0(unsigned int);
 };
 
 struct PropObj
@@ -12359,7 +11810,7 @@ struct ThisS
     void Model_InitModel(const char* apFilename, BSStream* apStream, unsigned char abPrepareObject, unsigned char abFaceGenModel);
 };
 
-// Copies a0 into m_buf, builds m_sub from a1's elements (wrapping in a NiSortAdjustNode when needed), and applies property/control updates.
+// Copies a0 into m_buf, builds m_sub from a1's elements (wrapping in a NiNode when needed), and applies property/control updates.
 // @fnv 0x0043ace0
 // src: XBOX_PDB 0x0043ace0
 // pdb: Model::InitModel | ModelLoader.obj | retail, string-set bridge, high
@@ -12422,8 +11873,7 @@ void ThisS::Model_InitModel(const char* apFilename, BSStream* apStream, unsigned
                                                                         if (x1 != 0 &&
                                                                             WildCard_Match((int)x1, DAT_0101666c))
                                                                         {
-                                                                            m_sub.FUN_0066b0d0(
-                                                                                (SortObj*)new NiSortAdjustNode(0));
+                                                                            m_sub.FUN_0066b0d0(new NiNode(0));
                                                                             ((BigV*)Modelloader_GetReferencedThis((int*)&m_sub))
                                                                                 ->vF8(0, elem);
                                                                         }
@@ -12450,9 +11900,7 @@ void ThisS::Model_InitModel(const char* apFilename, BSStream* apStream, unsigned
                                                                                     pForm = elem;
                                                                                     if (Modelloader_GetReferencedThis((int*)&m_sub) == 0)
                                                                                     {
-                                                                                        m_sub.FUN_0066b0d0(
-                                                                                            (SortObj*)new NiSortAdjustNode(
-                                                                                                0));
+                                                                                        m_sub.FUN_0066b0d0(new NiNode(0));
                                                                                     }
                                                                                     ((BigV*)Modelloader_GetReferencedThis((int*)&m_sub))
                                                                                         ->vF8(iDynIndex++, pForm);
@@ -13394,7 +12842,6 @@ struct AttachNode
 {
     void NiAVObject_SetTranslate(const NiPoint3* pkPos);
     void SetRotate_0043fa80(const NiMatrix3& kRot);
-    void NiAVObject_SetScale(float fScale);
 };
 struct ActorV_S
 {
@@ -13561,7 +13008,7 @@ void FUN_00440310_shell::QueuedReference_AttachDistant3D(AttachNode* apNode)
 {
     apNode->NiAVObject_SetTranslate(m_pkRef->GetPos());
     apNode->SetRotate_0043fa80(m_pkRef->TESObjectREFR_GetOrientation());
-    apNode->NiAVObject_SetScale(((ActorV_S*)m_pkRef)->GetScale());
+    reinterpret_cast<::NiAVObject*>(apNode)->NiAVObject_SetScale(((ActorV_S*)m_pkRef)->GetScale());
     if (TESMain_GetThread(g_osGlobals) == gm_GetCurrentThreadId())
     {
         m_pkRef->TESObjectREFR_Set3DSimple(apNode);
@@ -15695,15 +15142,12 @@ struct Obj3
     Fixed3& GetName();
     NiPoint3& Position();
     NiMatrix3& Rotation();
-    float Scale();
     bool HasCollision();
     void AssignReference(Ref3*);
     bool Cleanup();
     void Clear();
     void SetPos(const NiPoint3&);
     void SetRot(const NiMatrix3*);
-    void SetScale(float);
-    void Post();
     void Update(Update3&);
 };
 struct Proc3
@@ -16728,7 +16172,7 @@ void Ref3::TESObjectREFR_Set3D(Obj3* apObject, bool abTestProcessLevel)
             }
             e = ((Obj3*)oldVar)->Position();
             rotation4 = ((Obj3*)oldVar)->Rotation();
-            scale4 = ((Obj3*)oldVar)->Scale();
+            scale4 = reinterpret_cast<::NiAVObject*>(static_cast<Obj3*>(oldVar))->GetLocalScale();
         }
         FUN_00450b80(0)->RemoveObject(oldVar);
         if (IsSpecial())
@@ -16847,10 +16291,10 @@ void Ref3::TESObjectREFR_Set3D(Obj3* apObject, bool abTestProcessLevel)
     {
         apObject->SetPos(e);
         apObject->SetRot(&rotation4);
-        apObject->SetScale(scale4);
+        reinterpret_cast<::NiAVObject*>(apObject)->NiAVObject_SetScale(scale4);
         parentTmp->Attach(apObject, true);
         bhkNiCollisionObject_ResetSim(apObject, true);
-        apObject->Post();
+        reinterpret_cast<NiAVObject*>(apObject)->UpdateProperties();
         Update3 update(0.0f, false, false);
         apObject->Update(update);
     }
@@ -17420,80 +16864,35 @@ void C43::QueuedModel_Finish()
 }
 }  // namespace fnv_0043d180
 
-class NodePointer
+// Cached textures do not run another IO job. A high-quality request
+// for a degraded texture must still pass through the queue.
+static bool NeedsTextureLoad(ModelLoader& loader, NiTexture* texture)
 {
-    NiNode* node;
+    return !texture || (texture->NiTexture_GetTextureQualityLevel() == 3 && !loader.IsLoadTexturesDegraded());
+}
 
-  public:
-    NodePointer(NiNode*);
-    operator NiNode*() const;
-    ~NodePointer();
-};
-class TextureTask : public QueuedFile
+static bool NotifyTextureParent(NiTexture* texture, int priority, QueuedFile* parent)
 {
-  public:
-    unsigned int unk28;
-    unsigned int unk2c;
-    NiNode* model;
-    bool loaded;
-    TextureTask(BSFileEntry*, int);
-    TextureTask(NiNode*, int);
-    void SetParent(QueuedFile*);
-};
-class TextureTaskPointer
-{
-    TextureTask* task;
+    if (!parent)
+        return false;
+    NiPointer<QueuedFile> request(new QueuedTexture(texture, priority));
+    request.m_pObject->SetParent(parent);
+    request.m_pObject->OnChildCompletion();
+    return true;
+}
 
-  public:
-    TextureTaskPointer(TextureTask*);
-    ~TextureTaskPointer();
-    TextureTask* operator->() const;
-};
-class TextureNodeInfo
-{
-  public:
-    int NiTexture_GetTextureQualityLevel();
-};
-void __cdecl GetNodePointer(BSFileEntry*, NodePointer&);
-void* __cdecl operator new(unsigned int);
-class TextureLoader
-{
-  public:
-    bool IsLoadTexturesDegraded();
-    bool ModelLoader_ReuseQueuedTexture(BSFileEntry*, int, QueuedFile*);
-    bool QueueTextureLoad(BSFileEntry*, int, QueuedFile*);
-};
-// Loads the file's node; if it is a usable model it queues a TextureTask for the node, otherwise falls back to FUN_00443540 or queues a TextureTask for the file.
 // @fnv 0x00443af0
-// pdb: ModelLoader::QueueTexture | ModelLoader.obj | retail, call graph (shared callers), high
-// pdb params: apTextureFileName, aePriority, apParent
-// pdb locals: sptexture, directoryHash, pfileEntry, pstandardPath, spqueuedTexture, fileHash, bqueueAnyway
-bool TextureLoader::QueueTextureLoad(BSFileEntry* apTextureFileEntry, int aePriority, QueuedFile* apParent)
+bool ModelLoader::QueueTexture(BSFileEntry* entry, int priority, QueuedFile* parent)
 {
-    NodePointer node(0);
-    GetNodePointer(apTextureFileEntry, node);
-    if ((NiNode*)node)
-    {
-        bool skip = false;
-        if (((TextureNodeInfo*)(NiNode*)node)->NiTexture_GetTextureQualityLevel() == 3 && !IsLoadTexturesDegraded())
-            skip = true;
-        if (!skip)
-        {
-            if (apParent)
-            {
-                TextureTaskPointer request(new TextureTask((NiNode*)node, aePriority));
-                request->SetParent(apParent);
-                request->OnChildCompletion();
-                return true;
-            }
-            return false;
-        }
-    }
-    if (ModelLoader_ReuseQueuedTexture(apTextureFileEntry, aePriority, apParent))
+    NiPointer<NiTexture> texture(nullptr);
+    FindTextureByEntry(entry, texture);
+    if (!NeedsTextureLoad(*this, texture.m_pObject))
+        return NotifyTextureParent(texture.m_pObject, priority, parent);
+    if (ReuseQueuedTexture(entry, priority, parent))
         return true;
-    TextureTaskPointer request(new TextureTask(apTextureFileEntry, aePriority));
-    request->SetParent(apParent);
-    request->DispatchToManager();
+    NiPointer<QueuedFile> request(new QueuedTexture(entry, priority));
+    request.m_pObject->SetParent(parent);
+    request.m_pObject->DispatchToManager();
     return true;
 }
 
@@ -17803,120 +17202,29 @@ void FUN_00448620_cls::ModelLoader_ClearUnusedModels(bool abMemoryPass)
 }
 }  // namespace fnv_00448620
 
-namespace fnv_004436c0 {
-struct NiObjQ
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    void FUN_00443aa0(void* p);
-    int NiTexture_GetTextureQualityLevel();
-};
-struct SPBaseQ
-{
-    NiObjQ* m_p;
-    NiObjQ* Modelloader_GetReferencedThis();
-};
-struct FUN_00633c90 : SPBaseQ
-{
-    FUN_00633c90(NiObjQ* p);
-    ~FUN_00633c90();
-};
-struct FUN_00528cb0 : SPBaseQ
-{
-    FUN_00528cb0(NiObjQ* p);
-    ~FUN_00528cb0();
-    FUN_00528cb0& AssignTaskReference(NiObjQ* p);
-};
-struct FUN_0043bef0 : NiObjQ
-{
-    char pad[0x34];
-    FUN_0043bef0(NiObjQ* p, void* q);
-};
-struct FUN_0043be60 : NiObjQ
-{
-    char pad[0x34];
-    FUN_0043be60(void* p, void* q);
-};
-struct FUN_0043bd10 : NiObjQ
-{
-    char pad[0x34];
-    FUN_0043bd10(const char* p, void* q);
-};
-struct FUN_006815c0
-{
-    int m0, m4;
-    FUN_006815c0();
-};
-void __cdecl FindTextureByPath(const char* s, FUN_00633c90* p);
-void __cdecl FUN_00af4200(const char* apInPath, char* buf, unsigned int aiOutSize);
-void __cdecl HashPathComponents(char* buf, FUN_006815c0* a, FUN_006815c0* b);
-void* __cdecl FindFileEntryInArchives(int n, FUN_006815c0* a, FUN_006815c0* b, char* buf);
-class FUN_004436c0_Class
-{
-  public:
-    bool IsLoadTexturesDegraded();
-    bool ModelLoader_ReuseQueuedTexture(void* p, void* q, void* r);
-    bool LoadTexture(const char* pcName, void* p2, void* p3);
-};
-// Looks up pcName, then either configures a found object or searches archives and constructs another object.
 // @fnv 0x004436c0
-// pdb: ModelLoader::QueueTexture | ModelLoader.obj | retail, call graph (shared callers), medium
-// pdb note: debug build links it to BSShaderBloodSplatterProperty::LoadTexture
-// pdb params: apTextureFileName, aePriority, apParent
-// pdb locals: sptexture, directoryHash, pfileEntry, pstandardPath, spqueuedTexture, fileHash, bqueueAnyway
-bool FUN_004436c0_Class::LoadTexture(const char* pcName, void* p2, void* p3)
+bool ModelLoader::QueueTexture(const char* name, int priority, QueuedFile* parent)
 {
-    FUN_00633c90 spA5(0);
-    FindTextureByPath(pcName, &spA5);
-    if (spA5.Modelloader_GetReferencedThis())
-    {
-        bool bSkip = false;
-        if (spA5.Modelloader_GetReferencedThis()->NiTexture_GetTextureQualityLevel() == 3 && !IsLoadTexturesDegraded())
-            bSkip = true;
-        if (!bSkip)
-        {
-            if (p3)
-            {
-                FUN_00528cb0 spB4(new FUN_0043bef0(spA5.Modelloader_GetReferencedThis(), p2));
-                spB4.Modelloader_GetReferencedThis()->FUN_00443aa0(p3);
-                spB4.Modelloader_GetReferencedThis()->v28();
-                return true;
-            }
-            return false;
-        }
-    }
-    char acPath7[0x104];
-    FUN_00af4200(pcName, acPath7, 0x104);
-    FUN_006815c0 kA;
-    FUN_006815c0 kB;
-    HashPathComponents(acPath7, &kA, &kB);
-    void* pRes_ = FindFileEntryInArchives(1, &kA, &kB, acPath7);
-    if (pRes_ && ModelLoader_ReuseQueuedTexture(pRes_, p2, p3))
+    NiPointer<NiTexture> texture(nullptr);
+    FindTextureByPath(name, &texture.m_pObject);
+    if (!NeedsTextureLoad(*this, texture.m_pObject))
+        return NotifyTextureParent(texture.m_pObject, priority, parent);
+
+    char path[260];
+    CleanPath(name, path, sizeof(path));
+    FileNameHash directory, file;
+    FileNameHash::CreateDirectoryAndFileHashes(path, directory, file);
+    BSFileEntry* entry = ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX_TEXTURES, directory, file, path);
+    if (entry && ReuseQueuedTexture(entry, priority, parent))
         return true;
-    FUN_00528cb0 spC4(0);
-    if (pRes_)
-    {
-        spC4.AssignTaskReference(new FUN_0043be60(pRes_, p2));
-        reinterpret_cast<QueuedFileEntry*>(spC4.Modelloader_GetReferencedThis())->SetFileName_00c3cee0(acPath7);
-    }
-    else
-    {
-        spC4.AssignTaskReference(new FUN_0043bd10(pcName, p2));
-    }
-    spC4.Modelloader_GetReferencedThis()->FUN_00443aa0(p3);
-    spC4.Modelloader_GetReferencedThis()->v20();
+
+    NiPointer<QueuedFile> request(entry ? new QueuedTexture(entry, priority) : new QueuedTexture(name, priority));
+    if (entry)
+        static_cast<QueuedTexture*>(request.m_pObject)->SetFileName_00c3cee0(path);
+    request.m_pObject->SetParent(parent);
+    request.m_pObject->DispatchToManager();
     return true;
 }
-}  // namespace fnv_004436c0
 
 namespace fnv_00447980 {
 struct QIdle
@@ -18503,22 +17811,10 @@ FUN_00c3b970_cls& FUN_00c3b970_cls::AssignReferencedObject(NiRefObject* apRefObj
     return *this;
 }
 
-NiNode* __fastcall FUN_0059bb30(NiAVObject* object);
-
-struct ParentByteQuery : NiAVObject
-{
-
-    int NiTexture_GetTextureQualityLevel();
-};
-
-// Returns FUN_0043c470() on the parent returned by FUN_0059bb30, or 0 if no parent exists.
 // @fnv 0x0043c430
-// src: COMMUNITY 0x0043c430
-int ParentByteQuery::NiTexture_GetTextureQualityLevel()
-
+int NiTexture::NiTexture_GetTextureQualityLevel()
 {
-
-    return FUN_0059bb30(this) ? reinterpret_cast<NiAVObject*>(&FUN_0059bb30(this)->GetTranslate_0043c490())->EvaluateValue_0043c470() : 0;
+    return m_pkRendererData ? m_pkRendererData->DegradePriorityRange[3] : 0;
 }
 
 struct CharacterClone : public QueuedCharacter
@@ -18663,12 +17959,10 @@ bool __thiscall QueuedReplacementKF::GetDescription_0043ea00(char* apDescription
 }
 
 // @fnv 0x0043c6b0
-// src: XBOX_PDB 0x0043c6b0
-// pdb: QueuedTexture::GetDescription | ModelLoader.obj | debug, upstream name already matches, high
-// pdb params: apDescription, aiBufferSize
-bool QueuedTreeModel::QueuedTexture_GetDescription(char* apDescription, unsigned int aiBufferSize)
+bool QueuedTexture::GetDescription(char* out, unsigned int capacity)
 {
-    return QueuedFileEntry_GetDescription(apDescription, aiBufferSize, "texture");
+    char label[] = "texture";
+    return QueuedFileEntry::GetDescription(out, capacity, label);
 }
 
 // @fnv 0x0043d510
@@ -18767,10 +18061,8 @@ void QueuedTreeModel::QueueTreeModelLoad()
         {
             char pbasefilename[260];
 
-            fnv_0043d910::CleanPath(pfilename, pbasefilename, 0x104);
-
-            reinterpret_cast<fnv_0043d910::ModelLoaderQueueTexture*>(g_modelLoader)
-                ->QueueModelFilePath(pbasefilename, this->IOTask_GetIOTaskPriority(), reinterpret_cast<QueuedFile*>(this));
+            CleanPath(pfilename, pbasefilename, sizeof(pbasefilename));
+            g_modelLoader->QueueTexture(pbasefilename, IOTask_GetIOTaskPriority(), this);
         }
     }
 

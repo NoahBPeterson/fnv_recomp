@@ -10,19 +10,6 @@ class NiCamera;
 class BSPortalGraph;
 class NiNodeW7;
 class SceneObject;
-struct ShadowListItem;
-
-struct ShadowList
-{
-    ShadowListItem* head;
-    ShadowListItem* tail;
-    unsigned int count;
-
-    ShadowList();
-    ~ShadowList();
-    void RemoveAll();
-};
-
 template <class T> class ShadowSceneList : public NiTPointerList<NiPointer<T> >
 {
   public:
@@ -55,8 +42,8 @@ class ShadowSceneNode : public NiNode
     unsigned char _unverified_bFrustumAddedToVis[1];
     unsigned char _padAD[3];
     unsigned char _unverified_fStoredFarClip[4];
-    ShadowList lLightList;
-    ShadowList lShadowLightList;
+    ShadowSceneList<ShadowSceneLight> lLightList;
+    ShadowSceneList<ShadowSceneLight> lShadowLightList;
     void* kShadowLightListIterator;
     void* kShadowLightActiveFence;
     void* kShadowLightFadingInFence;
@@ -95,7 +82,8 @@ class ShadowSceneNode : public NiNode
     float CalculateLightingAtPoint(NiPoint3 point, int& count, float& ambient, float& diffuse, NiLight* ignore);
     float GetViewLuminanceAtPoint(NiPoint3 kPos, int* piOut, float* pfA, float* pfB, NiPoint3 kPos2, NiAVObject* pkLight);
     void SetFogPropertyForIndex(BSFogProperty* property);
-    ShadowSceneLight* GetShadowSceneLight(NiLight* light, bool flag);
+    ShadowSceneLight* AddLight(NiLight* light, bool dynamic);
+    void QueueLightRemoval(const NiPointer<ShadowSceneLight>& light);
     void SetCreatureType(unsigned char type);
     unsigned char ShadowSceneNode_GetDisableLightUpdate();
     void RemoveObject_00b5b1c0(NiAVObject* object);

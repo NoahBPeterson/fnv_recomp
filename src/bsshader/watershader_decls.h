@@ -71,9 +71,16 @@ class WaterShader : public BSShader
     NiPointer<NiTexture> WaterShaderTextures;           // +0x248, 4 bytes
     NiPointer<NiTexture> m_spFourthWaterTexture;        // +0x24C, 4 bytes
     WaterShader();
-    void InitializeShaderData();
-    void CreateConstantMaps();
-    void LoadStagesAndPasses();
+    const NiRTTI* GetRTTI() const override;
+    bool Initialize() override;
+    void SetRenderPass(unsigned int currentPass) override;
+    void Func_63(unsigned int currentPass) override;
+    void InitShaderConstants() override;
+    void ClearAllTextureStages() override;
+    void ReleaseProgramsAndPasses();
+    void LoadShaders();
+    void Reinitialize() override;
+    bool LoadStagesAndPasses();
     virtual ~WaterShader();
     // const NiRTTI* __cdecl WaterShader::*()
     // WaterShader
@@ -118,83 +125,11 @@ FNV_STATIC_ASSERT(offsetof(WaterShader, m_spFourthWaterTexture) == 588);
 
 class NiRenderer;
 
-class NiD3DVertexDeclaration : public NiD3DShaderDeclaration
-{
-  public:
-    static NiD3DVertexDeclaration* Create(NiRenderer*, unsigned int, unsigned int);
-};
 extern NiRenderer* DAT_011f9508;
-
-struct WaterShaderThreadState
-{
-    unsigned char precedingThreadState[0x2b4];
-    int m_uiMemoryContext;
-};
-extern "C" volatile unsigned int _tls_index;
-extern "C" unsigned long __readfsdword(unsigned long);
-#pragma intrinsic(__readfsdword)
-inline WaterShaderThreadState* WaterShaderGetThreadState()
-{
-    unsigned int index = _tls_index;
-    return reinterpret_cast<WaterShaderThreadState**>(__readfsdword(0x2c))[index];
-}
-class WaterShaderMemContext
-{
-    // Valid MEM_CONTEXT values are nonnegative; -1 marks an already-restored guard.
-    int previous;
-
-  public:
-    WaterShaderMemContext(WaterShaderThreadState* state, int m_uiMemoryContext) : previous(state->m_uiMemoryContext)
-    {
-        state->m_uiMemoryContext = m_uiMemoryContext;
-    }
-    void Restore(WaterShaderThreadState* state)
-    {
-        state->m_uiMemoryContext = previous;
-        previous = -1;
-    }
-    ~WaterShaderMemContext()
-    {
-        if (previous != -1)
-            WaterShaderGetThreadState()->m_uiMemoryContext = previous;
-    }
-};
-extern "C" int __cdecl sprintf_s(char*, unsigned int, const char*, ...);
-extern "C" void* __cdecl fnv_zlib_memset(void*, int, unsigned int);
-extern "C" int fnv_particle_shader_renderer_level;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4a0;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4a4;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4a8;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4ac;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4b0;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4b4;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4b8;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4bc;
-extern NiPointer<NiShaderConstantMapEntry> DAT_011ff4c0;
-extern float DAT_011ff548[12];
-extern float DAT_011ff588[28];
-extern float DAT_011ff5f8[4];
-extern float DAT_011ff608[8];
-extern float DAT_011ff628[4];
-extern float DAT_011ff638[8];
-extern float DAT_011ff658[68];
-
 extern WaterShader* DAT_011ff370;
 extern NiColorA DAT_011ff458;
 extern bool DAT_011ff100;
 extern bool DAT_011ff102;
 extern bool DAT_011ff103;
 extern bool DAT_011ff104;
-struct WaterShaderFrameState
-{
-    unsigned int frame;
-    short flags;
-};
-extern WaterShaderFrameState DAT_011ff110;
-struct WaterShaderUpdateState
-{
-    unsigned short count;
-    unsigned char active;
-};
-extern WaterShaderUpdateState DAT_011ff118;
 #endif

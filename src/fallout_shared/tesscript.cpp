@@ -7,6 +7,7 @@
 #include <new>
 #include <malloc.h>
 #include "tesscript_layout.h"
+#include "../../include/ScriptExtractParameters.h"
 #include "../../include/TESFile.h"
 // The unit layout already supplies the list API used by the shared forms.
 #define FNV64_BSSIMPLELIST_DEFINED
@@ -2537,12 +2538,6 @@ bool Script_GetValue(double* adValue, const char* apCompiledData, unsigned int* 
     return false;
 }
 
-struct ExtractParameter
-{
-    const char* name;
-    unsigned int type;
-    bool optional;
-};
 bool FUN_00481f30(int);
 extern const char extractUnimplemented[];
 bool Script_GetValue(double*, const char*, unsigned int*, TESObjectREFR*, TESObjectREFR*, Script*, ScriptLocals*,

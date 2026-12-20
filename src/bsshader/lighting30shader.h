@@ -6,7 +6,6 @@
 #include "lighting30shader_masks.h"
 
 class Lighting30ShaderProperty;
-class NiD3DVertexDeclaration;
 class NiD3DShaderConstantMap;
 class NiGeometryBufferData;
 
@@ -25,18 +24,18 @@ class Lighting30Shader : public BSShader
     NiPointer<NiD3DShaderConstantMap> spTexEffectVConstantMap; // src: XBOX_RETAIL_PDB +0x70 (old: m_spFogConstantMap)
     NiPointer<NiD3DShaderConstantMap> spDefaultPixelConstantMap; // src: XBOX_RETAIL_PDB +0x74 (old: m_spFirstPassConstantMap)
     NiPointer<NiD3DShaderConstantMap> m_spSecondPassConstantMap;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration1;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration2;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration3;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration4;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration5;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration6;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration7;
-    NiPointer<NiD3DVertexDeclaration> m_pVertexDeclaration8;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration1;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration2;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration3;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration4;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration5;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration6;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration7;
+    NiPointer<NiDX9ShaderDeclaration> m_pVertexDeclaration8;
     NiGeometryBufferData* m_pGeometryBufferData;
     unsigned int m_uiShaderOptions;
-    Lighting30Shader(NiD3DVertexDeclaration*, NiD3DVertexDeclaration*, NiD3DVertexDeclaration*,
-                     NiD3DVertexDeclaration*);
+    Lighting30Shader(NiDX9ShaderDeclaration*, NiDX9ShaderDeclaration*, NiDX9ShaderDeclaration*,
+                     NiDX9ShaderDeclaration*);
     ~Lighting30Shader() override;
     const NiRTTI* GetRTTI() const override;
     static void InvalidateShaderConstants();
@@ -49,6 +48,10 @@ class Lighting30Shader : public BSShader
     void SetBlendAlpha(NiPropertyState*) override;
     void PostRenderSetup(NiPropertyState*) override;
     void Func_63(unsigned pass) override; // SetupPassConstants
+    NiDX9ShaderDeclaration* GetShaderDeclaration(NiGeometry*, BSShaderProperty*) override;
+    unsigned int SetupTransformationsAlt(NiGeometry*, const NiSkinInstance*, const NiSkinPartition::Partition*,
+        NiGeometryBufferData*, const NiPropertyState*, const NiDynamicEffectState*, const NiTransform&,
+        const NiBound&) override;
     void SetupTextures(NiPropertyState*) override;
     NiD3DPass* SelectPass(unsigned pass);
     NiD3DPass* SetupPass(unsigned pass, Lighting30ShaderProperty*);

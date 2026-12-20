@@ -1,25 +1,109 @@
-
-// src/gamebryo2.2/corelibs/nimain/nitexturetransform.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nitexturetransform.cpp).
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
-
-#include "../../../../include/NiBinaryStream.h"
+// PC Gamebryo texture map transform: streaming, animation and matrix cache.
 #include "../../../../include/NiStream.h"
-#include "../../../../include/NiPoint2.h"
+#include "../../../../include/NiBinaryStream.h"
+#include "../../../../include/NiTextureTransform.h"
+#include "../../../../include/MemoryManager.h"
+#include "NiTrigTables.h"
 
-inline unsigned int NiBinaryStream::BinaryRead(void* buffer, unsigned int totalBytes,
-                                               unsigned int* componentSizes, unsigned int componentCount)
+extern MemoryManager g_memoryManager;
+extern NiPoint2 DAT_011f4980;
+
+void* TextureMapTransform::operator new(std::size_t size)
 {
-    unsigned int bytesRead = m_pfnRead(this, buffer, totalBytes, componentSizes, componentCount);
-    m_uiAbsoluteCurrentPos += bytesRead;
-    return bytesRead;
+    return g_memoryManager.Allocate(size);
+}
+void TextureMapTransform::operator delete(void* memory)
+{
+    g_memoryManager.Deallocate(memory);
 }
 
-inline unsigned int NiBinaryStream::BinaryWrite(const void* buffer, unsigned int totalBytes,
-                                                unsigned int* componentSizes, unsigned int componentCount)
+// @fnv 0x00a69b00
+TextureMapTransform::TextureMapTransform() throw()
+    : translate(DAT_011f4980), rotate(0.0f), dirty(true), method(2)
 {
-    unsigned int bytesWritten = m_pfnWrite(this, buffer, totalBytes, componentSizes, componentCount);
-    m_uiAbsoluteCurrentPos += bytesWritten;
-    return bytesWritten;
+    scale.x = scale.y = 1.0f;
+    center.x = center.y = 0.5f;
+}
+
+// @fnv 0x00a88eb0
+TextureMapTransform::TextureMapTransform(const NiPoint2& translation, float angle,
+    const NiPoint2& factors, const NiPoint2& pivot, int mode) throw()
+    : translate(translation), rotate(angle), scale(factors), center(pivot), method(mode)
+{
+    UpdateMatrix();
+}
+
+// @fnv 0x00a46220
+void TextureMapTransform::SetTranslate(const NiPoint2& value)
+{
+    dirty = dirty || !(translate == value);
+    translate = value;
+}
+
+// @fnv 0x00a46270
+void TextureMapTransform::SetRotate(float value)
+{
+    dirty = dirty || rotate != value;
+    rotate = value;
+}
+
+// @fnv 0x00a462b0
+void TextureMapTransform::SetScale(const NiPoint2& value)
+{
+    dirty = dirty || !(scale == value);
+    scale = value;
+}
+
+// @fnv 0x00a88c60
+bool TextureMapTransform::IsDifferent(const TextureMapTransform& other) const
+{
+    return rotate != other.rotate || !(translate == other.translate) ||
+        !(scale == other.scale) || method != other.method || !(center == other.center);
+}
+
+static void TexXformSinCos(float angle, float& sine, float& cosine)
+{
+    // The PC divides double 512.0 by the float at 011AB590, then truncates.
+    constexpr float revolution = 6.283185307179586f;
+    int index = static_cast<int>(512.0 / revolution * angle) & 0x1ff;
+    sine = DAT_011f52e0[index];
+    cosine = DAT_011f4ae0[index];
+}
+
+// @fnv 0x00a88cd0
+void TextureMapTransform::UpdateMatrix()
+{
+    float fSin, fCos;
+    TexXformSinCos(rotate, fSin, fCos);
+
+    switch (method)
+    {
+    case 0:
+        matrix.SetCol(0, fCos * scale.x, fSin * scale.x, 0.0f);
+        matrix.SetCol(1, -fSin * scale.y, fCos * scale.y, 0.0f);
+        matrix.SetCol(2,
+            (fCos * (translate.x - center.x) + (-fSin) * (translate.y - center.y)) + center.x,
+            fSin * (translate.x - center.x) + fCos * (translate.y - center.y) + center.y,
+            1.0f);
+        break;
+    case 1:
+        matrix.SetCol(0, fCos * scale.x, -fSin * scale.y, 0.0f);
+        matrix.SetCol(1, fSin * scale.x, fCos * scale.y, 0.0f);
+        matrix.SetCol(2,
+            (fSin * (translate.y - center.y) + fCos * (-center.x - translate.x)) * scale.x + center.x,
+            (fCos * (translate.y - center.y) - fSin * (-center.x - translate.x)) * scale.y + center.y,
+            1.0f);
+        break;
+    case 2:
+        matrix.SetCol(0, fCos * scale.x, -fSin * scale.x, 0.0f);
+        matrix.SetCol(1, -fSin * scale.y, -fCos * scale.y, 0.0f);
+        matrix.SetCol(2,
+            fSin * (1.0f - (translate.y + center.y)) + fCos * (translate.x - center.x) + center.x,
+            fSin * (center.x - translate.x) + fCos * (1.0f - (translate.y + center.y)) + center.y,
+            1.0f);
+        break;
+    }
+    dirty = false;
 }
 
 template <class T> inline unsigned int NiBinaryStream::BinaryRead(T* value, unsigned int count)
@@ -39,74 +123,23 @@ template <class T> inline void ReadBinaryValue(NiStream& stream, T& value)
     stream.m_pkIstr->BinaryRead(&value);
 }
 
-struct FUN_00a88f00_Class
-{
-    NiPoint2 point00;
-    unsigned int unk08;
-    NiPoint2 point0c;
-    NiPoint2 point14;
-    bool loaded;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    unsigned int unk44;
-    void NiTextureTransform_LoadBinary(NiStream& kStream);
-};
-
-// Reads point00, point0c, unk08, a value into unk44 and point14 from the stream, then sets loaded to true.
 // @fnv 0x00a88f00
-// src: COMMUNITY 0x00a88f00
-// pdb: NiTextureTransform::LoadBinary | NiTextureTransform.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void FUN_00a88f00_Class::NiTextureTransform_LoadBinary(NiStream& kStream)
+void TextureMapTransform::LoadBinary(NiStream& stream)
 {
-    point00.LoadBinary(&kStream);
-    point0c.LoadBinary(&kStream);
-    ReadBinaryValue(kStream, unk08);
-    unsigned int value;
-    ReadBinaryValue(kStream, value);
-    unk44 = value;
-    point14.LoadBinary(&kStream);
-    loaded = true;
+    translate.LoadBinary(stream);
+    scale.LoadBinary(stream);
+    ReadBinaryValue(stream, rotate);
+    ReadBinaryValue(stream, method);
+    center.LoadBinary(stream);
+    dirty = true;
 }
 
-class FUN_00a88f80_cls
-{
-  public:
-    NiPoint2 point00;
-    unsigned int unk08;
-    NiPoint2 point0c;
-    NiPoint2 point14;
-    bool loaded;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    unsigned int unk44;
-    void NiTextureTransform_SaveBinary(NiStream& stream);
-};
-
-// Writes point00, point0c, unk08, unk44 and point14 to the stream in that order.
 // @fnv 0x00a88f80
-// src: COMMUNITY 0x00a88f80
-// pdb: NiTextureTransform::SaveBinary | NiTextureTransform.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void FUN_00a88f80_cls::NiTextureTransform_SaveBinary(NiStream& stream)
+void TextureMapTransform::SaveBinary(NiStream& stream)
 {
-    point00.SaveBinary(&stream);
-    point0c.SaveBinary(&stream);
-    WriteBinaryValue(stream.m_pkOstr, &unk08);
-    WriteBinaryValue(stream.m_pkOstr, &unk44);
-    point14.SaveBinary(&stream);
+    translate.SaveBinary(&stream);
+    scale.SaveBinary(&stream);
+    WriteBinaryValue(stream.m_pkOstr, &rotate);
+    WriteBinaryValue(stream.m_pkOstr, &method);
+    center.SaveBinary(&stream);
 }

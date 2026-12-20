@@ -3,6 +3,7 @@
 // say /MT /O2 /GS /EHsc /Gy (unit src/bsshader/bsshadermanager.cpp lists /MT /O2 /GS /EHsc /Gy /GF). Declarations copied from that unit's skeleton; move the functions to their real
 // unit once identified.
 
+#include "NiShaderRTTI.h"
 #include "bsshadermanager_decls.h"
 #include <stddef.h>
 #include "../../include/BSShaderManager.h"
@@ -11,6 +12,8 @@
 #include "../../include/NiPixelData.h"
 #define FNV64_NIFIXEDSTRING_OWN_BODIES
 #include "../../include/NiSourceTexture.h"
+#include "../../include/BSShaderTextureDefaults.h"
+#include "../../include/NiSourceCubeMap.h"
 #include "../../include/SkyShaderProperty.h"
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern "C" int __cdecl sprintf_s(char*, size_t, const char*, ...);
@@ -46,9 +49,12 @@ class TextureFileEntrySetter
 };
 extern "C" FileFinder* g_fileFinder;
 extern "C" bool fnv_NiStreamGetTexture(const char*, NiPointer<NiTexture>&);
-NiTexture* CreateSpawnedCubeShell(const NiFixedString&, NiRenderer*, NiTexture::TextureFormatPreferences&);
 extern NiRenderer* DAT_011f9508;
-extern NiTexture::TextureFormatPreferences DAT_011a9598;
+NiTexture::TextureFormatPreferences DAT_011a9598 = {
+    NiTexture::TextureFormatPreferences::PIX_DEFAULT,
+    NiTexture::TextureFormatPreferences::ALPHA_DEFAULT,
+    NiTexture::TextureFormatPreferences::MIP_DEFAULT
+};
 extern NiRTTI DAT_011f444c;
 extern const double DAT_01023128, DAT_010ad6d8;
 extern float DAT_011adcc8;
@@ -59,7 +65,6 @@ extern void (*DAT_011f9f40[16])(), (*DAT_011f9f80[16])();
 // The shipped setter was built without optimization.
 #pragma optimize("", off)
 #pragma optimize("", on)
-extern "C" NiTexture* DAT_011f95ec;
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 void __cdecl BSShaderManager_SetAccumulator(NiTexture* apAccum);
 struct PropHelper
@@ -218,93 +223,6 @@ class B4F9A0ShaderManager
 };
 int sprintf_s(char* apBuffer, unsigned int auiSize, const char* apFormat, ...);
 const char* BSShaderManager_GetPassName(int passNo);
-struct ShaderListNode
-{
-    void* m_data;
-    ShaderListNode* m_next;
-};
-class ShaderEntryBase
-{
-  public:
-    virtual void vfn_0();
-    virtual void vfn_4();
-    virtual ShaderListNode* vfn_8();
-    virtual void vfn_c();
-    virtual void vfn_10();
-    virtual void vfn_14();
-    virtual void vfn_18();
-    virtual void vfn_1c();
-    virtual void vfn_20();
-    virtual void vfn_24();
-    virtual void vfn_28();
-    virtual void vfn_2c();
-    virtual void vfn_30();
-    virtual void vfn_34();
-    virtual void vfn_38();
-    virtual void vfn_3c();
-    virtual void vfn_40();
-    virtual void vfn_44();
-    virtual void vfn_48();
-    virtual void vfn_4c();
-    virtual void vfn_50();
-    virtual void vfn_54();
-    virtual void vfn_58();
-    virtual void vfn_5c();
-    virtual void vfn_60();
-    virtual void vfn_64();
-    virtual void vfn_68();
-    virtual void vfn_6c();
-    virtual void vfn_70();
-    virtual void vfn_74();
-    virtual void vfn_78();
-    virtual void vfn_7c();
-    virtual void vfn_80();
-    virtual void vfn_84();
-    virtual void vfn_88();
-    virtual void vfn_8c();
-    virtual void vfn_90();
-    virtual void vfn_94();
-    virtual void vfn_98();
-    virtual void vfn_9c();
-    virtual void vfn_a0();
-    virtual void vfn_a4();
-    virtual void vfn_a8();
-    virtual void vfn_ac();
-    virtual void vfn_b0();
-    virtual void vfn_b4();
-    virtual void vfn_b8();
-    virtual void vfn_bc();
-    virtual void vfn_c0();
-    virtual void vfn_c4();
-    virtual void vfn_c8();
-    virtual void vfn_cc();
-    virtual void vfn_d0();
-    virtual void vfn_d4();
-    virtual void vfn_d8();
-    virtual void vfn_dc();
-    virtual void vfn_e0();
-    virtual void vfn_e4();
-    virtual void vfn_e8();
-    virtual void vfn_ec();
-    virtual void vfn_f0();
-    virtual void vfn_f4();
-    virtual void vfn_f8();
-    virtual void vfn_fc();
-    virtual void vfn_100();
-    virtual void vfn_104();
-    virtual void vfn_108();
-    virtual void vfn_10c();
-    virtual void vfn_110();
-    virtual void vfn_114();
-    virtual void vfn_118();
-    virtual void vfn_11c();
-    virtual void vfn_120();
-};
-extern char DAT_0126f554;
-struct ImageSpaceTail
-{
-    void Tail();
-};
 void __cdecl BSShaderManager_ReloadShaders();
 struct FUN_00b55b00_prop
 {
@@ -315,13 +233,6 @@ struct FUN_00b55b00_prop
 };
 void __cdecl BSShaderManager_RecursiveSetForcedDarkness(PropHelper* apObj, float afForcedDarkness);
 extern "C" int __cdecl sprintf_s(char*, size_t, const char*, ...);
-struct RTTIStub
-{
-    int unk00;
-};
-extern RTTIStub TileShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012021b8 (old: g_012021b8)
-extern RTTIStub TallGrassShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01200508 (old: DAT_01200508/g_01200508)
-extern RTTIStub BSShaderNoLighting_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202040 (old: g_01202040)
 struct ShProp;
 struct PropPtr
 {
@@ -463,7 +374,7 @@ struct Shader
 {
     virtual void v00();
     virtual void v04();
-    virtual RTTIStub* vfn_8();
+    virtual const NiRTTI* vfn_8();
     virtual void v0c();
     virtual void v10();
     virtual void v14();
@@ -598,7 +509,7 @@ struct Renderer
     virtual void vfn_ec(AVObj*, int, int, int);
 };
 extern Renderer* DAT_011f4748;
-inline bool IsExactB(Shader* s, RTTIStub* r)
+inline bool IsExactB(Shader* s, const NiRTTI* r)
 {
     bool b = s->vfn_8() == r;
     return b;
@@ -654,27 +565,17 @@ class PixelOwner
     }
 };
 
-extern const NiPixelFormat DAT_011aaac8;
+extern const NiPixelFormat DAT_011aaac8(NiPixelFormat::ByteLayout::BGRA);
 
-extern const NiPixelFormat gNiPoint3StartupSrc;
 
-extern const NiPixelFormat DAT_011aa2e8;
+extern const NiPixelFormat DAT_011aa2e8(NiPixelFormat::ByteLayout::RGB);
 
 NiPointer<NiTexture> DAT_011f9510, DAT_011f9514, DAT_011f9518, DAT_011f951c;
 NiPointer<NiTexture> DAT_011f9520, DAT_011f9524, DAT_011f9528, DAT_011f952c;
 NiPointer<NiTexture> DAT_011f9530, DAT_011f9534, DAT_011f9538, DAT_011f953c;
 NiPointer<NiTexture> DAT_011f9540, DAT_011f9544, DAT_011f95d4;
 
-NiTexture* NiSourceTexture_Create(NiPixelData*, const char*, NiTexture::TextureFormatPreferences&);
 
-NiTexture* CreateCubeMap(const char*, const char*, const char*, const char*, const char*, const char*, NiRenderer*,
-                        const NiFixedString&, NiTexture::TextureFormatPreferences&);
-
-int FUN_004dc060(int);
-
-double FUN_00ec6940(double);
-
-double FUN_00ec6940(double);
 
 
 
@@ -1088,7 +989,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_DefErrorMap");
-        DAT_011f9514 = NiSourceTexture_Create(error.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f9514 = NiSourceTexture::Create(error.object, name.m_kHandle, DAT_011a9598);
     }
 
     PixelOwner normal(new NiPixelData(16, 16, DAT_011aa2e8, 1, 1));
@@ -1111,7 +1012,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_DefNormalMap");
-        DAT_011f9510 = NiSourceTexture_Create(normal.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f9510 = NiSourceTexture::Create(normal.object, name.m_kHandle, DAT_011a9598);
     }
 
     PixelOwner gloss(new NiPixelData(16, 16, gNiPoint3StartupSrc, 1, 1));
@@ -1136,7 +1037,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_DefNormalGlossMap");
-        DAT_011f9518 = NiSourceTexture_Create(gloss.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f9518 = NiSourceTexture::Create(gloss.object, name.m_kHandle, DAT_011a9598);
     }
 
     normal.Assign(new NiPixelData(16, 16, DAT_011aa2e8, 1, 1));
@@ -1157,7 +1058,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_DefHeightMap");
-        DAT_011f951c = NiSourceTexture_Create(normal.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f951c = NiSourceTexture::Create(normal.object, name.m_kHandle, DAT_011a9598);
     }
 
     BSShaderManager::GetTexture("Data\\Textures\\Effects\\WindowEnvironmentMap01.dds", true, DAT_011f9520, true, false);
@@ -1186,7 +1087,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_HideSecretMap");
-        DAT_011f9528 = NiSourceTexture_Create(secret.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f9528 = NiSourceTexture::Create(secret.object, name.m_kHandle, DAT_011a9598);
     }
 
     PixelOwner effect(new NiPixelData(4, 4, gNiPoint3StartupSrc, 1, 1));
@@ -1211,7 +1112,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_DefTexEffectMap");
-        DAT_011f952c = NiSourceTexture_Create(effect.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f952c = NiSourceTexture::Create(effect.object, name.m_kHandle, DAT_011a9598);
     }
 
     char texturePath[260];
@@ -1266,7 +1167,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_EmptyNoiseMap");
-        DAT_011f9540 = NiSourceTexture_Create(noise.object, name.m_kHandle, DAT_011a9598);
+        DAT_011f9540 = NiSourceTexture::Create(noise.object, name.m_kHandle, DAT_011a9598);
     }
 
     PixelOwner attenuation(new NiPixelData(128, 128, DAT_011aa2e8, 1, 1));
@@ -1283,13 +1184,12 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
             staged18 = (float)ClampLower(ClampUpper((float)staged18, (float)1.0), (float)0.0);
 
-            staged18 = FUN_004dc060(0) == 1 ? 1.0f - staged18 : staged18;
+            if (BSShaderManager::GetSupportedShaderLevel(false) == BSShaderManager::BSSM_SV_1_X)
+                staged18 = 1.0f - staged18;
 
             staged18 = (float)(staged18 * 255.0);
 
-            unsigned char shade;
-
-            shade = ToByte((float)FUN_00ec6940((double)staged18));
+            const unsigned char shade = ToByte(floor(static_cast<double>(staged18)));
 
             *pixel++ = shade;
             *pixel++ = shade;
@@ -1305,7 +1205,7 @@ void BSShaderManager_GenerateNormalizationCubeMap()
 
     {
         NiFixedString name("BSShader_AttenuationXYZ");
-        DAT_011f9534 = NiSourceTexture_Create(attenuation.object, name.m_kHandle, prefs);
+        DAT_011f9534 = NiSourceTexture::Create(attenuation.object, name.m_kHandle, prefs);
     }
 
     CopyTextureReference(DAT_011f9538, DAT_011f9534);

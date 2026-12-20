@@ -35,26 +35,7 @@ typedef char NiTArraySizeMemberCheck[(offsetof(NiTArray_CombatGroup_Malloc, m_us
 typedef char NiTArrayESizeCheck[(offsetof(NiTArray_CombatGroup_Malloc, m_usESize) == 12) ? 1 : -1];
 typedef char NiTArrayGrowByCheck[(offsetof(NiTArray_CombatGroup_Malloc, m_usGrowBy) == 14) ? 1 : -1];
 
-// @fnv 0x004afc50
-// pdb: NiTArray<NiPointer<NiAVObject>,NiTNewInterface<NiPointer<NiAVObject> > >::Add | BipedAnim.obj | debug, call graph, high
-// pdb params: element
-template<>
-unsigned int NiTArray<NiPointer<NiAVObject>, NiTNewInterface<NiPointer<NiAVObject> > >::Add(
-    const NiPointer<NiAVObject>& element)
-{
-    return SetAtGrow(m_usSize, element);
-}
-
-// @fnv 0x004b02d0
-template<>
-unsigned int NiTArray<NiPointer<NiAVObject>, NiTNewInterface<NiPointer<NiAVObject> > >::SetAtGrow(
-    unsigned int uiIndex, const NiPointer<NiAVObject>& element)
-{
-    if (uiIndex >= m_usMaxSize)
-        SetSize(uiIndex + m_usGrowBy);
-    SetAt(uiIndex, element);
-    return uiIndex;
-}
+// 004afc50 / 004b02d0: the scene owns the child Add and SetAtGrow specializations.
 
 // @fnv 0x00a1e680
 template<>
@@ -182,20 +163,6 @@ void NiDynamicEffect::IncRevisionID()
     ++revID;
 }
 
-// @fnv 0x00869260
-template<>
-NiPointer<NiAVObject> NiTArray<NiPointer<NiAVObject>, NiTNewInterface<NiPointer<NiAVObject> > >::RemoveAt(unsigned int uiIndex)
-{
-    if (uiIndex >= m_usSize)
-        return NiPointer<NiAVObject>(0);
-
-    NiPointer<NiAVObject> element = m_pBase[uiIndex];
-    m_pBase[uiIndex] = NiPointer<NiAVObject>(0);
-    if (element != NiPointer<NiAVObject>(0))
-        m_usESize--;
-    if (uiIndex == (unsigned short)(m_usSize - 1))
-        m_usSize--;
-    return element;
-}
+// 00869260: the scene owns child RemoveAt too (fnv_native_node.inl).
 
 #endif

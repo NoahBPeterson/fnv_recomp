@@ -2,6 +2,10 @@
 // src/gamebryo2.2/corelibs/nianimation/nioldanimationconverter.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nioldanimationconverter.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiAVObject.h"
+#include "../../../../include/NiTransformInterpolator.h"
+#include "../../../../include/NiTransformData.h"
 extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int);
 extern char DAT_0109717c[];
 
@@ -92,7 +96,6 @@ struct LcRTTI
     const LcRTTI* m_pBaseRTTI;
 };
 
-extern LcRTTI DAT_011f36ec;
 extern LcRTTI DAT_011f3e50;
 
 struct LcString
@@ -135,44 +138,7 @@ inline void* operator new(unsigned int, void* pv, int)
     return pv;
 }
 
-struct LcKeyData
-{
-    char pad00[0xa];
-    unsigned short m_usNumA;
-    unsigned short m_usNumB;
-    unsigned int GetNumA() const
-    {
-        return m_usNumA;
-    }
-    unsigned int GetNumB() const
-    {
-        return m_usNumB;
-    }
-    void FUN_00a4e0b0(void* pkKeys, unsigned int uiElementCount, int eType);
-    void InitFromParams(void* pkKeys, unsigned int uiElementCount, int eType);
-};
-
 struct LcTarget;
-
-struct LcSourceInterp : LcObject
-{
-    char pad08[0x2c - 8];
-    LcKeyData* m_pUserData;
-    unsigned int GetNumA() const
-    {
-        if (m_pUserData)
-            return m_pUserData->GetNumA();
-        return 0;
-    }
-    unsigned int GetNumB() const
-    {
-        if (m_pUserData)
-            return m_pUserData->GetNumB();
-        return 0;
-    }
-    void* FUN_00a3f990(unsigned int& uiElementCount, int& eType, unsigned char& ucSize);
-    void* NiTransformInterpolator_GetScaleData(unsigned int& uiNumKeys, int& eType, unsigned char& ucSize);
-};
 
 struct LcCtlr : LcObject
 {
@@ -222,7 +188,7 @@ struct LcCtlr : LcObject
     virtual void v46();
     virtual void Update();
     virtual void v48();
-    virtual LcSourceInterp* GetInterpolator(unsigned short usIndex) const;
+    virtual LcObject* GetInterpolator(unsigned short usIndex) const;
     virtual void SetInterpolator(void* pkInterp, unsigned short usIndex);
     void NiTransformController_NiTransformController();
 };
@@ -262,8 +228,6 @@ struct LcInterp : LcCtlr
 
 struct LcTarget
 {
-    LcCtlr* NiObjectNET_GetController(const LcRTTI* pkRTTI) const;
-    void NiObjectNET_RemoveController(void* pkControl);
 };
 
 struct LcOld
@@ -286,8 +250,9 @@ extern "C" void __cdecl CreateInterpolator(LcOld* pkOld)
 {
     LcTarget* pkTarget = pkOld->m_pkTarget;
     bool bControllerCreated = false;
-    LcCtlr* pkCtlr = pkTarget->NiObjectNET_GetController(&DAT_011f36ec);
-    LcSourceInterp* pkSrc;
+    auto* controllerOwner = reinterpret_cast<NiAVObject*>(pkTarget);
+    auto* pkCtlr = reinterpret_cast<LcCtlr*>(controllerOwner->GetController(&NiControllerTypes::Transform));
+    LcObject* pkSrc;
     if (!pkCtlr || !(pkSrc = pkCtlr->GetInterpolator(0)) || !pkSrc->IsKindOfType(&DAT_011f3e50))
     {
         bControllerCreated = true;
@@ -304,32 +269,35 @@ extern "C" void __cdecl CreateInterpolator(LcOld* pkOld)
         pkInterp->m_uiObjectFlags &= 0xfffe;
     pkInterp->m_uiObjectFlags = (pkInterp->m_uiObjectFlags & ~6) | (pkOld->m_uiObjectFlags & 6);
 
-    LcSourceInterp* pkData = pkCtlr->GetInterpolator(0);
+    LcObject* pkData = pkCtlr->GetInterpolator(0);
     if (pkData)
     {
         pkData->IncRefCount();
         if (pkData->IsKindOfType(&DAT_011f3e50))
         {
-            if (pkData->GetNumA())
+            auto* transform = reinterpret_cast<NiTransformInterpolator*>(pkData);
+            NiTransformData* data = transform->m_spData.m_pObject;
+            // Transfer, then detach. Replace*Anim would delete the transferred storage.
+            if (data && data->m_usNumPosKeys)
             {
                 LcKeys* pkKeys = new (Object_DispatchCommandFour(0x20), 0) LcKeys(0);
-                unsigned int uiElementCount;
-                int eType;
-                unsigned char ucSize;
-                void* pvKeyBuffer = pkData->FUN_00a3f990(uiElementCount, eType, ucSize);
-                pkKeys->NiPoint3Interpolator_SetKeys(pvKeyBuffer, uiElementCount, eType);
-                pkData->m_pUserData->FUN_00a4e0b0(0, 0, 0);
+                unsigned int count;
+                NiAnimationKey::KeyType type;
+                unsigned char stride;
+                auto* keys = transform->GetPosData(count, type, stride);
+                pkKeys->NiPoint3Interpolator_SetKeys(keys, count, type);
+                data->SetPositionKeyStorage(nullptr, 0, NiAnimationKey::NOINTERP);
                 pkInterp->NiLookAtInterpolator_SetTranslateInterpolator(pkKeys);
             }
-            if (pkData->GetNumB())
+            if (data && data->m_usNumScaleKeys)
             {
                 LcKeys2* pkKeys = new (Object_DispatchCommandFour(0x18), 0) LcKeys2(0);
-                unsigned int uiElementCount;
-                int eType;
-                unsigned char ucSize;
-                void* pvKeyBuffer = pkData->NiTransformInterpolator_GetScaleData(uiElementCount, eType, ucSize);
-                pkKeys->NiFloatInterpolator_SetKeys(pvKeyBuffer, uiElementCount, eType);
-                pkData->m_pUserData->InitFromParams(0, 0, 0);
+                unsigned int count;
+                NiAnimationKey::KeyType type;
+                unsigned char stride;
+                auto* keys = transform->GetScaleData(count, type, stride);
+                pkKeys->NiFloatInterpolator_SetKeys(keys, count, type);
+                data->SetScaleKeyStorage(nullptr, 0, NiAnimationKey::NOINTERP);
                 pkInterp->NiLookAtInterpolator_SetScaleInterpolator(pkKeys);
             }
         }
@@ -340,7 +308,7 @@ extern "C" void __cdecl CreateInterpolator(LcOld* pkOld)
     if (bControllerCreated)
         pkCtlr->SetTarget(pkTarget);
     if (pkTarget)
-        pkTarget->NiObjectNET_RemoveController(pkOld);
+        controllerOwner->RemoveController(reinterpret_cast<NiTimeController*>(pkOld));
     if (pkData)
         pkData->DecRefCount();
 }

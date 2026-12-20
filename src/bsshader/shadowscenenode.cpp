@@ -1,5 +1,19 @@
+#include "../../include/BSShaderLevels.h"
+#include "../../include/BSShaderCamera.h"
+#include "../../include/NiCullingProcess.h"
+#include "../../include/NiSceneTypes.h"
+#include "../../include/NiAVObject.h"
+#include "../../include/NiSwitchNode.h"
+#include "../../include/NiTriBasedGeom.h"
+#include "../../include/ShadowSceneQueue.h"
+#include "../../include/BSSimpleArray.h"
+#include "../../include/MemoryManager.h"
+#include "fnv_native_allocator.h"
+#include "../../include/NiUpdateData.h"
+#include "../../include/NiPoint3Unitize.h"
 #include "../../include/NiTListItem.h"
 #include "../../include/NiViewerStrings.h"
+#include "shadow_accumulators.h"
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTPointerListBase.h"
 // bsshader/shadowscenenode.cpp: shadow scene operations (63 functions)
@@ -12,6 +26,7 @@
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShaderLightingProperty.h"
 #include "../../include/BSShaderProperty.h"
+#include "../../include/BSShaderAccumulator.h"
 #include "../../include/Bound.h"
 #include "../../include/NiDefaultBound.h"
 #include "../../include/NiDirectionalLight.h"
@@ -29,6 +44,11 @@
 #include "../../include/NiTPointerList.h"
 #include "../../include/hkReferencedObject.h"
 #include <string.h>
+#include "../../include/ShadowSceneGlobals.h"
+#include "../../include/RecursiveSpinLock.h"
+#include "../../include/NiPointLight.h"
+#include <new>
+#include <cstdlib>
 
 // Inline implementations used by this unit remain here alongside the shared declarations.
 inline NiPoint3::NiPoint3(float a, float b, float c) : x(a), y(b), z(c) {}
@@ -82,9 +102,23 @@ template <class TAlloc, class T> inline T& NiTPointerListBase<TAlloc, T>::GetNex
     return element;
 }
 
-void __fastcall RemoveShadowList(void*);
-inline ShadowList::ShadowList() { count = 0; head = 0; tail = 0; }
-inline ShadowList::~ShadowList() { RemoveAll(); }
+RecursiveSpinLock g_shadowLightQueueLock;
+RecursiveSpinLock g_shadowObjectQueueLock;
+
+using ShadowListItem = NiTListItem<NiPointer<ShadowSceneLight>>;
+
+#if defined(_M_IX86)
+static_assert(sizeof(ShadowSceneLight) == 0x250 && offsetof(ShadowSceneLight, spLight) == 0xf8 &&
+              offsetof(ShadowSceneLight, bDynamicLight) == 0xfc &&
+              offsetof(ShadowSceneLight, bPointPosition) == 0x100 &&
+              offsetof(ShadowSceneLight, pPortalGraph) == 0x240, "PC light registration");
+static_assert(offsetof(ShadowSceneNode, lLightList) == 0xb4 &&
+              offsetof(ShadowSceneNode, lLightQueueAdd) == 0xe4 &&
+              offsetof(ShadowSceneNode, lLightQueueRemove) == 0xf0 &&
+              offsetof(ShadowSceneNode, pBSPortalGraph) == 0x1e0 &&
+              offsetof(ShadowSceneNode, bAllowLightRemoveQueues) == 0x1fc, "PC scene queues");
+#endif
+
 template <class T> inline ShadowSceneList<T>::ShadowSceneList()
 {
     m_kItemCount.m_uiCount = 0;
@@ -92,7 +126,21 @@ template <class T> inline ShadowSceneList<T>::ShadowSceneList()
     m_pkTail = 0;
 }
 template <class T> inline ShadowSceneList<T>::~ShadowSceneList() { RemoveAll(); }
-template <class T> inline void ShadowSceneList<T>::RemoveAll() { RemoveShadowList(this); }
+// PC 00e74d40: release each owned item before returning its node to the pool.
+template <class T> void ShadowSceneList<T>::RemoveAll()
+{
+    auto* node = this->m_pkHead;
+    while (node)
+    {
+        auto* next = node->m_pkNext;
+        using Item = NiTListItem<NiPointer<T>>;
+        node->~Item();
+        this->m_kItemCount.Deallocate(node);
+        node = next;
+    }
+    this->m_pkHead = this->m_pkTail = nullptr;
+    this->m_kItemCount.m_uiCount = 0;
+}
 inline BSCompoundFrustum::~BSCompoundFrustum() { FUN_00c47770(); }
 template <> inline NiPointer<BSFogProperty>::~NiPointer()
 {
@@ -102,15 +150,8 @@ template <> inline NiPointer<NiCamera>::~NiPointer()
 {
     if (m_pObject) reinterpret_cast<NiRefObject*>(m_pObject)->DecRefCount();
 }
-inline void ShadowList::RemoveAll() { RemoveShadowList(this); }
 
 extern BSTextureManager* DAT_011f91a8;
-struct ShadowListItem
-{
-    ShadowListItem* next;
-    ShadowListItem* prev;
-    ShadowSceneLight* light;
-};
 
 struct ShadowLightFlags
 {
@@ -144,11 +185,11 @@ void ShadowSceneNode::AddObject(NiAVObject* apObject)
 // pdb locals: pscenelight, ilightIter
 void ShadowSceneNode::UpdateShadowLights()
 {
-    ShadowListItem* item = lShadowLightList.head;
+    ShadowListItem* item = lShadowLightList.m_pkHead;
     while (item)
     {
-        ShadowSceneLight*& lightRef = item->light;
-        item = item->next;
+        ShadowSceneLight*& lightRef = item->m_element.m_pObject;
+        item = item->m_pkNext;
         ShadowSceneLight* light = lightRef;
         if (light)
         {
@@ -175,11 +216,11 @@ float ShadowSceneNode::CalculateLightingAtPoint(NiPoint3 point, int& count, floa
                                                 NiLight* ignore)
 {
     float total = 0.0f;
-    ShadowListItem* item = lLightList.head;
+    ShadowListItem* item = lLightList.m_pkHead;
     while (item)
     {
-        ShadowSceneLight*& ref = item->light;
-        item = item->next;
+        ShadowSceneLight*& ref = item->m_element.m_pObject;
+        item = item->m_pkNext;
         ShadowSceneLight* light = ref;
         if (light)
         {
@@ -410,25 +451,14 @@ unsigned int __fastcall BSSimpleArray_GetNextIndex_2(ArrayLike* pThis)
     return pThis->m_uiSize - 1;
 }
 
-struct FUN_00b5aa40_self
-{
-    unsigned char pad0[0xa0];
-    void** items;
-    unsigned char pad1[2];
-    unsigned short count;
-    unsigned char pad2[8];
-    int index;
-};
-
-// Returns the item at self->index if it is within [0, self->count), otherwise returns null.
 // @fnv 0x00b5aa40
 // src: COMMUNITY 0x00b5aa40
 // pdb: NiSwitchNode::GetActiveChild | ShadowSceneNode.obj | debug, upstream name already matches, high
-void* __fastcall NiSwitchNode_GetActiveChild(FUN_00b5aa40_self* self, int unused)
+NiAVObject* NiSwitchNode::GetActiveChild() const
 {
-    if (self->index >= 0 && self->index < self->count)
-        return self->items[self->index];
-    return 0;
+    if (m_iIndex < 0 || m_iIndex >= m_kChildren.m_usSize)
+        return nullptr;
+    return m_kChildren.m_pBase[m_iIndex].m_pObject;
 }
 
 // Walks the linked list from self->head and counts nodes whose item is non-null and whose id is not 0xff.
@@ -439,11 +469,11 @@ void* __fastcall NiSwitchNode_GetActiveChild(FUN_00b5aa40_self* self, int unused
 int __fastcall ShadowSceneNode_GetActiveLightCount(ShadowSceneNode* self, int unused)
 {
     int count = 0;
-    ShadowListItem* n = self->lLightList.head;
+    ShadowListItem* n = self->lLightList.m_pkHead;
     while (n)
     {
-        ShadowSceneLight* const* pp = &n->light;
-        n = n->next;
+        ShadowSceneLight* const* pp = &n->m_element.m_pObject;
+        n = n->m_pkNext;
         ShadowSceneLight* it = *pp;
         if (it && it->usFrustumCull != 0xff)
             ++count;
@@ -586,11 +616,11 @@ void ShadowSceneNode::RemoveObject_00b5b1c0(NiAVObject* apObject)
 // pdb locals: pscenelight, ilightIter
 ShadowSceneLight* __fastcall ShadowSceneNode_GetLight(ShadowSceneNode* self, int unused, int key)
 {
-    ShadowListItem* n = self->lLightList.head;
+    ShadowListItem* n = self->lLightList.m_pkHead;
     while (n)
     {
-        ShadowSceneLight* const* pp = &n->light;
-        n = n->next;
+        ShadowSceneLight* const* pp = &n->m_element.m_pObject;
+        n = n->m_pkNext;
         ShadowSceneLight* it = *pp;
         if (it && reinterpret_cast<int>(it->spLight.m_pObject) == key)
             return it;
@@ -600,15 +630,15 @@ ShadowSceneLight* __fastcall ShadowSceneNode_GetLight(ShadowSceneNode* self, int
 
 void __fastcall ShadowSceneLight_SetCastShadow(ShadowSceneLight* light, int, bool enable);
 
-// Walks the linked list from self->lLightList.head and, for the first item whose key matches, calls SetShadowEnabled with flag.
+// Walks the linked list from self->lLightList.m_pkHead and, for the first item whose key matches, calls SetShadowEnabled with flag.
 // @fnv 0x00b5c450
 void __fastcall CallItemMethodByKey(ShadowSceneNode* self, int unused, int key, int flag)
 {
-    ShadowListItem* n = self->lLightList.head;
+    ShadowListItem* n = self->lLightList.m_pkHead;
     while (n)
     {
-        ShadowSceneLight* const* pp = &n->light;
-        n = n->next;
+        ShadowSceneLight* const* pp = &n->m_element.m_pObject;
+        n = n->m_pkNext;
         ShadowSceneLight* it = *pp;
         if (it && reinterpret_cast<int>(it->spLight.m_pObject) == key)
         {
@@ -671,11 +701,11 @@ void __fastcall UpdateLightObjects(ShadowSceneNode* self, int, bool a, bool b)
 {
     if (a)
     {
-        ShadowListItem* n = self->lLightList.head;
+        ShadowListItem* n = self->lLightList.m_pkHead;
         while (n)
         {
-            ShadowSceneLight* const* pp = &n->light;
-            n = n->next;
+            ShadowSceneLight* const* pp = &n->m_element.m_pObject;
+            n = n->m_pkNext;
             ShadowSceneLight* it = *pp;
             if (it)
                 reinterpret_cast<void (__thiscall*)(ShadowSceneNode*, ShadowSceneLight*)>(&RemoveLightObjects)(self, it);
@@ -738,16 +768,6 @@ inline void NiLight::DecRefCount()
 {
     if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis();
 }
-inline bool NiLight::IsKindOfType(const NiRTTI* pkRTTI) const
-{
-    for (const NiRTTI* pkType = GetRTTI(); pkType; pkType = pkType->m_pkBaseRTTI)
-    {
-        if (pkType == pkRTTI) return true;
-    }
-    return false;
-}
-
-namespace fnv_00b9dda0 { void __fastcall ShadowSceneLight_SetLight(ShadowSceneLight*, int, NiLight*); }
 extern NiColor DAT_011f4998;
 
 // @fnv 0x00b5aac0
@@ -764,7 +784,7 @@ void __fastcall SetSunLight(ShadowSceneNode* self, int, NiDirectionalLight* apLi
     if (apLight)
     {
         self->pSunLight = new ShadowSceneLight;
-        reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, NiLight*)>(&fnv_00b9dda0::ShadowSceneLight_SetLight)(self->pSunLight, apLight);
+        self->pSunLight->SetLight(apLight);
     }
     else
     {
@@ -772,7 +792,7 @@ void __fastcall SetSunLight(ShadowSceneNode* self, int, NiDirectionalLight* apLi
         pdefaultsun->SetAmbientColor(DAT_011f4998);
         pdefaultsun->SetDiffuseColor(DAT_011f4998);
         self->pSunLight = new ShadowSceneLight;
-        reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, NiLight*)>(&fnv_00b9dda0::ShadowSceneLight_SetLight)(self->pSunLight, pdefaultsun);
+        self->pSunLight->SetLight(pdefaultsun);
     }
 }
 
@@ -864,149 +884,73 @@ void __fastcall UpdatePortalVisibility(ShadowSceneNode* self, int, SSCamera* pkC
     }
 }
 
-namespace fnv_00b5c490 {
-extern NiRTTI g_011f5f1c_arg1;
-struct AVObj_b5c490
+// Only the Win32 array prefixes have been recovered. The parent RTTI test
+// below is exact, not an inheritance test. Do not infer a full room layout.
+struct RoomLightView
 {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual AVObj_b5c490* IsSceneNode();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual AVObj_b5c490* IsGeometry();
-    char pad04[0x1c];
-    Bound* m_pBound;
-    char pad24[0xc];
-    unsigned int m_uiObjectFlags;
-    char pad34[0x6c];
-    AVObj_b5c490** m_ppObjects;
-    unsigned short m_usMax;
-    unsigned short m_usElementCount;
+    unsigned char prefix[0xdc];
+    BSSimpleArray<ShadowSceneLight*> lights;
 };
-struct DynCastHelper
+struct PortalLightView
 {
-    NiObject* DynamicCast(const void*);
+    unsigned char prefix[0xb0];
+    BSSimpleArray<ShadowSceneLight*> lights;
 };
-struct FUN_00b5aa40_self
-{
-    AVObj_b5c490* NiSwitchNode_GetActiveChild();
-};
-bool ShadowSceneNode_UpdateQueuedObjectLighting(AVObj_b5c490*, void*, void*, void*, void*);
+#if defined(_M_IX86)
+FNV_NI_LAYOUT_CHECK(RoomLightArray_check, offsetof(RoomLightView, lights), 0xdc, 0);
+FNV_NI_LAYOUT_CHECK(PortalLightArray_check, offsetof(PortalLightView, lights), 0xb0, 0);
+FNV_NI_LAYOUT_CHECK(QueueLightCount_check, offsetof(BSSimpleArray<ShadowSceneLight*>, iSize), 8, 0);
+#endif
 
-// Recursively tests pObj and its children for a non-zero bound and no flag bit 1, calling FUN_00b5b260 on geometry children; returns false on early failure.
-// @fnv 0x00b5c490
-// src: COMMUNITY 0x00b5c490
-// pdb: ShadowSceneNode::UpdateQueuedObjectLighting | ShadowSceneNode.obj | debug, call graph, medium
-// pdb params: apObject, apSceneNode, abActiveLightsOnly, apRoom, apPortal
-// pdb locals: breturn, pswitchNode, pnode, i, child
-bool ShadowSceneNode_UpdateQueuedObjectLighting_0(AVObj_b5c490* pObj, void* apArg2, void* apArg3, void* apArg4, void* apArg5)
+bool UpdateQueuedGeometry(NiTriBasedGeom*, ShadowSceneNode*, bool, RoomLightView*, PortalLightView*);
+bool UpdateQueuedGeometryList(NiTriBasedGeom*, ShadowSceneNode*, ShadowSceneLight**, bool);
+
+// Switch nodes recurse even when the active child is geometry. Ordinary nodes
+// dispatch geometry directly, continuing after a failed sibling in either mode.
+template <class Recurse, class Apply>
+static bool VisitQueuedChildren(NiAVObject* object, Recurse recurse, Apply apply)
 {
-    if (!pObj)
+    if (!object)
         return true;
-    if (!pObj->m_pBound || pObj->m_pBound->radius == 0.0f || (pObj->m_uiObjectFlags & 1) || !pObj->IsSceneNode())
+    const auto* bound = reinterpret_cast<const NiBound*>(object->m_kWorldBound);
+    if (!bound || bound->m_fRadius == 0.0f || (object->m_uFlags & 1) || !object->IsSceneNode())
         return false;
-    AVObj_b5c490* pNode = pObj->IsSceneNode();
-    bool bResult = true;
-    unsigned int i = 0;
-    FUN_00b5aa40_self* pSwitch = pNode ? (FUN_00b5aa40_self*)((DynCastHelper*)pNode)->DynamicCast(&g_011f5f1c_arg1) : 0;
-    if (pSwitch)
+    NiNode* node = object->IsSceneNode();
+    auto* sw = node ? static_cast<NiSwitchNode*>(node->DynamicCast(&NiSceneTypes::SwitchNode)) : nullptr;
+    if (sw)
     {
-        AVObj_b5c490* pChild = pSwitch->NiSwitchNode_GetActiveChild();
-        if (pChild)
-            bResult &= ShadowSceneNode_UpdateQueuedObjectLighting_0(pChild, apArg2, apArg3, apArg4, apArg5);
+        NiAVObject* child = sw->GetActiveChild();
+        return !child || recurse(child);
     }
-    else
+    bool result = true;
+    for (unsigned i = 0; i < node->m_kChildren.m_usSize; ++i)
     {
-        for (; i < pNode->m_usElementCount; i++)
-        {
-            AVObj_b5c490* pChild = pNode->m_ppObjects[i];
-            if (pChild)
-            {
-                if (pChild->IsGeometry())
-                    bResult &= ShadowSceneNode_UpdateQueuedObjectLighting(pChild, apArg2, apArg3, apArg4, apArg5);
-                else
-                    bResult &= ShadowSceneNode_UpdateQueuedObjectLighting_0(pChild, apArg2, apArg3, apArg4, apArg5);
-            }
-        }
+        NiAVObject* child = node->m_kChildren.m_pBase[i].m_pObject;
+        if (!child)
+            continue;
+        if (child->IsTriBasedGeometry())
+            result &= apply(static_cast<NiTriBasedGeom*>(child));
+        else
+            result &= recurse(child);
     }
-    return bResult;
+    return result;
 }
-}  // namespace fnv_00b5c490
 
-struct Nd5;
-struct AV5
+// @fnv 0x00b5c490
+bool UpdateQueuedLighting(NiAVObject* object, ShadowSceneNode* scene, bool activeOnly,
+                          RoomLightView* room, PortalLightView* portal)
 {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual Nd5* IsSceneNode();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void* IsGeom();
-    char pad04[0x1c];
-    Bound* pBound;
-    char pad24[0xc];
-    unsigned int flags;
-};
-struct Nd5 : AV5
-{
-    char pad34[0x6c];
-    AV5** children;
-    unsigned short maxSize;
-    unsigned short count;
-};
-struct SW5
-{
-    AV5* NiSwitchNode_GetActiveChild();
-};
-struct DynCastHelper
-{
-    NiObject* DynamicCast(const void*);
-};
-extern const char* const g_011f5f1c_arg1;
-bool ShadowSceneNode_UpdateQueuedObjectLightingList(AV5*, void*, void*, bool);
-bool CheckBoundAndChildren(AV5* obj, void* a, void* b, bool c);
+    return VisitQueuedChildren(object,
+        [=](NiAVObject* child) { return UpdateQueuedLighting(child, scene, activeOnly, room, portal); },
+        [=](NiTriBasedGeom* geom) { return UpdateQueuedGeometry(geom, scene, activeOnly, room, portal); });
+}
 
 // @fnv 0x00b5c5c0
-// pdb: ShadowSceneNode::UpdateQueuedObjectLighting | ShadowSceneNode.obj | retail, object-file run extension, low
-// pdb params: apObject, apSceneNode, abActiveLightsOnly, apRoom, apPortal
-// pdb locals: breturn, pswitchNode, pnode, i, child
-bool CheckBoundAndChildren(AV5* apObject, void* apArg1, void* apArg2, bool c)
+bool CheckBoundAndChildren(NiAVObject* object, ShadowSceneNode* scene, ShadowSceneLight** lights, bool activeOnly)
 {
-    if (!apObject)
-        return true;
-    if (apObject->pBound && apObject->pBound->radius != 0.0f && !(apObject->flags & 1) && apObject->IsSceneNode())
-    {
-        Nd5* node = apObject->IsSceneNode();
-        bool result = true;
-        unsigned int i = 0;
-        SW5* sw;
-        if (node && (sw = (SW5*)((DynCastHelper*)node)->DynamicCast(&g_011f5f1c_arg1)) != 0)
-        {
-            AV5* child = sw->NiSwitchNode_GetActiveChild();
-            if (child)
-                result &= CheckBoundAndChildren(child, apArg1, apArg2, c);
-        }
-        else
-        {
-            for (; i < node->count; i++)
-            {
-                AV5* pChild = node->children[i];
-                if (pChild)
-                {
-                    if (pChild->IsGeom())
-                        result &= ShadowSceneNode_UpdateQueuedObjectLightingList(pChild, apArg1, apArg2, c);
-                    else
-                        result &= CheckBoundAndChildren(pChild, apArg1, apArg2, c);
-                }
-            }
-        }
-        return result;
-    }
-    return false;
+    return VisitQueuedChildren(object,
+        [=](NiAVObject* child) { return CheckBoundAndChildren(child, scene, lights, activeOnly); },
+        [=](NiTriBasedGeom* geom) { return UpdateQueuedGeometryList(geom, scene, lights, activeOnly); });
 }
 
 // @fnv 0x00b5c7d0
@@ -1021,20 +965,18 @@ void ShadowSceneNode::GetViewerStrings(NiViewerStringsArray* strings)
 
     // The PC truncates the main list count to 16 bits for both the label and
     // iteration. It counts casting lights, not entries in lShadowLightList.
-    const auto count = static_cast<unsigned short>(lLightList.count);
+    const auto count = static_cast<unsigned short>(lLightList.m_kItemCount.m_uiCount);
     AppendViewerString(*strings, NiGetViewerString_00a7d490("light count", count));
     int shadowCount = 0;
-    const ShadowListItem* item = lLightList.head;
-    for (unsigned int i = 0; i < count && item; ++i, item = item->next)
-        if (item->light && item->light->bCastShadow)
+    const ShadowListItem* item = lLightList.m_pkHead;
+    for (unsigned int i = 0; i < count && item; ++i, item = item->m_pkNext)
+        if (item->m_element.m_pObject && item->m_element.m_pObject->bCastShadow)
             ++shadowCount;
     AppendViewerString(*strings, NiGetViewerString_00a7d4d0("shadow light count", shadowCount));
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 
-extern int _fnv_particle_shader_renderer_level;
-extern char DAT_011f91d8;
 
 struct TLSData
 {
@@ -1085,7 +1027,7 @@ void __fastcall ShadowSceneLight_SetCastShadow(ShadowSceneLight* light, int, boo
     AutoMemContext memContext(0x20);
 
     int bShadows = 0;
-    if ((!light->bCastShadow || bEnable) && _fnv_particle_shader_renderer_level >= 3)
+    if ((!light->bCastShadow || bEnable) && BSShaderLevels::renderer >= 3)
         bShadows = (DAT_011f91d8 & 0x10) > 0;
 
     if (!(char)bShadows)
@@ -1099,41 +1041,30 @@ void __fastcall ShadowSceneLight_SetCastShadow(ShadowSceneLight* light, int, boo
     light->bCastShadow = bEnable;
 }
 
-namespace fnv_00b9dda0 {
-extern "C"
-{
-    __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-    __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-}
-
-extern const NiRTTI g_011f5ec4_arg1;
-extern const NiRTTI g_011f5f6c;
-
 // @fnv 0x00b9dda0
 // src: XBOX_RETAIL_PDB 0x00b9dda0
 // pdb: ShadowSceneLight::SetLight | ShadowSceneLight.obj | retail, call graph, high
 // pdb params: apLight
 // pdb locals: ppointLight
-void __fastcall ShadowSceneLight_SetLight(ShadowSceneLight* self, int, NiLight* apLight)
+void ShadowSceneLight::SetLight(NiLight* apLight)
 {
-    self->spLight = apLight;
+    spLight = apLight;
 
-    bool bKind1 = apLight && apLight->IsKindOfType(&g_011f5ec4_arg1);
-    self->bPointLight = bKind1;
+    bool bKind1 = apLight && apLight->IsKindOfType(&NiSceneTypes::PointLight);
+    bPointLight = bKind1;
     if (bKind1)
     {
-        if (self->bDynamicLight)
-            memcpy(&self->bPointPosition, &apLight->m_kWorld.m_Translate, sizeof(self->bPointPosition));
+        if (bDynamicLight)
+            memcpy(&bPointPosition, &apLight->m_kWorld.m_Translate, sizeof(bPointPosition));
     }
     else
     {
-        self->fLODDimmer = 1.0f;
+        fLODDimmer = 1.0f;
     }
 
-    bool bKind2 = apLight && apLight->IsKindOfType(&g_011f5f6c);
-    self->bAmbientLight = bKind2;
+    bool bKind2 = apLight && apLight->IsKindOfType(&NiSceneTypes::AmbientLight);
+    bAmbientLight = bKind2;
 }
-}  // namespace fnv_00b9dda0
 
 typedef bool(__cdecl* FUN_00b5a930_pred)(void** item, void* ctx);
 
@@ -1172,21 +1103,21 @@ int FUN_00b5a930_cls::FindFirstMatch(void* apContext, unsigned int start, FUN_00
 // pdb locals: psslight
 ShadowSceneLight* __fastcall FirstActiveShadowLight(ShadowSceneNode* self, int)
 {
-    ShadowListItem* node = self->lShadowLightList.head;
+    ShadowListItem* node = self->lShadowLightList.m_pkHead;
     reinterpret_cast<ShadowListItem* volatile&>(self->kShadowLightListIterator) = node;
     if (!node)
         return 0;
-    ShadowListItem* next = node->next;
+    ShadowListItem* next = node->m_pkNext;
     reinterpret_cast<ShadowListItem* volatile&>(self->kShadowLightListIterator) = next;
-    ShadowSceneLight* it = node->light;
+    ShadowSceneLight* it = node->m_element.m_pObject;
     while (next)
     {
         if (it && it->spLight.m_pObject)
             break;
         node = reinterpret_cast<ShadowListItem* volatile&>(self->kShadowLightListIterator);
-        next = node->next;
+        next = node->m_pkNext;
         reinterpret_cast<ShadowListItem* volatile&>(self->kShadowLightListIterator) = next;
-        it = node->light;
+        it = node->m_element.m_pObject;
     }
     return it;
 }
@@ -1201,15 +1132,15 @@ ShadowSceneLight* __fastcall NextActiveShadowLight(ShadowSceneNode* self, int)
     if (reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator) != 0)
     {
         ShadowListItem* node = *(ShadowListItem* volatile*)&reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator);
-        reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator) = node->next;
-        item = node->light;
+        reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator) = node->m_pkNext;
+        item = node->m_element.m_pObject;
         while (reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator) != 0)
         {
             if (item != 0 && item->spLight.m_pObject != 0)
                 return item;
             node = *(ShadowListItem* volatile*)&reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator);
-            reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator) = node->next;
-            item = node->light;
+            reinterpret_cast<ShadowListItem*&>(self->kShadowLightListIterator) = node->m_pkNext;
+            item = node->m_element.m_pObject;
         }
     }
     return item;
@@ -1238,7 +1169,7 @@ static inline ShadowSceneLight*& GetNextLightStandIn(LightNodeStandIn*& pkIter)
 // pdb locals: pscenelight, ilightIter
 void __fastcall ShadowSceneNode_ReleaseAllShadowMaps(ShadowSceneNode* pThis, int)
 {
-    LightNodeStandIn* pLightNode = (LightNodeStandIn*)pThis->lShadowLightList.head;
+    LightNodeStandIn* pLightNode = (LightNodeStandIn*)pThis->lShadowLightList.m_pkHead;
     while (pLightNode)
     {
         ShadowSceneLight* light = GetNextLightStandIn(pLightNode);
@@ -1314,41 +1245,13 @@ void __fastcall ProcessTargetIfEligible(ShadowSceneNode* self, int, SearchObject
     }
 }
 
-struct NiRTTI_b5
-{
-    const char* m_pcName;
-    const NiRTTI_b5* m_pBaseRTTI;
-};
-
-extern NiRTTI_b5 DAT_011f4a28;
-extern NiRTTI_b5 DAT_011f4a98;
-
-struct UpdData_b5
-{
-    float m_fTime;
-    bool m_bUpdate;
-    bool m_bIsMultiThreaded;
-    bool m_bUpdateGeomorphs;
-    bool m_bUpdateShadowSceneNode;
-    bool m_bFlag;
-    UpdData_b5()
-    {
-        m_fTime = 0.0f;
-        m_bUpdate = false;
-        m_bIsMultiThreaded = false;
-        m_bUpdateGeomorphs = false;
-        m_bUpdateShadowSceneNode = false;
-        m_bFlag = false;
-    }
-};
-
 struct Node_b5;
 
 struct AV_b5
 {
     virtual void v0();
     virtual void v1();
-    virtual const NiRTTI_b5* GetRTTI();
+    virtual const NiRTTI* GetRTTI();
     virtual Node_b5* IsSceneNode();
     int unk04;
     int unk08;
@@ -1389,13 +1292,6 @@ struct AV_b5
     int unk94;
     int unk98;
     int unk9c;
-    void Update(UpdData_b5& data);
-    struct Cast_b5* DynamicCast(const NiRTTI_b5* rtti);
-};
-
-struct Cast_b5
-{
-    int unkPlaceholder;
 };
 
 struct Node_b5 : AV_b5
@@ -1430,19 +1326,6 @@ struct Geom_b5 : AV_b5
     NiPoint3 m_kVec;
 };
 
-inline bool IsKindOf_b5(const NiRTTI_b5* pkRTTI, AV_b5* pkObj)
-{
-    const NiRTTI_b5* r = pkObj->GetRTTI();
-    while (r)
-    {
-        if (r == pkRTTI)
-            return true;
-        r = r->m_pBaseRTTI;
-    }
-    return false;
-}
-
-void __fastcall CreateChildLight(ShadowSceneNode*, int, AV_b5*, bool);
 // @fnv 0x00b5ca70
 // pdb: ShadowSceneNode::AddAllLightsFromNode_Recurse | ShadowSceneNode.obj | retail, object-file gap fill, high
 // pdb params: apNode, afDefaultRadius
@@ -1461,13 +1344,13 @@ int __fastcall UpdateChildLights(ShadowSceneNode* self, int, Node_b5* node, floa
             count += reinterpret_cast<int (__thiscall*)(ShadowSceneNode*, Node_b5*, float)>(&UpdateChildLights)(self, sub, time);
             continue;
         }
-        AV_b5* obj = IsKindOf_b5(&DAT_011f4a28, child) ? child : 0;
+        AV_b5* obj = reinterpret_cast<const NiObject*>(child)->IsKindOfType(&NiSceneTypes::Light) ? child : 0;
         if (!obj)
             continue;
-        reinterpret_cast<void (__thiscall*)(ShadowSceneNode*, AV_b5*, bool)>(&CreateChildLight)(self, obj, true);
-        UpdData_b5 data;
-        obj->Update(data);
-        Geom_b5* g = (Geom_b5*)obj->DynamicCast(&DAT_011f4a98);
+        self->AddLight(reinterpret_cast<NiLight*>(obj), true);
+        NiUpdateData data(0.0f, false, false);
+        reinterpret_cast<NiAVObject*>(obj)->Update(data);
+        Geom_b5* g = reinterpret_cast<Geom_b5*>(reinterpret_cast<NiObject*>(obj)->DynamicCast(&NiSceneTypes::PointLight));
         if (g)
         {
             g->m_uiRevID++;
@@ -1607,19 +1490,6 @@ struct ShadowRenderTarget : RefObj
     int unk13c;
 };
 
-struct UpdateData
-{
-    float fTime;
-    bool b4;
-    bool b5;
-    bool b6;
-    bool b7;
-    bool b8;
-    UpdateData(float t = 0.0f, bool a = false, bool b = false, bool c = false, bool d = false, bool e = false)
-        : fTime(t), b4(a), b5(b), b6(c), b7(d), b8(e)
-    {}
-};
-
 struct AVObj
 {
     int unk00;
@@ -1635,7 +1505,6 @@ struct AVObj
     int unk28;
     int unk2c;
     unsigned int m_uiObjectFlags;
-    void Update(UpdateData& data);
 };
 
 struct LightNode
@@ -1670,10 +1539,10 @@ void __fastcall RenderShadowLights(ShadowSceneNode* self, int, int arg)
         reinterpret_cast<RefPtr<ShadowRenderTarget>&>(self->spCubeMapCamera) = new ShadowRenderTarget(0);
     }
     reinterpret_cast<RefPtr<ShadowRenderTarget>&>(self->spCubeMapCamera)->unk114 = 0;
-    if (self->lShadowLightList.count)
+    if (self->lShadowLightList.m_kItemCount.m_uiCount)
     {
         int n = 0;
-        LightNode* pos = reinterpret_cast<LightNode*>(self->lShadowLightList.head);
+        LightNode* pos = reinterpret_cast<LightNode*>(self->lShadowLightList.m_pkHead);
         while (pos)
         {
             ShadowSceneLight* light = GetNext(pos);
@@ -1681,8 +1550,8 @@ void __fastcall RenderShadowLights(ShadowSceneNode* self, int, int arg)
             {
                 if (!(reinterpret_cast<AVObj*>(light->spLight.m_pObject)->m_uiObjectFlags & 1))
                 {
-                    UpdateData data;
-                    reinterpret_cast<AVObj*>(light->spLight.m_pObject)->Update(data);
+                    NiUpdateData data(0.0f, false, false);
+                    reinterpret_cast<NiAVObject*>(light->spLight.m_pObject)->Update(data);
                     if (light->usFrustumCull != 0xff)
                     {
                         g_pCurrentShadowLight = light;
@@ -1955,81 +1824,32 @@ void __fastcall SetShadowPassData(ShadowSceneNode* self, int, int aiPass, SPPass
     pRenderer->End();
 }
 
-struct BoundRef_t
+// PC 00a5a310: the queue owns its own reference, independent of the temporary.
+template <class TAlloc, class T> __declspec(noinline) void NiTPointerListBase<TAlloc, T>::AddTail(const T& element)
 {
-    void* m_pObject;
-};
+    auto* item = ::new (this->m_kItemCount.Allocate()) NiTListItem<T>{};
+    item->m_element = element;
+    item->m_pkPrev = this->m_pkTail;
+    if (this->m_pkTail)
+        this->m_pkTail->m_pkNext = item;
+    else
+        this->m_pkHead = item;
+    this->m_pkTail = item;
+    ++this->m_kItemCount.m_uiCount;
+}
 
-struct BoundList_t
-{
-    void* m_pkHead;
-    void* m_pkTail;
-    unsigned int m_uiCount;
-    void AddTail(const BoundRef_t& kBound);
-};
-
-struct GlobalLock_t
-{
-    unsigned int m_uiThread;
-    unsigned int m_uiCount;
-    void Lock(const char* pcName);
-    void Unlock()
-    {
-        if (--m_uiCount == 0)
-            m_uiThread = 0;
-    }
-};
-extern GlobalLock_t DAT_011f9ea0;
-
-// If pkBound has an object and m_b1FC is set, locks DAT_011f9ea0, appends pkBound to m_kBounds, then unlocks.
 // @fnv 0x00b5cff0
 // pdb: ShadowSceneNode::RemoveLight | ShadowSceneNode.obj | retail, object-file run extension, low
 // pdb params: apLight
 // pdb locals: pscenelight, ilightIter
-void __fastcall QueueLightRemoval(ShadowSceneNode* self, int, BoundRef_t* pkBound)
+void ShadowSceneNode::QueueLightRemoval(const NiPointer<ShadowSceneLight>& light)
 {
-    if (!pkBound->m_pObject)
+    if (!light.m_pObject || !bAllowLightRemoveQueues)
         return;
-    if (!self->bAllowLightRemoveQueues)
-        return;
-    DAT_011f9ea0.Lock(0);
-    reinterpret_cast<BoundList_t*>(&self->lLightQueueRemove)->AddTail(*pkBound);
-    DAT_011f9ea0.Unlock();
+    g_shadowLightQueueLock.Lock(nullptr);
+    lLightQueueRemove.AddTail(light);
+    g_shadowLightQueueLock.Unlock();
 }
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* plAddend);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* plAddend);
-
-NiTListItem<NiPointer<ShadowSceneLight> >* __cdecl NewListItemB5D(ShadowSceneLight* pkObject);
-
-template <class TAlloc, class T> __declspec(noinline) void NiTPointerListBase<TAlloc, T>::AddTail(const T& element)
-{
-    NiTListItem<T>* pkItem = NewListItemB5D(element.m_pObject);
-    pkItem->m_pkNext = 0;
-    pkItem->m_pkPrev = m_pkTail;
-    if (m_pkTail)
-        m_pkTail->m_pkNext = pkItem;
-    else
-        m_pkHead = pkItem;
-    m_pkTail = pkItem;
-    m_kItemCount.m_uiCount++;
-}
-
-class CriticalLockB5D
-{
-  public:
-    void Lock(const char* pcName);
-    void Unlock()
-    {
-        if (--m_uiLockCount == 0)
-            m_uiOwner = 0;
-    }
-
-    unsigned int m_uiOwner;
-    unsigned int m_uiLockCount;
-};
-
-extern CriticalLockB5D g_kMultiBoundLockB5D;
 
 void __fastcall RefreshShadowLights(ShadowSceneNode*, int);
 // @fnv 0x00b5d180
@@ -2038,149 +1858,31 @@ void __fastcall RefreshShadowLights(ShadowSceneNode*, int);
 // pdb locals: pscenelight, ilightIter
 void ShadowSceneNode::RemoveAllLights()
 {
-    void* pkPos = reinterpret_cast<NiTPointerList<NiPointer<ShadowSceneLight> >&>(lLightList).m_pkHead;
+    void* pkPos = lLightList.m_pkHead;
     while (pkPos)
     {
-        ShadowSceneLight* pkBound = reinterpret_cast<NiTPointerList<NiPointer<ShadowSceneLight> >&>(lLightList).GetNext(pkPos).m_pObject;
+        ShadowSceneLight* pkBound = lLightList.GetNext(pkPos).m_pObject;
         if (pkBound)
         {
             NiPointer<ShadowSceneLight> pMultiBound(pkBound);
-            if (bAllowLightRemoveQueues)
-            {
-                g_kMultiBoundLockB5D.Lock(0);
-                reinterpret_cast<NiTPointerList<NiPointer<ShadowSceneLight> >&>(lLightQueueRemove).AddTail(pMultiBound);
-                g_kMultiBoundLockB5D.Unlock();
-            }
+            QueueLightRemoval(pMultiBound);
         }
     }
     reinterpret_cast<void (__thiscall*)(ShadowSceneNode*)>(&RefreshShadowLights)(this);
-    reinterpret_cast<NiTPointerList<NiPointer<ShadowSceneLight> >&>(lShadowLightList).RemoveAll();
+    lShadowLightList.RemoveAll();
     kShadowLightActiveFence = 0;
     kShadowLightFadingInFence = 0;
     reinterpret_cast<void (__thiscall*)(ShadowSceneNode*)>(&RefreshShadowLights)(this);
 }
 
-struct Obj_b5d270
-{
-    virtual void v00();
-    virtual void DeleteThis();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39(void* apOwner);
-    long m_lRefCount;
-    unsigned int unkValue;
-    unsigned int m_uiKey;
-    void IncRefCount()
-    {
-        InterlockedIncrement(&m_lRefCount);
-    }
-    void DecRefCount()
-    {
-        if (InterlockedDecrement(&m_lRefCount) == 0)
-            DeleteThis();
-    }
-};
-
-struct ObjPtr_b5d270
-{
-    Obj_b5d270* m_pObject;
-    ObjPtr_b5d270(Obj_b5d270* pObject)
-    {
-        m_pObject = pObject;
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    ~ObjPtr_b5d270()
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-    }
-    ObjPtr_b5d270& operator=(const ObjPtr_b5d270& kPtr)
-    {
-        if (m_pObject != kPtr.m_pObject)
-        {
-            if (m_pObject != 0)
-                m_pObject->DecRefCount();
-            m_pObject = kPtr.m_pObject;
-            if (m_pObject != 0)
-                m_pObject->IncRefCount();
-        }
-        return *this;
-    }
-    Obj_b5d270* operator->() const
-    {
-        return m_pObject;
-    }
-};
-
-typedef NiTListItem<ObjPtr_b5d270 > Node_b5d270;
-
-struct Alloc_b5d270
-{
-
-    void* NiGeometry_AddProperty();
-};
-
-typedef NiTPointerListBase<Alloc_b5d270, ObjPtr_b5d270 > List_b5d270;
-template <> inline void NiTPointerListBase<Alloc_b5d270, ObjPtr_b5d270 >::AddTail(const ObjPtr_b5d270& element)
-{
-        Node_b5d270* pkNode = (Node_b5d270*)m_kItemCount.NiGeometry_AddProperty();
-        pkNode->m_element = element;
-        pkNode->m_pkNext = 0;
-        pkNode->m_pkPrev = m_pkTail;
-        if (m_pkTail)
-            m_pkTail->m_pkNext = pkNode;
-        else
-            m_pkHead = pkNode;
-        m_kItemCount.m_uiCount++;
-        m_pkTail = pkNode;
-    }
-
-// If pObj is non-null, appends it to m_kList via AddTail.
 // @fnv 0x00b5d270
 // pdb: ShadowSceneNode::UpdateLight | ShadowSceneNode.obj | retail, call graph (shared callers), high
 // pdb params: apLight
 // pdb locals: pscenelight
 void __fastcall RemoveLightObjects(ShadowSceneNode* self, int, ShadowSceneLight* light)
 {
-    Obj_b5d270* pObj = reinterpret_cast<Obj_b5d270*>(light);
-    if (pObj)
-        reinterpret_cast<List_b5d270*>(&self->lLightQueueUpdate)->AddTail(pObj);
+    if (light)
+        self->lLightQueueUpdate.AddTail(light);
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -2386,7 +2088,7 @@ ShadowSceneNode::ShadowSceneNode() : NiNode(0)
     light->SetAmbientColor(DAT_011f4998);
     light->SetDiffuseColor(DAT_011f4998);
     pSunLight = new ShadowSceneLight;
-    reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, NiLight*)>(&fnv_00b9dda0::ShadowSceneLight_SetLight)(pSunLight, light);
+    pSunLight->SetLight(light);
     m_uFlags |= 0x800;
     reinterpret_cast<Base*>(this)->EnsureBound()->radius = 1;
     m_uFlags |= 0x2000;
@@ -2404,18 +2106,7 @@ ShadowSceneNode::ShadowSceneNode() : NiNode(0)
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* plAddend);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* plAddend);
 
-void __cdecl ReleaseBoundB5E(ShadowSceneLight* pkBound);
-
 // Queues removal of the first shadow light attached to the requested scene object.
-class ShadowSceneLightRemoval : public ShadowSceneNode
-{
-  public:
-    __declspec(noinline) void RemoveBound(const NiPointer<ShadowSceneLight>& light)
-    {
-        ReleaseBoundB5E(light.m_pObject);
-        reinterpret_cast<unsigned int&>(kShadowLightListIterator)++;
-    }
-};
 // @fnv 0x00b5edf0
 // pdb: ShadowSceneNode::RemoveShadowLight | ShadowSceneNode.obj | retail, object-file run extension, low
 // pdb params: apObject
@@ -2424,13 +2115,13 @@ void __fastcall RemoveLightByOwner(ShadowSceneNode* self, int, void* pvOwner)
 {
     if (!pvOwner)
         return;
-    void* pkPos = reinterpret_cast<NiTPointerList<NiPointer<ShadowSceneLight> >&>(self->lShadowLightList).m_pkHead;
+    void* pkPos = self->lShadowLightList.m_pkHead;
     while (pkPos)
     {
-        ShadowSceneLight* pkBound = reinterpret_cast<NiTPointerList<NiPointer<ShadowSceneLight> >&>(self->lShadowLightList).GetNext(pkPos).m_pObject;
+        ShadowSceneLight* pkBound = self->lShadowLightList.GetNext(pkPos).m_pObject;
         if (pkBound && pkBound->spShadowScene.m_pObject == pvOwner)
         {
-            static_cast<ShadowSceneLightRemoval*>(self)->RemoveBound(pkBound);
+            self->QueueLightRemoval(pkBound);
             return;
         }
     }
@@ -2630,66 +2321,6 @@ void Root::SetProcessEnabled(bool enable)
     }
 }
 
-class LightingElem;
-
-class LightingElem
-{
-  public:
-    void ShadowSceneLight_RemoveTriGeom(void* apTriGeom, int akIterator);
-};
-
-struct FUN_00b5b0e0_Inner
-{
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    BSShaderLightingProperty* m_pProp;
-};
-
-struct FUN_00b5b0e0_Scene
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    FUN_00b5b0e0_Inner m_kInner;
-};
-
 // Validates the prop's shader type and iterates its lighting elements, calling FUN_00ba01a0 on each with pv and 0.
 // @fnv 0x00b5b0e0
 // src: COMMUNITY 0x00b5b0e0
@@ -2699,22 +2330,16 @@ struct FUN_00b5b0e0_Scene
 // pdb locals: ppropstate, pslprop, pprop, pscenelight, propiter
 void __cdecl ShadowSceneNode_RemoveLightsFromGeom(void* pv)
 {
-    FUN_00b5b0e0_Scene* pObj = (FUN_00b5b0e0_Scene*)pv;
-    if (!pObj)
+    auto* geom = static_cast<NiTriBasedGeom*>(pv);
+    if (!geom)
         return;
-    FUN_00b5b0e0_Inner* pInner = &pObj->m_kInner;
-    BSShaderLightingProperty* pProp = pInner ? pInner->m_pProp : 0;
-    if (!pProp)
-        pProp = pObj->m_kInner.m_pProp;
-    int bValidShader = pProp == 0 ? 0 : (int)((unsigned int)(pProp->iShaderPropertyType - 1) <= 11);
-    BSShaderLightingProperty* pValidProp = bValidShader ? pProp : 0;
-    if (pValidProp)
-    {
-        void* pos;
-        LightingElem* pElem;
-        while ((pElem = reinterpret_cast<LightingElem*>(pValidProp->GetFirstAttachedLight(pos))) != 0)
-            pElem->ShadowSceneLight_RemoveTriGeom(pv, 0);
-    }
+    auto* shade = static_cast<NiShadeProperty*>(geom->m_PropertyState.m_aspProps[NiProperty::SHADE]);
+    if (!shade || shade->iShaderPropertyType < 1 || shade->iShaderPropertyType > 12)
+        return;
+    auto* prop = static_cast<BSShaderLightingProperty*>(shade);
+    void* pos;
+    while (auto* light = prop->GetFirstAttachedLight(pos))
+        light->RemoveTriGeom(geom, nullptr);
 }
 
 namespace fnv_00b5d040 {
@@ -3009,301 +2634,71 @@ void Object_ForwardCall_00b5c7c0()
     FUN_00e74d40();
 }
 
-extern unsigned int DAT_010a2720;
-struct FUN_00aa54a0_s
-{
-    void* Allocate(unsigned int size, unsigned int extra);
-    void* Allocate(unsigned int size)
-    {
-        return Allocate(size, DAT_010a2720);
-    }
-    void Deallocate(void* p);
-};
-struct MemMgr5
-{
-    FUN_00aa54a0_s* GetCtx();
-};
-extern "C" char DAT_011f6238;
 extern "C" char DAT_01202828;
 extern "C" char DAT_012030b8;
-int __cdecl CompareFloatAtOffsetC(const void* a, const void* b);
-void __cdecl FUN_00ec6f20(void* base, int count, int size, int(__cdecl* cmp)(const void*, const void*));
+// @fnv 0x00b5aa70
+// Array sort is descending, unlike the lighting property's linked list.
+int __cdecl CompareSceneLightLuminance(const void* left, const void* right)
+{
+    const float a = (*static_cast<ShadowSceneLight* const*>(left))->fLuminance;
+    const float b = (*static_cast<ShadowSceneLight* const*>(right))->fLuminance;
+    return a > b ? -1 : (a < b ? 1 : 0);
+}
 
-struct Obj5;
-template <class T> struct S5_LArr
-{
-    void** m_ppVirtualMethodTable;
-    T* m_pBase;
-    unsigned int m_uiMaxSize;
-    unsigned int m_uiSize;
-    unsigned int GetAllocatedSize() const
-    {
-        return m_uiMaxSize;
-    }
-    T GetAt(unsigned int i) const
-    {
-        return m_pBase[i];
-    }
-};
-
-template <class T> struct S5_List
-{
-    NiTListItem<T>* m_pkHead;
-    NiTListItem<T>* m_pkTail;
-    unsigned int m_uiCount;
-    unsigned int GetSize() const
-    {
-        return m_uiCount;
-    }
-    NiTListItem<T>* GetHeadPos() const
-    {
-        return m_pkHead;
-    }
-    T GetNext(NiTListItem<T>*& pos) const
-    {
-        T& e = pos->m_element;
-        pos = pos->m_pkNext;
-        return e;
-    }
-};
-
-struct Obj5
-{
-    virtual void v0();
-    virtual void v1();
-    virtual const void* GetRtti();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual int Predicate();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    Obj5* child;
-    int unk1c;
-    NiBound* bound;
-};
-class SceneLightBounds : public ShadowSceneLight
-{
-  public:
-    int GetKey() const { return reinterpret_cast<int>(spLight.m_pObject); }
-    bool TestBound(Bound*, int, float);
-    float ShadowSceneLight_GetLuminanceToBound(Bound*);
-};
-struct S5_A
-{
-    void** vt;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    S5_LArr<SceneLightBounds*> children;
-};
-struct S5_B
-{
-    void** vt;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    S5_LArr<SceneLightBounds*> children;
-};
-
-void __cdecl ShadowSceneNode_UpdateQueuedObjectLighting(Obj5* obj, ShadowSceneNode* a2, bool a3, S5_A* pA, S5_B* pB);
-void __cdecl ShadowSceneNode_UpdateQueuedObjectLighting_0(Obj5* obj, ShadowSceneNode* a2, bool a3, S5_A* pA, S5_B* pB);
-bool __cdecl CheckBoundAndChildren(Obj5* obj, ShadowSceneNode* a2, SceneLightBounds** b, bool c);
-
-// With flag set, filters child candidates by the object's bound, sorts matches, and calls CheckBoundAndChildren; otherwise dispatches based on Predicate().
 // @fnv 0x00b5dac0
 // src: XBOX_PDB 0x00b5dac0
 // pdb: ShadowSceneNode::UpdateQueuedObjectLightingStart | ShadowSceneNode.obj | retail, upstream name already matches, high
 // pdb params: apObject, apSceneNode, abActiveLightsOnly, abSingleLightList
 // pdb locals: pparent, proom, pportalshared, brecurse, plightList, pScrapHeap, ilightcount, kbound, i, pscenelight, ilightIter
-bool __cdecl ShadowSceneNode_UpdateQueuedObjectLightingStart(Obj5* apObject, ShadowSceneNode* apSceneNode, bool abActiveLightsOnly, bool abSingleLightList)
+bool __cdecl ShadowSceneNode_UpdateQueuedObjectLightingStart(NiAVObject* apObject, ShadowSceneNode* apSceneNode, bool abActiveLightsOnly, bool abSingleLightList)
 {
     if (apObject == 0)
         return true;
-    S5_A* pA = 0;
-    S5_B* pB = 0;
-    Obj5* a = apObject->child;
-    if (a != 0)
+    RoomLightView* pA = nullptr;
+    PortalLightView* pB = nullptr;
+    if (auto* parent = apObject->m_pkParent)
     {
-        bool bIsTypeA = a->GetRtti() == (const void*)&DAT_01202828;
-        if (bIsTypeA)
-        {
-            pA = (S5_A*)a;
-        }
-        bool bIsTypeB = false;
-        if (!bIsTypeA)
-        {
-            bIsTypeB = a->GetRtti() == (const void*)&DAT_012030b8;
-        }
-        if (bIsTypeB)
-        {
-            pB = (S5_B*)a;
-        }
+        if (parent->GetRTTI() == reinterpret_cast<const NiRTTI*>(&DAT_01202828))
+            pA = reinterpret_cast<RoomLightView*>(parent);
+        else if (parent->GetRTTI() == reinterpret_cast<const NiRTTI*>(&DAT_012030b8))
+            pB = reinterpret_cast<PortalLightView*>(parent);
     }
     if (abSingleLightList)
     {
-        FUN_00aa54a0_s* ctx = ((MemMgr5*)&DAT_011f6238)->GetCtx();
+        ScrapHeapBuffer* ctx = MemoryManager::GetSingleton().GetGeneralAllocator();
         int count = 0;
         // The light tests receive a private copy, never the shared fallback.
-        const NiBound& worldBound = apObject->bound ? *apObject->bound : ::DAT_011f4288;
-        Bound bound;
-        bound.x = worldBound.m_kCenter.x;
-        bound.y = worldBound.m_kCenter.y;
-        bound.z = worldBound.m_kCenter.z;
-        bound.radius = worldBound.m_fRadius;
-        SceneLightBounds** out;
-        if (pA != 0)
-        {
-            out = (SceneLightBounds**)ctx->Allocate((pA->children.GetAllocatedSize() + 1) * sizeof(SceneLightBounds*));
-            for (unsigned int i = 0; i < pA->children.GetAllocatedSize(); i++)
+        const auto* worldBound = reinterpret_cast<const NiBound*>(apObject->m_kWorldBound);
+        const NiBound bound(worldBound ? *worldBound : DAT_011f4288);
+        ShadowSceneLight** out;
+        const auto* array = pA ? &pA->lights : (pB ? &pB->lights : nullptr);
+        const unsigned size = array ? array->iSize : apSceneNode->lLightList.m_kItemCount.m_uiCount;
+        out = static_cast<ShadowSceneLight**>(ctx->Allocate((size + 1) * sizeof(*out), alignof(ShadowSceneLight*)));
+        auto collect = [&](ShadowSceneLight* light) {
+            if (!light || (abActiveLightsOnly && light->usFrustumCull == 0xff))
+                return;
+            if (light->BoundWithinLightRadius(bound, light->spLight.m_pObject, 1.0f))
             {
-                SceneLightBounds* it = pA->children.GetAt(i);
-                if (it == 0)
-                    continue;
-                if (abActiveLightsOnly && it->usFrustumCull == 0xff)
-                    continue;
-                if (it->TestBound(&bound, it->GetKey(), 1.0f))
-                {
-                    out[count] = it;
-                    count++;
-                    it->ShadowSceneLight_GetLuminanceToBound(&bound);
-                }
+                out[count++] = light;
+                light->GetLuminanceToBound(bound);
             }
-        }
-        else if (pB != 0)
+        };
+        if (array)
         {
-            out = (SceneLightBounds**)ctx->Allocate((pB->children.GetAllocatedSize() + 1) * sizeof(SceneLightBounds*));
-            for (unsigned int i = 0; i < pB->children.GetAllocatedSize(); i++)
-            {
-                SceneLightBounds* it = pB->children.GetAt(i);
-                if (it == 0)
-                    continue;
-                if (abActiveLightsOnly && it->usFrustumCull == 0xff)
-                    continue;
-                if (it->TestBound(&bound, it->GetKey(), 1.0f))
-                {
-                    out[count] = it;
-                    count++;
-                    it->ShadowSceneLight_GetLuminanceToBound(&bound);
-                }
-            }
+            for (unsigned i = 0; i < array->iSize; ++i)
+                collect(array->pBuffer[i]);
         }
         else
         {
-            out = (SceneLightBounds**)ctx->Allocate((reinterpret_cast<S5_List<SceneLightBounds*>&>(apSceneNode->lLightList).GetSize() + 1) * sizeof(SceneLightBounds*));
-            NiTListItem<SceneLightBounds*>* pos = reinterpret_cast<S5_List<SceneLightBounds*>&>(apSceneNode->lLightList).GetHeadPos();
-            while (pos)
+            for (auto* pos = apSceneNode->lLightList.m_pkHead; pos;)
             {
-                SceneLightBounds* it = reinterpret_cast<S5_List<SceneLightBounds*>&>(apSceneNode->lLightList).GetNext(pos);
-                if (it == 0)
-                    continue;
-                if (abActiveLightsOnly && it->usFrustumCull == 0xff)
-                    continue;
-                if (it->TestBound(&bound, it->GetKey(), 1.0f))
-                {
-                    out[count] = it;
-                    count++;
-                    it->ShadowSceneLight_GetLuminanceToBound(&bound);
-                }
+                auto* light = pos->m_element.m_pObject;
+                pos = pos->m_pkNext;
+                collect(light);
             }
         }
         if (count > 0)
-            FUN_00ec6f20(out, count, 4, CompareFloatAtOffsetC);
+            std::qsort(out, count, sizeof(*out), CompareSceneLightLuminance);
         out[count] = 0;
         CheckBoundAndChildren(apObject, apSceneNode, out, abActiveLightsOnly);
         ctx->Deallocate(out);
@@ -3311,10 +2706,10 @@ bool __cdecl ShadowSceneNode_UpdateQueuedObjectLightingStart(Obj5* apObject, Sha
     }
     else
     {
-        if (apObject->Predicate())
-            ShadowSceneNode_UpdateQueuedObjectLighting(apObject, apSceneNode, abActiveLightsOnly, pA, pB);
+        if (apObject->IsTriBasedGeometry())
+            UpdateQueuedGeometry(static_cast<NiTriBasedGeom*>(apObject), apSceneNode, abActiveLightsOnly, pA, pB);
         else
-            ShadowSceneNode_UpdateQueuedObjectLighting_0(apObject, apSceneNode, abActiveLightsOnly, pA, pB);
+            UpdateQueuedLighting(apObject, apSceneNode, abActiveLightsOnly, pA, pB);
         return true;
     }
 }
@@ -3326,17 +2721,6 @@ struct ArrOps
     void BSSimpleArray_ShadowSceneLight_1024_MoveItems(unsigned*, unsigned*, unsigned);
 };
 
-struct LocalLock
-{
-    unsigned owner, count;
-    void BSSpinLock_Lock(char*);
-    void unlock()
-    {
-        if (--count == 0)
-            owner = 0;
-    }
-};
-extern "C" LocalLock DAT_011f9ea0, DAT_011f9ec0;
 struct LocalArray
 {
     virtual void v0();
@@ -3741,14 +3125,14 @@ void __fastcall SetPortalGraph(ShadowSceneNode* self, int, LocalContext* apConte
 {
     if (apContext != reinterpret_cast<LocalContext*&>(self->pBSPortalGraph))
     {
-        DAT_011f9ea0.BSSpinLock_Lock(0);
-        DAT_011f9ec0.BSSpinLock_Lock(0);
+        g_shadowLightQueueLock.Lock(nullptr);
+        g_shadowObjectQueueLock.Lock(nullptr);
         self->bAllowLightRemoveQueues = false;
-        RemoveShadowList(&self->lLightQueueAdd);
-        RemoveShadowList(&self->lLightQueueRemove);
-        RemoveShadowList(&self->lLightQueueUpdate);
-        RemoveShadowList(&self->lObjectQueueUpdate);
-        RemoveShadowList(&self->lObjectQueueUpdateActiveOnly);
+        self->lLightQueueAdd.RemoveAll();
+        self->lLightQueueRemove.RemoveAll();
+        self->lLightQueueUpdate.RemoveAll();
+        self->lObjectQueueUpdate.RemoveAll();
+        self->lObjectQueueUpdateActiveOnly.RemoveAll();
         if (reinterpret_cast<LocalContext*&>(self->pBSPortalGraph))
         {
             LocalLink<LocalGeometry>* geometryPos = reinterpret_cast<LocalContext*&>(self->pBSPortalGraph)->geometries;
@@ -3786,375 +3170,80 @@ void __fastcall SetPortalGraph(ShadowSceneNode* self, int, LocalContext* apConte
             }
         }
         self->bAllowLightRemoveQueues = true;
-        DAT_011f9ea0.unlock();
-        DAT_011f9ec0.unlock();
+        g_shadowLightQueueLock.Unlock();
+        g_shadowObjectQueueLock.Unlock();
         self->RemoveAllLights();
     }
     reinterpret_cast<LocalContext*&>(self->pBSPortalGraph) = apContext;
 }
 }  // namespace fnv_00b5ddf0
 
-namespace fnv_00b5b260 {
-class FourComponentFloatVector
+// Both paths read the geometry's cached shade slot. A default NiShadeProperty
+// has type -1; only codes 1..12 are lighting properties.
+static NiShadeProperty* QueuedShade(NiTriBasedGeom* geom)
 {
-  public:
-    NiPoint3 center;
-    float radius;
-};
-
-struct S00b5b260_Geom;
-
-struct S00b5b260_Geom
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    NiBound* worldBound;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int flags;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6c;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7c;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8c;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9c;
-    unsigned int unka0;
-    unsigned int unka4;
-    BSShaderProperty* shader;
-};
-
-struct LightOwnerA
-{
-
-    unsigned int unk000;
-
-    unsigned int unk004;
-
-    unsigned int unk008;
-
-    unsigned int unk00c;
-
-    unsigned int unk010;
-
-    unsigned int unk014;
-
-    unsigned int unk018;
-
-    unsigned int unk01c;
-
-    unsigned int unk020;
-
-    unsigned int unk024;
-
-    unsigned int unk028;
-
-    unsigned int unk02c;
-
-    unsigned int unk030;
-
-    unsigned int unk034;
-
-    unsigned int unk038;
-
-    unsigned int unk03c;
-
-    unsigned int unk040;
-
-    unsigned int unk044;
-
-    unsigned int unk048;
-
-    unsigned int unk04c;
-
-    unsigned int unk050;
-
-    unsigned int unk054;
-
-    unsigned int unk058;
-
-    unsigned int unk05c;
-
-    unsigned int unk060;
-
-    unsigned int unk064;
-
-    unsigned int unk068;
-
-    unsigned int unk06c;
-
-    unsigned int unk070;
-
-    unsigned int unk074;
-
-    unsigned int unk078;
-
-    unsigned int unk07c;
-
-    unsigned int unk080;
-
-    unsigned int unk084;
-
-    unsigned int unk088;
-
-    unsigned int unk08c;
-
-    unsigned int unk090;
-
-    unsigned int unk094;
-
-    unsigned int unk098;
-
-    unsigned int unk09c;
-
-    unsigned int unk0a0;
-
-    unsigned int unk0a4;
-
-    unsigned int unk0a8;
-
-    unsigned int unk0ac;
-
-    unsigned int unk0b0;
-
-    unsigned int unk0b4;
-
-    unsigned int unk0b8;
-
-    unsigned int unk0bc;
-
-    unsigned int unk0c0;
-
-    unsigned int unk0c4;
-
-    unsigned int unk0c8;
-
-    unsigned int unk0cc;
-
-    unsigned int unk0d0;
-
-    unsigned int unk0d4;
-
-    unsigned int unk0d8;
-
-    unsigned int unk0dc;
-
-    ShadowSceneLight** lights;
-    unsigned int count;
-};
-
-struct LightOwnerB
-{
-
-    unsigned int unk000;
-
-    unsigned int unk004;
-
-    unsigned int unk008;
-
-    unsigned int unk00c;
-
-    unsigned int unk010;
-
-    unsigned int unk014;
-
-    unsigned int unk018;
-
-    unsigned int unk01c;
-
-    unsigned int unk020;
-
-    unsigned int unk024;
-
-    unsigned int unk028;
-
-    unsigned int unk02c;
-
-    unsigned int unk030;
-
-    unsigned int unk034;
-
-    unsigned int unk038;
-
-    unsigned int unk03c;
-
-    unsigned int unk040;
-
-    unsigned int unk044;
-
-    unsigned int unk048;
-
-    unsigned int unk04c;
-
-    unsigned int unk050;
-
-    unsigned int unk054;
-
-    unsigned int unk058;
-
-    unsigned int unk05c;
-
-    unsigned int unk060;
-
-    unsigned int unk064;
-
-    unsigned int unk068;
-
-    unsigned int unk06c;
-
-    unsigned int unk070;
-
-    unsigned int unk074;
-
-    unsigned int unk078;
-
-    unsigned int unk07c;
-
-    unsigned int unk080;
-
-    unsigned int unk084;
-
-    unsigned int unk088;
-
-    unsigned int unk08c;
-
-    unsigned int unk090;
-
-    unsigned int unk094;
-
-    unsigned int unk098;
-
-    unsigned int unk09c;
-
-    unsigned int unk0a0;
-
-    unsigned int unk0a4;
-
-    unsigned int unk0a8;
-
-    unsigned int unk0ac;
-
-    unsigned int unk0b0;
-
-    ShadowSceneLight** lights;
-    unsigned int count;
-};
-
-SceneGraph* BSShaderManager_GetAccumulator();
-
-extern ShadowSceneNode* DAT_011f91c8;
-
-static inline BSShaderProperty* AsShader(BSShaderProperty* p)
-{
-    return p->iShaderPropertyType != ~0u ? p : 0;
+    return static_cast<NiShadeProperty*>(geom->m_PropertyState.m_aspProps[NiProperty::SHADE]);
 }
-static inline int IsLightingType(BSShaderProperty* p)
+
+static BSShaderLightingProperty* QueuedLighting(NiShadeProperty* shade)
 {
-    unsigned int t = p->iShaderPropertyType;
-    return t >= 1 && t <= 12;
+    const int type = shade->iShaderPropertyType;
+    return type >= 1 && type <= 12 ? static_cast<BSShaderLightingProperty*>(shade) : nullptr;
 }
-static inline BSShaderLightingProperty* AsLighting(BSShaderProperty* p)
-{
-    return IsLightingType(p) ? static_cast<BSShaderLightingProperty*>(p) : 0;
-}
+
 static inline ShadowSceneLight* GetNext(ShadowListItem*& pos)
 {
-    ShadowSceneLight*& result = pos->light;
-    pos = pos->next;
+    ShadowSceneLight*& result = pos->m_element.m_pObject;
+    pos = pos->m_pkNext;
     return result;
 }
-bool __fastcall TestLightSphere(ShadowSceneLight*, int, FourComponentFloatVector*, ShadowLightFlags*, float);
-static inline void S00b5b260_Apply(ShadowSceneLight* light, FourComponentFloatVector* bound, S00b5b260_Geom* geom)
+static inline void S00b5b260_Apply(ShadowSceneLight* light, const NiBound& bound, NiTriBasedGeom* geom)
 {
-    if (light)
-    {
-        ShadowLightFlags* data = reinterpret_cast<ShadowLightFlags*>(light->spLight.m_pObject);
-        if (reinterpret_cast<bool (__thiscall*)(ShadowSceneLight*, FourComponentFloatVector*, ShadowLightFlags*, float)>(&TestLightSphere)(light, bound, data, 1.0f))
-            light->AddGeometry(reinterpret_cast<NiTriBasedGeom*>(geom));
-    }
+    if (light && light->BoundWithinLightRadius(bound, light->spLight.m_pObject, 1.0f))
+        light->AddGeometry(geom);
 }
 // @fnv 0x00b5b260
 // src: COMMUNITY 0x00b5b260
 // pdb: ShadowSceneNode::UpdateQueuedObjectLighting | ShadowSceneNode.obj | retail, object-file run extension, low
 // pdb params: apObject, apSceneNode, abActiveLightsOnly, apRoom, apPortal
 // pdb locals: breturn, pswitchNode, pnode, i, child
-bool ShadowSceneNode_UpdateQueuedObjectLighting(S00b5b260_Geom* geom, ShadowSceneNode* scene, void* unused, LightOwnerA* ownerA, LightOwnerB* ownerB)
+bool UpdateQueuedGeometry(NiTriBasedGeom* geom, ShadowSceneNode* scene, bool /*activeOnly*/,
+                          RoomLightView* room, PortalLightView* portal)
 {
-    BSShaderProperty* pShader = geom->shader;
-    if (pShader)
+    if (auto* shade = QueuedShade(geom))
     {
-        BSShaderProperty* shader = AsShader(pShader);
-        BSShaderLightingProperty* lighting = 0;
-        if (shader)
-            lighting = AsLighting(shader);
+        auto* lighting = QueuedLighting(shade);
         if (!lighting)
             return false;
         if (!scene)
         {
-            // The shared SceneGraph does not yet expose the PC shadow-scene pointer.
-            scene = *reinterpret_cast<ShadowSceneNode**>(reinterpret_cast<char*>(BSShaderManager_GetAccumulator()) + 0x194);
+            scene = BSShaderManager::GetAccumulator()->pActiveShadowSceneNode;
             if (!scene)
-                scene = DAT_011f91c8;
+                scene = ::DAT_011f91c8[0];
         }
-        lighting->BSShaderLightingProperty_FenceAllLights();
-        const NiBound& bound = geom->worldBound ? *geom->worldBound : ::DAT_011f4288;
-        FourComponentFloatVector boundCopy{bound.m_kCenter, bound.m_fRadius};
-        if (ownerA)
+        lighting->FenceAllLights();
+        auto* bound = reinterpret_cast<const NiBound*>(geom->m_kWorldBound);
+        const NiBound boundCopy(bound ? *bound : ::DAT_011f4288);
+        const auto* array = room ? &room->lights : (portal ? &portal->lights : nullptr);
+        if (array)
         {
-            for (unsigned int i = 0; i < ownerA->count; ++i)
-            {
-                S00b5b260_Apply(ownerA->lights[i], &boundCopy, geom);
-            }
-        }
-        else if (ownerB)
-        {
-            for (unsigned int i = 0; i < ownerB->count; ++i)
-            {
-                S00b5b260_Apply(ownerB->lights[i], &boundCopy, geom);
-            }
+            for (unsigned i = 0; i < array->iSize; ++i)
+                S00b5b260_Apply(array->pBuffer[i], boundCopy, geom);
         }
         else
         {
-            ShadowListItem* pos = scene->lLightList.head;
+            ShadowListItem* pos = scene->lLightList.m_pkHead;
             while (pos)
             {
-                S00b5b260_Apply((ShadowSceneLight*)GetNext(pos), &boundCopy, geom);
+                S00b5b260_Apply((ShadowSceneLight*)GetNext(pos), boundCopy, geom);
             }
         }
-        lighting->RemoveItemsAfterPos(geom);
-        geom->flags |= 0x400000;
+        lighting->RemoveFencedLights(geom);
+        geom->m_uFlags |= 0x400000;
         return true;
     }
     return true;
 }
-}  // namespace fnv_00b5b260
 
 extern const double _gModifierZero;
 inline float maximum(float a, float b)
@@ -4164,7 +3253,6 @@ inline float maximum(float a, float b)
 struct WeightVec
 {
     float x, y, z;
-    __declspec(noalias) void Unitize_004a0c10();
     WeightVec operator*(float s) const
     {
         WeightVec r;
@@ -4258,7 +3346,7 @@ float __fastcall ShadowSceneNode_GetViewLuminanceAtPoint(ShadowSceneNode* self, 
     float total = 0.0f;
     float previous = 0.0f;
     *count = 0;
-    WeightLink* node = reinterpret_cast<WeightLink*>(self->lLightList.head);
+    WeightLink* node = reinterpret_cast<WeightLink*>(self->lLightList.m_pkHead);
     while (node)
     {
         ShadowSceneLight*& light = node->item;
@@ -4287,8 +3375,8 @@ float __fastcall ShadowSceneNode_GetViewLuminanceAtPoint(ShadowSceneNode* self, 
     color.x = target.x - position.x;
     color.y = target.y - position.y;
     color.z = target.z - position.z;
-    color.Unitize_004a0c10();
-    direction.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(color.x, color.y, color.z);
+    FnvMath::UnitizeComponents(direction.x, direction.y, direction.z);
     target = color * 0.75f;
     float factor = target.Dot(direction);
     factor += 0.25;
@@ -4379,113 +3467,28 @@ void S5c6e0_Owner::BSPortalGraph_AddRoomToAccumList(NiRefObject* apRoom)
     }
 }
 
-namespace fnv_00b5c940 {
-extern NiRTTI g_kDirLightRTTI;    // 0x011f4a68
-extern NiRTTI g_kPointLightRTTI;  // 0x011f4a98
-
-static inline bool IsExactLightType(const NiRTTI* type, const NiLight* light)
-{
-    if (!light) return false;
-    return light->GetRTTI() == type;
-}
-
-class LightCS
-{
-  public:
-    unsigned int m_uiThreadID;
-    unsigned int m_uiEnterCount;
-    void Enter(const char* pcName);
-    void Leave()
-    {
-        if (--m_uiEnterCount == 0)
-            m_uiThreadID = 0;
-    }
-};
-
-extern LightCS g_kShadowLightCS;  // 0x011f9ea0
-
-void* AllocObject(unsigned int uiSize);
-
-
-
-template <class T> class SSPointerList
-{
-  public:
-    __declspec(noinline) void AddTail(const T& element)
-    {
-        NiTListItem<T>* pkNode = new NiTListItem<T>;
-        pkNode->m_element = element;
-        pkNode->m_pkNext = 0;
-        pkNode->m_pkPrev = m_pkTail;
-        if (m_pkTail)
-            m_pkTail->m_pkNext = pkNode;
-        else
-            m_pkHead = pkNode;
-        m_pkTail = pkNode;
-        m_uiCount++;
-    }
-    NiTListItem<T>* m_pkHead;
-    NiTListItem<T>* m_pkTail;
-    unsigned int m_uiCount;
-};
-
-// Validates pkLight is a directional or point light, creates an ShadowSceneLight, stores bFlag, adds it to m_kLights, and returns the new ShadowSceneLight.
 // @fnv 0x00b5c940
 // pdb: ShadowSceneNode::AddLight | ShadowSceneNode.obj | retail, call graph (shared callers), high
 // pdb params: apLight, abDynamic
 // pdb locals: bfound, kiter, pscenelight
-ShadowSceneLight* __fastcall CreateSceneLight(ShadowSceneNode* self, int, NiLight* pkLight, bool bFlag)
+ShadowSceneLight* ShadowSceneNode::AddLight(NiLight* light, bool dynamic)
 {
-    if (!IsExactLightType(&g_kDirLightRTTI, pkLight) &&
-        !IsExactLightType(&g_kPointLightRTTI, pkLight))
-        return 0;
+    if (!light || (light->GetRTTI() != &NiSceneTypes::DirectionalLight &&
+                   light->GetRTTI() != &NiSceneTypes::PointLight))
+        return nullptr;
 
-    g_kShadowLightCS.Enter(0);
-    ShadowSceneLight* pkShadowSceneLight = new ShadowSceneLight;
-    reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, NiLight*)>(&fnv_00b9dda0::ShadowSceneLight_SetLight)(pkShadowSceneLight, pkLight);
-    pkShadowSceneLight->bDynamicLight = bFlag;
-    reinterpret_cast<SSPointerList<NiPointer<ShadowSceneLight> >*>(&self->lLightQueueAdd)->AddTail(pkShadowSceneLight);
-    pkShadowSceneLight->pPortalGraph = self->pBSPortalGraph;
-    g_kShadowLightCS.Leave();
-    return pkShadowSceneLight;
+    g_shadowLightQueueLock.Lock(nullptr);
+    auto* shadow = new ShadowSceneLight;
+    // B5C9E8: SetLight tests the previous dynamic flag, not this new value.
+    shadow->SetLight(light);
+    shadow->bDynamicLight = dynamic;
+    lLightQueueAdd.AddTail(shadow);
+    shadow->pPortalGraph = pBSPortalGraph;
+    g_shadowLightQueueLock.Unlock();
+    return shadow;
 }
-}  // namespace fnv_00b5c940
 
 namespace fnv_00b5cbd0 {
-struct GlobalObject_0096a2d0
-{
-    unsigned int m_pOwnerObject;
-    unsigned int m_uiItemCount;
-    void Lock(const char* = 0);
-    void Unlock()
-    {
-        if (--m_uiItemCount == 0)
-            m_pOwnerObject = 0;
-    }
-};
-extern "C" GlobalObject_0096a2d0 DAT_011f9ea0;
-extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int);
-
-struct ActiveLightList : public NiTPointerListBase<NiTPointerAllocator<unsigned int>, NiPointer<NiRefObject> >
-{
-    NiTListItem<NiPointer<NiRefObject> >* NewItem();
-    void AddTail(const NiPointer<NiRefObject>& element);
-};
-
-void ActiveLightList::AddTail(const NiPointer<NiRefObject>& element)
-{
-    NiTListItem<NiPointer<NiRefObject> >* node = NewItem();
-    node->m_element = element;
-    node->m_pkNext = 0;
-    node->m_pkPrev = m_pkTail;
-    if (m_pkTail)
-        m_pkTail->m_pkNext = node;
-    else
-        m_pkHead = node;
-    m_pkTail = node;
-    m_kItemCount.m_uiCount++;
-}
-
 // Finds a shadow light matching key in shadowLights, clears its flag and returns it, or creates a new LightEx, adds it to m_activeLights, and returns it.
 void __fastcall FadeSceneLight(ShadowSceneLight*, int, float, int);
 // @fnv 0x00b5cbd0
@@ -4494,11 +3497,11 @@ void __fastcall FadeSceneLight(ShadowSceneLight*, int, float, int);
 // pdb locals: bfound, kiter, pscenelight, ilightIter
 ShadowSceneLight* __fastcall FindSceneObjectLight(ShadowSceneNode* self, int, void* key)
 {
-    ShadowListItem* pos = self->lShadowLightList.head;
+    ShadowListItem* pos = self->lShadowLightList.m_pkHead;
     while (pos)
     {
-        ShadowSceneLight* const& ref = pos->light;
-        pos = pos->next;
+        ShadowSceneLight* const& ref = pos->m_element.m_pObject;
+        pos = pos->m_pkNext;
         ShadowSceneLight* light = (ShadowSceneLight*)ref;
         if (light && light->spShadowScene.m_pObject == key)
         {
@@ -4509,121 +3512,17 @@ ShadowSceneLight* __fastcall FindSceneObjectLight(ShadowSceneNode* self, int, vo
         }
     }
 
-    DAT_011f9ea0.Lock(0);
+    g_shadowLightQueueLock.Lock(nullptr);
     ShadowSceneLight* light = new ShadowSceneLight;
     reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, void*)>(&ShadowSceneLight_SetShadowCaster)(light, key);
     reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, bool)>(&ShadowSceneLight_SetCastShadow)(light, true);
-    reinterpret_cast<ActiveLightList*>(&self->lLightQueueAdd)->AddTail(NiPointer<NiRefObject>(light));
-    DAT_011f9ea0.Unlock();
+    self->lLightQueueAdd.AddTail(light);
+    g_shadowLightQueueLock.Unlock();
     return light;
 }
 }  // namespace fnv_00b5cbd0
 
 extern unsigned int DAT_011c16bc;
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-void __cdecl FUN_00aa1460(void* p);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* p);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* p);
-
-class S00b5cd00_Light
-{
-  public:
-    static void* operator new(unsigned int size)
-    {
-        return Object_DispatchCommandFour(size);
-    }
-    static void operator delete(void* p)
-    {
-        FUN_00aa1460(p);
-    }
-    S00b5cd00_Light();
-
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    unsigned int m_flags;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    int unkE0;
-    int unkE4;
-    int unkE8;
-    int unkEC;
-    int unkF0;
-    int unkF4;
-    int unkF8;
-};
-
-// Reference-taking argument wrapper: the constructor adds a reference; the caller drops it after the call.
-template <class T> class S00b5cd00_Ptr
-{
-  public:
-    S00b5cd00_Ptr(T* p) : m_p(p)
-    {
-        InterlockedIncrement(&*reinterpret_cast<volatile long*>(&p->m_uiRefCount));
-    }
-    ~S00b5cd00_Ptr()
-    {
-        m_p = m_p;
-    }
-    T* m_p;
-};
-
-class S00b5cd00_List
-{
-  public:
-    void AddTail(const S00b5cd00_Ptr<ShadowSceneLight>& item);
-};
-
 // @fnv 0x00b5cd00
 // src: XBOX_RETAIL_PDB 0x00b5cd00
 // pdb: ShadowSceneNode::AddQueuedShadowLight | ShadowSceneNode.obj | retail, call graph, high
@@ -4632,14 +3531,12 @@ class S00b5cd00_List
 ShadowSceneLight* __fastcall ShadowSceneNode_AddQueuedShadowLight(ShadowSceneNode* self, int, ShadowSceneLight* param)
 {
     param->bDynamicLight = 1;
-    S00b5cd00_Light* light = new S00b5cd00_Light;
-    light->m_flags &= ~1u;
-    reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, S00b5cd00_Light*)>(&fnv_00b9dda0::ShadowSceneLight_SetLight)(param, light);
+    auto* light = new NiPointLight;
+    light->m_uFlags &= ~1u;
+    param->SetLight(light);
     reinterpret_cast<void (__thiscall*)(ShadowSceneLight*, bool)>(&ShadowSceneLight_SetCastShadow)(param, true);
     param->bCubeShadowMap = 0;
-    reinterpret_cast<S00b5cd00_List*>(&self->lShadowLightList)->AddTail(param);
-    if (InterlockedDecrement(&*reinterpret_cast<volatile long*>(&param->m_uiRefCount)) == 0)
-        param->DeleteThis();
+    self->lShadowLightList.AddTail(param);
     return param;
 }
 
@@ -4760,16 +3657,6 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volati
 
 extern unsigned int DAT_011c16bc;
 
-struct S00b5d9f0_Lock
-{
-    unsigned int m_pOwnerObject;
-    int m_uiItemCount;
-
-    void __thiscall BSSpinLock_Lock(int spin);
-};
-
-extern S00b5d9f0_Lock DAT_011f9ec0;
-extern int DAT_011f9ec4;
 
 class S00b5d9f0_Obj
 {
@@ -4813,7 +3700,7 @@ void __fastcall QueueObjectUpdate(ShadowSceneNode* self, int, S00b5d9f0_Obj* obj
     if (obj == 0)
         return;
 
-    DAT_011f9ec0.BSSpinLock_Lock(0);
+    g_shadowObjectQueueLock.Lock(nullptr);
 
     switch (!flag)
     {
@@ -4828,9 +3715,7 @@ void __fastcall QueueObjectUpdate(ShadowSceneNode* self, int, S00b5d9f0_Obj* obj
     if (InterlockedDecrement(&obj->m_iObjectReferenceCount) == 0)
         obj->DeleteThis();
 
-    --DAT_011f9ec4;
-    if (DAT_011f9ec4 == 0)
-        DAT_011f9ec0.m_pOwnerObject = 0;
+    g_shadowObjectQueueLock.Unlock();
 }
 
 class NiCullingProcess;
@@ -4909,73 +3794,10 @@ struct Vec3f
     float x, y, z;
 };
 
-struct MatObj
-{
-
-    float m_reserve00_0;
-    float m_reserve00_1;
-    float m_reserve00_2;
-    float m_reserve00_3;
-    float m_reserve00_4;
-    float m_reserve00_5;
-    float m_reserve00_6;
-    float m_reserve00_7;
-
-    float m_reserve00_8;
-    float m_reserve00_9;
-    float m_reserve00_10;
-    float m_reserve00_11;
-    float m_reserve00_12;
-    float m_reserve00_13;
-    float m_reserve00_14;
-    float m_reserve00_15;
-
-    float m_reserve00_16;
-    float m_reserve00_17;
-    float m_reserve00_18;
-    float m_reserve00_19;
-    float m_reserve00_20;
-    float m_reserve00_21;
-    float m_reserve00_22;
-    float m_reserve00_23;
-
-    float m_reserve00_24;
-    float m_reserve00_25;
-
-    float m_68;
-
-    float m_6c;
-
-    float m_70;
-
-    float m_74;
-
-    float m_78;
-
-    float m_7c;
-
-    float m_80;
-
-    float m_84;
-
-    float m_88;
-
-    Vec3f m_vContactPosition;
-};
-
 class ParamObj
 {
-
   public:
     void BSCullingProcess_ClearSharedMap();
-
-    int m_00;
-
-    int m_04;
-
-    int m_08;
-
-    MatObj* m_0c;
 };
 
 struct Obj134
@@ -5012,7 +3834,6 @@ struct Obj134
     float m_60;
 };
 
-char __cdecl BSShaderManager_GetShadows();
 
 struct Vec4f
 {
@@ -5034,17 +3855,14 @@ struct Vec4f
     }
 };
 
-extern int DAT_011f91c0;
 
 extern unsigned char DAT_011f91c4;
 
-extern void* DAT_011f917c;
 
 extern unsigned char DAT_011f91a7;
 
 extern int DAT_011ad868;
 
-extern int DAT_011f91d8;
 
 extern float DAT_011ad824;
 
@@ -5348,7 +4166,9 @@ void ShadowSceneNode::PreOnVisible(NiCullingProcess& culler)
     auto* arCuller = reinterpret_cast<ParamObj*>(&culler);
     arCuller->BSCullingProcess_ClearSharedMap();
 
-    MatObj& own = *arCuller->m_0c;
+    // PC 00B5E8AB captures the cull camera before the light callbacks;
+    // it is published only after those callbacks (00B5EA46).
+    const NiCamera* const camera = culler.m_pkCamera;
 
     if (!bDisableLightUpdate)
     {
@@ -5391,9 +4211,9 @@ void ShadowSceneNode::PreOnVisible(NiCullingProcess& culler)
     }
     DAT_011f91c4 = (unsigned char)cSceneGraphIndex;
 
-    DAT_011f917c = &own;
+    BSShaderCamera::current = camera;
 
-    if (DAT_011f91c0 == 0)
+    if (BSShaderLevels::renderer == 0)
     {
 
         NiNode::OnVisible(culler);
@@ -5405,9 +4225,9 @@ void ShadowSceneNode::PreOnVisible(NiCullingProcess& culler)
 
         if (DAT_011ad868 == -1)
 
-            DAT_011ad868 = fnv_00b5e870::DAT_011f91d8;
+            DAT_011ad868 = DAT_011f91d8;
 
-        fnv_00b5e870::DAT_011f91d8 = 4;
+        DAT_011f91d8 = 4;
     }
     else
     {
@@ -5419,27 +4239,27 @@ void ShadowSceneNode::PreOnVisible(NiCullingProcess& culler)
         if (pForm != -1)
         {
 
-            fnv_00b5e870::DAT_011f91d8 = pForm;
+            DAT_011f91d8 = pForm;
 
             DAT_011ad868 = -1;
         }
     }
 
-    Vec3f ptr;
-    ptr = own.m_vContactPosition;
+    const NiTransform& world = camera->m_kWorld;
+    Vec3f ptr = {world.m_Translate.x, world.m_Translate.y, world.m_Translate.z};
     Vec4f n;
     n.Set(ptr, 0.0f);
     DAT_011fa2a0 = n;
 
-    ptr.x = own.m_68;
-    ptr.y = own.m_74;
-    ptr.z = own.m_80;
+    ptr.x = world.m_Rotate.m_pEntry[0][0];
+    ptr.y = world.m_Rotate.m_pEntry[1][0];
+    ptr.z = world.m_Rotate.m_pEntry[2][0];
     n.Set(ptr, 0.0f);
     DAT_011fa2b0 = n;
 
-    ptr.x = own.m_70;
-    ptr.y = own.m_7c;
-    ptr.z = own.m_88;
+    ptr.x = world.m_Rotate.m_pEntry[0][2];
+    ptr.y = world.m_Rotate.m_pEntry[1][2];
+    ptr.z = world.m_Rotate.m_pEntry[2][2];
     n.Set(ptr, 0.0f);
     DAT_011fa2c0 = n;
 
@@ -5462,50 +4282,6 @@ void ShadowSceneNode::PreOnVisible(NiCullingProcess& culler)
 
 }
 
-struct S00b5eca0_Ref
-{
-    virtual void vfn00();
-    virtual void DeleteThis();
-    long m_lRefCount;
-};
-struct S00b5eca0_Ptr
-{
-    ShadowSceneLight* const m_pObject;
-    S00b5eca0_Ptr(ShadowSceneLight* p) : m_pObject(p)
-    {
-        InterlockedIncrement(&((S00b5eca0_Ref*)p)->m_lRefCount);
-    }
-    operator ShadowSceneLight*() const
-    {
-        return m_pObject;
-    }
-    ~S00b5eca0_Ptr()
-    {
-        if (InterlockedDecrement(&((S00b5eca0_Ref*)m_pObject)->m_lRefCount) == 0)
-            ((S00b5eca0_Ref*)m_pObject)->DeleteThis();
-    }
-};
-struct S00b5eca0_List
-{
-    ShadowListItem* head;
-    ShadowListItem* tail;
-    unsigned count;
-    void AddTail(const S00b5eca0_Ptr& sp);
-};
-ShadowListItem* S00b5eca0_NewItem();
-__declspec(noinline) void S00b5eca0_List::AddTail(const S00b5eca0_Ptr& sp)
-{
-    ShadowListItem* pkItem = S00b5eca0_NewItem();
-    pkItem->light = sp.m_pObject;
-    pkItem->next = 0;
-    pkItem->prev = tail;
-    if (tail)
-        tail->next = pkItem;
-    else
-        head = pkItem;
-    tail = pkItem;
-    count++;
-}
 struct S00b5eca0_Group
 {
     virtual void v00();
@@ -5630,12 +4406,12 @@ struct S00b5eca0_Settings
 // pdb locals: pscenelight, pbstex
 ShadowSceneLight* __fastcall ShadowSceneNode_AddQueuedLight(ShadowSceneNode* self, int, ShadowSceneLight* pkLight)
 {
-    ShadowListItem* pkIter = self->lLightList.head;
+    ShadowListItem* pkIter = self->lLightList.m_pkHead;
     ShadowLightFlags* pkData = reinterpret_cast<ShadowLightFlags*>(pkLight->spLight.m_pObject);
     while (pkIter)
     {
-        ShadowSceneLight*& rkExisting = pkIter->light;
-        pkIter = pkIter->next;
+        ShadowSceneLight*& rkExisting = pkIter->m_element.m_pObject;
+        pkIter = pkIter->m_pkNext;
         ShadowSceneLight* pkExisting = rkExisting;
         if (pkExisting && reinterpret_cast<ShadowLightFlags*>(pkExisting->spLight.m_pObject) == pkData)
         {
@@ -5644,7 +4420,7 @@ ShadowSceneLight* __fastcall ShadowSceneNode_AddQueuedLight(ShadowSceneNode* sel
             return pkExisting;
         }
     }
-    ((S00b5eca0_List*)&self->lLightList)->AddTail(pkLight);
+    self->lLightList.AddTail(pkLight);
 
     if (pkLight->bCastShadow)
     {
@@ -5921,7 +4697,6 @@ struct CullMemoryManager
 };
 extern CullMemoryManager DAT_011f6238;
 extern unsigned int DAT_010a2720;
-NiRefObject* BSShaderManager_GetAccumulator();
 
 // Keep the unported portal-frustum setup boundary separate from visibility dispatch.
 class ShadowSceneCuller
@@ -5940,7 +4715,7 @@ void ShadowSceneNode::OnVisible(NiCullingProcess& culler)
     using namespace fnv_00b5f9b0;
     PreOnVisible(culler);
     auto* arCuller = reinterpret_cast<CullProcess*>(&culler);
-    NiPointer<NiRefObject> context(BSShaderManager_GetAccumulator());
+    NiPointer<BSShaderAccumulator> context(BSShaderManager::GetAccumulator());
     unsigned int rc = context->m_uiRefCount;
     if (rc == 1)
         context->IncRefCount();
@@ -6058,215 +4833,70 @@ void ShadowSceneNode::OnVisible(NiCullingProcess& culler)
 }
 
 #include <math.h>
-struct LightObj
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void* GetRTTI();
-    void* unk04;
-    void* unk08;
-    void* unk0C;
-    void* unk10;
-    void* unk14;
-    void* unk18;
-    void* unk1C;
-    void* unk20;
-    void* unk24;
-    void* unk28;
-    void* unk2C;
-    void* unk30;
-    void* unk34;
-    void* unk38;
-    void* unk3C;
-    void* unk40;
-    void* unk44;
-    void* unk48;
-    void* unk4C;
-    void* unk50;
-    void* unk54;
-    void* unk58;
-    void* unk5C;
-    void* unk60;
-    void* unk64;
-    void* unk68;
-    void* unk6C;
-    void* unk70;
-    void* unk74;
-    void* unk78;
-    void* unk7C;
-    void* unk80;
-    void* unk84;
-    void* unk88;
-    NiPoint3 pos;
-    void* unk98;
-    void* unk9C;
-    void* unkA0;
-    void* unkA4;
-    void* unkA8;
-    void* unkAC;
-    void* unkB0;
-    void* unkB4;
-    void* unkB8;
-    void* unkBC;
-    void* unkC0;
-    void* unkC4;
-    void* unkC8;
-    void* unkCC;
-    void* unkD0;
-    void* unkD4;
-    void* unkD8;
-    void* unkDC;
-    float radius;
-};
 
-extern ShadowSceneNode* DAT_011f91c8;
-extern char DAT_011f4a68[];
-
-// Uses defLight when l is null, returns true for matching RTTI, otherwise compares an adjusted distance with l->radius.
+#if defined(_M_IX86)
+static_assert(offsetof(ShadowSceneLight, fLuminance) == 0x0c && offsetof(ShadowSceneLight, spLight) == 0xf8,
+              "PC scene light fields");
+static_assert(offsetof(ShadowSceneNode, kLightingOffset) == 0x1e4 &&
+              offsetof(ShadowSceneNode, kEyePosition) == 0x1f0, "PC lighting and eye offsets");
+static_assert(offsetof(NiLight, m_kWorld) + offsetof(NiTransform, m_Translate) == 0x8c &&
+              offsetof(NiLight, m_kSpec) == 0xe0, "PC light position and range");
+#endif
 // @fnv 0x00b9dae0
 // src: COMMUNITY 0x00b9dae0
 // pdb: ShadowSceneLight::BoundWithinLightRadius | ShadowSceneLight.obj | retail, upstream name already matches, high
 // pdb params: apBound, apLight, afRadiusScale
 // pdb locals: ret, dist, objtolight
-bool ShadowSceneLight::BoundWithinLightRadius(NiPoint3* apBound, NiLight* light, float afRadiusScale)
+bool ShadowSceneLight::BoundWithinLightRadius(const NiBound& bound, NiLight* light, float radiusScale)
 {
-    LightObj* apLight = reinterpret_cast<LightObj*>(light);
-    if (!apLight)
-        apLight = reinterpret_cast<LightObj*>(spLight.m_pObject);
-    if (apLight->GetRTTI() == (void*)DAT_011f4a68)
+    const auto* source = light ? light : spLight.m_pObject;
+    if (source->GetRTTI() == &NiSceneTypes::DirectionalLight)
         return true;
-    NiPoint3 d;
-    d.x = apLight->pos.x - apBound->x;
-    d.y = apLight->pos.y - apBound->y;
-    d.z = apLight->pos.z - apBound->z;
-    NiPoint3 g;
-    memcpy(&g, &DAT_011f91c8->kLightingOffset, sizeof(g));
-    NiPoint3 s;
-    s.x = g.x + d.x;
-    s.y = g.y + d.y;
-    s.z = g.z + d.z;
-    float len = (float)sqrt((double)s.Dot(s));
-    float v = len - apBound[1].x * afRadiusScale;
-    if (v < apLight->radius)
-        return true;
-    return false;
+    const auto& position = source->m_kWorld.m_Translate;
+    const auto& offset = DAT_011f91c8[0]->kLightingOffset;
+    const auto& center = bound.m_kCenter;
+    NiPoint3 delta;
+    delta.x = offset.x + (position.x - center.x);
+    delta.y = offset.y + (position.y - center.y);
+    delta.z = offset.z + (position.z - center.z);
+    const float distance = static_cast<float>(sqrt(static_cast<double>(delta.Dot(delta))));
+    return distance - bound.m_fRadius * radiusScale < source->m_kSpec.r;
 }
 
-namespace fnv_00b5b410 {
-
-struct Sub1
+// @fnv 0x00b9dbe0
+float ShadowSceneLight::GetLuminanceToBound(const NiBound& bound)
 {
-    unsigned unk00;
-    unsigned unk04;
-    unsigned unk08;
-    BSShaderLightingProperty* unk0c;
-};
-
-struct Obj
-{
-    unsigned unk00;
-    unsigned unk04;
-    unsigned unk08;
-    unsigned unk0c;
-    unsigned unk10;
-    unsigned unk14;
-    unsigned unk18;
-    unsigned unk1c;
-    unsigned unk20;
-    unsigned unk24;
-    unsigned unk28;
-    unsigned unk2c;
-    unsigned int flags;
-    unsigned unk34;
-    unsigned unk38;
-    unsigned unk3c;
-    unsigned unk40;
-    unsigned unk44;
-    unsigned unk48;
-    unsigned unk4c;
-    unsigned unk50;
-    unsigned unk54;
-    unsigned unk58;
-    unsigned unk5c;
-    unsigned unk60;
-    unsigned unk64;
-    unsigned unk68;
-    unsigned unk6c;
-    unsigned unk70;
-    unsigned unk74;
-    unsigned unk78;
-    unsigned unk7c;
-    unsigned unk80;
-    unsigned unk84;
-    unsigned unk88;
-    unsigned unk8c;
-    unsigned unk90;
-    unsigned unk94;
-    unsigned unk98;
-    Sub1 sub1;
-};
-
-inline int valid(BSShaderLightingProperty* q)
-{
-    switch (q->iShaderPropertyType)
-    {
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-        return 1;
-    default:
-        return 0;
-    }
+    // The sort key adds the offset before subtracting the center and has
+    // no directional-light shortcut or zero-range clamp on PC.
+    const auto& offset = DAT_011f91c8[0]->kLightingOffset;
+    const auto& position = spLight.m_pObject->m_kWorld.m_Translate;
+    const auto& center = bound.m_kCenter;
+    NiPoint3 delta;
+    delta.x = (offset.x + position.x) - center.x;
+    delta.y = (offset.y + position.y) - center.y;
+    delta.z = (offset.z + position.z) - center.z;
+    const float distance = static_cast<float>(sqrt(static_cast<double>(delta.Dot(delta))));
+    fLuminance = (distance - bound.m_fRadius) / spLight.m_pObject->m_kSpec.r;
+    return fLuminance;
 }
 
 // @fnv 0x00b5b410
-// src: COMMUNITY 0x00b5b410
-// pdb: ShadowSceneNode::GetLuminanceAtPoint | ShadowSceneNode.obj | retail, object-file run extension, low
-// pdb params: apPoint, inumberlights, afAmbientLum, afDirectionalLum, apIgnore
-// pdb locals: fluminance, pcolor, pscenelight, fprevlum, ilightIter
-bool __cdecl ShadowSceneNode_UpdateQueuedObjectLightingList(Obj* pObj, void* apUnused, ShadowSceneLight** apLights, bool abUnused)
+bool UpdateQueuedGeometryList(NiTriBasedGeom* geom, ShadowSceneNode* /*scene*/, ShadowSceneLight** lights,
+                              bool /*activeOnly*/)
 {
-    Sub1* pSub1 = &pObj->sub1;
-    if (pSub1)
+    if (auto* shade = QueuedShade(geom))
     {
-        BSShaderLightingProperty* pSub2 = pSub1->unk0c;
-        if (pSub2)
-        {
-            BSShaderLightingProperty* p = (pSub2->iShaderPropertyType != -1) ? pSub2 : 0;
-            if (!p)
-                goto fail;
-            p = valid(p) ? p : 0;
-            if (!p)
-                goto fail;
-
-            p->BSShaderLightingProperty_FenceAllLights();
-            for (int i = 0; apLights[i]; ++i)
-            {
-                if (apLights[i])
-                {
-                    apLights[i]->AddGeometry(reinterpret_cast<NiTriBasedGeom*>(pObj));
-                }
-            }
-            p->RemoveItemsAfterPos(pObj);
-            pObj->flags |= 0x400000;
-            return true;
-
-        fail:
+        auto* lighting = QueuedLighting(shade);
+        if (!lighting)
             return false;
-        }
+        lighting->FenceAllLights();
+        for (unsigned i = 0; lights[i]; ++i)
+            lights[i]->AddGeometry(geom);
+        lighting->RemoveFencedLights(geom);
+        geom->m_uFlags |= 0x400000;
     }
     return true;
 }
-}  // namespace fnv_00b5b410
 
 namespace fnv_00b5d300 {
 struct Pt4
@@ -6564,11 +5194,8 @@ struct GetterObj
     int f_18;
 };
 
-extern ShadowSceneNode* DAT_011f91c8;
 
 // Updates p's arrays using entries from reinterpret_cast<Coll*>(self->pBSPortalGraph) or reinterpret_cast<ElemObj**>(self->m_kChildren.m_pBase), adding or removing entries based on virtual checks.
-void __fastcall ShadowSceneLight_InsertUnusedFence(ShadowSceneLight*, int);
-void __fastcall FinishLightGeometry(ShadowSceneLight*, int);
 static inline void AddPortalObject(ShadowSceneLight* light, void* object)
 {
     light->AddObject(reinterpret_cast<NiAVObject*>(object));
@@ -6586,7 +5213,7 @@ void __fastcall ProcessPortalLight(ShadowSceneNode* self, int, ShadowSceneLight*
         return;
     }
     reinterpret_cast<Coll*&>(apLight->pPortalGraph) = reinterpret_cast<Coll*>(self->pBSPortalGraph);
-    reinterpret_cast<void (__thiscall*)(ShadowSceneLight*)>(&ShadowSceneLight_InsertUnusedFence)(apLight);
+    apLight->InsertUnusedFence();
     unsigned int uiIndex = 0;
     if (reinterpret_cast<Coll*>(self->pBSPortalGraph) && reinterpret_cast<Coll*>(self->pBSPortalGraph)->list20.count)
     {
@@ -6692,7 +5319,7 @@ void __fastcall ProcessPortalLight(ShadowSceneNode* self, int, ShadowSceneLight*
     }
     else
     {
-        if (self != DAT_011f91c8)
+        if (self != ::DAT_011f91c8[0])
         {
             for (; uiIndex < self->m_kChildren.m_usSize; uiIndex++)
             {
@@ -6738,7 +5365,7 @@ void __fastcall ProcessPortalLight(ShadowSceneNode* self, int, ShadowSceneLight*
             }
         }
     }
-    reinterpret_cast<void (__thiscall*)(ShadowSceneLight*)>(&FinishLightGeometry)(apLight);
+    apLight->RemoveUnusedGeom();
 }
 }  // namespace fnv_00b5d300
 
@@ -6914,9 +5541,9 @@ class ShadowSceneBlender : public ShadowSceneNode
 };
 __declspec(noinline) ShadowSceneLight* ShadowSceneBlender::GetListItemAt(unsigned index)
 {
-    if (index >= lLightList.count)
+    if (index >= lLightList.m_kItemCount.m_uiCount)
         return 0;
-    BlendNode* node = reinterpret_cast<BlendNode*>(lLightList.head);
+    BlendNode* node = reinterpret_cast<BlendNode*>(lLightList.m_pkHead);
     ShadowSceneLight* light = NextLight(node);
     while (index > 0)
     {
@@ -6943,7 +5570,7 @@ unsigned ShadowSceneBlender::ShadowSceneNode_GetAverageLightPos(const NiPoint3& 
         tmp.x = -mainData->direction.x;
         tmp.y = -mainData->direction.y;
         tmp.z = -mainData->direction.z;
-        tmp.Unitize();
+        tmp.Unitize_004a0c10();
         NiPoint3 scaled = tmp * 1000.0f;
         memcpy(&direction, &scaled, sizeof(direction));
         used = 1;
@@ -6969,7 +5596,7 @@ unsigned ShadowSceneBlender::ShadowSceneNode_GetAverageLightPos(const NiPoint3& 
                 NiPoint3 delta = data->position - aTargetCenter;
                 NiPoint3 unit;
                 memcpy(&unit, &delta, sizeof(unit));
-                unit.Unitize();
+                unit.Unitize_004a0c10();
                 float dot = aTargetDir.x * unit.x + aTargetDir.y * unit.y + aTargetDir.z * unit.z;
                 if (dot < 0.0f)
                     dot = 0.0f;
@@ -6989,9 +5616,9 @@ unsigned ShadowSceneBlender::ShadowSceneNode_GetAverageLightPos(const NiPoint3& 
             }
             ++index;
             unsigned idx = (unsigned short)index;
-            if (idx >= lLightList.count)
+            if (idx >= lLightList.m_kItemCount.m_uiCount)
                 break;
-            BlendNode* node = reinterpret_cast<BlendNode*>(lLightList.head);
+            BlendNode* node = reinterpret_cast<BlendNode*>(lLightList.m_pkHead);
             unsigned remaining = idx;
             ShadowSceneLight* item = NextLight(node);
             while (remaining > 0)
@@ -7017,7 +5644,7 @@ unsigned ShadowSceneBlender::ShadowSceneNode_GetAverageLightPos(const NiPoint3& 
             tmp.x = -source.x;
             tmp.y = -source.y;
             tmp.z = -source.z;
-            tmp.Unitize();
+            tmp.Unitize_004a0c10();
             NiPoint3 scaled = tmp * 1000.0f;
             memcpy(&direction, &scaled, sizeof(direction));
             used = 1;
@@ -7030,126 +5657,21 @@ unsigned ShadowSceneBlender::ShadowSceneNode_GetAverageLightPos(const NiPoint3& 
 
 extern void __cdecl BSShaderManager_SetShadowSceneNode(int, ShadowSceneNode*);
 
-struct ShadowDtorContext
-{
-    int unkCtx_000;
-    int unkCtx_004;
-    int unkCtx_008;
-    int unkCtx_00c;
-    int unkCtx_010;
-    int unkCtx_014;
-    int unkCtx_018;
-    int unkCtx_01c;
-    int unkCtx_020;
-    int unkCtx_024;
-    int unkCtx_028;
-    int unkCtx_02c;
-    int unkCtx_030;
-    int unkCtx_034;
-    int unkCtx_038;
-    int unkCtx_03c;
-    int unkCtx_040;
-    int unkCtx_044;
-    int unkCtx_048;
-    int unkCtx_04c;
-    int unkCtx_050;
-    int unkCtx_054;
-    int unkCtx_058;
-    int unkCtx_05c;
-    int unkCtx_060;
-    int unkCtx_064;
-    int unkCtx_068;
-    int unkCtx_06c;
-    int unkCtx_070;
-    int unkCtx_074;
-    int unkCtx_078;
-    int unkCtx_07c;
-    int unkCtx_080;
-    int unkCtx_084;
-    int unkCtx_088;
-    int unkCtx_08c;
-    int unkCtx_090;
-    int unkCtx_094;
-    int unkCtx_098;
-    int unkCtx_09c;
-    int unkCtx_0a0;
-    int unkCtx_0a4;
-    int unkCtx_0a8;
-    int unkCtx_0ac;
-    int unkCtx_0b0;
-    int unkCtx_0b4;
-    int unkCtx_0b8;
-    int unkCtx_0bc;
-    int unkCtx_0c0;
-    int unkCtx_0c4;
-    int unkCtx_0c8;
-    int unkCtx_0cc;
-    int unkCtx_0d0;
-    int unkCtx_0d4;
-    int unkCtx_0d8;
-    int unkCtx_0dc;
-    int unkCtx_0e0;
-    int unkCtx_0e4;
-    int unkCtx_0e8;
-    int unkCtx_0ec;
-    int unkCtx_0f0;
-    int unkCtx_0f4;
-    int unkCtx_0f8;
-    int unkCtx_0fc;
-    int unkCtx_100;
-    int unkCtx_104;
-    int unkCtx_108;
-    int unkCtx_10c;
-    int unkCtx_110;
-    int unkCtx_114;
-    int unkCtx_118;
-    int unkCtx_11c;
-    int unkCtx_120;
-    int unkCtx_124;
-    int unkCtx_128;
-    int unkCtx_12c;
-    int unkCtx_130;
-    int unkCtx_134;
-    int unkCtx_138;
-    int unkCtx_13c;
-    int unkCtx_140;
-    int unkCtx_144;
-    int unkCtx_148;
-    int unkCtx_14c;
-    int unkCtx_150;
-    int unkCtx_154;
-    int unkCtx_158;
-    int unkCtx_15c;
-    int unkCtx_160;
-    int unkCtx_164;
-    int unkCtx_168;
-    int unkCtx_16c;
-    int unkCtx_170;
-    int unkCtx_174;
-    int unkCtx_178;
-    int unkCtx_17c;
-    int unkCtx_180;
-    int unkCtx_184;
-    int unkCtx_188;
-    int unkCtx_18c;
-    int unkCtx_190;
-    void* unk194;
-};
-extern ShadowDtorContext* __cdecl BSShaderManager_GetAccumulator();
 
 // Destroys the shadow scene object, clearing its node, light, texture, and list references.
 // @fnv 0x00b5e5a0
 // pdb: ShadowSceneNode::~ShadowSceneNode | ShadowSceneNode.obj | retail, upstream name already matches, high
 ShadowSceneNode::~ShadowSceneNode()
 {
-    ShadowSceneNode* node = ((ShadowSceneNode**)&DAT_011f91c8)[cSceneGraphIndex];
+    ShadowSceneNode* node = ::DAT_011f91c8[cSceneGraphIndex];
     if (node == (ShadowSceneNode*)this)
     {
         BSShaderManager_SetShadowSceneNode(cSceneGraphIndex, 0);
     }
-    if (BSShaderManager_GetAccumulator() && BSShaderManager_GetAccumulator()->unk194 == this)
+    auto* accumulator = BSShaderManager::GetAccumulator();
+    if (accumulator && accumulator->pActiveShadowSceneNode == this)
     {
-        BSShaderManager_GetAccumulator()->unk194 = 0;
+        accumulator->pActiveShadowSceneNode = nullptr;
     }
     RemoveAllLights();
     kShadowLightActiveFenceObject = 0;

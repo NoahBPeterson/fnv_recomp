@@ -6,6 +6,7 @@
 
 #include "../../../include/InterfaceManager.h"
 #include "../../../include/Interface.h"
+#include "../../../include/InterfaceDialog.h"
 #include "../../../include/RendererAspect.h"
 #include "fnv_screen_size.h"
 #include "../../../include/TESResponse.h"

@@ -7,6 +7,7 @@
 // src/staging/blk_00c80000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/hkVector4.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/StrArr.h"
 #include "../../include/hkMatrix4.h"
 #include "../../include/NiPoint3.h"
@@ -2225,7 +2226,6 @@ inline unsigned int RigidBody::GetFilter()
     }
     return 0;
 }
-extern unsigned int DAT_012683f4;
 extern float DAT_011b1210[32];
 extern float DAT_01015f5c, DAT_011b0f88, DAT_011b0f8c, DAT_011afe64;
 hkVector4& NI2HK(hkVector4& arhkTran, const NiPoint3& arNiTran);
@@ -2306,7 +2306,7 @@ void __cdecl bhkBlendController_DoKnockDown(NiAVObject* apObject, const NiPoint3
                         controller->Start(DAT_01015f5c);
                     }
                     NiAVObject* active = const_cast<NiAVObject* volatile&>(apObject);
-                    if (!active->GetController((const NiRTTI*)&DAT_012683f4))
+                    if (!active->GetController(&NiControllerTypes::Force))
                     {
                         new (&sharedPoint) NiPoint3(reinterpret_cast<const NiPoint3&>(arDirection) * DAT_011b0f88);
                         NiPoint3& scaled = sharedPoint;

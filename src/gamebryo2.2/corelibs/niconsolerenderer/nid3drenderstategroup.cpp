@@ -218,35 +218,6 @@ void D3DRenderStateGroup::SetRenderState(unsigned state, unsigned value, bool sa
     ++(save ? savedCount : ordinaryCount);
 }
 
-extern char DAT_011ad832;
-struct Holder_b92d20
-{
-    char pad[0x30];
-    D3DRenderStateGroup* pState;
-    D3DRenderStateGroup* Get()
-    {
-        if (!pState)
-            pState = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-        return pState;
-    }
-};
-struct B92D20Obj
-{
-    char pad[0x5c];
-    Holder_b92d20* pHolder;
-    void ConfigureRenderState();
-};
-// @fnv 0x00b92d20
-// pdb: ImageSpaceShaderWaterWadingHeightmap::~ImageSpaceShaderWaterWadingHeightmap | ImageSpaceManager.obj | debug, object-file run extension, low
-void B92D20Obj::ConfigureRenderState()
-{
-    if (DAT_011ad832)
-    {
-        pHolder->Get()->SetRenderState(0x34, 1, true);
-        pHolder->Get()->SetRenderState(0x38, 3, true);
-        pHolder->Get()->SetRenderState(0x39, 1, true);
-    }
-}
 
 // @fnv 0x00e7f550
 void D3DRenderStateGroup::RemoveRenderState(unsigned state)
@@ -299,53 +270,4 @@ void RenderOwnerEntryB8F160::ImageSpaceShaderCopyRenderTarget1_Func_84()
     if (!pass->state)
         pass->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
     pass->state->SetRenderState(0xBE, 0xF, true);
-}
-
-extern int DAT_011ae680;
-
-// Ensures the owner's group state exists and sets node values 0x34, 0x38, and 0x39 to 1, 4, and DAT_011ae680 respectively.
-// @fnv 0x00b8f2f0
-// src: GUESS 0x00b8f2f0 (confidence: medium)
-// pdb: ImageSpaceShaderStencilCopy::`scalar deleting destructor' | ImageSpaceManager.obj | retail, object-file run extension, low
-// pdb note: debug build links it to ImageSpaceShaderStencilCopy::~ImageSpaceShaderStencilCopy
-void __fastcall Nid3drenderstategroup_SetGroupNodeValues34And38And39(RenderOwner* owner)
-{
-    GroupState* group = owner->group;
-    if (!group->state)
-        group->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-    group->state->SetRenderState(0x34, 1, true);
-
-    group = owner->group;
-    if (!group->state)
-        group->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-    group->state->SetRenderState(0x38, 4, true);
-
-    group = owner->group;
-    int reference = DAT_011ae680;
-    if (!group->state)
-        group->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-    group->state->SetRenderState(0x39, reference, true);
-}
-
-// If owner->group->state is null, assigns D3DRenderStateGroup::GetCurrentRenderStateGroup() to it, then sets node values 14, 52, and 56.
-// @fnv 0x00b8f4b0
-// src: GUESS 0x00b8f4b0 (confidence: medium)
-// pdb: ImageSpaceShaderStencilCopyNoTextureNoDepth::`scalar deleting destructor' | ImageSpaceManager.obj | retail, object-file run extension, low
-// pdb note: debug build links it to ImageSpaceShaderStencilCopyNoTextureNoDepth::~ImageSpaceShaderStencilCopyNoTextureNoDepth
-void __fastcall Nid3drenderstategroup_SetGroupNodeValues14And52And56(RenderOwner* owner)
-{
-    GroupState* group = owner->group;
-    if (!group->state)
-        group->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-    group->state->SetRenderState(14, 0, true);
-
-    group = owner->group;
-    if (!group->state)
-        group->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-    group->state->SetRenderState(52, 1, true);
-
-    group = owner->group;
-    if (!group->state)
-        group->state = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-    group->state->SetRenderState(56, 3, true);
 }

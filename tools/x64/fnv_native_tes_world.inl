@@ -2,6 +2,7 @@
 #include <memory>
 #include <stdexcept>
 #include "BSTempNodeManager.h"
+#include "TESWorldInstance.h"
 #include "BSFadeMultipliers.h"
 #include "GridCellArray.h"
 #include "LoadedAreaBound.h"

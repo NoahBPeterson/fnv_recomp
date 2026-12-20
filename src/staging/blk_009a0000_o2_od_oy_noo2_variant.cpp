@@ -254,7 +254,7 @@ void OwnerB09::Explosion_PushRigidBody(RefB09* apRigidBody)
             NiPoint3 kRefPos;
             FUN_00458620(&kRefPos, apRigidBody->GetPosF0(&kPos));
             NiPoint3 kWorldPosition = kRefPos - *GetPos1F4();
-            kWorldPosition.Unitize();
+            kWorldPosition.Unitize_004a0c10();
             HandleB09 kHandle;
             if (apRigidBody->bhkWorldObject_GetCollisionFilter(&kHandle)->CFilter_QBipLayer())
                 kWorldPosition[2] += *g_kSettingE70.GetFloat();

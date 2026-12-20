@@ -2,6 +2,8 @@
 
 // Use the shared shader layouts. Helpers for undeclared overrides take an explicit
 // this pointer in ECX; the unused EDX argument preserves the member-call ABI.
+#include "NiShaderRTTI.h"
+#include "NiD3DShaderFactory.h"
 #include "../../../../include/NiRenderer.h"
 #include "../../../../include/NiDX9Renderer.h"
 #include "../../../../include/NiAVObject.h"
@@ -9,6 +11,8 @@
 #include "../../../../include/NiCriticalSection.h"
 #include "../../../../include/NiD3DDefaultShader.h"
 #include "../../../../include/NiD3DShader.h"
+
+#include "NiD3DShaderState.inl"
 #include "../../../../include/NiD3DShaderInterface.h"
 #include "../../../../include/NiShader.h"
 #include "../../../../include/NiD3DShaderDeclaration.h"
@@ -188,27 +192,11 @@ void ResetGlobalString()
     }
 }
 
-// @fnv 0x00e81420
-void __fastcall UseShaderDeclaration(NiD3DShader* shader, void*, NiD3DShaderDeclaration* pkShaderDecl)
-{
-    NiRefObject*& pObj = reinterpret_cast<NiRefObject*&>(shader->m_spShaderDecl.m_pObject);
-    NiRefObject* pNew = reinterpret_cast<NiRefObject*>(pkShaderDecl);
-    if (pObj != pNew)
-    {
-        if (pObj)
-            pObj->DecRefCount();
-        pObj = pNew;
-        if (pObj)
-            pObj->IncRefCount();
-    }
-}
-
-extern const char* const g_0126f754_arg1;
 
 // @fnv 0x00e818c0
-void* __fastcall GetShaderInstanceDesc(NiD3DShaderInterface* shader, void*)
+const NiRTTI* NiD3DShaderInterface::GetRTTI() const
 {
-    return (void*)&g_0126f754_arg1;
+    return &NiShaderTypes::NiD3DShaderInterface;
 }
 
 extern "C" void __cdecl BindShaderConstants(NiD3DShader*, NiGeometry*);
@@ -280,24 +268,6 @@ NiD3DShaderInterface::NiD3DShaderInterface() throw()
     m_bIsBestImplementation = false;
 }
 
-// @fnv 0x00e81470
-void __fastcall UnloadShader(NiD3DShader* shader, void*)
-{
-    NiD3DPass* pkPass;
-    NiD3DVertexShader* pkVS;
-    NiD3DPixelShader* pkPS;
-    pkPass = (NiD3DPass*)DAT_0126f74c;
-    if (pkPass)
-    {
-        pkPS = pkPass->m_spPixelShader.m_pObject;
-        if (pkPS)
-            pkPS->UnloadShader();
-        pkVS = pkPass->m_spVertexShader.m_pObject;
-        if (pkVS)
-            pkVS->UnloadShader();
-    }
-    shader->m_bInitialized = false;
-}
 
 // @fnv 0x00e814b0
 // pdb: NiD3DShader::RecreateRendererData | NiD3DShader.obj | retail, call graph (shared callers), medium
@@ -410,26 +380,7 @@ inline NiFixedString::operator const char*() const
     return m_kHandle;
 }
 
-struct ShaderLibrary
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual NiD3DShaderInterface* AcquireShader(const char* pcName, unsigned int uiImpl);
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void ReleaseShaderInstance(const char* pcName, unsigned int uiImpl);
-};
-ShaderLibrary* NiD3DShaderFactory_GetD3DShaderFactory();
-
-// NiDX9Renderer::PurgeShader (0x00e75310) is not declared by the shared header.
-void PurgeD3DShader();
-typedef void (__thiscall *PurgeD3DShaderFunction)(NiDX9Renderer*, NiD3DShaderInterface*);
-
 void FUN_00e7f6b0(void* pkGroup);
-
-unsigned int __fastcall GetImplementation(NiShader* shader);
 
 // @fnv 0x00e806c0
 // pdb: NiD3DShader::~NiD3DShader | NiD3DShader.obj | retail, upstream name already matches, high
@@ -438,18 +389,17 @@ NiD3DShader::~NiD3DShader() throw()
 {
     if (m_kName.Exists() && m_kName.GetLength() != 0)
     {
-        ShaderLibrary* pkLib = NiD3DShaderFactory_GetD3DShaderFactory();
-        if (this == pkLib->AcquireShader(m_kName, GetImplementation(this)))
-            pkLib->ReleaseShaderInstance(m_kName, GetImplementation(this));
+        auto factory = NiD3DShaderFactory::GetShaderFactory();
+        if (this == factory->FindShader(m_kName, GetImplementation()))
+            factory->RemoveShader(m_kName, GetImplementation());
         if (m_bIsBestImplementation)
         {
-            if (this == pkLib->AcquireShader(m_kName, (unsigned int)-1))
-                pkLib->ReleaseShaderInstance(m_kName, (unsigned int)-1);
+            if (this == factory->FindShader(m_kName, (unsigned int)-1))
+                factory->RemoveShader(m_kName, (unsigned int)-1);
         }
     }
     if (m_pkD3DRenderer)
-        reinterpret_cast<PurgeD3DShaderFunction>(&PurgeD3DShader)(
-            reinterpret_cast<NiDX9Renderer*>(m_pkD3DRenderer), this);
+        reinterpret_cast<NiDX9Renderer*>(m_pkD3DRenderer)->ReleaseD3DShader(this);
     m_bInitialized = false;
     FUN_00e7f6b0(m_pkRenderStateGroup);
     m_uiCurrentPass = 0;
@@ -521,8 +471,6 @@ struct ShaderConstantBindingCounts
     int m_uiPixelCount;
 };
 extern char* DAT_0126f750;
-
-extern int DAT_0126f74c;
 
 struct PassStub
 {
@@ -659,33 +607,6 @@ unsigned int __fastcall RenderPartitionedSkinGeometry(NiD3DShader* shader, void*
     return result;
 }
 }  // namespace fnv_00e811d0
-
-// @fnv 0x00e814f0
-// src: COMMUNITY 0x00e814f0
-// pdb: NiD3DShader::GetVSPresentAllPasses | NiD3DShader.obj | debug, upstream name already matches, high
-// pdb locals: pkPass
-char __cdecl NiD3DShader_GetVSPresentAllPasses(void)
-{
-    return *(int*)(DAT_0126f74c + 0x5c) != 0;
-}
-
-// Global renderer state pointer; the dword flag at +0x44 of the pointed-to
-// object is tested and returned as a boolean byte.
-struct RendererState008
-{
-    char unk00[0x44];
-    int m_iFadeIndex;
-};
-
-// @fnv 0x00e81500
-// src: COMMUNITY 0x00e81500
-// pdb: NiD3DShader::GetPSPresentAllPasses | NiD3DShader.obj | debug, upstream name already matches, high
-// pdb locals: pkPass
-unsigned char NiD3DShader_GetPSPresentAllPasses()
-{
-    RendererState008* pState = reinterpret_cast<RendererState008*>(DAT_0126f74c);
-    return pState->m_iFadeIndex != 0;
-}
 
 struct ModelMatrix3
 {

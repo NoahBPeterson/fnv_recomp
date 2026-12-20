@@ -6,7 +6,7 @@ class NiD3DPass;
 class NiD3DPixelShader;
 class D3DRenderStateGroup;
 class NiD3DShaderConstantMap;
-class BeamStage;
+struct BeamStage;
 class NiD3DVertexShader;
 #include "nid3dpass_types_NiTArray_NiPointer_NiD3DTextureStage__NiTNewInterface_NiPointer_NiD3DTextureStage_____.h"
 #include "nid3dpass_decls.h"
@@ -17,46 +17,8 @@ D3DRenderStateGroup* CreateRenderStateGroups(unsigned count)
     return new D3DRenderStateGroup[count];
 }
 
-namespace fnv_00e7e880 {
-class SpawnedObject
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    static void* operator new[](unsigned int bytes) throw();
-    SpawnedObject() throw();
-    ~SpawnedObject()
-    {}
-};
-
 // @fnv 0x00e7e880
-// src: GUESS 0x00e7e880 (confidence: low)
-SpawnedObject* Object_GetIndexedValue_00e7e880(unsigned int count)
+StageReturn* CreateStageArray(unsigned count)
 {
-    return new SpawnedObject[count];
+    return new StageReturn[count];
 }
-}  // namespace fnv_00e7e880

@@ -1,4 +1,5 @@
 #include "../../../include/Actor.h"
+#include "../../../include/TESAnimationTime.h"
 #include "../../../include/TESSaveLoadGame.h"
 // ActorDeletionQueue_magicballprojectile: local type (was include/ActorDeletionQueue.h, which had no evidence of one real class); its methods are 0x0096d450 ProcessLists::AddReference, 0x0096d470 ProcessLists::RemoveReference, 0x0096d490 ProcessLists::GetSystemTimeClock
 // PathfindQueueStorage_magicballprojectile: local type (was include/PathfindQueueStorage.h, which had no evidence of one real class); its methods are 0x0096aaf0 ProcessArray::RemoveActor
@@ -1137,7 +1138,6 @@ NiObject* NiObject_DynamicCast(const NiRTTI* pkRTTI, NiObject* pkObject);
 void BSUtilities_ProcessSelectiveUpdate(NiAVObject* apObject);
 extern NiRTTI DAT_011f36ac;
 extern const float DAT_0107a510;
-extern float DAT_011c3c08;
 
 // @fnv 0x0080fcf0
 // pdb: MagicBallProjectile::Init3D | MagicBallProjectile.obj | retail, string-set bridge, high
@@ -1164,8 +1164,8 @@ void TESObjectREFR::ResetProjectileIdleAnimation()
                 pManager->FUN_0047aab0(pSequence, 0, 0, 1.0f, 0.0f, 0);
                 pManager->FUN_0047aa40(true);
                 pSequence->PathingLOSGridMap_SetSightRadius(-DAT_0107a510);
-                NiUpdateData kUpdateData(DAT_011c3c08 - (double)0.1f, true, false);
-                pNode->Update(static_cast<const NiUpdateData&>(kUpdateData));
+                NiUpdateData kUpdateData(g_cellAnimationTime - (double)0.1f, true, false);
+                pNode->Update(kUpdateData);
             }
         }
     }
@@ -1488,7 +1488,7 @@ void AreaProjectile::MagicBallProjectile_Update(float afDelta)
             NiPoint3 velocity = Position();
             if (GetModelFilePath())
                 GetModelFilePath()->NiAVObject_SetTranslate(&velocity);
-            distance += (velocity - oldPosition).FUN_00457990();
+            distance += (velocity - oldPosition).ComputeMagnitude();
             if (distance > *originalRuntimeFUN_00403e20Setting1130.Setting_Float_00403e20())
                 Kill(1);
             if (effect)
@@ -2044,7 +2044,7 @@ void Projectile::UpdateMotion(float afDelta)
         NiPoint3 after = NiPoint3_ZERO;
         if (FUN_009306d0())
             FUN_009306d0()->bhkCharacterController_GetPosition(after);
-        reinterpret_cast<NiPoint2&>(kImpacts).y += (after - before).FUN_00457990();
+        reinterpret_cast<NiPoint2&>(kImpacts).y += (after - before).ComputeMagnitude();
         if (reinterpret_cast<NiPoint2&>(kImpacts).y > *originalRuntimeFloatSetting1130.Setting_Float_00403e20())
             MarkForDeletion(true);
         if (!reinterpret_cast<bool (__thiscall*)(Projectile*)>((*reinterpret_cast<void***>(this))[195])(this))
@@ -2090,11 +2090,11 @@ void Projectile::UpdateMotion(float afDelta)
             NiPoint3 difference2 = ((ParentNode*)reinterpret_cast<Ptr<ParentNode>&>(m_kImpactTransform.m_Translate.y))->NiAVObject_GetWorldTranslate() - original;
             if (!moving ||
                 GetField90Float() * reinterpret_cast<NiPoint2&>(kImpacts).x > ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->MiddleHighProcess_GetCurrentFurniture() * ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->GetFloatAt144())
-                ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->DispatchFloatPair(afDelta, difference2.FUN_00457990(), reinterpret_cast<NiPoint2&>(kImpacts).x, moving);
+                ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->DispatchFloatPair(afDelta, difference2.ComputeMagnitude(), reinterpret_cast<NiPoint2&>(kImpacts).x, moving);
             Matrix rotation;
             float vertical = difference2.z;
             difference2.z = 0.0f;
-            float horizontal_ = difference2.FUN_00457990();
+            float horizontal_ = difference2.ComputeMagnitude();
             rotation.FUN_00a59780(NiATan2(difference2.x, difference2.y), 0.0f,
                                   -NiATan2(vertical, horizontal_));
             ((Node*)reinterpret_cast<Ptr<Node>&>(m_kImpactTransform.m_Rotate.m_pEntry[2][2]))->SetRotate_0043fa80(&rotation);
@@ -2103,7 +2103,7 @@ void Projectile::UpdateMotion(float afDelta)
         {
             NiPoint3 position;
             FUN_009306d0()->bhkCharacterController_GetPosition(position);
-            float length = (original - position).FUN_00457990();
+            float length = (original - position).ComputeMagnitude();
             if (!moving ||
                 GetField90Float() * reinterpret_cast<NiPoint2&>(kImpacts).x > ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->MiddleHighProcess_GetCurrentFurniture() * ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->GetFloatAt144())
                 ((Anim*)reinterpret_cast<Ptr<Anim>&>(m_kImpactTransform.m_Rotate.m_pEntry[1][2]))->DispatchFloatPair(afDelta, length, reinterpret_cast<NiPoint2&>(kImpacts).x, moving);
@@ -2722,7 +2722,7 @@ void FUN_0081a320_class::MagicFogProjectile_Update(float afDelta)
                 NiPoint3 vCurrentPosition = reinterpret_cast<const NiPoint3&>(*v125());
 
                 v116()->NiAVObject_SetTranslate(reinterpret_cast<NiPoint3*>(&vCurrentPosition));
-                distanceTraveled = reinterpret_cast<NiPoint3&>(vCurrentPosition).SubtractIntoVector(reinterpret_cast<NiPoint3*>(&start)).FUN_00457990();
+                distanceTraveled = reinterpret_cast<NiPoint3&>(vCurrentPosition).SubtractIntoVector(reinterpret_cast<NiPoint3*>(&start)).ComputeMagnitude();
 
                 m_8c += distanceTraveled;
 
@@ -3982,7 +3982,6 @@ unsigned short ArrowSave::ArrowProjectile_GetSaveSize(unsigned aiFlags)
 }
 
 extern const double DAT_0101de30;
-extern NiPoint3 DAT_011a9478;
 extern FloatSetting originalRuntimeFloatSetting1137;
 extern FloatSetting originalRuntimeFloatSetting1138;
 extern FloatSetting originalRuntimeFloatSetting1139;
@@ -4312,7 +4311,7 @@ void ContinuousBeamProjectile::ApplyAreaEffect(NiPoint3 point, unsigned int vari
     {
         reinterpret_cast<void (__thiscall*)(ContinuousBeamProjectile*, NiPoint3, NiPoint3, unsigned int)>(&EmitProjectileAreaEffect)(
             this, point, reinterpret_cast<const NiPoint3&>(
-                (const FUN_004b4500_Vec3View&)pNode2->NiAVObject_GetWorldRotate().m_Rotate * reinterpret_cast<const NiPoint3&>(DAT_011a9478)), variant);
+                (const FUN_004b4500_Vec3View&)pNode2->NiAVObject_GetWorldRotate().m_Rotate * NiPoint3::UNIT_Y), variant);
     }
 
     if (pNode2 && !abFizzle)
@@ -5787,7 +5786,6 @@ struct Handle
 };
 struct V116
 {
-    void NiAVObject_SetScale(float);
     int NiObjectNET_GetControllers();
 };
 struct C0Obj
@@ -6035,7 +6033,7 @@ void Cls8112c0::MagicBallProjectile_InitLoadGame(int aiFlags, int aiOldFlags)
     }
     if (virt_116())
     {
-        virt_116()->NiAVObject_SetScale(m_b0);
+        reinterpret_cast<::NiAVObject*>(virt_116())->NiAVObject_SetScale(m_b0);
     }
     FUN_00401460(&f10, &m_c0, 4);
     m_c0 = 0;
@@ -6406,7 +6404,7 @@ void Controller::ArrowProjectile_Update(float afDelta)
                 reinterpret_cast<NiPoint3&>(lastDirection) =
                     reinterpret_cast<NiPoint3&>(vPos) - reinterpret_cast<NiPoint3&>(oldPosition);
                 float dirZ_ = lastDirection.z;
-                float len = lastDirection.FUN_00457990();
+                float len = lastDirection.ComputeMagnitude();
                 pitchNew = -NiASin_004b54c0(dirZ_ / len);
                 rot.FUN_00a59660(roll, pitchNew, yawVal);
                 actor->SetRotate_0043fa80(&rot);

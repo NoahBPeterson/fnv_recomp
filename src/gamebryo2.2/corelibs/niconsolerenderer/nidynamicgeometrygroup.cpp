@@ -1,6 +1,4 @@
-// Exe 0x00e957b0: nothrow primitive-array constructors retain the original cleanup states.
-#define FNV64_NITARRAY_CTOR_SPEC throw()
-#define FNV64_NITPRIMITIVEARRAY_CTOR_SPEC throw()
+#define FNV64_NITARRAY_INLINE_BODIES
 // gamebryo2.2/corelibs/niconsolerenderer/nidynamicgeometrygroup.cpp: dynamic geometry groups and buffer helpers (17 functions)
 
 #include "../../../../include/NiDynamicGeometryGroup.h"
@@ -8,16 +6,23 @@
 #include "nidynamicgeometrygroup_decls.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiObject.h"
-#include "../../../../include/MemoryManager.h"
+#include "../../../../include/BSShaderStage.h"
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiGeometryBufferData.h"
 #include "../../../../include/NiGeometryData.h"
-#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiTriShapeData.h"
+#include "../../../../include/NiTriStripsData.h"
 #include "../../../../include/NiSkinPartition.h"
 #include "../../../../include/NiScreenTexture.h"
 #include "../../../../include/NiTMapBase.h"
 #include "../../../../include/NiTPointerMap.h"
 #include "../../../../include/NiTArray.h"
 #include "../../../../include/NiTMallocInterface.h"
+#include <d3d9.h>
+#include <memory>
+#include <new>
+
+class NiSkinInstance;
 
 typedef NiTArray<NiVBDynamicSet*, NiTMallocInterface<NiVBDynamicSet*> > DynamicSetArray;
 typedef NiTArray<NiVBChip*, NiTMallocInterface<NiVBChip*> > DynamicChipArray;
@@ -25,10 +30,14 @@ typedef NiTArray<NiVBChip*, NiTMallocInterface<NiVBChip*> > DynamicChipArray;
 // RTTI vftables 0x010f107c / 0x010f109c identify the sets/chips maps as
 // NiTPointerMap<unsigned int, NiVBDynamicSet*> / NiTPointerMap<unsigned int, NiVBChip*>.
 // Their bases at 0x010f103c / 0x010f105c use NiTPointerAllocator<unsigned int>.
-inline void* __cdecl operator new(unsigned int, void* pvMem) throw()
-{
-    return pvMem;
-}
+#ifndef _WIN64
+static_assert(sizeof(NiDynamicGeometryGroup) == 0x50);
+static_assert(offsetof(NiDynamicGeometryGroup, m_kSets) == 0x0c);
+static_assert(offsetof(NiDynamicGeometryGroup, m_kChips) == 0x1c);
+static_assert(offsetof(NiDynamicGeometryGroup, m_kMultiStreamSets) == 0x2c);
+static_assert(offsetof(NiDynamicGeometryGroup, m_kMultiStreamChips) == 0x3c);
+static_assert(offsetof(NiDynamicGeometryGroup, m_uiNextIndex) == 0x4c);
+#endif
 
 // Constructs a NiDynamicGeometryGroup and initializes nextIndex to 0.
 // @fnv 0x00e957b0
@@ -36,33 +45,21 @@ inline void* __cdecl operator new(unsigned int, void* pvMem) throw()
 NiDynamicGeometryGroup::NiDynamicGeometryGroup() : m_uiNextIndex(0)
 {}
 
-// pdb: class NiVBChip, size 0x20 (here 0xc), 9 members
-struct NiVBChip
-{
-    unsigned int m_uiPosition;
-    NiObject* m_pkTreeBlock;
-    NiStream* m_pkOwningStream;
-};
 // @fnv 0x00e951e0
 // src: XBOX_PDB 0x00e951e0
 // pdb: NiDynamicGeometryGroup::ReleaseChip | NiDynamicGeometryGroup.obj | retail, upstream name already matches, high
 // pdb params: pkBuffData, uiStream
 // pdb locals: pkChip, pkSet
-void __stdcall NiDynamicGeometryGroup_ReleaseChip(NiGeometryBufferData* pkBuffData, unsigned int uiStream)
+void NiDynamicGeometryGroup::ReleaseChip(NiGeometryBufferData* data, unsigned int stream)
 {
-    if (uiStream < pkBuffData->m_uiRegisterStreamCount)
+    if (stream >= data->m_uiRegisterStreamCount || !data->m_ppkVertexBuffers)
+        return;
+    // 0x00a89af0 is just "ret 4": the dynamic set retains the VB and
+    // group retains the chip, for reuse when the same key is requested.
+    if (auto* chip = data->m_ppkVertexBuffers[stream])
     {
-        NiVBChip* pkChip = pkBuffData->m_ppkVertexBuffers[uiStream];
-        if (pkChip)
-        {
-            if (pkChip->m_pkOwningStream)
-            {
-                pkChip->m_pkTreeBlock->NiObject::LinkObject(*pkChip->m_pkOwningStream);
-                pkChip->m_pkOwningStream = 0;
-            }
-            if (uiStream < pkBuffData->m_uiRegisterStreamCount)
-                pkBuffData->m_ppkVertexBuffers[uiStream] = 0;
-        }
+        chip->m_pkVB = nullptr;
+        data->m_ppkVertexBuffers[stream] = nullptr;
     }
 }
 
@@ -93,51 +90,31 @@ NiGeometryGroup* __cdecl GetGeometryGroup()
     return DAT_0126fa34;
 }
 
-void __cdecl _NiFreeAlias(void*);
-extern MemoryManager g_memoryManager;
-extern int DAT_010f1034;
-// Frees the stored pointer via _NiFreeAlias, sets the first field to &DAT_010f1034, and deallocates this when f has bit 0 set.
 // @fnv 0x00e95780
 void* __fastcall DestroySetArray(DynamicSetArray* array, void*, unsigned int auiFlags)
 {
-    void* tmp = array->m_pBase;
-    *reinterpret_cast<void**>(array) = &DAT_010f1034;
-    _NiFreeAlias(tmp);
+    array->~DynamicSetArray();
     if (auiFlags & 1)
-        g_memoryManager._DeallocateAlias(array);
+        g_memoryManager.Deallocate(array);
     return array;
 }
 
-void __cdecl operator delete(void*, unsigned int);
 // Destroys the group, frees it when bit 0 of uiFlags is set, and returns its address.
 // @fnv 0x00e95b40
 void* __fastcall DestroyIfFlagged(NiDynamicGeometryGroup* group, void*, unsigned int uiFlags)
 {
     group->NiDynamicGeometryGroup::~NiDynamicGeometryGroup();
     if (uiFlags & 1)
-        operator delete(group, 0x50);
+        NiMemObject::operator delete(group, sizeof(*group));
     return group;
 }
-
-extern MemoryManager _g_memoryManager;
-
-void __cdecl _NiFree(void*);
-
-extern void* vftable_DynamicMap;
-extern void* vftable_DynamicMapBase;
 
 // @fnv 0x00e95380
 void* __fastcall DestroyChipMap(NiTPointerMap<unsigned int, NiVBChip*>* map, void*, unsigned int uiFlags)
 {
-    *reinterpret_cast<void**>(map) = &vftable_DynamicMap;
-    map->RemoveAll();
-    *reinterpret_cast<void**>(map) = &vftable_DynamicMapBase;
-    map->RemoveAll();
-    _NiFree(map->m_ppkHashTable);
+    map->~NiTPointerMap();
     if (uiFlags & 1)
-    {
-        _g_memoryManager._DeallocateAlias(map);
-    }
+        g_memoryManager.Deallocate(map);
     return map;
 }
 
@@ -164,221 +141,173 @@ inline T NiTArray<T, TAlloc>::RemoveAt(unsigned int uiIndex)
 
 template NiVBDynamicSet* DynamicSetArray::RemoveAt(unsigned int);
 
-extern void* DAT_010f107c;
-extern void* DAT_010f103c;
-
 // @fnv 0x00e95300
 void* __fastcall DestroySetMap(NiTPointerMap<unsigned int, NiVBDynamicSet*>* map, void*, unsigned int uiFlags)
 {
-    *reinterpret_cast<void**>(map) = &DAT_010f107c;
-    map->RemoveAll();
-    *reinterpret_cast<void**>(map) = &DAT_010f103c;
-    map->RemoveAll();
-    _NiFree(map->m_ppkHashTable);
+    map->~NiTPointerMap();
     if (uiFlags & 1)
-    {
-        _g_memoryManager._DeallocateAlias(map);
-    }
+        g_memoryManager.Deallocate(map);
     return map;
 }
 
 namespace fnv_00e95500 {
-extern MemoryManager DAT_011f6238;
-// NiGeometryGroup's buffer-registration operation is not in the shared
-// declaration yet.  Give the external entry point its original member ABI.
-void __cdecl NiGeometryGroup_AddObject();
-typedef void(__thiscall* RegisterBuffer)(NiGeometryGroup*, NiGeometryBufferData*);
 // Creates and registers renderer data for a screen texture on first use.
 // @fnv 0x00e95500
 void __fastcall EnsureBuffer(NiDynamicGeometryGroup* group, void*, NiScreenTexture* destination)
 {
-    if (destination->m_pkBuffData == 0)
-    {
-        NiGeometryBufferData* ptr = static_cast<NiGeometryBufferData*>(DAT_011f6238.Game_DoHeapAlloc(sizeof(NiGeometryBufferData)));
-        NiGeometryBufferData* newBuffer = ptr ? ::new (ptr) NiGeometryBufferData : 0;
-        newBuffer->m_eRequestType = 4;
-        destination->m_pkBuffData = newBuffer;
-        newBuffer->m_uiValue1 = 0x01400000u;
-        reinterpret_cast<RegisterBuffer>(&NiGeometryGroup_AddObject)(group, newBuffer);
-        destination->m_usDirtyFlags = 0xffff;
-    }
+    if (destination->m_pkBuffData)
+        return;
+
+    void* storage = g_memoryManager.Allocate(sizeof(NiGeometryBufferData));
+    auto* newBuffer = storage ? ::new (storage) NiGeometryBufferData : nullptr;
+    newBuffer->m_eRequestType = 4;
+    destination->m_pkBuffData = newBuffer;
+    newBuffer->m_uiValue1 = 0x01400000u;
+    group->AddObject(newBuffer);
+    destination->m_usDirtyFlags = 0xffff;
 }
 }  // namespace fnv_00e95500
 
-extern const NiRTTI kRtti_TriShapeData;
-extern const NiRTTI kRtti_TriStripsData;
-
-extern MemoryManager g_kMemoryManager;
-
-extern int DAT_011bf558;
-
-// This overload is absent from NiGeometryData's shared declarations. Keep
-// its external entry point with the original thiscall ABI, without a class copy.
-void __cdecl SetConsistencyMaskEntry();
-typedef void(__thiscall* SetConsistencyMaskFn)(NiGeometryData*, unsigned short);
-
-bool __cdecl IsKindOfGeometryData(const NiRTTI* pkRTTI, NiGeometryData* pkObject);
-
-inline bool IsKindOfInline(const NiRTTI* pkRTTI, NiGeometryData* pkObject)
-{
-    for (const NiRTTI* p = pkObject->GetRTTI(); p; p = p->m_pkBaseRTTI)
-        if (p == pkRTTI)
-            return true;
-    return false;
-}
-
-// Explicit allocation and placement construction preserve this unit's original
-// constructor-call ABI without adding a class-specific allocation overload.
-inline NiGeometryBufferData* AllocateGeometryBufferData()
-{
-    NiGeometryBufferData* data = static_cast<NiGeometryBufferData*>(g_kMemoryManager.Allocate(sizeof(NiGeometryBufferData)));
-    return data ? ::new (data) NiGeometryBufferData : 0;
-}
-
 // @fnv 0x00e953c0
-void __fastcall CreateBufferData(NiDynamicGeometryGroup* group, void*, NiGeometryData* pkData, bool abUnused, NiSkinPartition::Partition* pkPartition)
+void __fastcall CreateBufferData(NiDynamicGeometryGroup* group, void*, NiGeometryData* pkData,
+                                    NiSkinInstance*, NiSkinPartition::Partition* pkPartition)
 {
-    NiGeometryBufferData* pkBuffData;
+    auto& slot = pkPartition ? pkPartition->m_pkBuffData : pkData->m_pkBuffData;
+    if (slot)
+        return;
+
+    void* storage = g_memoryManager.Allocate(sizeof(NiGeometryBufferData));
+    auto* pkBuffData = storage ? ::new (storage) NiGeometryBufferData : nullptr;
+
     if (pkPartition)
+        pkBuffData->m_eRequestType = pkPartition->m_usStrips ? 5u : 4u;
+    else if (pkData->IsKindOfType(&NiTriShapeData::ms_kRTTI))
+        pkBuffData->m_eRequestType = 4;
+    else if (pkData->IsKindOfType(&NiTriStripsData::ms_kRTTI))
+        pkBuffData->m_eRequestType = 5;
+    slot = pkBuffData;
+
+    unsigned int textureSets = pkData->m_usDataFlags & NiGeometryData::TEXTURE_SET_MASK;
+    if (textureSets > BSStageState::maxBlendStages)
+        textureSets = BSStageState::maxBlendStages;
+    unsigned int flags = textureSets << 24;
+    if (pkData->m_pkColor)
+        flags |= 0x400000;
+    if (pkData->m_pkNormal)
     {
-        if (pkPartition->m_pkBuffData)
-            return;
-        pkBuffData = AllocateGeometryBufferData();
-        pkBuffData->m_eRequestType = (pkPartition->m_usStrips != 0) + 4;
-        pkPartition->m_pkBuffData = pkBuffData;
-    }
-    else
-    {
-        if (pkData->m_pkBuffData)
-            return;
-        pkBuffData = AllocateGeometryBufferData();
-        if (IsKindOfInline(&kRtti_TriShapeData, pkData))
-            pkBuffData->m_eRequestType = 4;
-        else if (IsKindOfGeometryData(&kRtti_TriStripsData, pkData))
-            pkBuffData->m_eRequestType = 5;
-        pkData->m_pkBuffData = pkBuffData;
+        flags |= 0x800000;
+        if (pkData->m_usDataFlags & NiGeometryData::NBT_METHOD_MASK)
+            flags |= 0x200000;
     }
 
-    bool bColors = pkData->m_pkColor != 0;
-    bool bHasNormals = pkData->m_pkNormal != 0;
-    bool bBinormals = bHasNormals && (pkData->m_usDataFlags & 0xf000);
-    unsigned int uiT = pkData->m_usDataFlags & 1;
-    if (uiT > (unsigned int)DAT_011bf558)
-        uiT = DAT_011bf558;
-    unsigned int uiFlags = 0;
-    if (bColors)
-        uiFlags = 0x400000;
-    if (bHasNormals)
-        uiFlags |= 0x800000;
-    if (bBinormals)
-        uiFlags |= 0x200000;
-    pkBuffData->m_uiValue1 = (uiT << 24) | uiFlags;
-    reinterpret_cast<fnv_00e95500::RegisterBuffer>(&fnv_00e95500::NiGeometryGroup_AddObject)(group, pkBuffData);
-    reinterpret_cast<SetConsistencyMaskFn>(&SetConsistencyMaskEntry)(pkData, 0xffff);
+    pkBuffData->m_uiValue1 = flags;
+    group->AddObject(pkBuffData);
+    pkData->SetDirtyFlags(0xffffu);
 }
 
-struct ByteFlag
+class NiVBDynamicSet : public NiMemObject
 {
-    union
-    {
-        bool value;
-        unsigned int flags;
-    };
-    ByteFlag(bool b) : value(b)
-    {}
-};
-struct MemoryAllocationProvider
-{
-    void* AllocateStream(unsigned int, unsigned int*, unsigned int*, bool, ByteFlag);
-};
-struct Chip
-{
-    unsigned int index;
-    MemoryAllocationProvider* set;
-    void* buffer;
-    unsigned int size;
-    unsigned int offset;
-    unsigned int stride;
-};
-MemoryAllocationProvider* __cdecl CreateBufferSetData(unsigned int, void*, unsigned int, unsigned int);
-Chip* __cdecl FUN_00537d60(unsigned int, void*, unsigned int, unsigned int, unsigned int);
-// These operations are not yet declared on the shared dynamic group.  The
-// unused EDX parameter keeps the original member-call register convention.
-// @fnv 0x00e95550
-Chip* __fastcall GetOrCreateChip(NiDynamicGeometryGroup* group, void*, NiGeometryBufferData* data, unsigned int stream)
-{
-    Chip* chip = 0;
-    unsigned int count = data->m_uiRegisterStreamCount;
-    unsigned int key = data->m_uiGroupIndex;
-    unsigned int length = stream < count ? data->m_puiVertexStrides[stream] : 0;
-    unsigned int stride = data->m_uiVertexDataSize * length;
-    unsigned int size = 0;
+public:
+    unsigned int index = 0;
+    unsigned int fvf = 0;
+    unsigned int capacity = 0;
+    IDirect3DDevice9* device = nullptr;
+    IDirect3DVertexBuffer9* buffer = nullptr;
     unsigned int offset = 0;
-    if (count > 1)
+
+    ~NiVBDynamicSet()
     {
-        if (reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).m_usMaxSize < count)
-        {
-            reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).SetSize(count);
-            reinterpret_cast<DynamicChipArray&>(group->m_kMultiStreamChips).SetSize(count);
-        }
-        if (group->m_uiNextIndex >= reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).m_usMaxSize)
-            group->m_uiNextIndex = 0;
-        MemoryAllocationProvider* set = reinterpret_cast<MemoryAllocationProvider*>(reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).m_pBase[group->m_uiNextIndex]);
-        if (!set)
-        {
-            set = CreateBufferSetData(2048, group->m_pkD3DDevice, 0, 0);
-            reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).SetAt(group->m_uiNextIndex, reinterpret_cast<NiVBDynamicSet* const&>(set));
-        }
-        ByteFlag flag(data->m_bIsInitialized);
-        void* buffer = set->AllocateStream(stride, &size, &offset, true, flag);
-        Chip* branchChip = reinterpret_cast<Chip*>(reinterpret_cast<DynamicChipArray&>(group->m_kMultiStreamChips).m_pBase[group->m_uiNextIndex]);
-        if (!branchChip)
-        {
-            branchChip = FUN_00537d60(0, buffer, size, stride, 0);
-            chip = branchChip;
-            reinterpret_cast<DynamicChipArray&>(group->m_kMultiStreamChips).SetAt(group->m_uiNextIndex, reinterpret_cast<NiVBChip* const&>(chip));
-        }
-        else
-        {
-            branchChip->buffer = buffer;
-            branchChip->size = size;
-            branchChip->stride = stride;
-        }
-        branchChip->set = set;
-        branchChip->offset = offset;
-        data->m_uiBufferSize = 0;
-        ++group->m_uiNextIndex;
-        return branchChip;
+        if (buffer)
+            buffer->Release();
+        if (device)
+            device->Release();
+    }
+
+    IDirect3DVertexBuffer9* AllocateStream(unsigned int bytes, unsigned int* start,
+        unsigned int* lockFlags, bool forceDiscard, bool software);
+};
+
+#ifndef _WIN64
+static_assert(sizeof(NiVBDynamicSet) == 0x18);
+static_assert(offsetof(NiVBDynamicSet, device) == 0xc);
+static_assert(offsetof(NiVBDynamicSet, buffer) == 0x10);
+static_assert(offsetof(NiVBDynamicSet, offset) == 0x14);
+#endif
+
+NiVBDynamicSet* __cdecl CreateBufferSetData(unsigned int size, void* device, unsigned int fvf, unsigned int index);
+
+// @fnv 0x00e95550
+NiVBChip* NiDynamicGeometryGroup::CreateChip(NiGeometryBufferData* data, unsigned int stream)
+{
+    const unsigned int count = data->m_uiRegisterStreamCount;
+    if (stream >= count || !data->m_puiVertexStrides)
+        return nullptr;
+    const unsigned int stride = data->m_puiVertexStrides[stream];
+    if (!stride || data->m_uiVertexDataSize > ~0u / stride)
+        return nullptr;
+
+    const unsigned int bytes = data->m_uiVertexDataSize * stride;
+    const unsigned int fvf = data->m_uiGroupIndex;
+    const unsigned int key = fvf ? fvf : (stride | 0x80000000u);
+    NiVBDynamicSet* set = nullptr;
+    const bool multi = count > 1;
+    if (multi)
+    {
+        if (count > 0xffffu)
+            return nullptr;
+        // A failed second allocation leaves the first array grown. Retry
+        // each independently before indexing either array.
+        if (m_kMultiStreamSets.m_usMaxSize < count)
+            m_kMultiStreamSets.SetSize(count);
+        if (m_kMultiStreamChips.m_usMaxSize < m_kMultiStreamSets.m_usMaxSize)
+            m_kMultiStreamChips.SetSize(m_kMultiStreamSets.m_usMaxSize);
+        if (m_uiNextIndex >= m_kMultiStreamSets.m_usMaxSize)
+            m_uiNextIndex = 0;
+        set = m_kMultiStreamSets.m_pBase[m_uiNextIndex];
     }
     else
     {
-        MemoryAllocationProvider* set = 0;
-        unsigned int mapKey = key ? key : length | 0x80000000;
-        if (!reinterpret_cast<NiTPointerMap<unsigned int, NiVBDynamicSet*>&>(group->m_kSets).GetAt(mapKey, reinterpret_cast<NiVBDynamicSet*&>(set)) || !set)
-        {
-            set = CreateBufferSetData(2048, group->m_pkD3DDevice, key, 0);
-            reinterpret_cast<NiTPointerMap<unsigned int, NiVBDynamicSet*>&>(group->m_kSets).SetAt(mapKey, reinterpret_cast<NiVBDynamicSet*>(set));
-        }
-        ByteFlag flag(data->m_bIsInitialized);
-        void* buffer = set->AllocateStream(stride, &size, &offset, false, flag);
-        reinterpret_cast<NiTPointerMap<unsigned int, NiVBChip*>&>(group->m_kChips).GetAt(mapKey, reinterpret_cast<NiVBChip*&>(chip));
-        Chip* result = chip;
-        if (!result)
-        {
-            result = FUN_00537d60(0, buffer, size, stride, 0);
-            reinterpret_cast<NiTPointerMap<unsigned int, NiVBChip*>&>(group->m_kChips).SetAt(mapKey, reinterpret_cast<NiVBChip*>(result));
-        }
-        else
-        {
-            result->buffer = buffer;
-            result->size = size;
-            result->stride = stride;
-        }
-        result->set = set;
-        result->offset = offset;
-        data->m_uiBufferSize = size / length;
-        return result;
+        m_kSets.GetAt(key, set);
     }
+    if (!set)
+    {
+        std::unique_ptr<NiVBDynamicSet> created(
+            CreateBufferSetData(2048, m_pkD3DDevice, multi ? 0 : fvf, 0));
+        if (multi)
+            m_kMultiStreamSets.SetAt(m_uiNextIndex, created.get());
+        else
+            m_kSets.SetAt(key, created.get());
+        set = created.release();
+    }
+    unsigned int start = 0;
+    unsigned int flags = 0;
+    auto* buffer = set->AllocateStream(bytes, &start, &flags, multi, data->m_bIsInitialized);
+    if (!buffer)
+        return nullptr;
+    NiVBChip* chip = nullptr;
+    if (multi)
+        chip = m_kMultiStreamChips.m_pBase[m_uiNextIndex];
+    else
+        m_kChips.GetAt(key, chip);
+    if (!chip)
+    {
+        // 0x00537d60 starts from a zeroed chip with no block or neighbours.
+        std::unique_ptr<NiVBChip> created(new NiVBChip);
+        if (multi)
+            m_kMultiStreamChips.SetAt(m_uiNextIndex, created.get());
+        else
+            m_kChips.SetAt(key, created.get());
+        chip = created.release();
+    }
+    chip->m_pkVB = buffer;
+    chip->m_uiOffset = start;
+    chip->m_uiSize = bytes;
+    chip->m_pkDynamicSet = set;
+    chip->m_uiLockFlags = flags;
+    data->m_uiBufferSize = multi ? 0 : start / stride;
+    if (multi)
+        ++m_uiNextIndex;
+    return chip;
 }
 
 extern NiGeometryGroup* DAT_0126fa38;
@@ -389,69 +318,35 @@ extern NiGeometryGroup* DAT_0126fa38;
 // pdb: NiDynamicGeometryGroup::Create | NiDynamicGeometryGroup.obj | retail, call graph, high
 NiGeometryGroup* __cdecl NiDynamicGeometryGroup_Create() throw()
 {
-    if (!DAT_0126fa38)
-        DAT_0126fa38 = ::new (NiMemObject::operator new(sizeof(NiDynamicGeometryGroup))) NiDynamicGeometryGroup;
-    return DAT_0126fa38;
+    try
+    {
+        if (!DAT_0126fa38)
+            DAT_0126fa38 = new NiDynamicGeometryGroup;
+        return DAT_0126fa38;
+    }
+    catch (const std::bad_alloc&)
+    {
+        return nullptr;
+    }
 }
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-
-struct VertexBufferRef
-{
-    virtual void __stdcall QueryInterface() = 0;
-    virtual void __stdcall AddRef() = 0;
-    virtual void __stdcall Release() = 0;
-};
-
-struct BufferSetData
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int size;
-    VertexBufferRef* buffer;
-    unsigned int unk10;
-    unsigned int unk14;
-
-    BufferSetData() : unk00(0), unk04(0), size(0), buffer(0), unk10(0)
-    {}
-    static void* operator new(unsigned int bytes)
-    {
-        return Object_DispatchCommandFour(bytes);
-    }
-    void SetBuffer(VertexBufferRef* value)
-    {
-        if (buffer)
-            buffer->Release();
-        if (value)
-        {
-            buffer = value;
-            value->AddRef();
-        }
-        else
-        {
-            buffer = 0;
-        }
-    }
-};
 
 // @fnv 0x00e95230
 // pdb: NiVBDynamicSet::Create | NiDynamicGeometryGroup.obj | retail, object-file run extension, low
 // pdb params: uiBlockSize, pkD3DDevice, uiFVF, uiIndex
 // pdb locals: pkSet
-MemoryAllocationProvider* __cdecl CreateBufferSetData(unsigned int size, void* buffer, unsigned int flags,
-                                                      unsigned int kind)
+NiVBDynamicSet* __cdecl CreateBufferSetData(unsigned int size, void* device, unsigned int fvf, unsigned int index)
 {
-    BufferSetData* set = new BufferSetData;
+    auto* set = new NiVBDynamicSet;
     if (set)
     {
-        if (size & 15)
-            size = (size & ~15U) + 32;
-        set->size = size;
-        set->SetBuffer((VertexBufferRef*)buffer);
-        set->unk04 = flags;
-        set->unk00 = kind;
+        set->capacity = (size & 15u) ? (size & ~15u) + 32u : size;
+        set->device = static_cast<IDirect3DDevice9*>(device);
+        if (set->device)
+            set->device->AddRef();
+        set->fvf = fvf;
+        set->index = index;
     }
-    return (MemoryAllocationProvider*)set;
+    return set;
 }
 
 // Scalar deleting destructor entry points retain the original member ABI.
@@ -459,11 +354,9 @@ MemoryAllocationProvider* __cdecl CreateBufferSetData(unsigned int size, void* b
 void* __fastcall DestroySetMapBase(NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, NiVBDynamicSet*>* map,
                                  void*, unsigned int uiFlags)
 {
-    *reinterpret_cast<void**>(map) = &DAT_010f103c;
-    map->RemoveAll();
-    _NiFree(map->m_ppkHashTable);
+    map->NiTMapBase::~NiTMapBase();
     if (uiFlags & 1)
-        _g_memoryManager._DeallocateAlias(map);
+        g_memoryManager.Deallocate(map);
     return map;
 }
 
@@ -471,244 +364,75 @@ void* __fastcall DestroySetMapBase(NiTMapBase<NiTPointerAllocator<unsigned int>,
 void* __fastcall DestroyChipMapBase(NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, NiVBChip*>* map,
                                   void*, unsigned int uiFlags)
 {
-    *reinterpret_cast<void**>(map) = &vftable_DynamicMapBase;
-    map->RemoveAll();
-    _NiFree(map->m_ppkHashTable);
+    map->NiTMapBase::~NiTMapBase();
     if (uiFlags & 1)
-        _g_memoryManager._DeallocateAlias(map);
+        g_memoryManager.Deallocate(map);
     return map;
 }
 
-struct S_00e987c0_Stream
-{
-    void** vtable;
-};
-
-struct S_00e987c0_Device
-{
-    void** vtable;
-};
-
-typedef void(__stdcall* FUN_00e987c0_StreamRelease)(S_00e987c0_Stream*);
-typedef int(__stdcall* FUN_00e987c0_Allocate)(S_00e987c0_Device*, unsigned int, unsigned int, void*, int, void*, int);
-
-struct S_00e987c0_Class
-{
-    void* unk00;
-    void* unk04;
-    unsigned int unk08;
-    S_00e987c0_Device* unk0c;
-    S_00e987c0_Stream* unk10;
-    unsigned int unk14;
-
-    S_00e987c0_Stream* __thiscall AllocateStream(unsigned int uiStream, unsigned int* lpOffset, unsigned int* lpFlags,
-                                                 unsigned char bForceFallback, unsigned char bUseSpecialFlags);
-};
-
 // Updates the stream size and allocation as needed, advances or resets the offset, sets flags, and returns the stream pointer.
 // @fnv 0x00e987c0
-S_00e987c0_Stream* __thiscall S_00e987c0_Class::AllocateStream(unsigned int uiStream, unsigned int* lpOffset,
-                                                               unsigned int* lpFlags, unsigned char bForceFallback,
-                                                               unsigned char bUseSpecialFlags)
+IDirect3DVertexBuffer9* NiVBDynamicSet::AllocateStream(unsigned int bytes, unsigned int* start,
+    unsigned int* lockFlags, bool forceDiscard, bool software)
 {
-    if (unk08 < uiStream)
+    if (capacity < bytes)
     {
-        if (unk10 != 0)
-        {
-            FUN_00e987c0_StreamRelease pfnRelease = reinterpret_cast<FUN_00e987c0_StreamRelease>(unk10->vtable[2]);
-            pfnRelease(unk10);
-        }
-
-        unk10 = 0;
-
-        unsigned int uiSize = uiStream;
-        if ((uiStream & 0x0f) != 0)
-        {
-            uiSize = (uiStream & 0xfffffff0u) + 0x20u;
-        }
-        unk08 = uiSize;
+        if (bytes > ~0u - 31u)
+            return nullptr;
+        if (buffer)
+            buffer->Release();
+        buffer = nullptr;
+        // PC deliberately leaves one extra 16-byte block for unaligned sizes.
+        capacity = (bytes & 15u) ? (bytes & ~15u) + 32u : bytes;
     }
 
-    S_00e987c0_Stream** ppStream = &unk10;
-
-    if (unk10 == 0)
+    if (!buffer)
     {
-        unsigned int uiAllocationFlags = 0x208u;
-        if (bUseSpecialFlags != 0)
-        {
-            uiAllocationFlags = 0x218u;
-        }
-
-        int iResult = (reinterpret_cast<FUN_00e987c0_Allocate>(reinterpret_cast<void**>(unk0c->vtable)[0x1a]))(
-            unk0c, unk08, uiAllocationFlags, unk04, 0, static_cast<void*>(ppStream), 0);
-
-        if (iResult >= 0)
-        {
-            unk14 = 0;
-        }
+        const unsigned int usage = D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY
+            | (software ? D3DUSAGE_SOFTWAREPROCESSING : 0u);
+        if (!device || FAILED(device->CreateVertexBuffer(capacity, usage, fvf, D3DPOOL_DEFAULT,
+                                                         &buffer, nullptr)) || !buffer)
+            return nullptr;
+        offset = 0;
     }
-
-    if (bForceFallback == 0)
-    {
-        unsigned int uiCommitted = unk14;
-        unsigned int uiRemaining = unk08 - uiCommitted;
-
-        if (uiRemaining >= uiStream)
-        {
-            *lpOffset = uiCommitted;
-            unk14 += uiStream;
-            *lpFlags = 0x1000u;
-            goto L_00b3;
-        }
-    }
-
-    *lpOffset = 0;
-    unk14 = uiStream;
-    *lpFlags = 0x2000u;
-
-L_00b3:
-    if (*lpOffset == 0)
-    {
-        *lpFlags = 0x2000u;
-    }
-
-    return *ppStream;
+    if (forceDiscard || bytes > capacity - offset)
+        offset = 0;
+    *start = offset;
+    *lockFlags = offset ? D3DLOCK_NOOVERWRITE : D3DLOCK_DISCARD;
+    offset += bytes;
+    return buffer;
 }
 
-extern unsigned int DAT_010f10c4;
-extern unsigned int DAT_010f0f7c;
-extern unsigned int DAT_010f109c;
-extern unsigned int DAT_010f105c;
-
-struct ReleaseBuffer
-{
-    void** vtable;
-};
-typedef void(__stdcall* ReleaseFn)(ReleaseBuffer*);
-struct DynamicSetData
-{
-    unsigned int unk00, unk04, capacity;
-    ReleaseBuffer* buffer0c;
-    ReleaseBuffer* buffer10;
-    unsigned int offset;
-    void Destroy()
-    {
-        ReleaseBuffer* a = buffer10;
-        if (a)
-            ((ReleaseFn)a->vtable[2])(a);
-        ReleaseBuffer* b = buffer0c;
-        if (b)
-            ((ReleaseFn)b->vtable[2])(b);
-    }
-};
-struct DynamicChipData
-{
-    static void operator delete(void*, unsigned int);
-    ~DynamicChipData()
-    {
-        buffer = 0;
-    }
-    unsigned int index;
-    DynamicSetData* set;
-    ReleaseBuffer* buffer;
-    unsigned int size, offset, stride, unk18, unk1c;
-};
-template <class TAlloc, class TKEY, class TVAL>
-inline void* NiTMapBase<TAlloc, TKEY, TVAL>::GetFirstPos() const
-{
-    for (unsigned int i = 0; i < m_uiHashSize; ++i)
-        if (m_ppkHashTable[i])
-            return m_ppkHashTable[i];
-    return 0;
-}
-
-template <class TAlloc, class TKEY, class TVAL>
-inline void NiTMapBase<TAlloc, TKEY, TVAL>::GetNext(void*& pos, TKEY& key, TVAL& value) const
-{
-    EntryType* item = (EntryType*)pos;
-    key = item->m_key;
-    value = item->m_val;
-    if (item->m_pkNext)
-    {
-        pos = item->m_pkNext;
-    }
-    else
-    {
-        unsigned int i = KeyToHashIndex(item->m_key);
-        for (++i; i < m_uiHashSize; i++)
-        {
-            item = m_ppkHashTable[i];
-            if (item)
-            {
-                pos = item;
-                return;
-            }
-        }
-        pos = 0;
-    }
-}
-
-template <class TKEY, class TVAL>
-inline void DestroyPointerMap(NiTPointerMap<TKEY, TVAL>& map, void* derivedVtable, void* baseVtable)
-{
-    *reinterpret_cast<void**>(&map) = derivedVtable;
-    map.RemoveAll();
-    *reinterpret_cast<void**>(&map) = baseVtable;
-    map.RemoveAll();
-    _NiFree(map.m_ppkHashTable);
-}
-
-// Iterates the set and chip maps and stream arrays, destroys entries, updates vtables, clears a matching global pointer, and destroys the base group.
+// The group owns its sets and chips. The member destructors return the
+// map nodes and release their bucket tables and primitive arrays.
 // @fnv 0x00e95880
 // src: XBOX_RETAIL_PDB 0x00e95880
 // pdb: NiDynamicGeometryGroup::~NiDynamicGeometryGroup | NiDynamicGeometryGroup.obj | retail, object-file gap fill, high
 // pdb locals: kPos, pkSet, uiIndex, pkChip, i
-// The cleanup body keeps the original member-call convention without a local
-// copy of the group.  The shared base destructor completes its destruction.
-void __fastcall NiDynamicGeometryGroup_dtor(NiDynamicGeometryGroup* group, void*)
+NiDynamicGeometryGroup::~NiDynamicGeometryGroup()
 {
-    *reinterpret_cast<void**>(group) = &DAT_010f10c4;
-    unsigned int key;
-    DynamicSetData* set;
-    DynamicChipData* chip;
-    void* setPos = reinterpret_cast<NiTPointerMap<unsigned int, NiVBDynamicSet*>&>(group->m_kSets).GetFirstPos();
+    unsigned key;
+    NiVBDynamicSet* set;
+    NiVBChip* chip;
+    auto* setPos = m_kSets.GetFirstPos();
     while (setPos)
     {
-        reinterpret_cast<NiTPointerMap<unsigned int, NiVBDynamicSet*>&>(group->m_kSets).GetNext(setPos, key, reinterpret_cast<NiVBDynamicSet*&>(set));
-        reinterpret_cast<NiTPointerMap<unsigned int, NiVBDynamicSet*>&>(group->m_kSets).RemoveAt(key);
-        if (set)
-        {
-            set->Destroy();
-            ::operator delete(set, sizeof(DynamicSetData));
-        }
+        m_kSets.GetNext(setPos, key, set);
+        m_kSets.RemoveAt(key);
+        delete set;
     }
-    void* chipPos = reinterpret_cast<NiTPointerMap<unsigned int, NiVBChip*>&>(group->m_kChips).GetFirstPos();
+    auto* chipPos = m_kChips.GetFirstPos();
     while (chipPos)
     {
-        reinterpret_cast<NiTPointerMap<unsigned int, NiVBChip*>&>(group->m_kChips).GetNext(chipPos, key, reinterpret_cast<NiVBChip*&>(chip));
-        reinterpret_cast<NiTPointerMap<unsigned int, NiVBChip*>&>(group->m_kChips).RemoveAt(key);
-        chip->buffer = 0;
+        m_kChips.GetNext(chipPos, key, chip);
+        m_kChips.RemoveAt(key);
         delete chip;
     }
-    for (unsigned int i = 0; i < reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).m_usMaxSize; ++i)
+    for (unsigned int i = 0; i < m_kMultiStreamSets.m_usMaxSize; ++i)
     {
-        set = reinterpret_cast<DynamicSetData*>(reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).RemoveAt(i));
-        if (set)
-        {
-            set->Destroy();
-            ::operator delete(set, sizeof(DynamicSetData));
-        }
-        chip = reinterpret_cast<DynamicChipData*>(reinterpret_cast<DynamicChipArray&>(group->m_kMultiStreamChips).RemoveAt(i));
-        chip->buffer = 0;
-        delete chip;
+        delete m_kMultiStreamSets.RemoveAt(i);
+        delete m_kMultiStreamChips.RemoveAt(i);
     }
-    if (group == (void*)DAT_0126fa38)
-        DAT_0126fa38 = 0;
-    *reinterpret_cast<void**>(&group->m_kMultiStreamChips) = &DAT_010f0f7c;
-    _NiFree(reinterpret_cast<DynamicChipArray&>(group->m_kMultiStreamChips).m_pBase);
-    *reinterpret_cast<void**>(&group->m_kMultiStreamSets) = &DAT_010f1034;
-    _NiFree(reinterpret_cast<DynamicSetArray&>(group->m_kMultiStreamSets).m_pBase);
-    DestroyPointerMap(reinterpret_cast<NiTPointerMap<unsigned int, NiVBChip*>&>(group->m_kChips), &DAT_010f109c, &DAT_010f105c);
-    DestroyPointerMap(reinterpret_cast<NiTPointerMap<unsigned int, NiVBDynamicSet*>&>(group->m_kSets), &DAT_010f107c, &DAT_010f103c);
-    group->NiGeometryGroup::~NiGeometryGroup();
+    if (this == DAT_0126fa38)
+        DAT_0126fa38 = nullptr;
 }

@@ -12,7 +12,7 @@ UNITS = {
     NIMAIN + 'niextradata.cpp', NIMAIN + 'niintegerextradata.cpp', NIMAIN + 'nistringextradata.cpp',
     NIMAIN + 'nibooleanextradata.cpp', NIMAIN + 'nifloatextradata.cpp', NIMAIN + 'niobjectnet.cpp',
     NIMAIN + 'nisourcetexture.cpp',
-    NIMAIN + 'nistream_h_unit.cpp', NIMAIN + 'nigeometrydata.cpp',
+    NIMAIN + 'nistream_h_unit.cpp',
     NIMAIN + 'niavobject.cpp', NIMAIN + 'niavobject_inl_unit.cpp',
     NIMAIN + 'console/niavobject_console.cpp', NIMAIN + 'console/nitransform_h_unit.cpp',
     'src/bsshader/bsfadenode.cpp', 'src/bsshader/bsshadermanager.cpp',
@@ -33,8 +33,6 @@ MAIN_LOADERS = (
     ('0109df08', 'BSPackedAdditionalGeometryData', 'g_011f4aac_arg0'),
     ('0109d378', 'NiAdditionalGeometryData', 'g_011f4a30_arg0'),
     ('0109f220', 'NiAlphaAccumulator', 'g_011f5f74_arg0'),
-    ('0109b4e0', 'NiAlphaProperty', 'g_011f4408_arg0'),
-    ('0109f210', 'NiAmbientLight', 'g_011f5f6c_arg0'),
     ('0109f1fc', 'NiCullingProperty', 'g_011f5d20_arg0'),
     ('0109f1e4', 'NiAutoNormalParticles', 'NiAutoNormalParticles'),
     ('0109f1c8', 'NiAutoNormalParticlesData', 'NiAutoNormalParticlesData'),
@@ -42,12 +40,10 @@ MAIN_LOADERS = (
     ('0109df58', 'NiBinaryExtraData', 'g_011f4ab8_arg0'),
     ('0109f1b4', 'NiBooleanExtraData', 'g_011f5f5c_arg0'),
     ('0109f1a8', 'NiBSPNode', 'g_011f5f54_arg0'),
-    ('0109cd04', 'NiCamera', 'g_011f4a18_arg0'),
     ('0109f190', 'NiClusterAccumulator', 'NiClusterAccumulator'),
     ('0109b0f8', 'NiCollisionSwitch', 'NiCollisionSwitch'),
     ('0109ed6c', 'NiColorExtraData', 'g_011f5b68_arg0'),
     ('0109ca34', 'NiDefaultAVObjectPalette', 'g_011f4a04_arg0'),
-    ('0109d890', 'NiDirectionalLight', 'g_011f4a68_arg0'),
     ('0109f17c', 'NiDitherProperty', 'g_011f5f48_arg0'),
     ('0109dab0', 'NiExtraData', 'g_011f4a80_arg0'),
     ('0109f168', 'NiFloatExtraData', 'g_011f5f40_arg0'),
@@ -55,7 +51,6 @@ MAIN_LOADERS = (
     ('0109f158', 'NiFogProperty', 'g_011f5f34_arg0'),
     ('0109f144', 'NiIntegerExtraData', 'g_011f5f2c_arg0'),
     ('0109f130', 'NiIntegersExtraData', 'g_011f5f24_arg0'),
-    ('0109f124', 'NiLODNode', 'g_011f5f1c_arg0'),
     ('0109d64c', 'NiLines', 'g_011f4a48_arg0'),
     ('0109f118', 'NiLinesData', 'g_011f5b88_arg0'),
     ('0109d79c', 'NiMaterialProperty', 'g_011f4a5c_arg0'),
@@ -67,39 +62,21 @@ MAIN_LOADERS = (
     ('0109f0c4', 'NiParticlesData', 'g_011f5ef0_arg0'),
     ('0109f0a0', 'NiPersistentSrcTextureRendererData', 'DAT_0109f0a0'),
     ('0109dc94', 'NiPixelData', 'g_011f4a90_arg0'),
-    ('0109de0c', 'NiPointLight', 'g_011f4a98_arg0'),
     ('0109f07c', 'NiRotatingParticles', 'NiRotatingParticles'),
     ('0109f064', 'NiRotatingParticlesData', 'NiRotatingParticlesData'),
-    ('0109f054', 'NiScreenLODData', 'g_011f5ee8_arg0'),
     ('0109ea78', 'NiScreenElements', 'g_011f5b48_arg0'),
     ('0109ebd4', 'NiScreenElementsData', 'g_011f5b50_arg0'),
     ('0109f044', 'NiScreenTexture', 'g_011f5ee0_arg0'),
-    ('0109e314', 'NiShadeProperty', 'g_011f5ae0_arg0'),
-    ('0109e6a0', 'NiSkinData', 'g_011f5b24_arg0'),
-    ('0109e6ec', 'NiSkinInstance', 'g_011f5b2c_arg0'),
     ('0109c808', 'BSDismemberSkinInstance', None),
     ('0109e560', 'NiSkinPartition', 'g_011f5b1c_arg0'),
-    ('0109f030', 'NiSortAdjustNode', 'g_011f5ed8_arg0'),
-    ('0109baa4', 'NiSourceTexture', 'g_011f444c_arg0'),
-    ('0109bb6c', 'NiSourceCubeMap', None),
-    ('0109f01c', 'NiSpecularProperty', 'g_011f5ecc_arg0'),
     ('0109f010', 'NiSpotLight', 'g_011f5ec4_arg0'),
     ('0109cb84', 'NiStencilProperty', 'g_011f4a0c_arg0'),
     ('0109d43c', 'NiStringExtraData', 'g_011f4a38_arg0'),
     ('0109effc', 'NiStringsExtraData', 'g_011f5ebc_arg0'),
-    ('0109efec', 'NiSwitchNode', 'g_011f5eb4_arg0'),
     ('0109efd4', 'NiSwitchStringExtraData', 'g_011f5eac_arg0'),
     ('0109efc4', 'NiTextureEffect', 'g_011f5e94_arg0'),
-    ('0109c7a0', 'NiTexturingProperty', 'g_011f49a4_arg0'),
-    ('0109d548', 'NiTriShape', 'g_011f4a40_arg0'),
     ('0109e96c', 'BSSegmentedTriShape', None),
-    ('0109db9c', 'NiTriShapeData', 'g_011f4a88_arg0'),
-    ('0109e408', 'NiTriShapeDynamicData', 'g_011f5af4_arg0'),
-    ('0109ce38', 'NiTriStrips', 'g_011f4a20_arg0'),
-    ('0109d990', 'NiTriStripsData', 'g_011f4a70_arg0'),
-    ('0109efac', 'NiTriStripsDynamicData', 'g_011f5e8c_arg0'),
     ('0109ef98', 'NiVectorExtraData', 'g_011f5e84_arg0'),
-    ('0109b7dc', 'NiVertexColorProperty', 'g_011f4430_arg0'),
     ('0109ef30', 'NiVertWeightsExtraData', 'g_011f5b78_arg0'),
     ('0109ef84', 'NiScreenSpaceCamera', 'g_011f5e6c_arg0'),
     ('0109ef70', 'NiScreenGeometry', 'g_011f5e5c_arg0'),
@@ -230,16 +207,6 @@ def uses_native_nistream(root, path):
 
 
 def port_main_math(source, path):
-    # 00a813c0 is called once by NiMain startup. Both tables have 512
-    # float entries. Keep the single-precision accumulator and the original
-    # scale factors from 011ab3fc (float) and 0109e268 (double).
-    if path == NIMAIN + 'nimath.cpp':
-        source = source.replace('namespace fnv_00a813c0 {', '').replace('}  // namespace fnv_00a813c0', '')
-        source = source.replace('extern float g_fSinTable[512];', 'float DAT_011f52e0[512];')
-        source = source.replace('extern float g_fCosTable[512];', 'float DAT_011f4ae0[512];')
-        source = source.replace('extern float g_fTwoPi;', 'static constexpr float g_fTwoPi = 6.2831854820251465f;')
-        source = source.replace('extern double g_fAngleStep;', 'static constexpr double g_fAngleStep = 1.0 / 512;')
-        return source.replace('g_fSinTable', 'DAT_011f52e0').replace('g_fCosTable', 'DAT_011f4ae0')
     if path.endswith('/nipsyscylinderemitter.cpp'):
         source = source.replace('g_afSinTable', 'DAT_011f52e0').replace('g_afCosTable', 'DAT_011f4ae0')
     for name in ('DAT_011f52e0', 'DAT_011f4ae0'):
@@ -438,7 +405,6 @@ public:
         return source.replace('void LoadRTTIString(unsigned int pcString);',
                               'bool LoadRTTIString(char* name, unsigned capacity);\n    bool LoadFixedStrings();\n'
                               '    void ClearFixedStrings();\n'
-                              '    void ReadLinkArray();\n'
                               '    NiObject* GetRootObject(unsigned index) const;\n'
                               '    void WriteFixedString(const NiFixedString&);').replace(
             '    static void RegisterPostProcess(void(__cdecl* function)(NiStream&, NiObject*));',
@@ -475,7 +441,6 @@ public:
             r'void NiStream::SaveCString\(const char\* pcString\)',
             r'unsigned int NiStream::PreSaveObjectSizeTable\(\)',
             r'bool NiStream::SaveObjectSizeTable\(unsigned int uiStartOffset\)',
-            r'bool NiStreamLs::NiStream_LoadStream\(\)',
             r'bool FUN_00a66850_shell::NiStream_SaveStream\(\)',
             r'bool NiStream::LoadRTTIAndObjects\(\)',
             r'bool NiStream::LoadObject\(\)',
@@ -509,8 +474,6 @@ void NiStream_UnregisterLoader(const char* name)
 '''
     if path == NIMAIN + 'nistream.inl':
         return '#include "NiStream.h"\n'  # SaveLinkID is in the native stream.
-    if path == NIMAIN + 'nigeometrydata.cpp':
-        return drop_functions(source, r'(?m)^inline void NiObjectGroup::DecRefCount\(\)\s*\{')
     if path == 'src/fallout_shared/modelloader.cpp':
         source = source.replace('#define Save Save_fnv_00c3a950\n', '')
         for declaration in (

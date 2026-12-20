@@ -479,9 +479,6 @@ void __fastcall LinkRotData(NiRotData* self, int, NiStream& kStream)
 extern int(__stdcall* DAT_00fdf1c0)(void*);
 extern int(__stdcall* DAT_00fdf1c4)(void*);
 
-void __cdecl NiAnimationKey_CopySequence(int eContent, int eType, void* pkOrigKeys, unsigned int uiOrigNumKeys, float fStartTime, float fEndTime, TimedRotationKey** pkNewKeys,
-                          unsigned int* uiNewNumKeys);
-
 // Obtains an object, fills its keys using the current key data and time arguments, then assigns it to ppRival with reference counting.
 // @fnv 0x00a48280
 void __fastcall CopyRotData(NiRotData* self, int, float fTime, float fDuration, NiRotData** ppRival)
@@ -496,10 +493,10 @@ void __fastcall CopyRotData(NiRotData* self, int, float fTime, float fDuration, 
 
     if (self->m_uiNumKeys > 0)
     {
-        TimedRotationKey* pKeys = 0;
+        void* pKeys = nullptr;
         unsigned int uiNumKeys = 0;
-        NiAnimationKey_CopySequence(2, self->m_eType, self->m_pkKeys, self->m_uiNumKeys, fTime, fDuration, &pKeys, &uiNumKeys);
-        pCopy->SetKeys(pKeys, uiNumKeys, (NiAnimationKey::KeyType)self->m_eType);
+        NiAnimationKey::CopySequence(NiAnimationKey::ROTKEY, self->m_eType, self->m_pkKeys, self->m_uiNumKeys, fTime, fDuration, pKeys, uiNumKeys);
+        pCopy->SetKeys(static_cast<TimedRotationKey*>(pKeys), uiNumKeys, self->m_eType);
     }
 
     NiRotData* pOld = *ppRival;

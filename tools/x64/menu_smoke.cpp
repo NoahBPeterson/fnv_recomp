@@ -10,6 +10,7 @@
 #include <mutex>
 #include <new>
 #include <string>
+#include <type_traits>
 #include <vector>
 #define FNV64_NIPOINTER_INLINE_BODIES
 #ifdef FNV_TEST_COMPILED_NIOBJECT
@@ -479,22 +480,33 @@ static void checkXML()
     owned.SetTemplate(nullptr);
 }
 
-// Use the actual BSShader attachment methods and scene-list cleanup. A test
-// property exercises both sides of the type check without needing a device.
-NiProperty::NiProperty() = default;
-NiProperty::~NiProperty() = default;
-const NiRTTI* NiProperty::GetRTTI() const { return nullptr; }
-enum NiProperty::Type NiProperty::GetType() const { return COUNT; }
-
+// Use the actual BSShader attachment methods and scene-list cleanup.
 static void checkPropertyLinks()
 {
+    static_assert(std::is_abstract_v<NiProperty>);
+    static_assert(NiProperty::COUNT == 7 && NiProperty::DITHER == 8 &&
+                  NiProperty::SPECULAR == 9 && NiProperty::VERTEX_COLOR == 10 &&
+                  NiProperty::ZBUFFER == 11 && NiProperty::FOG == 13);
+#ifdef FNV_TEST_COMPILED_NIOBJECT
+    using Shade = NiShadeProperty;
+#else
     struct Shade final : NiProperty {
         enum NiProperty::Type GetType() const override { return SHADE; }
     };
-    NiPointer<NiProperty> first(new Shade), second(new Shade), invalid(new NiProperty);
+#endif
+    struct OutsideSlots final : NiProperty {
+        enum NiProperty::Type GetType() const override { return FOG; }
+    };
+    NiPointer<NiProperty> first(new Shade), second(new Shade), invalid(new OutsideSlots);
+    assert(first->GetType() == NiProperty::SHADE && invalid->GetType() == NiProperty::FOG);
+    assert(first->NiProperty::GetRTTI() == &NiProperty::ms_RTTI);
+    assert(!first->m_spControllers && !first->m_ppkExtra && !first->m_usExtraDataSize && !first->m_usMaxSize);
     {
         NiPointer<NiNode> node(new NiNode(0));
         auto& list = node->m_kPropertyList;
+#ifdef FNV_TEST_COMPILED_NIOBJECT
+        assert(node->GetProperty(NiProperty::SHADE) == nullptr);
+#endif
         node->AttachProperty(static_cast<NiObject*>(invalid.m_pObject));
         node->NiAVObject_AttachProperty(static_cast<void*>(nullptr));
         assert(!list.m_pkHead && !list.m_pkTail && !list.m_kItemCount.m_uiCount);
@@ -506,6 +518,61 @@ static void checkPropertyLinks()
         assert(list.m_pkHead->m_pkNext == list.m_pkTail && list.m_pkTail->m_pkPrev == list.m_pkHead);
         assert(!list.m_pkHead->m_pkPrev && !list.m_pkTail->m_pkNext);
         assert(first->GetRefCount() == 2 && second->GetRefCount() == 2);
+#ifdef FNV_TEST_COMPILED_NIOBJECT
+        // The head wins even if several properties have the requested type.
+        assert(node->GetProperty(NiProperty::SHADE) == second.m_pObject);
+        assert(node->GetProperty(NiProperty::MATERIAL) == nullptr);
+        assert(node->GetProperty(NiProperty::COUNT) == nullptr);
+        // Temporarily leave a null link without transferring ownership.
+        auto& head = list.m_pkHead->m_element.m_pObject;
+        head = nullptr;
+        assert(node->GetProperty(NiProperty::SHADE) == first.m_pObject);
+        head = second.m_pObject;
+        assert(first->GetRefCount() == 2 && second->GetRefCount() == 2);
+        NiPointer<NiProperty> alpha(new NiAlphaProperty);
+        assert(alpha->GetType() == NiProperty::ALPHA);
+        node->AttachProperty(static_cast<NiObject*>(alpha.m_pObject));
+        assert(node->GetProperty(NiProperty::ALPHA) == alpha.m_pObject);
+        assert(node->GetProperty(NiProperty::SHADE) == second.m_pObject);
+        assert(node->GetProperty(NiProperty::FOG) == nullptr);
+        assert(alpha->GetRefCount() == 2 && invalid->GetRefCount() == 1);
+
+        NiPointer<NiProperty> out(invalid);
+        node->RemoveProperty(NiProperty::COUNT, out);
+        assert(!out.m_pObject && invalid->GetRefCount() == 1 && list.m_kItemCount.m_uiCount == 3);
+        out = first;
+        node->RemoveProperty(NiProperty::MATERIAL, out);
+        assert(!out.m_pObject && first->GetRefCount() == 2 && list.m_kItemCount.m_uiCount == 3);
+
+        // Alpha, second shade, first shade. Skip a null head and unlink the
+        // first matching shade in the middle; the output now holds its ref.
+        auto* front = list.m_pkHead;
+        front->m_element.m_pObject = nullptr;
+        node->RemoveProperty(NiProperty::SHADE, out);
+        front->m_element.m_pObject = alpha.m_pObject;
+        assert(out.m_pObject == second.m_pObject && second->GetRefCount() == 2);
+        assert(list.m_kItemCount.m_uiCount == 2 && list.m_pkHead == front);
+        assert(front->m_pkNext == list.m_pkTail && list.m_pkTail->m_pkPrev == front);
+        assert(node->GetProperty(NiProperty::SHADE) == first.m_pObject);
+
+        node->RemoveProperty(NiProperty::SHADE, out);
+        assert(out.m_pObject == first.m_pObject && second->GetRefCount() == 1);
+        assert(list.m_pkTail == front && !front->m_pkNext && !front->m_pkPrev);
+        node->RemoveProperty(NiProperty::SHADE, out);
+        assert(!out.m_pObject && first->GetRefCount() == 1);
+        node->AttachProperty(static_cast<NiObject*>(alpha.m_pObject));
+        assert(alpha->GetRefCount() == 3 && list.m_kItemCount.m_uiCount == 2);
+        node->RemoveProperty(NiProperty::ALPHA);
+        assert(alpha->GetRefCount() == 2 && list.m_pkHead == front && !front->m_pkPrev);
+        node->RemoveProperty(NiProperty::ALPHA);
+        assert(alpha->GetRefCount() == 1 && !list.m_pkHead && !list.m_pkTail);
+        assert(list.m_kItemCount.m_uiCount == 0);
+        const auto count = NiRefObject::ms_lObjectCount;
+        node->AttachProperty(new NiAlphaProperty);
+        node->RemoveProperty(NiProperty::ALPHA);
+        assert(NiRefObject::ms_lObjectCount == count && !list.m_pkHead && !list.m_pkTail);
+        std::puts("Win32 scene removal: first match, middle, tail, head, output and final release passed.");
+#endif
     }
     assert(first->GetRefCount() == 1 && second->GetRefCount() == 1 && invalid->GetRefCount() == 1);
 }

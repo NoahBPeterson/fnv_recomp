@@ -4,6 +4,7 @@ class NiParticles;
 // bsshader/bstexturemanager.cpp: free functions (3 functions)
 
 #include "NiObject.h"
+#include "../../include/NiRenderer.h"
 #include "../../include/MapEntryCount.h"
 // WaterTintRecord_bstexturemanager: local type (was include/WaterTintRecord.h, which had no evidence of one real class); no method of it is bound to a named game function
 struct WaterTintRecord_bstexturemanager
@@ -27,129 +28,16 @@ void SetWaterTintRecord(int index, WaterTintRecord_bstexturemanager tint)
     g_waterTintRecords[index] = tint;
 }
 
-// FUN_004a0dd0: thiscall, one stack arg; calls a flag lookup, then virtual slot 100 with the arg.
-class FUN_004a0dd0_cls
-{
-  public:
-    virtual void vfn_0();
-    virtual void vfn_1();
-    virtual void vfn_2();
-    virtual void vfn_3();
-    virtual void vfn_4();
-    virtual void vfn_5();
-    virtual void vfn_6();
-    virtual void vfn_7();
-    virtual void vfn_8();
-    virtual void vfn_9();
-    virtual void vfn_10();
-    virtual void vfn_11();
-    virtual void vfn_12();
-    virtual void vfn_13();
-    virtual void vfn_14();
-    virtual void vfn_15();
-    virtual void vfn_16();
-    virtual void vfn_17();
-    virtual void vfn_18();
-    virtual void vfn_19();
-    virtual void vfn_20();
-    virtual void vfn_21();
-    virtual void vfn_22();
-    virtual void vfn_23();
-    virtual void vfn_24();
-    virtual void vfn_25();
-    virtual void vfn_26();
-    virtual void vfn_27();
-    virtual void vfn_28();
-    virtual void vfn_29();
-    virtual void vfn_30();
-    virtual void vfn_31();
-    virtual void vfn_32();
-    virtual void vfn_33();
-    virtual void vfn_34();
-    virtual void vfn_35();
-    virtual void vfn_36();
-    virtual void vfn_37();
-    virtual void vfn_38();
-    virtual void vfn_39();
-    virtual void vfn_40();
-    virtual void vfn_41();
-    virtual void vfn_42();
-    virtual void vfn_43();
-    virtual void vfn_44();
-    virtual void vfn_45();
-    virtual void vfn_46();
-    virtual void vfn_47();
-    virtual void vfn_48();
-    virtual void vfn_49();
-    virtual void vfn_50();
-    virtual void vfn_51();
-    virtual void vfn_52();
-    virtual void vfn_53();
-    virtual void vfn_54();
-    virtual void vfn_55();
-    virtual void vfn_56();
-    virtual void vfn_57();
-    virtual void vfn_58();
-    virtual void vfn_59();
-    virtual void vfn_60();
-    virtual void vfn_61();
-    virtual void vfn_62();
-    virtual void vfn_63();
-    virtual void vfn_64();
-    virtual void vfn_65();
-    virtual void vfn_66();
-    virtual void vfn_67();
-    virtual void vfn_68();
-    virtual void vfn_69();
-    virtual void vfn_70();
-    virtual void vfn_71();
-    virtual void vfn_72();
-    virtual void vfn_73();
-    virtual void vfn_74();
-    virtual void vfn_75();
-    virtual void vfn_76();
-    virtual void vfn_77();
-    virtual void vfn_78();
-    virtual void vfn_79();
-    virtual void vfn_80();
-    virtual void vfn_81();
-    virtual void vfn_82();
-    virtual void vfn_83();
-    virtual void vfn_84();
-    virtual void vfn_85();
-    virtual void vfn_86();
-    virtual void vfn_87();
-    virtual void vfn_88();
-    virtual void vfn_89();
-    virtual void vfn_90();
-    virtual void vfn_91();
-    virtual void vfn_92();
-    virtual void vfn_93();
-    virtual void vfn_94();
-    virtual void vfn_95();
-    virtual void vfn_96();
-    virtual void vfn_97();
-    virtual void vfn_98();
-    virtual void vfn_99();
-    virtual void vfn_100(int a);
-    bool LookupFlag(const char* pcCallingFunction, int bExpectedValue);
-    void NiRenderer_SetScreenSpaceCameraData(int pkPort);
-};
-
-// If the "SetScreenSpaceCameraData" flag is set, forwards a1 to vfn_100; otherwise does nothing.
 // @fnv 0x004a0dd0
-// src: COMMUNITY 0x004a0dd0
-// pdb: NiXenonRenderer::SetScreenSpaceCameraData | BGSDecalManager.obj | debug, unique string literal, high
-// pdb params: pkPort
-void FUN_004a0dd0_cls::NiRenderer_SetScreenSpaceCameraData(int pkPort)
+void NiRenderer::SetScreenSpaceCameraData(const NiRect<float>* viewport)
 {
-    if (LookupFlag("SetScreenSpaceCameraData", 1) == 0)
-    {
-    }
-    else
-    {
-        vfn_100(pkPort);
-    }
+    // 0x004a0e10 checks the frame and current target, not a named setting.
+    if ((m_eFrameState != 1 && m_eFrameState != 2) || !m_bRenderTargetGroupActive)
+        return;
+
+    // Native slot 100 -> PC 0x00e6cf40; nullptr selects the whole target.
+    using SetScreen = void (__thiscall*)(NiRenderer*, const NiRect<float>*);
+    (*reinterpret_cast<SetScreen**>(this))[100](this, viewport);
 }
 
 void NiFree(void* p);

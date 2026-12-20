@@ -5,7 +5,14 @@
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiKeyBasedInterpolator.h"
 #include "../../../../include/NiQuaternion.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
+#include <float.h>
+// 00AA0AC0 -> 00A88A40. Key metadata belongs to the concrete data object.
+void NiKeyBasedInterpolator::LoadBinary(NiStream& stream)
+{
+    NiInterpolator::LoadBinary(stream);
+}
 
 // NiQuaternion component-wise inequality comparison.
 // Returns true when any of the four quaternion components differs.
@@ -22,17 +29,16 @@ NiKeyBasedInterpolator::NiKeyBasedInterpolator() throw()
 {
 }
 
-extern "C" void __cdecl operator delete(void*, unsigned int);
-extern "C" void* DAT_01097054;
+const NiRTTI NiKeyBasedInterpolator::ms_RTTI("NiKeyBasedInterpolator", &NiInterpolator::ms_RTTI);
 
-// @fnv 0x00a3ca50
-NiKeyBasedInterpolator* __fastcall DeleteKeyBasedInterpolator(NiKeyBasedInterpolator* self, void*, unsigned int flags)
+// @fnv 0x00a3ca30
+// A3CA50 is the compiler-generated deleting destructor.
+NiKeyBasedInterpolator::~NiKeyBasedInterpolator() = default;
+
+// @fnv 0x00a3ca40
+const NiRTTI* NiKeyBasedInterpolator::GetRTTI() const
 {
-    *reinterpret_cast<void**>(self) = &DAT_01097054;
-    self->NiInterpolator::~NiInterpolator();
-    if (flags & 1)
-        ::operator delete(self, 0xc);
-    return self;
+    return &ms_RTTI;
 }
 
 // The shared class has no declaration for the indexed-key helper.
@@ -47,26 +53,12 @@ NiAnimationKey* __fastcall GetInterpolatorKey(NiKeyBasedInterpolator* self, void
     return (NiAnimationKey*)((char*)keys + uiWhichKey * stride);
 }
 
-namespace fnv_00a3cbf0 {
-extern "C" void NiInterpolator_GetViewerStrings();
-char* _FUN_00a7d330(const char*);
-extern const char* _DAT_011f3740;
-
-// The StrArr viewer-string overload is not declared by the shared class.
 // @fnv 0x00a3cbf0
-// pdb: NiKeyBasedInterpolator::GetViewerStrings | NiKeyBasedInterpolator.obj | retail, call graph, high
-// pdb params: pkStrings
-void __fastcall GetKeyBasedViewerStrings(NiKeyBasedInterpolator* self, void*, StrArr* pkStrings)
+void NiKeyBasedInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    typedef void(__thiscall * GetBaseViewerStrings)(NiInterpolator*, StrArr*);
-    reinterpret_cast<GetBaseViewerStrings>(NiInterpolator_GetViewerStrings)(self, pkStrings);
-    char* pcStr = _FUN_00a7d330(_DAT_011f3740);
-    unsigned int uiSize = pkStrings->m_usSize;
-    if (uiSize >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(uiSize + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(uiSize, pcStr);
+    NiInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
-}  // namespace fnv_00a3cbf0
 
 #include "../../../../include/NiAnimationKey.h"
 
@@ -75,17 +67,14 @@ static NiAnimationKey* KeyAt(NiAnimationKey* pkKeys, unsigned int uiIndex, unsig
     return (NiAnimationKey*)((char*)pkKeys + uiIndex * ucSize);
 }
 
-extern float DAT_0109704c;
-extern float DAT_01015f5c;
-
 // @fnv 0x00a3cac0
 // pdb: NiKeyBasedInterpolator::GetActiveTimeRange | NiKeyBasedInterpolator.obj | retail, object-file run extension, low
 // pdb params: fBeginKeyTime, fEndKeyTime
 // pdb locals: ui, pkEndKey, pkBeginKey
 void NiKeyBasedInterpolator::GetInterpolatorTimeRange(float& fBeginKeyTime, float& fEndKeyTime) const
 {
-    fBeginKeyTime = DAT_0109704c;
-    fEndKeyTime = DAT_01015f5c;
+    fBeginKeyTime = FLT_MAX;
+    fEndKeyTime = -FLT_MAX;
     for (unsigned int us = 0; us < GetKeyChannelCount(); us++)
     {
         NiAnimationKey* pkBeginKey = KeyAt(GetChannelKeys(us), 0, GetColorKeySize(us));
@@ -99,7 +88,7 @@ void NiKeyBasedInterpolator::GetInterpolatorTimeRange(float& fBeginKeyTime, floa
                 fEndKeyTime = pkEndKey->m_fTime;
         }
     }
-    if (fBeginKeyTime == 3.4028234663852886e+38 && fEndKeyTime == -3.4028234663852886e+38)
+    if (fBeginKeyTime == FLT_MAX && fEndKeyTime == -FLT_MAX)
     {
         fBeginKeyTime = 0.0f;
         fEndKeyTime = 0.0f;

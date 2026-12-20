@@ -4,7 +4,11 @@
 #include "NiAVObject.h"
 #include "NiQuatTransform.h"
 #include "NiPoint3.h"
+#include "NiAnimationKey.h"
 
+class PositionKeyInterpolator;
+class TimedRotationKey;
+class TimedAnimationKey;
 class NiTransformData;
 
 // pdb: class NiTransformInterpolator, size 0x48, bases: NiKeyBasedInterpolator, 7 members
@@ -38,9 +42,13 @@ class NiTransformInterpolator : public NiKeyBasedInterpolator
     virtual unsigned char GetColorKeySize(unsigned short) const;
     virtual void vf61(unsigned short);
 
+    PositionKeyInterpolator* GetPosData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
+    TimedRotationKey* GetRotData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
+    TimedAnimationKey* GetScaleData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&) const;
+    void SetTransformData(NiTransformData*);
+
     void CopyMembers(NiTransformInterpolator*, CloningProcess&);
     void CopyMemberData(int);
-    bool Update(float, NiObjectNET*, NiQuatTransform&);
 
     NiQuatTransform m_kTransformValue; // src: XBOX_RETAIL_PDB +0xc (old: m_kDefaultTransform)
     NiPointer<NiTransformData> m_spData; // src: XBOX_RETAIL_PDB +0x2c (old: m_spTransformData)

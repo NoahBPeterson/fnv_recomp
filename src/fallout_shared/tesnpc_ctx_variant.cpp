@@ -11,6 +11,8 @@
 #include "../../include/BSSimpleArray.h"
 #include "../../include/SEX.h"
 #include "../../include/TESModel.h"
+#include "../../include/NiTexturingProperty.h"
+#include "../../include/NiAVObject.h"
 #include "../../include/TESNPC.h"
 #include "../../include/TESRace.h"
 #include "../../include/TESHair.h"
@@ -329,9 +331,6 @@ struct ListT
     unsigned int FUN_0043b480();
     ElemT* FUN_0043b4a0(unsigned int);
     NiObjectNET* FUN_0050d100();
-    int FUN_00a59d30(int);
-    void NiAVObject_RemoveProperty(int);
-    void NiAVObject_AttachProperty(void*);
 };
 struct PartT;
 struct ElemT
@@ -364,26 +363,6 @@ struct FUN_004037b0
 };
 #include "../../include/NiMemObject.h"
 // NiMemObject's operator delete (0x00aa1460) takes the size; the shared header also declares a one-argument form.
-struct FUN_00a6aa40 : NiMemObject
-{
-    static void operator delete(void*, unsigned int);
-    FUN_00a6aa40();
-    void SetBaseTexture(void*);
-    void FUN_004f3200(int);
-    void FUN_0060aeb0(int);
-    int f00;
-    int f04;
-    int f08;
-    int f0c;
-    int f10;
-    int f14;
-    int f18;
-    int f1c;
-    int f20;
-    int f24;
-    int f28;
-    int f2c;
-};
 struct MgrT
 {
     void FUN_004568c0(void*, FUN_00633c90*, int, int);
@@ -452,17 +431,18 @@ void TESNPC::SwapEyes(TESEyes* apSwapToEyes)
                         return;
                     }
                 }
-                FUN_00a6aa40* p44;
-                p44 = new FUN_00a6aa40;
-                p44->SetBaseTexture(c.Modelloader_GetReferencedThis());
-                p44->FUN_004f3200(3);
-                p44->FUN_0060aeb0(2);
-                if (a.Modelloader_GetReferencedThis()->FUN_00a59d30(5))
-                    a.Modelloader_GetReferencedThis()->NiAVObject_RemoveProperty(5);
-                a.Modelloader_GetReferencedThis()->NiAVObject_AttachProperty(p44);
-                if (eye.Modelloader_GetReferencedThis()->FUN_00a59d30(5))
-                    eye.Modelloader_GetReferencedThis()->NiAVObject_RemoveProperty(5);
-                eye.Modelloader_GetReferencedThis()->NiAVObject_AttachProperty(p44);
+                auto* p44 = new NiTexturingProperty;
+                p44->SetBaseTexture(reinterpret_cast<NiTexture*>(c.Modelloader_GetReferencedThis()));
+                p44->SetBaseMapClampMode(NiTexturingProperty::WRAP_S_WRAP_T);
+                p44->SetBaseMapFilterMode(NiTexturingProperty::FILTER_TRILERP);
+                auto* firstEye = reinterpret_cast<NiAVObject*>(a.Modelloader_GetReferencedThis());
+                if (firstEye->GetProperty(NiProperty::TEXTURING))
+                    firstEye->RemoveProperty(NiProperty::TEXTURING);
+                firstEye->AttachProperty(p44);
+                auto* secondEye = reinterpret_cast<NiAVObject*>(eye.Modelloader_GetReferencedThis());
+                if (secondEye->GetProperty(NiProperty::TEXTURING))
+                    secondEye->RemoveProperty(NiProperty::TEXTURING);
+                secondEye->AttachProperty(p44);
             }
         }
         cur = ((FUN_00633c90*)&m_pkPrimaryFaceGenNode)->Modelloader_GetReferencedThis()->v39(NiFixedString((const char*)&DAT_0104aac0));

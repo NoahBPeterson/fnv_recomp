@@ -66,7 +66,7 @@ def port_tasks(source, path):
         return interface + source.replace('((FUN_0087b190_shell*)TaskQueueInterface::GetInstance())->TaskQueueInterface_',
                                           'TaskQueueInterface::GetInstance()->')
     if path == 'src/fallout_shared/tes.cpp':
-        source = replace_region(source, '// pdb: class TaskQueueInterface, size', 'struct DialogH')
+        source = replace_region(source, '// pdb: class TaskQueueInterface, size', 'struct Zt5Cell')
         return interface + source.replace('((FUN_0087aa90_shell*)pTaskQueue)->TaskQueueInterface_', 'pTaskQueue->')
     if path == 'src/fallout_shared/havok/teswaterlistener.cpp':
         source = replace_region(source, '// pdb: class TaskQueueInterface, size', '// The shared audio header')
@@ -93,7 +93,7 @@ def port_tasks(source, path):
         return source
 
     if path == 'src/fallout/misc/main.cpp':
-        source = replace_region(source, 'extern bool DAT_011a31f4;', 'struct GlobalObject_00633c90')
+        source = replace_region(source, 'extern bool DAT_011a31f4;', '// @fnv 0x0086beb0')
         source = source.replace('TaskQueueInterface_SetActive(0);', 'FnvTasks::SetActive(false);')
         source = source.replace('TaskQueueInterface::GetInstance()->TaskQueueInterface_ProcessQueue();',
                                 'FnvTasks::ProcessPrimary();')

@@ -239,6 +239,7 @@ public:
     // 0x0041c190
     void SetClimate(TESClimate* apClimate);
     // 0x0041c290
+    TESImageSpace* GetImageSpace();
     void SetImageSpace(TESImageSpace* apImageSpace);
     // 0x0041c390
     void SetImpactSwapData(ImpactSwap* apSwap);

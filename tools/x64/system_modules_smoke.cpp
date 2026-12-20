@@ -29,7 +29,10 @@ void SetRetainStringAndOffsetTables(int, int, int);
 void ClearArchiveTables();
 // Only this static function is needed; do not initialize Direct3D.
 struct BSShader { static void __cdecl GetShaderPath(const char*, char*); };
-char DAT_011f9308[260] = "D:\\Data\\Shaders\\";
+#include "NiD3DXShader.h"
+#include "NiLayoutCheck.h"
+#include "BSShaderPaths.h"
+bool DAT_011f941e = false;
 #include "system_bodies.inl"
 
 #define CHECK(expr) do { if (!(expr)) { std::fprintf(stderr, "Failed at line %d: %s\n", __LINE__, #expr); std::exit(1); } } while (0)
@@ -98,12 +101,38 @@ static void checkArchive(bool keep)
     CHECK(ArchiveManager_GetRandomFileNameForDirectory("Data\\shaders\\*.pso", name, 0xffff));
     CHECK(!strcmp(name, "shaders\\a.pso") || !strcmp(name, "shaders\\b.pso"));
 
-    auto& first = owner->pDirectories[0].m_pFiles[0];
-    const unsigned offset = first.m_uiFileOffset;
-    first.m_uiFileOffset |= FnvStartup::BsaInvalidated;
+    BSFileEntry& first = owner->pDirectories[0].m_pFiles[0];
+    FileNameHash directory, file;
+    FileNameHash::CreateDirectoryAndFileHashes("textures\\test.dds", directory, file);
+    const auto value = [](const FileNameHash& hash) {
+        FnvStartup::BsaHash key;
+        std::memcpy(&key, &hash, sizeof(key));
+        return key;
+    };
+    CHECK(value(directory) == 0xd507789e74086573ULL && value(file) == 0x8ddbaa2a7404f3f4ULL);
+    FileNameHash::CreateDirectoryAndFileHashes("test.dds", directory, file);
+    CHECK(value(directory) == 0x2e01002eULL && value(file) == 0x8ddbaa2a7404f3f4ULL);
+    const char path[] = "shaders\\a.pso";
+    FileNameHash::CreateDirectoryAndFileHashes(path, directory, file);
+    CHECK(!ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX_TEXTURES, directory, file, path));
+    CHECK(ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX_SHADERS, directory, file, path) == &first);
+    CHECK(ArchiveManager::FindArchiveForFileEntry(&first, ARCHIVE_TYPE_ARCHIVE_TYPE_TEXTURES) == owner.m_pObject);
+    BSFileEntry copy = first;
+    CHECK(!ArchiveManager::FindArchiveForFileEntry(&copy, ARCHIVE_TYPE_ARCHIVE_TYPE_ALL));
+    CHECK(!FnvStartup::OpenQueuedArchiveFile(5, &copy, 4096));
+    {
+        std::unique_ptr<BSFile> opened(FnvStartup::OpenQueuedArchiveFile(5, &first, 4096));
+        char payload[5];
+        CHECK(opened && !opened->FileName()[0]);
+        CHECK(opened->Read(payload, sizeof(payload)) == sizeof(payload));
+        CHECK(!std::memcmp(payload, "alpha", sizeof(payload)));
+    }
+    CHECK(FnvStartup::FileEntryHash(first) == FnvStartup::BsaHashName("a", ".pso"));
+    const unsigned offset = first.iOffset;
+    first.iOffset |= FnvStartup::BsaInvalidated;
     CHECK(!InvalidateFileInArchives("shaders\\a.pso"));
-    CHECK(first.m_uiFileOffset == (offset | FnvStartup::BsaInvalidated));
-    first.m_uiFileOffset = offset;
+    CHECK(first.iOffset == (offset | FnvStartup::BsaInvalidated));
+    first.iOffset = offset;
     CHECK(InvalidateFileInArchives("Data\\Shaders\\A.PSO"));
     CHECK(!InvalidateFileInArchives("shaders\\a.pso"));
     CHECK(!FileFinder_GetFileTime_Thunk("shaders\\a.pso", time));
@@ -111,6 +140,8 @@ static void checkArchive(bool keep)
     readEntry("shaders\\b.pso", "beta!");
     ClearArchiveTables();
     CHECK(!DAT_011f8160 && owner->FileName()[0]);
+    CHECK(!ArchiveManager::FindArchiveForFileEntry(&first, ARCHIVE_TYPE_ARCHIVE_TYPE_ALL));
+    CHECK(!ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX_SHADERS, directory, file, path));
 }
 
 // Observe publication without constructing renderer state.
@@ -142,6 +173,59 @@ static void package(unsigned count, unsigned lastSize, bool terminated)
     CHECK(file.good());
 }
 
+static void checkCachePaths()
+{
+    char path[260] = "untouched";
+    CHECK(!BSShaderPaths::source[0] && !BSShaderPaths::cache[0]);
+    strcpy_s(BSShaderPaths::source, "D:\\Data\\Shaders\\");
+    BuildCachePath(nullptr, "name", "pass", "vso");
+    BuildCachePath(path, nullptr, "pass", "vso");
+    BuildCachePath(path, "name", nullptr, "vso");
+    CHECK(!strcmp(path, "untouched"));
+    BuildCachePath(path, "water.fx", "pass", "vso");
+    CHECK(!strcmp(path, "D:\\Data\\Shaders\\pass"));
+    strcpy_s(BSShaderPaths::cache, "cache:\\");
+    DAT_011f941e = true;
+    BuildCachePath(path, "water.fx", "pass", "pso");
+    CHECK(!strcmp(path, "cache:\\HDR.pass"));
+    DAT_011f941e = false;
+    BuildCachePath(path, "water.fx", "pass", nullptr);
+    CHECK(!strcmp(path, "cache:\\pass"));
+    BSShaderPaths::Reset();
+    CHECK(!BSShaderPaths::cache[0] && !BSShaderPaths::source[0]);
+    CHECK(!strcmp(BSShaderPaths::cache + 1, "ache:\\"));
+    CHECK(!strcmp(BSShaderPaths::source + 1, ":\\Data\\Shaders\\"));
+    ResolveRelativePath("D:\\Data\\Shaders\\a.fx", "..\\b.fx", path);
+    CHECK(!strcmp(path, "\\Data\\b.fx"));
+}
+
+static void checkShaderIncludes()
+{
+    ShaderIncludes handler("shader.fx");
+    ID3DXInclude* api = &handler;
+    const void* bytes = nullptr;
+    unsigned length = 71;
+    CHECK(api->Open(0, "missing.inc", nullptr, &bytes, &length) == E_FAIL);
+    CHECK(!bytes && length == 71);
+    std::ofstream("binary.h", std::ios::binary).write("A\0B", 3);
+    CHECK(api->Open(1, "binary.h", nullptr, &bytes, &length) == S_OK);
+    CHECK(bytes && length == 3 && !memcmp(bytes, "A\0B", 3));
+    CHECK(api->Close(bytes) == S_OK);
+    std::ofstream("shader-inc.h") << "float4 Adjust(float4 p) { return p * 0.5; }\n";
+    const char program[] = "#include \"shader-inc.h\"\nfloat4 main(float4 p:POSITION):POSITION { return Adjust(p); }";
+    ID3DXBuffer* code = nullptr;
+    ID3DXBuffer* errors = nullptr;
+    long result = NiD3DX::CompileShader(program, sizeof(program) - 1, nullptr, api, "main", "vs_2_0",
+                                       0, &code, &errors, nullptr);
+    if (errors)
+    {
+        std::fprintf(stderr, "%s\n", static_cast<const char*>(errors->GetBufferPointer()));
+        errors->Release();
+    }
+    CHECK(SUCCEEDED(result) && code && code->GetBufferSize());
+    code->Release();
+}
+
 int main()
 {
     // PC 0x00aa1570: return the bytes written, advancing NiFile's own cursor.
@@ -170,6 +254,8 @@ int main()
     CHECK(ArchiveManager_GetArchiveTypeFromFileName("") == 0x100);
     CHECK(ArchiveManager_GetArchiveTypeFromFileName(nullptr) == 0x100);
     char path[260];
+    checkCachePaths();
+    strcpy_s(BSShaderPaths::source, "D:\\Data\\Shaders\\");
     BSShader::GetShaderPath("water\\surface.pso", path);
     CHECK(!strcmp(path, "D:\\Data\\Shaders\\water\\surface.pso"));
     BSShader::GetShaderPath("other.vso", path);
@@ -181,6 +267,7 @@ int main()
     CHECK(!path[0]);
     CHECK(FnvStartup::InitializeFileFinder(".", 0, false));
     ArchiveManager_Init(true, "", "", 0x200000);
+    checkShaderIncludes();
     writeArchive();
     const auto live = NiRefObject::ms_lObjectCount;
     for (bool keep : {false, true})

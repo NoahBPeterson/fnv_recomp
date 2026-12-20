@@ -1516,7 +1516,7 @@ float LowProcess::ProcessPatrolTravelingToNextRef(Actor* apActor, PatrolActorPac
                     const NiPoint3& kPoint = *static_cast<const TESObjectREFR*>(pPatrolRef)->GetPos();
                     NiPoint3 difference = kPoint;
                     difference.Subtract(*static_cast<const TESObjectREFR*>(apActor)->GetPos());
-                    distance = difference.FUN_00457990();
+                    distance = difference.ComputeMagnitude();
                 }
                 else
                 {

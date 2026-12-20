@@ -45,6 +45,7 @@ public:
 #include "../../../include/NiRefObject.h"
 #pragma include_alias("NiPoint3.h", "../../../include/NiPoint3.h")
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/NiPoint3.h"
 // In-class bodies of the former NiPoint3_ext stand-in.
 inline NiPoint3::NiPoint3(float fX, float fY, float fZ) : x(fX), y(fY), z(fZ)
@@ -21491,7 +21492,7 @@ void Proc::ProcessActorInteraction(Actor* apActor)
         {
             PointStorage local;
             component40->TESObjectREFR_GetLinkedDoorTeleportPosition(&reinterpret_cast<NiPoint3&>(local), ((ActorAdapter*)apActor)->Position())->SubtractIntoVector();
-            if (((NiPoint3*)&local)->FUN_00457990() <= DAT_0102e430)
+            if (((NiPoint3*)&local)->ComputeMagnitude() <= DAT_0102e430)
                 permitted = 1;
         }
         else
@@ -32998,7 +32999,6 @@ struct Point91
     float off00, off04, off08;
     Point91();
     Point91 operator-(const Point91&) const;
-    void unitize();
     Point91* scale(float);
 };
 __declspec(align(16)) struct Aligned91
@@ -33091,7 +33091,7 @@ void SelfFull91::MiddleHighProcess_KnockExplosion(Ref91* apActor, Point91 aSourc
             body->position(&position);
             Point91 delta = position - aSourceLocation;
             delta.off08 = 0.0f;
-            delta.unitize();
+            FnvMath::UnitizeComponents(delta.off00, delta.off04, delta.off08);
             delta.scale(settingA91.Float()->off00 * (afMagnitude / settingB91.Float()->off00));
             float power = settingC91.Float()->off00 * (afMagnitude / settingB91.Float()->off00);
             body->impulse(&delta, power);

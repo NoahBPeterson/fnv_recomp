@@ -2,6 +2,7 @@
 // src/gamebryo2.2/corelibs/nianimation/nipathcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nipathcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/NiFloatKey.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
@@ -350,9 +351,6 @@ inline bool NiPathController::GetFollow() const
     return (m_usFlags >> 5) & 1;
 }
 
-float __cdecl InterpolateKey(float fTime, void* pkKeys, int eType, unsigned int uiNumKeys, unsigned int& uiLastIdx,
-                             unsigned char ucSize);
-
 // Evaluates the percent and path keys at controller time, writes translation to m_pkTarget, and writes rotation when follow is enabled.
 // @fnv 0x00a4afa0
 // pdb: NiPathController::Update | NiPathController.obj | retail, object-file run extension, low
@@ -377,7 +375,9 @@ void NiPathController::UpdatePathTarget(float* apfTime)
     if (DontDoUpdate(*apfTime))
         return;
 
-    float fPct = InterpolateKey(m_fScaledTime, pkPctKeys, ePctType, uiNumPctKeys, m_uiPercentKeyCount, ucPathSize);
+    // A4B00D passes the path stride, not the percentage stride.
+    float fPct = NiFloatKey::InterpolatePosition(m_fScaledTime, pkPctKeys,
+        static_cast<NiAnimationKey::KeyType>(ePctType), uiNumPctKeys, m_uiPercentKeyCount, ucPathSize);
     {
         PathIndices stIndices;
         GetLoc(fPct, (int*)&stIndices.first, (int*)&stIndices.second, &fPct);
@@ -691,13 +691,6 @@ void NiPathController::CopyMembers_00a4b0b0(NiPathController* pDest, void* kClon
 
 #include <math.h>
 inline NiPoint3::NiPoint3(float a, float b, float c) : x(a), y(b), z(c) {}
-__declspec(noinline) NiPoint3 NiPoint3::FUN_0053d1a0(const NiPoint3& pt) const
-{
-    NiPoint3 r(y * pt.z - z * pt.y, z * pt.x - x * pt.z, x * pt.y - y * pt.x);
-    float len = (float)sqrt(r.x * r.x + r.y * r.y + r.z * r.z);
-    if (len != 0.0f) { r.x /= len; r.y /= len; r.z /= len; }
-    return r;
-}
 inline NiPoint3 NiPoint3::operator-() const
 {
     NiPoint3 r(-x, -y, -z);
@@ -757,7 +750,6 @@ struct PathMatrix
     }
 };
 extern const PathMatrix DAT_011a9448;
-extern const NiPoint3 DAT_011a9484;
 extern float DAT_01097304;
 void __cdecl ComputeFrenetFrame(float, const NiAnimationKey*, const NiAnimationKey*, int, NiPoint3*, NiPoint3*, NiPoint3*,
                                 float*);
@@ -866,7 +858,7 @@ void NiPathController::CalcRefFrame(unsigned ui1, unsigned ui2, float fNormTime,
                                (const NiAnimationKey*)((const char*)base + size * ui2), type, &position,
                                &vTangent, &normal, &curvature);
             result.Set0(position);
-            NiPoint3 vUp = DAT_011a9484.FUN_0053d1a0(position);
+            NiPoint3 vUp = NiPoint3::UNIT_Z.CrossProduct(position);
             result.Set1(vUp);
             result.Set2(position.InlineCross(vUp));
         }

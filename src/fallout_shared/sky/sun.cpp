@@ -1,5 +1,6 @@
 // fallout_shared/sky/sun.cpp: Sun and NiPick (11 functions)
 
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../include/BSShaderAccumulator.h"
 #include "../../../include/BSShaderManager.h"
 #include "../../../include/Sun.h"
@@ -26,7 +27,6 @@
 #include "../../../include/NiMatrix3.h"
 #include "../../../include/Transform.h"
 #include "../../../include/AnimIdle.h"
-#include "../../../include/AutoMemHelper.h"
 #include "../../../include/BaseFormComponent.h"
 #include "../../../include/NP.h"
 #include "../../../include/NiColor.h"
@@ -58,7 +58,7 @@ Sun::Sun()
     pSunGlarePick = 0;
     fGlareScale = 0.0f;
     bDoOcclusionTests = false;
-    spSunAccumulator = reinterpret_cast<NiAVObject*>(new SunAccumulatorAllocation(BSShaderManager::BRCM_NO_GROUPS, 1, 1));
+    spSunAccumulator = new SunAccumulatorAllocation(BSShaderManager::BRCM_NO_GROUPS, 1, 1);
 }
 
 // @fnv 0x00461110
@@ -86,19 +86,22 @@ void* NiPick::ScalarDeletingDestructor(unsigned int flags)
     return this;
 }
 
-void __cdecl _Deallocate(void*);
-struct SunDestruction
+#if defined(_M_IX86)
+static_assert(offsetof(BSShaderAccumulator, fPercentSunOccludedStored) == 0x44, "PC sun occlusion");
+#endif
+
+// @fnv 0x006427c0
+float Sun::GetSunOcclusionPercent()
 {
-    void* ScalarDeletingDestructor(unsigned int);
-};
-// @fnv 0x00640670
-// pdb: Sun::`scalar deleting destructor' | Sun.obj | retail, vtable slot, high
-void* SunDestruction::ScalarDeletingDestructor(unsigned int flags)
+    AutoMemContext scope(0x21, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Sky\\Sun.cpp", 0x235);
+    const auto* accumulator = spSunAccumulator.m_pObject;
+    return accumulator ? accumulator->fPercentSunOccludedStored : 0.0f;
+}
+
+// @fnv 0x00642890
+void Sun::StopSunOcclusion()
 {
-    ((Sun*)this)->Sun::~Sun();
-    if (flags & 1)
-        _Deallocate(this);
-    return this;
+    bDoOcclusionTests = false;
 }
 
 // @fnv 0x00642660
@@ -245,7 +248,6 @@ void* __cdecl _NiMalloc(unsigned int);
 extern Setting g_011cce7c;
 extern Setting g_011cce50;
 extern NiColor DAT_011a9b7c;
-extern NiPoint3 _NiPoint3_ZERO;
 
 }  // namespace fnv_00640810
 
@@ -259,7 +261,7 @@ using namespace fnv_00640810;
 // pdb: Sun::Initialize | Sun.obj | retail, vtable slot, high
 // pdb params: apSkyRoot
 // pdb locals: psunNormals, pglareNormals, psunColors, sglareVertOrder, pglareVertices, pglareColors, bsshaderdata, ssunVertOrder, psunVertices, psunTexture, pglareTexture, defaultColor
-void Sun::Init(NiNode* apSkyRoot)
+void Sun::Initialize(NiNode* apSkyRoot)
 {
     NiPoint3* psunNormals;
     NiPoint3* pglareNormals;
@@ -273,7 +275,7 @@ void Sun::Init(NiNode* apSkyRoot)
     NiPoint2* psunTexture;
     NiPoint2* pglareTexture;
 
-    ((Sun*)this)->SkyObject::Initialize(apSkyRoot);
+    SkyObject::Initialize(apSkyRoot);
 
     psunVertices = new NiPoint3[4];
     psunVertices[0] = NiPoint3(-1.0 * *g_011cce7c.Float(), *g_011cce7c.Float(), 0.0f);
@@ -282,10 +284,10 @@ void Sun::Init(NiNode* apSkyRoot)
     psunVertices[3] = NiPoint3(*g_011cce7c.Float(), -1.0 * *g_011cce7c.Float(), 0.0f);
 
     psunNormals = new NiPoint3[4];
-    psunNormals[0] = _NiPoint3_ZERO;
-    psunNormals[1] = _NiPoint3_ZERO;
-    psunNormals[2] = _NiPoint3_ZERO;
-    psunNormals[3] = _NiPoint3_ZERO;
+    psunNormals[0] = NiPoint3::ZERO;
+    psunNormals[1] = NiPoint3::ZERO;
+    psunNormals[2] = NiPoint3::ZERO;
+    psunNormals[3] = NiPoint3::ZERO;
 
     pglareVertices = new NiPoint3[4];
     pglareVertices[0] = NiPoint3(-1.0 * *g_011cce50.Float(), *g_011cce50.Float(), 0.0f);
@@ -294,10 +296,10 @@ void Sun::Init(NiNode* apSkyRoot)
     pglareVertices[3] = NiPoint3(*g_011cce50.Float(), -1.0 * *g_011cce50.Float(), 0.0f);
 
     pglareNormals = new NiPoint3[4];
-    pglareNormals[0] = _NiPoint3_ZERO;
-    pglareNormals[1] = _NiPoint3_ZERO;
-    pglareNormals[2] = _NiPoint3_ZERO;
-    pglareNormals[3] = _NiPoint3_ZERO;
+    pglareNormals[0] = NiPoint3::ZERO;
+    pglareNormals[1] = NiPoint3::ZERO;
+    pglareNormals[2] = NiPoint3::ZERO;
+    pglareNormals[3] = NiPoint3::ZERO;
 
     {
         NiColorA defaultColor(1.0f, 0.0f, 0.0f, 1.0f);
@@ -475,14 +477,6 @@ struct blob64
 };
 typedef char _sizecheck_BaseFormComponent[sizeof(BaseFormComponent) == 4 ? 1 : -1];
 typedef char _sizecheck_TESFullName[sizeof(TESFullName) == 12 ? 1 : -1];
-// Sun.h does not yet declare the update and occlusion entry points.
-// This adapter adds only their declarations; all object storage comes from Sun.
-struct SunUpdate : public Sun
-{
-    void UpdateSun(Sky*, float);
-    float Sun_GetSunOcclusionPercent();
-    void Sun_StopSunOcclusion();
-};
 
 struct C3;
 struct V3;
@@ -493,10 +487,6 @@ struct GlobalObject_0044f440
 struct CP_008c48d0
 {
     TESObjectCELL* GetPrevPath();
-};
-struct KFModel
-{
-    NiAVObject* GetControllerSequence();
 };
 struct PropHelper
 {
@@ -527,7 +517,6 @@ extern Setting originalRuntimeFloatSetting83;
 extern Setting originalRuntimeFloatSetting84;
 extern Setting originalRuntimeFloatSetting85;
 extern TES* g_TES;
-extern NiPoint3 _NiPoint3_ZERO;
 extern NiMatrix3 DAT_011a9448;
 extern float DAT_0104f2a8;
 extern const double DAT_01023128;
@@ -542,16 +531,19 @@ template <class T> struct SunUninitialized
 // These values use raw storage because the original performs no constructor calls.
 #define SUN_VALUE(type, name) (*reinterpret_cast<type*>(&name))
 
+}  // namespace fnv_00641830
+
 // @fnv 0x00641830
 // pdb: Sun::Update | Sun.obj | retail, vtable slot, high
 // pdb params: apSky, afSecondsPassed
 // pdb locals: newLoc, fhour, tempMemContext, pcell, lightDir, rotmat, pLast, fAlphaInEnd, fDiscAlpha, pshadeProperty, fSunriseBegin, fhalftrans, pCurr, fGlareAlpha, fSunsetEnd, fAlphaOutBegin, fAlphaOutEnd, fAlphaInBegin, fCurrPct, ksundirection, newSunRot, fxNewAim, ftemp, origin ...
-void SunUpdate::UpdateSun(Sky* apSky, float afSecondsPassed)
+void Sun::Update(Sky* apSky, float afSecondsPassed)
 {
+    using namespace fnv_00641830;
     AutoMemContext tempMemContext(0x21, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Sky\\Sun.cpp",
                                   300);
     SunUninitialized<NiPoint3> newLoc;
-    SUN_VALUE(NiPoint3, newLoc) = _NiPoint3_ZERO;
+    SUN_VALUE(NiPoint3, newLoc) = NiPoint3::ZERO;
     float fhour = GetFieldEC((const char*)apSky);
     this->SkyObject::Update(apSky, afSecondsPassed);
     if (apSky->Sky_GetMode() == 0)
@@ -697,7 +689,7 @@ void SunUpdate::UpdateSun(Sky* apSky, float afSecondsPassed)
             ((NiPoint3*)&SUN_VALUE(NiPoint3, ksundirection))
                 ->Set(-fxNewAim, ((GlobalObject_0044f440*)&originalRuntimeFloatSetting84)->FUN_00450410(),
                       ((GlobalObject_0044f440*)&originalRuntimeFloatSetting85)->FUN_00450410());
-            SUN_VALUE(NiPoint3, ksundirection).ComputeMagnitude();
+            SUN_VALUE(NiPoint3, ksundirection).Unitize_004a0c10();
             ((Transform::Mat*)&SUN_VALUE(NiMatrix3, newSunRot))
                 ->FUN_004769c0(0, (const NiPoint3&)SUN_VALUE(NiPoint3, ksundirection));
             ((NiAVObject*)((const NP&)spLight).Modelloader_GetReferencedThis())->SetLocalRotation(SUN_VALUE(NiMatrix3, newSunRot));
@@ -715,11 +707,11 @@ void SunUpdate::UpdateSun(Sky* apSky, float afSecondsPassed)
             SunUninitialized<NiPoint3> direction;
             SUN_VALUE(NiPoint3, direction) = SUN_VALUE(NiPoint3, newLoc);
             float fscaleChange = *originalRuntimeFloatSetting81.Float() * afSecondsPassed;
-            SUN_VALUE(NiPoint3, direction).ComputeMagnitude();
+            SUN_VALUE(NiPoint3, direction).Unitize_004a0c10();
             bool bblocked =
-                this->Sun_GetSunOcclusionPercent() >= 1.0 || (((EffectSetting*)g_TES)->GetEffectID(), TESWaterSystem_GetPlayerUnderwater());
-            float fscale = pow_004dd130(1.0f - this->Sun_GetSunOcclusionPercent(), _DAT_010162c0);
-            this->Sun_StopSunOcclusion();
+                GetSunOcclusionPercent() >= 1.0 || (((EffectSetting*)g_TES)->GetEffectID(), TESWaterSystem_GetPlayerUnderwater());
+            float fscale = pow_004dd130(1.0f - GetSunOcclusionPercent(), _DAT_010162c0);
+            StopSunOcclusion();
             if (bblocked || fscale < *originalRuntimeFloatSetting80.Float())
             {
                 if (this->fGlareScale - fscaleChange < *originalRuntimeFloatSetting80.Float())
@@ -755,21 +747,14 @@ void SunUpdate::UpdateSun(Sky* apSky, float afSecondsPassed)
                 ((NiAVObject*)((const NP&)spSunGlareNode).Modelloader_GetReferencedThis())->SetAppCulled(true);
             }
         }
-        if (apSky->IsFlag4Set())
-        {
-            ((KFModel*)this)->GetControllerSequence()->SetAppCulled(true);
-        }
-        else
-        {
-            ((KFModel*)this)->GetControllerSequence()->SetAppCulled(false);
-        }
+        // 005585e0 reads the first pointer after SkyObject, not a controller.
+        spSunBaseNode.m_pObject->SetAppCulled(apSky->IsFlag4Set());
     }
 }
 
 #pragma inline_depth()
 
 #undef SUN_VALUE
-}  // namespace fnv_00641830
 
 
 // @fnv 0x00642680
@@ -793,49 +778,25 @@ Sun::~Sun()
     spSunAccumulator = 0;
 }
 
-// Sun update: with a world and enabled, point the glare at the new target and run its update at a scaled time step.
-
-extern const double g_dA6A0TimeScale;
-
-
-class A6A0World
-{
-  public:
-    float GetTimeStep();
-    void SetTimeStep(float fTimeStep);
-};
-
-class A6A0Target
-{
-  public:
-    void Update(A6A0World* pkWorld, void* pvArg0, void* pvArg1);
-};
-
-// Additional entry points absent from Sun.h; no duplicate object layout.
-class SunAccumulatorUpdate : public Sun
-{
-  public:
-    A6A0World* GetWorld();
-    void UpdateAccumulator(void* pvArg0, A6A0Target* pkTarget, void* pvArg1);
-};
-
 // @fnv 0x006426a0
-// pdb: Sun::CalculateSunGlare | Sun.obj | debug, call graph, medium
-// pdb params: aiTestNumber, apAccumulator, apCamera
-// pdb locals: tempMemContext, paccum, pgeometry
-void SunAccumulatorUpdate::UpdateAccumulator(void* pvArg0, A6A0Target* pkTarget, void* pvArg1)
+void Sun::CalculateSunGlare(unsigned int testNumber, BSShaderAccumulator* accumulator, NiCamera* camera)
 {
-    AutoMemHelper kMem(0x21, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Sky\\Sun.cpp", 0x222);
-    if (GetWorld() && bDoOcclusionTests)
-    {
-        A6A0Target* pkCurrent = pkTarget;
-        if (pkCurrent)
-        {
-            ((NP*)&spSunAccumulator)->Reset(pkTarget);
-            A6A0World* pkWorld = GetWorld();
-            pkWorld->SetTimeStep((float)(pkWorld->GetTimeStep() / g_dA6A0TimeScale));
-            pkCurrent->Update(pkWorld, pvArg0, pvArg1);
-            pkWorld->SetTimeStep((float)(pkWorld->GetTimeStep() * g_dA6A0TimeScale));
-        }
-    }
+    AutoMemContext scope(0x21, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Sky\\Sun.cpp", 0x222);
+    if (!spSunBase.m_pObject || !bDoOcclusionTests || !accumulator)
+        return;
+
+    spSunAccumulator = accumulator;
+    auto* geometry = static_cast<NiGeometry*>(spSunBase.m_pObject);
+    // PC 0104F2F0 is a double. Re-read the scale after submitting the pass.
+    geometry->SetWorldScale(static_cast<float>(geometry->GetWorldScale() / 25.0));
+    accumulator->RenderGeometryPass(geometry, testNumber, camera);
+    geometry->SetWorldScale(static_cast<float>(geometry->GetWorldScale() * 25.0));
+}
+
+// @fnv 0x00642860
+void Sun::StartSunOcclusion()
+{
+    bDoOcclusionTests = true;
+    if (auto* accumulator = spSunAccumulator.m_pObject)
+        accumulator->UpdateQueries();
 }

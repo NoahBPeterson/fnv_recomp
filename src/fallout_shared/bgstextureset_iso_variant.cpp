@@ -75,13 +75,7 @@ struct DecalDataDeleter : public DecalData
     void* DeleteThis(int aiFlag);
 };
 
-// ModelLoader queue call (0x00443af0) on the global at 0x011c3b3c.
-// pdb: class ModelLoader, size 0x30 (here 0x1), 12 members
-struct ModelLoader
-{
-    void QueueTextureFile(BSFileEntry* apTextureFileEntry, int aePriority, QueuedFile* apParent);
-};
-extern ModelLoader* g_pModelLoader;
+#include "../../include/ModelLoader.h"
 
 // Bethesda memset (0x00403d30).
 void* FillBytes(void* apDst, int aiValue, unsigned int auSize);
@@ -109,18 +103,7 @@ struct TaskQueueInterface
     static void CopyStringToBuffer(char*, unsigned int, const char*);
 };
 int strcat_s(char*, unsigned int, const char*);
-bool CleanPath(const char*, char*, unsigned int);
-class FileNameHash;
-class FileNameHash
-{
-  public:
-    static void CreateDirectoryAndFileHashes(const char*, FileNameHash&, FileNameHash&);
-};
-// pdb: class ArchiveManager, size 0x1, 0 members
-struct ArchiveManager
-{
-    static BSFileEntry* FindFileEntry(ARCHIVE_TYPE_INDEX, FileNameHash&, FileNameHash&, const char*);
-};
+#include "../../include/BSArchiveLookup.h"
 
 void BGSTextureSet_ClearNullTextureSet();
 BGSTextureSet* __cdecl BGSTextureSet_GetNullTextureSet();
@@ -175,61 +158,6 @@ struct DecalDataCopier
 {
     void Copy(DecalData* apCopy);
 };
-int FUN_00406d30(char*, unsigned int, const char*);
-namespace s593030 {
-
-struct ValueList
-{
-    int unk00;
-    int unk04;
-    int unk08;
-
-    void FUN_00489100(int apFullName);
-};
-
-struct Owner
-{
-    int unk00;
-    int unk04;
-    ValueList m_kList0;
-    ValueList m_kList1;
-    ValueList m_kList5;
-    ValueList m_kList2;
-    ValueList m_kList3;
-    ValueList m_kList4;
-
-    void BGSTextureSet_SetTexturePath(unsigned int uiType, int iValue);
-};
-
-// @fnv 0x00593030
-// src: COMMUNITY 0x00593030
-void Owner::BGSTextureSet_SetTexturePath(unsigned int uiType, int iValue)
-{
-    switch (uiType)
-    {
-    case 0:
-        m_kList0.FUN_00489100(iValue);
-        break;
-    case 1:
-        m_kList1.FUN_00489100(iValue);
-        break;
-    case 2:
-        m_kList2.FUN_00489100(iValue);
-        break;
-    case 3:
-        m_kList3.FUN_00489100(iValue);
-        break;
-    case 4:
-        m_kList4.FUN_00489100(iValue);
-        break;
-    case 5:
-        m_kList5.FUN_00489100(iValue);
-        break;
-    }
-}
-
-}
-
 // @fnv 0x005923c0
 // pdb: BGSTextureSet::~BGSTextureSet | BGSTextureSet.obj | retail, upstream name already matches, high
 BGSTextureSet::~BGSTextureSet()

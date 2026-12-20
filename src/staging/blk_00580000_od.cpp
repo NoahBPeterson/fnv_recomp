@@ -1,4 +1,6 @@
 #include "../../include/BSStringT.h"
+#include "../../include/NiTransformData.h"
+#include "../../include/NiTransformInterpolator.h"
 
 // src/staging/blk_00580000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -828,28 +830,14 @@ void* __thiscall FUN_0058bc90_Holder::FUN_0058bc90(unsigned int flags)
     return this;
 }
 
-struct FUN_0058cb60_Class
-{
-    unsigned int m_iWordAt00;
-    unsigned int m_iWordAt04;
-    unsigned short m_8;
-    unsigned int m_iThirdValue;
-    int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    unsigned char m_1c;
-    int m_20;
-    int __thiscall NiTransformData_GetRotAnim(unsigned int* a, int* b, unsigned char* c);
-};
-// Writes m_8, m_10 and m_1c to the three output pointers and returns m_20.
 // @fnv 0x0058cb60
 // src: XBOX_PDB 0x0058cb60
-int __thiscall FUN_0058cb60_Class::NiTransformData_GetRotAnim(unsigned int* a, int* piValue, unsigned char* c)
+TimedRotationKey* NiTransformData::GetRotAnim(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& size) const
 {
-    *a = m_8;
-    *piValue = m_10;
-    *c = m_1c;
-    return m_20;
+    count = m_usNumRotKeys;
+    type = m_eRotationKeyType;
+    size = m_ucRotSize;
+    return m_pkRotationKeys;
 }
 
 struct FUN_0058f7f0_Class
@@ -1083,29 +1071,19 @@ void* __thiscall ContainerItemExtra::InitContainerItemExtra(int count)
     return this;
 }
 
-struct Flt
-{
-    operator unsigned int();
-};
-struct FUN_0058cb00_Class
-{
-    char _pad[0x2c];
-    int NiTransformInterpolator_GetRotData(unsigned int* uiNumKeys, int* eType, unsigned char* ucSize);
-};
-// If the field at offset 0x2c is nonzero, forwards a, b and c to FUN_0058cb60 on that object; otherwise zeroes all three outputs and returns 0.
 // @fnv 0x0058cb00
 // src: XBOX_PDB 0x0058cb00
 // pdb: NiTransformInterpolator::GetRotData | BGSCameraShot.obj | debug, upstream name already matches, high
 // pdb params: uiNumKeys, eType, ucSize
-int FUN_0058cb00_Class::NiTransformInterpolator_GetRotData(unsigned int* uiNumKeys, int* eType, unsigned char* ucSize)
+TimedRotationKey* NiTransformInterpolator::GetRotData(unsigned int& count, NiAnimationKey::KeyType& type,
+                                                      unsigned char& size) const
 {
-    if ((unsigned int)*(Flt*)((char*)this + 0x2c))
-        return ((FUN_0058cb60_Class*)(unsigned int)*(Flt*)((char*)this + 0x2c))
-            ->NiTransformData_GetRotAnim(uiNumKeys, eType, ucSize);
-    *uiNumKeys = 0;
-    *eType = 0;
-    *ucSize = 0;
-    return 0;
+    if (m_spData.m_pObject)
+        return m_spData.m_pObject->GetRotAnim(count, type, size);
+    count = 0;
+    type = NiAnimationKey::NOINTERP;
+    size = 0;
+    return nullptr;
 }
 
 void __cdecl TESForm_AddChunkArray(unsigned int, void*, unsigned int);

@@ -13,8 +13,17 @@ class NiD3DShader : public NiD3DShaderInterface
 public:
     NiD3DShader();
     virtual ~NiD3DShader();
+    const NiRTTI* GetRTTI() const override;
     virtual bool Initialize();
+    bool SetUsesNiRenderState(bool uses) override;
+    NiD3DShaderDeclaration* SelectVertexDeclaration() override;
+    void UseShaderDeclaration(NiD3DShaderDeclaration* declaration) override;
+    void UnloadShader() override;
     void RecreateRendererData() override;
+    bool IsShaderAvailable() override;
+    bool CanRenderGeometry() override;
+    bool IsShaderSupported() override;
+    bool IsShaderValid() override;
     virtual void ResetPasses();
 
     NiD3DShader& operator=(const NiD3DShader&);

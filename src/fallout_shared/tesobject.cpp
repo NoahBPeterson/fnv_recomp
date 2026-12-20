@@ -147,7 +147,7 @@ NiNode* TESCreature::Create3DModel(TESObjectREFR* apRef)
             if (SceneObjectLookup::GetObjectByName(node, "Bip01"))
             {
                 biped->InitBoneSlots(node);
-                node->UpdateSceneObject();
+                node->NiAVObject::UpdateProperties();
                 NiUpdateData update(0.0f, false, false);
                 node->Update(update);
             }
@@ -156,7 +156,7 @@ NiNode* TESCreature::Create3DModel(TESObjectREFR* apRef)
         {
             biped = new BipedAnim(apRef, node);
             ((TESObjectREFRBipedSlots*)apRef)->SetBipedAnim(biped);
-            node->UpdateSceneObject();
+            node->NiAVObject::UpdateProperties();
             NiUpdateData update(0.0f, false, false);
             node->Update(update);
         }
@@ -197,7 +197,7 @@ NiNode* TESObjectDOOR::Create3DModel(TESObjectREFR* apRequester)
         }
         else if (controller)
         {
-            ((NiObjectNET*)node)->ReplaceControllers(controller);
+            node->RemoveController(controller);
         }
     }
     return node;
@@ -239,7 +239,7 @@ NiNode* TESObjectLIGH::Create3DModel(TESObjectREFR* pRequester)
                 node = new BSFadeNode;
             }
             GenDynamic(pRequester, node, false);
-            node->UpdateSceneObject();
+            node->NiAVObject::UpdateProperties();
             return node;
         }
     }
@@ -2374,10 +2374,8 @@ struct NodeOps
     virtual void v2();
     virtual NiNode* asNode();
     int FUN_00726070();
-    float GetFloatAt64();
     NiAVObject* FUN_00a5d2c0(CloningProcess&);
     void* FUN_00a5bdd0(void*);
-    void NiAVObject_SetScale(float);
     void FUN_00450f90(int);
     void SetRotate_0043fa80(void*);
     void NiAVObject_SetTranslate(void*);
@@ -2609,7 +2607,7 @@ NiAVObject* CloneObject17::TESBoundObject_Clone3D_0050ee50(TESObjectREFR* pReque
                 canReuse = false;
             if (canReuse)
             {
-                if (!pRequester || ((RefOps*)pRequester)->TESObjectREFR_GetScale_00567400() == ((NodeOps*)h)->GetFloatAt64())
+                if (!pRequester || ((RefOps*)pRequester)->TESObjectREFR_GetScale_00567400() == h->GetLocalScale())
                     p = h;
             }
         }
@@ -2618,7 +2616,7 @@ NiAVObject* CloneObject17::TESBoundObject_Clone3D_0050ee50(TESObjectREFR* pReque
             float scale = 1.0f;
             if (pRequester)
                 scale = ((RefOps*)pRequester)->TESObjectREFR_GetScale_00567400();
-            if (scale == ((NodeOps*)h)->GetFloatAt64())
+            if (scale == h->GetLocalScale())
                 scale = 1.0f;
             if (scale == 0.0)
             {
@@ -2641,9 +2639,9 @@ NiAVObject* CloneObject17::TESBoundObject_Clone3D_0050ee50(TESObjectREFR* pReque
             }
             else
                 p = ((NodeOps*)h)->FUN_00a5d2c0(process);
-            if (scale != 1.0 && ((NodeOps*)h)->GetFloatAt64() == 1.0)
+            if (scale != 1.0 && h->GetLocalScale() == 1.0)
             {
-                ((NodeOps*)p)->NiAVObject_SetScale(scale);
+                p->NiAVObject_SetScale(scale);
                 char filename[260];
                 ((ObjectOps*)this)->FormatScaledName(pRequester, filename);
                 NiPointer<Model> model(0);
@@ -2666,7 +2664,7 @@ NiAVObject* CloneObject17::TESBoundObject_Clone3D_0050ee50(TESObjectREFR* pReque
                 else
                 {
                     if (((ModelPointerOps*)&model)->Modelloader_GetReferencedThis()->NiObjectNET_GetControllers() &&
-                        ((NodeOps*)((ModelPointerOps*)&model)->Modelloader_GetReferencedThis()->NiObjectNET_GetControllers())->GetFloatAt64() ==
+                        ((ModelPointerOps*)&model)->Modelloader_GetReferencedThis()->NiObjectNET_GetControllers()->GetLocalScale() ==
                             ((RefOps*)pRequester)->TESObjectREFR_GetScale_00567400())
                     {
                         NiAVObject* replacement = _CreateNiNode(pRequester, deepCopy);
@@ -2679,7 +2677,7 @@ NiAVObject* CloneObject17::TESBoundObject_Clone3D_0050ee50(TESObjectREFR* pReque
         }
         if (p)
         {
-            ((NodeOps*)p)->NiAVObject_SetScale(1.0f);
+            p->NiAVObject_SetScale(1.0f);
             ((NodeOps*)p)->FUN_00450f90(0);
             ((NodeOps*)p)->SetRotate_0043fa80(&DAT_011a9448);
             ((NodeOps*)p)->NiAVObject_SetTranslate(&DAT_011f426c);

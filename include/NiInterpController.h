@@ -12,6 +12,7 @@ class NiInterpController : public NiTimeController
 public:
     NiInterpController() throw();
     virtual ~NiInterpController() throw();
+    const NiRTTI* GetRTTI() const override;
 
     virtual void LinkObject(NiStream& kStream);
     virtual void LoadBinary(NiStream& kStream);

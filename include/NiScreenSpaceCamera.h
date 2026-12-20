@@ -40,6 +40,12 @@ class NiScreenSpaceCamera : public NiCamera
 
     NiScreenSpaceCamera();
     virtual ~NiScreenSpaceCamera();
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
 
     void __thiscall FUN_00a915d0();
     void* __thiscall FUN_00a91e60(unsigned int flags);

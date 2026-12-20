@@ -4,6 +4,8 @@
 #include "../../../../include/NiLookAtController.h"
 #include "../../../../include/StrArr.h"
 #include "../../../../include/NiTPointerMap.h"
+#include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 
 // src/gamebryo2.2/corelibs/nianimation/nilookatcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nilookatcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -660,7 +662,6 @@ struct S00a4c8e0_Pt
     {
         return S00a4c8e0_Pt(y * p.z - z * p.y, z * p.x - x * p.z, x * p.y - y * p.x);
     }
-    __declspec(noalias) void Unitize_004a0c10();
 };
 struct S00a4c8e0_Mat
 {
@@ -700,8 +701,6 @@ struct S00a4c8e0_Mat
 };
 
 extern S00a4c8e0_Mat DAT_011a9448;
-extern S00a4c8e0_Pt DAT_011a9478;
-extern S00a4c8e0_Pt DAT_011a9484;
 
 inline bool NiLookAtController::GetFlip() const
 {
@@ -750,21 +749,21 @@ void NiLookAtController::Update(NiUpdateData& UpdateData)
     }
     else
     {
-        at.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(at.x, at.y, at.z);
         S00a4c8e0_Pt up;
         float d;
         if (at.z < 1.001f && at.z > 0.9990000128746033)
         {
-            up = DAT_011a9478;
+            up = {NiPoint3::UNIT_Y.x, NiPoint3::UNIT_Y.y, NiPoint3::UNIT_Y.z};
             d = at.y;
         }
         else
         {
-            up = DAT_011a9484;
+            up = {NiPoint3::UNIT_Z.x, NiPoint3::UNIT_Z.y, NiPoint3::UNIT_Z.z};
             d = at.z;
         }
         up -= at * d;
-        up.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(up.x, up.y, up.z);
         if (!GetFlip())
             at = -at;
         S00a4c8e0_Pt right = up.Cross(at);

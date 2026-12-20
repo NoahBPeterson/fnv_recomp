@@ -13,6 +13,7 @@
 // Explicit include/ paths avoid the pathfinding directory's legacy header names.
 #include "../../../include/layout_support.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/PathingLocation.h"
 #include "../../../include/NavMeshPtr.h"
 #include "../../../include/PathingSolution.h"
@@ -2032,7 +2033,6 @@ class PFPoint3
     PFPoint3 operator-(const PFPoint3& arOther) const;
     PFPoint3& operator+=(const PFPoint3& arOther);
     PFPoint3& operator*=(float afScale);
-    void Unitize();
 };
 
 PFPoint3 __cdecl operator*(float afScale, const PFPoint3& arPoint);
@@ -2086,7 +2086,7 @@ bool __cdecl InitSolutionEndpoints(PFRequest* apRequest, PathingSolution* apSolu
     {
         apRequest->GetAvoidNodes()->GetAvoidDirection(rkStart5, kDir3);
         kGoal9 = rkStart5 - kDir3;
-        kGoal9.Unitize();
+        FnvMath::UnitizeComponents(kGoal9.x, kGoal9.y, kGoal9.z);
         kGoal9 *= apRequest->GetGoalDistance();
         kGoal9 += rkStart5;
     }
@@ -2673,7 +2673,7 @@ bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLo
     if (!aStartLocation->IsPathingLocationValid())
     {
         if (apReturnDistance)
-            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).FUN_00457990();
+            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).ComputeMagnitude();
         if (!aGoalLocation->IsPathingLocationValid())
             return true;
         return false;
@@ -2681,7 +2681,7 @@ bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLo
     if (!aGoalLocation->IsPathingLocationValid())
     {
         if (apReturnDistance)
-            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).FUN_00457990();
+            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).ComputeMagnitude();
         return false;
     }
     NavMeshPtr startMesh70;
@@ -2689,7 +2689,7 @@ bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLo
     if (!aStartLocation->FUN_006dd640(&startMesh70, &startTriangle13))
     {
         if (apReturnDistance)
-            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).FUN_00457990();
+            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).ComputeMagnitude();
         return false;
     }
     RouteNode startNode7;
@@ -2701,7 +2701,7 @@ bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLo
     if (!aGoalLocation->FUN_006dd640(&endMesh3, &endTriangle1))
     {
         if (apReturnDistance)
-            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).FUN_00457990();
+            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).ComputeMagnitude();
         return false;
     }
     RouteNode endNode1;
@@ -2720,7 +2720,7 @@ bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLo
     if (!finder20.BuildNodePath(&filter1, &startNode7, &endNode1, path8, &edges33, &infos61))
     {
         if (apReturnDistance)
-            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).FUN_00457990();
+            *apReturnDistance = aGoalLocation->FUN_005c3420().SubtractIntoVector(aStartLocation->FUN_005c3420()).ComputeMagnitude();
         return false;
     }
     RoutePoint* first4 = path8->BSSimpleArray_CombatMember_1024_GetAt(0);
@@ -2797,7 +2797,7 @@ bool __cdecl Pathing_ComputeApproximatePathingDistance(PathingLocation* aStartLo
             for (unsigned int i = 1; i < path8->FUN_0044ddc0(); ++i)
             {
                 NiPoint3 current692 = path8->BSSimpleArray_CombatMember_1024_GetAt(i)->FastNavMeshTriLocation_GetLocation();
-                *apReturnDistance += current692.SubtractIntoVector(previous).FUN_00457990();
+                *apReturnDistance += current692.SubtractIntoVector(previous).ComputeMagnitude();
                 previous = current692;
             }
         }

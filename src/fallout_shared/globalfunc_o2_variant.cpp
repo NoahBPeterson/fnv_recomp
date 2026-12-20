@@ -1,3 +1,4 @@
+#include "../../include/BSShaderLevels.h"
 #define FNV64_HKVECTOR4_OWN_DEFAULT
 #define FNV64_HKVECTOR4_OWN_ASSIGN
 #include "../../include/NiTArray.h"
@@ -1680,7 +1681,6 @@ struct Manager
     void* unk5c;
 };
 extern Geom** DAT_011f91e0;
-extern int DAT_011f91c0;
 extern int DAT_012003ec;
 extern int DAT_011f4288;
 struct Obj
@@ -1804,7 +1804,7 @@ void Obj::ParticleShader_SetupGeometryConstants(Arg* apState)
         unkc4 = 1.0f / source->unk134;
         unkc8 = 1.0f / source->unk138;
         if (!DAT_012003ec)
-            DAT_012003ec = DAT_011f91c0 >= 2 ? 78 : 26;
+            DAT_012003ec = BSShaderLevels::renderer >= 2 ? 78 : 26;
         FUN_00ec44d0(unk70, source->unk60, DAT_012003ec * 48);
     }
     void* data = geom->unk20 ? geom->unk20 : &DAT_011f4288;

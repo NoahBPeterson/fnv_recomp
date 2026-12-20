@@ -3,7 +3,6 @@
 #include "NiBlendInterpolator.h"
 #include "NiQuaternion.h"
 
-class NiQuadWords;
 class StrArr;
 
 // pdb: class NiBlendQuaternionInterpolator, size 0x40, bases: NiBlendInterpolator, 1 members
@@ -22,7 +21,7 @@ public:
     bool Interpolate(float time, void* target, NiQuaternion* value);
     void AppendInterpolatorStrings(StrArr* strings);
     unsigned char CheckWithOffset(void* object);
-    bool UpdateSingle(float time, void* target, NiQuadWords* value);
+    bool UpdateSingle(float time, NiObjectNET* target, NiQuaternion& value);
     bool BlendValues(float time, void* pkInterpTarget, NiQuaternion& value);
 
     NiQuaternion m_kQuaternionValue;

@@ -329,7 +329,7 @@ bhkRefObject::bhkRefObject() : phkObject(nullptr) {}
 bhkSerializable::bhkSerializable() : pInfo(nullptr) {}
 
 ''')
-    if path in ('src/fallout/misc/saveload/bgssaveloadmanager.cpp', 'src/staging/blk_00640000_od.cpp'):
+    if path == 'src/fallout/misc/saveload/bgssaveloadmanager.cpp':
         source = replace_region(source, 'struct FUN_00404eb0\n{', '    ~FUN_00404eb0();\n};')
         source = source.replace('    ~FUN_00404eb0();\n};', '', 1)
         return '#include "AutoMemContext.h"\n' + source.replace('FUN_00404eb0 scope(', 'AutoMemContext scope(')

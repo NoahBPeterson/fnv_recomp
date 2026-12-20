@@ -12,3 +12,5 @@ public:
 
     void Endian();
 };
+
+void __cdecl BSShaderManager_SetImageSpaceParameters(const ImageSpaceModifierParameterData* data);

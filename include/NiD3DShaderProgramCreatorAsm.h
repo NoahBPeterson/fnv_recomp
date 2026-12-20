@@ -2,8 +2,6 @@
 
 #include "NiD3DShaderProgramCreator.h"
 
-class GeometryRelatedType;
-
 // pdb: class NiD3DShaderProgramCreatorAsm, size 0x10 (here 0x4), bases: NiD3DShaderProgramCreator, 3 members
 class NiD3DShaderProgramCreatorAsm : public NiD3DShaderProgramCreator
 {
@@ -14,6 +12,4 @@ public:
     virtual void vf09();
     virtual void vf10();
     virtual void vf11();
-
-    void* CreateHandle(GeometryRelatedType* pvCode);
 };

@@ -1,6 +1,7 @@
 // bsshader/bsshaderutil.cpp: BSShaderRenderUtility_bsshaderutil (7 functions)
 
 #include <d3d9.h>
+#include <cstring>
 
 // BSShaderRenderUtility_bsshaderutil: local type (was include/BSShaderRenderUtility.h, which had no evidence of one real class); its methods are 0x00469860 TESDataHandler::IsFormIDCreated, 0x00b6ba70 BSShaderUtil::InitSDM, 0x00b6bb30 BSShaderUtil::RecursiveSetPropertyFadeAlpha, 0x00b6c0d0 BSShaderUtil::RenderScene
 class AnimIdle;
@@ -34,16 +35,17 @@ public:
 #include "../../include/NiRenderer.h"
 #include "../../include/NiDX9Renderer.h"
 #include "../../include/NiSourceTexture.h"
+#include "../../include/BSShaderTextureDefaults.h"
 #include "../../include/NiPixelFormat.h"
 #include "../../include/NiPixelData.h"
 #include "../../include/NiMemObject.h"
 #include "../../include/BSShaderAccumulator.h"
+#include "../../include/BSShaderCamera.h"
 #include "../../include/BSCullingProcess.h"
 #include "../../include/NiDX9TextureData.h"
 
-extern NiCamera* DAT_011f917c;
-extern void* DAT_011fa050;
-extern void* DAT_011fa054;
+NiFixedString* DAT_011fa050 = nullptr;
+NiFixedString* DAT_011fa054 = nullptr;
 extern MemoryManager g_memoryManager;
 void BSShaderManager_SetCurrentAccumulator(BSShaderAccumulator* apAccum);
 
@@ -84,7 +86,7 @@ void BSShaderUtil::SetRenderCamera(NiCamera* apCamera, BSShaderAccumulator* apAc
     if (NiRenderer::ms_pRenderer && apCamera)
     {
         NiRenderer::ms_pRenderer->SetCurrentCamera(apCamera);
-        DAT_011f917c = apCamera;
+        BSShaderCamera::current = apCamera;
         BSShaderManager_SetCurrentAccumulator(apAccumulator);
         apAccumulator->StartAccumulating(apCamera);
         // The shared accumulator does not yet declare the callbacks at 0xa8 and 0xac.
@@ -181,14 +183,6 @@ void BSShaderManager_SetCurrentAccumulator(BSShaderAccumulator* apAccum)
     g_spCurrentAccumulator = reinterpret_cast<NiRefObject*>(apAccum);
 }
 
-// The shared renderer lacks this setter; retain only its member-call ABI.
-struct RendererAccumulatorCall
-{
-    void NiTexturingProperty_Map_SetTexture(NiRefObject* pkTexture);
-};
-extern NiRenderer* DAT_011f4748;
-void __cdecl BSShaderManager_SetAccumulator(NiRefObject* apAccum);
-
 // Slot18 has not yet acquired its camera/object signature in the shared header.
 inline void SetSortingCamera(BSCullingProcess* process, void* camera, void* object, int flags)
 {
@@ -220,13 +214,12 @@ inline void* NextObject(void*& position)
 // pdb locals: spaccum, prenderer, iter, pscene, pnextscene
 void __cdecl BSShaderUtil_AccumulateSceneList(void* apCamera, NiTPointerList<void*>& aSceneList, BSCullingProcess* aCuller)
 {
-    if (!DAT_011f4748 || !apCamera)
+    if (!NiRenderer::ms_pRenderer || !apCamera)
         return;
 
-    NiPointer<NiRefObject> spRetainedObject = *reinterpret_cast<NiPointer<NiRefObject>*>(&DAT_011f4748->m_spAccum);
-    reinterpret_cast<RendererAccumulatorCall*>(DAT_011f4748)->NiTexturingProperty_Map_SetTexture(
-        reinterpret_cast<NiPointer<NiRefObject>&>(aCuller->m_acRendererDataA));
-    BSShaderManager_SetAccumulator(reinterpret_cast<NiPointer<NiRefObject>&>(aCuller->m_acRendererDataA));
+    NiPointer<NiAccumulator> spRetainedObject(NiRenderer::ms_pRenderer->GetAccumulator());
+    NiRenderer::ms_pRenderer->SetAccumulator(aCuller->m_acRendererDataA.m_pObject);
+    BSShaderManager::SetAccumulator(static_cast<BSShaderAccumulator*>(aCuller->m_acRendererDataA.m_pObject));
 
     void* kPos = aSceneList.GetHeadPos();
     if (kPos)
@@ -250,16 +243,13 @@ void __cdecl BSShaderUtil_AccumulateSceneList(void* apCamera, NiTPointerList<voi
 
 namespace fnv_00b6bbd0 {
 
-void _memmove(void* destination, const void* source, unsigned int size);
 
 extern NiDX9Renderer* DAT_011f4748;
-extern unsigned char DAT_011f4448;
-extern bool DAT_011a9595;
-extern NiTexture::TextureFormatPreferences DAT_011a9598;
+extern "C" unsigned char DAT_011f4448;
+bool DAT_011a9595 = true; // PC: whether the converted texture has multiple mip levels
 int FUN_00e7bd20(const NiPixelFormat*);
 HRESULT __stdcall D3DXLoadSurfaceFromSurface_00ee6de6(IDirect3DSurface9*, const PALETTEENTRY*, const RECT*, IDirect3DSurface9*,
                                const PALETTEENTRY*, const RECT*, DWORD, D3DCOLOR);
-NiTexture* NiSourceTexture_Create(NiPixelData*, void*, NiTexture::TextureFormatPreferences*);
 
 // Converts a NiTexture to a supported D3D format by copying each mip level and swapping RGB bytes when needed, then builds a new NiTexture from the result.
 // @fnv 0x00b6bbd0
@@ -316,7 +306,7 @@ NiTexture* BSShaderUtil_ConvertTexture(NiTexture* apTex, const NiPixelFormat* ar
         destinationSurface->LockRect(&lockedRect, 0, 0);
         if (d3dFormat == 21)
         {
-            _memmove(pixels->m_pucPixels + pixels->m_puiOffsetInBytes[level], lockedRect.pBits,
+            std::memmove(pixels->m_pucPixels + pixels->m_puiOffsetInBytes[level], lockedRect.pBits,
                      pixels->m_puiHeight[level] * lockedRect.Pitch);
             unsigned char* pPixelData = pixels->m_pucPixels + pixels->m_puiOffsetInBytes[level];
             unsigned int bytes = pixels->m_puiWidth[level] * pixels->m_puiHeight[level] * 4;
@@ -333,7 +323,7 @@ NiTexture* BSShaderUtil_ConvertTexture(NiTexture* apTex, const NiPixelFormat* ar
             unsigned int rows = pixels->m_puiHeight[level];
             if (rows < 4)
                 rows = 4;
-            _memmove(pPixelData, lockedRect.pBits, (rows * lockedRect.Pitch) / 4);
+            std::memmove(pPixelData, lockedRect.pBits, (rows * lockedRect.Pitch) / 4);
         }
         destinationSurface->UnlockRect();
         destinationSurface->Release();
@@ -342,8 +332,7 @@ NiTexture* BSShaderUtil_ConvertTexture(NiTexture* apTex, const NiPixelFormat* ar
     destination->Release();
     unsigned char oldFlag = DAT_011f4448;
     DAT_011f4448 = 0;
-    void* pvGlobalData = *(void**)DAT_011fa050;
-    NiTexture* pResultTexture = NiSourceTexture_Create(pixels, pvGlobalData, &DAT_011a9598);
+    NiTexture* pResultTexture = NiSourceTexture::Create(pixels, DAT_011fa050->m_kHandle, DAT_011a9598);
     DAT_011a9595 = levels > 1;
     DAT_011f4448 = oldFlag;
     return pResultTexture;

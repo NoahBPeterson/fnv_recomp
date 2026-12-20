@@ -1,6 +1,8 @@
 // gamebryo2.2/corelibs/nianimation/nisingleinterpcontroller.cpp: single-interpolator controllers (20 functions)
 
 #include "../../../../include/BSMultiTargetTreadTransfController.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiSingleInterpController.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiObjectNET.h"
@@ -61,12 +63,11 @@ void* __fastcall NiInterpController_NiInterpController(void* pThis)
     return pThis;
 }
 
-extern const char* const g_011f36ec_arg1;
 
 // @fnv 0x00a38e20
 const NiRTTI* NiSingleInterpController::GetRTTI() const
 {
-    return reinterpret_cast<const NiRTTI*>(&g_011f36ec_arg1);
+    return &NiControllerTypes::SingleInterp;
 }
 
 // @fnv 0x00a38e30
@@ -77,13 +78,12 @@ NiInterpolator* NiSingleInterpController::GetInterpolator(unsigned short usIndex
     return m_spInterpolator.m_pObject;
 }
 
-extern const char* const g_011f36bc_arg1;
 
 // @fnv 0x00a2f8e0
 // src: COMMUNITY 0x00a2f8e0
-const NiRTTI* __fastcall NiInterpController_GetRTTI(const NiInterpController*)
+const NiRTTI* NiInterpController::GetRTTI() const
 {
-    return reinterpret_cast<const NiRTTI*>(&g_011f36bc_arg1);
+    return &NiControllerTypes::Interp;
 }
 
 // @fnv 0x00a38df0
@@ -125,8 +125,6 @@ void NiSingleInterpController::SaveBinary(NiStream& kStream)
     kStream.SaveLinkID(reinterpret_cast<const NiObject*>(m_spInterpolator.m_pObject));
 }
 
-char* _FUN_00a7d330(char const*);
-extern char const* const g_011f36ec_arg1;
 // @fnv 0x00a390a0
 // pdb: NiSingleInterpController::GetViewerStrings | NiSingleInterpController.obj | retail, upstream name already matches, high
 // pdb params: pkStrings
@@ -134,7 +132,7 @@ void NiSingleInterpController::GetViewerStrings(NiViewerStringsArray* strings)
 {
     StrArr* pkStrings = reinterpret_cast<StrArr*>(strings);
     reinterpret_cast<void(__thiscall*)(NiInterpController*, StrArr*)>(&FUN_00a2f980)(this, pkStrings);
-    char* psz = _FUN_00a7d330(g_011f36ec_arg1);
+    char* psz = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::SingleInterp.m_pcName);
     unsigned int uiIdx = pkStrings->m_usSize;
     if (uiIdx >= pkStrings->m_usMaxSize)
         pkStrings->SetSize(uiIdx + pkStrings->m_usGrowBy);

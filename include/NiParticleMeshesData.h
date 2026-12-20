@@ -17,11 +17,10 @@ class NiParticleMeshesData : public NiParticlesData
     virtual void SaveBinary(NiStream&);
     virtual bool IsEqual(NiObject*) const;
     virtual void GetViewerStrings(NiViewerStringsArray*);
-    virtual void vf35();
+    void SetActiveVertexCount(unsigned short count) override;
     virtual void vf41(unsigned short);
 
     void LoadBinary_00a98a10(NiStream&);
-    void SetActiveVertexCount(unsigned short);
     bool RegisterStreamables_00a98a80(NiStream&);
     void SaveBinary_00a98ab0(NiStream&);
     void LinkObject_00a98d60(NiStream&);

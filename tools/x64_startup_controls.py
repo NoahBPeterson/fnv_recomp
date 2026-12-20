@@ -87,7 +87,7 @@ def port_user_options(source):
     source = source.replace('struct FUN_007d6160_shell\n{', 'struct FUN_007d6160_shell : StartMenu\n{')
     source = source.replace('AdvanceCounter((int*)((char*)this + 0x1c8));', 'AdvanceCounter(&unk1c8);')
     source = replace_region(source, '            reinterpret_cast<WheelAction*>(\n',
-                            '            reinterpret_cast<StartMenu_Wrap*>(DAT_011daac0)->StartMenu_SetFlag',
+                            '            DAT_011daac0->SetFlag(StartMenu::FLAG_OPTIONS_DIRTY, true);',
                             '            FnvInput::ResetBindings(DAT_011daac0->unk1c8);\n')
     source = replace_region(source, 'struct ConfigEntry\n{', 'struct MenuSetting\n{', '''
 static void DisplayOption(StartMenu& menu, StartMenu::UserOption* option, Tile* tile);

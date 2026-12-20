@@ -3,6 +3,7 @@
 
 
 #include "nifile_packet.h"
+#include "../../../../include/NiPath.h"
 // The dispatch helper retains the original unoptimized request construction.
 
 void __cdecl ReadFileData();
@@ -167,7 +168,6 @@ extern "C" int __cdecl strcpy_s(char* dst, unsigned int size, const char* src);
 
 extern bool(__cdecl* DAT_011ac230)(const char*);
 extern bool(__cdecl* DAT_011ac22c)(const char*);
-void __cdecl fnv_StandardizeFilePath(char*);
 
 // @fnv 0x00aa1bb0
 // src: COMMUNITY 0x00aa1bb0
@@ -184,7 +184,7 @@ bool __cdecl NiFile_CreateDirectoryRecursive(const char* pcFullPath)
 
     char acPath[0x104];
     strcpy_s(acPath, 0x104, pcFullPath);
-    fnv_StandardizeFilePath(acPath);
+    NiPath_Standardize(acPath);
 
     unsigned int n = 0;
     if (acPath[1] == ':')

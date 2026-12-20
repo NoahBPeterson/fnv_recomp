@@ -2,6 +2,7 @@
 // src/bsshader/precipitationshader.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/precipitationshader.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiPoint3.h"
@@ -105,13 +106,12 @@ template <class T> inline NiPointer<T>::operator T*() const
     return m_pObject;
 }
 
-extern "C" void* g_012005c0;
 
 // @fnv 0x00bb0540
 // src: XBOX_PDB 0x00bb0540
-void* __cdecl PrecipitationShader_GetRTTI()
+const NiRTTI* __cdecl PrecipitationShader_GetRTTI()
 {
-    return &g_012005c0;
+    return &NiShaderTypes::PrecipitationShader;
 }
 
 extern void* PrecipitationShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012005fc (old: DAT_012005fc/g_012005fc)

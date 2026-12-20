@@ -18,7 +18,7 @@
 #include "../include/NiNode.h"
 #include "../include/Tile.h"
 #include "../include/AnimIdle.h"
-#include "../include/GO.h"
+#include "../include/TESObjectCELL.h"
 #include "../include/GameTimerRecord.h"
 #include "../include/AutoMemContext.h"
 #include "../include/SettingT_GameSettingCollection_.h"
@@ -29,6 +29,7 @@
 
 #include "../include/MEM_CONTEXT.h"
 #include "../include/BGSTerrainManager.h"
+#include "../include/BGSTerrainChunkList.h"
 #include "../include/BGSTerrainNode.h"
 
 // Shared DistantTreeBlockLocal_006fe330 is 0x35 bytes; the game allocates 0x4C at 0x006FE3D1.
@@ -46,8 +47,9 @@ class DistantTreeBlockLocal_006fe330
     void Attach();
 };
 class BGSTerrainManager;
-class BGSTerrainChunk;
-class BGSDistantObjectBlock;
+#include "../include/BGSTerrainChunk.h"
+#include "../include/BGSDistantObjectBlock.h"
+#include "../include/BSSegmentedTriShape.h"
 
 
 extern SettingT_GameSettingCollection_ fSplitDistanceMult;
@@ -214,11 +216,8 @@ void FUN_006fd750::Unload()
     }
 }
 
-extern int DAT_011d8670;
-
 // @fnv 0x006fd8e0
-// src: COMMUNITY 0x006fd8e0
-int __cdecl BGSTerrainManager_GetActive()
+BGSTerrainManager* BGSTerrainManager::GetActiveManager()
 {
     return DAT_011d8670;
 }
@@ -306,36 +305,16 @@ void FUN_006fd980_shell::BGSTerrainNode_UnloadDataRecurse(int aeDataToUnload)
     }
 }
 
-struct FUN_006fe280_shell
-{
-    int f0;
-    GO m;
-    NiObj* GetNiObj(bool b);
-};
-// Returns a NiObj pointer: a null-initialized GO when b is true, otherwise the stored m member.
 // @fnv 0x006fe280
-NiObj* FUN_006fe280_shell::GetNiObj(bool abNull)
+NiAVObject* BGSDistantObjectBlock::GetMesh(bool stingerVersion)
 {
-    return (abNull ? GO(0) : m);
+    return stingerVersion ? nullptr : mesh.m_pObject;
 }
 
-struct FUN_006ff0a0
-{
-    bool Chk(int idx);
-};
-struct Ent
-{
-    int a;
-    void* b;
-    int c;
-    int d;
-    int e;
-};
-// Returns true when the Ent at index idx in the array at this+0xc4 has a null b pointer.
 // @fnv 0x006ff0a0
-bool FUN_006ff0a0::Chk(int aiIndex)
+bool BSSegmentedTriShape::IsSegmentEmpty(unsigned int index) const
 {
-    return (*(Ent**)((char*)this + 0xc4))[aiIndex].b == 0;
+    return segments[index].count == 0;
 }
 
 struct FUN_006ff210_shell
@@ -590,11 +569,10 @@ struct ClearFlagHolder
     char cUnk0C;
     bool bActive;
 };
-int __cdecl BGSTerrainManager_GetActive();
 
 struct FUN_006fd7b0_Owner
 {
-    int m_uiClearFlags;
+    BGSTerrainManager* manager;
     int unk04;
     int unk08;
     bool bInitialized;
@@ -631,7 +609,7 @@ void FUN_006fd7b0_Owner::ClearSelectedParts(unsigned int auiFlags)
 {
     if (bInitialized && pPartA && (auiFlags & 1))
     {
-        if (!bCheckOwner || m_uiClearFlags != BGSTerrainManager_GetActive() || auiFlags == 7)
+        if (!bCheckOwner || manager != BGSTerrainManager::GetActiveManager() || auiFlags == 7)
         {
             delete pPartA;
             pPartA = 0;
@@ -760,8 +738,6 @@ struct TerrainUpdate
     void ClearSelectedParts(int);
     void BGSTerrainNode_UnloadDataRecurse(int);
     WorldRefUpdate* Get();
-    bool BGSTerrainNode_CheckIntersectsLoadedRange();
-    void UpdateVisibility(SceneUpdate*);
 };
 // Recursively updates a terrain node: decides split vs geometry state, creates or refreshes its chunk, and updates child nodes and scene objects.
 // @fnv 0x006fdaa0
@@ -825,20 +801,23 @@ void TerrainUpdate::UpdateTerrainNode(void* arg, bool update)
                     children[unloadIndex4]->BGSTerrainNode_UnloadDataRecurse(1);
             childrenLoaded = false;
         }
-        if (oldRoot && Get()->Get() != g_TES->GetHitSound())
+        auto* terrainNode = reinterpret_cast<BGSTerrainNode*>(this);
+        if (oldRoot && Get()->Get() != g_TES->pWorldSpace)
         {
-            TESWorldSpace* worldVal = g_TES->GetHitSound();
-            if (worldVal->GetParentUseFlag(TESWorldSpace::PU_LOD) && !worldVal->GetParentUseFlag(TESWorldSpace::PU_LAND) && BGSTerrainNode_CheckIntersectsLoadedRange())
-                oldRoot->FUN_00450f90(true);
+            TESWorldSpace* worldVal = g_TES->pWorldSpace;
+            if (worldVal->GetParentUseFlag(TESWorldSpace::PU_LOD) && !worldVal->GetParentUseFlag(TESWorldSpace::PU_LAND) &&
+                terrainNode->BGSTerrainNode_CheckIntersectsLoadedRange())
+                reinterpret_cast<NiAVObject*>(oldRoot)->SetAppCulled(true);
         }
         if (update && chunk)
         {
-            SceneUpdate* geometryB = chunk->GetMenuRoot();
-            SceneUpdate* objects3 = chunk->GetObject3D();
-            if (geometryB)
-                UpdateVisibility(geometryB->CastNode(0));
-            if (objects3)
-                UpdateVisibility(objects3->CastNode(0));
+            auto* current = reinterpret_cast<BGSTerrainChunk*>(chunk);
+            NiAVObject* water = current->water.m_pObject;
+            NiAVObject* reflection = current->reflectiveWater.m_pObject;
+            if (water)
+                terrainNode->UpdateWaterVisibility(water->IsSegmentedTriShape(), false);
+            if (reflection)
+                terrainNode->UpdateWaterVisibility(reflection->IsSegmentedTriShape(), false);
         }
     }
 }
@@ -909,69 +888,40 @@ void TerrainNodeX::BGSTerrainNode_UpdateTrees(int aViewPosition)
     }
 }
 
-namespace fnv_006ff0d0 {
-extern TES* g_TES;
-
-class TerrainVisibility
+static void UpdateLoadedSegments(BSSegmentedTriShape* shape, TESWorldSpace* world, unsigned int level,
+                                 short baseX, short baseY, bool requireFade)
 {
-  public:
-    unsigned int GetCount();
-    bool Chk(int idx);
-    void Hide(unsigned int idx);
-    void Show(unsigned int idx);
-    void Finish();
-    void Reset();
-};
-
-class TerrainNodeX
-{
-  public:
-    void* pManager;
-    unsigned int iLevel;
-    short m_sX;
-    short m_sY;
-    bool IsReady();
-    void UpdateVisibility(TerrainVisibility* pVisArg, int unused);
-};
-
-// @fnv 0x006ff0d0
-// pdb: BGSTerrainNode::UpdateWaterVisibility | BGSTerrainNode.obj | debug, call graph, low
-// pdb params: apWater, abDebugOutput
-// pdb locals: psegments, pactualWorld, x, y, pcell, isegment, icellx, icelly
-void TerrainNodeX::UpdateVisibility(TerrainVisibility* pVisibility, int unused)
-{
-    TESWorldSpace* pWorld = g_TES->GetParentWorldSpace();
-    TerrainVisibility* pVis3 = pVisibility;
-    if (pVis3)
+    for (unsigned int x = 0; x < level; ++x)
     {
-        if (IsReady())
+        for (unsigned int y = 0; y < level; ++y)
         {
-            for (unsigned int i = 0; i < iLevel; i++)
+            const unsigned int index = level * x + y;
+            if (index < shape->GetSegmentCount())
             {
-                for (unsigned int j_ = 0; j_ < iLevel; j_++)
-                {
-                    if (iLevel * i + j_ < pVis3->GetCount())
-                    {
-                        int x5 = m_sX + i;
-                        int y3 = m_sY + j_;
-                        unsigned int idx5 = iLevel * i + j_;
-                        TESObjectCELL* pCell4 = pWorld->GetCellAtGridPosition(x5, y3);
-                        if (!pVis3->Chk(idx5) && g_TES->IsCellBuffered(pCell4, true))
-                            pVis3->Hide(idx5);
-                        else
-                            pVis3->Show(idx5);
-                    }
-                }
+                auto* cell = world->GetCellAtGridPosition(static_cast<int>(baseX) + static_cast<int>(x),
+                                                          static_cast<int>(baseY) + static_cast<int>(y));
+                if (!shape->IsSegmentEmpty(index) && g_TES->IsCellBuffered(cell, true) &&
+                    (!requireFade || cell->GetLODFadeState()))
+                    shape->DisableEntry(index);
+                else
+                    shape->SetEntryActive(index);
             }
-            pVis3->Finish();
-        }
-        else
-        {
-            pVis3->Reset();
         }
     }
+    shape->FinalizeEntries();
 }
-}  // namespace fnv_006ff0d0
+
+// @fnv 0x006ff0d0
+void BGSTerrainNode::UpdateWaterVisibility(BSSegmentedTriShape* water, bool /*debugOutput*/)
+{
+    TESWorldSpace* world = g_TES->pWorldSpace;
+    if (!water)
+        return;
+    if (BGSTerrainNode_CheckIntersectsLoadedRange())
+        UpdateLoadedSegments(water, world, iLevel, m_sX, m_sY, false);
+    else
+        water->ResetRecordSelection();
+}
 
 extern "C" char DAT_0106e4e0;
 struct Thread006f
@@ -988,14 +938,8 @@ struct FUN_006f5160
     char data[0x2c];
     FUN_006f5160(Node006f*, int, unsigned short, unsigned short, bool);
     ~FUN_006f5160();
-    void* GetNiObj(bool);
-    unsigned char FUN_00529ea0();
-    void BGSDistantObjectBlock_Attach();
-    unsigned char GetByteAtOffset35();
     void ResetAndCreateTask(Ret006f*, int, unsigned short, unsigned short);
     void BGSDistantObjectBlock_SwitchToHigh(Ret006f*, int, unsigned short, unsigned short);
-    unsigned char GetField24();
-    void BGSDistantObjectBlock_Detach();
     void* FUN_006fd920(unsigned);
 };
 struct Node006f
@@ -1004,13 +948,12 @@ struct Node006f
     int f4;
     unsigned short f8, fa;
     int fc, f10;
-    FUN_006f5160* block;
+    BGSDistantObjectBlock* block;
     int f18, f1c;
     Node006f* children[4];
     unsigned FUN_00726070();
     bool BGSTerrainNode_ShouldLoadBlock(int);
     bool BGSTerrainNode_ShouldLoadBlockLowPriority(int);
-    void BGSTerrainNode_UpdateBlockVisibility(bool);
     Ret006f* Modelloader_GetReferencedThis();
     void UpdateBlock(int, bool);
 };
@@ -1025,28 +968,28 @@ void Node006f::UpdateBlock(int a, bool abFlag)
             bool flag = BGSTerrainNode_ShouldLoadBlockLowPriority(a);
             if (!block)
             {
-                block = new FUN_006f5160(this, f4, f8, fa, flag);
+                block = reinterpret_cast<BGSDistantObjectBlock*>(new FUN_006f5160(this, f4, f8, fa, flag));
             }
-            else if (block && block->GetNiObj(false))
+            else if (block->mesh.m_pObject)
             {
-                if (block->FUN_00529ea0())
-                    block->BGSDistantObjectBlock_Attach();
+                if (block->completed)
+                    block->Attach();
                 if (abFlag)
-                    BGSTerrainNode_UpdateBlockVisibility(false);
+                    reinterpret_cast<BGSTerrainNode*>(this)->BGSTerrainNode_UpdateBlockVisibility(false);
             }
             if (block)
             {
-                if (block->GetByteAtOffset35() && flag)
-                    block->ResetAndCreateTask(Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis(), f4, f8, fa);
-                else if (!block->GetByteAtOffset35() && !flag)
-                    block->BGSDistantObjectBlock_SwitchToHigh(Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis(), f4, f8, fa);
+                if (block->IsHighPriority() && flag)
+                    reinterpret_cast<FUN_006f5160*>(block)->ResetAndCreateTask(Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis(), f4, f8, fa);
+                else if (!block->IsHighPriority() && !flag)
+                    reinterpret_cast<FUN_006f5160*>(block)->BGSDistantObjectBlock_SwitchToHigh(Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis(), f4, f8, fa);
             }
-            if (block->GetField24())
-                block->BGSDistantObjectBlock_Detach();
+            if (block->highPriorityFailed)
+                block->Detach();
         }
         else if (block)
         {
-            delete block;
+            delete reinterpret_cast<FUN_006f5160*>(block);
             block = 0;
         }
     }
@@ -1060,123 +1003,31 @@ void Node006f::UpdateBlock(int a, bool abFlag)
     }
 }
 
-struct NodeObj
-{
-    bool PathingRequestCover_GetSortDistanceFromTarget();
-};
-struct GridObj
-{
-    unsigned int GetFlagOrValue();
-    bool FUN_006ff0a0(int idx);
-    void DisableEntry(int idx);
-    void SetEntryActive(int idx);
-    void FinalizeEntries();
-    void ResetRecordSelection();
-};
-struct ObjA
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual GridObj* v10();
-};
-struct BlockObj
-{
-    ObjA* GetNiObj(int a);
-    void* GetSelectedValue(int a);
-    void* GetSelectedValue(int a, int b, int c, int d);
-    void UpdateLodVisibility(void* p);
-    void VisitNodeTree(void* p);
-};
-extern TES* DAT_011dea10;
-struct FeeNode
-{
-    int f00;
-    unsigned int count;
-    short baseX;
-    short baseY;
-    char f0C;
-    char f0D;
-    short f0E;
-    void* pChunk;
-    BlockObj* pBlock;
-    bool BGSTerrainNode_CheckIntersectsLoadedRange();
-    void BGSTerrainNode_UpdateBlockVisibility(int abDebugOutput);
-};
 // @fnv 0x006fee90
 // src: COMMUNITY 0x006fee90
 // pdb: BGSTerrainNode::UpdateBlockVisibility | BGSTerrainNode.obj | retail, upstream name already matches, high
 // pdb params: abDebugOutput
 // pdb locals: pactualWorld, psegments, x, y, pcell, isegment, icellx, icelly
-void FeeNode::BGSTerrainNode_UpdateBlockVisibility(int abDebugOutput)
+void BGSTerrainNode::BGSTerrainNode_UpdateBlockVisibility(bool /*debugOutput*/)
 {
-    TESWorldSpace* getter5 = DAT_011dea10->GetParentWorldSpace();
-    GridObj* grid;
-    if (pBlock)
+    TESWorldSpace* world = g_TES->pWorldSpace;
+    if (pBlock && pBlock->GetMesh(false))
     {
-        if (pBlock->GetNiObj(0))
+        auto* shape = pBlock->GetMesh(false)->IsSegmentedTriShape();
+        if (BGSTerrainNode_CheckIntersectsLoadedRange())
         {
-            grid = pBlock->GetNiObj(0)->v10();
-            if (BGSTerrainNode_CheckIntersectsLoadedRange())
-            {
-                if (grid)
-                {
-                    unsigned int i;
-                    for (i = 0; i < count; i++)
-                    {
-                        unsigned int j_;
-                        for (j_ = 0; j_ < count; j_++)
-                        {
-                            if ((unsigned int)(count * i + j_) < grid->GetFlagOrValue())
-                            {
-                                int x4 = baseX + i;
-                                int y3 = baseY + j_;
-                                int idx4 = count * i + j_;
-                                NodeObj* node = reinterpret_cast<NodeObj*>(getter5->GetCellAtGridPosition(x4, y3));
-                                if (!grid->FUN_006ff0a0(idx4) && DAT_011dea10->FUN_004511e0(reinterpret_cast<TESObjectCELL*>(node), 1) &&
-                                    node->PathingRequestCover_GetSortDistanceFromTarget())
-                                {
-                                    grid->DisableEntry(idx4);
-                                }
-                                else
-                                {
-                                    grid->SetEntryActive(idx4);
-                                }
-                            }
-                        }
-                    }
-                    grid->FinalizeEntries();
-                }
-            }
-            else
-            {
-                if (grid)
-                {
-                    grid->ResetRecordSelection();
-                }
-            }
+            if (shape)
+                UpdateLoadedSegments(shape, world, iLevel, m_sX, m_sY, true);
         }
+        else if (shape)
+            shape->ResetRecordSelection();
     }
-    if (pBlock)
+    if (pBlock && pBlock->GetNode(true))
     {
-        if (pBlock->GetSelectedValue(1))
-        {
-            if (BGSTerrainNode_CheckIntersectsLoadedRange())
-            {
-                pBlock->UpdateLodVisibility(
-                    pBlock->GetSelectedValue(1, count, (unsigned short)baseX, (unsigned short)baseY));
-            }
-            else
-            {
-                pBlock->VisitNodeTree(pBlock->GetSelectedValue(1));
-            }
-        }
+        if (BGSTerrainNode_CheckIntersectsLoadedRange())
+            pBlock->UpdateStingerVisibility(pBlock->GetNode(true), static_cast<int>(iLevel),
+                                             static_cast<unsigned short>(m_sX), static_cast<unsigned short>(m_sY));
+        else
+            pBlock->EnableAllStingerVisibility(pBlock->GetNode(true));
     }
 }

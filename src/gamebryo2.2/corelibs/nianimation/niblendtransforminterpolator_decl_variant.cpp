@@ -168,7 +168,6 @@ const char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* pcText);
 void __stdcall NiBlendTransformInterpolator_GetViewerStrings(AGViewerStrings* pkStrings);
 
 extern const float DAT_01015f5c;
-extern const float DAT_0109696c;
 extern const double DAT_010241b0;
 // The rotation part of NiQuatTransform (qx..qw) copied as plain words, as the POD assignment does.
 struct QuatWords
@@ -188,7 +187,7 @@ bool NiBlendTransformInterpolator::StoreSingleValue(float fTime, NiObjectNET* pk
 {
     if (m_uFlags & 1)
         fTime = m_fSingleTime;
-    if (fTime == DAT_0109696c)
+    if (fTime == NiBlendInterpolator::INVALID_TIME)
     {
         Invalidate850(kValue);
         return false;
@@ -198,7 +197,7 @@ bool NiBlendTransformInterpolator::StoreSingleValue(float fTime, NiObjectNET* pk
         if (kValue.qy != DAT_010241b0)
         {
             NiQuaternion rotation = *reinterpret_cast<NiQuaternion*>(&kValue.m_kRotate);
-            rotation.Normalize();
+            rotation.MakeUnitLength();
             *reinterpret_cast<QuatWords*>(&kValue.m_kRotate) = *reinterpret_cast<QuatWords*>(&rotation);
         }
         return true;

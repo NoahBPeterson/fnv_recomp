@@ -11,6 +11,7 @@
 #include "../../../include/NavMeshTriangle.h"
 #include "../../../include/NavMeshPtr.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/NiPoint3.h"
 #include "../../../include/PathingLocation.h"
 #include "../../../include/PathingLOSMap.h"
@@ -34,7 +35,16 @@ public:
 #endif
 
     PodPoint3 operator+(const PodPoint3& other) const;
-    PodPoint3 operator-(const PodPoint3& other) const;
+    // PC 00439EF0, used at the four displacement calculations in ExpandNeighbors.
+    // Keep this local type's arithmetic independent of the bounds renderer.
+    PodPoint3 operator-(const PodPoint3& other) const
+    {
+        PodPoint3 result;
+        result.x = x - other.x;
+        result.y = y - other.y;
+        result.z = z - other.z;
+        return result;
+    }
     PodPoint3 operator-() const;
     PodPoint3 operator*(float scalar) const;
     float operator*(const PodPoint3& other) const;
@@ -52,7 +62,6 @@ public:
     PodPoint3 SubtractIntoVector(const PodPoint3& other) const;
     void SubtractIntoVector();
     PodPoint3 FUN_004b3800(const PodPoint3& pt) const;
-    void Unitize_004a0c10();
     float FUN_00457910();
     float FUN_00457990() const;
     double FUN_004a7290();
@@ -450,8 +459,8 @@ unsigned char PathSearch::ExpandNeighbors(NodeCost* apNode, FlagCollection* apRe
                                             {
                                                 PodPoint3 vecDirectionB =
                                                     reinterpret_cast<const PodPoint3&>(originPos) - candidatePoint;
-                                                vecDirectionA.Unitize_004a0c10();
-                                                vecDirectionB.Unitize_004a0c10();
+                                                FnvMath::UnitizeComponents(vecDirectionA.x, vecDirectionA.y, vecDirectionA.z);
+                                                FnvMath::UnitizeComponents(vecDirectionB.x, vecDirectionB.y, vecDirectionB.z);
                                                 cost *= 1.0f - vecDirectionA.DotProduct(vecDirectionB);
                                                 cost = BSMAX_00404010(cost, 0.0f);
                                             }

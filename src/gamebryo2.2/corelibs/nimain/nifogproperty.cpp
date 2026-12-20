@@ -151,7 +151,7 @@ void* __cdecl Object_DispatchCommandFour(unsigned int bytes);
 extern void* NiFogPropertyVTable[];
 __forceinline void ConstructFogPropertyInPlace(NiFogProperty* property)
 {
-    property->NiProperty::NiProperty();
+    new (property) NiObjectNET;
     *reinterpret_cast<void**>(property) = NiFogPropertyVTable;
     property->m_kColor.NiColor::NiColor(0.0f, 0.0f, 0.0f);
     property->m_uFlags = 0;
@@ -173,18 +173,12 @@ NiFogProperty* __cdecl CreateNiFogProperty()
     return 0;
 }
 
-struct EqBase
-{
-    bool __thiscall NiSequenceStreamHelper_IsEqual(NiObject* pObject);
-};
-
 // @fnv 0x00a9a030
 bool __thiscall FogPropertyRoutines::IsEqual(NiFogProperty* other)
 {
     NiFogProperty* self = reinterpret_cast<NiFogProperty*>(this);
-    EqBase* base = reinterpret_cast<EqBase*>(this);
 
-    if (base->NiSequenceStreamHelper_IsEqual(reinterpret_cast<NiObject*>(other)))
+    if (self->NiProperty::IsEqual(other))
     {
         volatile unsigned char* ownFlags = reinterpret_cast<volatile unsigned char*>(&self->m_uFlags);
         unsigned char* otherFlags = reinterpret_cast<unsigned char*>(&other->m_uFlags);

@@ -388,23 +388,6 @@ bool BGSDestructibleObjectForm::HasValidStages()
     return false;
 }
 
-struct FUN_00476980_S
-{
-    void FUN_004769c0(int, int);
-    FUN_00476980_S* NiMatrix3_NiMatrix3(int a, int b, int c);
-};
-// @fnv 0x00476980
-// src: COMMUNITY 0x00476980
-// pdb: NiMatrix3::NiMatrix3 | BGSDestructibleObjectForm.obj | debug, call graph, medium
-// pdb params: col0, col1, col2
-FUN_00476980_S* FUN_00476980_S::NiMatrix3_NiMatrix3(int aiValue0, int aiValue1, int aiValue2)
-{
-    FUN_004769c0(0, aiValue0);
-    FUN_004769c0(1, aiValue1);
-    FUN_004769c0(2, aiValue2);
-    return this;
-}
-
 void __fastcall _ref_006815c0(void*);
 
 struct _dummy_476a80

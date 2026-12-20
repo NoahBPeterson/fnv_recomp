@@ -1,6 +1,10 @@
 #include "nishaderregisterstream.h"
+#include "nigeometrybufferdata.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiDX9Renderer.h"
+#include "../../../../include/NiDX9VertexBufferManager.h"
+#include "../../../../include/NiGeometryBufferData.h"
+#include "../../../../include/NiGeometryGroup.h"
 #include "../../../../include/NiRTTI.h"
 #include <d3d9.h>
 #include <limits.h>
@@ -245,4 +249,126 @@ IDirect3DVertexDeclaration9* NiDX9ShaderDeclaration::GetD3DDeclaration()
         return nullptr;
     m_bModified = false;
     return m_hVertexDecl;
+}
+
+void __fastcall SetVertexDeclaration(NiGeometryBufferData*, int, COMUnknownInterface*);
+bool __stdcall NiDX9VertexBufferManager_AllocateBufferSpace(NiGeometryBufferData*, unsigned int);
+struct SkinProcessor767 { void NiSkinInstance_Deform(void*,void*,unsigned,char*,char*,char*,char*,unsigned); };
+
+#if !defined(_WIN64)
+static_assert(offsetof(NiGeometryBufferData, m_bIsInitialized) == 0x14);
+static_assert(offsetof(NiGeometryBufferData, m_uiRegisterStreamCount) == 0x20);
+static_assert(offsetof(NiGeometryBufferData, m_puiVertexStrides) == 0x24);
+static_assert(offsetof(NiGeometryBufferData, m_ppkVertexBuffers) == 0x28);
+static_assert(offsetof(NiGeometryData, m_pkBuffData) == 0x34);
+static_assert(offsetof(NiSkinPartition::Partition, m_usVertices) == 0x1c);
+static_assert(offsetof(NiSkinPartition::Partition, m_pkBuffData) == 0x28);
+#endif
+
+// @fnv 0x00e76770
+NiVBChip* NiDX9ShaderDeclaration::CreateVertexBufferChip(NiGeometryData* geometry, NiSkinInstance* instance,
+    NiSkinPartition::Partition* partition, unsigned int mask, NiVBChip* oldBuffer, unsigned int stream,
+    char* destination, bool flag, unsigned int extra)
+{
+    const unsigned short count = partition ? partition->m_usVertices : geometry->GetActiveVertexCount();
+    if (!count)
+        return oldBuffer;
+
+    IDirect3DVertexDeclaration9* declaration = nullptr;
+    unsigned int streamCount = 0;
+    if (!GenerateVertexParameters(&declaration, &streamCount) || stream >= streamCount)
+        return nullptr;
+
+    auto* data = static_cast<NiGeometryBufferData*>(partition ? partition->m_pkBuffData : geometry->m_pkBuffData);
+    if (!data)
+        return nullptr;
+    SetVertexDeclaration(data, 0, reinterpret_cast<COMUnknownInterface*>(declaration));
+    const auto& row = m_pkStreamEntries[stream];
+    if (stream < data->m_uiRegisterStreamCount)
+        data->m_puiVertexStrides[stream] = row.stride;
+    if (m_pkRenderer->UsesSoftwareVertexProcessing())
+        data->m_bIsInitialized = GetSoftwareVertexProcessing();
+
+    NiVBChip* chip = oldBuffer;
+    IDirect3DVertexBuffer9* locked = nullptr;
+    if (!destination)
+    {
+        if (!m_pkVBManager || !row.stride || row.stride > UINT_MAX / count)
+            return nullptr;
+        D3DVERTEXBUFFER_DESC desc{};
+        if (!chip || !chip->m_pkVB || FAILED(chip->m_pkVB->GetDesc(&desc)) || desc.Format != D3DFMT_VERTEXDATA ||
+            desc.Size < GetVertexStride(stream) * count)
+        {
+            if (stream >= data->m_uiRegisterStreamCount || !data->m_ppkVertexBuffers ||
+                !data->m_pkOwnerGroup || !NiDX9VertexBufferManager_AllocateBufferSpace(data, stream))
+                return nullptr;
+            chip = data->m_ppkVertexBuffers[stream];
+            mask = 0xfff;
+        }
+        if (!chip || !chip->m_pkVB || chip->m_uiSize < row.stride * count)
+            return nullptr;
+        locked = chip->m_pkVB;
+        destination = m_pkVBManager->LockVB(locked, chip->m_uiOffset, chip->m_uiSize, chip->m_uiLockFlags);
+        if (!destination)
+            return nullptr;
+    }
+
+    E7Skin skin{};
+    if (partition)
+    {
+        skin.weights = partition->m_pfWeights;
+        skin.indices = partition->m_pusVertexMap;
+        skin.packed = partition->m_pucBonePalette;
+        skin.components = partition->m_usBonesPerVertex;
+    }
+
+    const bool deform = instance && !partition;
+    char* position = nullptr;
+    char* normal = nullptr;
+    char* binormal = nullptr;
+    char* tangent = nullptr;
+    for (unsigned int i = 0; i < m_uiMaxStreamEntryCount; ++i)
+    {
+        const auto& entry = row.entries[i];
+        if (!entry.Active())
+            continue;
+        char* output = destination + entry.offset;
+        switch (entry.input)
+        {
+        case SHADERPARAM_NI_POSITION:
+            if (!(mask & 1)) continue;
+            if (deform) { position = output; continue; }
+            break;
+        case SHADERPARAM_NI_NORMAL:
+            if (!(mask & 2)) continue;
+            if (deform) { normal = output; continue; }
+            break;
+        case SHADERPARAM_NI_BINORMAL:
+            if (!(mask & 2)) continue;
+            if (deform) { binormal = output; continue; }
+            break;
+        case SHADERPARAM_NI_TANGENT:
+            if (!(mask & 2)) continue;
+            if (deform) { tangent = output; continue; }
+            break;
+        case SHADERPARAM_NI_COLOR:
+            if (!(mask & 4)) continue;
+            break;
+        default:
+            if (entry.input >= SHADERPARAM_NI_TEXCOORD0 && entry.input <= SHADERPARAM_NI_TEXCOORD7 &&
+                !(mask & 8))
+                continue;
+        }
+        E7Descriptor descriptor{entry.reserved, entry.offset,
+                                static_cast<int>(entry.input), static_cast<unsigned int>(entry.type)};
+        // Parameter 3 is unused by 0x00e7a200. Skinning is a separate call below.
+        ConvertGeometryData(count, geometry, 0, partition ? &skin : nullptr, &descriptor,
+                            row.stride, output, flag, extra);
+    }
+    if (deform)
+        reinterpret_cast<SkinProcessor767*>(instance)->NiSkinInstance_Deform(geometry->m_pkVertex,
+            geometry->m_pkNormal, geometry->m_usVertices, position, normal, binormal, tangent, row.stride);
+    if (locked && !m_pkVBManager->UnlockVB(locked))
+        return nullptr;
+    return chip;
 }

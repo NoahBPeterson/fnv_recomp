@@ -1,14 +1,18 @@
 // gamebryo2.2/corelibs/niconsolerenderer/nid3dgpuprogramcache.cpp: NiD3DGPUProgramCache, NiFixedString, Holder, ShaderLoader8e (15 functions)
 
 #include "nid3dgpuprogramcache_decls.h"
+#include "../../../../include/NiPath.h"
+#include "../../../../include/NiD3DShaderProgramFactory.h"
+#include "../../../../include/NiD3DVertexShader.h"
+#include "../../../../include/NiD3DPixelShader.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiFile.h"
 #include "../../../../include/NiFixedString.h"
-// Returns the vertex shader profile string matching fnv_particle_shader_renderer_level, or null for other values.
+// Returns the vertex shader profile string matching BSShaderLevels::renderer, or null for other values.
 // @fnv 0x00b4f3e0
 const char* NiD3DGPUProgramCache::GetVertexShaderProfile()
 {
-    switch (fnv_particle_shader_renderer_level)
+    switch (BSShaderLevels::renderer)
     {
     case 1:
         return "vs_1_1";
@@ -28,7 +32,7 @@ const char* NiD3DGPUProgramCache::GetVertexShaderProfile()
 // @fnv 0x00b4f380
 const char* NiD3DGPUProgramCache::GetPixelShaderProfile(bool usePixelLevel)
 {
-    unsigned int level = usePixelLevel ? DAT_011f91bc : fnv_particle_shader_renderer_level;
+    unsigned int level = usePixelLevel ? BSShaderLevels::pixel : BSShaderLevels::renderer;
     switch (level)
     {
     case 1:
@@ -582,7 +586,6 @@ struct ShaderBuffer8e
     virtual void* __stdcall GetBufferPointer();
     virtual unsigned long __stdcall GetBufferSize();
 };
-struct ShaderProgram8e;
 struct ShaderFactory8e
 {
     virtual void v00();
@@ -594,20 +597,14 @@ struct ShaderFactory8e
     virtual void v06();
     virtual void v07();
     virtual void v08();
-    virtual ShaderProgram8e* CreateVertexShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
+    virtual NiD3DVertexShader* CreateVertexShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
                                                        const char* pcName, const char* pcEntryPoint,
                                                        const char* pcShaderTarget, void* pvDecl, unsigned int uiUsage,
                                                        bool bSoftwareVP, bool bRecoverable);
-    virtual ShaderProgram8e* CreatePixelShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
+    virtual NiD3DPixelShader* CreatePixelShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
                                                       const char* pcName, const char* pcEntryPoint,
                                                       const char* pcShaderTarget, bool bRecoverable);
 };
-struct ShaderLibrary8e
-{
-    void __thiscall AddShader();
-    void __thiscall RegisterShader();
-};
-ShaderLibrary8e* __stdcall NiD3DShaderProgramFactory_GetInstance(ShaderProgram8e* pkProgram);
 long __stdcall D3DXCreateBuffer_0(unsigned int uiNumBytes, ShaderBuffer8e** ppkBuffer);
 extern const char* NiD3DHLSLVertexShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126fa48 (old: DAT_0126fa48/g_0126fa48)
 extern const char* NiD3DHLSLPixelShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126fa40 (old: DAT_0126fa40/g_0126fa40)
@@ -639,7 +636,7 @@ struct ShaderLoader8e
     virtual const NiFixedString& GetLoaderName();
 
     void NiGPUProgramCache_LoadString(ShaderStream8e* kStream, char* pcBuffer, unsigned int stBufferSize);
-    bool LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedString& kName, ShaderProgram8e** ppkProgram,
+    bool LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedString& kName, NiD3DShaderProgram** ppkProgram,
                            bool bSkip);
 };
 
@@ -648,7 +645,7 @@ struct ShaderLoader8e
 // pdb params: kStream, kName, pkProgram, bSkip
 // pdb locals: iRelease, uiCodeSize, acName, bHLSLVertex, pkCode, pkCreator
 bool ShaderLoader8e::LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedString& kName,
-                                       ShaderProgram8e** ppkProgram, bool bSkip)
+                                       NiD3DShaderProgram** ppkProgram, bool bSkip)
 {
     *ppkProgram = 0;
     unsigned int uiCodeSize = 0;
@@ -679,16 +676,18 @@ bool ShaderLoader8e::LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedSt
     ShaderFactory8e* pkFactory = DAT_0126fa3c;
     if (bVertex)
     {
-        *ppkProgram = pkFactory->CreateVertexShaderProgram(pkBuffer, uiCodeSize, kName, "Main", GetLoaderName(), 0, 0,
+        auto shader = pkFactory->CreateVertexShaderProgram(pkBuffer, uiCodeSize, kName, "Main", GetLoaderName(), 0, 0,
                                                            false, false);
-        if (*ppkProgram)
-            NiD3DShaderProgramFactory_GetInstance(*ppkProgram)->AddShader();
+        *ppkProgram = shader;
+        if (shader)
+            NiD3DShaderProgramFactory::GetInstance()->InsertVertexShaderIntoMap(shader);
     }
     else
     {
-        *ppkProgram = pkFactory->CreatePixelShaderProgram(pkBuffer, uiCodeSize, kName, "Main", GetLoaderName(), false);
-        if (*ppkProgram)
-            NiD3DShaderProgramFactory_GetInstance(*ppkProgram)->RegisterShader();
+        auto shader = pkFactory->CreatePixelShaderProgram(pkBuffer, uiCodeSize, kName, "Main", GetLoaderName(), false);
+        *ppkProgram = shader;
+        if (shader)
+            NiD3DShaderProgramFactory::GetInstance()->InsertPixelShaderIntoMap(shader);
     }
     pkBuffer->Release();
     return true;
@@ -696,7 +695,6 @@ bool ShaderLoader8e::LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedSt
 
 #include <string.h>
 bool __cdecl NiGPUProgramCache_ValidateDirectory();
-void __cdecl fnv_StandardizeFilePath(char* pcPath);
 bool __cdecl NiFile_DirectoryExists(const char* dir);
 bool __cdecl NiFile_CreateDirectoryRecursive(const char* pcFullPath);
 
@@ -717,7 +715,7 @@ bool __stdcall WriteTextToFile(const char* pcFileName, const char* pcText)
     {
         char acDir[260];
         strcpy_s(acDir, 260, pcFileName);
-        fnv_StandardizeFilePath(acDir);
+        NiPath_Standardize(acDir);
         char* pcSlash = strrchr(acDir, '/');
         if (pcSlash || (pcSlash = strrchr(acDir, '\\')) != 0)
             *pcSlash = 0;
@@ -741,9 +739,6 @@ void __cdecl _NiFree_00aa10f0(void* p);
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 __declspec(nothrow) void FUN_00a305b0(char*, unsigned int, const char*, ...);
 char* __cdecl FUN_00a5b690(const char* name);
-void* __cdecl NiD3DShaderProgramFactory_CreateVertexShaderFromBuffer(char* pvBuffer, unsigned int uiBufferSize, char* pcExt, char* pcShaderName, const char* pcEntryPoint, int pcShaderTarget, int hDecl,
-                           int uiUsage, int bSoftwareVP, int bRecoverable);
-void* __cdecl NiD3DShaderProgramFactory_CreatePixelShaderFromBuffer(char* pvBuffer, unsigned int uiBufferSize, char* pcExt, char* pcShaderName, const char* pcEntryPoint, int pcShaderTarget, int bRecoverable);
 
 struct RefCountedBase
 {
@@ -872,7 +867,7 @@ class S00e8eb80_Obj
     unsigned int unk18;
     unsigned int unk1C;
     unsigned int unk20;
-    int m_24;
+    const char* m_pcShaderTarget;
     unsigned int unk28;
     unsigned int unk2C;
     unsigned int unk30;
@@ -915,8 +910,8 @@ RefCountedBase* S00e8eb80_Obj::NiD3DGPUProgramCache_GenerateProgram(const char* 
             FUN_00a305b0(path, 0x104, "%s\\%s\\%s-V.%s", *stem, m_44, pcName, ext);
             FUN_00a305b0(text, srcLen + 0x208, "#line 2 \"%s\"\n%s", path, pcProgramText);
             unsigned int len = strlen(text);
-            int tgt = m_24;
-            RefCountedBase* r = (RefCountedBase*)NiD3DShaderProgramFactory_CreateVertexShaderFromBuffer(text, len, path, path, "Main", tgt, 0, 0, 0, 1);
+            RefCountedBase* r = (RefCountedBase*)NiD3DShaderProgramFactory::CreateVertexShaderFromBuffer(
+                text, len, path, path, "Main", m_pcShaderTarget, nullptr, 0, false, true);
             pObj.FUN_00a5f860(r);
         }
         else if (m_3c == 2)
@@ -926,8 +921,8 @@ RefCountedBase* S00e8eb80_Obj::NiD3DGPUProgramCache_GenerateProgram(const char* 
             FUN_00a305b0(path, 0x104, "%s\\%s\\%s-P.%s", *stem, m_44, pcName, ext);
             FUN_00a305b0(text, srcLen + 0x208, "#line 2 \"%s\"\n%s", path, pcProgramText);
             unsigned int len = strlen(text);
-            int tgt = m_24;
-            RefCountedBase* r = (RefCountedBase*)NiD3DShaderProgramFactory_CreatePixelShaderFromBuffer(text, len, path, path, "Main", tgt, 1);
+            RefCountedBase* r = (RefCountedBase*)NiD3DShaderProgramFactory::CreatePixelShaderFromBuffer(
+                text, len, path, path, "Main", m_pcShaderTarget, true);
             pObj.FUN_00a5f860(r);
         }
 

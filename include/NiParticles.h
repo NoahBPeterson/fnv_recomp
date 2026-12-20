@@ -8,6 +8,7 @@ class NiParticles : public NiGeometry
   public:
     NiParticles();
     virtual ~NiParticles();
-    virtual const NiRTTI* GetRTTI() const;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void CalculateConsistency(bool bTool);
 };

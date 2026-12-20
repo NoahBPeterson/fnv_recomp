@@ -17,19 +17,6 @@ void* __cdecl NiPSysGravityStrengthCtlr_GetRTTI()
 }
 
 extern NiRTTI g_01202548;
-inline bool NiObject::IsKindOfType(const NiRTTI* pkRTTI) const
-{
-    const NiRTTI* pkMy = GetRTTI();
-    if (!pkMy)
-        return false;
-    do
-    {
-        if (pkMy == pkRTTI)
-            return true;
-        pkMy = pkMy->m_pkBaseRTTI;
-    } while (pkMy);
-    return false;
-}
 struct B00c1bff0
 {
     void* FUN_00c1b0f0(void*);

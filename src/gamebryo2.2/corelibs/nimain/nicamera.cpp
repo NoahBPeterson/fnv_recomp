@@ -1,44 +1,26 @@
-// gamebryo2.2/corelibs/nimain/nicamera.cpp: NiCamera, ComparableCamera, CamLook, ScreenCamera and more (20 functions)
-
+// NiCamera: scene, projection, streaming and viewport calculations.
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/BSFadeNode.h"
-#include "../../../../include/StrArr.h"
+#include "NiViewerStrings.h"
 #include "../../../../include/NiCamera.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiRenderer.h"
 #include "../../../../include/NiUpdateData.h"
-#include "../../../../include/MemoryManager.h"
-#include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiStream.h"
+#include "NiStream.h"
+#include "NiCloningProcess.h"
+#include "NiRTTI.h"
+#include "fnv_startup_scene.h"
+#include "fnv_native_viewer_strings.inl"
+#include "fnv_native_stream_bytes.h"
 
 // Preserve this unit's inline initialization of the time and five update flags.
 inline NiUpdateData::NiUpdateData()
     : fTime(0.0f), pad1(false), pad2(false), pad3(false), pad4(false), pad5(false)
 {}
 
-// The shared stream layout is opaque; preserve this unit's inline field access.
-inline unsigned int NiStream::GetFileVersion() const
-{
-    return *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0xd8);
-}
-
-inline NiBinaryStream* NiStream::GetBinaryStream()
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(this) + 0x24c);
-}
-
-inline unsigned short NiStream::savedFlags()
-{
-    return *reinterpret_cast<unsigned short*>(reinterpret_cast<char*>(this) + 0x284);
-}
-
-extern MemoryManager g_memoryManager;
-extern const double runtimeInitializationDouble2;
-extern "C"
-{
-    __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
-    __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
-}
-
+// @fnv 0x00a70040; the camera descriptor at 0x011f4a18 inherits from NiAVObject.
+const NiRTTI NiCamera::ms_kRTTI("NiCamera", &FnvStartup::NiAVObjectRTTI);
+const NiRTTI* NiCamera::GetRTTI() const { return &ms_kRTTI; }
 
 // @fnv 0x00A711B0
 // pdb: NiCamera::UpdateWorldData | NiCamera.obj | retail, upstream name already matches, high
@@ -46,7 +28,7 @@ extern "C"
 void NiCamera::UpdateWorldData(NiUpdateData& UpdateData)
 {
     NiAVObject::UpdateWorldData(UpdateData);
-    UpdateWorldFrustum();
+    UpdateWorldToCamera();
 }
 
 // @fnv 0x00A6FAF0
@@ -73,42 +55,24 @@ void NiCamera::UpdateViewFrustum(const NiFrustum& frustum)
 void NiCamera::LinkObject(NiStream& kStream)
 {
     NiAVObject::LinkObject(kStream);
-    NiObject* obsoleteScene = kStream.GetLoadedObject();
-    if (obsoleteScene)
-        InterlockedIncrement(reinterpret_cast<volatile long*>(&obsoleteScene->m_uiRefCount));
-    unsigned int count = kStream.GetLinkID();
-    for (unsigned int i = 0; i < count; ++i)
-    {
-        NiObject* object = kStream.GetLoadedObject();
-        if (object)
-        {
-            InterlockedIncrement(reinterpret_cast<volatile long*>(&object->m_uiRefCount));
-            if (!InterlockedDecrement(reinterpret_cast<volatile long*>(&object->m_uiRefCount)))
-                object->DeleteThis();
+    // Keep the obsolete scene alive through the array fixups. The first two
+    // arrays acquire temporary references; the short-lived third one does not.
+    NiPointer<NiObject> scene(kStream.GetLoadedObject());
+    const auto discardArray = [&kStream]() {
+        const unsigned count = kStream.GetLinkID();
+        for (unsigned i = 0; i < count; ++i) {
+            NiPointer<NiObject> discarded(kStream.GetLoadedObject());
         }
+    };
+    discardArray();
+    const unsigned version = kStream.m_uiNifFileVersion;
+    if (version >= 0x04010004)
+        discardArray();
+    if (version >= 0x0a000107 && version < 0x0a00010f) {
+        const unsigned count = kStream.GetLinkID();
+        for (unsigned i = 0; i < count; ++i)
+            kStream.GetLoadedObject();
     }
-    if (kStream.GetFileVersion() >= 0x04010004)
-    {
-        count = kStream.GetLinkID();
-        for (unsigned int i = 0; i < count; ++i)
-        {
-            NiObject* object = kStream.GetLoadedObject();
-            if (object)
-            {
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&object->m_uiRefCount));
-                if (!InterlockedDecrement(reinterpret_cast<volatile long*>(&object->m_uiRefCount)))
-                    object->DeleteThis();
-            }
-        }
-        if (kStream.GetFileVersion() >= 0x0a000107 && kStream.GetFileVersion() < 0x0a00010f)
-        {
-            count = kStream.GetLinkID();
-            for (unsigned int i = 0; i < count; ++i)
-                kStream.GetLoadedObject();
-        }
-    }
-    if (obsoleteScene && !InterlockedDecrement(reinterpret_cast<volatile long*>(&obsoleteScene->m_uiRefCount)))
-        obsoleteScene->DeleteThis();
 }
 
 // @fnv 0x00A703A0
@@ -123,7 +87,7 @@ void NiCamera::ScreenPointToRay(float x, float y, NiPoint3& origin, NiPoint3& di
         basis1.y = m_kWorld.m_Rotate.m_pEntry[1][0];
         basis1.z = m_kWorld.m_Rotate.m_pEntry[2][0];
         direction = basis1;
-        direction.ComputeMagnitude();
+        direction.Unitize_004a0c10();
 
         NiPoint3 basis2;
         basis2.x = m_kWorld.m_Rotate.m_pEntry[0][1];
@@ -182,7 +146,7 @@ void NiCamera::ScreenPointToRay(float x, float y, NiPoint3& origin, NiPoint3& di
         basis4.y = sum.y + up.y;
         basis4.z = sum.z + up.z;
         direction = basis4;
-        direction.ComputeMagnitude();
+        direction.Unitize_004a0c10();
         origin = m_kWorld.m_Translate;
     }
 }
@@ -191,309 +155,96 @@ void NiCamera::ScreenPointToRay(float x, float y, NiPoint3& origin, NiPoint3& di
 // pdb: NiCamera::UpdateWorldBound | NiCamera.obj | retail, upstream name already matches, high
 void NiCamera::UpdateWorldBound()
 {
-    if (!m_kWorldBound)
-    {
-        NiBound* bound = static_cast<NiBound*>(g_memoryManager.Allocate(sizeof(NiBound)));
-        SetObjectBound(bound);
-        bound = reinterpret_cast<NiBound*>(m_kWorldBound);
-        bound->m_kCenter = NiPoint3::ZERO;
-        bound->m_fRadius = 0.0f;
-    }
+    EnsureWorldBound();
     reinterpret_cast<NiBound*>(m_kWorldBound)->m_kCenter = m_kWorld.m_Translate;
 }
 
-#pragma optimize("", off)
 // @fnv 0x0045BBE0
 const NiFrustum& NiCamera::GetViewFrustum() const
 {
     return m_kViewFrustum;
 }
-#pragma optimize("", on)
 
-extern int DAT_0109cb9c;
-void __fastcall ReleaseStorage_00a5a390(void* pThis);
-
-#include "../../../../include/NiMemObject.h"
-
-// @fnv 0x00a70050
-// pdb: NiCamera::~NiCamera | NiCamera.obj | debug, object-file run extension, low
-void* __fastcall DestroyCamera(int* pThis, int, unsigned int flags)
-{
-    *pThis = (int)&DAT_0109cb9c;
-    ReleaseStorage_00a5a390(pThis);
-    if (flags & 1)
-        NiMemObject::operator delete(pThis, 0x114);
-    return pThis;
-}
-
-extern const char* const g_011f5e6c_arg1;
-// @fnv 0x00a70040
-// src: COMMUNITY 0x00a70040
-const char* const* __cdecl NiCamera_GetRTTI()
-{
-    return &g_011f5e6c_arg1;
-}
-
-struct CloningProcess
-{
-    void __dflt_ctor_closure();
-    void* __vecDelDtor(unsigned int);
-    void* m_pCloneMap;
-    void* m_pProcessMap;
-    int m_eCloneCopyMode;
-    char m_bExactType;
-    char _pad_d[3];
-};
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
-struct FUN_00a713e0_shell : public NiCamera
-{
-    NiObject* NiCamera_CreateClone(CloningProcess*);
-};
-
-struct CameraCloneStorage
-{
-    CameraCloneStorage() throw();
-    char body[0x114];
-
-    static void* __cdecl operator new(unsigned int size)
-    {
-        return BSFadeNode::operator new(size);
-    }
-};
-struct CamStub
-{
-    void NiCamera_CopyMembers(void*, CloningProcess*);
-};
 // @fnv 0x00a713e0
 // src: XBOX_PDB 0x00a713e0
 // pdb: NiCamera::CreateClone | NiCamera.obj | retail, upstream name already matches, high
 // pdb params: kCloning
 // pdb locals: pkObject
-void* __fastcall NiCamera_CreateClone(CamStub* self, int edx, CloningProcess* kCloning)
+NiObject* NiCamera::MakeClone(CloningProcess& process)
 {
-    CameraCloneStorage* pkObject = new CameraCloneStorage();
-    self->NiCamera_CopyMembers(pkObject, kCloning);
-    return pkObject;
+    auto* copy = new NiCamera;
+    CopyMemberData(copy, process);
+    return copy;
 }
 
-namespace fnv_00a71430 {
 // @fnv 0x00a71430
 // src: EXE 0x00a71430
 // pdb: NiCamera::CreateObject | NiCamera.obj | retail, upstream name already matches, high
 // pdb locals: pkObject
-CameraCloneStorage* NiCamera_CreateObject()
+NiObject* NiCamera::CreateObject()
 {
-    return new CameraCloneStorage();
+    return new NiCamera;
 }
-}  // namespace fnv_00a71430
 
-// 0x00a5ad00 is the viewer append helper, not the shared virtual GetViewerStrings (0x00a5ea70).
-struct CameraViewerAppender
+// @fnv 0x00a71020
+template <> char* NiRect<float>::ToString(const char* prefix) const
 {
-    void AppendViewerStrings(StrArr* strings);
-};
+    return FormatViewerText(prefix, 64, "%s = (L=%g,R=%g,T=%g,B=%g)",
+                            m_fMinimumU, m_fMaximumU, m_fMinimumV, m_fMaximumV);
+}
 
-// The shared frustum and rect types do not declare these viewer formatting helpers.
-void FormatFrustum();
-void FormatCameraPort();
-
-struct NiPoint3ViewerProxy
+static NiPoint3 CameraWorldColumn(const NiMatrix3& rotation, unsigned column)
 {
-    char* GetViewerString_00a59af0(char const* pPrefix);
-};
-
-extern char const* const g_011f5e6c_arg1;
-
-char* __cdecl _FUN_00a7d330(char const* value);
-char* __cdecl NiGetViewerString_00a7d550(char const* name, float value);
-
-struct FUN_00a71920_shell
-{
-    void NiCamera_GetViewerStrings(StrArr* pkStrings);
-};
+    NiPoint3 value;
+    value.x = rotation.m_pEntry[0][column];
+    value.y = rotation.m_pEntry[1][column];
+    value.z = rotation.m_pEntry[2][column];
+    return value;
+}
 
 // @fnv 0x00a71920
-// src: XBOX_PDB 0x00a71920
-// pdb: NiCamera::GetViewerStrings | NiCamera.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void FUN_00a71920_shell::NiCamera_GetViewerStrings(StrArr* pkStrings)
+void NiCamera::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    reinterpret_cast<CameraViewerAppender*>(this)->AppendViewerStrings(pkStrings);
-
-    char* value;
-    unsigned int index;
-    unsigned int size;
-
-    value = _FUN_00a7d330(g_011f5e6c_arg1);
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    value =
-        reinterpret_cast<char* (__thiscall*)(NiFrustum*, const char*)>(FormatFrustum)(
-            &reinterpret_cast<NiCamera*>(this)->m_kViewFrustum, "m_kViewFrustum");
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    value = reinterpret_cast<char* (__thiscall*)(NiRect<float>*, const char*)>(FormatCameraPort)(
-        &reinterpret_cast<NiCamera*>(this)->m_kPort, "m_kPort");
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    NiPoint3 point;
-    point.x = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x68);
-    point.y = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x74);
-    point.z = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x80);
-    value = reinterpret_cast<NiPoint3ViewerProxy*>(&point)->GetViewerString_00a59af0("m_kWorldDir");
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    point.x = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x6c);
-    point.y = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x78);
-    point.z = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x84);
-    value = reinterpret_cast<NiPoint3ViewerProxy*>(&point)->GetViewerString_00a59af0("m_kWorldUp");
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    point.x = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x70);
-    point.y = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x7c);
-    point.z = *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x88);
-    value = reinterpret_cast<NiPoint3ViewerProxy*>(&point)->GetViewerString_00a59af0("m_kWorldRight");
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d550("m_fMinNearPlaneDist", *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0xf8));
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d550("m_fMaxFarNearRatio", *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0xfc));
-    index = pkStrings->m_usSize;
-    size = pkStrings->m_usMaxSize;
-    if (index >= size)
-        pkStrings->SetSize(static_cast<unsigned int>(pkStrings->m_usGrowBy) + index);
-    pkStrings->SetAt(index, value);
+    NiAVObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_kRTTI.m_pcName));
+    AppendViewerString(*strings, m_kViewFrustum.GetViewerString_00a71bc0("m_kViewFrustum"));
+    AppendViewerString(*strings, m_kPort.ToString("m_kPort"));
+    const char* names[] = { "m_kWorldDir", "m_kWorldUp", "m_kWorldRight" };
+    for (unsigned i = 0; i < 3; ++i) {
+        NiPoint3 axis = CameraWorldColumn(m_kWorld.m_Rotate, i);
+        AppendViewerString(*strings, axis.GetViewerString_00a59af0(names[i]));
+    }
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fMinNearPlaneDist", m_fMinNearPlaneDist));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fMaxFarNearRatio", m_fMaxFarNearRatio));
 }
 
-extern double DAT_01011588;
-
-class FUN_00a6fb90_cls
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9C;
-    unsigned int unkA0;
-    unsigned int unkA4;
-    unsigned int unkA8;
-    unsigned int unkAC;
-    unsigned int unkB0;
-    unsigned int unkB4;
-    unsigned int unkB8;
-    unsigned int unkBC;
-    unsigned int unkC0;
-    unsigned int unkC4;
-    unsigned int unkC8;
-    unsigned int unkCC;
-    unsigned int unkD0;
-    unsigned int unkD4;
-    unsigned int unkD8;
-    float m_fLeftBound;
-    float m_fRightBound;
-    float m_fTopBound;
-    float m_fBottomBound;
-    void NiCamera_AdjustAspectRatio(float scale, unsigned char flag);
-};
-
-// Recomputes the four float members from the current pair, scaled by scale and DAT_01011588, swapping which pair is updated based on flag.
 // @fnv 0x00a6fb90
 // src: COMMUNITY 0x00a6fb90
-void FUN_00a6fb90_cls::NiCamera_AdjustAspectRatio(float scale, unsigned char flag)
+void NiCamera::AdjustAspectRatio(float scale, unsigned char flag)
 {
     if (flag != 0)
     {
-        float d = m_fRightBound - m_fLeftBound;
-        float tc = (float)((d / scale) * DAT_01011588);
-        float fSum = (float)((m_fBottomBound + m_fTopBound) * DAT_01011588);
-        m_fTopBound = fSum + tc;
-        m_fBottomBound = fSum - tc;
+        float d = m_kViewFrustum.m_fRightBound - m_kViewFrustum.m_fLeftBound;
+        float tc = (float)((d / scale) * 0.5);
+        float fSum = (float)((m_kViewFrustum.m_fBottomBound + m_kViewFrustum.m_fTopBound) * 0.5);
+        m_kViewFrustum.m_fTopBound = fSum + tc;
+        m_kViewFrustum.m_fBottomBound = fSum - tc;
     }
     else
     {
-        float d = m_fTopBound - m_fBottomBound;
-        float tc = (float)((d * scale) * DAT_01011588);
-        float fSum = (float)((m_fRightBound + m_fLeftBound) * DAT_01011588);
-        m_fRightBound = fSum + tc;
-        m_fLeftBound = fSum - tc;
+        float d = m_kViewFrustum.m_fTopBound - m_kViewFrustum.m_fBottomBound;
+        float tc = (float)((d * scale) * 0.5);
+        float fSum = (float)((m_kViewFrustum.m_fRightBound + m_kViewFrustum.m_fLeftBound) * 0.5);
+        m_kViewFrustum.m_fRightBound = fSum + tc;
+        m_kViewFrustum.m_fLeftBound = fSum - tc;
     }
 }
 
-struct ComparableCamera : NiCamera
-{
-    bool FUN_00a5a260(NiObject*);
-    bool IsEqualTo(NiObject* other);
-};
 // @fnv 0x00a6ff20
-bool ComparableCamera::IsEqualTo(NiObject* other)
+bool NiCamera::IsEqual(NiObject* other) const
 {
-    NiCamera* camera = (NiCamera*)other;
-    if (FUN_00a5a260(other) && m_kViewFrustum.m_fLeftBound == camera->m_kViewFrustum.m_fLeftBound &&
+    const auto* camera = static_cast<const NiCamera*>(other);
+    if (NiAVObject::IsEqual(other) && m_kViewFrustum.m_fLeftBound == camera->m_kViewFrustum.m_fLeftBound &&
         m_kViewFrustum.m_fRightBound == camera->m_kViewFrustum.m_fRightBound &&
         m_kViewFrustum.m_fTopBound == camera->m_kViewFrustum.m_fTopBound &&
         m_kViewFrustum.m_fBottomBound == camera->m_kViewFrustum.m_fBottomBound &&
@@ -506,127 +257,44 @@ bool ComparableCamera::IsEqualTo(NiObject* other)
     return false;
 }
 
-struct CamPoint
-{
-    float x, y, z;
-    CamPoint()
-    {}
-    CamPoint(float fX, float fY, float fZ)
-    {
-        x = fX;
-        y = fY;
-        z = fZ;
-    }
-    CamPoint operator-(const CamPoint& p) const
-    {
-        return CamPoint(x - p.x, y - p.y, z - p.z);
-    }
-    CamPoint operator-() const
-    {
-        return CamPoint(-x, -y, -z);
-    }
-    float SqrLength() const
-    {
-        return x * x + y * y + z * z;
-    }
-    void Unitize();
-    CamPoint CrossProduct(const CamPoint& pt) const;
-};
-
-struct CamMatrix
-{
-    float m_afEntries[3][3];
-    CamMatrix()
-    {}
-    CamMatrix(const CamPoint& c0, const CamPoint& c1, const CamPoint& c2)
-    {
-        m_afEntries[0][0] = c0.x;
-        m_afEntries[1][0] = c0.y;
-        m_afEntries[2][0] = c0.z;
-        m_afEntries[0][1] = c1.x;
-        m_afEntries[1][1] = c1.y;
-        m_afEntries[2][1] = c1.z;
-        m_afEntries[0][2] = c2.x;
-        m_afEntries[1][2] = c2.y;
-        m_afEntries[2][2] = c2.z;
-    }
-    void SetCols(const CamPoint& c0, const CamPoint& c1, const CamPoint& c2)
-    {
-        m_afEntries[0][0] = c0.x;
-        m_afEntries[1][0] = c0.y;
-        m_afEntries[2][0] = c0.z;
-        m_afEntries[0][1] = c1.x;
-        m_afEntries[1][1] = c1.y;
-        m_afEntries[2][1] = c1.z;
-        m_afEntries[0][2] = c2.x;
-        m_afEntries[1][2] = c2.y;
-        m_afEntries[2][2] = c2.z;
-    }
-    CamMatrix ComposeMatrices(const CamMatrix& m) const;
-};
-
-struct CamLook : public NiCamera
-{
-    bool SetLookAt(const CamPoint& kWorldPt, const CamPoint& kWorldUp);
-    const CamPoint& GetWorldTranslate() const
-    {
-        return *(const CamPoint*)&m_kWorld.m_Translate;
-    }
-    void SetLocalRotation(const CamMatrix& m)
-    {
-        *(CamMatrix*)&m_kLocal.m_Rotate = m;
-    }
-    __forceinline void Update(float t)
-    {
-        NiUpdateData data;
-        data.fTime = t;
-        data.pad1 = false;
-        data.pad2 = false;
-        data.pad3 = false;
-        data.pad4 = false;
-        data.pad5 = false;
-        UpdateWorldData(data);
-        UpdateWorldBound();
-    }
-};
-
 // @fnv 0x00a701b0
 // pdb: NiCamera::LookAtWorldPoint | NiCamera.obj | retail, call graph, high
 // pdb params: kWorldPt, kWorldUp
 // pdb locals: kDir, UpdateData, pkParent, kRot, kRight, kUp
-bool CamLook::SetLookAt(const CamPoint& kWorldPt, const CamPoint& kWorldUp)
+bool NiCamera::SetLookAt(const NiPoint3& target, const NiPoint3& worldUp)
 {
-    CamPoint dir = GetWorldTranslate() - kWorldPt;
-    if (dir.SqrLength() < (double)1e-10f)
+    NiPoint3 dir;
+    dir.x = m_kWorld.m_Translate.x - target.x;
+    dir.y = m_kWorld.m_Translate.y - target.y;
+    dir.z = m_kWorld.m_Translate.z - target.z;
+    if (dir.Dot(dir) < 1e-10f)
         return false;
-    dir.Unitize();
-    CamMatrix rot;
-    {
-        CamPoint right = kWorldUp.CrossProduct(dir);
-        if (right.SqrLength() < 0.5f)
-            return false;
-        CamPoint up = dir.CrossProduct(right);
-        if (up.SqrLength() < 0.5f)
-            return false;
-        rot.SetCols(-dir, up, right);
+    dir.Unitize_004a0c10();
+    // PC 0053d1a0 returns a unit cross product, including its zero test.
+    const NiPoint3 right = worldUp.CrossProduct(dir);
+    if (right.Dot(right) < 0.5f)
+        return false;
+    const NiPoint3 up = dir.CrossProduct(right);
+    if (up.Dot(up) < 0.5f)
+        return false;
+    NiMatrix3 rotation;
+    for (unsigned row = 0; row < 3; ++row) {
+        rotation.m_pEntry[row][0] = -dir.components[row];
+        rotation.m_pEntry[row][1] = up.components[row];
+        rotation.m_pEntry[row][2] = right.components[row];
     }
-    if (m_pkParent)
-        rot = ((const CamMatrix*)&m_pkParent->m_kWorld.m_Rotate)->ComposeMatrices(rot);
-    SetLocalRotation(rot);
-    Update(0.0f);
+    m_kLocal.m_Rotate = m_pkParent ? m_pkParent->m_kWorld.m_Rotate.TransposeTimes(rotation) : rotation;
+    NiUpdateData update;
+    UpdateWorldData(update);
+    UpdateWorldBound();
     return true;
 }
-
-struct ScreenCamera : public NiCamera
-{
-    bool ProjectToScreen(const NiPoint3& kPt, float& fBx, float& fBy, float fZeroTolerance) const;
-};
 
 // @fnv 0x00a6fc50
 // pdb: NiCamera::ScreenSpaceBoundSize | NiCamera.obj | debug, object-file run extension, low
 // pdb params: kSBound, kBoundSize, fZeroTolerance
 // pdb locals: fBoundViewDist, fRatio
-bool ScreenCamera::ProjectToScreen(const NiPoint3& kPt, float& fBx, float& fBy, float fZeroTolerance) const
+bool NiCamera::ProjectToScreen(const NiPoint3& kPt, float& fBx, float& fBy, float fZeroTolerance) const
 {
     float fW = kPt.x * m_aafWorldToCam[3][0] + kPt.y * m_aafWorldToCam[3][1] + kPt.z * m_aafWorldToCam[3][2] +
                m_aafWorldToCam[3][3];
@@ -656,103 +324,49 @@ bool ScreenCamera::ProjectToScreen(const NiPoint3& kPt, float& fBx, float& fBy, 
     return false;
 }
 
-class FUN_00a6ff10_StandIn
-{
-  public:
-    bool FUN_00a59f00(NiStream& stream);
-    bool NiDynamicEffect_RegisterStreamables(NiStream& kStream);
-};
-
-// @fnv 0x00a6ff10
-// src: XBOX_PDB 0x00a6ff10
-// pdb: NiDynamicEffect::RegisterStreamables | NiDynamicEffect.obj | debug, upstream name already matches, high
-// pdb params: kStream
-bool FUN_00a6ff10_StandIn::NiDynamicEffect_RegisterStreamables(NiStream& kStream)
-{
-    return FUN_00a59f00(kStream);
-}
-
-struct NiCameraHack : NiCamera
-{
-    void NiCamera_LoadBinary(NiStream& kStream);
-};
-inline unsigned int NiBinaryStream::BinaryRead(void* pvBuffer, unsigned int uiTotalBytes,
-                               unsigned int* puiComponentSizes, unsigned int uiNumComponents)
-{
-    // The shared declaration does not expose the position or transfer callbacks.
-    unsigned int uiBytesRead =
-        (*reinterpret_cast<ReadFunction*>(reinterpret_cast<char*>(this) + 8))(
-            this, pvBuffer, uiTotalBytes, puiComponentSizes, uiNumComponents);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += uiBytesRead;
-    return uiBytesRead;
-}
-template <class T> inline void NiBinaryStreamLoad(NiBinaryStream* pkIstr, T* pValue, unsigned int uiNumEls)
-{
-    unsigned int uiComponentSize = sizeof(T);
-    pkIstr->BinaryRead(pValue, uiNumEls * sizeof(T), &uiComponentSize, 1);
-}
-template <class T> inline void ReadBinaryValue(NiStream& stream, T& value)
-{
-    NiBinaryStreamLoad(stream.GetBinaryStream(), &value, 1);
-}
-inline void ReadBinaryValue(NiStream& stream, bool& value)
-{
-    unsigned char ucValue;
-    ReadBinaryValue(stream, ucValue);
-    value = (ucValue != 0);
-}
-
 // Reads camera frustum, port, and trailing values from a NiStream, handling NIF version differences for flags and orthographic projection.
 // @fnv 0x00a71450
 // src: XBOX_PDB 0x00a71450
 // pdb: NiCamera::LoadBinary | NiCamera.obj | retail, upstream name already matches, high
 // pdb params: kStream
 // pdb locals: usObsolete, kValue
-void NiCameraHack::NiCamera_LoadBinary(NiStream& kStream)
+void NiCamera::LoadBinary(NiStream& kStream)
 {
     NiAVObject::LoadBinary(kStream);
 
-    unsigned int uiAVObjectFlags;
-    if (kStream.GetFileVersion() < 0x0A000102)
-        uiAVObjectFlags = kStream.savedFlags();
-    else
-    {
-        NiBinaryStreamLoad(kStream.GetBinaryStream(), (unsigned short*)&uiAVObjectFlags, 1);
+    const unsigned version = kStream.m_uiNifFileVersion;
+    if (version >= 0x0a000102) {
+        unsigned short obsolete;
+        FnvStartup::ReadStreamValue(kStream, obsolete);
     }
-    ReadBinaryValue(kStream, m_kViewFrustum.m_fLeftBound);
-    ReadBinaryValue(kStream, m_kViewFrustum.m_fRightBound);
-    ReadBinaryValue(kStream, m_kViewFrustum.m_fTopBound);
-    ReadBinaryValue(kStream, m_kViewFrustum.m_fBottomBound);
-    ReadBinaryValue(kStream, m_kViewFrustum.m_fNearPlane);
-    ReadBinaryValue(kStream, m_kViewFrustum.m_fFarPlane);
+    FnvStartup::ReadStreamValue(kStream, m_kViewFrustum.m_fLeftBound);
+    FnvStartup::ReadStreamValue(kStream, m_kViewFrustum.m_fRightBound);
+    FnvStartup::ReadStreamValue(kStream, m_kViewFrustum.m_fTopBound);
+    FnvStartup::ReadStreamValue(kStream, m_kViewFrustum.m_fBottomBound);
+    FnvStartup::ReadStreamValue(kStream, m_kViewFrustum.m_fNearPlane);
+    FnvStartup::ReadStreamValue(kStream, m_kViewFrustum.m_fFarPlane);
 
-    if (kStream.GetFileVersion() < 0x0A000105)
+    if (version < 0x0A000105)
         m_kViewFrustum.m_bOrthographic = false;
     else
     {
         unsigned char ucOrthographic;
-        ReadBinaryValue(kStream, ucOrthographic);
+        FnvStartup::ReadStreamValue(kStream, ucOrthographic);
         m_kViewFrustum.m_bOrthographic = (ucOrthographic != 0);
     }
 
-    ReadBinaryValue(kStream, m_kPort.m_fMinimumU);
-    ReadBinaryValue(kStream, m_kPort.m_fMaximumU);
-    ReadBinaryValue(kStream, m_kPort.m_fMinimumV);
-    ReadBinaryValue(kStream, m_kPort.m_fMaximumV);
-    ReadBinaryValue(kStream, m_fLODAdjust);
+    FnvStartup::ReadStreamValue(kStream, m_kPort.m_fMinimumU);
+    FnvStartup::ReadStreamValue(kStream, m_kPort.m_fMaximumU);
+    FnvStartup::ReadStreamValue(kStream, m_kPort.m_fMinimumV);
+    FnvStartup::ReadStreamValue(kStream, m_kPort.m_fMaximumV);
+    FnvStartup::ReadStreamValue(kStream, m_fLODAdjust);
 
-    kStream.ResetStreamState();
-    kStream.ReadUnsignedInteger();
-
-    if (kStream.GetFileVersion() >= 0x04010004)
-    {
-        kStream.ReadUnsignedInteger();
-        if (kStream.GetFileVersion() >= 0x0A000107)
-        {
-            if (kStream.GetFileVersion() < 0x0A00010F)
-                kStream.ReadUnsignedInteger();
-        }
-    }
+    kStream.ReadLinkID();
+    kStream.ReadLinkArray();
+    if (version >= 0x04010004)
+        kStream.ReadLinkArray();
+    if (version >= 0x0a000107 && version < 0x0a00010f)
+        kStream.ReadLinkArray();
 }
 
 #include <math.h>
@@ -761,18 +375,13 @@ static inline float CamAbs(float fValue)
     return float(fabs(fValue));
 }
 
-struct FUN_00a6fdb0_t : public NiCamera
-{
-    bool NiCamera_WorldPtToScreenPt3(const NiPoint3& kPt, float& fBx, float& fBy, float& fBz, float fZeroTolerance) const;
-};
-
 // Projects a world-space point into camera/screen space using m_aafWorldToCam and m_kPort, writing the result to fBx, fBy, fBz.
 // @fnv 0x00a6fdb0
 // src: XBOX_DEBUG_PDB 0x00a6fdb0
 // pdb: NiCamera::WorldPtToScreenPt3 | NiCamera.obj | debug, call graph (shared callers), high
 // pdb params: kPt, fBx, fBy, fBz, fZeroTolerance
 // pdb locals: bret, fW, fInvW
-bool FUN_00a6fdb0_t::NiCamera_WorldPtToScreenPt3(const NiPoint3& kPt, float& fBx, float& fBy, float& fBz,
+bool NiCamera::WorldToScreen(const NiPoint3& kPt, float& fBx, float& fBy, float& fBz,
                                           float fZeroTolerance) const
 {
     bool bResult = false;
@@ -800,29 +409,18 @@ bool FUN_00a6fdb0_t::NiCamera_WorldPtToScreenPt3(const NiPoint3& kPt, float& fBx
     return bResult;
 }
 
-// Plain vector values preserve the original bounds calculation return convention.
-struct CameraBoundsVector
+inline NiPoint3 Scaled(float radius, const NiPoint3& unit)
 {
-    float x, y, z;
-};
-
-struct CrossPoint : CameraBoundsVector
-{
-    __declspec(noalias) CameraBoundsVector CrossProduct(const CameraBoundsVector& pt) const;
-};
-
-inline CameraBoundsVector Scaled(float radius, const CameraBoundsVector& unit)
-{
-    CameraBoundsVector result;
+    NiPoint3 result;
     result.x = radius * unit.x;
     result.y = radius * unit.y;
     result.z = radius * unit.z;
     return result;
 }
 
-__forceinline CameraBoundsVector Added(const CameraBoundsVector& a, const CameraBoundsVector& b)
+__forceinline NiPoint3 Added(const NiPoint3& a, const NiPoint3& b)
 {
-    CameraBoundsVector result;
+    NiPoint3 result;
     result.x = a.x + b.x;
     result.y = a.y + b.y;
     result.z = a.z + b.z;
@@ -847,7 +445,7 @@ __forceinline void ClampBounds(float& lower, float& upper, float minimum, float 
     }
 }
 
-__forceinline void FullBound(CameraBoundsVector& lo, CameraBoundsVector& hi)
+__forceinline void FullBound(NiPoint3& lo, NiPoint3& hi)
 {
     lo.y = -1.0f;
     lo.x = -1.0f;
@@ -855,28 +453,23 @@ __forceinline void FullBound(CameraBoundsVector& lo, CameraBoundsVector& hi)
     hi.x = 1.0f;
 }
 
-struct CameraBoundMatcher : public NiCamera
-{
-    void NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, NiPoint3& kMinBound, NiPoint3& kMaxBound, float fZeroTolerance);
-};
-
 // @fnv 0x00a705f0
 // src: XBOX_PDB 0x00a705f0
 // pdb: NiCamera::ScreenSpaceBoundBound | NiCamera.obj | retail, upstream name already matches, high
 // pdb params: kSBound, kMinBound, kMaxBound, fZeroTolerance
 // pdb locals: fInvFmN, kCSmLoc, kCenter, fMaxZ, sphereUp, fMinZ, kTmp, fW, fRadius, kSphereRight
-void CameraBoundMatcher::NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, NiPoint3& kMinBound, NiPoint3& kMaxBound, float fZeroTolerance)
+void NiCamera::GetScreenSpaceBounds(const NiBound& kSBound, NiPoint3& kMinBound, NiPoint3& kMaxBound, float fZeroTolerance)
 {
-    CameraBoundsVector& kMinPoint = reinterpret_cast<CameraBoundsVector&>(kMinBound);
-    CameraBoundsVector& kMaxPoint = reinterpret_cast<CameraBoundsVector&>(kMaxBound);
-    CameraBoundsVector kTargetCenter = reinterpret_cast<const CameraBoundsVector&>(kSBound.m_kCenter);
+    NiPoint3& kMinPoint = kMinBound;
+    NiPoint3& kMaxPoint = kMaxBound;
+    const NiPoint3 kTargetCenter = kSBound.m_kCenter;
     float fRadius = kSBound.m_fRadius;
-    CameraBoundsVector kScratch;
+    NiPoint3 kScratch;
     kScratch.x = kTargetCenter.x - m_kWorld.m_Translate.x;
     kScratch.y = kTargetCenter.y - m_kWorld.m_Translate.y;
     kScratch.z = kTargetCenter.z - m_kWorld.m_Translate.z;
     float fInv = 1.0f / (m_kViewFrustum.m_fFarPlane - m_kViewFrustum.m_fNearPlane);
-    CameraBoundsVector kCol0;
+    NiPoint3 kCol0;
     kCol0.x = m_kWorld.m_Rotate.m_pEntry[0][0];
     kCol0.y = m_kWorld.m_Rotate.m_pEntry[1][0];
     kCol0.z = m_kWorld.m_Rotate.m_pEntry[2][0];
@@ -893,12 +486,12 @@ void CameraBoundMatcher::NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, 
         kMaxPoint.z = float(m_fProjectionDepth + fRadius) * fInv;
     }
     {
-        CameraBoundsVector kRel;
+        NiPoint3 kRel;
         kRel.x = m_kWorld.m_Rotate.m_pEntry[0][1];
         kRel.y = m_kWorld.m_Rotate.m_pEntry[1][1];
         kRel.z = m_kWorld.m_Rotate.m_pEntry[2][1];
-        CameraBoundsVector kCross = Scaled(fRadius, ((const CrossPoint&)kScratch).CrossProduct(kRel));
-        CameraBoundsVector kPt;
+        NiPoint3 kCross = Scaled(fRadius, kScratch.CrossProduct(kRel));
+        NiPoint3 kPt;
         kPt.x = kTargetCenter.x - kCross.x;
         kPt.y = kTargetCenter.y - kCross.y;
         kPt.z = kTargetCenter.z - kCross.z;
@@ -918,7 +511,7 @@ void CameraBoundMatcher::NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, 
         kMinPoint.x = (coordinateX * m_aafWorldToCam[0][0] + kPt.y * m_aafWorldToCam[0][1] +
                        coordinateZ * m_aafWorldToCam[0][2] + m_aafWorldToCam[0][3]) /
                       fW;
-        CameraBoundsVector kPositive = Added(kTargetCenter, kCross);
+        NiPoint3 kPositive = Added(kTargetCenter, kCross);
         float fWMax = kPositive.x * m_aafWorldToCam[3][0] + kPositive.y * m_aafWorldToCam[3][1] +
                       kPositive.z * m_aafWorldToCam[3][2] + m_aafWorldToCam[3][3];
         if (fWMax > fZeroTolerance)
@@ -935,12 +528,12 @@ void CameraBoundMatcher::NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, 
                       fWMax;
     }
     {
-        CameraBoundsVector kRel;
+        NiPoint3 kRel;
         kRel.x = m_kWorld.m_Rotate.m_pEntry[0][2];
         kRel.y = m_kWorld.m_Rotate.m_pEntry[1][2];
         kRel.z = m_kWorld.m_Rotate.m_pEntry[2][2];
-        CameraBoundsVector kCross = Scaled(fRadius, ((const CrossPoint&)kRel).CrossProduct(kScratch));
-        CameraBoundsVector kPt;
+        NiPoint3 kCross = Scaled(fRadius, kRel.CrossProduct(kScratch));
+        NiPoint3 kPt;
         kPt.x = kTargetCenter.x - kCross.x;
         kPt.y = kTargetCenter.y - kCross.y;
         kPt.z = kTargetCenter.z - kCross.z;
@@ -958,7 +551,7 @@ void CameraBoundMatcher::NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, 
         kMinPoint.y = ((double)(kPt.x * m_aafWorldToCam[1][0]) + (double)(kPt.y * m_aafWorldToCam[1][1]) +
                        kPt.z * m_aafWorldToCam[1][2] + m_aafWorldToCam[1][3]) /
                       fW;
-        CameraBoundsVector kPositive;
+        NiPoint3 kPositive;
         kPositive.x = kTargetCenter.x + kCross.x;
         kPositive.y = kTargetCenter.y + kCross.y;
         kPositive.z = kTargetCenter.z + kCross.z;
@@ -983,73 +576,19 @@ void CameraBoundMatcher::NiCamera_ScreenSpaceBoundBound(const NiBound& kSBound, 
     ClampBounds(kMinPoint.z, kMaxPoint.z, 0.0f, 1.0f);
 }
 
-struct CameraVector
-{
-    float x, y, z;
-    float UpDot(const CameraVector& b) const
-    {
-        return (x * b.x) + y * b.y + z * b.z;
-    }
-    CameraVector()
-    {}
-    CameraVector(float a, float b, float c)
-    {
-        x = a;
-        y = b;
-        z = c;
-    }
-    float Dot(const CameraVector& b) const
-    {
-        return x * b.x + y * b.y + z * b.z;
-    }
-    float ParenDot(const CameraVector& b) const
-    {
-        return (x * b.x + y * b.y) + z * b.z;
-    }
-    float operator*(const CameraVector& b) const
-    {
-        return x * b.x + y * b.y + z * b.z;
-    }
-};
-struct CameraMatrix
-{
-    float m_afEntries[3][3];
-    void GetCol(int col, CameraVector& out) const
-    {
-        out.x = m_afEntries[0][col];
-        out.y = m_afEntries[1][col];
-        out.z = m_afEntries[2][col];
-    }
-};
-
-
-inline const CameraMatrix& CameraRotation(const NiCamera* camera)
-{
-    return *(const CameraMatrix*)&camera->m_kWorld.m_Rotate;
-}
-inline void CameraRight(const NiCamera* camera, float& x, float& y, float& z)
-{
-    x = camera->m_kWorld.m_Rotate.m_pEntry[0][2];
-    y = camera->m_kWorld.m_Rotate.m_pEntry[1][2];
-    z = camera->m_kWorld.m_Rotate.m_pEntry[2][2];
-}
-
 // Computes the m_aafWorldToCam matrix from the camera orientation, translation, and view frustum for orthographic or perspective projection.
 // @fnv 0x00a70ba0
 // pdb: NiCamera::WorldToCameraMatrix | NiCamera.obj | retail, call graph, high
 // pdb locals: kDVector, fV13, fV03, kLoc, fTmB, fFmN, kUVector, kRVector, fTpB, fRmL, fV23, fRpL, fP03, fP13, fP23, fP11, fP22, fP00, fP02, fP12
 void NiCamera::UpdateWorldToCamera()
 {
-    CameraVector kWorldPosition;
-    CameraRotation(this).GetCol(0, kWorldPosition);
-    CameraVector kLoc = *(const CameraVector*)&m_kWorld.m_Translate;
-    CameraVector kUp;
-    CameraRotation(this).GetCol(1, kUp);
-    CameraVector kRight;
-    CameraRight(this, kRight.x, kRight.y, kRight.z);
+    const NiPoint3 kWorldPosition = CameraWorldColumn(m_kWorld.m_Rotate, 0);
+    const NiPoint3& kLoc = m_kWorld.m_Translate;
+    const NiPoint3 kUp = CameraWorldColumn(m_kWorld.m_Rotate, 1);
+    const NiPoint3 kRight = CameraWorldColumn(m_kWorld.m_Rotate, 2);
 
     float fRightDot = -kLoc.Dot(kRight);
-    float fUpDot = -kLoc.UpDot(kUp);
+    float fUpDot = -kLoc.Dot(kUp);
     float fDirDot = -kLoc.Dot(kWorldPosition);
 
     float fRpL = m_kViewFrustum.m_fRightBound + m_kViewFrustum.m_fLeftBound;
@@ -1109,70 +648,29 @@ void NiCamera::UpdateWorldToCamera()
     }
 }
 
-extern "C" void* __cdecl FUN_00ec44d0(void* destination, const void* source, unsigned int count);
-
-union FUN_00a70f60_FloatBits
-{
-    float f;
-    unsigned int i;
-};
-
-struct FUN_00a70f60_Obj
-{
-    void __thiscall NiCamera_CopyMembers(NiCamera* pkDest, int kCloning);
-};
-
 // Copies NiCamera state from source to destination via base copy, memcpy, and field assignments.
 // @fnv 0x00a70f60
 // src: XBOX_PDB 0x00a70f60
 // pdb: NiCamera::CopyMembers | NiCamera.obj | retail, upstream name already matches, high
 // pdb params: pkDest, kCloning
 // pdb locals: uiDestSize
-void __thiscall FUN_00a70f60_Obj::NiCamera_CopyMembers(NiCamera* pkDest, int kCloning)
+void NiCamera::CopyMemberData(NiCamera* dest, CloningProcess& process)
 {
-    NiCamera* source = reinterpret_cast<NiCamera*>(this);
-
-    source->NiAVObject::CopyMembers_00a5ac90(pkDest, *reinterpret_cast<CloningProcess*>(kCloning));
-
-    FUN_00ec44d0(reinterpret_cast<char*>(pkDest) + 0x9C, reinterpret_cast<char*>(source) + 0x9C, 0x40);
-
-    FUN_00a70f60_FloatBits* sourceTranslate =
-        reinterpret_cast<FUN_00a70f60_FloatBits*>(reinterpret_cast<char*>(source) + 0x8C);
-    FUN_00a70f60_FloatBits* destinationTranslate =
-        reinterpret_cast<FUN_00a70f60_FloatBits*>(reinterpret_cast<char*>(pkDest) + 0x8C);
-
-    destinationTranslate[0].i = sourceTranslate[0].i;
-    destinationTranslate[1].i = sourceTranslate[1].i;
-    destinationTranslate[2].i = sourceTranslate[2].i;
-
-    pkDest->m_kViewFrustum = source->m_kViewFrustum;
-
-    volatile int* sourceValues = reinterpret_cast<volatile int*>(reinterpret_cast<char*>(source) + 0x100);
-    volatile int* destinationValues = reinterpret_cast<volatile int*>(reinterpret_cast<char*>(pkDest) + 0x100);
-
-    destinationValues[0] = sourceValues[0];
-    destinationValues[1] = sourceValues[1];
-    destinationValues[2] = sourceValues[2];
-    destinationValues[3] = sourceValues[3];
-
-    float* sourceFloats = reinterpret_cast<float*>(reinterpret_cast<char*>(source) + 0x110);
-    float* destinationFloats = reinterpret_cast<float*>(reinterpret_cast<char*>(pkDest) + 0x110);
-
-    destinationFloats[0] = sourceFloats[0];
-    destinationFloats[-6] = sourceFloats[-6];
-    destinationFloats[-5] = sourceFloats[-5];
+    NiAVObject::CopyMembers_00a5ac90(dest, process);
+    std::memcpy(dest->m_aafWorldToCam, m_aafWorldToCam, sizeof(m_aafWorldToCam));
+    dest->m_kWorld.m_Translate = m_kWorld.m_Translate;
+    std::memcpy(&dest->m_kViewFrustum, &m_kViewFrustum, sizeof(m_kViewFrustum));
+    dest->m_kPort = m_kPort;
+    dest->m_fLODAdjust = m_fLODAdjust;
+    dest->m_fMinNearPlaneDist = m_fMinNearPlaneDist;
+    dest->m_fMaxFarNearRatio = m_fMaxFarNearRatio;
 }
 
-struct CameraWindowRay : NiCamera
-{
-    bool MapScreenToRay(long x, long y, NiPoint3& origin, NiPoint3& direction, const NiRenderTargetGroup* group);
-};
-// Maps screen coordinates to a view-space ray using the camera port and view frustum, returning false if the point is outside the port.
 // @fnv 0x00a71080
 // pdb: NiCamera::WindowPointToRay | NiCamera.obj | debug, call graph, medium
 // pdb params: lWx, lWy, kOrigin, kDir, pkTarget
 // pdb locals: bConverted, fPy, pkRenderer, fBy, fPx, fBx, fVy, fVx
-bool CameraWindowRay::MapScreenToRay(long aiScreenX, long aiScreenY, NiPoint3& origin, NiPoint3& direction,
+bool NiCamera::WindowPixelToRay(long aiScreenX, long aiScreenY, NiPoint3& origin, NiPoint3& direction,
                                      const NiRenderTargetGroup* apRenderTargetGroup)
 {
     if (!NiRenderer::ms_pRenderer)
@@ -1200,141 +698,47 @@ bool CameraWindowRay::MapScreenToRay(long aiScreenX, long aiScreenY, NiPoint3& o
     return true;
 }
 
-inline unsigned int NiBinaryStream::BinaryWrite(const void* pvBuffer, unsigned int uiTotalBytes,
-                                                unsigned int* puiComponentSizes, unsigned int uiNumComponents)
-{
-    // The shared declaration does not expose the position or transfer callbacks.
-    unsigned int uiBytesWritten =
-        (*reinterpret_cast<WriteFunction*>(reinterpret_cast<char*>(this) + 12))(
-            this, pvBuffer, uiTotalBytes, puiComponentSizes, uiNumComponents);
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 4) += uiBytesWritten;
-    return uiBytesWritten;
-}
-
-template <class T> inline unsigned int WriteBinaryArray(NiBinaryStream& binary, const T* pValue, unsigned int uiNumEls)
-{
-    unsigned int uiComponentSize = sizeof(T);
-    return binary.BinaryWrite(pValue, uiNumEls * sizeof(T), &uiComponentSize, 1);
-}
-
-inline NiBinaryStream* GetOstr(NiStream& kStream)
-{
-    return *reinterpret_cast<NiBinaryStream**>(reinterpret_cast<char*>(&kStream) + 0x250);
-}
-
-template <class T> inline void SerializeValue(NiStream& kStream, const T& tValue)
-{
-    WriteBinaryArray(*GetOstr(kStream), &tValue, 1);
-}
-
-struct NiCamera_Candidate : public NiCamera
-{
-    void NiCamera_SaveBinary(NiStream& kStream);
-};
-
-// Saves the camera's AV object data, view frustum, port, and link ID to the binary stream via SerializeValue calls.
+// Saves the camera's AV object data, view frustum, port, and link ID to the binary stream.
 // @fnv 0x00a716c0
 // src: XBOX_PDB 0x00a716c0
 // pdb: NiCamera::SaveBinary | NiCamera.obj | retail, upstream name already matches, high
 // pdb params: kStream
 // pdb locals: bOrtho, uiSize, usObsolete
-void NiCamera_Candidate::NiCamera_SaveBinary(NiStream& kStream)
+void NiCamera::SaveBinary(NiStream& kStream)
 {
     NiAVObject::SaveBinary(kStream);
 
     unsigned short usFlags = 0;
-    SerializeValue(kStream, usFlags);
+    FnvStartup::WriteStreamValue(kStream, usFlags);
 
-    SerializeValue(kStream, m_kViewFrustum.m_fLeftBound);
-    SerializeValue(kStream, m_kViewFrustum.m_fRightBound);
-    SerializeValue(kStream, m_kViewFrustum.m_fTopBound);
-    SerializeValue(kStream, m_kViewFrustum.m_fBottomBound);
-    SerializeValue(kStream, m_kViewFrustum.m_fNearPlane);
-    SerializeValue(kStream, m_kViewFrustum.m_fFarPlane);
-    bool bOrtho = m_kViewFrustum.m_bOrthographic;
-    SerializeValue(kStream, bOrtho);
+    FnvStartup::WriteStreamValue(kStream, m_kViewFrustum.m_fLeftBound);
+    FnvStartup::WriteStreamValue(kStream, m_kViewFrustum.m_fRightBound);
+    FnvStartup::WriteStreamValue(kStream, m_kViewFrustum.m_fTopBound);
+    FnvStartup::WriteStreamValue(kStream, m_kViewFrustum.m_fBottomBound);
+    FnvStartup::WriteStreamValue(kStream, m_kViewFrustum.m_fNearPlane);
+    FnvStartup::WriteStreamValue(kStream, m_kViewFrustum.m_fFarPlane);
+    unsigned char bOrtho = m_kViewFrustum.m_bOrthographic;
+    FnvStartup::WriteStreamValue(kStream, bOrtho);
 
-    SerializeValue(kStream, m_kPort.m_fMinimumU);
-    SerializeValue(kStream, m_kPort.m_fMaximumU);
-    SerializeValue(kStream, m_kPort.m_fMinimumV);
-    SerializeValue(kStream, m_kPort.m_fMaximumV);
+    FnvStartup::WriteStreamValue(kStream, m_kPort.m_fMinimumU);
+    FnvStartup::WriteStreamValue(kStream, m_kPort.m_fMaximumU);
+    FnvStartup::WriteStreamValue(kStream, m_kPort.m_fMinimumV);
+    FnvStartup::WriteStreamValue(kStream, m_kPort.m_fMaximumV);
 
-    SerializeValue(kStream, m_fLODAdjust);
+    FnvStartup::WriteStreamValue(kStream, m_fLODAdjust);
 
-    kStream.SaveLinkID(reinterpret_cast<const NiObject*>(0));
+    kStream.SaveLinkID(static_cast<const NiObject*>(nullptr));
 
-    unsigned int ItemUpdateArray = 0;
-    SerializeValue(kStream, ItemUpdateArray);
-    SerializeValue(kStream, ItemUpdateArray);
+    unsigned int emptyArray = 0;
+    FnvStartup::WriteStreamValue(kStream, emptyArray);
+    FnvStartup::WriteStreamValue(kStream, emptyArray);
 }
 
-#include <string.h>
-int NiSprintf(char*, unsigned int, const char*, ...);
-void* NiMalloc(unsigned int);
-
-
-
-// Formats the rect's four float bounds into a newly allocated string prefixed by pPrefix.
-// @fnv 0x00a71020
-// pdb: NiRect<float>::GetViewerString | NiCamera.obj | retail, unique string literal, high
-// pdb params: pPrefix
-// pdb locals: pString, uiLen
-template <> char* NiRect<float>::ToString(const char* pPrefix) const
-{
-    char* pString;
-    unsigned int uiLen;
-    uiLen = (unsigned int)strlen(pPrefix) + 64;
-    pString = (char*)NiMalloc(uiLen);
-    NiSprintf(pString, uiLen, "%s = (L=%g,R=%g,T=%g,B=%g)", pPrefix, m_fMinimumU, m_fMaximumU, m_fMinimumV,
-              m_fMaximumV);
-    return pString;
-}
-
-extern const float g_fDefaultMaxFarNearRatioA71;
-
-// NiFrustum is shared by NiCamera.h; its constructor at 0x00a71b70 is not declared there.
-void InitializeFrustum();
-inline void InitializeCameraFrustum(NiFrustum* frustum, bool orthographic) throw()
-{
-    reinterpret_cast<void (__thiscall*)(NiFrustum*, bool)>(InitializeFrustum)(frustum, orthographic);
-}
-
-
-
-inline void InitializeCameraPort(NiRect<float>& port)
-{
-    port.m_fMinimumU = 0.0f;
-    port.m_fMaximumU = 0.0f;
-    port.m_fMinimumV = 0.0f;
-    port.m_fMaximumV = 0.0f;
-}
-
-// Keep the original constructor's non-throwing base update contract.
-inline void UpdateCameraConstructionData(NiAVObject* object, NiUpdateData& data) throw()
-{
-    object->NiAVObject::UpdateWorldData(data);
-}
-
-inline void CameraConstructFrustum(NiCamera* camera) throw()
-{
-    camera->UpdateWorldToCamera();
-}
-inline void CameraConstructBound(NiCamera* camera) throw()
-{
-    camera->NiCamera::UpdateWorldBound();
-}
-
-// Initialises the camera's view frustum, port, near/far limits and trailing value, then calls UpdateWorldData, UpdateWorldFrustum and UpdateCameras.
 // @fnv 0x00a712f0
 // pdb: NiCamera::NiCamera | NiCamera.obj | retail, upstream name already matches, high
 // pdb locals: UpdateData
-extern void* g_NiCameraVftable;
 NiCamera::NiCamera()
 {
-    // The shared novtable declaration suppresses this exe-required vftable write.
-    *reinterpret_cast<void**>(this) = &g_NiCameraVftable;
-    InitializeCameraFrustum(&m_kViewFrustum, false);
-    InitializeCameraPort(m_kPort);
     m_kViewFrustum.m_bOrthographic = false;
     m_kViewFrustum.m_fNearPlane = 1.0f;
     m_kViewFrustum.m_fFarPlane = 2.0f;
@@ -1343,7 +747,7 @@ NiCamera::NiCamera()
     m_kViewFrustum.m_fLeftBound = -0.5f;
     m_kViewFrustum.m_fRightBound = 0.5f;
     m_fMinNearPlaneDist = 0.1f;
-    m_fMaxFarNearRatio = g_fDefaultMaxFarNearRatioA71;
+    m_fMaxFarNearRatio = 10000.0f; // PC 0x01022958
     m_kPort.m_fMinimumV = 1.0f;
     m_kPort.m_fMaximumU = 1.0f;
     m_fLODAdjust = 1.0f;
@@ -1351,9 +755,9 @@ NiCamera::NiCamera()
     m_kPort.m_fMinimumU = 0.0f;
 
     NiUpdateData kData;
-    UpdateCameraConstructionData(this, kData);
-    CameraConstructFrustum(this);
-    CameraConstructBound(this);
+    NiAVObject::UpdateWorldData(kData);
+    UpdateWorldToCamera();
+    UpdateWorldBound();
 }
 
 inline NiPoint3 CameraForwardVector(const NiCamera& camera)

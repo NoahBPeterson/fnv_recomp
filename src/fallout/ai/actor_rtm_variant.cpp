@@ -15,6 +15,7 @@ public:
 #include "../../../include/CombatController.h"
 #include "../../../include/NiBound.h"
 #include "../../../include/NiNode.h"
+#include "../../../include/BSShaderAccumulator.h"
 #include "../../../include/NiPoint3.h"
 #include "../../../include/NiMatrix3.h"
 #include "../../../include/TESActorBase.h"
@@ -262,11 +263,6 @@ struct CameraNode
     NiPoint3* NiAVObject_GetWorldTranslate();
 };
 
-struct LodManager
-{
-    int GetStringAtOffset13C();
-    void UpdateOrAddItem(int aiRefID, NiBound* apBound, bool abVisible);
-};
 
 
 struct Havok
@@ -414,7 +410,6 @@ extern ActorList DAT_011f2250;
 extern Actor* DAT_011f21cc;
 extern Actor* DAT_011dea3c;
 extern NiPoint3 DAT_011f426c;
-extern NiPoint3 DAT_011a9484;
 extern CameraNode* DAT_011e07d4;
 extern CameraNode* DAT_011e07d0;
 extern int DAT_01267e64;
@@ -422,7 +417,6 @@ extern int DAT_012683ec;
 extern const double DAT_01012060;
 extern const double DAT_01021798;
 
-LodManager* __cdecl BSShaderManager_GetAccumulator();
 bool __cdecl Main_GetSceneIsComplex();
 void __cdecl bhkBlendController_DoKnockDown(NiNode* apObject, NiPoint3* arDirection, int abKill, float afTime, int abNoForce);
 const char* __cdecl FixedStrings_QBip01Yaw();
@@ -504,13 +498,13 @@ void Actor::UpdateMovement_00886cb0(float afDelta, int aiUnused)
                 kCameraPos = *DAT_011e07d0->NiAVObject_GetWorldTranslate();
             else
                 kCameraPos = DAT_011dea3c->FUN_00436aa0()->FUN_00439e90(
-                    FUN_004a3760(DAT_011dea3c->Actor_GetEyeLevel(), DAT_011a9484));
-            // Preserve the original trivial snapshot copy of the bound.
-            __declspec(align(4)) unsigned char boundStorage[sizeof(NiBound)];
-            memcpy(boundStorage, p3D->NiAVObject_GetWorldBound(), sizeof(boundStorage));
-            float fDistance =
-                kCameraPos.SubtractIntoVector(*reinterpret_cast<NiBound*>(boundStorage)->FUN_006815c0()).FUN_00457990() -
-                reinterpret_cast<NiBound*>(boundStorage)->FUN_0084d030() * DAT_01021798;
+                    FUN_004a3760(DAT_011dea3c->Actor_GetEyeLevel(), NiPoint3::UNIT_Z));
+            const NiBound& worldBound = *p3D->NiAVObject_GetWorldBound();
+            NiBound bound;
+            bound.m_kCenter = worldBound.m_kCenter;
+            bound.m_fRadius = worldBound.m_fRadius;
+            float fDistance = kCameraPos.SubtractIntoVector(bound.m_kCenter).ComputeMagnitude() -
+                              bound.m_fRadius * DAT_01021798;
             bool bFar = false;
             NiObject* pFade = reinterpret_cast<NiObject*>(p3D->IsFadeNode());
             if (pFade)
@@ -518,11 +512,11 @@ void Actor::UpdateMovement_00886cb0(float afDelta, int aiUnused)
                 float fRatio = fDistance / BSFadeNode_GetFadeOutMultiplier(_LODMultType::ACTORS);
                 bFar = fRatio > pFade->GetFloatAtOffsetB0();
             }
-            LodManager* pLod = BSShaderManager_GetAccumulator();
-            if (pLod && pLod->GetStringAtOffset13C())
+            auto* accumulator = BSShaderManager::GetAccumulator();
+            if (accumulator && accumulator->spBoundTestGeometry.m_pObject)
             {
                 bool bVisible = bFar ? false : fDistance > DAT_01012060;
-                pLod->UpdateOrAddItem(GetHavokWorldObjectCountInSceneGraph_0084e3a0(), reinterpret_cast<NiBound*>(boundStorage), bVisible);
+                accumulator->AddAndUpdateBoundVolume(iFormID, bound, bVisible);
             }
             if (pCombat)
                 pCombat->bhkCharacterController_SetFarAway(bFar);

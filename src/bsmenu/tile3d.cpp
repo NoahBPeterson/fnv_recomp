@@ -1,3 +1,4 @@
+#include "../../include/NiUpdateData.h"
 #include "../../include/NiTMapItem.h"
 // bsmenu/tile3d.cpp: Tile3D, Tile3DCalc, AnimTile, Tile3dInterfaceView and more (12 functions)
 
@@ -12,6 +13,7 @@
 
 #include "../../include/DummyPointerMap.h"
 #include "../../include/NiAVObject.h"
+#include "../../include/NiProperty.h"
 #include "../../include/NiControllerManager.h"
 #include "../../include/NiControllerSequence.h"
 #include "../../include/NiExtraData.h"
@@ -159,11 +161,6 @@ bool FUN_00a20c80_shell::Tile3D_FindManagerNode(NiAVObject* apNode)
     return false;
 }
 
-struct PropHelper
-{
-    void* GetProperty(unsigned int);
-};
-
 struct FUN_00a21570_shell : public Tile3D
 {
     void ApplyAlphaToChildren(NiNode* apNode, float afAlpha, const NiColorA* aColor);
@@ -181,7 +178,7 @@ void FUN_00a21570_shell::ApplyAlphaToChildren(NiNode* apNode, float afAlpha, con
     {
         NiAVObject* pchild;
         {
-            PropHelper* pgeom;
+            NiAVObject* pgeom;
             {
                 void* pprop;
                 {
@@ -196,10 +193,10 @@ void FUN_00a21570_shell::ApplyAlphaToChildren(NiNode* apNode, float afAlpha, con
                     if (pchild)
                     {
                         SetAlphaAndOverlayColor(pchild->IsSceneNode(), afAlpha, (NiColorAlpha*)aColor);
-                        pgeom = (PropHelper*)pchild->IsGeometry();
+                        pgeom = reinterpret_cast<NiAVObject*>(pchild->IsGeometry());
                         if (pgeom)
                         {
-                            pprop = pgeom->GetProperty(3);
+                            pprop = pgeom->GetProperty(NiProperty::SHADE);
                             ptsp = (char*)pprop;
                             *(float*)(ptsp + 0x78) = afAlpha;
                             *(NiColorA*)(ptsp + 0x68) = *aColor;
@@ -483,13 +480,14 @@ struct Tile3DCalc
         ((Tile3DArrayAccess<NiPointer<NiAVObject> >*)&node.m_pObject->m_kChildren)->RemoveAll();
         CreateMenuBackgroundGeometry(model);
         InitProperties(model);
+        // PC 00a20ae4 dispatches slot 55 on the destination, not a NiNode overload.
         node.m_pObject->AttachChildInAvailableSlot(model, true);
         SetValue(0xfa8, 1.0f, true);
         if (!GetBool(0xfa3))
             node.m_pObject->m_uFlags |= 1;
         else
             node.m_pObject->m_uFlags &= ~1;
-        node->UpdateModel();
+        node.m_pObject->NiAVObject::UpdateProperties();
         if (flags & 0x40)
             flags ^= 0x40;
         UpdateValue(9);
@@ -545,21 +543,6 @@ inline bool operator!=(const BSStringT<char>& lhs, const char* rhs)
 {
     return !(lhs == rhs);
 }
-inline void NiAVObject::SetBit(bool val, unsigned int mask)
-{
-    if (val)
-        m_uFlags |= mask;
-    else
-        m_uFlags &= ~mask;
-}
-struct UpdateData
-{
-    float time;
-    bool controllers, geom, transforms, selective, rigid;
-    UpdateData(float t) : time(t), controllers(true), geom(false), transforms(false), selective(false), rigid(false)
-    {}
-};
-
 inline float GetSequenceTime(const NiControllerSequence* sequence)
 {
     return sequence->m_fLastTime;
@@ -641,8 +624,8 @@ bool AnimTile::Tile3D_UpdateSequence(float afValue, bool abIsPercentage)
         return false;
     if (GetSequenceTime(sequence) == -DAT_01095728)
     {
-        UpdateData update(0.0f);
-        GetNode()->Update((NiUpdateData&)update);
+        NiUpdateData update(0.0f, true, false);
+        GetNode()->NiAVObject::Update(update);
     }
     else if (afValue == -1.0)
     {
@@ -653,8 +636,8 @@ bool AnimTile::Tile3D_UpdateSequence(float afValue, bool abIsPercentage)
         while (time3 > ptr)
             time3 -= ptr;
         DAT_011f3560.Update(GetTickCount());
-        UpdateData loopUpdate7(time3);
-        GetNode()->Update((NiUpdateData&)loopUpdate7);
+        NiUpdateData loopUpdate7(time3, true, false);
+        GetNode()->NiAVObject::Update(loopUpdate7);
         if (Tile3dInterfaceView::PlayNifSounds((NiControllerSequence*)sequence))
         {
             manager->StopSequence(sequence);
@@ -667,13 +650,13 @@ bool AnimTile::Tile3D_UpdateSequence(float afValue, bool abIsPercentage)
         float kSeekTime;
         kSeekTime = GetSequenceDuration(sequence);
         float c = MinTime(MaxTime(kSeekTime * afValue, 0.0f), kSeekTime);
-        UpdateData seekUpdate9(c);
-        GetNode()->Update((NiUpdateData&)seekUpdate9);
+        NiUpdateData seekUpdate9(c, true, false);
+        GetNode()->NiAVObject::Update(seekUpdate9);
     }
     else
     {
-        UpdateData update(afValue);
-        GetNode()->Update((NiUpdateData&)update);
+        NiUpdateData update(afValue, true, false);
+        GetNode()->NiAVObject::Update(update);
     }
     return true;
 }
@@ -729,12 +712,7 @@ struct TexturingProp : Prop
     }
 };
 
-struct PropHelper
-{
-    void* GetProperty(unsigned int);
-};
-
-struct Geometry : PropHelper
+struct Geometry
 {
     unsigned int f00;
     unsigned int f04;
@@ -785,12 +763,6 @@ struct Geometry : PropHelper
     unsigned int fb8;
     unsigned int fbc;
     void* shader;
-    void NiAVObject_RemoveProperty(unsigned int);
-    void RemoveProperty(unsigned int type)
-    {
-        int a, b, c, d, e;
-        NiAVObject_RemoveProperty(type);
-    }
 };
 
 inline void* AllocateShader()
@@ -819,13 +791,14 @@ void FUN_00a21340_shell::Tile3D_SetupShaderPropertiesRecurse(NiNode* apNode)
                 Geometry* child_ = (Geometry*)((Tile3DArrayAccess<NiPointer<NiAVObject> >*)&apNode->m_kChildren)->GetAt(i8)->IsGeometry();
                 if (child_)
                 {
-                    Prop* shader = (Prop*)child_->GetProperty(3);
+                    auto* object = reinterpret_cast<NiAVObject*>(child_);
+                    Prop* shader = reinterpret_cast<Prop*>(object->GetProperty(NiProperty::SHADE));
                     if (shader && !(!shader ? 0 : shader->IsType(19)))
                     {
                         TileShaderProperty* property = new TileShaderProperty(false);
-                        child_->RemoveProperty(3);
-                        reinterpret_cast<NiAVObject*>(child_)->AttachProperty(property);
-                        TexturingProp* data7 = (TexturingProp*)child_->GetProperty(5);
+                        object->RemoveProperty(NiProperty::SHADE);
+                        object->AttachProperty(property);
+                        TexturingProp* data7 = reinterpret_cast<TexturingProp*>(object->GetProperty(NiProperty::TEXTURING));
                         if (data7)
                             property->SetTileTexture(data7->GetTexture(0));
                         void* allocated = BSShaderManager::GetShader(32);
@@ -845,15 +818,6 @@ void FUN_00a21340_shell::Tile3D_SetupShaderPropertiesRecurse(NiNode* apNode)
 inline NiNode* NiAVObject::GetParent()
 {
     return m_pkParent;
-}
-inline void NiAVObject::SetAppCulled(bool val)
-{
-    SetBit(val, 1);
-}
-
-inline void NiNode::SetAppCulled(bool val)
-{
-    SetBit(val, 1);
 }
 
 namespace fnv_00a20980 {

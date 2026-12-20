@@ -2,6 +2,7 @@
 // src/staging/blk_00880000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
+#include "../../include/NiAVObject.h"
 #include "../../include/Bound.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiPoint3.h"
@@ -541,7 +542,6 @@ struct NodeView
 {
     const NiPoint3& NiAVObject_GetWorldTranslate();
     const Bound& NiAVObject_GetWorldBound();
-    float NiAVObject_GetWorldScale();
     NodeView* NiNode_GetAtChecked(int);
     NodeView* FUN_0043b4a0(int);
     MeshParts* FUN_00a5bdd0(const NiFixedString&);
@@ -1156,7 +1156,7 @@ void SpellActor::Actor_CreateBloodOnWeapon(float afDamage, HitSource* apHitData,
                 other_2 = DAT_011dea3c->PlayerCharacter_Is3rdPerson() ? bipedNode5 : node2;
                 node2 = DAT_011dea3c->PlayerCharacter_Is3rdPerson() ? node2 : bipedNode5;
                 Bound bound = node2->NiAVObject_GetWorldBound();
-                scale = bound.FUN_0084d030() / node2->NiAVObject_GetWorldScale();
+                scale = bound.FUN_0084d030() / reinterpret_cast<::NiAVObject*>(node2)->GetWorldScale();
                 NiPoint3 origin6 = bound.FUN_006815c0() - node2->NiAVObject_GetWorldTranslate();
                 int h = 0;
                 AnimView* s = DAT_011dea3c->PlayerCharacter_GetAnimation();

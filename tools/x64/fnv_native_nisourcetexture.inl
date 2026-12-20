@@ -1,17 +1,17 @@
 #include "NiSourceTexture.h"
+#include "NiImagePath.h"
 #include "NiImageConverter.h"
 #include "NiFile.h"
 #include "NiPersistentSrcTextureRendererData.h"
 #include "NiPixelData.h"
 #include "NiRTTI.h"
+#include "NiViewerStrings.h"
 #include "fnv_native_stream_bytes.h"
 #include <memory>
 #include <utility>
 
 extern bool DAT_011a9594; // source-texture preloading
 extern "C" { unsigned char DAT_011f4448 = 0; } // one shared discard-pixels flag (PC 0x011f4448)
-void NiStandardizeFilePath(NiFixedString*);
-namespace fnv_00a76960 { void NiImageConverter_ConvertFilenameToPlatformSpecific(char**, char**); }
 namespace FnvStartup { bool UploadSourceTextureOnCurrentRenderer(NiSourceTexture&); }
 void AppendNativeViewerTitle(NiViewerStringsArray*, const NiRTTI&);
 
@@ -25,15 +25,6 @@ void AssignTextureString(NiFixedString& destination, char* handle)
     destination.m_kHandle = handle;
 }
 
-void SetTexturePath(NiSourceTexture& texture, const NiFixedString& name)
-{
-    AssignTextureString(texture.m_kFilename, name.m_kHandle);
-    if (name.m_kHandle)
-        NiStandardizeFilePath(&texture.m_kFilename);
-    fnv_00a76960::NiImageConverter_ConvertFilenameToPlatformSpecific(&texture.m_kFilename.m_kHandle,
-        &texture.m_kPlatformFilename.m_kHandle);
-}
-
 template <class T> void AssignTextureObject(NiPointer<T>& destination, T* object)
 {
     if (destination.m_pObject == object)
@@ -45,7 +36,19 @@ template <class T> void AssignTextureObject(NiPointer<T>& destination, T* object
 }
 }
 
-const NiRTTI NiSourceTexture::ms_RTTI("NiSourceTexture", &NiTexture::ms_RTTI);
+// NiPointer<NiSourceTexture> users outside NiMain need both entry points;
+// the counter and zero-reference dispatch still belong to NiRefObject.
+void NiSourceTexture::IncRefCount() { NiRefObject::IncRefCount(); }
+void NiSourceTexture::DecRefCount() { NiRefObject::DecRefCount(); }
+
+void NiSourceTexture::SetTexturePath(const NiFixedString& name)
+{
+    AssignTextureString(m_kFilename, name.m_kHandle);
+    if (name.m_kHandle)
+        NiStandardizeFilePath(&m_kFilename);
+    NiImagePath::ConvertFilenameToPlatformSpecific(m_kFilename, m_kPlatformFilename);
+}
+
 const NiRTTI* NiSourceTexture::GetRTTI() const { return &ms_RTTI; }
 
 NiSourceTexture::NiSourceTexture() throw() // PC 0x00a5fc10
@@ -62,10 +65,38 @@ NiSourceTexture::~NiSourceTexture()
     delete m_pFile;
 }
 
-// 0x00a5ff10: the application-pixel-data factory used by the renderer.
-NiSourceTexture* NiSourceTexture::Create(NiPixelData* pixels, const NiFixedString& name, const TextureFormatPreferences& prefs)
+// @fnv 0x00a60070
+NiObject* NiSourceTexture::CreateObject()
 {
-    return Create(pixels, name, prefs, DAT_011a9594);
+    return new NiSourceTexture;
+}
+
+// @fnv 0x00a5fe30
+NiSourceTexture* NiSourceTexture::Create(NiFile* file, const char* name,
+                                         const TextureFormatPreferences& prefs, bool directToRenderer)
+{
+    auto texture = std::make_unique<NiSourceTexture>();
+    texture->m_kFormatPrefs = prefs;
+    texture->m_bLoadDirectToRendererHint = directToRenderer;
+    texture->m_pFile = file;
+    if (name)
+        texture->SetTexturePath(NiFixedString(name));
+    if (DAT_011a9594 && !texture->CreateRendererData())
+        return nullptr;
+    return texture.release();
+}
+
+// @fnv 0x00a5ff10
+NiSourceTexture* NiSourceTexture::Create(NiPixelData* pixels, const char* name, const TextureFormatPreferences& prefs)
+{
+    auto texture = std::make_unique<NiSourceTexture>();
+    texture->m_kFormatPrefs = prefs;
+    texture->SetAppPixelData(pixels);
+    if (name)
+        texture->SetTexturePath(NiFixedString(name));
+    if (DAT_011a9594 && !texture->CreateRendererData())
+        return nullptr;
+    return texture.release();
 }
 
 NiSourceTexture* NiSourceTexture::Create(NiPixelData* pixels, const NiFixedString& name,
@@ -74,7 +105,7 @@ NiSourceTexture* NiSourceTexture::Create(NiPixelData* pixels, const NiFixedStrin
     auto texture = std::make_unique<NiSourceTexture>();
     texture->m_kFormatPrefs = prefs;
     texture->SetAppPixelData(pixels);
-    SetTexturePath(*texture, name);
+    texture->SetTexturePath(name);
     if (preload && !texture->CreateRendererData())
         return nullptr;
     return texture.release();
@@ -87,7 +118,7 @@ NiSourceTexture* NiSourceTexture::Create(const NiFixedString& name, TextureForma
     texture->m_kFormatPrefs = prefs;
     texture->m_bLoadDirectToRendererHint = directToRenderer;
     texture->m_bSrcRendererDataIsPersistent = persistent;
-    SetTexturePath(*texture, name);
+    texture->SetTexturePath(name);
     if (DAT_011a9594 && !texture->CreateRendererData())
         return nullptr;
     return texture.release();
@@ -101,7 +132,7 @@ void NiSourceTexture::LoadPixelDataFromFile()
     if (!m_kFilename.m_kHandle || m_spSrcPixelData.m_pObject || m_spPersistentSrcRendererData.m_pObject)
         return;
     if (auto* converter = NiImageConverter::GetSharedImageConverter())
-        SetAppPixelData(converter->ReadImage(m_kPlatformFilename.m_kHandle, nullptr, 0));
+        SetAppPixelData(converter->ReadImage(m_kPlatformFilename.m_kHandle, nullptr, nullptr));
 }
 
 bool NiSourceTexture::CreateRendererData()
@@ -211,8 +242,10 @@ bool NiSourceTexture::IsEqual(NiObject* object) const
         equalObjects(m_spPersistentSrcRendererData.m_pObject, other.m_spPersistentSrcRendererData.m_pObject);
 }
 
+// @fnv 0x00a60770
 void NiSourceTexture::GetViewerStrings(NiViewerStringsArray* strings)
 {
     NiTexture::GetViewerStrings(strings);
     AppendNativeViewerTitle(strings, ms_RTTI);
+    AppendViewerString(*strings, NiGetViewerString_00a7d5e0("File:", m_kPlatformFilename.m_kHandle));
 }

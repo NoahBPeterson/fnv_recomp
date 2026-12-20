@@ -10,6 +10,7 @@ template <class T> inline NiPointer<T>::operator T*() const { return m_pObject; 
 #include "../../../include/NiAVObject.h"
 #include "../../../include/NiTransform.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiCameraOrigin.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/NiCamera.h"
 #include "../../../include/NiRTTI.h"
@@ -17,7 +18,7 @@ template <class T> inline NiPointer<T>::operator T*() const { return m_pObject; 
 #include "../../../include/Transform.h"
 
 extern const NiRTTI g_011f3fd4;
-extern const NiRTTI NiTexturingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f49a4 (old: DAT_011f49a4/g_011f49a4/g_kTexturingPropertyRTTI)
+#include "../../../include/NiTexturingProperty.h"
 extern const NiRTTI g_011f4428;
 struct FUN_00a4f300_shell
 {
@@ -42,7 +43,7 @@ __forceinline bool IsKindOfA(const NiRTTI* r)
 {
     while (r)
     {
-        if (r == &NiTexturingProperty_ms_RTTI)
+        if (r == &NiTexturingProperty::ms_RTTI)
             return true;
         r = r->m_pkBaseRTTI;
     }
@@ -128,7 +129,6 @@ struct Mat4
 {
     float m[4][4];
 };
-extern NiPoint3 DAT_011f474c;
 extern "C" Mat4* __stdcall D3DXMatrixInverse_00ee6dda(Mat4* pOut, float* pDet, const Mat4* pM);
 inline void Dead21()
 {
@@ -381,13 +381,7 @@ struct NamedQ
         m_kName.AssignInternedString(kName);
     }
 };
-struct PathQ
-{
-    char m_szDir[0x203];
-    char m_szName[0x100];
-    char m_szExt[0x105];
-    PathQ(const char* p);
-};
+#include "../../../include/NiFilename.h"
 // @fnv 0x00c4bbc0
 // src: COMMUNITY 0x00c4bbc0
 // pdb: BSUtilities::SetSequenceFileName | BSUtilities.obj | debug, upstream name already matches, high
@@ -396,14 +390,14 @@ struct PathQ
 void __cdecl BSUtilities_SetSequenceFileName(NamedQ* apSequence, const char* apName)
 {
     const char* pcOld_ = apSequence->GetName();
-    PathQ kKPath(apName);
+    NiFilename kKPath(apName);
     char acBuf[0x100];
     if (pcOld_)
         FUN_00ec65a6(acBuf, 0x100, pcOld_);
     else
         acBuf[0] = 0;
     FUN_00ec6bd2(acBuf, 0x100, "_:");
-    FUN_00ec6bd2(acBuf, 0x100, kKPath.m_szName);
+    FUN_00ec6bd2(acBuf, 0x100, kKPath.m_acBaseName);
     apSequence->SetName(FixStrQ(acBuf));
 }
 

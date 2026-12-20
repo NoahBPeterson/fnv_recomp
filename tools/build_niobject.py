@@ -18,8 +18,58 @@ BUILD = MODULE_BUILD.parent / 'niobject-x86'
 SOURCE = 'src/gamebryo2.2/corelibs/nimain/niloddata.cpp'
 REFERENCE = 'src/gamebryo2.2/corelibs/nimain/nirefobject.cpp'
 RANGE = 'src/gamebryo2.2/corelibs/nimain/nirangeloddata.cpp'
+# Require the full scene stream. Test these objects with Scene, not with
+# the independently linkable Gamebryo foundation.
+SCENE_CONSUMERS = {
+    'NiControllerChain': 'include/NiControllerChain.inl',
+    # Lookup uses BSSystem path normalization and the BSCore recursive lock.
+    'BSTexturePaletteLookup': ['include/BSTexturePaletteLookup.inl', 'include/BSTexturePaletteMap.inl'],
+    'NiLODNode': 'src/gamebryo2.2/corelibs/nimain/nilodnode.cpp',
+    'NiRangeLODData': RANGE,
+    'NiScreenLODData': 'src/gamebryo2.2/corelibs/nimain/niscreenloddata.cpp',
+    'NiSortAdjustNode': 'src/gamebryo2.2/corelibs/nimain/nisortadjustnode.cpp',
+    'NiSwitchNode': ['include/NiUpdatePacket.inl', 'src/gamebryo2.2/corelibs/nimain/niswitchnode.cpp'],
+    'NiShadeProperty': 'src/gamebryo2.2/corelibs/nimain/nishadeproperty.cpp',
+    'NiPropertyState': 'src/gamebryo2.2/corelibs/nimain/nipropertystate.cpp',
+    'NiTextureTransform': ['src/gamebryo2.2/corelibs/nimain/nimath.cpp',
+                           'src/gamebryo2.2/corelibs/nimain/nipoint2.cpp',
+                           'src/gamebryo2.2/corelibs/nimain/nitexturetransform.cpp'],
+    'NiTexturingProperty': ['include/NiTexturingProperty.inl', 'include/NiTextureMapCopy.inl',
+                            'include/NiTextureMapModes.inl',
+                            'src/gamebryo2.2/corelibs/nimain/nitexturingproperty_od_variant.cpp'],
+    'NiVertexColorProperty': 'src/gamebryo2.2/corelibs/nimain/nivertexcolorproperty.cpp',
+    'NiZBufferProperty': 'src/gamebryo2.2/corelibs/nimain/nizbufferproperty.cpp',
+    'NiSpecularProperty': 'src/gamebryo2.2/corelibs/nimain/nispecularproperty.cpp',
+    'NiDynamicEffect': 'src/gamebryo2.2/corelibs/nimain/nidynamiceffect.cpp',
+    'NiLight': 'src/gamebryo2.2/corelibs/nimain/nilight.cpp',
+    'NiAmbientLight': 'src/gamebryo2.2/corelibs/nimain/niambientlight.cpp',
+    'NiDirectionalLight': 'src/gamebryo2.2/corelibs/nimain/nidirectionallight.cpp',
+    'NiPointLight': 'src/gamebryo2.2/corelibs/nimain/nipointlight.cpp',
+    'NiFrustum': 'src/gamebryo2.2/corelibs/nimain/nifrustum.cpp',
+    'NiCamera': 'src/gamebryo2.2/corelibs/nimain/nicamera.cpp',
+    'NiCollisionObject': 'src/gamebryo2.2/corelibs/nimain/nicollisionobject.cpp',
+    'NiCollisionData': 'src/gamebryo2.2/corelibs/nicollision/nicollisiondata.cpp',
+    'NiPickTraversal': ['include/NiPickQuery.inl', 'include/NiPickTraversal.inl'],
+    'NiOBBTree': ['src/gamebryo2.2/corelibs/nicollision/' + file for file in (
+        'niobbroot.cpp', 'niobbnode.cpp', 'niobbleaf.cpp', 'nicollisionutils.cpp')],
+    'NiTransform': 'src/gamebryo2.2/corelibs/nimain/nitransform.cpp',
+    'NiSkinMatrices': 'include/NiSkinMatrices.inl',
+    'NiMeshStorage': 'include/NiMeshStorage.inl',
+    'NiMeshData': ['include/NiMeshData.inl', 'include/NiMeshStream.inl', 'include/NiMeshEquality.inl'],
+    'NiTriBasedGeomData': 'include/NiTriBasedData.inl',
+    'NiTriShapeData': 'include/NiShapeData.inl',
+    'NiTriStripsData': 'include/NiStripData.inl',
+    'NiDynamicMeshData': ['include/NiDynamicShapeData.inl', 'include/NiDynamicStripData.inl'],
+    'NiGeometryPrecache': 'include/NiGeometryPrecache.inl',
+    # The game unit owns the stream, transform, world and geometry RTTI definitions.
+    'NiGeometry': ['src/gamebryo2.2/corelibs/nimain/nigeometry.cpp',
+                   'src/gamebryo2.2/corelibs/nimain/nibound_h_unit.cpp'],
+    'NiSkinInstance': ['src/gamebryo2.2/corelibs/nimain/bsdismemberskininstance.cpp',
+                       'src/gamebryo2.2/corelibs/nimain/niskininstance.cpp'],
+    'NiSkinData': ['include/NiSkinData.inl', 'src/unmapped/sprintf_o2_variant.cpp'],
+}
 PROVIDERS = {
-    'NiObject': SOURCE,
+    'NiObject': [SOURCE, 'include/NiObjectExactType.inl', 'include/NiObjectExactCheck.inl'],
     'NiRefObject': REFERENCE,
     'NiMemObject': 'tools/x64/fnv_native_allocator.cpp',
     'NiViewerStrings': 'src/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp',
@@ -28,11 +78,86 @@ PROVIDERS = {
     'NiStrings': 'tools/x64/fnv_native_string_table.inl',
     'NiBound': 'src/gamebryo2.2/corelibs/nimain/nibound.cpp',
     'NiHandles': 'tools/x64/fnv_native_scene_handles.inl',
+    'NiPickResults': 'include/NiPickResults.inl',
+    'NiTriangleList': 'include/NiTriangleList.inl',
+    'NiWorldBounds': 'include/NiWorldBounds.inl',
+    'NiVisibility': 'include/NiVisibility.inl',
+    'NiTriangleAccess': 'include/NiTriangleAccess.inl',
+    'NiGeometryIterators': 'include/NiGeometryIterators.inl',
+    'NiMeshRTTI': ['include/NiMeshRTTI.inl',
+                   'src/gamebryo2.2/corelibs/nimain/nitristripsdata_o2_nood_variant.cpp'],
     'NiPropertyFlags': 'src/gamebryo2.2/corelibs/nimain/niproperty.cpp',
     'NiPoint3': 'src/gamebryo2.2/corelibs/nimain/nipoint3.cpp',
+    'NiPoint3Length': 'src/gamebryo2.2/corelibs/nimain/console/nipoint3_h_unit.cpp',
     'NiPlane': 'src/gamebryo2.2/corelibs/nimain/niplane.cpp',
     'NiMatrix3': 'src/gamebryo2.2/corelibs/nimain/console/nimatrix3.cpp',
     'NiUIntMap': 'include/NiUIntMap.inl',
+    'NiShaderRTTI': 'include/NiShaderRTTI.inl',
+    'NiPropertyLookup': 'include/NiPropertyLookup.inl',
+    'NiObjectNETEquality': 'tools/x64/NiObjectNETEquality.inl',
+    'NiTextureRTTI': 'include/NiTextureRTTI.inl',
+    'NiProcessorSpecificCode': ['src/staging/blk_00a60000_od.cpp',
+                                'src/staging/blk_00a60000_od_o2_nood_variant.cpp'],
+    'NiBoundingVolume': 'src/gamebryo2.2/corelibs/nicollision/niboundingvolume.cpp',
+    'NiSphereBV': 'include/NiSphereBVStream.inl',
+    'NiBox': 'src/gamebryo2.2/corelibs/nicollision/nibox.cpp',
+    'NiBoxBV': 'include/NiBoxBVStream.inl',
+    'NiOBBox': 'src/gamebryo2.2/corelibs/nicollision/niobbox.cpp',
+    'NiBoxFit': 'include/NiBoxFit.inl',
+    'NiHalfSpaceBV': 'include/NiHalfSpaceBVStream.inl',
+    'NiCapsuleBV': 'include/NiCapsuleBVStream.inl',
+    'NiSegment': 'src/gamebryo2.2/corelibs/nicollision/nisegment.cpp',
+    'NiTrigon': 'src/gamebryo2.2/corelibs/nicollision/nitrigon.cpp',
+    'NiSphereTriTest': 'include/NiSphereTriTest.inl',
+    'NiCapsuleTriTest': 'include/NiCapsuleTriTest.inl',
+    'NiSphereTriFind': 'include/NiSphereTriFind.inl',
+    'NiCapsuleTriFind': 'include/NiCapsuleTriFind.inl',
+    'NiBoxTriFind': 'include/NiBoxTriFind.inl',
+    'NiHalfSpaceTriFind': 'include/NiHalfSpaceTriFind.inl',
+    'NiIntersector': 'src/gamebryo2.2/corelibs/nicollision/niintersector.cpp',
+    'NiBoxCapsuleIntersector': 'src/gamebryo2.2/corelibs/nicollision/niboxcapsuleintersector.cpp',
+    'NiBoxSphereIntersector': 'src/gamebryo2.2/corelibs/nicollision/niboxsphereintersector.cpp',
+    'NiBoxContacts': 'include/NiBoxContacts.inl',
+    'NiSphereTest': 'include/NiSphereTest.inl',
+    'NiBoxBoxTest': 'include/NiBoxBoxTest.inl',
+    'NiCapsuleTests': 'include/NiCapsuleTests.inl',
+    'NiHalfSpaceTests': 'include/NiHalfSpaceTests.inl',
+    'NiCapsuleSphereIntersector': 'src/gamebryo2.2/corelibs/nicollision/nicapsulesphereintersector.cpp',
+    'NiCapsuleCapsuleIntersector': 'src/gamebryo2.2/corelibs/nicollision/nicapsulecapsuleintersector.cpp',
+    'NiCapsuleContacts': 'include/NiCapsuleContacts.inl',
+    'NiHalfSpaceFind': 'include/NiHalfSpaceFind.inl',
+    'NiSphereFind': 'include/NiSphereFind.inl',
+    'NiBoxBoxFind': 'include/NiBoxBoxFind.inl',
+    'NiCapsuleTriIntersector': 'src/gamebryo2.2/corelibs/nicollision/nicapsuletriintersector.cpp',
+    'NiSphereTriIntersector': 'src/gamebryo2.2/corelibs/nicollision/nispheretriintersector.cpp',
+    'NiBoxTriTest': 'include/NiBoxTriTest.inl',
+    'NiHalfSpaceTriTest': 'include/NiHalfSpaceTriTest.inl',
+    'NiCollisionConvert': 'include/NiCollisionConvert.inl',
+    'NiSprintf': 'src/gamebryo2.2/corelibs/nisystem/console/nisystem_h_unit.cpp',
+    'NiMeshNormals': ['src/gamebryo2.2/corelibs/nimain/' + file for file in (
+        'console/nipoint3_console.cpp', 'nigeometrydata_od_variant.cpp',
+        'console/nitrishapedata_console.cpp', 'console/nitristripsdata_console.cpp')],
+    'NiGeometryBufferData': 'src/gamebryo2.2/corelibs/niconsolerenderer/nigeometrybufferdata.cpp',
+    'NiMeshViewers': 'include/NiMeshViewers.inl',
+    'NiSkinWeights': 'include/NiSkinWeights.inl',
+    'NiCameraMatrix': 'include/NiCameraMatrix.inl',
+    'NiUnionBV': ['src/gamebryo2.2/corelibs/nicollision/' + file for file in (
+        'niunionbv.cpp', 'niunionbv_o2_noo1_nooy_noehsc_variant.cpp',
+        'niunionbv_o2_noo1_nooy_variant.cpp', 'niunionbv_o2_noo1_variant.cpp',
+        'niunionbv_o2_ob1_noo1_variant.cpp')],
+    'NiShaderBase': 'include/NiShaderBase.inl',
+    'NiD3DShaderState': 'include/NiD3DShaderState.inl',
+    'NiShaderConstantMapBase': 'include/NiShaderConstantMapBase.inl',
+    'NiShaderFactoryState': 'include/NiShaderFactoryState.inl',
+    'NiGlobalConstantMap': 'include/NiGlobalConstantMap.inl',
+    'NiGlobalConstantEntry': 'include/NiGlobalConstantEntry.inl',
+    'NiShaderFactoryBase': 'include/NiShaderFactoryBase.inl',
+    'NiShaderLibraryDesc': 'src/gamebryo2.2/corelibs/nimain/nishaderlibrarydesc.cpp',
+    'NiShaderLibrary': 'src/gamebryo2.2/corelibs/nimain/nishaderlibrary.cpp',
+    'NiD3DXShader': 'include/NiD3DXShader.inl',
+    'NiFilename': 'include/NiFilename.inl',
+    'NiPath': 'include/NiPath.inl',
+    'NiSearchPath': 'src/gamebryo2.2/corelibs/nisystem/nisearchpath.cpp',
 }
 
 
@@ -43,28 +168,20 @@ def build_providers(cl, env):
     sources = BUILD / 'sources'
     # menu_storage.h includes headers relative to its tree. Keep its closure
     # alongside the new ABI for test_menu --niobject, without archiving Menu.
-    selected = [src for src in PROVIDERS.values() if src.startswith('src/')] + [RANGE]
-    prepare_selected_tree(ROOT, sources, [*selected, 'src/bsmenu/menu_storage.h'], 'x86')
+    # The processor selector and optimized callbacks have separate manifest
+    # units. Keep both sets of compile flags in a single dispatch library.
+    def members(source):
+        return source if isinstance(source, list) else [source]
+
+    selected = [src for value in PROVIDERS.values() for src in members(value) if src.startswith('src/')]
+    selected.extend(src for value in SCENE_CONSUMERS.values() for src in members(value))
+    prepare_selected_tree(ROOT, sources, [*selected, 'src/bsmenu/menu_storage.h', 'include/FnvLimbBones.h'], 'x86')
     for source in selected:
         if (sources / source).read_bytes() != (ROOT / source).read_bytes():
             raise ValueError(f'Unexpected native rewrite of {source}; check layout assertions')
 
-    def compile_archive(source, name):
-        (index, unit), = [(i, u) for i, u in enumerate(units, 1) if u['source'] == source]
-        result = compile_unit(index, unit, cl, env, BUILD, sources, False, 'x86')
-        if result['error']:
-            raise RuntimeError(f"{result['error']}: {result['log']}")
-        return archive(cl, env, BUILD, name, [Path(result['object'])])
-
-    # Compile a real consumer for the runtime test, but keep it out of the diagnostic.
-    compile_archive(RANGE, 'NiRangeLODData')
-    definitions = {}
-    for name, source in PROVIDERS.items():
-        if name == 'NiMemObject':
-            # The game owns these operators in allocator support, not NiSystem.
-            allocator = compile_allocator(cl, env, BUILD, sources)
-            definitions[name] = archive(cl, env, BUILD, name, [allocator])
-        elif source.endswith('.inl'):
+    def compile_object(source):
+        if source.endswith('.inl'):
             # Compile the same definitions that the game includes in larger
             # units, without pulling in unrelated classes from those units.
             implementation = sources / 'include' / Path(source).name
@@ -77,7 +194,24 @@ def build_providers(cl, env):
                             '/Tp' + str(implementation)], cwd=BUILD, env=env, check=True)
             if not is_native_coff(obj, 'x86'):
                 raise RuntimeError(f'Not a Win32 object: {obj}')
-            definitions[name] = archive(cl, env, BUILD, name, [obj])
+            return obj
+        (index, unit), = [(i, u) for i, u in enumerate(units, 1) if u['source'] == source]
+        result = compile_unit(index, unit, cl, env, BUILD, sources, False, 'x86')
+        if result['error']:
+            raise RuntimeError(f"{result['error']}: {result['log']}")
+        return Path(result['object'])
+
+    def compile_archive(source, name):
+        return archive(cl, env, BUILD, name, [compile_object(src) for src in members(source)])
+
+    for name, source in SCENE_CONSUMERS.items():
+        compile_archive(source, name)
+    definitions = {}
+    for name, source in PROVIDERS.items():
+        if name == 'NiMemObject':
+            # The game owns these operators in allocator support, not NiSystem.
+            allocator = compile_allocator(cl, env, BUILD, sources)
+            definitions[name] = archive(cl, env, BUILD, name, [allocator])
         else:
             definitions[name] = compile_archive(source, name)
     return definitions

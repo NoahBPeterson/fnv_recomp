@@ -1,8 +1,10 @@
 
 // NiFloatInterpolator constructor and binary loading for
 // gamebryo2.2/corelibs/nianimation/nifloatinterpolator.cpp.
+#include "../../../../include/NiFloatKey.h"
 #include "nifloatinterpolator.h"
 #include "../../../../include/NiFloatData.h"
+#include <cstring>
 
 // NOTE (matcher worker): the constructor below compiles byte-identically for
 // its 57 bytes under /O2 /GS /EHsc /Gy except that MSVC 9 hoists the `fld`
@@ -27,7 +29,9 @@ void NiFloatInterpolator::LoadBinary(NiStream& kStream)
 {
     NiKeyBasedInterpolator::LoadBinary(kStream);
 
-    ReadBinaryValue(kStream, m_fFloatValue);
+    NiBinaryStream* in = kStream.m_pkIstr;
+    unsigned int size = sizeof(m_fFloatValue);
+    in->m_uiAbsoluteCurrentPos += in->m_pfnRead(in, &m_fFloatValue, sizeof(m_fFloatValue), &size, 1);
 
     // FNV 2.2 NiPointer assignment order: release the old object before
     // retaining the new one (matches the original refcount sequence).
@@ -60,12 +64,33 @@ int __fastcall NiFloatInterpolator_GetKeyType(void* thisPtr, int, unsigned short
 // pdb: NiFloatInterpolator::GetKeyStride | NiFloatInterpolator.obj | debug, upstream name already matches, high
 // pdb params: usChannel
 // pdb locals: uiNumKeys, ucSize, eType
-unsigned char __fastcall NiFloatInterpolator_GetKeyStride(const void* self, int, unsigned short)
+unsigned char NiFloatInterpolator::GetColorKeySize(unsigned short) const
 {
-    const char* p = *(const char**)((const char*)self + 0x10);
-    if (!p)
-        return 0;
-    return *(const unsigned char*)(p + 0x14);
+    const auto* data = m_spFloatData.m_pObject;
+    return data ? data->m_ucKeySize : 0;
+}
+
+// The PC uses the same one-channel accessors as NiBoolInterpolator.
+unsigned short NiFloatInterpolator::GetKeyChannelCount() const
+{
+    return 1;
+}
+
+bool NiFloatInterpolator::IsFloatValueSupported() const
+{
+    return true;
+}
+
+unsigned int NiFloatInterpolator::GetColorKeyCount(unsigned short) const
+{
+    const auto* data = m_spFloatData.m_pObject;
+    return data ? data->m_uiNumKeys : 0;
+}
+
+NiAnimationKey* NiFloatInterpolator::GetChannelKeys(unsigned short) const
+{
+    const auto* data = m_spFloatData.m_pObject;
+    return data ? reinterpret_cast<NiAnimationKey*>(data->m_pkKeys) : nullptr;
 }
 
 struct GlobalObjectO2_00a7b610
@@ -102,27 +127,21 @@ void __fastcall NiFloatInterpolator_GuaranteeTimeRange(FloatInterpView* self, in
         self->m_spFloatData->FUN_00a3cc40(m_fStartTime, m_fMaximumDistance);
 }
 
-struct FUN_00a3c500_shell : NiFloatInterpolator
-{
-    void SetFloatValue(float value);
-};
-
 // Releases the NiFloatData pointer at offset 0x10 if set, then stores value at offset 0xc.
 // @fnv 0x00a3c500
 // pdb: NiFloatInterpolator::SetPoseValue | NiFloatInterpolator.obj | debug, object-file gap fill, medium
 // pdb params: fPoseValue
-void FUN_00a3c500_shell::SetFloatValue(float value)
+void NiFloatInterpolator::SetFloatValue(float value)
 {
-    if (reinterpret_cast<NiPointer<NiFloatData>*>(reinterpret_cast<char*>(this) + 0x10)->m_pObject)
+    if (NiFloatData* data = m_spFloatData.m_pObject)
     {
-        reinterpret_cast<NiPointer<NiFloatData>*>(reinterpret_cast<char*>(this) + 0x10)->m_pObject->DecRefCount();
-        reinterpret_cast<NiPointer<NiFloatData>*>(reinterpret_cast<char*>(this) + 0x10)->m_pObject = 0;
+        data->DecRefCount();
+        m_spFloatData.m_pObject = nullptr;
     }
-    *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0xc) = value;
+    m_fFloatValue = value;
 }
 
 extern char DAT_01096f34;
-extern float DAT_0109a918;
 
 extern void(__stdcall* FUN_00fdf1c0)(int);
 
@@ -147,7 +166,7 @@ S_00a3c340_Class* S_00a3c340_Class::Initialize(int arg)
     FUN_00a3ca10();
 
     unk00 = &DAT_01096f34;
-    unk0c = DAT_0109a918;
+    unk0c = NiInterpolator::INVALID_FLOAT;
     unk10 = (void*)arg;
 
     if (arg != 0)
@@ -179,14 +198,13 @@ FUN_00a3c390::FUN_00a3c390(float fPoseValue) : m_fFloatValue(fPoseValue), m_spFl
 {}
 
 namespace fnv_00a3c3f0 {
-extern const volatile float DAT_0109a918;
 
 struct NiFloatInterpolatorShell_00a3c3f0 : NiFloatInterpolator
 {
     unsigned char NiFloatInterpolator_GetChannelPosed(unsigned int usChannel) const;
 };
 
-// Returns 0 if m_spFloatData.m_pObject is set or m_fFloatValue equals DAT_0109a918, otherwise returns 1.
+// Returns 0 if m_spFloatData.m_pObject is set or m_fFloatValue equals NiInterpolator::INVALID_FLOAT, otherwise returns 1.
 // @fnv 0x00a3c3f0
 // src: GAMEBRYO_LIB 0x00a3c3f0
 // pdb: NiFloatInterpolator::GetChannelPosed | NiFloatInterpolator.obj | debug, upstream name already matches, high
@@ -195,7 +213,7 @@ unsigned char NiFloatInterpolatorShell_00a3c3f0::NiFloatInterpolator_GetChannelP
 {
     if (m_spFloatData.m_pObject)
         return 0;
-    if (m_fFloatValue == DAT_0109a918)
+    if (m_fFloatValue == NiInterpolator::INVALID_FLOAT)
         return 0;
     return 1;
 }
@@ -276,67 +294,24 @@ A3C640Interpolator* A3C640Interpolator::NiFloatInterpolator_GetSequenceInterpola
     return pkSeqInterp;
 }
 
-struct BA3C6D0FloatKey
-{
-    static float InterpolatePosition(float fTime, BA3C6D0FloatKey* pkKeys, unsigned int eType, unsigned int uiNumKeys,
-                                     unsigned int& uiLastIdx, unsigned char ucSize);
-};
-
-FNV_FORCEINLINE BA3C6D0FloatKey* GetFloatKeys(const NiFloatData& data, unsigned int& uiNumKeys,
-    unsigned int& eType, unsigned char& ucSize)
-{
-    uiNumKeys = data.m_uiNumKeys;
-    eType = data.m_eType;
-    ucSize = data.m_ucKeySize;
-    return reinterpret_cast<BA3C6D0FloatKey*>(data.m_pkKeys);
-}
-
-static const float NI_INFINITY = 3.402823466e+38f;
-static const float INVALID_FLOAT = -NI_INFINITY;
-
-class BA3C6D0Interpolator
-{
-  public:
-    bool TimeHasChanged(float fTime) const
-    {
-        return m_fLastTime != fTime;
-    }
-    bool EvaluateFloatAtTime(float fTime, void* pkInterpTarget, float& fValue);
-
-    int unk00;
-    int unk04;
-    float m_fLastTime;
-    float m_fFloatValue;
-    NiFloatData* m_spFloatData;
-    unsigned int m_uiLastKeyIndex;
-};
-
 // @fnv 0x00a3c6d0
 // pdb: NiFloatInterpolator::Update | NiFloatInterpolator.obj | debug, object-file run extension, low
 // pdb params: fTime, pkInterpTarget, fValue
 // pdb locals: uiNumKeys, pkKeys, ucSize, eType
-bool BA3C6D0Interpolator::EvaluateFloatAtTime(float fTime, void* pkInterpTarget, float& fValue)
+bool NiFloatInterpolator::UpdateFloat(float fTime, NiObjectNET*, float& fValue)
 {
-    if (!TimeHasChanged(fTime))
+    if (m_fLastTime == fTime)
     {
         fValue = m_fFloatValue;
-        if (m_fFloatValue == INVALID_FLOAT)
-            return false;
-        return true;
+        return fValue != NiInterpolator::INVALID_FLOAT;
     }
 
-    if (m_spFloatData)
-    {
-        unsigned int uiNumKeys;
-        unsigned int eType;
-        unsigned char ucSize;
-        BA3C6D0FloatKey* pkKeys = GetFloatKeys(*m_spFloatData, uiNumKeys, eType, ucSize);
-        if (uiNumKeys > 0)
-            m_fFloatValue =
-                BA3C6D0FloatKey::InterpolatePosition(fTime, pkKeys, eType, uiNumKeys, m_uiLastKeyIndex, ucSize);
-    }
+    const auto* data = m_spFloatData.m_pObject;
+    if (data && data->m_uiNumKeys)
+        m_fFloatValue = NiFloatKey::InterpolatePosition(fTime, data->m_pkKeys, data->m_eType,
+            data->m_uiNumKeys, m_uiLastIdx, data->m_ucKeySize);
 
-    if (m_fFloatValue == INVALID_FLOAT)
+    if (m_fFloatValue == NiInterpolator::INVALID_FLOAT)
         return false;
 
     fValue = m_fFloatValue;
@@ -447,119 +422,64 @@ void C940FloatInterpolator::NiFloatInterpolator_GetViewerStrings(C940StringArray
     pkStrings->Add(C940GetViewerString("m_spFloatData", m_spFloatData));
 }
 
-template <class T> inline void WriteBinaryArray(NiBinaryStream& os, const T* pValue, unsigned int uiNumEls)
+// A3C5B0: stop on duplicate parent, otherwise register the referenced data.
+bool NiFloatInterpolator::RegisterStreamables(NiStream& stream)
 {
-    unsigned int uiSize = sizeof(T);
-    os.BinaryWrite(pValue, sizeof(T) * uiNumEls, &uiSize, 1);
+    if (!NiKeyBasedInterpolator::RegisterStreamables(stream))
+        return false;
+    if (NiFloatData* data = m_spFloatData.m_pObject)
+        data->RegisterStreamables(stream);
+    return true;
 }
-
-template <class T> inline void SerializeValue(NiStream& kStream, const T& value)
-{
-    WriteBinaryArray(*kStream.m_pkOstr, &value, 1);
-}
-
-class NiFloatInterpolatorW : public NiFloatInterpolator
-{
-  public:
-    void SaveToStream(NiStream& kStream);
-};
 
 // @fnv 0x00a3c880
 // pdb: NiFloatInterpolator::SaveBinary | NiFloatInterpolator.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void NiFloatInterpolatorW::SaveToStream(NiStream& kStream)
+void NiFloatInterpolator::SaveBinary(NiStream& kStream)
 {
-    NiObject::SaveBinary(kStream);
-    SerializeValue(kStream, m_fFloatValue);
+    NiKeyBasedInterpolator::SaveBinary(kStream);
+    NiBinaryStream* out = kStream.m_pkOstr;
+    unsigned int size = sizeof(m_fFloatValue);
+    out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &m_fFloatValue, sizeof(m_fFloatValue), &size, 1);
     kStream.SaveLinkID(m_spFloatData.m_pObject);
 }
-
-class TimedAnimationKey
-{
-  public:
-    float m_fTime;
-    float m_fValue;
-
-    FNV_FORCEINLINE float GetValue() const
-    {
-        return m_fValue;
-    }
-    FNV_FORCEINLINE TimedAnimationKey* GetKeyPointerByIndex(unsigned int uiIndex, unsigned char ucKeySize)
-    {
-        return (TimedAnimationKey*)((char*)this + uiIndex * ucKeySize);
-    }
-};
-
-FNV_FORCEINLINE TimedAnimationKey* GetFloatKeys(const NiFloatData& data, unsigned int& uiNumKeys,
-    NiAnimationKey::KeyType& eType, unsigned char& ucSize)
-{
-    uiNumKeys = data.m_uiNumKeys;
-    eType = data.m_eType;
-    ucSize = data.m_ucKeySize;
-    return data.m_pkKeys;
-}
-
-template <class T> FNV_FORCEINLINE void NiPointerAssign(NiPointer<T>& sp, T* pObject)
-{
-    if (sp.m_pObject != pObject)
-    {
-        if (pObject != 0)
-            pObject->IncRefCount();
-        if (sp.m_pObject)
-            sp.m_pObject->DecRefCount();
-        sp.m_pObject = pObject;
-    }
-}
-
-extern float DAT_0109a918;
-
-class FUN_00a3c420_cls : public NiFloatInterpolator
-{
-  public:
-    void CollapseConstantKeys();
-};
 
 // When the key data is empty or collapsible, clears m_spFloatData and stores a float value in m_fFloatValue.
 // @fnv 0x00a3c420
 // pdb: NiFloatInterpolator::Collapse | NiFloatInterpolator.obj | debug, object-file gap fill, medium
 // pdb locals: uiNumKeys, pkKeys, ucSize, eType, bCollapse, fValue, ui
-void FUN_00a3c420_cls::CollapseConstantKeys()
+void NiFloatInterpolator::Collapse()
 {
-    if (m_spFloatData.m_pObject)
+    const auto* data = m_spFloatData.m_pObject;
+    if (!data)
+        return;
+    if (data->m_uiNumKeys == 0)
     {
-        unsigned int uiNumKeys;
-        NiAnimationKey::KeyType eType;
-        unsigned char ucSize;
-        TimedAnimationKey* pkKeys =
-            GetFloatKeys(*m_spFloatData.m_pObject, uiNumKeys, eType, ucSize);
-        if (uiNumKeys == 0)
-        {
-            NiPointerAssign<NiFloatData>(m_spFloatData, 0);
-            m_fFloatValue = DAT_0109a918;
-            return;
-        }
-
-        float fValue = pkKeys->GetKeyPointerByIndex(0, ucSize)->GetValue();
-        if (uiNumKeys != 1)
-        {
-            if (eType != NiAnimationKey::LINKEY && eType != NiAnimationKey::STEPKEY)
-                return;
-            bool bPosed = true;
-            for (unsigned int ui = 1; bPosed && ui < uiNumKeys; ui++)
-            {
-                if (pkKeys->GetKeyPointerByIndex(ui, ucSize)->GetValue() != fValue)
-                    bPosed = false;
-            }
-            if (!bPosed)
-                return;
-        }
-        NiPointerAssign<NiFloatData>(m_spFloatData, 0);
-        m_fFloatValue = fValue;
+        SetFloatValue(INVALID_FLOAT);
+        return;
     }
+
+    // Every float-key format begins with time then value. Later fields and
+    // the stride vary; never step through a derived array as base keys.
+    const auto* keys = reinterpret_cast<const unsigned char*>(data->m_pkKeys);
+    float first;
+    std::memcpy(&first, keys + sizeof(float), sizeof(first));
+    if (data->m_uiNumKeys > 1)
+    {
+        if (data->m_eType != NiAnimationKey::LINKEY && data->m_eType != NiAnimationKey::STEPKEY)
+            return;
+        for (unsigned i = 1; i < data->m_uiNumKeys; ++i)
+        {
+            float value;
+            std::memcpy(&value, keys + i * data->m_ucKeySize + sizeof(float), sizeof(value));
+            if (value != first)
+                return;
+        }
+    }
+    SetFloatValue(first);
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
-extern float DAT_0109a918;
 class A3C8D0_Object : public NiKeyBasedInterpolator
 {
   public:
@@ -571,7 +491,7 @@ class A3C8D0_Object : public NiKeyBasedInterpolator
     {
         return Object_DispatchCommandFour(size);
     }
-    A3C8D0_Object() : m_0C(DAT_0109a918), m_10(0)
+    A3C8D0_Object() : m_0C(NiInterpolator::INVALID_FLOAT), m_10(0)
     {}
     virtual void vf00();
     virtual unsigned short GetKeyChannelCount() const;

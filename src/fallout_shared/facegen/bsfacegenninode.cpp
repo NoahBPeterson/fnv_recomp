@@ -2,6 +2,10 @@
 
 #include <stddef.h>
 
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../include/NiCamera.h"
+#include "../../../include/NiStream.h"
+#include "../../../include/NiCloningProcess.h"
 #include "../../../include/DIALOGUE_EMOTION.h"
 #include "../../../include/PACKAGE_OBJECT_TYPE.h"
 #include "../../../include/SIT_SLEEP_STATE.h"
@@ -21,24 +25,9 @@
 #include "../../../include/BSShaderAccumulator.h"
 #include "../../../include/NiDefaultBound.h"
 
-template <class T> inline NiPointer<T>::~NiPointer()
-{
-    if (m_pObject != 0)
-        m_pObject->DecRefCount();
-}
-
-template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* pkNew)
-{
-    if (m_pObject != pkNew)
-    {
-        if (pkNew != 0)
-            pkNew->IncRefCount();
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-        m_pObject = pkNew;
-    }
-    return *this;
-}
+// PC 00401970/0040F6E0 operate on the NiRefObject count at +4.
+inline void BSFaceGenAnimationData::IncRefCount() { NiRefObject::IncRefCount(); }
+inline void BSFaceGenAnimationData::DecRefCount() { NiRefObject::DecRefCount(); }
 
 // @fnv 0x006629e0
 const NiRTTI* BSFaceGenNiNode::GetRTTI() const
@@ -73,7 +62,7 @@ void BSFaceGenNiNode::SetApplyRotToParent(bool abApply)
     bApplyRotationToParent = abApply;
 }
 
-extern NiNode* DAT_011d59ec;
+extern NiCamera* DAT_011d59ec;
 extern const NiPoint3 _NiPoint3_ZERO;
 
 // @fnv 0x006633f0
@@ -81,7 +70,7 @@ extern const NiPoint3 _NiPoint3_ZERO;
 // pdb: BSFaceGenManager::GetCameraPosition | BSFaceGenNiNode.obj | debug, upstream name already matches, high
 const NiPoint3& BSFaceGenManager_GetCameraPosition()
 {
-    return DAT_011d59ec ? static_cast<const NiNode*>(DAT_011d59ec)->NiAVObject_GetWorldTranslate() : _NiPoint3_ZERO;
+    return DAT_011d59ec ? DAT_011d59ec->m_kWorld.m_Translate : _NiPoint3_ZERO;
 }
 
 struct GeometryVertexBuffer
@@ -622,124 +611,33 @@ void FUN_00663510_t::BSFaceGenNiNode_UpdateMorphing(NiUpdateData* UpdateData)
 }
 }  // namespace fnv_00663510
 
-struct CloningProcess
-{
-};
-
-struct A51BF0Base
-{
-    static void* __cdecl operator new(unsigned int);
-    static void operator delete(void*, unsigned int);
-};
-
-struct FUN_006628c0 : A51BF0Base
-{
-    FUN_006628c0();
-
-    void BSFaceGenNiNode_CopyMembers(FUN_006628c0* apDest, CloningProcess& arCloneData);
-
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26(CloningProcess& cloneData);
-
-    unsigned char padding[0xec];
-
-    FUN_006628c0* BSFaceGenNiNode_CreateClone(CloningProcess& arCloneData);
-};
-
 // @fnv 0x00663b80
-// src: XBOX_PDB 0x00663b80
-// pdb: BSFaceGenNiNode::CreateClone | BSFaceGenNiNode.obj | retail, upstream name already matches, high
-// pdb params: arCloneData
-// pdb locals: pnode
-FUN_006628c0* FUN_006628c0::BSFaceGenNiNode_CreateClone(CloningProcess& arCloneData)
+// PC allocates a complete node, copies the members, then dispatches
+// ProcessClone on the source (slot 26), not on the new object.
+NiObject* BSFaceGenNiNode::MakeClone(CloningProcess& process)
 {
-    FUN_006628c0* pnode = new FUN_006628c0;
-
-    BSFaceGenNiNode_CopyMembers(pnode, arCloneData);
-    v26(arCloneData);
-
-    return pnode;
+    auto* copy = new BSFaceGenNiNode;
+    CopyMembers(copy, process);
+    ProcessClone(process);
+    return copy;
 }
 
-struct Helper62d0
-{
-    void* operator=(void const*);
-    void* value;
-};
-
-struct FUN_00663c30_shell : NiNode
-{
-    struct Block36
-    {
-        int values[9];
-    };
-
-    Helper62d0 helper;
-    Block36 block;
-    unsigned char value_d4;
-    unsigned char value_d5;
-    unsigned char value_d6;
-    unsigned char value_d7;
-    unsigned char padding_d8[4];
-    float value_dc;
-    unsigned char value_e0;
-    unsigned char value_e1;
-
-    void BSFaceGenNiNode_CopyMembers(FUN_00663c30_shell*, void*);
-};
-
 // @fnv 0x00663c30
-// src: XBOX_PDB 0x00663c30
-// pdb: BSFaceGenNiNode::CopyMembers | BSFaceGenNiNode.obj | retail, upstream name already matches, high
-// pdb params: apDest, arCloneData
-void FUN_00663c30_shell::BSFaceGenNiNode_CopyMembers(FUN_00663c30_shell* apDest, void* arCloneData)
+void BSFaceGenNiNode::CopyMembers(BSFaceGenNiNode* target, CloningProcess& process)
 {
-    if (apDest == 0)
-    {
-    }
-    else
-    {
-        NiNode::CopyMemberData(apDest, *static_cast<CloningProcess*>(arCloneData));
-
-        apDest->helper.operator=(&helper);
-
-        apDest->block = block;
-
-        apDest->value_d4 = value_d4;
-        apDest->value_d5 = value_d5;
-        apDest->value_d6 = value_d6;
-        apDest->value_d7 = value_d7;
-
-        apDest->value_dc = value_dc;
-
-        apDest->value_e0 = value_e0;
-        apDest->value_e1 = value_e1;
-    }
+    if (!target)
+        return;
+    NiNode::CopyMemberData(target, process);
+    target->spAnimationData = spAnimationData;
+    target->rotation = rotation;
+    target->unkD4 = unkD4;
+    target->unkD5 = unkD5;
+    target->bAnimationUpdate = bAnimationUpdate;
+    target->unkD7 = unkD7;
+    // +D8 (apply rotation to parent), +E2 and the owner are not cloned.
+    target->unkDC = unkDC;
+    target->unkE0 = unkE0;
+    target->unkE1 = unkE1;
 }
 
 struct FUN_00662b70_cls
@@ -1711,7 +1609,7 @@ void FaceGenNode::BSFaceGenNiNode_UpdateAllChildrenMorphData(bool abChanged)
         bool active5 = false;   // Partial update completed.
         NiPoint3 origin6 = BSFaceGenManager_GetCameraPosition();
         float radius3 = 10.0f;
-        float kRadius = (origin6 - NiAVObject_GetWorldTranslate()).FUN_00457990();
+        float kRadius = (origin6 - NiAVObject_GetWorldTranslate()).ComputeMagnitude();
         float radiusX = BSFaceGenManager_GetLODDistance();
         float aMaximum = BSFaceGenManager_GetTalkingDistance();
         if (Main_GetSceneIsComplex())
@@ -1977,60 +1875,11 @@ void DumpNode::DumpToArray(DumpArray* apStrings)
 // pdb: BSFaceGenNiNode::~BSFaceGenNiNode | BSFaceGenNiNode.obj | retail, upstream name already matches, high
 BSFaceGenNiNode::~BSFaceGenNiNode()
 {
-    *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 0xe8) = 0;
+    owner = nullptr;
 }
 
-struct NiPtr6628
-{
-    void* m_pObject;
-    NiPtr6628(void* p);
-    ~NiPtr6628();
-    NiPtr6628& operator=(void* p);
-};
-
-struct Block6628
-{
-    int v00;
-    int v04;
-    int v08;
-    int v0C;
-    int v10;
-    int v14;
-    int v18;
-    int v1C;
-    int v20;
-    Block6628();
-};
-
-extern Block6628 DAT_011a9448;
-
-namespace fg6628 {
-struct FUN_006628c0 : NiNode
-{
-    FUN_006628c0();
-    virtual ~FUN_006628c0();
-
-    NiPtr6628 spAnimationData;
-    Block6628 block;
-    bool unkD4;
-    bool unkD5;
-    bool bAnimationUpdate;
-    bool unkD7;
-    bool bApplyRotationToParent;
-    float unkDC;
-    bool unkE0;
-    bool unkE1;
-    bool unkE2;
-    int unkE4;
-    int unkE8;
-    bool unkEC;
-};
-}
-
-// Constructs the node, initializes spAnimationData, copies DAT_011a9448 into block, and assigns the listed fields.
 // @fnv 0x006628c0
-// pdb: BSFaceGenNiNode::BSFaceGenNiNode | BSFaceGenNiNode.obj | retail, call graph, high
-fg6628::FUN_006628c0::FUN_006628c0() : NiNode(0), spAnimationData(0)
+BSFaceGenNiNode::BSFaceGenNiNode() : NiNode(0), spAnimationData(nullptr)
 {
     unkD5 = false;
     unkD4 = false;
@@ -2040,10 +1889,9 @@ fg6628::FUN_006628c0::FUN_006628c0() : NiNode(0), spAnimationData(0)
     unkDC = -1.0f;
     unkE0 = false;
     unkE1 = false;
-    spAnimationData = 0;
-    block = DAT_011a9448;
+    rotation = NiMatrix3::IDENTITY;
     unkE2 = false;
-    unkE8 = 0;
+    owner = nullptr;
     unkEC = false;
 }
 

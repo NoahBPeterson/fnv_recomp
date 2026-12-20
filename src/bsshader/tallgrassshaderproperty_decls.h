@@ -1,99 +1,137 @@
-// bsshader/tallgrassshaderproperty_decls.h: declares Entry, TallGrassShaderProperty, TallGrassCacheData, NiRefObject and more
-#ifndef TALLGRASS_PRIVATE_H
-#define TALLGRASS_PRIVATE_H
+// Private layout shared by the two cache map providers and their consumers.
+#pragma once
 
-#include "../../include/MemoryManager.h"
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../include/NiPointer.h"
 #include "../../include/NiRefObject.h"
+#include "../../include/NiTPointerMap.h"
+#include "../../include/NiTStringTemplateMap.h"
+#include "../../include/NiTMapStorage.inl"
+#include "../../include/NiTListItem.h"
+#include "../../include/NiTPointerList.h"
+#include "tallgrass_cache.h"
 
 extern unsigned long DAT_011c9f6c;
 extern unsigned int DAT_011f9ef4, DAT_011f9ef8;
-class NiShader;
-class TallGrassShaderProperty;
-#include "../../include/NiTPointerAllocator.h"
-#include "../../include/NiTMapBase.h"
-template <class A, class K, class V> inline unsigned int NiTMapBase<A, K, V>::GetCount() const
+
+#include "tallgrass_geometry.h"
+
+using GrassCacheMap = NiTPointerMap<unsigned long, TallGrassShaderProperty::TallGrassCacheData*>;
+using GrassGeometry = NiPointer<TallGrassShaderProperty::GeometryCacheEntry>;
+using GrassGeometryMap = NiTStringTemplateMap<NiTPointerMap<const char*, GrassGeometry>, GrassGeometry>;
+using GrassMapAllocator = NiTPointerAllocator<unsigned>;
+using GrassCacheBase = NiTMapBase<GrassMapAllocator, unsigned long, TallGrassShaderProperty::TallGrassCacheData*>;
+using GrassGeometryBase = NiTMapBase<GrassMapAllocator, const char*, GrassGeometry>;
+
+template<class A, class K, class V>
+inline unsigned NiTMapBase<A, K, V>::GetCount() const { return m_kItemCount.m_uiCount; }
+
+// 0xb61170 / 0xb61890 / 0xb617f0 all allocate their buckets using NiMalloc.
+// Their virtual node policies differ: pooled nodes for the first two,
+// normal game allocations for the map embedded in each grass record.
+template<class M>
+static typename M::EntryType** GrassBuckets(unsigned size)
 {
-    return m_kItemCount.m_uiCount;
-}
-template <class A, class K, class V> inline void* NiTMapBase<A, K, V>::GetFirstPos() const
-{
-    for (unsigned int i = 0; i < m_uiHashSize; ++i)
-        if (m_ppkHashTable[i])
-            return m_ppkHashTable[i];
-    return 0;
+    using Item = typename M::EntryType;
+    if (!size || size > UINT_MAX / sizeof(Item*))
+        throw std::bad_alloc();
+    const auto bytes = static_cast<unsigned>(size * sizeof(Item*));
+    auto** buckets = static_cast<Item**>(_NiMalloc_00aa1070(bytes));
+    if (!buckets)
+        throw std::bad_alloc();
+    for (unsigned i = 0; i < size; ++i)
+        buckets[i] = nullptr;
+    return buckets;
 }
 
-typedef NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiShader*> GrassMap;
-extern MemoryManager g_memoryManager;
-inline MemoryManager& MemoryManager::Instance()
+template<>
+inline GrassCacheBase::NiTMapBase(unsigned count)
+    : m_uiHashSize(count), m_ppkHashTable(GrassBuckets<GrassCacheBase>(count)), m_kItemCount{} {}
+template<>
+inline GrassGeometryBase::NiTMapBase(unsigned count)
+    : m_uiHashSize(count), m_ppkHashTable(GrassBuckets<GrassGeometryBase>(count)), m_kItemCount{} {}
+
+template<class K, class V>
+inline NiTPointerMap<K, V>::NiTPointerMap(unsigned count)
+    : NiTMapBase<NiTPointerAllocator<unsigned>, K, V>(count) {}
+
+template<class K, class V>
+inline NiTPointerMap<K, V>::~NiTPointerMap()
 {
-    return g_memoryManager;
+    this->RemoveAll();
 }
-inline void TallGrassFree(void* data)
+
+// PC 0xe72e50 / 0xe6e8a0 / 0xe6e830: three-word BSCore pool slots.
+template<class K, class V>
+inline NiTMapItem<K, V>* NiTPointerMap<K, V>::NewItem()
 {
-    MemoryManager::Instance().Deallocate(data);
+    using Entry = NiTMapItem<K, V>;
+    static_assert(sizeof(Entry) <= 3 * sizeof(void*), "Map entry must fit the BSCore node pool");
+    return ::new (this->m_kItemCount.Allocate()) Entry{};
 }
-// pdb: class TallGrassShaderProperty, size 0x98 (here 0x1), bases: BSShaderLightingProperty, 6 members
-class TallGrassShaderProperty
+
+template<class K, class V>
+inline void NiTPointerMap<K, V>::DeleteItem(NiTMapItem<K, V>* item)
 {
-  public:
-    class TallGrassCacheData
-    {
-      public:
-        unsigned char data[64];
-        ~TallGrassCacheData();
-        static void operator delete(void* p)
-        {
-            MemoryManager::Instance().Deallocate(p);
-        }
-    };
-    static unsigned long GetCacheIdentifier();
-    __declspec(noalias) static NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned long,
-                                          TallGrassCacheData*>* GetCacheDataMap();
-    static void RemoveAllGrass();
-    class GeometryCacheEntry;
-    __declspec(noalias) static NiTMapBase<NiTPointerAllocator<unsigned int>, const char*,
-                                          NiPointer<GeometryCacheEntry> >* GetGeometryCacheMap();
-    static void ClearCaches();
-};
-template <class T> inline void DestroyGrass(T* pointer)
+    using Entry = NiTMapItem<K, V>;
+    item->m_val = nullptr;
+    item->~Entry();
+    this->m_kItemCount.Deallocate(item);
+}
+
+#if !defined(_WIN64)
+using GrassGeometryEntry = TallGrassShaderProperty::GeometryCacheEntry;
+static_assert(offsetof(GrassGeometryEntry, geometry) == 8 && offsetof(GrassGeometryEntry, data) == 0xc);
+static_assert(offsetof(GrassGeometryEntry, field14) == 0x14 && offsetof(GrassGeometryEntry, field18) == 0x18);
+static_assert(offsetof(GrassGeometryEntry, field1c) == 0x1c && offsetof(GrassGeometryEntry, field20) == 0x20);
+static_assert(offsetof(GrassGeometryEntry, radiusAdjustment) == 0x28);
+static_assert(offsetof(GrassGeometryEntry, owned) == 0x32 && sizeof(GrassGeometryEntry) == 0x34);
+static_assert(sizeof(GrassCacheMap) == 0x10 && sizeof(GrassGeometryMap) == 0x14);
+static_assert(offsetof(GrassGeometryMap, m_bCopy) == 0x10);
+#endif
+
+// The 101-entry table at +0x30 stores a terrain chunk pointer as both
+// key and value (0xb6301c). These nodes use ordinary game new/delete,
+// unlike the pointer-pool nodes of the two static caches.
+using GrassChunkBase = NiTMapBase<DFALL<NiTMapItem<void*, void*>>, void*, void*>;
+template<>
+inline GrassChunkBase::NiTMapBase(unsigned count)
+    : m_uiHashSize(count), m_ppkHashTable(GrassBuckets<GrassChunkBase>(count)), m_kItemCount{} {}
+
+struct FUN_00bd8f90;
+using GrassListBase = NiTPointerListBase<GrassMapAllocator, FUN_00bd8f90*>;
+
+class TallGrassShaderProperty::TallGrassCacheData
 {
-    if (pointer)
+public:
+    struct Parameters
     {
-        pointer->~T();
-        MemoryManager::Instance().Deallocate(pointer);
+        unsigned first;
+        unsigned long id;
+        float x, y, z, w;
+        float scale;
+        unsigned last;
+    } params;
+    NiTPointerList<FUN_00bd8f90*> groups;
+    NiPointer<GeometryCacheEntry> geometry;
+    NiTMap<void*, void*> chunks;
+
+    TallGrassCacheData();
+    ~TallGrassCacheData();
+    TallGrassCacheData(const TallGrassCacheData&) = delete;
+    TallGrassCacheData& operator=(const TallGrassCacheData&) = delete;
+    static void* operator new(size_t size)
+    {
+        if (size <= UINT_MAX)
+            if (void* p = MemoryManager::Instance().Allocate(static_cast<unsigned>(size)))
+                return p;
+        throw std::bad_alloc();
     }
-}
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-inline void NiRefObject::IncRefCount()
-{
-    InterlockedIncrement(reinterpret_cast<volatile long*>(&m_uiRefCount));
-}
-inline void NiRefObject::DecRefCount()
-{
-    if (!InterlockedDecrement(reinterpret_cast<volatile long*>(&m_uiRefCount)))
-        DeleteThis();
-}
-class TallGrassShaderProperty::GeometryCacheEntry : public NiRefObject
-{
-  public:
-    NiPointer<NiRefObject> geometry;
-    void* data;
-    unsigned int field10;
-    NiPointer<NiRefObject> field14;
-    NiPointer<NiRefObject> field18;
-    NiPointer<NiRefObject> field1c;
-    NiPointer<NiRefObject> field20;
-    unsigned char padding[14];
-    bool owned;
+    static void operator delete(void* p) { MemoryManager::Instance().Deallocate(p); }
 };
-template <> __declspec(noalias) void NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned long,
-    TallGrassShaderProperty::TallGrassCacheData*>::GetNext(void*&, unsigned long&,
-    TallGrassShaderProperty::TallGrassCacheData*&) const;
-template <> __declspec(noalias) void NiTMapBase<NiTPointerAllocator<unsigned int>, const char*,
-    NiPointer<TallGrassShaderProperty::GeometryCacheEntry> >::GetNext(void*&, const char*&,
-    NiPointer<TallGrassShaderProperty::GeometryCacheEntry>&) const;
+using GrassRecord = TallGrassShaderProperty::TallGrassCacheData;
+static_assert(sizeof(GrassRecord::Parameters) == 0x20);
+#if !defined(_WIN64)
+static_assert(sizeof(GrassRecord) == 0x40 && offsetof(GrassRecord, groups) == 0x20);
+static_assert(offsetof(GrassRecord, geometry) == 0x2c && offsetof(GrassRecord, chunks) == 0x30);
 #endif

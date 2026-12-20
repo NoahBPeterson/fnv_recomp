@@ -2,6 +2,7 @@
 // src/gamebryo2.2/corelibs/nianimation/nirollcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nirollcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/NiFloatKey.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiMatrix3.h"
@@ -168,10 +169,6 @@ inline void NiMatrix3::MakeZRotation(float fAngle)
 }
 #undef ROLL_M3_ROW
 
-// 0x00a26b40 is NiFloatKey interpolation; no shared key definition is needed here.
-float __cdecl InterpolateRollKey(float fTime, NiFloatKey* pkKeys, int eType,
-    unsigned int uiNumKeys, unsigned int& uiLastIdx, unsigned char ucSize);
-
 // @fnv 0x00a485e0
 // src: XBOX_PDB 0x00a485e0
 // pdb: NiRollController::Update | NiRollController.obj | retail, object-file run extension, low
@@ -183,10 +180,10 @@ void NiRollController::Update_00a485e0(NiUpdateData& kUpdateData)
         return;
 
     unsigned int uiNumKeys;
-    int eType;
+    NiAnimationKey::KeyType eType;
     unsigned char ucSize;
-    NiFloatKey* pkKeys = GetFloatKeys(uiNumKeys, eType, ucSize);
-    float fRoll = InterpolateRollKey(m_fScaledTime, pkKeys, eType, uiNumKeys, m_uiLastIdx, ucSize);
+    auto* pkKeys = GetFloatKeys(uiNumKeys, eType, ucSize);
+    float fRoll = NiFloatKey::InterpolatePosition(m_fScaledTime, pkKeys, eType, uiNumKeys, m_uiLastIdx, ucSize);
 
     NiMatrix3 kRot;
     kRot = ((NiAVObject*)m_pkTarget)->m_kLocal.m_Rotate;

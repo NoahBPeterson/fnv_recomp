@@ -1,7 +1,7 @@
 // gamebryo2.2/corelibs/nimain/nitexture.cpp: NiObjectNET, NiTexture, Elements (13 functions)
 
 #include "../../../../include/MemoryManager.h"
-#include "../../../../include/NiProperty.h"
+#include "../../../../include/NiObjectNET.h"
 
 #include "../../../../include/NiExtraData.h"
 #include "../../../../include/NiTexture.h"
@@ -49,17 +49,17 @@ void NiTexture::LoadBinary(NiStream& kStream)
 
 extern int DAT_010983bc;
 
-// Allocates a 0x18-byte NiProperty, runs its constructor, installs the vtable at DAT_010983bc, and returns it (or null on allocation failure).
+// The stream helper initializes NiObjectNET directly, without a property type slot.
 // @fnv 0x00a47380
 // src: EXE 0x00a47380
 // pdb: NiSequenceStreamHelper::CreateObject | NiSequenceStreamHelper.obj | retail, upstream name already matches, high
 // pdb locals: pkObject
 void* __cdecl NiSequenceStreamHelper_CreateObject()
 {
-    NiProperty* p = (NiProperty*)NiRefObject::operator new(0x18);
+    void* p = NiRefObject::operator new(sizeof(NiObjectNET));
     if (p)
     {
-        p->NiProperty::NiProperty();
+        new (p) NiObjectNET;
         *(int**)p = &DAT_010983bc;
         return p;
     }
@@ -117,44 +117,6 @@ void* __fastcall FUN_00a473b0(void* self, int, unsigned int flags)
     if (flags & 1)
         __Dummy_00b6fef0(self, 0x18);
     return self;
-}
-
-struct ActorCombatGroup;
-template <class T, class A> struct ViewerFieldArray
-{
-    void* m_vtbl;
-    unsigned int m_pad4;
-    unsigned short m_usMaxSize;
-    unsigned short m_usESize;
-    unsigned short m_usPadC;
-    unsigned short m_usGrowBy;
-    void SetSize(unsigned int);
-    void SetAt(unsigned int, T&);
-};
-typedef ViewerFieldArray<ActorCombatGroup*, NiTMallocInterface<ActorCombatGroup*> > CGArray;
-extern const char* const g_011f444c_arg1;
-// NiObjectNET's viewer routine is not yet declared by the shared header.
-void __fastcall NiObjectNET_GetViewerStrings(NiObjectNET*, int, CGArray*);
-ActorCombatGroup* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
-ActorCombatGroup* __cdecl NiGetViewerString_00a7d4d0(const char*, unsigned int);
-// @fnv 0x00a62a40
-// src: XBOX_PDB 0x00a62a40
-// pdb: NiTexture::GetViewerStrings | NiTexture.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall NiTexture_GetViewerStrings(NiTexture* self, int unused, CGArray* apArray)
-{
-    NiObjectNET_GetViewerStrings(self, unused, apArray);
-    ActorCombatGroup* pEntry = NiViewerStrings_NiGetViewerString_Title(g_011f444c_arg1);
-    unsigned int n = apArray->m_usESize;
-    if (n >= apArray->m_usMaxSize)
-        apArray->SetSize(n + apArray->m_usGrowBy);
-    apArray->SetAt(n, pEntry);
-    unsigned char* st = reinterpret_cast<unsigned char*>(self->m_pkRendererData);
-    pEntry = NiGetViewerString_00a7d4d0("State", st ? st[0x5b] : 0);
-    n = apArray->m_usESize;
-    if (n >= apArray->m_usMaxSize)
-        apArray->SetSize(n + apArray->m_usGrowBy);
-    apArray->SetAt(n, pEntry);
 }
 
 struct TexInfo

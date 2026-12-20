@@ -10,8 +10,6 @@
 #include "../../../../include/NiStream.h"
 #include "niblendfloatinterpolator_types_NiBlendFloatInterpolator.h"
 
-extern float DAT_0109696c;
-extern float DAT_0109a918;
 
 // Updates the blend interpolator for the given time and target, delegating to single or multi-interpolator update paths and storing the last time.
 // @fnv 0x00a40810
@@ -54,15 +52,15 @@ bool NiBlendFloatInterpolator::UpdateAccumulatedTransform(float fTime, NiObjectN
 {
     if (m_uFlags & 1)
         fTime = m_fSingleTime;
-    if (fTime == DAT_0109696c)
+    if (fTime == NiBlendInterpolator::INVALID_TIME)
         return false;
     if (m_pkSingleInterpolator->UpdateFloat(fTime, pkInterpTarget, m_fFloatValue))
     {
         fValue = m_fFloatValue;
         return true;
     }
-    m_fFloatValue = DAT_0109a918;
-    fValue = DAT_0109a918;
+    m_fFloatValue = NiInterpolator::INVALID_FLOAT;
+    fValue = NiInterpolator::INVALID_FLOAT;
     return false;
 }
 
@@ -72,7 +70,7 @@ __forceinline bool NiBlendInterpolator::GetBlendUpdateTime(float& time, NiBlendI
         return false;
     if (m_uFlags & 1)
         time = item.m_fLastEvaluationTime;
-    return time != DAT_0109696c;
+    return time != NiBlendInterpolator::INVALID_TIME;
 }
 
 // Blends weighted float values from the interpolator array into m_fFloatValue, normalizing by total weight, and writes the result to value.
@@ -107,8 +105,8 @@ bool NiBlendFloatInterpolator::UpdateSingleInterpolator(float fTime, NiObjectNET
     m_fFloatValue /= totalWeight;
     if (!valid)
     {
-        fValue = DAT_0109a918;
-        m_fFloatValue = DAT_0109a918;
+        fValue = NiInterpolator::INVALID_FLOAT;
+        m_fFloatValue = NiInterpolator::INVALID_FLOAT;
         return false;
     }
     fValue = m_fFloatValue;
@@ -129,7 +127,7 @@ bool __fastcall ControlsFloatInterpolator(NiBlendFloatInterpolator*, int, NiInte
 NiBlendFloatInterpolator::NiBlendFloatInterpolator(bool bManagerControlled, float fWeightThreshold, unsigned char ucArraySize)
     : NiBlendInterpolator(bManagerControlled, fWeightThreshold, ucArraySize)
 {
-    m_fFloatValue = DAT_0109a918;
+    m_fFloatValue = NiInterpolator::INVALID_FLOAT;
 }
 
 void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
@@ -143,7 +141,7 @@ void* __cdecl CreateNiBlendFloatInterpolator()
     {
         NiBlendInterpolator_NiBlendInterpolator(pInterpolator);
         *(void**)pInterpolator = (void*)vftable_NiBlendFloatInterpolator;
-        *(float*)((char*)pInterpolator + 0x30) = DAT_0109a918;
+        *(float*)((char*)pInterpolator + 0x30) = NiInterpolator::INVALID_FLOAT;
         return pInterpolator;
     }
     return 0;
@@ -244,7 +242,7 @@ NiBlendFloatInterpolator* __fastcall CloneFloatInterpolator(NiBlendFloatInterpol
     {
         NiBlendInterpolator_NiBlendInterpolator(copy);
         *reinterpret_cast<const void***>(copy) = vftable_NiBlendFloatInterpolator;
-        copy->m_fFloatValue = DAT_0109a918;
+        copy->m_fFloatValue = NiInterpolator::INVALID_FLOAT;
     }
     else
     {

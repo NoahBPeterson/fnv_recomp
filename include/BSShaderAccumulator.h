@@ -5,19 +5,22 @@
 #include "NiAlphaAccumulator.h"
 #include "NiAVObject.h"
 #include "BSShaderManager.h"
+#include "BSShaderProperty.h"
+#include "BSBatchPassList.h"
 #include "NiTPointerMap.h"
 #include "NiColorA.h"
 
 class BSBatchRenderer;
+class NiNode;
+extern NiPointer<NiNode> g_renderPassTree;
+extern bool g_captureRenderPassTree;
 class BSMultiBoundCapsule;
 class BSInstanceRendering;
-class BSOcclusionQuery;
 class BSRenderedTexture;
 class ReferenceVolume;
 class RenderQuery;
 class ShadowSceneLight;
 class ShadowSceneNode;
-class BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry_____ListItem;
 
 // pdb: class BSShaderAccumulator, size 0x280, bases: NiAlphaAccumulator, 43 members
 class BSShaderAccumulator : public NiAlphaAccumulator
@@ -29,6 +32,18 @@ public:
     void StartGroupingAlphas(const NiBound& bound, bool zPrepass);
     void StopGroupingAlphas();
     void RenderAlphaGeometry(bool secondSide);
+    void RenderTiles();
+    void SetShaderPassEnabled(unsigned group, bool alphaPass);
+    void RenderPassGroup(unsigned first, unsigned last, bool alphaPass, int group);
+    void SortAlphaPasses();
+    void FinishAccumulating() override;
+    bool RegisterObject(NiGeometry* geometry) override;
+    bool AddShared(NiAVObject* object) override;
+    void ClearSharedMap() override;
+    virtual void FinishAccumulatingPreResolveDepth();
+    virtual void FinishAccumulatingPostResolveDepth();
+    // Slot 44 of PC table 010adff8 is 00d070a0, a bare ret 8.
+    virtual void ReservedPassHook(unsigned, unsigned) {}
 
     enum etAccumulationMode
     {
@@ -48,44 +63,26 @@ public:
         unsigned int m_uiQueryResult;
     };
 
-    struct BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry___
-    {
-        virtual ~BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry___();
-        BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry_____ListItem* pHead;
-        BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry_____ListItem* pTail;
-        BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry_____ListItem* m_pCachedListItems;
-        struct AntiBloatAllocator
-        {
-            unsigned int ItemUpdateArray;
-        } Allocator;
-    };
-
-    struct BSShaderProperty__RenderPass
-    {
-        NiGeometry* m_pShaderGeometry;
-        unsigned short m_usShaderPassType;
-        unsigned char m_ucLightIndex;
-        bool m_bIsBest;
-        bool m_bRendered;
-        unsigned char m_ucLightCount;
-        unsigned char m_ucLightCapacity;
-        unsigned char m_ucPassIndex;
-        ShadowSceneLight** m_ppShadowSceneLights;
-    };
-
-    BSShaderAccumulator();
-    virtual ~BSShaderAccumulator();
-    BSShaderAccumulator(int aeMode, unsigned int auiA, unsigned int auiB);
+    ~BSShaderAccumulator() override;
+    BSShaderAccumulator(const BSShaderAccumulator&) = delete;
+    BSShaderAccumulator& operator=(const BSShaderAccumulator&) = delete;
     BSShaderAccumulator(BSShaderManager::BATCHRENDERER_CREATION_MODE eMode, unsigned int uiA, unsigned int uiB);
-    static void* __cdecl operator new(size_t uiSize);
-    static void operator delete(void* pvMem);
-    static void operator delete(void* pvMem, unsigned int uiSize);
+    // Uses the inherited NiMemObject allocator and size-aware deletion.
+    void SetShadowLight(ShadowSceneLight* light);
 
     void ClearActivePasses();
+    void ClearAllBoundVolumes();
+    void RemoveBoundVolume(unsigned int referenceID);
+    void AddAndUpdateBoundVolume(unsigned int referenceID, const NiBound& bound, bool runTest);
+    bool CheckVolumeState(unsigned int referenceID, bool runQuery);
+    void ClearAllQueries();
+    void ClearSunQueries();
+    void PollQuery(unsigned int index);
+    void UpdateQueries();
+    void RenderGeometryPass(NiGeometry* geometry, unsigned int index, NiCamera* camera);
     void SetupDepth(NiCamera* apWorldCamera, NiCamera* ap1stPersonCamera, BSRenderedTexture* apCurRenderTarget);
     void SetupDepthCameras(NiCamera* apWorldCamera, NiCamera* ap1stPersonCamera);
     void SetAccumulate(bool bAccumulate);
-    bool __thiscall HasListedItemInRange(unsigned int a, int b);
     void BSShaderAccumulator_SetShadowSceneNode(void*);
     void FUN_004a1040(unsigned int);
     void BSShaderAccumulator_SetWaterReflection(unsigned char abFlag);
@@ -93,7 +90,7 @@ public:
     void BSShaderAccumulator_SetRenderWaterDepth(bool);
     void BSShaderAccumulator_SetRenderDecals(bool);
     void MobileObject_SetSoundCallBackSuccess(bool);
-    void __thiscall GetWaterRefractionPassWithinRange(unsigned int a, int b);
+    bool GetWaterRefractionPassWithinRange(unsigned first, unsigned last) const;
     void BSShaderAccumulator_RenderNormals(void* apCamera, BSRenderedTexture* apCurRenderTarget);
 
     etAccumulationMode eAccumulationMode; // src: XBOX_RETAIL_PDB +0x34 (old: _unverified_eAccumulationMode)
@@ -112,10 +109,10 @@ public:
     unsigned char _pad87[1];
     unsigned short usQueryCount;
     unsigned short usQuerySize;
-    BSOcclusionQuery** ppOcclusionQuery;
+    RenderQuery** ppOcclusionQuery;
     NiTPointerList<NiGeometry*> pVolumetricFogGeometry;
-    BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry___ pRenderedGeometryCache[4];
-    BSTPersistentList_NiTPointerAllocator_unsigned_int__NiGeometry___ pRendered1stPersonGeometryCache[4];
+    BSBatchRenderer__PassList pRenderedGeometryCache[4];
+    BSBatchRenderer__PassList pRendered1stPersonGeometryCache[4];
     NiPointer<NiGeometry> spBoundTestGeometry;
     NiTPointerList<ReferenceVolume*> ReferenceVolumeList;
     unsigned int uiLastOcclusionRef;
@@ -141,8 +138,22 @@ public:
     NiPointer<BSRenderedTexture> spWaterFogRenderTarget;
     int eRenderMode;
     NiPointer<ShadowSceneLight> spShadowLight;
-    BSShaderProperty__RenderPass kAlphaRenderPass;
+    BSShaderProperty::ShaderPassEntry kAlphaRenderPass;
     NiTPointerMap<NiAVObject*, bool> kRoomSharedMap;
     unsigned char _pad1C4[60];
-    NiCriticalSection BSCPSharedCrit;
+    // PC uses an SDK critical section in this 128-byte storage, not the
+    // NiCriticalSection owner/count bookkeeping.
+    alignas(void*) unsigned char BSCPSharedCrit[128];
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(BSShaderAccumulator) == 0x280, "PC accumulator");
+static_assert(offsetof(BSShaderAccumulator, pSunTests) == 0x48, "PC sun tests");
+static_assert(offsetof(BSShaderAccumulator, pRenderedGeometryCache) == 0x9c, "PC rendered cache");
+static_assert(offsetof(BSShaderAccumulator, ReferenceVolumeList) == 0x140, "PC volume list");
+static_assert(offsetof(BSShaderAccumulator, pBatchRenderer) == 0x174, "PC batch slots");
+static_assert(offsetof(BSShaderAccumulator, eRenderMode) == 0x19c, "PC mode");
+static_assert(offsetof(BSShaderAccumulator, kAlphaRenderPass) == 0x1a4, "PC alpha pass");
+static_assert(offsetof(BSShaderAccumulator, kRoomSharedMap) == 0x1b4, "PC room map");
+static_assert(offsetof(BSShaderAccumulator, BSCPSharedCrit) == 0x200, "PC room lock");
+#endif

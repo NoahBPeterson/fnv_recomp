@@ -9,29 +9,20 @@
 // @fnv 0x00c05180
 void NoiseImageSpaceEffect::Setup(ImageSpaceManager* manager, ImageSpaceEffectParam*)
 {
-    SetTextureArrayCount(1);
-    textures.SetSize(2);
+    SetTextureArraySize(1);
+    pTextures.SetSize(2);
     ImageSpaceShaderParam* shader = new ImageSpaceShaderParam;
     shader->AllocateShaderConstants(0, 4);
-    params.SetAt(0, shader);
+    pEffectParamList.SetAt(0, shader);
     SetEffectParamAt(0, 1, 0);
-    // pEffectList is the manager's NiTPrimitiveArray<ImageSpaceEffect*> at +0x04;
-    // Setup at 0x00C05180 reads effect entry 50 at base +0xC8.
-    NiTPrimitiveArray<ImageSpaceEffect*>* effects =
-        reinterpret_cast<NiTPrimitiveArray<ImageSpaceEffect*>*>(manager->pEffectList);
-    SetEffectAt(0, effects->m_pBase[50], shader, 0);
+    SetEffectAt(0, manager->GetEffect(50), shader, 0);
 }
 
-// Allocates an 8-byte parameter from two ints and stores it at uiIndex in the array at pThis+0x38.
 // @fnv 0x00ba3b10
-// pdb: ImageSpaceEffect::SetEffectInputs | ImageSpaceEffect.obj | retail, object-file run extension, low
-// pdb params: aiEffectIndex, aiInput1, aiFilterMode1
-// pdb locals: piinputtex
-void __fastcall SetEffectParamAt(char* pThis, int, unsigned int uiIndex, int a2, int a3)
+void ImageSpaceEffect::SetEffectParamAt(int index, int texture, int filter)
 {
-    int* p = (int*)g_memoryManager.Allocate(8);
-    p[0] = a2;
-    ImageSpaceEffectParam* param = (ImageSpaceEffectParam*)p;
-    p[1] = a3;
-    ((NiTPrimitiveArray<ImageSpaceEffectParam*>*)(pThis + 0x38))->SetAt(uiIndex, param);
+    auto* input = static_cast<EffectInput*>(g_memoryManager.Allocate(sizeof(EffectInput)));
+    input->iTexIndex = texture;
+    input->iFilterMode = filter;
+    pEffectInputs.SetAt(index, input);
 }

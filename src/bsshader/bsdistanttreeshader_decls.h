@@ -33,5 +33,4 @@ class BeamStage
 void ConfigureBeamStage(BeamStage*, unsigned int, unsigned int, unsigned int, bool);
 #include "MemoryManager.h"
 extern unsigned int DAT_012007b8;
-extern "C" int fnv_particle_shader_renderer_level;
 #endif

@@ -9,6 +9,7 @@ class TimedAnimationKey;
 class NiFloatData : public NiObject
 {
   public:
+    static NiObject* CreateObject();
     NiFloatData();
     virtual void LoadBinary(NiStream&);
 

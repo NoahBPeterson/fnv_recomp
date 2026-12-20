@@ -3,14 +3,29 @@
 #include "fnv_x64.h"
 #include <windows.h>
 #include "BSShaderStagePool.h"
+#include "NiFixedString.h"
+#include "NiShaderConstantRelease.h"
 #include "fnv_native_allocator.h"
 #include <stdio.h>
+#include <cassert>
 
-char *DAT_0109b220 = nullptr;
+char* NiGlobalStringTable::ms_pcEmptyString = nullptr;
+struct TestKey { unsigned refs = 1, length = 1; char text[2]{}; };
+static TestKey keys[4];
+static unsigned order[4], observed;
 unsigned constants = 0;
-void NiShaderFactory_ReleaseGlobalShaderConstant(void **)
+bool NiShaderFactory_ReleaseGlobalShaderConstant(const NiFixedString* key)
 {
-    ++constants;
+    if (!key->m_kHandle)
+        ++constants;
+    else
+    {
+        const unsigned index = *key->m_kHandle - 'a';
+        assert(index < 4 && keys[index].text == key->m_kHandle && keys[index].refs == 2);
+        assert(observed < 4 && DAT_0126f6cc->available == 0);
+        order[observed++] = index;
+    }
+    return false;
 }
 StagePool *DAT_0126f6cc = nullptr;
 StageStatePool *DAT_0126f9a0 = nullptr;
@@ -55,7 +70,7 @@ int main()
         CHECK(!pool.available && !states.available && pool.growth == 64 && states.growth == 64);
         auto stage = a[9];
         auto settings = stage->m_pTextureState;
-        RefHolder ref{};
+        BeamStageConstantRef ref{};
         stage->m_pConstant = &ref;
         stage->m_pkTexture = a[2];
         settings->current.enabled[5] = true;
@@ -90,7 +105,21 @@ int main()
         AssignStageFromPool(a[0]);
         CHECK(pool.available == 55 && a[0]->m_uiRefCount == 1);
         a[0]->DecRefCount();
+        // Check reverse entry order within the newest block, then older blocks.
+        observed = 0;
+        BeamStageConstantRef records[4]{};
+        StageReturn* selected[] = {pool.blocks->entries, pool.blocks->entries + 31,
+                                   pool.blocks->next->entries, pool.blocks->next->next->entries};
+        for (unsigned i = 0; i < 4; ++i)
+        {
+            keys[i].text[0] = static_cast<char>('a' + i);
+            records[i].keyHandle = keys[i].text;
+            selected[i]->m_pConstant = &records[i];
+        }
         DestroyStagePool();
+        CHECK(observed == 4 && order[0] == 1 && order[1] == 0 && order[2] == 2 && order[3] == 3);
+        for (const auto& key : keys)
+            CHECK(key.refs == 1);
         CHECK(!DAT_0126f6cc && states.available == 56);
         StageReturn *standalone = new StageReturn;
         CHECK(!standalone->m_bPooled && states.available == 55);
@@ -101,5 +130,5 @@ int main()
         CHECK(!DAT_0126f9a0);
     }
     printf("PASS native x86 stage pool: 3 cycles; 8+16+32 stages and settings each, duplicate return, "
-           "recycle, replace, shutdown.\n");
+           "recycle, replace, pinned keys and reverse array shutdown.\n");
 }

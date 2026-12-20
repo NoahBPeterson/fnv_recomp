@@ -132,7 +132,9 @@ bool BSFaceGenModel::ApplyCoordinateTexturingToMesh(FaceGenCoordinates* apCoord,
         }
     }
     delete[] uiOutWidth;
-    aspReturnBaseMod = static_cast<NiTexture*>(spTexture)->BSFaceGenImage_GetCompressedImage(DAT_01065b98, 255.0f, 0.5f, &gNiPoint3StartupSrc);
+    // The legacy format parameter is an unqualified void*, used only as input.
+    aspReturnBaseMod = static_cast<NiTexture*>(spTexture)->BSFaceGenImage_GetCompressedImage(
+        DAT_01065b98, 255.0f, 0.5f, const_cast<NiPixelFormat*>(&gNiPoint3StartupSrc));
     BSFaceGenManager_UnlockFaceGenAccess();
     return true;
 }

@@ -47,9 +47,12 @@ def port_scene_names(source, path):
                               '    virtual ~' + cls + '();\n    const NiRTTI* GetRTTI() const override;')
     if path == 'src/generated/global_object_initializers_o2.cpp':
         # Typed scene and shader descriptors already supply these initializers.
-        return re.sub(r'(?m)^GlobalObjectO2_00a7b610 (?:g_011f(?:36ac|49e4|4304|4420|5ae0|a010|a560|5f74|6058|6060)'
+        return re.sub(r'(?m)^GlobalObjectO2_00a7b610 (?:g_011f(?:49e4|4420|5ae0|a010|a560|5f74|6058|6060)'
+                      r'|g_011f(?:49d8|4a20|4a40|4acc|5b24|5b2c|5b70|5f64)|NiLines_ms_RTTI|g_012024(?:b8|c0)'
+                      r'|g_011f(?:4884|5b90|4a88|4a70)'
+                      r'|g_011f(?:36b4|36bc|36e4|36ec|3714|3740|4200)|NiGeomMorpherController_ms_RTTI|g_012683f4'
                       r'|BSShaderAccumulator_ms_RTTI'
-                      r'|g_01200464|BSShaderBloodSplatterProperty_ms_RTTI'
+                      r'|g_01200464|g_012007b0|BSShaderBloodSplatterProperty_ms_RTTI'
                       r'|BSShaderNoLightingProperty_ms_RTTI|ParticleShaderProperty_ms_RTTI'
                       r'|SpeedTreeBillboardShaderProperty_ms_RTTI)\([^\n]*\);\n', '', source)
     if path.endswith('/nimain/nitimecontroller.cpp'):
@@ -286,13 +289,6 @@ protected:
     if path == 'include/SceneGraph.h':
         return source.replace('    NiCamera* GetCamera();',
                               '    NiCamera* GetCamera();\n    float GetFarDistance() override;').replace('    char _pad_ac[0x14];', '')
-    if path == 'include/NiCamera.h':
-        return source.replace('class __declspec(novtable) NiCamera', 'class NiCamera').replace(
-            '    NiCamera();', '    NiCamera();\n    const NiRTTI* GetRTTI() const override;\n    static const NiRTTI ms_kRTTI;')
-    if path == 'include/NiNode.h':
-        return source.replace('    NiNode(unsigned short arraySize);',
-                              '    NiNode(unsigned short arraySize);\n    const NiRTTI* GetRTTI() const override;\n'
-                              '    static const NiRTTI ms_kRTTI;')
     if path == 'src/gamebryo2.2/corelibs/nimain/niavobject.cpp':
         return native_scene_refcounts(source) + '\n#include "fnv_native_avobject.inl"\n'
     if path == 'src/gamebryo2.2/corelibs/nimain/nicullingprocess.cpp':
@@ -321,15 +317,6 @@ NiCullingProcess::NiCullingProcess(NiVisibleArray* visible)
     return FnvStartup::WorldScene();
 }
 ''' + source[b:]
-    if path == 'src/bsshader/bsshadermanager.cpp':
-        source = source.replace('extern ShadowSceneNode* DAT_011f91c8[4];', 'ShadowSceneNode* DAT_011f91c8[4]{};', 1)
-        source = source.replace('extern NP DAT_011f9508;\n', '').replace('extern NP DAT_011f95d8;\n', '')
-        source = source.replace('DAT_011f9508 = static_cast<CleanupRef*>(0);', '::BSShaderManager_SetRenderer(nullptr);')
-        source = source.replace('DAT_011f95d8 = static_cast<CleanupRef*>(0);', 'FnvStartup::SetShaderSceneCamera(nullptr);')
-        return '#include "fnv_startup_scene.h"\nclass NiRenderer;\nvoid BSShaderManager_SetRenderer(NiRenderer*);\n' + source
-    if path == 'src/fallout_shared/facegen/bsfacegenninode.cpp':
-        return '#include "NiCamera.h"\n' + source.replace('extern NiNode* DAT_011d59ec;', 'extern NiCamera* DAT_011d59ec;').replace(
-            'static_cast<const NiNode*>(DAT_011d59ec)->NiAVObject_GetWorldTranslate()', 'DAT_011d59ec->m_kWorld.m_Translate')
     if path == 'src/fallout_shared/tesobjectcell.cpp':
         return '#include "fnv_startup_scene.h"\n' + source.replace('extern unsigned int DAT_011d5c44;', 'extern NiCamera* DAT_011d5c44;').replace(
             'unsigned int BSTreeManager_GetCamera()', 'extern "C" NiCamera* BSTreeManager_GetCamera()')
@@ -340,8 +327,6 @@ NiCullingProcess::NiCullingProcess(NiVisibleArray* visible)
         return source.replace('unsigned int BSTreeManager_GetCamera();',
                               'class NiCamera;\nextern "C" NiCamera* BSTreeManager_GetCamera();').replace(
             'NodeInFrustum(NodeView* pkNode, unsigned int uiCamera)', 'NodeInFrustum(NodeView* pkNode, NiCamera* camera)')
-    if path == 'src/gamebryo2.2/corelibs/nimain/nicamera.cpp':
-        return port_camera(source)
     if path == 'src/gamebryo2.2/corelibs/nimain/niglobalstringtable.cpp':
         a = source.index('char* NiGlobalStringTable::AddString(const char* s)')
         b = source.index('#pragma optimize("", off)', a)
@@ -384,19 +369,6 @@ void FnvStartup::DestroySceneExtraData(void* data) { delete static_cast<OwnedB*>
     if path == 'src/fallout/misc/main.cpp':
         return port_main_scene(source)
     return source
-
-
-def port_camera(source):
-    source = source.replace('extern const float g_fDefaultMaxFarNearRatioA71;',
-                            'constexpr float g_fDefaultMaxFarNearRatioA71 = 10000.0f; // PC 0x01022958')
-    source = source.replace('extern void* g_NiCameraVftable;\n', '')
-    source = source.replace('    // The shared novtable declaration suppresses this exe-required vftable write.\n'
-                            '    *reinterpret_cast<void**>(this) = &g_NiCameraVftable;\n'
-                            '    InitializeCameraFrustum(&m_kViewFrustum, false);', '    m_kViewFrustum = {};')
-    return '#include "NiRTTI.h"\n#include "fnv_startup_scene.h"\n' + source + '''
-const NiRTTI NiCamera::ms_kRTTI("NiCamera", &FnvStartup::NiAVObjectRTTI);
-const NiRTTI* NiCamera::GetRTTI() const { return &ms_kRTTI; }
-'''
 
 
 def port_main_scene(source):
@@ -482,7 +454,7 @@ def port_main_scene(source):
     scene = scene.replace('FUN_00b55540(0, DAT_011deb00.Modelloader_GetReferencedThis());',
                           'BSShaderManager::SetFogPropertyForIndex(0, reinterpret_cast<BSFogProperty*>(DAT_011deb00.Modelloader_GetReferencedThis()));')
     scene = scene.replace('    CreateMenuRootNode3D();', '    Main::CreateMenuRootNode3D();')
-    scene = re.sub(r'\bp->virtual_f8\((\d+), (.+)\);', r'p->AddObjectAt(\1, reinterpret_cast<NiAVObject*>(\2));', scene)
+    scene = re.sub(r'\bp->virtual_f8\((\d+), (.+)\);', r'p->ReplaceNthObject(\1, reinterpret_cast<NiAVObject*>(\2));', scene)
     for name in ('011dea18', '011dea1c'):
         scene = scene.replace(f'DAT_{name} = (int)(InputObject*)new FUN_00a5ecb0(0);',
                               f'DAT_{name} = new NiNode(0);')

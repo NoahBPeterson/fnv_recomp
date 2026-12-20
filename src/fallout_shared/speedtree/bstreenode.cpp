@@ -1,3 +1,4 @@
+#include "../../../include/NiStream.h"
 #include "../../../include/BSTreeNode.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/AutoMemContext.h"
@@ -456,10 +457,6 @@ bool BSTreeNode::SetTexturingProperty(NiTexturingProperty* apProp)
     return true;
 }
 
-struct FUN_0094db80_shell
-{
-    void NiAlphaProperty_SetTestRef(unsigned char);
-};
 // Looks up the node for a type; if mode is 0xff it culls the node, otherwise it unculls it and passes mode to the node's property 0.
 // @fnv 0x0066bdb0
 // pdb: BSTreeNode::SetVisibilityOnLeaf | BSTreeNode.obj | retail, vtable slot, high
@@ -477,9 +474,8 @@ bool BSTreeNode::SetFrondTextureVariant(unsigned short asLevel, unsigned char ac
     else
     {
         node->SetAppCulled(false);
-        NiObject* property = (NiObject*)((NiAVObject*)node)->GetProperty(0);
-        if (property != 0)
-            ((FUN_0094db80_shell*)property)->NiAlphaProperty_SetTestRef(acTest);
+        if (auto* alpha = static_cast<NiAlphaProperty*>(node->GetProperty(NiProperty::ALPHA)))
+            alpha->NiAlphaProperty_SetTestRef(acTest);
     }
     return true;
 }
@@ -595,10 +591,6 @@ bool BSTreeNode::SetFrondGeometry(unsigned short asLevel, NiTriBasedGeom* apGeom
     return true;
 }
 
-struct VisNodeAlpha70
-{
-    void Method0094db80(unsigned char aAlpha);
-};
 
 // @fnv 0x0066bd30
 // pdb: BSTreeNode::SetVisibilityOnBranch | BSTreeNode.obj | retail, vtable slot, high
@@ -616,9 +608,8 @@ bool BSTreeNode::SetBranchTextureVariant(unsigned short asLevel, unsigned char a
     else
     {
         node->SetAppCulled(false);
-        VisNodeAlpha70* alpha = (VisNodeAlpha70*)node->GetProperty(0);
-        if (alpha)
-            alpha->Method0094db80(acTest);
+        if (auto* alpha = static_cast<NiAlphaProperty*>(node->GetProperty(NiProperty::ALPHA)))
+            alpha->NiAlphaProperty_SetTestRef(acTest);
     }
     return true;
 }
@@ -917,14 +908,14 @@ BSTreeNode::BSTreeNode(void* apModel, void* apRigid) : m_spModel(0), m_spLeafMes
     m_spModel = reinterpret_cast<BSTreeModel*>(apModel);
     NiAVObject_SetSelectiveUpdate(1);
     FUN_00a5ecb0* pkCurrentObject = new FUN_00a5ecb0(0);
-    NiNode::AddObjectAt(0, reinterpret_cast<NiAVObject*>(pkCurrentObject));
+    NiNode::ReplaceNthObject(0, reinterpret_cast<NiAVObject*>(pkCurrentObject));
     pkCurrentObject = new FUN_00a5ecb0(0);
-    NiNode::AddObjectAt(1, reinterpret_cast<NiAVObject*>(pkCurrentObject));
+    NiNode::ReplaceNthObject(1, reinterpret_cast<NiAVObject*>(pkCurrentObject));
     FUN_0066b640* pController;
     FUN_0051cf00* controller = new FUN_0051cf00();
     controller->SetMode_0051d000(1);
     controller->FUN_006404b0(DAT_01016b78, 1.0f, 0.0f, 0.0f);
-    NiNode::AddObjectAt(2, reinterpret_cast<NiAVObject*>(controller));
+    NiNode::ReplaceNthObject(2, reinterpret_cast<NiAVObject*>(controller));
 
     unsigned short count;
     unsigned short i = m_spModel.operator->()->GetNumBranchLODLevels();

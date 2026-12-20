@@ -3,13 +3,12 @@
 #include <stddef.h>
 #include "NiLayoutCheck.h"
 #include "NiProperty.h"
+#include "NiTexture.h"
 
 
-class NiTexture;
-class NiStream;
+struct NiStream;
 class TextureMapTransform;
 class NiPixelData;
-struct TextureFormatPreferences;
 
 #include "NiTMallocInterface.h"
 #include "NiTPrimitiveArray.h"
@@ -18,6 +17,8 @@ struct TextureFormatPreferences;
 class NiTexturingProperty : public NiProperty
 {
   public:
+    enum NiProperty::Type GetType() const override { return TEXTURING; }
+
     enum ApplyMode  // values: Xbox PDB NiTexturingProperty::ApplyMode
     {
         APPLY_REPLACE = 0,
@@ -61,27 +62,37 @@ class NiTexturingProperty : public NiProperty
     NiTPrimitiveArray<ShaderMap*>* m_pkShaderMaps; // src: XBOX_RETAIL_PDB +0x2c (old: m_pShaderMaps)
 
     NiTexturingProperty();
-    NiTexturingProperty(NiPixelData* pixelData, const NiFixedString& name, TextureFormatPreferences& preferences);
+    NiTexturingProperty(NiPixelData* pixelData, const NiFixedString& name, const NiTexture::TextureFormatPreferences& preferences);
     virtual ~NiTexturingProperty();
-    virtual void LoadBinary(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& cloning) override;
+    void CopyMemberData(NiTexturingProperty* dst, CloningProcess& cloning);
+    bool IsEqual(NiObject* other) const override;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     static NiPointer<NiTexturingProperty> ms_pDefaultProperty;
     static NiFixedString ms_kTextureMapNames[10];
-    static void InitializePoint3();
+    static NiObject* CreateObject();
+    static void SDMInit();
+    static void InitializeMapNames();
+    static NiTexturingProperty* GetDefault();
 
     unsigned int UpdateState_00a46410();
-    void SetBaseTexture(void*);
-    void FUN_004f3200(int);
-    void NiStencilProperty_SetStencilFailAction(int);
+    void SetBaseTexture(NiTexture* texture);
     void SetBaseMap(Map*);
+    void SetDecalMap(unsigned index, Map* map);
+    void SetMultiTexture(Map* map);
 
     void SetApplyMode(ApplyMode mode);
     void SetMultiTexture(bool multi);
     void UpdateMultiTexture();
     void SetBaseMapFilterMode(FilterMode mode);
     void SetBaseMapClampMode(ClampMode eMode);
-    void SetBaseMapClampMode(int eMode);
 
     Map* GetBaseMap() const;
     Map* GetDarkMap() const;
@@ -114,16 +125,20 @@ class NiTexturingProperty::Map
     };
 
     Map();
+    Map(NiTexture* texture, unsigned int index, ClampMode clamp, FilterMode filter,
+        TextureMapTransform* transform);
     Map(const Map& kMap);
     virtual ~Map();
     virtual void LoadBinary(NiStream& kStream);
     virtual void SaveBinary(NiStream& kStream);
     virtual unsigned int GetClassID();
+    bool IsEquivalent(const Map& other) const;
 
     void SetClampMode(ClampMode eMode);
     void SetFilterMode(FilterMode eFilterMode);
     void SetTextureIndex(unsigned int uiIndex);
     static void* operator new(size_t uiSize);
+    static void operator delete(void* memory);
 
     unsigned short m_uFlags; // src: XBOX_RETAIL_PDB +0x4 (old: m_usFlags)
     TexturePtr m_spTexture;
@@ -135,6 +150,10 @@ class NiTexturingProperty::BumpMap : public Map
 {
   public:
     BumpMap() throw();
+    void LoadBinary(NiStream& kStream) override;
+    void SaveBinary(NiStream& kStream) override;
+    unsigned int GetClassID() override;
+    bool IsEquivalent(const BumpMap& other) const;
 
     float m_fLumaScale;
     float m_fLumaOffset;
@@ -149,6 +168,10 @@ class NiTexturingProperty::ParallaxMap : public Map
 {
   public:
     ParallaxMap() throw();
+    void LoadBinary(NiStream& kStream) override;
+    void SaveBinary(NiStream& kStream) override;
+    unsigned int GetClassID() override;
+    bool IsEquivalent(const ParallaxMap& other) const;
 
     float m_fOffset; // src: XBOX_RETAIL_PDB +0x10 (old: m_fParallaxOffset)
 };
@@ -158,15 +181,17 @@ class NiTexturingProperty::ShaderMap : public Map
 {
   public:
     ShaderMap(unsigned int uiID = 0);
-    virtual ~ShaderMap();
-    virtual void LoadBinary(NiStream& kStream);
-    virtual void SaveBinary(NiStream& kStream);
-    virtual unsigned int GetClassID();
+    ~ShaderMap() override = default;
+    void LoadBinary(NiStream& kStream) override;
+    void SaveBinary(NiStream& kStream) override;
+    unsigned int GetClassID() override;
+    bool IsEquivalent(const ShaderMap& other) const;
 
     unsigned int m_uiID;
 };
 
-// ParallaxMap's final float requires tail padding when the base is 8-byte aligned.
+// The extra 32-bit fields require tail padding when the base is 8-byte aligned.
+FNV_NI_LAYOUT_CHECK(NiTexturingProperty_ShaderMap_size_check, sizeof(NiTexturingProperty::ShaderMap), 0x14, 0x28);
 FNV_NI_LAYOUT_CHECK(NiTexturingProperty_Map_size_check, sizeof(NiTexturingProperty::Map), 0x10, 0x20);
 FNV_NI_LAYOUT_CHECK(NiTexturingProperty_BumpMap_size_check, sizeof(NiTexturingProperty::BumpMap), 0x28, 0x38);
 FNV_NI_LAYOUT_CHECK(NiTexturingProperty_ParallaxMap_size_check, sizeof(NiTexturingProperty::ParallaxMap), 0x14, 0x28);

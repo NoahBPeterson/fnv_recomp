@@ -1,170 +1,153 @@
-// gamebryo2.2/corelibs/nianimation/niinterpolator.cpp: NiInterpolator, NiKeyBasedInterpolator (8 functions)
+#include "../../../../include/NiInterpolator.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
+#include "../../../../include/NiColorA.h"
+#include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiQuaternion.h"
+#include <float.h>
 
-// The constructor installs its vtable explicitly after initializing m_fLastTime.
-class __declspec(novtable) NiInterpolator;
-#include "../../../../include/NiKeyBasedInterpolator.h"
+// These are data in the PC image, not values set during scene startup.
+constexpr NiPoint3 NiInterpolator::INVALID_POINT3(NiPoint3::Splat{}, -FLT_MAX);
+constexpr NiColorA NiInterpolator::INVALID_COLOR(NiColorA::Splat{}, -FLT_MAX);
+const unsigned char NiInterpolator::INVALID_BOOL = 2;
+const float NiInterpolator::INVALID_FLOAT = -FLT_MAX;
+constexpr NiQuaternion NiInterpolator::INVALID_QUATERNION(NiQuaternion::Splat{}, -FLT_MAX);
 
-extern const float DAT_01015f5c;
-extern void* NiInterpolator_VTable[];
+// PC A88A40 delegates to the object stream (including old-version group IDs).
+void NiInterpolator::LoadBinary(NiStream& stream)
+{
+    NiObject::LoadBinary(stream);
+}
+
+const NiRTTI NiInterpolator::ms_RTTI("NiInterpolator", &NiObject::ms_RTTI);
 
 // @fnv 0x00a56ff0
-// pdb: NiInterpolator::NiInterpolator | NiInterpolator.obj | retail, upstream name already matches, high
-NiInterpolator::NiInterpolator() : m_fLastTime(DAT_01015f5c)
+NiInterpolator::NiInterpolator() : m_fLastTime(-FLT_MAX)
 {
-    *reinterpret_cast<void**>(this) = NiInterpolator_VTable;
 }
 
-struct BSBlendTreadTransfInterpolator;
-struct NiBlendInterpolator;
-struct CloningProcess;
-struct NiObjectNET;
-struct NiQuatTransform;
-struct NiStream;
-struct FUN_00a57030_shell : public NiInterpolator
-{
-    void GetKeyTimeRange(float*, float*);
-};
-
-// @fnv 0x00a57030
-void FUN_00a57030_shell::GetKeyTimeRange(float* fBeginKeyTime, float* fEndKeyTime)
-{
-    *fBeginKeyTime = 0.0f;
-    *fEndKeyTime = 0.0f;
-}
-
-extern "C" const char* const g_011f36fc_arg1;
+// @fnv 0x00a57010
+// The compiler supplies the deleting destructor at A57080 via NiMemObject.
+NiInterpolator::~NiInterpolator() = default;
 
 // @fnv 0x00a57070
-// src: COMMUNITY 0x00a57070
-const char* const* __cdecl NiInterpolator_GetRTTI()
+const NiRTTI* NiInterpolator::GetRTTI() const
 {
-    return &g_011f36fc_arg1;
+    return &ms_RTTI;
 }
 
-// Preserve the original explicit base cleanup without a stand-in member declaration.
-// @fnv 0x00a57010
-void __fastcall DestructNiInterpolator(NiInterpolator* apInterpolator)
-{
-    *reinterpret_cast<void**>(apInterpolator) = NiInterpolator_VTable;
-    apInterpolator->NiRefObject::~NiRefObject();
-}
-
-#include "../../../../include/NiTPrimitiveArray.h"
-void __stdcall AppendCameraPathEntries(NiTPrimitiveArray<char*>*);
-char* _FUN_00a7d330(const char*);
-// Appends the string returned by _FUN_00a7d330(g_011f36fc_arg1) to pkStrings, growing the array when full.
 // @fnv 0x00a570b0
-// src: XBOX_PDB 0x00a570b0
-// pdb: NiInterpolator::GetViewerStrings | NiInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkStrings
-void __stdcall NiInterpolator_GetViewerStrings(NiTPrimitiveArray<char*>* pkStrings)
+void NiInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    AppendCameraPathEntries(pkStrings);
-    char* pcString = _FUN_00a7d330(g_011f36fc_arg1);
-    unsigned int uiSize = pkStrings->m_usSize;
-    unsigned int uiMaxSize = pkStrings->m_usMaxSize;
-    if (uiSize >= uiMaxSize)
-    {
-        pkStrings->SetSize(uiSize + pkStrings->m_usGrowBy);
-    }
-    pkStrings->SetAt(uiSize, pcString);
+    NiObject::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
-// Reconstructed: 26-byte stdcall wrapper that grabs an object from a
-// factory-like helper and calls one virtual on it (vtable slot 0xD0).
-class NiAnimTarget
+// PC 0109A924 slots 35-40 all point to 00A57020 (false, ret 12).
+// Unsupported updates leave both the output and the cached time alone.
+// @fnv 0x00a57020
+bool NiInterpolator::UpdateTransform(float, NiObjectNET*, NiQuatTransform&)
 {
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-};
+    return false;
+}
 
-extern "C" void* __cdecl FUN_00a5d680();
+bool NiInterpolator::UpdateColorA(float, NiObjectNET*, NiColorA&)
+{
+    return false;
+}
+
+bool NiInterpolator::UpdatePoint3(float, NiObjectNET*, NiPoint3&)
+{
+    return false;
+}
+
+bool NiInterpolator::UpdateQuaternion(float, NiObjectNET*, NiQuaternion&)
+{
+    return false;
+}
+
+bool NiInterpolator::UpdateFloat(float, NiObjectNET*, float&)
+{
+    return false;
+}
+
+bool NiInterpolator::UpdateBool(float, NiObjectNET*, bool&)
+{
+    return false;
+}
+
+// Slots 41-46 return false even though derived interpolators can handle specific channels.
+bool NiInterpolator::IsBoolValueSupported() const
+{
+    return false;
+}
+
+bool NiInterpolator::IsFloatValueSupported() const
+{
+    return false;
+}
+
+bool NiInterpolator::IsQuaternionValueSupported() const
+{
+    return false;
+}
+
+bool NiInterpolator::IsPoint3ValueSupported() const
+{
+    return false;
+}
+
+bool NiInterpolator::IsColorAValueSupported() const
+{
+    return false;
+}
+
+bool NiInterpolator::IsTransformValueSupported() const
+{
+    return false;
+}
+
+// A29680 and D070A0: there is no key data on the base class.
+void NiInterpolator::Collapse()
+{
+}
+
+void NiInterpolator::SetActiveTimeRange(float, float)
+{
+}
+
+// @fnv 0x00a57030
+void NiInterpolator::GetInterpolatorTimeRange(float& begin, float& end) const
+{
+    begin = 0.0f;
+    end = 0.0f;
+}
 
 // @fnv 0x00a57050
-// src: XBOX_PDB 0x00a57050
-// pdb: NiInterpolator::GetSequenceInterpolator | NiInterpolator.obj | retail, upstream name already matches, high
-// pdb params: fStartTime, fEndTime
-// pdb locals: pkInterp, bSetup
-NiAnimTarget* __stdcall NiInterpolator_GetSequenceInterpolator(int fStartTime, int fEndTime)
+NiInterpolator* NiInterpolator::CloneForTimeRange(float, float)
 {
-    NiAnimTarget* p = (NiAnimTarget*)FUN_00a5d680();
-    p->v52();
-    return p;
+    auto* copy = static_cast<NiInterpolator*>(NiObject::Clone());
+    copy->SetUpDependencies();
+    return copy;
 }
 
-// @fnv 0x00a57020
-// src: COMMUNITY 0x00a57020
-char __stdcall NiInterpolator_Update(int a, int b, int c)
+// Slots 51/52 have distinct ABIs (AA09D0 ret 4, B606E0 ret 0).
+bool NiInterpolator::ResolveTargetObject(NiAVObjectPalette*)
 {
-    return 0;
+    return true;
 }
 
-void __cdecl operator delete(void*, unsigned int);
-struct FUN_00a57080_Owner
+bool NiInterpolator::SetUpDependencies()
 {
-    void* Destroy(unsigned int);
-};
-// Sets the vtable to NiInterpolator, calls the NiRefObject destructor, and frees the object when a1 has bit 0 set.
-// @fnv 0x00a57080
-// pdb: NiInterpolator::IsEqual | NiInterpolator.obj | debug, object-file run extension, low
-// pdb params: pkObject
-void* FUN_00a57080_Owner::Destroy(unsigned int auiFlags)
+    return true;
+}
+
+bool NiInterpolator::AlwaysUpdate() const
 {
-    *(void**)this = (void*)NiInterpolator_VTable;
-    ((NiRefObject*)this)->NiRefObject::~NiRefObject();
-    if (auiFlags & 1)
-        ::operator delete(this, 0xc);
-    return this;
+    return false;
+}
+
+NiBoolInterpolator* NiInterpolator::IsNiBoolInterpolator() const
+{
+    return nullptr;
 }

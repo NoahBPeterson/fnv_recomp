@@ -4,6 +4,7 @@
 #include "NiTPointerMap.h"
 
 struct ComStub;
+struct IDirect3DVertexBuffer9;
 
 class NiDX9VertexBufferManager : public NiRefObject
 {
@@ -30,4 +31,7 @@ public:
 
     void __thiscall DestroyDefaultBuffers();
     void __thiscall ReleaseStorage_00e8ceb0();
+    char* LockVB(IDirect3DVertexBuffer9*, unsigned offset, unsigned size, unsigned flags);
+    bool UnlockVB(IDirect3DVertexBuffer9*);
+    unsigned GetFrameID() const;
 };

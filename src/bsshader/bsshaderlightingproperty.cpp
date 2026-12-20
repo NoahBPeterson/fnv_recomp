@@ -1,4 +1,6 @@
+#include "../../include/ImageSpaceLighting.h"
 #include "../../include/NiTListItem.h"
+#include "../../include/NiTPointerAllocator.h"
 #include "../../include/NiViewerStrings.h"
 // bsshader/bsshaderlightingproperty.cpp: BSShaderLightingProperty, NewObj, LList, BSShaderNoLightingProperty and more
 
@@ -20,7 +22,8 @@
 #include "../../include/NiPoint3.h"
 #include "../../include/NiColorA.h"
 #include "../../include/ShadowSceneLight.h"
-#include "../../include/NiProperty.h"
+#include "../../include/NiLight.h"
+#include "../../include/NiAlphaProperty.h"
 #include <cstring>
 #include <new>
 #include "bsshaderlightingproperty_types_BSShaderLightingProperty.h"
@@ -53,87 +56,62 @@ inline NiPoint3 NiPoint3::operator*(float scalar) const { return NiPoint3(x * sc
 // @fnv 0x00b70490
 ShadowSceneLight* BSShaderLightingProperty::GetFirstAttachedLight(void*& iter)
 {
-    void* node = *(void**)((char*)this + 0x60);
-    iter = node;
-    if (!node)
-        return 0;
-    iter = *(void**)node;
-    return *(ShadowSceneLight**)((char*)node + 8);
+    auto* node = lLightList.head;
+    iter = node ? node->m_pkNext : nullptr;
+    return node ? node->m_element : nullptr;
 }
 
-// Allocates a node from the pool at this+8, links it after source in the list, and increments the count.
 // @fnv 0x00b713c0
-void ShadowSceneLightPointerList::InsertAfter(void* source, void* const& process)
+void ShadowSceneLightPointerList::InsertBefore(Node* target, ShadowSceneLight* const& light)
 {
-    bsshaderlightingproperty_NodePool* allocator = (bsshaderlightingproperty_NodePool*)((char*)this + 8);
-    void* node = allocator->NiGeometry_AddProperty();
-    *(void**)((char*)node + 8) = *(void**)&process;
-    *(void**)node = source;
-    *(void**)((char*)node + 4) = *(void**)((char*)source + 4);
-    if (*(void**)((char*)source + 4))
-    {
-        void* next = *(void**)((char*)source + 4);
-        *(void**)next = node;
-        *(void**)((char*)source + 4) = node;
-        ++*(unsigned int*)((char*)this + 8);
-        return;
-    }
-    *(void**)this = node;
-    *(void**)((char*)source + 4) = node;
-    ++*(unsigned int*)((char*)this + 8);
+    NiTPointerAllocator<unsigned> pool;
+    auto* prev = target ? target->m_pkPrev : tail;
+    auto* node = ::new (pool.Allocate()) Node{target, prev, light};
+    if (prev)
+        prev->m_pkNext = node;
+    else
+        head = node;
+    if (target)
+        target->m_pkPrev = node;
+    else
+        tail = node;
+    ++count;
+}
+
+void ShadowSceneLightPointerList::RemoveNode(Node* node)
+{
+    if (node->m_pkPrev)
+        node->m_pkPrev->m_pkNext = node->m_pkNext;
+    else
+        head = node->m_pkNext;
+    if (node->m_pkNext)
+        node->m_pkNext->m_pkPrev = node->m_pkPrev;
+    else
+        tail = node->m_pkPrev;
+    node->m_element = nullptr;
+    node->~Node();
+    NiTPointerAllocator<unsigned> pool;
+    pool.Deallocate(node);
+    --count;
+}
+
+void ShadowSceneLightPointerList::RemoveFirst(ShadowSceneLight* light)
+{
+    for (auto* node = head; node; node = node->m_pkNext)
+        if (node->m_element == light)
+        {
+            RemoveNode(node);
+            return;
+        }
 }
 
 // @fnv 0x00b71300
-// pdb: NiTPointerList<NiNode *>::~NiTPointerList<NiNode *> | NiDynamicEffect.obj | debug, call graph, low
 void ShadowSceneLightPointerList::RemoveAll()
 {
-    FNVPointerListBase* list = (FNVPointerListBase*)this;
-    FNVPointerListItem* item = list->m_pkHead;
-    while (item)
-    {
-        FNVPointerListItem* current = item;
-        item = item->m_pkNext;
-        current->m_element = 0;
-        NiTAbstractPoolAllocator<unsigned int>::ms_kCriticalSection.Lock(0);
-        current->m_pkPrev = 0;
-        current->m_pkNext = (FNVPointerListItem*)NiTAbstractPoolAllocator<unsigned int>::ms_pkFreeMem;
-        --DAT_011c5f84;
-        NiTAbstractPoolAllocator<unsigned int>::ms_pkFreeMem =
-            (NiTAbstractPoolAllocator<unsigned int>::AllocNode*)current;
-        if (!DAT_011c5f84)
-            *(unsigned int*)&NiTAbstractPoolAllocator<unsigned int>::ms_kCriticalSection = 0;
-    }
-    list->m_kItemCount.m_uiCount = 0;
-    list->m_pkHead = 0;
-    list->m_pkTail = 0;
+    while (head)
+        RemoveNode(head);
 }
 
-// Walks the linked list at this+0x60 via iter, returning the first ShadowSceneLight that IsActive, or null.
-// @fnv 0x00b70590
-// pdb: BSShaderLightingProperty::GetFirstActiveLight | BSShaderLightingProperty.obj | debug, upstream name already matches, high
-// pdb params: aitIter
-// pdb locals: psslight
-ShadowSceneLight* BSShaderLightingProperty::GetFirstActiveLight(void*& aitIter)
-{
-    void* node = *(void**)((char*)this + 0x60);
-    aitIter = node;
-    if (node)
-    {
-        aitIter = *(void**)node;
-        ShadowSceneLight* light = *(ShadowSceneLight**)((char*)node + 8);
-        while (aitIter && light)
-        {
-            if (bsshaderlightingproperty_IsActive(light))
-                break;
-            void* next = aitIter;
-            aitIter = *(void**)next;
-            light = *(ShadowSceneLight**)((char*)next + 8);
-        }
-        if (!light || bsshaderlightingproperty_IsActive(light))
-            return light;
-    }
-    return 0;
-}
 
 // 0x00b6fe00 and 0x00b6fe80 allocate 0x80 bytes and run 0x00b6fc90: BSShaderNoLightingProperty.
 // @fnv 0x00b6fe00
@@ -261,147 +239,122 @@ void FUN_00b702b0_shell::BSShaderLightingProperty_CopyMembers(char* pDest, void*
     (*(VFn*)((*(int*)this) + 0xc8))(this, pDest);
 }
 
-struct Node_00b702e0
-{
-    Node_00b702e0* next;
-    Node_00b702e0* prev;
-};
-
-struct List_00b702e0
-{
-    Node_00b702e0* head;
-    Node_00b702e0* tail;
-};
-
-// Unlinks node from the doubly linked list and reinserts it immediately before target, updating head and tail pointers.
 // @fnv 0x00b702e0
-// pdb: NiTPointerListBase<NiTPointerAllocator<unsigned int>,NiPointer<NiProperty> >::AddHead | MultiBoundMarkerData.obj | retail, call graph (shared callers), medium
-// pdb params: element
-// pdb locals: pkNode
-void __fastcall MoveNodeBefore(List_00b702e0* list, int, Node_00b702e0* node, Node_00b702e0* target)
+void ShadowSceneLightPointerList::MoveBefore(Node* node, Node* target)
 {
-    if (node != target)
-    {
-        if (list->head == node)
-            list->head = node->next;
-        if (list->head == target)
-            list->head = node;
-        if (list->tail == node)
-            list->tail = node->prev;
-
-        if (node->next)
-            node->next->prev = node->prev;
-        if (node->prev)
-            node->prev->next = node->next;
-
-        Node_00b702e0* prev = target->prev;
-        node->prev = prev;
-        node->next = target;
-        if (prev)
-            prev->next = node;
-        target->prev = node;
-    }
+    if (node == target)
+        return;
+    if (node == head)
+        head = node->m_pkNext;
+    if (target == head)
+        head = node;
+    if (node == tail)
+        tail = node->m_pkPrev;
+    if (node->m_pkNext)
+        node->m_pkNext->m_pkPrev = node->m_pkPrev;
+    if (node->m_pkPrev)
+        node->m_pkPrev->m_pkNext = node->m_pkNext;
+    node->m_pkPrev = target->m_pkPrev;
+    node->m_pkNext = target;
+    if (target->m_pkPrev)
+        target->m_pkPrev->m_pkNext = node;
+    target->m_pkPrev = node;
 }
 
-struct ItemWrap_00b70340
-{
-    int val;
-    const int& Get() const
-    {
-        return val;
-    }
-};
-
-struct Node_00b70340
-{
-    Node_00b70340* next;
-    int pad;
-    ItemWrap_00b70340 item;
-    const ItemWrap_00b70340& GetItem() const
-    {
-        return item;
-    }
-    Node_00b70340* GetNext() const
-    {
-        return next;
-    }
-};
-
-struct Obj_00b70340
-{
-    char pad[0x60];
-    Node_00b70340* head;
-    int pad2;
-    unsigned int count;
-};
-
-// Searches the linked list for a node whose item value equals target, storing the node in outNode and returning whether it was found.
 // @fnv 0x00b70340
-bool __fastcall FindNodeByItemValue(Obj_00b70340* pThis, int, int aiTargetValue, int unused, Node_00b70340** outNode)
+bool BSShaderLightingProperty::FindAttachedLight(ShadowSceneLight* light, NiBound* /*bound*/,
+                                                ShadowSceneLightPointerList::Node** found)
 {
-    *outNode = 0;
-    if (pThis->count < 1)
+    *found = nullptr;
+    if (!lLightList.count)
         return false;
-
-    Node_00b70340* pCurrent = pThis->head;
-    int item = pCurrent->GetItem().Get();
-    Node_00b70340* next = pCurrent->GetNext();
-
-    while (item)
-    {
-        if (item == aiTargetValue)
+    for (auto* node = lLightList.head; node && node->m_element; node = node->m_pkNext)
+        if (node->m_element == light)
         {
-            *outNode = pCurrent;
+            *found = node;
             return true;
         }
-        if (!next)
-            break;
-        const int& r = next->GetItem().Get();
-        pCurrent = next;
-        next = next->GetNext();
-        item = r;
-    }
     return false;
 }
 
-struct Helper_00b707d0_Obj
+using LightingPropertyNode = NiTListItem<ShadowSceneLight*>;
+
+#if defined(_M_IX86)
+static_assert(offsetof(BSShaderLightingProperty, lLightList) == 0x60);
+static_assert(offsetof(BSShaderLightingProperty, iLastRenderPassState) == 0x38);
+static_assert(offsetof(LightingPropertyNode, m_pkNext) == 0);
+static_assert(offsetof(LightingPropertyNode, m_element) == 8);
+static_assert(offsetof(ShadowSceneLight, bCastShadow) == 0xec);
+static_assert(offsetof(ShadowSceneLight, spLight) == 0xf8);
+static_assert(offsetof(ShadowSceneLight, usFrustumCull) == 0x110);
+static_assert(offsetof(NiLight, m_uFlags) == 0x30);
+#endif
+
+static LightingPropertyNode* FirstLightingNode(const BSShaderLightingProperty& property)
 {
-    char pad[0x30];
-    unsigned char flags;
-};
+    return property.lLightList.head;
+}
 
-
-
-struct Helper_00b707d0_Node
+static bool IsActiveSceneLight(const ShadowSceneLight& light)
 {
-    Helper_00b707d0_Node* next;
-    Helper_00b707d0_Node* prev;
-    ShadowSceneLight* element;
+    // The detached sentinel is tested before dereferencing the light.
+    return light.usFrustumCull != 0xff && !(light.spLight.m_pObject->m_uFlags & 1);
+}
 
-    __forceinline ShadowSceneLight* const& GetNext(Helper_00b707d0_Node*& pos)
+static unsigned char CastShadowByte(const ShadowSceneLight& light)
+{
+    // First/next compare against 1 (0xb7063d/0xb7073d), count against 0 (0xb70805).
+    unsigned char value;
+    std::memcpy(&value, &light.bCastShadow, sizeof(value));
+    return value;
+}
+
+static ShadowSceneLight* AdvanceActiveLight(void*& iter, bool includeShadows)
+{
+    // Both PC iterators advance before inspecting the payload. A null entry
+    // terminates the search but the caller may resume at the following node.
+    while (iter)
     {
-        ShadowSceneLight* const& elem = pos->element;
-        pos = pos->next;
-        return elem;
+        auto* node = static_cast<LightingPropertyNode*>(iter);
+        iter = node->m_pkNext;
+        auto* light = node->m_element;
+        if (!light || (IsActiveSceneLight(*light) && (includeShadows || CastShadowByte(*light) != 1)))
+            return light;
     }
-};
+    return nullptr;
+}
 
-// Walks the linked list at thisPtr+0x60 and counts lights whose word110 is not 0xFF, whose objF8 flags bit 0 is clear, and whose byteEC is false.
+static unsigned short CountActiveLights(const BSShaderLightingProperty& property, bool includeShadows)
+{
+    // Unlike iteration, both counts scan past null payloads.
+    unsigned short count = 0;
+    for (auto* node = FirstLightingNode(property); node; node = node->m_pkNext)
+    {
+        const auto* light = node->m_element;
+        if (light && IsActiveSceneLight(*light) && (includeShadows || CastShadowByte(*light) == 0))
+            ++count;
+    }
+    return count;
+}
+
 // @fnv 0x00b707d0
 // src: XBOX_PDB 0x00b707d0
 // pdb: BSShaderLightingProperty::GetNumberofActiveNonShadowLights | BSShaderLightingProperty.obj | debug, upstream name already matches, high
 // pdb locals: uslength, kiterator, psslight
-int __fastcall BSShaderLightingProperty_GetNumberofActiveNonShadowLights(void* thisPtr)
+unsigned short BSShaderLightingProperty::GetNumberofActiveNonShadowLights()
 {
-    int count = 0;
-    Helper_00b707d0_Node* pos = *(Helper_00b707d0_Node**)((char*)thisPtr + 0x60);
-    while (pos)
-    {
-        ShadowSceneLight* light = pos->GetNext(pos);
-        if (light && light->usFrustumCull != 0xFF && !(reinterpret_cast<Helper_00b707d0_Obj*>(light->spLight.m_pObject)->flags & 1) && !light->bCastShadow)
-            ++count;
-    }
-    return count;
+    return CountActiveLights(*this, false);
+}
+
+// Walks the linked list at this+0x60 via iter, returning the first ShadowSceneLight that IsActive, or null.
+// @fnv 0x00b70590
+// pdb: BSShaderLightingProperty::GetFirstActiveLight | BSShaderLightingProperty.obj | debug, upstream name already matches, high
+// pdb params: aitIter
+// pdb locals: psslight
+ShadowSceneLight* BSShaderLightingProperty::GetFirstActiveLight(void*& aitIter)
+{
+    aitIter = FirstLightingNode(*this);
+    return GetNextActiveLight(aitIter);
 }
 
 extern int DAT_010ae7b0;
@@ -413,10 +366,10 @@ void __fastcall FUN_00baa0e0(void*);
 // pdb: BSShaderLightingProperty::~BSShaderLightingProperty | BSShaderLightingProperty.obj | debug, call graph (shared callers), medium
 void __fastcall BSShaderLightingProperty_ClearLightsAndBaseState(void* pThis, int)
 {
-    BSShaderLightingProperty* pSub = (BSShaderLightingProperty*)((char*)pThis + 0x60);
+    auto* pSub = &static_cast<BSShaderLightingProperty*>(pThis)->lLightList;
     *(int**)pThis = &DAT_010ae7b0;
-    pSub->ClearLights();
-    pSub->ClearLights();
+    pSub->RemoveAll();
+    pSub->RemoveAll();
     FUN_00baa0e0(pThis);
 }
 
@@ -433,7 +386,7 @@ void* __fastcall Object_InitializeFields_00b71720(char* pThis)
     *(int*)(list + 8) = 0;
     *(int*)(list + 0) = 0;
     *(int*)(list + 4) = 0;
-    ((BSShaderLightingProperty*)list)->ClearLights();
+    reinterpret_cast<ShadowSceneLightPointerList*>(list)->RemoveAll();
     *(float*)(pThis + 0x6c) = 1.0f;
     *(int*)(pThis + 0x70) = 0;
     *(char*)(pThis + 0x74) = 0;
@@ -499,7 +452,6 @@ extern bool DAT_011f941e;
 extern bool DAT_011f9427;
 extern bool DAT_011f91a6;
 extern float DAT_011f947c;
-extern float DAT_011f9190;
 extern unsigned int DAT_011f91e4;
 extern NiColor DAT_011f4998;
 extern const double DAT_010784d0;
@@ -530,7 +482,7 @@ void UpdateWaterTint(unsigned int uiIndex, WaterStub* apWater, float fScale)
         {
             NiPoint3 kWorldPosition;
     memcpy(&kWorldPosition, &pData->kWorldPosition, sizeof(kWorldPosition));
-            kWorldPosition.ComputeMagnitude();
+            kWorldPosition.Unitize_004a0c10();
             float f = pShader ? pShader->GetSpecularLODFade() : 1.0f;
             SetWaterTintRecord(uiIndex + 0x13,
                                WaterTintRecord_bsshaderlightingproperty(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z, f));
@@ -579,7 +531,7 @@ void UpdateWaterTint(unsigned int uiIndex, WaterStub* apWater, float fScale)
     }
     else if (DAT_011f941e && !DAT_011f9427)
     {
-        kColor *= DAT_011f9190;
+        kColor *= ImageSpaceLighting::sunlightDimmer;
     }
     float fAlpha = apWater->fD4;
     unsigned short usId = (unsigned short)DAT_011f91e4;
@@ -750,78 +702,21 @@ bool __stdcall BSShaderLightingProperty_IsEqual(void* pkObject)
     return false;
 }
 
-struct FUN_00b70600_flags
-{
-    char pad[0x30];
-    unsigned char flags;
-};
-
-struct FUN_00b70600_node
-{
-    FUN_00b70600_node* next;
-    int pad;
-    ShadowSceneLight* data;
-};
-struct FUN_00b70600_list
-{
-    char pad[0x60];
-    FUN_00b70600_node* head;
-};
-
 // @fnv 0x00b70600
 // src: COMMUNITY 0x00b70600
 // pdb: BSShaderLightingProperty::GetFirstActiveNonShadowLight | BSShaderLightingProperty.obj | debug, upstream name already matches, high
 // pdb params: aitIter
 // pdb locals: psslight
-ShadowSceneLight* __fastcall BSShaderLightingProperty_GetFirstActiveNonShadowLight(FUN_00b70600_list* self, int unused, FUN_00b70600_node** it)
+ShadowSceneLight* BSShaderLightingProperty::GetFirstActiveNonShadowLight(void*& iter)
 {
-    FUN_00b70600_node* n = self->head;
-    *it = n;
-    if (!n)
-        return 0;
-    *it = n->next;
-    ShadowSceneLight* o = n->data;
-    while (*it && o)
-    {
-        if (o->usFrustumCull != 0xff && !(reinterpret_cast<FUN_00b70600_flags*>(o->spLight.m_pObject)->flags & 1) && o->bCastShadow != 1)
-            break;
-        FUN_00b70600_node* c = *it;
-        *it = c->next;
-        o = c->data;
-    }
-    if (o && (o->usFrustumCull == 0xff || (reinterpret_cast<FUN_00b70600_flags*>(o->spLight.m_pObject)->flags & 1) || o->bCastShadow == 1))
-        o = 0;
-    return o;
+    iter = FirstLightingNode(*this);
+    return GetNextActiveNonShadowLight(iter);
 }
 
-struct FUN_00b70790_flags
-{
-    char pad[0x30];
-    unsigned char flags;
-};
-
-struct FUN_00b70790_node
-{
-    FUN_00b70790_node* next;
-    int pad;
-    ShadowSceneLight* item;
-};
 // @fnv 0x00b70790
 unsigned short BSShaderLightingProperty::GetNumberOfActiveLights()
 {
-    unsigned short n = 0;
-    FUN_00b70790_node* it;
-    std::memcpy(&it, lLightList, sizeof(it));
-    while (it)
-    {
-        FUN_00b70790_node* cur = it;
-        ShadowSceneLight*& r = cur->item;
-        it = it->next;
-        ShadowSceneLight* l = r;
-        if (l && l->usFrustumCull != 0xff && !(reinterpret_cast<FUN_00b70790_flags*>(l->spLight.m_pObject)->flags & 1))
-            ++n;
-    }
-    return n;
+    return CountActiveLights(*this, true);
 }
 
 
@@ -875,10 +770,10 @@ void __fastcall FUN_00baa0e0(void*);
 BSShaderLightingProperty* __fastcall DestroyShaderLightingProperty(BSShaderLightingProperty* self, int edx,
                                                                    unsigned int flags)
 {
-    BSShaderLightingProperty* list = (BSShaderLightingProperty*)((char*)self + 0x60);
+    auto* list = &self->lLightList;
     *(int**)self = &DAT_010ae7b0;
-    list->ClearLights();
-    list->ClearLights();
+    list->RemoveAll();
+    list->RemoveAll();
     FUN_00baa0e0(self);
     if (flags & 1)
         NiMemObject::operator delete(self, sizeof(*self));
@@ -917,7 +812,7 @@ NewObj::NewObj()
     q[2] = 0;
     q[0] = 0;
     q[1] = 0;
-    reinterpret_cast<BSShaderLightingProperty*>(q)->ClearLights();
+    reinterpret_cast<ShadowSceneLightPointerList*>(q)->RemoveAll();
     f6c = 1.0f;
     f70 = 0;
     f74 = 0;
@@ -1005,40 +900,14 @@ void __cdecl Lighting30Shader_SetLight(unsigned int index, NiColorA data, NiColo
 
 
 
-static inline ShadowSceneLight* GetNext_b70700(NiTListItem<ShadowSceneLight*>*& kPos)
-{
-    if (kPos == 0)
-        return 0;
-    ShadowSceneLight*& element = kPos->m_element;
-    kPos = kPos->m_pkNext;
-    return element;
-}
-
-static inline bool Skip_b70700(ShadowSceneLight* p)
-{
-    char* l = reinterpret_cast<char*>(p);
-    return *reinterpret_cast<unsigned short*>(l + 0x110) == 0xff ||
-           (*reinterpret_cast<unsigned int*>(*reinterpret_cast<char**>(l + 0xf8) + 0x30) & 1) ||
-           *reinterpret_cast<bool*>(l + 0xec) == true;
-}
-
 // @fnv 0x00b70700
 // src: COMMUNITY 0x00b70700
 // pdb: BSShaderLightingProperty::GetNextActiveNonShadowLight | BSShaderLightingProperty.obj | debug, upstream name already matches, high
 // pdb params: aitIter
 // pdb locals: psslight
-ShadowSceneLight* __stdcall BSShaderLightingProperty_GetNextActiveNonShadowLight(NiTListItem<ShadowSceneLight*>*& aitIter)
+ShadowSceneLight* BSShaderLightingProperty::GetNextActiveNonShadowLight(void*& iter)
 {
-    ShadowSceneLight* p = 0;
-    if (aitIter)
-    {
-        p = GetNext_b70700(aitIter);
-        while (p && aitIter && Skip_b70700(p))
-            p = GetNext_b70700(aitIter);
-        if (p && Skip_b70700(p))
-            return 0;
-    }
-    return p;
+    return AdvanceActiveLight(iter, false);
 }
 
 namespace fnv_00b71130 {
@@ -1106,107 +975,29 @@ void SetLightColor(unsigned int uiLightIndex, LProp* pLightProp, float fIntensit
 }
 }  // namespace fnv_00b71130
 
-typedef NiTPointerListBase<NiTPointerAllocator<unsigned int>, char*> CharPtrList;
-typedef NiTAbstractPoolAllocator<unsigned int>::AllocNode PoolNode;
-extern RecursiveSpinLock g_011c5f80;
-
-struct LightingElem
-{
-    unsigned char pad[0xec];
-    bool bFlag;
-    void ShadowSceneLight_RemoveTriGeom(void* apTriGeom, int akIterator);
-};
-struct LItem
-{
-    LItem* m_pkNext;
-    LItem* m_pkPrev;
-    LightingElem* m_element;
-};
-struct LList
-{
-    LItem* m_pkHead;
-    LItem* m_pkTail;
-    unsigned int m_uiCount;
-    void RemoveItem(LItem* cur);
-};
-static inline void FreeNode(LItem* item)
-{
-    g_011c5f80.Lock(0);
-    item->m_pkPrev = 0;
-    item->m_pkNext = (LItem*)NiTAbstractPoolAllocator<unsigned int>::ms_pkFreeMem;
-    NiTAbstractPoolAllocator<unsigned int>::ms_pkFreeMem = (PoolNode*)item;
-    if (--DAT_011c5f84 == 0)
-        g_011c5f80.m_uiOwningThreadID = 0;
-}
-__forceinline void LList::RemoveItem(LItem* cur)
-{
-    if (cur == m_pkHead)
-    {
-        LItem* head = m_pkHead;
-        m_pkHead = head->m_pkNext;
-        if (m_pkHead)
-            m_pkHead->m_pkPrev = 0;
-        else
-            m_pkTail = 0;
-        head->m_element = 0;
-        FreeNode(head);
-        m_uiCount--;
-    }
-    else if (cur == m_pkTail)
-    {
-        ((CharPtrList*)this)->RemoveTail();
-    }
-    else
-    {
-        LItem* prev = cur->m_pkPrev;
-        LItem* next = cur->m_pkNext;
-        if (prev)
-            prev->m_pkNext = next;
-        if (next)
-            next->m_pkPrev = prev;
-        cur->m_element = 0;
-        FreeNode(cur);
-        m_uiCount--;
-    }
-}
-
-struct FUN_00b71600_S
-{
-    unsigned char pad0[0x38];
-    int iField38;
-    unsigned char pad3c[0x24];
-    LList kList;
-    unsigned char pad6c[8];
-    bool bField74;
-    unsigned char pad75[3];
-    LItem* pkPos;
-    void RemoveItemsAfterPos(void* arg);
-};
-
-// Removes every list item after pkPos, calls FUN_00ba01a0 on each element, resets iField38 when bFlag is set, then removes pkPos itself.
 // @fnv 0x00b71600
-// pdb: BSShaderLightingProperty::RemoveFencedLights | BSShaderLightingProperty.obj | retail, call graph, low
-// pdb params: apGeometry
-// pdb locals: kiter, kpreviter, plight
-void FUN_00b71600_S::RemoveItemsAfterPos(void* arg)
+void BSShaderLightingProperty::RemoveFencedLights(NiTriBasedGeom* geometry)
 {
-    if (pkPos != kList.m_pkTail)
+    auto* fence = static_cast<LightingPropertyNode*>(kLightListFence);
+    if (fence != lLightList.tail)
     {
-        bField74 = true;
-        LItem* it = pkPos->m_pkNext;
-        while (it)
+        bLightListChanged = true;
+        for (auto* node = fence->m_pkNext; node;)
         {
-            LItem* cur = it;
-            LightingElem* elem = it->m_element;
-            it = it->m_pkNext;
-            kList.RemoveItem(cur);
-            elem->ShadowSceneLight_RemoveTriGeom(arg, 0);
-            if (elem->bFlag)
-                iField38 = 0;
+            auto* current = node;
+            node = node->m_pkNext;
+            auto* light = current->m_element;
+            lLightList.RemoveNode(current);
+            // RemoveTriGeom calls RemoveLight. Keep the fence installed until
+            // all callbacks finish so they cannot traverse this list again.
+            light->RemoveTriGeom(geometry, nullptr);
+            if (light->bCastShadow)
+                iLastRenderPassState = 0;
         }
     }
-    ((CharPtrList*)&kList)->RemovePos(*(void**)&pkPos);
-    pkPos = 0;
+    if (fence)
+        lLightList.RemoveNode(fence);
+    kLightListFence = nullptr;
 }
 
 class B6FC20BinaryStream
@@ -1509,9 +1300,7 @@ void BSShaderLightingProperty::GetViewerStrings(NiViewerStringsArray* strings)
 {
     BSShaderProperty::GetViewerStrings(strings);
     AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
-    // The Win32 list stores head, tail, then its 32-bit count at +0x68.
-    unsigned count;
-    std::memcpy(&count, lLightList + 8, sizeof(count));
+    const unsigned count = lLightList.count;
     AppendViewerString(*strings, NiGetViewerString_00a7d490("number of lights", static_cast<unsigned short>(count)));
     AppendViewerString(*strings, NiGetViewerString_00a7d490("active lights", GetNumberOfActiveLights()));
     AppendViewerString(*strings, NiGetViewerString_00a7d510("Reference ID", uiReferenceID));
@@ -1606,10 +1395,6 @@ struct FUN_00ba8ab0_shell
 {
     void BSShaderProperty_SetAlpha(float);
 };
-struct Fake_FUN_004a2020
-{
-    bool GetFlag(unsigned int) const;
-};
 extern const char g_01202560;
 struct PassRenderer
 {
@@ -1678,10 +1463,6 @@ class RenderProperty : public BSShaderProperty
     unsigned int unk110;
     unsigned int variant;
     void FUN_00ba95e0(bool);
-    bool GetFlag(unsigned int index) const
-    {
-        return ((const Fake_FUN_004a2020*)this)->GetFlag(index);
-    }
     BSShaderProperty__RenderPassArray* BuildRenderPassList(NiGeometry* geometry, int state, unsigned int unused,
                                                            int type, PassRenderer* renderer, unsigned int unused2);
 };
@@ -1694,6 +1475,7 @@ BSShaderProperty__RenderPassArray* RenderProperty::BuildRenderPassList(NiGeometr
                                                                        unsigned int unused, int type,
                                                                        PassRenderer* renderer, unsigned int unused2)
 {
+    auto* shaderProperty = reinterpret_cast<BSShaderProperty*>(this);
     GeometryProperties* properties = reinterpret_cast<GeometryProperties*>(&geometry->m_PropertyState);
     int fullState = (type << 8) | state;
     state = fullState;
@@ -1725,9 +1507,9 @@ BSShaderProperty__RenderPassArray* RenderProperty::BuildRenderPassList(NiGeometr
     else if (geometry->IsParticlesGeom())
     {
         if (reinterpret_cast<GeometryData*>(geometry->m_spModelData.m_pObject)->skinMode > 0)
-            shader = GetFlag(51) ? 85 : 83;
+            shader = shaderProperty->GetFlag(51) ? 85 : 83;
         else
-            shader = GetFlag(51) ? 84 : 82;
+            shader = shaderProperty->GetFlag(51) ? 84 : 82;
     }
     else
     {
@@ -1736,17 +1518,17 @@ BSShaderProperty__RenderPassArray* RenderProperty::BuildRenderPassList(NiGeometr
         {
             if (texture != 0)
             {
-                if (!GetFlag(3) && !flag)
-                    shader = GetFlag(1) ? 78 : 74;
+                if (!shaderProperty->GetFlag(3) && !flag)
+                    shader = shaderProperty->GetFlag(1) ? 78 : 74;
                 else
-                    shader = GetFlag(1) ? 80 : 76;
+                    shader = shaderProperty->GetFlag(1) ? 80 : 76;
             }
             else
             {
                 if (flag)
-                    shader = GetFlag(1) ? 79 : 75;
+                    shader = shaderProperty->GetFlag(1) ? 79 : 75;
                 else
-                    shader = GetFlag(1) ? 81 : 77;
+                    shader = shaderProperty->GetFlag(1) ? 81 : 77;
             }
             special = true;
         }
@@ -1754,24 +1536,24 @@ BSShaderProperty__RenderPassArray* RenderProperty::BuildRenderPassList(NiGeometr
         {
             if (texture != 0)
             {
-                if (!GetFlag(3) && !flag)
-                    shader = GetFlag(1) ? 70 : 66;
+                if (!shaderProperty->GetFlag(3) && !flag)
+                    shader = shaderProperty->GetFlag(1) ? 70 : 66;
                 else
-                    shader = GetFlag(1) ? 72 : 68;
+                    shader = shaderProperty->GetFlag(1) ? 72 : 68;
             }
             else
             {
                 if (flag)
-                    shader = GetFlag(1) ? 71 : 67;
+                    shader = shaderProperty->GetFlag(1) ? 71 : 67;
                 else
-                    shader = GetFlag(1) ? 73 : 69;
+                    shader = shaderProperty->GetFlag(1) ? 73 : 69;
             }
         }
     }
     ((BSShaderProperty__RenderPassArray*)pRenderPassList)->Add(geometry, (unsigned short)shader, true, 0, 0, 0, 0, 0);
     RenderPassEntry_b6f5c0* pass = ((BSShaderProperty__RenderPassArray*)pRenderPassList)->passes[((BSShaderProperty__RenderPassArray*)pRenderPassList)->count - 1];
     bool alphaBlend = (reinterpret_cast<GeometryProperties*>(&geometry->m_PropertyState)->state->flags & 1) != 0;
-    if (!alphaBlend && (renderer->mode == 2 || (ulFlags[1] & 4) > 0 || GetFlag(33)))
+    if (!alphaBlend && (renderer->mode == 2 || (ulFlags[1] & 4) > 0 || shaderProperty->GetFlag(33)))
         pass->mode = 10;
     else if ((ulFlags[0] & 0x04000000) > 0)
         pass->mode = 4;
@@ -1812,22 +1594,6 @@ struct GeometryQueries : NiGeometry
 };
 
 extern NiRTTI DAT_01202560;
-
-class S00b700d0_Alpha : public NiProperty
-{
-  public:
-    static void* operator new(unsigned int);
-    static void operator delete(void*, unsigned int);
-    S00b700d0_Alpha();
-    void NiAlphaProperty_SetAlphaBlending(bool);
-    void FUN_004393c0(bool);
-    void NiAlphaProperty_SetDestBlendMode(int);
-    void NiAlphaProperty_SetTestMode(unsigned int);
-
-    unsigned short m_usFlags;
-    unsigned char m_ucAlphaThreshold;
-    unsigned char m_ucPad1B;
-};
 
 struct S00b700d0_Data
 {
@@ -1880,7 +1646,7 @@ class S00b700d0_Shader : public BSShaderProperty
     bool ApplyAlphaProperty(NiGeometry* pGeom);
 };
 
-// Sets shader flags, checks geometry kind and data flags, then creates and applies an S00b700d0_Alpha property from pData fields.
+// Sets shader flags, checks geometry kind and data flags, then creates and applies a NiAlphaProperty from pData fields.
 // @fnv 0x00b700d0
 // pdb: BSShaderNoLightingProperty::SetupGeometry | BSShaderNoLightingProperty.obj | retail, object-file run extension, low
 // pdb params: apGeometry
@@ -1919,14 +1685,14 @@ bool S00b700d0_Shader::ApplyAlphaProperty(NiGeometry* apGeom)
     {
         apGeom->RemoveProperty(0);
     }
-    S00b700d0_Alpha* pAlpha = new S00b700d0_Alpha;
+    NiAlphaProperty* pAlpha = new NiAlphaProperty;
     pAlpha->NiAlphaProperty_SetAlphaBlending(pData->usFlags & 1);
-    pAlpha->FUN_004393c0((pData->usFlags >> 9) & 1);
+    pAlpha->SetFlag512((pData->usFlags >> 9) & 1);
     pAlpha->NiAlphaProperty_SetDestBlendMode((pData->usFlags >> 5) & 0xF);
-    pAlpha->m_usFlags &= 0xFFE1;
-    pAlpha->NiAlphaProperty_SetTestMode((pData->usFlags >> 10) & 7);
-    pAlpha->m_ucAlphaThreshold = pData->ucThreshold;
-    apGeom->AttachProperty(reinterpret_cast<NiAlphaProperty*>(pAlpha));
+    pAlpha->m_uFlags &= 0xFFE1;
+    pAlpha->SetTestMode((pData->usFlags >> 10) & 7);
+    pAlpha->m_ucAlphaTestRef = pData->ucThreshold;
+    apGeom->AttachProperty(pAlpha);
     apGeom->UpdateProperties();
     SetBit(ulFlags[1], iLastRenderPassState, 0x80000);
     return true;
@@ -1936,99 +1702,40 @@ bool S00b700d0_Shader::ApplyAlphaProperty(NiGeometry* apGeom)
 
 
 
-typedef void* NiTListIterator;
-
-class ShadowSceneLightList
-{
-  public:
-    NiTListItem<ShadowSceneLight*>* m_pkHead;
-    NiTListItem<ShadowSceneLight*>* m_pkTail;
-
-    NiTListIterator GetHeadPos() const
-    {
-        return m_pkHead;
-    }
-    ShadowSceneLight* GetNext(NiTListIterator& kPos) const
-    {
-        ShadowSceneLight* const& element = ((NiTListItem<ShadowSceneLight*>*)kPos)->m_element;
-        kPos = ((NiTListItem<ShadowSceneLight*>*)kPos)->m_pkNext;
-        return element;
-    }
-};
-
-class LightSortOwner
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int iLastRenderPassState;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    ShadowSceneLightList m_kShadowSceneLights;
-    void SortShadowSceneLights(int aiMemoryContext);
-};
-
-// Reorders m_kShadowSceneLights by ComputeFade's result and resets iLastRenderPassState to 0 if any node moves.
 // @fnv 0x00b70390
-void LightSortOwner::SortShadowSceneLights(int aiMemoryContext)
+// Stable ascending insertion sort. The scene's temporary array uses the
+// opposite order. Leave both the count and the fence untouched.
+void BSShaderLightingProperty::SortShadowSceneLights(const NiBound& bound)
 {
-    NiTListIterator kIter = m_kShadowSceneLights.GetHeadPos();
-    bool bChanged = false;
-    while (kIter)
-    {
-        NiTListItem<ShadowSceneLight*>* pkNode = (NiTListItem<ShadowSceneLight*>*)kIter;
-        ShadowSceneLight* pkLight = m_kShadowSceneLights.GetNext(kIter);
-        NiTListIterator kTestIter = m_kShadowSceneLights.GetHeadPos();
-        float fKey = pkLight->GetLuminanceToBound(aiMemoryContext);
-        while (kTestIter != pkNode && kTestIter)
-        {
-            NiTListItem<ShadowSceneLight*>* pkTest = (NiTListItem<ShadowSceneLight*>*)kTestIter;
-            if (fKey < m_kShadowSceneLights.GetNext(kTestIter)->GetLuminanceToBound(aiMemoryContext))
-            {
-                if (pkNode != pkTest)
-                {
-                    if (m_kShadowSceneLights.m_pkHead == pkNode)
-                        m_kShadowSceneLights.m_pkHead = pkNode->m_pkNext;
-                    if (m_kShadowSceneLights.m_pkHead == pkTest)
-                        m_kShadowSceneLights.m_pkHead = pkNode;
-                    if (m_kShadowSceneLights.m_pkTail == pkNode)
-                        m_kShadowSceneLights.m_pkTail = pkNode->m_pkPrev;
-                    if (pkNode->m_pkNext)
-                        pkNode->m_pkNext->m_pkPrev = pkNode->m_pkPrev;
-                    if (pkNode->m_pkPrev)
-                        pkNode->m_pkPrev->m_pkNext = pkNode->m_pkNext;
-                    pkNode->m_pkPrev = pkTest->m_pkPrev;
-                    pkNode->m_pkNext = pkTest;
-                    if (pkNode->m_pkPrev)
-                        pkNode->m_pkPrev->m_pkNext = pkNode;
-                    pkTest->m_pkPrev = pkNode;
-                }
-                kTestIter = 0;
-                bChanged = true;
-            }
+    auto& list = lLightList;
+    bool changed = false;
+    for (auto* node = list.head; node; ) {
+        auto* next = node->m_pkNext;
+        const float key = node->m_element->GetLuminanceToBound(bound);
+        for (auto* test = list.head; test && test != node; test = test->m_pkNext) {
+            if (!(key < test->m_element->GetLuminanceToBound(bound)))
+                continue;
+            // An entry that moves always has a predecessor.
+            node->m_pkPrev->m_pkNext = next;
+            if (next)
+                next->m_pkPrev = node->m_pkPrev;
+            else
+                list.tail = node->m_pkPrev;
+            node->m_pkPrev = test->m_pkPrev;
+            node->m_pkNext = test;
+            if (node->m_pkPrev)
+                node->m_pkPrev->m_pkNext = node;
+            else
+                list.head = node;
+            test->m_pkPrev = node;
+            changed = true;
+            break;
         }
+        node = next;
     }
-    if (bChanged)
+    if (changed) {
         iLastRenderPassState = 0;
+    }
 }
 
 namespace fnv_00b70de0 {
@@ -2168,7 +1875,6 @@ extern NiGeometry** DAT_011f91e0;
 extern float DAT_011f947c;
 extern unsigned char DAT_011f941e;
 extern unsigned char DAT_011f9427;
-extern float DAT_011f9190;
 extern double DAT_010784d0;
 extern double DAT_01026998;
 
@@ -2227,7 +1933,7 @@ void __cdecl ApplyWaterLighting(unsigned int id, WaterStub* water, float scale)
     multiplier = multiplier * scale;
     multiplier *= w->fD0;
     if (DAT_011f941e && !DAT_011f9427)
-        multiplier *= DAT_011f9190;
+        multiplier *= ImageSpaceLighting::sunlightDimmer;
     color = data->m_kDeepColor;
     Lighting30Shader_SetLight(id, first, NiColorA(color.r * multiplier, color.g * multiplier, color.b * multiplier, w->fD4));
 }
@@ -2406,8 +2112,6 @@ struct Bdf3e0_cls
     int unk34;
     int unk38;
     Bdf3e0_list* list;
-    ShadowSceneLight* BSShaderLightingProperty_GetFirstActiveNonShadowLight(int* it);
-    ShadowSceneLight* BSShaderLightingProperty_GetNextActiveNonShadowLight(int* aitIter);
     void BSShaderPPLightingProperty_AddLandscapePasses_2x(int apGeom, int apSunlight, unsigned short* asCount, char abUpdateList, char* abFirst, int abSpecular, char abProjShadow);
 };
 
@@ -2419,16 +2123,19 @@ struct Bdf3e0_cls
 // pdb locals: plight1, kiter, bsimple, plight2, plight, itexcount, ipassoffset, ipass
 void Bdf3e0_cls::BSShaderPPLightingProperty_AddLandscapePasses_2x(int apGeom, int apSunlight, unsigned short* asCount, char abUpdateList, char* abFirst, int abSpecular, char abProjShadow)
 {
-    int it = 0;
-    ShadowSceneLight* p = BSShaderLightingProperty_GetFirstActiveNonShadowLight(&it);
+    // PC 0xbdf3f4..0xbdf52c reuses this property (ESI) and a single
+    // cursor for all three searches; only the first resets to the head.
+    auto* property = reinterpret_cast<BSShaderLightingProperty*>(this);
+    void* it = nullptr;
+    ShadowSceneLight* p = property->GetFirstActiveNonShadowLight(it);
     while (p && IsDefaultLightVector(reinterpret_cast<Bdf3e0_info*>(p->spLight.m_pObject)->vec))
-        p = BSShaderLightingProperty_GetNextActiveNonShadowLight(&it);
-    ShadowSceneLight* q = BSShaderLightingProperty_GetNextActiveNonShadowLight(&it);
+        p = property->GetNextActiveNonShadowLight(it);
+    ShadowSceneLight* q = property->GetNextActiveNonShadowLight(it);
     while (q && IsDefaultLightVector(reinterpret_cast<Bdf3e0_info*>(q->spLight.m_pObject)->vec))
-        q = BSShaderLightingProperty_GetNextActiveNonShadowLight(&it);
-    ShadowSceneLight* r = BSShaderLightingProperty_GetNextActiveNonShadowLight(&it);
+        q = property->GetNextActiveNonShadowLight(it);
+    ShadowSceneLight* r = property->GetNextActiveNonShadowLight(it);
     while (r && IsDefaultLightVector(reinterpret_cast<Bdf3e0_info*>(r->spLight.m_pObject)->vec))
-        r = BSShaderLightingProperty_GetNextActiveNonShadowLight(&it);
+        r = property->GetNextActiveNonShadowLight(it);
     unsigned short s = vt->vEC(this);
     int n = s < 7 ? s : 7;
     bool f = (flags & 0x100000) > 0;
@@ -2474,420 +2181,63 @@ bool IsDefaultLightVector(const NiPoint3& point)
 }
 }  // namespace fnv_00bdf3e0
 
-struct S00b70680_Helper
-{
-    static bool Active(ShadowSceneLight* l)
-    {
-        return *(unsigned short*)((char*)l + 0x110) != 0xff &&
-               (*(unsigned char*)(*(char**)((char*)l + 0xf8) + 0x30) & 1) == 0;
-    }
-};
 // Advances the iterator past inactive ShadowSceneLight entries and returns the next active light or null.
 // @fnv 0x00b70680
 // src: XBOX_PDB 0x00b70680
 // pdb: BSShaderLightingProperty::GetNextActiveLight | BSShaderLightingProperty.obj | debug, upstream name already matches, high
 // pdb params: aitIter
 // pdb locals: psslight
-ShadowSceneLight* __stdcall BSShaderLightingProperty_GetNextActiveLight(NiTListItem<ShadowSceneLight*>*& aitIter)
+ShadowSceneLight* BSShaderLightingProperty::GetNextActiveLight(void*& iter)
 {
-    NiTListItem<ShadowSceneLight*>* node = aitIter;
-    ShadowSceneLight* light = 0;
-    if (node)
-    {
-        NiTListItem<ShadowSceneLight*>* next = node->m_pkNext;
-        aitIter = next;
-        light = node->m_element;
-        while (light && next && !S00b70680_Helper::Active(light))
-        {
-            ShadowSceneLight** pe = &next->m_element;
-            next = next->m_pkNext;
-            aitIter = next;
-            light = *pe;
-        }
-        if (light && !S00b70680_Helper::Active(light))
-            return 0;
-    }
-    return light;
+    return AdvanceActiveLight(iter, true);
 }
 
 extern "C" __declspec(dllimport) void __stdcall DebugBreak();
 
-namespace sb717a0 {
-
-struct Watcher
-{
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03c;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04c;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05c;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06c;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07c;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08c;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09c;
-    int unk0a0;
-    int unk0a4;
-    int unk0a8;
-    int unk0ac;
-    int unk0b0;
-    int unk0b4;
-    int unk0b8;
-    int unk0bc;
-    int unk0c0;
-    int unk0c4;
-    int unk0c8;
-    int unk0cc;
-    int unk0d0;
-    int unk0d4;
-    int unk0d8;
-    int unk0dc;
-    int unk0e0;
-    int unk0e4;
-    int unk0e8;
-    bool m_bHasAccumulation;
-};
-
-template <class T> struct PointerList
-{
-    struct Node
-    {
-        Node* m_pkNext;
-        Node* m_pkPrev;
-        T m_element;
-    };
-
-    Node* m_pkHead;
-
-    void* GetHeadPos() const
-    {
-        return m_pkHead;
-    }
-    T& GetNext(void*& pos)
-    {
-        T& element = ((Node*)pos)->m_element;
-        pos = ((Node*)pos)->m_pkNext;
-        return element;
-    }
-    void NiTPointerListBase_Remove(const T& element);
-};
-
-struct WatchSet
-{
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk030;
-    int unk034;
-    int m_iTimer;
-    int unk03c;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04c;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05c;
-    PointerList<Watcher*> m_kWatchers;
-    int unk064;
-    int unk068;
-    int unk06c;
-    int unk070;
-    bool m_bValueAt0C;
-    unsigned char unk075;
-    unsigned char unk076;
-    unsigned char unk077;
-    int m_iLocked;
-
-    __forceinline void CheckDuplicate(Watcher* pkWatcher)
-    {
-        if (!m_iLocked)
-        {
-            void* pos = m_kWatchers.GetHeadPos();
-            while (pos)
-            {
-                if (m_kWatchers.GetNext(pos) == pkWatcher)
-                    DebugBreak();
-            }
-        }
-    }
-
-    void BSShaderLightingProperty_RemoveLight(Watcher* apSSLight);
-};
-
-// Adds pkWatcher to m_kWatchers, sets m_bValueAt0C, resets m_iTimer if the watcher has accumulation, then checks for duplicates.
 // @fnv 0x00b717a0
-// src: XBOX_RETAIL_PDB 0x00b717a0
-// pdb: BSShaderLightingProperty::RemoveLight | BSShaderLightingProperty.obj | retail, call graph, high
-// pdb params: apSSLight
-// pdb locals: kiter, plight
-void WatchSet::BSShaderLightingProperty_RemoveLight(Watcher* apSSLight)
+void BSShaderLightingProperty::RemoveLight(ShadowSceneLight* light)
 {
-    Watcher* light = apSSLight;
-    if (!m_iLocked)
-    {
-        m_kWatchers.NiTPointerListBase_Remove(apSSLight);
-        m_bValueAt0C = true;
-        if (light->m_bHasAccumulation)
-            m_iTimer = 0;
-    }
-    CheckDuplicate(light);
+    if (kLightListFence)
+        return;
+    lLightList.RemoveFirst(light);
+    bLightListChanged = true;
+    if (light->bCastShadow)
+        iLastRenderPassState = 0;
+    if (!kLightListFence)
+        for (auto* node = lLightList.head; node; node = node->m_pkNext)
+            if (node->m_element == light)
+                DebugBreak();
 }
 
-}
-
-namespace fnv_00b718b0 {
-extern char DAT_011fa310;
-struct LItem
-{
-    LItem* next;
-    LItem* prev;
-    void* elem;
-};
-struct LPool
-{
-    unsigned int count;
-    LItem* NiGeometry_AddProperty();
-};
-struct LList
-{
-    LItem* head;
-    LItem* tail;
-    LPool alloc;
-    void NiTPointerListBase_Remove(void* const& key);
-    LItem* NewItem()
-    {
-        return alloc.NiGeometry_AddProperty();
-    }
-    void AddNodeHead(LItem* n)
-    {
-        n->prev = 0;
-        n->next = head;
-        if (head)
-            head->prev = n;
-        else
-            tail = n;
-        alloc.count++;
-        head = n;
-    }
-    LItem* GetHeadPos() const
-    {
-        return head;
-    }
-    void AddHead(void* const& e)
-    {
-        LItem* n = NewItem();
-        n->elem = e;
-        AddNodeHead(n);
-    }
-};
-struct S
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    LList list60;
-    int unk6c;
-    int unk70;
-    int unk74;
-    LItem* unk78;
-    void BSShaderLightingProperty_FenceAllLights();
-};
-// Calls FUN_00e7db70 and AddHead with DAT_011fa310, then stores the resulting list head in unk78.
 // @fnv 0x00b718b0
-// src: COMMUNITY 0x00b718b0
-// pdb: BSShaderLightingProperty::FenceAllLights | BSShaderLightingProperty.obj | retail, upstream name already matches, high
-void S::BSShaderLightingProperty_FenceAllLights()
+void BSShaderLightingProperty::FenceAllLights()
 {
-    void* key = &DAT_011fa310;
-    list60.NiTPointerListBase_Remove(key);
-    list60.AddHead(&DAT_011fa310);
-    unk78 = list60.GetHeadPos();
+    lLightList.RemoveFirst(&g_011fa310);
+    lLightList.InsertBefore(lLightList.head, &g_011fa310);
+    kLightListFence = lLightList.head;
 }
-}  // namespace fnv_00b718b0
 
-
-
-struct Node_b71560
-{
-    Node_b71560* next;
-    Node_b71560* prev;
-    ShadowSceneLight* item;
-};
-struct Pool_b71560
-{
-    unsigned int count;
-    Node_b71560* NiGeometry_AddProperty();
-};
-struct List_b71560
-{
-    Node_b71560* head;
-    Node_b71560* tail;
-    Pool_b71560 pool;
-    void MoveNodeBefore(Node_b71560* pos, Node_b71560* node);
-    Node_b71560* FUN_00b713c0(Node_b71560* node, ShadowSceneLight* const& item);
-    Node_b71560* NiTPointerListBase_AddTail(ShadowSceneLight* const& item);
-};
-
-struct Obj_b71560
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int m_38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    List_b71560 m_list60;
-    int unk6c;
-    int unk70;
-    bool m_b74;
-    Node_b71560* m_p78;
-    bool FindNodeByItemValue(ShadowSceneLight* item, void* a2, void** outNode);
-    void InsertOrMoveNode(ShadowSceneLight* item, void* a2);
-};
-
-// Moves or inserts list nodes; on the no-p78 path, sets m_b74 and clears m_38 if item->bCastShadow is set.
 // @fnv 0x00b71560
-// pdb: BSShaderLightingProperty::AttachLight | BSShaderLightingProperty.obj | retail, call graph, medium
-// pdb params: apSSLight, apObjBound
-// pdb locals: kiterator
-void Obj_b71560::InsertOrMoveNode(ShadowSceneLight* item, void* a2)
+void BSShaderLightingProperty::AttachLight(ShadowSceneLight* light, NiBound* bound)
 {
-    Node_b71560* p78 = m_p78;
-    if (p78)
+    auto* fence = static_cast<LightingPropertyNode*>(kLightListFence);
+    LightingPropertyNode* current;
+    const bool found = FindAttachedLight(light, bound, &current);
+    if (fence)
     {
-        if (FindNodeByItemValue(item, a2, &a2))
+        if (found)
+            lLightList.MoveBefore(current ? current : lLightList.tail, fence);
+        else
         {
-            if (a2)
-                m_list60.MoveNodeBefore(static_cast<Node_b71560*>(a2), p78);
-            else
-                m_list60.MoveNodeBefore(m_list60.tail, p78);
-            return;
+            lLightList.InsertBefore(fence, light);
+            bLightListChanged = true;
         }
-        m_list60.FUN_00b713c0(p78, item);
-        m_b74 = true;
         return;
     }
-    void* key = a2;
-    ShadowSceneLight* light = item;
-    if (!FindNodeByItemValue(light, key, &a2))
-    {
-        m_list60.NiTPointerListBase_AddTail(item);
-    }
-    m_b74 = true;
+    if (!found)
+        lLightList.InsertBefore(nullptr, light);
+    bLightListChanged = true;
     if (light->bCastShadow)
-    {
-        m_38 = 0;
-    }
-}
-
-// src: COMMUNITY 0x00b58570
-Node_b71560* List_b71560::NiTPointerListBase_AddTail(ShadowSceneLight* const& item)
-{
-    Node_b71560* node = pool.NiGeometry_AddProperty();
-    node->item = item;
-    node->next = 0;
-    node->prev = tail;
-    if (tail)
-        tail->next = node;
-    else
-        head = node;
-    ++pool.count;
-    tail = node;
-    return node;
-}
-
-Node_b71560* List_b71560::FUN_00b713c0(Node_b71560* pos, ShadowSceneLight* const& item)
-{
-    Node_b71560* node = pool.NiGeometry_AddProperty();
-    node->item = item;
-    node->next = pos;
-    node->prev = pos->prev;
-    if (pos->prev)
-        pos->prev->next = node;
-    else
-        head = node;
-    pos->prev = node;
-    ++pool.count;
-    return node;
+        iLastRenderPassState = 0;
 }
 

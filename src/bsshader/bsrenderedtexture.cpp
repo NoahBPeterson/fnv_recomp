@@ -15,34 +15,17 @@ __forceinline bool NiRenderedTexture::IsExactKindOf(const NiRTTI* type)
 // @fnv 0x00b6b260
 // pdb: BSRenderedTexture::GetGroup | BSRenderedTexture.obj | retail, upstream name already matches, high
 // pdb locals: prencube, iface
-NiRenderTargetGroup* BSRenderedTexture::GetGroup()
+NiRenderTargetGroup* BSRenderedTexture::GetGroup() const
 {
     if (!this)
         return 0;
-    if (!(spTexture[0] ? spTexture[0]->IsExactKindOf(&NiRenderedCubeMap_ms_RTTI) : false))
-        return spGroup[0];
-    return spGroup[static_cast<NiRenderedCubeMap*>(spTexture[0])->m_eFace];
+    if (!(GetTexture(0) ? GetTexture(0)->IsExactKindOf(&NiRenderedCubeMap_ms_RTTI) : false))
+        return spGroup[0].m_pObject;
+    return spGroup[static_cast<NiRenderedCubeMap*>(GetTexture(0))->m_eFace].m_pObject;
 }
 
 template <class T> inline NiPointer<T>::NiPointer() : m_pObject(0)
 {}
-
-inline void BSShaderProperty::SetFlag(unsigned int aiFlag, bool abSetFlag)
-{
-    unsigned long uiMask = 1u << (aiFlag & 31);
-    if (abSetFlag)
-    {
-        if (!(ulFlags[aiFlag >> 5] & uiMask))
-            iLastRenderPassState = 0;
-        ulFlags[aiFlag >> 5] |= uiMask;
-    }
-    else
-    {
-        if (ulFlags[aiFlag >> 5] & uiMask)
-            iLastRenderPassState = 0;
-        ulFlags[aiFlag >> 5] &= ~uiMask;
-    }
-}
 
 static inline void InitializeFalloff(float* pFalloff, float fStartAngle, float fStopAngle,
                                     float fStartOpacity, float fStopOpacity)

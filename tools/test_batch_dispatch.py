@@ -44,14 +44,14 @@ def fixture(sources):
 
     (OUT / 'batch_pass_bodies.inl').write_text('\n'.join((
         part('include/BSShaderProperty.h', 'class BSShaderProperty::ShaderPassEntry\n', '// A property'),
+        part('include/BSShaderProperty.h', 'class BSShaderProperty::ShaderPassList\n', '\n};') + '\n};',
         'namespace BSBatchPass { using RenderPass = BSShaderProperty::ShaderPassEntry; }',
         'using Pass = BSBatchPass::RenderPass;',
         selected_bodies(sources, {SHADER: ('BSShaderProperty::ShaderPassEntry::ShaderPassEntry(',)}),
     )), encoding='latin1')
     return '\n'.join((
         render_state_fixture(),
-        part('src/bsshader/bsbatchrenderer_private.h', 'class BSBatchRenderer__PassList\n',
-             'class BSBatchRenderer__GeometryGroup\n'),
+        '#include "BSBatchPassList.h"',
         '#include "bsbatchrenderer_pass_list.inl"',
         part(BATCH, 'using BatchPassNode = ', '#if !defined(_WIN64)'),
         part(BATCH, 'namespace fnv_00b9a5b0\n{', '// @fnv 0x00b99a50'),
@@ -83,11 +83,15 @@ def fixture(sources):
         selected_bodies(sources, {BATCH: (
             'void BSBatchRenderer::AddPassToGroup(', 'void BSBatchRenderer::RenderBatches(',
         )}),
-        part(SUBMIT, 'struct BB63F90PassArray\n', 'class BB63F90Geometry'),
-        'struct BB63F90Geometry { BB63F90PassArray* passes;',
-        part(SUBMIT, '    virtual BB63F90PassArray* CreateRenderPasses(', 'static __forceinline void* BatchCamera('),
+        part(SUBMIT, 'class RegistrationProperty : public BSShaderProperty', '// @fnv 0x00b644b0'),
+        part(SUBMIT, 'struct RSCommand;\nstruct RSGroup', 'static void SetRegistrationFlag('),
         selected_bodies(sources, {SUBMIT: (
-            'static __forceinline void* BatchCamera(', 'bool __cdecl AccumulateRenderPasses(',
+            'void __cdecl BSShaderAccumulator_RenderPassImmediately(',
+            'static BSShaderProperty::ShaderPassList* BuildRegistrationPasses(',
+            'static void SetRegistrationFlag(', 'bool __cdecl AccumulateRenderPasses(',
+            'bool __cdecl AddEntriesToAccumulator(', 'bool __cdecl ThisCall_Ret1(',
+            'bool __cdecl ProcessCommands(', 'bool __cdecl Object_ProcessAndReturnValue_00b64440(',
+            'bool __cdecl BSShaderAccumulator_RegisterObject_ConstAlpha(',
         )}),
     ))
 

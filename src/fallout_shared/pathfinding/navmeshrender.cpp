@@ -7,6 +7,7 @@
 // Keep the shared scene graph's dependency templates separate from layout_support.h.
 #include "../../../include/NiTArray.h"
 #include "../../../include/NiAVObject.h"
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/BSShaderNoLightingProperty.h"
 
@@ -152,7 +153,7 @@ void PaddedBooleanState::NavMeshRender_SetDraw(bool abDraw)
 {
     if (abDraw)
     {
-        reinterpret_cast<NiAVObject*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->UpdateSceneObject();
+        reinterpret_cast<NiAVObject*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->NiAVObject::UpdateProperties();
 
         NiUpdateData UpdateData(0.0f, false, false);
         reinterpret_cast<NiNode*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->Update(UpdateData);
@@ -160,7 +161,7 @@ void PaddedBooleanState::NavMeshRender_SetDraw(bool abDraw)
     else
     {
         reinterpret_cast<NiNode*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->NiNode_RemoveAllChildren();
-        reinterpret_cast<NiAVObject*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->UpdateSceneObject();
+        reinterpret_cast<NiAVObject*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->NiAVObject::UpdateProperties();
 
         NiUpdateData UpdateData(0.0f, false, false);
         reinterpret_cast<NiNode*>(static_cast<const GO&>(g_011d6e5c).operator unsigned int())->Update(UpdateData);
@@ -248,7 +249,6 @@ struct Pt3X
     Pt3X operator*(float afScale) const;
     Pt3X operator+(const Pt3X& arPt) const;
     Pt3X operator-(const Pt3X& arPt) const;
-    void Unitize();
     Pt3X& operator*=(float afScale);
 };
 struct EmptyX
@@ -759,7 +759,7 @@ void NavRenderX::NavMeshRender_AddDrawOnlyNavMeshes(CellX* apCell, bool abUpdate
                                                         xfCoverWidth, qObI, 0.0f, qGfbX.GetAt(qpia), 0);
                             reinterpret_cast<NiNode*>(static_cast<NodeX*>(qAhbO))->AttachChildInAvailableSlot(qYePyBl, true);
                             Pt3X qZgNzZy = qDdzMIp.GetAt(qpia) - qDdzMIp.GetAt(qxDeKK);
-                            qZgNzZy.Unitize();
+                            FnvMath::UnitizeComponents(qZgNzZy.x, qZgNzZy.y, qZgNzZy.z);
                             qZgNzZy *= xfCoverScale;
                             if (qnEqwa)
                             {
@@ -846,7 +846,7 @@ void NavRenderX::NavMeshRender_AddDrawOnlyNavMeshes(CellX* apCell, bool abUpdate
     {
         NiUpdateData qBQkjNg(0.0f, false, false);
         ((NodeX*)xspNavRoot)->Update(qBQkjNg);
-        ((NodeX*)xspNavRoot)->UpdateSceneObject();
+        ((NodeX*)xspNavRoot)->NiAVObject::UpdateProperties();
     }
 }
 
@@ -877,7 +877,7 @@ void RenderTask::UpdateChildByKey(int key)
             ->RemoveObject(reinterpret_cast<NiAVObject*>(static_cast<unsigned int>(static_cast<const GO&>(child))));
         NiUpdateData updateData(0.0f, false, false);
         reinterpret_cast<NiAVObject*>(static_cast<unsigned int>(static_cast<const GO&>(g_011d6e5c)))->Update(updateData);
-        reinterpret_cast<NiAVObject*>(static_cast<unsigned int>(static_cast<const GO&>(g_011d6e5c)))->UpdateSceneObject();
+        reinterpret_cast<NiAVObject*>(static_cast<unsigned int>(static_cast<const GO&>(g_011d6e5c)))->NiAVObject::UpdateProperties();
         reinterpret_cast<QueryQueue*>(reinterpret_cast<char*>(this) + 0x200)->RemoveKey(key);
     }
 }

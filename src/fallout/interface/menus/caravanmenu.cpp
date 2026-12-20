@@ -900,16 +900,14 @@ void HudGlyphMenu::CaravanMenu_FlipSelectedCardTextures(int aiTarget)
     }
 }
 
-extern float DAT_01017718;
-
-struct Entry_0074ecb0
+// PC +198 holds six tracks with seven scene objects per track.
+static NiAVObject** CaravanTrackSlots(CaravanMenu* menu, int track)
 {
-    unsigned int m_slots[7];
-};
+    auto* tracks = reinterpret_cast<NiAVObject* (*)[7]>(reinterpret_cast<char*>(menu) + 0x198);
+    return tracks[track];
+}
 
-
-
-// For each of the 7 slots in entry a1, calls FUN_004bc1f0 with zeroed values and DAT_01017718, then FUN_00a59c60 with the result of FUN_0043d410.
+// For each of the 7 slots in entry a1, calls FUN_004bc1f0 with zeroed values and 3.0f, then FUN_00a59c60 with the result of FUN_0043d410.
 // @fnv 0x0074ecb0
 // src: XBOX_PDB 0x0074ecb0
 // pdb: CaravanMenu::SelectWholeTrack | CaravanMenu.obj | retail, upstream name already matches, high
@@ -919,8 +917,9 @@ void CaravanMenu::SelectWholeTrack(int aiTrack)
 {
     for (int i = 0; i < 7; i++)
     {
-        ((NiAVObject*)(*reinterpret_cast<Entry_0074ecb0 (*)[8]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack].m_slots[i])->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, DAT_01017718);
-        ((NiAVObject*)(*reinterpret_cast<Entry_0074ecb0 (*)[8]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack].m_slots[i])->Update(NiUpdateData(0.0f, false, false));
+        CaravanTrackSlots(this, aiTrack)[i]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, 3.0f);
+        NiUpdateData update(0.0f, false, false);
+        CaravanTrackSlots(this, aiTrack)[i]->Update(update);
     }
 }
 
@@ -934,37 +933,24 @@ void __thiscall CaravanMenu::DeselectWholeTrack(int aiTrack)
 {
     for (int i = 0; i < 7; i++)
     {
-        (*reinterpret_cast<NiAVObject* (*)[16][7]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack][i]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, 0.0f);
-        (*reinterpret_cast<NiAVObject* (*)[16][7]>((reinterpret_cast<char*>(this) + 0x198)))[aiTrack][i]->Update(NiUpdateData(0.0f, false, false));
+        CaravanTrackSlots(this, aiTrack)[i]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, 0.0f);
+        NiUpdateData update(0.0f, false, false);
+        CaravanTrackSlots(this, aiTrack)[i]->Update(update);
     }
 }
-
-struct Vec3Temp
-{
-    float x;
-    float y;
-    float z;
-    Vec3Temp* FUN_0043d410(float, int, int);
-};
-struct CaravanObj
-{
-    void NiAVObject_SetTranslate_004bc1f0(float, float, float);
-    void NiAVObject_Update(Vec3Temp*);
-};
-
-extern float DAT_01024100;
 
 // @fnv 0x0074edd0
 // src: XBOX_PDB 0x0074edd0
 // pdb: CaravanMenu::DeselectTrackCard | CaravanMenu.obj | retail, upstream name already matches, high
 void CaravanMenu::DeselectTrackCard()
 {
-    Vec3Temp a;
-    Vec3Temp b;
-    (*reinterpret_cast<CaravanObj**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, DAT_01024100);
-    (*reinterpret_cast<CaravanObj**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, DAT_01024100);
-    (*reinterpret_cast<CaravanObj**>((reinterpret_cast<char*>(this) + 0xe6c)))->NiAVObject_Update(a.FUN_0043d410(0.0f, 0, 0));
-    (*reinterpret_cast<CaravanObj**>((reinterpret_cast<char*>(this) + 0xe70)))->NiAVObject_Update(b.FUN_0043d410(0.0f, 0, 0));
+    auto** cards = reinterpret_cast<NiAVObject**>(reinterpret_cast<char*>(this) + 0xe6c);
+    cards[0]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, -100.0f);
+    cards[1]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, -100.0f);
+    NiUpdateData first(0.0f, false, false);
+    cards[0]->Update(first);
+    NiUpdateData second(0.0f, false, false);
+    cards[1]->Update(second);
 }
 
 namespace fnv_0074fc00 {
@@ -16268,21 +16254,13 @@ void CaravanMenu::PrepareAnteMenu()
 
 // 0x741500: CaravanMenu per-frame update (the caravan card game state machine).
 struct CaravanGame;
-struct CMUpdateData
-{
-    float time;
-    bool a, b, c, d, e;
-    CMUpdateData(float t, bool x, bool y);
-};
 struct CMAVObject
 {
-    void NiAVObject_Update(const CMUpdateData& data);
     struct A_Point* NiAVObject_GetWorldTranslate();
     void FUN_00450f90(bool show);
 };
 struct CMNode : CMAVObject
 {
-    CMAVObject* FUN_0043b4a0(unsigned int i);
     bool ProjectToScreen(struct A_Point* pt, float* x, float* y, float tolerance);
 };
 struct CMNodePtr
@@ -16509,10 +16487,10 @@ struct CaravanGame
     int u15c;
     unsigned int chipsBShown;
     int u164, u168, u16c, u170, u174, u178, u17c, u180, u184;
-    CMAVObject* boardNodeA;
-    CMAVObject* boardNodeB;
+    NiAVObject* boardNodeA;
+    NiAVObject* boardNodeB;
     CMAVObject* sideNode[2];
-    CMAVObject* cardNode[6][7];
+    NiAVObject* cardNode[6][7];
     B_CtrlMgr* menuMgr;
     B_Seq* deckBuildSeq;
     B_Seq* startSeq;
@@ -16699,8 +16677,8 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData ud(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(ud);
+            NiUpdateData ud(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(ud);
         }
         if (DAT_011d9208 >= deckBuildSeq->GetEndKeyTime_00508100())
         {
@@ -16738,12 +16716,12 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udWorld(DAT_011d9208, true, false);
-            CMUpdateData udA(DAT_011d9208, true, false);
-            CMUpdateData udB(DAT_011d9208, true, false);
-            sideNode[0]->NiAVObject_Update(udA);
-            sideNode[1]->NiAVObject_Update(udB);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udWorld);
+            NiUpdateData udWorld(DAT_011d9208, true, false);
+            NiUpdateData udA(DAT_011d9208, true, false);
+            NiUpdateData udB(DAT_011d9208, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[0])->Update(udA);
+            reinterpret_cast<NiAVObject*>(sideNode[1])->Update(udB);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udWorld);
         }
         if (DAT_011d9208 >= startSeq->GetEndKeyTime_00508100() && DAT_011d9208 >= sideSeq[0][0]->GetEndKeyTime_00508100() &&
             DAT_011d9208 >= sideSeq[1][0]->GetEndKeyTime_00508100())
@@ -16796,8 +16774,8 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData ud(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(ud);
+            NiUpdateData ud(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(ud);
         }
         if (DAT_011d9208 >= setupDoneSeq->GetEndKeyTime_00508100())
         {
@@ -16821,9 +16799,15 @@ void CaravanGame::CaravanMenu_DoIdle()
         if (true)
         {
             for (unsigned int i = chipsBShown; i < chipsB.FUN_0044ddc0(); i++)
-                chipsB.BSSimpleArray_NiAVObject_1024_GetAt(i)->NiAVObject_Update(CMUpdateData(DAT_011d9208, true, false));
+            {
+                NiUpdateData update(DAT_011d9208, true, false);
+                reinterpret_cast<NiAVObject*>(chipsB.BSSimpleArray_NiAVObject_1024_GetAt(i))->Update(update);
+            }
             for (unsigned int j = chipsAShown; j < chipsA.FUN_0044ddc0(); j++)
-                chipsA.BSSimpleArray_NiAVObject_1024_GetAt(j)->NiAVObject_Update(CMUpdateData(DAT_011d9208, true, false));
+            {
+                NiUpdateData update(DAT_011d9208, true, false);
+                reinterpret_cast<NiAVObject*>(chipsA.BSSimpleArray_NiAVObject_1024_GetAt(j))->Update(update);
+            }
         }
         if (DAT_011d9208 > 1.0)
         {
@@ -16849,22 +16833,22 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
         }
         if (DAT_011d9208 >= scrollUpSeqB->GetEndKeyTime_00508100())
         {
             SwapDeckBuildingTextures(rootTile->FUN_00a011b0(DAT_011d9170) - scrollPos, false);
-            CMUpdateData udSceneRoot(0.0f, true, false);
-            CMUpdateData udBoardB(0.0f, true, false);
-            CMUpdateData udBoardA(0.0f, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(0.0f, true, false);
+            NiUpdateData udBoardB(0.0f, true, false);
+            NiUpdateData udBoardA(0.0f, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
             if (scrollPos <= 0)
             {
                 state = 0;
@@ -16899,12 +16883,12 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
         }
         if (DAT_011d9208 >= scrollDownSeqB->GetEndKeyTime_00508100())
         {
@@ -16954,12 +16938,12 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
         }
         if (DAT_011d9208 >= changeDeckSeqB0->GetEndKeyTime_00508100())
         {
@@ -16987,12 +16971,12 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
         }
         if (DAT_011d9208 >= changeDeckSeqB->GetEndKeyTime_00508100())
         {
@@ -17021,23 +17005,23 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
         }
         if (DAT_011d9208 >= addRemoveSeqB->GetEndKeyTime_00508100())
         {
             state = 0;
             CaravanMenu_FlipSelectedCardTextures(0xb);
-            CMUpdateData udSceneRoot(0.0f, true, false);
-            CMUpdateData udBoardB(0.0f, true, false);
-            CMUpdateData udBoardA(0.0f, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(0.0f, true, false);
+            NiUpdateData udBoardB(0.0f, true, false);
+            NiUpdateData udBoardA(0.0f, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
             boardMgrB->FUN_0047b220(addRemoveSeqB, 0.0f);
             boardMgrA->FUN_0047b220(addRemoveSeqA, 0.0f);
             SetFlag(1, 0);
@@ -17060,23 +17044,23 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
         }
         if (DAT_011d9208 >= deckDoneSeqB->GetEndKeyTime_00508100())
         {
             state = 0;
             CaravanMenu_FlipSelectedCardTextures(0xb);
-            CMUpdateData udSceneRoot(DAT_011d9208, true, false);
-            CMUpdateData udBoardB(DAT_011d9208, true, false);
-            CMUpdateData udBoardA(DAT_011d9208, true, false);
-            g_011d91e4.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(udSceneRoot);
-            boardNodeB->NiAVObject_Update(udBoardB);
-            boardNodeA->NiAVObject_Update(udBoardA);
+            NiUpdateData udSceneRoot(DAT_011d9208, true, false);
+            NiUpdateData udBoardB(DAT_011d9208, true, false);
+            NiUpdateData udBoardA(DAT_011d9208, true, false);
+            reinterpret_cast<NiNode*>(g_011d91e4.Modelloader_GetReferencedThis())->GetAt(0)->Update(udSceneRoot);
+            boardNodeB->Update(udBoardB);
+            boardNodeA->Update(udBoardA);
             boardMgrB->FUN_0047b220(deckDoneSeqB, 0.0f);
             boardMgrA->FUN_0047b220(deckDoneSeqA, 0.0f);
             deckChanged = true;
@@ -17105,10 +17089,10 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData udSide(DAT_011d9208, true, false);
-            sideNode[side]->NiAVObject_Update(udSide);
-            CMUpdateData udCardSlot(DAT_011d9208, true, false);
-            cardNode[curLane][curCol]->NiAVObject_Update(udCardSlot);
+            NiUpdateData udSide(DAT_011d9208, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[side])->Update(udSide);
+            NiUpdateData udCardSlot(DAT_011d9208, true, false);
+            cardNode[curLane][curCol]->Update(udCardSlot);
         }
         if (DAT_011d9208 >= removeSeq[side][handIndex]->GetEndKeyTime_00508100() &&
             DAT_011d9208 >= cardSeq[curLane][curCol][animStep].in->GetEndKeyTime_00508100())
@@ -17120,8 +17104,8 @@ void CaravanGame::CaravanMenu_DoIdle()
             {
                 CaravanMenu_UpdateGameHandTextures(!IsFlagSet_00740f10(0x4000), IsFlagSet_00740f10(0x800));
                 sideMgr[side]->FUN_0047aab0(sideSeq[side][1], 0, false, 1.0f, 0.0f, 0);
-                CMUpdateData udWar(0.0f, true, false);
-                sideNode[side]->NiAVObject_Update(udWar);
+                NiUpdateData udWar(0.0f, true, false);
+                reinterpret_cast<NiAVObject*>(sideNode[side])->Update(udWar);
                 sideMgr[side]->FUN_0047b220(sideSeq[side][1], 0.0f);
                 if (!IsFlagSet_00740f10(0x4000) && cardList[2][0].FUN_0044ddc0() && cardList[3][0].FUN_0044ddc0())
                 {
@@ -17142,8 +17126,8 @@ void CaravanGame::CaravanMenu_DoIdle()
             {
                 CaravanMenu_UpdateGameHandTextures(!IsFlagSet_00740f10(0x4000), true);
                 sideMgr[side]->FUN_0047aab0(removeSeq[side][0], 0, false, 1.0f, 0.0f, 0);
-                CMUpdateData udDeck(0.0f, true, false);
-                sideNode[side]->NiAVObject_Update(udDeck);
+                NiUpdateData udDeck(0.0f, true, false);
+                reinterpret_cast<NiAVObject*>(sideNode[side])->Update(udDeck);
                 sideMgr[side]->FUN_0047b220(removeSeq[side][0], 0.0f);
             }
             sideMgr[side]->FUN_0048fef0(0.0f);
@@ -17178,8 +17162,8 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData ud(DAT_011d9208, true, false);
-            sideNode[side]->NiAVObject_Update(ud);
+            NiUpdateData ud(DAT_011d9208, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
         }
         if (DAT_011d9208 >= removeSeq[side][handIndex]->GetEndKeyTime_00508100())
         {
@@ -17189,16 +17173,16 @@ void CaravanGame::CaravanMenu_DoIdle()
             {
                 CaravanMenu_UpdateGameHandTextures(!IsFlagSet_00740f10(0x4000), IsFlagSet_00740f10(0x800));
                 sideMgr[side]->FUN_0047aab0(sideSeq[side][1], 0, false, 1.0f, 0.0f, 0);
-                CMUpdateData ud(0.0f, true, false);
-                sideNode[side]->NiAVObject_Update(ud);
+                NiUpdateData ud(0.0f, true, false);
+                reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
                 sideMgr[side]->FUN_0047b220(sideSeq[side][1], 0.0f);
             }
             else
             {
                 CaravanMenu_UpdateGameHandTextures(!IsFlagSet_00740f10(0x4000), true);
                 sideMgr[side]->FUN_0047aab0(removeSeq[side][0], 0, false, 1.0f, 0.0f, 0);
-                CMUpdateData ud(0.0f, true, false);
-                sideNode[side]->NiAVObject_Update(ud);
+                NiUpdateData ud(0.0f, true, false);
+                reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
                 sideMgr[side]->FUN_0047b220(removeSeq[side][0], 0.0f);
             }
             sideMgr[side]->FUN_0048fef0(0.0f);
@@ -17246,10 +17230,10 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData ud(DAT_011d9208, true, false);
-            sideNode[side]->NiAVObject_Update(ud);
-            CMUpdateData cardUd(DAT_011d9208, true, false);
-            cardNode[curLane][curCol]->NiAVObject_Update(cardUd);
+            NiUpdateData ud(DAT_011d9208, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
+            NiUpdateData cardUd(DAT_011d9208, true, false);
+            cardNode[curLane][curCol]->Update(cardUd);
         }
         if (DAT_011d9208 >= sideSeq[side][handIndex]->GetEndKeyTime_00508100() &&
             DAT_011d9208 >= cardSeq[curLane][curCol][animStep].in->GetEndKeyTime_00508100())
@@ -17258,8 +17242,8 @@ void CaravanGame::CaravanMenu_DoIdle()
             cardCtrl[curLane][curCol]->FUN_0047b220(cardSeq[curLane][curCol][animStep].in, 0.0f);
             CaravanMenu_UpdateGameHandTextures(!IsFlagSet_00740f10(0x4000), IsFlagSet_00740f10(0x800));
             sideMgr[side]->FUN_0047aab0(sideSeq[side][1], 0, false, 1.0f, 0.0f, 0);
-            CMUpdateData ud(0.0f, true, false);
-            sideNode[side]->NiAVObject_Update(ud);
+            NiUpdateData ud(0.0f, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
             sideMgr[side]->FUN_0047b220(sideSeq[side][1], 0.0f);
             if (side == 1 && playedCard->FUN_008d80e0() != 12 && playedCard->FUN_008d80e0() != 15)
             {
@@ -17333,16 +17317,16 @@ void CaravanGame::CaravanMenu_DoIdle()
         }
         if (true)
         {
-            CMUpdateData ud(DAT_011d9208, true, false);
-            sideNode[side]->NiAVObject_Update(ud);
+            NiUpdateData ud(DAT_011d9208, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
         }
         if (DAT_011d9208 >= sideSeq[side][handIndex]->GetEndKeyTime_00508100())
         {
             CaravanMenu_UpdateGameHandTextures(side == 0, false);
             sideMgr[side]->FUN_0047b220(sideSeq[side][handIndex + 1], 0.0f);
             sideMgr[side]->FUN_0047aab0(sideSeq[side][1], 0, false, 1.0f, 0.0f, 0);
-            CMUpdateData ud(0.0f, true, false);
-            sideNode[side]->NiAVObject_Update(ud);
+            NiUpdateData ud(0.0f, true, false);
+            reinterpret_cast<NiAVObject*>(sideNode[side])->Update(ud);
             sideMgr[side]->FUN_0047b220(sideSeq[side][1], 0.0f);
             CaravanMenu_UpdateCaravanFlags();
             UpdateTileAlpha(-1);
@@ -17386,7 +17370,8 @@ void CaravanGame::CaravanMenu_DoIdle()
         {
             if (!cardList[curLane][i].FUN_0044ddc0())
                 break;
-            cardNode[curLane][i]->NiAVObject_Update(CMUpdateData(DAT_011d9208, true, false));
+            NiUpdateData update(DAT_011d9208, true, false);
+            cardNode[curLane][i]->Update(update);
         }
         if (DAT_011d9208 > cardSeq[curLane][0][animStep].out->GetEndKeyTime_00508100())
         {
@@ -17453,7 +17438,8 @@ void CaravanGame::CaravanMenu_DoIdle()
             {
                 if (!cardList[curLane][i].FUN_0044ddc0())
                     break;
-                cardNode[curLane][i]->NiAVObject_Update(CMUpdateData(DAT_011d9208, true, false));
+                NiUpdateData update(DAT_011d9208, true, false);
+                cardNode[curLane][i]->Update(update);
             }
         }
         if (DAT_011d9208 > cardSeq[curLane][curCol][animStep].out->GetEndKeyTime_00508100())
@@ -17556,7 +17542,8 @@ void CaravanGame::CaravanMenu_DoIdle()
             {
                 if (!cardList[curLane][i].FUN_0044ddc0())
                     break;
-                cardNode[curLane][i]->NiAVObject_Update(CMUpdateData(DAT_011d9208, true, false));
+                NiUpdateData update(DAT_011d9208, true, false);
+                cardNode[curLane][i]->Update(update);
             }
         }
         if (none || DAT_011d9208 > cardSeq[curLane][curCol][animStep].in->GetEndKeyTime_00508100())
@@ -17737,29 +17724,29 @@ void CaravanGame::CaravanMenu_DoIdle()
                 if (deckNode)
                 {
                     deckNode->FUN_00450f90(true);
-                    CMUpdateData ud(0.0f, false, false);
-                    deckNode->NiAVObject_Update(ud);
+                    NiUpdateData ud(0.0f, false, false);
+                    reinterpret_cast<NiAVObject*>(deckNode)->Update(ud);
                 }
                 deckNode = E_Fn::BSUtilities_GetObjectByName(sideNode[1], "Opponent-Deck_Back:0");
                 if (deckNode)
                 {
                     deckNode->FUN_00450f90(true);
-                    CMUpdateData ud(0.0f, false, false);
-                    deckNode->NiAVObject_Update(ud);
+                    NiUpdateData ud(0.0f, false, false);
+                    reinterpret_cast<NiAVObject*>(deckNode)->Update(ud);
                 }
                 deckNode = E_Fn::BSUtilities_GetObjectByName(sideNode[1], "Opponent-Deck_06_Shadow:0");
                 if (deckNode)
                 {
                     deckNode->FUN_00450f90(true);
-                    CMUpdateData ud(0.0f, false, false);
-                    deckNode->NiAVObject_Update(ud);
+                    NiUpdateData ud(0.0f, false, false);
+                    reinterpret_cast<NiAVObject*>(deckNode)->Update(ud);
                 }
                 deckNode = E_Fn::BSUtilities_GetObjectByName(sideNode[1], "Opponent-Deck_Back_Shadow:0");
                 if (deckNode)
                 {
                     deckNode->FUN_00450f90(true);
-                    CMUpdateData ud(0.0f, false, false);
-                    deckNode->NiAVObject_Update(ud);
+                    NiUpdateData ud(0.0f, false, false);
+                    reinterpret_cast<NiAVObject*>(deckNode)->Update(ud);
                 }
                 curLane = move.GetHavokWorldObjectCountInSceneGraph_0084e3a0();
                 curCol = move.TESMain_GetThread();
@@ -19107,7 +19094,7 @@ class NiSourceTexture;
 // pdb locals: avobj, faceshader, face, texturename, strtmp, textptr
 void CaravanGame::UpdateCardTexture()
 {
-    CMAVObject* tableVal = cardNode[curLane][curCol];
+    NiAVObject* tableVal = cardNode[curLane][curCol];
     char _buf[260];
     if (curLane >= 3)
     {
@@ -19117,7 +19104,7 @@ void CaravanGame::UpdateCardTexture()
     {
         _sprintf_s(_buf, 260u, "Card_0%i:%i", animStep + 1, animStep);
     }
-    CardNode* objFoundX = BSUtilities_GetObjectByName((NiAVObject*)tableVal, _buf);
+    CardNode* objFoundX = BSUtilities_GetObjectByName(tableVal, _buf);
     CardShader* prop6 = (!objFoundX->FUN_00a59d30(3) ? 0
                                                      : (objFoundX->FUN_00a59d30(3)->FUN_00441110() >= 8 &&
                                                         objFoundX->FUN_00a59d30(3)->FUN_00441110() <= 12))

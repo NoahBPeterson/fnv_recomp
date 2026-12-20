@@ -20,9 +20,9 @@ public:
 
     virtual bool LoadForm(TESFile* apFile);
     virtual void ClearData();
-    virtual void LoadBinary(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual const char* GetTexture(BSShaderProperty::TextureTypeEnum textureType);
+    const char* GetTexture(BSShaderProperty::TextureTypeEnum textureType) override;
+    void GetTexture(BSShaderProperty::TextureTypeEnum textureType, NiPointer<NiTexture>& texture) override;
+    void SetTexture(BSShaderProperty::TextureTypeEnum textureType, const char* textureName) override;
 
     void ResetFormData();
     void QueueTextureSet(int aePriority, QueuedFile* apParent, bool abNoSpecular);

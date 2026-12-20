@@ -5,15 +5,16 @@
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiMaterialLibrary.h"
 #include "../../../../include/NiShaderFactory.h"
+#include "../../../../include/NiShaderLibrary.h"
+#include "../../../../include/NiShaderLibraryDesc.h"
+#include "../../../../include/NiSingleShaderMaterial.h"
+#include "../../../../include/NiLayoutCheck.h"
 #include "../../../../include/NiSingleShaderMaterialLibrary.h"
-
-extern NiMaterial* __cdecl FindOrCreateShaderEntry(NiMaterial*, int);
 
 // @fnv 0x00a8fd60
 NiMaterial* NiSingleShaderMaterialLibrary::vf02(const NiFixedString* kName)
 {
-    char* p = kName->m_kHandle;
-    return FindOrCreateShaderEntry((NiMaterial*)p, 1);
+    return FindOrCreateShaderEntry(kName->m_kHandle, true);
 }
 
 extern NiMaterial* DAT_011f5e40;
@@ -29,43 +30,29 @@ void __cdecl NiSingleShaderMaterialLibrary__SDMShutdown()
     DAT_011f5e40 = 0;
 }
 
-// Local declarations pending include/NiShaderLibraryDesc.h: 0x00a9ffd0 reads count at 0x44; 0x00a9ffe0 indexes the array at 0x3C.
-// pdb: class NiShaderLibraryDesc, size 0x48 (here 0x1), bases: NiShaderRequirementDesc, 1 members
-class NiShaderLibraryDesc
-{
-public:
-    unsigned int NiShaderLibraryDesc_GetShaderCount();
-    void* NiShaderLibraryDesc_GetShaderDesc(int);
-};
-struct RefCountedNamedObject
-{
-    virtual void w0();
-    virtual void w1();
-    virtual void w2();
-    virtual void w3();
-    virtual void w4();
-    virtual NiShaderLibraryDesc* w5();
-};
+FNV_NI_LAYOUT_CHECK(LastLibraryOffset, offsetof(NiSingleShaderMaterialLibrary, m_pkLastLibrary), 0x0c, 0x18);
+FNV_NI_LAYOUT_CHECK(LastDescOffset, offsetof(NiSingleShaderMaterialLibrary, m_uiLastDesc), 0x10, 0x20);
+
 // Walks the shader factory's library list, summing the material count reported by each library's descriptor, and returns the total.
 // @fnv 0x00a8fc70
 // pdb: NiSingleShaderMaterialLibrary::GetMaterialCount | NiSingleShaderMaterialLibrary.obj | retail, object-file run extension, low
 // pdb locals: pkLib, pkFactory, uiMaterialCount, pkDesc
 unsigned int NiSingleShaderMaterialLibrary::vf04()
 {
-    RefCountedNamedObject* pkLib;
+    NiShaderLibrary* pkLib;
     NiShaderFactory* pkFactory;
     unsigned int uiTotalMaterials;
     uiTotalMaterials = 0;
     pkFactory = NiShaderFactory::GetInstance();
     if (!pkFactory)
         return uiTotalMaterials;
-    pkLib = pkFactory->v14();
+    pkLib = pkFactory->GetFirstLibrary();
     while (pkLib)
     {
-        NiShaderLibraryDesc* pkDesc = pkLib->w5();
+        NiShaderLibraryDesc* pkDesc = pkLib->GetLibraryDesc();
         if (pkDesc)
-            uiTotalMaterials += pkDesc->NiShaderLibraryDesc_GetShaderCount();
-        pkLib = pkFactory->v15();
+            uiTotalMaterials += pkDesc->GetShaderCount();
+        pkLib = pkFactory->GetNextLibrary();
     }
     return uiTotalMaterials;
 }
@@ -100,22 +87,22 @@ void* NiSingleShaderMaterialLibrary::Destroy(unsigned int auiFlags)
 void* NiSingleShaderMaterialLibrary::vf05()
 {
     NiShaderFactory* pkFactory = NiShaderFactory::GetInstance();
-    RefCountedNamedObject* library = pkFactory->v14();
-    m_pkLastLibrary = (int)library;
+    NiShaderLibrary* library = pkFactory->GetFirstLibrary();
+    m_pkLastLibrary = library;
     m_uiLastDesc = 0;
     if (library)
     {
-        NiShaderLibraryDesc* desc = library->w5();
-        while (!desc->NiShaderLibraryDesc_GetShaderCount())
+        NiShaderLibraryDesc* desc = library->GetLibraryDesc();
+        while (!desc->GetShaderCount())
         {
-            m_pkLastLibrary = (int)pkFactory->v15();
+            m_pkLastLibrary = pkFactory->GetNextLibrary();
             m_uiLastDesc = 0;
-            desc = ((RefCountedNamedObject*)m_pkLastLibrary)->w5();
+            desc = m_pkLastLibrary->GetLibraryDesc();
         }
         if (desc)
         {
-            if (desc->NiShaderLibraryDesc_GetShaderCount())
-                return desc->NiShaderLibraryDesc_GetShaderDesc(m_uiLastDesc);
+            if (desc->GetShaderCount())
+                return desc->GetShaderDesc(m_uiLastDesc);
         }
     }
     return 0;
@@ -136,30 +123,30 @@ struct NameProvider
 const char* NiSingleShaderMaterialLibrary::GetShaderNameByIndex(unsigned int uiShaderIndex)
 {
     unsigned int uiBaseIndex;
-    RefCountedNamedObject* pkLib;
+    NiShaderLibrary* pkLib;
     NiShaderFactory* pkFactory;
     NiShaderLibraryDesc* pkDesc;
     NameProvider* pkShaderDesc;
 
     uiBaseIndex = 0;
     pkFactory = NiShaderFactory::GetInstance();
-    pkLib = pkFactory->v14();
+    pkLib = pkFactory->GetFirstLibrary();
     if (pkLib)
     {
         do
         {
-            pkDesc = pkLib->w5();
+            pkDesc = pkLib->GetLibraryDesc();
             if (pkDesc)
             {
-                if (pkDesc->NiShaderLibraryDesc_GetShaderCount() + uiBaseIndex > uiShaderIndex)
+                if (pkDesc->GetShaderCount() + uiBaseIndex > uiShaderIndex)
                 {
                     pkShaderDesc =
-                        (NameProvider*)pkDesc->NiShaderLibraryDesc_GetShaderDesc(uiShaderIndex - uiBaseIndex);
+                        (NameProvider*)pkDesc->GetShaderDesc(uiShaderIndex - uiBaseIndex);
                     return pkShaderDesc->GetName();
                 }
-                uiBaseIndex += pkDesc->NiShaderLibraryDesc_GetShaderCount();
+                uiBaseIndex += pkDesc->GetShaderCount();
             }
-            pkLib = pkFactory->v15();
+            pkLib = pkFactory->GetNextLibrary();
         } while (pkLib);
     }
     return 0;
@@ -171,13 +158,13 @@ const char* NiSingleShaderMaterialLibrary::GetShaderNameByIndex(unsigned int uiS
 void* NiSingleShaderMaterialLibrary::vf06()
 {
     NiShaderFactory* factory = NiShaderFactory::GetInstance();
-    RefCountedNamedObject* lib = factory->v14();
-    if (lib != (RefCountedNamedObject*)m_pkLastLibrary)
+    NiShaderLibrary* lib = factory->GetFirstLibrary();
+    if (lib != m_pkLastLibrary)
     {
         do
         {
-            lib = factory->v15();
-        } while (lib != (RefCountedNamedObject*)m_pkLastLibrary);
+            lib = factory->GetNextLibrary();
+        } while (lib != m_pkLastLibrary);
     }
     m_uiLastDesc++;
     if (lib == 0)
@@ -186,16 +173,16 @@ void* NiSingleShaderMaterialLibrary::vf06()
     }
     NiShaderLibraryDesc* desc;
 L_0035:
-    desc = lib->w5();
+    desc = lib->GetLibraryDesc();
     if (desc != 0)
     {
-        if (desc->NiShaderLibraryDesc_GetShaderCount() > m_uiLastDesc)
+        if (desc->GetShaderCount() > m_uiLastDesc)
         {
             goto L_0067;
         }
     }
-    lib = factory->v15();
-    m_pkLastLibrary = (int)lib;
+    lib = factory->GetNextLibrary();
+    m_pkLastLibrary = lib;
     m_uiLastDesc = 0;
     if (lib != 0)
     {
@@ -212,9 +199,9 @@ L_0067:
     }
     {
         unsigned int idx = m_uiLastDesc;
-        if (desc->NiShaderLibraryDesc_GetShaderCount() > idx)
+        if (desc->GetShaderCount() > idx)
         {
-            return desc->NiShaderLibraryDesc_GetShaderDesc(idx);
+            return desc->GetShaderDesc(idx);
         }
     }
 L_008b:

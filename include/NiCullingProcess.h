@@ -13,21 +13,24 @@ class NiCullingProcess
     NiCullingProcess(NiVisibleArray* pkVisibleSet);
 
     virtual void* GetRTTI();
-    virtual void vfn_04();
-    virtual void vfn_08();
-    virtual void vfn_0c();
-    virtual void vfn_10();
-    virtual void vfn_14();
-    virtual void vfn_18();
-    virtual void vfn_1c();
-    virtual void vfn_20();
-    virtual void vfn_24();
-    virtual void vfn_28();
-    virtual void vfn_2c();
-    virtual void vfn_30();
-    virtual void vfn_34();
-    virtual void vfn_38();
-    virtual void vfn_3c();
+    // PC 0109C28C, 0101E2EC and 01082CCC: the fifteen fast cast slots
+    // between RTTI and destruction all dispatch to 00ACBB70 (return null).
+    // Query names follow NiObject's order. Culling processes are not NiObjects.
+    virtual NiNode* IsSceneNode() const { return nullptr; }
+    virtual BSFadeNode* IsFadeNode() const { return nullptr; }
+    virtual BSMultiBoundNode* IsMultiBoundNode() const { return nullptr; }
+    virtual NiGeometry* IsGeometry() const { return nullptr; }
+    virtual NiTriBasedGeom* IsTriBasedGeometry() const { return nullptr; }
+    virtual NiTriStrips* IsTriStrips() const { return nullptr; }
+    virtual NiTriShape* IsTriShape() const { return nullptr; }
+    virtual BSSegmentedTriShape* IsSegmentedTriShape() const { return nullptr; }
+    virtual BSResizableTriShape* IsResizableTriShape() const { return nullptr; }
+    virtual NiParticles* IsParticlesGeom() const { return nullptr; }
+    virtual NiLines* IsLineGeometry() const { return nullptr; }
+    virtual bhkNiCollisionObject* IsBhkNiCollisionObject() const { return nullptr; }
+    virtual bhkBlendCollisionObject* IsBhkBlendCollisionObject() const { return nullptr; }
+    virtual bhkRigidBody* IsBhkRigidBody() const { return nullptr; }
+    virtual bhkLimitedHingeConstraint* IsBhkLimitedHingeConstraint() const { return nullptr; }
     virtual void vfn_40();
     virtual void Process(NiAVObject* object);
     virtual void Slot18();

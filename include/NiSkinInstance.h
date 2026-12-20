@@ -6,16 +6,15 @@
 
 class NiSkinData;
 class NiSkinPartition;
-class FaceObject;
 
-// pdb: class NiSkinInstance, size 0x34 (here 0x18), bases: NiObject, 11 members
+// PC: 0x34, including the renderer cache after the non-owning bone links.
 class NiSkinInstance : public NiObject
 {
   public:
     NiSkinInstance() throw();
     virtual ~NiSkinInstance();
     virtual const NiRTTI* GetRTTI() const;
-    virtual NiObject* MakeClone(CloningProcess& arCloning);
+    NiObject* MakeClone(CloningProcess& arCloning) override;
     virtual void LoadBinary(NiStream& kStream);
     virtual void LinkObject(NiStream& kStream);
     virtual bool RegisterStreamables(NiStream& arStream);
@@ -23,25 +22,18 @@ class NiSkinInstance : public NiObject
     virtual bool IsEqual(NiObject* apObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* pkStrings);
     virtual void PostLinkObject(NiStream& kStream);
+    void UpdateModelBound(NiBound& result) const;
 
-    bool IsCloneable(CloningProcess& kCloning);
-    void CopyMemberData(NiSkinInstance* pkDest, CloningProcess& kCloning);
-    NiSkinInstance* CreateClone_00a86830(CloningProcess& kCloning);
+    bool NeedClone(CloningProcess& cloning) const;
+    void CopyMemberData(NiSkinInstance* dest, CloningProcess& cloning);
+    void RemapBones(NiSkinInstance* dest, CloningProcess& cloning) const;
 
     NiSkinData* GetSkinData();
-    NiSkinData* GetData();
-    NiAVObject** GetBones();
+    NiObject* const* GetBones() const;
     NiSkinPartition* GetSkinPartition();
-    NiSkinPartition* NiObjectNET_GetControllers();
-    void BSMultiBound_SetShape(NiSkinPartition* pPartition);
-    void BSMultiBound_SetShape(NiSkinInstance*);
-    FaceObject** FUN_00825c00();
-    void __thiscall FUN_00a85580();
-    void* __thiscall FUN_006885a0(unsigned int flags);
-    void SetRootParent(NiNode* rootParent);
+    void SetSkinPartition(NiSkinPartition* partition);
+    void SetRootParent(NiAVObject* root);
     void SetBone(unsigned int index, NiAVObject* bone);
-    void SetBone(unsigned int index, FaceObject* bone);
-    FaceObject* GetControllers() const;
     void __thiscall EnsureSkinPartition(NiGeometry* geometry);
 
     static const NiRTTI ms_kRTTI;
@@ -50,4 +42,15 @@ class NiSkinInstance : public NiObject
     NiPointer<NiObject> m_pkSkinMeshPartition;
     NiObject* m_pRootParent;
     NiObject** m_ppBones;
+
+    // DX9 skinning cache (00e6fe30). +2c is not set by the PC factory.
+    int m_iFrameID;
+    unsigned int m_uiCachedBones;
+    unsigned int m_uiRegisterRows;
+    unsigned int m_uiBoneMatrixBytes;
+    void* m_pBoneMatrices;
+    unsigned int unk2C;
+    unsigned int unk30;
 };
+
+NiObject* NiSkinInstance_CreateObject();

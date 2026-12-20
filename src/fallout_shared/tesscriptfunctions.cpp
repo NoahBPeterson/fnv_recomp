@@ -1,3 +1,8 @@
+#include "../../include/ImageSpaceLighting.h"
+#include "../../include/BSShaderLevels.h"
+#include "../../include/BSPreviousCamera.h"
+#include "../../include/ScreenCustomSplatter.h"
+#include "../../include/ScriptExtractParameters.h"
 #include "../../include/SettingT.h"
 #include "../../include/BSShaderStage.h"
 #include "../../include/FIGHT_REACTION.h"
@@ -400,7 +405,7 @@ typedef ActorValue::Index ActorValue__Index;
 #include "../../include/BSOcclusionPlane.h"
 #include "../../include/TESClimate.h"
 #include "../../include/TESWeather.h"
-#include "../../include/TES.h"
+#include "../../include/TESWorldInstance.h"
 #include "../../include/NiMatrix3.h"
 #include "../../include/NiPoint3.h"
 // In-class bodies of the former Point stand-in.
@@ -433,6 +438,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/TESCasino.h"
 #include "../../include/TESGlobal.h"
 #include "../../include/TESWorldSpace.h"
+#include "../../include/BGSTerrainManager.h"
 #include "../../include/EffectSetting.h"
 #include "../../include/TESIdleForm.h"
 #include "../../include/LowProcess.h"
@@ -459,6 +465,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/AutoMemContext.h"
 #include "../../include/BGSSaveLoadGame.h"
 #include "../../include/BSShaderManager.h"
+#include "../bsshader/shadow_accumulators.h"
 #include "../../include/ExtraLock.h"
 #include "../../include/FalloutRadio.h"
 #include "../../include/GameTimerRecord.h"
@@ -487,6 +494,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/TESCaravanCard.h"
 #include "../../include/TESChallenge.h"
 #include "../../include/TESImageSpaceModifier.h"
+#include "../../include/TESImageSpace.h"
 #include "../../include/TESNPC.h"
 #include "../../include/TESObjectBOOK.h"
 #include "../../include/TESObjectWEAP.h"
@@ -2878,33 +2886,6 @@ void* DelStandIn::FUN_00709a60(unsigned int flags)
 
 void* __cdecl operator new(unsigned int);
 
-struct FUN_00a69dd0 {
-    char pad[0x10];
-    FUN_00a69dd0();
-};
-
-struct Arr {
-    unsigned int* GetAt(int);
-};
-
-class ActorCombatGroup;
-
-
-
-// @fnv 0x005b8fc0
-// src: XBOX_PDB 0x005b8fc0
-// pdb: NiTexturingProperty::SetBaseTexture | TESScriptFunctions.obj | retail, upstream name already matches, high
-// pdb params: pkTexture
-// pdb locals: pkBaseMap
-void NiTexturingProperty::SetBaseTexture(void* pkTexture) {
-    FUN_00a69dd0* pkBaseMap = (FUN_00a69dd0*)(*((Arr*)((char*)this + 0x1c))->GetAt(0));
-    if (!pkBaseMap) {
-        pkBaseMap = new FUN_00a69dd0;
-        ((NiTArray<ActorCombatGroup*, ::NiTMallocInterface<ActorCombatGroup*> >*)((char*)this + 0x1c))->SetAt(0, (ActorCombatGroup*&)pkBaseMap);
-    }
-    ((FOPipboyManager*)pkBaseMap)->NiTexturingProperty_Map_SetTexture(static_cast<NiNode*>(pkTexture));
-}
-
 namespace fnv_005ce3e0 {
 void __cdecl DebugLog(const char*, ...);
 
@@ -3427,23 +3408,16 @@ bool __cdecl Cmd_GetCauseofDeath_Execute(const ScriptParameter* a, const char* b
     return Script_GetCauseofDeathConditionFunction(c, 0, 0, g);
 }
 
-extern unsigned int DAT_011f91d8;
+extern int DAT_011f91d8;
 
 // @fnv 0x005bf770
 // src: COMMUNITY 0x005bf770
 void __cdecl BSShaderManager_EnableShadows(bool set)
 {
-    unsigned int v;
     if (set)
-    {
         DAT_011f91d8 |= 0x10;
-        v = DAT_011f91d8;
-    }
     else
-    {
-        DAT_011f91d8 &= 0xffffffef;
-        v = DAT_011f91d8;
-    }
+        DAT_011f91d8 &= ~0x10;
 }
 
 extern int DAT_011f91b4;
@@ -4077,7 +4051,7 @@ char __cdecl Cmd_ResetPerformanceTimers_Execute()
 }
 }  // namespace fnv_005d74d0
 
-extern unsigned char TESImageSpaceModifier_bEnable; // src: XBOX_RETAIL_PDB 0x0118abb0 (old: DAT_0118abb0)
+#include "../../include/ImageSpaceModifierState.h"
 
 // @fnv 0x005d7930
 // src: COMMUNITY 0x005d7930
@@ -4086,7 +4060,7 @@ extern unsigned char TESImageSpaceModifier_bEnable; // src: XBOX_RETAIL_PDB 0x01
 // pdb locals: ival
 void SetImageSpaceModifiersEnable(unsigned char value)
 {
-    TESImageSpaceModifier_bEnable = value;
+    ImageSpaceModifierState::enabled = value;
 }
 
 
@@ -4575,7 +4549,6 @@ char __cdecl Cmd_ReleaseWeatherOverride_Execute()
 
 namespace fnv_005b9370 {
 extern "C" void __cdecl DebugLog(const char*, ...);
-extern int* g_TES;
 extern unsigned char DAT_011cae44;
 
 struct CP_008c48d0 {
@@ -4602,7 +4575,6 @@ bool __cdecl Script_ToggleBordersFunction(const ScriptParameter*, const char*, T
 }
 }  // namespace fnv_005b9370
 
-extern int g_TES;
 
 struct FUN_00456aa0_Class
 {
@@ -5086,7 +5058,6 @@ struct PC7d {
 
 
 extern PC7d* g_thePlayer;
-extern TES* g_TES;
 
 // @fnv 0x005dad70
 // src: EXE 0x005dad70
@@ -6189,7 +6160,6 @@ struct GlobalObject_0045cfe0 { int* Int(); };
 
 
 extern BSOcclusionPlane* g_thePlayer;
-extern TES* g_TES;
 extern GlobalObject_0045cfe0 g_011c63cc;
 extern NiMatrix3 DAT_011a9448;
 extern double _gModifierZero;
@@ -6240,9 +6210,9 @@ bool Cmd_TestSeenData_Execute(const ScriptParameter* paramInfo, const char* scri
         }
     }
     NiUpdateData kUpdateData(0.0f, false, false);
-    pNode->Update(static_cast<const NiUpdateData&>(kUpdateData));
-    pNode->UpdateSceneObject();
-    g_TES->FUN_00458e20(pNode, 30.0f);
+    pNode->Update(kUpdateData);
+    pNode->NiAVObject::UpdateProperties();
+    g_TES->AddTempDebugObject(pNode, 30.0f);
     return true;
 }
 }  // namespace fnv_005b78a0
@@ -6260,7 +6230,6 @@ MyVec005bb9b0& UnknownClass005bb9b0::ShadowSceneNode_GetCameraPos(MyVec005bb9b0&
 class TESObjectCELL;
 
 
-extern int g_TES;
 struct FUN_005c1fe0_Spell
 {
     virtual void S0();
@@ -6717,7 +6686,6 @@ bool Cmd_ClearScreenBlood_Execute()
     return true;
 }
 
-struct ScreenCustomSplatter { static void __cdecl Clear(); };
 // @fnv 0x005d8920
 // src: EXE 0x005d8920
 char Cmd_ClearScreenSplatter_Execute()
@@ -8621,7 +8589,6 @@ bool Script_ToggleScriptsFunction()
     return true;
 }
 
-extern int g_TES;
 struct TESStandIn {
     bool TES_CellTestRunning();
     void TES_TestAllCells(unsigned int);
@@ -10245,7 +10212,6 @@ struct CP_008c48d0 {
     int GetPrevPath();
 };
 extern bool DAT_011cae45;
-extern TES* g_TES;
 void _DebugLog(const char*, const char*);
 extern __declspec(thread) unsigned char g_tls[0x269];
 // @fnv 0x005b9540
@@ -10810,13 +10776,6 @@ bool Cmd_ReloadCurrentWeather_Execute(const ScriptParameter* apParameters, const
 }  // namespace fnv_005b7520
 
 namespace fnv_005b7820 {
-// 0x00500940 returns form data at +0x18 for ImageSpaceManager::FUN_00b8cb00, not script bytecode.
-struct ModifierParameterAccess { void* GetParameters(); };
-
-
-ImageSpaceManager* __cdecl BSShaderManager_GetImageSpaceManager(void);
-void __fastcall FUN_00b8b500(void*);
-
 // @fnv 0x005b7820
 // src: EXE 0x005b7820
 // pdb: Script::SetImageSpace | TESScriptFunctions.obj | debug, object-file run extension, low
@@ -10827,18 +10786,15 @@ bool Cmd_SetImageSpace_Execute(const ScriptParameter* parameter, const char* nam
                   Script* script, ScriptLocals* locals,
                   double& result, unsigned int& value)
 {
-    ModifierParameterAccess* parameters = 0;
+    TESImageSpace* parameters = nullptr;
 
     if (!ExtractArgs(parameter, name, &value, object1, object2, script, locals,
                      &parameters))
         return false;
 
-    if (parameters)
-        BSShaderManager_GetImageSpaceManager()->ImageSpaceManager_SetActiveImageSpaceParams(parameters->GetParameters());
-    else
-        BSShaderManager_GetImageSpaceManager()->ImageSpaceManager_SetActiveImageSpaceParams(0);
-
-    FUN_00b8b500(BSShaderManager_GetImageSpaceManager());
+    const auto* data = parameters ? &parameters->Data : nullptr;
+    ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->SetOverrideParameters(data);
+    ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->ResetToBaseParameterData();
     return true;
 }
 }  // namespace fnv_005b7820
@@ -11368,23 +11324,14 @@ bool __cdecl Cmd_GetINISetting_Execute(const ScriptParameter* parameter, const c
 }
 }  // namespace fnv_005becf0
 
-namespace fnv_005bf7b0 {
-
-int DAT_011f91d8;
-
 // @fnv 0x005bf7b0
 // src: COMMUNITY 0x005bf7b0
 // pdb: BSShaderManager::GetShadows | TESScriptFunctions.obj | debug, upstream name already matches, high
-unsigned char BSShaderManager_GetShadows()
+bool __cdecl BSShaderManager_GetShadows()
 {
-    int result;
-    if (BSShaderManager::GetSupportedShaderLevel(0) >= 3)
-        result = (DAT_011f91d8 & 0x10) > 0;
-    else
-        result = 0;
-    return (unsigned char)result;
+    return BSShaderManager::GetSupportedShaderLevel(false) >= BSShaderManager::BSSM_SV_2_A96 &&
+           (DAT_011f91d8 & 0x10) != 0;
 }
-}  // namespace fnv_005bf7b0
 
 namespace fnv_005bfaf0 {
 
@@ -14931,7 +14878,6 @@ public:
 
 extern FUN_005bc260_cls* DAT_011dea3c;
 extern "C" bool __cdecl Script_ParseParameters(ScriptParameter* parameter, const char* name, unsigned int* argument, TESObjectREFR* reference, TESObjectREFR* actor, Script* script, ScriptLocals* locals, int* count);
-extern "C" void __cdecl BSShaderProperty_PreviousTransform_SetFreeze(bool flag);
 
 // @fnv 0x005bc260
 // src: EXE 0x005bc260
@@ -14961,7 +14907,7 @@ bool __cdecl Cmd_ToggleFlyCam_Execute(ScriptParameter* parameter, const char* na
     } else {
         flag10 = false;
     }
-    BSShaderProperty_PreviousTransform_SetFreeze(flag10);
+    BSPreviousCamera::SetFreeze(flag10);
     }
     return true;}
 }  // namespace fnv_005bc260
@@ -15980,15 +15926,6 @@ bool __cdecl Cmd_GetStartingAngle_Execute(int first, int second, int third, int 
 }
 
 
-class C0B10UpdateData {
-public:
-    C0B10UpdateData(float fTime, bool m_bUpdateEnabled, bool bIsMultiThreaded);
-
-    float m_fTime;
-    bool m_bUpdate;
-    bool m_bIsMultiThreaded;
-    int unk08;
-};
 
 
 void __cdecl bhkNiCollisionObject_ResetSim(NiNode* pkNode, bool bValue);
@@ -16028,8 +15965,8 @@ void __cdecl Script_SetAngleBase(ScriptReferenceRotationActions* apRefObject, ch
             pkNode->SetLocalRotation(apRefObject->GetRotationMatrix());
             bhkNiCollisionObject_ResetSim(pkNode, true);
             if (!apRefObject || !apRefObject->GetAnimData()) {
-                C0B10UpdateData kData(0.0f, false, false);
-                pkNode->Update(reinterpret_cast<const NiUpdateData&>(kData));
+                NiUpdateData kData(0.0f, false, false);
+                pkNode->Update(kData);
             }
         }
     }
@@ -16893,8 +16830,6 @@ bool Cmd_CompleteAllObjectives_Execute(int a0, int a1, int a2, int a3, int a4, i
 namespace fnv_005c9980 {
 unsigned char Script_ParseParameters(int a1, int a2, int a3, int a4, int a5, int a6, int a7, float* p8, float* p9);
 float FUN_00408840(float v);
-extern float DAT_011f9190;
-extern float DAT_011ad87c;
 
 // @fnv 0x005c9980
 // src: EXE 0x005c9980
@@ -16910,8 +16845,8 @@ bool Cmd_SetSkyParam_Execute(int p8, int pC, int p10, int p14, int p18, int p1C,
     if (Script_ParseParameters(p8, pC, p24, p10, p14, p18, p1C, &fA, &fB) == 0) {
         return false;
     }
-    DAT_011f9190 = FUN_00408840(fA);
-    DAT_011ad87c = FUN_00408840(fB);
+    ImageSpaceLighting::sunlightDimmer = FUN_00408840(fA);
+    ImageSpaceLighting::luminanceRamp = FUN_00408840(fB);
     return true;
 }
 }  // namespace fnv_005c9980
@@ -16930,10 +16865,6 @@ struct HDRParamsManager {
 
 HDRParamsManager* GetImageSpaceManager();
 
-extern float fSunlightDimmer;
-extern float fLumRamp;
-extern float fTreeDimmer;
-extern float fGrassDimmer;
 
 // @fnv 0x005c9a00
 // src: XBOX_PDB 0x005c9a00
@@ -16947,10 +16878,10 @@ bool Script_PrintHDRParamFunction() {
     DebugLog("    iNumBlurpasses: %d fBlurRadius: %f", pManager->GetBlurRadius());
     DebugLog("    fBrightClamp: %f fBrightScale: %f", pManager->GetBrightClamp(), pManager->GetBrightScale());
     DebugLog("SSP:");
-    DebugLog("    fSunlightDimmer: %f Lum Ramp: %f", fSunlightDimmer, fLumRamp);
+    DebugLog("    fSunlightDimmer: %f Lum Ramp: %f", ImageSpaceLighting::sunlightDimmer, ImageSpaceLighting::luminanceRamp);
     DebugLog("SHP:");
     DebugLog("    fEyeAdaptSpeed: %f fEmissiveHDRMult: %f", pManager->GetEyeAdaptSpeed(), pManager->GetEmissiveHDRMult());
-    DebugLog("    fTreeDimmer: %f fGrassDimmer: %f", fTreeDimmer, fGrassDimmer);
+    DebugLog("    fTreeDimmer: %f fGrassDimmer: %f", ImageSpaceLighting::treeDimmer, ImageSpaceLighting::grassDimmer);
     DebugLog("    fUpperLUMClamp: %f fTargetLUM: %f", pManager->GetUpperLUMClamp(), pManager->GetTargetLUM());
     return true;
 }
@@ -17051,16 +16982,6 @@ struct B5CC970ScriptData;
 class B5CC970Script;
 class B5CC970EventList;
 
-class B5CC970UpdateData {
-public:
-    B5CC970UpdateData(float fTime, bool m_bUpdateEnabled, bool bIsMultiThreaded);
-
-    float m_fTime;
-    bool m_bUpdate;
-    bool m_bIsMultiThreaded;
-    short unk06;
-    int unk08;
-};
 
 
 class B5CC970AVObject {
@@ -17096,8 +17017,8 @@ bool __cdecl Script_AddFlamesFunction(B5CC970ParamInfo* apParameters, B5CC970Scr
         *afReturnValue = TESObjectREFR_AddAddonNodes(pkNode);
         if (*afReturnValue != 0.0) {
             pkNode->UpdateProperties();
-            B5CC970UpdateData kUpdateData(0.0f, true, false);
-            pkNode->Update(reinterpret_cast<const NiUpdateData&>(kUpdateData));
+            NiUpdateData kUpdateData(0.0f, true, false);
+            pkNode->Update(kUpdateData);
         }
         if (g_bB5CC970ConsoleEcho)
             B5CC970DebugLog("AddFlames >> %0.2f", *afReturnValue);
@@ -21110,35 +21031,30 @@ bool __cdecl Cmd_TriggerScreenBlood_Execute(int a1, int a2, int a3, int a4, int 
     return true;
 }
 
-bool __cdecl Script_ParseParameters(int a1, int a2, int a3, int a4, int a5, int a6, int a7, float* pOut, char* pFlag);
-void __cdecl Object_ComputeValue_004def00(float value, bool flag);
-
 // @fnv 0x005d8830
-// src: EXE 0x005d8830
-bool __cdecl Cmd_SetScreenSplatterFade_Execute(int a1, int a2, int a3, int a4, int a5, int a6, int a7, int a8)
+bool __cdecl Cmd_SetScreenSplatterFade_Execute(const ExtractParameter* parameters, const char* data,
+    TESObjectREFR* reference, TESObjectREFR* container, Script* script, ScriptLocals* locals,
+    double&, unsigned int& offset)
 {
-    float value = 0.0f;
-    char flagTmp;
-    if (Script_ParseParameters(a1, a2, a8, a3, a4, a5, a6, &value, &flagTmp) == 0) {
+    float start = 0.0f;
+    int mode = 0;
+    if (!Script_ParseParameters(parameters, data, &offset, reference, container, script, locals, &start, &mode))
         return false;
-    }
-    Object_ComputeValue_004def00(value, (bool)flagTmp);
+    ScreenCustomSplatter::SetFade(start, static_cast<unsigned char>(mode) != 0);
     return true;
 }
 
-bool __cdecl Script_ParseParameters(int a0, int a1, int a2, int a3, int a4, int a5, int a6, char* buf, bool* flag);
-bool __cdecl Runtime_EvaluateValue_004deed0(const char* s, unsigned char b);
-
 // @fnv 0x005d88a0
-// src: EXE 0x005d88a0
-bool __cdecl Cmd_SetScreenSplatterTexture_Execute(int a8, int aC, int a10, int a14, int a18, int a1C, int a20, int a24)
+bool __cdecl Cmd_SetScreenSplatterTexture_Execute(const ExtractParameter* parameters, const char* data,
+    TESObjectREFR* reference, TESObjectREFR* container, Script* script, ScriptLocals* locals,
+    double&, unsigned int& offset)
 {
-    char buf[256];
-    bool bEnabled;
-    if (!Script_ParseParameters(a8, aC, a24, a10, a14, a18, a1C, buf, &bEnabled)) {
+    char name[256];
+    int slot = 0;
+    if (!Script_ParseParameters(parameters, data, &offset, reference, container, script, locals, name, &slot))
         return false;
-    }
-    Runtime_EvaluateValue_004deed0(buf, bEnabled);
+    // The PC command reports parse success even if the setter rejects the slot.
+    ScreenCustomSplatter::SetCustomSplatterTexture(name, static_cast<unsigned char>(slot));
     return true;
 }
 
@@ -23213,7 +23129,6 @@ void* __fastcall FUN_0055b980(void*);
 void* __fastcall FUN_007d6bb0(void*);
 int __cdecl FUN_00e7bd20(void*);
 char* __cdecl NiXenonRenderer_GetD3DFormatString(int);
-int __fastcall NiTexture_GetTextureQualityLevel(void*);
 struct TextureManager { void BSFaceGenModelMap_OutputModelMapContents(void*); };
 void* __cdecl NiTexture_GetListHead();
 TextureManager* __cdecl FUN_00652110();
@@ -23439,7 +23354,7 @@ bool __cdecl Cmd_OutputMemStats_Execute(const ScriptParameter* apParameters, con
                     char line6[0x200];
                     _sprintf_s(line6, 0x200, "TEXTURES: %d:\t%s\t%s\t%dx%d\t%d\t%s\trefcount %d\t%s\t%s\r\n",
                     i + 1, category7, nameVal, ((FormV*)Modelloader_GetReferencedThis(&arr19[i]))->V94(), ((FormV*)Modelloader_GetReferencedThis(&arr19[i]))->V98(), sz9 >> 10, t2620,
-                    ((FormR*)Modelloader_GetReferencedThis(&arr19[i]))->FUN_00726070() - 1, (NiTexture_GetTextureQualityLevel(Modelloader_GetReferencedThis(&arr19[i])) == 3) ? "L" : "H", s261c3);
+                    ((FormR*)Modelloader_GetReferencedThis(&arr19[i]))->FUN_00726070() - 1, (static_cast<NiTexture*>(Modelloader_GetReferencedThis(&arr19[i]))->NiTexture_GetTextureQualityLevel() == 3) ? "L" : "H", s261c3);
                     Warning_005b5e40(line6);
                     file33.BSFile_WriteF(line6, _strlen(line6) + 1);
                 }
@@ -24110,7 +24025,6 @@ class GridPlayer { public:
 };
 class GridSetting { public: unsigned int* Setting_Int(); };
 struct GridRotation { float m00,m01,m02,m10,m11,m12,m20,m21,m22; void FUN_004a0c90(float); };
-struct GridEuler { float x,y,z; GridEuler(float,int,int); };
 struct GridScene { void FUN_00458e20(NiNode*,float); };
 extern GridPlayer* DAT_011dea3c; extern GridScene* DAT_011dea10;
 extern GridSetting DAT_011c63cc;
@@ -24223,7 +24137,8 @@ bool Cmd_TestLocalMap_Execute(int form,int flags,int option,int source,int desti
   if(region63.operator NiTexture*()) {
    NiTexturingProperty* regionNode=new NiTexturingProperty;
    regionNode->SetBaseTexture(region63.operator NiTexture*());
-   regionNode->FUN_004f3200(0); regionNode->NiStencilProperty_SetStencilFailAction(2);
+   regionNode->SetBaseMapClampMode(NiTexturingProperty::CLAMP_S_CLAMP_T);
+   regionNode->SetApplyMode(NiTexturingProperty::APPLY_MODULATE);
    shape9->NiAVObject_AttachProperty(regionNode); region63.operator=(static_cast<NiTexture*>(0));
   }
  }
@@ -24255,8 +24170,9 @@ bool Cmd_TestLocalMap_Execute(int form,int flags,int option,int source,int desti
  mapMesh->SetRotate_0043fa80(reinterpret_cast<const ::GridRotation&>(placement7));
  root28->AttachChildInAvailableSlot(mapMesh,1);
  root28->NiAVObject_SetTranslate(reinterpret_cast<const ::NiPoint3&>(camera3));
- GridEuler pivot5(0,0,0);
- root28->NiAVObject_Update(reinterpret_cast<const ::GridEuler&>(pivot5)); root28->UpdateProperties();
+ NiUpdateData update(0.0f, false, false);
+ root28->Update(update);
+ root28->UpdateProperties();
  DAT_011dea10->FUN_00458e20(root28,DAT_01018f5c);
  return true;
 }
@@ -25320,18 +25236,6 @@ bool __cdecl Script_ShowViewerStringsFunction(const ScriptParameter* apParameter
 }
 
 
-struct LODModel {
-    NiAVObject* BGSTerrainManager_GetTreeNode();
-    NiAVObject* BGSTerrainManager_GetLODLandRoot();
-    NiAVObject* BGSTerrainManager_GetLODObjectRoot();
-    NiAVObject* NiObjectNET_GetControllers();
-};
-struct LODWorld {
-    LODModel* FUN_00586170();
-};
-struct LODTES {
-    LODWorld* FUN_004fd3e0();
-};
 int BSstrcmp(const char*, const char*);
 bool Script_ParseParameters(int, int, int, int, int, int, int, char*);
 
@@ -25348,7 +25252,7 @@ bool __cdecl Script_ToggleLODLandFunction(int apParameters, int apCompiledParams
     if (apParameters && !Script_ParseParameters(apParameters, apCompiledParams, auiOffset,
         reference, apContainer, apScript, apScriptLocals, ba))
         return false;
-    LODModel* l = ((LODTES*)g_TES)->FUN_004fd3e0()->FUN_00586170();
+    BGSTerrainManager* l = g_TES->pWorldSpace->GetWorldTerrainManager();
     if (!l)
         return true;
     bool j, e, c, k;
@@ -25377,14 +25281,14 @@ bool __cdecl Script_ToggleLODLandFunction(int apParameters, int apCompiledParams
         DebugLog("Invalid parameter.  Please specify land, objects, trees, water, or all.");
         return true;
     }
-    if (l->BGSTerrainManager_GetTreeNode() && c)
-        l->BGSTerrainManager_GetTreeNode()->FUN_00450f90(!l->BGSTerrainManager_GetTreeNode()->GetAppCulled_00456610());
-    if (l->BGSTerrainManager_GetLODLandRoot() && e)
-        l->BGSTerrainManager_GetLODLandRoot()->FUN_00450f90(!l->BGSTerrainManager_GetLODLandRoot()->GetAppCulled_00456610());
-    if (l->BGSTerrainManager_GetLODObjectRoot() && k)
-        l->BGSTerrainManager_GetLODObjectRoot()->FUN_00450f90(!l->BGSTerrainManager_GetLODObjectRoot()->GetAppCulled_00456610());
-    if (l->NiObjectNET_GetControllers() && j)
-        l->NiObjectNET_GetControllers()->FUN_00450f90(!l->NiObjectNET_GetControllers()->GetAppCulled_00456610());
+    if (l->GetTreeNode() && c)
+        l->GetTreeNode()->SetAppCulled(!l->GetTreeNode()->GetAppCulled_00456610());
+    if (l->GetLODLandRoot() && e)
+        l->GetLODLandRoot()->SetAppCulled(!l->GetLODLandRoot()->GetAppCulled_00456610());
+    if (l->GetLODObjectRoot() && k)
+        l->GetLODObjectRoot()->SetAppCulled(!l->GetLODObjectRoot()->GetAppCulled_00456610());
+    if (l->spLODWaterRoot.m_pObject && j)
+        l->spLODWaterRoot.m_pObject->SetAppCulled(!l->spLODWaterRoot.m_pObject->GetAppCulled_00456610());
     return true;
 }
 
@@ -27333,7 +27237,6 @@ struct TesStandIn5bf
     GridStandIn* GetGrid();
 };
 
-extern int g_TES;
 
 extern bool __cdecl Script_ParseParameters(void* a1, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, float* out);
 
@@ -43044,39 +42947,16 @@ bool __cdecl Script_PipboyRadio(
 void __cdecl ScreenCustomSplatter_Activate(unsigned int, float, int, float, float);
 
 // @fnv 0x005d87a0
-// src: EXE 0x005d87a0
-bool Cmd_TriggerScreenSplatter_Execute(
-    const ScriptParameter* parameter,
-    const char* format,
-    TESObjectREFR* reference,
-    TESObjectREFR* activator,
-    Script* script,
-    ScriptLocals* locals,
-    double& result,
-    unsigned int& arg2)
+bool Cmd_TriggerScreenSplatter_Execute(const ExtractParameter* parameters, const char* data,
+    TESObjectREFR* reference, TESObjectREFR* container, Script* script, ScriptLocals* locals,
+    double&, unsigned int& offset)
 {
-    unsigned int fBlue = 0;
-    float fGreen = 0.0f;
-    float m_iPayloadInteger = 0.0f;
-    float fRed = 0.0f;
-
-    if (!ExtractArgs(
-            parameter,
-            format,
-            &arg2,
-            reference,
-            activator,
-            script,
-            locals,
-            &fBlue,
-            &fGreen,
-            &m_iPayloadInteger,
-            &fRed))
-    {
+    int count = 0;
+    float duration = 0.0f, scale = 0.0f, opacity = 0.0f;
+    if (!Script_ParseParameters(parameters, data, &offset, reference, container, script, locals,
+                                &count, &duration, &scale, &opacity))
         return false;
-    }
-
-    ScreenCustomSplatter_Activate(fBlue, fGreen, 0, m_iPayloadInteger, fRed);
+    ScreenCustomSplatter_Activate(static_cast<unsigned int>(count), duration, 0, scale, opacity);
     return true;
 }
 
@@ -43468,7 +43348,6 @@ public:
     void CreateTextureImage(const char*, NiPointer<NiSourceTexture>&, bool, bool);
 };
 
-extern int g_TES;
 
 int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
 bool __cdecl FUN_004b7240(const char*, char*, int);
@@ -44472,19 +44351,17 @@ extern bool __cdecl Script_ParseParameters(const ScriptParameter*, const char*, 
 extern void __cdecl FUN_00b4f450(int);
 extern void __cdecl BSShaderManager_SetDebugMode(int);
 extern int __cdecl BSstrlen(char*);
-extern int __cdecl FUN_004dc060(int);
 extern bool __cdecl BSShaderManager_GetShadows();
 extern void __cdecl BSShaderManager_EnableShadows(bool);
 extern int __cdecl BSShaderManager_GetEnabledPasses();
 extern void __cdecl BSShaderManager_SetEnabledPasses(int);
-extern int __cdecl FUN_004a8f20(int, int);
+extern int __cdecl MinInt(int, int);
 extern int __cdecl BSMAX_00647b70(int,int);
 extern void __cdecl BSShaderManager_ReloadShaders();
 extern void __cdecl Renderer_SetDoCanopyShadowPass(bool);
 extern int __cdecl FUN_00ec7ec0(const char*, const char*, unsigned int);
 extern int __cdecl FUN_00eca6d3(const char*);
 extern void* __cdecl FUN_00450b80(int);
-extern unsigned int DAT_011f91b0;
 extern unsigned char DAT_011f9441;
 extern unsigned char DAT_011ad80d;
 extern int DAT_011ad828;
@@ -44537,7 +44414,7 @@ bool __cdecl Script_SetLightingPassesFunction(
             flags |= 2;
             flags |= 4;
             flags |= 8;
-            flags |= ((FUN_004dc060(0) < 2) - 1) & 0x20;
+            flags |= ((BSShaderManager::GetSupportedShaderLevel(false) < 2) - 1) & 0x20;
         }
     } else if (command && command[0] == '2') {
         flags = 1;
@@ -44553,7 +44430,7 @@ bool __cdecl Script_SetLightingPassesFunction(
             flags |= 2;
             flags |= 4;
             flags |= 8;
-            flags |= ((FUN_004dc060(0) < 2) - 1) & 0x20;
+            flags |= ((BSShaderManager::GetSupportedShaderLevel(false) < 2) - 1) & 0x20;
         }
     } else if (command && command[0] == '5') {
     } else if (FUN_00ec7ec0(DAT_0103a478, command, 3) == 0) {
@@ -44575,7 +44452,7 @@ bool __cdecl Script_SetLightingPassesFunction(
             int state = int(command[2]) - '0';
             if (state == 1 || state == 2)
                 state = 3;
-            DAT_011f91b0 = BSMAX_00647b70(0, FUN_004a8f20(3, state));
+            BSShaderLevels::shadowMode = BSMAX_00647b70(0, MinInt(3, state));
             BSShaderManager_ReloadShaders();
             flags = BSShaderManager_GetEnabledPasses();
             flags |= 0x80;
@@ -44630,7 +44507,7 @@ bool __cdecl Script_SetLightingPassesFunction(
     ++command;
     if (command && command[0] == '1')
         flags |= 8;
-    if (FUN_004dc060(0) >= 2) {
+    if (BSShaderManager::GetSupportedShaderLevel(false) >= 2) {
         ++command;
         if (!command || command[0] != '0')
             flags |= 0x20;
@@ -46440,7 +46317,6 @@ bool __cdecl Cmd_SetPlayerTagSkill_Execute(
 }
 
 namespace fnv_005dfba0 {
-extern int g_TES;
 
 
 // @fnv 0x005dfba0
@@ -47921,13 +47797,6 @@ bool Cmd_ModActorValue_Execute(
 }
 
 
-struct UpdData_005c0740 {
-    float fTime;
-    bool b1;
-    bool b2;
-    int iFlags;
-    UpdData_005c0740(float, bool, bool);
-};
 void bhkNiCollisionObject_ResetSim(NiNode*, bool);
 
 struct Ctl_005c0740 { void SetPosition_005620e0(void*); };
@@ -47970,8 +47839,8 @@ extern "C" void __cdecl Script_SetPosBase(::TESObjectREFR* apRefObject, char acA
         {
             pNode->NiAVObject_SetTranslate(&pos);
             (bhkNiCollisionObject_ResetSim)(pNode, true);
-            UpdData_005c0740 updateData(0.0f, false, false);
-            pNode->Update(reinterpret_cast<const NiUpdateData&>(updateData));
+            NiUpdateData updateData(0.0f, false, false);
+            pNode->Update(updateData);
         }
     }
 }

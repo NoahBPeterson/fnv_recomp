@@ -10,7 +10,8 @@
 #include "../../../include/NiPixelData.h"
 #include "../../../include/NiPosData.h"
 #include "../../../include/NiProperty.h"
-#include "../../../include/NiTexture.h"
+#include "../../../include/NiSourceTexture.h"
+#include "../../../include/BSShaderTextureDefaults.h"
 #include "../../../include/BSTreeModel.h"
 #include "../../../include/Sky.h"
 #include "../../../include/TESFile.h"
@@ -297,6 +298,14 @@ struct FUN_004534f0_shell
 {
     void FUN_004534f0(unsigned int);
 };
+// PC 00665423, 00665487, 006654a6 and 006654c5 all read the third
+// pointer via 00559450. Re-query the manager each time, without a retain.
+static NiProperty* TreeMaterial()
+{
+    const auto* slot = reinterpret_cast<const NiPointer<NiProperty>*>(
+        _FUN_00664840(true) + 2 * sizeof(void*));
+    return slot->m_pObject;
+}
 struct FUN_006658b0_shell
 {
     void BSTreeManager_UpdateWindMatrices();
@@ -339,15 +348,15 @@ void BSTreeManager_Update(NiAVObject* apCamera, bool abMenuMode)
             else
                 *(float*)(_FUN_00664840(1) + 0x14) =
                     ((Sky*)((BSShaderNoLightingProperty*)g_TES)->GetBaseTexture())->GetFieldCC();
-            if ((unsigned int)(NiProperty*)*(NiPointer<NiProperty>*)(_FUN_00664840(1) + 8) &&
+        if (TreeMaterial() &&
                 ((FUN_00450570_shell*)((BSShaderNoLightingProperty*)g_TES)->GetBaseTexture())->Sky_GetFog())
             {
                 NiColor col = *(const NiColor*)((FUN_00450570_shell*)((BSShaderNoLightingProperty*)g_TES)->GetBaseTexture())
                            ->Sky_GetFog()
                            ->GetName();
-                ((FUN_004534f0_shell*)(unsigned int)(NiProperty*)*(NiPointer<NiProperty>*)(_FUN_00664840(1) + 8))->FUN_004534f0((unsigned int)&col);
-                ((FUN_004534f0_shell*)(unsigned int)(NiProperty*)*(NiPointer<NiProperty>*)(_FUN_00664840(1) + 8))->FUN_004534f0((unsigned int)&col);
-                ((NiProperty*)(unsigned int)(NiProperty*)*(NiPointer<NiProperty>*)(_FUN_00664840(1) + 8))->NiMaterialProperty_SetEmittance(&col);
+            reinterpret_cast<FUN_004534f0_shell*>(TreeMaterial())->FUN_004534f0((unsigned int)&col);
+            reinterpret_cast<FUN_004534f0_shell*>(TreeMaterial())->FUN_004534f0((unsigned int)&col);
+            TreeMaterial()->NiMaterialProperty_SetEmittance(&col);
             }
         }
         ((FUN_006658b0_shell*)_FUN_00664840(1))->BSTreeManager_UpdateWindMatrices();
@@ -689,7 +698,6 @@ NiAVObject* TreeManager::CreateTreeInstance(TreeReference* reference, TESObjectT
 }
 
 namespace fnv_00665610 {
-extern const NiPixelFormat DAT_011aa2e8;
 struct TreeTextureState
 {
     unsigned int unk00;
@@ -699,14 +707,6 @@ struct TextureLoader
 {
     void FUN_004568c0(const char* apfilename, NiPointer<NiSourceTexture>& aspSourceTexture, bool abNoFileOK, bool second);
 };
-struct TextureFormatPrefs
-{
-    unsigned int pixelLayout;
-    unsigned int alphaFormat;
-    unsigned int mipmapped;
-};
-extern const TextureFormatPrefs DAT_011a9598;
-NiSourceTexture* NiSourceTexture_Create(NiPixelData* pixels, const char* name, const TextureFormatPrefs& preferences);
 
 // Ensures the tree state's shadow texture is loaded from CanopyShadow.dds or generated as a 16x16 white NiPixelData, then returns it.
 // @fnv 0x00665610
@@ -730,8 +730,8 @@ NiSourceTexture* BSTreeManager_GetCanopyShadow()
     }
     if (!((TreeTextureState*)BSTreeManager_GetInstance(true))->shadow.operator NiSourceTexture*())
     {
-        NiPixelData* pixels = new NiPixelData(16, 16, &DAT_011aa2e8, 1, 1);
-        unsigned char* pPixelBytes = pixels->NiPixelData_GetPixels(0u, 0u);
+        NiPixelData* pixels = new NiPixelData(16, 16, DAT_011aa2e8, 1, 1);
+        unsigned char* pPixelBytes = pixels->GetPixels(0, 0);
         for (unsigned int y = 0; y < 16; ++y)
         {
             for (unsigned int x = 0; x < 16; ++x)
@@ -741,9 +741,9 @@ NiSourceTexture* BSTreeManager_GetCanopyShadow()
                 pPixelBytes[(y * 16 + x) * 3 + 2] = 255;
             }
         }
-        pixels->FUN_004f31b0();
+        ++pixels->m_uiRevID;
         ((TreeTextureState*)BSTreeManager_GetInstance(true))
-            ->shadow.operator=(NiSourceTexture_Create(pixels, NiFixedString("CanopyShadowTexture"), DAT_011a9598));
+            ->shadow.operator=(NiSourceTexture::Create(pixels, NiFixedString("CanopyShadowTexture").m_kHandle, DAT_011a9598));
         BSShaderManager_SetProjectedShadowTexture(
             static_cast<BSTreeManager*>(BSTreeManager_GetInstance(true))->spCanopyShadow.m_pObject);
     }

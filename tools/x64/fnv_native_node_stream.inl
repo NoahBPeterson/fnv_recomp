@@ -31,7 +31,7 @@ void NiNode::LinkObject(NiStream& stream)
                 if (parent == child)
                     throw std::runtime_error("NIF scene contains a child cycle");
         }
-        AddObjectAt(i, child);
+        ReplaceNthObject(i, child);
     }
     for (unsigned effects = stream.GetLinkID(); effects; --effects)
         stream.GetLoadedObject();

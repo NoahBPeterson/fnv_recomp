@@ -3,7 +3,7 @@
 #include "NiPoint3.h"
 
 class FNVVec3;
-class NiStream;
+struct NiStream;
 class NiMatrix3;
 
 // pdb: class NiPlane, size 0x10, 2 members

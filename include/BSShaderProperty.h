@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stddef.h>
+#include "NiLayoutCheck.h"
 #include "NiShadeProperty.h"
 
 class NiAVObject;
@@ -108,6 +110,8 @@ class BSShaderProperty::ShaderPassEntry
 
     ShaderPassEntry(NiGeometry* geometry, unsigned short passType, bool first, unsigned char lightCount,
                     ShadowSceneLight* light0, ...);  // 0x00ba8ec0
+    void AllocateLightArray(unsigned char count);  // 0x00ba8c00
+    void FreeLightArray();  // 0x00ba8c30
     void __cdecl BSShaderProperty_RenderPass_SetLights(unsigned char lightCount, ShadowSceneLight* light0, ...);  // 0x00ba8c50
     void SetPassEnum(unsigned short value)
     {
@@ -121,13 +125,22 @@ class BSShaderProperty::ShaderPassEntry
     {
         m_pShaderGeometry = value;
     }
-    static void* operator new(unsigned int size);  // the game heap (ShaderPassList::Add, 0x00ba9ee0)
+    void ReleaseStorage();
+    static void* operator new(size_t size) noexcept;
+    static void operator delete(void* memory) noexcept;
 };
 
 // A property's render-pass list (0x14 bytes): the pass array and the number of passes in use.
 class BSShaderProperty::ShaderPassList
 {
   public:
+    explicit ShaderPassList(unsigned int count);
+    ~ShaderPassList();
+    ShaderPassList(const ShaderPassList&) = delete;
+    ShaderPassList& operator=(const ShaderPassList&) = delete;
+    static void* operator new(size_t size) noexcept;
+    static void operator delete(void* memory) noexcept;
+
     void Add(NiGeometry* apGeometry, unsigned short ausPassEnum, bool abFirstPass, unsigned char ausNumLights, ShadowSceneLight* apSceneLight,
              ShadowSceneLight* apSceneLight1, ShadowSceneLight* apSceneLight2, ShadowSceneLight* apSceneLight3);
 
@@ -136,7 +149,14 @@ class BSShaderProperty::ShaderPassList
     class PassArray
     {
       public:
+        PassArray(unsigned int capacity, unsigned int growBy);
         virtual ~PassArray();
+        PassArray(const PassArray&) = delete;
+        PassArray& operator=(const PassArray&) = delete;
+        static void operator delete(void* memory) noexcept;
+        void SetSize(unsigned int capacity);
+        void SetAt(unsigned int index, ShaderPassEntry* const& entry);
+
         ShaderPassEntry** m_pBase;
         unsigned short m_usMaxSize;
         unsigned short m_usSize;
@@ -147,5 +167,15 @@ class BSShaderProperty::ShaderPassList
     PassArray m_kRenderPasses;
     unsigned int m_uiCount;
 };
-typedef char BSShaderProperty_ShaderPassEntry_size_check[(sizeof(BSShaderProperty::ShaderPassEntry) == 0x10) ? 1 : -1];
-typedef char BSShaderProperty_ShaderPassList_size_check[(sizeof(BSShaderProperty::ShaderPassList) == 0x14) ? 1 : -1];
+FNV_NI_LAYOUT_CHECK(BSShaderProperty_ShaderPassEntry_size_check, sizeof(BSShaderProperty::ShaderPassEntry), 0x10, 0x18);
+FNV_NI_LAYOUT_CHECK(BSEntry_type_offset, offsetof(BSShaderProperty::ShaderPassEntry, m_usShaderPassType), 4, 8);
+FNV_NI_LAYOUT_CHECK(BSEntry_index_offset, offsetof(BSShaderProperty::ShaderPassEntry, m_ucPassIndex), 0xb, 0xf);
+FNV_NI_LAYOUT_CHECK(BSEntry_lights_offset, offsetof(BSShaderProperty::ShaderPassEntry, m_ppShadowSceneLights), 0xc, 0x10);
+FNV_NI_LAYOUT_CHECK(BSPassArray_size, sizeof(BSShaderProperty::ShaderPassList::PassArray), 0x10, 0x18);
+FNV_NI_LAYOUT_CHECK(BSPassArray_base_offset, offsetof(BSShaderProperty::ShaderPassList::PassArray, m_pBase), 4, 8);
+FNV_NI_LAYOUT_CHECK(BSPassArray_capacity_offset, offsetof(BSShaderProperty::ShaderPassList::PassArray, m_usMaxSize), 8, 0x10);
+FNV_NI_LAYOUT_CHECK(BSPassArray_size_offset, offsetof(BSShaderProperty::ShaderPassList::PassArray, m_usSize), 0xa, 0x12);
+FNV_NI_LAYOUT_CHECK(BSPassArray_used_offset, offsetof(BSShaderProperty::ShaderPassList::PassArray, m_usESize), 0xc, 0x14);
+FNV_NI_LAYOUT_CHECK(BSPassArray_growth_offset, offsetof(BSShaderProperty::ShaderPassList::PassArray, m_usGrowBy), 0xe, 0x16);
+FNV_NI_LAYOUT_CHECK(BSShaderProperty_ShaderPassList_size_check, sizeof(BSShaderProperty::ShaderPassList), 0x14, 0x20);
+FNV_NI_LAYOUT_CHECK(BSPassList_count_offset, offsetof(BSShaderProperty::ShaderPassList, m_uiCount), 0x10, 0x18);

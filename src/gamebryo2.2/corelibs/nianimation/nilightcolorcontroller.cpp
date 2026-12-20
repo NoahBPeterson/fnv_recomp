@@ -8,6 +8,7 @@
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTimeController.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/StrArr.h"
@@ -143,22 +144,13 @@ bool __fastcall NiLightColorController_IsEqual(NiLightColorController* self, voi
     return v;
 }
 
-extern NiRTTI g_011f4a68_arg1;
-// Walks the RTTI chain of pkTarget and returns true if it reaches g_011f4a68_arg1, false if pkTarget is null or the chain ends.
 // @fnv 0x00a4d210
 // src: GUESS 0x00a4d210 (confidence: high)
 // pdb: NiLightColorController::InterpTargetIsCorrectType | NiLightColorController.obj | debug, object-file run extension, low
 // pdb params: pkTarget
 bool __stdcall NiObjectNET_HasTargetRTTIInChain(NiObjectNET* pkTarget)
 {
-    if (!pkTarget)
-        return false;
-    for (const NiRTTI* p = pkTarget->GetRTTI(); p; p = p->m_pkBaseRTTI)
-    {
-        if (p == &g_011f4a68_arg1)
-            return true;
-    }
-    return false;
+    return pkTarget && pkTarget->IsKindOfType(&NiSceneTypes::Light);
 }
 
 void __cdecl _delete(void*, unsigned int);
@@ -331,7 +323,6 @@ void __fastcall LoadActiveObject(NiLightColorController* self, void*, NiStream* 
 
 extern float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
 extern NiColor DAT_011f4998;
-extern NiRTTI g_011f4a28;
 
 // Evaluates the controller output into a clamped 0..1 vector and writes it to the output object, swapping vector/color when the light channel flag is set.
 // @fnv 0x00a4d240
@@ -380,7 +371,7 @@ void NiTimeController::EvaluateAndApplyOutput(float& parameter)
 
     if (m_pkTarget == 0)
         return;
-    NiLight* pOutput = (NiLight*)m_pkTarget->DynamicCast(&g_011f4a28);
+    NiLight* pOutput = (NiLight*)m_pkTarget->DynamicCast(&NiSceneTypes::Light);
     if ((LightColorFlags((NiLightColorController*)this) & 1) != 0)
     {
         ((void(__thiscall*)(NiLight*, const NiPoint3&))NiLight_SetAmbientColor)(pOutput, kClampedValues);

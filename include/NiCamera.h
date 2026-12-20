@@ -2,6 +2,7 @@
 
 #include "NiAVObject.h"
 #include "NiBound.h"
+#include <cstddef>
 
 class NiRenderTargetGroup;
 
@@ -15,21 +16,32 @@ namespace teswater_detail
 
 #include "NiRect.h"
 
-class __declspec(novtable) NiCamera : public NiAVObject
+class NiCamera : public NiAVObject
 {
   public:
     NiCamera();
+    static NiObject* CreateObject();
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void SaveBinary(NiStream& stream) override;
+    NiObject* MakeClone(CloningProcess& process) override;
+    void CopyMemberData(NiCamera* dest, CloningProcess& process);
     void UpdateWorldToCamera(); // exe 0x00a70ba0
-    virtual ~NiCamera() {}
+    ~NiCamera() override = default;
+    bool IsEqual(NiObject* other) const override;
 
-    virtual void LoadBinary(NiStream& kStream);
-    virtual void LinkObject(NiStream& kStream);
-    virtual void UpdateWorldData(NiUpdateData& UpdateData);
-    virtual void UpdateWorldBound();
+    void LoadBinary(NiStream& kStream) override;
+    void LinkObject(NiStream& kStream) override;
+    void UpdateWorldData(NiUpdateData& UpdateData) override;
+    void UpdateWorldBound() override;
 
     const NiFrustum& GetViewFrustum() const;
     float GetMaxFarNearRatio() const;
     void SetMinNearPlaneDist(float fDist, bool bUpdate);
+    void AdjustAspectRatio(float scale, unsigned char flag);
+    bool ProjectToScreen(const NiPoint3& point, float& x, float& y, float tolerance) const;
+    bool WorldToScreen(const NiPoint3& point, float& x, float& y, float& z, float tolerance) const;
     void UpdateViewFrustum(const NiFrustum& frustum);
     void UpdateWorldFrustum();
     void Update(NiUpdateData& data);
@@ -48,7 +60,6 @@ class __declspec(novtable) NiCamera : public NiAVObject
                           const NiRenderTargetGroup* group);
     void ScreenPointToRay(float x, float y, NiPoint3& origin, NiPoint3& direction);
     void MapScreenToRay(int x, int y, NiPoint3& origin, NiPoint3& direction, bool flag);
-    bool AimAt(const NiPoint3& kWorldPt, const NiPoint3& kWorldUp);
     bool SetLookAt(const NiPoint3& kWorldPt, const NiPoint3& kWorldUp);
     void GetScreenSpaceBounds(const NiBound& kSBound, NiPoint3& kMinBound, NiPoint3& kMaxBound,
                              float fZeroTolerance);
@@ -60,7 +71,6 @@ class __declspec(novtable) NiCamera : public NiAVObject
     void NiAVObject_SetTranslate(const teswater_detail::NiPoint3& point);
     void SetRotate_0043fa80(const NiMatrix3* rotation);
     void SetRotate_0043fa80(const teswater_detail::NiMatrix3* rotation);
-    void NiAVObject_SetScale(float scale);
     void* TESDataHandler_GetImpactDataSetList();
     void NiCamera_SetMaxFarNearRatio(float ratio);
     void FUN_00712e60(const NiRect<float>& viewport);
@@ -68,7 +78,6 @@ class __declspec(novtable) NiCamera : public NiAVObject
     bool FitNearAndFarToBound(const NiBound& kBound);
     const NiPoint3& NiAVObject_GetWorldTranslate() const;
     const NiMatrix3& NiAVObject_GetWorldRotate() const;
-    float NiAVObject_GetWorldScale() const;
     void UpdateFields_00a6fae0();
 
     float m_aafWorldToCam[4][4];
@@ -78,3 +87,11 @@ class __declspec(novtable) NiCamera : public NiAVObject
     NiRect<float> m_kPort;
     float m_fLODAdjust;
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiCamera) == 0x114, "PC camera allocation");
+static_assert(offsetof(NiCamera, m_aafWorldToCam) == 0x9c, "PC camera projection matrix");
+static_assert(offsetof(NiCamera, m_kViewFrustum) == 0xdc, "PC camera frustum");
+static_assert(offsetof(NiCamera, m_kPort) == 0x100, "PC camera viewport");
+static_assert(offsetof(NiCamera, m_fLODAdjust) == 0x110, "PC camera LOD");
+#endif

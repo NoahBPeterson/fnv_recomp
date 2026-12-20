@@ -15,11 +15,6 @@ inline NiPoint3 NiPoint3::operator+(const NiPoint3& p) const
     return NiPoint3(x + p.x, y + p.y, z + p.z);
 }
 
-inline NiPoint3 NiPoint3::Cross(const NiPoint3& pt) const
-{
-    return NiPoint3(y * pt.z - z * pt.y, z * pt.x - x * pt.z, x * pt.y - y * pt.x);
-}
-
 // @fnv 0x00eadb90
 // pdb: NiCollisionUtils::IntersectTriangle | NiCollisionUtils.obj | retail, call graph, medium
 // pdb params: kOrigin, kDir, kV1, kV2, kV3, bCull, kIntersect, r, s, t
@@ -32,32 +27,32 @@ bool RayTriangleIntersector::IntersectRayTriangle(const NiPoint3& aOrigin, const
     NiPoint3 edge1 = aVertex1 - aVertex0;
     NiPoint3 edge2 = aVertex2 - aVertex0;
     NiPoint3 pVec = aDirection.Cross(edge2);
-    float det = edge1.Dot(pVec);
+    float det = edge1.DotProduct(pVec);
     if (det >= 0.00001f)
     {
         NiPoint3 sVec = aOrigin - aVertex0;
-        u = sVec.Dot(pVec);
+        u = sVec.DotProduct(pVec);
         if (u < 0.0f || u > det)
             return false;
         NiPoint3 qVec = sVec.Cross(edge1);
-        v = aDirection.Dot(qVec);
+        v = aDirection.DotProduct(qVec);
         if (v < 0.0f || u + v > det)
             return false;
-        t = edge2.Dot(qVec);
+        t = edge2.DotProduct(qVec);
         if (t < 0.0f)
             return false;
     }
     else if (det <= -0.00001f && !cull)
     {
         NiPoint3 sVec = aOrigin - aVertex0;
-        u = sVec.Dot(pVec);
+        u = sVec.DotProduct(pVec);
         if (u > 0.0f || u < det)
             return false;
         NiPoint3 qVec = sVec.Cross(edge1);
-        v = aDirection.Dot(qVec);
+        v = aDirection.DotProduct(qVec);
         if (v > 0.0f || u + v < det)
             return false;
-        t = edge2.Dot(qVec);
+        t = edge2.DotProduct(qVec);
         if (t > 0.0f)
             return false;
     }
@@ -67,6 +62,9 @@ bool RayTriangleIntersector::IntersectRayTriangle(const NiPoint3& aOrigin, const
     u *= fInvDet;
     v *= fInvDet;
     t *= fInvDet;
-    hit = aOrigin + NiPosData::ComputePositionAtTime(t, aDirection);
+    // Eadee9 calls the scalar-vector product, not a position interpolator.
+    NiPoint3 displacement = aDirection;
+    displacement *= t;
+    hit = aOrigin + displacement;
     return true;
 }

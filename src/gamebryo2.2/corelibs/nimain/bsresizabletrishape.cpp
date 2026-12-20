@@ -20,7 +20,7 @@ GlobalObjectO2_00a7b610* __cdecl BSResizableTriShape_GetRTTI()
 // @fnv 0x00a86d30
 void* BSResizableTriShape::GetBoundingVolume()
 {
-    return (NiBound*)((char*)this + 0xc8);
+    return &LocalBound;
 }
 
 extern "C" void __cdecl _delete(void*, unsigned int);
@@ -43,22 +43,19 @@ void* __fastcall DestroyResizableTriShape(BSResizableTriShape* self, void*, unsi
     return self;
 }
 
-struct FUN_00a74600_shell
+// PC A86D50/A86E00/A86E40 assume the shape already owns a world bound.
+static void PublishLocalBound(BSResizableTriShape& shape)
 {
-    void __thiscall FUN_00a74600(NiRenderer* apRenderer);
-};
+    auto* bound = reinterpret_cast<NiBound*>(shape.m_kWorldBound);
+    bound->m_kCenter = shape.LocalBound.m_kCenter;
+    bound->m_fRadius = shape.LocalBound.m_fRadius;
+}
 
-// Copies four dwords from offsets 0xc8-0xd4 into the NiBound at this+0x20, then calls FUN_00a74600 with the renderer.
 // @fnv 0x00a86e40
-void BSResizableTriShape::RenderWithRenderer(NiRenderer* apRenderer)
+void BSResizableTriShape::RenderWithRenderer(NiRenderer* renderer)
 {
-    float fW = *(float*)((char*)this + 0xd4);
-    NiBound* pkDest = *(NiBound**)((char*)this + 0x20);
-    *reinterpret_cast<unsigned int*>(&pkDest->m_kCenter.x) = *(unsigned int*)((char*)this + 0xc8);
-    *reinterpret_cast<unsigned int*>(&pkDest->m_kCenter.y) = *(unsigned int*)((char*)this + 0xcc);
-    *reinterpret_cast<unsigned int*>(&pkDest->m_kCenter.z) = *(unsigned int*)((char*)this + 0xd0);
-    pkDest->m_fRadius = fW;
-    ((FUN_00a74600_shell*)this)->FUN_00a74600(apRenderer);
+    PublishLocalBound(*this);
+    NiTriShape::RenderWithRenderer(renderer);
 }
 
 struct FUN_00a74480_holder
@@ -245,24 +242,11 @@ void BSResizableTriShape::GetViewerStrings(NiViewerStringsArray* pkStrings)
     strings->SetAt(index, value);
 }
 
-struct TriShapeImmediateRenderer
-{
-    void FUN_00a745c0();
-};
-
-// The shared class only declares RenderImmediate with a renderer argument.
-// Copies the local bound into the world bound, then calls the base immediate renderer.
 // @fnv 0x00a86e00
-void __fastcall RenderResizableTriShape(BSResizableTriShape* self, void*)
+void BSResizableTriShape::RenderImmediate(NiRenderer* renderer)
 {
-    NiBound* pBound = *(NiBound**)((char*)self + 0x20);
-    NiBound& m_bound = *(NiBound*)((char*)self + 0xc8);
-    float w = m_bound.m_fRadius;
-    *reinterpret_cast<unsigned int*>(&pBound->m_kCenter.x) = *reinterpret_cast<unsigned int*>(&m_bound.m_kCenter.x);
-    *reinterpret_cast<unsigned int*>(&pBound->m_kCenter.y) = *reinterpret_cast<unsigned int*>(&m_bound.m_kCenter.y);
-    *reinterpret_cast<unsigned int*>(&pBound->m_kCenter.z) = *reinterpret_cast<unsigned int*>(&m_bound.m_kCenter.z);
-    pBound->m_fRadius = w;
-    ((TriShapeImmediateRenderer*)self)->FUN_00a745c0();
+    PublishLocalBound(*this);
+    NiTriShape::RenderImmediate(renderer);
 }
 
 void __cdecl NiParticleMeshes_LinkObject();
@@ -297,30 +281,10 @@ void BSResizableTriShape::SetNumPrimitives(unsigned int value)
     ((TriShapePrimitiveSetter*)this)->NiParticleMeshes_RegisterStreamables(value);
 }
 
-struct BoundRadiusValue
-{
-    float v;
-};
-
-struct BoundCenterBits
-{
-    int x;
-    int y;
-    int z;
-};
-
-// Keep the original centre/radius value arguments: the shared NiBound has a nontrivial copy constructor.
 // @fnv 0x00a86d50
-// pdb: BSResizableTriShape::RegisterStreamables | BSResizableTriShape.obj | debug, object-file run extension, low
-// pdb params: kStream
-void __fastcall SetResizableTriShapeBounds(BSResizableTriShape* self, void*, BoundCenterBits p, BoundRadiusValue rw)
+void BSResizableTriShape::SetLocalBound(NiBound bound)
 {
-    *(float*)((char*)self + 0xd4) = rw.v;
-    float t = rw.v;
-    *(BoundCenterBits*)((char*)self + 0xc8) = p;
-    NiBound* pBound = *(NiBound**)((char*)self + 0x20);
-    *reinterpret_cast<unsigned int*>(&pBound->m_kCenter.x) = p.x;
-    *reinterpret_cast<unsigned int*>(&pBound->m_kCenter.y) = p.y;
-    *reinterpret_cast<unsigned int*>(&pBound->m_kCenter.z) = p.z;
-    pBound->m_fRadius = t;
+    LocalBound.m_kCenter = bound.m_kCenter;
+    LocalBound.m_fRadius = bound.m_fRadius;
+    PublishLocalBound(*this);
 }

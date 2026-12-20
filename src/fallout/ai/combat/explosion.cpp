@@ -1,4 +1,5 @@
 #include "../../../../include/NiColorA.h"
+#include "../../../../include/TESAnimationTime.h"
 #include "../../../../include/ProcessLists.h"
 #include "../../../../include/Actor.h"
 #include "../../../../include/Setting.h"
@@ -1351,7 +1352,6 @@ FUN_009ac200::FUN_009ac200(void* form, OwnerC* source, void* parent, Vec3f locat
 
 // When the reference's 3D is loaded, run a world update on its root node with the current time.
 
-extern float g_fB17A0CurrentTime;
 
 class B17A0UpdateData
 {
@@ -1381,7 +1381,7 @@ void Explosion::Update3D(int iUnused)
 {
     if (IsDistant() && GetNiNode())
     {
-        B17A0UpdateData kData(g_fB17A0CurrentTime, true, false);
+        B17A0UpdateData kData(g_cellAnimationTime, true, false);
         reinterpret_cast<B17A0Node*>(GetNiNode())->Update(kData);
     }
 }

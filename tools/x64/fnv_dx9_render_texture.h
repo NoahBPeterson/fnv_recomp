@@ -19,12 +19,17 @@ struct DX9RenderTexture
     // Ownership only transfers to the renderer if every requested face
     // and the optional, separate multisample render surface were created.
     bool Create(IDirect3DDevice9& device, unsigned width, unsigned height, D3DFORMAT format,
-                bool cube, bool mipmaps, unsigned preference)
+                bool cube, bool renderTarget, unsigned preference, bool ex)
     {
         if (texture || !width || !height || preference > 3 || (cube && (width != height || preference)))
             return false;
-        const DWORD usage = D3DUSAGE_RENDERTARGET | (mipmaps ? D3DUSAGE_AUTOGENMIPMAP : 0);
-        const unsigned levels = mipmaps ? 0 : 1;
+        // E8FE92: +40 specifies render usage. The PC creates a single
+        // level even for render targets. Cubes are always renderable.
+        if (!cube && !renderTarget && preference)
+            return false;
+        const DWORD usage = cube || renderTarget ? D3DUSAGE_RENDERTARGET : 0;
+        const auto pool = usage || ex ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED;
+        const unsigned levels = 1;
         DX9RenderTexture fresh;
         if (cube)
         {
@@ -43,7 +48,7 @@ struct DX9RenderTexture
         else
         {
             IDirect3DTexture9* image = nullptr;
-            if (FAILED(device.CreateTexture(width, height, levels, usage, format, D3DPOOL_DEFAULT, &image, nullptr)))
+            if (FAILED(device.CreateTexture(width, height, levels, usage, format, pool, &image, nullptr)))
                 return false;
             fresh.texture.reset(image);
             IDirect3DSurface9* surface = nullptr;

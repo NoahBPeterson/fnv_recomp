@@ -8,6 +8,15 @@
 #include "../../include/NiTransform.h"
 #include "fnv_native_stream_bytes.h"
 
+// @fnv 0x00bc2d20
+bool BSOrderedNode::IsEqual(NiObject* object) const
+{
+    if (!NiNode::IsEqual(object))
+        return false;
+    const auto* other = static_cast<const BSOrderedNode*>(object);
+    return staticBound == other->staticBound && (!staticBound || bound == other->bound);
+}
+
 // BS versions through 23 have no static-bound byte.
 // @fnv 0x00bc2e80
 // pdb: BSOrderedNode::LoadBinary | BSOrderedNode.obj | retail, upstream name already matches, high
@@ -28,11 +37,6 @@ void BSOrderedNode::LoadBinary(NiStream& kStream)
     }
 }
 
-inline bool NiBound::operator==(const NiBound& b) const
-{
-    return m_kCenter.x == b.m_kCenter.x && m_kCenter.y == b.m_kCenter.y &&
-           m_kCenter.z == b.m_kCenter.z && m_fRadius == b.m_fRadius;
-}
 // Returns true when this NiBound differs from b, i.e. the negation of operator==.
 // @fnv 0x00a926b0
 // src: GUESS 0x00a926b0 (confidence: high)

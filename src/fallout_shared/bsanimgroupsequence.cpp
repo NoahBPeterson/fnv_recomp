@@ -11,6 +11,7 @@
 #include "../../include/BSAudio.h"
 #include "../../include/PlayerCharacter.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/NiTextKeyExtraData.h"
 #include "../../include/BSSoundHandle.h"
 #include "../../include/TESDataHandler.h"
@@ -46,7 +47,6 @@ public:
 };
 
 extern const NiRTTI g_012031b8;
-extern const NiRTTI DAT_011f36bc;
 // The shared transform controller lacks this animation-update member.
 class AnimationInterpolatorNode : public NiMultiTargetTransformController
 {
@@ -119,7 +119,7 @@ bool BSAnimGroupSequence::Deactivate(float afEaseOutTime, bool abTransition)
                 BGSCameraPath* state = reinterpret_cast<BGSCameraPath*>(controller);
                 if (state->GetPrevPath())
                 {
-                    controller = m_pkAccumulationRoot->GetParent()->GetController(&DAT_011f36bc);
+                    controller = m_pkAccumulationRoot->GetParent()->GetController(&NiControllerTypes::MultiTargetTransform);
                     if (controller)
                         static_cast<AnimationInterpolatorNode*>(controller)
                             ->BSTransCon_UpdateAllButTarget(m_fLastTime, true);

@@ -9,13 +9,13 @@ std::unordered_set<std::string>& InvalidationPaths()
 
 // PC 0x00afb2a0 and 0x00afb190. The high bit of the stored data offset
 // is distinct from the archive-wide compression and per-file size bits.
-bool IsUsableEntry(Archive& archive, ArchiveEntry& entry, const FnvStartup::BsaPath& path)
+bool IsUsableEntry(Archive& archive, BSFileEntry& entry, const FnvStartup::BsaPath& path)
 {
     using namespace FnvStartup;
-    if (!(entry.m_uiCount & 0x3fffffffu) || !(entry.m_uiFileOffset & BsaDataOffsetMask) ||
-        ((entry.m_uiFileOffset & BsaInvalidated) != 0) != archive.HasStatus(8))
+    if (!(entry.iSize & 0x3fffffffu) || !(entry.iOffset & BsaDataOffsetMask) ||
+        ((entry.iOffset & BsaInvalidated) != 0) != archive.HasStatus(8))
         return false;
-    if (DAT_011acdf9 && !(entry.m_uiCount & BsaInvalidated))
+    if (DAT_011acdf9 && !(entry.iSize & BsaInvalidated))
     {
         const auto dataPath = std::string("Data\\") + path.relative;
         char resolved[260];
@@ -26,11 +26,11 @@ bool IsUsableEntry(Archive& archive, ArchiveEntry& entry, const FnvStartup::BsaP
             if (GetFileAttributesExA(resolved, GetFileExInfoStandard, &attrs) &&
                 CompareFileTime(&attrs.ftLastWriteTime, &archived) > 0)
             {
-                entry.m_uiFileOffset &= BsaInvalidated;
+                entry.iOffset &= BsaInvalidated;
                 return false;
             }
         }
-        entry.m_uiCount |= BsaInvalidated;
+        entry.iSize |= BsaInvalidated;
     }
     return true;
 }
@@ -142,7 +142,7 @@ void Archive::ClearMatchedEntries()
             continue;
         unsigned dir, index;
         if (FindArchiveEntry(*this, key, dir, index, false))
-            pDirectories[dir].m_pFiles[index].m_uiFileOffset &= FnvStartup::BsaInvalidated;
+            pDirectories[dir].m_pFiles[index].iOffset &= FnvStartup::BsaInvalidated;
     }
 }
 
@@ -167,9 +167,10 @@ void InvalidateMountedMatches(Archive& source)
             auto& oldFolder = archive.pDirectories[dir];
             for (unsigned f = 0; f < folder.m_uiCount; ++f)
             {
-                const auto index = BsaFindHash(oldFolder.m_pFiles, oldFolder.m_uiCount, EntryHash(folder.m_pFiles[f]), EntryHash);
+                const auto index = BsaFindHash(oldFolder.m_pFiles, oldFolder.m_uiCount,
+                                               FileEntryHash(folder.m_pFiles[f]), FileEntryHash);
                 if (index != oldFolder.m_uiCount)
-                    oldFolder.m_pFiles[index].m_uiCount = 0;
+                    oldFolder.m_pFiles[index].iSize = 0;
             }
         }
     }

@@ -4,9 +4,6 @@
 #include "../../../../../include/NiPoint3.h"
 #include "../../../../../include/NiTriStripsData.h"
 
-// Preserve the original noalias contract, absent from the shared static method declaration.
-__declspec(noalias) void __cdecl NiPoint3_UnitizeVector(NiPoint3& kPt);
-
 inline NiPoint3::NiPoint3(float fX, float fY, float fZ) : x(fX), y(fY), z(fZ)
 {}
 
@@ -15,15 +12,10 @@ inline NiPoint3 NiPoint3::operator-(const NiPoint3& pt) const
     return NiPoint3(x - pt.x, y - pt.y, z - pt.z);
 }
 
-inline NiPoint3 NiPoint3::Cross(const NiPoint3& pt) const
-{
-    return NiPoint3(y * pt.z - z * pt.y, z * pt.x - x * pt.z, x * pt.y - y * pt.x);
-}
-
 // @fnv 0x00a8ab40
-void NiTriStripsData::GenerateNormals()
+void NiTriStripsData::CalculateNormals()
 {
-    EnsureNormals(1);
+    EnsureNormals(true);
 
     unsigned short* pusStripList = m_pusStripLists;
     for (unsigned short usStrip = 0; usStrip < m_usStrips; usStrip++)
@@ -53,7 +45,7 @@ void NiTriStripsData::GenerateNormals()
             NiPoint3 kEdge1 = kVertex1 - kVertex0;
             NiPoint3 kEdge2 = kVertex2 - kVertex1;
             NiPoint3 kNormal = kEdge1.Cross(kEdge2);
-            NiPoint3_UnitizeVector(kNormal);
+            NiPoint3::NiPoint3_UnitizeVector(kNormal);
 
             m_pkNormal[usIndex0] += kNormal;
             m_pkNormal[usIndex1] += kNormal;

@@ -1351,7 +1351,7 @@ void __thiscall FUN_009bb8a0_Class::UpdateLightVisibility()
             {
                 b = 0;
                 ((ShadowSceneNode*)NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0))
-                    ->GetShadowSceneLight((NiLight*)(unsigned int)mf, true);
+                    ->AddLight((NiLight*)(unsigned int)mf, true);
             }
         }
         ((NiPointLight*)(unsigned int)mf)->NiLight_SetDimmer(m0 ? 1.0f : 0.0f);
@@ -6672,7 +6672,7 @@ void Obj082::ProcessHits()
         iter = iter->FUN_00726070();
         if (entry && entry->object && !entry->skip && !entry->object->FUN_00477ba0() && !entry->object->FUN_00440da0())
         {
-            float radius = entry->object->Position()->SubtractIntoVector(*Position()).FUN_00457990();
+            float radius = entry->object->Position()->SubtractIntoVector(*Position()).ComputeMagnitude();
             float distance = ComputeSquaredRatioComplement(Explosion_GetRadius(), radius);
             float factor = NiAVObject_GetWorldScale();
             float damage = factor > 0.0 ? ComputeSquaredRatioComplement(factor, radius) : 1.0f;

@@ -4,13 +4,7 @@
 #ifndef FNV_NITRANSFORMDATA_ACCEPTED_DECLS_H
 #define FNV_NITRANSFORMDATA_ACCEPTED_DECLS_H
 
-class TimedRotationKey
-{
-  public:
-    void ClearFloatKeys();
-};
-class PositionKeyInterpolator;
-class TimedAnimationKey;
+#include "../../../../include/NiTransformKeys.h"
 
 typedef void(__cdecl* NiRotKeyDeleteFunction)(TimedRotationKey*);
 typedef void(__cdecl* NiPosKeyDeleteFunction)(PositionKeyInterpolator*);

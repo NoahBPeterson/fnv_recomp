@@ -1,3 +1,4 @@
+#include "../../../../../../include/NiMathTolerance.h"
 #include "../../../../../../include/hkArray.h"
 #define FNV64_HKVECTOR4_OWN_MUL4_consthkVector4   // this unit defines its own form
 #define FNV64_HKVECTOR4_OWN_SETADD4_consthkVector4_consthkVector4   // this unit defines its own form
@@ -10917,8 +10918,6 @@ void _mm_store_ss(float*, __m128);
 
 extern __m128 DAT_010c44d0;
 extern __m128 DAT_010c7160;
-extern double DAT_01017cf8;
-extern float DAT_010959f4;
 extern int DAT_010eadb4;
 
 struct S_00e22050_V4 {
@@ -10993,7 +10992,7 @@ float S_00e22050::hkgpMesh_CollideShapeTriangle_addLeaf(S_00e22050_Arg* leaf)
     n.m_vComponents = pPlane->m_kTriangleNormal.m_vComponents;
     neg.m_vComponents = N::_mm_xor_ps(pPlane->m_kTriangleNormal.m_vComponents, *(N::__m128*)&DAT_010c44d0);
     float f = -m_tol;
-    float fThreshold = f < DAT_01017cf8 ? DAT_010959f4 : f;
+    float fThreshold = f < FnvMath::wideZeroTolerance ? FnvMath::zeroTolerance : f;
     S_00e22050_Obj o;
     S_00e22050_V4 out;
     N::__m128 threshold = N::_mm_load_ss(&fThreshold);

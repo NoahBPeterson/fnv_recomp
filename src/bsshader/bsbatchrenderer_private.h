@@ -2,6 +2,7 @@
 #define BSBATCHRENDERER_PRIVATE_H
 
 #include "bsbatchrenderer_types_BSBatchRenderer.h"
+#include "../../include/BSBatchPassList.h"
 class BSBatchRenderer__ActivePassList
 {
   public:
@@ -37,33 +38,6 @@ struct BSBatchRenderer__RenderPass
     unsigned char padding[8];
     BSBatchRenderer__RenderPassInfo* pInfo;
 };
-class BSBatchRenderer__PassList
-{
-  public:
-    void* pHead;
-    void* pTail;
-    void* m_pCachedListItems;
-    struct AllocatorData
-    {
-        unsigned int ItemUpdateArray;
-    } Allocator;
-    BSBatchRenderer__PassList() : pHead(nullptr), pTail(nullptr), m_pCachedListItems(nullptr), Allocator{} {}
-    __declspec(nothrow) void ResetPassList();
-    void Reset()
-    {
-        ResetPassList();
-        m_pCachedListItems = pHead;
-        pHead = nullptr;
-        pTail = nullptr;
-        Allocator.ItemUpdateArray = 0;
-    }
-    // @fnv 0x00b656b0
-    __declspec(nothrow) virtual ~BSBatchRenderer__PassList()
-    {
-        Reset();
-        ResetPassList();
-    }
-};
 class BSBatchRenderer__GeometryGroup
 {
   public:
@@ -86,6 +60,5 @@ void __cdecl BSBatchRenderer_RenderPassImmediately(BSBatchPass::RenderPass* pass
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__PassGroup) == 104);
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__RenderPassInfo) == 8);
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__RenderPass) == 12);
-FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__PassList) == 20);
 FNV_STATIC_ASSERT(sizeof(BSBatchRenderer__GeometryGroup) == 36);
 #endif

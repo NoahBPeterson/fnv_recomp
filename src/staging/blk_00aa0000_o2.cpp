@@ -1,8 +1,3 @@
-// Distinct original implementations share reconstructed identifiers.
-// Keep each matched body under its own address-qualified name.
-#define Destroy Destroy_fnv_00aa02b0
-
-
 // src/staging/blk_00aa0000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 
@@ -11,17 +6,16 @@
 #include "../../include/NiRefObject.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiTFixedStringMap.h"
-#include "../../include/NiTFixedStringMap_NiAVObject___.h"
 
-extern void* DAT_011f6044;
+#include "../../include/NiShaderFactory.h"
 
 // @fnv 0x00aa0000
 // src: COMMUNITY 0x00aa0000
 // pdb: NiShaderFactory::ReleaseAllShaders | NiShaderFactory.obj | debug, upstream name already matches, high
 void NiShaderFactory_ReleaseAllShaders()
 {
-    if (DAT_011f6044)
-        ((void(__thiscall*)(void*)) * (void**)(*(char**)DAT_011f6044 + 0x20))(DAT_011f6044);
+    if (NiShaderFactory* factory = NiShaderFactory::GetInstance())
+        factory->RemoveAllShaders();
 }
 
 extern "C" void* DAT_011f6078;
@@ -82,29 +76,6 @@ void __cdecl NiSystemSDM_Init()
 }
 
 void* __cdecl _NiMalloc(unsigned int);
-void __cdecl _NiFree(void*);
-void* __cdecl _memmove(void*, const void*, unsigned int);
-struct FUN_00aa1010_s
-{
-    unsigned int m_uiSize;
-    void* m_pData;
-    void ResizeAndCopy(unsigned int uiNewSize, const void* pData);
-};
-// @fnv 0x00aa1010
-void FUN_00aa1010_s::ResizeAndCopy(unsigned int uiNewSize, const void* pData)
-{
-    if (*(unsigned int*)((char*)this + 0x10) < uiNewSize)
-    {
-        _NiFree(*(void**)((char*)this + 0x14));
-        *(void**)((char*)this + 0x14) = 0;
-        *(unsigned int*)((char*)this + 0x10) = uiNewSize;
-    }
-    if (!*(void**)((char*)this + 0x14))
-        *(void**)((char*)this + 0x14) = _NiMalloc(*(unsigned int*)((char*)this + 0x10));
-    if (pData)
-        _memmove(*(void**)((char*)this + 0x14), pData, uiNewSize);
-}
-
 // Placeholder declarations
 void __cdecl FUN_00aa1d10();
 void _FUN_00aa2e60();
@@ -146,54 +117,7 @@ FUN_00aa2ff0_s* FUN_00aa2ff0_s::NiMemStream_NiMemStream()
     return this;
 }
 
-extern char DAT_010a2138;
 extern MemoryManager _g_memoryManager;
-
-// @fnv 0x00aa02b0
-// pdb: NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString,NiAVObject *> >,NiAVObject *>::IsKeysEqual | NiControllerManager.obj | debug, object-file run extension, low
-// pdb params: kKey1, kKey2
-void* NiTFixedStringMap_NiAVObject___::Destroy(int flags)
-{
-    m_baseData0 = &DAT_010a2138;
-    RemoveAll();
-    _NiFree(*(void**)((char*)this + 0x08));
-    if (flags & 1)
-        _g_memoryManager.Deallocate(this);
-    return this;
-}
-
-namespace fnv_00aa02f0 {
-struct FUN_00aa02f0_s : public NiTFixedStringMap_NiAVObject___
-{
-    void* m_pData;
-    void* FUN_00aa02f0(unsigned char bDelete);
-};
-
-extern void* DAT_010a2138;
-extern void* DAT_010a2154;
-extern MemoryManager _g_memoryManager;
-
-// @fnv 0x00aa02f0
-// pdb: NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString,NiAVObject *> >,NiAVObject *>::SetValue | NiControllerManager.obj | debug, object-file run extension, low
-// pdb params: pkItem, kKey, val
-void* FUN_00aa02f0_s::FUN_00aa02f0(unsigned char bDelete)
-{
-    m_baseData0 = &DAT_010a2154;
-    RemoveAll();
-
-    m_baseData0 = &DAT_010a2138;
-    RemoveAll();
-
-    _NiFree(m_pData);
-
-    if (bDelete & 1)
-    {
-        _g_memoryManager.Deallocate(this);
-    }
-
-    return this;
-}
-}  // namespace fnv_00aa02f0
 
 extern "C" __declspec(dllimport) int __stdcall QueryPerformanceCounter(long long*);
 extern "C" __declspec(dllimport) int __stdcall QueryPerformanceFrequency(long long*);
@@ -233,59 +157,6 @@ FUN_00aa21d0_s* FUN_00aa21d0_s::InitializeFields_00aa21d0(void* v)
     m_p = v;
     m_kPointB = 0;
     return this;
-}
-
-struct HashNode
-{
-    HashNode* next;
-    unsigned int key;
-};
-class HashTableBase
-{
-  public:
-    virtual void unknown0();
-    virtual void unknown1();
-    virtual void destroy(HashNode* node);
-    unsigned int bucketCount;
-    HashNode** buckets;
-    unsigned int count;
-    bool NiTStringPointerMap_NiAVObject_RemoveAt(const unsigned int* key);
-};
-// Looks up the node whose key matches *key in its bucket, unlinks and destroys it, decrements count, and returns whether it was found.
-// @fnv 0x00aa0250
-// src: COMMUNITY 0x00aa0250
-// pdb: NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString,NiAVObject *> >,NiAVObject *>::RemoveAt | NiControllerManager.obj | retail, call graph, low
-// pdb note: debug build links it to NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString,NiAVObject *> >,NiAVObject *>::KeyToHashIndex
-// pdb params: kKey
-// pdb locals: pkItem, uiIndex, pkPrev, pkCurr
-bool HashTableBase::NiTStringPointerMap_NiAVObject_RemoveAt(const unsigned int* key)
-{
-    unsigned int value = *key;
-    HashNode** link = &buckets[value % bucketCount];
-    HashNode* node = *link;
-    if (node != 0)
-    {
-        if (value == node->key)
-        {
-            *link = node->next;
-            destroy(node);
-            --count;
-            return true;
-        }
-        link = &node->next;
-        for (node = node->next; node != 0; node = node->next)
-        {
-            if (value == node->key)
-            {
-                *link = node->next;
-                destroy(node);
-                --count;
-                return true;
-            }
-            link = &node->next;
-        }
-    }
-    return false;
 }
 
 // 0x00aa09c0 is NiLODData::~NiLODData in niloddata.cpp.
@@ -590,112 +461,6 @@ struct FUN_00aa2230_BSNiAllocator
 FUN_00aa2230_BSNiAllocator::FUN_00aa2230_BSNiAllocator()
 {}
 
-extern char DAT_010a2554[];
-
-struct FUN_00aa24d0
-{
-    void* unk00;
-    int unk04;
-    unsigned char unk08;
-    unsigned char unk09;
-    unsigned char unk0a;
-    unsigned char unk0b;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAc;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBc;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCc;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDc;
-    int unkE0;
-    int unkE4;
-    int unkE8;
-    int unkEc;
-    int unkF0;
-    int unkF4;
-    int unkF8;
-    int unkFc;
-    int unk100;
-    int unk104;
-    int unk108;
-    unsigned char unk10c;
-
-    FUN_00aa24d0();
-};
-
-// @fnv 0x00aa24d0
-FUN_00aa24d0::FUN_00aa24d0()
-{
-    unk00 = DAT_010a2554;
-    unk04 = 0;
-    unk08 = 0;
-    unk10c = 0;
-}
-
-namespace fnv_00aa24f0 {
-extern int DAT_010a2554;
-
-struct FUN_00aa24f0_cls
-{
-    int m_vptr00;
-
-    void SetVptr00();
-};
-
-// @fnv 0x00aa24f0
-// src: GUESS 0x00aa24f0 (confidence: low)
-void FUN_00aa24f0_cls::SetVptr00()
-{
-    m_vptr00 = (int)&DAT_010a2554;
-}
-}  // namespace fnv_00aa24f0
-
 // SuspendThreadHandle: suspends the worker thread owned by this object.
 //
 // The object keeps the thread handle at +0x24 and a "suspended" flag at +0x1c.
@@ -885,50 +650,12 @@ void S_00aa36f0_Foo::WriteBufferByte(unsigned char* buffer)
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile* plAddend);
 
-void* __cdecl NiMallocAA3(unsigned int uiSize) throw();
-extern "C" void* __cdecl MemSetAA3(void* pvDest, int iValue, unsigned int uiSize);
 
 __forceinline NiRefObject::NiRefObject()
 {
     m_uiRefCount = 0;
     InterlockedIncrement((long volatile*)&ms_lObjectCount);
 }
-
-class NiGlobalConstantEntry;
-
-// Vftables 0x010a2138/0x010a2154 identify the fixed-string global-constant map (nishaderfactory.cpp).
-template <>
-__forceinline NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString, NiGlobalConstantEntry*> >, NiGlobalConstantEntry*>::NiTFixedStringMapBase(unsigned int uiHashSize)
-{
-    m_uiHashSize = uiHashSize;
-    m_kItemCount.m_uiCount = 0;
-    unsigned int uiSize = sizeof(EntryType*) * m_uiHashSize;
-    m_ppkHashTable = (EntryType**)NiMallocAA3(uiSize);
-    MemSetAA3(m_ppkHashTable, 0, m_uiHashSize * sizeof(EntryType*));
-}
-
-template <>
-__forceinline NiTFixedStringMap<NiGlobalConstantEntry*>::NiTFixedStringMap(unsigned int uiHashSize)
-    : NiTFixedStringMapBase<DFALL<NiTMapItem<NiFixedString, NiGlobalConstantEntry*> >, NiGlobalConstantEntry*>(uiHashSize)
-{}
-
-class FUN_00aa0390 : public NiRefObject
-{
-  public:
-    FUN_00aa0390() throw();
-    virtual ~FUN_00aa0390() throw();
-
-    NiTFixedStringMap<NiGlobalConstantEntry*> m_kFormatEntries;
-    void* m_pkFirst;
-    void* m_pkSecond;
-    void* m_pkThird;
-};
-
-// Initializes the three pointers to null and default-constructs the string map; the base NiRefObject constructor runs first.
-// @fnv 0x00aa0390
-// pdb: NiShaderFactory::NiShaderFactory | NiShaderFactory.obj | retail, object-file run extension, low
-FUN_00aa0390::FUN_00aa0390() throw() : m_pkFirst(0), m_pkSecond(0), m_pkThird(0)
-{}
 
 extern "C" unsigned int __cdecl strlen(const char* pcString);
 
@@ -1052,153 +779,7 @@ void __cdecl NiBinaryStream_DoByteSwap(char* pvData, unsigned int uiTotalBytes, 
     }
 }
 
-namespace fnv_00aa2820 {
-int strcat_s(char* dst, unsigned int size, const char* src);
-char* SafeStrcat(char* dst, unsigned int size, const char* src);
-
-class FileNameComponents
-{
-  public:
-    char m_acFolderPath[256];
-    char m_cDrive;
-    char unk101;
-    char unk102;
-    char m_acExtension[256];
-    char m_acBaseName[256];
-    char m_acDirectoryComponent[256];
-
-    bool BuildFullPath(char* pcFullPath, unsigned int uiStrLen);
-};
-
-// @fnv 0x00aa2820
-bool FileNameComponents::BuildFullPath(char* pcOutPath, unsigned int uiBufferSize)
-{
-    if (!pcOutPath)
-        return false;
-
-    unsigned int uiLen = 1;
-    if (m_cDrive)
-        uiLen = 3;
-    if (m_acFolderPath[0])
-    {
-        unsigned int uiPartLen = strlen(m_acFolderPath);
-        uiLen += uiPartLen;
-        char c = m_acFolderPath[uiPartLen - 1];
-        if (c != '\\' && c != '/')
-            uiLen++;
-    }
-    if (m_acDirectoryComponent[0])
-    {
-        unsigned int uiPartLen = strlen(m_acDirectoryComponent);
-        uiLen += uiPartLen;
-        char c = m_acDirectoryComponent[uiPartLen - 1];
-        if (c != '\\' && c != '/')
-            uiLen++;
-    }
-    if (m_acBaseName[0])
-        uiLen += strlen(m_acBaseName);
-    if (m_acExtension[0])
-    {
-        if (m_acExtension[0] != '.')
-            uiLen++;
-        uiLen += strlen(m_acExtension);
-    }
-    if (uiLen > uiBufferSize)
-        return false;
-
-    pcOutPath[0] = 0;
-    if (m_cDrive)
-    {
-        pcOutPath[0] = m_cDrive;
-        pcOutPath[1] = ':';
-        pcOutPath[2] = 0;
-    }
-    if (m_acFolderPath[0])
-    {
-        strcat_s(pcOutPath, uiBufferSize, m_acFolderPath);
-        char c = pcOutPath[strlen(pcOutPath) - 1];
-        if (c != '\\' && c != '/')
-            SafeStrcat(pcOutPath, uiBufferSize, "\\");
-    }
-    if (m_acDirectoryComponent[0])
-    {
-        strcat_s(pcOutPath, uiBufferSize, m_acDirectoryComponent);
-        char c = pcOutPath[strlen(pcOutPath) - 1];
-        if (c != '\\' && c != '/')
-            SafeStrcat(pcOutPath, uiBufferSize, "\\");
-    }
-    if (m_acBaseName[0])
-        strcat_s(pcOutPath, uiBufferSize, m_acBaseName);
-    if (m_acExtension[0])
-    {
-        if (m_acExtension[0] != '.')
-            strcat_s(pcOutPath, uiBufferSize, ".");
-        strcat_s(pcOutPath, uiBufferSize, m_acExtension);
-    }
-    return true;
-}
-}  // namespace fnv_00aa2820
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* plAddend);
-extern "C" char* DAT_0109b220;
-char* __cdecl FUN_00a5b690(const char* pcString);
-extern MemoryManager DAT_011f6238;
-class FixedStringAA0
-{
-  public:
-    static void* operator new(unsigned int uiSize) throw()
-    {
-        return DAT_011f6238.Allocate(uiSize);
-    }
-    FixedStringAA0() throw()
-    {
-        m_kHandle = DAT_0109b220;
-    }
-    FixedStringAA0(const char* pcString) throw()
-    {
-        if (pcString == 0)
-            m_kHandle = DAT_0109b220;
-        else
-            m_kHandle = FUN_00a5b690(pcString);
-    }
-    FixedStringAA0& operator=(const FixedStringAA0& kString) throw()
-    {
-        char* pkHandle = kString.m_kHandle;
-        if (m_kHandle != pkHandle)
-        {
-            if (pkHandle != DAT_0109b220)
-                InterlockedIncrement((long volatile*)(pkHandle - 8));
-            if (m_kHandle != DAT_0109b220)
-                InterlockedDecrement((long volatile*)(m_kHandle - 8));
-            m_kHandle = pkHandle;
-        }
-        return *this;
-    }
-    char* m_kHandle;
-};
-class FUN_00aa00d0 : public NiRefObject
-{
-  public:
-    FUN_00aa00d0(const char* pcKey, unsigned int eType, unsigned int uiDataSize, const void* pvDataSource) throw();
-    virtual ~FUN_00aa00d0() throw();
-    void ResizeAndCopy(unsigned int uiNewSize, const void* pvData);
-
-    FixedStringAA0 m_kName;
-    unsigned int m_uiCurrentValue;
-    unsigned int m_uiSize;
-    void* m_pResource;
-};
-// @fnv 0x00aa00d0
-// pdb: NiGlobalConstantEntry::NiGlobalConstantEntry | NiShaderFactory.obj | retail, call graph, high
-// pdb params: pcKey, eType, uiDataSize, pvDataSource
-// pdb locals: key
-FUN_00aa00d0::FUN_00aa00d0(const char* pcKey, unsigned int eType, unsigned int uiDataSize, const void* pvDataSource) throw()
-    : m_uiCurrentValue(0), m_uiSize(0), m_pResource(0)
-{
-    m_kName = *new FixedStringAA0(pcKey);
-    m_uiCurrentValue = eType;
-    ResizeAndCopy(uiDataSize, pvDataSource);
-}
+// AA2820 now lives with the NiFilename constructor in NiSystem.
 
 extern "C" void __cdecl BSTextureSet_RegisterStreamables();
 
@@ -1211,46 +792,6 @@ void __cdecl BSPackedAdditionalGeometryData_RegisterStreamables()
     BSTextureSet_RegisterStreamables();
 }
 
-static inline void DecRefStringAA0(char*& kHandle)
-{
-    if (kHandle != DAT_0109b220)
-        InterlockedDecrement((long volatile*)(kHandle - 8));
-}
-struct FixedStrAA0
-{
-    char* m_kHandle;
-    ~FixedStrAA0()
-    {
-        DecRefStringAA0(m_kHandle);
-    }
-    FixedStrAA0& operator=(const char* pcString)
-    {
-        if (m_kHandle != pcString)
-        {
-            char* kHandle = m_kHandle;
-            m_kHandle = FUN_00a5b690(pcString);
-            DecRefStringAA0(kHandle);
-        }
-        return *this;
-    }
-};
-struct StringMapItemAA0
-{
-    StringMapItemAA0* m_pkNext;
-    FixedStrAA0 m_key;
-    void* m_val;
-};
-// Resets the key and value of a StringMapItemAA0, runs its destructor, and returns it to the memory manager.
-// @fnv 0x00aa0330
-// src: GUESS 0x00aa0330 (confidence: low)
-// pdb: NiGlobalConstantEntry::`scalar deleting destructor' | NiShaderFactory.obj | retail, object-file run extension, low
-void __stdcall Runtime_ReleaseStorage_00aa0330(StringMapItemAA0* pkItem)
-{
-    pkItem->m_key = 0;
-    pkItem->m_val = 0;
-    pkItem->~StringMapItemAA0();
-    DAT_011f6238.Deallocate(pkItem);
-}
 
 struct ProcessingState
 {

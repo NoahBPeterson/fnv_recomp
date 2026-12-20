@@ -3,8 +3,8 @@
 #include "NiGeometryData.h"
 
 class NiGeometryGroup;
-class COMUnknownInterface;
-class COMBaseInterface;
+struct COMUnknownInterface;
+struct COMBaseInterface;
 class NiVBChip;
 
 // pdb: class NiGeometryBufferData, size 0x50 (here 0x54), bases: NiGeometryData::RendererData, 19 members
@@ -12,8 +12,9 @@ class NiGeometryBufferData : public NiGeometryData::RendererData
 {
 public:
     NiGeometryBufferData();
-    virtual ~NiGeometryBufferData();
-    virtual bool IsKindEnabled(int kind);
+    ~NiGeometryBufferData() override;
+    bool IsKindEnabled(int kind) override;
+    void SetStreamCount(unsigned int count);
 
     void ReleaseBuffers();
 

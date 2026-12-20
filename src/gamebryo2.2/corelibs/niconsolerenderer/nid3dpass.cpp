@@ -29,6 +29,9 @@ __forceinline NiTransform::NiTransform() {}
 struct D3dxTransformResult_00ee6df8 { float x, y, z, w; };
 #include "../../../../include/NiTexture.h"
 #include "../../../../include/BSShader.h"
+#include "../../../../include/BSShaderPPLightingProperty.h"
+#include "../../../bsshader/bsnormalmap.h"
+#include "../../../bsshader/bsshadermanager_decls.h"
 #include "../../../../include/NiDX9AdditionalDepthStencilBufferData.h"
 
 // Stores renderer in DAT_0126f710 and, if non-null, copies the pointer at offset 0x8b8 into DAT_0126f714, otherwise clears DAT_0126f714.
@@ -64,18 +67,40 @@ template <class T> static void ReleasePassReference(NiPointer<T>& slot)
     }
 }
 
+// PC C06EE0/C06F30: assign the map on the pass, not on the shader.
+// DeleteThis runs while the old map is still visible in the pass slot.
+static void AssignPassMap(NiPointer<NiD3DShaderConstantMap>& slot, NiD3DShaderConstantMap* map)
+{
+    if (slot.m_pObject == map)
+        return;
+    ReleasePassReference(slot);
+    slot.m_pObject = map;
+    if (map)
+        InterlockedIncrement(reinterpret_cast<volatile LONG*>(&map->m_uiRefCount));
+}
+
+// @fnv 0x00c06ee0
+void NiD3DPass::SetPixelConstantMap(NiD3DShaderConstantMap* map)
+{
+    AssignPassMap(m_spPixelConstantMap, map);
+}
+
+// @fnv 0x00c06f30
+void NiD3DPass::SetVertexConstantMap(NiD3DShaderConstantMap* map)
+{
+    AssignPassMap(m_spVertexConstantMap, map);
+}
+
 // Texture stages have non-atomic references and a separate return path.
 static void ReleasePassReference(NiPointer<BeamStage>& slot)
 {
-    if (slot.m_pObject && --slot.m_pObject->m_uiRefCount == 0)
-        slot.m_pObject->ReturnToPool();
+    if (slot.m_pObject)
+        slot.m_pObject->DecRefCount();
     slot.m_pObject = nullptr;
 }
 
 template <class T> inline NiPointer<T>::NiPointer() : m_pObject(nullptr) {}
 template <class T> inline NiPointer<T>::~NiPointer() { ReleasePassReference(*this); }
-
-using PassStageArray = NiTArray<NiPointer<BeamStage>, NiTNewInterface<NiPointer<BeamStage>>>;
 
 // @fnv 0x00e7fc30
 template <> void PassStageArray::RemoveAll()
@@ -242,20 +267,23 @@ void __cdecl NiD3DPass_InitializePools()
 }
 }  // namespace fnv_00e80150
 
-extern NiTexture* DAT_011f9510;
-extern NiTexture* DAT_011f9518;
-// Returns the NiTexture at index idx from the array at obj+0xb0, falling back to a default texture based on the flag at obj+0x20.
+#ifndef _WIN64
+constexpr unsigned normalMapFlags = offsetof(BSShaderPPLightingProperty, ulFlags);
+constexpr unsigned diffuseLayers = offsetof(BSShaderPPLightingProperty, spTextures);
+constexpr unsigned normalLayers = diffuseLayers + sizeof(NiPointer<NiTexture>*);
+static_assert(normalMapFlags == 0x20 && diffuseLayers == 0xac && normalLayers == 0xb0,
+              "PC lighting texture lookup");
+#endif
+
+// PC reads both arguments from the stack, ignores ECX and returns with ret 8.
+// A missing layer value selects a borrowed default, not a new reference.
 // @fnv 0x00c03230
-NiTexture* __stdcall GetTextureByIndex(char* apObject, int aiIndex)
+NiTexture* __stdcall BSShaderTextures::GetNormalMap(const BSShaderPPLightingProperty* property, unsigned layer)
 {
-    NiTexture* pTexture = (*(NiTexture***)(apObject + 0xb0))[aiIndex];
-    if (!pTexture)
-    {
-        pTexture = DAT_011f9518;
-        if ((*(unsigned int*)(apObject + 0x20) & 0x80) <= 0)
-            pTexture = DAT_011f9510;
-    }
-    return pTexture;
+    auto* texture = property->spTextures[BSShaderProperty::TEXTYPE_NORMAL][layer].m_pObject;
+    if (texture)
+        return texture;
+    return (property->ulFlags[0] & 0x80) ? DAT_011f9518.m_pObject : DAT_011f9510.m_pObject;
 }
 
 struct GlobalObjectO2_00a7b610
@@ -269,19 +297,6 @@ GlobalObjectO2_00a7b610* __cdecl NiDX9AdditionalDepthStencilBufferData_GetRTTI()
 {
     return &g_0126f5c4;
 }
-
-namespace fnv_00e7e7a0 {
-extern MemoryManager g_memoryManager;
-void __fastcall ReleaseStorage_00e7ec60(void*);
-// @fnv 0x00e7e7a0
-void* __fastcall FUN_00e7e7a0(void* self, int edx, unsigned int flags)
-{
-    ReleaseStorage_00e7ec60(self);
-    if (flags & 1)
-        g_memoryManager.Deallocate(self);
-    return self;
-}
-}  // namespace fnv_00e7e7a0
 
 // @fnv 0x00e7f070
 // ShaderBlockPool owns the chain and destroys one block at a time.
@@ -501,107 +516,38 @@ void MyCls::SetBuffer(unsigned int uiSize, unsigned int a1, void* pData, bool bC
     }
 }
 
-inline void DecRef_e7fd20(BeamStage* p)
-{
-    if (--p->m_uiRefCount == 0)
-        p->ReturnToPool();
-}
-
-struct TexPtr_e7fd20
-{
-    BeamStage* m_pObject;
-    TexPtr_e7fd20(BeamStage* pObject = 0) : m_pObject(pObject)
-    {
-        if (m_pObject)
-            m_pObject->m_uiRefCount++;
-    }
-    ~TexPtr_e7fd20()
-    {
-        if (m_pObject)
-            DecRef_e7fd20(m_pObject);
-    }
-    TexPtr_e7fd20& operator=(BeamStage* pObject)
-    {
-        if (m_pObject != pObject)
-        {
-            if (m_pObject)
-                DecRef_e7fd20(m_pObject);
-            m_pObject = pObject;
-            if (m_pObject)
-                m_pObject->m_uiRefCount++;
-        }
-        return *this;
-    }
-    TexPtr_e7fd20& operator=(const TexPtr_e7fd20& kPtr)
-    {
-        if (m_pObject != kPtr.m_pObject)
-        {
-            if (m_pObject)
-                DecRef_e7fd20(m_pObject);
-            m_pObject = kPtr.m_pObject;
-            if (m_pObject)
-                m_pObject->m_uiRefCount++;
-        }
-        return *this;
-    }
-    bool operator!=(const TexPtr_e7fd20& kPtr) const
-    {
-        return m_pObject != kPtr.m_pObject;
-    }
-};
-
-void* __cdecl NiTObjectArray_NiPointer_NiScreenTexture_NiTObjectArray_NiPointer_NiScreenTexture(unsigned int ItemUpdateArray);
-void __cdecl FreePointerArray(TexPtr_e7fd20* pBase);
-
-struct TexArray_e7fd20
-{
-    void* m_pVtbl;
-    TexPtr_e7fd20* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    void NiD3DPass_SetAtGrow(unsigned int uiMaxSize);
-};
-
-// Resizes the array to uiMaxSize: releases entries above the new size, reallocates the base, copies existing entries and clears the rest.
 // @fnv 0x00e7fd20
-// src: COMMUNITY 0x00e7fd20
-void TexArray_e7fd20::NiD3DPass_SetAtGrow(unsigned int uiMaxSize)
+template <> void PassStageArray::SetSize(unsigned int capacity)
 {
-    if (uiMaxSize == m_usMaxSize)
+    if (capacity == m_usMaxSize || capacity > USHRT_MAX)
         return;
 
-    unsigned short i;
-    if (uiMaxSize < m_usSize)
+    if (capacity < m_usSize)
     {
-        for (i = (unsigned short)uiMaxSize; i < m_usSize; i++)
+        for (unsigned i = capacity; i < m_usSize; ++i)
         {
-            if (m_pBase[i] != TexPtr_e7fd20(0))
+            if (m_pBase[i].m_pObject)
             {
-                m_pBase[i] = (BeamStage*)0;
-                m_usESize--;
+                ReleasePassReference(m_pBase[i]);
+                --m_usESize;
             }
         }
-        m_usSize = (unsigned short)uiMaxSize;
+        m_usSize = static_cast<unsigned short>(capacity);
     }
 
-    TexPtr_e7fd20* pOldEntries = m_pBase;
-    m_usMaxSize = (unsigned short)uiMaxSize;
-    if (uiMaxSize > 0)
+    // Each retained entry must survive delete[] of the old storage.
+    auto* next = capacity ? new NiPointer<BeamStage>[capacity] : nullptr;
+    auto* old = m_pBase;
+    m_pBase = next;
+    m_usMaxSize = static_cast<unsigned short>(capacity);
+    for (unsigned i = 0; i < m_usSize; ++i)
     {
-        m_pBase = (TexPtr_e7fd20*)NiTObjectArray_NiPointer_NiScreenTexture_NiTObjectArray_NiPointer_NiScreenTexture(m_usMaxSize);
-        for (i = 0; i < m_usSize; i++)
-            m_pBase[i] = pOldEntries[i];
-        for (i = m_usSize; i < m_usMaxSize; i++)
-            m_pBase[i] = (BeamStage*)0;
+        BeamStage* stage = old[i].m_pObject;
+        next[i].m_pObject = stage;
+        if (stage)
+            stage->IncRefCount();
     }
-    else
-    {
-        m_pBase = 0;
-    }
-
-    FreePointerArray(pOldEntries);
+    FreePointerArray(old);
 }
 
 namespace BSStageState
@@ -752,7 +698,7 @@ struct Geometry
 struct Arg
 {
     int unk00, unk04, unk08;
-    Geometry* geometry;
+    BSShaderPPLightingProperty* property;
 };
 struct Pass
 {
@@ -802,7 +748,6 @@ struct Shader
 {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c;
     Device* device;
-    Texture* GetTextureByIndex(Geometry*, int);
     void ShadowLightShader_SetupGeometryOpt_WorldViewProj(Geometry*, NiTransform*);
     void UpdateLightShaderConstants(Matrix4*, float);
     void SetupTextureStages(Arg*);
@@ -814,13 +759,13 @@ struct Shader
 // pdb locals: pgeometry, d3dInvWorld, apRenderPass, pkStage, aWorld, pprop
 void Shader::SetupTextureStages(Arg* arg)
 {
-    Geometry* geometry = arg->geometry;
+    auto* property = arg->property;
     BeamStage* stage = DAT_0126f74c->stages[0];
-    stage->m_pkTexture = geometry->texture->value;
-    stage->ApplyPairToState(geometry->v56());
+    stage->m_pkTexture = property->spTextures[BSShaderProperty::TEXTYPE_DIFFUSE][0].m_pObject;
+    stage->ApplyPairToState(property->GetClampNI());
     stage = DAT_0126f74c->stages[1];
-    stage->m_pkTexture = GetTextureByIndex(geometry, 0);
-    stage->ApplyPairToState(geometry->v56());
+    stage->m_pkTexture = BSShaderTextures::GetNormalMap(property, 0);
+    stage->ApplyPairToState(property->GetClampNI());
     DAT_0126f74c->stages[0]->ApplyRenderStateChanges(false);
     DAT_0126f74c->stages[1]->ApplyRenderStateChanges(false);
     Geometry* source = DAT_011f91e0[0];
@@ -1307,7 +1252,7 @@ struct BSShaderParam
     int unk00;
     int unk04;
     int iUnk08;
-    BSGeom* pGeom;
+    BSShaderPPLightingProperty* property;
 };
 
 struct BSLightHandler
@@ -1329,13 +1274,13 @@ BSVec4* __stdcall BSTransformCoord(BSVec4* apOut, const BSVec4* apIn, const Swiz
 // @fnv 0x00b7dfe0
 void BSShader::SetupShaderPasses(BSShaderParam* apParam)
 {
-    BSGeom* pGeom = apParam->pGeom;
+    auto* property = apParam->property;
     BeamStage* pPass = g_bsShaderPassContext->ppPasses[0];
-    pPass->m_pkTexture = pGeom->pProperty->pTexture;
-    pPass->ApplyPairToState(pGeom->GetModelData());
+    pPass->m_pkTexture = property->spTextures[BSShaderProperty::TEXTYPE_DIFFUSE][0].m_pObject;
+    pPass->ApplyPairToState(property->GetClampNI());
     pPass = g_bsShaderPassContext->ppPasses[1];
-    pPass->m_pkTexture = GetTexture(pGeom, 0);
-    pPass->ApplyPairToState(pGeom->GetModelData());
+    pPass->m_pkTexture = BSShaderTextures::GetNormalMap(property, 0);
+    pPass->ApplyPairToState(property->GetClampNI());
     g_bsShaderPassContext->ppPasses[0]->ApplyRenderStateChanges(false);
     g_bsShaderPassContext->ppPasses[1]->ApplyRenderStateChanges(false);
 
@@ -1400,203 +1345,31 @@ void BeamStage::BindTexture()
         device->SetTransform(slot, &transform);
 }
 
-extern int DAT_0109b220;
-
-typedef int(__stdcall* FnvInterlockedOperation)(void*);
-extern FnvInterlockedOperation DAT_00fdf1c0;
-extern FnvInterlockedOperation DAT_00fdf1c4;
-
-void __cdecl NiShaderFactory_ReleaseGlobalShaderConstant(int* kKey);
-void __cdecl ResetAndRegister(void* value);
-void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* value, unsigned int size);
-void __cdecl FUN_00aa1460(void* value, unsigned int size);
-
-struct Holder
-{
-    int unk00;
-    int unk04;
-    int name;
-};
-
-struct HolderRef
-{
-    Holder* holder;
-    void Release()
-    {
-        Holder* h = holder;
-        if (h)
-        {
-            if (h->name != DAT_0109b220)
-                DAT_00fdf1c0((void*)(h->name - 8));
-            int value = h->name;
-            NiShaderFactory_ReleaseGlobalShaderConstant(&value);
-            if (value != DAT_0109b220)
-                DAT_00fdf1c4((void*)(value - 8));
-        }
-    }
-};
-
-struct RenderRef
-{
-    void* renderGroup;
-    void Release()
-    {
-        ResetAndRegister(renderGroup);
-    }
-};
-
-struct Element
-{
-    int unk00, unk04, unk08, unk0c;
-    RenderRef render;
-    int unk14;
-    HolderRef holder;
-    int unk1c, unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
-    int unk40, unk44, unk48, unk4c, unk50, unk54, unk58, unk5c, unk60, unk64;
-
-    void UpdateReferenceState_00e7de30();
-    void* FUN_00e7e7c0(unsigned int flags);
-
-    void Release()
-    {
-        RenderRef& r = render;
-        holder.Release();
-        r.Release();
-    }
-};
-
-// In array mode releases the preceding count of elements; otherwise calls FUN_00e7de30, then conditionally calls a helper and returns a pointer.
-// @fnv 0x00e7e7c0
-void* Element::FUN_00e7e7c0(unsigned int flags)
-{
-    if (flags & 2)
-    {
-        int* base = (int*)this - 1;
-        int count = *base;
-        Element* end = this + count;
-        while (--count >= 0)
-        {
-            --end;
-            end->Release();
-        }
-        if (flags & 1)
-            NiMemObject_ReleaseStorage_00aa1490(base, 0x68);
-        return base;
-    }
-    UpdateReferenceState_00e7de30();
-    if (flags & 1)
-        FUN_00aa1460(this, 0x68);
-    return this;
-}
-
-namespace fnv_00e7fb80 {
-class StageReturn
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    unsigned int m_uiRefCount;
-    void ReturnToPool();
-    void DecRefCount()
-    {
-        if (--m_uiRefCount == 0)
-            ReturnToPool();
-    }
-};
-struct StagePtr
-{
-    StageReturn* m_pObject;
-    StagePtr(StageReturn* p = 0) : m_pObject(p)
-    {}
-    ~StagePtr()
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-    }
-    StagePtr& operator=(const StagePtr& rhs)
-    {
-        if (m_pObject != rhs.m_pObject)
-        {
-            if (m_pObject != 0)
-                m_pObject->DecRefCount();
-            m_pObject = rhs.m_pObject;
-            if (m_pObject)
-                ++m_pObject->m_uiRefCount;
-        }
-        return *this;
-    }
-};
-extern "C" unsigned int DAT_0126f734;
-extern "C" StagePtr DAT_0126f730;
-extern "C" void __cdecl FUN_00fde350();
-extern "C" int __cdecl atexit(void(__cdecl*)());
-struct StageArrayStorage_e7fea0
-{
-    void* m_pVtbl;
-    StagePtr* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usSize;
-    unsigned short m_usESize;
-    unsigned short m_usGrowBy;
-    void Set(unsigned int index, const StagePtr& value);
-};
-// Sets the StagePtr at the given index, growing the array if needed and updating the element count when the value differs from the default.
+// The PC compares against a default-constructed (null) stage handle.
 // @fnv 0x00e7fb80
-// pdb: NiD3DPass::SetupRenderingPass | NiD3DPass.obj | debug, object-file run extension, low
-// pdb params: pkGeometry, pkSkin, pkBuffData, pkState, pkEffects, kWorld, kWorldBound, uiPass
-// pdb locals: uiRet, uiNumStages, ui, kErr, pkStage
-void StageArrayStorage_e7fea0::Set(unsigned int index, const StagePtr& value)
+template <> void PassStageArray::SetAt(unsigned int index, const NiPointer<BeamStage>& value)
 {
-    if (!(DAT_0126f734 & 1))
-    {
-        DAT_0126f734 |= 1;
-        DAT_0126f730.m_pObject = 0;
-        atexit(FUN_00fde350);
-    }
+    auto& slot = m_pBase[index];
+    BeamStage* stage = value.m_pObject;
     if (index >= m_usSize)
     {
-        m_usSize = index + 1;
-        if (value.m_pObject != DAT_0126f730.m_pObject)
+        m_usSize = static_cast<unsigned short>(index + 1);
+        if (stage)
             ++m_usESize;
     }
-    else
+    else if (!slot.m_pObject && stage)
+        ++m_usESize;
+    else if (slot.m_pObject && !stage)
+        --m_usESize;
+
+    if (slot.m_pObject != stage)
     {
-        if (value.m_pObject != DAT_0126f730.m_pObject)
-        {
-            if (m_pBase[index].m_pObject == DAT_0126f730.m_pObject)
-                ++m_usESize;
-        }
-        else
-        {
-            if (m_pBase[index].m_pObject != DAT_0126f730.m_pObject)
-                --m_usESize;
-        }
+        ReleasePassReference(slot);
+        slot.m_pObject = stage;
+        if (stage)
+            stage->IncRefCount();
     }
-    m_pBase[index] = value;
 }
-}  // namespace fnv_00e7fb80
 
 // The sixteen output words form one D3D matrix shared by texture transforms.
 // @fnv 0x00e7df90
@@ -2842,14 +2615,12 @@ struct RendererStageContext
     ShaderConstantDeviceAccess* renderer;
 };
 extern RendererStageContext* DAT_0126f74c;
-extern void* DAT_011f951c;
 extern GeometryData** DAT_011f91e0;
 extern NiPoint3 DAT_011fa2a0;
 void BSUtilities_GetInverseWorldMatrix(TransformData const*, int, Matrix4*);
 D3dxTransformResult_00ee6df8* __stdcall D3DXVec3TransformCoord_00ee6df8(D3dxTransformResult_00ee6df8*, NiPoint3 const*, Matrix4 const*);
 struct Shell_b7e1
 {
-    void* GetTextureByIndex(GeometryData*, int);
     void ShadowLightShader_SetupGeometryOpt_WorldViewProj(GeometryData*, TransformData*);
     void ShadowLightShader_SetupGeometryOpt_LightDir(Matrix4*);
     void ShadowLightShader_Setup_ADT_PxOpt(DrawArg*);
@@ -2860,17 +2631,19 @@ struct Shell_b7e1
 void Shell_b7e1::ShadowLightShader_Setup_ADT_PxOpt(DrawArg* apDrawArg)
 {
     GeometryData* geom = apDrawArg->geom;
+    // The legacy view below retains virtual texture query +0xf4.
+    auto* property = reinterpret_cast<BSShaderPPLightingProperty*>(geom);
     BeamStage* stage = DAT_0126f74c->stages[0];
-    stage->m_pkTexture = geom->material->texture;
-    stage->ApplyPairToState(geom->GetTextureState());
+    stage->m_pkTexture = property->spTextures[BSShaderProperty::TEXTYPE_DIFFUSE][0].m_pObject;
+    stage->ApplyPairToState(property->GetClampNI());
     stage = DAT_0126f74c->stages[1];
-    stage->m_pkTexture = GetTextureByIndex(geom, 0);
-    stage->ApplyPairToState(geom->GetTextureState());
+    stage->m_pkTexture = BSShaderTextures::GetNormalMap(property, 0);
+    stage->ApplyPairToState(property->GetClampNI());
     stage = DAT_0126f74c->stages[3];
     if (geom->GetTexture(3, 0))
         stage->m_pkTexture = geom->GetTexture(3, 0);
     else
-        stage->m_pkTexture = DAT_011f951c;
+        stage->m_pkTexture = ::DAT_011f951c.m_pObject;
     DAT_0126f74c->stages[0]->ApplyRenderStateChanges(false);
     DAT_0126f74c->stages[1]->ApplyRenderStateChanges(false);
     DAT_0126f74c->stages[3]->ApplyRenderStateChanges(false);

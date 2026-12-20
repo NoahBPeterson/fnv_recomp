@@ -5,6 +5,7 @@
 #include "NiBound.h"
 #include "NiPoint2.h"
 #include "NiColorA.h"
+#include "ImageSpaceModifierParameterData.h"
 
 #define ISM_EFFECT_TYPE(suffix) ImageSpace##Effect##suffix
 #define ISM_EFFECT_ENUM ImageSpaceManager__ImageSpace##EffectEnum
@@ -16,7 +17,6 @@ class BSRenderedTexture;
 class GraphicsRenderer;
 class ISM_EFFECT_TYPE();
 class ISM_EFFECT_TYPE(Param);
-class ImageSpaceParameterData;
 class ImageSpaceTexture;
 class NiScreenElements;
 class NiRenderer;
@@ -175,10 +175,10 @@ public:
 
     BSRenderedTexture* pEOFDest;
     unsigned char pEffectList[16];
-    unsigned char CurrentParameterData[152];
-    const ImageSpaceParameterData* pBaseParameterData;
-    const ImageSpaceParameterData* pOverRideBaseParameterData;
-    unsigned char WeatherParameterData[304];
+    ImageSpaceModifierParameterData CurrentParameterData;
+    const ImageSpaceModifierParameterData* pBaseParameterData;
+    const ImageSpaceModifierParameterData* pOverRideBaseParameterData;
+    ImageSpaceModifierParameterData WeatherParameterData[2];
     bool bIsReady;
     unsigned char _pad1E5[3];
     int iActiveEffectsCount;
@@ -334,7 +334,7 @@ public:
     void SetIfHigherPriority(float, unsigned int, float, float, float, float, const NiPoint2&);
     void ApplyDepthOfFieldModifier(float, unsigned int, float, float, const NiBound&);
     void SetDistanceEffect(float, unsigned int, float, const NiBound&);
-    void AccumulateComponentValues(int, int, float*, float);
+    void AccumulateComponentValues(int mode, int component, const float* values, float scale);
     void RaiseHighestBlurRadius(float);
     void RaiseBlurRadius(float);
     void AddDoubleVision(float);
@@ -351,19 +351,15 @@ public:
     bool FUN_00b8b390(unsigned int);
     void FUN_00b8b3f0();
     void FUN_00b8b440(bool);
-    void FUN_00b8b540(NiColorA&);
-    void FUN_00b8b5c0(NiColorA&);
-    void FUN_00b8b610(NiColorA&);
-    void FUN_00b8b690(NiColorA&);
     void FUN_00b8b6e0(float, float, float, float, float, const NiPoint2&);
     void ApplyRadialBlurParamModifier(float, float, float, float, float, const NiBound&);
-    void __thiscall ImageSpaceManager_SetActiveImageSpaceParams(void*);
+    void SetBaseParameters(const ImageSpaceModifierParameterData* data);
+    void SetOverrideParameters(const ImageSpaceModifierParameterData* data);
     void ApplyParamModifier_00b8cb30(int, int, float*, float);
     void ImageSpaceManager_RenderEffect(int, NiRenderer*, BSRenderedTexture*, BSRenderedTexture*, int, bool);
     void ImageSpaceManager_RenderEffect(int, NiRenderer*, void*, void*, int, int);
     void ImageSpaceManager_RenderEffect(int, void*, void*, void*, int, int);
     void ImageSpaceManager_RenderEffect_2(int, NiRenderer*, void*, RenderTexture*, void*, int);
-    void SetValue(int);
     ISM_EFFECT_TYPE()* GetEffect(unsigned int);
 };
 

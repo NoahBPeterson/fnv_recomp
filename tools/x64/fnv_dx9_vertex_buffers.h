@@ -44,6 +44,10 @@ public:
     DynamicSlice PackTransformedVB(unsigned count, const NiPoint2* positions,
                                    const NiColorA* colors, const NiPoint2* uv);
     bool BindDynamic(const DynamicSlice&);
+    // A successful LockVB must be paired with UnlockVB on the same thread.
+    char* LockVB(IDirect3DVertexBuffer9*, unsigned offset, unsigned size, unsigned flags);
+    bool UnlockVB(IDirect3DVertexBuffer9*);
+    unsigned GetFrameID() const;
     void EndFrame();
     void DestroyDefaultBuffers();
 

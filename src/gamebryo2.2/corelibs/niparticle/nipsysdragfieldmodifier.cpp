@@ -503,7 +503,6 @@ extern "C" double __cdecl sqrt(double);
 struct NiPoint3Helper : NiPoint3
 {
     bool __thiscall FUN_00439090(const NiPoint3& kPt) const;
-    void __thiscall Unitize_004a0c10();
 };
 
 
@@ -591,7 +590,7 @@ void __thiscall DragModifier::NiPSysDragFieldModifier_Update(float fTime, BoundD
         {
             kSub = kFieldWorld.FUN_004b4500(&m_kLightVector);
             CopyPoint(b, kSub);
-            ((NiPoint3Helper*)&b)->Unitize_004a0c10();
+            b.Unitize_004a0c10();
         }
     }
 
@@ -626,7 +625,7 @@ void __thiscall DragModifier::NiPSysDragFieldModifier_Update(float fTime, BoundD
             const PointWords& srcV = (const PointWords&)y->velocity;
             PointWords words = {srcV.x, srcV.y, srcV.z};
             (PointWords&)kMotionVelocity = words;
-            ((NiPoint3Helper*)&kMotionVelocity)->Unitize_004a0c10();
+            kMotionVelocity.Unitize_004a0c10();
             fDot = (kMotionVelocity.x * b.x) + (b.y * kMotionVelocity.y) + (b.z * kMotionVelocity.z);
         }
 

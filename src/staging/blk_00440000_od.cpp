@@ -1,3 +1,4 @@
+#include "../../include/BSShaderLevels.h"
 
 // src/staging/blk_00440000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -95,8 +96,10 @@ template <class T> class LayoutNiPointer
 // The shared LoadingMenu and Menu disagree on the GetClass return type.
 // Retain only the two member declarations used here until they agree.
 #include "../../include/NiAVObject.h"
+#include "../../include/NiRTTI.h"
 #include "../../include/NiGeometry.h"
 #include "../../include/NiNode.h"
+#include "../../include/BSTempNodeManager.h"
 #include "../../include/NiCamera.h"
 #include "../../include/Setting.h"
 #include "../../include/TESRegionList.h"
@@ -771,18 +774,6 @@ void __thiscall FUN_00456520_Class::IOManager_LoadAllQueuedPriorities()
 }
 
 
-struct NiAVObjectBoolFlagTest
-{
-    bool NiAVObject_GetBit(unsigned int);
-};
-// The shared flagSet returns unsigned char; retain the bool call declaration.
-// @fnv 0x00456610
-// src: XBOX_PDB 0x00456610
-// pdb: NiAVObject::GetAppCulled | TES.obj | debug, call graph, medium
-bool NiAVObject::GetAppCulled_00456610()
-{
-    return ((NiAVObjectBoolFlagTest*)this)->NiAVObject_GetBit(1);
-}
 
 struct FUN_004567e0_Class
 {
@@ -2409,20 +2400,10 @@ void __cdecl bhkNiCollisionObject_SetDebugDisplayCallback(int value)
     DAT_01267b64 = value;
 }
 
-namespace fnv_004505f0 {
-
-extern int DAT_010178bc;
-// The constructor assigns its original vtable explicitly.
-struct __declspec(novtable) FUN_004505f0 : NiNode
-{
-    FUN_004505f0();
-};
 // @fnv 0x004505f0
-FUN_004505f0::FUN_004505f0() : NiNode(0)
+BSTempNodeManager::BSTempNodeManager() : NiNode(0), lastUpdate(0.0f)
 {
-    *(int*)this = (int)&DAT_010178bc;
 }
-}  // namespace fnv_004505f0
 
 // PC initial state before TES applies the character settings. The hurtful
 // mass lives in the zero-filled part of .data; the other two have defaults.
@@ -2721,12 +2702,11 @@ char LoadingMenu_GetResetFlagged()
     return result;
 }
 
-extern unsigned char DAT_011ad80c;
 // @fnv 0x004583f0
 // src: COMMUNITY 0x004583f0
 void BSShaderManager_SetUseNoiseMap(unsigned char abVal)
 {
-    DAT_011ad80c = abVal;
+    BSShaderLevels::useNoiseMap = abVal;
 }
 
 struct HelperD0_458840
@@ -2850,19 +2830,7 @@ unsigned int __cdecl Main_GetMasterParticleSystemManager()
     return g_011ded58;
 }
 
-struct FUN_0045baf0_This
-{
-    virtual void f0();
-    virtual void f1();
-    virtual int f2();
-    bool __thiscall IsEqual(int);
-};
-// Returns whether f2() equals the given value.
-// @fnv 0x0045baf0
-bool __thiscall FUN_0045baf0_This::IsEqual(int aiValue)
-{
-    return f2() == aiValue;
-}
+#include "../../include/NiObjectExactType.inl"
 
 struct Arr
 {
@@ -6756,16 +6724,6 @@ FUN_0044f4c0::~FUN_0044f4c0()
 {}
 
 
-struct FUN_00456630_Class
-{
-    int __thiscall NiAVObject_GetBit(int aFlag);
-};
-// @fnv 0x00456630
-// src: XBOX_PDB 0x00456630
-int __thiscall FUN_00456630_Class::NiAVObject_GetBit(int aFlag)
-{
-    return (int)((unsigned int)*((int*)((char*)this + 0x30)) & aFlag) != 0;
-}
 
 namespace fnv_00448420 {
 struct ItemObj

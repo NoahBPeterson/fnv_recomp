@@ -3701,7 +3701,6 @@ void FUN_0070adb0_shell::InterfaceManager_Init(bool abInitialLoad)
     AutoMemContext tempMemContext(
         13, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout\\Interface\\InterfaceManager.cpp", 0x21a);
     InterfaceLocalNiNode* pscene_graph;
-    NiUpdateDataH UpdateData1;
 
     if (abInitialLoad)
         Tile_LoadTextTable();
@@ -3732,8 +3731,8 @@ void FUN_0070adb0_shell::InterfaceManager_Init(bool abInitialLoad)
     (*(InterfaceLocalNiNode**)((char*)this + 0x80))->AttachChildInAvailableSlot(*(NiAVObject**)((char*)this + 0xa4), true);
 
     pscene_graph = ((InterfaceLocalInterface*)this)->GetRoot();
-    pscene_graph->UpdateSceneObject();
-    UpdateData1.NiUpdateData(0.0f, false, false);
+    pscene_graph->NiAVObject::UpdateProperties();
+    NiUpdateData UpdateData1(0.0f, false, false);
     pscene_graph->Update(UpdateData1);
 
     faspect = static_cast<double>(InterfaceManager::GetRealScreenWidth()) / InterfaceManager::GetRealScreenHeight();

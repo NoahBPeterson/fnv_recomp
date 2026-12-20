@@ -5,6 +5,8 @@
 #include "fnv_x64.h"
 #include "BSBatchRendererIndex.h"
 #include "NiLayoutCheck.h"
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "NiPointer.h"
 #include <windows.h>
 #include <cassert>
 #include <cstdint>
@@ -27,23 +29,24 @@ struct NiRefObject {
     void DeleteThis() { assert(false); }
 };
 using NiAccumulator = NiRefObject;
-static NiRefObject camera, scene, accumulator;
-struct AccumulatorContext {
-    NiRefObject* object = nullptr;
-    void NiTexturingProperty_Map_SetTexture(NiRefObject* p) {
-        assert(p == &accumulator);
+static NiRefObject camera, scene, accumulator, retained;
+struct NiRenderer {
+    static NiRenderer* ms_pRenderer;
+    NiAccumulator* GetAccumulator() const { return &retained; }
+    void SetAccumulator(NiAccumulator* p) {
+        assert(p == &accumulator && retained.m_uiRefCount == 2);
         ++rendererChanges;
     }
 };
-static AccumulatorContext context;
-static auto* DAT_011f4748 = &context;
-struct NiNodeHolder_bsshaderutil_decl_variant {
-    explicit NiNodeHolder_bsshaderutil_decl_variant(NiRefObject* p) { assert(!p); }
+static NiRenderer renderer;
+NiRenderer* NiRenderer::ms_pRenderer = &renderer;
+using BSShaderAccumulator = NiRefObject;
+struct BSShaderManager {
+    static void SetAccumulator(BSShaderAccumulator* p) {
+        assert(p == &accumulator && retained.m_uiRefCount == 1);
+        ++accumulatorCalls;
+    }
 };
-static void BSShaderManager_SetAccumulator(NiRefObject* p) {
-    assert(p == &accumulator);
-    ++accumulatorCalls;
-}
 
 struct TaskThreadManager {};
 struct Class0xa4 {};
@@ -57,7 +60,7 @@ struct MTRenderingSystem_Helper {
     }
 } DAT_01200088;
 struct BSShaderAccumulatorView {
-    NiRefObject* texture = nullptr;
+    struct { NiRefObject* m_pObject = nullptr; } texture;
     void vfn_48(void* cam, void* object, int mode) {
         assert(cam == &camera && object == &scene && !mode);
         slots.push_back(BSBatchRendererIndex);
@@ -68,7 +71,7 @@ struct BSCullingProcess : BSShaderAccumulatorView {
     int unk90 = 0, unkC0 = 0;
     void SetAccumulator(NiRefObject* p) {
         p->IncRefCount();
-        m_acRendererDataA.m_pObject = texture = p;
+        m_acRendererDataA.m_pObject = texture.m_pObject = p;
     }
     void SetCullMode(unsigned mode) { unk90 = mode; }
     void SetCompoundFrustum(TaskArg1* p) { assert(!p); }
@@ -80,7 +83,7 @@ struct CullingProcessScope {
 };
 void BSShaderUtil_AccumulateScene(void*, void*, BSShaderAccumulatorView*);
 static void AddB(NiRefObject* cam, NiRefObject* obj, BSCullingProcess* cull) {
-    cull->texture = cull->m_acRendererDataA.m_pObject;
+    cull->texture.m_pObject = cull->m_acRendererDataA.m_pObject;
     cullModes.push_back(cull->unk90);
     BSShaderUtil_AccumulateScene(cam, obj, cull);
 }

@@ -17,8 +17,7 @@ public:
     bool IsSameBound(BSMultiBound* apObject);
     void* Delete(unsigned int flags);
     const NiRTTI* GetRTTI() const;
-    BSMultiBound* CloneBound(int arCloneData);
-    void CopyBound(BSMultiBound* target, int context);
+    BSMultiBound* CloneBound(CloningProcess& arCloneData);
     void* GetViewerEntries(int argument);
     void* AppendCameraPathEntries(int pStrings);
 };
@@ -95,10 +94,10 @@ const NiRTTI* BSMultiBoundStreamOperations::GetRTTI() const
 // pdb: BSMultiBound::CreateClone | BSMultiBound.obj | retail, vtable slot, high
 // pdb params: arCloneData
 // pdb locals: pobj
-BSMultiBound* BSMultiBoundStreamOperations::CloneBound(int arCloneData)
+BSMultiBound* BSMultiBoundStreamOperations::CloneBound(CloningProcess& arCloneData)
 {
     BSMultiBound* t = new BSMultiBound;
-    CopyBound(t, arCloneData);
+    CopyMembers_00c35fe0(t, arCloneData);
     return t;
 }
 

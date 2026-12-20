@@ -42,11 +42,10 @@ def list_unit(build, directory):
     # code. Use the actual staged template bodies, including RemoveSourceItem.
     text = (build / 'sources/src/bscore/bssimplelist.cpp').read_text(encoding='latin1')
     bodies = text[text.index('// Default constructor for BSSimpleList'):text.index('#include <windows.h>')]
-    remove = text[text.index('template<class T> void RemoveSourceItem'):text.index('template<> void BSSimpleList<TESFile*>::Remove')]
     start = text.index('template<> void BSSimpleList<TESWorldSpace*>::Remove')
     removal = text[start:text.index('\n', start)]
     unit = directory / 'form_lists.inl'
-    unit.write_text('#include "BSSimpleList.h"\nclass TESWorldSpace;\n' + bodies + remove + removal + '\n',
+    unit.write_text('#include "BSSimpleList.h"\nclass TESWorldSpace;\n' + bodies + removal + '\n',
                     encoding='latin1')
     return unit
 

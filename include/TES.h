@@ -94,7 +94,7 @@ public:
     unsigned char layoutPadding61[3];
     TESWaterSystem* pWaterSystem; // src: XBOX_RETAIL_PDB +0x64 (old: m_pCurrentClimate)
     Sky* pSky; // src: XBOX_RETAIL_PDB +0x68 (old: pWeatherSky)
-    BSSimpleList<ImageSpaceModifierInstance*> listActiveImageSpaceModifiers; // src: XBOX_RETAIL_PDB +0x6c (old: m_kImageSpaceModifierInstances)
+    BSSimpleList<NiPointer<ImageSpaceModifierInstance> > listActiveImageSpaceModifiers; // PC +0x6c
     unsigned int iTotalToLoad; // src: XBOX_RETAIL_PDB +0x74 (old: m_uiNextImageSpaceModifierId)
     unsigned int iLoaded; // src: XBOX_RETAIL_PDB +0x78 (old: m_uiImageSpaceModifierCount)
     bool bDisablePercentageUpdate; // src: XBOX_RETAIL_PDB +0x7c (old: m_bImageSpaceStateFlag)
@@ -119,7 +119,7 @@ public:
 
     void InitVars();
     NiNode* GetRoot();
-    NiNode* GetTempNodeManager();
+    NiNode* GetTempNodeManager() const { return pTempNodeManager; }
     NiNode* GetLandRoot();
     NiNode* GetLODWaterRoot();
     GridCell* GetGridCell(int, int);
@@ -288,7 +288,10 @@ public:
     bool GetAllowUnusedPurge();
     NavMeshInfoMap* GetActiveCell();
     void IsCellAttached(NavMeshInfoMap*);
-    void* GetActiveImageSpaceModifierList();
+    BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* GetActiveImageSpaceModifierList()
+    {
+        return &listActiveImageSpaceModifiers;
+    }
     static void InitializeMultiBounds();
     static void ClearMultiBoundResults();
     void UpdateMultiBoundResults(NiCamera*);
@@ -377,15 +380,14 @@ public:
     GridCell* GetGridCell_00457050(int, int);
     void TES_ShowLoadingAreaMessage(const char*);
     void* TES_GetCellPriority(TESObjectCELL*, int);
-    void FUN_00458e20(NiAVObject*, float);
-    void FUN_00458e20(NiNode*, float);
+    void AddTempDebugObject(NiAVObject* apObject, float afTime);
+    void UpdateCellMainThread();
     void TES_Revert(BGSLoadGameBuffer*);
     void TES_QueueReferencesForAttachedCells();
     void TES_UpdateFadeNodesForAttachedCells();
     BSSimpleList<TESObjectCELL*>* NiAVObject_GetWorldTranslate();
     void TES_InitDistantTextureBlending();
     void TES_ActivateAllSubmergedReferencesIslands();
-    BSSimpleList<ImageSpaceModifierInstance*>* FUN_0043b5d0();
     MgrNode* TES_GetBedChairList();
     bool Actor_CanMove();
     void Actor_SetPathfindingGoal(void*, void*, void*, float, void*);

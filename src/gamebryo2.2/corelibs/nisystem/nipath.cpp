@@ -2,44 +2,7 @@
 // src/gamebryo2.2/corelibs/nisystem/nipath.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nisystem/nipath.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include <string.h>
-// Converts forward slashes to backslashes, removes repeated backslashes after the first two characters, and returns whether either change occurred.
-// @fnv 0x00aa2a00
-// src: GAMEBRYO_LIB 0x00aa2a00
-// pdb: NiPath::Standardize | NiPath.obj | debug, upstream name already matches, high
-// pdb params: pcPath
-// pdb locals: bModified, bLastCharWasSlash, uiWrite, uiLen, uiRead, c, bThisCharIsSlash
-bool NiPath_Standardize(char* pcPath)
-{
-    bool changed = false;
-    if (!pcPath)
-        return changed;
-    unsigned int len = strlen(pcPath);
-    bool prevSlash = false;
-    unsigned int out = 0;
-    for (unsigned int i = 0; i < len; i++)
-    {
-        char cChar = pcPath[i];
-        if (cChar == '/')
-        {
-            changed = true;
-            cChar = 0x5c;
-        }
-        bool isSlash = (cChar == 0x5c);
-        if (isSlash && prevSlash && i > 1)
-        {
-            changed = true;
-        }
-        else
-        {
-            pcPath[out] = cChar;
-            prevSlash = isSlash;
-            out++;
-        }
-    }
-    pcPath[out] = 0;
-    return changed;
-}
+#include "../../../../include/NiPath.inl"
 
 char* __cdecl FUN_00ec7750(char*, const char*);
 int __cdecl _strcpy_s(char*, unsigned int, const char*);
@@ -59,7 +22,6 @@ void __cdecl RemoveDotSlash(char* pcPath)
 }
 
 namespace fnv_00aa2ac0 {
-void __cdecl NiPath_Standardize(char*);
 void __cdecl RemoveDotSlash(char*);
 char __cdecl Path_IsRelative(char*);
 char* __cdecl SkipPathPrefix(char*);

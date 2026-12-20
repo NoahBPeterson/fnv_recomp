@@ -251,6 +251,6 @@ NiSortAdjustNode* PathingLOSMap::CreateSortAdjustNode()
 
     rootNode->UpdateProperties();
     NiUpdateData updateData(0.0f, false, false);
-    rootNode->Update((const NiUpdateData&)updateData);
+    rootNode->Update(updateData);
     return rootNode;
 }

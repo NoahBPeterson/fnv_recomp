@@ -14,6 +14,7 @@ class StrArr;
 class NiPathInterpolator : public NiKeyBasedInterpolator
 {
   public:
+    static NiObject* __cdecl CreateObject();
     NiPathInterpolator(NiPosData* pkPathData = 0, NiFloatData* pkPctData = 0);
     virtual ~NiPathInterpolator();
 

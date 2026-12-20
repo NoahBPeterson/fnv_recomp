@@ -7,6 +7,10 @@
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/INISettingCollection.h"
 #include "../../include/NiAVObject.h"
+#include "../../include/NiCamera.h"
+#include "../../include/NiSceneTypes.h"
+#include "../../include/NiControllerTypes.h"
+#include "../../include/NiObjectTypeChecks.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiControllerSequence.h"
 #include "../../include/NiTMallocInterface.h"
@@ -327,11 +331,6 @@ extern bool DAT_011a9594;
 void NiSourceTexture_SetUsePreloading(bool value);
 extern unsigned char DAT_011f9180;
 void BSShaderManager_EnableUseRefractionShader(unsigned char value);
-extern int DAT_011f91c0;
-extern int DAT_011f948c;
-unsigned int __cdecl BSStringCapacityMaximum(unsigned int a, unsigned int b);
-unsigned int __cdecl FUN_0042f5a0(unsigned int a, unsigned int b);
-void __cdecl SetBSStringCapacity(unsigned int a);
 extern int DAT_011f916c;
 void __cdecl BSShaderManager_SetMaxShadowMaps(int value);
 struct TgtOps
@@ -1498,14 +1497,9 @@ class ViewerStrings
     const char*& GetAt(unsigned int index);
     void RemoveAll();
 };
-extern NiRTTI DAT_011f4a18;
-extern NiRTTI DAT_011f4a28;
 extern NiRTTI DAT_011f36ac;
-extern NiRTTI DAT_011f36bc;
 extern NiObject* DAT_011f36f4;
 extern NiObject* DAT_011f36f8;
-bool NiObject_IsKindOf(const NiRTTI*, NiAVObject*);
-NiObject* NiObject_DynamicCast(const NiRTTI*, NiObject*);
 const char* PrepareScriptMessage(const char*, bool);
 int __cdecl sprintf_s(char*, unsigned int, const char*, ...);
 int __cdecl FUN_00406d50(char*, unsigned int, const char*);
@@ -1579,9 +1573,9 @@ void ObjectTree::NiTreeCtrl_CreateTreeRecursive(void* parent, NiAVObject* object
                         sprintf_s(label, 260, "%s \"%s\" (%.0f,%.0f,%.0f)", object->GetRTTI()->GetName(),
                                   object->GetName().m_kHandle, object->GetTranslate_0043c490().x, object->GetTranslate_0043c490().y,
                                   object->GetTranslate_0043c490().z);
-                        if (object->GetFloatAt64() != 1.0)
+                        if (object->GetLocalScale() != 1.0)
                         {
-                            sprintf_s(scale, 260, " Scale %.1f", object->GetFloatAt64());
+                            sprintf_s(scale, 260, " Scale %.1f", object->GetLocalScale());
                             FUN_00406d50(label, 260, scale);
                         }
                         if (object->GetAppCulled_00456610())
@@ -1589,9 +1583,9 @@ void ObjectTree::NiTreeCtrl_CreateTreeRecursive(void* parent, NiAVObject* object
                         treeItem.item.text = PrepareScriptMessage(label, false);
                         if (object->IsSceneNode())
                             treeItem.item.image = 3;
-                        else if (NiObject_IsKindOf(&DAT_011f4a18, object))
+                        else if (object->IsKindOfType(&NiCamera::ms_kRTTI))
                             treeItem.item.image = 1;
-                        else if (NiObject_IsKindOf(&DAT_011f4a28, object))
+                        else if (object->IsKindOfType(&NiSceneTypes::Light))
                             treeItem.item.image = 2;
                         else
                             treeItem.item.image = 4;
@@ -1669,7 +1663,7 @@ void ObjectTree::NiTreeCtrl_CreateTreeRecursive(void* parent, NiAVObject* object
                                         }
                                         else
                                         {
-                                            NiObject* otherController = NiObject_DynamicCast(&DAT_011f36bc, extra);
+                                            NiObject* otherController = NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, extra);
                                             if (otherController)
                                                 AddBlendInterpTreeItems(treeItem.parent, otherController);
                                         }
@@ -1719,7 +1713,7 @@ void ObjectTree::NiTreeCtrl_CreateTreeRecursive(void* parent, NiAVObject* object
                                                 else
                                                 {
                                                     NiObject* otherController =
-                                                        NiObject_DynamicCast(&DAT_011f36bc, propertyController);
+                                                        NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, propertyController);
                                                     if (otherController)
                                                         AddBlendInterpTreeItems(treeItem.parent, otherController);
                                                 }

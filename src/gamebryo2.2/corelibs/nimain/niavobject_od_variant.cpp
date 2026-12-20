@@ -55,17 +55,6 @@ const float* __thiscall FUN_004a51b0_shell::GetFloatElementPointer(int i) const
     return base + i;
 }
 
-struct FUN_0094db80_shell
-{
-    void __thiscall NiAlphaProperty_SetTestRef(unsigned char ucRef);
-};
-// @fnv 0x0094db80
-// src: XBOX_PDB 0x0094db80
-void __thiscall FUN_0094db80_shell::NiAlphaProperty_SetTestRef(unsigned char ucRef)
-{
-    *reinterpret_cast<unsigned char*>(reinterpret_cast<char*>(this) + 0x1a) = ucRef;
-}
-
 struct NiObjectStub;
 
 typedef NiPointer<NiObjectStub> ObjPtr;

@@ -3,70 +3,40 @@
 #include "NiLODData.h"
 #include "NiBound.h"
 
-class NiLODNode;
-class ScreenData;
-class ScreenObject;
-
-// pdb: class NiScreenLODData, size 0x30, bases: NiLODData, 4 members
+// PC 0x010a051c. Each bound is an inline sphere, not a scene pointer.
 class NiScreenLODData : public NiLODData
 {
   public:
-    ScreenData* m_kBound; // src: XBOX_RETAIL_PDB +0x8 (old: data)
-    void* unused;
-    ScreenObject* root;
-    ScreenObject** objects;
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+
+    NiScreenLODData();
+    ~NiScreenLODData() override;
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& process) override;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    int GetLODLevel(const NiCamera* camera, NiLODNode* node) const override;
+    void UpdateWorldData(NiLODNode* node) override;
+    NiLODData* Duplicate() override;
+    int GetLODIndex(int index) const override;
+
+    void SetNumProportions(unsigned count);
+    void ComputeBound(NiLODNode* node);
+
+    NiBound m_kBound;
     NiBound m_kWorldBound;
-    union
-    {
-        unsigned int m_uiProportionCount;
-        unsigned int m_uiItemCount;
-        unsigned int m_uiCount;
-        unsigned int m_28;
-    };
-    union
-    {
-        float* m_pfProportions;
-        float* m_iSlotIds;
-        int* m_piIndices;
-        void* m_2c;
-        float* prop;
-    };
-
-    NiBound& GetBound()
-    {
-        return *reinterpret_cast<NiBound*>(&m_kBound);
-    }
-    const NiBound& GetBound() const
-    {
-        return *reinterpret_cast<const NiBound*>(&m_kBound);
-    }
-    void SetBound(const NiBound& bound)
-    {
-        GetBound().m_kCenter = bound.m_kCenter;
-        GetBound().m_fRadius = bound.m_fRadius;
-    }
-    __declspec(property(get=GetBound, put=SetBound)) NiBound m_kBound;
-    __declspec(property(get=GetBound, put=SetBound)) NiBound m_08;
-
-    NiBound& GetWorldBound()
-    {
-        return m_kWorldBound;
-    }
-    const NiBound& GetWorldBound() const
-    {
-        return m_kWorldBound;
-    }
-    void SetWorldBound(const NiBound& bound)
-    {
-        m_kWorldBound.m_kCenter = bound.m_kCenter;
-        m_kWorldBound.m_fRadius = bound.m_fRadius;
-    }
-    __declspec(property(get=GetWorldBound, put=SetWorldBound)) NiBound m_18;
-
-    void UpdateScreenBound(NiBound& bound);
-    void UpdateScreenBound(NiLODNode*);
-    int ClampToLODCount(int index);
-    void SetProportionCount(unsigned int count);
-    NiScreenLODData* InitializeScreenLODData();
-    void* NiScreenLODData_GetRTTI();
+    unsigned m_uiProportionCount;
+    float* m_pfProportions;
 };
+
+#if defined(_M_IX86)
+static_assert(offsetof(NiScreenLODData, m_kBound) == 0x08);
+static_assert(offsetof(NiScreenLODData, m_kWorldBound) == 0x18);
+static_assert(offsetof(NiScreenLODData, m_uiProportionCount) == 0x28);
+static_assert(offsetof(NiScreenLODData, m_pfProportions) == 0x2c);
+static_assert(sizeof(NiScreenLODData) == 0x30);
+#endif

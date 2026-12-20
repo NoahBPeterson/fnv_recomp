@@ -1,3 +1,5 @@
+#include "../../include/BSShaderLevels.h"
+#include "../../include/NiUpdateData.h"
 // bsshader/debugshader.cpp: BloodSplatterBeamShader, SpeedTreeFrondShaderX, DebugShaderLoader, DebugShaderInit and more (15 functions)
 #include "../../include/BSShaderFactories.h"
 #include "NiRefObject_inline.h"
@@ -64,16 +66,6 @@ inline void NiD3DShaderConstantMap::IncRefCount()
 inline void NiD3DShaderConstantMap::DecRefCount()
 {
     NiRefObject::DecRefCount();
-}
-
-inline void NiD3DPass::SetVertexShader(NiD3DVertexShader* pkVertexShader)
-{
-    m_spVertexShader = pkVertexShader;
-}
-
-inline void NiD3DPass::SetPixelShader(NiD3DPixelShader* pkPixelShader)
-{
-    m_spPixelShader = pkPixelShader;
 }
 
 inline void NiD3DPass::SetRenderState(unsigned int state, unsigned int value, bool save)
@@ -188,9 +180,8 @@ struct FUN_00bd3f80_shell
 {
     void SpeedTreeBranchShader_ReloadShaders();
 };
-extern int _fnv_particle_shader_renderer_level;
 typedef void(__thiscall* FUN_00bd3f80_Fn)(FUN_00bd3f80_shell*);
-// Calls virtual slots 81 and 87 on this, and slot 88 when _fnv_particle_shader_renderer_level is at least 2.
+// Calls virtual slots 81 and 87 on this, and slot 88 when BSShaderLevels::renderer is at least 2.
 // @fnv 0x00bd3f80
 // src: XBOX_RETAIL_PDB 0x00bd3f80
 // pdb: SpeedTreeBranchShader::ReloadShaders | SpeedTreeBranchShader.obj | retail, object-file gap fill, high
@@ -198,7 +189,7 @@ void FUN_00bd3f80_shell::SpeedTreeBranchShader_ReloadShaders()
 {
     ((FUN_00bd3f80_Fn*)*(void***)this)[81](this);
     ((FUN_00bd3f80_Fn*)*(void***)this)[87](this);
-    if (_fnv_particle_shader_renderer_level >= 2)
+    if (BSShaderLevels::renderer >= 2)
         ((FUN_00bd3f80_Fn*)*(void***)this)[88](this);
 }
 
@@ -432,7 +423,7 @@ void SpeedTreeFrondShaderX::SpeedTreeFrondShader_LoadShaders()
     }
 
     const char* pPixelProfile = NiD3DGPUProgramCache::GetPixelShaderProfile(true);
-    if (_fnv_particle_shader_renderer_level >= 2)
+    if (BSShaderLevels::renderer >= 2)
     {
         for (int i = 0; i < 2; i++)
         {
@@ -510,20 +501,6 @@ void DebugShaderLoader::LoadDebugShaders()
     m_spPixelShaderVariants[1] = FUN_00be1750(path, maskedPixelDesc.kMacros, profile, name);
 }
 
-struct QuadUpdate
-{
-    float time;
-    bool updateControllers;
-    bool isMultiThreaded;
-    bool updateGeomorphs;
-    bool updateShadow;
-    bool updateCollision;
-    QuadUpdate()
-        : time(0.0f), updateControllers(false), isMultiThreaded(false), updateGeomorphs(false), updateShadow(false),
-          updateCollision(false)
-    {}
-};
-
 inline bool InsertScreenElement(NiScreenElements* geometry, int a, int b, int c)
 {
     return geometry->GetData()->Insert(a, b, c);
@@ -561,14 +538,14 @@ extern const float DAT_011ae620;
 bool DebugShaderInit::DebugShader_Initialize()
 {
     bool result = FUN_00be0870();
-    QuadUpdate update;
+    NiUpdateData update(0.0f, false, false);
     m_pMenuBackgroundScreenGeometry = new NiScreenElements(new NiScreenElementsData(false, false, 1, 1, 1, 4, 1, 2, 1));
     InsertScreenElement(m_pMenuBackgroundScreenGeometry.m_pObject, 4, 0, 0);
     SetScreenElementRectangle(m_pMenuBackgroundScreenGeometry.m_pObject, 0, -1.0f, 1.0f, 2.0f, -2.0f);
     SetScreenElementTexture(m_pMenuBackgroundScreenGeometry.m_pObject, 0, 0, 0.0f, 0.0f, 1.0f, 1.0f);
     FinishScreenElement(m_pMenuBackgroundScreenGeometry.m_pObject);
-    m_pMenuBackgroundScreenGeometry.m_pObject->UpdateProperties();
-    GetNiScreenElements()->Update(&update);
+    m_pMenuBackgroundScreenGeometry.m_pObject->NiAVObject::UpdateProperties();
+    GetNiScreenElements()->NiAVObject::Update(update);
     if (!m_spPixelConstantMap.m_pObject)
     {
         m_spPixelConstantMap = new NiD3DShaderConstantMap(static_cast<void*>(m_pkD3DRenderer), 2);

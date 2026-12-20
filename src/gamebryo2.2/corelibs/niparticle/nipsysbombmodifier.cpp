@@ -203,9 +203,6 @@ void __fastcall SaveBombBinary(NiPSysBombModifier* modifier, void*, NiStream& kS
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 extern int DAT_010c01ec;
-extern int DAT_011a946c;
-extern int DAT_011a9470;
-extern int DAT_011a9474;
 // Calls the modifier base constructor for the manually allocated clone.
 struct ParticleModifierConstructor
 {
@@ -226,9 +223,7 @@ NiObject* NiPSysBombModifier::MakeClone(CloningProcess& process)
         ((ParticleModifierConstructor*)clone)->FUN_00c31720();
         *(void**)clone = &DAT_010c01ec;
         clone->m_pkBombObj = 0;
-        *(int*)&clone->m_kBombAxis.x = DAT_011a946c;
-        *(int*)&clone->m_kBombAxis.y = DAT_011a9470;
-        *(int*)&clone->m_kBombAxis.z = DAT_011a9474;
+        clone->m_kBombAxis = NiPoint3::UNIT_X;
         clone->m_fDecay = 0.0f;
         clone->m_fDeltaV = 0.0f;
         clone->m_eDecayType = 0;
@@ -260,7 +255,6 @@ struct BombPoint
     {
         memcpy(this, &p, sizeof(*this));
     }
-    __declspec(noalias) void Unitize_004a0c10();
     float Dot(const BombPoint& p) const
     {
         return x * p.x + y * p.y + z * p.z;
@@ -355,8 +349,9 @@ void NiPSysBombModifier::Update_00c2e670(float fTime, NiPSysData* pkData)
         ((const NiTransform&)kTargetInv).FUN_0062c250(&kBombToTarget, kBombWorld);
 
         kTargetCenter = kBombToTarget.m_Translate;
-        kBombAxis = ((const NiMatrix3&)kBombToTarget.m_Rotate).operator*(m_kBombAxis);
-        kBombAxis.Unitize_004a0c10();
+        NiPoint3 rotatedAxis = kBombToTarget.m_Rotate * m_kBombAxis;
+        rotatedAxis.Unitize_004a0c10();
+        kBombAxis = rotatedAxis;
     }
 
     for (unsigned short i = 0; i < pkData->m_usActive; ++i)

@@ -1,3 +1,7 @@
+#include "../../../../include/NiFloatKey.h"
+#include "../../../../include/NiMathTolerance.h"
+#include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/NiPathInterpolator.h"
 #include "../../../../include/NiKeyBasedInterpolator.h"
 #include "../../../../include/NiFloatData.h"
@@ -263,12 +267,10 @@ bool NiPathInterpolator::RegisterStreamables_00a3dcc0(void* pkStream)
 inline void* operator new(unsigned int, void* p) { return p; }
 
 // @fnv 0x00a3f4b0
-void* __cdecl CreateA51BF0Base()
+NiObject* __cdecl NiPathInterpolator::CreateObject()
 {
-    void* p = NiObject::operator new(0x5c);
-    if (p)
-        return ::new (p) NiPathInterpolator(0, 0);
-    return 0;
+    void* storage = NiMemObject::operator new(sizeof(NiPathInterpolator));
+    return storage ? new (storage) NiPathInterpolator(nullptr, nullptr) : nullptr;
 }
 
 extern float DAT_01097170;
@@ -620,8 +622,6 @@ void NiPathInterpolator::FindKeyPair(float fTime, unsigned int& ruiKey0, unsigne
 }
 
 static const float kNegMax = -3.402823466e+38f;
-extern const NiPoint3 DAT_011a9424;
-extern NiQuaternion DAT_011f4208;
 
 // @fnv 0x00a3f060
 // pdb: NiPathInterpolator::NiPathInterpolator | NiPathInterpolator.obj | retail, upstream name already matches, high
@@ -629,10 +629,10 @@ extern NiQuaternion DAT_011f4208;
 __declspec(noinline) NiPathInterpolator::NiPathInterpolator(NiPosData* pkPathData, NiFloatData* pkPctData)
     : m_spPathData(pkPathData),
       m_spPctData((IncrementPathPointer(m_spPathData), pkPctData)),
-      m_kRotation((IncrementPathPointer((NiFloatData*)m_spPctData), DAT_011f4208)),
+      m_kRotation((IncrementPathPointer((NiFloatData*)m_spPctData), NiInterpolator::INVALID_QUATERNION)),
       m_kPosition()
 {
-    memcpy(&m_kPosition, &DAT_011a9424, sizeof(m_kPosition));
+    m_kPosition = NiInterpolator::INVALID_POINT3;
     m_fMaxBankAngle = 0.0f;
     m_fSmoothing = 0.0f;
     m_fPathLength = 0.0f;
@@ -771,9 +771,6 @@ inline void NiQuatTransform::MakeInvalid()
     m_fScale = qy = m_kTranslate = kInvalidValue;
 }
 
-float InterpolateKey(float fTime, void* pkKeys, int eType, unsigned int uiNumKeys, unsigned int& uiLastIdx,
-                     unsigned char ucSize);
-
 // The shared declaration lacks the original no-alias call annotation.
 struct PathKeySearch
 {
@@ -791,7 +788,7 @@ bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET* pkTarget, NiQ
     NiQuatTransform& kValue = arValue;
     if (!TimeHasChanged(fTime))
     {
-        if (PointEquals(m_kPosition, DAT_011a9424))
+        if (PointEquals(m_kPosition, NiInterpolator::INVALID_POINT3))
         {
             kValue.MakeInvalid();
             return false;
@@ -820,7 +817,8 @@ bool NiPathInterpolator::UpdateTransform(float fTime, NiObjectNET* pkTarget, NiQ
         pkPathKeys = m_spPathData->m_pkKeys;
     if (!pkPathKeys)
         return false;
-    float fPct = InterpolateKey(fTime, pkKeys, eType, uiNumKeys, m_uiPercentKeyCount, ucSize);
+    float fPct = NiFloatKey::InterpolatePosition(fTime, pkKeys,
+        static_cast<NiAnimationKey::KeyType>(eType), uiNumKeys, m_uiPercentKeyCount, ucSize);
 
     int iI1, iI2;
     ((PathKeySearch*)this)->FindKeyPair(fPct, iI1, iI2, fPct);
@@ -920,14 +918,8 @@ struct FV3
         v.z = -z;
         return v;
     }
-    void __thiscall Unitize_004a0c10();
     FV3 __thiscall FUN_004b3800(const FV3&) const;
     FV3 __thiscall FUN_00439e90(const FV3&) const;
-};
-struct PathBasis
-{
-    float x, y, z;
-    FV3 __thiscall FUN_0053d1a0(const FV3&) const;
 };
 struct PathBlend
 {
@@ -935,7 +927,6 @@ struct PathBlend
 };
 extern char DAT_011a9448;
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
-extern PathBasis DAT_011a9484;
 extern float DAT_011f3e40;
 extern unsigned int DAT_011f3e44;
 extern float DAT_01097304;
@@ -945,19 +936,6 @@ extern "C" double __cdecl atan(double);
 extern void __cdecl ComputeFrenetFrame(float, MyPosKey*, MyPosKey*, unsigned int, FV3*, FV3*, FV3*, float*);
 extern FV3 __cdecl FUN_004a3760(float, const FV3&);
 
-extern "C" double __cdecl sqrt(double);
-extern double DAT_01017cf8;
-__declspec(noinline) FV3 PathBasis::FUN_0053d1a0(const FV3& pt) const
-{
-    FV3 cross(y * pt.z - z * pt.y, z * pt.x - x * pt.z, x * pt.y - y * pt.x);
-    float length = float(sqrt(cross.x * cross.x + cross.y * cross.y + cross.z * cross.z));
-    if (length > DAT_01017cf8)
-    {
-        float inv = 1.0f / length;
-        return FV3(cross.x * inv, cross.y * inv, cross.z * inv);
-    }
-    return FV3(0.0f, 0.0f, 0.0f);
-}
 
 // Computes the path basis matrix at a given time by interpolating position, tangent, and curvature, applying m_fLastPercent, axis, and bank adjustments.
 // @fnv 0x00a3de50
@@ -1010,7 +988,7 @@ void __thiscall NiPathInterpolator::CalcRefFrame(unsigned int ui1, unsigned int 
                                            type, &vOtherPos, &vOtherTangent, &normal, &otherCurvature);
                         vTangent =
                             FUN_004a3760(firstWeight, vTangent).FUN_00439e90(FUN_004a3760(secondWeight, vOtherTangent));
-                        vTangent.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(vTangent.x, vTangent.y, vTangent.z);
                         curvature = firstWeight * curvature + secondWeight * otherCurvature;
                         normal = vPosition.FUN_004b3800(vTangent);
                     }
@@ -1034,7 +1012,7 @@ void __thiscall NiPathInterpolator::CalcRefFrame(unsigned int ui1, unsigned int 
                                            &otherCurvature);
                         vTangent =
                             FUN_004a3760(firstWeight, vTangent).FUN_00439e90(FUN_004a3760(secondWeight, vOtherTangent));
-                        vTangent.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(vTangent.x, vTangent.y, vTangent.z);
                         curvature = firstWeight * curvature + secondWeight * otherCurvature;
                         normal = vPosition.FUN_004b3800(vTangent);
                     }
@@ -1049,8 +1027,8 @@ void __thiscall NiPathInterpolator::CalcRefFrame(unsigned int ui1, unsigned int 
             ComputeFrenetFrame(fNormTime, GetKey(pKeys, ui1, stride), GetKey(pKeys, ui2, stride), type,
                                &vPosition, &vTangent, &normal, &curvature);
             transform.SetCol(0, (const NiPoint3&)vPosition);
-            FV3 vBasis = DAT_011a9484.FUN_0053d1a0(vPosition);
-            transform.SetCol(1, (const NiPoint3&)vBasis);
+            const NiPoint3 vBasis = NiPoint3::UNIT_Z.CrossProduct(NiPoint3(vPosition.x, vPosition.y, vPosition.z));
+            transform.SetCol(1, vBasis);
             FV3 vBinormal;
             float fCrossPosY = vPosition.y;
             float fCrossPosX = vPosition.x;

@@ -4735,11 +4735,6 @@ bool PathBuilder::BuildPathSpans(OutNodes& aOutNodes)
 }
 
 namespace fnv_006cd1f0 {
-class VectorMethods : public NiPoint3
-{
-  public:
-    NiPoint3 FUN_0053d1a0(const NiPoint3&) const;
-};
 
 class FUN_006dd0d0
 {
@@ -4771,7 +4766,6 @@ class TESWorld
     double GetCellHeightAtPosition(const NiPoint3&, void*);
 };
 extern SettingT<GameSettingCollection> DAT_011d6ef0;
-extern NiPoint3 DAT_011a9484;
 extern unsigned int DAT_011f426c;
 extern TESWorld* g_TES;
 bool __cdecl Pathing_CheckLineOfSight(const PathingLocation*, const PathingLocation*, int, void*);
@@ -4809,7 +4803,7 @@ bool PathBuilderMethods::PathBuilder_TryBuildStraightPath(PathingLocation* aStar
 
     NiPoint3 kDelta =
         ((PathingLocation*)aGoalLocation)->FUN_005c3420() - ((PathingLocation*)aStartLocation)->FUN_005c3420();
-    NiPoint3 sideOffset = ((VectorMethods*)&kDelta)->FUN_0053d1a0(DAT_011a9484) *
+    NiPoint3 sideOffset = kDelta.CrossProduct(NiPoint3::UNIT_Z) *
                           (float)((PathingRequest*)pRequest)->GetFloatAtOffset68();
 
     FUN_006dd0d0 kEndPlus(((PathingLocation*)aStartLocation)->FUN_005c3420() - sideOffset, aStartLocation);

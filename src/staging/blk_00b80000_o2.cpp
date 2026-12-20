@@ -1,3 +1,5 @@
+#include "../../include/NiPoint3Unitize.h"
+#include "../../include/NiMathTolerance.h"
 extern int DAT_010b1340;
 extern int DAT_010b1320;
 extern int DAT_010b4c68;
@@ -18,6 +20,16 @@ extern int DAT_010b6a20;
 #include "../../include/ImageSpaceTexture.h"
 #include "../../include/ImageSpaceManager.h"
 #include "../../include/ImageSpaceEffect.h"
+#include "../../include/ImageSpaceShader.h"
+#include "../../include/ImageSpacePassState.h"
+#include "../../include/NiD3DCurrentPass.h"
+#include "../../include/NiD3DPass.h"
+#include "../../include/BSRenderStateGroup.h"
+#include "../../include/BSShaderStage.h"
+#include "../../include/NiD3DGPUProgramCache.h"
+#include "../../include/NiD3DVertexShader.h"
+#include "../../include/NiD3DPixelShader.h"
+#include <stdio.h>
 
 #include "../../include/NiTPrimitiveArray.h"
 
@@ -34,21 +46,16 @@ struct DeferredTextureArrayMember {};
 #include "../../include/NiColor.h"
 #include "../../include/NiPlane.h"
 #include "../../include/NiRefObject.h"
+#include "../../include/NiTexture.h"
 #include "../../include/NiRenderer.h"
 #include "../../include/NiSphere.h"
 #include "../../include/NiUpdateData.h"
 #include "../../include/ShadowSceneLight.h"
+#include "../../include/ShadowSceneGlobals.h"
+#include "../../include/BSShaderLightingProperty.h"
+#include "../../include/BSShaderAccumulator.h"
 
-extern __declspec(thread) int g_tlsMemContext;
-inline AutoMemContext::AutoMemContext(int context)
-{
-    iOldMemContext = (MEM_CONTEXT)g_tlsMemContext;
-    g_tlsMemContext = context;
-}
-inline AutoMemContext::~AutoMemContext()
-{
-    g_tlsMemContext = iOldMemContext;
-}
+#include "fnv_native_allocator.h"
 
 // Preserve the original inlining with the shared class declarations.
 inline void NiRefObject::IncRefCount()
@@ -59,15 +66,6 @@ inline void NiRefObject::DecRefCount()
 {
     if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0)
         DeleteThis();
-}
-inline NiUpdateData::NiUpdateData()
-{
-    fTime = 0;
-    pad1 = 0;
-    pad2 = 0;
-    pad3 = 0;
-    pad4 = 0;
-    pad5 = 0;
 }
 inline NiPoint3::NiPoint3(float ax, float ay, float az) : x(ax), y(ay), z(az) {}
 inline float NiPoint3::operator*(const NiPoint3& point) const
@@ -1996,28 +1994,13 @@ FUN_00b944e0_class* __thiscall FUN_00b944e0_class::FUN_00b944e0(bool abFree)
     return this;
 }
 
-struct FUN_00b9cfd0_class
-{
-    void __thiscall AssignRefCounted(void* p);
-};
 // Replaces the ref-counted pointer at offset 0x1a0, releasing the old object and incrementing the new one's reference count.
 // @fnv 0x00b9cfd0
 // pdb: BSShaderAccumulator::SetShadowLight | ShadowSceneLight.obj | debug, call graph, medium
 // pdb params: apLight
-void __thiscall FUN_00b9cfd0_class::AssignRefCounted(void* apObject)
+void BSShaderAccumulator::SetShadowLight(ShadowSceneLight* light)
 {
-    void* old = *(void**)((char*)this + 0x1a0);
-    if (old != apObject)
-    {
-        if (old)
-        {
-            if (InterlockedDecrement((volatile long*)((char*)old + 4)) == 0)
-                ((void(__thiscall**)(void*)) * (void**)((char*)old + 0))[1](old);
-        }
-        *(void**)((char*)this + 0x1a0) = apObject;
-        if (apObject)
-            InterlockedIncrement((volatile long*)((char*)apObject + 4));
-    }
+    spShadowLight = light;
 }
 
 
@@ -2508,54 +2491,23 @@ FUN_00b943d0_class::FUN_00b943d0_class()
 }
 
 extern MemoryManager g_memoryManager;
-struct GlobalObjectO2_00b8a9e0
-{
-    ~GlobalObjectO2_00b8a9e0();
-    void* DestroyAndFree(bool);
-};
-// Runs the destructor, then deallocates this object via g_memoryManager if flag bit 0 is set, and returns this.
-// @fnv 0x00b8aaf0
-// pdb: ImageSpaceShaderParam::~ImageSpaceShaderParam | ImageSpaceShaderParam.obj | debug, object-file gap fill, medium
-void* GlobalObjectO2_00b8a9e0::DestroyAndFree(bool abFree)
-{
-    this->GlobalObjectO2_00b8a9e0::~GlobalObjectO2_00b8a9e0();
-    if (abFree & 1)
-        g_memoryManager.Deallocate(this);
-    return this;
-}
 
-__declspec(thread) int g_tls_2b4 = 59;
-struct FUN_00b8cad0_class
-{
-    void __thiscall SetValue(int value);
-};
-// Stores value at offset 0xac of this object, saving and restoring the thread-local g_tls_2b4 around the write.
+// The cell and the script retain ownership. The PC setters restore
+// the current allocation context without entering a different one.
 // @fnv 0x00b8cad0
-void __thiscall FUN_00b8cad0_class::SetValue(int value)
+void ImageSpaceManager::SetBaseParameters(const ImageSpaceModifierParameterData* data)
 {
-    int old = g_tls_2b4;
-    *(int*)((char*)this + 0xac) = value;
-    g_tls_2b4 = old;
+    const int context = FnvMemory::Context();
+    pBaseParameterData = data;
+    FnvMemory::SetContext(context);
 }
 
-extern int __tls_index;
-
-struct FUN_00b8cb00_class
-{
-    unsigned char pad_000[0xb0];
-    int m_00b0;
-    void __thiscall ImageSpaceManager_SetActiveImageSpaceParams(int value);
-};
-
-// Stores value into m_00b0 and re-reads/writes the thread-local tlsValue.
 // @fnv 0x00b8cb00
-// src: COMMUNITY 0x00b8cb00
-void FUN_00b8cb00_class::ImageSpaceManager_SetActiveImageSpaceParams(int value)
+void ImageSpaceManager::SetOverrideParameters(const ImageSpaceModifierParameterData* data)
 {
-    static __declspec(thread) volatile int tlsValue = 59;
-    int iTlsValue = tlsValue;
-    m_00b0 = value;
-    tlsValue = iTlsValue;
+    const int context = FnvMemory::Context();
+    pOverRideBaseParameterData = data;
+    FnvMemory::SetContext(context);
 }
 
 extern int DAT_010b083c;
@@ -2860,17 +2812,6 @@ void FUN_00b811f0_cls::BSShaderBloodSplatterProperty_SetClampNI(unsigned int val
     m_i68 = value;
 }
 
-class BB81200Texture;
-
-template <class T> class BB81200Pointer
-{
-  public:
-    BB81200Pointer();
-    ~BB81200Pointer();
-
-    T* m_pObject;
-};
-
 class BB81200Shader
 {
   public:
@@ -2908,7 +2849,7 @@ class FUN_00b81200_cls : public BB81200Shader
     FUN_00b81200_cls();
     virtual ~FUN_00b81200_cls();
 
-    BB81200Pointer<BB81200Texture> m_aspTextures[2];
+    NiPointer<NiTexture> m_aspTextures[2];
     int m_iFirst;
     int m_iSecond;
 };
@@ -2995,166 +2936,6 @@ void FUN_00b812b0_class::BSShaderBloodSplatterProperty_CopyMembers(FUN_00b812b0_
         }
     }
     pDest->m_68 = m_68;
-}
-
-struct InputFlag
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned char enabled;
-};
-
-extern "C" InputFlag* DAT_011ff4a0;
-extern "C" InputFlag* DAT_011ff4a4;
-extern "C" InputFlag* DAT_011ff4a8;
-extern "C" InputFlag* DAT_011ff4ac;
-extern "C" InputFlag* DAT_011ff4b0;
-extern "C" InputFlag* DAT_011ff4b4;
-extern "C" InputFlag* DAT_011ff4b8;
-extern "C" InputFlag* DAT_011ff4bc;
-extern "C" InputFlag* DAT_011ff4c0;
-extern "C" unsigned int DAT_011ff248[];
-extern "C" unsigned int DAT_011ff120[];
-extern "C" unsigned char DAT_011ff118;
-extern "C" unsigned char DAT_011ff119;
-extern "C" unsigned char DAT_011ff11a;
-extern "C" unsigned char DAT_011ff110;
-extern "C" unsigned char DAT_011ff111;
-extern "C" unsigned char DAT_011ff112;
-extern "C" unsigned char DAT_011ff113;
-extern "C" unsigned char DAT_011ff114;
-extern "C" unsigned char DAT_011ff115;
-
-// @fnv 0x00b815e0
-void __cdecl UpdateInputFlags(int index)
-{
-    if (DAT_011ff4a0)
-        DAT_011ff4a0->enabled = 1;
-    DAT_011ff118 = (DAT_011ff248[index] >> 1) & 1;
-
-    if (DAT_011ff4a4)
-        DAT_011ff4a4->enabled = 1;
-    DAT_011ff119 = (DAT_011ff248[index] >> 2) & 1;
-
-    if (DAT_011ff4a8)
-        DAT_011ff4a8->enabled = 1;
-    DAT_011ff11a = (DAT_011ff248[index] >> 3) & 1;
-
-    if (DAT_011ff4ac)
-        DAT_011ff4ac->enabled = (DAT_011ff120[index] >> 1) & 1;
-    DAT_011ff110 = (DAT_011ff120[index] >> 1) & 1;
-
-    if (DAT_011ff4b0)
-        DAT_011ff4b0->enabled = (DAT_011ff120[index] >> 2) & 1;
-    DAT_011ff111 = (DAT_011ff120[index] >> 2) & 1;
-
-    if (DAT_011ff4b4)
-        DAT_011ff4b4->enabled = (DAT_011ff120[index] >> 3) & 1;
-    DAT_011ff112 = (DAT_011ff120[index] >> 3) & 1;
-
-    if (DAT_011ff4b8)
-        DAT_011ff4b8->enabled = (DAT_011ff120[index] >> 4) & 1;
-    DAT_011ff113 = (DAT_011ff120[index] >> 4) & 1;
-
-    if (DAT_011ff4bc)
-        DAT_011ff4bc->enabled = (DAT_011ff120[index] >> 5) & 1;
-    DAT_011ff114 = (DAT_011ff120[index] >> 5) & 1;
-
-    if (DAT_011ff4c0)
-        DAT_011ff4c0->enabled = (DAT_011ff120[index] >> 6) & 1;
-    DAT_011ff115 = (DAT_011ff120[index] >> 6) & 1;
-}
-
-struct FUN_00b81730_class
-{
-    virtual void f00();
-    virtual void f01();
-    virtual void f02();
-    virtual void f03();
-    virtual void f04();
-    virtual void f05();
-    virtual void f06();
-    virtual void f07();
-    virtual void f08();
-    virtual void f09();
-    virtual void f10();
-    virtual void f11();
-    virtual void f12();
-    virtual void f13();
-    virtual void f14();
-    virtual void f15();
-    virtual void f16();
-    virtual void f17();
-    virtual void f18();
-    virtual void f19();
-    virtual void f20();
-    virtual void f21();
-    virtual void f22();
-    virtual void f23();
-    virtual void f24();
-    virtual void f25();
-    virtual void f26();
-    virtual void f27();
-    virtual void f28();
-    virtual void f29();
-    virtual void f30();
-    virtual void f31();
-    virtual void f32();
-    virtual void f33();
-    virtual void f34();
-    virtual void f35();
-    virtual void f36();
-    virtual void f37();
-    virtual void f38();
-    virtual void f39();
-    virtual void f40();
-    virtual void f41();
-    virtual void f42();
-    virtual void f43();
-    virtual void f44();
-    virtual void f45();
-    virtual void f46();
-    virtual void f47();
-    virtual void f48();
-    virtual void f49();
-    virtual void f50();
-    virtual void f51();
-    virtual void f52();
-    virtual void f53();
-    virtual void f54();
-    virtual void f55();
-    virtual void f56();
-    virtual void f57();
-    virtual void f58();
-    virtual void f59();
-    virtual void f60();
-    virtual void f61();
-    virtual void f62();
-    virtual void f63();
-    virtual void f64();
-    virtual void f65();
-    virtual void f66();
-    virtual void f67();
-    virtual void f68();
-    virtual void f69();
-    virtual void f70();
-    virtual void f71();
-    virtual void f72();
-    virtual void f73();
-    virtual void call(int value);
-
-    int m_68[26];
-    int m_6c[74];
-
-    void CallAll();
-};
-
-// Calls call on each of the 74 entries in m_6c.
-// @fnv 0x00b81730
-void FUN_00b81730_class::CallAll()
-{
-    for (int i = 0; i < 74; ++i)
-        call(m_6c[i]);
 }
 
 extern double DAT_01011588;
@@ -3389,40 +3170,25 @@ void B8C690Shader::ClearTextures()
     m_spTexture3 = 0;
 }
 
-extern __declspec(thread) int g_tls_2b4;
-struct FUN_00b8cc20_class
-{
-    void __thiscall AccumulateComponentValues(int mode, int component, const float* values, float scale);
-};
-// Saves the TLS context, sets it to 39, and for two entries adds values[index]*scale into a component offset of this, then restores the context.
+// Weather modifiers supply a multiplier and an offset. The x87
+// multiply/add does not narrow the product before the final store.
 // @fnv 0x00b8cc20
-// pdb: ImageSpaceManager::ApplyParamModifier | ImageSpaceManager.obj | retail, object-file run extension, low
-// pdb params: aeEffect, uiParam, afValue, afStrength
-// pdb locals: pftarget, fdelta, tempMemContext, fval, i
-void __thiscall FUN_00b8cc20_class::AccumulateComponentValues(int mode, int component, const float* values, float scale)
+void ImageSpaceManager::AccumulateComponentValues(int mode, int component, const float* values, float scale)
 {
-    int previousContext = g_tls_2b4;
-    g_tls_2b4 = 39;
-    int index = 0;
-    float* destination = (float*)((char*)this + component * 4 + 0xb4);
-    do
+    ::AutoMemContext context(39);
+    for (int i = 0; i != 2; ++i)
     {
+        auto& data = WeatherParameterData[i];
+        float* target;
         switch (mode)
         {
-        case 0:
-            destination[15] += values[index] * scale;
-            break;
-        case 1:
-            destination[0] += values[index] * scale;
-            break;
-        case 3:
-            destination[25] += values[index] * scale;
-            break;
+        case 0: target = data.m_afSecondParameterSet; break;
+        case 1: target = data.m_afFirstParameterSet; break;
+        case 3: target = data.m_afColorAndAlphaParameters; break;
+        default: continue;
         }
-        ++index;
-        destination += 38;
-    } while (index < 2);
-    g_tls_2b4 = previousContext;
+        target[component] = static_cast<float>(static_cast<double>(values[i]) * scale + target[component]);
+    }
 }
 
 extern int DAT_010b0158;
@@ -5207,239 +4973,170 @@ void B8F080ImageSpaceEffect::ImageSpaceShaderCopyRenderTarget1_ReloadShaders()
     SetupShaders();
 }
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b8f220_cls
+inline void NiD3DVertexShader::IncRefCount() { NiRefObject::IncRefCount(); }
+inline void NiD3DVertexShader::DecRefCount() { NiRefObject::DecRefCount(); }
+inline void NiD3DPixelShader::IncRefCount() { NiRefObject::IncRefCount(); }
+inline void NiD3DPixelShader::DecRefCount() { NiRefObject::DecRefCount(); }
+
+// @fnv 0x00c03ae0
+// pdb: ImageSpaceShader::LoadShaders | ImageSpaceShader.obj | retail, string-set bridge, high
+void ImageSpaceShader::LoadShaders(const Descriptor& vertex, const Descriptor& pixel, const char* name,
+                                   const char* vertexProfile, const char* pixelProfile)
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderStencilCopy_ReloadShaders();
+    char path[260], cacheName[260];
+    GetShaderPath(vertex.pcPath, path);
+    sprintf_s(cacheName, sizeof(cacheName), "IS%s.vso", name);
+    m_vertex = CompileVertexShader(path, vertex.kMacros, vertexProfile, cacheName);
+
+    if (pixelProfile)
+    {
+        GetShaderPath(pixel.pcPath, path);
+        sprintf_s(cacheName, sizeof(cacheName), "IS%s.pso", name);
+        m_pixel = CompilePixelShader(path, pixel.kMacros, pixelProfile, cacheName);
+    }
+    else
+    {
+        m_pixel = nullptr;
+    }
+}
+
+namespace ImageSpacePassState
+{
+    unsigned char useWaterStencil = 1;
+    int stencilReference = 0x80;
+}
+
+// @fnv 0x00c03d70
+void ImageSpaceShader::SetRenderPass(unsigned int)
+{
+    DAT_0126f74c = spPass[0].m_pObject;
+}
+
+bool ImageSpaceShader::BuildPass(AddressMode mode, bool publish)
+{
+    StagePtr stage(nullptr);
+    NiD3DPass::CreateD3DPass(spPass[0]);
+    // Setup uses allocated texture slots (+9C), not the live extent (+9E).
+    for (unsigned int i = 0; i < pTextures.m_usMaxSize; ++i)
+    {
+        AssignStageFromPool(stage.m_p);
+        const bool wrap = mode == AddressMode::Wrap ||
+            (mode == AddressMode::WrapLast && i >= pTextures.m_usMaxSize - 1u);
+        ConfigureBeamStage(stage.m_p, i, wrap ? 1u : 3u, 2, true);
+        auto* pass = spPass[0].m_pObject;
+        pass->NiD3DPass_SetStage(pass->m_uiCurrentStage, stage.m_p);
+    }
+
+    const auto& pass = spPass[0];
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(7, 0, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(14, 0, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(27, 0, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(15, 0, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(168, 15, true);
+    SetPassStates();
+    pass.m_pObject->SetVertexShader(m_vertex.m_pObject);
+    pass.m_pObject->SetPixelShader(m_pixel.m_pObject);
+    if (publish)
+        DAT_0126f74c = pass.m_pObject;
+    return true;
+}
+
+// @fnv 0x00c04120
+bool ImageSpaceShader::SetupPasses()
+{
+    return BuildPass(AddressMode::Clamp, true);
+}
+
+// @fnv 0x00b91f90
+bool ImageSpaceShaderNoise::SetupPasses()
+{
+    return BuildPass(AddressMode::Wrap, true);
+}
+
+// @fnv 0x00b93420
+bool ImageSpaceShaderFFTWrap::SetupPasses()
+{
+    return BuildPass(AddressMode::Wrap, false);
+}
+
+// @fnv 0x00b93750
+bool ImageSpaceShaderFFTWrapLast::SetupPasses()
+{
+    return BuildPass(AddressMode::WrapLast, false);
+}
+
+// Slot 84 is a shared bare return at 00A29680 unless overridden.
+void ImageSpaceShader::SetPassStates()
+{
+}
+
+// @fnv 0x00b92d20
+void ImageSpaceShaderWading::SetPassStates()
+{
+    if (ImageSpacePassState::useWaterStencil)
+    {
+        const auto& pass = spPass[0];
+        pass.m_pObject->GetRenderStateGroup()->SetRenderState(52, 1, true);
+        pass.m_pObject->GetRenderStateGroup()->SetRenderState(56, 3, true);
+        pass.m_pObject->GetRenderStateGroup()->SetRenderState(57, 1, true);
+    }
+}
+
+class ImageSpaceShaderStencilCopy : public ImageSpaceShader
+{
+public:
+    void Reinitialize() override;
+    void SetPassStates() override;
 };
+
+// @fnv 0x00b8f2f0
+void ImageSpaceShaderStencilCopy::SetPassStates()
+{
+    const auto& pass = spPass[0];
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(52, 1, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(56, 4, true);
+    const int reference = ImageSpacePassState::stencilReference;
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(57, reference, true);
+}
+
 // @fnv 0x00b8f220
 // src: XBOX_RETAIL_PDB 0x00b8f220
 // pdb: ImageSpaceShaderStencilCopy::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b8f220_cls::ImageSpaceShaderStencilCopy_ReloadShaders()
+void ImageSpaceShaderStencilCopy::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    FUN_00ec61c0(&f[0x15], 0, 0x44);
-    f[0] = (unsigned int)"imagespace\\1x\\p\\copy.p.hlsl";
-    f[1] = 0;
-    FUN_00ec61c0(&f[2], 0, 0x44);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "STENCILCOPY", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\1x\\p\\copy.p.hlsl", {}};
+    LoadShaders(vertex, pixel, "STENCILCOPY", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern char DAT_01011584;
-extern "C" void FUN_00ec61c0(void* p, unsigned int v, unsigned int n);
-extern "C" int FUN_00b4f380(int a);
-
-struct FUN_00b8f3d0_frame
+class ImageSpaceShaderStencilCopyNoTextureNoDepth : public ImageSpaceShader
 {
-    const char* unk00;
-    const char* unk04;
-    const char* unk08;
-    unsigned int unk0C;
-    unsigned int unk10[15];
-    const char* unk4C;
-    unsigned int unk50;
-    unsigned int unk54[17];
+public:
+    void Reinitialize() override;
+    void SetPassStates() override;
 };
 
-class FUN_00b8f3d0_cls
+// @fnv 0x00b8f4b0
+void ImageSpaceShaderStencilCopyNoTextureNoDepth::SetPassStates()
 {
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0A();
-    virtual void v0B();
-    virtual void v0C();
-    virtual void v0D();
-    virtual void v0E();
-    virtual void v0F();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1A();
-    virtual void v1B();
-    virtual void v1C();
-    virtual void v1D();
-    virtual void v1E();
-    virtual void v1F();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2A();
-    virtual void v2B();
-    virtual void v2C();
-    virtual void v2D();
-    virtual void v2E();
-    virtual void v2F();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3A();
-    virtual void v3B();
-    virtual void v3C();
-    virtual void v3D();
-    virtual void v3E();
-    virtual void v3F();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4A();
-    virtual void v4B();
-    virtual void v4C();
-    virtual void v4D();
-    virtual void v4E();
-    virtual void v4F(void* a, void* b, const char* c, const char* d, unsigned int e);
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    void ImageSpaceShaderStencilCopyNoTextureNoDepth_ReloadShaders();
-};
+    const auto& pass = spPass[0];
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(14, 0, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(52, 1, true);
+    pass.m_pObject->GetRenderStateGroup()->SetRenderState(56, 3, true);
+}
 
-// Builds a shader parameter frame with base/copy HLSL paths and NOTEX, then calls v4F with "STENCILCOPYNOTEXNODEPTH" and vs_1_1.
 // @fnv 0x00b8f3d0
 // src: XBOX_RETAIL_PDB 0x00b8f3d0
 // pdb: ImageSpaceShaderStencilCopyNoTextureNoDepth::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b8f3d0_cls::ImageSpaceShaderStencilCopyNoTextureNoDepth_ReloadShaders()
+void ImageSpaceShaderStencilCopyNoTextureNoDepth::Reinitialize()
 {
-    FUN_00b8f3d0_frame f;
-    f.unk4C = "imagespace\\1x\\v\\base.v.hlsl";
-    f.unk50 = 0;
-    FUN_00ec61c0((char*)&f + 0x54, 0, 0x44);
-    f.unk00 = "imagespace\\1x\\p\\copy.p.hlsl";
-    f.unk04 = "NOTEX";
-    f.unk08 = (const char*)&DAT_01011584;
-    f.unk0C = 0;
-    FUN_00ec61c0((char*)&f + 0x10, 0, 0x3c);
-    unsigned int r = FUN_00b4f380(1);
-    this->v4F(&f.unk4C, &f, "STENCILCOPYNOTEXNODEPTH", "vs_1_1", r);
-    this->v53();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\1x\\p\\copy.p.hlsl", {{"NOTEX", ""}}};
+    LoadShaders(vertex, pixel, "STENCILCOPYNOTEXNODEPTH", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
 extern char DAT_01011584;
@@ -6697,136 +6394,22 @@ FUN_00b91a40::FUN_00b91a40()
     reinterpret_cast<NiTPrimitiveArray<::ImageSpaceTexture*>*>(&textures)->SetSize(2);
 }
 
-extern "C" void* fnv_zlib_memset(void* dst, int c, int n);
-
-struct B91AB0Macro
+class ImageSpaceShaderMenuUnpack : public ImageSpaceShader
 {
-    const char* m_pcName;
-    const char* m_pcDefinition;
+public:
+    void Reinitialize() override;
 };
 
-struct B91AB0ShaderFile
-{
-    const char* m_pcFile;
-    B91AB0Macro m_akMacros[9];
-};
-
-class B91AB0GPUProgramCache
-{
-  public:
-    static const char* GetPixelShaderProfile(bool bHighest);
-};
-
-class B91AB0ImageSpaceEffect
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void vfunc3F();
-    virtual void vfunc40();
-    virtual void vfunc41();
-    virtual void vfunc42();
-    virtual void vfunc43();
-    virtual void vfunc44();
-    virtual void vfunc45();
-    virtual void vfunc46();
-    virtual void vfunc47();
-    virtual void vfunc48();
-    virtual void vfunc49();
-    virtual void vfunc4A();
-    virtual void vfunc4B();
-    virtual void vfunc4C();
-    virtual void vfunc4D();
-    virtual void vfunc4E();
-    virtual void CreateShaders(B91AB0ShaderFile* pkVertex, B91AB0ShaderFile* pkPixel, const char* pcName,
-                               const char* pcVSVersion, const char* pcPSVersion);
-    virtual void vfunc50();
-    virtual void vfunc51();
-    virtual void vfunc52();
-    virtual void SetupShaders();
-
-    void ImageSpaceShaderMenuUnpack_ReloadShaders();
-};
-
-// Builds vertex and pixel shader file descriptors for COPYUNPACK, gets the pixel shader profile, then calls CreateShaders and SetupShaders.
 // @fnv 0x00b91ab0
 // src: XBOX_RETAIL_PDB 0x00b91ab0
 // pdb: ImageSpaceShaderMenuUnpack::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B91AB0ImageSpaceEffect::ImageSpaceShaderMenuUnpack_ReloadShaders()
+void ImageSpaceShaderMenuUnpack::Reinitialize()
 {
-    B91AB0ShaderFile kVertexDelta;
-    kVertexDelta.m_pcFile = "imagespace\\1x\\v\\base.v.hlsl";
-    kVertexDelta.m_akMacros[0].m_pcName = 0;
-    fnv_zlib_memset(&kVertexDelta.m_akMacros[0].m_pcDefinition, 0, sizeof(kVertexDelta) - 8);
-    B91AB0ShaderFile kPixel;
-    kPixel.m_pcFile = "imagespace\\1x\\p\\copy.p.hlsl";
-    kPixel.m_akMacros[0].m_pcName = 0;
-    fnv_zlib_memset(&kPixel.m_akMacros[0].m_pcDefinition, 0, sizeof(kPixel) - 8);
-    const char* pcPSVersion = B91AB0GPUProgramCache::GetPixelShaderProfile(true);
-    CreateShaders(&kVertexDelta, &kPixel, "COPYUNPACK", "vs_1_1", pcPSVersion);
-    SetupShaders();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\1x\\p\\copy.p.hlsl", {}};
+    LoadShaders(vertex, pixel, "COPYUNPACK", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
 namespace fnv_00b91bf0 {
@@ -6974,228 +6557,40 @@ void __thiscall FUN_00b91bf0_Object::ImageSpaceShaderMotionBlur_ReloadShaders()
 }
 }  // namespace fnv_00b91bf0
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b91d60_cls
+class ImageSpaceShaderNoiseScrollAndBlend : public ImageSpaceShaderNoise
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderNoiseScrollAndBlend_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
+
 // @fnv 0x00b91d60
 // src: XBOX_RETAIL_PDB 0x00b91d60
 // pdb: ImageSpaceShaderNoiseScrollAndBlend::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b91d60_cls::ImageSpaceShaderNoiseScrollAndBlend_ReloadShaders()
+void ImageSpaceShaderNoiseScrollAndBlend::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"imagespace\\2x\\p\\noise_P20.p.hlsl";
-    f[1] = (unsigned int)"SCROLL_AND_BLEND";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "NOISESCROLLANDBLEND", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\2x\\p\\noise_P20.p.hlsl", {{"SCROLL_AND_BLEND", nullptr}}};
+    LoadShaders(vertex, pixel, "NOISESCROLLANDBLEND", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b91eb0_cls
+class ImageSpaceShaderNoiseNormalmap : public ImageSpaceShaderNoise
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderNoiseNormalmap_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
+
 // @fnv 0x00b91eb0
 // src: XBOX_RETAIL_PDB 0x00b91eb0
 // pdb: ImageSpaceShaderNoiseNormalmap::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b91eb0_cls::ImageSpaceShaderNoiseNormalmap_ReloadShaders()
+void ImageSpaceShaderNoiseNormalmap::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"imagespace\\2x\\p\\noise_P20.p.hlsl";
-    f[1] = (unsigned int)"NORMALMAP";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "NOISENORMALMAP", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\2x\\p\\noise_P20.p.hlsl", {{"NORMALMAP", nullptr}}};
+    LoadShaders(vertex, pixel, "NOISENORMALMAP", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
 namespace fnv_00b921f0 {
@@ -7417,70 +6812,23 @@ FUN_00b922d0::FUN_00b922d0()
     m_spD0 = DAT_011f9520;
 }
 
-namespace fnv_00b92390 {
-extern "C" char DAT_010b5ad4;
-extern "C" char DAT_010b33c4;
-extern "C" char DAT_01011584;
-extern "C" char DAT_010b0820;
-extern "C" char DAT_010b5acc;
-extern "C" char DAT_010a93ec;
-extern "C" int __cdecl FUN_00b4f380(int value);
-extern "C" void* __cdecl FUN_00ec61c0(void* destination, int value, unsigned int size);
-
-struct ShaderConstants
+class ImageSpaceShaderTextureMask : public ImageSpaceShader
 {
-    unsigned int value00, value01, value02, value03, value04;
-    unsigned int value05, value06, value07, value08, value09;
-    unsigned int value10, value11, value12, value13, value14;
+public:
+    void Reinitialize() override;
 };
-
-struct ShaderPassParameters
-{
-    const void* shader;
-    const void* renderer;
-    const void* state;
-    unsigned int mode;
-    ShaderConstants constants;
-};
-
-struct ShaderEffect
-{
-    void** vtable;
-    void __thiscall ImageSpaceShaderTextureMask_ReloadShaders();
-};
-
-typedef void(__thiscall* ConfigureEffect)(ShaderEffect*, ShaderPassParameters*, ShaderPassParameters*, const void*,
-                                          const void*, int);
-typedef void(__thiscall* FinalizeEffect)(ShaderEffect*);
 
 // @fnv 0x00b92390
 // src: XBOX_RETAIL_PDB 0x00b92390
 // pdb: ImageSpaceShaderTextureMask::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void __thiscall ShaderEffect::ImageSpaceShaderTextureMask_ReloadShaders()
+void ImageSpaceShaderTextureMask::Reinitialize()
 {
-    ShaderPassParameters first;
-    first.shader = &DAT_010b5ad4;
-    first.renderer = &DAT_010b33c4;
-    first.state = &DAT_01011584;
-    first.mode = 0;
-    FUN_00ec61c0(&first.constants, 0, sizeof(first.constants));
-
-    ShaderPassParameters second;
-    second.shader = &DAT_010b0820;
-    second.renderer = &DAT_010b33c4;
-    second.state = &DAT_01011584;
-    second.mode = 0;
-    FUN_00ec61c0(&second.constants, 0, sizeof(second.constants));
-
-    int enabled = FUN_00b4f380(1);
-    ConfigureEffect configure = (ConfigureEffect)vtable[0x13c / 4];
-    configure(this, &first, &second, &DAT_010b5acc, &DAT_010a93ec, enabled);
-
-    FinalizeEffect finalize = (FinalizeEffect)vtable[0x14c / 4];
-    finalize(this);
+    const Descriptor vertex = {"imagespace\\1x\\v\\copy.v.hlsl", {{"MASK", ""}}};
+    const Descriptor pixel = {"imagespace\\1x\\p\\copy.p.hlsl", {{"MASK", ""}}};
+    LoadShaders(vertex, pixel, "TEXMASK", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
-}  // namespace fnv_00b92390
 
 struct SpawnRef_b7231
 {
@@ -7576,2864 +6924,347 @@ class FUN_00b92450_cls : public SpawnPrimary_b7231, public SpawnSecondary_b7231
 FUN_00b92450_cls::~FUN_00b92450_cls()
 {}
 
-extern "C" void* fnv_zlib_memset(void* dst, int c, int n);
-
-struct B92700Macro
+class ImageSpaceShaderWaterDisplacementClearSimulation : public ImageSpaceShader
 {
-    const char* m_pcName;
-    const char* m_pcDefinition;
+public:
+    void Reinitialize() override;
 };
 
-struct B92700ShaderFile
-{
-    const char* m_pcFile;
-    B92700Macro m_akMacros[9];
-};
-
-class B92700GPUProgramCache
-{
-  public:
-    static const char* GetPixelShaderProfile(bool bHighest);
-};
-
-class B92700WaterEffect
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void vfunc3F();
-    virtual void vfunc40();
-    virtual void vfunc41();
-    virtual void vfunc42();
-    virtual void vfunc43();
-    virtual void vfunc44();
-    virtual void vfunc45();
-    virtual void vfunc46();
-    virtual void vfunc47();
-    virtual void vfunc48();
-    virtual void vfunc49();
-    virtual void vfunc4A();
-    virtual void vfunc4B();
-    virtual void vfunc4C();
-    virtual void vfunc4D();
-    virtual void vfunc4E();
-    virtual void CreateShaders(B92700ShaderFile* pkVertex, B92700ShaderFile* pkPixel, const char* pcName,
-                               const char* pcVSVersion, const char* pcPSVersion);
-    virtual void vfunc50();
-    virtual void vfunc51();
-    virtual void vfunc52();
-    virtual void SetupShaders();
-
-    void ImageSpaceShaderWaterDisplacementClearSimulation_ReloadShaders();
-};
-
-// Builds vertex and pixel shader file descriptors for water displacement clear simulation and passes them to CreateShaders, then calls SetupShaders.
 // @fnv 0x00b92700
 // src: XBOX_RETAIL_PDB 0x00b92700
 // pdb: ImageSpaceShaderWaterDisplacementClearSimulation::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B92700WaterEffect::ImageSpaceShaderWaterDisplacementClearSimulation_ReloadShaders()
+void ImageSpaceShaderWaterDisplacementClearSimulation::Reinitialize()
 {
-    B92700ShaderFile kVertexDelta;
-    kVertexDelta.m_pcFile = "water\\2_ab\\v\\displace.v.hlsl";
-    kVertexDelta.m_akMacros[0].m_pcName = 0;
-    fnv_zlib_memset(&kVertexDelta.m_akMacros[0].m_pcDefinition, 0, sizeof(kVertexDelta) - 0x8);
-    B92700ShaderFile kPixel;
-    kPixel.m_pcFile = "water\\2_ab\\p\\displace.p.hlsl";
-    kPixel.m_akMacros[0].m_pcName = "CLEAR_SIMULATION";
-    kPixel.m_akMacros[0].m_pcDefinition = 0;
-    kPixel.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kPixel.m_akMacros[1].m_pcDefinition, 0, sizeof(kPixel) - 0x10);
-    const char* pcPSVersion = B92700GPUProgramCache::GetPixelShaderProfile(true);
-    CreateShaders(&kVertexDelta, &kPixel, "WATERDISPLACEMENTCLEARSIMULATION", "vs_1_1", pcPSVersion);
-    SetupShaders();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"CLEAR_SIMULATION", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTCLEARSIMULATION", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern char DAT_01011584;
-extern "C" void __cdecl FUN_00ec61c0(void* p, unsigned int v, unsigned int n);
-extern "C" int FUN_00b4f380(int a);
-
-struct FUN_00b92850_frame
+class ImageSpaceShaderWaterDisplacementTexOffset : public ImageSpaceShader
 {
-    const char* unk00;
-    const char* unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10[15];
-    const char* unk4C;
-    unsigned int unk50;
-    unsigned int unk54[17];
-};
-
-class FUN_00b92850_cls
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0A();
-    virtual void v0B();
-    virtual void v0C();
-    virtual void v0D();
-    virtual void v0E();
-    virtual void v0F();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1A();
-    virtual void v1B();
-    virtual void v1C();
-    virtual void v1D();
-    virtual void v1E();
-    virtual void v1F();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2A();
-    virtual void v2B();
-    virtual void v2C();
-    virtual void v2D();
-    virtual void v2E();
-    virtual void v2F();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3A();
-    virtual void v3B();
-    virtual void v3C();
-    virtual void v3D();
-    virtual void v3E();
-    virtual void v3F();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4A();
-    virtual void v4B();
-    virtual void v4C();
-    virtual void v4D();
-    virtual void v4E();
-    virtual void v4F(void* a, void* b, const char* c, const char* d, unsigned int e);
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    void ImageSpaceShaderWaterDisplacementTexOffset_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b92850
 // src: XBOX_RETAIL_PDB 0x00b92850
 // pdb: ImageSpaceShaderWaterDisplacementTexOffset::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b92850_cls::ImageSpaceShaderWaterDisplacementTexOffset_ReloadShaders()
+void ImageSpaceShaderWaterDisplacementTexOffset::Reinitialize()
 {
-    FUN_00b92850_frame f;
-    f.unk4C = "water\\2_ab\\v\\displace.v.hlsl";
-    f.unk50 = 0;
-    FUN_00ec61c0((char*)&f + 0x54, 0, 0x44);
-    f.unk00 = "water\\2_ab\\p\\displace.p.hlsl";
-    f.unk04 = "TEXCOORD_OFFSET";
-    f.unk08 = 0;
-    f.unk0C = 0;
-    FUN_00ec61c0((char*)&f + 0x10, 0, 0x3C);
-    unsigned int r = FUN_00b4f380(1);
-    this->v4F(&f.unk4C, &f, "WATERDISPLACEMENTTEXOFFSET", "vs_1_1", r);
-    this->v53();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"TEXCOORD_OFFSET", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTTEXOFFSET", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-namespace fnv_00b929a0 {
-struct FUN_00b929a0_str16
+class ImageSpaceShaderWaterDisplacementWadingRipple : public ImageSpaceShaderWading
 {
-    const char* a;
-    const char* b;
-    int c;
-    int d;
+public:
+    void Reinitialize() override;
 };
-struct FUN_00b929a0_obj
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0c;
-    int m_10;
-    int m_14;
-    int m_18;
-    int m_1c;
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2c;
-    int m_30;
-    int m_34;
-    int m_38;
-};
-int __cdecl FUN_00b4f380(int x);
-void __cdecl FUN_00ec61c0(void* p, int z, unsigned int n);
-class FUN_00b929a0_cls
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0a();
-    virtual void v0b();
-    virtual void v0c();
-    virtual void v0d();
-    virtual void v0e();
-    virtual void v0f();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1a();
-    virtual void v1b();
-    virtual void v1c();
-    virtual void v1d();
-    virtual void v1e();
-    virtual void v1f();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2a();
-    virtual void v2b();
-    virtual void v2c();
-    virtual void v2d();
-    virtual void v2e();
-    virtual void v2f();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3a();
-    virtual void v3b();
-    virtual void v3c();
-    virtual void v3d();
-    virtual void v3e();
-    virtual void v3f();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4a();
-    virtual void v4b();
-    virtual void v4c();
-    virtual void v4d();
-    virtual void v4e();
-    virtual void v4f(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    void ImageSpaceShaderWaterDisplacementWadingRipple_ReloadShaders();
-};
+
 // @fnv 0x00b929a0
 // src: XBOX_RETAIL_PDB 0x00b929a0
 // pdb: ImageSpaceShaderWaterDisplacementWadingRipple::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b929a0_cls::ImageSpaceShaderWaterDisplacementWadingRipple_ReloadShaders()
+void ImageSpaceShaderWaterDisplacementWadingRipple::Reinitialize()
 {
-    struct Frame
-    {
-        FUN_00b929a0_str16 s2;
-        FUN_00b929a0_obj o2;
-
-        FUN_00b929a0_str16 s1;
-        FUN_00b929a0_obj o1;
-    } f;
-    f.s1.a = "water\\2_ab\\v\\displace.v.hlsl";
-    f.s1.b = "RIPPLE_MAKER_WADING";
-    f.s1.c = 0;
-    f.s1.d = 0;
-    FUN_00ec61c0(&f.o1, 0, sizeof(f.o1));
-    f.s2.a = "water\\2_ab\\p\\displace.p.hlsl";
-    f.s2.b = "RIPPLE_MAKER_WADING";
-    f.s2.c = 0;
-    f.s2.d = 0;
-    FUN_00ec61c0(&f.o2, 0, sizeof(f.o2));
-    int r = FUN_00b4f380(1);
-    this->v4f(&f.s1, &f.s2, "WATERDISPLACEMENTWADINGRIPPLE", "vs_1_1", r);
-    this->v53();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {{"RIPPLE_MAKER_WADING", nullptr}}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"RIPPLE_MAKER_WADING", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTWADINGRIPPLE", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
-}  // namespace fnv_00b929a0
 
-extern "C" void* fnv_zlib_memset(void* dst, int c, int n);
-
-struct B92AF0Macro
+class ImageSpaceShaderWaterDisplacementRainRipple : public ImageSpaceShader
 {
-    const char* m_pcName;
-    const char* m_pcDefinition;
+public:
+    void Reinitialize() override;
 };
 
-struct B92AF0ShaderFile
-{
-    const char* m_pcFile;
-    B92AF0Macro m_akMacros[9];
-};
-
-class B92AF0GPUProgramCache
-{
-  public:
-    static const char* GetPixelShaderProfile(bool bHighest);
-};
-
-class B92AF0WaterEffect
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void vfunc3F();
-    virtual void vfunc40();
-    virtual void vfunc41();
-    virtual void vfunc42();
-    virtual void vfunc43();
-    virtual void vfunc44();
-    virtual void vfunc45();
-    virtual void vfunc46();
-    virtual void vfunc47();
-    virtual void vfunc48();
-    virtual void vfunc49();
-    virtual void vfunc4A();
-    virtual void vfunc4B();
-    virtual void vfunc4C();
-    virtual void vfunc4D();
-    virtual void vfunc4E();
-    virtual void CreateShaders(B92AF0ShaderFile* pkVertex, B92AF0ShaderFile* pkPixel, const char* pcName,
-                               const char* pcVSVersion, const char* pcPSVersion);
-    virtual void vfunc50();
-    virtual void vfunc51();
-    virtual void vfunc52();
-    virtual void SetupShaders();
-
-    void ImageSpaceShaderWaterDisplacementRainRipple_ReloadShaders();
-};
-
-// Builds vertex and pixel shader files for the rain ripple water displacement effect, then creates and sets up the shaders.
 // @fnv 0x00b92af0
 // src: XBOX_RETAIL_PDB 0x00b92af0
 // pdb: ImageSpaceShaderWaterDisplacementRainRipple::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B92AF0WaterEffect::ImageSpaceShaderWaterDisplacementRainRipple_ReloadShaders()
+void ImageSpaceShaderWaterDisplacementRainRipple::Reinitialize()
 {
-    B92AF0ShaderFile kVertexDelta;
-    kVertexDelta.m_pcFile = "water\\2_ab\\v\\displace.v.hlsl";
-    kVertexDelta.m_akMacros[0].m_pcName = "RIPPLE_MAKER_RAIN";
-    kVertexDelta.m_akMacros[0].m_pcDefinition = 0;
-    kVertexDelta.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kVertexDelta.m_akMacros[1].m_pcDefinition, 0, sizeof(kVertexDelta) - 0x10);
-    B92AF0ShaderFile kPixel;
-    kPixel.m_pcFile = "water\\2_ab\\p\\displace.p.hlsl";
-    kPixel.m_akMacros[0].m_pcName = "RIPPLE_MAKER_RAIN";
-    kPixel.m_akMacros[0].m_pcDefinition = 0;
-    kPixel.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kPixel.m_akMacros[1].m_pcDefinition, 0, sizeof(kPixel) - 0x10);
-    const char* pcPSVersion = B92AF0GPUProgramCache::GetPixelShaderProfile(true);
-    CreateShaders(&kVertexDelta, &kPixel, "WATERDISPLACEMENTRAINRIPPLE", "vs_1_1", pcPSVersion);
-    SetupShaders();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {{"RIPPLE_MAKER_RAIN", nullptr}}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"RIPPLE_MAKER_RAIN", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTRAINRIPPLE", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern "C" void* fnv_zlib_memset(void* dst, int c, int n);
-
-struct B92C40Macro
+class ImageSpaceShaderWaterWadingHeightmap : public ImageSpaceShaderWading
 {
-    const char* m_pcName;
-    const char* m_pcDefinition;
+public:
+    void Reinitialize() override;
 };
 
-struct B92C40ShaderFile
-{
-    const char* m_pcFile;
-    B92C40Macro m_akMacros[9];
-};
-
-class B92C40GPUProgramCache
-{
-  public:
-    static const char* GetPixelShaderProfile(bool bHighest);
-};
-
-class B92C40WaterEffect
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void vfunc3F();
-    virtual void vfunc40();
-    virtual void vfunc41();
-    virtual void vfunc42();
-    virtual void vfunc43();
-    virtual void vfunc44();
-    virtual void vfunc45();
-    virtual void vfunc46();
-    virtual void vfunc47();
-    virtual void vfunc48();
-    virtual void vfunc49();
-    virtual void vfunc4A();
-    virtual void vfunc4B();
-    virtual void vfunc4C();
-    virtual void vfunc4D();
-    virtual void vfunc4E();
-    virtual void CreateShaders(B92C40ShaderFile* pkVertex, B92C40ShaderFile* pkPixel, const char* pcName,
-                               const char* pcVSVersion, const char* pcPSVersion);
-    virtual void vfunc50();
-    virtual void vfunc51();
-    virtual void vfunc52();
-    virtual void SetupShaders();
-
-    void ImageSpaceShaderWaterWadingHeightmap_ReloadShaders();
-};
-
-// Builds vertex and pixel shader files for water displacement with the HEIGHTMAP_WADING macro, then creates and sets up the shaders.
 // @fnv 0x00b92c40
 // src: XBOX_RETAIL_PDB 0x00b92c40
 // pdb: ImageSpaceShaderWaterWadingHeightmap::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B92C40WaterEffect::ImageSpaceShaderWaterWadingHeightmap_ReloadShaders()
+void ImageSpaceShaderWaterWadingHeightmap::Reinitialize()
 {
-    B92C40ShaderFile kVertexDelta;
-    kVertexDelta.m_pcFile = "water\\2_ab\\v\\displace.v.hlsl";
-    kVertexDelta.m_akMacros[0].m_pcName = "HEIGHTMAP_WADING";
-    kVertexDelta.m_akMacros[0].m_pcDefinition = 0;
-    kVertexDelta.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kVertexDelta.m_akMacros[1].m_pcDefinition, 0, sizeof(kVertexDelta) - 0x10);
-    B92C40ShaderFile kPixel;
-    kPixel.m_pcFile = "water\\2_ab\\p\\displace.p.hlsl";
-    kPixel.m_akMacros[0].m_pcName = "HEIGHTMAP_WADING";
-    kPixel.m_akMacros[0].m_pcDefinition = 0;
-    kPixel.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kPixel.m_akMacros[1].m_pcDefinition, 0, sizeof(kPixel) - 0x10);
-    const char* pcPSVersion = B92C40GPUProgramCache::GetPixelShaderProfile(true);
-    CreateShaders(&kVertexDelta, &kPixel, "WATERDISPLACEMENTWADINGHEIGHTMAP", "vs_1_1", pcPSVersion);
-    SetupShaders();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {{"HEIGHTMAP_WADING", nullptr}}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"HEIGHTMAP_WADING", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTWADINGHEIGHTMAP", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern char DAT_01011584;
-extern "C" void __cdecl FUN_00ec61c0(void* p, unsigned int v, unsigned int n);
-extern "C" int FUN_00b4f380(int a);
-
-struct FUN_00b92e00_frame
+class ImageSpaceShaderWaterRainHeightmap : public ImageSpaceShader
 {
-    const char* unk00;
-    const char* unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10[15];
-    const char* unk4C;
-    unsigned int unk50;
-    unsigned int unk54[17];
-};
-
-class FUN_00b92e00_cls
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0A();
-    virtual void v0B();
-    virtual void v0C();
-    virtual void v0D();
-    virtual void v0E();
-    virtual void v0F();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1A();
-    virtual void v1B();
-    virtual void v1C();
-    virtual void v1D();
-    virtual void v1E();
-    virtual void v1F();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2A();
-    virtual void v2B();
-    virtual void v2C();
-    virtual void v2D();
-    virtual void v2E();
-    virtual void v2F();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3A();
-    virtual void v3B();
-    virtual void v3C();
-    virtual void v3D();
-    virtual void v3E();
-    virtual void v3F();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4A();
-    virtual void v4B();
-    virtual void v4C();
-    virtual void v4D();
-    virtual void v4E();
-    virtual void v4F(void* a, void* b, const char* c, const char* d, unsigned int e);
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    void ImageSpaceShaderWaterRainHeightmap_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b92e00
 // src: XBOX_RETAIL_PDB 0x00b92e00
 // pdb: ImageSpaceShaderWaterRainHeightmap::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b92e00_cls::ImageSpaceShaderWaterRainHeightmap_ReloadShaders()
+void ImageSpaceShaderWaterRainHeightmap::Reinitialize()
 {
-    FUN_00b92e00_frame f;
-    f.unk4C = "water\\2_ab\\v\\displace.v.hlsl";
-    f.unk50 = 0;
-    FUN_00ec61c0((char*)&f + 0x54, 0, 0x44);
-    f.unk00 = "water\\2_ab\\p\\displace.p.hlsl";
-    f.unk04 = "HEIGHTMAP_RAIN";
-    f.unk08 = 0;
-    f.unk0C = 0;
-    FUN_00ec61c0((char*)&f + 0x10, 0, 0x3C);
-    unsigned int r = FUN_00b4f380(1);
-    this->v4F(&f.unk4C, &f, "WATERDISPLACEMENTRAINHEIGHTMAP", "vs_1_1", r);
-    this->v53();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"HEIGHTMAP_RAIN", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTRAINHEIGHTMAP", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern "C" void* fnv_zlib_memset(void* dst, int c, int n);
-
-struct B92F50Macro
+class ImageSpaceShaderWaterBlendHeightmaps : public ImageSpaceShader
 {
-    const char* m_pcName;
-    const char* m_pcDefinition;
+public:
+    void Reinitialize() override;
 };
 
-struct B92F50ShaderFile
-{
-    const char* m_pcFile;
-    B92F50Macro m_akMacros[9];
-};
-
-class B92F50GPUProgramCache
-{
-  public:
-    static const char* GetPixelShaderProfile(bool bHighest);
-};
-
-class B92F50WaterEffect
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void vfunc3F();
-    virtual void vfunc40();
-    virtual void vfunc41();
-    virtual void vfunc42();
-    virtual void vfunc43();
-    virtual void vfunc44();
-    virtual void vfunc45();
-    virtual void vfunc46();
-    virtual void vfunc47();
-    virtual void vfunc48();
-    virtual void vfunc49();
-    virtual void vfunc4A();
-    virtual void vfunc4B();
-    virtual void vfunc4C();
-    virtual void vfunc4D();
-    virtual void vfunc4E();
-    virtual void CreateShaders(B92F50ShaderFile* pkVertex, B92F50ShaderFile* pkPixel, const char* pcName,
-                               const char* pcVSVersion, const char* pcPSVersion);
-    virtual void vfunc50();
-    virtual void vfunc51();
-    virtual void vfunc52();
-    virtual void SetupShaders();
-
-    void ImageSpaceShaderWaterBlendHeightmaps_ReloadShaders();
-};
-
-// Builds vertex and pixel shader file descriptors for water displacement with BLEND_HEIGHTMAPS, then calls CreateShaders and SetupShaders.
 // @fnv 0x00b92f50
 // src: XBOX_RETAIL_PDB 0x00b92f50
 // pdb: ImageSpaceShaderWaterBlendHeightmaps::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B92F50WaterEffect::ImageSpaceShaderWaterBlendHeightmaps_ReloadShaders()
+void ImageSpaceShaderWaterBlendHeightmaps::Reinitialize()
 {
-    B92F50ShaderFile kVertexDelta;
-    kVertexDelta.m_pcFile = "water\\2_ab\\v\\displace.v.hlsl";
-    kVertexDelta.m_akMacros[0].m_pcName = 0;
-    fnv_zlib_memset(&kVertexDelta.m_akMacros[0].m_pcDefinition, 0, sizeof(kVertexDelta) - 8);
-    B92F50ShaderFile kPixel;
-    kPixel.m_pcFile = "water\\2_ab\\p\\displace.p.hlsl";
-    kPixel.m_akMacros[0].m_pcName = "BLEND_HEIGHTMAPS";
-    kPixel.m_akMacros[0].m_pcDefinition = 0;
-    kPixel.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kPixel.m_akMacros[1].m_pcDefinition, 0, sizeof(kPixel) - 0x10);
-    const char* pcPSVersion = B92F50GPUProgramCache::GetPixelShaderProfile(true);
-    CreateShaders(&kVertexDelta, &kPixel, "WATERDISPLACEMENTBLENDHEIGHTMAPS", "vs_1_1", pcPSVersion);
-    SetupShaders();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"BLEND_HEIGHTMAPS", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTBLENDHEIGHTMAPS", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern "C" void* fnv_zlib_memset(void* dst, int c, int n);
-
-struct B930A0Macro
+class ImageSpaceShaderWaterSmoothHeightmap : public ImageSpaceShader
 {
-    const char* m_pcName;
-    const char* m_pcDefinition;
+public:
+    void Reinitialize() override;
 };
 
-struct B930A0ShaderFile
-{
-    const char* m_pcFile;
-    B930A0Macro m_akMacros[9];
-};
-
-class B930A0GPUProgramCache
-{
-  public:
-    static const char* GetPixelShaderProfile(bool bHighest);
-};
-
-class B930A0WaterEffect
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void vfunc3F();
-    virtual void vfunc40();
-    virtual void vfunc41();
-    virtual void vfunc42();
-    virtual void vfunc43();
-    virtual void vfunc44();
-    virtual void vfunc45();
-    virtual void vfunc46();
-    virtual void vfunc47();
-    virtual void vfunc48();
-    virtual void vfunc49();
-    virtual void vfunc4A();
-    virtual void vfunc4B();
-    virtual void vfunc4C();
-    virtual void vfunc4D();
-    virtual void vfunc4E();
-    virtual void CreateShaders(B930A0ShaderFile* pkVertex, B930A0ShaderFile* pkPixel, const char* pcName,
-                               const char* pcVSVersion, const char* pcPSVersion);
-    virtual void vfunc50();
-    virtual void vfunc51();
-    virtual void vfunc52();
-    virtual void SetupShaders();
-
-    void ImageSpaceShaderWaterSmoothHeightmap_ReloadShaders();
-};
-
-// Builds vertex and pixel shader files for the smooth heightmap water effect and calls CreateShaders with the pixel shader profile, then SetupShaders.
 // @fnv 0x00b930a0
 // src: XBOX_RETAIL_PDB 0x00b930a0
 // pdb: ImageSpaceShaderWaterSmoothHeightmap::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B930A0WaterEffect::ImageSpaceShaderWaterSmoothHeightmap_ReloadShaders()
+void ImageSpaceShaderWaterSmoothHeightmap::Reinitialize()
 {
-    B930A0ShaderFile kVertexDelta;
-    kVertexDelta.m_pcFile = "water\\2_ab\\v\\displace.v.hlsl";
-    kVertexDelta.m_akMacros[0].m_pcName = "HEIGHTMAP_SMOOTH";
-    kVertexDelta.m_akMacros[0].m_pcDefinition = 0;
-    kVertexDelta.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kVertexDelta.m_akMacros[1].m_pcDefinition, 0, sizeof(kVertexDelta) - 0x10);
-    B930A0ShaderFile kPixel;
-    kPixel.m_pcFile = "water\\2_ab\\p\\displace.p.hlsl";
-    kPixel.m_akMacros[0].m_pcName = "HEIGHTMAP_SMOOTH";
-    kPixel.m_akMacros[0].m_pcDefinition = 0;
-    kPixel.m_akMacros[1].m_pcName = 0;
-    fnv_zlib_memset(&kPixel.m_akMacros[1].m_pcDefinition, 0, sizeof(kPixel) - 0x10);
-    const char* pcPSVersion = B930A0GPUProgramCache::GetPixelShaderProfile(true);
-    CreateShaders(&kVertexDelta, &kPixel, "WATERSMOOTHHEIGHTMAP", "vs_1_1", pcPSVersion);
-    SetupShaders();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {{"HEIGHTMAP_SMOOTH", nullptr}}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"HEIGHTMAP_SMOOTH", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERSMOOTHHEIGHTMAP", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern char DAT_01011584;
-extern "C" void __cdecl FUN_00ec61c0(void* p, unsigned int v, unsigned int n);
-extern "C" int FUN_00b4f380(int a);
-
-struct FUN_00b931f0_frame
+class ImageSpaceShaderWaterDisplacementNormals : public ImageSpaceShader
 {
-    const char* unk00;
-    const char* unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10[15];
-    const char* unk4C;
-    unsigned int unk50;
-    unsigned int unk54[17];
-};
-
-class FUN_00b931f0_cls
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0A();
-    virtual void v0B();
-    virtual void v0C();
-    virtual void v0D();
-    virtual void v0E();
-    virtual void v0F();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1A();
-    virtual void v1B();
-    virtual void v1C();
-    virtual void v1D();
-    virtual void v1E();
-    virtual void v1F();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2A();
-    virtual void v2B();
-    virtual void v2C();
-    virtual void v2D();
-    virtual void v2E();
-    virtual void v2F();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3A();
-    virtual void v3B();
-    virtual void v3C();
-    virtual void v3D();
-    virtual void v3E();
-    virtual void v3F();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4A();
-    virtual void v4B();
-    virtual void v4C();
-    virtual void v4D();
-    virtual void v4E();
-    virtual void v4F(void* a, void* b, const char* c, const char* d, unsigned int e);
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    void ImageSpaceShaderWaterDisplacementNormals_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b931f0
 // src: XBOX_RETAIL_PDB 0x00b931f0
 // pdb: ImageSpaceShaderWaterDisplacementNormals::ReloadShaders | ImageSpaceManager.obj | retail, unique string literal, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b931f0_cls::ImageSpaceShaderWaterDisplacementNormals_ReloadShaders()
+void ImageSpaceShaderWaterDisplacementNormals::Reinitialize()
 {
-    FUN_00b931f0_frame f;
-    f.unk4C = "water\\2_ab\\v\\displace.v.hlsl";
-    f.unk50 = 0;
-    FUN_00ec61c0((char*)&f + 0x54, 0, 0x44);
-    f.unk00 = "water\\2_ab\\p\\displace.p.hlsl";
-    f.unk04 = "NORMALS";
-    f.unk08 = 0;
-    f.unk0C = 0;
-    FUN_00ec61c0((char*)&f + 0x10, 0, 0x3C);
-    unsigned int r = FUN_00b4f380(1);
-    this->v4F(&f.unk4C, &f, "WATERDISPLACEMENTNORMALS", "vs_1_1", r);
-    this->v53();
+    const Descriptor vertex = {"water\\2_ab\\v\\displace.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\displace.p.hlsl", {{"NORMALS", nullptr}}};
+    LoadShaders(vertex, pixel, "WATERDISPLACEMENTNORMALS", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b93340_cls
+class ImageSpaceShaderWaterFFTWaterSpectrum : public ImageSpaceShaderFFTWrap
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderWaterFFTWaterSpectrum_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
-// Fills two shader descriptor blocks (base.v.hlsl and waterhmap.p.hlsl with WATER_SPECTRUM), then calls v13c with FFTWATERSPECTRUM/vs_1_1 and v14c.
+
 // @fnv 0x00b93340
 // src: XBOX_RETAIL_PDB 0x00b93340
 // pdb: ImageSpaceShaderWaterFFTWaterSpectrum::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b93340_cls::ImageSpaceShaderWaterFFTWaterSpectrum_ReloadShaders()
+void ImageSpaceShaderWaterFFTWaterSpectrum::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"water\\2_ab\\p\\waterhmap.p.hlsl";
-    f[1] = (unsigned int)"WATER_SPECTRUM";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "FFTWATERSPECTRUM", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"WATER_SPECTRUM", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTWATERSPECTRUM", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-struct StageReturn
+
+class ImageSpaceShaderWaterFFTHorizontalButterfly : public ImageSpaceShaderFFTWrapLast
 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    unsigned int m_uiRefCount;
-    void ReturnToPool();
-    void DecRef()
-    {
-        if (--m_uiRefCount == 0)
-            ReturnToPool();
-    }
-};
-void AssignStageFromPool(StageReturn*& out);
-
-struct StageReturnRef
-{
-    StageReturn* m_p;
-    StageReturnRef() : m_p(0)
-    {}
-    ~StageReturnRef()
-    {
-        if (m_p)
-        {
-            m_p->DecRef();
-        }
-    }
-};
-
-struct RefTarget_b93420
-{
-    virtual void v00();
-    virtual void DeleteThis();
-    long m_lRefCount;
-    void IncRefCount()
-    {
-        InterlockedIncrement(&m_lRefCount);
-    }
-    void DecRefCount()
-    {
-        if (!InterlockedDecrement(&m_lRefCount))
-            DeleteThis();
-    }
-};
-
-struct StateBlock_b93420
-{
-    void SetState(int a, int b, int c);
-};
-StateBlock_b93420* CreateStateBlock_b93420();
-
-struct Pass_b93420
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    StateBlock_b93420* m_pkStates;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    RefTarget_b93420* m_pkPixelShader;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    RefTarget_b93420* m_pkVertexShader;
-    void SetDestructibleData(int list, StageReturn* stage);
-    void SetVertexShader(RefTarget_b93420* shader)
-    {
-        if (m_pkVertexShader != shader)
-        {
-            if (m_pkVertexShader)
-                m_pkVertexShader->DecRefCount();
-            m_pkVertexShader = shader;
-            if (shader)
-                shader->IncRefCount();
-        }
-    }
-    void SetPixelShader(RefTarget_b93420* shader)
-    {
-        if (m_pkPixelShader != shader)
-        {
-            if (m_pkPixelShader)
-                m_pkPixelShader->DecRefCount();
-            m_pkPixelShader = shader;
-            if (shader)
-                shader->IncRefCount();
-        }
-    }
-    StateBlock_b93420* GetStates()
-    {
-        if (!m_pkStates)
-            m_pkStates = CreateStateBlock_b93420();
-        return m_pkStates;
-    }
-};
-
-void FUN_00e804d0(Pass_b93420** pp);
-void ConfigureBeamStage(StageReturn* apStage, unsigned int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
-
-struct Shader_b93420
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0a();
-    virtual void v0b();
-    virtual void v0c();
-    virtual void v0d();
-    virtual void v0e();
-    virtual void v0f();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1a();
-    virtual void v1b();
-    virtual void v1c();
-    virtual void v1d();
-    virtual void v1e();
-    virtual void v1f();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2a();
-    virtual void v2b();
-    virtual void v2c();
-    virtual void v2d();
-    virtual void v2e();
-    virtual void v2f();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3a();
-    virtual void v3b();
-    virtual void v3c();
-    virtual void v3d();
-    virtual void v3e();
-    virtual void v3f();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4a();
-    virtual void v4b();
-    virtual void v4c();
-    virtual void v4d();
-    virtual void v4e();
-    virtual void v4f();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void InitPasses();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    Pass_b93420* m_pRenderPass;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    unsigned short m_usStageCount;
-    unsigned short unk9e;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    RefTarget_b93420* m_pkVertex;
-    RefTarget_b93420* m_pkPixel;
-    bool ProcessEntries_00b93420();
-};
-
-// @fnv 0x00b93420
-// src: GUESS 0x00b93420 (confidence: low)
-bool Shader_b93420::ProcessEntries_00b93420()
-{
-    StageReturnRef stage;
-    FUN_00e804d0(&m_pRenderPass);
-    for (unsigned int i = 0; i < m_usStageCount; i++)
-    {
-        AssignStageFromPool(stage.m_p);
-        ConfigureBeamStage(stage.m_p, i, 1, 2, 1);
-        m_pRenderPass->SetDestructibleData(m_pRenderPass->unk14, stage.m_p);
-    }
-    m_pRenderPass->GetStates()->SetState(7, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0xe, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0x1b, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0xf, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0xa8, 0xf, 1);
-    InitPasses();
-    m_pRenderPass->SetVertexShader(m_pkVertex);
-    m_pRenderPass->SetPixelShader(m_pkPixel);
-    return true;
-}
-
-namespace fnv_00b93670 {
-extern "C" void __cdecl FUN_00ec61c0(void* object, int value, int capacity);
-extern "C" int __cdecl FUN_00b4f380(int value);
-
-struct S_00b93670_frame
-{
-    char* unk00;
-    char* unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    char* unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-};
-
-class S_00b93670_cls
-{
-  public:
-    virtual void v00() = 0;
-    virtual void v01() = 0;
-    virtual void v02() = 0;
-    virtual void v03() = 0;
-    virtual void v04() = 0;
-    virtual void v05() = 0;
-    virtual void v06() = 0;
-    virtual void v07() = 0;
-    virtual void v08() = 0;
-    virtual void v09() = 0;
-    virtual void v10() = 0;
-    virtual void v11() = 0;
-    virtual void v12() = 0;
-    virtual void v13() = 0;
-    virtual void v14() = 0;
-    virtual void v15() = 0;
-    virtual void v16() = 0;
-    virtual void v17() = 0;
-    virtual void v18() = 0;
-    virtual void v19() = 0;
-    virtual void v20() = 0;
-    virtual void v21() = 0;
-    virtual void v22() = 0;
-    virtual void v23() = 0;
-    virtual void v24() = 0;
-    virtual void v25() = 0;
-    virtual void v26() = 0;
-    virtual void v27() = 0;
-    virtual void v28() = 0;
-    virtual void v29() = 0;
-    virtual void v30() = 0;
-    virtual void v31() = 0;
-    virtual void v32() = 0;
-    virtual void v33() = 0;
-    virtual void v34() = 0;
-    virtual void v35() = 0;
-    virtual void v36() = 0;
-    virtual void v37() = 0;
-    virtual void v38() = 0;
-    virtual void v39() = 0;
-    virtual void v40() = 0;
-    virtual void v41() = 0;
-    virtual void v42() = 0;
-    virtual void v43() = 0;
-    virtual void v44() = 0;
-    virtual void v45() = 0;
-    virtual void v46() = 0;
-    virtual void v47() = 0;
-    virtual void v48() = 0;
-    virtual void v49() = 0;
-    virtual void v50() = 0;
-    virtual void v51() = 0;
-    virtual void v52() = 0;
-    virtual void v53() = 0;
-    virtual void v54() = 0;
-    virtual void v55() = 0;
-    virtual void v56() = 0;
-    virtual void v57() = 0;
-    virtual void v58() = 0;
-    virtual void v59() = 0;
-    virtual void v60() = 0;
-    virtual void v61() = 0;
-    virtual void v62() = 0;
-    virtual void v63() = 0;
-    virtual void v64() = 0;
-    virtual void v65() = 0;
-    virtual void v66() = 0;
-    virtual void v67() = 0;
-    virtual void v68() = 0;
-    virtual void v69() = 0;
-    virtual void v70() = 0;
-    virtual void v71() = 0;
-    virtual void v72() = 0;
-    virtual void v73() = 0;
-    virtual void v74() = 0;
-    virtual void v75() = 0;
-    virtual void v76() = 0;
-    virtual void v77() = 0;
-    virtual void v78() = 0;
-    virtual void v79(void* a, void* b, const char* c, const char* d, int e) = 0;
-    virtual void v80() = 0;
-    virtual void v81() = 0;
-    virtual void v82() = 0;
-    virtual void v83() = 0;
-
-    void ImageSpaceShaderWaterFFTHorizontalButterfly_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b93670
 // src: XBOX_RETAIL_PDB 0x00b93670
 // pdb: ImageSpaceShaderWaterFFTHorizontalButterfly::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void S_00b93670_cls::ImageSpaceShaderWaterFFTHorizontalButterfly_ReloadShaders()
+void ImageSpaceShaderWaterFFTHorizontalButterfly::Reinitialize()
 {
-    S_00b93670_frame shaderFrame;
-
-    shaderFrame.unk4c = "imagespace\\1x\\v\\base.v.hlsl";
-    shaderFrame.unk50 = 0;
-    shaderFrame.unk54 = 0;
-    FUN_00ec61c0(&shaderFrame.unk58, 0, 0x40);
-
-    shaderFrame.unk00 = "water\\2_ab\\p\\waterhmap.p.hlsl";
-    shaderFrame.unk04 = "HORIZONTAL_BUTTERFLY";
-    shaderFrame.unk08 = 0;
-    shaderFrame.unk0c = 0;
-    shaderFrame.unk10 = 0;
-    FUN_00ec61c0(&shaderFrame.unk14, 0, 0x38);
-
-    int renderer = FUN_00b4f380(1);
-
-    this->v79(&shaderFrame.unk4c, &shaderFrame.unk00, "FFTHORIZONTALBUTTERFLY", "vs_1_1", renderer);
-    this->v83();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"HORIZONTAL_BUTTERFLY", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTHORIZONTALBUTTERFLY", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
-}  // namespace fnv_00b93670
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b939c0_cls
+class ImageSpaceShaderWaterFFTVerticalButterfly : public ImageSpaceShaderFFTWrapLast
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderWaterFFTVerticalButterfly_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
+
 // @fnv 0x00b939c0
 // src: XBOX_RETAIL_PDB 0x00b939c0
 // pdb: ImageSpaceShaderWaterFFTVerticalButterfly::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b939c0_cls::ImageSpaceShaderWaterFFTVerticalButterfly_ReloadShaders()
+void ImageSpaceShaderWaterFFTVerticalButterfly::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"water\\2_ab\\p\\waterhmap.p.hlsl";
-    f[1] = (unsigned int)"VERTICAL_BUTTERFLY";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "FFTVERTICALBUTTERFLY", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"VERTICAL_BUTTERFLY", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTVERTICALBUTTERFLY", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-namespace fnv_00b93b10 {
-void __cdecl FUN_00ec61c0(void* apDest, int aiValue, unsigned int auiSize);
-int __cdecl FUN_00b4f380(int aiValue);
-
-struct ShaderSourceA
+class ImageSpaceShaderWaterFFTHorizontalScramble : public ImageSpaceShaderFFTWrapLast
 {
-    const char* m_00;
-    unsigned int m_04;
-    unsigned int m_08;
-    unsigned int m_0c[0x10];
-};
-
-struct ShaderSourceB
-{
-    const char* m_00;
-    const char* m_04;
-    unsigned int m_08;
-    unsigned int m_0c;
-    unsigned int m_10;
-    unsigned int m_14[0xe];
-};
-
-class FUN_00b93b10_cls
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void v64();
-    virtual void v65();
-    virtual void v66();
-    virtual void v67();
-    virtual void v68();
-    virtual void v69();
-    virtual void v70();
-    virtual void v71();
-    virtual void v72();
-    virtual void v73();
-    virtual void v74();
-    virtual void v75();
-    virtual void v76();
-    virtual void v77();
-    virtual void v78();
-    virtual void v79(ShaderSourceA* apSource, ShaderSourceB* apDefines, const char* apEntry, const char* apProfile,
-                     int aiFlags);
-    virtual void v80();
-    virtual void v81();
-    virtual void v82();
-    virtual void v83();
-
-    void ImageSpaceShaderWaterFFTHorizontalScramble_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b93b10
 // src: XBOX_RETAIL_PDB 0x00b93b10
 // pdb: ImageSpaceShaderWaterFFTHorizontalScramble::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b93b10_cls::ImageSpaceShaderWaterFFTHorizontalScramble_ReloadShaders()
+void ImageSpaceShaderWaterFFTHorizontalScramble::Reinitialize()
 {
-    ShaderSourceA source;
-    ShaderSourceB sourceB;
-
-    source.m_00 = "imagespace\\1x\\v\\base.v.hlsl";
-    source.m_04 = 0;
-    source.m_08 = 0;
-    FUN_00ec61c0(source.m_0c, 0, 0x40);
-
-    sourceB.m_00 = "water\\2_ab\\p\\waterhmap.p.hlsl";
-    sourceB.m_04 = "HORIZONTAL_SCRAMBLE";
-    sourceB.m_08 = 0;
-    sourceB.m_0c = 0;
-    sourceB.m_10 = 0;
-    FUN_00ec61c0(sourceB.m_14, 0, 0x38);
-
-    int flags = FUN_00b4f380(1);
-    this->v79(&source, &sourceB, "FFTHORIZONTALSCRAMBLE", "vs_1_1", flags);
-    this->v83();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"HORIZONTAL_SCRAMBLE", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTHORIZONTALSCRAMBLE", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
-}  // namespace fnv_00b93b10
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b93c60_cls
+class ImageSpaceShaderWaterFFTVerticalScramble : public ImageSpaceShaderFFTWrapLast
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderWaterFFTVerticalScramble_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
+
 // @fnv 0x00b93c60
 // src: XBOX_RETAIL_PDB 0x00b93c60
 // pdb: ImageSpaceShaderWaterFFTVerticalScramble::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b93c60_cls::ImageSpaceShaderWaterFFTVerticalScramble_ReloadShaders()
+void ImageSpaceShaderWaterFFTVerticalScramble::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"water\\2_ab\\p\\waterhmap.p.hlsl";
-    f[1] = (unsigned int)"VERTICAL_SCRAMBLE";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "FFTVERTICALSCRAMBLE", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"VERTICAL_SCRAMBLE", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTVERTICALSCRAMBLE", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-namespace fnv_00b93db0 {
-extern "C" void* __cdecl FUN_00ec61c0(void* destination, int value, unsigned int size);
-extern "C" const char* __cdecl FUN_00b4f380(bool flag);
-
-struct FUN_00b93db0_Block40
+class ImageSpaceShaderWaterFFTNormals : public ImageSpaceShaderFFTWrap
 {
-    unsigned int m_00;
-    unsigned int m_04;
-    unsigned int m_08;
-    unsigned int m_0C;
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    unsigned int m_1C;
-    unsigned int m_20;
-    unsigned int m_24;
-    unsigned int m_28;
-    unsigned int m_2C;
-    unsigned int m_30;
-    unsigned int m_34;
-    unsigned int m_38;
-    unsigned int m_3C;
-};
-
-struct FUN_00b93db0_Block38
-{
-    unsigned int m_00;
-    unsigned int m_04;
-    unsigned int m_08;
-    unsigned int m_0C;
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    unsigned int m_1C;
-    unsigned int m_20;
-    unsigned int m_24;
-    unsigned int m_28;
-    unsigned int m_2C;
-    unsigned int m_30;
-    unsigned int m_34;
-};
-
-struct FUN_00b93db0_First
-{
-    const char* shader;
-    int unk04;
-    int unk08;
-    FUN_00b93db0_Block40 data;
-};
-
-struct FUN_00b93db0_Second
-{
-    const char* shader;
-    const char* name;
-    int unk08;
-    int unk0C;
-    int unk10;
-    FUN_00b93db0_Block38 data;
-};
-
-struct FUN_00b93db0_Object
-{
-    virtual void vf00();
-    virtual void vf04();
-    virtual void vf08();
-    virtual void vf0C();
-    virtual void vf10();
-    virtual void vf14();
-    virtual void vf18();
-    virtual void vf1C();
-    virtual void vf20();
-    virtual void vf24();
-    virtual void vf28();
-    virtual void vf2C();
-    virtual void vf30();
-    virtual void vf34();
-    virtual void vf38();
-    virtual void vf3C();
-    virtual void vf40();
-    virtual void vf44();
-    virtual void vf48();
-    virtual void vf4C();
-    virtual void vf50();
-    virtual void vf54();
-    virtual void vf58();
-    virtual void vf5C();
-    virtual void vf60();
-    virtual void vf64();
-    virtual void vf68();
-    virtual void vf6C();
-    virtual void vf70();
-    virtual void vf74();
-    virtual void vf78();
-    virtual void vf7C();
-    virtual void vf80();
-    virtual void vf84();
-    virtual void vf88();
-    virtual void vf8C();
-    virtual void vf90();
-    virtual void vf94();
-    virtual void vf98();
-    virtual void vf9C();
-    virtual void vfA0();
-    virtual void vfA4();
-    virtual void vfA8();
-    virtual void vfAC();
-    virtual void vfB0();
-    virtual void vfB4();
-    virtual void vfB8();
-    virtual void vfBC();
-    virtual void vfC0();
-    virtual void vfC4();
-    virtual void vfC8();
-    virtual void vfCC();
-    virtual void vfD0();
-    virtual void vfD4();
-    virtual void vfD8();
-    virtual void vfDC();
-    virtual void vfE0();
-    virtual void vfE4();
-    virtual void vfE8();
-    virtual void vfEC();
-    virtual void vfF0();
-    virtual void vfF4();
-    virtual void vfF8();
-    virtual void vfFC();
-    virtual void vf100();
-    virtual void vf104();
-    virtual void vf108();
-    virtual void vf10C();
-    virtual void vf110();
-    virtual void vf114();
-    virtual void vf118();
-    virtual void vf11C();
-    virtual void vf120();
-    virtual void vf124();
-    virtual void vf128();
-    virtual void vf12C();
-    virtual void vf130();
-    virtual void vf134();
-    virtual void vf138();
-    virtual void __thiscall vf13C(const FUN_00b93db0_First* first, const FUN_00b93db0_Second* second,
-                                  const char* fftNormals, const char* vertexShader, const char* gpuProfile);
-    virtual void vf140();
-    virtual void vf144();
-    virtual void vf148();
-    virtual void vf14C();
-
-    void __thiscall ImageSpaceShaderWaterFFTNormals_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b93db0
 // src: XBOX_RETAIL_PDB 0x00b93db0
 // pdb: ImageSpaceShaderWaterFFTNormals::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void __thiscall FUN_00b93db0_Object::ImageSpaceShaderWaterFFTNormals_ReloadShaders()
+void ImageSpaceShaderWaterFFTNormals::Reinitialize()
 {
-    FUN_00b93db0_First first;
-    FUN_00b93db0_Second second;
-
-    first.shader = "imagespace\\1x\\v\\base.v.hlsl";
-    first.unk04 = 0;
-    first.unk08 = 0;
-    FUN_00ec61c0(&first.data, 0, sizeof(first.data));
-
-    second.shader = "water\\2_ab\\p\\waterhmap.p.hlsl";
-    second.name = "NORMALS";
-    second.unk08 = 0;
-    second.unk0C = 0;
-    second.unk10 = 0;
-    FUN_00ec61c0(&second.data, 0, sizeof(second.data));
-
-    const char* gpuProfile = FUN_00b4f380(true);
-
-    vf13C(&first, &second, "FFTNORMALS", "vs_1_1", gpuProfile);
-    vf14C();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"NORMALS", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTNORMALS", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
-}  // namespace fnv_00b93db0
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b93f00_cls
+class ImageSpaceShaderWaterFFTFilter : public ImageSpaceShaderFFTWrap
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderWaterFFTFilter_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
+
 // @fnv 0x00b93f00
 // src: XBOX_RETAIL_PDB 0x00b93f00
 // pdb: ImageSpaceShaderWaterFFTFilter::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b93f00_cls::ImageSpaceShaderWaterFFTFilter_ReloadShaders()
+void ImageSpaceShaderWaterFFTFilter::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"water\\2_ab\\p\\waterhmap.p.hlsl";
-    f[1] = (unsigned int)"FILTER";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "FFTFILTER", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"FILTER", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTFILTER", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-extern void* FUN_00ec61c0(void* p, int c, unsigned int n);
-extern const char* FUN_00b4f380(bool b);
-struct S_00b94050_A
+class ImageSpaceShaderWaterFFTDisplayNormals : public ImageSpaceShader
 {
-    const char* path;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
+public:
+    void Reinitialize() override;
 };
-struct S_00b94050_B
-{
-    const char* path;
-    const char* define;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-};
-struct S_00b94050_Obj
-{
-    virtual void vf0();
-    virtual void vf1();
-    virtual void vf2();
-    virtual void vf3();
-    virtual void vf4();
-    virtual void vf5();
-    virtual void vf6();
-    virtual void vf7();
-    virtual void vf8();
-    virtual void vf9();
-    virtual void vf10();
-    virtual void vf11();
-    virtual void vf12();
-    virtual void vf13();
-    virtual void vf14();
-    virtual void vf15();
-    virtual void vf16();
-    virtual void vf17();
-    virtual void vf18();
-    virtual void vf19();
-    virtual void vf20();
-    virtual void vf21();
-    virtual void vf22();
-    virtual void vf23();
-    virtual void vf24();
-    virtual void vf25();
-    virtual void vf26();
-    virtual void vf27();
-    virtual void vf28();
-    virtual void vf29();
-    virtual void vf30();
-    virtual void vf31();
-    virtual void vf32();
-    virtual void vf33();
-    virtual void vf34();
-    virtual void vf35();
-    virtual void vf36();
-    virtual void vf37();
-    virtual void vf38();
-    virtual void vf39();
-    virtual void vf40();
-    virtual void vf41();
-    virtual void vf42();
-    virtual void vf43();
-    virtual void vf44();
-    virtual void vf45();
-    virtual void vf46();
-    virtual void vf47();
-    virtual void vf48();
-    virtual void vf49();
-    virtual void vf50();
-    virtual void vf51();
-    virtual void vf52();
-    virtual void vf53();
-    virtual void vf54();
-    virtual void vf55();
-    virtual void vf56();
-    virtual void vf57();
-    virtual void vf58();
-    virtual void vf59();
-    virtual void vf60();
-    virtual void vf61();
-    virtual void vf62();
-    virtual void vf63();
-    virtual void vf64();
-    virtual void vf65();
-    virtual void vf66();
-    virtual void vf67();
-    virtual void vf68();
-    virtual void vf69();
-    virtual void vf70();
-    virtual void vf71();
-    virtual void vf72();
-    virtual void vf73();
-    virtual void vf74();
-    virtual void vf75();
-    virtual void vf76();
-    virtual void vf77();
-    virtual void vf78();
-    virtual void FUN_x13c(S_00b94050_A* a, S_00b94050_B* b, const char* n, const char* p, const char* prof);
-    virtual void vf80();
-    virtual void vf81();
-    virtual void vf82();
-    virtual void FUN_x14c();
-    void ImageSpaceShaderWaterFFTDisplayNormals_ReloadShaders();
-};
-// Builds two shader descriptors (base.v.hlsl and waterhmap.p.hlsl with DISPLAY_NORMALS), gets a profile name, then calls FUN_x13c and FUN_x14c.
+
 // @fnv 0x00b94050
 // src: XBOX_RETAIL_PDB 0x00b94050
 // pdb: ImageSpaceShaderWaterFFTDisplayNormals::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void S_00b94050_Obj::ImageSpaceShaderWaterFFTDisplayNormals_ReloadShaders()
+void ImageSpaceShaderWaterFFTDisplayNormals::Reinitialize()
 {
-    S_00b94050_A a;
-    a.path = "imagespace\\1x\\v\\base.v.hlsl";
-    a.unk04 = 0;
-    a.unk08 = 0;
-    FUN_00ec61c0(&a.unk0c, 0, 0x40);
-    S_00b94050_B b;
-    b.path = "water\\2_ab\\p\\waterhmap.p.hlsl";
-    b.define = "DISPLAY_NORMALS";
-    b.unk08 = 0;
-    b.unk0c = 0;
-    b.unk10 = 0;
-    FUN_00ec61c0(&b.unk14, 0, 0x38);
-    const char* prof = FUN_00b4f380(true);
-    FUN_x13c(&a, &b, "FFTDISPLAYNORMALS", "vs_1_1", prof);
-    FUN_x14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"DISPLAY_NORMALS", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTDISPLAYNORMALS", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
-namespace fnv_00b942f0 {
-extern "C" void __cdecl FUN_00ec61c0(void* p, unsigned int v, unsigned int n);
-extern "C" unsigned int __cdecl FUN_00b4f380(int a);
-
-struct FUN_00b942f0_frame
+class ImageSpaceShaderWaterFFTDisplayAmplitude : public ImageSpaceShader
 {
-    const char* unk00;
-    const char* unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3C;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    const char* unk4C;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5C;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6C;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7C;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8C;
-    unsigned int unk90;
-    unsigned int unk94;
-};
-
-class FUN_00b942f0_cls
-{
-  public:
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0A();
-    virtual void v0B();
-    virtual void v0C();
-    virtual void v0D();
-    virtual void v0E();
-    virtual void v0F();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1A();
-    virtual void v1B();
-    virtual void v1C();
-    virtual void v1D();
-    virtual void v1E();
-    virtual void v1F();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v2A();
-    virtual void v2B();
-    virtual void v2C();
-    virtual void v2D();
-    virtual void v2E();
-    virtual void v2F();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v3A();
-    virtual void v3B();
-    virtual void v3C();
-    virtual void v3D();
-    virtual void v3E();
-    virtual void v3F();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v4A();
-    virtual void v4B();
-    virtual void v4C();
-    virtual void v4D();
-    virtual void v4E();
-    virtual void v4F(void* a, void* b, const char* c, const char* d, unsigned int e);
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    void ImageSpaceShaderWaterFFTDisplayAmplitude_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b942f0
 // src: XBOX_RETAIL_PDB 0x00b942f0
 // pdb: ImageSpaceShaderWaterFFTDisplayAmplitude::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b942f0_cls::ImageSpaceShaderWaterFFTDisplayAmplitude_ReloadShaders()
+void ImageSpaceShaderWaterFFTDisplayAmplitude::Reinitialize()
 {
-    FUN_00b942f0_frame f;
-    f.unk4C = "imagespace\\1x\\v\\base.v.hlsl";
-    f.unk50 = 0;
-    f.unk54 = 0;
-    FUN_00ec61c0((char*)&f + 0x58, 0, 0x40);
-    f.unk00 = "water\\2_ab\\p\\waterhmap.p.hlsl";
-    f.unk04 = "DISPLAY_AMPLITUDE";
-    f.unk08 = 0;
-    f.unk0C = 0;
-    f.unk10 = 0;
-    FUN_00ec61c0((char*)&f + 0x14, 0, 0x38);
-    unsigned int r = FUN_00b4f380(1);
-    this->v4F((char*)&f + 0x4c, (char*)&f, "FFTDISPLAYAMPLITUDE", "vs_1_1", r);
-    this->v53();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"DISPLAY_AMPLITUDE", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTDISPLAYAMPLITUDE", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
-}  // namespace fnv_00b942f0
 
-extern "C" void FUN_00ec61c0(void* a, unsigned int b, unsigned int c);
-extern "C" int FUN_00b4f380(int a);
-struct FUN_00b94440_cls
+class ImageSpaceShaderWaterFFTDisplayWaterHeight : public ImageSpaceShader
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual void v8c();
-    virtual void v90();
-    virtual void v94();
-    virtual void v98();
-    virtual void v9c();
-    virtual void va0();
-    virtual void va4();
-    virtual void va8();
-    virtual void vac();
-    virtual void vb0();
-    virtual void vb4();
-    virtual void vb8();
-    virtual void vbc();
-    virtual void vc0();
-    virtual void vc4();
-    virtual void vc8();
-    virtual void vcc();
-    virtual void vd0();
-    virtual void vd4();
-    virtual void vd8();
-    virtual void vdc();
-    virtual void ve0();
-    virtual void ve4();
-    virtual void ve8();
-    virtual void vec();
-    virtual void vf0();
-    virtual void vf4();
-    virtual void vf8();
-    virtual void vfc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c(void* a, void* b, const char* c, const char* d, int e);
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    void ImageSpaceShaderWaterFFTDisplayWaterHeight_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
-// Fills two shader descriptor blocks, resolves a value via FUN_00b4f380(1), then calls v13c with the descriptors and v14c.
+
 // @fnv 0x00b94440
 // src: XBOX_RETAIL_PDB 0x00b94440
 // pdb: ImageSpaceShaderWaterFFTDisplayWaterHeight::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void FUN_00b94440_cls::ImageSpaceShaderWaterFFTDisplayWaterHeight_ReloadShaders()
+void ImageSpaceShaderWaterFFTDisplayWaterHeight::Reinitialize()
 {
-    unsigned int f[0x26];
-    f[0x13] = (unsigned int)"imagespace\\1x\\v\\base.v.hlsl";
-    f[0x14] = 0;
-    f[0x15] = 0;
-    FUN_00ec61c0(&f[0x16], 0, 0x40);
-    f[0] = (unsigned int)"water\\2_ab\\p\\waterhmap.p.hlsl";
-    f[1] = (unsigned int)"DISPLAY_WATER_HEIGHT";
-    f[2] = 0;
-    f[3] = 0;
-    f[4] = 0;
-    FUN_00ec61c0(&f[5], 0, 0x38);
-    int r = FUN_00b4f380(1);
-    this->v13c((void*)&f[0x13], (void*)&f[0], "FFTDISPLAYWATERHEIGHT", "vs_1_1", r);
-    this->v14c();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"DISPLAY_WATER_HEIGHT", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTDISPLAYWATERHEIGHT", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
 struct B9697Obj
@@ -11736,18 +8567,6 @@ struct Input
 {
     int unk00, unk04, unk08, unk0c;
 };
-struct TagGuard
-{
-    int old;
-    TagGuard() : old(g_tls_2b4)
-    {
-        g_tls_2b4 = 32;
-    }
-    ~TagGuard()
-    {
-        g_tls_2b4 = old;
-    }
-};
 struct Target
 {
     bool ShadowSceneLight_FrustumFrustumIntersection(int, FUN_00bd8290*);
@@ -11761,14 +8580,14 @@ struct Target
 bool Target::ShadowSceneLight_CubeFaceFrustumFrustumIntersection(int a, int b, int c, int aiUnused, Input* input, unsigned short flags)
 {
     int value = input->unk0c;
-    TagGuard tagGuard;
+    ::AutoMemContext tagGuard(32);
     FUN_00bd8290 node(0);
     node.unk058 = a;
     node.unk05c = b;
     node.unk060 = c;
     node.BSCubeMapCamera_SetupTransformation(flags);
-    NiUpdateData update;
-    reinterpret_cast<NiAVObject*>(&node)->Update(static_cast<const NiUpdateData&>(update));
+    NiUpdateData update(0.0f, false, false);
+    reinterpret_cast<NiAVObject*>(&node)->Update(update);
     return ShadowSceneLight_FrustumFrustumIntersection(value, &node);
 }
 }  // namespace fnv_00b9de90
@@ -11876,137 +8695,22 @@ int BB8D440Effect::HasTexture()
     return 0;
 }
 
-struct BufferDescriptor
+class ImageSpaceShaderCopyWithAlpha : public ImageSpaceShader
 {
-    char* label;
-    int flag;
-    unsigned int field08;
-    unsigned int field0c;
-    unsigned int field10;
-    unsigned int field14;
-    unsigned int field18;
-    unsigned int field1c;
-    unsigned int field20;
-    unsigned int field24;
-    unsigned int field28;
-    unsigned int field2c;
-    unsigned int field30;
-    unsigned int field34;
-    unsigned int field38;
-    unsigned int field3c;
-    unsigned int field40;
-    unsigned int field44;
-    unsigned int field48;
+public:
+    void Reinitialize() override;
 };
-// pdb: class Renderer, size 0x1 (here 0x4), 0 members
-struct Renderer
-{
-    virtual void v00() = 0;
-    virtual void v01() = 0;
-    virtual void v02() = 0;
-    virtual void v03() = 0;
-    virtual void v04() = 0;
-    virtual void v05() = 0;
-    virtual void v06() = 0;
-    virtual void v07() = 0;
-    virtual void v08() = 0;
-    virtual void v09() = 0;
-    virtual void v10() = 0;
-    virtual void v11() = 0;
-    virtual void v12() = 0;
-    virtual void v13() = 0;
-    virtual void v14() = 0;
-    virtual void v15() = 0;
-    virtual void v16() = 0;
-    virtual void v17() = 0;
-    virtual void v18() = 0;
-    virtual void v19() = 0;
-    virtual void v20() = 0;
-    virtual void v21() = 0;
-    virtual void v22() = 0;
-    virtual void v23() = 0;
-    virtual void v24() = 0;
-    virtual void v25() = 0;
-    virtual void v26() = 0;
-    virtual void v27() = 0;
-    virtual void v28() = 0;
-    virtual void v29() = 0;
-    virtual void v30() = 0;
-    virtual void v31() = 0;
-    virtual void v32() = 0;
-    virtual void v33() = 0;
-    virtual void v34() = 0;
-    virtual void v35() = 0;
-    virtual void v36() = 0;
-    virtual void v37() = 0;
-    virtual void v38() = 0;
-    virtual void v39() = 0;
-    virtual void v40() = 0;
-    virtual void v41() = 0;
-    virtual void v42() = 0;
-    virtual void v43() = 0;
-    virtual void v44() = 0;
-    virtual void v45() = 0;
-    virtual void v46() = 0;
-    virtual void v47() = 0;
-    virtual void v48() = 0;
-    virtual void v49() = 0;
-    virtual void v50() = 0;
-    virtual void v51() = 0;
-    virtual void v52() = 0;
-    virtual void v53() = 0;
-    virtual void v54() = 0;
-    virtual void v55() = 0;
-    virtual void v56() = 0;
-    virtual void v57() = 0;
-    virtual void v58() = 0;
-    virtual void v59() = 0;
-    virtual void v60() = 0;
-    virtual void v61() = 0;
-    virtual void v62() = 0;
-    virtual void v63() = 0;
-    virtual void v64() = 0;
-    virtual void v65() = 0;
-    virtual void v66() = 0;
-    virtual void v67() = 0;
-    virtual void v68() = 0;
-    virtual void v69() = 0;
-    virtual void v70() = 0;
-    virtual void v71() = 0;
-    virtual void v72() = 0;
-    virtual void v73() = 0;
-    virtual void v74() = 0;
-    virtual void v75() = 0;
-    virtual void v76() = 0;
-    virtual void v77() = 0;
-    virtual void v78() = 0;
-    virtual void v79(void*, void*, const void*, const void*, int) = 0;
-    virtual void v80() = 0;
-    virtual void v81() = 0;
-    virtual void v82() = 0;
-    virtual void v83() = 0;
-    void ImageSpaceShaderCopyWithAlpha_ReloadShaders();
-};
-extern "C" char str_010b0158[], str_010b0820[], str_010b22e0[], str_010a93ec[];
-void* __cdecl FUN_00ec61c0(void*, int, unsigned int);
-int __cdecl FUN_00b4f380(int);
+
 // @fnv 0x00b8f710
 // src: XBOX_DEBUG_PDB 0x00b8f710
 // pdb: ImageSpaceShaderCopyWithAlpha::ReloadShaders | ImageSpaceManager.obj | debug, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void Renderer::ImageSpaceShaderCopyWithAlpha_ReloadShaders()
+void ImageSpaceShaderCopyWithAlpha::Reinitialize()
 {
-    BufferDescriptor primary;
-    BufferDescriptor secondaryDesc;
-    primary.label = str_010b0158;
-    primary.flag = 0;
-    FUN_00ec61c0(&primary.field08, 0, 68);
-    secondaryDesc.label = str_010b0820;
-    secondaryDesc.flag = 0;
-    FUN_00ec61c0(&secondaryDesc.field08, 0, 68);
-    int resource = FUN_00b4f380(1);
-    this->v79(&primary, &secondaryDesc, str_010b22e0, str_010a93ec, resource);
-    this->v83();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\1x\\p\\copy.p.hlsl", {}};
+    LoadShaders(vertex, pixel, "COPY", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
 void* __cdecl FUN_00ec61c0(void*, int, unsigned int);
@@ -12191,36 +8895,6 @@ void FUN_00b8ff10_class::ImageSpaceShaderDoubleVision_ReloadShaders()
     v83();
 }
 
-extern Pass_b93420* g_pkCurrentPass_b91f90;
-
-struct Shader_b91f90 : Shader_b93420
-{
-    bool InitShaderPass();
-};
-
-// @fnv 0x00b91f90
-bool Shader_b91f90::InitShaderPass()
-{
-    StageReturnRef stage;
-    FUN_00e804d0(&m_pRenderPass);
-    for (unsigned int i = 0; i < m_usStageCount; i++)
-    {
-        AssignStageFromPool(stage.m_p);
-        ConfigureBeamStage(stage.m_p, i, 1, 2, 1);
-        m_pRenderPass->SetDestructibleData(m_pRenderPass->unk14, stage.m_p);
-    }
-    m_pRenderPass->GetStates()->SetState(7, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0xe, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0x1b, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0xf, 0, 1);
-    m_pRenderPass->GetStates()->SetState(0xa8, 0xf, 1);
-    InitPasses();
-    m_pRenderPass->SetVertexShader(m_pkVertex);
-    m_pRenderPass->SetPixelShader(m_pkPixel);
-    g_pkCurrentPass_b91f90 = m_pRenderPass;
-    return true;
-}
-
 extern unsigned int DAT_011ffa50;
 struct FUN_00b98480_Sub
 {
@@ -12269,36 +8943,12 @@ void __cdecl BSRenderState_SetWireframeEnable(char abEnable, int aeLock)
     DAT_011ff9d8[idx] += aeLock;
 }
 
-struct UShortNode
-{
-    unsigned short m_item;
-    UShortNode* m_pkNext;
-};
-
-struct FUN_00b98970_shell
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    UShortNode m_list2c;
-    bool HasListedItemInRange(unsigned int aMin, unsigned int aMax);
-};
-
+// The tested pass IDs in 00b98970 are water-refraction passes.
 // Walks the m_list2c list and returns true if any item within [aMin, aMax] equals one of the hard-coded values.
 // @fnv 0x00b98970
-// pdb: BSBatchRenderer::BeginPass | BSBatchRenderer.obj | retail, object-file run extension, low
-// pdb params: auiPass, apShader
-bool FUN_00b98970_shell::HasListedItemInRange(unsigned int aMin, unsigned int aMax)
+bool BSBatchRenderer::HasListedItemInRange(unsigned int aMin, unsigned int aMax) const
 {
-    for (UShortNode* p = &m_list2c; p; p = p->m_pkNext)
+    for (const auto* p = &kActivePassIndexList; p; p = p->m_pkNext)
     {
         unsigned int uiValue = p->m_item;
         if (uiValue <= aMax && uiValue >= aMin)
@@ -13942,237 +10592,6 @@ bool ShadowSceneLight::TestSphereFrustum(const NiSphere& kSphere)
     return bInside;
 }
 
-struct Size
-{
-    unsigned int n;
-};
-void __cdecl UpdateInputFlags(Size, int);
-
-struct WaterBits
-{
-    int idx;
-};
-extern "C" int UpdateInputFlags(WaterBits, int);
-
-struct FunB815E0Arg
-{
-    int v;
-    FunB815E0Arg(int v_) : v(v_)
-    {}
-};
-
-void __cdecl UpdateInputFlags(FunB815E0Arg arg, int flags);
-
-struct FUN_00b815e0_a0_t
-{
-    int v;
-};
-int __cdecl UpdateInputFlags(FUN_00b815e0_a0_t, int);
-
-struct Wrap13
-{
-    int v;
-};
-
-void __cdecl UpdateInputFlags(Wrap13 w, int zero);
-
-struct W36
-{
-    int v;
-};
-int __cdecl UpdateInputFlags(W36 w, int flag);
-
-namespace fnv_00b8202e {
-struct W1
-{
-    int v;
-};
-extern "C" void __cdecl UpdateInputFlags(W1 w, int param);
-}  // namespace fnv_00b8202e
-
-void __cdecl UpdateInputFlags(Size, int);
-
-namespace fnv_00b82054 {
-struct IndexW
-{
-    int v;
-    IndexW(int v_) : v(v_)
-    {}
-};
-
-extern "C" void __cdecl UpdateInputFlags(IndexW index, int flag);
-
-}  // namespace fnv_00b82054
-
-namespace fnv_00b82067 {
-struct W82067
-{
-    int v;
-};
-
-extern "C" void __cdecl UpdateInputFlags(W82067 w, int index);
-
-}  // namespace fnv_00b82067
-
-void __cdecl UpdateInputFlags(Size, int);
-
-struct W8208d
-{
-    int v;
-    W8208d(int v_) : v(v_)
-    {}
-};
-void __cdecl UpdateInputFlags(W8208d w, int value);
-
-namespace fnv_00b820ec {
-struct S42
-{
-    int v;
-    S42(int v_) : v(v_)
-    {}
-};
-extern "C" void __cdecl UpdateInputFlags(S42 a, int b);
-}  // namespace fnv_00b820ec
-
-struct W1b82125
-{
-    int v;
-};
-int __cdecl UpdateInputFlags(W1b82125 a, int b);
-
-struct P
-{
-    int v;
-};
-void __cdecl UpdateInputFlags(P p, int b);
-
-namespace fnv_00b8215e {
-struct IndexW44
-{
-    unsigned int v;
-    IndexW44(unsigned int value) : v(value)
-    {}
-};
-extern "C" void __cdecl UpdateInputFlags(IndexW44 index, int flag);
-}  // namespace fnv_00b8215e
-
-namespace fnv_00b82171 {
-struct W82171
-{
-    int v;
-};
-
-extern "C" void __cdecl UpdateInputFlags(W82171 w, int index);
-
-}  // namespace fnv_00b82171
-
-namespace fnv_00b821aa {
-struct W
-{
-    int v;
-};
-extern "C" void __cdecl UpdateInputFlags(W w, int extra);
-}  // namespace fnv_00b821aa
-
-struct WaterIndexWrap
-{
-    int index;
-};
-
-void __cdecl UpdateInputFlags(WaterIndexWrap w, int flag);
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* p);
-struct RefObj
-{
-    virtual ~RefObj();
-    virtual void DeleteThis();
-    long m_ref;
-    void DecRef()
-    {
-        if (InterlockedDecrement(&m_ref) == 0)
-            DeleteThis();
-    }
-};
-struct RPtr
-{
-    RefObj* m_p;
-    void Clear()
-    {
-        if (m_p)
-        {
-            m_p->DecRef();
-            m_p = 0;
-        }
-    }
-};
-struct Tex
-{
-    int unk00[0x19];
-    int m_64;
-    void FUN_00e80190();
-    void DecRef()
-    {
-        if (--m_64 == 0)
-            FUN_00e80190();
-    }
-};
-struct TPtr
-{
-    Tex* m_p;
-    void Clear()
-    {
-        if (m_p)
-        {
-            m_p->DecRef();
-            m_p = 0;
-        }
-    }
-};
-// Exe 0x00b861d0: unit-local Vector4f view; declarations and layout are preserved.
-struct BlkVector4fView
-{
-    int a, b, c, d;
-};
-extern BlkVector4fView g_kQuad;
-extern RPtr g_aPtrA[3];
-extern RPtr g_aPtrB[6];
-extern BlkVector4fView g_aQuadA[11];
-extern BlkVector4fView g_aQuadB[31];
-struct Owner
-{
-    int unk00[0x1b];
-    TPtr m_aTex[0x4a];
-    RPtr m_194, m_198, m_19c;
-    RPtr m_aPtr[0x26];
-    bool FUN_00be0870();
-    bool WaterShader_Initialize();
-};
-// Calls FUN_00be0870, clears all RPtr and TPtr members and global arrays, resets quad vectors to g_kQuad, and returns the result.
-// @fnv 0x00b861d0
-// src: COMMUNITY 0x00b861d0
-// pdb: WaterShader::Initialize | WaterShader.obj | retail, upstream name already matches, high
-// pdb locals: retval, i
-bool Owner::WaterShader_Initialize()
-{
-    bool r = FUN_00be0870();
-    m_194.Clear();
-    m_198.Clear();
-    m_19c.Clear();
-    for (int i = 0; i < 0x4a; i++)
-        m_aTex[i].Clear();
-    for (int i = 0; i < 0x26; i++)
-        m_aPtr[i].Clear();
-    for (int i = 0; i < 3; i++)
-        g_aPtrA[i].Clear();
-    for (int i = 0; i < 6; i++)
-        g_aPtrB[i].Clear();
-    for (int i = 0; i < 11; i++)
-        g_aQuadA[i] = g_kQuad;
-    for (int i = 0; i < 31; i++)
-        g_aQuadB[i] = g_kQuad;
-    return r;
-}
-
 struct FUN_00e80190_Class
 {
     int unk00;
@@ -14718,19 +11137,6 @@ bool FX::EnsureInitialized(int unused)
     return true;
 }
 
-struct ReleaseObject
-{
-    virtual void v00();
-    virtual void v04();
-    int m_iObjectReferenceCount;
-};
-
-struct FUN_0045cec0
-{
-    ReleaseObject* m_pObject;
-    ~FUN_0045cec0();
-};
-
 struct FUN_00baa0e0
 {
     virtual void v00();
@@ -14763,183 +11169,44 @@ struct FUN_00b81130 : public FUN_00baa0e0
     int m_54;
     int m_58;
     int m_5c;
-    FUN_0045cec0 m_60[2];
+    NiPointer<NiTexture> m_60[2];
+    int m_68;
+    int m_6c;
     ~FUN_00b81130();
 };
+static_assert(sizeof(void*) != 4 || (sizeof(FUN_00b81130) == 0x70 && sizeof(FUN_00b81200_cls) == 0x70),
+              "BSShaderBloodSplatterProperty texture slots");
 
-// Releases the two ReleaseObject slots by decrementing their reference counts and calling v04 when the count reaches zero.
+// Release in forward order. The array destructors then see two null pointers.
 // @fnv 0x00b81130
 // pdb: BSShaderBloodSplatterProperty::~BSShaderBloodSplatterProperty | BSShaderBloodSplatterProperty.obj | debug, call graph, medium
 // pdb locals: i
 FUN_00b81130::~FUN_00b81130()
 {
-    ReleaseObject** slot = &m_60[0].m_pObject;
-    for (int n = 2; n != 0; n--)
-    {
-        ReleaseObject* p = *slot;
-        if (p != 0)
-        {
-            if (InterlockedDecrement((volatile long*)&p->m_iObjectReferenceCount) == 0)
-            {
-                p->v04();
-            }
-            *slot = 0;
-        }
-        slot++;
-    }
+    for (auto& texture : m_60)
+        texture = static_cast<NiTexture*>(nullptr);
 }
-
-struct S00b81f70_Key
-{
-    int m_iValue;
-};
-
-int __cdecl UpdateInputFlags(S00b81f70_Key kKey, int iFlags);
-
-extern void __cdecl UpdateInputFlags(struct SCount a1, int a2);
-
-struct SCount
-{
-    int v;
-};
-
-struct S00b8201b_Key
-{
-    int m_iValue;
-};
-
-int __cdecl UpdateInputFlags(S00b8201b_Key kKey, int iFlags);
-
-namespace fnv_00b820a0 {
-struct FUN_00b815e0_arg
-{
-    int index;
-};
-
-extern "C" void __cdecl UpdateInputFlags(FUN_00b815e0_arg arg, int extra);
-
-}  // namespace fnv_00b820a0
-
-struct W82197
-{
-    unsigned int n;
-};
-void __cdecl UpdateInputFlags(W82197, int);
 
 extern "C" void __stdcall FUN_00ec5fce(void* apBase, unsigned int aiSize, unsigned int aiCount, void* apDtor);
 void __cdecl _NiFree_00aa10f0(void* apMemory);
 extern "C" void FUN_0045cec0();
 
-struct AllocFree_b9960 : AllocSvc
+class ImageSpaceShaderWaterFFTDisplayHighW : public ImageSpaceShader
 {
-    void MemoryManager_Deallocate(void* apMem);
-};
-static inline AllocFree_b9960& GetAllocFree()
-{
-    return static_cast<AllocFree_b9960&>(DAT_011f6238);
-}
-
-struct Elem_b11320
-{
-    int unk00;
-    ~Elem_b11320();
-    static void operator delete[](void* p)
-    {
-        GetAllocFree().MemoryManager_Deallocate(p);
-    }
-};
-struct Sub58_b9960
-{
-    virtual ~Sub58_b9960()
-    {
-        delete[] m_04;
-    }
-    Elem_b11320* m_04;
-    int unk08;
-    int unk0C;
+public:
+    void Reinitialize() override;
 };
 
-struct Sub68_b9960
-{
-    virtual ~Sub68_b9960()
-    {
-        _NiFree_00aa10f0(m_04);
-    }
-    void* m_04;
-    int unk08;
-    int unk0C;
-};
-
-struct Sub78_b9960
-{
-    int unk00;
-    int unk04;
-    ~Sub78_b9960();
-};
-
-class FUN_00b8a8e0_base
-{
-  public:
-    virtual ~FUN_00b8a8e0_base();
-    int unk04;
-};
-
-class FUN_00b8a8e0 : public FUN_00b8a8e0_base
-{
-  public:
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    NiPointer<NiRefObject> m_4c;
-    NiPointer<NiRefObject> m_50;
-    int unk54;
-    Sub58_b9960 m_58;
-    Sub68_b9960 m_68;
-    Sub78_b9960 m_78;
-
-    virtual ~FUN_00b8a8e0();
-    void Cleanup();
-};
-
-// Destructor that calls Cleanup; the member and base destructors then run implicitly.
-// @fnv 0x00b8a8e0
-FUN_00b8a8e0::~FUN_00b8a8e0()
-{
-    Cleanup();
-}
-
-class WaterFFTDisplayEffect : public B8F080ImageSpaceEffect
-{
-  public:
-    void ImageSpaceShaderWaterFFTDisplayHighW_ReloadShaders();
-};
-
-// Creates vertex and pixel shaders for the FFT display high-water effect and calls SetupShaders.
 // @fnv 0x00b941a0
 // src: XBOX_RETAIL_PDB 0x00b941a0
 // pdb: ImageSpaceShaderWaterFFTDisplayHighW::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
 // pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void WaterFFTDisplayEffect::ImageSpaceShaderWaterFFTDisplayHighW_ReloadShaders()
+void ImageSpaceShaderWaterFFTDisplayHighW::Reinitialize()
 {
-    B8F080ShaderFile kVertexDelta = {"imagespace\\1x\\v\\base.v.hlsl", {{NULL, NULL}}};
-    B8F080ShaderFile kPixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"DISPLAY_HIGHW", NULL}, {NULL, NULL}}};
-    const char* pcPS = (const char*)FUN_00b4f380(1);
-    CreateShaders(&kVertexDelta, &kPixel, "FFTDISPLAYHIGHW", "vs_1_1", pcPS);
-    SetupShaders();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"water\\2_ab\\p\\waterhmap.p.hlsl", {{"DISPLAY_HIGHW", nullptr}}};
+    LoadShaders(vertex, pixel, "FFTDISPLAYHIGHW", "vs_1_1", NiD3DGPUProgramCache::GetPixelShaderProfile(true));
+    SetupPasses();
 }
 
 struct EffectManager975
@@ -15211,313 +11478,7 @@ FUN_00b97690::~FUN_00b97690()
 }
 
 #include <math.h>
-class B9DBE0Point3
-{
-  public:
-    B9DBE0Point3 operator+(const B9DBE0Point3& kPt) const
-    {
-        B9DBE0Point3 kResult;
-        kResult.x = x + kPt.x;
-        kResult.y = y + kPt.y;
-        kResult.z = z + kPt.z;
-        return kResult;
-    }
-    B9DBE0Point3 operator-(const B9DBE0Point3& kPt) const
-    {
-        B9DBE0Point3 kResult;
-        kResult.x = x - kPt.x;
-        kResult.y = y - kPt.y;
-        kResult.z = z - kPt.z;
-        return kResult;
-    }
-    float Length() const
-    {
-        return (float)sqrt(x * x + y * y + z * z);
-    }
-
-    float x;
-    float y;
-    float z;
-};
-
-struct B9DBE0Bound
-{
-    B9DBE0Point3 m_kCenter;
-    float m_fBoundRadius;
-};
-
-struct B9DBE0Camera
-{
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19C;
-    int unk1A0;
-    int unk1A4;
-    int unk1A8;
-    int unk1AC;
-    int unk1B0;
-    int unk1B4;
-    int unk1B8;
-    int unk1BC;
-    int unk1C0;
-    int unk1C4;
-    int unk1C8;
-    int unk1CC;
-    int unk1D0;
-    int unk1D4;
-    int unk1D8;
-    int unk1DC;
-    int unk1E0;
-    B9DBE0Point3 m_kWorldPos;
-};
-
-extern B9DBE0Camera* DAT_011f91c8;
-
-struct B9DBE0Params
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    B9DBE0Point3 m_kOffset;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    float m_fFadeRange;
-};
-
-class B9DBE0Fader
-{
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    float m_fFade;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    int unkE0;
-    int unkE4;
-    int unkE8;
-    int unkEC;
-    int unkF0;
-    int unkF4;
-    B9DBE0Params* m_pkParams;
-
-    float ShadowSceneLight_GetLuminanceToBound(const B9DBE0Bound* apBound);
-};
-
-// Stores in m_fFade the distance from the camera position plus offset to the bound center, minus the bound radius, divided by the fade range, and returns it.
-// @fnv 0x00b9dbe0
-// src: XBOX_DEBUG_PDB 0x00b9dbe0
-// pdb: ShadowSceneLight::GetLuminanceToBound | ShadowSceneLight.obj | debug, call graph, high
-// pdb params: apBound
-float B9DBE0Fader::ShadowSceneLight_GetLuminanceToBound(const B9DBE0Bound* apBound)
-{
-    B9DBE0Point3 kCameraPos = DAT_011f91c8->m_kWorldPos;
-    B9DBE0Params* pkParams = m_pkParams;
-    B9DBE0Point3 kPos = pkParams->m_kOffset + kCameraPos;
-    B9DBE0Point3 kDiff = kPos - apBound->m_kCenter;
-    float fDist = kDiff.Length();
-    m_fFade = (fDist - apBound->m_fBoundRadius) / pkParams->m_fFadeRange;
-    return m_fFade;
-}
+// 00b9dbe0 is now owned by the typed shadow-scene light code.
 
 // sub ecx,0x6c; jmp target: MSVC adjustor thunk for the secondary base (PrimaryBase is 0x6c bytes).
 struct PrimaryBase
@@ -18098,355 +14059,12 @@ ThunkDerived::ThunkDerived()
 {}
 }  // namespace fnv_00b94510
 
-extern int DAT_0126f74c;
-
-struct S_00b81760
-{
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03c;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04c;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05c;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06c;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07c;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08c;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09c;
-    int unk0a0;
-    int unk0a4;
-    int unk0a8;
-    int unk0ac;
-    int unk0b0;
-    int unk0b4;
-    int unk0b8;
-    int unk0bc;
-    int unk0c0;
-    int unk0c4;
-    int unk0c8;
-    int unk0cc;
-    int unk0d0;
-    int unk0d4;
-    int unk0d8;
-    int unk0dc;
-    int unk0e0;
-    int unk0e4;
-    int unk0e8;
-    int unk0ec;
-    int unk0f0;
-    int unk0f4;
-    int unk0f8;
-    int unk0fc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16c;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
-
-    void __thiscall WaterShader_InitPass(int auiCurrentPass);
-};
-
-// Stores the value of a member field selected by arg into the global DAT_0126f74c.
-// @fnv 0x00b81760
-// src: COMMUNITY 0x00b81760
-// pdb: WaterShader::InitPass | WaterShader.obj | debug, upstream name already matches, high
-// pdb params: auiCurrentPass
-void S_00b81760::WaterShader_InitPass(int auiCurrentPass)
-{
-    switch (auiCurrentPass)
-    {
-    case 650:
-        DAT_0126f74c = unk0b0;
-        break;
-    case 651:
-        DAT_0126f74c = unk0bc;
-        break;
-    case 652:
-        DAT_0126f74c = unk0b8;
-        break;
-    case 653:
-        DAT_0126f74c = unk0b4;
-        break;
-    case 654:
-        DAT_0126f74c = unk0c0;
-        break;
-    case 655:
-        DAT_0126f74c = unk0cc;
-        break;
-    case 656:
-        DAT_0126f74c = unk0c8;
-        break;
-    case 657:
-        DAT_0126f74c = unk0c4;
-        break;
-    case 658:
-        DAT_0126f74c = unk0d0;
-        break;
-    case 659:
-        DAT_0126f74c = unk0dc;
-        break;
-    case 660:
-        DAT_0126f74c = unk0d8;
-        break;
-    case 661:
-        DAT_0126f74c = unk0d4;
-        break;
-    case 662:
-        DAT_0126f74c = unk0e0;
-        break;
-    case 663:
-        DAT_0126f74c = unk0ec;
-        break;
-    case 664:
-        DAT_0126f74c = unk0e8;
-        break;
-    case 665:
-        DAT_0126f74c = unk0e4;
-        break;
-    case 666:
-        DAT_0126f74c = unk100;
-        break;
-    case 684:
-        DAT_0126f74c = unk06c;
-        break;
-    case 685:
-        DAT_0126f74c = unk078;
-        break;
-    case 686:
-        DAT_0126f74c = unk074;
-        break;
-    case 687:
-        DAT_0126f74c = unk070;
-        break;
-    case 688:
-        DAT_0126f74c = unk08c;
-        break;
-    case 689:
-        DAT_0126f74c = unk098;
-        break;
-    case 690:
-        DAT_0126f74c = unk094;
-        break;
-    case 691:
-        DAT_0126f74c = unk090;
-        break;
-    case 692:
-        DAT_0126f74c = unk07c;
-        break;
-    case 693:
-        DAT_0126f74c = unk080;
-        break;
-    case 694:
-        DAT_0126f74c = unk084;
-        break;
-    case 695:
-        DAT_0126f74c = unk088;
-        break;
-    case 696:
-        DAT_0126f74c = unk09c;
-        break;
-    case 697:
-        DAT_0126f74c = unk0a8;
-        break;
-    case 698:
-        DAT_0126f74c = unk0a4;
-        break;
-    case 699:
-        DAT_0126f74c = unk0a0;
-        break;
-    case 648:
-        DAT_0126f74c = unk0f8;
-        break;
-    case 700:
-        DAT_0126f74c = unk0fc;
-        break;
-    case 575:
-        DAT_0126f74c = unk0f0;
-        break;
-    case 576:
-        DAT_0126f74c = unk0f4;
-        break;
-    case 667:
-        DAT_0126f74c = unk148;
-        break;
-    case 670:
-        DAT_0126f74c = unk154;
-        break;
-    case 669:
-        DAT_0126f74c = unk150;
-        break;
-    case 668:
-        DAT_0126f74c = unk14c;
-        break;
-    case 671:
-        DAT_0126f74c = unk158;
-        break;
-    case 674:
-        DAT_0126f74c = unk164;
-        break;
-    case 673:
-        DAT_0126f74c = unk160;
-        break;
-    case 672:
-        DAT_0126f74c = unk15c;
-        break;
-    case 675:
-        DAT_0126f74c = unk168;
-        break;
-    case 678:
-        DAT_0126f74c = unk174;
-        break;
-    case 677:
-        DAT_0126f74c = unk170;
-        break;
-    case 676:
-        DAT_0126f74c = unk16c;
-        break;
-    case 679:
-        DAT_0126f74c = unk178;
-        break;
-    case 682:
-        DAT_0126f74c = unk184;
-        break;
-    case 681:
-        DAT_0126f74c = unk180;
-        break;
-    case 680:
-        DAT_0126f74c = unk17c;
-        break;
-    case 683:
-        DAT_0126f74c = unk190;
-        break;
-    case 702:
-        DAT_0126f74c = unk104;
-        break;
-    case 703:
-        DAT_0126f74c = unk110;
-        break;
-    case 704:
-        DAT_0126f74c = unk10c;
-        break;
-    case 705:
-        DAT_0126f74c = unk108;
-        break;
-    case 706:
-        DAT_0126f74c = unk124;
-        break;
-    case 707:
-        DAT_0126f74c = unk130;
-        break;
-    case 708:
-        DAT_0126f74c = unk12c;
-        break;
-    case 709:
-        DAT_0126f74c = unk128;
-        break;
-    case 710:
-        DAT_0126f74c = unk114;
-        break;
-    case 711:
-        DAT_0126f74c = unk118;
-        break;
-    case 712:
-        DAT_0126f74c = unk11c;
-        break;
-    case 713:
-        DAT_0126f74c = unk120;
-        break;
-    case 714:
-        DAT_0126f74c = unk134;
-        break;
-    case 715:
-        DAT_0126f74c = unk140;
-        break;
-    case 716:
-        DAT_0126f74c = unk13c;
-        break;
-    case 717:
-        DAT_0126f74c = unk138;
-        break;
-    case 649:
-        DAT_0126f74c = unk188;
-        break;
-    case 718:
-        DAT_0126f74c = unk18c;
-        break;
-    case 701:
-        DAT_0126f74c = unk0ac;
-        break;
-    default:
-        break;
-    }
-}
-
 struct PointB9
 {
     float x;
     float y;
     float z;
     float Length() const;
-    void Unitize();
     PointB9 operator-(const PointB9& o) const
     {
         PointB9 r;
@@ -18681,8 +14299,8 @@ float __fastcall ComputeShadowLightFade(ShadowSceneLight* self, void*, PointB9 p
             self->fLuminance = 1.0f - d * d;
         }
         PointB9 dir = target - pos;
-        dir.Unitize();
-        toLight.Unitize();
+        FnvMath::UnitizeComponents(dir.x, dir.y, dir.z);
+        FnvMath::UnitizeComponents(toLight.x, toLight.y, toLight.z);
         float dot = (float)(-dir * toLight);
         float hi = 1.0 < dot ? 1.0f : dot;
         float clamped = hi < gModifierZero ? 0.0f : hi;
@@ -18691,40 +14309,7 @@ float __fastcall ComputeShadowLightFade(ShadowSceneLight* self, void*, PointB9 p
     }
 }
 
-struct PassShader : Shader_b93420
-{
-    bool ConfigureBeamPass();
-};
-// Allocates m_usStageCount stages, configures each as a beam stage, sets render states, and assigns vertex and pixel shaders to m_pRenderPass.
-// @fnv 0x00b93750
-bool PassShader::ConfigureBeamPass()
-{
-    StageReturnRef stage;
-    FUN_00e804d0(&m_pRenderPass);
-    unsigned int next = 0;
-    for (unsigned int i = 0; i < m_usStageCount;)
-    {
-        AssignStageFromPool(stage.m_p);
-        if (next < (unsigned int)(m_usStageCount - 1))
-            ConfigureBeamStage(stage.m_p, next, 3, 2, 1);
-        else
-            ConfigureBeamStage(stage.m_p, next, 1, 2, 1);
-        m_pRenderPass->SetDestructibleData(m_pRenderPass->unk14, stage.m_p);
-        i = next + 1;
-        next = i;
-    }
-    m_pRenderPass->GetStates()->SetState(7, 0, 1);
-    m_pRenderPass->GetStates()->SetState(14, 0, 1);
-    m_pRenderPass->GetStates()->SetState(27, 0, 1);
-    m_pRenderPass->GetStates()->SetState(15, 0, 1);
-    m_pRenderPass->GetStates()->SetState(168, 15, 1);
-    InitPasses();
-    m_pRenderPass->SetVertexShader(m_pkVertex);
-    m_pRenderPass->SetPixelShader(m_pkPixel);
-    return true;
-}
 
-extern const double DAT_01017cf8;
 extern const double DAT_010b7e90 = (double)1.4f;
 extern double DAT_010b7e98, DAT_010731a8;
 extern const float DAT_01016264, DAT_01032adc;
@@ -18854,14 +14439,8 @@ struct B9Light
         ++revision;
     }
     B9Bounds* FUN_00a5bdd0(int);
-    void NiAVObject_Update(NiUpdateData&);
 };
 
-struct B9List
-{
-    ShadowSceneLight* BSShaderLightingProperty_GetFirstActiveNonShadowLight(void** position);
-    ShadowSceneLight* BSShaderLightingProperty_GetNextActiveNonShadowLight(void** aitIter);
-};
 struct B9Manager
 {
     int unk00;
@@ -18925,7 +14504,7 @@ struct B9Manager
 };
 static inline B9Manager* B9Mgr()
 {
-    return reinterpret_cast<B9Manager*>(DAT_011f91c8);
+    return reinterpret_cast<B9Manager*>(::DAT_011f91c8[0]);
 }
 extern int DAT_012031e4;
 extern B9Point3 DAT_011f426c;
@@ -19009,7 +14588,7 @@ struct B9D150
     int unk120;
     int unk124;
     B9Light* object;
-    void UpdateOutputLight(B9List* lights, B9Point3 position);
+    void UpdateOutputLight(BSShaderLightingProperty* lights, B9Point3 position);
 };
 static float FinalClamp(float x)
 {
@@ -19028,7 +14607,7 @@ static float WeightUpperBound(float limit, float x)
 }
 // Computes a weighted blend of nearby B9Light sources into output light translation, diffuse color, and attenuation distance.
 // @fnv 0x00b9d150
-void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
+void B9D150::UpdateOutputLight(BSShaderLightingProperty* lights, B9Point3 position)
 {
     B9Bounds* bounds = object->FUN_00a5bdd0(DAT_012031e4);
     position = object->worldPosition;
@@ -19043,8 +14622,8 @@ void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
     float total = 0.0f;
     unsigned int count = 0;
     unsigned short index = 0;
-    void* cursor;
-    ShadowSceneLight* entry = lights ? lights->BSShaderLightingProperty_GetFirstActiveNonShadowLight(&cursor) : B9Mgr()->GetListItemAt(0);
+    void* cursor = nullptr;
+    ShadowSceneLight* entry = lights ? lights->GetFirstActiveNonShadowLight(cursor) : B9Mgr()->GetListItemAt(0);
 
     if (entry)
     {
@@ -19066,7 +14645,7 @@ void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
                 }
             }
             ++index;
-            entry = lights ? lights->BSShaderLightingProperty_GetNextActiveNonShadowLight(&cursor) : B9Mgr()->GetListItemAt(index);
+            entry = lights ? lights->GetNextActiveNonShadowLight(cursor) : B9Mgr()->GetListItemAt(index);
         } while (entry);
     }
     float distance = 0.0f;
@@ -19089,7 +14668,7 @@ void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
     else
     {
         unsigned int scan = 0;
-        entry = lights ? lights->BSShaderLightingProperty_GetFirstActiveNonShadowLight(&cursor) : manager->GetListItemAt(0);
+        entry = lights ? lights->GetFirstActiveNonShadowLight(cursor) : manager->GetListItemAt(0);
         for (unsigned int i = 0; i < count; ++i)
         {
             if (entry && !entry->bCastShadow)
@@ -19111,7 +14690,7 @@ void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
                     }
                 }
             }
-            entry = lights ? lights->BSShaderLightingProperty_GetNextActiveNonShadowLight(&cursor) : B9Mgr()->GetListItemAt(++scan);
+            entry = lights ? lights->GetNextActiveNonShadowLight(cursor) : B9Mgr()->GetListItemAt(++scan);
         }
         direction.Unitize_004a0c10();
         if (direction.z < DAT_0101de30)
@@ -19121,8 +14700,8 @@ void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
     float limitedDistance = ClipUpperRadius(radius);
     output->translation = position + (direction * limitedDistance) * (float)DAT_010b7e90;
     distance = (float)(limitedDistance * 8.0);
-    NiUpdateData update;
-    output->NiAVObject_Update(update);
+    NiUpdateData update(0.0f, false, false);
+    reinterpret_cast<NiAVObject*>(output)->Update(update);
     float intensity = (float)(color.r * (double)0.4f + color.g * (double)0.4f + color.b * (double)0.4f);
     float clamped = FinalClamp(intensity);
     output->SetDiffuse(NiColor(clamped, clamped, clamped));
@@ -19133,7 +14712,7 @@ void B9D150::UpdateOutputLight(B9List* lights, B9Point3 position)
 void B9Point3::Unitize_004a0c10()
 {
     float n = Length();
-    if (n > DAT_01017cf8)
+    if (n > FnvMath::wideZeroTolerance)
     {
         float inv = 1.0f / n;
         x *= inv;
@@ -19146,262 +14725,19 @@ void B9Point3::Unitize_004a0c10()
     }
 }
 
-int __cdecl UpdateInputFlags(int id, int flags);
-
-// Maps code (575, 648 to 718) to a small id with a switch, defaulting to 0, and returns FUN_00b815e0(id, 0).
-// @fnv 0x00b81d60
-// src: GUESS 0x00b81d60 (confidence: low)
-// pdb: WaterShader::SetupPassConstants | WaterShader.obj | debug, object-file run extension, low
-// pdb params: auiCurrentPass
-// pdb locals: ioffset
-int __stdcall Object_MapCodeAndDispatch_00b81d60(int code)
+class ImageSpaceShaderCinematic : public ImageSpaceShader
 {
-    int id = 0;
-    switch (code)
-    {
-    case 650:
-        id = 17;
-        break;
-    case 651:
-        id = 20;
-        break;
-    case 652:
-        id = 19;
-        break;
-    case 653:
-        id = 18;
-        break;
-    case 654:
-        id = 21;
-        break;
-    case 655:
-        id = 24;
-        break;
-    case 656:
-        id = 23;
-        break;
-    case 657:
-        id = 22;
-        break;
-    case 658:
-        id = 25;
-        break;
-    case 659:
-        id = 28;
-        break;
-    case 660:
-        id = 27;
-        break;
-    case 661:
-        id = 26;
-        break;
-    case 662:
-        id = 29;
-        break;
-    case 663:
-        id = 32;
-        break;
-    case 664:
-        id = 31;
-        break;
-    case 665:
-        id = 30;
-        break;
-    case 666:
-        id = 37;
-        break;
-    case 684:
-        id = 0;
-        break;
-    case 685:
-        id = 3;
-        break;
-    case 686:
-        id = 2;
-        break;
-    case 687:
-        id = 1;
-        break;
-    case 688:
-        id = 8;
-        break;
-    case 689:
-        id = 11;
-        break;
-    case 690:
-        id = 10;
-        break;
-    case 691:
-        id = 9;
-        break;
-    case 692:
-        id = 4;
-        break;
-    case 693:
-        id = 5;
-        break;
-    case 694:
-        id = 6;
-        break;
-    case 695:
-        id = 7;
-        break;
-    case 696:
-        id = 12;
-        break;
-    case 697:
-        id = 15;
-        break;
-    case 698:
-        id = 14;
-        break;
-    case 699:
-        id = 13;
-        break;
-    case 648:
-        id = 35;
-        break;
-    case 700:
-        id = 36;
-        break;
-    case 575:
-        id = 33;
-        break;
-    case 576:
-        id = 34;
-        break;
-    case 667:
-        id = 55;
-        break;
-    case 670:
-        id = 58;
-        break;
-    case 669:
-        id = 57;
-        break;
-    case 668:
-        id = 56;
-        break;
-    case 671:
-        id = 59;
-        break;
-    case 674:
-        id = 62;
-        break;
-    case 673:
-        id = 61;
-        break;
-    case 672:
-        id = 60;
-        break;
-    case 675:
-        id = 63;
-        break;
-    case 678:
-        id = 66;
-        break;
-    case 677:
-        id = 65;
-        break;
-    case 676:
-        id = 64;
-        break;
-    case 679:
-        id = 67;
-        break;
-    case 682:
-        id = 70;
-        break;
-    case 681:
-        id = 69;
-        break;
-    case 680:
-        id = 68;
-        break;
-    case 683:
-        id = 73;
-        break;
-    case 702:
-        id = 38;
-        break;
-    case 703:
-        id = 41;
-        break;
-    case 704:
-        id = 40;
-        break;
-    case 705:
-        id = 39;
-        break;
-    case 706:
-        id = 46;
-        break;
-    case 707:
-        id = 49;
-        break;
-    case 708:
-        id = 48;
-        break;
-    case 709:
-        id = 47;
-        break;
-    case 710:
-        id = 42;
-        break;
-    case 711:
-        id = 43;
-        break;
-    case 712:
-        id = 44;
-        break;
-    case 713:
-        id = 45;
-        break;
-    case 714:
-        id = 50;
-        break;
-    case 715:
-        id = 53;
-        break;
-    case 716:
-        id = 52;
-        break;
-    case 717:
-        id = 51;
-        break;
-    case 649:
-        id = 71;
-        break;
-    case 718:
-        id = 72;
-        break;
-    case 701:
-        id = 16;
-        break;
-    }
-    return UpdateInputFlags(id, 0);
-}
-
-class B8EE90CinematicShader : public B92700WaterEffect
-{
-  public:
-    void ImageSpaceShaderCinematic_ReloadShaders();
+public:
+    void Reinitialize() override;
 };
 
 // @fnv 0x00b8ee90
-// src: XBOX_RETAIL_PDB 0x00b8ee90
 // pdb: ImageSpaceShaderCinematic::ReloadShaders | ImageSpaceManager.obj | retail, string-set bridge, high
-// pdb locals: vshader, pcvtarget, pcptarget, pshader, pcname
-void B8EE90CinematicShader::ImageSpaceShaderCinematic_ReloadShaders()
+void ImageSpaceShaderCinematic::Reinitialize()
 {
-    B92700ShaderFile kVertexShader;
-    kVertexShader.m_pcFile = "imagespace\\1x\\v\\base.v.hlsl";
-    kVertexShader.m_akMacros[0].m_pcName = 0;
-    FUN_00ec61c0(&kVertexShader.m_akMacros[0].m_pcDefinition, 0, 0x44);
-
-    B92700ShaderFile kPixelShader = {
-        "imagespace\\2x\\p\\cinematic.p.hlsl", "TINT", "", "SATURATION", "", "BRIGHT", "", "CONTRAST", "", 0};
-
-    CreateShaders(&kVertexShader, &kPixelShader, "Cinematic", "vs_1_1", "ps_2_a");
-    SetupShaders();
+    const Descriptor vertex = {"imagespace\\1x\\v\\base.v.hlsl", {}};
+    const Descriptor pixel = {"imagespace\\2x\\p\\cinematic.p.hlsl",
+                              {{"TINT", ""}, {"SATURATION", ""}, {"BRIGHT", ""}, {"CONTRAST", ""}}};
+    LoadShaders(vertex, pixel, "Cinematic", "vs_1_1", "ps_2_a");
+    SetupPasses();
 }

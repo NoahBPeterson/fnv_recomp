@@ -3,6 +3,7 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/Mat3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/NiColor.h"
 #include "../../../../include/NiPSysFieldModifier.h"
 #include "../../../../include/NiPSysModifier.h"
@@ -369,13 +370,6 @@ inline NiPoint3& operator+=(NiPoint3& a, NiPoint3 b)
     a.z += b.z;
     return a;
 }
-struct NormVec3
-{
-    float x;
-    float y;
-    float z;
-    void Unitize_004a0c10();
-};
 typedef char _sizecheck_NiTransform[sizeof(NiTransform) == 52 ? 1 : -1];
 struct TransformNode
 {
@@ -499,7 +493,7 @@ void ForceOwner::ApplyParticleForces(float delta, ParticleList* list)
     combined.FUN_0062c250(pA, transformB);
     NiPoint3 axis = RotMul(&transformA.m_Rotate.m_pEntry[0][0], m_dir);
     NiPoint3 origin = (*(NiPoint3*)&transformA.m_Translate);
-    ((NormVec3*)&axis)->Unitize_004a0c10();
+    FnvMath::UnitizeComponents(axis.x, axis.y, axis.z);
     for (unsigned short i = 0; i < list->count; ++i)
     {
         Particle* pParticle = list->particles + i;
@@ -523,7 +517,6 @@ namespace fnv_00c2c170 {
 struct AirVector
 {
     float x, y, z;
-    __declspec(noalias) void Unitize_004a0c10();
     float SquaredLength() const
     {
         return x * x + y * y + z * z;
@@ -615,9 +608,10 @@ void AirField::NiPSysDragModifier_Update(float fTime, const AirParticles* pkData
     NiTransform inverse;
     transform.FUN_004b4880(inverse);
     inverse.FUN_0062c250(&transform, fieldWorld);
-    AirVector axis;
-    axis = (const AirVector&)((Mat3*)&transform)->FUN_004b4500(*(NiPoint3*)&direction);
-    axis.Unitize_004a0c10();
+    const NiPoint3 input(direction.x, direction.y, direction.z);
+    NiPoint3 rotated = ((Mat3*)&transform)->FUN_004b4500(input);
+    rotated.Unitize_004a0c10();
+    const AirVector axis = {rotated.x, rotated.y, rotated.z};
     float axisSquared = axis.SquaredLength();
     float range = farDistance - nearDistance;
     for (unsigned short i = 0; i < pkData->count; ++i)

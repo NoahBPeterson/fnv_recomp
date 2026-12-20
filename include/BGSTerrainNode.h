@@ -4,6 +4,7 @@
 #include "NiPoint3.h"
 
 class BGSTerrainManager;
+class BSSegmentedTriShape;
 class BGSTerrainChunk;
 class BGSDistantObjectBlock;
 class BGSDistantTreeBlock;
@@ -67,14 +68,16 @@ public:
     bool BGSTerrainNode_ShouldSplit(void* context);
     bool BGSTerrainNode_ShouldLoadBlock(int flags);
     bool BGSTerrainNode_ShouldLoadBlockLowPriority(int flags);
-    bool BGSTerrainNode_CheckMeshSolidUnderMe(bool checkChildren);
+    bool BGSTerrainNode_CheckMeshSolid(bool loadedOnly);
+    bool BGSTerrainNode_CheckMeshSolidUnderMe(bool loadedOnly);
     bool BGSTerrainNode_CheckIntersectsLoadedRange();
-    void BGSTerrainNode_UpdateBlockVisibility(int flags);
+    void UpdateWaterVisibility(BSSegmentedTriShape* water, bool debugOutput);
     void BGSTerrainNode_UpdateBlockVisibility(bool update);
     NiPoint2 BGSTerrainNode_SetFloatPairForLinkID();
     void BGSTerrainNode_EndFade();
     void BGSTerrainNode_UpdateFadeParameters();
-    bool GetByteAtOffset5C();
+    bool IsPersistent() const;
+    bool IsSplit() const;
     unsigned int GetLevel();
     bool WantsTrees(int flags);
     bool IsReady();

@@ -116,6 +116,9 @@ public:
         BSTM_RT_SCENE_DEPTH_BUFFER = 33
     };
 
+    BSTextureManager();
+    ~BSTextureManager();
+    void PrecreateTextures(NiRenderer*);
     typedef NiTPointerListBase<NiTPointerAllocator<unsigned int>, NiPointer<BSRenderedTexture> > ShadowRefList;
 
     ShadowRefList unk00[5];       // 0x00

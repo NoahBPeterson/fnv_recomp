@@ -60,18 +60,7 @@ class INISettingCollection;
 #include "../../include/SEX.h"
 #include "../../include/IO_TASK_PRIORITY.h"
 
-// pdb: class ModelLoader, size 0x30 (here 0x1), 12 members
-class ModelLoader
-{
-  public:
-    void CallContainedObject();
-    void ModelLoader_UnlockModelMap();
-    void QueueModelFilePath(const char*, IO_TASK_PRIORITY, QueuedFile*);
-    void ProcessModelRequest(TESModel*, IO_TASK_PRIORITY, QueuedFile*, int, bool, bool, bool);
-    void QueueFile(const char*, IO_TASK_PRIORITY, QueuedFile*, int, bool, bool, bool);
-    void ModelLoader_ReleaseFile(const char*);
-    NiNode* LoadFile(const char*, int, bool, bool, bool, bool);
-};
+#include "../../include/ModelLoader.h"
 
 class BipedAnimBone
 {
@@ -133,6 +122,5 @@ class BipedAnim
 };
 
 extern PlayerCharacter* g_thePlayer;
-extern ModelLoader* g_modelLoader;
 extern SettingT<INISettingCollection> DAT_011c5ef0;
 bool BSFaceGenManager_GetUseFaceGenHeads();

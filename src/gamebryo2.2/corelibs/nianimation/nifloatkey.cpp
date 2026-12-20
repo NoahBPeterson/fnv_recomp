@@ -1,3 +1,6 @@
+#include "../../../../include/NiFloatKey.h"
+#include "fnv_animation_keys.h"
+#include <cfloat>
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiStream.h"
 
@@ -158,76 +161,25 @@ int __cdecl RegisterFloatKeyOps()
     return 1;
 }
 
-// Local fallback: include/NiFloatKey.h is absent; +0 time/+4 value and
-// InterpolatePosition at 0x00a26b40 agree with nirollcontroller.cpp bindings.
-// pdb: class NiFloatKey, size 0x8, bases: NiAnimationKey, 1 members
-class NiFloatKey
-{
-  public:
-    enum KeyType
-    {
-        NOINTERP,
-        LINKEY,
-        BEZKEY,
-        TCBKEY,
-        EULERKEY,
-        STEPKEY
-    };
-
-    float GetTime() const
-    {
-        return m_fTime;
-    }
-    float GetValue() const
-    {
-        return m_fValue;
-    }
-
-    NiFloatKey* GetKeyPointerByIndex(unsigned int uiIndex, unsigned char ucKeySize)
-    {
-        return (NiFloatKey*)((char*)this + uiIndex * ucKeySize);
-    }
-
-    static float InterpolatePosition(float fTime, NiFloatKey* pkKeys, KeyType eType, unsigned int uiNumKeys,
-                                     unsigned int& uiLastIdx, unsigned char ucSize);
-    static float GetValueAtTime(float fTime, NiFloatKey* pkKeys, KeyType eType, unsigned int uiNumKeys,
-                                unsigned char ucSize);
-
-    float m_fTime;
-    float m_fValue;
-};
-
-extern float g_fDefaultValueA26;
-
 // Returns the key value at fTime, clamping to the first/last key outside the range and otherwise delegating to the interpolating lookup.
 // @fnv 0x00a26d70
 // pdb: NiFloatKey::GenInterpDefault | NiFloatKey.obj | retail, object-file run extension, low
 // pdb note: debug build links it to NiFloatKey::Equal
 // pdb params: fTime, pkKeys, eType, uiNumKeys, ucSize
 // pdb locals: uiLastIdx
-float NiFloatKey::GetValueAtTime(float fTime, NiFloatKey* pkKeys, KeyType eType, unsigned int uiNumKeys,
-                                    unsigned char ucSize)
+float NiFloatKey::GetValueAtTime(float time, const void* keys, KeyType type, unsigned int count,
+                                   unsigned char keySize)
 {
-    if (uiNumKeys)
-    {
-        if (fTime < pkKeys->GetTime())
-            return pkKeys->GetValue();
-
-        if (fTime > pkKeys->GetKeyPointerByIndex(uiNumKeys - 1, ucSize)->GetTime())
-            return pkKeys->GetKeyPointerByIndex(uiNumKeys - 1, ucSize)->GetValue();
-
-        unsigned int uiLastIdx = 0;
-        return InterpolatePosition(fTime, pkKeys, eType, uiNumKeys, uiLastIdx, ucSize);
-    }
-    return g_fDefaultValueA26;
-}
-
-typedef void(__cdecl* FloatKeyInterpolation)(float, const NiFloatKey*, const NiFloatKey*, float*);
-extern FloatKeyInterpolation DAT_011f3c90[];
-
-static inline const NiFloatKey& FloatKeyAt(const NiFloatKey* keys, unsigned int i, unsigned char keySize)
-{
-    return *(const NiFloatKey*)((const char*)keys + i * keySize);
+    if (!count)
+        return 0.0f; // PC 011F3650, zero-initialized default.
+    const auto first = Prefix(keys);
+    if (time < first.m_fTime)
+        return first.m_fValue;
+    const auto last = Prefix(static_cast<const unsigned char*>(keys) + (count - 1) * keySize);
+    if (time > last.m_fTime)
+        return last.m_fValue;
+    unsigned int index = 0;
+    return InterpolatePosition(time, keys, type, count, index, keySize);
 }
 
 // Selects a key interval for time, interpolates when a next key exists, and updates lastIndex on the multi-key path.
@@ -235,39 +187,36 @@ static inline const NiFloatKey& FloatKeyAt(const NiFloatKey* keys, unsigned int 
 // pdb: NiFloatKey::GenInterp | NiFloatKey.obj | retail, call graph, low
 // pdb params: fTime, pkKeys, eType, uiNumKeys, uiLastIdx, ucSize
 // pdb locals: fLastTime, uiNextIdx, uiNumKeysM1, fNextTime, uiLastIdxCopy, fReturn, fNormTime, interp
-float NiFloatKey::InterpolatePosition(float time, NiFloatKey* keys, KeyType type, unsigned int count,
-                                       unsigned int& lastIndex, unsigned char keySize)
+float NiFloatKey::InterpolatePosition(float time, const void* keys, KeyType type, unsigned int count,
+                                      unsigned int& lastIndex, unsigned char keySize)
 {
-    if (count == 1 || time == -3.4028234663852886e+38)
-        return keys->m_fValue;
+    if (count == 1 || time == -FLT_MAX)
+        return Prefix(keys).m_fValue;
 
-    unsigned int end = count - 1;
+    const auto* bytes = static_cast<const unsigned char*>(keys);
     unsigned int last = lastIndex;
-    float lastTime = FloatKeyAt(keys, last, keySize).m_fTime;
-    if (time < lastTime)
-    {
+    if (time < Prefix(bytes + last * keySize).m_fTime)
         last = 0;
-        lastTime = keys->m_fTime;
-    }
-    float nextTime = 0.0f;
-    unsigned int next = last + 1;
-    __assume(next <= end);
-    for (; next <= end; next++)
-    {
-        nextTime = FloatKeyAt(keys, next, keySize).m_fTime;
-        if (time <= nextTime)
-            break;
-        lastTime = nextTime;
-        last++;
-    }
+
+    // A live track may extrapolate before the first key. At the other end,
+    // the cursor can already point to the final record on entry.
+    const auto* left = bytes + last * keySize;
     float result;
-    if (next < count)
+    for (; last + 1 < count; ++last, left += keySize)
     {
-        float t = (time - lastTime) / (nextTime - lastTime);
-        DAT_011f3c90[type](t, &FloatKeyAt(keys, last, keySize), &FloatKeyAt(keys, next, keySize), &result);
+        const auto* right = left + keySize;
+        const float end = Prefix(right).m_fTime;
+        if (time <= end)
+        {
+            const float start = Prefix(left).m_fTime;
+            const float t = (time - start) / (end - start);
+            using Sample = void (__cdecl*)(float, const void*, const void*, float*);
+            constexpr FnvKeys::View<Sample> interpolate{FnvKeys::Interpolate, FLOATKEY * FnvKeys::Modes};
+            interpolate[type](t, left, right, &result);
+            lastIndex = last;
+            return result;
+        }
     }
-    else
-        result = FloatKeyAt(keys, last, keySize).m_fValue;
     lastIndex = last;
-    return result;
+    return Prefix(left).m_fValue;
 }

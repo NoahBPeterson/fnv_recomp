@@ -3,6 +3,7 @@
 #include "../../../include/BSStringT.h"
 #include "../../../include/NavMeshPOVSearch.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiAVObject.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
 {}
@@ -3382,7 +3383,6 @@ class B6A1330Node
     virtual void vfn0D8();
     virtual void AttachChildInAvailableSlot(B6A1330Node* pkChild, bool abFirstAvailableSlot);
 
-    void UpdatePropertiesUpward();
     void Update(const B6A1330UpdateData& kData);
 };
 
@@ -3410,7 +3410,7 @@ void __cdecl NavMeshPOVSearch_DrawLine(const char* aStart, int aGoal, int aColor
 {
     B6A1330NodePtr spNode7 = MakeLine(aStart, aColor, aGoal, aColor, true);
     B6A1330UpdateData kData(0.0f, false, false);
-    spNode7->UpdatePropertiesUpward();
+    reinterpret_cast<NiAVObject*>(spNode7.operator->())->UpdateProperties();
     spNode7->Update(kData);
     g_spB6A1330Root->AttachChildInAvailableSlot(spNode7, true);
 }

@@ -2,6 +2,7 @@
 #include "../../../../include/SL.h"
 #include "../../../../include/BSStringT.h"
 #include "../../../../include/FORenderedTerminal.h"
+#include "../../../../include/NiNode.h"
 #include "../../../../include/BSAudio.h"
 #include "../../../../include/BSSoundHandle.h"
 #include "../../../../include/Tile.h"

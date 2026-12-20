@@ -11,6 +11,7 @@ class NiMatrix3;
 class NiPathController : public NiTimeController
 {
 public:
+    bool IsTransformController() const override { return true; }
     NiPathController();
     virtual ~NiPathController();
     virtual const NiRTTI* GetRTTI() const;

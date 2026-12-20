@@ -9,63 +9,6 @@
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 #include "../../include/NiRenderer.h"
 #include "../../include/NiPoint3.h"
-// LocalPoint3Ext: unit-local copy of the former shared stand-in NiPoint3_ext. Same layout as NiPoint3; with NiPoint3, 0x004ecef0 (NiPoint3.h's inline constructor/Dot change its code) does not match.
-#include "../../include/NiPoint3.h"
-class LocalPoint3Ext
-{
-  public:
-    float x;
-    float y;
-    float z;
-
-    typedef LocalPoint3Ext AimVector;
-
-    __forceinline LocalPoint3Ext()
-    {}
-    LocalPoint3Ext(float fX, float fY, float fZ) : x(fX), y(fY), z(fZ)
-    {}
-
-    LocalPoint3Ext operator+(const LocalPoint3Ext& point) const
-    {
-        return LocalPoint3Ext(x + point.x, y + point.y, z + point.z);
-    }
-    LocalPoint3Ext operator-(const LocalPoint3Ext& point) const
-    {
-        return LocalPoint3Ext(x - point.x, y - point.y, z - point.z);
-    }
-    NiPoint3 operator-(const NiPoint3& point) const;
-    float operator*(const LocalPoint3Ext& point) const
-    {
-        return x * point.x + y * point.y + z * point.z;
-    }
-    LocalPoint3Ext& operator*=(float scalar);
-    LocalPoint3Ext& operator+=(const NiPoint3& point);
-    friend LocalPoint3Ext operator*(float scalar, const LocalPoint3Ext& point)
-    {
-        return LocalPoint3Ext(scalar * point.x, scalar * point.y, scalar * point.z);
-    }
-
-    float Dot(const NiPoint3& point) const;
-    float Dot(const LocalPoint3Ext& point) const;
-    LocalPoint3Ext& Subtract(const LocalPoint3Ext& point);
-    float GetLengthSquared();
-    void ComputeMagnitude();
-    float GetSquaredXYLength() const;
-    float Length() const;
-
-    AimVector SubtractIntoVector(const AimVector& point) const;
-    LocalPoint3Ext SubtractIntoVector(const NiPoint3& point) const;
-    NiPoint3* SubtractIntoVector(NiPoint3* output, const NiPoint3& point) const;
-    AimVector FUN_00439e90(const AimVector& point) const;
-    bool FUN_00439090(const AimVector& point) const;
-    float FUN_00457990() const;
-    void Unitize_004a0c10();
-    void FUN_006815c0();
-    float FUN_004a7290() const;
-    float FUN_00457910();
-    LocalPoint3Ext& ComputeValue_0063c8a0(const NiPoint3& point);
-    NiPoint3 GetNegatedVector() const;
-};
 extern int DAT_0109cb9c;
 void __fastcall ReleaseStorage_00a5a390(void* p);
 struct FUN_00a6fae0_Class
@@ -302,12 +245,11 @@ void WaterPlaneHost::TESWaterSystem_SetClipPlane(float x, float y, float z, floa
     B006815c0 view, projection, inverse;
     NiMatrixEx translated;
     translated.CopyFrom(BSShaderManager_GetRenderer()->GetOffset980());
-    translated.m41 =
-        -reinterpret_cast<LocalPoint3Ext*>(BSShader_GetCameraWorldTranslate())->Dot(NiPoint3(translated.m11, translated.m21, translated.m31));
-    translated.m42 =
-        -reinterpret_cast<LocalPoint3Ext*>(BSShader_GetCameraWorldTranslate())->Dot(NiPoint3(translated.m12, translated.m22, translated.m32));
-    translated.m43 =
-        -reinterpret_cast<LocalPoint3Ext*>(BSShader_GetCameraWorldTranslate())->Dot(NiPoint3(translated.m13, translated.m23, translated.m33));
+    // 0x004ed180 returns the shared NiPoint3. 0x004b6190 dots it with each view column.
+    const NiPoint3& origin = *BSShader_GetCameraWorldTranslate();
+    translated.m41 = -origin.Dot(NiPoint3(translated.m11, translated.m21, translated.m31));
+    translated.m42 = -origin.Dot(NiPoint3(translated.m12, translated.m22, translated.m32));
+    translated.m43 = -origin.Dot(NiPoint3(translated.m13, translated.m23, translated.m33));
     NiMatrixEx project;
     project.CopyFrom(BSShaderManager_GetRenderer()->GetOffsetPointer());
     NiMatrix transform = translated.ProcessAndReturnValue_004ed140(project);

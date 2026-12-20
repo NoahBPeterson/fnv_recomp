@@ -171,18 +171,11 @@ void* __thiscall NiMeshPSysData::FUN_00c30bd0(unsigned int flags)
 // Removes meshes from the new active count up to the previous count.
 // @fnv 0x00c308d0
 // src: XBOX_PDB 0x00c308d0
-// pdb: NiPSysAirFieldAirFrictionCtlr::`scalar deleting destructor' | NiPSysAirFieldAirFrictionCtlr.obj | debug, object-file run extension, low
-void __thiscall NiMeshPSysData::SetActiveVertexCount_00c308d0(unsigned short usStartIndex)
+void NiMeshPSysData::SetActiveVertexCount(unsigned short count)
 {
-    unsigned short us;
-    for (us = usStartIndex; us < m_usActive; us++)
-    {
-        m_spParticleMeshes.m_pObject->RemoveNthObject(us);
-    }
-    if (usStartIndex <= m_usVertices)
-        m_usActive = usStartIndex;
-    else
-        m_usActive = m_usVertices;
+    for (unsigned short i = count; i < m_usActive; ++i)
+        m_spParticleMeshes.m_pObject->RemoveNthObject(i);
+    NiParticlesData::SetActiveVertexCount(count);
 }
 
 // Registers the particle data and its mesh node.

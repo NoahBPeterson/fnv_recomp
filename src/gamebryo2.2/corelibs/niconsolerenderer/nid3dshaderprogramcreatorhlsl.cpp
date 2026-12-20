@@ -1,3 +1,5 @@
+#include "../../../../include/NiShaderError.h"
+#include "../../../../include/NiD3DXShader.h"
 #include "../../../../include/NiD3DShaderProgramCreatorHLSL.h"
 #include "../../../../include/NiD3DPixelShader.h"
 #include "../../../../include/NiD3DShaderProgram.h"
@@ -94,17 +96,6 @@ const void* __cdecl NiD3DHLSLVertexShader_GetRTTI()
     return &NiD3DHLSLVertexShader_ms_RTTI;
 }
 
-extern void(__cdecl* DAT_fdf3f0)();
-
-// @fnv 0x00ee6e2e
-// src: COMMUNITY 0x00ee6e2e
-// pdb: D3DXGetVertexShaderProfile | d3dx9shader.obj | debug, upstream name already matches, high
-// pdb params: pDevice
-void __cdecl D3DXGetVertexShaderProfile()
-{
-    return DAT_fdf3f0();
-}
-
 
 // @fnv 0x00eea540
 // src: XBOX_PDB 0x00eea540
@@ -147,10 +138,8 @@ void __thiscall NiD3DShaderProgram::SetShaderCode(unsigned int uiSize, void* pvC
     m_pvCode = pvCode;
 }
 
-void* __cdecl NiMalloc(unsigned int);
-void __cdecl NiFreeAlias(void*);
-int __cdecl strcpy_s(char*, unsigned int, const char*);
-extern "C" unsigned int strlen(const char*);
+#include "fnv_native_allocator.h"
+#include <cstring>
 // Frees the stored string at offset 0x30 and replaces it with a newly allocated copy of pcEntryPoint, or null if empty.
 // @fnv 0x00e95cf0
 // src: GAMEBRYO_SRC 0x00e95cf0
@@ -160,12 +149,12 @@ void NiD3DHLSLPixelShader::SetEntryPoint_00e95cf0(const char* pcEntryPoint)
     unsigned int uiLen;
     if (m_pcEntryPoint != pcEntryPoint)
     {
-        NiFreeAlias(const_cast<char*>(m_pcEntryPoint));
+        _NiFree_00aa10f0(const_cast<char*>(m_pcEntryPoint));
         if (pcEntryPoint && pcEntryPoint[0] != 0)
         {
-            uiLen = strlen(pcEntryPoint) + 1;
-            pcNewEntryPoint = (char*)NiMalloc(uiLen);
-            strcpy_s(pcNewEntryPoint, uiLen, pcEntryPoint);
+            uiLen = std::strlen(pcEntryPoint) + 1;
+            pcNewEntryPoint = (char*)_NiMalloc_00aa1070(uiLen);
+            ::strcpy_s(pcNewEntryPoint, uiLen, pcEntryPoint);
             m_pcEntryPoint = pcNewEntryPoint;
         }
         else
@@ -175,8 +164,6 @@ void NiD3DHLSLPixelShader::SetEntryPoint_00e95cf0(const char* pcEntryPoint)
     }
 }
 
-void* _NiMalloc(unsigned int);
-void _NiFreeAlias(void*);
 // Frees the stored shader target string and replaces it with a newly allocated copy of pcShaderTarget, unless it is null, empty, or already stored.
 // @fnv 0x00e95d60
 // src: GAMEBRYO_SRC 0x00e95d60
@@ -189,24 +176,17 @@ void __thiscall NiD3DHLSLPixelShader::SetShaderTarget(const char* pcShaderTarget
     unsigned int uiLen;
     if (m_pcShaderTarget == pcShaderTarget)
         return;
-    _NiFreeAlias(const_cast<char*>(m_pcShaderTarget));
+    _NiFree_00aa10f0(const_cast<char*>(m_pcShaderTarget));
     if (!pcShaderTarget)
         return;
     if (*pcShaderTarget == 0)
         return;
-    uiLen = (unsigned int)strlen(pcShaderTarget) + 1;
-    pcNewShaderTarget = (char*)_NiMalloc(uiLen);
-    strcpy_s(pcNewShaderTarget, uiLen, pcShaderTarget);
+    uiLen = (unsigned int)std::strlen(pcShaderTarget) + 1;
+    pcNewShaderTarget = (char*)_NiMalloc_00aa1070(uiLen);
+    ::strcpy_s(pcNewShaderTarget, uiLen, pcShaderTarget);
     m_pcShaderTarget = pcNewShaderTarget;
 }
 
-// pdb: structure ID3DXConstantTable, size 0x4, bases: ID3DXBuffer, 0 members
-struct ID3DXConstantTable
-{
-    virtual void __stdcall QueryInterface();
-    virtual void __stdcall AddRef();
-    virtual void __stdcall Release();
-};
 // Releases the current table and stores pkTable, calling AddRef on it when it differs from the stored one.
 // @fnv 0x00e95dc0
 void __thiscall NiD3DHLSLPixelShader::AssignTable(ID3DXConstantTable* pkTable)
@@ -231,9 +211,6 @@ void* __thiscall NiD3DHLSLVertexShader::DestroyVertexShader(unsigned int flags)
     return this;
 }
 
-void* __cdecl _NiMalloc(unsigned int);
-void __cdecl _NiFreeAlias(void*);
-int __cdecl _strcpy_s(char*, unsigned int, const char*);
 // Replaces the stored entry-point string with a copy of pcEntryPoint, freeing the old one and clearing it when the input is null or empty.
 // @fnv 0x00e95e20
 // src: XBOX_PDB 0x00e95e20
@@ -243,12 +220,12 @@ void __thiscall NiD3DHLSLVertexShader::SetEntryPoint_00e95e20(const char* pcEntr
     unsigned int uiLen;
     if (m_pcEntryPoint != pcEntryPoint)
     {
-        _NiFreeAlias(const_cast<char*>(m_pcEntryPoint));
+        _NiFree_00aa10f0(const_cast<char*>(m_pcEntryPoint));
         if (pcEntryPoint && *pcEntryPoint)
         {
-            uiLen = strlen(pcEntryPoint);
-            pcNewEntryPoint = (char*)_NiMalloc(uiLen + 1);
-            _strcpy_s(pcNewEntryPoint, uiLen + 1, pcEntryPoint);
+            uiLen = std::strlen(pcEntryPoint);
+            pcNewEntryPoint = (char*)_NiMalloc_00aa1070(uiLen + 1);
+            ::strcpy_s(pcNewEntryPoint, uiLen + 1, pcEntryPoint);
             m_pcEntryPoint = pcNewEntryPoint;
         }
         else
@@ -258,9 +235,6 @@ void __thiscall NiD3DHLSLVertexShader::SetEntryPoint_00e95e20(const char* pcEntr
     }
 }
 
-void* __cdecl _NiMalloc(unsigned int);
-void __cdecl _NiFreeAlias(void*);
-int __cdecl _strcpy_s(char*, unsigned int, const char*);
 // Frees the stored shader target string and, if a non-empty target is given, allocates and copies it into the field.
 // @fnv 0x00e95e80
 // src: XBOX_PDB 0x00e95e80
@@ -268,14 +242,14 @@ void __thiscall NiD3DHLSLVertexShader::SetShaderTarget_00e95e80(const char* pcSh
 {
     if (m_pcShaderTarget != pcShaderTarget)
     {
-        _NiFreeAlias(m_pcShaderTarget);
+        _NiFree_00aa10f0(m_pcShaderTarget);
         if (pcShaderTarget && pcShaderTarget[0] != 0)
         {
             char* pcNewShaderTarget;
             unsigned int uiLen;
-            uiLen = strlen(pcShaderTarget) + 1;
-            pcNewShaderTarget = (char*)_NiMalloc(uiLen);
-            _strcpy_s(pcNewShaderTarget, uiLen, pcShaderTarget);
+            uiLen = std::strlen(pcShaderTarget) + 1;
+            pcNewShaderTarget = (char*)_NiMalloc_00aa1070(uiLen);
+            ::strcpy_s(pcNewShaderTarget, uiLen, pcShaderTarget);
             m_pcShaderTarget = pcNewShaderTarget;
         }
     }
@@ -296,28 +270,6 @@ void NiD3DHLSLVertexShader::SetShaderTable(ID3DXConstantTable* pkTable)
     }
 }
 
-// pdb: structure ID3DXBuffer, size 0x4, bases: IUnknown, 0 members
-struct ID3DXBuffer
-{
-    virtual long __stdcall QueryInterface(const void* riid, void** ppv);
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-    virtual void* __stdcall GetBufferPointer();
-    virtual unsigned long __stdcall GetBufferSize();
-};
-extern "C" long __stdcall D3DXCompileShader(const char* pSrcData, unsigned int SrcDataLen, const void* pDefines,
-                                            void* pInclude, const char* pFunctionName, const char* pProfile,
-                                            unsigned long Flags, ID3DXBuffer** ppShader, ID3DXBuffer** ppErrorMsgs,
-                                            ID3DXConstantTable** ppConstantTable);
-int __cdecl NiShaderFactory_ReportError(int, bool, const char*, ...);
-int __cdecl strcpy_s(char*, unsigned int, char*);
-void NiFree(void*);
-void* _memmove(void*, const void*, unsigned int);
-extern unsigned int DAT_0126fa24;
-inline void NiMemcpy(void* pvDest, const void* pvSrc, unsigned int ItemUpdateArray)
-{
-    _memmove(pvDest, pvSrc, ItemUpdateArray);
-}
 
 
 // Compiles HLSL from a memory buffer via D3DXCompileShader, copies the resulting code into pvCode/uiCodeSize, and logs errors on failure.
@@ -339,10 +291,10 @@ bool NiD3DShaderProgramCreatorHLSL::LoadShaderCodeFromBuffer(const void* pvBuffe
         return false;
     }
 
-    ID3DXBuffer* pkErrors;
-    ID3DXBuffer* pkCode;
-    long m_kResult = D3DXCompileShader((const char*)pvBuffer, uiBufferSize, 0, 0, pcEntryPoint, pcShaderTarget,
-                                       m_uiShaderCreationFlags | DAT_0126fa24, &pkCode, &pkErrors, &pkConstantTable);
+    ID3DXBuffer* pkErrors = nullptr;
+    ID3DXBuffer* pkCode = nullptr;
+    long m_kResult = NiD3DX::CompileShader((const char*)pvBuffer, uiBufferSize, 0, 0, pcEntryPoint, pcShaderTarget,
+                                       m_uiShaderCreationFlags | ms_uiShaderCreationFlags, &pkCode, &pkErrors, &pkConstantTable);
     if (m_kResult < 0)
     {
         char* pcErrorText = 0;
@@ -352,8 +304,8 @@ bool NiD3DShaderProgramCreatorHLSL::LoadShaderCodeFromBuffer(const void* pvBuffe
             if (pvErrorData)
             {
                 unsigned int uiLen = pkErrors->GetBufferSize();
-                pcErrorText = (char*)_NiMalloc(uiLen);
-                strcpy_s(pcErrorText, uiLen, (char*)pvErrorData);
+                pcErrorText = (char*)_NiMalloc_00aa1070(uiLen);
+                ::strcpy_s(pcErrorText, uiLen, (char*)pvErrorData);
                 NiShaderFactory_ReportError(1, bRecoverable, "Failed to assemble shader %s from memory\nError: %s\n", pcEntryPoint,
                              pcErrorText);
             }
@@ -364,15 +316,15 @@ bool NiD3DShaderProgramCreatorHLSL::LoadShaderCodeFromBuffer(const void* pvBuffe
             NiShaderFactory_ReportError(1, bRecoverable, "Failed to assemble shader %s from memory\nError: NONE REPORTED\n",
                          pcEntryPoint);
         }
-        NiFree(pcErrorText);
+        _NiFree_00aa10f0(pcErrorText);
         if (pkCode)
             pkCode->Release();
         return false;
     }
 
     uiCodeSize = pkCode->GetBufferSize();
-    pvCode = _NiMalloc(uiCodeSize);
-    NiMemcpy(pvCode, pkCode->GetBufferPointer(), uiCodeSize);
+    pvCode = _NiMalloc_00aa1070(uiCodeSize);
+    std::memcpy(pvCode, pkCode->GetBufferPointer(), uiCodeSize);
     pkCode->Release();
     if (pkErrors)
         pkErrors->Release();
@@ -380,9 +332,6 @@ bool NiD3DShaderProgramCreatorHLSL::LoadShaderCodeFromBuffer(const void* pvBuffe
 }
 
 
-extern "C" int __cdecl strcmp(const char* psz1, const char* psz2);
-void __cdecl _NiFree(void*);
-int __cdecl _strcpy_s(char* str, unsigned int numberOfElements, const char* source);
 
 // @fnv 0x00be09e0
 // pdb: NiD3DShaderProgram::SetShaderProgramName | NiD3DShaderProgramCreatorHLSL.obj | retail, object-file run extension, low
@@ -390,35 +339,33 @@ int __cdecl _strcpy_s(char* str, unsigned int numberOfElements, const char* sour
 // pdb locals: uiNewLen
 void NiD3DShaderProgram::SetShaderProfile(char* pszName)
 {
-    if (!pszName || strcmp(pszName, "") == 0)
+    if (!pszName || std::strcmp(pszName, "") == 0)
     {
-        _NiFree(m_pszShaderProgramName);
+        _NiFree_00aa10f0(m_pszShaderProgramName);
         m_pszShaderProgramName = 0;
         return;
     }
 
-    unsigned int uiNewLen = strlen(pszName) + 1;
+    unsigned int uiNewLen = std::strlen(pszName) + 1;
 
     if (m_pszShaderProgramName)
     {
-        unsigned int uiOldLen = strlen(m_pszShaderProgramName);
+        unsigned int uiOldLen = std::strlen(m_pszShaderProgramName);
         if (uiOldLen < uiNewLen)
         {
-            _NiFree(m_pszShaderProgramName);
+            _NiFree_00aa10f0(m_pszShaderProgramName);
             m_pszShaderProgramName = 0;
         }
     }
 
     if (!m_pszShaderProgramName)
     {
-        m_pszShaderProgramName = (char*)_NiMalloc(uiNewLen);
+        m_pszShaderProgramName = (char*)_NiMalloc_00aa1070(uiNewLen);
     }
 
-    _strcpy_s(m_pszShaderProgramName, uiNewLen, pszName);
+    ::strcpy_s(m_pszShaderProgramName, uiNewLen, pszName);
 }
 
-void _NiFree(void*);
-int _strcpy_s(char*, unsigned int, const char*);
 
 
 // Stores a copy of pszName in m_pcProgramName, reallocating the buffer when the new name is longer, or frees it when the name is empty.
@@ -428,28 +375,28 @@ int _strcpy_s(char*, unsigned int, const char*);
 // pdb locals: uiNewLen
 void NiD3DShaderProgram::SetName(char* pszName)
 {
-    if (!pszName || strcmp(pszName, "") == 0)
+    if (!pszName || std::strcmp(pszName, "") == 0)
     {
-        _NiFree(m_pszName);
+        _NiFree_00aa10f0(m_pszName);
         m_pszName = 0;
     }
     else
     {
-        unsigned int uiNewLen = strlen(pszName) + 1;
+        unsigned int uiNewLen = std::strlen(pszName) + 1;
 
         if (m_pszName)
         {
-            if (strlen(m_pszName) < uiNewLen)
+            if (std::strlen(m_pszName) < uiNewLen)
             {
-                _NiFree(m_pszName);
+                _NiFree_00aa10f0(m_pszName);
                 m_pszName = 0;
             }
         }
 
         if (!m_pszName)
-            m_pszName = static_cast<char*>(_NiMalloc(uiNewLen));
+            m_pszName = static_cast<char*>(_NiMalloc_00aa1070(uiNewLen));
 
-        _strcpy_s(m_pszName, uiNewLen, pszName);
+        ::strcpy_s(m_pszName, uiNewLen, pszName);
     }
 }
 
@@ -503,13 +450,6 @@ S_00e58ea0_Gen* S_00e58ea0_cls::ProcessAndReturnValue_00e58ea0(S_00e58ea0_Gen* a
     return a1;
 }
 
-struct IUnk_e95
-{
-    virtual long __stdcall QueryInterface();
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-};
-
 struct Shader_e95
 {
     virtual void v00();
@@ -552,14 +492,12 @@ struct Shader_e95
     virtual void v37();
     virtual void v38();
     virtual void v39();
-    virtual void SetShaderInterface(IUnk_e95* p);
+    virtual void SetShaderInterface(ID3DXConstantTable* p);
 };
 
-long __stdcall D3DXGetShaderConstantTable_00ee6e40(void* pvCode, IUnk_e95** ppTable);
 
 struct FUN_00e95c40_cls
 {
-    void* NiD3DShaderProgramCreator_CreatePixelShader(void* pvCode);
     bool AttachShaderFromCode(Shader_e95* pkShader);
 };
 
@@ -572,23 +510,19 @@ bool FUN_00e95c40_cls::AttachShaderFromCode(Shader_e95* pkShader)
     void* pvCode = pkShader->GetCode();
     if (!pvCode)
         return false;
-    void* pvShader = NiD3DShaderProgramCreator_CreatePixelShader(pvCode);
+    void* pvShader = NiD3DShaderProgramCreator::CreatePixelHandle(pvCode);
     if (!pvShader)
         return false;
     pkShader->SetShader(pvShader);
-    IUnk_e95* pkTable;
-    if (D3DXGetShaderConstantTable_00ee6e40(pvCode, &pkTable) >= 0)
+    ID3DXConstantTable* pkTable = nullptr;
+    if (NiD3DX::GetShaderConstantTable(static_cast<const unsigned long*>(pvCode), &pkTable) >= 0)
         pkShader->SetShaderInterface(pkTable);
     if (pkTable)
         pkTable->Release();
     return true;
 }
 
-int __cdecl NiShaderFactory_ReportError(int, bool, const char*, ...);
 
-extern NiD3DRenderer* g_pkD3DRenderer;
-extern void* g_pkD3DDevice;
-extern "C" const char* __stdcall D3DXGetPixelShaderProfile(void* pDevice);
 
 class HLSLCreator;
 
@@ -690,11 +624,18 @@ class HLSLVertexShaderConstructionView : public VertexShaderConstructionView
     ID3DXConstantTable* m_pShaderConstantTable;
 };
 
+#include "../../../../include/NiLayoutCheck.h"
+#if defined(_M_IX86)
+FNV_NI_LAYOUT_CHECK(HLSLVertexSize, sizeof(HLSLVertexShaderConstructionView), 0x48, 0);
+FNV_NI_LAYOUT_CHECK(HLSLVertexTable, offsetof(HLSLVertexShaderConstructionView, m_pShaderConstantTable), 0x44, 0);
+#endif
+
 class HLSLCreator : public NiD3DShaderProgramCreatorHLSL
 {
   public:
-    void* CreatePixelShaderHandle(void* pvCode, void* phShader, unsigned int auiGroupKey, void* pvUnused,
-                                  unsigned int uiUnused, unsigned int uiSoftware);
+    HLSLVertexShaderConstructionView* NiD3DShaderProgramCreatorHLSL_CreateVertexShaderFromFile(
+        const char* file, const char* name, const char* entry, const char* target, void* declaration,
+        unsigned usage, unsigned softwareVP, bool recoverable);
     HLSLVertexShaderConstructionView* NiD3DShaderProgramCreatorHLSL_CreateVertexShader(const void* pvBuffer, unsigned int uiBufferSize, const char* pcShaderName,
                                               const char* pcEntryPoint, const char* pcShaderTarget, void* pvHandle,
                                               unsigned int auiGroupKey, unsigned int bSoftwareVP, bool bRecoverable);
@@ -712,7 +653,8 @@ HLSLVertexShaderConstructionView* HLSLCreator::NiD3DShaderProgramCreatorHLSL_Cre
                                                        unsigned int auiGroupKey, unsigned int bSoftwareVP,
                                                        bool bRecoverable)
 {
-    HLSLVertexShaderConstructionView* pkShader = new HLSLVertexShaderConstructionView(g_pkD3DRenderer);
+    HLSLVertexShaderConstructionView* pkShader = new HLSLVertexShaderConstructionView(
+        reinterpret_cast<NiD3DRenderer*>(NiD3DShaderProgramCreator::ms_pkD3DRenderer));
     if (!pkShader)
         return 0;
 
@@ -723,7 +665,7 @@ HLSLVertexShaderConstructionView* HLSLCreator::NiD3DShaderProgramCreatorHLSL_Cre
     if (pcEntryPoint == 0)
         pcEntryPoint = "main";
     if (pcShaderTarget == 0)
-        pcShaderTarget = D3DXGetPixelShaderProfile(g_pkD3DDevice);
+        pcShaderTarget = NiD3DX::GetVertexShaderProfile(NiD3DShaderProgramCreator::ms_pkD3DDevice);
 
     if (!LoadShaderCodeFromBuffer(pvBuffer, uiBufferSize, pcEntryPoint, pcShaderTarget, pvCode, uiCodeSize,
                                  pkConstantTable, bRecoverable))
@@ -732,7 +674,7 @@ HLSLVertexShaderConstructionView* HLSLCreator::NiD3DShaderProgramCreatorHLSL_Cre
         return 0;
     }
 
-    void* hShader = CreatePixelShaderHandle(pvCode, &pvHandle, auiGroupKey, 0, 0, bSoftwareVP);
+    void* hShader = NiD3DShaderProgramCreator::CreateVertexHandle(pvCode, &pvHandle, auiGroupKey, 0, 0, bSoftwareVP);
     if (hShader == 0)
     {
         NiShaderFactory_ReportError(1, bRecoverable, "Failed CreateVertexShader call on %s\n", pcShaderName);
@@ -818,17 +760,6 @@ MatResult __cdecl SolveMatrixColumns(void* solver, MatrixNm& x, MatrixNm& b, int
 }
 
 bool __cdecl NiD3DShaderProgramFactory_ResolveShaderFileName(const char* pcOriginalName, char* pcTrueName, unsigned int uiStringLen);
-extern "C" long __stdcall D3DXCompileShaderFromFileA(const char* pSrcFile, const void* pDefines, void* pInclude,
-                                                     const char* pFunctionName, const char* pProfile,
-                                                     unsigned long Flags, ID3DXBuffer** ppShader,
-                                                     ID3DXBuffer** ppErrorMsgs, ID3DXConstantTable** ppConstantTable);
-
-struct HLSLFileCreator : NiD3DShaderProgramCreatorHLSL
-{
-    bool NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const char* pcFileName, const char* pcEntryPoint, const char* pcShaderTarget,
-                               void*& pvCode, unsigned int& uiCodeSize, ID3DXConstantTable*& pkConstantTable,
-                               bool bRecoverable);
-};
 
 // Finds the shader file, compiles it with D3DXCompileShaderFromFileA, copies the compiled code into pvCode and reports errors on failure.
 // @fnv 0x00e962a0
@@ -836,7 +767,7 @@ struct HLSLFileCreator : NiD3DShaderProgramCreatorHLSL
 // pdb: NiD3DShaderProgramCreatorHLSL::LoadShaderCodeFromFile | NiD3DShaderProgramCreatorHLSL.obj | retail, string-set bridge, high
 // pdb params: pcFileName, pcEntryPoint, pcShaderTarget, pvCode, uiCodeSize, pkConstantTable, bRecoverable
 // pdb locals: pkErrors, acShaderPath, eResult, uiDestSize, pkCode, pcErr, pvBuff, uiLen
-bool HLSLFileCreator::NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const char* pcFileName, const char* pcEntryPoint,
+bool NiD3DShaderProgramCreatorHLSL::LoadShaderCodeFromFile(const char* pcFileName, const char* pcEntryPoint,
                                             const char* pcShaderTarget, void*& pvCode, unsigned int& uiCodeSize,
                                             ID3DXConstantTable*& pkConstantTable, bool bRecoverable)
 {
@@ -856,9 +787,9 @@ bool HLSLFileCreator::NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const
         return false;
     }
 
-    ID3DXBuffer* pkErrors;
-    ID3DXBuffer* pkShader;
-    long hr = D3DXCompileShaderFromFileA(acPath, 0, 0, pcEntryPoint, pcShaderTarget, m_uiShaderCreationFlags | DAT_0126fa24,
+    ID3DXBuffer* pkErrors = nullptr;
+    ID3DXBuffer* pkShader = nullptr;
+    long hr = NiD3DX::CompileShaderFromFileA(acPath, 0, 0, pcEntryPoint, pcShaderTarget, m_uiShaderCreationFlags | ms_uiShaderCreationFlags,
                                          &pkShader, &pkErrors, &pkConstantTable);
     if (hr < 0)
     {
@@ -869,8 +800,8 @@ bool HLSLFileCreator::NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const
             if (pvError)
             {
                 unsigned int uiLen = pkErrors->GetBufferSize();
-                pcError = (char*)NiMalloc(uiLen);
-                strcpy_s(pcError, uiLen, (char*)pvError);
+                pcError = (char*)_NiMalloc_00aa1070(uiLen);
+                ::strcpy_s(pcError, uiLen, (char*)pvError);
                 NiShaderFactory_ReportError(1, bRecoverable, "Failed to compile shader %s in file %s\nError: %s\n", pcEntryPoint,
                              pcFileName, pcError);
             }
@@ -881,15 +812,15 @@ bool HLSLFileCreator::NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const
             NiShaderFactory_ReportError(1, bRecoverable, "Failed to compile shader %s in file %s\nError: NONE REPORTED\n",
                          pcEntryPoint, pcFileName);
         }
-        NiFree(pcError);
+        _NiFree_00aa10f0(pcError);
         if (pkShader)
             pkShader->Release();
         return false;
     }
 
     uiCodeSize = pkShader->GetBufferSize();
-    pvCode = NiMalloc(uiCodeSize);
-    NiMemcpy(pvCode, pkShader->GetBufferPointer(), uiCodeSize);
+    pvCode = _NiMalloc_00aa1070(uiCodeSize);
+    std::memcpy(pvCode, pkShader->GetBufferPointer(), uiCodeSize);
     pkShader->Release();
     if (pkErrors)
         pkErrors->Release();
@@ -970,16 +901,10 @@ int NiD3DHLSLVertexShader::vf45()
     return reinterpret_cast<int>(m_pkConstantTable);
 }
 
-extern "C" void* g_0126fa28;
-extern "C" void* g_0126fa2c;
-void* __cdecl _NiMalloc_00aa1070(unsigned int uiSize);
-void __cdecl FUN_00ec44d0(void* pvDest, const void* pvSrc, unsigned int ItemUpdateArray);
 
 struct HLSLCreator_b10814
 {
     int unk00;
-    void* __thiscall CreateVertexShaderChecked(void* pvCode, void* phShader, unsigned int auiGroupKey, void* pvUnused1,
-                                               unsigned int uiUnused2, unsigned int uiSoftwareVP);
     HLSLVertexShaderConstructionView* NiD3DShaderProgramCreatorHLSL_CreateVertexShaderFromBuffer(void* pvBuffer, unsigned int uiBufferSize, const char* pcShaderName,
                                               const char* pcEntryPoint, const char* pcShaderTarget, const char* hDecl,
                                               unsigned int uiUsage, unsigned int bSoftwareVP, bool bRecoverable);
@@ -996,14 +921,15 @@ HLSLVertexShaderConstructionView* HLSLCreator_b10814::NiD3DShaderProgramCreatorH
                                                               unsigned int uiUsage, unsigned int bSoftwareVP,
                                                               bool bRecoverable)
 {
-    HLSLVertexShaderConstructionView* pkShader = new HLSLVertexShaderConstructionView((NiD3DRenderer*)g_0126fa2c);
+    HLSLVertexShaderConstructionView* pkShader = new HLSLVertexShaderConstructionView(
+        reinterpret_cast<NiD3DRenderer*>(NiD3DShaderProgramCreator::ms_pkD3DRenderer));
     if (pkShader == 0)
     {
         return 0;
     }
 
     ID3DXConstantTable* pkConstantTable = 0;
-    if (D3DXGetShaderConstantTable_00ee6e40(((ID3DXBuffer*)pvBuffer)->GetBufferPointer(), (IUnk_e95**)&pkConstantTable) < 0)
+    if (NiD3DX::GetShaderConstantTable(static_cast<const unsigned long*>(static_cast<ID3DXBuffer*>(pvBuffer)->GetBufferPointer()), &pkConstantTable) < 0)
     {
         return 0;
     }
@@ -1014,10 +940,10 @@ HLSLVertexShaderConstructionView* HLSLCreator_b10814::NiD3DShaderProgramCreatorH
     }
     if (pcShaderTarget == 0)
     {
-        pcShaderTarget = reinterpret_cast<const char*(__stdcall*)(void*)>(&D3DXGetVertexShaderProfile)(g_0126fa28);
+        pcShaderTarget = NiD3DX::GetVertexShaderProfile(NiD3DShaderProgramCreator::ms_pkD3DDevice);
     }
 
-    void* pvHandle = this->CreateVertexShaderChecked(((ID3DXBuffer*)pvBuffer)->GetBufferPointer(), (void*)&hDecl,
+    void* pvHandle = NiD3DShaderProgramCreator::CreateVertexHandle(((ID3DXBuffer*)pvBuffer)->GetBufferPointer(), (void*)&hDecl,
                                                      uiUsage, 0, 0, bSoftwareVP);
     if (pvHandle == 0)
     {
@@ -1029,7 +955,7 @@ HLSLVertexShaderConstructionView* HLSLCreator_b10814::NiD3DShaderProgramCreatorH
     void* pvCode = _NiMalloc_00aa1070(uiBufferSize);
     unsigned int uiSize = ((ID3DXBuffer*)pvBuffer)->GetBufferSize();
     void* pBytecodeData = ((ID3DXBuffer*)pvBuffer)->GetBufferPointer();
-    FUN_00ec44d0(pvCode, pBytecodeData, uiSize);
+    std::memcpy(pvCode, pBytecodeData, uiSize);
 
     pkShader->SetName(pcShaderName);
     pkShader->SetShaderProgramFile(0);
@@ -1048,10 +974,7 @@ HLSLVertexShaderConstructionView* HLSLCreator_b10814::NiD3DShaderProgramCreatorH
     return pkShader;
 }
 
-extern void* DAT_0126fa2c;
-extern void* DAT_0126fa28;
 extern void* DAT_010f10f4;
-const char* __stdcall D3DXGetPixelShaderProfile_00ee6e28(void* pkDevice);
 
 struct HLSLPixelShader96 : NiMemObject
 {
@@ -1132,7 +1055,6 @@ struct HLSLPixelShaderCtor96 : NiMemObject
 
 struct PixelShaderCreatorHLSL : NiD3DShaderProgramCreatorHLSL
 {
-    void* NiD3DShaderProgramCreator_CreatePixelShader(void* pvCode);
     HLSLPixelShader96* NiD3DShaderProgramCreatorHLSL_CreatePixelShaderFromBuffer(const void* pvBuffer, unsigned int uiBufferSize, const char* pcShaderName,
                                     const char* pcEntryPoint, const char* pcShaderTarget, bool bRecoverable);
 };
@@ -1146,7 +1068,7 @@ HLSLPixelShader96* PixelShaderCreatorHLSL::NiD3DShaderProgramCreatorHLSL_CreateP
                                                         const char* pcShaderName, const char* pcEntryPoint,
                                                         const char* pcShaderTarget, bool bRecoverable)
 {
-    HLSLPixelShader96* pkPixelShader = (HLSLPixelShader96*)new HLSLPixelShaderCtor96(DAT_0126fa2c);
+    HLSLPixelShader96* pkPixelShader = (HLSLPixelShader96*)new HLSLPixelShaderCtor96(NiD3DShaderProgramCreator::ms_pkD3DRenderer);
     if (!pkPixelShader)
         return 0;
 
@@ -1156,7 +1078,7 @@ HLSLPixelShader96* PixelShaderCreatorHLSL::NiD3DShaderProgramCreatorHLSL_CreateP
     if (!pcEntryPoint)
         pcEntryPoint = "main";
     if (!pcShaderTarget)
-        pcShaderTarget = D3DXGetPixelShaderProfile_00ee6e28(DAT_0126fa28);
+        pcShaderTarget = NiD3DX::GetPixelShaderProfile(NiD3DShaderProgramCreator::ms_pkD3DDevice);
 
     if (!LoadShaderCodeFromBuffer(pvBuffer, uiBufferSize, pcEntryPoint, pcShaderTarget, pvCode, uiCodeSize,
                                  pkConstantTable, bRecoverable))
@@ -1165,7 +1087,7 @@ HLSLPixelShader96* PixelShaderCreatorHLSL::NiD3DShaderProgramCreatorHLSL_CreateP
         return 0;
     }
 
-    void* hShader = NiD3DShaderProgramCreator_CreatePixelShader(pvCode);
+    void* hShader = NiD3DShaderProgramCreator::CreatePixelHandle(pvCode);
     if (!hShader)
     {
         NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", pcShaderName);
@@ -1266,13 +1188,6 @@ done:
     return abConverged;
 }
 
-struct ConstTableE95
-{
-    virtual long __stdcall QueryInterface(void* riid, void** ppv);
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-};
-
 class ShaderSrcE95
 {
   public:
@@ -1322,16 +1237,13 @@ class ShaderSrcE95
     virtual void vfn_2B();
     virtual void vfn_2C();
     virtual void vfn_2D();
-    virtual void SetShaderInterface(ConstTableE95* pkTable);
+    virtual void SetShaderInterface(ID3DXConstantTable* pkTable);
 };
 
-long __stdcall D3DXGetShaderConstantTable_00ee6e40(void* pvCode, ConstTableE95** ppkTable);
 
 class ShaderMgrE95
 {
   public:
-    void* CreateVertexShaderChecked(void* pvCode, unsigned int* puiVersion, unsigned int uiCodeSize, void* pvDecl,
-                                    unsigned int uiFlags, unsigned int uiUsage);
     bool NiD3DShaderProgramCreatorHLSL_RecreateVertexShader(ShaderSrcE95* pkVertexShader);
 };
 
@@ -1348,192 +1260,67 @@ bool ShaderMgrE95::NiD3DShaderProgramCreatorHLSL_RecreateVertexShader(ShaderSrcE
         return false;
 
     unsigned int uiVersion = pkVertexShader->GetShaderVersion();
-    void* pvHandle = CreateVertexShaderChecked(pvCode, &uiVersion, pkVertexShader->GetCodeSize(), 0, 0, 0);
+    void* pvHandle = NiD3DShaderProgramCreator::CreateVertexHandle(pvCode, &uiVersion, pkVertexShader->GetCodeSize(), 0, 0, 0);
     if (!pvHandle)
         return false;
 
     pkVertexShader->SetD3DPixelShader(pvHandle);
 
-    ConstTableE95* pkTable;
-    if (D3DXGetShaderConstantTable_00ee6e40(pvCode, &pkTable) >= 0)
+    ID3DXConstantTable* pkTable = nullptr;
+    if (NiD3DX::GetShaderConstantTable(static_cast<const unsigned long*>(pvCode), &pkTable) >= 0)
         pkVertexShader->SetShaderInterface(pkTable);
     if (pkTable)
         pkTable->Release();
     return true;
 }
 
-extern "C" void _ReadWriteBarrier();
-struct S00e96610_CT
-{
-    virtual long __stdcall QueryInterface(const void* riid, void** ppv);
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-};
-struct D3DDeviceStandIn;
-const char* __stdcall D3DXGetVertexShaderProfile(void* pDevice);
-
-int __cdecl NiShaderFactory_ReportError(int, bool, const char*, ...);
-
-struct S00e96610_Creator;
-struct ShaderTargetName
-{
-    const char* value;
-    ShaderTargetName(const char* name) : value(name)
-    {}
-};
-inline void S00e96610_DefaultTarget(const char*& pcTarget)
-{
-    if (!pcTarget)
-        pcTarget = D3DXGetVertexShaderProfile(DAT_0126fa28);
-}
-
-struct S00e96610_VSBase
-{
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    S00e96610_VSBase(void* pkRenderer, void* eType) throw();
-    virtual ~S00e96610_VSBase();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void SetName(const char* pcName);
-    virtual void v22();
-    virtual void HasMaster(const char* pcFileName);
-    virtual void v24();
-    virtual void v25();
-    virtual void SetProgramCode(unsigned int uiSize, void* pvCode);
-    virtual void v27();
-    virtual void SetCreator(S00e96610_Creator* pkCreator);
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void SetShaderUsage(unsigned int uiUsage);
-    virtual void v33();
-    virtual void SetD3DPixelShader(void* hShader);
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void SetSoftwareVP(unsigned int bSoftwareVP);
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void SetEntryPoint(const char* pcEntryPoint);
-    virtual void v43();
-    virtual void SetPixelShaderTarget(const char* pcShaderTarget);
-    virtual void v45();
-    virtual void SetShaderInterface(S00e96610_CT* pkTable);
-};
-
-struct S00e96610_VSMid : S00e96610_VSBase
-{
-    bool m_b2C;
-    int m_i30;
-    int m_i34;
-    int m_i38;
-    S00e96610_VSMid(void* pkRenderer) : S00e96610_VSBase(pkRenderer, 0), m_b2C(false), m_i30(0), m_i34(0), m_i38(0)
-    {}
-};
-
-struct S00e96610_VS : S00e96610_VSMid
-{
-    int m_i3C;
-    int m_i40;
-    int m_i44;
-    S00e96610_VS(void* pkRenderer) : S00e96610_VSMid(pkRenderer)
-    {
-        m_i3C = 0;
-        m_i40 = 0;
-        m_i44 = 0;
-    }
-    virtual ~S00e96610_VS();
-    static void* operator new(unsigned int);
-};
-
-struct S00e96610_Creator
-{
-    void* m_vtbl;
-    bool NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const char* pcFileName, const char* pcEntryPoint, const char* pcShaderTarget,
-                               void*& pvCode, unsigned int& uiCodeSize, S00e96610_CT*& pkConstantTable,
-                               bool bRecoverable);
-    void* CreateVertexShaderChecked(void* pvCode, void** phDecl, unsigned int uiUsage, void* pvUnused,
-                                    unsigned int uiUnused1, unsigned int bSoftwareVP);
-    S00e96610_VS* NiD3DShaderProgramCreatorHLSL_CreateVertexShaderFromFile(const char* pcFileName, const char* pcShaderName, const char* pcEntryPoint,
-                               ShaderTargetName pcShaderTarget, void* hDecl, unsigned int uiUsage,
-                               unsigned int bSoftwareVP, bool bRecoverable);
-};
-
-// Compiles a vertex shader from pcFileName and creates a D3D vertex shader, returning a configured S00e96610_VS or null on failure.
 // @fnv 0x00e96610
 // src: COMMUNITY 0x00e96610
 // pdb: NiD3DShaderProgramCreatorHLSL::CreateVertexShaderFromFile | NiD3DShaderProgramCreatorHLSL.obj | retail, upstream name already matches, high
 // pdb params: pcFileName, pcShaderName, pcEntryPoint, pcShaderTarget, hDecl, uiUsage, bSoftwareVP, bRecoverable
 // pdb locals: uiConstantSize, hShader, pkVertexShader, pvCode, uiCodeSize, pkConstantTable, pvConstantData
-S00e96610_VS* S00e96610_Creator::NiD3DShaderProgramCreatorHLSL_CreateVertexShaderFromFile(const char* pcFileName, const char* pcShaderName,
-                                              const char* pcEntryPoint, ShaderTargetName pcShaderTarget, void* hDecl,
+HLSLVertexShaderConstructionView* HLSLCreator::NiD3DShaderProgramCreatorHLSL_CreateVertexShaderFromFile(const char* pcFileName, const char* pcShaderName,
+                                              const char* pcEntryPoint, const char* pcShaderTarget, void* hDecl,
                                               unsigned int uiUsage, unsigned int bSoftwareVP, bool bRecoverable)
 {
-    S00e96610_VS* pkShader = new S00e96610_VS(DAT_0126fa2c);
+    auto* pkShader = new HLSLVertexShaderConstructionView(
+        reinterpret_cast<NiD3DRenderer*>(NiD3DShaderProgramCreator::ms_pkD3DRenderer));
     if (!pkShader)
         return 0;
 
     unsigned int uiCodeSize = 0;
     void* pvCode = 0;
-    S00e96610_CT* pkConstantTable = 0;
+    ID3DXConstantTable* pkConstantTable = 0;
 
     if (!pcEntryPoint)
         pcEntryPoint = "main";
-    S00e96610_DefaultTarget(pcShaderTarget.value);
-    _ReadWriteBarrier();
+    if (!pcShaderTarget)
+        pcShaderTarget = NiD3DX::GetVertexShaderProfile(NiD3DShaderProgramCreator::ms_pkD3DDevice);
 
-    if (!NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(pcFileName, pcEntryPoint, pcShaderTarget.value, pvCode, uiCodeSize, pkConstantTable,
+    if (!LoadShaderCodeFromFile(pcFileName, pcEntryPoint, pcShaderTarget, pvCode, uiCodeSize, pkConstantTable,
                                bRecoverable))
     {
-        delete pkShader;
+        pkShader->DeleteThis(true);
         return 0;
     }
 
-    void* hShader = CreateVertexShaderChecked(pvCode, &hDecl, uiUsage, 0, 0, bSoftwareVP);
+    void* hShader = NiD3DShaderProgramCreator::CreateVertexHandle(pvCode, &hDecl, uiUsage, 0, 0, bSoftwareVP);
     if (!hShader)
     {
         NiShaderFactory_ReportError(1, bRecoverable, "Failed CreateVertexShader call on %s\n", pcShaderName);
-        delete pkShader;
+        pkShader->DeleteThis(true);
         return 0;
     }
 
     pkShader->SetName(pcShaderName);
-    pkShader->HasMaster(pcFileName);
+    pkShader->SetShaderProgramFile(pcFileName);
     pkShader->SetProgramCode(uiCodeSize, pvCode);
     pkShader->SetCreator(this);
     pkShader->SetD3DPixelShader(hShader);
-    pkShader->SetShaderUsage(uiUsage);
-    pkShader->SetSoftwareVP(bSoftwareVP);
+    pkShader->SetPassCount(uiUsage);
+    pkShader->SetSoftwareVertexProcessing(bSoftwareVP);
     pkShader->SetEntryPoint(pcEntryPoint);
-    pkShader->SetPixelShaderTarget(pcShaderTarget.value);
+    pkShader->SetPixelShaderTarget(pcShaderTarget);
     pkShader->SetShaderInterface(pkConstantTable);
 
     if (pkConstantTable)
@@ -1634,10 +1421,6 @@ class LocalInlineHLSLPixelShader : public PixelShader96
 
 struct HLSLFileShaderCreator : NiD3DShaderProgramCreatorHLSL
 {
-    bool NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(const char* pcFileName, const char* pcEntryPoint, const char* pcShaderTarget,
-                               void*& pvCode, unsigned int& uiCodeSize, ID3DXConstantTable*& pkConstantTable,
-                               bool bRecoverable);
-    void* NiD3DShaderProgramCreator_CreatePixelShader(void* pvCode);
     LocalInlineHLSLPixelShader* NiD3DShaderProgramCreatorHLSL_CreatePixelShaderFromFile(ShaderArgs args, const char* pcEntryPoint, const char* pcShaderTarget,
                                      bool bRecoverable);
 };
@@ -1651,7 +1434,7 @@ struct HLSLFileShaderCreator : NiD3DShaderProgramCreatorHLSL
 LocalInlineHLSLPixelShader* HLSLFileShaderCreator::NiD3DShaderProgramCreatorHLSL_CreatePixelShaderFromFile(ShaderArgs args, const char* pcEntryPoint,
                                                         const char* pcShaderTarget, bool bRecoverable)
 {
-    LocalInlineHLSLPixelShader* pkPixelShader = new LocalInlineHLSLPixelShader(DAT_0126fa2c);
+    LocalInlineHLSLPixelShader* pkPixelShader = new LocalInlineHLSLPixelShader(NiD3DShaderProgramCreator::ms_pkD3DRenderer);
     if (!pkPixelShader)
         return 0;
 
@@ -1662,15 +1445,15 @@ LocalInlineHLSLPixelShader* HLSLFileShaderCreator::NiD3DShaderProgramCreatorHLSL
     if (!pcEntryPoint)
         pcEntryPoint = "main";
     if (!pcShaderTarget)
-        pcShaderTarget = D3DXGetPixelShaderProfile_00ee6e28(DAT_0126fa28);
+        pcShaderTarget = NiD3DX::GetPixelShaderProfile(NiD3DShaderProgramCreator::ms_pkD3DDevice);
 
-    if (!NiD3DShaderProgramCreatorHLSL_LoadShaderCodeFromFile(args.pcFileName, pcEntryPoint, pcShaderTarget, pvCode, uiCodeSize, pkConstantTable,
+    if (!LoadShaderCodeFromFile(args.pcFileName, pcEntryPoint, pcShaderTarget, pvCode, uiCodeSize, pkConstantTable,
                                bRecoverable))
     {
         delete pkPixelShader;
         return 0;
     }
-    void* hShader = NiD3DShaderProgramCreator_CreatePixelShader(pvCode);
+    void* hShader = NiD3DShaderProgramCreator::CreatePixelHandle(pvCode);
     if (!hShader)
     {
         NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", args.pcShaderName);
@@ -1703,7 +1486,6 @@ int Dummy_00cc0760::NiD3DShaderProgram_GetName()
     return rows;
 }
 
-extern "C" long __stdcall D3DXGetShaderConstantTable(const unsigned long*, ID3DXConstantTable**);
 
 struct BufferPixelShaderCreator : HLSLFileShaderCreator
 {
@@ -1719,20 +1501,20 @@ struct BufferPixelShaderCreator : HLSLFileShaderCreator
 LocalInlineHLSLPixelShader* BufferPixelShaderCreator::NiD3DShaderProgramCreatorHLSL_CreatePixelShaderFromD3DXBuffer(ID3DXBuffer* pkBuffer, unsigned int uiBufferSize, const char* pcShaderName,
                                                            const char* pcEntryPoint, const char* pcShaderTarget, bool bRecoverable)
 {
-    LocalInlineHLSLPixelShader* shader = new LocalInlineHLSLPixelShader(DAT_0126fa2c);
+    LocalInlineHLSLPixelShader* shader = new LocalInlineHLSLPixelShader(NiD3DShaderProgramCreator::ms_pkD3DRenderer);
     if (!shader)
         return 0;
 
     ID3DXConstantTable* constants = 0;
-    if (D3DXGetShaderConstantTable((const unsigned long*)pkBuffer->GetBufferPointer(), &constants) < 0)
+    if (NiD3DX::GetShaderConstantTable(static_cast<const unsigned long*>(pkBuffer->GetBufferPointer()), &constants) < 0)
         return 0;
 
     if (!pcEntryPoint)
         pcEntryPoint = "main";
     if (!pcShaderTarget)
-        pcShaderTarget = D3DXGetPixelShaderProfile_00ee6e28(DAT_0126fa28);
+        pcShaderTarget = NiD3DX::GetPixelShaderProfile(NiD3DShaderProgramCreator::ms_pkD3DDevice);
 
-    void* handle = NiD3DShaderProgramCreator_CreatePixelShader(pkBuffer->GetBufferPointer());
+    void* handle = NiD3DShaderProgramCreator::CreatePixelHandle(pkBuffer->GetBufferPointer());
     if (!handle)
     {
         NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", pcShaderName);
@@ -1740,8 +1522,8 @@ LocalInlineHLSLPixelShader* BufferPixelShaderCreator::NiD3DShaderProgramCreatorH
         return 0;
     }
 
-    void* copy = NiMalloc(uiBufferSize);
-    NiMemcpy(copy, pkBuffer->GetBufferPointer(), pkBuffer->GetBufferSize());
+    void* copy = _NiMalloc_00aa1070(uiBufferSize);
+    std::memcpy(copy, pkBuffer->GetBufferPointer(), pkBuffer->GetBufferSize());
 
     shader->SetName(pcShaderName);
     shader->SetShaderProgramFile(0);

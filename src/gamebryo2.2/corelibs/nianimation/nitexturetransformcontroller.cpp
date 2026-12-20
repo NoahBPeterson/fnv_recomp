@@ -5,7 +5,7 @@
 #include "../../../../include/BSFrustumFOVController.h"
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/StrArr.h"
-#include "../../../../include/NiNIFImageReader.h"
+#include "../../../../include/NiTextureTransform.h"
 #include "../../../../include/NiPoint2.h"
 // NiStreamStandInW_nitexturetransformcontroller: local type (was include/NiStreamStandInW.h, which had no evidence of one real class); no method of it is bound to a named game function
 class NiBinaryStreamW;
@@ -67,22 +67,6 @@ struct TexturePropertyLayout
 };
 inline NiPoint2::NiPoint2(float a, float b) : x(a), y(b)
 {}
-class TextureMapTransform
-{
-  public:
-    NiPoint2 translate;
-    float rotate;
-    NiPoint2 scale;
-    char pad[52];
-    static void* operator new(unsigned int, void* p) throw()
-    {
-        return p;
-    }
-    TextureMapTransform(const NiPoint2&, float, const NiPoint2&, const NiPoint2&, int) throw();
-    void UpdateFromPair(const NiPoint2&);
-    void SetValue(float);
-    void NiTextureTransform_SetScale(const NiPoint2&);
-};
 extern const float DAT_01016248;
 class NiTexturingProperty__Map
 {
@@ -219,28 +203,28 @@ void NiTextureTransformController::Update(NiUpdateData& UpdateData)
     case NiTextureTransformController__TransformMember_TT_TRANSLATE_U: {
         NiPoint2 p = transform->translate;
         p.x = value;
-        transform->UpdateFromPair(p);
+        transform->SetTranslate(p);
         break;
     }
     case NiTextureTransformController__TransformMember_TT_TRANSLATE_V: {
         NiPoint2 p = transform->translate;
         p.y = value;
-        transform->UpdateFromPair(p);
+        transform->SetTranslate(p);
         break;
     }
     case NiTextureTransformController__TransformMember_TT_ROTATE:
-        transform->SetValue(value);
+        transform->SetRotate(value);
         break;
     case NiTextureTransformController__TransformMember_TT_SCALE_U: {
         NiPoint2 p = transform->scale;
         p.x = value;
-        transform->NiTextureTransform_SetScale(p);
+        transform->SetScale(p);
         break;
     }
     case NiTextureTransformController__TransformMember_TT_SCALE_V: {
         NiPoint2 p = transform->scale;
         p.y = value;
-        transform->NiTextureTransform_SetScale(p);
+        transform->SetScale(p);
         break;
     }
     }
@@ -314,41 +298,6 @@ bool FUN_00a461e0_shell::NiTextureTransformController_IsEqual(NiObject* pkObject
     return false;
 }
 
-struct S00a46220
-{
-    float m_f0;
-    float m_f1;
-    char m_auiShapeKeys[20];
-    bool m_flag;
-    void UpdateFromPair(float* p);
-};
-// Sets m_flag if it was already set or the two floats differ from p[0] and p[1], then copies both floats from p into m_f0 and m_f1.
-// @fnv 0x00a46220
-void S00a46220::UpdateFromPair(float* afPair)
-{
-    m_flag = (m_flag || m_f0 != afPair[0] || m_f1 != afPair[1]);
-    *(int*)&m_f0 = *(int*)afPair;
-    *(int*)&m_f1 = *((int*)afPair + 1);
-}
-
-struct C462b0
-{
-    char _00[12];
-    NiPoint2 m_0c;
-    char _14[8];
-    bool m_1c;
-    void __thiscall NiTextureTransform_SetScale(NiPoint2* kScale);
-};
-// Sets m_1c if the stored m_0c differs from p, then copies p into m_0c.
-// @fnv 0x00a462b0
-// src: GAMEBRYO_LIB 0x00a462b0
-// pdb: NiTextureTransform::SetScale | NiTextureTransformController.obj | debug, upstream name already matches, high
-// pdb params: kScale
-void __thiscall C462b0::NiTextureTransform_SetScale(NiPoint2* kScale)
-{
-    m_1c = m_1c || m_0c.x != kScale->x || m_0c.y != kScale->y;
-    m_0c = *kScale;
-}
 
 struct FUN_00a463e0_Inner
 {
@@ -419,29 +368,6 @@ void __stdcall NiTextureTransformController_GetViewerStrings(StrArr* pkStrings)
     pkStrings->SetAt(uiIndex, pszString);
 }
 
-void __fastcall UpdateMatrix(void*);
-
-// Copies two fields each from s, t and u, stores f and d, calls UpdateMatrix on this, and returns this.
-// @fnv 0x00a88eb0
-// pdb: NiTextureTransform::NiTextureTransform | NiTextureTransform.obj | retail, object-file run extension, low
-// pdb params: kTranslate, fRotate, kScale, kCenter, eMethod
-NiNIFImageReader* NiNIFImageReader::InitFromInputs(const NiNIFImageReader* apSource, float afValue,
-                                                   const NiNIFImageReader* apSecond, const NiNIFImageReader* apThird,
-                                                   NiNIFImageReader* d)
-{
-    // This entry point initializes transform storage at the original object offsets.
-    // NiNIFImageReader's inherited reader layout does not describe that storage.
-    reinterpret_cast<void**>(this)[0] = reinterpret_cast<void* const*>(apSource)[0];
-    reinterpret_cast<void**>(this)[1] = reinterpret_cast<void* const*>(apSource)[1];
-    reinterpret_cast<float*>(this)[2] = afValue;
-    reinterpret_cast<void**>(this)[3] = reinterpret_cast<void* const*>(apSecond)[0];
-    reinterpret_cast<void**>(this)[4] = reinterpret_cast<void* const*>(apSecond)[1];
-    reinterpret_cast<void**>(this)[5] = reinterpret_cast<void* const*>(apThird)[0];
-    reinterpret_cast<void**>(this)[6] = reinterpret_cast<void* const*>(apThird)[1];
-    reinterpret_cast<void**>(this)[17] = d;
-    UpdateMatrix(this);
-    return this;
-}
 
 struct FUN_00a46660_shell : public NiTextureTransformController
 {
@@ -465,57 +391,28 @@ void FUN_00a46660_shell::GetTextureTransformValue(float& value)
         switch (m_eMember)
         {
         case NiTextureTransformController__TransformMember_TT_TRANSLATE_U:
-            kPoint = *(NiPoint2*)transform;
+            kPoint = transform->translate;
             value = kPoint.x;
             break;
         case NiTextureTransformController__TransformMember_TT_TRANSLATE_V:
-            kPoint = *(NiPoint2*)transform;
+            kPoint = transform->translate;
             value = kPoint.y;
             break;
         case NiTextureTransformController__TransformMember_TT_ROTATE:
-            value = *(float*)((char*)transform + 8);
+            value = transform->rotate;
             break;
         case NiTextureTransformController__TransformMember_TT_SCALE_U:
-            kPoint = *(NiPoint2*)((char*)transform + 12);
+            kPoint = transform->scale;
             value = kPoint.x;
             break;
         case NiTextureTransformController__TransformMember_TT_SCALE_V:
-            kPoint = *(NiPoint2*)((char*)transform + 12);
+            kPoint = transform->scale;
             value = kPoint.y;
             break;
         }
     }
 }
 
-class FUN_00a46270_cls
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    float m_f08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned char m_b1C;
-    void SetValue(float v);
-};
-
-// @fnv 0x00a46270
-void FUN_00a46270_cls::SetValue(float afValue)
-{
-    int r;
-    if (m_b1C == 0 && m_f08 == afValue)
-    {
-        r = 0;
-    }
-    else
-    {
-        r = 1;
-    }
-    m_f08 = afValue;
-    m_b1C = r;
-}
 
 struct NiBinaryStreamW
 {

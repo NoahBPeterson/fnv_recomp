@@ -4290,7 +4290,6 @@ struct Mgr
 };
 
 extern Mgr* DAT_011f1958;
-extern NiPoint3 DAT_011a9484;
 float CombatTimer_GetTimer();
 bool FUN_006d7490(Picker* aStartLocation, NiPoint3* aGoalLocation, Picker* apReturnIntersectionLocation, int apFilter);
 bool CombatUtilities_CalculateLOS(MyActor* apAttacker, MyRef* apTarget, NiPoint3* arAttackerLocation, NiPoint3* arTargetLocation, int abIgnoreCrouch, int aiCollisionLayer);
@@ -4325,8 +4324,8 @@ bool FUN_0099e190_cls::CombatState_FindBestDodgeLocation(MyMover* apRetLocation,
     NiPoint3 T = *ref->GetPos();
     Picker p4(A9);
     NiPoint3 D_ = pp - T;
-    D_.Normalize();
-    NiPoint3 s = D_.Cross(DAT_011a9484);
+    D_.Unitize_004a0c10();
+    NiPoint3 s = D_.Cross(NiPoint3::UNIT_Z);
     NiPoint3 A5[4];
     signed char slot[4];
     signed char dirOf[4];

@@ -69,20 +69,6 @@ bool GraphicsRenderer::BeginUsingRenderTargetGroup(NiRenderTargetGroup* pkTarget
         fnv_LeaveCriticalSection(&m_kRendererLock);
     return result;
 }
-// @fnv 0x00a6fa30
-bool GraphicsRenderer::MapScreenCoordinates(unsigned int x, unsigned int y, float& outX, float& outY,
-                                            NiRenderTargetGroup* group)
-{
-    if (!group)
-        group = GetDefaultRT();
-    unsigned int width = ((NiConsoleRendererPacketGroup*)group)->GetWidth(0);
-    unsigned int height = ((NiConsoleRendererPacketGroup*)group)->GetHeight(0);
-    if (width && height)
-    {
-        outX = (float)x / (float)width;
-        outY = 1.0f - (float)y / (float)height;
-        return true;
-    }
-    return false;
-}
+
+#include "../../../../include/NiRendererCoordinates.inl"
 #endif

@@ -1,4 +1,5 @@
 #include "../../../include/hkArray.h"
+#include "../../../include/NiControllerTypes.h"
 
 // src/fallout/ai/actor_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout/ai/actor.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
@@ -10,6 +11,7 @@
 #include "../../../include/Creature.h"
 #include "../../../include/Mat3.h"
 #include "../../../include/NiNode.h"
+#include "../../../include/bhkForceController.h"
 #include "../../../include/NiTransform.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/NiPoint3.h"
@@ -19,7 +21,6 @@
 
 
 inline NiTransform::NiTransform() {}
-inline NiUpdateData::NiUpdateData() {}
 inline NiNode* NiAVObject::GetParent() const { return m_pkParent; }
 
 extern MemoryManager g_memoryManager;
@@ -436,14 +437,8 @@ void __cdecl bhkRagdollController_CopyPoseTo3D(NiNode* apSkeleton, void* apPose,
     if (apSkeleton && apPose)
     {
         CopyPoseFunctor(apSkeleton, apPose, arPoseA);
-        NiUpdateData updateData;
-        updateData.fTime = 0.0f;
-        updateData.pad1 = false;
-        updateData.pad2 = false;
-        updateData.pad3 = false;
-        updateData.pad4 = false;
-        updateData.pad5 = false;
-        apSkeleton->Update(static_cast<const NiUpdateData&>(updateData));
+        NiUpdateData updateData(0.0f, false, false);
+        apSkeleton->Update(updateData);
     }
 }
 
@@ -1362,43 +1357,28 @@ FUN_00c7bfd0::FUN_00c7bfd0()
 
 // FUN_00cb9650 @ 0x00cb9650, 97 bytes, __cdecl caller-pops
 // flags: /MT /O2 /GS /EHsc /Gy
-// Recursive child-visitor: controller fetch/set via members, virtual node
-// fetch (vtable slot 3), loop over children (ptr @0xA0, count u16 @0xA6).
+// Visit each node after removing its first matching force controller.
+// The descriptor is used by identity, not as a string.
 
-struct FUN_00cb9650_Object
-{
-    virtual void vf00();
-    virtual void vf04();
-    virtual void vf08();
-    virtual NiNode* vf0C();
-
-    void* NiObjectNET_GetController(const void* typeInfo);
-    void NiObjectNET_RemoveController(int pkControl);
-};
-
-extern const char DAT_012683f4[];
 
 // @fnv 0x00cb9650
 // src: XBOX_PDB 0x00cb9650
 // pdb: bhkForceController::RemoveForce | bhkForceController.obj | retail, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: pnode, pcon, I
-void __cdecl bhkForceController_RemoveForce(FUN_00cb9650_Object* apObject)
+void __cdecl bhkForceController_RemoveForce(NiAVObject* apObject)
 {
     if (apObject != 0)
     {
-        void* controller = apObject->NiObjectNET_GetController(DAT_012683f4);
-        if (controller != 0)
-        {
-            apObject->NiObjectNET_RemoveController((int)controller);
-        }
+        if (auto* controller = apObject->GetController(&NiControllerTypes::Force))
+            apObject->RemoveController(controller);
 
-        NiNode* node = apObject->vf0C();
+        NiNode* node = apObject->IsSceneNode();
         if (node != 0)
         {
             for (unsigned int index = 0; index < node->m_kChildren.m_usSize; ++index)
             {
-                bhkForceController_RemoveForce((FUN_00cb9650_Object*)node->m_kChildren.m_pBase[index].m_pObject);
+                bhkForceController_RemoveForce(node->m_kChildren.m_pBase[index].m_pObject);
             }
         }
     }

@@ -11,6 +11,7 @@
 #include "../../../include/TES.h"
 #include "../../../include/BSMultiBoundSphere.h"
 #include "../../../include/BSShaderTextureSet.h"
+#include "../../../include/BSShaderProperty.h"
 #include "../../../include/BSStream.h"
 #include "../../../include/NiStream.h"
 #include "../../../include/TESModel.h"
@@ -359,7 +360,6 @@ struct UIntArrayX
     unsigned int* GetAt(unsigned int auiIndex);
 };
 
-extern const NiPoint3 xDAT_011a9484;
 extern "C" int xIsNaN(double adValue);
 extern "C" void* xNiMalloc(unsigned int auiSize);
 extern "C" void* xmemcpy(void* apDst, const void* apSrc, unsigned int auiSize);
@@ -437,7 +437,7 @@ void TreeModelX::BSTreeModel_CreateBranchGeometry()
             NiPoint3 qpia = qxQHW[qJDuOZ];
             if (xIsNaN(qpia.x) || xIsNaN(qpia.y) || xIsNaN(qpia.z))
             {
-                qxQHW[qJDuOZ] = xDAT_011a9484;
+                qxQHW[qJDuOZ] = NiPoint3::UNIT_Z;
             }
         }
     }
@@ -869,7 +869,6 @@ struct ShaderPropV
     int unk0fc;
     int unk100;
     void SetName(const char* apcfilename, const char* apTextureSet);
-    void SetFlag(unsigned int aiFlag, bool abSetFlag);
 };
 
 struct Renderer
@@ -1006,8 +1005,9 @@ void TreeModelX::BSTreeModel_CreateBillboardGeometry(LoaderX* apTreeObj)
     shader->SetName("STBB", name);
     shader->Set100(0, GetShaderDefault());
     shader->SetE4(0);
-    shader->SetFlag(0xd, true);
-    shader->SetFlag(0x16, true);
+    auto* property = reinterpret_cast<BSShaderProperty*>(shader);
+    property->SetFlag(0xd, true);
+    property->SetFlag(0x16, true);
     UpdateNode(m_pController, 0, 0);
     TreeGeom* first2 = (TreeGeom*)((NiGeometry*)m_pController)->GetGeometryShaderObject();
     TreeGeom* geom = !first2 ? 0 : ((first2->GetType() >= 1 && first2->GetType() <= 5) ? first2 : 0);
@@ -1026,7 +1026,6 @@ struct GlobalObject_0044fae0
     void WaitForTasksDuringRendering();
 };
 extern GlobalObject_0044fae0 g_011d5df8;
-extern unsigned char treeCloneActive;
 struct TreeCloneProcess
 {
     unsigned int unk00, unk04, unk08, unk0c, unk10, unk14, unk18;
@@ -1139,9 +1138,9 @@ bool TreeCloneView::CloneFromModel(TreeCloneView* model)
     }
     if (model->billboard)
     {
-        treeCloneActive = 1;
+        NiAlphaProperty::ms_bForceClone = 1;
         billboard = static_cast<NiNode*>(model->billboard)->Clone();
-        treeCloneActive = 0;
+        NiAlphaProperty::ms_bForceClone = 0;
     }
     g_011d5df8.WaitForTasksDuringRendering();
     return true;

@@ -1,3 +1,5 @@
+#include "../../include/NiSceneTypes.h"
+#include "../../include/NiMathTolerance.h"
 #include "../../include/NiTListItem.h"
 // src/staging/blk_00c40000_od_ob1_variant_rtm_variant.cpp - RTM variant unit created 2026-11-01 by rtm_route.py: community reworks of src/staging/blk_00c40000_od_ob1_variant.cpp that match byte for byte only
 // with VC9 RTM (cl 15.00.21022.08, the compiler the game was built with). Declarations copied from that unit's skeleton.
@@ -86,6 +88,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiAVObject.h"
 #include "../../include/NiNode.h"
+#include "../../include/NiBillboardNode.h"
 #include "../../include/NiPSysEmitterCtlr.h"
 #include "../../include/NiTriShape.h"
 #include "../../include/RegSettingCollection.h"
@@ -2512,7 +2515,6 @@ class FUN_00c4b470_owner
     FUN_00c4b470_owner* unk78;
     FUN_00c4b470_owner* NiObjectNET_GetController(void* p);
 };
-extern char DAT_011f36ac;
 int __cdecl BSUtilities_GetObjectByName_00c4b470(FUN_00c4b470_owner* apScene, void** apName, unsigned char bTestScenegraph);
 extern double DAT_01012060;
 struct FUN_00c4cdc0_child
@@ -5947,7 +5949,6 @@ struct RttiX
     const char* m_pcName;
     const RttiX* m_pBaseRTTI;
 };
-extern RttiX DAT_011f4aa0;
 extern int DAT_010c195c;
 struct ObjX
 {
@@ -8314,7 +8315,6 @@ struct FUN_00546780_shell
             flags30 &= ~mask;
     }
 };
-extern NiRTTI DAT_011f4428;
 inline bool KindOfShell(const NiRTTI& query, const NiRTTI* p)
 {
     while (p)
@@ -8332,7 +8332,6 @@ inline FUN_00546780_shell* ChildAtShell(FUN_00546780_shell* node, unsigned int i
 }
 void __cdecl BSUtilities_SetAlwaysDraw(FUN_00546780_shell* apObject);
 #include <math.h>
-extern const double DAT_01017cf8;
 float __cdecl NiSqrt_004579e0(float);
 class BasisVector : public NiPoint3
 {
@@ -8343,7 +8342,7 @@ class BasisVector : public NiPoint3
     {
         float squaredLength = SquaredLength();
         float length = NiSqrt_004579e0(squaredLength);
-        if (length > DAT_01017cf8)
+        if (length > FnvMath::wideZeroTolerance)
         {
             float inverse = 1.0f / length;
             x *= inverse;
@@ -12340,7 +12339,6 @@ struct C5Base
         if (collision && collision->GetOwner() != this)
             collision->SetOwner(this);
     }
-    bool NiObject_IsKindOf_006532c0(const void* pkRTTI);
     void ForwardToSubobject(int pkProperty)
     {
         NiPointer<C5RefObj> property(reinterpret_cast<C5RefObj*>(pkProperty));
@@ -12354,14 +12352,14 @@ __forceinline bool SafeSource(C5Src* source)
 {
     if (source == 0)
         return false;
-    return source->NiObject_IsKindOf_006532c0(&DAT_011f4aa0);
+    return reinterpret_cast<const NiObject*>(source)->IsKindOfType(&NiBillboardNode::ms_kRTTI);
 }
 __forceinline bool ControllerKind(C5Chain* object)
 {
     C5RTTI* type = object->vfn_08();
     while (type != 0)
     {
-        if (type == (C5RTTI*)&DAT_011f36ac)
+        if (reinterpret_cast<const NiRTTI*>(type) == &DAT_011f36ac)
             return true;
         type = type->m_pkBase;
     }

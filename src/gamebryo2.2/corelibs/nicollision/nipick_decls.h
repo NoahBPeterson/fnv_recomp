@@ -11,7 +11,5 @@ void NiFree(void*);
 extern void* DAT_010f16ec[];
 extern void* DAT_010f16dc[];
 
-namespace NiPickIntersections {
-bool FindIntersections(const NiPoint3&, const NiPoint3&, NiPick&, NiAVObject*);
-}
+#include "NiPickTraversal.h"
 #endif

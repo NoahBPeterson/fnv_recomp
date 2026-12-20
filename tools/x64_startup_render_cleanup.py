@@ -152,9 +152,6 @@ def port_render_targets(source, path):
     if path == 'include/BSTextureManager.h':
         source = '#include "fnv_render_target_pool.h"\n' + source
         return replace_region(source, '    typedef NiTPointerListBase<', '    BSRenderedTexture* ActivatePending();', '''
-    BSTextureManager();
-    ~BSTextureManager();
-    void PrecreateTextures(NiRenderer*);
     void ReturnRenderedTexture(BSRenderedTexture*);
     void Update(bool menuMode);
 
@@ -168,29 +165,6 @@ private:
 
 public:
 ''')
-    if path == 'include/BSRenderedTexture.h':
-        source = source.replace('#include <windows.h>', '#include <windows.h>\n#include "NiObject.h"\n#include "NiPointer.h"')
-        source = source.replace('class BSRenderedTexture\n{', '''class NiRenderer;
-class NiDepthStencilBuffer;
-class BSRenderedTexture : public NiObject
-{''')
-        source = replace_region(source, '    unsigned char base[8];', '    static void __cdecl EndAllAndResetRendererState();', '''
-    NiPointer<NiRenderTargetGroup> spGroup[6];
-    NiPointer<NiRenderTargetGroup> spPreRestoreGroup, spRestoreGroup, spPostRestoreGroup;
-    int iAliasedType = -1;
-    NiPointer<NiRenderedTexture> spTexture[4];
-    BSRenderedTexture(NiRenderer&, NiRenderedTexture*, bool cube, bool needsDepth, NiDepthStencilBuffer*);
-    ~BSRenderedTexture() override;
-    NiRenderTargetGroup* GetGroup() const;
-    NiRenderedTexture* GetTexture(unsigned slot) const { return slot < 4 ? spTexture[slot].m_pObject : nullptr; }
-    unsigned GetWidth(unsigned) const;
-    unsigned GetHeight(unsigned) const;
-''')
-        return source.replace('    void IncRefCount();', '')
-    if path == 'src/bsshader/bsrenderedtexture.cpp':
-        source = source.replace('BSRenderedTexture::GetGroup()\n', 'BSRenderedTexture::GetGroup() const\n')
-        return source.replace('spTexture[0]', 'GetTexture(0)').replace('spGroup[0];', 'spGroup[0].m_pObject;').replace(
-            '->m_eFace];', '->m_eFace].m_pObject;')
     if path == 'src/staging/blk_00c00000_o2.cpp':
         return replace_region(source, '// The shared texture header exposes', 'template <class T> inline bool operator==')
     if path == 'src/bsmenu/texture.cpp':
@@ -206,12 +180,7 @@ class BSRenderedTexture : public NiObject
     if path == 'src/bsshader/bsshadermanager_od_variant.cpp':
         return source.replace('extern "C" char* __cdecl strrchr(const char*, int);', '')
     if path == 'src/bsshader/bsshadermanager.cpp':
-        source = '#include "BSTextureManager.h"\nextern BSTextureManager* DAT_011f91a8;\n' + source
-        source = source.replace('extern "C" char* __cdecl strrchr(const char*, int);', '')
-        for shell in ('CleanupB', 'TextureManagerInit'):
-            source = source.replace(f'extern {shell}* DAT_011f91a8;', '')
-        source = source.replace('new TextureManagerInit;', 'new ::BSTextureManager;')
-        return source.replace('DAT_011f91a8->SetShaderRenderer(', 'DAT_011f91a8->PrecreateTextures(')
+        return source.replace('extern "C" char* __cdecl strrchr(const char*, int);', '')
     if path == 'src/bsshader/distantlodshaderproperty.cpp':
         source = '#include "BSTextureManager.h"\n#include "NiRenderer.h"\n' + source
         source = source.replace('extern S_A* DAT_011f91a8;', 'extern BSTextureManager* DAT_011f91a8;')
@@ -252,7 +221,6 @@ BSRenderedTexture* BSTextureManager::Borrow(NiRenderer& renderer, unsigned uiWid
         source = re.sub(r'(?m)^extern "C" (?:void __cdecl operator delete|__declspec\(dllimport\) void __stdcall (?:Enter|Leave)CriticalSection)\(.*?;', '', source)
         source = source.replace('LeaveCriticalSection((B6B330CriticalSection*)renderer->m_kRendererLock);',
                                 'renderer->NiXenonRenderer_UnlockRenderer();')
-        source = source.replace('CriticalSection(&BSCPSharedCrit)', 'CriticalSection(reinterpret_cast<CRITICAL_SECTION*>(&BSCPSharedCrit))')
         source = source.replace('void __stdcall GetRenderTargetDesc(RenderConfigSurface* renderer,', 'void GetRenderTargetDesc(NiRenderer* renderer,')
         source = source.replace('            TargetGroup* pHeightGroup = renderer->Group();\n            TargetGroup* pWidthGroup = renderer->Group();', '')
         source = source.replace('pHeightGroup->Height(0)', 'renderer->GetDefaultBackBuffer()->GetHeight()')
@@ -357,9 +325,6 @@ def port_main_targets(source):
                                 'FOVATSEffectManager_DrawTargetToTexture(::BSRenderedTexture*,')
     for old in ('(unsigned int)*(Flt*)&g_011deb38', '(const char*)g_011deb38'):
         source = source.replace(old, 'FnvStartup::GetMainTarget(FnvStartup::MainTarget::Vats)')
-    source = source.replace('    void SetBaseTexture(int);', '    void SetBaseTexture(::NiRenderedTexture*);')
-    source = source.replace('h->SetBaseTexture(DAT_011ded3c.Modelloader_GetReferencedThis()->BSRenderedTexture_GetTexture(0));',
-                            'h->SetBaseTexture(FnvStartup::GetMenuBGTexture());')
     for addr, key in (('011deb38', 'Vats'), ('011ded3c', 'MenuBackground'), ('011dec64', 'RenderedMenu')):
         access = f'FnvStartup::GetMainTarget(FnvStartup::MainTarget::{key})'
         for prefix in ('DAT_', 'g_'):

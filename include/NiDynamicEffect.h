@@ -12,12 +12,16 @@ class NiDynamicEffect : public NiAVObject
   public:
     NiDynamicEffect();
     virtual ~NiDynamicEffect();
+    const NiRTTI* GetRTTI() const override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void DetachAllUnaffectedNodes();
+    void CopyMemberData(NiDynamicEffect* dest, CloningProcess& process);
     virtual void LoadBinary(NiStream& kStream);
     virtual void LinkObject(NiStream& kStream);
     virtual void SaveBinary(NiStream& kStream);
     virtual bool IsEqual(NiObject* pkObject) const;
 
-    void AppendEffectProperties(StrArr* strings);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     void IncRevisionID();
     void SetEffectColor(const NiColor& color);
@@ -31,3 +35,9 @@ class NiDynamicEffect : public NiAVObject
     NiTPointerList<NiNode*> shadowGenerator;
     NiTPointerList<NiNode*> unaffectedNodes;
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiDynamicEffect) == 0xc4 && offsetof(NiDynamicEffect, switchState) == 0x9c &&
+              offsetof(NiDynamicEffect, iIndex) == 0xa0 && offsetof(NiDynamicEffect, unaffectedNodes) == 0xb8,
+              "PC dynamic effect layout");
+#endif

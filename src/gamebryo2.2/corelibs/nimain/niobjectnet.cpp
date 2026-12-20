@@ -1,6 +1,10 @@
 // gamebryo2.2/corelibs/nimain/niobjectnet.cpp: NiObjectNET, ShortArray, MorphTarget, bhkSphereShape and more (26 functions)
 
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include <stddef.h>
+#include <limits.h>
+#include "../../../../include/NiCloningProcess.h"
+#include "fnv_native_allocator.h"
 #include <string.h>
 
 #include "../../../../include/NiFixedString.h"
@@ -12,7 +16,8 @@
 
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/MemoryManager.h"
-#include "../../../../include/NiShader.h"
+#include "../../../../include/NiExtraData.h"
+#include <cstdint>
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern char* _EmptyFS;
@@ -87,26 +92,7 @@ unsigned int NiNode::GetNumChildren()
 }
 #pragma optimize("", on)
 
-// Calls NiObject::ProcessClone, then ProcessClone on each extra data entry and on the time controller.
-// @fnv 0x00a5b8f0
-// pdb: NiObjectNET::ProcessClone | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: kCloning
-// pdb locals: i, pkExtra
-void NiObjectNET::ProcessClone(CloningProcess& kCloning)
-{
-    NiObject::ProcessClone(kCloning);
-
-    for (unsigned short i = 0; i < m_usExtraDataSize; ++i)
-    {
-        NiExtraData* pExtraData = m_ppkExtra[i];
-        if (pExtraData)
-            pExtraData->ProcessClone(kCloning);
-    }
-
-    NiTimeController* pController = m_spControllers;
-    if (pController)
-        pController->ProcessClone(kCloning);
-}
+// PC 0x00a5b8f0: shared scene ProcessClone lives in fnv_native_objectnet_stream.inl.
 
 // Links the object's extra data list and time controller from the stream, handling both legacy and current stream versions.
 // @fnv 0x00a5c0e0
@@ -146,63 +132,9 @@ void NiObjectNET::LinkObject(NiStream& kStream)
     }
 }
 
-// Assigns pInterpolator to the interpolator field, releasing the old one and adding a reference to the new one.
-// @fnv 0x00a5c000
-// pdb: NiObjectNET::SetControllers | NiObjectNET.obj | debug, call graph (shared callers), medium
-// pdb params: pkControl
-void NiMorphData::MorphTarget::SetTargetInterpolator(NiInterpolator* pInterpolator)
-{
-    if (m_spLegacyInterpolator.m_pObject != pInterpolator)
-    {
-        if (m_spLegacyInterpolator.m_pObject)
-            m_spLegacyInterpolator.m_pObject->NiRefObject::DecRefCount();
-
-        m_spLegacyInterpolator.m_pObject = pInterpolator;
-
-        if (m_spLegacyInterpolator.m_pObject)
-            m_spLegacyInterpolator.m_pObject->NiRefObject::IncRefCount();
-    }
-}
-
-#pragma optimize("", off)
-// Sets the flags on this object by calling FUN_00439360 with mask 0x1c00 and shift 10.
-// @fnv 0x004393e0
-// src: XBOX_DEBUG_PDB 0x004393e0
-// pdb: NiAlphaProperty::SetTestMode | MultiBoundMarkerData.obj | debug, call graph (shared callers), high
-// pdb params: eTestFunc
-void NiObjectNET::NiAlphaProperty_SetTestMode(unsigned short eTestFunc)
-{
-    SetField_00439360(eTestFunc, 0x1c00, 10);
-}
-#pragma optimize("", on)
-
-// @fnv 0x00a5c400
-// src: XBOX_RETAIL_PDB 0x00a5c400
-// pdb: NiObjectNET::PrependController | NiObjectNET.obj | retail, call graph, high
-// pdb params: pkControl
-void NiObjectNET::PrependController(NiTimeController* pkControl)
-{
-    if (pkControl)
-    {
-        NiTimeController* next = m_spControllers;
-        if (pkControl->m_spNext.m_pObject != next)
-        {
-            if (pkControl->m_spNext.m_pObject)
-                pkControl->m_spNext.m_pObject->DecRefCount();
-            pkControl->m_spNext.m_pObject = next;
-            if (pkControl->m_spNext.m_pObject)
-                pkControl->m_spNext.m_pObject->IncRefCount();
-        }
-        if (m_spControllers != pkControl)
-        {
-            if (m_spControllers)
-                m_spControllers->DecRefCount();
-            m_spControllers = pkControl;
-            if (m_spControllers)
-                m_spControllers->IncRefCount();
-        }
-    }
-}
+// The morph-target accessor sharing the PC assignment body has its own
+// implementation in nimorphdata_noehsc_variant.cpp.
+#include "../../../../include/NiControllerChain.inl"
 
 #pragma optimize("", off)
 // Increments DAT_01268280 and passes the radius, converted via FUN_004a3e90 when convert is set, to FUN_0056ea00.
@@ -215,17 +147,6 @@ bhkSphereShape::bhkSphereShape(float afRadius, bool abBS)
 }
 #pragma optimize("", on)
 
-// @fnv 0x00a5c050
-// src: GAMEBRYO_LIB 0x00a5c050
-// pdb: NiObjectNET::RemoveAllControllers | NiObjectNET.obj | retail, upstream name already matches, high
-void NiObjectNET::RemoveAllControllers()
-{
-    if (m_spControllers)
-    {
-        m_spControllers->DecRefCount();
-        m_spControllers = NULL;
-    }
-}
 
 // Looks up extra data by name on the target NiAVObject and updates the cached reference, adjusting ref counts when it changes.
 // @fnv 0x00a57240
@@ -543,220 +464,7 @@ void __fastcall SaveNiObjectLinks(char* self, int, VStream* kStream)
 }
 }  // namespace fnv_00a5c5b0
 
-class NiBinaryExtraData;
-namespace fnv_00a5c290 {
-struct CloningProcess
-{
-    void __dflt_ctor_closure();
-    void* __vecDelDtor(unsigned int);
-    void* m_pCloneMap;
-    void* m_pProcessMap;
-    int m_eCloneCopyMode;
-    char m_bExactType;
-    char _pad_d[3];
-};
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
-struct FUN_00a5c290_shell : public NiObjectNET
-{
-    void NiObjectNET_CopyMembers(NiObjectNET*, CloningProcess*);
-};
-
-extern "C" unsigned int __cdecl strlen(const char*);
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-extern char* _EmptyFS;
-int strcpy_s(char*, unsigned int, const char*);
-void NiFree(void*);
-struct FUN_00a5d450_holder
-{
-    void CreateVertexBufferSet(NiBinaryExtraData*, CloningProcess*);
-};
-struct FUN_00a5b950_holder
-{
-    void AssignFixedString(const NiFixedString&);
-};
-struct RefView_a5c290
-{
-    virtual void v00();
-    virtual void DeleteThis();
-    long m_uiRefCount;
-};
-struct VObj
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual VObj* MakeClone(CloningProcess&);
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual bool IsCloneable();
-};
-
-// Clones the object's name, extra data and time controller onto pkDest according to the cloning flags in kCloning.
-// @fnv 0x00a5c290
-// src: XBOX_PDB 0x00a5c290
-// pdb: NiObjectNET::CopyMembers | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: pkDest, kCloning
-// pdb locals: pcNamePlus, iQuantity, i, pkExtra, pkNewExtra
-void FUN_00a5c290_shell::NiObjectNET_CopyMembers(NiObjectNET* pkDest, CloningProcess* kCloning)
-{
-    char* pcSuffixedName;
-    int iNameLen;
-    ((FUN_00a5d450_holder*)this)->CreateVertexBufferSet((NiBinaryExtraData*)pkDest, kCloning);
-
-    if (kCloning->m_eCloneCopyMode == 1)
-    {
-        char* pcName = m_kName.m_kHandle;
-        if (pkDest->m_kName.m_kHandle != pcName)
-        {
-            if (pcName != _EmptyFS)
-                InterlockedIncrement((long*)(pcName - 8));
-            if (pkDest->m_kName.m_kHandle != _EmptyFS)
-                InterlockedDecrement((long*)(pkDest->m_kName.m_kHandle - 8));
-            pkDest->m_kName.m_kHandle = pcName;
-        }
-    }
-    else if (kCloning->m_eCloneCopyMode == 2)
-    {
-        if (m_kName.m_kHandle)
-        {
-            iNameLen = strlen(m_kName.m_kHandle) + 2;
-            pcSuffixedName = (char*)_NiMalloc(iNameLen);
-            strcpy_s(pcSuffixedName, iNameLen, m_kName.m_kHandle);
-            pcSuffixedName[iNameLen - 2] = kCloning->m_bExactType;
-            pcSuffixedName[iNameLen - 1] = 0;
-            char* kName;
-            if (!pcSuffixedName)
-                kName = _EmptyFS;
-            else
-                kName = NiGlobalStringTable::AddString(pcSuffixedName);
-            char* kArg = kName;
-            ((FUN_00a5b950_holder*)pkDest)->AssignFixedString(reinterpret_cast<const NiFixedString&>(kArg));
-            if (kName != _EmptyFS)
-                InterlockedDecrement((long*)(kName - 8));
-            NiFree(pcSuffixedName);
-        }
-    }
-
-    for (unsigned short i = 0; i < m_usExtraDataSize; i++)
-    {
-        NiExtraData* pkExtra = m_ppkExtra[i];
-        if (pkExtra && ((VObj*)pkExtra)->IsCloneable())
-            pkDest->AddExtraData((NiExtraData*)((VObj*)pkExtra)->MakeClone(*kCloning));
-    }
-
-    NiTimeController* pkCtrl = m_spControllers;
-    if (pkCtrl)
-    {
-        NiTimeController* pkNew = (NiTimeController*)((VObj*)pkCtrl)->MakeClone(*kCloning);
-        if (pkDest->m_spControllers != pkNew)
-        {
-            RefView_a5c290* pkOld = (RefView_a5c290*)pkDest->m_spControllers;
-            if (pkOld && InterlockedDecrement(&pkOld->m_uiRefCount) == 0)
-                pkOld->DeleteThis();
-            pkDest->m_spControllers = pkNew;
-            if (pkNew)
-                InterlockedIncrement(&((RefView_a5c290*)pkNew)->m_uiRefCount);
-        }
-    }
-}
-}  // namespace fnv_00a5c290
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-struct ControllerPointerProxy
-{
-    NiTimeController* m_pObject;
-    void FUN_00a5f860(NiTimeController* replacement);
-    void FUN_0045cec0();
-};
-struct ControllerLinkProxy
-{
-    void FUN_00a67260(NiTimeController* replacement);
-};
-struct ControllerOwner : NiObjectNET
-{
-    void NiObjectNET_RemoveController(NiTimeController* pkControl);
-};
-// Removes controller from the owner's controller list, unlinking it and releasing references, or does nothing if it is not present.
-// @fnv 0x00a5c480
-// src: GAMEBRYO_LIB 0x00a5c480
-// pdb: NiObjectNET::RemoveController | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: pkControl
-// pdb locals: spSave, pkPrev, pkCurr
-void ControllerOwner::NiObjectNET_RemoveController(NiTimeController* pkControl)
-{
-    if (!pkControl || !m_spControllers)
-        return;
-    NiTimeController* current = m_spControllers;
-    if (current == pkControl)
-    {
-        volatile long* refCount = reinterpret_cast<volatile long*>(&pkControl->m_uiRefCount);
-        InterlockedIncrement(refCount);
-        reinterpret_cast<ControllerPointerProxy*>(&m_spControllers)->FUN_00a5f860(pkControl->m_spNext.m_pObject);
-        NiTimeController* following = pkControl->m_spNext.m_pObject;
-        if (following)
-        {
-            if (InterlockedDecrement(reinterpret_cast<volatile long*>(&following->m_uiRefCount)) == 0)
-                following->DeleteThis();
-            pkControl->m_spNext.m_pObject = 0;
-        }
-        if (InterlockedDecrement(refCount) == 0)
-            pkControl->DeleteThis();
-        return;
-    }
-    NiTimeController* following = current->m_spNext.m_pObject;
-    while (following && following != pkControl)
-    {
-        current = following;
-        following = following->m_spNext.m_pObject;
-    }
-    if (following)
-    {
-        ControllerPointerProxy retainedProxy = {pkControl};
-        InterlockedIncrement(reinterpret_cast<volatile long*>(&pkControl->m_uiRefCount));
-        reinterpret_cast<ControllerLinkProxy*>(current)->FUN_00a67260(pkControl->m_spNext.m_pObject);
-        NiTimeController* tail = pkControl->m_spNext.m_pObject;
-        if (tail)
-        {
-            if (InterlockedDecrement(reinterpret_cast<volatile long*>(&tail->m_uiRefCount)) == 0)
-                tail->DeleteThis();
-            pkControl->m_spNext.m_pObject = 0;
-        }
-        retainedProxy.FUN_0045cec0();
-    }
-}
+// PC 0x00a5c290: shared scene CopyMemberData lives in fnv_native_objectnet_stream.inl.
 
 // Deleting destructor of an NiObjectNET-style object: drop extra data, the controller and the name, then free.
 
@@ -826,313 +534,9 @@ C7B0ObjectNET* C7B0ObjectNET::DestroyObject(unsigned int uiFlags)
     return this;
 }
 
-namespace fnv_00a5c820 {
-extern int DAT_0109b2d4;
-void* _NiMalloc_00aa1070(unsigned int);
+// PC 0x00a5c820: the typed comparison is shared in NiObjectNETEquality.inl.
 
-struct ShortArray
-{
-    void* m_ppVirtualMethodTable;
-    unsigned short* m_pBase;
-    unsigned short m_usMaxSize, m_usSize, m_usESize, m_usGrowBy;
-    ShortArray()
-    {
-        m_usMaxSize = 0;
-        m_usGrowBy = 1;
-        m_usSize = 0;
-        m_usESize = 0;
-        m_pBase = 0;
-        m_ppVirtualMethodTable = &DAT_0109b2d4;
-    }
-    void NiTArray_unsigned_short_NiTMallocInterface_unsigned_short_SetSize(unsigned int);
-    void SetEntry(unsigned int, const unsigned short&);
-    unsigned short GetAt(unsigned int u) const
-    {
-        return m_pBase[u];
-    }
-    void Add(const unsigned short& x)
-    {
-        unsigned int index = m_usSize;
-        if (index >= m_usMaxSize)
-            NiTArray_unsigned_short_NiTMallocInterface_unsigned_short_SetSize(index + m_usGrowBy);
-        SetEntry(index, x);
-    }
-};
-
-// src: COMMUNITY 0x00a5b790
-void ShortArray::NiTArray_unsigned_short_NiTMallocInterface_unsigned_short_SetSize(unsigned int uiMaxSize)
-{
-    if (uiMaxSize == m_usMaxSize)
-        return;
-    unsigned short i;
-    if (uiMaxSize < m_usSize)
-    {
-        for (i = (unsigned short)uiMaxSize; i < m_usSize; i++)
-        {
-            if (m_pBase[i] != 0)
-            {
-                m_pBase[i] = 0;
-                m_usESize--;
-            }
-        }
-        m_usSize = (unsigned short)uiMaxSize;
-    }
-    unsigned short* pSaveBase = m_pBase;
-    m_usMaxSize = (unsigned short)uiMaxSize;
-    if (uiMaxSize > 0)
-    {
-        m_pBase = (unsigned short*)_NiMalloc_00aa1070(m_usMaxSize * sizeof(unsigned short));
-        for (i = 0; i < m_usSize; i++)
-            m_pBase[i] = pSaveBase[i];
-        for (i = m_usSize; i < m_usMaxSize; i++)
-            m_pBase[i] = 0;
-    }
-    else
-    {
-        m_pBase = 0;
-    }
-    NiFree(pSaveBase);
-}
-void ShortArray::SetEntry(unsigned int uiIndex, const unsigned short& element)
-{
-    if (uiIndex >= m_usSize)
-    {
-        m_usSize = (unsigned short)(uiIndex + 1);
-        if (element != 0)
-            m_usESize++;
-    }
-    else
-    {
-        if (element != 0)
-        {
-            if (m_pBase[uiIndex] == 0)
-                m_usESize++;
-        }
-        else
-        {
-            if (m_pBase[uiIndex] != 0)
-                m_usESize--;
-        }
-    }
-    m_pBase[uiIndex] = element;
-}
-struct EqObject
-{
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual void s8();
-    virtual void s9();
-    virtual void s10();
-    virtual void s11();
-    virtual void s12();
-    virtual void s13();
-    virtual void s14();
-    virtual void s15();
-    virtual void s16();
-    virtual void s17();
-    virtual void s18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual bool Equal(EqObject*);
-};
-
-struct VExtra
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual bool IsGeometryController();
-};
-struct NetEqual : NiObjectNET
-{
-    bool NiObjectNET_IsEqual(NiObjectNET*);
-    bool IsSameAs(NiObject*);
-};
-struct CountController : NiTimeController
-{
-    unsigned int NiTimeController_ItemsInList();
-};
-
-// Compares two NiObjectNET objects by checking name handle, geometry controller extra data, and time controller lists for equality.
-// @fnv 0x00a5c820
-// src: XBOX_PDB 0x00a5c820
-// pdb: NiObjectNET::IsEqual | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: uiControlCount1, kSelfEntries, uiControlCount0, pkControl0, i, kOtherEntries, pkControl1, pkNET
-bool NetEqual::NiObjectNET_IsEqual(NiObjectNET* pkObject)
-{
-    if (!IsSameAs(pkObject))
-        return false;
-    if (m_kName.m_kHandle != pkObject->m_kName.m_kHandle)
-        return false;
-    ShortArray first, second;
-    unsigned short countA;
-    for (countA = 0; countA < m_usExtraDataSize; ++countA)
-        if (((VExtra*)m_ppkExtra[countA])->IsGeometryController())
-            first.Add(countA);
-    for (countA = 0; countA < pkObject->m_usExtraDataSize; ++countA)
-        if (((VExtra*)pkObject->m_ppkExtra[countA])->IsGeometryController())
-            second.Add(countA);
-    if (first.m_usSize != second.m_usSize)
-    {
-        NiFree(second.m_pBase);
-        NiFree(first.m_pBase);
-        return false;
-    }
-    for (unsigned short j = 0; j < first.m_usSize; ++j)
-    {
-        EqObject* o1 = (EqObject*)m_ppkExtra[first.m_pBase[j]];
-        EqObject* o2 = (EqObject*)pkObject->m_ppkExtra[second.m_pBase[j]];
-        if (!o1->Equal(o2))
-        {
-            NiFree(second.m_pBase);
-            NiFree(first.m_pBase);
-            return false;
-        }
-    }
-    NiTimeController* pOtherController = pkObject->m_spControllers;
-    NiTimeController* pController = m_spControllers;
-    unsigned int i = pController ? ((CountController*)pController)->NiTimeController_ItemsInList() : 0;
-    unsigned int uiOtherControllerCount = pOtherController ? ((CountController*)pOtherController)->NiTimeController_ItemsInList() : 0;
-    if (i != uiOtherControllerCount)
-        goto fail;
-    while (pController && pOtherController)
-    {
-        if (!((EqObject*)pController)->Equal((EqObject*)pOtherController))
-        {
-            NiFree(second.m_pBase);
-            NiFree(first.m_pBase);
-            return false;
-        }
-        pController = pController->m_spNext.m_pObject;
-        pOtherController = pOtherController->m_spNext.m_pObject;
-    }
-    NiFree(second.m_pBase);
-    NiFree(first.m_pBase);
-    return true;
-fail:
-    NiFree(second.m_pBase);
-    NiFree(first.m_pBase);
-    return false;
-}
-}  // namespace fnv_00a5c820
-
-extern char g_ExtraTypeA5;
-struct LinkExtraA5
-{
-    virtual ~LinkExtraA5();
-    virtual void DeleteThis();
-    virtual const void* GetRTTI() const;
-    LinkExtraA5*& GetNextExtraData();
-    void ClearNextExtraData();
-};
-struct LinkBaseA5
-{
-    virtual ~LinkBaseA5();
-    unsigned int m_iObjectReferenceCount;
-    void LinkObject(NiStream& stream);
-};
-struct LinkObjectA5 : LinkBaseA5
-{
-    void* m_name;
-    void* m_controllers;
-    LinkExtraA5** m_extra;
-    unsigned short m_iElementCount;
-    unsigned short m_pRayCursor;
-    bool AddExtraData(LinkExtraA5* extra);
-    void DeleteExtraData(unsigned short usExtraDataIndex);
-    void RemoveExtraDataByName(unsigned short index)
-    {
-        void(__stdcall * leaveLock)(void*) = LeaveCriticalSection;
-        void(__stdcall * enterLock)(void*) = EnterCriticalSection;
-        enterLock(&g_NiObjectNETExtraDataLock);
-        if (index < m_iElementCount)
-            DeleteExtraData(index);
-        leaveLock(&g_NiObjectNETExtraDataLock);
-    }
-    void NiObjectNET_PostLinkObject(NiStream& kStream);
-};
-inline bool IsExactTypeA5(const void* type, const LinkExtraA5* object)
-{
-    bool result = false;
-    if (object)
-        result = object->GetRTTI() == type;
-    return result;
-}
-// Links the object from the stream, transfers the old-version extra-data chain, and removes entries whose RTTI pointer equals g_ExtraTypeA5.
-// @fnv 0x00a5c6a0
-// src: XBOX_PDB 0x00a5c6a0
-// pdb: NiObjectNET::PostLinkObject | NiObjectNET.obj | retail, upstream name already matches, high
-// pdb params: kStream
-// pdb locals: pkExtra, pkNextExtra, i, pkExtraData
-void LinkObjectA5::NiObjectNET_PostLinkObject(NiStream& kStream)
-{
-    LinkBaseA5::LinkObject(kStream);
-    if (kStream.m_uiNifFileVersion < 0x0500000b)
-    {
-        LinkExtraA5* extra = reinterpret_cast<LinkExtraA5*>(m_extra);
-        if (extra)
-        {
-            m_extra = 0;
-            while (extra)
-            {
-                LinkExtraA5* next = extra->GetNextExtraData();
-                extra->ClearNextExtraData();
-                AddExtraData(extra);
-                extra = next;
-            }
-        }
-    }
-    for (unsigned int i = 0; i < m_iElementCount; ++i)
-    {
-        LinkExtraA5* extra = m_extra[(unsigned short)i];
-        if (IsExactTypeA5(&g_ExtraTypeA5, extra))
-        {
-            RemoveExtraDataByName((unsigned short)i);
-            i = (unsigned int)-1;
-        }
-    }
-}
+// PC 0x00a5c6a0: NiObjectNET::PostLinkObject lives with the native extra-data storage.
 
 struct FUN_00a5bca0_shell : public NiObjectNET
 {
@@ -1142,10 +546,6 @@ struct FUN_00a5bca0_shell : public NiObjectNET
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 
 extern char* _EmptyFS;
-struct NamedObj
-{
-    void SetName(const ::NiFixedString&) throw();
-};
 class NiTexture;
 struct Holder
 {
@@ -1167,7 +567,7 @@ char* CopyFilePath(char*, unsigned int, const char*, unsigned int);
 int _strcat_s(char*, unsigned int, const char*);
 void NiFree(void*);
 
-// When the shader filename is empty, derives a name from RTTI and an index, sets it, then returns FUN_00a5ba40's result.
+// When the extra has no name, derive one from its RTTI and index before insertion.
 // @fnv 0x00a5bca0
 // pdb: NiObjectNET::AddExtraData | NiObjectNET.obj | retail, string-set bridge, medium
 // pdb note: debug build links it to NiExtraDataController::SetExtraDataName
@@ -1176,7 +576,7 @@ bool FUN_00a5bca0_shell::SetExtraDataName(NiExtraData* pkExtra)
 {
     if (!pkExtra)
         return false;
-    if (!((NiShader*)pkExtra)->GetFilename().m_kHandle)
+    if (!pkExtra->m_kName.m_kHandle)
     {
         const char* pcRTTI = ((RTTISource*)pkExtra)->GetRTTI()->m_pcName;
         if (pcRTTI && strlen(pcRTTI))
@@ -1191,7 +591,7 @@ bool FUN_00a5bca0_shell::SetExtraDataName(NiExtraData* pkExtra)
             char* pcGeneratedKey = (char*)_NiMalloc(uiLen);
             CopyFilePath(pcGeneratedKey, uiLen, pcRTTI, uiStrLength);
             _strcat_s(pcGeneratedKey, uiLen, pcSuffix);
-            ((NamedObj*)pkExtra)->SetName(::NiFixedString(static_cast<const char*>(pcGeneratedKey)));
+            pkExtra->SetName(::NiFixedString(static_cast<const char*>(pcGeneratedKey)));
             NiFree(pcGeneratedKey);
         }
     }
@@ -1203,7 +603,7 @@ struct FUN_00a5be90_shell : public NiObjectNET
     bool DeleteExtraDataByKey(const NiFixedString& kKey);
 };
 
-// Binary-searches m_ppkExtra using filename pointer ordering and deletes an entry when its filename pointer equals kKey.
+// Search by interned name handle, preserving the Win32 address ordering.
 // @fnv 0x00a5be90
 // pdb: NiObjectNET::RemoveExtraData | NiObjectNET.obj | retail, call graph, high
 // pdb params: kKey
@@ -1229,7 +629,8 @@ bool FUN_00a5be90_shell::DeleteExtraDataByKey(const NiFixedString& kKey)
     while (sLow <= sHigh)
     {
         sMiddle = (sLow + sHigh) >> 1;
-        dtCompare = (const char*)kKey - (const char*)((NiShader*)m_ppkExtra[sMiddle])->GetFilename();
+        dtCompare = static_cast<int>(reinterpret_cast<std::uintptr_t>(kKey.m_kHandle) -
+                                     reinterpret_cast<std::uintptr_t>(m_ppkExtra[sMiddle]->m_kName.m_kHandle));
         if (dtCompare == 0)
         {
             ((NiExtraDataDeleteProxy*)this)->DeleteExtraData(sMiddle);

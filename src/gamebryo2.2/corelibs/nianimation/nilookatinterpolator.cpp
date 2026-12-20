@@ -1,7 +1,9 @@
 #include "../../../../include/NiLookAtInterpolator.h"
+#include <float.h>
 #include "../../../../include/NiAVObjectPalette.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiQuatTransform.h"
 #include "../../../../include/NiFixedString.h"
@@ -36,7 +38,7 @@ void* __thiscall NiLookAtInterpolator::FUN_00a4c5c0(unsigned int flags)
 }
 
 // @fnv 0x00a4b8d0
-// pdb: NiMaterialColorController::`scalar deleting destructor' | NiMaterialColorController.obj | debug, object-file run extension, low
+// Resolves the named look-at target via the animation palette.
 bool NiLookAtInterpolator::ResolveTargetObject(NiAVObjectPalette* pkPalette)
 {
     if (m_pkLookAt)
@@ -136,12 +138,10 @@ inline void* operator new(unsigned int, NiLookAtInterpolator* p) throw() { retur
 // src: EXE 0x00a4c5a0
 // pdb: NiLookAtInterpolator::CreateObject | NiLookAtInterpolator.obj | retail, upstream name already matches, high
 // pdb locals: pkObject
-void* __cdecl NiLookAtInterpolator_CreateObject()
+NiObject* __cdecl NiLookAtInterpolator::CreateObject()
 {
-    void* p = NiLookAtInterpolator::operator new(0x44);
-    if (p)
-        return ::new ((NiLookAtInterpolator*)p) NiLookAtInterpolator(0, 0, 0);
-    return 0;
+    void* storage = NiMemObject::operator new(sizeof(NiLookAtInterpolator));
+    return storage ? new (storage) NiLookAtInterpolator(0, 0, false) : nullptr;
 }
 
 // Iterates three pointers starting at offset 0x38 and calls v47 on each non-null one.
@@ -177,22 +177,28 @@ void __thiscall NiLookAtInterpolator::SetActiveTimeRange(float fStartTime, float
     }
 }
 
-extern "C" const float g_01098b04;
-extern "C" const float g_01015f5c;
-extern "C" const double g_010231b0;
-extern "C" const double g_010241b0;
+// Slots 46 and 53 both use B606E0 in the PC look-at table.
+bool NiLookAtInterpolator::IsTransformValueSupported() const
+{
+    return true;
+}
+
+bool NiLookAtInterpolator::AlwaysUpdate() const
+{
+    return true;
+}
 
 // @fnv 0x00a4b930
 // pdb: NiLookAtInterpolator::GetActiveTimeRange | NiLookAtInterpolator.obj | retail, object-file gap fill, high
 // pdb params: fBeginKeyTime, fEndKeyTime
 // pdb locals: ui, fBegin, fEnd
-void __thiscall NiLookAtInterpolator::GetItemsRange(float* fBeginKeyTime, float* fEndKeyTime)
+void NiLookAtInterpolator::GetInterpolatorTimeRange(float& fBeginKeyTime, float& fEndKeyTime) const
 {
     float a;
     float b;
-    *fBeginKeyTime = g_01098b04;
-    *fEndKeyTime = g_01015f5c;
-    NiInterpolator** pp = m_aspInterpolators;
+    fBeginKeyTime = FLT_MAX;
+    fEndKeyTime = -FLT_MAX;
+    NiInterpolator* const* pp = m_aspInterpolators;
     unsigned int n = 3;
     do
     {
@@ -202,18 +208,18 @@ void __thiscall NiLookAtInterpolator::GetItemsRange(float* fBeginKeyTime, float*
             item->GetInterpolatorTimeRange(a, b);
             if (a != b)
             {
-                if (*fBeginKeyTime > a)
-                    *fBeginKeyTime = a;
-                if (*fEndKeyTime < b)
-                    *fEndKeyTime = b;
+                if (fBeginKeyTime > a)
+                    fBeginKeyTime = a;
+                if (fEndKeyTime < b)
+                    fEndKeyTime = b;
             }
         }
         ++pp;
     } while (--n != 0);
-    if (*fBeginKeyTime == g_010231b0 && *fEndKeyTime == g_010241b0)
+    if (fBeginKeyTime == FLT_MAX && fEndKeyTime == -FLT_MAX)
     {
-        *fBeginKeyTime = 0.0f;
-        *fEndKeyTime = 0.0f;
+        fBeginKeyTime = 0.0f;
+        fEndKeyTime = 0.0f;
     }
 }
 
@@ -233,35 +239,35 @@ struct RegObj
 // @fnv 0x00a4bae0
 // pdb: NiLookAtInterpolator::SetUpDependencies | NiLookAtInterpolator.obj | retail, object-file gap fill, high
 // pdb locals: pcName
-bool __fastcall ResolveLookAtName(NiLookAtInterpolator* self)
+bool NiLookAtInterpolator::SetUpDependencies()
 {
-    RegObj* pRegObj = (RegObj*)self->m_pkLookAt;
+    RegObj* pRegObj = (RegObj*)m_pkLookAt;
     void* p = pRegObj->m_08;
     if (p != 0)
     {
         char* pNewHandle = (char*)FUN_00a5b690(p);
         long(__stdcall * pfnDecrement)(volatile long*) = InterlockedDecrement;
-        if (self->m_kLookAtName.m_kHandle != pNewHandle)
+        if (m_kLookAtName.m_kHandle != pNewHandle)
         {
             if (pNewHandle != g_0109b220)
                 (void)InterlockedIncrement((volatile long*)((char*)pNewHandle - 8));
-            if (self->m_kLookAtName.m_kHandle != g_0109b220)
-                (void)pfnDecrement((volatile long*)((char*)self->m_kLookAtName.m_kHandle - 8));
-            self->m_kLookAtName.m_kHandle = pNewHandle;
+            if (m_kLookAtName.m_kHandle != g_0109b220)
+                (void)pfnDecrement((volatile long*)((char*)m_kLookAtName.m_kHandle - 8));
+            m_kLookAtName.m_kHandle = pNewHandle;
         }
         if (pNewHandle != g_0109b220)
             (void)pfnDecrement((volatile long*)((char*)pNewHandle - 8));
-        self->m_pkLookAt = 0;
+        m_pkLookAt = 0;
         return true;
     }
     char* pFallbackHandle = (char*)g_011f49e0;
-    if (self->m_kLookAtName.m_kHandle != pFallbackHandle)
+    if (m_kLookAtName.m_kHandle != pFallbackHandle)
     {
         if (pFallbackHandle != g_0109b220)
             (void)InterlockedIncrement((volatile long*)((char*)pFallbackHandle - 8));
-        if (self->m_kLookAtName.m_kHandle != g_0109b220)
-            (void)InterlockedDecrement((volatile long*)((char*)self->m_kLookAtName.m_kHandle - 8));
-        self->m_kLookAtName.m_kHandle = pFallbackHandle;
+        if (m_kLookAtName.m_kHandle != g_0109b220)
+            (void)InterlockedDecrement((volatile long*)((char*)m_kLookAtName.m_kHandle - 8));
+        m_kLookAtName.m_kHandle = pFallbackHandle;
     }
     return false;
 }
@@ -391,7 +397,7 @@ extern "C" void* __cdecl NiGetViewerString_00a7d5a0(const char* pcPrefix, void* 
 void NiLookAtInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
 {
     Arg_b9286* a = (Arg_b9286*)pkStrings;
-    ((Holder_b9286*)this)->NiInterpolator_GetViewerStrings(a);
+    NiInterpolator::GetViewerStrings(pkStrings);
     void* p = NiViewerStrings_NiGetViewerString_Title(g_011f3f90);
     unsigned int b = a->m0a;
     unsigned int c = a->m08;
@@ -788,7 +794,6 @@ struct LookVector
     {
         return LookVector(y * v.GetZ() - z * v.GetY(), z * v.GetX() - x * v.GetZ(), x * v.GetY() - y * v.GetX());
     }
-    __declspec(noalias) void Unitize_004a0c10();
 };
 struct LookMatrix
 {
@@ -875,7 +880,6 @@ struct LookNode
     float worldScale;
 };
 extern const LookMatrix DAT_011a9448;
-extern const LookVector DAT_011a9478, DAT_011a9484;
 
 inline void NiQuatTransform::MakeInvalid()
 {
@@ -937,22 +941,22 @@ bool NiLookAtInterpolator::UpdateTransform(float fTime, NiObjectNET* pkInterpTar
         rotation.Identity();
     else
     {
-        vDirection.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(vDirection.x, vDirection.y, vDirection.z);
         LookVector vUp;
         float projection;
         if ((vDirection.z < DAT_01098c00 && vDirection.z > DAT_01098bf8) ||
             (vDirection.z > DAT_01098bf0 && vDirection.z < DAT_01098be8))
         {
-            vUp = DAT_011a9478;
+            vUp = {NiPoint3::UNIT_Y.x, NiPoint3::UNIT_Y.y, NiPoint3::UNIT_Y.z};
             projection = vDirection.y;
         }
         else
         {
-            vUp = DAT_011a9484;
+            vUp = {NiPoint3::UNIT_Z.x, NiPoint3::UNIT_Z.y, NiPoint3::UNIT_Z.z};
             projection = vDirection.z;
         }
         vUp -= vDirection * projection;
-        vUp.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(vUp.x, vUp.y, vUp.z);
         if (!bool(m_uFlags & 1))
             vDirection = -vDirection;
 

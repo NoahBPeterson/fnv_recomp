@@ -9,6 +9,7 @@
 #include "../../include/BSSimpleArray.h"
 #include "../../include/NP.h"
 #include "../../include/NiAVObject.h"
+#include "../../include/NiNode.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/BSShaderManager.h"
 #include "../../include/NiBillboardNode.h"
@@ -958,70 +959,14 @@ struct A0FE20NiP3 {
     A0FE20NiP3(float fx, float fy, float afDepth) { x = fx; y = fy; z = afDepth; }
 };
 
-struct A0FE20Upd {
-    float fTime;
-    bool b0, b1, b2, b3, b4;
-};
-
 
 struct A0FE20Property {
     int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c, unk40, unk44, unk48, unk4c, unk50, unk54, unk58, unk5c, unk60, unk64;
     NiColorA color;
 };
-struct A0FE20MemoryFree { void Deallocate(void*); };
-struct A0FE20PropertyState {
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18;
-    A0FE20PropertyState();
-    ~A0FE20PropertyState();
-    static void* operator new(unsigned int size) { return g_memoryManager.Allocate(size); }
-    static void operator delete(void* p) { ((A0FE20MemoryFree*)&g_memoryManager)->Deallocate(p); }
-};
-unsigned int FUN_0040fc90();
-int BSAtomicCompareExchange(volatile long*, long, long);
-void BSSleep(unsigned long);
-void ProgramFlow();
-struct A0FE20Lock {
-    volatile long owner;
-    unsigned int depth;
-    void Lock(const char*) {
-        unsigned int threadId = FUN_0040fc90();
-        if (owner == threadId) ++depth;
-        else {
-            unsigned int spins = 0;
-            while (BSAtomicCompareExchange(&owner, 0, threadId)) {
-                ++spins;
-                if (spins > 10000) BSSleep(1);
-                else BSSleep(0);
-            }
-            ProgramFlow();
-            depth = 1;
-        }
-    }
-};
-extern A0FE20Lock DAT_011f42a0;
-extern unsigned int DAT_011f42a4;
-struct A0FE20ScopedLock {
-    A0FE20Lock& lock;
-    A0FE20ScopedLock(A0FE20Lock& l) : lock(l) { lock.Lock(0); }
-    ~A0FE20ScopedLock() { if (--DAT_011f42a4 == 0) lock.owner = 0; }
-};
-struct A0FE20PropertyParent { void NiNode_UpdatePropertiesUpward(A0FE20PropertyState*&); };
-
 class TESObjectDoorController : public NiMemObject {
 public:
     TESObjectDoorController(unsigned int);
-    void Update(A0FE20Upd const&);
-// src: XBOX_PDB 0x00a5a040
-    void UpdateProperties() {
-        A0FE20PropertyState* state = 0;
-        A0FE20ScopedLock guard(DAT_011f42a0);
-        A0FE20PropertyParent* parent = (A0FE20PropertyParent*)unk18;
-        if (parent) parent->NiNode_UpdatePropertiesUpward(state);
-        else state = new A0FE20PropertyState;
-        NiAVObject* object = (NiAVObject*)this;
-        object->UpdatePropertiesDownwardPass(reinterpret_cast<NiPropertyState*>(state));
-        delete state;
-    }
     void* m_pVtbl;          // 0x00
     int unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c;        // 0x04..0x2f
     int m_flags;            // 0x30
@@ -1093,12 +1038,10 @@ TESObjectDoorController* A0FE20Cls::DebugText_CreateDebugText(char* apText, floa
         ((NiNode*)Interface_GetDebugTextRoot())->AttachChildInAvailableSlot((NiAVObject*)aw, true);
     }
     aw->SetPosition(afX, -50.0f, afY);
-    aw->UpdateProperties();
-
-    A0FE20Upd ah;
-    ah.fTime = 0.0f;
-    ah.b0 = 0; ah.b1 = 0; ah.b2 = 0; ah.b3 = 0; ah.b4 = 0;
-    aw->Update(ah);
+    auto* sceneObject = reinterpret_cast<NiAVObject*>(aw);
+    sceneObject->UpdateProperties();
+    NiUpdateData ah(0.0f, false, false);
+    sceneObject->Update(ah);
 
     ReleaseLock();
     return aw;
@@ -1272,18 +1215,11 @@ int MgrQ::SetEntryText(const char* name, int key)
  DeadQ3();     return key;
 }
 
-extern NiRTTI DAT_011f4428;
 unsigned char __cdecl DebugText_AddFloatingText(NiObject* pkObject, int a, int b, float c);
 
 __forceinline bool KindOfRTTI(const NiRTTI& kRTTI, const NiObject* pkObject)
 {
-    const NiRTTI* pkRTTI = pkObject->GetRTTI();
-    while (pkRTTI) {
-        if (pkRTTI == &kRTTI)
-            return true;
-        pkRTTI = pkRTTI->m_pkBaseRTTI;
-    }
-    return false;
+    return pkObject->IsKindOfType(&kRTTI);
 }
 
 template <class T>
@@ -1310,27 +1246,17 @@ __forceinline T* CastParentIfKind(const NiRTTI& kRTTI, NiObject* pkObject)
 // pdb locals: pnode
 unsigned char __cdecl NiObject_AddFloatingTextForCompatibleObject(NiObject* pkObject, int a, int b, float c)
 {
-    NiObject* pkCast = CastIfKind<NiObject>(DAT_011f4428, pkObject);
+    NiObject* pkCast = CastIfKind<NiObject>(NiNode::ms_kRTTI, pkObject);
     if (pkCast == 0 && pkObject != 0)
-        pkCast = CastParentIfKind<NiObject>(DAT_011f4428, pkObject);
+        pkCast = CastParentIfKind<NiObject>(NiNode::ms_kRTTI, pkObject);
     if (pkCast != 0)
         return DebugText_AddFloatingText(pkCast, a, b, c);
     else
         return 0;
 }
 
-inline bool NiAVObject::IsKindOfType(const NiRTTI* pkRTTI) {
-    const NiRTTI* pkParent = GetRTTI();
-    while (pkParent) {
-        if (pkParent == pkRTTI) return true;
-        pkParent = pkParent->m_pkBaseRTTI;
-    }
-    return false;
-}
-
 namespace fnv_00a11560 {
 
-extern NiRTTI DAT_011f4428;
 
 void __cdecl Object_ProcessEntries_00a11640(NiAVObject* a, int b);
 
@@ -1338,7 +1264,7 @@ __forceinline NiAVObject* A11560ParentKind(NiAVObject* a) {
     NiAVObject* p = a->m_pkParent;
     if (p == 0)
         return 0;
-    return p->IsKindOfType(&DAT_011f4428) ? p : 0;
+    return p->IsKindOfType(&NiNode::ms_kRTTI) ? p : 0;
 }
 
 // @fnv 0x00a11560
@@ -1351,7 +1277,7 @@ void __cdecl NiAVObject_UpdateFields_00a11560(NiAVObject* a1, int a2) {
     if (a1 == 0)
         r = 0;
     else
-        r = a1->IsKindOfType(&DAT_011f4428) ? a1 : 0;
+        r = a1->IsKindOfType(&NiNode::ms_kRTTI) ? a1 : 0;
     if (r == 0 && a1 != 0)
         r = A11560ParentKind(a1);
     if (r)
@@ -1914,14 +1840,6 @@ struct GlobalObject_00a7b610
     const GlobalObject_00a7b610* GetBaseRTTI() const { return m_pBaseRTTI; }
 };
 
-inline bool NiObject::IsKindOfType(const NiRTTI* pkRTTI) const {
-    const NiRTTI* pkTmp = GetRTTI();
-    while (pkTmp) {
-        if (pkTmp == pkRTTI) return true;
-        pkTmp = reinterpret_cast<const NiRTTI*>(reinterpret_cast<const GlobalObject_00a7b610*>(pkTmp)->GetBaseRTTI());
-    }
-    return false;
-}
 inline bool ListIsKindOf_a11640(const GlobalObject_00a7b610* pkRTTI, NiObject* pkObject)
 {
     if (!pkObject)
@@ -2392,38 +2310,6 @@ extern "C" double __cdecl cos(double);
 extern "C" double __cdecl fabs(double);
 
 struct P107 { float x,y,z; };
-struct U107 {
-    float time; bool a,b; int unused;
-    void FUN_0043d410(float,bool,bool);
-};
-struct State107 {
-    int unk00,unk04,unk08,unk0c,unk10,unk14,unk18;
-    State107(); ~State107();
-    static State107* Create();
-    static void Destroy(State107*);
-    static void* operator new(unsigned size) { return g_memoryManager.Allocate(size); }
-    static void operator delete(void*);
-};
-State107* State107::Create() { return new State107; }
-void State107::Destroy(State107* state) { delete state; }
-struct Lock107 { unsigned owner; void BSSpinLock_Lock(const char*); };
-extern Lock107 DAT_011f42a0;
-extern unsigned DAT_011f42a4;
-struct Parent107 { void NiNode_UpdatePropertiesUpward(State107*&); };
-} // namespace fnv_00a10770
-// src: XBOX_PDB 0x00a5a040
-inline void NiAVObject::UpdateProperties() {
-    using namespace fnv_00a10770;
-    State107* state=0;
-    DAT_011f42a0.BSSpinLock_Lock(0);
-    if(m_pkParent) ((Parent107*)m_pkParent)->NiNode_UpdatePropertiesUpward(state);
-    else state=State107::Create();
-    UpdatePropertiesDownwardPass(reinterpret_cast<NiPropertyState*>(state));
-    State107::Destroy(state);
-    if(--DAT_011f42a4==0) DAT_011f42a0.owner=0;
-}
-namespace fnv_00a10770 {
-
 __forceinline void SetZeroPosition(NiAVObject* object) {
     P107 zero; zero.x=0.0f; zero.y=0.0f; zero.z=0.0f;
     *reinterpret_cast<P107*>(&object->m_kLocal.m_Translate)=zero;
@@ -2462,9 +2348,8 @@ NiAVObject* __cdecl FloatingText_FloatingText(const char* text,float x,float y,f
     p->NiAlphaProperty_SetBit(false, 0x2000);
     a->NiAVObject_AttachProperty(p);
     a->UpdateProperties();
-    U107 f;
-    f.FUN_0043d410(0.0f,false,false);
-    a->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(f));
+    NiUpdateData f(0.0f, false, false);
+    a->Update(f);
     return a;
 }
 }  // namespace fnv_00a10770

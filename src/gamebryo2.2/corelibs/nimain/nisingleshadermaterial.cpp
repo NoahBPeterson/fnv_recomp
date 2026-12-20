@@ -50,7 +50,7 @@ bool __thiscall NiSingleShaderMaterial::MatchesShaderFilename(NiShader* pkShader
                                                           const NiDynamicEffectState* pkDynamicEffectState,
                                                           unsigned int uiMaterialExtraData)
 {
-    if (pkShader && pkShader->GetFilename().m_kHandle == m_kShaderName.m_kHandle)
+    if (pkShader && pkShader->GetName().m_kHandle == m_kShaderName.m_kHandle)
         return true;
     return false;
 }
@@ -102,7 +102,7 @@ NiSingleShaderMaterial* NiSingleShaderMaterial::NiSingleShaderMaterial_00aa06f0(
     if (abCreateShader)
     {
         NiShaderFactory* factory = NiShaderFactory::GetInstance();
-        NiShader* shader = reinterpret_cast<NiShader*>(factory->Create(apcString, -1, 0));
+        NiShader* shader = factory->RetrieveShader(apcString, ~0u, false);
         if (shader)
         {
             long volatile* refs = reinterpret_cast<long volatile*>(&shader->m_uiRefCount);
@@ -117,9 +117,6 @@ NiSingleShaderMaterial* NiSingleShaderMaterial::NiSingleShaderMaterial_00aa06f0(
     return this;
 }
 
-// The shared NiShader header does not yet declare this implementation-ID query.
-int __fastcall NiShader_GetImplementation(NiShader* shader);
-
 // Returns a compatible cached shader, or creates and initializes one through the shader factory.
 // @fnv 0x00aa07a0
 // src: XBOX_PDB 0x00aa07a0
@@ -131,16 +128,14 @@ NiShader* NiSingleShaderMaterial::GetCurrentShader(int pkGeom, int pkSkin, int p
     NiShaderFactory* pManager = NiShaderFactory::GetInstance();
     if (m_spCachedShader)
     {
-        if (NiShader_GetImplementation(m_spCachedShader) == uiMaterialExtraData)
+        if (m_spCachedShader->GetImplementation() == static_cast<unsigned int>(uiMaterialExtraData))
             return m_spCachedShader;
         if (uiMaterialExtraData == -1)
         {
             if (pManager)
             {
                 NiShader* pCached = m_spCachedShader;
-                // The shared factory's slot 0x24 lacks the shader-validation signature.
-                typedef bool (__thiscall* ValidateShader)(NiShaderFactory*, NiShader*);
-                if (reinterpret_cast<ValidateShader>((*reinterpret_cast<void***>(pManager))[9])(pManager, pCached))
+                if (pManager->IsDefaultShader(pCached))
                     return m_spCachedShader;
             }
         }
@@ -149,9 +144,9 @@ NiShader* NiSingleShaderMaterial::GetCurrentShader(int pkGeom, int pkSkin, int p
     if (pManager)
     {
         const char* h = m_kShaderName.m_kHandle;
-        pResult = reinterpret_cast<NiShader*>(pManager->Create(h, uiMaterialExtraData, 1));
+        pResult = pManager->RetrieveShader(h, static_cast<unsigned>(uiMaterialExtraData), true);
     }
-    if (pResult && (pResult->IsFormInitialized() || pResult->Initialize()))
+    if (pResult && (pResult->IsInitialized() || pResult->Initialize()))
         return pResult;
     return 0;
 }

@@ -7,6 +7,7 @@
 #include "../../../../include/BGSProjectile.h"
 #include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/AlchemyItem.h"
 #include "../../../../include/CombatController.h"
@@ -66,9 +67,10 @@ public:
 };
 #include "../../../../include/ExtraFollower.h"
 #include "../../../../include/NiAVObject.h"
+#include "../../../../include/NiDebugGeometry.h"
 #include "../../../../include/PathingRequest.h"
 #include "../../../../include/NiPoint3.h"
-#include "../../../../include/TES.h"
+#include "../../../../include/TESWorldInstance.h"
 #include "../../../../include/TopicInfoArray.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiColorA.h"
@@ -615,7 +617,6 @@ struct S_009a68b0_Pt
     S_009a68b0_Pt SubtractIntoVector(S_009a68b0_Pt* other);
     S_009a68b0_Pt FUN_00439e90(S_009a68b0_Pt* other);
     S_009a68b0_Pt* ScaleComponents(float f);
-    void Unitize_004a0c10();
 };
 
 struct S_009a68b0_Z
@@ -647,7 +648,7 @@ S_009a68b0_Pt CombatUtilities_ComputeFaceTargetLocation(Actor* apAttacker, Actor
     else
     {
         S_009a68b0_Pt diff = ((S_009a68b0_Pt*)static_cast<const TESObjectREFR*>((TESObjectREFR*)apAttacker)->GetPos())->SubtractIntoVector(arTargetLocation);
-        diff.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(diff.x, diff.y, diff.z);
     }
     dir3.ScaleComponents(CombatUtilities_ComputeFaceTargetDistance(apAttacker, apTarget, afAttackerReach));
     return arTargetLocation->FUN_00439e90(&dir3);
@@ -1135,7 +1136,7 @@ float __cdecl ComputeProjectileFlightTime(BGSProjectile* actor, NiPoint3 from, N
             ComputeLaunchAngle(afGravity, fAngleDifference, speed, actor->GetGravity_00966980() * DAT_011f1c00, false);
         return CombatUtilities_ComputeProjectileTime(afGravity, m_fGlyphExtent, fVel);
     }
-    return vDelta.FUN_00457990() / speed;
+    return vDelta.ComputeMagnitude() / speed;
 }
 
 extern "C" double DAT_0101de30;
@@ -1644,8 +1645,6 @@ struct DebugPoint
     DebugPoint FUN_00439e90(const DebugPoint& kPt) const;
 };
 
-extern TES* g_TES;
-
 class GlobalObject_0044f440
 {
   public:
@@ -1655,7 +1654,6 @@ extern GlobalObject_0044f440 g_011f1c24;
 
 NiAVObject* __cdecl MakeLine(const DebugPoint& aStart, const NiColorA& aStartColor, const DebugPoint& aEnd,
                                  const NiColorA& aEndColor, bool abWithNoLightingProp);
-NiAVObject* __cdecl CreateOctahedron(float fRadius, const NiColorA& kColor, bool bArg);
 
 // @fnv 0x009a9f20
 void __cdecl DrawDebugLine(const DebugPoint& kStart, const DebugPoint& kEnd, int bScaled, float fScale,
@@ -1665,15 +1663,15 @@ void __cdecl DrawDebugLine(const DebugPoint& kStart, const DebugPoint& kEnd, int
     NiColorA kLineColor6 = pkLineColor ? *pkLineColor : NiColorA(1.0f, 1.0f, 0.0f, 1.0f);
     DebugPoint kMid = bScaled ? (kEnd.SubtractIntoVector(kStart)).ApplyScaled(fScale).FUN_00439e90(kStart) : kEnd;
     NiAVObject* pkLine_ = MakeLine(kStart, kLineColor6, kMid, kLineColor6, true);
-    g_TES->FUN_00458e20(pkLine_, *g_011f1c24.Float());
+    g_TES->AddTempDebugObject(pkLine_, *g_011f1c24.Float());
     if (bScaled)
     {
-        NiAVObject* pkSphere4 = CreateOctahedron(5.0f, aKTipColor, true);
+        NiAVObject* pkSphere4 = CreateOctahedron(5.0f, &aKTipColor, true);
         pkSphere4->UpdateProperties();
-        pkSphere4->NiAVObject_SetTranslate(kMid);
-        g_TES->FUN_00458e20(pkSphere4, *g_011f1c24.Float());
+        pkSphere4->NiAVObject_SetTranslate(NiPoint3(kMid.x, kMid.y, kMid.z));
+        g_TES->AddTempDebugObject(pkSphere4, *g_011f1c24.Float());
         NiAVObject* pkTipLine = MakeLine(kMid, aKTipColor, kEnd, aKTipColor, true);
-        g_TES->FUN_00458e20(pkTipLine, *g_011f1c24.Float());
+        g_TES->AddTempDebugObject(pkTipLine, *g_011f1c24.Float());
     }
 }
 
@@ -1901,7 +1899,7 @@ NiPoint3 GetPitchYaw(NiPoint3 aStartLocation, NiPoint3 aProjectedPoint)
     float fClampedPitch;
     NiPoint3 kPt = aProjectedPoint - aStartLocation;
     float m_fGlyphExtent = kPt.z;
-    float fLen = kPt.FUN_00457910();
+    float fLen = kPt.UnitizeGetLength();
     float fAsin = NiASin_004b54c0(m_fGlyphExtent / fLen);
     fClampedPitch = -fAsin;
     if (fClampedPitch <= DAT_0101ff58)

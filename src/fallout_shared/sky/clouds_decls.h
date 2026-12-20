@@ -15,7 +15,7 @@ class NiTexture;
 #include "../../../include/NiObjectNET.h"
 #include "../../../include/NiProperty.h"
 #include "../../../include/NiStream.h"
-#include "../../../include/NiTimeController.h"
+#include "../../../include/NiShadeProperty.h"
 #include "../../../include/NiColorA.h"
 #include "../../../include/SkyObject.h"
 #include "../../../include/SkyShaderProperty.h"
@@ -23,12 +23,8 @@ class NiTexture;
 #include "../../../include/TESTexture1024.h"
 #include "../../../include/TESWeather.h"
 
-class CloudsColorController : public NiTimeController
-{
-  public:
-    unsigned char layoutPadding[0x60 - sizeof(NiTimeController)];
-    NiColorA color;
-};
+FNV_NI_LAYOUT_CHECK(Clouds_tint_size, sizeof(NiColorA), 0x10, 0x10);
+FNV_NI_LAYOUT_CHECK(Clouds_tint_end, sizeof(SkyShaderProperty::propertyData), 0x70, 0x70);
 #include "../../../include/SETTING_VALUE.h"
 #include "../../../include/SettingT_GameSettingCollection_.h"
 extern SettingT_GameSettingCollection_ DAT_011cca6c;

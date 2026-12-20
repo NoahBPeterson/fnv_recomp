@@ -198,8 +198,6 @@ void __fastcall SavePlanarColliderBinary(NiPSysPlanarCollider* self, void*, NiSt
     self->m_kYAxis.SaveBinary(&stream);
 }
 
-extern float DAT_011a946c;
-extern float DAT_011a9478;
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 void* __fastcall InitializePlanarCollider(void*, int, float, int, int, void*, void*, float, float, NiPoint3, NiPoint3);
 typedef NiPSysPlanarCollider* (__thiscall* InitializePlanarColliderFunction)(void*, float, int, int, void*, void*, float, float, NiPoint3, NiPoint3);
@@ -215,8 +213,8 @@ NiPSysPlanarCollider* __fastcall CreatePlanarColliderClone(NiPSysPlanarCollider*
     if (mem != 0)
     {
         obj = reinterpret_cast<InitializePlanarColliderFunction>(&InitializePlanarCollider)(mem, 1.0f, 0, 0, 0, 0, 1.0f, 1.0f,
-                                                     *reinterpret_cast<NiPoint3*>(&DAT_011a946c),
-                                                     *reinterpret_cast<NiPoint3*>(&DAT_011a9478));
+                                                     NiPoint3::UNIT_X,
+                                                     NiPoint3::UNIT_Y);
     }
     else
     {
@@ -239,8 +237,8 @@ int __cdecl CreatePlanarCollider()
     if (helper)
     {
         return reinterpret_cast<int>(reinterpret_cast<InitializePlanarColliderFunction>(&InitializePlanarCollider)(helper, 1.0f, 0, 0, 0, 0, 1.0f, 1.0f,
-                                                  *reinterpret_cast<NiPoint3*>(&DAT_011a946c),
-                                                  *reinterpret_cast<NiPoint3*>(&DAT_011a9478)));
+                                                  NiPoint3::UNIT_X,
+                                                  NiPoint3::UNIT_Y));
     }
     return 0;
 }

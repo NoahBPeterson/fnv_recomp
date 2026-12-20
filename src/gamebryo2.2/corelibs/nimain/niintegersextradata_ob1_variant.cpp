@@ -117,17 +117,6 @@ inline const NiRTTI* NiRTTI::GetBaseRTTI() const
     return m_pkBaseRTTI;
 }
 
-inline bool NiObject::IsKindOfType(const NiRTTI* pkRTTI) const
-{
-    const NiRTTI* pkTmp = GetRTTI();
-    while (pkTmp)
-    {
-        if (pkTmp == pkRTTI)
-            return true;
-        pkTmp = pkTmp->GetBaseRTTI();
-    }
-    return false;
-}
 
 // @fnv 0x00c54400
 // src: XBOX_PDB 0x00c54400

@@ -21,6 +21,10 @@ class __declspec(novtable) IOTask;
 #include "../../include/NiAVObject.h"
 #include "../../include/NiCamera.h"
 #include "../../include/NiFixedString.h"
+#include "../../include/NiSourceTexture.h"
+#include "../../include/BSShaderTextureDefaults.h"
+#include "../../include/BSTexturePalette.h"
+#include "../../include/BSStream.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiPlane.h"
@@ -167,7 +171,6 @@ struct FUN_00c3ba70_Class
 {
     void* __thiscall BSNodeReferences_GetRTTI();
 };
-int __cdecl Object_ComputeValue_00c3c200();
 extern const void* DAT_010c14e8;
 extern void __cdecl SetVtableAndProcessState_00c3d930();
 struct FUN_00c3c520_class
@@ -235,12 +238,6 @@ void MessageHandler_SetAllWarningFileNames(const char* src);
 extern char DAT_01202a40[0x104];
 extern char DAT_01202fa0[0x104];
 void __cdecl MessageHandler_SetProgrammerOutputFileName(const char* apFileName);
-extern const void* DAT_010c14a8;
-
-struct FUN_00c3c070_Class
-{
-    void* __thiscall std__Ref_count_base__Get_deleter(int arg);
-};
 extern "C" unsigned char DAT_011af49c;
 void __cdecl Object_ProcessEntries_00c3c0c0();
 struct FUN_00c3fca0_Class
@@ -335,11 +332,6 @@ void* __cdecl MessageHandler_DoMessageBox(void*, void*, unsigned int);
 void* __cdecl MessageHandler_MenuMessageBoxYesNo(void* apMessageText);
 extern unsigned char DAT_01202d55;
 void* __cdecl MessageHandler_MenuMessageBoxYesNoAll(void* apMessageText);
-struct GlobalObject_00c3bcf0
-{
-    ~GlobalObject_00c3bcf0();
-    void* __thiscall DestroyAndFree(unsigned int flags);
-};
 extern MemoryManager g_memoryManager;
 struct FUN_00c42f00_Class
 {
@@ -656,8 +648,6 @@ extern "C" unsigned char DAT_011af49d;
 extern "C" unsigned char DAT_011af49e;
 extern "C" unsigned char DAT_011af49f;
 extern unsigned char DAT_011f6370[0x18];
-extern unsigned int DAT_01202d74;
-extern unsigned int DAT_011f6388;
 void __cdecl MessageHandler_InitSDM();
 void __cdecl MessageHandler_Init(unsigned char abDisableWarningMessageBox, unsigned char abAllowYesToAll, unsigned char abSkipProgramFlows, unsigned char abSkipInitializationFlows, unsigned int apMessageBoxCallback);
 int* __cdecl MessageHandler_GetWarningFileName();
@@ -875,10 +865,6 @@ inline NiPoint3 NiPoint3::SubtractIntoVector(const NiPoint3& other)
 inline NiPoint3 NiPoint3::FUN_00439e90(const NiPoint3& other)
 {
     return NiPoint3(x + other.x, y + other.y, z + other.z);
-}
-inline NiPoint3 NiPoint3::ApplyScaled(float scale) const
-{
-    return NiPoint3(scale * x, scale * y, scale * z);
 }
 struct FNVPlane
 {
@@ -1144,79 +1130,28 @@ FUN_00c39640::FUN_00c39640()
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern const char* DAT_011af484[];
-extern const char* DAT_0109b220;
-extern int DAT_011a9598;
-void __cdecl BuildDataPath(char*, const char*, const char*);
+// PC 011AF484, in preload order.
+static const char* const kShaderTextureSuffixes[] = {"_g", "_hh", "_hl", "_n", "_s", nullptr};
 bool __cdecl NiFile_Access(const char*, int);
-struct TextureObject
-{
-    virtual void v0();
-    virtual void DeleteThis();
-    volatile long refs;
-    __forceinline void IncRefCount()
-    {
-        InterlockedIncrement(&refs);
-    }
-    __forceinline void DecRefCount()
-    {
-        if (InterlockedDecrement(&refs) == 0)
-            DeleteThis();
-    }
-};
-struct TexturePtr
-{
-    TextureObject* object;
-    __forceinline TexturePtr()
-    {
-        object = 0;
-        if (object)
-            object->IncRefCount();
-    }
-    __forceinline ~TexturePtr()
-    {
-        if (object)
-            object->DecRefCount();
-    }
-    inline TexturePtr& __thiscall FUN_0066b0d0(TextureObject* other)
-    {
-        if (object != other)
-        {
-            if (object)
-                object->DecRefCount();
-            object = other;
-            if (object)
-                object->IncRefCount();
-        }
-        return *this;
-    }
-};
-bool __cdecl FindTextureByPath(char*, TexturePtr*);
-void __cdecl FUN_00a61c50(TextureObject*, int);
-char* __cdecl FUN_00a5b690(const char*);
-TextureObject* __cdecl FUN_00a5fd70(const NiFixedString&, int&, bool, bool);
-struct TextureLoader
-{
-    void __thiscall BSStream_LoadShaderTextures(const char* apcName);
-};
 // @fnv 0x00c3b5e0
 // src: COMMUNITY 0x00c3b5e0
 // pdb: BSStream::LoadShaderTextures | BSStream.obj | debug, upstream name already matches, high
 // pdb params: apcName
 // pdb locals: ppSuffix, cDestName, sptexture
-void TextureLoader::BSStream_LoadShaderTextures(const char* apcName)
+void BSStream::LoadShaderTextures(const char* apcName)
 {
     char filename[260];
-    for (const char** suffix = DAT_011af484; *suffix; ++suffix)
+    for (auto suffix = kShaderTextureSuffixes; *suffix; ++suffix)
     {
         BuildDataPath(filename, apcName, *suffix);
-        TexturePtr texture;
-        FindTextureByPath(filename, &texture);
-        if (!texture.object && NiFile_Access(filename, 0))
+        NiPointer<NiTexture> texture(nullptr);
+        FindTextureByPath(filename, &texture.m_pObject);
+        if (!texture.m_pObject && NiFile_Access(filename, 0))
         {
-            texture.FUN_0066b0d0(FUN_00a5fd70(NiFixedString((const char*)filename), DAT_011a9598, true, false));
-            if (texture.object)
-                FUN_00a61c50(texture.object, 0);
+            texture = NiSourceTexture::Create(NiFixedString(static_cast<const char*>(filename)),
+                                              DAT_011a9598, true, false);
+            if (texture.m_pObject)
+                TextureFileEntrySetter::SetTexture(texture.m_pObject, nullptr);
         }
     }
 }
@@ -2932,7 +2867,7 @@ void Node144::BSMultiBoundRoom_UpdateWorldBound()
                     a2_3 = a1c8->provider;
                     aAa = a2_3;
                     aAa->GetBound(aA);
-                    bound->NiBound_Merge(&aA);
+                    bound->Merge(&aA);
                 }
             }
             first = false;
@@ -2969,7 +2904,7 @@ void Node144::BSMultiBoundRoom_UpdateWorldBound()
             if (a7 && ((a7->bound && ((aAcoustic = a7->bound->radius), (double)aAcoustic != 0.0)) ? 1 : 0))
             {
                 a0 = a7->bound ? a7->bound : &DAT_011f4288;
-                bound->NiBound_Merge(a0);
+                bound->Merge(a0);
             }
         }
     }
@@ -3275,26 +3210,12 @@ FUN_00c3bab0::~FUN_00c3bab0()
 }
 }  // namespace fnv_00c3bab0
 
-struct MH
-{
-    void* vtbl;
-    bool bStatic;
-    MH(bool b);
-    static void* operator new(unsigned int n)
-    {
-        return g_memoryManager.Allocate(n);
-    }
-};
-
-MH::MH(bool b)
-{}
-
 // @fnv 0x00c3c460
 // src: COMMUNITY 0x00c3c460
 // pdb: MessageHandler::InitSDM | MessageHandler.obj | retail, upstream name already matches, high
 void __cdecl MessageHandler_InitSDM()
 {
-    MessageHandler::pHandler = (MessageHandler*)new MH(false);
+    MessageHandler::pHandler = new MessageHandler(false);
 }
 
 extern long volatile DAT_01202d94;

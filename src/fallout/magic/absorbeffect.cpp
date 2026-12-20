@@ -1160,10 +1160,10 @@ void AbsorbEffect::Update3D_00803b70(float value)
         FUN_006815c0 mat;
         float t = r.z;
         r.z = 0.0f;
-        float fPlanarLen = r.FUN_00457990();
+        float fPlanarLen = r.ComputeMagnitude();
         mat.FUN_00a59780(NiATan2(r.x, r.y), 0.0f, -NiATan2(t, fPlanarLen));
         ((NiAVObject*)spBoltNode)->SetRotate_0043fa80(reinterpret_cast<const void*>(&mat));
         // The original call to Setting's 0x00403e20 accessor passes an unused zero argument.
-        ((S_00803b70_O58*)(NiAVObject*)spBoltProperty)->AddValue(value, r.FUN_00457990(), *(DAT_011d1c10.*reinterpret_cast<float* (Setting::*)(int)>(&Setting::Setting_Float_00403e20))(0));
+        ((S_00803b70_O58*)(NiAVObject*)spBoltProperty)->AddValue(value, r.ComputeMagnitude(), *(DAT_011d1c10.*reinterpret_cast<float* (Setting::*)(int)>(&Setting::Setting_Float_00403e20))(0));
     }
 }

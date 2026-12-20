@@ -14,13 +14,31 @@ class NiSourceTexture : public NiTexture
 {
   public:
     NiSourceTexture() throw();
-    virtual ~NiSourceTexture();
+    ~NiSourceTexture() override;
+    void SetAppPixelData(NiPixelData* pixels);
+    unsigned int GetWidth() override;
+    unsigned int GetHeight() override;
+    const NiFixedString& GetPath() const override;
+    void Unk_23() override;
+    void Unk_24() override;
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
-    virtual void LoadBinary(NiStream&);
+    void SetTexturePath(const NiFixedString& name);
+    void LoadBinary(NiStream&) override;
+    void LinkObject(NiStream&) override;
+    bool RegisterStreamables(NiStream&) override;
+    void SaveBinary(NiStream&) override;
+    bool IsEqual(NiObject*) const override;
     virtual void LoadPixelDataFromFile();
     virtual void DestroyAppPixelData();
     virtual bool CreateRendererData();
 
+    static NiObject* CreateObject();
+    static NiSourceTexture* Create(NiFile*, const char*, const TextureFormatPreferences&, bool directToRenderer);
+    static NiSourceTexture* Create(NiPixelData*, const char*, const TextureFormatPreferences&);
+    static NiSourceTexture* Create(NiPixelData*, const NiFixedString&, const TextureFormatPreferences&, bool preload);
     static NiSourceTexture* Create(const NiFixedString&, NiTexture::TextureFormatPreferences&, bool, bool);
     static NiSourceTexture* Create(const NiFixedString&, NiTexture__FormatPrefs&, bool, bool);
     void IncRefCount();

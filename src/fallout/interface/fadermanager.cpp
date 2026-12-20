@@ -16,7 +16,6 @@
 #include "../../../include/NiPoint2.h"
 #include "../../../include/NiPoint3.h"
 #include "../../../include/NiRefObject.h"
-#include "../../../include/NiSortAdjustNode.h"
 #include "../../../include/NiTexture.h"
 #include "../../../include/NiTriShape.h"
 #include "../../../include/NiUpdateData.h"
@@ -159,7 +158,7 @@ void FaderManager::AddFader(FADER_ENUM aeFader, float afFadeSpeed, bool abBeginB
     pTriangles[3] = 2;
     pTriangles[4] = 1;
     pTriangles[5] = 3;
-    s_faders[aeFader].pFadeNode = (BSFadeNode*)new NiSortAdjustNode(0);
+    s_faders[aeFader].pFadeNode = new NiNode(0);
     s_faders[aeFader].pFadeNode->SetName(NiFixedString(s_faders[aeFader].pTextureName));
     NiAlphaProperty* pBlendingProperty = new NiAlphaProperty;
     pBlendingProperty->NiAlphaProperty_SetAlphaBlending(true);
@@ -188,10 +187,10 @@ void FaderManager::AddFader(FADER_ENUM aeFader, float afFadeSpeed, bool abBeginB
     NiNode* pRoot = m_pRootAboveMenus;
     if (s_faders[aeFader].m_bUseAlternateRoot)
         pRoot = m_pRootBelowMenus;
-    pRoot->AttachChildInAvailableSlot((NiAVObject*)s_faders[aeFader].pFadeNode, true);
-    pRoot->UpdateSceneObject();
+    pRoot->AttachChildInAvailableSlot(s_faders[aeFader].pFadeNode, true);
+    pRoot->NiAVObject::UpdateProperties();
     NiUpdateData updateParams(0.0f, false, false);
-    pRoot->Update(updateParams);
+    pRoot->NiAVObject::Update(updateParams);
     s_faders[aeFader].fUnk0C = afFadeSpeed;
     s_faders[aeFader].bUnk08 = !abBeginBlack;
     s_faders[aeFader].fAlpha = surface.fInitialAlpha;
@@ -205,24 +204,23 @@ void FaderManager::AddRoot(NiNode* apNode, float afOneToOneDistance, bool abBelo
 {
     AutoMemContext kContext(MEM_CONTEXT_MEM_CONTEXT_INTERFACE, true,
                             "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout\\Interface\\FaderManager.cpp", 80);
-    NiSortAdjustNode* pSortAdjustNode = new NiSortAdjustNode(0);
+    NiNode* root = new NiNode(0);
     if (abBelowMenus)
     {
-        m_pRootBelowMenus = pSortAdjustNode;
-        pSortAdjustNode->SetName(NiFixedString("FaderNode Below Menus"));
+        m_pRootBelowMenus = root;
+        root->SetName(NiFixedString("FaderNode Below Menus"));
     }
     else
     {
-        m_pRootAboveMenus = pSortAdjustNode;
-        pSortAdjustNode->SetName(NiFixedString("FaderNode Above Menus"));
+        m_pRootAboveMenus = root;
+        root->SetName(NiFixedString("FaderNode Above Menus"));
         afOneToOneDistance -= 20.0;
     }
     NiDirectionalLight* apTargetLight = new NiDirectionalLight;
     apTargetLight->SetName(NiFixedString("FaderNodeLight"));
     apTargetLight->SetAmbientColor(NiColor(1.0f, 1.0f, 1.0f));
-    // This helper's canonical binding is a folded NiObject::LinkObject alias.
-    apTargetLight->NiObject::LinkObject(*(NiStream*)pSortAdjustNode);
-    pSortAdjustNode->AttachChildInAvailableSlot(apTargetLight, true);
+    // The intervening PC call at 0x700867 targets 0xA89AF0 (ret 4 only).
+    root->AttachChildInAvailableSlot(apTargetLight, true);
     float m_fGlyphWidthInPixels = (float)Renderer_GetScreenWidth();
     float halfHeight = (float)Renderer_GetScreenHeight();
     float fScale = 1.0f;
@@ -232,9 +230,9 @@ void FaderManager::AddRoot(NiNode* apNode, float afOneToOneDistance, bool abBelo
         fScale *= 1280.0 / m_fGlyphWidthInPixels;
     if (is_bEyeFinity())
         fScale = 1.0f;
-    pSortAdjustNode->NiAVObject_SetScale(fScale);
-    pSortAdjustNode->NiAVObject_SetTranslate(NiPoint3(0.0f, afOneToOneDistance, 0.0f));
-    apNode->AttachChildInAvailableSlot((NiAVObject*)pSortAdjustNode, true);
+    root->NiAVObject_SetScale(fScale);
+    root->NiAVObject_SetTranslate(NiPoint3(0.0f, afOneToOneDistance, 0.0f));
+    apNode->AttachChildInAvailableSlot(root, true);
 }
 
 typedef char _sizecheck_BSTimer[sizeof(GameTimerRecord) == 32 ? 1 : -1];

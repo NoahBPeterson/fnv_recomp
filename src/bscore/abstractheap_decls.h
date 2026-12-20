@@ -84,25 +84,10 @@ class HeapFreeBlock : public MemoryBlockHeader
     void RemoveFromFreeList();
 };
 
-class AbstractHeapLogger;
-extern AbstractHeapLogger* DAT_011f6388;
-class AbstractHeapLogger
-{
-  public:
-    static __forceinline AbstractHeapLogger* Get()
-    {
-        return DAT_011f6388;
-    }
-    virtual void vfn_00();
-    virtual void vfn_04();
-    virtual void vfn_08();
-    virtual void vfn_0c();
-    virtual void vfn_10();
-    virtual void vfn_14(int, const char*, int, int, int);
-};
+#include "../../include/BSCoreMessage.h"
 __forceinline bool AbstractHeapHasLog()
 {
-    return DAT_011f6388 != 0;
+    return BSCoreMessage::Get() != nullptr;
 }
 extern "C"
 {

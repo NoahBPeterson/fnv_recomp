@@ -12,6 +12,9 @@
 #include "../../../../include/NiParticleSystem.h"
 #include "../../../../include/Bound.h"
 #include "../../../../include/NiBound.h"
+#include "NiGeometryWorld.h"
+#include "NiGeometryData.h"
+#include "NiLayoutCheck.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPSysUpdateTask.h"
 #include "../../../../include/NiRefObject.h"
@@ -404,72 +407,19 @@ void NiParticleSystem::InitializeNewParticle(unsigned int usNewParticle)
     }
 }
 
-struct Vec4Obj
-{
-    float x;
-    float y;
-    float z;
-    float w;
-    void __thiscall FUN_00a7fdd0(Vec4Obj const* src, void* p);
-};
-
-struct S_00a80710
-{
-    void __thiscall FUN_00a80710();
-};
-
-struct Vec3Tmp
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct Holder
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    Vec4Obj m_vec10;
-};
+#if defined(_M_IX86)
+FNV_NI_LAYOUT_CHECK(ParticleBoundFlag, offsetof(NiParticleSystem, m_bC4), 0xc4, 0);
+FNV_NI_LAYOUT_CHECK(ParticleScaleOnly, offsetof(NiParticleSystem, m_bD9), 0xd9, 0);
+FNV_NI_LAYOUT_CHECK(ParticleUnmodified, offsetof(NiParticleSystem, m_kUnmodifiedWorld), 0xdc, 0);
+#endif
 
 // @fnv 0x00c1af60
-// pdb: NiParticleSystem::UpdateWorldBound | NiParticleSystem.obj | retail, upstream name already matches, high
 void NiParticleSystem::UpdateWorldBound()
 {
-    ((S_00a80710*)this)->FUN_00a80710();
-    if (m_bC4 == 0)
-    {
-        return;
-    }
-    Vec4Obj* dst = ((Vec4Obj*)m_kWorldBound);
-    if (m_bD9 != 0)
-    {
-        Vec4Obj* src = &((Holder*)m_spModelData.m_pObject)->m_vec10;
-        unsigned int* d = (unsigned int*)dst;
-        const unsigned int* q = (const unsigned int*)src;
-        unsigned int xv = q[0];
-        float w0 = src->w;
-        d[0] = xv;
-        unsigned int yv = q[1];
-        d[1] = yv;
-        unsigned int zv = q[2];
-        dst->w = w0;
-        d[2] = zv;
-        float s = m_kWorld.m_fScale;
-        Vec4Obj* p = ((Vec4Obj*)m_kWorldBound);
-        Vec3Tmp t;
-        t.x = p->x * s;
-        t.y = p->y * s;
-        t.z = p->z * s;
-        float w = p->w * m_kWorld.m_fScale;
-        *(Vec3Tmp*)p = t;
-        p->w = w;
-        return;
-    }
-    NiTransform const& xf = *(NiTransform const*)((char const*)this + 0xdc);
-    ((NiBound*)dst)->Update((void*)&((Holder*)m_spModelData.m_pObject)->m_vec10, (void*)&xf);
+    NiGeometry::UpdateWorldBound();
+    if (m_bC4)
+        FnvGeometry::UpdateParticleBound(*reinterpret_cast<NiBound*>(m_kWorldBound),
+            m_spModelData.m_pObject->m_kBound, m_bD9, m_kWorld.m_fScale, m_kUnmodifiedWorld);
 }
 
 struct ModifierLookupItem

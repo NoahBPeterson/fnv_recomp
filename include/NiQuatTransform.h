@@ -3,7 +3,7 @@
 #include "NiPoint3.h"
 #include "NiQuaternion.h"
 
-class NiStream;
+struct NiStream;
 
 // pdb: class NiQuatTransform, size 0x20, 3 members
 class NiQuatTransform

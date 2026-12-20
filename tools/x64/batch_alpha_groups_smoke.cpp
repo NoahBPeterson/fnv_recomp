@@ -4,9 +4,11 @@
 #endif
 #include <cassert>
 #include <cfloat>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include "BSBatchRendererIndex.h"
 #include "NiBound.h"
@@ -17,10 +19,21 @@
 struct BSBatchRenderer;
 class BSBatchRenderer__GeometryGroup;
 class NiTListItem_BSBatchRenderer__GeometryGroup___;
-struct NiCamera {
+class NiCamera {
+public:
     unsigned char beforeWorld[0x68];
     struct { NiMatrix3 m_Rotate; NiPoint3 m_Translate; } m_kWorld;
 };
+class NiGeometry {
+public:
+    unsigned char beforeBound[0x20];
+    NiBound* m_kWorldBound;
+    const NiBound& GetBoundingVolume() const;
+    NiBound& GetBoundingVolume() = delete;
+};
+struct ShadowSceneLight;
+struct BSShaderPropertyLightSlot { ShadowSceneLight* light; };
+class BSShaderProperty { public: class ShaderPassEntry; };
 struct BSShaderAccumulator {
     const NiCamera* m_pkCamera;
     bool m_bSortByClosestPoint;
@@ -28,6 +41,7 @@ struct BSShaderAccumulator {
     unsigned uiBatchRendererCount;
     void StartGroupingAlphas(const NiBound&, bool);
     void StopGroupingAlphas();
+    void SortAlphaPasses();
     void RenderAlphaGeometry(bool);
 };
 void __cdecl BSBatchRenderer_EndPass();
@@ -78,6 +92,117 @@ static void CheckOrder(const List& list, std::initializer_list<Group*> expected)
         item = item->m_pkNext;
     }
     assert(!item && prev == list.m_pkTail);
+}
+
+static void CheckAlphaSort()
+{
+    using Pass = BSBatchPass::RenderPass;
+    struct Draw {
+        NiBound bound;
+        NiGeometry geometry{};
+        Pass pass;
+        Draw(unsigned short id, float y, float radius)
+            : pass(&geometry, id, false, 0, nullptr)
+        {
+            bound.m_kCenter.x = static_cast<float>(id);
+            bound.m_kCenter.y = y;
+            bound.m_kCenter.z = -15;
+            bound.m_fRadius = radius;
+            geometry.m_kWorldBound = &bound;
+        }
+    };
+    Draw a(1, 5, 4), b(2, 9, 8), c(3, 9, 2), d(4, -1, 0);
+    Draw e(5, 42, 29), f(6, 7, 1), g(7, 4, 0);
+    e.geometry.m_kWorldBound = nullptr;
+    DAT_011f4288.m_kCenter.y = 4;
+    DAT_011f4288.m_fRadius = 2;
+
+    Group ordinary[2]{};
+    BSBatchRenderer renderer{};
+    for (unsigned side = 0; side < 2; ++side)
+        renderer.pAlphaGroupA[side] = &ordinary[side];
+    auto enqueue = [&](unsigned side, Draw& draw) {
+        auto& group = ordinary[side];
+        auto& list = group.PassTextureSlotCollection;
+        auto* last = static_cast<BatchPassNode*>(list.pTail);
+        auto* node = ::new (pool.Allocate()) BatchPassNode{nullptr, last, &draw.pass};
+        if (last)
+            last->m_pkNext = node;
+        else
+            list.pHead = node;
+        list.pTail = node;
+        ++list.Allocator.ItemUpdateArray;
+        ++group.m_usPassCountLocal;
+        return node;
+    };
+    auto check = [&](unsigned side, std::initializer_list<Draw*> expected) {
+        auto& group = ordinary[side];
+        auto& list = group.PassTextureSlotCollection;
+        assert(group.m_usPassCountLocal == expected.size() && list.Allocator.ItemUpdateArray == expected.size());
+        assert(!list.m_pCachedListItems);
+        auto* next = static_cast<BatchPassNode*>(list.pHead);
+        BatchPassNode* prev = nullptr;
+        for (auto* draw : expected) {
+            assert(next && next->m_pkPrev == prev && next->m_element == &draw->pass);
+            prev = next;
+            next = next->m_pkNext;
+        }
+        assert(!next && list.pTail == prev);
+    };
+
+    auto* tail = enqueue(0, a);
+    auto* unused = ::new (pool.Allocate()) BatchPassNode{nullptr, tail, nullptr};
+    tail->m_pkNext = unused;
+    ordinary[0].PassTextureSlotCollection.m_pCachedListItems = unused;
+    renderer.SortAlphaPasses(nullptr, false); // No comparison for a singleton or empty list.
+    check(0, {&a});
+    check(1, {});
+    assert(enqueue(0, b) == unused);
+    enqueue(0, d);
+    enqueue(0, c);
+    enqueue(0, e);
+    enqueue(1, g);
+    enqueue(1, f);
+
+    NiCamera camera{};
+    auto& r = camera.m_kWorld.m_Rotate.m_pEntry;
+    r[0][0] = r[2][0] = 0;
+    r[1][0] = 1;
+    camera.m_kWorld.m_Translate.y = -1000;
+    BSShaderAccumulator accum{&camera, false, {&renderer, nullptr}, 1};
+    accum.SortAlphaPasses();
+    check(0, {&b, &c, &a, &e, &d}); // Original order at depth 9.
+    check(1, {&f, &g});
+    assert(renderer.ComputeAlphaDepth(0, &camera, false) == 9);
+    accum.m_bSortByClosestPoint = true;
+    accum.SortAlphaPasses();
+    check(0, {&c, &e, &b, &a, &d}); // b precedes a after the previous sort.
+    check(1, {&f, &g});
+    assert(renderer.ComputeAlphaDepth(0, &camera, true) == 7);
+
+    NiCamera other{};
+    auto& x = other.m_kWorld.m_Rotate.m_pEntry;
+    x[0][0] = 1;
+    x[1][0] = x[2][0] = 0;
+    // Both renderers must be visited, including the empty one's cached list.
+    BSBatchRenderer empty{};
+    Group emptyGroups[2]{};
+    for (unsigned side = 0; side < 2; ++side)
+        empty.pAlphaGroupA[side] = &emptyGroups[side];
+    auto& cache = emptyGroups[1].PassTextureSlotCollection.m_pCachedListItems;
+    cache = ::new (pool.Allocate()) BatchPassNode{};
+    accum = {&other, false, {&empty, &renderer}, 2};
+    accum.SortAlphaPasses();
+    assert(!cache);
+    check(0, {&d, &c, &b, &a, &e});
+    check(1, {&g, &f});
+    f.bound.m_kCenter.x = std::numeric_limits<float>::quiet_NaN();
+    Pass* passF = &f.pass;
+    Pass* passG = &g.pass;
+    // The PC comparator returns -1 for unordered operands, in either order.
+    assert(CompareSortPassesByDepth(&passF, &passG) == -1);
+    assert(CompareSortPassesByDepth(&passG, &passF) == -1);
+    DAT_011f4288.m_kCenter.y = DAT_011f4288.m_fRadius = 0;
 }
 
 static void QueuePass(Group* group)
@@ -337,8 +462,8 @@ static void CheckRenderSelection()
     auto* left = sorted(a, 1, 8);
     auto* right = sorted(b, 1, 7);
     NiBound ordinaryBounds[2];
-    SortGeom geometry[2]{};
-    SortPass passes[2]{};
+    NiGeometry geometry[2]{};
+    BSBatchPass::RenderPass passes[2]{{geometry, 1, false, 0, nullptr}, {geometry + 1, 2, false, 0, nullptr}};
     for (unsigned i = 0; i < 2; ++i)
     {
         auto& ordinary = ordinaryBounds[i];
@@ -346,11 +471,10 @@ static void CheckRenderSelection()
         ordinary.m_kCenter.y = i ? 11.0f : 9.0f;
         ordinary.m_kCenter.z = -2;
         ordinary.m_fRadius = 3;
-        geometry[i].pWorldBound = &ordinary;
-        passes[i].pGeom = &geometry[i];
+        geometry[i].m_kWorldBound = &ordinary;
         auto* group = (i ? b : a).pAlphaGroupA[1];
         auto& list = group->PassTextureSlotCollection;
-        list.pHead = list.pTail = ::new (pool.Allocate()) NiTListItem<SortPass*>{nullptr, nullptr, &passes[i]};
+        list.pHead = list.pTail = ::new (pool.Allocate()) BatchPassNode{nullptr, nullptr, &passes[i]};
         list.Allocator.ItemUpdateArray = group->m_usPassCountLocal = 1;
     }
     assert(a.ComputeAlphaDepth(1, &camera, false) == 9);
@@ -376,6 +500,7 @@ int main()
     for (void* slot : before)
         pool.Deallocate(slot);
     CheckCachedPassNodes();
+    CheckAlphaSort();
     CheckGrouping();
     CheckRenderSelection();
     void* after[32]{};
@@ -394,5 +519,5 @@ int main()
     for (void* slot : after)
         pool.Deallocate(slot);
     std::puts("Win32 alpha groups: TLS routing, camera projection, nesting, retained draws, "
-              "stable sort, one/two renderer selection, ties, cache order and 32/32 pool slots passed");
+              "stable sort on both sides, one/two renderer selection, ties, cache order and 32/32 pool slots passed");
 }

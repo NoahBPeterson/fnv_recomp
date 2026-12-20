@@ -28,7 +28,7 @@ def port_cell_physics(source, path):
         # MSVC encodes class vs. struct in the symbol. Match hkpRigidBody.h
         # even in units that see this forward declaration first.
         return source.replace('struct hkpRigidBody;', 'class hkpRigidBody;')
-    if path in ('include/NiCollisionObject.h', 'include/bhkNiCollisionObject.h'):
+    if path == 'include/bhkNiCollisionObject.h':
         return source.replace('  public:', '''  public:
     static const NiRTTI ms_RTTI;
     const NiRTTI* GetRTTI() const override;''', 1)
@@ -40,8 +40,6 @@ def port_cell_physics(source, path):
         for address in ('011f4ad4', '01267b70', '012043f8', '01268168'):
             source = source.replace(f'GlobalObjectO2_00a7b610 g_{address}(g_{address}_arg0, g_{address}_arg1);', '')
         return source
-    if path == 'src/gamebryo2.2/corelibs/nimain/nicollisionobject.cpp':
-        return replace_region(source, 'extern char const* const g_01267b70_arg1;', '// @fnv 0x00a81010')
     if path == 'src/gamebryo2.2/corelibs/nimain/nishader.h':
         # 004b5a50 is a collision property lookup, not a shader type cast.
         return replace_region(source, '// @fnv 0x004b5a50', '#pragma optimize("", on)')
@@ -202,7 +200,8 @@ static_assert(sizeof(hkpProperty) == 16);''')
         return source.replace('extern int DAT_012677b8;', 'extern unsigned int DAT_012677b8;').replace(
             'extern int DAT_011afe7c;', 'extern unsigned int DAT_011afe7c;')
     if path == 'src/fallout_shared/tes_o2_variant.cpp':
-        return replace_region(source, '// Release one update lock;', 'struct QueryStub\n{')
+        # Render cleanup already trimmed the tail after this physics variant.
+        return source[:source.index('// Release one update lock;')]
     if path.endswith('/world/util/hkpworldoperationqueue.cpp'):
         return source[:source.index('extern __declspec(thread) int g_threadMode;')]
     if path.endswith('/world/util/hkpworldcallbackutil.cpp'):

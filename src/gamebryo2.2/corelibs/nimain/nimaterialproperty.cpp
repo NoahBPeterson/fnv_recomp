@@ -13,7 +13,6 @@
 // These overrides are not declared by the shared property headers yet.
 // Call their external entry points with the game's member-function ABI.
 extern "C" void NiProperty_SaveBinary();
-extern "C" void NiProperty_IsEqual();
 extern "C" void NiProperty_GetViewerStrings();
 extern "C" void NiMaterialProperty_CopyMemberData();
 
@@ -112,7 +111,6 @@ void NiMaterialProperty::LoadBinary(NiStream& stream)
 }
 
 void* __fastcall NiMaterialProperty_ctor(void* pThis);
-extern void* DAT_011f4a64;
 
 // @fnv 0x00a759e0
 // src: XBOX_PDB 0x00a759e0
@@ -120,15 +118,7 @@ extern void* DAT_011f4a64;
 void __cdecl NiMaterialProperty__SDMInit()
 {
     void* pMemory = BSFadeNode::operator new(0x4c);
-    NiRefObject* pFadeNode = (NiRefObject*)(pMemory ? NiMaterialProperty_ctor(pMemory) : 0);
-    if ((NiRefObject*)DAT_011f4a64 != pFadeNode)
-    {
-        if (DAT_011f4a64)
-            ((NiRefObject*)DAT_011f4a64)->DecRefCount();
-        DAT_011f4a64 = pFadeNode;
-        if (pFadeNode)
-            pFadeNode->IncRefCount();
-    }
+    NiMaterialProperty::SetDefault(pMemory ? static_cast<NiMaterialProperty*>(NiMaterialProperty_ctor(pMemory)) : nullptr);
 }
 
 // @fnv 0x00a75960
@@ -138,7 +128,7 @@ void __cdecl NiMaterialProperty__SDMInit()
 bool __fastcall NiMaterialProperty_IsEqual(const NiMaterialProperty* pThis, void*, NiObject* apObject)
 {
     const NiMaterialProperty* other = static_cast<const NiMaterialProperty*>(apObject);
-    if (reinterpret_cast<bool(__thiscall*)(const NiProperty*, NiObject*)>(NiProperty_IsEqual)(pThis, apObject))
+    if (pThis->NiProperty::IsEqual(apObject))
     {
         NiPlane* pPlaneA = (NiPlane*)&pThis->m_spec;
         NiPlane* b = (NiPlane*)&other->m_spec;
@@ -165,30 +155,16 @@ bool __fastcall NiMaterialProperty_IsEqual(const NiMaterialProperty* pThis, void
     return false;
 }
 
-extern void* DAT_011f4a64;
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-struct Holder
-{
-    virtual void f0();
-    virtual void f1();
-};
-// If DAT_011f4a64 is set, decrements its reference count at offset 4 and calls f1() when it reaches zero, then clears DAT_011f4a64.
 // @fnv 0x00a75a40
 // src: XBOX_RETAIL_PDB 0x00a75a40
 // pdb: NiMaterialProperty::_SDMShutdown | NiMaterialProperty.obj | retail, call graph, high
 void NiMaterialProperty__SDMShutdown()
 {
-    if (DAT_011f4a64)
-    {
-        Holder* pHolder = (Holder*)DAT_011f4a64;
-        if (InterlockedDecrement((volatile long*)((char*)DAT_011f4a64 + 4)) == 0)
-            pHolder->f1();
-        DAT_011f4a64 = 0;
-    }
+    NiMaterialProperty::SetDefault(nullptr);
 }
 
 // @fnv 0x00a75730
-// pdb: NiMaterialProperty::`scalar deleting destructor' | NiMaterialProperty.obj | retail, object-file run extension, low
+// CreateClone: controller-free properties are shared by the original and clone.
 NiObject* __fastcall NiMaterialProperty_MakeClone(NiMaterialProperty* pThis, void*, CloningProcess& kCloning)
 {
     if (pThis->m_spControllers)
@@ -199,7 +175,7 @@ NiObject* __fastcall NiMaterialProperty_MakeClone(NiMaterialProperty* pThis, voi
             NiMaterialProperty_CopyMemberData)(pThis, pkClone, kCloning);
         return pkClone;
     }
-    pThis->NiObject::CopyMembersStream(pThis, &kCloning);
+    pThis->NiObject::CopyMemberData(pThis, kCloning);
     return pThis;
 }
 

@@ -56,7 +56,6 @@ class NiD3DVertexShader;
 class NiD3DPixelShader;
 class NiShaderConstantMapEntry;
 class Lighting30ShaderProperty;
-class GraphicsRenderer;
 class ShaderPassRenderer;
 class NiDX9RenderState;
 class NiDX9VertexBufferManager;
@@ -73,15 +72,10 @@ typedef IDirect3DVertexDeclaration9* LPDIRECT3DVERTEXDECLARATION9;
 template <class T> class NiTPrimitiveArray;
 class BSShaderProperty;
 #include "../../include/NiMemObject.h"
-struct _D3DVERTEXELEMENT9;
-class NiD3DVertexDeclaration : public NiD3DShaderDeclaration
-{
-  public:
-    _D3DVERTEXELEMENT9* m_pkVertexElements;
-    LPDIRECT3DVERTEXDECLARATION9 m_pkD3DVertexDeclaration;
-    static NiD3DVertexDeclaration* Create(GraphicsRenderer*, UInt32, UInt32);
-};
-LIGHTING30_ASSERT(sizeof(NiD3DVertexDeclaration) == 0x34);
+#include "../../include/NiDX9ShaderDeclaration.h"
+#ifndef _WIN64
+static_assert(sizeof(NiDX9ShaderDeclaration) == 0x38, "PC DX9 vertex declaration");
+#endif
 #include "lighting30shader.h"
 LIGHTING30_ASSERT(sizeof(Lighting30Shader) == 0xa4);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spFillColorConstantMap) == 0x6c);
@@ -96,7 +90,6 @@ LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pVertexDeclaration7) == 0x94);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pVertexDeclaration8) == 0x98);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pGeometryBufferData) == 0x9c);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_uiShaderOptions) == 0xa0);
-extern GraphicsRenderer* g_pkRenderer;
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 #endif

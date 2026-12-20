@@ -1,3 +1,4 @@
+#include "../../include/NiMathTolerance.h"
 #include "../../include/NiTListItem.h"
 // src/staging/blk_00c40000_od_ob1_variant_helpers_variant.cpp - helper variant unit created 2026-11-01 by helper_variants.py: the reworked code of these functions uses the
 // approved helpers of fnv_asm_helpers.h, which src/staging/blk_00c40000_od_ob1_variant.cpp cannot include without changing its accepted functions.
@@ -6400,7 +6401,6 @@ inline FUN_00546780_shell* ChildAtShell(FUN_00546780_shell* node, unsigned int i
 }
 void __cdecl BSUtilities_SetAlwaysDraw(FUN_00546780_shell* apObject);
 #include <math.h>
-extern const double DAT_01017cf8;
 float __cdecl NiSqrt_004579e0(float);
 class BasisVector : public NiPoint3 {
 public:
@@ -6409,7 +6409,7 @@ public:
     inline void Unitize_004a0c10() {
         float squaredLength = SquaredLength();
         float length = NiSqrt_004579e0(squaredLength);
-        if (length > DAT_01017cf8) {
+        if (length > FnvMath::wideZeroTolerance) {
             float inverse = 1.0f / length;
             x *= inverse; y *= inverse; z *= inverse;
         } else { x=0.0f; y=0.0f; z=0.0f; }

@@ -1,3 +1,5 @@
+#include "../../include/ShadowSceneGlobals.h"
+#include "../../include/RecursiveSpinLock.h"
 
 // src/fallout_shared/extradatalist_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout_shared/extradatalist.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
@@ -291,20 +293,12 @@ void B5Owner::ShadowSceneNode_RemoveLight(unsigned int key)
     }
 }
 
-struct B5Lock
-{
-    unsigned int owner;
-    unsigned int count;
-    void BSSpinLock_Lock(const char* name);
-};
-extern B5Lock DAT_011f9ea0;
 void B5Owner::AddBound(const NiPointer<B5Item>& ptr)
 {
     if (ptr.m_pObject && m_1fc)
     {
-        DAT_011f9ea0.BSSpinLock_Lock(0);
+        g_shadowLightQueueLock.Lock(nullptr);
         pending.FUN_00a5a310(ptr);
-        if (--DAT_011f9ea0.count == 0)
-            DAT_011f9ea0.owner = 0;
+        g_shadowLightQueueLock.Unlock();
     }
 }

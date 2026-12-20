@@ -6,6 +6,7 @@
 // src/staging/blk_00a20000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/MemoryManager.h"
+#include "../../include/NiTrackStorage.h"
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiQuaternion.h"
@@ -2332,11 +2333,7 @@ public:
     void NiParallelUpdateTaskManager_AddTask(int pkTask, int ePriority);
 };
 #include "../../include/NiMemObject.h"
-extern float DAT_0109a918;
-inline void* __cdecl operator new(unsigned int, void* memory) throw() {
-    return memory;
-}
-NiFloatInterpolator* __cdecl CreateNiFloatInterpolator();
+#include <new>
 int __cdecl AreFloatsEqual(const float* pfA, const float* pfB);
 // AccumulateAnimSink: dispatch a request to the animation sink found at +0x24c
 // of the object passed in, and accumulate the returned count.
@@ -2690,33 +2687,8 @@ LoadKey20* __cdecl Object_ProcessEntries_00a2a320(S_a2c300_Stream* s, unsigned i
     return keys;
 }
 
-struct ArrayElementA2BE60 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    ArrayElementA2BE60() throw();
-    ~ArrayElementA2BE60() {}
-    static void* operator new[](unsigned int size) throw() { return g_memoryManager.Allocate(size); }
-};
-
 // @fnv 0x00a2be60
-// src: GUESS 0x00a2be60 (confidence: low)
-// pdb: NiTCBRotKey::Interpolate | NiTCBRotKey.obj | debug, object-file run extension, low
-// pdb params: fTime, pKey0, pKey1, pResult
-// pdb locals: pTCB0, pTCB1
-ArrayElementA2BE60* Object_GetIndexedValue_00a2be60(unsigned int n) {
-    return new ArrayElementA2BE60[n];
+void* __cdecl NiTrackSampling::AllocateTCBRotation(unsigned count)
+{
+    return AllocateNumericKeys<TCBRotationKey>(count);
 }

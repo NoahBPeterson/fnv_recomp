@@ -43,7 +43,6 @@ struct S_00a370b0_Allocator
     void* Game_DoHeapAlloc(unsigned int nSize);
 };
 
-extern float DAT_0109696c;
 extern int DAT_0109697c;
 extern S_00a370b0_Allocator DAT_011f6238;
 
@@ -77,12 +76,12 @@ S_00a370b0_Class* __thiscall S_00a370b0_Class::NiBlendInterpolator_NiBlendInterp
     unsigned char arraySize = ucArraySize;
 
     m_fWeightThreshold = fWeightThreshold;
-    m_fSingleInterpolatorTime = DAT_0109696c;
-    m_fHighSumOfWeights = DAT_0109696c;
+    m_fSingleInterpolatorTime = NiBlendInterpolator::INVALID_TIME;
+    m_fHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
     m_cHighPriority = (char)0x80;
-    m_fNextHighSumOfWeights = DAT_0109696c;
+    m_fNextHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
     m_cNextHighPriority = (char)0x80;
-    m_fTrailingValue = DAT_0109696c;
+    m_fTrailingValue = NiBlendInterpolator::INVALID_TIME;
     unk00 = &DAT_0109697c;
     m_ucArraySize = arraySize;
     m_ucInterpCount = 0;

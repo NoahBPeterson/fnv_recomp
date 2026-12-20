@@ -235,39 +235,7 @@ void C082d30::AppendMatchingIndices(int aiValue, int* paiValues, unsigned int c)
     }
 }
 
-struct Dummy13
-{
-    int v[13];
-};
-struct MyCls
-{
-    void* vf;
-    int _04;
-    int _08;
-    Dummy13 _0c;
-    int _40;
-    int _44;
-    void _Call_a5d3a0();
-    void NiSkinData_ComputeBoneBounds(int);
-    MyCls* InitFromData(int, int, const Dummy13&, int);
-};
-extern int DAT_0109e574;
-int __cdecl NiSkinData_ComputeBoneBounds();
-// Initialises the object: sets the vtable, clears _08, copies a3 into _0c, stores a2 and a1, then calls FUN_00a853c0(a4) and returns this.
-// @fnv 0x00a854c0
-// pdb: NiSkinData::NiSkinData | NiSkinData.obj | retail, object-file run extension, low
-// pdb params: uiBones, pkBoneData, kRootParentToSkin, pkVerts
-MyCls* MyCls::InitFromData(int a1, int a2, const Dummy13& aData, int a4)
-{
-    _Call_a5d3a0();
-    vf = (void*)&DAT_0109e574;
-    _08 = 0;
-    _0c = aData;
-    _40 = a2;
-    _44 = a1;
-    NiSkinData_ComputeBoneBounds(a4);
-    return this;
-}
+// 00A854C0 is the typed NiSkinData constructor in NiSkinData.inl.
 
 void* __cdecl _NiMalloc(unsigned int);
 void __cdecl _NiFree(void*);

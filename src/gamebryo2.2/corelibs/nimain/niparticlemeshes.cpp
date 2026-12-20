@@ -1,9 +1,12 @@
 
 // Gamebryo 2.2 NiMain: NiParticleMeshes. PC build's default constructor only
 // constructs the NiParticles base and installs the NiParticleMeshes vtable.
+#include "../../../../include/NiStream.h"
 #include "../../../../include/NiParticleMeshes.h"
 #include "../../../../include/NiNode.h"
 #include "../../../../include/NiUpdateData.h"
+#include "NiGeometryRTTI.h"
+#include "NiViewerStrings.h"
 
 // @fnv 0x00a9b120
 // pdb: NiParticles::NiParticles | NiParticles.obj | retail, call graph, medium
@@ -53,33 +56,15 @@ void NiParticleMeshes::PurgeRendererData(NiRenderer* pkRenderer)
     }
 }
 
-struct StrArr2
-{
-    char** m_pData;
-    unsigned int m_u04;
-    unsigned short m_usMax;
-    unsigned short m_usSize;
-    unsigned short m_usPad;
-    unsigned short m_usGrow;
-    void SetSize(unsigned int);
-    void SetAt(unsigned int, char*&);
-};
-char* __cdecl _FUN_00a7d330(const char*);
-extern const char* const g_011f5f14_arg1;
-// Appends the string returned by _FUN_00a7d330(g_011f5f14_arg1) to pkStrings, growing the array if it is full.
 // @fnv 0x00a990c0
 // pdb: NiParticleMeshes::GetViewerStrings | NiParticleMeshes.obj | retail, object-file run extension, low
 // pdb note: debug build links it to NiParticleMeshes::CreateClone
 // pdb params: pkStrings
-void NiParticleMeshes::AppendString(StrArr2* pkStrings)
+void NiParticleMeshes::GetViewerStrings(NiViewerStringsArray* pkStrings)
 {
-    NiParticles_GetViewerStrings(pkStrings);
-    char* psz = _FUN_00a7d330(g_011f5f14_arg1);
-    unsigned int uiSize = pkStrings->m_usSize;
-    unsigned int uiMax = pkStrings->m_usMax;
-    if (uiSize >= uiMax)
-        pkStrings->SetSize(uiSize + pkStrings->m_usGrow);
-    pkStrings->SetAt(uiSize, psz);
+    NiParticles::GetViewerStrings(pkStrings);
+    // PC 00a990cc deliberately reads the NiParticles name (011f5f64) again.
+    AppendViewerString(*pkStrings, NiViewerStrings_NiGetViewerString_Title(NiGeometryTypes::NiParticles.m_pcName));
 }
 
 // @fnv 0x00a99000

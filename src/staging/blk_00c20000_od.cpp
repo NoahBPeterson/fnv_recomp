@@ -109,11 +109,9 @@ void* __thiscall FUN_00c3ba70_Class::BSNodeReferences_GetRTTI()
 }
 
 // @fnv 0x00c3c200
-// src: GUESS 0x00c3c200 (confidence: low)
-int __cdecl Object_ComputeValue_00c3c200()
+int __cdecl MessageHandler::Report(const char*, int, const char*)
 {
-    int v = 0;
-    return v;
+    return 0;
 }
 
 extern const void* DAT_010c14e8;
@@ -410,28 +408,14 @@ void __cdecl MessageHandler_SetCrashTraceFileName(const char* apFileName)
 }
 }  // namespace fnv_00c3bc80
 
-extern const void* DAT_010c14a8;
-
-// Calls BSCoreMessage_BSCoreMessage, sets the vtable to DAT_010c14a8, stores b in bStatic, sets MessageHandler::pHandler to this and returns this.
 // @fnv 0x00c3bcf0
-// src: EXE 0x00c3bcf0
-MessageHandler* __thiscall MessageHandler::MessageHandler_00c3bcf0(bool abStatic)
+MessageHandler::MessageHandler(bool isStatic) : bStatic(isStatic)
 {
-    BSCoreMessage_BSCoreMessage();
-    *(const void**)this = &DAT_010c14a8;
-    bStatic = abStatic;
-    MessageHandler::pHandler = this;
-    return this;
+    pHandler = this;
 }
 
-struct FUN_00c3c070_Class
-{
-    void* __thiscall std__Ref_count_base__Get_deleter(int arg);
-};
-
 // @fnv 0x00c3c070
-// src: COMMUNITY 0x00c3c070
-void* __thiscall FUN_00c3c070_Class::std__Ref_count_base__Get_deleter(int arg)
+unsigned MessageHandler::vf04(unsigned)
 {
     return 0;
 }
@@ -792,15 +776,6 @@ void* __cdecl MessageHandler_MenuMessageBoxYesNoAll(void* apMessageText)
     return result;
 }
 
-// @fnv 0x00c3c430
-// pdb: MessageHandler::`scalar deleting destructor' | MessageHandler.obj | retail, vtable slot, high
-void* MessageHandler::DestroyAndFree(unsigned int flags)
-{
-    this->MessageHandler::~MessageHandler();
-    if (flags & 1)
-        ((MemoryManager*)&g_memoryManager)->Deallocate(this);
-    return this;
-}
 
 extern MemoryManager g_memoryManager;
 // Calls FUN_00c3c570, then deallocates this via g_memoryManager when flags has bit 0 set, and returns this.
@@ -1473,11 +1448,9 @@ extern "C" unsigned char DAT_011af49d;
 extern "C" unsigned char DAT_011af49e;
 extern "C" unsigned char DAT_011af49f;
 extern unsigned char DAT_011f6370[0x18];
-extern unsigned int DAT_01202d74;
-extern unsigned int DAT_011f6388;
 void __cdecl MessageHandler_InitSDM();
 
-// Calls FUN_00c3c460, stores four bytes and a function pointer into globals, clears DAT_011f6370, and copies DAT_01202d74 into DAT_011f6388.
+// Publish the selected handler to BSCore after clearing warning contexts.
 // @fnv 0x00c3bd30
 // src: COMMUNITY 0x00c3bd30
 // pdb: MessageHandler::Init | MessageHandler.obj | retail, upstream name already matches, high
@@ -1499,7 +1472,7 @@ void __cdecl MessageHandler_Init(unsigned char abDisableWarningMessageBox, unsig
     {
         DAT_011f6370[i] = 0;
     }
-    DAT_011f6388 = DAT_01202d74;
+    BSCoreMessage::ms_pkMessage = MessageHandler::pHandler;
 }
 
 int* __cdecl MessageHandler_GetWarningFileName();

@@ -351,11 +351,11 @@ void FUN_00991770_shell::CombatManager_UpdateDebugGeometry()
                                          true);
         reinterpret_cast<NiAVObject*>(
             static_cast<unsigned int>(*reinterpret_cast<Flt*>(reinterpret_cast<char*>(this) + 0x38)))
-            ->UpdateSceneObject();
+            ->NiAVObject::UpdateProperties();
         NiUpdateData UpdateData(0.0f, false, false);
         reinterpret_cast<NiNode*>(
             static_cast<unsigned int>(*reinterpret_cast<Flt*>(reinterpret_cast<char*>(this) + 0x38)))
-            ->Update(static_cast<const NiUpdateData&>(UpdateData));
+            ->Update(UpdateData);
     }
 }
 }  // namespace fnv_00991770

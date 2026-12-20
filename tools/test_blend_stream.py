@@ -8,6 +8,7 @@ from build_niobject import BUILD
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
+from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
 
@@ -15,6 +16,70 @@ OUT = ROOT / 'out/win32-dec14-blend-test'
 ANIM = 'src/gamebryo2.2/corelibs/nianimation/'
 QUAT = 'src/gamebryo2.2/corelibs/nimain/niquaternion.cpp'
 PARTS = {
+    'src/staging/blk_00a40000_o2.cpp': ('NiObject* NiObject::Clone()',),
+    ANIM + 'niinterpolator.cpp': (
+        'void NiInterpolator::LoadBinary(',
+        'NiInterpolator::NiInterpolator(',
+        'const NiRTTI* NiInterpolator::GetRTTI(',
+        'void NiInterpolator::GetViewerStrings(',
+        'bool NiInterpolator::UpdateTransform(',
+        'bool NiInterpolator::UpdateColorA(',
+        'bool NiInterpolator::UpdatePoint3(',
+        'bool NiInterpolator::UpdateQuaternion(',
+        'bool NiInterpolator::UpdateFloat(',
+        'bool NiInterpolator::UpdateBool(',
+        'bool NiInterpolator::IsBoolValueSupported(',
+        'bool NiInterpolator::IsFloatValueSupported(',
+        'bool NiInterpolator::IsQuaternionValueSupported(',
+        'bool NiInterpolator::IsPoint3ValueSupported(',
+        'bool NiInterpolator::IsColorAValueSupported(',
+        'bool NiInterpolator::IsTransformValueSupported(',
+        'void NiInterpolator::Collapse(',
+        'void NiInterpolator::SetActiveTimeRange(',
+        'void NiInterpolator::GetInterpolatorTimeRange(',
+        'NiInterpolator* NiInterpolator::CloneForTimeRange(',
+        'bool NiInterpolator::ResolveTargetObject(',
+        'bool NiInterpolator::SetUpDependencies(',
+        'bool NiInterpolator::AlwaysUpdate(',
+        'NiBoolInterpolator* NiInterpolator::IsNiBoolInterpolator(',
+    ),
+    ANIM + 'nikeybasedinterpolator_o2_variant.cpp': (
+        'NiKeyBasedInterpolator::NiKeyBasedInterpolator(', 'void NiKeyBasedInterpolator::LoadBinary(',
+        'const NiRTTI* NiKeyBasedInterpolator::GetRTTI(', 'void NiKeyBasedInterpolator::GetViewerStrings(',
+        'static NiAnimationKey* KeyAt(', 'void NiKeyBasedInterpolator::GetInterpolatorTimeRange('),
+    'src/staging/blk_00a20000_o2.cpp': ('NiObject* __cdecl NiFloatInterpolator::CreateObject()',),
+    ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(', 'float NiFloatKey::GetValueAtTime('),
+    ANIM + 'nifloatinterpolator.cpp': (
+        'bool NiFloatInterpolator::UpdateFloat(',
+        'void NiFloatInterpolator::LoadBinary(', 'bool NiFloatInterpolator::RegisterStreamables(',
+        'void NiFloatInterpolator::SaveBinary(', 'void NiFloatInterpolator::SetFloatValue(',
+        'void NiFloatInterpolator::Collapse(', 'bool NiFloatInterpolator::IsFloatValueSupported(',
+        'unsigned short NiFloatInterpolator::GetKeyChannelCount(',
+        'unsigned int NiFloatInterpolator::GetColorKeyCount(', 'NiAnimationKey* NiFloatInterpolator::GetChannelKeys(',
+        'unsigned char NiFloatInterpolator::GetColorKeySize('),
+    ANIM + 'niboolinterpolator.cpp': (
+        'void NiBoolInterpolator::LoadBinary(', 'void NiBoolInterpolator::LinkObject(',
+        'bool NiBoolInterpolator::RegisterStreamables(', 'void NiBoolInterpolator::SaveBinary('),
+    ANIM + 'nibooltimelineinterpolator.cpp': (
+        'NiObject* __cdecl NiBoolInterpolator::CreateObject()',
+        'NiObject* __cdecl NiBoolTimelineInterpolator::CreateObject()',
+        'NiBoolTimelineInterpolator::NiBoolTimelineInterpolator(NiBoolData*',
+        'void NiBoolTimelineInterpolator::LoadBinary(', 'void NiBoolTimelineInterpolator::LinkObject(',
+        'bool NiBoolTimelineInterpolator::RegisterStreamables(', 'void NiBoolTimelineInterpolator::SaveBinary('),
+    ANIM + 'niblendquaternioninterpolator.cpp': (
+        'inline NiQuaternion& NiQuaternion::operator=(',
+        'bool NiBlendQuaternionInterpolator::UpdateSingle('),
+    ANIM + 'niquaternioninterpolator.cpp': ('inline bool QuaternionEqual(',),
+    ANIM + 'niblendboolinterpolator.cpp': (
+        'void NiBlendBoolInterpolator::LoadBinary(', 'void NiBlendBoolInterpolator::SaveBinary('),
+    ANIM + 'niblendcolorinterpolator.cpp': (
+        'NiBlendColorInterpolator::NiBlendColorInterpolator(',
+        'void NiBlendColorInterpolator::LoadBinary(', 'void NiBlendColorInterpolator::SaveBinary('),
+    ANIM + 'niblendpoint3interpolator.cpp': (
+        'void NiBlendPoint3Interpolator::LoadBinary(', 'void NiBlendPoint3Interpolator::SaveBinary('),
+    'src/gamebryo2.2/corelibs/nimain/nicolor.cpp': ('void NiColorA::SaveBinary(',),
+    'src/fallout_shared/bgsprimitive.cpp': ('bool NiColorA::operator==(', 'bool NiColorA::operator!=('),
+    'src/bsshader/imagespaceeffectparam.h': ('NiColorA::NiColorA(',),
     ANIM + 'niblendinterpolator.cpp': (
         'void SaveBlendInterpolatorItem(', 'void LoadBlendInterpolatorItem(',
         'void NiBlendInterpolator::SaveBinary('),
@@ -26,7 +91,8 @@ PARTS = {
     ANIM + 'niquattransform.cpp': (
         'void NiQuatTransform::LoadBinary(', 'void NiQuatTransform::SaveBinary('),
     ANIM + 'niquattransform.inl': ('NiQuatTransform::NiQuatTransform()',),
-    QUAT: ('inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary('),
+    QUAT: ('inline float NiAbsA6E(', 'void NiQuaternion::Snap(', 'void NiQuaternion::SaveBinary(',
+           'void NiColorA::LoadBinary('),
     'src/gamebryo2.2/corelibs/nimain/niquaternion_od_variant.cpp': (
         'void NiQuaternion::ToRotationMatrix(NiMatrix3&', 'void NiQuaternion::ToRotationMatrix(NiMatrix3*'),
     'src/fallout_shared/bgsdecalmanager.cpp': ('void NiMatrix3::SetCol(unsigned int uiIndex, float',),
@@ -39,20 +105,43 @@ def run(reuse_headers):
     sources = OUT / 'sources'
     support = ROOT / 'tools/x64'
     providers = ('NiObject', 'NiRefObject', 'NiMemObject', 'NiViewerStrings', 'NiRTTI',
-                 'NiStreamGroup', 'NiStrings', 'NiMatrix3', 'NiPoint3')
+                 'NiStreamGroup', 'NiStrings', 'NiMatrix3', 'NiPoint3', 'NiPoint3Length')
     libs = [BUILD / (name + '.lib') for name in providers]
     if not all(lib.is_file() for lib in libs):
         raise SystemExit('Run tools/build_niobject.py before the blend stream test')
     if not reuse_headers:
         prepare_selected_tree(ROOT, sources, [ANIM + 'niblendinterpolator.cpp'], 'x86')
-    # The production derived class has no callable PC constructor yet. Inherit
-    # the test base constructor only in this class copy; do not alter its layout.
-    header = (ROOT / 'include/NiBlendAccumTransformInterpolator.h').read_text(encoding='latin1')
-    if header.count('public:') != 1:
-        raise RuntimeError('Check the new accumulated interpolator declaration')
-    header = header.replace('public:', 'public:\n    using NiBlendInterpolator::NiBlendInterpolator;')
-    (OUT / 'blend_test_accum.h').write_text(header, encoding='latin1')
-    constants = []
+    # No production constructor yet. Inherit the fixture constructor in these
+    # private test copies only. Check their layouts in the test translation unit.
+    for name, local in (('AccumTransform', 'accum'), ('Quaternion', 'quaternion')):
+        header = (ROOT / f'include/NiBlend{name}Interpolator.h').read_text(encoding='latin1')
+        if header.count('public:') != 1:
+            raise RuntimeError(f'Check the {name} interpolator declaration')
+        header = header.replace('public:', 'public:\n    using NiBlendInterpolator::NiBlendInterpolator;')
+        (OUT / f'blend_test_{local}.h').write_text(header, encoding='latin1')
+    # SaveStream checks the scene root type. Include the descriptor from the
+    # real node provider; NiObject.lib already owns its parent descriptor.
+    constants = [section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';')]
+    for name, unit in (('NiInterpolator', 'niinterpolator'), ('NiKeyBasedInterpolator', 'nikeybasedinterpolator_o2_variant')):
+        constants.append(section(ANIM + unit + '.cpp', 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
+        constants.append(section(ANIM + unit + '.cpp', name + '::~' + name + '()', end=';'))
+    constants.append(section(ANIM + 'niinterpolator.cpp', 'const unsigned char NiInterpolator::INVALID_BOOL', end=';'))
+    constants.append(section(ANIM + 'niinterpolator.cpp', 'const float NiInterpolator::INVALID_FLOAT', end=';'))
+    constants.append(section('src/staging/blk_00a20000_o2.cpp', 'inline NiFloatInterpolator::NiFloatInterpolator()', end='{}'))
+    constants.append(section(ANIM + 'nifloatinterpolator.cpp',
+                             'NiFloatInterpolator::NiFloatInterpolator(NiFloatData*', end='{}'))
+    constants.append(section('src/fallout_shared/tesimagespacemodifier.cpp',
+                             'NiFloatInterpolator::~NiFloatInterpolator()', end=';'))
+    constants.append(section(ANIM + 'niblendinterpolator.cpp', 'const float NiBlendInterpolator::INVALID_TIME', end=';'))
+    constants.append(section(ANIM + 'niblendquaternioninterpolator.cpp',
+                             'inline NiQuaternion::NiQuaternion()', end='{}'))
+    constants.append(section(ANIM + 'nipoint3interpcontroller.cpp',
+                             'NiBoolInterpolator::NiBoolInterpolator(NiBoolData*', end='{}'))
+    constants.append(section(ANIM + 'niboolinterpolator.cpp',
+                             'NiBoolInterpolator::NiBoolInterpolator() throw()', end='{}'))
+    for name in ('NiPoint3 NiInterpolator::INVALID_POINT3', 'NiColorA NiInterpolator::INVALID_COLOR',
+                 'NiQuaternion NiInterpolator::INVALID_QUATERNION'):
+        constants.append(section(ANIM + 'niinterpolator.cpp', 'constexpr ' + name + '(', end=';'))
     for path, name in ((QUAT, 'g_fSnapEpsilonA6E'), (ANIM + 'niquattransform.cpp', 'kInvalidTransformValue')):
         declaration, = (line for line in (ROOT / path).read_text(encoding='latin1').splitlines()
                         if line.startswith('static ') and f'float {name} =' in line)

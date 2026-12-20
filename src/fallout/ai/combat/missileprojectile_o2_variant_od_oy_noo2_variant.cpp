@@ -1,3 +1,4 @@
+#include "../../../../include/NiAVObject.h"
 #include "../../../../include/Actor.h"
 #include "../../../../include/BGSLoadFormBuffer.h"
 #include "../../../../include/BGSProjectile.h"
@@ -5,6 +6,7 @@
 #include "../../../../include/bhkConstraint.h"
 #include "../../../../include/bhkHingeConstraint.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 
 // src/fallout/ai/combat/missileprojectile_o2_variant_od_oy_noo2_variant.cpp - flag-variant unit created 2026-10-24 by flag_proofs.py: contributor code for these functions matched byte for
 // byte only under /MT /Od /GS /EHsc /Gy /Oy- (unit src/fallout/ai/combat/missileprojectile_o2_variant.cpp lists /MT /O2 /GS /EHsc /Gy). Declarations copied from that unit's skeleton; move the functions
@@ -495,7 +497,6 @@ struct V
     V* FUN_006815c0();
     V* ApplyScaled(V* out, float f);
     V* SubtractIntoVector(V* out, const V* a);
-    void Unitize_004a0c10();
     void FUN_0043d410(float x, int y, int z);
     V* FUN_00439e90(V* out, V* a);
     void normalize3_0062aea0();
@@ -935,11 +936,9 @@ struct Obj
     virtual float vf2bc(int a);
     Obj** FUN_006815c0();
     Obj* FUN_0042e8c0();
-    float NiAVObject_GetWorldScale();
     Obj* FUN_00a5d2c0(Ctrl* c);
     void RemoveLimb(int a);
     void FUN_00450f90(int a);
-    void NiAVObject_SetScale(float f);
     unsigned int FUN_0043b480();
     Obj* FUN_0043b4a0(unsigned int i);
     void NiAVObject_Update(NiPoint3* v);
@@ -1078,7 +1077,7 @@ void MissileProjectile::ProcessImpale()
                 {
                     int p4c = DAT_01196d6c[owner->unk24];
                     Obj* p60 = p48 ? p48->vf9c(Str(p4c)) : 0;
-                    float f64 = p60->NiAVObject_GetWorldScale();
+                    float f64 = reinterpret_cast<::NiAVObject*>(p60)->GetWorldScale();
                     if (p60 == 0)
                     {
                         byte90 = 0;
@@ -1091,7 +1090,7 @@ void MissileProjectile::ProcessImpale()
                         p34->RemoveLimb(owner->unk24);
                         p60 = p84;
                         p60->FUN_00450f90(0);
-                        p60->NiAVObject_SetScale(f64);
+                        reinterpret_cast<::NiAVObject*>(p60)->NiAVObject_SetScale(f64);
                         Obj* p88 = p60->vfc();
                         if (p88)
                         {
@@ -1128,7 +1127,7 @@ void MissileProjectile::ProcessImpale()
                             xd4.pos.y -= s_offset;
                             p88->FUN_0043b4a0(0)->NiAVObject_SetTranslate(&xd4.pos);
                             p88->FUN_0043b4a0(0)->SetRotate_0043fa80(&xd4);
-                            p88->FUN_0043b4a0(0)->NiAVObject_SetScale(xd4.scale);
+                            reinterpret_cast<::NiAVObject*>(p88->FUN_0043b4a0(0))->NiAVObject_SetScale(xd4.scale);
                         }
                         p28->vfdc(p60, 1);
                         p60->AssignFixedString(fnv_009b90b0::FixedStrings_QPinnedLimb());
@@ -1158,7 +1157,7 @@ void MissileProjectile::ProcessImpale()
                             V9 m2d4;
                             m28c = *m28c.FUN_0043f8d0(&m2d4, &m2b0);
                             m28c.NiMatrix3_GetCol(1, &v268);
-                            v268.Unitize_004a0c10();
+                            FnvMath::UnitizeComponents(v268.x, v268.y, v268.z);
                             V t2e0;
                             V t2ec;
                             big.bhkPickData_SetFrom(v25c.SubtractIntoVector(&t2ec, v268.ApplyScaled(&t2e0, 512.0f)));
@@ -1223,7 +1222,7 @@ void MissileProjectile::ProcessImpale()
                                     V9 m8b4;
                                     m86c = *m86c.FUN_0043f8d0(&m8b4, &m890);
                                     m86c.NiMatrix3_GetCol(1, &v848);
-                                    v848.Unitize_004a0c10();
+                                    FnvMath::UnitizeComponents(v848.x, v848.y, v848.z);
                                     Handle h;
                                     h.FUN_008c71b0(0);
                                     int t8bc;

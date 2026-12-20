@@ -2178,13 +2178,6 @@ extern float g_afLandQuadOffsetX[4];
 extern float g_afLandQuadOffsetY[4];
 
 
-struct NiPoint3L53 {
-    float x;
-    float y;
-    float z;
-    void Unitize();
-};
-
 struct SwapFloatL53 {
     void Swap();
 };
@@ -2196,8 +2189,8 @@ struct LandRefObjectL53 {
 
 struct LandDataL53 {
     unsigned int unk00;
-    NiPoint3L53** m_ppVertices;
-    NiPoint3L53** m_ppNormals;
+    NiPoint3** m_ppVertices;
+    NiPoint3** m_ppNormals;
     NiColorA** m_ppColors;
     unsigned int unk10;
     unsigned int unk14;
@@ -2407,7 +2400,7 @@ bool TESLandL53::TESObjectLAND_Load(TESFileL53* pFile)
                         m_pUserData->m_ppNormals[i11][j].x = (float)acNormals[iIndex * 3] / 127.0f;
                         m_pUserData->m_ppNormals[i11][j].y = (float)acNormals[iIndex * 3 + 1] / 127.0f;
                         m_pUserData->m_ppNormals[i11][j].z = (float)acNormals[iIndex * 3 + 2] / 127.0f;
-                        m_pUserData->m_ppNormals[i11][j].Unitize();
+                        m_pUserData->m_ppNormals[i11][j].Unitize_004a0c10();
                     }
                 }
             }

@@ -641,7 +641,7 @@ void FUN_007b1ae0_shell::RaceSexMenu_NiUpdatePlayer3D()
 {
     NiAdditionalGeometryData::GetShadowSceneNodeForIndex(3)->RemoveSceneObject(g_thePlayer->GetNode(false), false);
     NiUpdateData data(0.0f, false, false);
-    reinterpret_cast<NiNode*>(NiAdditionalGeometryData::GetShadowSceneNodeForIndex(3))->Update((const NiUpdateData&)data);
+    reinterpret_cast<NiNode*>(NiAdditionalGeometryData::GetShadowSceneNodeForIndex(3))->Update(data);
     if (InterfaceManager_GetSingleton()->GetActiveRenderedMenu())
         reinterpret_cast<FUN_007fd660_shell*>(InterfaceManager_GetSingleton()->GetActiveRenderedMenu())->FORenderedMenuRaceSex_SetupLights(1.0f);
 }
@@ -7061,7 +7061,6 @@ class FGNode
     void AssignFixedString(const NiFixedString& kName);
     void NiAVObject_SetTranslate(const void* pkTranslate);
     void SetRotate_0043fa80(const void* pkRotate);
-    void NiAVObject_SetScale(float fScale);
     FGProperty* FUN_00a59d30(int iType);
     void ForwardToSubobject(FGProperty* pkProperty);
     void NiAVObject_AttachProperty(FGShape* pkProperty);
@@ -7085,7 +7084,6 @@ class FGChild
     FGName* FUN_00413f40();
     const void* GetTranslate_0043c490();
     const void* NiAVObject_GetRotate_006a9540();
-    float GetFloatAt64();
     FGChildProperty* FUN_00a59d30(int iType);
     int CombatController_GetTarget();
 };
@@ -7257,7 +7255,7 @@ void BSFaceGenManager_ReplaceFaceMeshLOD(FGRoot* apNode, int aDetail)
                 pkFaceInfo = spFaceTmp;
                 pkFaceInfo->NiAVObject_SetTranslate(pkChild->GetTranslate_0043c490());
                 pkFaceInfo->SetRotate_0043fa80(pkChild->NiAVObject_GetRotate_006a9540());
-                pkFaceInfo->NiAVObject_SetScale(pkChild->GetFloatAt64());
+                reinterpret_cast<::NiAVObject*>(pkFaceInfo)->NiAVObject_SetScale(reinterpret_cast<::NiAVObject*>(pkChild)->GetLocalScale());
                 FUN_00b57e30(pkFaceInfo, 0, 0);
                 FGProperty* pkProperty = pkFaceInfo->FUN_00a59d30(3);
                 FGChildProperty* pkChildPropertyValue = pkChild->FUN_00a59d30(3);

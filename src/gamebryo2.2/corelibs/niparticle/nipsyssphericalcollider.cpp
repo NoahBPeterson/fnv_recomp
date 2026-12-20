@@ -236,12 +236,6 @@ struct ColliderPoint
     float x, y, z;
 };
 
-extern "C" void TransformDiffers();
-inline bool operator!=(const NiTransform& a, const NiTransform& b)
-{
-    return reinterpret_cast<bool (__thiscall*)(const NiTransform*, const NiTransform&)>(TransformDiffers)(&a, b);
-}
-
 struct ColliderOwner
 {
     int unk00, unk04, unk08, unk0C;
@@ -557,7 +551,6 @@ struct ColliderMatrix
         return CollisionVector(m00 * p.x + m01 * p.y + m02 * p.z, m10 * p.x + y1 + m12 * p.z, m20 * p.x + z1 + m22 * p.z);
     }
 };
-extern const NiPoint3 NiPoint3_ZERO;
 extern const ColliderMatrix DAT_011a9448;
 struct PlanarColliderUpdate
 {
@@ -580,10 +573,10 @@ struct PlanarColliderUpdate
 // pdb locals: fScaledHeight, kNormal, fScaledWidth, kColliderToPSys, kInvPSys, kPSys, kCollider
 void PlanarColliderUpdate::Update()
 {
-    if (static_cast<const NiPlane&>(plane) == NiPlane(NiPoint3_ZERO, 0.0f) ||
+    if (static_cast<const NiPlane&>(plane) == NiPlane(NiPoint3::ZERO, 0.0f) ||
         (node && (cachedNode != node->m_kWorld || cachedOwner != owner->GetNode()->m_kWorld)))
     {
-        memcpy(&center, &NiPoint3_ZERO, sizeof(center));
+        center = NiPoint3::ZERO;
         rotation = DAT_011a9448;
         ColliderNormal normal = ColliderNormal::Cross(
             reinterpret_cast<const CollisionVector&>(axis2), reinterpret_cast<const CollisionVector&>(axis1));
@@ -618,7 +611,6 @@ void PlanarColliderUpdate::Update()
         next->vf37();
 }
 
-extern const ColliderMatrix DAT_011f4248;
 extern const char DAT_010be834[];
 // The shared collider has no constructor entry point for this initializer.
 extern "C" void InitializeColliderBase();
@@ -638,13 +630,12 @@ Collider* Collider::NiPSysSphericalCollider_NiPSysSphericalCollider(float fBounc
     p->radius = 1.0f;
     p->squaredRadius = 1.0f;
     *(const void**)this = DAT_010be834;
-    p->center = reinterpret_cast<const ColliderPoint&>(NiPoint3_ZERO);
+    p->center = {NiPoint3::ZERO.x, NiPoint3::ZERO.y, NiPoint3::ZERO.z};
     if (fRadius >= 0.0f)
         p->radius = fRadius;
     ColliderPoint kMaxPoint = {-3.402823466e+38F, -3.402823466e+38F, -3.402823466e+38F};
     reinterpret_cast<ColliderPoint&>(p->cachedNode.m_Translate) = reinterpret_cast<ColliderPoint&>(p->cachedOwner.m_Translate) = kMaxPoint;
-    reinterpret_cast<ColliderMatrix&>(p->cachedNode.m_Rotate.m_pEntry[0][0]) = reinterpret_cast<ColliderMatrix&>(p->cachedOwner.m_Rotate.m_pEntry[0][0]) =
-        DAT_011f4248;
+    p->cachedNode.m_Rotate = p->cachedOwner.m_Rotate = NiMatrix3::ZERO;
     p->cachedNode.m_fScale = p->cachedOwner.m_fScale = -3.402823466e+38F;
     return this;
 }

@@ -1,3 +1,4 @@
+#include "BSShaderLevels.inl"
 // Run 00c072c0 and its stage path against recording pass and shader resources.
 #if !defined(_M_IX86) || defined(NDEBUG)
 #error Win32 with active checks required
@@ -13,6 +14,8 @@
 #include <cstring>
 #include "fnv_native_allocator.h"
 #include "BSShaderStagePool.h"
+#include "NiFixedString.h"
+#include "NiShaderConstantRelease.h"
 #include "lighting30shader_arrays.h"
 #include "lighting30shader_masks.h"
 #include "lighting30stage.h"
@@ -21,12 +24,12 @@ using Lighting30::PassCount;
 static_assert(PassCount == 112);
 StagePool* DAT_0126f6cc;
 StageStatePool* DAT_0126f9a0;
-char* DAT_0109b220;
+char* NiGlobalStringTable::ms_pcEmptyString = nullptr;
 bool DAT_0126f0d1, DAT_0126f0d2;
-unsigned DAT_0126f0e4, DAT_011f91b0;
+unsigned DAT_0126f0e4;
 unsigned DAT_011bf560 = 8;
 float DAT_01200458 = -0.0625f;
-void NiShaderFactory_ReleaseGlobalShaderConstant(void**) { std::abort(); }
+bool NiShaderFactory_ReleaseGlobalShaderConstant(const NiFixedString*) { std::abort(); }
 
 namespace BSStageState {
 Filter filters[8];
@@ -70,14 +73,36 @@ struct VertexDecl : Shader
 };
 void (*VertexDecl::onBind)() = nullptr;
 
-class NiD3DPass : public StageSet
+// Keep the same inputs as the PC selector; offsets are checked in the game unit.
+using NiDX9ShaderDeclaration = VertexDecl;
+struct ColorData { void* m_pkColor; };
+struct NiGeometry { struct { ColorData* m_pObject; } m_spModelData; };
+struct BSShaderProperty { unsigned long ulFlags[2]; };
+
+// This recorder only receives the seven preallocated mask slots. The
+// separate pass pool test drives the production dynamic array and resizing.
+struct RecordingStages
+{
+    unsigned m_usMaxSize = 7, m_usGrowBy = 4;
+    NiPointer<BeamStage> m_pBase[7];
+    void SetSize(unsigned) { std::abort(); }
+    void SetAt(unsigned index, const NiPointer<BeamStage>& stage)
+    {
+        assert(index < 7 && stage.m_pObject && !m_pBase[index].m_pObject);
+        ++stageWrites;
+        m_pBase[index] = stage;
+    }
+};
+
+class NiD3DPass
 {
 public:
-    explicit NiD3DPass(unsigned n) : StageSet{}, id(n) { StageSet::m_kStages.m_usMaxSize = 7; }
+    explicit NiD3DPass(unsigned n) : id(n) {}
     unsigned id, m_uiRefCount = 0;
+    unsigned m_uiStageCount = 0, m_uiCurrentStage = 0, m_uiTexturesPerPass = 0;
     unsigned char cEnabledStages = 0xff;
-    // StageArray::Set below supplies a fixed recording array instead of the dynamic game array.
-    struct { NiPointer<StageReturn> m_pBase[7]; } m_kStages;
+    RecordingStages m_kStages;
+    void NiD3DPass_SetStage(unsigned index, BeamStage* stage);
     NiPointer<NiD3DVertexShader> m_spVertexShader;
     NiPointer<NiD3DPixelShader> m_spPixelShader;
     void IncRefCount();
@@ -94,26 +119,12 @@ struct Lighting30Shader
     NiPointer<VertexDecl> m_pVertexDeclaration5, m_pVertexDeclaration6;
     NiPointer<VertexDecl> m_pVertexDeclaration7, m_pVertexDeclaration8;
     NiD3DPass* SelectPass(unsigned pass);
+    NiDX9ShaderDeclaration* GetShaderDeclaration(NiGeometry*, BSShaderProperty*);
     void PresetStages();
     void BuildPerPassConstantMaps();
 };
 
 #include "lighting30_passes.inl"
-
-void StageArray::NiD3DPass_SetAtGrow(unsigned) throw() { std::abort(); }
-
-void StageArray::Set(unsigned index, const StagePtr& item) throw()
-{
-    for (const auto& pass : Lighting30::passes)
-        if (this == &pass->StageSet::m_kStages)
-        {
-            assert(index < 7 && item.m_p && !pass->m_kStages.m_pBase[index].m_pObject);
-            ++stageWrites;
-            pass->m_kStages.m_pBase[index] = item.m_p;
-            return;
-        }
-    std::abort();
-}
 
 // The calls at 00c072c0 set one vertex shader then one pixel shader, with exactly
 // one extra reference from the temporary pass handle. Repeated setup should
@@ -201,7 +212,7 @@ void Lighting30Shader::BuildPerPassConstantMaps()
             assert(stage->m_bEnableState == bool(p->cEnabledStages & (1u << j)));
             const bool shadow = j == 2 && i >= 76 && i <= 79;
             const bool clamp = shadow || (j == 1 && i >= 69 && i <= 75);
-            const bool point = shadow && (DAT_011f91b0 == 1 || DAT_011f91b0 == 2);
+            const bool point = shadow && (BSShaderLevels::shadowMode == 1 || BSShaderLevels::shadowMode == 2);
             const auto& samplers = stage->m_pTextureState->currentSamplers;
             assert(samplers.count == 5 && stage->unk00 == (point ? 0u : 6u));
             assert(samplers.values[0] == (clamp ? 3u : 1u) && samplers.values[1] == samplers.values[0]);
@@ -242,6 +253,19 @@ static void CheckSelection()
         };
         for (unsigned i = 0; i < 8; ++i)
             *members[i] = &decl[i];
+
+        // PC 00bbd820: model colors OR the second flag word select the
+        // color variant. Neither selecting nor returning takes a reference.
+        constexpr unsigned indices[8] = {0, 2, 2, 2, 4, 6, 6, 6};
+        for (unsigned i = 0; i < 8; ++i)
+        {
+            ColorData data{i & 1 ? &decl[0] : nullptr};
+            NiGeometry geometry{{&data}};
+            BSShaderProperty property{{i & 4 ? 0x82u : 0x80u, i & 2 ? 0x21u : 1u}};
+            assert(shader.GetShaderDeclaration(&geometry, &property) == &decl[indices[i]]);
+            for (auto& candidate : decl)
+                assert(candidate.refs == 1);
+        }
 
         bool supported[750]{}, covered[PassCount]{};
         unsigned codes = 0;
@@ -301,7 +325,7 @@ static void CheckSelection()
 static void Cycle(unsigned mode)
 {
     using namespace Lighting30;
-    DAT_011f91b0 = mode;
+    BSShaderLevels::shadowMode = mode;
     NiD3DVertexShader vertex[57];
     NiD3DPixelShader pixel[50], other[50];
     for (unsigned i = 0; i < 57; ++i)
@@ -376,5 +400,5 @@ int main()
     NiD3DTextureStageGroup_ShutdownPools();
     assert(!DAT_0126f9a0);
     std::puts("PASS Lighting30 Win32: 114 pass codes, 112 pairs and masks, 679 stages, 110 commands, "
-              "4 filter modes, repeated setup and cleanup.");
+              "8 vertex declaration combinations, 4 filter modes, repeated setup and cleanup.");
 }

@@ -1,3 +1,5 @@
+#include "../../include/NiPoint3Unitize.h"
+#include "../../include/MainFrame.h"
 // Distinct original implementations share reconstructed identifiers.
 // Keep each matched body under its own address-qualified name.
 #define SetEnabledFlag SetEnabledFlag_fnv_00938160
@@ -4906,7 +4908,6 @@ struct MPt
     void Unitize();
     float FUN_00457990();
     float FUN_004a7290() const;
-    void Unitize_004a0c10();
     MPt& operator+=(const MPt&);
     MPt operator+(const MPt&) const;
     MPt& ComputeValue_00524c40();
@@ -4948,7 +4949,6 @@ struct TickGlobals
 {
     TickInput* Main_GetControls();
     bool TESMain_IsInMenuMode();
-    void Main_OnIdle_UpdateImageSpace(bool);
 };
 struct TickAnimGroup
 {
@@ -6925,7 +6925,7 @@ void TickPlayer::PlayerCharacter_Update(float afDelta)
     if (!FUN_0050d4a0())
     {
         forward.z = 0.0f;
-        forward.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(forward.x, forward.y, forward.z);
     }
     else
         cameraMatrix.NiMatrix3_GetCol(0, &side);
@@ -7328,7 +7328,7 @@ axesDone:
                 !PlayerCharacter_IsVanityMode() && !unk64a && unk64c == unk64a)
             {
                 FUN_00529c90(TESImageSpaceModifier_GetGetHit());
-                DAT_011dea0c->Main_OnIdle_UpdateImageSpace(true);
+                reinterpret_cast<::Main*>(DAT_011dea0c)->OnIdle_UpdateImageSpace(true);
                 Interface_CreateVATSMenu();
                 DAT_011e0780 = false;
             }

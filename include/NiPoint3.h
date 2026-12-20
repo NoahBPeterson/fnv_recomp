@@ -1,7 +1,7 @@
 #pragma once
 #include <stddef.h>
 
-class NiStream;
+struct NiStream;
 class TPoint3;
 
 // pdb: class NiPoint3, size 0xc, 3 members
@@ -88,11 +88,10 @@ class NiPoint3
     float SqrLength() const;
     float XYLength();
     float SqrXYLength();
-    float GetLengthSquared();
+    float UnitizeGetLength();
     float GetSquaredXYLength() const;
     float GetLen() const;
     float Magnitude() const;
-    void ComputeMagnitude();
     float ComputeMagnitude() const;
     void Unitize();
     __declspec(noalias) void Unitize_004a0c10();
@@ -103,18 +102,12 @@ class NiPoint3
     NiPoint3 FUN_00439e90(const NiPoint3& point) const;
     NiPoint3 SubtractIntoVector(const NiPoint3& point);
     NiPoint3 SubtractIntoVector(const NiPoint3& point) const;
-    float FUN_00457910();
-    float FUN_00457990();
-    float FUN_00457990() const;
     NiPoint3 GetNegatedVector();
     NiPoint3 GetNegatedVector() const;
     NiPoint3* GetNegatedVector(NiPoint3* out);
     void FUN_004a0c90(float scalar);
     float FUN_004a7290() const;
-    NiPoint3 FUN_004b3800(const NiPoint3& pt) const;
     NiPoint3* FUN_004b4500(void* context, NiPoint3* a, NiPoint3* b);
-    NiPoint3 FUN_0053d1a0(const NiPoint3& pt);
-    NiPoint3 FUN_0053d1a0(const NiPoint3& pt) const;
     NiPoint3 ProcessAndReturnValue_0053d280(float scalar) const;
     void FUN_005df510(unsigned int value, NiPoint3* point);
     NiPoint3* ComputeValue_0063c8a0(const NiPoint3& point);
@@ -193,6 +186,7 @@ class NiPoint3
     static const NiPoint3 UNIT_X;
     static const NiPoint3 UNIT_Y;
     static const NiPoint3 UNIT_Z;
+    static const NiPoint3 UNIT_ALL;
     static NiPoint3 ComponentProduct(void* a, void* b);
     static void LoadBinary(NiStream* stream, NiPoint3* points, unsigned int count);
     static void SaveBinary(NiStream* stream, NiPoint3* points, unsigned int count);
@@ -206,6 +200,19 @@ class NiPoint3
     static void WeightedPointsPlusWeightedPoints(NiPoint3* points, float scalar, void* other, unsigned int count);
     static unsigned int* InitSqrtTable();
     static void __cdecl NiPoint3_UnitizeVector(NiPoint3& point);
+
+  private:
+    // Constant initialization without changing the no-init default constructor
+    // or the existing out-of-line three-float constructor.
+    friend class NiInterpolator;
+    struct Splat {};
+    constexpr NiPoint3(Splat, float value) noexcept : x(value), y(value), z(value) {}
+
+    enum class Axis { X, Y, Z, All };
+    constexpr explicit NiPoint3(Axis axis) noexcept
+        : x(axis == Axis::X || axis == Axis::All ? 1.0f : 0.0f),
+          y(axis == Axis::Y || axis == Axis::All ? 1.0f : 0.0f),
+          z(axis == Axis::Z || axis == Axis::All ? 1.0f : 0.0f) {}
 };
 
 typedef char NiPoint3_size_check[(sizeof(NiPoint3) == 12) ? 1 : -1];

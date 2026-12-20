@@ -4,6 +4,7 @@
 
 #include "../../../../include/StrArr.h"
 #include "../../../../include/NiRenderer.h"
+#include "../../../../include/NiAccumulator.h"
 #include "../../../../include/NiPoint3.h"
 
 // @fnv 0x00a62ae0
@@ -75,7 +76,7 @@ void __fastcall DestroyRenderer(NiRenderer* renderer)
     DeleteCriticalSection(renderer->m_kPrecacheCriticalSection);
     DeleteCriticalSection(renderer->m_kRendererLock);
     ReleaseRendererObject(*reinterpret_cast<NiObject**>(renderer->m_spErrorShader));
-    ReleaseRendererObject(*reinterpret_cast<NiObject**>(renderer->m_spAccum));
+    ReleaseRendererObject(renderer->m_spAccum);
     renderer->FUN_00a5d3d0();
 }
 
@@ -114,14 +115,6 @@ inline NiPoint3 NiPoint3::operator*(float s) const
     r.x = x * s;
     r.y = y * s;
     r.z = z * s;
-    return r;
-}
-inline NiPoint3 NiPoint3::Cross(const NiPoint3& pt) const
-{
-    NiPoint3 r;
-    r.x = y * pt.z - z * pt.y;
-    r.y = z * pt.x - x * pt.z;
-    r.z = x * pt.y - y * pt.x;
     return r;
 }
 inline NiPoint3 NiPoint3::Sub(const NiPoint3& pt) const

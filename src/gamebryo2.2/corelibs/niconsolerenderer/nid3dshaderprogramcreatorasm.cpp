@@ -1,6 +1,7 @@
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "../../../../include/NiShaderError.h"
 #include "../../../../include/NiD3DShaderProgramCreatorAsm.h"
 #include "../../../../include/NiD3DVertexShader.h"
 #include "../../../../include/NiD3DPixelShader.h"
@@ -14,7 +15,7 @@ bool NiD3DShaderProgramCreatorAsm::Recreate(NiD3DPixelShader* pkPixelShader)
     hShader = static_cast<GeometryRelatedType*>(pkPixelShader->GetCode());
     if (!hShader)
         return false;
-    pvCode = CreateHandle(hShader);
+    pvCode = NiD3DShaderProgramCreator::CreatePixelHandle(hShader);
     if (!pvCode)
         return false;
     pkPixelShader->SetD3DPixelShader(static_cast<GeometryRelatedType*>(pvCode));
@@ -54,7 +55,7 @@ struct PixelShaderInterface
     virtual void Slot28();
     virtual void Slot29();
     virtual void Slot30();
-    virtual void* GetShaderData();
+    virtual unsigned GetShaderUsage();
     virtual void Slot32();
     virtual void Slot33();
     virtual void SetShaderProgram(void*);
@@ -62,7 +63,6 @@ struct PixelShaderInterface
 };
 struct PixelShaderCreator
 {
-    void* CreateVertexShaderChecked(GeometryRelatedType*, void**, void*, int, int, int);
     bool CreateShaderProgram(PixelShaderInterface*);
 };
 // Gets the pixel shader, creates a program from its data, stores it on the interface and returns whether creation succeeded.
@@ -73,16 +73,12 @@ bool PixelShaderCreator::CreateShaderProgram(PixelShaderInterface* shader)
     if (!pixel)
         return false;
     void* program = shader->GetShaderProgram();
-    void* created = CreateVertexShaderChecked(pixel, &program, shader->GetShaderData(), 0, 0, 0);
+    void* created = NiD3DShaderProgramCreator::CreateVertexHandle(pixel, &program, shader->GetShaderUsage(), 0, 0, 0);
     if (!created)
         return false;
     shader->SetShaderProgram(created);
     return true;
 }
-
-extern void* DAT_0126fa2c;
-
-int NiShaderFactory_ReportError(int, int, const char*, long);
 
 inline NiD3DVertexShader::NiD3DVertexShader(void* pkRenderer) : NiD3DShaderProgram(pkRenderer, 0)
 {
@@ -106,8 +102,6 @@ struct VertexShaderCreatorAsm
     virtual bool LoadShaderCode(const char* pcFileName, void*& pvCode, unsigned int& uiCodeSize, void*& pvConstants,
                                 void*& pvConstantsExtra, int bRecoverable);
 
-    void* CreateVertexShaderChecked(void* pvCode, void** phDecl, unsigned int uiUsage, void* pvConstants,
-                                    void* pvConstantsExtra, bool bSoftwareVP);
     NiD3DVertexShader* NiD3DShaderProgramCreatorAsm_CreateVertexShaderFromFile(const char* pcFileName, const char* pcShaderName, const char* pcEntryPoint,
                                     int iArg, void* hDecl, unsigned int uiUsage, bool bSoftwareVP, int bRecoverable);
 };
@@ -121,7 +115,7 @@ NiD3DVertexShader* VertexShaderCreatorAsm::NiD3DShaderProgramCreatorAsm_CreateVe
                                                         const char* pcEntryPoint, int iArg, void* hDecl,
                                                         unsigned int uiUsage, bool bSoftwareVP, int bRecoverable)
 {
-    NiD3DVertexShader* pkVertexShader = new NiD3DVertexShader(DAT_0126fa2c);
+    NiD3DVertexShader* pkVertexShader = new NiD3DVertexShader(NiD3DShaderProgramCreator::ms_pkD3DRenderer);
     if (!pkVertexShader)
         return 0;
 
@@ -135,10 +129,10 @@ NiD3DVertexShader* VertexShaderCreatorAsm::NiD3DShaderProgramCreatorAsm_CreateVe
         return 0;
     }
 
-    void* hShader = CreateVertexShaderChecked(pvCode, &hDecl, uiUsage, pvConstants, pvConstantsExtra, bSoftwareVP);
+    void* hShader = NiD3DShaderProgramCreator::CreateVertexHandle(pvCode, &hDecl, uiUsage, pvConstants, pvConstantsExtra, bSoftwareVP);
     if (!hShader)
     {
-        NiShaderFactory_ReportError(1, bRecoverable, "Failed CreateVertexShader call on %s\n", (long)pcShaderName);
+        NiShaderFactory_ReportError(1, bRecoverable, "Failed CreateVertexShader call on %s\n", pcShaderName);
         delete pkVertexShader;
         return 0;
     }
@@ -159,8 +153,6 @@ inline NiD3DPixelShader::NiD3DPixelShader(NiD3DRenderer* pkRenderer)
 {}
 
 namespace fnv_00e97c60 {
-extern void* DAT_0126fa2c;
-int NiShaderFactory_ReportError(int, int, const char*, long);
 
 struct ShaderCreatorAsmStub
 {
@@ -176,7 +168,6 @@ struct ShaderCreatorAsmStub
     virtual bool LoadShaderCode(const char* pcFileName, void*& pvCode, unsigned int& uiCodeSize, void*& pvA, void*& pvB,
                                 int iFlags);
 
-    GeometryRelatedType* CreateHandle(void* pvCode);
     NiD3DPixelShader* NiD3DShaderProgramCreatorAsm_CreatePixelShaderFromFile(const char* pcFileName, const char* pcShaderName, const char* pcEntryPoint,
                                        const char* pcShaderTarget, int bRecoverable);
 };
@@ -191,7 +182,7 @@ NiD3DPixelShader* ShaderCreatorAsmStub::NiD3DShaderProgramCreatorAsm_CreatePixel
                                                          const char* pcEntryPoint, const char* pcShaderTarget,
                                                          int bRecoverable)
 {
-    NiD3DPixelShader* pkShader = new NiD3DPixelShader(static_cast<NiD3DRenderer*>(DAT_0126fa2c));
+    NiD3DPixelShader* pkShader = new NiD3DPixelShader(reinterpret_cast<NiD3DRenderer*>(NiD3DShaderProgramCreator::ms_pkD3DRenderer));
     if (!pkShader)
         return 0;
 
@@ -205,10 +196,10 @@ NiD3DPixelShader* ShaderCreatorAsmStub::NiD3DShaderProgramCreatorAsm_CreatePixel
         return 0;
     }
 
-    GeometryRelatedType* hShader = CreateHandle(pvCode);
+    auto hShader = reinterpret_cast<GeometryRelatedType*>(NiD3DShaderProgramCreator::CreatePixelHandle(pvCode));
     if (!hShader)
     {
-        NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", (long)pcShaderName);
+        NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", pcShaderName);
         delete pkShader;
         return 0;
     }
@@ -222,8 +213,6 @@ NiD3DPixelShader* ShaderCreatorAsmStub::NiD3DShaderProgramCreatorAsm_CreatePixel
 }
 }  // namespace fnv_00e97c60
 
-extern void* DAT_0126fa2c;
-int NiShaderFactory_ReportError(int, int, const char*, long);
 struct Creator
 {
     virtual void f00();
@@ -246,7 +235,7 @@ struct Creator
 // pdb locals: uiConstantSize, hShader, pkPixelShader, pvCode, uiCodeSize, pvConstantData
 NiD3DPixelShader* Creator::NiD3DShaderProgramCreatorAsm_CreatePixelShaderFromBuffer(void* pvBuffer, void* uiBufferSize, void* pcShaderName, int d, int e, int bRecoverable)
 {
-    NiD3DPixelShader* shader = new NiD3DPixelShader(static_cast<NiD3DRenderer*>(DAT_0126fa2c));
+    NiD3DPixelShader* shader = new NiD3DPixelShader(reinterpret_cast<NiD3DRenderer*>(NiD3DShaderProgramCreator::ms_pkD3DRenderer));
     if (!shader)
         return 0;
     GeometryRelatedType* first;
@@ -259,10 +248,10 @@ NiD3DPixelShader* Creator::NiD3DShaderProgramCreatorAsm_CreatePixelShaderFromBuf
         delete shader;
         return 0;
     }
-    void* pShaderHandle = reinterpret_cast<NiD3DShaderProgramCreatorAsm*>(this)->CreateHandle(first);
+    void* pShaderHandle = NiD3DShaderProgramCreator::CreatePixelHandle(first);
     if (!pShaderHandle)
     {
-        NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", (long)pcShaderName);
+        NiShaderFactory_ReportError(1, bRecoverable, "Failed CreatePixelShader call on %s\n", pcShaderName);
         delete shader;
         return 0;
     }
@@ -273,8 +262,6 @@ NiD3DPixelShader* Creator::NiD3DShaderProgramCreatorAsm_CreatePixelShaderFromBuf
     shader->SetD3DPixelShader(static_cast<GeometryRelatedType*>(pShaderHandle));
     return shader;
 }
-
-int __cdecl NiShaderFactory_ReportError(int eError, int bRecoverable, const char* pcFormat, ...);
 
 struct VertexShaderCreatorHLSL
 {
@@ -292,8 +279,6 @@ struct VertexShaderCreatorHLSL
                                 unsigned int& uiCodeSize, void*& pvConstants, void*& pvConstantsExtra,
                                 int bRecoverable);
 
-    void* CreateVertexShaderChecked(void* pvCode, void** phDecl, unsigned int uiUsage, void* pvConstants,
-                                    void* pvConstantsExtra, bool bSoftwareVP);
     NiD3DVertexShader* NiD3DShaderProgramCreatorAsm_CreateVertexShaderFromBuffer(const char* pvBuffer, const char* uiBufferSize, const char* pcShaderName,
                                     const char* pcShaderTarget, const char* pcDefines, void* hDecl,
                                     unsigned int uiUsage, bool bSoftwareVP, int bRecoverable);
@@ -310,7 +295,7 @@ NiD3DVertexShader* VertexShaderCreatorHLSL::NiD3DShaderProgramCreatorAsm_CreateV
                                                          const char* pcDefines, void* hDecl, unsigned int uiUsage,
                                                          bool bSoftwareVP, int bRecoverable)
 {
-    NiD3DVertexShader* pkVertexShader = new NiD3DVertexShader(DAT_0126fa2c);
+    NiD3DVertexShader* pkVertexShader = new NiD3DVertexShader(NiD3DShaderProgramCreator::ms_pkD3DRenderer);
     if (!pkVertexShader)
         return 0;
 
@@ -324,7 +309,7 @@ NiD3DVertexShader* VertexShaderCreatorHLSL::NiD3DShaderProgramCreatorAsm_CreateV
         return 0;
     }
 
-    void* hShader = CreateVertexShaderChecked(pvCode, &hDecl, uiUsage, pvConstants, pvConstantsExtra, bSoftwareVP);
+    void* hShader = NiD3DShaderProgramCreator::CreateVertexHandle(pvCode, &hDecl, uiUsage, pvConstants, pvConstantsExtra, bSoftwareVP);
     if (!hShader)
     {
         NiShaderFactory_ReportError(1, bRecoverable, "Failed CreateVertexShader call on %s\n", pcShaderName);

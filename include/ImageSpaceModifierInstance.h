@@ -13,10 +13,11 @@ class ImageSpaceModifierInstance : public NiObject
     virtual ~ImageSpaceModifierInstance();
 
     // Slots 0 through 34 are inherited from NiObject.
-    virtual void vfn_8c();
-    virtual void vfn_90();
-    virtual ImageSpaceModifierInstanceForm* GetInstanceForm();
-    virtual void vf38(char* apBuffer);
+    // Win32 slots 35-37: false on the base, pure Apply, null except on a form.
+    virtual bool IsExpired() { return false; }
+    virtual void Apply() = 0;
+    virtual ImageSpaceModifierInstanceForm* GetInstanceForm() { return nullptr; }
+    virtual void PrintInfo(char* apBuffer) = 0;
 
     static float GetTime();
     bool IsFlagSet();

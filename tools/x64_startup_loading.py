@@ -13,6 +13,7 @@ def port_loading(source, path):
     IOManager(const IOManager&) = delete;
     IOManager& operator=(const IOManager&) = delete;
     bool AddTask(IOTask*);
+    bool ReuseTask(QueuedFile*, int priority, QueuedFile* parent, bool degraded, void (*update)(QueuedFile*, bool));
     bool AddTask(QIOTask* task) { return AddTask(reinterpret_cast<IOTask*>(task)); }
     void Post(IOTask*);
     void Cancel(IOTask*, void* owner = nullptr);
@@ -82,7 +83,7 @@ public:''')
     if path == 'src/staging/blk_00520000_od.cpp':
         # All these functions belong to the same coordinate -> task table.
         for start, end in (
-                ('struct FUN_00527e30\n{', 'extern "C" int __cdecl sprintf_s('),
+                ('struct FUN_00527e30\n{', '#include "../../include/ImageSpaceModifierInstanceTemp.h"'),
                 ('// These task-manager signatures are not declared', 'void __cdecl Deallocate(void* p);'),
                 ('struct FUN_00527c00 : public IOTask', 'struct FUN_00449f80_Class'),
                 ('struct FUN_00527e30_Alloc', 'extern unsigned int _data_011c16bc;'),
@@ -254,8 +255,6 @@ unsigned GetCellCornerFlags(TESObjectCELL* cell, MeshPoint point)
             '((FUN_004408d0_S*)g_modelLoader)->ModelLoader_AddBackgroundCloneReference(this);',
             'FnvStartup::QueueBackgroundClone(this, [](QueuedFile* job) { '
             'return static_cast<QueuedReference*>(job)->BackgroundClone(); });')
-        source = replace_region(source, 'class ModelLoader\n{', '// Retained: include/Model.h',
-                                '#include "fnv_model_loader.h"\n\n')
         source = replace_region(source, '// @fnv 0x00446500', '// If the NiPointer<QueuedFile>',
                                 '#include "fnv_queue_file_list.inl"\n\n')
         source = drop_functions(source, r'(?m)^(?:unsigned char IOTask::GetPriorityFromKey|void QueuedKF::DispatchToManager|'

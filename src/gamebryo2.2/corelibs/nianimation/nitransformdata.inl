@@ -1,19 +1,8 @@
-struct NiQuaternionConjugateValue
-{
-    float w, x, y, z;
-};
+#include "../../../../include/NiQuaternion.h"
 
-// Quaternion conjugation inferred from the PC instructions.
 // @fnv 0x00a6dc00
-// pdb: D3DXShader::Compiler::Abs | import.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiQuaternion::UnitInverse
-// pdb params: pInstr
-NiQuaternionConjugateValue __cdecl NiQuaternionConjugate(const NiQuaternionConjugateValue& value)
+// Unit inverse is conjugation; unlike Negate it preserves the scalar component.
+NiQuaternion NiQuaternion::UnitInverse(const NiQuaternion& value)
 {
-    NiQuaternionConjugateValue result;
-    result.w = value.w;
-    result.x = -value.x;
-    result.y = -value.y;
-    result.z = -value.z;
-    return result;
+    return NiQuaternion(value.m_fW, -value.m_fX, -value.m_fY, -value.m_fZ);
 }

@@ -9,6 +9,7 @@ class BSOrderedNode : public NiNode
 {
   public:
     using NiNode::NiNode;
+    bool IsEqual(NiObject* object) const override;
 
     void LoadBinary(NiStream& kStream) override;
     void SaveBinary(NiStream& kStream) override;

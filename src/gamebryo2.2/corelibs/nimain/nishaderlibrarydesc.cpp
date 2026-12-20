@@ -1,47 +1,18 @@
+#include "../../../../include/NiShaderLibraryDesc.h"
+#include "../../../../include/NiLayoutCheck.h"
 
-// src/gamebryo2.2/corelibs/nimain/nishaderlibrarydesc.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nishaderlibrarydesc.cpp).
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
-
-struct IndexedObjectCollection
-{
-    void* __thiscall NiShaderLibraryDesc_GetShaderDesc(int idx);
-};
+FNV_NI_LAYOUT_CHECK(LibraryDescSize, sizeof(NiShaderLibraryDesc), 0x48, 0x50);
+FNV_NI_LAYOUT_CHECK(LibraryDescArray, offsetof(NiShaderLibraryDesc, m_ppShaders), 0x3c, 0x40);
+FNV_NI_LAYOUT_CHECK(LibraryDescCount, offsetof(NiShaderLibraryDesc, m_usShaderCount), 0x44, 0x4c);
 
 // @fnv 0x00a9ffe0
-// src: XBOX_PDB 0x00a9ffe0
-void* __thiscall IndexedObjectCollection::NiShaderLibraryDesc_GetShaderDesc(int idx)
+void* NiShaderLibraryDesc::GetShaderDesc(unsigned index) const
 {
-    return (*(void***)((char*)this + 0x3C))[idx];
+    return m_ppShaders[index];
 }
 
-struct MyDesc
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    unsigned short unk44;
-
-    unsigned int NiShaderLibraryDesc_GetShaderCount();
-};
-
 // @fnv 0x00a9ffd0
-// src: XBOX_PDB 0x00a9ffd0
-// pdb: NiShaderLibraryDesc::GetShaderCount | NiShaderLibraryDesc.obj | debug, upstream name already matches, high
-unsigned int MyDesc::NiShaderLibraryDesc_GetShaderCount()
+unsigned NiShaderLibraryDesc::GetShaderCount() const
 {
-    return unk44;
+    return m_usShaderCount;
 }

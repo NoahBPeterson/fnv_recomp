@@ -126,9 +126,6 @@ bool FUN_00c20a60_shell::NiPSysRotationModifier_IsEqual(NiObject* pkObject)
 }
 
 extern int DAT_010bdaec;
-extern int DAT_011a946c;
-extern int DAT_011a9470;
-extern int DAT_011a9474;
 inline void* __cdecl operator new(unsigned int, void* p)
 {
     return p;
@@ -147,9 +144,7 @@ NiPSysRotationModifier* NiPSysRotationModifier_CreateObject()
         *(void**)pModifier = (void*)&DAT_010bdaec;
         pModifier->m_fInitialRotAngleVar = pModifier->m_fInitialRotAngle =
             pModifier->m_fInitialRotSpeedVar = pModifier->m_fInitialRotSpeed = 0.0f;
-        *reinterpret_cast<int*>(&pModifier->m_kInitialAxis.x) = DAT_011a946c;
-        *reinterpret_cast<int*>(&pModifier->m_kInitialAxis.y) = DAT_011a9470;
-        *reinterpret_cast<int*>(&pModifier->m_kInitialAxis.z) = DAT_011a9474;
+        pModifier->m_kInitialAxis = NiPoint3::UNIT_X;
         pModifier->m_bRandomInitialAxis = true;
         pModifier->m_bRandomRotSpeedSign = false;
         return pModifier;
@@ -659,9 +654,7 @@ inline NiPSysRotationModifier::NiPSysRotationModifier()
     m_fInitialRotSpeedVar = 0.0f;
     m_fInitialRotAngle = 0.0f;
     m_fInitialRotAngleVar = 0.0f;
-    *reinterpret_cast<int*>(&m_kInitialAxis.x) = DAT_011a946c;
-    *reinterpret_cast<int*>(&m_kInitialAxis.y) = DAT_011a9470;
-    *reinterpret_cast<int*>(&m_kInitialAxis.z) = DAT_011a9474;
+    m_kInitialAxis = NiPoint3::UNIT_X;
     m_bRandomInitialAxis = true;
     m_bRandomRotSpeedSign = false;
 }

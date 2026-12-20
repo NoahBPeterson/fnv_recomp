@@ -3,7 +3,7 @@
 
 void* __cdecl _NiMalloc_00aa1070(unsigned int a);
 void* __cdecl memmove(void* d, const void* s, unsigned int n);
-int __cdecl NiShaderFactory_ReportError(int a, int b, const char* c);
+#include "../../../../include/NiShaderError.h"
 
 // Allocates a buffer of size b, copies a into it, stores the pointer and size in c and d, and returns false with an error if a or b is zero.
 // @fnv 0x00e98370
@@ -33,7 +33,7 @@ extern "C" const char str_010f12a8[];
 
 extern "C" void* __cdecl FUN_00ec61c0(void* d, int v, unsigned int n);
 extern "C" void __cdecl _NiFree_00aa10f0(void* p);
-extern "C" bool __cdecl NiD3DShaderProgramFactory_ResolveShaderFileName(const char* pcOriginalName, char* pcTrueName, unsigned int uiStringLen);
+bool __cdecl NiD3DShaderProgramFactory_ResolveShaderFileName(const char* pcOriginalName, char* pcTrueName, unsigned int uiStringLen);
 
 extern "C" __declspec(dllimport) void* __stdcall CreateFileA(const char*, unsigned int, unsigned int, void*,
                                                              unsigned int, unsigned int, void*);
@@ -41,7 +41,6 @@ extern "C" __declspec(dllimport) unsigned int __stdcall GetFileSize(void*, unsig
 extern "C" __declspec(dllimport) int __stdcall ReadFile(void*, void*, unsigned int, unsigned int*, void*);
 extern "C" __declspec(dllimport) int __stdcall CloseHandle(void*);
 
-typedef int(__cdecl* FUN_00aa0020_4args)(int, int, const char*, const char*);
 
 // Resolves a file path, opens it, reads its entire contents into a newly allocated buffer, and returns the buffer and size via out parameters.
 // @fnv 0x00e981f0
@@ -71,14 +70,14 @@ bool __stdcall NiD3DShaderProgramCreatorObj_LoadShaderCodeFromFile(const char* p
 
     if (!NiD3DShaderProgramFactory_ResolveShaderFileName(pcFileName, szResolvedPath, 0x104))
     {
-        ((FUN_00aa0020_4args)NiShaderFactory_ReportError)(1, bRecoverable, str_010f1338, pcFileName);
+        NiShaderFactory_ReportError(1, bRecoverable, str_010f1338, pcFileName);
         return false;
     }
 
     hFile = CreateFileA(szResolvedPath, 0x80000000, 1, 0, 3, 0, 0);
     if (hFile == (void*)-1)
     {
-        ((FUN_00aa0020_4args)NiShaderFactory_ReportError)(1, bRecoverable, str_010f1628, szResolvedPath);
+        NiShaderFactory_ReportError(1, bRecoverable, str_010f1628, szResolvedPath);
         return false;
     }
 

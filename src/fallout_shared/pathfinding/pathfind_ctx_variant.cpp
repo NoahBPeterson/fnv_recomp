@@ -5,8 +5,6 @@
 #include "../../../include/NiMatrix3.h"
 #include "../../../include/PathingLocation.h"
 
-extern NiPoint3 DAT_011a9478;
-extern const NiPoint3 DAT_011a9484;
 extern const NiPoint3 DAT_011f426c;
 extern const float DAT_01032adc;
 extern const float DAT_01018204;
@@ -25,7 +23,7 @@ NiPoint3 __cdecl Pathing_ComputeInitialTangentForActor(float afHeading, PathingL
 {
     NiMatrix3 rotation6;
     rotation6.MakeZRotation(afHeading);
-    NiPoint3 forwardAxis = rotation6.operator*(DAT_011a9478);
+    NiPoint3 forwardAxis = rotation6.operator*(NiPoint3::UNIT_Y);
     PathingLocation start0(*aLocation);
     NiPoint3 origin20 = start0.FUN_005c3420();
     NiPoint3 goalId_ = origin20.FUN_00439e90(forwardAxis.ApplyScaled(DAT_01032adc));
@@ -33,7 +31,7 @@ NiPoint3 __cdecl Pathing_ComputeInitialTangentForActor(float afHeading, PathingL
     if (!FUN_006d7490(start0, goalId_, &first2, 0))
         goalId_ = first2.FUN_005c3420();
     NiPoint3 initial = goalId_.SubtractIntoVector(origin20);
-    NiPoint3 sideShape7 = initial.FUN_0053d1a0(DAT_011a9484).ApplyScaled(afRadius);
+    NiPoint3 sideShape7 = initial.CrossProduct(NiPoint3::UNIT_Z).ApplyScaled(afRadius);
     PathingLocation leftStartB(origin20.SubtractIntoVector(sideShape7), start0);
     PathingLocation leftEnd5(goalId_.SubtractIntoVector(sideShape7), start0);
     if (!Pathing_CheckLineOfSight(leftStartB, leftEnd5, &first2, 0))
@@ -57,7 +55,7 @@ NiPoint3 __cdecl Pathing_ComputeInitialTangentForActor(float afHeading, PathingL
     if (!FUN_006d7490(end19, goalId_, &endHitX, 0))
         return DAT_011f426c;
     NiPoint3 endDelta = goalId_.SubtractIntoVector(endOriginVal);
-    NiPoint3 endSide = endDelta.FUN_0053d1a0(DAT_011a9484).ApplyScaled(afRadius);
+    NiPoint3 endSide = endDelta.CrossProduct(NiPoint3::UNIT_Z).ApplyScaled(afRadius);
     PathingLocation endLeftEndA(endOriginVal.SubtractIntoVector(sideShape7), end19);
     PathingLocation endLeftStart6(goalId_.SubtractIntoVector(sideShape7), end19);
     if (!Pathing_CheckLineOfSight(endLeftEndA, endLeftStart6, &endHitX, 0))
@@ -67,7 +65,7 @@ NiPoint3 __cdecl Pathing_ComputeInitialTangentForActor(float afHeading, PathingL
     if (!Pathing_CheckLineOfSight(endRightStart4, endRightEnd2, &endHitX, 0))
         return DAT_011f426c;
     NiPoint3 directionX = endOriginVal.SubtractIntoVector(origin20);
-    float distance29 = directionX.FUN_00457910();
+    float distance29 = directionX.UnitizeGetLength();
     float i = directionX.DotProduct(forwardAxis);
     if (i < DAT_0106cbc8)
     {

@@ -1,4 +1,7 @@
+#include "../../../../include/NiSourceTexture.h"
+#include "../../../../include/NiSourceCubeMap.h"
 
+#include "NiShaderRTTI.h"
 #include <windows.h>
 #include <d3d9.h>
 
@@ -119,7 +122,7 @@ FnvTextureData* FnvTextureData::AllocateData(FnvTextureReference* texture)
     return this;
 }
 
-struct NiD3DShaderProgramCreator;
+class NiD3DShaderProgramCreator;
 
 extern int DAT_010f0a90;
 extern NiD3DShaderProgramCreator* DAT_0126fa3c;
@@ -183,12 +186,11 @@ void NiDX9DynamicTextureData::SetTextureLocked(bool v)
 }
 
 struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_0126f9f0;
 // @fnv 0x00e90550
 // src: COMMUNITY 0x00e90550
-GlobalObjectO2_00a7b610* NiDX9ErrorShader_GetRTTI()
+const NiRTTI* __cdecl NiDX9ErrorShader_GetRTTI()
 {
-    return &g_0126f9f0;
+    return &NiShaderTypes::NiDX9ErrorShader;
 }
 
 extern "C" void __cdecl NiD3DRenderState_InitShaderState();
@@ -560,7 +562,6 @@ void* S00e90a80::NiDX9TextureManager_NiDX9TextureManager(void* p)
     return this;
 }
 
-extern NiRTTI g_011f4454_arg1;
 
 struct Target
 {
@@ -659,7 +660,7 @@ int FUN_00e90d20_shell::NiDX9TextureManager_GetFormatFromTexture(NiObject* pkObj
     int* pk = *(int**)((char*)pkObj + 0x24);
     if (pk)
         return *(int*)((char*)pk + 0x24);
-    NiObject* pkCast = pkObj->DynamicCast(&g_011f4454_arg1);
+    NiObject* pkCast = pkObj->DynamicCast(&NiSourceTexture::ms_RTTI);
     if (pkCast && m_pk->Check(pkCast))
     {
         int* pk2 = *(int**)((char*)pkObj + 0x24);
@@ -2126,7 +2127,6 @@ FUN_00e909e0_cls* FUN_00e909e0_cls::NiDX9ErrorShader_NiDX9ErrorShader()
 namespace fnv_00e90b10 {
 
 
-extern NiRTTI DAT_011f444c;
 
 
 
@@ -2243,7 +2243,7 @@ void* FUN_00e90b10_shell::GetTextureData(Texture* pkTexture, bool* pbChanged, bo
     TexData* pkData = pkTexture->m_pTextureRendererData;
     if (!pkData)
     {
-        NiObject* pkSrc = pkTexture->DynamicCast(&DAT_011f444c);
+        NiObject* pkSrc = pkTexture->DynamicCast(&NiSourceTexture::ms_RTTI);
         if (pkSrc)
         {
             pkData = (TexData*)NiDX9SourceTextureData_Create(pkSrc, m_pOwnerShader);
@@ -3705,7 +3705,6 @@ struct FnvObject
     unsigned int m_unk1c;
     unsigned int m_unk20;
     FnvData* m_pUserData;
-    FnvObject* DynamicCast(const FnvRTTI* rtti);
 };
 
 struct FnvRenderGlobal
@@ -3810,7 +3809,6 @@ struct FnvRenderGlobal
 };
 
 extern FnvRenderGlobal* g_pFnvRenderGlobal;
-extern FnvRTTI g_kFnvDataRTTI;
 int NiDX9SourceTextureData_Create(void* a, void* b);
 
 struct FnvRendererOwner
@@ -3835,7 +3833,7 @@ bool FnvRendererOwner::IsObjectStatic(FnvObject* obj, void* arg2, void* arg3)
     FnvData* data = obj->m_pUserData;
     if (!data)
     {
-        FnvObject* found = obj->DynamicCast(&g_kFnvDataRTTI);
+        FnvObject* found = reinterpret_cast<FnvObject*>(reinterpret_cast<NiObject*>(obj)->DynamicCast(&NiSourceTexture::ms_RTTI));
         if (found)
             data = (FnvData*)NiDX9SourceTextureData_Create(found, m_pBinaryStream);
         else
@@ -5887,7 +5885,6 @@ struct FnvD3dDevice
     virtual void v9();
     virtual long __stdcall CreateTexture(unsigned a, unsigned b, unsigned c, int d, int e, int source);
 };
-extern "C" unsigned char DAT_011f4454;
 extern "C" unsigned char DAT_010ed37c;
 extern "C" unsigned char DAT_010ed4dc;
 extern "C" unsigned char DAT_011f4509;
@@ -6915,14 +6912,8 @@ static bool FnvIsPowerOfTwo(unsigned value)
 // pdb locals: eTex, ppkPixFmts, pkPersistentSrcRendererData, eD3DFmt, pkThis, spSrcPixels, pkDestFmt, kPrefs, pkSrcPixels, pcFilename, bSuccess, kSrcFmt, eD3DRet, kPrefsUncompressed, pkD3DTexture, dwTextureSize, pkFormatted, spDestructor
 FnvOutput* __cdecl NiDX9SourceTextureData_Create(FnvSource* source, FnvDevice* device)
 {
-    if (source)
-    {
-        for (FnvRttiNode* type = source->GetRTTI(); type; type = type->base)
-        {
-            if (type == (FnvRttiNode*)&DAT_011f4454)
-                return NiDX9SourceCubeMapData_Create(source, device);
-        }
-    }
+    if (source && reinterpret_cast<const NiObject*>(source)->IsKindOfType(&NiSourceCubeMap::ms_RTTI))
+        return NiDX9SourceCubeMapData_Create(source, device);
     void** deviceState = reinterpret_cast<DeviceFields*>(device)->formats;
     void* storage = Object_DispatchCommandFour(sizeof(FnvOutput));
     FnvOutput* output = storage ? new (storage) FnvOutput(source, device) : 0;

@@ -4,6 +4,7 @@
 
 class NiObjectNET;
 class NiAVObject;
+class NiAVObjectPalette;
 class NiQuatTransform;
 class NiColorA;
 class NiPoint3;
@@ -14,11 +15,20 @@ class NiBoolInterpolator;
 class NiInterpolator : public NiObject
 {
   public:
+    // PC read-only animation sentinels at 011A9424 and 011A9430.
+    static const NiPoint3 INVALID_POINT3;
+    static const NiColorA INVALID_COLOR;
+    static const unsigned char INVALID_BOOL; // PC 0109A914: 2 means unposed
+    static const float INVALID_FLOAT; // PC 0109A918: -FLT_MAX
+    static const NiQuaternion INVALID_QUATERNION; // PC 011F4208, initialized by 00FB5530
+
     NiInterpolator();
     virtual ~NiInterpolator();
 
-    virtual void LoadBinary(NiStream& arStream);
-    virtual void ProcessClone(CloningProcess& arCloning);
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void LoadBinary(NiStream& arStream) override;
 
     virtual bool UpdateTransform(float afTime, NiObjectNET* apTarget, NiQuatTransform& arValue);
     virtual bool UpdateColorA(float afTime, NiObjectNET* apTarget, NiColorA& arValue);
@@ -36,8 +46,8 @@ class NiInterpolator : public NiObject
     virtual void GetInterpolatorTimeRange(float& arBeginKeyTime, float& arEndKeyTime) const;
     virtual void SetActiveTimeRange(float afStartTime, float afEndTime);
     virtual NiInterpolator* CloneForTimeRange(float fStartTime, float fEndTime);
-    virtual bool IsPoseValue();
-    virtual bool IsTimeVarying();
+    virtual bool ResolveTargetObject(NiAVObjectPalette* pkPalette);
+    virtual bool SetUpDependencies();
     virtual bool AlwaysUpdate() const;
     virtual NiBoolInterpolator* IsNiBoolInterpolator() const;
 

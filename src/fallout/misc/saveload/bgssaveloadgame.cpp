@@ -8,6 +8,7 @@
 #undef LoadString
 #include "layout_support.h"
 #include "../../../../include/NiTPointerMap.h"
+#include "../../../../include/NiAVObject.h"
 #include "../../../../include/TESWorldSpace.h"
 #include "../../../../include/Actor.h"
 // TESWorldSpace supplies these shared classes; suppress the legacy header copies.
@@ -1396,7 +1397,6 @@ struct UpdateInfo
 struct Scene
 {
     void SetPosition(const NiPoint3*);
-    void Refresh();
     void Update(UpdateInfo&);
 };
 struct ScenePointer
@@ -1616,7 +1616,7 @@ void Reference::TESObjectREFR_SetLocationOnReference(NiPoint3* apPosition)
         {
             GetScene()->SetPosition(&fallbackX);
             UpdateScene(loaded->node.Get(), true);
-            loaded->node.Get()->Refresh();
+            reinterpret_cast<NiAVObject*>(loaded->node.Get())->UpdateProperties();
             UpdateInfo info(0.0f, false, false);
             loaded->node.Get()->Update(info);
         }

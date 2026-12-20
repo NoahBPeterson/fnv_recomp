@@ -1,4 +1,5 @@
 #include <cstring>
+#include "../../../../include/NiControllerTypes.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiGlobalStringTable.h"
 #include "../../../../include/NiControllerSequence.h"
@@ -1007,10 +1008,9 @@ struct FUN_00a34480_obj
     float m_f0c;
 };
 
-extern int DAT_011f36b4;
 
 
-// Walks the linked list from a2's V02() looking for DAT_011f36b4; if found, merges m_word24 into a2->m_word08, copies m_f28 to a2->m_f0c and calls AssignControllers.
+// Find NiInterpController in the RTTI chain before merging the controller settings.
 // The shared AddFromOld entry point returns void. Keep the original boolean
 // result in this free entry point while using the shared sequence layout.
 // @fnv 0x00a34480
@@ -1030,7 +1030,7 @@ bool __fastcall AddSequenceFromOld(NiControllerSequence* sequence, void*, void* 
             {
                 do
                 {
-                    if (cur == (FUN_00a34480_obj*)&DAT_011f36b4)
+                    if (static_cast<const void*>(cur) == &NiControllerTypes::Interp)
                     {
                         goto found;
                     }
@@ -2114,8 +2114,6 @@ struct Node31910
     int unk2c;
     unsigned int flags30;
 
-    Node31910* NiObjectNET_GetController(const void*);
-    void NiObjectNET_RemoveController(Node31910*);
     unsigned int FUN_00dbbc10();
 };
 struct NiSingleInterpControllerBase : Node31910
@@ -2174,7 +2172,7 @@ struct Entry31910
     unsigned short unk0e;
 };
 
-extern Rtti31910 DAT_011f36bc, DAT_011f36e4, NiDefaultAVObjectPalette_ms_RTTI, g_011f36ec; // src: XBOX_RETAIL_PDB 0x011f4a04 (old: DAT_011f4a04/g_011f4a04/resetPaletteRTTI)
+extern Rtti31910 NiDefaultAVObjectPalette_ms_RTTI;
 extern unsigned int DAT_011f36c8, DAT_011f36d0;
 extern const char* DAT_011f36c4;
 extern const char* DAT_011f36cc;
@@ -2299,9 +2297,11 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
     Node31910* root = (Node31910*)pkObjectPalette;
     bool spMorphController;
     spMorphController = false;
-    NiMultiTargetTransformController* ctrl = (NiMultiTargetTransformController*)target->NiObjectNET_GetController(&DAT_011f36bc);
+    auto* ctrl = reinterpret_cast<NiMultiTargetTransformController*>(
+        pkRoot->GetController(&NiControllerTypes::MultiTargetTransform));
     Retain31910((Node31910*)ctrl);
-    MorphController31910* pMorphCtrl = (MorphController31910*)target->NiObjectNET_GetController(&DAT_011f36e4);
+    auto* pMorphCtrl = reinterpret_cast<MorphController31910*>(
+        pkRoot->GetController(&NiControllerTypes::MultiTargetTread));
     Retain31910(pMorphCtrl);
     unsigned short uiMorphEntries = 0, usMorphTargetCount = 0;
     for (unsigned int i = 0; i < m_uiNumControlledBlocks; i++)
@@ -2351,7 +2351,7 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
             spMorphController = true;
             if (target == ((Owner31910*)m_pkOwnerManager)->root)
             {
-                target->NiObjectNET_RemoveController((Node31910*)ctrl);
+                pkRoot->RemoveController(reinterpret_cast<NiTimeController*>(ctrl));
                 Assign31910((Node31910*&)ctrl->m_spNext.m_pObject, ((Owner31910*)m_pkOwnerManager)->controller);
                 Assign31910(((Owner31910*)m_pkOwnerManager)->controller, (Node31910*)ctrl);
             }
@@ -2373,7 +2373,7 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
             spMorphController = true;
             if (target == ((Owner31910*)m_pkOwnerManager)->root)
             {
-                target->NiObjectNET_RemoveController(pMorphCtrl);
+                pkRoot->RemoveController(reinterpret_cast<NiTimeController*>(pMorphCtrl));
                 Assign31910((Node31910*&)pMorphCtrl->flags30, ((Owner31910*)m_pkOwnerManager)->controller);
                 Assign31910(((Owner31910*)m_pkOwnerManager)->controller, pMorphCtrl);
             }
@@ -2395,7 +2395,8 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
             Node31910* spTransformController = root->FindObject(&v);
             if (!spTransformController || ((*(Node31910**)&m_pkAccumulationRoot) == spTransformController && ((Owner31910*)m_pkOwnerManager)->skipAccum))
                 continue;
-            Node31910* z = spTransformController->NiObjectNET_GetController(&g_011f36ec);
+            auto* transformOwner = reinterpret_cast<NiAVObject*>(spTransformController);
+            auto* z = reinterpret_cast<Node31910*>(transformOwner->GetController(&NiControllerTypes::Transform));
             unsigned short s = FindTarget31910(ctrl, spTransformController);
             if (s == DAT_01096320)
             {
@@ -2409,7 +2410,7 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
                 spTransformController->flags30 |= 0x80;
             }
             if (spTransformController->name != DAT_011f36cc)
-                spTransformController->NiObjectNET_RemoveController(z);
+                transformOwner->RemoveController(reinterpret_cast<NiTimeController*>(z));
             Assign31910(entry.controller, (Node31910*)ctrl);
             entry.blend = (Blend31910*)&ctrl->m_pkBlendInterpolators[s];
             entry.blend->flags |= 1;

@@ -4,7 +4,7 @@
 #include "NiPoint3.h"
 
 class NiPlane;
-class NiStream;
+struct NiStream;
 class NiTransform;
 template <class T> class NiTPrimitiveArray;
 
@@ -23,11 +23,15 @@ class NiBound
     };
 
     NiBound();
-    NiBound(const NiBound& bound);
+    NiBound(const NiBound& bound) = default;
     static void* operator new[](size_t size);
     const NiBound& operator=(const NiBound& bound);
 
-    bool operator==(const NiBound& bound) const;
+    bool operator==(const NiBound& other) const
+    {
+        return m_kCenter.x == other.m_kCenter.x && m_kCenter.y == other.m_kCenter.y &&
+               m_kCenter.z == other.m_kCenter.z && m_fRadius == other.m_fRadius;
+    }
     bool IsDifferent(const NiBound& bound);
     bool __thiscall Object_HasEqualFloatComponents(const NiBound& bound);
 
@@ -47,7 +51,6 @@ class NiBound
     void ComputeFromPoints(int count, void* points);
     void ComputeFromPoints(int count, const NiPoint3* points);
     void ComputeBoundingSphere(unsigned int vertexCount, const NiPoint3* vertices);
-    void NiBound_Merge(const NiBound* pBound);
     void Update(void* data);
     void Update(void* data, void* transform);
     void Update(const NiBound& bound, const NiTransform& transform);

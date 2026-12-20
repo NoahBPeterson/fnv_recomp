@@ -16,6 +16,8 @@
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTPointerListBase.h"
 #include "../../include/TileShaderProperty.h"
+#include "../../include/NiTexture.h"
+#include "../../include/NiLayoutCheck.h"
 
 #include "../../include/Tile__FloatAction.h"
 #include "../../include/AutoMemContext.h"
@@ -3451,30 +3453,8 @@ struct RenderRect { float left,right,top,bottom; __forceinline RenderRect():left
 struct RenderColor { float r,g,b,a; void Scale(float); };
 struct RenderRTTI { void* name; RenderRTTI* parent; };
 extern RenderRTTI renderTriShapeRTTI;
-struct RenderTexture {
-    virtual void v0(); virtual void Destroy();
-    long refs;
-    virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13();
-    virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24(); virtual void v25();
-    virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31();
-    virtual void v32(); virtual void v33(); virtual void v34(); virtual void v35(); virtual void v36();
-    virtual unsigned int Width(); virtual unsigned int Height();
-    __forceinline void IncRefCount() { InterlockedIncrement(&refs); }
-    __forceinline void DecRefCount() { if (!InterlockedDecrement(&refs)) Destroy(); }
-};
-struct RenderPtr {
-    RenderTexture* object;
-    __forceinline RenderPtr(RenderTexture* p=0) { object=p; if(object) object->IncRefCount(); }
-    __forceinline RenderPtr(const RenderPtr& p) { object=p.object; if(object) object->IncRefCount(); }
-    __forceinline ~RenderPtr() { if(object) object->DecRefCount(); }
-    __forceinline operator RenderTexture*() const { return object; }
-    __forceinline RenderTexture* operator->() const { return object; }
-};
-__forceinline RenderTexture* RenderShaderTexture(TileShaderProperty* property) {
-    RenderTexture* result = reinterpret_cast<RenderTexture*>((NiTexture*)property->spTileTexture);
-    return result;
+__forceinline NiTexture* RenderShaderTexture(TileShaderProperty* property) {
+    return property->spTileTexture.m_pObject;
 }
 struct RenderData {
     int unk000,unk004; unsigned short vertexCount,unk00a,unk00c,flags;
@@ -3566,7 +3546,7 @@ struct RenderTile {
     int unk004; int unk008; int unk00c; int unk010; int unk014; int unk018; int unk01c; const char* name; int unk024;
     RenderTile* parent; RenderObject* model; unsigned int flags;
     unsigned char unk034; bool speechFailure; unsigned short unk036;
-    float textureScale; RenderPtr cachedTexture;
+    float textureScale; NiPointer<NiTexture> cachedTexture;
     float GetFloat(int); bool GetBool(int); RenderValue* GetValue(int); char* GetString(int);
     void Set(int,const char*,bool); void Set(int,float,bool); bool IsVisible();
     void Tile_DeleteModel(); void SetImageFlags(int); void UpdateChildrenPosition(); void Tile3D_UpdateNIF();
@@ -3585,6 +3565,8 @@ struct RenderTile {
     __forceinline const char* Name() { const char* result=name; return result; }
     bool Tile_UpdateTile(bool abClearUpdateFlags);
 };
+FNV_NI_LAYOUT_CHECK(RenderTile_scale, offsetof(RenderTile, textureScale), 0x38, 0x50);
+FNV_NI_LAYOUT_CHECK(RenderTile_texture, offsetof(RenderTile, cachedTexture), 0x3c, 0x58);
 extern bool renderVisibilityChanged;
 extern int renderUpdateCount;
 bool RenderResetTextures(); void RenderTextChanged(bool); void RenderQueue(RenderTile*);
@@ -3592,7 +3574,6 @@ RenderTile* RenderRoot();
 float RenderMenuWidth(); float RenderMenuHeight();
 float RenderAspect(); bool RenderWideMenu(void*);
 void RenderParseAtlas(const char*,const char*,BSStringT<char>*,RenderRect*);
-void TileImage_AddToTesTextures(const char*,float*,RenderPtr*,float,RenderPtr);
 struct RenderColorManager { bool GetColor(int,RenderColor&); static RenderColorManager* GetSingleton(); };
 static RenderPoint3 ZeroRenderPoint()
 {
@@ -3648,7 +3629,7 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
                 TileShaderProperty* varF9=varE9->GetProperty(3);
                 if (varF9) {
                     RenderTile* tileA=this;
-                    RenderPtr textureCheck9;
+                    NiPointer<NiTexture> textureCheck9(nullptr);
                     RenderValue* valueX2=GetValue(0xfcc);
                     void* extra11=0;
                     const char* var6c9=0;
@@ -3664,19 +3645,19 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
                             BSStringT<char> resolved4("");
                             const char* sheetName_=fallbackX ? g_011f3368.GetString() : GetString(0xff9);
                             RenderParseAtlas(sheetName_,GetString(0xfcc),&resolved4,&sheet_2);
-                            TileImage_AddToTesTextures(resolved4.String(),&tileA->textureScale,&textureCheck9,tileA->GetFloat(0xfb8),tileA->cachedTexture);
+                            TileImage::AddToTesTextures(resolved4.String(),tileA->textureScale,textureCheck9,tileA->GetFloat(0xfb8),tileA->cachedTexture);
                         }
                         if(!textureCheck9) {
-                            TileImage_AddToTesTextures(var6c9,&tileA->textureScale,&textureCheck9,tileA->GetFloat(0xfb8),tileA->cachedTexture);
+                            TileImage::AddToTesTextures(var6c9,tileA->textureScale,textureCheck9,tileA->GetFloat(0xfb8),tileA->cachedTexture);
                         }
                     }
                     if(textureCheck9) {
-                        varF9->SetTileTexture(reinterpret_cast<NiTexture*>((RenderTexture*)textureCheck9));
+                        varF9->SetTileTexture(textureCheck9.m_pObject);
                         if(GetBool(0xfb5)) varF9->TexClampMode=2; else varF9->TexClampMode=0;
                         float var4=GetFloat(0xfb8);
                         const char* pathY=GetString(0xfcc);
-                        float width2=(float)textureCheck9->Width();
-                        float heightSquaredX=(float)textureCheck9->Height();
+                        float width2=(float)textureCheck9->GetWidth();
+                        float heightSquaredX=(float)textureCheck9->GetHeight();
                         if(GetFloat(0xfb5)==-1.0) {
                             if(!pathY || !*pathY || (*pathY==' ' && !pathY[1])) {
                                 Set(0xfcd,width2,true); Set(0xfce,heightSquaredX,true);
@@ -3731,17 +3712,17 @@ bool RenderTile::Tile_UpdateTile(bool abClearUpdateFlags) {
                     if(GetFloat(0xfb5)!=0.0) propA->TexClampMode=2; else propA->TexClampMode=0;
                     float zoom=GetFloat(0xfb8);
                     if(GetFloat(0xfb5)==-1.0) {
-                        textureWidth4=RenderShaderTexture(propA)->Width()*(var4cVal/RenderShaderTexture(propA)->Height());
+                        textureWidth4=RenderShaderTexture(propA)->GetWidth()*(var4cVal/RenderShaderTexture(propA)->GetHeight());
                     } else if(zoom>=0.0) {
                         if(zoom==0.0) zoom=100.0f;
                         const char* path2=GetString(0xfcc);
                         if(!path2 || !*path2 || (*path2==' ' && !path2[1])) {
-                            textureWidth4=RenderShaderTexture(propA)->Width()*(zoom/100.0);
-                            textureHeight2=RenderShaderTexture(propA)->Height()*(zoom/100.0);
+                            textureWidth4=RenderShaderTexture(propA)->GetWidth()*(zoom/100.0);
+                            textureHeight2=RenderShaderTexture(propA)->GetHeight()*(zoom/100.0);
                         } else {
                             RenderTile* tile14=this;
-                            textureWidth4=RenderShaderTexture(propA)->Width()*(zoom/100.0)/tile14->TextureScale();
-                            textureHeight2=RenderShaderTexture(propA)->Height()*(zoom/100.0)/tile14->TextureScale();
+                            textureWidth4=RenderShaderTexture(propA)->GetWidth()*(zoom/100.0)/tile14->TextureScale();
+                            textureHeight2=RenderShaderTexture(propA)->GetHeight()*(zoom/100.0)/tile14->TextureScale();
                         }
                     } else { textureWidth4=widthX; textureHeight2=var4cVal; }
                 }

@@ -1,4 +1,6 @@
 #include "../../../include/NiQuaternion.h"
+#include "../../../include/TESImageSpace.h"
+#include "../../../include/TESObjectCELL.h"
 
 // src/fallout/ai/actor_o2_variant_od_oy_noo2_variant.cpp - flag-variant unit created 2026-10-24 by flag_proofs.py: contributor code for these functions matched byte for
 // byte only under /MT /Od /GS /EHsc /Gy /Oy- (unit src/fallout/ai/actor_o2_variant.cpp lists /MT /O2 /GS /EHsc /Gy). Declarations copied from that unit's skeleton; move the functions
@@ -7,6 +9,7 @@
 // src/fallout/ai/actor_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout/ai/actor.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 #include "../../../include/Actor.h"
+#include "../../../include/bhkForceController.h"
 #include "../../../include/MemoryManager.h"
 #include "../../../include/hkMemoryAllocator.h"
 #include "../../../include/hkMemoryRouter.h"
@@ -16,6 +19,7 @@
 #include "../../../include/NiTransform.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/NiMatrix3.h"
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
@@ -811,7 +815,6 @@ class NiPoint3T8
     NiPoint3T8 operator-(const NiPoint3T8& kPt) const;
     NiPoint3T8 operator*(float fScale) const;
     NiPoint3T8& operator*=(float fScale);
-    void Unitize();
     float x;
     float y;
     float z;
@@ -964,7 +967,6 @@ class EventT8
 };
 void __cdecl ImpactMixer_PlayCollisionSound(EventT8* arDataIn);
 void __cdecl bhkWorld_SetMotion(void* apObject, int aeType, int abRecurse, int abForce, int abAllowActivate);
-void __cdecl bhkForceController_RemoveForce(void* apObject);
 void __cdecl SetCollisionScale(void* pvNode, hkVector4T8* pkVelocity, float fScale, int iFlags);
 
 class AVOwnerT8
@@ -1359,7 +1361,7 @@ void RefT8::Actor_DoTrap(HitT8* apTrap, WeapT8* apTarget)
                 if (bKilled && this != g_pkPlayerT8)
                 {
                     bhkWorld_SetMotion(Get3D(), 1, 1, 0, 1);
-                    bhkForceController_RemoveForce(Get3D());
+                    bhkForceController_RemoveForce(reinterpret_cast<NiAVObject*>(Get3D()));
                     kMotionVelocity.Normalize3();
                     hkSimdRealT8 kScale(1024.0f);
                     kSource.AddMul4(kScale, kMotionVelocity);
@@ -1376,7 +1378,7 @@ void RefT8::Actor_DoTrap(HitT8* apTrap, WeapT8* apTarget)
                     {
                         NiPoint3T8 kImpulse;
                         FUN_00458620(kImpulse, kMotionVelocity);
-                        kImpulse.Unitize();
+                        FnvMath::UnitizeComponents(kImpulse.x, kImpulse.y, kImpulse.z);
                         kImpulse *= fPushBack;
                         pkProj->ApplyImpulse(kImpulse, 0.5f);
                     }
@@ -1403,7 +1405,6 @@ struct ImpactPoint
     ImpactPoint();
     ImpactPoint operator-(const ImpactPoint&) const;
     ImpactPoint operator*(float) const;
-    void Normalize();
 };
 // FUN_008a4af0 v04 - pack types used directly; shells only for callees the pack does not declare
 struct GhostH
@@ -1763,7 +1764,7 @@ void HostShell::Actor_HitMeAlt(ParamObj* apAttacker, float afDamage, float afBlo
     }
     ImpactPoint direction;
     direction = target - origin;
-    direction.Normalize();
+    FnvMath::UnitizeComponents(direction.x, direction.y, direction.z);
     int part = 0;
     if (manager)
     {
@@ -1833,7 +1834,7 @@ void HostShell::Actor_HitMeAlt(ParamObj* apAttacker, float afDamage, float afBlo
             {
                 direction.x = (float)(direction.x + 1.0);
                 direction.y = (float)(direction.y + 1.0);
-                direction.Normalize();
+                FnvMath::UnitizeComponents(direction.x, direction.y, direction.z);
                 ImpactPoint impulse = direction * primary;
                 ImpactVector worldImpulse;
                 ConvertImpact(&worldImpulse, &impulse);
@@ -1864,7 +1865,6 @@ class NiPoint3H
     NiPoint3H operator-(const NiPoint3H& kPt) const;
     NiPoint3H& operator*=(float fScalar);
     NiPoint3H& operator+=(const NiPoint3H& kPt);
-    void Unitize();
 };
 extern const NiPoint3H g_kZeroH;
 
@@ -2470,7 +2470,6 @@ class HitDataH
 
 float __cdecl RemapValueBySettings(float fForce, bool bActor);
 float __cdecl BSMAX_00404010(float a, float b);
-void __cdecl bhkForceController_RemoveForce(HavokObjectH* apObject);
 void __cdecl bhkWorld_SetMotion(HavokObjectH* apObject, int aeType, int abRecurse, int abForce, int abAllowActivate);
 void __cdecl NI2HK(hkVector4H* arhkTran, const NiPoint3H* arNiTran);
 void __cdecl SetCollisionScale(HavokObjectH* pkObject, hkVector4H* pkImpulse, float fImpulse, HitDataH* pkHit);
@@ -2630,7 +2629,7 @@ void ActorH::Actor_DoWeaponKillForce(HitDataH* apData)
                 if (bActorSource)
                 {
                     kWorldPosition = apData->m_kRotationMatrix.GetForward();
-                    kWorldPosition.Unitize();
+                    FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
                     kWorldPosition *= 2048.0f;
                     kWorldPosition += apData->m_kHitPos;
                 }
@@ -2639,7 +2638,7 @@ void ActorH::Actor_DoWeaponKillForce(HitDataH* apData)
                     if (pk3D)
                         kTo = pk3D->GetObjectByName(GetTorsoNodeName(0)).GetWorldTranslate();
                     kWorldPosition = kFrom - kTo;
-                    kWorldPosition.Unitize();
+                    FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
                     kWorldPosition += apData->m_kRotationMatrix.GetForward();
                     kWorldPosition *= 1024.0f;
                     kWorldPosition += kFrom;
@@ -2670,7 +2669,7 @@ void ActorH::Actor_DoWeaponKillForce(HitDataH* apData)
                         }
                     }
                 }
-                bhkForceController_RemoveForce(pkObject);
+                bhkForceController_RemoveForce(reinterpret_cast<NiAVObject*>(pkObject));
                 bhkWorld_SetMotion(pkObject, 1, 1, 0, 1);
                 TargetInfoH kInfo(0.0f, 0, 0);
                 pkObject->SetTargetInfo(&kInfo);
@@ -2687,7 +2686,6 @@ struct xP3
     xP3();
     float x, y, z;
     xP3 operator+(const xP3&) const;
-    void Unitize_004a0c10();
 };
 struct xMat
 {
@@ -3022,7 +3020,7 @@ float xActor::Actor_GetVATSAreaFree(int apTarget, float afAngle)
     xMat MAT;
     MAT.FUN_004a0c90(FUN_2bc(0) + afAngle);
     MAT.NiMatrix3_GetCol(1, DIR);
-    DIR.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(DIR.x, DIR.y, DIR.z);
     float DIST = xg_1022958;
     xP3 END = POS + xFUN_004a3760(DIST, DIR);
     bool HIT = false;
@@ -3068,7 +3066,6 @@ struct xP3
     xP3 operator-(const xP3&) const;
     float FUN_00457990() const;
     xP3* FUN_006815c0();
-    void Unitize_004a0c10();
 };
 struct xMat
 {
@@ -3415,7 +3412,7 @@ float xActor::Actor_GetVATSTargetVisible(xActor* apTarget, float afAngle)
     xMat MAT;
     MAT.FUN_004a0c90(FUN_2bc(0) + afAngle);
     MAT.NiMatrix3_GetCol(1, DIR);
-    DIR.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(DIR.x, DIR.y, DIR.z);
     xP3 TPOS = *apTarget->FUN_1d0()->NiAVObject_GetWorldBound()->FUN_006815c0();
     bool DONE = false;
     float RESULT = 0.0f;
@@ -4589,14 +4586,6 @@ struct kPA
 {
     kPA2* FUN_0045cd60();
 };
-struct kU2
-{
-    int FUN_00500940();
-};
-struct kU
-{
-    kU2* TESObjectCELL_GetUsableImageSpace();
-};
 struct kCell
 {
     bool IsFlag8Set();
@@ -4606,7 +4595,6 @@ struct kProc
     void FUN_0063c8f0();
 };
 kProc* __stdcall FUN_0046dd00(void* p);
-void __cdecl BSShaderManager_SetImageSpaceParameters(int apParamData);
 
 struct kActor
 {
@@ -4616,7 +4604,6 @@ struct kActor
     int TESObjectCELL_GetMusicType(int apLoc);
     kPA* TESObjectCELL_GetbhkWorld();
     void* TESObjectCELL_GetClimate(int a);
-    kU2* TESObjectCELL_GetUsableImageSpace();
     kCell* FUN_0054ddd0();
     int FUN_00544c30();
     int FUN_00544c60();
@@ -6128,7 +6115,8 @@ void kSelf::PlayerCharacter_SetParentCell(kActor* apCell)
             v494();
         DAT_011c3b3c->UpdateRelationStates(0);
         FUN_0046dd00(apCell->TESObjectCELL_GetClimate(0))->FUN_0063c8f0();
-        BSShaderManager_SetImageSpaceParameters(apCell->TESObjectCELL_GetUsableImageSpace()->FUN_00500940());
+        TESImageSpace* image = reinterpret_cast<TESObjectCELL*>(apCell)->GetUsableImageSpace();
+        ::BSShaderManager_SetImageSpaceParameters(&image->Data);
         kCell* cell = apCell->FUN_0054ddd0();
         bool found = false;
         m79c = 0;

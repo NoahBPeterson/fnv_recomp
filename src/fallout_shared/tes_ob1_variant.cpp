@@ -2902,7 +2902,6 @@ extern GlobalObject_0045cf30 g_011c3d40;
 void __cdecl FUN_0058eeb0(WS458200_Quest*);
 void __cdecl FUN_007043c0();
 void __cdecl Interface_SetRootMapSpace(WS458200_World*);
-void __cdecl BSShaderManager_SetUseNoiseMap(bool);
 struct WS458200_Shell
 {
     int unk00;
@@ -3502,91 +3501,26 @@ struct FUN_004573f0_shell : public TES
     bool TES_GetLandNormal(const NiPoint3* pos, NiPoint3* normal, int flags);
 };
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-extern const double DAT_01012060;
-
-inline void NiAVObject::IncRefCount()
-{
-    InterlockedIncrement(reinterpret_cast<long volatile*>(&m_uiRefCount));
-}
-inline void NiAVObject::DecRefCount()
-{
-    if (InterlockedDecrement(reinterpret_cast<long volatile*>(&m_uiRefCount)) == 0)
-        DeleteThis();
-}
-template <class T> inline NiPointer<T>::NiPointer() : m_pObject(0)
-{
-    if (m_pObject != 0)
-        m_pObject->IncRefCount();
-}
-template <class T> inline NiPointer<T>::~NiPointer()
-{
-    if (m_pObject != 0)
-        m_pObject->DecRefCount();
-}
-inline float BSTempNode::UpdateTime(float f)
-{
-    float delta = time != DAT_01012060 ? f - time : time;
-    time = f;
-    return delta;
-}
-inline NiAVObject* BSTempNode::GetChild(unsigned int i)
-{
-    NiAVObject* const& entry = m_kChildren.m_pBase[i].m_pObject;
-    {
-        NiAVObject* item = entry;
-        return item;
-    }
-}
-inline void BSTempNode::SetTime(float f)
-{
-    time = f;
-    if (time < DAT_01012060)
-        time = 0.0f;
-}
-inline bool BSTempNode::Expired() const
-{
-    return time == DAT_01012060;
-}
-__forceinline bool IsKindOfType(const NiRTTI* target, const NiAVObject* object)
-{
-    const NiRTTI* rtti = object->GetRTTI();
-    while (rtti)
-    {
-        if (rtti == target)
-            return true;
-        rtti = rtti->m_pkBaseRTTI;
-    }
-    return false;
-}
-__forceinline BSTempNode* CastNode(NiAVObject* object)
-{
-    if (!object)
-        return 0;
-    return IsKindOfType(reinterpret_cast<const NiRTTI*>(&g_01202e00), object) ? static_cast<BSTempNode*>(object) : 0;
-}
 // @fnv 0x00c44ed0
-// src: XBOX_PDB 0x00c44ed0
-// pdb: BSTempNodeManager::RemoveExpired | BSTempNodeManager.obj | retail, upstream name already matches, high
-// pdb params: afTime
-// pdb locals: I, fdelta, spTempAVObject, pav, ptn
-void BSTempNode::BSTempNodeManager_RemoveExpired(float afTime)
+// pdb: BSTempNodeManager::RemoveExpired | BSTempNodeManager.obj
+void BSTempNodeManager::RemoveExpired(float time)
 {
-    NiPointer<NiAVObject> spRemoved;
-    float delta = UpdateTime(afTime);
+    const float elapsed = lastUpdate == 0.0f ? 0.0f : time - lastUpdate;
+    lastUpdate = time;
+
+    // PC walks the occupied range backwards, retaining the last removed child
+    // until the next removal or the end of this pass.
+    NiPointer<NiAVObject> removed;
+    for (unsigned index = m_kChildren.m_usSize; index != 0;)
     {
-        unsigned int i = m_kChildren.m_usSize;
-        while (i--)
-        {
-            NiAVObject* object = GetChild(i);
-            BSTempNode* child = CastNode(object);
-            if (child)
-            {
-                child->SetTime(child->time - delta);
-                if (child->Expired())
-                    RemoveNthObject2(i, &spRemoved.m_pObject);
-            }
-        }
+        NiAVObject* object = m_kChildren.m_pBase[--index].m_pObject;
+        if (!object || !object->IsKindOfType(&BSTempNode::ms_kRTTI))
+            continue;
+        auto* child = static_cast<BSTempNode*>(object);
+        child->fTime -= elapsed;
+        if (child->fTime < 0.0f)
+            child->fTime = 0.0f;
+        if (child->fTime == 0.0f)
+            RemoveNthObject2(index, &removed.m_pObject);
     }
 }

@@ -1523,8 +1523,8 @@ void ImpactMixer_PlayFootstep(FootstepActor* apRef, int aiFootType)
     {
         NiPoint3 delta = reinterpret_cast<const NiPoint3&>(GetAudioListener(BSAudio::BSAudio_QInstance())->GetPosition());
         delta.Subtract(firstPerson);
-        armor = delta.FUN_00457990();
-        if (delta.FUN_00457990() > distance)
+        armor = delta.ComputeMagnitude();
+        if (delta.ComputeMagnitude() > distance)
             return;
     }
     if (apRef->IsActor())
@@ -1739,8 +1739,8 @@ void __cdecl ImpactMixer_PlayJump(TESObjectREFR* apRefr)
     {
         NiPoint3 vec = reinterpret_cast<const NiPoint3&>(GetAudioListener(BSAudio::BSAudio_QInstance())->GetPosition());
         vec.Subtract(pos20);
-        distBX = vec.FUN_00457990();
-        if (scale2 < vec.FUN_00457990())
+        distBX = vec.ComputeMagnitude();
+        if (scale2 < vec.ComputeMagnitude())
             return;
     }
     if (((FootstepActor*)apRefr)->IsActor())

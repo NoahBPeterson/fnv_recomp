@@ -1,3 +1,5 @@
+#include "../../include/BSShaderLevels.h"
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/NiPointer.h"
 // bsshader/particleshader.cpp: ParticleShader, ShaderState (12 functions)
@@ -23,8 +25,6 @@ extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 #pragma intrinsic(memcpy)
 
 inline NiUpdateData::NiUpdateData() {}
-inline NiBound::NiBound(const NiBound& bound)
-    { memcpy(this, &bound, sizeof(*this)); }
 // Returns the cached particle count, computing it from the renderer level (26, or 78 when level >= 2) if not yet set.
 // @fnv 0x00ba52d0
 // pdb: ParticleShader::GetNumParticles | ParticleShader.obj | debug, call graph, medium
@@ -33,7 +33,7 @@ unsigned int ParticleShader::GetShaderParticleCount()
     register unsigned int count = fnv_particle_shader_particle_count;
     if (count == 0)
     {
-        count = 26 + (fnv_particle_shader_renderer_level < 2 ? 0 : 52);
+        count = 26 + (BSShaderLevels::renderer < 2 ? 0 : 52);
         fnv_particle_shader_particle_count = count;
     }
     return count;
@@ -86,13 +86,12 @@ void* __fastcall AssignNiD3DPass(void* pThis, int, void* param)
     return pThis;
 }
 
-extern "C" void* ParticleShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012003f8 (old: g_012003f8)
 
 // @fnv 0x00ba5730
 // src: XBOX_PDB 0x00ba5730
-void* __cdecl ParticleShader_GetRTTI()
+const NiRTTI* __cdecl ParticleShader_GetRTTI()
 {
-    return &ParticleShader_ms_RTTI;
+    return &NiShaderTypes::ParticleShader;
 }
 
 struct FUN_00ba6ce0_shell
@@ -331,7 +330,6 @@ struct MapPointer
 };
 extern float scaleAdjustment;
 extern "C" unsigned int fnv_particle_shader_particle_count;
-extern "C" int fnv_particle_shader_renderer_level;
 struct ShaderState
 {
     int field00;
@@ -431,7 +429,7 @@ void ShaderState::ParticleShader_CreateConstantMaps()
         field34.ptr->add("Scale Adjustment", 0x10000007, 0, 14, 1, "", 16, 4, &scaleAdjustment, 0);
         field34.ptr->add("fVars", 0x10000009, 0, 4, 5, "", 80, 4, &field84, 0);
         if (!fnv_particle_shader_particle_count)
-            fnv_particle_shader_particle_count = fnv_particle_shader_renderer_level >= 2 ? 78 : 26;
+            fnv_particle_shader_particle_count = BSShaderLevels::renderer >= 2 ? 78 : 26;
         field34.ptr->add("particle data", 0x10000009, 0, 18, fnv_particle_shader_particle_count * 3, "",
                          fnv_particle_shader_particle_count * 48, 4, field70, 0);
     }
@@ -658,7 +656,6 @@ struct Q64_Pt2
     float y;
 };
 extern Q64_Pool DAT_011f6238;
-extern int DAT_011f91c0;
 extern unsigned int DAT_012003ec;
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 
@@ -912,13 +909,13 @@ using ::NiPointer;
 // pdb locals: pnewGeometry, inumparticles, ptex, ptriangleIndices, pnewShapeData, pdata, pvertex, inumTriangles, bound, inumVertices, pprop, i, itri, usvert
 NiObject* __cdecl ParticleShader_GetParticleGeometry()
 {
-    if (!DAT_011f91c0)
+    if (!BSShaderLevels::renderer)
         return 0;
     if (DAT_012003f4)
         return reinterpret_cast<NiObject*>(DAT_012003f4);
 
     if (!DAT_012003ec)
-        DAT_012003ec = 0x1a + (DAT_011f91c0 < 2 ? 0 : 0x34);
+        DAT_012003ec = 0x1a + (BSShaderLevels::renderer < 2 ? 0 : 0x34);
     unsigned short n = (unsigned short)DAT_012003ec;
     unsigned int tris = (unsigned short)(n * 2);
     unsigned short nv = (unsigned short)(n * 4);
@@ -1127,7 +1124,7 @@ FUN_00ba53f0::FUN_00ba53f0(NiD3DVertexDeclaration* apVertexDeclaration)
     unsigned int count = fnv_particle_shader_particle_count;
     if (!count)
     {
-        count = fnv_particle_shader_renderer_level >= 2 ? 78 : 26;
+        count = BSShaderLevels::renderer >= 2 ? 78 : 26;
         fnv_particle_shader_particle_count = count;
     }
     particles = new Particle[count];

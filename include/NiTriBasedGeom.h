@@ -9,22 +9,24 @@ class NiShadeProperty;
 class NiTriBasedGeom : public NiGeometry
 {
   public:
+    NiTriBasedGeom() throw();
     NiTriBasedGeom(NiTriBasedGeomData* data) throw();
     virtual ~NiTriBasedGeom();
 
-    virtual const NiRTTI* GetRTTI() const;
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* pkStrings);
-    virtual NiTriBasedGeom* IsTriBasedGeometry() const;
-    virtual void ReplaceModelData(NiGeometryData* data);
-    virtual void GetTrianglePoints(unsigned short triangle, NiPoint3** a, NiPoint3** b, NiPoint3** c);
+    const NiRTTI* GetRTTI() const override;
+    NiTriBasedGeom* IsTriBasedGeometry() const override { return const_cast<NiTriBasedGeom*>(this); }
+    void GetViewerStrings(NiViewerStringsArray* pkStrings) override;
 
-    void CopyMemberData(NiTriBasedGeom* source, CloningProcess* process);
+    // PC slots 19, 20 and 57 forward to NiGeometry through distinct thunks.
+    // Slots 21-23 inherit the same behavior. Slot 60 is pure here.
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    void ReplaceModelData(NiGeometryData* data) override;
+    virtual void GetTrianglePoints(unsigned short triangle, NiPoint3** a, NiPoint3** b, NiPoint3** c) = 0;
+
+    void CopyMemberData(NiTriBasedGeom* dest, CloningProcess* process);
     unsigned short GetTriangleCount();
+    unsigned short GetActiveTriangleCount();
     void SetNumberOfVertices(unsigned short count);
     unsigned short GetNumberOfVertices();
     NiTriBasedGeom* IsTriBasedGeom();

@@ -148,7 +148,7 @@ void BGSPrimitiveBox::NormalizeRadii(NiPoint3& radii)
         bound.SetCenterAndRadius(NiPoint3::ZERO, radius);
         m_kGeometry->SetModelBound(bound);
         static_cast<NiAVObject*>(m_pController)->Update(kUpdateData);
-        m_kGeometry->UpdateSceneObject();
+        m_kGeometry->NiAVObject::UpdateProperties();
         m_pController->UpdateWorldBound();
     }
 }
@@ -217,7 +217,7 @@ void BGSPrimitiveBox::Build()
     {
         m_pController = new BSFadeNode;
         static_cast<NiAVObject*>(m_pController)->SetName(NiFixedString("Box"));
-        m_pController->UpdateSceneObject();
+        m_pController->NiAVObject::UpdateProperties();
     }
 }
 
@@ -412,10 +412,8 @@ FUN_00c335d0* FUN_00c33730_shell::BSOcclusionPlane_CreateClone(CloningProcess& a
 
 namespace fnv_00c36330 {
 
-// The shared OBB has no clone/copy declarations yet.
 struct MultiBoundOBBClone : public BSMultiBoundOBB
 {
-    void CopyTo(BSMultiBoundOBB* pkDest, CloningProcess& kCloning);
     BSMultiBoundOBB* Clone(CloningProcess& arCloneData);
 };
 
@@ -426,16 +424,15 @@ struct MultiBoundOBBClone : public BSMultiBoundOBB
 BSMultiBoundOBB* MultiBoundOBBClone::Clone(CloningProcess& arCloneData)
 {
     BSMultiBoundOBB* pkObject = new BSMultiBoundOBB;
-    CopyTo(pkObject, arCloneData);
+    CopyMembers(pkObject, arCloneData);
     return pkObject;
 }
 }  // namespace fnv_00c36330
 
 namespace fnv_00c37ee0 {
 
-struct MultiBoundAABBCloneHelper
+struct MultiBoundAABBCloneHelper : public BSMultiBoundAABB
 {
-    void FUN_00c37f70(BSMultiBoundAABB* pkDest, CloningProcess& kCloning);
     BSMultiBoundAABB* BSMultiBoundAABB_CreateClone(CloningProcess& arCloneData);
 };
 
@@ -447,7 +444,7 @@ struct MultiBoundAABBCloneHelper
 BSMultiBoundAABB* MultiBoundAABBCloneHelper::BSMultiBoundAABB_CreateClone(CloningProcess& arCloneData)
 {
     BSMultiBoundAABB* pkObject = new BSMultiBoundAABB;
-    FUN_00c37f70(pkObject, arCloneData);
+    CopyMembers(pkObject, arCloneData);
     return pkObject;
 }
 }  // namespace fnv_00c37ee0
@@ -870,22 +867,12 @@ void BSMultiBoundAABB::GetNiBound(Vec4* aBound)
     }
 }
 
-namespace fnv_00c4f9b0 {
-
-struct FUN_00c4f9b0_class : BSMultiBoundShape
-{
-    void CopyMembersStreamWithField(NiObject*, void*);
-};
-// Calls NiObject::CopyMembersStream on pDest with pArg, then copies m08 into pDest->m08.
 // @fnv 0x00c4f9b0
-void FUN_00c4f9b0_class::CopyMembersStreamWithField(NiObject* pDest, void* pArg)
+void BSMultiBoundShape::CopyMembers(BSMultiBoundShape* target, CloningProcess& cloning)
 {
-    int tmp;
-    NiObject::CopyMembersStream((unsigned int)pDest, pArg);
-    tmp = m_uiShapeType;
-    static_cast<BSMultiBoundShape*>(pDest)->m_uiShapeType = tmp;
+    NiObject::CopyMemberData(target, cloning);
+    target->m_uiShapeType = m_uiShapeType;
 }
-}  // namespace fnv_00c4f9b0
 
 struct TCEq
 {
@@ -1174,20 +1161,15 @@ MultiBoundOBBInitialization* MultiBoundOBBInitialization::Initialize(int aiArg1,
     return this;
 }
 
-struct MultiBoundOBBCopy : public BSMultiBoundOBB
-{
-    void CopyBase(MultiBoundOBBCopy*, int);
-    void CopyTo(MultiBoundOBBCopy*, int);
-};
-// Calls FUN_00c37f70 on the passed Holder and then copies this object's fld into it.
 // @fnv 0x00c363c0
-// pdb: BSMultiBoundAABB::CopyMembers | BSMultiBoundAABB.obj | retail, call graph, low
 // pdb note: debug build links it to BSMultiBoundOBB::CopyMembers
 // pdb params: pDest, arCloneData
-void MultiBoundOBBCopy::CopyTo(MultiBoundOBBCopy* apTarget, int b)
+void BSMultiBoundOBB::CopyMembers(BSMultiBoundOBB* target, CloningProcess& cloning)
 {
-    CopyBase(apTarget, b);
-    reinterpret_cast<Data9&>(apTarget->unk24) = reinterpret_cast<const Data9&>(unk24);
+    BSMultiBoundAABB::CopyMembers(target, cloning);
+    for (unsigned row = 0; row != 3; ++row)
+        for (unsigned column = 0; column != 3; ++column)
+            target->axis[row][column] = axis[row][column];
 }
 
 struct MultiBoundOBBEquality : public BSMultiBoundOBB
@@ -1211,21 +1193,14 @@ bool MultiBoundOBBEquality::Equals(MultiBoundOBBEquality* apObject)
     return ret;
 }
 
-// Copy support missing from the shared declaration; all state is inherited.
-struct MultiBoundAABBCopy : public BSMultiBoundAABB
-{
-    void CopyMembersStreamWithField(BSMultiBoundAABB* target, int process);
-    void CopyTo(BSMultiBoundAABB* target, int process);
-};
-
 // @fnv 0x00c37f70
 // pdb: BSMultiBoundAABB::CopyMembers | BSMultiBoundAABB.obj | debug, call graph, medium
 // pdb params: pDest, arCloneData
-void MultiBoundAABBCopy::CopyTo(BSMultiBoundAABB* apTarget, int b)
+void BSMultiBoundAABB::CopyMembers(BSMultiBoundAABB* target, CloningProcess& cloning)
 {
-    CopyMembersStreamWithField(apTarget, b);
-    apTarget->SetGridPosition(Center);
-    reinterpret_cast<NiPoint3&>(apTarget->HalfExtents) = reinterpret_cast<const NiPoint3&>(HalfExtents);
+    BSMultiBoundShape::CopyMembers(target, cloning);
+    target->SetGridPosition(Center);
+    target->HalfExtents = HalfExtents;
 }
 
 // Copies the portal fields into the target portal.
@@ -1236,7 +1211,6 @@ void BSPortal::CopyFields(BSPortal* apTarget, int aiUnused)
     apTarget->m_100 = this->m_100;
 }
 
-// Calls CopyMembersStreamWithField with a2, invokes Real on _m0C, then reads and rewrites _m18 with its own value.
 // @fnv 0x00c4fbc0
 // src: XBOX_PDB 0x00c4fbc0
 // pdb: BSMultiBoundSphere::CreateClone | BSMultiBoundSphere.obj | retail, object-file run extension, low
@@ -1245,10 +1219,9 @@ void BSPortal::CopyFields(BSPortal* apTarget, int aiUnused)
 // pdb locals: pobj
 void BSMultiBoundSphere::CopyMembers_00c4fbc0(BSMultiBoundSphere* a1, CloningProcess& a2)
 {
-    reinterpret_cast<fnv_00c4f9b0::FUN_00c4f9b0_class*>(this)->CopyMembersStreamWithField(a1, &a2);
-    a1->SetGridPosition(reinterpret_cast<const NiPoint3&>(Center));
-    float f = Radius;
-    a1->Radius = f;
+    BSMultiBoundShape::CopyMembers(a1, a2);
+    a1->SetGridPosition(Center);
+    a1->Radius = Radius;
 }
 
 struct MultiBoundSphereVector : public BSMultiBoundSphere
@@ -1297,7 +1270,7 @@ void BGSPrimitivePlane::Build()
 {
     m_pController = new BSFadeNode;
     static_cast<NiAVObject*>(m_pController)->SetName(NiFixedString("Plane"));
-    static_cast<NiAVObject*>(m_pController)->UpdateSceneObject();
+    static_cast<NiAVObject*>(m_pController)->NiAVObject::UpdateProperties();
 }
 
 namespace fnv_004a6150 {
@@ -1469,7 +1442,7 @@ void BGSPrimitivePlane::NormalizeRadii(NiPoint3& aExtents)
         m_kGeometry->SetModelBound(bound2);
         static_cast<NiAVObject*>(m_pController)->Update(updateData3);
         m_pController->UpdateWorldData(updateData3);
-        m_kGeometry->UpdateSceneObject();
+        m_kGeometry->NiAVObject::UpdateProperties();
         m_pController->UpdateWorldBound();
     }
 }
@@ -2082,7 +2055,7 @@ void BGSPrimitiveSphere::SetRadius(float fRadius)
         kBound.SetCenterAndRadius(NiPoint3(0.0f, 0.0f, 0.0f), fRadius);
         m_kGeometry->SetModelBound(kBound);
         static_cast<NiAVObject*>(m_pController)->Update(kUpdateDataTmp);
-        m_kGeometry->UpdateSceneObject();
+        m_kGeometry->NiAVObject::UpdateProperties();
         m_pController->UpdateWorldBound();
     }
 }
@@ -2141,13 +2114,13 @@ void BGSPrimitiveSphere::CreateSphereGeometry()
         ((NiObjectNET*)(NiAlphaProperty*)spAlphaProperty2)->SetName(NiFixedString("primitive: alpha"));
         ((NiAlphaProperty*)spAlphaProperty2)->NiAlphaProperty_SetAlphaBlending(true);
         m_kGeometry->AttachProperty((NiAlphaProperty*)spAlphaProperty2);
-        m_kGeometry->GetProperty(3u)->BSShaderProperty_SetFlag(32, false);
+        static_cast<BSShaderProperty*>(m_kGeometry->GetProperty(static_cast<unsigned int>(NiProperty::SHADE)))->SetFlag(32, false);
 
         m_pController = new BSFadeNode;
         m_pController->AttachChildInAvailableSlot(static_cast<NiAVObject*>((NiGeometry*)m_kGeometry), true);
         static_cast<NiAVObject*>(m_pController)->SetName(NiFixedString("Sphere"));
-        m_pController->UpdateSceneObject();
-        m_kGeometry->UpdateSceneObject();
+        m_pController->NiAVObject::UpdateProperties();
+        m_kGeometry->NiAVObject::UpdateProperties();
     }
     else
     {

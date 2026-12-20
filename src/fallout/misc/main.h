@@ -18,14 +18,7 @@ template <> NiPointer<SceneGraph>& NiPointer<SceneGraph>::operator=(SceneGraph* 
 extern PlayerCharacter* g_thePlayer;
 
 
-// pdb: class Main, size 0xac (here 0x1), 25 members
-class Main
-{
-  public:
-    static NiPointer<SceneGraph> spMenuSceneGraph;
-
-    static void CreateMenuRootNode3D();
-};
+#include "../../../include/MainFrame.h"
 
 // @fnv 0x004dc650
 // src: XBOX_DEBUG_PDB 0x004dc650

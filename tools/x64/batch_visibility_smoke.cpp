@@ -4,6 +4,7 @@
 #endif
 #include <cassert>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <float.h>

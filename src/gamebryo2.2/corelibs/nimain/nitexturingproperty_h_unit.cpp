@@ -1,35 +1,7 @@
 // gamebryo2.2/corelibs/nimain/nitexturingproperty_h_unit.cpp: NiTexturingProperty, AudioLoadTask (1 function)
 
 #include "../../../../include/AudioLoadTask.h"
-#include "../../../../include/NiTexturingProperty.h"
-
-void NiTexturingProperty::SetBaseMapFilterMode(FilterMode mode)
-{
-    Map* baseMap;
-    baseMap = m_kMaps.GetAt(0);
-
-    if (baseMap == 0)
-    {
-        baseMap = new Map;
-        m_kMaps.SetAt(0, baseMap);
-    }
-
-    baseMap->SetFilterMode(mode);
-}
-
-void NiTexturingProperty::SetBaseMapClampMode(ClampMode eMode)
-{
-    Map* baseMap;
-    baseMap = m_kMaps.GetAt(0);
-
-    if (baseMap == 0)
-    {
-        baseMap = new Map;
-        m_kMaps.SetAt(0, baseMap);
-    }
-
-    baseMap->SetClampMode(eMode);
-}
+#include "../../../../include/NiTextureMapModes.inl"
 
 // @fnv 0x00ae8b80
 unsigned char AudioLoadTask::GetFileIndex()

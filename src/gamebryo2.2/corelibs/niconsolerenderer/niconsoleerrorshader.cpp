@@ -1,6 +1,7 @@
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
+#include "NiShaderRTTI.h"
 #include "../../../../include/NiD3DShader.h"
 #include "../../../../include/NiD3DShaderConstantMap.h"
 
@@ -19,7 +20,8 @@ void* __thiscall NiD3DShaderConstantMap::Destroy(unsigned int flags)
     return this;
 }
 
-extern int DAT_0126f74c;
+class NiD3DPass;
+extern NiD3DPass* DAT_0126f74c;
 
 // @fnv 0x00e80610
 void __thiscall NiD3DShader::ResetPasses()
@@ -28,13 +30,12 @@ void __thiscall NiD3DShader::ResetPasses()
     m_uiCurrentPass = 0;
 }
 
-extern "C" const char* const g_0126f554_arg1;
 
 // @fnv 0x00e7c680
 // src: COMMUNITY 0x00e7c680
-const char* const* __cdecl NiD3DShader_GetRTTI()
+const NiRTTI* NiD3DShader::GetRTTI() const
 {
-    return &g_0126f554_arg1;
+    return &NiShaderTypes::NiD3DShader;
 }
 
 void __cdecl _delete(void*, unsigned int);

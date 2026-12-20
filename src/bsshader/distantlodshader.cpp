@@ -1,5 +1,8 @@
-// bsshader/distantlodshader.cpp: DistantLODShader, BSShader, RSShader, LodCompiler (13 functions)
+#include "../../include/BSShaderLevels.h"
+#include "../../include/NiD3DGPUProgramCache.h"
+// bsshader/distantlodshader.cpp: DistantLODShader, BSShader, RSShader (13 functions)
 
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DShader.h"
@@ -54,9 +57,11 @@ class DistantLODShader : public BSShader
 {
   public:
     NiD3DPass* m_pRenderPass;
-    unsigned char m_pAuxiliaryObject[0x24];
+    unsigned char m_pAuxiliaryObject[0x0c];
+    NiPointer<NiD3DVertexShader> m_vertex[4];
+    NiPointer<NiD3DPixelShader> m_pixel[2];
     const void* m_pDiffuseDirection;
-    unsigned int m_uiInstanceData;
+    NiShaderConstantMapEntry* m_pkInstanceData;
     unsigned short m_usInstanceDataCount;
     unsigned char m_pad3[2];
     unsigned char m_afAmbientColor[0x10];
@@ -67,6 +72,7 @@ class DistantLODShader : public BSShader
     unsigned char m_eyeRightVector[0x10];
     void CreateConstantMaps();
     virtual void ClearAllTextureStages();
+    virtual void LoadShaders();
 };
 
 // 0x00bd5670 stores four scalar shader constants at each 0x10 stride; these are color/direction registers.
@@ -123,7 +129,7 @@ void DistantLODShader::CreateConstantMaps()
         m_spVertexConstantMap->SetConstant("fogcolor", 0x10000007, 0, 10, 1, "", 16, 4, DAT_011fa290, false);
         m_spVertexConstantMap->SetConstant("instance data", 0x10000009, 0, 0x14, m_usInstanceDataCount, "",
                                               m_usInstanceDataCount << 4, 4, m_pDiffuseDirection, false);
-        m_uiInstanceData = reinterpret_cast<unsigned int>(m_spVertexConstantMap->GetEntry(reinterpret_cast<unsigned int>("instance data")));
+        m_pkInstanceData = m_spVertexConstantMap->GetEntry("instance data");
     }
     if (m_spPixelConstantMap.m_pObject == 0)
     {
@@ -211,13 +217,12 @@ void __fastcall ReleaseLodObjects(LodShaderBase* shader, int)
     shader->FUN_00e814b0();
 }
 
-extern "C" void* DistantLODShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012023c8 (old: g_012023c8)
 
 // @fnv 0x00bd5460
 // src: XBOX_PDB 0x00bd5460
-void* __cdecl DistantLODShader_GetRTTI()
+const NiRTTI* __cdecl DistantLODShader_GetRTTI()
 {
-    return &DistantLODShader_ms_RTTI;
+    return &NiShaderTypes::DistantLODShader;
 }
 
 struct FUN_00bd5470_shell
@@ -602,16 +607,7 @@ public:
 D3DRenderStateGroup* __cdecl RSCreateRenderState();
 void __cdecl RSGetTexture(RSTexturePtr* apTexture);
 void __cdecl RSSetupTexture(RSTexture* apStage, int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
-extern int g_iRSShaderLevel;
 
-inline void NiD3DPass::SetVertexShader(NiD3DVertexShader* pkVertexShader)
-{
-    m_spVertexShader = pkVertexShader;
-}
-inline void NiD3DPass::SetPixelShader(NiD3DPixelShader* pkPixelShader)
-{
-    m_spPixelShader = pkPixelShader;
-}
 inline D3DRenderStateGroup* NiD3DPass::GetRenderStateGroup()
 {
     if (!m_pkRenderStateGroup)
@@ -674,7 +670,7 @@ void RSShader::SetupRenderPass()
     m_pRenderPass->SetVertexShader(m_pkVertexShader);
     m_pRenderPass->SetPixelShader(m_pkPixelShader);
     D3DRenderStateGroup* pkRS;
-    if (g_iRSShaderLevel >= 2)
+    if (BSShaderLevels::renderer >= 2)
     {
         pkRS = m_pRenderPass->GetRenderStateGroup();
         pkRS->SetRenderState(0x18, 0xa, 1);
@@ -691,125 +687,43 @@ void RSShader::SetupRenderPass()
     pkRS->SetRenderState(0xe, 1, 1);
 }
 
-#include <string.h>
-struct ShaderRecord
-{
-    const char* name;
-    const char* shader;
-    unsigned int field08;
-    unsigned int field0c;
-    unsigned int field10;
-    unsigned int field14;
-    unsigned char body[0x34];
-};
-struct LodCompiler
-{
-    unsigned int dummy00;
-    unsigned int dummy04;
-    unsigned int dummy08;
-    unsigned int dummy0c;
-    unsigned int dummy10;
-    unsigned int dummy14;
-    unsigned int dummy18;
-    unsigned int dummy1c;
-    unsigned int dummy20;
-    unsigned int dummy24;
-    unsigned int dummy28;
-    unsigned int dummy2c;
-    unsigned int dummy30;
-    unsigned int dummy34;
-    unsigned int dummy38;
-    unsigned int dummy3c;
-    unsigned int dummy40;
-    unsigned int dummy44;
-    unsigned int dummy48;
-    unsigned int dummy4c;
-    unsigned int dummy50;
-    unsigned int dummy54;
-    unsigned int dummy58;
-    unsigned int dummy5c;
-    unsigned int dummy60;
-    unsigned int dummy64;
-    unsigned int dummy68;
-    unsigned int dummy6c;
-    unsigned int dummy70;
-    unsigned int dummy74;
-    unsigned int dummy78;
-    NiPointer<NiRefObject> vertex[4];
-    NiPointer<NiRefObject> pixel[2];
-    void DistantLODShader_LoadShaders();
-    NiRefObject* FUN_00be0fe0(void*, void*, const char*, const char*);
-    NiRefObject* FUN_00be1750(void*, void*, unsigned int, const char*);
-};
-extern unsigned int DAT_011f91c0;
-extern "C" unsigned int __cdecl DistantLODShader_GetRTTI(unsigned int);
-extern "C" int __cdecl FUN_00be0c00(const char*, void*);
-extern "C" int __cdecl BSsprintf(char*, unsigned int, const char*, ...);
-extern const char str_010bc23c[], str_010b8ba0[], str_010b8bc4[], str_010b8b7c[], str_010b8b74[];
-// Builds shader records and calls shader routines for the selected branch, using vs_1_1 or vs_2_0.
+#include <stdio.h>
+#include <stddef.h>
+#include "../../include/_D3DXMACRO.h"
+
+#ifndef _WIN64
+static_assert(offsetof(DistantLODShader, m_vertex) == 0x7c, "DistantLOD vertex programs");
+static_assert(offsetof(DistantLODShader, m_pixel) == 0x8c, "DistantLOD pixel programs");
+static_assert(offsetof(DistantLODShader, m_pDiffuseDirection) == 0x94, "DistantLOD constant storage");
+static_assert(offsetof(DistantLODShader, m_pkInstanceData) == 0x98, "DistantLOD instance data entry");
+#endif
+
 // @fnv 0x00bd4f30
-// src: XBOX_RETAIL_PDB 0x00bd4f30
-// pdb: DistantLODShader::LoadShaders | DistantLODShader.obj | retail, string-set bridge, high
-// pdb locals: pvs1Shader, ptempFName, ptarget, pcacheFName, i, pps1Shader
-void LodCompiler::DistantLODShader_LoadShaders()
+void DistantLODShader::LoadShaders()
 {
-    ShaderRecord pix[2], vert[4];
-    vert[0].name = str_010bc23c;
-    vert[0].shader = 0;
-    memset(&vert[0].field08, 0, 0x44);
-    vert[1].name = str_010bc23c;
-    vert[1].shader = str_010b8ba0;
-    vert[1].field08 = 0;
-    vert[1].field0c = 0;
-    memset(&vert[1].field10, 0, 0x3c);
-    vert[2].name = str_010bc23c;
-    vert[2].shader = str_010b8bc4;
-    vert[2].field08 = 0;
-    vert[2].field0c = 0;
-    memset(&vert[2].field10, 0, 0x3c);
-    vert[3].name = str_010bc23c;
-    vert[3].shader = str_010b8bc4;
-    vert[3].field08 = 0;
-    vert[3].field0c = (unsigned int)str_010b8ba0;
-    vert[3].field10 = 0;
-    vert[3].field14 = 0;
-    memset(&vert[3].body[0], 0, 0x34);
-    pix[0].name = str_010b8b7c;
-    pix[0].shader = 0;
-    pix[0].field08 = 0;
-    memset(&pix[0].field0c, 0, 0x40);
-    pix[1].name = str_010b8b7c;
-    pix[1].shader = str_010b8b74;
-    pix[1].field08 = 0;
-    pix[1].field0c = 0;
-    pix[1].field10 = 0;
-    memset(&pix[1].field14, 0, 0x38);
-    unsigned int uiShaderProfile = DistantLODShader_GetRTTI(1);
-    char scratch[260], name[260];
-    if (DAT_011f91c0 == 1)
+    // PC: the renderer selects the pair of vertex programs, but the adapter's
+    // pixel profile is used even when the renderer was forced down to 1.x.
+    const char* pixelProfile = NiD3DGPUProgramCache::GetPixelShaderProfile(true);
+    const bool low = BSShaderLevels::renderer == 1;
+    const int first = low ? 0 : 2;
+    const _D3DXMACRO vertexMacros[4][9] = {
+        {},
+        {{"BILLBOARD", nullptr}},
+        {{"VS_2_0", nullptr}},
+        {{"VS_2_0", nullptr}, {"BILLBOARD", nullptr}},
+    };
+    const _D3DXMACRO pixelMacros[2][9] = { {}, {{"PS_2_0", nullptr}} };
+    char path[260], name[260];
+    for (int i = first; i < first + 2; ++i)
     {
-        for (int i = 0; i < 2; ++i)
-        {
-            FUN_00be0c00(vert[i].name, scratch);
-            BSsprintf(name, 260, "DISTLOD1%03i.vso", i);
-            vertex[i] = FUN_00be0fe0(scratch, &vert[i].shader, "vs_1_1", name);
-        }
-        FUN_00be0c00(pix[0].name, scratch);
-        BSsprintf(name, 260, "DISTLOD1%03i.pso", 0);
-        pixel[0] = FUN_00be1750(scratch, &pix[0].shader, uiShaderProfile, name);
+        GetShaderPath("tallgrass\\1x\\v\\DistantLOD.v.hlsl", path);
+        sprintf_s(name, sizeof(name), low ? "DISTLOD1%03i.vso" : "DISTLOD2%03i.vso", i);
+        m_vertex[i] = CompileVertexShader(path, vertexMacros[i], low ? "vs_1_1" : "vs_2_0", name);
     }
-    else
-    {
-        for (int i = 2; i < 4; ++i)
-        {
-            FUN_00be0c00(vert[i].name, scratch);
-            BSsprintf(name, 260, "DISTLOD2%03i.vso", i);
-            vertex[i] = FUN_00be0fe0(scratch, &vert[i].shader, "vs_2_0", name);
-        }
-        FUN_00be0c00(pix[1].name, scratch);
-        BSsprintf(name, 260, "DISTLOD2%03i.pso", 1);
-        pixel[1] = FUN_00be1750(scratch, &pix[1].shader, uiShaderProfile, name);
-    }
+    const int index = low ? 0 : 1;
+    GetShaderPath("tallgrass\\1x\\p\\highDetail.p.hlsl", path);
+    sprintf_s(name, sizeof(name), low ? "DISTLOD1%03i.pso" : "DISTLOD2%03i.pso", index);
+    m_pixel[index] = CompilePixelShader(path, pixelMacros[index], pixelProfile, name);
 }
 
 namespace fnv_00bd5670 {
@@ -828,7 +742,6 @@ struct ShaderPointer
 };
 
 extern LodShaderConstantRow_00bd5670 DAT_011a9bd0;
-extern int DAT_011f91c0;
 
 struct MemoryManager_Helper
 {
@@ -874,7 +787,7 @@ struct FUN_00bd5670_c : BSShader
     virtual ~FUN_00bd5670_c();
 };
 
-// Initializes the shader by releasing map references, setting the declaration, and allocating instance data based on DAT_011f91c0.
+// Initializes the shader by releasing map references, setting the declaration, and allocating instance data based on BSShaderLevels::renderer.
 // @fnv 0x00bd5670
 // pdb: DistantLODShader::DistantLODShader | DistantLODShader.obj | retail, call graph, high
 // pdb params: apShaderDecl
@@ -901,7 +814,7 @@ FUN_00bd5670_c::FUN_00bd5670_c(NiRefObject* apShaderDecl)
     m_spShaderDecl = reinterpret_cast<NiD3DShaderDeclaration*>(apShaderDecl);
     m_field70 = 0.0f;
     m_afAmbientColor = DAT_011a9bd0;
-    if (DAT_011f91c0 >= 2)
+    if (BSShaderLevels::renderer >= 2)
         m_usInstanceDataCount = 0xe4;
     else
         m_usInstanceDataCount = 0x50;

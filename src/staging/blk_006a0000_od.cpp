@@ -12099,17 +12099,11 @@ namespace fnv_006ac8b0 {
 extern double DAT_01032980;
 extern double DAT_01020758;
 extern float DAT_0106b158;
-extern int DAT_011a9484;
-
-
-
-
 struct PtAll
 {
     float x, y, z;
     Point3Storage& Subtract(const Point3Storage& o);
     float FUN_00457990();
-    Point3Storage FUN_0053d1a0(void* pt);
 };
 struct PtOp
 {
@@ -12189,7 +12183,12 @@ bool Host::NavMeshSearchSLPoint_CheckPointOnGoalCircle(Point3Storage* aCheck, Po
     s = *aTarget;
     ((FUN_0063c8a0_shell&)hpt).ComputeValue_0063c8a0(aTarget);
     ((FUN_0063c8a0_shell&)this->m_20e4).ComputeValue_0063c8a0(aTarget);
-    this->m_20d8 = ((PtAll&)y).FUN_0053d1a0((void*)&DAT_011a9484);
+    NiPoint3 toGoal;
+    toGoal.x = y.x;
+    toGoal.y = y.y;
+    toGoal.z = y.z;
+    const NiPoint3 side = toGoal.CrossProduct(NiPoint3::UNIT_Z);
+    m_20d8 = {side.x, side.y, side.z};
     Point3Storage ptr = ((PtMul&)this->m_20d8) * this->m_20fc;
     PathingLocation plA(reinterpret_cast<const NiPoint3&>(this->m_20e4), apMesh->GetNavMeshInfo_0068efb0());
     PathingLocation o138(reinterpret_cast<const NiPoint3&>(s), this->m_20a4);

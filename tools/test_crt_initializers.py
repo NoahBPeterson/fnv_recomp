@@ -8,7 +8,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from build_x64 import find_msvc, is_native_coff
-from x64_animation_keys import ANIM, FLOAT, OWNER, STEP, bindings
+from x64_animation_keys import ANIM, FLOAT, OWNER, STAGING, STEP, bindings
 from x64_frontier import Object
 from x64_startup_crt import NUMERIC, STATUS, records
 
@@ -57,6 +57,80 @@ int main() {
 '''
 
 
+def check_track_callbacks(arch, handlers, owners, positions, rotations, tcb_rotations):
+    """Check numeric key storage and insertion callback ABIs in the MSVC objects."""
+    def definition(obj, name):
+        matches = [s for s in obj.symbols if s and s.storage == 2 and s.section > 0 and s.name == name]
+        if len(matches) != 1:
+            raise ValueError(f'Expected one {arch} definition of {name} in {obj.path}')
+        return matches[0].section
+
+    def targets(obj, name):
+        return [s.name for _, s in obj.references(definition(obj, name)) if s.storage == 2]
+
+    ptr, const_ptr = ('PA', 'PB') if arch == 'x86' else ('PEA', 'PEB')
+    providers = (positions, rotations, tcb_rotations)
+    release = f'?NiStepPosKey_DeleteArray@@YAX{ptr}X@Z'
+
+    def storage(registrar, handler, kind, allocator, copy_kind=None):
+        if handler not in handlers:
+            raise ValueError(f'Missing {kind} key loader in CRT callbacks')
+        allocate = f'?Allocate{kind}@NiTrackSampling@@YA{ptr}XI@Z'
+        copy = f'?Copy{copy_kind or kind}@NiTrackSampling@@YAX{ptr}X{const_ptr}X@Z'
+        refs = targets(registrar, handler)
+        if not any(r.startswith('?registry@FnvKeys@@') for r in refs):
+            raise ValueError(f'{arch} {handler} does not reference the key registry')
+        for name, provider in ((allocate, allocator), (copy, positions), (release, positions)):
+            definition(provider, name)
+            if any(s and s.name == name and s.storage == 2 and s.section > 0
+                   for obj in providers if obj is not provider for s in obj.symbols):
+                raise ValueError(f'Duplicate {arch} definition of {name}')
+        actual = [r for r in refs if r.startswith('?NiStepPosKey_DeleteArray@@') or
+                  (r.startswith(('?Allocate', '?Copy')) and '@NiTrackSampling@@' in r)]
+        if sorted(actual) != sorted((allocate, copy, release)):
+            raise ValueError(f'{arch} {handler} expected {allocate}, {copy}, {release}; got {actual}')
+
+    # Position loaders delegate to row setters (A2AA50, A28620, A2BAA0, A2D5B0).
+    # Rotation loaders store Insert directly (A2AD80, A29110, A2C4C0, A2D810).
+    modes = (
+        ('Linear', 'NiLinPosKey_RegisterLoader', 'NiLinPosKey_Interpolate_RegisterKeyTableHandlers@fnv_00a2aa50',
+         'Object_ComputeValue_00a2ad80'),
+        ('Bezier', 'NiBezPosKey_RegisterLoader', 'NiBezPosKey_RegisterSupportedFunctions',
+         'NiBezRotKey_RegisterLoader'),
+        ('TCB', 'NiTCBPosKey_RegisterLoader@fnv_00a2bb90', 'Object_SetKeyFunctionTables',
+         'Object_ComputeValue_00a2c4c0'),
+        ('Step', 'NiStepPosKey_RegisterLoader', 'NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers@fnv_00a2d5b0',
+         'NiStepPosKey_DeleteArray_UpdateState_00a2d810'),
+    )
+    for mode, loader, setter, rot in modes:
+        pos_handler, rot_handler = f'?{loader}@@YAHXZ', f'?{rot}@@YAHXZ'
+        # Storage is installed by the loaders themselves, not by the position
+        # row setters. Linear and step keys share a layout in both tracks.
+        pos_owner = owners[STEP if mode == 'Step' else OWNER]
+        layout = 'Basic' if mode in ('Linear', 'Step') else mode
+        storage(pos_owner, pos_handler, layout + 'Position', positions)
+        storage(owners[OWNER], rot_handler, layout + 'Rotation',
+                tcb_rotations if mode == 'TCB' else rotations,
+                'FourComponentKey' if layout == 'Basic' else None)
+        helper = f'?{setter}@@YAXHH@Z'
+        if targets(pos_owner, pos_handler).count(helper) != 1:
+            raise ValueError(f'Incorrect {mode} position registration via {helper}')
+        for kind, provider, registrar, name in (
+                ('Position', positions, positions, helper), ('Rotation', rotations, owners[OWNER], rot_handler)):
+            callback = f'?Insert{mode}{kind}@NiTrackSampling@@YA_NM{ptr}{ptr}X{ptr}I@Z'
+            definition(provider, callback)
+            refs = targets(registrar, name)
+            inserts = [ref for ref in refs if ref.startswith('?Insert') and '@NiTrackSampling@@' in ref]
+            if inserts != [callback] or not any(r.startswith('?registry@FnvKeys@@') for r in refs):
+                raise ValueError(f'{arch} {name} expected {callback} registration, got {inserts}')
+
+    # Slots 19, 23 and 35. Only the first two share the rotation copy callback.
+    storage(owners[OWNER], '?NiStepPosKey_DeleteArray_FillMemory_00a2a4d0@@YAHXZ',
+            'LinearColor', positions, 'FourComponentKey')
+    storage(owners[OWNER], '?Object_ComputeValue_00a2d140@@YAHXZ', 'StepColor', positions, 'FourComponentKey')
+    storage(owners[OWNER], '?Object_ComputeValue_00a2ce20@@YAHXZ', 'StepBool', positions)
+
+
 def check_registrations(arch, objects):
     """Verify actual MSVC relocations; this does not run the other 16 key modes."""
     def read(path):
@@ -79,10 +153,8 @@ def check_registrations(arch, objects):
                for _, target in status.references(i)):
         raise ValueError('Animation table has no CRT initializer')
 
-    definitions = set()
-    for path in (OWNER, FLOAT, STEP):
-        obj = read(path)
-        definitions.update(s.name for s in obj.symbols if s and s.storage == 2 and s.section > 0)
+    owners = {path: read(path) for path in (OWNER, FLOAT, STEP)}
+    definitions = {s.name for obj in owners.values() for s in obj.symbols if s and s.storage == 2 and s.section > 0}
     required = set()
     for index, ((pos, stub), (_, name, output, expression)) in enumerate(zip(entries, callbacks)):
         if pos != index * stride or stub.name != f'?{name}@@YAXXZ' or stub.section <= 0:
@@ -95,14 +167,48 @@ def check_registrations(arch, objects):
             raise ValueError(f'Bad references in {name}: {targets}')
     if len(required) != 21 or required - definitions:
         raise ValueError(f'Invalid animation registrations: {required - definitions}')
+    check_track_callbacks(arch, required, owners, read(STAGING),
+                          read('src/staging/blk_00a20000_o2_noehsc_variant.cpp'),
+                          read('src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp'))
 
     sdm = read(ANIM + 'nianimationsdm.cpp')
     init = next(s for s in sdm.symbols if s and s.name == '?NiAnimationSDM_Init@@YAXXZ' and s.section > 0)
-    targets = {s.name for _, s in sdm.references(init.section)}
+    shutdown = next(s for s in sdm.symbols if s and s.name == '?ShutdownAnimationClasses@@YAXXZ' and s.section > 0)
+    def refs(fn):
+        return [s.name for _, s in sorted(sdm.references(fn.section), key=lambda item: item[0])]
+
+    start, stop = refs(init), refs(shutdown)
+    expected_slots = [f'?s_sz{i:02d}@@3QBDB' for i in range(71)]
+    for calls in (start, stop):
+        if [n for n in calls if n.startswith('?s_sz')] != expected_slots:
+            raise ValueError('NiAnimationSDM registration and shutdown must share all 71 names in PC order')
     ptr = 'PA' if arch == 'x86' else 'PEA'
-    if f'?CreateObject@NiFloatData@@SA{ptr}VNiObject@@XZ' not in targets:
-        raise ValueError('NiAnimationSDM is missing the typed NiFloatData factory')
-    print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers and NiFloatData.')
+    # NiFloatData is supplied by the native track library, outside this object set.
+    bool_unit = ANIM + 'nibooltimelineinterpolator.cpp'
+    typed = {
+        10: ('NiBoolInterpolator', bool_unit),
+        11: ('NiBoolTimelineInterpolator', bool_unit),
+        28: ('NiFloatData', None),
+        30: ('NiFloatInterpolator', STAGING),
+        33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),
+        40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
+        45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
+    }
+    for index, (cls, unit) in typed.items():
+        factory = f'?CreateObject@{cls}@@SA{ptr}VNiObject@@XZ'
+        if start.count(factory) != 1:
+            raise ValueError(f'NiAnimationSDM missing typed {cls} factory')
+        if unit and not any(s and s.storage == 2 and s.section > 0 and s.name == factory
+                            for s in read(unit).symbols):
+            raise ValueError(f'Missing {cls} factory definition in {unit}')
+        if arch == 'x86':
+            # MSVC pushes the factory, then the class string, and calls the loader.
+            pos = start.index(expected_slots[index])
+            if start[pos - 1] != factory or start[pos + 1] != '?RegisterObjectLoader@NiStream@@SAHPBDP6APAVNiObject@@XZ@Z':
+                raise ValueError(f'Wrong NiAnimationSDM registration for {cls}')
+    print(f'{arch}: checked {len(entries)} callback relocations, {len(required)} handlers, '
+          f'8 typed Insert and 33 Allocate/Copy/Delete registrations, '
+          f'71 class slots and {len(typed)} typed registrations.')
 
 
 def run(arch, root, directory):

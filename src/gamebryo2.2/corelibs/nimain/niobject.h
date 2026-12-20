@@ -27,13 +27,4 @@ unsigned int FUN_0045a120_Owner::GetArraySize()
     return array_1ec.GetSize();
 }
 
-// @fnv 0x00653290
-// pdb: bhkBlendCollisionObject::GetbhkBlendCollisionObject | ActorLook.obj | debug, call graph, medium
-// pdb params: apObject
-// pdb locals: po
-NiObject* NiObject::DynamicCast(const NiRTTI* rtti)
-{
-    return IsKindOfType(rtti) ? this : 0;
-}
-
 #endif

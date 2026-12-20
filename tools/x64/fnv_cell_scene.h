@@ -8,9 +8,9 @@
 #include <vector>
 
 // CELL 00545cf0. Keep the tree independent of loading records and of the
-// renderer. The parent owns one reference per slot, including repeated slots.
+// renderer. The final two repeated attachments replace their own slots.
 namespace FnvCellScene {
-enum : unsigned { Terrain = 2, MultiBounds = 7, RootSlots = 11, Blocks = 4 };
+enum : unsigned { Terrain = 2, MultiBounds = 7, RootSlots = 9, Blocks = 4 };
 
 // PC 00544ce0, 00545960. Resolve parent references only after releasing
 // the cell's reference lock. An absent parent can be an adjacent-cell marker.
@@ -70,9 +70,10 @@ public:
     }
 };
 
-inline NiPointer<NiNode> NewBranch(unsigned capacity, bool hidden)
+inline NiPointer<NiNode> NewBranch(bool hidden)
 {
-    NiPointer<NiNode> node(new NiNode(static_cast<unsigned short>(capacity)));
+    // 00545cf0 creates each plain branch with zero initial capacity.
+    NiPointer<NiNode> node(new NiNode(0));
     node->NiAVObject_SetAlwaysDraw(true);
     node->m_uFlags |= 0x2000; // 005467c0: fixed bound, not inherited from children
     if (hidden)
@@ -90,18 +91,17 @@ struct Tree
     {
         if (root.m_pObject)
             return true;
-        auto parent = NewBranch(RootSlots, false);
+        auto parent = NewBranch(false);
         NiPointer<NiNode> split[2];
-        for (unsigned slot = 0; slot <= 8; ++slot)
+        for (unsigned slot = 0; slot < RootSlots; ++slot)
         {
-            const auto count = slot == Terrain ? Blocks : slot == 1 ? 2u : 0u;
-            auto child = NewBranch(count, slot != 4 && (hidden & (1u << slot)));
+            auto child = NewBranch(slot != 4 && (hidden & (1u << slot)));
             if (slot == 1)
             {
                 child->m_uFlags |= 0x200000; // 005468b0
                 for (unsigned i = 0; i < 2; ++i)
                 {
-                    split[i] = NewBranch(0, (hidden & (1u << (9 + i))) != 0);
+                    split[i] = NewBranch((hidden & (1u << (9 + i))) != 0);
                     child->AttachChildInAvailableSlot(static_cast<NiAVObject*>(split[i].m_pObject), true);
                 }
             }

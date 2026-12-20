@@ -5,16 +5,8 @@
 #include "../../../../include/NiLines.h"
 #include "../../../../include/NiTriBasedGeom.h"
 #include "../../../../include/NiTriShape.h"
-
-// Sets the geometry data on dest from model, then calls NiAVObject::FUN_00a5ac90 with dest and process.
-// @fnv 0x00a80400
-// pdb: NiLines::CopyMembers | NiLines.obj | debug, call graph, medium
-// pdb params: pkDest, kCloning
-__declspec(noinline) void NiLines::CopyMemberData(NiLines* dest, CloningProcess& process)
-{
-    dest->ReplaceModelData(m_spModelData.m_pObject);
-    NiAVObject::CopyMembers_00a5ac90(dest, process);
-}
+#include "NiGeometryRTTI.h"
+#include "NiViewerStrings.h"
 
 typedef void(__thiscall* RendererFn)(NiRenderer*, NiLines*);
 // Calls self's render method, then if the renderer's mode is 1 or 2 and its flag is set, invokes the renderer's virtual function at offset 0x1c4.
@@ -34,34 +26,14 @@ void __fastcall NiLines_RenderImmediate(NiLines* self, int, NiRenderer* apkRende
     }
 }
 
-struct ActorCombatGroup;
-struct GlobalObjectO2_00a7b610;
-struct NiCombatArray
-{
-    virtual ~NiCombatArray();
-    ActorCombatGroup** m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usESize;
-    unsigned short m_usFreeIdx;
-    unsigned short m_usGrowBy;
-    void SetSize(unsigned int);
-    void SetAt(unsigned int, ActorCombatGroup*&);
-};
-extern GlobalObjectO2_00a7b610* NiLines_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4a48 (old: DAT_011f4a48/g_011f4a48)
-void __stdcall FUN_00a80e70(NiCombatArray*);
-ActorCombatGroup* __cdecl NiViewerStrings_NiGetViewerString_Title(GlobalObjectO2_00a7b610*);
 // @fnv 0x00a74830
 // src: XBOX_PDB 0x00a74830
 // pdb: NiLines::GetViewerStrings | NiLines.obj | retail, upstream name already matches, high
 // pdb params: pkStrings
-void __stdcall NiLines_GetViewerStrings(NiCombatArray* pkStrings)
+void NiLines::GetViewerStrings(NiViewerStringsArray* pkStrings)
 {
-    FUN_00a80e70(pkStrings);
-    ActorCombatGroup* pkGroup = NiViewerStrings_NiGetViewerString_Title(NiLines_ms_RTTI);
-    unsigned int uiIndex = pkStrings->m_usESize;
-    if (uiIndex >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(uiIndex + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(uiIndex, pkGroup);
+    NiGeometry::GetViewerStrings(pkStrings);
+    AppendViewerString(*pkStrings, NiViewerStrings_NiGetViewerString_Title(NiGeometryTypes::NiLines.m_pcName));
 }
 
 // @fnv 0x00e68810
@@ -119,6 +91,6 @@ NiLines* __fastcall NiLines_CreateClone(NiLines* self, int, CloningProcess& proc
     {
         result = 0;
     }
-    self->CopyMemberData(result, process);
+    self->NiGeometry::CopyMemberData(result, &process);
     return result;
 }

@@ -32,7 +32,6 @@ void* __cdecl BGSSaveLoadFile_Create(char* path, bool temporary, unsigned int si
 int __cdecl BSstrcmp(const char* path, const char* prefix);
 NiTexture* __cdecl NiSourceTexture_Create(void* pixelData, void* renderedTexture);
 extern int(__cdecl* DAT_00fdf0d4)(char* path);
-extern unsigned int DAT_011aa2e8;
 extern char* DAT_011a2224;
 
 extern "C" unsigned int __cdecl strlen(const char* string);

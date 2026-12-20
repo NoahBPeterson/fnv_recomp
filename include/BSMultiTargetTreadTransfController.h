@@ -8,6 +8,7 @@ class TreadEntry;
 class BSMultiTargetTreadTransfController : public NiInterpController
 {
 public:
+    const NiRTTI* GetRTTI() const override;
     virtual NiInterpolator* GetInterpolator(unsigned short index) const;
 
     TreadEntry* entries;

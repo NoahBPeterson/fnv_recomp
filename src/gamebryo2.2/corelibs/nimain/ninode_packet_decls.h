@@ -14,7 +14,7 @@ inline void DestroyPropertyState(NiPropertyState* p)
 {
     if (p)
     {
-        p->NiPropertyState_dtor();
+        p->~NiPropertyState();
         g_memoryManager.Deallocate(p);
     }
 }

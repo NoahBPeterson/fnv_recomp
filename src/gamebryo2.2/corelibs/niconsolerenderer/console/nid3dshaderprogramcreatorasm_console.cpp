@@ -1,32 +1,13 @@
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-// pdb: structure ID3DXBuffer, size 0x4, bases: IUnknown, 0 members
-struct ID3DXBuffer
-{
-    virtual long __stdcall QueryInterface(const void* riid, void** ppv) = 0;
-    virtual unsigned long __stdcall AddRef() = 0;
-    virtual unsigned long __stdcall Release() = 0;
-    virtual void* __stdcall GetBufferPointer() = 0;
-    virtual unsigned long __stdcall GetBufferSize() = 0;
-};
-
-extern "C" long __stdcall D3DXAssembleShaderFromFileA(const char* pSrcFile, const void* pDefines, void* pInclude,
-                                                      unsigned long Flags, ID3DXBuffer** ppShader,
-                                                      ID3DXBuffer** ppErrorMsgs);
+#include "../../../../../include/NiD3DXShader.h"
+#include "../../../../../include/NiD3DShaderProgramCreator.h"
 
 bool NiD3DShaderProgramFactory_ResolveShaderFileName(const char* pcOriginalName, char* pcTrueName, unsigned int uiStringLen);
-int ShaderLog(int iLevel, int aiMemoryContext, const char* pcFormat, ...);
-void* NiMalloc(unsigned int uiSize);
-void NiFree(void* pvMem);
-int strcpy_s(char* dst, unsigned int size, char* src);
-void* memcpy(void* dst, const void* src, unsigned int size);
-
-extern unsigned int g_uiShaderAssembleFlags;
-inline void NiMemcpy(void* d, const void* s, unsigned int n)
-{
-    memcpy(d, s, n);
-}
+#include "../../../../../include/NiShaderError.h"
+#include "fnv_native_allocator.h"
+#include <cstring>
 
 struct ShaderLoader
 {
@@ -52,17 +33,17 @@ bool ShaderLoader::AssembleShaderFile(const char* pcFileName, void** pvCode, uns
 
     if (pcFileName && *pcFileName)
     {
-        ID3DXBuffer* pkErrors;
-        ID3DXBuffer* pkShader;
+        ID3DXBuffer* pkErrors = nullptr;
+        ID3DXBuffer* pkShader = nullptr;
         char acPath[260];
         if (!NiD3DShaderProgramFactory_ResolveShaderFileName(pcFileName, acPath, 260))
         {
-            ShaderLog(1, bRecoverable, "Failed to find shader program file %s\n", pcFileName);
+            NiShaderFactory_ReportError(1, bRecoverable, "Failed to find shader program file %s\n", pcFileName);
             return false;
         }
 
-        unsigned int uiAssembleFlags = (m_uiValue1 | g_uiShaderAssembleFlags) & 3;
-        if (D3DXAssembleShaderFromFileA(acPath, 0, 0, uiAssembleFlags, &pkShader, &pkErrors) < 0)
+        unsigned int uiAssembleFlags = (m_uiValue1 | NiD3DShaderProgramCreator::ms_uiShaderCreationFlags) & 3;
+        if (NiD3DX::AssembleShaderFromFileA(acPath, 0, 0, uiAssembleFlags, &pkShader, &pkErrors) < 0)
         {
             char* pcErrorText = 0;
             if (pkErrors)
@@ -71,43 +52,35 @@ bool ShaderLoader::AssembleShaderFile(const char* pcFileName, void** pvCode, uns
                 if (pcErrorMsg)
                 {
                     unsigned int uiErrorLen = pkErrors->GetBufferSize();
-                    pcErrorText = (char*)NiMalloc(uiErrorLen);
-                    strcpy_s(pcErrorText, uiErrorLen, pcErrorMsg);
-                    ShaderLog(1, bRecoverable, "Failed to assemble shader %s\nError: %s\n", pcFileName, pcErrorText);
+                    pcErrorText = (char*)_NiMalloc_00aa1070(uiErrorLen);
+                    ::strcpy_s(pcErrorText, uiErrorLen, pcErrorMsg);
+                    NiShaderFactory_ReportError(1, bRecoverable, "Failed to assemble shader %s\nError: %s\n", pcFileName, pcErrorText);
                 }
                 pkErrors->Release();
             }
             else
             {
-                ShaderLog(1, bRecoverable, "Failed to assemble shader %s\nError: NONE REPORTED\n", pcFileName);
+                NiShaderFactory_ReportError(1, bRecoverable, "Failed to assemble shader %s\nError: NONE REPORTED\n", pcFileName);
             }
-            NiFree(pcErrorText);
+            _NiFree_00aa10f0(pcErrorText);
             if (pkShader)
                 pkShader->Release();
             return false;
         }
 
         *uiCodeSize = pkShader->GetBufferSize();
-        *pvCode = NiMalloc(*uiCodeSize);
-        NiMemcpy(*pvCode, pkShader->GetBufferPointer(), *uiCodeSize);
+        *pvCode = _NiMalloc_00aa1070(*uiCodeSize);
+        std::memcpy(*pvCode, pkShader->GetBufferPointer(), *uiCodeSize);
         pkShader->Release();
         if (pkErrors)
             pkErrors->Release();
         return true;
     }
 
-    ShaderLog(1, 0, "Invalid shader file name\n");
+    NiShaderFactory_ReportError(1, 0, "Invalid shader file name\n");
     return false;
 }
 
-extern "C" long __stdcall D3DXAssembleShader_00ee6e52(const char*, unsigned int, const void*, void*, unsigned int, ID3DXBuffer**,
-                                       ID3DXBuffer**);
-extern "C" void* __cdecl memmove(void*, const void*, unsigned int);
-
-inline void Move266(void* d, const void* s, unsigned int n)
-{
-    memmove(d, s, n);
-}
 
 struct FUN_00e98080_shell
 {
@@ -127,11 +100,8 @@ bool FUN_00e98080_shell::NiD3DShaderProgramCreatorAsm_LoadShaderCodeFromBuffer(c
                                       unsigned int* uiCodeSize, void** pvConstantData, unsigned int* uiConstantSize,
                                       int bRecoverable)
 {
-    void** const volatile& originalData = pvCode;
-    void** dataOut = originalData;
-    unsigned int* sizeOut = uiCodeSize;
-    *dataOut = 0;
-    *sizeOut = 0;
+    *pvCode = 0;
+    *uiCodeSize = 0;
     *pvConstantData = 0;
     *uiConstantSize = 0;
 
@@ -139,45 +109,45 @@ bool FUN_00e98080_shell::NiD3DShaderProgramCreatorAsm_LoadShaderCodeFromBuffer(c
         goto invalid;
 
     {
-        unsigned int options = (flags | g_uiShaderAssembleFlags) & 3;
-        long status =
-            D3DXAssembleShader_00ee6e52(pvBuffer, uiBufferSize, 0, 0, options, (ID3DXBuffer**)&pvCode, (ID3DXBuffer**)&uiCodeSize);
+        unsigned int options = (flags | NiD3DShaderProgramCreator::ms_uiShaderCreationFlags) & 3;
+        ID3DXBuffer* code = nullptr;
+        ID3DXBuffer* error = nullptr;
+        long status = NiD3DX::AssembleShader(pvBuffer, uiBufferSize, nullptr, nullptr, options, &code, &error);
         if (status < 0)
         {
             char* pszError = 0;
-            ID3DXBuffer* error = (ID3DXBuffer*)uiCodeSize;
             if (error)
             {
                 char* text = (char*)error->GetBufferPointer();
                 if (text)
                 {
-                    unsigned int n = ((ID3DXBuffer*)uiCodeSize)->GetBufferSize();
-                    pszError = (char*)NiMalloc(n);
-                    strcpy_s(pszError, n, text);
-                    ShaderLog(1, bRecoverable, "Failed to assemble shader from memory\nError: %s\n", pszError);
+                    unsigned int n = error->GetBufferSize();
+                    pszError = (char*)_NiMalloc_00aa1070(n);
+                    ::strcpy_s(pszError, n, text);
+                    NiShaderFactory_ReportError(1, bRecoverable, "Failed to assemble shader from memory\nError: %s\n", pszError);
                 }
-                ((ID3DXBuffer*)uiCodeSize)->Release();
+                error->Release();
             }
             else
             {
-                ShaderLog(1, bRecoverable, "Failed to assemble shader from memory\nError: NONE REPORTED\n");
+                NiShaderFactory_ReportError(1, bRecoverable, "Failed to assemble shader from memory\nError: NONE REPORTED\n");
             }
-            NiFree(pszError);
-            if (pvCode)
-                ((ID3DXBuffer*)pvCode)->Release();
+            _NiFree_00aa10f0(pszError);
+            if (code)
+                code->Release();
             return false;
         }
 
-        *sizeOut = ((ID3DXBuffer*)pvCode)->GetBufferSize();
-        *dataOut = NiMalloc(*sizeOut);
-        Move266(*dataOut, ((ID3DXBuffer*)pvCode)->GetBufferPointer(), *sizeOut);
-        ((ID3DXBuffer*)pvCode)->Release();
-        if (uiCodeSize)
-            ((ID3DXBuffer*)uiCodeSize)->Release();
+        *uiCodeSize = code->GetBufferSize();
+        *pvCode = _NiMalloc_00aa1070(*uiCodeSize);
+        std::memcpy(*pvCode, code->GetBufferPointer(), *uiCodeSize);
+        code->Release();
+        if (error)
+            error->Release();
         return true;
     }
 
 invalid:
-    ShaderLog(1, bRecoverable, "Invalid shader buffer\n");
+    NiShaderFactory_ReportError(1, bRecoverable, "Invalid shader buffer\n");
     return false;
 }

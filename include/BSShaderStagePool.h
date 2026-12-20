@@ -96,6 +96,27 @@ struct ShaderBlockPool : NiMemObject
     }
 };
 
+template<> inline ShaderBlockPool<StageReturn>::Block::Block(unsigned n, Block* previous)
+    : entries(n ? CreateStageArray(n) : nullptr), count(n), next(previous)
+{}
+
+// Texture stages own a chain: destroy this block's array first and let the
+// next block finish before freeing this header (PC E7EC60/E7E7A0). Only this
+// specialization recurses; the other pools retain their iterative teardown.
+template<> inline ShaderBlockPool<StageReturn>::Block::~Block()
+{
+    delete[] entries; // E7E7C0: compiler owns the cookie and reverse walk
+    delete next;
+}
+
+template<> inline ShaderBlockPool<StageReturn>::~ShaderBlockPool()
+{
+    available = 0;
+    delete blocks;
+    if (freeList)
+        NiMemObject::operator delete[](freeList, capacity * sizeof(StageReturn*));
+}
+
 struct StagePool : ShaderBlockPool<StageReturn>
 {
     void AppendBlock(unsigned int count);

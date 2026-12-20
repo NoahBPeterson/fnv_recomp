@@ -1,5 +1,8 @@
+#include "../../include/ImageSpaceLighting.h"
+#include "../../include/BSShaderLevels.h"
 // bsshader/lighting30shader.cpp: SM3ShaderLoader, Shadow, Lighting, MapOwner and more (36 functions)
 
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "bsbatchrenderer_render_state.h"
 #include "lighting30shader_masks.h"
@@ -11,6 +14,7 @@
 #include "../../include/BSFogProperty.h"
 #include "../../include/BSShader.h"
 #include "../../include/BSShaderManager.h"
+#include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiD3DDefaultShader.h"
 #include "../../include/NiD3DPass.h"
 #include "../../include/NiD3DShader.h"
@@ -24,6 +28,7 @@
 #include "../../include/NiDefaultBound.h"
 #include "../../include/NiPoint4.h"
 #include "../../include/NiPoint3.h"
+#include "../../include/NiCameraOrigin.h"
 
 inline NiColorA NiColorA::operator*(float fScalar) const
 {
@@ -84,7 +89,6 @@ class NiDX9ShaderDeclaration;
 class D3DRenderStateGroup;
 class NiShaderConstantMapEntry;
 class Lighting30ShaderProperty;
-class GraphicsRenderer;
 class ShaderPassRenderer;
 class NiDX9RenderState;
 class NiDX9VertexBufferManager;
@@ -110,20 +114,24 @@ LIGHTING30_ASSERT(sizeof(NiD3DShader) == 0x3c);
 LIGHTING30_ASSERT(sizeof(NiD3DDefaultShader) == 0x5c);
 LIGHTING30_ASSERT(sizeof(BSShader) == 0x6c);
 LIGHTING30_ASSERT(sizeof(NiD3DShaderDeclaration) == 0x2c);
-struct _D3DVERTEXELEMENT9;
-class NiD3DVertexDeclaration : public NiD3DShaderDeclaration
-{
-  public:
-    _D3DVERTEXELEMENT9* m_pkVertexElements;
-    LPDIRECT3DVERTEXDECLARATION9 m_pkD3DVertexDeclaration;
-    static NiD3DVertexDeclaration* Create(GraphicsRenderer*, UInt32, UInt32);
-};
-LIGHTING30_ASSERT(sizeof(NiD3DVertexDeclaration) == 0x34);
+#include "../../include/NiDX9ShaderDeclaration.h"
+#ifndef _WIN64
+static_assert(sizeof(NiDX9ShaderDeclaration) == 0x38, "PC DX9 vertex declaration");
+#endif
 #include "lighting30shader.h"
+#include "BSSkinBinding.h"
 #include "lighting30shader_textures.h"
 #include "../../include/BSShaderStage.h"
 #include "../../include/NiPropertyState.h"
 #include "../../include/NiStencilProperty.h"
+#include "../../include/NiGeometry.h"
+#include "../../include/NiGeometryData.h"
+#include "../../include/BSShaderProperty.h"
+#include "../../include/BSShaderLightingProperty.h"
+#ifndef _WIN64
+static_assert(offsetof(NiGeometryData, m_pkColor) == 0x28, "PC vertex colors");
+static_assert(offsetof(BSShaderProperty, ulFlags) == 0x20, "PC shader flags");
+#endif
 LIGHTING30_ASSERT(sizeof(Lighting30Shader) == 0xa4);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spFillColorConstantMap) == 0x6c);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_spSecondPassConstantMap) == 0x78);
@@ -137,7 +145,7 @@ LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pVertexDeclaration7) == 0x94);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pVertexDeclaration8) == 0x98);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_pGeometryBufferData) == 0x9c);
 LIGHTING30_ASSERT(offsetof(Lighting30Shader, m_uiShaderOptions) == 0xa0);
-extern GraphicsRenderer* g_pkRenderer;
+extern NiRenderer* DAT_011f9508;
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 
@@ -149,14 +157,14 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile lo
 // pdb locals: pshaderDeclVC, pshaderDecl, pskinnedShaderDecl, pshaderDeclNC, pskinnedShaderDeclVCNC, pskinnedShaderDeclVC, pskinnedShaderDeclNC, ubyte, pshader, pshaderDeclVCNC
 NiShader* BSShaderFactories::CreateLighting30()
 {
-    NiD3DVertexDeclaration* declaration = NiD3DVertexDeclaration::Create(g_pkRenderer, 6, 1);
-    NiD3DVertexDeclaration* declarationNC = NiD3DVertexDeclaration::Create(g_pkRenderer, 6, 1);
-    NiD3DVertexDeclaration* skinnedDeclaration = NiD3DVertexDeclaration::Create(g_pkRenderer, 8, 1);
-    NiD3DVertexDeclaration* skinnedDeclarationNC = NiD3DVertexDeclaration::Create(g_pkRenderer, 8, 1);
-    NiD3DVertexDeclaration* vertexColorDeclaration = NiD3DVertexDeclaration::Create(g_pkRenderer, 6, 1);
-    NiD3DVertexDeclaration* vertexColorDeclarationNC = NiD3DVertexDeclaration::Create(g_pkRenderer, 6, 1);
-    NiD3DVertexDeclaration* skinnedVertexColorDeclaration = NiD3DVertexDeclaration::Create(g_pkRenderer, 8, 1);
-    NiD3DVertexDeclaration* skinnedVertexColorDeclarationNC = NiD3DVertexDeclaration::Create(g_pkRenderer, 8, 1);
+    NiDX9ShaderDeclaration* declaration = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 6, 1);
+    NiDX9ShaderDeclaration* declarationNC = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 6, 1);
+    NiDX9ShaderDeclaration* skinnedDeclaration = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 8, 1);
+    NiDX9ShaderDeclaration* skinnedDeclarationNC = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 8, 1);
+    NiDX9ShaderDeclaration* vertexColorDeclaration = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 6, 1);
+    NiDX9ShaderDeclaration* vertexColorDeclarationNC = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 6, 1);
+    NiDX9ShaderDeclaration* skinnedVertexColorDeclaration = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 8, 1);
+    NiDX9ShaderDeclaration* skinnedVertexColorDeclarationNC = NiDX9ShaderDeclaration::Create(::DAT_011f9508, 8, 1);
     declaration->SetEntry(0, 0, (NiShaderDeclaration::ShaderParameter)0, (NiShaderDeclaration::ShaderParameterType)2,
                           0);
     declaration->SetEntry(1, 3, (NiShaderDeclaration::ShaderParameter)3, (NiShaderDeclaration::ShaderParameterType)2,
@@ -272,50 +280,10 @@ NiShader* BSShaderFactories::CreateLighting30()
     Lighting30Shader* shader =
         new Lighting30Shader(declaration, skinnedDeclaration, vertexColorDeclaration, skinnedVertexColorDeclaration);
     shader->Initialize();
-    {
-        NiD3DVertexDeclaration* previous = shader->m_pVertexDeclaration2.m_pObject;
-        if (previous != declarationNC)
-        {
-            if (previous && InterlockedDecrement(reinterpret_cast<volatile long*>(&previous->m_uiRefCount)) == 0)
-                previous->DeleteThis();
-            shader->m_pVertexDeclaration2.m_pObject = declarationNC;
-            if (declarationNC)
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&declarationNC->m_uiRefCount));
-        }
-    }
-    {
-        NiD3DVertexDeclaration* previous = shader->m_pVertexDeclaration4.m_pObject;
-        if (previous != vertexColorDeclarationNC)
-        {
-            if (previous && InterlockedDecrement(reinterpret_cast<volatile long*>(&previous->m_uiRefCount)) == 0)
-                previous->DeleteThis();
-            shader->m_pVertexDeclaration4.m_pObject = vertexColorDeclarationNC;
-            if (vertexColorDeclarationNC)
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&vertexColorDeclarationNC->m_uiRefCount));
-        }
-    }
-    {
-        NiD3DVertexDeclaration* previous = shader->m_pVertexDeclaration6.m_pObject;
-        if (previous != skinnedDeclarationNC)
-        {
-            if (previous && InterlockedDecrement(reinterpret_cast<volatile long*>(&previous->m_uiRefCount)) == 0)
-                previous->DeleteThis();
-            shader->m_pVertexDeclaration6.m_pObject = skinnedDeclarationNC;
-            if (skinnedDeclarationNC)
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&skinnedDeclarationNC->m_uiRefCount));
-        }
-    }
-    {
-        NiD3DVertexDeclaration* previous = shader->m_pVertexDeclaration8.m_pObject;
-        if (previous != skinnedVertexColorDeclarationNC)
-        {
-            if (previous && InterlockedDecrement(reinterpret_cast<volatile long*>(&previous->m_uiRefCount)) == 0)
-                previous->DeleteThis();
-            shader->m_pVertexDeclaration8.m_pObject = skinnedVertexColorDeclarationNC;
-            if (skinnedVertexColorDeclarationNC)
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&skinnedVertexColorDeclarationNC->m_uiRefCount));
-        }
-    }
+    shader->m_pVertexDeclaration2 = declarationNC;
+    shader->m_pVertexDeclaration4 = vertexColorDeclarationNC;
+    shader->m_pVertexDeclaration6 = skinnedDeclarationNC;
+    shader->m_pVertexDeclaration8 = skinnedVertexColorDeclarationNC;
     shader->InitializeShaderData();
     shader->InitShaderConstants();
     shader->ConfigureShaderPass();
@@ -404,7 +372,6 @@ void __cdecl ApplyLighting30Packet(const Lighting30Packet4* apPacket, bool param
 }
 
 extern char* DAT_011f91c8;
-extern NiPoint3 DAT_011f474c;
 
 // @fnv 0x00bbbcf0
 void __stdcall UpdatePositionOffset(const NiPoint3& pos)
@@ -554,21 +521,13 @@ void Lighting30Shader::SetBlendAlpha(NiPropertyState* state)
 // pdb: Lighting30Shader::GetShaderDecl | Lighting30Shader.obj | retail, upstream name already matches, high
 // pdb params: apGeometry, apProperty
 // pdb locals: bvertexcolors, pniagd, pbsagd
-int __fastcall Lighting30Shader_GetShaderDecl(char* pThis, int, char* arg1, char* apFlags)
+NiDX9ShaderDeclaration* Lighting30Shader::GetShaderDeclaration(NiGeometry* geometry, BSShaderProperty* property)
 {
-    bool bHasFlag = false;
-    if (*reinterpret_cast<int*>(*reinterpret_cast<char**>(arg1 + 0xB8) + 0x28) != 0)
-        bHasFlag = true;
-    bHasFlag |= (*reinterpret_cast<unsigned int*>(apFlags + 0x24) & 0x20) > 0;
-    if ((*reinterpret_cast<unsigned int*>(apFlags + 0x20) & 2) > 0)
-    {
-        if (bHasFlag)
-            return *reinterpret_cast<int*>(pThis + 0x94);
-        return *reinterpret_cast<int*>(pThis + 0x8C);
-    }
-    if (bHasFlag)
-        return *reinterpret_cast<int*>(pThis + 0x84);
-    return *reinterpret_cast<int*>(pThis + 0x7C);
+    const bool vertexColors = geometry->m_spModelData.m_pObject->m_pkColor != nullptr ||
+                              (property->ulFlags[1] & 0x20) != 0;
+    if (property->ulFlags[0] & 2)
+        return vertexColors ? m_pVertexDeclaration7.m_pObject : m_pVertexDeclaration5.m_pObject;
+    return vertexColors ? m_pVertexDeclaration3.m_pObject : m_pVertexDeclaration1.m_pObject;
 }
 
 // @fnv 0x00bbeef0
@@ -597,13 +556,12 @@ void Lighting30Shader::PostRenderSetup(NiPropertyState* state)
     }
 }
 
-extern "C" const NiRTTI Lighting30Shader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f20 (old: g_01201f20)
 
 // @fnv 0x00bbc9b0
 // src: XBOX_PDB 0x00bbc9b0
 const NiRTTI* Lighting30Shader::GetRTTI() const
 {
-    return &Lighting30Shader_ms_RTTI;
+    return &NiShaderTypes::Lighting30Shader;
 }
 
 // @fnv 0x00bbb7f0
@@ -1102,10 +1060,7 @@ extern const float DAT_011fa580[], DAT_011fed08[], DAT_011fed48[];
 
 static NiShaderConstantMapEntry* FindLightingEntry(NiD3DShaderConstantMap* map, const char* name)
 {
-    // On PC slot 28 searches both arrays by name. MSVC groups the two
-    // reconstructed GetEntry overloads in reverse order (slot 29 indexes).
-    using Lookup = NiShaderConstantMapEntry* (__thiscall*)(NiD3DShaderConstantMap*, const char*);
-    return (*reinterpret_cast<Lookup**>(map))[28](map, name);
+    return map->GetEntry(name);
 }
 
 // @fnv 0x00bbf5a0
@@ -1222,8 +1177,6 @@ struct FogColorA
     __forceinline FogColorA(float r, float g, float b, float a) : r(r), g(g), b(b), a(a)
     {}
 };
-
-extern NiPoint3 DAT_011f474c;
 
 struct ShaderTransform
 {
@@ -1404,7 +1357,6 @@ struct ShaderScene
     NiPoint3 cameraTranslation;
 };
 extern FogColorA DAT_011fd874, DAT_011fd884;
-extern NiPoint3 DAT_011f474c;
 extern void* DAT_011f91c8;
 
 // @fnv 0x00bbba00
@@ -1432,162 +1384,31 @@ void __stdcall UpdateShaderMatrices(int identity, const ShaderTransform* transfo
 }
 }  // namespace fnv_00bbba00
 
-namespace fnv_00bbd000 {
-struct Frame
-{
-    int m00;
-    void* m04;
-    int m08;
-    int m0c;
-    int m10;
-    int m14;
-    int m18;
-    int m1c;
-    unsigned short m20;
-};
-struct Parameters
-{
-    int m00;
-    int m04;
-    int m08;
-    int m0c;
-    int m10;
-    int m14;
-    int m18;
-    int m1c;
-    int m20;
-    int m24;
-    int m28;
-};
-struct Pipeline
-{
-    void NiDX9Renderer_CalculateBoneMatrices(Parameters* params, int extra, int a, int b, int c);
-};
-extern Pipeline* DAT_011f9508;
-struct Device
-{
-    virtual void skipped0();
-    virtual void skipped1();
-    virtual void skipped2();
-    virtual void skipped3();
-    virtual void skipped4();
-    virtual void skipped5();
-    virtual void skipped6();
-    virtual void skipped7();
-    virtual void skipped8();
-    virtual void skipped9();
-    virtual void skipped10();
-    virtual void skipped11();
-    virtual void skipped12();
-    virtual void skipped13();
-    virtual void skipped14();
-    virtual void skipped15();
-    virtual void skipped16();
-    virtual void skipped17();
-    virtual void skipped18();
-    virtual void skipped19();
-    virtual void skipped20();
-    virtual void skipped21();
-    virtual void skipped22();
-    virtual void skipped23();
-    virtual void skipped24();
-    virtual void skipped25();
-    virtual void skipped26();
-    virtual void skipped27();
-    virtual void skipped28();
-    virtual void skipped29();
-    virtual void Draw(void* r, int a, unsigned short b, int c, void* d);
-};
-struct DeviceOwner
-{
-    int m00;
-    int m04;
-    int m08;
-    int m0c;
-    int m10;
-    int m14;
-    int m18;
-    int m1c;
-    int m20;
-    int m24;
-    int m28;
-    int m2c;
-    int m30;
-    int m34;
-    int m38;
-    int m3c;
-    int m40;
-    int m44;
-    int m48;
-    int m4c;
-    int m50;
-    int m54;
-    int m58;
-    Device* m5c;
-};
-extern DeviceOwner* DAT_0126f74c;
-struct FUN_00bbd000_cls
-{
-    int m00;
-    int m04;
-    int m08;
-    int m0c;
-    int m10;
-    int m14;
-    int m18;
-    int m1c;
-    int m20;
-    int m24;
-    int m28;
-    int m2c;
-    int m30;
-    NiD3DShaderConstantMap* m34;
-    int m38;
-    int m3c;
-    int m40;
-    int m44;
-    int m48;
-    int m4c;
-    int m50;
-    int m54;
-    int m58;
-    int m5c;
-    int m60;
-    int m64;
-    int m68;
-    int m6c;
-    NiD3DShaderConstantMap* m70;
-    int RenderFrame(int a1, Parameters* params, Frame* frame, int a4, int a5, int a6, int extra, int a8);
-};
-// If a frame is given and m38 is zero and a stage is active or m34 equals m70, submits params to the pipeline and draws the frame via the device.
 // @fnv 0x00bbd000
-int FUN_00bbd000_cls::RenderFrame(int aiUnused, Parameters* params, Frame* frame, int aiUnused4, int aiUnused5,
-                                  int aiUnused6, int extra, int aiUnused8)
+// PC slot 25: the texture-effect map resolves its entry by name.
+unsigned int Lighting30Shader::SetupTransformationsAlt(NiGeometry*, const NiSkinInstance* skin,
+    const NiSkinPartition::Partition* partition, NiGeometryBufferData*, const NiPropertyState*,
+    const NiDynamicEffectState*, const NiTransform& world, const NiBound&)
 {
     auto* bone = Lighting30::vertexEntries[4].m_pObject;
-    if (frame && m38 == 0 && ((bone && Lighting30::Enabled(bone)) || m34 == m70))
+    if (partition && m_uiCurrentPass == 0 &&
+        ((bone && Lighting30::Enabled(bone)) ||
+         m_spVertexConstantMap.m_pObject == spTexEffectVConstantMap.m_pObject))
     {
-        DAT_011f9508->NiDX9Renderer_CalculateBoneMatrices(params, extra, 0, 3, 1);
-        NiD3DShaderConstantMap* resource = m70;
-        int texture = params->m28;
-        int address = params->m20;
-        if (m34 == resource)
-        {
-            Device* device = DAT_0126f74c->m5c;
-            device->Draw(FindLightingEntry(resource, "BoneMatrix3"), texture, frame->m20, address, frame->m04);
-        }
-        else
-        {
-            Device* device = DAT_0126f74c->m5c;
-            device->Draw(Lighting30::vertexEntries[4].m_pObject, texture, frame->m20, address, frame->m04);
-        }
+        static_cast<NiDX9Renderer*>(::DAT_011f9508)->CalculateBoneMatrices(
+            const_cast<NiSkinInstance*>(skin), world, false, 3, true);
+        auto* map = spTexEffectVConstantMap.m_pObject;
+        auto* shader = ::DAT_0126f74c->m_spVertexShader.m_pObject;
+        auto* matrices = skin->m_pBoneMatrices;
+        const auto rows = skin->m_uiRegisterRows;
+        auto* entry = m_spVertexConstantMap.m_pObject == map
+            ? FindLightingEntry(map, "BoneMatrix3") : Lighting30::vertexEntries[4].m_pObject;
+        shader->SetShaderConstantArray(entry, matrices, partition->m_usBones, rows, partition->m_pusBones);
     }
     return 0;
 }
-}  // namespace fnv_00bbd000
 
 
-extern unsigned int DAT_011f91b0;
 extern unsigned char DAT_011f94a4;
 
 // The ordinary table owns all 50 variants. The second, reduced-light
@@ -1661,7 +1482,7 @@ void Lighting30Shader::InitializePixelShader()
     char szFour[3] = "4";
     char szTwenty[3] = "20";
     char szShadowMode[12];
-    sprintf_s(szShadowMode, sizeof(szShadowMode), "%i", static_cast<int>(DAT_011f91b0));
+    sprintf_s(szShadowMode, sizeof(szShadowMode), "%i", static_cast<int>(BSShaderLevels::shadowMode));
     kDescs[29].kMacros[2].Definition = szShadowMode;
     kDescs[30].kMacros[0].Definition = szShadowMode;
     kDescs[31].kMacros[0].Definition = szShadowMode;
@@ -1997,7 +1818,6 @@ struct LightingSource
     unsigned int unk064;
     unsigned int unk068;
     float intensity6c;
-    unsigned short BSShaderLightingProperty_GetNumberofActiveLights();
 };
 struct EffectOp
 {
@@ -2049,7 +1869,6 @@ extern int DAT_011f91b8;
 extern unsigned char DAT_011f941e;
 extern unsigned char DAT_011f91a7;
 extern unsigned char DAT_011f9427;
-extern float DAT_011f9184;
 extern NiColorA DAT_011fa0d0;
 struct ActorOrigin
 {
@@ -2217,7 +2036,7 @@ void __stdcall Lighting30Shader_SetupGeometryConstants_Lights(LightingSource* pp
     }
     if (DAT_011f941e && (pprop->flags20 & 0x400) > 0)
     {
-        DAT_011fa0d0 = DAT_011fa0d0 * DAT_011f9184;
+        DAT_011fa0d0 = DAT_011fa0d0 * ImageSpaceLighting::lighting;
     }
     if (DAT_011f91a7)
         DAT_011fa0d0 = DAT_011a9bd0;
@@ -2243,7 +2062,7 @@ void __stdcall Lighting30Shader_SetupGeometryConstants_Lights(LightingSource* pp
     }
     else if (auiCurrentPass == 0x1c3)
     {
-        if (pprop->BSShaderLightingProperty_GetNumberofActiveLights() == 0)
+        if (reinterpret_cast<BSShaderLightingProperty*>(pprop)->GetNumberOfActiveLights() == 0)
         {
             if (DAT_011f91b8 == 10)
             {
@@ -2411,8 +2230,8 @@ void Lighting30Shader::Func_63(unsigned aiShaderIndex)
     Lighting30::EnableEntries(Lighting30::vertexEntries, Lighting30::vertexEnabled, DAT_01200a28[iTableIndex]);
     Lighting30::EnableEntries(Lighting30::pixelEntries, Lighting30::pixelEnabled, DAT_01200868[iTableIndex]);
 
-    m_spVertexConstantMap.m_pObject->vf09();
-    m_spPixelConstantMap.m_pObject->vf09();
+    m_spVertexConstantMap.m_pObject->ResetShaderConstantMap();
+    m_spPixelConstantMap.m_pObject->ResetShaderConstantMap();
 
     if (Lighting30::Enabled(Lighting30::vertexEntries[15].m_pObject))
     {
@@ -3076,8 +2895,8 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* p)
 }
 
 // @fnv 0x00bbc640
-Lighting30Shader::Lighting30Shader(NiD3DVertexDeclaration* regular, NiD3DVertexDeclaration* skinned,
-                                   NiD3DVertexDeclaration* color, NiD3DVertexDeclaration* skinnedColor)
+Lighting30Shader::Lighting30Shader(NiDX9ShaderDeclaration* regular, NiDX9ShaderDeclaration* skinned,
+                                   NiDX9ShaderDeclaration* color, NiDX9ShaderDeclaration* skinnedColor)
 {
     iShaderType = 0x11;
     m_spShaderDecl = regular;
@@ -3093,7 +2912,7 @@ Lighting30Shader::Lighting30Shader(NiD3DVertexDeclaration* regular, NiD3DVertexD
     m_pVertexDeclaration8 = skinnedColor;
     memset(Lighting30::vertexEnabled, 0, sizeof(Lighting30::vertexEnabled));
     memset(Lighting30::pixelEnabled, 0, sizeof(Lighting30::pixelEnabled));
-    if (fnv_particle_shader_renderer_level < 7)
+    if (BSShaderLevels::renderer < 7)
         Lighting30::lightLimit = 5;
     m_pGeometryBufferData = nullptr;
     m_uiShaderOptions = 1;
@@ -4556,100 +4375,6 @@ struct Obj
     }* b8;
     int bc;
 };
-struct Flags164
-{
-    int pad_000;
-    int pad_004;
-    int pad_008;
-    int pad_00c;
-    int pad_010;
-    int pad_014;
-    int field_018;
-    int pad_01c;
-    int pad_020;
-    int pad_024;
-    int pad_028;
-    int pad_02c;
-    int pad_030;
-    int pad_034;
-    int pad_038;
-    int pad_03c;
-    int pad_040;
-    int pad_044;
-    int pad_048;
-    int pad_04c;
-    int pad_050;
-    int pad_054;
-    int pad_058;
-    int pad_05c;
-    int pad_060;
-    int pad_064;
-    int pad_068;
-    int pad_06c;
-    int pad_070;
-    int pad_074;
-    int pad_078;
-    int pad_07c;
-    int pad_080;
-    int pad_084;
-    int pad_088;
-    int pad_08c;
-    int pad_090;
-    int pad_094;
-    int pad_098;
-    int pad_09c;
-    int pad_0a0;
-    int pad_0a4;
-    int pad_0a8;
-    int pad_0ac;
-    int pad_0b0;
-    int pad_0b4;
-    int pad_0b8;
-    int pad_0bc;
-    int pad_0c0;
-    int pad_0c4;
-    int pad_0c8;
-    int pad_0cc;
-    int pad_0d0;
-    int pad_0d4;
-    int pad_0d8;
-    int pad_0dc;
-    int pad_0e0;
-    int pad_0e4;
-    int pad_0e8;
-    int pad_0ec;
-    int pad_0f0;
-    int pad_0f4;
-    int pad_0f8;
-    int pad_0fc;
-    int pad_100;
-    int pad_104;
-    int pad_108;
-    int pad_10c;
-    int pad_110;
-    int pad_114;
-    int pad_118;
-    int pad_11c;
-    int pad_120;
-    int pad_124;
-    int pad_128;
-    int pad_12c;
-    int pad_130;
-    int pad_134;
-    int pad_138;
-    int pad_13c;
-    int pad_140;
-    int pad_144;
-    int pad_148;
-    int pad_14c;
-    int pad_150;
-    int pad_154;
-    int pad_158;
-    int pad_15c;
-    int pad_160;
-    char a;
-    char b;
-};
 struct Lst;
 struct Glob
 {
@@ -4893,10 +4618,8 @@ struct PlaneTargetHolder
     PlaneTarget* target;
 };
 extern PlaneTargetHolder* DAT_011f4748;
-extern float DAT_011f474c, DAT_011f4750, DAT_011f4754;
 
 void BSUtilities_GetInverseWorldMatrix(void* aWorld, int apSkin, Mat* aOut);
-Flags164* BSShaderManager_GetAccumulator();
 Mat* __stdcall D3DXMatrixMultiply_00ee6de0(Mat* o, Mat* a, Mat* b);
 Mat* __stdcall D3DXMatrixInverse_00ee6dda(Mat* o, float* det, Mat* a);
 Mat* __stdcall D3DXMatrixTranspose_00ee6dd4(Mat* o, Mat* a);
@@ -5022,11 +4745,11 @@ __forceinline Shadow* Shadow::UpdateFrustum(ClipFull* clip, Plane* src, Shadow* 
         col.x = view.m[0][0];
         col.y = view.m[1][0];
         col.z = view.m[2][0];
-        px = cam.x + DAT_011f474c;
+        px = cam.x + DAT_011f474c.x;
         pos.x = px;
-        py = cam.y + DAT_011f4750;
+        py = cam.y + DAT_011f474c.y;
         pos.y = py;
-        pz = cam.z + DAT_011f4754;
+        pz = cam.z + DAT_011f474c.z;
         pos.z = pz;
         view.m[3][0] = -pos.DotProduct(col);
     }
@@ -5137,11 +4860,12 @@ void Shadow::Lighting30Shader_SetupGeometryConstants(Arg* apState)
         if ((unsigned)(mode - 0x1c4) <= 3)
         {
             ClipFull* clip = *DAT_011f91e0->clip;
-            if (!clip->flag208 && !BSShaderManager_GetAccumulator()->a && !BSShaderManager_GetAccumulator()->b)
+            const auto* accumulator = BSShaderManager::GetAccumulator();
+            if (!clip->flag208 && !accumulator->bWaterReflection && !accumulator->bWaterRefraction)
             {
                 pShadow = UpdateFrustum(clip, clip->planes, pShadowVolatile);
             }
-            else if (!BSShaderManager_GetAccumulator()->a && !BSShaderManager_GetAccumulator()->b)
+            else if (!accumulator->bWaterReflection && !accumulator->bWaterRefraction)
             {
                 Plane(&planes)[6] = clip->planes2;
                 int i = 0;
@@ -5341,8 +5065,6 @@ struct S00bbe9c0_Obj
     int unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20;
     unsigned int flags;
     float opacity;
-    bool FUN_004a2020(int mode);
-    S00bbe9c0_Node* BSShaderLightingProperty_GetFirstActiveNonShadowLight(int* selected);
 };
 double BSMAX_0068b050(double, float);
 double __hkMinD(double, double);
@@ -5385,11 +5107,12 @@ void __stdcall Lighting30Shader_SetupGeometryConstants_MaterialAlpha(const SolPo
         float modifier = apProp->vtable->GetActorValueModifierAmount(apProp);
         float illumination = apProp->opacity * modifier;
         coefficients.x = illumination < 1.0f ? illumination : 1.0f;
-        if (((apProp->flags & 0x8000u) > 0u) && !apProp->FUN_004a2020(0x11))
+        if (((apProp->flags & 0x8000u) > 0u) && !reinterpret_cast<BSShaderProperty*>(apProp)->GetFlag(0x11))
         {
-            auiCurrentPass = 0;
+            void* cursor = nullptr;
             illumination = 0.0f;
-            S00bbe9c0_Node* node = apProp->BSShaderLightingProperty_GetFirstActiveNonShadowLight((int*)&auiCurrentPass);
+            auto* node = reinterpret_cast<S00bbe9c0_Node*>(
+                reinterpret_cast<BSShaderLightingProperty*>(apProp)->GetFirstActiveNonShadowLight(cursor));
             S00bbe9c0_Target* __restrict cam = ((S00bbe9c0_Holder*)DAT_011f91c8)->listE0->target;
             float alpha;
             {

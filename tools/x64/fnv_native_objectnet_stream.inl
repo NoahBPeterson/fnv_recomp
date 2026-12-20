@@ -1,6 +1,8 @@
 // PC NiObjectNET stream slots 19 and 20: the extra-data link array comes
 // before the single controller link.
 #include "NiExtraData.h"
+#include "NiCloningProcess.h"
+#include <climits>
 #include "NiAlphaProperty.h"
 #include "NiShadeProperty.h"
 #include "NiTimeController.h"
@@ -16,13 +18,150 @@
 void* _NiMalloc_00aa1070(unsigned);
 void _NiFree_00aa10f0(void*);
 
-namespace {
-std::mutex& ExtraDataLock()
+// PC 0x00439260 / 0x004392c0: NiProperty adds no members. Its base
+// initializes and releases the name, controller and extra data.
+NiProperty::NiProperty() = default;
+NiProperty::~NiProperty() = default;
+
+// 0x004391c0: blending and testing off, source 6, destination 7,
+// test mode and reference zero. Do not touch the trailing alignment byte.
+NiAlphaProperty::NiAlphaProperty() : m_uFlags((6u << 1) | (7u << 5)), m_ucAlphaTestRef(0) {}
+// 0x00439320: only the base needs destruction.
+NiAlphaProperty::~NiAlphaProperty() = default;
+
+// PC 011f4404 and 011f4410: the transient billboard-clone flag is not
+// part of any instance, nor does it change the shared default.
+unsigned char NiAlphaProperty::ms_bForceClone;
+
+// The Win32 tree and effects units call these three members out of line.
+// Use NiPointer's reference-counting bodies for all three (633c90/45cec0/559450).
+template NiPointer<NiAlphaProperty>::NiPointer(NiAlphaProperty*);
+template NiPointer<NiAlphaProperty>::~NiPointer();
+template NiPointer<NiAlphaProperty>::operator NiAlphaProperty*() const;
+
+NiPointer<NiAlphaProperty> NiAlphaProperty::ms_pDefaultProperty;
+
+NiAlphaProperty* NiAlphaProperty::GetDefault()
 {
-    static std::mutex lock;
-    return lock;
+    return ms_pDefaultProperty;
 }
 
+// @fnv 0x00a5ceb0
+NiObject* NiAlphaProperty::CreateObject()
+{
+    return new NiAlphaProperty;
+}
+
+// @fnv 0x00a5cef0
+void NiAlphaProperty__SDMInit()
+{
+    NiAlphaProperty::ms_pDefaultProperty = new NiAlphaProperty;
+}
+
+// @fnv 0x00a5cf60
+void NiAlphaProperty__SDMShutdown()
+{
+    NiAlphaProperty::ms_pDefaultProperty = nullptr;
+}
+
+// @fnv 0x00a5ce30
+NiObject* NiAlphaProperty::MakeClone(CloningProcess& cloning)
+{
+    if (!m_spControllers && !ms_bForceClone)
+    {
+        // Even a shared property must be discoverable in the clone map.
+        NiObject::CopyMemberData(this, cloning);
+        return this;
+    }
+    auto* copy = new NiAlphaProperty;
+    NiObjectNET::CopyMemberData(copy, cloning);
+    copy->m_uFlags = m_uFlags;
+    copy->m_ucAlphaTestRef = m_ucAlphaTestRef;
+    return copy;
+}
+
+// @fnv 0x00a5cb10
+bool NiAlphaProperty::IsEqual(NiObject* object) const
+{
+    if (!NiProperty::IsEqual(object))
+        return false;
+    auto* other = static_cast<NiAlphaProperty*>(object);
+    // The two high bits are copied and streamed, but not compared.
+    return ((m_uFlags ^ other->m_uFlags) & 0x3fff) == 0 &&
+           m_ucAlphaTestRef == other->m_ucAlphaTestRef;
+}
+
+// Calls NiObject::ProcessClone, then ProcessClone on each extra data entry and on the time controller.
+// @fnv 0x00a5b8f0
+// pdb: NiObjectNET::ProcessClone | NiObjectNET.obj | retail, upstream name already matches, high
+// pdb params: kCloning
+// pdb locals: i, pkExtra
+void NiObjectNET::ProcessClone(CloningProcess& kCloning)
+{
+    NiObject::ProcessClone(kCloning);
+
+    for (unsigned short i = 0; i < m_usExtraDataSize; ++i)
+    {
+        NiExtraData* pExtraData = m_ppkExtra[i];
+        if (pExtraData)
+            pExtraData->ProcessClone(kCloning);
+    }
+
+    NiTimeController* pController = m_spControllers;
+    if (pController)
+        pController->ProcessClone(kCloning);
+}
+
+// @fnv 0x00a5c290
+// pdb: NiObjectNET::CopyMembers | NiObjectNET.obj
+void NiObjectNET::CopyMemberData(NiObjectNET* pkDest, CloningProcess& kCloning)
+{
+    // Register first so recursive clones can find this destination.
+    NiObject::CopyMemberData(pkDest, kCloning);
+
+    if (kCloning.m_eCloneCopyMode == COPY_EXACT)
+        pkDest->SetName(m_kName);
+    else if (kCloning.m_eCloneCopyMode == COPY_UNIQUE && m_kName.m_kHandle)
+    {
+        const size_t length = strlen(m_kName.m_kHandle);
+        if (length <= UINT_MAX - 2)
+        {
+            auto* name = static_cast<char*>(_NiMalloc_00aa1070(static_cast<unsigned>(length + 2)));
+            if (name)
+            {
+                memcpy(name, m_kName.m_kHandle, length);
+                name[length] = kCloning.m_cAppendChar;
+                name[length + 1] = '\0';
+                pkDest->SetName(NiFixedString(static_cast<const char*>(name)));
+                _NiFree_00aa10f0(name);
+            }
+        }
+    }
+
+    for (unsigned short i = 0; i < m_usExtraDataSize; ++i)
+    {
+        NiExtraData* extra = m_ppkExtra[i];
+        if (extra && extra->IsCloneable())
+            pkDest->AddExtraData(static_cast<NiExtraData*>(extra->MakeClone(kCloning)));
+    }
+
+    if (m_spControllers)
+    {
+        auto* replacement = static_cast<NiTimeController*>(m_spControllers->MakeClone(kCloning));
+        if (pkDest->m_spControllers != replacement)
+        {
+            if (pkDest->m_spControllers)
+                pkDest->m_spControllers->NiRefObject::DecRefCount();
+            pkDest->m_spControllers = replacement;
+            if (replacement)
+                replacement->NiRefObject::IncRefCount();
+        }
+    }
+}
+
+#include "fnv_native_objectnet_postlink.inl"
+
+namespace {
 // The list is sorted on the native-width interned-name address, not text.
 NiExtraData* LookupExtraData(const NiObjectNET& object, const NiFixedString& key)
 {
@@ -75,24 +214,6 @@ void NiObjectNET::DeleteExtraData(unsigned short index)
     RemoveExtraDataAt(index);
 }
 
-bool NiObjectNET::RemoveExtraDataAt(unsigned short index)
-{
-    NiExtraData* extra;
-    {
-        std::lock_guard<std::mutex> lock(ExtraDataLock());
-        if (index >= m_usExtraDataSize)
-            return false;
-        extra = m_ppkExtra[index];
-        for (unsigned i = index + 1; i < m_usExtraDataSize; ++i)
-            m_ppkExtra[i - 1] = m_ppkExtra[i];
-        m_ppkExtra[--m_usExtraDataSize] = nullptr;
-    }
-    // A Tile::Extra destructor can look up another node.
-    if (extra)
-        extra->NiRefObject::DecRefCount();
-    return true;
-}
-
 void NiObjectNET::LoadBinary(NiStream& stream)
 {
     NiObject::LoadBinary(stream);
@@ -125,6 +246,14 @@ void NiAlphaProperty::LoadBinary(NiStream& stream)
     else
         FnvStartup::ReadStreamValue(stream, m_uFlags);
     FnvStartup::ReadStreamValue(stream, m_ucAlphaTestRef);
+}
+
+// 0x00a5d020: the writer always emits the full flags and the test reference.
+void NiAlphaProperty::SaveBinary(NiStream& stream)
+{
+    NiObjectNET::SaveBinary(stream);
+    FnvStartup::WriteStreamValue(stream, m_uFlags);
+    FnvStartup::WriteStreamValue(stream, m_ucAlphaTestRef);
 }
 
 // NiShadeProperty vtable 0x0109e274, slots 19-22 on the PC.

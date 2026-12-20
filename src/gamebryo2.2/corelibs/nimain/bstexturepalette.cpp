@@ -126,32 +126,7 @@ BSTexMapItem* TextureCacheMap::FindOrInsertTexture(NiTexture* apTex)
     return pitem;
 }
 
-// Locks the spin lock, hashes the path suffix, releases any existing texture in ppTex, and probes up to 7 map slots for a matching texture.
-// @fnv 0x00a61b90
-// pdb: BSTexturePalette::GetTexture | BSTexturePalette.obj | retail, call graph, medium
-// pdb params: apEntry, arTexture
-bool __cdecl FindTextureByPath(const char* path, NiTexture** ppTex)
-{
-    bool found = false;
-    if (DAT_011f4468 != 0)
-    {
-        g_spinLock.Lock(0);
-        unsigned int offset = GetPathHash(path, true);
-        const char* name = path + offset;
-        unsigned int hash = BSTexturePalette_GetContainerNumber(path + offset);
-        NiTexture* pOldTexture = *ppTex;
-        if (pOldTexture)
-        {
-            if (InterlockedDecrement((volatile long*)&pOldTexture->m_uiRefCount) == 0)
-                pOldTexture->DeleteThis();
-            *ppTex = 0;
-        }
-        for (unsigned i = TextureCacheMap::PriorityCount; i && !found; --i)
-            found = BSTexturePalette_pTexMapA[i - 1].BSTexMap_GetAt(hash, name, ppTex);
-        g_spinLock.Unlock();
-    }
-    return found;
-}
+#include "../../../../include/BSTexturePaletteLookup.inl"
 
 struct TexMapIter
 {
@@ -183,7 +158,8 @@ bool TextureCacheMap::First(TexMapIter& it)
     return it.pItem != nullptr;
 }
 
-extern int DAT_011a95fc;
+// PC 011A95FC, shared with the purge-limit setter and getter.
+int BSTexturePalette_MaxTexturesToPurge = 25;
 // @fnv 0x00a619b0
 __declspec(noinline) bool TextureCacheMap::BSTexMap_GetNext(TexMapIter& arIterator, TexPtr& arValue)
 {
@@ -260,7 +236,7 @@ void __cdecl BSTexturePalette_PurgeUnusedTextures()
                     BSTexturePalette_pTexMapA[oldmap].BSTexMap_Remove(olditem);
                     ++removed;
                 }
-            } while (more && removed < DAT_011a95fc);
+            } while (more && removed < BSTexturePalette_MaxTexturesToPurge);
             if (last && InterlockedDecrement((volatile long*)&last->m_uiRefCount) == 0)
                 last->DeleteThis();
         }

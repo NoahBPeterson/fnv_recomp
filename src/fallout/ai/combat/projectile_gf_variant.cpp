@@ -172,7 +172,6 @@ extern unsigned char DAT_011f20a4;
 extern FloatSetting DAT_011f210c;
 extern float DAT_010162c0, DAT_01017870, DAT_0101712c;
 extern double DAT_010231b0, DAT_01088210;
-extern NiPoint3 DAT_011a9484;
 extern int GetAVObjectForCollidable(int aphkCol);
 extern EventEntity* TESObjectREFR_FindReferenceFor3D(int handle);
 extern int hkpGetPhantom(int handle);
@@ -193,7 +192,7 @@ typedef int(__thiscall* GetKindFn)(EventEntity*);
 typedef NiPoint3*(__thiscall* GetPositionFn)(EventEntity*);
 typedef NiPoint3*(__thiscall* GetLocationFn)(WorldTarget*);
 typedef VisualNode*(__thiscall* GetVisualFn)(Controller*);
-typedef bool(__thiscall* DispatchFn)(Controller*, EventEntity*, NiPoint3*, NiPoint3*, int, int, int);
+typedef bool(__thiscall* DispatchFn)(Controller*, EventEntity*, NiPoint3*, const NiPoint3*, int, int, int);
 // @fnv 0x009c0d80
 // src: XBOX_PDB 0x009c0d80
 // pdb: Projectile::ProcessTargetPick | Projectile.obj | retail, upstream name already matches, high
@@ -330,7 +329,7 @@ int __cdecl Projectile_ProcessTargetPick(Scene* apPickData, Controller* apProjec
                         apProjectile->Projectile_SetRange(away.Length());
                         apProjectile->Projectile_SetMovementDelta(away, false);
                     }
-                    ((DispatchFn)apProjectile->vtable[0x32c / 4])(apProjectile, 0, &dst, &DAT_011a9484, 0, -1, 8);
+                    ((DispatchFn)apProjectile->vtable[0x32c / 4])(apProjectile, 0, &dst, &NiPoint3::UNIT_Z, 0, -1, 8);
                 }
             }
             if (!picked && partialMatch)

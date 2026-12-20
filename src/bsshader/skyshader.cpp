@@ -2,6 +2,8 @@
 // Keep each matched body under its own address-qualified name.
 #define DestroyIfFlagged DestroyIfFlagged_fnv_00b8a360
 
+#include "../../include/ImageSpaceLighting.h"
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/NiD3DGPUProgramCache.h"
 #include "../../include/NiD3DPass.h"
@@ -47,13 +49,12 @@ inline NiTransform::NiTransform() {}
 // src/bsshader/skyshader.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/skyshader.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern void* SkyShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011ff8d8 (old: g_011ff8d8)
 
 // @fnv 0x00b887b0
 // src: COMMUNITY 0x00b887b0
-void* __cdecl SkyShader_GetRTTI()
+const NiRTTI* __cdecl SkyShader_GetRTTI()
 {
-    return &SkyShader_ms_RTTI;
+    return &NiShaderTypes::SkyShader;
 }
 
 extern void __cdecl BSRenderState_SetAlphaBlendFunc(int, int, int);
@@ -2036,7 +2037,6 @@ extern float DAT_011ff8a8;
 extern float DAT_011ff8b4[];
 extern const double runtimeInitializationDouble6;
 extern bool DAT_011F941E;
-extern float DAT_011ad87c;
 extern Vec4 DAT_011ff8e0, DAT_011ff8f0, DAT_011ff900;
 struct Shader
 {
@@ -2162,7 +2162,7 @@ void Shader::SkyShader_SetupGeometryConstants(float apState)
     else
         strength = 0.0f;
     if (DAT_011F941E)
-        setting = DAT_011ad87c;
+        setting = ImageSpaceLighting::luminanceRamp;
     switch (property->kind)
     {
     case 0:

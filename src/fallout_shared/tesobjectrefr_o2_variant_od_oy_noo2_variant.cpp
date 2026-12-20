@@ -2304,8 +2304,6 @@ void __cdecl NI2HK_00561500(hkQuaternion& arhkQ, const hkVector4& arNiQ);
 class SceneNodeF14
 {
   public:
-    void SetScale(float fScale);
-    void SetColor(const NiUpdateData& kColor);
     void GetRotation(hkVector4& kQuat);
     void AttachController(void* pvCtlr);
 };
@@ -2551,9 +2549,9 @@ void P107RefF14::TESObjectREFR_InitHavokForAcousticSpace()
         hkTransform kMotion;
         hkVector4 m_kPoint2;
         SetScaleF14(1.0f);
-        Get3D()->SetScale(1.0f);
-        NiUpdateData kColor(0.0f, false, false);
-        Get3D()->SetColor(kColor);
+        reinterpret_cast<::NiAVObject*>(Get3D())->NiAVObject_SetScale(1.0f);
+        NiUpdateData update(0.0f, false, false);
+        reinterpret_cast<::NiAVObject*>(Get3D())->Update(update);
         NiTransform kXform;
         kXform.m_Rotate = GetRotationMatrix();
         kXform.m_Translate = *GetPos();
@@ -2588,7 +2586,6 @@ void P107RefF14::TESObjectREFR_InitHavokForAcousticSpace()
     }
 }
 
-extern const NiPoint3 g_kUpVectorQ;
 
 
 extern TESForm* g_pkArrowFormQ;
@@ -3006,7 +3003,7 @@ void ReferencePhysicsAttachment::TESObjectREFR_InitHavok()
                                 if (pkChar && pkChar->GetWaterState()->GetState() != 5 &&
                                     pkChar->GetWaterState()->GetState() != 4)
                                 {
-                                    NiPoint3 kIntersectionOffset = g_kUpVectorQ * -1.0f;
+                                    NiPoint3 kIntersectionOffset = NiPoint3::UNIT_Z * -1.0f;
                                     TESHavokUtilities_AddVelocity(pkRoot, &kIntersectionOffset, 0);
                                 }
                                 SetSubmerged(0);

@@ -684,8 +684,8 @@ void BSShaderPass::ShadowLightShader_SetupPassConstants(unsigned int auiCurrentP
             *reinterpret_cast<bool*>(&pkEntry->m_bEnabled) = (DAT_011fc0a0[auiCurrentPass] & (1 << (i + 1))) != 0;
     }
 
-    m_pkVertexConstantMap->vf09();
-    m_pkPixelConstantMap->vf09();
+    m_pkVertexConstantMap->ResetShaderConstantMap();
+    m_pkPixelConstantMap->ResetShaderConstantMap();
 
     if (*reinterpret_cast<bool*>(&DAT_011febf8->m_bEnabled))
     {

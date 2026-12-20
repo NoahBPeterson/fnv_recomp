@@ -4,8 +4,6 @@
 #include "../../../../include/NiBlendPoint3Interpolator.h"
 #include "../../../../include/StrArr.h"
 
-extern const float DAT_0109696c;
-extern const NiPoint3 DAT_011a9424;
 
 // @fnv 0x00a55b90
 // src: XBOX_RETAIL_PDB 0x00a55b90
@@ -16,7 +14,7 @@ bool NiBlendPoint3Interpolator::StoreSingleValue(float fTime, NiObjectNET* pkInt
     if (m_uFlags & 1)
         fTime = m_fSingleTime;
 
-    if (fTime == DAT_0109696c)
+    if (fTime == NiBlendInterpolator::INVALID_TIME)
         return false;
 
     if (m_pkSingleInterpolator->UpdatePoint3(fTime, pkInterpTarget, m_kPoint3Value))
@@ -25,7 +23,7 @@ bool NiBlendPoint3Interpolator::StoreSingleValue(float fTime, NiObjectNET* pkInt
         return true;
     }
 
-    m_kPoint3Value = DAT_011a9424;
+    m_kPoint3Value = NiInterpolator::INVALID_POINT3;
     kValue = m_kPoint3Value;
     return false;
 }
@@ -144,9 +142,6 @@ bool __stdcall NiBlendPoint3Interpolator_InterpolatorIsCorrectType(NiBlendPoint3
 
 void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
 extern int DAT_0109a49c;
-extern int _DAT_011a9424;
-extern int _DAT_011a9428;
-extern int _DAT_011a942c;
 // @fnv 0x00a55a80
 // src: EXE 0x00a55a80
 // pdb: NiBlendPoint3Interpolator::CreateObject | NiBlendPoint3Interpolator.obj | retail, upstream name already matches, high
@@ -158,35 +153,22 @@ void* NiBlendPoint3Interpolator_CreateObject()
     {
         NiBlendInterpolator_NiBlendInterpolator(p);
         *(void**)p = (void*)&DAT_0109a49c;
-        *(int*)((char*)p + 0x30) = _DAT_011a9424;
-        *(int*)((char*)p + 0x34) = _DAT_011a9428;
-        *(int*)((char*)p + 0x38) = _DAT_011a942c;
-        *(unsigned char*)((char*)p + 0x3c) = 0;
+        auto* point = static_cast<NiBlendPoint3Interpolator*>(p);
+        point->m_kPoint3Value = NiInterpolator::INVALID_POINT3;
+        point->m_bValidValue = false;
         return p;
     }
     return 0;
 }
 
-struct FUN_00a37ec0_tgt
-{
-    void NiBlendInterpolator_SaveBinary(NiStream&);
-};
-struct NiColorSaveHelper
-{
-    void SaveBinary(NiStream&);
-};
-struct FUN_00a37ec0_shell : public NiBlendPoint3Interpolator
-{
-    void NiBlendPoint3Interpolator_SaveBinary(NiStream& kStream);
-};
 // @fnv 0x00a55ad0
 // src: XBOX_PDB 0x00a55ad0
 // pdb: NiBlendPoint3Interpolator::SaveBinary | NiBlendPoint3Interpolator.obj | retail, upstream name already matches, high
 // pdb params: kStream
-void FUN_00a37ec0_shell::NiBlendPoint3Interpolator_SaveBinary(NiStream& kStream)
+void NiBlendPoint3Interpolator::SaveBinary(NiStream& kStream)
 {
-    ((FUN_00a37ec0_tgt*)this)->NiBlendInterpolator_SaveBinary(kStream);
-    ((NiColorSaveHelper*)((char*)this + 0x30))->SaveBinary(kStream);
+    NiBlendInterpolator::SaveBinary(kStream);
+    m_kPoint3Value.SaveBinary(&kStream);
 }
 
 void __fastcall DestroyInterpolatorArray(void*);
@@ -227,24 +209,16 @@ void* FUN_00a55b20_shell::NiBlendPoint3Interpolator_CreateClone(CloningProcess* 
     {
         NiBlendInterpolator_NiBlendInterpolator(pkObject);
         *reinterpret_cast<void**>(pkObject) = &DAT_0109a49c;
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(pkObject) + 0x30) = _DAT_011a9424;
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(pkObject) + 0x34) = _DAT_011a9428;
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(pkObject) + 0x38) = _DAT_011a942c;
-        *reinterpret_cast<char*>(reinterpret_cast<char*>(pkObject) + 0x3c) = 0;
+        pkObject->m_kPoint3Value = NiInterpolator::INVALID_POINT3;
+        pkObject->m_bValidValue = false;
     }
     else
     {
         pkObject = 0;
     }
     reinterpret_cast<CloneOwner*>(this)->NiBlendInterpolator_CopyMembers(pkObject, kCloning);
-    *reinterpret_cast<int*>(reinterpret_cast<char*>(pkObject) + 0x30) =
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x30);
-    *reinterpret_cast<int*>(reinterpret_cast<char*>(pkObject) + 0x34) =
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x34);
-    *reinterpret_cast<int*>(reinterpret_cast<char*>(pkObject) + 0x38) =
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0x38);
-    *reinterpret_cast<char*>(reinterpret_cast<char*>(pkObject) + 0x3c) =
-        *reinterpret_cast<char*>(reinterpret_cast<char*>(this) + 0x3c);
+    pkObject->m_kPoint3Value = m_kPoint3Value;
+    pkObject->m_bValidValue = m_bValidValue;
     return pkObject;
 }
 
@@ -280,35 +254,21 @@ FUN_00a55a10::FUN_00a55a10(void* apArg, float f, void* c)
 {
     ((FUN_00a370b0_tgt*)this)->Init(apArg, f, c);
     m_vptr = reinterpret_cast<int>(&DAT_0109a49c);
-    m_kPoint3Value = DAT_011a9424;
+    m_kPoint3Value = NiInterpolator::INVALID_POINT3;
     m_bValueValid = false;
 }
 
-struct FUN_00a37980_tgt
-{
-    void NiBlendInterpolator_LoadBinary(NiObjectNET* kStream);
-};
-struct FUN_00a59be0_tgt
-{
-    void FUN_00a59be0(NiObjectNET* p);
-};
-struct FUN_00a55e60_cls : public NiBlendPoint3Interpolator
-{
-    void NiBlendPoint3Interpolator_LoadBinary(NiObjectNET* kStream);
-};
 // @fnv 0x00a55e60
 // src: GAMEBRYO_LIB 0x00a55e60
 // pdb: NiBlendPoint3Interpolator::LoadBinary | NiBlendPoint3Interpolator.obj | retail, upstream name already matches, high
 // pdb params: kStream
-void FUN_00a55e60_cls::NiBlendPoint3Interpolator_LoadBinary(NiObjectNET* kStream)
+void NiBlendPoint3Interpolator::LoadBinary(NiStream& kStream)
 {
-    ((FUN_00a37980_tgt*)this)->NiBlendInterpolator_LoadBinary(kStream);
-    NiPoint3* pt = &m_kPoint3Value;
-    ((FUN_00a59be0_tgt*)pt)->FUN_00a59be0(kStream);
-    if (pt->x != DAT_011a9424.x || pt->y != DAT_011a9424.y || pt->z != DAT_011a9424.z)
-    {
+    NiBlendInterpolator::LoadBinary(kStream);
+    m_kPoint3Value.LoadBinary(kStream);
+    if (m_kPoint3Value.x != NiInterpolator::INVALID_POINT3.x || m_kPoint3Value.y != NiInterpolator::INVALID_POINT3.y ||
+        m_kPoint3Value.z != NiInterpolator::INVALID_POINT3.z)
         m_bValidValue = true;
-    }
 }
 
 class NiBlendInterpolator__InterpArrayItem
@@ -339,7 +299,7 @@ struct BlendPointShell : NiBlendPoint3Interpolator
             return false;
         if (m_uFlags & 1)
             time = item.m_fLastEvaluationTime;
-        return time != DAT_0109696c;
+        return time != NiBlendInterpolator::INVALID_TIME;
     }
     bool NiBlendPoint3Interpolator_BlendValues(float fTime, NiObjectNET* pkInterpTarget, NiPoint3& kValue);
 };
@@ -382,7 +342,7 @@ bool BlendPointShell::NiBlendPoint3Interpolator_BlendValues(float fTime, NiObjec
     }
     if (!m_bValidValue)
     {
-        m_kPoint3Value = DAT_011a9424;
+        m_kPoint3Value = NiInterpolator::INVALID_POINT3;
         kValue = m_kPoint3Value;
         return false;
     }

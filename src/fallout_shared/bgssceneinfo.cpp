@@ -2,6 +2,7 @@ extern "C" unsigned char DAT_01188694[];
 extern "C" unsigned char DAT_01188698[];
 
 #include "../../include/SettingT.h"
+#include "../../include/BSShaderLightingProperty.h"
 
 // src/fallout_shared/bgssceneinfo.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/bgssceneinfo.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -12,28 +13,15 @@ extern "C" unsigned char DAT_01188698[];
 #include "../../include/NiTMap.h"
 #include "../../include/NiTPointerMap.h"
 #include "../../include/Script.h"
+#include "../../include/TESObjectCELL.h"
 #include "../../include/TESSaveLoadGame.h"
 #include "../../include/TESWorldSpace.h"
+#include "bgstextureusemap.h"
 
 // Per-scene statistics: sixteen 32-bit counters, stored by value in the scene cache.
 struct SceneInfo
 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
+    int counters[16];
     void ClearToZero();
 };
 
@@ -434,8 +422,6 @@ int BGSSceneInfo_GetLoadedAreaNonActorMemoryBudgetCap()
     return iValue;
 }
 
-struct NiNode;
-
 struct GlobalObject_004a9e90
 {
     void RemoveAll();
@@ -457,18 +443,23 @@ extern BSSimpleArray<SceneInfo, 1024> DAT_011c5ab4;
 extern GlobalObject_004a9bf0 g_011c5c40;
 extern unsigned char DAT_0118868d;
 
-struct FUN_004a8230_shell
+namespace fnv_004a82d0 {
+struct StatObject;
+struct SceneStatistics
 {
+    virtual ~SceneStatistics() = default;
+    int counters[16];
     void LoadSceneModels();
-    void BGSSceneInfo_CollectSceneDataRecursive(NiNode* ap3D, void* pStructToFill, bool abTrackActors, bool apParent);
+    void BGSSceneInfo_CollectSceneDataRecursive(StatObject* ap3D, int* pStructToFill, bool abTrackActors, StatObject* apParent);
     void BGSSceneInfo_CollectSceneDataFromNode(NiNode* apNode, bool abIncludeAddonNodes, bool abTrackActors);
 };
+}  // namespace fnv_004a82d0
 
 // @fnv 0x004a8230
 // src: XBOX_DEBUG_PDB 0x004a8230
 // pdb: BGSSceneInfo::CollectSceneDataFromNode | BGSSceneInfo.obj | debug, call graph, high
 // pdb params: apNode, abIncludeAddonNodes, abTrackActors
-void FUN_004a8230_shell::BGSSceneInfo_CollectSceneDataFromNode(NiNode* apNode, bool abIncludeAddonNodes, bool abTrackActors)
+void fnv_004a82d0::SceneStatistics::BGSSceneInfo_CollectSceneDataFromNode(NiNode* apNode, bool abIncludeAddonNodes, bool abTrackActors)
 {
     g_011c5be8.RemoveAll();
     g_011c5ad0.RemoveAll();
@@ -476,9 +467,8 @@ void FUN_004a8230_shell::BGSSceneInfo_CollectSceneDataFromNode(NiNode* apNode, b
     if (abIncludeAddonNodes && DAT_0118868d && DAT_011c5ab4.GetSize() == 0)
         this->LoadSceneModels();
 
-    memset((char*)this + 4, 0, 0x40);
-
-    this->BGSSceneInfo_CollectSceneDataRecursive(apNode, (char*)this + 4, abTrackActors, 0);
+    memset(counters, 0, sizeof(counters));
+    BGSSceneInfo_CollectSceneDataRecursive(reinterpret_cast<StatObject*>(apNode), counters, abTrackActors, nullptr);
 
     if (BGSSceneInfo_GetAggregateInstances())
         g_011c5c40.RemoveAll();
@@ -528,16 +518,11 @@ void __cdecl FUN_00406d30(char*, unsigned int, const char*);
 void __cdecl FUN_00406d50(char*, unsigned int, const char*);
 void* __cdecl NiObject_DynamicCast(const void*, void*);
 bool __cdecl BSParticleSystemManager_IsValidMasterParticleSystem(void*);
-struct LoadScenes
-{
-    void BGSSceneInfo_CollectSceneDataRecursive(void*, void*, int, int);
-    void LoadSceneModels();
-};
 // Iterates all scenes, fills a SceneInfo per index, builds a model path from the scene description name, loads it, and registers it unless already loaded.
 // @fnv 0x004a80c0
 // pdb: BGSSceneInfo::CollectSceneDataFromAddonNodes | BGSSceneInfo.obj | debug, object-file run extension, low
 // pdb locals: iaddonNodeCount, i, paddonNode, sdis, bmaster, pav, ptemp
-void LoadScenes::LoadSceneModels()
+void fnv_004a82d0::SceneStatistics::LoadSceneModels()
 {
     unsigned int count = DAT_011c3f2c->FUN_0045a120();
     for (unsigned int uiSceneIndex = 0; uiSceneIndex < count; ++uiSceneIndex)
@@ -558,8 +543,9 @@ void LoadScenes::LoadSceneModels()
                 if (model)
                 {
                     if (!BSParticleSystemManager_IsValidMasterParticleSystem(model))
-                        BGSSceneInfo_CollectSceneDataRecursive(NiObject_DynamicCast(&DAT_011f4428, model),
-                                                  &DAT_011c5ab4.GetAt(uiSceneIndex), 0, 0);
+                        BGSSceneInfo_CollectSceneDataRecursive(
+                            static_cast<StatObject*>(NiObject_DynamicCast(&DAT_011f4428, model)),
+                            DAT_011c5ab4.GetAt(uiSceneIndex).counters, false, nullptr);
                     DAT_011c3b3c->ModelLoader_ReleaseFile(cPath);
                 }
             }
@@ -954,12 +940,6 @@ struct StatTextureCount
 {
     int* Setting_Int();
 };
-struct StatGeom
-{
-    unsigned short BSShaderLightingProperty_GetNumberofActiveLights();
-    void* FUN_00b70590(void**);
-    void* BSShaderLightingProperty_GetNextActiveLight(void**);
-};
 struct ScriptExecutionContext
 {
     unsigned short FUN_004a1ff0();
@@ -1035,7 +1015,6 @@ struct StatObject
     StatObject* FUN_0043b4a0(unsigned int);
     void* FUN_00a59d30(int);
     int FUN_00441110();
-    bool FUN_004a2020(int);
     StatSkin* NiGeometry_GetModelData();
     int ShadowSceneNode_GetLight(void*);
     unsigned short GetActorBaseFatigue();
@@ -1058,12 +1037,6 @@ int __cdecl BGSSceneInfo_GetHavokFaceCount(StatForm*);
 StatObject* __cdecl FUN_00450b80(int);
 void __cdecl AddToRefCountIfNotFlagged(void*, void*);
 int __cdecl strncmp(const char*, const char*, unsigned int);
-struct SceneStatistics
-{
-    int unk00;
-    int counters[16];
-    void BGSSceneInfo_CollectSceneDataRecursive(StatObject* ap3D, int* pStructToFill, bool abTrackActors, StatObject* apParent);
-};
 // Walks the scene object tree and accumulates per-category counts into output or counters, then calls DAT_011dea10->ClearQueuedFile().
 // @fnv 0x004a82d0
 // src: XBOX_RETAIL_PDB 0x004a82d0
@@ -1104,7 +1077,7 @@ void SceneStatistics::BGSSceneInfo_CollectSceneDataRecursive(StatObject* ap3D, i
                         case 3:
                             break;
                         default:
-                            counts[i] += ((int*)&DAT_011c5ab4.GetAt((unsigned int)index))[i];
+                            counts[i] += DAT_011c5ab4.GetAt((unsigned int)index).counters[i];
                             break;
                         }
                     }
@@ -1181,30 +1154,31 @@ void SceneStatistics::BGSSceneInfo_CollectSceneDataRecursive(StatObject* ap3D, i
                     {
                         int* textureCount = &counts[10];
                         textureProperty1->Visit(AddToRefCountIfNotFlagged, &textureCount);
-                        if ((apParent && NiObject_IsKindOf(&DAT_011c7d34, apParent)) || textureProperty1->FUN_004a2020(26) ||
-                            textureProperty1->FUN_004a2020(27))
+                        auto* shader = reinterpret_cast<BSShaderProperty*>(textureProperty1);
+                        if ((apParent && NiObject_IsKindOf(&DAT_011c7d34, apParent)) || shader->GetFlag(26) ||
+                            shader->GetFlag(27))
                             counts[14]++;
                     }
-                    StatGeom* shader1 =
-                        (StatGeom*)((!property
+                    BSShaderLightingProperty* lighting =
+                        (BSShaderLightingProperty*)((!property
                                          ? 0
                                          : (property->FUN_00441110() >= 8 && property->FUN_00441110() <= 12 ? 1 : 0))
                                         ? property
                                         : 0);
-                    if (shader1)
+                    if (lighting)
                     {
-                        int textureSlots = shader1->BSShaderLightingProperty_GetNumberofActiveLights();
-                        void* position1;
-                        void* texture1 = shader1->FUN_00b70590(&position1);
-                        while (texture1)
+                        lighting->GetNumberOfActiveLights();
+                        void* position = nullptr;
+                        auto* light = lighting->GetFirstActiveLight(position);
+                        while (light)
                         {
                             int uses = 0;
-                            ((StatTextureSet*)&g_011c5ad0)->FUN_00853130(texture1, &uses);
+                            ((StatTextureSet*)&g_011c5ad0)->FUN_00853130(light, &uses);
                             uses++;
-                            ((StatTextureSet*)&g_011c5ad0)->FUN_00844700(texture1, uses);
+                            ((StatTextureSet*)&g_011c5ad0)->FUN_00844700(light, uses);
                             if (uses == *DAT_011c5a90.Setting_Int())
                                 counts[13]++;
-                            texture1 = shader1->BSShaderLightingProperty_GetNextActiveLight(&position1);
+                            light = lighting->GetNextActiveLight(position);
                         }
                     }
                     ScriptExecutionContext* data = geometry->GetData();
@@ -1258,30 +1232,33 @@ void SceneStatistics::BGSSceneInfo_CollectSceneDataRecursive(StatObject* ap3D, i
 }  // namespace fnv_004a82d0
 
 namespace fnv_004a8bb0 {
-struct Cell245
+struct Cell245;
+struct FUN_004a7c40 : fnv_004a82d0::SceneStatistics
 {
-    NiNode* Get3D_00545cb0();
-};
-struct FUN_004a7c40
-{
-    virtual ~FUN_004a7c40();
-    int unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c, unk40,
-        unk44;
+    ~FUN_004a7c40() override;
+    TESObjectCELL* cell;
     FUN_004a7c40();
     void SetDifficultyLevel(Cell245*);
-    void BGSSceneInfo_CollectSceneDataFromNode(NiNode*, bool, bool);
     void BGSSceneInfo_CollectWaterSceneDataFromCell(Cell245*);
     unsigned int GetValueAt(int);
     float GetScaledSlotValue(int);
 };
-struct FUN_004aa340
+struct FUN_004aa340 : BGSTextureUseMap
 {
-    int unk00, unk04, unk08, unk0c, unk10;
+    int unk04, unk08, unk0c, unk10;
     FUN_004aa340();
     ~FUN_004aa340();
-    void CollectTexUseData(NiNode*, Cell245*, int);
     unsigned int BGSTextureUseMap_GetTotalTextureSize();
 };
+#if defined(_M_IX86)
+constexpr unsigned sceneCounters = offsetof(FUN_004a7c40, counters);
+constexpr unsigned sceneCell = offsetof(FUN_004a7c40, cell);
+constexpr unsigned sceneSize = sizeof(FUN_004a7c40);
+constexpr unsigned textureMapOffset = offsetof(FUN_004aa340, unk04);
+constexpr unsigned textureMapSize = sizeof(FUN_004aa340);
+static_assert(sceneCounters == 4 && sceneCell == 0x44 && sceneSize == 0x48);
+static_assert(textureMapOffset == 4 && textureMapSize == 0x14);
+#endif
 struct GlobalObject2_0096a2d0
 {
     FUN_004a7c40* data;
@@ -1330,9 +1307,10 @@ void __cdecl BGSSceneInfo_CollectSceneDataForLoadedArea(float* cost, float* coun
         Cell245* cell = DAT_011dea10->GetInteriorCell();
         FUN_004a7c40* scene = new FUN_004a7c40;
         scene->SetDifficultyLevel(cell);
-        scene->BGSSceneInfo_CollectSceneDataFromNode(cell->Get3D_00545cb0(), addons, false);
+        auto* interior = reinterpret_cast<TESObjectCELL*>(cell);
+        scene->BGSSceneInfo_CollectSceneDataFromNode(interior->Get3D_00545cb0(), addons, false);
         scene->BGSSceneInfo_CollectWaterSceneDataFromCell(cell);
-        list.CollectTexUseData(cell->Get3D_00545cb0(), cell, 0);
+        list.CollectTexUseData(interior->Get3D_00545cb0(), interior, false);
         map.FUN_005ae3d0(scene);
     }
     else
@@ -1350,8 +1328,9 @@ void __cdecl BGSSceneInfo_CollectSceneDataForLoadedArea(float* cost, float* coun
                     Cell245* scene2 = *entry;
                     FUN_004a7c40* cell2 = new FUN_004a7c40;
                     cell2->SetDifficultyLevel(scene2);
-                    cell2->BGSSceneInfo_CollectSceneDataFromNode(scene2->Get3D_00545cb0(), addons, false);
-                    list.CollectTexUseData(scene2->Get3D_00545cb0(), scene2, 0);
+                    auto* exterior = reinterpret_cast<TESObjectCELL*>(scene2);
+                    cell2->BGSSceneInfo_CollectSceneDataFromNode(exterior->Get3D_00545cb0(), addons, false);
+                    list.CollectTexUseData(exterior->Get3D_00545cb0(), exterior, false);
                     cell2->BGSSceneInfo_CollectWaterSceneDataFromCell(scene2);
                     map.FUN_005ae3d0(cell2);
                 }

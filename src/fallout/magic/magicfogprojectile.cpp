@@ -1,4 +1,5 @@
 #include "../../../include/Actor.h"
+#include "../../../include/TESAnimationTime.h"
 #include "../../../include/MagicCaster.h"
 #include "../../../include/MagicFogProjectile.h"
 #include "../../../include/NiAVObject.h"
@@ -365,7 +366,6 @@ void __cdecl BSUtilities_ProcessSelectiveUpdate(NiNode* apObject);
 NiControllerManager* __cdecl NiObject_DynamicCast(void* pkRTTI, void* pkController);
 extern char g_kNiControllerManagerRTTI_011f36ac[];
 extern const float g_fInfinity_0107ad40;
-extern float g_fGameTime_011c3c08;
 
 static const char s_szAreaEffect[] = "AreaEffect";
 static const char s_szSpecialIdle[] = "SpecialIdle_Projectile";
@@ -539,8 +539,8 @@ void FogProjectileInit::MagicFogProjectile_Init3D()
                 pkManagerTmp->FUN_0047aab0(pkSeqCur, 0, 0, 1.0f, 0.0f, 0);
                 pkManagerTmp->FUN_0047aa40(1);
                 pkSeqCur->PathingLOSGridMap_SetSightRadius(-g_fInfinity_0107ad40);
-                NiUpdateData kTimeY(g_fGameTime_011c3c08 - 0.1f, true, false);
-                pkNode->NiAVObject_Update(kTimeY);
+                NiUpdateData kTimeY(g_cellAnimationTime - 0.1f, true, false);
+                pkNode->Update(kTimeY);
             }
         }
     }

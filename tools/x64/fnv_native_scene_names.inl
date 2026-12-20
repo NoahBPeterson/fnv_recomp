@@ -1,9 +1,24 @@
 // PC 00fb5a30 and 00fb4a80: type identities used by the animation palette.
 #include "NiControllerManager.h"
+#include "NiControllerTypes.h"
 #include "fnv_scene_names.h"
 
 NiRTTI DAT_011f49e4("NiTimeController", &NiObject::ms_RTTI);
 NiRTTI DAT_011f36ac("NiControllerManager", &DAT_011f49e4);
+
+// PC 00a7b610 stores two pointers. Initialize parents before children;
+// the two multi-target controllers are siblings, not interchangeable.
+static_assert(sizeof(NiRTTI) == 2 * sizeof(void*));
+namespace NiControllerTypes
+{
+NiRTTI Interp("NiInterpController", &DAT_011f49e4);                    // 011f36b4
+NiRTTI GeomMorpher("NiGeomMorpherController", &Interp);                // 011f3728
+NiRTTI MultiTargetTransform("NiMultiTargetTransformController", &Interp); // 011f36bc
+NiRTTI MultiTargetTread("BSMultiTargetTreadTransfController", &Interp);   // 011f36e4
+NiRTTI SingleInterp("NiSingleInterpController", &Interp);              // 011f3714
+NiRTTI Transform("NiTransformController", &SingleInterp);              // 011f36ec
+NiRTTI Force("bhkForceController", &DAT_011f49e4);                     // 012683f4
+}
 
 namespace FnvPlayerNodes {
 NiAVObject* looking = nullptr;

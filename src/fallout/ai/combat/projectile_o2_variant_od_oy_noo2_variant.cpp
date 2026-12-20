@@ -6,6 +6,7 @@
 // src/fallout/ai/combat/projectile_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout/ai/combat/projectile.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/hkVector4.h"
 
 #include <xmmintrin.h>
@@ -456,9 +457,6 @@ void ProjPB::Projectile_Update(float afDelta)
 }
 
 namespace fnv_009c0090 {
-struct S9c_Pt : NiPoint3
-{
-};
 struct S9c_Room
 {
     int FUN_0048cee0();
@@ -480,11 +478,6 @@ struct S9c_Target
 struct S9c_Ref
 {
     S9c_Target* TESObjectCELL_GetbhkWorld();
-};
-struct S9c_Pos
-{
-    NiPoint3 SubtractIntoVector(const NiPoint3& rhs) const;
-    NiPoint3 FUN_00439e90(const NiPoint3& rhs) const;
 };
 struct S9c_Vec
 {
@@ -808,9 +801,7 @@ S9c_Form* __cdecl TESObjectREFR_FindReferenceFor3D(void*);
 void* __cdecl hkpGetPhantom(void*);
 S9c_World* __cdecl bhkEntity_Getbhk(void*);
 void __cdecl Script_SetActionFlag(void*, void*, unsigned int);
-extern NiPoint3 DAT_011a9490;
 extern void* DAT_011ca288;
-S9c_Pt __cdecl FUN_004a3760(float, const NiPoint3*);
 void __cdecl NI2HK(S9c_Vec*, const NiPoint3*);
 
 struct S9c_Actor
@@ -940,7 +931,7 @@ struct S9c_Actor
     virtual void v122();
     virtual void v123();
     virtual void v124();
-    virtual S9c_Pos* GetVirtualPosition();
+    virtual NiPoint3* GetVirtualPosition();
     S9c_Base* FUN_004181e0();
     S9c_Ref* FUN_008d6f30();
     bool Projectile_TestProjectileInTriggerZone();
@@ -959,8 +950,13 @@ bool S9c_Actor::Projectile_TestProjectileInTriggerZone()
             return found;
         S9c_Obj* obj = target->FUN_00541c80();
         S9c_Geom* geom = obj ? obj->FUN_006286d0() : 0;
-        NiPoint3 from = GetVirtualPosition()->SubtractIntoVector(FUN_004a3760(1.0f, &DAT_011a9490));
-        NiPoint3 to = GetVirtualPosition()->FUN_00439e90(FUN_004a3760(1.0f, &DAT_011a9490));
+        const NiPoint3 offset = NiPoint3::UNIT_ALL.ApplyScaled(1.0f);
+        NiPoint3 from = *GetVirtualPosition();
+        from.x -= offset.x;
+        from.y -= offset.y;
+        from.z -= offset.z;
+        NiPoint3 to = *GetVirtualPosition();
+        to += offset;
         S9c_Ray ray;
         NI2HK(&ray.from, &from);
         NI2HK(&ray.to, &to);
@@ -999,7 +995,6 @@ class NiPoint3P9
     NiPoint3P9 operator*(float fScale) const;
     NiPoint3P9& operator*=(float fScale);
     NiPoint3P9& operator/=(float fScale);
-    void Unitize();
     float x;
     float y;
     float z;
@@ -1560,7 +1555,7 @@ bool RefP9::Projectile_RunTargetPick()
     kTilt.SetXRotation(GetAnimationSpeed());
     kRotate = kRotate * kTilt;
     kRotate.GetCol(1, kWorldPosition);
-    kWorldPosition.Unitize();
+    FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
     PickFlagsP9 kFlags(0);
     if (GetProjectileData())
     {

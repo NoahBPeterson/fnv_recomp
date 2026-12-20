@@ -1,6 +1,6 @@
 #pragma once
 
-class NiStream;
+struct NiStream;
 
 // pdb: class NiPixelFormat, size 0x44, 7 members
 class NiPixelFormat
@@ -112,6 +112,23 @@ public:
     };
 
     NiPixelFormat() throw();
+
+    // PC byte-channel descriptors, in increasing memory order. They are
+    // constants even when used by startup code before other global constructors.
+    enum class ByteLayout { RGB, RGBA, BGRA };
+    constexpr explicit NiPixelFormat(ByteLayout layout) noexcept
+        : m_uiObjectFlags(1), m_ucBitsPerPixel(layout == ByteLayout::RGB ? 24 : 32),
+          unk02(0), m_eFormat(layout == ByteLayout::RGB ? FORMAT_RGB : FORMAT_RGBA),
+          m_eTiling(TILE_NONE), m_uiRendererHint(0xffffffffu), m_uiExtraData(0),
+          m_akComponents{
+              {layout == ByteLayout::BGRA ? COMP_BLUE : COMP_RED, REP_FIXED, 8, true, 0},
+              {COMP_GREEN, REP_FIXED, 8, true, 0},
+              {layout == ByteLayout::BGRA ? COMP_RED : COMP_BLUE, REP_FIXED, 8, true, 0},
+              {layout == ByteLayout::RGB ? COMP_EMPTY : COMP_ALPHA,
+               layout == ByteLayout::RGB ? REP_UNKNOWN : REP_FIXED,
+               static_cast<unsigned char>(layout == ByteLayout::RGB ? 0 : 8), true, 0}}
+    {
+    }
     bool operator==(const NiPixelFormat& other) const throw();
     bool operator!=(const NiPixelFormat& other) const;
 

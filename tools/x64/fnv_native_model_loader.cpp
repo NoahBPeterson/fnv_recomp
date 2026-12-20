@@ -1,6 +1,8 @@
 // ModelLoader owns the cache. The queue and an animation using a model
 // each hold their own independent reference.
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "fnv_model_loader.h"
+#include "QueuedTexture.h"
 #include "fnv_animation_paths.h"
 #include "fnv_bsa_hash.h"
 #include "NiControllerSequence.h"
@@ -52,10 +54,37 @@ struct ModelLoader::Cache {
     struct Release { void operator()(KFModel* p) const { p->DecRefCount(); } };
     std::mutex lock;
     std::unordered_map<std::string, std::unique_ptr<KFModel, Release>> models;
+    std::unordered_map<BSFileEntry*, NiPointer<QueuedFile>> textures;
 };
 
 ModelLoader::ModelLoader() : cache(new Cache) {}
 ModelLoader::~ModelLoader() { delete cache; }
+
+// @fnv 0x00448ed0: identity keys, with replace disabled.
+bool ModelLoader::InsertQueuedTexture(BSFileEntry* entry, QueuedTexture* task)
+{
+    std::lock_guard<std::mutex> guard(cache->lock);
+    return cache->textures.try_emplace(entry, static_cast<QueuedFile*>(task)).second;
+}
+
+// @fnv 0x00448f80: take the caller's reference before releasing the lock.
+NiPointer<QueuedFile> ModelLoader::GetQueuedTextureFromMap(BSFileEntry* entry)
+{
+    std::lock_guard<std::mutex> guard(cache->lock);
+    const auto found = cache->textures.find(entry);
+    return found == cache->textures.end() ? NiPointer<QueuedFile>(nullptr) : found->second;
+}
+
+// @fnv 0x00448f50
+void ModelLoader::RemoveQueuedTextureFromMap(BSFileEntry* entry)
+{
+    // Destruction can re-enter the loader. Drop the cache's reference outside its lock.
+    decltype(cache->textures)::node_type removed;
+    {
+        std::lock_guard<std::mutex> guard(cache->lock);
+        removed = cache->textures.extract(entry);
+    }
+}
 void ModelLoader::CancelAllFiles_00448420()
 {
     if (DAT_01202d98)

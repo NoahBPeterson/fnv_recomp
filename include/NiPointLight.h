@@ -3,26 +3,23 @@
 #include <stddef.h>
 #include "NiLight.h"
 #include "NiPoint3.h"
-#include "NiPoint3.h"
 
 // pdb: class NiPointLight, size 0x130 (here 0xfc), bases: NiLight, 3 members
 class NiPointLight : public NiLight
 {
   public:
     NiPointLight();
-    virtual ~NiPointLight();
+    static NiObject* __cdecl CreateObject();
+    void CopyMemberData(NiPointLight* dest, CloningProcess& process);
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& process);
     virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
     virtual void SaveBinary(NiStream& stream);
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* pStrings);
     virtual void UpdateWorldData(NiUpdateData& update);
 
 
-    bool IsEqual(NiObject* object);
     void SetEffectColor(const NiPoint3& color);
     using NiLight::SetEffectColor;
     void SetConstantAttenuation(float value);
@@ -38,11 +35,14 @@ class NiPointLight : public NiLight
     void NiLight_SetDimmer(float fDimmer);
     void FUN_0050dd50(const NiPoint3& color);
     void FUN_004bc2c0();
-    bool IsEqual_00a7d730(NiObject* object);
-    void UpdateWorldData_00a7d7a0(NiUpdateData& update);
 
-    unsigned char storage[0xfc - sizeof(NiLight)];
+    float m_fAtten0;
+    float m_fAtten1;
+    float m_fAtten2;
 };
 
-typedef char NiPointLight_size_check[(sizeof(NiPointLight) == 252) ? 1 : -1];
-typedef char NiPointLight_storage_offset_check[(offsetof(NiPointLight, storage) == 0xf0) ? 1 : -1];
+#if defined(_M_IX86)
+static_assert(sizeof(NiPointLight) == 0xfc && offsetof(NiPointLight, m_fAtten0) == 0xf0 &&
+              offsetof(NiPointLight, m_fAtten1) == 0xf4 && offsetof(NiPointLight, m_fAtten2) == 0xf8,
+              "PC point-light attenuation layout");
+#endif

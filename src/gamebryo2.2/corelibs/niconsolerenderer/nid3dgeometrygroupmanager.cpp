@@ -65,9 +65,9 @@ NiD3DGeometryGroupManager* NiD3DGeometryGroupManager::Create(Direct3DDeviceInter
     return p;
 }
 
-struct NiSkinInstance;
-bool __fastcall ProcessCollector(void*, int, NiGeometryGroup*, NiGeometryData*, NiSkinInstance*, bool, unsigned int,
-                                 unsigned int);
+#include "../../../../include/NiGeometrySubmission.h"
+#include "../../../../include/NiSkinInstance.h"
+#include "../../../../include/NiSkinPartition.h"
 
 // Forwards the geometry group, data and skin instance to ProcessCollector along with the bool at pThis+0x18 and two zero arguments.
 // @fnv 0x00e88fa0
@@ -75,9 +75,7 @@ bool __fastcall ProcessCollector(void*, int, NiGeometryGroup*, NiGeometryData*, 
 bool __fastcall NiD3DGeometryGroupManager_AddObjectToGroup(NiD3DGeometryGroupManager* pThis, int, NiGeometryGroup* pkGroup, NiGeometryData* pkData,
                              NiSkinInstance* pkSkinInstance)
 {
-    typedef bool(__thiscall * Fn)(void*, NiGeometryGroup*, NiGeometryData*, NiSkinInstance*, bool, unsigned int,
-                                  unsigned int);
-    return ((Fn)&ProcessCollector)(pThis, pkGroup, pkData, pkSkinInstance, pThis->m_bHWSkinning, 0, 0);
+    return ProcessCollector(pkGroup, pkData, pkSkinInstance, pThis->m_bHWSkinning, 0, 0);
 }
 
 // @fnv 0x00e88c90
@@ -339,75 +337,29 @@ NiGeometryGroup* NiD3DGeometryGroupManager::CreateGroup(NiGeometryGroupManager::
     return pkGroup;
 }
 
-struct HkElem2c
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-};
-struct HkInfo
-{
-    int unk00;
-    int unk04;
-    unsigned int unk08;
-    HkElem2c* unk0c;
-};
-struct HkInput
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    HkInfo* unk0c;
-};
-struct HkBody
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-};
-// Processes each element of the info array when enabled; otherwise calls Process once with null if body->unk34 is zero.
 // @fnv 0x00e88dc0
-// pdb: NiD3DGeometryGroupManager::AddObjectToGroup | NiD3DGeometryGroupManager.obj | retail, call graph (shared callers), medium
-// pdb params: pkGroup, pkData, pkSkinInstance
-bool __stdcall ProcessCollector(NiGeometryGroup* collector, HkBody* body, HkInput* input, bool flag, int unused1,
-                                int unused2)
+// The PC checks the first partition's buffer before submitting the whole array.
+bool __stdcall ProcessCollector(NiGeometryGroup* group, NiGeometryData* data,
+                                NiSkinInstance* skin, bool hardwareSkinning,
+                                unsigned int, unsigned int)
 {
-    // The shared vf02 declaration has no parameters; retain this unit's call signature.
-    typedef void (__thiscall* Collect)(NiGeometryGroup*, HkBody*, HkInput*, HkElem2c*);
-    if (input && flag && input->unk0c)
+    using Partition = NiSkinPartition::Partition;
+    // Group slot 2 takes all three arguments on PC. The shared vf02 declaration
+    // still has no parameters, so preserve the actual slot ABI at this boundary.
+    using Collect = void (__thiscall*)(NiGeometryGroup*, NiGeometryData*, NiSkinInstance*, Partition*);
+    if (skin && hardwareSkinning && skin->m_pkSkinMeshPartition.m_pObject)
     {
-        HkInfo* info = input->unk0c;
-        HkElem2c* elem = info->unk0c;
-        if (elem->unk28 != 0)
+        auto* mesh = static_cast<NiSkinPartition*>(skin->m_pkSkinMeshPartition.m_pObject);
+        auto* partitions = mesh->m_pkPartitions;
+        const unsigned count = mesh->m_uiPartitions;
+        if (count && partitions[0].m_pkBuffData)
             return false;
-        unsigned int count = info->unk08;
-        for (unsigned int i = 0; i < count; ++i)
-        {
-            ((Collect)(*(void***)collector)[2])(collector, body, input, &elem[i]);
-        }
+        for (unsigned i = 0; i < count; ++i)
+            (*reinterpret_cast<Collect**>(group))[2](group, data, skin, partitions + i);
         return true;
     }
-    if (body->unk34 != 0)
+    if (data->m_pkBuffData)
         return false;
-    ((Collect)(*(void***)collector)[2])(collector, body, input, 0);
+    (*reinterpret_cast<Collect**>(group))[2](group, data, skin, nullptr);
     return true;
 }

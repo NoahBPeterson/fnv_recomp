@@ -1,7 +1,6 @@
 #ifndef FNV_BSSHADERMANAGER_DECLS_H
 #define FNV_BSSHADERMANAGER_DECLS_H
-extern unsigned int DAT_011f91bc;
-extern "C" int fnv_particle_shader_renderer_level;
+#include "../../include/BSShaderLevels.h"
 
 // 00b55bb0 populates these slots. The last follows the shader cache.
 template <class T> class NiPointer;
@@ -11,4 +10,5 @@ extern NiPointer<NiTexture> DAT_011f9520, DAT_011f9524, DAT_011f9528, DAT_011f95
 extern NiPointer<NiTexture> DAT_011f9530, DAT_011f9534, DAT_011f9538, DAT_011f953c;
 extern NiPointer<NiTexture> DAT_011f9540, DAT_011f9544, DAT_011f95d4;
 void ReleaseShaderTextures();
+void __cdecl BSShaderManager_GenerateNormalizationCubeMap();
 #endif

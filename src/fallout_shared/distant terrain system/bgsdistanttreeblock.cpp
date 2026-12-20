@@ -1453,7 +1453,6 @@ struct NodeX : NiMemObject
     virtual void SetObjectBound(TreeLodBoundingSphere);
     void SetSize(unsigned int);
     void AttachProperty(void*);
-    void Finish();
     void Update(UpdateDataX&);
 };
 struct NewNodeX : NodeX
@@ -1600,7 +1599,7 @@ void OwnerX::BGSDistantTreeBlock_Attach()
             ((NodeX*)aA->node)->AttachProperty(((NiPtrS<void>*)&g_011d85bc)->operator void*());
             ((NodeX*)aA->node)->AttachProperty(((NiPtrS<void>*)&g_011d85c4)->operator void*());
             ((HolderX*)GetHolder())->GetRootNode()->Attach(aA->node, true);
-            ((NodeX*)aA->node)->Finish();
+            reinterpret_cast<NiAVObject*>(static_cast<NodeX*>(aA->node))->UpdateProperties();
             UpdateDataX firstUpdate(0.0f, false, false);
             ((NodeX*)aA->node)->Update(firstUpdate);
             UpdateDataX rootUpdate(0.0f, false, false);

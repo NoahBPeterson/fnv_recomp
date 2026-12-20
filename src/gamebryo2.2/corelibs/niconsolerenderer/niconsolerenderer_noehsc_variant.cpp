@@ -13812,8 +13812,7 @@ struct FUN_00e759c0_cls
 unsigned int __cdecl ConvertNormalizedShortsToFloats(NormalizedStream* kParams);
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-extern "C" const char* __stdcall D3DXGetVertexShaderProfile(void* pDevice);
-extern "C" const char* __stdcall D3DXGetPixelShaderProfile_00ee6e28(void* pDevice);
+#include "../../../../include/NiD3DXShader.h"
 extern const char* DAT_0109b220;
 const char* __cdecl FUN_00a5b690(const char* name) throw();
 int __cdecl GetGlobalDataPtr() throw();
@@ -14062,7 +14061,7 @@ struct ShaderRenderer
     int unk27C;
     int unk280;
     int unk284;
-    void* m_pDirectInputDevice;
+    IDirect3DDevice9* m_pD3DDevice;
     void NiDX9Renderer_SetDefaultProgramCache(ShaderLibrary* lib, int a2, int a3, int a4, int a5, int target);
 };
 
@@ -14073,14 +14072,14 @@ struct ShaderRenderer
 // pdb locals: pkCache, pcProfile, eType
 void ShaderRenderer::NiDX9Renderer_SetDefaultProgramCache(ShaderLibrary* lib, int a2, int a3, int a4, int a5, int target)
 {
-    const char* profile = D3DXGetVertexShaderProfile(m_pDirectInputDevice);
+    const char* profile = NiD3DX::GetVertexShaderProfile(m_pD3DDevice);
     if (target == 0)
         target = GetGlobalDataPtr();
     const char* ln;
     ShaderEntry* entry =
         new ShaderEntry(lib->GetTotalValue(0), target, 0, ShaderName(profile), ln = lib->unk08, a2, a3, a5, a4);
     lib->AddEntry(entry, 0);
-    profile = D3DXGetPixelShaderProfile_00ee6e28(m_pDirectInputDevice);
+    profile = NiD3DX::GetPixelShaderProfile(m_pD3DDevice);
     entry = new ShaderEntry(lib->GetTotalValue(2), target, 2, ShaderName(profile), ln = lib->unk08, a2, a3, a5, a4);
     lib->AddEntry(entry, 2);
 }

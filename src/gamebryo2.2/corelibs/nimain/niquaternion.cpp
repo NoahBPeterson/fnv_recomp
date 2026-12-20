@@ -11,6 +11,9 @@ extern "C" double __cdecl sqrt(double);
 extern "C" double __cdecl cos(double);
 extern "C" double __cdecl sin(double);
 
+// PC 011A9EA4. The four-argument constructor is constexpr, so this is available before registration.
+constexpr NiQuaternion NiQuaternion::IDENTITY(1.0f, 0.0f, 0.0f, 0.0f);
+
 // Normalizes the quaternion by computing the reciprocal of the square root of the sum of squares and scaling all four components by it.
 // @fnv 0x00a38560
 // pdb: NiTMapBase<DFALL<NiTMapItem<unsigned int,VertexDist> >,unsigned int,VertexDist>::GetAt | GlobalFunc.obj | retail, object-file run extension, low
@@ -85,7 +88,6 @@ inline float QuaternionSqrt(float value)
     volatile float result = (float)sqrt(value);
     return result;
 }
-extern const unsigned int DAT_011a9e98[3];
 __forceinline NiQuaternion::NiQuaternion()
 {}
 // Builds the quaternion components from a rotation matrix, using the trace branch or the largest-diagonal branch.
@@ -113,8 +115,9 @@ void NiQuaternion::FromRotationMatrix(const NiMatrix3& rot)
             uiAxis = 1;
         if (matrix[2][2] > matrix[uiAxis][uiAxis])
             uiAxis = 2;
-        unsigned int uiNextAxis = DAT_011a9e98[uiAxis];
-        unsigned int uiLastAxis = DAT_011a9e98[uiNextAxis];
+        static constexpr unsigned int nextAxis[] = {1, 2, 0}; // PC 011A9E98
+        unsigned int uiNextAxis = nextAxis[uiAxis];
+        unsigned int uiLastAxis = nextAxis[uiNextAxis];
         root = QuaternionSqrt(matrix[uiAxis][uiAxis] - matrix[uiNextAxis][uiNextAxis] -
                               matrix[uiLastAxis][uiLastAxis] + 1.0f);
         float* apComponents[3] = {&m_fX, &m_fY, &m_fZ};

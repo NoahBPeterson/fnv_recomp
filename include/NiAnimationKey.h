@@ -1,6 +1,6 @@
 #pragma once
 
-class NiStream;
+struct NiStream;
 
 // pdb: class NiAnimationKey, size 0x4, 1 members
 class NiAnimationKey
@@ -88,7 +88,13 @@ public:
     }
 #endif
 
-    static bool FindKeyIndex(float fTime, NiAnimationKey* pkKeys, unsigned int uiNumKeys,
+    // Start/end insertion may replace the allocation. CopySequence creates a new
+    // track whose times are relative to start, leaving the input track intact.
+    static void GuaranteeKeyAtStartAndEnd(KeyContent, KeyType, void*& keys, unsigned& count, float start, float end);
+    static void CopySequence(KeyContent, KeyType, const void* keys, unsigned count, float start, float end,
+                             void*& result, unsigned& resultCount);
+
+    static bool FindKeyIndex(float fTime, const void* pkKeys, unsigned int uiNumKeys,
         unsigned int& uiIndex, unsigned char ucKeySize);
 
     float m_fTime;

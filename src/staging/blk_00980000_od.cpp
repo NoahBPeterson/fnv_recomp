@@ -8756,7 +8756,7 @@ bool CombatState_FindBestAdvanceLocation(Actor* apCoveredMoveRequest, float afMi
     float maximumSlot21 = distance + afMinDistance * scaleSlot13;
     if (distance < widthSlot19)
         widthSlot19 = distance;
-    float lengthSlot10 = deltaSlot18.FUN_00457910();
+    float lengthSlot10 = deltaSlot18.UnitizeGetLength();
     float halfSlot31 = lengthSlot10 / DAT_01011590;
     if (halfSlot31 < widthSlot19)
         widthSlot19 = halfSlot31;
@@ -8849,7 +8849,7 @@ bool CombatState_FindBestAdvanceLocation(Actor* apCoveredMoveRequest, float afMi
                 }
             }
 
-            float travelSlot13 = fromActorSlot3.FUN_00457990() / apCoveredMoveRequest->GetFieldB4Float();
+            float travelSlot13 = fromActorSlot3.ComputeMagnitude() / apCoveredMoveRequest->GetFieldB4Float();
             if (DAT_011f1958->FUN_00825c00()->EvaluateThreats(positionSlot42, 0, travelSlot13, 0.0f, Time(0.0f),
                                                               apCoveredMoveRequest->PathingRequestCoveredMove_GetAttackerHealth()) > DAT_01012060)
             {
@@ -9634,107 +9634,7 @@ bool Slot_009827c0_This::CoverReservationInfo_FindCoverReservation(Slot_009827c0
     return false;
 }
 
-struct ObjQ;
-struct SubQ
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void Act(ObjQ* p);
-};
-struct ObjQ
-{
-    SubQ* NiAVObject_GetParent();
-};
-struct MgrQ
-{
-    void TaskQueueInterface_QueueNodeDetach();
-};
-MgrQ* __stdcall FUN_004537b0(ObjQ* p);
-bool AILinearTaskThreadManager_ShouldQueue3DTask();
-struct FUN_0045cec0
-{
-    ObjQ* p;
-    ~FUN_0045cec0();
-    ObjQ* Modelloader_GetReferencedThis();
-};
-struct FUN_00983700
-{
-    int pad[6];
-    ~FUN_00983700();
-};
-struct FUN_00982d10 : FUN_00983700
-{
-    FUN_0045cec0 pSceneObject;
-    ~FUN_00982d10();
-};
-// @fnv 0x00982d10
-// pdb: ReservedCoverLocation::~ReservedCoverLocation | CombatCoverMap.obj | debug, object-file gap fill, medium
-FUN_00982d10::~FUN_00982d10()
-{
-    if (pSceneObject.Modelloader_GetReferencedThis() && pSceneObject.Modelloader_GetReferencedThis()->NiAVObject_GetParent())
-    {
-        if (!AILinearTaskThreadManager_ShouldQueue3DTask())
-            pSceneObject.Modelloader_GetReferencedThis()->NiAVObject_GetParent()->Act(pSceneObject.Modelloader_GetReferencedThis());
-        else
-            FUN_004537b0(pSceneObject.Modelloader_GetReferencedThis())->TaskQueueInterface_QueueNodeDetach();
-    }
-}
+// 00982D10 is ReservedCoverLocation::~ReservedCoverLocation, implemented with the combat manager.
 
 // @fnv 0x00983820
 // pdb: NiTMap<unsigned int,ReservedCoverLocation *>::~NiTMap<unsigned int,ReservedCoverLocation *> | CombatCoverMap.obj | debug, call graph (shared callers), high

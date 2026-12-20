@@ -1723,15 +1723,6 @@ inline void NiRefObject::DecRefCount()
     if (InterlockedDecrement((long volatile*)&m_uiRefCount) == 0)
         DeleteThis();
 }
-inline bool NiObject::IsKindOfType(const NiRTTI* pkType) const
-{
-    for (const NiRTTI* pkRTTI = GetRTTI(); pkRTTI; pkRTTI = pkRTTI->GetBaseRTTI())
-    {
-        if (pkRTTI == pkType)
-            return true;
-    }
-    return false;
-}
 template <class T> inline NiPointer<T>::NiPointer(T* pObject) : m_pObject(pObject)
 {
     if (m_pObject != 0)

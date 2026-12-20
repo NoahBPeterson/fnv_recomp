@@ -17,6 +17,7 @@
 #pragma warning(push)
 #pragma warning(disable: 4099 4201 4273 4458) // stock Gamebryo typedefs and legacy inlines
 #define FNV64_NIPOINTER_INLINE_BODIES
+#include "NiObjectNETEquality.inl"
 #endif
 #pragma warning(push)
 #pragma warning(disable: 4099 4201) // Legacy class/struct spellings and union fields.
@@ -24,13 +25,7 @@
 #include "NiRTTI.h"
 #include "NiColorA.h"
 
-// Only the allocator is substituted here, as in the string-table smoke.
-// The buffer, target group, ref counts, pixel-format and DX9 data classes
-// are exactly the code compiled into the native game object files.
-void* NiMemObject::operator new(size_t size) { return ::operator new(size); }
-void NiMemObject::operator delete(void* address, size_t) { ::operator delete(address); }
-void* _NiMalloc_00aa1070(unsigned count) { return std::malloc(count); }
-void _NiFree_00aa10f0(void* p) { std::free(p); }
+// Use the same allocator as the native buffers and scene property arrays.
 NiRenderer* NiRenderer::ms_pRenderer = nullptr;
 NiColorA::NiColorA(float red, float green, float blue, float alpha) : r(red), g(green), b(blue), a(alpha) {}
 
@@ -83,32 +78,65 @@ NiImageConverter* NiImageConverter::GetSharedImageConverter() { std::abort(); }
 unsigned NiPersistentSrcTextureRendererData::GetWidth(unsigned) const { std::abort(); }
 unsigned NiPersistentSrcTextureRendererData::GetHeight(unsigned) const { std::abort(); }
 namespace FnvStartup { bool UploadSourceTextureOnCurrentRenderer(NiSourceTexture&) { std::abort(); } }
-void NiStandardizeFilePath(NiFixedString* name)
-{
-    if (std::strcmp(name->m_kHandle, "Clipper Image")) // no normalization required for this generated name
-        std::abort();
-}
-namespace fnv_00a76960 {
-void NiImageConverter_ConvertFilenameToPlatformSpecific(char** path, char** platform)
-{
-    *platform = *path; // Windows flavor with no forced file extension
-    NiGlobalStringTable::IncRefCount(*platform);
-}
-}
+#include "NiFilename.inl"
+#include "NiPath.inl"
+#include "NiImagePath.inl"
+char* NiImagePath::platformDirectory = nullptr;
 
 #include "fnv_native_string_table.inl"
 #include "fnv_native_pixel_storage.inl"
 #include "fnv_native_pixel_stream.inl"
 #include "fnv_native_niobjectnet.inl"
+#include "fnv_native_objectnet_postlink.inl"
 #include "fnv_native_nitexture.inl"
 #include "fnv_native_nisourcetexture.inl"
 #include "fnv_native_dx9_source_textures.inl"
 #include "fnv_native_rendered_texture.inl"
+#include "ImageSpaceWaterUpload.h"
 #pragma warning(pop)
 #endif
 
 namespace {
 #ifdef FNV64_TEXTURE_SMOKE
+bool CheckTextureViewer()
+{
+    // 00a62a88 reads texture +24 then renderer byte +5b; 00a607b8 reads
+    // source +34 (platform filename, not the original filename at +30).
+#if defined(_M_IX86)
+    static_assert(offsetof(NiTexture, m_pkRendererData) == 0x24);
+    static_assert(offsetof(NiTexture::RendererData, DegradePriorityRange) + 3 == 0x5b);
+    static_assert(offsetof(NiSourceTexture, m_kPlatformFilename) == 0x34);
+#endif
+    NiSourceTexture texture;
+    NiObject* object = &texture;
+    auto check = [&](const char* state, const char* file) {
+        NiViewerStringsArray strings(0, 2);
+        object->GetViewerStrings(&strings);
+        const char* expected[] = {"--- NiTexture ---", state, "--- NiSourceTexture ---", file};
+        bool ok = strings.m_usSize == 9 && strings.m_usESize == 9;
+        for (unsigned i = 0; i < strings.m_usSize; ++i) {
+            auto* text = strings.m_pBase[i];
+            if (i >= 5 && (i >= 9 || !text || std::strcmp(text, expected[i - 5])))
+                ok = false;
+            _NiFree_00aa10f0(const_cast<char*>(text));
+        }
+        return ok;
+    };
+    if (object->GetRTTI() != &NiSourceTexture::ms_RTTI ||
+        object->DynamicCast(&NiTexture::ms_RTTI) != object ||
+        object->DynamicCast(&NiSourceCubeMap::ms_RTTI) ||
+        !check("State = 0", "File: = NULL"))
+        return false;
+    texture.m_kFilename.m_kHandle = NiGlobalStringTable::AddString("source.tga");
+    texture.m_kPlatformFilename.m_kHandle = NiGlobalStringTable::AddString("platform.dds");
+    auto* data = new NiTexture::RendererData();
+    data->DegradePriorityRange[2] = 11;
+    data->DegradePriorityRange[3] = 253;
+    data->DegradePriorityRange[4] = 19;
+    texture.SetRendererData(data);
+    return check("State = 253", "File: = platform.dds");
+}
+
 template <class Release>
 int ReadClipperPixels(IDirect3DDevice9& device, IDirect3DTexture9& texture, Release releaseSurface,
                       bool reversed = false)
@@ -171,7 +199,7 @@ int ReadClipperPixels(IDirect3DDevice9& device, IDirect3DTexture9& texture, Rele
     return 0;
 }
 
-bool CheckRenderedTextures(IDirect3DDevice9& device)
+bool CheckRenderedTextures(IDirect3DDevice9& device, bool ex)
 {
     const auto initialObjects = NiRefObject::ms_lObjectCount;
     const auto initialTexture = NiTexture::GetFirstTexture();
@@ -183,24 +211,44 @@ bool CheckRenderedTextures(IDirect3DDevice9& device)
                desc.Format == D3DFMT_A8R8G8B8 && (desc.Usage & D3DUSAGE_RENDERTARGET);
     };
     {
+        const auto pool = ex ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED;
         NiRenderedTexture image;
-        if (BindNativeTexture(device, &image, Ni2DBuffer::MULTISAMPLE_NONE, nullptr))
+        image.bRenderedTexture = true;
+        if (BindNativeTexture(device, &image, Ni2DBuffer::MULTISAMPLE_NONE, nullptr, pool))
             return false;
         image.m_spRenderTargetBuffer = Ni2DBuffer::Create(8, 4);
-        if (!BindNativeTexture(device, &image, Ni2DBuffer::MULTISAMPLE_NONE, nullptr) ||
+        if (!BindNativeTexture(device, &image, Ni2DBuffer::MULTISAMPLE_NONE, nullptr, pool) ||
             !validSurface(image.m_spRenderTargetBuffer.m_pObject, 8, 4))
+            return false;
+        // +40 clear is an ordinary single-level texture, not a mipmap toggle.
+        NiRenderedTexture lookup;
+        lookup.bRenderedTexture = false;
+        lookup.bForceD3DFormat = true;
+        lookup.m_ePixelFormat = D3DFMT_L16;
+        lookup.m_spRenderTargetBuffer = Ni2DBuffer::Create(128, 1);
+        if (!BindNativeTexture(device, &lookup, Ni2DBuffer::MULTISAMPLE_NONE, nullptr, pool))
+            return false;
+        auto* base = BSStageState::GetRenderTarget(lookup);
+        D3DSURFACE_DESC desc{};
+        if (!base || base->GetType() != D3DRTYPE_TEXTURE || base->GetLevelCount() != 1)
+            return false;
+        auto& tex = *static_cast<IDirect3DTexture9*>(base);
+        if (FAILED(tex.GetLevelDesc(0, &desc)) || desc.Pool != pool || desc.Usage || desc.Format != D3DFMT_L16 ||
+            !WaterFFT::UploadRows(tex, 128, 1, 2, [](unsigned, void* dest, unsigned bytes) {
+                std::memset(dest, 0x51, bytes);
+            }))
             return false;
         NiRenderedCubeMap cube;
         for (auto& face : cube.m_ppCubeMapFaces)
             face = Ni2DBuffer::Create(8, 8);
-        if (!BindNativeTexture(device, &cube, Ni2DBuffer::MULTISAMPLE_NONE, &cube))
+        if (!BindNativeTexture(device, &cube, Ni2DBuffer::MULTISAMPLE_NONE, &cube, D3DPOOL_DEFAULT))
             return false;
         for (const auto& face : cube.m_ppCubeMapFaces)
             if (!validSurface(face.m_pObject, 8, 8))
                 return false;
         const auto firstData = cube.m_ppCubeMapFaces[0]->m_spRendererData;
         cube.m_ppCubeMapFaces[5] = static_cast<Ni2DBuffer*>(nullptr);
-        if (BindNativeTexture(device, &cube, Ni2DBuffer::MULTISAMPLE_NONE, &cube) ||
+        if (BindNativeTexture(device, &cube, Ni2DBuffer::MULTISAMPLE_NONE, &cube, D3DPOOL_DEFAULT) ||
             cube.m_ppCubeMapFaces[0]->m_spRendererData != firstData ||
             !validSurface(cube.m_ppCubeMapFaces[0].m_pObject, 8, 8))
             return false;
@@ -216,7 +264,7 @@ int CheckTextureDefaults(HWND window, bool ex)
     FnvStartup::NativeRenderDevice device;
     if (FAILED(FnvStartup::CreateD3D9Device(request, device)))
         return 46;
-    if (!CheckRenderedTextures(*device.device))
+    if (!CheckRenderedTextures(*device.device, ex))
         return 68;
     // The generated image must go to this device, even if global preloading is on.
     DAT_011a9594 = true;
@@ -578,6 +626,13 @@ int CheckGroup(HWND window, bool ex, bool depth)
 int main()
 {
     std::printf("Native Windows %u-bit renderer target test\n", unsigned(sizeof(void*) * 8));
+#ifdef FNV64_TEXTURE_SMOKE
+    if (!CheckTextureViewer()) {
+        std::puts("Gamebryo texture viewer test failed");
+        return 10;
+    }
+    std::puts("Gamebryo texture viewer: inherited type, state byte and platform path passed");
+#endif
     HWND window = ::CreateWindowExW(0, L"STATIC", L"Native target group smoke", WS_OVERLAPPEDWINDOW,
                                    0, 0, 128, 128, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
     if (!window)

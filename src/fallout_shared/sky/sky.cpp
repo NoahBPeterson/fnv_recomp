@@ -1,3 +1,4 @@
+#include "../../../include/ImageSpaceLighting.h"
 #include "../../../include/SettingT.h"
 // fallout_shared/sky/sky.cpp: Sky, TESObjectCELL and supporting APIs (61 functions)
 
@@ -1758,7 +1759,6 @@ struct Update
 };
 struct Object
 {
-    void UpdateProperties();
     void NiAVObject_Update(Update*);
 };
 struct ScenePointer
@@ -1881,7 +1881,7 @@ void Sky::HandleClimateChange()
             delete reinterpret_cast<Moon*&>(pSecunda);
             reinterpret_cast<Moon*&>(pSecunda) = 0;
         }
-        reinterpret_cast<ScenePointer&>(spRoot).Modelloader_GetReferencedThis()->UpdateProperties();
+        spRoot.m_pObject->UpdateProperties();
         SkyAssets::Update update(0.0f, 0, 0);
         reinterpret_cast<ScenePointer&>(spRoot).Modelloader_GetReferencedThis()->NiAVObject_Update(&update);
         flags &= ~0x40;
@@ -2664,10 +2664,7 @@ void Sky::UpdateWeather_0063d1d0()
 
 namespace fnv_0063a630 {
 
-extern Setting g_011ccb8c;
-extern unsigned char DAT_011f426c;
 extern bool DAT_011F941E;
-extern float DAT_011ad87c, DAT_011ad880;
 // These two out-of-line flag setters are not declared by include/NiNode.h.
 // Extend its API here without repeating the scene-node layout or virtual table.
 // The allocation overloads retain sized exception cleanup: the inherited
@@ -2712,19 +2709,16 @@ struct RootPointer
     operator NiNode*() const;
     RootPointer& operator=(NiNode*);
 };
-class SkyInitializationMethods : public Sky
-{
-public:
-    void Sky_Initialize(NiNode*, int);
-};
+}  // namespace fnv_0063a630
 
 // @fnv 0x0063a630
 // src: COMMUNITY 0x0063a630
 // pdb: Sky::Initialize | Sky.obj | retail, upstream name already matches, high
 // pdb params: apRoot, apFog
 // pdb locals: tempMemContext, spalpha
-void SkyInitializationMethods::Sky_Initialize(NiNode* apRoot, int apFog)
+void Sky::Initialize(NiNode* apRoot, NiFogProperty* apFog)
 {
+    using namespace fnv_0063a630;
     AutoMemContext context(MEM_CONTEXT_MEM_CONTEXT_SKY, true,
                            "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Sky\\Sky.cpp", 0x152);
     if (((const RootPointer&)reinterpret_cast<NiPointer<NiNode>&>(spRoot)).FUN_0052aa80(0))
@@ -2741,11 +2735,11 @@ void SkyInitializationMethods::Sky_Initialize(NiNode* apRoot, int apFog)
         static_cast<SkySceneNodeMethods*>(reinterpret_cast<NiPointer<NiNode>&>(spRoot).operator->())->BSMultiBoundNode_SetCullingMode(true);
         static_cast<SkySceneNodeMethods*>(reinterpret_cast<NiPointer<NiNode>&>(spRoot).operator->())->NiAVObject_SetSelectiveUpdate(true);
     }
-    reinterpret_cast<NiPointer<NiNode>&>(spRoot)->NiAVObject_SetTranslate(reinterpret_cast<NiPoint3*>(&DAT_011f426c));
-    if (reinterpret_cast<Atmosphere*&>(pAtmosphere))
-        delete reinterpret_cast<Atmosphere*&>(pAtmosphere);
-    reinterpret_cast<Atmosphere*&>(pAtmosphere) = new Atmosphere;
-    reinterpret_cast<Atmosphere*&>(pAtmosphere)->Init2(reinterpret_cast<NiPointer<NiNode>&>(spRoot), apFog);
+    spRoot->NiAVObject_SetTranslate(NiPoint3::ZERO);
+    delete pAtmosphere;
+    auto* atmosphere = new Atmosphere;
+    pAtmosphere = atmosphere;
+    atmosphere->Initialize(static_cast<NiNode*>(spRoot.m_pObject), apFog);
     if (reinterpret_cast<Stars*&>(pStars))
         delete reinterpret_cast<Stars*&>(pStars);
     reinterpret_cast<Stars*&>(pStars) = new Stars;
@@ -2781,12 +2775,11 @@ void SkyInitializationMethods::Sky_Initialize(NiNode* apRoot, int apFog)
     }
     if (DAT_011F941E)
     {
-        DAT_011ad87c = 1.0f;
-        DAT_011ad880 = 1.0f;
+        ImageSpaceLighting::luminanceRamp = 1.0f;
+        ImageSpaceLighting::skyTransitionRamp = 1.0f;
     }
     reinterpret_cast<NiPointer<NiNode>&>(spRoot)->UpdateProperties();
 }
-}  // namespace fnv_0063a630
 
 struct FUN_0063bb70_value
 {

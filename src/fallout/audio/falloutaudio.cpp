@@ -380,18 +380,18 @@ void Sky::SetMode(Sky::SKY_MODE aeNewMode)
         if (pClouds)
             pClouds->ForceTransTextureUpdate();
         if (static_cast<NiAVObject*>(spRoot))
-            static_cast<NiAVObject*>(spRoot)->FUN_00450f90(false);
+            static_cast<NiAVObject*>(spRoot)->SetAppCulled(false);
         if (pSun)
-            static_cast<const SkyObject*>(pSun)->GetRoot()->FUN_00450f90(false);
+            static_cast<const SkyObject*>(pSun)->GetRoot()->SetAppCulled(false);
     }
     else if ((eMode == Sky::SM_FULL || eMode == Sky::SM_FAKEEXTERIOR || eMode == Sky::SM_COUNT) &&
              (aeNewMode == Sky::SM_NONE || aeNewMode == Sky::SM_INTERIOR))
     {
         UnloadAllTextures();
         if (static_cast<NiAVObject*>(spRoot))
-            static_cast<NiAVObject*>(spRoot)->FUN_00450f90(true);
+            static_cast<NiAVObject*>(spRoot)->SetAppCulled(true);
         if (pSun)
-            static_cast<const SkyObject*>(pSun)->GetRoot()->FUN_00450f90(true);
+            static_cast<const SkyObject*>(pSun)->GetRoot()->SetAppCulled(true);
         while (!pSkySoundList->IsEmpty())
         {
             if (pSkySoundList->GetItem()->IsPlaying())

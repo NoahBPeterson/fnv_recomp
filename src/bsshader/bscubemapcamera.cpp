@@ -1,3 +1,5 @@
+#include "../../include/NiAVObject.h"
+#include "../../include/NiUpdateData.h"
 // src/bsshader/bscubemapcamera.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/bscubemapcamera.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
@@ -360,15 +362,6 @@ struct Water
     RenderTexture* texture;
     unsigned short mask;
 };
-struct UpdateData
-{
-    float time;
-    bool flag0;
-    bool flag1;
-    bool flag2;
-    bool flag3;
-    bool flag4;
-};
 struct FUN_00a69400
 {
     void* vtbl;
@@ -596,7 +589,6 @@ struct Camera
     void* sceneData;
     Ptr<Scene> scene;
     void BSCubeMapCamera_SetupTransformation(int);
-    void NiAVObject_Update(UpdateData&);
     void BSCubeMapCamera_RenderGeomForLight(Water*);
     void BSCubeMapCamera_ClickCubeMapWithMask(int);
 };
@@ -608,7 +600,6 @@ struct Camera
 // pdb locals: uslightCull, koldcol, i, pmasktex, param, pmanager, iflag, prenderer, pcm, UpdateData, bdec, tmp
 void Camera::BSCubeMapCamera_ClickCubeMapWithMask(int aiFace)
 {
-    UpdateData updateData;
     Color savedColor;
     *(int*)&savedColor.channels[0] = DAT_011a9bd0;
     *(int*)&savedColor.channels[1] = DAT_011a9bd4;
@@ -654,13 +645,8 @@ void Camera::BSCubeMapCamera_ClickCubeMapWithMask(int aiFace)
         }
         if (!(unsigned short)(bit & mask))
         {
-            updateData.time = 0.0f;
-            updateData.flag0 = false;
-            updateData.flag1 = false;
-            updateData.flag2 = false;
-            updateData.flag3 = false;
-            updateData.flag4 = false;
-            NiAVObject_Update(updateData);
+            NiUpdateData updateData(0.0f, false, false);
+            reinterpret_cast<NiAVObject*>(this)->Update(updateData);
             if (DAT_011f91b8 != 7)
             {
                 if (sceneData)

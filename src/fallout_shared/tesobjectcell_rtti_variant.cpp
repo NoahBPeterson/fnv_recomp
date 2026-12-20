@@ -876,7 +876,6 @@ class CellUpdateAccess : public TESObjectCELL
     NodeView* FUN_005497a0();
     bool TESObjectCELL_All3DWithVisibleDistantLoaded();
     bool TESObjectCELL_ShouldDisplayHighDetail();
-    void TESObjectCELL_FadeToHighDetail();
     CellWaterOwner* FUN_0054ddd0();
     int GetByteAtOffset38();
     void TESObjectCELL_UpdateManagedNodes(float afTime, bool abLargeOnly);
@@ -913,27 +912,27 @@ void CellUpdateAccess::TESObjectCELL_UpdateManagedNodes(float afTime, bool abLar
         }
     }
     if ((*reinterpret_cast<short*>(formData + 0x86)) > 0 && TESObjectCELL_All3DWithVisibleDistantLoaded() && TESObjectCELL_ShouldDisplayHighDetail())
-        TESObjectCELL_FadeToHighDetail();
-    if ((*reinterpret_cast<bool*>(formData + 0xAE)) && FUN_0054ddd0() && GetByteAtOffset38() == 6)
+        FadeToHighDetail();
+    if (LODState(LODByte::Force) && FUN_0054ddd0() && GetByteAtOffset38() == 6)
     {
-        (*reinterpret_cast<bool*>(formData + 0xAC)) = true;
-        (*reinterpret_cast<bool*>(formData + 0xAA)) = false;
-        (*reinterpret_cast<bool*>(formData + 0xAB)) = false;
+        LODState(LODByte::HideDistant) = true;
+        LODState(LODByte::ToHigh) = false;
+        LODState(LODByte::ToLow) = false;
         if (FUN_0054ddd0())
             FUN_0054ddd0()->FUN_00586170()->BGSTerrainManager_SetNeedsImmediateUpdate(1);
-        (*reinterpret_cast<bool*>(formData + 0xAE)) = false;
+        LODState(LODByte::Force) = false;
     }
-    if ((*reinterpret_cast<bool*>(formData + 0xAA)))
+    if (LODState(LODByte::ToHigh))
     {
-        if (DAT_0118b698 * DAT_0118b694 <= (*reinterpret_cast<float*>(formData + 0xA4)))
+        if (DAT_0118b698 * DAT_0118b694 <= LODFadeTimer())
         {
-            if (FUN_0054ddd0() && !(*reinterpret_cast<bool*>(formData + 0xAC)))
+            if (FUN_0054ddd0() && !LODState(LODByte::HideDistant))
                 FUN_0054ddd0()->FUN_00586170()->BGSTerrainManager_SetNeedsImmediateUpdate(1);
-            (*reinterpret_cast<bool*>(formData + 0xAC)) = true;
-            (*reinterpret_cast<bool*>(formData + 0xAA)) = false;
-            (*reinterpret_cast<bool*>(formData + 0xAB)) = false;
+            LODState(LODByte::HideDistant) = true;
+            LODState(LODByte::ToHigh) = false;
+            LODState(LODByte::ToLow) = false;
         }
-        (*reinterpret_cast<float*>(formData + 0xA4)) += DAT_011f6394.FUN_0084d030();
+        LODFadeTimer() += DAT_011f6394.FUN_0084d030();
     }
     if ((*reinterpret_cast<CellLoadedData**>(formData + 0xA0)))
     {

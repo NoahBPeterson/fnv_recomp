@@ -42,8 +42,7 @@ void* __cdecl BSFrustumFOVController_CreateObject()
     return 0;
 }
 
-extern const char* const g_011f5e6c_arg1;
-// Walks pkTarget's NiRTTI chain and returns true if any entry matches g_011f5e6c_arg1, false otherwise or when pkTarget is null.
+// Walks pkTarget's NiRTTI chain and returns true if any entry matches NiCamera::ms_kRTTI, false otherwise or when pkTarget is null.
 // @fnv 0x00a42d90
 // src: XBOX_PDB 0x00a42d90
 // pdb: BSFrustumFOVController::GetTargetFloatValue | BSFrustumFOVController.obj | retail, object-file run extension, low
@@ -57,7 +56,7 @@ bool __stdcall BSFrustumFOVController_InterpTargetIsCorrectType(NiObjectNET* pkT
     const NiRTTI* pkRTTI = pkTarget->GetRTTI();
     while (pkRTTI)
     {
-        if (pkRTTI == (const NiRTTI*)&g_011f5e6c_arg1)
+        if (pkRTTI == &NiCamera::ms_kRTTI)
             return true;
         pkRTTI = pkRTTI->m_pkBaseRTTI;
     }
@@ -167,7 +166,7 @@ void BSFrustumFOVController::Update(NiUpdateData& UpdateData)
             kFrustum.m_fRightBound = fValue;
             kFrustum.m_fTopBound = fValue * 0.75;
             kFrustum.m_fBottomBound = fValue * -0.75;
-            pkCamera->FUN_00a6faf0(kFrustum);
+            pkCamera->UpdateViewFrustum(kFrustum);
         }
     }
 }

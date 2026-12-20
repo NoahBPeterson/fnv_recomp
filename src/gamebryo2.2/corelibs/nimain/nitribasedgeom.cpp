@@ -1,7 +1,6 @@
-// gamebryo2.2/corelibs/nimain/nitribasedgeom.cpp: BSTextureSet, NiGeometry, NiTriBasedGeom (5 functions)
+// Geometry construction lives with its ownership and stream code in nigeometry.cpp.
+#include "../../../../include/NiStream.h"
 #include "nitribasedgeom_decls.h"
-// NiPointer's default constructor is inline in Gamebryo (it only nulls the pointer).
-template <class T> __forceinline NiPointer<T>::NiPointer() : m_pObject(0) {}
 #pragma optimize("", off)
 // @fnv 0x0051d190
 // pdb: BSTextureSet::BSTextureSet | TESObjectTREE.obj | debug, upstream name already matches, high
@@ -9,16 +8,6 @@ BSTextureSet::BSTextureSet()
 {
 }
 #pragma optimize("", on)
-// Initializes the NiGeometry object by setting model, skin and shader pointers to null.
-// @fnv 0x00a80540
-// pdb: NiGeometry::NiGeometry | NiGeometry.obj | retail, call graph, low
-// pdb note: debug build links it to NiLines::NiLines
-// pdb params: pkModelData
-NiGeometry::NiGeometry()
-{
-    m_spShader = 0;
-}
-
 #pragma optimize("", off)
 // @fnv 0x0051d020
 void FUN_0051d020_FlagsAtAC::SetBitfield(unsigned short value, unsigned short mask, unsigned short shift)

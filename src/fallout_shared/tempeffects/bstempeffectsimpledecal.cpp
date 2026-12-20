@@ -1,11 +1,13 @@
 // fallout_shared/tempeffects/bstempeffectsimpledecal.cpp (27 functions)
 
 #include "../../../include/AutoMemContext.h"
+#include "../../../include/TESAnimationTime.h"
 #include "../../../include/BSTempEffect.h"
 #include "../../../include/MemoryManager.h"
 #include "../../../include/QueuedFile.h"
 #include "../../../include/NiPlane.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiAVObject.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
 {}
@@ -68,15 +70,6 @@ void BSTempEffectSimpleDecal::PreloadDecalData()
     AutoMemContext context(MEM_CONTEXT_MEM_CONTEXT_EFFECTS_OVERHEAD, true, kBSTempEffectSimpleDecalFileLabel,
                            kPreloadDecalDataSourceLine);
     ms_pPreloadDecalDataFile = new QueuedFile(5);
-}
-
-// Returns the cross product of this NiPoint3 with point, computing each component from the other two axes.
-// @fnv 0x004b3800
-// pdb: NiPoint3::Cross | GlobalFunc.obj | debug, upstream name already matches, high
-// pdb params: pt
-NiPoint3 NiPoint3::Cross(const NiPoint3& pt) const
-{
-    return NiPoint3(y * pt.z - z * pt.y, z * pt.x - x * pt.z, x * pt.y - y * pt.x);
 }
 
 // The shared material declaration lacks the change-notification method at 0x004bc480.
@@ -982,9 +975,6 @@ struct Graph
     void SetWorldPosition(void*);
     void* rotation();
     void SetBodyOrientation(void*);
-    float scale();
-    void setScale(float);
-    void refresh();
     void update(NiUpdateData&);
     void SetParentObject(void*);
     void addHead(const NiPointer<Graph>&);
@@ -1165,7 +1155,6 @@ struct Shader
     static void operator delete(void*, unsigned int);
     Shader();
     void category(int);
-    void flag(int, bool);
     void setTexture(int, void*);
     void intensity(float);
     void opacity(float);
@@ -1252,7 +1241,6 @@ struct Manager
     void remove(BSTempEffectSimpleDecal*);
 };
 extern int DAT_011c57f4, DAT_011d6a20, DAT_0119c298;
-extern float DAT_011c3c08;
 extern EffectList g_011d6a30;
 extern Manager DAT_011e0e80;
 extern Setting g_011c5904;
@@ -1297,26 +1285,27 @@ bool BSTempEffectSimpleDecal::FinalizeGeometry()
         Shader* c = 0;
         c = new Shader;
         c->category(29);
-        c->flag(5, true);
+        auto* shader = reinterpret_cast<BSShaderProperty*>(c);
+        shader->SetFlag(5, true);
         c->setTexture(0, ((TextureAccessor*)pTextureSet)->getTexture());
         if (c->hasFlag(1, 0) && !disabled)
         {
             if (c->hasFlag(3, 0))
             {
-                c->flag(11, true);
+                shader->SetFlag(11, true);
                 if (bUseParallaxOcclusion)
                 {
-                    c->flag(28, true);
+                    shader->SetFlag(28, true);
                     c->intensity(fParallaxOcclusionScale);
                     c->opacity((float)(unsigned char)ucParallaxOcclusionMaxPasses);
                 }
             }
-            c->flag(27, true);
+            shader->SetFlag(27, true);
             Graph* eb = (Graph*)(NiAVObject*)spTargetNode;
             Graph* cf = eb->FUN_0050d100();
             bool q = cf->AnimatingText_GetFullText()->checkFlag();
             if (q)
-                c->flag(53, true);
+                shader->SetFlag(53, true);
             ((Graph*)(NiAVObject*)sp3D)->AttachProperty(c);
             finalize((Graph*)(NiAVObject*)sp3D, 0, 0);
         }
@@ -1397,9 +1386,9 @@ bool BSTempEffectSimpleDecal::FinalizeGeometry()
         reinterpret_cast<Graph*>(pParentNode)->attach(this, 1);
         ((Graph*)(NiAVObject*)sp3D)->SetWorldPosition(((Graph*)(NiAVObject*)spTargetNode)->GetTranslate_0043c490());
         ((Graph*)(NiAVObject*)sp3D)->SetBodyOrientation(((Graph*)(NiAVObject*)spTargetNode)->rotation());
-        ((Graph*)(NiAVObject*)sp3D)->setScale(((Graph*)(NiAVObject*)spTargetNode)->scale());
-        ((Graph*)(NiAVObject*)sp3D)->refresh();
-        NiUpdateData j(DAT_011c3c08, false, false);
+        sp3D.m_pObject->NiAVObject_SetScale(spTargetNode->GetLocalScale());
+        sp3D.m_pObject->UpdateProperties();
+        NiUpdateData j(g_cellAnimationTime, false, false);
         ((Graph*)(NiAVObject*)sp3D)->update(j);
         ((SceneOps*)scene(0))->add(reinterpret_cast<Graph*>(this)->geometry(0));
         reinterpret_cast<Graph*>(pParentNode)->list->addHead((Graph*)this);
@@ -1765,7 +1754,6 @@ struct PtSet
 struct Param
 {
     NiPoint3* NiAVObject_GetWorldTranslate();
-    float NiAVObject_GetWorldScale();
     M3* NiAVObject_GetRotate_006a9540();
     M3* NiAVObject_GetWorldRotate();
 };
@@ -1862,12 +1850,12 @@ bool BSTempEffectSimpleDecal::ProcessGeometry(Param* apAVObj)
         else
         {
             reinterpret_cast<NiPoint3&>(eValue2) = reinterpret_cast<NiPoint3&>(c34Value43).SubtractIntoVector(*apAVObj->NiAVObject_GetWorldTranslate());
-            reinterpret_cast<NiPoint3&>(eValue2) = reinterpret_cast<NiPoint3&>(eValue2).ApplyScaled(1.0f / apAVObj->NiAVObject_GetWorldScale());
+            reinterpret_cast<NiPoint3&>(eValue2) = reinterpret_cast<NiPoint3&>(eValue2).ApplyScaled(1.0f / reinterpret_cast<::NiAVObject*>(apAVObj)->GetWorldScale());
         }
         NiMatrix3_TransformVertices(&mecValue16, (const char*)&DAT_011f426c, 1, &reinterpret_cast<NiPoint3&>(eValue2), &reinterpret_cast<NiPoint3&>(gValue23));
-        fWidth *= 1.0f / apAVObj->NiAVObject_GetWorldScale();
-        fHeight *= 1.0f / apAVObj->NiAVObject_GetWorldScale();
-        fDepth *= 1.0f / apAVObj->NiAVObject_GetWorldScale();
+        fWidth *= 1.0f / reinterpret_cast<::NiAVObject*>(apAVObj)->GetWorldScale();
+        fHeight *= 1.0f / reinterpret_cast<::NiAVObject*>(apAVObj)->GetWorldScale();
+        fDepth *= 1.0f / reinterpret_cast<::NiAVObject*>(apAVObj)->GetWorldScale();
         reinterpret_cast<NiPoint3&>(pDecalCenter) = reinterpret_cast<NiPoint3&>(gValue23);
         reinterpret_cast<NiPoint3&>(pDecalNormal) = reinterpret_cast<NiPoint3&>(fValue3);
 
@@ -2085,7 +2073,6 @@ struct xAV
     void Clone(NiPointer<NiAVObject>&);
     void GetTransformScale(const NiPoint3*);
     void SetLocalRotation(const NiMatrix3&);
-    void SetScale(float);
     void AttachProperty(void*);
     void F68e740();
     void Update(const NiUpdateData&);
@@ -2093,7 +2080,6 @@ struct xAV
     const NiMatrix3& GetRotate();
     const NiMatrix3& GetWorldRotate();
     const NiPoint3* GetTranslate();
-    float GetScale();
 };
 
 struct xNode : xAV
@@ -2196,7 +2182,7 @@ void BSTempEffectSimpleDecal::CreateDebugBox(NiColorA& arColor, bool abWireframe
         {
             qbXcw->GetTransformScale(reinterpret_cast<xAV*>(spTargetNode.operator->())->GetTranslate());
             qbXcw->SetLocalRotation(reinterpret_cast<xAV*>(spTargetNode.operator->())->GetRotate());
-            qbXcw->SetScale(reinterpret_cast<xAV*>(spTargetNode.operator->())->GetScale());
+            reinterpret_cast<::NiAVObject*>(qbXcw)->NiAVObject_SetScale(spTargetNode->GetLocalScale());
             NiMatrix3 qXMUYT = qRqUtp * qAhbO;
             qrKBG->SetLocalRotation(qXMUYT);
             qrKBG->GetTransformScale(&pDecalCenter);

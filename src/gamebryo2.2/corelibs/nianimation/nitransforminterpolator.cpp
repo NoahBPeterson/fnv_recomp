@@ -1,5 +1,7 @@
 // gamebryo2.2/corelibs/nianimation/nitransforminterpolator.cpp: NiTransformInterpolator (26 functions)
 
+#include "../../../../include/NiFloatKey.h"
+#include "../../../../include/NiTransformKeys.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiPointer.h"
@@ -49,25 +51,6 @@ inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& rhs)
     return *this;
 }
 
-class PositionKeyInterpolator : public NiAnimationKey
-{
-  public:
-    static NiPoint3 InterpolatePosition(float, PositionKeyInterpolator*, NiAnimationKey::KeyType, unsigned int,
-                                        unsigned int&, unsigned char);
-};
-class TimedRotationKey : public NiAnimationKey
-{
-  public:
-    static NiQuaternion InterpolatePosition(float, TimedRotationKey*, NiAnimationKey::KeyType, unsigned int,
-                                            unsigned int&, unsigned char);
-};
-class TimedAnimationKey : public NiAnimationKey
-{
-  public:
-    static float InterpolatePosition(float, TimedAnimationKey*, NiAnimationKey::KeyType, unsigned int, unsigned int&,
-                                     unsigned char);
-};
-
 template <> inline NiPointer<NiTransformData>::NiPointer(NiTransformData* object) : m_pObject(object)
 {
     if (m_pObject)
@@ -90,14 +73,6 @@ template <> inline NiPointer<NiTransformData>& NiPointer<NiTransformData>::opera
     }
     return *this;
 }
-
-// Key-array convenience methods are absent from the shared interpolator header.
-struct TransformInterpolatorKeys : NiTransformInterpolator
-{
-    PositionKeyInterpolator* FUN_00a3f990(unsigned int&, NiAnimationKey::KeyType&, unsigned char&);
-    TimedRotationKey* NiTransformInterpolator_GetRotData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&);
-    TimedAnimationKey* NiTransformInterpolator_GetScaleData(unsigned int&, NiAnimationKey::KeyType&, unsigned char&);
-};
 
 // @fnv 0x00a3fae0
 // pdb: NiTransformInterpolator::NiTransformInterpolator | NiTransformInterpolator.obj | retail, call graph, medium
@@ -126,7 +101,7 @@ static inline void SetTransformPosition(NiQuatTransform& transform, const NiPoin
 // pdb: NiTransformInterpolator::Update | NiTransformInterpolator.obj | retail, upstream name already matches, high
 // pdb params: fTime, pkInterpTarget, kValue
 // pdb locals: uiNumKeys, pkTransKeys, eScaleType, uiTempLast, eRotType, ucSize, pkRotKeys, pkScaleKeys, eTransType
-bool NiTransformInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue)
+bool NiTransformInterpolator::UpdateTransform(float fTime, NiObjectNET* pkInterpTarget, NiQuatTransform& kValue)
 {
     if (bPose)
     {
@@ -145,7 +120,7 @@ bool NiTransformInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, N
     NiAnimationKey::KeyType eKeyType;
     unsigned char size;
     unsigned int last;
-    PositionKeyInterpolator* pTranslateKeys = ((TransformInterpolatorKeys*)this)->FUN_00a3f990(count, eKeyType, size);
+    PositionKeyInterpolator* pTranslateKeys = GetPosData(count, eKeyType, size);
     if (count > 0)
     {
         last = m_usLastTransIdx;
@@ -153,7 +128,7 @@ bool NiTransformInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, N
             PositionKeyInterpolator::InterpolatePosition(fTime, pTranslateKeys, eKeyType, count, last, size));
         m_usLastTransIdx = (unsigned short)last;
     }
-    TimedRotationKey* pRotateKeys = ((TransformInterpolatorKeys*)this)->NiTransformInterpolator_GetRotData(count, eKeyType, size);
+    TimedRotationKey* pRotateKeys = GetRotData(count, eKeyType, size);
     if (count > 0)
     {
         last = m_usLastRotIdx;
@@ -161,12 +136,12 @@ bool NiTransformInterpolator::Update(float fTime, NiObjectNET* pkInterpTarget, N
             TimedRotationKey::InterpolatePosition(fTime, pRotateKeys, eKeyType, count, last, size));
         m_usLastRotIdx = (unsigned short)last;
     }
-    TimedAnimationKey* pScaleKeys = ((TransformInterpolatorKeys*)this)->NiTransformInterpolator_GetScaleData(count, eKeyType, size);
+    TimedAnimationKey* pScaleKeys = GetScaleData(count, eKeyType, size);
     if (count > 0)
     {
         last = m_usLastScaleIdx;
         m_kTransformValue.m_fScale =
-            TimedAnimationKey::InterpolatePosition(fTime, pScaleKeys, eKeyType, count, last, size);
+            NiFloatKey::InterpolatePosition(fTime, pScaleKeys, eKeyType, count, last, size);
         m_usLastScaleIdx = (unsigned short)last;
     }
     kValue = m_kTransformValue;
@@ -250,54 +225,39 @@ void* TransformChannelTypeAccess::GetChannelType(short aiIndex)
     return 0;
 }
 
-// Returns a field from the object at offset 0x2c based on arg (0, 1, or 2), or 0 if that pointer is null or arg is other.
 // @fnv 0x00a3f650
-NiAnimationKey* NiTransformInterpolator::GetChannelKeys(unsigned short aiIndex) const
+NiAnimationKey* NiTransformInterpolator::GetChannelKeys(unsigned short usChannel) const
 {
-    if (aiIndex == 0)
+    const NiTransformData* data = m_spData.m_pObject;
+    if (!data)
+        return nullptr;
+    switch (usChannel)
     {
-        void* p = *(void**)((char*)this + 0x2c);
-        if (p)
-            return *(NiAnimationKey**)((char*)p + 0x24);
+    case 0: return data->m_pkPositionKeys;
+    case 1: return data->m_pkRotationKeys;
+    case 2: return reinterpret_cast<NiAnimationKey*>(data->m_pkScaleKeyArray);
+    default: return nullptr;
     }
-    else if (aiIndex == 1)
-    {
-        void* p = *(void**)((char*)this + 0x2c);
-        if (p)
-            return *(NiAnimationKey**)((char*)p + 0x20);
-    }
-    else if (aiIndex == 2)
-    {
-        void* p = *(void**)((char*)this + 0x2c);
-        if (p)
-            return *(NiAnimationKey**)((char*)p + 0x28);
-    }
-    return 0;
 }
 
-// Reads fields at offsets 0xa, 0x14, 0x1d and 0x24 from the object at this+0x2c into the out parameters and returns the last; zeroes them if that pointer is null.
 // @fnv 0x00a3f990
 // pdb: NiTransformInterpolator::GetPosData | NiTransformInterpolator.obj | debug, object-file run extension, low
 // pdb params: uiNumKeys, eType, ucSize
-// Pointer-based position-key accessor used by 0x00a3f990; the shared header lacks this overload.
-struct PositionChannelAccess : NiTransformInterpolator
+PositionKeyInterpolator* NiTransformInterpolator::GetPosData(unsigned int& count, NiAnimationKey::KeyType& type,
+                                                             unsigned char& size) const
 {
-    int GetPositionKeys(unsigned int*, int*, unsigned char*);
-};
-int PositionChannelAccess::GetPositionKeys(unsigned int* puiValue, int* piValue, unsigned char* pucValue)
-{
-    void* p = m_spData.m_pObject;
-    if (p)
+    const NiTransformData* data = m_spData.m_pObject;
+    if (data)
     {
-        *puiValue = *(unsigned short*)((char*)p + 0xa);
-        *piValue = *(int*)((char*)p + 0x14);
-        *pucValue = *(unsigned char*)((char*)p + 0x1d);
-        return *(int*)((char*)p + 0x24);
+        count = data->m_usNumPosKeys;
+        type = data->m_ePosType;
+        size = data->m_ucPosSize;
+        return data->m_pkPositionKeys;
     }
-    *puiValue = 0;
-    *piValue = 0;
-    *pucValue = 0;
-    return 0;
+    count = 0;
+    type = NiAnimationKey::NOINTERP;
+    size = 0;
+    return nullptr;
 }
 
 extern "C" const char* g_011f3ee0_arg1;
@@ -314,11 +274,6 @@ struct NiTransformDataTimeRange : NiTransformData
     void NiTransformData_GetSequenceData(float, float, NiTransformData**);
     void GuaranteeTimeRange(float, float);
 };
-// The shared class has no transform-data setter; this adapter adds only its declaration.
-struct TransformDataAssignment : NiTransformInterpolator
-{
-    void SetTransformData(NiTransformData* pkData);
-};
 __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 
 // @fnv 0x00a3fd10
@@ -329,14 +284,11 @@ NiInterpolator* NiTransformInterpolator::CloneForTimeRange(float m_fStartTime, f
 {
     NiTransformInterpolator* pkSeqInterp =
         (NiTransformInterpolator*)NiInterpolator::CloneForTimeRange(m_fStartTime, m_fMaximumDistance);
-    if (pkSeqInterp && *(void**)((char*)this + 0x2c))
+    if (pkSeqInterp && m_spData.m_pObject)
     {
         NiTransformData* spNewData = 0;
         ((NiTransformDataTimeRange*)m_spData.m_pObject)->NiTransformData_GetSequenceData(m_fStartTime, m_fMaximumDistance, &spNewData);
-        ((TransformDataAssignment*)pkSeqInterp)->SetTransformData(spNewData);
-        *(unsigned short*)((char*)pkSeqInterp + 0x30) = 0;
-        *(unsigned short*)((char*)pkSeqInterp + 0x32) = 0;
-        *(unsigned short*)((char*)pkSeqInterp + 0x34) = 0;
+        pkSeqInterp->SetTransformData(spNewData);
         if (spNewData)
         {
             spNewData->DecRefCount();
@@ -345,54 +297,34 @@ NiInterpolator* NiTransformInterpolator::CloneForTimeRange(float m_fStartTime, f
     return (NiInterpolator*)pkSeqInterp;
 }
 
-// Returns the unsigned short at offset 0xa, 0x8 or 0xc of the data pointer at this+0x2c for channel 0, 1 or 2, else 0.
 // @fnv 0x00a3f5b0
 unsigned int NiTransformInterpolator::GetColorKeyCount(unsigned short usChannel) const
 {
-    if (usChannel == 0)
+    const NiTransformData* data = m_spData.m_pObject;
+    if (!data)
+        return 0;
+    switch (usChannel)
     {
-        char* pkData = *(char**)((char*)this + 0x2c);
-        if (pkData)
-            return *(unsigned short*)(pkData + 0xa);
+    case 0: return data->m_usNumPosKeys;
+    case 1: return data->m_usNumRotKeys;
+    case 2: return data->m_usNumScaleKeys;
+    default: return 0;
     }
-    else if (usChannel == 1)
-    {
-        char* pkData = *(char**)((char*)this + 0x2c);
-        if (pkData)
-            return *(unsigned short*)(pkData + 0x8);
-    }
-    else if (usChannel == 2)
-    {
-        char* pkData = *(char**)((char*)this + 0x2c);
-        if (pkData)
-            return *(unsigned short*)(pkData + 0xc);
-    }
-    return 0;
 }
 
-// Returns the bool flag at offset 0x1d, 0x1c or 0x1e of the data pointer at this+0x2c for channel 0, 1 or 2; false otherwise.
 // @fnv 0x00a3f6a0
 unsigned char NiTransformInterpolator::GetColorKeySize(unsigned short usChannel) const
 {
-    if (usChannel == 0)
+    const NiTransformData* data = m_spData.m_pObject;
+    if (!data)
+        return 0;
+    switch (usChannel)
     {
-        char* pkData = *(char**)((char*)this + 0x2c);
-        if (pkData)
-            return *(unsigned char*)(pkData + 0x1d);
+    case 0: return data->m_ucPosSize;
+    case 1: return data->m_ucRotSize;
+    case 2: return data->m_ucScaleSize;
+    default: return 0;
     }
-    else if (usChannel == 1)
-    {
-        char* pkData = *(char**)((char*)this + 0x2c);
-        if (pkData)
-            return *(unsigned char*)(pkData + 0x1c);
-    }
-    else if (usChannel == 2)
-    {
-        char* pkData = *(char**)((char*)this + 0x2c);
-        if (pkData)
-            return *(unsigned char*)(pkData + 0x1e);
-    }
-    return false;
 }
 
 // @fnv 0x00a3f6f0
@@ -408,11 +340,10 @@ void NiTransformInterpolator::SetActiveTimeRange(float afArg1, float afArg2)
 // src: COMMUNITY 0x00a3f9e0
 // pdb: NiTransformInterpolator::GetScaleData | NiTransformInterpolator.obj | debug, upstream name already matches, high
 // pdb params: uiNumKeys, eType, ucSize
-TimedAnimationKey* TransformInterpolatorKeys::NiTransformInterpolator_GetScaleData(unsigned int& uiNumKeys,
-                                                         NiAnimationKey::KeyType& eType,
-                                                         unsigned char& ucSize)
+TimedAnimationKey* NiTransformInterpolator::GetScaleData(unsigned int& uiNumKeys, NiAnimationKey::KeyType& eType,
+                                                         unsigned char& ucSize) const
 {
-    NiTransformData* pkData = *(NiTransformData**)&m_spData;
+    const NiTransformData* pkData = m_spData.m_pObject;
     if (pkData)
     {
         uiNumKeys = pkData->m_usNumScaleKeys;
@@ -459,7 +390,7 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volati
 // @fnv 0x00a3f930
 // pdb: NiTransformInterpolator::SetTransformData | NiTransformInterpolator.obj | debug, object-file run extension, low
 // pdb params: pkData
-void TransformDataAssignment::SetTransformData(NiTransformData* pkData)
+void NiTransformInterpolator::SetTransformData(NiTransformData* pkData)
 {
     if (m_spData.m_pObject != pkData)
     {
@@ -520,7 +451,6 @@ struct TransformAnimationData : public TimedRotationKey
     unsigned int GetNumKeys(unsigned char);
     int GetType(unsigned char);
     void* __vecDelDtor(unsigned int);
-    char _pad_4[16];
     char m_uiNumKeys[12];
     char m_eRequestType[12];
     char m_ucKeyTypes[3];
@@ -540,54 +470,6 @@ struct EulerK
     char pad2f;
     char* m_ppKeyData[3];
 };
-static inline char* TI_GetPos(NiTransformData* d, unsigned int& n, int& t, unsigned char& s)
-{
-    char* pk = 0;
-    if (d)
-    {
-        n = d->m_usNumPosKeys;
-        t = d->m_ePosType;
-        s = d->m_ucPosSize;
-        pk = (char*)d->m_pkPositionKeys;
-    }
-    else
-    {
-        n = 0;
-    }
-    return pk;
-}
-static inline char* TI_GetRot(NiTransformData* d, unsigned int& n, int& t, unsigned char& s)
-{
-    char* pk = 0;
-    if (d)
-    {
-        n = d->m_usNumRotKeys;
-        t = d->m_eRotationKeyType;
-        s = d->m_ucRotSize;
-        pk = (char*)d->m_pkRotationKeys;
-    }
-    else
-    {
-        n = 0;
-    }
-    return pk;
-}
-static inline char* TI_GetScale(NiTransformData* d, unsigned int& n, int& t, unsigned char& s)
-{
-    char* pk = 0;
-    if (d)
-    {
-        n = d->m_usNumScaleKeys;
-        t = d->m_eScaleType;
-        s = d->m_ucScaleSize;
-        pk = (char*)d->m_pkScaleKeyArray;
-    }
-    else
-    {
-        n = 0;
-    }
-    return pk;
-}
 static inline float TI_Time(char* keys, unsigned int i, unsigned char s)
 {
     return *(float*)(keys + i * s);
@@ -607,9 +489,9 @@ void NiTransformInterpolator::GetInterpolatorTimeRange(float& begin, float& end)
     bool bHasKeys = false;
 
     unsigned int uiNumKeys;
-    int eTransType;
+    NiAnimationKey::KeyType eTransType;
     unsigned char ucSize;
-    char* pkTransKeys = TI_GetPos(*(NiTransformData**)((char*)this + 0x2c), uiNumKeys, eTransType, ucSize);
+    char* pkTransKeys = reinterpret_cast<char*>(GetPosData(uiNumKeys, eTransType, ucSize));
     if (uiNumKeys > 0)
     {
         float fKeyTime = TI_Time(pkTransKeys, 0, ucSize);
@@ -621,8 +503,8 @@ void NiTransformInterpolator::GetInterpolatorTimeRange(float& begin, float& end)
         bHasKeys = true;
     }
 
-    int eRotType;
-    char* pkRotKeys = TI_GetRot(*(NiTransformData**)((char*)this + 0x2c), uiNumKeys, eRotType, ucSize);
+    NiAnimationKey::KeyType eRotType;
+    char* pkRotKeys = reinterpret_cast<char*>(GetRotData(uiNumKeys, eRotType, ucSize));
     if (uiNumKeys > 0)
     {
         if (eRotType == 4)
@@ -657,8 +539,8 @@ void NiTransformInterpolator::GetInterpolatorTimeRange(float& begin, float& end)
         }
     }
 
-    int eScaleType;
-    char* pkScaleKeys = TI_GetScale(*(NiTransformData**)((char*)this + 0x2c), uiNumKeys, eScaleType, ucSize);
+    NiAnimationKey::KeyType eScaleType;
+    char* pkScaleKeys = reinterpret_cast<char*>(GetScaleData(uiNumKeys, eScaleType, ucSize));
     if (uiNumKeys > 0)
     {
         float fKeyTime = TI_Time(pkScaleKeys, 0, ucSize);

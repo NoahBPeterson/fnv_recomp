@@ -5,6 +5,7 @@
 #include "../../../../include/Actor.h"
 #include "../../../../include/ShadowSceneNode.h"
 #include "../../../../include/NiNode.h"
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiSourceTexture.h"
 #include "../../../../include/BSSoundHandle.h"
@@ -67,7 +68,6 @@ struct HUDEmptyStub
 };
 ShadowSceneNode* __cdecl FUN_00450b80(int index);
 extern NiTexture::TextureFormatPreferences DAT_011a9598;
-extern NiRTTI DAT_011f36ac;
 extern NiPointer<NiNode> DAT_011d9770;
 extern NiPointer<NiNode> DAT_011d975c;
 extern HUDEmptyStub* DAT_011d96bc;
@@ -713,17 +713,17 @@ Tile* HUDMainMenu_Create()
         DAT_011d9770->NiAVObject_SetScale(0.1f);
         DAT_011d9770->NiAVObject_SetTranslate_004bc1f0(380.0f, 0.0f, 0.0f);
         NiUpdateData kUpdateSceneY(0.0f, false, false);
-        DAT_011d9770->NiAVObject_Update(kUpdateSceneY);
+        DAT_011d9770->Update(kUpdateSceneY);
         DAT_011d975c = static_cast<HudCreationMethods*>(HUDMainMenu_pme)->HUDMainMenu_Create3DCamera();
         DAT_011d96bc = new HUDEmptyStub;
         FUN_00450b80(1)->AttachChildInAvailableSlot(static_cast<NiAVObject*>(static_cast<NiNode*>(DAT_011d9770)), true);
         fShadowRadiusXB = DAT_011d9770->NiAVObject_GetWorldBound()->FUN_0084d030() * 3.0;
         FUN_00450b80(1)->FUN_00b5ca70(static_cast<NiNode*>(DAT_011d9770), fShadowRadiusXB);
         pBreathNodeYA = HUDMainMenu_pme->pTiles[72]->GetModel_0056c7f0();
-        pController27 = static_cast<NiNode*>(pBreathNodeYA->FUN_0043b4a0(0))->NiObjectNET_GetController(&DAT_011f36ac);
+        pController27 = static_cast<NiNode*>(pBreathNodeYA->FUN_0043b4a0(0))->GetController(&DAT_011f36ac);
         pBreathNodeYA->FUN_006404b0(-1.5707964f, 1.0f, 0.0f, 0.0f);
         NiUpdateData kUpdateBreath2(0.0f, true, false);
-        pBreathNodeYA->FUN_0043b4a0(0)->NiAVObject_Update(kUpdateBreath2);
+        pBreathNodeYA->GetAt(0)->Update(kUpdateBreath2);
         if (pController27)
         {
             NiControllerManager* l_114 = (NiControllerManager*)pController27;

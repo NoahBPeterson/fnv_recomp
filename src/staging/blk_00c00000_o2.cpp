@@ -1,3 +1,5 @@
+#include "../../include/ImageSpacePassState.h"
+#include "../../include/BSShaderLevels.h"
 #include "../../include/BSProjectedShadows.h"
 extern int DAT_010bc8a4;
 
@@ -39,10 +41,12 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../include/NiTObjectArray.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiAVObject.h"
+#include "../../include/NiGeometryRTTI.h"
 #include "../../include/NiPointer.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/BSShaderPPLightingProperty.h"
 #include "../../include/NiBound.h"
+#include "../../include/NiDefaultBound.h"
 #include "../../include/NiD3DPass.h"
 #include "../../include/BSShaderStage.h"
 #include "../../include/NiD3DShader.h"
@@ -56,7 +60,16 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../bsshader/lighting30shader.h"
 #include "../bsshader/lighting30shader_masks.h"
 #include "../bsshader/lighting30shader_textures.h"
+#include "../bsshader/skinshader_passes.h"
+#include "../../include/NiD3DVertexShader.h"
+#include "../../include/NiD3DPixelShader.h"
 #include "../../include/ShadowSceneLight.h"
+#include "../../include/BSShaderPassLights.h"
+#include "../../include/BSShaderAccumulator.h"
+#include "../../include/BSShaderManager.h"
+#include "../../include/NiCamera.h"
+#include "../../include/ShadowSceneNode.h"
+#include "../../include/NiLight.h"
 #include "../../include/StrArr.h"
 #include <cstring>
 
@@ -424,8 +437,7 @@ FUN_00c1a660_holder* FUN_00c1a660_holder::InitializeFields_00c1a660(unsigned int
 
 // PC Lighting30 property vtable 010b9910 + f4 is 00b67260, a direct
 // spTextures[type][index] load. The stage borrows that texture.
-extern NiPointer<NiTexture> DAT_011f9510, DAT_011f9514, DAT_011f9518;
-extern NiPointer<NiTexture> DAT_011f9530, DAT_011f9544, DAT_011f95d4;
+#include "../bsshader/bsshadermanager_decls.h"
 
 namespace Lighting30 {
 // @fnv 0x00c0bb20
@@ -473,51 +485,6 @@ void __thiscall FUN_00c036e0_class::ImageSpaceEffectBloom_SetRadius(int a)
 int PackBits(char a, char b, char c, char d, char e, char f, char g, char h)
 {
     return ((((((((h * 2 | g) * 2 | f) * 2 | e) * 2 | d) * 2 | c) * 2 | b) * 2 | a));
-}
-
-struct FUN_00c06ee0_class
-{
-    char pad00[0x34];
-    RefObject* m_sp34;
-
-    void __thiscall NiPSEmitParticlesCtlr_SetBirthRateInterpolator(RefObject* p);
-};
-
-// Sets m_sp34 to p, releasing the previous RefObject and incrementing the new one's reference count when it changes.
-// @fnv 0x00c06ee0
-// src: GAMEBRYO_LIB 0x00c06ee0
-void __thiscall FUN_00c06ee0_class::NiPSEmitParticlesCtlr_SetBirthRateInterpolator(RefObject* apObject)
-{
-    if (m_sp34 != apObject)
-    {
-        if (m_sp34)
-            m_sp34->DecRefCount(DAT_00fdf1c4);
-        m_sp34 = apObject;
-        if (m_sp34)
-            m_sp34->IncRefCount();
-    }
-}
-
-struct FUN_00c06f30_class
-{
-    char pad[0x48];
-    RefObject* m_sp48;
-    void __thiscall NiD3DPass_SetPixelShader_00c06f30(RefObject* p);
-};
-
-// Assigns p to m_sp48, releasing the previous reference and incrementing the new one's ref count when it differs.
-// @fnv 0x00c06f30
-// src: GAMEBRYO_LIB 0x00c06f30
-void __thiscall FUN_00c06f30_class::NiD3DPass_SetPixelShader_00c06f30(RefObject* apRefObject)
-{
-    if (m_sp48 != apRefObject)
-    {
-        if (m_sp48)
-            m_sp48->DecRefCount(DAT_00fdf1c4);
-        m_sp48 = apRefObject;
-        if (m_sp48)
-            m_sp48->IncRefCount();
-    }
 }
 
 struct FUN_00c0d1b0_class
@@ -695,7 +662,6 @@ void FUN_00c03260_class::AddRenderedTexture_Thunk()
 
 extern float DAT_012023f4;
 extern float DAT_012023f8;
-extern int DAT_011ae680;
 
 struct FUN_00c03350_class
 {
@@ -706,7 +672,7 @@ struct FUN_00c03350_class
     bool __thiscall ImageSpaceEffectSunbeams_UpdateParams(int);
 };
 
-// Sets the shader parameter from DAT_012023f4 and DAT_012023f8, assigns DAT_011ae680 = 0x80, and returns false.
+// Reset the stencil reference along with the sunbeams parameters.
 // @fnv 0x00c03350
 // src: COMMUNITY 0x00c03350
 // pdb: ImageSpaceEffectSunbeams::UpdateParams | ImageSpaceEffectSunbeams.obj | retail, upstream name already matches, high
@@ -716,7 +682,7 @@ bool FUN_00c03350_class::ImageSpaceEffectSunbeams_UpdateParams(int)
 {
     ((ImageSpaceShaderParam*)*((int*)(*(int*)((char*)this + 0x1c) + 4)))
         ->SetShaderConstantVector4(0, DAT_012023f4, DAT_012023f8, 0.0f, 0.0f);
-    DAT_011ae680 = 0x80;
+    ImageSpacePassState::stencilReference = 0x80;
     return false;
 }
 
@@ -1050,30 +1016,29 @@ FUN_00c056a0_class* FUN_00c056a0_class::FUN_00c05760(char flag)
     return this;
 }
 
-namespace fnv_00c12480 {
-extern int DAT_012022c0;
+namespace SkinShaderPasses {
+NiPointer<NiD3DPass> passes[Count];
+}
 
+namespace fnv_00c12480 {
 // @fnv 0x00c12480
 // src: COMMUNITY 0x00c12480
 // pdb: SkinShader::LoadStagesAndPasses | SkinShader_Preset.obj | retail, upstream name already matches, high
 // pdb locals: ui
 bool __fastcall SkinShader_LoadStagesAndPasses(int* pObject)
 {
-    int* pPassEntry = &DAT_012022c0;
-    int iRemaining = 0x1a;
-    do
-    {
-        NiD3DPass::CreateD3DPass((NiD3DPass*&)*pPassEntry);
-        pPassEntry++;
-        iRemaining--;
-    } while (iRemaining != 0);
-    (*(void(__thiscall**)(int*))(*(int*)pObject + 0x158))(pObject);
+    for (auto& pass : SkinShaderPasses::passes)
+        NiD3DPass::CreateD3DPass(pass);
+
+    // PC 0x158 is a virtual call to PresetPasses, not a static call.
+    using Preset = void (__thiscall*)(int*);
+    auto* methods = *reinterpret_cast<Preset**>(pObject);
+    methods[0x158 / 4](pObject);
     return true;
 }
 }  // namespace fnv_00c12480
 
 namespace fnv_00c16350 {
-extern int DAT_011f91c0;
 extern int DAT_01202350;
 
 // @fnv 0x00c16350
@@ -1092,7 +1057,7 @@ bool __fastcall SpeedTreeBranchShader_LoadStagesAndPasses(void* self)
     } while (count != 0);
 
     (*(void(__thiscall**)(void*))(*(int*)self + 0x15c))(self);
-    if (DAT_011f91c0 >= 2)
+    if (BSShaderLevels::renderer >= 2)
         (*(void(__thiscall**)(void*))(*(int*)self + 0x160))(self);
     return true;
 }
@@ -1685,15 +1650,15 @@ FUN_00c03580::~FUN_00c03580()
     }
 }
 
-extern float DAT_01202400;
+#include "../../include/ImageSpaceBlur.h"
 extern float DAT_0120240c;
 
-// Returns true if either global float DAT_01202400 or DAT_0120240c is greater than zero.
+// Returns true if either global float ImageSpaceBlur::doubleVision or DAT_0120240c is greater than zero.
 // @fnv 0x00c036b0
 // src: COMMUNITY 0x00c036b0
 int __cdecl ImageSpaceEffectGetHit_IsActive()
 {
-    return DAT_01202400 > 0.0f || DAT_0120240c > 0.0f;
+    return ImageSpaceBlur::doubleVision > 0.0f || DAT_0120240c > 0.0f;
 }
 
 class FUN_00c036f0_sub28;
@@ -1766,160 +1731,6 @@ class FUN_00c03a20_cls : public SpawnedPrimary_c03a20, public SpawnedSecondary_c
 FUN_00c03a20_cls::~FUN_00c03a20_cls()
 {}
 
-struct ShaderObj
-{
-    virtual void Unused0();
-    virtual void DeleteThis();
-    long m_iObjectReferenceCount;
-
-    void IncRefCount()
-    {
-        InterlockedIncrement(&m_iObjectReferenceCount);
-    }
-    void DecRefCount()
-    {
-        if (InterlockedDecrement(&m_iObjectReferenceCount) == 0)
-            DeleteThis();
-    }
-};
-
-struct ShaderDesc
-{
-    const char* m_pFile;
-    int m_04;
-};
-
-void BuildShaderPath(const char* file, char* out);
-int sprintf_s(char* buf, unsigned int size, const char* fmt, ...);
-
-struct ShaderOwner
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    NiPointer<ShaderObj> m_spVertexShaderObject;
-    NiPointer<ShaderObj> m_spPixelShaderObject;
-
-    ShaderObj* CreateVertexShader(char* apFilename, int* apMacro, void* apTarget, char* apCacheName);
-    ShaderObj* CreatePixelShader(char* path, int* desc, void* p, char* name);
-    void ImageSpaceShader_LoadShaders(ShaderDesc* aVShader, ShaderDesc* aPShader, const char* apcName, void* apcVTarget, void* apcPTarget);
-};
-
-// Builds vertex and pixel shader paths and names, creates the vertex shader, and creates the pixel shader only when psArg is non-null.
-// @fnv 0x00c03ae0
-// src: XBOX_PDB 0x00c03ae0
-// pdb: ImageSpaceShader::LoadShaders | ImageSpaceShader.obj | retail, string-set bridge, high
-// pdb params: aVShader, aPShader, apcName, apcVTarget, apcPTarget
-// pdb locals: ptempFName, pcacheFName
-void ShaderOwner::ImageSpaceShader_LoadShaders(ShaderDesc* aVShader, ShaderDesc* aPShader, const char* apcName, void* apcVTarget,
-                               void* apcPTarget)
-{
-    char path[0x104];
-    char shaderName[0x104];
-
-    BuildShaderPath(aVShader->m_pFile, path);
-    sprintf_s(shaderName, 0x104, "IS%s.vso", apcName);
-    m_spVertexShaderObject = CreateVertexShader(path, &aVShader->m_04, apcVTarget, shaderName);
-
-    if (apcPTarget)
-    {
-        BuildShaderPath(aPShader->m_pFile, path);
-        sprintf_s(shaderName, 0x104, "IS%s.pso", apcName);
-        m_spPixelShaderObject = CreatePixelShader(path, &aPShader->m_04, apcPTarget, shaderName);
-    }
-    else
-    {
-        m_spPixelShaderObject = 0;
-    }
-}
-
-// FUN_00c03d70 : copies a member into a global and returns.
-//   mov eax,[ecx+0x5c] / mov [0x126f74c],eax / ret 4
-extern int g_00c03d70;
-
-struct Cls_00c03d70
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    void __thiscall ImageSpaceShader_InitPass(int auiCurrentPass);
-};
-
-// @fnv 0x00c03d70
-// src: COMMUNITY 0x00c03d70
-// pdb: ImageSpaceShader::InitPass | ImageSpaceShader.obj | debug, upstream name already matches, high
-// pdb params: auiCurrentPass
-void __thiscall Cls_00c03d70::ImageSpaceShader_InitPass(int auiCurrentPass)
-{
-    g_00c03d70 = unk5C;
-}
 
 struct FUN_00c04030_renderer
 {
@@ -2148,7 +1959,6 @@ struct B4630G
 };
 
 extern BSShaderProperty::ShaderPassEntry* DAT_011f91e0;
-extern char DAT_011f4288;
 
 struct B4630Obj
 {
@@ -2366,7 +2176,6 @@ FUN_00c048b0::~FUN_00c048b0()
     }
 }
 
-extern "C" int fnv_particle_shader_renderer_level;
 extern bool g_bC04990Enabled;
 
 class C04990Geometry
@@ -2403,7 +2212,7 @@ class C04990Geometry
 // @fnv 0x00c04990
 bool C04990Geometry::IsAlphaVisible()
 {
-    if (fnv_particle_shader_renderer_level > 4 && g_bC04990Enabled)
+    if (BSShaderLevels::renderer > 4 && g_bC04990Enabled)
         return m_fAlpha > 0.0f;
     return false;
 }
@@ -2826,7 +2635,7 @@ struct TexStage
 {
     int unk00;
     int unk04;
-    int m_08;
+    void* m_08;
     int m_0c;
     int unk10[20];
     int m_iObjectReferenceCount;  // 0x60
@@ -2906,7 +2715,6 @@ struct ShaderPass
 
 void __cdecl SetupStage(TexStage* apStage, unsigned int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
 
-extern int DAT_011f9534;
 
 extern int DAT_011fd084;
 extern int DAT_011fd088;
@@ -3029,7 +2837,7 @@ static __forceinline void SetupStages(ShaderPassPtr& spRenderPass, TexStagePtr& 
         spRenderPass->SetStage(4, spStage.m_p);
         ShaderPass::CreateStage(&spStage);
         SetupStage(spStage.m_p, 5, 3, 0, 1);
-        spStage.m_p->m_08 = DAT_011f9534;
+        spStage.m_p->m_08 = ::DAT_011f9534.m_pObject;
         spStage.m_p->m_0c = 1;
         spRenderPass->SetStage(5, spStage.m_p);
         ShaderPass::CreateStage(&spStage);
@@ -3369,13 +3177,10 @@ RefObject* __cdecl Object_ProcessAndReturnValue_00c163a0(unsigned int index)
     return index <= 207 ? DAT_011fda48[index] : static_cast<const RefHandle&>(RefHandle());
 }
 
-struct CpuOpaque;
-extern CpuOpaque DAT_012024b8;
 // @fnv 0x00c1a3a0
-// src: COMMUNITY 0x00c1a3a0
-CpuOpaque* __cdecl TallGrassTriStrips_GetRTTI()
+const NiRTTI* __cdecl TallGrassTriStrips_GetRTTI()
 {
-    return &DAT_012024b8;
+    return &NiGeometryTypes::TallGrassTriStrips;
 }
 
 class C1A3B0Heap
@@ -3717,12 +3522,10 @@ void C1A550Object::RenderIfActive(NiRenderer* pkRenderer)
         RenderImmediate(pkRenderer);
 }
 
-extern int DAT_012024c0;
 // @fnv 0x00c1a650
-// src: COMMUNITY 0x00c1a650
-int* __cdecl TallGrassTriShape_GetRTTI()
+const NiRTTI* __cdecl TallGrassTriShape_GetRTTI()
 {
-    return &DAT_012024c0;
+    return &NiGeometryTypes::TallGrassTriShape;
 }
 
 struct FUN_00c1a6a0_out
@@ -5194,7 +4997,7 @@ struct StageFields
 {
     unsigned int unk00;
     unsigned int unk04;
-    int m_08;
+    NiTexture* m_08;
     int m_0c;
 };
 extern ClusterObj* DAT_01202230;
@@ -5205,7 +5008,6 @@ extern ClusterObj* DAT_01202240;
 extern ClusterObj* DAT_01202244;
 extern ClusterObj* DAT_01202248;
 extern ClusterObj* DAT_0120224c;
-extern int DAT_011f9534;
 extern int DAT_011fcfe4;
 extern int DAT_011fc404;
 extern int DAT_011fcfe8;
@@ -5329,7 +5131,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5372,7 +5174,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5415,7 +5217,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5458,7 +5260,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5501,7 +5303,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5547,7 +5349,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5593,7 +5395,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5639,7 +5441,7 @@ void FUN_00c0d200_class::ParallaxShader_PresetADPasses_2x()
         cur->NiD3DPass_SetStage(3, stage.m_p);
         AssignStageFromPool(stage.m_p);
         ConfigureBeamStage(stage.m_p, 4, 3, 0, true);
-        ((StageFields*)stage.m_p)->m_08 = DAT_011f9534;
+        ((StageFields*)stage.m_p)->m_08 = ::DAT_011f9534.m_pObject;
         ((StageFields*)stage.m_p)->m_0c = 1;
         cur->NiD3DPass_SetStage(4, stage.m_p);
         AssignStageFromPool(stage.m_p);
@@ -5774,7 +5576,7 @@ static __forceinline void SetupFourStages(ShaderPassPtr& pass, TexStagePtr& stag
         SetupStage(stage.m_p, 2, 1, 2, 1);
         pass->SetStage(2, stage.m_p);
         ShaderPass::CreateStage(&stage);
-        stage.m_p->m_08 = DAT_011f9534;
+        stage.m_p->m_08 = ::DAT_011f9534.m_pObject;
         stage.m_p->m_0c = 1;
         SetupStage(stage.m_p, 3, 3, 0, 1);
         pass->SetStage(3, stage.m_p);
@@ -5808,250 +5610,21 @@ void TargetShader::ParallaxShader_PresetDiffusePtPasses_2x()
 }
 
 namespace fnv_00c124c0 {
-struct InitRenderState
-{
-    void SetNodeValue(int, int, bool);
-};
-InitRenderState* __cdecl FUN_00e7f5d0();
-struct RenderStateShaderPass : ShaderPass
-{
-    void FUN_00e80190();
-    void NiD3DPass_SetStage(unsigned int, TexStage*);
-    InitRenderState* const& GetRSG()
-    {
-        if (!m_30)
-            m_30 = (RenderStateGroup*)FUN_00e7f5d0();
-        return (InitRenderState* const&)m_30;
-    }
-};
-struct InitShaderPassPtr
-{
-    RenderStateShaderPass* m_p;
-    InitShaderPassPtr() : m_p(0)
-    {}
-    ~InitShaderPassPtr()
-    {
-        if (m_p && --m_p->m_iObjectReferenceCount == 0)
-            m_p->FUN_00e80190();
-    }
-    void operator=(const InitShaderPassPtr& other)
-    {
-        if (m_p != other.m_p)
-        {
-            if (m_p && --m_p->m_iObjectReferenceCount == 0)
-                m_p->FUN_00e80190();
-            m_p = other.m_p;
-            if (m_p)
-                ++m_p->m_iObjectReferenceCount;
-        }
-    }
-    RenderStateShaderPass* operator->() const
-    {
-        return m_p;
-    }
-};
-struct InitStageLifetime : TexStage
-{
-    void NiD3DTextureStage_ReturnStageToPool();
-    void Release()
-    {
-        if (--m_iObjectReferenceCount == 0)
-            NiD3DTextureStage_ReturnStageToPool();
-    }
-};
-struct InitTexStagePtr
-{
-    TexStage* m_p;
-    InitTexStagePtr() : m_p(0)
-    {}
-    ~InitTexStagePtr()
-    {
-        if (m_p)
-            ((InitStageLifetime*)m_p)->Release();
-    }
-};
-void __cdecl AssignStageFromPool(InitTexStagePtr*);
-void __cdecl ConfigureBeamStage(TexStage*, unsigned int, int, int, int);
-struct InitPassView
-{
-    void NiD3DPass_SetVertexShader(RefTex*);
-    void NiD3DPass_SetPixelShader(RefTex*);
-    void FUN_00b80040(int, int, bool);
-};
+// The shader owns the programs. PresetPasses retains one of each in its pass.
 struct ShaderInitialization
 {
-    RefTex* texture000;
-    RefTex* texture004;
-    RefTex* texture008;
-    RefTex* texture00c;
-    RefTex* texture010;
-    RefTex* texture014;
-    RefTex* texture018;
-    RefTex* texture01c;
-    RefTex* texture020;
-    RefTex* texture024;
-    RefTex* texture028;
-    RefTex* texture02c;
-    RefTex* texture030;
-    RefTex* texture034;
-    RefTex* texture038;
-    RefTex* texture03c;
-    RefTex* texture040;
-    RefTex* texture044;
-    RefTex* texture048;
-    RefTex* texture04c;
-    RefTex* texture050;
-    RefTex* texture054;
-    RefTex* texture058;
-    RefTex* texture05c;
-    RefTex* texture060;
-    RefTex* texture064;
-    RefTex* texture068;
-    RefTex* texture06c;
-    RefTex* texture070;
-    RefTex* texture074;
-    RefTex* texture078;
-    RefTex* texture07c;
-    RefTex* texture080;
-    RefTex* texture084;
-    RefTex* texture088;
-    RefTex* texture08c;
-    RefTex* texture090;
-    RefTex* texture094;
-    RefTex* texture098;
-    RefTex* texture09c;
-    RefTex* texture0a0;
-    RefTex* texture0a4;
-    RefTex* texture0a8;
-    RefTex* texture0ac;
-    RefTex* texture0b0;
-    RefTex* texture0b4;
-    RefTex* texture0b8;
-    RefTex* texture0bc;
-    RefTex* texture0c0;
-    RefTex* texture0c4;
-    RefTex* texture0c8;
-    RefTex* texture0cc;
-    RefTex* texture0d0;
-    RefTex* texture0d4;
-    RefTex* texture0d8;
-    RefTex* texture0dc;
-    RefTex* texture0e0;
-    RefTex* texture0e4;
-    RefTex* texture0e8;
-    RefTex* texture0ec;
-    RefTex* texture0f0;
-    RefTex* texture0f4;
-    RefTex* texture0f8;
-    RefTex* texture0fc;
-    RefTex* texture100;
-    RefTex* texture104;
-    RefTex* texture108;
-    RefTex* texture10c;
-    RefTex* texture110;
-    RefTex* texture114;
-    RefTex* texture118;
-    RefTex* texture11c;
-    RefTex* texture120;
-    RefTex* texture124;
-    RefTex* GetTexture094() const
-    {
-        return texture094;
-    }
-    RefTex* GetTexture098() const
-    {
-        return texture098;
-    }
-    RefTex* GetTexture09c() const
-    {
-        return texture09c;
-    }
-    RefTex* GetTexture0a0() const
-    {
-        return texture0a0;
-    }
-    RefTex* GetTexture0a4() const
-    {
-        return texture0a4;
-    }
-    RefTex* GetTexture0a8() const
-    {
-        return texture0a8;
-    }
-    RefTex* GetTexture0cc() const
-    {
-        return texture0cc;
-    }
-    RefTex* GetTexture0d0() const
-    {
-        return texture0d0;
-    }
-    RefTex* GetTexture0d4() const
-    {
-        return texture0d4;
-    }
-    RefTex* GetTexture0d8() const
-    {
-        return texture0d8;
-    }
-    RefTex* GetTexture0dc() const
-    {
-        return texture0dc;
-    }
-    RefTex* GetTexture0e0() const
-    {
-        return texture0e0;
-    }
-    RefTex* GetTexture0e4() const
-    {
-        return texture0e4;
-    }
-    RefTex* GetTexture0e8() const
-    {
-        return texture0e8;
-    }
-    RefTex* GetTexture0ec() const
-    {
-        return texture0ec;
-    }
-    RefTex* GetTexture0f0() const
-    {
-        return texture0f0;
-    }
-    RefTex* GetTexture0f8() const
-    {
-        return texture0f8;
-    }
-    RefTex* GetTexture0fc() const
-    {
-        return texture0fc;
-    }
-    RefTex* GetTexture100() const
-    {
-        return texture100;
-    }
-    RefTex* GetTexture114() const
-    {
-        return texture114;
-    }
-    RefTex* GetTexture118() const
-    {
-        return texture118;
-    }
-    RefTex* GetTexture11c() const
-    {
-        return texture11c;
-    }
-    RefTex* GetTexture120() const
-    {
-        return texture120;
-    }
-    RefTex* GetTexture124() const
-    {
-        return texture124;
-    }
+    void* prefix[0x8c / 4];
+    NiD3DVertexShader* vertexShaders[26];
+    NiD3DPixelShader* pixelShaders[13];
     void SkinShader_PresetPasses();
 };
+#ifndef _WIN64
+constexpr unsigned SkinVertexOffset = offsetof(ShaderInitialization, vertexShaders);
+constexpr unsigned SkinPixelOffset = offsetof(ShaderInitialization, pixelShaders);
+constexpr unsigned SkinPassBytes = sizeof(SkinShaderPasses::passes);
+static_assert(SkinVertexOffset == 0x8c && SkinPixelOffset == 0xf4, "Skin shader program slots");
+static_assert(SkinPassBytes == 0x68, "PC skin shader pass handles");
+#endif
 extern int DAT_011fb7d4;
 extern int DAT_011fb7e0;
 extern int DAT_011fb7f0;
@@ -6110,1001 +5683,106 @@ extern int DAT_011fd14c;
 extern int DAT_011fd158;
 extern int DAT_011fd17c;
 extern int DAT_011fd188;
-extern InitShaderPassPtr DAT_012022c0;
-extern InitShaderPassPtr DAT_012022c4;
-extern InitShaderPassPtr DAT_012022c8;
-extern InitShaderPassPtr DAT_012022cc;
-extern InitShaderPassPtr DAT_012022d0;
-extern InitShaderPassPtr DAT_012022d4;
-extern InitShaderPassPtr DAT_012022d8;
-extern InitShaderPassPtr DAT_012022dc;
-extern InitShaderPassPtr DAT_012022e0;
-extern InitShaderPassPtr DAT_012022e4;
-extern InitShaderPassPtr DAT_012022e8;
-extern InitShaderPassPtr DAT_012022ec;
-extern InitShaderPassPtr DAT_012022f0;
-extern InitShaderPassPtr DAT_012022f4;
-extern InitShaderPassPtr DAT_012022f8;
-extern InitShaderPassPtr DAT_012022fc;
-extern InitShaderPassPtr DAT_01202300;
-extern InitShaderPassPtr DAT_01202304;
-extern InitShaderPassPtr DAT_01202308;
-extern InitShaderPassPtr DAT_0120230c;
-extern InitShaderPassPtr DAT_01202310;
-extern InitShaderPassPtr DAT_01202314;
-extern InitShaderPassPtr DAT_01202318;
-extern InitShaderPassPtr DAT_0120231c;
-extern InitShaderPassPtr DAT_01202320;
-extern InitShaderPassPtr DAT_01202324;
-// Configures each shader pass in DAT_012022c0..DAT_01202324: adds texture stages, assigns textures, sets RSG states and writes size constants.
 // @fnv 0x00c124c0
 // src: COMMUNITY 0x00c124c0
 // pdb: SkinShader::PresetPasses | SkinShader_Preset.obj | retail, upstream name already matches, high
 // pdb locals: sppass, spstage
 void ShaderInitialization::SkinShader_PresetPasses()
 {
-    InitShaderPassPtr pass;
-    InitTexStagePtr stage;
-    pass = DAT_012022c0;
-    unsigned int uiStageCount = pass->m_18;
-    if (uiStageCount < 7)
+    // Each adjacent vertex-program pair shares a pixel program. The first
+    // two groups occur in the opposite order in the owning shader object.
+    struct Preset
     {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0ac);
-    AssignTex(pass->m_44, texture104);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcfec = 1152;
-    DAT_011fc40c = 12;
-    pass = DAT_012022c4;
-    if (pass->m_18 < 7)
+        unsigned vertex;
+        int* first;
+        int firstValue;
+        int* second;
+        int secondValue;
+        int* third;
+    };
+    static constexpr Preset presets[] = {
+        {  8, &DAT_011fcfec,   1152, &DAT_011fc40c,  12, nullptr },
+        {  9, &DAT_011fcff8,   3200, &DAT_011fc418,  12, nullptr },
+        { 10, &DAT_011fd010,   1264, &DAT_011fc430,  12, nullptr },
+        { 11, &DAT_011fd01c,   3312, &DAT_011fc43c,  12, nullptr },
+        { 12, &DAT_011fd034,   1152, &DAT_011fc454,  12, nullptr },
+        { 13, &DAT_011fd040,   3200, &DAT_011fc460,  12, nullptr },
+        { 14, &DAT_011fd058,   1264, &DAT_011fc478,  12, nullptr },
+        { 15, &DAT_011fd064,   3312, &DAT_011fc484,  12, nullptr },
+        {  0, &DAT_011fd080,   1920, &DAT_011fc4a0,  44, nullptr },
+        {  1, &DAT_011fd09c,   3968, &DAT_011fc4bc,  44, nullptr },
+        {  2, &DAT_011fd0b4,   2032, &DAT_011fc4d4,  44, nullptr },
+        {  3, &DAT_011fd0cc,   4080, &DAT_011fc4ec,  44, nullptr },
+        {  4, &DAT_011fd0e0,   1920, &DAT_011fc500,  44, nullptr },
+        {  5, &DAT_011fd0f8,   3968, &DAT_011fc518,  44, nullptr },
+        {  6, &DAT_011fd10c,   2032, &DAT_011fc52c,  44, nullptr },
+        {  7, &DAT_011fd124,   4080, &DAT_011fc544,  44, nullptr },
+        { 16, &DAT_011fd14c,   1920, &DAT_011fc56c,  12, nullptr },
+        { 17, &DAT_011fd158,   3968, &DAT_011fc578,  12, nullptr },
+        { 18, &DAT_011fd17c,   1920, &DAT_011fc59c,  12, nullptr },
+        { 19, &DAT_011fd188,   3968, &DAT_011fc5a8,  12, nullptr },
+        { 20, &DAT_011fcf94, 526208, &DAT_011fc3b4, 316, &DAT_011fb7d4 },
+        { 21, &DAT_011fcfa0, 528256, &DAT_011fc3c0, 316, &DAT_011fb7e0 },
+        { 22, &DAT_011fcfb0, 526208, &DAT_011fc3d0, 316, &DAT_011fb7f0 },
+        { 23, &DAT_011fcfbc, 528256, &DAT_011fc3dc, 316, &DAT_011fb7fc },
+        { 24, &DAT_011fcfcc, 526208, &DAT_011fc3ec, 316, &DAT_011fb80c },
+        { 25, &DAT_011fcfd8, 528256, &DAT_011fc3f8, 316, &DAT_011fb818 },
+    };
+    constexpr unsigned presetCount = sizeof(presets) / sizeof(presets[0]);
+    static_assert(presetCount == SkinShaderPasses::Count, "One preset per skin pass");
+
+    NiPointer<NiD3DPass> pass;
+    StagePtr stage(nullptr);
+    for (unsigned i = 0; i < SkinShaderPasses::Count; ++i)
     {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
+        pass = SkinShaderPasses::passes[i];
+        const bool blend = i >= 16 && i < 20;
+        // The PC blend family checks for four, but installs stages 0..4.
+        const unsigned count = i < 8 ? 7 : blend ? 5 : 8;
+        const unsigned attenuation = i < 8 ? 4 : i < 16 ? 5 : blend ? 3 : count;
+        if (pass->m_uiStageCount < (blend ? 4 : count))
+        {
+            for (unsigned index = 0; index < count; ++index)
+            {
+                AssignStageFromPool(stage.m_p);
+                const bool bind = index == attenuation;
+                const bool clamp = bind || (!blend && index == count - 1);
+                if (blend && bind)
+                {
+                    stage.m_p->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage.m_p->m_uiTextureFormat = 1;
+                }
+                ConfigureBeamStage(stage.m_p, index, clamp ? 3 : 1, clamp ? 0 : 2, true);
+                if (!blend && bind)
+                {
+                    stage.m_p->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage.m_p->m_uiTextureFormat = 1;
+                }
+                pass->NiD3DPass_SetStage(index, stage.m_p);
+            }
+        }
+
+        const Preset& preset = presets[i];
+        pass->m_spVertexShader = vertexShaders[preset.vertex];
+        pass->m_spPixelShader = pixelShaders[preset.vertex / 2];
+        pass->SetRenderState(168, 15, true);
+        if (blend)
+        {
+            pass->SetAlphaBlendMode(2, 2, false);
+        }
+        else
+        {
+            pass->SetRenderState(27, 0, true);
+            pass->SetRenderState(15, 0, true);
+            pass->SetRenderState(7, 1, true);
+            pass->SetRenderState(23, 4, true);
+            pass->SetRenderState(14, 1, true);
+        }
+        *preset.first = preset.firstValue;
+        *preset.second = preset.secondValue;
+        if (preset.third)
+            *preset.third = 768;
     }
-    AssignTex(pass->m_5c, texture0b0);
-    AssignTex(pass->m_44, texture104);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcff8 = 3200;
-    DAT_011fc418 = 12;
-    pass = DAT_012022c8;
-    if (pass->m_18 < 7)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0b4);
-    AssignTex(pass->m_44, texture108);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd010 = 1264;
-    DAT_011fc430 = 12;
-    pass = DAT_012022cc;
-    if (pass->m_18 < 7)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0b8);
-    AssignTex(pass->m_44, texture108);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd01c = 3312;
-    DAT_011fc43c = 12;
-    pass = DAT_012022d0;
-    if (pass->m_18 < 7)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0bc);
-    AssignTex(pass->m_44, texture10c);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd034 = 1152;
-    DAT_011fc454 = 12;
-    pass = DAT_012022d4;
-    if (pass->m_18 < 7)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0c0);
-    AssignTex(pass->m_44, texture10c);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd040 = 3200;
-    DAT_011fc460 = 12;
-    pass = DAT_012022d8;
-    if (pass->m_18 < 7)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0c4);
-    AssignTex(pass->m_44, texture110);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd058 = 1264;
-    DAT_011fc478 = 12;
-    pass = DAT_012022dc;
-    if (pass->m_18 < 7)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 3, 0, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture0c8);
-    AssignTex(pass->m_44, texture110);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd064 = 3312;
-    DAT_011fc484 = 12;
-    pass = DAT_012022e0;
-    unsigned int uiStageCount8 = pass->m_18;
-    if (uiStageCount8 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture08c);
-    AssignTex(pass->m_44, texture0f4);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd080 = 1920;
-    DAT_011fc4a0 = 44;
-    pass = DAT_012022e4;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    AssignTex(pass->m_5c, texture090);
-    AssignTex(pass->m_44, texture0f4);
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd09c = 3968;
-    DAT_011fc4bc = 44;
-    pass = DAT_012022e8;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture094());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture0f8());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd0b4 = 2032;
-    DAT_011fc4d4 = 44;
-    pass = DAT_012022ec;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture098());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture0f8());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd0cc = 4080;
-    DAT_011fc4ec = 44;
-    pass = DAT_012022f0;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture09c());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture0fc());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd0e0 = 1920;
-    DAT_011fc500 = 44;
-    pass = DAT_012022f4;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0a0());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture0fc());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd0f8 = 3968;
-    DAT_011fc518 = 44;
-    pass = DAT_012022f8;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0a4());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture100());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd10c = 2032;
-    DAT_011fc52c = 44;
-    pass = DAT_012022fc;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 3, 0, 1);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0a8());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture100());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fd124 = 4080;
-    DAT_011fc544 = 44;
-    pass = DAT_01202300;
-    if (pass->m_18 < 4)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        ConfigureBeamStage(stage.m_p, 3, 3, 0, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0cc());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture114());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    ((InitPassView*)pass.m_p)->FUN_00b80040(2, 2, false);
-    DAT_011fd14c = 1920;
-    DAT_011fc56c = 12;
-    pass = DAT_01202304;
-    if (pass->m_18 < 4)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        ConfigureBeamStage(stage.m_p, 3, 3, 0, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0d0());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture114());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    ((InitPassView*)pass.m_p)->FUN_00b80040(2, 2, false);
-    DAT_011fd158 = 3968;
-    DAT_011fc578 = 12;
-    pass = DAT_01202308;
-    if (pass->m_18 < 4)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        ConfigureBeamStage(stage.m_p, 3, 3, 0, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0d4());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture118());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    ((InitPassView*)pass.m_p)->FUN_00b80040(2, 2, false);
-    DAT_011fd17c = 1920;
-    DAT_011fc59c = 12;
-    pass = DAT_0120230c;
-    if (pass->m_18 < 4)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        stage.m_p->m_08 = DAT_011f9534;
-        stage.m_p->m_0c = 1;
-        ConfigureBeamStage(stage.m_p, 3, 3, 0, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0d8());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture118());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    ((InitPassView*)pass.m_p)->FUN_00b80040(2, 2, false);
-    DAT_011fd188 = 3968;
-    DAT_011fc5a8 = 12;
-    pass = DAT_01202310;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0dc());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture11c());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcf94 = 526208;
-    DAT_011fc3b4 = 316;
-    DAT_011fb7d4 = 768;
-    pass = DAT_01202314;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0e0());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture11c());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcfa0 = 528256;
-    DAT_011fc3c0 = 316;
-    DAT_011fb7e0 = 768;
-    pass = DAT_01202318;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0e4());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture120());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcfb0 = 526208;
-    DAT_011fc3d0 = 316;
-    DAT_011fb7f0 = 768;
-    pass = DAT_0120231c;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0e8());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture120());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcfbc = 528256;
-    DAT_011fc3dc = 316;
-    DAT_011fb7fc = 768;
-    pass = DAT_01202320;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0ec());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture124());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcfcc = 526208;
-    DAT_011fc3ec = 316;
-    DAT_011fb80c = 768;
-    pass = DAT_01202324;
-    if (pass->m_18 < 8)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 0, 1, 2, 1);
-        pass->NiD3DPass_SetStage(0, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 1, 1, 2, 1);
-        pass->NiD3DPass_SetStage(1, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 2, 1, 2, 1);
-        pass->NiD3DPass_SetStage(2, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 3, 1, 2, 1);
-        pass->NiD3DPass_SetStage(3, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 4, 1, 2, 1);
-        pass->NiD3DPass_SetStage(4, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 5, 1, 2, 1);
-        pass->NiD3DPass_SetStage(5, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 6, 1, 2, 1);
-        pass->NiD3DPass_SetStage(6, stage.m_p);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.m_p, 7, 3, 0, 1);
-        pass->NiD3DPass_SetStage(7, stage.m_p);
-    }
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetVertexShader(GetTexture0f0());
-    ((InitPassView*)pass.m_p)->NiD3DPass_SetPixelShader(GetTexture124());
-    pass->GetRSG()->SetNodeValue(168, 15, true);
-    pass->GetRSG()->SetNodeValue(27, 0, true);
-    pass->GetRSG()->SetNodeValue(15, 0, true);
-    pass->GetRSG()->SetNodeValue(7, 1, true);
-    pass->GetRSG()->SetNodeValue(23, 4, true);
-    pass->GetRSG()->SetNodeValue(14, 1, true);
-    DAT_011fcfd8 = 528256;
-    DAT_011fc3f8 = 316;
-    DAT_011fb818 = 768;
 }
 }  // namespace fnv_00c124c0
 
@@ -7187,9 +5865,7 @@ struct C16400Shader
     RefTex* m_128;
     void SpeedTreeBranchShader_Func_87();
 };
-extern int DAT_011f950c;
-extern int DAT_011f9534;
-extern int DAT_011f9538;
+extern NiPointer<NiRefObject> DAT_011f950c;
 extern int DAT_011faa40;
 extern int DAT_011faa60;
 extern int DAT_011faa70;
@@ -7315,15 +5991,15 @@ static __forceinline void SetupC16400Stages4(ShaderPassPtr& pass, TexStagePtr& s
         pass->SetStage(pass->unk14, stage.m_p);
         ShaderPass::CreateStage(&stage);
         SetupStage(stage.m_p, 1, 3, 2, 1);
-        stage.m_p->m_08 = DAT_011f9534;
+        stage.m_p->m_08 = ::DAT_011f9534.m_pObject;
         pass->SetStage(pass->unk14, stage.m_p);
         ShaderPass::CreateStage(&stage);
         SetupStage(stage.m_p, 2, 3, 2, 1);
-        stage.m_p->m_08 = DAT_011f9538;
+        stage.m_p->m_08 = ::DAT_011f9538.m_pObject;
         pass->SetStage(pass->unk14, stage.m_p);
         ShaderPass::CreateStage(&stage);
         SetupStage(stage.m_p, 3, 1, 2, 1);
-        stage.m_p->m_08 = DAT_011f950c;
+        stage.m_p->m_08 = DAT_011f950c.m_pObject;
         pass->SetStage(pass->unk14, stage.m_p);
     }
 }
@@ -7540,7 +6216,7 @@ struct FNVFace
 
     unsigned int unk004;
 
-    unsigned int unk008;
+    NiTexture* unk008;
 
     unsigned int unk00c;
 
@@ -7950,7 +6626,7 @@ void __thiscall FNVRenderManager::SetupCubeSurfaces()
 
         AssignStageFromPool(&faceRef.face);
 
-        faceRef.face->unk008 = DAT_011f9534;
+        faceRef.face->unk008 = ::DAT_011f9534.m_pObject;
 
         faceRef.face->unk00c = 1;
 
@@ -8014,7 +6690,7 @@ void __thiscall FNVRenderManager::SetupCubeSurfaces()
 
         AssignStageFromPool(&faceRef.face);
 
-        faceRef.face->unk008 = DAT_011f9534;
+        faceRef.face->unk008 = ::DAT_011f9534.m_pObject;
 
         faceRef.face->unk00c = 1;
 
@@ -8078,7 +6754,7 @@ void __thiscall FNVRenderManager::SetupCubeSurfaces()
 
         AssignStageFromPool(&faceRef.face);
 
-        faceRef.face->unk008 = DAT_011f9534;
+        faceRef.face->unk008 = ::DAT_011f9534.m_pObject;
 
         faceRef.face->unk00c = 1;
 
@@ -8142,7 +6818,7 @@ void __thiscall FNVRenderManager::SetupCubeSurfaces()
 
         AssignStageFromPool(&faceRef.face);
 
-        faceRef.face->unk008 = DAT_011f9534;
+        faceRef.face->unk008 = ::DAT_011f9534.m_pObject;
 
         faceRef.face->unk00c = 1;
 
@@ -8206,7 +6882,7 @@ void __thiscall FNVRenderManager::SetupCubeSurfaces()
 
         AssignStageFromPool(&faceRef.face);
 
-        faceRef.face->unk008 = DAT_011f9534;
+        faceRef.face->unk008 = ::DAT_011f9534.m_pObject;
 
         faceRef.face->unk00c = 1;
 
@@ -8429,18 +7105,14 @@ void __cdecl TallGrassTriShape_CreateClone()
 
 extern "C" void _ReadWriteBarrier();
 struct P440Light;
-struct P440Pass;
+using P440Pass = BSShaderProperty::ShaderPassEntry;
 struct P440Camera;
 struct P440Renderer;
 struct P440Material;
 struct P440Geometry;
-struct P440List;
+using P440List = BSShaderProperty::ShaderPassList;
 struct P440Extra;
 struct P440LightFlags;
-struct P440Position
-{
-    float x, y, z, r;
-};
 struct P440Vector
 {
     float x, y, z;
@@ -8530,29 +7202,6 @@ struct P440Light
     unsigned int unkf4;
     P440LightFlags* settings;
 };
-struct P440Pass
-{
-    unsigned int unk00;
-    unsigned short shader;
-    unsigned char blend;
-    unsigned char unk07;
-    unsigned char unk08;
-    unsigned char count;
-    unsigned char capacity;
-    unsigned char unk0b;
-    P440Light** lights;
-    void BSShaderProperty_RenderPass_FreeLightArray();
-    void BSShaderProperty_RenderPass_AllocateLightArray(unsigned char);
-};
-struct P440List
-{
-    unsigned int unk00;
-    P440Pass** passes;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int count;
-    void FUN_00ba9ee0(P440Geometry*, unsigned int, bool, unsigned char, P440Light*, P440Light*, P440Light*, P440Light*);
-};
 struct P440Material
 {
     unsigned int unk00;
@@ -8583,7 +7232,7 @@ struct P440Geometry
     unsigned int unk14;
     unsigned int unk18;
     unsigned int unk1c;
-    P440Position* position;
+    NiBound* position;
     unsigned int unk24;
     unsigned int unk28;
     unsigned int unk2c;
@@ -8680,7 +7329,7 @@ struct P440Camera
     unsigned int unkd4;
     unsigned int unkd8;
     unsigned int unkdc;
-    P440Light* defaultLight;
+    ShadowSceneLight* defaultLight;
     unsigned int unke4;
     unsigned int unke8;
     unsigned int unkec;
@@ -8730,7 +7379,7 @@ struct P440Camera
     unsigned int unk194;
     unsigned int unk198;
     unsigned int unk19c;
-    P440Light* depthLight;
+    ShadowSceneLight* depthLight;
     unsigned int unk1a4;
     unsigned int unk1a8;
     unsigned int unk1ac;
@@ -8960,31 +7609,17 @@ struct P440Shader
     unsigned int unkd4;
     unsigned int unkd8;
     P440Extra* extra;
-    __declspec(noinline) bool FUN_004a2020(int index)
-    {
-        unsigned int word = (unsigned int)index >> 5;
-        unsigned int bit = (unsigned int)index % 32;
-        return ((word == 0 ? flags : flags2) & (1u << bit)) > 0;
-    }
-    void BSShaderProperty_SetFlag(int, bool);
     void BSShaderProperty_CheckCreateDepthMapRenderPassArray(int);
     void BSShaderProperty_CheckCreateConstAlphaRenderPassArray(int);
     void BSShaderProperty_CheckCreateLocalMapRenderPassArray(int);
     void BSShaderProperty_CheckSilhouetteRenderPassArray(int);
-    void FUN_00ba95e0(int);
     void BSShaderProperty_SetAlpha(float);
-    void SortShadowSceneLights(P440Position*);
-    P440Light* FUN_00b70590(void**);
-    P440Light* BSShaderLightingProperty_GetNextActiveLight(void**);
-    P440Light* BSShaderLightingProperty_GetFirstActiveNonShadowLight(void**);
-    P440Light* BSShaderLightingProperty_GetNextActiveNonShadowLight(void**);
     P440List* GetPasses(P440Geometry*, unsigned int, int, unsigned int, P440Renderer*, int);
 };
 extern P440Renderer* DAT_011f4748;
 extern float DAT_011f9458, DAT_011f9460, DAT_011f9468, DAT_011f946c;
 extern float DAT_011f9470;
 extern unsigned char DAT_011f91a7;
-P440Renderer* __cdecl BSShaderManager_GetAccumulator();
 bool __cdecl IsParticleShaderRendererEnabled();
 int __cdecl GetGlobalFloatAsUInt();
 bool __cdecl BSShaderManager_GetShadows();
@@ -8994,6 +7629,7 @@ float __cdecl LinearInterpolate(float, float, float, float, float);
 P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int unused, unsigned int mode,
                                 P440Renderer* renderer, int unused2)
 {
+    auto* lighting = reinterpret_cast<BSShaderLightingProperty*>(this);
     unsigned int uiCacheKey = (mode << 8) | key;
     P440PropertyState* pGeometryProperties = &geometry->properties;
     bool opaque;
@@ -9005,27 +7641,27 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
             return 0;
         BSShaderProperty_CheckCreateDepthMapRenderPassArray(1);
         P440List* passList = depthPasses;
-        if (passList->count)
+        if (passList->m_uiCount)
         {
-            P440Pass* pass = passList->passes[0];
-            if (pass->count > 0)
-                pass->lights[0] = DAT_011f4748->active->depthLight;
+            P440Pass* pass = passList->m_kRenderPasses.m_pBase[0];
+            if (pass->m_ucLightCount > 0)
+                pass->m_ppShadowSceneLights[0] = DAT_011f4748->active->depthLight;
         }
         else
         {
             if (geometry->material->skinned)
             {
-                if (!FUN_004a2020(1))
-                    passList->FUN_00ba9ee0(geometry, 0x1c9, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                if (!lighting->GetFlag(1))
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1c9, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
                 else
-                    passList->FUN_00ba9ee0(geometry, 0x1cb, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1cb, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
             }
             else
             {
-                if (!FUN_004a2020(1))
-                    passList->FUN_00ba9ee0(geometry, 0x1c8, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                if (!lighting->GetFlag(1))
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1c8, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
                 else
-                    passList->FUN_00ba9ee0(geometry, 0x1ca, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1ca, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
             }
         }
         return depthPasses;
@@ -9036,30 +7672,30 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
             return normalPasses;
         BSShaderProperty_CheckCreateConstAlphaRenderPassArray(1);
         P440List* passList = normalPasses;
-        if (passList->count)
+        if (passList->m_uiCount)
         {
-            P440Pass* pass = passList->passes[0];
-            if (0 < pass->count)
-                pass->lights[0] = DAT_011f4748->active->depthLight;
+            P440Pass* pass = passList->m_kRenderPasses.m_pBase[0];
+            if (0 < pass->m_ucLightCount)
+                pass->m_ppShadowSceneLights[0] = DAT_011f4748->active->depthLight;
         }
         else
         {
             bool skin = false;
             if (geometry->material->skinned)
                 skin = true;
-            if (!FUN_004a2020(1))
+            if (!lighting->GetFlag(1))
             {
                 if (skin)
-                    passList->FUN_00ba9ee0(geometry, 0x1d4, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1d4, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
                 else
-                    passList->FUN_00ba9ee0(geometry, 0x1d3, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1d3, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
             }
             else
             {
                 if (skin)
-                    passList->FUN_00ba9ee0(geometry, 0x1d6, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1d6, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
                 else
-                    passList->FUN_00ba9ee0(geometry, 0x1d5, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
+                    passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1d5, 1, 1, DAT_011f4748->active->depthLight, 0, 0, 0);
             }
         }
         return normalPasses;
@@ -9068,14 +7704,14 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
     {
         BSShaderProperty_CheckCreateLocalMapRenderPassArray(1);
         P440List* passList = shadowPasses;
-        if (passList->count == 0)
+        if (passList->m_uiCount == 0)
         {
             if ((flags & 0x100000) > 0)
-                passList->FUN_00ba9ee0(geometry, 0x1df, 1, 0, 0, 0, 0, 0);
-            else if (!FUN_004a2020(1))
-                passList->FUN_00ba9ee0(geometry, 0x1dd, 1, 0, 0, 0, 0, 0);
+                passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1df, 1, 0, 0, 0, 0, 0);
+            else if (!lighting->GetFlag(1))
+                passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1dd, 1, 0, 0, 0, 0, 0);
             else
-                passList->FUN_00ba9ee0(geometry, 0x1de, 1, 0, 0, 0, 0, 0);
+                passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1de, 1, 0, 0, 0, 0, 0);
         }
         return shadowPasses;
     }
@@ -9083,12 +7719,12 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
     {
         BSShaderProperty_CheckSilhouetteRenderPassArray(1);
         P440List* passList = specialPasses;
-        if (!passList->count && !geometry->unkbc)
+        if (!passList->m_uiCount && !geometry->unkbc)
         {
-            if (FUN_004a2020(0x25))
-                passList->FUN_00ba9ee0(geometry, 0x1bc, 1, 0, 0, 0, 0, 0);
+            if (lighting->GetFlag(0x25))
+                passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1bc, 1, 0, 0, 0, 0, 0);
             else
-                passList->FUN_00ba9ee0(geometry, 0x1bb, 1, 0, 0, 0, 0, 0);
+                passList->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1bb, 1, 0, 0, 0, 0, 0);
         }
         return specialPasses;
     }
@@ -9097,19 +7733,19 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
     bool fade80 = ((shaderFlags & 0x80) > 0) && DAT_011f9460 > 0.0f;
     bool fade20000 = ((shaderFlags & 0x20000) > 0) && DAT_011f9468 > 0.0f;
     bool fadeFar =
-        (((shaderFlags & 0x4000000) > 0) || FUN_004a2020(0x1b) == 1) && DAT_011f9470 > 0.0f && !FUN_004a2020(0x23);
+        (((shaderFlags & 0x4000000) > 0) || lighting->GetFlag(0x1b) == 1) && DAT_011f9470 > 0.0f && !lighting->GetFlag(0x23);
     bool fadeNear = ((shaderFlags & 1) > 0) && DAT_011f9458 > 0.0f;
     if (fade20000 || fade80 || fadeFar || fadeNear)
     {
         P440Vector cameraPosition = renderer->camera->GetPosition();
-        P440Position bound = geometry->position ? *geometry->position : *(P440Position*)&DAT_011f4288;
+        const NiBound bound(geometry->position ? *geometry->position : ::DAT_011f4288);
         P440Vector delta;
-        delta.x = bound.x - cameraPosition.x;
-        delta.y = bound.y - cameraPosition.y;
-        delta.z = bound.z - cameraPosition.z;
-        distance = delta.FUN_00457990() - bound.r;
-        if (BSShaderManager_GetAccumulator()->active)
-            distance *= BSShaderManager_GetAccumulator()->active->scale;
+        delta.x = bound.m_kCenter.x - cameraPosition.x;
+        delta.y = bound.m_kCenter.y - cameraPosition.y;
+        delta.z = bound.m_kCenter.z - cameraPosition.z;
+        distance = delta.FUN_00457990() - bound.m_fRadius;
+        if (const auto* camera = BSShaderManager::GetAccumulator()->m_pkCamera)
+            distance *= camera->m_fLODAdjust;
         if (distance != previousDistance)
         {
             if (fade20000)
@@ -9164,168 +7800,110 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
     }
     if (dirty)
     {
-        P440Position bound = geometry->position ? *geometry->position : *(P440Position*)&DAT_011f4288;
-        SortShadowSceneLights(&bound);
+        const NiBound bound(geometry->position ? *geometry->position : ::DAT_011f4288);
+        lighting->SortShadowSceneLights(bound);
     }
     void* lightIterator;
     if (cacheKey == uiCacheKey && dirty)
     {
-        P440Light* defaultLight = BSShaderManager_GetAccumulator()->camera->defaultLight;
-        for (unsigned int i = 0; i < passes->count; ++i)
-        {
-            P440Pass* pass = passes->passes[i];
-            if (pass->shader >= 0x17f && pass->shader <= 0x1ba)
-            {
-                unsigned char lightCount = 1;
-                P440Light* light = BSShaderLightingProperty_GetFirstActiveNonShadowLight(&lightIterator);
-                while (light)
-                {
-                    lightCount++;
-                    light = BSShaderLightingProperty_GetNextActiveNonShadowLight(&lightIterator);
-                }
-                if (lightCount > 0)
-                {
-                    if (pass->capacity < lightCount)
-                    {
-                        pass->BSShaderProperty_RenderPass_FreeLightArray();
-                        pass->BSShaderProperty_RenderPass_AllocateLightArray(lightCount);
-                        pass->capacity = lightCount;
-                    }
-                    light = BSShaderLightingProperty_GetFirstActiveNonShadowLight(&lightIterator);
-                    pass->lights[0] = defaultLight;
-                    int lightIndex = 1;
-                    while (light && lightIndex < lightCount)
-                    {
-                        pass->lights[lightIndex++] = light;
-                        light = BSShaderLightingProperty_GetNextActiveNonShadowLight(&lightIterator);
-                    }
-                    pass->count = (unsigned char)lightIndex;
-                }
-                else
-                    pass->count = 0;
-            }
-            else if (pass->shader >= 0x1bd && pass->shader <= 0x1c3)
-            {
-                if (1 == pass->count)
-                {
-                    void* blendIterator;
-                    P440Light* light = BSShaderLightingProperty_GetFirstActiveNonShadowLight(&blendIterator);
-                    if (light)
-                        pass->lights[0] = light;
-                    else
-                        pass->lights[0] = defaultLight;
-                }
-            }
-            else if (pass->shader >= 0x1c4 && pass->shader <= 0x1c7)
-            {
-                if (pass->count == 1)
-                {
-                    void* specialIterator;
-                    P440Light* light = FUN_00b70590(&specialIterator);
-                    if (!light || !light->special || (light->settings->flags & 1))
-                    {
-                        cacheKey = 0;
-                        break;
-                    }
-                    pass->lights[0] = light;
-                }
-            }
-        }
+        auto* sun = BSShaderManager::GetAccumulator()->pActiveShadowSceneNode->pSunLight;
+        if (!RefreshCachedPassLights(*lighting, *passes, sun))
+            cacheKey = 0;
         dirty = false;
     }
     if (cacheKey == uiCacheKey)
         return passes;
-    FUN_00ba95e0(-1);
-    passes->count = 0;
+    lighting->CheckCreateRenderPassArray(-1);
+    passes->m_uiCount = 0;
     dirty = false;
     _ReadWriteBarrier();
     bool enabled = !((flags & 0x100000) > 0) || DAT_011f91a7;
-    bool specialBlend = opaque && (FUN_004a2020(0x1a) || FUN_004a2020(0x1b));
+    bool specialBlend = opaque && (lighting->GetFlag(0x1a) || lighting->GetFlag(0x1b));
     if (alpha == 0.0f || !enabled || (fadeFar && !specialBlend))
         return passes;
-    bool flag1 = FUN_004a2020(1);
-    bool flag7 = FUN_004a2020(7) != 0;
-    bool flag17 = FUN_004a2020(0x11);
-    bool flag21 = FUN_004a2020(0x15);
-    bool flag15 = FUN_004a2020(0xf);
-    bool flag16 = FUN_004a2020(0x10);
-    bool flag11 = FUN_004a2020(0xb);
-    bool flag28 = FUN_004a2020(0x1c);
-    bool flag10 = FUN_004a2020(0xa);
+    bool flag1 = lighting->GetFlag(1);
+    bool flag7 = lighting->GetFlag(7) != 0;
+    bool flag17 = lighting->GetFlag(0x11);
+    bool flag21 = lighting->GetFlag(0x15);
+    bool flag15 = lighting->GetFlag(0xf);
+    bool flag16 = lighting->GetFlag(0x10);
+    bool flag11 = lighting->GetFlag(0xb);
+    bool flag28 = lighting->GetFlag(0x1c);
+    bool flag10 = lighting->GetFlag(0xa);
     bool material = *materialFlags != 0;
     bool skinned = false;
-    bool isNear = FUN_004a2020(0) && (int)(uiCacheKey & 8) > 0 && fadeNear;
+    bool isNear = lighting->GetFlag(0) && (int)(uiCacheKey & 8) > 0 && fadeNear;
     bool hasAlpha = translucent || (geometry->properties.flags->unk18 & 1);
-    bool environment = IsParticleShaderRendererEnabled() && !FUN_004a2020(0xd) && GetGlobalFloatAsUInt() &&
-                       BSShaderManager_GetAccumulator()->camera->mode != 1 && BSShaderManager_GetAccumulator()->camera->mode != 3;
-    if (geometry->material->skinned || FUN_004a2020(0x25))
+    bool environment = IsParticleShaderRendererEnabled() && !lighting->GetFlag(0xd) && GetGlobalFloatAsUInt() &&
+                       BSShaderManager::GetAccumulator()->pActiveShadowSceneNode->cSceneGraphIndex != 1 && BSShaderManager::GetAccumulator()->pActiveShadowSceneNode->cSceneGraphIndex != 3;
+    if (geometry->material->skinned || lighting->GetFlag(0x25))
         skinned = true;
     if (extra)
         environment = false;
     if (flag15)
     {
         if (flag16)
-            passes->FUN_00ba9ee0(geometry, 0x1d0, 1, 0, 0, 0, 0, 0);
+            passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1d0, 1, 0, 0, 0, 0, 0);
         else if (!skinned)
-            passes->FUN_00ba9ee0(geometry, (flag1 ? 0x1ce : 0x1cc), 1, 0, 0, 0, 0, 0);
+            passes->Add(reinterpret_cast<NiGeometry*>(geometry), (flag1 ? 0x1ce : 0x1cc), 1, 0, 0, 0, 0, 0);
         else
-            passes->FUN_00ba9ee0(geometry, (flag1 ? 0x1cf : 0x1cd), 1, 0, 0, 0, 0, 0);
-        passes->passes[passes->count - 1]->blend = 6;
+            passes->Add(reinterpret_cast<NiGeometry*>(geometry), (flag1 ? 0x1cf : 0x1cd), 1, 0, 0, 0, 0, 0);
+        passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1]->m_ucLightIndex = 6;
         goto done;
     }
     if ((flags2 & 0x40) > 0)
     {
-        passes->FUN_00ba9ee0(geometry, 0x1d1 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
-        passes->passes[passes->count - 1]->blend = 7;
+        passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1d1 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
+        passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1]->m_ucLightIndex = 7;
     }
-    P440Light* defaultLight = BSShaderManager_GetAccumulator()->camera->defaultLight;
-    passes->FUN_00ba9ee0(geometry, 0, 1, 0, 0, 0, 0, 0);
-    P440Pass* pass = passes->passes[passes->count - 1];
-    pass->count = 1;
-    P440Light* light = FUN_00b70590(&lightIterator);
+    ShadowSceneLight* defaultLight = BSShaderManager::GetAccumulator()->pActiveShadowSceneNode->pSunLight;
+    passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0, 1, 0, 0, 0, 0, 0);
+    P440Pass* pass = passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1];
+    pass->m_ucLightCount = 1;
+    ShadowSceneLight* light = lighting->GetFirstActiveLight(lightIterator);
     while (light)
     {
-        if (!light->special)
-            pass->count++;
-        light = BSShaderLightingProperty_GetNextActiveLight(&lightIterator);
+        if (!light->bCastShadow)
+            pass->m_ucLightCount++;
+        light = lighting->GetNextActiveLight(lightIterator);
     }
-    if (pass->count > 0)
+    if (pass->m_ucLightCount > 0)
     {
-        if (pass->capacity < pass->count)
+        if (pass->m_ucLightCapacity < pass->m_ucLightCount)
         {
-            pass->BSShaderProperty_RenderPass_FreeLightArray();
-            pass->BSShaderProperty_RenderPass_AllocateLightArray(pass->count);
-            pass->capacity = pass->count;
+            pass->FreeLightArray();
+            pass->AllocateLightArray(pass->m_ucLightCount);
+            pass->m_ucLightCapacity = pass->m_ucLightCount;
         }
-        light = FUN_00b70590(&lightIterator);
-        pass->lights[0] = defaultLight;
+        light = lighting->GetFirstActiveLight(lightIterator);
+        pass->m_ppShadowSceneLights[0] = defaultLight;
         unsigned char lightIndex = 1;
         while (light)
         {
-            if (!light->special)
-                pass->lights[lightIndex++] = light;
-            light = BSShaderLightingProperty_GetNextActiveLight(&lightIterator);
+            if (!light->bCastShadow)
+                pass->m_ppShadowSceneLights[lightIndex++] = light;
+            light = lighting->GetNextActiveLight(lightIterator);
         }
-        pass->count = lightIndex;
+        pass->m_ucLightCount = lightIndex;
     }
     else
-        pass->lights = 0;
-    BSShaderProperty_SetFlag(0x1e, false);
-    if (FUN_004a2020(0x12))
+        pass->m_ppShadowSceneLights = 0;
+    lighting->SetFlag(0x1e, false);
+    if (lighting->GetFlag(0x12))
     {
         if (isNear)
         {
             if (environment)
-                pass->shader = 0x1ae;
+                pass->m_usShaderPassType = 0x1ae;
             else
-                pass->shader = 0x190;
+                pass->m_usShaderPassType = 0x190;
         }
         else
         {
             if (environment)
-                pass->shader = 0x19f;
+                pass->m_usShaderPassType = 0x19f;
             else
-                pass->shader = 0x181;
+                pass->m_usShaderPassType = 0x181;
         }
     }
     else if (isNear)
@@ -9339,16 +7917,16 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                     if (environment)
                     {
                         if (flag28)
-                            pass->shader = 0x1b8;
+                            pass->m_usShaderPassType = 0x1b8;
                         else
-                            pass->shader = 0x1b7;
+                            pass->m_usShaderPassType = 0x1b7;
                     }
                     else
                     {
                         if (flag28)
-                            pass->shader = 0x19a;
+                            pass->m_usShaderPassType = 0x19a;
                         else
-                            pass->shader = 0x199;
+                            pass->m_usShaderPassType = 0x199;
                     }
                 }
                 else
@@ -9356,41 +7934,41 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                     if (environment)
                     {
                         if (flag28)
-                            pass->shader = 0x1b0;
+                            pass->m_usShaderPassType = 0x1b0;
                         else
-                            pass->shader = 0x1af;
+                            pass->m_usShaderPassType = 0x1af;
                     }
                     else
                     {
                         if (flag28)
-                            pass->shader = 0x192;
+                            pass->m_usShaderPassType = 0x192;
                         else
-                            pass->shader = 0x191;
+                            pass->m_usShaderPassType = 0x191;
                     }
                 }
             }
             else if (flag10)
             {
                 if (environment)
-                    pass->shader = 0x1b1;
+                    pass->m_usShaderPassType = 0x1b1;
                 else
-                    pass->shader = 0x193;
+                    pass->m_usShaderPassType = 0x193;
             }
             else if (material)
             {
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1b9;
+                        pass->m_usShaderPassType = 0x1b9;
                     else
-                        pass->shader = 0x19b;
+                        pass->m_usShaderPassType = 0x19b;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x1b3;
+                        pass->m_usShaderPassType = 0x1b3;
                     else
-                        pass->shader = 0x195;
+                        pass->m_usShaderPassType = 0x195;
                 }
             }
             else
@@ -9398,16 +7976,16 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1b5;
+                        pass->m_usShaderPassType = 0x1b5;
                     else
-                        pass->shader = 0x197;
+                        pass->m_usShaderPassType = 0x197;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x1ac;
+                        pass->m_usShaderPassType = 0x1ac;
                     else
-                        pass->shader = 0x18e;
+                        pass->m_usShaderPassType = 0x18e;
                 }
             }
         }
@@ -9416,25 +7994,25 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
             if (flag10)
             {
                 if (environment)
-                    pass->shader = 0x1b2;
+                    pass->m_usShaderPassType = 0x1b2;
                 else
-                    pass->shader = 0x194;
+                    pass->m_usShaderPassType = 0x194;
             }
             else if (material)
             {
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1ba;
+                        pass->m_usShaderPassType = 0x1ba;
                     else
-                        pass->shader = 0x19c;
+                        pass->m_usShaderPassType = 0x19c;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x1b4;
+                        pass->m_usShaderPassType = 0x1b4;
                     else
-                        pass->shader = 0x196;
+                        pass->m_usShaderPassType = 0x196;
                 }
             }
             else
@@ -9442,16 +8020,16 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1b6;
+                        pass->m_usShaderPassType = 0x1b6;
                     else
-                        pass->shader = 0x198;
+                        pass->m_usShaderPassType = 0x198;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x1ad;
+                        pass->m_usShaderPassType = 0x1ad;
                     else
-                        pass->shader = 0x18f;
+                        pass->m_usShaderPassType = 0x18f;
                 }
             }
         }
@@ -9467,16 +8045,16 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                     if (environment)
                     {
                         if (flag28)
-                            pass->shader = 0x1a9;
+                            pass->m_usShaderPassType = 0x1a9;
                         else
-                            pass->shader = 0x1a8;
+                            pass->m_usShaderPassType = 0x1a8;
                     }
                     else
                     {
                         if (flag28)
-                            pass->shader = 0x18b;
+                            pass->m_usShaderPassType = 0x18b;
                         else
-                            pass->shader = 0x18a;
+                            pass->m_usShaderPassType = 0x18a;
                     }
                 }
                 else
@@ -9484,41 +8062,41 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                     if (environment)
                     {
                         if (flag28)
-                            pass->shader = 0x1a1;
+                            pass->m_usShaderPassType = 0x1a1;
                         else
-                            pass->shader = 0x1a0;
+                            pass->m_usShaderPassType = 0x1a0;
                     }
                     else
                     {
                         if (flag28)
-                            pass->shader = 0x183;
+                            pass->m_usShaderPassType = 0x183;
                         else
-                            pass->shader = 0x182;
+                            pass->m_usShaderPassType = 0x182;
                     }
                 }
             }
             else if (flag10)
             {
                 if (environment)
-                    pass->shader = 0x1a2;
+                    pass->m_usShaderPassType = 0x1a2;
                 else
-                    pass->shader = 0x184;
+                    pass->m_usShaderPassType = 0x184;
             }
             else if (material)
             {
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1aa;
+                        pass->m_usShaderPassType = 0x1aa;
                     else
-                        pass->shader = 0x18c;
+                        pass->m_usShaderPassType = 0x18c;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x1a4;
+                        pass->m_usShaderPassType = 0x1a4;
                     else
-                        pass->shader = 0x186;
+                        pass->m_usShaderPassType = 0x186;
                 }
             }
             else
@@ -9526,16 +8104,16 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1a6;
+                        pass->m_usShaderPassType = 0x1a6;
                     else
-                        pass->shader = 0x188;
+                        pass->m_usShaderPassType = 0x188;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x19d;
+                        pass->m_usShaderPassType = 0x19d;
                     else
-                        pass->shader = 0x17f;
+                        pass->m_usShaderPassType = 0x17f;
                 }
             }
         }
@@ -9544,25 +8122,25 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
             if (flag10)
             {
                 if (environment)
-                    pass->shader = 0x1a3;
+                    pass->m_usShaderPassType = 0x1a3;
                 else
-                    pass->shader = 0x185;
+                    pass->m_usShaderPassType = 0x185;
             }
             else if (material)
             {
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1ab;
+                        pass->m_usShaderPassType = 0x1ab;
                     else
-                        pass->shader = 0x18d;
+                        pass->m_usShaderPassType = 0x18d;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x1a5;
+                        pass->m_usShaderPassType = 0x1a5;
                     else
-                        pass->shader = 0x187;
+                        pass->m_usShaderPassType = 0x187;
                 }
             }
             else
@@ -9570,72 +8148,72 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
                 if (skinned)
                 {
                     if (environment)
-                        pass->shader = 0x1a7;
+                        pass->m_usShaderPassType = 0x1a7;
                     else
-                        pass->shader = 0x189;
+                        pass->m_usShaderPassType = 0x189;
                 }
                 else
                 {
                     if (environment)
-                        pass->shader = 0x19e;
+                        pass->m_usShaderPassType = 0x19e;
                     else
-                        pass->shader = 0x180;
+                        pass->m_usShaderPassType = 0x180;
                 }
             }
         }
     }
-    if (FUN_004a2020(0x1a))
-        pass->blend = FUN_004a2020(0x35) ? 1 : 4;
-    else if (FUN_004a2020(0x1b))
-        pass->blend = FUN_004a2020(0x35) ? 1 : 5;
+    if (lighting->GetFlag(0x1a))
+        pass->m_ucLightIndex = lighting->GetFlag(0x35) ? 1 : 4;
+    else if (lighting->GetFlag(0x1b))
+        pass->m_ucLightIndex = lighting->GetFlag(0x35) ? 1 : 5;
     else if (hasAlpha)
-        pass->blend = opacity < 1.0f ? 14 : 1;
-    else if (renderer->mode == 2 || FUN_004a2020(0x22) || FUN_004a2020(0x21))
-        pass->blend = 10;
+        pass->m_ucLightIndex = opacity < 1.0f ? 14 : 1;
+    else if (renderer->mode == 2 || lighting->GetFlag(0x22) || lighting->GetFlag(0x21))
+        pass->m_ucLightIndex = 10;
     if (BSShaderManager_GetShadows())
     {
-        light = FUN_00b70590(&lightIterator);
+        light = lighting->GetFirstActiveLight(lightIterator);
         while (light)
         {
-            if (light->special)
+            if (light->bCastShadow)
             {
-                passes->FUN_00ba9ee0(geometry, 0, 0, 1, light, 0, 0, 0);
-                pass = passes->passes[passes->count - 1];
+                passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0, 0, 1, light, 0, 0, 0);
+                pass = passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1];
                 if (skinned)
-                    pass->shader = (flag1 ? 0x1c7 : 0x1c5);
+                    pass->m_usShaderPassType = (flag1 ? 0x1c7 : 0x1c5);
                 else
-                    pass->shader = (flag1 ? 0x1c6 : 0x1c4);
-                if (FUN_004a2020(0x1a))
-                    pass->blend = FUN_004a2020(0x35) ? 1 : 4;
-                else if (FUN_004a2020(0x1b))
-                    pass->blend = FUN_004a2020(0x35) ? 1 : 5;
+                    pass->m_usShaderPassType = (flag1 ? 0x1c6 : 0x1c4);
+                if (lighting->GetFlag(0x1a))
+                    pass->m_ucLightIndex = lighting->GetFlag(0x35) ? 1 : 4;
+                else if (lighting->GetFlag(0x1b))
+                    pass->m_ucLightIndex = lighting->GetFlag(0x35) ? 1 : 5;
             }
-            light = BSShaderLightingProperty_GetNextActiveLight(&lightIterator);
+            light = lighting->GetNextActiveLight(lightIterator);
         }
     }
     if (extra && extra->enabled)
     {
-        passes->FUN_00ba9ee0(geometry, 14 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
-        passes->passes[passes->count - 1]->blend = 14;
+        passes->Add(reinterpret_cast<NiGeometry*>(geometry), 14 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
+        passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1]->m_ucLightIndex = 14;
     }
-    else if (FUN_004a2020(9) || opacity < 1.0f)
+    else if (lighting->GetFlag(9) || opacity < 1.0f)
     {
         if (!geometry->properties.flags || !(geometry->properties.flags->unk18 & 1))
         {
             if (skinned)
-                passes->FUN_00ba9ee0(geometry, 12 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
+                passes->Add(reinterpret_cast<NiGeometry*>(geometry), 12 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
             else
-                passes->FUN_00ba9ee0(geometry, 10 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
-            pass = passes->passes[passes->count - 1];
-            pass->blend = FUN_004a2020(9) ? 1 : 14;
+                passes->Add(reinterpret_cast<NiGeometry*>(geometry), 10 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
+            pass = passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1];
+            pass->m_ucLightIndex = lighting->GetFlag(9) ? 1 : 14;
             if (opacity < 1.0f || alpha < 1.0f)
-                pass->blend = 14;
+                pass->m_ucLightIndex = 14;
         }
     }
     if (extra)
     {
-        passes->FUN_00ba9ee0(geometry, 0x1e0 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
-        passes->passes[passes->count - 1]->blend = 1;
+        passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0x1e0 + (flag1 ? 1 : 0), 1, 0, 0, 0, 0, 0);
+        passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1]->m_ucLightIndex = 1;
     }
     if (flag7)
     {
@@ -9651,27 +8229,27 @@ P440List* P440Shader::GetPasses(P440Geometry* geometry, unsigned int key, int un
         }
         if (!flag21 && flag17)
         {
-            light = FUN_00b70590(&lightIterator);
+            light = lighting->GetFirstActiveLight(lightIterator);
             if (light)
             {
-                passes->FUN_00ba9ee0(geometry, 0, 0, 1, light, 0, 0, 0);
-                pass = passes->passes[passes->count - 1];
+                passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0, 0, 1, light, 0, 0, 0);
+                pass = passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1];
             }
             else
             {
-                passes->FUN_00ba9ee0(geometry, 0, 0, 1, defaultLight, 0, 0, 0);
-                pass = passes->passes[passes->count - 1];
+                passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0, 0, 1, defaultLight, 0, 0, 0);
+                pass = passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1];
             }
-            pass->shader = 0x1c3;
+            pass->m_usShaderPassType = 0x1c3;
         }
         else
         {
-            passes->FUN_00ba9ee0(geometry, 0, 0, 0, 0, 0, 0, 0);
-            pass = passes->passes[passes->count - 1];
-            pass->shader = shaderID;
+            passes->Add(reinterpret_cast<NiGeometry*>(geometry), 0, 0, 0, 0, 0, 0, 0);
+            pass = passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1];
+            pass->m_usShaderPassType = shaderID;
         }
         if (hasAlpha)
-            pass->blend = 1;
+            pass->m_ucLightIndex = 1;
     }
 done:
     cacheKey = uiCacheKey;
@@ -10270,7 +8848,6 @@ void EffectBaseX::vBase()
 FUN_00c05680::FUN_00c05680() : m_zero()
 {}
 
-extern unsigned int DAT_011f91b0;
 
 #ifndef _WIN64
 constexpr size_t lightingLightList = offsetof(BSShaderLightingProperty, lLightList);
@@ -10311,10 +8888,7 @@ void Lighting30Shader::UpdateDiffuseNormalStages(unsigned currentPass, Lighting3
     if ((DAT_011f91e4 - 0x1c4) > 3)
         return;
 
-    // PC 00b704b0 reads the low word of the light list's count. The
-    // shared property still represents the list as 12 bytes of storage.
-    unsigned short lightCount;
-    std::memcpy(&lightCount, property->lLightList + 8, sizeof(lightCount));
+    const auto lightCount = static_cast<unsigned short>(property->lLightList.count);
     if (!lightCount)
         return;
     BSShaderProperty::ShaderPassEntry* entry = DAT_011f91e0;
@@ -10326,7 +8900,7 @@ void Lighting30Shader::UpdateDiffuseNormalStages(unsigned currentPass, Lighting3
     // 004bc320: the receiver has already been checked for null.
     NiRenderedTexture* texture = light->spDynamicShadowMap.m_pObject->spTexture[0];
     shadow->m_pkTexture = texture;
-    shadow->NiD3DTextureStage_SetFilterMode(DAT_011f91b0 == 3 ? 1 : 0);
+    shadow->NiD3DTextureStage_SetFilterMode(BSShaderLevels::shadowMode == 3 ? 1 : 0);
     shadow->ApplyPairToState(0);
     Lighting30::pixelData[20].w = (property->ulFlags[0] & 0x100) ? 1.0f : 0.0f;
 }
@@ -10694,7 +9268,6 @@ struct ShaderStagePointer
 };
 void AssignStageFromPool(ShaderStagePointer*);
 void ConfigureBeamStage(ShaderStage*, unsigned int, unsigned int, unsigned int, bool);
-extern unsigned int DAT_011f9534;
 struct ShaderPass
 {
     unsigned int unk00;
@@ -11027,179 +9600,6 @@ template <> void NiTArray<NiPointer<NiAVObject>, NiTNewInterface<NiPointer<NiAVO
     m_pBase[uiIndex] = element;
 }
 
-
-
-
-
-struct Pass04120
-{
-    StageReturn* m_pObject;
-    Pass04120() : m_pObject(0)
-    {}
-    ~Pass04120()
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-    }
-};
-// The shared pass header has no indexed SetStage declaration. This binding
-// supplies only that call; all pass data and other methods use NiD3DPass.
-struct D3DPassStageBinding
-{
-    void SetStage(unsigned int index, BeamStage* stage);
-};
-
-inline void NiD3DPass::SetPixelShader(NiD3DPixelShader* pkPixelShader)
-{
-    NiRefObject* incoming = reinterpret_cast<NiRefObject*>(pkPixelShader);
-    NiRefObject* old = reinterpret_cast<NiRefObject*>(m_spPixelShader.m_pObject);
-    if (old != incoming)
-    {
-        if (old)
-            old->DecRefCount();
-        m_spPixelShader.m_pObject = pkPixelShader;
-        if (incoming)
-            incoming->IncRefCount();
-    }
-}
-struct Target04120
-{
-    virtual void v000();
-    virtual void v004();
-    virtual void v008();
-    virtual void v00c();
-    virtual void v010();
-    virtual void v014();
-    virtual void v018();
-    virtual void v01c();
-    virtual void v020();
-    virtual void v024();
-    virtual void v028();
-    virtual void v02c();
-    virtual void v030();
-    virtual void v034();
-    virtual void v038();
-    virtual void v03c();
-    virtual void v040();
-    virtual void v044();
-    virtual void v048();
-    virtual void v04c();
-    virtual void v050();
-    virtual void v054();
-    virtual void v058();
-    virtual void v05c();
-    virtual void v060();
-    virtual void v064();
-    virtual void v068();
-    virtual void v06c();
-    virtual void v070();
-    virtual void v074();
-    virtual void v078();
-    virtual void v07c();
-    virtual void v080();
-    virtual void v084();
-    virtual void v088();
-    virtual void v08c();
-    virtual void v090();
-    virtual void v094();
-    virtual void v098();
-    virtual void v09c();
-    virtual void v0a0();
-    virtual void v0a4();
-    virtual void v0a8();
-    virtual void v0ac();
-    virtual void v0b0();
-    virtual void v0b4();
-    virtual void v0b8();
-    virtual void v0bc();
-    virtual void v0c0();
-    virtual void v0c4();
-    virtual void v0c8();
-    virtual void v0cc();
-    virtual void v0d0();
-    virtual void v0d4();
-    virtual void v0d8();
-    virtual void v0dc();
-    virtual void v0e0();
-    virtual void v0e4();
-    virtual void v0e8();
-    virtual void v0ec();
-    virtual void v0f0();
-    virtual void v0f4();
-    virtual void v0f8();
-    virtual void v0fc();
-    virtual void v100();
-    virtual void v104();
-    virtual void v108();
-    virtual void v10c();
-    virtual void v110();
-    virtual void v114();
-    virtual void v118();
-    virtual void v11c();
-    virtual void v120();
-    virtual void v124();
-    virtual void v128();
-    virtual void v12c();
-    virtual void v130();
-    virtual void v134();
-    virtual void v138();
-    virtual void v13c();
-    virtual void v140();
-    virtual void v144();
-    virtual void v148();
-    virtual void v14c();
-    virtual void Configure();
-
-    int unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
-    int unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
-    int unk40, unk44, unk48, unk4c, unk50, unk54, unk58;
-    NiD3DPass* m_shader;
-    int unk60, unk64, unk68, unk6c, unk70, unk74, unk78, unk7c;
-    int unk80, unk84, unk88, unk8c, unk90, unk94, unk98;
-    unsigned short m_stageCount;
-    unsigned short unk9e;
-    int unka0, unka4, unka8, unkac, unkb0, unkb4, unkb8, unkbc, unkc0;
-    NiRefObject* m_texture;
-    NiRefObject* m_property;
-
-    bool ConfigureBeam();
-};
-// Allocates beam stages, sets shader render states, copies texture and property references, and stores the shader pointer in DAT_0126f74c.
-// @fnv 0x00c04120
-bool Target04120::ConfigureBeam()
-{
-    Pass04120 pass;
-    NiD3DPass::CreateD3DPass(m_shader);
-    for (unsigned int i = 0; i < m_stageCount; ++i)
-    {
-        AssignStageFromPool(pass.m_pObject);
-        ConfigureBeamStage(pass.m_pObject, i, 3, 2, 1);
-        reinterpret_cast<D3DPassStageBinding*>(m_shader)->SetStage(m_shader->m_uiCurrentStage, pass.m_pObject);
-    }
-    m_shader->SetRenderState(7, 0, 1);
-    m_shader->SetRenderState(14, 0, 1);
-    m_shader->SetRenderState(27, 0, 1);
-    m_shader->SetRenderState(15, 0, 1);
-    m_shader->SetRenderState(168, 15, 1);
-    Configure();
-    {
-        NiD3DPass* shader = m_shader;
-        NiRefObject* incoming = m_texture;
-        NiRefObject* old = reinterpret_cast<NiRefObject*>(shader->m_spVertexShader.m_pObject);
-        if (old != incoming)
-        {
-            if (old)
-                old->DecRefCount();
-            shader->m_spVertexShader.m_pObject = reinterpret_cast<NiD3DVertexShader*>(incoming);
-            if (incoming)
-                incoming->IncRefCount();
-        }
-    }
-    m_shader->SetPixelShader(reinterpret_cast<NiD3DPixelShader*>(m_property));
-    DAT_0126f74c = m_shader;
-    return true;
-}
-
 namespace fnv_00c0fdc0 {
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
@@ -11228,7 +9628,7 @@ struct ShaderStage
 {
     unsigned int unk00;
     unsigned int unk04;
-    unsigned int texture;
+    NiTexture* texture;
     unsigned int unk0c;
     unsigned int unk10;
     unsigned int unk14;
@@ -11272,7 +9672,6 @@ struct ShaderStagePointer
 };
 void AssignStageFromPool(ShaderStagePointer*);
 void ConfigureBeamStage(ShaderStage*, unsigned int, unsigned int, unsigned int, bool);
-extern unsigned int DAT_011f9534;
 struct ShaderPass
 {
     unsigned int unk00;
@@ -11467,7 +9866,7 @@ __forceinline void ConfigureSpecialStage(ShaderPass* pass, ShaderStagePointer& s
 {
     AssignStageFromPool(&stage);
     ConfigureBeamStage(stage.object, 5, 3, 0, true);
-    stage.object->texture = DAT_011f9534;
+    stage.object->texture = ::DAT_011f9534.m_pObject;
     stage.object->unk0c = 1;
     pass->NiD3DPass_SetStage(5, stage.object);
 }

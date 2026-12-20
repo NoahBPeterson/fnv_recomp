@@ -6,6 +6,11 @@
 class BSPackedAdditionalGeometryData : public NiAdditionalGeometryData
 {
 public:
+    bool IsPacked() const override;
+    NiAGDDataBlock* CreateNiAGDDataBlock() override;
+    unsigned int m_uiShaderDeclarationIndex;
+    unsigned int m_uiUnknownValue;
+
     struct NiBSPackedAGDDataBlock
     {
         unsigned int unk00;

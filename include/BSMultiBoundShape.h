@@ -14,6 +14,7 @@ class BSMultiBoundShape : public NiObject
 {
 public:
     BSMultiBoundShape();
+    void CopyMembers(BSMultiBoundShape* target, CloningProcess& cloning);
 
     virtual int GetShapeType();
     virtual float GetRadius() const;
@@ -33,7 +34,6 @@ public:
     void center(const Vec57& center);
     void update();
     void BSMultiBoundAABB_GetVertices(NiPoint3* apPoints);
-    void BSMultiBoundOBB_GetVertices(NiPoint3* apPoints);
 
     union
     {

@@ -1,9 +1,13 @@
 #pragma once
 
 #include "NiRenderer.h"
+#include "NiPoint3.h"
 #include "Ni2DBuffer.h"
+#include "NiSkinPartition.h"
+#include "NiTPointerList.h"
 
 struct IDirect3DDevice9;
+class NiD3DShaderInterface;
 class NiD3DGeometryGroupManager;
 class NiDX9RenderState;
 class NiDX9LightManager;
@@ -11,10 +15,13 @@ class NiDX9VertexBufferManager;
 class NiVector4;
 class NiTexture;
 class NiGeometryData;
+class NiGeometryBufferData;
+class NiGeometryGroup;
 class NiMaterialProperty;
 class NiDynamicEffect;
 class NiSkinPartition;
 class NiSkinInstance;
+class NiTransform;
 class NiPixelData;
 class NiSourceTexture;
 class NiRenderedTexture;
@@ -31,7 +38,13 @@ template <class T> class NiRect;
 class NiDX9Renderer : public NiRenderer
 {
 public:
+    void RegisterD3DShader(NiD3DShaderInterface* shader);
+    void ReleaseD3DShader(NiD3DShaderInterface* shader);
+    void PurgeD3DShader(NiD3DShaderInterface* shader);
+    void PurgeAllD3DShaders();
     NiDX9VertexBufferManager* GetVertexBufferManager() const;
+    void CalculateBoneMatrices(NiSkinInstance* skin, const NiTransform& world,
+                               bool transpose, unsigned rows, bool palettized);
     unsigned int GetMaxStreams() const;
     bool UsesSoftwareVertexProcessing() const;
 
@@ -108,8 +121,9 @@ public:
     virtual void vf96();
     virtual void vf97();
     virtual void vf98();
-    virtual void vf99();
-    virtual void vf100();
+    virtual void SetupCamera(const NiPoint3& position, const NiPoint3& direction, const NiPoint3& up,
+                             const NiPoint3& right, const NiFrustum& frustum, const NiRect<float>& viewport); // 99
+    virtual void SetupScreenSpaceCamera(const NiRect<float>* viewport); // 100
     virtual void vf101();
     virtual void vf102();
     virtual void vf103();
@@ -126,6 +140,7 @@ public:
     virtual void vf114();
 
     unsigned int __thiscall NiDX9Renderer_GetMaxBuffersPerRenderTargetGroup();
+    void DrawPartition(NiGeometryBufferData*, const NiSkinPartition::Partition*, NiGeometryData*);
     bool NiDX9Renderer_IsHardwareSkinned(void* geometry, int flag);
     bool NiDX9Renderer_IsHardwareSkinned(void* geometry, void* shader);
     void DrawStrip(void* geometry, unsigned int geometryData, unsigned int skinInstance,
@@ -147,7 +162,17 @@ public:
     float fDepthClear;
     unsigned int uiStencilClear;
     unsigned int uiFlags;
-    unsigned char _undescribed_5F0[660];
+    unsigned char _undescribed_5F0[0x44];
+    NiPoint3 cameraRight;     // 0x634
+    NiPoint3 cameraUp;        // 0x640
+    NiPoint3 screenRight;     // 0x64c
+    NiPoint3 screenUp;        // 0x658
+    unsigned char _undescribed_664[0x20];
+    float cameraNear;         // 0x684
+    float cameraDepthRange;   // 0x688
+    unsigned char _undescribed_68C[0x70];
+    bool m_deviceLost = false; // 0x6fc
+    unsigned char _undescribed_6FD[0x187];
     NiRenderTargetGroup* pDefaultRenderTargetGroup;
     NiRenderTargetGroup* pCurrentRenderTargetGroup;
     unsigned char _undescribed_88C[20];
@@ -155,14 +180,28 @@ public:
     bool bIndependentBufferBitDepths;
     unsigned char _undescribed_8A5[7];
     NiD3DGeometryGroupManager* pGeometryGroupManager;
-    unsigned char _undescribed_8B0[8];
+    // PC 0xe73557..0xe73575 creates groups in UNSHARED, DYNAMIC order.
+    NiGeometryGroup* pUnsharedGeometryGroup = nullptr;
+    NiGeometryGroup* pDynamicGeometryGroup = nullptr;
     NiDX9RenderState* pRenderState;
     unsigned char _undescribed_8BC[12];
     NiDX9LightManager* pLightManager;
-    unsigned char _undescribed_8CC[180];
+    unsigned char _undescribed_8CC[0x40];
+    NiTPointerList<NiD3DShaderInterface*> m_kShaderList{}; // PC +90C, borrowed entries
+    unsigned char _undescribed_918[0x68];
     float kD3DView[16];
     float kD3DProj[16];
-    unsigned char _undescribed_A00[208];
+    float kD3DViewProj[16];
+    float kD3DInvView[16];
+    unsigned char _undescribed_A80[0x50];
     bool bVerticalDisplay;
     unsigned char _undescribed_AD1[175];
+
+private:
+    // Keep the D3D9 SDK declarations out of the original renderer unit.
+    void ApplyCameraView();
+    void ApplyCameraProjection();
+    void UpdateViewProjection();
+    void ApplyCameraViewport(const NiRect<float>* viewport, unsigned width, unsigned height);
+    void SetCameraRange(float nearPlane, float farPlane);
 };

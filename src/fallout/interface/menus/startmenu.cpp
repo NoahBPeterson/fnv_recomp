@@ -61,6 +61,7 @@ public:
 #include "../../../../include/Menu.h"
 #include "../../../../include/StartMenu.h"
 #include "../../../../include/Setting.h"
+#include "../../../../include/NiD3DTextureMips.h"
 #include "../../../../include/InterfaceManager.h"
 #include "../../../../include/TileImage.h"
 #include "../../../../include/VATSMenu.h"
@@ -242,17 +243,13 @@ NiTexture* BGSSaveLoadFileEntry::TileImage_GetShaderProp()
     return spScreenshot.operator->();
 }
 
-struct FUN_0075f6f0_shell : public StartMenu
-{
-    void StartMenu_SetFlag(int, bool);
-};
-
-// Sets or clears the bit aeFlag in uiFlags according to abOn.
 // @fnv 0x0075f6f0
-// src: XBOX_PDB 0x0075f6f0
-void FUN_0075f6f0_shell::StartMenu_SetFlag(int aeFlag, bool abOn)
+void StartMenu::SetFlag(Flag aFlag, bool enabled)
 {
-    abOn ? uiFlags |= aeFlag : uiFlags &= ~aeFlag;
+    if (enabled)
+        uiFlags |= aFlag;
+    else
+        uiFlags &= ~aFlag;
 }
 
 // @fnv 0x0075f8c0
@@ -725,32 +722,21 @@ void __cdecl SettingsMenu_TrueIronSights(int* param_1)
 }  // namespace fnv_007d16f0
 
 extern StartMenu* DAT_011daac0;
-extern int DAT_0126efc4;
-
-struct GlobalObject_004a4a40
-{
-    void ProcessAndReturnValue_0045ce80(int);
-};
-extern GlobalObject_004a4a40 g_011c779c;
-
-struct StartMenu_Wrap : public StartMenu
-{
-    void StartMenu_SetFlag(StartMenu::Flag flag, bool bSet);
-};
+extern Setting g_011c779c;
 
 // @fnv 0x007d1b40
-// src: COMMUNITY 0x007d1b40
-void __cdecl SettingsMenu_TextureSize(int* pOptions)
+void __cdecl SettingsMenu_TextureSize(StartMenu::UserOption* option)
 {
     if (DAT_011daac0 && DAT_011daac0->IsFlagSet(StartMenu::FLAG_SAVE_OPTIONS))
     {
-        g_011c779c.ProcessAndReturnValue_0045ce80(pOptions[5]);
-        ((StartMenu_Wrap*)DAT_011daac0)->StartMenu_SetFlag(StartMenu::FLAG_RESTART_REQUIRED, DAT_0126efc4 != pOptions[5]);
+        // Saving changes the preference, not the active DDS mip selection.
+        g_011c779c.ProcessAndReturnValue_0045ce80(option->iVal);
+        DAT_011daac0->SetFlag(StartMenu::FLAG_RESTART_REQUIRED, NiD3DX::activeMipSkip != option->iVal);
     }
     else
     {
-        pOptions[5] = DAT_0126efc4;
-        pOptions[6] = 0;
+        option->iVal = NiD3DX::activeMipSkip;
+        option->iDefaultVal = 0;
     }
 }
 
@@ -5305,9 +5291,9 @@ void ClickMenuOperations::StartMenu_DoClick(int aiID, Tile* apTarget)
     {
         if (reinterpret_cast<LBSave&>(m_kOptionHelper).ListBox_BGSSaveLoadFileEntry_IsEnabled())
         {
-            ((StartMenu_Wrap*)this)->StartMenu_SetFlag((StartMenu::Flag)0x2000, true);
+            SetFlag(StartMenu::FLAG_DELETE_MODE, true);
             StartMenu_ConfirmSaveLoad();
-            ((StartMenu_Wrap*)this)->StartMenu_SetFlag((StartMenu::Flag)0x2000, false);
+            SetFlag(StartMenu::FLAG_DELETE_MODE, false);
         }
         else
         {
@@ -5351,7 +5337,7 @@ void ClickMenuOperations::StartMenu_DoClick(int aiID, Tile* apTarget)
             reinterpret_cast<LBOpt&>(m_kSecondOptionListBox).ListBox_StartMenu_Option_DeselectAll(1);
             reinterpret_cast<LBSave&>(m_kOptionHelper).ListBox_BGSSaveLoadFileEntry_SetEnabled(1);
             reinterpret_cast<LBSave&>(m_kOptionHelper).Highlight((Tile*)0);
-            ((StartMenu_Wrap*)this)->StartMenu_SetFlag((StartMenu::Flag)0x40000, false);
+            SetFlag(StartMenu::FLAG_SAVELOAD_BACKOUT, false);
             StartMenu_UpdateHighlightedSaveGameInfo(this);
             reinterpret_cast<LBSave&>(m_kOptionHelper).ListBox_BGSSaveLoadFileEntry_SetEnabled(0);
             FadeTile(6, 0, 0x80000000, -1.0f);
@@ -5363,7 +5349,7 @@ void ClickMenuOperations::StartMenu_DoClick(int aiID, Tile* apTarget)
             if (((StartMenu*)this)->IsFlagSet((StartMenu::Flag)2))
             {
                 StartMenu_SaveSettings();
-                ((StartMenu_Wrap*)this)->StartMenu_SetFlag((StartMenu::Flag)2, false);
+                SetFlag(StartMenu::FLAG_OPTIONS_DIRTY, false);
             }
         }
     }
@@ -5405,7 +5391,7 @@ void ClickMenuOperations::StartMenu_DoClick(int aiID, Tile* apTarget)
                     apTarget->Tile_Set_00a01350(0xfc4, DAT_011d4930.String(), 1);
                     reinterpret_cast<LBSave&>(m_kOptionHelper).FUN_007d8d60(apTarget);
                     m_pTiles[6]->FUN_00700320(0x1004, 0);
-                    ((StartMenu_Wrap*)DAT_011daac0)->StartMenu_SetFlag((StartMenu::Flag)0x4000, true);
+                    DAT_011daac0->SetFlag(StartMenu::FLAG_SAVE_WAIT_MESSAGE, true);
                 }
                 else
                 {
@@ -6042,8 +6028,8 @@ void StartMenu_ChooseBack()
             StartMenuInterface::ShowButtonDialog(g_011d2b14.FUN_00403df0(), 0, 0, 0, 0, 0x12, 0.0f, 0.0f,
                                         g_011d38b8.FUN_00403df0(), 0);
         }
-        ((StartMenu_Wrap*)DAT_011daac0)->StartMenu_SetFlag(StartMenu::FLAG_DONT_FORCE_BACK, false);
-        ((StartMenu_Wrap*)DAT_011daac0)->StartMenu_SetFlag(StartMenu::FLAG_LIVE_MENU, false);
+        DAT_011daac0->SetFlag(StartMenu::FLAG_DONT_FORCE_BACK, false);
+        DAT_011daac0->SetFlag(StartMenu::FLAG_LIVE_MENU, false);
         ((MenuTile*)DAT_011daac0->m_pTiles[10])->FUN_00700320(0xfa3, 0);
         if (((BackListActions*)&DAT_011daac0->m_kDownloadOptions)->ListBox_StartMenu_Option_IsEnabled() ||
             DAT_011daac0->IsFlagSet(StartMenu::FLAG_ACTION_MAPPING))
@@ -6058,7 +6044,7 @@ void StartMenu_ChooseBack()
             ((MenuSI*)DAT_011daac0)->FadeTile(7, 0, 0x80000000, -1.0f);
             if (DAT_011daac0->m_kOptionHelper.IsEnabled())
             {
-                ((StartMenu_Wrap*)DAT_011daac0)->StartMenu_SetFlag(StartMenu::FLAG_SAVELOAD_BACKOUT, true);
+                DAT_011daac0->SetFlag(StartMenu::FLAG_SAVELOAD_BACKOUT, true);
                 return;
             }
         }
@@ -6099,7 +6085,7 @@ void StartMenu_ChooseBack()
         if (DAT_011daac0->IsFlagSet(StartMenu::FLAG_OPTIONS_DIRTY))
         {
             StartMenu_SaveSettings();
-            ((StartMenu_Wrap*)DAT_011daac0)->StartMenu_SetFlag(StartMenu::FLAG_OPTIONS_DIRTY, false);
+            DAT_011daac0->SetFlag(StartMenu::FLAG_OPTIONS_DIRTY, false);
         }
     }
 }
@@ -6248,7 +6234,7 @@ void __cdecl StartMenu_ConfirmResetToDefaults()
                 reinterpret_cast<OSGlobalsKeyed*>(g_osGlobals)
                     ->Main_GetControls(*reinterpret_cast<int*>(reinterpret_cast<char*>(DAT_011daac0) + 0x1c8)))
                 ->Controls_InitDefaultKeybinds();
-            reinterpret_cast<StartMenu_Wrap*>(DAT_011daac0)->StartMenu_SetFlag(StartMenu::FLAG_OPTIONS_DIRTY, true);
+            DAT_011daac0->SetFlag(StartMenu::FLAG_OPTIONS_DIRTY, true);
             reinterpret_cast<OptionsListSort*>(&DAT_011daac0->m_kDownloadOptions)
                 ->ListBox_ItemChange_Traverse(&UpdateBindingText, 0, 0x7fffffff);
         }
@@ -7016,7 +7002,7 @@ void FUN_007d62e0_shell::EnableAndRemoveHighlightedItem()
     this->m_pTiles[6]->Set(0x1004, 1);
     if (!InterfaceManager_Has360Controller())
     {
-        ((FUN_0075f6f0_shell*)this)->StartMenu_SetFlag(0x40000, false);
+        SetFlag(StartMenu::FLAG_SAVELOAD_BACKOUT, false);
     }
 }
 
@@ -8418,7 +8404,7 @@ void PrepSaveMenu::StartMenu_PrepSaveLoad()
         ((MenuSI*)this)->FadeTile(5, 1, 0x80000000, -1.0f);
         ((Tile*)m_pTiles[4])->Set(4036, ((PrepSaveSettingOps*)&g_011d29e8)->FUN_00403df0(), true);
         ((Tile*)m_pTiles[5])->Set(4015, 0);
-        ((StartMenu_Wrap*)this)->StartMenu_SetFlag(FLAG_LOADING_SAVEGAMES, true);
+        SetFlag(FLAG_LOADING_SAVEGAMES, true);
     }
     else
     {

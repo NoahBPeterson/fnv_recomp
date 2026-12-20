@@ -2,11 +2,13 @@
 // src/gamebryo2.2/corelibs/nimain/bsdismemberskininstance_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/gamebryo2.2/corelibs/nimain/bsdismemberskininstance.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 
+#include "../../../../include/NiStream.h"
 #include "../../../../include/BSDismemberSkinInstance.h"
 #include "../../../../include/NiSkinInstance.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiTPointerMap.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/BSFadeNode.h"
 
 struct A6C900Stream;
@@ -36,19 +38,9 @@ BSDismemberSkinInstance* BSDismemberSkinInstance_CreateObject()
     BSDismemberSkinInstance* p = (BSDismemberSkinInstance*)BSFadeNode::operator new(sizeof(BSDismemberSkinInstance));
     if (p)
     {
-        ::new (p) NiObject;
-        p->m_pSkinData.m_pObject = 0;
-        p->m_pkSkinMeshPartition.m_pObject = 0;
-        p->m_pRootParent = 0;
-        p->m_ppBones = 0;
-        p->unk1C = 0;
-        p->unk20 = 0;
-        p->unk24 = 0;
-        p->unk28 = 0;
-        p->unk30 = 0;
+        ::new (p) NiSkinInstance;
         p->uiPartitionDataArraySize = 0;
         p->pPartitionDataArray = 0;
-        p->unk18 = -1;
         *(void**)p = (void*)&DAT_01069a84;
         return p;
     }
@@ -89,34 +81,10 @@ void DismemberOperations::CopyPartitions(BSDismemberSkinInstance* pkDest, Clonin
     pkDest->bVisiblePartitions = bVisiblePartitions;
 }
 
-// Clone lookup uses object-pointer keys; 0x00a53c30 is also bound to NiTMapBase's pointer-key GetAt in nitimecontroller.cpp.
-struct CloningProcess
-{
-    NiTPointerMap<void*, void*>* m_pCloneMap;
-};
-
-void* _NiMalloc(unsigned int);
-
-struct SkinData
-{
-    char _pad[0x44];
-    unsigned int m_uiBoneCount;
-};
-
 // Inline constructor body until the shared header declares the default constructor.
 static inline BSDismemberSkinInstance* InitializeDismember(BSDismemberSkinInstance* p)
 {
-    ::new (p) NiObject;
-    p->m_pSkinData.m_pObject = 0;
-    p->m_pkSkinMeshPartition.m_pObject = 0;
-    p->m_pRootParent = 0;
-    p->m_ppBones = 0;
-    p->unk18 = -1;
-    p->unk1C = 0;
-    p->unk20 = 0;
-    p->unk24 = 0;
-    p->unk28 = 0;
-    p->unk30 = 0;
+    ::new (p) NiSkinInstance;
     *(void**)p = &DAT_01069a84;
     p->uiPartitionDataArraySize = 0;
     p->pPartitionDataArray = 0;
@@ -133,17 +101,7 @@ BSDismemberSkinInstance* DismemberOperations::Clone(CloningProcess& kCloning)
     BSDismemberSkinInstance* pkSkinInstance = allocated ? InitializeDismember(allocated) : 0;
     CopyPartitions(pkSkinInstance, kCloning);
 
-    void* pkClone = 0;
-    pkSkinInstance->m_pRootParent = (NiObject*)(kCloning.m_pCloneMap->GetAt(m_pRootParent, pkClone) ? pkClone : m_pRootParent);
-
-    unsigned int uiBoneCount = ((SkinData*)m_pSkinData.m_pObject)->m_uiBoneCount;
-    pkSkinInstance->m_ppBones = (NiObject**)_NiMalloc(uiBoneCount * sizeof(void*));
-
-    for (unsigned int i = 0; i < uiBoneCount; ++i)
-    {
-        pkSkinInstance->m_ppBones[i] = (NiObject*)(kCloning.m_pCloneMap->GetAt(m_ppBones[i], pkClone) ? pkClone : m_ppBones[i]);
-    }
-
+    RemapBones(pkSkinInstance, kCloning);
     return pkSkinInstance;
 }
 
@@ -350,9 +308,6 @@ void DismemberOperations::LoadPartitions(A6C900Stream& kStream)
 }
 
 int sprintf_s(char* buffer, unsigned int size, const char* format, ...);
-char* CreateDebugString(const char* pcName);
-char* CreateDebugString(const char* pcName, unsigned int uiValue);
-char* CreateDebugString(const char* pcPrefix, bool bValue);
 
 #include "../../../../include/NiTMallocInterface.h"
 #include "../../../../include/NiTPrimitiveArray.h"
@@ -390,8 +345,6 @@ template <class T, class TAlloc> inline void NiTArray<T, TAlloc>::SetAt(unsigned
     m_pBase[uiIndex] = element;
 }
 
-extern NiRTTI g_kDismemberSkinRTTI;
-
 // @fnv 0x00a6cac0
 // pdb: BSDismemberSkinInstance::GetViewerStrings | BSDismemberSkinInstance.obj | retail, string-set bridge, high
 // pdb params: pkStrings
@@ -400,9 +353,9 @@ void DismemberOperations::AppendViewerStrings(NiTPrimitiveArray<char*>* pkString
 {
     NiSkinInstance::GetViewerStrings((NiViewerStringsArray*)pkStrings);
 
-    pkStrings->Add(CreateDebugString(g_kDismemberSkinRTTI.m_pcName));
-    pkStrings->Add(CreateDebugString("Num Partitions", uiPartitionDataArraySize));
-    pkStrings->Add(CreateDebugString("Visible", reinterpret_cast<const bool&>(bVisiblePartitions)));
+    pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(ms_kRTTI.m_pcName));
+    pkStrings->Add(NiGetViewerString_00a7d510("Num Partitions", uiPartitionDataArraySize));
+    pkStrings->Add(NiGetViewerString("Visible", bVisiblePartitions != 0));
 
     for (unsigned int i = 0; i < uiPartitionDataArraySize; i++)
     {
@@ -410,7 +363,7 @@ void DismemberOperations::AppendViewerStrings(NiTPrimitiveArray<char*>* pkString
         char acTemp[64];
         sprintf_s(acTemp, 64, "%d = BodyPart %d [%s%s]", i, kData.bodyPart, kData.enabled ? "Enabled" : "Disabled",
                   kData.unk01 ? ", State Change" : "");
-        pkStrings->Add(CreateDebugString(acTemp));
+        pkStrings->Add(NiViewerStrings_NiGetViewerString_Title(acTemp));
     }
 }
 

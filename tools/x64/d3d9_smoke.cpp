@@ -11,6 +11,8 @@
 #include "fnv_dx9_pixel_format.h"
 #include <cstdio>
 #include <utility>
+#include <cstring>
+#include "ImageSpaceWaterUpload.h"
 
 namespace {
 constexpr COLORREF expectedPixel = 0x003579bd;
@@ -109,13 +111,66 @@ bool CheckTexturePool()
     return pinned.references == 0;
 }
 
-bool CheckOffscreen(IDirect3DDevice9& device, bool cube)
+bool CheckWaterUploads(IDirect3DDevice9& device, bool ex)
+{
+    using FnvStartup::DX9RenderTexture;
+    const auto luma = FnvStartup::DescribeDX9PixelFormat(D3DFMT_L16);
+    if (luma.bits != 16 || luma.format != NiPixelFormat::FORMAT_ONE_CHANNEL ||
+        luma.components[0].m_eComponent != NiPixelFormat::COMP_LUMA || luma.components[0].m_ucBits != 16)
+        return false;
+    for (unsigned n : {128u, 256u})
+    {
+        struct Test { unsigned height, stride; D3DFORMAT format; };
+        const Test cases[] = {{1, 2, D3DFMT_L16}, {16, 16, D3DFMT_A32B32G32R32F},
+                              {n, 4, D3DFMT_R32F}, {n, 16, D3DFMT_A32B32G32R32F}};
+        for (const auto& item : cases)
+        {
+            DX9RenderTexture image;
+            if (image.Create(device, n, item.height, item.format, false, false, 1, ex) ||
+                !image.Create(device, n, item.height, item.format, false, false, 0, ex))
+                return false;
+            auto* tex = static_cast<IDirect3DTexture9*>(image.texture.get());
+            D3DSURFACE_DESC desc{};
+            if (tex->GetLevelCount() != 1 || FAILED(tex->GetLevelDesc(0, &desc)) ||
+                desc.Format != item.format || desc.Usage || desc.MultiSampleType ||
+                desc.Pool != (ex ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED))
+                return false;
+            unsigned rows = 0;
+            auto fill = [&rows](unsigned i, void* dest, unsigned bytes) {
+                ++rows;
+                std::memset(dest, (i + 73) & 255, bytes);
+            };
+            if (WaterFFT::UploadRows(*tex, n - 1, item.height, item.stride, fill) ||
+                WaterFFT::UploadRows(*tex, n, item.height, 8, fill) ||
+                !WaterFFT::UploadRows(*tex, n, item.height, item.stride, fill) || rows != item.height)
+                return false;
+            if (!ex)
+            {
+                D3DLOCKED_RECT read{};
+                if (FAILED(tex->LockRect(0, &read, nullptr, D3DLOCK_READONLY)))
+                    return false;
+                bool match = true;
+                for (unsigned row = 0; row < item.height; ++row)
+                {
+                    auto* p = static_cast<const unsigned char*>(read.pBits) + read.Pitch * row;
+                    for (unsigned x = 0; x < n * item.stride; ++x)
+                        if (p[x] != ((row + 73) & 255)) match = false;
+                }
+                if (FAILED(tex->UnlockRect(0)) || !match)
+                    return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool CheckOffscreen(IDirect3DDevice9& device, bool cube, bool ex)
 {
     using FnvStartup::DX9RenderTexture;
     DX9RenderTexture target;
     constexpr auto format = D3DFMT_A8R8G8B8;
-    if (target.Create(device, 8, 4, format, true, false, 0) || target.texture ||
-        !target.Create(device, 8, 8, format, cube, false, 0))
+    if (target.Create(device, 8, 4, format, true, true, 0, ex) || target.texture ||
+        !target.Create(device, 8, 8, format, cube, true, 0, ex))
         return false;
     IDirect3DSurface9* copy = nullptr;
     if (FAILED(device.CreateOffscreenPlainSurface(8, 8, format, D3DPOOL_SYSTEMMEM, &copy, nullptr)))
@@ -222,7 +277,11 @@ int CheckDevice(HWND window, bool useEx)
         return 14;
 
     IDirect3DDevice9& device = *native.device;
-    if (!CheckOffscreen(device, false) || !CheckOffscreen(device, true))
+    if (!CheckWaterUploads(device, useEx))
+        return 18;
+    std::printf("D3D9%s: eight utility textures: %s passed\n", useEx ? "Ex" : "",
+                useEx ? "default pool uploads" : "managed uploads and readbacks");
+    if (!CheckOffscreen(device, false, useEx) || !CheckOffscreen(device, true, useEx))
         return 17;
     std::printf("D3D9%s: independent 2D and six cube face readbacks passed\n", useEx ? "Ex" : "");
     IDirect3DSurface9* copy = nullptr;

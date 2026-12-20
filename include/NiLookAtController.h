@@ -9,6 +9,7 @@ class StrArr;
 class NiLookAtController : public NiTimeController
 {
 public:
+    bool IsTransformController() const override { return true; }
     NiLookAtController();
     virtual ~NiLookAtController();
     virtual const NiRTTI* GetRTTI() const;

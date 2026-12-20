@@ -9,6 +9,10 @@
 #include "niblendinterpolator_types_NiCloningProcess.h"
 #include "fnv_native_stream_bytes.h"
 #include <climits>
+#include <float.h>
+
+// PC 0109696C: a managed blend with this time does not sample its child.
+const float NiBlendInterpolator::INVALID_TIME = -FLT_MAX;
 
 FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_size_check, sizeof(NiBlendInterpolator), 0x30, 0x48);
 FNV_NI_LAYOUT_CHECK(NiBlendInterpolator_flags_check, offsetof(NiBlendInterpolator, m_uFlags), 0x0c, 0x18);

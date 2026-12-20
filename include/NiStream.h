@@ -163,7 +163,10 @@ public:
     void AppendValue(const unsigned int& value);
     int GetObjectCount();
     NiAVObject* GetObjectAt(unsigned int i);
+    void SetSelectiveUpdateFlagsForOldVersions();
+    void SetSelectiveUpdateFlagsTTTFRecursive(NiAVObject* object);
     void ResetStreamState();
+    void SetError(unsigned value);
     int FindIndex(int* pVal);
     void LoadObjectGroups();
     NiObject* GetLoadedObject();
@@ -174,6 +177,7 @@ public:
     bool Save(NiFile* pkOstr);
     NiObject* DeserializeObject();
     unsigned int GetLinkID();
+    void ReadLinkArray();
     void SerializeString(const char* string);
     void ReadFixedString(NiFixedString& kString);
     void ReadStringTableEntry(NiFixedString& kString);
@@ -185,6 +189,7 @@ public:
     void SetStreamPath(const char* path);
     void GetTexture(const char* pcURL, NiPointer<NiTexture>& arTexture);
     NiObjectGroup* GetObjectGroup(unsigned int groupID);
+    unsigned int GetIDFromGroup(NiObjectGroup* group);
     void ClearTopLevelObjects();
     void InsertObject(NiObject* pkObject);
     bool GetNextSearchPath(char* pcPath, unsigned int uiStringLen);

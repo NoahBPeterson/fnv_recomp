@@ -10,16 +10,9 @@
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/Vec4.h"
 
-extern int DAT_0126fa68;
-extern int DAT_0126fa6c;
-extern int DAT_0126fa70;
-extern int DAT_0126fa74;
-extern float DAT_0126fa78;
-int* __cdecl NiCollisionConvert_ConvertToSphereBV_Fast(float fRadius, int* kCenter);
 
 __forceinline Vec4::Vec4(float a, float b, float c, float d) : x(a), y(b), z(c), w(d)
 {}
-extern double DAT_01017cf8;
 struct PairB
 {
     unsigned char a;
@@ -38,24 +31,6 @@ inline NiPoint3 NiPoint3::operator+(const NiPoint3& o) const
 inline NiPoint3 NiPoint3::operator*(float s) const
 {
     return NiPoint3(s * x, s * y, s * z);
-}
-// src: XBOX_PDB 0x004a0c10
-inline void NiPoint3::Unitize_004a0c10()
-{
-    float len = Length();
-    if (len > DAT_01017cf8)
-    {
-        float inv = 1.0f / len;
-        x *= inv;
-        y *= inv;
-        z *= inv;
-    }
-    else
-    {
-        x = 0.0f;
-        y = 0.0f;
-        z = 0.0f;
-    }
 }
 typedef NiPoint3 Pt;
 struct Sub

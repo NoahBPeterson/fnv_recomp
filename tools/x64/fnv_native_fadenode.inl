@@ -17,5 +17,7 @@ BSFadeNode::BSFadeNode()
 }
 
 BSFadeNode::~BSFadeNode() = default;
+// 00b4df20: tail call to the node comparison, no fade-specific fields.
+bool BSFadeNode::IsEqual(NiObject* object) const { return NiNode::IsEqual(object); }
 const NiRTTI* BSFadeNode::GetRTTI() const { return &kFadeNodeRTTI; }
 BSFadeNode* BSFadeNode::IsFadeNode() const { return const_cast<BSFadeNode*>(this); }

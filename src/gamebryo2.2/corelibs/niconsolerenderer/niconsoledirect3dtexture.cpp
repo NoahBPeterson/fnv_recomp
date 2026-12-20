@@ -5,15 +5,6 @@
 #include "../../../../include/NiPersistentSrcTextureRendererData.h"
 #include "../../../../include/NiColorA.h"
 
-extern "C" const char* const g_011f444c_arg1;
-
-// @fnv 0x00a5fc00
-// src: COMMUNITY 0x00a5fc00
-const char* const* __cdecl NiTexture_GetRTTI()
-{
-    return &g_011f444c_arg1;
-}
-
 struct Helper
 {
     char _0[4];

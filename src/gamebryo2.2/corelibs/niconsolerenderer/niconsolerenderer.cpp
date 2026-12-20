@@ -1,3 +1,4 @@
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/NiTListItem.h"
 #include "../../../../include/NiTArray.h"
 // gamebryo2.2/corelibs/niconsolerenderer/niconsolerenderer.cpp: NiDX9Renderer, Renderer, GraphicsRenderer, NiTMapBaseStub and more (204 functions)
@@ -10,24 +11,35 @@ class NiRenderTargetGroup;
 #include "../../../../include/NiD3DDefaultShader.h"
 #include "../../../../include/BSFaceGenModel.h"
 #include "../../../../include/NiAVObject.h"
+#include "../../../../include/NiSkinInstance.h"
+#include "NiSkinMatrices.h"
+#include "fnv_dx9_render_state_bridge.h"
+#include "../../../../include/NiDX9VertexBufferManager.h"
 #include "../../../../include/Bound.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/RecursiveSpinLock.h"
 #include "../../../../include/NiAlphaProperty.h"
 #include "../../../../include/NiVertexColorProperty.h"
+#include "NiZBufferProperty.h"
 #include "../../../../include/NiD3DHLSLVertexShader.h"
 #include "../../../../include/NiD3DShaderInterface.h"
-#include "../../../../include/NiDX9ShaderDeclaration.h"
+#include "nishaderregisterstream.h"
 #include "../../../../include/NiDX9Renderer.h"
 #include "../../../../include/BSShaderStage.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiGeometryData.h"
+#include "../../../../include/NiGeometryBufferData.h"
 #include "../../../../include/NiTransform.h"
 #include "../../../../include/NiPixelData.h"
 #include "../../../../include/NiPixelFormat.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiCameraOrigin.h"
 #include "../../../../include/NiFrustum.h"
+#include "../../../../include/NiRect.h"
+#include "../../../../include/NiRenderTargetGroup.h"
+#include <cmath>
 #include "../../../../include/NiPropertyState.h"
+#include "NiTexturingProperty.h"
 #include <new>
 #include <limits.h>
 #include <string.h>
@@ -101,25 +113,6 @@ public:
     float m_fMaximumU;
     float m_fMinimumV;
     float m_fMaximumV;
-};
-// NiWorldToSkin_niconsolerenderer: local type (was include/NiWorldToSkin.h, which had no evidence of one real class); no method of it is bound to a named game function
-class NiWorldToSkin_niconsolerenderer
-{
-public:
-    float r00;
-    float r10;
-    float r20;
-    float tx;
-    float r01;
-    float r11;
-    float r21;
-    float ty;
-    float r02;
-    float r12;
-    float r22;
-    float tz;
-    float pad[3];
-    float scale;
 };
 class GraphicsRenderer : public NiMemObject {
 public:
@@ -334,31 +327,6 @@ const char* GraphicsRenderer::NiXenonRenderer_GetD3DFormatString(_D3DFORMAT eD3D
  }
 }
 
-extern "C" void* g_011f4430;
-
-// @fnv 0x00a5f200
-// src: COMMUNITY 0x00a5f200
-void* __cdecl NiVertexColorProperty_GetRTTI()
-{
-    return &g_011f4430;
-}
-
-extern "C" int NiZBufferProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f443c (old: DAT_011f443c/g_011f443c)
-
-// @fnv 0x00a5f4f0
-// src: COMMUNITY 0x00a5f4f0
-int __cdecl NiZBufferProperty_GetRTTI()
-{
-    return (int)&NiZBufferProperty_ms_RTTI;
-}
-
-// @fnv 0x00a5f500
-// src: COMMUNITY 0x00a5f500
-int __cdecl NiZBufferProperty_GetType_0()
-{
-    return 0xb;
-}
-
 // @fnv 0x00dc9e60
 // src: GUESS 0x00dc9e60 (confidence: low)
 int __cdecl Object_ComputeValue_00dc9e60()
@@ -465,33 +433,11 @@ unsigned int GetValueForIndex(unsigned int uiIndex)
 }
 
 
-extern NiPoint3 DAT_011f474c;
-extern float DAT_011f4750;
-extern float DAT_011f4754;
+#include "NiCameraMatrix.inl"
 
 
 
 
-
-// @fnv 0x00e6b8f0
-void __cdecl BuildWorldToSkinTransform(NiWorldToSkin_niconsolerenderer* out, const NiTransform* kWorldToRootParent, const NiPoint3* apTranslation, float fScale) {
-    out->r00 = kWorldToRootParent->m_Rotate.m_pEntry[0][0] * fScale;
-    out->r10 = kWorldToRootParent->m_Rotate.m_pEntry[0][1] * fScale;
-    out->r20 = kWorldToRootParent->m_Rotate.m_pEntry[0][2] * fScale;
-    out->tx = apTranslation->x;
-    out->r01 = kWorldToRootParent->m_Rotate.m_pEntry[1][0] * fScale;
-    out->r11 = kWorldToRootParent->m_Rotate.m_pEntry[1][1] * fScale;
-    out->r21 = kWorldToRootParent->m_Rotate.m_pEntry[1][2] * fScale;
-    out->ty = apTranslation->y;
-    out->r02 = kWorldToRootParent->m_Rotate.m_pEntry[2][0] * fScale;
-    out->r12 = kWorldToRootParent->m_Rotate.m_pEntry[2][1] * fScale;
-    out->r22 = kWorldToRootParent->m_Rotate.m_pEntry[2][2] * fScale;
-    out->tz = apTranslation->z;
-    out->tx = apTranslation->x - DAT_011f474c.x;
-    out->ty = apTranslation->y - DAT_011f4750;
-    out->tz = apTranslation->z - DAT_011f4754;
-    out->scale = 1.0f;
-}
 
 extern int DAT_0126efc0;
 
@@ -514,16 +460,14 @@ unsigned int __cdecl NiDX9Renderer_GetMipmapSkipLevel()
 }
 }  // namespace fnv_00e6c770
 
-void __cdecl _NiAlignedFree(void*);
 
 // @fnv 0x00e6d740
 // src: COMMUNITY 0x00e6d740
-void __stdcall NiDX9Renderer_PurgeSkinInstance(void* apObject)
+void NiDX9Renderer::PurgeSkinInstance(NiSkinInstance* skin)
 {
-    void* p = *(void**)((char*)apObject + 0x28);
-    _NiAlignedFree(p);
-    *(void**)((char*)apObject + 0x28) = 0;
-    *(void**)((char*)apObject + 0x24) = 0;
+    _NiAlignedFree(skin->m_pBoneMatrices);
+    skin->m_pBoneMatrices = nullptr;
+    skin->m_uiBoneMatrixBytes = 0;
 }
 
 extern RecursiveSpinLock g_011c5f80;
@@ -570,10 +514,6 @@ int __fastcall DestroyMap(NiTPointerMap<NiRenderedCubeMap*, NiDX9RenderedCubeMap
         g_memoryManager.Deallocate(self);
     return (int)self;
 }
-
-struct NodePoolView {
-    void* AddHead();
-};
 
 // The pointer-map instantiations share this allocator thunk in the game.
 // @fnv 0x00e72e50
@@ -696,13 +636,10 @@ unsigned int __fastcall NiDX9Renderer_GetStencilClear(NiDX9Renderer* self, void*
 }
 }  // namespace fnv_00e75a30
 
-extern "C" void* NiShaderDeclaration_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01270900 (old: g_01270900)
-
 // @fnv 0x00e766f0
-// src: COMMUNITY 0x00e766f0
-void* __cdecl NiShaderDeclaration_GetRTTI()
+const NiRTTI* NiShaderDeclaration::GetRTTI() const
 {
-    return &NiShaderDeclaration_ms_RTTI;
+    return &ms_RTTI;
 }
 
 struct FUN_00e758f0_shell {
@@ -1204,7 +1141,6 @@ void* __fastcall FUN_00e6ebe0(NiTMap<_D3DFORMAT, NiPixelFormat*>* self, void*, u
 namespace fnv_00e71cc0 {
 
 void __cdecl DeactivateActiveItem(void*);
-extern const char* const g_011f4a68_arg1;
 struct FUN_00e71cc0_shell {
     void* pad[0x8c8/4];
     void* __thiscall DeactivateActiveItem(void*);
@@ -1216,7 +1152,7 @@ struct FUN_00e71cc0_shell {
 void __thiscall FUN_00e71cc0_shell::NiDX9Renderer_PurgeEffect(void* pObject)
 {
     if (pObject) {
-        void* casted = ((NiObject*)pObject)->DynamicCast(&g_011f4a68_arg1);
+        void* casted = ((NiObject*)pObject)->DynamicCast(&NiSceneTypes::Light);
         if (casted)
             ((FUN_00e71cc0_shell*)*(void**)((char*)this + 0x8c8))->DeactivateActiveItem(casted);
     }
@@ -1239,22 +1175,60 @@ void *__thiscall S00e72e20::FUN_00e72e20(unsigned int auiFlags)
     return this;
 }
 
-struct BSBatchRenderer__GeometryGroup;
-struct BSBatchRenderer__AlphaList {
-    BSBatchRenderer__GeometryGroup* __thiscall Remove(BSBatchRenderer__GeometryGroup*&);
-};
-
-struct NiConsoleRenderer_shellEx : GraphicsRenderer {
-    void __thiscall NiDX9Renderer_ReleaseD3DShader(NiD3DShaderInterface* pkD3DShader);
-};
-// @fnv 0x00e75310
-// src: COMMUNITY 0x00e75310
-// pdb: NiXenonRenderer::ReleaseD3DShader | NiXenonRenderer.obj | retail, object-file run extension, high
-// pdb params: pkD3DShader
-void __thiscall NiConsoleRenderer_shellEx::NiDX9Renderer_ReleaseD3DShader(NiD3DShaderInterface* pkD3DShader)
+// The PC renderer owns the nodes, not the shaders. Duplicates are valid.
+// @fnv 0x00e752b0
+void NiDX9Renderer::RegisterD3DShader(NiD3DShaderInterface* shader)
 {
-    pkD3DShader->SetShaderObject(0);
-    ((BSBatchRenderer__AlphaList*)((char*)this + 0x90c))->Remove((BSBatchRenderer__GeometryGroup*&)pkD3DShader);
+    auto& list = m_kShaderList;
+    using Node = NiTListItem<NiD3DShaderInterface*>;
+    auto node = ::new (list.m_kItemCount.Allocate()) Node{list.m_pkHead, nullptr, shader};
+    if (list.m_pkHead)
+        list.m_pkHead->m_pkPrev = node;
+    else
+        list.m_pkTail = node;
+    ++list.m_kItemCount.m_uiCount;
+    list.m_pkHead = node;
+}
+
+// @fnv 0x00e75310
+void NiDX9Renderer::ReleaseD3DShader(NiD3DShaderInterface* shader)
+{
+    shader->SetShaderObject(nullptr);
+    // Search after detaching: the device release can have side effects.
+    auto& list = m_kShaderList;
+    using Node = NiTListItem<NiD3DShaderInterface*>;
+    for (auto node = list.m_pkHead; node; node = node->m_pkNext)
+    {
+        if (node->m_element != shader)
+            continue;
+        if (node->m_pkPrev)
+            node->m_pkPrev->m_pkNext = node->m_pkNext;
+        else
+            list.m_pkHead = node->m_pkNext;
+        if (node->m_pkNext)
+            node->m_pkNext->m_pkPrev = node->m_pkPrev;
+        else
+            list.m_pkTail = node->m_pkPrev;
+        node->m_element = nullptr;
+        node->~Node();
+        list.m_kItemCount.Deallocate(node);
+        --list.m_kItemCount.m_uiCount;
+        break;
+    }
+}
+
+// @fnv 0x00e75340
+void NiDX9Renderer::PurgeD3DShader(NiD3DShaderInterface* shader)
+{
+    shader->UnloadShader();
+    ReleaseD3DShader(shader);
+}
+
+// @fnv 0x00e75380
+void NiDX9Renderer::PurgeAllD3DShaders()
+{
+    while (m_kShaderList.m_kItemCount.m_uiCount)
+        PurgeD3DShader(m_kShaderList.m_pkHead->m_element);
 }
 
 void _delete(void*, unsigned int);
@@ -1269,29 +1243,13 @@ void* __thiscall S::FUN_00e762f0(unsigned int flags)
     return this;
 }
 
-struct FUN_00e76320
-{
-    unsigned int f0;
-    unsigned int f4;
-    unsigned int f8;
-    unsigned int fC;
-    unsigned int f10;
-    unsigned int f14;
-    unsigned int f18;
-    FUN_00e76320();
-};
 // @fnv 0x00e76320
-FUN_00e76320::FUN_00e76320()
+NiD3DShaderRegisterEntry::NiD3DShaderRegisterEntry()
+    : reserved(0), offset(0), input(NiShaderDeclaration::SHADERPARAM_INVALID),
+      type(NiShaderDeclaration::SPTYPE_NONE), tessellator(NiShaderDeclaration::SPTESS_DEFAULT),
+      usage(NiShaderDeclaration::SPUSAGE_POSITION), usageIndex(0)
 {
-    f0 = 0;
-    f4 = 0;
-    f8 = 0xffffffff;
-    fC = 0x11;
-    f10 = 0;
-    f14 = 0;
-    f18 = 0;
 }
-
 
 // Writes V45() to *a and the dword at this+0x20 to *b, returning whether *a is non-zero.
 // @fnv 0x00e76630
@@ -1510,163 +1468,25 @@ void FUN_00e6e6e0_shell::AssignRefObject(RefObject* pkObj)
 	}
 }
 
-struct FUN_00e752b0_shell {
-    char _pad[0x90c];
-    struct Node { Node* next; Node* prev; void* data; } *m_Head, *m_Tail;
-    NodePoolView m_Pool;
-    void NiXenonRenderer_RegisterD3DShader(void* pkD3DShader);
-};
-// Allocates a node from the pool, stores pkD3DShader in it, and links it at the head of the list, updating the tail when the list was empty.
-// @fnv 0x00e752b0
-// src: XBOX_PDB 0x00e752b0
-// pdb: NiXenonRenderer::RegisterD3DShader | NiXenonRenderer.obj | retail, upstream name already matches, high
-// pdb params: pkD3DShader
-void FUN_00e752b0_shell::NiXenonRenderer_RegisterD3DShader(void* pkD3DShader)
-{
-    Node* pkNode = (Node*)m_Pool.AddHead();
-    pkNode->data = pkD3DShader;
-    pkNode->prev = 0;
-    pkNode->next = m_Head;
-    if (m_Head) {
-        m_Head->prev = pkNode;
-        ++*(unsigned int*)&m_Pool;
-        m_Head = pkNode;
-    } else {
-        ++*(unsigned int*)&m_Pool;
-        m_Tail = pkNode;
-        m_Head = pkNode;
-    }
-}
-
-struct VBase765 {
-	virtual void f00() = 0;
-	virtual void f01() = 0;
-	virtual void f02() = 0;
-	virtual void f03() = 0;
-	virtual void f04() = 0;
-	virtual void f05() = 0;
-	virtual void f06() = 0;
-	virtual void f07() = 0;
-	virtual void f08() = 0;
-	virtual void f09() = 0;
-	virtual void f10() = 0;
-	virtual void f11() = 0;
-	virtual void f12() = 0;
-	virtual void f13() = 0;
-	virtual void f14() = 0;
-	virtual void f15() = 0;
-	virtual void f16() = 0;
-	virtual void f17() = 0;
-	virtual void f18() = 0;
-	virtual void f19() = 0;
-	virtual void f20() = 0;
-	virtual void f21() = 0;
-	virtual void f22() = 0;
-	virtual void f23() = 0;
-	virtual void f24() = 0;
-	virtual void f25() = 0;
-	virtual void f26() = 0;
-	virtual void f27() = 0;
-	virtual void f28() = 0;
-	virtual void f29() = 0;
-	virtual void f30() = 0;
-	virtual void f31() = 0;
-	virtual void f32() = 0;
-	virtual void f33() = 0;
-	virtual void f34() = 0;
-	virtual void f35() = 0;
-	virtual void f36() = 0;
-	virtual void f37() = 0;
-	virtual void f38() = 0;
-	virtual void f39() = 0;
-	virtual void f40() = 0;
-	virtual void f41() = 0;
-	virtual void f42() = 0;
-	virtual void f43() = 0;
-	virtual void f44() = 0;
-	virtual void Touch() = 0;
-};
-struct Group765 : VBase765 {
-	char pad[28];
-	unsigned int count;
-	struct Entry { unsigned int a; unsigned int b; unsigned int c; void* r; };
-	Entry* entries;
-	void* NiDX9ShaderDeclaration_GetVertexStride(unsigned int index);
-};
-// Returns entries[index].r when index is below count, otherwise returns 0; calls Touch() before the lookup.
 // @fnv 0x00e765e0
-// src: COMMUNITY 0x00e765e0
-void* Group765::NiDX9ShaderDeclaration_GetVertexStride(unsigned int index)
+unsigned int NiDX9ShaderDeclaration::GetVertexStride(unsigned int stream)
 {
-	if (index >= count)
-		return 0;
-	Touch();
-	return entries[index].r;
+    if (stream >= m_uiStreamCount)
+        return 0;
+    GetD3DDeclaration();
+    return m_pkStreamEntries[stream].stride;
 }
-
-struct FUN_00e76610_shell {
-    unsigned int pad[0x34/4];
-    void __thiscall SetFlag(bool value);
-};
 
 // @fnv 0x00e76610
-void __thiscall FUN_00e76610_shell::SetFlag(bool value)
+void NiDX9ShaderDeclaration::SetSoftwareVertexProcessing(bool software)
 {
-    ((unsigned char*)((unsigned char*)this + 0x34))[0] = value;
+    m_bSoftwareVertexProcessing = software;
 }
 
-extern int DAT_010ee70c;
-extern MemoryManager g_memoryManager;
-void __cdecl _delete(void*, unsigned int);
-struct ICom78510 { virtual int __stdcall Q(); virtual int __stdcall A(); virtual int __stdcall R(); };
-struct H78510 { void __thiscall ProcessEntries_00e78be0(); };
-struct S78510 { char pad[0x2c]; void* p1; ICom78510* p2; char tail[4]; void* __thiscall FUN_00e78510(unsigned int); };
-// @fnv 0x00e78510
-// pdb: NiXenonShaderDeclaration::`scalar deleting destructor' | NiXenonShaderDeclaration.obj | retail, object-file run extension, low
-void* __thiscall S78510::FUN_00e78510(unsigned int auiFlags)
+// @fnv 0x00e76620
+bool NiDX9ShaderDeclaration::GetSoftwareVertexProcessing()
 {
-    void* v1 = p1;
-    *(int**)this = &DAT_010ee70c;
-    g_memoryManager.Deallocate(v1);
-    if (p2) {
-        p2->R();
-        p2 = 0;
-    }
-    ((H78510*)this)->ProcessEntries_00e78be0();
-    if (auiFlags & 1) {
-        _delete(this, 0x38);
-    }
-    return this;
-}
-
-extern "C" void __cdecl FUN_00ee88b0();
-extern const char DAT_010ee7cc[];
-
-struct FUN_00e78840_shell {
-    void* vtable;
-    unsigned int pad4;
-    unsigned int pad[8];
-    unsigned char flag;
-    FUN_00e78840_shell* __thiscall Construct();
-};
-
-// Calls FUN_00ee88b0, zeroes the pad array and flag, sets the vtable to DAT_010ee7cc, and returns this.
-// @fnv 0x00e78840
-// pdb: NiD3DShaderDeclaration::NiD3DShaderDeclaration | NiD3DShaderDeclaration.obj | retail, call graph, medium
-FUN_00e78840_shell* __thiscall FUN_00e78840_shell::Construct()
-{
-    FUN_00ee88b0();
-    pad[0] = 0;
-    pad[1] = 0;
-    pad[2] = 0;
-    pad[3] = 0;
-    pad[4] = 0;
-    pad[5] = 0;
-    pad[6] = 0;
-    pad[7] = 0;
-    flag = 0;
-    vtable = (void*)DAT_010ee7cc;
-    return this;
+    return m_bSoftwareVertexProcessing;
 }
 
 struct CpSurf;
@@ -1874,21 +1694,10 @@ int NiD3DShaderDeclaration_Pack_ByteToUByteColor(FUN_00e79f40_Stream* kParams)
     return total;
 }
 
-struct FUN_00e78bd0_shell {
-    bool flag;          // +0x00
-    void* field_04;     // +0x04
-    void* field_08;     // +0x08
-    void* field_0c;     // +0x0c
-    FUN_00e78bd0_shell();
-};
-
 // @fnv 0x00e78bd0
-FUN_00e78bd0_shell::FUN_00e78bd0_shell()
+NiD3DShaderDeclaration__ShaderRegisterStream::NiD3DShaderDeclaration__ShaderRegisterStream()
+    : active(false), reserved(0), entries(nullptr), stride(0)
 {
-    flag = false;
-    field_04 = 0;
-    field_08 = 0;
-    field_0c = 0;
 }
 
 struct DepthDeviceTable;
@@ -1990,67 +1799,6 @@ void __stdcall ReleaseRefCountedNode(void* pkItem)
         g_011c5f80.m_uiOwningThreadID = 0;
 }
 
-struct FUN_00e76500_shell
-{
-    unsigned int pad[7];
-    unsigned int f1c;
-    unsigned int f20;
-    unsigned int* f24;
-    unsigned char f28;
-    unsigned int pad29[1];
-    void* f30;
-    bool NiDX9ShaderDeclaration_RemoveEntry(unsigned int a, unsigned int b);
-};
-
-// @fnv 0x00e76500
-// src: COMMUNITY 0x00e76500
-bool FUN_00e76500_shell::NiDX9ShaderDeclaration_RemoveEntry(unsigned int a, unsigned int b)
-{
-    if (a >= f1c)
-        return false;
-    if (b >= f20)
-        return false;
-    unsigned int* entry = *(unsigned int**)((char*)(f24 + b * 4) + 8);
-    unsigned int* p = (unsigned int*)((char*)entry + a * 28);
-    p[2] = 0xffffffff;
-    p[3] = 0x11;
-    void* obj = f30;
-    f28 = 1;
-    if (obj)
-    {
-        void** vt = *(void***)obj;
-        void (__stdcall *fn)(void*) = (void (__stdcall *)(void*))vt[2];
-        fn(obj);
-        f30 = 0;
-    }
-    return true;
-}
-
-namespace fnv_00aa1110 {
-class AA1110Allocator {
-public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void Deallocate(void* pvMem, int aiAllocationType, unsigned int uiSizeInBytes);
-};
-
-struct AA1110MemManager {
-    AA1110Allocator* m_pHeapAllocator;
-};
-
-extern AA1110MemManager* g_pkAA1110MemManager;
-
-// NiFree
-// @fnv 0x00aa1110
-// src: GAMEBRYO_LIB 0x00aa1110
-// pdb: _NiAlignedFree | NiMemoryDefines.obj | debug, upstream name already matches, high
-// pdb params: pvMem
-void _NiAlignedFree(void* pvMem)
-{
-    if (pvMem)
-        g_pkAA1110MemManager->m_pHeapAllocator->Deallocate(pvMem, 10, (unsigned int)-1);
-}
-}  // namespace fnv_00aa1110
 
 // FUN_00e69640 - 13-byte thiscall forwarder.
 // this+0x8c4 holds a pointer to a polymorphic object; the call is forwarded as a
@@ -3849,236 +3597,37 @@ bool Holder::InitFormats() {
 }
 
 
-struct E6D310Device {
-    virtual void unk000(); virtual void unk004(); virtual void unk008(); virtual void unk00C();
-    virtual void unk010(); virtual void unk014(); virtual void unk018(); virtual void unk01C();
-    virtual void unk020(); virtual void unk024(); virtual void unk028(); virtual void unk02C();
-    virtual void unk030(); virtual void unk034(); virtual void unk038(); virtual void unk03C();
-    virtual void unk040(); virtual void unk044(); virtual void unk048(); virtual void unk04C();
-    virtual void unk050(); virtual void unk054(); virtual void unk058(); virtual void unk05C();
-    virtual void unk060(); virtual void unk064(); virtual void unk068(); virtual void unk06C();
-    virtual void unk070(); virtual void unk074(); virtual void unk078(); virtual void unk07C();
-    virtual void unk080(); virtual void unk084(); virtual void unk088(); virtual void unk08C();
-    virtual void unk090(); virtual void unk094(); virtual void unk098(); virtual void unk09C();
-    virtual void unk0A0(); virtual void unk0A4(); virtual void unk0A8(); virtual void unk0AC();
-    virtual void unk0B0(); virtual void unk0B4(); virtual void unk0B8(); virtual void unk0BC();
-    virtual void unk0C0(); virtual void unk0C4(); virtual void unk0C8(); virtual void unk0CC();
-    virtual void unk0D0(); virtual void unk0D4(); virtual void unk0D8(); virtual void unk0DC();
-    virtual void unk0E0(); virtual void unk0E4(); virtual void unk0E8(); virtual void unk0EC();
-    virtual void unk0F0(); virtual void unk0F4(); virtual void unk0F8(); virtual void unk0FC();
-    virtual void unk100(); virtual void unk104(); virtual void unk108(); virtual void unk10C();
-    virtual void unk110(); virtual void unk114(); virtual void unk118(); virtual void unk11C();
-    virtual void unk120(); virtual void unk124(); virtual void unk128(); virtual void unk12C();
-    virtual void unk130(); virtual void unk134(); virtual void unk138(); virtual void unk13C();
-    virtual void unk140(); virtual void unk144();
-    virtual long __stdcall DrawIndexedPrimitive(_D3DPRIMITIVETYPE primitiveType, int baseVertexIndex, unsigned int minVertexIndex,
-                                                unsigned int numVertices, unsigned int startIndex, unsigned int primCount);
-};
+#ifndef _WIN64
+constexpr bool partitionBufferLayout =
+    offsetof(NiDX9Renderer, pD3DDevice) == 0x288 &&
+    offsetof(NiGeometryBufferData, m_uiBufferSize) == 0x38 &&
+    offsetof(NiGeometryBufferData, m_uiIndexArrayCount) == 0x40 &&
+    offsetof(NiGeometryBufferData, m_uiMaximumIndex) == 0x48 &&
+    offsetof(NiGeometryBufferData, m_pusIndexData) == 0x4c &&
+    offsetof(NiSkinPartition::Partition, m_usVertices) == 0x1c &&
+    offsetof(NiSkinPartition::Partition, m_usStrips) == 0x22;
+static_assert(partitionBufferLayout, "Win32 indexed draw layout");
+#endif
 
-struct E6D310StripSet {
-    int unk00; int unk04; int unk08; int unk0C; int unk10; int unk14; int unk18; int unk1C;
-    int unk20; int unk24; int unk28; int unk2C; int unk30; int unk34;
-    int m_baseVertex;
-    int unk3C;
-    unsigned int m_uiTriangleCount;
-    int unk44;
-    unsigned int m_stripCount;
-    unsigned short* m_pStripIndices;
-};
-
-struct E6D310Geometry {
-    int unk00; int unk04; int unk08; int unk0C; int unk10; int unk14; int unk18;
-    unsigned short m_kVertices;
-    unsigned short unk1E;
-    unsigned short unk20;
-    unsigned short m_strips;
-};
-
-struct E6D310Renderer {
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19C;
-    int unk1A0;
-    int unk1A4;
-    int unk1A8;
-    int unk1AC;
-    int unk1B0;
-    int unk1B4;
-    int unk1B8;
-    int unk1BC;
-    int unk1C0;
-    int unk1C4;
-    int unk1C8;
-    int unk1CC;
-    int unk1D0;
-    int unk1D4;
-    int unk1D8;
-    int unk1DC;
-    int unk1E0;
-    int unk1E4;
-    int unk1E8;
-    int unk1EC;
-    int unk1F0;
-    int unk1F4;
-    int unk1F8;
-    int unk1FC;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20C;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21C;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22C;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24C;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25C;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26C;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27C;
-    int unk280;
-    int unk284;
-    E6D310Device* m_device;
-
-    void NiDX9Renderer_Do_DrawPartition(E6D310StripSet* set, E6D310Geometry* geometry, int unused);
-};
-
-// For each strip, computes the primitive count and issues a DrawIndexedPrimitive call, advancing the index start offset.
 // @fnv 0x00e6d310
-// src: COMMUNITY 0x00e6d310
-void E6D310Renderer::NiDX9Renderer_Do_DrawPartition(E6D310StripSet* stripSet, E6D310Geometry* geometry, int unused)
+// The buffer's legacy field names are misleading here: +38 is the signed
+// base vertex, +40 the primitive count, +48 the number of runs, +4c lengths.
+void NiDX9Renderer::DrawPartition(NiGeometryBufferData* buffer,
+                                  const NiSkinPartition::Partition* partition, NiGeometryData*)
 {
-    unsigned int start = 0;
-    for (unsigned int i = 0; i < stripSet->m_stripCount; i++) {
-        unsigned int primCount;
-        if (stripSet->m_pStripIndices)
-            primCount = stripSet->m_pStripIndices[i] - 2;
-        else
-            primCount = stripSet->m_uiTriangleCount;
-        if (geometry->m_strips)
-            m_device->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, stripSet->m_baseVertex, 0, geometry->m_kVertices, start, primCount);
-        else
-            m_device->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, stripSet->m_baseVertex, 0, geometry->m_kVertices, start, primCount);
-        start += primCount + 2;
+    unsigned start = 0;
+    for (unsigned i = 0; i < buffer->m_uiMaximumIndex; ++i)
+    {
+        const auto* lengths = buffer->m_pusIndexData;
+        const unsigned primitives = lengths ? lengths[i] - 2u : buffer->m_uiIndexArrayCount;
+        const auto type = partition->m_usStrips ? D3DPT_TRIANGLESTRIP : D3DPT_TRIANGLELIST;
+        // IDirect3DDevice9::DrawIndexedPrimitive, COM slot 82 (+0x148).
+        // This unit's legacy SDK declarations preclude including d3d9.h.
+        using DrawIndexed = long (__stdcall*)(IDirect3DDevice9*, _D3DPRIMITIVETYPE, int,
+                                              unsigned, unsigned, unsigned, unsigned);
+        (*reinterpret_cast<DrawIndexed**>(pD3DDevice))[82](pD3DDevice, type,
+            static_cast<int>(buffer->m_uiBufferSize), 0, partition->m_usVertices, start, primitives);
+        start += primitives + 2;
     }
 }
 
@@ -7278,19 +6827,12 @@ __forceinline void* NiPropertyState::operator new(size_t amount)
 }
 
 namespace fnv_00e750e0 {
-struct Property : NiMemObject { int unk00,unk04,unk08,unk0c,unk10,unk14; unsigned short flags,unk1a; };
-// The default render properties RenderInput builds: their constructors store vftables 0x0109b72c and 0x0109b7fc,
-// which RTTI names NiVertexColorProperty and NiZBufferProperty.
-
-struct NiZBufferProperty : Property { NiZBufferProperty() throw(); };
-
-struct Input { int unk00,unk04,unk08,unk0c; void* content; Property* property; int unk18; void* extra; };
+struct Input { int unk00,unk04,unk08,unk0c; void* content; NiProperty* property; int unk18; void* extra; };
 struct Manager { virtual void f0(); virtual void f1(); virtual void f2(); virtual void f3(); virtual void Set(unsigned,Input*); };
 extern const NiMatrix3 identityMatrix;
 extern const NiPoint3 NiPoint3_ZERO;
 // Copy the matrix storage without invoking a default constructor before the overwrite.
 struct LocalTransform { unsigned int rotationStorage[sizeof(NiMatrix3) / sizeof(unsigned int)]; NiPoint3 translation; float scale; __forceinline LocalTransform() { *reinterpret_cast<NiMatrix3*>(rotationStorage)=identityMatrix;CopyPoint3Storage(translation, NiPoint3_ZERO);scale=1.0f; } };
-extern Property* lastProperty;
 struct Renderer {
  int unk000;
  int unk004;
@@ -7862,18 +7404,17 @@ void Renderer::RenderInput(Input* input) {
  int oldMode=mode;
  if(!properties) {
   properties=new NiPropertyState;
-  // The original allocation includes tail padding beyond the shared property layout.
-  NiVertexColorProperty* p1=new (NiMemObject::operator new(0x1c)) NiVertexColorProperty;
+  NiVertexColorProperty* p1=new NiVertexColorProperty;
   p1->m_uiObjectFlags=(p1->m_uiObjectFlags & 0xffd7)|0x10;
-  properties->SetSlot((::Property*)p1);
+  properties->SetSlot(p1);
   NiAlphaProperty* p2=::new (AllocateAlphaProperty) NiAlphaProperty;
   p2->m_uFlags=(p2->m_uFlags & 0xfeed)|0xed;
-  properties->SetSlot((::Property*)p2);
+  properties->SetSlot(p2);
   NiZBufferProperty* p3=new NiZBufferProperty;
-  p3->flags&=0xfffc;
-  properties->SetSlot((::Property*)p3);
+  p3->m_usFlags&=0xfffc;
+  properties->SetSlot(p3);
  }
- properties->SetSlot((::Property*)input->property);
+ properties->SetSlot(input->property);
  state=properties;mode=0;
  manager->Set(handle,input);
  NiDX9Renderer_PackScreenTextureGeomBuffer(input);
@@ -7881,1872 +7422,13 @@ void Renderer::RenderInput(Input* input) {
  // DrawMesh fills this scratch bound; leave its storage uninitialized.
  unsigned __int64 bound[sizeof(Bound) / sizeof(unsigned __int64)];
  DrawMesh(0,0,0,&transform,reinterpret_cast<Bound*>(bound),input->extra);
- properties->SetSlot((::Property*)lastProperty);
+ properties->SetSlot(NiTexturingProperty::GetDefault());
  state=oldState;mode=oldMode;
 }
 }  // namespace fnv_00e750e0
 
-struct ShaderList : ConsolePointerListBase<ConsolePointerAllocator<unsigned int>, char*> {
-    static void FreeNode(Node* pkNode) {
-        pkNode->data = 0;
-        g_011c5f80.Lock(0);
-        pkNode->prev = 0;
-        pkNode->next = (Node*)DAT_011c5f58;
-        DAT_011c5f58 = pkNode;
-        if (--DAT_011c5f84 == 0)
-            g_011c5f80.m_uiOwningThreadID = 0;
-    }
-    char*& GetNext(Node*& pkPos) {
-        char*& element = pkPos->data;
-        pkPos = pkPos->next;
-        return element;
-    }
-    Node* FindPos(char* element) {
-        Node* pkStart = head;
-        while (pkStart) {
-            Node* pkPos = pkStart;
-            if (element == GetNext(pkStart))
-                return pkPos;
-        }
-        return 0;
-    }
-    char* RemoveHead() {
-        Node* pkNode = head;
-        char* element = pkNode->data;
-        head = pkNode->next;
-        if (head)
-            head->prev = 0;
-        else
-            tail = 0;
-        FreeNode(pkNode);
-        count--;
-        return element;
-    }
-    char* RemovePos(Node* pkNode) {
-        if (pkNode == head)
-            return RemoveHead();
-        if (pkNode == tail)
-            return RemoveTail();
-        char* element = pkNode->data;
-        Node* pkPrev = pkNode->prev;
-        Node* pkNext = pkNode->next;
-        if (pkPrev)
-            pkPrev->next = pkNext;
-        if (pkNext)
-            pkNext->prev = pkPrev;
-        FreeNode(pkNode);
-        count--;
-        return element;
-    }
-    char* Remove(char* element) {
-        Node* pkPos = FindPos(element);
-        return pkPos ? RemovePos(pkPos) : 0;
-    }
-};
-
-struct D3DShaderStub {
-    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
-    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08(); virtual void v09();
-    virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
-    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
-    virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
-    virtual void v30(); virtual void v31(); virtual void v32(); virtual void v33(); virtual void v34();
-    virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38(); virtual void v39();
-    virtual void v40(); virtual void v41(); virtual void v42(); virtual void v43(); virtual void v44();
-    virtual void v45(); virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
-    virtual void v50();
-    virtual void UnloadShader();
-    void SetShaderObject(void* pkD3DRenderer);
-};
-
-struct ConsoleRendererShaders {
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03c;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04c;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05c;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06c;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07c;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08c;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09c;
-    int unk0a0;
-    int unk0a4;
-    int unk0a8;
-    int unk0ac;
-    int unk0b0;
-    int unk0b4;
-    int unk0b8;
-    int unk0bc;
-    int unk0c0;
-    int unk0c4;
-    int unk0c8;
-    int unk0cc;
-    int unk0d0;
-    int unk0d4;
-    int unk0d8;
-    int unk0dc;
-    int unk0e0;
-    int unk0e4;
-    int unk0e8;
-    int unk0ec;
-    int unk0f0;
-    int unk0f4;
-    int unk0f8;
-    int unk0fc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16c;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19c;
-    int unk1a0;
-    int unk1a4;
-    int unk1a8;
-    int unk1ac;
-    int unk1b0;
-    int unk1b4;
-    int unk1b8;
-    int unk1bc;
-    int unk1c0;
-    int unk1c4;
-    int unk1c8;
-    int unk1cc;
-    int unk1d0;
-    int unk1d4;
-    int unk1d8;
-    int unk1dc;
-    int unk1e0;
-    int unk1e4;
-    int unk1e8;
-    int unk1ec;
-    int unk1f0;
-    int unk1f4;
-    int unk1f8;
-    int unk1fc;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20c;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21c;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22c;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23c;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24c;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25c;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26c;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27c;
-    int unk280;
-    int unk284;
-    int unk288;
-    int unk28c;
-    int unk290;
-    int unk294;
-    int unk298;
-    int unk29c;
-    int unk2a0;
-    int unk2a4;
-    int unk2a8;
-    int unk2ac;
-    int unk2b0;
-    int unk2b4;
-    int unk2b8;
-    int unk2bc;
-    int unk2c0;
-    int unk2c4;
-    int unk2c8;
-    int unk2cc;
-    int unk2d0;
-    int unk2d4;
-    int unk2d8;
-    int unk2dc;
-    int unk2e0;
-    int unk2e4;
-    int unk2e8;
-    int unk2ec;
-    int unk2f0;
-    int unk2f4;
-    int unk2f8;
-    int unk2fc;
-    int unk300;
-    int unk304;
-    int unk308;
-    int unk30c;
-    int unk310;
-    int unk314;
-    int unk318;
-    int unk31c;
-    int unk320;
-    int unk324;
-    int unk328;
-    int unk32c;
-    int unk330;
-    int unk334;
-    int unk338;
-    int unk33c;
-    int unk340;
-    int unk344;
-    int unk348;
-    int unk34c;
-    int unk350;
-    int unk354;
-    int unk358;
-    int unk35c;
-    int unk360;
-    int unk364;
-    int unk368;
-    int unk36c;
-    int unk370;
-    int unk374;
-    int unk378;
-    int unk37c;
-    int unk380;
-    int unk384;
-    int unk388;
-    int unk38c;
-    int unk390;
-    int unk394;
-    int unk398;
-    int unk39c;
-    int unk3a0;
-    int unk3a4;
-    int unk3a8;
-    int unk3ac;
-    int unk3b0;
-    int unk3b4;
-    int unk3b8;
-    int unk3bc;
-    int unk3c0;
-    int unk3c4;
-    int unk3c8;
-    int unk3cc;
-    int unk3d0;
-    int unk3d4;
-    int unk3d8;
-    int unk3dc;
-    int unk3e0;
-    int unk3e4;
-    int unk3e8;
-    int unk3ec;
-    int unk3f0;
-    int unk3f4;
-    int unk3f8;
-    int unk3fc;
-    int unk400;
-    int unk404;
-    int unk408;
-    int unk40c;
-    int unk410;
-    int unk414;
-    int unk418;
-    int unk41c;
-    int unk420;
-    int unk424;
-    int unk428;
-    int unk42c;
-    int unk430;
-    int unk434;
-    int unk438;
-    int unk43c;
-    int unk440;
-    int unk444;
-    int unk448;
-    int unk44c;
-    int unk450;
-    int unk454;
-    int unk458;
-    int unk45c;
-    int unk460;
-    int unk464;
-    int unk468;
-    int unk46c;
-    int unk470;
-    int unk474;
-    int unk478;
-    int unk47c;
-    int unk480;
-    int unk484;
-    int unk488;
-    int unk48c;
-    int unk490;
-    int unk494;
-    int unk498;
-    int unk49c;
-    int unk4a0;
-    int unk4a4;
-    int unk4a8;
-    int unk4ac;
-    int unk4b0;
-    int unk4b4;
-    int unk4b8;
-    int unk4bc;
-    int unk4c0;
-    int unk4c4;
-    int unk4c8;
-    int unk4cc;
-    int unk4d0;
-    int unk4d4;
-    int unk4d8;
-    int unk4dc;
-    int unk4e0;
-    int unk4e4;
-    int unk4e8;
-    int unk4ec;
-    int unk4f0;
-    int unk4f4;
-    int unk4f8;
-    int unk4fc;
-    int unk500;
-    int unk504;
-    int unk508;
-    int unk50c;
-    int unk510;
-    int unk514;
-    int unk518;
-    int unk51c;
-    int unk520;
-    int unk524;
-    int unk528;
-    int unk52c;
-    int unk530;
-    int unk534;
-    int unk538;
-    int unk53c;
-    int unk540;
-    int unk544;
-    int unk548;
-    int unk54c;
-    int unk550;
-    int unk554;
-    int unk558;
-    int unk55c;
-    int unk560;
-    int unk564;
-    int unk568;
-    int unk56c;
-    int unk570;
-    int unk574;
-    int unk578;
-    int unk57c;
-    int unk580;
-    int unk584;
-    int unk588;
-    int unk58c;
-    int unk590;
-    int unk594;
-    int unk598;
-    int unk59c;
-    int unk5a0;
-    int unk5a4;
-    int unk5a8;
-    int unk5ac;
-    int unk5b0;
-    int unk5b4;
-    int unk5b8;
-    int unk5bc;
-    int unk5c0;
-    int unk5c4;
-    int unk5c8;
-    int unk5cc;
-    int unk5d0;
-    int unk5d4;
-    int unk5d8;
-    int unk5dc;
-    int unk5e0;
-    int unk5e4;
-    int unk5e8;
-    int unk5ec;
-    int unk5f0;
-    int unk5f4;
-    int unk5f8;
-    int unk5fc;
-    int unk600;
-    int unk604;
-    int unk608;
-    int unk60c;
-    int unk610;
-    int unk614;
-    int unk618;
-    int unk61c;
-    int unk620;
-    int unk624;
-    int unk628;
-    int unk62c;
-    int unk630;
-    int unk634;
-    int unk638;
-    int unk63c;
-    int unk640;
-    int unk644;
-    int unk648;
-    int unk64c;
-    int unk650;
-    int unk654;
-    int unk658;
-    int unk65c;
-    int unk660;
-    int unk664;
-    int unk668;
-    int unk66c;
-    int unk670;
-    int unk674;
-    int unk678;
-    int unk67c;
-    int unk680;
-    int unk684;
-    int unk688;
-    int unk68c;
-    int unk690;
-    int unk694;
-    int unk698;
-    int unk69c;
-    int unk6a0;
-    int unk6a4;
-    int unk6a8;
-    int unk6ac;
-    int unk6b0;
-    int unk6b4;
-    int unk6b8;
-    int unk6bc;
-    int unk6c0;
-    int unk6c4;
-    int unk6c8;
-    int unk6cc;
-    int unk6d0;
-    int unk6d4;
-    int unk6d8;
-    int unk6dc;
-    int unk6e0;
-    int unk6e4;
-    int unk6e8;
-    int unk6ec;
-    int unk6f0;
-    int unk6f4;
-    int unk6f8;
-    int unk6fc;
-    int unk700;
-    int unk704;
-    int unk708;
-    int unk70c;
-    int unk710;
-    int unk714;
-    int unk718;
-    int unk71c;
-    int unk720;
-    int unk724;
-    int unk728;
-    int unk72c;
-    int unk730;
-    int unk734;
-    int unk738;
-    int unk73c;
-    int unk740;
-    int unk744;
-    int unk748;
-    int unk74c;
-    int unk750;
-    int unk754;
-    int unk758;
-    int unk75c;
-    int unk760;
-    int unk764;
-    int unk768;
-    int unk76c;
-    int unk770;
-    int unk774;
-    int unk778;
-    int unk77c;
-    int unk780;
-    int unk784;
-    int unk788;
-    int unk78c;
-    int unk790;
-    int unk794;
-    int unk798;
-    int unk79c;
-    int unk7a0;
-    int unk7a4;
-    int unk7a8;
-    int unk7ac;
-    int unk7b0;
-    int unk7b4;
-    int unk7b8;
-    int unk7bc;
-    int unk7c0;
-    int unk7c4;
-    int unk7c8;
-    int unk7cc;
-    int unk7d0;
-    int unk7d4;
-    int unk7d8;
-    int unk7dc;
-    int unk7e0;
-    int unk7e4;
-    int unk7e8;
-    int unk7ec;
-    int unk7f0;
-    int unk7f4;
-    int unk7f8;
-    int unk7fc;
-    int unk800;
-    int unk804;
-    int unk808;
-    int unk80c;
-    int unk810;
-    int unk814;
-    int unk818;
-    int unk81c;
-    int unk820;
-    int unk824;
-    int unk828;
-    int unk82c;
-    int unk830;
-    int unk834;
-    int unk838;
-    int unk83c;
-    int unk840;
-    int unk844;
-    int unk848;
-    int unk84c;
-    int unk850;
-    int unk854;
-    int unk858;
-    int unk85c;
-    int unk860;
-    int unk864;
-    int unk868;
-    int unk86c;
-    int unk870;
-    int unk874;
-    int unk878;
-    int unk87c;
-    int unk880;
-    int unk884;
-    int unk888;
-    int unk88c;
-    int unk890;
-    int unk894;
-    int unk898;
-    int unk89c;
-    int unk8a0;
-    int unk8a4;
-    int unk8a8;
-    int unk8ac;
-    int unk8b0;
-    int unk8b4;
-    int unk8b8;
-    int unk8bc;
-    int unk8c0;
-    int unk8c4;
-    int unk8c8;
-    int unk8cc;
-    int unk8d0;
-    int unk8d4;
-    int unk8d8;
-    int unk8dc;
-    int unk8e0;
-    int unk8e4;
-    int unk8e8;
-    int unk8ec;
-    int unk8f0;
-    int unk8f4;
-    int unk8f8;
-    int unk8fc;
-    int unk900;
-    int unk904;
-    int unk908;
-    ShaderList m_kShaderList;
-    void NiDX9Renderer_PurgeAllD3DShaders();
-};
-
-// @fnv 0x00e75380
-// src: COMMUNITY 0x00e75380
-// pdb: NiXenonRenderer::PurgeAllD3DShaders | NiXenonRenderer.obj | retail, object-file run extension, low
-void ConsoleRendererShaders::NiDX9Renderer_PurgeAllD3DShaders() {
-    while (m_kShaderList.count != 0) {
-        D3DShaderStub* pkShader = (D3DShaderStub*)m_kShaderList.head->data;
-        pkShader->UnloadShader();
-        pkShader->SetShaderObject(0);
-        m_kShaderList.Remove((char*)pkShader);
-    }
-}
-
-class E757E0Renderer {
-public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void Flush();
-};
-
-class E757E0Owner {
-public:
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19C;
-    int unk1A0;
-    int unk1A4;
-    int unk1A8;
-    int unk1AC;
-    int unk1B0;
-    int unk1B4;
-    int unk1B8;
-    int unk1BC;
-    int unk1C0;
-    int unk1C4;
-    int unk1C8;
-    int unk1CC;
-    int unk1D0;
-    int unk1D4;
-    int unk1D8;
-    int unk1DC;
-    int unk1E0;
-    int unk1E4;
-    int unk1E8;
-    int unk1EC;
-    int unk1F0;
-    int unk1F4;
-    int unk1F8;
-    int unk1FC;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20C;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21C;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22C;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24C;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25C;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26C;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27C;
-    int unk280;
-    int unk284;
-    int unk288;
-    int unk28C;
-    int unk290;
-    int unk294;
-    int unk298;
-    int unk29C;
-    int unk2A0;
-    int unk2A4;
-    int unk2A8;
-    int unk2AC;
-    int unk2B0;
-    int unk2B4;
-    int unk2B8;
-    int unk2BC;
-    int unk2C0;
-    int unk2C4;
-    int unk2C8;
-    int unk2CC;
-    int unk2D0;
-    int unk2D4;
-    int unk2D8;
-    int unk2DC;
-    int unk2E0;
-    int unk2E4;
-    int unk2E8;
-    int unk2EC;
-    int unk2F0;
-    int unk2F4;
-    int unk2F8;
-    int unk2FC;
-    int unk300;
-    int unk304;
-    int unk308;
-    int unk30C;
-    int unk310;
-    int unk314;
-    int unk318;
-    int unk31C;
-    int unk320;
-    int unk324;
-    int unk328;
-    int unk32C;
-    int unk330;
-    int unk334;
-    int unk338;
-    int unk33C;
-    int unk340;
-    int unk344;
-    int unk348;
-    int unk34C;
-    int unk350;
-    int unk354;
-    int unk358;
-    int unk35C;
-    int unk360;
-    int unk364;
-    int unk368;
-    int unk36C;
-    int unk370;
-    int unk374;
-    int unk378;
-    int unk37C;
-    int unk380;
-    int unk384;
-    int unk388;
-    int unk38C;
-    int unk390;
-    int unk394;
-    int unk398;
-    int unk39C;
-    int unk3A0;
-    int unk3A4;
-    int unk3A8;
-    int unk3AC;
-    int unk3B0;
-    int unk3B4;
-    int unk3B8;
-    int unk3BC;
-    int unk3C0;
-    int unk3C4;
-    int unk3C8;
-    int unk3CC;
-    int unk3D0;
-    int unk3D4;
-    int unk3D8;
-    int unk3DC;
-    int unk3E0;
-    int unk3E4;
-    int unk3E8;
-    int unk3EC;
-    int unk3F0;
-    int unk3F4;
-    int unk3F8;
-    int unk3FC;
-    int unk400;
-    int unk404;
-    int unk408;
-    int unk40C;
-    int unk410;
-    int unk414;
-    int unk418;
-    int unk41C;
-    int unk420;
-    int unk424;
-    int unk428;
-    int unk42C;
-    int unk430;
-    int unk434;
-    int unk438;
-    int unk43C;
-    int unk440;
-    int unk444;
-    int unk448;
-    int unk44C;
-    int unk450;
-    int unk454;
-    int unk458;
-    int unk45C;
-    int unk460;
-    int unk464;
-    int unk468;
-    int unk46C;
-    int unk470;
-    int unk474;
-    int unk478;
-    int unk47C;
-    int unk480;
-    int unk484;
-    int unk488;
-    int unk48C;
-    int unk490;
-    int unk494;
-    int unk498;
-    int unk49C;
-    int unk4A0;
-    int unk4A4;
-    int unk4A8;
-    int unk4AC;
-    int unk4B0;
-    int unk4B4;
-    int unk4B8;
-    int unk4BC;
-    int unk4C0;
-    int unk4C4;
-    int unk4C8;
-    int unk4CC;
-    int unk4D0;
-    int unk4D4;
-    int unk4D8;
-    int unk4DC;
-    int unk4E0;
-    int unk4E4;
-    int unk4E8;
-    int unk4EC;
-    int unk4F0;
-    int unk4F4;
-    int unk4F8;
-    int unk4FC;
-    int unk500;
-    int unk504;
-    int unk508;
-    int unk50C;
-    int unk510;
-    int unk514;
-    int unk518;
-    int unk51C;
-    int unk520;
-    int unk524;
-    int unk528;
-    int unk52C;
-    int unk530;
-    int unk534;
-    int unk538;
-    int unk53C;
-    int unk540;
-    int unk544;
-    int unk548;
-    int unk54C;
-    int unk550;
-    int unk554;
-    int unk558;
-    int unk55C;
-    int unk560;
-    int unk564;
-    int unk568;
-    int unk56C;
-    int unk570;
-    int unk574;
-    int unk578;
-    int unk57C;
-    int unk580;
-    int unk584;
-    int unk588;
-    int unk58C;
-    int unk590;
-    int unk594;
-    int unk598;
-    int unk59C;
-    int unk5A0;
-    int unk5A4;
-    int unk5A8;
-    int unk5AC;
-    int unk5B0;
-    int unk5B4;
-    int unk5B8;
-    int unk5BC;
-    int unk5C0;
-    int unk5C4;
-    int unk5C8;
-    int unk5CC;
-    int unk5D0;
-    int unk5D4;
-    int unk5D8;
-    int unk5DC;
-    int unk5E0;
-    int unk5E4;
-    int unk5E8;
-    int unk5EC;
-    int unk5F0;
-    int unk5F4;
-    int unk5F8;
-    int unk5FC;
-    int unk600;
-    int unk604;
-    int unk608;
-    int unk60C;
-    int unk610;
-    int unk614;
-    int unk618;
-    int unk61C;
-    int unk620;
-    int unk624;
-    int unk628;
-    int unk62C;
-    int unk630;
-    int unk634;
-    int unk638;
-    int unk63C;
-    int unk640;
-    int unk644;
-    int unk648;
-    int unk64C;
-    int unk650;
-    int unk654;
-    int unk658;
-    int unk65C;
-    int unk660;
-    int unk664;
-    int unk668;
-    int unk66C;
-    int unk670;
-    int unk674;
-    int unk678;
-    int unk67C;
-    int unk680;
-    int unk684;
-    int unk688;
-    int unk68C;
-    int unk690;
-    int unk694;
-    int unk698;
-    int unk69C;
-    int unk6A0;
-    int unk6A4;
-    int unk6A8;
-    int unk6AC;
-    int unk6B0;
-    int unk6B4;
-    int unk6B8;
-    int unk6BC;
-    int unk6C0;
-    int unk6C4;
-    int unk6C8;
-    int unk6CC;
-    int unk6D0;
-    int unk6D4;
-    int unk6D8;
-    int unk6DC;
-    int unk6E0;
-    int unk6E4;
-    int unk6E8;
-    int unk6EC;
-    int unk6F0;
-    int unk6F4;
-    int unk6F8;
-    int unk6FC;
-    int unk700;
-    int unk704;
-    int unk708;
-    int unk70C;
-    int unk710;
-    int unk714;
-    int unk718;
-    int unk71C;
-    int unk720;
-    int unk724;
-    int unk728;
-    int unk72C;
-    int unk730;
-    int unk734;
-    int unk738;
-    int unk73C;
-    int unk740;
-    int unk744;
-    int unk748;
-    int unk74C;
-    int unk750;
-    int unk754;
-    int unk758;
-    int unk75C;
-    int unk760;
-    int unk764;
-    int unk768;
-    int unk76C;
-    int unk770;
-    int unk774;
-    int unk778;
-    int unk77C;
-    int unk780;
-    int unk784;
-    int unk788;
-    int unk78C;
-    int unk790;
-    int unk794;
-    int unk798;
-    int unk79C;
-    int unk7A0;
-    int unk7A4;
-    int unk7A8;
-    int unk7AC;
-    int unk7B0;
-    int unk7B4;
-    int unk7B8;
-    int unk7BC;
-    int unk7C0;
-    int unk7C4;
-    int unk7C8;
-    int unk7CC;
-    int unk7D0;
-    int unk7D4;
-    int unk7D8;
-    int unk7DC;
-    int unk7E0;
-    int unk7E4;
-    int unk7E8;
-    int unk7EC;
-    int unk7F0;
-    int unk7F4;
-    int unk7F8;
-    int unk7FC;
-    int unk800;
-    int unk804;
-    int unk808;
-    int unk80C;
-    int unk810;
-    int unk814;
-    int unk818;
-    int unk81C;
-    int unk820;
-    int unk824;
-    int unk828;
-    int unk82C;
-    int unk830;
-    int unk834;
-    int unk838;
-    int unk83C;
-    int unk840;
-    int unk844;
-    int unk848;
-    int unk84C;
-    int unk850;
-    int unk854;
-    int unk858;
-    int unk85C;
-    int unk860;
-    int unk864;
-    int unk868;
-    int unk86C;
-    int unk870;
-    int unk874;
-    int unk878;
-    int unk87C;
-    int unk880;
-    int unk884;
-    int unk888;
-    int unk88C;
-    int unk890;
-    int unk894;
-    int unk898;
-    int unk89C;
-    int unk8A0;
-    int unk8A4;
-    int unk8A8;
-    int unk8AC;
-    int unk8B0;
-    int unk8B4;
-    E757E0Renderer* m_pOwnerShader;
-
-    void NiDX9Renderer_GetLeftRightSwap();
-};
-
-// @fnv 0x00e757e0
-// src: COMMUNITY 0x00e757e0
-void E757E0Owner::NiDX9Renderer_GetLeftRightSwap() {
-    m_pOwnerShader->Flush();
-}
-
-class E757F0Target {
-public:
-    virtual void unk00();
-    virtual void unk04();
-    virtual void unk08();
-    virtual void unk0C();
-    virtual void unk10();
-    virtual void unk14();
-    virtual void unk18();
-    virtual void unk1C();
-    virtual void unk20();
-    virtual void unk24();
-    virtual void unk28();
-    virtual void unk2C();
-    virtual void unk30();
-    virtual void unk34();
-    virtual void unk38();
-    virtual void unk3C();
-    virtual void unk40();
-    virtual void unk44();
-    virtual void unk48();
-    virtual void unk4C();
-    virtual void Notify(void* p);
-};
-
-class E757F0Owner {
-public:
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00C;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01C;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02C;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03C;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04C;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05C;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06C;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07C;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08C;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09C;
-    int unk0A0;
-    int unk0A4;
-    int unk0A8;
-    int unk0AC;
-    int unk0B0;
-    int unk0B4;
-    int unk0B8;
-    int unk0BC;
-    int unk0C0;
-    int unk0C4;
-    int unk0C8;
-    int unk0CC;
-    int unk0D0;
-    int unk0D4;
-    int unk0D8;
-    int unk0DC;
-    int unk0E0;
-    int unk0E4;
-    int unk0E8;
-    int unk0EC;
-    int unk0F0;
-    int unk0F4;
-    int unk0F8;
-    int unk0FC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19C;
-    int unk1A0;
-    int unk1A4;
-    int unk1A8;
-    int unk1AC;
-    int unk1B0;
-    int unk1B4;
-    int unk1B8;
-    int unk1BC;
-    int unk1C0;
-    int unk1C4;
-    int unk1C8;
-    int unk1CC;
-    int unk1D0;
-    int unk1D4;
-    int unk1D8;
-    int unk1DC;
-    int unk1E0;
-    int unk1E4;
-    int unk1E8;
-    int unk1EC;
-    int unk1F0;
-    int unk1F4;
-    int unk1F8;
-    int unk1FC;
-    int unk200;
-    int unk204;
-    int unk208;
-    int unk20C;
-    int unk210;
-    int unk214;
-    int unk218;
-    int unk21C;
-    int unk220;
-    int unk224;
-    int unk228;
-    int unk22C;
-    int unk230;
-    int unk234;
-    int unk238;
-    int unk23C;
-    int unk240;
-    int unk244;
-    int unk248;
-    int unk24C;
-    int unk250;
-    int unk254;
-    int unk258;
-    int unk25C;
-    int unk260;
-    int unk264;
-    int unk268;
-    int unk26C;
-    int unk270;
-    int unk274;
-    int unk278;
-    int unk27C;
-    int unk280;
-    int unk284;
-    int unk288;
-    int unk28C;
-    int unk290;
-    int unk294;
-    int unk298;
-    int unk29C;
-    int unk2A0;
-    int unk2A4;
-    int unk2A8;
-    int unk2AC;
-    int unk2B0;
-    int unk2B4;
-    int unk2B8;
-    int unk2BC;
-    int unk2C0;
-    int unk2C4;
-    int unk2C8;
-    int unk2CC;
-    int unk2D0;
-    int unk2D4;
-    int unk2D8;
-    int unk2DC;
-    int unk2E0;
-    int unk2E4;
-    int unk2E8;
-    int unk2EC;
-    int unk2F0;
-    int unk2F4;
-    int unk2F8;
-    int unk2FC;
-    int unk300;
-    int unk304;
-    int unk308;
-    int unk30C;
-    int unk310;
-    int unk314;
-    int unk318;
-    int unk31C;
-    int unk320;
-    int unk324;
-    int unk328;
-    int unk32C;
-    int unk330;
-    int unk334;
-    int unk338;
-    int unk33C;
-    int unk340;
-    int unk344;
-    int unk348;
-    int unk34C;
-    int unk350;
-    int unk354;
-    int unk358;
-    int unk35C;
-    int unk360;
-    int unk364;
-    int unk368;
-    int unk36C;
-    int unk370;
-    int unk374;
-    int unk378;
-    int unk37C;
-    int unk380;
-    int unk384;
-    int unk388;
-    int unk38C;
-    int unk390;
-    int unk394;
-    int unk398;
-    int unk39C;
-    int unk3A0;
-    int unk3A4;
-    int unk3A8;
-    int unk3AC;
-    int unk3B0;
-    int unk3B4;
-    int unk3B8;
-    int unk3BC;
-    int unk3C0;
-    int unk3C4;
-    int unk3C8;
-    int unk3CC;
-    int unk3D0;
-    int unk3D4;
-    int unk3D8;
-    int unk3DC;
-    int unk3E0;
-    int unk3E4;
-    int unk3E8;
-    int unk3EC;
-    int unk3F0;
-    int unk3F4;
-    int unk3F8;
-    int unk3FC;
-    int unk400;
-    int unk404;
-    int unk408;
-    int unk40C;
-    int unk410;
-    int unk414;
-    int unk418;
-    int unk41C;
-    int unk420;
-    int unk424;
-    int unk428;
-    int unk42C;
-    int unk430;
-    int unk434;
-    int unk438;
-    int unk43C;
-    int unk440;
-    int unk444;
-    int unk448;
-    int unk44C;
-    int unk450;
-    int unk454;
-    int unk458;
-    int unk45C;
-    int unk460;
-    int unk464;
-    int unk468;
-    int unk46C;
-    int unk470;
-    int unk474;
-    int unk478;
-    int unk47C;
-    int unk480;
-    int unk484;
-    int unk488;
-    int unk48C;
-    int unk490;
-    int unk494;
-    int unk498;
-    int unk49C;
-    int unk4A0;
-    int unk4A4;
-    int unk4A8;
-    int unk4AC;
-    int unk4B0;
-    int unk4B4;
-    int unk4B8;
-    int unk4BC;
-    int unk4C0;
-    int unk4C4;
-    int unk4C8;
-    int unk4CC;
-    int unk4D0;
-    int unk4D4;
-    int unk4D8;
-    int unk4DC;
-    int unk4E0;
-    int unk4E4;
-    int unk4E8;
-    int unk4EC;
-    int unk4F0;
-    int unk4F4;
-    int unk4F8;
-    int unk4FC;
-    int unk500;
-    int unk504;
-    int unk508;
-    int unk50C;
-    int unk510;
-    int unk514;
-    int unk518;
-    int unk51C;
-    int unk520;
-    int unk524;
-    int unk528;
-    int unk52C;
-    int unk530;
-    int unk534;
-    int unk538;
-    int unk53C;
-    int unk540;
-    int unk544;
-    int unk548;
-    int unk54C;
-    int unk550;
-    int unk554;
-    int unk558;
-    int unk55C;
-    int unk560;
-    int unk564;
-    int unk568;
-    int unk56C;
-    int unk570;
-    int unk574;
-    int unk578;
-    int unk57C;
-    int unk580;
-    int unk584;
-    int unk588;
-    int unk58C;
-    int unk590;
-    int unk594;
-    int unk598;
-    int unk59C;
-    int unk5A0;
-    int unk5A4;
-    int unk5A8;
-    int unk5AC;
-    int unk5B0;
-    int unk5B4;
-    int unk5B8;
-    int unk5BC;
-    int unk5C0;
-    int unk5C4;
-    int unk5C8;
-    int unk5CC;
-    int unk5D0;
-    int unk5D4;
-    int unk5D8;
-    int unk5DC;
-    int unk5E0;
-    int unk5E4;
-    int unk5E8;
-    int unk5EC;
-    int unk5F0;
-    int unk5F4;
-    int unk5F8;
-    int unk5FC;
-    int unk600;
-    int unk604;
-    int unk608;
-    int unk60C;
-    int unk610;
-    int unk614;
-    int unk618;
-    int unk61C;
-    int unk620;
-    int unk624;
-    int unk628;
-    int unk62C;
-    int unk630;
-    int unk634;
-    int unk638;
-    int unk63C;
-    int unk640;
-    int unk644;
-    int unk648;
-    int unk64C;
-    int unk650;
-    int unk654;
-    int unk658;
-    int unk65C;
-    int unk660;
-    int unk664;
-    int unk668;
-    int unk66C;
-    int unk670;
-    int unk674;
-    int unk678;
-    int unk67C;
-    int unk680;
-    int unk684;
-    int unk688;
-    int unk68C;
-    int unk690;
-    int unk694;
-    int unk698;
-    int unk69C;
-    int unk6A0;
-    int unk6A4;
-    int unk6A8;
-    int unk6AC;
-    int unk6B0;
-    int unk6B4;
-    int unk6B8;
-    int unk6BC;
-    int unk6C0;
-    int unk6C4;
-    int unk6C8;
-    int unk6CC;
-    int unk6D0;
-    int unk6D4;
-    int unk6D8;
-    int unk6DC;
-    int unk6E0;
-    int unk6E4;
-    int unk6E8;
-    int unk6EC;
-    int unk6F0;
-    int unk6F4;
-    int unk6F8;
-    int unk6FC;
-    int unk700;
-    int unk704;
-    int unk708;
-    int unk70C;
-    int unk710;
-    int unk714;
-    int unk718;
-    int unk71C;
-    int unk720;
-    int unk724;
-    int unk728;
-    int unk72C;
-    int unk730;
-    int unk734;
-    int unk738;
-    int unk73C;
-    int unk740;
-    int unk744;
-    int unk748;
-    int unk74C;
-    int unk750;
-    int unk754;
-    int unk758;
-    int unk75C;
-    int unk760;
-    int unk764;
-    int unk768;
-    int unk76C;
-    int unk770;
-    int unk774;
-    int unk778;
-    int unk77C;
-    int unk780;
-    int unk784;
-    int unk788;
-    int unk78C;
-    int unk790;
-    int unk794;
-    int unk798;
-    int unk79C;
-    int unk7A0;
-    int unk7A4;
-    int unk7A8;
-    int unk7AC;
-    int unk7B0;
-    int unk7B4;
-    int unk7B8;
-    int unk7BC;
-    int unk7C0;
-    int unk7C4;
-    int unk7C8;
-    int unk7CC;
-    int unk7D0;
-    int unk7D4;
-    int unk7D8;
-    int unk7DC;
-    int unk7E0;
-    int unk7E4;
-    int unk7E8;
-    int unk7EC;
-    int unk7F0;
-    int unk7F4;
-    int unk7F8;
-    int unk7FC;
-    int unk800;
-    int unk804;
-    int unk808;
-    int unk80C;
-    int unk810;
-    int unk814;
-    int unk818;
-    int unk81C;
-    int unk820;
-    int unk824;
-    int unk828;
-    int unk82C;
-    int unk830;
-    int unk834;
-    int unk838;
-    int unk83C;
-    int unk840;
-    int unk844;
-    int unk848;
-    int unk84C;
-    int unk850;
-    int unk854;
-    int unk858;
-    int unk85C;
-    int unk860;
-    int unk864;
-    int unk868;
-    int unk86C;
-    int unk870;
-    int unk874;
-    int unk878;
-    int unk87C;
-    int unk880;
-    int unk884;
-    int unk888;
-    int unk88C;
-    int unk890;
-    int unk894;
-    int unk898;
-    int unk89C;
-    int unk8A0;
-    int unk8A4;
-    int unk8A8;
-    int unk8AC;
-    int unk8B0;
-    int unk8B4;
-    E757F0Target* m_pkTarget;
-
-    bool NotifyTarget(void* p);
-};
-
-// @fnv 0x00e757f0
-bool E757F0Owner::NotifyTarget(void* p)
-{
-    m_pkTarget->Notify(p);
-    return true;
-}
+// PC 0x00e757e0 / 0x00e757f0: real GetLeftRightSwap/SetLeftRightSwap
+// use the native render-state cache in fnv_native_dx9_renderer.inl.
 
 struct Target
 {
@@ -10436,401 +8118,7 @@ void __thiscall FUN_00e75a50_owner::NiDX9Renderer_SetMaxFogValue(float value)
     unk8b8->f16(value);
 }
 
-struct FUN_00e76570_item {
-    unsigned int unk00;
-    unsigned int unk04;
-    char* data;
-    unsigned int unk0c;
-};
-
-struct FUN_00e76570_ent {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int m_08;
-    unsigned int m_0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-};
-
-struct FUN_00e76570_obj {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2(void* p);
-};
-
-class FUN_00e76570_cls {
-public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int m_1c;
-    unsigned int m_20;
-    FUN_00e76570_item* m_24;
-    unsigned char m_28;
-    unsigned char unk29;
-    unsigned char unk2a;
-    unsigned char unk2b;
-    unsigned int unk2c;
-    FUN_00e76570_obj* m_30;
-
-    bool NiDX9ShaderDeclaration_ClearAllEntries(unsigned int index);
-};
-
-// If index is below m_20, resets each of m_1c entries in the item at m_24+index, sets m_28, and calls vtable slot 2 on m_30 before clearing it.
-// @fnv 0x00e76570
-// src: COMMUNITY 0x00e76570
-bool FUN_00e76570_cls::NiDX9ShaderDeclaration_ClearAllEntries(unsigned int index)
-{
-    if (index >= m_20) {
-        return false;
-    }
-    FUN_00e76570_item* item = m_24 + index;
-    unsigned int i = 0;
-    if (i < m_1c) {
-        unsigned int off = 0;
-        do {
-            FUN_00e76570_ent* e = (FUN_00e76570_ent*)(item->data + off);
-            i++;
-            e->m_08 = 0xffffffff;
-            e->m_0c = 0x11;
-            off += 0x1c;
-        } while (i < m_1c);
-    }
-    FUN_00e76570_obj* obj = m_30;
-    m_28 = 1;
-    if (obj != 0) {
-        void** vt = *(void***)obj;
-        ((void (__stdcall*)(void*))vt[2])(obj);
-        m_30 = 0;
-    }
-    return true;
-}
-
-// AddEntry - NiDX9ShaderDeclaration helper.
-//
-// Appends one 8-byte vertex-declaration entry to the declaration's entry
-//
-//   entry.f00 = flags                     (the caller's second argument)
-//   entry.f02 = desc->f04                 (a 16-bit slot of the descriptor)
-//   entry.f04 = usage table 1 [desc->f0c]
-//   entry.f05 = usage table 2 [desc->f10]
-//   entry.f06 = usage table 3 [desc->f14]
-//   entry.f07 = desc->f18
-//
-// The three usage tables are 4-byte-stride tables whose first byte carries
-// the value; the return value comes from a fourth table indexed by the same
-// descriptor word f0c, but only when f0c is below the table's size (0x12).
-
-// A four-byte table cell; only the first byte is used by the caller.
-struct FUN_00e76660_UsageCell {
-    unsigned char value;
-    unsigned char unused1;
-    unsigned char unused2;
-    unsigned char FlushUsageData;
-};
-
-extern FUN_00e76660_UsageCell DAT_011bee68[];
-extern FUN_00e76660_UsageCell DAT_011beeb0[];
-extern FUN_00e76660_UsageCell DAT_011beecc[];
-extern unsigned int DAT_0126f508[];
-
-// The per-attribute descriptor handed in by the caller.
-struct FUN_00e76660_Descriptor {
-    unsigned int unk00;
-    unsigned short f04;
-    unsigned short unk06;
-    unsigned int unk08;
-    int f0c;
-    int f10;
-    int f14;
-    unsigned char f18;
-};
-
-// One 8-byte entry of the declaration's entry array.
-struct FUN_00e76660_Entry {
-    unsigned short f00;
-    unsigned short f02;
-    unsigned char f04;
-    unsigned char f05;
-    unsigned char f06;
-    unsigned char f07;
-};
-
-// The declaration object itself.
-struct FUN_00e76660_Declaration {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int m_uiItemCount;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    FUN_00e76660_Entry* m_entries;
-
-    int AddEntry(FUN_00e76660_Descriptor* pDescriptor, unsigned short flags);
-};
-
-// Stores flags and descriptor fields into the next entry, advances the entry index, and returns a table value indexed by f0c unless f0c is at least 0x12.
-// @fnv 0x00e76660
-int FUN_00e76660_Declaration::AddEntry(FUN_00e76660_Descriptor* pDescriptor, unsigned short flags)
-{
-    m_entries[m_uiItemCount].f00 = flags;
-    m_entries[m_uiItemCount].f02 = pDescriptor->f04;
-    m_entries[m_uiItemCount].f04 = DAT_011bee68[pDescriptor->f0c].value;
-    m_entries[m_uiItemCount].f05 = DAT_011beeb0[pDescriptor->f10].value;
-    m_entries[m_uiItemCount].f06 = DAT_011beecc[pDescriptor->f14].value;
-    m_entries[m_uiItemCount].f07 = pDescriptor->f18;
-    m_uiItemCount++;
-    if (pDescriptor->f0c >= 0x12)
-        return 0;
-    return DAT_0126f508[pDescriptor->f0c];
-}
-
-struct ShaderVertexDecl {
-    virtual long __stdcall QueryInterface(void*, void**);
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-};
-struct ShaderVertexElement;
-struct ShaderD3DDevice {
-    virtual void __stdcall dv00();
-    virtual void __stdcall dv01();
-    virtual void __stdcall dv02();
-    virtual void __stdcall dv03();
-    virtual void __stdcall dv04();
-    virtual void __stdcall dv05();
-    virtual void __stdcall dv06();
-    virtual void __stdcall dv07();
-    virtual void __stdcall dv08();
-    virtual void __stdcall dv09();
-    virtual void __stdcall dv10();
-    virtual void __stdcall dv11();
-    virtual void __stdcall dv12();
-    virtual void __stdcall dv13();
-    virtual void __stdcall dv14();
-    virtual void __stdcall dv15();
-    virtual void __stdcall dv16();
-    virtual void __stdcall dv17();
-    virtual void __stdcall dv18();
-    virtual void __stdcall dv19();
-    virtual void __stdcall dv20();
-    virtual void __stdcall dv21();
-    virtual void __stdcall dv22();
-    virtual void __stdcall dv23();
-    virtual void __stdcall dv24();
-    virtual void __stdcall dv25();
-    virtual void __stdcall dv26();
-    virtual void __stdcall dv27();
-    virtual void __stdcall dv28();
-    virtual void __stdcall dv29();
-    virtual void __stdcall dv30();
-    virtual void __stdcall dv31();
-    virtual void __stdcall dv32();
-    virtual void __stdcall dv33();
-    virtual void __stdcall dv34();
-    virtual void __stdcall dv35();
-    virtual void __stdcall dv36();
-    virtual void __stdcall dv37();
-    virtual void __stdcall dv38();
-    virtual void __stdcall dv39();
-    virtual void __stdcall dv40();
-    virtual void __stdcall dv41();
-    virtual void __stdcall dv42();
-    virtual void __stdcall dv43();
-    virtual void __stdcall dv44();
-    virtual void __stdcall dv45();
-    virtual void __stdcall dv46();
-    virtual void __stdcall dv47();
-    virtual void __stdcall dv48();
-    virtual void __stdcall dv49();
-    virtual void __stdcall dv50();
-    virtual void __stdcall dv51();
-    virtual void __stdcall dv52();
-    virtual void __stdcall dv53();
-    virtual void __stdcall dv54();
-    virtual void __stdcall dv55();
-    virtual void __stdcall dv56();
-    virtual void __stdcall dv57();
-    virtual void __stdcall dv58();
-    virtual void __stdcall dv59();
-    virtual void __stdcall dv60();
-    virtual void __stdcall dv61();
-    virtual void __stdcall dv62();
-    virtual void __stdcall dv63();
-    virtual void __stdcall dv64();
-    virtual void __stdcall dv65();
-    virtual void __stdcall dv66();
-    virtual void __stdcall dv67();
-    virtual void __stdcall dv68();
-    virtual void __stdcall dv69();
-    virtual void __stdcall dv70();
-    virtual void __stdcall dv71();
-    virtual void __stdcall dv72();
-    virtual void __stdcall dv73();
-    virtual void __stdcall dv74();
-    virtual void __stdcall dv75();
-    virtual void __stdcall dv76();
-    virtual void __stdcall dv77();
-    virtual void __stdcall dv78();
-    virtual void __stdcall dv79();
-    virtual void __stdcall dv80();
-    virtual void __stdcall dv81();
-    virtual void __stdcall dv82();
-    virtual void __stdcall dv83();
-    virtual void __stdcall dv84();
-    virtual void __stdcall dv85();
-    virtual long __stdcall CreateVertexDeclaration(const ShaderVertexElement*, ShaderVertexDecl**);
-};
-
-struct ShaderMemMgr {
-    void* Allocate(unsigned int size);
-    void Deallocate(void* apMem);
-};
-extern ShaderMemMgr g_shaderMemMgr;
-
-struct ShaderVertexElement {
-    unsigned short Stream;
-    unsigned short Offset;
-    unsigned char Type;
-    unsigned char Method;
-    unsigned char Usage;
-    unsigned char UsageIndex;
-
-};
-
-struct ShaderStreamMapping {
-    unsigned int m_uiPreferredStream;
-    unsigned int m_uiValue2;
-    unsigned int m_uiValue3;
-    unsigned int m_eRequestType;
-    unsigned int m_uiValue5;
-    unsigned int m_uiValue6;
-    unsigned int m_uiValue7;
-};
-
-struct ShaderStreamInfo {
-    bool m_bStreamFlag;
-    unsigned int m_uiStreamIndex;
-    ShaderStreamMapping* m_pkEntryArray;
-    unsigned int m_uiStride;
-};
-
-class NiDX9ShaderDeclStub {
-public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    ShaderD3DDevice* m_pD3DDevice;
-    unsigned int m_uiVertexElementCount;
-    unsigned int m_uiBufferStride;
-    unsigned int m_uiShaderRegisterCount;
-    unsigned int m_uiRegisterStreamCount;
-    ShaderStreamInfo* m_pShaderRegisterStream;
-    bool m_bHasChanges;
-    ShaderVertexElement* m_pkVertexElements;
-    ShaderVertexDecl* m_pkD3DVertexDeclaration;
-
-    unsigned int SetEntryAlias(ShaderStreamMapping* pkEntry, unsigned int uiStream);
-    ShaderVertexDecl* BuildVertexDeclaration();
-};
-
-// Rebuilds the D3D vertex declaration from the stream entries, counting active elements, reallocating the element array, and calling CreateVertexDeclaration.
-// @fnv 0x00e76a80
-ShaderVertexDecl* NiDX9ShaderDeclStub::BuildVertexDeclaration()
-{
-    unsigned int ItemUpdateArray = 0;
-    ShaderVertexDecl* hDecl = m_pkD3DVertexDeclaration;
-    if (m_bHasChanges)
-    {
-    if (hDecl)
-    {
-        hDecl->Release();
-        m_pkD3DVertexDeclaration = 0;
-    }
-
-    for (unsigned int i = 0; i < m_uiRegisterStreamCount; i++)
-    {
-        ShaderStreamInfo* pkStream = &m_pShaderRegisterStream[i];
-        if (pkStream)
-        {
-            pkStream->m_bStreamFlag = false;
-            for (unsigned int j = 0; j < m_uiShaderRegisterCount; j++)
-            {
-                ShaderStreamMapping* pkEntry = &pkStream->m_pkEntryArray[j];
-                if (pkEntry->m_uiValue3 != 0xffffffff && pkEntry->m_eRequestType != 0x11)
-                {
-                    ItemUpdateArray++;
-                    pkStream->m_bStreamFlag = true;
-                }
-            }
-        }
-    }
-    if (ItemUpdateArray > 0)
-        ItemUpdateArray++;
-
-    if (m_uiVertexElementCount < ItemUpdateArray)
-    {
-        delete[] m_pkVertexElements;
-        m_pkVertexElements = 0;
-    }
-
-    if (ItemUpdateArray == 0)
-    {
-        m_uiVertexElementCount = 0;
-        return 0;
-    }
-
-    if (m_pkVertexElements == 0)
-    {
-        m_uiVertexElementCount = ItemUpdateArray;
-        m_pkVertexElements = new ShaderVertexElement[m_uiVertexElementCount];
-    }
-
-    m_uiBufferStride = 0;
-    for (unsigned int i = 0; i < m_uiRegisterStreamCount; i++)
-    {
-        ShaderStreamInfo* pkStream = &m_pShaderRegisterStream[i];
-        if (pkStream->m_bStreamFlag)
-        {
-            unsigned int uiElapsedMilliseconds = 0;
-            for (unsigned int j = 0; j < m_uiShaderRegisterCount; j++)
-            {
-                ShaderStreamMapping* pkEntry = &pkStream->m_pkEntryArray[j];
-                if (pkEntry->m_uiValue3 != 0xffffffff && pkEntry->m_eRequestType != 0x11)
-                {
-                    pkEntry->m_uiValue2 = uiElapsedMilliseconds;
-                    uiElapsedMilliseconds += SetEntryAlias(pkEntry, i);
-                }
-            }
-            pkStream->m_uiStride = uiElapsedMilliseconds;
-        }
-    }
-
-    m_pkVertexElements[m_uiBufferStride].Stream = 0xff;
-    m_pkVertexElements[m_uiBufferStride].Offset = 0;
-    m_pkVertexElements[m_uiBufferStride].Type = 0x11;
-    m_pkVertexElements[m_uiBufferStride].Method = 0;
-    m_pkVertexElements[m_uiBufferStride].Usage = 0;
-    m_pkVertexElements[m_uiBufferStride].UsageIndex = 0;
-
-    long hr = m_pD3DDevice->CreateVertexDeclaration(m_pkVertexElements, &m_pkD3DVertexDeclaration);
-    if (hr < 0)
-        return 0;
-    m_bHasChanges = false;
-    return m_pkD3DVertexDeclaration;
-    }
-    return hDecl;
-}
+extern unsigned int DAT_0126f508[NiShaderDeclaration::SPTYPE_NONE];
 
 struct StreamCopyInfo {
     unsigned int format;
@@ -11375,55 +8663,6 @@ int PackVertexColors(Stream_e78910* kParams)
         }
     }
     return size;
-}
-
-extern const char DAT_010ee7cc[];
-void __cdecl NiMemObject_ReleaseStorage_00aa1490(void* apMemory, unsigned int auiSize);
-
-struct FUN_00e78be0_cls {
-    void* m_vptr00;
-    unsigned int unk04;
-    unsigned int m_u08;
-    unsigned int unk0c;
-    void* m_p10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int m_uCount20;
-    char* m_pArr24;
-
-    void BaseTeardown();
-    void ProcessEntries_00e78be0() throw();
-};
-
-// Sets the vtable, frees each 16-byte array element's 0x1c-byte payload and the array, releases m_p10 via its vtable slot 2, then calls BaseTeardown.
-// @fnv 0x00e78be0
-// src: GUESS 0x00e78be0 (confidence: low)
-void FUN_00e78be0_cls::ProcessEntries_00e78be0() throw()
-{
-    m_vptr00 = (void*)DAT_010ee7cc;
-    if (m_pArr24 != 0) {
-        unsigned int i = 0;
-        if (m_uCount20 > 0) {
-            unsigned int off = 0;
-            do {
-                char* e = m_pArr24 + off;
-                if (e != 0) {
-                    NiMemObject_ReleaseStorage_00aa1490(*(void**)(e + 8), 0x1c);
-                }
-                i++;
-                off += 16;
-            } while (i < m_uCount20);
-        }
-        NiMemObject_ReleaseStorage_00aa1490(m_pArr24, 0x10);
-    }
-    void* obj = m_p10;
-    m_pArr24 = 0;
-    m_u08 = 0;
-    void** vt = *(void***)obj;
-    ((void (__stdcall*)(void*))vt[2])(obj);
-    m_p10 = 0;
-    BaseTeardown();
 }
 
 void* _fnv_zlib_memset(void* dst, int val, unsigned int size);
@@ -15569,111 +12808,65 @@ struct StandIn_Renderer {
     int unk_a20; int unk_a24; int unk_a28; int unk_a2c; int unk_a30; int unk_a34; int unk_a38; int unk_a3c;
     D3DMATRIX_Custom m_kScreen;
 
-    void SetScreenRect(const NiRect_Custom_niconsolerenderer* pkRect);
 };
 
-// Builds view, screen and projection matrices and a viewport from pkRect (or the full render target), then applies them to the device and sets the camera range.
+#ifndef _WIN64
+constexpr bool dx9CameraLayout =
+    offsetof(NiDX9Renderer, pD3DDevice) == 0x288 &&
+    offsetof(NiDX9Renderer, cameraRight) == 0x634 &&
+    offsetof(NiDX9Renderer, cameraUp) == 0x640 &&
+    offsetof(NiDX9Renderer, screenRight) == 0x64c &&
+    offsetof(NiDX9Renderer, screenUp) == 0x658 &&
+    offsetof(NiDX9Renderer, cameraNear) == 0x684 &&
+    offsetof(NiDX9Renderer, cameraDepthRange) == 0x688 &&
+    offsetof(NiDX9Renderer, m_deviceLost) == 0x6fc &&
+    offsetof(NiDX9Renderer, pCurrentRenderTargetGroup) == 0x888 &&
+    offsetof(NiDX9Renderer, pRenderState) == 0x8b8 &&
+    offsetof(NiDX9Renderer, kD3DView) == 0x980 &&
+    offsetof(NiDX9Renderer, kD3DProj) == 0x9c0 &&
+    offsetof(NiDX9Renderer, kD3DViewProj) == 0xa00 &&
+    offsetof(NiDX9Renderer, kD3DInvView) == 0xa40 &&
+    offsetof(NiDX9Renderer, bVerticalDisplay) == 0xad0;
+static_assert(dx9CameraLayout, "PC DX9 renderer camera layout");
+#endif
+
 // @fnv 0x00e6cf40
-void StandIn_Renderer::SetScreenRect(const NiRect_Custom_niconsolerenderer* pkRect)
+void NiDX9Renderer::SetupScreenSpaceCamera(const NiRect<float>* viewport)
 {
-    if (m_bDeviceLost)
+    if (m_deviceLost)
         return;
 
-    unsigned int uiWidth = m_pGroup->GetWidth(0);
-    unsigned int uiHeight = m_pGroup->GetHeight(0);
+    const unsigned width = pCurrentRenderTargetGroup->Unk_23(0);
+    const unsigned height = pCurrentRenderTargetGroup->vf36(0);
+    memset(kD3DView, 0, sizeof(kD3DView));
+    kD3DView[0] = kD3DView[10] = kD3DView[14] = kD3DView[15] = 1.0f;
+    kD3DView[5] = -1.0f;
+    kD3DView[12] = -0.5f;
+    kD3DView[13] = 0.5f;
+    memcpy(kD3DInvView, kD3DView, sizeof(kD3DView));
+    kD3DInvView[12] = 0.5f;
+    kD3DInvView[14] = -1.0f;
+    ApplyCameraView();
+    cameraRight.x = 1.0f;
+    cameraRight.y = cameraRight.z = 0.0f;
+    cameraUp.x = cameraUp.z = 0.0f;
+    cameraUp.y = -1.0f;
+    screenRight = cameraRight;
+    screenUp = cameraUp;
+    cameraNear = 1.0f;
+    cameraDepthRange = 9999.0f;
 
-    float m_fGlyphWidthInPixels = (float)uiWidth;
-    float m_fGlyphExtent = (float)uiHeight;
-
-    m_kView._11 = 1.0f;
-    m_kView._12 = 0.0f;
-    m_kView._13 = 0.0f;
-    m_kView._14 = 0.0f;
-    m_kView._21 = 0.0f;
-    m_kView._22 = -1.0f;
-    m_kView._23 = 0.0f;
-    m_kView._24 = 0.0f;
-    m_kView._31 = 0.0f;
-    m_kView._32 = 0.0f;
-    m_kView._33 = 1.0f;
-    m_kView._34 = 0.0f;
-    m_kView._41 = -0.5f;
-    m_kView._42 = 0.5f;
-    m_kView._43 = 1.0f;
-    m_kView._44 = 1.0f;
-
-    m_kScreen._11 = 1.0f;
-    m_kScreen._12 = 0.0f;
-    m_kScreen._13 = 0.0f;
-    m_kScreen._14 = 0.0f;
-    m_kScreen._21 = 0.0f;
-    m_kScreen._22 = -1.0f;
-    m_kScreen._23 = 0.0f;
-    m_kScreen._24 = 0.0f;
-    m_kScreen._31 = 0.0f;
-    m_kScreen._32 = 0.0f;
-    m_kScreen._33 = 1.0f;
-    m_kScreen._34 = 0.0f;
-    m_kScreen._41 = 0.5f;
-    m_kScreen._42 = 0.5f;
-    m_kScreen._43 = -1.0f;
-    m_kScreen._44 = 1.0f;
-
-    m_pDirectInputDevice->SetTransform(2, &m_kView);
-
-    NiPoint3_Custom_niconsolerenderer kPt(1.0f, 0.0f, 0.0f);
-    m_kScreenRight = kPt;
-    m_kCameraPosition = kPt;
-
-    kPt = NiPoint3_Custom_niconsolerenderer(0.0f, -1.0f, 0.0f);
-    m_kScreenUp = kPt;
-    m_kCameraDirection = kPt;
-
-    m_684 = 1.0f;
-    m_688 = 9999.0f;
-
-    m_kProj._11 = 2.0f;
-    m_kProj._21 = 0.0f;
-    m_kProj._31 = 0.0f;
-    m_kProj._41 = -1.0 / m_fGlyphWidthInPixels;
-
-    m_kProj._12 = 0.0f;
-    m_kProj._32 = 0.0f;
-    m_kProj._22 = 2.0f;
-    m_kProj._42 = 1.0f / m_fGlyphExtent;
-
-    m_kProj._13 = 0.0f;
-    m_kProj._23 = 0.0f;
-    m_kProj._33 = 1.0f / 9999.0f;
-    m_kProj._43 = -1.0f / 9999.0f;
-
-    m_kProj._14 = 0.0f;
-    m_kProj._24 = 0.0f;
-    m_kProj._34 = 0.0f;
-    m_kProj._44 = 1.0f;
-
-    m_pDirectInputDevice->SetTransform(3, &m_kProj);
-
-    D3DVIEWPORT9_Custom kVP;
-    if (pkRect)
-    {
-        kVP.X = (unsigned long)(pkRect->m_fMinimumU * m_fGlyphWidthInPixels);
-        kVP.Y = (unsigned long)((1.0f - pkRect->m_fMinimumV) * m_fGlyphExtent);
-        kVP.Width = (unsigned long)((pkRect->m_fMaximumU - pkRect->m_fMinimumU) * m_fGlyphWidthInPixels);
-        kVP.Height = (unsigned long)((pkRect->m_fMinimumV - pkRect->m_fMaximumV) * m_fGlyphExtent);
-    }
-    else
-    {
-        kVP.X = 0;
-        kVP.Y = 0;
-        kVP.Width = uiWidth;
-        kVP.Height = uiHeight;
-    }
-    kVP.MinZ = 0.0f;
-    kVP.MaxZ = 1.0f;
-    m_pDirectInputDevice->SetViewport(&kVP);
-
-    m_pMgr->SetCameraRange(1.0f, 10000.0f);
+    memset(kD3DProj, 0, sizeof(kD3DProj));
+    kD3DProj[0] = kD3DProj[5] = 2.0f;
+    kD3DProj[10] = 1.0f / 9999.0f;
+    kD3DProj[12] = -1.0f / width;
+    kD3DProj[13] = 1.0f / height;
+    kD3DProj[14] = -1.0f / 9999.0f;
+    kD3DProj[15] = 1.0f;
+    ApplyCameraProjection();
+    ApplyCameraViewport(viewport, width, height);
+    // Unlike slot 99, the PC leaves the world view-projection and origin alone.
+    SetCameraRange(1.0f, 10000.0f);
 }
 
 extern "C" __declspec(dllimport) void __stdcall fnv_EnterCriticalSection(void*);
@@ -17956,59 +15149,7 @@ void E6F310Renderer::NiDX9Renderer_Clear(NiRectF_niconsolerenderer* pkRect, unsi
     m_pkDevice->Clear(1, &pDataToSerialize, ulClearFlags, m_ulClearColor, m_fClearDepth, m_ulClearStencil);
 }
 
-class NiRTTI;
-bool __cdecl NiObject_IsKindOf(const NiRTTI* type, NiAVObject* obj);
-extern const NiRTTI g_011f4a88;
-extern const NiRTTI g_011f4a70;
-
-struct PacketTarget { int unk00; int unk04; void* unk08; void Release(); };
-
-struct PacketObj {
-    int unk00; int unk04;
-    unsigned short unk08; unsigned short unk0a; unsigned short unk0c; unsigned short unk0e;
-    int unk10; int unk14; int unk18; int unk1c;
-    int unk20; int unk24; int unk28; int unk2c;
-    int unk30; int unk34;
-    unsigned char flags38; unsigned char unk39; unsigned char unk3a; unsigned char unk3b;
-    int unk3c;
-    unsigned short unk40; unsigned short unk42;
-    unsigned short unk44; unsigned short unk46;
-    int unk48;
-    void SetPacket(unsigned int, int, int, int, int, int, unsigned int);
-    void SetA(unsigned short, unsigned short*);
-    void NiTriStripsData_Replace(unsigned short, int, int);
-};
-
-// @fnv 0x00e6fa90
-void __stdcall ApplyPacketUpdate(PacketObj* pPacketObj, PacketTarget* target, int bRelease)
-{
-    if (!pPacketObj || (pPacketObj->unk0e & 0x7000) != 0x4000)
-        return;
-    unsigned int id = pPacketObj->unk08;
-    unsigned int mask = pPacketObj->flags38;
-    if (!mask) {
-        pPacketObj->SetPacket(id, 0, 0, 0, 0, 0, pPacketObj->unk0c & 0xf000);
-    } else {
-        int a = 0, b = 0, c = 0, d = 0, e = 0;
-        if (mask & 1) a = pPacketObj->unk20;
-        if (mask & 2) b = pPacketObj->unk24;
-        if (mask & 4) c = pPacketObj->unk28;
-        if (mask & 8) {
-            e = pPacketObj->unk0c & 1;
-            d = pPacketObj->unk2c;
-        }
-        pPacketObj->SetPacket(id, a, b, c, d, e, pPacketObj->unk0c & 0xf000);
-    }
-    if (bRelease) {
-        if (!(mask & 0x20))
-            ((PacketTarget*)target->unk08)->Release();
-    } else if (!(mask & 0x10)) {
-        if (NiObject_IsKindOf(&g_011f4a88, (NiAVObject*)pPacketObj))
-            pPacketObj->SetA(pPacketObj->unk40, 0);
-        else if (NiObject_IsKindOf(&g_011f4a70, (NiAVObject*)pPacketObj))
-            pPacketObj->NiTriStripsData_Replace(pPacketObj->unk44, pPacketObj->unk48, 0);
-    }
-}
+#include "../../../../include/NiGeometryPrecache.inl"
 
 struct GeomGroupEntry;
 
@@ -18184,8 +15325,6 @@ void GeomGroupOwner::RemoveGeomFromGroups(GeomData* pkGeom)
     pkListener->Release(pkGeom, 0);
 }
 
-extern "C" const NiRTTI DAT_011f4a70;
-extern const char g_011f5af4_arg1[];
 struct Geo108; struct Packet108;
 // Not NiAVObject: a view of the geometry data PrepareGeometryPacket packs (vertex count at 0x08, triangle count
 // at 0x40, strip count at 0x44); the source is tested against NiTriStripsData's NiRTTI (0x011f4a70, built by
@@ -18247,7 +15386,6 @@ void* FUN_00a75f10(); void* FUN_00a7b850();
 
 };
 } // namespace fnv_00e71fe0
-bool NiObject_IsKindOf(const NiRTTI*,NiAVObject*);
 struct Owner108 {
 virtual void v0();virtual void v1();virtual void v2();virtual void v3();virtual void v4();virtual void v5();virtual void v6();virtual void ReleaseStream(Packet108*,unsigned int);
 };
@@ -18851,14 +15989,14 @@ bool GeometryPacketBuilder::PrepareGeometryPacket(Packet108* packet, fnv_00e71fe
  void* indices = 0;
  void* activeTriangles = 0;
  unsigned short stripCount = 0;
- if (source->IsKindOfType(reinterpret_cast<const NiRTTI*>(g_011f5af4_arg1))) {
+ if (source->IsKindOfType(&NiTriShapeData::ms_kRTTI)) {
   stripLengths = source->GetNumberOfVertices();
   triangles = source->triangles;
   indices = source->FUN_00a7b850();
   activeTriangles = 0;
   stripCount = 1;
   indexCount = (unsigned short)triangles * 3;
- } else if (NiObject_IsKindOf(&DAT_011f4a70,reinterpret_cast<NiAVObject*>(source))) {
+ } else if (source->IsKindOfType(&NiTriStripsData::ms_kRTTI)) {
   stripLengths = source->GetNumberOfVertices();
   triangles = source->triangles;
   indices = source->FUN_00a75f10();
@@ -18898,7 +16036,7 @@ bool GeometryPacketBuilder::PrepareGeometryPacket(Packet108* packet, fnv_00e71fe
    }
   }
  }
- 
+
  if (indices && (dirty & 0x30)) {
 
   unsigned int offset = packet->indexOffset;
@@ -18995,12 +16133,17 @@ unsigned int CopyIndexedRows(StridedDataTransfer* kParams)
     return uiTotal;
 }
 
-// Returns true unconditionally, ignoring all three pointer arguments.
+// PC base vtable 0x010ee7cc, slots 38, 41, 42, 45. Only slot 38
+// survives on DX9; the other three have renderer-specific overrides.
 // @fnv 0x00e78870
-bool __stdcall IsAlwaysTrue(void* a1, void* a2, void* a3)
+bool NiD3DShaderDeclaration::SetFloatValues(unsigned int, unsigned int, float*)
 {
     return true;
 }
+
+void NiD3DShaderDeclaration::SetSoftwareVertexProcessing(bool) {} // 0x00a89af0
+bool NiD3DShaderDeclaration::GetSoftwareVertexProcessing() { return false; } // 0x00ee8990
+IDirect3DVertexDeclaration9* NiD3DShaderDeclaration::GetD3DDeclaration() { return nullptr; } // 0x00e7cd40
 
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
 
@@ -20951,7 +18094,7 @@ void DrawOwner715::DrawMesh(Mesh* mesh,unsigned int b,unsigned int c,void* B,voi
  if(mesh->skin()) {
  Skin* skin=mesh->skin();
  unsigned int n=skin->GetCount();
- 
+
  if(n) for(unsigned int j=0;j<n;++j) {
  if(skin->GetPiece(j)->unk10) {
  Piece* piece=skin->GetPiece(j);
@@ -21103,44 +18246,6 @@ int DX9RendererE73E::NiDX9Renderer_Recreate_(unsigned int uiWidth, unsigned int 
     return 2;
 }
 }  // namespace fnv_00e73eb0
-
-struct S00e76450_Entry { int unk00; int unk04; int b; int c; int f; int d; int e; };
-struct S00e76450_Row { int unk00; int unk04; S00e76450_Entry* entries; int unk0c; };
-struct S00e76450_Callback { virtual void v0(); virtual void v1(); virtual void v2(); };
-struct S00e76450_Obj {
-    int unk00; int unk04; int unk08; int unk0c; int unk10; int unk14; int unk18;
-    unsigned int count;
-    unsigned int dim;
-    S00e76450_Row* rows;
-    unsigned char flag;
-    int unk2c;
-    S00e76450_Callback* callback;
-    bool NiDX9ShaderDeclaration_SetEntryAlt(unsigned int x, unsigned int y, int a, int b, int c, int d, int e, int f);
-};
-
-// @fnv 0x00e76450
-// src: COMMUNITY 0x00e76450
-bool S00e76450_Obj::NiDX9ShaderDeclaration_SetEntryAlt(unsigned int x, unsigned int y, int aiUnused, int b, int c, int d, int e, int f)
-{
-    if (y >= count) return false;
-    if (x >= dim) return false;
-    S00e76450_Entry* entry = rows[x].entries + y;
-    if (entry->b != b || entry->c != c || entry->d != d || entry->e != e || entry->f != f) {
-        entry->b = b;
-        entry->c = c;
-        entry->d = d;
-        entry->e = e;
-        entry->f = f;
-        if (b == 1 && c != 0x10) entry->c = 2;
-        flag = 1;
-        if (callback) {
-            void (__stdcall* fn)(S00e76450_Callback*) = (void (__stdcall*)(S00e76450_Callback*))((void**)*(void**)callback)[2];
-            fn(callback);
-            callback = 0;
-        }
-    }
-    return true;
-}
 
 void* __cdecl FUN_00ec44d0(void*, const void*, unsigned int);
 
@@ -23017,7 +20122,7 @@ struct StripState {
  virtual void vf4();
  virtual void vf8(int);
 };
-struct StripTarget { 
+struct StripTarget {
  unsigned int unk0;
  unsigned int unk4;
  unsigned int unk8;
@@ -24710,115 +21815,28 @@ bool Rend74::NiDX9Renderer_BeginScene()
     return true;
 }
 
-struct S00e75340_Group {
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void PrepareForRemoval();
-    void FUN_00e818d0(int);
-};
-struct S00e75340_Alpha {
-    void NiTPointerListBase_Remove(S00e75340_Group** pp);
-};
-struct S00e75340_Renderer {
-    void __thiscall NiXenonRenderer_PurgeD3DShader(S00e75340_Group* volatile pkD3DShader);
-};
-
-// Calls PrepareForRemoval and FUN_00e818d0(0), then passes the address of the group parameter to the function at offset 0x90c.
-// @fnv 0x00e75340
-// src: XBOX_PDB 0x00e75340
-// pdb: NiXenonRenderer::PurgeD3DShader | NiXenonRenderer.obj | retail, upstream name already matches, high
-// pdb params: pkD3DShader
-void S00e75340_Renderer::NiXenonRenderer_PurgeD3DShader(S00e75340_Group* volatile pkD3DShader)
-{
-    S00e75340_Group* g = pkD3DShader;
-    g->PrepareForRemoval();
-    g->FUN_00e818d0(0);
-    S00e75340_Renderer* r = this;
-    reinterpret_cast<S00e75340_Alpha*>(reinterpret_cast<char*>(r) + 0x90c)->NiTPointerListBase_Remove((S00e75340_Group**)&pkD3DShader);
-}
-
-struct ShaderDeclStandIn
-{
-    virtual void V00(); virtual void V01(); virtual void V02(); virtual void V03(); virtual void V04(); virtual void V05(); virtual void V06(); virtual void V07(); virtual void V08(); virtual void V09(); virtual void V10(); virtual void V11(); virtual void V12(); virtual void V13(); virtual void V14(); virtual void V15(); virtual void V16(); virtual void V17(); virtual void V18(); virtual void V19(); virtual void V20(); virtual void V21(); virtual void V22(); virtual void V23(); virtual void V24(); virtual void V25(); virtual void V26(); virtual void V27(); virtual void V28(); virtual void V29(); virtual void V30(); virtual void V31(); virtual void V32(); virtual void V33(); virtual void V34(); virtual void V35(); virtual void V36();
-    virtual bool SetEntryFull(unsigned int uiStream, unsigned int uiEntry, unsigned int uiRegister, unsigned int eInput, unsigned int eType, unsigned int eUsage, unsigned int uiUsageIndex, unsigned int eTess);
-    bool SetEntry(unsigned int uiEntry, unsigned int uiRegister, unsigned int eInput, unsigned int eType, unsigned int uiStream);
-};
-
-// Maps eInput to usage/index values and passes them to SetEntryFull.
 // @fnv 0x00e76350
-bool ShaderDeclStandIn::SetEntry(unsigned int uiEntry, unsigned int uiRegister, unsigned int eInput, unsigned int eType, unsigned int uiStream)
+bool NiDX9ShaderDeclaration::SetEntry(unsigned int entry, unsigned int reg, ShaderParameter input,
+                                       ShaderParameterType type, unsigned int stream)
 {
-    unsigned int usage;
+    ShaderParameterUsage usage;
     unsigned int index = 0;
-    switch (eInput)
+    if (input <= SHADERPARAM_NI_NORMAL)
+        usage = static_cast<ShaderParameterUsage>(input);
+    else if (input == SHADERPARAM_NI_COLOR)
+        usage = SPUSAGE_COLOR;
+    else if (input >= SHADERPARAM_NI_TEXCOORD0 && input <= SHADERPARAM_NI_TEXCOORD7)
     {
-    case 0: usage = 0; break;
-    case 1: usage = 1; break;
-    case 2: usage = 2; break;
-    case 3: usage = 3; break;
-    case 4: usage = 10; break;
-    case 5: usage = 5; break;
-    case 6: usage = 5; index = 1; break;
-    case 7: usage = 5; index = 2; break;
-    case 8: usage = 5; index = 3; break;
-    case 9: usage = 5; index = 4; break;
-    case 10: usage = 5; index = 5; break;
-    case 11: usage = 5; index = 6; break;
-    case 12: usage = 5; index = 7; break;
-    case 13: usage = 6; break;
-    case 14: usage = 7; break;
-    default: return false;
+        usage = SPUSAGE_TEXCOORD;
+        index = input - SHADERPARAM_NI_TEXCOORD0;
     }
-    return SetEntryFull(uiStream, uiEntry, uiRegister, eInput, eType, usage, index, 0);
+    else if (input == SHADERPARAM_NI_TANGENT)
+        usage = SPUSAGE_TANGENT;
+    else if (input == SHADERPARAM_NI_BINORMAL)
+        usage = SPUSAGE_BINORMAL;
+    else
+        return false;
+    return SetEntryAlt(stream, entry, reg, input, type, usage, index, SPTESS_DEFAULT);
 }
 
 void* __cdecl _memmove(void*, const void*, unsigned int);
@@ -25130,8 +22148,6 @@ struct E7Context {
 typedef unsigned int (__cdecl *E7Converter)(E7Context*);
 struct E7Bucket { unsigned int key, unk04; E7Converter* converters; };
 struct E7Registry { void* vtable; E7Bucket** buckets; };
-struct E7Descriptor { unsigned int unk00, unk04; int semantic; unsigned int format; };
-struct E7Skin { unsigned int unk00, unk04; void* weights; void* indices; void* packed; unsigned int unk14, unk18, unk1c, unk20; unsigned short components; };
 struct NiPoint2;
 
 // Fills an E7Context from geometry, skin and descriptor, then runs the matching E7Converter to convert the data into the destination buffer.
@@ -25143,11 +22159,13 @@ unsigned int __stdcall ConvertGeometryData(unsigned short count, NiGeometryData*
     info.destStride=destStride;
     info.dest=dest;
     info.flag=flag;
-    if(desc->format!=17) {
+    if(desc->format<NiShaderDeclaration::SPTYPE_NONE && DAT_0126f550) {
     unsigned int format=desc->format;
     if(format==4 && desc->semantic==2) format=5;
     info.semantic=DAT_0126f508[format];
-    E7Bucket* bucket=static_cast<E7Registry*>(DAT_0126f550)->buckets[format];
+    auto** buckets=static_cast<E7Registry*>(DAT_0126f550)->buckets;
+    if(!buckets) return 0;
+    E7Bucket* bucket=buckets[format];
     if(!bucket) return 0;
     unsigned int sourceFormat;
     unsigned int stride;
@@ -25157,7 +22175,7 @@ unsigned int __stdcall ConvertGeometryData(unsigned short count, NiGeometryData*
     case 0: info.source=geometry->m_pkVertex; stride=12; sourceFormat=3; goto setStrides;
     case 3: info.source=geometry->m_pkNormal; stride=12; sourceFormat=3; goto setStrides;
     case 1:
-        if(!skin) return 0;
+        if(!skin || skin->components<1 || skin->components>4) return 0;
         switch(skin->components) {
         case 1: sourceFormat=1; info.elementSize=info.sourceStride=4; break;
         case 2: sourceFormat=2; info.elementSize=info.sourceStride=8; break;
@@ -25166,7 +22184,7 @@ unsigned int __stdcall ConvertGeometryData(unsigned short count, NiGeometryData*
         }
         info.source=skin->weights; break;
     case 2:
-        if(!skin || !skin->packed) return 0;
+        if(!skin || !skin->packed || skin->components<1 || skin->components>4) return 0;
         switch(skin->components) {
         case 1: sourceFormat=25; info.elementSize=info.sourceStride=1; break;
         case 2: sourceFormat=26; info.elementSize=info.sourceStride=2; break;
@@ -25192,11 +22210,12 @@ unsigned int __stdcall ConvertGeometryData(unsigned short count, NiGeometryData*
         break;
     }
     default:
-        if(desc->semantic&0x80000000) {
+        if(model && (desc->semantic&0x80000000)) {
             int channel=desc->semantic&0x7fffffff;
             if(model->NiAdditionalGeometryData_GetDataStream(channel, &dest, &sourceFormat, &flag, &geometry, &info.sourceStride, &info.elementSize)) info.source=dest;
             else { info.source=0; sourceFormat=0; stride=0; goto setStrides; }
         }
+        else return 0;
         break;
     }
     goto convert;
@@ -26033,744 +23052,122 @@ bool DeviceCapabilityState::NiDX9Renderer_InitializeDeviceCaps(void* kPresentPar
     return true;
 }
 
-extern unsigned char DAT_0126efd1;
-extern unsigned char DAT_011a9604;
-extern NiPoint3 NiPoint3_ZERO;
-extern float DAT_0126efd4;
-extern const double DAT_0106d4c8;
-extern const float DAT_01012054;
-struct CameraVector18 { float x,y,z,w; };
-inline float clipDotView(const CameraVector18& a, const CameraVector18& b) { return a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w; }
-inline CameraVector18 clipScaleView(const CameraVector18& a, float s) { __declspec(align(16)) CameraVector18 r; r.x=a.x*s; r.y=a.y*s; r.z=a.z*s; r.w=a.w*s; return r; }
-struct CameraMgrView {
-    virtual void slot0();
-    virtual void slot1();
-    virtual void slot2();
-    virtual void slot3();
-    virtual void slot4();
-    virtual void slot5();
-    virtual void slot6();
-    virtual void slot7();
-    virtual void slot8();
-    virtual void slot9();
-    virtual void slot10();
-    virtual void slot11();
-    virtual void slot12();
-    virtual void slot13();
-    virtual void slot14();
-    virtual void slot15();
-    virtual void slot16();
-    virtual void slot17();
-    virtual void SetRange(float, float);
-    virtual bool IsLeftHanded();
-};
-NiPoint3* __stdcall D3DXVec4Transform_0(NiPoint3*, const NiPoint3*, const D3DMATRIX_Custom*);
-NiPoint3* __stdcall D3DXVec3Normalize_00ee6dec(NiPoint3*, const NiPoint3*);
-NiPoint3* __stdcall D3DXVec3TransformCoord_00ee6df8(NiPoint3*, const NiPoint3*, const D3DMATRIX_Custom*);
-void __stdcall D3DXMatrixMultiply_00ee6de0(D3DMATRIX_Custom*, const D3DMATRIX_Custom*, const D3DMATRIX_Custom*);
-inline float dotView(const NiPoint3& a, const NiPoint3& b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
-struct CameraRenderer18 {
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    unsigned int unk0b0;
-    unsigned int unk0b4;
-    unsigned int unk0b8;
-    unsigned int unk0bc;
-    unsigned int unk0c0;
-    unsigned int unk0c4;
-    unsigned int unk0c8;
-    unsigned int unk0cc;
-    unsigned int unk0d0;
-    unsigned int unk0d4;
-    unsigned int unk0d8;
-    unsigned int unk0dc;
-    unsigned int unk0e0;
-    unsigned int unk0e4;
-    unsigned int unk0e8;
-    unsigned int unk0ec;
-    unsigned int unk0f0;
-    unsigned int unk0f4;
-    unsigned int unk0f8;
-    unsigned int unk0fc;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10c;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11c;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12c;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13c;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14c;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15c;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16c;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17c;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18c;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19c;
-    unsigned int unk1a0;
-    unsigned int unk1a4;
-    unsigned int unk1a8;
-    unsigned int unk1ac;
-    unsigned int unk1b0;
-    unsigned int unk1b4;
-    unsigned int unk1b8;
-    unsigned int unk1bc;
-    unsigned int unk1c0;
-    unsigned int unk1c4;
-    unsigned int unk1c8;
-    unsigned int unk1cc;
-    unsigned int unk1d0;
-    unsigned int unk1d4;
-    unsigned int unk1d8;
-    unsigned int unk1dc;
-    unsigned int unk1e0;
-    unsigned int unk1e4;
-    unsigned int unk1e8;
-    unsigned int unk1ec;
-    unsigned int unk1f0;
-    unsigned int unk1f4;
-    unsigned int unk1f8;
-    unsigned int unk1fc;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20c;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21c;
-    unsigned int unk220;
-    unsigned int unk224;
-    unsigned int unk228;
-    unsigned int unk22c;
-    unsigned int unk230;
-    unsigned int unk234;
-    unsigned int unk238;
-    unsigned int unk23c;
-    unsigned int unk240;
-    unsigned int unk244;
-    unsigned int unk248;
-    unsigned int unk24c;
-    unsigned int unk250;
-    unsigned int unk254;
-    unsigned int unk258;
-    unsigned int unk25c;
-    unsigned int unk260;
-    unsigned int unk264;
-    unsigned int unk268;
-    unsigned int unk26c;
-    unsigned int unk270;
-    unsigned int unk274;
-    unsigned int unk278;
-    unsigned int unk27c;
-    unsigned int unk280;
-    unsigned int unk284;
-    IDirect3DDevice9_Custom* device;
-    unsigned int unk28c;
-    unsigned int unk290;
-    unsigned int unk294;
-    unsigned int unk298;
-    unsigned int unk29c;
-    unsigned int unk2a0;
-    unsigned int unk2a4;
-    unsigned int unk2a8;
-    unsigned int unk2ac;
-    unsigned int unk2b0;
-    unsigned int unk2b4;
-    unsigned int unk2b8;
-    unsigned int unk2bc;
-    unsigned int unk2c0;
-    unsigned int unk2c4;
-    unsigned int unk2c8;
-    unsigned int unk2cc;
-    unsigned int unk2d0;
-    unsigned int unk2d4;
-    unsigned int unk2d8;
-    unsigned int unk2dc;
-    unsigned int unk2e0;
-    unsigned int unk2e4;
-    unsigned int unk2e8;
-    unsigned int unk2ec;
-    unsigned int unk2f0;
-    unsigned int unk2f4;
-    unsigned int unk2f8;
-    unsigned int unk2fc;
-    unsigned int unk300;
-    unsigned int unk304;
-    unsigned int unk308;
-    unsigned int unk30c;
-    unsigned int unk310;
-    unsigned int unk314;
-    unsigned int unk318;
-    unsigned int unk31c;
-    unsigned int unk320;
-    unsigned int unk324;
-    unsigned int unk328;
-    unsigned int unk32c;
-    unsigned int unk330;
-    unsigned int unk334;
-    unsigned int unk338;
-    unsigned int unk33c;
-    unsigned int unk340;
-    unsigned int unk344;
-    unsigned int unk348;
-    unsigned int unk34c;
-    unsigned int unk350;
-    unsigned int unk354;
-    unsigned int unk358;
-    unsigned int unk35c;
-    unsigned int unk360;
-    unsigned int unk364;
-    unsigned int unk368;
-    unsigned int unk36c;
-    unsigned int unk370;
-    unsigned int unk374;
-    unsigned int unk378;
-    unsigned int unk37c;
-    unsigned int unk380;
-    unsigned int unk384;
-    unsigned int unk388;
-    unsigned int unk38c;
-    unsigned int unk390;
-    unsigned int unk394;
-    unsigned int unk398;
-    unsigned int unk39c;
-    unsigned int unk3a0;
-    unsigned int unk3a4;
-    unsigned int unk3a8;
-    unsigned int unk3ac;
-    unsigned int unk3b0;
-    unsigned int unk3b4;
-    unsigned int unk3b8;
-    unsigned int unk3bc;
-    unsigned int unk3c0;
-    unsigned int unk3c4;
-    unsigned int unk3c8;
-    unsigned int unk3cc;
-    unsigned int unk3d0;
-    unsigned int unk3d4;
-    unsigned int unk3d8;
-    unsigned int unk3dc;
-    unsigned int unk3e0;
-    unsigned int unk3e4;
-    unsigned int unk3e8;
-    unsigned int unk3ec;
-    unsigned int unk3f0;
-    unsigned int unk3f4;
-    unsigned int unk3f8;
-    unsigned int unk3fc;
-    unsigned int unk400;
-    unsigned int unk404;
-    unsigned int unk408;
-    unsigned int unk40c;
-    unsigned int unk410;
-    unsigned int unk414;
-    unsigned int unk418;
-    unsigned int unk41c;
-    unsigned int unk420;
-    unsigned int unk424;
-    unsigned int unk428;
-    unsigned int unk42c;
-    unsigned int unk430;
-    unsigned int unk434;
-    unsigned int unk438;
-    unsigned int unk43c;
-    unsigned int unk440;
-    unsigned int unk444;
-    unsigned int unk448;
-    unsigned int unk44c;
-    unsigned int unk450;
-    unsigned int unk454;
-    unsigned int unk458;
-    unsigned int unk45c;
-    unsigned int unk460;
-    unsigned int unk464;
-    unsigned int unk468;
-    unsigned int unk46c;
-    unsigned int unk470;
-    unsigned int unk474;
-    unsigned int unk478;
-    unsigned int unk47c;
-    unsigned int unk480;
-    unsigned int unk484;
-    unsigned int unk488;
-    unsigned int unk48c;
-    unsigned int unk490;
-    unsigned int unk494;
-    unsigned int unk498;
-    unsigned int unk49c;
-    unsigned int unk4a0;
-    unsigned int unk4a4;
-    unsigned int unk4a8;
-    unsigned int unk4ac;
-    unsigned int unk4b0;
-    unsigned int unk4b4;
-    unsigned int unk4b8;
-    unsigned int unk4bc;
-    unsigned int unk4c0;
-    unsigned int unk4c4;
-    unsigned int unk4c8;
-    unsigned int unk4cc;
-    unsigned int unk4d0;
-    unsigned int unk4d4;
-    unsigned int unk4d8;
-    unsigned int unk4dc;
-    unsigned int unk4e0;
-    unsigned int unk4e4;
-    unsigned int unk4e8;
-    unsigned int unk4ec;
-    unsigned int unk4f0;
-    unsigned int unk4f4;
-    unsigned int unk4f8;
-    unsigned int unk4fc;
-    unsigned int unk500;
-    unsigned int unk504;
-    unsigned int unk508;
-    unsigned int unk50c;
-    unsigned int unk510;
-    unsigned int unk514;
-    unsigned int unk518;
-    unsigned int unk51c;
-    unsigned int unk520;
-    unsigned int unk524;
-    unsigned int unk528;
-    unsigned int unk52c;
-    unsigned int unk530;
-    unsigned int unk534;
-    unsigned int unk538;
-    unsigned int unk53c;
-    unsigned int unk540;
-    unsigned int unk544;
-    unsigned int unk548;
-    unsigned int unk54c;
-    unsigned int unk550;
-    unsigned int unk554;
-    unsigned int unk558;
-    unsigned int unk55c;
-    unsigned int unk560;
-    unsigned int unk564;
-    unsigned int unk568;
-    unsigned int unk56c;
-    unsigned int unk570;
-    unsigned int unk574;
-    unsigned int unk578;
-    unsigned int unk57c;
-    unsigned int unk580;
-    unsigned int unk584;
-    unsigned int unk588;
-    unsigned int unk58c;
-    unsigned int unk590;
-    unsigned int unk594;
-    unsigned int unk598;
-    unsigned int unk59c;
-    unsigned int unk5a0;
-    unsigned int unk5a4;
-    unsigned int unk5a8;
-    unsigned int unk5ac;
-    unsigned int unk5b0;
-    unsigned int unk5b4;
-    unsigned int unk5b8;
-    unsigned int unk5bc;
-    unsigned int unk5c0;
-    unsigned int unk5c4;
-    unsigned int unk5c8;
-    unsigned int unk5cc;
-    unsigned int unk5d0;
-    unsigned int unk5d4;
-    unsigned int unk5d8;
-    unsigned int unk5dc;
-    unsigned int unk5e0;
-    unsigned int unk5e4;
-    unsigned int unk5e8;
-    unsigned int unk5ec;
-    unsigned int unk5f0;
-    unsigned int unk5f4;
-    unsigned int unk5f8;
-    unsigned int unk5fc;
-    unsigned int unk600;
-    unsigned int unk604;
-    unsigned int unk608;
-    unsigned int unk60c;
-    unsigned int unk610;
-    unsigned int unk614;
-    unsigned int unk618;
-    unsigned int unk61c;
-    unsigned int unk620;
-    unsigned int unk624;
-    unsigned int unk628;
-    unsigned int unk62c;
-    unsigned int unk630;
-    NiPoint3 camRight;
-    NiPoint3 camUp;
-    NiPoint3 screenRight;
-    NiPoint3 screenUp;
-    unsigned int unk664;
-    unsigned int unk668;
-    unsigned int unk66c;
-    unsigned int unk670;
-    unsigned int unk674;
-    unsigned int unk678;
-    unsigned int unk67c;
-    unsigned int unk680;
-    float nearPlane;
-    float depthRange;
-    unsigned int unk68c;
-    unsigned int unk690;
-    unsigned int unk694;
-    unsigned int unk698;
-    unsigned int unk69c;
-    unsigned int unk6a0;
-    unsigned int unk6a4;
-    unsigned int unk6a8;
-    unsigned int unk6ac;
-    unsigned int unk6b0;
-    unsigned int unk6b4;
-    unsigned int unk6b8;
-    unsigned int unk6bc;
-    unsigned int unk6c0;
-    unsigned int unk6c4;
-    unsigned int unk6c8;
-    unsigned int unk6cc;
-    unsigned int unk6d0;
-    unsigned int unk6d4;
-    unsigned int unk6d8;
-    unsigned int unk6dc;
-    unsigned int unk6e0;
-    unsigned int unk6e4;
-    unsigned int unk6e8;
-    unsigned int unk6ec;
-    unsigned int unk6f0;
-    unsigned int unk6f4;
-    unsigned int unk6f8;
-    unsigned char disabled; unsigned char unk6fd; unsigned short unk6fe;
-    unsigned int unk700;
-    unsigned int unk704;
-    unsigned int unk708;
-    unsigned int unk70c;
-    unsigned int unk710;
-    unsigned int unk714;
-    unsigned int unk718;
-    unsigned int unk71c;
-    unsigned int unk720;
-    unsigned int unk724;
-    unsigned int unk728;
-    unsigned int unk72c;
-    unsigned int unk730;
-    unsigned int unk734;
-    unsigned int unk738;
-    unsigned int unk73c;
-    unsigned int unk740;
-    unsigned int unk744;
-    unsigned int unk748;
-    unsigned int unk74c;
-    unsigned int unk750;
-    unsigned int unk754;
-    unsigned int unk758;
-    unsigned int unk75c;
-    unsigned int unk760;
-    unsigned int unk764;
-    unsigned int unk768;
-    unsigned int unk76c;
-    unsigned int unk770;
-    unsigned int unk774;
-    unsigned int unk778;
-    unsigned int unk77c;
-    unsigned int unk780;
-    unsigned int unk784;
-    unsigned int unk788;
-    unsigned int unk78c;
-    unsigned int unk790;
-    unsigned int unk794;
-    unsigned int unk798;
-    unsigned int unk79c;
-    unsigned int unk7a0;
-    unsigned int unk7a4;
-    unsigned int unk7a8;
-    unsigned int unk7ac;
-    unsigned int unk7b0;
-    unsigned int unk7b4;
-    unsigned int unk7b8;
-    unsigned int unk7bc;
-    unsigned int unk7c0;
-    unsigned int unk7c4;
-    unsigned int unk7c8;
-    unsigned int unk7cc;
-    unsigned int unk7d0;
-    unsigned int unk7d4;
-    unsigned int unk7d8;
-    unsigned int unk7dc;
-    unsigned int unk7e0;
-    unsigned int unk7e4;
-    unsigned int unk7e8;
-    unsigned int unk7ec;
-    unsigned int unk7f0;
-    unsigned int unk7f4;
-    unsigned int unk7f8;
-    unsigned int unk7fc;
-    unsigned int unk800;
-    unsigned int unk804;
-    unsigned int unk808;
-    unsigned int unk80c;
-    unsigned int unk810;
-    unsigned int unk814;
-    unsigned int unk818;
-    unsigned int unk81c;
-    unsigned int unk820;
-    unsigned int unk824;
-    unsigned int unk828;
-    unsigned int unk82c;
-    unsigned int unk830;
-    unsigned int unk834;
-    unsigned int unk838;
-    unsigned int unk83c;
-    unsigned int unk840;
-    unsigned int unk844;
-    unsigned int unk848;
-    unsigned int unk84c;
-    unsigned int unk850;
-    unsigned int unk854;
-    unsigned int unk858;
-    unsigned int unk85c;
-    unsigned int unk860;
-    unsigned int unk864;
-    unsigned int unk868;
-    unsigned int unk86c;
-    unsigned int unk870;
-    unsigned int unk874;
-    unsigned int unk878;
-    unsigned int unk87c;
-    unsigned int unk880;
-    unsigned int unk884;
-    NiConsoleRendererPacketGroup* group;
-    unsigned int unk88c;
-    unsigned int unk890;
-    unsigned int unk894;
-    unsigned int unk898;
-    unsigned int unk89c;
-    unsigned int unk8a0;
-    unsigned int unk8a4;
-    unsigned int unk8a8;
-    unsigned int unk8ac;
-    unsigned int unk8b0;
-    unsigned int unk8b4;
-    CameraMgrView* manager;
-    unsigned int unk8bc;
-    unsigned int unk8c0;
-    unsigned int unk8c4;
-    unsigned int unk8c8;
-    unsigned int unk8cc;
-    unsigned int unk8d0;
-    unsigned int unk8d4;
-    unsigned int unk8d8;
-    unsigned int unk8dc;
-    unsigned int unk8e0;
-    unsigned int unk8e4;
-    unsigned int unk8e8;
-    unsigned int unk8ec;
-    unsigned int unk8f0;
-    unsigned int unk8f4;
-    unsigned int unk8f8;
-    unsigned int unk8fc;
-    unsigned int unk900;
-    unsigned int unk904;
-    unsigned int unk908;
-    unsigned int unk90c;
-    unsigned int unk910;
-    unsigned int unk914;
-    unsigned int unk918;
-    unsigned int unk91c;
-    unsigned int unk920;
-    unsigned int unk924;
-    unsigned int unk928;
-    unsigned int unk92c;
-    unsigned int unk930;
-    unsigned int unk934;
-    unsigned int unk938;
-    unsigned int unk93c;
-    unsigned int unk940;
-    unsigned int unk944;
-    unsigned int unk948;
-    unsigned int unk94c;
-    unsigned int unk950;
-    unsigned int unk954;
-    unsigned int unk958;
-    unsigned int unk95c;
-    unsigned int unk960;
-    unsigned int unk964;
-    unsigned int unk968;
-    unsigned int unk96c;
-    unsigned int unk970;
-    unsigned int unk974;
-    unsigned int unk978;
-    unsigned int unk97c;
-    float view[4][4];
-    float proj[4][4];
-    D3DMATRIX_Custom viewProj;
-    float inverse[4][4];
-    void NiDX9Renderer_SetupCamera(const NiPoint3*, const NiPoint3*, const NiPoint3*, const NiPoint3*, const NiFrustum*, const NiRect_Custom_niconsolerenderer*);
-};
-// @fnv 0x00e6c780
-// src: COMMUNITY 0x00e6c780
-void CameraRenderer18::NiDX9Renderer_SetupCamera(const NiPoint3* position, const NiPoint3* direction, const NiPoint3* up, const NiPoint3* right, const NiFrustum* frustum, const NiRect_Custom_niconsolerenderer* viewport)
+// PC 0x011a9604 is toggled around 0x00876a2a; 0x00e72f20 clears the
+// clipping height and flag. The global origin is shared by shader constants.
+bool DAT_011a9604 = true;
+unsigned char DAT_0126efd1 = 0;
+float DAT_0126efd4 = 0.0f;
+
+static float CameraDot(const NiPoint3& a, const NiPoint3& b)
 {
-    if (disabled) return;const NiFrustum* f=frustum;
+    return a.x*b.x + a.y*b.y + a.z*b.z;
+}
 
+static void ApplyWaterClipPlane(const float* view, float* projection, float height)
+{
+    // PC 0x00e6cbfb: transform (0,0,1,0) and (0,0,height,1) by
+    // the affine row-vector view matrix. The transformed point has w = 1.
+    NiPoint3 normal;
+    normal.x = view[8];
+    normal.y = view[9];
+    normal.z = view[10];
+    const float length = std::sqrt(CameraDot(normal, normal));
+    if (length != 0.0f)
+    {
+        normal.x /= length;
+        normal.y /= length;
+        normal.z /= length;
+    }
+    NiPoint3 point;
+    point.x = height * view[8] + view[12];
+    point.y = height * view[9] + view[13];
+    point.z = height * view[10] + view[14];
+    const float w = -CameraDot(point, normal);
+    auto sign = [](float v) { return v > 0.0f ? 1.0f : v < 0.0f ? -1.0f : 0.0f; };
+    const float x = sign(normal.x) / projection[0];
+    const float y = sign(normal.y) / projection[5];
+    const float cornerW = (1.0f - projection[10]) / projection[14];
+    const float scale = 1.0f / (normal.x*x + normal.y*y + normal.z + w*cornerW);
+    projection[2] = normal.x * scale;
+    projection[6] = normal.y * scale;
+    projection[10] = normal.z * scale;
+    projection[14] = w * scale;
+}
+
+// @fnv 0x00e6c780
+void NiDX9Renderer::SetupCamera(const NiPoint3& position, const NiPoint3& direction, const NiPoint3& up,
+                                const NiPoint3& right, const NiFrustum& frustum, const NiRect<float>& viewport)
+{
+    if (m_deviceLost)
+        return;
+
+    // Most passes subtract the origin in shader constants. Only the clipped
+    // camera with this flag enabled takes the translation in its view matrix.
     NiPoint3 translation;
-    if (DAT_0126efd1 && DAT_011a9604) {
-        CopyPoint3Storage(DAT_011f474c, NiPoint3_ZERO);
-        CopyPoint3Storage(translation, *position);
-    } else {
-        CopyPoint3Storage(DAT_011f474c, *position);
-        CopyPoint3Storage(translation, NiPoint3_ZERO);
+    if (DAT_0126efd1 && DAT_011a9604)
+    {
+        DAT_011f474c = NiPoint3::ZERO;
+        translation = position;
     }
-    view[0][0] = right->x;
-    view[0][1] = up->x;
-    view[0][2] = direction->x;
-    view[0][3] = 0.0f;
-    view[1][0] = right->y;
-    view[1][1] = up->y;
-    view[1][2] = direction->y;
-    view[1][3] = 0.0f;
-    view[2][0] = right->z;
-    view[2][1] = up->z;
-    view[2][2] = direction->z;
-    view[2][3] = 0.0f;
-    view[3][0] = -dotView(*right, translation);
-    view[3][1] = -dotView(*up, translation);
-    view[3][2] = -dotView(*direction, translation);
-    view[3][3] = 1.0f;
+    else
+    {
+        DAT_011f474c = position;
+        translation = NiPoint3::ZERO;
+    }
 
-    inverse[0][0]=right->x; inverse[0][1]=right->y; inverse[0][2]=right->z; inverse[0][3]=0.0f;
-    inverse[1][0]=up->x; inverse[1][1]=up->y; inverse[1][2]=up->z; inverse[1][3]=0.0f;
-    inverse[2][0]=direction->x; inverse[2][1]=direction->y; inverse[2][2]=direction->z; inverse[2][3]=0.0f;
-    inverse[3][0]=translation.x; inverse[3][1]=translation.y; inverse[3][2]=translation.z; inverse[3][3]=1.0f;
-    device->SetTransform(2, (const D3DMATRIX_Custom*)view);
-    CopyPoint3Storage(screenRight, *right); CopyPoint3Storage(camRight, *right); CopyPoint3Storage(screenUp, *up); CopyPoint3Storage(camUp, *up);
-    const float& leftSide=frustum->left; const float& rightSide=frustum->right;nearPlane=f->nearPlane;
-    depthRange=f->farPlane-f->nearPlane;
-    float width=rightSide-leftSide;
-    float sumX=rightSide+leftSide;
-    float height=frustum->top-frustum->bottom;
-    float sumY=frustum->bottom+frustum->top;
-    float invDepth=1.0f/depthRange;
-    if(frustum->ortho) {
-        if(manager->IsLeftHanded()) {
-            proj[0][0]=float(DAT_0106d4c8/width); proj[1][0]=0; proj[2][0]=0; proj[3][0]=sumX/width;
-        } else {
-            proj[0][0]=float(2.0/width); proj[1][0]=0; proj[2][0]=0; proj[3][0]=-sumX/width;
-        }
-        proj[0][1]=0; proj[1][1]=float(2.0/height); proj[2][1]=0; proj[3][1]=-sumY/height;
-        proj[0][2]=0; proj[1][2]=0; proj[2][2]=invDepth; proj[3][2]=-(invDepth*f->nearPlane);
-        proj[0][3]=0; proj[1][3]=0; proj[2][3]=0; proj[3][3]=1;
-    } else {
-        if(manager->IsLeftHanded()) {
-            proj[0][0]=float(DAT_0106d4c8/width); proj[1][0]=0; proj[2][0]=sumX/width;
-        } else {
-            proj[0][0]=float(2.0/width); proj[1][0]=0; proj[2][0]=-sumX/width;
-        }
-        proj[3][0]=0; proj[0][1]=0; proj[1][1]=float(2.0/height); proj[2][1]=-sumY/height; proj[3][1]=0;
-        proj[0][2]=0; proj[1][2]=0; proj[2][2]=invDepth*f->farPlane; proj[3][2]=-(f->farPlane*f->nearPlane*invDepth);
-        proj[0][3]=0; proj[1][3]=0; proj[2][3]=1; proj[3][3]=0;
+    const float view[16] = {
+        right.x, up.x, direction.x, 0,
+        right.y, up.y, direction.y, 0,
+        right.z, up.z, direction.z, 0,
+        -CameraDot(right, translation), -CameraDot(up, translation), -CameraDot(direction, translation), 1
+    };
+    const float inverse[16] = {
+        right.x, right.y, right.z, 0,
+        up.x, up.y, up.z, 0,
+        direction.x, direction.y, direction.z, 0,
+        translation.x, translation.y, translation.z, 1
+    };
+    memcpy(kD3DView, view, sizeof(view));
+    memcpy(kD3DInvView, inverse, sizeof(inverse));
+    ApplyCameraView();
+    screenRight = cameraRight = right;
+    screenUp = cameraUp = up;
+    cameraNear = frustum.nearPlane;
+    cameraDepthRange = frustum.farPlane - frustum.nearPlane;
+
+    const bool mirrored = NiDX9Renderer::GetLeftRightSwap();
+    const float width = frustum.right - frustum.left;
+    const float height = frustum.top - frustum.bottom;
+    const float sumX = frustum.right + frustum.left;
+    const float sumY = frustum.top + frustum.bottom;
+    const float invDepth = 1.0f / cameraDepthRange;
+    const unsigned offset = frustum.ortho ? 12 : 8;
+    memset(kD3DProj, 0, sizeof(kD3DProj));
+    kD3DProj[0] = (mirrored ? -2.0f : 2.0f) / width;
+    kD3DProj[5] = 2.0f / height;
+    kD3DProj[offset] = (mirrored ? sumX : -sumX) / width;
+    kD3DProj[offset + 1] = -sumY / height;
+    if (frustum.ortho)
+    {
+        kD3DProj[10] = invDepth;
+        kD3DProj[14] = -frustum.nearPlane * invDepth;
+        kD3DProj[15] = 1.0f;
     }
-    if(DAT_0126efd1) {
-        NiPoint3 clipOrigin18;
-        NiPoint3 clipPosition18;
-        CameraVector18 clipNormal18;
-        CameraVector18 worldNormal18;
-        CameraVector18 corner18, clipPlane18;
-        worldNormal18.x=0; worldNormal18.y=0; worldNormal18.w=0; worldNormal18.z=1;
-        clipOrigin18.x=0; clipOrigin18.y=0; clipOrigin18.z=DAT_0126efd4;
-        D3DXVec4Transform_0((NiPoint3*)&clipNormal18,(const NiPoint3*)&worldNormal18,(const D3DMATRIX_Custom*)view);
-        D3DXVec3Normalize_00ee6dec((NiPoint3*)&clipNormal18,(const NiPoint3*)&clipNormal18);
-        D3DXVec3TransformCoord_00ee6df8((NiPoint3*)&clipPosition18,(const NiPoint3*)&clipOrigin18,(const D3DMATRIX_Custom*)view);
-        clipPlane18.x=clipNormal18.x; clipPlane18.y=clipNormal18.y; clipPlane18.z=clipNormal18.z;
-        clipPlane18.w=-dotView(*(NiPoint3*)&clipPosition18,*(NiPoint3*)&clipNormal18);
-        corner18.x=(clipPlane18.x>0?1.0f:clipPlane18.x<0?DAT_01012054:0.0f)/proj[0][0];
-        corner18.y=(clipPlane18.y>0?1.0f:clipPlane18.y<0?DAT_01012054:0.0f)/proj[1][1];
-        corner18.z=1;
-        corner18.w=(1.0f-proj[2][2])/proj[3][2];
-        CameraVector18 scaledPlane18=clipScaleView(clipPlane18, 1.0f/clipDotView(clipPlane18,corner18));
-        proj[0][2]=scaledPlane18.x; proj[1][2]=scaledPlane18.y; proj[2][2]=scaledPlane18.z; proj[3][2]=scaledPlane18.w;
+    else
+    {
+        kD3DProj[10] = frustum.farPlane * invDepth;
+        kD3DProj[11] = 1.0f;
+        kD3DProj[14] = -frustum.farPlane * frustum.nearPlane * invDepth;
     }
-    device->SetTransform(3,(const D3DMATRIX_Custom*)proj);
-    float screenWidth=(float)group->GetWidth(0);
-    float screenHeight=(float)group->GetHeight(0);
-    D3DVIEWPORT9_Custom vp;
-    vp.X=(unsigned long)(screenWidth*viewport->m_fMinimumU);
-    vp.Y=(unsigned long)(screenHeight*(1.0f-viewport->m_fMinimumV));
-    vp.Width=(unsigned long)(screenWidth*(viewport->m_fMaximumU-viewport->m_fMinimumU));
-    vp.Height=(unsigned long)(screenHeight*(viewport->m_fMinimumV-viewport->m_fMaximumV));
-    vp.MinZ=0; vp.MaxZ=1;
-    device->SetViewport(&vp);
-    D3DXMatrixMultiply_00ee6de0(&viewProj,(const D3DMATRIX_Custom*)view,(const D3DMATRIX_Custom*)proj);
-    manager->SetRange(f->nearPlane,f->farPlane);
+    if (DAT_0126efd1)
+        ApplyWaterClipPlane(kD3DView, kD3DProj, DAT_0126efd4);
+    ApplyCameraProjection();
+
+    const unsigned targetWidth = pCurrentRenderTargetGroup->Unk_23(0);
+    const unsigned targetHeight = pCurrentRenderTargetGroup->vf36(0);
+    ApplyCameraViewport(&viewport, targetWidth, targetHeight);
+    UpdateViewProjection();
+    SetCameraRange(frustum.nearPlane, frustum.farPlane);
 }
 
 
@@ -28288,9 +24685,8 @@ struct InitObject {
  InitObject* NiDX9ErrorShader_NiDX9ErrorShader();
 };
 
-struct InitPoint { float x,y,z; };
+using InitPoint = NiPoint3;
 struct InitViewport { float left,right,top,bottom; };
-extern InitPoint DAT_011a9484, DAT_011a9478, DAT_011a946c, DAT_011f426c;
 extern float DAT_0126efd4;
 extern unsigned char DAT_0126efd1;
 bool __cdecl SetModeFlags(unsigned,unsigned*,unsigned*);
@@ -28417,7 +24813,7 @@ struct InitRenderer {
  virtual void slot96();
  virtual void slot97();
  virtual void slot98();
- virtual void SetCamera(InitPoint*,InitPoint*,InitPoint*,InitPoint*,NiFrustum*,InitViewport*);
+ virtual void SetCamera(const NiPoint3*,const NiPoint3*,const NiPoint3*,const NiPoint3*,NiFrustum*,InitViewport*);
  unsigned field004;
  unsigned field008;
  unsigned field00c;
@@ -29219,7 +25615,7 @@ bool InitRenderer::NiXenonRenderer_Create(unsigned width,unsigned height,unsigne
  InitViewport viewport;
  viewport.bottom=viewport.left=0.0f;
  viewport.top=viewport.right=1.0f;
- SetCamera(&DAT_011f426c,&DAT_011a946c,&DAT_011a9478,&DAT_011a9484,&frustum,&viewport);
+ SetCamera(&NiPoint3::ZERO, &NiPoint3::UNIT_X, &NiPoint3::UNIT_Y, &NiPoint3::UNIT_Z, &frustum, &viewport);
  currentState=0; activeState=0;
  NiShaderFactory::GetInstance();
  InitObject* objectMem=(InitObject*)Object_DispatchCommandFour(0x40);
@@ -32886,7 +29282,10 @@ struct Renderer {unsigned int unk0;unsigned int unk4;unsigned int unk8;unsigned 
 
 
 
-v634=DAT_011a946c;v640=DAT_011a9478;v64c=DAT_011a946c;v658=DAT_011a9478;unk684=0.1f;}
+v634 = NiPoint3::UNIT_X; v640 = NiPoint3::UNIT_Y;
+    v64c = NiPoint3::UNIT_X; v658 = NiPoint3::UNIT_Y;
+    unk684 = 0.1f;
+}
 void NiXenonRenderer_InitToDefault();};
 
 
@@ -33319,193 +29718,9 @@ NiPixelData* ScrDX9Renderer::NiDX9Renderer_TakeScreenShot(const ScrRect* pkScree
     return pkPixelData;
 }
 
-extern "C" void _ReadWriteBarrier();
-struct Xf {
-    float m[3][3];
-    NiPoint3 t;
-    float scale;
-    __forceinline Xf() {}
-    __forceinline Xf(const Xf& other) { memcpy(this, &other, sizeof(Xf)); }
-    __forceinline Xf& operator=(const Xf& other) { memcpy(this, &other, sizeof(Xf)); return *this; }
-    void FUN_004b4880(Xf* out);
-    Xf operator*(const Xf& rhs) const;
-};
-struct BoneXform {
-    Xf xf;
-    int u34;
-    int u38;
-    int u3c;
-    int u40;
-    int u44;
-    int u48;
-};
-struct Skin8 { int a, b, c, d, e, f, g, h; };
-struct SkinNode {
-    Skin8 n0;
-    Skin8 n1;
-    Skin8 n2;
-    int n3;
-    int n4;
-    Xf world;
-};
-struct Geom {
-    int unk00;
-    int unk04;
-    int unk08;
-    Xf world;
-    BoneXform* boneData;
-    unsigned int boneCount;
-};
-struct SkinMatrixBlock {
-    int unk00;
-    int unk04;
-    Geom* geom;
-    int unk0c;
-    SkinNode* root;
-    SkinNode** bones;
-    const char* entry;
-    unsigned int count;
-    unsigned int rowsStored;
-    unsigned int capacity;
-    void* buffer;
-};
-struct ScaleSink {
-    virtual void v00(); virtual void v01(); virtual void v02(); virtual void v03();
-    virtual void v04(); virtual void v05(); virtual void v06(); virtual void v07();
-    virtual void v08(); virtual void v09(); virtual void v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23();
-    virtual void v24(); virtual void v25(); virtual void v26(); virtual void v27();
-    virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31();
-    virtual void v32(); virtual void v33(); virtual void v34(); virtual void v35();
-    virtual void v36(); virtual void v37(); virtual void v38(); virtual void v39();
-    virtual void v40(); virtual void v41(); virtual void v42(); virtual void v43();
-    virtual void v44(); virtual void v45(); virtual void v46(); virtual void v47();
-    virtual void v48(); virtual void v49(); virtual void v50(); virtual void v51();
-    virtual void v52(); virtual void v53(); virtual void v54(); virtual void v55();
-    virtual void v56(); virtual void v57(); virtual void v58(); virtual void v59();
-    virtual void v60(); virtual void v61();
-    virtual void v62(bool flag);
-};
-void* __cdecl NiAlignedAlloc(unsigned int count, unsigned int align);
-void __cdecl BuildWorldToSkinTransform(NiWorldToSkin_niconsolerenderer*, const NiTransform*, const NiPoint3*, float);
-void __cdecl FUN_00b71a40(NiWorldToSkin_niconsolerenderer* out, const Xf* xf, const NiPoint3* pt, float scale);
-extern double DAT_0106d508;
-extern float DAT_0106b9e0;
+#include "NiSkinMatrices.inl"
 
-// Updates the matrix buffer from per-bone transforms and reports whether a non-unit scale was detected.
-// @fnv 0x00e6fe30
-// src: COMMUNITY 0x00e6fe30
-// pdb: NiXenonRenderer::CalculateBoneMatrices | NiXenonRenderer.obj | retail, call graph (shared callers), low
-// pdb params: pkSkinInstance, kWorld, bTranspose, uiBoneMatrixRegisters, bPalettizedBones
-// pdb locals: iframeID, kSkinFromWorld, pkSkinData, uiCurrentAllocatedSize, uiNumStoredBoneMatrixRegisters, uiNumStoredBoneMatrices, ppkBones, uiNeededSize, pfBoneMatrices, kWorldFromSkinFromWorld, uiBones, pkBoneData, i, uiIndex, kBoneMatrix, pkD3DMat
-void __fastcall NiDX9Renderer_CalculateBoneMatrices(NiDX9Renderer* self, void*, SkinMatrixBlock* block, Xf* parent, bool transpose, unsigned int rows, bool skipExtra) {
-    const char* cur = block->entry;
-    if (cur == (*(NiD3DHLSLVertexShader**)self->_undescribed_8BC)->NiD3DHLSLVertexShader::GetEntryPoint() && rows == block->rowsStored)
-        return;
-
-    block->entry = (*(NiD3DHLSLVertexShader**)self->_undescribed_8BC)->NiD3DHLSLVertexShader::GetEntryPoint();
-
-
-    void* buffer;
-    Geom* geometry;
-    geometry = block->geom;
-    unsigned int boneCount = geometry->boneCount;
-    buffer = block->buffer;
-    unsigned int uiCapacity = block->capacity;
-    if (rows == 3)
-        transpose = true;
-
-    unsigned int need = (boneCount * rows) << 4;
-    if (need > uiCapacity) {
-        _NiAlignedFree(buffer);
-        buffer = NiAlignedAlloc(need, 0x10);
-        block->buffer = buffer;
-        block->capacity = need;
-    }
-    block->count = boneCount;
-    block->rowsStored = rows;
-
-    if (rows == 4 && boneCount > 0) {
-        float* m = (float*)buffer + 13;
-        unsigned int n = boneCount;
-        do {
-            if (transpose) {
-                m[1] = 0.0f;
-                m[0] = 0.0f;
-                m[-1] = 0.0f;
-            } else {
-                m[-2] = 0.0f;
-                m[-6] = 0.0f;
-                m[-10] = 0.0f;
-            }
-            m[2] = 1.0f;
-            m += 16;
-        } while (--n);
-    }
-
-    Xf t1;
-    Xf t2;
-    SkinNode* root = block->root;
-    root->world.FUN_004b4880(&t1);
-    Geom* current = block->geom;
-    t1 = *new (&t2) Xf(current->world * t1);
-    t2 = (*parent) * t1;
-
-    bool bNonUnitScale;
-    bNonUnitScale = false;
-    if (t1.scale < DAT_0106d508) {
-        if (t1.scale > 1.01f)
-            bNonUnitScale = true;
-    }
-
-    SkinNode** bones = block->bones;
-    BoneXform* pBoneData = geometry->boneData;
-    unsigned int i = 0;
-    if (boneCount > 0) {
-        float* __restrict p3 = (float*)buffer;
-        _ReadWriteBarrier();
-        NiWorldToSkin_niconsolerenderer* p4 = (NiWorldToSkin_niconsolerenderer*)p3;
-        BoneXform*  pBoneXform = pBoneData;
-        
-        p3 += 8;
-        do {
-            new (&t1) Xf(bones[i]->world * pBoneXform->xf);
-            if (bones[i]->world.scale < DAT_0106d508) {
-                if ((double)bones[i]->world.scale > 1.01f)
-                    bNonUnitScale = true;
-            }
-            if (!skipExtra)
-                t1 = t2 * t1;
-            if (rows == 4) {
-                if (transpose)
-                    BuildWorldToSkinTransform(p4, (const NiTransform*)&t1, &t1.t, t1.scale);
-                else
-                    FUN_00b71a40(p4, &t1, &t1.t, t1.scale);
-            } else {
-                p3[-8] = t1.m[0][0] * t1.scale;
-                p3[-4] = t1.m[1][0] * t1.scale;
-                p3[0] = t1.m[2][0] * t1.scale;
-                p3[-7] = t1.m[0][1] * t1.scale;
-                p3[-3] = t1.m[1][1] * t1.scale;
-                p3[1] = t1.m[2][1] * t1.scale;
-                p3[-6] = t1.m[0][2] * t1.scale;
-                p3[-2] = t1.m[1][2] * t1.scale;
-                p3[2] = t1.m[2][2] * t1.scale;
-                p3[-5] = t1.t.x - DAT_011f474c.x;
-                p3[-1] = t1.t.y - DAT_011f4750;
-                p3[3] = t1.t.z - DAT_011f4754;
-            }
-            ++i;
-            ++pBoneXform;
-            ++p4;
-            p3 += 12;
-        } while (i < boneCount);
-    }
-
-    ((ScaleSink*)self->pRenderState)->v62(bNonUnitScale);
-}
+#include "NiSkinRenderer.inl"
 
 
 struct SceneArg;

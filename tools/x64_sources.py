@@ -187,6 +187,10 @@ def port_namespace_allocators(source):
 
 def replace_layout_check(match):
     check = match[0]
+    # Explicit Win32 guards already exclude wider layouts. Keep the check
+    # in the generated source so a mismatched native field still fails.
+    if check.lstrip().startswith('static_assert(sizeof(void*) != 4 ||'):
+        return check
     if not re.search(LAYOUT_TOKEN, check) and not re.search(r'\(\(\w+\*\)0\)->', check):
         return check
     if check.lstrip().startswith('typedef') and '?' not in check:
@@ -383,16 +387,71 @@ def port_source(source, relative, arch='x64'):
     source = LAYOUT_MACRO.sub(replace_layout_macro, source)
     # These checks follow native pointer widths or compare two native views,
     # not a fixed x86 offset. Keep them active on both targets.
-    if relative not in ('include/BSShaderStage.h', 'src/bsshader/shadowlightshader.cpp',
-                        'include/ImageSpaceEffect.h', 'src/bsshader/imagespaceeffect.cpp',
+    if relative not in ('include/BSShaderStage.h', 'include/SpeedTreeLeafConstants.h', 'src/bsshader/shadowlightshader.cpp',
+                        'include/ImageSpaceEffect.h', 'include/ImageSpaceShader.h', 'src/bsshader/imagespaceeffect.cpp',
+                        'src/bsshader/imagespaceshaderparam_types_ImageSpaceShaderParam.h',
+                        'include/ImageSpaceBlurTable.h', 'src/bsshader/imagespaceeffectblur_decls.h',
+                        'include/ImageSpaceEffectParam.h', 'include/BSRenderedTexture.h', 'include/ImageSpaceTexture.h',
+                        'include/ImageSpaceEffectWaterFFT.h', 'src/bsshader/imagespacemanager.cpp',
                         'src/staging/blk_00e80000_o2.cpp',
                         'src/bsshader/shaderbuffer.cpp', 'src/bsshader/bsshader.cpp',
+                        'src/bsshader/distantlodshader.cpp',  # Program array bounds are guarded for Win32.
                         'src/gamebryo2.2/corelibs/niconsolerenderer/nid3dpass.cpp',
                         'src/gamebryo2.2/corelibs/niconsolerenderer/niconsoleshaderdeclaration.cpp',
-                        'src/gamebryo2.2/corelibs/niconsolerenderer/niconsolerenderer_rtm_variant.cpp',
+                        'include/NiGeometryGroup.h', 'include/NiCloningProcess.h', 'include/NiFloatKey.h',
+                        'include/NiTransformKeys.h', 'include/NiTrackStorage.h', 'include/NiTrackRecords.h',
+                        'src/staging/blk_00a20000_o2.cpp', 'src/staging/blk_00a20000_o2_noehsc_variant.cpp',
+                        'src/gamebryo2.2/corelibs/nimain/bsdismemberskininstance.cpp', 'include/NiSkinPartition.h',
+                        'src/gamebryo2.2/corelibs/niconsolerenderer/nidynamicgeometrygroup.cpp',
                         'src/bsshader/bsfadenode.cpp', 'src/bsshader/bsorderednode.cpp',
                         'src/bsshader/bsbatchrenderer.cpp', 'src/bsshader/bsshaderaccumulator.cpp',
+                        'include/BSBatchPassList.h', 'include/BSShaderAccumulator.h',
+                        'include/NiDirectionalLight.h', 'src/staging/blk_00ba0000_o2.cpp',
+                        'include/NiDynamicEffect.h', 'include/NiLight.h',
+                        'include/NiPointLight.h', 'include/NiSpotLight.h',
+                        'include/NiCamera.h', 'include/NiCollisionObject.h', 'include/NiCollisionData.h',
+                        'include/NiUnionBV.h',
+                        'include/NiSphereBV.h',
+                        'include/NiBox.h',
+                        'include/NiBoxBV.h',
+                        'include/NiOBBox.h', 'include/NiOBBRoot.h', 'include/NiOBBNode.h',
+                        'include/NiOBBContact.h', 'include/NiPick.h',
+                        'include/NiGeometryIterators.inl', 'include/NiTriangleAccess.inl',
+                        'include/NiMeshRTTI.inl', 'include/NiMeshStorage.inl', 'include/NiMeshViewers.inl',
+                        'include/NiMeshData.inl', 'include/NiMeshStream.inl', 'include/NiMeshEquality.inl',
+                        'include/NiTriBasedData.inl', 'include/NiShapeData.inl', 'include/NiStripData.inl',
+                        'include/NiDynamicShapeData.inl', 'include/NiDynamicStripData.inl',
+                        'include/NiShader.h', 'include/NiShaderBase.inl',
+                        'include/NiSkinWeights.inl', 'include/NiSkinData.inl', 'include/NiGeometryPrecache.inl',
+                        'include/NiGeometryTransform.inl', 'include/NiGeometryStream.inl',
+                        'include/NiD3DShaderState.inl', 'include/NiD3DXShader.inl',
+                        'include/NiShaderConstantMap.h', 'include/NiShaderConstantMapBase.inl',
+                        'src/gamebryo2.2/corelibs/niconsolerenderer/nid3dshaderconstantmap.cpp',
+                        'include/NiGeometryWorld.inl',
+                        'include/NiGeometryData.h', 'include/NiAdditionalGeometryData.h',
+                        'include/BSPackedAdditionalGeometryData.h',
+                        'src/gamebryo2.2/corelibs/nicollision/niobbleaf.cpp',
+                        'src/gamebryo2.2/corelibs/nicollision/nipick.cpp',
+                        'include/NiHalfSpaceBV.h',
+                        'include/NiCapsuleBV.h',
+                        'include/NiSegment.h',
+                        'include/NiTrigon.h',
+                        'include/NiSegmentQueries.h',
+                        'include/NiIntersector.h',
+                        'include/NiTriIntersector.h',
+                        'include/NiBoxIntersector.h',
+                        'include/NiCapsuleIntersector.h',
+                        'src/gamebryo2.2/corelibs/nicollision/nicollisiondata.cpp',
+                        'include/NiSkinBoneData.h', 'src/gamebryo2.2/corelibs/nimain/niskindata.cpp',
+                        'include/BSCoreMessage.h', 'include/MessageHandler.h',
+                        'src/gamebryo2.2/corelibs/nimain/nisortadjustnode.cpp',
+                        'src/staging/blk_00c40000_od.cpp',  # Win32 node comparison checks are explicitly guarded.
+                        'src/fallout_shared/teswater.cpp',
+                        'src/fallout_shared/distant terrain system/bgsdistantobjectblock.cpp',
                         'src/bsshader/lighting30shader_packet.h', 'src/bsshader/lighting30shader.h',
+                        'src/bsshader/lighting30shader.cpp', 'src/bsshader/bsdynamicshadow.h',
+                        'src/bsshader/tallgrassshaderproperty_decls.h', 'src/bsshader/tallgrassgroup.h',
+                        'src/bsshader/lighting30shader_lighting30_factory_types.h',
                         'src/bsshader/lighting30shader_property.h',
                         'include/BSScissorTriShape.h',
                         'include/BSRenderStateGroup.h', 'include/BSRenderStateGroupPool.h',
@@ -402,15 +461,22 @@ def port_source(source, relative, arch='x64'):
                         'src/bsshader/shadowscenenode.cpp',  # Win32 portal checks have an explicit _WIN64 guard.
                         'src/bsshader/bsshadermanager.cpp', 'src/bsshader/bsshaderlightingproperty.cpp',
                         'src/bsmenu/font.cpp', 'src/bsmenu/debugtext_ob1_variant.cpp',
+                        'include/NiLODNode.h',
+                        'include/NiScreenLODData.h',
+                        'include/NiSortAdjustNode.h',
                         'src/gamebryo2.2/corelibs/nimain/nirangeloddata.cpp',
                         'src/gamebryo2.2/corelibs/nimain/niproperty.cpp',
+                        'src/gamebryo2.2/corelibs/nimain/nipropertystate.cpp',
+                        'src/gamebryo2.2/corelibs/nimain/nishadeproperty.cpp',
                         'src/bsaudio/audio_sound_map.h', 'src/bsmenu/menu_storage.h',
                         'src/bscore/bs_string_map.h', 'include/NiUIntMap.inl', 'include/NiTMapStorage.inl',
                         'src/bscore/bs_pooled_pointer_list.h',
                         'src/bssystemutilities/console/bsawardssystemutility_console_decls.h',
                         'src/fallout/misc/saveload/bgssaveloadfile_types_BGSSaveLoadFile.h'):
         source = LAYOUT_STATIC_ASSERT.sub(replace_layout_check, source)
-    source = LAYOUT_TYPEDEF.sub(replace_layout_check, source)
+    # The packed float4 register layout has no pointer-width dependence.
+    if relative != 'include/NiPoint4.h':
+        source = LAYOUT_TYPEDEF.sub(replace_layout_check, source)
     source = LAYOUT_ENUM.sub(replace_layout_check, source)
     if relative == 'include/NiDX9RenderState.h':
         # This range includes live render-state data, not just padding.
@@ -438,7 +504,14 @@ def port_source(source, relative, arch='x64'):
     source = re.sub(r'\[\s*SA_(?:Pre|Post)\s*\([^]]*\)\s*\]', '', source)
     source = re.sub(r'\bextern\s*"C"(?=[A-Za-z_])', 'extern "C" ', source)
     source = re.sub(r'(?m)^([ \t]*)typedef\s+int\s+ptrdiff_t\s*;', r'\1typedef ::ptrdiff_t ptrdiff_t;', source)
-    source = SYSTEM_INCLUDE.sub(lambda m: '#pragma pack(push, 8)\n' + m[0] + '\n#pragma pack(pop)', source)
+    def pack_system_header(match):
+        # Native providers can already isolate SDK declarations from the
+        # game packing. Do not wrap an explicitly paired include twice.
+        if (source[:match.start()].endswith('#pragma pack(push, 8)\n') and
+                source.startswith('\n#pragma pack(pop)', match.end())):
+            return match[0]
+        return '#pragma pack(push, 8)\n' + match[0] + '\n#pragma pack(pop)'
+    source = SYSTEM_INCLUDE.sub(pack_system_header, source)
     source = port_namespace_allocators(source)
     source = port_startup(port_modern_dependencies(source, relative), relative)
     source = port_tasklets(source, relative)

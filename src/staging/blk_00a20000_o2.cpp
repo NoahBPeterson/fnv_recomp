@@ -1,3 +1,8 @@
+#include "../../include/NiFloatKey.h"
+#include "../../include/NiTrackStorage.h"
+#include "../../include/NiTransformKeys.h"
+#include <cstring>
+#include <initializer_list>
 extern int DAT_011f3d20;
 extern int DAT_011f3c90;
 extern int DAT_011f3c00;
@@ -210,17 +215,11 @@ void __cdecl NiTCBPosKey_SaveToStream(int stream, int pkKeys, unsigned int uiNum
     }
 }
 
-struct FUN_00a2cc10_T {
-    float f;
-    char c;
-};
-
 // @fnv 0x00a2cc10
-// src: GAMEBRYO_LIB 0x00a2cc10
-void __cdecl NiStepBoolKey_Copy(FUN_00a2cc10_T* dst, const FUN_00a2cc10_T* src)
+void __cdecl NiTrackSampling::CopyStepBool(void* dest, const void* source)
 {
-    dst->f = src->f;
-    dst->c = src->c;
+    // The three bytes following the Boolean are padding, not part of its value.
+    std::memmove(dest, source, sizeof(float) + sizeof(unsigned char));
 }
 
 // @fnv 0x00a2d1e0
@@ -260,72 +259,28 @@ void FUN_00a3ea40_cls::NiPathInterpolator_SetConstantVelocityData()
 void* _memmove(void* d, const void* s, unsigned int n);
 
 
-struct TCBKeyS {
-    float time;
-    PointStorage pos;
-    PointStorage in;
-    PointStorage out;
-    float extra[6];
-    ~TCBKeyS() {}
-    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
-    static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
-};
-bool FindKeyIndex(float t, TCBKeyS* keys, unsigned int count, unsigned int* idx, unsigned int stride);
-NiPoint3 GetKeyPosAtTime(float t, TCBKeyS* keys, int type, unsigned int count, unsigned int stride);
 void NiInterpScalar_AdjustBezier(float p0, float t0, float* tan0, float p1, float t1, float* tan1, float t, float p, float* a, float* b);
-void ComputeTCBKeyTangents(TCBKeyS* keys, unsigned int count, unsigned int stride);
 
 // @fnv 0x00a282a0
-// src: XBOX_RETAIL_PDB 0x00a282a0
-// pdb: NiBezPosKey::Insert | NiBezPosKey.obj | retail, object-file gap fill, high
-// pdb params: fTime, pkKeys, uiNumKeys
-// pdb locals: uiDestSize, uiInsertAt, pkBezPosKeys, pkNewKey, pkNewKeys, kPt, fLastTime, kCurrentValue, kNextIn, kLastValue, fCurrentTime, kCurrentIn, fNextTime, pkNextKey, pkLastKey, kCurrentOut, kNextValue, kLastOut
-bool NiBezPosKey_Insert(float fTime, TCBKeyS** pkKeys, unsigned int* uiNumKeys)
+bool __cdecl NiTrackSampling::InsertBezierPosition(float time, void** data, unsigned* count)
 {
-    TCBKeyS* old = *pkKeys;
-    unsigned int idx;
-    if (FindKeyIndex(fTime, old, *uiNumKeys, &idx, sizeof(TCBKeyS))) {
-    TCBKeyS* keys = new TCBKeyS[*uiNumKeys + 1];
-    _memmove(keys, old, idx * sizeof(TCBKeyS));
-    if (*uiNumKeys > idx)
-        _memmove(&keys[idx + 1], &old[idx], (*uiNumKeys - idx) * sizeof(TCBKeyS));
-    NiPoint3 v = GetKeyPosAtTime(fTime, old, 2, *uiNumKeys, sizeof(TCBKeyS));
-    TCBKeyS* cur = &keys[idx];
-    cur->time = fTime;
-    memcpy(&cur->pos, &v, sizeof(cur->pos));
-    *(unsigned int*)&cur->in.x = (unsigned int)_NiPoint3_ZERO;
-    *(unsigned int*)&cur->in.y = DAT_011f4270;
-    *(unsigned int*)&cur->in.z = DAT_011f4274;
-    *(unsigned int*)&cur->out.x = (unsigned int)_NiPoint3_ZERO;
-    *(unsigned int*)&cur->out.y = DAT_011f4270;
-    *(unsigned int*)&cur->out.z = DAT_011f4274;
-    if (idx != 0 && idx != *uiNumKeys) {
-        TCBKeyS* prev = &keys[idx - 1];
-        TCBKeyS* next = &keys[idx + 1];
-        float t0 = prev->time;
-        PointStorage p0 = prev->pos;
-        PointStorage tan0 = prev->out;
-        float t1 = next->time;
-        PointStorage p = cur->pos;
-        PointStorage p1 = next->pos;
-        PointStorage tan1 = next->in;
-        PointStorage a, b;
-        NiInterpScalar_AdjustBezier(p0.x, t0, &tan0.x, p1.x, t1, &tan1.x, fTime, p.x, &a.x, &b.x);
-        NiInterpScalar_AdjustBezier(p0.y, t0, &tan0.y, p1.y, t1, &tan1.y, fTime, p.y, &a.y, &b.y);
-        NiInterpScalar_AdjustBezier(p0.z, t0, &tan0.z, p1.z, t1, &tan1.z, fTime, p.z, &a.z, &b.z);
-        prev->out = tan0;
-        cur->in = a;
-        cur->out = b;
-        next->in = tan1;
-    }
-    ++*uiNumKeys;
-    if (old)
-        g_memoryManager.Deallocate((int*)old - 1);
-    *pkKeys = keys;
-    ComputeTCBKeyTangents(keys, *uiNumKeys, sizeof(TCBKeyS));
-    return true;
-    }
-    return false;
+    return InsertKey<BezierPositionKey>(time, data, count,
+        [=](BezierPositionKey* keys, unsigned i, const void* old, unsigned n) {
+            const auto value = Position(time, old, NiAnimationKey::BEZKEY, n, sizeof(BezierPositionKey));
+            auto& cur = keys[i];
+            cur.time = time;
+            cur.pos = {value.x, value.y, value.z};
+            cur.in = cur.out = {};
+            if (i && i < n) {
+                auto& prev = keys[i - 1];
+                auto& next = keys[i + 1];
+                for (auto axis : {&PointStorage::x, &PointStorage::y, &PointStorage::z}) {
+                    NiInterpScalar_AdjustBezier(prev.pos.*axis, prev.time, &(prev.out.*axis),
+                        next.pos.*axis, next.time, &(next.in.*axis), time, cur.pos.*axis,
+                        &(cur.in.*axis), &(cur.out.*axis));
+                }
+            }
+        }, FillBezierPosition);
 }
 
 extern "C" unsigned char DAT_011f367d;
@@ -399,29 +354,9 @@ void ControllerManagerStorage::ClearEntries()
 }
 
 // @fnv 0x00a2ae10
-void CopyFloatBlock(float* afDest, const float* afSource)
+void __cdecl NiTrackSampling::CopyTCBPosition(void* dest, const void* source)
 {
-    *afDest = *afSource;
-    *(int*)(afDest + 1) = *(int*)(afSource + 1);
-    *(int*)(afDest + 2) = *(int*)(afSource + 2);
-    *(int*)(afDest + 3) = *(int*)(afSource + 3);
-    afDest[4] = afSource[4];
-    afDest += 16;
-    afSource += 16;
-    afDest[-11] = afSource[-11];
-    afDest[-10] = afSource[-10];
-    *(int*)(afDest - 9) = *(int*)(afSource - 9);
-    *(int*)(afDest - 8) = *(int*)(afSource - 8);
-    *(int*)(afDest - 7) = *(int*)(afSource - 7);
-    *(int*)(afDest - 6) = *(int*)(afSource - 6);
-    *(int*)(afDest - 5) = *(int*)(afSource - 5);
-    *(int*)(afDest - 4) = *(int*)(afSource - 4);
-    *(int*)(afDest - 3) = *(int*)(afSource - 3);
-    *(int*)(afDest - 2) = *(int*)(afSource - 2);
-    *(int*)(afDest - 1) = *(int*)(afSource - 1);
-    *(int*)(afDest) = *(int*)(afSource);
-    *(int*)(afDest + 1) = *(int*)(afSource + 1);
-    *(int*)(afDest + 2) = *(int*)(afSource + 2);
+    std::memmove(dest, source, sizeof(TCBPositionKey));
 }
 
 struct FUN_00a29a70 {
@@ -458,9 +393,7 @@ void __cdecl IsLightEqual();
 void __cdecl NiTCBPosKey_Interpolate();
 void __cdecl ComputeInterpolatedPosition();
 void __cdecl NiTCBPosKey_InterpolateD2();
-void __cdecl NiTCBPosKey_FillDerivedVals();
 void __cdecl NiTCBPosKey_ComputeMaxCurvature();
-void __cdecl InsertBezPosKey();
 
 // Stores seven function pointers into seven global tables at the slot computed from a and b.
 // @fnv 0x00a2baa0
@@ -473,8 +406,8 @@ void __cdecl Object_SetKeyFunctionTables(int a, int b)
     *(void**)((int)&DAT_011f3c00 + idx) = (void*)ComputeInterpolatedPosition;
     *(void**)((int)&DAT_011f3b70 + idx) = (void*)NiTCBPosKey_InterpolateD2;
     *(void**)((int)&DAT_011f3ae0 + idx) = (void*)IsLightEqual;
-    *(void**)((int)&DAT_011f3780 + idx) = (void*)NiTCBPosKey_FillDerivedVals;
-    *(void**)((int)&DAT_011f3810 + idx) = (void*)InsertBezPosKey;
+    *(void**)((int)&DAT_011f3780 + idx) = (void*)NiTrackSampling::FillTCBPosition;
+    *(void**)((int)&DAT_011f3810 + idx) = (void*)NiTrackSampling::InsertTCBPosition;
 }
 
 struct FUN_00a2ceb0_cls {
@@ -601,8 +534,8 @@ void NiBezPosKey_RegisterSupportedFunctions(int eContent, int eType)
     *(void**)((char*)&DAT_011f3c00 + iVar1) = (void*)NiBezPosKey_InterpolateD1;
     *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)NiBezPosKey_InterpolateD2;
     *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)BezKeyEqual;
-    *(void**)((char*)&DAT_011f3780 + iVar1) = (void*)ComputeTCBKeyTangents;
-    *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)NiBezPosKey_Insert;
+    *(void**)((char*)&DAT_011f3780 + iVar1) = (void*)NiTrackSampling::FillBezierPosition;
+    *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)NiTrackSampling::InsertBezierPosition;
 }
 
 struct Helper { unsigned int a; char b; };
@@ -670,7 +603,6 @@ void __cdecl Object_ComputeValue_00a291e0();
 void __cdecl SelectKeyVec();
 void __cdecl NiStepPosKey_InterpolateD1();
 void __cdecl Object_AreDataEqual_Thunk();
-void __cdecl Object_CopyData_00a2d4a0();
 void __cdecl Object_DoNothing();
 extern unsigned int DAT_011f3d20;
 extern unsigned int DAT_011f3c90;
@@ -694,7 +626,7 @@ void NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers(int param_1, int param_
     *(void**)((char*)&DAT_011f3b70 + iVar1) = (void*)&Runtime_UpdateState_00a27470;
     *(void**)((char*)&DAT_011f3ae0 + iVar1) = (void*)&Object_AreDataEqual_Thunk;
     *(void**)((char*)&DAT_011f3780 + iVar1) = (void*)&Object_DoNothing;
-    *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)&Object_CopyData_00a2d4a0;
+    *(void**)((char*)&DAT_011f3810 + iVar1) = (void*)&NiTrackSampling::InsertStepPosition;
 }
 }  // namespace fnv_00a2d5b0
 
@@ -719,20 +651,13 @@ void* FUN_00a2e790_StandIn::DestroyFixedStringMap(unsigned char deleting)
     return this;
 }
 
-struct FUN_00a39120_cls {
-    float x, y, z, w;
-    NiQuaternion* ScaleFourComponents(NiQuaternion* out, float s);
-};
-
-// Multiplies x, y, z and w by s, stores the result in out via Set, and returns out.
 // @fnv 0x00a39120
 // src: GUESS 0x00a39120 (confidence: medium)
 // pdb: NiQuaternion::operator* | NiBlendAccumTransformInterpolator.obj | debug, call graph, medium
 // pdb params: c
-NiQuaternion* FUN_00a39120_cls::ScaleFourComponents(NiQuaternion* out, float afScale)
+NiQuaternion NiQuaternion::ScaleFourComponents(float scale) const
 {
-    out->SetValues(x * afScale, y * afScale, z * afScale, w * afScale);
-    return out;
+    return *this * scale;
 }
 
 struct FloatRecord_b5532
@@ -771,35 +696,15 @@ void __stdcall ApplyCallbackBackwards(char *pBase, int iStride, int nCount, Fn_0
     }
 }
 
-struct TempArrayElement
-{
-    void* a;
-    void* b;
-    void* c;
-    void* d;
-    ~TempArrayElement() {}
-    static void* operator new[](unsigned int size)
-    {
-        return g_memoryManager.Allocate(size);
-    }
-    static void operator delete[](void* p, unsigned int)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-// Allocates an array of TempArrayElement of the given count using the memory manager's operator new[].
 // @fnv 0x00a27040
-TempArrayElement* __cdecl AllocateTempArray(unsigned int count)
+void* __cdecl NiTrackSampling::AllocateBasicPosition(unsigned count)
 {
-    return new TempArrayElement[count];
+    return AllocateNumericKeys<LinearPositionKey>(count);
 }
 
 extern MemoryManager g_memoryManager;
 
 void* _memmove(void* d, const void* s, unsigned int n);
-struct TCBKeyS;
-bool FindKeyIndex(float t, TCBKeyS* keys, unsigned int count, unsigned int* idx, unsigned int stride);
 
 struct BezFloatKey {
     float time;
@@ -811,7 +716,6 @@ struct BezFloatKey {
     static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
 };
 
-float GenInterpFloat(float t, BezFloatKey* keys, int type, unsigned int count, unsigned int stride);
 void NiInterpScalar_AdjustBezier(float p0, float t0, float* tan0, float p1, float t1, float* tan1, float t, float p, float* a, float* b);
 
 // Inserts a new BezFloatKey at fTime into the key array, reallocating it, interpolating the value, and recomputing tangents for neighbouring keys.
@@ -821,7 +725,7 @@ bool Object_InsertBezierFloatKey(float fTime, BezFloatKey*& pkKeys, unsigned int
 {
     unsigned int uiInsertIndex;
     BezFloatKey* pkOld = pkKeys;
-    if (FindKeyIndex(fTime, (TCBKeyS*)pkOld, uiNumKeys, &uiInsertIndex, 16))
+    if (NiAnimationKey::FindKeyIndex(fTime, pkOld, uiNumKeys, uiInsertIndex, 16))
     {
 
     BezFloatKey* pkNewKeys = new BezFloatKey[uiNumKeys + 1];
@@ -830,7 +734,7 @@ bool Object_InsertBezierFloatKey(float fTime, BezFloatKey*& pkKeys, unsigned int
         _memmove((char*)pkNewKeys + uiInsertIndex * 16 + 16, (char*)pkOld + uiInsertIndex * 16,
                  (uiNumKeys - uiInsertIndex) * 16);
 
-    float fValue = GenInterpFloat(fTime, pkOld, 2, uiNumKeys, 16);
+    float fValue = NiFloatKey::GetValueAtTime(fTime, pkOld, NiAnimationKey::BEZKEY, uiNumKeys, 16);
     BezFloatKey* pkNew = (BezFloatKey*)((char*)pkNewKeys + uiInsertIndex * 16);
     pkNew->time = fTime;
     pkNew->value = fValue;
@@ -961,53 +865,10 @@ void __cdecl ApplyAnimToTarget(int a, AnimTarget* apTarget)
     apTarget->m_node.Apply(a);
 }
 
-struct FUN_00a27b60_tail {
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-};
-
-struct FUN_00a27b60_rec {
-    float m_f00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2C;
-    unsigned int unk30;
-};
-
-// Copies a 0x40-byte record from src to dst field by field, including a trailing three-word block.
 // @fnv 0x00a27b60
-// src: GAMEBRYO_LIB 0x00a27b60
-// pdb: NiPosKey::RegisterSupportedFunctions | NiPosKey.obj | debug, object-file run extension, low
-// pdb params: eContent, eType
-void __cdecl NiBezPosKey_Copy(FUN_00a27b60_rec* apDest, const FUN_00a27b60_rec* apSource)
+void __cdecl NiTrackSampling::CopyBezierPosition(void* dest, const void* source)
 {
-    apDest->m_f00 = apSource->m_f00;
-    apDest->unk04 = apSource->unk04;
-    apDest->unk08 = apSource->unk08;
-    apDest->unk0C = apSource->unk0C;
-    apDest->unk10 = apSource->unk10;
-    apDest->unk14 = apSource->unk14;
-    apDest->unk18 = apSource->unk18;
-    apDest->unk1C = apSource->unk1C;
-    apDest->unk20 = apSource->unk20;
-    apDest->unk24 = apSource->unk24;
-    apDest->unk28 = apSource->unk28;
-    apDest->unk2C = apSource->unk2C;
-    apDest->unk30 = apSource->unk30;
-    apDest = (FUN_00a27b60_rec*)((char*)apDest + 0x34);
-    apSource = (const FUN_00a27b60_rec*)((const char*)apSource + 0x34);
-    ((FUN_00a27b60_tail*)apDest)->unk00 = ((const FUN_00a27b60_tail*)apSource)->unk00;
-    ((FUN_00a27b60_tail*)apDest)->unk04 = ((const FUN_00a27b60_tail*)apSource)->unk04;
-    ((FUN_00a27b60_tail*)apDest)->unk08 = ((const FUN_00a27b60_tail*)apSource)->unk08;
+    std::memmove(dest, source, sizeof(BezierPositionKey));
 }
 
 struct A27BD0Point3 {
@@ -1051,37 +912,10 @@ struct DynamicMemoryAllocator {
 
 extern "C" DynamicMemoryAllocator DAT_011f6238;
 
-struct Elem64 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-
-    static void* operator new[](unsigned int aSize) { return DAT_011f6238.Allocate(aSize); }
-    static void operator delete[](void* apBlock) { DAT_011f6238.Free(apBlock); }
-    ~Elem64() {}
-};
-
-// Allocates an array of Elem64 elements using the custom allocator and returns the block pointer.
 // @fnv 0x00a27c40
-// pdb: NiBezPosKey::DeleteArray | NiBezPosKey.obj | debug, object-file run extension, low
-// pdb params: pkKeyArray
-// pdb locals: pkBezPosKeyArray
-void* AllocateElem64Array(unsigned int count)
+void* __cdecl NiTrackSampling::AllocateBezierPosition(unsigned count)
 {
-    return new Elem64[count];
+    return AllocateNumericKeys<BezierPositionKey>(count);
 }
 
 class A27C80Point3 {
@@ -1120,7 +954,7 @@ extern double DAT_01011590;
 // pdb: NiBezPosKey::InterpolateD1 | NiBezPosKey.obj | debug, upstream name already matches, high
 // pdb params: fTime, pKey0, pKey1, pResult
 // pdb locals: pBezKey0
-void __cdecl NiBezPosKey_InterpolateD1(float fTime, TCBKeyS* pKey0, unsigned int pKey1, PointStorage* pResult)
+void __cdecl NiBezPosKey_InterpolateD1(float fTime, BezierPositionKey* pKey0, unsigned int pKey1, PointStorage* pResult)
 {
     const float scaled = static_cast<float>(DAT_01021928 * fTime);
     PointStorage fromScaled = {pKey0->extra[3] * scaled, pKey0->extra[4] * scaled, pKey0->extra[5] * scaled};
@@ -1284,44 +1118,23 @@ void __cdecl Object_ProcessState_00a28720(void* a, void* b) {
         reinterpret_cast<char*>(b) + 4)->FUN_00a6e4a0(a);
 }
 
-extern "C" unsigned int DAT_011f366c;
-extern "C" unsigned int DAT_011f3670;
-extern "C" unsigned int DAT_011f3674;
-extern "C" unsigned int DAT_011f3678;
-void __cdecl FUN_00a28740(void* out, float t, void* keys, void* arg4, unsigned int n, unsigned int* pIdx, unsigned char stride);
-
-struct FUN_00a289b0_Vec4 {
-    unsigned int a, b, c, d;
-};
-
 // @fnv 0x00a289b0
-// pdb: NiRotKey::GenInterpDefault | NiRotKey.obj | retail, call graph (shared callers), medium
-// pdb params: fTime, pkKeys, eType, uiNumKeys, ucSize
-// pdb locals: uiLastIdx
-FUN_00a289b0_Vec4* __cdecl SampleKeyedVec4(FUN_00a289b0_Vec4* out, float fTime, char* keys, void* arg4, unsigned int count, unsigned char stride)
+// NiRotKey::GenInterpDefault. Clamp only outside the track, not on exact endpoints.
+NiQuaternion NiTrackSampling::Rotation(float time, const void* keys, NiAnimationKey::KeyType type,
+                                        unsigned count, unsigned char stride)
 {
-    if (count != 0) {
-        if (fTime < *(float*)keys) {
-            unsigned int* v = (unsigned int*)(keys + 4);
-            out->a = v[0];
-            out->b = v[1];
-            out->c = v[2];
-            out->d = v[3];
-            return out;
-        }
-        if (*(float*)(keys + (count - 1) * stride) < fTime) {
-            *out = *(FUN_00a289b0_Vec4*)(keys + (count - 1) * stride + 4);
-            return out;
-        }
-        unsigned int idx = 0;
-        FUN_00a28740(out, fTime, keys, arg4, count, &idx, stride);
-        return out;
-    }
-    out->a = DAT_011f366c;
-    out->b = DAT_011f3670;
-    out->c = DAT_011f3674;
-    out->d = DAT_011f3678;
-    return out;
+    if (!count)
+        return NiQuaternion::IDENTITY;
+    auto* first = static_cast<TimedRotationKey*>(const_cast<void*>(keys));
+    if (time < first->GetTime())
+        return first->m_kRotationValue;
+    auto* last = reinterpret_cast<const TimedRotationKey*>(
+        static_cast<const unsigned char*>(keys) + (count - 1) * stride);
+    if (time > last->GetTime())
+        return last->m_kRotationValue;
+
+    unsigned cursor = 0;
+    return TimedRotationKey::InterpolatePosition(time, first, type, count, cursor, stride);
 }
 
 struct Sub_a28 {
@@ -1346,23 +1159,10 @@ bool __cdecl Object_ProcessAndReturnValue_00a28a80(Obj_a28* apObjA, Obj_a28* apO
     return apObjA->m_kSub.Object_HasEqualFloatComponents(&apObjB->m_kSub);
 }
 
-struct Blk16 {
-    unsigned int m_00;
-    unsigned int m_04;
-    unsigned int m_08;
-    unsigned int m_0c;
-};
-struct Blk36 {
-    float m_00;
-    Blk16 m_04;
-    Blk16 m_14;
-};
-// Copies the m_00 float and the m_04 and m_14 blocks from src into dst.
 // @fnv 0x00a28d40
-void CopyBlk36(Blk36* dst, const Blk36* src) {
-    dst->m_00 = src->m_00;
-    dst->m_04 = src->m_04;
-    dst->m_14 = src->m_14;
+void __cdecl NiTrackSampling::CopyBezierRotation(void* dest, const void* source)
+{
+    std::memmove(dest, source, sizeof(BezierRotationKey));
 }
 
 struct SpawnTarget
@@ -1377,70 +1177,28 @@ void __cdecl CallSpawnTarget(float afValue, char* pBufferX, char* pBufferY, Spaw
     pTarget->Callee(afValue, pBufferX + 4, pBufferX + 0x14, pBufferY + 0x14, pBufferY + 4);
 }
 
-// Reconstruction of FUN_00a28dc0.
-//
-// The object is a fixed-size array of 36-byte key records:
-//   +0x00  quaternion q0   (16 bytes)
-//   +0x10  quaternion q1   (16 bytes)
-//   +0x20  float           ( 4 bytes)
-// The key array itself starts at obj+0x04 (obj+0x00 is a scalar header).
-
-struct FNVQuat {
-    float x;
-    float y;
-    float z;
-    float w;
+struct FNVQuat { float w, x, y, z; };
+struct BezierRotationRecord
+{
+    float time;
+    FNVQuat value, intermediate;
 };
-
-struct FNVKey {
-    FNVQuat q0;
-    FNVQuat q1;
-    float   e;
-};
-
-struct FNVAnim {
-    float   f00;
-    FNVKey  keys[64];
-};
-
-extern void  __cdecl NiRotKey_FillDerivedVals(FNVAnim* obj, unsigned int count, unsigned int ucSize);
+static_assert(sizeof(BezierRotationRecord) == 36, "Bezier rotation stride");
 extern FNVQuat* __cdecl NiQuaternion_Intermediate(FNVQuat* out, FNVQuat* a, FNVQuat* b, FNVQuat* c);
 
-// For count >= 2, calls FUN_00a28ab0 then fills each key's q1 with FUN_00a6dd50 results from neighbouring q0 values, clamping the ends.
 // @fnv 0x00a28dc0
-// src: GAMEBRYO_LIB 0x00a28dc0
-// pdb: NiBezRotKey::FillDerivedVals | NiBezRotKey.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys, ucSize
-// pdb locals: uiNumKeysM1, pkBezRotKeys, uiI
-void __cdecl NiBezRotKey_FillDerivedVals(FNVAnim* pkKeys, unsigned int uiNumKeys, unsigned int ucSize)
+void __cdecl NiTrackSampling::FillBezierRotation(void* data, unsigned count, unsigned char stride)
 {
-    if (uiNumKeys < 2) {
+    if (count < 2)
         return;
+    FillRotations(data, count, stride);
+    auto* keys = static_cast<BezierRotationRecord*>(data);
+    for (unsigned i = 0; i < count; ++i) {
+        auto* prev = &keys[i ? i - 1 : 0].value;
+        auto* next = &keys[i + 1 < count ? i + 1 : i].value;
+        FNVQuat result;
+        keys[i].intermediate = *NiQuaternion_Intermediate(&result, prev, &keys[i].value, next);
     }
-
-    NiRotKey_FillDerivedVals(pkKeys, uiNumKeys, ucSize);
-
-    FNVQuat qTmp;
-
-    // i == 0 : the "previous" key degenerates to the key itself.
-    FNVQuat* pResult0 = NiQuaternion_Intermediate(&qTmp, &pkKeys->keys[0].q0, &pkKeys->keys[0].q0, &pkKeys->keys[1].q0);
-    pkKeys->keys[0].q1 = *pResult0;
-
-    unsigned int last = uiNumKeys - 1;
-
-    if (last > 1) {
-        unsigned int n = last - 1;
-        FNVKey* p = &pkKeys->keys[1];
-        do {
-            FNVQuat* pResult1 = NiQuaternion_Intermediate(&qTmp, &p[-1].q0, &p->q0, &p[1].q0);
-            p->q1 = *pResult1;
-            p++;
-        } while (--n);
-    }
-
-    // i == count-1 : the "next" key degenerates to the key itself.
-    FNVQuat* pResult2 = NiQuaternion_Intermediate(&qTmp, &pkKeys->keys[uiNumKeys - 2].q0, &pkKeys->keys[last].q0, &pkKeys->keys[last].q0);
-    pkKeys->keys[last].q1 = *pResult2;
 }
 
 // The game class NiBound - a 16-byte bound (three position floats and a radius).
@@ -2273,23 +2031,10 @@ Elem* CreateInitializedElems(int x, unsigned auiCount)
 }
 }  // namespace fnv_00a2a5a0
 
-struct CopyTail12 {
-    unsigned int m_00;
-    unsigned int m_04;
-    unsigned int m_08;
-};
-
-struct CopyBlk16 {
-    float m_00;
-    CopyTail12 m_04;
-};
-
 // @fnv 0x00a2a7b0
-// src: GUESS 0x00a2a7b0 (confidence: low)
-void __cdecl Runtime_UpdateState_00a2a7b0(CopyBlk16* dst, const CopyBlk16* src)
+void __cdecl NiTrackSampling::CopyBasicPosition(void* dest, const void* source)
 {
-    dst->m_00 = src->m_00;
-    dst->m_04 = src->m_04;
+    std::memmove(dest, source, sizeof(LinearPositionKey));
 }
 
 class A2A890Point3 {
@@ -2335,48 +2080,21 @@ VertexRecord* __cdecl CreateVertexRecords(int v, unsigned int count)
 // MemoryManager and NiPoint3 are declared above.
 extern MemoryManager g_memoryManager;
 void* _memmove(void* d, const void* s, unsigned int n);
-struct TCBKeyS;
-bool FindKeyIndex(float t, TCBKeyS* keys, unsigned int count, unsigned int* idx, unsigned int stride);
-NiPoint3 GetKeyPosAtTime(float t, TCBKeyS* keys, int type, unsigned int count, unsigned int stride);
 
-// Linear position key: time + position (16 bytes).
-struct AnimKeyBase {
-    float time;
-    ~AnimKeyBase() throw() {}
-};
-struct LinPosKey : AnimKeyBase {
-    PointStorage pos;
-    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
-    static void operator delete[](void* p) { g_memoryManager.Deallocate(p); }
-};
-
-// Inserts a new linear position key at time t (value sampled from the existing curve).
-// Inserts a new LinPosKey at time t into the sorted key array, shifting existing keys and evaluating the position via GetKeyPosAtTime.
-// @fnv 0x00a2a940
-// pdb: NiLinPosKey::Insert | NiLinPosKey.obj | retail, object-file run extension, low
-// pdb params: fTime, pkKeys, uiNumKeys
-// pdb locals: pkLinPosKeys, uiDestSize, uiInsertAt, pkNewKey, pkNewKeys, kPt
-bool InsertLinPosKey(float t, LinPosKey** pKeys, unsigned int* pCount)
+static bool InsertSimplePosition(float time, void** data, unsigned* count, NiAnimationKey::KeyType type)
 {
-    LinPosKey* keys = *pKeys;
-    unsigned int idx;
-    if (FindKeyIndex(t, (TCBKeyS*)keys, *pCount, &idx, sizeof(LinPosKey))) {
-        LinPosKey* newKeys = new LinPosKey[*pCount + 1];
-        _memmove(newKeys, keys, idx * sizeof(LinPosKey));
-        if (*pCount > idx)
-            _memmove(&newKeys[idx + 1], &keys[idx], (*pCount - idx) * sizeof(LinPosKey));
-        NiPoint3 v = GetKeyPosAtTime(t, (TCBKeyS*)keys, 1, *pCount, sizeof(LinPosKey));
-        LinPosKey* k = &newKeys[idx];
-        k->time = t;
-        memcpy(&k->pos, &v, sizeof(k->pos));
-        ++*pCount;
-        // free the old array including its element-count cookie
-        if (keys)
-            g_memoryManager.Deallocate((unsigned int*)keys - 1);
-        *pKeys = newKeys;
-        return true;
-    }
-    return false;
+    return NiTrackSampling::InsertKey<LinearPositionKey>(time, data, count,
+        [=](LinearPositionKey* keys, unsigned i, const void* old, unsigned n) {
+            const auto value = NiTrackSampling::Position(time, old, type, n, sizeof(LinearPositionKey));
+            keys[i].time = time;
+            std::memcpy(&keys[i].pos, &value, sizeof(keys[i].pos));
+        });
+}
+
+// @fnv 0x00a2a940
+bool __cdecl NiTrackSampling::InsertLinearPosition(float time, void** data, unsigned* count)
+{
+    return InsertSimplePosition(time, data, count, NiAnimationKey::LINKEY);
 }
 
 struct FUN_00a6e330_StandIn {
@@ -2442,29 +2160,10 @@ bool __cdecl IsLightEqual(A2AE90Light* pkA, A2AE90Light* pkB)
         pkA->m_kLightVector.IsEqual(pkB->m_kLightVector);
 }
 
-// FNV candidate v2: AllocateBezierKeys (0x00a2af30, 61 bytes)
-// return new BezierKeyS[count]; with sizeof(element)=76 (0x4c), non-trivial dtor -> 4-byte cookie,
-// class-specific operator new[] inlining to g_memoryManager.Allocate(n).
-// MemoryManager, PointStorage, g_memoryManager and TCBKeyS are declared above;
-// element type must be 76 bytes, so it is a distinct type, not the packet's TCBKeyS.
-struct BezierKeyS {
-    float time;
-    PointStorage pos;
-    PointStorage in;
-    PointStorage out;
-    float extra[9];
-    ~BezierKeyS() {}
-    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
-    static void operator delete[](void* p, unsigned int) { g_memoryManager.Deallocate(p); }
-};
-
-// Allocates an array of count BezierKeyS objects using the memory manager and returns the pointer.
 // @fnv 0x00a2af30
-// pdb: NiTCBPosKey::DeleteArray | NiTCBPosKey.obj | debug, object-file run extension, low
-// pdb params: pkKeyArray
-// pdb locals: pkTCBPosKeyArray
-BezierKeyS* __cdecl AllocateBezierKeys(unsigned int count) {
-    return new BezierKeyS[count];
+void* __cdecl NiTrackSampling::AllocateTCBPosition(unsigned count)
+{
+    return AllocateNumericKeys<TCBPositionKey>(count);
 }
 
 struct S_00a2af70_V { float x, y, z; };
@@ -2690,33 +2389,10 @@ void* __cdecl AllocateElement76Array(int a1, unsigned int auiCount)
 }
 }  // namespace fnv_00a2bb00
 
-struct A2BBF0Quad {
-    int m_iA;
-    int m_iB;
-    int m_iC;
-    int m_iD;
-};
-
-struct A2BBF0Record {
-    float m_fTime;
-    A2BBF0Quad m_kControlPoint;
-    float m_fCoefficientA;
-    float m_fB;
-    float m_fC;
-    A2BBF0Quad m_kStartPoint;
-    A2BBF0Quad m_kEnd;
-};
-
 // @fnv 0x00a2bbf0
-// src: GAMEBRYO_LIB 0x00a2bbf0
-void NiTCBRotKey_Copy(A2BBF0Record* pkDst, const A2BBF0Record* pkSrc) {
-    pkDst->m_fTime = pkSrc->m_fTime;
-    pkDst->m_kControlPoint = pkSrc->m_kControlPoint;
-    pkDst->m_fCoefficientA = pkSrc->m_fCoefficientA;
-    pkDst->m_fB = pkSrc->m_fB;
-    pkDst->m_fC = pkSrc->m_fC;
-    pkDst->m_kStartPoint = pkSrc->m_kStartPoint;
-    pkDst->m_kEnd = pkSrc->m_kEnd;
+void __cdecl NiTrackSampling::CopyTCBRotation(void* dest, const void* source)
+{
+    std::memmove(dest, source, sizeof(TCBRotationKey));
 }
 
 namespace fnv_00a2bc60 {
@@ -2816,54 +2492,17 @@ void TCBRotKey::NiTCBRotKey_CalculateDVals(const TCBRotKey& pPrev, const TCBRotK
     m_kIncomingTangent = m_kRotationValue.Mul(TQuat::Exp(0.5f * (qLogPrev - qInTangent)));
 }
 
-struct Quad64
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    void NiTCBRotKey_CalculateDVals(void* pPrev, void* pNext);
-};
-
-void __cdecl NiRotKey_FillDerivedVals(void* a, unsigned int count, void* ucSize);
+static_assert(sizeof(TCBRotKey) == 64, "TCB rotation stride");
 
 // @fnv 0x00a2c130
-// src: GAMEBRYO_LIB 0x00a2c130
-// pdb: NiTCBRotKey::FillDerivedVals | NiTCBRotKey.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys, ucSize
-// pdb locals: uiNumKeysM1, pkTCBRotKeys, uiI
-void __cdecl NiTCBRotKey_FillDerivedVals(Quad64* pkKeys, unsigned int uiNumKeys, void* ucSize)
+void __cdecl NiTrackSampling::FillTCBRotation(void* data, unsigned count, unsigned char stride)
 {
-    if (uiNumKeys < 2)
+    if (count < 2)
         return;
-    NiRotKey_FillDerivedVals(pkKeys, uiNumKeys, ucSize);
-    pkKeys[0].NiTCBRotKey_CalculateDVals(pkKeys, &pkKeys[1]);
-    unsigned int n = uiNumKeys - 1;
-    if (n > 1)
-    {
-        Quad64* cur = pkKeys;
-        unsigned int k = n - 1;
-        do
-        {
-            Quad64* next = cur + 1;
-            next->NiTCBRotKey_CalculateDVals(cur, cur + 2);
-            cur = next;
-            k--;
-        } while (k != 0);
-    }
-    pkKeys[n].NiTCBRotKey_CalculateDVals(&pkKeys[uiNumKeys - 2], &pkKeys[n]);
+    FillRotations(data, count, stride);
+    auto* keys = static_cast<TCBRotKey*>(data);
+    for (unsigned i = 0; i < count; ++i)
+        keys[i].NiTCBRotKey_CalculateDVals(keys[i ? i - 1 : 0], keys[i + 1 < count ? i + 1 : i]);
 }
 
 
@@ -3647,22 +3286,10 @@ void Object_WriteEnabledFlags(A2CC60Stream* pkStream, A2CC60Entry* pkEntries, un
         WriteEnabledFlag(pkStream, &pkEntries[i]);
 }
 
-struct Arr8 {
-    float f;
-    char c;
-    ~Arr8() {}
-    __forceinline static void* operator new[](unsigned int n) {
-        return g_memoryManager.Allocate(n);
-    }
-    __forceinline static void operator delete[](void* p, unsigned int) {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-// Allocates an array of count Arr8 objects using the memory manager and returns the pointer.
 // @fnv 0x00a2cc90
-void* __cdecl AllocateArr8Array(unsigned int count) {
-    return new Arr8[count];
+void* __cdecl NiTrackSampling::AllocateStepBool(unsigned count)
+{
+    return AllocateNumericKeys<TrackBoolKey>(count);
 }
 
 struct FUN_00a2cf20_Payload
@@ -3725,7 +3352,6 @@ struct DynamicMemoryAllocator {
 
 extern "C" unsigned int DAT_011f6238;
 
-struct TCBKeyS;
 
 struct KeyPair8 {
     float time;
@@ -3735,8 +3361,6 @@ struct KeyPair8 {
     static void* operator new[](unsigned int aSize) { return reinterpret_cast<DynamicMemoryAllocator*>(&DAT_011f6238)->Game_DoHeapAlloc(aSize); }
 };
 
-bool FindKeyIndex(float t, TCBKeyS* keys, unsigned int count, unsigned int* idx, unsigned int stride);
-float GetValueAtTime(float t, TCBKeyS* keys, int type, unsigned int count, unsigned int stride);
 void* _memmove(void* d, const void* s, unsigned int n);
 
 // @fnv 0x00a2d260
@@ -3744,7 +3368,7 @@ bool InsertKeyPair(float afTime, KeyPair8** pKeys, unsigned int* pCount)
 {
     unsigned int idx;
     KeyPair8* data = *pKeys;
-    if (FindKeyIndex(afTime, (TCBKeyS*)data, *pCount, &idx, 8))
+    if (NiAnimationKey::FindKeyIndex(afTime, data, *pCount, idx, 8))
     {
         unsigned int newCount = *pCount + 1;
         KeyPair8* newData = new KeyPair8[newCount];
@@ -3755,7 +3379,7 @@ bool InsertKeyPair(float afTime, KeyPair8** pKeys, unsigned int* pCount)
             _memmove(newData + idx + 1, data + idx, (*pCount - idx) * 8);
         }
 
-        float v = GetValueAtTime(afTime, (TCBKeyS*)data, 5, *pCount, 8);
+        float v = NiFloatKey::GetValueAtTime(afTime, data, NiAnimationKey::STEPKEY, *pCount, 8);
         KeyPair8* item = &newData[idx];
         item->time = afTime;
         item->value = v;
@@ -4242,22 +3866,17 @@ void FUN_00a3a730_cls::NiParallelUpdateTaskManager_AddTask(int pkTask, int ePrio
 
 #include "../../include/NiMemObject.h"
 
-extern float DAT_0109a918;
 
 template <> inline NiPointer<NiFloatData>::NiPointer() { m_pObject = 0; }
 template <> inline NiPointer<NiFloatData>::~NiPointer() { if (m_pObject != 0) m_pObject->DecRefCount(); }
 inline NiFloatInterpolator::NiFloatInterpolator()
-    : NiKeyBasedInterpolator(), m_fFloatValue(DAT_0109a918), m_spFloatData(), m_uiLastIdx(0) {}
-inline void* __cdecl operator new(unsigned int, void* memory) throw() {
-    return memory;
-}
+    : NiKeyBasedInterpolator(), m_fFloatValue(INVALID_FLOAT), m_spFloatData(), m_uiLastIdx(0) {}
 // Allocates a NiFloatInterpolator via NiMemObject::operator new and placement-constructs it, returning null on allocation failure.
 // @fnv 0x00a3c570
-NiFloatInterpolator* __cdecl CreateNiFloatInterpolator() {
-    void* memory = NiMemObject::operator new(sizeof(NiFloatInterpolator));
-    if (memory)
-        return ::new (memory) NiFloatInterpolator;
-    return 0;
+NiObject* __cdecl NiFloatInterpolator::CreateObject()
+{
+    void* storage = NiMemObject::operator new(sizeof(NiFloatInterpolator));
+    return storage ? new (storage) NiFloatInterpolator : nullptr;
 }
 
 // @fnv 0x00a3d520
@@ -4577,25 +4196,24 @@ struct FloatKey {
 };
 
 void __cdecl FUN_00ec44d0(void* dst, const void* src, unsigned int count);
-float __cdecl GetValueAtTime(float t, TCBKeyS* keys, int type, unsigned int count, unsigned int stride);
 
 // @fnv 0x00a2a620
 // src: GUESS 0x00a2a620 (confidence: medium)
 // pdb: NiStepPosKey::Interpolate | NiStepPosKey.obj | debug, object-file run extension, low
 // pdb params: fTime, pkKey0, pkKey1, pvResult
 // pdb locals: pkPosKey1, pkPosKey0
-bool __cdecl Object_ConstructObject_00a2a620(float t, TCBKeyS** pKeys, unsigned int* puiCount)
+bool __cdecl Object_ConstructObject_00a2a620(float t, FloatKey** pKeys, unsigned int* puiCount)
 {
-    TCBKeyS* old = *pKeys;
+    FloatKey* old = *pKeys;
     unsigned int idx;
-    if (FindKeyIndex(t, old, *puiCount, &idx, 8)) {
+    if (NiAnimationKey::FindKeyIndex(t, old, *puiCount, idx, 8)) {
         unsigned int newCount = *puiCount + 1;
         FloatKey* dst = new FloatKey[newCount];
         FUN_00ec44d0(dst, old, idx * 8);
         if (*puiCount > idx) {
             FUN_00ec44d0(dst + idx + 1, (FloatKey*)old + idx, (*puiCount - idx) * 8);
         }
-        float v = GetValueAtTime(t, old, 1, *puiCount, 8);
+        float v = NiFloatKey::GetValueAtTime(t, old, NiAnimationKey::LINKEY, *puiCount, 8);
         FloatKey* key = &dst[idx];
         key->time = t;
         key->value = v;
@@ -4603,195 +4221,69 @@ bool __cdecl Object_ConstructObject_00a2a620(float t, TCBKeyS** pKeys, unsigned 
         if (old != 0) {
             g_memoryManager.Deallocate((char*)old - 4);
         }
-        *pKeys = (TCBKeyS*)dst;
+        *pKeys = dst;
         return true;
     }
     return false;
 }
 
-struct FUN_00a2ab10_Tail {
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-};
-
-struct FUN_00a2ab10_T {
-    float f00;
-    FUN_00a2ab10_Tail tail;
-};
-
-// Copies the float and the four-word tail from src into dst.
 // @fnv 0x00a2ab10
-// src: GUESS 0x00a2ab10 (confidence: high)
-void __cdecl Runtime_CopyFloatAndTail(FUN_00a2ab10_T* dst, const FUN_00a2ab10_T* src) {
-    dst->f00 = src->f00;
-    dst->tail = src->tail;
+void __cdecl NiTrackSampling::CopyFourComponentKey(void* dest, const void* source)
+{
+    static_assert(sizeof(BasicRotationKey) == sizeof(TrackColorKey), "shared four-component key width");
+    std::memmove(dest, source, sizeof(BasicRotationKey));
 }
-
-struct BezPosKey {
-    float time;
-    PointStorage pos;
-    PointStorage in;
-    PointStorage out;
-    PointStorage unk28;
-    PointStorage unk34;
-    PointStorage unk40;
-    ~BezPosKey() {}
-    static void* operator new[](unsigned int n) { return g_memoryManager.Allocate(n); }
-    static void operator delete[](void* p) { g_memoryManager.Deallocate(p); }
-};
-void BezSortKeys(BezPosKey* keys, unsigned int count, unsigned int stride);
 
 // @fnv 0x00a2b850
-// pdb: NiTCBPosKey::Insert | NiTCBPosKey.obj | retail, object-file run extension, low
-// pdb params: fTime, pkKeys, uiNumKeys
-// pdb locals: pkTCBPosKeys, uiDestSize, uiInsertAt, pkNewKey, pkNewKeys, kPt
-bool InsertBezPosKey(float t, BezPosKey** pKeys, unsigned int* puiCount) {
-    BezPosKey* oldKeys = *pKeys;
-    unsigned int idx;
-    if (FindKeyIndex(t, (TCBKeyS*)oldKeys, *puiCount, &idx, sizeof(BezPosKey))) {
-        BezPosKey* newKeys = new BezPosKey[*puiCount + 1];
-        _memmove(newKeys, oldKeys, idx * sizeof(BezPosKey));
-        if (*puiCount > idx)
-            _memmove(&newKeys[idx + 1], &oldKeys[idx], (*puiCount - idx) * sizeof(BezPosKey));
-        NiPoint3 pos = GetKeyPosAtTime(t, (TCBKeyS*)oldKeys, 3, *puiCount, sizeof(BezPosKey));
-        BezPosKey& key = newKeys[idx];
-        key.time = t;
-        memcpy(&key.pos, &pos, sizeof(key.pos));
-        key.in.x = 0.0f;
-        key.in.y = 0.0f;
-        key.in.z = 0.0f;
-        ++*puiCount;
-        if (oldKeys)
-            BezPosKey::operator delete[]((unsigned int*)oldKeys - 1);
-        *pKeys = newKeys;
-        BezSortKeys(newKeys, *puiCount, sizeof(BezPosKey));
-        return true;
-    }
-    return false;
+bool __cdecl NiTrackSampling::InsertTCBPosition(float time, void** data, unsigned* count)
+{
+    return InsertKey<TCBPositionKey>(time, data, count,
+        [=](TCBPositionKey* keys, unsigned i, const void* old, unsigned n) {
+            const auto value = Position(time, old, NiAnimationKey::TCBKEY, n, sizeof(TCBPositionKey));
+            keys[i].time = time;
+            keys[i].value = {value.x, value.y, value.z};
+            keys[i].tension = keys[i].continuity = keys[i].bias = 0.0f;
+        }, FillTCBPosition);
 }
-
-namespace fnv_00a2d4a0 {
-struct InsertPositionKey {
-    float time;
-    PointStorage position;
-    ~InsertPositionKey() {}
-    static void* operator new[](unsigned int bytes) { return g_memoryManager.Allocate(bytes); }
-};
-
-bool FindKeyIndex(float, InsertPositionKey*, unsigned int, unsigned int*, unsigned int);
-NiPoint3 GetKeyPosAtTime(float, InsertPositionKey*, int, unsigned int, unsigned int);
-void* FUN_00ec44d0(void*, const void*, unsigned int);
 
 // @fnv 0x00a2d4a0
-// src: GUESS 0x00a2d4a0 (confidence: low)
-// pdb: NiStepPosKey::Insert | NiStepPosKey.obj | retail, object-file run extension, low
-// pdb params: fTime, pkKeys, uiNumKeys
-// pdb locals: pkStepPosKeys, uiDestSize, uiInsertAt, pkNewKey, pkNewKeys, kPt
-bool Object_CopyData_00a2d4a0(float time, InsertPositionKey*& keys, unsigned int& count) {
-    InsertPositionKey* old = keys;
-    unsigned int index;
-    if (FindKeyIndex(time, old, count, &index, 16)) {
-        InsertPositionKey* pNewKeys = new InsertPositionKey[count + 1];
-        FUN_00ec44d0(pNewKeys, old, index * sizeof(InsertPositionKey));
-        if (count > index) {
-            FUN_00ec44d0(pNewKeys + index + 1, old + index, (count - index) * sizeof(InsertPositionKey));
-        }
-        NiPoint3 position = GetKeyPosAtTime(time, old, 5, count, 16);
-        InsertPositionKey* pInsertedKey = &pNewKeys[index];
-        pInsertedKey->time = time;
-        memcpy(&pInsertedKey->position, &position, sizeof(pInsertedKey->position));
-        count++;
-        if (old) {
-            g_memoryManager.Deallocate((char*)old - 4);
-        }
-        keys = pNewKeys;
-        return true;
-    }
-    return false;
+bool __cdecl NiTrackSampling::InsertStepPosition(float time, void** data, unsigned* count)
+{
+    return InsertSimplePosition(time, data, count, NiAnimationKey::STEPKEY);
 }
-}  // namespace fnv_00a2d4a0
 
 // Scans the keys for the first whose time is not less than fTime, storing its index in uiIndex and returning false on an exact time match.
 // @fnv 0x00a3d5d0
-// pdb: NiEulerRotKey::Initialize | NiAnimationKey.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiAnimationKey::OkayToInsert
-// pdb params: pkX, uiNumX, eTypeX, pkY, uiNumY, eTypeY, pkZ, uiNumZ, eTypeZ
-// pdb locals: i
-bool NiAnimationKey::FindKeyIndex(float fTime, NiAnimationKey* pkKeys, unsigned int uiNumKeys,
-    unsigned int& uiIndex, unsigned char ucKeySize)
+// NiAnimationKey::OkayToInsert. All key formats start with a float time.
+bool NiAnimationKey::FindKeyIndex(float time, const void* keys, unsigned count, unsigned& index,
+                                  unsigned char stride)
 {
-    bool bResult = true;
-    for (uiIndex = 0; uiIndex < uiNumKeys; uiIndex++) {
-        NiAnimationKey* pkKey = pkKeys->GetKeyPointerByIndex(uiIndex, ucKeySize);
-        if (pkKey->GetTime() < fTime)
-            continue;
-        if (!(pkKey->GetTime() > fTime))
-            bResult = false;
-        break;
+    const auto* bytes = static_cast<const unsigned char*>(keys);
+    for (index = 0; index < count; ++index) {
+        float current;
+        std::memcpy(&current, bytes + index * stride, sizeof(current));
+        if (!(current < time))
+            return current > time;
     }
-    return bResult;
+    return true;
 }
 
-extern "C" double DAT_01011590;
-extern "C" double DAT_01021928;
-
-// For each key after the first, computes two NiPoint3 tangent values from neighbouring positions scaled by DAT_01011590 and DAT_01021928 and stores them in the key.
 // @fnv 0x00a27ee0
-// pdb: NiBezPosKey::FillDerivedVals | NiBezPosKey.obj | debug, object-file gap fill, medium
-// pdb params: pkKeys, uiNumKeys, ucSize
-// pdb locals: pkBezPosKeys, uiI, pBez1, pBez0
-void ComputeTCBKeyTangents(TCBKeyS* keys, unsigned int count, unsigned int stride)
+void __cdecl NiTrackSampling::FillBezierPosition(void* data, unsigned count, unsigned char)
 {
-    int remaining = (int)count + -1;
-    if (remaining) {
-        float* p = &keys[1].pos.z;
-        double tcb = DAT_01011590;
-        double scale = DAT_01021928;
-        do {
-            PointStorage scaledOut;
-            scaledOut.x = p[-12] * tcb;
-            scaledOut.y = p[-11] * tcb;
-            scaledOut.z = p[-10] * tcb;
-            PointStorage nextInScaled;
-            nextInScaled.x = p[1] + scaledOut.x;
-            nextInScaled.y = *(volatile float*)(p + 2) + scaledOut.y;
-            nextInScaled.z = p[3] + scaledOut.z;
-            volatile PointStorage delta;
-            delta.x = p[-2] - p[-18];
-            delta.y = p[-1] - p[-17];
-            delta.z = p[0] - p[-16];
-            PointStorage scaledDelta;
-            scaledDelta.x = delta.x * scale;
-            scaledDelta.y = delta.y * scale;
-            scaledDelta.z = delta.z * scale;
-            PointStorage result;
-            result.x = scaledDelta.x - nextInScaled.x;
-            result.y = scaledDelta.y - nextInScaled.y;
-            result.z = scaledDelta.z - nextInScaled.z;
-            PointStorage& out = *(PointStorage*)(p - 9);
-            out = result;
-
-            volatile PointStorage deltaAgain;
-            deltaAgain.x = *(volatile float*)(p - 2) - p[-18];
-            deltaAgain.y = p[-1] - p[-17];
-            deltaAgain.z = p[0] - p[-16];
-            PointStorage scaledDeltaAgain;
-            scaledDeltaAgain.x = deltaAgain.x * tcb;
-            scaledDeltaAgain.y = deltaAgain.y * tcb;
-            scaledDeltaAgain.z = deltaAgain.z * tcb;
-            PointStorage nextInOut;
-            nextInOut.x = *(volatile float*)(p + 1) + p[-12];
-            nextInOut.y = *(volatile float*)(p + 2) + p[-11];
-            nextInOut.z = *(volatile float*)(p + 3) + p[-10];
-            PointStorage resultAgain;
-            resultAgain.x = nextInOut.x - scaledDeltaAgain.x;
-            resultAgain.y = nextInOut.y - scaledDeltaAgain.y;
-            resultAgain.z = nextInOut.z - scaledDeltaAgain.z;
-            *(PointStorage*)(p - 6) = resultAgain;
-            p += 16;
-        } while (--remaining);
+    auto* keys = static_cast<BezierPositionKey*>(data);
+    for (unsigned i = 1; i < count; ++i) {
+        auto& a = keys[i - 1];
+        const auto& b = keys[i];
+        unsigned axisIndex = 0;
+        for (auto axis : {&PointStorage::x, &PointStorage::y, &PointStorage::z}) {
+            const float delta = b.pos.*axis - a.pos.*axis;
+            const float out = a.out.*axis;
+            const float in = b.in.*axis;
+            a.extra[axisIndex] = 3.0f * delta - (in + 2.0f * out);
+            a.extra[3 + axisIndex] = (in + out) - 2.0f * delta;
+            ++axisIndex;
+        }
     }
 }
 
@@ -4941,13 +4433,10 @@ void NiStepPosKey_InterpolateD1(float fTime,const Key415& pKey0,const Key415& pK
  pResult = pKey0.value - pKey1.value;
 }
 
-struct FNVAnim;
-void __cdecl NiRotKey_FillDerivedVals(FNVAnim* object, unsigned int count, unsigned int ucSize);
 // @fnv 0x00a2d670
-// src: GUESS 0x00a2d670 (confidence: medium)
-void __cdecl NiRotKey_FillDerivedVals_Thunk(FNVAnim* object, unsigned int count, unsigned int flags)
+void __cdecl NiTrackSampling::FillLinearOrStepRotation(void* keys, unsigned count, unsigned char stride)
 {
-    NiRotKey_FillDerivedVals(object, count, flags);
+    NiTrackSampling::FillRotations(keys, count, stride);
 }
 
 bool Object_ProcessAndReturnValue_00a28a80(UHelper* a, UHelper* b);
@@ -5022,37 +4511,31 @@ void __cdecl Object_SetKeyFunctionTable(int eContent, int eType)
 }
 
 
-class TimedRotationKey {
-public:
-    void Fix(TimedRotationKey& prev) { if(NiQuaternion::Dot(m_kRotationValue,prev.m_kRotationValue)<0.0f) memcpy(&m_kRotationValue, &m_kRotationValue.Negate(), sizeof(m_kRotationValue)); }
-    float m_fTime;
-    NiQuaternion m_kRotationValue;
-    TimedRotationKey* GetKeyPointerByIndex(unsigned int uiIndex, unsigned char ucKeySize)
-    {
-        return (TimedRotationKey*)((char*)this + uiIndex * ucKeySize);
-    }
-};
-// Negates rotation quaternions whose dot product with the previous key is negative, then clamps each key's X component to [-1, 1].
 // @fnv 0x00a28ab0
-// src: GAMEBRYO_LIB 0x00a28ab0
-// pdb: NiRotKey::FillDerivedVals | NiRotKey.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys, ucSize
-// pdb locals: i, pkKey0, pkKey1, pkKey, fW
-void __cdecl NiRotKey_FillDerivedVals(TimedRotationKey* pkKeys, unsigned int uiNumKeys, unsigned char ucSize)
+// NiRotKey::FillDerivedVals for nonempty tracks. The next dot product uses the
+// sign-adjusted predecessor; clamping W must wait until the sign pass is over.
+void NiTrackSampling::FillRotations(void* keys, unsigned count, unsigned char stride)
 {
-    unsigned int ui;
-    for (ui = 0; ui < uiNumKeys - 1; ui++)
-    {
-        pkKeys->GetKeyPointerByIndex(ui + 1, ucSize)->Fix(*pkKeys->GetKeyPointerByIndex(ui, ucSize));
+    auto* bytes = static_cast<unsigned char*>(keys);
+    const auto value = [bytes, stride](unsigned i) {
+        return reinterpret_cast<NiQuaternion*>(bytes + i * stride + sizeof(float));
+    };
+    for (unsigned i = 1; i < count; ++i) {
+        NiQuaternion& q = *value(i);
+        if (NiQuaternion::Dot(q, *value(i - 1)) < 0.0f) {
+            const NiQuaternion negated = q.Negate();
+            q.m_fW = negated.m_fW;
+            q.m_fX = negated.m_fX;
+            q.m_fY = negated.m_fY;
+            q.m_fZ = negated.m_fZ;
+        }
     }
-    for (ui = 0; ui < uiNumKeys; ui++)
-    {
-        TimedRotationKey* pkKey = pkKeys->GetKeyPointerByIndex(ui, ucSize);
-        float fW = pkKey->m_kRotationValue.m_fW;
-        if (fW < -1.0f)
-            pkKey->m_kRotationValue.m_fW = -1.0f;
-        else if (fW > 1.0f)
-            pkKey->m_kRotationValue.m_fW = 1.0f;
+    for (unsigned i = 0; i < count; ++i) {
+        float& w = value(i)->m_fW;
+        if (w < -1.0f)
+            w = -1.0f;
+        else if (w > 1.0f)
+            w = 1.0f;
     }
 }
 
@@ -5227,28 +4710,12 @@ void __cdecl NiLinPosKey_Interpolate(float fTime, const S_00a2a7f0_Key* pKey0, c
     *pResult = pKey1->v * fTime + pFrom->v * *(float*)&pKey0;
 }
 
-struct A2B1D0Vec {
-    float x, y, z;
-    A2B1D0Vec() {}
-    A2B1D0Vec(float a, float b, float c) { x=a; y=b; z=c; }
-    A2B1D0Vec operator-(const A2B1D0Vec& v) const { A2B1D0Vec r; r.x=x-v.x; r.y=y-v.y; r.z=z-v.z; return r; }
-    A2B1D0Vec operator+(const A2B1D0Vec& v) const { return A2B1D0Vec(x+v.x,y+v.y,z+v.z); }
-    A2B1D0Vec operator*(float f) const { return A2B1D0Vec(x*f,y*f,z*f); }
-    A2B1D0Vec& operator*=(float f) { x*=f; y*=f; z*=f; return *this; }
-};
-struct A2B1D0Key {
-    float time;
-    A2B1D0Vec value;
-    float tension, continuity, bias;
-    A2B1D0Vec inTangent, outTangent;
-    void NiTCBPosKey_CalculateDVals(const A2B1D0Vec& ptSub1, const A2B1D0Vec& ptPlus1, float fPreLen, float fNextLen);
-};
 // @fnv 0x00a2b1d0
 // src: GAMEBRYO_LIB 0x00a2b1d0
 // pdb: NiTCBPosKey::CalculateDVals | NiTCBPosKey.obj | retail, upstream name already matches, high
 // pdb params: ptSub1, ptPlus1, fPreLen, fNextLen
 // pdb locals: homtomc, opc, diff2, omc, opb, diff1, omb, homt, fInv, homtopc
-void A2B1D0Key::NiTCBPosKey_CalculateDVals(const A2B1D0Vec& ptSub1, const A2B1D0Vec& ptPlus1, float fPreLen, float fNextLen) {
+void TCBPositionKey::NiTCBPosKey_CalculateDVals(const A2B1D0Vec& ptSub1, const A2B1D0Vec& ptPlus1, float fPreLen, float fNextLen) {
     A2B1D0Vec vDeltaPrev = value - ptSub1;
     A2B1D0Vec vDeltaNext = ptPlus1 - value;
     float plusBias = 1.0f + bias;
@@ -5272,80 +4739,33 @@ void A2B1D0Key::NiTCBPosKey_CalculateDVals(const A2B1D0Vec& ptSub1, const A2B1D0
 
 
 
-struct PositionSplineKey {
-    float m_fTime;
-    NiPoint3 m_kPositionValue;
-    float m_fValueX;
-    float m_fValueY;
-    float m_fValueZ;
-    NiPoint3 m_kForwardTangent;
-    NiPoint3 m_kBackwardTangent;
-    NiPoint3 m_kOutgoingTangent;
-    NiPoint3 m_kIncomingTangent;
-    void NiTCBPosKey_CalculateDVals(const NiPoint3& ptSub1, const NiPoint3& ptPlus1, float fPreLen, float fNextLen);
-};
-
-inline void Calc(PositionSplineKey& p, PositionSplineKey& c, PositionSplineKey& n) { c.NiTCBPosKey_CalculateDVals(p.m_kPositionValue,n.m_kPositionValue,c.m_fTime-p.m_fTime,n.m_fTime-c.m_fTime); }
-
-// Computes forward, backward, outgoing, and incoming tangents for each PositionSplineKey in a TCB spline of uiNumKeys keys.
 // @fnv 0x00a2b410
-// src: GAMEBRYO_LIB 0x00a2b410
-// pdb: NiTCBPosKey::FillDerivedVals | NiTCBPosKey.obj | retail, upstream name already matches, high
-// pdb params: pkKeys, uiNumKeys, ucSize
-// pdb locals: pkTCBPosKeys, uiNumKeysM1, i, uiNumKeysM2, pkTCBM, pkTCBP, pkTCBZ, pTCB0, pTCB1
-void __cdecl NiTCBPosKey_FillDerivedVals(PositionSplineKey* pkTCB, unsigned int uiNumKeys)
+void __cdecl NiTrackSampling::FillTCBPosition(void* data, unsigned count, unsigned char)
 {
-    unsigned int uiNumKeysM1 = uiNumKeys - 1;
-    if (uiNumKeys >= 2)
-    {
-        pkTCB[0].NiTCBPosKey_CalculateDVals(2.0f * pkTCB[0].m_kPositionValue - pkTCB[1].m_kPositionValue, pkTCB[1].m_kPositionValue, 1.0f, 1.0f);
-        for(unsigned ui=1; ui<uiNumKeysM1; ++ui) {
-            Calc(pkTCB[ui-1],pkTCB[ui],pkTCB[ui+1]);
-        }
-        unsigned int lastIndex=uiNumKeysM1;
-        unsigned int prevIndex=uiNumKeys-2;
-        pkTCB[lastIndex].NiTCBPosKey_CalculateDVals(pkTCB[prevIndex].m_kPositionValue, 2.0f*pkTCB[lastIndex].m_kPositionValue-pkTCB[prevIndex].m_kPositionValue,1.0f,1.0f);
-    }
-
-    PositionSplineKey* pkKey = pkTCB;
-    PositionSplineKey* pkNext = pkTCB+1;
-    for (unsigned int ui = 0; ui < uiNumKeysM1; ui++, pkKey++, pkNext++)
-    {
-        pkKey[0].m_kOutgoingTangent = 3.0f * (pkNext[0].m_kPositionValue - pkKey[0].m_kPositionValue)
-            - (2.0f * pkKey[0].m_kBackwardTangent + pkNext[0].m_kForwardTangent);
-        pkKey[0].m_kIncomingTangent = (pkKey[0].m_kBackwardTangent + pkNext[0].m_kForwardTangent)
-            - 2.0f * (pkNext[0].m_kPositionValue - pkKey[0].m_kPositionValue);
+    if (count < 2)
+        return;
+    auto* keys = static_cast<TCBPositionKey*>(data);
+    auto& first = keys[0];
+    first.NiTCBPosKey_CalculateDVals(first.value * 2 - keys[1].value, keys[1].value, 1, 1);
+    for (unsigned i = 1; i + 1 < count; ++i)
+        keys[i].NiTCBPosKey_CalculateDVals(keys[i - 1].value, keys[i + 1].value,
+            keys[i].time - keys[i - 1].time, keys[i + 1].time - keys[i].time);
+    auto& last = keys[count - 1];
+    const auto& prev = keys[count - 2].value;
+    last.NiTCBPosKey_CalculateDVals(prev, last.value * 2 - prev, 1, 1);
+    for (unsigned i = 1; i < count; ++i) {
+        auto& a = keys[i - 1];
+        auto& b = keys[i];
+        const auto delta = b.value - a.value;
+        a.quadratic = delta * 3 - (a.outTangent * 2 + b.inTangent);
+        a.cubic = (a.outTangent + b.inTangent) - delta * 2;
     }
 }
 
-struct ElemA2 {
-    float m_00, m_04, m_08, m_0c, m_10;
-    ~ElemA2() {}
-    static void* operator new[](unsigned int size) {
-        return g_memoryManager.Allocate(size);
-    }
-    static void* operator new[](unsigned int size, unsigned int& total) throw() {
-        total = size;
-        return 0;
-    }
-};
-typedef char ElemA2_size_check[sizeof(ElemA2) == 20 ? 1 : -1];
-extern "C" void __stdcall _vector_constructor_iterator(void*, unsigned int, unsigned int, void*);
-extern "C" void Clear();
-// Allocates a raw block for count ElemA2 items, writes the count at the front, and constructs the elements via _vector_constructor_iterator.
 // @fnv 0x00a2ced0
-// src: GUESS 0x00a2ced0 (confidence: low)
-void* __cdecl Runtime_AllocateStorage_00a2ced0(unsigned int count) {
-    unsigned int total;
-    new(total) ElemA2[count];
-    char* raw = (char*)g_memoryManager.Allocate(total);
-    if (raw) {
-        *(unsigned int*)raw = count;
-        ElemA2* result = (ElemA2*)(raw + 4);
-        _vector_constructor_iterator(result, 20, count, (void*)&Clear);
-        return result;
-    }
-    return 0;
+void* __cdecl NiTrackSampling::AllocateStepColor(unsigned count)
+{
+    return AllocateNumericKeys<TrackColorKey>(count);
 }
 
 struct FUN_00a2d470_Entry {
@@ -5365,19 +4785,6 @@ void __cdecl Runtime_ApplyAnimationsToTarget(int aiTarget, FUN_00a2d470_Entry* e
     for (unsigned int i = 0; i < count; i++) {
         ApplyAnimToTarget(aiTarget, &entries[i]);
     }
-}
-
-struct CloneableObj {
-    void BSMultiTargetTreadTransfController_CopyMembers(CloneableObj* pkDest, void* kCloning);
-    void FUN_00a6cfe0(CloneableObj* pObject, void* pData);
-};
-// @fnv 0x00a2f8a0
-// src: XBOX_PDB 0x00a2f8a0
-// pdb: BSMultiTargetTreadTransfController::CopyMembers | BSMultiTargetTreadTransfController.obj | debug, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void CloneableObj::BSMultiTargetTreadTransfController_CopyMembers(CloneableObj* pkDest, void* kCloning)
-{
-    FUN_00a6cfe0(pkDest, kCloning);
 }
 
 namespace sa359d0 {
@@ -5495,7 +4902,6 @@ void __cdecl NiTCBFloatKey_CalculateDVals(FUN_00a2c6a0_Key* result, float fValSu
 }
 
 namespace fnv_00a2aa50 {
-void __cdecl InsertLinPosKey();
 
 // Stores function pointers into KeyTables arrays indexed by content and type.
 // @fnv 0x00a2aa50
@@ -5510,49 +4916,14 @@ void NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int content, int type)
     KeyTables::DAT_011f3b70[content][type] = (void*)&Runtime_UpdateState_00a27470;
     KeyTables::DAT_011f3ae0[content][type] = (void*)&Object_AreDataEqual_Thunk;
     KeyTables::DAT_011f3780[content][type] = (void*)&Object_DoNothing;
-    KeyTables::DAT_011f3810[content][type] = (void*)&InsertLinPosKey;
+    KeyTables::DAT_011f3810[content][type] = (void*)&NiTrackSampling::InsertLinearPosition;
 }
 }  // namespace fnv_00a2aa50
 
-namespace LinearColorArrayDetail
-{
-struct ArrayElement : NiColorKey_K
-{
-    ArrayElement() throw() {}
-    ~ArrayElement() {}
-    static void* operator new[](unsigned int bytes, unsigned int& requested) throw()
-    {
-        requested = bytes;
-        return 0;
-    }
-};
-struct ArrayCookie
-{
-    unsigned int count;
-};
-}
-
-extern "C" void* __fastcall NiColorKey_Init(void* element);
-
-// Allocates a block of NiColorKey_K elements via g_memoryManager and constructs them with FUN_0052d160.
 // @fnv 0x00a2a1b0
-// src: GUESS 0x00a2a1b0 (confidence: low)
-NiColorKey_K* NiColorKey_K_AllocateStorage_00a2a1b0(unsigned int count)
+void* __cdecl NiTrackSampling::AllocateLinearColor(unsigned count)
 {
-    unsigned int requested;
-    new(requested) LinearColorArrayDetail::ArrayElement[count];
-    LinearColorArrayDetail::ArrayCookie* block =
-        static_cast<LinearColorArrayDetail::ArrayCookie*>(
-            g_memoryManager.Allocate(requested));
-    if (block)
-    {
-        block->count = count;
-        NiColorKey_K* result = reinterpret_cast<NiColorKey_K*>(block + 1);
-        _vector_constructor_iterator(result, sizeof(NiColorKey_K), count,
-            reinterpret_cast<void*>(&NiColorKey_Init));
-        return result;
-    }
-    return 0;
+    return AllocateNumericKeys<TrackColorKey>(count);
 }
 
 struct A2CC30_Shell {

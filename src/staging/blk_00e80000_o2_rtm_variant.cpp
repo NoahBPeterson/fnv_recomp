@@ -42,7 +42,6 @@ struct FUN_00e8aa40_Class {
     int __thiscall FUN_00e8aa40(bool flag);
 };
 void __stdcall Runtime_UpdateState_00e8b490(int* paiValues, int iFirst, int iSecond);
-void NiD3DShaderProgramFactory__SDMShutdown();
 extern "C" void __cdecl FUN_00e93400();
 extern MemoryManager g_memoryManager;
 extern bool DAT_0126f0d0;
@@ -252,9 +251,6 @@ struct FUN_00e936f0_Class {
     void* __thiscall FUN_00e936f0(bool b);
 };
 void __cdecl _NiFree(void* p);
-struct Program;
-extern Program* NiD3DShaderProgramFactory_ms_pkFactory; // src: XBOX_RETAIL_PDB 0x0126fa10 (old: DAT_0126fa10)
-void __cdecl NiD3DShaderProgramFactory_ReleasePixelShader(Program* pkShader);
 struct FUN_00e94070_Class {
     void* m_obj;
     char m_auiShapeKeys[0x48 - 4];
@@ -5198,8 +5194,6 @@ void __cdecl NiD3DShader_ShutdownPools();
 extern "C" void __cdecl ResetGlobalString();
 void __cdecl NiD3DTextureStageGroup_ShutdownPools();
 void __cdecl NiD3DShaderFactory__SDMShutdown();
-extern "C" void __cdecl NiD3DShaderProgramFactory_UnregisterShaderCreator(void*);
-extern "C" void __cdecl NiD3DShaderProgramCreator_SetD3DRenderer(void*);
 extern unsigned char DAT_0126fa00;
 extern NiD3DShaderProgramCreator* DAT_0126fa3c;
 
@@ -5211,10 +5205,10 @@ void __cdecl NiDX9RendererSDM_Shutdown()
     {
         DAT_0126fa00 = 0;
         ResetGlobalString();
-        void* p = DAT_0126fa3c;
+        auto p = DAT_0126fa3c;
         if (p)
         {
-            NiD3DShaderProgramFactory_UnregisterShaderCreator(p);
+            NiD3DShaderProgramFactory::UnregisterShaderCreator(p);
             if (DAT_0126fa3c)
                 delete DAT_0126fa3c;
         }
@@ -5222,7 +5216,7 @@ void __cdecl NiDX9RendererSDM_Shutdown()
         p = DAT_0126fa54;
         if (p)
         {
-            NiD3DShaderProgramFactory_UnregisterShaderCreator(p);
+            NiD3DShaderProgramFactory::UnregisterShaderCreator(p);
             if (DAT_0126fa54)
                 delete DAT_0126fa54;
         }
@@ -5230,13 +5224,13 @@ void __cdecl NiDX9RendererSDM_Shutdown()
         p = DAT_0126fa50;
         if (p)
         {
-            NiD3DShaderProgramFactory_UnregisterShaderCreator(p);
+            NiD3DShaderProgramFactory::UnregisterShaderCreator(p);
             if (DAT_0126fa50)
                 delete DAT_0126fa50;
         }
         DAT_0126fa50 = 0;
-        NiD3DShaderProgramCreator_SetD3DRenderer(0);
-        NiD3DShaderProgramFactory__SDMShutdown();
+        NiD3DShaderProgramCreator::SetD3DRenderer(nullptr);
+        NiD3DShaderProgramFactory::_SDMShutdown();
         NiD3DShaderFactory__SDMShutdown();
         DestroyBucketTable();
         NiD3DShader_ShutdownPools();

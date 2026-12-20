@@ -1,4 +1,5 @@
 #include "../../include/SettingT.h"
+#include "../../include/TESAnimationTime.h"
 #include "../../include/BSStringT.h"
 #include "../../include/hkVector4.h"
 #include "../../include/SETTING_VALUE.h"
@@ -134,6 +135,7 @@ enum FNV2062_WeaponSoundLevel;
 #include "../../include/NiObjectNET.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/NiUpdateData.h"
 #include "../../include/NonActorMagicCaster.h"
 #include "../../include/NiPoint3.h"
@@ -3264,7 +3266,7 @@ void FUN_005728c0_shell::TESObjectREFR_AddLight(bool abMagic)
                 if (((FormStub*)this)->_FNV_GetObjectReference()->_FNV_GetFormType() == 0x1e)
                     bdynamic = ((FormStub*)this)->_FNV_GetObjectReference()->GetDynamic();
             }
-            psslight = (SSLight*)static_cast<ShadowSceneNode*>(NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0))->GetShadowSceneLight(
+            psslight = (SSLight*)static_cast<ShadowSceneNode*>(NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0))->AddLight(
                 (NiLight*)(const char*)*lightPtr, bdynamic);
         }
     }
@@ -7412,10 +7414,6 @@ struct PropHelper
 {
     void* GetProperty(unsigned int);
 };
-struct Fake_FUN_004a2020
-{
-    bool GetFlag(unsigned int) const;
-};
 using ::NiObjectNET;
 struct NiNodeHelper
 {
@@ -7433,7 +7431,7 @@ bool FindEmittanceProperty(NiAVObject* apObj)
     bool bfound = false;
     if (apObj)
     {
-        Fake_FUN_004a2020* pprop = (Fake_FUN_004a2020*)((PropHelper*)apObj)->GetProperty(NiShadeProperty_GetType());
+        auto* pprop = static_cast<BSShaderProperty*>(reinterpret_cast<PropHelper*>(apObj)->GetProperty(NiShadeProperty_GetType()));
         if (pprop && pprop->GetFlag(0x1d))
         {
             bfound = true;
@@ -10624,16 +10622,6 @@ struct RefA
 {
     NiAVObject* GetReferenceType();
 };
-struct UpdData
-{
-    float fTime;
-    bool m_bUpdateEnabled;
-    bool m_bRender;
-    bool m_bInterpolate;
-    bool m_bTimeToDie;
-    bool m_bVisible;
-    void NiUpdateData(float, bool, bool);
-};
 struct FUN_005672c0_shell
 {
     void TESObjectREFR_EndSequence(BSAnimGroupSequence*);
@@ -10660,7 +10648,6 @@ bool FUN_00563d80_shell::TESObjectREFR_SetSequencePosition(NiControllerManager* 
         if (pSequence && !FUN_00ec6da0(((SeqObj*)pSequence)->GetName(), apSequence))
         {
             float foffset;
-            UpdData UpdateData;
             float fkeyTime;
             apManager->DeactivateAllSequences(0.0f);
             ((TaskQueueInterface*)apManager)->QueueReferenceStateTask(true);
@@ -10680,8 +10667,8 @@ bool FUN_00563d80_shell::TESObjectREFR_SetSequencePosition(NiControllerManager* 
             }
             (FNV2062_NiControllerSequence_FUN_0098adb0)(pSequence, foffset);
             bhkNiCollisionObject_ResetSim((NiNode*)pobj3D, true);
-            UpdateData.NiUpdateData(fkeyTime, true, false);
-            ((NiNode*)pobj3D)->Update(*(NiUpdateData*)&UpdateData);
+            NiUpdateData UpdateData(fkeyTime, true, false);
+            ((NiNode*)pobj3D)->Update(UpdateData);
             ((FUN_005672c0_shell*)this)->TESObjectREFR_EndSequence(pSequence);
             apManager->StopSequence(pSequence, 0.0f);
             ((TaskQueueInterface*)apManager)->QueueReferenceStateTask(false);
@@ -14085,7 +14072,6 @@ struct AnimationInterpolatorNode
 using ::BGSSaveGameBuffer;
 
 
-float DAT_011c3c08;
 
 // Writes each valid idle state's name and value to the save buffer, then writes the saved count and the original count.
 // @fnv 0x00563f30
@@ -14099,7 +14085,7 @@ void TESObjectREFR_SaveControllerManagerBGS(AnimationInterpolatorNode* apManager
     unsigned int savedCount;
 
     if (afTime == -1.0)
-        afTime = DAT_011c3c08;
+        afTime = g_cellAnimationTime;
 
     savedCount = 0;
     count = apSaveGameBuffer->StartVariableSizedValue();
@@ -14886,7 +14872,7 @@ NiPoint3* TESRecipe::TESObjectREFR_GetDeltaForAngle(NiPoint3* result, float angl
     (FNV2062_ThreeByThreeMatrix_FUN_004a0c90)((NiMatrix3*)&matrix, d);
 
     *reinterpret_cast<NiPoint3*>(m) = reinterpret_cast<const NiPoint3&>(((const NiMatrix3*)matrix)->operator*(*reinterpret_cast<const NiPoint3*>(m)));
-    reinterpret_cast<NiPoint3*>(m)->ComputeMagnitude();
+    reinterpret_cast<NiPoint3*>(m)->Unitize_004a0c10();
 
     *reinterpret_cast<NiPoint3*>(result) = *reinterpret_cast<const NiPoint3*>(m);
     return result;
@@ -18226,7 +18212,7 @@ void NiNode_SetWireframe(TESObjectREFR* refr)
     if (refr)
     {
         BSShaderNoLightingProperty* node = new BSShaderNoLightingProperty();
-        node->BSShaderProperty_SetFlag(0x30, 1);
+        node->SetFlag(0x30, true);
         ((NiAVObject*)refr)->AttachProperty(node);
         FUN_00b57e30(refr, 0, 0);
     }
@@ -19326,7 +19312,6 @@ struct XNode
     void SetRotate_0043fa80(const XM3&);
     XExtra* GetExtraData(const NiFixedString&);
     void BSFadeNode_SetUserData(void*);
-    void NiAVObject_SetScale(float);
 };
 struct XPlayer
 {
@@ -19511,7 +19496,7 @@ XNode* XRef::MagicProjectile_Load3D(int abBackgroundLoading)
             }
             node->BSFadeNode_SetUserData(this);
             TESObjectREFR_InitAnimation();
-            node->NiAVObject_SetScale(GetScale());
+            reinterpret_cast<::NiAVObject*>(node)->NiAVObject_SetScale(GetScale());
         }
     }
     return node;
@@ -24187,7 +24172,6 @@ void FNV_0055f970::TESObjectREFR_ResetAttachedAnimation()
 
 namespace fnv_0055fe70 {
 extern TESSaveLoadGame* g_TESSaveLoadGame;
-extern float DAT_011c3c08;
 
 struct ControllerSequence : public Idle_008b2010
 {
@@ -24203,7 +24187,7 @@ struct ControllerSequence : public Idle_008b2010
 void __cdecl TESObjectREFR_SaveControllerManager(AnimationInterpolatorNode* apManager, float afTime)
 {
     if (afTime == -1.0)
-        afTime = DAT_011c3c08;
+        afTime = g_cellAnimationTime;
     unsigned short count = 0;
     unsigned short* aPCount = g_TESSaveLoadGame->ReserveCount();
     g_TESSaveLoadGame->TESSaveLoadGame_SaveGameDataOLD(&count, 2);
@@ -25401,7 +25385,6 @@ struct Node79
     virtual void Update(const Update79&, int);
     Controller79* NiObjectNET_GetControllers();
     void NiAVObject_Update(const Update79&);
-    Node79* NiObjectNET_GetController(void*);
     void NiTimeController_SetComputeScaledTime(int);
 };
 struct ModelList79
@@ -26124,7 +26107,6 @@ struct Actor79
     void TESObjectREFR_InitAnimation();
 };
 extern Actor79* DAT_011dea3c;
-extern int DAT_011f36bc;
 extern const char* DAT_011977d8;
 extern const char* DAT_01197820;
 struct Type79
@@ -26381,7 +26363,8 @@ void Actor79::TESObjectREFR_InitAnimation()
         }
         if (IsDead() && actor19 && actor19->FUN_00566950() && DAT_011ddf38->IsLoading())
             actor19->FUN_008d8520()->Equip(actor19->IsWeaponDrawn(), biped5, actor19->Actor_GetAnimation(), actor19);
-        Node79* extra36 = root1->NiObjectNET_GetController(&DAT_011f36bc);
+        auto* extra36 = reinterpret_cast<Node79*>(
+            reinterpret_cast<NiAVObject*>(root1)->GetController(&NiControllerTypes::MultiTargetTransform));
         if (extra36)
         {
             Node79* collision = extra36;
@@ -27742,7 +27725,6 @@ struct TargetNode : public TargetObj
     static void operator delete(void*, unsigned int);
     void SetName(const NiFixedString&);
     void RemoveAllChildren();
-    void UpdateProperties();
     void Update(const NiUpdateData&);
     void* p0;
     void* p1;
@@ -27870,7 +27852,7 @@ void TargetRef::TESObjectREFR_DrawActivateRefLink(bool abDraw)
 
             if (bUpdated4)
             {
-                pRootNode9->UpdateProperties();
+                reinterpret_cast<NiAVObject*>(pRootNode9)->UpdateProperties();
                 NiUpdateData updateData7(0.0f, false, false);
                 pRootNode9->Update(updateData7);
             }
@@ -28209,8 +28191,6 @@ struct Scene
     void NiAVObject_Update(const Update&);
     WorldPosition* NiAVObject_GetWorldBound();
     void BSFadeNode_SetUserData(Reference*);
-    void NiAVObject_SetScale(float);
-    void UpdateProperties();
 };
 struct ScenePointer
 {
@@ -29118,7 +29098,7 @@ Scene* Reference::TESObjectREFR_Load3D(unsigned char abBackgroundLoading)
                     actorBaseSlot14 = BGSSaveFormBuffer_GetForm();
                 if (FUN_00568e50() && FUN_00568e50()->DoorTeleportData_GetTeleportCell())
                     FUN_00568e50()->DoorTeleportData_GetTeleportCell()->TESObjectCELL_SetLowestProcessToMiddleLow(1);
-                scene.Modelloader_GetReferencedThis()->NiAVObject_SetScale(TESObjectREFR_GetScale_00567400());
+                reinterpret_cast<::NiAVObject*>(scene.Modelloader_GetReferencedThis())->NiAVObject_SetScale(TESObjectREFR_GetScale_00567400());
                 TESObjectREFR_InitAnimation();
                 if (IsActor() && base->FUN_00401170() == 42)
                 {
@@ -29127,7 +29107,7 @@ Scene* Reference::TESObjectREFR_Load3D(unsigned char abBackgroundLoading)
                         body->SetFlag(IsDead(0), 1);
                     base->TESNPC_FixNPCNormals(this);
                 }
-                scene.Modelloader_GetReferencedThis()->UpdateProperties();
+                reinterpret_cast<NiAVObject*>(scene.Modelloader_GetReferencedThis())->UpdateProperties();
                 if (IsActor())
                 {
                     Reference* actor = this;
@@ -34185,7 +34165,6 @@ struct Obj57x
     unsigned int count();
     Obj57x* child(unsigned int);
     Bound57& bound();
-    float scale();
     Multi57* multi();
 };
 extern int g_01202e74;
@@ -34257,7 +34236,7 @@ bool Worker57::TESObjectREFR_UpdateMultiboundShapeTransformsRecursive(Obj57x* ap
         if (ba)
             i = ba->bound().point();
         b->SetGridPosition(*(const NiPoint3*)&i);
-        e *= l->scale();
+        e *= reinterpret_cast<::NiAVObject*>(l)->GetWorldScale();
         if (f)
             f->setExtent(e);
         if (q)
@@ -35604,9 +35583,7 @@ struct CopyNode
     void NiAVObject_SetTranslate(const NiPoint3*);
     void SetRotate_0043fa80(const Matrix*);
     void NiAVObject_Update(NiUpdateData&);
-    void NiAVObject_SetScale(float);
     CopyNode* NiAVObject_GetParent();
-    void UpdateProperties();
     CopyNode* CombatController_GetTarget();
     int FUN_008d8520();
     Property* FUN_00a59d30(int);
@@ -36046,7 +36023,7 @@ void Ref::TESObjectREFR_Copy(TESForm* apCopy)
             CopyNode* object = loadNode(false);
             object->NiAVObject_SetTranslate(position());
             object->SetRotate_0043fa80(&TESObjectREFR_GetOrientation());
-            object->NiAVObject_SetScale(TESObjectREFR_GetScale_00567400());
+            reinterpret_cast<::NiAVObject*>(object)->NiAVObject_SetScale(TESObjectREFR_GetScale_00567400());
             if (pSource->node()->NiAVObject_GetParent())
                 pSource->node()->NiAVObject_GetParent()->attach(object, true);
         }
@@ -36059,7 +36036,7 @@ void Ref::TESObjectREFR_Copy(TESForm* apCopy)
         bhkNiCollisionObject_ResetSim(node(), true);
         NiUpdateData update(0.0f, false, false);
         node()->NiAVObject_Update(update);
-        node()->UpdateProperties();
+        reinterpret_cast<NiAVObject*>(node())->UpdateProperties();
     }
     else
         SetCopyNodeReference(0, true);
@@ -37632,7 +37609,6 @@ int BSstrcmp(const char*, const char*);
 bool HasParticleSystem(NiAVObject*);
 void bhkNiCollisionObject_ResetSim(NiAVObject*, bool);
 
-extern float DAT_011c3c08;
 
 // Reads package names from buf, matches them against mgr's packages, updates each with time, and force-updates the referenced NiAVObject.
 // @fnv 0x00564010
@@ -37642,7 +37618,7 @@ extern float DAT_011c3c08;
 void UpdatePackagesFromBuffer(Mgr* apManager, Buf* apLoadGameBuffer, float afTime)
 {
     if (afTime == -1.0)
-        afTime = DAT_011c3c08;
+        afTime = g_cellAnimationTime;
     unsigned int i = apLoadGameBuffer->FUN_00864a60();
     if (apManager)
     {
@@ -37892,9 +37868,6 @@ class AnimIdle;
 namespace fnv_00567490 {
 using ::NiUpdateData;
 using ::NiAVObject;
-extern void FNV2062_NiAVObject_FUN_00440490_target();
-#undef FNV2062_NiAVObject_FUN_00440490
-#define FNV2062_NiAVObject_FUN_00440490 ((void (__thiscall *)(NiAVObject*, float))FNV2062_NiAVObject_FUN_00440490_target)
 struct FormType
 {
     int FUN_00401170();
@@ -38659,7 +38632,7 @@ void ScaleReference::TESObjectREFR_SetScale(float newscale)
         node1 = g_thePlayer->PlayerCharacter_Get3D_00950bb0(true);
         if (node1)
         {
-            (FNV2062_NiAVObject_FUN_00440490)(node1, newscale);
+            node1->NiAVObject_SetScale(newscale);
             NiUpdateData update(0.0f, false, false);
             node1->Update(update);
         }
@@ -38671,7 +38644,7 @@ void ScaleReference::TESObjectREFR_SetScale(float newscale)
     }
     if (node1)
     {
-        (FNV2062_NiAVObject_FUN_00440490)(node1, newscale);
+        node1->NiAVObject_SetScale(newscale);
         NiUpdateData update(0.0f, false, false);
         node1->Update(update);
         if (IsActor())
@@ -39989,15 +39962,6 @@ struct BoundBox
     BoundBox();
 };
 
-struct UpdateParams
-{
-    UpdateParams(float fTime, int iArg0, int iArg1);
-
-    float m_fTime;
-    int m_iArg0;
-    int m_iArg1;
-};
-
 struct HeapObject
 {
     static void* operator new(unsigned int uiSize);
@@ -40249,8 +40213,8 @@ void Actor::TESObjectREFR_InitHavokForCollisionObject()
         hkVector4 m_kPoint2;
         TESObjectREFR_SetScale(1.0f);
         GetNiNode()->NiAVObject_SetScale(1.0f);
-        UpdateParams kParams(0.0f, 0, 0);
-        GetNiNode()->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(kParams));
+        NiUpdateData kParams(0.0f, false, false);
+        GetNiNode()->Update(kParams);
         BoundBox kBound;
         kBound.m_kBoundsBox = TESObjectREFR_GetOrientation();
         reinterpret_cast<NiPoint3&>(kBound.m_kCenter) = reinterpret_cast<const NiPoint3&>(*static_cast<const Actor*>(this)->GetPos());
@@ -45633,7 +45597,6 @@ TESObjectREFR* EnableParentRef::TESObjectREFR_GetEnableStateParent()
     return BSFile_GetDevice()->ExtraDataList_GetEnableStateParent();
 }
 
-extern float DAT_011c3c08;
 
 struct AnimGroupInfo_011977d8
 {
@@ -45724,7 +45687,7 @@ void __cdecl TESObjectREFR_LoadControllerManager(AnimationInterpolatorNode* apCo
         char buf[0x104];
 
         if (f == -1.0)
-            f = DAT_011c3c08;
+            f = g_cellAnimationTime;
         ((FUN_008579e0_shell*)g_TESSaveLoadGame)->TESSaveLoadGame_LoadGameDataOLD(&num, 2);
         if (num > 0xfde8)
             num = 0;
@@ -46161,11 +46124,6 @@ struct M3
     M3();
 };
 
-struct UpdData
-{
-    int u0, u1, u2;
-    void NiUpdateData(float, bool, bool);
-};
 
 
 using ::TESContainer;
@@ -46216,9 +46174,8 @@ void C0055f780::TESObjectREFR_FinishInitLoadGame(unsigned int aiFlags, unsigned 
         node->NiAVObject_SetTranslate(*static_cast<const TESObjectREFR*>(this)->GetPos());
         node->SetRotate_0043fa80(&this->TESObjectREFR_GetOrientation());
         bhkWorld_UpdatePosition(node, 1, 0);
-        UpdData upd;
-        upd.NiUpdateData(0.0f, false, false);
-        node->Update(reinterpret_cast<const NiUpdateData&>(upd));
+        NiUpdateData upd(0.0f, false, false);
+        node->Update(upd);
     }
     if (0)
     {

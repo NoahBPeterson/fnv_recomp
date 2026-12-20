@@ -4,6 +4,8 @@ extern "C" void* const DAT_010bf0bc[];
 // staging/blk_00c20000_o2.cpp: NiPSysParticle, NiPSysBoxEmitter, Host, NiPSysBoxEmitterWrapper and more (45 functions)
 
 #include <windows.h>
+#include <cstring>
+#include "../../include/NiPoint3.h"
 // src/staging/blk_00c20000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 
@@ -385,9 +387,6 @@ void NiPSysParticle::NiPSysFieldModifier_CopyMembers(NiPSysParticle* pkDest, Clo
 }
 
 extern int DAT_010c01ec;
-extern int DAT_011a946c;
-extern int DAT_011a9470;
-extern int DAT_011a9474;
 
 // Allocates a 0x38-byte NiPSysPositionModifier, runs its constructor, sets the vtable and initializes fields from globals and zero, returning the object or null.
 // @fnv 0x00c2e4c0
@@ -402,9 +401,7 @@ NiPSysPositionModifier* NiPSysBombModifier_CreateObject()
         p->NiPSysPositionModifier::NiPSysPositionModifier();
         *reinterpret_cast<void**>(p) = &DAT_010c01ec;
         *reinterpret_cast<int*>(reinterpret_cast<char*>(p) + 0x18) = 0;
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(p) + 0x1c) = DAT_011a946c;
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(p) + 0x20) = DAT_011a9470;
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(p) + 0x24) = DAT_011a9474;
+        std::memcpy(reinterpret_cast<char*>(p) + 0x1c, &NiPoint3::UNIT_X, sizeof(NiPoint3));
         *reinterpret_cast<float*>(reinterpret_cast<char*>(p) + 0x28) = 0.0f;
         *reinterpret_cast<float*>(reinterpret_cast<char*>(p) + 0x2c) = 0.0f;
         *reinterpret_cast<int*>(reinterpret_cast<char*>(p) + 0x30) = 0;
@@ -656,16 +653,11 @@ void* NiPSysAirFieldAirFrictionCtlr_CreateObject(void)
 }  // namespace fnv_00c30790
 
 extern int DAT_010bdff4;
-extern int DAT_011a946c;
-extern int DAT_011a9470;
-extern int DAT_011a9474;
 
 struct FUN_00c22a80_cls : NiPSysPositionModifier
 {
     int m_18;
-    int m_1c;
-    int m_20;
-    int m_24;
+    NiPoint3 m_kGravityAxis;
     float m_28;
     float m_2c;
     int m_30;
@@ -675,7 +667,7 @@ struct FUN_00c22a80_cls : NiPSysPositionModifier
     FUN_00c22a80_cls* InitDefaults();
 };
 
-// Calls InitBase, sets the vtable pointer and initialises the object's fields to zero, one and the DAT_011a946c/9470/9474 values, then returns this.
+// The gravity axis at +0x1c starts on the positive X axis.
 // @fnv 0x00c22a80
 // pdb: NiPSysGravityModifier::NiPSysGravityModifier | NiPSysGravityModifier.obj | retail, call graph, medium
 // pdb note: debug build links it to NiPSysEmitter::`scalar deleting destructor'
@@ -685,9 +677,7 @@ FUN_00c22a80_cls* FUN_00c22a80_cls::InitDefaults()
     this->NiPSysPositionModifier::NiPSysPositionModifier();
     m_18 = 0;
     *reinterpret_cast<int*>(this) = (int)&DAT_010bdff4;
-    m_1c = DAT_011a946c;
-    m_20 = DAT_011a9470;
-    m_24 = DAT_011a9474;
+    m_kGravityAxis = NiPoint3::UNIT_X;
     m_28 = 0.0f;
     m_2c = 1.0f;
     m_30 = 0;

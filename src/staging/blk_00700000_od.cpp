@@ -156,7 +156,7 @@ void __thiscall FUN_00703960_Class::SetByteAtOffsetEC(char value)
 // pdb params: pObject
 void NiPick::SetTarget_00705fc0(void* p)
 {
-    reinterpret_cast<GO&>(m_spRoot) = p;
+    m_spRoot = static_cast<NiAVObject*>(p);
 }
 
 // @fnv 0x00709a20

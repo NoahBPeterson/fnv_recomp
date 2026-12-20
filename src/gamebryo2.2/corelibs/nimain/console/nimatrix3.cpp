@@ -6,6 +6,7 @@
 #include "fnv_native_viewer_strings.inl"
 #include "fnv_asm_helpers.h"
 #include <cmath>
+#include "NiMathTolerance.h"
 #include "NiPoint3.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
@@ -28,6 +29,99 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
     return other.x == x && other.y == y && other.z == z;
 }
 #include "NiMatrix3.h"
+
+// PC 011F4248..011F426B is zero-initialized storage, immediately before
+// NiPoint3::ZERO. The default constructor does not write any entries.
+const NiMatrix3 NiMatrix3::ZERO{};
+// PC 011A9448: nine row-major floats (not the zero matrix above).
+const NiMatrix3 NiMatrix3::IDENTITY{IdentityTag{}};
+
+// @fnv 0x004769c0
+void NiMatrix3::SetCol(unsigned int column, const float* values)
+{
+    m_pEntry[0][column] = values[0];
+    m_pEntry[1][column] = values[1];
+    m_pEntry[2][column] = values[2];
+}
+
+// @fnv 0x00476980
+NiMatrix3::NiMatrix3(const NiPoint3& col0, const NiPoint3& col1, const NiPoint3& col2)
+{
+    SetCol(0, col0.components);
+    SetCol(1, col1.components);
+    SetCol(2, col2.components);
+}
+
+// @fnv 0x00476930
+void NiMatrix3::GetRow(unsigned int row, NiPoint3& point) const
+{
+    point.x = m_pEntry[row][0];
+    point.y = m_pEntry[row][1];
+    point.z = m_pEntry[row][2];
+}
+
+// @fnv 0x004768c0
+NiMatrix3 NiMatrix3::Transpose() const
+{
+    NiPoint3 rows[3];
+    GetRow(0, rows[0]);
+    GetRow(1, rows[1]);
+    GetRow(2, rows[2]);
+    return NiMatrix3(rows[0], rows[1], rows[2]);
+}
+
+// @fnv 0x004b4500
+// Each PC row stays on the x87 stack until its final float store.
+NiPoint3 NiMatrix3::operator*(const NiPoint3& point) const
+{
+    NiPoint3 result;
+    for (unsigned i = 0; i < 3; ++i)
+    {
+        const float* row = m_pEntry[i];
+        result.components[i] = static_cast<float>(double(row[0]) * point.x +
+            double(row[1]) * point.y + double(row[2]) * point.z);
+    }
+    return result;
+}
+
+// @fnv 0x004b46a0
+// The PC writes all nine cofactors before the singularity test. Mesh
+// normals use this result even when Inverse returns false.
+bool NiMatrix3::Inverse(NiMatrix3& out) const
+{
+    const auto& m = m_pEntry;
+    auto& a = out.m_pEntry;
+    for (unsigned r = 0; r < 3; ++r)
+    {
+        const unsigned i = (r + 1) % 3, j = (r + 2) % 3;
+        for (unsigned c = 0; c < 3; ++c)
+        {
+            const unsigned u = (c + 1) % 3, v = (c + 2) % 3;
+            a[r][c] = static_cast<float>(double(m[u][i]) * m[v][j] - double(m[u][j]) * m[v][i]);
+        }
+    }
+    const float det = static_cast<float>(double(m[0][0]) * a[0][0] +
+                                         double(m[0][1]) * a[1][0] + double(m[0][2]) * a[2][0]);
+    if (std::fabs(double(det)) <= FnvMath::wideZeroTolerance)
+        return false;
+
+    const float inv = 1.0f / det;
+    for (auto& row : a)
+        for (float& value : row)
+            value *= inv;
+    return true;
+}
+
+// Row-vector product: a normal is multiplied by the inverse on the right.
+NiPoint3 operator*(const NiPoint3& point, const NiMatrix3& matrix)
+{
+    const auto& m = matrix.m_pEntry;
+    NiPoint3 result;
+    for (unsigned c = 0; c < 3; ++c)
+        result.components[c] = static_cast<float>(double(m[0][c]) * point.x +
+                                                   double(m[1][c]) * point.y + double(m[2][c]) * point.z);
+    return result;
+}
 
 // @fnv 0x00a59980
 // pdb: NiMatrix3::EigenSolveSymmetric | NiMatrix3.obj | retail, upstream name already matches, high
@@ -125,7 +219,7 @@ extern "C" void NiMatrix3_TransformVertices(const float* rot,const float* trn,un
 // Product this * kRhs, filled column by column as the exe stores it; NIM3_ROWCOL(r, c) is row r of this dotted
 // with column c of kRhs, summed left to right.
 #define NIM3_ROWCOL(r, c) \
-    m_pEntry[r][0] * kRhs.m_pEntry[0][c] + m_pEntry[r][1] * kRhs.m_pEntry[1][c] + m_pEntry[r][2] * kRhs.m_pEntry[2][c]
+    static_cast<float>(double(m_pEntry[r][0]) * kRhs.m_pEntry[0][c] + double(m_pEntry[r][1]) * kRhs.m_pEntry[1][c] + double(m_pEntry[r][2]) * kRhs.m_pEntry[2][c])
 // @fnv 0x0043F8D0
 // pdb: NiMatrix3::operator* | ModelLoader.obj | debug, call graph, medium
 // pdb params: mat
@@ -160,7 +254,7 @@ void NiMatrix3::MakeYRotation(float fAngle) {
 
 // this^T * kMat: entry (r, c) is column r of this dotted with column c of kMat, stored column by column.
 #define NIM3_COLCOL(r, c) \
-    m_pEntry[0][r] * kMat.m_pEntry[0][c] + m_pEntry[1][r] * kMat.m_pEntry[1][c] + m_pEntry[2][r] * kMat.m_pEntry[2][c]
+    static_cast<float>(double(m_pEntry[0][r]) * kMat.m_pEntry[0][c] + double(m_pEntry[1][r]) * kMat.m_pEntry[1][c] + double(m_pEntry[2][r]) * kMat.m_pEntry[2][c])
 // @fnv 0x00a588a0
 // pdb: NiMatrix3::TransposeTimes | NiMatrix3.obj | debug, upstream name already matches, high
 // pdb params: mat

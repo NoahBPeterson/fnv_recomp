@@ -1,3 +1,4 @@
+#include "../../../include/NiAVObject.h"
 #include "../../../include/BSStringT.h"
 // fallout/magic/magiccaster.cpp: MagicCaster, Caster, PhantomOverlapAccess, CastingCheck and more (34 functions)
 
@@ -3132,7 +3133,6 @@ struct ExplosionCaster
 extern Setting originalRuntimeFloatSetting1112;
 extern Setting originalRuntimeFloatSetting1131;
 extern Setting g_011d180c;
-extern NiPoint3 DAT_011a9478;
 float __cdecl ComputeBlastPower(int, int, float, int, int, float);
 bool __cdecl CombatController_GetShowVerboseMessages();
 void __cdecl DebugLog(const char*, ...);
@@ -3167,7 +3167,7 @@ void ExplosionCaster::MagicCaster_ExplodeActor(ExplosionActor* apTargetActor, Ni
         Actor* caster = FUN_00815410();
         if (caster)
         {
-            NiPoint3 localOrigin = DAT_011a9478;
+            NiPoint3 localOrigin = NiPoint3::UNIT_Y;
             NiPoint3 localPosition = MagicPointZero;
             ExplosionNode* node = ((ExplosionActor*)caster)->GetNode();
             if (node)
@@ -4090,7 +4090,6 @@ struct MagicAccessor
 struct Node
 {
     unsigned int NiNode_GetChildCount();
-    void NiAVObject_SetScale(float);
 };
 struct ModelInstance
 {
@@ -4720,7 +4719,7 @@ void Caster::MagicCaster_FindTargets(float afEffectStrength, Source* apSource, b
                         areaScale = *DAT_011d1acc.Setting_Float_00403e20();
                     else if (areaScale < *DAT_011d15a4.Setting_Float_00403e20())
                         areaScale = *DAT_011d15a4.Setting_Float_00403e20();
-                    instance2->FUN_00490e40()->NiAVObject_SetScale(areaScale);
+                    reinterpret_cast<::NiAVObject*>(instance2->FUN_00490e40())->NiAVObject_SetScale(areaScale);
                 }
             }
         }
@@ -4799,7 +4798,7 @@ void Pusher::MagicCaster_ExplodeRigidBody(PushRef* apRigidBody, NiPoint3 aSource
     NiPoint3 pos;
     GetRefPosition(&pos, apRigidBody->GetNode());
     NiPoint3 vDirection = pos - aSourceLoc;
-    float dist = vDirection.FUN_00457910();
+    float dist = vDirection.UnitizeGetLength();
     float force = CalcForce((int)afSpellCost, (int)((double)apDominantEffect->GetArea() * *originalRuntimeFloatSetting1112.Float()),
                             dist, 0, 0, 0.0f);
     if (force > _gModifierZero)

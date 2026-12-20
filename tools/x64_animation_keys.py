@@ -75,7 +75,7 @@ def store_slot(address, expression, index=''):
 def port_registration(source, path, aliases):
     # Different translation units declare the same row as 32-bit integers,
     # function pointers or void*. Keep the function declarations themselves.
-    names = '|'.join(re.escape(n) for n in aliases if path != FLOAT or n != 'DAT_011f3c90')
+    names = '|'.join(re.escape(n) for n in aliases)
     source = re.sub(r'(?m)^extern [^;{}\n]*\b(?:' + names + r')\b[^;{}\n]*;\n', '', source)
     source = source.replace('*(RuntimeCallbackFn volatile*)&DAT_011f3e0c', 'DAT_011f3e0c')
     def redirect(match):
@@ -85,10 +85,9 @@ def port_registration(source, path, aliases):
         return '    ' + store_slot(address, match[3])
     source = re.sub(r'(?m)^    (' + names + r')(?:\[(\d+)\])? = ([^;\n]+);', redirect, source)
     if path == OWNER:
-        # These slots take the same two retail targets, 00e7cd40 (int)
-        # and 00a29680 (void), despite the multiple local prototype guesses.
-        source = re.sub(r'(?m)^extern void (?:Ret0|Object_DoNothing)\(\w+\*\);\n', '', source)
-        source = source.replace('void __cdecl Ret0();', 'int __cdecl Ret0();')
+        # 00a29680 is shared by the no-op handlers. The create and allocate
+        # callbacks at 00e7cd40 have their correct types in the source.
+        source = re.sub(r'(?m)^extern void Object_DoNothing\(\w+\*\);\n', '', source)
         source = source.replace('void __cdecl NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int, int);',
             'namespace fnv_00a2aa50 { void NiLinPosKey_Interpolate_RegisterKeyTableHandlers(int, int); }')
         source = source.replace('    NiLinPosKey_Interpolate_RegisterKeyTableHandlers(1, 1);',
@@ -162,27 +161,6 @@ def port_readers(source, aliases, deduplicate):
                   r'\[(?:NiAnimationKey::NUMKEYTYPES)?\](?P<suffix>[^;\n]*);', view, source)
 
 
-def port_animation_sdm(source):
-    # PC init matches shutdown in order, including aliases such as NiVisData.
-    # Reuse the same 71 class strings and the same initialized flag both ways.
-    slots = re.findall(r'^static const char (s_sz\d+)\[\] = "([^"]+)";', source, re.M)
-    calls = re.findall(r'^        FUN_00a64900\((DAT_\w+), (\w+)\);', source, re.M)
-    if len(slots) != 71 or len(calls) != len(slots):
-        raise ValueError('Unexpected NiAnimationSDM class list')
-    source = source.replace('extern bool DAT_011f369d;', '').replace(
-        'extern bool g_bInitialized_011f369d;', 'static bool g_bInitialized_011f369d;')
-    source = source.replace('DAT_011f369d', 'g_bInitialized_011f369d')
-    for (slot_name, name), (address, factory) in zip(slots, calls):
-        if factory == 'CreateNiFloatData':
-            if name != 'NiFloatData':
-                raise ValueError('Unexpected NiFloatData factory')
-            call = f'NiStream::RegisterObjectLoader({slot_name}, NiFloatData::CreateObject);'
-        else:
-            call = f'FUN_00a64900({slot_name}, {factory});'
-        source = source.replace(f'FUN_00a64900({address}, {factory});', call)
-    return '#include "NiStream.h"\n#include "NiFloatData.h"\n' + source.replace('void CreateNiFloatData();', '')
-
-
 def port_float_unit(source):
     # Native implementations in fnv_native_animation_tracks.inl replace the
     # vtable writes, packed stream views and raw allocation. Retain range,
@@ -191,7 +169,7 @@ def port_float_unit(source):
         nonlocal source
         pos = source.index(start)
         source = source[:pos] + source[source.index(end, pos):]
-    omit('// @fnv 0x00a3cdc0', 'void __cdecl NiAnimationKey_GuaranteeKeyAtStartAndEnd')
+    omit('// @fnv 0x00a3cdc0', '// @fnv 0x00a3cc40')
     omit('namespace fnv_00a3cd00 {', 'struct GlobalObjectO2_00a7b610')
     omit('struct WriteStream', 'extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement')
     return source[:source.index('typedef bool(__cdecl* FUN_00a3cd40_KeyCmp)')]
@@ -202,12 +180,9 @@ def port_keys(source, path):
         return source.replace(
             '    NiFloatData();', '''    NiFloatData();
     ~NiFloatData() override;
-    static NiObject* CreateObject();
     const NiRTTI* GetRTTI() const override;
     void SaveBinary(NiStream&) override;
     bool IsEqual(NiObject*) const override;''')
-    if path == ANIM + 'nianimationsdm.cpp':
-        return port_animation_sdm(source)
     if path == ANIM + 'nifloatdata.cpp':
         source = port_float_unit(source)
     if path in (ANIM + 'nifloatdata_h_unit.cpp', ANIM + 'niflipcontroller.cpp',

@@ -157,8 +157,8 @@ bool NavMeshSearchHide::ExpandNeighbors(NavSearchNodeInfo* apNode, NavSearchNode
             fExtraZ += BSMAX_00404010(fNearOut, 0.0f);
             NiPoint3 kToTargetWork = ThreatLocation.SubtractIntoVector(kPosX);
             float fDot_2 = kToTargetWork.DotProduct(kDeltaW);
-            float fLenA_2 = kToTargetWork.FUN_00457990();
-            float fLenBY = kDeltaW.FUN_00457990();
+            float fLenA_2 = kToTargetWork.ComputeMagnitude();
+            float fLenBY = kDeltaW.ComputeMagnitude();
             if (fLenA_2 == 0.0 || fLenBY == 0.0)
                 fDot_2 = 0.0f;
             else
@@ -238,7 +238,7 @@ int NavMeshSearchHide::BuildNodePath(ActorX* apRequest, TriRef20* aStartNode, Pa
     // This output buffer is populated by FUN_006a6eb0 without default construction.
     float kTriPt2[3];
     NiPoint3 kDiff = kInfo3.FastNavMeshTriLocation_GetLocation(reinterpret_cast<NiPoint3*>(kTriPt2))->SubtractIntoVector(AvoidNodeCenter);
-    float fVal6 = fDistanceUpperBound - kDiff.FUN_00457990();
+    float fVal6 = fDistanceUpperBound - kDiff.ComputeMagnitude();
     BSClamp_float(&fVal6, 0.0f, fDistanceUpperBound);
 
     FUN_006a7c90(GetKeyForNode_006a94f0(reinterpret_cast<MeshX*>(kInfo3.m_pMesh), kInfo3.m_usTri), &kInfo3, fVal6);

@@ -255,7 +255,7 @@ bool NavMeshSearchFlee::ExpandNode(Node* apNode, NodeArray* apRetNodes)
     if (avoid)
     {
         reinterpret_cast<NiPoint3&>(position) = *(NiPoint3*)&AvoidNodeCenter - direction;
-        reinterpret_cast<NiPoint3&>(position).Unitize();
+        reinterpret_cast<NiPoint3&>(position).Unitize_004a0c10();
     }
     if (!_finite(apNode->cost))
     {
@@ -306,7 +306,7 @@ bool NavMeshSearchFlee::ExpandNode(Node* apNode, NodeArray* apRetNodes)
             {
                 extra += static_cast<const PathingRequest*>(pCurrentRequest)->GetString()->GetAvoidanceAtPoint(multiplier);
                 NiPoint3 penalty = cost;
-                penalty.Unitize();
+                penalty.Unitize_004a0c10();
                 float travel = BSMAX_00404010(0.0f, penalty.Dot(reinterpret_cast<NiPoint3&>(position)));
                 extra += travel * g_positionWeight;
             }

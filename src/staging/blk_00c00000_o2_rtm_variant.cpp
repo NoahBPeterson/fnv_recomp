@@ -687,87 +687,6 @@ class FUN_00c03a20_cls : public SpawnedPrimary_c03a20, public SpawnedSecondary_c
     NiPointer<NiRefObject> m_c8;
     virtual ~FUN_00c03a20_cls();
 };
-struct ShaderObj
-{
-    virtual void Unused0();
-    virtual void DeleteThis();
-    long m_iObjectReferenceCount;
-
-    void IncRefCount()
-    {
-        InterlockedIncrement(&m_iObjectReferenceCount);
-    }
-    void DecRefCount()
-    {
-        if (InterlockedDecrement(&m_iObjectReferenceCount) == 0)
-            DeleteThis();
-    }
-};
-struct ShaderDesc
-{
-    const char* m_pFile;
-    int m_04;
-};
-void BuildShaderPath(const char* file, char* out);
-int sprintf_s(char* buf, unsigned int size, const char* fmt, ...);
-struct ShaderOwner
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    NiPointer<ShaderObj> m_spVertexShaderObject;
-    NiPointer<ShaderObj> m_spPixelShaderObject;
-
-    ShaderObj* CreateVertexShader(char* apFilename, int* apMacro, void* apTarget, char* apCacheName);
-    ShaderObj* CreatePixelShader(char* path, int* desc, void* p, char* name);
-    void ImageSpaceShader_LoadShaders(ShaderDesc* aVShader, ShaderDesc* aPShader, const char* apcName, void* apcVTarget, void* apcPTarget);
-};
 // FUN_00c03d70 : copies a member into a global and returns.
 //   mov eax,[ecx+0x5c] / mov [0x126f74c],eax / ret 4
 extern int g_00c03d70;
@@ -1144,7 +1063,6 @@ class FUN_00c048b0 : public FUN_00c048b0_base
     int unk64;
     SpawnedSub68 m_68;
 };
-extern "C" int fnv_particle_shader_renderer_level;
 extern bool g_bC04990Enabled;
 class C04990Geometry
 {
@@ -5164,7 +5082,6 @@ struct C0CD80Mgr
     unsigned char unk00, unk01, unk02, unk03, unk04, unk05, unk06, unk07, unk08, unk09;
     C0CD80Item** m_kNode;
 };
-extern unsigned int DAT_011f91b0;
 extern long DAT_01201c7c;
 struct C0CD80Shader
 {

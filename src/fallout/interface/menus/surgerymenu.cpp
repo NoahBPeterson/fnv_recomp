@@ -4,6 +4,8 @@
 #include "../../../../include/NiControllerSequence.h"
 #include "../../../../include/NiNode.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiObjectTypeChecks.h"
 #include "../../../../include/NiTimeController.h"
 #include "../../../../include/NiUpdateData.h"
 #include "../../../../include/ActorValueOwner.h"
@@ -204,7 +206,7 @@ void SurgeryMenu_Shutdown3DElements()
     _g_thePlayer->PlayerCharacter_CloneInventory3D(0);
 
     reinterpret_cast<NiAVObject*>(g_011dae5c.operator unsigned int())->RemoveProperty(NiStencilProperty_GetType());
-    reinterpret_cast<NiAVObject*>(g_011dae5c.operator unsigned int())->UpdateSceneObject();
+    reinterpret_cast<NiAVObject*>(g_011dae5c.operator unsigned int())->NiAVObject::UpdateProperties();
 
     g_011dadb4.operator=(static_cast<void*>(0));
     g_011dade8.operator=(static_cast<void*>(0));
@@ -356,8 +358,6 @@ struct TimeGlobalS
     float GetMovementDelta();
 };
 extern TimeGlobalS g_timeGlobal;
-extern NiRTTI DAT_011f36bc;
-void* NiDynamicCast(const NiRTTI* rtti, NiTimeController* obj);
 
 struct AnimOwner
 {
@@ -453,7 +453,7 @@ void AnimOwner::UpdateAnimation()
             seq->Update(time, true);
             for (; ctrl; ctrl = ctrl->GetNext())
             {
-                void* match = NiDynamicCast(&DAT_011f36bc, ctrl);
+                void* match = ::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, ctrl);
                 if (match)
                 {
                     NiUpdateData data(time, false, false);
@@ -3643,7 +3643,6 @@ extern GlobalObject_0044f440 g_011dae6c;
 struct BipAVObject
 {
     void NiAVObject_SetTranslate_004bc1f0(float, float, float);
-    void NiAVObject_SetScale(float);
 };
 
 struct BipRoot
@@ -3710,7 +3709,7 @@ void __cdecl SurgeryMenu_SetSurgeryPlayer3DPosition(float afX, float afY, float 
         DAT_011dae5c.Modelloader_GetReferencedThis()
             ->v039(NiFixedString("Bip01"))
             ->NiAVObject_SetTranslate_004bc1f0(-*g_011dae6c.Float(), *g_011dadf0.Float() - afY, *g_011dae28.Float() - afX);
-        DAT_011dae5c.Modelloader_GetReferencedThis()->v039(NiFixedString("Bip01"))->NiAVObject_SetScale(*g_011dadfc.Float() * (double)afScale);
+        reinterpret_cast<::NiAVObject*>(DAT_011dae5c.Modelloader_GetReferencedThis()->v039(NiFixedString("Bip01")))->NiAVObject_SetScale(*g_011dadfc.Float() * (double)afScale);
         NiUpdateData kData(0.0f, false, false);
         DAT_011dae5c.Modelloader_GetReferencedThis()->NiAVObject_Update(kData);
     }

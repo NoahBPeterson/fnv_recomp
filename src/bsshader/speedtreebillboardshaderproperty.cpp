@@ -1,4 +1,5 @@
 #include "../../include/BSShaderPPLightingProperty.h"
+#include "../../include/NiAVObject.h"
 #include "../../include/NiRTTI.h"
 #include "../../include/NiViewerStrings.h"
 // src/bsshader/speedtreebillboardshaderproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/speedtreebillboardshaderproperty.cpp).
@@ -99,10 +100,7 @@ struct ACS00bac
     void* m_p;
 };
 
-struct A5A040Cls
-{
-    void UpdateProperties();
-};
+struct A5A040Cls;
 
 struct BA86C0Owner
 {
@@ -163,7 +161,7 @@ struct BA86C0Owner
 int BA86C0Owner::SpeedTreeBillboardShaderProperty_ClarifyShader(A5A040Cls* apGeometry, int abForceShader, int abAllow30Shaders)
 {
     if ((char*)apGeometry + 0x9c == 0)
-        apGeometry->UpdateProperties();
+        reinterpret_cast<NiAVObject*>(apGeometry)->UpdateProperties();
     if (*unkAC == 0)
         unk58 = 0;
     return 0;

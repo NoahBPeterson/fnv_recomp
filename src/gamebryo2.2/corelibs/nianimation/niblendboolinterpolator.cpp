@@ -9,8 +9,6 @@
 #include "../../../../include/NiStream.h"
 #include "NiRefObject_inline.h"
 
-extern float DAT_0109696c;
-extern unsigned char DAT_0109a914;
 
 // @fnv 0x00a56880
 // pdb: NiBlendBoolInterpolator::Update | NiBlendBoolInterpolator.obj | retail, upstream name already matches, high
@@ -52,7 +50,7 @@ void* __cdecl NiBlendBoolInterpolator_CreateObject()
     {
         NiBlendInterpolator_NiBlendInterpolator(p);
         *reinterpret_cast<void**>(p) = &DAT_0109a67c;
-        reinterpret_cast<unsigned char*>(p)[0x30] = DAT_0109a914;
+        reinterpret_cast<unsigned char*>(p)[0x30] = NiInterpolator::INVALID_BOOL;
         return p;
     }
     return 0;
@@ -69,7 +67,7 @@ void NiBlendBoolInterpolator::LoadBinary(NiStream& kStream)
     input->m_uiAbsoluteCurrentPos += input->m_pfnRead(input, &m_bBoolValue, 1, &size, 1);
 }
 
-// Constructs a NiBlendInterpolator with the given arguments, installs the vtable at DAT_0109a67c and sets byte 0x30 from DAT_0109a914.
+// Constructs a NiBlendInterpolator with the given arguments, installs the vtable at DAT_0109a67c and sets byte 0x30 from NiInterpolator::INVALID_BOOL.
 // @fnv 0x00a56560
 // pdb: NiBlendBoolInterpolator::NiBlendBoolInterpolator | NiBlendBoolInterpolator.obj | retail, call graph, medium
 // pdb params: bManagerControlled, fWeightThreshold, ucArraySize
@@ -78,7 +76,7 @@ NiBlendInterpolator* __fastcall ConstructBlendInterpolator(NiBlendInterpolator* 
 {
     self->NiBlendInterpolator::NiBlendInterpolator(a, b, c);
     *(int**)self = &DAT_0109a67c;
-    *((unsigned char*)self + 0x30) = DAT_0109a914;
+    *((unsigned char*)self + 0x30) = NiInterpolator::INVALID_BOOL;
     return self;
 }
 
@@ -127,7 +125,7 @@ NiBlendBoolInterpolator* __fastcall CloneBoolInterpolator(NiBlendBoolInterpolato
     {
         NiBlendInterpolator_NiBlendInterpolator(object);
         *reinterpret_cast<void**>(object) = &DAT_0109a67c;
-        object->m_bBoolValue = DAT_0109a914;
+        object->m_bBoolValue = NiInterpolator::INVALID_BOOL;
     }
     else
     {
@@ -147,7 +145,7 @@ bool NiBlendBoolInterpolator::StoreSingleValue(float fTime, NiObjectNET* pkInter
 {
     if (m_uFlags & 1)
         fTime = m_fSingleTime;
-    if (fTime == DAT_0109696c)
+    if (fTime == NiBlendInterpolator::INVALID_TIME)
         return false;
     if (m_pkSingleInterpolator->UpdateBool(fTime, pkInterpTarget, bValue))
     {
@@ -155,19 +153,19 @@ bool NiBlendBoolInterpolator::StoreSingleValue(float fTime, NiObjectNET* pkInter
         return true;
     }
     bValue = false;
-    m_bBoolValue = DAT_0109a914;
+    m_bBoolValue = NiInterpolator::INVALID_BOOL;
     return false;
 }
 
 // @fnv 0x00a56920
 // pdb: NiBlendBoolInterpolator::SaveBinary | NiBlendBoolInterpolator.obj | retail, object-file gap fill, high
 // pdb params: kStream
-void __fastcall SaveBoolInterpolator(NiBlendBoolInterpolator* self, int, NiStream* stream)
+void NiBlendBoolInterpolator::SaveBinary(NiStream& stream)
 {
-    self->NiBlendInterpolator::SaveBinary(*stream);
-    NiBinaryStream* __restrict out = stream->m_pkOstr;
+    NiBlendInterpolator::SaveBinary(stream);
+    NiBinaryStream* out = stream.m_pkOstr;
     unsigned int size = 1;
-    out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &self->m_bBoolValue, 1, &size, 1);
+    out->m_uiAbsoluteCurrentPos += out->m_pfnWrite(out, &m_bBoolValue, 1, &size, 1);
 }
 
 namespace fnv_00a56960 {
@@ -240,7 +238,7 @@ inline bool GetUpdateTimeForItem(NiBlendBoolInterpolator* self, float& time,
     {
         if (self->m_uFlags & 1)
             time = item.m_fLastEvaluationTime;
-        if (time == DAT_0109696c)
+        if (time == NiBlendInterpolator::INVALID_TIME)
             return false;
         return true;
     }
@@ -288,7 +286,7 @@ bool NiBlendBoolInterpolator::BlendValues(float fTime, NiObjectNET* pkInterpTarg
     if (!bModifiedValue)
     {
         bValue = false;
-        m_bBoolValue = DAT_0109a914;
+        m_bBoolValue = NiInterpolator::INVALID_BOOL;
         return false;
     }
     float fValue = fTotalValue / fTotalWeight;

@@ -1,8 +1,8 @@
 #pragma once
 
 #include "NiAccumulator.h"
-
-class ItemListNode;
+#include "NiTListItem.h"
+#include "NiVisibleGeometryRange.h"
 
 // pdb: class NiBackToFrontAccumulator, size 0x30, bases: NiAccumulator, 7 members
 class NiBackToFrontAccumulator : public NiAccumulator
@@ -10,20 +10,23 @@ class NiBackToFrontAccumulator : public NiAccumulator
   public:
     static const NiRTTI ms_kRTTI;
     const NiRTTI* GetRTTI() const override;
-    NiBackToFrontAccumulator()
-        : m_kItemsToSortAndRender(0), m_iNumItems(0), m_iMaxItems(0), m_ppkItems(0), m_pfDepths(0)
-    {}
+    NiBackToFrontAccumulator();
     virtual ~NiBackToFrontAccumulator();
 
+    NiObject* MakeClone(CloningProcess& cloning) override;
+    void LoadBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    void FinishAccumulating() override;
+    void RegisterObjectArray(NiVisibleArray* array) override;
     virtual void Sort();
 
-    void NiCollisionObject_CopyMembers(NiBackToFrontAccumulator* pkClone, CloningProcess& kCloning);
     void QuickSort(int, int);
     float GetPivotValue(int, int);
     NiBackToFrontAccumulator& operator=(const NiBackToFrontAccumulator&);
 
     struct ItemList
     {
+        using ItemListNode = NiTListItem<NiGeometry*>;
         ItemList()
         {
             m_kItemCount.m_uiCount = 0;
@@ -36,8 +39,12 @@ class NiBackToFrontAccumulator : public NiAccumulator
         {
             unsigned int m_uiCount;
         } m_kItemCount;
+        void AddTail(NiGeometry* item);
+        void RemoveAll();
     };
 
+    using VisibleGeometryRange = NiVisibleGeometryRange;
+    void SortItems(bool interfaceSort, bool closestPoint);
     ItemList m_kItems;
     ItemList* m_kItemsToSortAndRender;
     int m_iNumItems;

@@ -1,6 +1,9 @@
 // bsshader/speedtreeleafshader.cpp: SpeedTreeLeafShader (5 functions)
 
+#include "../../include/ImageSpaceLighting.h"
+#include <cstring>
 #include "../../include/BSShaderFactories.h"
+#include "../../include/SpeedTreeLeafConstants.h"
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiD3DDefaultShader.h"
@@ -37,23 +40,22 @@ NiPointer<NiD3DShaderConstantMap>::operator=(NiD3DShaderConstantMap* object)
     return *this;
 }
 
-struct SpeedTreeLeafShaderColor
+namespace SpeedTreeLeafConstants
 {
-    float r, g, b, a;
-    SpeedTreeLeafShaderColor(float R, float G, float B, float A) : r(R), g(G), b(B), a(A)
-    {}
-};
+    Group group{};
+    float offsetU;
+    float offsetV;
+}
+
+const char BSShaderConstantNames::grouped[] = "grouped constants";
 
 // @fnv 0x00bb2a00
 // pdb: SpeedTreeLeafShader::SpeedTreeLeafShader | SpeedTreeLeafShader.obj | retail, upstream name already matches, high
 SpeedTreeLeafShader::SpeedTreeLeafShader() : BSShader()
 {
     iShaderType = 9;
-    fnv_zlib_memset(m_afShaderConstants, 0, sizeof(m_afShaderConstants));
-    reinterpret_cast<SpeedTreeLeafShaderColor&>(DAT_01200638) = SpeedTreeLeafShaderColor(1, 1, 1, 1);
-    reinterpret_cast<SpeedTreeLeafShaderColor&>(DAT_01200648) = SpeedTreeLeafShaderColor(1, 1, 1, 1);
-    reinterpret_cast<SpeedTreeLeafShaderColor&>(DAT_01200658) = SpeedTreeLeafShaderColor(0, 0, 0, 0);
-    reinterpret_cast<SpeedTreeLeafShaderColor&>(DAT_01200668) = SpeedTreeLeafShaderColor(0, 0, 0, 0);
+    std::memset(m_afShaderConstants, 0, sizeof(m_afShaderConstants));
+    SpeedTreeLeafConstants::group.ResetLeafRows();
 }
 
 // Creates the vertex shader constant map if absent and registers the leaf shader constants, including a conditional one when DAT_011F941E is set.
@@ -77,10 +79,11 @@ void SpeedTreeLeafShader::CreateConstantMaps()
 
     if (DAT_011F941E)
     {
-        m_spVertexConstantMap.m_pObject->SetConstant(DAT_010B92DC, 0x10000004, 0, 10, 1, DAT_01011584, 4, 4, DAT_011F918C, false);
+        m_spVertexConstantMap.m_pObject->SetConstant(DAT_010B92DC, 0x10000004, 0, 10, 1, DAT_01011584, 4, 4, &ImageSpaceLighting::treeDimmer, false);
     }
 
-    m_spVertexConstantMap.m_pObject->SetConstant(DAT_010B8C34, 0x10000009, 0, 11, 6, DAT_01011584, 0x60, 4, DAT_01200618, false);
+    m_spVertexConstantMap.m_pObject->SetConstant(BSShaderConstantNames::grouped, 0x10000009, 0, 11, 6, DAT_01011584,
+                                               sizeof(SpeedTreeLeafConstants::group), 4, &SpeedTreeLeafConstants::group, false);
 
     SpeedTreeLeafShaderConstantMapSetup::SpeedTreeShader_SetShaderConstants(m_spVertexConstantMap.m_pObject, 0x11);
 

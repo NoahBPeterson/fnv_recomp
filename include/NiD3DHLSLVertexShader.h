@@ -2,7 +2,7 @@
 
 #include "NiD3DVertexShader.h"
 
-class ID3DXConstantTable;
+struct ID3DXConstantTable;
 
 // pdb: class NiD3DHLSLVertexShader, size 0x48, bases: NiD3DVertexShader, 3 members
 class NiD3DHLSLVertexShader : public NiD3DVertexShader

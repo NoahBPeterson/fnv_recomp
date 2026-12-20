@@ -7,6 +7,11 @@
 class NiStencilProperty : public NiProperty
 {
   public:
+    enum NiProperty::Type GetType() const override { return STENCIL; }
+    static NiPointer<NiStencilProperty> ms_pDefaultProperty;
+    static void SetDefault(NiStencilProperty* property);
+    static NiStencilProperty* GetDefault();
+
     NiStencilProperty();
     virtual ~NiStencilProperty();
 

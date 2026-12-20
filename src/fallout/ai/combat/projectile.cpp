@@ -4,9 +4,11 @@
 
 // fallout/ai/combat/projectile.cpp: Projectile, BGSProjectile, Holder, PlayerCharacter and more (71 functions)
 #include "../../../../include/NiColorA.h"
+#include "../../../../include/TESAnimationTime.h"
 
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
 {}
@@ -606,27 +608,27 @@ float __cdecl BlendWithSetting(float afValue, float afBlend, float afScale)
 struct NiPoint3Helper
 {
     float GetLengthSquared();
-    void ComputeMagnitude();
 };
 struct Dummy009c4e60
 {
     void Projectile_SetMovementDelta(NiPoint3 aDelta, bool abAddDistance);
 };
-// Stores a NiPoint3 at offset 0x104; if b is set, adds the helper's value at 0x104 to the float at 0x110, otherwise calls the helper's other method.
+// The +0x104 vector is normalized in place only on the non-distance path.
 // @fnv 0x009c4e60
 // src: XBOX_PDB 0x009c4e60
 // pdb: Projectile::SetMovementDelta | Projectile.obj | retail, upstream name already matches, high
 // pdb params: aDelta, abAddDistance
 void Dummy009c4e60::Projectile_SetMovementDelta(NiPoint3 aDelta, bool abAddDistance)
 {
-    *(NiPoint3*)((char*)this + 0x104) = *(const NiPoint3*)&aDelta;
+    NiPoint3& delta = *reinterpret_cast<NiPoint3*>(reinterpret_cast<char*>(this) + 0x104);
+    delta = aDelta;
     if (abAddDistance)
     {
         *(float*)((char*)this + 0x110) += ((NiPoint3Helper*)((char*)this + 0x104))->GetLengthSquared();
     }
     else
     {
-        ((NiPoint3Helper*)((char*)this + 0x104))->ComputeMagnitude();
+        delta.Unitize_004a0c10();
     }
 }
 
@@ -4714,7 +4716,6 @@ struct GameVector
     GameVector(float, int, int);
     float x, y, z;
 };
-extern float DAT_011c3c08;
 extern int DAT_011dea3c;
 extern bool __cdecl BGSDestructibleObjectForm_IsDestructible(void*);
 extern void __cdecl RecursiveSetPropertyFadeAlpha(unsigned int, float);
@@ -4858,7 +4859,7 @@ void ProjectileRuntime::Projectile_Initialize()
     reinterpret_cast<::Projectile*>(this)->HandleTracer();
     if (reinterpret_cast<ActionObject*>(GetNiNode()))
     {
-        GameVector parameters(DAT_011c3c08, 1, 0);
+        GameVector parameters(g_cellAnimationTime, 1, 0);
         reinterpret_cast<ActionObject*>(GetNiNode())->ApplyVector(&parameters, 0);
     }
     m_pExplosionEffect = static_cast<NiRefObject*>(0);
@@ -7495,7 +7496,6 @@ struct PVPoint
 {
     float x, y, z;
     PVPoint SubtractIntoVector(const PVPoint& kOther) const;  // operator-
-    void Unitize_004a0c10();                                // Unitize
 };
 
 class FUN_00416870_Offset
@@ -8365,7 +8365,7 @@ void PVProjectile::ContinuousBeamProjectile_UpdateProjectile(float afDelta)
         if (pkActor == DAT_011dea3c)
         {
             PVPoint kWorldPosition = DAT_011dea3c->CopyVectorAtOffsetD30().SubtractIntoVector(m_kPos);
-            kWorldPosition.Unitize_004a0c10();
+            FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
             fYaw = GetDirectionAngle(&kWorldPosition);
             fCurrentSpeed = -asinf_004b5530(kWorldPosition.z);
         }

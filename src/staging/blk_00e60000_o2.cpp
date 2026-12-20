@@ -4470,46 +4470,6 @@ void StagePool::AppendBlock(unsigned int count)
 {
     AddBlock(count);
 }
-
-namespace fnv_00e7ec60 {
-struct FUN_00e7ec60_Helper
-{
-    void __thiscall Release(int mode);
-};
-
-struct FUN_00e7ec60_Allocator
-{
-    void __thiscall Deallocate(void* apMem);
-};
-
-extern FUN_00e7ec60_Allocator DAT_011f6238;
-
-struct FUN_00e7ec60_cls
-{
-    FUN_00e7ec60_Helper* m_00;
-    int m_04;
-    FUN_00e7ec60_cls* m_08;
-    void __thiscall ReleaseStorage_00e7ec60();
-};
-
-// Releases m_00 with mode 3, then recursively destroys and deallocates the m_08 child via DAT_011f6238.
-// @fnv 0x00e7ec60
-// src: GUESS 0x00e7ec60 (confidence: medium)
-void __thiscall FUN_00e7ec60_cls::ReleaseStorage_00e7ec60()
-{
-    if (m_00 != 0)
-    {
-        m_00->Release(3);
-    }
-    FUN_00e7ec60_cls* child = m_08;
-    if (child != 0)
-    {
-        child->ReleaseStorage_00e7ec60();
-        DAT_011f6238.Deallocate(child);
-    }
-}
-}  // namespace fnv_00e7ec60
-
 // Destroy the stage arrays before their shared texture state pool.
 // @fnv 0x00e7ed80
 void DestroyStagePool()
@@ -6380,32 +6340,6 @@ struct FnvCpu_FUN_00e68800_CpuObject
 int FnvCpu_FUN_00e68800_CpuObject::NiDX9TextureData_GetD3DTexture()
 {
     return value;
-}
-
-struct FUN_00e76620_cls
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    unsigned char unk34;
-    unsigned char __thiscall NiDX9ShaderDeclaration_GetSoftwareVertexProcessing();
-};
-
-// @fnv 0x00e76620
-// src: COMMUNITY 0x00e76620
-unsigned char FUN_00e76620_cls::NiDX9ShaderDeclaration_GetSoftwareVertexProcessing()
-{
-    return unk34;
 }
 
 void __cdecl hkArrayUtil__reserve(void*, IndexArray*, int, int);
@@ -8925,42 +8859,7 @@ int __cdecl NiDX9SystemDesc_GetBPPFromFormat(int aiFormat)
 }  // namespace fnv_00e7acb0
 
 
-struct D3DXImageInfoQ
-{
-    unsigned int Width;
-    unsigned int Height;
-    unsigned int Depth;
-    unsigned int MipLevels;
-    int Format;
-    int ResourceType;
-    int m_iImageFileFormat;
-};
-
-struct DDSFileHeaderQ
-{
-    unsigned int dwMagic;
-    unsigned int dwSize;
-    unsigned int dwFlags;
-    unsigned int dwHeight;
-    unsigned int dwWidth;
-    unsigned int m_uiPitchOrLinearSize;
-    unsigned int dwDepth;
-    unsigned int dwMipMapCount;
-    unsigned int dwReserved0;
-    unsigned int dwReserved1;
-    unsigned int dwReserved2;
-    unsigned int dwReserved3;
-    unsigned int dwReserved4;
-    unsigned int dwReserved5;
-    unsigned int dwReserved6;
-    unsigned int dwReserved7;
-    unsigned int dwReserved8;
-    unsigned int dwReserved9;
-    unsigned int dwReserved10;
-    unsigned int dwPFSize;
-    unsigned int dwPFFlags;
-    unsigned int dwFourCC;
-};
+#include "../../include/NiD3DTextureMips.h"
 
 struct FormatPrefsQ
 {
@@ -8969,14 +8868,6 @@ struct FormatPrefsQ
     int m_eMipFlag;
 };
 
-template <class T> __forceinline T NiMaxQ(T a, T b)
-{
-    return (a > b) ? a : b;
-}
-template <class T> __forceinline T NiMinQ(T a, T b)
-{
-    return (a < b) ? a : b;
-}
 
 __forceinline bool IsBumpFormatQ(int eFormat)
 {
@@ -8984,31 +8875,11 @@ __forceinline bool IsBumpFormatQ(int eFormat)
            eFormat == 0x3d || eFormat == 0x3e || eFormat == 0x43;
 }
 
-int __cdecl FUN_00ec65a6(char* pcDest, unsigned int uiDestSize, const char* pcSrc);
-void __cdecl NiPath_Standardize(char* pcPath);
-int __cdecl FUN_00aa1360(const char* s1, const char* s2);
-void* __cdecl _NiMalloc_00aa1070(unsigned int uiSize);
-void __cdecl _NiFree_00aa10f0(void* pvMem);
-void* __cdecl FUN_00ec44d0(void* pvDest, const void* pvSrc, unsigned int uiSize);
-long __stdcall D3DXGetImageInfoFromFileInMemory_00ee6e22(const void* pvSrc, unsigned int uiSize, D3DXImageInfoQ* pkInfo);
-__declspec(noalias) long __stdcall D3DXCreateTextureFromFileInMemory_00ee6e1c(void* pkDevice, const void* pvSrc, unsigned int uiSize,
-                                                directx9::IDirect3DBaseTexture9** ppkTexture);
-long __stdcall D3DXCreateCubeTextureFromFileInMemory_00ee6e16(void* pkDevice, const void* pvSrc, unsigned int uiSize, directx9::IDirect3DBaseTexture9** ppkTexture);
-long __stdcall D3DXCreateVolumeTextureFromFileInMemory_00ee6e10(void* pkDevice, const void* pvSrc, unsigned int uiSize, directx9::IDirect3DBaseTexture9** ppkTexture);
-extern unsigned int DAT_0126efc4;
-extern unsigned int DAT_0126efc8;
+#include "../../include/NiPath.h"
+#include "../../include/NiStringCompare.h"
+#include "fnv_native_allocator.h"
+#include <string.h>
 
-struct LocalGroup2
-{
-    unsigned int mipCount;
-    void* device;
-};
-struct LocalGroup3
-{
-    unsigned char* data;
-    directx9::IDirect3DBaseTexture9* texture;
-    unsigned int divisor;
-};
 struct NiDX9SourceTextureDataQ
 {
     virtual void V00();
@@ -9070,35 +8941,21 @@ struct NiDX9SourceTextureDataQ
 bool NiDX9SourceTextureDataQ::LoadFromFilename(const char* pcFilename, NiDX9Renderer* pkRenderer,
                                                const FormatPrefsQ& kPrefs, NiFile* pkFile)
 {
-    LocalGroup2 group2;
-    LocalGroup3 group3;
     if (!pkRenderer)
         return false;
-
-    unsigned int uiMipsToRemove;
-    union
-    {
-        unsigned int n;
-        directx9::IDirect3DBaseTexture9* p;
-    } kTextureOrSize;
-
-    unsigned int height;
-    D3DXImageInfoQ info;
-    unsigned int width;
-    group2.device = pkRenderer->pD3DDevice;
-    if (!group2.device)
+    IDirect3DDevice9* device = pkRenderer->pD3DDevice;
+    if (!device)
         return false;
 
     if (!pkFile)
     {
         char acStandardFilename[260];
-        FUN_00ec65a6(acStandardFilename, 260, pcFilename);
+        ::strcpy_s(acStandardFilename, 260, pcFilename);
         NiPath_Standardize(acStandardFilename);
 
-        NiFilename kFilename;
-        kFilename.FUN_00aa27d0(acStandardFilename);
-        if (FUN_00aa1360(kFilename.m_acExtension, ".bmp") != 0 && FUN_00aa1360(kFilename.m_acExtension, ".tga") != 0 &&
-            FUN_00aa1360(kFilename.m_acExtension, ".dds") != 0)
+        NiFilename kFilename(acStandardFilename);
+        if (NiStricmp(kFilename.m_acExtension, ".bmp") != 0 && NiStricmp(kFilename.m_acExtension, ".tga") != 0 &&
+            NiStricmp(kFilename.m_acExtension, ".dds") != 0)
         {
             return false;
         }
@@ -9111,7 +8968,6 @@ bool NiDX9SourceTextureDataQ::LoadFromFilename(const char* pcFilename, NiDX9Rend
     if (pkFile->operator bool())
     {
         unsigned int uiSize = pkFile->GetFileSize();
-        kTextureOrSize.n = uiSize;
         if (uiSize == 0)
         {
             delete pkFile;
@@ -9122,7 +8978,8 @@ bool NiDX9SourceTextureDataQ::LoadFromFilename(const char* pcFilename, NiDX9Rend
         pkFile->Read(pucBuffer, uiSize);
         delete pkFile;
 
-        if (D3DXGetImageInfoFromFileInMemory_00ee6e22(pucBuffer, uiSize, &info) < 0)
+        NiD3DX::ImageInfo info{};
+        if (NiD3DX::GetImageInfoFromFileInMemory(pucBuffer, uiSize, &info) < 0)
         {
             _NiFree_00aa10f0(pucBuffer);
             return false;
@@ -9140,87 +8997,32 @@ bool NiDX9SourceTextureDataQ::LoadFromFilename(const char* pcFilename, NiDX9Rend
         }
 
         directx9::IDirect3DBaseTexture9* pkD3DTexture = 0;
-        width = info.Width;
-        height = info.Height;
         long hr;
-
         if (info.ResourceType == 3)
         {
-            group3.texture = 0;
-            if (info.m_iImageFileFormat == 4)
+            if (info.ImageFileFormat == 4 &&
+                !NiD3DX::SelectTextureMips(pucBuffer, uiSize, info,
+                    static_cast<unsigned>(NiD3DX::activeMipSkip),
+                    static_cast<unsigned>(NiD3DX::activeMipMinimum)))
             {
-                unsigned int uiSkip = DAT_0126efc4;
-                unsigned int uiMinMips = DAT_0126efc8;
-                DDSFileHeaderQ* pkHeader = (DDSFileHeaderQ*)pucBuffer;
-                if (pkHeader->dwPFFlags & 4)
-                {
-
-                    if (pkHeader->dwFourCC == 0x31545844)
-                        group3.divisor = 2;
-                    else if (pkHeader->dwFourCC == 0x32545844 || pkHeader->dwFourCC == 0x33545844 ||
-                             pkHeader->dwFourCC == 0x34545844 || pkHeader->dwFourCC == 0x35545844)
-                        group3.divisor = 1;
-                    else
-                        goto Create;
-
-                    group3.data = pucBuffer + 0x80;
-                    unsigned int uiMips = pkHeader->dwMipMapCount;
-
-                    unsigned int uiTargetMips = NiMaxQ(uiMips - uiSkip, uiMinMips);
-                    if (uiMips <= uiSkip)
-                        uiTargetMips = NiMinQ(uiMips, uiMinMips);
-
-                    group2.mipCount = uiMips;
-                    unsigned int uiFinalMips = uiMips;
-                    if (uiTargetMips < group2.mipCount)
-                    {
-                        uiMipsToRemove = uiMips - uiTargetMips;
-                        do
-                        {
-                            unsigned int uiBlocksW = (1u > (info.Width >> 2) ? 1u : (info.Width >> 2));
-                            unsigned int uiBlocksH = (1u > (info.Height >> 2) ? 1u : (info.Height >> 2));
-                            unsigned int uiLevelSize = (uiBlocksW * uiBlocksH * 16) / group3.divisor;
-                            group3.data += uiLevelSize;
-                            uiSize -= uiLevelSize;
-                            info.Width = (1u > (info.Width >> 1) ? 1u : (info.Width >> 1));
-                            info.Height = (1u > (info.Height >> 1) ? 1u : (info.Height >> 1));
-                            group2.mipCount--;
-                        } while (--uiMipsToRemove);
-                        uiFinalMips = group2.mipCount;
-                    }
-
-                    if (uiFinalMips != pkHeader->dwMipMapCount)
-                    {
-                        unsigned char* pucNewBuffer =
-                            (unsigned char*)DAT_011f6238.Game_DoHeapAlloc(uiSize);
-                        FUN_00ec44d0(pucNewBuffer, pucBuffer, 0x80);
-                        DDSFileHeaderQ* pkNewHeader = (DDSFileHeaderQ*)pucNewBuffer;
-                        pkNewHeader->dwWidth = info.Width;
-                        pkNewHeader->dwHeight = info.Height;
-                        pkNewHeader->dwMipMapCount = group2.mipCount;
-                        pkNewHeader->m_uiPitchOrLinearSize = info.Width * info.Height;
-                        FUN_00ec44d0(pucNewBuffer + 0x80, group3.data, uiSize - 0x80);
-                        DAT_011f6238.Deallocate(pucBuffer);
-                        pucBuffer = pucNewBuffer;
-                    }
-                    uiSize = kTextureOrSize.n;
-                }
+                _NiFree_00aa10f0(pucBuffer);
+                return false;
             }
-        Create:
-            hr = D3DXCreateTextureFromFileInMemory_00ee6e1c(group2.device, pucBuffer, uiSize, &group3.texture);
-            pkD3DTexture = group3.texture;
+            directx9::IDirect3DTexture9* texture = nullptr;
+            hr = NiD3DX::CreateTextureFromFileInMemory(device, pucBuffer, uiSize, &texture);
+            pkD3DTexture = texture;
         }
         else if (info.ResourceType == 5)
         {
-            kTextureOrSize.p = 0;
-            hr = D3DXCreateCubeTextureFromFileInMemory_00ee6e16(group2.device, pucBuffer, uiSize, &kTextureOrSize.p);
-            pkD3DTexture = kTextureOrSize.p;
+            directx9::IDirect3DCubeTexture9* cube = nullptr;
+            hr = NiD3DX::CreateCubeTextureFromFileInMemory(device, pucBuffer, uiSize, &cube);
+            pkD3DTexture = cube;
         }
         else if (info.ResourceType == 4)
         {
-            directx9::IDirect3DBaseTexture9* pkVolumeTexture = 0;
-            hr = D3DXCreateVolumeTextureFromFileInMemory_00ee6e10(group2.device, pucBuffer, uiSize, &pkVolumeTexture);
-            pkD3DTexture = pkVolumeTexture;
+            directx9::IDirect3DVolumeTexture9* volume = nullptr;
+            hr = NiD3DX::CreateVolumeTextureFromFileInMemory(device, pucBuffer, uiSize, &volume);
+            pkD3DTexture = volume;
         }
         else
         {
@@ -9233,8 +9035,8 @@ bool NiDX9SourceTextureDataQ::LoadFromFilename(const char* pcFilename, NiDX9Rend
             return false;
 
         bool bResult = SetD3DTexture(pkD3DTexture);
-        m_uiImageWidth = width;
-        m_uiImageHeight = height;
+        m_uiImageWidth = info.Width;
+        m_uiImageHeight = info.Height;
         if (!bResult)
             pkD3DTexture->Release();
         return bResult;

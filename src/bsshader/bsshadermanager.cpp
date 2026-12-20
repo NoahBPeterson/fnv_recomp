@@ -1,8 +1,24 @@
+#include "../../include/NiProperty.h"
+#include "../../include/NiPoint3Unitize.h"
+#include "NiShaderRTTI.h"
+#include "lighting30shader_property.h"
+#include "../../include/BSTextureManager.h"
+#include "../../include/BSTexturePalette.h"
+#include "fnv_startup_scene.h"
+extern BSTextureManager* DAT_011f91a8;
+class NiRenderer;
+void BSShaderManager_SetRenderer(NiRenderer*);
+#include "../../include/BSShader.h"
+#include "../../include/BSShaderAccumulator.h"
+#include "shadow_accumulators.h"
+#include "accumulator_callbacks.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/ImageSpaceTexture.h"
 // bsshader/bsshadermanager.cpp: BSShaderManager, NiFixedString, SkyShaderProperty, StringHashMapBase (31 functions)
 
 #include "bsshadermanager_decls.h"
+#include "shader_lifecycle.h"
+#include "tallgrass_cache.h"
 #include "bsbatchrenderer_pass_state.h"
 #include "bsbatchrenderer_render_state.h"
 #include "../../include/BSShaderStage.h"
@@ -19,13 +35,17 @@ extern Setting g_011f94ec;
 #include "../../include/NiBinaryExtraData.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiShader.h"
-#include "../../include/NiSourceTexture.h"
-#include "../../include/NiTexture.h"
+#include "../../include/NiSourceCubeMap.h"
+#include "../../include/BSShaderTextureDefaults.h"
 #include "../../include/NiGeometryData.h"
 #include "../../include/NiTriBasedGeomData.h"
 #include "../../include/NiTriBasedGeom.h"
+#include "../../include/NiTriStripsData.h"
+#include <cstring>
 #include "../../include/ShadowSceneNode.h"
+#include "../../include/ShadowSceneGlobals.h"
 #include "../../include/BSShaderManager.h"
+#include "../../include/BSShaderCamera.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/NiFile.h"
@@ -103,25 +123,21 @@ class NiTextureRendererData
 
 #include "../bssystem/filefinder_filefinder_decls.h"
 #include "fnv_file_finder.h"
-class TextureFileEntrySetter
-{
-  public:
-    static void SetTexture(NiTexture*, const BSFileEntry*);
-};
-extern "C" bool fnv_NiStreamGetTexture(const char*, NiPointer<NiTexture>&);
-NiTexture* CreateSpawnedCubeShell(const NiFixedString&, NiRenderer*, NiTexture::TextureFormatPreferences&);
 extern NiRenderer* DAT_011f9508;
-extern NiTexture::TextureFormatPreferences DAT_011a9598;
-extern NiRTTI DAT_011f444c;
 extern const double DAT_01023128, DAT_010ad6d8;
 extern float DAT_011adcc8;
 unsigned int DAT_011f91b8 = 0;
 bool DAT_011ad80f = true;
 float DAT_01200458 = 0.0f;
-extern void (*DAT_011f9f38)(), (*DAT_011f9f3c)();
-extern void (*DAT_011f9f40[16])(), (*DAT_011f9f80[16])();
+namespace ShaderCallbacks
+{
+    FinishShaderPass* currentFinish = nullptr;               // 011f9f38
+    RegisterShaderObject* currentRegistration = nullptr;     // 011f9f3c
+    FinishShaderPass* finish[ModeCount]{};                   // 011f9f40
+    RegisterShaderObject* registration[ModeCount]{};         // 011f9f80
+}
 extern unsigned int (*BSShaderManager_pObjectTypeCallback)(NiAVObject*); // src: XBOX_RETAIL_PDB 0x011f91ec (old: DAT_011f91ec)
-extern ShadowSceneNode* DAT_011f91c8[4];
+ShadowSceneNode* DAT_011f91c8[4]{};
 #pragma intrinsic(sin, cos)
 
 // Stores mode in DAT_011f91b8 and sets DAT_011f9f3c and DAT_011f9f38 from the per-mode tables, falling back to index 0 when an entry is null.
@@ -131,19 +147,17 @@ extern ShadowSceneNode* DAT_011f91c8[4];
 void BSShaderManager::SetRenderMode(unsigned int auiRenderMode)
 {
     DAT_011f91b8 = auiRenderMode;
-    DAT_011f9f3c = DAT_011f9f80[auiRenderMode];
-    if (!DAT_011f9f3c)
-        DAT_011f9f3c = DAT_011f9f80[0];
-    DAT_011f9f38 = DAT_011f9f40[auiRenderMode];
-    if (!DAT_011f9f38)
-        DAT_011f9f38 = DAT_011f9f40[0];
+    using namespace ShaderCallbacks;
+    const unsigned slot = auiRenderMode < ModeCount ? auiRenderMode : 0;
+    currentRegistration = registration[slot] ? registration[slot] : registration[0];
+    currentFinish = finish[slot] ? finish[slot] : finish[0];
 }
 
 // @fnv 0x00b4f4a0
 // pdb: BSShaderManager::GetVelocityBuffer | BSShaderManager.obj | debug, object-file run extension, low
 char* BSShaderManager::GetRenderModeName()
 {
-    switch (fnv_particle_shader_renderer_level)
+    switch (BSShaderLevels::renderer)
     {
     case 0:
         return "BSSM_SV_NONE";
@@ -225,7 +239,7 @@ void BSShaderManager::GetTexture(const char* apFilename, bool abCheckHardDrive, 
 {
     if (apFilename)
     {
-        fnv_NiStreamGetTexture(apFilename, aspTexture);
+        FindTextureByPath(apFilename, &aspTexture.m_pObject);
         if (!abCheckHardDrive)
             return;
         if (!aspTexture.m_pObject && g_fileFinder && g_fileFinder->GetFileLocation(const_cast<char*>(apFilename), 0, 6, 2))
@@ -239,7 +253,7 @@ void BSShaderManager::GetTexture(const char* apFilename, bool abCheckHardDrive, 
         }
         if (abCheckForMipMaps && aspTexture.m_pObject)
         {
-            NiSourceTexture* source = static_cast<NiSourceTexture*>(aspTexture.m_pObject->DynamicCast(&DAT_011f444c));
+            NiSourceTexture* source = static_cast<NiSourceTexture*>(aspTexture.m_pObject->DynamicCast(&NiSourceTexture::ms_RTTI));
             NiTextureRendererData* data = reinterpret_cast<NiTextureRendererData*>(aspTexture.m_pObject->m_pkRendererData);
             if (data && data->vfn_98() <= 1)
             {
@@ -271,7 +285,7 @@ clearTexture:
 // pdb locals: eobjtype
 void BSShaderManager::UpdateObjectTypeRecurse(NiAVObject* apObject, bool abFaceGenModel, bool abSkipPreCache)
 {
-    apObject->UpdateSceneObject();
+    apObject->NiAVObject::UpdateProperties();
     eObjectType type = BSSM_OBJ_UNITIALIZED;
     if (BSShaderManager_pObjectTypeCallback)
         type = static_cast<eObjectType>(BSShaderManager_pObjectTypeCallback(apObject));
@@ -311,7 +325,10 @@ inline void ImageSpaceManager::operator delete(void* data)
     _g_memoryManager.Deallocate(data);
 }
 
-extern ImageSpaceManager* DAT_011f91ac;
+// PC BSS. Startup, reload, and shutdown all use these slots.
+ImageSpaceManager* DAT_011f91ac = nullptr;
+NiFixedString* DAT_011f94bc = nullptr;
+bool DAT_011f91c6 = false;
 
 // @fnv 0x00b54090
 // pdb: BSShaderManager::GetSceneDepthTexture | BSShaderManager.obj | debug, call graph, low
@@ -320,27 +337,7 @@ NiTexture* GetImageSpaceTexture()
     return reinterpret_cast<ImageSpaceTexture*>(DAT_011f91ac->DepthTexture)->GetTexture();
 }
 
-extern "C" NiTexture* DAT_011f95ec;
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-
-// Replaces the global NiTexture pointer with pkTexture, releasing the previous texture and incrementing the new one's reference count.
-// @fnv 0x00b54ac0
-// src: COMMUNITY 0x00b54ac0
-// pdb: BSShaderManager::SetAccumulator | BSShaderManager.obj | debug, upstream name already matches, high
-// pdb params: apAccum
-void __cdecl BSShaderManager_SetAccumulator(NiTexture* apAccum)
-{
-    if (DAT_011f95ec != apAccum)
-    {
-        if (DAT_011f95ec)
-            DAT_011f95ec->DecRefCount();
-
-        DAT_011f95ec = apAccum;
-
-        if (DAT_011f95ec)
-            InterlockedIncrement(reinterpret_cast<volatile long*>(&DAT_011f95ec->m_uiRefCount));
-    }
-}
 
 struct PropHelper
 {
@@ -351,7 +348,6 @@ struct PropHelper
     virtual void vfn_10();
     virtual void vfn_14();
     virtual void* vfn_18();
-    void* GetProperty(unsigned int);
     char _pad[0x9C];
     void** m_children;
     unsigned short _pad2;
@@ -371,7 +367,7 @@ void __cdecl BSShaderManager_SetObjectTypeRecurse(PropHelper* apObject, int aeOb
         return;
     if (apObject->vfn_18())
     {
-        apObject->GetProperty(3);
+        reinterpret_cast<NiAVObject*>(apObject)->GetProperty(NiProperty::SHADE);
         return;
     }
     if (!apObject->vfn_c())
@@ -459,14 +455,12 @@ NiObject* __cdecl HairShaderProperty_CreateObject();
 NiObject* __cdecl CreateShaderAccumulator();
 extern const char g_011f9140_arg0[];
 extern const char g_011f9f00_arg0[];
-extern const char g_011fa010_arg0[];
 extern const char g_011fa018_arg0[];
 extern const char g_011fa05c_arg0[];
 extern const char g_011fa560_arg0[];
 extern const char g_0120044c_arg0[];
 extern const char g_01200464_arg0[];
 extern const char g_012005b8_arg0[];
-extern const char g_012007b0_arg0[];
 extern const char g_012007c8_arg0[];
 extern const char g_012007d8_arg0[];
 extern const char g_01201f84_arg0[];
@@ -485,8 +479,8 @@ void BSShaderManager_RegisterStreamables()
 {
     NiStream::RegisterObjectLoader(g_01200464_arg0, BSShaderProperty_CreateObject);
     NiStream::RegisterObjectLoader(g_011fa560_arg0, CreateBlobObj);
-    NiStream::RegisterObjectLoader(g_011fa010_arg0, CreateNewObj);
-    NiStream::RegisterObjectLoader(g_012007b0_arg0, CreateObjectDerived);
+        NiStream::RegisterObjectLoader(BSShaderPPLightingProperty::ms_RTTI.m_pcName, CreateNewObj);
+        NiStream::RegisterObjectLoader(Lighting30ShaderProperty::ms_RTTI.m_pcName, CreateObjectDerived);
     NiStream::RegisterObjectLoader(g_01201fb8_arg0, HairShaderProperty_CreateObject);
     NiStream::RegisterObjectLoader("NoFaderShaderProperty", CreateObjectDerived);
     NiStream::RegisterObjectLoader(g_011fa018_arg0, CreateB6AE60Obj);
@@ -2126,97 +2120,6 @@ const char* BSShaderManager_GetPassName(int passNo)
     }
 }
 
-struct ShaderListNode
-{
-    void* m_data;
-    ShaderListNode* m_next;
-};
-
-class ShaderEntryBase
-{
-  public:
-    virtual void vfn_0();
-    virtual void vfn_4();
-    virtual ShaderListNode* vfn_8();
-    virtual void vfn_c();
-    virtual void vfn_10();
-    virtual void vfn_14();
-    virtual void vfn_18();
-    virtual void vfn_1c();
-    virtual void vfn_20();
-    virtual void vfn_24();
-    virtual void vfn_28();
-    virtual void vfn_2c();
-    virtual void vfn_30();
-    virtual void vfn_34();
-    virtual void vfn_38();
-    virtual void vfn_3c();
-    virtual void vfn_40();
-    virtual void vfn_44();
-    virtual void vfn_48();
-    virtual void vfn_4c();
-    virtual void vfn_50();
-    virtual void vfn_54();
-    virtual void vfn_58();
-    virtual void vfn_5c();
-    virtual void vfn_60();
-    virtual void vfn_64();
-    virtual void vfn_68();
-    virtual void vfn_6c();
-    virtual void vfn_70();
-    virtual void vfn_74();
-    virtual void vfn_78();
-    virtual void vfn_7c();
-    virtual void vfn_80();
-    virtual void vfn_84();
-    virtual void vfn_88();
-    virtual void vfn_8c();
-    virtual void vfn_90();
-    virtual void vfn_94();
-    virtual void vfn_98();
-    virtual void vfn_9c();
-    virtual void vfn_a0();
-    virtual void vfn_a4();
-    virtual void vfn_a8();
-    virtual void vfn_ac();
-    virtual void vfn_b0();
-    virtual void vfn_b4();
-    virtual void vfn_b8();
-    virtual void vfn_bc();
-    virtual void vfn_c0();
-    virtual void vfn_c4();
-    virtual void vfn_c8();
-    virtual void vfn_cc();
-    virtual void vfn_d0();
-    virtual void vfn_d4();
-    virtual void vfn_d8();
-    virtual void vfn_dc();
-    virtual void vfn_e0();
-    virtual void vfn_e4();
-    virtual void vfn_e8();
-    virtual void vfn_ec();
-    virtual void vfn_f0();
-    virtual void vfn_f4();
-    virtual void vfn_f8();
-    virtual void vfn_fc();
-    virtual void vfn_100();
-    virtual void vfn_104();
-    virtual void vfn_108();
-    virtual void vfn_10c();
-    virtual void vfn_110();
-    virtual void vfn_114();
-    virtual void vfn_118();
-    virtual void vfn_11c();
-    virtual void vfn_120();
-};
-
-extern char DAT_0126f554;
-struct ImageSpaceTail
-{
-    void Tail();
-};
-
-// Iterates shader entries, calls vfn_120 on each whose node list contains DAT_0126f554, then calls Tail on DAT_011f91ac.
 // @fnv 0x00b557d0
 // src: COMMUNITY 0x00b557d0
 // pdb: BSShaderManager::ReloadShaders | BSShaderManager.obj | retail, upstream name already matches, high
@@ -2225,18 +2128,11 @@ void __cdecl BSShaderManager_ReloadShaders()
 {
     for (auto& slot : s_shaderCache)
     {
-        auto* shader = reinterpret_cast<ShaderEntryBase*>(slot.m_pObject);
-        if (!shader)
-            continue;
-        for (auto* type = shader->vfn_8(); type; type = type->m_next)
-        {
-            if (reinterpret_cast<char*>(type) == &DAT_0126f554) {
-                shader->vfn_120();
-                break;
-            }
-        }
+        auto* shader = slot.m_pObject;
+        if (shader && shader->DynamicCast(&NiShaderTypes::NiD3DDefaultShader))
+            static_cast<BSShader*>(shader)->Reinitialize(); // cache entries, PC +0x120
     }
-    ((ImageSpaceTail*)DAT_011f91ac)->Tail();
+    DAT_011f91ac->SetupShader();
 }
 
 struct FUN_00b55b00_prop
@@ -2254,7 +2150,7 @@ struct FUN_00b55b00_prop
 // pdb locals: pshprop, pshlprop, pnode, i, child
 void __cdecl BSShaderManager_RecursiveSetForcedDarkness(PropHelper* apObj, float afForcedDarkness)
 {
-    FUN_00b55b00_prop* prop = (FUN_00b55b00_prop*)apObj->GetProperty(3);
+    FUN_00b55b00_prop* prop = reinterpret_cast<FUN_00b55b00_prop*>(reinterpret_cast<NiAVObject*>(apObj)->GetProperty(NiProperty::SHADE));
     if (prop != 0)
     {
         unsigned int t = prop->m_uiType - 1;
@@ -2286,13 +2182,6 @@ void __cdecl BSShaderManager_RecursiveSetForcedDarkness(PropHelper* apObj, float
 }
 
 extern "C" int __cdecl sprintf_s(char*, size_t, const char*, ...);
-struct RTTIStub
-{
-    int unk00;
-};
-extern RTTIStub TileShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012021b8 (old: g_012021b8)
-extern RTTIStub TallGrassShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01200508 (old: DAT_01200508/g_01200508)
-extern RTTIStub BSShaderNoLighting_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202040 (old: g_01202040)
 struct ShProp;
 struct PropPtr
 {
@@ -2356,8 +2245,6 @@ struct AVObj
     PropPtr m_props[8];
     int unkbc;
     struct Shader* m_shaderC0;
-    void* GetProperty(unsigned int);
-    void RemoveProperty(unsigned int);
 };
 struct ShProp
 {
@@ -2435,7 +2322,7 @@ struct Shader
 {
     virtual void v00();
     virtual void v04();
-    virtual RTTIStub* vfn_8();
+    virtual const NiRTTI* vfn_8();
     virtual void v0c();
     virtual void v10();
     virtual void v14();
@@ -2570,7 +2457,7 @@ struct Renderer
     virtual void vfn_ec(AVObj*, int, int, int);
 };
 extern Renderer* DAT_011f4748;
-inline bool IsExactB(Shader* s, RTTIStub* r)
+inline bool IsExactB(Shader* s, const NiRTTI* r)
 {
     bool b = s->vfn_8() == r;
     return b;
@@ -2585,14 +2472,14 @@ inline bool IsExactB(Shader* s, RTTIStub* r)
 void __cdecl BSShaderManager_PrepareGeometry(AVObj* apGeometry, bool aeObjectType, bool abFaceGenModel, bool abSkipPreCache)
 {
     char buf[1000];
-    ShProp* prop = (ShProp*)apGeometry->GetProperty(3);
+    ShProp* prop = reinterpret_cast<ShProp*>(reinterpret_cast<NiAVObject*>(apGeometry)->GetProperty(NiProperty::SHADE));
     ShProp* pShaderProp;
     if (prop && (pShaderProp = prop->unk1c != -1 ? prop : 0) != 0)
     {
         ShProp* pNewProp = pShaderProp->vfn_b0(apGeometry, 0, 1);
         if (pNewProp)
         {
-            apGeometry->RemoveProperty(3);
+            reinterpret_cast<NiAVObject*>(apGeometry)->RemoveProperty(NiProperty::SHADE);
             pShaderProp = pNewProp;
             reinterpret_cast<NiAVObject*>(apGeometry)->AttachProperty(reinterpret_cast<NiObject*>(pNewProp));
             if (pNewProp->vfn_8c() <= 7)
@@ -2600,16 +2487,16 @@ void __cdecl BSShaderManager_PrepareGeometry(AVObj* apGeometry, bool aeObjectTyp
         }
         if (!pShaderProp->shaderIndex)
         {
-            apGeometry->RemoveProperty(3);
+            reinterpret_cast<NiAVObject*>(apGeometry)->RemoveProperty(NiProperty::SHADE);
             return;
         }
         auto* pShader = reinterpret_cast<Shader*>(BSShaderManager::GetShader(pShaderProp->shaderIndex));
         apGeometry->m_shaderC0 = pShader;
         pShader->vfn_50(apGeometry);
-        bool bIsShaderA = pShader->vfn_8() == &TileShader_ms_RTTI;
-        bool bIsShaderB = IsExactB(pShader, &TallGrassShader_ms_RTTI);
+        bool bIsShaderA = pShader->vfn_8() == &NiShaderTypes::TileShader;
+        bool bIsShaderB = IsExactB(pShader, &NiShaderTypes::TallGrassShader);
         abSkipPreCache |= (bIsShaderB || bIsShaderA != bIsShaderB || apGeometry->vfn_30());
-        bool bIsShaderC = pShader->vfn_8() == &BSShaderNoLighting_ms_RTTI;
+        bool bIsShaderC = pShader->vfn_8() == &NiShaderTypes::BSShaderNoLighting;
         ShProp* pFlagsProp = apGeometry->m_props[7].m_p;
         int iFlags = pFlagsProp->flags38 | 0x33;
         pFlagsProp->flags38 = (bIsShaderC ? 4 : 0) | ((abFaceGenModel || bIsShaderC) ? 8 : 0) | iFlags;
@@ -2772,7 +2659,7 @@ void __cdecl BSShaderManager_CloneMaterialPropertyRecurse(Walker* apObject)
 {
     if (apObject)
     {
-        NiPointer<Material> prop(static_cast<Material*>(apObject->GetProperty(2)));
+        NiPointer<Material> prop(reinterpret_cast<Material*>(reinterpret_cast<NiAVObject*>(apObject)->GetProperty(NiProperty::MATERIAL)));
         Material* pSourceMaterial = prop.m_pObject;
         if (pSourceMaterial)
         {
@@ -2816,8 +2703,8 @@ void __cdecl BSShaderManager_CloneMaterialPropertyRecurse(Walker* apObject)
 }
 
 extern "C" int __cdecl _strnicmp(const char*, const char*, size_t);
-extern int DAT_011f91c0;
-extern int DAT_011f91d8;
+#include "../../include/BSShaderLevels.inl"
+int DAT_011f91d8 = 0; // PC BSS; 00b54280 initializes enabled passes to 47.
 extern unsigned char DAT_011f941e;
 extern unsigned char DAT_011f94a4;
 extern unsigned char DAT_011f94a6;
@@ -2827,100 +2714,100 @@ extern unsigned char DAT_011ad80e;
 extern unsigned char DAT_011f94d8;
 extern unsigned char DAT_011f94e4;
 extern unsigned char DAT_011f91a4;
-// Sets DAT_011f91c0 and DAT_011f91d8 from a0/a1, then classifies a4 as ATI, NV, or IG and stores the result in DAT_011f91bc.
+// PC checks the description for presence and classifies the driver by its prefix.
 // @fnv 0x00b4f710
-void __cdecl DetectGpuVendor(unsigned int a0, unsigned int a1, bool abForceLow, int a3, const char* apVendorName,
-                             int a5)
+void __cdecl DetectGpuVendor(unsigned int pixelVersion, unsigned int vertexVersion, bool abForceLow,
+                             const char* adapterDescription, const char* driver, int instructionSlots)
 {
-    const unsigned char* p0 = (const unsigned char*)&a0;
-    const unsigned char* p1 = (const unsigned char*)&a1;
+    const unsigned char* p0 = (const unsigned char*)&pixelVersion;
+    const unsigned char* p1 = (const unsigned char*)&vertexVersion;
     int bHighLevel = (p0[1] >= 2 && p1[1] >= 2);
     if (bHighLevel)
     {
-        DAT_011f91c0 = 2;
+        BSShaderLevels::renderer = 2;
         DAT_011f91d8 = 0x2f;
         if (p0[1] >= 3 && p1[1] >= 3)
             DAT_011f94a4 = 1;
     }
     else if (p0[1] >= 1 && p1[1] >= 1)
     {
-        DAT_011f91c0 = 1;
+        BSShaderLevels::renderer = 1;
         DAT_011f941e = 0;
         DAT_011f91d8 = 0xf;
     }
     else
     {
-        DAT_011f91c0 = 0;
+        BSShaderLevels::renderer = 0;
         DAT_011f941e = 0;
     }
-    if (bHighLevel && a3 != 0 && apVendorName != 0)
+    if (bHighLevel && adapterDescription && driver)
     {
-        if (_strnicmp(apVendorName, "ati", 3) == 0)
+        if (_strnicmp(driver, "ati", 3) == 0)
         {
-            if (a5 > 0x60)
+            if (instructionSlots > 0x60)
             {
-                if (DAT_011f91c0 == 2)
-                    DAT_011f91c0 = 6;
-                DAT_011f91bc = 6;
-                if (a5 > 0xff)
+                if (BSShaderLevels::renderer == 2)
+                    BSShaderLevels::renderer = 6;
+                BSShaderLevels::pixel = 6;
+                if (instructionSlots > 0xff)
                     DAT_011f94a6 = 1;
             }
             else
             {
-                if (DAT_011f91c0 == 2)
-                    DAT_011f91c0 = 4;
-                DAT_011f91bc = 6;
+                if (BSShaderLevels::renderer == 2)
+                    BSShaderLevels::renderer = 4;
+                BSShaderLevels::pixel = 6;
             }
             DAT_011ad870 = 0x15;
             DAT_011f94b8 = 2;
         }
-        else if (_strnicmp(apVendorName, "nv", 2) == 0)
+        else if (_strnicmp(driver, "nv", 2) == 0)
         {
-            if (a5 > 0x60)
+            if (instructionSlots > 0x60)
             {
-                if (DAT_011f91c0 == 2)
-                    DAT_011f91c0 = 5;
-                DAT_011f91bc = 5;
-                if (a5 > 0xff)
+                if (BSShaderLevels::renderer == 2)
+                    BSShaderLevels::renderer = 5;
+                BSShaderLevels::pixel = 5;
+                if (instructionSlots > 0xff)
                     DAT_011f94a6 = 1;
             }
             else
             {
-                if (DAT_011f91c0 == 2)
-                    DAT_011f91c0 = 3;
-                DAT_011f91bc = 5;
+                if (BSShaderLevels::renderer == 2)
+                    BSShaderLevels::renderer = 3;
+                BSShaderLevels::pixel = 5;
             }
             DAT_011f94b8 = 1;
         }
-        else if (_strnicmp(apVendorName, "ig", 2) == 0)
+        else if (_strnicmp(driver, "ig", 2) == 0)
         {
-            if (a5 > 0x60)
+            if (instructionSlots > 0x60)
             {
-                if (DAT_011f91c0 == 2)
-                    DAT_011f91c0 = 5;
-                DAT_011f91bc = 5;
-                if (a5 > 0xff)
+                if (BSShaderLevels::renderer == 2)
+                    BSShaderLevels::renderer = 5;
+                BSShaderLevels::pixel = 5;
+                if (instructionSlots > 0xff)
                     DAT_011f94a6 = 1;
             }
             else
             {
-                if (DAT_011f91c0 == 2)
-                    DAT_011f91c0 = 3;
-                DAT_011f91bc = 5;
+                if (BSShaderLevels::renderer == 2)
+                    BSShaderLevels::renderer = 3;
+                BSShaderLevels::pixel = 5;
             }
             DAT_011f94b8 = 3;
         }
         else
         {
-            DAT_011f91c0 = 2;
-            DAT_011f91bc = 2;
+            BSShaderLevels::renderer = 2;
+            BSShaderLevels::pixel = 2;
         }
         DAT_01200458 = -2e-5f;
     }
-    if (DAT_011f91c0 < 2)
+    if (BSShaderLevels::renderer < 2)
         DAT_011f91d8 &= 0xffffffef;
-    if (abForceLow && DAT_011f91c0 != 0)
-        DAT_011f91c0 = 1;
+    if (abForceLow && BSShaderLevels::renderer != 0)
+        BSShaderLevels::renderer = 1;
     if (DAT_011ad80e != 0 && DAT_011f94a4 != 0 && DAT_011f94d8 != 0)
         DAT_011ad80e = 1;
     else
@@ -3056,13 +2943,70 @@ class CleanupRef : public NiRefObject
             DeleteThis();
     }
 };
-namespace fnv_00b54630 {
-struct CleanupHeap
+namespace ShadowAccumulators
 {
-    void MemoryManager_Deallocate(void*);
-};
-extern CleanupHeap DAT_011f6238;
+    unsigned int count = 0;
+    unsigned int next = 0;
+    NiPointer<BSShaderAccumulator>* slots = nullptr;
 }
+
+template <> inline NiPointer<BSShaderAccumulator>::NiPointer() : m_pObject(nullptr) {}
+template <> inline NiPointer<BSShaderAccumulator>& NiPointer<BSShaderAccumulator>::operator=(BSShaderAccumulator* incoming)
+{
+    if (m_pObject != incoming)
+    {
+        if (m_pObject)
+            m_pObject->DecRefCount();
+        m_pObject = incoming;
+        if (incoming)
+            InterlockedIncrement(reinterpret_cast<volatile long*>(&incoming->m_uiRefCount));
+    }
+    return *this;
+}
+
+// PC 011f95ec. This slot is separate from the renderer's active accumulator
+// and from the pool used for shadow-map rendering.
+static NiPointer<BSShaderAccumulator> s_activeAccumulator;
+
+// @fnv 0x00b4f5c0
+// pdb: BSShaderManager::GetAccumulator
+BSShaderAccumulator* BSShaderManager::GetAccumulator()
+{
+    return s_activeAccumulator.m_pObject;
+}
+
+// @fnv 0x00b54ac0
+// pdb: BSShaderManager::SetAccumulator
+void BSShaderManager::SetAccumulator(BSShaderAccumulator* accumulator)
+{
+    s_activeAccumulator = accumulator;
+}
+
+#if !defined(_WIN64)
+static_assert(sizeof(BSShaderAccumulator) == 0x280, "PC accumulator allocation");
+static_assert(offsetof(BSShaderAccumulator, eRenderMode) == 0x19c, "PC shadow mode");
+static_assert(offsetof(BSShaderAccumulator, spShadowLight) == 0x1a0, "PC shadow light");
+static_assert(sizeof(NiPointer<BSShaderAccumulator>) == 4, "PC shadow slot");
+#endif
+
+static void CreateShadowAccumulators()
+{
+    using namespace ShadowAccumulators;
+    slots = new NiPointer<BSShaderAccumulator>[count];
+    for (unsigned int i = 0; i < count; ++i)
+        slots[i] = new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
+}
+
+static void ReleaseShadowAccumulators()
+{
+    using namespace ShadowAccumulators;
+    // PC 00b54a3c releases the references in forward order before delete[].
+    for (unsigned int i = 0; i < count; ++i)
+        slots[i] = static_cast<BSShaderAccumulator*>(nullptr);
+    delete[] slots;
+    slots = nullptr;
+}
+
 inline void NP::operator=(CleanupRef* const& incoming)
 {
     // Preserve typed reference access through the shared pointer storage.
@@ -3076,105 +3020,73 @@ inline void NP::operator=(CleanupRef* const& incoming)
             ++value->m_uiRefCount;
     }
 }
-inline void NP::operator delete[](void* data)
-{
-    fnv_00b54630::DAT_011f6238.MemoryManager_Deallocate(data);
-}
+const NiCamera* BSShaderCamera::current = nullptr;
+
 namespace fnv_00b54630 {
 namespace CleanupState {
-extern NP* DAT_011f9170;
-extern unsigned int DAT_011f916c;
-struct CleanupB
-{
-    void FUN_00b6f0b0();
-    ~CleanupB()
-    {
-        FUN_00b6f0b0();
-    }
-    static void operator delete(void* data)
-    {
-        DAT_011f6238.MemoryManager_Deallocate(data);
-    }
-};
-extern ImageSpaceManager* DAT_011f91ac;
-extern CleanupB* DAT_011f91a8;
-extern NiFixedString* DAT_011f94bc;
 struct CleanupPool
 {
     void MTRenderingSystem_DestroyThreads();
 };
 extern CleanupPool DAT_01200088;
-extern bool DAT_011f91c6;
-extern void* DAT_011f917c;
 extern void* DAT_011f91e0;
 extern char DAT_010ad6e8;
 int BSsprintf(char*, unsigned int, const char*, ...);
-void FUN_00b62a20();
-void DistantLODShaderProperty_ClearStaticMaps();
-void ParticleShader_Free();
-void BoltShader_Free();
-void ClearRefObject();
-void Object_DoNothing();
 extern NP DAT_011f950c;
-extern NP DAT_011f95ec;
 extern NP DAT_011f95f0;
-extern NP DAT_011f9508;
-extern NP DAT_011f95d8;
+} // namespace CleanupState
+} // namespace fnv_00b54630
+
+void Object_DoNothing();
 // When all is true, clears cached references and deletes cleanup objects; always clears selected globals and releases the pointer array.
 // @fnv 0x00b54630
 // src: COMMUNITY 0x00b54630
 // pdb: BSShaderManager::Free | BSShaderManager.obj | retail, upstream name already matches, high
 // pdb params: abFinal
 // pdb locals: i, pcerror
-void BSShaderManager_Free(bool abFinal)
+void __cdecl BSShaderManager_Free(bool abFinal)
 {
+    namespace shutdown = fnv_00b54630::CleanupState;
     if (abFinal)
     {
-        FUN_00b62a20();
+        TallGrassShaderProperty::ClearCaches();
         DistantLODShaderProperty_ClearStaticMaps();
         ParticleShader_Free();
         BoltShader_Free();
         ClearRefObject();
-        DAT_011f950c = static_cast<CleanupRef*>(0);
+        shutdown::DAT_011f950c = static_cast<CleanupRef*>(0);
         ReleaseShaderTextures();
-        DAT_011f917c = 0;
+        BSShaderCamera::current = nullptr;
         if (DAT_011f91ac)
         {
             delete DAT_011f91ac;
             DAT_011f91ac = 0;
         }
-        if (DAT_011f91a8)
-        {
-            delete DAT_011f91a8;
-            DAT_011f91a8 = 0;
-        }
-        DAT_011f95ec = static_cast<CleanupRef*>(0);
+        delete DAT_011f91a8;
+        DAT_011f91a8 = nullptr;
+        BSShaderManager::SetAccumulator(nullptr);
         for (unsigned i = 0; i < sizeof(s_shaderCache) / sizeof(s_shaderCache[0]); ++i)
         {
             auto& slot = s_shaderCache[i];
             if (slot.m_pObject && slot.m_pObject->m_uiRefCount > 1)
             {
                 char message[255];
-                BSsprintf(message, 255, &DAT_010ad6e8, i, slot.m_pObject->m_uiRefCount);
+                shutdown::BSsprintf(message, 255, &shutdown::DAT_010ad6e8, i, slot.m_pObject->m_uiRefCount);
             }
             slot = static_cast<NiShader*>(nullptr);
         }
         delete DAT_011f94bc;
         DAT_011f94bc = 0;
         DAT_011f91c6 = false;
-        DAT_01200088.MTRenderingSystem_DestroyThreads();
+        shutdown::DAT_01200088.MTRenderingSystem_DestroyThreads();
         Object_DoNothing();
-        DAT_011f95f0 = static_cast<CleanupRef*>(0);
+        shutdown::DAT_011f95f0 = static_cast<CleanupRef*>(0);
     }
-    DAT_011f9508 = static_cast<CleanupRef*>(0);
-    DAT_011f91e0 = 0;
-    DAT_011f95d8 = static_cast<CleanupRef*>(0);
-    for (unsigned int i = 0; i < DAT_011f916c; i++)
-        DAT_011f9170[i] = static_cast<CleanupRef*>(0);
-    delete[] DAT_011f9170;
+    ::BSShaderManager_SetRenderer(nullptr);
+    shutdown::DAT_011f91e0 = 0;
+    FnvStartup::SetShaderSceneCamera(nullptr);
+    ReleaseShadowAccumulators();
 }
-}
-}  // namespace fnv_00b54630
 
 // Returns the cached NiShader for the given index, lazily creating it via a switch on the index if it is not yet initialized.
 // @fnv 0x00b55560
@@ -3275,64 +3187,6 @@ struct InitMemory
     void* Allocate(unsigned int);
     void Deallocate(void*);
 };
-struct TextureManagerInit
-{
-    unsigned int unk000;
-    unsigned int unk004;
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    TextureManagerInit();
-    void SetShaderRenderer(NiRenderer*);
-    static void* operator new(unsigned int n)
-    {
-        return _g_memoryManager.Allocate(n);
-    }
-    static void operator delete(void* p)
-    {
-        reinterpret_cast<InitMemory*>(&_g_memoryManager)->Deallocate(p);
-    }
-};
-extern TextureManagerInit* DAT_011f91a8;
 struct TextureLoaderInit
 {
     void* source;
@@ -3364,240 +3218,37 @@ inline void NiFixedString::operator delete(void* data)
 {
     _g_memoryManager.Deallocate(data);
 }
-extern NiFixedString* DAT_011f94bc;
-extern bool DAT_011f91c6;
-void InitShaders();
 extern NiColorA DAT_011fa090;
 extern const float DAT_01016248;
-void ProcessCommands();
-void InsertNodeAtHead();
-void ThisCall_Ret1();
-void AccumulateRenderPasses();
-void Object_ProcessAndReturnValue_00b64440();
-void AddEntriesToAccumulator();
-void BSShaderAccumulator_RegisterObject_ConstAlpha();
-void BSShaderAccumulator_FinishAccumulating_Standard();
-void RenderAccumulationPasses();
-void BSShaderAccumulator_FinishAccumulating_Interface();
-void Object_DoNothing();
-void BSShaderAccumulator_FinishAccumulating_WaterDepth();
 struct GlobalShaderInit
 {
     void MTRenderingSystem_CreateThreads();
 };
 extern GlobalShaderInit DAT_01200088;
 void InitializeShaderBufferTables();
-extern unsigned int DAT_011f916c;
-extern unsigned int DAT_011f9168;
-struct AccumulatorInit : NiRefObject
+void ShaderCallbacks::Initialize()
 {
-    unsigned int unk008;
-    unsigned int unk00c;
-    unsigned int unk010;
-    unsigned int unk014;
-    unsigned int unk018;
-    unsigned int unk01c;
-    unsigned int unk020;
-    unsigned int unk024;
-    unsigned int unk028;
-    unsigned int unk02c;
-    unsigned int unk030;
-    unsigned int unk034;
-    unsigned int unk038;
-    unsigned int unk03c;
-    unsigned int unk040;
-    unsigned int unk044;
-    unsigned int unk048;
-    unsigned int unk04c;
-    unsigned int unk050;
-    unsigned int unk054;
-    unsigned int unk058;
-    unsigned int unk05c;
-    unsigned int unk060;
-    unsigned int unk064;
-    unsigned int unk068;
-    unsigned int unk06c;
-    unsigned int unk070;
-    unsigned int unk074;
-    unsigned int unk078;
-    unsigned int unk07c;
-    unsigned int unk080;
-    unsigned int unk084;
-    unsigned int unk088;
-    unsigned int unk08c;
-    unsigned int unk090;
-    unsigned int unk094;
-    unsigned int unk098;
-    unsigned int unk09c;
-    unsigned int unk0a0;
-    unsigned int unk0a4;
-    unsigned int unk0a8;
-    unsigned int unk0ac;
-    unsigned int unk0b0;
-    unsigned int unk0b4;
-    unsigned int unk0b8;
-    unsigned int unk0bc;
-    unsigned int unk0c0;
-    unsigned int unk0c4;
-    unsigned int unk0c8;
-    unsigned int unk0cc;
-    unsigned int unk0d0;
-    unsigned int unk0d4;
-    unsigned int unk0d8;
-    unsigned int unk0dc;
-    unsigned int unk0e0;
-    unsigned int unk0e4;
-    unsigned int unk0e8;
-    unsigned int unk0ec;
-    unsigned int unk0f0;
-    unsigned int unk0f4;
-    unsigned int unk0f8;
-    unsigned int unk0fc;
-    unsigned int unk100;
-    unsigned int unk104;
-    unsigned int unk108;
-    unsigned int unk10c;
-    unsigned int unk110;
-    unsigned int unk114;
-    unsigned int unk118;
-    unsigned int unk11c;
-    unsigned int unk120;
-    unsigned int unk124;
-    unsigned int unk128;
-    unsigned int unk12c;
-    unsigned int unk130;
-    unsigned int unk134;
-    unsigned int unk138;
-    unsigned int unk13c;
-    unsigned int unk140;
-    unsigned int unk144;
-    unsigned int unk148;
-    unsigned int unk14c;
-    unsigned int unk150;
-    unsigned int unk154;
-    unsigned int unk158;
-    unsigned int unk15c;
-    unsigned int unk160;
-    unsigned int unk164;
-    unsigned int unk168;
-    unsigned int unk16c;
-    unsigned int unk170;
-    unsigned int unk174;
-    unsigned int unk178;
-    unsigned int unk17c;
-    unsigned int unk180;
-    unsigned int unk184;
-    unsigned int unk188;
-    unsigned int unk18c;
-    unsigned int unk190;
-    unsigned int unk194;
-    unsigned int unk198;
-    unsigned int unk19c;
-    unsigned int unk1a0;
-    unsigned int unk1a4;
-    unsigned int unk1a8;
-    unsigned int unk1ac;
-    unsigned int unk1b0;
-    unsigned int unk1b4;
-    unsigned int unk1b8;
-    unsigned int unk1bc;
-    unsigned int unk1c0;
-    unsigned int unk1c4;
-    unsigned int unk1c8;
-    unsigned int unk1cc;
-    unsigned int unk1d0;
-    unsigned int unk1d4;
-    unsigned int unk1d8;
-    unsigned int unk1dc;
-    unsigned int unk1e0;
-    unsigned int unk1e4;
-    unsigned int unk1e8;
-    unsigned int unk1ec;
-    unsigned int unk1f0;
-    unsigned int unk1f4;
-    unsigned int unk1f8;
-    unsigned int unk1fc;
-    unsigned int unk200;
-    unsigned int unk204;
-    unsigned int unk208;
-    unsigned int unk20c;
-    unsigned int unk210;
-    unsigned int unk214;
-    unsigned int unk218;
-    unsigned int unk21c;
-    unsigned int unk220;
-    unsigned int unk224;
-    unsigned int unk228;
-    unsigned int unk22c;
-    unsigned int unk230;
-    unsigned int unk234;
-    unsigned int unk238;
-    unsigned int unk23c;
-    unsigned int unk240;
-    unsigned int unk244;
-    unsigned int unk248;
-    unsigned int unk24c;
-    unsigned int unk250;
-    unsigned int unk254;
-    unsigned int unk258;
-    unsigned int unk25c;
-    unsigned int unk260;
-    unsigned int unk264;
-    unsigned int unk268;
-    unsigned int unk26c;
-    unsigned int unk270;
-    unsigned int unk274;
-    unsigned int unk278;
-    unsigned int unk27c;
-    AccumulatorInit(int, unsigned int, unsigned int);
-    static void* operator new(unsigned int);
-    static void operator delete(void*);
-};
-struct AccumPointerInit
-{
-    AccumulatorInit* object;
-    AccumPointerInit();
-    ~AccumPointerInit();
-    static void* operator new[](unsigned int n)
+    // PC 00b576c6: unused slots independently fall back to mode zero.
+    for (unsigned i = 0; i < ModeCount; ++i)
     {
-        return _g_memoryManager.Allocate(n);
+        finish[i] = nullptr;
+        registration[i] = nullptr;
     }
-    static void operator delete[](void* p)
-    {
-        reinterpret_cast<InitMemory*>(&_g_memoryManager)->Deallocate(p);
-    }
-    void operator=(AccumulatorInit* p)
-    {
-        if (object != p)
-        {
-            if (object)
-                object->DecRefCount();
-            object = p;
-            if (p)
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&p->m_uiRefCount));
-        }
-    }
-};
-extern AccumPointerInit* accumulators;
-extern "C" void* __cdecl memset(void*, int, unsigned int);
-__forceinline void ClearCallbackTables()
-{
-    memset(DAT_011f9f40 + 0, 0, 8);
-    memset(DAT_011f9f40 + 2, 0, 8);
-    memset(DAT_011f9f40 + 4, 0, 8);
-    memset(DAT_011f9f40 + 6, 0, 8);
-    memset(DAT_011f9f40 + 8, 0, 8);
-    memset(DAT_011f9f40 + 10, 0, 8);
-    memset(DAT_011f9f40 + 12, 0, 8);
-    memset(DAT_011f9f40 + 14, 0, 8);
-    memset(DAT_011f9f80 + 0, 0, 8);
-    memset(DAT_011f9f80 + 2, 0, 8);
-    memset(DAT_011f9f80 + 4, 0, 8);
-    memset(DAT_011f9f80 + 6, 0, 8);
-    memset(DAT_011f9f80 + 8, 0, 8);
-    memset(DAT_011f9f80 + 10, 0, 8);
-    memset(DAT_011f9f80 + 12, 0, 8);
-    memset(DAT_011f9f80 + 14, 0, 8);
+    registration[0] = ProcessCommands;
+    registration[10] = InsertNodeAtHead;
+    registration[11] = ThisCall_Ret1;
+    registration[13] = AccumulateRenderPasses;
+    registration[9] = Object_ProcessAndReturnValue_00b64440;
+    registration[14] = AddEntriesToAccumulator;
+    registration[8] = BSShaderAccumulator_RegisterObject_ConstAlpha;
+    finish[0] = BSShaderAccumulator_FinishAccumulating_Standard;
+    finish[12] = RenderAccumulationPasses;
+    finish[10] = BSShaderAccumulator_FinishAccumulating_Interface;
+    // Mode 13 intentionally selects 00a29680 (ret), not the standard path.
+    finish[13] = [](BSShaderAccumulator*) { Object_DoNothing(); };
+    finish[14] = BSShaderAccumulator_FinishAccumulating_WaterDepth;
+    currentRegistration = registration[0];
+    currentFinish = finish[0];
 }
 // Initializes the texture manager, shaders, image manager, and callback tables, then allocates and initializes the accumulator array.
 // @fnv 0x00b57420
@@ -3610,7 +3261,7 @@ void BSShaderManager_Initialize()
         AutoMemContext heap(5);
         if (!DAT_011f91c6)
         {
-            DAT_011f91a8 = new TextureManagerInit;
+            DAT_011f91a8 = new BSTextureManager;
             DAT_011f9498 = new TextureLoaderInit(GetTextureSource());
             DAT_011f9498->Load(DAT_011f9498->source);
             if (!DAT_011f9498->count)
@@ -3618,7 +3269,7 @@ void BSShaderManager_Initialize()
                 delete DAT_011f9498;
                 DAT_011f9498 = 0;
             }
-            InitShaders();
+            BSShaderManager_GenerateNormalizationCubeMap();
             DAT_011fa090 = NiColorA(DAT_01016248, DAT_01016248, DAT_01016248, 1.0f);
             if (DAT_011f9508)
             {
@@ -3632,37 +3283,19 @@ void BSShaderManager_Initialize()
                 }
             }
             BSShaderManager_RegisterStreamables();
-            DAT_011f91a8->SetShaderRenderer(DAT_011f9508);
+            DAT_011f91a8->PrecreateTextures(DAT_011f9508);
             DAT_011f94bc = new NiFixedString("TEX%");
             DAT_011f91c6 = true;
         }
-        ClearCallbackTables();
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[0] = ProcessCommands;
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[10] = InsertNodeAtHead;
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[11] = ThisCall_Ret1;
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[13] = AccumulateRenderPasses;
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[9] = Object_ProcessAndReturnValue_00b64440;
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[14] = AddEntriesToAccumulator;
-        reinterpret_cast<void (**)()>(DAT_011f9f80)[8] = BSShaderAccumulator_RegisterObject_ConstAlpha;
-        reinterpret_cast<void (**)()>(DAT_011f9f40)[0] = BSShaderAccumulator_FinishAccumulating_Standard;
-        DAT_011f9f3c = ProcessCommands;
-        reinterpret_cast<void (**)()>(DAT_011f9f40)[12] = RenderAccumulationPasses;
-        reinterpret_cast<void (**)()>(DAT_011f9f40)[10] = BSShaderAccumulator_FinishAccumulating_Interface;
-        reinterpret_cast<void (**)()>(DAT_011f9f40)[13] = Object_DoNothing;
-        reinterpret_cast<void (**)()>(DAT_011f9f40)[14] = BSShaderAccumulator_FinishAccumulating_WaterDepth;
-        DAT_011f9f38 = BSShaderAccumulator_FinishAccumulating_Standard;
+        ShaderCallbacks::Initialize();
         BSBatchPass::currentShader = nullptr;
         BSBatchPass::currentPass = 0;
         DAT_01200088.MTRenderingSystem_CreateThreads();
         InitializeShaderBufferTables();
         BSStageState::maxAnisotropy = *::g_011f94ec.Int();
-        accumulators = new AccumPointerInit[DAT_011f916c];
-        for (unsigned int index = 0; index < DAT_011f916c; ++index)
-        {
-            accumulators[index] = new AccumulatorInit(99, 1, 759);
-        }
+        CreateShadowAccumulators();
     }
-    DAT_011f9168 = 0;
+    ShadowAccumulators::next = 0;
 }
 
 struct TangentAllocatorView
@@ -3712,7 +3345,6 @@ struct TangentPoint3
         z += p.Z();
         return *this;
     }
-    void Unitize_004a0c10();
     static void* operator new[](unsigned int bytes)
     {
         return _g_memoryManager.Allocate(bytes);
@@ -3739,10 +3371,6 @@ struct NativeB66810 : NiRefObject
     NativeB66810(bool);
     virtual ~NativeB66810();
 };
-inline unsigned short NiGeometryData::GetVertexCount() const
-{
-    return m_usVertices;
-}
 inline unsigned short NiGeometryData::GetUVSetCount() const
 {
     return m_usDataFlags & 1;
@@ -3761,7 +3389,7 @@ inline unsigned short NiGeometry::GetVertexCount() const
 }
 inline unsigned short* NiTriBasedGeom::GetStripIndices()
 {
-    return m_spModelData.m_pObject->FUN_00a75f10();
+    return static_cast<NiTriStripsData*>(m_spModelData.m_pObject)->GetTriangleStripData();
 }
 inline void NiTriBasedGeom::GetTriangle(unsigned short i, unsigned short& a, unsigned short& b, unsigned short& c)
 {
@@ -3770,8 +3398,6 @@ inline void NiTriBasedGeom::GetTriangle(unsigned short i, unsigned short& a, uns
 extern const char DAT_0102bf34[];
 extern const char DAT_010ad7a8[];
 extern const char DAT_010ad730[];
-extern "C" void* memmove(void*, const void*, unsigned int);
-extern "C" void* FUN_00ec61c0(void*, int, unsigned int);
 // Copies tangent and binormal data from extra data when present; otherwise computes per-vertex vectors from UVs and normals and updates geometry data.
 // @fnv 0x00b54b60
 // src: EXE 0x00b54b60
@@ -3819,7 +3445,7 @@ NativeB66810* __cdecl BSShaderManager_CreateTangentSpaceSimple(NiGeometry* apGeo
     }
     TangentPoint3* pTangentAccum = new TangentPoint3[2 * count];
     TangentPoint3* pBinormalAccum = pTangentAccum + count;
-    FUN_00ec61c0(pTangentAccum, 0, 2 * count * sizeof(TangentPoint3));
+    std::memset(pTangentAccum, 0, 2 * count * sizeof(TangentPoint3));
     TangentPoint3* replacement = new TangentPoint3[3 * count];
     TangentPoint3* binormals = replacement + count;
     TangentPoint3* tangents = replacement + 2 * count;
@@ -3879,8 +3505,8 @@ NativeB66810* __cdecl BSShaderManager_CreateTangentSpaceSimple(NiGeometry* apGeo
         float dot = normals[i].Dot(pTangentAccum[i]);
         tangents[i] = pTangentAccum[i] - normals[i] * dot;
         binormals[i] = normals[i].Cross(tangents[i]);
-        tangents[i].Unitize_004a0c10();
-        binormals[i].Unitize_004a0c10();
+        FnvMath::UnitizeComponents(tangents[i].x, tangents[i].y, tangents[i].z);
+        FnvMath::UnitizeComponents(binormals[i].x, binormals[i].y, binormals[i].z);
     }
     reinterpret_cast<TangentAllocatorView&>(_g_memoryManager).MemoryManager_Deallocate(pTangentAccum);
     NiGeometryData* pDestGeomData = apGeom->m_spModelData.m_pObject;

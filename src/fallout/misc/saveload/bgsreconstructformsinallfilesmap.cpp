@@ -5,6 +5,7 @@
 #include "../../../../include/BGSReconstructCellBlocksMap.h"
 #include "../../../../include/BGSReconstructCellsMap.h"
 #include "../../../../include/TESObjectREFR.h"
+#include "../../../../include/NiNode.h"
 #include "../../../../include/BGSReconstructCellSubBlocksMap.h"
 #include "../../../../include/BGSReconstructFormsMap.h"
 #include "../../../../include/BGSReconstructWorldSpacesMap.h"
@@ -2350,10 +2351,6 @@ void ReconstructMapHelper::BGSReconstructFormsInAllFilesMap_AddReference_008438b
 }
 
 namespace fnv_00843c90 {
-struct SceneNode
-{
-    float GetFloatAt64();
-};
 struct ObjectBaseView
 {
     bool TESForm_GetHasSpokenFlag() const;
@@ -2501,8 +2498,8 @@ void ReconstructionWorker::ReconstructForm(ReconstructDataView* data)
     if (data->pForm->GetIsReference())
     {
         ReferenceView* reference = (ReferenceView*)data->pForm;
-        SceneNode* sceneNode = reinterpret_cast<SceneNode*>(reference->GetNiNode());
-        if (sceneNode && sceneNode->GetFloatAt64() != reference->TESObjectREFR_GetScale_00567400())
+        auto* sceneNode = reference->GetNiNode();
+        if (sceneNode && sceneNode->GetLocalScale() != reference->TESObjectREFR_GetScale_00567400())
             reference->TESObjectREFR_SetScale(reference->FUN_00598040());
         if (data->FUN_00461580(8) && reinterpret_cast<ObjectBaseView*>(reference->BGSSaveFormBuffer_GetForm())->TESForm_GetHasSpokenFlag() && reference->FUN_00440da0())
         {

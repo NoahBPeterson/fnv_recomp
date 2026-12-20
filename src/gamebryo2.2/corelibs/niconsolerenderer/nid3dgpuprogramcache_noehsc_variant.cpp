@@ -2,6 +2,9 @@
 // to their real unit once identified.
 
 #include "nid3dgpuprogramcache_decls.h"
+#include "../../../../include/NiD3DShaderProgramFactory.h"
+#include "../../../../include/NiD3DVertexShader.h"
+#include "../../../../include/NiD3DPixelShader.h"
 #include "../../../../include/MemoryHeap.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiFixedString.h"
@@ -216,7 +219,6 @@ struct ShaderBuffer8e
     virtual void* __stdcall GetBufferPointer();
     virtual unsigned long __stdcall GetBufferSize();
 };
-struct ShaderProgram8e;
 struct ShaderFactory8e
 {
     virtual void v00();
@@ -228,20 +230,14 @@ struct ShaderFactory8e
     virtual void v06();
     virtual void v07();
     virtual void v08();
-    virtual ShaderProgram8e* CreateVertexShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
+    virtual NiD3DVertexShader* CreateVertexShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
                                                        const char* pcName, const char* pcEntryPoint,
                                                        const char* pcShaderTarget, void* pvDecl, unsigned int uiUsage,
                                                        bool bSoftwareVP, bool bRecoverable);
-    virtual ShaderProgram8e* CreatePixelShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
+    virtual NiD3DPixelShader* CreatePixelShaderProgram(ShaderBuffer8e* pkCode, unsigned int uiCodeSize,
                                                       const char* pcName, const char* pcEntryPoint,
                                                       const char* pcShaderTarget, bool bRecoverable);
 };
-struct ShaderLibrary8e
-{
-    void __thiscall AddShader();
-    void __thiscall RegisterShader();
-};
-ShaderLibrary8e* __stdcall NiD3DShaderProgramFactory_GetInstance(ShaderProgram8e* pkProgram);
 long __stdcall D3DXCreateBuffer_0(unsigned int uiNumBytes, ShaderBuffer8e** ppkBuffer);
 extern const char* NiD3DHLSLVertexShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126fa48 (old: DAT_0126fa48/g_0126fa48)
 extern const char* NiD3DHLSLPixelShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126fa40 (old: DAT_0126fa40/g_0126fa40)
@@ -272,7 +268,7 @@ struct ShaderLoader8e
     virtual const NiFixedString& GetLoaderName();
 
     void NiGPUProgramCache_LoadString(ShaderStream8e* kStream, char* pcBuffer, unsigned int stBufferSize);
-    bool LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedString& kName, ShaderProgram8e** ppkProgram,
+    bool LoadShaderProgram(ShaderStream8e* pkStream, const NiFixedString& kName, NiD3DShaderProgram** ppkProgram,
                            bool bSkip);
 };
 

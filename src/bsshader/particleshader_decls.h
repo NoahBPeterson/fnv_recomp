@@ -8,7 +8,6 @@
 extern "C"
 {
     extern unsigned int fnv_particle_shader_particle_count;
-    extern int fnv_particle_shader_renderer_level;
 }
 
 class NiRenderer;

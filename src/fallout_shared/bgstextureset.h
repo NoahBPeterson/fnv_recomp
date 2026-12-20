@@ -144,12 +144,7 @@ struct DecalDataDeleter : public DecalData
     void* DeleteThis(int aiFlag);
 };
 
-// ModelLoader queue call (0x00443af0) on the global at 0x011c3b3c.
-struct ModelLoader
-{
-    void QueueTextureFile(BSFileEntry* apEntry, int aePriority, QueuedFile* apQueuedFile);
-};
-extern ModelLoader* g_pModelLoader;
+#include "../../include/ModelLoader.h"
 
 // Bethesda memset (0x00403d30).
 void* FillBytes(void* apDst, int aiValue, unsigned int auSize);

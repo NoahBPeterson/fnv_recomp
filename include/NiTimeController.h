@@ -6,7 +6,6 @@
 class NiObjectNET;
 class NiUpdateData;
 class NiStreamR;
-class Mesh53;
 class NiControllerSequence;
 class NiInterpControllerTriple;
 
@@ -45,15 +44,17 @@ public:
     virtual void LinkObject(NiStream& stream);
     virtual bool RegisterStreamables(NiStream& stream);
     virtual void ProcessClone(CloningProcess& process);
+    void CopyMemberData(NiTimeController* dest, CloningProcess& process);
 
     virtual void Start(float time);
     virtual void Stop();
     virtual void Update(NiUpdateData& update);
     virtual void SetTarget(NiObjectNET* target);
-    virtual void SetGeometry(Mesh53* geometry);
-    virtual void Unk_28();
+    // PC slot 39 returns a byte without arguments. Only transform-driving subclasses override it.
+    virtual bool IsTransformController() const { return false; }
+    virtual bool IsGeometryController() const { return false; } // PC slot 40, 0047C850
     virtual float ComputeScaledTime(float time);
-    virtual void Unk_2A();
+    virtual void OnPreDisplay() {} // PC slot 42, 00A29680 returns immediately.
     virtual void Unk_2B();
     virtual void Unk_2C();
 
@@ -65,9 +66,7 @@ public:
     float GetBeginKeyTime() const;
     void SetEndKeyTime(float time);
     float GetEndKeyTime() const;
-    bool IsTransformController() const;
     bool IsVertexController() const;
-    bool IsGeometryController() const;
     bool IsTransformInterpolator() const;
     void ResetControllerState();
     void ResetControllerState() const;
@@ -88,12 +87,8 @@ public:
     template <class Target>
     static void __cdecl UpdateControllersForTarget(Target* target);
 
-    int FUN_00441110();
     NiControllerSequence* NiControllerManager_GetSequenceByName(const NiFixedString& name);
     bool __thiscall DontDoUpdate(float value);
-    void BSShaderPPLightingProperty_SetLandscapeTextureSet(int aiIndex, void* apTexSet);
-    void BSShaderPPLightingProperty_SetLandscapeSpecularExponents(char, char, char, char, char, char, char, int, int, int);
-    void BSShaderProperty_FreeRenderPasses();
 
     union
     {

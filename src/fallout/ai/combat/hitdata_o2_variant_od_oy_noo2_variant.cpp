@@ -793,9 +793,9 @@ void Target9B6::HitData_SetTargetedLimb(Event9B6* apProjectile)
             pkPart = pkParts->GetPart(m_iPart);
             m_kPathOffset = pkContact->m_kPathOffset;
             m_kLightVector = apProjectile->GetDirection();
-            m_kLightVector.Unitize();
+            m_kLightVector.Unitize_004a0c10();
             m_kLightVector.ComputeValue_0063c8a0(-pkContact->m_kPlaneNormal);
-            m_kLightVector.Unitize();
+            m_kLightVector.Unitize_004a0c10();
         }
     }
     else

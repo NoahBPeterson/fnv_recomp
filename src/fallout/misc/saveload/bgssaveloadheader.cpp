@@ -5,6 +5,8 @@
 #include "../../../../include/BGSLoadGameBuffer.h"
 #include "../../../../include/BGSSaveLoadManager.h"
 #include "../../../../include/NiPixelData.h"
+#include "../../../../include/NiSourceTexture.h"
+#include "../../../../include/BSShaderTextureDefaults.h"
 
 struct SaveContentDescriptor
 {
@@ -193,32 +195,12 @@ void BGSSaveLoadHeader_SaveHeader(HeaderFile* apFile)
     stream->SaveString(time, false);
     buffer_.FUN_00865c40(apFile);
     if (!DAT_011de134->InterfaceManager_GetMenuMode())
-        apFile->BGSSaveLoadFile_Write(pixels->NiPixelData_GetPixels(0, 0), height5 * width2 * 3);
+        apFile->BGSSaveLoadFile_Write(pixels->GetPixels(0, 0), height5 * width2 * 3);
     else
         apFile->BGSSaveLoadFile_Write(0, height5 * width2 * 3);
     delete pixels;
 }
 
-extern const NiPixelFormat kScreenshotPixelFormat;
-
-struct ScreenshotTexFormat
-{
-    ScreenshotTexFormat();
-    int iPixelLayout;
-    int iAlphaFormat;
-    int iMipMapped;
-};
-
-struct ScreenshotName
-{
-    ScreenshotName(const char* str);
-    ~ScreenshotName();
-    operator const char*() const;
-    const char* pString;
-};
-
-NiTexture* __cdecl CreateScreenshotTexture(NiPixelData* pixelData, const char* name,
-                                           ScreenshotTexFormat* format);
 
 // Seeks to offset in file, reads width*height*3 bytes into a new NiPixelData, and creates a texture named BGSSaveLoadHeader_Screenshot.
 // @fnv 0x0084dda0
@@ -230,12 +212,10 @@ NiTexture* __cdecl BGSSaveLoadHeader_LoadHeaderScreenshot(SaveLoadFile* apFile, 
                                          unsigned int aiHeight)
 {
     apFile->SeekSet(aiOffset);
-    NiPixelFormat format = kScreenshotPixelFormat;
-    NiPixelData* pixelData2 = new NiPixelData(aiWidth, aiHeight, format, 1, 1);
-    apFile->Read(pixelData2->NiPixelData_GetPixels(0, 0), aiWidth * aiHeight * 3);
-    ScreenshotTexFormat aTexFormat;
-    aTexFormat.iPixelLayout = 2;
-    aTexFormat.iMipMapped = 0;
-    aTexFormat.iAlphaFormat = 0;
-    return CreateScreenshotTexture(pixelData2, ScreenshotName("BGSSaveLoadHeader_Screenshot"), &aTexFormat);
+    NiPixelData* pixels = new NiPixelData(aiWidth, aiHeight, DAT_011aa2e8, 1, 1);
+    apFile->Read(pixels->GetPixels(0, 0), aiWidth * aiHeight * 3);
+    using Prefs = NiTexture::TextureFormatPreferences;
+    const Prefs prefs{Prefs::TRUE_COLOR_32, Prefs::NONE, Prefs::NO};
+    NiFixedString name("BGSSaveLoadHeader_Screenshot");
+    return NiSourceTexture::Create(pixels, name.m_kHandle, prefs);
 }

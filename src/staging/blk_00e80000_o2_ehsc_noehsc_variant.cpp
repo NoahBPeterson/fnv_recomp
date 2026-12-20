@@ -69,8 +69,6 @@ struct FUN_00e8aa40_Class {
     int __thiscall FUN_00e8aa40(bool flag);
 };
 void __stdcall Runtime_UpdateState_00e8b490(int* a, int b, int c);
-extern NiTStringPointerMap<NiD3DShaderProgramCreator*>* DAT_0126fa14;
-void NiD3DShaderProgramFactory__SDMShutdown();
 extern "C" void __cdecl FUN_00e93400();
 extern MemoryManager g_memoryManager;
 extern bool DAT_0126f0d0;
@@ -293,34 +291,6 @@ extern int DAT_010f0e50;
 extern MemoryManager g_memoryManager;
 void __cdecl FUN_00e934d0();
 void __cdecl _NiFree(void* p);
-struct Program {
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual const char* v50();
-
-    void* m_auiShapeKeys[5];
-    NiTStringPointerMap<NiD3DPixelShader*>* m_map;
-};
-extern Program* NiD3DShaderProgramFactory_ms_pkFactory; // src: XBOX_RETAIL_PDB 0x0126fa10 (old: DAT_0126fa10)
-void __cdecl NiD3DShaderProgramFactory_ReleasePixelShader(Program* pkShader);
 struct FUN_00e94070_Class {
     void* m_obj;
     char m_auiShapeKeys[0x48 - 4];

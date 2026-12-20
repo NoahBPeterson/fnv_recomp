@@ -1,3 +1,4 @@
+#include "../../include/NiMathTolerance.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTArray.h"
@@ -2693,7 +2694,6 @@ struct NiManager630
     NiAllocator* allocator;
 };
 extern NiManager630* DAT_011f6080;
-extern const double DAT_01017cf8;
 float NiSqrt_004579e0(float);
 extern int DAT_012043d0;
 extern int DAT_0109b220;
@@ -2726,7 +2726,7 @@ inline float LocalVec3::Length() const
 inline void LocalVec3::Unitize_004a0c10()
 {
     float length = Length();
-    if (length > fnv_00c63c30::DAT_01017cf8)
+    if (length > FnvMath::wideZeroTolerance)
     {
         float reciprocal = 1.0f / length;
         x *= reciprocal;

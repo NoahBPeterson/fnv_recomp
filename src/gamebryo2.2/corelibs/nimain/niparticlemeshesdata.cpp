@@ -37,13 +37,9 @@ void NiParticleMeshesData::LoadBinary_00a98a10(NiStream& stream)
 // pdb locals: i
 void NiParticleMeshesData::SetActiveVertexCount(unsigned short usActive)
 {
-    unsigned short i;
-    for (i = usActive; i < m_usActive; ++i)
+    for (unsigned short i = usActive; i < m_usActive; ++i)
         m_spParticleMeshes.m_pObject->RemoveNthObject(i);
-    if (usActive <= m_usVertices)
-        m_usActive = usActive;
-    else
-        m_usActive = m_usVertices;
+    NiParticlesData::SetActiveVertexCount(usActive);
 }
 
 // Registers the base NiLinesData streamables, then registers the streamables of the node at offset 0x70; returns false if the base call fails.

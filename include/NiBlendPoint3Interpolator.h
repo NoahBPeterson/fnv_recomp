@@ -12,10 +12,10 @@ class NiBlendPoint3Interpolator : public NiBlendInterpolator
 
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& cloning);
-    virtual void LoadBinary(NiStream& stream);
+    void LoadBinary(NiStream& stream) override;
     virtual void LinkObject(NiStream& stream);
     virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& kStream);
+    void SaveBinary(NiStream& kStream) override;
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual bool UpdatePoint3(float time, NiObjectNET* target, NiPoint3& value);

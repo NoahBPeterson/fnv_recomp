@@ -9,7 +9,9 @@ class BSFaceGenNiNode : public NiNode
 {
   public:
     BSFaceGenNiNode();
-    virtual ~BSFaceGenNiNode();
+    ~BSFaceGenNiNode() override;
+    NiObject* MakeClone(CloningProcess& process) override;
+    void CopyMembers(BSFaceGenNiNode* target, CloningProcess& process);
     virtual const NiRTTI* GetRTTI() const;
 
     virtual BSFaceGenAnimationData* GetAnimationData();
@@ -38,9 +40,27 @@ class BSFaceGenNiNode : public NiNode
     static const NiRTTI ms_kRTTI;
 
     NiPointer<BSFaceGenAnimationData> spAnimationData;
-    char padB0[0x26];
+    NiMatrix3 rotation;
+    bool unkD4;
+    bool unkD5;
     bool bAnimationUpdate;
-    char padD7[1];
+    bool unkD7;
     bool bApplyRotationToParent;
-    char padD9[0x17];
+    float unkDC;
+    bool unkE0;
+    bool unkE1;
+    bool unkE2;
+    int unkE4;
+    void* owner;
+    bool unkEC;
 };
+
+#if defined(_M_IX86)
+FNV_NI_LAYOUT_CHECK(FaceGenNodeSize, sizeof(BSFaceGenNiNode), 0xf0, 0);
+FNV_NI_LAYOUT_CHECK(FaceGenAnimation, offsetof(BSFaceGenNiNode, spAnimationData), 0xac, 0);
+FNV_NI_LAYOUT_CHECK(FaceGenRotation, offsetof(BSFaceGenNiNode, rotation), 0xb0, 0);
+FNV_NI_LAYOUT_CHECK(FaceGenUpdates, offsetof(BSFaceGenNiNode, bAnimationUpdate), 0xd6, 0);
+FNV_NI_LAYOUT_CHECK(FaceGenParentRotation, offsetof(BSFaceGenNiNode, bApplyRotationToParent), 0xd8, 0);
+FNV_NI_LAYOUT_CHECK(FaceGenValueDC, offsetof(BSFaceGenNiNode, unkDC), 0xdc, 0);
+FNV_NI_LAYOUT_CHECK(FaceGenOwner, offsetof(BSFaceGenNiNode, owner), 0xe8, 0);
+#endif

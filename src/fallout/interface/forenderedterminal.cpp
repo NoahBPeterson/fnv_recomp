@@ -1,8 +1,15 @@
-#include "../../../include/BSAudio.h"
 #include "../../../include/BSFadeNode.h"
 #include "../../../include/NiAVObject.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/FORenderedTerminal.h"
+#if defined(_M_IX86)
+enum { kTerminalRootOffset = offsetof(FORenderedMenu, m_pRenderedMenuObject),
+       kTerminalPositionOffset = offsetof(FORenderedTerminal, OriginalPos),
+       kTerminalFadeOffset = offsetof(FORenderedTerminal, fLastFadePercent),
+       kTerminalFadingOffset = offsetof(FORenderedTerminal, bFadingOut) };
+static_assert(kTerminalRootOffset == 0x14 && kTerminalPositionOffset == 0xd8, "PC terminal scene fields");
+static_assert(kTerminalFadeOffset == 0xe8 && kTerminalFadingOffset == 0xec, "PC terminal fade fields");
+#endif
 #define FNV_FOURFLOATVECTOR_NO_SSE
 // 0x007feeb0 constructs four-float color/viewport values with four-byte alignment (shared SIMD extent 1897 vs 1940).
 struct TerminalColorViewport_007feeb0
@@ -148,57 +155,31 @@ bool FUN_007ff8c0_shell::BSFadeNode_IsFadedIn()
     return NiAVObject_QFadedIn();
 }
 
-struct FUN_004bc1f0_S
-{
-    void NiAVObject_SetTranslate_004bc1f0(float, float, float);
-};
 extern float DAT_01078bb0;
-struct FUN_007ff900_This
-{
-    void UpdateSynchTimeNode();
-};
+
+// PC 007ff900 is shared by the two terminal post-draw slots.
 // @fnv 0x007ff900
-// pdb: FORenderedTerminal::PostDraw | FORenderedTerminal.obj | retail, object-file run extension, high
-// pdb locals: proot, UpdateData
-void FUN_007ff900_This::UpdateSynchTimeNode()
+void FORenderedTerminal::vf4()
 {
-    NiAVObject* proot;
-    proot = (NiAVObject*)((BSAudio*)this)->GetSynchTime();
-    if (proot)
+    if (NiAVObject* root = GetSceneNode())
     {
-        ((FUN_004bc1f0_S*)proot)->NiAVObject_SetTranslate_004bc1f0(DAT_01078bb0, 0.0f, 0.0f);
-        NiUpdateData UpdateData(0.0f, false, false);
-        ((NiNode*)proot)->Update(UpdateData);
+        root->NiAVObject_SetTranslate_004bc1f0(30490.0f, 0.0f, 0.0f);
+        NiUpdateData update(0.0f, false, false);
+        root->Update(update);
     }
 }
 
-struct V3;
-struct FUN_00440460_S
-{
-    void NiAVObject_SetTranslate(V3 const*);
-};
-struct BSRenderedTexture;
-struct FUN_007ff7c0_shell : public BSAudio, public FUN_00440460_S
-{
-    void FORenderedTerminal_Draw(BSRenderedTexture* apTarget, NiRenderer::ClearFlags aeClearMode, BSRenderedTexture* apSwapTarget);
-    void Render_007fba00(BSRenderedTexture*, int, int);
-};
 // @fnv 0x007ff7c0
-// src: COMMUNITY 0x007ff7c0
-// pdb: FORenderedTerminal::Draw | FORenderedTerminal.obj | retail, upstream name already matches, high
-// pdb params: apTarget, aeClearMode, apSwapTarget
-// pdb locals: proot, UpdateData
-void FUN_007ff7c0_shell::FORenderedTerminal_Draw(BSRenderedTexture* apTarget, NiRenderer::ClearFlags aeClearMode,
-                                      BSRenderedTexture* apSwapTarget)
+void FORenderedTerminal::Render_007fba00(void* target, void*, Target82*)
 {
-    NiAVObject* proot = (NiAVObject*)GetSynchTime();
-    if (proot)
+    if (NiAVObject* root = GetSceneNode())
     {
-        ((FUN_00440460_S*)proot)->NiAVObject_SetTranslate((V3 const*)((char*)this + 0xd8));
-        NiUpdateData UpdateData(0.0f, false, false);
-        ((NiNode*)proot)->Update(UpdateData);
+        root->NiAVObject_SetTranslate(OriginalPos);
+        NiUpdateData update(0.0f, false, false);
+        root->Update(update);
     }
-    Render_007fba00(apTarget, 1, 0);
+    // The PC terminal always requests CLEAR_BACKBUFFER and no swap target.
+    FORenderedMenu::Render_007fba00(target, reinterpret_cast<void*>(NiRenderer::CLEAR_BACKBUFFER), nullptr);
 }
 
 struct Flt
@@ -208,17 +189,13 @@ struct Flt
 extern Flt g_011db63c;
 void ForwardToGlobalObject(int param);
 int __cdecl BSFadeNode_QMinNearDistance();
-struct FUN_007ffaf0_shell
-{
-    void FORenderedTerminal_FadeOut();
-};
 
 // If g_011db63c is set, saves and restores the value from FUN_007ffb80 around ForwardToGlobalObject(0) and SetRange(0,0); then sets byte 0xec to 1 and float 0xe8 to 1.0.
 // @fnv 0x007ffaf0
 // src: XBOX_PDB 0x007ffaf0
 // pdb: FORenderedTerminal::FadeOut | FORenderedTerminal.obj | retail, upstream name already matches, high
 // pdb locals: iminNear
-void FUN_007ffaf0_shell::FORenderedTerminal_FadeOut()
+void FORenderedTerminal::FORenderedTerminal_FadeOut()
 {
     if ((unsigned int)g_011db63c)
     {
@@ -227,14 +204,9 @@ void FUN_007ffaf0_shell::FORenderedTerminal_FadeOut()
         ((BSFadeNode*)(unsigned int)g_011db63c)->SetRange(0.0f, 0.0f);
         ForwardToGlobalObject(iSavedValue);
     }
-    ((char*)this)[0xec] = 1;
-    *(float*)((char*)this + 0xe8) = 1.0f;
+    bFadingOut = 1;
+    fLastFadePercent = 1.0f;
 }
-
-struct FUN_007ff820_shell : public FUN_007ff7c0_shell
-{
-    bool UpdateAudioFallback();
-};
 
 struct AudioClock : public FUN_007ff8c0_shell
 {
@@ -244,28 +216,27 @@ struct AudioFallback
 };
 
 float __fastcall GetFieldB4Float(AudioClock* clock);
-bool __fastcall UpdateScreenEffect(FUN_007ff820_shell* surface);
 void __fastcall SetRenderedMenu(AudioFallback* fallback);
 AudioFallback* __stdcall InterfaceManager_GetSingleton(int mode);
 
 // @fnv 0x007ff820
 // pdb: FORenderedTerminal::OnIdle | FORenderedTerminal.obj | retail, object-file run extension, high
-bool FUN_007ff820_shell::UpdateAudioFallback()
+bool FORenderedTerminal::UpdateScreenEffect()
 {
-    if (*((unsigned char*)this + 0xec))
+    if (bFadingOut)
     {
         if (!g_011db63c || !((AudioClock*)(unsigned int)g_011db63c)->BSFadeNode_IsFadedIn() ||
-            *((float*)((char*)this + 0xe8)) == GetFieldB4Float((AudioClock*)(unsigned int)g_011db63c))
+            fLastFadePercent == GetFieldB4Float((AudioClock*)(unsigned int)g_011db63c))
         {
             SetRenderedMenu(InterfaceManager_GetSingleton(0));
             return true;
         }
         else
         {
-            *((float*)((char*)this + 0xe8)) = GetFieldB4Float((AudioClock*)(unsigned int)g_011db63c);
+            fLastFadePercent = GetFieldB4Float((AudioClock*)(unsigned int)g_011db63c);
         }
     }
-    return UpdateScreenEffect(this);
+    return FORenderedMenu::UpdateScreenEffect();
 }
 
 struct PickTargetNode;

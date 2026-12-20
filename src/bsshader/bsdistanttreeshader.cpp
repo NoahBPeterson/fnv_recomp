@@ -1,5 +1,7 @@
+#include "../../include/BSShaderLevels.h"
 // bsshader/bsdistanttreeshader.cpp: ZTree, This, BSDistantTreeShaderPasses, GeomShader (14 functions)
 
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include <new>
 
@@ -18,6 +20,11 @@
 #include "../../include/NiD3DVertexShader.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiDefaultBound.h"
+#include "../../include/BSShaderAccumulator.h"
+#include "../../include/NiDirectionalLight.h"
+#include "../../include/ShadowSceneLight.h"
+#include "../../include/ShadowSceneNode.h"
+#include <cstring>
 
 // Use the shared reference object throughout this translation unit.
 #define FNV_NIREFOBJECT_H
@@ -43,13 +50,12 @@ inline void NiD3DPass::DecRefCount()
     if (--m_uiRefCount == 0)
         FUN_00e80190();
 }
-extern int BSDistantTreeShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007bc (old: g_012007bc)
 
 // @fnv 0x00bb6490
 // src: XBOX_PDB 0x00bb6490
-int* __cdecl BSDistantTreeShader_GetRTTI()
+const NiRTTI* __cdecl BSDistantTreeShader_GetRTTI()
 {
-    return &BSDistantTreeShader_ms_RTTI;
+    return &NiShaderTypes::BSDistantTreeShader;
 }
 
 extern int DAT_0126f74c;
@@ -251,7 +257,6 @@ FUN_00bb6300::~FUN_00bb6300()
 extern "C" void* __cdecl memmove(void* dst, const void* src, unsigned int size);
 
 extern unsigned int DAT_012007b8;
-extern "C" int fnv_particle_shader_renderer_level;
 
 struct BB6B90Particle
 {
@@ -352,7 +357,7 @@ struct BB6B90ParticleShader
     static unsigned int GetMaxParticles()
     {
         if (!DAT_012007b8)
-            DAT_012007b8 = fnv_particle_shader_renderer_level >= 2 ? 114 : 40;
+            DAT_012007b8 = BSShaderLevels::renderer >= 2 ? 114 : 40;
         return DAT_012007b8;
     }
 
@@ -396,7 +401,7 @@ struct DistantTreeInstance
     static unsigned int GetMaxCount()
     {
         if (!DAT_012007b8)
-            DAT_012007b8 = fnv_particle_shader_renderer_level >= 2 ? 114 : 40;
+            DAT_012007b8 = BSShaderLevels::renderer >= 2 ? 114 : 40;
         return DAT_012007b8;
     }
     static void* operator new[](unsigned int size)
@@ -681,7 +686,6 @@ NiShader* BSShaderFactories::CreateDistantTree()
 struct ZVec
 {
     float x, y, z;
-    void Unitize_004a0c10();
 };
 struct ZFog
 {
@@ -707,293 +711,6 @@ struct ZFog
     int unk58;
     int unk5C;
     float unk60;
-};
-struct ZLight
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    ZVec unkC8, unkD4;
-    int unkE0, unkE4, unkE8, unkEC;
-    ZVec unkF0;
-};
-struct ZNode
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    int unkE0;
-    int unkE4;
-    int unkE8;
-    int unkEC;
-    int unkF0;
-    int unkF4;
-    ZLight* unkF8;
-};
-struct ZScene
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    ZNode* unkE0;
-};
-struct ZRenderer
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    int unkC4;
-    int unkC8;
-    int unkCC;
-    int unkD0;
-    int unkD4;
-    int unkD8;
-    int unkDC;
-    int unkE0;
-    int unkE4;
-    int unkE8;
-    int unkEC;
-    int unkF0;
-    int unkF4;
-    int unkF8;
-    int unkFC;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10C;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11C;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12C;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13C;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14C;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15C;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16C;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17C;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18C;
-    int unk190;
-    ZScene* unk194;
 };
 struct ZSky
 {
@@ -1085,7 +802,6 @@ struct ZSky
     NiColorA unk154;
 };
 ZFog* __cdecl BSShaderManager_GetFogProperty(int);
-ZRenderer* __cdecl BSShaderManager_GetAccumulator();
 ZSky* __cdecl BSShaderManager_GetCurrentAccumulator();
 extern unsigned char DAT_011f91c4;
 extern unsigned int DAT_011f91b8;
@@ -1163,15 +879,16 @@ void ZTree::BSDistantTreeShader_SetupPassConstants(int auiCurrentPass)
         unkBC = DAT_011a9bd0;
         return;
     }
-    ZLight* light = BSShaderManager_GetAccumulator()->unk194->unkE0->unkF8;
+    auto* scene = BSShaderManager::GetAccumulator()->pActiveShadowSceneNode;
+    const auto* light = static_cast<const NiDirectionalLight*>(scene->pSunLight->spLight.m_pObject);
     if (light)
     {
-        ZVec lightDir = light->unkF0;
+        NiPoint3 lightDir = light->m_kWorldDir;
         lightDir.Unitize_004a0c10();
-        ZVec ambient = light->unkC8;
-        unkAC = NiColorA(ambient.x, ambient.y, ambient.z, 1.0f);
-        ambient = light->unkD4;
-        unkCC = NiColorA(ambient.x, ambient.y, ambient.z, 1.0f);
+        const auto& ambient = light->m_kAmb;
+        const auto& diffuse = light->m_kDiff;
+        unkAC = NiColorA(ambient.r, ambient.g, ambient.b, 1.0f);
+        unkCC = NiColorA(diffuse.r, diffuse.g, diffuse.b, 1.0f);
         unkBC = NiColorA(-lightDir.x, -lightDir.y, -lightDir.z, 1.0f);
     }
 }

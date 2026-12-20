@@ -1,17 +1,11 @@
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern double DAT_0101ff40;
-extern double DAT_0104ed58;
-extern double DAT_0108c160;
-extern double DAT_010b7f30;
-extern double DAT_010731a8;
-extern double DAT_01012060;
-extern double DAT_0101a6b0;
-extern double DAT_010290b0;
-extern float DAT_01200060;
-extern float DAT_01200064;
-extern float DAT_01200068;
+#include "../../include/ImageSpaceEffectWaterFFT.h"
+#include "../../include/BSShaderStage.h"
+#include "../../include/ImageSpaceWaterUpload.h"
+#include <cmath>
+#include <cstring>
 
 extern "C" double __cdecl cos(double value);
 extern "C" double __cdecl sin(double value);
@@ -24,22 +18,22 @@ extern "C" double __cdecl exp(double value);
 // pdb locals: L, fWindDir, kdotwhat, phillips, A, damp, ksqr, w
 float __stdcall ImageSpaceEffectWaterFFT_Phillips(float kx, float ky)
 {
-    float a = (float)((double)DAT_01200064 * DAT_0101ff40 / DAT_0104ed58);
-    float fScaleB = (float)((double)DAT_01200060 / DAT_0108c160);
-    float fScaleC = (float)((double)DAT_01200068 * DAT_01200068 / DAT_010b7f30);
-    float fScaleD = (float)((double)fScaleC / DAT_010731a8);
+    float a = (float)((double)WaterFFT::windDegrees * 3.1415927410125732421875 / 180.0);
+    float fScaleB = (float)((double)WaterFFT::amplitudeScale / 100000.0);
+    float fScaleC = (float)((double)WaterFFT::windSpeed * WaterFFT::windSpeed / WaterFFT::gravity);
+    float fScaleD = (float)((double)fScaleC / 75.0);
     float fRadiusSq = kx * kx + ky * ky;
 
     float fCosAngle = (float)cos((double)a);
     double dCosTerm = (double)(fCosAngle * kx);
     float fSinAngle = (float)sin((double)a);
     kx = (float)((double)(fSinAngle * ky) + dCosTerm);
-    if (kx < DAT_01012060)
+    if (kx < 0.0)
     {
         kx = 0.0f;
     }
 
-    float q = (float)(DAT_0101a6b0 / ((double)fRadiusSq * ((double)fScaleC * fScaleC)));
+    float q = (float)(-1.0 / ((double)fRadiusSq * ((double)fScaleC * fScaleC)));
     q = (float)exp((double)q);
 
     double dNumerator = (double)q * ((double)kx * kx) * fScaleB;
@@ -50,9 +44,253 @@ float __stdcall ImageSpaceEffectWaterFFT_Phillips(float kx, float ky)
     fExpTerm = fExpResult;
     if (kx < 0.0f)
     {
-        q = (float)(q * DAT_010290b0);
+        q = (float)(q * 0.25);
     }
     return fExpTerm * q;
+}
+
+float __cdecl randnormal(float, float);
+
+#include "../../include/AutoMemContext.h"
+
+// The native renderer owns the D3D texture. Its RendererData does not have
+// the PC's +9C accessor. Borrow the same resource via the renderer bridge.
+template<class WriteRow>
+static void UploadWaterRows(ImageSpaceTexture& slot, unsigned width, unsigned height,
+                            unsigned stride, WriteRow write)
+{
+    NiTexture* image = slot.GetTexture();
+    auto* base = image ? BSStageState::GetRenderTarget(*image) : nullptr;
+    if (!base || base->GetType() != D3DRTYPE_TEXTURE)
+        return;
+    WaterFFT::UploadRows(*static_cast<IDirect3DTexture9*>(base), width, height, stride, write);
+}
+
+inline float LocalSin(float x)
+{
+    return (float)sin(x);
+}
+// Builds a bit-reversed index table and a per-stage twiddle table, then locks and fills the permutation and coefficients buffers with them.
+// @fnv 0x00ba1ac0
+// src: COMMUNITY 0x00ba1ac0
+// pdb: ImageSpaceEffectWaterFFT::FillFFTUtilityTextures | ImageSpaceEffectWaterFFT.obj | retail, upstream name already matches, high
+// pdb params: iResolution, iLog2Resolution
+// pdb locals: jj, wre, fImage, pd3dtexture, wpre, half_N, gg, ptexdata, ii, angle, wpim, N, wImage, offset, wtemp, tempMemContext, mm, temp, wim, rect, pformat, m
+void ImageSpaceEffectWaterFFT::FillFFTUtilityTextures(int iResolution, int iLog2Resolution)
+{
+    ::AutoMemContext context(29);
+    float* order = new float[iResolution];
+    short* indices = new short[iResolution];
+    int i;
+    int j = 0;
+    std::memset(order, 0, iResolution * sizeof(float));
+    for (i = 0; i < iResolution; i++)
+        order[i] = (float)(i + 0.5) / iResolution;
+    for (i = 0; i < iResolution; i++)
+    {
+        if (i > j)
+        {
+            float temp = order[j];
+            order[j] = order[i];
+            order[i] = temp;
+        }
+        int half = iResolution >> 1;
+        while ((j >= half) & (half >= 2))
+        {
+            j -= half;
+            half >>= 1;
+        }
+        j += half;
+    }
+    for (i = 0; i < iResolution; i++)
+        indices[i] = (short)(order[i] * 65535.0);
+    UploadWaterRows(s88, iResolution, 1, 2, [indices](unsigned, void* dest, unsigned bytes) {
+        std::memcpy(dest, indices, bytes);
+    });
+    delete[] order;
+    delete[] indices;
+    float* table = new float[iResolution << 6];
+    std::memset(table, 0, iResolution << 8);
+    int span = 1;
+    for (int stage = 0; stage < iLog2Resolution; stage++)
+    {
+        int half = span;
+        span <<= 1;
+        float theta = (float)(-6.2831854820251465 / -span);
+        float sine = LocalSin((float)(0.5 * theta));
+        float wpr = (float)(-2.0 * sine * sine);
+        float wpi = LocalSin(theta);
+        float wr = 1.0f;
+        float wi = 0.0f;
+        for (int j = 0; j < half; j++)
+        {
+            for (i = j; i < iResolution; i += span)
+            {
+                int l = half + i;
+                double a = (l + 0.5) / (float)iResolution;
+                table[(stage * iResolution + l) * 4] = -a;
+                float b = (float)((i + 0.5) / (float)iResolution);
+                table[(stage * iResolution + i) * 4 + 1] = table[(stage * iResolution + l) * 4 + 1] = b;
+                table[(stage * iResolution + i) * 4] = a;
+                table[(stage * iResolution + l) * 4 + 2] = wr;
+                table[(stage * iResolution + l) * 4 + 3] = wi;
+                table[(stage * iResolution + i) * 4 + 2] = wr;
+                table[(stage * iResolution + i) * 4 + 3] = wi;
+            }
+            sine = wr;
+            wr += wr * wpr - wi * wpi;
+            wi += sine * wpi + wi * wpr;
+        }
+    }
+    UploadWaterRows(s78, iResolution, 16, 16, [table, iResolution](unsigned row, void* dest, unsigned bytes) {
+        std::memcpy(dest, table + row * iResolution * 4, bytes);
+    });
+    delete[] table;
+}
+
+// @fnv 0x00ba1f20
+// src: COMMUNITY 0x00ba1f20
+// pdb: ImageSpaceEffectWaterFFT::FillWaterUtilityTextures | ImageSpaceEffectWaterFFT.obj | retail, upstream name already matches, high
+// pdb params: abFirstTimeThrough
+// pdb locals: j, pd3dtexture, ptexdata, amp, tempMemContext, i, frequency, rect, pformat
+void ImageSpaceEffectWaterFFT::FillWaterUtilityTextures(bool* abFirstTimeThrough)
+{
+    ::AutoMemContext context(29);
+    const unsigned n = WaterFFT::resolution;
+    if (*abFirstTimeThrough)
+    {
+        UploadWaterRows(s58, n, n, 4, [this](unsigned row, void* dest, unsigned bytes) {
+            std::memcpy(dest, weightsA[row], bytes);
+        });
+        *abFirstTimeThrough = false;
+    }
+    UploadWaterRows(s68, n, n, 16, [this, n](unsigned row, void* dest, unsigned) {
+        float* out = static_cast<float*>(dest);
+        for (unsigned j = 0; j < n; ++j)
+        {
+            const float mirror = weightsB[n - row][n - j];
+            const float sample = weightsB[row][j];
+            *out++ = mirror;
+            *out++ = mirror;
+            *out++ = sample;
+            *out++ = sample;
+        }
+    });
+}
+
+// @fnv 0x00ba20e0
+// src: COMMUNITY 0x00ba20e0
+// pdb: ImageSpaceEffectWaterFFT::FillWaterUtilityBuffers | ImageSpaceEffectWaterFFT.obj | retail, upstream name already matches, high
+// pdb locals: j, ky, fAmplitude, fTheta, tempMemContext, fMultiplier, i, bFirstTimeThrough, kx, a, h
+void ImageSpaceEffectWaterFFT::FillWaterUtilityBuffers()
+{
+    ::AutoMemContext guard(29);
+    float** radius = weightsA;
+    float** amplitude = weightsB;
+    bool ready = true;
+    float sample;
+    float scale;
+    float x;
+    float y;
+    int row;
+    int col;
+    int iOffset;
+    // BA2149/BA216E: byte count is 4 * resolution + 1, not (resolution + 1) floats.
+    for (int row = 0; row < WaterFFT::resolution + 1; ++row)
+    {
+        std::memset(radius[row], 0, WaterFFT::resolution * 4 + 1);
+        std::memset(amplitude[row], 0, WaterFFT::resolution * 4 + 1);
+        if (row < WaterFFT::resolution)
+            std::memset(radius[row], 0, WaterFFT::resolution * 4);
+    }
+    if (WaterFFT::highResolution)
+    {
+        for (row = 0; row <= WaterFFT::resolution; ++row)
+        {
+            x = (row - WaterFFT::resolution * 0.5) * WaterFFT::frequencyStep;
+            for (col = 0; col <= WaterFFT::resolution; ++col)
+            {
+                y = (col - WaterFFT::resolution * 0.5) * WaterFFT::frequencyStep;
+                float rv = static_cast<float>(double(x) * x + double(y) * y);
+                rv = static_cast<float>(sqrt(double(rv)));
+                rv = static_cast<float>(rv * WaterFFT::gravity);
+                rv = static_cast<float>(sqrt(double(rv)));
+                radius[row][col] = rv;
+                if (row < 32 && col < 32)
+                    continue;
+                if (row > WaterFFT::resolution - 32 && col < 32)
+                    amplitude[row][col] = amplitude[row - WaterFFT::resolution + 64][col];
+                else if (row < 32 && col > WaterFFT::resolution - 32)
+                    amplitude[row][col] = amplitude[row][col - WaterFFT::resolution + 64];
+                else if (row > WaterFFT::resolution - 32 && col > WaterFFT::resolution - 32)
+                {
+                    iOffset = 64 - WaterFFT::resolution;
+                    amplitude[row][col] = amplitude[iOffset + row][iOffset + col];
+                }
+                else
+                {
+                    scale = (x == 0 && y == 0) ? 0 : sqrt(ImageSpaceEffectWaterFFT_Phillips(x, y));
+                    sample = randnormal(0, 1);
+                    float phase = rand() / 32767.0;
+                    phase = phase * 2 * 3.1415927410125732;
+                    phase = static_cast<float>(sin(double(phase)));
+                    amplitude[row][col] = static_cast<float>(double(sample) * scale * phase);
+                }
+            }
+        }
+    }
+    else
+    {
+        for (row = 0; row <= WaterFFT::resolution; ++row)
+        {
+            x = (row - WaterFFT::resolution * 0.5) * WaterFFT::frequencyStep;
+            for (col = 0; col <= WaterFFT::resolution; ++col)
+            {
+                y = (col - WaterFFT::resolution * 0.5) * WaterFFT::frequencyStep;
+                float rv = static_cast<float>(double(x) * x + double(y) * y);
+                rv = static_cast<float>(sqrt(double(rv)));
+                rv = static_cast<float>(rv * WaterFFT::gravity);
+                rv = static_cast<float>(sqrt(double(rv)));
+                radius[row][col] = rv;
+                scale = (x == 0 && y == 0) ? 0 : sqrt(ImageSpaceEffectWaterFFT_Phillips(x, y));
+                sample = randnormal(0, 1);
+                float phase = rand() / 32767.0;
+                phase = phase * 2 * 3.1415927410125732;
+                phase = static_cast<float>(sin(double(phase)));
+                amplitude[row][col] = static_cast<float>(double(sample) * scale * phase);
+            }
+        }
+    }
+    FillWaterUtilityTextures(&ready);
+}
+
+
+// @fnv 0x00ba2590
+// BA2757 tail-calls this with the original effect as this.
+// pdb: ImageSpaceEffectWaterFFT::Do_InitializeUtilityBuffers | ImageSpaceEffectWaterFFT.obj | retail, object-file run extension, low
+// pdb locals: i
+void ImageSpaceEffectWaterFFT::AllocateStorage()
+{
+    int i;
+    weightsA = new float*[WaterFFT::resolution + 1];
+    weightsB = new float*[WaterFFT::resolution + 1];
+    for (i = 0; i < WaterFFT::resolution + 1; i++)
+    {
+        weightsA[i] = new float[WaterFFT::resolution + 1];
+        weightsB[i] = new float[WaterFFT::resolution + 1];
+    }
+    FillWaterUtilityBuffers();
+    FillFFTUtilityTextures(WaterFFT::resolution, WaterFFT::iterations);
+    for (i = 0; i < WaterFFT::resolution + 1; i++)
+    {
+        delete[] weightsA[i];
+        delete[] weightsB[i];
+    }
+    delete[] weightsA;
+    delete[] weightsB;
+    weightsA = 0;
+    weightsB = 0;
+    m_b8 = true;
 }
 
 struct BB7290Entry

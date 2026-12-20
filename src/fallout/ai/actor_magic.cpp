@@ -7066,12 +7066,6 @@ struct PhysicsAccess
 {
     QueryWorld* FUN_006286d0();
 };
-struct QueryPoint : NiPoint3
-{
-    QueryPoint();
-    QueryPoint SubtractIntoVector(const QueryPoint&) const;
-    QueryPoint FUN_00439e90(const QueryPoint&) const;
-};
 
 struct QueryVector
 {
@@ -7167,8 +7161,6 @@ struct WaterActor : TESObjectREFR
     bool Explosion_TestExplosionUnderWater();
 };
 extern SettingT_GameSettingCollection_ DAT_011d0e34;
-extern QueryPoint DAT_011a9490;
-QueryPoint __cdecl FUN_004a3760(float, const QueryPoint&);
 void __cdecl NI2HK(QueryVector&, const NiPoint3&);
 void* __cdecl GetAVObjectForCollidable(void*);
 WaterActor* __cdecl TESObjectREFR_FindReferenceFor3D(void*);
@@ -7206,8 +7198,13 @@ bool WaterActor::Explosion_TestExplosionUnderWater()
             QueryWorld* query = physics ? physics->FUN_006286d0() : 0;
             if (query)
             {
-                QueryPoint from = ((QueryPoint*)((const TESObjectREFR*)this)->GetPos())->SubtractIntoVector(FUN_004a3760(1.0f, DAT_011a9490));
-                QueryPoint to = ((QueryPoint*)((const TESObjectREFR*)this)->GetPos())->FUN_00439e90(FUN_004a3760(1.0f, DAT_011a9490));
+                const NiPoint3 offset = NiPoint3::UNIT_ALL.ApplyScaled(1.0f);
+                NiPoint3 from = *static_cast<const TESObjectREFR*>(this)->GetPos();
+                from.x -= offset.x;
+                from.y -= offset.y;
+                from.z -= offset.z;
+                NiPoint3 to = *static_cast<const TESObjectREFR*>(this)->GetPos();
+                to += offset;
                 FUN_00437c10 ray;
                 NI2HK(ray.from, from);
                 NI2HK(ray.to, to);

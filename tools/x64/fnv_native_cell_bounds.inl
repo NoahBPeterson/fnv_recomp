@@ -250,8 +250,9 @@ void BSMultiBoundCapsule::SaveBinary(NiStream& stream)
 }
 bool BSMultiBoundNode::IsEqual(NiObject* object) const
 {
-    auto* other = object ? object->IsMultiBoundNode() : nullptr;
-    return other && other->spMultiBound.m_pObject == spMultiBound.m_pObject;
+    // 00c46da0 visits the parent but replaces its result with pointer equality.
+    (void)NiNode::IsEqual(object);
+    return spMultiBound.m_pObject == static_cast<const BSMultiBoundNode*>(object)->spMultiBound.m_pObject;
 }
 bool BSMultiBound::IsEqual(NiObject* object) const
 {
@@ -307,6 +308,7 @@ NiObject* BSMultiBoundAABB::MakeClone(CloningProcess& context)
 {
     auto copy = std::make_unique<BSMultiBoundAABB>();
     NiObject::CopyMemberData(copy.get(), context);
+    copy->flags = flags;
     copy->Center = Center;
     copy->HalfExtents = HalfExtents;
     return copy.release();
@@ -315,6 +317,7 @@ NiObject* BSMultiBoundOBB::MakeClone(CloningProcess& context)
 {
     auto copy = std::make_unique<BSMultiBoundOBB>();
     NiObject::CopyMemberData(copy.get(), context);
+    copy->flags = flags;
     copy->Center = Center;
     copy->HalfExtents = HalfExtents;
     std::memcpy(copy->axis, axis, sizeof axis);

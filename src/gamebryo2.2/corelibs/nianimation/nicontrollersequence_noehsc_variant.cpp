@@ -1,3 +1,5 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiPointer.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiControllerSequence.h"
@@ -1192,27 +1194,6 @@ struct FUN_00a350d0_seq : SeqA34f20
 };
 
 extern MemoryManager _g_memoryManager;
-struct CloneObject : RefObj
-{
-    virtual void V02();
-    virtual void V03();
-    virtual void V04();
-    virtual void V05();
-    virtual void V06();
-    virtual void V07();
-    virtual void V08();
-    virtual void V09();
-    virtual void V10();
-    virtual void V11();
-    virtual void V12();
-    virtual void V13();
-    virtual void V14();
-    virtual void V15();
-    virtual void V16();
-    virtual void V17();
-    virtual CloneObject* Clone(void*);
-    CloneObject* FUN_00a5d3f0(void*);
-};
 template <class T> struct ClonePtr
 {
     T* ptr;
@@ -1268,8 +1249,8 @@ template <class T> struct ClonePtr
 };
 struct FUN_00a31240
 {
-    ClonePtr<CloneObject> interpolator;
-    ClonePtr<CloneObject> controller;
+    NiPointer<NiObject> interpolator;
+    NiPointer<NiObject> controller;
     void* blend;
     unsigned char blendIndex, priority, unk0e, unk0f;
     FUN_00a31240() throw();
@@ -1306,10 +1287,8 @@ struct CloneString
         return *this;
     }
 };
-struct CloneSequence
+struct CloneSequence : NiObject
 {
-    void* vtable;
-    unsigned int refs;
     CloneString name;
     unsigned int count, growth;
     FUN_00a31240* controls;
@@ -1327,7 +1306,6 @@ struct CloneSequence
     unsigned short unk68, unk6a;
     ClonePtr<RefObj>* notes;
     unsigned short noteCount;
-    void CreateVertexBufferSet(CloneSequence*, void*);
     void NiControllerSequence_CopyMembers(CloneSequence*, void*);
 };
 // @fnv 0x00a33570
@@ -1337,7 +1315,7 @@ struct CloneSequence
 // pdb locals: ui, us
 void CloneSequence::NiControllerSequence_CopyMembers(CloneSequence* pkDest, void* kCloning)
 {
-    CreateVertexBufferSet(pkDest, kCloning);
+    NiObject::CopyMemberData(pkDest, *static_cast<CloningProcess*>(kCloning));
     pkDest->name = name;
     pkDest->count = count;
     pkDest->growth = growth;
@@ -1345,17 +1323,17 @@ void CloneSequence::NiControllerSequence_CopyMembers(CloneSequence* pkDest, void
     pkDest->tags = new FUN_00a31680[count];
     for (unsigned int i = 0; i < count; ++i)
     {
-        if (controls[i].interpolator != 0)
+        if (controls[i].interpolator.m_pObject)
         {
             if (!owner)
             {
-                pkDest->controls[i].interpolator = controls[i].interpolator->Clone(kCloning);
-                if (controls[i].controller != 0)
-                    pkDest->controls[i].controller = controls[i].controller->Clone(kCloning);
+                pkDest->controls[i].interpolator = controls[i].interpolator->MakeClone(*static_cast<CloningProcess*>(kCloning));
+                if (controls[i].controller.m_pObject)
+                    pkDest->controls[i].controller = controls[i].controller->MakeClone(*static_cast<CloningProcess*>(kCloning));
             }
             else
             {
-                pkDest->controls[i].interpolator = controls[i].interpolator->FUN_00a5d3f0(kCloning);
+                pkDest->controls[i].interpolator = controls[i].interpolator->CreateSharedClone(*static_cast<CloningProcess*>(kCloning));
                 pkDest->controls[i].blendIndex = controls[i].blendIndex;
             }
         }

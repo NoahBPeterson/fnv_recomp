@@ -34,7 +34,7 @@ void NiTimeController::SetTarget(NiObjectNET* pkTarget)
     if (m_pkTarget)
     {
         if (m_pkTarget->GetControllers())
-            m_pkTarget->ReplaceControllers(this);
+            m_pkTarget->RemoveController(this);
     }
 
     m_pkTarget = pkTarget;
@@ -133,20 +133,7 @@ bool __fastcall NiTimeController_IsEqual(NiTimeController* pThis, int edx, NiObj
 }
 
 
-// @fnv 0x00a6cd00
-// src: XBOX_PDB 0x00a6cd00
-// pdb: NiTimeController::ItemsInList | NiTimeController.obj | debug, upstream name already matches, high
-// pdb locals: uiCount, pkControl
-unsigned int __fastcall NiTimeController_ItemsInList(NiTimeController* p, int edx)
-{
-    unsigned int n = 0;
-    while (p)
-    {
-        ++n;
-        p = p->m_spNext.m_pObject;
-    }
-    return n;
-}
+// PC 0x00a6cd00: the controller count is shared in NiObjectNETEquality.inl.
 
 extern const float DAT_01015f5c;
 
@@ -703,50 +690,6 @@ template <class TPARENT, class TKEY, class TVAL> bool NiTMapBase<TPARENT, TKEY, 
         pkItem = pkItem->m_pkNext;
     }
     return false;
-}
-
-class CloningProcess
-{
-  public:
-    NiTMapBase<NiTPointerAllocator<unsigned int>, NiObject*, NiObject*>* m_pCloneMap;
-};
-
-
-
-
-
-// @fnv 0x00a6cfe0
-// pdb: NiTimeController::NiTimeController | NiTimeController.obj | retail, call graph (shared callers), low
-// pdb note: debug build links it to bhkForceController::CopyMembers
-void __fastcall CopyTimeControllerMembers(NiTimeController* controller, int, NiTimeController* pkDest, CloningProcess& kCloning)
-{
-    controller->NiObject::CreateVertexBufferSet(pkDest, kCloning);
-    pkDest->m_uiObjectFlags = controller->m_uiObjectFlags;
-    pkDest->m_fFrequency = controller->m_fFrequency;
-    pkDest->m_fPhase = controller->m_fPhase;
-    pkDest->m_fLoKeyTime = controller->m_fLoKeyTime;
-    pkDest->m_fHiKeyTime = controller->m_fHiKeyTime;
-    pkDest->m_fStartTime = controller->m_fStartTime;
-    pkDest->m_fLastTime = controller->m_fLastTime;
-    pkDest->m_fWeightedLastTime = controller->m_fWeightedLastTime;
-
-    if (controller->m_pkTarget)
-    {
-        NiObject* pkClone;
-        bool bFound = kCloning.m_pCloneMap->GetAt(controller->m_pkTarget, pkClone);
-        if (bFound && controller->m_pkTarget->GetRTTI() == pkClone->GetRTTI())
-        {
-            pkDest->m_pkTarget = (NiObjectNET*)pkClone;
-        }
-        else
-        {
-            pkDest->m_pkTarget = 0;
-        }
-    }
-
-    NiObject* pkNext = (NiObject*)controller->m_spNext.m_pObject;
-    if (pkNext)
-        pkDest->m_spNext = (NiTimeController*)pkNext->MakeClone(kCloning);
 }
 
 namespace ScaledTimeMath {

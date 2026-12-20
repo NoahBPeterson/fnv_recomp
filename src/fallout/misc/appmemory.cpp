@@ -162,10 +162,10 @@ int StateMachine::MemoryManager_ProcessMemoryProblem(void* apHeap, unsigned int 
         else
             break;
     case 4:
-        if (DAT_011f11a0.BSSpinLock_TryLock())
+        if (DAT_011f11a0.TryLock())
         {
             GarbageCollector_ClearAll(1);
-            DAT_011f11a0.BSSpinLock_Unlock();
+            DAT_011f11a0.Unlock();
         }
     case 3:
         NiObjectGarbage_ClearAll(1);

@@ -11,7 +11,6 @@ extern "C"
     extern double DAT_0104eea0;
     extern float DAT_0120240c;
     extern float DAT_012023fc;
-    extern float DAT_01202400;
     extern float DAT_010162c0;
     extern float DAT_012003c4;
     double __cdecl cos(double);

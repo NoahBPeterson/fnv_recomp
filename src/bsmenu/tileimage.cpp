@@ -6,6 +6,8 @@
 #include "../../include/NiNode.h"
 #include "../../include/NiObject.h"
 #include "../../include/NiTexture.h"
+#include "../../include/BSTexturePalette.h"
+#include "../../include/BSShaderTextureDefaults.h"
 #include "../../include/NiSourceTexture.h"
 #include "../../include/Setting.h"
 #include "../../include/NiGeometry.h"
@@ -228,7 +230,6 @@ struct NiTexturePtr
     }
 };
 }
-bool fnv_NiStreamGetTexture(char*, L::NiTexturePtr*);
 
 // Builds a Data\Textures\ path from apFilename, looks up the texture, and falls back to a default setting string if not found.
 // @fnv 0x00a1f7d0
@@ -251,7 +252,7 @@ void TileImage_ConvertToActualFilename(const char* apFilename, float* afScale, f
     strcat_s(axOut, 260, apFilename);
     L::NiTexturePtr sptex;
     NiFixedString path((const char*)axOut);
-    fnv_NiStreamGetTexture(path.m_kHandle, &sptex);
+    FindTextureByPath(path.m_kHandle, &sptex.m_pObject);
     if (sptex == 0)
     {
         if (!g_fileFinder || !g_fileFinder->GetFileLocation(axOut, axOut, 6, 0xffffffff))
@@ -277,72 +278,42 @@ namespace fnv_00a1fa20 {
 typedef char _sizecheck_NiFixedString[sizeof(NiFixedString) == 4 ? 1 : -1];
 typedef char _sizecheck_AutoMemContext[sizeof(AutoMemContext) == 4 ? 1 : -1];
 
-extern __declspec(thread) int OM06_tlsMemContext;
-class BSFileEntry;
-struct TextureFileEntrySetter
-{
-    static void __cdecl SetTexture(NiTexture*, const BSFileEntry*);
-};
 // Exe 0x00a1fa20: unit-local TileimageInterfaceView view used by this matched implementation.
 struct TileimageInterfaceView
 {
     static void __cdecl PrintDebugMessage(const char*, ...);
 };
-extern NiTexture::TextureFormatPreferences DAT_011a9598;
-void* __cdecl _fnv_zlib_memset(void*, int, unsigned int);
-void __cdecl TileImage_ConvertToActualFilename(const char*, float&, float, char*);
-char* __cdecl FUN_00ec7750(const char*, const char*);
-void __cdecl fnv_NiStreamGetTexture(const char*, NiPointer<NiTexture>&);
-static inline int GetCurrentMemoryContext()
-{
-    return OM06_tlsMemContext;
-}
-static inline void SetCurrentMemoryContext(int context)
-{
-    OM06_tlsMemContext = context;
-}
 }  // namespace fnv_00a1fa20
-inline AutoMemContext::AutoMemContext(int context)
-{
-    iOldMemContext = (MEM_CONTEXT)fnv_00a1fa20::GetCurrentMemoryContext();
-    fnv_00a1fa20::SetCurrentMemoryContext(context);
-}
-inline AutoMemContext::~AutoMemContext()
-{
-    fnv_00a1fa20::SetCurrentMemoryContext(iOldMemContext);
-}
-namespace fnv_00a1fa20 {
+
 // @fnv 0x00a1fa20
 // src: XBOX_RETAIL_PDB 0x00a1fa20
 // pdb: TileImage::AddToTesTextures | TileImage.obj | retail, unique string literal, high
 // pdb params: apFilename, afScale, aspTexture, afZoom, apDataImage
 // pdb locals: pfname, path, tempAutoPause, tempMemContext
-void __cdecl TileImage_AddToTesTextures(const char* apFilename, float& afScale, NiPointer<NiTexture>& aspTexture, float afZoom,
-                                NiPointer<NiTexture> apDataImage)
+void TileImage::AddToTesTextures(const char* apFilename, float& afScale, NiPointer<NiTexture>& aspTexture, float afZoom,
+                                 NiPointer<NiTexture> apDataImage)
 {
     if (!apDataImage)
     {
-        char acTexturePath[1024];
-        acTexturePath[0] = 0;
-        _fnv_zlib_memset(acTexturePath + 1, 0, 0x3ff);
-        TileImage_ConvertToActualFilename(apFilename, afScale, afZoom, acTexturePath);
+        char acTexturePath[1024] = {};
+        TileImage_ConvertToActualFilename(apFilename, &afScale, afZoom, acTexturePath);
         if (acTexturePath[0])
         {
             NiFixedString path((const char*)acTexturePath);
-            fnv_NiStreamGetTexture(path.m_kHandle, aspTexture);
+            FindTextureByPath(path.m_kHandle, &aspTexture.m_pObject);
             if (!aspTexture && g_fileFinder && g_fileFinder->GetFileLocation(acTexturePath, 0, 0, 0xffffffff))
             {
                 path = (const char*)acTexturePath;
                 AutoMemContext tempMemContext(0xd);
-                ((GO*)&aspTexture)->operator=(NiSourceTexture::Create(path, DAT_011a9598, true, false));
+                aspTexture = NiSourceTexture::Create(path, DAT_011a9598, true, false);
                 if (aspTexture)
                 {
-                    if (!FUN_00ec7750(acTexturePath, "oading\\load_"))
-                        TextureFileEntrySetter::SetTexture((NiTexture*)aspTexture, 0);
+                    if (!std::strstr(acTexturePath, "oading\\load_"))
+                        TextureFileEntrySetter::SetTexture(aspTexture.m_pObject, nullptr);
                 }
                 else
                 {
-                    TileimageInterfaceView::PrintDebugMessage("*** ERROR: Could not create ptexture '%s'!", acTexturePath);
+                    fnv_00a1fa20::TileimageInterfaceView::PrintDebugMessage("*** ERROR: Could not create ptexture '%s'!", acTexturePath);
                 }
             }
         }
@@ -351,9 +322,7 @@ void __cdecl TileImage_AddToTesTextures(const char* apFilename, float& afScale, 
     {
         aspTexture = apDataImage;
     }
-    return;
 }
-}  // namespace fnv_00a1fa20
 
 inline void NiNode::SetExtraBuffer(void* buffer)
 {

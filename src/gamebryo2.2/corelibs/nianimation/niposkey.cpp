@@ -2,6 +2,8 @@
 
 #include "PointStorage.h"
 #include "niposkey_decls.h"
+#include "../../../../include/NiTrackSampling.h"
+#include <cfloat>
 
 // Finds the key interval containing time, interpolates between the lower and upper keys via DAT_011f3ca8[type], updates lastIndex and returns the result.
 // @fnv 0x00a27490
@@ -11,7 +13,7 @@
 NiPoint3 PositionKeyInterpolator::InterpolatePosition(float fTime, PositionKeyInterpolator* pkKeys, KeyType eType,
                                                       unsigned int uiNumKeys, unsigned int& uiLastIdx, unsigned char ucSize)
 {
-    if (uiNumKeys == 1 || fTime == DAT_010241b0)
+    if (uiNumKeys == 1 || fTime == -FLT_MAX)
         return pkKeys->GetPos();
 
     unsigned int last = uiNumKeys - 1;
@@ -25,8 +27,7 @@ NiPoint3 PositionKeyInterpolator::InterpolatePosition(float fTime, PositionKeyIn
 
     float upperTime = 0.0f;
     unsigned int upper = lower + 1;
-    // The cached index identifies a valid interval with a following key.
-    __assume(upper <= last);
+    // As on PC, dispatch even when the cached lower key is the last key.
     while (upper <= last)
     {
         upperTime = pkKeys->GetKeyAtIndex(upper, ucSize)->GetTime();
@@ -76,52 +77,22 @@ bool AreDataEqual(const A27760Data* pkA, const A27760Data* pkB)
     return pkA->m_kValue == pkB->m_kValue;
 }
 
-// A NiPoint3 (key position value, 0x011f365c is the zero point) with a user constructor, so it returns through the
-// hidden pointer like the original 0x00a276a0. Not the shared NiPoint3: this unit's decls use the POD include/NiPoint3.h
-// that ComputeFrenetFrame (0x00a277c0) matches with; include/'s flips its last cross product's x87 operand order.
-struct NiPosKeyPoint3
-{
-    float x, y, z;
-    NiPosKeyPoint3()
-    {}
-};
-struct PKey
-{
-    float m_fTime;
-    NiPosKeyPoint3 m_kPositionValue;
-    float GetTime() const
-    {
-        return m_fTime;
-    }
-    const NiPosKeyPoint3& GetPos() const
-    {
-        return m_kPositionValue;
-    }
-    PKey* GetKeyAtIndex(unsigned int i, unsigned char s)
-    {
-        return (PKey*)((char*)this + i * s);
-    }
-};
-extern NiPosKeyPoint3 DAT_011f365c;
-NiPosKeyPoint3 __cdecl FUN_00a27490(float fTime, PKey* pkKeys, int eType, unsigned int uiNumKeys, unsigned int& uiLastIdx,
-                        unsigned char ucSize);
-// Returns the key position for time, clamping to the first/last key when time is out of range, otherwise delegating to FUN_00a27490.
 // @fnv 0x00a276a0
-// pdb: NiPosKey::GenInterpDefault | NiPosKey.obj | retail, object-file run extension, low
-// pdb params: fTime, pkKeys, eType, uiNumKeys, ucSize
-// pdb locals: uiLastIdx
-NiPosKeyPoint3 __cdecl GetKeyPosAtTime(float time, PKey* keys, int type, unsigned int count, unsigned char size)
+// NiPosKey::GenInterpDefault: equality with either endpoint still goes through GenInterp.
+NiPoint3 NiTrackSampling::Position(float time, const void* keys, NiAnimationKey::KeyType type,
+                                   unsigned count, unsigned char stride)
 {
-    if (count)
-    {
-        if (time < keys->GetTime())
-            return keys->GetPos();
-        if (time > keys->GetKeyAtIndex(count - 1, size)->GetTime())
-            return keys->GetKeyAtIndex(count - 1, size)->GetPos();
-        unsigned int lastIndex = 0;
-        return FUN_00a27490(time, keys, type, count, lastIndex, size);
-    }
-    return DAT_011f365c;
+    if (!count)
+        return NiPoint3::ZERO;
+    auto* first = static_cast<PositionKeyInterpolator*>(const_cast<void*>(keys));
+    if (time < first->GetTime())
+        return first->GetPos();
+    auto* last = first->GetKeyAtIndex(count - 1, stride);
+    if (time > last->GetTime())
+        return last->GetPos();
+
+    unsigned cursor = 0;
+    return PositionKeyInterpolator::InterpolatePosition(time, first, type, count, cursor, stride);
 }
 
 #include <math.h>
@@ -200,6 +171,6 @@ void __cdecl ComputeFrenetFrame(float time, const NiAnimationKey* key0, const Ni
             normal.x = 0.0f;
         }
     }
-    normal.Unitize();
+    normal.Unitize_004a0c10();
     reinterpret_cast<PointStorage&>(binormal) = CrossCurveVectors(tangent, normal);
 }

@@ -1,4 +1,6 @@
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/SettingT.h"
+#include "../../../include/NiControllerTypes.h"
 #include "../../../include/CombatTargetTimestamp.h"
 #include "../../../include/BSStringT.h"
 #include "../../../include/ProcessLists.h"
@@ -100,6 +102,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/BSShaderNoLightingProperty.h"
 #include "../../../include/BSShaderPPLightingProperty.h"
 #include "../../../include/BSShaderProperty.h"
+#include "../../../include/BSShaderAccumulator.h"
 #include "../../../include/BSSoundHandle.h"
 #include "../../../include/BSXFlags.h"
 #include "../../../include/NiBound.h"
@@ -186,6 +189,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/MobileObject.h"
 #include "../../../include/NiAVObject.h"
 #include "../../../include/NiNode.h"
+#include "../../../include/FnvLimbBones.h"
 #include "../../../include/NiTransform.h"
 #include "../../../include/NiPoint3.h"
 #include "../../../include/NiPoint3.h"
@@ -8915,21 +8919,6 @@ typedef char _sizecheck_BSNiMatrix[sizeof(Matrix4x4) == 64 ? 1 : -1];
 
 
 
-
-// @fnv 0x008b42e0
-// pdb: NiTransform::InvertNonUniform | Actor.obj | debug, call graph, high
-// pdb params: kDest
-// pdb locals: tst
-void ::NiTransform::InvertTransform(::NiTransform& kDest) const
-{
-    reinterpret_cast< ::NiMatrix3*>(const_cast< ::NiTransform*>(this))->Inverse(*reinterpret_cast< ::NiMatrix3*>(&kDest));
-    *reinterpret_cast<float*>(reinterpret_cast<char*>(&kDest) + 0x30) =
-        1.0f / *reinterpret_cast<float*>(reinterpret_cast<char*>(const_cast< ::NiTransform*>(this)) + 0x30);
-    *reinterpret_cast<NiPoint3*>(reinterpret_cast<char*>(&kDest) + 0x24) = reinterpret_cast<const NiPoint3&>(::NiPosData::ComputePositionAtTime(
-        *reinterpret_cast<float*>(reinterpret_cast<char*>(&kDest) + 0x30),
-        reinterpret_cast<const ::NiPoint3&>(*reinterpret_cast< ::NiMatrix3*>(&kDest) *
-            reinterpret_cast<const ::NiPoint3&>(reinterpret_cast< ::NiPoint3*>(reinterpret_cast<char*>(const_cast< ::NiTransform*>(this)) + 0x24)->GetNegatedVector()))));
-}
 
 struct TESObjectREFR_GetFlags_Helper : public TESObjectREFR
 {
@@ -49516,7 +49505,7 @@ struct AgentActor
     virtual bool Test2e8();
     int unk4;
     int unk8;
-    int unkc;
+    unsigned int iFormID;
     int unk10;
     int unk14;
     int unk18;
@@ -49632,7 +49621,6 @@ struct AgentActor
     int unk1ac;
     bool ResetAIProcess();
     void SetHoursPassed();
-    unsigned int GetHavokWorldObjectCountInSceneGraph_0084e3a0();
     Proc* GetCurrentAIProcess();
     void Actor_EndInterruptPackage(int);
     void Actor_DispelPermanentMagic();
@@ -49674,11 +49662,6 @@ struct Loading
     bool FUN_0047c850();
 };
 extern Loading* g_TESSaveLoadGame;
-struct Manager
-{
-    void RemoveEntry(unsigned int);
-};
-Manager* BSShaderManager_GetAccumulator();
 struct Cal
 {
     float FUN_00867da0();
@@ -49752,9 +49735,8 @@ bool AgentActor::ResetAIProcess()
     {
         SetHoursPassed();
         process->ClearNode();
-        Manager* manager = BSShaderManager_GetAccumulator();
-        if (manager)
-            manager->RemoveEntry(GetHavokWorldObjectCountInSceneGraph_0084e3a0());
+        if (auto* accumulator = BSShaderManager::GetAccumulator())
+            accumulator->RemoveBoundVolume(iFormID);
     }
     if (GetCurrentAIProcess())
     {
@@ -49881,11 +49863,6 @@ struct TransitionManager
     void FUN_0096e2f0(TransitionActor*);
     void ProcessLists_AddReference(TransitionActor*, int, bool, bool, bool);
 };
-struct TransitionAudio
-{
-    void RemoveEntry(unsigned int);
-};
-TransitionAudio* __cdecl BSShaderManager_GetAccumulator();
 extern TransitionManager DAT_011e0e80;
 extern TransitionData* g_dataHandler;
 extern TransitionSave* g_TESSaveLoadGame;
@@ -50930,7 +50907,7 @@ struct TransitionActor
     virtual bool IsValid();
     int unk4;
     int unk8;
-    int unkc;
+    unsigned int iFormID;
     int unk10;
     int unk14;
     int unk18;
@@ -51039,7 +51016,6 @@ struct TransitionActor
     int unk1ac;
     bool UpdateTransition();
     void FUN_00881d10();
-    unsigned int GetHavokWorldObjectCountInSceneGraph_0084e3a0();
     TransitionProcess* FUN_008d8520();
     void Actor_EndInterruptPackage(int);
     bool Actor_IsAlarmed();
@@ -51077,9 +51053,8 @@ bool TransitionActor::UpdateTransition()
     else if (process && process->FUN_0045cd60() == 0)
     {
         FUN_00881d10();
-        TransitionAudio* audio3 = BSShaderManager_GetAccumulator();
-        if (audio3)
-            audio3->RemoveEntry(GetHavokWorldObjectCountInSceneGraph_0084e3a0());
+        if (auto* accumulator = BSShaderManager::GetAccumulator())
+            accumulator->RemoveBoundVolume(iFormID);
     }
     if (FUN_008d8520())
     {
@@ -71174,7 +71149,7 @@ void ActorStub::GetCameraPosAndDir(NiPoint3* aOrigin, NiPoint3* aDirection, bool
         rot = rot * pitchMat;
     }
     rot.GetCol(1, *aDirection);
-    aDirection->Unitize();
+    aDirection->Unitize_004a0c10();
 }
 }  // namespace fnv_008aff80
 
@@ -77411,23 +77386,13 @@ void ActorD::Actor_ClearDismemberedLimbs()
 
 
 
-struct ObjectView
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual ::NiNode* AsNode();
-    virtual int v4();
-    virtual void v5();
-    virtual ::NiTriBasedGeom* AsGeom();
-};
-extern unsigned int DAT_011df268;
-extern ::NiAVObject* DAT_011df270[];
+unsigned int g_uiB6FF0LimbBoneCount = 0;
+::NiNode* g_apkB6FF0LimbBones[256] = {};
 struct WorkerView
 {
     bool Actor_IsSkinnedToLimb(::NiAVObject*, int);
 };
-// Recursively checks the object and its children; for skinned geometry, returns true if any skin bone appears in DAT_011df270.
+// 008B6E80 reads the same borrowed nodes that 008B6FF0 collects.
 // @fnv 0x008b6e80
 // src: XBOX_RETAIL_PDB 0x008b6e80
 // pdb: Actor::IsSkinnedToLimb | Actor.obj | retail, object-file run extension, high
@@ -77437,37 +77402,22 @@ bool WorkerView::Actor_IsSkinnedToLimb(::NiAVObject* apSkin, int apLimb)
 {
     if (!apSkin)
         return false;
-    ObjectView* skin = 0;
-    if (((ObjectView*)apSkin)->AsGeom())
-        skin = (ObjectView*)apSkin;
-    else if (((ObjectView*)apSkin)->AsNode() && !((ObjectView*)apSkin)->v4())
+    auto* geometry = apSkin->IsGeometry();
+    if (!geometry && apSkin->IsSceneNode() && !apSkin->IsFadeNode())
     {
-        ::NiNode* node = ((ObjectView*)apSkin)->AsNode();
-        for (unsigned int i = 0; i < node->FUN_0043b480(); i++)
+        ::NiNode* node = apSkin->IsSceneNode();
+        for (unsigned int i = 0; i < node->GetNumChildren(); i++)
         {
-            bool found = Actor_IsSkinnedToLimb(node->FUN_0043b4a0(i), apLimb);
+            bool found = Actor_IsSkinnedToLimb(node->GetChildAt(i), apLimb);
             if (found)
                 return true;
         }
     }
-    if (!skin || !skin->AsGeom())
+    if (!geometry || !geometry->IsGeometry())
         return false;
-    ::NiTriBasedGeom* tri = (::NiTriBasedGeom*)skin;
-    ::NiSkinInstance* geometry = tri->GetSkinInstance();
-    if (geometry)
-    {
-        unsigned int count = geometry->GetSkinData()->GetBoneCount();
-        ::NiAVObject** bones = reinterpret_cast< ::NiAVObject**>(geometry->FUN_00825c00());
-        for (unsigned int j = 0; j < count; j++)
-        {
-            for (unsigned int k = 0; k < DAT_011df268; k++)
-            {
-                if (DAT_011df270[k] == bones[j])
-                    return true;
-            }
-        }
-    }
-    return false;
+    auto* skin = geometry->GetSkinInstance();
+    FnvLimbBones limbs{g_uiB6FF0LimbBoneCount, g_apkB6FF0LimbBones};
+    return skin && limbs.ContainsBone(skin);
 }
 
 // Actor: gather the limb-bone nodes of a model subtree into the fixed MAX_LIMB_BONES table
@@ -77479,42 +77429,35 @@ void __cdecl B6FF0Warning(const char* pcFormat, ...);
 
 
 
-extern unsigned int g_uiB6FF0LimbBoneCount;
-extern ::NiNode* g_apkB6FF0LimbBones[256];
-
 class B6FF0Actor
 {
   public:
     const char* GetFullName();
-    void CollectLimbBones(::NiNode* apLimb, bool abRecursing);
+    void CollectLimbBones(::NiAVObject* apLimb, bool abRecursing);
 };
 
 // @fnv 0x008b6ff0
 // pdb: Actor::FillBoneArray | Actor.obj | retail, string-set bridge, high
 // pdb params: apLimb, abRecursing
 // pdb locals: n
-void B6FF0Actor::CollectLimbBones(::NiNode* apLimb, bool abRecursing)
+void B6FF0Actor::CollectLimbBones(::NiAVObject* apLimb, bool abRecursing)
 {
+    FnvLimbBones limbs{g_uiB6FF0LimbBoneCount, g_apkB6FF0LimbBones};
     if (!abRecursing)
-    {
-        memset(g_apkB6FF0LimbBones, 0, sizeof(g_apkB6FF0LimbBones));
-        g_uiB6FF0LimbBoneCount = 0;
-    }
+        limbs.Reset();
 
     if (!apLimb)
         return;
 
-    if (apLimb->IsSceneNode())
+    if (auto* node = apLimb->IsSceneNode())
     {
-        if (g_uiB6FF0LimbBoneCount >= 256)
+        if (!limbs.Append(node))
             B6FF0Warning(
                 "MODELS: Increase the MAX_LIMB_BONES (%s, %d, %d) define in Actor.cpp to fix dismemberment skin problems.",
                 GetFullName(), g_uiB6FF0LimbBoneCount, 256);
-        else
-            g_apkB6FF0LimbBones[g_uiB6FF0LimbBoneCount++] = apLimb;
 
-        for (unsigned int i = 0; i < apLimb->GetNumChildren(); i++)
-            CollectLimbBones((::NiNode*)apLimb->GetAt(i), true);
+        for (unsigned int i = 0; i < node->GetNumChildren(); i++)
+            CollectLimbBones(node->GetChildAt(i), true);
     }
 }
 
@@ -79193,7 +79136,7 @@ void TaskOwner::ProcessTargets()
                 else
                 {
                     float magnitude5 =
-                        Magnitude(((Rigid*)entry7->Modelloader_GetReferencedThis())->bhkRigidBody_GetMass(), entry7->velocity.FUN_00457990());
+                        Magnitude(((Rigid*)entry7->Modelloader_GetReferencedThis())->bhkRigidBody_GetMass(), entry7->velocity.ComputeMagnitude());
                     if (magnitude5 > 0.0)
                     {
                         TaskPtr task2(new Task);
@@ -88343,7 +88286,6 @@ struct FaceController
 struct FaceRoot
 {
     FaceNode* NiAVObject_GetParent();
-    FaceController* NiObjectNET_GetController(void*);
 };
 struct FaceProcess
 {
@@ -88989,7 +88931,7 @@ struct FaceActor
     void UpdateFaceAnimation(float);
 };
 extern FaceActor* DAT_011dea3c;
-extern int DAT_011d5bf8, NiGeomMorpherController_ms_RTTI, DAT_011f3e58; // src: XBOX_RETAIL_PDB 0x011f3728 (old: DAT_011f3728/g_011f3728)
+extern int DAT_011d5bf8, DAT_011f3e58;
 void* FixedStrings_QRaceHeadBiped();
 void* FixedStrings_QRaceHeadSkinned();
 void* FixedStrings_QHeadAnims();
@@ -89038,7 +88980,8 @@ void FaceActor::UpdateFaceAnimation(float afDelta)
         kTeeth->GetFaceMorph()->BSFaceGenAnimationData_SetAnimHeadCulled(disabled);
         if (disabled)
             return;
-        FaceController* controller = rootTmp->NiObjectNET_GetController(&NiGeomMorpherController_ms_RTTI);
+        auto* controller = reinterpret_cast<FaceController*>(
+            reinterpret_cast<::NiAVObject*>(rootTmp)->GetController(&::NiControllerTypes::GeomMorpher));
         unsigned int kCount = controller->FUN_008d3ed0();
         for (unsigned int i = 0; i < kCount; i++)
         {
@@ -103668,7 +103611,7 @@ void ActorUpdateShell::Actor_HandleHeadTracking(float elapsed)
         ((fKind && fKind->FUN_00401170() != 0x1c) || !fKind))
     {
         NiPoint3 delta1 = ((NiPoint3*)static_cast<const ::TESObjectREFR*>(this)->GetPos())->SubtractIntoVector(position25);
-        float _distance = delta1.FUN_00457990();
+        float _distance = delta1.ComputeMagnitude();
         if (_distance <= bhkRagdollController_GetMaxTrackingDistance() && _distance > bhkRagdollController_GetMinTrackingDistance())
         {
             ((Controller*)m_pRagdollController)->FUN_008a3bf0(false);
@@ -107079,7 +107022,7 @@ bool FUN_0099e840_cls::CombatState_FindOptimalLocation(float m_fMinimumRange, fl
     NiPoint3 kTargetPos = *((RefView*)pTarget3)->GetPos();
     NiPoint3 kSelfPos7 = *pSelf2->GetPos();
     NiPoint3 kDir2 = ((::NiPoint3&)kSelfPos7) - kTargetPos;
-    float fLength4 = ((::NiPoint3&)kDir2).FUN_00457910();
+    float fLength4 = ((::NiPoint3&)kDir2).UnitizeGetLength();
     NiPoint3 kIdeal4 = ((::NiPoint3&)kSelfPos7) - ((NiPoint3_helperApi&)kDir2) * fMidA;
     float fError7 = std::abs(fMidA - fLength4);
     ::PathingLocation kStart(reinterpret_cast< ::TESObjectREFR*>(pTarget3));
@@ -108137,10 +108080,6 @@ class AHHighProcess : public AHProcess
     int unk04[44];
 };
 
-struct AHAnimNode
-{
-    void RemoveEntry(void* pkNode);
-};
 struct AHCombatGroup
 {
     bool FUN_00425fd0();
@@ -108184,8 +108123,6 @@ extern AHProcessManager DAT_011e0e80;
 extern AHDataHandler* DAT_011c3f2c;
 extern AHGameMode* DAT_011de45c;
 extern AHTimer DAT_011de7b8;
-
-AHAnimNode* BSShaderManager_GetAccumulator();
 
 class AHActor
 {
@@ -108460,7 +108397,9 @@ class AHActor
     virtual void v42c();
     virtual void v430();
     virtual void ResetAI(int iFlag);
-    int unk04[25];
+    int unk04[2];
+    unsigned int iFormID;
+    int unk10[22];
     AHProcess* m_pkProcess;  // +0x68
     int unk6c[10];
     AHMovement m_kMovement;  // +0x94
@@ -108474,7 +108413,6 @@ class AHActor
     int m_iUnk1ac;  // +0x1ac
 
     void FUN_00881d10();
-    void* GetHavokWorldObjectCountInSceneGraph_0084e3a0();
     AHProcess* FUN_008d8520();
     void Actor_EndInterruptPackage(int iFlag);
     bool MobileObject_GetRunsInLow();
@@ -108509,9 +108447,8 @@ bool AHActor::Actor_MoveToLow()
     {
         FUN_00881d10();
         m_pkProcess->ClearNode();
-        AHAnimNode* pkAnim = BSShaderManager_GetAccumulator();
-        if (pkAnim)
-            pkAnim->RemoveEntry(GetHavokWorldObjectCountInSceneGraph_0084e3a0());
+        if (auto* accumulator = BSShaderManager::GetAccumulator())
+            accumulator->RemoveBoundVolume(iFormID);
     }
     m_iUnk1ac = 0;
     if (FUN_008d8520())
@@ -121374,7 +121311,6 @@ struct MPt
     MPt& operator*=(float);
     MPt& operator-=(const MPt&);
     float Dot(const MPt&) const;
-    void Unitize();
     float FUN_00457990();
     MPt GetNegatedVector() const;
     MPt& ComputeValue_00524c40();
@@ -122483,7 +122419,7 @@ void EActor::Actor_CreateBlood(float afDamage, ERequest* apHitData)
             jitter.y = RandomFloat(DAT_01075a9c, DAT_01030ff0);
             jitter.z = RandomFloat(DAT_01075a9c, DAT_01030ff0);
             normal = jitter + DAT_010162c0 * apHitData->direction;
-            normal.Unitize();
+            FnvMath::UnitizeComponents(normal.x, normal.y, normal.z);
             position = origin;
             if (!impact && !texture)
             {
@@ -122571,7 +122507,7 @@ void EActor::Actor_CreateBlood(float afDamage, ERequest* apHitData)
                     {
                         MPt direction = normal;
                         direction.z -= DAT_01011588;
-                        direction.Unitize();
+                        FnvMath::UnitizeComponents(direction.x, direction.y, direction.z);
                         MPt end = position + direction * DAT_010231a0;
                         ERay ray;
                         MFilter filter(0);
@@ -122675,7 +122611,6 @@ struct ZVec
     ZVec();
     ZVec operator-(const ZVec&) const;
     ZVec operator*(float) const;
-    void normalize();
 };
 struct ZParam
 {
@@ -123499,7 +123434,7 @@ void ZActor::Actor_MeleeAttack(bool abPowerAttack, bool abInCombatAttack)
         }
         ZVec directionTmp;
         directionTmp = end5 - start5;
-        directionTmp.normalize();
+        FnvMath::UnitizeComponents(directionTmp.x, directionTmp.y, directionTmp.z);
         ZVec offsetVal = directionTmp * 800.0f;
         ZEffect* effectTmp = BSTestObjects_CreateDirArrow(offsetVal * 0.1f, params3);
         effectTmp->position(end5);
@@ -123623,7 +123558,6 @@ struct MPt
     MPt(float, float, float);
     MPt operator-(const MPt&) const;
     MPt operator*(float) const;
-    void Unitize_004a0c10();
 };
 struct HMatrix
 {
@@ -124950,7 +124884,7 @@ void HActor::Actor_HitMe(HHit* apData, signed char cMeleeEffect)
                     MPt impulse;
                     if (force > *DAT_011cf5ac.Setting_Float_00403e20())
                         force = *DAT_011cf5ac.Setting_Float_00403e20();
-                    delta.Unitize_004a0c10();
+                    FnvMath::UnitizeComponents(delta.x, delta.y, delta.z);
                     impulse = delta * force;
                     HController* controller = FUN_009306d0();
                     if (controller)
@@ -130474,7 +130408,6 @@ class MatchActor : public Actor
 };
 extern MatchActor* _g_thePlayer;
 extern CameraView* DAT_011e07d4;
-extern const NiPoint3 DAT_011a9484;
 extern const QuaternionView DAT_011a9ea4;
 NiPoint3 __cdecl FUN_004a3760(float, const NiPoint3&);
 float __cdecl GetOriginalRuntimeFloatSetting37();
@@ -130507,10 +130440,10 @@ bool MatchActor::Actor_UpdateRagdollAnimState(bool abConsciousState, int afDelta
                 memcpy(&currentPosition,
                     &((PlayerView*)_g_thePlayer)
                         ->GetAddTopicList()
-                        ->FUN_00439e90(FUN_004a3760(((PlayerView*)_g_thePlayer)->Actor_GetEyeLevel(), DAT_011a9484)), sizeof(currentPosition));
+                        ->FUN_00439e90(FUN_004a3760(((PlayerView*)_g_thePlayer)->Actor_GetEyeLevel(), NiPoint3::UNIT_Z)), sizeof(currentPosition));
             BoundView bound = node->NiAVObject_GetWorldBound();
             float distance4 =
-                currentPosition.SubtractIntoVector(bound.FUN_006815c0()).FUN_00457990() - bound.FUN_0084d030() * 1.25;
+                currentPosition.SubtractIntoVector(bound.FUN_006815c0()).ComputeMagnitude() - bound.FUN_0084d030() * 1.25;
             bFootIKInRange = distance4 < GetOriginalRuntimeFloatSetting37();
         }
         if (!result || !bFootIKInRange)
@@ -133165,7 +133098,6 @@ struct Node
     Node* Call_009611e0();
     void Call_00440460(const ::NiPoint3&);
     void Call_0043fa80(const Matrix&);
-    void Call_00440490(float);
     unsigned int Call_006838b0();
     unsigned int Call_00453470();
     void Call_00a59c60(UpdateData&);
@@ -134352,7 +134284,7 @@ void ActorView::Actor_DismemberLimb(void* aeDismemberLocation, unsigned int aeLi
             localA = inverse2 * original6->Call_00461130();
             result3->Call_00440460(localA.translation);
             result3->Call_0043fa80(localA.rotation);
-            result3->Call_00440490(localA.scale);
+            reinterpret_cast<::NiAVObject*>(result3)->NiAVObject_SetScale(localA.scale);
             if (abSpawnEffects)
             {
                 if (part9->Call_004fb070())
@@ -134718,7 +134650,6 @@ struct MPt
     MPt& operator*=(float);
     MPt& operator-=(const MPt&);
     float Dot(const MPt&) const;
-    void Unitize();
     MPt& ComputeValue_00524c40();
 };
 MPt __cdecl operator*(float, const MPt&);
@@ -135994,7 +135925,7 @@ bool MActor::Actor_ObjectHit(bool abPowerAttack)
                     to = root->NiAVObject_GetWorldRotate(GetNodePosition(false)).ComputeValue_00524c40();
                 }
                 MPt dir = to - from;
-                dir.Unitize();
+                FnvMath::UnitizeComponents(dir.x, dir.y, dir.z);
                 MPt pos;
                 FUN_00458620(&pos, hits->TESDataHandler_GetWorldSpaceList()->EvaluateValue_00807770(0)->FUN_006815c0());
                 float force;
@@ -136085,7 +136016,7 @@ bool MActor::Actor_ObjectHit(bool abPowerAttack)
                     MPt hitNormal;
                     FUN_00458620(&hitNormal, hits->TESDataHandler_GetWorldSpaceList()->EvaluateValue_00807770(0)->TESDataHandler_GetWorldSpaceList());
                     MPt normal = hitNormal;
-                    normal.Unitize();
+                    FnvMath::UnitizeComponents(normal.x, normal.y, normal.z);
                     MPt decalPos = pos;
                     float size = RandomFloat(impact->BGSImpactData_GetDecalMinWidth(), impact->BGSImpactData_GetDecalMaxWidth());
                     MDecal* decal = FUN_00622a70(size, true);
@@ -136183,7 +136114,7 @@ bool MActor::Actor_ObjectHit(bool abPowerAttack)
                 {
                     MPt splat = dir;
                     splat -= splat.Dot(end) * end;
-                    splat.Unitize();
+                    FnvMath::UnitizeComponents(splat.x, splat.y, splat.z);
                     BSTempEffectParticle_Spawn(FUN_008d6f30(), impact->GetEndKeyTime_00508100(), impact->model.GetPath(), splat, pos, 1.0f, 7,
                                  0);
                 }
@@ -136444,11 +136375,6 @@ struct NiPoint3_helperApi : public NiPoint3
 
 void __cdecl bhkWorld_Activate(::NiAVObject* apObject, bool abActivate, bool abRecurse, int aiC);
 
-struct FUN_004a0c10_pt : public NiPoint3
-{
-    void Unitize_004a0c10();
-};
-
 struct LimbForceBound
 {
     float centerX, centerY, centerZ, radius;
@@ -136652,7 +136578,7 @@ void LimbForceActor::Actor_UpdateDismemberedLimbVel()
                     LimbForceBound kTmpBound = *((LimbForceBoundView*)pRoot)->NiAVObject_GetWorldBound();
                     NiPoint3 kTargetCenter = *kTmpBound.FUN_006815c0();
                     NiPoint3 kWorldPosition = *(NiPoint3_sub*)NiAVObject_GetWorldTranslate(pFound) - kTargetCenter;
-                    ((FUN_004a0c10_pt*)&kWorldPosition)->Unitize_004a0c10();
+                    kWorldPosition.Unitize_004a0c10();
                     NiPoint3 _kForce = *(NiPoint3_helperApi*)&kWorldPosition * Setting_Float_00403e20((float*)&DAT_011cef14);
                     TESHavokUtilities_AddVelocity(pFound, &_kForce, 0);
                 }
@@ -142541,7 +142467,6 @@ struct DeathInit
 };
 extern const char DAT_01084d00[];
 using ::NiPoint3;
-extern NiPoint3 DAT_011a9478;
 struct AwardView : DeathSlots288
 {
     virtual void slot288(), slot289();
@@ -143161,12 +143086,6 @@ struct __declspec(align(16)) VecObj : DeathInit
     void hkVector4_hkVector4(float, float, float, float);
     void* FUN_00630b40(void*);
 };
-struct IterObj : DeathInit
-{
-    float m00, m01, m02, m10, m11, m12, m20, m21, m22;
-    void FUN_004a0c90(float);
-    void* FUN_004b4500(void*, void*);
-};
 struct Obj586
 {
     double EvaluateValue_004586d0();
@@ -143421,14 +143340,12 @@ void __thiscall KillActor::Actor_Kill(::Actor* apAttacker, float afDamage)
     KillSupport::VecObj v250;
     // These scratch slots are initialized explicitly below; do not call NiPoint3 constructors.
     unsigned int it25cStorage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
-    KillSupport::IterObj it314;
-    unsigned int zaStorage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
-    unsigned int tmp32cStorage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
+    NiMatrix3 it314;
+    NiPoint3 za;
     KillSupport::VecObj it340;
     unsigned int v274Storage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
     KillSupport::Buf290 buf290;
-    KillSupport::IterObj it2b4;
-    unsigned int tmp2c0Storage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
+    NiMatrix3 it2b4;
     unsigned int v2ccStorage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
     unsigned int v2d8Storage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
     unsigned int v2e4Storage[sizeof(KillSupport::NiPoint3) / sizeof(unsigned int)];
@@ -143894,10 +143811,9 @@ void __thiscall KillActor::Actor_Kill(::Actor* apAttacker, float afDamage)
                 memcpy(v274Storage, &KillSupport::DAT_011f426c, sizeof(v274Storage));
                 if (((KillSupport::Obj586*)v250.FUN_00630b40(&buf290))->EvaluateValue_004586d0() == 0.0)
                 {
-                    it2b4.FUN_006815c0();
-                    it2b4.FUN_004a0c90(((KillSupport::V2bcView*)this)->target(0));
-                    memcpy(v274Storage,
-                        it2b4.FUN_004b4500(tmp2c0Storage, &KillSupport::DAT_011a9478), sizeof(v274Storage));
+                    it2b4.MakeZRotation(((KillSupport::V2bcView*)this)->target(0));
+                    const NiPoint3 rotated = it2b4 * NiPoint3::UNIT_Y;
+                    memcpy(v274Storage, &rotated, sizeof(rotated));
                 }
                 else
                 {
@@ -143929,12 +143845,11 @@ void __thiscall KillActor::Actor_Kill(::Actor* apAttacker, float afDamage)
         else if (((KillSupport::V234View*)this)->target())
         {
             KillSupport::ApplyHavokOperation(r240, 0, 1);
-            it314.FUN_006815c0();
-            it314.FUN_004a0c90(((KillSupport::V2bcView*)this)->target(0));
-            reinterpret_cast<KillSupport::NiPoint3*>(zaStorage)->SetComponents(0.0f, KillSupport::DAT_0101712c, 0.0f);
-            memcpy(zaStorage, it314.FUN_004b4500(tmp32cStorage, zaStorage), sizeof(zaStorage));
+            it314.MakeZRotation(((KillSupport::V2bcView*)this)->target(0));
+            za.SetComponents(0.0f, KillSupport::DAT_0101712c, 0.0f);
+            za = it314 * za;
             it340.FUN_006815c0();
-            KillSupport::NI2HK(&it340, zaStorage);
+            KillSupport::NI2HK(&it340, &za);
             KillSupport::TESHavokUtilities_AddVelocity_0(r240, &it340, 0);
         }
         if (!((unsigned int)KillSupport::DAT_011f1958->CombatManager_GetCombatantCount(0, 0) >

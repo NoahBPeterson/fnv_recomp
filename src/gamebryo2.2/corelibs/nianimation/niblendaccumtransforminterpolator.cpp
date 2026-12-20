@@ -9,7 +9,6 @@
 #include <string.h>
 #include <math.h>
 
-extern float DAT_0109696c;
 // Preserve the original inline value copies and invalid-component tests.
 inline NiQuatTransform& NiQuatTransform::operator=(const NiQuatTransform& other)
 {
@@ -52,7 +51,7 @@ bool NiBlendAccumTransformInterpolator::StoreSingleValue(float fTime, NiObjectNE
 {
     if (m_uFlags & 1)
         fTime = m_fSingleTime;
-    if (fTime == DAT_0109696c)
+    if (fTime == NiBlendInterpolator::INVALID_TIME)
         return false;
     CalculateSingleValue(fTime, pkInterpTarget);
     if (m_bReset || m_kAccumulatedTransformValue.IsMarkedInvalid())
@@ -275,7 +274,7 @@ bool __fastcall UpdateAccumulationInterpolators(NiBlendAccumTransformInterpolato
             {
                 if (self->m_uFlags & 1)
                     fUpdateTime = pItem->m_fUpdateTime;
-                if (fUpdateTime != DAT_0109696c)
+                if (fUpdateTime != NiBlendInterpolator::INVALID_TIME)
                     reinterpret_cast<void (__thiscall*)(NiBlendAccumTransformInterpolator*, unsigned char, float, NiObjectNET*)>(
                         &NiBlendAccumTransformInterpolator_CalculateValue)(self, uc, fUpdateTime, pkInterpTarget);
             }
@@ -412,18 +411,29 @@ unsigned char __fastcall AddAccumulationInterpolator(NiBlendAccumTransformInterp
     return newIndex;
 }
 
-struct QQuatOps
-{
-    float w, x, y, z;
-    QQuatOps MultiplyQuaternion(const QQuatOps&) const;
-    void ToRotation(NiMatrix3& rotation) const
-    {
-        NiQuaternion(w, x, y, z).ToRotationMatrix(rotation);
-    }
-};
-extern QQuatOps DAT_011a9ea4;
 extern NiPoint3 DAT_011f426c;
-QQuatOps* __cdecl FUN_00a6dc00(QQuatOps*, const QQuatOps&);
+
+static NiQuaternion TransformRotation(const NiQuatTransform& value)
+{
+    return NiQuaternion(value.m_kRotate, value.qy, value.qz, value.qw);
+}
+
+static void SetRotation(NiQuatTransform& value, const NiQuaternion& rotation)
+{
+    value.m_kRotate = rotation.m_fW;
+    value.qy = rotation.m_fX;
+    value.qz = rotation.m_fY;
+    value.qw = rotation.m_fZ;
+}
+
+static void SetReferenceRotation(const NiQuatTransform& accumulated, const NiQuatTransform& source, NiMatrix3& matrix)
+{
+    const NiQuaternion first = accumulated.qy != -3.4028234663852886e38
+        ? TransformRotation(accumulated) : NiQuaternion::IDENTITY;
+    const NiQuaternion second = source.qy != -3.4028234663852886e38
+        ? NiQuaternion::UnitInverse(TransformRotation(source)) : NiQuaternion::IDENTITY;
+    (first * second).ToRotationMatrix(matrix);
+}
 static void RotateTranslation(const NiMatrix3& rotation, NiQuatTransform& value)
 {
     const NiPoint3 result = rotation * NiPoint3(value.m_kTranslate, value.y, value.z);
@@ -434,7 +444,7 @@ static void RotateTranslation(const NiMatrix3& rotation, NiQuatTransform& value)
 __forceinline void SetTransformTranslationAndRotation(NiQuatTransform& value)
 {
     *reinterpret_cast<NiPoint3*>(&value.m_kTranslate) = DAT_011f426c;
-    *reinterpret_cast<QQuatOps*>(&value.m_kRotate) = DAT_011a9ea4;
+    SetRotation(value, NiQuaternion::IDENTITY);
 }
 // Updates the indexed state from the interpolator at time, computing transform deltas and rotation data when needed.
 // @fnv 0x00a39f60
@@ -457,18 +467,7 @@ void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTra
     if (self->m_bReset || state->value.IsInvalid())
     {
         interpolator->UpdateTransform(time, target, state->value);
-        QQuatOps firstRotation = DAT_011a9ea4;
-        if (self->m_kAccumulatedTransformValue.qy != -3.4028234663852886e38)
-            firstRotation = *reinterpret_cast<QQuatOps*>(&self->m_kAccumulatedTransformValue.m_kRotate);
-        QQuatOps secondRotation = DAT_011a9ea4;
-        if (state->value.qy != -3.4028234663852886e38)
-        {
-            QQuatOps result;
-            QQuatOps* __restrict source = FUN_00a6dc00(&result, *reinterpret_cast<QQuatOps*>(&state->value.m_kRotate));
-            secondRotation = *source;
-        }
-        QQuatOps productRotation = firstRotation.MultiplyQuaternion(secondRotation);
-        productRotation.ToRotation(state->rotation);
+        SetReferenceRotation(self->m_kAccumulatedTransformValue, state->value, state->rotation);
     }
     if (time < state->time && !self->m_bReset)
     {
@@ -485,20 +484,7 @@ void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTra
         state->accum = inverse.CombineTransforms(static_cast<void*>(&last));
         if (state->accum.m_kTranslate != -3.4028234663852886e38)
             RotateTranslation(state->rotation, state->accum);
-        {
-            QQuatOps secondRotation = DAT_011a9ea4;
-            if (self->m_kAccumulatedTransformValue.qy != -3.4028234663852886e38)
-                secondRotation = *reinterpret_cast<QQuatOps*>(&self->m_kAccumulatedTransformValue.m_kRotate);
-            QQuatOps firstRotation = DAT_011a9ea4;
-            if (first.qy != -3.4028234663852886e38)
-            {
-                QQuatOps result;
-                QQuatOps* __restrict source = FUN_00a6dc00(&result, *reinterpret_cast<QQuatOps*>(&first.m_kRotate));
-                firstRotation = *source;
-            }
-            QQuatOps productRotation = secondRotation.MultiplyQuaternion(firstRotation);
-            productRotation.ToRotation(state->rotation);
-        }
+        SetReferenceRotation(self->m_kAccumulatedTransformValue, first, state->rotation);
         first.Invert(&inverse);
         state->value = inverse.CombineTransforms(static_cast<void*>(&current));
         if (state->value.m_kTranslate != -3.4028234663852886e38)
@@ -521,21 +507,6 @@ void __fastcall NiBlendAccumTransformInterpolator_CalculateValue(NiBlendAccumTra
     state->time = time;
 }
 
-struct Inner_00a6db50
-{
-    float w, x, y, z;
-    void Set(float w, float x, float y, float z);
-    Inner_00a6db50 Negate() const;
-    Inner_00a6db50 ScaleFourComponents(float factor) const;
-    Inner_00a6db50& operator+=(const Inner_00a6db50& other)
-    {
-        w = other.w + w;
-        x += other.x;
-        y += other.y;
-        z += other.z;
-        return *this;
-    }
-};
 struct PositionOps
 {
     float x, y, z;
@@ -566,9 +537,8 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
 {
     float positionWeight = 1.0f;
     float current = 1.0f;
-    Inner_00a6db50 firstRotation;
+    NiQuaternion firstRotation(0.0f, 0.0f, 0.0f, 0.0f);
     PositionOps kAccumulatedPosition = *reinterpret_cast<const PositionOps*>(&DAT_011f426c);
-    firstRotation.Set(0.0f, 0.0f, 0.0f, 0.0f);
     bool rot = false;
     bool hasRotation = false;
     float z = 0.0f;
@@ -577,8 +547,7 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
     if (j)
     {
         *reinterpret_cast<NiPoint3*>(&self->m_kAccumulatedTransformValue.m_kTranslate) = DAT_011f426c;
-        NiQuaternion& positionSum = *reinterpret_cast<NiQuaternion*>(&self->m_kAccumulatedTransformValue.m_kRotate);
-        positionSum = *reinterpret_cast<const NiQuaternion*>(&DAT_011a9ea4);
+        SetRotation(self->m_kAccumulatedTransformValue, NiQuaternion::IDENTITY);
         self->m_kAccumulatedTransformValue.m_fScale = 1.0f;
     }
     bool bFirstRotation = true;
@@ -610,13 +579,12 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
         }
         if (kSourceTransform.qy != -3.4028234663852886e38)
         {
-            Inner_00a6db50 kSourceRotation;
-            kSourceRotation = *reinterpret_cast<Inner_00a6db50*>(&kSourceTransform.m_kRotate);
+            NiQuaternion kSourceRotation = TransformRotation(kSourceTransform);
             if (!bFirstRotation)
             {
-                double x = kSourceRotation.x * firstRotation.x;
-                float r = firstRotation.w * kSourceRotation.w + x + kSourceRotation.y * firstRotation.y +
-                          kSourceRotation.z * firstRotation.z;
+                double x = kSourceRotation.m_fX * firstRotation.m_fX;
+                float r = firstRotation.m_fW * kSourceRotation.m_fW + x + kSourceRotation.m_fY * firstRotation.m_fY +
+                          kSourceRotation.m_fZ * firstRotation.m_fZ;
                 if (r < 0.0f)
                     kSourceRotation = kSourceRotation.Negate();
             }
@@ -625,7 +593,10 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
                 bFirstRotation = false;
             }
             kSourceRotation = kSourceRotation.ScaleFourComponents(temp);
-            firstRotation += kSourceRotation;
+            firstRotation.m_fW = kSourceRotation.m_fW + firstRotation.m_fW;
+            firstRotation.m_fX += kSourceRotation.m_fX;
+            firstRotation.m_fY += kSourceRotation.m_fY;
+            firstRotation.m_fZ += kSourceRotation.m_fZ;
             hasRotation = true;
         }
         if (kSourceTransform.m_fScale != -3.4028234663852886e38)
@@ -652,17 +623,17 @@ bool __fastcall NiBlendAccumTransformInterpolator_BlendValues(NiBlendAccumTransf
         }
         if (hasRotation)
         {
-            double scaleWeight = firstRotation.x;
+            double scaleWeight = firstRotation.m_fX;
             float fRotationLength =
-                (float)sqrt((float)(firstRotation.w * firstRotation.w + scaleWeight * scaleWeight +
-                                    firstRotation.y * firstRotation.y + firstRotation.z * firstRotation.z));
+                (float)sqrt((float)(firstRotation.m_fW * firstRotation.m_fW + scaleWeight * scaleWeight +
+                                    firstRotation.m_fY * firstRotation.m_fY + firstRotation.m_fZ * firstRotation.m_fZ));
             const float invW = (float)(1.0f / fRotationLength);
-            firstRotation.w = invW * firstRotation.w;
+            firstRotation.m_fW = invW * firstRotation.m_fW;
             const double inv = invW;
-            firstRotation.x = inv * firstRotation.x;
-            firstRotation.y = firstRotation.y * inv;
-            firstRotation.z = firstRotation.z * inv;
-            *reinterpret_cast<NiQuaternion*>(&kIter.m_kRotate) = *reinterpret_cast<NiQuaternion*>(&firstRotation);
+            firstRotation.m_fX = inv * firstRotation.m_fX;
+            firstRotation.m_fY = firstRotation.m_fY * inv;
+            firstRotation.m_fZ = firstRotation.m_fZ * inv;
+            SetRotation(kIter, firstRotation);
         }
         if (item)
         {

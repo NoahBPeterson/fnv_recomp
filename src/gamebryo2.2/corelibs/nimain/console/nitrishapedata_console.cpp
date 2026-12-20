@@ -4,9 +4,6 @@
 #include "../../../../../include/NiPoint3.h"
 #include "../../../../../include/NiTriShapeData.h"
 
-// Preserve the original noalias contract, absent from the shared static method declaration.
-__declspec(noalias) void __cdecl NiPoint3_UnitizeVector(NiPoint3& kPt);
-
 inline NiPoint3::NiPoint3(float fX, float fY, float fZ)
 {
     x = fX;
@@ -19,27 +16,12 @@ inline NiPoint3 NiPoint3::operator-(const NiPoint3& pt) const
     return NiPoint3(x - pt.x, y - pt.y, z - pt.z);
 }
 
-inline NiPoint3 NiPoint3::Cross(const NiPoint3& pt) const
-{
-    return NiPoint3(y * pt.z - z * pt.y, z * pt.x - x * pt.z, x * pt.y - y * pt.x);
-}
-
-class NiTriShapeData__SharedNormalArray
-{
-  public:
-    unsigned short m_usNormalCount;
-    unsigned short* m_pusNormalIndices;
-};
-
 // @fnv 0x00a8ed40
-void NiTriShapeData::RecalculateNormals()
+void NiTriShapeData::CalculateNormals()
 {
     EnsureNormals(true);
     unsigned short* pusTriList = m_pusTriList;
-    // Slot 42 returns the triangle count; the shared declaration currently returns void.
-    typedef unsigned short (__thiscall *TriangleCountQuery)(NiTriShapeData*);
-    unsigned short usTriangleCount =
-        reinterpret_cast<TriangleCountQuery>((*reinterpret_cast<void***>(this))[42])(this);
+    const unsigned short usTriangleCount = GetActiveTriangleCount();
     for (unsigned short i = 0; i < usTriangleCount; i++)
     {
         unsigned short usIndex0 = *pusTriList++;
@@ -48,7 +30,7 @@ void NiTriShapeData::RecalculateNormals()
         NiPoint3 kEdge1 = m_pkVertex[usIndex1] - m_pkVertex[usIndex0];
         NiPoint3 kEdge2 = m_pkVertex[usIndex2] - m_pkVertex[usIndex1];
         NiPoint3 kFaceNormal = kEdge1.Cross(kEdge2);
-        NiPoint3_UnitizeVector(kFaceNormal);
+        NiPoint3::NiPoint3_UnitizeVector(kFaceNormal);
         m_pkNormal[usIndex0] += kFaceNormal;
         m_pkNormal[usIndex1] += kFaceNormal;
         m_pkNormal[usIndex2] += kFaceNormal;
@@ -77,6 +59,6 @@ void NiTriShapeData::RecalculateNormals()
             }
         }
     }
-    NiPoint3::NormalizePoints(m_pkNormal, GetVertexCount(), sizeof(NiPoint3));
+    NiPoint3::NormalizePoints(m_pkNormal, GetActiveVertexCount(), sizeof(NiPoint3));
     SetDirtyFlags(2);
 }

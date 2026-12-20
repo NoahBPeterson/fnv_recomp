@@ -468,8 +468,6 @@ struct Obj
     Obj* Clone(CloneData*);
     void SetPosition(const NiPoint3&);
     void SetRotation(const NiMatrix3*);
-    void SetScale(float);
-    void Update();
     NiTransform& World();
 };
 struct Parent
@@ -598,13 +596,13 @@ void BSTempEffectParticle::AttachModel(Parent* apParent, NiMatrix3 rotation, NiP
         TESObjectREFR_AddMasterParticleAddonNodes(node_);
     ((Obj*)reinterpret_cast<Ptr&>(m_flt))->SetPosition(position);
     ((Obj*)reinterpret_cast<Ptr&>(m_flt))->SetRotation(&rotation);
-    ((Obj*)reinterpret_cast<Ptr&>(m_flt))->SetScale(afScale);
+    reinterpret_cast<NiPointer<::NiAVObject>&>(m_flt).m_pObject->NiAVObject_SetScale(afScale);
     if (AILinearTaskThreadManager_ShouldQueue3DTask())
         Queue::GetInstance()->TaskQueueInterface_QueueNodeAttach(reinterpret_cast<Ptr&>(m_flt), apParent, true, true);
     else
     {
         apParent->Attach(reinterpret_cast<Ptr&>(m_flt), true);
-        ((Obj*)reinterpret_cast<Ptr&>(m_flt))->Update();
+        reinterpret_cast<NiAVObject*>(static_cast<Obj*>(reinterpret_cast<Ptr&>(m_flt)))->UpdateProperties();
     }
     Setup(reinterpret_cast<Ptr&>(m_flt));
     Post(reinterpret_cast<Ptr&>(m_flt));
@@ -731,8 +729,6 @@ struct R01Node
     R01Node* Modelloader_GetReferencedThis();
     void NiAVObject_SetTranslate(R01Point3*);
     void SetRotate_0043fa80(R01Matrix3*);
-    void NiAVObject_SetScale(float);
-    void UpdateProperties();
     void* NiObjectNET_GetControllers();
     void NiAVObject_Update(NiUpdateData*);
 };
@@ -991,10 +987,10 @@ bool BSTempEffectParticle::LoadFromSave()
                     pFilename = reinterpret_cast<const char*>(aActorPos6.Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis());
                     reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis()->NiAVObject_SetTranslate(&aAPGeom);
                     reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis()->SetRotate_0043fa80(&aAccuracy5);
-                    reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis()->NiAVObject_SetScale(aAction2);
+                    reinterpret_cast<::NiAVObject*>(reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis())->NiAVObject_SetScale(aAction2);
                     R01CellDynamicNode* aAFlags = reinterpret_cast<R01Cell*>(pCell)->FUN_005497a0();
                     aAFlags->AttachChildInAvailableSlot(reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis(), 1);
-                    reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis()->UpdateProperties();
+                    reinterpret_cast<NiAVObject*>(reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis())->UpdateProperties();
                     NiUpdateData aA148((float)((double)DAT_011f6394.FUN_00825c00(1, 0) / DAT_01017b70));
                     reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis()->NiAVObject_Update(&aA148);
                     NiTimeController_StartAnimations(reinterpret_cast<R01NodeRef*>(&m_flt)->Modelloader_GetReferencedThis());
@@ -1246,7 +1242,6 @@ struct SGAVObject
 {
     const SGMatrix3& NiAVObject_GetRotate_006a9540();
     SGPoint3& GetTranslate_0043c490();
-    float GetFloatAt64();
     SGObject* NiObjectNET_GetControllers();
 };
 
@@ -1301,7 +1296,7 @@ void BSTempEffectParticle::SaveGame()
     fnv_00689cb0::DAT_011de45c->TESSaveLoadGame_SaveGameDataOLD(&kQuaternion, 16);
     SGPoint3 kLocalTranslate = ((SGAVObject*)reinterpret_cast<SGNodePtr&>(m_flt))->GetTranslate_0043c490();
     fnv_00689cb0::DAT_011de45c->TESSaveLoadGame_SaveGameDataOLD(&kLocalTranslate, 12);
-    float fLocScale = ((SGAVObject*)reinterpret_cast<SGNodePtr&>(m_flt))->GetFloatAt64();
+    float fLocScale = reinterpret_cast<NiPointer<::NiAVObject>&>(m_flt).m_pObject->GetLocalScale();
     fnv_00689cb0::DAT_011de45c->TESSaveLoadGame_SaveGameDataOLD(&fLocScale, 4);
 
     unsigned short usSequence = 0;

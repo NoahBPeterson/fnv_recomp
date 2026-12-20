@@ -1,3 +1,6 @@
+#include "../../include/ImageSpaceLighting.h"
+#include "../../include/ImageSpaceBlurTable.h"
+#include "../../include/BSShaderLevels.h"
 
 // src/bsshader/speedtreefrondshader.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/speedtreefrondshader.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -82,7 +85,6 @@ extern float _DAT_011FA0E0[4];
 extern float DAT_011fa1f0[4];
 extern float _DAT_011FA280[4];
 extern float _DAT_011FA290[4];
-extern float _DAT_011F918C;
 extern bool _DAT_011F941E;
 
 struct SpeedTreeFrondShader_s
@@ -122,7 +124,7 @@ void SpeedTreeFrondShader_s::SpeedTreeFrondShader_CreateConstantMaps()
     m_spConstantMap->SetConstant(_DAT_010AF60C, uiPoint4Flags, 0, 14, 1, "", 0x10, 4, _DAT_011FA280, false);
     m_spConstantMap->SetConstant(_DAT_010AF5E4, uiPoint4Flags, 0, 15, 1, "", 0x10, 4, _DAT_011FA290, false);
     if (_DAT_011F941E)
-        m_spConstantMap->SetConstant(_DAT_010B92DC, uiPoint1Flags, 0, 16, 1, "", 4, 4, &_DAT_011F918C, false);
+        m_spConstantMap->SetConstant(_DAT_010B92DC, uiPoint1Flags, 0, 16, 1, "", 4, 4, &ImageSpaceLighting::treeDimmer, false);
     SpeedTreeLeafShaderConstantMapSetup::SpeedTreeShader_SetShaderConstants(m_spConstantMap, 0x11);
 }
 
@@ -143,7 +145,6 @@ struct ShaderProgram
 };
 void __cdecl FUN_00be0c00(const char*, char*);
 int __cdecl BSsprintf(char*, int, const char*, ...);
-extern int DAT_011f91c0;
 struct BranchShader
 {
     unsigned int unk00, unk04, unk08, unk0c;
@@ -212,7 +213,7 @@ void BranchShader::SpeedTreeBranchShader_LoadVertexShaders()
             vertexShaders1[i] = 0;
         }
     }
-    if (DAT_011f91c0 >= 2)
+    if (BSShaderLevels::renderer >= 2)
     {
         for (int i = 0; i < 20; ++i)
         {
@@ -225,7 +226,6 @@ void BranchShader::SpeedTreeBranchShader_LoadVertexShaders()
 
 extern "C" float DAT_01011584[];
 char* __cdecl FUN_00ecdd16(double value, int digits, char* buffer);
-extern float DAT_011adbcc;
 void __cdecl FUN_00be0c00(const char* name, char* outBuf);
 extern "C" void* __cdecl _fnv_zlib_memset(void* dst, int val, unsigned int size);
 int _sprintf_s(char* buf, unsigned int size, const char* fmt, ...);
@@ -274,7 +274,7 @@ void Frond::SpeedTreeBranchShader_LoadPixelShaders()
 {
     char specMultBuf[0x160];
     Entry shaderEntries[10];
-    FUN_00ecdd16((double)DAT_011adbcc, 12, specMultBuf);
+    FUN_00ecdd16((double)g_imageSpaceBlurTable.shaderToneA, 12, specMultBuf);
     shaderEntries[0].f00 = "lighting\\1x\\p\\base.p.hlsl";
     shaderEntries[0].f04 = 0;
     _fnv_zlib_memset(&shaderEntries[0].f08, 0, 0x44);

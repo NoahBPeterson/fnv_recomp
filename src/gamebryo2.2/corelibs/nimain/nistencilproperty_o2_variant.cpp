@@ -9,12 +9,7 @@
 #include "../../../../include/NiStencilProperty.h"
 #include "../../../../include/StrArr.h"
 
-inline void* operator new(unsigned int, void* p) { return p; }
 
-struct EqBase
-{
-    bool NiSequenceStreamHelper_IsEqual(NiObject*);
-};
 // @fnv 0x00a6f070
 // src: GAMEBRYO_LIB 0x00a6f070
 // pdb: NiStencilProperty::IsEqual | NiStencilProperty.obj | retail, vtable slot, high
@@ -23,7 +18,7 @@ struct EqBase
 bool NiStencilProperty::IsEqual_00a6f070(NiObject* pkObject)
 {
     NiStencilProperty* pkStencil = (NiStencilProperty*)pkObject;
-    if (((EqBase*)this)->NiSequenceStreamHelper_IsEqual(pkObject) &&
+    if (NiProperty::IsEqual(pkObject) &&
         pkStencil->mode == this->mode &&
         pkStencil->flags == this->flags &&
         pkStencil->mask == this->mask)
@@ -77,7 +72,7 @@ void* __cdecl NiStencilProperty_CreateObject()
     NiStencilProperty* p = (NiStencilProperty*)BSFadeNode::operator new(0x24);
     if (p)
     {
-        ::new (p) NiProperty;
+        new (p) NiObjectNET;
         p->mode = 0x4180;
         *(void**)p = &DAT_0101e07c;
         p->flags = 0;
@@ -87,20 +82,12 @@ void* __cdecl NiStencilProperty_CreateObject()
     return 0;
 }
 
-extern NiObject* DAT_011f4a14;
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 // @fnv 0x00a6f4d0
 // src: XBOX_PDB 0x00a6f4d0
 // pdb: NiStencilProperty::_SDMShutdown | NiStencilProperty.obj | retail, upstream name already matches, high
 void NiStencilProperty__SDMShutdown()
 {
-    if (DAT_011f4a14)
-    {
-        NiObject* p = DAT_011f4a14;
-        if (InterlockedDecrement(reinterpret_cast<volatile long*>(&DAT_011f4a14->m_uiRefCount)) == 0)
-            p->DeleteThis();
-        DAT_011f4a14 = 0;
-    }
+    NiStencilProperty::SetDefault(nullptr);
 }
 
 char* __cdecl NiSprintf(char* dst, unsigned int size, const char* fmt, ...);
@@ -147,12 +134,12 @@ char* NiStencilProperty_GetViewerString_00a6f1e0(const char* pcPrefix, int eAct)
 // pdb locals: pkObject
 NiObject* NiStencilProperty::MakeClone(CloningProcess& kCloning)
 {
-    if (*(unsigned int*)((char*)this + 0xc))
+    if (m_spControllers)
     {
         NiStencilProperty* pkObject = (NiStencilProperty*)BSFadeNode::operator new(0x24);
         if (pkObject)
         {
-            ::new (pkObject) NiProperty;
+            new (pkObject) NiObjectNET;
             *(void**)((char*)pkObject + 0x00) = &DAT_0101e07c;
             pkObject->flags = 0;
             pkObject->mask = 0xffffffff;
@@ -162,7 +149,7 @@ NiObject* NiStencilProperty::MakeClone(CloningProcess& kCloning)
         {
             pkObject = 0;
         }
-        ((NiCullingProperty*)this)->NiProperty_CopyMembers(pkObject, kCloning);
+        NiObjectNET::CopyMemberData(pkObject, kCloning);
         pkObject->mode = this->mode;
         pkObject->flags = this->flags;
         pkObject->mask = this->mask;
@@ -170,7 +157,8 @@ NiObject* NiStencilProperty::MakeClone(CloningProcess& kCloning)
     }
     else
     {
-        ((NiObject*)this)->CopyMembersStream((NiObject*)this, (void*)&kCloning);
+        // With no controller, the clone map points back to this property.
+        NiObject::CopyMemberData(this, kCloning);
         return this;
     }
 }
@@ -551,7 +539,7 @@ void NiStencilProperty__SDMInit()
     NiStencilProperty* obj = (NiStencilProperty*)BSFadeNode::operator new(0x24);
     if (obj != 0)
     {
-        ::new (obj) NiProperty;
+        new (obj) NiObjectNET;
         *(void**)obj = &DAT_0101e07c;
         obj->m_1c = 0;
         obj->m_20 = -1;
@@ -562,20 +550,5 @@ void NiStencilProperty__SDMInit()
         obj = 0;
     }
 
-    if ((NiStencilProperty*)DAT_011f4a14 != obj)
-    {
-        if (DAT_011f4a14 != 0)
-        {
-            NiStencilProperty* p = (NiStencilProperty*)DAT_011f4a14;
-            if (InterlockedDecrement(reinterpret_cast<volatile long*>(&DAT_011f4a14->m_uiRefCount)) == 0)
-            {
-                p->DeleteThis();
-            }
-        }
-        DAT_011f4a14 = reinterpret_cast<NiObject*>(obj);
-        if (obj != 0)
-        {
-            InterlockedIncrement(reinterpret_cast<volatile long*>(&obj->m_uiRefCount));
-        }
-    }
+    NiStencilProperty::SetDefault(obj);
 }

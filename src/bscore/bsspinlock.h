@@ -7,13 +7,14 @@
 #ifndef BSCORE_BSSPINLOCK_H
 #define BSCORE_BSSPINLOCK_H
 
-#include "layout_support.h"
-
+#include <stddef.h>
+#include "../../include/NiLayoutCheck.h"
 #include "../../include/RecursiveSpinLock.h"
 
-FNV_STATIC_ASSERT(sizeof(RecursiveSpinLock) == 0x20);
-FNV_STATIC_ASSERT(offsetof(RecursiveSpinLock, m_uiOwningThreadID) == 0x0);
-FNV_STATIC_ASSERT(offsetof(RecursiveSpinLock, m_uiRecursionCount) == 0x4);
+FNV_NI_LAYOUT_CHECK(SpinLock_size, sizeof(RecursiveSpinLock), 32, 32);
+FNV_NI_LAYOUT_CHECK(SpinLock_alignment, __alignof(RecursiveSpinLock), 32, 32);
+FNV_NI_LAYOUT_CHECK(SpinLock_owner, offsetof(RecursiveSpinLock, m_uiOwningThreadID), 0, 0);
+FNV_NI_LAYOUT_CHECK(SpinLock_depth, offsetof(RecursiveSpinLock, m_uiRecursionCount), 4, 4);
 
 // The process-wide bCore spin-lock.
 RecursiveSpinLock g_spinLock;

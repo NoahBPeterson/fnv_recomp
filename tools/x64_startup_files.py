@@ -78,7 +78,7 @@ def port_main_files(prefix, body):
     # PC 0x0086bce0 passes a path string, not an integer. Use the native
     # FileFinder owner rather than binding the legacy singleton or shell.
     start = prefix.index('struct Dummy_0086bce0\n')
-    end = prefix.index('void __cdecl BSSearchPath_GetBSSearchPath();', start)
+    end = prefix.index('#include "../../../include/BSSearchPath.h"', start)
     prefix = prefix[:start] + '''// @fnv 0x0086bce0
 void __cdecl FileFinder_AddPath_0(const char* path)
 {

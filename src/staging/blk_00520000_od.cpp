@@ -106,20 +106,16 @@ void ExteriorCellLoader::ExteriorCellLoader_CancelAllCellLoads()
     ClearData();
 }
 
-extern "C" int __cdecl sprintf_s(char*, int, const char*, ...);
-
-struct FUN_0052a980_Class
-{
-    int __thiscall ImageSpaceModifierInstanceTemp_PrintInfo(char* apBuffer);
-};
+#include "../../include/ImageSpaceModifierInstanceTemp.h"
+#include "../../include/BSFormat.h"
 
 // @fnv 0x0052a980
 // src: XBOX_PDB 0x0052a980
 // pdb: ImageSpaceModifierInstanceTemp::PrintInfo | ImageSpaceModifierInstance.obj | debug, upstream name already matches, high
 // pdb params: apBuffer
-int __thiscall FUN_0052a980_Class::ImageSpaceModifierInstanceTemp_PrintInfo(char* apBuffer)
+void ImageSpaceModifierInstanceTemp::PrintInfo(char* apBuffer)
 {
-    return sprintf_s(apBuffer, 0x800, "  Temp");
+    BSsprintf(apBuffer, 0x800, "  Temp");
 }
 
 struct FUN_0052d180_cls
@@ -1805,7 +1801,6 @@ void __thiscall Cls::ProcessEntries_00529330()
     _TlsFree(this->m_iWordAt04);
 }
 
-extern const NiPoint3 DAT_011a9484;
 float fmodf(float, float);
 struct TerrainInput
 {
@@ -1851,7 +1846,7 @@ bool TerrainOwner::TESObjectLAND_GetLandNormal(TerrainInput* cdata, NiPoint3* aN
         NiPoint3 edgeA;
         NiPoint3 u;
         NiPoint3 c;
-        NiPoint3 v = DAT_011a9484;
+        NiPoint3 v = NiPoint3::UNIT_Z;
         TESObjectLAND_GetNormal(cdata->region, cdata->edgeA, edgeA);
         TESObjectLAND_GetNormal(cdata->region, cdata->u, u);
         TESObjectLAND_GetNormal(cdata->region, cdata->c, c);
@@ -1876,9 +1871,9 @@ bool TerrainOwner::TESObjectLAND_GetLandNormal(TerrainInput* cdata, NiPoint3* aN
         TESObjectLAND_GetVertex(cdata->region, cdata->c, b);
         edgeB.Subtract(b);
         if ((cdata->flipA && !cdata->flipB) || (!cdata->flipA && cdata->flipB))
-            *aFaceNormal = a.FUN_0053d1a0(edgeB);
+            *aFaceNormal = a.CrossProduct(edgeB);
         else
-            *aFaceNormal = edgeB.FUN_0053d1a0(a);
+            *aFaceNormal = edgeB.CrossProduct(a);
     }
     return true;
 }

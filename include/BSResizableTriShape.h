@@ -2,6 +2,7 @@
 
 #include "NiTriShape.h"
 #include "NiBound.h"
+#include "NiLayoutCheck.h"
 
 // pdb: class BSResizableTriShape, size 0x110, bases: NiTriShape, 2 members
 class BSResizableTriShape : public NiTriShape
@@ -18,8 +19,8 @@ class BSResizableTriShape : public NiTriShape
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* pkStrings);
     virtual void UpdateWorldBound();
-    virtual void RenderImmediate(NiRenderer* renderer);
-    virtual void RenderWithRenderer(NiRenderer* renderer);
+    void RenderImmediate(NiRenderer* renderer) override;
+    void RenderWithRenderer(NiRenderer* renderer) override;
     virtual void SetLocalBound(NiBound bound);
     virtual void* GetBoundingVolume();
 
@@ -30,8 +31,11 @@ class BSResizableTriShape : public NiTriShape
 
     static NiObject* CreateObject();
 
-    char unkC4[44];
-    unsigned int uiNumPrimitives; // src: XBOX_RETAIL_PDB +0xf0 (old: m_uiValueBeforeLocalBound)
-    char LocalBound[16];
-    char _pad_104[12];
+    // PC A86DD0 clears the count immediately after NiTriShape.
+    unsigned int uiNumPrimitives;
+    NiBound LocalBound;
 };
+
+FNV_NI_LAYOUT_CHECK(Resizable_count, offsetof(BSResizableTriShape, uiNumPrimitives), 0xc4, sizeof(NiTriShape));
+FNV_NI_LAYOUT_CHECK(Resizable_bound, offsetof(BSResizableTriShape, LocalBound), 0xc8, sizeof(NiTriShape) + 4);
+FNV_NI_LAYOUT_CHECK(Resizable_size, sizeof(BSResizableTriShape), 0xd8, sizeof(NiTriShape) + 24);

@@ -28,7 +28,6 @@ class NiObject
     virtual const NiRTTI* GetStreamableRTTI();
     NiObject();
     void FUN_00a5d3d0();
-    void CopyMembersStream(unsigned int, void*);
     NiObject* Clone();
     void ResolveObjectPointer(NiPointer<NiObject>&);
     void CopyMemberData(NiObject*, CloningProcess&);

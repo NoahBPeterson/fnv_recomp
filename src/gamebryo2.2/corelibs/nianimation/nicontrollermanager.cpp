@@ -9,6 +9,7 @@
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiTFixedStringMap_NiAVObject___.h"
 #include "../../../../include/MemoryManager.h"
+#include "../../../../include/NiTrackCallbacks.h"
 #include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiTMapBase.h"
 #include "../../../../include/NiTMapItem.h"
@@ -100,9 +101,6 @@ extern void* DAT_011f38cc;
 
 void __cdecl CreateVertexRecords();
 void __cdecl Runtime_ApplyAnimationsToTarget();
-void __cdecl Runtime_UpdateState_00a2a7b0();
-void __cdecl AllocateTempArray();
-void __cdecl NiStepPosKey_DeleteArray();
 void __cdecl NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers(int, int);
 
 // If not already initialized, marks it initialized, stores five function pointers into globals, sets a byte to 0x10, calls FUN_00a2d5b0(1, 5), and returns 1.
@@ -116,8 +114,8 @@ int __cdecl NiStepPosKey_RegisterLoader()
     DAT_011f369b = true;
     DAT_011f3ddc = (void*)&CreateVertexRecords;
     DAT_011f3a7c = (void*)&Runtime_ApplyAnimationsToTarget;
-    DAT_011f39ec = (void*)&Runtime_UpdateState_00a2a7b0;
-    DAT_011f395c = (void*)&AllocateTempArray;
+    DAT_011f39ec = (void*)&NiTrackSampling::CopyBasicPosition;
+    DAT_011f395c = (void*)&NiTrackSampling::AllocateBasicPosition;
     DAT_011f38cc = (void*)&NiStepPosKey_DeleteArray;
     DAT_011f3763 = 0x10;
     NiStepPosKey_InterpolateD1_RegisterSevenKeyHandlers(1, 5);

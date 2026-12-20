@@ -1,3 +1,4 @@
+#include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiTArray.h"
 #include "../../../../include/Explosion.h"
 #include "../../../../include/bhkLiquidAction.h"
@@ -626,7 +627,6 @@ struct Obj
     virtual void v123();
     virtual void v124();
     virtual NiPoint3* V1f4();
-    void __thiscall NiAVObject_SetScale(float a);
     void __thiscall NiAVObject_SetTranslate(NiPoint3* a);
     void __thiscall SetRotate_0043fa80(void* a);
     void* __thiscall FUN_00a5bdd0(void* kKey);
@@ -1095,7 +1095,7 @@ void Explosion::Init3D()
                 scale = 1.0f;
             }
         }
-        obj->NiAVObject_SetScale(scale);
+        reinterpret_cast<::NiAVObject*>(obj)->NiAVObject_SetScale(scale);
         obj->NiAVObject_SetTranslate(static_cast<const Explosion*>(this)->GetPos());
         NiPoint3 angles = *FUN_00430830();
         Local70 rotation;

@@ -1,4 +1,4 @@
-// gamebryo2.2/corelibs/niconsolerenderer/nigeometrygroup.cpp: NiGeometryGroup, NiGeometryBufferData (6 functions)
+// Gamebryo geometry groups and device ownership.
 
 #include "../../../../include/NiGeometryBufferData.h"
 #include "../../../../include/NiGeometryGroup.h"
@@ -21,47 +21,20 @@ void NiGeometryGroup::RemoveObject(NiGeometryBufferData* pkBuffData)
     unsigned int count = pkBuffData->m_uiRegisterStreamCount;
     pkBuffData->m_pkOwnerGroup = 0;
     for (unsigned int i = 0; i < count; ++i)
-        vf07(pkBuffData, i);
+        ReleaseChip(pkBuffData, i);
     pkBuffData->ReleaseBuffers();
 }
 
-// Initializes the NiGeometryBufferData object: sets the vtable pointer, zeroes all fields, sets one field to 4, and clears m_pusIndexArray.
-// @fnv 0x00e947c0
-// pdb: NiGeometryBufferData::NiGeometryBufferData | NiDynamicGeometryGroup.obj | debug, upstream name already matches, high
-NiGeometryBufferData::NiGeometryBufferData()
-{
-    m_uiValue1 = 0;
-    m_pkOwnerGroup = 0;
-    m_uiGroupIndex = 0;
-    m_pkVertexDeclaration = 0;
-    m_bIsInitialized = false;
-    m_uiVertexCount = 0;
-    m_uiVertexDataSize = 0;
-    m_uiRegisterStreamCount = 0;
-    m_puiVertexStrides = 0;
-    m_ppkVertexBuffers = 0;
-    m_uiStartIndex = 0;
-    m_uiPrimitiveCount = 0;
-    m_pkIndexBuffer = 0;
-    m_uiBufferSize = 0;
-    m_eRequestType = 4;
-    m_uiIndexArrayCount = 0;
-    m_uiMinimumIndex = 0;
-    m_uiMaximumIndex = 0;
-    m_pusIndexData = 0;
-    m_pusIndexArray = 0;
-}
-
-__declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
+extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 
 // @fnv 0x00e98730
 // src: COMMUNITY 0x00e98730
 // pdb: NiGeometryGroup::AddObject | NiGeometryGroup.obj | debug, upstream name already matches, high
 // pdb params: pkBuffData
-void __fastcall NiGeometryGroup_AddObject(int pObject, int, int pArg)
+void NiGeometryGroup::AddObject(NiGeometryBufferData* pkBuffData)
 {
-    InterlockedIncrement((long volatile*)(pObject + 4));
-    *(int*)(pArg + 8) = pObject;
+    InterlockedIncrement(reinterpret_cast<volatile long*>(&m_uiRefCount));
+    pkBuffData->m_pkOwnerGroup = this;
 }
 
 struct FakeDevice

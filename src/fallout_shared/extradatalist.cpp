@@ -281,6 +281,7 @@ public:
 #include "../../include/MediaLocationController.h"
 #include "../../include/ScriptLocals.h"
 #include "../../include/TESImageSpace.h"
+#include "../../include/ExtraCellImageSpace.h"
 #include "../../include/TESWaterForm.h"
 #include "../../include/TwoIntRecord.h"
 #include "../../include/ActiveEffect.h"
@@ -593,47 +594,6 @@ BSExtraData* __cdecl BaseExtraList_GetLastExtra(BaseExtraList* apList, int aeTyp
         }
     }
     return pretval;
-}
-
-struct FUN_0040fbf0_shell : public RecursiveSpinLock
-{
-    void BSSpinLock_Lock(char*);
-};
-
-unsigned int __cdecl gm_GetCurrentThreadId(void);
-void __cdecl BSSleep(unsigned long);
-int __cdecl BSAtomicCompareExchange(long volatile*, long, long);
-struct DebugInterface
-{
-    static void __cdecl PrintDebugMessage(BGSLoadGameBuffer*);
-};
-
-// @fnv 0x0040fbf0
-// src: XBOX_PDB 0x0040fbf0
-// pdb: BSSpinLock::Lock | ExtraDataList.obj | retail, upstream name already matches, high
-// pdb params: apName
-// pdb locals: uicurrentThread, ispincount
-void FUN_0040fbf0_shell::BSSpinLock_Lock(char* apName)
-{
-    __declspec(align(32)) unsigned int uicurrentThread = gm_GetCurrentThreadId();
-    if (m_uiOwningThreadID == uicurrentThread)
-    {
-        m_uiRecursionCount = m_uiRecursionCount + 1;
-    }
-    else
-    {
-        unsigned int ispincount = 0;
-        while (BSAtomicCompareExchange((long volatile*)&m_uiOwningThreadID, 0, uicurrentThread))
-        {
-            ispincount = ispincount + 1;
-            if (ispincount > 10000)
-                BSSleep(1);
-            else
-                BSSleep(0);
-        }
-        ((void(__cdecl*)())DebugInterface::PrintDebugMessage)();
-        m_uiRecursionCount = 1;
-    }
 }
 
 namespace fnv_0040fe20 {
@@ -8361,22 +8321,11 @@ unsigned char FUN_0041bf50_class::ExtraDataList_GetTerminalState()
     return pextra->cState;
 }
 
-struct FUN_0041c360_class
-{
-    unsigned int ExtraDataList_GetImageSpace();
-};
-
-// Looks up extra data of type 0x59 on this list and returns its fourth dword, or 0 if absent.
 // @fnv 0x0041c360
-// src: COMMUNITY 0x0041c360
-// pdb: ExtraDataList::GetImageSpace | ExtraDataList.obj | retail, upstream name already matches, high
-// pdb locals: pExtra
-unsigned int FUN_0041c360_class::ExtraDataList_GetImageSpace()
+TESImageSpace* ExtraDataList::GetImageSpace()
 {
-    BSExtraData* extra = reinterpret_cast<BaseExtraList*>(this)->GetExtraData(0x59);
-    if (!extra)
-        return 0;
-    return reinterpret_cast<unsigned int*>(extra)[3];
+    auto* extra = static_cast<ExtraCellImageSpace*>(BaseExtraList::GetExtraData(0x59));
+    return extra ? static_cast<TESImageSpace*>(extra->pImageSpace) : nullptr;
 }
 
 struct FUN_0041cab0

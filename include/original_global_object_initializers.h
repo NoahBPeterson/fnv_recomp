@@ -1,5 +1,6 @@
 #ifndef FNV_ORIGINAL_GLOBAL_OBJECT_INITIALIZERS_H
 #define FNV_ORIGINAL_GLOBAL_OBJECT_INITIALIZERS_H
+#include "BGSTerrainRoots.h"
 // Owner classes are named after their original constructor address; constructors and destructors stay original.
 class GlobalObject_004037b0
 {
@@ -576,13 +577,7 @@ class GlobalObject_00c1ad50
     GlobalObject_00c1ad50();
     char storage[4];
 };
-class GlobalObject_00c3bcf0
-{
-  public:
-    GlobalObject_00c3bcf0(int);
-    ~GlobalObject_00c3bcf0();
-    char storage[4];
-};
+class MessageHandler;
 class GlobalObject_00e98f20
 {
   public:
@@ -5549,7 +5544,7 @@ extern GlobalObject_00a2e180 g_011c5cb5;
 extern GlobalObject_0040c150 g_011c5cc8;
 extern GlobalObject_0044fae0 g_011c5cf0;
 extern GlobalObject_0045cf30 g_011c5ef0;
-extern GlobalObject_00c3bcf0 g_011c5f68;
+extern MessageHandler g_011c5f68;
 extern GlobalObject_0096a2d0 g_011c5f80;
 extern GlobalObject_0044f440 g_011c629c;
 extern GlobalObject_0044f440 g_011c62a8;
@@ -5698,8 +5693,6 @@ extern GlobalObject_0044f440 g_011c77a8;
 extern GlobalObject_004de2f0 g_011c77b4;
 extern GlobalObject_0044f440 g_011c77cc;
 extern GlobalObject_0045cf30 g_011c77f4;
-extern GlobalObject_00633c90 g_011c7810;
-extern GlobalObject_00633c90 g_011c781c;
 extern GlobalObject_00a7b610 g_011c7820;
 extern GlobalObject_00633c90 g_011c7840;
 extern GlobalObject_00a7b610 g_011c7844;
@@ -6032,7 +6025,6 @@ extern GlobalObject_0045cfe0 g_011c9fac;
 extern GlobalObject_0045cfe0 g_011c9fb8;
 extern GlobalObject_0045cfe0 g_011c9fc8;
 extern GlobalObject_0045cfe0 g_011c9ff4;
-extern GlobalObject_00633c90 g_011ca000;
 extern GlobalObject_00a2e180 g_011ca010;
 extern GlobalObject_0045cfe0 g_011ca024;
 extern GlobalObject_00a2e180 g_011ca091;
@@ -7750,11 +7742,8 @@ extern GlobalObject_006fa100 g_011d85d0;
 extern GlobalObject_00633c90 g_011d85e0;
 extern GlobalObject_00a2e180 g_011d8654;
 extern GlobalObject_0045cf30 g_011d8680;
-extern GlobalObject_00633c90 g_011d8690;
 extern GlobalObject_0045cf30 g_011d869c;
-extern GlobalObject_00633c90 g_011d86a8;
 extern GlobalObject_0045cf30 g_011d86ac;
-extern GlobalObject_00633c90 g_011d86bc;
 extern GlobalObject_0044f440 g_011d86c4;
 extern GlobalObject_0044f440 g_011d86d4;
 extern GlobalObject_0045d060 g_011d86e0;

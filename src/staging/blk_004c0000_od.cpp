@@ -1,3 +1,11 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "../../include/ScreenCustomSplatter.h"
+#include "../../include/NiCamera.h"
+#include "../../include/NiNode.h"
+#include "../../include/NiTexture.h"
+#include "../../include/BSShaderLevels.h"
+#include "../../include/BSShaderAccumulator.h"
+#include "../../include/NiDX9Renderer.h"
 
 // src/staging/blk_004c0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -368,35 +376,15 @@ FUN_004de2b0_StandIn* __thiscall FUN_004de2b0_StandIn::SetCharAtOffset4(char acV
     return this;
 }
 
-extern unsigned char DAT_011c77e9;
-extern float DAT_011c77ec;
-
 // @fnv 0x004def00
-// src: GUESS 0x004def00 (confidence: low)
-char Object_ComputeValue_004def00(float afValue, char acValue)
+bool ScreenCustomSplatter::SetFade(float start, bool byTime)
 {
-    DAT_011c77ec = afValue;
-    DAT_011c77e9 = acValue;
-    return 1;
+    fadeStart = start;
+    useFadeTime = byTime;
+    return true;
 }
 
-struct GlobalObject_004aff00
-{
-    void RemoveAll();
-};
-
-struct FUN_004def90_Class
-{
-    void NiNode_RemoveAllChildren();
-};
-
-// @fnv 0x004def90
-// src: XBOX_PDB 0x004def90
-// pdb: NiNode::RemoveAllChildren | TES.obj | debug, upstream name already matches, high
-void FUN_004def90_Class::NiNode_RemoveAllChildren()
-{
-    ((GlobalObject_004aff00*)((char*)this + 0x9c))->RemoveAll();
-}
+// 004def90 belongs to NiNode in the shared scene library.
 
 
 struct FUN_004dfe80_Class
@@ -854,24 +842,21 @@ void BSShaderManager_EnableUseRefractionShader(unsigned char value)
     DAT_011f9180 = value;
 }
 
-extern int DAT_011f91c0;
-extern int DAT_011f948c;
-unsigned int __cdecl BSStringCapacityMaximum(unsigned int a, unsigned int b);
-unsigned int __cdecl FUN_0042f5a0(unsigned int a, unsigned int b);
-// Stores into DAT_011f948c the BSStringCapacityMaximum of 0 and FUN_0042f5a0 of a mask derived from DAT_011f91c0 and a.
+// The original takes the unsigned minimum, so a negative INI value selects the upper limit.
 // @fnv 0x004dc0c0
-void __cdecl SetBSStringCapacity(unsigned int a)
+void __cdecl BSShaderManager_SetShadowFilter(unsigned int requested)
 {
-    DAT_011f948c = BSStringCapacityMaximum(0, FUN_0042f5a0((DAT_011f91c0 < 5) - 1 & 2, a));
+    const unsigned int limit = BSShaderLevels::renderer < 5 ? 0u : 2u;
+    BSShaderLevels::shadowFilter = requested < limit ? requested : limit;
 }
 
-extern int DAT_011f916c;
+#include "../bsshader/shadow_accumulators.h"
 
 // @fnv 0x004dc100
 // src: COMMUNITY 0x004dc100
 void __cdecl BSShaderManager_SetMaxShadowMaps(int value)
 {
-    DAT_011f916c = value;
+    ShadowAccumulators::count = static_cast<unsigned int>(value);
 }
 
 struct TgtOps
@@ -978,7 +963,6 @@ struct Date
 {
     ~Date();
 };
-struct NiNode;
 extern NiPointer<NiNode> g_011dee84;
 // @fnv 0x004dc560
 // src: COMMUNITY 0x004dc560
@@ -1113,17 +1097,12 @@ void* __thiscall FUN_004de550_StandIn::FUN_004de550(unsigned int flags)
     return this;
 }
 
-extern NiPointer<NiTexture> DAT_011c7804[];
 // @fnv 0x004deed0
-// src: GUESS 0x004deed0 (confidence: low)
-// pdb: ScreenCustomSplatter::SetCustomSplatterTexture | ScreenCustomSplatter.obj | debug, object-file run extension, low
-// pdb params: sTexureName, cTexSlot
-bool __cdecl Runtime_EvaluateValue_004deed0(char const* a, unsigned char aucIndex)
+bool ScreenCustomSplatter::SetCustomSplatterTexture(const char* name, unsigned char slot)
 {
-    if (aucIndex > 2)
+    if (slot > 2)
         return false;
-    else
-        SkyTextureManager::LoadTextureInBackground(&DAT_011c7804[aucIndex], a);
+    SkyTextureManager::LoadTextureInBackground(&textures[slot], name);
     return true;
 }
 
@@ -1669,12 +1648,12 @@ int TreeCtrlCallback(NiObject* pkObject, int iType, int iCommand)
             NiAVObject* pkNode = (NiAVObject*)pkObject;
             if (iCommand == 0x70)
             {
-                pkNode->FUN_00450f90(true);
+                pkNode->SetAppCulled(true);
                 iResult = 1;
             }
             else if (iCommand == 0x71)
             {
-                pkNode->FUN_00450f90(false);
+                pkNode->SetAppCulled(false);
                 iResult = 1;
             }
             else if (iCommand == 0x72)
@@ -2930,32 +2909,18 @@ struct FUN_004de530 : public INISettingCollection
 FUN_004de530::FUN_004de530()
 {}
 
-extern char DAT_011c77e8;
-extern void* DAT_011c7810;
-extern void* DAT_011c781c;
-struct FUN_00559450_Helper
-{
-    void* Modelloader_GetReferencedThis();
-};
-struct FUN_0066b0d0_Helper
-{
-    void NiNode_RemoveAllChildren();
-    void FUN_0066b0d0(int);
-};
-
 // @fnv 0x004def20
-// src: GUESS 0x004def20 (confidence: low)
-void Object_ProcessEntries_004def20()
+void ScreenCustomSplatter::Shutdown()
 {
-    if ((unsigned char)DAT_011c77e8)
+    if (enabled)
     {
-        ((FUN_0066b0d0_Helper*)((FUN_00559450_Helper*)&DAT_011c7810)->Modelloader_GetReferencedThis())->NiNode_RemoveAllChildren();
-        ((FUN_0066b0d0_Helper*)&DAT_011c7810)->FUN_0066b0d0(0);
-        ((FUN_0066b0d0_Helper*)&DAT_011c781c)->FUN_0066b0d0(0);
+        root->NiNode_RemoveAllChildren();
+        root = nullptr;
+        camera = nullptr;
     }
-    DAT_011c77e8 = 0;
-    for (int i = 0; i < 3; i++)
-        ((FUN_0066b0d0_Helper*)&DAT_011c7804[i])->FUN_0066b0d0(0);
+    enabled = 0;
+    for (auto& texture : textures)
+        texture = nullptr;
 }
 
 void* __cdecl operator new(unsigned int uiSize);
@@ -2999,14 +2964,6 @@ class C4DF040Matrix3
 };
 
 class C4DF040Texture;
-
-class C4DF040TexturePtr
-{
-  public:
-    C4DF040Texture* Get();
-
-    C4DF040Texture* m_pPointer;
-};
 
 class C4DF040Property : public NiObject
 {
@@ -3101,75 +3058,6 @@ class C4DF040TriShape : public NiObject
     int unkC0;
 };
 
-class C4DF040Node : public NiObject
-{
-  public:
-    C4DF040Node(unsigned int uiMode);
-
-    virtual void VFunc08C();
-    virtual void VFunc090();
-    virtual void VFunc094();
-    virtual void VFunc098();
-    virtual void VFunc09C();
-    virtual void VFunc0A0();
-    virtual void VFunc0A4();
-    virtual void VFunc0A8();
-    virtual void VFunc0AC();
-    virtual void VFunc0B0();
-    virtual void VFunc0B4();
-    virtual void VFunc0B8();
-    virtual void VFunc0BC();
-    virtual void VFunc0C0();
-    virtual void VFunc0C4();
-    virtual void VFunc0C8();
-    virtual void VFunc0CC();
-    virtual void VFunc0D0();
-    virtual void VFunc0D4();
-    virtual void VFunc0D8();
-    virtual void AttachChildInAvailableSlot(C4DF040TriShape* pkChild, bool abFirstAvailableSlot);
-
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-};
 
 class C4DF040FloatSetting
 {
@@ -3188,10 +3076,6 @@ extern C4DF040FloatSetting g_kDebrisShadowSize;
 extern bool g_bDebrisShadows;
 extern float g_fDebrisRangeX;
 extern float g_fDebrisRangeY;
-extern C4DF040TexturePtr g_spDebrisTexture;
-extern C4DF040TexturePtr g_spDebrisNormalMap;
-extern C4DF040TexturePtr g_spDebrisShadowTexture;
-
 float __cdecl C4DF040Random();
 float __cdecl C4DF040RandomFloat(float afMin, float afMax);
 bool __cdecl C4DF040RandomChance(float afPercentTrue);
@@ -3202,12 +3086,12 @@ void __cdecl C4DF040UpdateProperties(C4DF040TriShape* apObject, int abFaceGenMod
 // pdb: ScreenCustomSplatter::CreateGeometry | ScreenCustomSplatter.obj | retail, object-file run extension, low
 // pdb params: auiCount, fSplatScale, fOpacityScale
 // pdb locals: ptexcoordsA, pshaderprop, pflareTexcoordsA, pnode, pverticesA, pindicesA, pflareIndicesA, i, pgeom, pflareVerticesA, falpha2, uibase, fy, translate, rotationMatrix, fscale, falpha1, texTranslate, fuoffset, fx, fflareSize, fvoffset, uiindexBase
-C4DF040Node* __cdecl CreateDebrisNode(unsigned int uiPieceCount, float fWidthScale, float fHeightScale)
+NiNode* ScreenCustomSplatter::CreateDebrisNode(unsigned int uiPieceCount, float fWidthScale, float fHeightScale)
 {
     C4DF040Point2* pkTexCoords;
     C4DF040Property* pkTexturing;
     C4DF040Point2* pkShadowTex;
-    C4DF040Node* pkNodeRoot;
+    NiNode* pkNodeRoot;
     C4DF040Point3* pkPositions;
     unsigned short* pusFaces;
     unsigned short* pusShadowIndices;
@@ -3215,7 +3099,7 @@ C4DF040Node* __cdecl CreateDebrisNode(unsigned int uiPieceCount, float fWidthSca
     C4DF040TriShape* pkDebrisShape;
     C4DF040Point3* pkShadow;
 
-    pkNodeRoot = new C4DF040Node(0);
+    pkNodeRoot = new NiNode(0);
     pkPositions = new C4DF040Point3[uiPieceCount * 4];
     pkTexCoords = new C4DF040Point2[uiPieceCount * 4];
     pusFaces = new unsigned short[uiPieceCount * 6];
@@ -3316,21 +3200,21 @@ C4DF040Node* __cdecl CreateDebrisNode(unsigned int uiPieceCount, float fWidthSca
     pkDebrisShape =
         new C4DF040TriShape(uiPieceCount * 4, pkPositions, 0, 0, pkTexCoords, 1, 0, uiPieceCount * 2, pusFaces);
     pkTexturing = new C4DF040Property;
-    pkTexturing->SetTexture(0, g_spDebrisTexture.Get());
-    pkTexturing->SetTexture(1, g_spDebrisNormalMap.Get());
+    pkTexturing->SetTexture(0, reinterpret_cast<C4DF040Texture*>(textures[1].m_pObject));
+    pkTexturing->SetTexture(1, reinterpret_cast<C4DF040Texture*>(textures[0].m_pObject));
     pkDebrisShape->AttachProperty(pkTexturing);
     C4DF040UpdateProperties(pkDebrisShape, 0, 0);
-    pkNodeRoot->AttachChildInAvailableSlot(pkDebrisShape, true);
+    pkNodeRoot->AttachChildInAvailableSlot(reinterpret_cast<NiAVObject*>(pkDebrisShape), true);
 
     if (g_bDebrisShadows)
     {
         pkDebrisShape = new C4DF040TriShape(uiPieceCount * 4, pkShadow, 0, 0, pkShadowTex, 1, 0, uiPieceCount * 2,
                                             pusShadowIndices);
         pkTexturing = new C4DF040Property;
-        pkTexturing->SetTexture(0, g_spDebrisShadowTexture.Get());
+        pkTexturing->SetTexture(0, reinterpret_cast<C4DF040Texture*>(textures[2].m_pObject));
         pkDebrisShape->AttachProperty(pkTexturing);
         C4DF040UpdateProperties(pkDebrisShape, 0, 0);
-        pkNodeRoot->AttachChildInAvailableSlot(pkDebrisShape, true);
+        pkNodeRoot->AttachChildInAvailableSlot(reinterpret_cast<NiAVObject*>(pkDebrisShape), true);
     }
     return pkNodeRoot;
 }
@@ -3563,22 +3447,11 @@ extern int(__stdcall* DAT_00fdf2e8)(unsigned int, int);
 extern int(__stdcall* DAT_00fdf310)(OutT*, int, int);
 extern int(__stdcall* DAT_00fdf2a4)(unsigned int, int, int);
 
-unsigned int Renderer_GetNIRenderer();
-
-struct FUN_004dc540_shell
-{
-    void NiTexturingProperty_Map_SetTexture(NiAVObject*);
-};
-
+NiDX9Renderer* Renderer_GetNIRenderer();
 extern BGSMoviePlayer* DAT_0126fac4;
 
 extern BSAudio* g_osGlobals;
 
-struct FUN_00b7b930_Ctx
-{
-    void BSShaderAccumulator_ClearAllQueries();
-};
-FUN_00b7b930_Ctx* BSShaderManager_GetAccumulator();
 
 struct GO45
 {
@@ -3597,12 +3470,6 @@ struct S45b
     int FUN_004503f0(int);
 };
 
-class GlobalObject_00633c90
-{
-  public:
-    FUN_004dc540_shell* Modelloader_GetReferencedThis();
-};
-extern GlobalObject_00633c90 g_011c73b4;
 
 struct FUN_00558310_node
 {
@@ -3640,7 +3507,7 @@ void RecreateRenderDevice()
 {
     if (Renderer_GetNIRenderer() && DAT_011c70e0 && DAT_011c70e4)
     {
-        BSShaderManager_GetAccumulator()->BSShaderAccumulator_ClearAllQueries();
+        ::BSShaderManager::GetAccumulator()->ClearAllQueries();
         ((GO45*)&g_011c73dc)->ProcessAndReturnValue_0045ce80(DAT_011c70e0);
         ((GO45*)&g_011c718c)->ProcessAndReturnValue_0045ce80(DAT_011c70e4);
         if (DAT_011c70e4 / (double)DAT_011c70e0 == 0.75)
@@ -3651,7 +3518,7 @@ void RecreateRenderDevice()
         Interface_Free();
         InterfaceSceneGraph_Destroy();
         Interface3DSceneGraph_Destroy();
-        ((FUN_004dc540_shell*)Renderer_GetNIRenderer())->NiTexturingProperty_Map_SetTexture(0);
+        Renderer_GetNIRenderer()->SetAccumulator(nullptr);
         bool bSuccess = ((E73shell*)Renderer_GetNIRenderer())->NiDX9Renderer_Recreate_(DAT_011c70e0, DAT_011c70e4) != 0;
         if (bSuccess)
         {
@@ -3671,7 +3538,7 @@ void RecreateRenderDevice()
         }
         BSTexturePalette_RemoveAll();
         BSShaderManager_Reinitialize();
-        g_011c73b4.Modelloader_GetReferencedThis()->NiTexturingProperty_Map_SetTexture((NiAVObject*)BSShaderManager_GetAccumulator());
+        Renderer_GetNIRenderer()->SetAccumulator(::BSShaderManager::GetAccumulator());
         Main_GetWorldSceneGraph()->BSSceneGraph_UpdateCameraFOV();
         TESMain_CreateMenuRootNode();
         CreateMenuRootNode3D();
@@ -3764,7 +3631,6 @@ struct GlobalObject_0045cf30
     unsigned char* Bool();
 };
 extern GlobalObject_0045cf30 g_011c74e0;
-void __cdecl DetectGpuVendor(unsigned int, unsigned int, unsigned char, int, int, int);
 using ::DAT_0118947c;
 using ::DAT_01189480;
 using ::DAT_0118946c;
@@ -3884,7 +3750,7 @@ unsigned char __cdecl TESRenderer_ValidateSettings()
                 {
                     DAT_0118946c = 0;
                     DAT_01189468 = 0;
-                    DetectGpuVendor(DAT_01189468, DAT_0118946c, *g_011c74e0.Bool(), 0, 0, 0);
+                    DetectGpuVendor(DAT_01189468, DAT_0118946c, *g_011c74e0.Bool(), nullptr, nullptr, 0);
                     if (!FUN_004dcda0_Result())
                         success = 1;
                 }

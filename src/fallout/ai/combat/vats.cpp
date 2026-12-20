@@ -478,7 +478,7 @@ void FUN_009c9a50_shell::VATS_SetVATSLight(NiLight* apLight, bool abRemoveOld)
 
     if (apLight)
     {
-        m_34 = NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->GetShadowSceneLight(apLight, true);
+        m_34 = NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->AddLight(apLight, true);
         NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0)->AttachChildInAvailableSlot((NiAVObject*)apLight, true);
     }
 }
@@ -795,7 +795,7 @@ void VATS::UpdateVATSLight(Actor* apVictim)
                     NiMatrix3 kRotX;
                     kRotX.MakeZRotation(DAT_011f2304.FUN_00450410());
 
-                    aKDir.Unitize();
+                    aKDir.Unitize_004a0c10();
                     aKDir = NiPoint3_TransformByMatrix3(aKDir, (float const*)&kRotX);
                     aKDir *= DAT_011f222c.FUN_00450410();
 
@@ -877,7 +877,7 @@ NiPoint3 CmdList9c9::VATS_GetTargetPercentagePos(float afPercentage)
                 kTarget = *(const NiPoint3*)((const TESObjectREFR*)DAT_011f21cc)->GetPos();
         }
         NiPoint3 kDirection = kTarget.SubtractIntoVector(kPlayerPos);
-        float fScaleMultiplier = kDirection.FUN_00457910();
+        float fScaleMultiplier = kDirection.UnitizeGetLength();
         kPlayerPos.ComputeValue_0063c8a0(kDirection.ApplyScaled(fScaleMultiplier).ApplyScaled(afPercentage).ProcessAndReturnValue_0053d280(100.0f));
     }
     return kPlayerPos;

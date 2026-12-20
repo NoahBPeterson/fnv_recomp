@@ -7,7 +7,8 @@
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/BSAudio.h"
 #include "../../../../include/NiPoint3.h"
-#include "../../../../include/NiSortAdjustNode.h"
+#include "../../../../include/NiNode.h"
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/BSSoundHandle.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiUpdateData.h"
@@ -782,7 +783,6 @@ struct Glob
     void FUN_0066b0d0(void* p);
     void* Modelloader_GetReferencedThis();
 };
-extern void* DAT_011f36ac;
 struct MatA
 {
     int m_00[9];
@@ -904,7 +904,7 @@ void LockPickMenu::Prepare3DElements()
     }
     ((NiNode*)idx)->NiAVObject_SetTranslate(position);
     ((NiNode*)idx)->SetRotate_0043fa80(&rotation);
-    ((Glob*)&DAT_011da24c)->FUN_0066b0d0(new NiSortAdjustNode(0u));
+    ((Glob*)&DAT_011da24c)->FUN_0066b0d0(new NiNode(0));
     ((VObj*)((Glob*)&DAT_011da24c)->Modelloader_GetReferencedThis())->m_dc(pin, 1);
     ((VObj*)((Glob*)&DAT_011da24c)->Modelloader_GetReferencedThis())->m_dc(idx, 1);
     MatA ptr;
@@ -916,9 +916,9 @@ void LockPickMenu::Prepare3DElements()
     ((NiNode*)((Glob*)&DAT_011da24c)->Modelloader_GetReferencedThis())->SetRotate_0043fa80(&((Comb*)&ptr)->FUN_0043f8d0(&z));
     ((NiNode*)((Glob*)&DAT_011da24c)->Modelloader_GetReferencedThis())->NiAVObject_SetTranslate_004bc1f0(125.0f, 0.0f, 0.0f);
     NiUpdateData i(0.0f, false, false);
-    ((NiNode*)((Glob*)&DAT_011da24c)->Modelloader_GetReferencedThis())->NiAVObject_Update(i);
+    ((NiNode*)((Glob*)&DAT_011da24c)->Modelloader_GetReferencedThis())->NiAVObject::Update(i);
     void* s;
-    s = ((NiNode*)pin)->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&DAT_011f36ac));
+    s = ((NiNode*)pin)->GetController(&DAT_011f36ac);
     CtrlNode* r;
     if (!!s)
     {
@@ -937,7 +937,7 @@ void LockPickMenu::Prepare3DElements()
         NiTimeController_StartAnimations(pin);
     }
     void* cnt;
-    cnt = ((NiNode*)idx)->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&DAT_011f36ac));
+    cnt = ((NiNode*)idx)->GetController(&DAT_011f36ac);
     if (!!cnt)
     {
         m_a4 = (NiControllerManager*)cnt;
@@ -1183,17 +1183,6 @@ LockPickMenu::LockPickMenu()
 }
 
 namespace fnv_0078eb50 {
-struct xUpdateData
-{
-    xUpdateData(float, bool, bool);
-    float m_t;
-    bool m_kPointA, m_kPointB, m_iThirdValue, m_iFourthElementInteger, m_usTrailingValue;
-};
-struct xRTTI
-{
-    int m_iWordAt00;
-};
-extern xRTTI xg_rtti_11f36ac;
 struct xSeq
 {
     float GetEndKeyTime_00508100();
@@ -1680,11 +1669,11 @@ void LockPickMenu::DoIdle_0078eb50()
     case 0:
         if (m_9c && m_a8)
         {
-            xUpdateData UPD0(xg_fElapsed_11da2ac, true, false);
-            xUpdateData UPD1(xg_fElapsed_11da2ac, true, false);
-            xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(0)->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(UPD0));
+            NiUpdateData UPD0(xg_fElapsed_11da2ac, true, false);
+            NiUpdateData UPD1(xg_fElapsed_11da2ac, true, false);
+            xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(0)->Update(UPD0);
             if (xg_fElapsed_11da2ac == 0.0 || !m_6c || m_30->FUN_00a011b0(xg_iTileId_11da1f8) > 0.0)
-                xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(UPD1));
+                xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(1)->Update(UPD1);
             if (xg_fElapsed_11da2ac == 0.0 && m_6c)
             {
                 if (m_30->FUN_00a011b0(xg_iTileId_11da1f8) <= 0.0)
@@ -1695,8 +1684,8 @@ void LockPickMenu::DoIdle_0078eb50()
             if (reinterpret_cast<xSeq*>(m_9c)->GetEndKeyTime_00508100() <= xg_fElapsed_11da2ac)
             {
                 xCtrlMgr* qArxcFu =
-                    (xCtrlMgr*)((NiNode*)xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(0u))->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&xg_rtti_11f36ac));
-                NiAVObject* qAhbO = ((NiNode*)((NiNode*)xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(0u))->FUN_0043b4a0(0u))->FUN_0043b4a0(2u);
+                    (xCtrlMgr*)((NiNode*)xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(0u))->GetController(&DAT_011f36ac);
+                NiAVObject* qAhbO = ((NiNode*)((NiNode*)xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(0u))->GetAt(0u))->GetAt(2u);
                 NiPoint3 qxQHW = qAhbO->GetTranslate_0043c490();
                 m_28 = 2;
                 qArxcFu->FUN_0047b220(reinterpret_cast<xSeq*>(m_9c), 0.0f);
@@ -1709,8 +1698,8 @@ void LockPickMenu::DoIdle_0078eb50()
     case 1:
         if (m_a8)
         {
-            xUpdateData UPDB(xg_fElapsed_11da2ac, true, false);
-            xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(UPDB));
+            NiUpdateData UPDB(xg_fElapsed_11da2ac, true, false);
+            xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(1)->Update(UPDB);
             if (reinterpret_cast<xSeq*>(m_a8)->GetEndKeyTime_00508100() <= xg_fElapsed_11da2ac)
             {
                 m_28 = 2;
@@ -1869,7 +1858,7 @@ void LockPickMenu::DoIdle_0078eb50()
         }
         else
         {
-            xUpdateData qxWmVch(0.0f, true, false);
+            NiUpdateData qxWmVch(0.0f, true, false);
             float qQMZREG = qSVM / 1000.0;
             char qJDuOZ[0x20];
             if (*xg_f_11d41c8.Setting_Float_00403e20() != 0.0)
@@ -1882,7 +1871,7 @@ void LockPickMenu::DoIdle_0078eb50()
             {
                 reinterpret_cast<xSeq*>(m_ac)->SetPhase(reinterpret_cast<xSeq*>(m_ac)->NiPSysSpawnModifier_GetLifeSpan() + (1.0 - m_94) * (reinterpret_cast<xSeq*>(m_ac)->GetEndKeyTime_00508100() - reinterpret_cast<xSeq*>(m_ac)->NiPSysSpawnModifier_GetLifeSpan()),
                                    0);
-                xg_spNode_11da24c.Modelloader_GetReferencedThis()->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(qxWmVch));
+                xg_spNode_11da24c.Modelloader_GetReferencedThis()->Update(qxWmVch);
             }
             RotateLockpickModel(m_68->FUN_00a011b0(xg_iTileId2_11da1fc) + xg_iDir_11a0394 * 2.5);
             xg_iDir_11a0394 = -xg_iDir_11a0394;
@@ -1905,8 +1894,8 @@ void LockPickMenu::DoIdle_0078eb50()
     case 5:
         if (m_b0 && qpqRa)
         {
-            xUpdateData UPD5(xg_fElapsed_11da2ac, true, false);
-            xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(UPD5));
+            NiUpdateData UPD5(xg_fElapsed_11da2ac, true, false);
+            xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(1)->Update(UPD5);
             if (reinterpret_cast<xSeq*>(m_b0)->GetEndKeyTime_00508100() <= xg_fElapsed_11da2ac)
                 m_28 = 6;
         }
@@ -1920,8 +1909,8 @@ void LockPickMenu::DoIdle_0078eb50()
             m_8c = 0.0f;
             RotateLock(0.0f);
             m_68->Tile_Set(xg_iTileId2_11da1fc, m_64->FUN_00a011b0(0xfb1) / 2.0, true);
-            xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->NiAVObject_SetTranslate(position);
-            xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->SetRotate_0043fa80(reinterpret_cast<const NiMatrix3&>(rotation));
+            xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(1)->NiAVObject_SetTranslate(position);
+            xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(1)->SetRotate_0043fa80(reinterpret_cast<const NiMatrix3&>(rotation));
             reinterpret_cast<xCtrlMgr*>(m_a4)->FUN_0048fef0(0.0f);
             reinterpret_cast<xCtrlMgr*>(m_a4)->FUN_0047aab0(reinterpret_cast<xSeq*>(m_a8), 0, 1, 1.0f, 0.0f, 0);
             if (xg_bMsg_11da2a4)
@@ -1933,8 +1922,8 @@ void LockPickMenu::DoIdle_0078eb50()
             {
                 xQueueMsg(xg_s_11d34ec.FUN_00403df0(), 0, s_szIcon, 0, 2.0f, 0);
                 m_58->FUN_00700320(0xfa3, 0);
-                xUpdateData UPD6(0.0f, true, false);
-                xg_spNode_11da24c.Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(UPD6));
+                NiUpdateData UPD6(0.0f, true, false);
+                xg_spNode_11da24c.Modelloader_GetReferencedThis()->GetAt(1)->Update(UPD6);
                 m_28 = 2;
             }
             else

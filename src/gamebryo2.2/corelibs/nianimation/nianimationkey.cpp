@@ -2,196 +2,114 @@
 // src/gamebryo2.2/corelibs/nianimation/nianimationkey.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nianimationkey.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include "../../../../include/MemoryManager.h"
+#include "../../../../include/NiAnimationKey.h"
+#include "../../../../include/NiTrackInsertion.h"
+#include "fnv_animation_keys.h"
+#include <cstring>
 
-// UpdateSlotStates - recursive tree walk over 3-child state nodes with a float test
-// and a dispatch-table callback.
-
-extern unsigned char DAT_011f3758[];
-typedef void(__cdecl* SlotCallback)(float, void**, int*);
-extern SlotCallback DAT_011f3810[];
-
-struct SlotState
-{
-    float m00;
-    unsigned int unk04[4];
-    void* m14[3];
-    int m20[3];
-    unsigned char m2c[3];
-    unsigned char unk2F;
-    void* m30[3];
-    int m3c[3];
-};
-
-// For each of three slots, recursively updates the slot's callback state and stores the result, then invokes the slot's callback with a5 and a6.
 // @fnv 0x00a3d930
-// src: XBOX_RETAIL_PDB 0x00a3d930
-// pdb: NiAnimationKey::GuaranteeKeyAtStartAndEnd | NiAnimationKey.obj | retail, object-file gap fill, high
-// pdb params: eContent, eType, pkKeys, uiNumKeys, fStartTime, fEndTime
-// pdb locals: fnInsert, pkERKey, i, eERType, pkERKeys, uiNumERKeys
-void __cdecl NiAnimationKey_GuaranteeKeyAtStartAndEnd(int eContent, int eType, void** pkKeys, int* uiNumKeys, float fStartTime, float fEndTime)
+void NiAnimationKey::GuaranteeKeyAtStartAndEnd(KeyContent content, KeyType type, void*& keys, unsigned& count,
+                                               float start, float end)
 {
-    if (eType == 4)
-    {
-        SlotState* pSlot = (SlotState*)*pkKeys;
-        unsigned int i = 0;
-        do
-        {
-            unsigned char idx = (unsigned char)i;
-            void* pSlotData = pSlot->m14[idx];
-            int iSlotIndex = pSlot->m20[idx];
-            void* volatile savedC = pSlot->m30[idx];
-            eType = (int)pSlotData;
-            void* pResult = pSlotData;
-            if (pSlotData != 0)
-            {
-                NiAnimationKey_GuaranteeKeyAtStartAndEnd(0, iSlotIndex, (void**)(void*)&savedC, &eType, fStartTime, fEndTime);
-                pResult = (void*)eType;
-            }
-            pSlot->m30[idx] = savedC;
-            pSlot->m14[idx] = pResult;
-            pSlot->m20[idx] = iSlotIndex;
-            pSlot->m3c[idx] = 0;
-            pSlot->m2c[idx] = DAT_011f3758[iSlotIndex];
-            i++;
-        } while (i < 3);
+    if (type == EULERKEY) {
+        auto& euler = *static_cast<FnvKeys::EulerKey*>(keys);
+        for (unsigned axis = 0; axis < 3; ++axis) {
+            void* channel = euler.keys[axis];
+            unsigned n = euler.counts[axis];
+            const auto mode = static_cast<KeyType>(euler.types[axis]);
+            if (n)
+                GuaranteeKeyAtStartAndEnd(FLOATKEY, mode, channel, n, start, end);
+            euler.keys[axis] = channel;
+            euler.counts[axis] = n;
+            euler.last[axis] = 0;
+            euler.strides[axis] = FnvKeys::registry.sizes[mode];
+        }
         return;
     }
 
-    eContent = eContent * 3;
-    SlotCallback pCallback = DAT_011f3810[eType + eContent * 2];
-    if (*uiNumKeys == 1)
-    {
-        float* pfValue = (float*)*pkKeys;
-        if (*pfValue == fStartTime)
-        {
+    const unsigned slot = content * FnvKeys::Modes + type;
+    const auto insert = FnvKeys::View<NiTrackSampling::InsertCallback>{FnvKeys::Insert, 0}[slot];
+    if (count == 1) {
+        float first;
+        std::memcpy(&first, keys, sizeof(first));
+        if (first == start)
             return;
-        }
     }
-    pCallback(fStartTime, pkKeys, uiNumKeys);
-    pCallback(fEndTime, pkKeys, uiNumKeys);
+    insert(start, &keys, &count);
+    insert(end, &keys, &count);
 }
 
-extern MemoryManager _g_memoryManager;
-
-struct Inner_00a6db50
-{
-    void Set(float, float, float, float);
-};
-
-struct DerivedSlotState : SlotState
-{
-    void SetChannelValues(void*, int, int, void*, int, int, void*, int, int);
-};
-
-struct RefSlotState
-{
-    int refCount;
-    SlotState state;
-};
-
-typedef void* (*AllocCallback)(int count);
-typedef void (*CopyCallback)(void* dst, void* src);
-
-extern AllocCallback DAT_011f3930[];
-extern CopyCallback DAT_011f39c0[];
-
 // @fnv 0x00a3d630
-// src: XBOX_PDB 0x00a3d630
-// pdb: NiAnimationKey::CopySequence | NiAnimationKey.obj | retail, upstream name already matches, high
-// pdb params: eContent, eType, pkOrigKeys, uiOrigNumKeys, fStartTime, fEndTime, pkNewKeys, uiNewNumKeys
-// pdb locals: aeFloatTypes, pkNewEulerKey, pkEulerKey, auiNewNumFloatKeys, apkNewFloatKeys, i, uiNumFloatKeys, pkFloatKeys, uiKey, ucSize, pkKey, pfnCopy, pfnArrayFunc, pkDest
-void NiAnimationKey_CopySequence(int eContent, int eType, void* pkOrigKeys, int uiOrigNumKeys, float fStartTime, float fEndTime, void** pkNewKeys, int* uiNewNumKeys)
+void NiAnimationKey::CopySequence(KeyContent content, KeyType type, const void* keys, unsigned count,
+                                  float start, float end, void*& result, unsigned& resultCount)
 {
-    if (eType == 4)
-    {
-        SlotState* state = (SlotState*)pkOrigKeys;
-        int local_m20[3];
-        int local_counts[3];
-        void* local_bufs[3];
+    using Allocate = void* (__cdecl*)(unsigned);
+    using CopyKey = void (__cdecl*)(void*, const void*);
+    using Release = void (__cdecl*)(void*);
+    constexpr FnvKeys::View<Allocate> allocate{FnvKeys::Allocate, 0};
+    constexpr FnvKeys::View<Release> release{FnvKeys::Delete, 0};
+    if (type == EULERKEY) {
+        const auto& source = *static_cast<const FnvKeys::EulerKey*>(keys);
+        void* channels[3]{};
+        unsigned sizes[3]{};
+        try {
+            for (unsigned i = 0; i < 3; ++i)
+                CopySequence(FLOATKEY, static_cast<KeyType>(source.types[i]), source.keys[i],
+                             source.counts[i], start, end, channels[i], sizes[i]);
 
-        for (unsigned int uiIndex = 0; uiIndex < 3; ++uiIndex)
-        {
-            unsigned char idx = (unsigned char)uiIndex;
-            unsigned int m20 = state->m20[idx];
-            local_m20[uiIndex] = m20;
-            NiAnimationKey_CopySequence(0, m20, state->m30[idx], (int)state->m14[idx], fStartTime, fEndTime, &local_bufs[uiIndex],
-                         &local_counts[uiIndex]);
+            // The outer Euler key exists even when the cropped channels are all empty.
+            auto* dest = static_cast<FnvKeys::EulerKey*>(allocate[ROTKEY * FnvKeys::Modes + EULERKEY](1));
+            result = dest;
+            resultCount = 1;
+            dest->SetChannelValues(channels[0], sizes[0], source.types[0],
+                                   channels[1], sizes[1], source.types[1],
+                                   channels[2], sizes[2], source.types[2]);
+        } catch (...) {
+            for (unsigned i = 0; i < 3; ++i)
+                if (channels[i])
+                    release[source.types[i]](channels[i]);
+            throw;
         }
-
-        SlotState* pNewState;
-        RefSlotState* ref = (RefSlotState*)_g_memoryManager.Allocate(sizeof(RefSlotState));
-        if (ref)
-        {
-            ref->refCount = 1;
-            pNewState = &ref->state;
-            ((Inner_00a6db50*)&pNewState->unk04)->Set(0.0f, 0.0f, 0.0f, 0.0f);
-            pNewState->m14[0] = 0;
-            pNewState->m14[1] = 0;
-            pNewState->m14[2] = 0;
-            pNewState->m30[0] = 0;
-            pNewState->m30[1] = 0;
-            pNewState->m30[2] = 0;
-            pNewState->m20[0] = 0;
-            pNewState->m20[1] = 0;
-            pNewState->m20[2] = 0;
-            pNewState->m3c[0] = 0;
-            pNewState->m3c[1] = 0;
-            pNewState->m3c[2] = 0;
-            pNewState->m2c[0] = 0;
-            pNewState->m2c[1] = 0;
-            pNewState->m2c[2] = 0;
-        }
-        else
-        {
-            pNewState = 0;
-        }
-
-        *pkNewKeys = pNewState;
-        *uiNewNumKeys = 1;
-        ((DerivedSlotState*)*pkNewKeys)
-            ->SetChannelValues(local_bufs[0], local_counts[0], local_m20[0], local_bufs[1], local_counts[1],
-                               local_m20[1], local_bufs[2], local_counts[2], local_m20[2]);
         return;
     }
 
-    unsigned int idx = eContent * 6 + eType;
-    *uiNewNumKeys = 0;
-    unsigned char stride = DAT_011f3758[idx];
-    unsigned int i;
-    for (i = 0; i < (unsigned int)uiOrigNumKeys; ++i)
-    {
-        float* pfValue = (float*)((char*)pkOrigKeys + i * stride);
-        if (!(*pfValue < fStartTime))
-        {
-            if (*pfValue > fEndTime)
-                break;
-            (*uiNewNumKeys)++;
-        }
+    const unsigned slot = content * FnvKeys::Modes + type;
+    const unsigned stride = FnvKeys::registry.sizes[slot];
+    const auto* input = static_cast<const unsigned char*>(keys);
+    const auto timeAt = [=](unsigned i) {
+        float time;
+        std::memcpy(&time, input + i * stride, sizeof(time));
+        return time;
+    };
+    // PC scans twice: count first, then copy through the per-type callback.
+    // The interval includes both endpoints, with no interpolation or fill pass.
+    resultCount = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const float time = timeAt(i);
+        if (time < start)
+            continue;
+        if (time > end)
+            break;
+        ++resultCount;
     }
-
-    if (*uiNewNumKeys != 0)
-    {
-        AllocCallback alloc_func = DAT_011f3930[idx];
-        *pkNewKeys = alloc_func(*uiNewNumKeys);
-        CopyCallback copy_func = DAT_011f39c0[idx];
-        for (i = 0, *uiNewNumKeys = 0; i < (unsigned int)uiOrigNumKeys; ++i)
-        {
-            char* src = (char*)pkOrigKeys + i * stride;
-            float* pfValue = (float*)src;
-            if (!(*pfValue < fStartTime))
-            {
-                if (*pfValue > fEndTime)
-                    break;
-                char* dst = (char*)(*pkNewKeys) + (*uiNewNumKeys) * stride;
-                copy_func(dst, src);
-                *(float*)dst = *pfValue - fStartTime;
-                (*uiNewNumKeys)++;
-            }
-        }
+    if (!resultCount) {
+        result = nullptr;
+        return;
     }
-    else
-    {
-        *pkNewKeys = 0;
+    auto* output = static_cast<unsigned char*>(allocate[slot](resultCount));
+    result = output;
+    const auto copy = FnvKeys::View<CopyKey>{FnvKeys::Copy, 0}[slot];
+    resultCount = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        const float time = timeAt(i);
+        if (time < start)
+            continue;
+        if (time > end)
+            break;
+        auto* dest = output + resultCount * stride;
+        copy(dest, input + i * stride);
+        const float relative = time - start;
+        std::memcpy(dest, &relative, sizeof(relative));
+        ++resultCount;
     }
 }

@@ -1,6 +1,7 @@
 // fallout_shared/bsbipnode.cpp: AnimationInterpolatorNode (5 functions)
 
 #include "bsbipnode_decls.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/NiUpdateData.h"
 
 // @fnv 0x004f0380
@@ -87,8 +88,6 @@ void FUN_004f00e0_shell::NiAVObject_SetWorldTranslate(void* kTrn)
     *reinterpret_cast<NiPoint3*>(reinterpret_cast<char*>(this) + 0x8C) = *reinterpret_cast<const NiPoint3*>(kTrn);
 }
 
-extern int DAT_011f36bc;
-extern int g_011f36e4;
 struct FUN_004f0040_shell
 {
     void UpdateControls(float afTime);
@@ -103,11 +102,11 @@ void FUN_004f0040_shell::UpdateControls(float afTime)
     NiTimeController* pkControl;
     for (pkControl = ((NiObjectNET*)this)->GetControllers(); pkControl; pkControl = pkControl->GetNext())
     {
-        if (pkControl->GetRTTI() == reinterpret_cast<const NiRTTI*>(&DAT_011f36bc))
+        if (pkControl->GetRTTI() == &NiControllerTypes::MultiTargetTransform)
         {
             ((AnimationInterpolatorNode*)pkControl)->BSTransCon_UpdateAllButTarget(afTime, false);
         }
-        else if (pkControl->GetRTTI() == reinterpret_cast<const NiRTTI*>(&g_011f36e4))
+        else if (pkControl->GetRTTI() == &NiControllerTypes::MultiTargetTread)
         {
             NiUpdateData updateData(afTime, false, false);
             pkControl->Update(updateData);

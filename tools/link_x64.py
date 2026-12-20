@@ -624,10 +624,11 @@ def run_renderer_targets_smoke(cl, env, out, build, device, arch):
     if any(not (includes / name).is_file() for name in required):
         raise ValueError('--renderer-targets-smoke needs the overlay with native texture and vertex-buffer objects')
     test = compile_support(cl, env, out, 'renderer_targets_smoke', (includes, ROOT / 'tools/x64'), cxx=True,
-                           defines=('FNV64_TEXTURE_SMOKE',))
+                           defines=('FNV64_TEXTURE_SMOKE',), options=('/std:c++17',))
+    allocator = compile_allocator(cl, env, out, build / 'sources')
     image = out / 'renderer-targets-smoke.exe'
     result = subprocess.run([str(Path(cl).with_name('link.exe')), '/NOLOGO', '/MACHINE:' + arch, '/SUBSYSTEM:CONSOLE',
-                             '/INCREMENTAL:NO', '/OPT:REF', '/OUT:' + image.name, str(test), str(device),
+                             '/INCREMENTAL:NO', '/OPT:REF', '/OUT:' + image.name, str(test), str(device), str(allocator),
                              'd3d9.lib', 'user32.lib'], cwd=out, env=env, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if result.returncode:

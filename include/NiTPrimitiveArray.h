@@ -13,8 +13,8 @@ template <class T> class NiTPrimitiveArray : public NiTArray<T, NiTMallocInterfa
 {
   public:
     NiTPrimitiveArray(unsigned int uiMaxSize = 0, unsigned int uiGrowBy = 1) FNV64_NITPRIMITIVEARRAY_CTOR_SPEC;
-    // no user-declared destructor (Gamebryo declares none): the implicit virtual one, e.g. 0x009e9be0 (/Od) and 0x00a6c670 (/O2, a bare jmp to ~NiTArray), calls
-    // ~NiTArray without storing a vftable, which a user-declared one would
+    // No extra fields or ownership: the implicit virtual destructor
+    // calls ~NiTArray. The slot buffer belongs to that base.
 };
 
 #ifdef FNV64_NITARRAY_INLINE_BODIES

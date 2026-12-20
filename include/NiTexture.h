@@ -1,7 +1,6 @@
 #pragma once
 
 #include "NiObjectNET.h"
-#include "NiTexturingProperty.h"
 
 class TextureAccessor;
 class ExtraName;
@@ -53,11 +52,12 @@ class NiTexture : public NiObjectNET
 
     class RendererData;
 
-    typedef NiTexturingProperty::FilterMode FilterMode;
-    typedef NiTexturingProperty::ClampMode ClampMode;
 
     NiTexture();
     virtual ~NiTexture();
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void DeleteThis();
     virtual void LoadBinary(NiStream&);
     virtual bool RegisterStreamables(NiStream&);
@@ -71,8 +71,6 @@ class NiTexture : public NiObjectNET
 
     void IncRefCount();
     void DecRefCount();
-    void SetFilterMode(FilterMode mode);
-    void SetClampMode(ClampMode mode);
     void SetFlag4000(unsigned int flags);
     void SetApply(unsigned int value);
     void SetFilter(unsigned int value);

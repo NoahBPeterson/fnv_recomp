@@ -109,7 +109,7 @@ template<class T, bool step> float Segment(float t, const T& a, const T& b)
     if constexpr (step)
         return t < 1 ? a.value : b.value;
     else if constexpr (std::is_same_v<T, Linear>)
-        return a.value + t * (b.value - a.value);
+        return (1.0f - t) * a.value + t * b.value; // A42050: weighted endpoints.
     else {
         const float diff = b.value - a.value;
         return a.value + t * (a.out + t * (3*diff - 2*a.out - b.in + t * (a.out + b.in - 2*diff)));

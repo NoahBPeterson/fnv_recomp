@@ -229,9 +229,9 @@ NiMeshParticleSystemClone* __thiscall NiMeshParticleSystemClone::NiMeshParticleS
 }
 
 
-int __cdecl _NiStricmp(const char* s1, const char* s2);
+#include "../../../../include/NiStringCompare.h"
 int __cdecl sprintf(char* buffer, const char* format, ...);
-extern void(__cdecl* DAT_011ac2ac)(char* buffer, const char* message, int value);
+#include "NiMessageCallback.h"
 
 struct FUN_00c21960_shell
 {
@@ -252,11 +252,11 @@ void __thiscall FUN_00c21960_shell::CheckUnsupportedMeshParticle(void* kStream)
 
     if (pname)
     {
-        if (_NiStricmp(pname, "Meshes\\Sky\\RainHeavy.NIF") == 0)
+        if (NiStricmp(pname, "Meshes\\Sky\\RainHeavy.NIF") == 0)
         {
             bWarn = false;
         }
-        else if (_NiStricmp(pname, "Meshes\\Sky\\RainLight.NIF") == 0)
+        else if (NiStricmp(pname, "Meshes\\Sky\\RainLight.NIF") == 0)
         {
             bWarn = false;
         }
@@ -272,9 +272,9 @@ void __thiscall FUN_00c21960_shell::CheckUnsupportedMeshParticle(void* kStream)
 
         sprintf(acMessage, "File %s contains a mesh particle system! %s remove it.", pname, pdude);
 
-        if (DAT_011ac2ac)
+        if (g_NiMessageBox)
         {
-            DAT_011ac2ac(acMessage, "Unsupported Object", 0);
+            g_NiMessageBox(acMessage, "Unsupported Object", 0);
         }
     }
 

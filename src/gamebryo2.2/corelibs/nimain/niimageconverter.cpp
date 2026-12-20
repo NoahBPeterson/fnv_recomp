@@ -1,6 +1,13 @@
 // gamebryo2.2/corelibs/nimain/niimageconverter.cpp: NiImageConverter, ImageOwner (17 functions)
 
 #include "../../../../include/NiImageConverter.h"
+#include "../../../../include/NiFilename.h"
+#include "../../../../include/NiImagePath.h"
+#include "fnv_native_allocator.h"
+#include <string.h>
+
+// PC 011F4A78: optional platform subfolder, cleared by converter teardown.
+char* NiImagePath::platformDirectory = nullptr;
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiFile.h"
 #include "../../../../include/NiPalette.h"
@@ -123,8 +130,6 @@ FUN_00a76650::FUN_00a76650()
 }  // namespace fnv_00a76650
 
 namespace fnv_00a76680 {
-extern void* DAT_011f4a78;
-void _NiFreeAlias(void*) throw();
 struct Sub80
 {
     void NiNIFImageReader_dtor() throw();
@@ -138,9 +143,9 @@ struct FUN_00a76680 : NiRefObject
 // @fnv 0x00a76680
 FUN_00a76680::~FUN_00a76680()
 {
-    if (DAT_011f4a78)
-        _NiFreeAlias(DAT_011f4a78);
-    DAT_011f4a78 = 0;
+    if (NiImagePath::platformDirectory)
+        _NiFree_00aa10f0(NiImagePath::platformDirectory);
+    NiImagePath::platformDirectory = nullptr;
     ((Sub80*)((char*)this + 0x80))->NiNIFImageReader_dtor();
 }
 }  // namespace fnv_00a76680
@@ -153,54 +158,7 @@ bool __stdcall ArePixelFormatsEqual(void* apFormatA, void* apFormatB)
     return a.operator==(b);
 }
 
-namespace fnv_00a76960 {
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
-struct FileNameComponents
-{
-    FileNameComponents(const char* pcFullPath);
-    void NiFilename_GetFullPath(char* pcPath, unsigned int uiLen);
-    char m_acHead[0x303];
-    char m_acTail[0x100];
-};
-int strcpy_s(char*, unsigned int, const char*);
-extern const char* DAT_011f4a78;
-extern char* EmptyFS;
-// @fnv 0x00a76960
-// src: XBOX_RETAIL_PDB 0x00a76960 (was COMMUNITY)
-// pdb: NiImageConverter::ConvertFilenameToPlatformSpecific | NiImageConverter.obj | retail, object-file run extension, high
-// pdb params: pcPath
-// pdb locals: pcPlatformPath, kPlatform
-void NiImageConverter_ConvertFilenameToPlatformSpecific(char** kPath, char** kPlatformSpecificPath)
-{
-    if (DAT_011f4a78)
-    {
-        FileNameComponents kName(*kPath);
-        strcpy_s(kName.m_acTail, 0x100, DAT_011f4a78);
-        char acBuf[0x104];
-        kName.NiFilename_GetFullPath(acBuf, 0x104);
-        char* pcOldString = *kPlatformSpecificPath;
-        if (pcOldString != acBuf)
-        {
-            *kPlatformSpecificPath = NiGlobalStringTable::AddString(acBuf);
-            if (pcOldString != EmptyFS)
-                InterlockedDecrement((long volatile*)(pcOldString - 8));
-        }
-    }
-    else
-    {
-        char* pcNewString = *kPath;
-        if (*kPlatformSpecificPath != pcNewString)
-        {
-            if (pcNewString != EmptyFS)
-                InterlockedIncrement((long volatile*)(pcNewString - 8));
-            if (*kPlatformSpecificPath != EmptyFS)
-                InterlockedDecrement((long volatile*)(*kPlatformSpecificPath - 8));
-            *kPlatformSpecificPath = pcNewString;
-        }
-    }
-}
-}  // namespace fnv_00a76960
+#include "../../../../include/NiImagePath.inl"
 
 namespace fnv_00a76b30 {
 
@@ -289,13 +247,6 @@ NiPixelData* NiImageConverter::ConvertImageData(const NiPixelData& kSrc, const N
     return pNewPixelData ? ((NiPixelData*)pNewPixelData)->NiPixelData_00a7c030(kSrc) : 0;
 }
 
-struct FUN_00aa27d0
-{
-    FUN_00aa27d0(const char* pcPath);
-
-    char m_acPrefix[0x103];
-    char m_acPath[0x301];
-};
 
 class Loader766
 {
@@ -319,8 +270,8 @@ class Owner766
 // @fnv 0x00a766d0
 bool Owner766::LoadFile(const char* pcFile, void* p2, void* p3, void* p4, void* p5, void* p6)
 {
-    FUN_00aa27d0 kPath(pcFile);
-    if (!m_kLoader.CanLoad(kPath.m_acPath))
+    NiFilename kPath(pcFile);
+    if (!m_kLoader.CanLoad(kPath.m_acExtension))
         return false;
     NiFile* pkFile = NiFile::GetFile(pcFile, NiFile::READ_ONLY, 0x8000);
     if (!pkFile)
@@ -385,64 +336,29 @@ void __cdecl NiPalette_NiDevImageConverter_ConvertRGBA16ToBGRA16_Thunk(unsigned 
     NiDevImageConverter_ConvertRGBA16ToBGRA16(a, b, c, d, e, f, g, h);
 }
 
-void __cdecl BuildFullPath(void);
-
-// @fnv 0x00aa29d0
-// src: COMMUNITY 0x00aa29d0
-// pdb: NiFilename::GetFullPath | NiFilename.obj | debug, upstream name already matches, high
-// pdb params: pcFullPath, uiStrLen
-void __cdecl NiFilename_GetFullPath(void)
-{
-    BuildFullPath();
-}
-
-#include <string.h>
-void* _NiMalloc(unsigned int);
-extern char* DAT_011f4a78;
-int _strcpy_s(char*, unsigned int, const char*);
-void _fnv_CopyFilePath(char*, unsigned int, const char*, unsigned int);
-
-struct FileNameComponents
-{
-    char m_acFullPath[256];
-    char m_acDriveLetter[3];
-    char m_acFolderPath[256];
-    char m_acBaseName[256];
-    char m_acExtension[256];
-
-    FileNameComponents(const char* pcPath);
-    void SetExt(const char* pcExt)
-    {
-        _strcpy_s(m_acExtension, 0x100, pcExt);
-    }
-    void NiFilename_GetFullPath(char* pcDest, unsigned int uiDestLen);
-};
-
-// Populates a buffer from pcPath, setting its extension from DAT_011f4a78 when that value is non-null.
+// Optional platform directory is at +303. The file extension at +103 stays unchanged.
 // @fnv 0x00a768b0
 // pdb: NiImageConverter::ReadImageFile | NiImageConverter.obj | retail, object-file run extension, low
 // pdb note: debug build links it to NiImageConverter::ConvertFilenameToPlatformSpecific
 // pdb params: pcFilename, pkOptDest, apFile
 // pdb locals: kFileName, pcExt, pkDest, kIst
-char* GetPathWithExtension(const char* pcPath)
+char* NiImagePath::CreatePlatformPath(const char* pcPath)
 {
-    char* pcDest = (char*)_NiMalloc(0x104);
-    if (DAT_011f4a78)
+    char* pcDest = static_cast<char*>(_NiMalloc_00aa1070(0x104));
+    if (NiImagePath::platformDirectory)
     {
-        FileNameComponents kFilename(pcPath);
-        kFilename.SetExt(DAT_011f4a78);
-        kFilename.NiFilename_GetFullPath(pcDest, 0x104);
+        NiFilename kFilename(pcPath);
+        kFilename.SetPlatformSubDir(NiImagePath::platformDirectory);
+        kFilename.GetFullPath(pcDest, 0x104);
     }
     else
     {
-        _fnv_CopyFilePath(pcDest, 0x104, pcPath, strlen(pcPath));
+        ::strncpy_s(pcDest, 0x104, pcPath, strlen(pcPath));
     }
     return pcDest;
 }
 
 namespace fnv_00a76bb0 {
-extern void* DAT_011f4a78;
-void _NiFreeAlias(void*) throw();
 struct Sub80
 {
     void NiNIFImageReader_dtor() throw();
@@ -458,27 +374,14 @@ struct FUN_00a76bb0 : NiRefObject
 // @fnv 0x00a76bb0
 FUN_00a76bb0::~FUN_00a76bb0()
 {
-    if (DAT_011f4a78)
-        _NiFreeAlias(DAT_011f4a78);
-    DAT_011f4a78 = 0;
+    if (NiImagePath::platformDirectory)
+        _NiFree_00aa10f0(NiImagePath::platformDirectory);
+    NiImagePath::platformDirectory = nullptr;
     ((Sub80*)((char*)this + 0x80))->NiNIFImageReader_dtor();
 }
 }  // namespace fnv_00a76bb0
 
 struct ImageResult;
-struct PathParts
-{
-    char directory[256];
-    char drive[3];
-    char extension[256];
-    char filename[256];
-    char platform[256];
-    PathParts(const char*);
-    const char* Ext() const
-    {
-        return extension;
-    }
-};
 struct ImageLoader
 {
     virtual ~ImageLoader();
@@ -528,8 +431,8 @@ struct ImageOwner
 ImageResult* ImageOwner::LoadImage(const char* apPath, ImageResult* destination, NiFile* apInputFile)
 {
 
-    PathParts pathParts(apPath);
-    if (loader.Supports(pathParts.Ext()))
+    NiFilename pathParts(apPath);
+    if (loader.Supports(pathParts.GetExt()))
     {
         NiFile* pInputFile = apInputFile ? apInputFile : NiFile::GetFile(apPath, NiFile::READ_ONLY, 32768);
         if (!pInputFile || !*pInputFile)

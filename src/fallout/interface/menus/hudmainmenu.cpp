@@ -43,6 +43,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../../../include/MobileObject.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiNode.h"
+#include "../../../../include/NiUpdateData.h"
 #include "../../../../include/NiRenderer.h"
 #include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/Script.h"
@@ -2952,14 +2953,6 @@ struct FUN_0077f2f0_obj
     unsigned int F48cee0();
 };
 
-struct FUN_0077f2f0_loc
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    void Init(float f, int a, int b);
-};
-
 struct HUDSceneRenderer
 {
     int GetB();
@@ -2979,7 +2972,6 @@ void HUDMainMenu_ClearGunScope();
 void HUDMainMenu_InitGunScope(FUN_0077f2f0_obj* apModelFilename)
 {
     NiNode* vt;
-    FUN_0077f2f0_loc loc;
     if (DAT_011d96c0 != 0)
     {
         if (((NiPointer<NiNode>*)&DAT_011d9770)->operator NiNode*() != 0)
@@ -2991,9 +2983,9 @@ void HUDMainMenu_InitGunScope(FUN_0077f2f0_obj* apModelFilename)
                 {
                     vt = ((NiPointer<NiNode>*)&DAT_011d9770)->operator NiNode*();
                     ((HUDSceneAttach*)*(void**)vt)[55](vt, ((HUDSceneRenderer*)DAT_011c3b3c)->GetB(), apModelFilename->v5(), 0, 1, 0, 0, 0, 1);
-                    ((NiPointer<NiNode>*)&DAT_011d9770)->operator NiNode*()->FUN_00450f90(true);
-                    loc.Init(0.0f, 0, 0);
-                    ((NiPointer<NiNode>*)&DAT_011d9770)->operator NiNode*()->NiAVObject_Update((NiUpdateData&)loc);
+                    ((NiPointer<NiNode>*)&DAT_011d9770)->operator NiNode*()->SetAppCulled(true);
+                    NiUpdateData loc(0.0f, false, false);
+                    ((NiPointer<NiNode>*)&DAT_011d9770)->operator NiNode*()->Update(loc);
                 }
             }
         }

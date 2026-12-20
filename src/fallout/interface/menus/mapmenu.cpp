@@ -3523,7 +3523,6 @@ struct ZoomData
 };
 struct ZoomObject
 {
-    void Scale(float);
     void Position(float, float, float);
     void Update(ZoomUpdate&);
     ZoomData* Data();
@@ -3651,7 +3650,7 @@ void ZoomMenu::MapMenu_ZoomMap(bool abZoomIn, float afZoomDelta)
             {
                 float dimensionB = (zoomTES->Interior() ? 2048 : 1024) * scale2;
                 float otherFraction6 = dimensionB / 16.0;
-                child4->Scale(scale2);
+                reinterpret_cast<::NiAVObject*>(child4)->NiAVObject_SetScale(scale2);
                 child4->Position((index_ % gridA) * dimensionB + dimensionB / 2.0, 0.0f,
                                  (index_ / gridA) * dimensionB + dimensionB / 2.0 - gridA * dimensionB);
                 ZoomUpdate updateB(0.0f, false, false);

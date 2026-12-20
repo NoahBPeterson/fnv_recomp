@@ -2,7 +2,7 @@
 
 #include <stddef.h>
 
-class NiStream;
+struct NiStream;
 
 // pdb: class NiPoint2, size 0x8, 2 members
 class NiPoint2

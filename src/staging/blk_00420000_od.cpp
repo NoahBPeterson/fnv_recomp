@@ -337,39 +337,6 @@ unsigned int FUN_00438f30_Class::MapMarkerData_GetMarkerType()
     return *(unsigned short*)(this + 0xe);
 }
 
-struct FUN_004392c0_shell
-{
-    void FUN_004392c0();
-    void ForwardCall_00439320();
-};
-
-// @fnv 0x00439320
-// src: GUESS 0x00439320 (confidence: low)
-// pdb: NiAlphaProperty::~NiAlphaProperty | MultiBoundMarkerData.obj | debug, call graph, medium
-void FUN_004392c0_shell::ForwardCall_00439320()
-{
-    FUN_004392c0();
-}
-
-// @fnv 0x00439340
-// src: COMMUNITY 0x00439340
-// pdb: NiAlphaProperty::SetSrcBlendMode | MultiBoundMarkerData.obj | debug, upstream name already matches, high
-// pdb params: eSrcBlend
-void NiObjectNET::NiAlphaProperty_SetSrcBlendMode(unsigned short eSrcBlend)
-{
-    SetField_00439360(eSrcBlend, 0x1e, 1);
-}
-
-// Calls FUN_00439360 with the given unsigned short and the constants 0x1e0 and 5.
-// @fnv 0x00439390
-// src: COMMUNITY 0x00439390
-// pdb: NiAlphaProperty::SetDestBlendMode | MultiBoundMarkerData.obj | debug, upstream name already matches, high
-// pdb params: eDestBlend
-void NiObjectNET::NiAlphaProperty_SetDestBlendMode(unsigned short eDestBlend)
-{
-    SetField_00439360(eDestBlend, 0x1e0, 5);
-}
-
 // Stores the given NiPoint3 into the object at offset 0x18.
 // @fnv 0x00439680
 // src: COMMUNITY 0x00439680
@@ -2973,50 +2940,6 @@ int FUN_00438610_cls::BSSimpleArray_CombatTimeStamp_1024_Add(unsigned int* value
     Reserve(m_pData + index, 1);
     m_pData[index] = *(volatile unsigned int*)value;
     return index;
-}
-
-struct NiSpawnBase
-{
-    NiSpawnBase();
-    ~NiSpawnBase()
-    {}
-    virtual void v00();
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0C;
-    unsigned int unk10;
-    unsigned int unk14;
-};
-
-NiSpawnBase::NiSpawnBase()
-{}
-
-class FUN_004391c0 : public NiSpawnBase
-{
-  public:
-    FUN_004391c0();
-    virtual void v00();
-    void Init0(unsigned int a);
-    void Init1(unsigned int bAlpha);
-    void NiAlphaProperty_SetTestMode(unsigned int eTestFunc);
-    void Init3(unsigned int a);
-    void Init4(unsigned int a);
-    void Init5(unsigned short eSrcBlend);
-    void Init6(unsigned int eDestBlend);
-    unsigned short m_0018;
-};
-
-// @fnv 0x004391c0
-// pdb: NiAlphaProperty::NiAlphaProperty | MultiBoundMarkerData.obj | debug, call graph, high
-FUN_004391c0::FUN_004391c0()
-{
-    m_0018 = 0;
-    Init0(0);
-    Init5(6);
-    Init6(7);
-    Init1(0);
-    NiAlphaProperty_SetTestMode(0);
-    Init3(0);
 }
 
 // NiProperty's constructor: calls the primary base constructor, installs the

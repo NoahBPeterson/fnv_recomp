@@ -1,19 +1,5 @@
 #pragma once
-#include "IO_TASK_PRIORITY.h"
-
-class BSFileEntry;
-class NiNode;
-class NiControllerSequence;
-class TESAnimGroup;
-class TESModel;
-class TESObjectREFR;
-class Task43E;
-class QueuedFile;
-class Model;
-struct Root490;
-namespace fnv_0043baf0 { struct FUN_0043baf0; }
-template<class T> class NiPointer;
-template<class T> class BSSimpleList;
+#include "ModelLoader.h"
 
 class KFModel
 {
@@ -34,40 +20,3 @@ private:
     TESAnimGroup* group;
     volatile long references;
 };
-
-class ModelLoader
-{
-public:
-    ModelLoader();
-    ~ModelLoader();
-    ModelLoader(const ModelLoader&) = delete;
-    ModelLoader& operator=(const ModelLoader&) = delete;
-    KFModel* LoadKF(const char*);
-    KFModel* FindKFModel(const char*);
-    KFModel* PublishKF(KFModel*);
-    void NewItem(void*);
-    void ModelLoader_ClearUnusedModels(bool);
-    void CancelAllFiles_00448420();
-    BSSimpleList<const char*>* GetModelFileList(const char*, bool, bool, int);
-    bool EnqueueFile(const char*, IO_TASK_PRIORITY, QueuedFile*);
-    bool DispatchVirtualCall(char*, fnv_0043baf0::FUN_0043baf0*);
-    void ForwardToVTableSlot(BSFileEntry*);
-    bool GetModel(char*, NiPointer<Model>&);
-    void LoadModel(const char*, NiPointer<Model>&);
-    void ProcessModelRequest(TESModel*, int, Task43E*, int, bool, int, int);
-    void QueueFileList(BSSimpleList<const char*>*, IO_TASK_PRIORITY, QueuedFile*, const char*);
-    void ProcessQueuedFile();
-    static void UpdateLoadingStatusCallback();
-    void UpdateLoadingStatus();
-    void DispatchAnimIdle(QueuedFile*);
-    void UpdateReferenceNode(TESObjectREFR*, NiNode*);
-    void UpdateModelNode(NiNode*);
-    void LockFreeStringMap_Model_LockFreeStringMapIterator_dtor();
-    void LockFreeStringMap_KFModel_LockFreeStringMapIterator_dtor();
-    void Object_SetVirtualTable_00449940();
-    void Object_SetVirtualTable_004499a0();
-private:
-    struct Cache;
-    Cache* cache;
-};
-extern ModelLoader* g_modelLoader;

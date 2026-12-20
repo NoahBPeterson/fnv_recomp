@@ -1,7 +1,7 @@
 // The shader unit also depends on the renderer. Compile just the stream and
-// viewer overrides here; the scene library supplies NiNode and NiSphere.
+// viewer and equality overrides here; the scene library supplies NiNode and NiSphere.
 #include "BSOrderedNode.h"
-#include "fnv_native_stream_bytes.h"
+#include <fnv_native_stream_bytes.h>
 #include "ordered_stream_bodies.inl"
 
 void BSOrderedNode::OnVisible(NiCullingProcess&) { std::abort(); }
@@ -9,7 +9,7 @@ void BSOrderedNode::OnVisible(NiCullingProcess&) { std::abort(); }
 namespace {
 struct OrderedStreamIO final : NiBinaryStream
 {
-    unsigned char bytes[102]{};
+    unsigned char bytes[160]{};
     unsigned limit = sizeof(bytes);
 
     OrderedStreamIO()

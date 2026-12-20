@@ -6,7 +6,7 @@
 struct BeamStageConstantRef
 {
     unsigned int unk00, unk04;
-    void* m_08;
+    char* keyHandle; // interned global constant key, borrowed
     unsigned int unk0c, unk10;
     float* transform;
 };
@@ -98,6 +98,12 @@ struct BeamStage : NiMemObject
     void NiD3DTextureStage_SetFilterMode(unsigned int);
     void ReturnToPool();
     void ReleaseConstant();
+    void IncRefCount() { ++m_uiRefCount; }
+    void DecRefCount()
+    {
+        if (--m_uiRefCount == 0)
+            ReturnToPool();
+    }
 };
 #ifndef _WIN64
 static_assert(offsetof(BeamStage, m_uiStage) == 4, "Texture stage index");
@@ -105,6 +111,8 @@ static_assert(offsetof(BeamStage, m_pkTexture) == 8, "Texture binding");
 static_assert(offsetof(BeamStage, m_pTextureState) == 0x10, "Texture state group");
 static_assert(offsetof(BeamStage, m_transform) == 0x1c, "Inline texture transform");
 static_assert(offsetof(BeamStage, m_byte5e) == 0x5e, "Transform switch");
+static_assert(offsetof(BeamStage, m_pConstant) == 0x18, "Indirect texture constant");
+static_assert(offsetof(BeamStageConstantRef, keyHandle) == 0x08, "Constant key");
 static_assert(offsetof(BeamStageConstantRef, transform) == 0x14, "Indirect transform");
 #endif
 
@@ -127,6 +135,7 @@ static_assert(offsetof(BeamStage, m_bPooled) == (sizeof(void*) == 4 ? 0x5f : 0x7
 static_assert(offsetof(BeamStage, m_uiRefCount) == (sizeof(void*) == 4 ? 0x60 : 0x74), "Stage references");
 static_assert(sizeof(BeamStage) == (sizeof(void*) == 4 ? 0x68 : 0x80), "Texture stage");
 
+StageReturn* CreateStageArray(unsigned count);
 void __cdecl AssignStageFromPool(StageReturn*& output);
 void __cdecl ConfigureBeamStage(BeamStage* stage, unsigned int index, unsigned int address,
                                 unsigned int mipFilter, bool anisotropic);
@@ -148,27 +157,4 @@ struct StagePtr
     StagePtr& operator=(const StagePtr&) = delete;
 };
 
-struct StageArray
-{
-    void* m_vtbl;
-    StagePtr* m_pBase;
-    unsigned short m_usMaxSize, m_usSize, m_usESize, m_usGrowBy;
-    void NiD3DPass_SetAtGrow(unsigned int size) throw();
-    void Set(unsigned int index, const StagePtr& obj) throw();
-};
-
-// Prefix of NiD3DPass through m_kStages. Counters stay 32-bit on both targets.
-struct StageSet
-{
-    void* m_vtbl;
-    char m_szName[16];
-    unsigned int m_uiCurrentStage;
-    unsigned int m_uiStageCount;
-    unsigned int m_uiTexturesPerPass;
-    StageArray m_kStages;
-
-    int NiD3DPass_SetStage(unsigned int index, StageReturn* stage);
-};
-
 static_assert(sizeof(StagePtr) == sizeof(void*), "Stage array stride");
-static_assert(offsetof(StageSet, m_kStages) == (sizeof(void*) == 4 ? 0x20 : 0x28), "Pass stages");

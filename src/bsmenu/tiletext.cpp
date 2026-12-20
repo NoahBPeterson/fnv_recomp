@@ -2,6 +2,7 @@
 
 #include "layout_support.h"
 #include "../../include/NiObject.h"
+#include "../../include/NiNode.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/TileText.h"
 #include "../../include/Interface.h"
@@ -394,7 +395,6 @@ struct TextNode
         return NiAtomicIncrement_0040b460(&unk04);
     }
 
-    void UpdateProperties();
     bool SetExtraDataName(TileExtra*);
     bool NiObjectNET_AddExtraData(TileExtra*);
 
@@ -782,7 +782,7 @@ NiNode* TileText::CalculateNode()
 
     reinterpret_cast<NodePtr&>(spModel)->SetCulled(!IsTraitNonZero(0xfa3));
 
-    reinterpret_cast<NodePtr&>(spModel)->UpdateProperties();
+    spModel.m_pObject->NiAVObject::UpdateProperties();
 
     Interface_SetNeedToUpdate(1);
 

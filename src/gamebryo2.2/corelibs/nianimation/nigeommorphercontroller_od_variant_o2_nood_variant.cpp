@@ -9,7 +9,8 @@
 // NiGeomMorpherController: morph-target interpolator management.
 #include "NiRefObject_inline.h"
 #include "nigeommorphercontroller.h"
-#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/StrArr.h"
 
 #include <string.h>
@@ -18,10 +19,8 @@ NiFixedString::operator const char*() const
 {
     return m_kHandle;
 }
-char* NiViewerStrings_NiGetViewerString_Title(char*);
 char* NiGetViewerString_00a7d510(const char*, unsigned int);
 void* NiMalloc(unsigned int);
-extern char* NiGeomMorpherController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3728 (old: DAT_011f3728/g_011f3728)
 extern NiRTTI DAT_011f3e58, DAT_011f3738;
 __forceinline void StrArr::append(char*& value)
 {
@@ -88,7 +87,7 @@ void MorphViewer::NiGeomMorpherController_GetViewerStrings(StrArr* pkStrings)
         unsigned int count;
     } header;
     {
-        header.text = NiViewerStrings_NiGetViewerString_Title(NiGeomMorpherController_ms_RTTI);
+        header.text = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::GeomMorpher.m_pcName);
         pkStrings->append(header.text);
         header.text = NiGetViewerString_00a7d510("NumTargets",
                                    m_spMorphData.m_pObject ? m_spMorphData.m_pObject->m_uiNumTargets : 0);

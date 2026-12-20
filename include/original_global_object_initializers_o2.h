@@ -49,13 +49,6 @@ class GlobalObjectO2_00b8a9e0
     ~GlobalObjectO2_00b8a9e0();
     char storage[4];
 };
-class GlobalObjectO2_00b9fda0
-{
-  public:
-    GlobalObjectO2_00b9fda0();
-    ~GlobalObjectO2_00b9fda0();
-    char storage[4];
-};
 class GlobalObjectO2_00ba3690
 {
   public:
@@ -299,8 +292,6 @@ extern const char g_011f4a04_arg0[];
 extern const char g_011f4a04_arg1[];
 extern const char g_011f4a0c_arg0[];
 extern const char g_011f4a0c_arg1[];
-extern const char g_011f4a18_arg0[];
-extern const char g_011f4a18_arg1[];
 extern const char g_011f4a20_arg0[];
 extern const char g_011f4a20_arg1[];
 extern const char g_011f4a28_arg0[];
@@ -381,7 +372,6 @@ extern const char g_011f5c08_arg0[];
 extern const char g_011f5c08_arg1[];
 extern const char g_011f5d00_arg0[];
 extern const char g_011f5d00_arg1[];
-extern const char g_011f5d08_arg0[];
 extern const char g_011f5d10_arg0[];
 extern const char g_011f5d18_arg0[];
 extern const char g_011f5d18_arg1[];
@@ -394,8 +384,6 @@ extern const char g_011f5e5c_arg0[];
 extern const char g_011f5e5c_arg1[];
 extern const char g_011f5e64_arg0[];
 extern const char g_011f5e64_arg1[];
-extern const char g_011f5e6c_arg0[];
-extern const char g_011f5e6c_arg1[];
 extern const char g_011f5e84_arg0[];
 extern const char g_011f5e84_arg1[];
 extern const char g_011f5e8c_arg0[];
@@ -412,12 +400,8 @@ extern const char g_011f5ec4_arg0[];
 extern const char g_011f5ec4_arg1[];
 extern const char g_011f5ecc_arg0[];
 extern const char g_011f5ecc_arg1[];
-extern const char g_011f5ed8_arg0[];
-extern const char g_011f5ed8_arg1[];
 extern const char g_011f5ee0_arg0[];
 extern const char g_011f5ee0_arg1[];
-extern const char g_011f5ee8_arg0[];
-extern const char g_011f5ee8_arg1[];
 extern const char g_011f5ef0_arg0[];
 extern const char g_011f5ef0_arg1[];
 extern const char g_011f5f04_arg0[];
@@ -426,8 +410,6 @@ extern const char g_011f5f0c_arg0[];
 extern const char g_011f5f0c_arg1[];
 extern const char g_011f5f14_arg0[];
 extern const char g_011f5f14_arg1[];
-extern const char g_011f5f1c_arg0[];
-extern const char g_011f5f1c_arg1[];
 extern const char g_011f5f24_arg0[];
 extern const char g_011f5f24_arg1[];
 extern const char g_011f5f2c_arg0[];
@@ -482,22 +464,12 @@ extern const char g_011fa05c_arg0[];
 extern const char g_011fa05c_arg1[];
 extern const char g_011fa560_arg0[];
 extern const char g_011fa560_arg1[];
-extern const char g_011fed88_arg0[];
-extern const char g_011fed88_arg1[];
-extern const char g_011fedc8_arg0[];
-extern const char g_011fedc8_arg1[];
 extern const char g_011ff0f4_arg0[];
 extern const char g_011ff0f4_arg1[];
-extern const char g_011ff498_arg0[];
-extern const char g_011ff498_arg1[];
-extern const char g_011ff8d8_arg0[];
-extern const char g_011ff8d8_arg1[];
 extern const char g_011ffe3c_arg0[];
 extern const char g_011ffe3c_arg1[];
 extern const char g_01200070_arg0[];
 extern const char g_0120007c_arg0[];
-extern const char g_012003f8_arg0[];
-extern const char g_012003f8_arg1[];
 extern const char g_01200434_arg0[];
 extern const char g_01200434_arg1[];
 extern const char g_0120043c_arg0[];
@@ -508,16 +480,10 @@ extern const char g_0120044c_arg0[];
 extern const char g_0120044c_arg1[];
 extern const char g_01200464_arg0[];
 extern const char g_01200464_arg1[];
-extern const char g_01200508_arg0[];
-extern const char g_01200508_arg1[];
 extern const char g_012005b8_arg0[];
 extern const char g_012005b8_arg1[];
-extern const char g_012005c0_arg0[];
-extern const char g_012005c0_arg1[];
 extern const char g_012005fc_arg0[];
 extern const char g_012005fc_arg1[];
-extern const char g_01200610_arg0[];
-extern const char g_01200610_arg1[];
 extern const char g_01200788_arg0[];
 extern const char g_01200788_arg1[];
 extern const char g_01200790_arg0[];
@@ -530,22 +496,14 @@ extern const char g_012007a8_arg0[];
 extern const char g_012007a8_arg1[];
 extern const char g_012007b0_arg0[];
 extern const char g_012007b0_arg1[];
-extern const char g_012007bc_arg0[];
-extern const char g_012007bc_arg1[];
 extern const char g_012007c8_arg0[];
 extern const char g_012007c8_arg1[];
 extern const char g_012007d8_arg0[];
 extern const char g_012007d8_arg1[];
 extern const char g_012007e0_arg0[];
 extern const char g_012007e0_arg1[];
-extern const char g_01201f20_arg0[];
-extern const char g_01201f20_arg1[];
-extern const char g_01201f5c_arg0[];
-extern const char g_01201f5c_arg1[];
 extern const char g_01201f68_arg0[];
 extern const char g_01201f68_arg1[];
-extern const char g_01201f74_arg0[];
-extern const char g_01201f74_arg1[];
 extern const char g_01201f7c_arg0[];
 extern const char g_01201f7c_arg1[];
 extern const char g_01201f84_arg0[];
@@ -560,28 +518,6 @@ extern const char g_01201fb0_arg0[];
 extern const char g_01201fb0_arg1[];
 extern const char g_01201fb8_arg0[];
 extern const char g_01201fb8_arg1[];
-extern const char g_01201fc8_arg0[];
-extern const char g_01201fc8_arg1[];
-extern const char g_01201fd8_arg0[];
-extern const char g_01201fd8_arg1[];
-extern const char g_01202040_arg0[];
-extern const char g_01202040_arg1[];
-extern const char g_012021b8_arg0[];
-extern const char g_012021b8_arg1[];
-extern const char g_01202228_arg0[];
-extern const char g_01202228_arg1[];
-extern const char g_012022b4_arg0[];
-extern const char g_012022b4_arg1[];
-extern const char g_01202328_arg0[];
-extern const char g_01202328_arg1[];
-extern const char g_01202330_arg0[];
-extern const char g_01202330_arg1[];
-extern const char g_0120233c_arg0[];
-extern const char g_0120233c_arg1[];
-extern const char g_01202348_arg0[];
-extern const char g_01202348_arg1[];
-extern const char g_012023c8_arg0[];
-extern const char g_012023c8_arg1[];
 extern const char g_012023d0_arg0[];
 extern const char g_012023e8_arg0[];
 extern const char g_012023e8_arg1[];
@@ -2068,8 +2004,6 @@ extern const char g_0126ee50_arg0[];
 extern const char g_0126ee50_arg7[];
 extern const char g_0126f0f0_arg0[];
 extern const char g_0126f0f0_arg1[];
-extern const char g_0126f554_arg0[];
-extern const char g_0126f554_arg1[];
 extern const char g_0126f59c_arg0[];
 extern const char g_0126f5a4_arg0[];
 extern const char g_0126f5a4_arg1[];
@@ -2089,10 +2023,6 @@ extern const char g_0126f5e8_arg0[];
 extern const char g_0126f5e8_arg1[];
 extern const char g_0126f5f0_arg0[];
 extern const char g_0126f5f0_arg1[];
-extern const char g_0126f754_arg0[];
-extern const char g_0126f754_arg1[];
-extern const char g_0126f75c_arg0[];
-extern const char g_0126f75c_arg1[];
 extern const char g_0126f7c4_arg0[];
 extern const char g_0126f9a4_arg0[];
 extern const char g_0126f9a4_arg1[];
@@ -2102,12 +2032,8 @@ extern const char g_0126f9b4_arg0[];
 extern const char g_0126f9b4_arg1[];
 extern const char g_0126f9d0_arg0[];
 extern const char g_0126f9d0_arg1[];
-extern const char g_0126f9d8_arg0[];
-extern const char g_0126f9d8_arg1[];
 extern const char g_0126f9e8_arg0[];
 extern const char g_0126f9e8_arg1[];
-extern const char g_0126f9f0_arg0[];
-extern const char g_0126f9f0_arg1[];
 extern const char g_0126f9f8_arg0[];
 extern const char g_0126f9f8_arg1[];
 extern const char g_0126fa40_arg0[];
@@ -2228,12 +2154,10 @@ extern GlobalObjectO2_00a7b610 g_011f4758;
 extern GlobalObjectO2_00a7b610 g_011f4884;
 extern GlobalObjectO2_00a7b610 g_011f4988;
 extern GlobalObjectO2_00a7b610 g_011f4990;
-extern GlobalObjectO2_00a7b610 NiTexturingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f49a4 (old: DAT_011f49a4/g_011f49a4/g_kTexturingPropertyRTTI)
 extern GlobalObjectO2_00a7b610 g_011f49d8;
 extern GlobalObjectO2_00a7b610 g_011f49e4;
 extern GlobalObjectO2_00a7b610 NiDefaultAVObjectPalette_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4a04 (old: DAT_011f4a04/g_011f4a04/resetPaletteRTTI)
 extern GlobalObjectO2_00a7b610 g_011f4a0c;
-extern GlobalObjectO2_00a7b610 g_011f4a18;
 extern GlobalObjectO2_00a7b610 g_011f4a20;
 extern GlobalObjectO2_00a7b610 g_011f4a28;
 extern GlobalObjectO2_00a7b610 g_011f4a30;
@@ -2274,7 +2198,6 @@ extern GlobalObjectO2_00a7b610 g_011f5b88;
 extern GlobalObjectO2_00a7b610 g_011f5b90;
 extern GlobalObjectO2_00a7b610 NiPalette_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5c08 (old: g_011f5c08)
 extern GlobalObjectO2_00a7b610 g_011f5d00;
-extern GlobalObjectO2_00a7b610 g_011f5d08;
 extern GlobalObjectO2_00a7b610 g_011f5d10;
 extern GlobalObjectO2_00a7b610 g_011f5d18;
 extern GlobalObjectO2_00a7b610 g_011f5d20;
@@ -2282,7 +2205,6 @@ extern GlobalObjectO2_00a7b610 g_011f5e38;
 extern GlobalObjectO2_00a7b610 NiScreenGeometryData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5e54 (old: DAT_011f5e54/g_011f5e54)
 extern GlobalObjectO2_00a7b610 g_011f5e5c;
 extern GlobalObjectO2_00a7b610 g_011f5e64;
-extern GlobalObjectO2_00a7b610 NiScreenSpaceCamera_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5e6c (old: g_011f5e6c)
 extern GlobalObjectO2_00a7b610 NiVectorExtraData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5e84 (old: g_011f5e84)
 extern GlobalObjectO2_00a7b610 g_011f5e8c;
 extern GlobalObjectO2_00a7b610 NiTextureEffect_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5e94 (old: g_011f5e94)
@@ -2291,14 +2213,11 @@ extern GlobalObjectO2_00a7b610 g_011f5eb4;
 extern GlobalObjectO2_00a7b610 NiStringsExtraData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ebc (old: g_011f5ebc)
 extern GlobalObjectO2_00a7b610 NiSpotLight_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ec4 (old: g_011f5ec4)
 extern GlobalObjectO2_00a7b610 NiSpecularProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ecc (old: DAT_011f5ecc/g_011f5ecc)
-extern GlobalObjectO2_00a7b610 NiSortAdjustNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ed8 (old: g_011f5ed8)
 extern GlobalObjectO2_00a7b610 g_011f5ee0;
-extern GlobalObjectO2_00a7b610 NiScreenLODData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ee8 (old: g_011f5ee8)
 extern GlobalObjectO2_00a7b610 g_011f5ef0;
 extern GlobalObjectO2_00a7b610 g_011f5f04;
 extern GlobalObjectO2_00a7b610 NiParticleMeshesData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5f0c (old: DAT_011f5f0c/g_011f5f0c)
 extern GlobalObjectO2_00a7b610 NiParticleMeshes_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5f14 (old: g_011f5f14)
-extern GlobalObjectO2_00a7b610 NiLODNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5f1c (old: g_011f5f1c)
 extern GlobalObjectO2_00a7b610 g_011f5f24;
 extern GlobalObjectO2_00a7b610 g_011f5f2c;
 extern GlobalObjectO2_00a7b610 g_011f5f34;
@@ -2330,42 +2249,29 @@ extern GlobalObjectO2_00a7b610 BSShaderAccumulator_ms_RTTI; // src: XBOX_RETAIL_
 extern GlobalObjectO2_00a7b610 g_011fa010;
 extern GlobalObjectO2_00a7b610 g_011fa018;
 extern GlobalObjectO2_00a7b610 BSShaderNoLightingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fa05c (old: g_011fa05c/g_kFalloffRTTI)
-extern GlobalObjectO2_00b9fda0 g_011fa310;
 extern GlobalObjectO2_00a7b610 g_011fa560;
-extern GlobalObjectO2_00a7b610 g_011fed88;
-extern GlobalObjectO2_00a7b610 BSShaderBloodSplatter_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fedc8 (old: g_011fedc8)
 extern GlobalObjectO2_00a7b610 BSShaderBloodSplatterProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011ff0f4 (old: DAT_011ff0f4/g_011ff0f4)
-extern GlobalObjectO2_00a7b610 WaterShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011ff498 (old: g_011ff498)
-extern GlobalObjectO2_00a7b610 SkyShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011ff8d8 (old: g_011ff8d8)
 extern GlobalObjectO2_00a7b610 g_011ffe3c;
 extern GlobalObjectO2_0045cfe0 g_01200070;
 extern GlobalObjectO2_0045cfe0 g_0120007c;
 extern GlobalObjectO2_00ba3690 g_01200088;
-extern GlobalObjectO2_00a7b610 ParticleShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012003f8 (old: g_012003f8)
 extern GlobalObjectO2_00a7b610 ParticleShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01200434 (old: g_01200434)
 extern GlobalObjectO2_00a7b610 SpeedTreeBillboardShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0120043c (old: DAT_0120043c/g_0120043c)
 extern GlobalObjectO2_00a7b610 g_01200444;
 extern GlobalObjectO2_00a7b610 BSShaderTextureSet_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0120044c (old: g_0120044c)
 extern GlobalObjectO2_00a7b610 g_01200464;
-extern GlobalObjectO2_00a7b610 TallGrassShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01200508 (old: DAT_01200508/g_01200508)
 extern GlobalObjectO2_00a7b610 SkyShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012005b8 (old: DAT_012005b8/g_012005b8)
-extern GlobalObjectO2_00a7b610 g_012005c0;
 extern GlobalObjectO2_00a7b610 PrecipitationShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012005fc (old: DAT_012005fc/g_012005fc)
-extern GlobalObjectO2_00a7b610 SpeedTreeLeafShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01200610 (old: DAT_01200610/g_01200610)
 extern GlobalObjectO2_00a7b610 g_01200788;
 extern GlobalObjectO2_00a7b610 g_01200790;
 extern GlobalObjectO2_00a7b610 g_01200798;
 extern GlobalObjectO2_00a7b610 g_012007a0;
 extern GlobalObjectO2_00a7b610 GeometryDecalShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007a8 (old: DAT_012007a8/g_012007a8)
 extern GlobalObjectO2_00a7b610 g_012007b0;
-extern GlobalObjectO2_00a7b610 BSDistantTreeShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007bc (old: g_012007bc)
 extern GlobalObjectO2_00a7b610 BSDistantTreeShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007c8 (old: g_012007c8/g_target_00bb7200)
 extern GlobalObjectO2_00a7b610 TileShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007d8 (old: DAT_012007d8/g_012007d8)
 extern GlobalObjectO2_00a7b610 BSFogProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012007e0 (old: gSetting/g_012007e0)
-extern GlobalObjectO2_00a7b610 Lighting30Shader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f20 (old: g_01201f20)
-extern GlobalObjectO2_00a7b610 BoltShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f5c (old: g_01201f5c)
 extern GlobalObjectO2_00a7b610 BoltShaderProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f68 (old: g_01201f68/g_target_00bc1f90)
-extern GlobalObjectO2_00a7b610 BSClearZNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f74 (old: g_01201f74)
 extern GlobalObjectO2_00a7b610 BSFadeNodeCuller_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f7c (old: g_01201f7c)
 extern GlobalObjectO2_00a7b610 BSOrderedNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f84 (old: DAT_01201f84/g_01201f84)
 extern GlobalObjectO2_00a7b610 g_01201f90;
@@ -2373,17 +2279,6 @@ extern GlobalObjectO2_00a7b610 BSRefractionFirePeriodController_ms_RTTI; // src:
 extern GlobalObjectO2_00a7b610 g_01201fa8;
 extern GlobalObjectO2_00a7b610 g_01201fb0;
 extern GlobalObjectO2_00a7b610 g_01201fb8;
-extern GlobalObjectO2_00a7b610 BeamShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201fc8 (old: DAT_01201fc8/g_01201fc8)
-extern GlobalObjectO2_00a7b610 VolumetricFogShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201fd8 (old: g_01201fd8/g_target_00bc5440)
-extern GlobalObjectO2_00a7b610 BSShaderNoLighting_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202040 (old: g_01202040)
-extern GlobalObjectO2_00a7b610 TileShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012021b8 (old: g_012021b8)
-extern GlobalObjectO2_00a7b610 GeometryDecalShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202228 (old: DAT_01202228/g_01202228)
-extern GlobalObjectO2_00a7b610 ParallaxShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012022b4 (old: DAT_012022b4/g_012022b4)
-extern GlobalObjectO2_00a7b610 g_01202328;
-extern GlobalObjectO2_00a7b610 HairShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202330 (old: g_01202330)
-extern GlobalObjectO2_00a7b610 SpeedTreeFrondShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0120233c (old: DAT_0120233c/g_0120233c)
-extern GlobalObjectO2_00a7b610 SpeedTreeBranchShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01202348 (old: DAT_01202348/g_01202348)
-extern GlobalObjectO2_00a7b610 DistantLODShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012023c8 (old: g_012023c8)
 extern GlobalObjectO2_004de2f0 g_012023d0;
 extern GlobalObjectO2_00a7b610 BSCubeMapCamera_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012023e8 (old: DAT_012023e8/g_012023e8)
 extern GlobalObjectO2_00b8a9e0 g_01202410;
@@ -2980,7 +2875,6 @@ extern GlobalObjectO2_00d472a0 g_0126edf0;
 extern GlobalObjectO2_00d472a0 g_0126ee20;
 extern GlobalObjectO2_00d472a0 g_0126ee50;
 extern GlobalObjectO2_00a7b610 g_0126f0f0;
-extern GlobalObjectO2_00a7b610 g_0126f554;
 extern GlobalObjectO2_00a7b610 g_0126f59c;
 extern GlobalObjectO2_00a7b610 g_0126f5a4;
 extern GlobalObjectO2_00a7b610 g_0126f5ac;
@@ -2991,16 +2885,12 @@ extern GlobalObjectO2_00a7b610 g_0126f5d8;
 extern GlobalObjectO2_00a7b610 g_0126f5e0;
 extern GlobalObjectO2_00a7b610 g_0126f5e8;
 extern GlobalObjectO2_00a7b610 g_0126f5f0;
-extern GlobalObjectO2_00a7b610 g_0126f754;
-extern GlobalObjectO2_00a7b610 g_0126f75c;
 extern GlobalObjectO2_00a7b610 NiD3DShaderConstantMap_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126f7c4 (old: g_0126f7c4)
 extern GlobalObjectO2_00a7b610 g_0126f9a4;
 extern GlobalObjectO2_00a7b610 g_0126f9ac;
 extern GlobalObjectO2_00a7b610 g_0126f9b4;
 extern GlobalObjectO2_00a7b610 NiD3DController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126f9d0 (old: g_0126f9d0)
-extern GlobalObjectO2_00a7b610 g_0126f9d8;
 extern GlobalObjectO2_00a7b610 g_0126f9e8;
-extern GlobalObjectO2_00a7b610 g_0126f9f0;
 extern GlobalObjectO2_00a7b610 g_0126f9f8;
 extern GlobalObjectO2_00a7b610 NiD3DHLSLPixelShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126fa40 (old: DAT_0126fa40/g_0126fa40)
 extern GlobalObjectO2_00a7b610 NiD3DHLSLVertexShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126fa48 (old: DAT_0126fa48/g_0126fa48)

@@ -19,6 +19,8 @@ class NiScreenElementsData : public NiTriShapeData
     virtual void SaveBinary(NiStream&);
     virtual bool IsEqual(NiObject*) const;
     virtual void GetViewerStrings(NiViewerStringsArray*);
+    // PC slot 40 points to the shared return at 0x00a29680.
+    void CalculateNormals() override {}
 
     void NiScreenElementsData_UpdateBound();
     bool Insert(int, int, int);

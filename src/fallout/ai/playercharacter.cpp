@@ -50,6 +50,7 @@ class OSGlobals;
 #include "../../../include/GO.h"
 #include "../../../include/MagicProjectile.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiPoint3Unitize.h"
 // In-class bodies of the former Point stand-in.
 inline NiPoint3 NiPoint3::operator-() const
 {
@@ -96,6 +97,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/Bound.h"
 #include "../../../include/ImageSpaceModifierInstance.h"
 #include "../../../include/NiBound.h"
+#include "../../../include/BSShaderAccumulator.h"
 #include "../../../include/Script.h"
 #include "../../../include/Setting.h"
 #include "../../../include/SettingT_GameSettingCollection_.h"
@@ -113,6 +115,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/DialoguePackage.h"
 #include "../../../include/InventoryStackRecord.h"
 #include "../../../include/NiAVObject.h"
+#include "../../../include/bhkForceController.h"
 #include "../../../include/NiObjectNET.h"
 #include "../../../include/NiTimeController.h"
 #include "../../../include/PathingLocation.h"
@@ -138,6 +141,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/InventoryChanges.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/NiRTTI.h"
+#include "../../../include/NiControllerTypes.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/RecursiveSpinLock.h"
 #include "../../../include/Sky.h"
@@ -7044,7 +7048,6 @@ struct MatchNode
     void SetRotate_0043fa80(const MatchMatrix*);
     void NiAVObject_SetTranslate(const MatchPoint*);
     void NiAVObject_Update(MatchUpdate&);
-    void UpdateProperties();
     void ClearCanopyShadowMaskTexture();
 };
 struct MatchWorld;
@@ -7171,10 +7174,6 @@ struct MatchScene
 {
     void ShadowSceneNode_ProcessQueuedLights();
 };
-struct MatchCtx
-{
-    void BSShaderAccumulator_ClearAllBoundVolumes();
-};
 struct MatchController
 {
     void bhkRigidBody_SetNiPosition(const MatchPoint*);
@@ -7212,7 +7211,6 @@ extern "C"
     MatchNode* __fastcall BSSceneGraph_GetCameraRoot(MatchNode*);
     float __cdecl NiCos(float);
     float __cdecl NiSin_005c53d0(float);
-    MatchCtx* __cdecl BSShaderManager_GetAccumulator();
     MatchScene* __cdecl FUN_00450b80(int);
     float __cdecl FUN_00408840(float);
     void __cdecl NI2HK(MatchVector*, const MatchPoint*);
@@ -8421,13 +8419,12 @@ void MatchPlayer::PlayerCharacter_PositionPlayer(MatchPoint position, float rise
     BSSceneGraph_GetCameraRoot(Main_GetWorldSceneGraph())->NiAVObject_SetTranslate(&position);
     MatchUpdate update(0.0f, false, false);
     BSSceneGraph_GetCameraRoot(Main_GetWorldSceneGraph())->NiAVObject_Update(update);
-    DAT_011dea10->GetHavokWorldObjectCountInSceneGraph_0084e3a0()->UpdateProperties();
+    reinterpret_cast<NiAVObject*>(DAT_011dea10->GetHavokWorldObjectCountInSceneGraph_0084e3a0())->UpdateProperties();
     BSAudio_QInstance()->PositionListener(position);
     BSAudio_QInstance()->OrientListener(MatchPoint(NiSin_005c53d0(GetAngle(0)), NiCos(GetAngle(0)), 0.0f), DAT_011a9484);
     PlayerCharacter_CheckForQuestTargetUpdate(this);
-    MatchCtx* ctx = BSShaderManager_GetAccumulator();
-    if (ctx)
-        ctx->BSShaderAccumulator_ClearAllBoundVolumes();
+    if (auto* accumulator = BSShaderManager::GetAccumulator())
+        accumulator->ClearAllBoundVolumes();
     if (pointer694.Modelloader_GetReferencedThis())
     {
         Interface_GetPipboy()->ReInitialize();
@@ -17574,7 +17571,6 @@ struct V117
     V117& operator*=(float);            // 0x439180
     V117 operator*(float) const;        // 0x45bb20
     float FUN_00457990();
-    void Unitize_004a0c10();
     float DotProduct(const V117&);
 };
 struct M117
@@ -19031,7 +19027,7 @@ void Obj117::PlayerCharacter_UpdateCamera(bool force, bool skip)
     float fov3 = atanf(camera1->FUN_0045bbe0().y) / camera1->Projectile_GetDistanceMoved();
     float scale18 = 1.0f - fov3 / 8.0;
     direction42 = camera1->FUN_0045bba0();
-    direction42.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(direction42.x, direction42.y, direction42.z);
     float dot24 = lastDirection.DotProduct(direction42);
     if (distance3 > 64.0 || dot24 < scale18 || force)
     {
@@ -25648,14 +25644,10 @@ struct xAV
     virtual void v63();
     virtual void v64();
     virtual void AttachChild65(xNode*);
-    void Fa5c050();
     xAV* CloneObject(xCloning&);
-    void Fa5c000(xNode*);
     void RemoveProperty(int);
-    void Fa5a040();
     void F440460(const xPoint3*);
     void F43fa80(const xMat&);
-    xNode* GetObject3D();
     unsigned int GetChildCount();
     void F663050(bool);
     void SetAppCulled(bool);
@@ -25719,7 +25711,6 @@ xFixedStr* x951930();
 xFixedStr* x8d3f70();
 xFixedStr* x8d3f80();
 xFixedStr* x499b70();
-void xcb9650(void*);
 void x499160(xNode*);
 int x40df90();
 void RecursiveSetPropertyFadeAlpha(xNode*, float);
@@ -26271,22 +26262,23 @@ xNode* FUN_00950c20_cls::PlayerCharacter_CloneInventory3D(bool abFlag)
         x951910(true);
         xg_FP.F974c30();
         xg_FP.F974420(0.0f);
-        xcb9650(F1d0());
-        xcb9650(GetNode(false));
+        bhkForceController_RemoveForce(static_cast<NiAVObject*>(F1d0()));
+        bhkForceController_RemoveForce(reinterpret_cast<NiAVObject*>(GetNode(false)));
         qqtISP = GetNode(false);
-        xGO qrEZrs(qqtISP->GetObject3D());
-        qqtISP->Fa5c050();
+        auto* inventoryRoot = reinterpret_cast<NiAVObject*>(qqtISP);
+        NiPointer<NiTimeController> savedControllers(inventoryRoot->GetControllers());
+        inventoryRoot->RemoveAllControllers();
         xCloning qSVM(1.0f);
         qArxcFu = qqtISP->CloneObject(qSVM);
         qMBds = qArxcFu ? qArxcFu->IsSceneNode() : 0;
         if (qMBds)
             x450b80(1)->Fb5f150(qMBds, 0);
-        qqtISP->Fa5c000(qrEZrs);
+        inventoryRoot->SetControllers(savedControllers.m_pObject);
         m_69c = qArxcFu ? qArxcFu->IsSceneNode() : 0;
-        m_69c->Fa5c050();
+        reinterpret_cast<NiAVObject*>(m_69c.operator->())->RemoveAllControllers();
         x499160(m_69c);
         m_69c->RemoveProperty(x40df90());
-        m_69c->Fa5a040();
+        reinterpret_cast<NiAVObject*>(m_69c.operator->())->UpdateProperties();
         RecursiveSetPropertyFadeAlpha(m_69c, 1.0f);
         F951940(m_69c);
         m_69c->F440460(&xg_Zero);
@@ -26432,12 +26424,11 @@ NiFixedString* __cdecl FixedStrings_GetHeadMeshExp()
 
 namespace fnv_00951940 {
 bool NiObject_IsKindOf(const NiRTTI*, NiObject*);
-extern const NiRTTI _g_011f36ec;
 struct FUN_00951940_Class
 {
     void PlayerCharacter_RecursiveReadyInventoryNode(NiNode*);
 };
-// Calls ReplaceControllers for controllers failing FUN_0043b300, clears the collision object, then un-culls each child and recurses on its GetCollisionObject.
+// Remove controllers that fail the type check before recursing into child nodes.
 // @fnv 0x00951940
 // src: COMMUNITY 0x00951940
 // pdb: PlayerCharacter::RecursiveReadyInventoryNode | PlayerCharacter.obj | retail, upstream name already matches, high
@@ -26451,8 +26442,8 @@ void FUN_00951940_Class::PlayerCharacter_RecursiveReadyInventoryNode(NiNode* apN
     while (controller)
     {
         NiTimeController* next = controller->GetNext();
-        if (!NiObject_IsKindOf(&_g_011f36ec, controller))
-            apNode->ReplaceControllers(controller);
+        if (!NiObject_IsKindOf(&NiControllerTypes::Transform, controller))
+            apNode->RemoveController(controller);
         controller = next;
     }
     apNode->AssignCollisionObject(0);
@@ -44645,7 +44636,7 @@ void AimPlayer::PlayerCharacter_ApplyAutoAimActor(AimObject* apProjectile, AimOb
             if (radius == 0.0)
                 radius = 16.0f;
             radius *= FUN_00476b70(DAT_011cf0bc.Setting_Float_00403e20(), DAT_011cf438.Setting_Float_00403e20());
-            float distance4 = delta3.FUN_00457990();
+            float distance4 = delta3.ComputeMagnitude();
             float range24 = NiSqrt_004579e0(radius * radius + distance4 * distance4);
             float angle = FUN_00476b70(0.0f, 6.2831854820251465f);
             noiseYaw = FUN_004e4470(angle) * (radius / range24);
@@ -44686,7 +44677,7 @@ void AimPlayer::PlayerCharacter_ApplyAutoAimActor(AimObject* apProjectile, AimOb
         {
             if (apProjectile->FUN_00401170() == 62)
             {
-                float minimum = sqrt_004019b0(delta3.FUN_00457990() * CombatUtilities_GetWorldGravity());
+                float minimum = sqrt_004019b0(delta3.ComputeMagnitude() * CombatUtilities_GetWorldGravity());
                 float maximum3 = apProjectile->Projectile_GetSpeed() * 1.25;
                 float travelTime = 0.0f;
                 for (int pass = 1; travelTime == 0.0 && pass < 2; ++pass)
@@ -53815,7 +53806,6 @@ struct V3
     float x, y, z;
     V3();
     V3(float, float, float);
-    void Unitize_004a0c10();
     float Length();
     V3 operator*(float) const;
     V3 operator+(const V3&) const;
@@ -54746,7 +54736,7 @@ bool Player::PlayerCharacter_GetDropPoint(Bound* apObject, V3* aPoint, bool abAl
         if (index != 0)
         {
             offset.z = 0.0f;
-            offset.Unitize_004a0c10();
+            FnvMath::UnitizeComponents(offset.x, offset.y, offset.z);
             float turn = (index - 1) * (DAT_0101ff48 / attempts);
             Mat alternate;
             alternate.FUN_004a0c90(turn);
@@ -54822,7 +54812,6 @@ struct InputPoint
     float x, y, z;
     InputPoint();
     InputPoint(float, float, float);
-    void Unitize_004a0c10();
     void ScaleComponents(float);
 };
 struct InputMatrix
@@ -56297,7 +56286,7 @@ void InputPlayer::PlayerCharacter_UpdateFlyCamera(float afDelta, bool abFreezeTi
         if (!FUN_0050d4a0())
         {
             forward_33.z = 0.0f;
-            forward_33.Unitize_004a0c10();
+            FnvMath::UnitizeComponents(forward_33.x, forward_33.y, forward_33.z);
         }
         else
             view7.NiMatrix3_GetCol(0, right7);

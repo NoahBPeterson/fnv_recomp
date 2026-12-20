@@ -5,19 +5,22 @@
 #include "nipoint3_decls.h"
 
 // @fnv 0x00457990
-// pdb: NiUnitRandom | Precipitation.obj | retail, call graph, low
+// The PC rounds the sum to float, takes the double CRT sqrt via
+// 004579E0 -> 004019B0 -> 004019D0, then returns a float.
 float NiPoint3::ComputeMagnitude() const
 {
-    return NiSqrt_004579e0(x * x + y * y + z * z);
+    const double dx = x, dy = y, dz = z;
+    const float squaredLength = static_cast<float>(dx * dx + dy * dy + dz * dz);
+    return static_cast<float>(std::sqrt(static_cast<double>(squaredLength)));
 }
 
 // @fnv 0x00457910
 // pdb: NiPoint3::UnitizeGetLength | TES.obj | debug, call graph, medium
 // pdb locals: v2, v1, v3
-float NiPoint3::GetLengthSquared()
+float NiPoint3::UnitizeGetLength()
 {
     float fScaleMultiplier = static_cast<const NiPoint3*>(this)->ComputeMagnitude();
-    if (fScaleMultiplier > DAT_01017cf8)
+    if (fScaleMultiplier > FnvMath::wideZeroTolerance)
     {
         float fInvLength = 1.0f / fScaleMultiplier;
         x *= fInvLength;
@@ -32,23 +35,6 @@ float NiPoint3::GetLengthSquared()
         fScaleMultiplier = 0.0f;
     }
     return fScaleMultiplier;
-}
-
-// @fnv 0x0053d1a0
-// pdb: NiPoint3::UnitCross | TESLand.obj | debug, call graph, high
-// pdb params: pt
-// pdb locals: fMul, cross, fLength
-NiPoint3 NiPoint3::CrossProduct(const NiPoint3& pt) const
-{
-    NiPoint3 kCross(
-        y * pt.z - z * pt.y,
-        z * pt.x - x * pt.z,
-        x * pt.y - y * pt.x);
-    float fScaleMultiplier = static_cast<const NiPoint3&>(kCross).ComputeMagnitude();
-    if (fScaleMultiplier > DAT_01017cf8)
-        return kCross.ProcessAndReturnValue_0053d280(fScaleMultiplier);
-    else
-        return NiPoint3(0.0f, 0.0f, 0.0f);
 }
 
 #pragma optimize("gty", on)

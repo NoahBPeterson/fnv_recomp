@@ -6,7 +6,7 @@
 #include "BSSimpleArray.h"
 #include "NiAVObject.h"
 #include "NiPoint3.h"
-#include "NiPoint3.h"
+#include "NiBound.h"
 #include "NiPlane.h"
 #include "NiFrustumPlanes.h"
 
@@ -77,14 +77,20 @@ public:
 
     ShadowSceneLight();
     virtual ~ShadowSceneLight();
+    void SetLight(NiLight* light);
     void ClearShadowObjects();
     void AddObject(NiAVObject* apAVObject);
     void ParseObjectAddFrustum(NiAVObject* apObject);
     void ParseObjectAddRadius(NiAVObject* apObject);
     void AddGeometry(NiTriBasedGeom* geometry);
+    void InsertUnusedFence();
+    void RemoveUnusedGeom();
+    void RemoveTriGeom(NiTriBasedGeom* geom, void* position);
     bool TestSphereFrustum(NiPoint3* sphere);
-    bool BoundWithinLightRadius(NiPoint3* apBound, NiLight* light, float afRadiusScale);
+    bool BoundWithinLightRadius(const NiBound& bound, NiLight* light, float radiusScale);
     bool TestSphereFrustum(const NiSphere& sphere);
     float ComputeLightAttenuation(NiPoint3 point, NiLight* light);
-    float GetLuminanceToBound(int apBound);
+    float GetLuminanceToBound(const NiBound& bound);
 };
+
+extern ShadowSceneLight g_011fa310; // lighting property list marker

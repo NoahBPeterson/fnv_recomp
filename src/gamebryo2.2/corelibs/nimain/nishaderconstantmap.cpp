@@ -116,7 +116,7 @@ extern "C" char* strchr(char*, int);
 extern "C" int isdigit(int);
 extern "C" char* strtok_s(char*, const char*, char**);
 long FUN_00eca6d3(const char*);
-int NiStricmp(const char*, const char*);
+#include "../../../../include/NiStringCompare.h"
 
 // @fnv 0x00a9c2a0
 // pdb: NiShaderConstantMap::_SDMInit | NiShaderConstantMap.obj | retail, unique string literal, high
@@ -906,36 +906,8 @@ NiShaderAttributeDesc_AttributeType __cdecl GetAttributeTypeForMapping(unsigned 
     }
 }
 
-// @fnv 0x00a9bd60
-// src: COMMUNITY 0x00a9bd60
-unsigned int __stdcall NiShaderConstantMap_AddEntryAlt(const char*, unsigned int, unsigned int, const char*)
-{
-    return 0x30;
-}
+#include "../../../../include/NiShaderConstantMapBase.inl"
 
-// @fnv 0x00a9bd70
-// src: COMMUNITY 0x00a9bd70
-int __stdcall NiShaderConstantMap_AddEntry(int a, int b, int c, int d, int e, int f, int g, int h, int i, int j)
-{
-    return 0x30;
-}
-
-// @fnv 0x00a9bd80
-// src: COMMUNITY 0x00a9bd80
-int __stdcall NiShaderConstantMap_AddOperatorEntry(int a, int b, int c, int d, int e, int f)
-{
-    return 0x30;
-}
-
-// @fnv 0x00a9bd90
-// src: COMMUNITY 0x00a9bd90
-unsigned int __stdcall NiShaderConstantMap_AddObjectEntry(const char* pszKey, unsigned int uiShaderRegister, const char* pszVariableName,
-                                    unsigned int uiObjectIndex, int eObjectType)
-{
-    return 0x30;
-}
-
-extern int __cdecl _NiStricmp(const char*, const char*);
 
 // Searches the shader constant map table for a case-insensitive name match and writes the matching entry's ID to uiMappingID, returning true if found.
 // @fnv 0x00a9c0e0
@@ -950,7 +922,7 @@ bool __cdecl LookupShaderConstantMapping(const char* pcName, unsigned int* uiMap
     for (uiIndex = 0; uiIndex < NiShaderConstantMap::ms_uiConstantMapEntryCount; ++uiIndex)
     {
         pkMapping = &NiShaderConstantMap::ms_pkConstantMap[uiIndex];
-        if (_NiStricmp(pkMapping->m_kConstantName, pcName) == 0)
+        if (NiStricmp(pkMapping->m_kConstantName, pcName) == 0)
         {
             *uiMappingID = pkMapping->m_uiConstantID;
             return true;

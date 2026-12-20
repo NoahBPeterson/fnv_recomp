@@ -3368,7 +3368,7 @@ int State057::UpdateDirection(Actor* actor, unsigned direction)
     else if (!active && direction == 0)
     {
         NiPoint3 f = position.SubtractIntoVector(*(NiPoint3*)((const Actor*)actor)->GetPos());
-        if (f.FUN_00457990() < *DAT_011cf968.Setting_Float_00403e20())
+        if (f.ComputeMagnitude() < *DAT_011cf968.Setting_Float_00403e20())
             return 4;
     }
     position = *(NiPoint3*)((const Actor*)actor)->GetPos();

@@ -9,6 +9,7 @@
 #include "tesscriptfunctions_layout_support.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiProperty.h"
+#include "../../include/NiPoint3Unitize.h"
 #include "../../include/StrArr.h"
 // The layout support header already defines these shared template layouts.
 #define FNV64_BSSIMPLELIST_DEFINED
@@ -62,7 +63,6 @@ class NiPoint3C4
     NiPoint3C4& operator+=(const NiPoint3C4& kPt);
     NiPoint3C4& operator-=(const NiPoint3C4& kPt);
     NiPoint3C4& operator*=(float fScale);
-    void Unitize();
     float x;
     float y;
     float z;
@@ -729,7 +729,7 @@ RefC4* __cdecl PlaceAtMe(RefC4* pkRef, TESForm* pkForm, int iCount, int iDistanc
                     if (kQuery.m_kHit.GetFlag().IsHit())
                     {
                         NiPoint3C4 kDelta = kEnd - kStart;
-                        kDelta.Unitize();
+                        FnvMath::UnitizeComponents(kDelta.x, kDelta.y, kDelta.z);
                         kPos = kEnd - kDelta * pkBound->GetRadius();
                     }
                     else

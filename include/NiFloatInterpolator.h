@@ -8,13 +8,16 @@
 class NiFloatInterpolator : public NiKeyBasedInterpolator
 {
   public:
+    static NiObject* __cdecl CreateObject();
     NiFloatInterpolator();
     NiFloatInterpolator(NiFloatData* pkFloatData);
     virtual ~NiFloatInterpolator();
     NiFloatInterpolator& operator=(const NiFloatInterpolator&);
 
-    virtual void DeleteThis();
-    virtual void LoadBinary(NiStream& kStream);
+    void LoadBinary(NiStream& kStream) override;
+    bool RegisterStreamables(NiStream& kStream) override;
+    void SaveBinary(NiStream& kStream) override;
+    bool IsFloatValueSupported() const override;
     virtual bool UpdateFloat(float time, NiObjectNET* target, float& result);
     virtual void Collapse();
 

@@ -1,3 +1,6 @@
+#include "../../../../include/NiShaderError.h"
+#include "../../../../include/NiObject.h"
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/Vec4.h"
 
 // Effects_nid3dshaderconstantmap: local type (was include/Effects.h, which had no evidence of one real class); its methods are 0x00405c00 EffectItemList::GetEffectScore, 0x004065e0 EffectItemList::GetAssociatedSkill
@@ -83,8 +86,12 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
     return NiPoint3(scalar * point.x, scalar * point.y, scalar * point.z);
 }
 #include "../../../../include/NiD3DShaderConstantMap.h"
+#include "../../../../include/NiStringCompare.h"
+#include "../../../../include/NiShaderConstantRelease.h"
+#include "../../../../include/NiShaderEntryArray.h"
 #include "../../../../include/NiShaderConstantMapEntry.h"
 #include "../../../../include/NiTexture.h"
+#include "../../../../include/NiTextureTransform.h"
 #include "../../../../include/NiTransform.h"
 
 __forceinline NiTransform::NiTransform() {}
@@ -258,56 +265,20 @@ template <class T> __declspec(nothrow) __forceinline NiPointer<T>& NiPointer<T>:
     }
     return *this;
 }
-template <class T> class ShaderConstantEntryArray
-{
-  public:
-    void* v;
-    T* data;
-    __forceinline T& GetAt(unsigned int i)
-    {
-        return data[i];
-    }
-    unsigned short capacity, size, count, grow;
-    __declspec(noalias) __declspec(nothrow) void SetAt(unsigned int, const T& __restrict) throw();
-};
-
-
-extern NiPoint3 DAT_011f474c;
+#include "../../../../include/NiCameraOrigin.h"
 
 #include "../../../../include/NiColor.h"
 // 0x00e82b40 passes four-float shader constants to the matrix/vector helpers, not Havok vectors.
 struct ShaderFloat4View_00e82b40 { float x, y, z, w; };
+
+void __stdcall CompactEnabledEntries(NiShaderEntryArray*);
+
 // @fnv 0x00e87200
 void NiD3DShaderConstantMap::ResetShaderConstantMap()
 {
-    ClearShaderConstantEntries(&m_aspEntries);
-    ClearShaderConstantEntries(&m_aspDefinedEntries);
+    CompactEnabledEntries(&m_aspEntries);
+    CompactEnabledEntries(&m_aspDefinedEntries);
 }
-// @fnv 0x00b71a40
-// pdb: NiXenonFragmentShader::CreateShaderDeclaration | NiXenonFragmentShader.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiD3DUtility::GetD3DFromNi
-// pdb params: uiMaxStreamEntryCount, uiStreamCount
-// pdb locals: pkDecl
-void BuildTransformMatrix(float* afOutMatrix, const NiMatrix3& r, const NiPoint3& atTranslation, float afScale)
-{
-    afOutMatrix[0] = r.m_pEntry[0][0] * afScale;
-    afOutMatrix[1] = r.m_pEntry[1][0] * afScale;
-    afOutMatrix[2] = r.m_pEntry[2][0] * afScale;
-    afOutMatrix[3] = 0;
-    afOutMatrix[4] = r.m_pEntry[0][1] * afScale;
-    afOutMatrix[5] = r.m_pEntry[1][1] * afScale;
-    afOutMatrix[6] = r.m_pEntry[2][1] * afScale;
-    afOutMatrix[7] = 0;
-    afOutMatrix[8] = r.m_pEntry[0][2] * afScale;
-    afOutMatrix[9] = r.m_pEntry[1][2] * afScale;
-    afOutMatrix[10] = r.m_pEntry[2][2] * afScale;
-    afOutMatrix[11] = 0;
-    afOutMatrix[12] = atTranslation.x - DAT_011f474c.x;
-    afOutMatrix[13] = atTranslation.y - DAT_011f474c.y;
-    afOutMatrix[14] = atTranslation.z - DAT_011f474c.z;
-    afOutMatrix[15] = 1;
-}
-
 // @fnv 0x00e826d0
 unsigned int NiD3DShaderConstantMap::ConfigureShaderConstantMap(
     NiD3DShaderProgram* program, NiGeometry* geometry, const NiSkinInstance* skin,
@@ -317,21 +288,21 @@ unsigned int NiD3DShaderConstantMap::ConfigureShaderConstantMap(
 {
     m_pkLastShaderProgram = program;
     bool success = true;
-    unsigned int n = m_aspDefinedEntries.size;
+    unsigned int n = m_aspDefinedEntries.m_usSize;
     for (unsigned int i = 0; i < n;)
     {
-        NiShaderConstantMapEntry* e = m_aspDefinedEntries.GetAt(i++);
-        if (!e || !*(bool*)&e->m_bEnabled || (e->m_uiShaderRegister == ~0u && !(unsigned int)e->m_kVariableName.m_kHandle))
+        NiShaderConstantMapEntry* e = m_aspDefinedEntries.m_pBase[i++].m_pObject;
+        if (!e || static_cast<unsigned char>(e->m_bEnabled) == 0 || (e->m_uiShaderRegister == ~0u && !(unsigned int)e->m_kVariableName.m_kHandle))
             continue;
         if ((e->m_uiFlags & 0xf0000000) == 0x20000000 &&
             vfn_8c(program, e, geometry, skin, partition, buffer, property, effects, transform, bound, pass))
             success = false;
     }
-    unsigned int uiEntryCount = m_aspEntries.size;
+    unsigned int uiEntryCount = m_aspEntries.m_usSize;
     for (unsigned int i = 0; i < uiEntryCount;)
     {
-        NiShaderConstantMapEntry* e = m_aspEntries.GetAt(i++);
-        if (!e || !*(bool*)&e->m_bEnabled)
+        NiShaderConstantMapEntry* e = m_aspEntries.m_pBase[i++].m_pObject;
+        if (!e || static_cast<unsigned char>(e->m_bEnabled) == 0)
             continue;
         unsigned int index = e->m_uiShaderRegister;
         if (index == ~0u && !(unsigned int)e->m_kVariableName.m_kHandle)
@@ -400,24 +371,22 @@ GlobalObjectO2_00a7b610* __cdecl NiD3DShaderConstantMap_GetRTTI()
     return &NiD3DShaderConstantMap_ms_RTTI;
 }
 
-void __fastcall UpdateMatrix(void*);
 // @fnv 0x00bc5c20
 // src: COMMUNITY 0x00bc5c20
 // pdb: NiTextureTransform::GetMatrix | NiD3DShaderConstantMap.obj | debug, upstream name already matches, high
 char* __fastcall NiTextureTransform_GetMatrix(char* self)
 {
-    if (self[0x1c])
-        UpdateMatrix(self);
-    return self + 0x20;
+    auto& transform = *reinterpret_cast<TextureMapTransform*>(self);
+    return reinterpret_cast<char*>(&transform.GetMatrix());
 }
 
 // @fnv 0x00e826c0
 // src: COMMUNITY 0x00e826c0
 // pdb: NiD3DShaderConstantMap::GetEntryAtIndex | NiD3DShaderConstantMap.obj | debug, upstream name already matches, high
 // pdb params: uiIndex
-void* __fastcall NiD3DShaderConstantMap_GetEntryAtIndex(char* self, int unused, unsigned int i)
+NiShaderConstantMapEntry* NiD3DShaderConstantMap::GetEntryAtIndex(unsigned int i)
 {
-    return (*(void***)(self + 0x10))[i];
+    return m_aspEntries.m_pBase[i].m_pObject;
 }
 
 extern unsigned char DAT_011f5fb4[];
@@ -508,73 +477,22 @@ unsigned int __stdcall NiD3DShaderConstantMap_SetConstantConstant(FUN_00e84b60_p
 }
 
 
-struct RMap
-{
-    virtual void Slot0();
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual void Slot3();
-    virtual void Slot4();
-    virtual void Slot5();
-    virtual void Slot6();
-    virtual void Slot7();
-    virtual void Slot8();
-    virtual void Slot9();
-    virtual void Slot10();
-    virtual void Slot11();
-    virtual void Slot12();
-    virtual void Slot13();
-    virtual void Slot14();
-    virtual void Slot15();
-    virtual void Slot16();
-    virtual void Slot17();
-    virtual void Slot18();
-    virtual void Slot19();
-    virtual void Slot20();
-    virtual void Slot21();
-    virtual void Slot22();
-    virtual void Slot23();
-    virtual void Slot24();
-    virtual void Slot25();
-    virtual void Slot26();
-    virtual void Slot27();
-    virtual void Slot28();
-    virtual void Slot29();
-    virtual void Slot30();
-    virtual unsigned int LookupSequenceByKey(const char*);
-    char pad[0xc];
-    NiShaderConstantMapEntry** entries;
-    char pad2[0x20];
-    volatile unsigned int status;
-};
-void __cdecl NiShaderFactory_ReleaseGlobalShaderConstant(char**);
-struct RArr
-{
-    void NiTObjectArray_NiShaderConstantMapEntry_SetAt(unsigned int, void*);
-};
 // @fnv 0x00e87010
-unsigned int __fastcall LookupAndReleaseEntry(RMap* self, int unused, const char* name)
+unsigned int NiD3DShaderConstantMap::RemoveEntry(const char* name)
 {
-    unsigned int idx = self->LookupSequenceByKey(name);
-    if (idx != 0xFFFFFFFF)
+    const unsigned int index = LookupSequenceByKey(name);
+    if (index == ~0u)
+        return m_eLastError = 0x10;
+
+    NiShaderConstantMapEntry* entry = m_aspEntries.m_pBase[index].m_pObject;
+    if (entry && (entry->m_uiFlags & 0xf0000000) == 0x40000000)
     {
-        char* pKey;
-        NiShaderConstantMapEntry* e = self->entries[idx];
-        if (e && (e->m_uiFlags & 0xf0000000) == 0x40000000)
-        {
-            if (e->m_kKey.m_kHandle != NiGlobalStringTable::ms_pcEmptyString)
-                InterlockedIncrement((long*)(e->m_kKey.m_kHandle - 8));
-            pKey = e->m_kKey.m_kHandle;
-            NiShaderFactory_ReleaseGlobalShaderConstant(&pKey);
-            if (pKey != NiGlobalStringTable::ms_pcEmptyString)
-                InterlockedDecrement((long*)(pKey - 8));
-        }
-        pKey = 0;
-        ((RArr*)((char*)self + 0xc))->NiTObjectArray_NiShaderConstantMapEntry_SetAt(idx, &pKey);
-        return self->status;
+        NiFixedString key(entry->m_kKey);
+        NiShaderFactory_ReleaseGlobalShaderConstant(&key);
     }
-    self->status = 0x10;
-    return self->status;
+    const NiShaderEntryPtr empty;
+    m_aspEntries.SetAt(index, empty);
+    return m_eLastError;
 }
 
 // @fnv 0x00a9bbf0
@@ -707,19 +625,6 @@ unsigned int __cdecl NiShaderConstantMap_LookUpPredefinedMappingType_(unsigned i
     default:
         return 0;
     }
-}
-
-extern long DAT_011f4400;
-struct FUN_00a9beb0
-{
-    unsigned int a, b;
-    virtual ~FUN_00a9beb0();
-    static void operator delete(void* p, unsigned int n);
-};
-// @fnv 0x00a9beb0
-FUN_00a9beb0::~FUN_00a9beb0()
-{
-    InterlockedDecrement(&DAT_011f4400);
 }
 
 extern "C" char DAT_010f003c;
@@ -1041,7 +946,6 @@ struct FUN_00e821e0_shell : public NiD3DShaderConstantMap
 void* NiMalloc(unsigned int);
 void NiFree(void*);
 extern unsigned int DAT_011f5fc4[];
-bool __cdecl NiShaderFactory_RegisterGlobalShaderConstant(const NiFixedString&, unsigned int, unsigned int, const void*) throw();
 
 struct ScmMapS
 {
@@ -1224,113 +1128,42 @@ unsigned int Map311::AddEntry(const char* name, unsigned int index, const char* 
     return error;
 }
 
-int __cdecl FUN_00aa1360(unsigned int s1, int s2);
+#ifndef _WIN64
+using ShaderEntryArrayLayout = NiTObjectArray<NiPointer<NiShaderConstantMapEntry>>;
+static_assert(offsetof(NiD3DShaderConstantMap, m_aspEntries) == 0x0c, "ordinary constants");
+static_assert(offsetof(NiD3DShaderConstantMap, m_aspDefinedEntries) == 0x1c, "defined constants");
+static_assert(offsetof(ShaderEntryArrayLayout, m_pBase) == 4, "constant storage");
+static_assert(offsetof(ShaderEntryArrayLayout, m_usSize) == 0xa, "constant search extent");
+static_assert(offsetof(NiShaderConstantMapEntry, m_kKey) == 0xc, "constant name");
+#endif
 
-class FUN_00e82640_Obj
+static unsigned int FindShaderEntryIndex(
+    const NiTObjectArray<NiPointer<NiShaderConstantMapEntry>>& entries, const char* name)
 {
-  public:
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    NiShaderConstantMapEntry** unk10;
-    unsigned short unk14;
-    unsigned short unk16;
-    int unk18;
-    int unk1C;
-    NiShaderConstantMapEntry** unk20;
-    unsigned short unk24;
-    unsigned short unk26;
-
-    NiShaderConstantMapEntry* __thiscall FindEntry(unsigned int name);
-};
-
-// Searches two entry arrays by name using FUN_00aa1360 and returns the matching entry, or 0 if not found.
-// @fnv 0x00e82640
-NiShaderConstantMapEntry* __thiscall FUN_00e82640_Obj::FindEntry(unsigned int name)
-{
-    unsigned int count;
-    unsigned int index;
-    NiShaderConstantMapEntry* entry;
-    int result;
-    int value;
-
-    count = unk26;
-    index = 0;
-    if (index < count)
+    for (unsigned int i = 0; i < entries.m_usSize; ++i)
     {
-        do
-        {
-            entry = unk20[index];
-            if (entry != 0)
-            {
-                value = (int)entry->m_kKey.m_kHandle;
-                result = FUN_00aa1360(name, value);
-                if (result == 0)
-                {
-                    goto found;
-                }
-            }
-            ++index;
-        } while (index < count);
+        auto* entry = entries.m_pBase[i].m_pObject;
+        if (entry && NiStricmp(name, entry->m_kKey.m_kHandle) == 0)
+            return i;
     }
-
-    count = unk16;
-    index = 0;
-    if (index < count)
-    {
-        do
-        {
-            entry = unk10[index];
-            if (entry != 0)
-            {
-                value = (int)entry->m_kKey.m_kHandle;
-                result = FUN_00aa1360(name, value);
-                if (result == 0)
-                {
-                    goto found;
-                }
-            }
-            ++index;
-        } while (index < count);
-    }
-
-    return 0;
-found:
-    return entry;
+    return ~0u;
 }
 
-unsigned int __cdecl FUN_00aa1360(const char* s1, const char* s2);
-
-class FUN_00e82960_cls
+// @fnv 0x00e82640
+NiShaderConstantMapEntry* NiD3DShaderConstantMap::GetEntry(const char* name)
 {
-  public:
-    char unk00[0x10];
-    NiShaderConstantMapEntry** entries;
-    char unk14[2];
-    unsigned short count;
-
-    unsigned int FindEntryIndex(const char* name);
-};
+    // Defined constants take precedence. Both arrays retain ownership.
+    unsigned int i = FindShaderEntryIndex(m_aspDefinedEntries, name);
+    if (i != ~0u)
+        return m_aspDefinedEntries.m_pBase[i].m_pObject;
+    i = FindShaderEntryIndex(m_aspEntries, name);
+    return i == ~0u ? nullptr : m_aspEntries.m_pBase[i].m_pObject;
+}
 
 // @fnv 0x00e82960
-unsigned int FUN_00e82960_cls::FindEntryIndex(const char* name)
+unsigned int NiD3DShaderConstantMap::LookupSequenceByKey(const char* name)
 {
-    unsigned int n = count;
-    unsigned int i = 0;
-    for (i = 0; i < n; i++)
-    {
-        NiShaderConstantMapEntry* e = entries[i];
-        if (e != 0)
-        {
-            const char* key = e->m_kKey.m_kHandle;
-            if (FUN_00aa1360(name, key) == 0)
-            {
-                return i;
-            }
-        }
-    }
-    return 0xffffffff;
+    return FindShaderEntryIndex(m_aspEntries, name);
 }
 
 namespace fnv_00e829b0 {
@@ -2141,10 +1974,6 @@ class NiMatrix3_ext : public NiMatrix3
     NiPoint3* FUN_004b4500(NiPoint3*, const NiPoint3&) const;
 };
 
-struct NiRTTI;
-extern const NiRTTI DAT_011f4a98;
-bool __cdecl NiObject_IsKindOf(const NiRTTI*, void*);
-void __cdecl FUN_00b71a40(float* d, const NiMatrix3& r, const NiPoint3& t, float s);
 void __cdecl NiD3DUtility_GetD3DFromNi_(float* d, const char* t);
 extern const NiPoint3 DAT_011f426c;
 
@@ -2617,7 +2446,7 @@ bool __cdecl FillLightConstantData(void* apConstantData, unsigned int uiConstant
                 point.x = (float)(apTargetLight->m_kWorldLocation.x * -1048576.0);
                 point.y = (float)(apTargetLight->m_kWorldLocation.y * -1048576.0);
                 point.z = (float)(apTargetLight->m_kWorldLocation.z * -1048576.0);
-                FUN_00b71a40((float*)&work.identity, apTargetLight->m_kWorldSpaceTransform.m_Rotate, point, apTargetLight->m_kWorldSpaceTransform.m_fScale);
+                BuildTransformMatrix((float*)&work.identity, apTargetLight->m_kWorldSpaceTransform.m_Rotate, point, apTargetLight->m_kWorldSpaceTransform.m_fScale);
             }
             else
             {
@@ -2690,7 +2519,7 @@ bool __cdecl FillLightConstantData(void* apConstantData, unsigned int uiConstant
         float* fData = (float*)apConstantData;
         if (apTargetLight)
         {
-            if (NiObject_IsKindOf(&DAT_011f4a98, apTargetLight))
+            if (reinterpret_cast<const NiObject*>(apTargetLight)->IsKindOfType(&NiSceneTypes::PointLight))
             {
                 fData[0] = apTargetLight->m_kWorldLocation.x;
                 fData[1] = apTargetLight->m_kWorldLocation.y;
@@ -2717,7 +2546,7 @@ bool __cdecl FillLightConstantData(void* apConstantData, unsigned int uiConstant
         {
             work.matrix.m[0][3] = work.matrix.m[1][3] = work.matrix.m[2][3] = 0.0f;
             work.matrix.m[3][3] = 1.0f;
-            FUN_00b71a40((float*)&work.matrix, apTargetLight->m_kLightRotate, DAT_011f426c, 1.0f);
+            BuildTransformMatrix((float*)&work.matrix, apTargetLight->m_kLightRotate, DAT_011f426c, 1.0f);
             CopyMatrix(apConstantData, &work.matrix);
             return true;
         }
@@ -2729,7 +2558,7 @@ bool __cdecl FillLightConstantData(void* apConstantData, unsigned int uiConstant
         {
             work.matrix.m[0][3] = work.matrix.m[1][3] = work.matrix.m[2][3] = 0.0f;
             work.matrix.m[3][3] = 1.0f;
-            FUN_00b71a40((float*)&work.matrix,
+            BuildTransformMatrix((float*)&work.matrix,
                          *((NiMatrix3_ext*)&kWorld.m_Rotate)
                               ->FUN_004768c0(&work.inverseEffectRotation.Get())
                               ->FUN_0043f8d0(&work.modelEffectRotation.Get(), apTargetLight->m_kLightRotate),
@@ -2870,7 +2699,7 @@ bool __cdecl FillLightConstantData(void* apConstantData, unsigned int uiConstant
         {
             work.matrix.m[0][3] = work.matrix.m[1][3] = work.matrix.m[2][3] = 0.0f;
             work.matrix.m[3][3] = 1.0f;
-            FUN_00b71a40((float*)&work.matrix, apTargetLight->m_kLightRotate, apTargetLight->m_kWorldDirection, 1.0f);
+            BuildTransformMatrix((float*)&work.matrix, apTargetLight->m_kLightRotate, apTargetLight->m_kWorldDirection, 1.0f);
             CopyMatrix(apConstantData, &work.matrix);
             return true;
         }
@@ -2885,7 +2714,7 @@ bool __cdecl FillLightConstantData(void* apConstantData, unsigned int uiConstant
             kWorld.FUN_004b4880(work.inverse.Get());
             point = apTargetLight->m_kWorldDirection;
             CopyPoint24(point, *work.inverse.Get().ComputeValue_00524c40(&work.modelWorldDirection, point));
-            FUN_00b71a40((float*)&work.matrix,
+            BuildTransformMatrix((float*)&work.matrix,
                          *((NiMatrix3_ext*)&kWorld.m_Rotate)
                               ->FUN_004768c0(&work.inverseWorldRotation.Get())
                               ->FUN_0043f8d0(&work.modelWorldRotation.Get(), apTargetLight->m_kLightRotate),
@@ -3199,118 +3028,64 @@ int SCConstantMap::NiD3DShaderConstantMap_SetupAttributeConstantValue(unsigned i
     return 0;
 }
 
-typedef NiPointer<NiShaderConstantMapEntry> S_00e86f40_Ptr;
-struct S_00e86f40_Arr
-{
-    void* unk00;
-    S_00e86f40_Ptr* m_pBase;
-    unsigned short m_usMaxSize;
-    unsigned short m_usESize;
-    unsigned short m_usElementCount;
-    unsigned short m_usGrowBy;
-    void NiTObjectArray_NiShaderConstantMapEntry_SetAt(unsigned int i, const S_00e86f40_Ptr& e);
-};
-
 // @fnv 0x00e86f40
-// src: COMMUNITY 0x00e86f40
-void S_00e86f40_Arr::NiTObjectArray_NiShaderConstantMapEntry_SetAt(unsigned int uiIndex, const S_00e86f40_Ptr& e)
+template<> void NiShaderEntryArray::SetAt(unsigned int index, const NiShaderEntryPtr& entry)
 {
-    static const S_00e86f40_Ptr kEmpty;
-    if (uiIndex >= m_usESize)
+    static const NiShaderEntryPtr empty;
+    const bool occupied = entry.m_pObject != empty.m_pObject;
+    if (index >= m_usSize)
     {
-        m_usESize = (unsigned short)(uiIndex + 1);
-        if (e.m_pObject != kEmpty.m_pObject)
-        {
-            m_usElementCount++;
-        }
+        m_usSize = static_cast<unsigned short>(index + 1);
+        if (occupied)
+            ++m_usESize;
     }
-    else if (e.m_pObject != kEmpty.m_pObject)
-    {
-        if (m_pBase[uiIndex].m_pObject == kEmpty.m_pObject)
-        {
-            m_usElementCount++;
-        }
-    }
-    else
-    {
-        if (m_pBase[uiIndex].m_pObject != kEmpty.m_pObject)
-        {
-            m_usElementCount--;
-        }
-    }
-    m_pBase[uiIndex] = e;
+    else if (occupied && m_pBase[index].m_pObject == empty.m_pObject)
+        ++m_usESize;
+    else if (!occupied && m_pBase[index].m_pObject != empty.m_pObject)
+        --m_usESize;
+    m_pBase[index] = entry;
 }
 
-typedef NiPointer<NiShaderConstantMapEntry> NiShaderConstantMapEntryPtr;
-
-struct ShaderEntryArray : ShaderConstantEntryArray<NiShaderConstantMapEntryPtr>
-{
-    __declspec(nothrow) void NiTObjectArray_NiShaderConstantMapEntry_SetAt(unsigned int uiIndex, const NiShaderConstantMapEntryPtr& element) throw();
-};
-
-// src: COMMUNITY 0x00e86f40
-void ShaderEntryArray::NiTObjectArray_NiShaderConstantMapEntry_SetAt(unsigned int uiIndex, const NiShaderConstantMapEntryPtr& element) throw()
-{
-    static NiShaderConstantMapEntryPtr s_spNull;
-    if (uiIndex >= size)
-    {
-        size = (unsigned short)(uiIndex + 1);
-        if (element != s_spNull)
-            ++count;
-    }
-    else if (element != s_spNull)
-    {
-        if (data[uiIndex] == s_spNull)
-            ++count;
-    }
-    else if (data[uiIndex] != s_spNull)
-    {
-        --count;
-    }
-    data[uiIndex] = element;
-}
-
-// Moves enabled shader constant map entries to the front of the array, leaving disabled entries at the end.
+// Preserve enabled order. The displaced disabled entries need not remain ordered.
 // @fnv 0x00e870c0
-void __stdcall CompactEnabledEntries(ShaderEntryArray* pkArray)
+void __stdcall CompactEnabledEntries(NiShaderEntryArray* entries)
 {
-    NiShaderConstantMapEntryPtr spEntry;
-    unsigned int uiSize = pkArray->size;
-    unsigned int uiFirstDisabled = ~0u;
-    if (uiSize <= 1)
+    const unsigned int size = entries->m_usSize;
+    if (size <= 1)
         return;
-    for (unsigned int uiIndex = 0; uiIndex < uiSize; ++uiIndex)
+
+    NiShaderEntryPtr current;
+    unsigned int firstDisabled = ~0u;
+    for (unsigned int i = 0; i < size; ++i)
     {
-        spEntry = pkArray->GetAt(uiIndex);
-        if (!spEntry)
+        current = entries->m_pBase[i];
+        if (!current.m_pObject)
             continue;
-        if (*(bool*)&spEntry.m_pObject->m_bEnabled == true)
+        if (static_cast<unsigned char>(current.m_pObject->m_bEnabled) != 1)
         {
-            if (uiFirstDisabled < uiIndex)
-            {
-                pkArray->NiTObjectArray_NiShaderConstantMapEntry_SetAt(uiIndex, pkArray->GetAt(uiFirstDisabled));
-                pkArray->NiTObjectArray_NiShaderConstantMapEntry_SetAt(uiFirstDisabled, spEntry);
-                ++uiFirstDisabled;
-                while (uiFirstDisabled < uiSize)
-                {
-                    spEntry = pkArray->GetAt(uiFirstDisabled);
-                    if (!*(bool*)&spEntry.m_pObject->m_bEnabled)
-                        break;
-                    ++uiFirstDisabled;
-                }
-                if (uiFirstDisabled >= uiSize)
-                    return;
-            }
+            if (firstDisabled > i)
+                firstDisabled = i;
+            continue;
         }
-        else if (uiFirstDisabled > uiIndex)
+        if (firstDisabled >= i)
+            continue;
+
+        // Keep the enabled entry alive while replacing its original slot.
+        entries->SetAt(i, entries->m_pBase[firstDisabled]);
+        entries->SetAt(firstDisabled, current);
+        while (++firstDisabled < size)
         {
-            uiFirstDisabled = uiIndex;
+            current = entries->m_pBase[firstDisabled];
+            // PC 00E871AA assumes populated slots in this inner scan.
+            if (static_cast<unsigned char>(current.m_pObject->m_bEnabled) == 0)
+                break;
         }
+        if (firstDisabled >= size)
+            return;
     }
 }
 
 extern unsigned int DAT_011f5fc4[];
-int __cdecl NiShaderFactory_ReportError(int, int, const char*, ...);
 
 struct FUN_00e87220_shell
 {
@@ -3541,10 +3316,8 @@ struct Skin
 
 extern const char* DAT_011bf65c;
 extern NiPoint3 DAT_011f4998;
-extern unsigned int DAT_011f5f6c;
 struct Light
 {
-    void* FUN_00653290(const unsigned int*);
 };
 struct LightValue
 {
@@ -4852,7 +4625,7 @@ unsigned int ConstantMap::NiD3DShaderConstantMap_SetDefinedConstant(Program* pkS
                     link = link->next;
                     if (light)
                     {
-                        LightValue* lv = (LightValue*)light->FUN_00653290(&DAT_011f5f6c);
+                        LightValue* lv = reinterpret_cast<LightValue*>(reinterpret_cast<NiObject*>(light)->DynamicCast(&NiSceneTypes::AmbientLight));
                         if (lv)
                         {
                             float brightness = lv->brightness;
@@ -5736,15 +5509,13 @@ struct Light
 class LightObject
 {
   public:
-    Light* FUN_00653290(const void*);
-    static __forceinline Light* Cast(const void* type, LightObject* object)
+    static __forceinline Light* Cast(const NiRTTI* type, LightObject* object)
     {
         if (!object)
             return 0;
-        return object->FUN_00653290(type);
+        return reinterpret_cast<Light*>(reinterpret_cast<NiObject*>(object)->DynamicCast(type));
     }
 };
-extern const void* g_011f5f6c;
 class PointExt : public NiPoint3
 {
   public:
@@ -6316,7 +6087,7 @@ unsigned int ConstantMapView::NiD3DShaderConstantMap_SetupDefinedConstantValue(u
             EffectLink* iter = pkEffects->Head();
             while (iter)
             {
-                Light* light = LightObject::Cast(&g_011f5f6c, reinterpret_cast<LightObject*>(pkEffects->Next(iter)));
+                Light* light = LightObject::Cast(&NiSceneTypes::AmbientLight, reinterpret_cast<LightObject*>(pkEffects->Next(iter)));
                 if (light && light->enabled)
                 {
                     NiPoint3 point;

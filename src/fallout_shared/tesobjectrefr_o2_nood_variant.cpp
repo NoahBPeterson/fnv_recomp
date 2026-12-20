@@ -116,11 +116,6 @@ void bhkViewerObject_tesobjectrefr_o2_nood_variant::bhkShapePhantom_GetViewerStr
 
 namespace fnv_00cb3650 {
 
-struct InitArgs
-{
-    float time;
-    char flag0, flag1, flag2, flag3, flag4;
-};
 extern const char g_012683c8_arg0[];
 void __cdecl HK2NI_00624b10(void*, void*);
 void __cdecl FUN_00458620(void*, void*);
@@ -232,14 +227,8 @@ void Owner::bhkRigidBodyT_CreateDisplayGeometry(ArgObj* apNode)
         {
             body = new NiNode(0);
             apNode->Vdc(body, 1);
-            InitArgs ia;
-            ia.time = 0.0f;
-            ia.flag0 = 0;
-            ia.flag1 = 0;
-            ia.flag2 = 0;
-            ia.flag3 = 0;
-            ia.flag4 = 0;
-            body->Update(*reinterpret_cast<const NiUpdateData*>(&ia));
+            NiUpdateData update(0.0f, false, false);
+            body->Update(update);
         }
     }
     else

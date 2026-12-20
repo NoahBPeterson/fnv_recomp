@@ -4,54 +4,18 @@
 
 // src/gamebryo2.2/corelibs/nimain/bssegmentedtrishape.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/bssegmentedtrishape.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
-extern "C" void* BSSegmentedTriShape_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5b40 (old: g_011f5b40)
-void* __cdecl BSSegmentedTriShape_GetRTTI();
-void __cdecl FinalizeEntries();
-void __cdecl FUN_00a745c0();
-void __cdecl BSSegmentedTriShape_RenderImmediate();
-struct FUN_00a86ff0_shell
-{
-    void SetEntryActive(unsigned int index);
-};
+#include "../../../../include/BGSTerrainNode.h"
+#include "../../../../include/TES.h"
+#include "fnv_setting_globals.h"
 
-struct PointerSource
-{
-    int FUN_0059bb30();
-    int FUN_0045cd60();
-};
-extern PointerSource* g_011dea10;
-
-struct ScreenSize
-{
-    int* Setting_Int();
-};
-extern ScreenSize g_011c63cc;
-
-struct HitRect
-{
-    int unk00;
-    int extent;
-    short left;
-    short top;
-    bool BGSTerrainNode_CheckIntersectsLoadedRange();
-};
+extern TES* g_TES;
 
 // @fnv 0x006fede0
-// src: COMMUNITY 0x006fede0
-// pdb: BGSTerrainNode::UpdateWaterVisibility | BGSTerrainNode.obj | retail, object-file run extension, low
-// pdb note: debug build links it to BGSTerrainNode::CheckIntersectsLoadedRange
-// pdb params: apWater, abDebugOutput
-// pdb locals: psegments, pactualWorld, x, y, pcell, isegment, icellx, icelly
-bool HitRect::BGSTerrainNode_CheckIntersectsLoadedRange()
+bool BGSTerrainNode::BGSTerrainNode_CheckIntersectsLoadedRange()
 {
-    int y;
-    int x;
-    x = g_011dea10->FUN_0059bb30() - (int)((unsigned int)*g_011c63cc.Setting_Int() >> 1);
-    y = g_011dea10->FUN_0045cd60() - (int)((unsigned int)*g_011c63cc.Setting_Int() >> 1);
-    if (x + *g_011c63cc.Setting_Int() >= left && x <= left + extent && y + *g_011c63cc.Setting_Int() >= top &&
-        y <= top + extent)
-    {
-        return true;
-    }
-    return false;
+    // PC performs wrapping dword arithmetic followed by signed inclusive comparisons.
+    const int x = static_cast<int>(g_TES->iCurrentGridX - (g_011c63cc.GetUInt() >> 1));
+    const int y = static_cast<int>(g_TES->iCurrentGridY - (g_011c63cc.GetUInt() >> 1));
+    return static_cast<int>(x + g_011c63cc.GetUInt()) >= m_sX && x <= static_cast<int>(m_sX + iLevel) &&
+           static_cast<int>(y + g_011c63cc.GetUInt()) >= m_sY && y <= static_cast<int>(m_sY + iLevel);
 }

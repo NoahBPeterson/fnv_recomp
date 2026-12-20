@@ -15,6 +15,8 @@ BATCH = 'src/bsshader/bsbatchrenderer.cpp'
 ACCUM = 'src/bsshader/bsshaderaccumulator.cpp'
 BOUND = 'src/gamebryo2.2/corelibs/nimain/nibound.cpp'
 CORE = 'src/bscore/bslist_h_unit.cpp'
+SHADER = 'src/bsshader/bsshaderproperty.cpp'
+GEOMETRY = 'include/NiGeometryBound.inl'
 
 
 def fixture(sources):
@@ -32,12 +34,18 @@ def fixture(sources):
     tls, = re.findall(r'^thread_local unsigned BSBatchRendererIndex\s*=\s*0;', accum, re.M)
     bound, = re.findall(r'^NiBound::NiBound\(\) = default;', read(BOUND), re.M)
     fallback, = re.findall(r'^NiBound DAT_011f4288;', read(BOUND), re.M)
-    # Keep the actual list, pass and geometry types. Isolate only the camera,
-    # accumulator and renderer state from their unrelated constructors/vtables.
+    # Keep the actual list and pass types and the native bound lookup. Isolate
+    # camera, geometry, accumulator and renderer records from the graphics device.
     fields = part(header, '    int iGroupingAlphas;', '    BSBatchRenderer(unsigned int')
     return '\n'.join([
         bound, fallback, tls,
-        part(renderer, 'struct SortGeom\n', '// @fnv 0x00b98b20'),
+        selected_bodies(sources, {GEOMETRY: ('inline const NiBound& NiGeometry::GetBoundingVolume()',)}),
+        part(read('include/BSShaderProperty.h'), 'class BSShaderProperty::ShaderPassEntry\n', '// A property'),
+        'namespace BSBatchPass { using RenderPass = BSShaderProperty::ShaderPassEntry; }',
+        selected_bodies(sources, {SHADER: ('BSShaderProperty::ShaderPassEntry::ShaderPassEntry(',)}),
+        part(renderer, 'using BatchPassNode = ', '#if !defined(_WIN64)'),
+        'namespace {',
+        part(renderer, 'bool sortByClosestPoint;', 'int __cdecl CompareSortPassesByDepth('),
         part(header, 'class NiTPointerList_BSBatchRenderer__GeometryGroup___\n', '// pdb: class BSBatchRenderer,'),
         'struct BSBatchRenderer { unsigned char beforeGrouping[0x34];',
         fields,
@@ -46,7 +54,8 @@ def fixture(sources):
         '    void ClearAllGroups(int) { std::abort(); }',  # No child renderers in this test.
         '};',
         '#pragma pack(push, 4)',
-        part(private, 'class BSBatchRenderer__PassList\n', '#pragma pack(pop)'),
+        '#include "BSBatchPassList.h"',
+        part(private, 'class BSBatchRenderer__GeometryGroup\n', '#pragma pack(pop)'),
         '#pragma pack(pop)',
         '#include "bsbatchrenderer_pass_list.inl"',
         part(renderer, 'class NiTListItem_BSBatchRenderer__GeometryGroup___\n', '// @fnv 0x00b9aec0'),
@@ -55,10 +64,14 @@ def fixture(sources):
             'BSBatchRenderer__GeometryGroup::~BSBatchRenderer__GeometryGroup(',
             'void BSBatchRenderer::AddSortedGroup(', 'void BSBatchRenderer::ReleaseGeometryGroups(',
             'void BSBatchRenderer::ClearAlphaLists(',
+            'int __cdecl CompareSortPassesByDepth(const void* apA',
+            'void BSBatchRenderer__PassList::SortList(',
+            'void BSBatchRenderer::SortAlphaPasses(',
             'float BSBatchRenderer::ComputeAlphaDepth(',
         )}),
         selected_bodies(sources, {ACCUM: (
             'void BSShaderAccumulator::StartGroupingAlphas(', 'void BSShaderAccumulator::StopGroupingAlphas(',
+            'void BSShaderAccumulator::SortAlphaPasses(',
             'void BSShaderAccumulator::RenderAlphaGeometry(',
         )}),
     ])
@@ -67,7 +80,7 @@ def fixture(sources):
 def run():
     cl, env = find_msvc('x86')
     sources = OUT / 'fixture'
-    for path in (BATCH, ACCUM, BOUND, CORE, 'include/BSBatchRenderer.h',
+    for path in (BATCH, ACCUM, BOUND, CORE, SHADER, GEOMETRY, 'include/BSShaderProperty.h', 'include/BSBatchRenderer.h',
                  'include/NiFixedString.h', 'include/NiGlobalStringTable.h',
                  'include/NiTPointerAllocator.h', 'include/NiLayoutCheck.h',
                  'src/bsshader/bsbatchrenderer_private.h',

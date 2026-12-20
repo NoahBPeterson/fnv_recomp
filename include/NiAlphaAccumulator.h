@@ -2,6 +2,8 @@
 
 #include "NiBackToFrontAccumulator.h"
 
+class NiRenderer;
+
 // pdb: class NiAlphaAccumulator, size 0x34, bases: NiBackToFrontAccumulator, 3 members
 class NiAlphaAccumulator : public NiBackToFrontAccumulator
 {
@@ -29,6 +31,8 @@ class NiAlphaAccumulator : public NiBackToFrontAccumulator
     bool GetSortByClosestPoint();
     void SetInterfaceSort(bool bInterfaceSort);
     NiAlphaAccumulator& operator=(const NiAlphaAccumulator&);
+
+    void RegisterGeometry(NiGeometry* geometry, NiRenderer* renderer);
 
     bool m_bObserveNoSortHint;
     bool m_bSortByClosestPoint;

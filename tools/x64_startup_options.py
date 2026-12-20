@@ -216,6 +216,8 @@ def port_option_callbacks(source):
         'iNumSettings': 'ItemUpdateArray|count|ui20|uiNumStates|uiNumValues',
     }
     for address, func in CHANGES.items():
+        if func == 'SettingsMenu_TextureSize':
+            continue  # Already typed in startmenu.cpp; still registered through CHANGES.
         start = source.index('// @fnv 0x' + address)
         pos = source.index(func.split('::')[-1] + '(', start) + len(func.split('::')[-1]) + 1
         close = source.index(')', pos)

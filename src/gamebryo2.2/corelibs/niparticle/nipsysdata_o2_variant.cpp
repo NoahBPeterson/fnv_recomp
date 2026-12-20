@@ -49,13 +49,9 @@ NiParticlesData* __fastcall ConstructParticlesData(NiParticlesData* data)
 }
 
 // @fnv 0x00a967e0
-void __fastcall SetActiveParticleCount(NiParticlesData* data, void*, unsigned short usActive)
+void NiParticlesData::SetActiveVertexCount(unsigned short count)
 {
-    unsigned short active = data->m_usVertices;
-    if (usActive <= active)
-        data->m_usActive = usActive;
-    else
-        data->m_usActive = active;
+    m_usActive = count <= m_usVertices ? count : m_usVertices;
 }
 
 // @fnv 0x00c24cc0
@@ -367,8 +363,6 @@ struct ParticleRotation : NiQuaternion
 // Extra replacement helpers absent from the shared headers; no additional storage.
 struct ParticleDataOperations : NiPSysData
 {
-    void Replace(unsigned short usVertices, NiPoint3* pkVertex, NiPoint3* pkNormal, NiColorA* pkColor, void* pkTexture,
-                 unsigned short usNumTextureSets, void* pkNormalBuffer) throw();
     void ReplaceSizes(float* pfSizes) throw();
     void NiParticlesData_ReplaceRadii(float* pfRadii) throw();
     void ReplaceRotationAngles(float* pfRotationAngles) throw();
@@ -401,7 +395,7 @@ static inline void SetCenterAndRadius(NiBound& kBound, const NiPoint3& kTargetCe
 void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kCloning)
 {
     ParticleDataOperations* pkDest = static_cast<ParticleDataOperations*>(destination);
-    NiObject::CopyMembersStream(pkDest, (void*)&kCloning);
+    NiObject::CopyMemberData(destination, kCloning);
 
     NiPoint3* pkVertex = new ParticlePoint[m_usVertices];
     unsigned int uiVertexSize = sizeof(NiPoint3) * m_usVertices;
@@ -421,7 +415,7 @@ void NiPSysData::CopyMemberData(NiPSysData* destination, CloningProcess& kClonin
         std::memcpy(pkColor, m_pkColor, sizeof(NiColorA) * m_usVertices);
     }
 
-    pkDest->Replace(m_usVertices, pkVertex, pkNormal, pkColor, 0, 0, 0);
+    destination->Replace(m_usVertices, pkVertex, pkNormal, pkColor, nullptr, 0, 0);
 
     NiQuaternion* pkRotations = 0;
     if (m_pkRotations)

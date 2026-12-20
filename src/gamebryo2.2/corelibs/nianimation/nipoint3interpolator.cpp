@@ -29,7 +29,7 @@ bool NiPoint3Interpolator::Update(float fTime, NiObjectNET* pkInterpTarget, NiPo
     if (m_fLastTime == fTime)
     {
         kValue = m_kValue;
-        if (m_kValue.x != DAT_011a9424 || m_kValue.y != DAT_011a9428 || m_kValue.z != DAT_011a942c)
+        if (m_kValue.x != NiInterpolator::INVALID_POINT3.x || m_kValue.y != NiInterpolator::INVALID_POINT3.y || m_kValue.z != NiInterpolator::INVALID_POINT3.z)
             return true;
         return false;
     }
@@ -48,7 +48,7 @@ bool NiPoint3Interpolator::Update(float fTime, NiObjectNET* pkInterpTarget, NiPo
         }
     }
 
-    if (m_kValue.x == DAT_011a9424 && m_kValue.y == DAT_011a9428 && m_kValue.z == DAT_011a942c)
+    if (m_kValue.x == NiInterpolator::INVALID_POINT3.x && m_kValue.y == NiInterpolator::INVALID_POINT3.y && m_kValue.z == NiInterpolator::INVALID_POINT3.z)
         return false;
 
     kValue = m_kValue;
@@ -351,9 +351,6 @@ GlobalObjectO2_00a7b610* NiPoint3Interpolator_GetRTTI()
     return &g_011f3f70;
 }
 
-extern float DAT_011a9424;
-extern float DAT_011a9428;
-extern float DAT_011a942c;
 
 // @fnv 0x00a49460
 // src: GAMEBRYO_LIB 0x00a49460
@@ -361,12 +358,11 @@ extern float DAT_011a942c;
 // pdb params: usChannel
 bool __fastcall NiPoint3Interpolator_GetChannelPosed(NiPoint3Interpolator* self, int, unsigned short channel)
 {
-    if (*(int*)((char*)self + 0x18))
+    if (self->m_spPosData)
         return false;
-    if (*(float*)((char*)self + 0x0c) != DAT_011a9424 || *(float*)((char*)self + 0x10) != DAT_011a9428 ||
-        *(float*)((char*)self + 0x14) != DAT_011a942c)
-        return true;
-    return false;
+    const NiPoint3& value = self->m_kValue;
+    const NiPoint3& invalid = NiInterpolator::INVALID_POINT3;
+    return value.x != invalid.x || value.y != invalid.y || value.z != invalid.z;
 }
 
 struct FUN_00a48f70_shell
@@ -404,13 +400,12 @@ void NiPoint3Interpolator::SetPoseValue(NiPoint3 kPoseValue)
     m_kValue = kPoseValue;
 }
 
-extern const NiPoint3 g_kA495F0InvalidPoint;
 
 // @fnv 0x00a495f0
 // pdb: NiPoint3Interpolator::NiPoint3Interpolator | NiPoint3Interpolator.obj | retail, object-file run extension, low
 // pdb params: pkPoint3Data
 NiPoint3Interpolator::NiPoint3Interpolator(NiPosData* pkPosData)
-    : m_kValue(g_kA495F0InvalidPoint)
+    : m_kValue(NiInterpolator::INVALID_POINT3)
 {
     m_spPosData = pkPosData;
     if (pkPosData)
@@ -473,10 +468,9 @@ void NiPoint3Interpolator::CloneTo(NiPoint3Interpolator* pkDest, CloningProcess&
     pkDest->m_uiLastKeyIndex = m_uiLastKeyIndex;
 }
 
-extern "C" float DAT_011a9424;
 
 inline NiPoint3Interpolator::NiPoint3Interpolator() throw()
-: m_kValue(reinterpret_cast<const NiPoint3&>(DAT_011a9424))
+: m_kValue(NiInterpolator::INVALID_POINT3)
 {
     m_spPosData = 0;
     // Keep VC9's stores ordered as in the original smart-pointer constructor.
@@ -631,7 +625,7 @@ void NiPoint3Interpolator::CollapseConstantPosData()
     if (uiNumKeys == 0)
     {
         ClearPosData(m_spPosData);
-        m_kValue = reinterpret_cast<const NiPoint3&>(DAT_011a9424);
+        m_kValue = NiInterpolator::INVALID_POINT3;
         return;
     }
     else

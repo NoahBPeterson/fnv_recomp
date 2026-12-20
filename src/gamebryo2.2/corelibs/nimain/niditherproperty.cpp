@@ -35,7 +35,7 @@ void* __cdecl NiDitherProperty_CreateObject()
     if (p)
     {
         NiProperty* property = static_cast<NiProperty*>(p);
-        property->NiProperty::NiProperty();
+        new (property) NiObjectNET;
         *(short*)((char*)p + 0x18) = 0;
         *(void**)((char*)p + 0) = &DAT_010a0f6c;
         return p;
@@ -54,7 +54,7 @@ NiCullingProperty* NiCullingProperty::NiDitherProperty_CreateClone(CloningProces
     NiCullingProperty* copy = (NiCullingProperty*)BSFadeNode::operator new(0x1c);
     if (copy)
     {
-        copy->NiProperty::NiProperty();
+        new (copy) NiObjectNET;
         *(void**)copy = &DAT_010a0f6c;
         copy->m_uFlags = 0;
     }
@@ -73,6 +73,7 @@ char* __cdecl NiGetViewerString(char const*, bool);
 // pdb: class NiDitherProperty, size 0x1c, bases: NiProperty, 1 members
 struct NiDitherProperty : NiProperty
 {
+    enum NiProperty::Type GetType() const override { return DITHER; }
     unsigned char m_uFlags; // src: XBOX_RETAIL_PDB +0x18 (old: m_bDither)
     void AppendString(StrArr*);
     void AppendDitherSettings(StrArr*);

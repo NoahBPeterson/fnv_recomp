@@ -1,5 +1,7 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../include/SettingT.h"
-#include "../../include/NiFrustum.h"
+#include "../../include/ScreenCustomSplatter.h"
+#include "../../include/NiNode.h"
 // fallout_shared/screencustomsplatter.cpp: ScreenCustomSplatter, BSPortal, BSCustomSplatterExtraData (15 functions)
 
 #include "../../include/NiFixedString.h"
@@ -20,25 +22,10 @@ class PortalEntry
   public:
     void BSMasterParticleSystem_ResetSystems();
 };
-// pdb: class ScreenCustomSplatter, size 0x1, 0 members
-class ScreenCustomSplatter
-{
-  public:
-    static void Clear();
-    static void Init();
-};
-// These allocations use the original sized exception-cleanup entry point.
-class SplatterNode : public NiNode
-{
-  public:
-    SplatterNode(unsigned short arraySize);
-    static void operator delete(void*, unsigned int);
-};
-extern unsigned int DAT_011c77dc;
-extern unsigned char DAT_011c77e8, DAT_011c77e9;
-extern float DAT_011c77ec;
-extern NiPointer<NiNode> DAT_011c7810;
-extern NiPointer<NiTexture> DAT_011c7804, DAT_011c7808, DAT_011c780c;
+unsigned int ScreenCustomSplatter::pieceCount;
+unsigned char ScreenCustomSplatter::enabled;
+unsigned char ScreenCustomSplatter::useFadeTime;
+float ScreenCustomSplatter::fadeStart;
 extern SettingT_GameSettingCollection_ DAT_011ce284, DAT_011ce918, DAT_011cede8;
 extern bool DAT_011f941e;
 
@@ -54,9 +41,7 @@ class GraphicsRenderer
 };
 NiRenderer* NiXenonRenderer_GetRenderer();
 extern SettingT<INISettingCollection> DAT_011c77f4;
-extern NiPointer<NiNode> DAT_011c781c;
 extern SettingT_GameSettingCollection_ DAT_011cfc2c;
-extern NiPoint3 DAT_011a9478;
 extern float DAT_01022960, DAT_01016248, DAT_0102295c, DAT_01022958, DAT_01189500, DAT_01189504;
 extern double DAT_01011598, DAT_01011588;
 
@@ -82,16 +67,16 @@ void __fastcall ClearPortalEntries(BSPortal* portal)
 // pdb: ScreenCustomSplatter::Clear | ScreenCustomSplatter.obj | retail, upstream name already matches, high
 void ScreenCustomSplatter::Clear()
 {
-    if (DAT_011c77e8)
+    if (enabled)
     {
-        DAT_011c7810->NiNode_RemoveAllChildren();
-        DAT_011c77dc = 0;
-        DAT_011c77ec = 0.0f;
-        DAT_011c77e9 = 0;
-        SkyTextureManager::LoadTextureInBackground(&DAT_011c7808, DAT_011ce918.String());
-        SkyTextureManager::LoadTextureInBackground(&DAT_011c7804, DAT_011ce284.String());
+        root->NiNode_RemoveAllChildren();
+        pieceCount = 0;
+        fadeStart = 0.0f;
+        useFadeTime = 0;
+        SkyTextureManager::LoadTextureInBackground(&textures[1], DAT_011ce918.String());
+        SkyTextureManager::LoadTextureInBackground(&textures[0], DAT_011ce284.String());
         if (DAT_011f941e)
-            SkyTextureManager::LoadTextureInBackground(&DAT_011c780c, DAT_011cede8.String());
+            SkyTextureManager::LoadTextureInBackground(&textures[2], DAT_011cede8.String());
     }
 }
 // @fnv 0x004deb30
@@ -101,42 +86,42 @@ void ScreenCustomSplatter::Init()
 {
     AutoMemContext mem(MEM_CONTEXT_MEM_CONTEXT_EFFECTS_OVERHEAD, true,
                        "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\ScreenCustomSplatter.cpp", 189);
-    DAT_011c77e8 = DAT_011c77f4.Bool()[0];
-    if (DAT_011c77e8)
+    enabled = DAT_011c77f4.Bool()[0];
+    if (enabled)
     {
         GraphicsRenderer* renderer = reinterpret_cast<GraphicsRenderer*>(NiXenonRenderer_GetRenderer());
-        float fAspect = (float)renderer->GetRenderTargetWidth() / (float)renderer->GetRenderTargetHeight();
-        reinterpret_cast<NiPointer<NiAVObject>&>(DAT_011c781c) = new NiCamera;
-        DAT_011c781c->NiAVObject_SetTranslate(NiPoint3(0.0f, 0.0f, DAT_01022960));
+        float fAspect = static_cast<float>(static_cast<double>(renderer->GetRenderTargetWidth()) /
+                                                 renderer->GetRenderTargetHeight());
+        camera = new NiCamera;
+        camera->NiAVObject::NiAVObject_SetTranslate(NiPoint3(0.0f, 0.0f, DAT_01022960));
         NiUpdateData update1(0.0f, false, false);
-        DAT_011c781c->Update(update1);
-        reinterpret_cast<NiCamera*>(DAT_011c781c.operator->())->AimAt(NiPoint3::ZERO, DAT_011a9478);
+        camera->NiAVObject::Update(update1);
+        camera->SetLookAt(NiPoint3::ZERO, NiPoint3::UNIT_Y);
         NiFrustum frustum;
         frustum.Init(false);
-        frustum.ortho = false;
         frustum.top = DAT_01016248;
         frustum.bottom = DAT_0102295c;
         frustum.left = (float)(fAspect * DAT_01011598);
         frustum.right = (float)(fAspect * DAT_01011588);
         frustum.farPlane = DAT_01022958;
         frustum.nearPlane = 1.0f;
-        reinterpret_cast<NiCamera*>(DAT_011c781c.operator->())->UpdateViewFrustum(frustum);
+        camera->UpdateViewFrustum(frustum);
         NiUpdateData update2(0.0f, false, false);
-        DAT_011c781c->Update(update2);
+        camera->NiAVObject::Update(update2);
         DAT_01189500 = frustum.right;
         DAT_01189504 = frustum.top;
-        DAT_011c77ec = DAT_011cfc2c.Float()->f;
-        DAT_011c77e9 = 0;
-        reinterpret_cast<NiPointer<NiAVObject>&>(DAT_011c7810) = new SplatterNode(0);
-        DAT_011c77dc = 0;
-        SkyTextureManager::LoadTextureInBackground(&DAT_011c7808, DAT_011ce918.String());
-        SkyTextureManager::LoadTextureInBackground(&DAT_011c7804, DAT_011ce284.String());
+        fadeStart = DAT_011cfc2c.Float()->f;
+        useFadeTime = 0;
+        root = new NiNode(0);
+        pieceCount = 0;
+        SkyTextureManager::LoadTextureInBackground(&textures[1], DAT_011ce918.String());
+        SkyTextureManager::LoadTextureInBackground(&textures[0], DAT_011ce284.String());
         if (DAT_011f941e)
-            SkyTextureManager::LoadTextureInBackground(&DAT_011c780c, DAT_011cede8.String());
+            SkyTextureManager::LoadTextureInBackground(&textures[2], DAT_011cede8.String());
     }
 }
 
-extern NiFixedString* DAT_011c77e4;
+NiFixedString* DAT_011c77e4;
 // Allocates the "CSD" extra-data key and stores it in DAT_011c77e4.
 // @fnv 0x004de580
 // pdb: BSCustomSplatterExtraData::InitSDM | ScreenCustomSplatter.obj | retail, call graph, medium
@@ -245,16 +230,15 @@ float BSMIN(float, float);
 // src: COMMUNITY 0x004de600
 // pdb: ScreenCustomSplatter::Update | ScreenCustomSplatter.obj | retail, upstream name already matches, high
 // pdb locals: ui, fglobalAlpha, uichildCount, felapsedtime, pchild, splatterData, ped, UpdateData, fComputedFadePct
-void ScreenCustomSplatter_Update()
+void ScreenCustomSplatter::Update()
 {
-    if (DAT_011c77e8)
+    if (ScreenCustomSplatter::enabled)
     {
-        unsigned int uiChildCount = reinterpret_cast<NiNode*>(DAT_011c7810.operator->())->FUN_0043b480();
+        unsigned int uiChildCount = ScreenCustomSplatter::root->GetNumChildren();
         float elapsed = DAT_011f6394.FUN_0084d030();
         for (unsigned int index = 0; index < uiChildCount; ++index)
         {
-            NiAVObject* child = static_cast<NiAVObject*>(
-                reinterpret_cast<NiNode*>(DAT_011c7810.operator->())->FUN_0043b4a0(index));
+            NiAVObject* child = ScreenCustomSplatter::root->GetAt(index);
             if (child)
             {
                 BSCustomSplatterExtraData* extra = static_cast<BSCustomSplatterExtraData*>(
@@ -263,19 +247,19 @@ void ScreenCustomSplatter_Update()
                 data->elapsed += elapsed;
                 if (data->elapsed >= data->duration)
                 {
-                    DAT_011c77dc -= data->count;
-                    reinterpret_cast<NiNode*>(DAT_011c7810.operator->())->RemoveNthObject(index);
+                    ScreenCustomSplatter::pieceCount -= data->count;
+                    ScreenCustomSplatter::root->RemoveNthObject(index);
                 }
                 else
                 {
-                    if (!DAT_011c77e9 && data->elapsed / data->duration >= DAT_011c77ec)
+                    if (!ScreenCustomSplatter::useFadeTime && data->elapsed / data->duration >= ScreenCustomSplatter::fadeStart)
                     {
                         data->opacity = 1.0f - LinearInterpolate(0.0f, 1.0f, DAT_011cfc2c.Float()->f * data->duration,
                                                                  data->duration, data->elapsed);
                     }
-                    else if (DAT_011c77e9 && data->elapsed >= data->duration - DAT_011c77ec)
+                    else if (ScreenCustomSplatter::useFadeTime && data->elapsed >= data->duration - ScreenCustomSplatter::fadeStart)
                     {
-                        float fFadeFraction = (data->duration - DAT_011c77ec) / data->duration;
+                        float fFadeFraction = (data->duration - ScreenCustomSplatter::fadeStart) / data->duration;
                         data->opacity = 1.0f - LinearInterpolate(0.0f, 1.0f, fFadeFraction * data->duration,
                                                                  data->duration, data->elapsed);
                     }
@@ -305,77 +289,8 @@ struct SplatterParams
     unsigned int ItemUpdateArray;
 };
 
-struct SplatterGeometry
-{
-    bool AddExtraData(BSCustomSplatterExtraData* pData);
-    void SetName(const NiFixedString& kName);
-};
-
-struct SplatterRoot
-{
-    virtual void V00();
-    virtual void V01();
-    virtual void V02();
-    virtual void V03();
-    virtual void V04();
-    virtual void V05();
-    virtual void V06();
-    virtual void V07();
-    virtual void V08();
-    virtual void V09();
-    virtual void V10();
-    virtual void V11();
-    virtual void V12();
-    virtual void V13();
-    virtual void V14();
-    virtual void V15();
-    virtual void V16();
-    virtual void V17();
-    virtual void V18();
-    virtual void V19();
-    virtual void V20();
-    virtual void V21();
-    virtual void V22();
-    virtual void V23();
-    virtual void V24();
-    virtual void V25();
-    virtual void V26();
-    virtual void V27();
-    virtual void V28();
-    virtual void V29();
-    virtual void V30();
-    virtual void V31();
-    virtual void V32();
-    virtual void V33();
-    virtual void V34();
-    virtual void V35();
-    virtual void V36();
-    virtual void V37();
-    virtual void V38();
-    virtual void V39();
-    virtual void V40();
-    virtual void V41();
-    virtual void V42();
-    virtual void V43();
-    virtual void V44();
-    virtual void V45();
-    virtual void V46();
-    virtual void V47();
-    virtual void V48();
-    virtual void V49();
-    virtual void V50();
-    virtual void V51();
-    virtual void V52();
-    virtual void V53();
-    virtual void V54();
-    virtual void AttachChildInAvailableSlot(SplatterGeometry* pChild, bool abFirstAvailableSlot);
-    void Update(NiUpdateData& kData);
-};
-
-extern NiPointer<SplatterRoot> g_spSplatterRoot;
+struct SplatterGeometry;
 extern SettingT_GameSettingCollection_ g_fSplatterDefaultAlpha;
-
-SplatterGeometry* CreateDebrisNode(unsigned int ItemUpdateArray, float fSizeMin, float fSizeMax);
 void BSShaderBloodSplatterProperty_SetFadeSourceRecurse(SplatterGeometry* apObject, void* apfAlphaSource);
 
 // @fnv 0x004de8e0
@@ -385,13 +300,13 @@ void BSShaderBloodSplatterProperty_SetFadeSourceRecurse(SplatterGeometry* apObje
 // pdb locals: uicount, splatterData, UpdateData, pnode, ped
 void ScreenCustomSplatter_Activate(unsigned int auiCount, float afDuration, int aeType, float fSplatScale, float fOpacityScale)
 {
-    if (DAT_011c77e8)
+    if (ScreenCustomSplatter::enabled)
     {
         unsigned int uiNum_2 = auiCount;
         if (uiNum_2 > 0)
         {
-            SplatterGeometry* pGeom = CreateDebrisNode(uiNum_2, fSplatScale, fOpacityScale);
-            DAT_011c77dc += uiNum_2;
+            NiNode* pGeom = ScreenCustomSplatter::CreateDebrisNode(uiNum_2, fSplatScale, fOpacityScale);
+            ScreenCustomSplatter::pieceCount += uiNum_2;
             SplatterParams kParams2;
             kParams2.fScale = 1.0f;
             kParams2.fStart = 0.0f;
@@ -405,12 +320,12 @@ void ScreenCustomSplatter_Activate(unsigned int auiCount, float afDuration, int 
             }
             kParams2.ItemUpdateArray = uiNum_2;
             BSCustomSplatterExtraData* pExtraData = new BSCustomSplatterExtraData(reinterpret_cast<SplatterWordsView*>(&kParams2));
-            pGeom->AddExtraData(pExtraData);
+            pGeom->NiObjectNET::AddExtraData(pExtraData);
             pGeom->SetName(NiFixedString("ScreenSplatterRoot"));
-            g_spSplatterRoot->AttachChildInAvailableSlot(pGeom, true);
-            BSShaderBloodSplatterProperty_SetFadeSourceRecurse(pGeom, pExtraData->GetList());
+            ScreenCustomSplatter::root->AttachChildInAvailableSlot(static_cast<NiAVObject*>(pGeom), true);
+            BSShaderBloodSplatterProperty_SetFadeSourceRecurse(reinterpret_cast<SplatterGeometry*>(pGeom), pExtraData->GetList());
             NiUpdateData kUpdate(0.0f, false, false);
-            g_spSplatterRoot->Update(kUpdate);
+            ScreenCustomSplatter::root->NiAVObject::Update(kUpdate);
         }
     }
 }

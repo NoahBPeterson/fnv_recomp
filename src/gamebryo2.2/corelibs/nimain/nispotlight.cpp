@@ -4,24 +4,18 @@
 #include "../../../../include/NiPointLight.h"
 #include "../../../../include/NiSpotLight.h"
 #include "../../../../include/NiUpdateData.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiViewerStrings.h"
+#include "../../../../include/NiSceneTypes.h"
 
 // src/gamebryo2.2/corelibs/nimain/nispotlight.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nispotlight.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-struct GlobalObjectO2_00a7b610
-{
-};
-extern GlobalObjectO2_00a7b610 NiSpotLight_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5ec4 (old: g_011f5ec4)
-
 // @fnv 0x00a94d50
 // src: COMMUNITY 0x00a94d50
-GlobalObjectO2_00a7b610* __cdecl NiSpotLight_GetRTTI()
+const NiRTTI* NiSpotLight::GetRTTI() const
 {
-    return &NiSpotLight_ms_RTTI;
+    return &NiSceneTypes::SpotLight;
 }
-
-struct NiSpotLight;
 
 extern "C" void __cdecl _FUN_00a72010();
 extern "C" void __cdecl __Dummy_00b6fef0(void*, unsigned int);
@@ -64,7 +58,7 @@ void* __cdecl NiSpotLight_CreateObject()
 bool NiSpotLight::IsEqual(NiObject* pObject) const
 {
     NiSpotLight* pOther = (NiSpotLight*)pObject;
-    if (((NiPointLight*)this)->IsEqual_00a7d730(pObject))
+    if (NiPointLight::IsEqual(pObject))
     {
         if (m_f0108 == pOther->m_f0108 && m_f0110 == pOther->m_f0110 && m_f010c == pOther->m_f010c)
             return true;
@@ -96,64 +90,17 @@ void __thiscall S_00a94d90::NiSpotLight_UpdateWorldData(NiUpdateData& UpdateData
 
 
 
-struct NiPointLightViewerStrings
-{
-    void __thiscall FUN_00a7d960(StrArr* pStrings);
-};
-
-char* __cdecl _FUN_00a7d330(void* object);
-char* __cdecl NiGetViewerString_00a7d550(char const* name, float value);
-
-struct FUN_00a94f70_shell : NiSpotLightShell
-{
-    void __thiscall AppendViewerStrings(StrArr* pStrings);
-};
-
-// Appends the spot light's base viewer strings plus m_kWorldDir, m_fOuterSpotAngle, m_fInnerSpotAngle and m_fSpotExponent entries to the string array.
 // @fnv 0x00a94f70
 // pdb: NiSpotLight::GetViewerStrings | NiSpotLight.obj | retail, string-set bridge, high
 // pdb params: pStrings
-void FUN_00a94f70_shell::AppendViewerStrings(StrArr* pStrings)
+void NiSpotLight::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    char* value;
-    unsigned int index;
-
-    reinterpret_cast<NiPointLightViewerStrings*>(this)->FUN_00a7d960(pStrings);
-
-    value = _FUN_00a7d330(*reinterpret_cast<void**>(&NiSpotLight_ms_RTTI));
-
-    index = pStrings->m_usSize;
-    if (index >= pStrings->m_usMaxSize)
-        pStrings->SetSize(index + pStrings->m_usGrowBy);
-    pStrings->SetAt(index, value);
-
-    value = reinterpret_cast<NiPoint3*>(reinterpret_cast<char*>(this) + 0xfc)->GetViewerString_00a59af0("m_kWorldDir");
-
-    index = pStrings->m_usSize;
-    if (index >= pStrings->m_usMaxSize)
-        pStrings->SetSize(index + pStrings->m_usGrowBy);
-    pStrings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d550("m_fOuterSpotAngle", *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x108));
-
-    index = pStrings->m_usSize;
-    if (index >= pStrings->m_usMaxSize)
-        pStrings->SetSize(index + pStrings->m_usGrowBy);
-    pStrings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d550("m_fInnerSpotAngle", *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x10c));
-
-    index = pStrings->m_usSize;
-    if (index >= pStrings->m_usMaxSize)
-        pStrings->SetSize(index + pStrings->m_usGrowBy);
-    pStrings->SetAt(index, value);
-
-    value = NiGetViewerString_00a7d550("m_fSpotExponent", *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x110));
-
-    index = pStrings->m_usSize;
-    if (index >= pStrings->m_usMaxSize)
-        pStrings->SetSize(index + pStrings->m_usGrowBy);
-    pStrings->SetAt(index, value);
+    NiPointLight::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiSceneTypes::SpotLight.m_pcName));
+    AppendViewerString(*strings, m_kWorldDir.GetViewerString_00a59af0("m_kWorldDir"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fOuterSpotAngle", m_f0108));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fInnerSpotAngle", m_f010c));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fSpotExponent", m_f0110));
 }
 
 struct S_00a94ce0_Base

@@ -1,3 +1,4 @@
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/PathingGraphNode.h"
 #include "../../../include/NavMeshTriangle.h"
 // fallout_shared/pathfinding/pathsmootherpov.cpp: PathSmootherPOVSearch and pathfinding helpers (63 functions)
@@ -149,7 +150,6 @@ float cos(float);
 float sin_004e44b0(float);
 void BSWrap(float&, float, float);
 
-extern const NiPoint3 DAT_011a9484;
 bool Pathing_FindClosestOpenEdge(const PathingLocation&, float, NavMeshEdgePoint&);
 NiPoint3 NiPoint3_UpdateState_006ba550(const NiPoint3&, const NiPoint3&, const NiPoint3&, const NiPoint3&);
 bool NavMeshMath_Find2DIntersection_2(const NiPoint3&, const NiPoint3&, const NiPoint3&, const NiPoint3&, NiPoint3&);
@@ -183,7 +183,7 @@ void PathSmootherPOVSearch::AddPathPoints(bool addGoal)
     {
         NiPoint3 delta = reinterpret_cast<NiPoint3&>(Links.GetBufferElementAddress(i).m_kEndPoint.fc) -
                          reinterpret_cast<NiPoint3&>(Links.GetBufferElementAddress(i).m_kStartPoint.fc);
-        float segmentLength = delta.FUN_00457990();
+        float segmentLength = delta.ComputeMagnitude();
         bool bAdd = true;
         if (i > 0)
         {
@@ -220,7 +220,7 @@ void PathSmootherPOVSearch::AddPathPoints(bool addGoal)
             Dir *= 3.0f;
             if (Dir.FUN_004a7290() > segmentLength * segmentLength)
             {
-                Dir.ComputeMagnitude();
+                Dir.Unitize_004a0c10();
                 Dir *= segmentLength;
             }
             pSolution->ReserveIndex(Location, Dir);
@@ -252,7 +252,7 @@ void PathSmootherPOVSearch::AddPathPoints(bool addGoal)
         Dir *= 3.0f;
         if (Dir.FUN_004a7290() > segmentLength * segmentLength)
         {
-            Dir.ComputeMagnitude();
+            Dir.Unitize_004a0c10();
             Dir *= segmentLength;
         }
         pSolution->ReserveIndex(Location, Dir);
@@ -287,7 +287,7 @@ void PathSmootherPOVSearch::BuildSmoothedPath()
     if (Pathing_FindClosestOpenEdge(StartLoc, pRequest->GetFloatAtOffset68(), startEdge))
     {
         NiPoint3 Diff = m_kPathStartPosition - reinterpret_cast<NiPoint3&>(startEdge.fc);
-        NiPoint3 Perp = DAT_011a9484.CrossProduct(Diff);
+        NiPoint3 Perp = NiPoint3::UNIT_Z.CrossProduct(Diff);
         PathSmootherPOVPoint* pLeftPOV = new PathSmootherPOVPoint;
         pLeftPOV->eType = 4;
         pLeftPOV->m_kFirstEdge = NiPoint3::ZERO;
@@ -315,7 +315,7 @@ void PathSmootherPOVSearch::BuildSmoothedPath()
     if (Pathing_FindClosestOpenEdge(GoalPathLocation, pRequest->GetFloatAtOffset68(), GoalEdgeLoc))
     {
         NiPoint3 Diff = GoalLocation - reinterpret_cast<NiPoint3&>(GoalEdgeLoc.fc);
-        NiPoint3 Perp = DAT_011a9484.CrossProduct(Diff);
+        NiPoint3 Perp = NiPoint3::UNIT_Z.CrossProduct(Diff);
         PathSmootherPOVPoint* pLeftPOV = new PathSmootherPOVPoint;
         pLeftPOV->eType = 4;
         pLeftPOV->m_kFirstEdge = NiPoint3::ZERO;
@@ -400,7 +400,7 @@ bool PathSmootherPOVSearch::SmoothPath(PathingRequest* apRequest,
     m_kStartingTriangle.m_pAvoidNode = pStartPov;
     m_kStartingTriangle.Direction = ANGLE_DIRECTION_AD_CCW;
     AStarSearch_PathSmootherPOVNode_PathSmootherPOVLink_AddStartNode(GetKeyForNode(pStartPov, ANGLE_DIRECTION_AD_CCW), m_kStartingTriangle,
-               (GoalLocation - m_kPathStartPosition).FUN_00457990() * 0.75f);
+               (GoalLocation - m_kPathStartPosition).ComputeMagnitude() * 0.75f);
     Nodes.Clear(false);
     Links.Clear(false);
     bool success = AStarSearch_PathSmootherPOVNode_PathSmootherPOVLink_Search(&Nodes, &Links, true);
@@ -571,7 +571,7 @@ void PathSmootherPOVSearch::AddNavMeshEdgeRecord(NavMesh* mesh, unsigned short t
     NiPoint3 start = from;
     NiPoint3 end = to;
     NiPoint3 pathDirection = end - start;
-    pathDirection.ComputeMagnitude();
+    pathDirection.Unitize_004a0c10();
     NiPoint3 CurrentLoc = start;
     ScalarStackStorage<sizeof(NavMeshEdgeData)> currentEdgeStorage;
     reinterpret_cast<NavMeshEdgeData*>(&currentEdgeStorage)->NavMeshEdgeData::NavMeshEdgeData(mesh, triangle, -1);
@@ -650,7 +650,7 @@ void PathSmootherPOVSearch::AddNavMeshEdgeRecord(NavMesh* mesh, unsigned short t
 bool PathSmootherPOVSearch::CheckSegmentAgainstAvoidNodes(PathSmootherPOVPoint* apPrevPOV, PathSmootherPOVPoint* apNextPOV,
                                               const NiPoint3& aStart, const NiPoint3& aGoal, float* afRetCost)
 {
-    *afRetCost = (aGoal - aStart).FUN_00457990();
+    *afRetCost = (aGoal - aStart).ComputeMagnitude();
     if ((aGoal - aStart).GetSquaredXYLength() < 0.001f)
         return true;
     for (unsigned int i = 0; i < m_kRequestPathPoints.GetSize(); ++i)
@@ -692,7 +692,7 @@ bool PathSmootherPOVSearch::CheckSegmentAgainstAvoidNodes(PathSmootherPOVPoint* 
                 else
                     *afRetCost *= 10.0f;
             }
-            float segmentLength = (leavePoint - entryPoint).FUN_00457990();
+            float segmentLength = (leavePoint - entryPoint).ComputeMagnitude();
             float fDist = NavMeshMath_DistanceFromSegment(pov->Center, entryPoint, leavePoint, 0);
             float costFraction = (pov->fRadius - fDist) / pov->fRadius;
             if (costFraction < 0.0f)
@@ -812,7 +812,7 @@ bool PathSmootherPOVSearch::FindPathToPoint(const POVNode* node, PathSmootherPOV
             if (direction.FUN_004a7290() < pov->fRadius * pov->fRadius)
             {
                 direction.z = 0.0f;
-                float radialDistance = direction.GetLengthSquared();
+                float radialDistance = direction.UnitizeGetLength();
                 NiPoint3 leftDirection, rightDirection;
                 if (pov->fRadius * 0.5 > radialDistance)
                 {
@@ -827,9 +827,9 @@ bool PathSmootherPOVSearch::FindPathToPoint(const POVNode* node, PathSmootherPOV
                         NiPoint3 perpendicular(-direction.y, direction.x, 0.0f);
                         perpendicular *= tangentLength;
                         leftDirection = direction * radialDistance + perpendicular;
-                        leftDirection.ComputeMagnitude();
+                        leftDirection.Unitize_004a0c10();
                         rightDirection = direction * radialDistance - perpendicular;
-                        rightDirection.ComputeMagnitude();
+                        rightDirection.Unitize_004a0c10();
                     }
                 }
                 tangentData.Count = 2;
@@ -1080,7 +1080,7 @@ void PathSmootherPOVSearch::SetPOVSearchNode(POVNode* apNode, PathSmootherPOVPoi
     *reinterpret_cast<float*>(reinterpret_cast<char*>(apNode) + 4) =
         (*reinterpret_cast<NiPoint3*>(reinterpret_cast<char*>(apPOV) + 4) -
          *reinterpret_cast<NiPoint3*>(*reinterpret_cast<char**>(reinterpret_cast<char*>(this) + 0x20c8) + 4))
-            .FUN_00457990() *
+            .ComputeMagnitude() *
         0.1f;
 }
 
@@ -1563,7 +1563,6 @@ struct Point17
     float x, y, z;
     Point17 operator+(const Point17&) const;
     Point17 operator-(const Point17&) const;
-    void Unitize_004a0c10();
     Point17& operator*=(float);
     Point17& Subtract(const Point17&);
 };
@@ -1653,7 +1652,7 @@ bool PathSmootherPOVSearch::TryAddLastNode()
             reinterpret_cast<NiPoint3&>(s.fc).z = water;
     }
     Point17 l = ba - (const Point17&)reinterpret_cast<NiPoint3&>(cf.fc);
-    l.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(l.x, l.y, l.z);
     l *= pRequest->GetFloatAtOffset68() * 2.0f;
     ((Point17&)reinterpret_cast<NiPoint3&>(s.fc)).Subtract(l);
     Link17 a;
@@ -3921,7 +3920,6 @@ NiPoint3 NiPoint3_UpdateState_006ba550(const NiPoint3& aSegmentStart, const NiPo
 }
 
 namespace AvoidNodes {
-extern const NiPoint3 DAT_011a9484;
 extern const float DAT_01016248, DAT_0101df44, DAT_01016410;
 extern const double DAT_010290c0, DAT_010290b0;
 struct FUN_006ae120
@@ -3961,20 +3959,20 @@ void PathSmootherPOVSearch::AddAvoidanceNodes()
         centerSlot13->center =
             ((NiPoint3&)m_kPathStartPosition).FUN_00439e90((NiPoint3&)GoalLocation).ApplyScaled(AvoidNodes::DAT_01016248);
         centerSlot13->radius =
-            ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation).FUN_00457990() * AvoidNodes::DAT_010290c0;
+            ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation).ComputeMagnitude() * AvoidNodes::DAT_010290c0;
         centerSlot13->vertex = 0xffff;
         centerSlot13->cost = AvoidNodes::DAT_01016410;
         allPOVs.Add(reinterpret_cast<PathSmootherPOVPoint*&>(centerSlot13));
         m_kRequestPathPoints.Add(reinterpret_cast<PathSmootherPOVPoint*&>(centerSlot13));
         NiPoint3 direction = ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation);
-        NiPoint3 perpendicularSlot2 = AvoidNodes::DAT_011a9484.FUN_004b3800(direction);
+        NiPoint3 perpendicularSlot2 = NiPoint3::UNIT_Z.Cross(direction);
         AvoidNodes::FUN_006ae120* leftSlot15 = new AvoidNodes::FUN_006ae120;
         leftSlot15->type = 4;
         leftSlot15->center = ((NiPoint3&)GoalLocation)
                                  .FUN_00439e90(direction.ApplyScaled(AvoidNodes::DAT_0101df44))
                                  .FUN_00439e90(perpendicularSlot2.ApplyScaled(AvoidNodes::DAT_0101df44));
         leftSlot15->radius =
-            ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation).FUN_00457990() * AvoidNodes::DAT_010290b0;
+            ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation).ComputeMagnitude() * AvoidNodes::DAT_010290b0;
         leftSlot15->vertex = 0xffff;
         leftSlot15->cost = AvoidNodes::DAT_01016410;
         allPOVs.Add(reinterpret_cast<PathSmootherPOVPoint*&>(leftSlot15));
@@ -3985,7 +3983,7 @@ void PathSmootherPOVSearch::AddAvoidanceNodes()
                                   .FUN_00439e90(direction.ApplyScaled(AvoidNodes::DAT_0101df44))
                                   .SubtractIntoVector(perpendicularSlot2.ApplyScaled(AvoidNodes::DAT_0101df44));
         rightSlot10->radius =
-            ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation).FUN_00457990() * AvoidNodes::DAT_010290b0;
+            ((NiPoint3&)m_kPathStartPosition).SubtractIntoVector((NiPoint3&)GoalLocation).ComputeMagnitude() * AvoidNodes::DAT_010290b0;
         rightSlot10->vertex = 0xffff;
         rightSlot10->cost = AvoidNodes::DAT_01016410;
         allPOVs.Add(reinterpret_cast<PathSmootherPOVPoint*&>(rightSlot10));
@@ -4350,7 +4348,7 @@ bool PathSmootherPOVSearch::CheckSegmentAgainstNavMesh(const NavMeshEdgePoint& a
     NiPoint3 position2 = reinterpret_cast<const NiPoint3&>(aStartLocation.fc);
     NiPoint3 position8 = aEndLocation;
     NiPoint3 normal = position8 - position2;
-    normal.ComputeMagnitude();
+    normal.Unitize_004a0c10();
     NiPoint3 position = position2;
     MeshEdgeRecord current(aStartLocation);
     int count = 0;
@@ -4500,14 +4498,6 @@ struct NavMeshVertexAccess : NavMesh
 {
     const NiPoint3* GetVertex_0068f0a0(unsigned short);
 };
-struct Unitizer
-{
-    void Unitize();
-};
-struct CrossAccess
-{
-    NiPoint3 FUN_004b3800(const NiPoint3&) const;
-};
 struct RequestAccess
 {
     float GetFloatAtOffset68();
@@ -4565,10 +4555,9 @@ void PathSmootherPOVSearch::InsertPOVPoint(EdgeVertArray* vertices, unsigned int
     }
     prevDir.z = 0.0f;
     right.z = 0.0f;
-    reinterpret_cast<Unitizer*>(&prevDir)->Unitize();
-    reinterpret_cast<Unitizer*>(&right)->Unitize();
-    NiPoint3 cross = left ? reinterpret_cast<CrossAccess*>(&prevDir)->FUN_004b3800(right)
-                          : reinterpret_cast<CrossAccess*>(&right)->FUN_004b3800(prevDir);
+    prevDir.Unitize_004a0c10();
+    right.Unitize_004a0c10();
+    NiPoint3 cross = left ? prevDir.Cross(right) : right.Cross(prevDir);
     float dot = right.Dot(prevDir);
     bool usePOV = false;
     if (index == 0 || index == vertices->GetSize() - 1)
@@ -4623,10 +4612,6 @@ void PathSmootherPOVSearch::InsertPOVPoint(EdgeVertArray* vertices, unsigned int
     }
 }
 
-struct VectorUnitizer
-{
-    void Unitize();
-};
 struct VectorNegation
 {
     NiPoint3 GetNegatedVector() const;
@@ -4656,18 +4641,18 @@ bool PathSmootherPOVSearch::TripleCheckSegmentAgainstNavMesh(const NavMeshEdgePo
 
     NiPoint3 delta = aEndLocation - reinterpret_cast<const NiPoint3&>(aStartLocation.fc);
     NiPoint3 kDirection = delta;
-    reinterpret_cast<VectorUnitizer*>(&kDirection)->Unitize();
+    kDirection.Unitize_004a0c10();
 
     NiPoint3 offsetAVal, offsetBVal, aOffsetC, offsetD2;
 
     float spread9;
     if (pRequest->GetFloatAtOffset68() * pRequest->GetFloatAtOffset68() > delta.FUN_004a7290())
-        spread9 = delta.FUN_00457990() * DAT_0106b9e8;
+        spread9 = delta.ComputeMagnitude() * DAT_0106b9e8;
     else
         spread9 = pRequest->GetFloatAtOffset68() * DAT_0106b9e8;
 
     NiPoint3 advance3 = kDirection * spread9;
-    NiPoint3 lateral4 = reinterpret_cast<const CrossAccess*>(&DAT_011a9484)->FUN_004b3800(kDirection);
+    NiPoint3 lateral4 = NiPoint3::UNIT_Z.Cross(kDirection);
 
     if (abStartNode)
     {

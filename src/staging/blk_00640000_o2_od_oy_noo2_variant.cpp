@@ -9,17 +9,14 @@
 #include "../../include/NiDevImageConverter.h"
 #include "../../include/NiPixelFormat.h"
 #include "../../include/NiPixelData.h"
-#include "../../include/NiTexture.h"
+#include "../../include/NiSourceTexture.h"
+#include "../../include/BSShaderTextureDefaults.h"
 #include "../../include/Setting.h"
 
-extern const NiPixelFormat DAT_011aa2e8;
-extern const NiPixelFormat DAT_011aa2a0;
-extern int DAT_011a9598;
 
 double FloatFloor(float v);
 bool BSShaderManager_GetTintMipMaps();
 void BSShaderUtil_TintUncompressedPixelDataByMipMap(void* apData);
-NiTexture* NiSourceTexture_Create(void* p, int a, void* b);
 NiTexture* BSShaderUtil_ConvertTexture(NiTexture* apTex, void* arFormat);
 
 extern Setting g_011d59ac;
@@ -72,7 +69,7 @@ NiTexture* NiTexture::BSFaceGenImage_GetCompressedImage(float afUncompressedMin,
         __declspec(align(128)) NiDevImageConverter creator;
         NiPtrTex result(0);
         NiPixelData* pixelData = 0;
-        NiTexture* createdTex = 0;
+        NiPixelData* createdTex = nullptr;
         FaceGenImageView viewStorage;
         FaceGenImageView view = *((FaceGenImage*)&m_spControllers)->SetIteratorDataAndOwner(&viewStorage);
         int count = (*(int*)&m_pkRendererData) * (*(int*)&m_pkPrev);
@@ -80,8 +77,8 @@ NiTexture* NiTexture::BSFaceGenImage_GetCompressedImage(float afUncompressedMin,
         float value;
         if (((NiTexture*)aFormat)->FUN_00726070() == 0)
         {
-            pixelData = new NiPixelData((*(int*)&m_pkRendererData), (*(int*)&m_pkPrev), &DAT_011aa2e8, 1, 1);
-            cursor = (unsigned char*)pixelData->NiPixelData_GetPixels(0, 0);
+            pixelData = new NiPixelData((*(int*)&m_pkRendererData), (*(int*)&m_pkPrev), DAT_011aa2e8, 1, 1);
+            cursor = pixelData->GetPixels(0, 0);
             for (unsigned int i = 0; i < (unsigned int)count; i++)
             {
                 value = view.ForwardCall_0064dbd0()[0];
@@ -100,8 +97,8 @@ NiTexture* NiTexture::BSFaceGenImage_GetCompressedImage(float afUncompressedMin,
         }
         else
         {
-            pixelData = new NiPixelData((*(int*)&m_pkRendererData), (*(int*)&m_pkPrev), &DAT_011aa2a0, 1, 1);
-            cursor = (unsigned char*)pixelData->NiPixelData_GetPixels(0, 0);
+            pixelData = new NiPixelData((*(int*)&m_pkRendererData), (*(int*)&m_pkPrev), gNiPoint3StartupSrc, 1, 1);
+            cursor = pixelData->GetPixels(0, 0);
             for (unsigned int i = 0; i < (unsigned int)count; i++)
             {
                 value = view.ForwardCall_0064dbd0()[0];
@@ -124,17 +121,17 @@ NiTexture* NiTexture::BSFaceGenImage_GetCompressedImage(float afUncompressedMin,
 
         if (g_011d59ac.GetBoolValue())
         {
-            createdTex = creator.GenerateMipmaps(pixelData, 0);
+            createdTex = creator.GenerateMipmaps(pixelData, nullptr);
             delete pixelData;
             if (BSShaderManager_GetTintMipMaps())
                 BSShaderUtil_TintUncompressedPixelDataByMipMap(createdTex);
-            result.FUN_0066b0d0(NiSourceTexture_Create(createdTex, 0, &DAT_011a9598));
+            result.FUN_0066b0d0(NiSourceTexture::Create(createdTex, nullptr, DAT_011a9598));
         }
         else
         {
             if (BSShaderManager_GetTintMipMaps())
                 BSShaderUtil_TintUncompressedPixelDataByMipMap(pixelData);
-            result.FUN_0066b0d0(NiSourceTexture_Create(pixelData, 0, &DAT_011a9598));
+            result.FUN_0066b0d0(NiSourceTexture::Create(pixelData, nullptr, DAT_011a9598));
         }
 
         if (((NiTexture*)aFormat)->FUN_00726070() == 1 || ((NiTexture*)aFormat)->FUN_00726070() == 0)

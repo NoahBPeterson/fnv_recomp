@@ -2159,7 +2159,7 @@ void Root::UpdatePending(int aiFlags, int aiOldFlags)
 
                 m0bc.Modelloader_GetReferencedThis()->NiAVObject_GetWorldTranslate(reinterpret_cast<NiPoint3*>(&position3d), pending)->SubtractIntoVector();
 
-                m0a8.Modelloader_GetReferencedThis()->DispatchFloatPair(pending->value1c, reinterpret_cast<NiPoint3*>(&position3d)->FUN_00457990(), f088, force);
+                m0a8.Modelloader_GetReferencedThis()->DispatchFloatPair(pending->value1c, reinterpret_cast<NiPoint3*>(&position3d)->ComputeMagnitude(), f088, force);
 
                 Matrix rot;
 
@@ -2169,7 +2169,7 @@ void Root::UpdatePending(int aiFlags, int aiOldFlags)
 
                 reinterpret_cast<NiPoint3*>(&position3d)->z = 0.0f;
 
-                float azimuth = reinterpret_cast<NiPoint3*>(&position3d)->FUN_00457990();
+                float azimuth = reinterpret_cast<NiPoint3*>(&position3d)->ComputeMagnitude();
 
                 rot.FUN_00a59780(NiATan2(reinterpret_cast<NiPoint3*>(&position3d)->x, reinterpret_cast<NiPoint3*>(&position3d)->y), 0.0f, -NiATan2(angle, azimuth));
 
@@ -2180,7 +2180,7 @@ void Root::UpdatePending(int aiFlags, int aiOldFlags)
 
                 NiPoint3 position3d = *this->position();
 
-                float direction = pending->SubtractIntoVector(&position3d).FUN_00457990();
+                float direction = pending->SubtractIntoVector(&position3d).ComputeMagnitude();
 
                 m0a8.Modelloader_GetReferencedThis()->DispatchFloatPair(pending->value1c, direction, f088, force);
 

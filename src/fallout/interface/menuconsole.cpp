@@ -7,6 +7,7 @@
 #include "../../../include/FontManager.h"
 #include "../../../include/Menu.h"
 #include "../../../include/NiCamera.h"
+#include "../../../include/BSPreviousCamera.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/Script.h"
 #include "../../../include/ScriptCompiler.h"
@@ -948,7 +949,6 @@ void ConsoleDisplay::DrawConsoleLines()
     }
 }
 
-void ToggleGlobalFlag();
 
 class FUN_0071d580_probe
 {
@@ -985,7 +985,7 @@ class FUN_0071d580_cls
 // pdb: MenuConsole::ToggleVisible | MenuConsole.obj | retail, upstream name already matches, high
 bool FUN_0071d580_cls::MenuConsole_ToggleVisible()
 {
-    ToggleGlobalFlag();
+    BSPreviousCamera::ToggleFreeze();
     if (m_38 == 0)
     {
         Call_0071d620(1);

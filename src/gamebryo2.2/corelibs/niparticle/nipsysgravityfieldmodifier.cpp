@@ -9,6 +9,7 @@
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiPSysData.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiPSysFieldModifier.h"
 #include "../../../../include/NiPSysGravityFieldModifier.h"
@@ -86,7 +87,6 @@ public:
     LocalVec3 ScaleSwizzled(float scale) const;
     void ScaleByInverse(float scale);
     void Normalize();
-    void Unitize();
     LocalVec3 Cross(const LocalVec3& other) const;
     float Dot(const LocalVec3& other) const;
     float DotProduct(const LocalVec3& other);
@@ -216,7 +216,7 @@ NiObject* NiPSysGravityFieldModifier::MakeClone(CloningProcess& kCloning)
     reinterpret_cast<NiPSysFieldModifier*>(this)->NiPSysFieldModifier::CopyMemberData(pkObject, kCloning);
     pkObject->originalDirection = originalDirection;
     pkObject->normalizedDirection = originalDirection;
-    pkObject->normalizedDirection.ComputeMagnitude();
+    pkObject->normalizedDirection.Unitize_004a0c10();
     return (NiObject*)pkObject;
 }
 
@@ -239,9 +239,6 @@ char NiPSysGravityFieldModifier::IsEqual_00c26db0(NiPSysGravityFieldModifier* ot
     return !other->m_kLightVector.FUN_00439090(&m_kLightVector);
 }
 
-extern "C" float DAT_011a9478;
-extern "C" float DAT_011a947c;
-extern "C" float DAT_011a9480;
 extern "C" int DAT_010bf2ac;
 
 // Thiscall with no stack arguments uses the same registers as this fastcall initializer.
@@ -253,12 +250,12 @@ NiPSysGravityFieldModifier* NiPSysGravityFieldModifier::Ctor()
     ConstructFieldModifierBase(reinterpret_cast<NiPSysFieldModifier*>(this));
     *reinterpret_cast<void**>(this) = &DAT_010bf2ac;
     NiPoint3 direction;
-    direction.x = -DAT_011a9478;
-    direction.y = -DAT_011a947c;
-    direction.z = -DAT_011a9480;
+    direction.x = -NiPoint3::UNIT_Y.x;
+    direction.y = -NiPoint3::UNIT_Y.y;
+    direction.z = -NiPoint3::UNIT_Y.z;
     originalDirection = direction;
     normalizedDirection = direction;
-    normalizedDirection.ComputeMagnitude();
+    normalizedDirection.Unitize_004a0c10();
     return reinterpret_cast<NiPSysGravityFieldModifier*>(this);
 }
 
@@ -357,7 +354,7 @@ void NiPSysGravityFieldModifier::ApplyGravityToParticles(float fTime, NiPSysData
     {
         NiTransform kX = kInv * kField;
         LocalVec3 kDirection = (const NiMatrix3_Vec3View&)kX.m_Rotate * reinterpret_cast<const LocalVec3&>(m_kLightVector);
-        kDirection.Unitize();
+        FnvMath::UnitizeComponents(kDirection.x, kDirection.y, kDirection.z);
         kDirection *= m_fMagnitude;
         kAccel = kDirection;
     }

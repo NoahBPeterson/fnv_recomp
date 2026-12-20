@@ -12,25 +12,15 @@
 // src/fallout_shared/bgstextureusemap.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/bgstextureusemap.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-// pdb: class BGSTextureUseMap, size 0x14 (here 0x1), 2 members
-struct BGSTextureUseMap // src: XBOX_DEBUG_PDB 0x004aa3a0 (first debug link of 1 high-tier links to its methods; old: FUN_004aa3d0_shell)
-{
-    void BGSTextureUseMap_CollectTexUseDataRecursive(int a, char b);
-    void CollectTexUseData(int apNode, int apDefaultUser, char abCheckActors);
-};
+#include "bgstextureusemap.h"
 
-// src: XBOX_PDB 0x004aa3d0
-void BGSTextureUseMap::BGSTextureUseMap_CollectTexUseDataRecursive(int a, char b)
-{}
-
-// Stores b into the object's first field and forwards a and c to FUN_004aa3d0.
 // @fnv 0x004aa3a0
 // src: XBOX_DEBUG_PDB 0x004aa3a0
 // pdb: BGSTextureUseMap::CollectTexUseData | BGSTextureUseMap.obj | debug, call graph, high
 // pdb params: apNode, apDefaultUser, abCheckActors
-void BGSTextureUseMap::CollectTexUseData(int apNode, int apDefaultUser, char abCheckActors)
+void BGSTextureUseMap::CollectTexUseData(NiNode* apNode, TESObjectCELL* apDefaultUser, bool abCheckActors)
 {
-    *(int*)this = apDefaultUser;
+    defaultUser = apDefaultUser;
     BGSTextureUseMap_CollectTexUseDataRecursive(apNode, abCheckActors);
 }
 
@@ -275,7 +265,7 @@ void FUN_004aabb0_shell::BGSTextureUseMap_CollectTextureUseDataForLoadedArea(cha
     if (g_TES->GetPrevPath())
     {
         inner5 = reinterpret_cast<LLD_Cell*>(g_TES->GetPrevPath());
-        this->CollectTexUseData(reinterpret_cast<int>(inner5->Get3D_00545cb0()), reinterpret_cast<int>(inner5), abCheckActors);
+        this->CollectTexUseData(inner5->Get3D_00545cb0(), reinterpret_cast<TESObjectCELL*>(inner5), abCheckActors);
     }
     else
     {
@@ -291,7 +281,7 @@ void FUN_004aabb0_shell::BGSTextureUseMap_CollectTextureUseDataForLoadedArea(cha
                 if (outer->pCell)
                 {
                     cell = outer->pCell;
-                    this->CollectTexUseData(reinterpret_cast<int>(cell->Get3D_00545cb0()), reinterpret_cast<int>(cell), abCheckActors);
+                    this->CollectTexUseData(cell->Get3D_00545cb0(), reinterpret_cast<TESObjectCELL*>(cell), abCheckActors);
                 }
             }
         }
@@ -579,19 +569,12 @@ struct WalkRefMap
 extern WalkRefMap* g_walkRefMap;
 extern WalkRef* g_walkCurrentRef;
 
-void InvokeIfPresent(int a, int b, int c);
-
 struct WalkCtx
 {
-    void* owner;
-    int value;
+    BGSTextureUseMap* owner;
+    void* value;
 };
-
-struct TextureWalker
-{
-    int m0;
-    void BGSTextureUseMap_CollectTexUseDataRecursive(NiAVObject* obj, bool b);
-};
+}  // namespace fnv_004aa3d0
 
 // Recursively walks a NiAVObject tree, tracking the current WalkRef from fade nodes and invoking a texture callback on geometry properties.
 // @fnv 0x004aa3d0
@@ -599,9 +582,10 @@ struct TextureWalker
 // pdb: BGSTextureUseMap::CollectTexUseDataRecursive | BGSTextureUseMap.obj | retail, upstream name already matches, high
 // pdb params: ap3D, abCheckActors
 // pdb locals: pnode, pfadenode, bignore, bsetref, pref, bisactor, icount, i, pchild, pgeom, pbssprop, pprop, kparam
-void TextureWalker::BGSTextureUseMap_CollectTexUseDataRecursive(NiAVObject* obj, bool b)
+void BGSTextureUseMap::BGSTextureUseMap_CollectTexUseDataRecursive(NiAVObject* obj, bool b)
 {
-    if (obj && !obj->IsCulledFlag())
+    using namespace fnv_004aa3d0;
+    if (obj && !obj->GetAppCulled_00456610())
     {
         NiNode* node = obj->IsSceneNode();
         if (node)
@@ -656,11 +640,10 @@ void TextureWalker::BGSTextureUseMap_CollectTexUseDataRecursive(NiAVObject* obj,
                 {
                     WalkCtx ctx;
                     ctx.owner = this;
-                    ctx.value = g_walkCurrentRef ? (int)g_walkCurrentRef : m0;
-                    tex->ForEachTexture(InvokeIfPresent, &ctx);
+                    ctx.value = g_walkCurrentRef ? static_cast<void*>(g_walkCurrentRef) : static_cast<void*>(defaultUser);
+                    tex->ForEachTexture(::InvokeIfPresent, &ctx);
                 }
             }
         }
     }
 }
-}  // namespace fnv_004aa3d0

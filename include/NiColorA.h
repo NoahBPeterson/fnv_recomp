@@ -38,4 +38,9 @@ public:
     void LoadBinary(NiStream& stream);
     void SaveBinary(NiStream& stream);
     char* GetViewerString(const char* pPrefix) const;
+
+private:
+    friend class NiInterpolator;
+    struct Splat {};
+    constexpr NiColorA(Splat, float value) noexcept : r(value), g(value), b(value), a(value) {}
 };

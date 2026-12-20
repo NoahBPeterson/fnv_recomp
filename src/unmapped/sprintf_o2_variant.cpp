@@ -4,7 +4,9 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include <stddef.h>
+#pragma pack(push, 8)
 #include <windows.h>
+#pragma pack(pop)
 // @fnv 0x00aa29e0
 // src: GAMEBRYO_LIB 0x00aa29e0
 int __cdecl NiMessageBoxUtilities_DefaultMessageBox(const char* pcText, const char* pcTitle)
@@ -12,3 +14,15 @@ int __cdecl NiMessageBoxUtilities_DefaultMessageBox(const char* pcText, const ch
     MessageBoxA(NULL, pcText, pcTitle, MB_TOPMOST);
     return 0;
 }
+
+#include "NiMessageCallback.h"
+
+namespace {
+int __cdecl DefaultStreamMessage(const char* text, const char* title, int)
+{
+    return NiMessageBoxUtilities_DefaultMessageBox(text, title);
+}
+}
+
+// PC 011AC2AC; shared by NiSkinData and NiMeshParticleSystem.
+NiMessageCallback g_NiMessageBox = DefaultStreamMessage;

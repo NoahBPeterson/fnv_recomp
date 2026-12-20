@@ -7,6 +7,7 @@
 #include "NiD3DPass.h"
 #include "NiDX92DBufferData.h"
 #include "NiRTTI.h"
+#include "NiRect.h"
 #include "fnv_d3d9_device.h"
 #include "fnv_dx9_default_view.h"
 #include "fnv_dx9_index_buffers.h"
@@ -124,12 +125,6 @@ void SetCullMode(DX9RenderState* state, unsigned mode) noexcept
     if (state)
         state->SetCullMode(mode);
 }
-
-void SetNonUnitScale(DX9RenderState* state, bool scaled) noexcept
-{
-    if (state)
-        state->SetNonUnitScale(scaled);
-}
 }
 
 namespace {
@@ -165,7 +160,7 @@ bool DescribeSurface(const Ni2DBuffer* buffer, D3DSURFACE_DESC& desc)
 const NiRTTI NiDX9Renderer::ms_RTTI("NiDX9Renderer", &NiRenderer::ms_RTTI);
 const NiRTTI* NiDX9Renderer::GetRTTI() const { return &ms_RTTI; } // PC 0x00e757b0
 
-NiDX9VertexBufferManager* NiDX9Renderer::GetVertexBufferManager() const { return m_vertexBuffers; }
+#include "fnv_native_dx9_skin_state.inl"
 unsigned int NiDX9Renderer::GetMaxStreams() const { return m_nativeDevice->caps.MaxStreams; }
 
 bool NiDX9Renderer::UsesSoftwareVertexProcessing() const
@@ -308,7 +303,73 @@ bool NiDX9Renderer::InitializeDefaultView()
         return false;
     std::memcpy(kD3DView, view.view.m, sizeof(kD3DView));
     std::memcpy(kD3DProj, view.projection.m, sizeof(kD3DProj));
+    std::memcpy(kD3DViewProj, view.viewProjection.m, sizeof(kD3DViewProj));
+    std::memcpy(kD3DInvView, view.inverseView.m, sizeof(kD3DInvView));
+    cameraRight.x = cameraRight.y = 0.0f;
+    cameraRight.z = 1.0f;
+    cameraUp.x = cameraUp.z = 0.0f;
+    cameraUp.y = 1.0f;
+    screenRight = cameraRight;
+    screenUp = cameraUp;
+    cameraNear = view.frustum.nearPlane;
+    cameraDepthRange = view.frustum.farPlane - view.frustum.nearPlane;
+    SetCameraRange(view.frustum.nearPlane, view.frustum.farPlane);
     return true;
+}
+
+// PC 0x00e757e0/0x00e757f0 read and write the same flag as the cull-mode table.
+bool NiDX9Renderer::GetLeftRightSwap() const
+{
+    return pRenderState->IsMirrored();
+}
+
+bool NiDX9Renderer::SetLeftRightSwap(bool swap)
+{
+    pRenderState->SetMirrored(swap);
+    return true;
+}
+
+void NiDX9Renderer::SetCameraRange(float nearPlane, float farPlane)
+{
+    pRenderState->SetCameraRange(nearPlane, farPlane);
+}
+
+void NiDX9Renderer::ApplyCameraView()
+{
+    D3DMATRIX view;
+    std::memcpy(view.m, kD3DView, sizeof(view.m));
+    pD3DDevice->SetTransform(D3DTS_VIEW, &view);
+}
+
+void NiDX9Renderer::ApplyCameraProjection()
+{
+    D3DMATRIX projection;
+    std::memcpy(projection.m, kD3DProj, sizeof(projection.m));
+    pD3DDevice->SetTransform(D3DTS_PROJECTION, &projection);
+}
+
+void NiDX9Renderer::UpdateViewProjection()
+{
+    D3DMATRIX view, projection;
+    std::memcpy(view.m, kD3DView, sizeof(view.m));
+    std::memcpy(projection.m, kD3DProj, sizeof(projection.m));
+    const auto combined = FnvStartup::MultiplyDX9Matrices(view, projection);
+    std::memcpy(kD3DViewProj, combined.m, sizeof(combined.m));
+}
+
+void NiDX9Renderer::ApplyCameraViewport(const NiRect<float>* rect, unsigned width, unsigned height)
+{
+    D3DVIEWPORT9 viewport{0, 0, width, height, 0.0f, 1.0f};
+    if (rect)
+    {
+        // PC converts to a signed 64-bit integer, then stores the low DWORD.
+        auto pixel = [](float value) { return static_cast<DWORD>(static_cast<long long>(value)); };
+        viewport.X = pixel(rect->m_fMinimumU * width);
+        viewport.Y = pixel((1.0f - rect->m_fMinimumV) * height);
+        viewport.Width = pixel((rect->m_fMaximumU - rect->m_fMinimumU) * width);
+        viewport.Height = pixel((rect->m_fMinimumV - rect->m_fMaximumV) * height);
+    }
+    pD3DDevice->SetViewport(&viewport);
 }
 
 bool NiDX9Renderer::CreateSourceTexture(NiSourceTexture* source)

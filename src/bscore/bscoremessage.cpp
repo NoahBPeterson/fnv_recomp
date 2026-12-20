@@ -1,31 +1,48 @@
 #include "../../include/MemoryManagerGlobals.h"
 #include "../../include/BSCoreMessage.h"
-// src/bscore/bscoremessage.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bscore/bscoremessage.cpp).
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
+
+BSCoreMessage* BSCoreMessage::ms_pkMessage = nullptr;
+
+// @fnv 0x0043bd00
+BSCoreMessage* BSCoreMessage::Get()
+{
+    return ms_pkMessage;
+}
+
+void* BSCoreMessage::operator new(size_t bytes) noexcept
+{
+    return g_memoryManager.Allocate(static_cast<unsigned>(bytes));
+}
+
+void BSCoreMessage::operator delete(void* memory) noexcept
+{
+    g_memoryManager.Deallocate(memory);
+}
+
+// @fnv 0x00aa4c60
+BSCoreMessage::BSCoreMessage() = default;
+
+// @fnv 0x00aa4c80
+BSCoreMessage::~BSCoreMessage() = default;
+
+// The retail table has an empty one-word handler and two folded zero
+// returns. Keep the two virtual slots distinct even when their code folds.
+// @fnv 0x00aa4a50
+void BSCoreMessage::vf01(int) {}
+
+// @fnv 0x00aa7890
+unsigned BSCoreMessage::vf02(unsigned) { return 0; }
+
+unsigned BSCoreMessage::vf04(unsigned) { return 0; }
 
 // @fnv 0x00aa4d30
-// src: GUESS 0x00aa4d30 (confidence: high)
-int __cdecl BSCoreMessage_ReturnZero()
+int __cdecl BSCoreMessage::Report(const char*, int, const char*)
 {
     return 0;
 }
-
-// The shared header does not yet declare the explicit deleting-destructor helper.
 
 // @fnv 0x00aa4d40
-BSCoreMessage* BSCoreMessage::vf05(unsigned int auiTextID, unsigned int auiCaptionID, const char* apcText,
-                                   const char* apcCaption, unsigned int aStyle)
+BSCoreMessage* BSCoreMessage::vf05(unsigned, const char*, unsigned, unsigned, unsigned)
 {
-    return 0;
-}
-
-// Calls FUN_00aa4c80, then if bit 0 of flags is set deallocates this via g_memoryManager, and returns this.
-// @fnv 0x00aa4d00
-// pdb: BSCoreMessage::`scalar deleting destructor' | BSCoreMessage.obj | debug, object-file run extension, low
-void* BSCoreMessage::FUN_00aa4d00(unsigned int flags)
-{
-    UpdateFields_00aa4c80();
-    if (flags & 1)
-        g_memoryManager.Deallocate(this);
-    return this;
+    return nullptr;
 }

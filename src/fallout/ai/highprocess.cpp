@@ -8,6 +8,7 @@
 #include "../../../include/NiNode.h"
 #include "../../../include/TESDataHandler.h"
 #include "../../../include/NiPoint3.h"
+#include "../../../include/NiPoint3Unitize.h"
 #include "../../../include/SETTING_VALUE.h"
 #include "../../../include/BSSoundHandle.h"
 #include "../../../include/TESObjectCELL.h"
@@ -11406,7 +11407,6 @@ struct RandomOffsetVector
 {
     float x, y, z;
     void SetComponents(float x, float y, float z);
-    void Unitize_004a0c10();
     RandomOffsetVector ApplyScaled(float scale) const;
     RandomOffsetVector FUN_00439e90(const RandomOffsetVector& other) const;
 };
@@ -11427,7 +11427,7 @@ RandomOffsetVector __cdecl RandomOffsetVectorFromOrigin(RandomOffsetVector origi
         f = FUN_005c5420();
     RandomOffsetVector a;
     a.SetComponents(c, d, f);
-    a.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(a.x, a.y, a.z);
     float e = FUN_005c5420();
     float b = (minimum + maximum) * e;
     if (b < maximum)
@@ -16959,7 +16959,7 @@ void HighProcess::ProcessActorMovement(Actor* actor)
         }
         if (target)
         {
-            movementDistanceSlot0 = lastSeenPostion.SubtractIntoVector((*((const MobileObject*)target)->GetPos())).FUN_00457990();
+            movementDistanceSlot0 = lastSeenPostion.SubtractIntoVector((*((const MobileObject*)target)->GetPos())).ComputeMagnitude();
             if (movementDistanceSlot0 > *DAT_011cd950.Setting_Float_00403e20() ||
                 (distanceSlot1 > radiusSlot11 && actor->FUN_008b3bb0()))
             {
@@ -18759,7 +18759,7 @@ bool HighProcess::ProcessEscortOneHour(Actor* apActor, float afTimeDelta)
             }
             this->SetProcessTarget(apActor, 1);
         }
-        else if (cf >= ((NiPoint3*)&ba)->FUN_00457990() && q.FUN_00457990() <= l.FUN_00457990())
+        else if (cf >= ((NiPoint3*)&ba)->ComputeMagnitude() && q.ComputeMagnitude() <= l.ComputeMagnitude())
         {
             this->SetProcessTarget(apActor, 1);
             Actor* target = (Actor*)pTarget;
@@ -25090,7 +25090,7 @@ void HighProcess::UpdateActorStateWithOptions(Actor* subject, bool force, bool u
         }
         if (movingTarget3)
         {
-            targetDistance5 = (lastSeenPostion - *((const MobileObject*)movingTarget3)->GetPos()).FUN_00457990();
+            targetDistance5 = (lastSeenPostion - *((const MobileObject*)movingTarget3)->GetPos()).ComputeMagnitude();
             if (targetDistance5 > *pathFollowSetting.Float() || (distanceA > radius7 && subject->FUN_008b3bb0()))
             {
                 PathingRequest movingRequest;

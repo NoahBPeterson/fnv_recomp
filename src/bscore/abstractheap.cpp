@@ -137,7 +137,7 @@ void* AbstractHeap::BaseAllocate(unsigned int aSize)
                                   static_cast<void*>(pBlock), iCommitSize);
                         if (AbstractHeapHasLog())
                         {
-                            AbstractHeapLogger::Get()->vfn_14(2, szMessage, 0, 0, 0);
+                            BSCoreMessage::Get()->vf05(2, szMessage, 0, 0, 0);
                         }
                     }
                     pNewBlock = (HeapFreeBlock*)((char*)pBlock + aSize + sizeof(MemoryBlockHeader));
@@ -174,7 +174,7 @@ void* AbstractHeap::BaseAllocate(unsigned int aSize)
                                   static_cast<void*>(pBlock), aSize + sizeof(MemoryBlockHeader));
                         if (AbstractHeapHasLog())
                         {
-                            AbstractHeapLogger::Get()->vfn_14(2, szMessage, 0, 0, 0);
+                            BSCoreMessage::Get()->vf05(2, szMessage, 0, 0, 0);
                         }
                     }
                 }
@@ -208,7 +208,7 @@ void* AbstractHeap::BaseAllocate(unsigned int aSize)
                           static_cast<void*>(pBlock), aSize + sizeof(MemoryBlockHeader));
                 if (AbstractHeapHasLog())
                 {
-                    AbstractHeapLogger::Get()->vfn_14(2, szMessage, 0, 0, 0);
+                    BSCoreMessage::Get()->vf05(2, szMessage, 0, 0, 0);
                 }
             }
             pBlock->SetFlags(aSize, 0);
@@ -480,7 +480,7 @@ void AbstractHeapDiagnostics::AbstractHeap_OutputBlockFailure(unsigned int desir
         MEMORYSTATUS status3;
         char buffer[256];
         sprintf_s(buffer, sizeof(buffer), "AbstractHeap: Checking list for block size %u\n", desired_size);
-        AbstractHeapLogger::Get()->vfn_14(2, buffer, 0, 0, 0);
+        BSCoreMessage::Get()->vf05(2, buffer, 0, 0, 0);
         if (list)
         {
             MemoryBlockHeader* block = list->pHead;
@@ -499,7 +499,7 @@ void AbstractHeapDiagnostics::AbstractHeap_OutputBlockFailure(unsigned int desir
             buffer, sizeof(buffer),
             "\tNumber of blocks free: %u\n\tLargest free block: %u\n\tTotal space in free blocks: %u\n\tAvailable global memory: %Iu\n",
             numBlocks4, largest, total, status3.dwAvailPhys);
-        AbstractHeapLogger::Get()->vfn_14(2, buffer, 0, 0, 0);
+        BSCoreMessage::Get()->vf05(2, buffer, 0, 0, 0);
     }
 }
 

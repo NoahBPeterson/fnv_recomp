@@ -2,7 +2,6 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #define FNV64_NIPOINTER_INLINE_BODIES
-#define FNV64_NIFIXEDSTRING_OWN_BODIES
 #include "../../include/NiRefObject.h"
 #include "../../include/BSShaderStagePool.h"
 #include "../../include/NiPointer.h"
@@ -15,12 +14,17 @@
 #include "../../include/NiAVObject.h"
 #include "../../include/NiGeometry.h"
 #include "../../include/NiShaderConstantMapEntry.h"
+#include "../../include/NiShaderConstantRelease.h"
+#include "../../include/NiShaderEntryArray.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/NiPoint2.h"
+#include "../../include/NiStream.h"
 #include "../../include/NiD3DRenderState.h"
 #include "../../include/NiD3DShaderFactory.h"
 #include "../../include/NiTexturingProperty.h"
+#include "../../include/NiTextureTransform.h"
+#include "../../include/NiResizePointerArray.h"
 
 // Forwards p to the shader factory at offset 0xf8, then passes the pointer at 0x10f8 to its second method.
 // @fnv 0x00e87980
@@ -130,53 +134,10 @@ void __cdecl DeleteNiNodePointerArray(NiPointer<NiNode>* pNodePointerArray)
     }
 }
 
-void* __cdecl _NiMalloc_00aa1070(unsigned int auiSize);
-void __cdecl _NiFree_00aa10f0(void* apMemory);
-
-template <> inline KeyPair** NiTMallocInterface<KeyPair*>::Allocate(unsigned int auiCount)
-{
-    return (KeyPair**)_NiMalloc_00aa1070(sizeof(KeyPair*) * auiCount);
-}
-
-// Resizes the key-pair array to auiNewSize, clearing dropped entries, reallocating, copying old entries and freeing the old buffer.
 // @fnv 0x00a90180
-template <> void NiTArray<KeyPair*, NiTMallocInterface<KeyPair*> >::SetSize(unsigned int auiNewSize)
+template <> void NiTArray<KeyPair*, NiTMallocInterface<KeyPair*> >::SetSize(unsigned int capacity)
 {
-    if (auiNewSize == this->m_usMaxSize)
-        return;
-
-    if (auiNewSize < this->m_usSize)
-    {
-        for (unsigned short i = (unsigned short)auiNewSize; i < this->m_usSize; i++)
-        {
-            if (this->m_pBase[i] != 0)
-            {
-                this->m_pBase[i] = 0;
-                this->m_usESize += 0xffff;
-            }
-        }
-        this->m_usSize = (unsigned short)auiNewSize;
-    }
-
-    KeyPair** oldEntries = this->m_pBase;
-    this->m_usMaxSize = (unsigned short)auiNewSize;
-
-    if (auiNewSize > 0)
-    {
-        this->m_pBase = NiTMallocInterface<KeyPair*>::Allocate(this->m_usMaxSize);
-
-        for (unsigned short i = 0; i < this->m_usSize; i++)
-            this->m_pBase[i] = oldEntries[i];
-
-        for (unsigned short j = this->m_usSize; j < this->m_usMaxSize; j++)
-            this->m_pBase[j] = 0;
-    }
-    else
-    {
-        this->m_pBase = 0;
-    }
-
-    _NiFree_00aa10f0(oldEntries);
+    NiResizePointerArray(*this, capacity);
 }
 
 // Stores the entry pointer at the given index, growing the count and adjusting the non-null entry counter when the slot's nullness changes.
@@ -358,21 +319,7 @@ template <> void NiTArray<ObjectPtr, NiTNewInterface<ObjectPtr> >::SetSize(unsig
     ReleaseObjectArray(pSaveBase);
 }
 
-extern char* DAT_0109b220;
 extern long DAT_011f4400;
-void __cdecl NiShaderFactory_ReleaseGlobalShaderConstant(char** kKey);
-
-inline __declspec(nothrow) NiFixedString::NiFixedString(const NiFixedString& o)
-{
-    if (o.m_kHandle != DAT_0109b220)
-        InterlockedIncrement((long*)(o.m_kHandle - 8));
-    m_kHandle = o.m_kHandle;
-}
-inline NiFixedString::~NiFixedString()
-{
-    if (m_kHandle != DAT_0109b220)
-        InterlockedDecrement((long*)(m_kHandle - 8));
-}
 
 struct S_00e87690_Com
 {
@@ -383,7 +330,7 @@ struct S_00e87690_Com
 
 void __cdecl DeleteNiNodePointerArray(void* buffer) throw();
 
-typedef NiTArray<NiPointer<NiShaderConstantMapEntry>, NiTNewInterface<NiPointer<NiShaderConstantMapEntry> > > ShaderEntryArray;
+using ShaderEntryArray = NiShaderEntryArray;
 
 template <> void ShaderEntryArray::RemoveAll() throw();
 template <> unsigned int ShaderEntryArray::AddFirstEmpty(const NiPointer<NiShaderConstantMapEntry>&);
@@ -430,7 +377,7 @@ FUN_00e87690::~FUN_00e87690() throw()
             if ((p->m_uiFlags & 0xf0000000) == 0x40000000)
             {
                 NiFixedString k(p->m_kKey);
-                NiShaderFactory_ReleaseGlobalShaderConstant(&k.m_kHandle);
+                NiShaderFactory_ReleaseGlobalShaderConstant(&k);
             }
             if (!InterlockedDecrement((long*)&p->m_uiRefCount))
                 p->DeleteThis();
@@ -444,7 +391,7 @@ FUN_00e87690::~FUN_00e87690() throw()
         {
             InterlockedIncrement((long*)&p->m_uiRefCount);
             if ((p->m_uiFlags & 0xf0000000) == 0x40000000)
-                NiShaderFactory_ReleaseGlobalShaderConstant(&p->m_kKey.m_kHandle);
+                NiShaderFactory_ReleaseGlobalShaderConstant(&p->m_kKey);
             if (!InterlockedDecrement((long*)&p->m_uiRefCount))
                 p->DeleteThis();
         }
@@ -552,98 +499,10 @@ int FUN_00e87920_cls::NiD3DShaderConstantMap_InsertEntry_00e87920(NiShaderConsta
 }
 }  // namespace fnv_00e87920
 
-class TextureMapTransform
-{
-  public:
-    int unk00;
-    int unk04;
-    float unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-
-    static void* operator new(size_t size) throw()
-    {
-        return DAT_011f6238.Allocate(size);
-    }
-    TextureMapTransform(const NiPoint2& kTranslate, float m_fRotation, const NiPoint2& kScale,
-                       const NiPoint2& kTargetCenter, int eMethod) throw();
-
-    NiPoint2 GetTranslate() const
-    {
-        return *(NiPoint2*)((char*)this + 0);
-    }
-    float GetRotate() const
-    {
-        return *(float*)((char*)this + 8);
-    }
-    NiPoint2 GetScale() const
-    {
-        return *(NiPoint2*)((char*)this + 0xc);
-    }
-    NiPoint2 GetNavMeshData() const
-    {
-        return *(NiPoint2*)((char*)this + 0x14);
-    }
-    int GetTransformMethod() const
-    {
-        return *(int*)((char*)this + 0x44);
-    }
-};
-
-inline NiTexturingProperty::Map::TexturePtr::TexturePtr(const TexturePtr& kPtr) : m_pObject(kPtr.m_pObject)
-{
-    if (m_pObject)
-        InterlockedIncrement((long volatile*)((char*)m_pObject + 4));
-}
-
-// Copy-constructs a NiTexturingProperty::Map, copying flags and texture, and deep-copying the texture transform if present.
-// @fnv 0x00a6a8b0
-// pdb: NiTArray<NiD3DShaderDeclaration::NiPackerEntry *,NiTMallocInterface<NiD3DShaderDeclaration::NiPackerEntry *> >::SetAtGrow | NiD3DShaderDeclaration.obj | debug, object-file run extension, low
-// pdb params: uiIndex, element
-NiTexturingProperty::Map::Map(const Map& kMap) : m_uFlags(kMap.m_uFlags), m_spTexture(kMap.m_spTexture)
-{
-    if (kMap.m_pkTextureTransform)
-    {
-        m_pkTextureTransform =
-            new TextureMapTransform(kMap.m_pkTextureTransform->GetTranslate(), kMap.m_pkTextureTransform->GetRotate(),
-                                   kMap.m_pkTextureTransform->GetScale(), kMap.m_pkTextureTransform->GetNavMeshData(),
-                                   kMap.m_pkTextureTransform->GetTransformMethod());
-    }
-    else
-    {
-        m_pkTextureTransform = 0;
-    }
-}
+#include "../../include/NiTextureMapCopy.inl"
 
 #include <string.h>
 void __cdecl FUN_00ec61c0(void* apDst, int aiValue, unsigned int auiSize);
-
-struct FUN_004eba20
-{
-    FUN_004eba20();
-    virtual ~FUN_004eba20();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-};
 
 template <class T, class TAlloc>
 inline NiTArray<T, TAlloc>::NiTArray(unsigned int uiCapacity, unsigned int uiStep)
@@ -666,61 +525,6 @@ template <typename T>
 inline NiTPrimitiveArray<T>::NiTPrimitiveArray(unsigned int uiCapacity, unsigned int uiStep)
     : NiTArray<T, NiTMallocInterface<T> >(uiCapacity, uiStep)
 {}
-
-template <class T> struct TFixedArray
-{
-    unsigned int m_uiSize;
-    T* m_pData;
-    int unk0c;
-    TFixedArray(unsigned int uiSize) : m_uiSize(uiSize), unk0c(0)
-    {
-        m_pData = (T*)_NiMalloc_00aa1070(uiSize * sizeof(T));
-        FUN_00ec61c0(m_pData, 0, m_uiSize * sizeof(T));
-    }
-    virtual ~TFixedArray();
-};
-template <class T> struct RenderStateGroup : TFixedArray<T>
-{
-    RenderStateGroup() : TFixedArray<T>(0x25)
-    {}
-    virtual ~RenderStateGroup();
-};
-
-struct ColorA
-{
-    float r, g, b, a;
-    ColorA(float fR = 0.0f, float fG = 0.0f, float fB = 0.0f, float fA = 0.0f) : r(fR), g(fG), b(fB), a(fA)
-    {}
-};
-
-struct FUN_00b8a9e0 : FUN_004eba20
-{
-    int m_24;
-    int m_28;
-    ColorA m_kFogTint;
-    int m_3c;
-    int m_40;
-    int m_44;
-    int m_48;
-    NiPointer<NiRefObject> m_4c;
-    NiPointer<NiRefObject> m_50;
-    bool m_abFlags[3];
-    NiTObjectArray<NiRefObject*> m_58;
-    NiTPrimitiveArray<int> m_68;
-    RenderStateGroup<int> m_78;
-
-    FUN_00b8a9e0();
-    virtual ~FUN_00b8a9e0();
-};
-
-// Zero-initializes m_24, m_28, m_3c, m_40, m_44, m_48 and the m_abFlags array; other members use their default constructors.
-// @fnv 0x00b8a9e0
-// pdb: ImageSpaceShaderParam::ImageSpaceShaderParam | ImageSpaceShaderParam.obj | retail, call graph, high
-// pdb locals: i
-FUN_00b8a9e0::FUN_00b8a9e0() : m_24(0), m_28(0), m_3c(0), m_40(0), m_44(0), m_48(0)
-{
-    memset(m_abFlags, 0, sizeof(m_abFlags));
-}
 
 #include <windows.h>
 
@@ -770,18 +574,17 @@ template <> void NiTArray<GeometryPtr, NiTNewInterface<GeometryPtr> >::SetSize(u
     ReleaseObjectArray(pSaveBase);
 }
 
-void __cdecl NiShaderFactory_ReleaseGlobalShaderConstant(void** kKey);
-
 void BeamStage::ReleaseConstant()
 {
     if (!m_pConstant)
         return;
-    void* ref = m_pConstant->m_08;
-    if (ref != DAT_0109b220)
-        InterlockedIncrement((LONG*)((char*)ref - 8));
-    NiShaderFactory_ReleaseGlobalShaderConstant(&ref);
-    if (ref != DAT_0109b220)
-        InterlockedDecrement((LONG*)((char*)ref - 8));
+    {
+        // Adopt an already-interned handle, not text. The factory can delete
+        // the entry, so pin its key before the call and release only the copy.
+        NiFixedString key(m_pConstant->keyHandle, 0);
+        NiGlobalStringTable::IncRefCount(key.m_kHandle);
+        NiShaderFactory_ReleaseGlobalShaderConstant(&key);
+    }
     m_pConstant = nullptr;
 }
 
@@ -857,23 +660,6 @@ template <> void ShaderEntryArray::SetSize(unsigned int uiMaxSize)
     }
 
     DeleteNiNodePointerArray(pSaveBase);
-}
-
-struct S_00e98aa0_Holder
-{
-    NiPointer<NiRefObject> m_sp0;
-    NiPointer<NiRefObject> m_sp4;
-    void SetObject(NiRefObject* p);
-};
-
-// Assigns p to m_sp0 and null to m_sp4 through the reference-counting pointer assignment.
-// @fnv 0x00e98aa0
-// pdb: NiD3DShaderConstantManager::GetVertexShaderConstantB | NiD3DShaderConstantManager.obj | debug, object-file run extension, low
-// pdb params: uiStartRegister, pbConstantData, uiBoolCount
-void S_00e98aa0_Holder::SetObject(NiRefObject* apRefObj)
-{
-    m_sp0 = apRefObj;
-    m_sp4 = 0;
 }
 
 template <class T, class TAlloc>

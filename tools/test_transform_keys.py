@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Win32 transform track, ownership and rotation regression after tools/build_niobject.py."""
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import time
+
+from build_niobject import BUILD
+from build_x64 import ROOT, find_msvc
+from link_x64 import is_native_image
+from test_audio_core import selected_bodies
+from test_blend_stream import ANIM, PARTS as BLEND, QUAT
+from test_pass_pool import section
+from x64_sources import prepare_selected_tree
+
+
+DATA = ANIM + 'nitransformdata.cpp'
+INTERP = ANIM + 'nitransforminterpolator.cpp'
+POSITION = 'src/staging/blk_00a20000_o2.cpp'
+ROTATION = 'src/staging/blk_00a20000_o2_noehsc_variant.cpp'
+PARTS = {
+    path: BLEND[path] for path in (
+        'src/staging/blk_00a40000_o2.cpp', ANIM + 'niinterpolator.cpp',
+        ANIM + 'nikeybasedinterpolator_o2_variant.cpp', ANIM + 'niquattransform.inl')
+}
+PARTS.update({
+    QUAT: ('void NiQuaternion::MakeUnitLength()', 'inline float QuaternionSqrt(',
+           'void NiQuaternion::FromRotationMatrix(const NiMatrix3&'),
+    ANIM + 'niquattransform.cpp': ('NiQuaternion NiQuaternion::operator*(const NiQuaternion&',),
+    ANIM + 'nitransformdata.inl': ('NiQuaternion NiQuaternion::UnitInverse(',),
+    POSITION: (
+        'NiQuaternion NiQuaternion::ScaleFourComponents(', 'inline float NiQuaternion::Dot(',
+        'bool NiAnimationKey::FindKeyIndex(', 'NiQuaternion NiTrackSampling::Rotation(',
+        'void NiTrackSampling::FillRotations(', 'void NiStepPosKey_DeleteArray(',
+        'static bool InsertSimplePosition(', 'bool __cdecl NiTrackSampling::InsertLinearPosition(',
+        'bool __cdecl NiTrackSampling::InsertStepPosition(',
+        'void TCBPositionKey::NiTCBPosKey_CalculateDVals(', 'void __cdecl NiTrackSampling::FillTCBPosition(',
+        'bool __cdecl NiTrackSampling::InsertTCBPosition(', 'void __cdecl NiTrackSampling::FillBezierPosition(',
+        *(f'void* __cdecl NiTrackSampling::Allocate{name}(' for name in (
+            'BasicPosition', 'BezierPosition', 'TCBPosition', 'LinearColor', 'StepColor', 'StepBool')),
+        *(f'void __cdecl NiTrackSampling::Copy{name}(' for name in (
+            'BasicPosition', 'BezierPosition', 'TCBPosition', 'FourComponentKey',
+            'BezierRotation', 'TCBRotation', 'StepBool'))),
+    ROTATION: ('static bool InsertSimpleRotation(', 'bool __cdecl NiTrackSampling::InsertLinearRotation(',
+               'bool __cdecl NiTrackSampling::InsertStepRotation(',
+               'void* __cdecl NiTrackSampling::AllocateBasicRotation(',
+               'void* __cdecl NiTrackSampling::AllocateBezierRotation('),
+    'src/staging/blk_00a20000_o2_ehsc_noehsc_variant.cpp': ('void* __cdecl NiTrackSampling::AllocateTCBRotation(',),
+    ANIM + 'niposkey.cpp': ('NiPoint3 PositionKeyInterpolator::InterpolatePosition(',
+                             'NiPoint3 NiTrackSampling::Position('),
+    ANIM + 'nirotkey.cpp': ('NiQuaternion __cdecl TimedRotationKey::InterpolatePosition(',),
+    ANIM + 'nianimationkey.cpp': ('void NiAnimationKey::GuaranteeKeyAtStartAndEnd(', 'void NiAnimationKey::CopySequence('),
+    ANIM + 'nieulerrotkey.cpp': ('void FnvKeys::EulerKey::SetChannelValues(',),
+    'src/staging/blk_00a60000_o2.cpp': ('NiQuaternion NiQuaternion::Negate()',),
+    ANIM + 'bsrotaccumtransfinterpolator.cpp': ('static NiQuaternion AccumulateRotation(',),
+    'src/fallout_shared/bgsdecalmanager.cpp': ('void NiMatrix3::SetCol(unsigned int uiIndex, float ',),
+    'src/gamebryo2.2/corelibs/nimain/niquaternion_od_variant.cpp': (
+        'void NiQuaternion::ToRotationMatrix(NiMatrix3&',),
+    ANIM + 'niblendaccumtransforminterpolator.cpp': (
+        'static NiQuaternion TransformRotation(', 'static void SetRotation(',
+        'static void SetReferenceRotation('),
+    DATA: ('void NiTransformData::SetPositionKeyStorage(', 'void NiTransformData::SetScaleKeyStorage(',
+           'void FnvKeys::EulerKey::ClearFloatKeys('),
+    'src/staging/blk_00580000_od.cpp': (
+        'TimedRotationKey* NiTransformData::GetRotAnim(',
+        'TimedRotationKey* NiTransformInterpolator::GetRotData('),
+    INTERP: (
+        'NiTransformInterpolator::NiTransformInterpolator(NiTransformData*',
+        'NiTransformInterpolator::NiTransformInterpolator(NiQuatTransform ',
+        'PositionKeyInterpolator* NiTransformInterpolator::GetPosData(',
+        'TimedAnimationKey* NiTransformInterpolator::GetScaleData(',
+        'unsigned int NiTransformInterpolator::GetColorKeyCount(',
+        'unsigned char NiTransformInterpolator::GetColorKeySize(',
+        'NiAnimationKey* NiTransformInterpolator::GetChannelKeys(',
+        'void NiTransformInterpolator::SetTransformData('),
+})
+
+
+def bodies():
+    # Include the native table declarations, not test aliases for PC addresses.
+    rows = ANIM + 'nitransformdata_accepted_decls.h'
+    declarations = [
+        section(rows, 'static auto* const DAT_011f375e', end=';'),
+        section(rows, 'static auto* const DAT_011f3758', end=';'),
+        section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),
+        section(ANIM + 'niblendquaternioninterpolator.cpp', 'inline NiQuaternion::NiQuaternion()', end='{}'),
+        section(QUAT, 'constexpr NiQuaternion NiQuaternion::IDENTITY(', end=';'),
+        section(ANIM + 'niposkey_decls.h', 'typedef void(__cdecl* NiPosInterpFunction)',
+                'static constexpr FnvKeys::View<NiPosInterpFunction>', end=';'),
+        section(ANIM + 'nirotkey_decls.h', 'typedef void(__cdecl* NiRotKeyInterpFn)',
+                'static constexpr FnvKeys::View<NiRotKeyInterpFn>', end=';'),
+        section(ANIM + 'nirotkey.cpp', '#define KEY_TIME(', '#define KEY_AT(', end='\n\n'),
+    ]
+    for name, unit in (('NiInterpolator', 'niinterpolator'), ('NiKeyBasedInterpolator', 'nikeybasedinterpolator_o2_variant')):
+        path = ANIM + unit + '.cpp'
+        declarations.append(section(path, 'const NiRTTI ' + name + '::ms_RTTI(', end=';'))
+        declarations.append(section(path, name + '::~' + name + '()', end=';'))
+    return '\n'.join(declarations) + '\n' + selected_bodies(ROOT, PARTS) + '\n#undef KEY_TIME\n#undef KEY_AT\n'
+
+
+def run(headers, optimize=False):
+    support = ROOT / 'tools/x64'
+    providers = ('NiObject', 'NiRefObject', 'NiMemObject', 'NiViewerStrings', 'NiRTTI',
+                 'NiStreamGroup', 'NiStrings', 'NiMatrix3', 'NiPoint3', 'NiPoint3Length')
+    libs = [BUILD / (name + '.lib') for name in providers]
+    if not all(lib.is_file() for lib in libs):
+        raise SystemExit('Run tools/build_niobject.py first')
+    with TemporaryDirectory(prefix='fnv-transform-keys-') as folder:
+        out = Path(folder)
+        # Keep vcvars, compiler and linker scratch beside this isolated build.
+        os.environ.update(TEMP=folder, TMP=folder)
+        cl, env = find_msvc('x86')
+        env.update(TEMP=folder, TMP=folder)
+        if headers is None:
+            headers = out / 'sources'
+            prepare_selected_tree(ROOT, headers, [DATA, INTERP], 'x86')
+        inc = headers.resolve() / 'include'
+        for name in ('fnv_x64.h', 'NiTransformKeys.h', 'NiTransformData.h', 'NiTransformInterpolator.h',
+                     'NiQuaternion.h', 'NiMatrix3.h', 'NiTrackSampling.h', 'NiTrackStorage.h', 'NiTrackRecords.h'):
+            if not (inc / name).is_file():
+                raise FileNotFoundError(inc / name)
+        (out / 'transform_bodies.inl').write_text(bodies(), encoding='latin1')
+        exe = out / 'transform-keys.exe'
+        subprocess.run([
+            cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/O2' if optimize else '/Od',
+            '/Zc:sizedDealloc-', '/FIintrin.h',
+            '/FI' + str(inc / 'fnv_x64.h'), '/DFNV_TEST_COMPILED_NIOBJECT',
+            '/I' + str(inc), '/I' + folder, str(support / 'transform_keys_smoke.cpp'),
+            *(str(support / (name + '.cpp')) for name in (
+                'fnv_native_nistream', 'fnv_native_nistream_load', 'fnv_native_nistream_strings',
+                'fnv_native_global_new')),
+            *map(str, libs), '/Fe:' + str(exe), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
+        ], cwd=folder, env=env, check=True)
+        if not is_native_image(exe, 'x86'):
+            raise RuntimeError('Not a native Win32 image')
+        try:
+            subprocess.run([exe], cwd=folder, env=env, check=True, timeout=15)
+        finally:
+            for attempt in range(21):
+                try:
+                    exe.unlink()
+                    break
+                except PermissionError as error:
+                    if error.winerror != 32 or attempt == 20:
+                        raise
+                    time.sleep(0.1)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reuse-headers', type=Path, metavar='SOURCES', help='Existing Win32 generated source tree')
+    parser.add_argument('--optimize', action='store_true', help='Compile with /O2 instead of /Od')
+    args = parser.parse_args()
+    run(args.reuse_headers, args.optimize)

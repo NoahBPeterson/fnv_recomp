@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from build_native_modules import MODULE_BUILD, MODULES, probe
 from build_x64 import ROOT, compile_unit, find_msvc
+from build_niobject import BUILD as NI_BUILD
 from link_x64 import compile_allocator, compile_archive_io, compile_support, is_native_image
 from test_audio_core import selected_bodies
 
@@ -20,15 +21,25 @@ SHADER = 'src/bsshader/bsshadermanager.cpp'
 
 def fixture(sources):
     bodies = selected_bodies(sources, {
-        ARCHIVE: ('unsigned int __cdecl LookupExtensionType(const char* apExt)',
+        ARCHIVE: ('void __cdecl FileNameHash::CreateDirectoryAndFileHashes(',
+                  'unsigned int __cdecl LookupExtensionType(const char* apExt)',
                   'int __cdecl ArchiveManager_GetArchiveTypeFromFileName(const char* pcString)',
                   'bool Archive::InvalidateFile(', 'bool __cdecl InvalidateFileInArchives(',
                   'const char* __cdecl ArchiveManager_TrimFileName(const char* apFileName)',
                   'const char* Archive::Archive_GetFileString(',
                   'bool __cdecl ArchiveManager_GetRandomFileNameForDirectory('),
         FINDER: ('bool FileFinder::GetFileTime(', 'bool __cdecl FileFinder_GetFileTime_Thunk('),
-        'src/bsshader/bsshader.cpp': ('void __cdecl BSShader::GetShaderPath(',),
+        'src/bssystem/console/archive_console.cpp': ('void __cdecl ResolveRelativePath(',),
+        'src/bsshader/bsshader.cpp': ('void __cdecl BSShader::GetShaderPath(',
+                                      'void __cdecl BuildCachePath(',
+                                      'long __stdcall ShaderIncludes::Open(',
+                                      'long __stdcall ShaderIncludes::Close('),
     })
+    shader = (sources / 'src/bsshader/bsshader.cpp').read_text(encoding='latin1')
+    start = shader.index('struct ShaderIncludes final : ID3DXInclude')
+    handler = shader[start:shader.index('extern GraphicsRenderer*', start)]
+    storage = shader[shader.index('char BSShaderPaths::cache['):shader.index('extern bool DAT_011f941e;')]
+    bodies = handler + storage + bodies
     manager = (sources / SHADER).read_text(encoding='latin1')
     start = manager.index('\nstruct ChunkHeader\n')
     return bodies + manager[start:manager.index('\nclass CleanupRef : public NiRefObject', start)]
@@ -73,7 +84,8 @@ def run(out):
     subprocess.run([cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Gy', '/Zc:sizedDealloc-',
                     '/FI' + str(sources / 'include/fnv_x64.h'), *('/I' + str(p) for p in includes),
                     ROOT / 'tools/x64/system_modules_smoke.cpp', *objects, MODULE_BUILD / 'BSCore.lib',
-                    MODULE_BUILD / 'BSMain.lib', '/Fe:' + str(image), '/link', '/INCREMENTAL:NO',
+                    MODULE_BUILD / 'BSMain.lib', NI_BUILD / 'NiD3DXShader.lib',
+                    '/Fe:' + str(image), '/link', '/INCREMENTAL:NO',
                     '/OPT:REF', '/MACHINE:X86', 'advapi32.lib', 'user32.lib'],
                    cwd=out, env=env, check=True)
     if not is_native_image(image, 'x86'):

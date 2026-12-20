@@ -171,9 +171,6 @@ void Interface_TileIsBeingDeleted(Tile* tile)
     if path == 'src/gamebryo2.2/corelibs/nimain/nitexture.cpp':
         return drop_functions(source, r'(?m)^void NiObjectNET::DeleteExtraData\([^\n]+\)\s*\{')
 
-    if path == 'src/gamebryo2.2/corelibs/nimain/niswitchnode.cpp':
-        return drop_functions(source, r'(?m)^bool __thiscall NiObjectNET::RemoveExtraDataAt\([^\n]+\)\s*\{')
-
     if path == MENU + 'menu.cpp':
         # A real interned fixed string, allocated by the existing SDM routine.
         return source.replace('extern NiFixedString* DAT_011f34cc;', 'NiFixedString* DAT_011f34cc = nullptr;')

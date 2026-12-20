@@ -33,8 +33,10 @@ public:
     static NiRenderTargetGroup* Create(unsigned count, unsigned maximum);
     void* FUN_00ee87e0(unsigned flags);
 
-    virtual unsigned Unk_23(unsigned slot);
-    virtual unsigned vf36(unsigned slot);
+    virtual unsigned GetWidth(unsigned slot) const;
+    virtual unsigned GetHeight(unsigned slot) const;
+    unsigned Unk_23(unsigned slot) const { return GetWidth(slot); }
+    unsigned vf36(unsigned slot) const { return GetHeight(slot); }
     virtual int GetDepthStencilWidth() const;
     virtual int GetDepthStencilHeight() const;
     virtual const NiPixelFormat* vf39(unsigned slot);

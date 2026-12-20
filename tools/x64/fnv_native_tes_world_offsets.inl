@@ -221,7 +221,8 @@ void TESFullName::LoadFullNameChunk(TESFullName* name, TESFile* file)
 
 void TESWorldSpace::ClearWorldSpaceReferences()
 {
-    pendingReferences.climate = pendingReferences.water = pendingReferences.lodWater = 0;
+    auto& pending = RecordState();
+    pending.climate = pending.water = pending.lodWater = 0;
     pClimate = nullptr;
     pWorldWater = pLODWater = nullptr;
     fLODWaterHeight = fDefaultWaterHeight = 0.0f;
@@ -232,10 +233,9 @@ void TESWorldSpace::ClearWorldSpaceReferences()
 
 void TESWorldSpace::InitializeData_00583070()
 {
-    pendingReferences = {};
+    RecordState() = {};
     pParentWorld = nullptr;
     pImageSpace = nullptr;
-    pMusicType = nullptr;
     pEncounterZone = nullptr;
     cFlags = 0;
     sParentUseFlags = 0;
@@ -334,14 +334,15 @@ void TESWorldSpace::ResolveLoadedFormReferences()
     if (iFormFlags & 8)
         return;
     auto* file = GetFile(-1);
-    pClimate = ResolveWorldForm<TESClimate>(pendingReferences.climate, file, *this, "climate");
-    pImageSpace = ResolveWorldForm<TESImageSpace>(pendingReferences.imageSpace, file, *this, "image space");
-    pEncounterZone = ResolveWorldForm<BGSEncounterZone>(pendingReferences.encounterZone, file, *this, "encounter zone");
-    pWorldWater = ResolveWorldForm<TESWaterForm>(pendingReferences.water, file, *this, "water");
-    pLODWater = ResolveWorldForm<TESWaterForm>(pendingReferences.lodWater, file, *this, "LOD water");
-    pMusicType = ResolveWorldForm<BGSMusicType>(pendingReferences.music, file, *this, "music");
-    if (pendingReferences.parent)
-        SetParent(ResolveWorldForm<TESWorldSpace>(pendingReferences.parent, file, *this, "parent world"));
+    auto& pending = RecordState();
+    pClimate = ResolveWorldForm<TESClimate>(pending.climate, file, *this, "climate");
+    pImageSpace = ResolveWorldForm<TESImageSpace>(pending.imageSpace, file, *this, "image space");
+    pEncounterZone = ResolveWorldForm<BGSEncounterZone>(pending.encounterZone, file, *this, "encounter zone");
+    pWorldWater = ResolveWorldForm<TESWaterForm>(pending.water, file, *this, "water");
+    pLODWater = ResolveWorldForm<TESWaterForm>(pending.lodWater, file, *this, "LOD water");
+    pending.musicType = ResolveWorldForm<BGSMusicType>(pending.music, file, *this, "music");
+    if (pending.parent)
+        SetParent(ResolveWorldForm<TESWorldSpace>(pending.parent, file, *this, "parent world"));
     if (pImpactSwap)
         pImpactSwap->Resolve(*this);
     SetInitializationState(true);
@@ -443,6 +444,7 @@ void TESWorldSpace::ClearCellMap()
 class NativeWorldReferenceIndex
 {
 public:
+    TESWorldSpace::RecordReferences record{};
     std::mutex lock;
     std::unordered_map<unsigned, std::vector<TESObjectREFR*>> byCell;
     std::unordered_map<TESObjectREFR*, unsigned> fixedKeys;
@@ -552,6 +554,11 @@ void TESWorldSpace::ClearPersistentRefData() // 0x00587f40
     persistentRefs->fixedKeys.clear();
     persistentRefs->byCell.clear();
     persistentRefs->mobile.clear();
+}
+
+TESWorldSpace::RecordReferences& TESWorldSpace::RecordState()
+{
+    return persistentRefs->record;
 }
 
 void TESWorldSpace::InitializePersistentRefData() { persistentRefs = new NativeWorldReferenceIndex; }

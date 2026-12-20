@@ -213,7 +213,7 @@ def port_main(source):
         '#include "fnv_file_finder.h"\n'
         'class TESDataHandler;\nclass TESWorldSpace;\nclass MemoryManager;\n'
         'namespace FnvStartup {\n'
-        'void InitCustomSplatter();\nvoid InitSplatter();\nvoid CopyStringToBuffer(char*, unsigned int, const char*);\n'
+        'void InitSplatter();\nvoid CopyStringToBuffer(char*, unsigned int, const char*);\n'
         'TESWorldSpace* FirstWorldSpace(TESDataHandler*);\nvoid SetWorldSpace(void*, TESWorldSpace*);\n'
         'void ApplyMainActive(void*, bool);\nvoid InitWorld(void*, void*);\nvoid OnIdle(void*);\nvoid ResetGame(void*, bool);\n'
         'void LoadAllQueuedPriorities(void*);\n'

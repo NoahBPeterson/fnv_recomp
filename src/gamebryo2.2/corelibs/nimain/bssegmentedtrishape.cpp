@@ -3,6 +3,7 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/MemoryManager.h"
+#include "../../../../include/BSSegmentedTriShape.h"
 
 extern "C" void* BSSegmentedTriShape_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f5b40 (old: g_011f5b40)
 
@@ -13,34 +14,18 @@ void* __cdecl BSSegmentedTriShape_GetRTTI()
     return &BSSegmentedTriShape_ms_RTTI;
 }
 
-void __cdecl FinalizeEntries();
-void __cdecl FUN_00a745c0();
-
 // @fnv 0x00a87120
-// src: XBOX_PDB 0x00a87120
-// pdb: BSSegmentedTriShape::RenderImmediate | BSSegmentedTriShape.obj | retail, upstream name already matches, high
-// pdb params: pkRenderer
-void __cdecl BSSegmentedTriShape_RenderImmediate()
+void BSSegmentedTriShape::RenderImmediate(NiRenderer* renderer)
 {
     FinalizeEntries();
-    FUN_00a745c0();
+    NiTriShape::RenderImmediate(renderer);
 }
 
-struct FUN_00a86ff0_shell
-{
-    void SetEntryActive(unsigned int index);
-};
-
-// Sets the byte at offset 8 of the 20-byte entry at index to whether its dword at offset 4 is nonzero, then sets the flag at 0xcc.
 // @fnv 0x00a86ff0
-void __thiscall FUN_00a86ff0_shell::SetEntryActive(unsigned int index)
+void BSSegmentedTriShape::SetEntryActive(unsigned int index)
 {
-    unsigned char* p = (unsigned char*)this;
-    void* arr = *(void**)(p + 0xc4);
-    unsigned char* e = (unsigned char*)arr + index * 20;
-    unsigned int v = *(unsigned int*)(e + 4);
-    *(e + 8) = (unsigned char)(v > 0);
-    *(p + 0xcc) = 1;
+    segments[index].enabled = segments[index].count != 0;
+    dirty = true;
 }
 
 void __fastcall FUN_00a89760(void*);
@@ -128,128 +113,33 @@ struct Target
     Entry* entries;
     int unkC8;
     unsigned char active;
-    void DisableEntry(unsigned int index);
 };
+
 // @fnv 0x00a87020
-void Target::DisableEntry(unsigned int index)
+void BSSegmentedTriShape::DisableEntry(unsigned int index)
 {
-    entries[index].enabled = 0;
-    active = 1;
+    segments[index].enabled = 0;
+    dirty = true;
 }
 
-void __cdecl FinalizeEntries();
-void __cdecl FUN_00a74600();
-// Calls FinalizeEntries then FUN_00a74600 in sequence.
 // @fnv 0x00a87130
-// src: XBOX_PDB 0x00a87130
-// pdb: BSSegmentedTriShape::OnlyRenderImmediate | BSSegmentedTriShape.obj | retail, upstream name already matches, high
-// pdb params: pkRenderer
-void __cdecl BSSegmentedTriShape_OnlyRenderImmediate()
+void BSSegmentedTriShape::RenderWithRenderer(NiRenderer* renderer)
 {
     FinalizeEntries();
-    FUN_00a74600();
+    NiTriShape::RenderWithRenderer(renderer);
 }
 
-struct InputState
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned short count;
-};
-
-struct Record
-{
-    unsigned int unk00;
-    void* object;
-    bool active;
-    unsigned int count;
-    bool selected;
-};
-
-struct FUN_00a872d0_shell
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    unsigned int unk6c;
-    unsigned int unk70;
-    unsigned int unk74;
-    unsigned int unk78;
-    unsigned int unk7c;
-    unsigned int unk80;
-    unsigned int unk84;
-    unsigned int unk88;
-    unsigned int unk8c;
-    unsigned int unk90;
-    unsigned int unk94;
-    unsigned int unk98;
-    unsigned int unk9c;
-    unsigned int unka0;
-    unsigned int unka4;
-    unsigned int unka8;
-    unsigned int unkac;
-    unsigned int unkb0;
-    unsigned int unkb4;
-    InputState* input;
-    unsigned int unkbc;
-    unsigned int unkc0;
-    Record* records;
-    unsigned int recordCount;
-    bool dirty;
-    void ResetRecordSelection();
-};
-
-// Marks the first record selected with the input count, deselects the rest, activates records with a non-null object, and clears dirty.
 // @fnv 0x00a872d0
-// pdb: NiXenonRenderTargetGroupData::~NiXenonRenderTargetGroupData | NiXenonRenderTargetGroupData.obj | retail, object-file run extension, low
-// pdb locals: ui
-void FUN_00a872d0_shell::ResetRecordSelection()
+void BSSegmentedTriShape::ResetRecordSelection()
 {
-    records[0].selected = true;
-    records[0].count = input->count;
-    for (unsigned int i = 1; i < recordCount; ++i)
+    // The PC restores the full triangle count without changing the first mask.
+    segments[0].selected = 1;
+    segments[0].runCount = static_cast<NiTriBasedGeomData*>(m_spModelData.m_pObject)->m_usTriangles;
+    for (unsigned int i = 1; i < segmentCount; ++i)
     {
-        records[i].selected = false;
-        if (records[i].object != 0)
-            records[i].active = true;
+        segments[i].selected = 0;
+        if (segments[i].count)
+            segments[i].enabled = 1;
     }
     dirty = false;
 }
@@ -669,122 +559,35 @@ void FUN_00a87520_shell::ReadEntries(void* owner)
     } while (index < (unsigned int)unkC8);
 }
 
-struct S00a87040_Entry
-{
-    int unk00;
-    int unk04;
-    unsigned char flagA;
-    int unk0c;
-    unsigned char flagB;
-    void Sum(const S00a87040_Entry& n)
-    {
-        int u4 = *(volatile int*)&unk04;
-        unk0c = n.unk0c + u4;
-    }
-};
-
-struct S00a87040_Obj
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    int unkAC;
-    int unkB0;
-    int unkB4;
-    int unkB8;
-    int unkBC;
-    int unkC0;
-    S00a87040_Entry* entries;
-    int count;
-    unsigned char active;
-    S00a87040_Entry* at(int off)
-    {
-        return (S00a87040_Entry*)((char*)entries + off);
-    }
-    void FinalizeEntries();
-};
-
-// Propagates flags and sums values from the last entry down to the first, then clears the active flag.
 // @fnv 0x00a87040
-void S00a87040_Obj::FinalizeEntries()
+void BSSegmentedTriShape::FinalizeEntries()
 {
-    if (active == 0)
+    if (!dirty)
         return;
 
-    S00a87040_Entry* last = &entries[count - 1];
-    if (last->unk04 == 0)
+    // Iterate the entire storage, even when GetSegmentCount exposes one slot.
+    // Empty entries may inherit the next run's starting triangle.
+    for (unsigned int i = segmentCount; i != 0; --i)
     {
-        last->flagB = 0;
-    }
-    else
-    {
-        last->unk0c = last->unk04;
-        last->flagB = last->flagA;
-    }
-
-    for (int i = count - 2; i >= 0; --i)
-    {
-        S00a87040_Entry* e = &entries[i];
-        unsigned char a = entries[i].flagA;
-        if ((a != 0 && entries[i + 1].flagB != 0) || (e->unk04 == 0 && entries[i + 1].flagB != 0))
+        Segment& current = segments[i - 1];
+        if (i < segmentCount && segments[i].selected && (current.enabled || !current.count))
         {
-            entries[i + 1].flagB = 0;
-            entries[i].flagB = 1;
-            entries[i].Sum(entries[i + 1]);
-            if (entries[i].unk04 == 0)
-                entries[i].unk00 = entries[i + 1].unk00;
+            Segment& next = segments[i];
+            next.selected = 0;
+            current.selected = 1;
+            current.runCount = current.count + next.runCount;
+            if (!current.count)
+                current.start = next.start;
         }
-        else if (e->unk04 != 0)
+        else if (current.count)
         {
-            e->flagB = a;
-            entries[i].unk0c = entries[i].unk04;
+            current.selected = current.enabled;
+            current.runCount = current.count;
         }
         else
-        {
-            entries[i].flagB = 0;
-        }
+            current.selected = 0;
     }
-    active = 0;
+    dirty = false;
 }
 
 struct ItemList

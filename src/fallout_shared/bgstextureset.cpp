@@ -4,9 +4,9 @@
 #include "../../include/NiPointer.h"
 #include "../../include/NiTexture.h"
 #include "../../include/BSShaderManager.h"
+#include <cstring>
 
-// The shared class does not yet declare these unit-local method bodies.
-// This helper adds no storage and only overrides an existing virtual slot.
+// Remaining unit-local form helpers; texture dispatch belongs to BGSTextureSet.
 struct BGSTextureSetMethods : public BGSTextureSet
 {
     void* DeleteTextureSet(unsigned int flags);
@@ -14,8 +14,6 @@ struct BGSTextureSetMethods : public BGSTextureSet
     void SaveTextureSet();
     bool CompareTextureSet(TESForm* apCompare);
     void CopyFromTextureSet(TESForm* apCopy);
-    using BSTextureSet::GetTexture;
-    virtual void GetTexture(BSShaderProperty::TextureTypeEnum aeTextureType, NiPointer<NiTexture>& arspTexture);
 };
 
 // @fnv 0x005922e0
@@ -54,37 +52,20 @@ void BGSTextureSet::ClearData()
     iFlags = 0;
 }
 
+// Shader order differs from the six physical TXST entries (PC 592E70/593030).
+static TESTexture* TextureForShaderSlot(BGSTextureSet& set, BSShaderProperty::TextureTypeEnum type)
+{
+    static const unsigned char slots[] = {0, 1, 3, 4, 5, 2};
+    const unsigned int index = static_cast<unsigned int>(type);
+    return index < 6 ? &set.pTextures[slots[index]] : nullptr;
+}
+
 // @fnv 0x00592e70
-// pdb: BGSTextureSet::GetTexture | BGSTextureSet.obj | retail, upstream name already matches, high
-// pdb params: aiType, aspTexture
-// pdb locals: sptexture, pfilename, ptexfile
 const char* BGSTextureSet::GetTexture(BSShaderProperty::TextureTypeEnum aeTextureType)
 {
-    const char* pTextureFilePath = 0;
-    switch (aeTextureType)
-    {
-    case 0:
-        pTextureFilePath = pTextures[0].GetTextureResourceName();
-        break;
-    case 1:
-        pTextureFilePath = pTextures[1].GetTextureResourceName();
-        break;
-    case 2:
-        pTextureFilePath = pTextures[3].GetTextureResourceName();
-        break;
-    case 3:
-        pTextureFilePath = pTextures[4].GetTextureResourceName();
-        break;
-    case 4:
-        pTextureFilePath = pTextures[5].GetTextureResourceName();
-        break;
-    case 5:
-        pTextureFilePath = pTextures[2].GetTextureResourceName();
-        break;
-    }
-    if (pTextureFilePath && *pTextureFilePath == '\0')
-        pTextureFilePath = 0;
-    return pTextureFilePath;
+    TESTexture* entry = TextureForShaderSlot(*this, aeTextureType);
+    const char* name = entry ? entry->GetTextureResourceName() : nullptr;
+    return name && *name ? name : nullptr;
 }
 
 // Queues each non-null texture in the set to the model loader with the given priority and queued file.
@@ -98,7 +79,7 @@ void BGSTextureSet::QueueTextureSet(int aePriority, QueuedFile* apParent, bool a
     for (int i = 0; i < 6; i++)
     {
         if (m_ppTextureFileEntries[i])
-            g_pModelLoader->QueueTextureFile(m_ppTextureFileEntries[i], aePriority, apParent);
+            g_modelLoader->QueueTexture(m_ppTextureFileEntries[i], aePriority, apParent);
     }
 }
 
@@ -179,11 +160,10 @@ bool BGSTextureSet::LoadForm(TESFile* apFile)
             strcat_s(fullPath, 260, pTexturePath);
             char path[260];
             CleanPath(fullPath, path, 260);
-            NiPoint2 kDirHash;
-            NiPoint2 fileHash;
-            FileNameHash::CreateDirectoryAndFileHashes(path, (FileNameHash&)kDirHash, (FileNameHash&)fileHash);
+            FileNameHash directory, file;
+            FileNameHash::CreateDirectoryAndFileHashes(path, directory, file);
             m_ppTextureFileEntries[i] =
-                ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX_TEXTURES, (FileNameHash&)kDirHash, (FileNameHash&)fileHash, path);
+                ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX_TEXTURES, directory, file, path);
         }
     }
     return true;
@@ -232,19 +212,12 @@ void* BGSTextureSetMethods::DeleteTextureSet(unsigned int flags)
     return this;
 }
 
-struct FullNameEx
-{
-    int _m0;
-    int _m1;
-    int _m2;
-    void SetFullName(char const*);
-};
 // If aeType is below 6, assigns the filename to that texture entry.
 // @fnv 0x00592cc0
 void BGSTextureSetMethods::SetFullNameByType(int aeType, char const* apFilename)
 {
     if (aeType < 6)
-        ((FullNameEx*)&pTextures[aeType])->SetFullName(apFilename);
+        pTextures[aeType].SetTexture(apFilename);
 }
 
 struct FUN_0048e370_obj
@@ -367,79 +340,25 @@ void BGSTextureSetMethods::CopyFromTextureSet(TESForm* apCopy)
     iFlags = pSourceTextureSet->iFlags;
     TESForm::CopyFrom(pSourceTextureSet);
 }
-
-int FUN_00406d30(char*, unsigned int, const char*);
-
-// Looks up the texture filename for aeTextureType, builds a Data\Textures\ path, loads the texture via BSShaderManager::GetTexture and stores it in arspTexture.
 // @fnv 0x00592f30
-void BGSTextureSetMethods::GetTexture(BSShaderProperty::TextureTypeEnum aeTextureType, NiPointer<NiTexture>& arspTexture)
+void BGSTextureSet::GetTexture(BSShaderProperty::TextureTypeEnum aeTextureType, NiPointer<NiTexture>& arspTexture)
 {
-    const char* pFilename;
+    NiPointer<NiTexture> spTexture = 0;
+    const char* pFilename = GetTexture(aeTextureType);
+    if (pFilename && *pFilename)
     {
-        NiPointer<NiTexture> spTexture = 0;
         char acPath[0x104];
-        pFilename = GetTexture(aeTextureType);
-        if (pFilename && *pFilename)
-        {
-            FUN_00406d30(acPath, 0x104, "Data\\Textures\\");
-            strcat_s(acPath, 0x104, pFilename);
-            BSShaderManager::GetTexture(acPath, true, spTexture, true, false);
-        }
-        arspTexture = spTexture;
+        strcpy_s(acPath, sizeof(acPath), "Data\\Textures\\");
+        strcat_s(acPath, sizeof(acPath), pFilename);
+        BSShaderManager::GetTexture(acPath, true, spTexture, true, false);
     }
+    arspTexture = spTexture;
 }
 
-namespace s593030 {
-
-struct ValueList
-{
-    int unk00;
-    int unk04;
-    int unk08;
-
-    void FUN_00489100(int apFullName);
-};
-
-struct Owner
-{
-    int unk00;
-    int unk04;
-    ValueList m_kList0;
-    ValueList m_kList1;
-    ValueList m_kList5;
-    ValueList m_kList2;
-    ValueList m_kList3;
-    ValueList m_kList4;
-
-    void BGSTextureSet_SetTexturePath(unsigned int uiType, int iValue);
-};
-
-// Dispatches iValue to the ValueList member selected by uiType, calling FUN_00489100 on the matching list.
 // @fnv 0x00593030
-// src: COMMUNITY 0x00593030
-void Owner::BGSTextureSet_SetTexturePath(unsigned int uiType, int iValue)
+void BGSTextureSet::SetTexture(BSShaderProperty::TextureTypeEnum aeTextureType, const char* name)
 {
-    switch (uiType)
-    {
-    case 0:
-        m_kList0.FUN_00489100(iValue);
-        break;
-    case 1:
-        m_kList1.FUN_00489100(iValue);
-        break;
-    case 2:
-        m_kList2.FUN_00489100(iValue);
-        break;
-    case 3:
-        m_kList3.FUN_00489100(iValue);
-        break;
-    case 4:
-        m_kList4.FUN_00489100(iValue);
-        break;
-    case 5:
-        m_kList5.FUN_00489100(iValue);
-        break;
-    }
-}
-
+    TESTexture* entry = TextureForShaderSlot(*this, aeTextureType);
+    if (entry)
+        entry->SetTexture(name);
 }

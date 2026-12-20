@@ -85,46 +85,34 @@ class ShaderBufferTableBuilder
   public:
     void Add(const char*, char*, unsigned int);
 };
-class ID3DXBuffer;
-class ID3DXConstantTable;
-class ID3DXInclude;
-extern "C" long __stdcall D3DXCompileShader(const char*, unsigned int, const _D3DXMACRO*, ID3DXInclude*, const char*,
-                                            const char*, unsigned long, ID3DXBuffer**, ID3DXBuffer**,
-                                            ID3DXConstantTable**);
+#include "../../include/NiD3DXShader.h"
+#include "../../include/NiLayoutCheck.h"
+
+struct ShaderIncludes final : ID3DXInclude
+{
+    explicit ShaderIncludes(const char* name) : pShaderFileName(name) {}
+    long __stdcall Open(int, const char*, const void*, const void**, unsigned*) override;
+    long __stdcall Close(const void*) override;
+    const char* pShaderFileName;
+};
+FNV_NI_LAYOUT_CHECK(ShaderIncludeName, offsetof(ShaderIncludes, pShaderFileName), 4, 8);
+FNV_NI_LAYOUT_CHECK(ShaderIncludeSize, sizeof(ShaderIncludes), 8, 16);
 extern GraphicsRenderer* g_pkRenderer;
-extern char DAT_011f9200[260];
+#include "../../include/BSShaderPaths.h"
+char BSShaderPaths::cache[260]{};
+char BSShaderPaths::source[260]{};
 extern bool DAT_011f941e;
 extern bool DAT_011ae638;
 extern bool DAT_011f94a7;
 extern ShaderBufferCollection* DAT_011f9498;
 extern ShaderBufferTableBuilder* DAT_011f9494;
-void BuildShaderCachePath(char*, const char*, const char*, const char*);
 
-// Pooled strings, the include vtable and the compiler exception handler.
+// Compiler exception handler.
 
 int FUN_00f2d322(void*, void*, void*, void*);
-extern const unsigned char DAT_01011584[];
-extern const unsigned char DAT_01012630[];
-extern const unsigned char DAT_01063ec8[];
-extern const unsigned char DAT_0106e798[];
-extern const unsigned char DAT_01094d90[];
-extern const unsigned char DAT_010bc610[];
-extern const unsigned char DAT_010bc754[];
-extern const unsigned char DAT_010bc784[];
-extern const unsigned char DAT_010bc7b8[];
-extern const unsigned char DAT_010bc7e4[];
-extern const unsigned char DAT_010bc7fc[];
-extern const unsigned char DAT_010bc808[];
-extern const unsigned char DAT_010bc820[];
-extern const unsigned char DAT_010bc824[];
-extern const unsigned char DAT_010bc828[];
-extern const unsigned char DAT_010bc82c[];
-extern const unsigned char DAT_010bc860[];
-extern const unsigned char DAT_010bc868[];
 void FUN_00ec8660();
 
 
-extern char DAT_011f9308[260];
 
 // @fnv 0x00be0c00
 // pdb: BSShader::MakePath | BSShader.obj | retail, call graph, medium
@@ -142,7 +130,7 @@ void __cdecl BSShader::GetShaderPath(const char* path, char* result)
     // PC 0x00be0c00 uses the configured drive and base directory, retaining
     // the caller's directory, filename and extension (not its drive).
     if (!path || _splitpath_s(path, drive, sizeof(drive), dir, sizeof(dir), name, sizeof(name), ext, sizeof(ext)) ||
-        _splitpath_s(DAT_011f9308, drive, sizeof(drive), szBaseDir, sizeof(szBaseDir), nullptr, 0, nullptr, 0) ||
+        _splitpath_s(BSShaderPaths::source, drive, sizeof(drive), szBaseDir, sizeof(szBaseDir), nullptr, 0, nullptr, 0) ||
         strlen(dir) >= sizeof(szBaseDir) - strlen(szBaseDir))
     {
         result[0] = '\0';
@@ -158,13 +146,14 @@ void __cdecl BSShader::GetShaderPath(const char* path, char* result)
 // pdb: GenerateCachePath | BSShader.obj | retail, string-set bridge, high
 // pdb params: apCachePath, apFileName, apCacheName, apExtension
 // pdb locals: ppath
-void __cdecl BuildCachePath(char* apCachePath, const char* apFileName, const char* apCacheName)
+// All four callers pass an extension. BE0DC0 never appends it.
+void __cdecl BuildCachePath(char* apCachePath, const char* apFileName, const char* apCacheName, const char*)
 {
     if (apCachePath && apFileName && apCacheName)
     {
-        char* ppath = DAT_011f9200;
-        if (!DAT_011f9200[0])
-            ppath = DAT_011f9308;
+        char* ppath = BSShaderPaths::cache;
+        if (!BSShaderPaths::cache[0])
+            ppath = BSShaderPaths::source;
         strcpy_s(apCachePath, 260, ppath);
         if (DAT_011f941e)
             strcat_s(apCachePath, 260, "HDR.");
@@ -176,9 +165,9 @@ void __cdecl BuildCachePath(char* apCachePath, const char* apFileName, const cha
 // src: GUESS 0x00be0e30 (confidence: high)
 // pdb: ShaderIncludes::Close | BSShader.obj | retail, object-file run extension, low
 // pdb params: pData
-int __stdcall BSShader_FreeBlockAndReturnZero(void* apUnused, void* apBlock)
+long __stdcall ShaderIncludes::Close(const void* data)
 {
-    g_memoryManager.Deallocate(apBlock);
+    g_memoryManager.Deallocate(const_cast<void*>(data));
     return 0;
 }
 
@@ -274,11 +263,11 @@ void __cdecl ResolveRelativePath(const char*, const char*, char*);
 // pdb: ShaderIncludes::Open | BSShader.obj | retail, object-file run extension, low
 // pdb params: IncludeType, pFileName, pParentData, ppData, pBytes, pFullPath, cbFullPath
 // pdb locals: isize, pfile, ppath
-long __stdcall ReadFileIntoMemory(void* pThis, int aiUnused, const char* pFileName, int aiUnused2, const void** appData,
-                                  unsigned int* apuiBytes)
+long __stdcall ShaderIncludes::Open(int, const char* pFileName, const void*, const void** appData,
+                                    unsigned int* apuiBytes)
 {
     char fullPath[260];
-    ResolveRelativePath(*((const char**)pThis + 1), pFileName, fullPath);
+    ResolveRelativePath(pShaderFileName, pFileName, fullPath);
 
     BSFile* pFile = FileFinder::GetFile(fullPath, NiFile::READ_ONLY, 0x4000, 0x20);
     if (pFile)
@@ -621,56 +610,6 @@ struct bhkBlendCollisionObject;
 struct bhkLimitedHingeConstraint;
 struct bhkNiCollisionObject;
 struct bhkRigidBody;
-// pdb: structure IUnknown, size 0x4, 0 members
-struct IUnknown
-{
-    virtual int QueryInterface(void*, void**);
-    virtual unsigned long AddRef();
-    virtual unsigned long Release();
-};
-typedef char _sizecheck_IUnknown[sizeof(IUnknown) == 4 ? 1 : -1];
-// pdb: structure ID3DXBuffer, size 0x4, bases: IUnknown, 0 members
-struct ID3DXBuffer : public IUnknown
-{
-    virtual void* GetBufferPointer();
-    virtual unsigned long GetBufferSize();
-    virtual int QueryInterface(void*, void**);
-    virtual unsigned long AddRef();
-    virtual unsigned long Release();
-};
-typedef char _sizecheck_ID3DXBuffer[sizeof(ID3DXBuffer) == 4 ? 1 : -1];
-// pdb: structure ID3DXConstantTable, size 0x4, bases: ID3DXBuffer, 0 members
-struct ID3DXConstantTable : public ID3DXBuffer
-{
-    virtual int GetDesc(_D3DXCONSTANTTABLE_DESC*);
-    virtual int GetConstantDescription(unsigned int, _D3DXCONSTANT_DESC*, unsigned int*);
-    virtual unsigned int GetSamplerRegisterIndex(unsigned int);
-    virtual unsigned int GetPlaneConstant(unsigned int, unsigned int);
-    virtual unsigned int FindConstantByName(unsigned int, char*);
-    virtual unsigned int GetArrayElementConstant(unsigned int, unsigned int);
-    virtual int ApplyDefaults(Direct3DDeviceInterface*);
-    virtual int SetValue(Direct3DDeviceInterface*, unsigned int, void*, unsigned int);
-    virtual int SetBool(Direct3DDeviceInterface*, unsigned int, int);
-    virtual int SetBoolArray(Direct3DDeviceInterface*, unsigned int, int*, unsigned int);
-    virtual int SetInt(Direct3DDeviceInterface*, unsigned int, int);
-    virtual int SetIntArray(Direct3DDeviceInterface*, unsigned int, int*, unsigned int);
-    virtual int SetFloat(Direct3DDeviceInterface*, unsigned int, float);
-    virtual int SetFloatArray(Direct3DDeviceInterface*, unsigned int, float*, unsigned int);
-    virtual int SetReferenceVector(Direct3DDeviceInterface*, unsigned int, void*);
-    virtual int SetConstantVectorArray(Direct3DDeviceInterface*, unsigned int, void*, unsigned int);
-    virtual int SetMatrix(Direct3DDeviceInterface*, unsigned int, void*);
-    virtual int SetMatrixArray(Direct3DDeviceInterface*, unsigned int, void*, unsigned int);
-    virtual int SetMatrixArrayPointers(Direct3DDeviceInterface*, unsigned int, void**, unsigned int);
-    virtual int SetMatrixTranspose(Direct3DDeviceInterface*, unsigned int, void*);
-    virtual int SetMatrixTransposeArray(Direct3DDeviceInterface*, unsigned int, void*, unsigned int);
-    virtual int SetTransposeMatrixArrayPointers(Direct3DDeviceInterface*, unsigned int, void**, unsigned int);
-    virtual int QueryInterface(void*, void**);
-    virtual unsigned long AddRef();
-    virtual unsigned long Release();
-    virtual void* GetBufferPointer();
-    virtual unsigned long GetBufferSize();
-};
-typedef char _sizecheck_ID3DXConstantTable[sizeof(ID3DXConstantTable) == 4 ? 1 : -1];
 struct ShaderBufferRecord
 {
     char* QName();
@@ -689,21 +628,6 @@ typedef char _sizecheck_NiD3DPixelShader[sizeof(NiD3DPixelShader) == 48 ? 1 : -1
 
 int FUN_00ec8a19(const char*, const char*, unsigned int);
 int FUN_00ecda70(_iobuf*);
-struct ShaderCodeBuffer_be1750
-{
-    virtual long __stdcall QueryInterface(void*, void**);
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-    virtual void* __stdcall GetBufferPointer();
-    virtual unsigned long __stdcall GetBufferSize();
-};
-// ShaderIncludes has an 8-byte include-callback ABI (filename at +4); no shared header exists yet.
-// pdb: class ShaderIncludes, size 0x8, bases: ID3DXInclude, 1 members
-struct ShaderIncludes
-{
-    const void* vtbl;
-    const char* pShaderFileName;
-};
 struct ShaderDevice_be1750
 {
     virtual void __stdcall s000();
@@ -828,10 +752,10 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
 {
     bool bSourceExists;
     bool bfreeBuffer;
-    ShaderCodeBuffer_be1750* pCompiledCode = 0;
+    ID3DXBuffer* pCompiledCode = 0;
     bool busecache;
     ShaderBufferRecord* pprePackagedShader = 0;
-    ShaderCodeBuffer_be1750* pCompileError = 0;
+    ID3DXBuffer* pCompileError = 0;
     NiD3DPixelShader* pshader = 0;
     ID3DXConstantTable* pConstantTable = 0;
     unsigned int uiShaderSize = 0;
@@ -841,7 +765,7 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
     unsigned int* pshaderbuffer;
     char perror[260];
 
-    BuildShaderCachePath(pcachepath, apFilename, apCacheName, "pso");
+    BuildCachePath(pcachepath, apFilename, apCacheName, "pso");
     busecache = true;
     bCacheExists = false;
     if (DAT_011f9498)
@@ -855,17 +779,17 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
         bCacheExists = FileFinder::GetFileTime(pcachepath, kcacheFile, 0x20);
         if (!bCacheExists && DAT_011f94a7)
         {
-            const char* ppath = DAT_011f9200;
+            const char* ppath = BSShaderPaths::cache;
             if (0 == ppath || 0 == *ppath)
             {
-                strcpy_s(DAT_011f9200, 0x104, (const char*)DAT_010bc860);
-                BuildShaderCachePath(pcachepath, apFilename, apCacheName, "pso");
+                strcpy_s(BSShaderPaths::cache, 0x104, "cache:\\");
+                BuildCachePath(pcachepath, apFilename, apCacheName, "pso");
             }
             bCacheExists = FileFinder::GetFileTime(pcachepath, kcacheFile, 0x20);
         }
         if (!bSourceExists)
         {
-            sprintf_s(perror, 0x104, (const char*)DAT_010bc82c, apFilename);
+            sprintf_s(perror, 0x104, "SHADER ERROR : error opening HLSL source file : %s", apFilename);
         }
         if (!bCacheExists)
             busecache = false;
@@ -885,8 +809,8 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
             _D3DXMACRO* phdrmacro = (_D3DXMACRO*)apMacro;
             for (int imacro = 1; phdrmacro->Name; imacro++)
                 phdrmacro = &((_D3DXMACRO*)apMacro)[imacro];
-            phdrmacro->Name = (const char*)DAT_010bc828;
-            phdrmacro->Definition = (const char*)DAT_01011584;
+            phdrmacro->Name = "HDR";
+            phdrmacro->Definition = "";
             pMacroDefines = phdrmacro;
         }
         const char* pProfile = apTarget;
@@ -902,15 +826,13 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
         {
             if (pfile)
                 delete pfile;
-            sprintf_s(perror, 0x104, (const char*)DAT_010bc7b8, apFilename);
+            sprintf_s(perror, 0x104, "SHADER ERROR : error opening hlsl file : %s", apFilename);
             return 0;
         }
         unsigned int uiFileSize = pfile->GetSize();
         char* pfileData = (char*)g_memoryManager.Allocate(uiFileSize);
         pfile->NiBinaryStream::Read(pfileData, uiFileSize);
-        ShaderIncludes includes;
-        includes.vtbl = DAT_010bc610;
-        includes.pShaderFileName = apFilename;
+        ShaderIncludes includes(apFilename);
         {
             char pCompileMacros[1300];
             char pMacroDefines[1300];
@@ -922,28 +844,27 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
                 if (((_D3DXMACRO*)apMacro)[imacro].Name)
                 {
                     ShaderStrCat_be1750(pCompileMacros, ((_D3DXMACRO*)apMacro)[imacro].Name);
-                    ShaderStrCat_be1750(pMacroDefines, (const char*)DAT_010bc824);
+                    ShaderStrCat_be1750(pMacroDefines, " /D");
                     ShaderStrCat_be1750(pMacroDefines, ((_D3DXMACRO*)apMacro)[imacro].Name);
                     if (((_D3DXMACRO*)apMacro)[imacro].Definition && *((_D3DXMACRO*)apMacro)[imacro].Definition)
                     {
-                        ShaderStrCat_be1750(pCompileMacros, (const char*)DAT_01063ec8);
+                        ShaderStrCat_be1750(pCompileMacros, "=");
                         ShaderStrCat_be1750(pCompileMacros, ((_D3DXMACRO*)apMacro)[imacro].Definition);
-                        ShaderStrCat_be1750(pMacroDefines, (const char*)DAT_01063ec8);
+                        ShaderStrCat_be1750(pMacroDefines, "=");
                         ShaderStrCat_be1750(pMacroDefines, ((_D3DXMACRO*)apMacro)[imacro].Definition);
                     }
                     else
                     {
-                        ShaderStrCat_be1750(pMacroDefines, (const char*)DAT_010bc820);
+                        ShaderStrCat_be1750(pMacroDefines, "=1");
                     }
-                    ShaderStrCat_be1750(pCompileMacros, (const char*)DAT_01012630);
+                    ShaderStrCat_be1750(pCompileMacros, ", ");
                 }
             }
-            sprintf_s(perror, 0x514, (const char*)DAT_010bc808, apFilename, apTarget, pCompileMacros);
+            sprintf_s(perror, 0x514, "compiling : %s\n %s %s", apFilename, apTarget, pCompileMacros);
             unsigned long uiCompileFlags = 0;
             long hResult =
-                D3DXCompileShader(pfileData, uiFileSize, (_D3DXMACRO*)apMacro, (ID3DXInclude*)&includes,
-                                  (const char*)DAT_01094d90, pProfile, uiCompileFlags, (ID3DXBuffer**)&pCompiledCode,
-                                  (ID3DXBuffer**)&pCompileError, &pConstantTable);
+                NiD3DX::CompileShader(pfileData, uiFileSize, apMacro, &includes, "main", pProfile,
+                                      uiCompileFlags, &pCompiledCode, &pCompileError, &pConstantTable);
             delete pfile;
             g_memoryManager.Deallocate(pfileData);
             if (pCompileError && !pCompiledCode)
@@ -956,20 +877,20 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
                         ShaderStrCat_be1750(pCompileMacros, ((_D3DXMACRO*)apMacro)[i].Name);
                         if (((_D3DXMACRO*)apMacro)[i].Definition && *((_D3DXMACRO*)apMacro)[i].Definition)
                         {
-                            ShaderStrCat_be1750(pCompileMacros, (const char*)DAT_01063ec8);
+                            ShaderStrCat_be1750(pCompileMacros, "=");
                             ShaderStrCat_be1750(pCompileMacros, ((_D3DXMACRO*)apMacro)[i].Definition);
                         }
-                        ShaderStrCat_be1750(pCompileMacros, (const char*)DAT_01012630);
+                        ShaderStrCat_be1750(pCompileMacros, ", ");
                     }
                 }
-                sprintf_s(perror, 0x514, (const char*)DAT_010bc7fc, apFilename, pCompileMacros,
+                sprintf_s(perror, 0x514, "%s\n %s\n %s", apFilename, pCompileMacros,
                           pCompileError->GetBufferPointer());
                 pCompileError->Release();
                 pCompileError = 0;
             }
             if (hResult == 0 && pCompiledCode)
             {
-                _iobuf* pOutFile = fopen(pcachepath, (const char*)DAT_0106e798);
+                _iobuf* pOutFile = fopen(pcachepath, "wb");
                 uiShaderSize = pCompiledCode->GetBufferSize();
                 fwrite(pCompiledCode->GetBufferPointer(), uiShaderSize, 1, pOutFile);
                 FUN_00ecda70(pOutFile);
@@ -1020,7 +941,7 @@ NiD3DPixelShader* BSShader::CompilePixelShader(const char* apFilename, const _D3
         else
         {
             char perror[260];
-            sprintf_s(perror, 0x104, (const char*)DAT_010bc754, pcachepath);
+            sprintf_s(perror, 0x104, "SHADER ERROR : error opening cache file : %s", pcachepath);
             return 0;
         }
     }
@@ -1216,9 +1137,7 @@ void __cdecl SetStageMask(NiD3DPass* pass, char mask)
         {
             AssignStageFromPool(stage.m_p);
             ConfigureBeamStage(stage.m_p, i, 1, 2, true);
-            // StageSet is the prefix used by the shared PC SetStage implementation.
-            auto* stages = reinterpret_cast<StageSet*>(pass);
-            stages->NiD3DPass_SetStage(pass->m_uiCurrentStage, stage.m_p);
+            pass->NiD3DPass_SetStage(pass->m_uiCurrentStage, stage.m_p);
             stage.m_p->m_bEnableState = (mask & (1 << i)) != 0;
         }
     }
@@ -1288,13 +1207,8 @@ D3DRenderStateGroup::NiD3DRenderStateEntry::NiD3DRenderStateEntry()
 {
 }
 
-namespace fnv_00be0f10 {
-struct ShaderManager
-{
-    void NiXenonRenderer_PurgeD3DShader(void*);
-};
-extern ShaderManager* DAT_011f9508;
-}  // namespace fnv_00be0f10
+#include "../../include/NiDX9Renderer.h"
+extern NiRenderer* DAT_011f9508;
 
 // Releases the referenced pass when its count reaches zero, then calls a method on the shader manager.
 // @fnv 0x00be0f10
@@ -1309,7 +1223,7 @@ BSShader::~BSShader()
             p->FUN_00e80190();
         spPass[0].m_pObject = 0;
     }
-    fnv_00be0f10::DAT_011f9508->NiXenonRenderer_PurgeD3DShader(this);
+    static_cast<NiDX9Renderer*>(DAT_011f9508)->PurgeD3DShader(this);
 }
 
 namespace fnv_00be0fe0 {
@@ -1586,7 +1500,6 @@ class VertexRendererView
     }
 };
 extern "C" void _ReadWriteBarrier();
-extern "C" void BuildCachePath(char*, const char*, const char*, const char*);
 inline bool IsEmptyDirectory(const char* path)
 {
     const char* empty = 0;
@@ -1596,7 +1509,6 @@ inline void Cat(char* d, unsigned n, const char* s)
 {
     strcat_s(d, n, s);
 }
-extern "C" int BSsprintf(char*, int, const char*, ...);
 extern "C" void* memset(void*, int, unsigned int);
 
 }  // namespace fnv_00be0fe0
@@ -1610,11 +1522,10 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
                                               const char* apTarget, const char* apCacheName)
 {
     using namespace fnv_00be0fe0;
-    using fnv_00be0fe0::BuildCachePath;
     _D3DXMACRO* macros = (_D3DXMACRO*)apMacro;
     ShaderBufferRecord* pCacheEntry = 0;
-    ShaderCodeBuffer_be1750* pCompiledShader = 0;
-    ShaderCodeBuffer_be1750* pCompileErrors = 0;
+    ID3DXBuffer* pCompiledShader = 0;
+    ID3DXBuffer* pCompileErrors = 0;
     NiD3DVertexShader* result = 0;
     ID3DXConstantTable* constants = 0;
     unsigned int bytecodeSize = 0;
@@ -1625,7 +1536,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
     char errorMessage[260];
     char commandLine[1300];
     char diagnostic[1300];
-    BuildCachePath(cachePath, apFilename, apCacheName, (const char*)DAT_010bc868);
+    BuildCachePath(cachePath, apFilename, apCacheName, "vso");
     bool useCache = true;
     bool cacheExists = false;
     if (DAT_011f9498)
@@ -1641,15 +1552,15 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
         bool sourceExists = FileFinder::GetFileTime(apFilename, ftSourceTime, 32);
         if (!cacheExists && DAT_011f94a7)
         {
-            if (IsEmptyDirectory(DAT_011f9200))
+            if (IsEmptyDirectory(BSShaderPaths::cache))
             {
-                strcpy_s(DAT_011f9200, 260, (const char*)DAT_010bc860);
-                BuildCachePath(cachePath, apFilename, apCacheName, (const char*)DAT_010bc868);
+                strcpy_s(BSShaderPaths::cache, 260, "cache:\\");
+                BuildCachePath(cachePath, apFilename, apCacheName, "vso");
             }
             cacheExists = FileFinder::GetFileTime(cachePath, ftCacheTime, 32);
         }
         if (!sourceExists)
-            BSsprintf(message, 260, (const char*)DAT_010bc82c, apFilename);
+            sprintf_s(message, 260, "SHADER ERROR : error opening HLSL source file : %s", apFilename);
         if (!cacheExists)
             useCache = false;
     }
@@ -1673,8 +1584,8 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
                     pMacro = next++;
                 } while (pMacro->Name);
             }
-            pMacro->Name = (const char*)DAT_010bc828;
-            pMacro->Definition = (const char*)DAT_01011584;
+            pMacro->Name = "HDR";
+            pMacro->Definition = "";
             addedMacro = pMacro;
         }
         BSFile* pSourceFile = (BSFile*)FileFinder::GetFile(apFilename, NiFile::READ_ONLY, 0x4000, 32);
@@ -1682,19 +1593,13 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
         {
             if (pSourceFile)
                 delete pSourceFile;
-            BSsprintf(message, 260, (const char*)DAT_010bc7b8, apFilename);
+            sprintf_s(message, 260, "SHADER ERROR : error opening hlsl file : %s", apFilename);
             goto failure;
         }
         unsigned int sourceSize = pSourceFile->GetSize();
         char* sourceData = (char*)g_memoryManager.Allocate(sourceSize);
         pSourceFile->NiBinaryStream::Read(sourceData, sourceSize);
-        struct IncludeHandler
-        {
-            const unsigned char* methods;
-            const char* source;
-        } include;
-        include.methods = DAT_010bc610;
-        include.source = apFilename;
+        ShaderIncludes include(apFilename);
         defines[0] = 0;
         commandLine[0] = 0;
         for (int i = 0; i < 8; i++)
@@ -1702,26 +1607,26 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
             if (macros[i].Name)
             {
                 Cat(defines, 1300, macros[i].Name);
-                Cat(commandLine, 1300, (const char*)DAT_010bc824);
+                Cat(commandLine, 1300, " /D");
                 Cat(commandLine, 1300, macros[i].Name);
                 if (macros[i].Definition && macros[i].Definition[0])
                 {
-                    Cat(defines, 1300, (const char*)DAT_01063ec8);
+                    Cat(defines, 1300, "=");
                     Cat(defines, 1300, macros[i].Definition);
-                    Cat(commandLine, 1300, (const char*)DAT_01063ec8);
+                    Cat(commandLine, 1300, "=");
                     Cat(commandLine, 1300, macros[i].Definition);
                 }
                 else
                 {
-                    Cat(commandLine, 1300, (const char*)DAT_010bc820);
+                    Cat(commandLine, 1300, "=1");
                 }
-                Cat(defines, 1300, (const char*)DAT_01012630);
+                Cat(defines, 1300, ", ");
             }
         }
-        BSsprintf(diagnostic, 1300, (const char*)DAT_010bc808, apFilename, apTarget, defines);
+        sprintf_s(diagnostic, 1300, "compiling : %s\n %s %s", apFilename, apTarget, defines);
         long lCompileStatus =
-            D3DXCompileShader(sourceData, sourceSize, macros, (ID3DXInclude*)&include, (const char*)DAT_01094d90,
-                              apTarget, 0, (ID3DXBuffer**)&pCompiledShader, (ID3DXBuffer**)&pCompileErrors, &constants);
+            NiD3DX::CompileShader(sourceData, sourceSize, macros, &include, "main", apTarget,
+                                  0, &pCompiledShader, &pCompileErrors, &constants);
         delete pSourceFile;
         g_memoryManager.Deallocate(sourceData);
         if (pCompileErrors && !pCompiledShader)
@@ -1732,19 +1637,19 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
                 Cat(defines, 1300, macros[i].Name);
                 if (macros[i].Definition && macros[i].Definition[0])
                 {
-                    Cat(defines, 1300, (const char*)DAT_01063ec8);
+                    Cat(defines, 1300, "=");
                     Cat(defines, 1300, macros[i].Definition);
                 }
-                Cat(defines, 1300, (const char*)DAT_01012630);
+                Cat(defines, 1300, ", ");
             }
-            BSsprintf(diagnostic, 1300, (const char*)DAT_010bc7fc, apFilename, defines,
+            sprintf_s(diagnostic, 1300, "%s\n %s\n %s", apFilename, defines,
                          pCompileErrors->GetBufferPointer());
             pCompileErrors->Release();
             pCompileErrors = 0;
         }
         if (!lCompileStatus && pCompiledShader)
         {
-            _iobuf* pOutputFile = fopen(cachePath, (const char*)DAT_0106e798);
+            _iobuf* pOutputFile = fopen(cachePath, "wb");
             if (pOutputFile)
             {
                 bytecodeSize = pCompiledShader->GetBufferSize();
@@ -1754,7 +1659,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
             }
             else
             {
-                BSsprintf(message, 255, (const char*)DAT_010bc7e4, cachePath);
+                sprintf_s(message, 255, "invalid cache file : %s", cachePath);
             }
             bytecode = (char*)pCompiledShader->GetBufferPointer();
         }
@@ -1799,7 +1704,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
         }
         else
         {
-            BSsprintf(errorMessage, 260, (const char*)DAT_010bc754, cachePath);
+            sprintf_s(errorMessage, 260, "SHADER ERROR : error opening cache file : %s", cachePath);
             goto failure;
         }
     }
@@ -1820,7 +1725,7 @@ NiD3DVertexShader* BSShader::CompileVertexShader(const char* apFilename, const _
         g_memoryManager.Deallocate(bytecode);
     return result;
 deviceError:
-    BSsprintf(errorMessage, 260, (const char*)DAT_010bc784, cachePath);
+    sprintf_s(errorMessage, 260, "SHADER ERROR : failed to create vertex shader : %s", cachePath);
 failure:
     _ReadWriteBarrier();
     return result;

@@ -3,9 +3,7 @@
 #define NIDEVIMAGECONVERTER_DECLS_H
 
 #include "../../../../include/NiMemObject.h"
-struct NiPoint3StartupTable;
-extern NiPoint3StartupTable gNiPoint3StartupSrc;
-#define SOURCE_FORMAT_RGB reinterpret_cast<const NiPixelFormat&>(gNiPoint3StartupSrc)
+extern const NiPixelFormat gNiPoint3StartupSrc;
 extern const NiPixelFormat DAT_011aa180;
 extern const NiPixelFormat DAT_011aa1c8;
 extern const NiPixelFormat DAT_011aa210;

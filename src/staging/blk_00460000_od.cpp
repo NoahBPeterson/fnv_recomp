@@ -3088,7 +3088,7 @@ void __cdecl BGSOpenCloseForm_SnapHavokTo3D(RefWithGetNiNode* apRef)
             bhkUtilFunctions_SetCOUseVel(0, spNode7);
         }
         NiUpdateData kData(0.0f, false, false);
-        ((NiNode*)spNode7)->Update(static_cast<const NiUpdateData&>(kData));
+        ((NiNode*)spNode7)->Update(kData);
         if (bFlag3)
         {
             bhkUtilFunctions_SetCOUseVel(bFlag3, spNode7);

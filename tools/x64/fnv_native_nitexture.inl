@@ -1,9 +1,9 @@
 #include "NiPersistentSrcTextureRendererData.h"
-#include "NiRTTI.h"
+#include "NiTextureRTTI.inl"
+#include "NiViewerStrings.h"
 #include <mutex>
 #include <utility>
 
-namespace FnvStartup { extern const NiRTTI NiObjectNETRTTI; }
 void AppendNativeViewerTitle(NiViewerStringsArray*, const NiRTTI&);
 
 namespace {
@@ -12,7 +12,7 @@ NiTexture* firstTexture;
 NiTexture* lastTexture;
 }
 
-const NiRTTI NiTexture::ms_RTTI("NiTexture", &FnvStartup::NiObjectNETRTTI);
+// @fnv 0x00a5fc00
 const NiRTTI* NiTexture::GetRTTI() const { return &ms_RTTI; }
 
 NiTexture::NiTexture() // 0x00a5fc19 and 0x00a5f7b0
@@ -60,10 +60,13 @@ unsigned NiTexture::vf40()
     return m_pkRendererData ? m_pkRendererData->unk0C * m_pkRendererData->unk10 *
         (m_pkRendererData->m_kPixelFormat.m_ucBitsPerPixel / 8) : 0;
 }
+// @fnv 0x00a62a40
 void NiTexture::GetViewerStrings(NiViewerStringsArray* strings)
 {
     NiObjectNET::GetViewerStrings(strings);
     AppendNativeViewerTitle(strings, ms_RTTI);
+    const int state = m_pkRendererData ? m_pkRendererData->DegradePriorityRange[3] : 0;
+    AppendViewerString(*strings, NiGetViewerString_00a7d4d0("State", state));
 }
 void NiTexture::SetRendererData(RendererData* data)
 {

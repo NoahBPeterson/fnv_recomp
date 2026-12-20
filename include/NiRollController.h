@@ -2,13 +2,13 @@
 
 #include "NiFloatController.h"
 
-class NiFloatKey;
 class StrArr;
 
 // pdb: class NiRollController, size 0x3c, bases: NiFloatController, 0 members
 class NiRollController : public NiFloatController
 {
 public:
+    bool IsTransformController() const override { return true; }
     NiRollController();
     virtual ~NiRollController();
     virtual const NiRTTI* GetRTTI() const;
@@ -21,9 +21,6 @@ public:
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
     virtual void Update(NiUpdateData& update);
 
-    using NiFloatController::GetFloatKeys;
-    NiFloatKey* GetFloatKeys(unsigned int& numKeys, int& keyType,
-                            unsigned char& keySize);
     void AppendString(StrArr* strings);
     void GetViewerStrings_00a48790(StrArr* strings);
     NiObject* CreateClone_00a486f0(CloningProcess& process);

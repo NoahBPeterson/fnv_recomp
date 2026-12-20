@@ -345,7 +345,6 @@ struct BlendQuaternion
 extern BlendPoint DAT_011f426c;
 extern BlendQuaternion DAT_011f49ec;
 extern float DAT_01096b8c;
-extern float DAT_0109696c;
 extern const float DAT_01015f5c;
 struct NiBlendInterpolator__InterpArrayItem
 {
@@ -376,7 +375,7 @@ struct BlendTransformInterpolator : NiBlendTransformInterpolator
             return false;
         if (m_uFlags & 1)
             time = item.updateTime;
-        return time != DAT_0109696c;
+        return time != NiBlendInterpolator::INVALID_TIME;
     }
     bool NiBlendTransformInterpolator_BlendValues(float fTime, NiObjectNET* pkInterpTarget, BlendTransform& kValue);
 };

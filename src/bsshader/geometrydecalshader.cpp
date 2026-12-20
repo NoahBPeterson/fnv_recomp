@@ -9,6 +9,8 @@
 #include "../../include/BSShaderStage.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiD3DShaderConstantMap.h"
+#include "BSSkinBinding.h"
+#include "NiShaderConstantMapEntry.h"
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long* value);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
@@ -154,7 +156,27 @@ class GeometryDecalShader : public BSShader
     GeometryDecalShader();
     void CreateConstantMaps();
     virtual void SetupPasses();
+    unsigned int SetupTransformationsAlt(NiGeometry*, const NiSkinInstance*, const NiSkinPartition::Partition*,
+        NiGeometryBufferData*, const NiPropertyState*, const NiDynamicEffectState*, const NiTransform&,
+        const NiBound&) override;
 };
+
+// @fnv 0x00bcb460
+// pdb: GeometryDecalShader::SetupBoneMatrices (PC NiShader slot 25)
+unsigned int GeometryDecalShader::SetupTransformationsAlt(NiGeometry*, const NiSkinInstance* skin,
+    const NiSkinPartition::Partition* partition, NiGeometryBufferData*, const NiPropertyState*,
+    const NiDynamicEffectState*, const NiTransform& world, const NiBound&)
+{
+    if (skin && partition && m_uiCurrentPass == 0 && m_pkPass2.m_pObject)
+    {
+        static_cast<NiDX9Renderer*>(::DAT_011f9508)->CalculateBoneMatrices(
+            const_cast<NiSkinInstance*>(skin), world, false, 3, true);
+        DAT_0126f74c->m_spVertexShader.m_pObject->SetShaderConstantArray(
+            static_cast<NiShaderConstantMapEntry*>(m_pkPass2.m_pObject), skin->m_pBoneMatrices,
+            partition->m_usBones, 3, partition->m_pusBones);
+    }
+    return 0;
+}
 
 // @fnv 0x00bcbf00
 // pdb: GeometryDecalShader::GeometryDecalShader | GeometryDecalShader.obj | retail, upstream name already matches, high
@@ -170,13 +192,9 @@ GeometryDecalShader::GeometryDecalShader()
         m_spPasses[i] = 0;
 }
 
-// GetEntry(const char*) occupies slot 0x70 in the game. The shared header's
-// additional overload currently places that declaration at 0x74 under MSVC.
-// Keep the original virtual dispatch until its overload order is corrected.
 inline NiRefObject* LookupConstantMapEntry(NiD3DShaderConstantMap* map, const char* name)
 {
-    typedef NiRefObject* (__thiscall *Lookup)(NiD3DShaderConstantMap*, const char*);
-    return reinterpret_cast<Lookup>((*reinterpret_cast<void***>(map))[28])(map, name);
+    return map->GetEntry(name);
 }
 
 // Lazily creates two NiD3DShaderConstantMap objects, adds shader constants to them, and stores the resulting entries in m_pkPass0/1/2.

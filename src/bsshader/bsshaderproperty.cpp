@@ -1,11 +1,43 @@
-#include "../../include/NiTArray.h"
+#include <cstdarg>
+#include "../../include/BSPreviousCamera.h"
 #include "../../include/NiViewerStrings.h"
 #include "../../include/NiRTTI.h"
 
 #include "bsshaderproperty_decls.h"
 #include "../../include/NiShadeProperty.h"
 
-// Initializes the shader property with geometry, pass, first-pass flag, light count, and copies the given lights into a newly allocated array.
+// Flag reader shared by the PC lighting, scene, geometry and decal paths.
+// @fnv 0x004a2020
+bool BSShaderProperty::GetFlag(unsigned int flag)
+{
+    return (ulFlags[flag >> 5] & (1UL << (flag & 31))) != 0;
+}
+
+// @fnv 0x00441130
+// The PC invalidates the cached render pass only when a bit changes.
+void BSShaderProperty::SetFlag(unsigned int flag, bool enabled)
+{
+    auto& word = ulFlags[flag >> 5];
+    const unsigned long mask = 1UL << (flag & 31);
+    if (((word & mask) != 0) != enabled)
+        iLastRenderPassState = 0;
+    if (enabled)
+        word |= mask;
+    else
+        word &= ~mask;
+}
+
+void* BSShaderProperty::ShaderPassEntry::operator new(size_t size) noexcept
+{
+    return g_memoryManager.Allocate(static_cast<unsigned int>(size));
+}
+
+void BSShaderProperty::ShaderPassEntry::operator delete(void* memory) noexcept
+{
+    g_memoryManager.Deallocate(memory);
+}
+
+// A pass owns the array of light pointers; the lights themselves are borrowed.
 // @fnv 0x00ba8ec0
 // pdb: BSShaderProperty::RenderPass::RenderPass | BSShaderProperty.obj | retail, call graph (shared callers), medium
 BSShaderProperty::ShaderPassEntry::ShaderPassEntry(NiGeometry* geometry, unsigned short passEnum, bool firstPass,
@@ -23,9 +55,12 @@ BSShaderProperty::ShaderPassEntry::ShaderPassEntry(NiGeometry* geometry, unsigne
     {
         m_ppShadowSceneLights = reinterpret_cast<ShadowSceneLight**>(new BSShaderPropertyLightSlot[numLights]);
         m_ucLightCapacity = numLights;
-        ShadowSceneLight** lights = &light0;
-        for (int i = 0; i < numLights; ++i)
-            m_ppShadowSceneLights[i] = lights[i];
+        m_ppShadowSceneLights[0] = light0;
+        va_list args;
+        va_start(args, light0);
+        for (unsigned int i = 1; i < numLights; ++i)
+            m_ppShadowSceneLights[i] = va_arg(args, ShadowSceneLight*);
+        va_end(args);
     }
     m_ucPassIndex = 0;
 }
@@ -40,8 +75,12 @@ void BSShaderProperty::ShaderPassList::Add(NiGeometry* apGeometry, unsigned shor
 {
     if (m_uiCount >= m_kRenderPasses.m_usESize)
     {
-        reinterpret_cast<NiTObjectArray<ShaderPassEntry*>&>(m_kRenderPasses).Add(
-            new ShaderPassEntry(apGeometry, ausPassEnum, abFirstPass, ausNumLights, apSceneLight, apSceneLight1, apSceneLight2, apSceneLight3));
+        auto* entry = new ShaderPassEntry(apGeometry, ausPassEnum, abFirstPass, ausNumLights,
+                                          apSceneLight, apSceneLight1, apSceneLight2, apSceneLight3);
+        unsigned int index = m_kRenderPasses.m_usSize;
+        if (index >= m_kRenderPasses.m_usMaxSize)
+            m_kRenderPasses.SetSize(index + m_kRenderPasses.m_usGrowBy);
+        m_kRenderPasses.SetAt(index, entry);
     }
     else
     {
@@ -76,98 +115,42 @@ void FUN_00ba8ab0_shell::BSShaderProperty_SetAlpha(float afAlpha)
     *(float*)((char*)this + 0x28) = afAlpha;
 }
 
-// Resets the count at offset 4, frees the light pointer at offset 0xC if set, and clears the byte at offset 0xB.
+// The pass owns the light pointer array, not the lights themselves.
 // @fnv 0x00ba8cd0
-// src: GUESS 0x00ba8cd0 (confidence: low)
-// pdb: NiShadeProperty::`scalar deleting destructor' | BSShaderProperty.obj | retail, object-file run extension, low
-// pdb note: debug build links it to BSShaderProperty::RenderPass::~RenderPass
-void __fastcall BSShaderProperty_ReleaseStorage_00ba8cd0(char* pThis)
+void BSShaderProperty::ShaderPassEntry::ReleaseStorage()
 {
-    *(unsigned short*)(pThis + 4) = 0;
-    void* pLights = *(void**)(pThis + 0xC);
-    if (pLights)
+    m_usShaderPassType = 0;
+    if (m_ppShadowSceneLights)
     {
-        g_memoryManager.Deallocate(pLights);
-        *(void**)(pThis + 0xC) = 0;
+        g_memoryManager.Deallocate(m_ppShadowSceneLights);
+        m_ppShadowSceneLights = nullptr;
     }
-    *(unsigned char*)(pThis + 0xB) = 0;
+    m_ucPassIndex = 0;
 }
 
-struct FUN_00baa000_shell : public BSShaderProperty
+// @fnv 0x00ba95e0
+void BSShaderProperty::CheckCreateRenderPassArray(int aiNumPasses)
 {
-    void BSShaderProperty_FreeRenderPasses();
-};
+    if (!pRenderPassList)
+        pRenderPassList = new ShaderPassList(aiNumPasses == -1 ? 5u : static_cast<unsigned int>(aiNumPasses));
+}
 
-void __fastcall FUN_00ba9520(void* pThis);
-
-// Clears the int at offset 0x38, then for each pointer at offsets 0x3c-0x54 calls FUN_00ba9520, deallocates it via g_memoryManager and nulls it.
 // @fnv 0x00baa000
-// src: XBOX_PDB 0x00baa000
-// pdb: BSShaderProperty::FreeRenderPasses | BSShaderProperty.obj | retail, upstream name already matches, high
-void FUN_00baa000_shell::BSShaderProperty_FreeRenderPasses()
+void BSShaderProperty::FreeRenderPasses()
 {
-    char* self = reinterpret_cast<char*>(this);
-    *reinterpret_cast<int*>(self + 0x38) = 0;
-
-    void* p = *reinterpret_cast<void**>(self + 0x3c);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x3c) = 0;
-    }
-
-    p = *reinterpret_cast<void**>(self + 0x40);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x40) = 0;
-    }
-
-    p = *reinterpret_cast<void**>(self + 0x48);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x48) = 0;
-    }
-
-    p = *reinterpret_cast<void**>(self + 0x4c);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x4c) = 0;
-    }
-
-    p = *reinterpret_cast<void**>(self + 0x44);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x44) = 0;
-    }
-
-    p = *reinterpret_cast<void**>(self + 0x50);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x50) = 0;
-    }
-
-    p = *reinterpret_cast<void**>(self + 0x54);
-    if (p)
-    {
-        FUN_00ba9520(p);
-        g_memoryManager.Deallocate(p);
-        *reinterpret_cast<void**>(self + 0x54) = 0;
-    }
+    iLastRenderPassState = 0;
+    auto release = [](void*& slot) {
+        delete static_cast<ShaderPassList*>(slot);
+        slot = nullptr;
+    };
+    release(pRenderPassList);
+    release(pDepthMapRenderPassList);
+    release(pLocalMapRenderPassList);
+    release(pSIBlockRenderPassList);
+    release(pConstAlphaRenderPassList);
+    release(pWaterFogRenderPassList);
+    release(pSilhouettePassList);
 }
-
-// @fnv 0x00a81450
-const NiRTTI* NiShadeProperty::GetRTTI() const { return &ms_RTTI; }
 
 struct BSSP_stub4;
 struct NiObject_stub
@@ -202,19 +185,20 @@ void __fastcall BSShaderProperty_CopyMembers(BSSP_stub4* self, int, BSSP_stub4* 
     dst->m_fFogDepth = self->m_fFogDepth;
 }
 
-extern bool DAT_0120045c;
+bool BSPreviousCamera::frozen = false;
+bool BSPreviousCamera::toggled = false;
+
 // @fnv 0x00ba8b60
 // src: COMMUNITY 0x00ba8b60
-void __cdecl BSShaderProperty_PreviousTransform_SetFreeze(bool v)
+void __cdecl BSPreviousCamera::SetFreeze(bool value)
 {
-    DAT_0120045c = v;
+    frozen = value;
 }
 
-extern bool DAT_0120045d;
 // @fnv 0x00ba8b70
-void __cdecl ToggleGlobalFlag()
+void __cdecl BSPreviousCamera::ToggleFreeze()
 {
-    DAT_0120045d = !DAT_0120045d;
+    toggled = !toggled;
 }
 
 struct NiObjectNET_stub
@@ -239,44 +223,22 @@ void __fastcall BSShaderProperty_PostLinkObject(BSSP_stub* self, int, int arg)
         self->m_depth = 1.0f;
 }
 
-struct AllocElem
-{
-    int v;
-    static void* operator new[](unsigned int size)
-    {
-        return g_memoryManager.Allocate(size);
-    }
-};
-struct BSSP_stub2
-{
-    int a[3];
-    AllocElem* m_p;
-};
-// Allocates an array of n AllocElem objects and stores its pointer in self->m_p.
+// The two PC helpers change pointer storage only. Each caller publishes the
+// capacity and count separately after populating its active-light entries.
 // @fnv 0x00ba8c00
-// src: XBOX_RETAIL_PDB 0x00ba8c00
-// pdb: BSShaderProperty::RenderPass::AllocateLightArray | BSShaderProperty.obj | retail, object-file gap fill, high
-// pdb params: aucNumLights
-void __fastcall BSShaderProperty_RenderPass_AllocateLightArray(BSSP_stub2* self, int, unsigned char n)
+void BSShaderProperty::ShaderPassEntry::AllocateLightArray(unsigned char count)
 {
-    self->m_p = new AllocElem[n];
+    m_ppShadowSceneLights = static_cast<ShadowSceneLight**>(
+        g_memoryManager.Allocate(static_cast<unsigned int>(count * sizeof(*m_ppShadowSceneLights))));
 }
 
-struct FUN_00ba8c30_shell2
-{
-    int a[3];
-    void* m_p;
-    void BSShaderProperty_RenderPass_ClearSceneLights();
-};
 // @fnv 0x00ba8c30
-// src: XBOX_RETAIL_PDB 0x00ba8c30 (was COMMUNITY)
-// pdb: BSShaderProperty::RenderPass::FreeLightArray | BSShaderProperty.obj | retail, object-file gap fill, high
-void __fastcall BSShaderProperty_RenderPass_FreeLightArray(FUN_00ba8c30_shell2* self, int)
+void BSShaderProperty::ShaderPassEntry::FreeLightArray()
 {
-    if (self->m_p)
+    if (m_ppShadowSceneLights)
     {
-        g_memoryManager.Deallocate(self->m_p);
-        self->m_p = 0;
+        g_memoryManager.Deallocate(m_ppShadowSceneLights);
+        m_ppShadowSceneLights = nullptr;
     }
 }
 
@@ -286,57 +248,26 @@ const NiRTTI BSShaderProperty::ms_RTTI("BSShaderProperty", &NiShadeProperty::ms_
 // @fnv 0x00ba8eb0
 const NiRTTI* BSShaderProperty::GetRTTI() const { return &ms_RTTI; }
 
-void __fastcall DestroyFogProperty(void*);
-void __cdecl _delete(void*, unsigned int);
-// Calls DestroyFogProperty on this, frees this with _delete when flags has bit 0 set, and returns this.
-// @fnv 0x00a81460
-void* NiShadeProperty::Destroy(unsigned int flags)
-{
-    DestroyFogProperty(this);
-    if (flags & 1)
-        _delete(this, 0x20);
-    return this;
-}
-
-struct S_00ba8c50_Slot
-{
-    ShadowSceneLight* light;
-    static void* operator new[](unsigned int size)
-    {
-        return g_memoryManager.Allocate(size);
-    }
-    static void operator delete[](void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-// Grows the light array to numLights if needed, then stores numLights and copies the variadic ShadowSceneLight pointers into it.
 // @fnv 0x00ba8c50
-// src: COMMUNITY 0x00ba8c50
-// pdb: BSShaderProperty::RenderPass::SetLights | BSShaderProperty.obj | retail, upstream name already matches, high
-void __cdecl BSShaderProperty::ShaderPassEntry::BSShaderProperty_RenderPass_SetLights(unsigned char numLights, ShadowSceneLight*, ...)
+void __cdecl BSShaderProperty::ShaderPassEntry::BSShaderProperty_RenderPass_SetLights(unsigned char numLights,
+                                                                                   ShadowSceneLight* light0, ...)
 {
-    ShadowSceneLight** args = (ShadowSceneLight**)((unsigned int*)&numLights + 1);
-
     if (numLights > m_ucLightCapacity)
     {
-        if (m_ppShadowSceneLights != 0)
-        {
-            delete[] reinterpret_cast<S_00ba8c50_Slot*>(m_ppShadowSceneLights);
-            m_ppShadowSceneLights = 0;
-        }
-        m_ppShadowSceneLights = reinterpret_cast<ShadowSceneLight**>(new S_00ba8c50_Slot[numLights]);
+        if (m_ppShadowSceneLights)
+            g_memoryManager.Deallocate(m_ppShadowSceneLights);
+        m_ppShadowSceneLights = reinterpret_cast<ShadowSceneLight**>(new BSShaderPropertyLightSlot[numLights]);
         m_ucLightCapacity = numLights;
     }
     m_ucLightCount = numLights;
     if (numLights > 0)
     {
-        int count = numLights;
-        for (int i = 0; i < count; ++i)
-        {
-            m_ppShadowSceneLights[i] = args[i];
-        }
+        m_ppShadowSceneLights[0] = light0;
+        va_list args;
+        va_start(args, light0);
+        for (unsigned int i = 1; i < numLights; ++i)
+            m_ppShadowSceneLights[i] = va_arg(args, ShadowSceneLight*);
+        va_end(args);
     }
 }
 
@@ -406,110 +337,119 @@ FUN_00ba8e50_cls* FUN_00ba8e50_cls::InitializeFields_00ba8e50()
     return this;
 }
 
-typedef NiTArray<ShadowSceneLight*, NiTMallocInterface<ShadowSceneLight*> > FUN_00ba8b80;
+void* BSShaderProperty::ShaderPassList::operator new(size_t size) noexcept
+{
+    return g_memoryManager.Allocate(static_cast<unsigned int>(size));
+}
 
+void BSShaderProperty::ShaderPassList::operator delete(void* memory) noexcept
+{
+    g_memoryManager.Deallocate(memory);
+}
+
+// @fnv 0x00ba94b0
+BSShaderProperty::ShaderPassList::ShaderPassList(unsigned int count)
+    : m_kRenderPasses(count, 3), m_uiCount(0)
+{
+    m_kRenderPasses.SetSize(count);
+}
+
+// @fnv 0x00ba9520
+BSShaderProperty::ShaderPassList::~ShaderPassList()
+{
+    // Clearing m_uiCount allows passes to be reused. The dense list still owns
+    // all populated entries, including cached ones beyond the active count.
+    for (unsigned int i = 0; i < m_kRenderPasses.m_usESize; ++i)
+    {
+        if (auto* entry = m_kRenderPasses.m_pBase[i])
+        {
+            entry->ReleaseStorage();
+            delete entry;
+        }
+    }
+    m_uiCount = 0x00ffdead;
+}
 
 // @fnv 0x00ba8b80
-// pdb: NiTArray<BSShaderProperty::RenderPass *,NiTNewInterface<BSShaderProperty::RenderPass *> >::NiTArray<BSShaderProperty::RenderPass *,NiTNewInterface<BSShaderProperty::RenderPass *> > | BSShaderProperty.obj | retail, call graph, high
-// pdb params: uiMaxSize, uiGrowBy
-template <> NiTArray<ShadowSceneLight*, NiTMallocInterface<ShadowSceneLight*> >::NiTArray(unsigned int uiMaxSize, unsigned int uiGrowBy)
+BSShaderProperty::ShaderPassList::PassArray::PassArray(unsigned int capacity, unsigned int growBy)
+    : m_pBase(nullptr), m_usMaxSize(static_cast<unsigned short>(capacity)), m_usSize(0), m_usESize(0),
+      m_usGrowBy(static_cast<unsigned short>(growBy))
 {
-    unsigned short n = (unsigned short)uiMaxSize;
-    m_usMaxSize = n;
-    m_usGrowBy = uiGrowBy;
-    m_usSize = 0;
-    m_usESize = 0;
-    if (n > 0)
-    {
-        m_pBase = (ShadowSceneLight**)new BSShaderPropertyLightSlot[m_usMaxSize];
-    }
-    else
-    {
-        m_pBase = 0;
-    }
+    // PC construction reserves storage; only slots below m_usSize are valid.
+    if (m_usMaxSize)
+        m_pBase = static_cast<ShaderPassEntry**>(g_memoryManager.Allocate(m_usMaxSize * sizeof(*m_pBase)));
 }
 
-// Resizes the array to newSize: clears and shrinks entries above the new size, reallocates the base buffer, copies existing entries and zero-fills the rest.
+// @fnv 0x00ba9230
+BSShaderProperty::ShaderPassList::PassArray::~PassArray()
+{
+    g_memoryManager.Deallocate(m_pBase);
+}
+
+// The sole virtual slot (PC 0x010b8480 -> 0x00ba8e20) is the compiler's
+// deleting destructor. The array owns only the pointer storage.
+void BSShaderProperty::ShaderPassList::PassArray::operator delete(void* memory) noexcept
+{
+    g_memoryManager.Deallocate(memory);
+}
+
 // @fnv 0x00ba8d30
-// pdb: NiTArray<TESObjectREFR *,NiTNewInterface<TESObjectREFR *> >::SetSize | GarbageCollector.obj | retail, call graph (shared callers), high
-// pdb params: uiMaxSize
-// pdb locals: pSaveBase, i
-template <>
-void NiTArray<BSShaderProperty::ShaderPassEntry*, NiTNewInterface<BSShaderProperty::ShaderPassEntry*> >::SetSize(
-    unsigned int uiMaxSize)
+void BSShaderProperty::ShaderPassList::PassArray::SetSize(unsigned int capacity)
 {
-    if (uiMaxSize != m_usMaxSize)
+    if (capacity == m_usMaxSize)
+        return;
+
+    if (capacity < m_usSize)
     {
-        if (uiMaxSize < m_usSize)
+        for (unsigned int i = capacity; i < m_usSize; ++i)
         {
-            for (unsigned short i = (unsigned short)uiMaxSize; i < m_usSize; ++i)
+            if (m_pBase[i])
             {
-                if (m_pBase[i] != 0)
-                {
-                    m_pBase[i] = 0;
-                    m_usESize += 0xffff;
-                }
+                m_pBase[i] = nullptr;
+                --m_usESize;
             }
-            m_usSize = (unsigned short)uiMaxSize;
         }
-        BSShaderProperty::ShaderPassEntry** oldBase = m_pBase;
-        m_usMaxSize = (unsigned short)uiMaxSize;
-        if (uiMaxSize > 0)
-        {
-            m_pBase = (BSShaderProperty::ShaderPassEntry**)new BSShaderPropertyLightSlot[m_usMaxSize];
-            for (unsigned short i = 0; i < m_usSize; ++i)
-                m_pBase[i] = oldBase[i];
-            for (unsigned short i = m_usSize; i < m_usMaxSize; ++i)
-                m_pBase[i] = 0;
-        }
-        else
-        {
-            m_pBase = 0;
-        }
-        g_memoryManager.Deallocate(oldBase);
+        m_usSize = static_cast<unsigned short>(capacity);
     }
+
+    ShaderPassEntry** oldBase = m_pBase;
+    m_usMaxSize = static_cast<unsigned short>(capacity);
+    m_pBase = nullptr;
+    if (capacity)
+    {
+        m_pBase = static_cast<ShaderPassEntry**>(g_memoryManager.Allocate(m_usMaxSize * sizeof(*m_pBase)));
+        for (unsigned int i = 0; i < m_usSize; ++i)
+            m_pBase[i] = oldBase[i];
+        for (unsigned int i = m_usSize; i < m_usMaxSize; ++i)
+            m_pBase[i] = nullptr;
+    }
+    g_memoryManager.Deallocate(oldBase);
 }
 
-struct FUN_00ba8d00_cls
+// PC 0x00ba3aa0 (folded NiTArray::SetAt): the high-water mark and number
+// of populated slots are independent. Never read an uninitialized new slot.
+void BSShaderProperty::ShaderPassList::PassArray::SetAt(unsigned int index, ShaderPassEntry* const& entry)
 {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    unsigned int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
+    if (index >= m_usSize)
+    {
+        m_usSize = static_cast<unsigned short>(index + 1);
+        if (entry)
+            ++m_usESize;
+    }
+    else if (entry && !m_pBase[index])
+        ++m_usESize;
+    else if (!entry && m_pBase[index])
+        --m_usESize;
+    m_pBase[index] = entry;
+}
 
-    void BSShaderProperty_SetMotionBlurred(bool abIsMotionBlurred);
-};
-// Sets or clears bit 0x10 in unk20, zeroing unk38 when the bit's state changes.
 // @fnv 0x00ba8d00
 // src: COMMUNITY 0x00ba8d00
 // pdb: BSShaderProperty::SetMotionBlurred | BSShaderProperty.obj | debug, upstream name already matches, high
 // pdb params: abIsMotionBlurred
-void FUN_00ba8d00_cls::BSShaderProperty_SetMotionBlurred(bool abIsMotionBlurred)
+void BSShaderProperty::SetMotionBlurred(bool abIsMotionBlurred)
 {
-    if (abIsMotionBlurred)
-    {
-        unsigned int f = 0x10;
-        if (!(*reinterpret_cast<const unsigned char*>(&unk20) & f))
-            unk38 = 0;
-        unk20 |= f;
-    }
-    else
-    {
-        if (*reinterpret_cast<const unsigned char*>(&unk20) & 0x10)
-            unk38 = 0;
-        unk20 &= ~0x10;
-    }
+    SetFlag(4, abIsMotionBlurred);
 }
 
 const char* BSShaderManager_GetPassName(int passNo);
@@ -570,28 +510,6 @@ void BSShaderProperty::GetViewerStrings(NiViewerStringsArray* strings)
     }
 }
 
-struct FUN_00ba8e20
-{
-    void* m_p;
-    FUN_00ba8e20();
-    virtual ~FUN_00ba8e20();
-    static void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-// Default constructor for FUN_00ba8e20; performs no initialization.
-// @fnv 0x00ba8e20
-// pdb: NiTArray<TESObjectREFR *,NiTNewInterface<TESObjectREFR *> >::`scalar deleting destructor' | GarbageCollector.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiTArray<TESObjectREFR *,NiTNewInterface<TESObjectREFR *> >::GetAt
-// pdb params: this
-FUN_00ba8e20::FUN_00ba8e20()
-{}
-FUN_00ba8e20::~FUN_00ba8e20()
-{
-    g_memoryManager.Deallocate(m_p);
-}
-
 namespace fnv_00bb73f0 {
 struct FUN_00ba8ab0_shell : public BSShaderProperty
 {
@@ -603,36 +521,8 @@ struct FUN_00ba9820_shell : public BSShaderProperty
     void BSShaderProperty_CheckSilhouetteRenderPassArray(int);
 };
 
-struct FUN_00ba95e0_shell : public BSShaderProperty
+struct FUN_00bb73f0_shell : public BSShaderProperty
 {
-    void FUN_00ba95e0(int);
-};
-
-struct FUN_00bb73f0_shell
-{
-    void* vtable;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    float m_fAlpha;
-    int unk30;
-    int unk34;
-    unsigned int m_uiPass;
-    BSShaderProperty::ShaderPassList* m_pRenderPassArray3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    BSShaderProperty::ShaderPassList* m_pRenderPassArray54;
-
     BSShaderProperty::ShaderPassList* BSDistantTreeShaderProperty_GetRenderPasses(int apGeom, unsigned int aiEnabledPasses, int asCount, unsigned int auiRenderMode,
                                                    int apAccumulator, int abUpdateList);
 };
@@ -656,31 +546,33 @@ BSShaderProperty::ShaderPassList* FUN_00bb73f0_shell::BSDistantTreeShaderPropert
     {
         int shader = shaderSlot[2];
         if (shader)
-            alpha = *(float*)((char*)shader + 0x3c) * m_fAlpha;
+            alpha = *(float*)((char*)shader + 0x3c) * fFadeAlpha;
         else
-            alpha = m_fAlpha;
+            alpha = fFadeAlpha;
         ((FUN_00ba8ab0_shell*)this)->BSShaderProperty_SetAlpha(alpha);
     }
 
     if (auiRenderMode == 0xf)
     {
         ((FUN_00ba9820_shell*)this)->BSShaderProperty_CheckSilhouetteRenderPassArray(1);
-        if (m_pRenderPassArray54->m_uiCount == 0)
+        auto* silhouette = static_cast<ShaderPassList*>(pSilhouettePassList);
+        if (silhouette->m_uiCount == 0)
         {
-            m_pRenderPassArray54->Add((NiGeometry*)apGeom, 0x237, true, 0, 0, 0, 0, 0);
-            m_pRenderPassArray54->m_kRenderPasses.m_pBase[0]->m_ucLightIndex = 0;
+            silhouette->Add((NiGeometry*)apGeom, 0x237, true, 0, 0, 0, 0, 0);
+            silhouette->m_kRenderPasses.m_pBase[0]->m_ucLightIndex = 0;
         }
-        return m_pRenderPassArray54;
+        return silhouette;
     }
 
-    if (m_uiPass != pass)
+    if (static_cast<unsigned int>(iLastRenderPassState) != pass)
     {
-        ((FUN_00ba95e0_shell*)this)->FUN_00ba95e0(1);
-        m_pRenderPassArray3c->m_uiCount = 0;
-        m_pRenderPassArray3c->Add((NiGeometry*)apGeom, 0x236, true, 0, 0, 0, 0, 0);
-        m_pRenderPassArray3c->m_kRenderPasses.m_pBase[0]->m_ucLightIndex = 0xa;
-        m_uiPass = pass;
+        CheckCreateRenderPassArray(1);
+        auto* passes = static_cast<ShaderPassList*>(pRenderPassList);
+        passes->m_uiCount = 0;
+        passes->Add((NiGeometry*)apGeom, 0x236, true, 0, 0, 0, 0, 0);
+        passes->m_kRenderPasses.m_pBase[0]->m_ucLightIndex = 0xa;
+        iLastRenderPassState = pass;
     }
-    return m_pRenderPassArray3c;
+    return static_cast<ShaderPassList*>(pRenderPassList);
 }
 }  // namespace fnv_00bb73f0

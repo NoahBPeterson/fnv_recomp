@@ -1,7 +1,10 @@
 extern int DAT_0109750c;
 
 #include "../../include/NiTArray.h"
-// staging/blk_00a40000_o2.cpp: Owner, Controller, Arr, ExtraOwner and more (111 functions)
+#include "../../include/NiPath.h"
+#include "../../include/NiPropertyState.h"
+#include "../../include/RecursiveSpinLock.h"
+// staging/blk_00a40000_o2.cpp: Owner, Controller, Arr and other staging methods.
 
 #include <string.h>
 // src/staging/blk_00a40000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
@@ -10,6 +13,7 @@ extern int DAT_0109750c;
 #include <stddef.h>
 #include "../../include/MemoryManager.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/AnimIdle.h"
 #include "../../include/BGSCameraPath.h"
 #include "../../include/NP.h"
@@ -25,10 +29,10 @@ extern int DAT_0109750c;
 #include "../../include/NiStream.h"
 #include "../../include/NiTMapBase.h"
 #include "../../include/NiTPointerMap.h"
+#include "../../include/NiCloningProcess.h"
 #include "../../include/NiTStringTemplateMap.h"
 #include "../../include/NiTexture.h"
 #include "../../include/NiTexturingProperty.h"
-#include "../../include/NiVBSet.h"
 
 class NiNode;
 typedef NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiPointer<NiSequence> > SequenceMapBase;
@@ -99,8 +103,9 @@ inline void NiRefObject::IncRefCount() { InterlockedIncrement((volatile long*)&m
 inline void NiRefObject::DecRefCount() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
 inline void NiGPUProgram::IncRefCount() throw() { InterlockedIncrement((volatile long*)&m_uiRefCount); }
 inline void NiGPUProgram::DecRefCount() throw() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
-inline void AnimIdle::IncRefCount() { InterlockedIncrement((volatile long*)&m_uiRefCount); }
-inline void AnimIdle::DecRefCount() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
+// Other game units also call these two AnimIdle methods.
+void AnimIdle::IncRefCount() { InterlockedIncrement((volatile long*)&m_uiRefCount); }
+void AnimIdle::DecRefCount() { if (InterlockedDecrement((volatile long*)&m_uiRefCount) == 0) DeleteThis(); }
 inline void NiBinaryStream::ReadGroupId(unsigned int* id)
 {
     unsigned int length = 4;
@@ -108,8 +113,9 @@ inline void NiBinaryStream::ReadGroupId(unsigned int* id)
     position += (*reinterpret_cast<NIBINARYSTREAM_READFN*>(reinterpret_cast<char*>(this) + 8))(this, id, 4, &length, 1);
 }
 
+// Shared by existing NP owners outside the scene list code.
 extern "C" void __cdecl _ReadWriteBarrier(void);
-__forceinline NP::~NP()
+NP::~NP()
 {
     NiRefObject* object = static_cast<NiRefObject*>(p);
     _ReadWriteBarrier();
@@ -200,21 +206,19 @@ FUN_00a42f60::FUN_00a42f60()
     m_pVTable = &DAT_01097904;
 }
 
-struct CloningProcess;
-
 struct FUN_00a44850_holder : NiObject
 {
     void* m_p;
     float m_f;
     void CopyMembersStreamAndFields(FUN_00a44850_holder* dst, CloningProcess* proc);
 };
-// Copies the stream members via CopyMembersStream, then copies m_p and m_f into dst.
+// Register the clone before copying the two BSAnimNote fields.
 // @fnv 0x00a44850
 // pdb: BSAnimNote::CopyMembers | BSAnimNote.obj | retail, object-file run extension, low
 // pdb params: pDest, arCloneData
 void FUN_00a44850_holder::CopyMembersStreamAndFields(FUN_00a44850_holder* dst, CloningProcess* proc)
 {
-    CopyMembersStream((unsigned int)dst, proc);
+    NiObject::CopyMemberData(dst, *proc);
     dst->m_p = m_p;
     dst->m_f = m_f;
 }
@@ -440,33 +444,6 @@ void* __thiscall FUN_00a54160_class::FUN_00a54160(unsigned char flags)
     return this;
 }
 
-void __cdecl NiStandardizeFilePath(NiFixedString*);
-void __cdecl NiImageConverter_ConvertFilenameToPlatformSpecific(void*, void*);
-
-struct FUN_00a5fba0_class
-{
-    void __thiscall NiSourceTexture_SetFilePath(const NiFixedString* kFilename);
-};
-// Assigns kFilename's handle to the NiFixedString at this+0x30 with refcount updates, then calls FUN_00a57500 and FUN_00a76960 on it.
-// @fnv 0x00a5fba0
-// src: COMMUNITY 0x00a5fba0
-// pdb: NiSourceTexture::SetFilename | NiSourceTexture.obj | retail, object-file run extension, low
-// pdb params: kFilename
-void __thiscall FUN_00a5fba0_class::NiSourceTexture_SetFilePath(const NiFixedString* kFilename)
-{
-    const char* kHandle = kFilename->m_kHandle;
-    NiFixedString* pDest = (NiFixedString*)((char*)this + 0x30);
-    if (pDest->m_kHandle != kHandle)
-    {
-        if (kHandle != _EmptyFS)
-            InterlockedIncrement((volatile long*)(kHandle - 8));
-        if (pDest->m_kHandle != _EmptyFS)
-            InterlockedDecrement((volatile long*)(pDest->m_kHandle - 8));
-        pDest->m_kHandle = const_cast<char*>(kHandle);
-    }
-    NiStandardizeFilePath(pDest);
-    NiImageConverter_ConvertFilenameToPlatformSpecific(pDest, (char*)this + 0x34);
-}
 
 // Hashes the first len&~3 bytes of s four at a time with h*33+c, then hashes remaining chars until NUL, returning h % 513.
 // @fnv 0x00a5b270
@@ -497,26 +474,6 @@ unsigned int __stdcall NiGlobalStringTable_HashFunction(const char* pcString, un
     return h % 513;
 }
 
-extern "C" unsigned int __cdecl _strcpy_s(char* dst, unsigned int size, const char* src);
-void __cdecl _fnv_StandardizeFilePath(char*);
-// @fnv 0x00a57500
-// src: COMMUNITY 0x00a57500
-// pdb: NiStandardizeFilePath | NiKFMTool.obj | debug, call graph (shared callers), high
-// pdb params: kString
-// pdb locals: acTempPath, pcString
-void __cdecl NiStandardizeFilePath(NiFixedString* kString)
-{
-    char path[0x104];
-    _strcpy_s(path, sizeof(path), kString->m_kHandle);
-    _fnv_StandardizeFilePath(path);
-    const char* old = kString->m_kHandle;
-    if (old != path)
-    {
-        kString->m_kHandle = NiGlobalStringTable::AddString(path);
-        if (old != _EmptyFS)
-            InterlockedDecrement((long*)old - 2);
-    }
-}
 
 extern int DAT_0109b00c;
 struct FUN_004a4650_ListBase
@@ -1490,140 +1447,6 @@ void __cdecl NiStreamLoadBinary_00a575b0(FUN_00a575b0_Object* object, int value)
     object->unk04 += object->unk08(object, value, 4, &result, 1);
 }
 
-struct FUN_00a59c60_target
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-};
-
-class FUN_00a59c60_cls
-{
-  public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41(int a, int b);
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    FUN_00a59c60_target* m_18;
-    void NiAVObject_Update(int a1);
-};
-
-// Calls v41 with the given argument and 0, then calls v63 on m_18 if it is non-null.
-// @fnv 0x00a59c60
-// src: XBOX_PDB 0x00a59c60
-// pdb: NiAVObject::SetObjectPrepared | NiAVObject.obj | debug, object-file run extension, low
-// pdb params: abPrepared
-void FUN_00a59c60_cls::NiAVObject_Update(int aiValue)
-{
-    v41(aiValue, 0);
-    if (m_18 != 0)
-        m_18->v63();
-}
-
 struct SingletonTarget
 {
     void __thiscall NiGlobalStringTable_FreeStrings();
@@ -1900,61 +1723,6 @@ NiObjectBase* __cdecl NiNode_CreateObject()
     return 0;
 }
 
-// Constructor of a derived object: base ctor call, then a 16-bit field and the vtable pointer.
-extern int DAT_0109b72c;
-
-struct FUN_00a5f1e0_cls
-{
-    void* m_pVTable;       // +0x00
-    int m_i04;             // +0x04
-    int m_i08;             // +0x08
-    int m_i0C;             // +0x0C
-    int m_i10;             // +0x10
-    unsigned short m_w14;  // +0x14
-    unsigned short m_w16;  // +0x16
-    unsigned short m_w18;  // +0x18
-
-    void Init();  // base constructor (external)
-
-    FUN_00a5f1e0_cls();
-};
-
-// @fnv 0x00a5f1e0
-FUN_00a5f1e0_cls::FUN_00a5f1e0_cls()
-{
-    Init();
-    m_w18 = 8;
-    m_pVTable = &DAT_0109b72c;
-}
-
-class A5F4D0Property
-{
-  public:
-    A5F4D0Property();
-    virtual ~A5F4D0Property();
-
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-};
-
-class FUN_00a5f4d0 : public A5F4D0Property
-{
-  public:
-    unsigned short m_usFlags;
-
-    FUN_00a5f4d0();
-    virtual ~FUN_00a5f4d0();
-};
-
-// @fnv 0x00a5f4d0
-FUN_00a5f4d0::FUN_00a5f4d0()
-{
-    m_usFlags = 0xf;
-}
-
 struct CountedRef
 {
     virtual void Vslot00(int flags);
@@ -2207,15 +1975,11 @@ void FUN_00a423f0_cls::NiLookAtInterpolator_SetScaleInterpolator(NiRefObject* pk
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern const NiRTTI DAT_011f36ec;
 
 struct ConvertedController;
 struct ControllerInterpolator;
 struct ControllerHost
 {
-    ConvertedController* NiObjectNET_GetController(const NiRTTI*);
-    void FUN_00a5c000(ConvertedController*);
-    void NiObjectNET_RemoveController(StubController*);
 };
 struct ControllerFields
 {
@@ -2403,7 +2167,8 @@ void __cdecl NiOldAnimationConverter_ConvertPathController(StubController* pkCon
 {
     LegacyController* old = static_cast<LegacyController*>(pkController);
     ControllerHost* host = reinterpret_cast<ControllerHost*>(old->unk2C);
-    ConvertedController* controller = host->NiObjectNET_GetController(&DAT_011f36ec);
+    auto* owner = reinterpret_cast<NiAVObject*>(host);
+    auto* controller = reinterpret_cast<ConvertedController*>(owner->GetController(&NiControllerTypes::Transform));
     if (controller)
         controller->IncRefCount();
     ControllerInterpolator* allocation = static_cast<ControllerInterpolator*>(NiObject::operator new(0x5c));
@@ -2446,7 +2211,7 @@ void __cdecl NiOldAnimationConverter_ConvertPathController(StubController* pkCon
         controller->SetInterpolator(interpolator, 0);
         controller->SetTarget(host);
         CopyControllerSettings(pkController, controller);
-        host->FUN_00a5c000(controller->next);
+        owner->SetControllers(reinterpret_cast<NiTimeController*>(controller->next.m_pObject));
         controller->next = reinterpret_cast<ConvertedController*>(old->m_pkNext);
         ConvertedController* previous = reinterpret_cast<ConvertedController*>(old->m_pkNext);
         if (previous != controller)
@@ -2459,7 +2224,7 @@ void __cdecl NiOldAnimationConverter_ConvertPathController(StubController* pkCon
     }
     interpolator->Update();
     if (host)
-        host->NiObjectNET_RemoveController(pkController);
+        owner->RemoveController(reinterpret_cast<NiTimeController*>(pkController));
     controller->DecRefCount();
 }
 
@@ -2500,7 +2265,7 @@ struct RTT
     const char* name;
     const RTT* base;
 };
-extern RTT g_011f3f38, g_011f3f28, g_011f4a38, g_011f36ec;
+extern RTT g_011f3f38, g_011f3f28, g_011f4a38;
 struct Obj
 {
     virtual void slot0() throw();
@@ -2767,7 +2532,8 @@ Result* __cdecl NiSequence_ConvertSequence(Stream* kStream, unsigned int uiIndex
     for (unsigned int j = 0; j < source->count; ++j)
     {
         Obj* extra = CastInline(&g_011f4a38, source->extras[(unsigned short)j]);
-        result->AddSeq((void*)extra->controller, CastInline(&g_011f36ec, controller.m_pObject));
+        auto* ctrl = reinterpret_cast<NiObject*>(controller.m_pObject);
+        result->AddSeq((void*)extra->controller, ctrl ? reinterpret_cast<Obj*>(ctrl->DynamicCast(&NiControllerTypes::Transform)) : nullptr);
         NiPointer<Obj> next(controller.m_pObject->next);
         if (controller.m_pObject->next)
         {
@@ -3103,13 +2869,6 @@ void NiObject::ProcessClone(CloningProcess& kCloning)
     ((FUN_00a5d320_Class*)map_ptr)->FUN_00a5d320(this, 1);
 }
 
-// @fnv 0x00a5d450
-__declspec(noinline) void NiObject::CopyMembersStream(unsigned int a, void* ppSet)
-{
-    NiVBSet* set = *(NiVBSet**)ppSet;
-    set->Create((unsigned int)this, a);
-}
-
 // @fnv 0x00a5d610
 // pdb: NiObject::LoadBinary | NiObject.obj | retail, upstream name already matches, high
 // pdb params: stream
@@ -3195,80 +2954,6 @@ void __cdecl NiSequenceStreamHelper_SaveBinary()
     SaveNiObjectLinks();
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*) throw();
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*) throw();
-extern "C" void __cdecl _ReadWriteBarrier(void);
-
-template <> NiPointer<AnimIdle>&
-NiPointer<AnimIdle>::operator=(const NiPointer<AnimIdle>& other);
-
-struct S654
-{
-    NiTListItem<NiPointer<AnimIdle> >* m_pkHead;
-    NP NiTPointerListBase_NiPropertyPtr_Remove(NiPointer<AnimIdle>& item) throw();
-};
-
-struct ExtraOwner
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    S654 list;
-    void NiAVObject_RemoveProperty_0(int type, NiPointer<AnimIdle>& output);
-};
-
-// If type is under 7, removes the first list entry whose Type() equals type and stores it in output; otherwise, or if none matches, sets output to null.
-// @fnv 0x00a5aac0
-// src: COMMUNITY 0x00a5aac0
-void ExtraOwner::NiAVObject_RemoveProperty_0(int type, NiPointer<AnimIdle>& output)
-{
-    if (type >= 7)
-    {
-        output = 0;
-        return;
-    }
-    NiTListItem<NiPointer<AnimIdle> >* node = list.m_pkHead;
-    // The loop manages this reference explicitly, including its release before returning.
-    AnimIdle* currentObject;
-    NiPointer<AnimIdle>& current = reinterpret_cast<NiPointer<AnimIdle>&>(currentObject);
-    while (node)
-    {
-        NiPointer<AnimIdle>& el = node->m_element;
-        node = node->m_pkNext;
-        AnimIdle* p = el.m_pObject;
-        current.m_pObject = p;
-        if (p)
-        {
-            InterlockedIncrement((volatile long*)&p->m_uiRefCount);
-            if (reinterpret_cast<int (__thiscall*)(AnimIdle*)>((*reinterpret_cast<void***>(p))[35])(p) == type)
-            {
-                {
-                    NP removed = list.NiTPointerListBase_NiPropertyPtr_Remove(current);
-                }
-                NiPointer<AnimIdle>* pCurrent = &current;
-                output = *pCurrent;
-                AnimIdle* r = current.m_pObject;
-                _ReadWriteBarrier();
-                if (r)
-                {
-                    if (InterlockedDecrement((volatile long*)&r->m_uiRefCount) == 0)
-                        r->DeleteThis();
-                }
-                return;
-            }
-            if (InterlockedDecrement((volatile long*)&p->m_uiRefCount) == 0)
-                p->DeleteThis();
-        }
-    }
-    output = 0;
-}
-
 extern int DAT_0101dce4;
 extern char DAT_011f4400;
 void __cdecl _delete(void*, unsigned int);
@@ -3287,23 +2972,6 @@ void* __fastcall DeleteNiRefObject(NiRefObject* object, void*, unsigned char fla
     return object;
 }
 
-class CloneMapA5d6
-{
-  public:
-    virtual ~CloneMapA5d6();
-};
-
-class CloningProcess
-{
-  public:
-    CloningProcess(unsigned int uiHashSize);
-
-    CloneMapA5d6* m_pCloneMap;
-    CloneMapA5d6* m_pProcessMap;
-    int m_eCloneCopyMode;
-    char m_bExactType;
-};
-
 // Constructs a CloningProcess (0x101), calls this object's MakeClone and ProcessClone with it, deletes its two maps, and returns the clone.
 // @fnv 0x00a5d680
 // pdb: NiObject::Clone | NiObject.obj | retail, call graph, high
@@ -3318,273 +2986,10 @@ NiObject* NiObject::Clone()
     return pkClone;
 }
 
-extern void* __cdecl Object_DispatchCommandFour(unsigned int size);
-extern char* __cdecl FUN_00a5b690(const char* text);
-extern void __cdecl NiStandardizeFilePath(void* kString);
-extern void __cdecl NiImageConverter_ConvertFilenameToPlatformSpecific(void* kPath, void* kPlatformSpecificPath);
-extern int DAT_0109b220;
-extern unsigned char DAT_011a9594;
-extern void(__stdcall* DAT_00fdf1c0)(void*);
-extern void(__stdcall* DAT_00fdf1c4)(void*);
-
-struct FnvSourceTexture
-{
-    virtual void Delete(unsigned char);
-    virtual void slot004();
-    virtual void slot008();
-    virtual void slot012();
-    virtual void slot016();
-    virtual void slot020();
-    virtual void slot024();
-    virtual void slot028();
-    virtual void slot032();
-    virtual void slot036();
-    virtual void slot040();
-    virtual void slot044();
-    virtual void slot048();
-    virtual void slot052();
-    virtual void slot056();
-    virtual void slot060();
-    virtual void slot064();
-    virtual void slot068();
-    virtual void slot072();
-    virtual void slot076();
-    virtual void slot080();
-    virtual void slot084();
-    virtual void slot088();
-    virtual void slot092();
-    virtual void slot096();
-    virtual void slot100();
-    virtual void slot104();
-    virtual void slot108();
-    virtual void slot112();
-    virtual void slot116();
-    virtual void slot120();
-    virtual void slot124();
-    virtual void slot128();
-    virtual void slot132();
-    virtual void slot136();
-    virtual void slot140();
-    virtual void slot144();
-    virtual void slot148();
-    virtual void slot152();
-    virtual void slot156();
-    virtual void slot160();
-    virtual void slot164();
-    virtual void slot168();
-    virtual bool IsLoaded();
-
-    void* unk04;
-    void* unk08;
-    void* unk0c;
-    void* unk10;
-    void* unk14;
-    int width;
-    int height;
-    int depth;
-    int unk24;
-    int unk28;
-    int unk2c;
-    char* filename;
-    char* normalizedName;
-    int unk38;
-    int unk3c;
-    unsigned char unk40;
-    unsigned char flags;
-    unsigned short unk42;
-    int source;
-
-    FnvSourceTexture* __thiscall NiSourceTexture_NiSourceTexture();
-};
-
-// Allocates a FnvSourceTexture, sets its dimensions, flags, source, and filename, then deletes it if not loaded when DAT_011a9594 is set.
-// @fnv 0x00a5fe30
-// src: COMMUNITY 0x00a5fe30
-FnvSourceTexture* __cdecl NiSourceTexture_CreateTexture(int source, const char* name, const int* size, unsigned char flags)
-{
-    FnvSourceTexture* object = (FnvSourceTexture*)Object_DispatchCommandFour(0x48);
-    if (object)
-        object = object->NiSourceTexture_NiSourceTexture();
-    else
-        object = 0;
-
-    object->width = size[0];
-    object->height = size[1];
-    object->depth = size[2];
-    object->flags = flags;
-    object->source = source;
-
-    if (name)
-    {
-        char* value = FUN_00a5b690(name);
-        void(__stdcall * release)(void*) = DAT_00fdf1c4;
-        char** fixed = &object->filename;
-        if (*fixed != value)
-        {
-            if (value != (char*)DAT_0109b220)
-                DAT_00fdf1c0(value - 8);
-            if (*fixed != (char*)DAT_0109b220)
-                release(*fixed - 8);
-            *fixed = value;
-        }
-        NiStandardizeFilePath(fixed);
-        NiImageConverter_ConvertFilenameToPlatformSpecific(fixed, &object->normalizedName);
-        if (value != (char*)DAT_0109b220)
-            release(value - 8);
-    }
-    if (DAT_011a9594 && !object->IsLoaded())
-    {
-        object->Delete(1);
-        return 0;
-    }
-    return object;
-}
-
-namespace fnv_00a5ff10 {
-extern void* __cdecl Object_DispatchCommandFour(unsigned int);
-extern void* __cdecl FUN_00a5b690(void*);
-extern int DAT_0109b220;
-extern unsigned char DAT_011a9594;
-typedef long(__stdcall* RefCounter)(volatile long*);
-extern RefCounter DAT_00fdf1c0;
-extern RefCounter DAT_00fdf1c4;
-
-struct RefCounted
-{
-    virtual void Unused00();
-    virtual void DeleteThis();
-};
-
-struct FUN_00a5fc10_class
-{
-    void* __thiscall NiSourceTexture_NiSourceTexture();
-};
-struct Texture
-{
-    virtual void DeleteObject(int);
-    virtual void Slot01();
-    virtual void Slot02();
-    virtual void Slot03();
-    virtual void Slot04();
-    virtual void Slot05();
-    virtual void Slot06();
-    virtual void Slot07();
-    virtual void Slot08();
-    virtual void Slot09();
-    virtual void Slot10();
-    virtual void Slot11();
-    virtual void Slot12();
-    virtual void Slot13();
-    virtual void Slot14();
-    virtual void Slot15();
-    virtual void Slot16();
-    virtual void Slot17();
-    virtual void Slot18();
-    virtual void Slot19();
-    virtual void Slot20();
-    virtual void Slot21();
-    virtual void Slot22();
-    virtual void Slot23();
-    virtual void Slot24();
-    virtual void Slot25();
-    virtual void Slot26();
-    virtual void Slot27();
-    virtual void Slot28();
-    virtual void Slot29();
-    virtual void Slot30();
-    virtual void Slot31();
-    virtual void Slot32();
-    virtual void Slot33();
-    virtual void Slot34();
-    virtual void Slot35();
-    virtual void Slot36();
-    virtual void Slot37();
-    virtual void Slot38();
-    virtual void Slot39();
-    virtual void Slot40();
-    virtual void Slot41();
-    virtual void Slot42();
-    virtual bool CanPreload();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    void* m_pSharedOwner;
-    void* m_pFlagTarget;
-    void* m_pEntries;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    RefCounted* m_pParent;
-};
-
-struct OwnerTriple
-{
-    void* m_pSharedOwner;
-    void* m_pFlagTarget;
-    void* m_pEntries;
-};
-
-// Allocates a Texture, copies owner fields, updates the parent reference count, sets the filename, and deletes the object if preloading is not allowed.
-// @fnv 0x00a5ff10
-// src: XBOX_PDB 0x00a5ff10
-// pdb: NiSourceTexture::Create | NiSourceTexture.obj | debug, call graph, medium
-// pdb params: pkPixelData, apName, kPrefs
-// pdb locals: pkTexture
-Texture* __cdecl NiSourceTexture_Create(RefCounted* parent, void* filename, const OwnerTriple* apOwnerFields)
-{
-    void* memory = Object_DispatchCommandFour(0x48);
-    Texture* object = memory ? static_cast<Texture*>(((FUN_00a5fc10_class*)memory)->NiSourceTexture_NiSourceTexture()) : 0;
-    OwnerTriple* storage = reinterpret_cast<OwnerTriple*>(&object->m_pSharedOwner);
-    storage->m_pSharedOwner = apOwnerFields->m_pSharedOwner;
-    storage->m_pFlagTarget = apOwnerFields->m_pFlagTarget;
-    RefCounter release = DAT_00fdf1c4;
-    storage->m_pEntries = apOwnerFields->m_pEntries;
-    RefCounted* previous = object->m_pParent;
-    if (previous != parent)
-    {
-        if (previous)
-        {
-            if (!release((volatile long*)((char*)previous + 4)))
-                previous->DeleteThis();
-        }
-        object->m_pParent = parent;
-        if (parent)
-            DAT_00fdf1c0((volatile long*)((char*)parent + 4));
-    }
-    if (filename)
-    {
-        const char* value = (const char*)FUN_00a5b690(filename);
-        ((FUN_00a5fba0_class*)object)->NiSourceTexture_SetFilePath(reinterpret_cast<const NiFixedString*>(&value));
-        if (value != (const char*)DAT_0109b220)
-            release((volatile long*)(value - 8));
-    }
-    if (DAT_011a9594 && !object->CanPreload())
-    {
-        object->DeleteObject(1);
-        return 0;
-    }
-    return object;
-}
-}  // namespace fnv_00a5ff10
+extern bool DAT_011a9594;
 
 extern const NiRTTI DAT_011f3f90;
 
-inline bool NiObject::IsKindOfType(const NiRTTI* sought) const
-{
-    const NiRTTI* type = GetRTTI();
-    while (type)
-    {
-        if (type == sought)
-            return true;
-        type = type->m_pkBaseRTTI;
-    }
-    return false;
-}
 inline bool S00a427e0_NiIsKindOf(const NiRTTI* r, NiObject* o)
 {
     if (!o)
@@ -3685,7 +3090,7 @@ void __cdecl NiOldAnimationConverter_ConvertRollController(StubController* pkCon
     S00a427e0_Ctrl* controller = manager->head;
     while (controller)
     {
-        if (S00a427e0_NiIsKindOf(&DAT_011f36ec, controller))
+        if (S00a427e0_NiIsKindOf(&NiControllerTypes::Transform, controller))
         {
             S00a427e0_Track* track = controller->GetTrack(0);
             if (S00a427e0_NiIsKindOf(&DAT_011f3f90, track))
@@ -3729,151 +3134,6 @@ struct ArrayBuffer
 void ArrayBuffer::_NiFree_00aa10f0_Thunk()
 {
     _NiFree_00aa10f0(m_pBuffer);
-}
-
-struct FUN_00a5abe0_lock
-{
-    int m_pOwnerObject;
-    int m_uiItemCount;
-    void BSSpinLock_Lock(int mode);
-};
-extern FUN_00a5abe0_lock DAT_011f42a0;
-
-struct FUN_00a5abe0_node
-{
-    int m_iWordAt00;
-    FUN_00a5abe0_node* m_next;
-    void* m_item;
-};
-
-struct FUN_00a5abe0_item
-{
-    virtual void vSlot00();
-    virtual void vSlot01();
-    virtual void vSlot02();
-    virtual void vSlot03();
-    virtual void vSlot04();
-    virtual void vSlot05();
-    virtual void vSlot06();
-    virtual void vSlot07();
-    virtual void vSlot08();
-    virtual void vSlot09();
-    virtual void vSlot10();
-    virtual void vSlot11();
-    virtual void vSlot12();
-    virtual void vSlot13();
-    virtual void vSlot14();
-    virtual void vSlot15();
-    virtual void vSlot16();
-    virtual void vSlot17();
-    virtual void vSlot18();
-    virtual void vSlot19();
-    virtual void vSlot20();
-    virtual void vSlot21();
-    virtual void vSlot22();
-    virtual void vSlot23();
-    virtual void vSlot24();
-    virtual void vSlot25();
-    virtual void vSlot26();
-    virtual void vSlot27();
-    virtual void vSlot28();
-    virtual void vSlot29();
-    virtual void vSlot30();
-    virtual void vSlot31();
-    virtual void vSlot32();
-    virtual void vSlot33();
-    virtual void vSlot34();
-    virtual int vfn35();
-
-    long m_iWordAt04;
-    FUN_00a5abe0_item* FUN_00a5d3f0(void* kCloning);
-};
-
-struct FUN_00a5abe0_sub
-{
-    void NiAVObject_AttachProperty_00439fd0(void** p);
-};
-
-struct FUN_00a5abe0_owner
-{
-    int unk00, unk04, unk08, unk0C, unk10, unk14, unk18, unk1C, unk20;
-    FUN_00a5abe0_sub m_24;
-};
-
-struct FUN_00a5abe0_list
-{
-    int m_iWordAt00;
-    FUN_00a5abe0_node* m_pFirstNode;
-};
-
-// Under a global lock, walks the list p2 and for each item with vfn35() below 7 resolves it with ctx and passes it to self->m_24.FUN_00439fd0.
-// @fnv 0x00a5abe0
-// src: XBOX_PDB 0x00a5abe0
-// pdb: NiAVObject::CloneProperties | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: pkDest, pkList, kCloning
-// pdb locals: kPos, pkProperty
-void __stdcall NiAVObject_CloneProperties(FUN_00a5abe0_owner* pkDest, void* pkList, void* volatile kCloning)
-{
-    DAT_011f42a0.BSSpinLock_Lock(0);
-    FUN_00a5abe0_node* node = ((FUN_00a5abe0_list*)pkList)->m_pFirstNode;
-    while (node != 0)
-    {
-        void** ppItem = &node->m_item;
-        node = node->m_next;
-        FUN_00a5abe0_item* item = (FUN_00a5abe0_item*)*ppItem;
-
-        if (item == 0)
-            continue;
-        if (item->vfn35() >= 7)
-            continue;
-        item = item->FUN_00a5d3f0(kCloning);
-        if (item->vfn35() >= 7)
-            continue;
-        pkList = item;
-        InterlockedIncrement(&item->m_iWordAt04);
-        pkDest->m_24.NiAVObject_AttachProperty_00439fd0(&pkList);
-        if (InterlockedDecrement(&item->m_iWordAt04) == 0)
-        {
-            item->vSlot01();
-        }
-    }
-    DAT_011f42a0.m_uiItemCount--;
-    if (DAT_011f42a0.m_uiItemCount == 0)
-    {
-        DAT_011f42a0.m_pOwnerObject = 0;
-    }
-}
-
-class RefObjB
-{
-  public:
-    virtual ~RefObjB() throw();
-    virtual void DeleteThis() throw();
-    long m_uiRefCount;
-};
-
-struct ExtraOwnerB
-{
-    void NiAVObject_RemoveProperty_0(int type, RefObjB*& output) throw();
-    void NiAVObject_RemoveProperty(int iType);
-};
-
-// Calls FUN_00a5aac0 with type to get a RefObjB, then decrements its reference count and calls DeleteThis if it reaches zero.
-// @fnv 0x00a5b230
-// src: XBOX_PDB 0x00a5b230
-// pdb: NiAVObject::RemoveProperty | NiAVObject.obj | retail, call graph, high
-// pdb params: iType
-// pdb locals: spproperty
-void ExtraOwnerB::NiAVObject_RemoveProperty(int iType)
-{
-    RefObjB* out = 0;
-    NiAVObject_RemoveProperty_0(iType, out);
-    RefObjB* p = *(RefObjB* volatile*)&out;
-    if (p)
-    {
-        if (InterlockedDecrement(&p->m_uiRefCount) == 0)
-            p->DeleteThis();
-    }
 }
 
 struct FUN_00a5b790_cls
@@ -4764,7 +4024,6 @@ class Controller
     bool m_b41;
     bool m_b42;
 
-    bool NiSequenceStreamHelper_IsEqual(Controller* pObject);
     bool NiSourceTexture_IsEqual(Controller* pkObject);
 };
 
@@ -4776,7 +4035,8 @@ class Controller
 // pdb locals: pkTexture
 bool Controller::NiSourceTexture_IsEqual(Controller* pkObject)
 {
-    if (!NiSequenceStreamHelper_IsEqual(pkObject))
+    // This texture shares the PC base-comparison thunk, not the property layout.
+    if (!reinterpret_cast<NiObjectNET*>(this)->NiObjectNET::IsEqual(reinterpret_cast<NiObject*>(pkObject)))
         return false;
     if (m_i30 != pkObject->m_i30)
         return false;
@@ -4974,7 +4234,7 @@ NiSequence* NiSequence::NiSequence_ctor(const char* pcName, unsigned int uiInitS
     {
         unsigned int uiLen = strlen(pcName) + 1;
         m_pcName = (char*)NiMalloc(uiLen);
-        _strcpy_s(m_pcName, uiLen, pcName);
+        strcpy_s(m_pcName, uiLen, pcName);
     }
     else
     {

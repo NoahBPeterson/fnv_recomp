@@ -1,3 +1,9 @@
+#include "../../include/ImageSpaceLighting.h"
+#include "../../include/ImageSpacePassState.h"
+#include "../../include/ImageSpaceBlur.h"
+#include "../../include/BSShaderLevels.h"
+#include "../../include/BSShaderManager.h"
+#include "../../include/NiD3DGPUProgramCache.h"
 // fallout_shared/renderer.cpp: Renderer, Setting (13 functions)
 #include "../../include/NiColorA.h"
 #include "../../include/RendererAspect.h"
@@ -6,6 +12,12 @@
 #include "../../include/GO.h"
 #include "../../include/Setting.h"
 #include "../../include/SettingT_GameSettingCollection_.h"
+#include "../../include/NiD3DTextureMips.h"
+
+extern Setting g_011c779c;
+extern Setting g_011c7254;
+int NiD3DX::activeMipSkip = 0;
+int NiD3DX::activeMipMinimum = 0;
 
 // Shared by display-mode validation and device initialization.
 unsigned char DAT_011c70ec, DAT_011c6fba;
@@ -150,7 +162,9 @@ struct ShaderReference
 
 GO g_011c73b4;
 
-void __cdecl BSShaderManager_Free(bool);
+#include "../bsshader/shader_lifecycle.h"
+#include "../bsshader/shadow_accumulators.h"
+int __cdecl BSMAX_00647b70(int, int);
 void __cdecl MessageHandler_ForceNextWarningToDisplay();
 void __cdecl _FNV_Warning(const char*, ...);
 
@@ -416,7 +430,6 @@ int __cdecl TESRenderer_GetDepthStencilFormat();
 int __cdecl TESRenderer_GetFrameBufferMode();
 int __cdecl TESRenderer_GetPresentInterval();
 bool __cdecl DispatchFormValue(int, int);
-int __cdecl FUN_00b4f4a0();
 int __cdecl FUN_00ec9774(void*, const char*, ...);
 int __cdecl FUN_00e76210(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 __declspec(dllimport) int __stdcall IMP_fdf2b8(int, int, int, int, int, int, int, int, int, int, int, int);
@@ -1298,13 +1311,9 @@ using ::DAT_011c70ec;
 extern int DAT_011ad810;
 extern int DAT_011ad814;
 extern int DAT_011ad818;
-extern int DAT_0126efc4;
-extern int DAT_0126efc8;
 extern SettingT_GameSettingCollection_ DAT_011c7284;
 extern SettingT_GameSettingCollection_ DAT_011c7784;
 extern SettingT_GameSettingCollection_ DAT_011c7680;
-extern SettingT_GameSettingCollection_ DAT_011c779c;
-extern SettingT_GameSettingCollection_ DAT_011c7254;
 extern SettingT_GameSettingCollection_ DAT_011c7538;
 extern SettingT_GameSettingCollection_ DAT_011c747c;
 extern SettingT_GameSettingCollection_ DAT_011c75b0;
@@ -1318,7 +1327,6 @@ extern SettingT_GameSettingCollection_ DAT_011c7504;
 extern RendererSetting DAT_011c71dc;
 extern unsigned char DAT_011f941e;
 extern unsigned char DAT_011f94a8;
-extern unsigned char DAT_011f94a9;
 extern unsigned char DAT_011f9422;
 extern unsigned char DAT_011f91a3;
 extern unsigned char DAT_011f9440;
@@ -1328,11 +1336,7 @@ extern int DAT_0118946c;
 extern int DAT_01189468;
 extern NiColorA DAT_011ad840;
 extern NiColorA DAT_011f961c;
-int __cdecl DetectGpuVendor(int, int, int, void*, void*, int);
-int __cdecl FUN_004dc060(int);
 int __cdecl BSRenderState_GetGPUVendor();
-void __cdecl BSShaderManager_SetMaxShadowMaps(int);
-int __cdecl BSMAX_00647b70(int, int);
 void __cdecl BSShaderManager_EnableUseRefractionShader(int);
 bool __cdecl TESRenderer_GetMultiSampleEnabled();
 int __cdecl FUN_009fea2a();
@@ -1532,7 +1536,6 @@ __declspec(dllimport) void* __stdcall IMP_fdf0a8(void*);
 extern char DAT_0102148c;
 extern char DAT_01021478;
 extern char DAT_011f9194[15];
-extern unsigned char DAT_011ad832;
 extern char DAT_01021570;
 extern char DAT_01021450;
 extern char DAT_01021434;
@@ -1574,11 +1577,7 @@ int __cdecl ShaderBuffer_GetCurrentBufferType();
 void __cdecl FUN_00ec9907(void*);
 extern int DAT_011ad830;
 extern SettingT_GameSettingCollection_ DAT_011c752c;
-extern int DAT_011f91b0;
 extern int DAT_011f9490;
-extern float DAT_011f9190;
-extern float DAT_011f918c;
-extern float DAT_011f9188;
 extern float DAT_011f9444;
 extern float DAT_011f9448;
 extern float DAT_011f944c;
@@ -1625,12 +1624,9 @@ extern Setting DAT_011c75e0;
 extern Setting DAT_011c73d0;
 extern Setting DAT_011c77cc;
 extern Setting DAT_011c75f8;
-void __cdecl SetBSStringCapacity(int);
 
 extern Setting DAT_011c71ac;
 void __cdecl Renderer_SetGamma(float);
-int __cdecl FUN_00b4f3e0();
-int __cdecl FUN_00b4f380(int);
 
 // Initializes the renderer device, queries GPU capabilities, writes RendererInfo.txt, and caches float/bool settings into globals.
 // @fnv 0x004da670
@@ -1741,8 +1737,7 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
         }
         else
         {
-            int ft = FUN_00b4f4a0();
-            (void)ft;
+            BSShaderManager::GetRenderModeName();
             _sprintf_s(buf21, 260, "%sRendererInfo.txt", BSUtilities_GetPersonalPath());
             file32 = FUN_00ec9a47(buf21, (const char*)&DAT_01021568);
             if (file32 != 0)
@@ -1774,10 +1769,8 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
     NiSourceTexture_SetUsePreloading(true);
     NiTexture_SetMipmapByDefault(0);
     DbcObj* dbc15 = GetFltValueAt(TESRenderer_GetAdapterIndex());
-    void* spells117 = dbc15->GetFieldAt204();
-    void* spells218 = dbc15->FUN_00717e50();
-    (void)spells117;
-    (void)spells218;
+    const char* adapterDescription = static_cast<const char*>(dbc15->GetFieldAt204());
+    const char* adapterDriver = static_cast<const char*>(dbc15->FUN_00717e50());
     if (dbc15 == 0)
     {
         CopyStringToGlobal((const char*)&DAT_010214c8);
@@ -1798,7 +1791,7 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
     {
         DAT_011c6fb9 = 0;
     }
-    unsigned short wval40 = sub13013->f118;
+    unsigned short wval40 = static_cast<unsigned short>(sub13013->f118);
     if (wval40 > 0x60)
     {
         if (sub13013->f110 < 0x20)
@@ -1817,8 +1810,8 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
     bool b12;
     b12 = ((sub13013->f3c & 2) != 0 && (sub13013->f3c & 0x100) == 0) ? 0 : 1;
     DAT_011f9183 = (b12 && !*DAT_011c7538.FUN_00408d60()) ? 1 : 0;
-    DAT_0126efc4 = *DAT_011c779c.Setting_Int();
-    DAT_0126efc8 = *DAT_011c7254.Setting_Int();
+    NiD3DX::activeMipSkip = *::g_011c779c.Int();
+    NiD3DX::activeMipMinimum = *::g_011c7254.Int();
     DAT_011f9426 = DAT_011c70ec;
     if (DAT_011c70ec != 0)
     {
@@ -1830,11 +1823,11 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
     }
     DAT_011f941e = (*DAT_011c76c0.FUN_00408d60() && DAT_011c70ea != 0) ? 1 : 0;
     DAT_011f94a8 = *DAT_011c747c.FUN_00408d60();
-    DAT_011f94a9 = *DAT_011c75b0.FUN_00408d60();
+    ImageSpaceBlur::enabled = *DAT_011c75b0.FUN_00408d60();
     DAT_011f9422 = (!DAT_011f941e && *DAT_011c7768.FUN_00408d60()) ? 1 : 0;
     DAT_011f91a3 = *DAT_011c73a4.FUN_00408d60();
-    DetectGpuVendor(DAT_01189468, DAT_0118946c, *DAT_011c74e0.FUN_00408d60(), spells117, spells218, wval40);
-    if (FUN_004dc060(0) < 5)
+    DetectGpuVendor(DAT_01189468, DAT_0118946c, *DAT_011c74e0.FUN_00408d60(), adapterDescription, adapterDriver, wval40);
+    if (BSShaderManager::GetSupportedShaderLevel(false) < 5)
     {
         DAT_011c71dc.Setting_SetValueB(0);
     }
@@ -1856,7 +1849,7 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
         hr62 = (int)0x88760866;
     }
     DAT_011f9421 = (hr62 >= 0 && *DAT_011c7790.Bool() && *DAT_011c73f4.Int() > 1) ? 1 : 0;
-    BSShaderManager_SetMaxShadowMaps(BSMAX_00647b70(*DAT_011c72e4.Setting_Int(), *DAT_011c72d8.Setting_Int()));
+    ::BSShaderManager_SetMaxShadowMaps(::BSMAX_00647b70(*DAT_011c72e4.Setting_Int(), *DAT_011c72d8.Setting_Int()));
     bool flag27 = true;
     if (BSRenderState_GetGPUVendor() == 2)
     {
@@ -2032,21 +2025,21 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
         }
         dev53 = reinterpret_cast<RendObj*>(DAT_011c73b4.operator unsigned int())->NiDX9Renderer_GetDirect3D();
         r510 = dev53->vfn_28(0, 1, 0x16, 0x80000, 3, 0x24);
-        DAT_011ad832 = (int)(r510 >= 0);
+        ImageSpacePassState::useWaterStencil = (r510 >= 0);
     }
     Renderer_SetGamma(*DAT_011c71ac.Float());
-    int t1404 = FUN_00b4f4a0();
+    const char* renderModeName = BSShaderManager::GetRenderModeName();
     _sprintf_s(buf21, 260, "%sRendererInfo.txt", BSUtilities_GetPersonalPath());
     file32 = FUN_00ec9a47(buf21, (const char*)&DAT_01021568);
     if (file32 != 0)
     {
-        FUN_00ec9774(file32, (const char*)&DAT_01021450, spells117, spells218);
-        FUN_00ec9774(file32, (const char*)&DAT_01021434, t1404);
+        FUN_00ec9774(file32, (const char*)&DAT_01021450, adapterDescription, adapterDriver);
+        FUN_00ec9774(file32, (const char*)&DAT_01021434, renderModeName);
         FUN_00ec9774(file32, (const char*)&DAT_01021418, sub13013->fcc & 0xffff);
         FUN_00ec9774(file32, (const char*)&DAT_010213fc, sub13013->fc4 & 0xffff);
-        FUN_00ec9774(file32, (const char*)&DAT_010213e0, FUN_00b4f3e0());
-        FUN_00ec9774(file32, (const char*)&DAT_010213c4, FUN_00b4f380(0));
-        FUN_00ec9774(file32, (const char*)&DAT_010213a8, FUN_00b4f380(1));
+        FUN_00ec9774(file32, (const char*)&DAT_010213e0, NiD3DGPUProgramCache::GetVertexShaderProfile());
+        FUN_00ec9774(file32, (const char*)&DAT_010213c4, NiD3DGPUProgramCache::GetPixelShaderProfile(false));
+        FUN_00ec9774(file32, (const char*)&DAT_010213a8, NiD3DGPUProgramCache::GetPixelShaderProfile(true));
         FUN_00ec9774(file32, (const char*)&DAT_0102138c, (int)wval40);
         FUN_00ec9774(file32, (const char*)&DAT_01021368,
                      DAT_011f94a4 ? (const char*)&DAT_01021388 : (const char*)&DAT_01021384);
@@ -2082,9 +2075,9 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
         FUN_00ec9774(file32, (const char*)&DAT_01021188, *DAT_011c3ea4.Setting_Int());
         FUN_00ec9907(file32);
     }
-    DAT_011f9190 = *DAT_011c76c0.FUN_00408d60() ? *DAT_011c7488.Float() : *DAT_011c7170.Float();
-    DAT_011f918c = *DAT_011c7574.Float();
-    DAT_011f9188 = *DAT_011c7510.Float();
+    ImageSpaceLighting::sunlightDimmer = *DAT_011c76c0.FUN_00408d60() ? *DAT_011c7488.Float() : *DAT_011c7170.Float();
+    ImageSpaceLighting::treeDimmer = *DAT_011c7574.Float();
+    ImageSpaceLighting::grassDimmer = *DAT_011c7510.Float();
     DAT_011f9444 = *DAT_011c7740.Float();
     DAT_011f9448 = *DAT_011c7740.Float() + *DAT_011c76b4.Float();
     DAT_011f944c = *DAT_011c7568.Float();
@@ -2106,11 +2099,11 @@ int __cdecl Renderer_Init(int ahWnd, int ahInstance)
     DAT_011f9425 = *DAT_011c7774.FUN_00408d60();
     DAT_011f9428 = *DAT_011c7464.Float();
     DAT_011ad838 = *DAT_011c75e0.Float();
-    DAT_011f91b0 = (*DAT_011c752c.Setting_Int() >= 0 && *DAT_011c752c.Setting_Int() <= 3) ? *DAT_011c752c.Setting_Int() : 3;
+    BSShaderLevels::shadowMode = (*DAT_011c752c.Setting_Int() >= 0 && *DAT_011c752c.Setting_Int() <= 3) ? *DAT_011c752c.Setting_Int() : 3;
     DAT_011f9490 = DAT_011c70cc;
     DAT_011f961c =
         NiColorA(*DAT_011c75f8.Float(), *DAT_011c77cc.Float(), *DAT_011c73d0.Float(), 1.0f);
-    SetBSStringCapacity(*DAT_011c76cc.Setting_Int());
+    BSShaderManager_SetShadowFilter(*DAT_011c76cc.Setting_Int());
     DAT_011f948a = *DAT_011c7308.FUN_00408d60();
     return (int)reinterpret_cast<RendObj*>(DAT_011c73b4.operator unsigned int());
 }

@@ -9,9 +9,10 @@ class NiBoolData;
 class NiBoolInterpolator : public NiKeyBasedInterpolator
 {
   public:
+    static NiObject* __cdecl CreateObject();
     NiBoolInterpolator() throw();
     NiBoolInterpolator(bool abValue) throw();
-    NiBoolInterpolator(void* pkBoolData) throw();
+    explicit NiBoolInterpolator(NiBoolData* pkBoolData) throw();
     virtual ~NiBoolInterpolator() throw();
 
     virtual const NiRTTI* GetRTTI() const;
@@ -40,10 +41,8 @@ class NiBoolInterpolator : public NiKeyBasedInterpolator
     void SetAnimationKeys(void* keys, unsigned int keyType, unsigned int count);
     void CopyMembers(NiBoolInterpolator*, CloningProcess&);
     void SetPoseValue(bool);
-    NiStream* LinkObject(NiStream*);
-    bool __thiscall RegisterStreamables_00a3c5b0(NiStream*);
-
-    bool m_bBoolValue;
+    // The third state (INVALID_BOOL) must survive save, load and pose checks.
+    unsigned char m_bBoolValue;
     unsigned char unk0D[3];
     NiPointer<NiBoolData> m_spBoolData;
     unsigned int m_uiLastIdx; // src: XBOX_RETAIL_PDB +0x14 (old: m_uiLastKeyIndex)

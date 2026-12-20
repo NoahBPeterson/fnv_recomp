@@ -3,6 +3,8 @@
 #include "NiAVObject.h"
 #include "NiPoint2.h"
 #include "NiPoint3.h"
+#include "NiTMallocInterface.h"
+#include "NiTPrimitiveArray.h"
 
 class NiNode;
 class NiPickResults;
@@ -22,6 +24,11 @@ public:
     class Record
     {
     public:
+        explicit Record(NiAVObject* object);
+        void SetObject(NiAVObject* object);
+        static void* operator new(size_t size) noexcept;
+        static void operator delete(void* pointer) noexcept;
+
         NiPointer<NiAVObject> m_spObject; // src: XBOX_RETAIL_PDB +0x0 (old: m_pReferencedObject)
         NiPointer<NiNode> m_spProxyParent; // src: XBOX_RETAIL_PDB +0x4 (old: m_pParentNode)
         NiPoint3 m_intersect; // src: XBOX_RETAIL_PDB +0x8 (old: m_vPoint)
@@ -36,39 +43,21 @@ public:
         const NiPoint2* FUN_00891170();
     };
 
-    class Results
+    class Results : public NiTPrimitiveArray<Record*>
     {
     public:
-        void** m_ppVirtualMethodTable;
-        union { Record** m_pBase; Record** data; };
-        union { unsigned short m_usMaxSize; unsigned short capacity; };
-        union { unsigned short m_usSize; unsigned short size; };
-        union { unsigned short m_usESize; unsigned short effective; };
-        union { unsigned short m_usGrowBy; unsigned short grow; };
-        union { unsigned int m_uiValidCount; unsigned int valid; };
+        // The array retains allocated records across picks. Only the first
+        // m_uiValidCount entries describe the current pick.
+        unsigned int m_uiValidCount;
 
-        ~Results();
-        Record* GetAt(unsigned int index) const
-        {
-            return m_pBase[index];
-        }
-        void SetAt(unsigned int index, Record* record)
-        {
-            if (index >= m_usSize)
-            {
-                m_usSize = (unsigned short)(index + 1);
-                ++m_usESize;
-            }
-            else if (!m_pBase[index])
-            {
-                ++m_usESize;
-            }
-            m_pBase[index] = record;
-        }
+        Results(unsigned int initialSize, unsigned int growBy);
+        ~Results() override;
+        Results(const Results&) = delete;
+        Results& operator=(const Results&) = delete;
+        Record* AddNew(NiAVObject* object);
         Record* ProcessArray_GetItem(unsigned int);
         void SortResults();
         void FindClosest();
-        void Clear() throw();
     };
 
     unsigned int m_ePickType; // src: XBOX_RETAIL_PDB +0x0 (old: pickType)
@@ -79,24 +68,24 @@ public:
     unsigned char m_bObserveAppCullFlag; // src: XBOX_RETAIL_PDB +0x11 (old: returnNormals)
     unsigned char returnTextures;
     unsigned char returnColors;
-    void* m_spRoot; // src: XBOX_RETAIL_PDB +0x14 (old: root)
-    unsigned int m_pickResults; // src: XBOX_RETAIL_PDB +0x18 (old: resultVtable)
-    unsigned int resultData;
-    unsigned int resultCapacity;
-    unsigned int resultSize;
-    unsigned int resultGrow;
-    unsigned int m_pLastAddedRecord; // src: XBOX_RETAIL_PDB +0x2c (old: resultCount)
+    NiPointer<NiAVObject> m_spRoot; // +0x14
+    Results m_pickResults; // +0x18
+    Record* m_pLastAddedRecord; // +0x2c
     unsigned char m_bReturnTexture; // src: XBOX_RETAIL_PDB +0x30 (old: flags30)
     unsigned char m_bReturnNormal; // src: XBOX_RETAIL_PDB +0x31 (old: flags31)
     unsigned char m_bReturnSmoothNormal; // src: XBOX_RETAIL_PDB +0x32 (old: flags32)
     unsigned char m_bReturnColor; // src: XBOX_RETAIL_PDB +0x33 (old: flags33)
 
     NiPick();
-    NiPick(int, int);
+    NiPick(int initialSize, int growBy);
     ~NiPick();
+    Record* AddResult(NiAVObject* object)
+    {
+        return m_pickResults.AddNew(object);
+    }
     NiAVObject* GetRoot() const
     {
-        return static_cast<NiAVObject*>(m_spRoot);
+        return m_spRoot.m_pObject;
     }
     void SetTarget_00705fc0(NiAVObject*);
     void SetTarget_00705fc0(void*);

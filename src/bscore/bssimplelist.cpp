@@ -11,6 +11,8 @@
 #include "../../include/StrMem.h"
 #include "../../include/TESTexture.h"
 #include "../../include/TopicInfoArray.h"
+#include "../../include/ImageSpaceModifierInstance.h"
+#include "../../include/NiRefObject_inline.h"
 
 
 class ActorValueInfo;
@@ -123,6 +125,78 @@ template <class T> void BSSimpleList<T>::RemoveHead()
     else
         m_item = 0;
 }
+
+// PC 00905330 removes the first matching pointer, preserving the inline head.
+template<class T> void RemoveSourceItem(BSSimpleList<T>* head, const T& item)
+{
+    if (!item)
+        return;
+    if (head->m_item == item)
+    {
+        head->RemoveHead();
+        return;
+    }
+    for (auto* node = head; node->m_pkNext; node = node->m_pkNext)
+        if (node->m_pkNext->m_item == item)
+        {
+            auto* dead = node->m_pkNext;
+            node->m_pkNext = dead->m_pkNext;
+            dead->m_pkNext = nullptr;
+            delete dead;
+            return;
+        }
+}
+
+// 0x0052a9b0 and 0x00631620. The head lives inside TES. Nodes, including
+// the temporary while promoting a successor, own references, not bare pointers.
+using ModifierItem = NiPointer<ImageSpaceModifierInstance>;
+template<> void BSSimpleList<ModifierItem>::AddTail(const ModifierItem& item)
+{
+    if (!item)
+        return;
+    auto* tail = this;
+    while (tail->m_pkNext)
+        tail = tail->m_pkNext;
+    if (tail->m_item)
+    {
+        auto* node = new BSSimpleList<ModifierItem>();
+        node->m_item = item;
+        tail->m_pkNext = node;
+    }
+    else
+        tail->m_item = item;
+}
+template<> void BSSimpleList<ModifierItem>::Remove(const ModifierItem& item)
+{
+    RemoveSourceItem(this, item);
+}
+template class NiPointer<ImageSpaceModifierInstance>;
+template class BSSimpleList<ModifierItem>;
+
+class BGSTerrainChunk;
+template<> void BSSimpleList<BGSTerrainChunk*>::Remove(BGSTerrainChunk* const& item)
+{
+    RemoveSourceItem(this, item);
+}
+using ChunkItem = BGSTerrainChunk*;
+template BSSimpleList<ChunkItem>::BSSimpleList();
+template BSSimpleList<ChunkItem>::~BSSimpleList();
+template void BSSimpleList<ChunkItem>::AddTail(ChunkItem&);
+template ChunkItem& BSSimpleList<ChunkItem>::GetItem();
+template BSSimpleList<ChunkItem>* BSSimpleList<ChunkItem>::GetNext();
+template bool BSSimpleList<ChunkItem>::IsEmpty();
+
+class BGSDistantObjectBlock;
+using DistantBlockItem = BGSDistantObjectBlock*;
+template<> void BSSimpleList<DistantBlockItem>::Remove(DistantBlockItem const& item)
+{
+    RemoveSourceItem(this, item);
+}
+template BSSimpleList<DistantBlockItem>::BSSimpleList();
+template BSSimpleList<DistantBlockItem>::~BSSimpleList();
+template void BSSimpleList<DistantBlockItem>::AddTail(DistantBlockItem&);
+template DistantBlockItem& BSSimpleList<DistantBlockItem>::GetItem();
+template BSSimpleList<DistantBlockItem>* BSSimpleList<DistantBlockItem>::GetNext();
 
 template class BSSimpleList<InventoryStackRecord*>;
 

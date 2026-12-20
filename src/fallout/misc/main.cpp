@@ -1,4 +1,7 @@
 #include "../../../include/RendererAspect.h"
+#include "../../../include/ScreenCustomSplatter.h"
+#include "../../../include/TESAnimationTime.h"
+#include "../../../include/TESWorldInstance.h"
 #include "../../../include/SettingT.h"
 #include "../../../include/BSBatchRendererIndex.h"
 #include "../../../include/BSShaderStage.h"
@@ -91,13 +94,25 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../../include/NiFixedString.h"
 #include "../../../include/NiObject.h"
 #include "../../../include/NiAVObject.h"
+#include "../../../include/NiCamera.h"
+#include "../../../include/SceneGraph.h"
+#include "../../../include/BSShaderCamera.h"
+#include "../../../include/BSPreviousCamera.h"
+#include "fnv_startup_scene.h"
+#include "../../../include/ImageSpaceBlur.h"
 #include "../../../include/NiNode.h"
+#include "../../../include/BGSTerrainManager.h"
+#include "../../../include/BGSTerrainRoots.h"
 #include "../../../include/NiTexture.h"
+#include "../../../include/NiTexturingProperty.h"
+#include "../../../include/NiRenderedTexture.h"
+#include "fnv_render_cleanup.h"
 #include "../../../include/TESObjectREFR.h"
 #include "../../../include/BGSLoadFormBuffer.h"
 #include "../../../include/MiddleLowProcess.h"
 #include "../../../include/PlayerCharacter.h"
-#include "../../../include/GameTimerRecord.h"
+#include "../../../include/GameTimerRecordGlobals.h"
+#include "../../../include/ImageSpaceModifierState.h"
 #include "../../../include/BSSoundHandle.h"
 #include "../../../include/FORenderedMenu.h"
 #include "../../../include/FOPipboyManager.h"
@@ -117,6 +132,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 #include "../../../include/NiDX9Renderer.h"
 #include "../../../include/NiScreenElementsData.h"
 #include "../../../include/TES.h"
+#include "../../../include/ImageSpaceModifierInstance.h"
 #include "../../../include/NiPoint3.h"
 #include "../../../include/ShadowSceneLight.h"
 #include "../../../include/AutoMemContext.h"
@@ -258,8 +274,7 @@ void __cdecl FileFinder_AddPath_0(int aiValue)
         _g_fileFinder->FileFinder_AddPath(aiValue);
 }
 
-void __cdecl BSSearchPath_GetBSSearchPath();
-void __cdecl NiSearchPath_SetSearchPathCreateCallback(void(__cdecl*)());
+#include "../../../include/BSSearchPath.h"
 
 // @fnv 0x0086bd70
 // src: COMMUNITY 0x0086bd70
@@ -439,7 +454,7 @@ struct TaskQueueInterface
     static void __cdecl CopyStringToBuffer(char*, unsigned int, const char*);
 };
 
-extern char DAT_011f9308[];
+#include "../../../include/BSShaderPaths.h"
 
 // @fnv 0x0086e4e0
 // src: COMMUNITY 0x0086e4e0
@@ -447,7 +462,7 @@ extern char DAT_011f9308[];
 // pdb params: apPath
 void __cdecl BSShaderManager_SetDefaultShaderPath(const char* apPath)
 {
-    TaskQueueInterface::CopyStringToBuffer(DAT_011f9308, 0x104, apPath);
+    TaskQueueInterface::CopyStringToBuffer(BSShaderPaths::source, sizeof(BSShaderPaths::source), apPath);
 }
 
 extern NiPointer<NiNode> DAT_011f9508;
@@ -583,15 +598,10 @@ unsigned char TESRenderer_GetDoStaticMenuBackground()
 }
 }  // namespace fnv_0086e600
 
-extern NiPointer<NiNode> g_011d86bc;
-
 // @fnv 0x0086e630
-// src: COMMUNITY 0x0086e630
-// pdb: BGSTerrainManager::SetTreeNode | Main.obj | debug, upstream name already matches, high
-// pdb params: apTreeNode
-void BGSTerrainManager_SetTreeNode(NiNode* apTreeNode)
+void BGSTerrainManager::SetTreeNode(NiNode* tree)
 {
-    g_011d86bc = apTreeNode;
+    g_011d86bc = tree;
 }
 
 extern int DAT_011f9138;
@@ -874,13 +884,13 @@ void __fastcall TESMain_OnIdle_DoInterfaceIdle(void* pThis)
     Interface_PostIdleStuff();
 }
 
-extern float DAT_011c96fc;
+float ImageSpaceModifierState::currentTime; // PC 011c96fc, BSS
 
 // @fnv 0x0086ff50
 // src: COMMUNITY 0x0086ff50
 void __cdecl TESImageSpaceModifier_AdvanceCurrentTime(float afDelta)
 {
-    DAT_011c96fc += afDelta;
+    ImageSpaceModifierState::currentTime += afDelta;
 }
 
 namespace fnv_008705d0 {
@@ -1059,20 +1069,12 @@ bool __fastcall ImageSpaceEffectDepthOfField_DoDepth(char* pObject)
     return *(float*)(pObject + 0x70) > 0.0;
 }
 
-struct GO871
-{
-    operator ::NiNode*() const;
-};
-extern GO871 g_011c7810;
-// Returns false if g_011c7810 is null, otherwise returns whether its FUN_00453470 result is greater than zero.
 // @fnv 0x00871260
 // src: COMMUNITY 0x00871260
 // pdb: ScreenCustomSplatter::IsActiveSplatter | Main.obj | debug, upstream name already matches, high
-bool ScreenCustomSplatter_IsActiveSplatter()
+bool ScreenCustomSplatter::IsActiveSplatter()
 {
-    if (!(::NiNode*)g_011c7810)
-        return false;
-    return ((::NiNode*)g_011c7810)->NiNode_GetChildCount() > 0;
+    return root.m_pObject && root->NiNode_GetChildCount() != 0;
 }
 
 namespace fnv_00871a10 {
@@ -1735,13 +1737,13 @@ void BSSoundHandle_SetAddMovingSoundCallback(void* obj)
     DAT_011f6e08 = obj;
 }
 
-extern int DAT_011f6224;
+NiSearchPathFactory g_searchPathCreateCallback = nullptr;
 
 // @fnv 0x0086bd90
 // src: COMMUNITY 0x0086bd90
-void NiSearchPath_SetSearchPathCreateCallback(int value)
+void __cdecl NiSearchPath_SetSearchPathCreateCallback(NiSearchPathFactory factory)
 {
-    DAT_011f6224 = value;
+    g_searchPathCreateCallback = factory;
 }
 
 struct GlobalObject_0083b5e0
@@ -1794,24 +1796,12 @@ void TaskQueueInterface_SetActive(bool value)
     DAT_011a31f4 = value;
 }
 
-struct GlobalObject_00633c90
-{
-    GlobalObject_00633c90& operator=(void*);
-};
-
-extern GlobalObject_00633c90 g_011d8690;
-extern GlobalObject_00633c90 g_011d86a8;
-extern NiPointer<NiNode> g_011d86bc;
-
-// Clears the three global objects by assigning null to g_011d86bc, g_011d86a8 and g_011d8690.
 // @fnv 0x0086beb0
-// src: COMMUNITY 0x0086beb0
-// pdb: BGSTerrainManager::DeallocateStaticNodes | Main.obj | debug, object-file run extension, low
-void BGSTerrainManager_FreeLODNodes()
+void BGSTerrainManager::DeallocateStaticNodes()
 {
-    g_011d86bc = 0;
-    g_011d86a8 = 0;
-    g_011d8690 = 0;
+    g_011d86bc = nullptr;
+    g_011d86a8 = nullptr;
+    g_011d8690 = nullptr;
 }
 
 struct FUN_0086bf40
@@ -2064,8 +2054,6 @@ extern ProcessListsH DAT_011e0e80;
 using ::NiUpdateData;
 using ::TES;
 void __fastcall UpdateTES_00453550(TES*, float);
-void __fastcall RefreshTES_004537c0(TES*);
-extern TES* g_TES;
 struct SceneGraphH
 {
     void BSParticleSystemManager_UpdateParallel(NiUpdateData* updateData);
@@ -2093,7 +2081,7 @@ void FUN_0086fc60_shell::Main_OnIdle_UpdateAnimationsAndEffects()
         }
         else
         {
-            RefreshTES_004537c0(g_TES);
+            ::g_TES->UpdateCellMainThread();
         }
         NiUpdateData UpdateData(DAT_011dea30, true, false);
         if (*g_011c3ea4.Int() > 1)
@@ -2108,13 +2096,13 @@ void FUN_0086fc60_shell::Main_OnIdle_UpdateAnimationsAndEffects()
 }
 }  // namespace fnv_0086fc60
 
-extern unsigned char TESImageSpaceModifier_bEnable; // src: XBOX_RETAIL_PDB 0x0118abb0 (old: DAT_0118abb0)
+unsigned char ImageSpaceModifierState::enabled = 1; // PC 0118abb0
 
 // @fnv 0x0086ff40
 // src: COMMUNITY 0x0086ff40
 unsigned char __cdecl TESImageSpaceModifier_GetEnable()
 {
-    return TESImageSpaceModifier_bEnable;
+    return ImageSpaceModifierState::enabled;
 }
 
 extern char DAT_01189184;
@@ -2325,23 +2313,13 @@ void ScreenSplatter_GetCamera()
 }
 }  // namespace fnv_00874690
 
-namespace fnv_008746b0 {
-struct GlobalObject_00633c90
-{
-    operator unsigned int() const;
-    int* operator->() const;
-};
-
-extern GlobalObject_00633c90 g_011c781c;
-
 // @fnv 0x008746b0
 // src: COMMUNITY 0x008746b0
 // pdb: ScreenCustomSplatter::GetCamera | Main.obj | debug, upstream name already matches, high
-int* ScreenCustomSplatter_GetCamera()
+NiCamera* ScreenCustomSplatter::GetCamera()
 {
-    return g_011c781c.operator->();
+    return camera.m_pObject;
 }
-}  // namespace fnv_008746b0
 
 extern int DAT_011ff0f0;
 
@@ -2484,22 +2462,13 @@ double dMin(double adValue, float afValue)
     return d;
 }
 
-namespace fnv_008746a0 {
-struct Flt
-{
-    operator unsigned int(void);
-};
-
-extern Flt g_011c7810;
-
 // @fnv 0x008746a0
 // src: COMMUNITY 0x008746a0
 // pdb: ScreenCustomSplatter::GetCurrentRoot | Main.obj | debug, upstream name already matches, high
-void ScreenCustomSplatter_GetCurrentRoot()
+NiNode* ScreenCustomSplatter::GetCurrentRoot()
 {
-    g_011c7810.operator unsigned int();
+    return root.m_pObject;
 }
-}  // namespace fnv_008746a0
 
 struct FUN_00874aa0_Class
 {
@@ -2930,7 +2899,6 @@ void BGSDestructibleObjectForm_SetLastUpdateTime(float);
 bool __fastcall FOPipboyManager_GetPipBoyManagerReset(char*);
 bool DialogMenu_GetPaused();
 void __fastcall ProcessLists_ReconcileDetectionDataForActor(ProcessLists*);
-extern float DAT_011c3c08;
 extern GlobalObject_0045cfe0 g_011c3ea4;
 extern GlobalObject2_0040c150 g_011d10d4;
 extern bool DAT_011dea2b;
@@ -2973,7 +2941,7 @@ void FUN_0086f6a0_shell::Main_UpdateNonRenderSafeAITasks()
         ((FUN_0087a6d0_shell*)TaskQueueInterface::GetInstance())->TaskQueueInterface_ThreadEndInput();
         TaskQueueInterface::GetInstance()->TaskQueueInterface_ProcessQueue();
         TESObjectCELL_RunQueuedParticleUpdates();
-        BGSDestructibleObjectForm_SetLastUpdateTime(DAT_011c3c08);
+        BGSDestructibleObjectForm_SetLastUpdateTime(g_cellAnimationTime);
         ((FUN_0087a6b0_shell*)TaskQueueInterface::GetInstance())->TaskQueueInterface_ThreadBeginInput();
     }
     TaskQueueInterface::ThreadProcessInput(*((GlobalObject_0045cfe0*)&g_011d10d4)->Int());
@@ -2982,112 +2950,43 @@ void FUN_0086f6a0_shell::Main_UpdateNonRenderSafeAITasks()
 }
 }  // namespace fnv_0086f6a0
 
-namespace fnv_0086fd90 {
-float __fastcall TimerSeconds_0084d030(::GameTimerRecord*);
-struct FUN_0086fd90_shell : public Main
-{
-    void Main_OnIdle_UpdateImageSpace(bool);
-};
+#ifndef _WIN64
+static_assert(offsetof(TES, listActiveImageSpaceModifiers) == 0x6c, "PC active modifiers");
+static_assert(offsetof(ImageSpaceModifierInstance, bIsWeather) == 8, "PC weather flag");
+static_assert(offsetof(ImageSpaceModifierInstance, fStrength) == 0xc, "PC modifier strength");
+#endif
 
-struct Twin_0084d030
-{
-    float GetStoredFloatValue();
-};
-using ::GameTimerRecord;
-extern GameTimerRecord g_timeGlobal;
-using ::ImageSpaceManager;
-void __fastcall ISM_00b8b500(::ImageSpaceManager*);
-void __fastcall ISM_00b8aea0(::ImageSpaceManager*);
-void __fastcall ISM_00b8ccb0(::ImageSpaceManager*);
-void __fastcall ISM_00b8d020(::ImageSpaceManager*);
-ImageSpaceManager* __cdecl BSShaderManager_GetImageSpaceManager();
-unsigned char __cdecl TESImageSpaceModifier_GetEnable();
-void __cdecl TESImageSpaceModifier_AdvanceCurrentTime(float);
-struct ISMI_0086fd90
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v0a();
-    virtual void v0b();
-    virtual void v0c();
-    virtual void v0d();
-    virtual void v0e();
-    virtual void v0f();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v1a();
-    virtual void v1b();
-    virtual void v1c();
-    virtual void v1d();
-    virtual void v1e();
-    virtual void v1f();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual bool IsExpired();
-    virtual void Update();
-    int iPad4;
-    bool bActive;
-};
-struct Flt
-{
-    operator unsigned int();
-};
-using ::GO;
-struct ISMList_0086fd90
-{
-    Flt& FUN_006815c0();
-    ISMList_0086fd90* GetNext();
-    void Remove(const GO&);
-};
-using ::TES;
-extern TES* g_TES;
 // @fnv 0x0086fd90
 // src: XBOX_PDB 0x0086fd90
 // pdb: Main::OnIdle_UpdateImageSpace | Main.obj | retail, upstream name already matches, high
 // pdb params: abAdvanceTime
 // pdb locals: plistmodifiers, iweatherCount, iactiveWeatherCount, pimagespacemodinstance
-void FUN_0086fd90_shell::Main_OnIdle_UpdateImageSpace(bool abAdvanceTime)
+void Main::OnIdle_UpdateImageSpace(bool abAdvanceTime)
 {
-    ISM_00b8b500(BSShaderManager_GetImageSpaceManager());
-    BSShaderManager_GetImageSpaceManager()->BeginParamModifiers();
+    ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->ResetToBaseParameterData();
+    ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->BeginParamModifiers();
     if (abAdvanceTime)
-        TESImageSpaceModifier_AdvanceCurrentTime(TimerSeconds_0084d030(&g_timeGlobal));
-    ISMList_0086fd90* pModifierList = (ISMList_0086fd90*)g_TES->GetActiveImageSpaceModifierList();
+        ::TESImageSpaceModifier_AdvanceCurrentTime(::g_timeGlobal.fDelta);
+    auto* pModifierList = ::g_TES->GetActiveImageSpaceModifierList();
     int iActiveCount = 0;
     int iactiveWeatherCount = 0;
     while (pModifierList)
     {
-        ISMI_0086fd90* pModifier = (ISMI_0086fd90*)(unsigned int)pModifierList->FUN_006815c0();
+        ImageSpaceModifierInstance* pModifier = pModifierList->GetItem();
         if (pModifier)
         {
-            if (pModifier->bActive)
+            if (pModifier->bIsWeather)
                 ++iActiveCount;
             if (pModifier->IsExpired())
             {
-                pModifierList->Remove((unsigned int*)pModifier);
+                // Keep the outgoing instance alive until the successor has been promoted.
+                pModifierList->Remove(NiPointer<ImageSpaceModifierInstance>(pModifier));
                 continue;
             }
-            else if (TESImageSpaceModifier_GetEnable())
+            else if (::TESImageSpaceModifier_GetEnable())
             {
-                pModifier->Update();
-                if (((Twin_0084d030*)pModifier)->GetStoredFloatValue() > 0.0 && pModifier->bActive)
+                pModifier->Apply();
+                if (pModifier->fStrength > 0.0 && pModifier->bIsWeather)
                     ++iactiveWeatherCount;
             }
         }
@@ -3095,15 +2994,14 @@ void FUN_0086fd90_shell::Main_OnIdle_UpdateImageSpace(bool abAdvanceTime)
         if (iActiveCount == 4)
         {
             if (!iactiveWeatherCount)
-                ISM_00b8aea0(BSShaderManager_GetImageSpaceManager());
-            ISM_00b8ccb0(BSShaderManager_GetImageSpaceManager());
+                ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->ResetWeatherData();
+            ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->EndWeatherModifiers();
             iActiveCount = 0;
         }
     }
-    ISM_00b8d020(BSShaderManager_GetImageSpaceManager());
-    BSShaderManager_GetImageSpaceManager()->ApplyCurrentParameterData(false);
+    ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->EndParamModifiers();
+    ImageSpaceManager::BSShaderManager_GetImageSpaceManager()->ApplyCurrentParameterData(false);
 }
-}  // namespace fnv_0086fd90
 
 struct NiStream;
 class NiRenderTargetGroup;
@@ -3180,7 +3078,7 @@ void FUN_008746d0_shell::TESMain_DrawWorld_Add1stPersonToDepthBuffer(BSRenderedT
         BSRenderStateManager_main::SetColorWriteMask(0, 1);
     }
     ::NiAVObject* p1stPersonNode = (::NiAVObject*)pscenegraph;
-    bool bwas1stPersonCulled = p1stPersonNode->IsCulledFlag();
+    bool bwas1stPersonCulled = p1stPersonNode->GetAppCulled_00456610();
     p1stPersonNode->SetAppCulled(false);
     p1stperson3d->SceneGraph_SetCameraFOV(PlayerCharacter_Get1stPersonFOV((PC_00605d70*)g_thePlayer), 0, 0, 0);
     BSShaderManager::SetFOV(PlayerCharacter_Get1stPersonFOV((PC_00605d70*)g_thePlayer));
@@ -3487,7 +3385,6 @@ struct FUN_00b630c0_s
 {
     void BSShaderAccumulator_ClearBloodSplatter();
 };
-unsigned int __cdecl Main_GetWorldSceneGraph();
 void* __cdecl BSShaderManager_GetRenderer();
 BSTextureManager* __stdcall BSShaderManager_GetTextureManager();
 struct S5;
@@ -3498,10 +3395,6 @@ struct S4
 struct FUN_00876a00_Class
 {
     void ImageSpaceEffectDepthOfField_ReturnMaskTexture();
-};
-struct FUN_00642890_Class
-{
-    void Sun_StopSunOcclusion();
 };
 using ::BSFaceGenNiNode;
 using ::GO;
@@ -3517,14 +3410,12 @@ void __cdecl BSShaderManager_ReturnVelocityBuffers();
 void __cdecl BSShaderManager_ReturnSceneDepthTexture();
 void __cdecl BSBatchRenderer_EndPass();
 void __cdecl ImageSpaceEffectHDR_ClearAdaptedLight();
-void __cdecl BSShaderProperty_PreviousTransform_SaveCamera(void*);
 struct FUN_004d61b0
 {
     char pad[0x30];
     FUN_004d61b0(unsigned int, unsigned int, unsigned int, const char*, unsigned int, unsigned int, int, int);
 };
 extern unsigned char DAT_011f9440;
-extern Flt DAT_011fa008;
 
 // @fnv 0x00876850
 // src: COMMUNITY 0x00876850
@@ -3535,13 +3426,11 @@ void FUN_00876850_shell::TESMain_DrawWorld_End(BSRenderedTexture* apRenderTextur
                                       ::NiRenderer* apRenderer, Sun* apSun)
 {
     Dev9* pd3ddevice;
-    int apCuller;
-    unsigned int apSceneGraph;
-    apSceneGraph = Main_GetWorldSceneGraph();
-    apCuller = ((MiddleLowProcess*)apSceneGraph)->MiddleLowProcess::GetProcessInteger();
+    ::SceneGraph* const apSceneGraph = FnvStartup::WorldScene();
+    apSceneGraph->GetCullingProcess();
     if (apSun)
-        ((FUN_00642890_Class*)apSun)->Sun_StopSunOcclusion();
-    BSShaderProperty_PreviousTransform_SaveCamera(((BSFaceGenNiNode*)apSceneGraph)->::BSFaceGenNiNode::GetAnimationData());
+        apSun->StopSunOcclusion();
+    BSPreviousCamera::Save(apSceneGraph->GetCamera());
     if (apRenderTexture)
         BSShaderManager_GetTextureManager()->AddRenderedTexture(reinterpret_cast<::BSRenderedTexture*>(apRenderTexture));
     ((FUN_00b65660_s*)(unsigned int)*(Flt*)((char*)this + 0x88))->BSShaderAccumulator_ClearRenderedGeometryCache();
@@ -3556,11 +3445,11 @@ void FUN_00876850_shell::TESMain_DrawWorld_End(BSRenderedTexture* apRenderTextur
     pd3ddevice->v100(0, 0, 0, 0);
     if (NiParallelUpdateTaskManager_Get())
         NiParallelUpdateTaskManager_SignalRenderSema();
-    if ((unsigned int)DAT_011fa008)
+    if (g_renderPassTree.m_pObject)
     {
-        new FUN_004d61b0(((TESForm*)this)->GetFormID(), ((MainOffset08View*)this)->GetFlags(), (unsigned int)DAT_011fa008,
+        new FUN_004d61b0(((TESForm*)this)->GetFormID(), ((MainOffset08View*)this)->GetFlags(), (unsigned int)g_renderPassTree.m_pObject,
                          "Render Passes", 0x80000000, 0x80000000, 800, 600);
-        (GO&)DAT_011fa008 = 0;
+        g_renderPassTree = static_cast<NiNode*>(nullptr);
     }
     BSBatchRenderer_EndPass();
 }
@@ -3839,7 +3728,7 @@ void __cdecl Main_InitPlayerStart(::NiPoint3 apos)
         ((FUN_00456520_Class*)DAT_01202d98)->IOManager_LoadAllQueuedPriorities();
         AutoMemHelper tempMemContext(0x34, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout\\Misc\\Main.cpp",
                                      0x2612);
-        ((::NiAVObject*)((PC_00605d70*)_g_thePlayer)->GetNode(false))->UpdateSceneObject();
+        ((::NiAVObject*)((PC_00605d70*)_g_thePlayer)->GetNode(false))->NiAVObject::UpdateProperties();
         ((FUN_00b5cbd0_S*)NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0))
             ->FUN_00b5cbd0(((PC_00605d70*)_g_thePlayer)->GetNode(false));
     }
@@ -4542,49 +4431,45 @@ void FUN_00872ed0_shell::NiCullingProcess_AppendVirtual(int kVisible)
 }
 
 
-struct ScaleSource
-{
-    NiPoint3 GetScale3() const;
-};
-
-NiPoint3* __fastcall NiAVObject_GetWorldTranslate(ScaleSource* pObj);
-
-extern NiPoint3 DAT_011a9490;
-extern bool DAT_012003cc;
-extern NiPoint3 DAT_012003d4;
-extern NiPoint3 DAT_012003e0;
-
-// Compares the object's current scale vectors against stored ones, sets DAT_012003cc when any component ratio exceeds 0.01, and stores the new vectors.
+// Compare the signed component changes against the previous frame.
 // @fnv 0x008744a0
 // src: COMMUNITY 0x008744a0
 // pdb: ImageSpaceEffectFullScreenBlur::CheckCamera | Main.obj | debug, upstream name already matches, high
 // pdb params: apCam
 // pdb locals: kcamLocChange, kcurrentCamLoc, kcamDirDiff, kcamDirChange, kcurrentCamDir, kcamLocDiff
-void __cdecl ImageSpaceEffectFullScreenBlur_CheckCamera(ScaleSource* apCam)
+void __cdecl ImageSpaceEffectFullScreenBlur_CheckCamera(const NiCamera* camera)
 {
-    if (apCam == 0)
+    using namespace ImageSpaceBlur;
+    if (!camera)
     {
-        DAT_012003d4 = DAT_011a9490;
-        DAT_012003cc = false;
+        direction = NiPoint3::UNIT_ALL;
+        cameraChanged = false;
         return;
     }
-    NiPoint3 kCurA = *NiAVObject_GetWorldTranslate(apCam);
-    NiPoint3 kCurB = apCam->GetScale3();
-    NiPoint3 kDiffA_2 = kCurA - DAT_012003e0;
-    NiPoint3 kDiffB5 = kCurB - DAT_012003d4;
-    ::NiPoint3 kRatioA(kDiffA_2.x / DAT_012003e0.x, kDiffA_2.y / DAT_012003e0.y, kDiffA_2.z / DAT_012003e0.z);
-    ::NiPoint3 kRatioB4(kDiffB5.x / DAT_012003d4.x, kDiffB5.y / DAT_012003d4.y, kDiffB5.z / DAT_012003d4.z);
-    if (kRatioA.x > 0.01 || kRatioA.y > 0.01 || kRatioA.z > 0.01 || kRatioB4.x > 0.01 || kRatioB4.y > 0.01 ||
-        kRatioB4.z > 0.01)
-    {
-        DAT_012003cc = true;
-    }
-    else
-    {
-        DAT_012003cc = false;
-    }
-    DAT_012003e0 = kCurA;
-    DAT_012003d4 = kCurB;
+
+    // 0045BB80 returns the world translation; 0045BBA0 reads column zero.
+    const NiPoint3 position = camera->m_kWorld.m_Translate;
+    const auto& matrix = camera->m_kWorld.m_Rotate.m_pEntry;
+    NiPoint3 forward;
+    forward.x = matrix[0][0];
+    forward.y = matrix[1][0];
+    forward.z = matrix[2][0];
+
+    // PC 00874524: signed ratios, including IEEE division by zero. Round
+    // each quotient to float before the comparison with the double 0.01.
+    const auto ratio = [](float current, float previous) {
+        const float delta = current - previous;
+        return delta / previous;
+    };
+    const float dx = ratio(position.x, location.x);
+    const float dy = ratio(position.y, location.y);
+    const float dz = ratio(position.z, location.z);
+    const float fx = ratio(forward.x, direction.x);
+    const float fy = ratio(forward.y, direction.y);
+    const float fz = ratio(forward.z, direction.z);
+    cameraChanged = dx > 0.01 || dy > 0.01 || dz > 0.01 || fx > 0.01 || fy > 0.01 || fz > 0.01;
+    location = position;
+    direction = forward;
 }
 
 struct FlagBlock_a234c0
@@ -5566,7 +5451,6 @@ int __cdecl FUN_006eb8c0(...);
 Receiver86* __cdecl GetNavMeshObstacleManager();
 int __cdecl NavMeshObstacleManager_CreateListeners(...);
 int __cdecl FUN_004e0540(...);
-int __cdecl FUN_004deb30(...);
 int __cdecl SetComponents(...);
 int __cdecl TESDataHandler_GetWorldSpaceList(...);
 int __cdecl FUN_006815c0(...);
@@ -5633,7 +5517,6 @@ int __cdecl Interface_Free(...);
 int __cdecl FUN_008d8520(...);
 int __cdecl Sky_Destroy(...);
 int __cdecl ScreenSplatter_Shutdown(...);
-int __cdecl Object_ProcessEntries_004def20(...);
 int __cdecl FORenderedTerminal_ReleaseStaticGeometry(...);
 int __cdecl FalloutRadio_Shutdown(...);
 int __cdecl FUN_008304a0(...);
@@ -5964,7 +5847,7 @@ int __stdcall WinMain_0086a850(unsigned int param_1, unsigned int param_2, unsig
                     GetNavMeshObstacleManager()->NavMeshObstacleManager_CreateListeners();
                 }
                 FUN_004e0540();
-                FUN_004deb30();
+                ScreenCustomSplatter::Init();
                 startupState3 = 0;
                 startupFlags3 = 0;
                 position25.SetComponents(_DAT_01018bfc, _DAT_01018bfc, _DAT_0101e704);
@@ -6129,7 +6012,7 @@ int __stdcall WinMain_0086a850(unsigned int param_1, unsigned int param_2, unsig
                     ((Receiver86*)_DAT_011dea10)->FUN_008d8520()->Sky_Destroy();
                 }
                 ScreenSplatter_Shutdown();
-                Object_ProcessEntries_004def20();
+                ScreenCustomSplatter::Shutdown();
                 FORenderedTerminal_ReleaseStaticGeometry();
                 FalloutRadio_Shutdown();
                 FUN_008304a0();
@@ -6146,7 +6029,7 @@ int __stdcall WinMain_0086a850(unsigned int param_1, unsigned int param_2, unsig
                 tesToDelete37 = (Receiver86*)_DAT_011dea10;
                 tesDeleteTarget23 = tesToDelete37;
                 tesDeleteTarget23 ? tesDeleteTarget23->FUN_0086bee0(1) : 0;
-                BGSTerrainManager_FreeLODNodes();
+                BGSTerrainManager::DeallocateStaticNodes();
                 GetPathManager()->ReleaseAndClearObject();
                 BSFaceGenManager_DestroySystem();
                 CombatManager_FreeAll();
@@ -8072,7 +7955,6 @@ void __cdecl SleepManager_RunSleep();
 void __cdecl BSFadeNode_IncFadeCounter();
 void __cdecl FUN_0078cfc0();
 void __cdecl ScreenSplatter_Update();
-void __cdecl ScreenCustomSplatter_Update();
 void __cdecl NiParallelUpdateTaskManager_BeginUpdate();
 void __cdecl NiParallelUpdateTaskManager_EndUpdate();
 void __cdecl BSTexturePalette_PurgeUnusedTextures();
@@ -8140,7 +8022,6 @@ struct MainLoop
     void Main_UpdateNonRenderSafeAITasks();
     void TESMain_OnIdle_PostThreadsProcess();
     void TESObjectREFR_GetIsChildSize(float);
-    void Main_OnIdle_UpdateImageSpace(bool);
     void Main_OnIdle();
 };
 // @fnv 0x0086e650
@@ -8168,7 +8049,7 @@ void MainLoop::Main_OnIdle()
         FUN_008782b0();
     Main_OnIdle_UpdatePlayer();
     SteamAPICallbacks_GetSingleton()->SteamAPI_RunCallbacks_();
-    Main_OnIdle_UpdateImageSpace(!DAT_011dea2b && !paused);
+    reinterpret_cast<::Main*>(this)->OnIdle_UpdateImageSpace(!DAT_011dea2b && !paused);
     DAT_011dea2b = Interface_IsInMenuMode() || Interface_IsPipboyOpening();
     DAT_011dea2c = Interface_InDialog();
     DAT_011dea2d = DAT_011d8804->FUN_00701450(true);
@@ -8202,7 +8083,7 @@ void MainLoop::Main_OnIdle()
     if (!DAT_011dea2b && !paused)
     {
         ScreenSplatter_Update();
-        ScreenCustomSplatter_Update();
+        ScreenCustomSplatter::Update();
     }
     if (NiParallelUpdateTaskManager_Get())
         NiParallelUpdateTaskManager_BeginUpdate();
@@ -8637,9 +8518,7 @@ struct ShadowMap
     unsigned short ShadowSceneLight_GetFrustumCull();
     float GetFirstLightParameter();
     void UpdateShadow(ShadowView*, int);
-    void ShadowSceneLight_InsertUnusedFence();
     void FUN_00ba0110(ShadowNode*);
-    void ShadowSceneLight_RemoveUnusedGeom();
 };
 struct ShadowSystem
 {
@@ -8961,12 +8840,12 @@ void ShadowHost::Main_DrawWorld_UpdateOffscreenBuffers()
                                 ShadowUpdate update53(0.0f, false, false);
                                 shadow4->ShadowSceneLight_GetLight()->NiAVObject_Update(&update53);
                                 shadow4->UpdateShadow(view8, rendered62 - 1);
-                                shadow4->ShadowSceneLight_InsertUnusedFence();
+                                reinterpret_cast<ShadowSceneLight*>(shadow4)->InsertUnusedFence();
                                 void* renderer12 = FUN_00450b80(0)->ShadowSceneNode_QPortalGraph();
                                 FUN_00450b80(0)->FUN_00b5d300(shadow4);
                                 if (*DAT_011c7664.FUN_00408d60())
                                     shadow4->FUN_00ba0110(shadow4->ShadowSceneLight_GetShadowScene());
-                                shadow4->ShadowSceneLight_RemoveUnusedGeom();
+                                reinterpret_cast<ShadowSceneLight*>(shadow4)->RemoveUnusedGeom();
                             }
                             else
                                 shadow4->ShadowSceneLight_GetLight()->FUN_00450f90(true);
@@ -9238,7 +9117,6 @@ struct FUN_00871dc0_class
     int unk94;
     MenuTargetPointer unk98;
     bool unk9c;
-    void Main_OnIdle_UpdateImageSpace(int);
     void Main_DrawWorld(MenuTarget*, int, bool);
     void Main_RenderMenuBackground();
 };
@@ -9276,7 +9154,7 @@ void FUN_00871dc0_class::Main_RenderMenuBackground()
     if (mem)
     {
         FUN_005299a0(mem, 1.0f, 0);
-        Main_OnIdle_UpdateImageSpace(0);
+        reinterpret_cast<::Main*>(this)->OnIdle_UpdateImageSpace(false);
     }
     bool old = Interface_IsInPipboyMenu();
     if (Interface_IsMenuIDVisible(0x3f5, 0))
@@ -9296,7 +9174,7 @@ void FUN_00871dc0_class::Main_RenderMenuBackground()
     if (mem)
     {
         FUN_00529c90(mem);
-        Main_OnIdle_UpdateImageSpace(0);
+        reinterpret_cast<::Main*>(this)->OnIdle_UpdateImageSpace(false);
     }
     FUN_004ea970()->MTRenderingSystem_SetThreadStage(0, 0x17);
     FUN_004ea970()->MTRenderingSystem_WaitOnThreadStage(1, 0x17);
@@ -9636,7 +9514,7 @@ void MainShell::Main_DrawWorld_MTSetup1stPerson()
     BSFaceGenNiNode* pFaceGenNode2 = Main_GetWorldSceneGraph();
     BSFaceGenAnimationData* pAnimData = Main_WorldRootCamera();
     NiNode* _pPlayerNode = ((PlayerHelper*)g_thePlayer)->PlayerCharacter_Get3D_00950bb0(1);
-    _pPlayerNode->FUN_00450f90(0);
+    _pPlayerNode->SetAppCulled(0);
 
     if (DAT_011f9426)
     {
@@ -9673,9 +9551,9 @@ void MainShell::Main_DrawWorld_MTSetup1stPerson()
         }
 
         NiPoint3 pt_6c_ = reinterpret_cast<const NiPoint3&>(_pPlayerNode->GetTranslate_0043c490());
-        _pPlayerNode->NiAVObject_SetTranslate(reinterpret_cast<const ::NiPoint3*>(&NiPoint3::ZERO));
-        _pPlayerNode->Update(&updateData7);
-        _pPlayerNode->NiAVObject_SetTranslate(reinterpret_cast<const ::NiPoint3*>(&pt_6c_));
+        _pPlayerNode->NiAVObject_SetTranslate(NiPoint3::ZERO);
+        _pPlayerNode->Update(updateData7);
+        _pPlayerNode->NiAVObject_SetTranslate(pt_6c_);
 
         BGSBodyPart* pBodyPart3 =
             ((PlayerHelper*)g_thePlayer)->PlayerCharacter_IsPipboyActive() ? (pBodyPart3 = MenuPart_006838b0(Interface_GetPipboy())) : 0;
@@ -9824,7 +9702,6 @@ struct Scene
     void ShadowSceneNode_SetLightingOffset(NiPoint3);
     Scene* NiObjectNET_GetControllers();
     bool GetAppCulled_00456610();
-    void FUN_006426a0(int, Scene*, Scene*);
     Context* FUN_008d80e0();
     Scene* FUN_006629f0();
     void SceneGraph_SetCameraFOV(float, int, int, int);
@@ -10238,7 +10115,9 @@ void Main::TESMain_DrawWorld_MTRender1stPerson(Scene* apRenderer, Scene* apRende
         apSun->NiObjectNET_GetControllers()->FUN_00450f90(previousSlot0);
     }
     if (apSun)
-        apSun->FUN_006426a0(2, texture.Modelloader_GetReferencedThis(), DAT_011deb7c.Modelloader_GetReferencedThis()->FUN_006629f0());
+        reinterpret_cast<::Sun*>(apSun)->CalculateSunGlare(
+            2, reinterpret_cast<::BSShaderAccumulator*>(texture.Modelloader_GetReferencedThis()),
+            reinterpret_cast<::NiCamera*>(DAT_011deb7c.Modelloader_GetReferencedThis()->FUN_006629f0()));
     renderSlot52->SceneGraph_SetCameraFOV(DAT_011dea3c->PlayerCharacter_Get1stPersonFOV(), 0, 0, 0);
     FUN_00b54000(DAT_011dea3c->PlayerCharacter_Get1stPersonFOV());
 }
@@ -10272,7 +10151,6 @@ extern AccumulatorPointer DAT_011deb38;
 extern bool DAT_011dea29;
 extern bool DAT_012005a2;
 extern float DAT_011add08;
-extern void* DAT_011f917c;
 struct RenderedMenu
 {
     virtual void UnkVirtual0();
@@ -10367,7 +10245,7 @@ void FrameRenderer::TESMain_DrawWorld_ImageSpace(void* abMultiSampleEnabled, voi
         float renderScale = Interface_GetCurrentRenderedMenu()->GetRenderScale();
         DAT_011add08 = renderScale;
     }
-    DAT_011f917c = Main_GetWorldSceneGraph()->::BSFaceGenNiNode::GetAnimationData();
+    BSShaderCamera::current = FnvStartup::WorldScene()->GetCamera();
     BSShaderManager_RenderImageSpaceEffects(apRenderer, apRenderTexture, apDestination);
     if (DAT_011deb38.Modelloader_GetReferencedThis())
     {
@@ -11132,17 +11010,11 @@ struct FUN_004614e0_dh
 {
     void UpdateAutoCalcNPCs();
 };
-struct FUN_00b631d0_obj
-{
-    void BSShaderAccumulator_ClearAllQueries();
-};
-
 FUN_00ad8780_audio* BSAudio_QInstance();
 void __cdecl FUN_008324e0(int aiValue);
 FUN_006c09f0_mgr* GetNavMeshObstacleManager();
 void GarbageCollector_ClearAll(int aiValue);
 void NiObjectGarbage_ClearAll(int aiValue);
-FUN_00b631d0_obj* BSShaderManager_GetAccumulator();
 void __cdecl ProgramFlow();
 void Interface_CloseAllSupportMenus(int abExceptSubtitleMenu);
 void __cdecl Interface_CreateMainMenu();
@@ -11197,7 +11069,7 @@ void FUN_008774a0_shell::Main_PerformGameReset(bool abCreateMainMenu)
     DAT_011ddf38->RevertAllChanges();
     ((FUN_00970d50_lists*)&DAT_011e0e80)->ProcessLists_InitPackageLocations();
     DAT_011c3f2c->UpdateAutoCalcNPCs();
-    BSShaderManager_GetAccumulator()->BSShaderAccumulator_ClearAllQueries();
+    ::BSShaderManager::GetAccumulator()->ClearAllQueries();
     ProgramFlow();
     Interface_CloseAllSupportMenus(0);
     DAT_011dea10->TES_CleanupTemporaryParticleCache();
@@ -11313,11 +11185,8 @@ struct ViewNode
     ViewNode* BSPortalGraph_GetAlwaysRenderAt(int);
     ViewNode* TESDataHandler_GetEffectShaders();
     void BSCompoundFrustum_PrethreadOpList();
-    void NiTexturingProperty_Map_SetTexture(ViewNode*);
     void nullsub_3(ViewNode*);
     void SetImpactDataSet_004fb0b0(bool);
-    void Sun_StartSunOcclusion();
-    void FUN_006426a0(bool, ViewNode*, ViewNode*);
     int* Setting_Int();
 };
 struct ViewGeometry : ViewNode
@@ -11353,16 +11222,12 @@ struct InterfaceSystem
 ViewNode* Main_GetWorldSceneGraph();
 ViewNode* BSShaderManager_GetImageSpaceManager();
 ViewNode* FUN_00450b80(int);
-ViewNode* NiXenonRenderer_GetRenderer();
 RenderSystem* FUN_004ea970();
 InterfaceSystem* Interface_GetVATSEffect();
 ViewNode* ScreenSplatter_GetCamera();
-ViewNode* ScreenCustomSplatter_GetCamera();
-ViewNode* ScreenCustomSplatter_GetCurrentRoot();
 ViewNode* ScreenSplatter_GetRoot();
 void* BSShaderManager_GetRenderer();
 void BSShaderBloodSplatterProperty_ResetShapeCount();
-void BSShaderManager_SetAccumulator(ViewNode*);
 void BSShaderUtil_AccumulateSceneList(ViewNode*, VisibleList*, ::BSCullingProcess*);
 void BSShaderUtil_AccumulateScene(ViewNode*, ViewNode*, ViewNode*);
 void BSShaderUtil_RenderScenePreResolveDepth(ViewNode*, ViewNode*, bool);
@@ -11372,15 +11237,12 @@ void FUN_00b98380(int, int);
 void BSRenderState_RestoreColorWriteEnable(int);
 void BSShaderBloodSplatter_ComputeScreenSpaceLightLoc(ViewNode*);
 void SetMainRendering(int);
-void ImageSpaceEffectFullScreenBlur_CheckCamera(ViewNode*);
-void BSShaderAccumulator_SetRunBoundingSphereTests(bool, bool);
 extern ViewNode* DAT_011dea3c;
 extern ViewNode* DAT_011dea10;
 extern ViewHandle DAT_011deb7c;
 extern ViewNode DAT_011c3ea4;
 extern ViewNode* DAT_011f9684;
 extern bool DAT_011f94b4;
-extern bool DAT_011f94a9;
 extern const char DAT_010829c4[];
 // Main render pass at 0x00873200 uses accumulators at +0x88/+0x8c/+0x94; include/Main.h is not available yet.
 struct MainView
@@ -11440,7 +11302,7 @@ void MainView::TESMain_DrawWorld_DrawScene(ViewNode* psun, int abDo1stPerson, bo
     void* renderer2;
     DAT_011f9684 = root3->FUN_006629f0();
     if (psun)
-        psun->Sun_StartSunOcclusion();
+        reinterpret_cast<::Sun*>(psun)->StartSunOcclusion();
     bool savedVisibility = DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(true)->GetAppCulled_00456610();
     DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(true)->FUN_00450f90(true);
     m_88.Modelloader_GetReferencedThis()->m_38 = !abWireframe;
@@ -11701,8 +11563,9 @@ void MainView::TESMain_DrawWorld_DrawScene(ViewNode* psun, int abDo1stPerson, bo
         if (FUN_00450b80(0)->TESDataHandler_GetEffectShaders())
             FUN_00450b80(0)->TESDataHandler_GetEffectShaders()->BSCompoundFrustum_PrethreadOpList();
         m_88.Modelloader_GetReferencedThis()->SetCamera(cameraX);
-        BSShaderManager_SetAccumulator(m_88.Modelloader_GetReferencedThis());
-        NiXenonRenderer_GetRenderer()->NiTexturingProperty_Map_SetTexture(m_88.Modelloader_GetReferencedThis());
+        auto* worldAccumulator = reinterpret_cast<::BSShaderAccumulator*>(m_88.value);
+        ::BSShaderManager::SetAccumulator(worldAccumulator);
+        ::NiRenderer::ms_pRenderer->SetAccumulator(worldAccumulator);
         FUN_004ea970()->MTRenderingSystem_AddAccumTask(cameraX, FUN_00450b80(0)->TESDataHandler_GetEffectShaders(), 0, &leftList2, 0, m_88.Modelloader_GetReferencedThis(), 0,
                                      21, true);
         FUN_004ea970()->MTRenderingSystem_SetThreadStage(0, 21);
@@ -11754,19 +11617,22 @@ void MainView::TESMain_DrawWorld_DrawScene(ViewNode* psun, int abDo1stPerson, bo
     otherProcess = Main_GetWorldSceneGraph()->FUN_008d80e0();
     otherProcess->SetImpactDataSet_004fb0b0(true);
     BSShaderBloodSplatter_ComputeScreenSpaceLightLoc(DAT_011deb7c.Modelloader_GetReferencedThis()->FUN_006629f0());
-    otherProcess->FUN_0041fd00(ScreenCustomSplatter_GetCamera());
+    otherProcess->FUN_0041fd00(reinterpret_cast<ViewNode*>(ScreenCustomSplatter::GetCamera()));
     otherProcess->BSCullingProcess_SetAccumulator(m_94.Modelloader_GetReferencedThis());
-    BSShaderUtil_AccumulateScene(ScreenCustomSplatter_GetCamera(), ScreenCustomSplatter_GetCurrentRoot(), otherProcess);
-    FUN_00b6c0d0(ScreenCustomSplatter_GetCamera(), m_94.Modelloader_GetReferencedThis(), false);
+    BSShaderUtil_AccumulateScene(reinterpret_cast<ViewNode*>(ScreenCustomSplatter::GetCamera()),
+                                  reinterpret_cast<ViewNode*>(ScreenCustomSplatter::GetCurrentRoot()), otherProcess);
+    FUN_00b6c0d0(reinterpret_cast<ViewNode*>(ScreenCustomSplatter::GetCamera()), m_94.Modelloader_GetReferencedThis(), false);
     process->BSCullingProcess_SetAccumulator(0);
     otherProcess->SetImpactDataSet_004fb0b0(false);
     if (*DAT_011c3ea4.Setting_Int() > 1)
         SetMainRendering(0);
-    if (DAT_011f94a9)
-        ImageSpaceEffectFullScreenBlur_CheckCamera(root3->FUN_006629f0());
+    if (ImageSpaceBlur::enabled)
+        ImageSpaceEffectFullScreenBlur_CheckCamera(reinterpret_cast<::SceneGraph*>(root3)->GetCamera());
     if (psun)
-        psun->FUN_006426a0(true, m_88.Modelloader_GetReferencedThis(), DAT_011deb7c.Modelloader_GetReferencedThis()->FUN_006629f0());
-    BSShaderAccumulator_SetRunBoundingSphereTests(false, false);
+        reinterpret_cast<::Sun*>(psun)->CalculateSunGlare(
+            1, reinterpret_cast<::BSShaderAccumulator*>(m_88.Modelloader_GetReferencedThis()),
+            reinterpret_cast<::NiCamera*>(DAT_011deb7c.Modelloader_GetReferencedThis()->FUN_006629f0()));
+    ::BSShaderAccumulator_SetRunBoundingSphereTests(false, false);
     DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(true)->FUN_00450f90(savedVisibility);
 }
 }  // namespace fnv_00873200
@@ -11805,7 +11671,6 @@ extern GlobalObject_0045cf30 g_011deadc;
 
 struct ProcObj
 {
-    void Sky_Initialize(void* apRoot, void* apFog);
     void* FUN_0045cd60();
     void* Sky_GetLight();
 };
@@ -11916,7 +11781,9 @@ void TESMain_InitSky()
 {
     AutoMemHelper helper8(0x21, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout\\Misc\\Main.cpp", 0x26bd);
     ProgramFlow("Initializing Sky...");
-    DAT_011dea20->Sky_Initialize(DAT_011deb34.Modelloader_GetReferencedThis(), DAT_011deb00.Modelloader_GetReferencedThis());
+    reinterpret_cast<Sky*>(DAT_011dea20)->Initialize(
+        DAT_011deb34.Modelloader_GetReferencedThis(),
+        reinterpret_cast<NiFogProperty*>(DAT_011deb00.Modelloader_GetReferencedThis()));
     ((HostV*)g_011deda4.Modelloader_GetReferencedThis())->v37(((ModelOps*)(void*)DAT_011dea20->FUN_0045cd60())->NiObjectNET_GetControllers(), 1);
     ((LightShell*)FUN_00450b80(0))->FUN_00b5aac0((void*)DAT_011dea20->Sky_GetLight());
     DAT_011deb34.Modelloader_GetReferencedThis()->UpdateProperties();
@@ -12135,9 +12002,7 @@ struct CamWatcher
     void HighActorCuller_Run(NiCamera* apCamera);
 };
 extern unsigned char DAT_011f9fc0;
-extern unsigned char DAT_011f9fc1;
 extern unsigned char DAT_011f94a5;
-void __cdecl BSShaderAccumulator_SetRunBoundingSphereTests(bool a, bool b);
 void __cdecl BSShaderAccumulator_SetDisplayBoundingSpheres(bool a);
 using ::Sky;
 using ::TES;
@@ -12221,9 +12086,9 @@ void* MainX::UpdateCamera()
     if (DAT_011f9fc0)
     {
         DAT_011f9fc0 = 0;
-        DAT_011f9fc1 = 1;
+        g_captureRenderPassTree = true;
     }
-    BSShaderAccumulator_SetRunBoundingSphereTests(*g_011decd8.Bool(), true);
+    ::BSShaderAccumulator_SetRunBoundingSphereTests(*g_011decd8.Bool(), true);
     BSShaderAccumulator_SetDisplayBoundingSpheres(*g_011deb60.Bool());
     DAT_011f94a5 = 0;
     void* pResult = 0;
@@ -12693,7 +12558,6 @@ ImageView* BSShaderManager_GetImageSpaceManager();
 ProjectionView* Main_GetWorldSceneGraph();
 bool TESRenderer_GetMultiSampleEnabled();
 unsigned char BSShaderManager_GetImageSpaceEffects();
-bool ScreenCustomSplatter_IsActiveSplatter();
 struct RenderNode
 {
     bool GetAppCulled_00456610();
@@ -12884,7 +12748,7 @@ void RenderCoordinator::TESMain_DrawWorldStandard(int arg, bool skip)
     bool a = false;
     if (cf && s)
     {
-        a = SunSceneObject_0043b230(s)->IsCulledFlag();
+        a = SunSceneObject_0043b230(s)->GetAppCulled_00456610();
         SunSceneObject_0043b230(s)->SetAppCulled(true);
     }
     bool eb = true;
@@ -12947,7 +12811,7 @@ void RenderCoordinator::TESMain_DrawWorldStandard(int arg, bool skip)
     if (BSShaderManager_GetImageSpaceEffects())
     {
         TESMain_DrawWorld_ImageSpace(q, j, l, arg);
-        if ((ScreenCustomSplatter_IsActiveSplatter() || ScreenSplatter_IsActiveSplatter()) && !Interface_IsInPipboyMenu())
+        if ((ScreenCustomSplatter::IsActiveSplatter() || ScreenSplatter_IsActiveSplatter()) && !Interface_IsInPipboyMenu())
             TESMain_DrawWorld_ScreenSplatter(l);
     }
     else if (arg)
@@ -12987,11 +12851,6 @@ class BGSMoviePlayer_ML
     bool BGSMoviePlayer_IsPlaying();
     void MoviePlayer_Stop();
 };
-struct RenderManager_ML
-{
-    void BSShaderAccumulator_ClearAllQueries();
-};
-RenderManager_ML* __cdecl BSShaderManager_GetAccumulator();
 struct CellState_ML
 {
     int unk00;
@@ -13067,9 +12926,9 @@ bool __cdecl TESMain_ResetDeviceCallback(bool active)
         }
         if (MainLoopGlobals::DAT_0126fac4->BGSMoviePlayer_IsPlaying())
             MainLoopGlobals::DAT_0126fac4->MoviePlayer_Stop();
-        RenderManager_ML* renderer = BSShaderManager_GetAccumulator();
+        auto* renderer = ::BSShaderManager::GetAccumulator();
         if (renderer)
-            renderer->BSShaderAccumulator_ClearAllQueries();
+            renderer->ClearAllQueries();
         {
             int count = MainLoopGlobals::DAT_011dea10->FUN_0044ddc0()->GetHavokWorldObjectCountInSceneGraph_0084e3a0();
             for (int x = 0; x < count; ++x)
@@ -13642,11 +13501,6 @@ extern unsigned char DAT_011e07a8;
 bool Interface_IsPipboyOpening();
 extern bool DAT_011dea2b;
 void FalloutAudio_DisableRegionSoundUpdates(bool);
-struct RenderManager
-{
-    void BSShaderAccumulator_ClearAllBoundVolumes();
-};
-RenderManager* BSShaderManager_GetAccumulator();
 struct PlayerUpdateState
 {
     unsigned int updateFlags;
@@ -13713,10 +13567,10 @@ void PlayerUpdateState::Main_OnIdle_UpdatePlayer()
                     FalloutAudio_SetNextAcousticSpace(reinterpret_cast<CellCalls*>(destination)->GetAcousticSpace());
                     reinterpret_cast<PlayerCalls*>(g_thePlayer)->PlayerCharacter_SetAcousticSpaceTransition(0);
                     FalloutAudio_DisableRegionSoundUpdates(0);
-                    RenderManager* manager = BSShaderManager_GetAccumulator();
+                    auto* manager = ::BSShaderManager::GetAccumulator();
                     if (manager)
                     {
-                        manager->BSShaderAccumulator_ClearAllBoundVolumes();
+                        manager->ClearAllBoundVolumes();
                     }
                 }
                 bChanged = true;
@@ -13734,7 +13588,6 @@ void BSShaderManager_SetSeparateAmbientLight(bool);
 void BSShaderManager_SetSeparateSpecularColor(bool);
 void BSShaderManager_SetObjectTypeCallback(unsigned int(__cdecl*)(::NiAVObject*));
 void DistantLODShaderProperty_SetLODTreeParent(int);
-void BGSTerrainManager_SetTreeNode(NiNode*);
 
 using ::NiFixedString;
 struct ResourceObject;
@@ -13762,9 +13615,6 @@ struct ResourceObject
     void NiAVObject_AttachProperty(void*);
     void NiAVObject_SetTranslate_004bc1f0(float, float, float);
     void NiMaterialProperty_SetEmittance(void*);
-    void SetBaseTexture(int);
-    void FUN_0060aeb0(int);
-    void FUN_004f3200(int);
     int BSRenderedTexture_GetTexture(int);
     void NiScreenElements_Insert(int, int, int);
     void NiScreenElements_SetRectangle(int, float, float, float, float);
@@ -13846,7 +13696,6 @@ struct SceneObject : ModuleRoot
 struct DataObject : ModuleRoot
 {
     DataObject* FUN_00b5e0f0();
-    void NiTexturingProperty_Map_SetTexture(void*);
 };
 struct InputObject : ModuleRoot
 {
@@ -13858,15 +13707,11 @@ struct InputObject : ModuleRoot
     InputObject* FUN_00a87810(void*);
     InputObject* FUN_00a881e0(int, int, int, int, int, int, int, int, int);
     InputObject* Lighting30shaderproperty_StoreAndAddReference_00a75650();
-    InputObject* FUN_00a6aa40();
     void BSMultiBoundNode_SetCullingMode(int);
     void NiAVObject_SetAlwaysDraw(int);
     void NiAVObject_SetFixedBound(int);
     void AssignFixedString(const NiFixedString&);
     void NiMaterialProperty_SetEmittance(void*);
-    void SetBaseTexture(int);
-    void FUN_0060aeb0(int);
-    void FUN_004f3200(int);
     void SetDepthParams(float);
     void NiAlphaProperty_SetAlphaBlending(int);
     void NiScreenElements_Insert(int, int, int);
@@ -13959,7 +13804,6 @@ extern bool Display_bDoAmbientPass_Get();
 extern bool Display_bDoDiffusePass_Get();
 extern bool Display_bDoTexturePass_Get();
 extern bool Display_bDoSpecularPass_Get();
-extern int FUN_004dc060(int);
 extern void BSShaderManager_SetEnabledPasses(int);
 extern bool TESRenderer_GetDoActorShadows();
 extern bool TESRenderer_GetDoStaticAndArchShadows();
@@ -13969,11 +13813,9 @@ extern void TESMain_CreateMenuRootNode();
 extern void CreateMenuRootNode3D();
 
 extern void NiAVObject_SetTranslate_004bc1f0();
-extern void* BSShaderManager_GetAccumulator();
 extern unsigned char TESRenderer_GetDoStaticMenuBackground();
 extern void UpdateTerrainLODMaxRange();
 extern int BSRenderedTexture_GetTexture(int);
-extern DataObject* NiXenonRenderer_GetRenderer();
 extern void* __cdecl Object_DispatchCommandFour(unsigned int);
 struct FUN_00b5e0f0 : NiMemObject
 {
@@ -14411,22 +14253,6 @@ struct FUN_00a75650 : NiMemObject
     unsigned int unknown_44;
     unsigned int unknown_48;
 };
-struct FUN_00a6aa40 : NiMemObject
-{
-    FUN_00a6aa40();
-    unsigned int unknown_00;
-    unsigned int unknown_04;
-    unsigned int unknown_08;
-    unsigned int unknown_0c;
-    unsigned int unknown_10;
-    unsigned int unknown_14;
-    unsigned int unknown_18;
-    unsigned int unknown_1c;
-    unsigned int unknown_20;
-    unsigned int unknown_24;
-    unsigned int unknown_28;
-    unsigned int unknown_2c;
-};
 using ::NiUpdateData;
 using ::Setting;
 extern Setting DAT_011dedc8;
@@ -14461,7 +14287,7 @@ void RenderSystem::TESMain_InitSceneGraph()
     f |= (Display_bDoTexturePass_Get() == 1 ? 4u : 0u);
     f |= (Display_bDoSpecularPass_Get() == 1 ? 8u : 0u);
     f |= 0x10;
-    f |= (TESRenderer_GetDoCanopyShadowPass() && FUN_004dc060(0) >= 2) ? 0x20 : 0;
+    f |= (TESRenderer_GetDoCanopyShadowPass() && BSShaderManager::GetSupportedShaderLevel(false) >= 2) ? 0x20 : 0;
     BSShaderManager_SetEnabledPasses(f);
     unsigned int eb = TESRenderer_GetDoActorShadows() ? 8 : 0;
     eb |= TESRenderer_GetDoStaticAndArchShadows() ? 2 : 0;
@@ -14520,7 +14346,7 @@ void RenderSystem::TESMain_InitSceneGraph()
     a->AssignFixedString(NiFixedString(str_01082c50));
     s->virtual_dc(a, 1);
     DistantLODShaderProperty_SetLODTreeParent((int)a);
-    (BGSTerrainManager_SetTreeNode)((NiNode*)a);
+    BGSTerrainManager::SetTreeNode((NiNode*)a);
 
     DAT_011dea18 = (int)(InputObject*)new FUN_00a5ecb0(0);
     ((InputObject*)DAT_011dea18)->NiAVObject_SetAlwaysDraw(1);
@@ -14536,7 +14362,7 @@ void RenderSystem::TESMain_InitSceneGraph()
     DAT_011deb7c.Modelloader_GetReferencedThis()->UpdateProperties();
     NiUpdateData i(0.0f, false, false);
     DAT_011deb7c.Modelloader_GetReferencedThis()->NiAVObject_Update(&i);
-    NiXenonRenderer_GetRenderer()->NiTexturingProperty_Map_SetTexture(BSShaderManager_GetAccumulator());
+    ::NiRenderer::ms_pRenderer->SetAccumulator(::BSShaderManager::GetAccumulator());
     DAT_011dea28 = TESRenderer_GetDoStaticMenuBackground();
 
     if (!DAT_011dec94.Modelloader_GetReferencedThis())
@@ -14549,10 +14375,10 @@ void RenderSystem::TESMain_InitSceneGraph()
         InputObject* p = (InputObject*)new FUN_00a75650();
         p->NiMaterialProperty_SetEmittance((void*)&DAT_011a9b7c);
         DAT_011dec94.Modelloader_GetReferencedThis()->NiAVObject_AttachProperty(p);
-        InputObject* h = (InputObject*)new FUN_00a6aa40();
-        h->SetBaseTexture(DAT_011ded3c.Modelloader_GetReferencedThis()->BSRenderedTexture_GetTexture(0));
-        h->FUN_0060aeb0(0);
-        h->FUN_004f3200(0);
+        auto* h = new NiTexturingProperty;
+        h->SetBaseTexture(FnvStartup::GetMenuBGTexture());
+        h->SetBaseMapFilterMode(NiTexturingProperty::FILTER_NEAREST);
+        h->SetBaseMapClampMode(NiTexturingProperty::CLAMP_S_CLAMP_T);
         DAT_011dec94.Modelloader_GetReferencedThis()->NiAVObject_AttachProperty(h);
         DAT_011dec94.Modelloader_GetReferencedThis()->UpdateProperties();
         NiUpdateData i(0.0f, false, false);

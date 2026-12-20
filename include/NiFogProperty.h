@@ -7,6 +7,8 @@
 class NiFogProperty : public NiProperty
 {
   public:
+    enum NiProperty::Type GetType() const override { return FOG; }
+
     NiFogProperty();
     virtual ~NiFogProperty();
 

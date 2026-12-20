@@ -1,6 +1,7 @@
 // gamebryo2.2/corelibs/nianimation/nirotkey.cpp: TimedRotationKey (5 functions)
 
 #include "nirotkey_decls.h"
+#include <cfloat>
 
 // The original interpolation temporaries leave their components uninitialized.
 inline NiQuaternion::NiQuaternion() {}
@@ -20,7 +21,7 @@ NiQuaternion __cdecl TimedRotationKey::InterpolatePosition(float fTime, TimedRot
 {
     NiQuaternion kEulerResult;
     NiQuaternion kResult;
-    if (uiNumKeys == 1 || fTime == DAT_010241b0)
+    if (uiNumKeys == 1 || fTime == -FLT_MAX)
     {
         if (eType != NiAnimationKey::EULERKEY)
             return pkKeys[0].m_kRotationValue;
@@ -42,8 +43,7 @@ NiQuaternion __cdecl TimedRotationKey::InterpolatePosition(float fTime, TimedRot
 
         unsigned int uiUpperIndex = uiLowerIndex + 1;
         float fNextTime = 0.0f;
-        // Interpolation requires a key following the cached lower key.
-        __assume(uiUpperIndex <= uiLastKey);
+    // As on PC, dispatch even when the cached lower key is the last key.
         while (uiUpperIndex <= uiLastKey)
         {
             fNextTime = KEY_TIME(pkKeys, uiUpperIndex, ucKeySize);
@@ -63,9 +63,6 @@ NiQuaternion __cdecl TimedRotationKey::InterpolatePosition(float fTime, TimedRot
     }
 }
 
-// 22-byte covered span: ctor thunk (11 B) + 5 B int3 padding + 6 B static-address accessor.
-void UpdateState_00a3ca30();
-
 // Compares the four floats of pThis with those of q and returns 1 only if all four are exactly equal.
 // @fnv 0x00a92660
 // src: GUESS 0x00a92660 (confidence: high)
@@ -74,32 +71,6 @@ void UpdateState_00a3ca30();
 int __fastcall Object_HasEqualFloatComponents(const float* pThis, int, const float* q)
 {
     return pThis[0] == q[0] && pThis[1] == q[1] && pThis[2] == q[2] && pThis[3] == q[3];
-}
-
-void __cdecl FUN_00a57010();
-extern void* _DAT_01097054;
-
-struct FUN_00a3ca30_shell
-{
-    void* m;
-    void UpdateState_00a3ca30();
-};
-
-// @fnv 0x00a3ca30
-// src: GUESS 0x00a3ca30 (confidence: low)
-void FUN_00a3ca30_shell::UpdateState_00a3ca30()
-{
-    m = &_DAT_01097054;
-    FUN_00a57010();
-}
-
-extern void* _DAT_011f3740;
-
-// @fnv 0x00a3ca40
-// src: COMMUNITY 0x00a3ca40
-void* __cdecl NiKeyBasedInterpolator_GetRTTI()
-{
-    return &_DAT_011f3740;
 }
 
 struct FUN_00a3e9a0_src

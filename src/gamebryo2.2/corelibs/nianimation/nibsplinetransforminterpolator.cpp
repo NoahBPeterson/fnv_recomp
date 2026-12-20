@@ -50,11 +50,6 @@ class BSplineTransformConstruction : public NiBSplineTransformInterpolator
 public:
     BSplineTransformConstruction(int, unsigned short, unsigned short, unsigned short, int) throw();
 };
-class BSplineBasisCalls : public NiBSplineBasisData
-{
-public:
-    NiBSplineBasisData* CloneBasis(CloningProcess&);
-};
 class QuatTransformCalls : public NiQuatTransform
 {
 public:
@@ -424,7 +419,7 @@ void BSplineInterpolatorCalls::NiBSplineInterpolator_CopyMembers(NiBSplineInterp
 
     if (source->m_spBasisData.m_pObject)
     {
-        NiBSplineBasisData* clone = static_cast<BSplineBasisCalls*>(source->m_spBasisData.m_pObject)->CloneBasis(kCloning);
+        auto* clone = static_cast<NiBSplineBasisData*>(source->m_spBasisData.m_pObject->CreateSharedClone(kCloning));
         NiBSplineBasisData* existing = pkDest->m_spBasisData.m_pObject;
         if (existing != clone)
         {

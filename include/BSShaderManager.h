@@ -1,6 +1,7 @@
 #pragma once
 
 class BSFogProperty;
+class BSShaderAccumulator;
 class BSRenderedTexture;
 class NiAVObject;
 class NiShader;
@@ -845,6 +846,9 @@ public:
     static char* GetRenderModeName();
     static void SetRenderMode(unsigned int);
     static NiShader* GetShader(unsigned int index);
+    // Borrowed; independent of NiRenderer's current rendering context.
+    static BSShaderAccumulator* GetAccumulator();
+    static void SetAccumulator(BSShaderAccumulator* accumulator);
     static void UpdateObjectTypeRecurse(NiAVObject*, bool, bool);
     static void SetObjectTypeRecursively(NiAVObject*, eObjectType, bool, bool);
     static void SetFogPropertyForIndex(int, BSFogProperty*);

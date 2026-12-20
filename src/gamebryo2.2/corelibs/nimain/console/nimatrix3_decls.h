@@ -10,8 +10,6 @@
 #include "../../../../../include/NiAVObject.h"
 
 void __cdecl NiSinCos_004169a0(float, float&, float&);
-double __cdecl NiAbs_00408820(float);
-extern const double DAT_01017cf8;
 
 // Keep the console unit's remaining partial types separate from the complete
 // definitions included transitively by NiPosData.h.

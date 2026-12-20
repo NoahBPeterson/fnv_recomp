@@ -113,7 +113,7 @@ inline NiAccumulator* GetRoot()
     NiRenderer* m = NiRenderer::ms_pRenderer;
     int u1;
     int u2;
-    return *reinterpret_cast<NiAccumulator**>(m->m_spAccum);
+    return m->GetAccumulator();
 }
 
 template <> __forceinline NiPointer<NiAccumulator>::NiPointer()

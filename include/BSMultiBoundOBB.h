@@ -4,7 +4,6 @@
 
 class NiPoint3;
 class NiFrustumPlanes;
-class NiPoint3OB;
 struct Mat57;
 class Vec57;
 
@@ -13,6 +12,7 @@ class BSMultiBoundOBB : public BSMultiBoundAABB
 {
 public:
     BSMultiBoundOBB();
+    void CopyMembers(BSMultiBoundOBB* target, CloningProcess& cloning);
     int GetShapeType() override { return 2; }
     const NiRTTI* GetRTTI() const override;
     NiObject* MakeClone(CloningProcess&) override;
@@ -26,7 +26,7 @@ public:
     void setExtent(const Vec57& extent);
     void GetCorners(NiPoint3* corners);
     void BSMultiBoundOBB_GetVertices(NiPoint3* apPoints);
-    void BSMultiBoundOBB_GetVertices(NiPoint3OB* corners);
+    bool WithinFrustum(NiFrustumPlanes* planes);
     bool BSMultiBoundOBB_CompletelyWithinFrustum(const NiFrustumPlanes& frustum);
     void DestroyBase_Thunk();
     void* FUN_004a7100(unsigned int flags);

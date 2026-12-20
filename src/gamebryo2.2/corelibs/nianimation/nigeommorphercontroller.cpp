@@ -6,9 +6,12 @@
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiColorA.h"
 #include "../../../../include/NiTimeController.h"
+#include "../../../../include/NiControllerTypes.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiMorphData.h"
 
+#include "../../../../include/NiGeometry.h"
+#include "../../../../include/NiGeometryData.h"
 #include "../../../../include/NiGeomMorpherController.h"
 #include "../../../../include/NiInterpController.h"
 
@@ -22,7 +25,6 @@ extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile lo
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 
 int NiStricmp(const char*, const char*);
-extern const NiColorA DAT_011a9430;
 
 // Keep the original inline operations while using the shared class declarations.
 inline NiMorphData::MorphTarget* NiMorphData::GetTarget(unsigned int uiIndex) const
@@ -166,20 +168,10 @@ bool NiColorInterpolator::IsColorConstant(unsigned short) const
     if (m_spColorData.m_pObject)
         return false;
 
-    return reinterpret_cast<const NiColorA&>(m_kColorValue) == DAT_011a9430 ? false : true;
+    return !(m_kColorValue == NiInterpolator::INVALID_COLOR);
 }
 
-struct CloningProcess
-{
-    void __dflt_ctor_closure();
-    void* __vecDelDtor(unsigned int);
-    void* m_pCloneMap;
-    void* m_pProcessMap;
-    int m_eCloneCopyMode;
-    char m_bExactType;
-    char _pad_d[3];
-};
-typedef char _sizecheck_NiCloningProcess[sizeof(CloningProcess) == 16 ? 1 : -1];
+#include "../../../../include/NiCloningProcess.h"
 
 extern bool DAT_011f3724;
 
@@ -205,7 +197,7 @@ void NiGeomMorpherController::CopyMemberData(NiGeomMorpherController* pkDest, Cl
         InterpItem& kInterpItem = m_pkInterpItems[us];
         if (kInterpItem.m_spInterpolator.m_pObject)
         {
-            NiInterpolator* pkNew = static_cast<NiInterpolator*>(kInterpItem.m_spInterpolator.m_pObject->CloneObject(kCloning));
+            NiInterpolator* pkNew = static_cast<NiInterpolator*>(kInterpItem.m_spInterpolator.m_pObject->CreateSharedClone(kCloning));
             NiPointer<NiInterpolator>& spDest = pkDest->m_pkInterpItems[us].m_spInterpolator;
             if (spDest.m_pObject != pkNew)
             {
@@ -277,73 +269,19 @@ NiGeomMorpherController::InterpItem::InterpItem() : m_spInterpolator(0), m_fWeig
 {
 }
 
-struct GeomData
-{
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual void s8();
-    virtual void s9();
-    virtual void s10();
-    virtual void s11();
-    virtual void s12();
-    virtual void s13();
-    virtual void s14();
-    virtual void s15();
-    virtual void s16();
-    virtual void s17();
-    virtual void s18();
-    virtual void s19();
-    virtual void s20();
-    virtual void s21();
-    virtual void s22();
-    virtual void s23();
-    virtual void s24();
-    virtual void s25();
-    virtual void s26();
-    virtual void s27();
-    virtual void s28();
-    virtual void s29();
-    virtual void s30();
-    virtual void s31();
-    virtual void s32();
-    virtual void s33();
-    virtual void s34();
-    virtual void s35();
-    virtual void s36();
-    virtual void s37();
-    virtual void s38();
-    virtual void s39();
-    virtual void s40();
-    void SetDirtyFlags(unsigned int);
-    int pad[8];
-    int f24;
-};
-struct GeomT
-{
-    char pad[0xb8];
-    GeomData* data;
-};
-
 // @fnv 0x00a3aba0
 // src: XBOX_PDB 0x00a3aba0
 // pdb: NiGeomMorpherController::OnPreDisplay | NiGeomMorpherController.obj | retail, upstream name already matches, high
 // pdb locals: pkAGD, pkData, bLocked, pkMorphedVerts, pdest, istride, usVerts, VertexIterator, vsrc
-void __fastcall NiGeomMorpherController_OnPreDisplay(NiGeomMorpherController* self, int)
+void NiGeomMorpherController::OnPreDisplay()
 {
-    if (self->m_pkTarget && self->m_bNeedPreDisplay)
-    {
-        GeomData* pData = reinterpret_cast<GeomT*>(self->m_pkTarget)->data;
-        pData->SetDirtyFlags(1);
-        if ((self->m_uFlags & 1) && pData->f24)
-            pData->s40();
-        self->m_bNeedPreDisplay = false;
-    }
+    if (!m_pkTarget || !m_bNeedPreDisplay)
+        return;
+    auto* data = static_cast<NiGeometry*>(m_pkTarget)->m_spModelData.m_pObject;
+    data->SetDirtyFlags(1);
+    if ((m_uFlags & 1) && data->m_pkNormal)
+        data->CalculateNormals();
+    m_bNeedPreDisplay = false;
 }
 
 // @fnv 0x00a3adc0
@@ -382,19 +320,11 @@ void __fastcall SetMorphPose(NiGeomMorpherController* self, int, NiInterpolator*
     pkPoseInterp->SetFloatValue(fValue);
 }
 
-namespace fnv_00a3afd0 {
-struct GlobalObjectO2_00a7b610
-{
-    int x;
-};
-extern GlobalObjectO2_00a7b610 NiGeomMorpherController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3728 (old: DAT_011f3728/g_011f3728)
 // @fnv 0x00a3afd0
-// src: COMMUNITY 0x00a3afd0
-GlobalObjectO2_00a7b610* __cdecl NiGeomMorpherController_GetRTTI()
+const NiRTTI* NiGeomMorpherController::GetRTTI() const
 {
-    return &NiGeomMorpherController_ms_RTTI;
+    return &NiControllerTypes::GeomMorpher;
 }
-}  // namespace fnv_00a3afd0
 
 struct FUN_00a3afe0_rtti
 {
@@ -581,11 +511,6 @@ struct TgtV
     virtual void v5();
     virtual int IsVis();
 };
-struct GeomData
-{
-    void SetDirtyFlags(unsigned int);
-};
-
 void* _fnv_zlib_memset(void*, int, unsigned int);
 void AddScaledPoints(NiPoint3*, float, NiPoint3*, int);
 extern const float runtimeFloatSettingDefault166;
@@ -660,7 +585,7 @@ void __fastcall UpdateMorphWeights(NiGeomMorpherController* self, int, float fTi
         }
     }
     if (bupdate && reinterpret_cast<TgtV*>(self->m_pkTarget)->IsVis())
-        ((GeomData*)*(void**)((char*)self->m_pkTarget + 0xb8))->SetDirtyFlags(1);
+        static_cast<NiGeometry*>(self->m_pkTarget)->m_spModelData.m_pObject->SetDirtyFlags(1);
 }
 }  // namespace fnv_00a3aa10
 
@@ -963,7 +888,7 @@ void __fastcall UpdateGeometryBound(NiGeomMorpherController* self, int)
             NiBound targetBound;
             data = self->m_spMorphData.m_pObject;
             targetBound.ComputeBoundingSphere(data->m_uiNumVertsPerTarget, data->GetTarget(i)->m_aTargetVerts);
-            morphBound.NiBound_Merge(&targetBound);
+            morphBound.Merge(&targetBound);
         }
     }
     else
@@ -1271,9 +1196,10 @@ void* __cdecl Object_DispatchCommandFour(unsigned int size);
 // src: EXE 0x00a3b550
 // pdb: NiGeomMorpherController::CreateObject | NiGeomMorpherController.obj | retail, upstream name already matches, high
 // pdb locals: pkObject
-NiGeomMorpherController* __cdecl NiGeomMorpherController_CreateObject()
+NiObject* __cdecl NiGeomMorpherController::CreateObject()
 {
-    return new NiGeomMorpherController(0);
+    void* storage = NiMemObject::operator new(sizeof(NiGeomMorpherController));
+    return storage ? new (storage) NiGeomMorpherController(nullptr) : nullptr;
 }
 
 // NiInterpController's IsEqual override is not declared in the shared header yet.

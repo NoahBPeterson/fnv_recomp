@@ -67,6 +67,7 @@ public:
 #include "../../../include/Tile.h"
 #include "../../../include/NiNode.h"
 #include "../../../include/NiPointLight.h"
+#include "../../../include/NiSceneTypes.h"
 #include "../../../include/ExtraDataList.h"
 #include "../../../include/NP.h"
 #include "../../../include/NiProperty.h"
@@ -106,8 +107,6 @@ bool __cdecl RandomBoolean(float afPercentTrue);
 
 ShadowSceneNode* FUN_00450b80(unsigned int);
 struct NiRTTI;
-extern NiRTTI DAT_011f4a98;
-NiAVObject* NiDynamicCast(const NiRTTI*, NiAVObject*);
 int Warning(const char*, ...);
 extern Setting DAT_011db44c;
 extern Setting DAT_011db470;
@@ -118,6 +117,13 @@ unsigned int NiMaterialProperty_GetType();
 extern NiColor DAT_011f4998;
 
 const char kRenderedMenuBurstSound[] = "UIPipBoyStatic";
+
+// PC 0063d040 is folded with a timer getter. Menu callers borrow the
+// rendered object at +14h, not the screen parent returned by GetMenuRoot.
+NiAVObject* FORenderedMenu::GetSceneNode()
+{
+    return m_pRenderedMenuObject.m_pObject;
+}
 
 // @fnv 0x0063d040
 // pdb: BSAudio::GetSynchTime | MediaLocationController.obj | debug, call graph, medium
@@ -172,7 +178,7 @@ bool FORenderedMenu::CreateMenuLight(const char* apLightNodeName, ShadowSceneNod
             struct MenuLightPosition { float x, y, z; };
             MenuLightPosition kTranslate = *(MenuLightPosition*)&pNode->GetTranslate_0043c490();
             spLight->NiAVObject_SetTranslate(*(const NiPoint3*)&kTranslate);
-            pResolvedShadowNode->GetShadowSceneLight((NiLight*)(NiPointLight*)spLight, true);
+            pResolvedShadowNode->AddLight((NiLight*)(NiPointLight*)spLight, true);
             pLightShadowSceneNode = pResolvedShadowNode;
             pNode->GetParent()->AttachChildInAvailableSlot((NiAVObject*)(NiPointLight*)spLight, true);
             NiUpdateData kData(0.0f, false, false);
@@ -186,7 +192,7 @@ bool FORenderedMenu::CreateMenuLight(const char* apLightNodeName, ShadowSceneNod
             NiAVObject* light = GetMenuRoot()->GetObjectByName(NiFixedString("RenderedMenuLight"));
             if (light)
             {
-                spLight = (NiPointLight*)NiDynamicCast(&DAT_011f4a98, light);
+                spLight = static_cast<NiPointLight*>(light->DynamicCast(&NiSceneTypes::PointLight));
                 if (spLight)
                     bSuccess = true;
             }
@@ -243,7 +249,7 @@ void FOPipboyManager::FORenderedMenu_SetupScreen(NiAVObject* object)
     material = ((NiGeometry*)object)->GetProperty(NiMaterialProperty_GetType());
     if (material)
         material->NiMaterialProperty_SetEmittance(&DAT_011f4998);
-    object->UpdateSceneObject();
+    object->NiAVObject::UpdateProperties();
     NiUpdateData data(0.0f, false, false);
     object->Update(data);
 }
@@ -1958,7 +1964,7 @@ void FORenderedMenu::Render_007fba00(void* apTarget, void* aeClearMode, Target82
     if (tile16)
     {
         oldTile23 = ((NiAVObject*)tile16->GetModel_0056c7f0())->GetAppCulled_00456610();
-        ((NiAVObject*)tile16->GetModel_0056c7f0())->FUN_00450f90(true);
+        ((NiAVObject*)tile16->GetModel_0056c7f0())->SetAppCulled(true);
     }
     Obj82* object4 = Interface_GetDebugTextRoot();
     bool oldObject25 = object4 ? object4->GetAppCulled_00456610() : false;
@@ -1966,7 +1972,7 @@ void FORenderedMenu::Render_007fba00(void* apTarget, void* aeClearMode, Target82
         object4->FUN_00450f90(true);
     MenuTileLink* menu1 = DAT_011d96c0->FUN_00726070();
     bool oldMenu21 = ((NiAVObject*)((Tile*)menu1->Tile_GetMenuTile())->GetModel_0056c7f0())->GetAppCulled_00456610();
-    ((NiAVObject*)((Tile*)menu1->Tile_GetMenuTile())->GetModel_0056c7f0())->FUN_00450f90(true);
+    ((NiAVObject*)((Tile*)menu1->Tile_GetMenuTile())->GetModel_0056c7f0())->SetAppCulled(true);
     if (this != Interface_GetPipboy())
         ((ObjectPointer82*)&m_pRenderedMenuObject)->Modelloader_GetReferencedThis()->FUN_00450f90(false);
     FORenderedMenu_HidePopupMenus(this);
@@ -1978,9 +1984,9 @@ void FORenderedMenu::Render_007fba00(void* apTarget, void* aeClearMode, Target82
     render4->BSCullingProcess_SetAccumulator(0);
     if (this != Interface_GetPipboy())
         ((ObjectPointer82*)&m_pRenderedMenuObject)->Modelloader_GetReferencedThis()->FUN_00450f90(true);
-    ((NiAVObject*)((Tile*)menu1->Tile_GetMenuTile())->GetModel_0056c7f0())->FUN_00450f90(oldMenu21);
+    ((NiAVObject*)((Tile*)menu1->Tile_GetMenuTile())->GetModel_0056c7f0())->SetAppCulled(oldMenu21);
     if (tile16)
-        ((NiAVObject*)tile16->GetModel_0056c7f0())->FUN_00450f90(oldTile23);
+        ((NiAVObject*)tile16->GetModel_0056c7f0())->SetAppCulled(oldTile23);
     if (object4)
         object4->FUN_00450f90(oldObject25);
     FUN_00b6b790();
@@ -2521,7 +2527,7 @@ void FUN_007ff740_shell::UpdateBodyPart()
 {
     if (NiAVObject_GetCollisionObject())
     {
-        NiAVObject_GetCollisionObject()->FUN_00450f90(true);
+        NiAVObject_GetCollisionObject()->SetAppCulled(true);
         NiUpdateData upd(0.0f, false, false);
         NiAVObject_GetCollisionObject()->Update(upd);
     }

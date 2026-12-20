@@ -12,21 +12,6 @@ NiCullingProcess::NiCullingProcess(NiVisibleArray* visible)
 
 #define UNTESTED_CULL_SLOT(method) method { std::abort(); }
 UNTESTED_CULL_SLOT(void* NiCullingProcess::GetRTTI())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_04())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_08())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_0c())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_10())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_14())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_18())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_1c())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_20())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_24())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_28())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_2c())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_30())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_34())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_38())
-UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_3c())
 UNTESTED_CULL_SLOT(void NiCullingProcess::vfn_40())
 UNTESTED_CULL_SLOT(void NiCullingProcess::Process(NiAVObject*))
 UNTESTED_CULL_SLOT(void NiCullingProcess::Slot18())
@@ -54,6 +39,22 @@ void checkSceneCulling()
     const auto live = NiRefObject::ms_lObjectCount;
     {
         RecordingCuller culler;
+        const NiCullingProcess& types = culler;
+        assert(types.IsSceneNode() == nullptr);
+        assert(types.IsFadeNode() == nullptr);
+        assert(types.IsMultiBoundNode() == nullptr);
+        assert(types.IsGeometry() == nullptr);
+        assert(types.IsTriBasedGeometry() == nullptr);
+        assert(types.IsTriStrips() == nullptr);
+        assert(types.IsTriShape() == nullptr);
+        assert(types.IsSegmentedTriShape() == nullptr);
+        assert(types.IsResizableTriShape() == nullptr);
+        assert(types.IsParticlesGeom() == nullptr);
+        assert(types.IsLineGeometry() == nullptr);
+        assert(types.IsBhkNiCollisionObject() == nullptr);
+        assert(types.IsBhkBlendCollisionObject() == nullptr);
+        assert(types.IsBhkRigidBody() == nullptr);
+        assert(types.IsBhkLimitedHingeConstraint() == nullptr);
         NiPointer<NiNode> root(new NiNode(4));
         NiPointer<NiAVObject> first(new NiAVObject);
         NiPointer<NiAVObject> hidden(new NiAVObject);

@@ -10,6 +10,7 @@ class NiAVObjectPalette;
 class NiLookAtInterpolator : public NiInterpolator
 {
   public:
+    static NiObject* __cdecl CreateObject();
     NiLookAtInterpolator(unsigned int pkLookAt, unsigned int eAxis, bool bFlip);
     virtual ~NiLookAtInterpolator();
 
@@ -27,14 +28,13 @@ class NiLookAtInterpolator : public NiInterpolator
     virtual void GetInterpolatorTimeRange(float& arBeginKeyTime, float& arEndKeyTime) const;
     virtual void SetActiveTimeRange(float fStartTime, float fEndTime);
     virtual NiInterpolator* CloneForTimeRange(float fStartTime, float fEndTime);
-    virtual bool IsPoseValue();
-    virtual bool IsTimeVarying();
+    bool ResolveTargetObject(NiAVObjectPalette* pkPalette) override;
+    bool SetUpDependencies() override;
+    bool AlwaysUpdate() const override;
 
     void __thiscall CopyMembers_00a4c4b0(NiLookAtInterpolator* pkDest, CloningProcess& kCloning);
     void* __thiscall FUN_00a4c5c0(unsigned int flags);
     void SetLookAtName(const NiFixedString& kName);
-    bool ResolveTargetObject(NiAVObjectPalette* pkPalette);
-    void __thiscall GetItemsRange(float* fBeginKeyTime, float* fEndKeyTime);
 
     unsigned short m_uFlags; // src: XBOX_RETAIL_PDB +0xc (old: m_usFlags)
     unsigned short unk0E;

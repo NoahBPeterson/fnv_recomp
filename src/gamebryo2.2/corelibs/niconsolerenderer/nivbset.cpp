@@ -140,16 +140,6 @@ void __cdecl AllocateVBBlocks()
     }
 }
 
-struct VBSet
-{
-    char _00[0x30];
-    unsigned int m_uiThreshold;
-    NiVBBlock* RemoveFirstNodeAtLeast(unsigned int uiSize);
-    NiVBBlock* NiVBSet_CreateBlock(unsigned int uiSize);
-    void InsertSortedNode(NiVBBlock* pkBlock);
-    void* NiVBSet_AllocateChip(unsigned int uiSize, bool bForceNewBlock);
-};
-
 // @fnv 0x00e94650
 // src: COMMUNITY 0x00e94650
 // pdb: NiVBSet::AllocateChip | NiVBSet.obj | retail, upstream name already matches, high

@@ -8,6 +8,7 @@
 
 #include <cstring>
 #include "../../include/NiTMallocInterface.h"
+#include "../../include/NiQuaternion.h"
 #include "../../include/NiTPrimitiveArray.h"
 #include "../../include/NiTPointerMap.h"
 #include "../../include/NiTStringTemplateMap.h"
@@ -21,6 +22,7 @@ class ImageSpaceTexture;
 #include "../../include/NiObject.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiTexture.h"
+#include "../../include/BSTexturePalette.h"
 #include "../../include/BSFaceGenModel.h"
 #include "../../include/NiTexturingProperty.h"
 #include "../../include/BSFadeNode.h"
@@ -34,17 +36,18 @@ class ImageSpaceTexture;
 #include <new>
 #include "../../include/NiBinaryStream.h"
 #include "../../include/NiFixedString.h"
-#include "../../include/NiDirectionalLight.h"
 #include "../../include/NiFile.h"
 #include "../../include/NiPixelData.h"
 #include "../../include/NiPixelFormat.h"
 #include "../../include/NiPoint3.h"
+#include "../../include/NiGeometryData.h"
 #include "../../include/NiStream.h"
 #include "../../include/NiSourceTexture.h"
+#include "../../include/NiImagePath.h"
+#include "../../include/NiRTTI.h"
 #include "../../include/NiShader.h"
 #include "../../include/NiTMapBase.h"
 #include "../../include/NiTMap.h"
-#include "../../include/NiTriStrips.h"
 #include "../../include/StrArr.h"
 // LocalVec3: unit-local copy of the former shared stand-in Vec3. Same layout as NiPoint3; this unit defines inline bodies for both NiPoint3 and the stand-in in different forms (constructor/temporary, operand order), so one NiPoint3 cannot carry both.
 #include "../../include/NiPoint3.h"
@@ -378,84 +381,7 @@ void* __thiscall FUN_00a652d0_class::FUN_00a652d0(bool abFree)
 }
 }  // namespace fnv_00a652d0
 
-struct NiTriBasedGeomData;
-NiTriBasedGeomData* __fastcall InitializeTriBasedGeomData(NiTriBasedGeomData*);
-extern int DAT_0109dac4;
-// @fnv 0x00a7b790
-// src: EXE 0x00a7b790
-// pdb: NiTriShapeData::CreateObject | NiTriShapeData.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* __cdecl NiTriShapeData_CreateObject()
-{
-    char* p = (char*)BSFadeNode::operator new(0x58);
-    if (p)
-    {
-        InitializeTriBasedGeomData((NiTriBasedGeomData*)p);
-        *(int*)(p + 0x44) = 0;
-        *(int*)(p + 0x48) = 0;
-        *(int*)(p + 0x4c) = 0;
-        *(int*)(p + 0x54) = 0;
-        *(short*)(p + 0x50) = 0;
-        *(int*)p = (int)&DAT_0109dac4;
-        return p;
-    }
-    return 0;
-}
-
-void __fastcall FUN_00a71f60(void*);
-extern int DAT_0109dd0c;
-// @fnv 0x00a7d670
-// src: XBOX_RETAIL_PDB 0x00a7d670
-// pdb: NiPointLight::NiPointLight | NiPointLight.obj | retail, call graph, high
-NiDirectionalLight* __fastcall NiPointLight_ctor(NiDirectionalLight* light)
-{
-    FUN_00a71f60(light);
-    *(float*)((char*)light + 0xf0) = 0.0f;
-    *(int*)light = (int)&DAT_0109dd0c;
-    *(float*)((char*)light + 0xf4) = 1.0f;
-    *(unsigned char*)((char*)light + 0x9d) = 2;
-    *(float*)((char*)light + 0xf8) = 0.0f;
-    return light;
-}
-
-// Extra copy operation absent from the shared class; the unused register
-// parameter preserves the original thiscall entry convention.
-// @fnv 0x00a7d6a0
-// src: XBOX_RETAIL_PDB 0x00a7d6a0
-// pdb: NiPointLight::CopyMembers | NiPointLight.obj | retail, object-file gap fill, high
-// pdb params: pDest, kCloning
-void __fastcall NiPointLight_CopyMembers(NiDirectionalLight* light, void*, NiDirectionalLight* dst, CloningProcess& proc)
-{
-    light->CopyMemberData(dst, proc);
-    *reinterpret_cast<float*>(reinterpret_cast<char*>(dst) + 0xf0) =
-        *reinterpret_cast<float*>(reinterpret_cast<char*>(light) + 0xf0);
-    *reinterpret_cast<float*>(reinterpret_cast<char*>(dst) + 0xf4) =
-        *reinterpret_cast<float*>(reinterpret_cast<char*>(light) + 0xf4);
-    *reinterpret_cast<float*>(reinterpret_cast<char*>(dst) + 0xf8) =
-        *reinterpret_cast<float*>(reinterpret_cast<char*>(light) + 0xf8);
-}
-
-extern "C" int __cdecl tolower(int);
-
-// Hashes the lowercased characters of str (stopping before a trailing 3-character extension after a dot) and returns the hash modulo 713.
-// @fnv 0x00a61530
-// src: COMMUNITY 0x00a61530
-// pdb: BSTexMap::KeyToHashIndex | BSTexturePalette.obj | retail, call graph, high
-// pdb params: apName
-// pdb locals: ihash, c1
-unsigned int BSTexturePalette_GetContainerNumber(const char* apName)
-{
-    unsigned int hash = 0;
-    while (*apName)
-    {
-        int c = tolower(*apName);
-        ++apName;
-        if (c == '.' && !apName[3])
-            break;
-        hash = hash * 33u + c;
-    }
-    return hash % 713u;
-}
+#include "../../include/BSTexturePaletteMap.inl"
 
 
 struct FUN_00a755f0_Class : NiCullingProperty
@@ -481,54 +407,6 @@ void __thiscall FUN_00a755f0_Class::CopyCullingData(void* dst, CloningProcess& p
     *(float*)(b + 0x3c) = *(float*)(a + 0x3c);
     *(float*)(b + 0x40) = *(float*)(a + 0x40);
 }
-
-struct FUN_00a72590_Class
-{
-    int NiAdditionalGeometryData_LockDataBlock(unsigned int uiIndex, int* uiBlockSize);
-};
-
-// @fnv 0x00a72590
-// src: COMMUNITY 0x00a72590
-// pdb: NiAdditionalGeometryData::LockDataBlock | NiAdditionalGeometryData.obj | retail, upstream name already matches, high
-// pdb params: uiIndex, uiBlockSize
-// pdb locals: pkBlock
-int FUN_00a72590_Class::NiAdditionalGeometryData_LockDataBlock(unsigned int uiIndex, int* uiBlockSize)
-{
-    *uiBlockSize = 0;
-    unsigned short count = *(unsigned short*)((char*)this + 0x26);
-    if (uiIndex >= count)
-        return 0;
-    int* array = *(int**)((char*)this + 0x20);
-    int obj = array[uiIndex];
-    if (!obj)
-        return 0;
-    *uiBlockSize = *(int*)(obj + 4);
-    int* vtable = *(int**)obj;
-    void(__thiscall * fn)(void*, int, int) = *(void(__thiscall**)(void*, int, int))(vtable + 2);
-    fn((void*)obj, 0, 0);
-    return *(int*)(obj + 8);
-}
-
-// @fnv 0x00a7d6e0
-// src: EXE 0x00a7d6e0
-// pdb: NiPointLight::CreateObject | NiPointLight.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* NiPointLight_CreateObject()
-{
-    NiDirectionalLight* obj = (NiDirectionalLight*)NiMemObject::operator new(0xfc);
-    if (obj)
-    {
-        FUN_00a71f60(obj);
-        *(float*)((char*)obj + 0xf0) = 0.0f;
-        *(void**)obj = (void*)&DAT_0109dd0c;
-        *(float*)((char*)obj + 0xf4) = 1.0f;
-        *(unsigned char*)((char*)obj + 0x9d) = 2;
-        *(float*)((char*)obj + 0xf8) = 0.0f;
-        return obj;
-    }
-    return 0;
-}
-
 
 __declspec(nothrow) void _NiFree(void*);
 
@@ -643,25 +521,6 @@ void* __fastcall DestroyFixedStringCStringMap(
 }
 
 
-extern int DAT_0109cd44;
-
-// Allocates 0xc4 bytes, constructs a NiTriStrips in place, sets its vtable to DAT_0109cd44, and returns the pointer or 0 on failure.
-// @fnv 0x00a71ce0
-// pdb: NiTriStrips::RenderImmediate | NiTriStrips.obj | retail, object-file run extension, low
-// pdb params: apkRenderer
-// pdb locals: pkRenderer
-void* CreateNiTriStrips()
-{
-    NiTriStrips* p = (NiTriStrips*)NiMemObject::operator new(0xc4);
-    if (p)
-    {
-        p->NiTriStrips::NiTriStrips();
-        *(int*)p = (int)&DAT_0109cd44;
-        return p;
-    }
-    return 0;
-}
-
 struct FUN_00a72ca0_Class
 {
     void SetSize_Thunk(unsigned int size);
@@ -733,29 +592,6 @@ unsigned int GetTextureSizeLevel(NiTexture* pkTexture)
     return uiTreeBlockIndex;
 }
 
-// @fnv 0x00a61920
-bool TextureCacheMap::BSTexMap_GetAt(unsigned index, const char* name, NiTexture** out)
-{
-    for (auto* item = pElement[index]; item; item = item->pNext)
-    {
-        NiTexture* texture = item->spTexture;
-        if (BSTexturePalette_ArePathsEqual(name, texture->GetPath().m_kHandle + item->sNameBaseOffset))
-        {
-            NiTexture* old = *out;
-            if (old != texture)
-            {
-                if (old && !InterlockedDecrement(reinterpret_cast<volatile long*>(&old->m_uiRefCount)))
-                    old->DeleteThis();
-                *out = texture;
-                InterlockedIncrement(reinterpret_cast<volatile long*>(&texture->m_uiRefCount));
-            }
-            return true;
-        }
-    }
-    return false;
-}
-
-TextureCacheMap* BSTexturePalette_pTexMapA = nullptr; // 0x011f4464
 unsigned char DAT_011f4461 = 0;
 extern RecursiveSpinLock g_spinLock; // 0x011f4480
 
@@ -955,28 +791,11 @@ void __cdecl ApplySettings(const Settings_a62& kSettings)
         g_aspObjects_11f4514[i] = 0;
 }
 
-struct FUN_00a66960_cls
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0C;
-    int m_10;
-    int m_14;
-    int m_18;
-    int m_1C;
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2C;
-    int NiGeometryData_GetTextureSet(int a1);
-};
-
 // @fnv 0x00a66960
-// src: COMMUNITY 0x00a66960
-int FUN_00a66960_cls::NiGeometryData_GetTextureSet(int a1)
+// The PC accessor returns the texture array itself; it does not offset by set.
+NiPoint2* NiGeometryData::NiGeometryData_GetTextureSet(unsigned short)
 {
-    return m_2C;
+    return m_pkTexture;
 }
 
 // File-static comparison with a compiler-chosen register convention.
@@ -1129,68 +948,6 @@ void FUN_00a693e0_cls::UpdateFields_00a693e0()
     m_vptr00 = (int)&DAT_0109c28c;
 }
 
-extern unsigned int DAT_011f4980;
-extern unsigned int DAT_011f4984;
-struct FUN_00a69b00
-{
-    unsigned int originXBits, originYBits;
-    float originZ, extentX, extentY, scaleX, scaleY;
-    volatile unsigned char enabled;
-    unsigned char unk1D, unk1E, unk1F;
-    int unk20, unk24, unk28, unk2C, unk30, unk34, unk38, unk3C, unk40;
-    volatile int mode;
-    FUN_00a69b00();
-};
-// Constructor initializing origin bits from globals, unit extents, 0.5 scales, enabled=1 and mode=2.
-// @fnv 0x00a69b00
-FUN_00a69b00::FUN_00a69b00()
-    : originXBits(DAT_011f4980), originYBits(DAT_011f4984), originZ(0.f), extentX(1.f), extentY(1.f), scaleX(0.5f),
-      scaleY(0.5f), enabled(1), mode(2)
-{}
-
-struct FUN_00a69b40_Class
-{
-    void __thiscall NiTexturingProperty_SetMultiTexture(int pkMap);
-};
-
-// Sets or clears bit 0 of the flags at offset 0x18 depending on whether param_2 is nonzero or any entry after the first in the array at 0x20 is nonzero.
-// @fnv 0x00a69b40
-// src: GAMEBRYO_LIB 0x00a69b40
-// pdb: NiTexturingProperty::SetMultiTexture | NiTexturingProperty.obj | debug, upstream name already matches, high
-// pdb params: pkMap
-// pdb locals: bMultiTexture, uiSize, i
-void FUN_00a69b40_Class::NiTexturingProperty_SetMultiTexture(int pkMap)
-{
-    bool found = pkMap != 0;
-    if (!found)
-    {
-        unsigned int count = *(unsigned short*)((char*)this + 0x26);
-        unsigned int index = 1;
-        if (index < count)
-        {
-            int* value = *(int**)((char*)this + 0x20) + 1;
-            do
-            {
-                if (*value != 0)
-                {
-                    found = true;
-                    break;
-                }
-                ++value;
-                ++index;
-            } while (index < count);
-        }
-    }
-
-    if (found)
-    {
-        *(unsigned short*)((char*)this + 0x18) |= 1;
-    }
-    else
-    {
-        *(unsigned short*)((char*)this + 0x18) &= 0xfffe;
-    }
-}
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long* value);
 
@@ -1213,40 +970,6 @@ inline void NiFixedString::Clear()
         m_kHandle = NiGlobalStringTable::AddString(0);
         NiGlobalStringTable::DecRefCount(old);
     }
-}
-extern NiRefObject* DAT_011f49ac;
-extern NiFixedString DAT_011f49b0;
-extern NiFixedString DAT_011f49b4;
-extern NiFixedString DAT_011f49b8;
-extern NiFixedString DAT_011f49bc;
-extern NiFixedString DAT_011f49c0;
-extern NiFixedString DAT_011f49c4;
-extern NiFixedString DAT_011f49c8;
-extern NiFixedString DAT_011f49cc;
-extern NiFixedString DAT_011f49d0;
-extern NiFixedString DAT_011f49d4;
-
-// Releases the global ref-counted object and clears ten global fixed strings.
-// @fnv 0x00a6a6f0
-// src: XBOX_RETAIL_PDB 0x00a6a6f0
-// pdb: NiTexturingProperty::_SDMShutdown | NiTexturingProperty.obj | retail, call graph, high
-void NiTexturingProperty__SDMShutdown()
-{
-    if (DAT_011f49ac)
-    {
-        DAT_011f49ac->DecRefCount();
-        DAT_011f49ac = 0;
-    }
-    DAT_011f49b0.Clear();
-    DAT_011f49b4.Clear();
-    DAT_011f49b8.Clear();
-    DAT_011f49bc.Clear();
-    DAT_011f49c0.Clear();
-    DAT_011f49c4.Clear();
-    DAT_011f49c8.Clear();
-    DAT_011f49cc.Clear();
-    DAT_011f49d0.Clear();
-    DAT_011f49d4.Clear();
 }
 
 struct FUN_00a6db50_V
@@ -1298,121 +1021,13 @@ A6DB70ColorA A6DB70ColorA::NiQuaternion_Sum(const A6DB70ColorA& kColor) const
     return A6DB70ColorA(r + kColor.r, g + kColor.g, b + kColor.b, a + kColor.a);
 }
 
-struct FUN_00a6dbd0_cls
-{
-    float m_f0;
-    float m_f1;
-    float m_f2;
-    float m_f3;
-
-    void Negate(float* __restrict out);
-};
-// Writes the negation of each of the four float members into the output array.
 // @fnv 0x00a6dbd0
-// pdb: D3DXShader::Compiler::Negate | import.obj | retail, upstream name already matches, medium
-// pdb note: debug build links it to NiQuaternion::operator-
-// pdb params: pInstr
-void FUN_00a6dbd0_cls::Negate(float* __restrict out)
+NiQuaternion NiQuaternion::Negate() const
 {
-    out[0] = -m_f0;
-    out[1] = -m_f1;
-    out[2] = -m_f2;
-    out[3] = -m_f3;
+    return NiQuaternion(-m_fW, -m_fX, -m_fY, -m_fZ);
 }
 
-class FUN_00a71b80_cls
-{
-  public:
-    float m_00;
-    float m_04;
-    float m_08;
-    float m_0c;
-    float m_10;
-    float m_14;
-    unsigned char m_18;
-
-    FUN_00a71b80_cls* Init(float a1, float a2, float a3, float a4, float a5, float a6, unsigned char flag);
-};
-
-// Stores six float arguments and a flag byte into the object's fields and returns the object.
-// @fnv 0x00a71b80
-FUN_00a71b80_cls* FUN_00a71b80_cls::Init(float a1, float a2, float a3, float a4, float a5, float a6, unsigned char flag)
-{
-    FUN_00a71b80_cls* p = this;
-    p->m_00 = a1;
-    p->m_18 = flag;
-    p->m_04 = a2;
-    p->m_08 = a3;
-    p->m_0c = a4;
-    p->m_10 = a5;
-    p->m_14 = a6;
-    return p;
-}
-
-struct FUN_00a75dc0_cls
-{
-    void* FUN_00a75dc0(unsigned int a1, unsigned int a2, unsigned int a3, unsigned int a4, unsigned int a5,
-                       unsigned int a6, unsigned int a7, unsigned int a8, unsigned int a9, unsigned int a10,
-                       unsigned int a11);
-};
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-
-struct FUN_00a71c40_cls
-{
-    int* m_vt;
-    void FUN_00a89720(void* p);
-    FUN_00a71c40_cls* NiTriStrips_ctor(unsigned int usVertices, unsigned int pkVertex, unsigned int pkNormal, unsigned int pkColor,
-                                         unsigned int pkTexture, unsigned int usNumTextureSets, unsigned int eNBTMethod, unsigned int usTriangles,
-                                         unsigned int usStrips, unsigned int pusStripLengths, unsigned int pusStripLists);
-};
-
-// @fnv 0x00a71c40
-// src: XBOX_RETAIL_PDB 0x00a71c40
-// pdb: NiTriStrips::NiTriStrips | NiTriStrips.obj | retail, call graph, high
-// pdb params: usVertices, pkVertex, pkNormal, pkColor, pkTexture, usNumTextureSets, eNBTMethod, usTriangles, usStrips, pusStripLengths, pusStripLists
-FUN_00a71c40_cls* FUN_00a71c40_cls::NiTriStrips_ctor(unsigned int usVertices, unsigned int pkVertex, unsigned int pkNormal,
-                                                       unsigned int pkColor, unsigned int pkTexture, unsigned int usNumTextureSets,
-                                                       unsigned int eNBTMethod, unsigned int usTriangles, unsigned int usStrips,
-                                                       unsigned int pusStripLengths, unsigned int pusStripLists)
-{
-    void* obj;
-    void* mem = Object_DispatchCommandFour(0x50);
-    if (mem != 0)
-    {
-        obj = ((FUN_00a75dc0_cls*)mem)->FUN_00a75dc0(usVertices, pkVertex, pkNormal, pkColor, pkTexture, usNumTextureSets, eNBTMethod, usTriangles, usStrips, pusStripLengths, pusStripLists);
-    }
-    else
-    {
-        obj = 0;
-    }
-    this->FUN_00a89720(obj);
-    this->m_vt = &DAT_0109cd44;
-    return this;
-}
-
-// FUN_00a71cc0 : constructor-like helper that calls a base routine with the
-// argument and then installs the class vtable pointer, returning itself.
-
-extern int DAT_0109cd44;
-
-struct FUN_00a71cc0_cls
-{
-    void* m_pVTable;
-    void FUN_00a89720(int arg);
-    FUN_00a71cc0_cls* NiTriStrips_NiTriStrips(int pkModelData);
-};
-
-// @fnv 0x00a71cc0
-// src: EXE 0x00a71cc0
-// pdb: NiTriStrips::NiTriStrips | NiTriStrips.obj | retail, call graph, high
-// pdb params: usVertices, pkVertex, pkNormal, pkColor, pkTexture, usNumTextureSets, eNBTMethod, usTriangles, usStrips, pusStripLengths, pusStripLists
-FUN_00a71cc0_cls* FUN_00a71cc0_cls::NiTriStrips_NiTriStrips(int pkModelData)
-{
-    FUN_00a89720(pkModelData);
-    m_pVTable = (void*)&DAT_0109cd44;
-    return this;
-}
+// 0x00a71b80 is the full NiFrustum::Init overload in nifrustum.cpp.
 
 struct FUN_00a72550_Class
 {
@@ -1725,35 +1340,6 @@ SceneFactoryObject* CreateSceneFactoryObject()
         return object;
     }
     return 0;
-}
-
-extern int DAT_011aa04c;
-
-// @fnv 0x00a74d80
-// src: COMMUNITY 0x00a74d80
-void __cdecl NiProcessorSpecificCode_SetVectorTransformFunction(int param_1)
-{
-    DAT_011aa04c = param_1;
-}
-
-// FUN_00a74d90 - installs a callback pointer into the global slot at 0x011aa050.
-//
-// Original bytes:
-//   8b 44 24 04          mov eax, dword ptr [esp+4]
-//   a3 50 a0 1a 01       mov dword ptr [0x011aa050], eax
-//   c3                   ret
-//
-// The global is referenced by a plain DIR32 relocation with addend 0 and is
-// declared (never defined) here, so the checker binds it to the original's
-// own address.  The name is spelled with a void* type so that it does not
-// collide with the canonical "?DAT_011aa050@@3HA" entry in the symbol DB.
-extern void* DAT_011aa050;
-
-// @fnv 0x00a74d90
-// src: COMMUNITY 0x00a74d90
-void __cdecl NiProcessorSpecificCode_SetPointTransformFunction(void* callback)
-{
-    DAT_011aa050 = callback;
 }
 
 struct CallTarget_00a74e10
@@ -2144,24 +1730,6 @@ static inline NiPoint3 operator+(const NiPoint3& v, const Transform::PlainVec& t
     return result;
 }
 
-struct S_00a7fea0_Class
-{
-    NiPoint3 p;
-    float scale;
-    void TransformPoint(const Transform& a);
-};
-
-// Applies the transform's rotation, scale and translation to p, and multiplies scale by the transform's scale.
-// @fnv 0x00a7fea0
-// pdb: TransformPoint | GlobalFunc.obj | debug, upstream name already matches, high
-// pdb params: aTran, aOriginalPoint, aTransformedPoint
-// pdb locals: fInvWorldScale, kDiff
-void S_00a7fea0_Class::TransformPoint(const Transform& aXf)
-{
-    AssignPoint(p, aXf.scale * (aXf.rotation * p) + aXf.position);
-    scale = aXf.scale * scale;
-}
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* plAddend);
 
 inline void NiTexture::DecRefCount()
@@ -2441,57 +2009,7 @@ void __cdecl NiDevImageConverter_ConvertBUMPLUMA32To32(unsigned int uiWidth, uns
     }
 }
 
-extern "C" int __cdecl tolower(int);
 
-// @fnv 0x00a614d0
-// src: COMMUNITY 0x00a614d0
-// pdb: BSTexMap::KeysEqual | BSTexturePalette.obj | retail, object-file run extension, low
-// pdb params: apName1, apName2
-// pdb locals: c2, c1
-bool __cdecl BSTexturePalette_ArePathsEqual(const char* a, const char* b)
-{
-    while (*a != 0)
-    {
-        int c1 = tolower(*a++);
-        int c2 = tolower(*b++);
-        if (c1 == '.')
-        {
-            if (c2 != c1)
-            {
-                return false;
-            }
-            if (a[3] == 0)
-            {
-                break;
-            }
-        }
-        else if (c1 != c2)
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-struct A5FC10Stub
-{
-    A5FC10Stub* __thiscall NiSourceTexture_NiSourceTexture();
-};
-
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-
-// @fnv 0x00a60070
-A5FC10Stub* __cdecl CreateA5FC10Stub()
-{
-    A5FC10Stub* object = (A5FC10Stub*)Object_DispatchCommandFour(0x48);
-
-    if (object)
-    {
-        return object->NiSourceTexture_NiSourceTexture();
-    }
-
-    return 0;
-}
 
 struct This;
 
@@ -2652,21 +2170,7 @@ bool __fastcall NiSequenceStreamHelper_RegisterStreamables(void* a, int b, NiStr
     return NiObjectNET_RegisterStreamables(a, b, s);
 }
 
-class EqBase
-{
-  public:
-    bool __thiscall NiObjectNET_IsEqual(void* pkObject);
-    bool __thiscall NiSequenceStreamHelper_IsEqual(void* pObject);
-};
-
-// @fnv 0x00a62140
-// src: XBOX_PDB 0x00a62140
-// pdb: NiSequenceStreamHelper::IsEqual | NiSequenceStreamHelper.obj | debug, upstream name already matches, high
-// pdb params: pObject
-bool __thiscall EqBase::NiSequenceStreamHelper_IsEqual(void* pObject)
-{
-    return NiObjectNET_IsEqual(pObject);
-}
+// PC 0x00a62140 is the NiObjectNET comparison thunk in NiObjectNETEquality.inl.
 
 class ColorAStandIn
 {
@@ -2715,13 +2219,6 @@ extern void __cdecl FUN_00a8a9b0();
 void __cdecl NiPSysData_RegisterStreamables()
 {
     FUN_00a8a9b0();
-}
-
-// @fnv 0x00a75f20
-// src: XBOX_PDB 0x00a75f20
-unsigned short __fastcall NiTriBasedGeomData_GetActiveTriangleCount(char* p, int)
-{
-    return *reinterpret_cast<unsigned short*>(p + 0x40);
 }
 
 NiFile* __cdecl FUN_00aa1a20(const char* pcName, NiFile::OpenMode eMode, unsigned int uiSize);
@@ -2909,7 +2406,6 @@ enum SourceAlphaFormat
 
 
 extern bool DAT_011f4780;
-void __cdecl NiImageConverter_ConvertFilenameToPlatformSpecific(void*, void*);
 bool __cdecl NiFile_Access(const char*, int);
 
 // Reads texture metadata and file references from a TextureLoadStream, resolving the texture name and registering the texture object.
@@ -2969,7 +2465,7 @@ void NiSourceTexture::LoadBinary(NiStream& kStream)
         kStream.ReadLinkIDStub();
     }
     if (m_kFilename.m_kHandle)
-        NiImageConverter_ConvertFilenameToPlatformSpecific(&m_kFilename, &m_kPlatformFilename);
+        NiImagePath::ConvertFilenameToPlatformSpecific(m_kFilename, m_kPlatformFilename);
     if (bOldVersion)
     {
         kStream.SetStreamPath(m_kPlatformFilename.m_kHandle);
@@ -3053,80 +2549,9 @@ void NiSourceTexture::LoadBinary(NiStream& kStream)
     ReleaseTextureObject(this);
 }
 
-class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f444c;
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(char* pcText);
-char* __cdecl NiGetViewerString_00a7d5e0(const char* pcPrefix, const char* pcValue);
-
-inline void StrArr::AppendReference(char*& element)
-{
-    unsigned int index = m_usSize;
-    if (index >= m_usMaxSize)
-        SetSize(index + m_usGrowBy);
-    SetAt(index, element);
-}
-
-struct FUN_00a62a40_this
-{
-    void NiTexture_GetViewerStrings(StrArr* pkStrings);
-};
-struct FUN_00a60770_shell : FUN_00a62a40_this
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    const char* m_pcFileName;
-    void GetFileStrings(StrArr* pkStrings);
-};
-// Calls FUN_00a62a40(pkStrings), then adds FUN_00a7d330 of the string at g_011f444c and a 'File:' string built from m_pcFileName to pkStrings.
-// @fnv 0x00a60770
-// pdb: NiSourceTexture::GetViewerStrings | NiSourceTexture.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void FUN_00a60770_shell::GetFileStrings(StrArr* pkStrings)
-{
-    NiTexture_GetViewerStrings(pkStrings);
-    char* pcString = NiViewerStrings_NiGetViewerString_Title(*(char**)&g_011f444c);
-    pkStrings->AppendReference(pcString);
-    const char* pcFile = m_pcFileName;
-    pcString = NiGetViewerString_00a7d5e0("File:", pcFile);
-    pkStrings->AppendReference(pcString);
-}
-
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile* p);
 
-namespace A61F {
-
-
-
-// Unit-local view of NiPointer for the code in namespace A61F: built on the shared NiPointer, that code does not compile or does not match.
-class NiPointer_A61F
-{
-  public:
-    NiRefObject* m_pObject;
-    NiPointer_A61F() throw() : m_pObject(0)
-    {}
-};
-
-
-
-}
-
-
-
-extern "C" bool __cdecl fnv_NiStreamGetTexture(const char* pcName, A61F::NiPointer_A61F* apTextureOutput) throw();
-bool __cdecl BSTexturePalette_RemoveTexture(const void* pvTexture) throw();
-
-// If DAT_011f4468 is set, locks DAT_011f4480, looks up pcName via fnv_NiStreamGetTexture, and returns FUN_00a61f30 of the result if found, else false.
+// Hold the lookup reference until after releasing the recursive palette lock.
 // @fnv 0x00a61fb0
 // src: COMMUNITY 0x00a61fb0
 // pdb: BSTexturePalette::RemoveTexture | BSTexturePalette.obj | retail, call graph, high
@@ -3137,15 +2562,14 @@ bool __cdecl BSTexturePalette_RemoveTexture_0(const char* apName)
     bool bResult = false;
     if (DAT_011f4468)
     {
-        A61F::NiPointer_A61F spTexture;
+        NiTexture* pkTexture = nullptr;
         g_spinLock.Lock(nullptr);
-        bool bFound = fnv_NiStreamGetTexture(apName, &spTexture);
-        NiRefObject* pkTexture = spTexture.m_pObject;
+        bool bFound = FindTextureByPath(apName, &pkTexture);
         if (bFound)
             bResult = BSTexturePalette_RemoveTexture(pkTexture);
         g_spinLock.Unlock();
         if (pkTexture)
-            pkTexture->DecRefCount();
+            pkTexture->NiRefObject::DecRefCount();
     }
     return bResult;
 }
@@ -3641,53 +3065,18 @@ void __cdecl NiDevImageConverter_ConvertBUMP16To16(unsigned int uiWidth, unsigne
     }
 }
 
-struct MapEntry
-{
-    NiRefObject* m_pObject;
-    unsigned int m_uiKey;
-};
-
-struct WeightedMapNode
-{
-    MapEntry* m_afEntries;
-    WeightedMapNode* m_pNext;
-};
-
-class FUN_00a61a60_cls
-{
-  public:
-    bool GetByKey(unsigned int index, unsigned int key, NiRefObject*& out);
-};
-
-// Walks the WeightedMapNode chain at the given index, finds the MapEntry whose m_uiKey matches, and swaps the out reference to it with refcount updates.
 // @fnv 0x00a61a60
-bool FUN_00a61a60_cls::GetByKey(unsigned int index, unsigned int key, NiRefObject*& out)
+bool BSFileEntryMap::GetByKey(unsigned index, const BSFileEntry* entry, NiPointer<NiTexture>& out)
 {
-    WeightedMapNode* node = reinterpret_cast<WeightedMapNode**>(this)[index];
-    bool result = false;
-    if (node != 0)
+    for (Node* node = buckets[index]; node; node = node->next)
     {
-        do
+        if (node->value->pFileEntry == entry)
         {
-            if (key == node->m_afEntries->m_uiKey)
-            {
-                MapEntry* hit = node->m_afEntries;
-                NiRefObject* old = out;
-                if (old != hit->m_pObject)
-                {
-                    if (old != 0 && InterlockedDecrement((LONG*)&old->m_uiRefCount) == 0)
-                        old->DeleteThis();
-                    out = hit->m_pObject;
-                    if (out != 0)
-                        InterlockedIncrement((LONG*)&out->m_uiRefCount);
-                }
-                result = true;
-                break;
-            }
-            node = node->m_pNext;
-        } while (node != 0);
+            out = node->value->spTexture;
+            return true;
+        }
     }
-    return result;
+    return false;
 }
 
 

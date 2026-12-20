@@ -2,9 +2,9 @@
 
 #include "NiTimeController.h"
 #include "NiUVData.h"
+#include "NiAnimationKey.h"
 
 class StrArr;
-struct UVKey;
 struct MyStreamWriter;
 
 // pdb: class NiUVController, size 0x50, bases: NiTimeController, 7 members
@@ -20,27 +20,21 @@ public:
     virtual void SaveBinary(NiStream& stream);
     virtual bool IsEqual(NiObject* object) const;
     virtual void GetViewerStrings(NiViewerStringsArray* strings);
-    virtual void Update(NiUpdateData& update);
-    virtual void SetTarget(NiObjectNET* target);
-    virtual void Unk_2A();
+    void Update(NiUpdateData& update) override;
+    void SetTarget(NiObjectNET* target) override;
+    bool IsGeometryController() const override { return true; }
+    void OnPreDisplay() override;
 
     void LinkUVData(NiStream& stream);
     void LinkUVData(void* stream);
     bool __thiscall RegisterStreamables_00a45970(void* stream);
-    void Update_00a45cf0(NiUpdateData& update);
     void GetViewerStrings_00a46150(StrArr* strings);
     void vf24(StrArr* strings);
 
-    int __thiscall GetDataFromMember(int* count, int* type, char* size);
-    int __thiscall GetSomeData(int* count, int* type, char* size);
-    int __thiscall GetSomeValues(int* count, int* type, char* size);
-    int __thiscall GetSomePtrValues(int* count, int* type, char* size);
-    UVKey* __thiscall GetDataFromMember(unsigned int& count, int& type, unsigned char& size);
-    UVKey* __thiscall GetSomeData(unsigned int& count, int& type, unsigned char& size);
-    UVKey* __thiscall GetSomeValues(unsigned int& count, int& type, unsigned char& size);
-    UVKey* __thiscall GetSomePtrValues(unsigned int& count, int& type, unsigned char& size);
-    void UpdateUVTransform();
-    void ResetRefObject();
+    const unsigned char* GetUOffsetKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;
+    const unsigned char* GetVOffsetKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;
+    const unsigned char* GetUTilingKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;
+    const unsigned char* GetVTilingKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;
     void __thiscall AssignRefObj(NiUVData* data);
     void __thiscall ResetKeyTimeExtrema();
     int __thiscall ProcessAndReturnValue_00a45b60();
@@ -55,9 +49,5 @@ public:
     unsigned short m_usTextureSet; // src: XBOX_RETAIL_PDB +0x44 (old: m_usValue)
     unsigned short unk46;
     NiPointer<NiUVData> m_spUVData; // src: XBOX_RETAIL_PDB +0x48 (old: m_pData)
-    union
-    {
-        bool m_bUpdateEnabled;
-        bool m_bChanged;
-    };
+    bool m_bChanged;
 };

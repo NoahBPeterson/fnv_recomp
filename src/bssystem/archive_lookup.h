@@ -23,6 +23,12 @@ inline BsaHash EntryHash(const ArchiveEntry& entry)
     return BsaHashWords(entry.m_uiHashLow, entry.m_uiHashHigh);
 }
 
+inline BsaHash FileEntryHash(const BSFileEntry& entry)
+{
+    return BsaHashWords((unsigned(entry.cFirst) << 24) | (unsigned(entry.cLength) << 16) |
+                        (unsigned(entry.cSecondToLast) << 8) | entry.cLast, entry.uiCRC);
+}
+
 struct ArchiveIndexLock {
     explicit ArchiveIndexLock(Archive& archive) : section(archive.m_kLock.m_kCriticalSection)
     {
@@ -45,7 +51,7 @@ inline bool FindArchiveRecord(Archive& archive, const BsaPath& key, unsigned& di
     if (dir == count)
         return false;
     auto& folder = archive.pDirectories[dir];
-    file = BsaFindHash(folder.m_pFiles, folder.m_uiCount, key.file, EntryHash);
+    file = BsaFindHash(folder.m_pFiles, folder.m_uiCount, key.file, FileEntryHash);
     if (file == folder.m_uiCount)
         return false;
 

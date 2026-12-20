@@ -238,7 +238,6 @@ inline void* NiPoint2::operator new[](size_t n)
 {
     return g_011f6238.Game_DoHeapAlloc(n);
 }
-extern const NiPoint3 DAT_011a9484;
 
 
 // The shared insertion declaration uses a different parameter and return signature.
@@ -328,9 +327,9 @@ unsigned int ScreenPolygonInsertion::NiScreenElementsData_Insert(unsigned short 
             for (unsigned short i = m_usMaxVQuantity; i < usNewMaxVertices; i++)
             {
                 PointStorage a;
-                a.x = -DAT_011a9484.x;
-                a.y = -DAT_011a9484.y;
-                a.z = -DAT_011a9484.z;
+                a.x = -NiPoint3::UNIT_Z.x;
+                a.y = -NiPoint3::UNIT_Z.y;
+                a.z = -NiPoint3::UNIT_Z.z;
                 m_pkNormal[i] = reinterpret_cast<NiPoint3&>(a);
             }
         }
@@ -443,7 +442,7 @@ NiScreenElementsData* __fastcall NiScreenElementsData_ctor(
     {
         data->m_pkNormal = new NiPoint3[data->m_usMaxVQuantity];
         for (unsigned short i = 0; i < data->m_usMaxVQuantity; i++)
-            data->m_pkNormal[i] = NegatePoint(DAT_011a9484);
+            data->m_pkNormal[i] = NegatePoint(NiPoint3::UNIT_Z);
     }
     else
     {
@@ -557,9 +556,9 @@ void NiScreenElementsData::SaveBinary(NiStream& kStream)
 // pdb locals: pkSED, iBytes
 bool NiScreenElementsData::IsEqual(NiObject* pkObject) const
 {
-    const NiScreenElementsData* pkOther = static_cast<const NiScreenElementsData*>(pkObject);
-    if (!const_cast<NiScreenElementsData*>(this)->NiTriShapeData::IsEqual_00a7b7e0(pkOther))
+    if (!NiTriShapeData::IsEqual(pkObject))
         return false;
+    const auto* pkOther = static_cast<const NiScreenElementsData*>(pkObject);
 
     if (m_usMaxPQuantity != pkOther->m_usMaxPQuantity || m_usPGrowBy != pkOther->m_usPGrowBy ||
         m_usPQuantity != pkOther->m_usPQuantity || m_usMaxVQuantity != pkOther->m_usMaxVQuantity ||

@@ -1,3 +1,4 @@
+#include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/SettingT.h"
 #include "../../../../include/Actor.h"
 // fallout/ai/movement/detailedactorpathhandler.cpp (73 byte-matched functions)
@@ -1719,7 +1720,6 @@ struct TopicH
 struct HighProcessVector
 {
     void Subtract(NiPoint3*);
-    void Unitize_004a0c10();
 };
 
 struct NiPoint3b
@@ -1774,7 +1774,7 @@ void FUN_009e3560_shell::UpdatePathRotation(float afDeltaT)
             deltaToTargetPoint.z = 0.0f;
         }
         NiMatrix3 rot;
-        ((HighProcessVector*)&deltaToTargetPoint)->Unitize_004a0c10();
+        deltaToTargetPoint.Unitize_004a0c10();
         BSClamp_float(deltaToTargetPoint.z, -1.0f, 1.0f);
         float fangle;
         if (deltaToTargetPoint.z >= _gModifierZero)
@@ -2124,7 +2124,7 @@ void EvaluateAvoidance(Actor* apActor, PathingRequest* apRequest, unsigned int a
 
     fTime = g_timeGlobal.GetStoredFloatValue();
     fSpeed = *g_011f2b98.Float();
-    fScaleMultiplier = kNormDir.GetLengthSquared();
+    fScaleMultiplier = kNormDir.UnitizeGetLength();
     fTravelTime = fScaleMultiplier / fTime;
     fAheadDist = fSpeed * fTravelTime;
     ((NiPoint3&)akStart) = (const NiPoint3&)*((const Actor*)apActor)->GetPos();
@@ -2167,13 +2167,13 @@ void EvaluateAvoidance(Actor* apActor, PathingRequest* apRequest, unsigned int a
                     NiPoint3 kOtherOffset = (const FUN_004b4500_ExtView&)kOtherRot * (const NiPoint3&)pAvoidActor->GetCachedMoveDelta();
                     ((NiPoint3&)kRelOffset).Subtract(kOtherOffset);
                 }
-                fOffsetLength = ((NiPoint3&)kRelOffset).GetLengthSquared();
+                fOffsetLength = ((NiPoint3&)kRelOffset).UnitizeGetLength();
                 if (fDistSq > *g_011f2b8c.Float() * *g_011f2b8c.Float())
                 {
                     NiPoint3 kToOther = (const NiPoint3&)*((const Actor*)pAvoidActor)->GetPos();
                     kToOther.Subtract(((NiPoint3&)akStart));
                     NiPoint3 kToOtherDir = kToOther;
-                    kToOtherDir.ComputeMagnitude();
+                    kToOtherDir.Unitize_004a0c10();
                     if (kToOtherDir.Dot(kNormDir) < _gModifierZero)
                         continue;
                 }
@@ -4033,7 +4033,6 @@ struct P3Update
     float Length() const;
     float Dot(const P3Update&) const;
     P3Update& operator*=(float);
-    void Normalize();
 };
 struct PointLocation
 {
@@ -4674,7 +4673,7 @@ int UpdateHandler::UpdateMovementState(float afDeltaT)
         {
             float savedZ = delta.z;
 
-            delta.Normalize();
+            FnvMath::UnitizeComponents(delta.x, delta.y, delta.z);
             delta.x *= remaining;
             delta.y *= remaining;
             delta.z = savedZ;
@@ -4952,7 +4951,7 @@ void PathAngles::GetPathAngles(float& arfHeading, float& arfLooking)
         }
         NiPoint3 direction = destination.SubtractIntoVector(*(const NiPoint3*)((const Actor*)pActor)->GetPos());
         if (((PathAngleActor*)pActor)->IsSwimming_005a2030() &&
-            direction.FUN_00457990() * 0.949999988079071 <= std::abs(direction.z))
+            direction.ComputeMagnitude() * 0.949999988079071 <= std::abs(direction.z))
         {
             angle = pActor->GetCurrentTargetDistance(false);
         }

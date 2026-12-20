@@ -1,6 +1,7 @@
 // fallout/misc/garbagecollector.cpp: GarbageCollector (22 functions)
 
 #include "../../../include/NiTMallocInterface.h"
+#include "../../../include/NiControllerTypes.h"
 #include "../../../include/NiTNewInterface.h"
 #include "../../../include/NiTArray.h"
 #include "../../../include/BGSSaveLoadGame.h"
@@ -545,11 +546,6 @@ void GarbageCollector_Add_00868660(NiAVObject* apActor3D)
     }
 }
 
-// The shared NiAVObject declares GetController, but not removal at 0x00a5c480.
-struct ControllerRemovalAdapter
-{
-    void RemoveController(NiTimeController*);
-};
 struct AnimationObject
 {
     void FreeAllIdles();
@@ -560,8 +556,6 @@ struct AnimationLoader
 {
     void ModelLoader_CancelReplacementKFList(AnimationObject*);
 };
-extern int DAT_011f36bc;
-extern int g_011f36e4;
 // @fnv 0x00868330
 // pdb: GarbageCollector::Add | GarbageCollector.obj | retail, string-set bridge, high
 // pdb params: apRef
@@ -575,12 +569,12 @@ void AddAnimationToGarbageCollector(AnimationObject* apAnim)
     NiAVObject* pRoot = apAnim->FUN_005585e0();
     if (pRoot)
     {
-        NiTimeController* controller = pRoot->GetController(reinterpret_cast<const NiRTTI*>(&DAT_011f36bc));
+        NiTimeController* controller = pRoot->GetController(&NiControllerTypes::MultiTargetTransform);
         if (controller)
-            reinterpret_cast<ControllerRemovalAdapter*>(pRoot)->RemoveController(controller);
-        controller = pRoot->GetController(reinterpret_cast<const NiRTTI*>(&g_011f36e4));
+            pRoot->RemoveController(controller);
+        controller = pRoot->GetController(&NiControllerTypes::MultiTargetTread);
         if (controller)
-            reinterpret_cast<ControllerRemovalAdapter*>(pRoot)->RemoveController(controller);
+            pRoot->RemoveController(controller);
     }
     ((AnimationLoader*)g_modelLoader)->ModelLoader_CancelReplacementKFList(apAnim);
     if (!DAT_tlsFlag || (g_BGSSaveLoadGame && g_BGSSaveLoadGame->BGSSaveLoadGame_GetSaveGameLoading()))

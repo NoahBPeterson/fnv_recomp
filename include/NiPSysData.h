@@ -2,7 +2,7 @@
 
 #include "NiParticlesData.h"
 
-class NiStream;
+struct NiStream;
 class Point3ParameterData;
 class ParticleInfo;
 

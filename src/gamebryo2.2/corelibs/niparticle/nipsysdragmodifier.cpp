@@ -111,14 +111,13 @@ NiObject* NiPSysDragModifier::CloneDragModifier(CloningProcess* kCloning)
     return pkObject;
 }
 
-extern const NiPoint3 g_UNIT_X;
 static const float s_fInfinity = 3.402823466e+38F;
 
 // @fnv 0x00c2c030
 // pdb: NiPSysDragModifier::NiPSysDragModifier | NiPSysDragModifier.obj | retail, upstream name already matches, high
 // pdb params: pcName, pkDragObj, kDragAxis, fPercentage, fRange, fFalloff
 NiPSysDragModifier::NiPSysDragModifier()
-    : m_pkDragObj(0), m_kDragDirection(g_UNIT_X), m_fDragStrength(0.05f), m_fFirstLightParameter(s_fInfinity),
+    : m_pkDragObj(0), m_kDragDirection(NiPoint3::UNIT_X), m_fDragStrength(0.05f), m_fFirstLightParameter(s_fInfinity),
       m_fSecondLightParameter(s_fInfinity)
 {}
 

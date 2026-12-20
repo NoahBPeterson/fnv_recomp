@@ -1287,7 +1287,7 @@ bool xCaster::CameraCaster_KeepOutOfCharacter(xRef* apController, const NiPoint3
         xg_player_11dea3c->FUN_008d8520()->FUN_6d4())
     {
         NiPoint3 DIFF = arPoint - *xFUN_0045bb80(xg_player_11dea3c->FUN_008d8520()->FUN_6d4());
-        if (DIFF.FUN_00457990() < *xg_11cc188.Setting_Float_00403e20())
+        if (DIFF.ComputeMagnitude() < *xg_11cc188.Setting_Float_00403e20())
             RESULT = true;
         return RESULT;
     }

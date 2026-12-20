@@ -17,6 +17,7 @@ public:
 
     NiD3DDefaultShader();
     virtual ~NiD3DDefaultShader();
+    const NiRTTI* GetRTTI() const override;
 
     NiD3DDefaultShader& operator=(const NiD3DDefaultShader&);
     static void __cdecl SetShaderName(const char*);

@@ -7,6 +7,7 @@
 // produce (ebp frame in an /O2 unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
 #include "lighting30shader_lighting30_factory_types.h"
 #include "lighting30shader_packet.h"
+#include "../../include/NiCameraOrigin.h"
 #include <string.h>
 
 struct S00bbe6b0_Mat
@@ -66,9 +67,6 @@ struct S00bbe6b0_Cam
     int unk00;
 };
 
-extern float DAT_011f474c;
-extern float DAT_011f4750;
-extern float DAT_011f4754;
 
 void NiD3DUtility_GetD3DFromNi_(S00bbe6b0_Mat* m, void* out);
 S00bbe6b0_Mat* __stdcall D3DXMatrixMultiply_00ee6de0(S00bbe6b0_Mat* out, const S00bbe6b0_Mat* a, const S00bbe6b0_Mat* b);
@@ -115,9 +113,9 @@ void S00bbe6b0_Renderer::Lighting30Shader_SetupGeometryConstants_ObjToCubemap(S0
                 S00bbe6b0_Identity(&mat);
                 if (!apSkin)
                     NiD3DUtility_GetD3DFromNi_(&world, aWorldTransform);
-                world._41 += DAT_011f474c;
-                world._42 += DAT_011f4750;
-                world._43 += DAT_011f4754;
+                world._41 += DAT_011f474c.x;
+                world._42 += DAT_011f474c.y;
+                world._43 += DAT_011f474c.z;
                 D3DXMatrixMultiply_00ee6de0(&res, &world, &(auiCurrentPass - 0x1c4 <= 3 ? pair->first : pair->second)->world);
                 mat = res;
                 D3DXMatrixTranspose_00ee6dd4(&mat, &mat);

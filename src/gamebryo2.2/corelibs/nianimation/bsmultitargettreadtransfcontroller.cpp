@@ -1,6 +1,7 @@
 // gamebryo2.2/corelibs/nianimation/bsmultitargettreadtransfcontroller.cpp: Holder, BSMultiTargetTreadTransfController, TreadController (20 functions)
 
 #include "bsmultitargettreadtransfcontroller_decls.h"
+#include "../../../../include/NiControllerTypes.h"
 #include "../../../../include/NiQuaternion.h"
 #include "../../../../include/NiQuatTransform.h"
 #include <string.h>
@@ -18,18 +19,11 @@ GlobalObject_00a2e180::GlobalObject_00a2e180()
         NiStaticDataManager_AddLibrary(&DAT_00a2d8a0, &DAT_00a2de70);
 }
 
-struct FUN_00a35950_shell : public BSMultiTargetTreadTransfController
-{
-    void* BSMultiTargetTreadTransfController_GetRTTI();
-};
-
-extern int g_011f36e4;
-
 // @fnv 0x00a35950
 // src: COMMUNITY 0x00a35950
-void* FUN_00a35950_shell::BSMultiTargetTreadTransfController_GetRTTI()
+const NiRTTI* BSMultiTargetTreadTransfController::GetRTTI() const
 {
-    return &g_011f36e4;
+    return &NiControllerTypes::MultiTargetTread;
 }
 
 struct FUN_00a35e90_shell : public BSMultiTargetTreadTransfController
@@ -349,7 +343,6 @@ struct TreadInterpolator : NiInterpController
 struct TreadController
 {
     TreadInterpolator* __thiscall CreateInterpolator(unsigned int kCloning);
-    void __thiscall BSMultiTargetTreadTransfController_CopyMembers(TreadInterpolator* pkDest, unsigned int kCloning);
 };
 
 // @fnv 0x00a35a10
@@ -375,7 +368,7 @@ TreadInterpolator* TreadController::CreateInterpolator(unsigned int kCloning)
     {
         interp = 0;
     }
-    BSMultiTargetTreadTransfController_CopyMembers(interp, kCloning);
+    reinterpret_cast<NiInterpController*>(this)->CopyMemberData(interp, *reinterpret_cast<CloningProcess*>(kCloning));
     return interp;
 }
 

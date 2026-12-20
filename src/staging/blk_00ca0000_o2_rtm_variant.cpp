@@ -2,6 +2,7 @@ extern int DAT_0102016c;
 extern int DAT_010c8914;
 
 #include "../../include/BSSimpleArray.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/NiTArray.h"
 // staging/blk_00ca0000_o2_rtm_variant.cpp: QuaternionLocal_00cb2ca0, AryType, RayCaster_rc1c, VelocityController and more (19 functions)
 #include <xmmintrin.h>
@@ -5143,7 +5144,6 @@ struct FUN_00cb89c0_cls
     void AppendGlobalReference(SArr046* arr);
 };
 struct CpuOpaque;
-extern CpuOpaque DAT_012683f4;
 CpuOpaque* __cdecl bhkForceController_GetRTTI();
 void __cdecl FUN_00a7b3d0();
 void __cdecl bhkExtraData_IsEqual();
@@ -9015,7 +9015,6 @@ void VelocityController::bhkForceController_ApplyForce()
 #include <xmmintrin.h>
 class NiRTTI;
 class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_012683f4;
 extern GlobalObjectO2_00a7b610 g_012043f8;
 extern double DAT_0101de30;
 extern const float g_011c56fc_arg1;
@@ -9195,7 +9194,7 @@ void __cdecl bhkForceController_TestForce(NiAVObject* apObject, const void* arFo
     NiAVObject* pObj = apSpot;
     if (pObj == 0)
         pObj = apObject;
-    NiTimeController* pCtl = pObj->GetController((const NiRTTI*)&g_012683f4);
+    NiTimeController* pCtl = pObj->GetController(&NiControllerTypes::Force);
     if (pCtl == 0)
     {
         pCtl = new ForceControllerStorage();
@@ -12791,7 +12790,6 @@ extern float DAT_011b1d3c;
 extern float DAT_01015f5c;
 extern void* DAT_010c8a2c;
 class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_012683f4;
 extern GlobalObjectO2_00a7b610 g_012043f8;
 extern "C" float __fastcall FUN_0062ab20(void* p);
 extern void __fastcall FUN_00a6d220(void* p);
@@ -12927,7 +12925,6 @@ struct MyHost
     int unk14;
     int unk18;
     DynCastHelper* unk1c;
-    bhkForceController* NiObjectNET_GetController(const MyRTTI* rtti) const;
 };
 class bhkForceController : public NiTimeController
 {
@@ -12965,7 +12962,8 @@ class bhkForceController : public NiTimeController
 void __cdecl bhkForceController_TestForce2(MyHost* apObject, const LocalM128* arForce, float afEndTime)
 {
     TlsGuard_t guard;
-    bhkForceController* controller = apObject->NiObjectNET_GetController((const MyRTTI*)&g_012683f4);
+    auto* controller = reinterpret_cast<bhkForceController*>(
+        reinterpret_cast<NiAVObject*>(apObject)->GetController(&NiControllerTypes::Force));
     if (!controller)
     {
         controller = new bhkForceController();

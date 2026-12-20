@@ -1,9 +1,61 @@
-// bsshader/imagespaceshaderparam.cpp: ImageSpaceShaderParam (9 functions)
+#define FNV64_NITARRAY_INLINE_BODIES
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include <cstring>
 #include "NiRefObject_inline.h"
 
 #include "imagespaceshaderparam_decls.h"
 #include "imagespaceshaderparam_types_NiD3DShaderConstantMap.h"
 #include "imagespaceshaderparam_types_ImageSpaceShaderParam.h"
+#include "../../include/NiTexture.h"
+#include "../../include/NiTMapStorage.inl"
+#include "fnv_native_tes_array.inl"
+
+// The derived declarations hide NiRefObject's members. The PC smart-pointer
+// destructors use its atomic decrement and virtual DeleteThis slot.
+inline void NiD3DShaderConstantMap::IncRefCount() { NiRefObject::IncRefCount(); }
+inline void NiD3DShaderConstantMap::DecRefCount() { NiRefObject::DecRefCount(); }
+inline void NiTexture::IncRefCount() { NiRefObject::IncRefCount(); }
+inline void NiTexture::DecRefCount() { NiRefObject::DecRefCount(); }
+
+// The texture array owns smart pointers. Unlike the primitive arrays its
+// storage needs array construction and reverse destruction (00B8A94A).
+template <>
+NiPointer<NiTexture>* NiTNewInterface<NiPointer<NiTexture>>::Allocate(unsigned count)
+{
+    return new NiPointer<NiTexture>[count];
+}
+
+template <>
+void NiTNewInterface<NiPointer<NiTexture>>::Deallocate(NiPointer<NiTexture>* items)
+{
+    delete[] items;
+}
+
+// @fnv 0x004eba20
+ImageSpaceEffectParam::ImageSpaceEffectParam()
+    : m_kTextureTypes(0, 1), m_kFilterModes(0, 1)
+{}
+
+// @fnv 0x004eba90
+ImageSpaceEffectParam::~ImageSpaceEffectParam() = default;
+
+// @fnv 0x00b8a9e0
+ImageSpaceShaderParam::ImageSpaceShaderParam()
+    : m_eShaderFilterMode(NiTexturingProperty::FILTER_NEAREST),
+      m_eClearFlags(NiRenderer::CLEAR_NONE),
+      m_eTextureClampMode(0.0f, 0.0f, 0.0f, 0.0f),
+      m_pfVertexShaderConstants(nullptr), m_iVertexShaderConstantCount(0),
+      m_pfPixelShaderConstants(nullptr), m_iPixelShaderConstantCount(0),
+      m_kShaderTextures(0, 1), m_kTextureFilterModes(0, 1), m_kRenderStateMap(37)
+{
+    std::memset(m_bTextureFlags, 0, sizeof(m_bTextureFlags));
+}
+
+// @fnv 0x00b8a8e0
+ImageSpaceShaderParam::~ImageSpaceShaderParam()
+{
+    ClearConstantGroups();
+}
 
 // Releases and reallocates the vertex and pixel constant arrays, then registers them with two new NiD3DShaderConstantMap objects.
 // @fnv 0x00b8ab10
@@ -86,11 +138,11 @@ void ImageSpaceShaderParam::ClearConstantGroups()
     }
 }
 
-// Copies size bytes from data into the parameter buffer at offset index*4.
+// The starting slot is in vectors, but the length is in bytes.
 // @fnv 0x00b8a8b0
-void ImageSpaceShaderParam::CopyParamData(int index, const float* data, unsigned int size)
+void ImageSpaceShaderParam::CopyParamData(int index, const float* data, unsigned int byteCount)
 {
-    fnv_zlib_memcpy(m_pfPixelShaderConstants + index * 4, data, size);
+    std::memmove(m_pfPixelShaderConstants + index * 4, data, byteCount);
 }
 
 // @fnv 0x00b8a7c0
@@ -100,54 +152,27 @@ void ImageSpaceShaderParam::SetBlurClearMode()
     m_eClearFlags = DAT_011f9440 ? NiRenderer::CLEAR_ALL : NiRenderer::CLEAR_NONE;
 }
 
-// View of ImageSpaceShaderParam: +0x3C is m_pfVertexShaderConstants (the first three vectors are reserved).
-struct ImageSpaceVertexConstantsView
-{
-    char _0[0x3C];
-    float* _pf;
-    void SetFloat4At(int aiIndex, float f0, float f1, float f2, float f3);
-};
-// Writes four floats f0..f3 into the float array at offset aiIndex*4+12.
+// AllocateShaderConstants reserves the first three vertex rows.
 // @fnv 0x00b8a760
-void ImageSpaceVertexConstantsView::SetFloat4At(int aiIndex, float f0, float f1, float f2, float f3)
+void ImageSpaceShaderParam::SetVertexConstantVector4(int index, float x, float y, float z, float w)
 {
-    int idx = aiIndex * 4 + 12;
-    _pf[idx] = f0;
-    _pf[idx + 1] = f1;
-    _pf[idx + 2] = f2;
-    _pf[idx + 3] = f3;
+    float* row = m_pfVertexShaderConstants + (index + 3) * 4;
+    row[0] = x;
+    row[1] = y;
+    row[2] = z;
+    row[3] = w;
 }
 
-struct FUN_00b8a860_shell
-{
-    char _pad[0x44];
-    float* m_44;
-    void SetEntry(int idx, float* src);
-};
-// Copies the four floats from src into the float array at m_44 at the slot given by idx.
 // @fnv 0x00b8a860
-void FUN_00b8a860_shell::SetEntry(int aiIndex, float* apSource)
+void ImageSpaceShaderParam::SetShaderConstantVector4(int index, const float* values)
 {
-    float fSrc1 = apSource[1];
-    float fSrc2 = apSource[2];
-    float fSrc3 = apSource[3];
-    int iOffset = aiIndex * 4;
-    float* pDest = m_44;
-    pDest[iOffset] = apSource[0];
-    pDest[iOffset + 1] = fSrc1;
-    pDest[iOffset + 2] = fSrc2;
-    pDest[iOffset + 3] = fSrc3;
+    // Read the entire input before writing: it can overlap the destination.
+    SetShaderConstantVector4(index, values[0], values[1], values[2], values[3]);
 }
-
-struct ShaderConstants_4e30
-{
-    void SetReferenceVector(int idx, float f0, float f1, float f2, float f3);
-    void SetEntry(int idx, float* src);
-};
 
 struct ShaderParamOwner_4e30
 {
-    ShaderConstants_4e30* pShader;
+    ImageSpaceShaderParam* pShader;
 };
 
 struct PointData_4e30
@@ -231,36 +256,36 @@ struct ShaderPass_4e30
 // pdb locals: ffade, pparam, ftint, fbright, fenables
 bool ShaderPass_4e30::ImageSpaceEffectCinematic_UpdateParams(int pParam)
 {
-    ShaderConstants_4e30* pShader = pOwner->pShader;
+    ImageSpaceShaderParam* pShader = pOwner->pShader;
     float fRadius;
-    ParamColor_4e30 kParam1;
-    ParamColor_4e30 kParam3 = kColor;
-    ParamColor_4e30 kParam2;
+    float kParam1[4];
+    float kParam3[4] = { kColor.r, kColor.g, kColor.b, kColor.a };
+    float kParam2[4];
     if (bUsePoint)
     {
         fRadius = MaxF_4e30(pPoint->radius, apTargetLight->radius);
-        kParam1.r = pPoint->x;
-        kParam1.g = pPoint->y;
-        kParam1.b = pPoint->z;
-        kParam1.a = 1.0f;
-        kParam3.b = 1.0f;
-        kParam3.a = 1.0f;
+        kParam1[0] = pPoint->x;
+        kParam1[1] = pPoint->y;
+        kParam1[2] = pPoint->z;
+        kParam1[3] = 1.0f;
+        kParam3[2] = 1.0f;
+        kParam3[3] = 1.0f;
     }
     else
     {
         fRadius = apTargetLight->radius;
-        kParam1.r = apTargetLight->r;
-        kParam1.g = apTargetLight->g;
-        kParam1.b = apTargetLight->b;
-        kParam1.a = apTargetLight->a;
+        kParam1[0] = apTargetLight->r;
+        kParam1[1] = apTargetLight->g;
+        kParam1[2] = apTargetLight->b;
+        kParam1[3] = apTargetLight->a;
     }
-    kParam2.r = apTargetLight->p20;
-    kParam2.g = apTargetLight->p24;
-    kParam2.b = apTargetLight->p28;
-    kParam2.a = apTargetLight->p2C;
-    pShader->SetReferenceVector(0, apTargetLight->x, apTargetLight->y, apTargetLight->z, fRadius);
-    pShader->SetEntry(1, &kParam1.r);
-    pShader->SetEntry(2, &kParam2.r);
-    pShader->SetEntry(3, &kParam3.r);
+    kParam2[0] = apTargetLight->p20;
+    kParam2[1] = apTargetLight->p24;
+    kParam2[2] = apTargetLight->p28;
+    kParam2[3] = apTargetLight->p2C;
+    pShader->SetShaderConstantVector4(0, apTargetLight->x, apTargetLight->y, apTargetLight->z, fRadius);
+    pShader->SetShaderConstantVector4(1, kParam1);
+    pShader->SetShaderConstantVector4(2, kParam2);
+    pShader->SetShaderConstantVector4(3, kParam3);
     return false;
 }

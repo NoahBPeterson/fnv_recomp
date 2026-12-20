@@ -1612,7 +1612,7 @@ void Projectile::PlayerCharacter_UpdateMouseSpring(int afTimeDelta)
         if (dir.z < DAT_01012060)
         {
             step.z = 0.0f;
-            float horiz = step.FUN_00457910();
+            float horiz = step.UnitizeGetLength();
             float range = ClampF(pick->GetRange()) + fnv_00960520::DAT_01020998;
             if (horiz < range)
             {

@@ -2,10 +2,26 @@
 // src/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/niviewerstrings.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 #include "NiViewerStrings.h"
+#include "NiColor.h"
+#include "NiColorA.h"
+#include "NiAlphaProperty.h"
 #include "NiShadeProperty.h"
 #include "NiRTTI.h"
 #include "fnv_startup_scene.h"
 #include "fnv_native_viewer_strings.inl"
+
+// PC viewer allocation sizes include the terminator, as in the scalar viewers.
+// @fnv 0x00a696c0
+char* NiColor::GetViewerString(const char* prefix) const
+{
+    return FormatViewerText(prefix, 0x22, "%s = (%5.3f,%5.3f,%5.3f)", r, g, b);
+}
+
+// @fnv 0x00a69720
+char* NiColorA::GetViewerString(const char* prefix) const
+{
+    return FormatViewerText(prefix, 0x24, "%s = (%5.3f,%5.3f,%5.3f,%5.3f)", r, g, b, a);
+}
 
 // The PC's viewer chain is base-first. Use each class's own descriptor,
 // not the dynamic type of the object being inspected.
@@ -30,6 +46,45 @@ void NiShadeProperty::GetViewerStrings(NiViewerStringsArray* strings)
     NiProperty::GetViewerStrings(strings);
     AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
     AppendViewerString(*strings, NiGetViewerString("m_bSmooth", (m_uFlags & 1) != 0));
+}
+
+// @fnv 0x00a5cb90
+char* GetAlphaBlendFuncName(const char* prefix, int mode)
+{
+    static const char* const names[] = {
+        "ALPHA_ONE", "ALPHA_ZERO", "ALPHA_SRCCOLOR", "ALPHA_INVSRCCOLOR",
+        "ALPHA_DESTCOLOR", "ALPHA_INVDESTCOLOR", "ALPHA_SRCALPHA", "ALPHA_INVSRCALPHA",
+        "ALPHA_DESTALPHA", "ALPHA_INVDESTALPHA", "ALPHA_SRCALPHASAT"
+    };
+    const auto index = static_cast<unsigned>(mode);
+    return FormatViewerText(prefix, 0x16, "%s = %s",
+                            index < sizeof(names) / sizeof(*names) ? names[index] : "UNKNOWN!!!");
+}
+
+// @fnv 0x00a5cd00
+char* FormatTestCondition(const char* prefix, int mode)
+{
+    static const char* const names[] = {
+        "TEST_ALWAYS", "TEST_LESS", "TEST_EQUAL", "TEST_LESSEQUAL",
+        "TEST_GREATER", "TEST_NOTEQUAL", "TEST_GREATEREQUAL", "TEST_NEVER"
+    };
+    const auto index = static_cast<unsigned>(mode);
+    return FormatViewerText(prefix, 0x16, "%s = %s",
+                            index < sizeof(names) / sizeof(*names) ? names[index] : "UNKNOWN!!!");
+}
+
+// @fnv 0x00a5d080
+void NiAlphaProperty::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiProperty::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString("m_bAlpha", (m_uFlags & 1) != 0));
+    AppendViewerString(*strings, GetAlphaBlendFuncName("m_eSrcBlend", (m_uFlags >> 1) & 15));
+    AppendViewerString(*strings, GetAlphaBlendFuncName("m_eDestBlend", (m_uFlags >> 5) & 15));
+    AppendViewerString(*strings, NiGetViewerString("m_bAlphaTest", (m_uFlags & 0x200) != 0));
+    AppendViewerString(*strings, FormatTestCondition("m_eTestMode", (m_uFlags >> 10) & 7));
+    AppendViewerString(*strings, NiGetViewerString_00a7d410("m_ucTestRef", m_ucAlphaTestRef));
+    AppendViewerString(*strings, NiGetViewerString("m_bNoSorter", (m_uFlags & 0x2000) != 0));
 }
 
 // @fnv 0x00a7d330

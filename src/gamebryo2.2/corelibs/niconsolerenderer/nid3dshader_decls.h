@@ -1,6 +1,7 @@
 
 #include "NiFixedString.h"
-extern int DAT_0126f74c;
+class NiD3DPass;
+extern NiD3DPass* DAT_0126f74c;
 extern char* DAT_0126f750;
 extern void (*DAT_0126f738)();
 extern void (*DAT_0126f73c)();

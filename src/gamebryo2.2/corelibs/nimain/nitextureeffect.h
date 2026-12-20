@@ -19,13 +19,6 @@ extern "C" __declspec(dllimport) LONG __stdcall InterlockedDecrement(LONG volati
 
 extern NiFixedString EmptyFS;
 
-// Explicit in-place call to the NiPlane constructor entry (0x00a69970); a
-// placement new expression changes instruction scheduling in 0x00a92710.
-struct PlaneInitializer : NiPlane
-{
-    void Initialize(float* normal, float constant);
-};
-
 // The shared NiTextureEffect header is not available yet; retain its local layout.
 // pdb: class NiTextureEffect, size 0x1b0 (here 0x15c), bases: NiDynamicEffect, 12 members
 class NiTextureEffect : public NiDynamicEffect
@@ -52,8 +45,8 @@ class NiTextureEffect : public NiDynamicEffect
     int m_134;
     unsigned char m_138;
     unsigned char m_auiShapeKeys[3];
-    PlaneInitializer m_sub1;
-    PlaneInitializer m_sub2;
+    NiPlane m_sub1;
+    NiPlane m_sub2;
 
   protected:
     static NiFixedString ms_kTextureEffectNames[4];

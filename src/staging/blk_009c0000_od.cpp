@@ -1,3 +1,4 @@
+#include "../../include/NiPoint3Unitize.h"
 
 // src/staging/blk_009c0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
@@ -2535,7 +2536,6 @@ struct ImpPoint
     ImpPoint(float afX, float afY, float afZ);
     ImpPoint SubtractIntoVector(const ImpPoint& arOther) const;
     float FUN_00457990() const;
-    void Unitize_004a0c10();
     float DotProduct(const ImpPoint& arOther) const;
 };
 
@@ -3132,7 +3132,7 @@ void ImpProjectile::ApplyImpact(ImpTarget* apTarget, ImpPoint* apPos, ImpPoint* 
             if (m_pDecalData)
             {
                 ImpPoint kNormal = *apNormal;
-                kNormal.Unitize_004a0c10();
+                FnvMath::UnitizeComponents(kNormal.x, kNormal.y, kNormal.z);
                 ImpPoint kPosOut = *apPos;
                 if (m_fLifetime == 0.0)
                     m_fLifetime = FUN_00476b70(pImpactTmp->BGSImpactData_GetDecalMinWidth(), pImpactTmp->BGSImpactData_GetDecalMaxWidth());
@@ -3241,24 +3241,24 @@ void ImpProjectile::ApplyImpact(ImpTarget* apTarget, ImpPoint* apPos, ImpPoint* 
                     {
                     case 0:
                         kWorldPosition = *apNormal;
-                        kWorldPosition.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
                         break;
                     case 1:
                         kWorldPosition = kRotationBasis.GetNegatedVector();
-                        kWorldPosition.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
                         break;
                     case 2: {
                         ImpPoint kForward = kRotationBasis.GetNegatedVector();
-                        kForward.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(kForward.x, kForward.y, kForward.z);
                         ImpPoint kSurface = *apNormal;
-                        kSurface.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(kSurface.x, kSurface.y, kSurface.z);
                         kWorldPosition =
                             FUN_004a3760(2.0 * kSurface.DotProduct(kForward), kSurface).SubtractIntoVector(kForward);
                         break;
                     }
                     default:
                         kWorldPosition = *apNormal;
-                        kWorldPosition.Unitize_004a0c10();
+                        FnvMath::UnitizeComponents(kWorldPosition.x, kWorldPosition.y, kWorldPosition.z);
                     }
                     BSTempEffectParticle_Spawn(FUN_008d6f30(), pImpactTmp->GetEndKeyTime_00508100(), pTexture, kWorldPosition, *apPos, 1.0f, 7,
                                  0);

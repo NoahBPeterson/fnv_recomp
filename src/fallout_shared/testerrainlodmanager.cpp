@@ -5,6 +5,7 @@
 #include "../../include/AutoMemContext.h"
 #include "../../include/AutoMemHelper.h"
 #include "../../include/NiPoint3.h"
+#include "../../include/TerrainLODGrass.h"
 #include "../../include/NiAdditionalGeometryData.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiAVObject.h"
@@ -171,7 +172,7 @@ void UpdateTerrainLODMaxRange()
     DAT_011ca438 = new NiNode(0);
     DAT_011ca438->SetName(*FixedStrings_GetGrass());
     pbasenode->ReplaceNthObject(6, DAT_011ca438);
-    DAT_011ca438->UpdateSceneObject();
+    DAT_011ca438->NiAVObject::UpdateProperties();
     DAT_011ca430 = true;
 }
 }  // namespace fnv_0057cf00
@@ -297,7 +298,6 @@ struct TerrainNode
     void AssignFixedString(FixedName*);
     void FUN_00b5d9f0(TerrainNode*, int);
     void NiAVObject_Update(UpdateData*);
-    void UpdateProperties();
 };
 struct Cell
 {
@@ -394,7 +394,7 @@ void TESTerrainLODManager_UpdateGrass(NiPoint3 position, NiPoint3 direction, flo
     {
         UpdateData update(0, false, false);
         DAT_011ca438->NiAVObject_Update(&update);
-        DAT_011ca438->UpdateProperties();
+        reinterpret_cast<NiAVObject*>(DAT_011ca438)->UpdateProperties();
     }
 }
 }

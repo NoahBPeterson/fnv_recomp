@@ -19,10 +19,12 @@ UNITS = {
         'void NiD3DTextureStageGroup_InitializePools(', 'void StageStatePool::Grow(',
         'BeamTextureState* AllocatePoolItem(', 'void BeamTextureState::ClearStageStates(',
         'void BeamTextureState::ClearSamplerStates(', 'void NiD3DTextureStageGroup_ShutdownPools('),
+    'src/gamebryo2.2/corelibs/niconsolerenderer/nid3dpass_noehsc_variant.cpp': (
+        'StageReturn* CreateStageArray(',),
     'src/gamebryo2.2/corelibs/niconsolerenderer/nid3dpass.cpp': (
         'StageReturn::StageReturn(', 'BeamStage::~BeamStage(', 'void ResetAndRegister(BeamTextureState*'),
     'src/unmapped/nitarray.cpp': (
-        'struct RefHolder\n{', 'void BeamStage::ReleaseConstant(', 'void StageReturn::ReturnToPool(',
+        'void BeamStage::ReleaseConstant(', 'void StageReturn::ReturnToPool(',
         'void BeamStage::ReturnToPool('),
 }
 

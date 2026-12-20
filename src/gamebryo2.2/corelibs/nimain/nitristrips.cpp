@@ -1,96 +1,54 @@
-// gamebryo2.2/corelibs/nimain/nitristrips.cpp: NiTriStrips (10 functions)
-
-#include "../../../../include/NiDX9Renderer.h"
+#include "../../../../include/NiStream.h"
 #include "../../../../include/NiParticleMeshes.h"
 #include "../../../../include/NiRenderer.h"
-#include "../../../../include/StrArr.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiGeometry.h"
 #include "../../../../include/NiTriStrips.h"
-extern unsigned int DAT_0109ed94;
+#include "../../../../include/NiTriStripsData.h"
+#include "NiGeometryRTTI.h"
+#include "NiViewerStrings.h"
 
-// The shared base has no default constructor declaration.
 // @fnv 0x00a89740
-// pdb: NiTriBasedGeom::NiTriBasedGeom | NiTriBasedGeom.obj | retail, call graph, medium
-// pdb params: pkModelData
-__declspec(noinline) NiTriBasedGeom* __fastcall InitTriBasedGeom(NiTriBasedGeom* self, void*)
+NiTriBasedGeom::NiTriBasedGeom() throw() = default;
+
+NiTriStrips::NiTriStrips() throw() = default;
+NiTriStrips::~NiTriStrips() throw() = default;
+
+// @fnv 0x00a71c40
+NiTriStrips::NiTriStrips(unsigned short vertices, NiPoint3* positions, NiPoint3* normals, NiColorA* colors,
+                         NiPoint2* textures, unsigned short textureSets, NiGeometryData__DataFlags flags,
+                         unsigned short triangles, unsigned short strips, unsigned short* lengths, unsigned short* indices)
+    : NiTriBasedGeom(new NiTriStripsData(vertices, positions, normals, colors, textures, textureSets,
+                                         flags, triangles, strips, lengths, indices))
+{}
+
+// @fnv 0x00a71cc0
+NiTriStrips::NiTriStrips(NiTriStripsData* modelData) : NiTriBasedGeom(modelData)
+{}
+
+// @fnv 0x00a71ce0
+NiObject* NiTriStrips::CreateObject()
 {
-    self->NiGeometry::NiGeometry();
-    *reinterpret_cast<unsigned int**>(self) = &DAT_0109ed94;
-    return self;
+    return new NiTriStrips;
 }
 
-struct _FakeTriData
-{
-    char pad[0x1c];
-    NiPoint3* m_pkVertex;
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void GetTriangleVertexIndices(unsigned short, unsigned short&, unsigned short&, unsigned short&);
-};
-
 // @fnv 0x00a71e00
-void __fastcall GetTriangleVertices(NiTriStrips* self, void*, unsigned short m_usTriangleID,
-                                    NiPoint3** pkP0, NiPoint3** pkP1, NiPoint3** pkP2)
+void NiTriStrips::GetTrianglePoints(unsigned short triangle, NiPoint3** pkP0, NiPoint3** pkP1, NiPoint3** pkP2)
 {
-    _FakeTriData* pkModelData = reinterpret_cast<_FakeTriData*>(self->m_spModelData.m_pObject);
+    NiTriBasedGeomData* pkModelData = static_cast<NiTriBasedGeomData*>(m_spModelData.m_pObject);
     NiPoint3* pkVertex = pkModelData->m_pkVertex;
     unsigned short usIndex0, usIndex1, usIndex2;
-    pkModelData->GetTriangleVertexIndices(m_usTriangleID, usIndex0, usIndex1, usIndex2);
+    pkModelData->GetTriangleIndices(triangle, &usIndex0, &usIndex1, &usIndex2);
     *pkP0 = &pkVertex[usIndex0];
     *pkP1 = &pkVertex[usIndex1];
     *pkP2 = &pkVertex[usIndex2];
 }
 
-extern char const* const g_012024b8_arg1;
-
 // @fnv 0x00a71d20
-// src: COMMUNITY 0x00a71d20
-char const* const* __cdecl NiTriStrips_GetRTTI()
+const NiRTTI* NiTriStrips::GetRTTI() const
 {
-    return &g_012024b8_arg1;
+    return &NiGeometryTypes::NiTriStrips;
 }
 
 // Allocates 0xc4 bytes, constructs a NiGeometry in place, sets its vtable to NiParticleMeshes::vftable, and returns the pointer or 0 on failure.
@@ -111,70 +69,53 @@ void* __cdecl NiParticles_CreateObject()
     return 0;
 }
 
-// Calls FUN_00a80610, then if the renderer's field at 0x200 is 1 or 2 and the byte at 0x208 is 1, invokes virtual slot 110 with this.
-// @fnv 0x00a71d70
-void __fastcall RenderTriStrips(NiTriStrips* self, void*, NiRenderer* apkRenderer)
+namespace {
+// The PC renderer's strip submission slots lie beyond the declared
+// NiRenderer interface. Both take a single strip object in addition to this.
+void SubmitStrips(NiRenderer* renderer, NiTriStrips* strips, unsigned slot)
 {
-    self->NiGeometry::RenderImmediate(apkRenderer);
-    int i = apkRenderer->m_eFrameState;
-    if ((i == 1 || i == 2) && apkRenderer->m_bRenderTargetGroupActive == 1)
-    {
-        void** vtbl = *(void***)apkRenderer;
-        ((void(__thiscall*)(NiRenderer*, void*))vtbl[110])(apkRenderer, self);
-    }
+    const int state = renderer->m_eFrameState;
+    if ((state != 1 && state != 2) || !renderer->m_bRenderTargetGroupActive)
+        return;
+    using DrawStrips = void (__thiscall*)(NiRenderer*, NiTriStrips*);
+    const auto* table = *reinterpret_cast<DrawStrips* const*>(renderer);
+    table[slot](renderer, strips);
 }
-
-char* _FUN_00a7d330(char const*);
-// Calls the base handler, then appends the string returned by _FUN_00a7d330 to pkStrings, growing it by m_usGrowBy when m_usSize has reached m_usMaxSize.
-// @fnv 0x00a71e70
-void __fastcall AppendString(NiTriStrips* self, void*, StrArr* pkStrings)
-{
-    self->NiTriBasedGeom::GetViewerStrings(reinterpret_cast<NiViewerStringsArray*>(pkStrings));
-    char* tmp = _FUN_00a7d330(g_012024b8_arg1);
-    unsigned int sz = pkStrings->m_usSize;
-    if (sz >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(sz + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(sz, tmp);
 }
 
 // @fnv 0x00a71d30
-void __fastcall RenderTriStripsAlt(NiTriStrips* self, void*, NiRenderer* apkRenderer)
+void NiTriStrips::RenderImmediate(NiRenderer* renderer)
 {
-    NiDX9Renderer* pkRenderer = (NiDX9Renderer*)apkRenderer;
-    self->NiGeometry::RenderImmediate(apkRenderer);
-    if ((pkRenderer->m_eFrameState == 1 || pkRenderer->m_eFrameState == 2) && pkRenderer->m_bRenderTargetGroupActive == 1)
-        ((void(__thiscall**)(NiRenderer*, void*)) * (void***)pkRenderer)[108](pkRenderer, self);
+    NiGeometry::RenderImmediate(renderer);
+    SubmitStrips(renderer, this, 108);
 }
 
-void* __cdecl Object_DispatchCommandFour(unsigned int size);
-extern "C" void* DAT_0109cd44;
-void __fastcall CopyTriStrips(NiTriStrips* self, void*, NiTriStrips* strips, int value);
+// @fnv 0x00a71d70
+void NiTriStrips::RenderWithRenderer(NiRenderer* renderer)
+{
+    NiGeometry::RenderImmediate(renderer);
+    SubmitStrips(renderer, this, 110);
+}
+
+// @fnv 0x00a71e70
+void NiTriStrips::GetViewerStrings(NiViewerStringsArray* strings)
+{
+    NiTriBasedGeom::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiGeometryTypes::NiTriStrips.m_pcName));
+}
+
 // @fnv 0x00a71db0
-NiTriStrips* __fastcall CreateTriStripsObject(NiTriStrips* self, void*, int value)
+NiObject* NiTriStrips::MakeClone(CloningProcess& process)
 {
-    NiTriStrips* strips = static_cast<NiTriStrips*>(Object_DispatchCommandFour(sizeof(NiTriStrips)));
-    if (strips)
-    {
-        reinterpret_cast<NiTriBasedGeom*(__thiscall*)(NiTriBasedGeom*)>(InitTriBasedGeom)(strips);
-        *reinterpret_cast<void**>(strips) = &DAT_0109cd44;
-    }
-    else
-    {
-        strips = 0;
-    }
-    reinterpret_cast<void(__thiscall*)(NiTriStrips*, NiTriStrips*, int)>(CopyTriStrips)(self, strips, value);
-    return strips;
+    auto* clone = new NiTriStrips;
+    NiTriBasedGeom::CopyMemberData(clone, &process);
+    return clone;
 }
-
-void __cdecl FUN_00a80400();
 
 // @fnv 0x00a9b140
-// src: XBOX_PDB 0x00a9b140
-// pdb: NiParticleMeshes::CopyMembers | NiParticleMeshes.obj | debug, upstream name already matches, high
-// pdb params: pkDest, kCloning
-void __cdecl NiParticleMeshes_CopyMembers()
+void NiTriBasedGeom::CopyMemberData(NiTriBasedGeom* dest, CloningProcess* process)
 {
-    FUN_00a80400();
+    NiGeometry::CopyMemberData(dest, process);
 }
 
 void __cdecl NiLines_LoadBinary();

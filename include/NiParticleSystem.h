@@ -5,7 +5,7 @@
 
 class NiPSysData;
 class NiPSysModifier;
-class NiStream;
+struct NiStream;
 class NiUpdateData;
 class StrArr;
 

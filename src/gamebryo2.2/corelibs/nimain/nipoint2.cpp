@@ -4,6 +4,9 @@
 #include "../../../../include/NiPoint2.h"
 #include "../../../../include/NiStream.h"
 
+// PC 011F4980: shared zero-initialized point, not two unrelated integers.
+NiPoint2 DAT_011f4980;
+
 __forceinline void NiBinaryStream::ReadFloat(float& value)
 {
     unsigned int size = 4;

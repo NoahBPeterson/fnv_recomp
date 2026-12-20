@@ -1,3 +1,4 @@
+#include "../../include/NiProperty.h"
 #include "../../include/ImageSpaceTexture.h"
 
 // src/bsshader/bsshadermanager_od_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/bsshader/bsshadermanager.cpp functions whose prologue its flags cannot
@@ -11,10 +12,11 @@
 #include "../../include/NiObject.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiTexturingProperty.h"
-#include "../../include/NiTexture.h"
+#include "../../include/BSShaderTextureDefaults.h"
 #include "../../include/NiAVObject.h"
-#include "../../include/NiSourceTexture.h"
+#include "../../include/NiSourceCubeMap.h"
 #include "../../include/ShadowSceneNode.h"
+#include "../../include/ShadowSceneGlobals.h"
 #include "../../include/SkyShaderProperty.h"
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
 extern "C" int __cdecl sprintf_s(char*, size_t, const char*, ...);
@@ -87,9 +89,7 @@ class TextureFileEntrySetter
 };
 extern "C" FileFinder* g_fileFinder;
 extern "C" bool fnv_NiStreamGetTexture(const char*, NiPointer<NiTexture>&);
-NiTexture* CreateSpawnedCubeShell(const NiFixedString&, NiRenderer*, NiTexture::TextureFormatPreferences&);
 extern NiRenderer* DAT_011f9508;
-extern NiTexture::TextureFormatPreferences DAT_011a9598;
 extern NiRTTI DAT_011f444c;
 extern const double DAT_01023128, DAT_010ad6d8;
 extern float DAT_011adcc8;
@@ -97,7 +97,6 @@ extern unsigned int DAT_011f91b8;
 extern void (*DAT_011f9f38)(), (*DAT_011f9f3c)();
 extern void (*DAT_011f9f40[16])(), (*DAT_011f9f80[16])();
 extern unsigned int (*BSShaderManager_pObjectTypeCallback)(NiAVObject*); // src: XBOX_RETAIL_PDB 0x011f91ec (old: DAT_011f91ec)
-extern ShadowSceneNode* DAT_011f91c8[4];
 #pragma intrinsic(sin, cos)
 // The shipped setter was built without optimization.
 #pragma optimize("", off)
@@ -106,7 +105,6 @@ void __cdecl BSShaderManager_SetShadowSceneNode(int idx, ShadowSceneNode* apSSN)
 
 extern ImageSpaceManager* DAT_011f91ac;
 NiTexture* GetImageSpaceTexture();
-extern "C" NiTexture* DAT_011f95ec;
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
 void __cdecl BSShaderManager_SetAccumulator(NiTexture* apAccum);
 struct PropHelper
@@ -118,7 +116,6 @@ struct PropHelper
     virtual void vfn_10();
     virtual void vfn_14();
     virtual void* vfn_18();
-    void* GetProperty(unsigned int);
     char _pad[0x9C];
     void** m_children;
     unsigned short _pad2;
@@ -143,14 +140,8 @@ extern float DAT_011f95fc;
 extern float DAT_011f9600;
 void __cdecl SetRectCenterAndHalfExtents(tagRECT* apLoadedRect);
 
-struct TGProperty;
 struct TGGeometry;
 struct TGTextureInfo;
-
-struct TGRTTI
-{
-    int unk00;
-};
 
 struct TGAVObject
 {
@@ -172,7 +163,6 @@ struct TGNode : TGAVObject
 
 struct TGGeometry : TGAVObject
 {
-    TGProperty* GetProperty(unsigned int auiType);
 };
 
 struct TGTexturingProperty
@@ -185,9 +175,6 @@ struct TGTexturingProperty
     unsigned int GetDecalMapCount();
     TGTextureInfo* GetDecalMap(unsigned int auiIndex, TGGeometry* apGeom, const char* apName, int aiArg, bool abAlpha);
 };
-
-extern TGRTTI NiTexturingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f49a4 (old: DAT_011f49a4/g_011f49a4/g_kTexturingPropertyRTTI)
-TGTexturingProperty* __cdecl TGDynamicCast(const TGRTTI* apRTTI, TGProperty* apProperty);
 
 struct TGGatherer
 {
@@ -207,17 +194,20 @@ void TGGatherer::TESDataHandler_CheckTexturesRecurse(TGAVObject* apObject, int a
         if (apObject->IsGeometry())
         {
             TGGeometry* pGeom = (TGGeometry*)apObject;
-            TGProperty* pAlpha6 = pGeom->GetProperty(3);
-            TGTexturingProperty* pTexProp2 = TGDynamicCast(&NiTexturingProperty_ms_RTTI, pGeom->GetProperty(5));
+            auto* scene = reinterpret_cast<NiAVObject*>(pGeom);
+            NiProperty* shade = scene->GetProperty(NiProperty::SHADE);
+            auto* texturing = scene->GetProperty(NiProperty::TEXTURING);
+            auto* pTexProp2 = texturing ? reinterpret_cast<TGTexturingProperty*>(
+                texturing->DynamicCast(&NiTexturingProperty::ms_RTTI)) : nullptr;
             if (pTexProp2)
             {
-                AddTexture(pTexProp2->GetDetailMap(pGeom, "Detail Map", apModel, pAlpha6 != 0));
-                AddTexture(pTexProp2->GetBumpMap(pGeom, "Bump Map", apModel, pAlpha6 != 0));
-                AddTexture(pTexProp2->GetGlowMap(pGeom, "Glow Map", apModel, pAlpha6 != 0));
-                AddTexture(pTexProp2->GetGlossMap(pGeom, "Gloss Map", apModel, pAlpha6 != 0));
-                AddTexture(pTexProp2->GetDarkMap(pGeom, "Dark Map", apModel, pAlpha6 != 0));
+                AddTexture(pTexProp2->GetDetailMap(pGeom, "Detail Map", apModel, shade != nullptr));
+                AddTexture(pTexProp2->GetBumpMap(pGeom, "Bump Map", apModel, shade != nullptr));
+                AddTexture(pTexProp2->GetGlowMap(pGeom, "Glow Map", apModel, shade != nullptr));
+                AddTexture(pTexProp2->GetGlossMap(pGeom, "Gloss Map", apModel, shade != nullptr));
+                AddTexture(pTexProp2->GetDarkMap(pGeom, "Dark Map", apModel, shade != nullptr));
                 for (unsigned int i = 0; i < pTexProp2->GetDecalMapCount(); i++)
-                    AddTexture(pTexProp2->GetDecalMap(i, pGeom, "Decal Map", apModel, pAlpha6 != 0));
+                    AddTexture(pTexProp2->GetDecalMap(i, pGeom, "Decal Map", apModel, shade != nullptr));
             }
         }
         else if (apObject && apObject->IsSceneNode())

@@ -46,7 +46,6 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(const NiPointer&
 template <class T> inline NiPointer<T>::operator T*() const { return m_pObject; }
 template <class T> inline T* NiPointer<T>::operator->() const { return m_pObject; }
 
-extern const NiColorA DAT_011a9430;
 
 class ColorAnimationKey : public NiAnimationKey
 {
@@ -74,7 +73,7 @@ bool NiColorInterpolator::Update(float fTime, NiObjectNET*, NiColorA& kValue)
     if (m_fLastTime == fTime)
     {
         kValue = m_kColorValue;
-        if (m_kColorValue.operator==(DAT_011a9430))
+        if (m_kColorValue.operator==(NiInterpolator::INVALID_COLOR))
             return false;
         return true;
     }
@@ -90,7 +89,7 @@ bool NiColorInterpolator::Update(float fTime, NiObjectNET*, NiColorA& kValue)
                 ColorAnimationKey::NiColorKey_GenInterp(fTime, pkKeys, eType, uiNumKeys, m_uiLastIdx, ucKeySize);
     }
 
-    if (m_kColorValue.operator==(DAT_011a9430))
+    if (m_kColorValue.operator==(NiInterpolator::INVALID_COLOR))
         return false;
     kValue = m_kColorValue;
     m_fLastTime = fTime;
@@ -99,10 +98,6 @@ bool NiColorInterpolator::Update(float fTime, NiObjectNET*, NiColorA& kValue)
 
 namespace fnv_00a3bd10 {
 extern int DAT_01096e14;
-extern NiColorA const DAT_011a9430;
-extern int DAT_011a9434;
-extern int DAT_011a9438;
-extern int DAT_011a943c;
 
 
 // @fnv 0x00a3bd10
@@ -112,7 +107,7 @@ NiColorInterpolator* __fastcall NiColorInterpolatorConstructor(NiColorInterpolat
 {
     reinterpret_cast<NiKeyBasedInterpolator*>(pThis)->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
     *reinterpret_cast<int**>(pThis) = &DAT_01096e14;
-    *reinterpret_cast<NiColorA*>(reinterpret_cast<char*>(pThis) + 0x0c) = DAT_011a9430;
+    pThis->m_kColorValue = NiInterpolator::INVALID_COLOR;
     *reinterpret_cast<void**>(reinterpret_cast<char*>(pThis) + 0x1c) = pkColorData;
     if (pkColorData)
     {
@@ -175,9 +170,6 @@ void NiColorInterpolator::SaveBinary(NiStream& kStream)
 }
 
 extern int DAT_01096e14;
-extern int DAT_011a9434;
-extern int DAT_011a9438;
-extern int DAT_011a943c;
 // @fnv 0x00a3c130
 // src: EXE 0x00a3c130
 // pdb: NiColorInterpolator::CreateObject | NiColorInterpolator.obj | retail, upstream name already matches, high
@@ -189,10 +181,7 @@ NiColorInterpolator* NiColorInterpolator_CreateObject()
     {
         p->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
         *(unsigned int*)p = (unsigned int)&DAT_01096e14;
-        *(unsigned int*)((char*)p + 0xc) = *(unsigned int*)&DAT_011a9430;
-        *(unsigned int*)((char*)p + 0x10) = DAT_011a9434;
-        *(unsigned int*)((char*)p + 0x14) = DAT_011a9438;
-        *(unsigned int*)((char*)p + 0x18) = DAT_011a943c;
+        p->m_kColorValue = NiInterpolator::INVALID_COLOR;
         *(unsigned int*)((char*)p + 0x1c) = 0;
         *(unsigned int*)((char*)p + 0x20) = 0;
     }
@@ -275,7 +264,7 @@ void NiColorInterpolator::Collapse()
         if (uiNumKeys == 0)
         {
             m_spColorData = 0;
-            m_kColorValue = DAT_011a9430;
+            m_kColorValue = NiInterpolator::INVALID_COLOR;
         }
         else
         {
@@ -414,7 +403,7 @@ inline void* __cdecl operator new(unsigned int, void* p) throw()
     return p;
 }
 inline NiColorInterpolator::NiColorInterpolator(NiColorData* data) throw()
-    : m_kColorValue(DAT_011a9430), m_spColorData(data), m_uiLastIdx(0)
+    : m_kColorValue(NiInterpolator::INVALID_COLOR), m_spColorData(data), m_uiLastIdx(0)
 {}
 struct ColorInterpolatorCloneSource
 {

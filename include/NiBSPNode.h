@@ -13,6 +13,7 @@ public:
     virtual void ApplyTransform(const NiMatrix3& arRotation, const NiPoint3& arPosition, bool abOnLeft);
 
     void LoadBinary_00a9a710(NiStream& stream);
+    bool IsEqual(NiObject* object) const override;
     void SaveBinary_00a9a740(NiStream& stream);
     void __thiscall UpdateWorldData_00a9a840(NiUpdateData& data);
     void __thiscall UpdateWorldPlane();

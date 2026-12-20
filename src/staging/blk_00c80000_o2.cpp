@@ -22,6 +22,7 @@ typedef union __declspec(intrin_type) __declspec(align(16)) {
 #include "../../include/MEM_CONTEXT.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/ObstacleData.h"
 #include "../../include/BSSimpleList.h"
 #include "../../include/NiMatrix3.h"
@@ -400,8 +401,7 @@ void* __thiscall FUN_00c81640_cls::FUN_00c81640(bool abFree)
     return this;
 }
 
-extern NiPoint3 DAT_011a9490;
-// Checks whether the NiPoint3 at offset 0x10 of p equals DAT_011a9490 and returns 1 if so, otherwise 0.
+// Shape sharing requires unit scale on every axis.
 // @fnv 0x00c84ec0
 // src: XBOX_PDB 0x00c84ec0
 // pdb: bhkShape::CanShare | bhkShape.obj | debug, upstream name already matches, high
@@ -409,7 +409,7 @@ extern NiPoint3 DAT_011a9490;
 int __stdcall bhkShape_CanShare(void* arCloneData)
 {
     NiPoint3* v = (NiPoint3*)((char*)arCloneData + 0x10);
-    if (v->x == DAT_011a9490.x && v->y == DAT_011a9490.y && v->z == DAT_011a9490.z)
+    if (v->x == NiPoint3::UNIT_ALL.x && v->y == NiPoint3::UNIT_ALL.y && v->z == NiPoint3::UNIT_ALL.z)
         return 1;
     return 0;
 }
@@ -8305,7 +8305,6 @@ BC88760Derived* BC88760Derived::WeaponObject_CreateClone(BC88760CloningProcess& 
     return pkClone;
 }
 
-inline NiUpdateData::NiUpdateData() : fTime(0.0f), pad1(0), pad2(0), pad3(0), pad4(0), pad5(0) {}
 
 struct FUN_00c88810_Collision
 {
@@ -8369,7 +8368,8 @@ void WeaponObject_UpdateChain(NiAVObject* apObject)
     NiAVObject* pkChain = static_cast<const NiNode*>(pkRoot)->GetObjectByName("Chain01");
     if (!pkChain)
         return;
-    apObject->Update(NiUpdateData());
+    NiUpdateData update(0.0f, false, false);
+    apObject->Update(update);
     NiNode* pkParent = pkChain->m_pkParent;
     if (!pkParent)
         return;
@@ -12056,11 +12056,6 @@ struct SourceMesh
     unsigned int unk10;
 };
 void __cdecl FUN_00458620(NiPoint3*, const FourFloatComponents*);
-// The shared NiGeometryData header does not yet declare this normals helper.
-struct GeometryData
-{
-    void EnsureNormals(bool);
-};
 void __cdecl bhkUtilFunctions_PrepareDebugGeom(NiTriShape*, unsigned int, unsigned int, unsigned int);
 struct MeshBuilder
 {
@@ -12096,7 +12091,7 @@ void MeshBuilder::BuildTriShape(unsigned int apNode, SourceMesh* apGeom, unsigne
                                                (unsigned short)triangleCount, indices);
             if (apName)
                 shape->SetName(NiFixedString(apName));
-            reinterpret_cast<GeometryData*>(shape->m_spModelData.m_pObject)->EnsureNormals(true);
+            shape->m_spModelData.m_pObject->EnsureNormals(true);
             bhkUtilFunctions_PrepareDebugGeom(shape, apNode, unk10 & 31, arDefColor);
         }
     }
@@ -16164,8 +16159,6 @@ struct TlsGuardS00c9_t
 
 struct HeldSub_t
 {
-    void* NiObjectNET_GetController(const void* key);
-    void NiObjectNET_RemoveController(void* pkControl);
 };
 
 struct S00c9ade0_Obj
@@ -16189,9 +16182,8 @@ struct S00c9ade0_Obj
     bool bhkBlendController_ClearForceController();
 };
 
-extern int DAT_012683f4;
 
-// If the high bit of m_08 is set, look up DAT_012683f4 in m_2c and call FUN_00a5c480 on the found entry, returning true on success.
+// If the high bit is set, remove the first matching force controller.
 // @fnv 0x00c9ade0
 // src: XBOX_PDB 0x00c9ade0
 // pdb: bhkBlendController::ClearForceController | bhkBlendController.obj | retail, upstream name already matches, high
@@ -16205,10 +16197,11 @@ bool S00c9ade0_Obj::bhkBlendController_ClearForceController()
     if ((flag & keep & 1) != 0)
     {
         HeldSub_t* sub = m_2c;
-        void* entry = sub->NiObjectNET_GetController(&DAT_012683f4);
+        auto* owner = reinterpret_cast<NiAVObject*>(sub);
+        auto* entry = owner->GetController(&NiControllerTypes::Force);
         if (entry)
         {
-            sub->NiObjectNET_RemoveController(entry);
+            owner->RemoveController(entry);
             result = true;
         }
     }

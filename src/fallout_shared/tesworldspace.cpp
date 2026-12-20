@@ -587,29 +587,14 @@ TESClimate* TESWorldSpace::GetClimate()
     return pClimate;
 }
 
-// Missing worldspace methods are declared in adapters without duplicated fields.
-struct WorldSpaceImageMethods : TESWorldSpace
-{
-    TESWorldSpace* GetWorldSpaceOrParentWorld();
-};
-
-// Returns field44 if set, otherwise recurses into the parent world space obtained via GetParentWorld with flag 5, or returns null.
 // @fnv 0x00586020
-// pdb: TESWorldSpace::GetUsableImageSpace | TESWorldSpace.obj | debug, object-file gap fill, medium
-// pdb locals: pimagespace
-TESWorldSpace* WorldSpaceImageMethods::GetWorldSpaceOrParentWorld()
+TESImageSpace* TESWorldSpace::GetUsableImageSpace()
 {
-    TESWorldSpace* result = reinterpret_cast<TESWorldSpace*>(pImageSpace);
-    if (!result)
-    {
-        if (GetParentWorld(static_cast<TESWorldSpace::PARENT_USE_FLAG>(5)))
-        {
-            result =
-                reinterpret_cast<WorldSpaceImageMethods*>(GetParentWorld(static_cast<TESWorldSpace::PARENT_USE_FLAG>(5)))
-                    ->GetWorldSpaceOrParentWorld();
-        }
-    }
-    return result;
+    if (pImageSpace)
+        return pImageSpace;
+    if (GetParentWorld(PU_IMAGESPACE))
+        return GetParentWorld(PU_IMAGESPACE)->GetUsableImageSpace();
+    return nullptr;
 }
 
 // Flag accessors not yet declared in the shared header.

@@ -8,8 +8,10 @@
 #include "fnv_native_nistream.h"
 #include "fnv_native_stream_bytes.h"
 
+#include "fnv_native_extra_types.h"
+
 namespace {
-const NiRTTI kExtra("NiExtraData", &NiObject::ms_RTTI);
+using FnvNif::kExtra;
 const NiRTTI kBool("NiBooleanExtraData", &kExtra);
 const NiRTTI kFloat("NiFloatExtraData", &kExtra);
 const NiRTTI kInt("NiIntegerExtraData", &kExtra);

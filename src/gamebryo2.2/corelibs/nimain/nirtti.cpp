@@ -2,6 +2,7 @@
 // NiRTTI: the Gamebryo runtime type descriptor.
 #include "layout_support.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiShaderRTTI.inl"
 
 FNV_STATIC_ASSERT(sizeof(NiRTTI) == 0x8);
 

@@ -2,7 +2,7 @@
 
 #include "NiD3DPixelShader.h"
 
-class ID3DXConstantTable;
+struct ID3DXConstantTable;
 
 // pdb: class NiD3DHLSLPixelShader, size 0x3c, bases: NiD3DPixelShader, 3 members
 class NiD3DHLSLPixelShader : public NiD3DPixelShader

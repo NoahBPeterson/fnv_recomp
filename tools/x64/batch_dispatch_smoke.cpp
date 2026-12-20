@@ -5,6 +5,8 @@
 #endif
 #include <cassert>
 #include <cstddef>
+#include <cstdarg>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -16,27 +18,64 @@
 #include "bsbatchrenderer_render_state.h"
 #include "fnv_native_allocator.h"
 #include "fnv_dx9_render_state_bridge.h"
+#include "accumulator_callbacks.h"
 
 extern MemoryManager g_memoryManager;
 #include "NiUIntMap.inl"
 struct NiProperty {};
 struct NiAlphaProperty : NiProperty { unsigned short m_uFlags = 0; };
 struct NiStencilProperty : NiProperty { unsigned short mode = 0; };
-struct BSShaderProperty : NiProperty
+struct NiShadeProperty : NiProperty { int iShaderPropertyType = 0; };
+class BSShaderProperty : public NiShadeProperty
 {
+public:
     class ShaderPassEntry;
+    class ShaderPassList;
     unsigned ulFlags[2]{};
     float fAlpha = 1, fFadeAlpha = 1;
+    int iLastRenderPassState = 0;
+    ShaderPassList* pRenderPassList = nullptr;
 };
-struct NiGeometry { struct { NiProperty* m_aspProps[7]{}; } m_PropertyState; };
-struct ShadowSceneLight;
+struct BSShaderLightingProperty : BSShaderProperty { float fForcedDarkness = 0; };
+class NiPropertyState { public: NiProperty* m_aspProps[7]{}; };
+struct TestBound { struct { float z = 0; } m_kCenter; float m_fRadius = 0; };
+struct NiAVObject
+{
+    NiPropertyState m_PropertyState;
+    TestBound world;
+    NiProperty* GetProperty(unsigned i) { return m_PropertyState.m_aspProps[i]; }
+    const TestBound& GetBoundingVolume() const { return world; }
+};
+class NiGeometry : public NiAVObject
+{
+public:
+    struct Model { TestBound m_kBound; } model;
+    struct { Model* m_pObject; } m_spModelData{&model};
+    unsigned immediate = 0;
+    void RenderImmediate(struct NiRenderer*);
+};
+struct ShadowSceneLight {};
 struct BSShaderPropertyLightSlot { ShadowSceneLight* light; };
 #include "batch_pass_bodies.inl"
 static_assert(sizeof(Pass) == 16 && offsetof(Pass, m_bIsBest) == 7, "PC pass");
+using PassList = BSShaderProperty::ShaderPassList;
+static_assert(sizeof(PassList) == 0x14 && offsetof(PassList, m_uiCount) == 0x10, "PC list");
+// Borrowed stack entries in this test are never owned by the shader.
+PassList::PassArray::PassArray(unsigned int capacity, unsigned int growBy)
+    : m_pBase(nullptr), m_usMaxSize(0), m_usSize(0), m_usESize(0), m_usGrowBy(static_cast<unsigned short>(growBy))
+{
+    assert(capacity == 0);
+}
+PassList::PassArray::~PassArray() = default;
+void PassList::PassArray::operator delete(void*) noexcept { std::abort(); }
+PassList::ShaderPassList(unsigned int capacity) : m_kRenderPasses(capacity, 3), m_uiCount(0) {}
+PassList::~ShaderPassList() = default;
 
 struct BSBatchRenderer
 {
     void* pRenderPassA = nullptr;
+    int iGroupingAlphas = 0;
+    bool bAlphaGroupZPrePass = false;
     NiTMap<unsigned, unsigned> RenderPassMap{37};
     unsigned uiRenderPassCount = 32;
     BSSimpleList<unsigned short> kActivePassIndexList;
@@ -44,16 +83,20 @@ struct BSBatchRenderer
     virtual void RenderBatches(unsigned, unsigned, bool);
     void ClearAllGroups(int);
 };
-struct BSShaderAccumulator
+class BSShaderAccumulator
 {
+public:
     bool bWaterReflection = false, bWaterRefraction = false;
+    bool bDoDepthPasses = false, bCellHasWater = false, b1stPerson = false;
+    bool bRenderDecals = false, bAccumulate = false;
+    float iCurrentWaterHeight = 0;
+    unsigned uiBatchRendererCount = 2;
     BSBatchRenderer* pBatchRenderer[2]{};
     int eRenderMode = 23;
 };
 thread_local unsigned BSBatchRendererIndex;
-static unsigned DAT_011f91d8 = 0x6000002f;
+static int DAT_011f91d8 = 0x6000002f;
 static BSShaderAccumulator accumulator;
-BSShaderAccumulator* DAT_011f95ec = &accumulator;
 static bool DAT_011f9421 = true, DAT_011f94a6 = true;
 static unsigned invalidations, finishes;
 struct Lighting30Shader { static void InvalidateShaderConstants() { ++invalidations; } };
@@ -81,7 +124,7 @@ public:
 };
 void SetCullMode(DX9RenderState* state, unsigned mode) noexcept { state->cull = mode; }
 }
-struct NiRenderer {};
+struct NiRenderer { static NiRenderer* ms_pRenderer; };
 static FnvStartup::DX9RenderState device;
 struct NiDX9Renderer : NiRenderer
 {
@@ -90,6 +133,7 @@ struct NiDX9Renderer : NiRenderer
 };
 static NiDX9Renderer renderer;
 NiRenderer* DAT_011f9508 = &renderer;
+NiRenderer* NiRenderer::ms_pRenderer = &renderer;
 
 struct Draw
 {
@@ -105,6 +149,43 @@ void BSBatchRenderer_RenderPassImmediately(Pass* pass, unsigned id, bool test, b
     draws[drawCount++] = {pass, id, device.cull, test, alphaPass, geometryStates, device.coverage};
     if (!geometryStates)
         assert(device.alpha == test);
+}
+
+// Record just the GPU-facing operations beyond the six callbacks.
+class NiShader {};
+struct ConstantRecorder { unsigned runs = 0; void ResetShaderConstantMap() { ++runs; } };
+struct NiD3DShader : NiShader
+{
+    ConstantRecorder vertex, pixel;
+    struct { ConstantRecorder* m_pObject; } m_spVertexConstantMap{&vertex}, m_spPixelConstantMap{&pixel};
+};
+struct BSShader : NiD3DShader { unsigned iShaderType = 0; };
+static BSShader effect;
+struct BSShaderManager
+{
+    static BSShaderAccumulator* GetAccumulator() { return &accumulator; }
+    static NiShader* GetShader(unsigned id) { assert(id == 1); return &effect; }
+};
+static Pass* DAT_011f91e0;
+static unsigned DAT_011f91e4;
+static bool DAT_011f91a7;
+static float DAT_011fa0d0, DAT_011a9bd0 = 0.375f;
+static unsigned resets, enabled, lightCount;
+static float darkness;
+struct FUN_00b71360_water;
+static FUN_00b71360_water* recordedLights[2];
+void ResetColorSlots(int slot) { assert(slot == 0); ++resets; }
+void ShadowLightShader_EnableConstantsForPass(unsigned id) { enabled = id; }
+void BSShaderLightingProperty_SetLight(unsigned index, FUN_00b71360_water* light, float value)
+{
+    assert(index == lightCount && index < 2);
+    recordedLights[lightCount++] = light;
+    darkness = value;
+}
+void NiGeometry::RenderImmediate(NiRenderer* target)
+{
+    assert(target == &renderer && DAT_011f91e0->m_pShaderGeometry == this);
+    ++immediate;
 }
 
 #include "batch_dispatch_bodies.inl"
@@ -177,12 +258,70 @@ static void CheckMap()
     assert(!FnvMemory::Size(buckets));
 }
 
-BB63F90PassArray* BB63F90Geometry::CreateRenderPasses(
-    int arg, unsigned flags, unsigned* count, void* mode, BSShaderAccumulator* accum, bool first)
+struct PropertyRecorder final : RegistrationProperty
 {
-    assert(arg == 42 && flags == 0x6000002f && *count == 0 && first);
-    assert(mode == reinterpret_cast<void*>(23) && accum == &accumulator);
-    return passes;
+    NiGeometry* owner = nullptr;
+    PassList* passes = nullptr;
+    PassList* extras = nullptr;
+    Pass* depth = nullptr;
+    unsigned builds = 0, entryQueries = 0;
+    bool switchToImmediate = false;
+    void Slot37() override { assert(false); }
+    void Slot38() override { assert(false); }
+    void Slot39() override { assert(false); }
+    void Slot41() override { assert(false); }
+    void Slot44() override { assert(false); }
+    void Slot45() override { assert(false); }
+    ShaderPassList* CreateRenderPasses(NiGeometry* geom, unsigned flags, unsigned short* count,
+                                       unsigned mode, BSShaderAccumulator* accum, bool first) override
+    {
+        assert(geom == owner && flags == 0x6000002f && *count == 0 && first);
+        assert(mode == 23 && accum == &accumulator);
+        ++builds;
+        return passes;
+    }
+    ShaderPassList* GetExtraCommands() override
+    {
+        if (switchToImmediate)
+            accumulator.bAccumulate = false;
+        return extras;
+    }
+    ShaderPassEntry* GetCommand(NiGeometry* geom) override { assert(owner == geom); return depth; }
+    ShaderPassList* GetEntries(NiGeometry* geom) override
+    {
+        assert(owner == geom);
+        ++entryQueries;
+        return passes;
+    }
+};
+
+struct BatchRecorder final : BSBatchRenderer
+{
+    unsigned count = 0, id = 0;
+    Pass* last = nullptr;
+    void AddPassToGroup(Pass* pass, unsigned key) override
+    {
+        last = pass;
+        id = key;
+        ++count;
+    }
+};
+static int lastSlot, lastSide, lastFlag;
+static unsigned dispatches;
+static Pass* dispatched;
+void RSGroup::DispatchToSlot(RSCommand* command, int slot, int flag)
+{
+    assert(reinterpret_cast<BSBatchRenderer*>(this) == accumulator.pBatchRenderer[BSBatchRendererIndex]);
+    dispatched = reinterpret_cast<Pass*>(command);
+    lastSlot = slot;
+    lastFlag = flag;
+    ++dispatches;
+}
+void RSGroup::SetupStage(RSCommand* command, int side)
+{
+    assert(reinterpret_cast<BSBatchRenderer*>(this) == accumulator.pBatchRenderer[BSBatchRendererIndex]);
+    dispatched = reinterpret_cast<Pass*>(command);
+    lastSide = side;
 }
 
 static void CheckSubmission()
@@ -199,19 +338,175 @@ static void CheckSubmission()
     geom.m_PropertyState.m_aspProps[3] = &shader;
     Pass skip{&geom, 0, false, 0, nullptr}, pass{&geom, 0x231, false, 0, nullptr};
     Pass* items[]{&skip, &pass};
-    BB63F90PassArray list{};
+    PassList list(0);
     list.m_uiCount = 2;
-    list.m_ppkPasses = items;
-    BB63F90Geometry source{};
-    source.passes = nullptr;
-    assert(AccumulateRenderPasses(&accumulator, 42, 0, &source));
+    list.m_kRenderPasses.m_pBase = items;
+    PropertyRecorder source{};
+    source.owner = &geom;
+    RegisterShaderObject* submit = AccumulateRenderPasses;
+    assert(submit(&accumulator, &geom, &geom.m_PropertyState, &source, &effect));
     assert(!group.ItemUpdateArray);
     source.passes = &list;
-    assert(AccumulateRenderPasses(&accumulator, 42, 0, &source));
+    assert(submit(&accumulator, &geom, &geom.m_PropertyState, &source, &effect));
     assert(!left.RenderPassMap.m_kItemCount.m_uiCount && right.RenderPassMap.m_kItemCount.m_uiCount == 1);
     assert(right.kActivePassIndexList.m_item == 0x231 && group.ItemUpdateArray == 1);
     assert(static_cast<BatchPassNode*>(group.kPassLists[0].pHead)->m_element == &pass);
     BSBatchRendererIndex = 0;
+    accumulator = {};
+}
+
+static void CheckRegistration()
+{
+    BatchRecorder batch;
+    accumulator = {};
+    accumulator.pBatchRenderer[0] = &batch;
+    NiGeometry geom{};
+    PropertyRecorder property;
+    property.owner = &geom;
+    Pass ordinary{&geom, 0x231, false, 0, nullptr}, depth{&geom, 0x232, true, 0, nullptr};
+    Pass* entries[]{&ordinary};
+    PassList list(0), cached(0);
+    list.m_uiCount = 1;
+    list.m_kRenderPasses.m_pBase = entries;
+    property.passes = &list;
+    property.pRenderPassList = &cached;
+    auto invoke = [&](RegisterShaderObject* callback) {
+        assert(callback(&accumulator, &geom, &geom.m_PropertyState, &property, &effect));
+    };
+
+    invoke(ThisCall_Ret1);
+    invoke(AddEntriesToAccumulator);
+    assert(!property.entryQueries && !property.builds && !batch.count);
+    accumulator.bWaterRefraction = true;
+    ordinary.m_usShaderPassType = 0;
+    invoke(AddEntriesToAccumulator);
+    assert(property.entryQueries == 1 && batch.count == 1 && !batch.id && batch.last == &ordinary);
+    ordinary.m_usShaderPassType = 0x231;
+    accumulator.bWaterRefraction = false;
+
+    effect.iShaderType = 22;
+    invoke(BSShaderAccumulator_RegisterObject_ConstAlpha);
+    effect.iShaderType = 13;
+    accumulator.bWaterReflection = true;
+    invoke(ProcessCommands);
+    accumulator.bWaterReflection = false;
+    geom.model.m_kBound.m_fRadius = 50;
+    invoke(Object_ProcessAndReturnValue_00b64440);
+    property.ulFlags[1] = 0x40000;
+    geom.model.m_kBound.m_fRadius = 49;
+    invoke(Object_ProcessAndReturnValue_00b64440);
+    assert(!property.builds && batch.count == 1);
+    geom.model.m_kBound.m_fRadius = 50;
+    effect.iShaderType = 22;
+    invoke(Object_ProcessAndReturnValue_00b64440);
+    assert(!property.builds);
+    effect.iShaderType = 0;
+    invoke(Object_ProcessAndReturnValue_00b64440);
+    assert(property.builds == 1 && batch.count == 2 && batch.id == 0x231);
+    invoke(BSShaderAccumulator_RegisterObject_ConstAlpha);
+    assert(property.builds == 2 && batch.count == 3);
+
+    // Changing grouping invalidates cached passes; a second identical build must not.
+    batch.iGroupingAlphas = 1;
+    batch.bAlphaGroupZPrePass = true;
+    property.iLastRenderPassState = 19;
+    cached.m_uiCount = 4;
+    accumulator.bDoDepthPasses = true;
+    property.depth = &depth;
+    invoke(ProcessCommands);
+    assert(lastSlot == 11 && !lastFlag && dispatched == &depth);
+    assert(!cached.m_uiCount && !property.iLastRenderPassState && (property.ulFlags[0] & 0x200));
+    property.iLastRenderPassState = 9;
+    cached.m_uiCount = 3;
+    invoke(ProcessCommands);
+    assert(cached.m_uiCount == 3 && property.iLastRenderPassState == 9);
+    accumulator.b1stPerson = true;
+    invoke(ProcessCommands);
+    assert(lastSlot == 12 && !lastFlag && dispatched == &depth);
+    assert(property.ulFlags[1] == 0x40040 && !property.iLastRenderPassState && cached.m_uiCount == 3);
+    accumulator.bDoDepthPasses = false;
+    accumulator.b1stPerson = false;
+    batch.iGroupingAlphas = 0;
+    ordinary.m_ucLightIndex = 1;
+    accumulator.bCellHasWater = true;
+    geom.world.m_kCenter.z = -1;
+    invoke(ProcessCommands);
+    assert(lastSide == 1 && dispatched == &ordinary);
+    assert(!cached.m_uiCount && !(property.ulFlags[0] & 0x200) && property.ulFlags[1] == 0x40000);
+    geom.world.m_kCenter.z = 0;
+    invoke(ProcessCommands);
+    assert(lastSide == 0);
+    geom.world.m_kCenter.z = -1;
+    accumulator.bCellHasWater = false;
+    invoke(ProcessCommands);
+    assert(lastSide == 0);
+
+    const auto queued = batch.count;
+    for (bool decals : {false, true})
+    {
+        accumulator.bRenderDecals = decals;
+        constexpr int slots[]{-1,-1,10,1,2,3,6,8,-1,-1,0,-1,-1,-1,9};
+        for (unsigned i = 2; i <= 14; ++i)
+        {
+            ordinary.m_ucLightIndex = static_cast<unsigned char>(i);
+            const auto count = dispatches;
+            invoke(ProcessCommands);
+            if (slots[i] < 0 || (!decals && (i == 4 || i == 5)))
+                assert(count == dispatches);
+            else
+                assert(dispatches == count + 1 && lastSlot == slots[i] && lastFlag == (i == 4) && dispatched == &ordinary);
+        }
+    }
+    assert(batch.count == queued);
+
+    // The extra list is queried only for first person. Re-check accumulation per
+    // extra, including a transition to immediate drawing in GetExtraCommands.
+    ordinary.m_ucLightIndex = 8;
+    PassList extras(0);
+    Pass* extraPasses[]{&depth};
+    extras.m_uiCount = 1;
+    extras.m_kRenderPasses.m_pBase = extraPasses;
+    property.extras = &extras;
+    accumulator.bAccumulate = true;
+    invoke(ProcessCommands);
+    assert(batch.count == queued);
+    accumulator.b1stPerson = true;
+    invoke(ProcessCommands);
+    assert(batch.count == queued + 1 && !batch.id && batch.last == &depth && !geom.immediate);
+    BSShaderLightingProperty lighting;
+    lighting.iShaderPropertyType = 12;
+    lighting.fForcedDarkness = 0.125f;
+    geom.m_PropertyState.m_aspProps[3] = &lighting;
+    ShadowSceneLight lights[2];
+    ShadowSceneLight* pointers[]{&lights[0], &lights[1]};
+    depth.m_ucLightCount = 2;
+    depth.m_ppShadowSceneLights = pointers;
+    DAT_011f94a6 = DAT_011f91a7 = true;
+    const auto previous = invalidations;
+    property.switchToImmediate = true;
+    invoke(ProcessCommands);
+    assert(effect.vertex.runs == 1 && effect.pixel.runs == 1 && enabled == depth.m_usShaderPassType);
+    assert(DAT_011f91e0 == &depth && DAT_011f91e4 == enabled && invalidations == previous + 1);
+    assert(geom.immediate == 1 && resets == 1 && lightCount == 2 && darkness == lighting.fForcedDarkness);
+    assert(DAT_011fa0d0 == DAT_011a9bd0);
+    for (unsigned i = 0; i < lightCount; ++i)
+        assert(reinterpret_cast<ShadowSceneLight*>(recordedLights[i]) == pointers[i]);
+
+    depth.m_ucLightCount = 0;
+    DAT_011f94a6 = false;
+    lighting.iShaderPropertyType = 1;
+    for (auto id : {0x10u, 0x13u, 0x1c8u, 0x1cbu})
+        BSShaderAccumulator_RenderPassImmediately(&depth, id);
+    assert(geom.immediate == 5 && resets == 1 && invalidations == previous + 1);
+    for (auto id : {0x0fu, 0x14u, 0x1c7u, 0x1ccu})
+        BSShaderAccumulator_RenderPassImmediately(&depth, id);
+    assert(geom.immediate == 9 && resets == 5);
+    lighting.iShaderPropertyType = 13;
+    BSShaderAccumulator_RenderPassImmediately(&depth, 0x14);
+    geom.m_PropertyState.m_aspProps[3] = nullptr;
+    BSShaderAccumulator_RenderPassImmediately(&depth, 0x14);
+    assert(geom.immediate == 11 && resets == 5);
+    DAT_011f91e0 = nullptr;
     accumulator = {};
 }
 
@@ -376,6 +671,7 @@ int main()
         pool.Deallocate(node);
     CheckSubmission();
     CheckDispatch();
+    CheckRegistration();
     void* after[32]{};
     for (auto& node : after)
     {
@@ -393,5 +689,5 @@ int main()
         pool.Deallocate(node);
     std::puts("Win32 batch dispatch: real UInt map collisions/replacement/miss/teardown, TLS submission, "
               "ID filter, 5 buckets, pass order, alpha exceptions, range, both water flags, "
-              "state locks, cached nodes and 32/32 pool slots passed");
+              "state locks, cached nodes, 6 registration callbacks, immediate lights and 32/32 pool slots passed");
 }

@@ -5,7 +5,7 @@
 #include "NiPoint3.h"
 #include "NiSphere.h"
 
-class NiStream;
+struct NiStream;
 
 // pdb: class NiTransform, size 0x40 (here 0x34), 3 members
 class NiTransform
@@ -26,6 +26,7 @@ public:
     bool IsIdentity();
 
     NiTransform operator*(const NiTransform& other) const;
+    bool operator!=(const NiTransform& other) const;
 
     void LoadBinary(NiStream* stream);
     void LoadBinary(NiStream& stream);

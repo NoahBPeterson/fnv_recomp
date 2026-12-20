@@ -688,13 +688,6 @@ inline NiPoint3 NiPoint3::operator-(const NiPoint3& other) const
     const NiPoint3* self = this;
     return NiPoint3(self->x - other.x, self->y - other.y, self->z - other.z);
 }
-inline NiPoint3 NiPoint3::Cross(const NiPoint3& pt) const
-{
-    const NiPoint3* self = this;
-    return NiPoint3(self->y * pt.z - self->z * pt.y, self->z * pt.x - self->x * pt.z,
-                    self->x * pt.y - self->y * pt.x);
-}
-
 struct FilterData
 {
     unsigned int collisionLayer;
@@ -861,7 +854,7 @@ CollisionShape* __cdecl BSTestObjects_CreateBox(NiPoint3* arLeftCorner, NiPoint3
     NiPoint3 verticalAxisB(0.0f, 0.0f, 1.0f);
     NiPoint3 crossVal2 = directionX.Cross(verticalAxisB);
     crossVal2.z = 0.0f;
-    crossVal2.Unitize();
+    crossVal2.Unitize_004a0c10();
     NiPoint3 forwardVectorB = crossVal2 * afForwardDepth;
     NiPoint3 reverseVector2 = crossVal2 * (-afBackwardDepth);
     NiPoint3 offset(0.0f, 0.0f, afUpwardHeight);

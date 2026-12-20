@@ -1,7 +1,8 @@
 #include "../../include/BSThreadCriticalSectionPC.h"
+#include "NiMaterialProperty.h"
+#include "../../include/BSShaderPassPool.h"
 #include "../../include/BSShaderStagePool.h"
 #include "../../include/BSRenderStateGroup.h"
-#include "../../include/BSShaderPassPool.h"
 
 // src/staging/blk_00e80000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
@@ -189,56 +190,9 @@ NiTPointerMap<TKEY, TVAL>::~NiTPointerMap() throw()
     this->RemoveAll();
 }
 
-template <class TPARENT, class TVAL>
-NiTStringTemplateMap<TPARENT, TVAL>::~NiTStringTemplateMap() throw()
-{
-    if (m_bCopy)
-    {
-        for (unsigned int i = 0; i < this->m_uiHashSize; ++i)
-        {
-            NiTMapItem<const char*, TVAL>* node = this->m_ppkHashTable[i];
-            while (node)
-            {
-                NiTMapItem<const char*, TVAL>* current = node;
-                node = node->m_pkNext;
-                NiFree((void*)current->m_key);
-            }
-        }
-    }
-}
-
-template <class TPARENT, class TVAL>
-void NiTStringTemplateMap<TPARENT, TVAL>::ClearValue(NiTMapItem<const char*, TVAL>* item)
-{
-    if (m_bCopy)
-        NiFree((void*)item->m_key);
-}
-
-extern "C" void* __cdecl _NiMalloc_00aa1070(unsigned int length);
-extern "C" void __cdecl FUN_00ec65a6(void* destination, unsigned int length, const char* source);
-
-template <class TPARENT, class TVAL>
-void NiTStringTemplateMap<TPARENT, TVAL>::SetValue(
-    NiTMapItem<const char*, TVAL>* item, const char* text, TVAL data)
-{
-    if (m_bCopy) {
-        const unsigned int length = (unsigned int)strlen(text) + 1;
-        void* copied = _NiMalloc_00aa1070(length);
-        item->m_key = static_cast<const char*>(copied);
-        FUN_00ec65a6(copied, length, text);
-    } else {
-        item->m_key = text;
-    }
-    item->m_val = data;
-}
 
 template class NiTPointerMap<NiLight*, NiDX9LightManager::LightEntry*>;
 template class NiTPointerMap<unsigned int, NiVBSet*>;
-template class NiTStringTemplateMap<NiTPointerMap<const char*, NiD3DVertexShader*>, NiD3DVertexShader*>;
-template class NiTPointerMap<const char*, NiD3DPixelShader*>;
-template class NiTPointerMap<const char*, NiD3DShaderProgramCreator*>;
-template class NiTStringTemplateMap<NiTPointerMap<const char*, NiD3DPixelShader*>, NiD3DPixelShader*>;
-template class NiTStringTemplateMap<NiTPointerMap<const char*, NiD3DShaderProgramCreator*>, NiD3DShaderProgramCreator*>;
 
 #include <new>
 
@@ -412,17 +366,6 @@ void __stdcall Runtime_UpdateState_00e8b490(int* paiValues, int iFirst, int iSec
 }
 
 
-extern NiTStringTemplateMap<NiTPointerMap<const char*, NiD3DShaderProgramCreator*>, NiD3DShaderProgramCreator*>* NiD3DShaderProgramFactory_ms_pkShaderCreators; // src: XBOX_RETAIL_PDB 0x0126fa14 (old: DAT_0126fa14)
-// Calls RemoveAll on DAT_0126fa14, invokes its first virtual method with 1, then clears the pointer.
-// @fnv 0x00e933d0
-// src: GAMEBRYO_LIB 0x00e933d0
-// pdb: NiD3DShaderProgramFactory::_SDMShutdown | NiD3DShaderProgramFactory.obj | retail, upstream name already matches, high
-void NiD3DShaderProgramFactory__SDMShutdown()
-{
-    NiD3DShaderProgramFactory_ms_pkShaderCreators->RemoveAll();
-    delete NiD3DShaderProgramFactory_ms_pkShaderCreators;
-    NiD3DShaderProgramFactory_ms_pkShaderCreators = 0;
-}
 
 
 extern MemoryManager g_memoryManager;
@@ -800,7 +743,6 @@ using ::NiD3DRenderStateGroup_InitializePools;
 using ::NiD3DTextureStageGroup_InitializePools;
 using ::NiD3DShader_InitializePools;
 void __cdecl NiD3DShaderDeclaration__SDMInit();
-void __cdecl NiD3DShaderProgramFactory__SDMInit();
 void __cdecl NiD3DShaderProgramCreatorAsm__SDMInit();
 void __cdecl NiD3DShaderProgramCreatorObj__SDMInit();
 void __cdecl CreateHLSLShaderProgramCreator();
@@ -821,7 +763,7 @@ void __cdecl NiDX9RendererSDM_Init()
         NiD3DShader_InitializePools();
         NiD3DShaderDeclaration__SDMInit();
         NiD3DShaderFactory::_SDMInit();
-        NiD3DShaderProgramFactory__SDMInit();
+        NiD3DShaderProgramFactory::_SDMInit();
         NiD3DShaderProgramCreatorAsm__SDMInit();
         NiD3DShaderProgramCreatorObj__SDMInit();
         CreateHLSLShaderProgramCreator();
@@ -1257,24 +1199,12 @@ void* FUN_00e91e30_This::UpdateState_00e91e30()
     return this;
 }
 
-extern void* DAT_0126fa0c;
-
-struct FUN_00e92080_This {
-    virtual void Release(int);
-};
-
 // @fnv 0x00e92080
-// src: COMMUNITY 0x00e92080
-// pdb: NiD3DShaderFactory::_SDMShutdown | NiD3DShaderFactory.obj | retail, upstream name already matches, high
 void NiD3DShaderFactory__SDMShutdown()
 {
-    FUN_00e92080_This* p = (FUN_00e92080_This*)DAT_0126fa0c;
-    if (p) {
-        p->Release(1);
-        DAT_0126fa0c = 0;
-    }
+    delete NiD3DShaderFactory::ms_pkD3DFactory;
+    NiD3DShaderFactory::ms_pkD3DFactory = nullptr;
 }
-
 extern int DAT_010f0df0;
 extern int DAT_010f0e10;
 extern int DAT_010f0e30;
@@ -1316,53 +1246,6 @@ void __cdecl _NiFree(void* p);
 
 
 
-struct Program {
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual const char* v50();
-
-    void* m_auiShapeKeys[5];
-    NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiD3DVertexShader*>* m_map;
-};
-
-Program* NiD3DShaderProgramFactory_ms_pkFactory; // src: XBOX_RETAIL_PDB 0x0126fa10 (old: DAT_0126fa10)
-
-// If both the global Program and the given program are non-null, gets the program's name and removes it from the global Program's map.
-// @fnv 0x00e937c0
-// src: XBOX_RETAIL_PDB 0x00e937c0
-// pdb: NiD3DShaderProgramFactory::ReleasePixelShader | NiD3DShaderProgramFactory.obj | retail, call graph, high
-// pdb params: pkShader
-void __cdecl NiD3DShaderProgramFactory_ReleasePixelShader(Program* pkShader)
-{
-    if (NiD3DShaderProgramFactory_ms_pkFactory && pkShader)
-    {
-        const char* name = pkShader->v50();
-        if (name)
-        {
-            NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiD3DVertexShader*>* map = NiD3DShaderProgramFactory_ms_pkFactory->m_map;
-            if (map)
-                map->RemoveAt(name);
-        }
-    }
-}
 
 struct FUN_00e94070_Class {
     void* m_obj;
@@ -8837,30 +8720,6 @@ void AddKeyToList(unsigned int key) {
     }
 }
 
-struct FUN_00e940a0_Global {
-    int unk_00;
-    int unk_04;
-    int unk_08;
-    int unk_0c;
-    int unk_10;
-    int unk_14;
-    int unk_18;
-    int unk_1c;
-    int unk_20;
-    int unk_24;
-    int unk_28;
-    int unk_2c;
-    int unk_30;
-    int unk_34;
-    int unk_38;
-    int unk_3c;
-    int unk_40;
-    int unk_44;
-    void* unk_48;
-};
-
-extern FUN_00e940a0_Global* DAT_011f4a64;
-
 struct FUN_00e940a0_Class {
     void* m_00;
     void __thiscall ReleaseGlobalSlot();
@@ -8870,10 +8729,10 @@ struct FUN_00e940a0_Class {
 // If the global object exists and holds a pointer in unk_48, clears that slot, nulls m_00 when it matches, and deletes the pointer.
 // @fnv 0x00e940a0
 void __thiscall FUN_00e940a0_Class::ReleaseGlobalSlot() {
-    if (DAT_011f4a64 != 0) {
-        void* p = DAT_011f4a64->unk_48;
+    if (auto* material = NiMaterialProperty::GetDefault()) {
+        void* p = material->m_pvRendererData;
         if (p != 0) {
-            DAT_011f4a64->unk_48 = 0;
+            material->m_pvRendererData = 0;
             if (p == m_00) {
                 m_00 = 0;
             }
@@ -9113,275 +8972,6 @@ struct FnvCpu_FUN_00e98e10_CpuOwner {
 void FnvCpu_FUN_00e98e10_CpuOwner::ProcessState_00e98e10()
 {
     reinterpret_cast<FnvCpu_FUN_00e98e10_CpuTarget*>(reinterpret_cast<char*>(this) + (24))->NiPick_Results_ClearArray();
-}
-
-typedef bool (__cdecl *FNV_CondFn_e9c8c0)(float, void*, unsigned int, void*, unsigned int);
-
-class FUN_00e9c8c0_obj {
-public:
-    virtual void unk00();
-    virtual void unk04();
-    virtual void unk08();
-    virtual unsigned int GetIndex();
-};
-
-extern FNV_CondFn_e9c8c0* DAT_0126fa94;
-
-// Looks up a function pointer in DAT_0126fa94 indexed by the two objects' indices and calls it, swapping the argument pairs if the first lookup is null.
-// @fnv 0x00e9c8c0
-// src: XBOX_RETAIL_PDB 0x00e9c8c0
-// pdb: NiBoundingVolume::TestIntersect | NiBoundingVolume.obj | retail, call graph (shared callers), high
-// pdb params: fTime, kBV0, kVel0, kBV1, kVel1
-// pdb locals: pFunc
-bool __cdecl NiBoundingVolume_TestIntersect(float fTime, FUN_00e9c8c0_obj* kBV0, unsigned int kVel0, FUN_00e9c8c0_obj* kBV1, unsigned int kVel1)
-{
-    unsigned int uiFirstIndex = kBV0->GetIndex() * 6;
-    unsigned int uiSecondIndex = kBV1->GetIndex();
-    FNV_CondFn_e9c8c0 fn = DAT_0126fa94[uiFirstIndex + uiSecondIndex];
-    if (fn != 0) {
-        return fn(fTime, kBV0, kVel0, kBV1, kVel1);
-    }
-    unsigned int uiSwappedIndex = kBV1->GetIndex() * 6;
-    unsigned int uiSwappedSecondIndex = kBV0->GetIndex();
-    fn = DAT_0126fa94[uiSwappedIndex + uiSwappedSecondIndex];
-    return fn(fTime, kBV1, kVel1, kBV0, kVel0);
-}
-
-typedef int (__cdecl *FUN_00e9c950_handler)(float, void*, int, void*, int, int, int, int, int, int);
-
-extern FUN_00e9c950_handler* NiBoundingVolume_ms_pfnFindFuncTable; // src: XBOX_RETAIL_PDB 0x0126fa98 (old: DAT_0126fa98)
-
-class FUN_00e9c950_cls_key
-{
-public:
-    virtual void Slot0();
-    virtual void Slot1();
-    virtual void Slot2();
-    virtual int Slot3();
-};
-
-// Looks up a handler in DAT_0126fa98 by the two objects' Slot3 values and calls it, swapping the object and argument order for the fallback lookup.
-// @fnv 0x00e9c950
-// pdb: NiBoundingVolume::FindIntersect | NiBoundingVolume.obj | retail, call graph (shared callers), high
-// pdb params: fTime, kBV0, kVel0, kBV1, kVel1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1
-// pdb locals: pFunc
-int DispatchPairHandler(float fTime, FUN_00e9c950_cls_key* kBV0, int kVel0, FUN_00e9c950_cls_key* kBV1, int kVel1, int fIntrTime, int kIntrPt, int bCalcNormals, int kNormal0, int kNormal1)
-{
-    int iFirstKey = kBV0->Slot3() * 3;
-    iFirstKey = iFirstKey + iFirstKey;
-    int idx = kBV1->Slot3() + iFirstKey;
-    FUN_00e9c950_handler fn = NiBoundingVolume_ms_pfnFindFuncTable[idx];
-    if (fn != 0) {
-        return fn(fTime, kBV0, kVel0, kBV1, kVel1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1);
-    }
-    int s = kBV1->Slot3() * 3;
-    s = s + s;
-    int iSwappedHandlerIndex = kBV0->Slot3() + s;
-    FUN_00e9c950_handler pSwappedHandler = NiBoundingVolume_ms_pfnFindFuncTable[iSwappedHandlerIndex];
-    return pSwappedHandler(fTime, kBV1, kVel1, kBV0, kVel0, fIntrTime, kIntrPt, bCalcNormals, kNormal1, kNormal0);
-}
-
-struct DispatchObj_b4010 {
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual int v3();
-};
-
-typedef void (__cdecl *DispatchFn_b4010)(float, DispatchObj_b4010*, int, int, int, int, int);
-
-extern DispatchFn_b4010* NiBoundingVolume_ms_pfnTriTestFuncTable; // src: XBOX_RETAIL_PDB 0x0126fa9c (old: DAT_0126fa9c)
-
-// Looks up a dispatch function from DAT_0126fa9c using the object's virtual index and calls it with the forwarded arguments.
-// @fnv 0x00e9ca10
-// src: XBOX_RETAIL_PDB 0x00e9ca10
-// pdb: NiBoundingVolume::TestTriIntersect | NiBoundingVolume.obj | retail, object-file gap fill, high
-// pdb params: fTime, kBV0, kVel0, kVert0, kVert1, kVert2, kVel1
-// pdb locals: pFunc
-void __cdecl NiBoundingVolume_TestTriIntersect(float fTime, DispatchObj_b4010* kBV0, int kVel0, int kVert0, int kVert1, int kVert2, int kVel1)
-{
-    DispatchFn_b4010 fn = NiBoundingVolume_ms_pfnTriTestFuncTable[kBV0->v3()];
-    fn(fTime, kBV0, kVel0, kVert0, kVert1, kVert2, kVel1);
-}
-
-struct FUN_00e9e840_Class
-{
-    virtual int m_virtual00(int value);
-    virtual int m_virtual01(int value);
-    virtual int m_virtual02(int value);
-    virtual int m_virtual03(int value);
-    virtual int m_virtual04(int value);
-    virtual int m_virtual05(int value);
-    virtual int m_virtual06(int value);
-    virtual int m_virtual07(int value);
-    virtual bool m_virtual08(int value);
-    virtual bool m_virtual09(int value);
-
-    bool __thiscall ProcessAndTransformResult_00e9e840(int value);
-};
-
-// @fnv 0x00e9e840
-inline int FUN_00e9e840_Class::m_virtual00(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual01(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual02(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual03(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual04(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual05(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual06(int value)
-{
-    return value;
-}
-
-inline int FUN_00e9e840_Class::m_virtual07(int value)
-{
-    return value;
-}
-
-inline bool FUN_00e9e840_Class::m_virtual08(int value)
-{
-    return value != 0;
-}
-
-inline bool FUN_00e9e840_Class::m_virtual09(int value)
-{
-    return value != 0;
-}
-
-// src: GUESS 0x00e9e840 (confidence: low)
-bool FUN_00e9e840_Class::ProcessAndTransformResult_00e9e840(int value)
-{
-    return !m_virtual09(value);
-}
-
-struct ItemArrayOwner {
-    unsigned int unk00;
-    unsigned int unk04;
-    void** pItems;
-    unsigned short unk0C;
-    unsigned short count;
-    unsigned int unk10;
-    unsigned int foundIndex;
-};
-
-bool __cdecl NiBoundingVolume_TestIntersect(float fTime, void* kBV0, unsigned int kVel0, void* kBV1, unsigned int kVel1);
-
-// Searches a2's items against a4's items with CallConditionFunction and, on a match, stores both indices in foundIndex and returns true.
-// @fnv 0x00e9e9e0
-// src: XBOX_RETAIL_PDB 0x00e9e9e0
-// pdb: NiUnionBV::UnionUnionTestIntersect | NiUnionBV.obj | retail, object-file gap fill, high
-// pdb params: fTime, kABV0, kV0, kABV1, kV1
-// pdb locals: kUnionABV0, kUnionABV1, i, pkABV0, j, pkABV1
-bool __cdecl NiUnionBV_UnionUnionTestIntersect(float fTime, ItemArrayOwner* kABV0, unsigned int kV0, ItemArrayOwner* kABV1, unsigned int kV1)
-{
-    for (unsigned int i = 0; i < kABV0->count; i++) {
-        void* item = kABV0->pItems[i];
-        for (unsigned int j = 0; j < kABV1->count; j++) {
-            void* other = kABV1->pItems[j];
-            if (NiBoundingVolume_TestIntersect(fTime, item, kV0, other, kV1)) {
-                kABV0->foundIndex = i;
-                kABV1->foundIndex = j;
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-struct FNVItemHolder {
-    int m_00;
-    int m_04;
-    void** m_08;
-    unsigned short m_0c;
-    unsigned short m_0e;
-    int m_10;
-    int m_14;
-};
-
-bool __cdecl DispatchPairHandler(float fTime, void* kBV0, int kVel0, int kBV1, int kVel1, int fIntrTime, int kIntrPt, int bCalcNormals, int kNormal0, int kNormal1);
-
-// Iterates holder->m_08 up to holder->m_0e, calls DispatchPairHandler on each item, stores the matching index in holder->m_14 and returns true, else false.
-// @fnv 0x00e9eae0
-// src: XBOX_RETAIL_PDB 0x00e9eae0
-// pdb: NiUnionBV::UnionOtherFindIntersect | NiUnionBV.obj | retail, object-file gap fill, high
-// pdb params: fTime, kABV0, kV0, kABV1, kV1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1
-// pdb locals: kUnionABV0, i, pkABV
-bool __cdecl NiUnionBV_UnionOtherFindIntersect(float fTime, FNVItemHolder* kABV0, int kV0, int kABV1, int kV1, int fIntrTime, int kIntrPt, int bCalcNormals, int kNormal0, int kNormal1)
-{
-    for (unsigned int i = 0; i < kABV0->m_0e; ++i) {
-        void* item = kABV0->m_08[i];
-        if (DispatchPairHandler(fTime, item, kV0, kABV1, kV1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1)) {
-            kABV0->m_14 = i;
-            return true;
-        }
-    }
-    return false;
-}
-
-// Candidate for FindMatchingPair (167 bytes)
-//
-// Searches two fixed-size index tables for a pair of entries that satisfy a
-// comparison predicate.  On success the index of the outer table entry and of
-// the inner table entry are stored back into the two table descriptors and the
-// function reports true; otherwise it reports false.
-struct E9EB60_Item
-{
-    int unk00;
-    int unk04;
-    void** m_ppData;
-    unsigned short unk0c;
-    unsigned short m_uiItemCount;
-    int unk10;
-    int m_result;
-};
-
-extern "C" bool __cdecl E9C950_probe(float fTime, void* kBV0, int kVel0, void* kBV1,
-                                     int kVel1, int fIntrTime, int kIntrPt, int bCalcNormals, int kNormal0, int kNormal1);
-
-// Scans every pair of entries from two item lists through E9C950_probe and, on the first match, stores both indices in m_result and returns true.
-// @fnv 0x00e9eb60
-// src: XBOX_RETAIL_PDB 0x00e9eb60
-// pdb: NiUnionBV::UnionUnionFindIntersect | NiUnionBV.obj | retail, object-file gap fill, high
-// pdb params: fTime, kABV0, kV0, kABV1, kV1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1
-// pdb locals: kUnionABV0, kUnionABV1, i, pkABV0, j, pkABV1
-bool __cdecl NiUnionBV_UnionUnionFindIntersect(float fTime, E9EB60_Item* kABV0, int kV0, E9EB60_Item* kABV1,
-                          int kV1, int fIntrTime, int kIntrPt, int bCalcNormals, int kNormal0, int kNormal1)
-{
-    for (unsigned int i = 0; i < kABV0->m_uiItemCount; i++) {
-        void* a = kABV0->m_ppData[i];
-        for (unsigned int j = 0; j < kABV1->m_uiItemCount; j++) {
-            void* b = kABV1->m_ppData[j];
-            if (E9C950_probe(fTime, a, kV0, b, kV1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1)) {
-                kABV0->m_result = i;
-                kABV1->m_result = j;
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 struct FogProperty {
@@ -9825,12 +9415,6 @@ void E98CB0Arr::NiPick_Results_ClearArray(bool bFree)
 __forceinline NiColor::NiColor() : r(0.0f), g(0.0f), b(0.0f) {}
 
 
-inline NiAlphaProperty::NiAlphaProperty() throw()
-{
-    m_uFlags = 0xec;
-    m_ucAlphaTestRef = 0;
-}
-
 
 extern volatile long DAT_011f4400;
 
@@ -10122,40 +9706,6 @@ int* __thiscall FUN_00e8d350_Class::NiDX9FragmentShader_GetShaderInstanceDesc() 
     return &unk3C;
 }
 
-struct Item9ea;
-
-bool NiBoundingVolume_TestTriIntersect(float fTime, Item9ea* kBV0, void* kVel0, void* kVert0, void* kVert1, void* kVert2, void* kVel1);
-
-struct Seq9ea
-{
-    int m_00;
-    int m_04;
-    Item9ea** m_ppGeometries;
-    short m_0c;
-    unsigned short m_usElementCount;
-    int m_10;
-    unsigned int m_uiLast;
-};
-
-// Iterates the sequence's items, calls DispatchByVirtualIndex on each, and on success stores the index in m_uiLast and returns true.
-// @fnv 0x00e9ea70
-// src: GAMEBRYO_LIB 0x00e9ea70
-// pdb: NiUnionBV::UnionTriTestIntersect | NiUnionBV.obj | retail, upstream name already matches, high
-// pdb params: fTime, kABV0, kV0, kVert0, kVert1, kVert2, kV1
-// pdb locals: kUnionABV0, i, pkABV
-bool NiUnionBV_UnionTriTestIntersect(float fTime, Seq9ea* kABV0, void* kV0, void* kVert0, void* kVert1, void* kVert2, void* kV1)
-{
-    for (unsigned int i = 0; i < kABV0->m_usElementCount; i++)
-    {
-        Item9ea* pkItem = kABV0->m_ppGeometries[i];
-        if (NiBoundingVolume_TestTriIntersect(fTime, pkItem, kV0, kVert0, kVert1, kVert2, kV1))
-        {
-            kABV0->m_uiLast = i;
-            return true;
-        }
-    }
-    return false;
-}
 
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
 
@@ -10398,38 +9948,51 @@ __declspec(noinline) IDirect3DIndexBuffer9Like* NiDX9IndexBufferManager::CreateI
 
 extern unsigned int DAT_011bf560;
 
-// Install a stage, or back up the next stage index when clearing the last slot.
-// @fnv 0x00e802b0
-// src: COMMUNITY 0x00e802b0
-// pdb: NiD3DPass::SetStage | NiD3DPass.obj | retail, upstream name already matches, high
-// pdb params: uiStageNum, pkStage
-// pdb locals: pkOldStage
-int StageSet::NiD3DPass_SetStage(unsigned int index, StageReturn* stage)
+// The pass counters count non-null assignments, not distinct occupied
+// slots. The array maintains its own logical and effective sizes.
+template <class Pass>
+static int InstallPassStage(Pass& pass, unsigned int index, BeamStage* stage)
 {
-    if (index >= DAT_011bf560)
+    if (index >= DAT_011bf560 || index >= USHRT_MAX)
         return 1;
 
+    auto& slots = pass.m_kStages;
+    if (index >= slots.m_usMaxSize && (index < BSStageState::maxBlendStages ||
+        !slots.m_usGrowBy || index + slots.m_usGrowBy > USHRT_MAX))
+        return 1;
     {
-        const StagePtr retained(stage);
-        if (index >= BSStageState::maxBlendStages && index >= m_kStages.m_usMaxSize)
-            m_kStages.NiD3DPass_SetAtGrow(index + m_kStages.m_usGrowBy);
-        m_kStages.Set(index, retained);
+        const NiPointer<BeamStage> retained(stage);
+        if (index >= BSStageState::maxBlendStages && index >= slots.m_usMaxSize)
+            slots.SetSize(index + slots.m_usGrowBy);
+        slots.SetAt(index, retained);
     }
 
     if (stage)
     {
         stage->m_uiStage = index;
-        if (m_uiCurrentStage == index)
-            ++m_uiCurrentStage;
-        ++m_uiStageCount;
+        if (pass.m_uiCurrentStage == index)
+            ++pass.m_uiCurrentStage;
+        ++pass.m_uiStageCount;
         if (stage->m_pkTexture)
-            ++m_uiTexturesPerPass;
+            ++pass.m_uiTexturesPerPass;
     }
-    else if (m_uiCurrentStage == index + 1 && !m_kStages.m_pBase[index].m_p)
+    else if (pass.m_uiCurrentStage == index + 1 && !slots.m_pBase[index].m_pObject)
     {
-        --m_uiCurrentStage;
+        --pass.m_uiCurrentStage;
     }
     return 0;
+}
+
+// @fnv 0x00e802b0
+// pdb: NiD3DPass::SetStage | NiD3DPass.obj | retail, upstream name already matches, high
+void NiD3DPass::NiD3DPass_SetStage(unsigned int index, BeamStage* stage)
+{
+    InstallPassStage(*this, index, stage);
+}
+
+int StageSet::NiD3DPass_SetStage(unsigned int index, StageReturn* stage)
+{
+    return InstallPassStage(*this, index, stage);
 }
 
 struct S00e81b00_Mat {
@@ -11383,69 +10946,6 @@ ShaderDataE989::~ShaderDataE989() throw()
         m_80->Release();
         m_80 = 0;
     }
-}
-
-struct FUN_00e9ca50_Object {
-    virtual void FUN_00e9ca50_Virtual0();
-    virtual void FUN_00e9ca50_Virtual1();
-    virtual void FUN_00e9ca50_Virtual2();
-    virtual int FUN_00e9ca50_GetIndex();
-};
-
-typedef void (__cdecl *FUN_00e9ca50_Entry)(
-    float,
-    FUN_00e9ca50_Object *,
-    int,
-    int,
-    int,
-    int,
-    int,
-    int,
-    int,
-    int,
-    int,
-    int);
-
-extern void **NiBoundingVolume_ms_pfnTriFindFuncTable; // src: XBOX_RETAIL_PDB 0x0126faa0 (old: DAT_0126faa0)
-
-// Looks up a function pointer in DAT_0126faa0 using the object's index and calls it with the forwarded value and arguments.
-// @fnv 0x00e9ca50
-// src: GAMEBRYO_LIB 0x00e9ca50
-// pdb: NiBoundingVolume::FindTriIntersect | NiBoundingVolume.obj | retail, upstream name already matches, high
-// pdb params: fTime, kBV0, kVel0, kVert0, kVert1, kVert2, kVel1, fIntrTime, kIntrPt, bCalcNormals, kNormal0, kNormal1
-// pdb locals: pFunc
-void __cdecl NiBoundingVolume_FindTriIntersect(
-    float fTime,
-    FUN_00e9ca50_Object *kBV0,
-    int kVel0,
-    int kVert0,
-    int kVert1,
-    int kVert2,
-    int kVel1,
-    int fIntrTime,
-    int kIntrPt,
-    int bCalcNormals,
-    int kNormal0,
-    int kNormal1)
-{
-    int index = kBV0->FUN_00e9ca50_GetIndex();
-    float forwardedValue = fTime;
-    FUN_00e9ca50_Entry entry =
-        ((volatile FUN_00e9ca50_Entry *)NiBoundingVolume_ms_pfnTriFindFuncTable)[index];
-
-    entry(
-        forwardedValue,
-        kBV0,
-        kVel0,
-        kVert0,
-        kVert1,
-        kVert2,
-        kVel1,
-        fIntrTime,
-        kIntrPt,
-        bCalcNormals,
-        kNormal0,
-        kNormal1);
 }
 
 struct FUN_00e9ec90 {

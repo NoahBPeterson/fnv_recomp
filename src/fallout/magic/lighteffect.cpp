@@ -77,7 +77,7 @@ void LightEffect::Update(float afSecondsElapsed)
         {
             if (!((int (__thiscall*)(ShadowSceneNode*, NiPointLight*))FindExistingShadowSceneLight)(pnode, spPointLight))
             {
-                pnode->GetShadowSceneLight((NiLight*)(NiPointLight*)spPointLight, true);
+                pnode->AddLight((NiLight*)(NiPointLight*)spPointLight, true);
             }
         }
     }
@@ -445,7 +445,7 @@ void LightEffect::AttachLight()
         ShadowSceneNode* aPScene = (ShadowSceneNode*)FUN_00450b80(0);
         if (aPScene)
         {
-            aPScene->GetShadowSceneLight((NiLight*)(NiPointLight*)this->spPointLight, true);
+            aPScene->AddLight((NiLight*)(NiPointLight*)this->spPointLight, true);
         }
 
         float fX = *g_011d1a30.Float() * pTarget3->TESObjectREFR_GetScale_00567400();

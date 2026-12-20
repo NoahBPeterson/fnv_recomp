@@ -1,13 +1,22 @@
 // Keep the native scene storage and streaming separate from the VC9
 // reconstruction. Both the engine and archive smoke link this object.
-#include "NiStream.h"
 #define FNV64_NIPOINTER_INLINE_BODIES
+#if !defined(FNV_TEST_COMPILED_NIOBJECT) && !defined(FNV_SEPARATE_SCENE_PROVIDERS)
+#include "NiObjectNETEquality.inl"
+#endif
+#include "NiStream.h"
 #include "BSFadeNode.h"
 #include "NiBound.h"
 #include "NiCollisionObject.h"
 #include "NiExtraData.h"
 #include "NiProperty.h"
 #include "NiTimeController.h"
+#include "NiInterpController.h"
+#include "NiRenderer.h"
+#if defined(FNV_TEST_COMPILED_NIOBJECT) || defined(FNV_SEPARATE_SCENE_PROVIDERS)
+// The isolated scene builds do not include the console renderer header unit.
+#include "NiRendererCoordinates.inl"
+#endif
 #include "NiRTTI.h"
 #include "NiViewerStrings.h"
 #include "fnv_startup_scene.h"
@@ -19,6 +28,10 @@
 #include <cmath>
 #include <limits>
 #include <new>
+
+// PC 011f4748 is zero-filled storage. Light teardown (00a72010) and
+// renderer shutdown (00a62ae0) must observe the same active renderer.
+NiRenderer* NiRenderer::ms_pRenderer = nullptr;
 
 // The minimal transform stores three rows, translation, and scale. Its
 // non-default constructors in the matching units initialize those directly.
@@ -43,37 +56,124 @@ unsigned NiAVObject::GetRefCount() const { return NiRefObject::GetRefCount(); }
 #endif
 #include "fnv_native_scene_updates.inl"
 
+// @fnv 0x00a6cfe0
+void NiTimeController::CopyMemberData(NiTimeController* dest, CloningProcess& process)
+{
+    NiObject::CopyMemberData(dest, process);
+    dest->m_uiObjectFlags = m_uiObjectFlags;
+    dest->m_fFrequency = m_fFrequency;
+    dest->m_fPhase = m_fPhase;
+    dest->m_fLoKeyTime = m_fLoKeyTime;
+    dest->m_fHiKeyTime = m_fHiKeyTime;
+    dest->m_fStartTime = m_fStartTime;
+    dest->m_fLastTime = m_fLastTime;
+    dest->m_fWeightedLastTime = m_fWeightedLastTime;
+    // Scaled time (+28) is not copied. Do not create a new target here.
+    if (m_pkTarget) {
+        NiObject* mapped;
+        dest->m_pkTarget = m_pkTarget->FindClone(process, mapped) &&
+            mapped->GetRTTI() == m_pkTarget->GetRTTI() ? static_cast<NiObjectNET*>(mapped) : nullptr;
+    }
+    if (auto* next = m_spNext.m_pObject)
+        dest->m_spNext = static_cast<NiTimeController*>(next->MakeClone(process));
+}
+
+// @fnv 0x00a2f8a0
+void NiInterpController::CopyMemberData(NiInterpController* dest, CloningProcess& process)
+{
+    NiTimeController::CopyMemberData(dest, process);
+}
+
+// @fnv 0x00a59e70
+void __stdcall NiAVObject::ProcessPropertyClones(
+    const NiTPointerList<NiPointer<NiProperty>>& properties, CloningProcess& context)
+{
+    // The PC starts at the tail and saves the predecessor before dispatch.
+    for (auto* link = properties.m_pkTail; link;)
+    {
+        auto* property = link->m_element.m_pObject;
+        link = link->m_pkPrev;
+        if (!NiObject::HasProcessedClone(property, context))
+            property->ProcessClone(context);
+    }
+}
+
+// @fnv 0x00a59ec0
 void NiAVObject::ProcessClone(CloningProcess& context)
 {
     NiObjectNET::ProcessClone(context);
-    for (auto* link = m_kPropertyList.m_pkHead; link; link = link->m_pkNext)
-        if (auto* property = link->m_element.m_pObject)
-            property->ProcessClone(context);
+    if (m_kPropertyList.m_kItemCount.m_uiCount)
+        ProcessPropertyClones(m_kPropertyList, context);
     if (auto* collision = m_spCollisionObject.m_pObject)
         collision->ProcessClone(context);
 }
 
+// @fnv 0x00a5dce0
 void NiNode::ProcessClone(CloningProcess& context)
 {
     NiAVObject::ProcessClone(context);
+    // A5DCF7 performs the lookup, but dispatches to the source children.
+    NiObject* mapped;
+    FindClone(context, mapped);
     for (unsigned i = 0; i < m_kChildren.m_usSize; ++i)
         if (auto* child = m_kChildren.m_pBase[i].m_pObject)
             child->ProcessClone(context);
 }
 
-bool NiAVObject::IsEqual(NiObject* other) const
+// @fnv 0x00a86c30
+bool NiTransform::operator!=(const NiTransform& other) const
 {
-    auto* object = dynamic_cast<NiAVObject*>(other);
-    if (!object || object->GetRTTI() != GetRTTI() || m_kName.m_kHandle != object->m_kName.m_kHandle ||
-        m_uFlags != object->m_uFlags || m_kLocal.m_fScale != object->m_kLocal.m_fScale ||
-        m_kLocal.m_Translate.x != object->m_kLocal.m_Translate.x ||
-        m_kLocal.m_Translate.y != object->m_kLocal.m_Translate.y ||
-        m_kLocal.m_Translate.z != object->m_kLocal.m_Translate.z)
-        return false;
+    // Component comparisons in PC order: +0 and -0 match; NaNs do not.
     for (unsigned row = 0; row < 3; ++row)
         for (unsigned column = 0; column < 3; ++column)
-            if (m_kLocal.m_Rotate.m_pEntry[row][column] != object->m_kLocal.m_Rotate.m_pEntry[row][column])
+            if (m_Rotate.m_pEntry[row][column] != other.m_Rotate.m_pEntry[row][column])
+                return true;
+    return m_Translate.x != other.m_Translate.x || m_Translate.y != other.m_Translate.y ||
+           m_Translate.z != other.m_Translate.z || m_fScale != other.m_fScale;
+}
+
+namespace {
+// Two null slots match. Non-null slots always dispatch to IsEqual, even
+// when both references point to the same object.
+bool EqualSceneSlot(const NiObject* left, NiObject* right)
+{
+    return left ? right && left->IsEqual(right) : right == nullptr;
+}
+}
+
+// @fnv 0x00a5a260
+bool NiAVObject::IsEqual(NiObject* other) const
+{
+    if (!NiObjectNET::IsEqual(other))
+        return false;
+    const auto* rhs = static_cast<const NiAVObject*>(other);
+    if (((m_uFlags ^ rhs->m_uFlags) & APP_CULLED) || m_kLocal != rhs->m_kLocal)
+        return false;
+    const unsigned count = m_kPropertyList.m_kItemCount.m_uiCount;
+    if (count != rhs->m_kPropertyList.m_kItemCount.m_uiCount)
+        return false;
+    if (count) {
+        auto* right = rhs->m_kPropertyList.m_pkHead;
+        for (auto* left = m_kPropertyList.m_pkHead; left; left = left->m_pkNext) {
+            if (!EqualSceneSlot(left->m_element.m_pObject, right->m_element.m_pObject))
                 return false;
+            right = right->m_pkNext;
+        }
+    }
+    return EqualSceneSlot(m_spCollisionObject.m_pObject, rhs->m_spCollisionObject.m_pObject);
+}
+
+// @fnv 0x00a5e600
+bool NiNode::IsEqual(NiObject* other) const
+{
+    if (!NiAVObject::IsEqual(other))
+        return false;
+    const auto* rhs = static_cast<const NiNode*>(other);
+    if (m_kChildren.m_usSize != rhs->m_kChildren.m_usSize)
+        return false;
+    for (unsigned i = 0; i < m_kChildren.m_usSize; ++i)
+        if (!EqualSceneSlot(m_kChildren.m_pBase[i].m_pObject, rhs->m_kChildren.m_pBase[i].m_pObject))
+            return false;
     return true;
 }
 
@@ -219,46 +319,9 @@ void NiAVObject::ApplyTransform(const NiMatrix3& rotation, const NiPoint3& trans
     }
 }
 
-void NiNode::UpdateWorldBound()
-{
-    if ((m_uFlags & 0x82000U) != 0x80000U)
-        return;
-    bool found = false;
-    for (unsigned i = 0; i < m_kChildren.m_usSize; ++i) {
-        const auto* child = GetChildAt(i);
-        const auto* from = child ? reinterpret_cast<const NiBound*>(child->m_kWorldBound) : nullptr;
-        if (!from || from->m_fRadius <= 0)
-            continue;
-        EnsureWorldBound();
-        auto& bound = *reinterpret_cast<NiBound*>(m_kWorldBound);
-        auto& center = bound.m_kCenter;
-        const auto& next = from->m_kCenter;
-        if (!found) {
-            center = next;
-            bound.m_fRadius = from->m_fRadius;
-            found = true;
-            continue;
-        }
-        const float x = next.x - center.x, y = next.y - center.y, z = next.z - center.z;
-        const float distance = std::sqrt(x*x + y*y + z*z);
-        if (bound.m_fRadius >= distance + from->m_fRadius)
-            continue;
-        if (from->m_fRadius >= distance + bound.m_fRadius) {
-            center = next;
-            bound.m_fRadius = from->m_fRadius;
-            continue;
-        }
-        const float radius = 0.5f * (distance + bound.m_fRadius + from->m_fRadius);
-        const float fraction = (radius - bound.m_fRadius) / distance;
-        center.x += x * fraction;
-        center.y += y * fraction;
-        center.z += z * fraction;
-        bound.m_fRadius = radius;
-    }
-}
-
 unsigned NiNode::GetNumChildren() { return m_kChildren.m_usSize; }
-unsigned NiNode::NiNode_GetChildCount() { return GetNumChildren(); }
+// 00453470 -> 009938b0: occupied slots, not the span returned by GetNumChildren.
+unsigned NiNode::NiNode_GetChildCount() { return m_kChildren.m_usESize; }
 NiAVObject* NiNode::GetChildAt(unsigned index)
 {
     return index < m_kChildren.m_usSize ? m_kChildren.m_pBase[index].m_pObject : nullptr;

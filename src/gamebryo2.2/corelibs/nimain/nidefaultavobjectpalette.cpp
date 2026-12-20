@@ -1,4 +1,5 @@
 #include "../../../../include/NiTArray.h"
+#include "../../../../include/NiPoint3.h"
 // gamebryo2.2/corelibs/nimain/nidefaultavobjectpalette.cpp: NiDefaultAVObjectPalette, Map, PaletteOwner and more (18 functions)
 
 #include "../../../../include/MemoryManager.h"
@@ -12,7 +13,6 @@
 #include "../../../../include/NiDefaultAVObjectPalette.h"
 #include "nidefaultavobjectpalette_types_NiDefaultAVObjectPalette.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiGlobalStringTable.h"
 #include "nidefaultavobjectpalette_decls.h"
 
@@ -75,7 +75,7 @@ void NiDefaultAVObjectPalette::ResetAndFillFromScenegraph()
 // pdb locals: uiCount, pkObj, pcString
 void NiDefaultAVObjectPalette::LoadBinary(NiStream& stream)
 {
-    ((NiInterpolator*)this)->NiInterpolator::LoadBinary(stream);
+    NiAVObjectPalette::LoadBinary(stream);
     m_pkScene = (NiAVObject*)stream.DeserializeObject();
 
     unsigned int count = 0;
@@ -106,37 +106,6 @@ void NiDefaultAVObjectPalette::LoadBinary(NiStream& stream)
 
 extern MemoryManager g_memoryManager;
 
-// @fnv 0x00a6ef50
-// src: COMMUNITY 0x00a6ef50
-void* __cdecl NiTFixedStringMap_NiGlobalConstantEntry_NewItem()
-{
-    void* p = g_memoryManager.Allocate(0xC);
-    if (!p)
-        p = 0;
-    ((int*)p)[1] = 0;
-    return p;
-}
-
-// Assigns the pointer from p2 into p1's slot with reference counting, and stores p3 alongside it.
-// @fnv 0x00a6e550
-// pdb: NiDefaultAVObjectPalette::CopyMembers | NiDefaultAVObjectPalette.obj | debug, object-file run extension, low
-// pdb params: pDest, kCloning
-void __stdcall AssignSharedPtr(void* apTarget, void* apSource, void* apValue)
-{
-    void* v = *(void**)apSource;
-    if (*(void**)((char*)apTarget + 4) != v)
-    {
-        if (v != *(void**)&EmptyFS)
-            InterlockedIncrement((long*)((char*)v - 8));
-        void* old = *(void**)((char*)apTarget + 4);
-        if (old != *(void**)&EmptyFS)
-            InterlockedDecrement((long*)((char*)old - 8));
-        *(void**)((char*)apTarget + 4) = v;
-        *(void**)((char*)apTarget + 8) = apValue;
-        return;
-    }
-    *(void**)((char*)apTarget + 8) = apValue;
-}
 
 extern int DAT_0109ca08;
 extern int DAT_0109ca18;
@@ -295,14 +264,6 @@ PaletteObject* PaletteOwner::CreatePalette(void* argument)
     return palette;
 }
 
-struct BC1F550Point3
-{
-    float x;
-    float y;
-    float z;
-};
-
-extern const BC1F550Point3 g_kC1F550Zero;
 
 class BC1F550Geometry;
 
@@ -392,7 +353,7 @@ class FUN_00c1f550_cls : public BC1F550Emitter
     BC1F550PrimitiveArray<unsigned int> m_kEmitterTypes;
     int m_eInitVelocityType;
     int m_eEmissionType;
-    BC1F550Point3 m_kEmitterPoint;
+    NiPoint3 m_kEmitterPoint;
 };
 
 // @fnv 0x00c1f550
@@ -400,7 +361,7 @@ class FUN_00c1f550_cls : public BC1F550Emitter
 // pdb params: pcName, pkGeomEmitter, eMeshEmissionType, eInitialVelocityType, kEmitAxis, fSpeed, fSpeedVar, fDeclination, fDeclinationVar, fPlanarAngle, fPlanarAngleVar, kInitialColor, fInitialRadius, fLifeSpan, fLifeSpanVar, fRadiusVar
 FUN_00c1f550_cls::FUN_00c1f550_cls() throw()
     : m_kGeometryEmitters(1, 2), m_kEmitterTypes(0, 1), m_eInitVelocityType(0), m_eEmissionType(0),
-      m_kEmitterPoint(g_kC1F550Zero)
+      m_kEmitterPoint(NiPoint3::UNIT_X)
 {}
 
 class CloningProcess

@@ -5,10 +5,14 @@
 // Isolate legacy support declarations that shared headers also define.
 #define _ULARGE_INTEGER LegacySupport__ULARGE_INTEGER
 #include "../../include/layout_support.h"
+#include "../../include/NiControllerTypes.h"
+#include "../../include/NiObjectTypeChecks.h"
 #undef _ULARGE_INTEGER
 #include "../../include/BSTextureManager.h"
 #include "../../include/BSFadeMultipliers.h"
 #include "../../include/NiPointer.h"
+#include "../../include/BGSTerrainManager.h"
+#include "../../include/BGSTerrainRoots.h"
 #include "../../include/NiTMallocInterface.h"
 #include "../../include/Setting.h"
 // NiNodeHolder_blk_004e0000_od: local type (was include/NiNodeHolder.h, which had no evidence of one real class); its methods are 0x00559450 NiPointer<PathingSolution>::operator->, 0x0066b0d0 NiPointer<PathingSolution>::operator=
@@ -274,21 +278,14 @@ unsigned char Water_bUseWaterDisplacements_Get()
 }
 
 
-extern NiPointer<NiNode> g_011d86bc;
 struct Flt
 {
     operator unsigned int();
 };
-struct FUN_004ea9e0_Class
-{
-    NiNode* __thiscall BGSTerrainManager_GetTreeNode();
-};
 // @fnv 0x004ea9e0
-// src: COMMUNITY 0x004ea9e0
-// pdb: BGSTerrainManager::GetTreeNode | TESWater.obj | debug, upstream name already matches, high
-NiNode* __thiscall FUN_004ea9e0_Class::BGSTerrainManager_GetTreeNode()
+NiNode* BGSTerrainManager::GetTreeNode()
 {
-    return (NiNode*)((Flt*)&g_011d86bc)->operator unsigned int();
+    return g_011d86bc.m_pObject;
 }
 
 extern "C" void* DAT_010231f4;
@@ -897,7 +894,7 @@ float TESRegionObject_ConvertNormalToAngle(int aiX, int aiY, int aiZ)
     v.x = aiX;
     v.y = aiY;
     v.z = aiZ;
-    len = ((NiPoint3*)&v)->GetLengthSquared();
+    len = ((NiPoint3*)&v)->UnitizeGetLength();
     return FUN_004f6e40(*(float*)&v.z / len);
 }
 
@@ -1476,40 +1473,17 @@ unsigned char TESWaterListener_GetUnderwater()
 struct GlobalObject_00633c90 : BSStringT<char>
 {
 };
-extern GlobalObject_00633c90 g_011d86a8;
-struct FUN_004ea9a0_Class
-{
-    const char* BGSTerrainManager_GetLODLandRoot();
-};
 // @fnv 0x004ea9a0
-// src: COMMUNITY 0x004ea9a0
-// pdb: BGSTerrainManager::GetLODLandRoot | TESWater.obj | debug, upstream name already matches, high
-const char* FUN_004ea9a0_Class::BGSTerrainManager_GetLODLandRoot()
+NiNode* BGSTerrainManager::GetLODLandRoot()
 {
-    return g_011d86a8.String();
+    return g_011d86a8.m_pObject;
 }
-
-namespace fnv_004ea9c0 {
-struct GlobalObject_00633c90
-{
-    void* operator->() const;
-};
-
-extern GlobalObject_00633c90 g_011d8690;
-
-struct GlobalNodeAccessor
-{
-    void* BGSTerrainManager_GetLODObjectRoot();
-};
 
 // @fnv 0x004ea9c0
-// src: COMMUNITY 0x004ea9c0
-// pdb: BGSTerrainManager::GetLODObjectRoot | TESWater.obj | debug, upstream name already matches, high
-void* GlobalNodeAccessor::BGSTerrainManager_GetLODObjectRoot()
+NiNode* BGSTerrainManager::GetLODObjectRoot()
 {
-    return g_011d8690.operator->();
+    return g_011d8690.m_pObject;
 }
-}  // namespace fnv_004ea9c0
 
 struct FUN_00a5e930
 {
@@ -1776,11 +1750,6 @@ class B4EFE80UpdateData
     int m_iFlags;
 };
 
-struct B4EFE80RTTI
-{
-    const char* m_pcName;
-    const B4EFE80RTTI* m_pBaseRTTI;
-};
 
 class B4EFE80Controller
 {
@@ -1833,10 +1802,7 @@ class B4EFE80Node
     void FUN_004eff50(B4EFE80UpdateData& UpdateData, bool bProperties);
 };
 
-extern B4EFE80RTTI g_kB4EFE80RTTIA;
-extern B4EFE80RTTI g_kB4EFE80RTTIB;
 
-bool __cdecl NiObject_IsExactKindOf(const B4EFE80RTTI* pkRTTI, B4EFE80Controller* pkObject);
 void __cdecl bhkNiCollisionObject_SetSyncMode(int iMode);
 
 class B4EFE80Object
@@ -1855,8 +1821,9 @@ void B4EFE80Object::UpdateControllers(float fTime, B4EFE80Node* pkNode)
     bhkNiCollisionObject_SetSyncMode(3);
     for (B4EFE80Controller* pkController = GetControllers(); pkController; pkController = pkController->GetNext())
     {
-        bool bExcluded = NiObject_IsExactKindOf(&g_kB4EFE80RTTIA, pkController);
-        bExcluded = bExcluded | NiObject_IsExactKindOf(&g_kB4EFE80RTTIB, pkController);
+        const auto* object = reinterpret_cast<const NiObject*>(pkController);
+        bool bExcluded = NiObject_IsExactKindOf(&NiControllerTypes::MultiTargetTransform, object);
+        bExcluded = bExcluded | NiObject_IsExactKindOf(&NiControllerTypes::MultiTargetTread, object);
         if (!bExcluded)
         {
             B4EFE80UpdateData kData(fTime, false, false);

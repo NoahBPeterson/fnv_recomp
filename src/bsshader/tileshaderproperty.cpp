@@ -17,29 +17,21 @@ void* __cdecl TileShaderProperty_GetRTTI()
     return &TileShaderProperty_ms_RTTI;
 }
 
-// pdb: class TallGrassShader, size 0x1d8 (here 0x40), bases: BSShader, 12 members
-struct TallGrassShader
-{
-    void InitializeConstants(unsigned int);
-    char _pad[0x38];
-    unsigned int m_comb;
-    BSShaderProperty::ShaderPassList* m_aiIndexedValues;
-    BSShaderProperty::ShaderPassList* SetupGeometryGroup(NiGeometry*, unsigned int, unsigned int, unsigned int,
-                                                         unsigned int, unsigned int);
-};
 // @fnv 0x00bb7a60
-BSShaderProperty::ShaderPassList* TallGrassShader::SetupGeometryGroup(NiGeometry* apGeometry, unsigned int auiValue1,
-                                                                      unsigned int auiValue2, unsigned int auiValue3,
-                                                                      unsigned int auiValue4, unsigned int auiValue5)
+// TileShaderProperty virtual table slot 40 (0x010b9dc8).
+BSShaderProperty::ShaderPassList* TileShaderProperty::GetRenderPasses(NiGeometry* geometry, unsigned int enabledPasses,
+                                                                    unsigned short*, unsigned int renderMode,
+                                                                    BSShaderAccumulator*, bool)
 {
-    InitializeConstants(1);
-    if (m_aiIndexedValues->m_uiCount == 0)
+    CheckCreateRenderPassArray(1);
+    auto* passes = static_cast<ShaderPassList*>(pRenderPassList);
+    if (passes->m_uiCount == 0)
     {
-        m_aiIndexedValues->Add(apGeometry, 0x42, true, 0, 0, 0, 0, 0);
-        m_aiIndexedValues->m_kRenderPasses.m_pBase[m_aiIndexedValues->m_uiCount - 1]->m_ucLightIndex = 1;
-        m_comb = (auiValue3 << 8) | auiValue1;
+        passes->Add(geometry, 0x42, true, 0, nullptr, nullptr, nullptr, nullptr);
+        passes->m_kRenderPasses.m_pBase[passes->m_uiCount - 1]->m_ucLightIndex = 1;
+        iLastRenderPassState = (renderMode << 8) | enabledPasses;
     }
-    return m_aiIndexedValues;
+    return passes;
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);

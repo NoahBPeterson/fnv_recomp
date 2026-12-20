@@ -6,12 +6,12 @@
 class BSSearchPath : public NiSearchPath
 {
 public:
-    virtual ~BSSearchPath();
-    virtual bool ResolveSearchPath(char* pcPath, unsigned int uiStringLen);
+    ~BSSearchPath() override;
+    bool ResolveSearchPath(char* pcPath, unsigned int uiStringLen) override;
     virtual bool Access_00b013e0(char* apFile);
 
-    static void* operator new(unsigned int uiSize);
-
-    void SetVptr00();
-    void* FUN_00b01480(unsigned int flags);
+    static void* operator new(size_t uiSize) noexcept;
 };
+
+NiSearchPath* __cdecl BSSearchPath_GetBSSearchPath();
+void __cdecl BSSearchPath_InitCallback();

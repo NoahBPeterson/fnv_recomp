@@ -26,6 +26,7 @@ public:
     void ProcessLists_AddReference(MobileObject*, int, bool, bool, bool);
     void ProcessLists_AddReference(ActorSV*, int, bool, bool, ActorSV*);
 };
+#include "../../../include/NiAVObject.h"
 #include "../../../include/MagicProjectile.h"
 #include "../../../include/TESSaveLoadGame.h"
 #include "../../../include/HighProcess.h"
@@ -633,7 +634,6 @@ struct MADObject
     virtual void v20(), v21(), v22(), v23(), v24(), v25(), v26(), v27(), v28(), v29(), v30(), v31(), v32(), v33(),
         v34(), v35(), v36(), v37(), v38();
     virtual MADObject* GetObjectByName(const MADName& kName);
-    float GetFloatAt64();
     void AssignFixedString(const MADName& kName);
     void NiAVObject_SetTranslate(const void* pData);
     void NiAVObject_AttachProperty(FUN_00a75650* pkProperty);
@@ -696,7 +696,7 @@ void MagicAreaOwner::CreateMagicAreaDisplay()
     MADNode* pNode2 = pRoot->IsSceneNode();
     if (pNode2)
     {
-        float fRadius3 = CombatController_GetCombatState()->FUN_00404420() * *DAT_011d15e0.Setting_Float_00403e20() / pRoot->GetFloatAt64();
+        float fRadius3 = CombatController_GetCombatState()->FUN_00404420() * *DAT_011d15e0.Setting_Float_00403e20() / reinterpret_cast<::NiAVObject*>(pRoot)->GetLocalScale();
         MADObject* pDisplaySphere = BSTestObjects_CreateSphere(fRadius3, 10, 10, 0);
         pDisplaySphere->AssignFixedString(MADName("MagicAreaDisplay"));
         pDisplaySphere->NiAVObject_SetTranslate(DAT_011f426c);

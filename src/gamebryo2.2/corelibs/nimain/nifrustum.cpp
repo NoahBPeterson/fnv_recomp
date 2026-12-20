@@ -4,9 +4,25 @@
 
 #include "../../../../include/NiFrustum.h"
 
-extern "C" int NiSprintf(char*, unsigned int, const char*, ...);
-extern "C" void* _NiMalloc(unsigned int);
-extern "C" unsigned int strlen(const char*);
+#include "fnv_native_viewer_strings.inl"
+
+// @fnv 0x00a71b70
+void NiFrustum::Init(bool orthographic)
+{
+    ortho = orthographic;
+}
+
+// @fnv 0x00a71b80
+void NiFrustum::Init(float l, float r, float t, float b, float n, float f, bool orthographic)
+{
+    left = l;
+    right = r;
+    top = t;
+    bottom = b;
+    nearPlane = n;
+    farPlane = f;
+    ortho = orthographic;
+}
 
 // Allocates a buffer sized from the prefix length and formats the frustum's near, far, left, right, top, bottom and ortho values into it, returning the string.
 // @fnv 0x00a71bc0
@@ -16,12 +32,6 @@ extern "C" unsigned int strlen(const char*);
 // pdb locals: pcString, uiLen
 char* NiFrustum::GetViewerString_00a71bc0(const char* pcPrefix)
 {
-    char* pcString;
-    unsigned int uiLen;
-
-    uiLen = strlen(pcPrefix);
-    pcString = (char*)_NiMalloc(uiLen + 0x50);
-    NiSprintf(pcString, uiLen + 0x50, "%s = (N=%g,F=%g,L=%g,R=%g,T=%g,B=%g,O=%u)", pcPrefix, nearPlane, farPlane,
-              left, right, top, bottom, ortho);
-    return pcString;
+    return FormatViewerText(pcPrefix, 0x50, "%s = (N=%g,F=%g,L=%g,R=%g,T=%g,B=%g,O=%u)",
+                            nearPlane, farPlane, left, right, top, bottom, static_cast<unsigned>(ortho));
 }

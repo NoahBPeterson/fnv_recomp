@@ -7,6 +7,7 @@
 // marked in the header. This translation unit only forces the covered
 // COMDATs to be emitted so their bytes can be compared.
 #include "nitarray.inl"
+#include "../../../../include/AutoMemContext.h"
 #include "../../../../include/StrArr.h"
 
 inline unsigned int AddViewerString(StrArr* array, char* const& element)
@@ -159,23 +160,6 @@ int __fastcall NiTPrimitiveArray_DWORD_AddFirstEmpty(StrArr* array, void*, char*
     return count;
 }
 
-extern __declspec(thread) int g_iC8AD40AllocTag;
-
-struct BC8AD40AllocTagScope
-{
-    int m_iSaved;
-
-    BC8AD40AllocTagScope(int aiAllocationTag)
-    {
-        m_iSaved = g_iC8AD40AllocTag;
-        g_iC8AD40AllocTag = aiAllocationTag;
-    }
-    ~BC8AD40AllocTagScope()
-    {
-        g_iC8AD40AllocTag = m_iSaved;
-    }
-};
-
 extern const char* g_pcC8AD40Name;
 
 char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* pcString);
@@ -194,31 +178,13 @@ class FUN_00c8ad40_cls
 // pdb locals: tempMemContext
 void FUN_00c8ad40_cls::bhkBinaryAction_GetViewerStrings(StrArr* apStrings)
 {
-    BC8AD40AllocTagScope kScope(0x10);
+    ::AutoMemContext kScope(0x10);
     C8AD40BaseGetViewerStrings(apStrings);
     char* pcName = NiViewerStrings_NiGetViewerString_Title(g_pcC8AD40Name);
     AddViewerString(apStrings, pcName);
 }
 
 namespace fnv_00cc31c0 {
-extern __declspec(thread) int g_iCC31C0MemContext;
-
-class CC31C0MemContext
-{
-  public:
-    CC31C0MemContext(int aiMemoryContext)
-    {
-        m_iPrevious = g_iCC31C0MemContext;
-        g_iCC31C0MemContext = aiMemoryContext;
-    }
-    ~CC31C0MemContext()
-    {
-        g_iCC31C0MemContext = m_iPrevious;
-    }
-
-    int m_iPrevious;
-};
-
 extern const char* bhkSpringAction_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012685b0 (old: DAT_012685b0/g_012685b0/g_pcCC31C0ClassName)
 extern "C" char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* pcName);
 
@@ -236,7 +202,7 @@ class CC31C0Object
 // pdb locals: tempMemContext
 void CC31C0Object::bhkSpringAction_GetViewerStrings(StrArr* apStrings)
 {
-    CC31C0MemContext kContext(0x10);
+    ::AutoMemContext kContext(0x10);
     GetViewerStringsBase(apStrings);
     AddViewerString(apStrings, NiViewerStrings_NiGetViewerString_Title(bhkSpringAction_ms_RTTI));
 }
@@ -274,7 +240,7 @@ struct ViewerConstraint
 // pdb locals: tempMemContext, pstr
 void ViewerConstraint::hkConstraintCinfo_GetViewerStrings(StrArr* apStrings)
 {
-    BC8AD40AllocTagScope scope(16);
+    ::AutoMemContext scope(16);
     char* text;
     char buffer[32];
     if (object)
@@ -293,23 +259,6 @@ void ViewerConstraint::hkConstraintCinfo_GetViewerStrings(StrArr* apStrings)
 }
 
 // Appends this class name to the viewer strings after the base entries, under the Havok allocation tag.
-
-extern __declspec(thread) int g_iCC4740AllocTag;
-
-struct BCC4740AllocTagScope
-{
-    int m_iSaved;
-
-    BCC4740AllocTagScope(int aiAllocationTag)
-    {
-        m_iSaved = g_iCC4740AllocTag;
-        g_iCC4740AllocTag = aiAllocationTag;
-    }
-    ~BCC4740AllocTagScope()
-    {
-        g_iCC4740AllocTag = m_iSaved;
-    }
-};
 
 extern const char* g_pcCC4740Name;
 
@@ -334,26 +283,12 @@ class CC4740Derived : public CC4740Base
 // pdb locals: tempMemContext
 void CC4740Derived::bhkAngularDashpotAction_GetViewerStrings(StrArr* apStrings)
 {
-    BCC4740AllocTagScope kScope(0x10);
+    ::AutoMemContext kScope(0x10);
     CC4740Base::GetViewerStrings(apStrings);
     char* pcName = NiViewerStrings_NiGetViewerString_Title(g_pcCC4740Name);
     AddViewerString(apStrings, pcName);
 }
 
-extern __declspec(thread) int g_iCC4740AllocTag;
-struct CF4520AllocTagScope
-{
-    int saved;
-    CF4520AllocTagScope(int tag)
-    {
-        saved = g_iCC4740AllocTag;
-        g_iCC4740AllocTag = tag;
-    }
-    ~CF4520AllocTagScope()
-    {
-        g_iCC4740AllocTag = saved;
-    }
-};
 extern const char* bhkVelocityConstraintMotor_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01268738 (old: DAT_01268738/g_01268738)
 char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* name);
 // @fnv 0x00cf4520
@@ -363,26 +298,10 @@ char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* name);
 // pdb locals: tempMemContext
 void __stdcall bhkVelocityConstraintMotor_GetViewerStrings(StrArr* pkStrings)
 {
-    CF4520AllocTagScope tag(16);
+    ::AutoMemContext tag(16);
     char* element = NiViewerStrings_NiGetViewerString_Title(bhkVelocityConstraintMotor_ms_RTTI);
     AddViewerString(pkStrings, element);
 }
-
-extern __declspec(thread) int g_iCCCFD0AllocTag;
-struct BCCCFD0AllocTagScope
-{
-    int m_iSaved;
-
-    BCCCFD0AllocTagScope(int aiAllocationTag)
-    {
-        m_iSaved = g_iCCCFD0AllocTag;
-        g_iCCCFD0AllocTag = aiAllocationTag;
-    }
-    ~BCCCFD0AllocTagScope()
-    {
-        g_iCCCFD0AllocTag = m_iSaved;
-    }
-};
 
 extern const char* bhkExtendedMeshShape_ms_RTTI; // src: XBOX_RETAIL_PDB 0x0126867c (old: DAT_0126867c/g_0126867c/g_pcCCCFD0Name)
 
@@ -405,7 +324,7 @@ class CCCFD0Derived : public CCCFD0Base
 // pdb locals: tempMemContext
 void CCCFD0Derived::bhkExtendedMeshShape_GetViewerStrings(StrArr* apStrings)
 {
-    BCCCFD0AllocTagScope kScope(0x10);
+    ::AutoMemContext kScope(0x10);
     CCCFD0Base::GetViewerStrings(apStrings);
     AddViewerString(apStrings, NiViewerStrings_NiGetViewerString_Title(bhkExtendedMeshShape_ms_RTTI));
 }
@@ -447,22 +366,6 @@ struct CAA010Data
     float m_f;
 };
 
-extern __declspec(thread) int g_caa010TlsTag;
-
-struct CAA010TagScope
-{
-    int m_iSaved;
-    CAA010TagScope(int aiAllocationTag)
-    {
-        m_iSaved = g_caa010TlsTag;
-        g_caa010TlsTag = aiAllocationTag;
-    }
-    ~CAA010TagScope()
-    {
-        g_caa010TlsTag = m_iSaved;
-    }
-};
-
 CAA010Shell* __cdecl CreateSaver(void* aiType);
 
 struct CAA010This
@@ -484,7 +387,7 @@ struct CAA010This
 // pdb locals: tempMemContext, pd, pi
 void CAA010This::hkMalleableConstraintCinfo_GetViewerStrings(StrArr* apStrings)
 {
-    CAA010TagScope scope(16);
+    ::AutoMemContext scope(16);
     hkConstraintCinfo_GetViewerStrings(apStrings);
     SetViewerStringAtGrow(apStrings, apStrings->m_usSize, NiGetViewerString_00a7d550("Strength", m_pUserData ? ((CAA010Data*)m_pUserData)->m_f : 0.0f));
     CAA010Inner* inner = GetObj();
@@ -513,7 +416,7 @@ void __stdcall bhkPositionConstraintMotor_GetViewerStrings(StrArr* pkStrings)
 
 {
 
-    CF4520AllocTagScope scope(16);
+    ::AutoMemContext scope(16);
 
     char* pcElement = NiViewerStrings_NiGetViewerString_Title(bhkPositionConstraintMotor_ms_RTTI);
 

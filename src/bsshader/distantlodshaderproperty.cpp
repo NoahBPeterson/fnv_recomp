@@ -1,3 +1,5 @@
+#include "../../include/BSShaderLevels.h"
+#include "../../include/NiAVObject.h"
 
 // src/bsshader/distantlodshaderproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/distantlodshaderproperty.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -8,31 +10,14 @@
 #include "../../include/NiObject.h"
 #include "../../include/NiProperty.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiBillboardNode.h"
 #include "../../include/NiRefObject.h"
 #include "../../include/NiStream.h"
-#include "../../include/NiPoint3.h"
-#include "../../include/NiTriShapeData.h"
+#include "../../include/NiTriStripsDynamicData.h"
+#include "../../include/NiGeometryRTTI.h"
+#include "../../include/NiTriShapeDynamicData.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/Vec4.h"
-
-struct NiDynamicTriShapeData : NiTriShapeData
-{
-    unsigned short unk58;
-    unsigned short unk5a;
-    NiDynamicTriShapeData(unsigned short, NiPoint3*, NiPoint3*, NiColorA*, NiPoint2*, unsigned short, NiGeometryData__DataFlags,
-                 unsigned short, unsigned short*, unsigned short, unsigned short);
-};
-// Constructs the base NiTriShapeData from the given arguments, then stores p1, p8 and p8*3 into unk08, unk40 and unk44 and p10/p11 into unk58/unk5a.
-// @fnv 0x00a816a0
-NiDynamicTriShapeData::NiDynamicTriShapeData(unsigned short p1, NiPoint3* p2, NiPoint3* p3, NiColorA* p4, NiPoint2* p5,
-                           unsigned short p6, NiGeometryData__DataFlags aeDataFlags, unsigned short p8,
-                           unsigned short* p9, unsigned short p10, unsigned short p11)
-    : NiTriShapeData(p10, p2, p3, reinterpret_cast<NiColorA*>(p4), p5, p6, static_cast<unsigned int>(aeDataFlags), p11, p9), unk58(p10), unk5a(p11)
-{
-    m_usVertices = p1;
-    m_usTriangles = p8;
-    m_uiTriListLength = p8 * 3;
-}
 
 struct S_Pool
 {
@@ -316,17 +301,13 @@ struct S_B
     }
 };
 
-extern unsigned char DAT_011f91c6;
+#include "shader_lifecycle.h"
 extern S_A* DAT_011f91a8;
 extern S_B* DAT_011f91ac;
 extern unsigned int DAT_011f91e0;
 extern unsigned int DAT_011f9508;
 
-void BSShaderManager_Initialize();
 void ClearAllCachedStates();
-void ParticleShader_Free();
-void BoltShader_Free();
-void ClearRefObject();
 
 // @fnv 0x00b578a0
 // src: COMMUNITY 0x00b578a0
@@ -534,7 +515,6 @@ void __cdecl DistantLODShaderProperty_AddDistantLOD(void* aiCellChunk, unsigned 
 }
 
 #include <windows.h>
-#include "../../include/Bound.h"
 #include "../../include/MemoryManager.h"
 
 // Keep the original inline reference release used by these container wrappers.
@@ -725,15 +705,7 @@ inline void* NiPoint2::operator new[](size_t n)
     return ((MemoryManager*)&DAT_011f6238)->Allocate(n);
 }
 inline BSStream::BSStream() { unk5c4 = unk5c8 = 0; }
-inline NiAlphaProperty::NiAlphaProperty()
-{
-    m_uFlags = 0xec;
-    m_ucAlphaTestRef = 0;
-}
 
-extern NiRTTI g_011f4a20, g_011f4a88, g_011f4a70, g_011f4aa0;
-
-extern int DAT_011f91c0;
 
 extern volatile long DAT_011f4400;
 
@@ -824,35 +796,6 @@ struct ShaderProperty : NiProperty
         unsigned int b = type == 11;
         return b;
     }
-};
-
-struct GeometryData : NiObject
-{
-
-    unsigned short vertices, unk0a;
-    unsigned int unk0c;
-
-    Bound bound;
-
-    NiPoint3* positions;
-    NiPoint3* normals;
-    NiColorA* colors;
-    NiPoint2* texcoords;
-
-    unsigned int unk30, unk34, unk38, unk3c;
-
-    unsigned short triangles, unk42;
-    unsigned int indexCount;
-    unsigned short* stripLengths;
-
-    __forceinline Bound GetBound() const
-    {
-        return bound;
-    }
-
-    unsigned short* FUN_00a7b850();
-
-    unsigned short* FUN_00a75f10();
 };
 
 struct Scene : NiObject
@@ -946,11 +889,9 @@ struct Scene : NiObject
 
     unsigned int unk0b4;
 
-    GeometryData* data;
+    NiGeometryData* data;
 
-    NiProperty* FUN_00a59d30(int);
 
-    void NiAVObject_RemoveProperty(unsigned int);
 };
 
 struct Resource : NiRefObject
@@ -1039,72 +980,9 @@ struct Input
     void* key;
 };
 
-struct UnsignedShortBuffer : NiRefObject
-{
-
-    unsigned int unk008;
-
-    unsigned int unk00c;
-
-    unsigned int unk010;
-
-    unsigned int unk014;
-
-    unsigned int unk018;
-
-    unsigned int unk01c;
-
-    unsigned int unk020;
-
-    unsigned int unk024;
-
-    unsigned int unk028;
-
-    unsigned int unk02c;
-
-    unsigned int unk030;
-
-    unsigned int unk034;
-
-    unsigned int unk038;
-
-    unsigned int unk03c;
-
-    unsigned int unk040;
-
-    unsigned int unk044;
-
-    unsigned int unk048;
-
-    unsigned int unk04c;
-
-    unsigned int unk050;
-
-    UnsignedShortBuffer(unsigned short, NiPoint3*, NiPoint3*, NiColorA*, NiPoint2*, unsigned short,
-                        NiGeometryData__DataFlags, unsigned short, unsigned short, unsigned short*, unsigned short*,
-                        unsigned short, unsigned short);
-
-    static void* operator new(unsigned int);
-};
-
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 
 int __cdecl PrintError(char*, unsigned int, const char*, ...);
-
-__forceinline bool IsKindOfType(NiObject* p, const NiRTTI* type)
-{
-
-    const NiRTTI* r = p->GetRTTI();
-
-    while (r)
-    {
-        if (r == type)
-            return true;
-        r = r->m_pkBaseRTTI;
-    }
-
-    return false;
-}
 
 // Loads a distant LOD NIF, clones its geometry into a multi-instance buffer with instance IDs, and caches the resulting Resource under the input key.
 // @fnv 0x00b587c0
@@ -1115,7 +993,7 @@ __forceinline bool IsKindOfType(NiObject* p, const NiRTTI* type)
 Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLODParam)
 {
 
-    if (DAT_011f91c0 == 0)
+    if (BSShaderLevels::renderer == 0)
         return 0;
 
     Scene* geometry = 0;
@@ -1171,12 +1049,12 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
                 if (geometry == 0)
                     stripShape = 0;
                 else
-                    stripShape = geometry->DynamicCast(&g_011f4a20);
+                    stripShape = geometry->DynamicCast(&NiGeometryTypes::NiTriStrips);
 
                 unsigned short vertexCount = 0;
 
                 unsigned short instances;
-                if (DAT_011f91c0 >= 2)
+                if (BSShaderLevels::renderer >= 2)
                     instances = 228;
                 else
                     instances = 80;
@@ -1203,7 +1081,7 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
                     if (geometry->data == 0)
                         source = 0;
                     else
-                        source = (NiTriShapeData*)geometry->data->DynamicCast(&g_011f4a88);
+                        source = static_cast<NiTriShapeData*>(geometry->data->DynamicCast(&NiTriShapeData::ms_kRTTI));
 
                     NiPoint3* srcPositions;
 
@@ -1288,9 +1166,9 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
 
                     indexStep = sourceTriangles;
 
-                    combinedData = (NiRefObject*)new NiDynamicTriShapeData(
+                    combinedData = new NiTriShapeDynamicData(
                         (unsigned short)(instances * vertexCount), positions, normals, colors, uvs, 1, DataFlags_None,
-                        (unsigned short)(instances * sourceTriangles), (unsigned short*)indices,
+                        (unsigned short)(instances * sourceTriangles), indices,
                         (unsigned short)(instances * vertexCount), 0);
                 }
                 else
@@ -1298,26 +1176,26 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
 
                     isStrip = true;
 
-                    GeometryData* source;
+                    NiTriStripsData* source;
 
                     if (geometry->data == 0)
                         source = 0;
                     else
-                        source = (GeometryData*)geometry->data->DynamicCast(&g_011f4a70);
+                        source = static_cast<NiTriStripsData*>(geometry->data->DynamicCast(&NiTriStripsData::ms_kRTTI));
 
-                    NiPoint3* srcPositions = source->positions;
+                    NiPoint3* srcPositions = source->m_pkVertex;
 
-                    NiPoint3* srcNormals = source->normals;
+                    NiPoint3* srcNormals = source->m_pkNormal;
 
-                    vertexCount = source->vertices;
+                    vertexCount = source->m_usVertices;
 
-                    unsigned short* stripLengths = source->stripLengths;
+                    unsigned short* stripLengths = source->m_pusStripLengths;
 
-                    NiColorA* srcColors = source->colors;
+                    NiColorA* srcColors = source->m_pkColor;
 
-                    NiPoint2* srcUVs = source->texcoords;
+                    NiPoint2* srcUVs = source->m_pkTexture;
 
-                    unsigned short* srcIndices = source->FUN_00a75f10();
+                    unsigned short* srcIndices = source->GetTriangleStripData();
 
                     unsigned short maxCopies;
 
@@ -1396,24 +1274,25 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
                     else
                         indexStep = (unsigned short)(firstStripLength + 2);
 
-                    combinedData = new UnsignedShortBuffer(
+                    combinedData = new NiTriStripsDynamicData(
                         (unsigned short)(instances * vertexCount), positions, normals, colors, uvs, 1, DataFlags_None,
-                        (unsigned short)(writtenIndices - 2), 1, (unsigned short*)combinedLengths,
-                        (unsigned short*)indices, (unsigned short)(instances * vertexCount), 0);
+                        (unsigned short)(writtenIndices - 2), 1, combinedLengths,
+                        indices, (unsigned short)(instances * vertexCount), 0);
                 }
 
                 Ref<NiProperty> texture;
 
-                if (geometry->FUN_00a59d30(3) && ((ShaderProperty*)geometry->FUN_00a59d30(3))->IsTree())
+                auto* sceneObject = reinterpret_cast<NiAVObject*>(geometry);
+                if (sceneObject->GetProperty(NiProperty::SHADE) && ((ShaderProperty*)sceneObject->GetProperty(NiProperty::SHADE))->IsTree())
                 {
 
-                    NiProperty* shader = geometry->FUN_00a59d30(3);
+                    NiProperty* shader = sceneObject->GetProperty(NiProperty::SHADE);
 
                     if (shader)
                         texture = GetShaderTexture(shader, 0, 0);
                 }
 
-                geometry->NiAVObject_RemoveProperty(0);
+                sceneObject->RemoveProperty(NiProperty::ALPHA);
 
                 NiAlphaProperty* alpha = new NiAlphaProperty;
 
@@ -1429,9 +1308,9 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
 
                 opaqueAlpha->m_ucAlphaTestRef = 0;
 
-                NiProperty* extraProperty = geometry->FUN_00a59d30(4);
+                NiProperty* extraProperty = sceneObject->GetProperty(NiProperty::STENCIL);
 
-                Bound bound = geometry->data->GetBound();
+                const float radius = geometry->data->m_kBound.m_fRadius;
 
                 cachedResource = new Resource;
 
@@ -1451,7 +1330,7 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
 
                 cachedResource->extra = extraProperty;
 
-                cachedResource->radius = bound.radius;
+                cachedResource->radius = radius;
 
                 cachedResource->instances = instances;
 
@@ -1463,11 +1342,7 @@ Resource* __cdecl DistantLODShaderProperty_GetCachedGeometry(Input* apDistantLOD
 
                 if (scene)
                 {
-                    bool hasNodeType = IsKindOfType(scene, &g_011f4aa0);
-                    Scene* matchingNode = hasNodeType ? scene : 0;
-
-                    if (matchingNode)
-                        cachedResource->node = true;
+                    cachedResource->node = scene->IsKindOfType(&NiBillboardNode::ms_kRTTI);
                 }
 
                 GetNiTStringMap()->InsertOrAssign(apDistantLODParam->key, cachedResource);

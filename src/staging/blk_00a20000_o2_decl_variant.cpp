@@ -2802,13 +2802,11 @@ class FUN_00a3a730_cls
     void NiParallelUpdateTaskManager_AddTask(int pkTask, int ePriority);
 };
 #include "../../include/NiMemObject.h"
-extern float DAT_0109a918;
 
 inline void* __cdecl operator new(unsigned int, void* memory) throw()
 {
     return memory;
 }
-NiFloatInterpolator* __cdecl CreateNiFloatInterpolator();
 int __cdecl AreFloatsEqual(const float* pfA, const float* pfB);
 // AccumulateAnimSink: dispatch a request to the animation sink found at +0x24c
 // of the object passed in, and accumulate the returned count.

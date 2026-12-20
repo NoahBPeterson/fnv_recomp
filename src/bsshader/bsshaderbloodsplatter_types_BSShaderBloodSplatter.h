@@ -23,7 +23,6 @@ class BSShaderBloodSplatter : public BSShader
     bool ConfigureShaderPass();
     void BSShaderBloodSplatterProperty_SetClampD3D(unsigned int);
     void BSShaderBloodSplatter_InitPass(unsigned int);
-    void NiD3DPass_SetPixelShader(NiRefObject*);
     void SetupConstantMaps();
     // const NiRTTI* __cdecl BSShaderBloodSplatter::*()
     // BSShaderBloodSplatter

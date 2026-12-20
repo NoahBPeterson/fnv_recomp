@@ -8,15 +8,7 @@
 // src/gamebryo2.2/corelibs/nianimation/niblendquaternioninterpolator.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niblendquaternioninterpolator.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern float DAT_0109696c;
-
-struct NiQuadWords
-{
-    int m_00;
-    int m_04;
-    int m_08;
-    int m_0c;
-};
+#include <cstring>
 
 // These operations must inline here to preserve the original blend code.
 inline NiQuaternion::NiQuaternion()
@@ -24,7 +16,10 @@ inline NiQuaternion::NiQuaternion()
 
 inline NiQuaternion& NiQuaternion::operator=(const NiQuaternion& src)
 {
-    *(NiQuadWords*)this = *(const NiQuadWords*)&src;
+    m_fW = src.m_fW;
+    m_fX = src.m_fX;
+    m_fY = src.m_fY;
+    m_fZ = src.m_fZ;
     return *this;
 }
 
@@ -60,7 +55,7 @@ inline bool NiBlendInterpolator::GetUpdateTimeForItem(float& fTime, unsigned cha
         return false;
     if (m_uFlags & 1)
         fTime = kItem.m_fLastEvaluationTime;
-    return fTime != DAT_0109696c;
+    return fTime != NiBlendInterpolator::INVALID_TIME;
 }
 
 // The shared color header has no stream helper yet; retain its original thiscall ABI locally.
@@ -96,10 +91,6 @@ int* __cdecl NiBlendQuaternionInterpolator_GetRTTI()
 }
 
 void __fastcall NiBlendInterpolator_NiBlendInterpolator(void*);
-extern int DAT_011f4208;
-extern int DAT_011f420c;
-extern int DAT_011f4210;
-extern int DAT_011f4214;
 extern int DAT_0109a3ac;
 
 // @fnv 0x00a55470
@@ -113,10 +104,7 @@ void* __cdecl NiBlendQuaternionInterpolator_CreateObject()
     {
         NiBlendInterpolator_NiBlendInterpolator(p);
         *(int**)((char*)p + 0) = &DAT_0109a3ac;
-        *(int*)((char*)p + 0x30) = DAT_011f4208;
-        *(int*)((char*)p + 0x34) = DAT_011f420c;
-        *(int*)((char*)p + 0x38) = DAT_011f4210;
-        *(int*)((char*)p + 0x3c) = DAT_011f4214;
+        std::memcpy((char*)p + 0x30, &NiInterpolator::INVALID_QUATERNION, sizeof(NiQuaternion));
         return p;
     }
     return 0;
@@ -140,14 +128,14 @@ void* NiBlendQuaternionInterpolator::CloneInterpolator(void* kCloning)
     {
         NiBlendInterpolator_NiBlendInterpolator(pkObject);
         *(int*)pkObject = (int)&DAT_0109a3ac;
-        *(NiQuadWords*)((char*)pkObject + 0x30) = *(NiQuadWords*)&DAT_011f4208;
+        std::memcpy((char*)pkObject + 0x30, &NiInterpolator::INVALID_QUATERNION, sizeof(NiQuaternion));
     }
     else
     {
         pkObject = 0;
     }
     NiBlendInterpolator::CopyMembers(pkObject, kCloning);
-    *(NiQuadWords*)((char*)pkObject + 0x30) = *(NiQuadWords*)((char*)this + 0x30);
+    std::memcpy((char*)pkObject + 0x30, &m_kQuaternionValue, sizeof(NiQuaternion));
     return pkObject;
 }
 
@@ -161,7 +149,7 @@ bool NiBlendQuaternionInterpolator::Interpolate(float fTime, void* pkInterpTarge
     unsigned char ucCount = *(unsigned char*)((char*)this + 0xe);
     if (ucCount == 1)
     {
-        bReturnValue = UpdateSingle(fTime, pkInterpTarget, (NiQuadWords*)kValue);
+        bReturnValue = UpdateSingle(fTime, static_cast<NiObjectNET*>(pkInterpTarget), *kValue);
     }
     else if (ucCount > 0)
     {
@@ -214,51 +202,21 @@ unsigned char NiBlendQuaternionInterpolator::CheckWithOffset(void* pkParam)
     return !(*(const NiQuaternion*)&m_kQuaternionValue != *(const NiQuaternion*)((char*)pkParam + 0x30));
 }
 
-extern float DAT_0109696c;
-extern int DAT_011f4208;
-extern int DAT_011f420c;
-extern int DAT_011f4210;
-extern int DAT_011f4214;
 
 // @fnv 0x00a555c0
 // pdb: NiBlendQuaternionInterpolator::StoreSingleValue | NiBlendQuaternionInterpolator.obj | retail, object-file run extension, low
 // pdb params: fTime, pkInterpTarget, kValue
-bool NiBlendQuaternionInterpolator::UpdateSingle(float t, void* p2, NiQuadWords* out)
+bool NiBlendQuaternionInterpolator::UpdateSingle(float time, NiObjectNET* target, NiQuaternion& value)
 {
-    if ((m_uFlags & 1) != 0)
+    if (m_uFlags & 1)
+        time = m_fSingleTime;
+    if (time == INVALID_TIME || !m_pkSingleInterpolator->UpdateQuaternion(time, target, m_kQuaternionValue))
     {
-        t = m_fSingleTime;
-    }
-    if (t == DAT_0109696c)
-    {
-        out->m_00 = DAT_011f4208;
-        out->m_04 = DAT_011f420c;
-        out->m_08 = DAT_011f4210;
-        out->m_0c = DAT_011f4214;
-        ((NiQuadWords*)&m_kQuaternionValue)->m_00 = out->m_00;
-        ((NiQuadWords*)&m_kQuaternionValue)->m_04 = out->m_04;
-        ((NiQuadWords*)&m_kQuaternionValue)->m_08 = out->m_08;
-        ((NiQuadWords*)&m_kQuaternionValue)->m_0c = out->m_0c;
+        value = INVALID_QUATERNION;
+        m_kQuaternionValue = value;
         return false;
     }
-    NiInterpolator* tgt = m_pkSingleInterpolator;
-    NiQuadWords* pCachedQuad = (NiQuadWords*)&m_kQuaternionValue;
-    if (tgt->UpdateQuaternion(t, (NiObjectNET*)p2, *(NiQuaternion*)pCachedQuad) == false)
-    {
-        out->m_00 = DAT_011f4208;
-        out->m_04 = DAT_011f420c;
-        out->m_08 = DAT_011f4210;
-        *(volatile int*)&out->m_0c = DAT_011f4214;
-        pCachedQuad->m_00 = *(volatile int*)&out->m_00;
-        pCachedQuad->m_04 = out->m_04;
-        pCachedQuad->m_08 = out->m_08;
-        pCachedQuad->m_0c = out->m_0c;
-        return false;
-    }
-    out->m_00 = pCachedQuad->m_00;
-    out->m_04 = pCachedQuad->m_04;
-    out->m_08 = pCachedQuad->m_08;
-    out->m_0c = pCachedQuad->m_0c;
+    value = m_kQuaternionValue;
     return true;
 }
 
@@ -295,7 +253,7 @@ bool NiBlendQuaternionInterpolator::BlendValues(float fTime, void* pkInterpTarge
                 float fX = m_kQuaternionValue.m_fX;
                 float fW = m_kQuaternionValue.m_fW;
                 m_kQuaternionValue.Sum4(kQuat, fW, fX, fY, fZ);
-                m_kQuaternionValue.FUN_00a38560();
+                m_kQuaternionValue.MakeUnitLength();
                 bModified = true;
                 fTotalWeight += m_pkInterpArray[uc].m_fNormalizedWeight;
             }
@@ -303,7 +261,7 @@ bool NiBlendQuaternionInterpolator::BlendValues(float fTime, void* pkInterpTarge
     }
     if (!bModified)
     {
-        m_kQuaternionValue = *(NiQuaternion*)&DAT_011f4208;
+        m_kQuaternionValue = INVALID_QUATERNION;
         kValue = m_kQuaternionValue;
         return false;
     }

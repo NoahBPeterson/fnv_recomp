@@ -12,9 +12,10 @@ class NiLinesData : public NiGeometryData
     virtual void SaveBinary(NiStream& kStream);
     virtual bool IsEqual(NiObject* pkObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* pkStrings);
+    // PC slot 40 points to the shared return at 0x00a29680.
+    void CalculateNormals() override {}
 
     void* Destroy(unsigned int flags);
-    bool IsGeometryEqual(NiObject* other) const;
     void RegisterGeometryFields(NiViewerStringsArray* pkStrings);
 
     unsigned char* m_pkFlags;

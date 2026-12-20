@@ -30,7 +30,6 @@ struct TPoint3
     }
     bool HasEqualComponents(const TPoint3& kPt) const;
     float FUN_00457990() const;
-    void Unitize_004a0c10();
     TPoint3& ScaleComponents(float fScalar);
     TPoint3& ComputeValue_0063c8a0(const TPoint3& kPt);
 };
@@ -193,10 +192,13 @@ void TFieldModifier::NiPSysVortexFieldModifier_Update(float fTime, TPSysData* pk
     {
         NiTransform kFieldToPSys = kInvPSys.FUN_0062c250(kFieldXform);
         TPoint3 kFieldPos = reinterpret_cast<const TPoint3&>(kFieldToPSys.m_Translate);
-        NiPoint3 kRotatedDir = static_cast<const NiMatrix3&>(kFieldToPSys.m_Rotate).operator*(
-            reinterpret_cast<const NiPoint3&>(m_kLightVector));
-        TPoint3& kFieldDir = reinterpret_cast<TPoint3&>(kRotatedDir);
-        kFieldDir.Unitize_004a0c10();
+        NiPoint3 direction;
+        direction.x = m_kLightVector.x;
+        direction.y = m_kLightVector.y;
+        direction.z = m_kLightVector.z;
+        NiPoint3 kRotatedDir = kFieldToPSys.m_Rotate * direction;
+        kRotatedDir.Unitize_004a0c10();
+        const TPoint3 kFieldDir(kRotatedDir.x, kRotatedDir.y, kRotatedDir.z);
 
         for (unsigned short i = 0; i < pkData->GetShaderParticleCount(); i++)
         {

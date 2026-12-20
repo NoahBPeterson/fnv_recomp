@@ -10,9 +10,6 @@ NIDX9 = 'src/gamebryo2.2/corelibs/niconsolerenderer/'
 
 
 def port_textures(source, path):
-    if path == 'include/NiImageConverter.h':
-        return source.replace('    virtual void vf03();',
-                              '    virtual NiPixelData* ReadImage(const char*, NiPixelData*, unsigned);')
     if path == 'include/NiPersistentSrcTextureRendererData.h':
         source = source.replace('class ViewerArray;', 'class ViewerArray;\nclass NiSourceTexture;')
         return source.replace('    virtual void vf36();\n    virtual void vf37();',
@@ -26,38 +23,11 @@ def port_textures(source, path):
             source = source.replace('unsigned int ' + field + ';',
                                     'unsigned int ' + field + (' = 1;' if field == 'm_uiRevID' else ' = 0;'))
         return source.replace('bool bNoConvert;', 'bool bNoConvert = false;')
-    if path == 'include/NiObjectNET.h':
-        return source.replace('    virtual ~NiObjectNET();', '''    NiObjectNET();
-    ~NiObjectNET() override;
-    const NiRTTI* GetRTTI() const override;
-    bool RegisterStreamables(NiStream&) override;
-    void SaveBinary(NiStream&) override;''')
     if path == 'include/NiTexture.h':
         source = source.replace('    virtual ~NiTexture();', '''    ~NiTexture() override;
-    static const NiRTTI ms_RTTI;
-    const NiRTTI* GetRTTI() const override;
-    void GetViewerStrings(NiViewerStringsArray* strings) override;
     void SetRendererData(RendererData* data);
     static NiTexture* GetFirstTexture();''')
         return source.replace('    virtual void vf40();', '    virtual unsigned int vf40(); // PC 0x00a62670, base-level pixel bytes')
-    if path == 'include/NiSourceTexture.h':
-        source = source.replace('    virtual ~NiSourceTexture();', '''    ~NiSourceTexture() override;
-    static const NiRTTI ms_RTTI;
-    const NiRTTI* GetRTTI() const override;
-    void SetAppPixelData(NiPixelData* pixels);
-    void LinkObject(NiStream&) override;
-    bool RegisterStreamables(NiStream&) override;
-    void SaveBinary(NiStream&) override;
-    bool IsEqual(NiObject*) const override;
-    void GetViewerStrings(NiViewerStringsArray*) override;
-    unsigned int GetWidth() override;
-    unsigned int GetHeight() override;
-    const NiFixedString& GetPath() const override;
-    void Unk_23() override;
-    void Unk_24() override;
-    static NiSourceTexture* Create(NiPixelData*, const NiFixedString&, const TextureFormatPreferences&);
-    static NiSourceTexture* Create(NiPixelData*, const NiFixedString&, const TextureFormatPreferences&, bool preload);''')
-        return source
     if path == NIMAIN + 'nistream.cpp':
         start = source.index('struct NiStreamLoader\n')
         end = source.index('struct S_00a64670_Ctx;', start)
@@ -80,7 +50,7 @@ def port_textures(source, path):
         return drop_functions(source, r'(?m)^__forceinline unsigned char\* NiPixelData::GetPixels\(\)\s*\{')
     if path == 'src/fallout/misc/main.cpp':
         return source.replace('extern unsigned char DAT_011f4448;', 'extern "C" unsigned char DAT_011f4448;')
-    if path in {'src/bsshader/bsshaderutil.cpp', 'src/staging/blk_00a40000_o2.cpp'}:
+    if path == 'src/staging/blk_00a40000_o2.cpp':
         # These stand-in declarations all name retail's one byte, not per-unit globals.
         return ('extern "C" unsigned char DAT_011f4448;\n' + source.replace(
             'extern unsigned char DAT_011f4448;\n', '').replace('extern bool DAT_011f4448;\n', ''))

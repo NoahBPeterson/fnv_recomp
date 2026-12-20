@@ -250,6 +250,36 @@ bool IOManager::AddTask(IOTask* task)
     return true;
 }
 
+// PC 443540 takes the task out of circulation while adding a parent.
+// The native worker selects a task and changes its state under this same
+// lock. Raw interlocked operations alone would race that selection.
+bool IOManager::ReuseTask(QueuedFile* task, int priority, QueuedFile* parent, bool degraded,
+                          void (*update)(QueuedFile*, bool))
+{
+    Guard lock(state->mutex);
+    if (state->closing || state->canceling || task->eState >= BS_TASK_STATE_RUNNING)
+        return false;
+    const auto previous = task->eState;
+    task->eState = BS_TASK_STATE_MOVING;
+    try
+    {
+        update(task, degraded);
+        if (parent)
+            task->AddAdditionalParent(parent);
+    }
+    catch (...)
+    {
+        task->eState = previous;
+        throw;
+    }
+    task->eState = previous;
+    if (task->IOTask_GetIOTaskPriority() > priority)
+        task->ChangePriority(static_cast<IO_TASK_PRIORITY>(priority));
+    else
+        state->changed.notify_all();
+    return true;
+}
+
 void IOManager::Post(IOTask* task)
 {
     Guard lock(state->mutex);

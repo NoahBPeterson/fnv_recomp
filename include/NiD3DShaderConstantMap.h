@@ -1,5 +1,4 @@
 #pragma once
-#define FNV64_NITOBJECTARRAY_SHADER_ENTRIES
 #include "NiTObjectArray.h"
 
 #include "NiShaderConstantMap.h"
@@ -14,7 +13,6 @@ class ShaderPassRenderer;
 class NiGeometry;
 class NiSkinInstance;
 class NiGeometryBufferData;
-class ConstantEntry;
 struct Program;
 struct Skin;
 struct Properties;
@@ -48,14 +46,15 @@ public:
     virtual unsigned int vfn_64();
     virtual unsigned int AddConstant8(const char*, unsigned int, unsigned int, const char*,
                                       unsigned int, unsigned int, const void*, bool);
-    virtual unsigned int vfn_6c();
-    virtual NiShaderConstantMapEntry* GetEntry(const char*);
-    virtual ConstantEntry* GetEntry(unsigned int);
+    virtual unsigned int RemoveEntry(const char* name);
+    // PC 010EF544 +70/+74: different names prevent MSVC from reversing an overload group.
+    virtual NiShaderConstantMapEntry* GetEntry(const char* name);
+    virtual NiShaderConstantMapEntry* GetEntryAtIndex(unsigned int index);
     virtual unsigned int ConfigureShaderConstantMap(
         NiD3DShaderProgram*, NiGeometry*, const NiSkinInstance*, const NiSkinPartition::Partition*,
         NiGeometryBufferData*, const NiPropertyState*, const NiDynamicEffectState*,
         const NiTransform&, const NiBound&, unsigned int, bool);
-    virtual unsigned int vfn_7c();
+    virtual unsigned int LookupSequenceByKey(const char* name);
     virtual int vfn_80(NiShaderConstantMapEntry*);
     virtual unsigned int vfn_84();
     virtual unsigned int vfn_88();
@@ -93,13 +92,11 @@ public:
                           const char*, unsigned int, unsigned int, void*, bool);
     void Add(const char*, unsigned int, unsigned int, unsigned int, unsigned int,
              const char*, unsigned int, unsigned int, void*, unsigned int);
-    unsigned int LookupSequenceByKey(const char*);
     unsigned int ConfigureShaderConstantMap(
         NiD3DShaderProgram*, NiGeometry*, const NiSkinInstance*, const void*, NiGeometryBufferData*,
         const NiPropertyState*, const void*, const NiTransform&, const NiBound&, unsigned int, bool);
     void NiD3DShaderConstantMap_SetD3DRenderer(unsigned int);
-    void ResetShaderConstantMap();
-    void ClearShaderConstantEntries(NiTObjectArray<NiPointer<NiShaderConstantMapEntry> >*);
+    void ResetShaderConstantMap() override;
     void Update();
     unsigned int NiD3DShaderConstantMap_SetDefinedConstant(
         Program*, NiShaderConstantMapEntry*, NiAVObject*, Skin*, NiSkinPartition::Partition*,

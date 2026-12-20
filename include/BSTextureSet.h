@@ -12,10 +12,8 @@ class BSTextureSet : public NiObject
   public:
     BSTextureSet();
 
-    virtual void LoadBinary(NiStream& stream) = 0;
-    virtual void SaveBinary(NiStream& stream) = 0;
-
-    virtual void GetTexture(BSShaderProperty::TextureTypeEnum textureType, NiPointer<NiTexture>& texture);
-    virtual const char* GetTexture(BSShaderProperty::TextureTypeEnum textureType);
-    virtual void SetTexture(BSShaderProperty::TextureTypeEnum textureType, const char* textureName);
+    // PC slots 19/22 forward to NiObject; only the texture operations are pure.
+    virtual void GetTexture(BSShaderProperty::TextureTypeEnum textureType, NiPointer<NiTexture>& texture) = 0;
+    virtual const char* GetTexture(BSShaderProperty::TextureTypeEnum textureType) = 0;
+    virtual void SetTexture(BSShaderProperty::TextureTypeEnum textureType, const char* textureName) = 0;
 };

@@ -18,6 +18,7 @@ public:
 };
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiNode.h"
+#include "../../../../include/NiSceneTypes.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/ShadowSceneNode.h"
 #include "../../../../include/NiSourceTexture.h"
@@ -437,7 +438,8 @@ void FUN_00738270_shell::UncullCardObjects()
         pavobj->SetAppCulled(false);
     }
 
-    reinterpret_cast<NiNode*>(g_011d9098.operator unsigned int())->Update(NiUpdateData(0.0f, false, false));
+    NiUpdateData cardUpdate(0.0f, false, false);
+    reinterpret_cast<NiNode*>(g_011d9098.operator unsigned int())->Update(cardUpdate);
 }
 
 extern const StartMenu g_011d25ec;
@@ -1375,16 +1377,16 @@ void __thiscall FUN_007399f0_cls::BlackJackMenu_HighlightSelectedDeck()
     if (HasFlag(0x10))
     {
         node = BSUtilities_GetObjectByName(m_db4, str_01070e58);
-        node->FUN_00450f90(true);
+        node->SetAppCulled(true);
         node = BSUtilities_GetObjectByName(m_db4, str_01070e44);
-        node->FUN_00450f90(false);
+        node->SetAppCulled(false);
     }
     else
     {
         node = BSUtilities_GetObjectByName(m_db4, str_01070e58);
-        node->FUN_00450f90(false);
+        node->SetAppCulled(false);
         node = BSUtilities_GetObjectByName(m_db4, str_01070e44);
-        node->FUN_00450f90(true);
+        node->SetAppCulled(true);
     }
 
     tmp.FUN_0043d410(0.0f, 0, 0);
@@ -1537,7 +1539,7 @@ void BlackJackChipsX::BlackJackMenu_SetBetChips()
         iBet == 1500 ? apChips[11]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, -5.0f)
                      : apChips[11]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, 0.0f);
     }
-    const NiUpdateData kData(0.0f, false, false);
+    NiUpdateData kData(0.0f, false, false);
     ((NiNode*)xspTableRoot)->Update(kData);
 }
 
@@ -1735,7 +1737,6 @@ template <class T> struct Pointer90
     T* Modelloader_GetReferencedThis();
 };
 extern Pointer90<NiAVObject> DAT_011d90bc;
-extern int DAT_011f36ac;
 struct Loader90
 {
     NiNode* ModelLoader_LoadFile(const char*, int, int, int, int, int);
@@ -2689,9 +2690,9 @@ void Menu90::BlackJackMenu_Prepare3DElements()
     BlackJackMenu_SetBetChips();
     BlackJackMenu_SetSideHandVisibility(0);
     BlackJackMenu_ClearDeckHighlight();
-    const NiUpdateData update110(0.0f, false, false);
+    NiUpdateData update110(0.0f, false, false);
     ((Pointer90<NiNode>*)&DAT_011d9098)->Modelloader_GetReferencedThis()->Update(update110);
-    Controller90* controller158 = reinterpret_cast<Controller90*>(rootdb4->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&DAT_011f36ac)));
+    Controller90* controller158 = reinterpret_cast<Controller90*>(rootdb4->GetController(&DAT_011f36ac));
     if (controller158)
     {
         ctrldf4 = controller158;
@@ -2700,7 +2701,7 @@ void Menu90::BlackJackMenu_Prepare3DElements()
         ctrldf4->FUN_0048fef0(0.0f);
         NiTimeController_StartAnimations(rootdb4);
     }
-    Controller90* controller217 = reinterpret_cast<Controller90*>(rootdb8->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&DAT_011f36ac)));
+    Controller90* controller217 = reinterpret_cast<Controller90*>(rootdb8->GetController(&DAT_011f36ac));
     if (controller217)
     {
         ctrldf8 = controller217;
@@ -2715,7 +2716,7 @@ void Menu90::BlackJackMenu_Prepare3DElements()
         ctrldf8->FUN_0048fef0(0.0f);
         NiTimeController_StartAnimations(rootdb8);
     }
-    Controller90* controller321 = reinterpret_cast<Controller90*>(rootdbc->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&DAT_011f36ac)));
+    Controller90* controller321 = reinterpret_cast<Controller90*>(rootdbc->GetController(&DAT_011f36ac));
     if (controller321)
     {
         ctrldfc = controller321;
@@ -2730,7 +2731,7 @@ void Menu90::BlackJackMenu_Prepare3DElements()
         ctrldfc->FUN_0048fef0(0.0f);
         NiTimeController_StartAnimations(rootdbc);
     }
-    Controller90* controller415 = reinterpret_cast<Controller90*>(rootdc0->NiObjectNET_GetController(reinterpret_cast<NiRTTI*>(&DAT_011f36ac)));
+    Controller90* controller415 = reinterpret_cast<Controller90*>(rootdc0->GetController(&DAT_011f36ac));
     if (controller415)
     {
         ctrle00 = controller415;
@@ -2746,7 +2747,7 @@ void Menu90::BlackJackMenu_Prepare3DElements()
         ctrle00->FUN_0048fef0(0.0f);
         NiTimeController_StartAnimations(rootdc0);
     }
-    const NiUpdateData update210(0.0f, false, false);
+    NiUpdateData update210(0.0f, false, false);
     ((Pointer90<NiNode>*)&DAT_011d9098)->Modelloader_GetReferencedThis()->Update(update210);
     if (!DAT_011d90bc.Modelloader_GetReferencedThis())
         DAT_011d90bc.FUN_0066b0d0(BlackJackMenu_SetupCamera());
@@ -3162,7 +3163,8 @@ void BlackJackMenu::UpdateCulledNodes()
             a->SetAppCulled(false);
         }
     }
-    ((NiNode*)(unsigned int)g_011d9098)->Update(NiUpdateData(0.0f, false, false));
+    NiUpdateData splitUpdate(0.0f, false, false);
+    ((NiNode*)(unsigned int)g_011d9098)->Update(splitUpdate);
 }
 
 extern float DAT_0101e704, DAT_01023cd8;

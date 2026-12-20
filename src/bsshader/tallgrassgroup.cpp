@@ -1,3 +1,4 @@
+#include "../../include/BSShaderLevels.h"
 
 // src/bsshader/tallgrassgroup.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/bsshader/tallgrassgroup.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -7,42 +8,27 @@
 
 extern unsigned int DAT_011f9ef8;
 
-void* __cdecl fnv_zlib_memset(void* dst, void* src, unsigned int size);
-
-struct FUN_00bd8750_cls
-{
-    void TallGrassGroup_UpdateGroupBound();
-};
-
-struct FUN_00bd8a70_cls
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    unsigned short m_10;
-    unsigned short m_12;
-    void* m_14;
-    void* m_18;
-    void TallGrassGroup_Clear();
-};
+#include "tallgrassgroup.h"
+#include <cstring>
 
 // Clears the two buffers sized by m_10, sets each entry's float at offset 8 to -10.0, subtracts m_12 from DAT_011f9ef8, zeroes m_12, then calls UpdateBounds.
 // @fnv 0x00bd8a70
 // src: COMMUNITY 0x00bd8a70
 // pdb: TallGrassGroup::Clear | TallGrassGroup.obj | retail, upstream name already matches, high
 // pdb locals: i
-void FUN_00bd8a70_cls::TallGrassGroup_Clear()
+void FUN_00bd8f90::Reset()
 {
-    fnv_zlib_memset(m_18, 0, (unsigned int)m_10 * 4);
-    fnv_zlib_memset(m_14, 0, (unsigned int)m_10 << 4);
-
-    for (int iIndex = 0; iIndex < (int)m_10; ++iIndex)
-        *(float*)((char*)m_14 + iIndex * 16 + 8) = -10.0f;
-
-    DAT_011f9ef8 -= m_12;
-    m_12 = 0;
-    ((FUN_00bd8750_cls*)this)->TallGrassGroup_UpdateGroupBound();
+    if (capacity)
+    {
+        std::memset(m_pUnk18, 0, capacity * sizeof(void*));
+        std::memset(m_pUnk14, 0, capacity * 16u);
+        const float emptyHeight = -10.0f;
+        for (unsigned i = 0; i < capacity; ++i)
+            std::memcpy(static_cast<char*>(m_pUnk14) + i * 16 + 8, &emptyHeight, sizeof(emptyHeight));
+    }
+    DAT_011f9ef8 -= count;
+    count = 0;
+    UpdateGroupBound();
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
@@ -80,27 +66,6 @@ template <class T> inline T* NiPointer<T>::operator->() const
     return m_pObject;
 }
 
-struct MM
-{
-    void Deallocate(void* apMem);
-};
-extern MM _g_memoryManager;
-
-class FUN_00bd8f90
-{
-  public:
-    NiPointer<NiAVObject> m_pReferencedObject;
-    NiPointer<NiAVObject> m_spNode;
-    NiPointer<NiAVObject> m_spUnk08;
-    NiPointer<NiAVObject> m_spUnk0C;
-    int unk10;
-    void* m_pUnk14;
-    void* m_pUnk18;
-
-    void Reset();
-    ~FUN_00bd8f90();
-};
-
 // @fnv 0x00bd8f90
 // pdb: TallGrassGroup::~TallGrassGroup | TallGrassGroup.obj | retail, call graph, high
 FUN_00bd8f90::~FUN_00bd8f90()
@@ -112,15 +77,14 @@ FUN_00bd8f90::~FUN_00bd8f90()
     m_pReferencedObject = 0;
     m_spNode = 0;
     m_spUnk0C = 0;
-    m_spUnk08 = 0;
+    geometry = 0;
     Reset();
     if (m_pUnk14)
     {
-        _g_memoryManager.Deallocate(m_pUnk14);
+        MemoryManager::Instance().Deallocate(m_pUnk14);
         m_pUnk14 = 0;
     }
-    void* p18 = m_pUnk18;
-    _g_memoryManager.Deallocate(p18);
+    MemoryManager::Instance().Deallocate(m_pUnk18);
     m_pUnk18 = 0;
 }
 
@@ -555,7 +519,6 @@ __forceinline void* __cdecl operator new[](unsigned int bytes, HeapAllocator& al
     return alloc.Game_DoHeapAlloc(bytes);
 }
 
-extern int DAT_011f91c0;
 
 extern char DAT_011f941e;
 
@@ -667,13 +630,13 @@ FUN_00bd8ae0::FUN_00bd8ae0(ModelSource* apCachedGeometry, int aiCellX, int aiCel
 
     tag40 = aiCellY;
 
-    vertexIndices = new (DAT_011f6238) unsigned int[strandCount];
+    vertexIndices = new (DAT_011f6238) void*[strandCount];
 
     lineIndices = new (DAT_011f6238) QuadIndex[strandCount];
 
     m12 = 0;
 
-    ((FUN_00bd8a70_cls*)this)->TallGrassGroup_Clear();
+    ((FUN_00bd8f90*)this)->Reset();
 
     if (m00.m_pObject)
     {
@@ -693,7 +656,7 @@ FUN_00bd8ae0::FUN_00bd8ae0(ModelSource* apCachedGeometry, int aiCellX, int aiCel
     }
 
     RefObject* property;
-    if (DAT_011f91c0 >= 2 && DAT_011f941e)
+    if (BSShaderLevels::renderer >= 2 && DAT_011f941e)
         property = (RefObject*)apCachedGeometry->unk18;
     else
         property = (RefObject*)apCachedGeometry->unk1c;

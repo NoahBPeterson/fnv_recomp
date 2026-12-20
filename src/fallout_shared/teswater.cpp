@@ -1,3 +1,12 @@
+#include "../../include/ImageSpacePassState.h"
+#include "../../include/ImageSpaceWaterFFT.h"
+#include "../../include/BGSTerrainManager.h"
+#include "../../include/TESWorldInstance.h"
+#include "../../include/TESWorldSpace.h"
+#include "../../include/BGSTerrainChunk.h"
+#include "../../include/BSShaderManager.h"
+#include "../../include/NiPoint3Unitize.h"
+#include "../../include/NiMathTolerance.h"
 #include "../../include/NiRect.h"
 #include "../../include/NiFrustum.h"
 #include "../../include/NiPointer.h"
@@ -6,14 +15,6 @@
 #include "../../include/NiNode.h"
 #include "../../include/BSShaderAccumulator.h"
 
-// Allocation-only view of the shared layout.
-// local form of BSShaderAccumulator: 0x004eaa00/0x004eaf80/0x004ebef0 need sized constructor-unwind delete (0x00aa1460).
-class WaterAccumulatorAllocation : public BSShaderAccumulator
-{
-public:
-    WaterAccumulatorAllocation(int mode, unsigned int first, unsigned int last); // exe 0x00b660d0
-    static void operator delete(void* memory, unsigned int bytes); // exe 0x00aa1460
-};
 
 #include "../../include/BGSPlaceableWater.h"
 #include "../../include/BSSimpleArray.h"
@@ -339,7 +340,7 @@ WaterSurface* TESWaterSystem::GetWaterZone(TESObjectREFR* apWaterRef, TESObjectR
         if (!apWaterRef->GetNiNode())
             return 0;
         kNormal = apWaterRef->GetNiNode()->NiAVObject_GetWorldRotate().m_Rotate * kNormal;
-        kNormal.ComputeMagnitude();
+        kNormal.Unitize_004a0c10();
         kPosition = apWaterRef->GetNiNode()->NiAVObject_GetWorldTranslate();
         m_pOwningWater = ((const TESObject*)apWaterRef->GetObjectReference())->GetAssociatedWaterForm();
     }
@@ -653,54 +654,34 @@ bool __cdecl BSRenderedTexture_QOutsideFrame()
     return GetRendererFrameState(NiXenonRenderer_GetRenderer()) == 0;
 }
 
-// S9c10::GetPoint, S9c50::FUN_004e9c50 and FUN_004e8ec0_cls::UpdateWaterObjects construct a point with the out-of-line /Od NiPoint3() (0x006815c0), which the shared header's
-// inline constructor does not reproduce under this unit's /Ob1.
+// FUN_004e8ec0_cls::UpdateWaterObjects still uses an out-of-line constructor.
 struct NiPoint3_OutOfLineCtor : public NiPoint3
 {
     NiPoint3_OutOfLineCtor();
     using NiPoint3::operator=;
 };
-struct M9c10
+// PC 0x00439f50 reads the same column in rows 0, 1, 2. These are
+// directions, not the translation at NiCamera + 0x8c.
+static NiPoint3 CameraWorldAxis(const NiCamera& camera, unsigned column)
 {
-    void NiMatrix3_GetCol(unsigned int, NiPoint3&);
-};
-struct S9c10
-{
-    char pad[0x68];
-    M9c10 m;
-    NiPoint3 GetPoint();
-};
-// Calls m.FUN_00439f50 with 1 and an uninitialized NiPoint3, then returns that NiPoint3.
-// @fnv 0x004e9c10
-// pdb: NiCamera::GetWorldUpVector | TESWater.obj | debug, call graph (shared callers), high
-// pdb locals: kUVector
-NiPoint3 S9c10::GetPoint()
-{
-    NiPoint3_OutOfLineCtor k;
-    m.NiMatrix3_GetCol(1, k);
-    return k;
+    const auto& matrix = camera.m_kWorld.m_Rotate.m_pEntry;
+    NiPoint3 axis;
+    axis.x = matrix[0][column];
+    axis.y = matrix[1][column];
+    axis.z = matrix[2][column];
+    return axis;
 }
 
-struct M9c50
+// @fnv 0x004e9c10
+NiPoint3 NiCamera::GetWorldUpVector() const
 {
-    void NiMatrix3_GetCol(unsigned int, NiPoint3&);
-};
-struct S9c50
-{
-    char pad[0x68];
-    M9c50 m;
-    NiPoint3 NiCamera_GetWorldRightVector();
-};
-// Calls m.FUN_00439f50 with index 2 to fill a NiPoint3 and returns it.
+    return CameraWorldAxis(*this, 1);
+}
+
 // @fnv 0x004e9c50
-// src: COMMUNITY 0x004e9c50
-// pdb: NiCamera::GetWorldRightVector | TESWater.obj | debug, upstream name already matches, high
-// pdb locals: kRVector
-NiPoint3 S9c50::NiCamera_GetWorldRightVector()
+NiPoint3 NiCamera::NiCamera_GetWorldRightVector() const
 {
-    NiPoint3_OutOfLineCtor k;
-    m.NiMatrix3_GetCol(2, k);
-    return k;
+    return CameraWorldAxis(*this, 2);
 }
 
 // @fnv 0x004ea950
@@ -1042,13 +1023,10 @@ int ImageSpaceEffectWaterDisplacement_GetInstance()
     return DAT_011ffff8;
 }
 
-extern int DAT_0120006c;
-
 // @fnv 0x004e6a70
-// src: COMMUNITY 0x004e6a70
-int __cdecl ImageSpaceEffectWaterFFT_GetInstance()
+ImageSpaceEffectWaterFFT* __cdecl ImageSpaceEffectWaterFFT_GetInstance()
 {
-    return DAT_0120006c;
+    return WaterFFT::instance;
 }
 
 extern Setting g_011c7b2c;
@@ -1271,27 +1249,24 @@ unsigned char TESWaterSystem_GetWaterEnabled()
     return DAT_01189624;
 }
 
-void UpdateSoundListItems();
-
 // @fnv 0x006fd1b0
-// src: COMMUNITY 0x006fd1b0
-// pdb: BGSTerrainManager::ShowNormalDetail | BGSTerrainManager.obj | debug, upstream name already matches, high
-void BGSTerrainManager_ShowNormalDetail()
+void BGSTerrainManager::ShowNormalDetail()
 {
-    UpdateSoundListItems();
+    BGSTerrainChunk::ShowNormalDetail();
 }
 
-extern "C" void __cdecl BSSegmentedTriShape_SetSystemDisabled(int);
+void BSSegmentedTriShape_SetSystemDisabled(unsigned char value);
 
 // @fnv 0x006fd1c0
 // src: COMMUNITY 0x006fd1c0
 // pdb: BGSTerrainManager::DisableBlockVisibility | BGSTerrainManager.obj | debug, upstream name already matches, high
-void BGSTerrainManager_DisableBlockVisibility()
+void BGSTerrainManager::DisableBlockVisibility()
 {
     BSSegmentedTriShape_SetSystemDisabled(1);
 }
 
-extern unsigned char DAT_011f5b3c;
+// PC 011F5B3C is a single byte in zero-initialized storage.
+unsigned char DAT_011f5b3c = 0;
 
 // @fnv 0x006fd1d0
 // src: COMMUNITY 0x006fd1d0
@@ -1300,12 +1275,10 @@ void BSSegmentedTriShape_SetSystemDisabled(unsigned char value)
     DAT_011f5b3c = value;
 }
 
-extern "C" void __cdecl BSSegmentedTriShape_SetSystemDisabled(int);
-
 // @fnv 0x006fd1e0
 // src: COMMUNITY 0x006fd1e0
 // pdb: BGSTerrainManager::EnableBlockVisibility | BGSTerrainManager.obj | debug, upstream name already matches, high
-void __cdecl BGSTerrainManager_EnableBlockVisibility()
+void BGSTerrainManager::EnableBlockVisibility()
 {
     BSSegmentedTriShape_SetSystemDisabled(0);
 }
@@ -1526,120 +1499,32 @@ void Unk7730::TESWaterSystem_CreateQuadData(float meshSize, int textureSize, int
     TESWaterSystem_CreateQuadData_0(meshSize, meshSize, textureSize, tile, bNormals, bColors);
 }
 
-struct S148c0
-{
-    bool NiRenderer_Check_RenderTargetGroupActive(char const*, int);
-    virtual void F0() = 0;
-    virtual void F1() = 0;
-    virtual void F2() = 0;
-    virtual void F3() = 0;
-    virtual void F4() = 0;
-    virtual void F5() = 0;
-    virtual void F6() = 0;
-    virtual void F7() = 0;
-    virtual void F8() = 0;
-    virtual void F9() = 0;
-    virtual void F10() = 0;
-    virtual void F11() = 0;
-    virtual void F12() = 0;
-    virtual void F13() = 0;
-    virtual void F14() = 0;
-    virtual void F15() = 0;
-    virtual void F16() = 0;
-    virtual void F17() = 0;
-    virtual void F18() = 0;
-    virtual void F19() = 0;
-    virtual void F20() = 0;
-    virtual void F21() = 0;
-    virtual void F22() = 0;
-    virtual void F23() = 0;
-    virtual void F24() = 0;
-    virtual void F25() = 0;
-    virtual void F26() = 0;
-    virtual void F27() = 0;
-    virtual void F28() = 0;
-    virtual void F29() = 0;
-    virtual void F30() = 0;
-    virtual void F31() = 0;
-    virtual void F32() = 0;
-    virtual void F33() = 0;
-    virtual void F34() = 0;
-    virtual void F35() = 0;
-    virtual void F36() = 0;
-    virtual void F37() = 0;
-    virtual void F38() = 0;
-    virtual void F39() = 0;
-    virtual void F40() = 0;
-    virtual void F41() = 0;
-    virtual void F42() = 0;
-    virtual void F43() = 0;
-    virtual void F44() = 0;
-    virtual void F45() = 0;
-    virtual void F46() = 0;
-    virtual void F47() = 0;
-    virtual void F48() = 0;
-    virtual void F49() = 0;
-    virtual void F50() = 0;
-    virtual void F51() = 0;
-    virtual void F52() = 0;
-    virtual void F53() = 0;
-    virtual void F54() = 0;
-    virtual void F55() = 0;
-    virtual void F56() = 0;
-    virtual void F57() = 0;
-    virtual void F58() = 0;
-    virtual void F59() = 0;
-    virtual void F60() = 0;
-    virtual void F61() = 0;
-    virtual void F62() = 0;
-    virtual void F63() = 0;
-    virtual void F64() = 0;
-    virtual void F65() = 0;
-    virtual void F66() = 0;
-    virtual void F67() = 0;
-    virtual void F68() = 0;
-    virtual void F69() = 0;
-    virtual void F70() = 0;
-    virtual void F71() = 0;
-    virtual void F72() = 0;
-    virtual void F73() = 0;
-    virtual void F74() = 0;
-    virtual void F75() = 0;
-    virtual void F76() = 0;
-    virtual void F77() = 0;
-    virtual void F78() = 0;
-    virtual void F79() = 0;
-    virtual void F80() = 0;
-    virtual void F81() = 0;
-    virtual void F82() = 0;
-    virtual void F83() = 0;
-    virtual void F84() = 0;
-    virtual void F85() = 0;
-    virtual void F86() = 0;
-    virtual void F87() = 0;
-    virtual void F88() = 0;
-    virtual void F89() = 0;
-    virtual void F90() = 0;
-    virtual void F91() = 0;
-    virtual void F92() = 0;
-    virtual void F93() = 0;
-    virtual void F94() = 0;
-    virtual void F95() = 0;
-    virtual void F96() = 0;
-    virtual void F97() = 0;
-    virtual void F98() = 0;
-    virtual void F99(int, int, int, int, int, int) = 0;
-    void NiRenderer_SetCameraData(int, int, int, int, int, int);
-};
+#ifndef _WIN64
+constexpr bool rendererCameraLayout =
+    offsetof(NiRenderer, m_eFrameState) == 0x200 &&
+    offsetof(NiRenderer, m_bRenderTargetGroupActive) == 0x208 &&
+    offsetof(NiCamera, m_kWorld) == 0x68 &&
+    offsetof(NiTransform, m_Translate) == 0x24 &&
+    offsetof(NiCamera, m_kViewFrustum) == 0xdc &&
+    offsetof(NiCamera, m_kPort) == 0x100;
+static_assert(rendererCameraLayout, "PC camera and renderer state offsets");
+#endif
+
 // @fnv 0x004e9c90
-// src: COMMUNITY 0x004e9c90
-// pdb: NiXenonRenderer::SetCameraData | TESWater.obj | debug, unique string literal, high
-// pdb params: kWorldLoc, kWorldDir, kWorldUp, kWorldRight, kFrustum, kPort
-void S148c0::NiRenderer_SetCameraData(int kWorldLoc, int kWorldDir, int kWorldUp, int kWorldRight, int kFrustum, int kPort)
+void NiRenderer::SetCameraData(const NiPoint3& position, const NiPoint3& direction, const NiPoint3& up,
+                               const NiPoint3& right, const NiFrustum& frustum, const NiRect<float>& viewport)
 {
-    if (!NiRenderer_Check_RenderTargetGroupActive("SetCameraData", 1))
+    // PC 0x004a0e10 / 0x004a0e50 require an active target in either frame mode.
+    if ((m_eFrameState != 1 && m_eFrameState != 2) || !m_bRenderTargetGroupActive)
         return;
-    F99(kWorldLoc, kWorldDir, kWorldUp, kWorldRight, kFrustum, kPort);
+
+    // PC DX9 vftable 0x010ee4bc, slot 99 -> 0x00e6c780. The current
+    // Slot 99 is renderer-specific; the shared base only declares slots
+    // through 74. Keep the derived six-reference ABI at this boundary.
+    using CameraSetter = void (__thiscall*)(NiRenderer*, const NiPoint3&, const NiPoint3&,
+                                            const NiPoint3&, const NiPoint3&, const NiFrustum&,
+                                            const NiRect<float>&);
+    (*reinterpret_cast<CameraSetter**>(this))[99](this, position, direction, up, right, frustum, viewport);
 }
 
 struct Flt
@@ -1655,18 +1540,6 @@ struct FUN_004ea980_shell
 unsigned int FUN_004ea980_shell::GetFloatAsUInt()
 {
     return ((Flt*)((char*)this + 0x134))->operator unsigned int();
-}
-
-void _Deallocate(void*);
-// Calls FUN_004eba90, then deallocates this when flags has bit 0 set, and returns this.
-// @fnv 0x004ebb00
-// pdb: ImageSpaceEffectParam::`scalar deleting destructor' | TESWater.obj | retail, vtable slot, high
-void* ImageSpaceEffectParam::DestroyIfFlagged(unsigned int flags)
-{
-    FUN_004eba90();
-    if (flags & 1)
-        _Deallocate(this);
-    return this;
 }
 
 struct FUN_004ebb30_shell
@@ -1746,29 +1619,33 @@ unsigned int BSSimpleArray<NiPoint2, 1024>::Add(const NiPoint2& value)
     return index;
 }
 
+#ifndef _WIN64
+constexpr bool waterWorldLayout =
+    offsetof(TES, pInteriorCell) == 0x34 &&
+    offsetof(TES, pWorldSpace) == 0x88 &&
+    offsetof(BGSTerrainManager, bHasLOD) == 0x29 &&
+    offsetof(TESWorldSpace, terrain) == 0x3c &&
+    offsetof(TESWorldSpace, sParentUseFlags) == 0x4e &&
+    offsetof(TESWorldSpace, pParentWorld) == 0x70 &&
+    offsetof(TESWorldSpace, fLODWaterHeight) == 0x7c;
+static_assert(waterWorldLayout, "PC water world and terrain state offsets");
+#endif
 
-extern int g_TES;
-
-struct FUN_00759d80_shell
+// The PC reads +7C on the current world, even for inherited terrain.
+static float CurrentLODWaterHeight()
 {
-    bool AnimatingText_IsDisplayFinished();
-};
+    return g_TES->pWorldSpace->fLODWaterHeight;
+}
 
 // @fnv 0x006fd150
 // src: COMMUNITY 0x006fd150
 // pdb: BGSTerrainManager::GetCurrentWorldHasLOD | BGSTerrainManager.obj | retail, upstream name already matches, high
 // pdb locals: pworld
-char BGSTerrainManager_GetCurrentWorldHasLOD()
+bool BGSTerrainManager::GetCurrentWorldHasLOD()
 {
-    TESWorldSpace* ws = ((TES*)g_TES)->GetParentWorldSpace();
-    if (ws && ws->GetWorldTerrainManager() && ((FUN_00759d80_shell*)ws->GetWorldTerrainManager())->AnimatingText_IsDisplayFinished())
-    {
-        return 1;
-    }
-    else
-    {
-        return 0;
-    }
+    // 00759D80 tests +29 on this receiver, not the root pointer at +04.
+    TESWorldSpace* world = g_TES->pWorldSpace;
+    return world && world->GetWorldTerrainManager() && world->GetWorldTerrainManager()->bHasLOD;
 }
 
 extern float DAT_011ad834;
@@ -1918,17 +1795,16 @@ void FUN_004e3590_shell::TESWaterSystem_UpdateWaterShaderProperties(void* apList
 }  // namespace fnv_004e3520
 
 
-extern double DAT_01017cf8;
 
 
-// Computes the vector length; if it exceeds DAT_01017cf8, scales x and y by its inverse, otherwise zeroes x and y and returns 0.
+// Computes the vector length; if it exceeds FnvMath::wideZeroTolerance, scales x and y by its inverse, otherwise zeroes x and y and returns 0.
 // @fnv 0x004e7560
 // pdb: NiPoint2::Unitize | TESWater.obj | debug, call graph (shared callers), medium
 // pdb locals: fLength, fRecip
 float __fastcall NormalizeWaterXY(LocalPoint3Ext* point)
 {
     float len = point->Length();
-    if (len > DAT_01017cf8)
+    if (len > FnvMath::wideZeroTolerance)
     {
         float fInvLength = 1.0f / len;
         point->x *= fInvLength;
@@ -2757,11 +2633,6 @@ struct Context
     Handle object;
     bool enabled;
 };
-struct Player
-{
-    int FUN_005f36f0();
-};
-extern Player* DAT_011dea10;
 extern int DAT_011fa018;
 extern Settings DAT_011c7ad4;
 extern Settings DAT_011c7c2c;
@@ -2784,7 +2655,7 @@ void Worker::UpdateWaterSettings(Context* context)
         Reference* reference = *context->list.NiTPointerListBase_NiTPointerAllocator_unsigned_int_Tile_GetNext(&position);
         Water* water = reference->BGSSaveFormBuffer_GetForm();
         if (reference && ((reference->FUN_008d6f30() && reference->FUN_008d6f30()->TESObjectCELL_GetAttached()) ||
-                          (water && water->FUN_004e32c0() && !DAT_011dea10->FUN_005f36f0())))
+                          (water && water->FUN_004e32c0() && !g_TES->pInteriorCell)))
         {
             SceneObject* object = TESWaterSystem_GetWaterGeometry(reference);
             if (object)
@@ -2795,7 +2666,7 @@ void Worker::UpdateWaterSettings(Context* context)
                     base = property;
                 if (base)
                 {
-                    if (DAT_011dea10->FUN_005f36f0())
+                    if (g_TES->pInteriorCell)
                         base->settings.FUN_006e5cc0(&context->settings);
                     else if (context->enabled)
                         base->settings.FUN_006e5cc0(&DAT_011c7ad4);
@@ -2809,7 +2680,7 @@ void Worker::UpdateWaterSettings(Context* context)
     {
         Property* pObjectProperty = static_cast<SceneObject*>(context->object.Modelloader_GetReferencedThis())->FUN_00a59d30(3);
         Property* base2 = pObjectProperty;
-        if (DAT_011dea10->FUN_005f36f0())
+        if (g_TES->pInteriorCell)
             base2->settings.FUN_006e5cc0(&context->settings);
         else if (context->enabled)
             base2->settings.FUN_006e5cc0(&DAT_011c7ad4);
@@ -3087,16 +2958,11 @@ struct WSetting
 {
     float* Setting_Float_00403e20();
 };
-struct WGame
-{
-    void* FUN_005f36f0();
-};
 struct WCell
 {
     bool FUN_004518e0();
 };
 
-extern WGame* DAT_011dea10;
 extern WSetting DAT_011c7b54;
 extern float DAT_010231a0, DAT_0102319c, DAT_01016248, DAT_0102295c;
 float LinearInterpolate(float, float, float, float, float);
@@ -3270,7 +3136,7 @@ struct WSys
 // pdb locals: bfoundActorInWater, next, iter, pCell, pgroup, actoriter, actornext, bunderWater, pactor, dir, actorpos, pdata, playerpos, lastpos
 void WSys::TESWaterSystem_UpdateActorsInWater()
 {
-    WCell* ct = (WCell*)DAT_011dea10->FUN_005f36f0();
+    WCell* ct = reinterpret_cast<WCell*>(g_TES->pInteriorCell);
     if (ct && !ct->FUN_004518e0())
         return;
     bool f1 = false;
@@ -3367,79 +3233,6 @@ FUN_004e8e40_owner* FUN_004e8e40_owner::WadingWaterData_WadingWaterData()
     memcpy(&third, &DAT_011f426c, sizeof(third));
     return this;
 }
-
-extern void* DAT_010231cc;
-
-struct FUN_004eba20_Sub
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-
-    FUN_004eba20_Sub(int aFlag, int aCount);
-    ~FUN_004eba20_Sub();
-};
-
-struct FUN_004eba20_Tail
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-
-    FUN_004eba20_Tail(int aFlag, int aCount);
-};
-
-struct FUN_004eba20_Base
-{
-    void* m_vptr;
-
-    // Sets the object's vtable pointer to DAT_010231cc.
-// @fnv 0x004eba20
-// pdb: NiTPrimitiveArray<enum NiTexturingProperty::FilterMode>::NiTPrimitiveArray<enum NiTexturingProperty::FilterMode> | TESWater.obj | retail, object-file run extension, low
-// pdb note: debug build links it to ImageSpaceEffectParam::ImageSpaceEffectParam
-// pdb params: uiMaxSize, uiGrowBy
-    FUN_004eba20_Base()
-    {
-        m_vptr = &DAT_010231cc;
-    }
-};
-
-struct FUN_004eba20_cls : FUN_004eba20_Base
-{
-    FUN_004eba20_Sub m_sub04;
-    FUN_004eba20_Tail m_sub14;
-
-    FUN_004eba20_cls();
-};
-
-FUN_004eba20_cls::FUN_004eba20_cls() : m_sub04(0, 1), m_sub14(0, 1)
-{}
-
-struct FUN_004ebb30_m
-{
-    int pad[4];
-    ~FUN_004ebb30_m();
-};
-struct FUN_004ebb50_m
-{
-    int pad[4];
-    ~FUN_004ebb50_m();
-};
-struct FUN_004eba90
-{
-    // Empty constructor that takes an int argument and does nothing.
-// @fnv 0x004eba90
-// pdb: ImageSpaceEffectParam::~ImageSpaceEffectParam | TESWater.obj | retail, object-file run extension, high
-    FUN_004eba90(int)
-    {}
-    virtual ~FUN_004eba90();
-    FUN_004ebb30_m m4;
-    FUN_004ebb50_m m14;
-};
-FUN_004eba90::~FUN_004eba90()
-{}
 
 #include "../../include/MEM_CONTEXT.h"
 
@@ -3593,7 +3386,6 @@ FUN_004ed5f0::FUN_004ed5f0() : pointer0(0), pointer1(0), pointer2(0), pointer3(0
 struct WaterPoint
 {
     float x, y, z;
-    void Unitize_004a0c10();
 };
 struct WaterColor
 {
@@ -3648,17 +3440,12 @@ struct WaterSky
     WaterPoint& FUN_0043b5d0();
 };
 WaterSky* WaterGetSky();
-struct WaterWorld
-{
-    void* FUN_005f36f0();
-};
 struct WaterState
 {
     bool NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty();
 };
 extern WaterPlayer* waterPlayer;
 extern WaterMain* waterMain;
-extern WaterWorld* waterWorld;
 extern WaterTime waterTime;
 extern bool waterSkip, waterEnabled, waterOverride, waterUnder, waterRenderUnder, waterShaderUnder, waterWorldUnder,
     waterHasWorld, waterNewFrame, waterForceA, waterForceB;
@@ -3672,7 +3459,6 @@ double WaterMin(float, double);
 double WaterMax(float, double);
 bool WaterDisableBlend();
 bool WaterRenderEnabled();
-int WaterRenderMode(int);
 struct WaterUpdate
 {
     unsigned unk00;
@@ -3750,7 +3536,7 @@ void WaterUpdate::TESWaterSystem_UpdateWaterSystem(NiCamera* apCamera, void* apN
         waterMain->Main_QDrawWorldAccum()->SetByteAtOffset166(false);
     waterShaderUnder = waterUnder;
     WaterPoint lightDir = WaterGetSky()->FUN_0045cd60()->FUN_005585e0()->NiAVObject_GetParent()->GetTranslate_0043c490();
-    lightDir.Unitize_004a0c10();
+    FnvMath::UnitizeComponents(lightDir.x, lightDir.y, lightDir.z);
     waterLightX = lightDir.x;
     waterLightY = lightDir.y;
     waterLightZ = lightDir.z;
@@ -3766,7 +3552,7 @@ void WaterUpdate::TESWaterSystem_UpdateWaterSystem(NiCamera* apCamera, void* apN
         waterBlend = waterIntensity;
     if (WaterDisableBlend())
         waterBlend = 0.0f;
-    if (waterWorld->FUN_005f36f0())
+    if (g_TES->pInteriorCell)
         waterHasWorld = true;
     else
         waterHasWorld = false;
@@ -3775,7 +3561,7 @@ void WaterUpdate::TESWaterSystem_UpdateWaterSystem(NiCamera* apCamera, void* apN
     {
         TESWaterSystem_UpdatePlaceableWater(apCamera, waterNewFrame);
         waterNewFrame = false;
-        if (WaterRenderEnabled() && WaterRenderMode(0) >= 2 && !state.NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty())
+        if (WaterRenderEnabled() && BSShaderManager::GetSupportedShaderLevel(false) >= 2 && !state.NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty())
         {
             if (TESWaterSystem_CheckUpdateActorsInWater())
                 TESWaterSystem_UpdateActorsInWater();
@@ -4189,10 +3975,6 @@ struct WRenderer
     virtual void wb0();
     virtual void GetViewport(WRect* r);
 };
-struct WSys
-{
-    int IsMenuMode();
-};
 struct WCam
 {
     void Update();
@@ -4228,7 +4010,6 @@ extern bool DAT_011c7a67;
 extern int DAT_011c7a6c;
 extern int DAT_011c7a70;
 extern int DAT_011c7a74;
-extern WSys* DAT_011dea10;
 extern WSetting DAT_011c7a90;
 extern WSetting DAT_011c7aa8;
 extern WSetting DAT_011c7b6c;
@@ -4332,7 +4113,7 @@ void FUN_004e21b0_cls::TESWaterSystem_UpdatePlaceableWater(WActor* apCamera, boo
                     WBase* obj = ref->GetBase();
                     if (ref && ref->Get3D() &&
                         ((ref->GetContainingCell() && ref->GetContainingCell()->GetFlagObj()) ||
-                         (obj->IsA() && !DAT_011dea10->IsMenuMode())) &&
+                         (obj->IsA() && !g_TES->pInteriorCell)) &&
                         ((!ref->Get3D()->IsHidden() && ShouldShow(ref, apCamera)) || abForceUpdate))
                     {
                         if (!g4->b5d)
@@ -4342,7 +4123,7 @@ void FUN_004e21b0_cls::TESWaterSystem_UpdatePlaceableWater(WActor* apCamera, boo
                             b = true;
                             if (!IsDisabled())
                             {
-                                if (DAT_011dea10->IsMenuMode())
+                                if (g_TES->pInteriorCell)
                                     g4->b5f = true;
                                 else if (g4->b5c)
                                     DAT_011c7a66 = true;
@@ -4360,7 +4141,7 @@ void FUN_004e21b0_cls::TESWaterSystem_UpdatePlaceableWater(WActor* apCamera, boo
                                 B = true;
                             }
                         }
-                        if (!DAT_011dea10->IsMenuMode() && *DAT_011c7a90.Get() &&
+                        if (!g_TES->pInteriorCell && *DAT_011c7a90.Get() &&
                             (obj->IsE() || *DAT_011c7aa8.Get() || obj->IsF()))
                         {
                             g4->b60 = true;
@@ -4450,7 +4231,7 @@ void FUN_004e21b0_cls::TESWaterSystem_UpdatePlaceableWater(WActor* apCamera, boo
 
     if (b || DAT_011c7a66 || DAT_011c7a67)
     {
-        if (!DAT_011dea10->IsMenuMode())
+        if (!g_TES->pInteriorCell)
         {
             if (DAT_011c7a66)
             {
@@ -4485,7 +4266,7 @@ void FUN_004e21b0_cls::TESWaterSystem_UpdatePlaceableWater(WActor* apCamera, boo
                         {
                             g4->i9c = m_uiItemCount;
                             m_uiItemCount++;
-                            if (*DAT_011c7c00.Get() || DAT_011dea10->IsMenuMode())
+                            if (*DAT_011c7c00.Get() || g_TES->pInteriorCell)
                                 RenderReflect(apCamera, g4, false);
                             else
                                 RenderReflect(apCamera, g4, true);
@@ -4511,7 +4292,7 @@ void FUN_004e21b0_cls::TESWaterSystem_UpdatePlaceableWater(WActor* apCamera, boo
             }
             aPos3 = next;
         }
-        if (!DAT_011dea10->IsMenuMode())
+        if (!g_TES->pInteriorCell)
         {
             if (DAT_011c7a66 && !IsDisabled())
                 FinishReflect();
@@ -4750,10 +4531,6 @@ struct WaterShaderProperty
 };
 
 
-struct InteriorState
-{
-    void* FUN_005f36f0();
-};
 extern WaterNodeLink DAT_011c7ad4, DAT_011c7c2c;
 extern bool DAT_011c7a66, DAT_011c7a67;
 void FNV_Warning(const char*);
@@ -4776,7 +4553,7 @@ void WaterSystemUpdate::TESWaterSystem_UpdateLODWater(void* apCamera, bool abFor
 {
     if (group)
     {
-        if (reinterpret_cast<InteriorState*>(g_TES)->FUN_005f36f0())
+        if (g_TES->pInteriorCell)
         {
             FNV_Warning("WATER: LOD Water objects still trying to update in an interior when they should not be.");
             return;
@@ -5197,16 +4974,6 @@ extern char DAT_01023130[];
 
 
 void Warning_005b5e40(const char*, ...);
-struct Water
-{
-    float FUN_0045cd80();
-};
-struct World
-{
-    int FUN_005f36f0();
-    Water* FUN_004fd3e0();
-};
-extern World* DAT_011dea10;
 struct Owner
 {
     int unk00;
@@ -5242,9 +5009,9 @@ bool Owner::TESWaterSystem_AddPlaceableWater_004e4730(Object* apWaterRef, const 
     ::NiPoint3 normal9(0.0f, 0.0f, 1.0f);
     ::NiPoint3 oppositeX(0.0f, 0.0f, DAT_01012054);
     normal9 = arRotation->FUN_004b4500(normal9);
-    normal9.Unitize();
+    normal9.Unitize_004a0c10();
     oppositeX = arRotation->FUN_004b4500(oppositeX);
-    oppositeX.Unitize();
+    oppositeX.Unitize_004a0c10();
     Plane plane(normal9, *arPosition);
     Plane reverse4(oppositeX, *arPosition);
     Base* base = apWaterRef->BGSSaveFormBuffer_GetForm();
@@ -5303,8 +5070,8 @@ bool Owner::TESWaterSystem_AddPlaceableWater_004e4730(Object* apWaterRef, const 
             records.NiTPointerListBase_InsertBefore_0(beforeB, &added);
         else
             records.NiTPointerListBase_NiTPointerAllocator_unsigned_int_BSMultiBoundRoom_AddTail(&added);
-        if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() &&
-            IsApproximatelyEqual(DAT_011dea10->FUN_004fd3e0()->FUN_0045cd80(), added->first.FUN_0084d030(),
+        if (!g_TES->pInteriorCell && g_TES->pWorldSpace &&
+            IsApproximatelyEqual(CurrentLODWaterHeight(), added->first.FUN_0084d030(),
                                  DAT_01013ea4))
             added->active = true;
     }
@@ -5322,7 +5089,6 @@ struct Vec61
 {
     float x, y, z;
     Vec61(float, float, float);
-    void Unitize_004a0c10();
 };
 struct Plane61
 {
@@ -5944,7 +5710,7 @@ Reference61* Main61::CreateWaterReference(Node61* geometry, World61* world, Node
             Water61* created43 = new Water61;
             Vec61 normal3(0.0f, 0.0f, 1.0f);
             normal3 = rotation14.FUN_004b4500(normal3);
-            normal3.Unitize_004a0c10();
+            FnvMath::UnitizeComponents(normal3.x, normal3.y, normal3.z);
             Plane61 plane2(normal3, position4);
             created43->plane = plane2;
             Form61* form15 = reference2->BGSSaveFormBuffer_GetForm();
@@ -6132,7 +5898,7 @@ bool WaterSystem5370::RemoveWaterRef(TESObjectREFR* apRef, const NiPoint3* apPos
         NiPoint3 kNormal2(0.0f, 0.0f, 1.0f);
         NiPoint3 kPoint3 = NiPoint3::ZERO;
         kNormal2 = apRot->FUN_004b4500(&kNormal2);
-        kNormal2.ComputeMagnitude();
+        kNormal2.Unitize_004a0c10();
         kPoint3 = *apPos;
         NiPlane m_kFogPlane(kNormal2, kPoint3);
         void* pos5 = m_kWaterZoneList.GetHeadPos();
@@ -6872,7 +6638,7 @@ void WaterSound098::UpdateWaterSound()
     if (g_thePlayer)
         cell = ((Player098*)g_thePlayer)->PlayerCharacter_GetWaterCell((float)GetIntValue());
     else
-        cell = ((TES098*)DAT_011dea10)->FUN_00457070();
+        cell = reinterpret_cast<TES098*>(g_TES)->FUN_00457070();
     if (cell && cell->FUN_004518e0())
     {
         float center = cell->TESObjectCELL_GetWaterHeight();
@@ -6912,11 +6678,11 @@ void WaterSound098::UpdateWaterSound()
                     samples.x += -1.0 * count + y * x;
                     samples.y += -1.0 * count + pos * x;
                     if (!terrain || !terrain->FUN_00550200(&NiPoint3(samples.x, samples.y, 0.0f)))
-                        terrain = ((TES098*)DAT_011dea10)
+                        terrain = reinterpret_cast<TES098*>(g_TES)
                                       ->FUN_004fd3e0(&NiPoint3(samples.x, samples.y, 0.0f))
                                       ->GetCellFromWorldCoord();
                     float water = terrain ? terrain->TESObjectCELL_GetWaterHeight() : DAT_01015f5c;
-                    if (((TES098*)DAT_011dea10)->GetLandHeightAt(&samples, &range) && range < water)
+                    if (reinterpret_cast<TES098*>(g_TES)->GetLandHeightAt(&samples, &range) && range < water)
                     {
                         current++;
                         amount.x += samples.x;
@@ -6926,7 +6692,7 @@ void WaterSound098::UpdateWaterSound()
                             DebugNode098* node = CreateOctahedron(10.0f, &NiColorA(0, 1, 0, 0), true);
                             node->NiAVObject_SetTranslate(
                                 &NiPoint3(samples.x, samples.y, BSMAX_00404010(cell->TESObjectCELL_GetWaterHeight(), range) + 10.0));
-                            ((TES098*)DAT_011dea10)->FUN_00458e20(node, 10.0f);
+                            reinterpret_cast<TES098*>(g_TES)->FUN_00458e20(node, 10.0f);
                         }
                     }
                     else if (DAT_011c7a64)
@@ -6934,7 +6700,7 @@ void WaterSound098::UpdateWaterSound()
                         DebugNode098* node = CreateOctahedron(10.0f, &NiColorA(0, 0, 1, 0), true);
                         node->NiAVObject_SetTranslate(
                             &NiPoint3(samples.x, samples.y, BSMAX_00404010(cell->TESObjectCELL_GetWaterHeight(), range) + 10.0));
-                        ((TES098*)DAT_011dea10)->FUN_00458e20(node, 10.0f);
+                        reinterpret_cast<TES098*>(g_TES)->FUN_00458e20(node, 10.0f);
                     }
                 }
             }
@@ -6964,9 +6730,9 @@ void WaterSound098::UpdateWaterSound()
                 NiPoint3 node(amount.x, amount.y, line.z);
                 DebugNode098* point = CreateOctahedron(10.0f, &NiColorA(1, 0, 0, 0), true);
                 point->NiAVObject_SetTranslate(&node);
-                ((TES098*)DAT_011dea10)->FUN_00458e20(point, 10.0f);
+                reinterpret_cast<TES098*>(g_TES)->FUN_00458e20(point, 10.0f);
                 DebugNode098* range = MakeLine(&line, &NiColorA(1, 1, 0, 0), &node, &NiColorA(1, 1, 0, 0), true);
-                ((TES098*)DAT_011dea10)->FUN_00458e20(range, 10.0f);
+                reinterpret_cast<TES098*>(g_TES)->FUN_00458e20(range, 10.0f);
             }
             handle.SetPosition(amount.x, amount.y, cell->TESObjectCELL_GetWaterHeight());
             if (handle.IsPlaying() && height <= 0.0)
@@ -7062,10 +6828,6 @@ struct Player4e8
 };
 extern Player4e8* DAT_011dea3c;
 
-struct TES4e8
-{
-    unsigned int FUN_005f36f0();
-};
 
 struct Texture4e8
 {
@@ -7151,7 +6913,7 @@ Node4e8* FUN_004e8160_shell::CreateWaterShaderNode(Water4e8* pkWater, int iUnuse
             }
         }
     }
-    if (((TES4e8*)DAT_011dea10)->FUN_005f36f0())
+    if (g_TES->pInteriorCell)
         pkShader->sp13c.FUN_006e5cc0(pkWater->sp54);
     else if (pkWater->b5c)
         pkShader->sp13c.FUN_006e5cc0((SpRef4e8&)DAT_011c7ad4);
@@ -7490,7 +7252,6 @@ void __cdecl BSRenderedTexture_StartOffscreen(int aiClearMode, int apTarget);
 float __cdecl FUN_00408840(float f);
 float __cdecl FUN_00406cc0(float f);
 float __cdecl LinearInterpolate(float a, float b, float c, float d, float e);
-int __cdecl FUN_004dc060(int a);
 WMgr* __cdecl TESWaterSystem_GetWaterRoot();
 void* __stdcall BSShaderManager_GetRenderer(WObj* o);
 WRenderer* __stdcall BSShaderManager_GetImageSpaceManager(int a, void* b);
@@ -7499,7 +7260,6 @@ WRenderer2* __stdcall BSShaderManager_GetTextureManager(WObj* o);
 extern WObjPtr DAT_011c7b64;
 extern bool DAT_011fffec;
 extern bool DAT_011fffed;
-extern bool DAT_011ad832;
 extern bool DAT_01200000;
 extern int DAT_011c7b68;
 extern float DAT_01200024;
@@ -7539,7 +7299,7 @@ void FUN_004e8ec0_cls::UpdateWaterObjects()
             DAT_011fffec = true;
         }
         BSRenderedTexture_StartOffscreen(6, DAT_011c7b64.Get()->GetTag());
-        if (DAT_011ad832)
+        if (ImageSpacePassState::useWaterStencil)
             Refresh();
         if (!BSRenderedTexture_QOutsideFrame())
             FUN_00b6b790();
@@ -7613,7 +7373,7 @@ void FUN_004e8ec0_cls::UpdateWaterObjects()
             DAT_01200024 = 0.0f;
             DAT_01200028 = 0.0f;
         }
-        if (FUN_004dc060(0) >= 2)
+        if (BSShaderManager::GetSupportedShaderLevel(false) >= 2)
         {
             DAT_011fffed = true;
             DAT_01200014 = 0.4f;
@@ -7670,18 +7430,10 @@ void FUN_004e8ec0_cls::UpdateWaterObjects()
 }  // namespace fnv_004e8ec0
 
 namespace fnv_004e9550 {
-extern NiPoint3 DAT_011a9478;
 struct Frustum9550
 {
     float left, right, top, bottom, nearPlane, farPlane;
     bool ortho;
-    Frustum9550(bool);
-};
-struct WUpdate
-{
-    float time;
-    int flags04, flags08;
-    WUpdate(float, bool, bool);
 };
 struct Culler9550
 {
@@ -7870,12 +7622,6 @@ struct WPlayer
     virtual const NiPoint3& GetPosition();
 };
 extern WPlayer* DAT_011dea3c;
-struct WRenderer
-{
-    void NiRenderer_SetScreenSpaceCameraData(void*);
-    void SetFromCamera(NiCamera*);
-};
-
 extern bool DAT_011ff375;
 struct WForm
 {
@@ -8013,7 +7759,8 @@ void WSystem::UpdateRegions()
         }
         q = k;
     }
-    Frustum9550 ba(false);
+    NiFrustum ba;
+    ba.Init(false);
     ba.ortho = true;
     ba.nearPlane = 0.1f;
     ba.left = -(*DAT_011c7b54.Setting_Float_00403e20() / 2.0);
@@ -8022,16 +7769,16 @@ void WSystem::UpdateRegions()
     ba.bottom = -(*DAT_011c7b54.Setting_Float_00403e20() / 2.0);
     ba.farPlane = std::abs(j - b) + 100.0;
     c.NiAVObject_SetTranslate(NiPoint3(DAT_011dea3c->GetPosition().x, DAT_011dea3c->GetPosition().y, b + 50.0));
-    c.FUN_00a6faf0(reinterpret_cast<const NiFrustum&>(ba));
-    WUpdate l(0.0f, false, false);
-    c.NiAVObject_Update(reinterpret_cast<NiUpdateData&>(l));
+    c.UpdateViewFrustum(ba);
+    NiUpdateData l(0.0f, false, false);
+    c.NiAVObject::Update(l);
     NiPoint3 e(DAT_011dea3c->GetPosition().x, DAT_011dea3c->GetPosition().y, b);
-    c.AimAt(reinterpret_cast<const ::NiPoint3&>(e), reinterpret_cast<const ::NiPoint3&>(DAT_011a9478));
-    ((WRenderer*)NiXenonRenderer_GetRenderer())->NiRenderer_SetScreenSpaceCameraData(c.TESDataHandler_GetImpactDataSetList());
+    c.SetLookAt(reinterpret_cast<const ::NiPoint3&>(e), NiPoint3::UNIT_Y);
+    NiXenonRenderer_GetRenderer()->SetScreenSpaceCameraData(&c.m_kPort);
     DAT_011ff375 = true;
     Culler9550 cf(0);
     cf.FUN_0041fd00(&c);
-    ((WRenderer*)NiXenonRenderer_GetRenderer())->SetFromCamera(&c);
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(&c);
     cf.NiCullingProcess_SetFrustum(reinterpret_cast<const Frustum9550&>(c.GetViewFrustum()));
     q = regions.Modelloader_GetReferencedThis();
     k = 0;
@@ -8088,34 +7835,14 @@ void WSystem::UpdateRegions()
 
 
 
-// Retained: NiCamera lacks the vector-returning accessors at 0x0045bba0 and
-// 0x004e9c50 used by CameraState4E9::SetFromCamera.
-class Camera4E9
-{
-  public:
-    const ::NiRect<float>& GetViewPort() const;
-    ::NiPoint3 GetWorldForwardVector() const;
-    ::NiPoint3 GetWorldTranslation() const;
-    ::NiPoint3 GetWorldUpVector() const;
-    const ::NiFrustum& GetViewFrustum() const;
-    unsigned int GetLODAdjust() const;
-};
-
-class CameraState4E9
-{
-  public:
-    void Set(const ::NiRect<float>& kWorldLoc, const ::NiPoint3& kWorldDir, const ::NiPoint3& kWorldUp, const ::NiPoint3& kWorldRight,
-             const ::NiFrustum& kFrustum, unsigned int kPort);
-    void SetFromCamera(const Camera4E9& pkCamera);
-};
-
 // @fnv 0x004e9bb0
-// pdb: NiXenonRenderer::SetCameraData | TESWater.obj | retail, call graph, high
-// pdb params: pkCamera
-void CameraState4E9::SetFromCamera(const Camera4E9& pkCamera)
+void NiRenderer::SetCurrentCamera(NiCamera* camera)
 {
-    Set(pkCamera.GetViewPort(), pkCamera.GetWorldForwardVector(), pkCamera.GetWorldTranslation(),
-        pkCamera.GetWorldUpVector(), pkCamera.GetViewFrustum(), pkCamera.GetLODAdjust());
+    const NiCamera& view = *camera;
+    const NiPoint3 right = view.NiCamera_GetWorldRightVector();
+    const NiPoint3 up = view.GetWorldUpVector();
+    const NiPoint3 direction = CameraWorldAxis(view, 0);
+    SetCameraData(view.m_kWorld.m_Translate, direction, up, right, view.m_kViewFrustum, view.m_kPort);
 }
 
 namespace fnv_004e9d40 {
@@ -8234,12 +7961,6 @@ struct RN
 {
     bool TESObjectCELL_GetAttached();
 };
-struct ConstraintReference
-{
-    N* BGSTerrainManager_GetLODLandRoot();
-    N* BGSTerrainManager_GetLODObjectRoot();
-    N* BGSTerrainManager_GetTreeNode();
-};
 struct Cell
 {
     N* TESObjectCELL_GetLandNode(int);
@@ -8264,10 +7985,6 @@ struct RefList2
 struct Extra
 {
     RefList* ExtraDataList_GetReflectedRefs();
-};
-struct CellOwner
-{
-    ConstraintReference* FUN_00586170();
 };
 struct RefActor
 {
@@ -8392,9 +8109,7 @@ struct RefActor
     NiPoint3& FUN_00891170();
     F* BGSSaveFormBuffer_GetForm();
     RN* FUN_008d6f30();
-    int FUN_005f36f0();
     CellHandle* GetGridCell_00457050(unsigned int, unsigned int);
-    CellOwner* FUN_004fd3e0();
     Extra* BSFile_GetDevice();
     bool TESObjectREFR_GetVisibleDistant();
 };
@@ -8406,12 +8121,6 @@ struct ListEntry
 struct ColorObj
 {
     RefActor* GetFloatAsUInt();
-};
-struct RefAcc
-{
-    BSShaderAccumulator* pointer;
-    BSShaderAccumulator* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(BSShaderAccumulator*);
 };
 struct RefCam
 {
@@ -8447,10 +8156,13 @@ struct State
     unsigned char unk61, unk62, unk63;
     NList nodes, more;
     int unk7c, unk80, unk84, unk88, unk8c, unk90;
-    RefAcc acc;
+    NiPointer<BSShaderAccumulator> acc;
     int unk98, index, unka0;
     RefCam camera;
 };
+#if defined(_M_IX86)
+static_assert(offsetof(State, acc) == 0x94, "PC water accumulator");
+#endif
 
 extern Setting DAT_011c7cc0, DAT_011c7ae8;
 struct GridSetting
@@ -8475,9 +8187,6 @@ bool __cdecl TESWaterSystem_GetUseWaterShader();
 ColorObj* __cdecl FUN_00450b80(int);
 void __cdecl BSUtilities_ReflectCameraAboutArbitraryPlane(void*, void*, NiCamera*);
 bool __cdecl NiObject_IsExactKindOf(const char*, N*);
-char __cdecl BGSTerrainManager_GetCurrentWorldHasLOD();
-void __cdecl BGSTerrainManager_ShowMinimumDetail();
-void __cdecl BGSTerrainManager_ShowNormalDetail();
 int* __cdecl TESObjectCELL_GetAutoWaterReflectList();
 extern const char DAT_011fa018[];
 struct Target
@@ -8527,19 +8236,19 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                         return;
                     apWaterGroup->camera.FUN_0066b0d0(new NiCamera);
                     BSUtilities_ReflectCameraAboutArbitraryPlane(apCamera, &apWaterGroup->unk4, apWaterGroup->camera.Modelloader_GetReferencedThis());
-                    if (!apWaterGroup->acc.Modelloader_GetReferencedThis())
-                        apWaterGroup->acc.FUN_0066b0d0(new WaterAccumulatorAllocation(99, 1, 759));
-                    apWaterGroup->acc.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetShadowSceneNode((N*)FUN_00450b80(0));
-                    apWaterGroup->acc.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetWaterReflection(1);
-                    apWaterGroup->acc.Modelloader_GetReferencedThis()->StartAccumulating(apWaterGroup->camera.Modelloader_GetReferencedThis());
-                    apWaterGroup->acc.Modelloader_GetReferencedThis()->SetAccumulate(1);
+                    if (!apWaterGroup->acc.m_pObject)
+                        apWaterGroup->acc = new ::BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
+                    apWaterGroup->acc.m_pObject->BSShaderAccumulator_SetShadowSceneNode((N*)FUN_00450b80(0));
+                    apWaterGroup->acc.m_pObject->BSShaderAccumulator_SetWaterReflection(1);
+                    apWaterGroup->acc.m_pObject->StartAccumulating(apWaterGroup->camera.Modelloader_GetReferencedThis());
+                    apWaterGroup->acc.m_pObject->SetAccumulate(1);
                     if (apWaterGroup->colored)
                     {
-                        apWaterGroup->acc.Modelloader_GetReferencedThis()->FUN_004a1040(15);
+                        apWaterGroup->acc.m_pObject->FUN_004a1040(15);
                         NiPoint3 light = DAT_011dea10->FUN_008d8520()->BGSProjectile_GetData();
                         NiPoint3 tint = FUN_00450b80(0)->GetFloatAsUInt()->FUN_00891170();
                         NiColorA color(light.x * tint.x, light.y * tint.y, light.z * tint.z, 1.0f);
-                        apWaterGroup->acc.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetSilhouetteColor(reinterpret_cast<const NiColorA*>(&color));
+                        apWaterGroup->acc.m_pObject->BSShaderAccumulator_SetSilhouetteColor(reinterpret_cast<const NiColorA*>(&color));
                     }
                     a = false;
                     d = false;
@@ -8554,7 +8263,7 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                         RefActor* ref = apWaterGroup->refs.NiTPointerListBase_NiTPointerAllocator_unsigned_int_Tile_GetNext(&iter);
                         F* form = ref->BGSSaveFormBuffer_GetForm();
                         if (ref && ((ref->FUN_008d6f30() && ref->FUN_008d6f30()->TESObjectCELL_GetAttached()) ||
-                                    (form && form->FUN_004e32c0() && !DAT_011dea10->FUN_005f36f0())))
+                                    (form && form->FUN_004e32c0() && !g_TES->pInteriorCell)))
                         {
                             N* root = 0;
                             N* object = TESWaterSystem_GetWaterGeometry(ref);
@@ -8573,7 +8282,7 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                                     apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(DAT_011dea10->FUN_008d8520()->SkyObject_GetNiNode());
                                 }
                                 if (!abLOD && (*DAT_011c7cc0.FUN_00408d60() ||
-                                                 (form && form->GetReflectsLand() && !d && !DAT_011dea10->FUN_005f36f0())))
+                                                 (form && form->GetReflectsLand() && !d && !g_TES->pInteriorCell)))
                                 {
                                     d = true;
                                     for (unsigned int i = 0; i < (unsigned int)*DAT_011c63cc.Int(); ++i)
@@ -8589,36 +8298,36 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                                                 }
                                         }
                                 }
-                                if (DAT_011dea10->FUN_004fd3e0())
+                                if (g_TES->pWorldSpace)
                                 {
-                                    ConstraintReference* data = DAT_011dea10->FUN_004fd3e0()->FUN_00586170();
-                                    if (data)
+                                    BGSTerrainManager* terrainManager = g_TES->pWorldSpace->GetWorldTerrainManager();
+                                    if (terrainManager)
                                     {
-                                        unsigned char loaded = BGSTerrainManager_GetCurrentWorldHasLOD();
-                                        if (!DAT_011dea10->FUN_005f36f0() && loaded)
+                                        const bool loaded = BGSTerrainManager::GetCurrentWorldHasLOD();
+                                        if (!g_TES->pInteriorCell && loaded)
                                         {
-                                            BGSTerrainManager_ShowMinimumDetail();
+                                            BGSTerrainManager::ShowMinimumDetail();
                                             if (form && form->GetReflectsLODLand() && !c)
                                             {
                                                 c = true;
-                                                if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() &&
-                                                    data->BGSTerrainManager_GetLODLandRoot())
-                                                    apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(data->BGSTerrainManager_GetLODLandRoot());
+                                                if (!g_TES->pInteriorCell && g_TES->pWorldSpace &&
+                                                    terrainManager->GetLODLandRoot())
+                                                    apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(reinterpret_cast<N*>(terrainManager->GetLODLandRoot()));
                                             }
-                                            BGSTerrainManager_ShowNormalDetail();
+                                            BGSTerrainManager::ShowNormalDetail();
                                             if (form && form->GetReflectsLODBuildings() && !e)
                                             {
                                                 e = true;
-                                                if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() &&
-                                                    data->BGSTerrainManager_GetLODObjectRoot())
-                                                    apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(data->BGSTerrainManager_GetLODObjectRoot());
+                                                if (!g_TES->pInteriorCell && g_TES->pWorldSpace &&
+                                                    terrainManager->GetLODObjectRoot())
+                                                    apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(reinterpret_cast<N*>(terrainManager->GetLODObjectRoot()));
                                             }
                                             if (form && form->GetReflectsLODTrees() && !b)
                                             {
                                                 b = true;
-                                                if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() &&
-                                                    data->BGSTerrainManager_GetTreeNode())
-                                                    apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(data->BGSTerrainManager_GetTreeNode());
+                                                if (!g_TES->pInteriorCell && g_TES->pWorldSpace &&
+                                                    terrainManager->GetTreeNode())
+                                                    apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(reinterpret_cast<N*>(terrainManager->GetTreeNode()));
                                             }
                                         }
                                     }
@@ -8632,8 +8341,8 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                                         {
                                             RefActor* item = list->FUN_006815c0()->ref;
                                             if (item->v1d0() && !map.FUN_00853130(item, &item) &&
-                                                (DAT_011dea10->FUN_005f36f0() ||
-                                                 (!DAT_011dea10->FUN_005f36f0() && !item->TESObjectREFR_GetVisibleDistant())))
+                                                (g_TES->pInteriorCell ||
+                                                 (!g_TES->pInteriorCell && !item->TESObjectREFR_GetVisibleDistant())))
                                             {
                                                 apWaterGroup->nodes.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(item->v1d0());
                                                 map.FUN_00844700(item, item);
@@ -8642,7 +8351,7 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                                         list = list->FUN_00726070();
                                     }
                                 }
-                                if (!DAT_011dea10->FUN_005f36f0() && !abLOD && form && form->BGSPlaceableWater_IsAutomaticWater())
+                                if (!g_TES->pInteriorCell && !abLOD && form && form->BGSPlaceableWater_IsAutomaticWater())
                                 {
                                     RefList2* list = (RefList2*)TESObjectCELL_GetAutoWaterReflectList();
                                     while (list && !list->FUN_008256d0())
@@ -8677,7 +8386,7 @@ void Target::TESWaterSystem_MTSetupSelectiveReflectionTexture(void* apCamera, St
                         iter = next;
                     }
                     FUN_004ea970()->MTRenderingSystem_AddAccumTask(apWaterGroup->camera.Modelloader_GetReferencedThis(), 0, 0, &apWaterGroup->nodes, &apWaterGroup->more,
-                                                 apWaterGroup->acc.Modelloader_GetReferencedThis(), 4, apWaterGroup->index + 1, 0);
+                                                 apWaterGroup->acc.m_pObject, 4, apWaterGroup->index + 1, 0);
                     FUN_004ea970()->MTRenderingSystem_SetThreadStage(0, apWaterGroup->index + 1);
                 }
             }
@@ -8724,17 +8433,6 @@ struct List60
     void FUN_004ed900();
     void NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(Node60* const&);
 };
-struct Weather60
-{
-    Node60* BGSTerrainManager_GetLODLandRoot();
-    Node60* BGSTerrainManager_GetLODObjectRoot();
-    Node60* BGSTerrainManager_GetTreeNode();
-};
-struct Sky60
-{
-    float FUN_0045cd80();
-    Weather60* FUN_00586170();
-};
 struct Environment60
 {
     RGB60* BGSProjectile_GetData();
@@ -8742,9 +8440,7 @@ struct Environment60
 };
 struct World60
 {
-    Sky60* FUN_004fd3e0();
     Environment60* FUN_008d8520();
-    void* FUN_005f36f0();
 };
 struct RGBHolder60
 {
@@ -8896,9 +8592,6 @@ bool TESWaterSystem_GetUseWaterShader();
 Renderer60* FUN_00450b80(int);
 void BSUtilities_ReflectCameraAboutArbitraryPlane(void*, const Plane60&, NiCamera*);
 Node60* Main_GetWorldSceneGraph();
-char BGSTerrainManager_GetCurrentWorldHasLOD();
-void BGSTerrainManager_ShowMinimumDetail();
-void BGSTerrainManager_ShowNormalDetail();
 RenderJob60* FUN_004ea970();
 struct Main60
 {
@@ -8957,11 +8650,11 @@ void Main60::TESWaterSystem_MTSetupWorldReflectionTexture(void* apCamera)
         return;
     DAT_011c7b44.FUN_0066b0d0(new NiCamera);
     Vector60 normal3(0.0f, 0.0f, 1.0f);
-    Vector60 point1(0.0f, 0.0f, DAT_011dea10->FUN_004fd3e0()->FUN_0045cd80());
+    Vector60 point1(0.0f, 0.0f, CurrentLODWaterHeight());
     Plane60 plane2(normal3, point1);
     BSUtilities_ReflectCameraAboutArbitraryPlane(apCamera, plane2, DAT_011c7b44.Modelloader_GetReferencedThis());
     if (!DAT_011c7cb8.Modelloader_GetReferencedThis())
-        DAT_011c7cb8.FUN_0066b0d0(new WaterAccumulatorAllocation(0x63, 1, 0x2f7));
+        DAT_011c7cb8.FUN_0066b0d0(new ::BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759));
     DAT_011c7cb8.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetShadowSceneNode(FUN_00450b80(0));
     DAT_011c7cb8.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetWaterReflection(1);
     DAT_011c7cb8.Modelloader_GetReferencedThis()->StartAccumulating(DAT_011c7b44.Modelloader_GetReferencedThis());
@@ -8983,28 +8676,28 @@ void Main60::TESWaterSystem_MTSetupWorldReflectionTexture(void* apCamera)
             changedVisibility = true;
             DAT_011dea3c->Visibility(1)->FUN_00450f90();
         }
-        if (DAT_011dea10->FUN_004fd3e0())
+        if (g_TES->pWorldSpace)
             DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(Main_GetWorldSceneGraph());
     }
     else
     {
         DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(DAT_011dea10->FUN_008d8520()->SkyObject_GetNiNode());
-        if (DAT_011dea10->FUN_004fd3e0())
+        if (g_TES->pWorldSpace)
         {
-            Weather60* weather = DAT_011dea10->FUN_004fd3e0()->FUN_00586170();
-            if (weather)
+            BGSTerrainManager* terrainManager = g_TES->pWorldSpace->GetWorldTerrainManager();
+            if (terrainManager)
             {
-                unsigned char renderSky = BGSTerrainManager_GetCurrentWorldHasLOD();
-                if (!DAT_011dea10->FUN_005f36f0() && renderSky)
+                const bool renderSky = BGSTerrainManager::GetCurrentWorldHasLOD();
+                if (!g_TES->pInteriorCell && renderSky)
                 {
-                    BGSTerrainManager_ShowMinimumDetail();
-                    if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() && weather->BGSTerrainManager_GetLODLandRoot())
-                        DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(weather->BGSTerrainManager_GetLODLandRoot());
-                    BGSTerrainManager_ShowNormalDetail();
-                    if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() && weather->BGSTerrainManager_GetLODObjectRoot())
-                        DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(weather->BGSTerrainManager_GetLODObjectRoot());
-                    if (!DAT_011dea10->FUN_005f36f0() && DAT_011dea10->FUN_004fd3e0() && weather->BGSTerrainManager_GetTreeNode())
-                        DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(weather->BGSTerrainManager_GetTreeNode());
+                    BGSTerrainManager::ShowMinimumDetail();
+                    if (!g_TES->pInteriorCell && g_TES->pWorldSpace && terrainManager->GetLODLandRoot())
+                        DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(reinterpret_cast<Node60*>(terrainManager->GetLODLandRoot()));
+                    BGSTerrainManager::ShowNormalDetail();
+                    if (!g_TES->pInteriorCell && g_TES->pWorldSpace && terrainManager->GetLODObjectRoot())
+                        DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(reinterpret_cast<Node60*>(terrainManager->GetLODObjectRoot()));
+                    if (!g_TES->pInteriorCell && g_TES->pWorldSpace && terrainManager->GetTreeNode())
+                        DAT_011c7ce4.NiTPointerListBase_NiTPointerAllocator_unsigned_int_unsigned_int_AddHead(reinterpret_cast<Node60*>(terrainManager->GetTreeNode()));
                 }
             }
         }
@@ -9060,11 +8753,6 @@ struct WRList
     void AddTail(const unsigned int& arItem);
 };
 
-struct WRWorldSpace
-{
-    float UpdateTESState() const;
-};
-
 struct WRProcess
 {
     unsigned int GetRoot();
@@ -9072,7 +8760,6 @@ struct WRProcess
 
 struct WRTES
 {
-    WRWorldSpace* GetParentWorldSpace();
     WRProcess* GetProcess();
 };
 
@@ -9114,12 +8801,12 @@ void WRWaterManager::UpdateWaterReflection(NiCamera* apCamera)
 
     g_spWaterReflectNode = new NiCamera;
     WRPoint3 kNormal(0.0f, 0.0f, 1.0f);
-    WRPoint3 kPoint(0.0f, 0.0f, g_pWRTES->GetParentWorldSpace()->UpdateTESState());
+    WRPoint3 kPoint(0.0f, 0.0f, CurrentLODWaterHeight());
     WRPlane kPlaneTmp(kNormal, kPoint);
     WRCullScene(apCamera, kPlaneTmp, g_spWaterReflectNode);
 
     if (!g_spWaterAccumulator)
-        g_spWaterAccumulator = new WaterAccumulatorAllocation(0x63, 1, 0x2f7);
+        g_spWaterAccumulator = new ::BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
     g_spWaterAccumulator->BSShaderAccumulator_SetShadowSceneNode(WRGetScene(0));
     g_spWaterAccumulator->BSShaderAccumulator_SetWaterReflection(true);
     g_spWaterAccumulator->StartAccumulating((NiCamera*)g_spWaterReflectNode);
@@ -9137,7 +8824,6 @@ void WRWaterManager::UpdateWaterReflection(NiCamera* apCamera)
 namespace fnv_004eb220 {
 struct WaterPassTexture : WaterRenderedTexture
 {
-    void* TESDataHandler_GetImpactDataSetList();
 };
 struct WaterTextureRef
 {
@@ -9165,16 +8851,14 @@ struct WaterPass
     unsigned int index;
     unsigned int unka0;
     WaterTextureRef target;
+    // The local reference wrapper is also used for textures, but +0xa4
+    // holds the reflection camera. Reload it after the stage wait.
+    NiCamera* GetCamera() const { return reinterpret_cast<NiCamera*>(target.object); }
 };
-struct WaterPassRenderer : NiRenderer
-{
-    void NiRenderer_SetScreenSpaceCameraData(void*);
-    void SetFromCamera(WaterPassTexture*);
-};
-struct WaterPassTES
-{
-    void* FUN_005f36f0();
-};
+#ifndef _WIN64
+constexpr size_t reflectionCameraOffset = offsetof(WaterPass, target);
+static_assert(reflectionCameraOffset == 0xa4);
+#endif
 struct WaterPassThread
 {
     void MTRenderingSystem_WaitOnThreadStage(int, unsigned int);
@@ -9205,22 +8889,21 @@ void WaterPassOwner::TESWaterSystem_MTRenderSelectiveReflectionTexture(WaterPass
     if (!apWaterGroup->texture)
         apWaterGroup->texture =
             static_cast<WaterPassTexture*>(GetWaterTextureManager()->CreateTexture(GetWaterRenderer(), 9, 0, 0, 0));
-    unsigned char enabled = BGSTerrainManager_GetCurrentWorldHasLOD();
-    if (!reinterpret_cast<WaterPassTES*>(g_TES)->FUN_005f36f0() && enabled)
-        BGSTerrainManager_DisableBlockVisibility();
+    const bool enabled = BGSTerrainManager::GetCurrentWorldHasLOD();
+    if (!g_TES->pInteriorCell && enabled)
+        BGSTerrainManager::DisableBlockVisibility();
     SetRenderTargetGroup(7, static_cast<WaterPassTexture*>(apWaterGroup->texture)->GetGroup());
-    static_cast<WaterPassRenderer*>(NiXenonRenderer_GetRenderer())
-        ->NiRenderer_SetScreenSpaceCameraData(static_cast<WaterPassTexture*>(apWaterGroup->target)->TESDataHandler_GetImpactDataSetList());
+    NiXenonRenderer_GetRenderer()->SetScreenSpaceCameraData(&apWaterGroup->GetCamera()->m_kPort);
     FUN_004ea970()->MTRenderingSystem_WaitOnThreadStage(1, apWaterGroup->index + 1);
-    static_cast<WaterPassRenderer*>(NiXenonRenderer_GetRenderer())->SetFromCamera(apWaterGroup->target);
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(apWaterGroup->GetCamera());
     TESWaterSystem_SetClipPlane(NiColorA(apWaterGroup->plane.FUN_006815c0().x, apWaterGroup->plane.FUN_006815c0().y,
                                  apWaterGroup->plane.FUN_006815c0().z, -apWaterGroup->plane.FUN_0084d030(0)));
     UpdateSpawnedObjectFlags(1, 0, 0, 0, 0, 0, 0);
     FUN_00b6c0d0(apWaterGroup->target, apWaterGroup->scene, 0);
     BSRenderState_RestoreUserClipPlaneEnables(0);
     ClearRenderTarget();
-    if (!reinterpret_cast<WaterPassTES*>(g_TES)->FUN_005f36f0() && enabled)
-        BGSTerrainManager_EnableBlockVisibility();
+    if (!g_TES->pInteriorCell && enabled)
+        BGSTerrainManager::EnableBlockVisibility();
     GetWaterRenderer()->SetBackgroundColor(saved);
     apWaterGroup->target = 0;
 }
@@ -9230,7 +8913,6 @@ NiRenderer* BSShaderManager_GetRenderer();
 struct Texture197
 {
     void* FUN_00b6b260();
-    void* TESDataHandler_GetImpactDataSetList();
 };
 struct Handle197
 {
@@ -9381,20 +9063,6 @@ struct WaterPlayerSceneAccess
     bool PlayerCharacter_Is3rdPerson();
 };
 extern WaterPlayerSceneAccess* g_011dea3c;
-struct RendererOps197
-{
-    void NiRenderer_SetScreenSpaceCameraData(void*);
-    void SetFromCamera(Texture197*);
-};
-struct Height197
-{
-    float FUN_0045cd80();
-};
-struct Player197
-{
-    int FUN_005f36f0();
-    Height197* FUN_004fd3e0();
-};
 struct System197
 {
     void MTRenderingSystem_WaitOnThreadStage(int, int);
@@ -9497,26 +9165,28 @@ void Water197::UpdateWaterRendering()
     BSShaderManager_GetRenderer()->SetBackgroundColor(reinterpret_cast<NiVector4*>(&plane));
     if (!g_011c7ad4.Modelloader_GetReferencedThis())
         g_011c7ad4.FUN_0066b0d0(BSShaderManager_GetTextureManager()->BSTextureManager_BorrowRenderedTexture(BSShaderManager_GetRenderer(), 9, 0, 0, 0));
-    bool memory = (unsigned char)BGSTerrainManager_GetCurrentWorldHasLOD() && !*g_011c7c00.FUN_00408d60();
-    if (!((Player197*)DAT_011dea10)->FUN_005f36f0() && memory)
-        BGSTerrainManager_DisableBlockVisibility();
+    const bool memory = BGSTerrainManager::GetCurrentWorldHasLOD() && !*g_011c7c00.FUN_00408d60();
+    if (!g_TES->pInteriorCell && memory)
+        BGSTerrainManager::DisableBlockVisibility();
     BSRenderedTexture_StartOffscreen(7, g_011c7ad4.Modelloader_GetReferencedThis()->FUN_00b6b260());
-    ((RendererOps197*)NiXenonRenderer_GetRenderer())->NiRenderer_SetScreenSpaceCameraData(g_011c7b44.Modelloader_GetReferencedThis()->TESDataHandler_GetImpactDataSetList());
+    // 0x004eaa00 stores a newly constructed NiCamera in 0x011c7b44.
+    auto* reflection = reinterpret_cast<NiCamera*>(g_011c7b44.Modelloader_GetReferencedThis());
+    NiXenonRenderer_GetRenderer()->SetScreenSpaceCameraData(&reflection->m_kPort);
     FUN_004ea970()->MTRenderingSystem_WaitOnThreadStage(1, g_011c7a6c + 1);
     if (enabled && g_011dea3c->PlayerCharacter_Is3rdPerson())
         ((Node197*)g_011dea3c->GetNode(0))->FUN_00450f90();
     NiPoint3 clearColor(0.0f, 0.0f, 1.0f);
-    NiPoint3 point(0.0f, 0.0f, ((Player197*)DAT_011dea10)->FUN_004fd3e0()->FUN_0045cd80());
+    NiPoint3 point(0.0f, 0.0f, CurrentLODWaterHeight());
     Plane197 toggle(clearColor, point);
-    ((RendererOps197*)NiXenonRenderer_GetRenderer())->SetFromCamera(g_011c7b44.Modelloader_GetReferencedThis());
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(reinterpret_cast<NiCamera*>(g_011c7b44.Modelloader_GetReferencedThis()));
     TESWaterSystem_SetClipPlane(
         NiColorA(toggle.FUN_006815c0().x, toggle.FUN_006815c0().y, toggle.FUN_006815c0().z, -toggle.FUN_0084d030(0)));
     UpdateSpawnedObjectFlags(1, 0, 0, 0, 0, 0, 0);
     FUN_00b6c0d0(g_011c7b44.Modelloader_GetReferencedThis(), g_011c7cb8.Modelloader_GetReferencedThis(), 0);
     BSRenderState_RestoreUserClipPlaneEnables(0);
     FUN_00b6b790();
-    if (!((Player197*)DAT_011dea10)->FUN_005f36f0() && memory)
-        BGSTerrainManager_EnableBlockVisibility();
+    if (!g_TES->pInteriorCell && memory)
+        BGSTerrainManager::EnableBlockVisibility();
     BSShaderManager_GetRenderer()->SetBackgroundColor(reinterpret_cast<NiVector4*>(&oldColor));
     g_011c7b44.FUN_0066b0d0(0);
     if (*g_011c7c48.FUN_00408d60())
@@ -9538,7 +9208,6 @@ void Water197::UpdateWaterRendering()
 struct TextureOps
 {
     void* GetGroup();
-    void* GetData();
 };
 struct PtrWater
 {
@@ -9546,16 +9215,6 @@ struct PtrWater
     PtrWater& Assign(TextureOps*);
 };
 extern PtrWater waterSource, waterTarget, waterOther;
-struct TesOps
-{
-    void* Interior();
-    struct WorldOps* World();
-};
-struct WorldOps
-{
-    float Height() const;
-};
-extern TesOps* waterTes;
 extern int waterFrame;
 struct RenderOps
 {
@@ -9606,8 +9265,6 @@ struct RenderOps
     virtual void SetColor(const NiColorA&);
     virtual void slot44();
     virtual void GetColor(NiColorA&);
-    void SetData(void*);
-    void SetTexture(TextureOps*);
 };
 RenderOps* RendererWater();
 struct ManagerWater
@@ -9621,9 +9278,6 @@ struct ThreadWater
 };
 ThreadWater* ThreadWaterGet();
 bool TESWaterSystem_GetUseWaterShader();
-char BGSTerrainManager_GetCurrentWorldHasLOD();
-void BGSTerrainManager_DisableBlockVisibility();
-void BGSTerrainManager_EnableBlockVisibility();
 void TargetWater(unsigned, void*);
 void DrawWater(int, int, int, int, int, int, int);
 void CopyWater(TextureOps*, TextureOps*, int);
@@ -9656,16 +9310,18 @@ void WaterPass::TESWaterSystem_MTRenderSkyReflectionTexture()
     RendererWater()->SetColor(newColor3);
     if (!waterTarget.Resolve())
         waterTarget.Assign(ManagerWaterGet()->Create(RendererWater(), 9, 0, 0, 0));
-    unsigned char enabled2 = BGSTerrainManager_GetCurrentWorldHasLOD();
-    if (!waterTes->Interior() && enabled2)
-        BGSTerrainManager_DisableBlockVisibility();
+    const bool enabled2 = BGSTerrainManager::GetCurrentWorldHasLOD();
+    if (!g_TES->pInteriorCell && enabled2)
+        BGSTerrainManager::DisableBlockVisibility();
     TargetWater(7, waterTarget.Resolve()->GetGroup());
-    ((RenderOps*)NiXenonRenderer_GetRenderer())->SetData(waterSource.Resolve()->GetData());
+    // 0x004eaf80 stores a newly constructed NiCamera in 0x011c7cbc.
+    auto* reflection = reinterpret_cast<NiCamera*>(waterSource.Resolve());
+    NiXenonRenderer_GetRenderer()->SetScreenSpaceCameraData(&reflection->m_kPort);
     ThreadWaterGet()->Setup(1, waterFrame + 1);
     NiPoint3 normal(0, 0, 1);
-    NiPoint3 point(0, 0, waterTes->World()->Height());
+    NiPoint3 point(0, 0, CurrentLODWaterHeight());
     NiPlane plane(normal, point);
-    ((RenderOps*)NiXenonRenderer_GetRenderer())->SetTexture(waterSource.Resolve());
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(reinterpret_cast<NiCamera*>(waterSource.Resolve()));
     SetWaterColorParameter(NiColorA(((PlaneWater&)plane).Normal().x, ((PlaneWater&)plane).Normal().y,
                                            ((PlaneWater&)plane).Normal().z, -plane.FUN_0084d030()),
                            0);
@@ -9673,8 +9329,8 @@ void WaterPass::TESWaterSystem_MTRenderSkyReflectionTexture()
     CopyWater(waterSource.Resolve(), waterOther.Resolve(), 0);
     BSRenderState_RestoreUserClipPlaneEnables(0);
     EndWater();
-    if (!waterTes->Interior() && enabled2)
-        BGSTerrainManager_EnableBlockVisibility();
+    if (!g_TES->pInteriorCell && enabled2)
+        BGSTerrainManager::EnableBlockVisibility();
     RendererWater()->SetColor(oldColor);
     waterSource.Assign(0);
 }
@@ -9684,15 +9340,6 @@ struct CellFlag074
 {
     bool TESObjectCELL_GetAttached();
 };
-struct Update074
-{
-    float time;
-    bool controllers;
-    bool threading;
-    int frame;
-    void FUN_0043d410(float, bool, bool);
-};
-
 struct Ref074
 {
     virtual void v00();
@@ -9856,12 +9503,6 @@ struct PtrNiCamera074
     NiCamera* Modelloader_GetReferencedThis();
     void FUN_0066b0d0(NiCamera*);
 };
-struct PtrBSShaderAccumulator
-{
-    BSShaderAccumulator* p;
-    BSShaderAccumulator* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(BSShaderAccumulator*);
-};
 struct Array074
 {
     int unk00, unk04, unk08;
@@ -9988,12 +9629,15 @@ struct State074
     Array074 nodes;
     Array074 actorNodes;
     int unk94;
-    PtrBSShaderAccumulator accumulator;
+    NiPointer<BSShaderAccumulator> accumulator;
     int unk9c;
     int count;
     int unka4;
     PtrNiCamera074 camera;
 };
+#if defined(_M_IX86)
+static_assert(offsetof(State074, accumulator) == 0x98, "PC water accumulator");
+#endif
 struct Render074
 {
     void MTRenderingSystem_AddAccumTask(NiCamera*, int, int, Array074*, Array074*, BSShaderAccumulator*, int, int, int);
@@ -10070,23 +9714,22 @@ void Owner074::RenderWaterRefs(NiCamera* camera, State074* state)
             bool didGrid;
             bool didActors;
             {
-                Update074 update;
                 if (!TESWaterSystem_GetUseWaterShader() || !camera)
                     return;
                 state->camera.FUN_0066b0d0(new NiCamera);
                 state->camera.Modelloader_GetReferencedThis()->NiAVObject_SetTranslate(camera->NiAVObject_GetWorldTranslate());
                 state->camera.Modelloader_GetReferencedThis()->SetRotate_0043fa80(&camera->NiAVObject_GetWorldRotate());
-                state->camera.Modelloader_GetReferencedThis()->NiAVObject_SetScale(camera->NiAVObject_GetWorldScale());
+                state->camera.Modelloader_GetReferencedThis()->NiAVObject_SetScale(camera->GetWorldScale());
                 state->camera.Modelloader_GetReferencedThis()->NiCamera_SetMaxFarNearRatio(camera->GetMaxFarNearRatio());
                 state->camera.Modelloader_GetReferencedThis()->FUN_00a6faf0(camera->GetViewFrustum());
-                update.FUN_0043d410(0.0f, false, false);
-                state->camera.Modelloader_GetReferencedThis()->NiAVObject_Update(reinterpret_cast<NiUpdateData&>(update));
-                if (!state->accumulator.Modelloader_GetReferencedThis())
-                    state->accumulator.FUN_0066b0d0(new WaterAccumulatorAllocation(99, 1, 759));
-                state->accumulator.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetShadowSceneNode(FUN_00450b80(0));
-                state->accumulator.Modelloader_GetReferencedThis()->BSShaderAccumulator_SetRenderWaterDepth(true);
-                state->accumulator.Modelloader_GetReferencedThis()->StartAccumulating(state->camera.Modelloader_GetReferencedThis());
-                state->accumulator.Modelloader_GetReferencedThis()->SetAccumulate(true);
+                NiUpdateData update(0.0f, false, false);
+                state->camera.Modelloader_GetReferencedThis()->NiAVObject::Update(update);
+                if (!state->accumulator.m_pObject)
+                    state->accumulator = new ::BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
+                state->accumulator.m_pObject->BSShaderAccumulator_SetShadowSceneNode(FUN_00450b80(0));
+                state->accumulator.m_pObject->BSShaderAccumulator_SetRenderWaterDepth(true);
+                state->accumulator.m_pObject->StartAccumulating(state->camera.Modelloader_GetReferencedThis());
+                state->accumulator.m_pObject->SetAccumulate(true);
                 if (!DAT_011c7b68.Modelloader_GetReferencedThis())
                     DAT_011c7b68.FUN_0066b0d0(BSShaderManager_GetTextureManager(BSShaderManager_GetRenderer())->BSTextureManager_BorrowRenderedTexture(17, 0, 0, 0));
                 didActors = false;
@@ -10117,7 +9760,7 @@ void Owner074::RenderWaterRefs(NiCamera* camera, State074* state)
                                     {
                                         for (unsigned int y = 0; y < *reinterpret_cast<unsigned int*>(reinterpret_cast<::Setting*>(&DAT_011c63cc)->Int()); y++)
                                         {
-                                            Cell074** value = ((Grid074*)DAT_011dea10)->GetGridCell_00457050(x, y);
+                                            Cell074** value = reinterpret_cast<Grid074*>(g_TES)->GetGridCell_00457050(x, y);
                                             Cell074* cell = *value;
                                             if (cell)
                                             {
@@ -10200,7 +9843,7 @@ void Owner074::RenderWaterRefs(NiCamera* camera, State074* state)
                     }
                 }
                 FUN_004ea970()->MTRenderingSystem_AddAccumTask(state->camera.Modelloader_GetReferencedThis(), 0, 0, &state->nodes, &state->actorNodes,
-                                             state->accumulator.Modelloader_GetReferencedThis(), 0, state->count + 1, 0);
+                                             state->accumulator.m_pObject, 0, state->count + 1, 0);
                 FUN_004ea970()->MTRenderingSystem_SetThreadStage(0, state->count + 1);
             }
         }
@@ -10223,7 +9866,6 @@ struct Camera
 };
 struct Texture
 {
-    void* Group();
 };
 struct SmartTexture
 {
@@ -10275,12 +9917,13 @@ struct WaterPass
     int count;
     int unka4;
     SmartTexture target;
+    // 0x004ebef0 fills this slot with the depth-pass camera.
+    NiCamera* GetCamera() const { return reinterpret_cast<NiCamera*>(target.object); }
 };
-struct Renderer
-{
-    void UseGroup(void*);
-    void UseTexture(Texture*);
-};
+#ifndef _WIN64
+constexpr size_t depthCameraOffset = offsetof(WaterPass, target);
+static_assert(depthCameraOffset == 0xa8);
+#endif
 struct RenderHelper
 {
     void Setup(int, int);
@@ -10290,7 +9933,6 @@ extern Setting g_011c7c10;
 extern NiPoint2 DAT_011f9614;
 extern Plane DAT_011f9604;
 bool TESWaterSystem_GetUseWaterShader();
-Renderer* GetPassRenderer();
 RenderHelper* FUN_004ea970();
 void UpdateRendererStateCount(int, int);
 void BSRenderState_SetStencilFunc(int, int, int, int);
@@ -10357,16 +9999,16 @@ void WaterSetup::TESWaterSystem_MTRenderSelectiveDepthTexture(WaterPass* apWater
                            0x1209);
     if (!TESWaterSystem_GetUseWaterShader() || !(Texture*)apWaterGroup->target)
         return;
-    GetPassRenderer()->UseGroup(((Texture*)apWaterGroup->target)->Group());
+    NiXenonRenderer_GetRenderer()->SetScreenSpaceCameraData(&apWaterGroup->GetCamera()->m_kPort);
     FUN_004ea970()->Setup(1, apWaterGroup->count + 1);
-    GetPassRenderer()->UseTexture(apWaterGroup->target);
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(apWaterGroup->GetCamera());
     DAT_011f9614 = NiPoint2(apWaterGroup->camera->Width(), apWaterGroup->camera->Height());
     ((BSShaderAccumulator*)apWaterGroup->accumulator)->FUN_004a1040(14);
     UpdateRendererStateCount(1, 1);
     BSRenderState_SetStencilFunc(2, 255, auReadMask, 1);
     BSRenderState_SetStencilAction(0, 0, 0, 1);
     BSRenderState_SetStencilWriteMask(0, 1);
-    GetPassRenderer()->UseTexture(apWaterGroup->target);
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(apWaterGroup->GetCamera());
     DAT_011f9604 = apWaterGroup->reflect;
     Apply(NiColorA(apWaterGroup->refract.Normal().x, apWaterGroup->refract.Normal().y, apWaterGroup->refract.Normal().z,
                           -apWaterGroup->refract.Distance() + *g_011c7c10.Float()),
@@ -10443,12 +10085,6 @@ struct FUN_004a0eb0
     void FUN_004a0f60();
     ~FUN_004a0eb0();
 };
-struct WaterPassRenderer
-{
-    void NiRenderer_SetScreenSpaceCameraData(void*);
-    void SetFromCamera(NiCamera*);
-};
-
 extern bool DAT_011ff375;
 void FUN_00b98380(int, int);
 struct WaterRenderData
@@ -10488,15 +10124,15 @@ void WaterPass::RenderWaterGroup(NiCamera* camera, WaterSurface* group, int unus
     NiCamera h;
     h.NiAVObject_SetTranslate(camera->NiAVObject_GetWorldTranslate());
     h.SetRotate_0043fa80(&camera->NiAVObject_GetWorldRotate());
-    h.NiAVObject_SetScale(camera->NiAVObject_GetWorldScale());
-    reinterpret_cast<WaterPassRenderer*>(NiXenonRenderer_GetRenderer())->NiRenderer_SetScreenSpaceCameraData(h.TESDataHandler_GetImpactDataSetList());
+    h.NiAVObject_SetScale(camera->GetWorldScale());
+    NiXenonRenderer_GetRenderer()->SetScreenSpaceCameraData(&h.m_kPort);
     h.NiCamera_SetMaxFarNearRatio(camera->GetMaxFarNearRatio());
-    h.FUN_00a6faf0(camera->GetViewFrustum());
+    h.UpdateViewFrustum(camera->GetViewFrustum());
     NiUpdateData s(0.0f, false, false);
-    h.Update(static_cast<const NiUpdateData&>(s));
+    h.NiAVObject::Update(s);
     FUN_004a0eb0 p(0);
     p.FUN_0041fd00(&h);
-    reinterpret_cast<WaterPassRenderer*>(NiXenonRenderer_GetRenderer())->SetFromCamera(&h);
+    NiXenonRenderer_GetRenderer()->SetCurrentCamera(&h);
     p.NiCullingProcess_SetFrustum(h.GetViewFrustum());
     void* a = group->m_kWaterReferences.GetHeadPos();
     void* i = 0;

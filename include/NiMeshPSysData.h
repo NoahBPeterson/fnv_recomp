@@ -19,7 +19,7 @@ public:
     virtual bool IsEqual(NiObject*) const;
     virtual void GetViewerStrings(NiViewerStringsArray*);
     virtual void ProcessClone(CloningProcess&);
-    virtual void vf35();
+    void SetActiveVertexCount(unsigned short count) override;
     virtual void vf41(unsigned short);
     virtual void vf43();
 
@@ -31,7 +31,6 @@ public:
     void FillPools(bool uiNumGenerations);
     void WriteToStream(NiStream& kStream);
 
-    void __thiscall SetActiveVertexCount_00c308d0(unsigned short usStartIndex);
     void __thiscall ProcessClone_00c30920(CloningProcess& kCloning);
     bool __thiscall RegisterStreamables_00c30940(NiStream& kStream);
     char __thiscall IsEqual_00c30970(NiMeshPSysData* pkOther);

@@ -165,14 +165,11 @@ NiPosData* NiPosData_CreateObject()
     return 0;
 }
 
-void __cdecl NiAnimationKey_GuaranteeKeyAtStartAndEnd(int, int, void*, void*, float, float);
-// Calls UpdateSlotStates with the key count and key pointer, then stores the updated key pointer back.
 // @fnv 0x00a48f70
-// pdb: NiQuaternionInterpolator::`scalar deleting destructor' | NiQuaternionInterpolator.obj | debug, object-file run extension, low
 void NiPosDataOperations::UpdateKeyRange(float afArg1, float afArg2)
 {
     void* pkKeys = m_pkKeys;
-    NiAnimationKey_GuaranteeKeyAtStartAndEnd(1, m_eType, &pkKeys, &m_uiNumKeys, afArg1, afArg2);
+    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::POSKEY, m_eType, pkKeys, m_uiNumKeys, afArg1, afArg2);
     m_pkKeys = (PositionKeyInterpolator*)pkKeys;
 }
 
@@ -304,10 +301,6 @@ void NiPosDataOperations::AddViewerEntries(FUN_0096ad30_param* param)
     param->FUN_0096ae90(index, &value);
 }
 
-
-void NiAnimationKey_CopySequence(int, int, int, int, float, float, unsigned int*, unsigned int*);
-
-
 // @fnv 0x00a49140
 // src: XBOX_RETAIL_PDB 0x00a49140
 // pdb: NiPosData::GetSequenceData | NiPosData.obj | retail, object-file gap fill, high
@@ -316,8 +309,6 @@ void NiAnimationKey_CopySequence(int, int, int, int, float, float, unsigned int*
 void NiPosDataOperations::NiPosData_GetSequenceData(float fStartTime, float fEndTime, NiPosDataOperations** aspPosData)
 {
     NiPosDataOperations* tmp;
-    unsigned int uiOut2;
-    unsigned int uiOut1;
     tmp = 0;
     FUN_00a5d510(&tmp);
     NiPosDataOperations* p = tmp;
@@ -327,10 +318,11 @@ void NiPosDataOperations::NiPosData_GetSequenceData(float fStartTime, float fEnd
     }
     if (m_uiNumKeys > 0)
     {
-        uiOut1 = 0;
-        uiOut2 = 0;
-        NiAnimationKey_CopySequence(1, m_eType, (int)m_pkKeys, (int)m_uiNumKeys, fStartTime, fEndTime, &uiOut1, &uiOut2);
-        p->ReplaceAnim((PositionKeyInterpolator*)uiOut1, uiOut2, m_eType);
+        void* keys = nullptr;
+        unsigned count = 0;
+        NiAnimationKey::CopySequence(NiAnimationKey::POSKEY, m_eType, m_pkKeys, m_uiNumKeys,
+                                     fStartTime, fEndTime, keys, count);
+        p->ReplaceAnim(static_cast<PositionKeyInterpolator*>(keys), count, m_eType);
     }
     NiPosDataOperations* old = *aspPosData;
     if (old != p)

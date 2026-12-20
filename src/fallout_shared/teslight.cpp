@@ -1,3 +1,5 @@
+#include "../../include/ShadowSceneNode.h"
+#include "../../include/ShadowSceneGlobals.h"
 // fallout_shared/teslight.cpp: TESObjectLIGH, TESFullName and light record helpers (29 functions)
 
 #include "../../include/BSStringT.h"
@@ -17,6 +19,7 @@
 #include "../../include/NiDynamicEffect.h"
 #include "../../include/NiLight.h"
 #include "../../include/NiPointLight.h"
+#include "../../include/NiSceneTypes.h"
 #include "../../include/TESObjectLIGH.h"
 #include "../../include/TESScriptableForm.h"
 #include "../../include/LightSourceData.h"
@@ -29,7 +32,7 @@
 #include "../../include/TESSound.h"
 #include "../../include/TESValueForm.h"
 #include "../../include/TESWeightForm.h"
-#include "../../include/NiSortAdjustNode.h"
+#include "../../include/NiNode.h"
 #include "../../include/NiRTTI.h"
 #undef __local_vftable_ctor_closure
 
@@ -59,8 +62,6 @@ struct LightRecordAccess : TESObjectLIGH
 };
 
 template <class T> unsigned int __cdecl BSStringLength(const T* string);
-bool __cdecl NiObject_IsKindOf(const NiRTTI* type, NiAVObject* object);
-extern NiRTTI DAT_011f4a28;
 extern "C" void* __cdecl _alloca(unsigned int);
 
 extern "C" void* __cdecl memset(void* destination, int value, unsigned int size);
@@ -79,7 +80,7 @@ struct FormRecordAccess : TESForm
     bool HasFlag10();                                    // 0x0050d4a0
 };
 
-// Returns the reference's model node, or a new NiSortAdjustNode when the model name is empty or the node has no children.
+// Supply a root for an empty model path, or wrap a non-node model in a NiNode.
 // @fnv 0x0050d4c0
 // pdb: TESObjectLIGH::LoadGraphics | TESLight.obj | retail, vtable slot, high
 // pdb params: apRef
@@ -90,18 +91,18 @@ NiAVObject* TESObjectLIGH::Get3DObject(TESObjectREFR* apRef)
     if (BSStringLength(GetModelFilePath()))
         result = TESBoundObject::Get3DObject(apRef);
     else
-        result = new NiSortAdjustNode(0);
+        result = new NiNode(0);
 
     if (result && !result->IsSceneNode())
     {
-        NiSortAdjustNode* node = new NiSortAdjustNode(0);
+        NiNode* node = new NiNode(0);
         node->AttachChildInAvailableSlot(result, true);
         result = node;
     }
     return result;
 }
 
-// Recursively searches a NiNode's children for the first NiAVObject matching DAT_011f4a28 and returns it as a NiLight, or null.
+// Find the first NiLight or derived light, descending into child nodes.
 // @fnv 0x0050d6d0
 // pdb: FindLight | TESLight.obj | retail, object-file gap fill, high
 // pdb params: apNode
@@ -123,7 +124,7 @@ NiLight* FindLightInNode(NiNode* apNode)
                 if (result)
                     return result;
             }
-            else if (NiObject_IsKindOf(&DAT_011f4a28, static_cast<NiAVObject*>(child)))
+            else if (static_cast<NiAVObject*>(child)->IsKindOfType(&NiSceneTypes::Light))
             {
                 return static_cast<NiLight*>(static_cast<NiAVObject*>(child));
             }
@@ -184,7 +185,7 @@ void TESObjectLIGH::SetSound(TESSound* sound)
 // pdb params: fC
 void NiPointLight::SetConstantAttenuation(float fC)
 {
-    *reinterpret_cast<float*>(storage) = fC;
+    m_fAtten0 = fC;
     NiDynamicEffect::IncRevisionID();
 }
 
@@ -193,7 +194,7 @@ void NiPointLight::SetConstantAttenuation(float fC)
 // pdb params: fL
 void NiPointLight::SetLinearAttenuation(float fL)
 {
-    *reinterpret_cast<float*>(storage + 4) = fL;
+    m_fAtten1 = fL;
     NiDynamicEffect::IncRevisionID();
 }
 
@@ -216,7 +217,7 @@ bool TESObjectLIGH::GetDynamic()
 // pdb params: fQ
 void NiPointLight::SetQuadraticAttenuation(float fQ)
 {
-    *reinterpret_cast<float*>(storage + 8) = fQ;
+    m_fAtten2 = fQ;
     NiDynamicEffect::IncRevisionID();
 }
 
@@ -793,11 +794,6 @@ struct Reference
     float TESObjectREFR_GetRadius();
     ObjectPointerProvider* BSFile_GetDevice();
 };
-struct Manager
-{
-    void FUN_00b5c940(Light*, bool);
-};
-Manager* __cdecl FUN_00450b80(int);
 bool __cdecl TESObjectREFR_HasAddonNodes(Scene*);
 void __cdecl TESObjectLIGH_StopParticlesRecursive(Scene*);
 const char* __cdecl FixedStrings_GetAttachLight();
@@ -877,7 +873,7 @@ NiLight* TESObjectLIGH::GenDynamic(TESObjectREFR* pRequester, NiAVObject* pModel
     if (!(reinterpret_cast<Reference*>(pRequester) && reinterpret_cast<Reference*>(pRequester)->BSFile_GetDevice()->ExtraDataList_GetLitWaterRefs()) ||
         (reinterpret_cast<Reference*>(pRequester) && reinterpret_cast<Reference*>(pRequester)->BSFile_GetDevice()->ExtraDataList_GetLitWaterRefs() &&
          reinterpret_cast<Reference*>(pRequester)->BSFile_GetDevice()->ExtraDataList_GetLitWaterRefs()->FUN_008256d0()))
-        FUN_00450b80(0)->FUN_00b5c940(lightSlot12, abForceDynamic ? true : GetDynamic());
+        ::DAT_011f91c8[0]->AddLight(lightSlot12, abForceDynamic ? true : GetDynamic());
     if (lightSlot12)
     {
         SetLightAttenuation(lightSlot12, (unsigned int)radiusValueSlot21);
@@ -914,11 +910,8 @@ extern GlobalObject_0045cfe0 g_011c9054;
 extern GlobalObject_0045cfe0 g_011c907c;
 extern GlobalObject_0045cf30 g_011c8fc0;
 extern unsigned char DAT_011c8fa0;
-extern NiRTTI DAT_011f4a98;
 
 extern TES* g_TES;
-
-NiAVObject* NiDynamicCast(const NiRTTI* type, NiAVObject* object);
 
 // @fnv 0x0050c350
 // src: XBOX_DEBUG_PDB 0x0050c350
@@ -927,7 +920,7 @@ NiAVObject* NiDynamicCast(const NiRTTI* type, NiAVObject* object);
 // pdb locals: ppointLight, useRadius
 void SetLightAttenuation(NiAVObject* apLight, unsigned int aiRadius)
 {
-    NiPointLight* light = (NiPointLight*)NiDynamicCast(&DAT_011f4a98, apLight);
+    auto* light = apLight ? static_cast<NiPointLight*>(apLight->DynamicCast(&NiSceneTypes::PointLight)) : nullptr;
     if (light)
     {
         light->SetConstantAttenuation((DAT_011c8fa0 & 1) ? *g_011c9000.Float() : 0.0f);

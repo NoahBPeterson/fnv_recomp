@@ -1,4 +1,6 @@
 
+#include "../../include/NiAVObject.h"
+#include "../../include/NiUpdateData.h"
 // src/staging/blk_00560000_o2_od_oy_noo2_variant.cpp - flag-variant unit created 2026-10-24 by flag_proofs.py: contributor code for these functions matched byte for
 // byte only under /MT /Od /GS /EHsc /Gy /Oy- (unit src/staging/blk_00560000_o2.cpp lists /MT /O2 /GS /EHsc /Gy). Declarations copied from that unit's skeleton; move the functions
 // to their real unit once identified.
@@ -75,13 +77,6 @@ void FUN_0056df20_Class::bhkShapePhantom_SetTransform(const NiTransform& arTrans
 
 extern const NiMatrix3 g_kIdentity56D;
 
-
-class Color56D
-{
-  public:
-    Color56D(float fR, unsigned int uiG, unsigned int uiB);
-    float r, g, b;
-};
 
 class MotionType56D
 {
@@ -218,8 +213,6 @@ class Property56D
 class Node56D
 {
   public:
-    void SetScale(float fScale);
-    void SetColor(const Color56D& kColor);
     void AttachProperty(Property56D* pkProperty);
 };
 
@@ -461,9 +454,9 @@ void Ref56D::TESObjectREFR_InitHavokForPrimitiveTrigger()
         MotionInfo56D kUnused;
         hkVector4 m_kPoint2;
         SetScale(1.0f);
-        Get3D()->SetScale(1.0f);
-        Color56D kColor(0.0f, 0, 0);
-        Get3D()->SetColor(kColor);
+        reinterpret_cast<::NiAVObject*>(Get3D())->NiAVObject_SetScale(1.0f);
+        NiUpdateData update(0.0f, false, false);
+        reinterpret_cast<::NiAVObject*>(Get3D())->Update(update);
         NiTransform kXform;
         kXform.m_Rotate = GetRotation();
         kXform.m_Translate = *GetPos();

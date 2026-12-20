@@ -1,5 +1,7 @@
 #include "../../../../include/BSThreadCriticalSectionPC.h"
-// gamebryo2.2/corelibs/nimain/nistream.cpp: NiStream, NiStreamImpl, ThisObj, Receiver and more (64 functions)
+#include "../../../../include/NiPath.h"
+#include "../../../../include/BSTexturePalette.h"
+// gamebryo2.2/corelibs/nimain/nistream.cpp: NiStream, NiStreamImpl and related stream helpers
 #include "../../../../include/MEM_CONTEXT.h"
 #include "../../../../include/AutoMemContext.h"
 #include "../../../../include/hkBool.h"
@@ -176,11 +178,8 @@ inline bool NiFixedString::operator!=(const NiFixedString& other) const { return
 inline void NiRefObject::IncRefCount() { InterlockedIncrement(reinterpret_cast<volatile long*>(&m_uiRefCount)); }
 inline void NiRefObject::DecRefCount() { if (!InterlockedDecrement(reinterpret_cast<volatile long*>(&m_uiRefCount))) DeleteThis(); }
 
-class NiTexture;
-extern "C" bool __cdecl fnv_NiStreamGetTexture(const char* textureName, NiPointer<NiTexture>& texture);
 extern "C" void __cdecl fnv_CopyFilePath(char* destination, unsigned int destinationSize, const char* source,
                                          unsigned int sourceSize);
-extern "C" bool __cdecl fnv_StandardizeFilePath(char* pcPath);
 extern "C" char fnv_NiStreamCriticalSection;
 extern "C" void(__stdcall* fnv_EnterCriticalSection)(void* section);
 extern "C" void(__stdcall* fnv_LeaveCriticalSection)(void* section);
@@ -279,7 +278,7 @@ bool NiStream::Save(NiBinaryStream* pkOstr)
 // pdb params: pcURL, arTexture
 void NiStream::GetTexture(const char* pcURL, NiPointer<NiTexture>& arTexture)
 {
-    fnv_NiStreamGetTexture(pcURL, arTexture);
+    FindTextureByPath(pcURL, &arTexture.m_pObject);
 }
 
 // @fnv 0x00A636F0
@@ -291,7 +290,7 @@ void NiStream::SetStreamPath(const char* path)
     {
         char* destination = m_acFilePath;
         fnv_CopyFilePath(destination, 0x104, path, 0x103);
-        fnv_StandardizeFilePath(destination);
+        NiPath_Standardize(destination);
     }
     else
     {
@@ -1118,23 +1117,6 @@ void* InvokeNamedFunction(const char* name)
 }
 }  // namespace fnv_00a634b0
 
-// Searches the array at pThis+0xcc for val and returns its index, or 0 if not found.
-// @fnv 0x00a634f0
-// src: COMMUNITY 0x00a634f0
-// pdb: NiStream::GetIDFromGroup | NiStream.obj | debug, upstream name already matches, high
-// pdb params: pkGroup
-// pdb locals: uiGroup
-unsigned int __fastcall NiStream_GetIDFromGroup(char* pThis, int, int aiValue)
-{
-    unsigned int count = *(unsigned short*)(pThis + 0xd2);
-    for (unsigned int i = 0; i < count; ++i)
-    {
-        if (aiValue == ((int*)*(void**)(pThis + 0xcc))[i])
-            return i;
-    }
-    return 0;
-}
-
 namespace fnv_00a63520 {
 extern void* DAT_011f4784;
 
@@ -1309,7 +1291,6 @@ FUN_00a63910::~FUN_00a63910() throw()
 
 #include <string.h>
 
-void NiPath_Standardize(char* pcPath);
 
 // Copies name into m_acInputFilePath, calls FUN_00aa2a00, attempts to get a file, and calls LoadFile if it is good.
 // @fnv 0x00a63be0
@@ -1342,233 +1323,8 @@ bool NiStream::Load(const char* pcFileName)
     return false;
 }
 
-struct Holder
-{
-    char _0[0xA0];
-    void** m_pBase;
-    unsigned short m_usExtra;
-    unsigned short m_usElementCount;
-};
-struct Arg
-{
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual Holder* f3();
-    char _4[0x2C];
-    unsigned int m_flags;
-};
-struct ThisObj
-{
-    void NiStream_SetSelectiveUpdateFlagsTTTFRecursive(Arg* pkAVObject);
-};
-// Clears bit 0x10, sets mask 0xE in m_flags, then recurses on each non-null element in the f3() holder.
-// @fnv 0x00a63cb0
-// src: XBOX_RETAIL_PDB 0x00a63cb0
-// pdb: NiStream::SetSelectiveUpdateFlagsTTTFRecursive | NiStream.obj | retail, object-file gap fill, high
-// pdb params: pkAVObject
-// pdb locals: pkNode, ui, pkChild
-void ThisObj::NiStream_SetSelectiveUpdateFlagsTTTFRecursive(Arg* pkAVObject)
-{
-    pkAVObject->m_flags = (pkAVObject->m_flags & ~0x10) | 0xE;
-    Holder* h = pkAVObject->f3();
-    if (h)
-    {
-        for (unsigned int i = 0; i < h->m_usElementCount; ++i)
-        {
-            Arg* child = (Arg*)h->m_pBase[i];
-            if (child)
-                NiStream_SetSelectiveUpdateFlagsTTTFRecursive(child);
-        }
-    }
-}
-
-struct Link
-{
-    int unk00;
-    Link* unk04;
-};
-class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f4280;
-struct Item
-{
-    virtual void* First();
-    virtual void* Second();
-    virtual Link* Query();
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-};
-struct Receiver
-{
-    int unk000;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk030;
-    int unk034;
-    int unk038;
-    int unk03c;
-    int unk040;
-    int unk044;
-    int unk048;
-    int unk04c;
-    int unk050;
-    int unk054;
-    int unk058;
-    int unk05c;
-    int unk060;
-    int unk064;
-    int unk068;
-    int unk06c;
-    int unk070;
-    int unk074;
-    int unk078;
-    int unk07c;
-    int unk080;
-    int unk084;
-    int unk088;
-    int unk08c;
-    int unk090;
-    int unk094;
-    int unk098;
-    int unk09c;
-    int unk0a0;
-    int unk0a4;
-    int unk0a8;
-    int unk0ac;
-    int unk0b0;
-    int unk0b4;
-    int unk0b8;
-    int unk0bc;
-    int unk0c0;
-    int unk0c4;
-    int unk0c8;
-    int unk0cc;
-    int unk0d0;
-    int unk0d4;
-    unsigned int unk0d8;
-    int unk0dc;
-    int unk0e0;
-    int unk0e4;
-    int unk0e8;
-    int unk0ec;
-    int unk0f0;
-    int unk0f4;
-    int unk0f8;
-    int unk0fc;
-    int unk100;
-    int unk104;
-    int unk108;
-    int unk10c;
-    int unk110;
-    int unk114;
-    int unk118;
-    int unk11c;
-    int unk120;
-    int unk124;
-    int unk128;
-    int unk12c;
-    int unk130;
-    int unk134;
-    int unk138;
-    int unk13c;
-    int unk140;
-    int unk144;
-    int unk148;
-    int unk14c;
-    int unk150;
-    int unk154;
-    int unk158;
-    int unk15c;
-    int unk160;
-    int unk164;
-    int unk168;
-    int unk16c;
-    int unk170;
-    int unk174;
-    int unk178;
-    int unk17c;
-    int unk180;
-    int unk184;
-    int unk188;
-    int unk18c;
-    int unk190;
-    int unk194;
-    int unk198;
-    int unk19c;
-    int unk1a0;
-    int unk1a4;
-    int unk1a8;
-    int unk1ac;
-    int unk1b0;
-    int unk1b4;
-    int unk1b8;
-    int unk1bc;
-    int unk1c0;
-    int unk1c4;
-    int unk1c8;
-    int unk1cc;
-    int unk1d0;
-    int unk1d4;
-    int unk1d8;
-    int unk1dc;
-    int unk1e0;
-    int unk1e4;
-    int unk1e8;
-    int unk1ec;
-    Item** unk1f0;
-    int unk1f4;
-    unsigned int count;
-    void NiStream_SetSelectiveUpdateFlagsTTTFRecursive(Item* pkAVObject);
-    void __thiscall NiStream_SetSelectiveUpdateFlagsForOldVersions();
-};
-// Iterates the Item array and calls SetFlagsRecursively on items whose Query() chain reaches g_011f4280 and whose unk18 is zero.
-// @fnv 0x00a63d10
-// src: XBOX_PDB 0x00a63d10
-// pdb: NiStream::SetSelectiveUpdateFlagsForOldVersions | NiStream.obj | retail, upstream name already matches, high
-// pdb locals: i, pkObject, pkAVObject
-void __thiscall Receiver::NiStream_SetSelectiveUpdateFlagsForOldVersions()
-{
-    if (unk0d8 >= 0x401000cU)
-        return;
-    unsigned int index = 0;
-    if (count <= 0)
-        return;
-    do
-    {
-        Item* item = unk1f0[index];
-        if (item)
-        {
-            Link* value = item->Query();
-            if (value)
-            {
-                do
-                {
-                    if (value == (Link*)&g_011f4280)
-                    {
-                        if (item->unk18 == 0)
-                            NiStream_SetSelectiveUpdateFlagsTTTFRecursive(item);
-                        break;
-                    }
-                    value = value->unk04;
-                } while (value);
-            }
-        }
-        ++index;
-    } while (index < count);
-}
+// The 00a63cb0 and 00a63d10 post-load passes live with NiStream::LoadStream
+// in tools/x64/fnv_native_nistream_load.cpp, using the actual object array.
 
 namespace sa63df0 {
 
@@ -1683,7 +1439,6 @@ void FUN_00a63ee0_shell::NiStream_SaveFixedStringTable()
 namespace fnv_00a640b0 {
 int strcpy_s(char* dest, unsigned int size, const char* src);
 void _fnv_CopyFilePath(char* dest, unsigned int destSize, const char* src, unsigned int count);
-void _fnv_StandardizeFilePath(char* pcPath);
 
 
 }  // namespace fnv_00a640b0
@@ -1695,11 +1450,11 @@ void _fnv_StandardizeFilePath(char* pcPath);
 bool NiStream::Save(const char* name)
 {
     fnv_00a640b0::strcpy_s(m_acFileName, 0x104, name);
-    fnv_00a640b0::_fnv_StandardizeFilePath(m_acFileName);
+    NiPath_Standardize(m_acFileName);
     if (m_acFileName && m_acFileName[0])
     {
         fnv_00a640b0::_fnv_CopyFilePath(m_acFilePath, 0x104, m_acFileName, 0x103);
-        fnv_00a640b0::_fnv_StandardizeFilePath(m_acFilePath);
+        NiPath_Standardize(m_acFilePath);
     }
     else
     {
@@ -3347,204 +3102,7 @@ bool StreamEx::LoadFixedStrings()
 }
 }  // namespace fnv_00a65b00
 
-extern "C" __declspec(dllimport) void __stdcall EnterCriticalSection(void* pkCriticalSection);
-extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(void* pkCriticalSection);
-
-struct NiStreamLs;
-
-struct NiSemaphoreLs
-{
-    void NiThread_Suspend();
-};
-
-typedef void(__cdecl* PostProcessFunction)(NiStreamLs& kStream, NiObject* pkObject);
-
-extern NiTPrimitiveArray<PostProcessFunction>* g_pkPostProcessFunctions_011f4788;
-extern char g_kCleanupCriticalSection_011f4800[];
-
-// NiStream.h lacks LoadFixedStrings and the post-load pass at 0x00a63d10.
-struct NiStreamLs
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual bool LoadHeader();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void LoadTopLevelObjects();
-    virtual void v19();
-    virtual bool LoadObject();
-    virtual void v21();
-    virtual void v22();
-    virtual bool LoadObjectSizeTable();
-
-    char pad004[0xd8 - 4];
-    unsigned int m_uiNifVersion;
-    char pad0dc[0x1ec - 0xdc];
-    NiStreamTopObjects m_kThirdFollowingStreamField;
-    char pad204[0x208 - 0x204];
-    unsigned int* m_puiObjectSizes;
-    char pad20c[0x220 - 0x20c];
-    NiObject** m_ppkTopObjects;
-    int unk224;
-    unsigned int m_uiTopObjects;
-    char pad22c[0x24c - 0x22c];
-    NiBinaryStream* m_pUnderlyingStream;
-    char pad250[0x25c - 0x250];
-    int unk25c;
-    int unk260;
-    int pad264[2];
-    int unk26c;
-    int unk270;
-    char pad274[0x28c - 0x274];
-    int m_eStreamThreadStatus;
-    int pad290;
-    unsigned int StreamThreadContext;
-    unsigned int m_uiBackgroundLoadState;
-    unsigned int BackgroundLoadThreadInfo;
-    NiSemaphoreLs* m_pkSemaphore;
-
-    void FUN_00a644f0();
-    bool LoadRTTIAndObjects();
-    bool LoadFixedStrings();
-    void LoadObjectGroups();
-    void Clear();
-    void NiStream_SetSelectiveUpdateFlagsForOldVersions();
-    bool NiStream_LoadStream();
-};
-
-// Loads a NIF stream by reading the header, objects, and top-level links, then runs post-process functions and cleans up.
-// @fnv 0x00a65c60
-// src: XBOX_PDB 0x00a65c60
-// pdb: NiStream::LoadStream | NiStream.obj | retail, upstream name already matches, high
-// pdb locals: uiObjects, bNew, pkObject, uiCurrentPos, uiStreamedSizeInBytes, uiBytesRead, uiCurrentPosition, ui, pkTopObject, uj, pfnFunc
-bool NiStreamLs::NiStream_LoadStream()
-{
-    if (!LoadHeader())
-        return false;
-    BackgroundLoadThreadInfo = 0;
-    m_uiBackgroundLoadState = 0;
-    StreamThreadContext = 0;
-    FUN_00a644f0();
-    bool bRTTI = m_uiNifVersion >= 0x05000001;
-    if (bRTTI && !LoadRTTIAndObjects())
-        return false;
-    if (m_uiNifVersion >= 0x14020005 && !LoadObjectSizeTable())
-        return false;
-    if (m_uiNifVersion >= 0x14010001 && !LoadFixedStrings())
-        return false;
-    if (m_uiNifVersion >= 0x05000006)
-        LoadObjectGroups();
-
-    unsigned int uiObjects = m_kThirdFollowingStreamField.m_uiMaxSize;
-    for (; StreamThreadContext < uiObjects; StreamThreadContext++)
-    {
-        if (m_eStreamThreadStatus == 2)
-            goto abort;
-        if (m_eStreamThreadStatus == 3)
-        {
-            m_eStreamThreadStatus = 4;
-            m_pkSemaphore->NiThread_Suspend();
-        }
-        if (bRTTI)
-        {
-            NiObject* pkObject = m_kThirdFollowingStreamField.m_pBase[StreamThreadContext].m_pObject;
-            if (pkObject)
-            {
-                pkObject->LoadBinary(*reinterpret_cast<NiStream*>(this));
-            }
-            else
-            {
-                m_pUnderlyingStream->GetPosition();
-                m_pUnderlyingStream->Seek(m_puiObjectSizes[StreamThreadContext]);
-            }
-        }
-        else if (!LoadObject())
-        {
-            Clear();
-            return false;
-        }
-    }
-    LoadTopLevelObjects();
-    for (; m_uiBackgroundLoadState < uiObjects; m_uiBackgroundLoadState++)
-    {
-        if (m_eStreamThreadStatus == 3)
-        {
-            m_eStreamThreadStatus = 4;
-            m_pkSemaphore->NiThread_Suspend();
-        }
-        NiObject* pkObject = m_kThirdFollowingStreamField.m_pBase[m_uiBackgroundLoadState].m_pObject;
-        if (pkObject)
-            pkObject->LinkObject(*reinterpret_cast<NiStream*>(this));
-    }
-    for (; BackgroundLoadThreadInfo < uiObjects; BackgroundLoadThreadInfo++)
-    {
-        if (m_eStreamThreadStatus == 3)
-        {
-            m_eStreamThreadStatus = 4;
-            m_pkSemaphore->NiThread_Suspend();
-        }
-        NiObject* pkObject = m_kThirdFollowingStreamField.m_pBase[BackgroundLoadThreadInfo].m_pObject;
-        if (pkObject)
-            pkObject->PostLinkObject(*reinterpret_cast<NiStream*>(this));
-    }
-    if (m_eStreamThreadStatus == 2)
-        goto abort;
-    if (m_eStreamThreadStatus == 3)
-    {
-        m_eStreamThreadStatus = 4;
-        m_pkSemaphore->NiThread_Suspend();
-    }
-    if (g_pkPostProcessFunctions_011f4788->m_usESize > 0)
-    {
-        for (unsigned int i = 0; i < m_uiTopObjects; i++)
-        {
-            NiObject* pkObject = m_ppkTopObjects[i];
-            if (pkObject)
-            {
-                for (unsigned int j = 0; j < g_pkPostProcessFunctions_011f4788->m_usSize; j++)
-                {
-                    PostProcessFunction pfnFunc = g_pkPostProcessFunctions_011f4788->m_pBase[j];
-                    if (pfnFunc)
-                        pfnFunc(*this, pkObject);
-                }
-            }
-        }
-    }
-    if (m_eStreamThreadStatus == 2)
-    {
-    abort:
-        EnterCriticalSection(g_kCleanupCriticalSection_011f4800);
-        m_kThirdFollowingStreamField.RemoveAll();
-        unk25c = 0;
-        unk26c = 0;
-        unk260 = 0;
-        unk270 = 0;
-        LeaveCriticalSection(g_kCleanupCriticalSection_011f4800);
-        return false;
-    }
-    NiStream_SetSelectiveUpdateFlagsForOldVersions();
-    EnterCriticalSection(g_kCleanupCriticalSection_011f4800);
-    m_kThirdFollowingStreamField.RemoveAll();
-    unk25c = 0;
-    unk26c = 0;
-    unk260 = 0;
-    unk270 = 0;
-    LeaveCriticalSection(g_kCleanupCriticalSection_011f4800);
-    return true;
-}
+// 00a65c60 uses the shared native NiStream::LoadStream implementation.
 
 // @fnv 0x00a65f80
 // pdb: NiTLargeArray<NiFixedString,NiTNewInterface<NiFixedString> >::AddFirstEmpty | NiStream.obj | retail, object-file run extension, low

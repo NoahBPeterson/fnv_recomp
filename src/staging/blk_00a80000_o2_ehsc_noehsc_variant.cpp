@@ -23,12 +23,6 @@
 #include "../../include/NiLODData.h"
 #include "../../include/NiTFixedStringMap_NiAVObject___.h"
 #include "../../include/Pair.h"
-extern "C" void __cdecl _Call_a5d3a0();
-extern const void* NiCollisionObject_vftable;
-NiCollisionObject::NiCollisionObject()
-{
-    _Call_a5d3a0();
-}
 extern unsigned char* DAT_011f5b04;
 void __cdecl NiParallelUpdateTaskManager_WaitRenderSema(int);
 void __cdecl NiParallelUpdateTaskManager_BeginUpdate();

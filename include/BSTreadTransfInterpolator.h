@@ -31,7 +31,6 @@ class BSTreadTransfInterpolator : public NiKeyBasedInterpolator
     void CopyMembers(BSTreadTransfInterpolator* pkDest, void* kCloning);
     BSTreadTransfInterpolator* CreateClone_00a439e0(void* kCloning);
     void FUN_00a43690(BSTreadTransfInterpolator* pkDest, void* kCloning);
-    bool UpdateSampleValue(float time, int, int);
     void* GetKeyType(unsigned short usChannel);
     bool GetChannelPosed(int usChannel);
     void* FUN_00a43a50(unsigned int flags);

@@ -3,7 +3,6 @@
 
 class BSFileEntry;
 class NiTexture;
-class NiNode;
 template <class T> class NiPointer;
 struct TexMapIter;
 struct TexPtr;
@@ -50,14 +49,12 @@ class BSFileEntryMap
     Node* buckets[BucketCount]{};
     unsigned int count = 0;
 
-    static unsigned Index(const BSFileEntry* entry)
-    {
-        return (reinterpret_cast<size_t>(entry) >> 4) % BucketCount;
-    }
+    static unsigned Index(const BSFileEntry* entry);
+    bool GetByKey(unsigned index, const BSFileEntry* entry, NiPointer<NiTexture>& out);
 
   public:
     ~BSFileEntryMap() { BSEntryMap_RemoveAll(); }
-    void BSEntryMap_GetAt(NiNode*, NiPointer<NiNode>&);
+    void BSEntryMap_GetAt(const BSFileEntry* entry, NiPointer<NiTexture>& out);
     void SetAt(const BSFileEntry*, BSTexMapItem*);
     BSTexMapItem* BSEntryMap_Remove(const BSFileEntry*);
     void BSEntryMap_RemoveAll();

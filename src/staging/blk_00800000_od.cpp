@@ -1030,7 +1030,7 @@ NiAVObject* LoadAndCloneModel(char const* apFilename)
             if (reinterpret_cast<Calendar*>(scale)->GetDaysPassed())
                 reinterpret_cast<FUN_0050f5a0_struct*>(scale)->NiAVObject_DetachParent();
 
-            scale->UpdateSceneObject();
+            scale->NiAVObject::UpdateProperties();
         }
     }
 

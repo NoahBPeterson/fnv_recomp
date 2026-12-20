@@ -178,10 +178,7 @@ class BSShaderPPLightingProperty : public BSShaderLightingProperty
 
     BSShaderProperty__RenderPass* AddAmbientDiffuseTexturePass_1x(
         NiGeometry*, ShadowSceneLight*, unsigned short&, bool, bool&, bool, bool, bool, bool, bool, bool);
-    bool FUN_004a2020(int);
-    bool GetFlag(int);
     int GetType();
-    void SetFlag(int, bool);
     void SetTexture(int, NiTexture*);
     void SetTexture(int, int, NiSourceTexture*);
     void SetNormalTexture(int, NiTexture*);

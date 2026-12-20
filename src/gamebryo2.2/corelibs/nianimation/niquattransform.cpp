@@ -75,11 +75,6 @@ Outer_00a2bdb0* __thiscall Outer_00a2bdb0::ClearInnerVector()
 
 extern NiPoint3 DAT_011a8400;
 extern NiQuaternion DAT_011f3704;
-struct QQuatOps
-{
-    NiQuaternion MultiplyQuaternion(const NiQuaternion& q) const;
-    void FUN_00a38560();
-};
 struct QXform
 {
     NiPoint3 m_kTranslate;
@@ -127,8 +122,8 @@ QXform QXform::ProcessAndReturnValue_00a38a00(const QXform& kTransform) const
         kResult.MakeScaleInvalid();
     if (IsRotateValid() && kTransform.IsRotateValid())
     {
-        NiQuaternion kRotate = ((const QQuatOps*)&m_kRotate)->MultiplyQuaternion(kTransform.m_kRotate);
-        ((QQuatOps*)&kRotate)->FUN_00a38560();
+        NiQuaternion kRotate = m_kRotate * kTransform.m_kRotate;
+        kRotate.MakeUnitLength();
         *(NiQuaternionValue*)&kResult.m_kRotate = *(NiQuaternionValue*)&kRotate;
     }
     else
@@ -287,8 +282,8 @@ QXform2 QXform2::NiQuatTransform_HierApply(const QXform2& kTransform) const
     QMat3 kRot = kQMat3Identity;
     if (IsRotateValid() && kTransform.IsRotateValid())
     {
-        NiQuaternion kQ = ((const QQuatOps*)&m_kRotate)->MultiplyQuaternion(kTransform.m_kRotate);
-        ((QQuatOps*)&kQ)->FUN_00a38560();
+        NiQuaternion kQ = m_kRotate * kTransform.m_kRotate;
+        kQ.MakeUnitLength();
         *(NiQuaternionValue*)&kRes.m_kRotate = *(NiQuaternionValue*)&kQ;
         ((const QQuatRot*)&m_kRotate)->ToRotationMatrix(kRot);
     }
@@ -330,44 +325,21 @@ void NiQuatTransform::SaveBinary(NiStream* kStream)
     FnvStartup::WriteStreamValue(*kStream, m_fScale);
 }
 
-// local form of NiQuaternion: 0x00a2bcf0 needs POD result construction; the shared default ctor changes bytes.
-struct QQ
-{
-    float m_fVectorX, m_fVectorY, m_fVectorZ, m_fScalarPart;
-    void Set(float w, float x, float y, float z);
-    QQ MultiplyQuaternion(const QQ& q) const;
-};
 // Multiplies this quaternion by q using the Hamilton product and returns the resulting quaternion.
 // @fnv 0x00a2bcf0
 // src: GUESS 0x00a2bcf0 (confidence: medium)
 // pdb: NiQuaternion::operator* | NiTCBRotKey.obj | retail, call graph, high
 // pdb params: c
-QQ QQ::MultiplyQuaternion(const QQ& aQuat) const
+NiQuaternion NiQuaternion::operator*(const NiQuaternion& q) const
 {
-    QQ r;
-    r.Set(m_fVectorX * aQuat.m_fVectorX - m_fVectorY * aQuat.m_fVectorY - m_fVectorZ * aQuat.m_fVectorZ -
-              m_fScalarPart * aQuat.m_fScalarPart,
-          m_fVectorX * aQuat.m_fVectorY + m_fVectorY * aQuat.m_fVectorX + m_fVectorZ * aQuat.m_fScalarPart -
-              m_fScalarPart * aQuat.m_fVectorZ,
-          m_fVectorX * aQuat.m_fVectorZ + m_fVectorZ * aQuat.m_fVectorX + m_fScalarPart * aQuat.m_fVectorY -
-              m_fVectorY * aQuat.m_fScalarPart,
-          m_fVectorX * aQuat.m_fScalarPart + m_fScalarPart * aQuat.m_fVectorX + m_fVectorY * aQuat.m_fVectorZ -
-              m_fVectorZ * aQuat.m_fVectorY);
-    return r;
+    return NiQuaternion(
+        m_fW * q.m_fW - m_fX * q.m_fX - m_fY * q.m_fY - m_fZ * q.m_fZ,
+        m_fW * q.m_fX + m_fX * q.m_fW + m_fY * q.m_fZ - m_fZ * q.m_fY,
+        m_fW * q.m_fY + m_fY * q.m_fW + m_fZ * q.m_fX - m_fX * q.m_fZ,
+        m_fW * q.m_fZ + m_fZ * q.m_fW + m_fX * q.m_fY - m_fY * q.m_fX);
 }
 
 #include <string.h>
-// local form of NiQuaternion: 0x00a386a0 needs inline memcpy assignment; the shared out-of-line operator= changes bytes.
-struct LocalQuaternionConjugateValue
-{
-    float m_fVectorX, m_fVectorY, m_fVectorZ, m_fScalarPart;
-    LocalQuaternionConjugateValue& operator=(const LocalQuaternionConjugateValue& q)
-    {
-        memcpy(this, &q, sizeof(q));
-        return *this;
-    }
-};
-LocalQuaternionConjugateValue NiQuaternionConjugate(const LocalQuaternionConjugateValue& kQuat);
 struct QuatPoint
 {
     float x, y, z;
@@ -399,10 +371,6 @@ struct NiMatrix3_QuatPointView : public NiMatrix3
         kR.z = m_pEntry[2][0] * kPt.x + m_pEntry[2][1] * kPt.y + m_pEntry[2][2] * kPt.z;
         return kR;
     }
-};
-struct QuatRotate
-{
-    void NiQuaternion_ToRotation(NiMatrix3& kRot) const;
 };
 extern char DAT_011a9448;
 static const double DAT_010241b0 = -3.4028234663852886e+38;
@@ -436,9 +404,12 @@ void FUN_00a386a0_shell::Inverse(NiQuatTransform& kDest)
     }
     else
     {
-        *(LocalQuaternionConjugateValue*)&kDest.m_kRotate =
-            NiQuaternionConjugate(*(LocalQuaternionConjugateValue*)&m_kRotate);
-        ((QuatRotate*)&kDest.m_kRotate)->NiQuaternion_ToRotation(kRot);
+        NiQuaternion inverse = NiQuaternion::UnitInverse(NiQuaternion(m_kRotate, qy, qz, qw));
+        kDest.m_kRotate = inverse.m_fW;
+        kDest.qy = inverse.m_fX;
+        kDest.qz = inverse.m_fY;
+        kDest.qw = inverse.m_fZ;
+        inverse.ToRotationMatrix(kRot);
     }
     if (m_kTranslate == DAT_010241b0)
     {

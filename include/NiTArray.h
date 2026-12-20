@@ -45,6 +45,7 @@ template <class T, class TAlloc> class NiTArray
     unsigned int SetAtGrow(unsigned int uiIndex, const T& element);
     unsigned int Add(const T& element);
     unsigned int AddFirstEmpty(const T& element);
+    unsigned int InsertAt(unsigned int index, const T& element);
     T RemoveAt(unsigned int uiIndex);
     T RemoveAtAndFill(unsigned int uiIndex);
     T RemoveEnd();

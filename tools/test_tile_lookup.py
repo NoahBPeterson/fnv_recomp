@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from build_x64 import ROOT, find_msvc
 from x64_sources import prepare_selected_tree
+from test_pass_pool import section
 
 
 UNITS = ('fnv_native_tile_lookup', 'fnv_native_allocator', 'fnv_native_scene_stream',
@@ -18,7 +19,7 @@ UNITS = ('fnv_native_tile_lookup', 'fnv_native_allocator', 'fnv_native_scene_str
 def run(arch, directory):
     cl, env = find_msvc(arch)
     out = directory / arch
-    out.mkdir()
+    out.mkdir(parents=True, exist_ok=True)
     prepare_selected_tree(ROOT, out, [], arch)
     flags = ['/nologo', '/MT', '/O2', '/EHsc', '/Gy', '/MP4', '/std:c++17', '/Zc:sizedDealloc-',
              '/W4', '/WX', '/wd4099', '/wd4201', '/FIintrin.h']
@@ -33,6 +34,23 @@ def run(arch, directory):
                        cwd=out, env=env, check=True)
     flags.append('/I' + str(out / 'include'))
     sources = [str(ROOT / 'tools/x64' / (name + '.cpp')) for name in UNITS]
+    sources.append(str(ROOT / 'src/fallout_shared/sky/skyobject.cpp'))
+    # Same production definitions as the game, without pulling in the other
+    # property factories or the plane implementation from the point unit.
+    core = 'src/gamebryo2.2/corelibs/nimain/'
+    point = core + 'console/nipoint3.inl'
+    support = out / 'tile_scene_support.cpp'
+    support.write_text('\n'.join((
+        '#include "NiPropertyState.h"',
+        '#include "RecursiveSpinLock.h"',
+        '#include "NiPoint3.h"',
+        '#include "NiMathTolerance.h"',
+        '#include <cmath>',
+        section(core + 'nipropertystate.cpp', 'RecursiveSpinLock NiPropertyState::ms_kPropertyLock;', end=';'),
+        section(point, 'float NiPoint3::ComputeMagnitude() const'),
+        section(point, 'float NiPoint3::UnitizeGetLength()'),
+    )), encoding='latin1')
+    sources.extend((str(support), str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp')))
     image = out / 'tile.exe'
     subprocess.run([cl, *flags, *sources, '/Fe' + str(image), '/link', '/INCREMENTAL:NO',
                     '/OPT:REF', '/MACHINE:' + arch, 'user32.lib'], cwd=out, env=env, check=True)

@@ -1,3 +1,5 @@
+#include "../../include/BSShaderLevels.h"
+#include "../../include/NiAVObject.h"
 // bsshader/boltshader.cpp: BoltShader (9 functions)
 
 #include "../../include/BSShaderFactories.h"
@@ -348,7 +350,6 @@ struct ConstMapPtr
     }
 };
 extern unsigned int DAT_01201f50;
-extern int fnv_particle_shader_renderer_level;
 
 // Creates the vertex and pixel shader constant maps if missing and registers their entries, caching a bolt-data entry count in DAT_01201f50.
 // @fnv 0x00bc1950
@@ -367,7 +368,7 @@ void FUN_00bc1950_shell::BoltShader_CreateConstantMaps()
         spVS->SetConstant("fVars", 0x10000009, 0, 4, 4, "", 0x40, 4, self + 0x128, false);
         spVS->SetConstant("EyePosition", 0x10000007, 0, 8, 1, "", 0x10, 4, self + 0x118, false);
         if (DAT_01201f50 == 0)
-            DAT_01201f50 = (fnv_particle_shader_renderer_level >= 2) ? 0xeb : 0x4b;
+            DAT_01201f50 = (BSShaderLevels::renderer >= 2) ? 0xeb : 0x4b;
         spVS->SetConstant("bolt data", 0x10000009, 0, 0xe, DAT_01201f50, "", DAT_01201f50 * 16, 4, *(void**)(self + 0x70),
                        false);
     }
@@ -486,7 +487,6 @@ struct Obj_bc18d0
     virtual void v54();
     virtual void AttachChild55(Obj_bc18d0* pkChild, bool abFirstAvailableSlot);
     Obj_bc18d0* Clone();
-    Prop_bc18d0* GetProperty(int iType);
 };
 
 Obj_bc18d0* __cdecl BoltShader_GetBoltGeometry();
@@ -505,7 +505,7 @@ Prop_bc18d0* __cdecl BoltShader_Start(Obj_bc18d0* pkNode)
         Obj_bc18d0* pkClone = BoltShader_GetBoltGeometry()->Clone();
         pkNode->AttachChild55(pkClone, true);
         FUN_00b57e30(pkClone, 0, 0);
-        Prop_bc18d0* pkProp = pkClone->GetProperty(3);
+        Prop_bc18d0* pkProp = reinterpret_cast<Prop_bc18d0*>(reinterpret_cast<NiAVObject*>(pkClone)->GetProperty(NiProperty::SHADE));
         int bIsShaderType = 0;
         if (pkProp)
             bIsShaderType = (pkProp->m_iType1c == 0xf);
@@ -535,7 +535,6 @@ struct Fn1470Result
 
 struct Fn1470Item
 {
-    Fn1470Result* FUN_00a59d30(int value);
 };
 
 struct Fn1470Ref
@@ -681,7 +680,7 @@ void __cdecl BoltShader_Stop(Fn1470Owner* apNode, Fn1470Result* apProp)
             Fn1470Result* r;
             if (item != 0)
             {
-                r = item->FUN_00a59d30(3);
+                r = reinterpret_cast<Fn1470Result*>(reinterpret_cast<NiAVObject*>(item)->GetProperty(NiProperty::SHADE));
             }
             else
             {
@@ -904,7 +903,6 @@ class FUN_00bc1d40 : public NiShadeProperty
 };
 
 extern unsigned int DAT_01201f50;
-extern int DAT_011f91c0;
 extern int DAT_011ae61c;
 struct Fn1470Ref;
 extern Fn1470Ref* DAT_01201f58;
@@ -919,7 +917,7 @@ inline unsigned int GetSegmentCount()
 {
     if (!DAT_01201f50)
     {
-        DAT_01201f50 = (DAT_011f91c0 < 2 ? 0 : 0xa0) + 0x4b;
+        DAT_01201f50 = (BSShaderLevels::renderer < 2 ? 0 : 0xa0) + 0x4b;
     }
     return DAT_01201f50;
 }

@@ -855,15 +855,6 @@ int __cdecl FUN_00406d30(char* pcDest, unsigned int uiSize, const char* pcSrc);
 int __cdecl FUN_00406d50(char* pcDest, unsigned int uiSize, const char* pcSrc);
 char* __cdecl FUN_00ec7750(const char* pcString, const char* pcFind);
 
-struct LogStub6257
-{
-    virtual void V0();
-    virtual void V1();
-    virtual void V2();
-    virtual int __cdecl Report(const char* pcFile, int iLine, const char* pcMessage);
-};
-
-LogStub6257* __cdecl BSCoreMessage_GetInstance();
 
 struct FUN_00622570
 {
@@ -931,7 +922,7 @@ void ErrorHandler6257::HavokError_assertMessage(const char* apWhat, int aiID, co
         pcReportFile = apFile;
         iLineNo = aiLine;
     }
-    if (BSCoreMessage_GetInstance()->Report(pcReportFile, iLineNo, acMsg) == 5)
+    if (BSCoreMessage::Get()->Report(pcReportFile, iLineNo, acMsg) == 5)
         Raise(aiID, FUN_00622570(false));
 }
 

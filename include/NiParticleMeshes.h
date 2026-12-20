@@ -2,8 +2,6 @@
 
 #include "NiParticles.h"
 
-struct StrArr2;
-
 // pdb: class NiParticleMeshes, size 0x100 (here 0xcc), bases: NiParticles, 2 members
 class NiParticleMeshes : public NiParticles
 {
@@ -30,8 +28,6 @@ class NiParticleMeshes : public NiParticles
     void RenderTarget(NiRenderer* renderer);
     void NiParticleMeshes_CopyMembers(NiParticleMeshes* object, void* arg);
     NiParticleMeshes* CreateAndInitObj(void* arg);
-    void NiParticles_GetViewerStrings(StrArr2* pStrings);
-    void AppendString(StrArr2* strings);
     void Object_DoNothing();
 
     float m_fLastTime;

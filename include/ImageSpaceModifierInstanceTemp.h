@@ -9,8 +9,8 @@ class ImageSpaceModifierInstanceTemp : public ImageSpaceModifierInstance
     ImageSpaceModifierInstanceTemp(float, float, NiAVObject*, float);
     virtual ~ImageSpaceModifierInstanceTemp();
 
-    void DestroyMembers();
-    bool IsExpired();
+    void PrintInfo(char* apBuffer) override;
+    bool IsExpired() override;
 
     float fDuration;
 };

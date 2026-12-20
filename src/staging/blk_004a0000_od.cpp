@@ -12,6 +12,9 @@
 #include "../../include/GO.h"
 #include "../../include/MapEntryCount.h"
 #include "../../include/NiAVObject.h"
+#include "NiGeometry.h"
+#include "NiGeometryData.h"
+#include "NiProcessorSpecificCode.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiPoint2.h"
@@ -41,7 +44,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 }
 #include "../../include/NiPoint3.h"
 #include "../../include/NiTPrimitiveArray.h"
-#include "../../include/NiTriShape.h"
+#include "../../include/NiDebugGeometry.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/RecursiveSpinLock.h"
@@ -53,6 +56,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../include/NiMemObject.h"
 
 #include "../../include/BSShaderNoLightingProperty.h"
+#include "../../include/BSShaderManager.h"
 
 #pragma pack(push, 4)
 
@@ -676,13 +680,12 @@ float __cdecl fmod_004b1500(float _X, float _Y)
     return fmodf(_X, _Y);
 }
 
-extern int DAT_011aa050;
-
 // @fnv 0x004b4a10
 // src: COMMUNITY 0x004b4a10
-int __cdecl NiProcessorSpecificCode_ms_pPointsTransform_(unsigned short a1, int a2, int a3, int a4)
+void __cdecl NiProcessorSpecificCode_TransformPoints(unsigned short count, const NiPoint3* in,
+                                                  NiPoint3* out, const NiTransform* xf)
 {
-    return ((int(__cdecl*)(unsigned short, int, int, int)) * (&DAT_011aa050))(a1, a2, a3, a4);
+    NiProcessorSpecificCode::TransformPoints(count, in, out, xf);
 }
 
 struct FUN_004b4ab0_Class
@@ -1391,27 +1394,29 @@ void __thiscall FUN_004a4a10_Holder::hkMemoryAllocator_bufFree_hkpWorldRayCastOu
     vf10(aiArg1, aiArg2 * 0x60);
 }
 
-namespace fnv_004a4c50 {
-
-struct FUN_004a4c50_Class
+struct FUN_004a4bd0
 {
-    char pad[0x24];
-    GO m0;
-    GO m1;
-    GO m2;
+    virtual ~FUN_004a4bd0();
+    int m_0004, m_0008, m_000c, m_0010;
+    int m_0014, m_0018, m_001c, m_0020;
+    NiPointer<NiAVObject> geometry;
+    NiPointer<NiAVObject> frame;
+    NiPointer<NiAVObject> controller;
+    unsigned int scaleHandlesEnabled;
     void __thiscall BGSPrimitive_ClearGeometryData();
 };
+static_assert(sizeof(void*) != 4 || sizeof(FUN_004a4bd0) == 0x34, "BGSPrimitive slot layout");
+
 // Sets the three pointer slots at offsets 0x24, 0x28 and 0x2c of this object to null.
 // @fnv 0x004a4c50
 // src: XBOX_DEBUG_PDB 0x004a4c50
 // pdb: BGSPrimitive::ClearGeometryData | BGSPrimitive.obj | debug, call graph, high
-void __thiscall FUN_004a4c50_Class::BGSPrimitive_ClearGeometryData()
+void __thiscall FUN_004a4bd0::BGSPrimitive_ClearGeometryData()
 {
-    ((GO*)((char*)this + 0x24))->operator=(0);
-    ((GO*)((char*)this + 0x28))->operator=(0);
-    ((GO*)((char*)this + 0x2c))->operator=(0);
+    geometry = static_cast<NiAVObject*>(nullptr);
+    frame = static_cast<NiAVObject*>(nullptr);
+    controller = static_cast<NiAVObject*>(nullptr);
 }
-}  // namespace fnv_004a4c50
 
 struct Mid
 {
@@ -3064,9 +3069,6 @@ void FUN_004b0ef0_cls::BSCloneReserver_DecRefCount()
 }
 
 namespace fnv_004b3570 {
-void* __cdecl NiMalloc(unsigned int);
-
-void __cdecl InitGeometryShader(NiAVObject* apObject, int abFaceGenModel, int abSkipPreCache);
 
 // Builds a three-vertex NiTriShape from three points and a color, optionally attaching a lighting property and initializing the geometry shader.
 // @fnv 0x004b3570
@@ -3085,47 +3087,35 @@ NiTriShape* __cdecl MakeTriangle(NiPoint3 aPt1, NiPoint3 aPt2, NiPoint3 aPt3, co
     pColors2[0] = aColor;
     pColors2[1] = aColor;
     pColors2[2] = aColor;
-    unsigned short* pTris = (unsigned short*)NiMalloc(12);
+    unsigned short* pTris = (unsigned short*)::NiMalloc(12);
     pTris[0] = 0;
     pTris[1] = 2;
     pTris[2] = 1;
     pTris[3] = 0;
     pTris[4] = 1;
     pTris[5] = 2;
-    NiTriShape* pShape_ = new NiTriShape(3, (NiPoint3*)aPVerts, 0, (void*)pColors2, (NiPoint2*)0, 0, 0, 2, pTris);
+    NiTriShape* pShape_ = new NiTriShape(3, aPVerts, nullptr, pColors2, nullptr, 0, DataFlags_None, 2, pTris);
     if (abWithNoLightingProp)
     {
         BSShaderNoLightingProperty* pProp2 = new BSShaderNoLightingProperty;
-        pShape_->AttachProperty(reinterpret_cast<NiObject*>(pProp2));
-        InitGeometryShader(pShape_, 0, 0);
+        pShape_->NiAVObject::AttachProperty(pProp2);
+        BSShaderManager::UpdateObjectTypeRecurse(pShape_, false, false);
     }
     return pShape_;
 }
 }  // namespace fnv_004b3570
 
-struct FUN_004b4910_Source
-{
-    unsigned short NiGeometry_GetVertexCount();
-    int NiAVObject_GetWorldRotate();
-    int FUN_0049ec60();
-};
-
-int __cdecl NiProcessorSpecificCode_ms_pPointsTransform_(unsigned short a1, int a2, int a3, int a4);
-
-// Allocates an array of points sized by source->FUN_00456650() and fills it via FUN_004b4a10, returning null if source is null or its count is zero.
 // @fnv 0x004b4910
 // pdb: CreateWorldVertices | GlobalFunc.obj | debug, call graph, medium
 // pdb params: apGeom
 // pdb locals: preturn
-NiPoint3* __cdecl CreateElementArray(FUN_004b4910_Source* source)
+NiPoint3* __cdecl CreateElementArray(NiGeometry* source)
 {
-    NiPoint3* elements = 0;
-    if (!source || !source->NiGeometry_GetVertexCount())
-    {
-        return 0;
-    }
-    elements = new NiPoint3[source->NiGeometry_GetVertexCount()];
-    NiProcessorSpecificCode_ms_pPointsTransform_(source->NiGeometry_GetVertexCount(), source->FUN_0049ec60(), (int)elements, source->NiAVObject_GetWorldRotate());
+    if (!source || !source->m_spModelData.m_pObject->m_usVertices)
+        return nullptr;
+    auto* elements = new NiPoint3[source->m_spModelData.m_pObject->m_usVertices];
+    auto* model = source->m_spModelData.m_pObject;
+    NiProcessorSpecificCode_TransformPoints(model->m_usVertices, model->m_pkVertex, elements, &source->m_kWorld);
     return elements;
 }
 
@@ -3550,7 +3540,6 @@ NiTPointerMap<NiObject*, bool>::~NiTPointerMap()
     RemoveAll();
 }
 
-void __cdecl FUN_00b57e30(NiTriShape*, int, int);
 // Builds an octahedron NiTriShape from six vertices and 24 indices around a given size and color, optionally attaching a lighting property.
 // @fnv 0x004b29b0
 // pdb: MakeTriPoint | GlobalFunc.obj | retail, object-file run extension, low
@@ -3572,7 +3561,7 @@ NiTriShape* __cdecl CreateOctahedron(float size, const NiColorA* color, bool lig
     colors[3] = *color;
     colors[4] = *color;
     colors[5] = *color;
-    unsigned short* shape = (unsigned short*)NiMalloc(48);
+    unsigned short* shape = (unsigned short*)::NiMalloc(48);
     shape[0] = 0;
     shape[1] = 2;
     shape[2] = 1;
@@ -3597,20 +3586,18 @@ NiTriShape* __cdecl CreateOctahedron(float size, const NiColorA* color, bool lig
     shape[21] = 4;
     shape[22] = 1;
     shape[23] = 5;
-    NiTriShape* vertices = new NiTriShape(6, (NiPoint3*)indices, 0, (void*)colors, (NiPoint2*)0, 0, 0, 8, shape);
+    NiTriShape* vertices = new NiTriShape(6, indices, nullptr, colors, nullptr, 0, DataFlags_None, 8, shape);
     if (lighting)
     {
         BSShaderNoLightingProperty* property = new BSShaderNoLightingProperty;
-        vertices->NiAVObject_AttachProperty((NiObject*)property);
-        FUN_00b57e30(vertices, 0, 0);
+        vertices->NiAVObject::AttachProperty(property);
+        BSShaderManager::UpdateObjectTypeRecurse(vertices, false, false);
     }
     return vertices;
 }
 
 void* operator new[](unsigned int);
 void operator delete[](void*);
-void* _NiMalloc_00aa1070(unsigned int);
-void FUN_00b57e30(NiTriShape*, int, int);
 // Builds an 8-vertex box mesh from eight corner positions and a color, with 72 triangle indices, and optionally attaches extra data.
 // @fnv 0x004b2eb0
 // pdb: MakeQuadBox | GlobalFunc.obj | retail, object-file run extension, low
@@ -3638,7 +3625,7 @@ NiTriShape* CreateBoxMesh(const NiPoint3& aCorner0, const NiPoint3& aCorner1, co
     colors73[5] = color;
     colors73[6] = color;
     colors73[7] = color;
-    unsigned short* indices21 = (unsigned short*)_NiMalloc_00aa1070(144);
+    unsigned short* indices21 = (unsigned short*)::NiMalloc(144);
     indices21[0] = 0;
     indices21[1] = 2;
     indices21[2] = 1;
@@ -3711,12 +3698,12 @@ NiTriShape* CreateBoxMesh(const NiPoint3& aCorner0, const NiPoint3& aCorner1, co
     indices21[69] = 4;
     indices21[70] = 5;
     indices21[71] = 6;
-    NiTriShape* mesh1 = new NiTriShape(8, (NiPoint3*)vertices2, 0, (void*)colors73, (NiPoint2*)0, 0, 0, 24, indices21);
+    NiTriShape* mesh1 = new NiTriShape(8, vertices2, nullptr, colors73, nullptr, 0, DataFlags_None, 24, indices21);
     if (extra)
     {
         BSShaderNoLightingProperty* data = new BSShaderNoLightingProperty;
-        mesh1->NiAVObject_AttachProperty(reinterpret_cast<NiObject*>(data));
-        FUN_00b57e30(mesh1, 0, 0);
+        mesh1->NiAVObject::AttachProperty(data);
+        BSShaderManager::UpdateObjectTypeRecurse(mesh1, false, false);
     }
     return mesh1;
 }
@@ -4118,22 +4105,6 @@ FUN_004aa280::~FUN_004aa280()
     FUN_00438af0();
 }
 
-struct FUN_0045cec0
-{
-    unsigned int value;
-    ~FUN_0045cec0();
-};
-struct FUN_004a4bd0
-{
-    virtual ~FUN_004a4bd0();
-    int m_0004, m_0008, m_000c, m_0010;
-    int m_0014, m_0018, m_001c, m_0020;
-    FUN_0045cec0 m_0024;
-    FUN_0045cec0 m_0028;
-    FUN_0045cec0 m_002c;
-    void __thiscall BGSPrimitive_ClearGeometryData();
-};
-// Destructor that calls ClearSlots.
 // @fnv 0x004a4bd0
 // pdb: BGSPrimitive::~BGSPrimitive | BGSPrimitive.obj | debug, object-file gap fill, medium
 FUN_004a4bd0::~FUN_004a4bd0()

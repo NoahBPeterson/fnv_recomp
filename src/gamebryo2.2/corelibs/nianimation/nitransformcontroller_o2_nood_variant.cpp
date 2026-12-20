@@ -30,6 +30,7 @@ struct FUN_00a38e00 : NiSingleInterpController
 class ObjectA36810 : public FUN_00a38e00
 {
   public:
+    bool IsTransformController() const override { return true; }
     virtual void Dummy();
 };
 

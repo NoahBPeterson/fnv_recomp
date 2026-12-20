@@ -68,7 +68,7 @@ def port_world_startup(source):
     source = source[:start] + '''
     DAT_011dea14 = new BSClearZNode;
     DAT_011dea14->SetName(str_01082c80);
-    p->AddObjectAt(2, DAT_011dea14);
+    p->ReplaceNthObject(2, DAT_011dea14);
 
     const auto addLodNode = [](NiNode* parent, const char* name) {
         auto* node = new NiNode(0);
@@ -84,7 +84,7 @@ def port_world_startup(source):
     DAT_011dea1c = addLodNode(DAT_011dea14, str_01082c5c);
     auto* trees = addLodNode(distantRefs, str_01082c50);
     DistantLODShaderProperty_SetLODTreeParent(trees);
-    ::BGSTerrainManager_SetTreeNode(trees);
+    ::BGSTerrainManager::SetTreeNode(trees);
 
 ''' + source[end:]
     source = source.replace('InputObject* DAT_011dea14 = nullptr;', 'NiNode* DAT_011dea14 = nullptr;', 1)
@@ -136,13 +136,21 @@ def port_world_offset_header(source):
     private:
         struct Entry;
         Entry* head;
+#ifndef _WIN64
+        // PC: OffsetDataMap occupies B0..BF even with the native list implementation.
+        unsigned char reservedMap[12]{};
+#endif
     };
 
 ''' + source[end:]).replace('    void* CreateOffsetData(TESFile*);\n', '')
     source = source.replace('class TESImageSpace;', 'class TESImageSpace;\nstruct BGSMusicType;\nclass NativeWorldImpactSwap;')
     source = source.replace('class TESObjectREFR;', 'class TESObjectREFR;\nclass NativeWorldReferenceIndex;')
     source = re.sub(r'(?ms)^    ReferenceMap FixedPersistentRefMap;.*?^    SL MobilePersistentRefList;[^\n]*',
-                    '    NativeWorldReferenceIndex* persistentRefs = nullptr;', source, count=1)
+                    '''    NativeWorldReferenceIndex* persistentRefs = nullptr;
+#ifndef _WIN64
+    // Preserve the combined span of the PC fixed map and mobile list (50..67).
+    unsigned char reservedPersistentRefs[20]{};
+#endif''', source, count=1)
     source = source.replace('    void ClearPersistentRefData();', '''    void ClearPersistentRefData();
     void InitializePersistentRefData();
     void DestroyPersistentRefData();''')
@@ -162,16 +170,14 @@ def port_world_offset_header(source):
     void ResolveLoadedFormReferences();
     bool LoadPartial(TESFile*);
     bool FindInFileFast(TESFile*);''')
-    return source.replace('    unsigned int pEncounterZone; // src: XBOX_RETAIL_PDB +0xd0 (old: fieldD0)', '''    // File-relative FormIDs remain data until the world is initialized.
+    return source.replace('    unsigned int pEncounterZone; // src: XBOX_RETAIL_PDB +0xd0 (old: fieldD0)', '''    BGSEncounterZone* pEncounterZone;
+    // Native loading metadata belongs to the per-world index, not the PC object layout.
     struct RecordReferences
     {
         unsigned climate, imageSpace, encounterZone, water, lodWater, music, parent;
-    } pendingReferences{};
-    TESImageSpace* pImageSpace;
-    BGSMusicType* pMusicType;
-    BGSEncounterZone* pEncounterZone;''').replace(
-        '    void* pImageSpace; // src: XBOX_RETAIL_PDB +0x44 (old: imageSpace)', '    TESImageSpace* pImageSpace;').replace(
-        '    TESImageSpace* pImageSpace;\n    BGSMusicType* pMusicType;', '    BGSMusicType* pMusicType;')
+        BGSMusicType* musicType;
+    };
+    RecordReferences& RecordState();''')
 
 
 def port_world_offsets(source):
@@ -222,7 +228,7 @@ bool TESWorldSpace::TESFile_GetTempIDCanLoadFromFile(unsigned id, TESFile* file)
                     r'int TESWorldSpace_GetIndexForCellCoord)\([^;{}]*\);\n', '', source)
     source = source.replace('FixedPersistentRefMap(0x25), ', '').replace('OffsetDataMap(0x25)', 'OffsetDataMap()')
     source = source.replace('    InitializeData_00583070();\n}',
-                            '    InitializeData_00583070();\n    InitializePersistentRefData();\n}', 1)
+                            '    InitializePersistentRefData();\n    InitializeData_00583070();\n}', 1)
     source = source.replace('worldspace_cell_map::_DAT_01015f5c', '-FLT_MAX')
     source = source.replace('TESWorldSpace_GetOffsetData(', 'GetOffsetData(')
     source = source.replace('TESWorldSpace_GetIndexForCellCoord(', 'GetIndexForCellCoord(')
@@ -285,16 +291,16 @@ bool TESWorldSpace::TESFile_GetTempIDCanLoadFromFile(unsigned id, TESFile* file)
                             'if (apFile->GetFormID() == GetFormID())')
     source = source.replace('    FUN_00484ab0(0);', '    SetInitializationState(false);')
     source = source.replace('if (FUN_00484e40())', 'if (IsReservedFormID(GetFormID()))')
-    for old, new in {'pEncounterZone = value': 'pendingReferences.encounterZone = value',
-                     'TESWorldSpace_SetClimate(value)': 'pendingReferences.climate = value',
-                     'FUN_008d8040(value)': 'pendingReferences.imageSpace = value',
-                     'FUN_004febb0(value)': 'pendingReferences.water = value',
-                     'FUN_00442a80(value)': 'pendingReferences.lodWater = value',
-                     'SetAssociatedActorValue(value)': 'pendingReferences.music = value',
-                     'SetParent(reinterpret_cast<TESWorldSpace*>(value))': 'pendingReferences.parent = value'}.items():
+    for old, new in {'pEncounterZone = value': 'RecordState().encounterZone = value',
+                     'TESWorldSpace_SetClimate(value)': 'RecordState().climate = value',
+                     'FUN_008d8040(value)': 'RecordState().imageSpace = value',
+                     'FUN_004febb0(value)': 'RecordState().water = value',
+                     'FUN_00442a80(value)': 'RecordState().lodWater = value',
+                     'SetAssociatedActorValue(value)': 'RecordState().music = value',
+                     'SetParent(reinterpret_cast<TESWorldSpace*>(value))': 'RecordState().parent = value'}.items():
         source = source.replace(old, new)
-    source = source.replace('    pendingReferences.encounterZone = value;\n}', '''    // Legacy editor action passes a FormID, not a pointer.
-    pendingReferences.encounterZone = value;
+    source = source.replace('    RecordState().encounterZone = value;\n}', '''    // Legacy editor action passes a FormID, not a pointer.
+    RecordState().encounterZone = value;
     pEncounterZone = nullptr;
     SetInitializationState(false);
 }''', 1)
@@ -312,8 +318,7 @@ bool TESWorldSpace::TESFile_GetTempIDCanLoadFromFile(unsigned id, TESFile* file)
                             '    {\n        formID = ::TESWorldSpace_GetWaterType(this)->GetFormID();')
     source = source.replace('pEncounterZone = source->pEncounterZone;',
                             'pEncounterZone = source->pEncounterZone;\n'
-                            '    pMusicType = source->pMusicType;\n'
-                            '    pendingReferences = source->pendingReferences;')
+                            '    RecordState() = source->RecordState();')
     source = re.sub(
         r'(?ms)^    if \(reinterpret_cast<FUN_0058efd0\*&>\(source->pImpactSwap\)\).*?^    \}', '''    delete pImpactSwap;
     pImpactSwap = source->pImpactSwap ? new NativeWorldImpactSwap(*source->pImpactSwap) : nullptr;''', source, count=1)
@@ -411,22 +416,6 @@ def port_tes_files(source, path):
     void PreloadAddonNodes();
     void PreloadDefaultModels();
     void PreloadForms();''').replace('class TESWorldSpace;', 'class TESWorldSpace;\ntemplate<class T> class BSStringT;')
-    if path == 'include/BSTempNodeManager.h':
-        return source.replace('    virtual ~BSTempNodeManager();', '''    BSTempNodeManager();
-    ~BSTempNodeManager() override;
-    const NiRTTI* GetRTTI() const override;
-    void UpdateDownwardPass(NiUpdateData&, unsigned) override;
-    void UpdateSelectedDownwardPass(NiUpdateData&, unsigned) override;
-    void UpdateRigidDownwardPass(NiUpdateData&, unsigned) override;
-    void RemoveExpired(float time);
-
-private:
-    float lastUpdate;
-
-public:''')
-    if path == 'include/BSTempNode.h':
-        return source.replace('    BSTempNode(float afTime);',
-                              '    BSTempNode(float afTime);\n    const NiRTTI* GetRTTI() const override;')
     if path == 'src/fallout/ai/playercharacter.cpp':
         return port_world_constructor(source)
     if path == 'src/fallout_shared/tes.cpp':
@@ -577,32 +566,12 @@ class TESRegion;
 class TESObjectCELL;
 class TESObjectREFR;
 class TESWorldSpace;
-class ImageSpaceModifierInstance;
 class LeveledActorEntry;
 class ExteriorCellReferenceData;
 class FactionRankPresentation;
 template class BSSimpleList<FactionRankPresentation*>;
 class EffectSetting;
 template class BSSimpleList<EffectSetting*>;
-template<class T> void RemoveSourceItem(BSSimpleList<T>* head, const T& item)
-{
-    if (!item)
-        return;
-    if (head->m_item == item)
-    {
-        head->RemoveHead();
-        return;
-    }
-    for (auto* node = head; node->m_pkNext; node = node->m_pkNext)
-        if (node->m_pkNext->m_item == item)
-        {
-            auto* dead = node->m_pkNext;
-            node->m_pkNext = dead->m_pkNext;
-            dead->m_pkNext = nullptr;
-            delete dead;
-            return;
-        }
-}
 template<> void BSSimpleList<TESFile*>::Remove(TESFile* const& item) { RemoveSourceItem(this, item); }
 template<> void BSSimpleList<TESWorldSpace*>::Remove(TESWorldSpace* const& item) { RemoveSourceItem(this, item); }
 template<> void BSSimpleList<ExteriorCellReferenceData*>::Remove(ExteriorCellReferenceData* const& item)
@@ -625,7 +594,6 @@ template class BSSimpleList<TESRegion*>;
 template class BSSimpleList<TESObjectCELL*>;
 template class BSSimpleList<TESObjectREFR*>;
 template class BSSimpleList<TESWorldSpace*>;
-template class BSSimpleList<ImageSpaceModifierInstance*>;
 template class BSSimpleList<LeveledActorEntry*>;
 ''' + defaults.list_implementations())
     if path == 'include/TESFile.h':

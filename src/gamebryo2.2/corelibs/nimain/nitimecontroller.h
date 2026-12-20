@@ -51,12 +51,6 @@ template <class T> void ReadBinaryValue(NiStream& stream, T& value)
     NiBinaryStreamLoad(*stream.m_pkIstr, &value, 1);
 }
 
-// The shared table still names these boolean virtual slots as unknown void hooks.
-inline bool NiTimeController::IsGeometryController() const
-{
-    typedef bool (__thiscall* Query)(const NiTimeController*);
-    return reinterpret_cast<Query>((*reinterpret_cast<void***>(const_cast<NiTimeController*>(this)))[40])(this);
-}
 inline void NiTimeController::SetControllerActive(bool active)
 {
     m_uiObjectFlags = (m_uiObjectFlags & ~0x80) | (active << 7);

@@ -62,16 +62,11 @@ void NiTMapBase<NiTPointerAllocator<unsigned int>, NiObject*, bool>::SetAt(
     m_kItemCount.m_uiCount++;
 }
 
-template<>
 // @fnv 0x00e92760
-// pdb: NiTMapBase<NiTPointerAllocator<unsigned int>,unsigned int,NiPointer<DistantLODShaderProperty::CachedGeometry> >::GetAt | DistantLODShaderProperty.obj | debug, call graph, high
-// pdb params: key, val
-// pdb locals: pkItem, uiIndex
-bool NiTMapBase<NiTPointerAllocator<unsigned int>, const char*, NiPointer<RefCountedNamedObject> >::GetAt(
-    const char* key, NiPointer<RefCountedNamedObject>& val) const
+template<> bool ShaderLibraryMapBase::GetAt(const char* key, ShaderLibraryRef& val) const
 {
     unsigned int index = KeyToHashIndex(key);
-    NiTMapItem<const char*, NiPointer<RefCountedNamedObject> >* item = m_ppkHashTable[index];
+    EntryType* item = m_ppkHashTable[index];
     while (item)
     {
         if (IsKeysEqual(key, item->m_key))
@@ -184,11 +179,7 @@ void TESFile::SetCompileIndex(unsigned char index)
  cCompileIndex = index;
 }
 
-// @fnv 0x0043d410
-// PC stores time, then two byte flags at +4/+5 and clears +6 through +8.
-NiUpdateData::NiUpdateData(float time, bool updateControllers, bool isMultiThreaded)
-    : fTime(time), pad1(updateControllers), pad2(isMultiThreaded), pad3(false), pad4(false), pad5(false)
-{}
+#include "../../../../include/NiUpdatePacket.inl"
 
 // @fnv 0x004b9ba0
 void* BGSReconstructFormsInAllFilesMap::GetFirstPos()

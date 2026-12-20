@@ -2,54 +2,30 @@
 
 #include "NiBoundingVolume.h"
 #include "NiPlane.h"
-#include "NiPoint3.h"
-#include "NiPoint3.h"
+#include <cstddef>
 
-class AffineMatrix;
-class NiPlane4;
-
-// pdb: class NiHalfSpaceBV, size 0x20, bases: NiBoundingVolume, 2 members
 class NiHalfSpaceBV : public NiBoundingVolume
 {
 public:
-    union
-    {
-        struct
-        {
-            NiPlane m_kHalfSpacePlane;
-        };
-        struct
-        {
-            char unk04;
-            char pad[15];
-        };
-    };
+    NiPlane m_kHalfSpacePlane;
     NiPoint3 m_kCenter;
 
-    NiHalfSpaceBV(const NiPoint3& kPoint, const NiPoint3& kNormal);
-
-    virtual void LoadBinary(NiStream& kStream);
-    virtual void __thiscall SaveBinary(NiStream& kStream);
-    virtual ~NiHalfSpaceBV();
-    virtual int F3() const;
-    virtual void v10();
-    virtual void v5(NiBoundingVolume*, void*);
-    virtual NiBoundingVolume* v6();
-    virtual NiBoundingVolume* Clone();
-    virtual void Copy(const NiBoundingVolume& kABV);
-    virtual int IsEqual(const NiBoundingVolume& kABV) const;
-    virtual void v28();
-    virtual void AddViewerStrings(char* pcPrefix, NiTPrimitiveArray<char*>* pkStrings);
-
-    void SetFromPlane(const NiPlane* source);
-    void SetFromPlane(const NiPlane& source);
-    void TransformPlane(const NiHalfSpaceBV& source, const AffineMatrix& matrix);
-    void TransformPlane(const NiPlane4& source, const AffineMatrix& matrix);
-    int MatchesBoundingVolume(const NiBoundingVolume& kABV) const;
-
-    void LoadBinary_00e9cb50(NiStream& stream);
-    void SaveBinary_00e9cb80(NiStream& stream);
-    NiBoundingVolume* NiHalfSpaceBV_00e9e680(const NiPoint3& kPoint, const NiPoint3& kNormal);
-    NiBoundingVolume* Clone_00e9e730();
-    void SetWaterColorParameter();
+    NiHalfSpaceBV(const NiPoint3& point, const NiPoint3& normal);
+    NiHalfSpaceBV(const NiHalfSpaceBV& source);
+    void SetFromPlane(const NiPlane& plane);
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    int F3() const override;
+    void v5(NiBoundingVolume* model, void* transform) override;
+    NiBoundingVolume* v6() override;
+    NiBoundingVolume* Clone() override;
+    void Copy(const NiBoundingVolume& other) override;
+    bool IsEqual(const NiBoundingVolume& other) const override;
+    bool IsDifferent(NiBoundingVolume* other) override;
+    void AddViewerStrings(char* prefix, NiTPrimitiveArray<char*>* strings) override;
 };
+
+#if !defined(_WIN64)
+static_assert(sizeof(NiHalfSpaceBV) == 0x20 && offsetof(NiHalfSpaceBV, m_kHalfSpacePlane) == 4 &&
+              offsetof(NiHalfSpaceBV, m_kCenter) == 0x14, "PC NiHalfSpaceBV layout");
+#endif

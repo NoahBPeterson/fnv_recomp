@@ -9,15 +9,17 @@ class StrArr;
 class NiBoolTimelineInterpolator : public NiBoolInterpolator
 {
   public:
+    static NiObject* __cdecl CreateObject();
     NiBoolTimelineInterpolator() throw();
     NiBoolTimelineInterpolator(NiBoolData* pkBoolData);
     virtual ~NiBoolTimelineInterpolator() throw();
 
     virtual const NiRTTI* GetRTTI() const;
     virtual NiObject* MakeClone(CloningProcess& arCloning);
-    virtual void LoadBinary(NiStream& arStream);
-    virtual void LinkObject(NiStream& arStream);
-    virtual void SaveBinary(NiStream& arStream);
+    void LoadBinary(NiStream& arStream) override;
+    void LinkObject(NiStream& arStream) override;
+    bool RegisterStreamables(NiStream& arStream) override;
+    void SaveBinary(NiStream& arStream) override;
     virtual bool IsEqual(NiObject* apObject) const;
     virtual void GetViewerStrings(NiViewerStringsArray* apStrings);
     virtual bool UpdateBool(float afTime, NiObjectNET* apTarget, bool& arValue);

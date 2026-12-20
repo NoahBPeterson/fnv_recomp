@@ -5,6 +5,7 @@
 #include "NiColorA.h"
 #include "NiAVObject.h"
 
+class BSShaderAccumulator;
 class NiTexture;
 
 // Tile shader property: 0x60-byte base and 0x50-byte tile state.
@@ -14,6 +15,8 @@ class TileShaderProperty : public BSShaderProperty
   public:
     TileShaderProperty(bool abUseTexturingProperty);                // 0x00bb7c30
     virtual ~TileShaderProperty();
+    ShaderPassList* GetRenderPasses(NiGeometry* geometry, unsigned int enabledPasses, unsigned short* count,
+                                     unsigned int renderMode, BSShaderAccumulator* accumulator, bool updateList);
 
     void CopyMembers(TileShaderProperty* pDest, int arCloneData);
     TileShaderProperty* CreateClone(int arCloneData);

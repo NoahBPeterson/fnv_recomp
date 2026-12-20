@@ -153,7 +153,7 @@ void Stars::Update(Sky* apSky, float afSecondsPassed)
             float fangle = fmodf(felapsed, originalRuntimeFloatSetting79.Float()[0]) * 6.2831854820251465 /
                            originalRuntimeFloatSetting79.Float()[0];
             NiPoint3 axis(g_011ccdc4.Float()[0], g_011cce30.Float()[0], g_011ccddc.Float()[0]);
-            axis.ComputeMagnitude();
+            axis.Unitize_004a0c10();
             if ((NiNode*)spStars)
                 ((NiNode*)spStars)->SetLocalRotation(fangle, axis.x, axis.y, axis.z);
         }

@@ -1,6 +1,7 @@
 // fallout_shared/sky/clouds.cpp: Clouds (10 functions)
 
 #include "clouds_decls.h"
+#include <cstring>
 #include "../../../include/Sky.h"
 #include "../../../include/NiPoint3.h"
 
@@ -24,16 +25,14 @@ void Clouds::Update(Sky* apSky, float afSecondsPassed)
         {
             float speed;
             float delta;
-            CloudsColorController* controller =
-                (!spClouds[i]->FUN_0050d100()->GetControllers()
-                     ? false
-                     : spClouds[i]->FUN_0050d100()->GetControllers()->FUN_00441110() == 13)
-                    ? (CloudsColorController*)spClouds[i]->FUN_0050d100()->GetControllers()
-                    : 0;
-            if (controller)
+            // 0063420c: use the geometry's cached shade slot, not the controller chain.
+            auto* shade = static_cast<NiShadeProperty*>(spClouds[i]->m_PropertyState.m_aspProps[NiProperty::SHADE]);
+            if (shade && shade->iShaderPropertyType == 13)
             {
                 NiColor color = GetPointAt(i);
-                controller->color = NiColorA(color.r, color.g, color.b, 1.0f);
+                const NiColorA tint(color.r, color.g, color.b, 1.0f);
+                auto* sky = reinterpret_cast<SkyShaderProperty*>(shade);
+                std::memcpy(sky->propertyData + 0x60, &tint, sizeof(tint));
             }
             speed = m_pWeatherObject->GetCloudLayerSpeed(i, DAT_011cca6c.Float()->f, 0.0f);
             if (m_pPreviousWeather)
@@ -111,7 +110,7 @@ void Clouds::Update(Sky* apSky, float afSecondsPassed)
                 property->SkyShaderProperty_SetBlendValue(0.0f);
             }
         }
-        spClouds[i]->FUN_00450f90(!property || !property->BGSCameraShot_GetImagespaceTarget());
+        spClouds[i]->SetAppCulled(!property || !property->BGSCameraShot_GetImagespaceTarget());
     }
 }
 

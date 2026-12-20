@@ -51,6 +51,7 @@ public:
     int GetCellAtGridCoord(int aiX, int aiY);
     TESObjectCELL* GetInteriorCell();
     TESWorldSpace* GetParentWorld(PARENT_USE_FLAG aeFlags);
+    TESImageSpace* GetUsableImageSpace();
     TESWorldSpace* GetParentWorld(int);
     PointerPairData* GetWorldSpaceData();
     WorldSpaceTarget* FUN_00825c00();
@@ -167,7 +168,7 @@ public:
         void* m_pThirdTreePointer;
     };
     TESClimate* pClimate; // src: XBOX_RETAIL_PDB +0x40 (old: climate)
-    void* pImageSpace; // src: XBOX_RETAIL_PDB +0x44 (old: imageSpace)
+    TESImageSpace* pImageSpace; // PC +0x44, distinct from the impact swap at +0x48
     TESImageSpace* pImpactSwap; // src: XBOX_RETAIL_PDB +0x48 (old: data)
     unsigned char cFlags; // src: XBOX_RETAIL_PDB +0x4c (old: flags4C)
     unsigned char unk4D;

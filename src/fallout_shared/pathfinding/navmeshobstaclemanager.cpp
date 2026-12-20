@@ -4403,7 +4403,6 @@ struct Manager
     unsigned int FUN_00825c00();
 };
 extern Manager DAT_011f6394;
-extern NiPoint3 DAT_011a9484;
 extern double DAT_01012060;
 extern float DAT_01017a3c, DAT_0106c3ac, DAT_01016970, DAT_01015f5c;
 // Rebuilds an obstacle's position, rotation, local and world bounds from its collision body's transform and bounds, then bumps the generation counter.
@@ -4470,9 +4469,9 @@ bool UpdateObstacleBounds(Obstacle* apObstacle)
         upAxis = upAxis.GetNegatedVector();
         forwardAxis = forwardAxis.GetNegatedVector();
     }
-    upAxis = DAT_011a9484;
-    sideAxis = upAxis.FUN_0053d1a0(forwardAxis);
-    forwardAxis = sideAxis.FUN_004b3800(upAxis).GetNegatedVector();
+    upAxis = NiPoint3::UNIT_Z;
+    sideAxis = upAxis.CrossProduct(forwardAxis);
+    forwardAxis = sideAxis.Cross(upAxis).GetNegatedVector();
     apObstacle->rotation.FUN_004769c0(0, forwardAxis);
     apObstacle->rotation.FUN_004769c0(1, sideAxis);
     apObstacle->rotation.FUN_004769c0(2, upAxis);

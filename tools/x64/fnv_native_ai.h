@@ -27,7 +27,6 @@ void WaitRenderActors();
 
 void RunAnimations();
 void UpdateCellAnimations(float frameTime);
-void UpdateCellMainThread();
 
 // PC 00453860: world animation and reference unload share one recursive lock.
 class WorldUpdateGuard {

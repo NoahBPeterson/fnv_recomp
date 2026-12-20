@@ -1,5 +1,5 @@
-// x64 Archive's runtime index owns native folder pointers. The archive
-// header and each record are still the fixed-width PC on-disk structures.
+// Only the runtime folder pointer widens on x64. The file array retains
+// the PC record layout and is never relocated after publication.
 BSArchiveHeader::BSArchiveHeader()
     : iTag(0x415342), iVersion(104), iHeaderSize(36), oFlags(0), iDirectories(0), iFiles(0),
       iDirectoryNamesLength(0), iFileNamesLength(0), iArchiveType(0), m_usReserved(0) {}
@@ -7,6 +7,9 @@ BSArchiveHeader::BSArchiveHeader()
 namespace {
 constexpr unsigned HeaderBytes = 36;
 static_assert(sizeof(BSArchiveHeader) == HeaderBytes, "Fixed-width PC BSA header");
+static_assert(sizeof(BSFileEntry) == 16 && offsetof(BSFileEntry, uiCRC) == 4 &&
+              offsetof(BSFileEntry, iSize) == 8 && offsetof(BSFileEntry, iOffset) == 12,
+              "Fixed-width PC BSA file entry");
 
 bool ShouldRetain(int setting, bool request)
 {
@@ -17,7 +20,7 @@ bool ShouldRetain(int setting, bool request)
 
 struct PendingArchiveIndex {
     std::unique_ptr<ArchiveEntry[]> directories;
-    std::vector<std::unique_ptr<ArchiveEntry[]>> files;
+    std::vector<std::unique_ptr<BSFileEntry[]>> files;
     std::unique_ptr<char[]> folderNames, fileNames;
     std::unique_ptr<unsigned[]> folderNameOffsets;
     std::unique_ptr<unsigned*[]> fileNameOffsets;
@@ -121,7 +124,7 @@ Archive::Archive(const char* path, int buffer, bool secondary, bool invalidateOt
             folderNameBytes += bytes;
         }
 
-        table.files[i].reset(new ArchiveEntry[folder.m_uiCount]);
+        table.files[i].reset(new BSFileEntry[folder.m_uiCount]);
         FnvStartup::BsaHash previousFile = 0;
         for (unsigned j = 0; j < folder.m_uiCount; ++j)
         {
@@ -138,10 +141,13 @@ Archive::Archive(const char* path, int buffer, bool secondary, bool invalidateOt
                 return;
             previousFile = fileKey;
             auto& file = table.files[i][j];
-            file.m_uiHashLow = entry.hashLow;
-            file.m_uiHashHigh = entry.hashHigh;
-            file.m_uiCount = entry.countOrSize;
-            file.m_uiFileOffset = entry.offset;
+            file.cLast = static_cast<unsigned char>(entry.hashLow);
+            file.cSecondToLast = static_cast<unsigned char>(entry.hashLow >> 8);
+            file.cLength = static_cast<unsigned char>(entry.hashLow >> 16);
+            file.cFirst = static_cast<unsigned char>(entry.hashLow >> 24);
+            file.uiCRC = entry.hashHigh;
+            file.iSize = entry.countOrSize;
+            file.iOffset = entry.offset;
         }
     }
     if (filesLeft || folderNameBytes != iDirectoryNamesLength)

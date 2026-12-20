@@ -3,6 +3,7 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/CombatCoverMap.h"
+#include "fnv_combat_storage.h"
 
 // Calls FUN_00983130, then deletes this if flags has bit 0 set, and returns this.
 // @fnv 0x00983100
@@ -27,19 +28,18 @@ void FUN_00983400_shell::SetByteAtOffset(unsigned char param)
     m_auc_16[0x16] = param;
 }
 
-extern "C" void __cdecl Deallocate(void*);
 struct FUN_00983250_shell
 {
-    void __thiscall FUN_00982d10();
     void* __thiscall DestroyIfFlagged(unsigned int flags);
 };
 // @fnv 0x00983250
 // pdb: ReservedCoverLocation::`scalar deleting destructor' | CombatCoverMap.obj | debug, object-file gap fill, medium
 void* __thiscall FUN_00983250_shell::DestroyIfFlagged(unsigned int flags)
 {
-    FUN_00982d10();
+    auto* location = reinterpret_cast<ReservedCoverLocation*>(this);
+    location->~ReservedCoverLocation();
     if (flags & 1)
-        Deallocate(this);
+        ::operator delete(location);
     return this;
 }
 

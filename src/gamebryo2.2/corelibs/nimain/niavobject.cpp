@@ -1,15 +1,24 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiPropertyState.h"
+#include "../../../../include/RecursiveSpinLock.h"
 #include "../../../../include/NiProperty.h"
+#include "NiNode.h"
+#include <new>
 #include "../../../../include/NiTListItem.h"
 #include "../../../../include/GO.h"
 #include "../../../../include/NiAVObject.h"
+#include "../../../../include/NiPropertyLookup.inl"
+#include "../../../../include/NiDefaultBound.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiColor.h"
 #include "../../../../include/NiObjectNET.h"
 #include "../../../../include/NiRenderer.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiUpdateData.h"
+
+#include "NiWorldBounds.inl"
+#include "NiVisibility.inl"
 
 // Access storage not yet named in the shared stream declarations.
 template <class T> inline T& StreamField(NiStream& stream, unsigned int offset)
@@ -40,7 +49,6 @@ inline unsigned int NiBinaryStream::Write(const void* source, unsigned int bytes
 // Calls cast each address to its original member-call signature.
 void __cdecl SaveNiObjectLinks();
 void __cdecl RegisterNiObjectLinks();
-void __cdecl CompareNiObjectNET();
 NiObjectNET* __fastcall ConstructNiObjectNET(NiObjectNET* object);
 extern const void* g_NiAVObject_vtable[];
 void __cdecl LoadNiObjectNET();
@@ -89,135 +97,11 @@ void __fastcall SetAVObjectBound(NiAVObject* object, void*, NiBound* apBound)
     }
 }
 
-// Calls the object's vtable slot 42 with the update data, then, if the object at offset 0x18 exists, calls its vtable slot 63.
-// @fnv 0x00a59c90
-// pdb: NiAVObject::Update | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: UpdateData
-void __thiscall NiAVObject::Update(NiUpdateData& UpdateData)
-{
-    UpdateSelectedDownwardPass(UpdateData, 0);
-    if (m_pkParent)
-        ((void(__thiscall*)(NiNode*))(*(void***)m_pkParent)[63])(m_pkParent);
-}
+// 00a59d00: NiAVObject::AssignParent lives with the detach paths in fnv_native_node.inl.
 
-typedef void(__thiscall* FUN_00a59d00_Fn)(NiNode*, void*);
-// @fnv 0x00a59d00
-// pdb: NiAVObject::AttachParent | NiAVObject.obj | retail, call graph, medium
-// pdb params: pkParent
-// pdb locals: pkOldParent
-void __thiscall NiAVObject::AssignParent(NiNode* pkParent)
-{
-    NiNode* pkOldParent = m_pkParent;
-    if (pkOldParent)
-    {
-        (*(FUN_00a59d00_Fn*)((char*)*(void**)pkOldParent + 0xe8))(pkOldParent, this);
-        m_pkParent = pkParent;
-    }
-    else
-    {
-        m_pkParent = pkParent;
-    }
-}
+// PC 00a59e50: shared with the scene checks in fnv_native_scene_updates.inl.
 
-// Retrieves property 2 and, if present, passes it to the renderer's v61 method.
-// @fnv 0x00a59e50
-// pdb: NiAVObject::PurgeRendererData | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: apkRenderer
-// pdb locals: pkRenderer, pkProperty
-void __thiscall NiAVObject::PurgeRendererData(NiRenderer* apkRenderer)
-{
-    NiProperty* pkProperty = GetProperty(2);
-    if (pkProperty)
-        ((void(__thiscall*)(NiRenderer*, NiProperty*))(*(void***)apkRenderer)[61])(apkRenderer, pkProperty);
-}
-
-namespace fnv_00a59ec0 {
-void __cdecl ProcessPropertyClones();
-
-// @fnv 0x00a59ec0
-void __fastcall ProcessAVObjectClone(NiAVObject* object, void*, CloningProcess& kCloning)
-{
-    object->NiObjectNET::ProcessClone(kCloning);
-    if (object->m_kPropertyList.m_kItemCount.m_uiCount)
-    {
-        reinterpret_cast<void(__thiscall*)(NiAVObject*, void*, CloningProcess&)>(ProcessPropertyClones)
-            (object, &object->m_kPropertyList, kCloning);
-    }
-    NiObjectNET* pkCollision = reinterpret_cast<NiObjectNET*>(object->m_spCollisionObject.m_pObject);
-    if (pkCollision)
-        pkCollision->ProcessClone(kCloning);
-}
-}  // namespace fnv_00a59ec0
-
-struct Param
-{
-    virtual void f00();
-    virtual void f01();
-    virtual void f02();
-    virtual void f03();
-    virtual void f04();
-    virtual void f05();
-    virtual void f06();
-    virtual void f07();
-    virtual void f08();
-    virtual void f09();
-    virtual void f10();
-    virtual void f11();
-    virtual void f12();
-    virtual void f13();
-    virtual void f14();
-    virtual void f15();
-    virtual void f16();
-    virtual void f17();
-    virtual void f18();
-    virtual void f19();
-    virtual void f20();
-    virtual void f21();
-    virtual void f22();
-    virtual void f23();
-    virtual void f24();
-    virtual void f25();
-    virtual void f26();
-    virtual void f27();
-    virtual void f28();
-    virtual void f29();
-    virtual void f30();
-    virtual void f31();
-    virtual void f32();
-    virtual void f33();
-    virtual void f34();
-    virtual int Get();
-};
-struct Owner
-{
-    GO arr[8];
-    void __thiscall SetSlot(Param* p);
-};
-// If p is non-null and p->Get() is at most 7, stores p into arr at index p->Get().
-// @fnv 0x00a59f50
-void __thiscall Owner::SetSlot(Param* pParam)
-{
-    if (pParam && pParam->Get() <= 7)
-        arr[pParam->Get()] = pParam;
-}
-
-// Returns whether any attached property has a controller.
-// @fnv 0x00a5a110
-// pdb: NiAVObject::HasPropertyController | NiAVObject.obj | debug, call graph (shared callers), medium
-// pdb locals: kPos, pkProperty
-bool __thiscall NiAVObject::GetHasPropertyController() const
-{
-    NiTListItem<NiObjectNET*>* pNode = reinterpret_cast<NiTListItem<NiObjectNET*>*>(m_kPropertyList.m_pkHead);
-    while (pNode)
-    {
-        NiObjectNET** pp = &pNode->m_element;
-        pNode = pNode->m_pkNext;
-        NiObjectNET* d = *pp;
-        if (d && d->m_spControllers)
-            return true;
-    }
-    return false;
-}
+// PC 00a59ec0 and 00a59e70: typed clone traversal in fnv_native_scene_stream.cpp.
 
 void __fastcall ReleaseStorage_00a5a390(void*);
 void __cdecl _delete(void*, unsigned int);
@@ -230,25 +114,6 @@ void* __fastcall DeleteAVObject(NiAVObject* object, void*, unsigned int auiFlags
     if (auiFlags & 1)
         _delete(object, 0x9c);
     return object;
-}
-
-// Updates with a temporary parent before attachment.
-// @fnv 0x00a59cc0
-// pdb: NiAVObject::PreAttachUpdate | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: pEventualParent, UpdateData
-void __thiscall NiAVObject::PreAttachUpdate(NiNode* pEventualParent, NiUpdateData& UpdateData)
-{
-    m_pkParent = pEventualParent;
-    UpdateDownwardPass(UpdateData, false);
-    m_pkParent = 0;
-}
-
-// @fnv 0x00a59db0
-// pdb: NiAVObject::PreAttachUpdateEffects | NiAVObject.obj | debug, vtable slot, medium
-// pdb params: pEventualParent
-void __thiscall NiAVObject::FinalizeAttachUpdate(NiNode* arg)
-{
-    m_pkParent = 0;
 }
 
 namespace fnv_00a59e20 { extern int EmptyFS; }
@@ -265,165 +130,6 @@ int NiAVObject::GetObjectByName_00a59e20(int param)
         return 0;
     int diff = reinterpret_cast<int>(m_kName.m_kHandle) != handle;
     return (diff - 1) & reinterpret_cast<int>(this);
-}
-
-// @fnv 0x00a5a430
-// pdb: NiAVObject::PreAttachUpdateProperties | NiAVObject.obj | retail, vtable slot, high
-// pdb params: pEventualParent
-void NiAVObject::SetEventualParent(NiNode* pEventualParent)
-{
-    this->m_pkParent = pEventualParent;
-    NiAVObject::UpdateSceneObject();
-    this->m_pkParent = 0;
-}
-
-class A59CF0Node
-{
-  public:
-    virtual void vfunc00();
-    virtual void vfunc01();
-    virtual void vfunc02();
-    virtual void vfunc03();
-    virtual void vfunc04();
-    virtual void vfunc05();
-    virtual void vfunc06();
-    virtual void vfunc07();
-    virtual void vfunc08();
-    virtual void vfunc09();
-    virtual void vfunc0A();
-    virtual void vfunc0B();
-    virtual void vfunc0C();
-    virtual void vfunc0D();
-    virtual void vfunc0E();
-    virtual void vfunc0F();
-    virtual void vfunc10();
-    virtual void vfunc11();
-    virtual void vfunc12();
-    virtual void vfunc13();
-    virtual void vfunc14();
-    virtual void vfunc15();
-    virtual void vfunc16();
-    virtual void vfunc17();
-    virtual void vfunc18();
-    virtual void vfunc19();
-    virtual void vfunc1A();
-    virtual void vfunc1B();
-    virtual void vfunc1C();
-    virtual void vfunc1D();
-    virtual void vfunc1E();
-    virtual void vfunc1F();
-    virtual void vfunc20();
-    virtual void vfunc21();
-    virtual void vfunc22();
-    virtual void vfunc23();
-    virtual void vfunc24();
-    virtual void vfunc25();
-    virtual void vfunc26();
-    virtual void vfunc27();
-    virtual void vfunc28();
-    virtual void vfunc29();
-    virtual void vfunc2A();
-    virtual void vfunc2B();
-    virtual void vfunc2C();
-    virtual void vfunc2D();
-    virtual void vfunc2E();
-    virtual void vfunc2F();
-    virtual void vfunc30();
-    virtual void vfunc31();
-    virtual void vfunc32();
-    virtual void vfunc33();
-    virtual void vfunc34();
-    virtual void vfunc35();
-    virtual void vfunc36();
-    virtual void vfunc37();
-    virtual void vfunc38();
-    virtual void vfunc39();
-    virtual void vfunc3A();
-    virtual void vfunc3B();
-    virtual void vfunc3C();
-    virtual void vfunc3D();
-    virtual void vfunc3E();
-    virtual void UpdateSceneObject();
-};
-
-// @fnv 0x00a59cf0
-// pdb: NiAVObject::PostAttachUpdate | NiAVObject.obj | debug, vtable slot, medium
-void NiAVObject::CompleteAttachUpdate()
-{
-    reinterpret_cast<A59CF0Node*>(m_pkParent)->UpdateSceneObject();
-}
-
-struct ItemBase
-{
-    virtual void v00() = 0;
-    virtual void v01() = 0;
-    virtual void v02() = 0;
-    virtual void v03() = 0;
-    virtual void v04() = 0;
-    virtual void v05() = 0;
-    virtual void v06() = 0;
-    virtual void v07() = 0;
-    virtual void v08() = 0;
-    virtual void v09() = 0;
-    virtual void v10() = 0;
-    virtual void v11() = 0;
-    virtual void v12() = 0;
-    virtual void v13() = 0;
-    virtual void v14() = 0;
-    virtual void v15() = 0;
-    virtual void v16() = 0;
-    virtual void v17() = 0;
-    virtual void v18() = 0;
-    virtual void v19() = 0;
-    virtual void v20() = 0;
-    virtual void v21() = 0;
-    virtual void v22() = 0;
-    virtual void v23() = 0;
-    virtual void v24() = 0;
-    virtual void v25() = 0;
-    virtual void v26(void* arg) = 0;
-};
-
-struct ListOwner
-{
-    unsigned int unk00;
-    NiTListItem<ItemBase*>* m_04;
-};
-
-struct Filter
-{
-    bool __thiscall FUN_00b63170(ItemBase* item, ListOwner*& owner);
-};
-
-struct Holder
-{
-    unsigned int unk00;
-    Filter* m_04;
-};
-
-inline ItemBase* const& GetNext(NiTListItem<ItemBase*>*& pos)
-{
-    ItemBase* const& element = pos->m_element;
-    pos = pos->m_pkPrev;
-    return element;
-}
-
-// @fnv 0x00a59e70
-// src: XBOX_PDB 0x00a59e70
-// pdb: NiAVObject::ProcessPropertyClones | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: pkList, kCloning
-// pdb locals: kPos, bTemp, pkProperty, bProcessed
-void __stdcall NiAVObject_ProcessPropertyClones(ListOwner* pkList, Holder* kCloning)
-{
-    NiTListItem<ItemBase*>* node = pkList->m_04;
-    while (node != 0)
-    {
-        ItemBase* item = GetNext(node);
-        if (kCloning->m_04->FUN_00b63170(item, pkList) == false)
-        {
-            item->v26(kCloning);
-        }
-    }
 }
 
 struct FUN_00a59f00_obj
@@ -603,20 +309,7 @@ NiAVObject* __fastcall ConstructAVObject(NiAVObject* object)
     return object;
 }
 
-struct FUN_00a71b70_cls
-{
-    char _pad_00[0x18];
-    unsigned char m_18;
-    FUN_00a71b70_cls* SetField18(unsigned char v);
-};
-
-// @fnv 0x00a71b70
-// src: GUESS 0x00a71b70 (confidence: low)
-FUN_00a71b70_cls* FUN_00a71b70_cls::SetField18(unsigned char v)
-{
-    m_18 = v;
-    return this;
-}
+// 0x00a71b70 is NiFrustum::Init(bool), defined in nifrustum.cpp.
 
 class B4E150SortAdjustNode
 {
@@ -712,60 +405,6 @@ FUN_00b4e150::FUN_00b4e150() : B4E150SortAdjustNode(0)
     m_fD = 0.0f;
     m_iE = 0;
     m_iF = 0;
-}
-
-struct FUN_0040fbf0_shell
-{
-    void BSSpinLock_Lock(char* name);
-};
-
-struct FUN_00a5e3a0_Helper
-{
-    void NiNode_UpdatePropertiesUpward(NiPropertyState*& ps);
-    NiPropertyState* FUN_00a89ab0();
-    void* Game_DoHeapAlloc(unsigned int size);
-};
-
-extern unsigned int DAT_011f42a0;
-extern unsigned int DAT_011f42a4;
-extern unsigned int DAT_011f6238;
-
-// @fnv 0x00a5a040
-// src: XBOX_PDB 0x00a5a040
-// pdb: NiAVObject::UpdateProperties | NiAVObject.obj | retail, upstream name already matches, high
-// pdb locals: spParentState
-void NiAVObject::UpdateProperties()
-{
-    NiPropertyState* ps = 0;
-    ((FUN_0040fbf0_shell*)&DAT_011f42a0)->BSSpinLock_Lock(0);
-    if (reinterpret_cast<FUN_00a5e3a0_Helper*>(m_pkParent) != 0)
-    {
-        reinterpret_cast<FUN_00a5e3a0_Helper*>(m_pkParent)->NiNode_UpdatePropertiesUpward(ps);
-    }
-    else
-    {
-        void* pAlloc = ((FUN_00a5e3a0_Helper*)&DAT_011f6238)->Game_DoHeapAlloc(28);
-        if (pAlloc != 0)
-        {
-            ps = ((FUN_00a5e3a0_Helper*)pAlloc)->FUN_00a89ab0();
-        }
-        else
-        {
-            ps = 0;
-        }
-    }
-    UpdatePropertiesDownwardPass(ps);
-    NiPropertyState* p = ps;
-    if (p != 0)
-    {
-        p->NiPropertyState_dtor();
-        ((MemoryManager*)&DAT_011f6238)->Deallocate(p);
-    }
-    DAT_011f42a4--;
-    if (DAT_011f42a4 == 0)
-    {
-        DAT_011f42a0 = 0;
-    }
 }
 
 __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
@@ -879,216 +518,10 @@ void __fastcall LinkAVObject(NiAVObject* object, void*, NiStream* stream)
 void __stdcall nullsub_34(int, int, int)
 {}
 
-// Returns the first attached property of the requested type.
-// @fnv 0x00a59d30
-// pdb: NiAVObject::GetProperty | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: iType
-// pdb locals: kPos, pkProperty
-NiProperty* NiAVObject::GetProperty(unsigned int type)
-{
-    int iType = static_cast<int>(type);
-    if (iType >= 7)
-        return 0;
-    NiTListItem<NiPointer<NiProperty> >* kPos = m_kPropertyList.m_pkHead;
-    while (kPos)
-    {
-        NiProperty* const& element = kPos->m_element.m_pObject;
-        kPos = kPos->m_pkNext;
-        NiProperty* pkItem = element;
-        if (pkItem && pkItem->GetType() == iType)
-            return pkItem;
-    }
-    return 0;
-}
+// PC 00a5a0e0 and 00a5a450: controller queries live in fnv_native_scene_updates.inl.
 
-class TimeCtrlA5A4
-{
-  public:
-    virtual void vf00();
-    virtual void vf04();
-    virtual void vf08();
-    virtual void vf0C();
-    virtual void vf10();
-    virtual void vf14();
-    virtual void vf18();
-    virtual void vf1C();
-    virtual void vf20();
-    virtual void vf24();
-    virtual void vf28();
-    virtual void vf2C();
-    virtual void vf30();
-    virtual void vf34();
-    virtual void vf38();
-    virtual void vf3C();
-    virtual void vf40();
-    virtual void vf44();
-    virtual void vf48();
-    virtual void vf4C();
-    virtual void vf50();
-    virtual void vf54();
-    virtual void vf58();
-    virtual void vf5C();
-    virtual void vf60();
-    virtual void vf64();
-    virtual void vf68();
-    virtual void vf6C();
-    virtual void vf70();
-    virtual void vf74();
-    virtual void vf78();
-    virtual void vf7C();
-    virtual void vf80();
-    virtual void vf84();
-    virtual void vf88();
-    virtual void vf8C();
-    virtual void vf90();
-    virtual void vf94();
-    virtual void vf98();
-    virtual bool IsTransformController() const;
-
-    int unk04, unk08, unk0C, unk10, unk14, unk18, unk1C, unk20, unk24, unk28, unk2C;
-    TimeCtrlA5A4* m_spNextController;
-};
-
-// @fnv 0x00a5a0e0
-bool __fastcall HasAVTransformController(const NiAVObject* object)
-{
-    TimeCtrlA5A4* p = reinterpret_cast<TimeCtrlA5A4*>(object->m_spControllers);
-    while (p)
-    {
-        if (p->IsTransformController())
-            return true;
-        p = p->m_spNextController;
-    }
-    return false;
-}
-
-inline bool HasTransformController(const NiAVObject* object)
-{
-    for (TimeCtrlA5A4* p = reinterpret_cast<TimeCtrlA5A4*>(object->m_spControllers); p; p = p->m_spNextController)
-        if (p->IsTransformController()) return true;
-    return false;
-}
-inline bool GetAVBit(const NiAVObject* object, unsigned int mask, unsigned int position)
-{
-    return ((object->m_uFlags & mask) >> position) != 0;
-}
-inline void SetAVBit(NiAVObject* object, bool value, unsigned int mask)
-{
-    if (value) object->m_uFlags |= mask; else object->m_uFlags &= ~mask;
-}
-
-// @fnv 0x00a5a450
-// pdb: NiAVObject::SetSelectiveUpdateFlags | NiAVObject.obj | retail, upstream name already matches, high
-// pdb params: bSelectiveUpdate, bSelectiveUpdateTransforms, bRigid
-// pdb locals: bSelectiveUpdatePropertyControllers
-void NiAVObject::SetSelectiveUpdateFlags(bool& bSelectiveUpdate, bool bSelectiveUpdateTransforms, bool& bRigid)
-{
-    bRigid = !HasTransformController(this) && !GetAVBit(this, 0x80, 7);
-    if (!bSelectiveUpdateTransforms)
-        bSelectiveUpdateTransforms = !bRigid;
-    bool bSelectiveUpdatePropertyControllers = GetHasPropertyController();
-    if (bSelectiveUpdatePropertyControllers || bSelectiveUpdateTransforms || m_spControllers)
-        bSelectiveUpdate = true;
-    else
-        bSelectiveUpdate = false;
-    SetAVBit(this, bSelectiveUpdate, 2);
-    SetAVBit(this, bSelectiveUpdateTransforms, 4);
-    SetAVBit(this, bSelectiveUpdatePropertyControllers, 8);
-    SetAVBit(this, true, 0x10);
-}
-
-struct A5a260CompareBase
-{
-    virtual void v00() = 0;
-    virtual void v01() = 0;
-    virtual void v02() = 0;
-    virtual void v03() = 0;
-    virtual void v04() = 0;
-    virtual void v05() = 0;
-    virtual void v06() = 0;
-    virtual void v07() = 0;
-    virtual void v08() = 0;
-    virtual void v09() = 0;
-    virtual void v10() = 0;
-    virtual void v11() = 0;
-    virtual void v12() = 0;
-    virtual void v13() = 0;
-    virtual void v14() = 0;
-    virtual void v15() = 0;
-    virtual void v16() = 0;
-    virtual void v17() = 0;
-    virtual void v18() = 0;
-    virtual void v19() = 0;
-    virtual void v20() = 0;
-    virtual void v21() = 0;
-    virtual void v22() = 0;
-    virtual bool FUN_00a5a260(A5a260CompareBase*) = 0;
-};
-
-struct A5a260CompareField
-{
-    bool __thiscall FUN_00a86c30(A5a260CompareField*);
-};
-
-inline A5a260CompareBase*& GetNext_a5a(NiTListItem<A5a260CompareBase*>*& pos)
-{
-    A5a260CompareBase*& element = pos->m_element;
-    pos = pos->m_pkNext;
-    return element;
-}
-
-// Returns false when the flag bit, field comparison, property list, or collision comparison does not match.
-// @fnv 0x00a5a260
-// pdb: NiAVObject::IsEqual | NiAVObject.obj | retail, call graph (shared callers), high
-// pdb params: pkObject
-// pdb locals: pkCO2, pkAVObject, uiCount0, uiCount1, pkCO1, kPos1, kPos0, pkProperty1, pkProperty0
-bool __fastcall CompareAVObjects(NiAVObject* object, void*, NiObject* pkObject)
-{
-    NiAVObject* other = static_cast<NiAVObject*>(pkObject);
-
-    if (!reinterpret_cast<bool(__thiscall*)(NiObjectNET*, NiObject*)>(CompareNiObjectNET)(object, pkObject))
-        return false;
-
-    if ((static_cast<unsigned char>(object->m_uFlags) ^ *reinterpret_cast<volatile unsigned char*>(&other->m_uFlags)) & 1)
-        return false;
-
-    if (reinterpret_cast<A5a260CompareField*>(&object->m_kLocal)->FUN_00a86c30(reinterpret_cast<A5a260CompareField*>(&other->m_kLocal)))
-        return false;
-
-    unsigned int count = object->m_kPropertyList.m_kItemCount.m_uiCount;
-    if (count != other->m_kPropertyList.m_kItemCount.m_uiCount)
-        return false;
-
-    if (count > 0)
-    {
-        NiTListItem<A5a260CompareBase*>* node0 = reinterpret_cast<NiTListItem<A5a260CompareBase*>*>(object->m_kPropertyList.m_pkHead);
-        NiTListItem<A5a260CompareBase*>* node1 = reinterpret_cast<NiTListItem<A5a260CompareBase*>*>(other->m_kPropertyList.m_pkHead);
-        while (node0)
-        {
-            A5a260CompareBase* property0 = GetNext_a5a(node0);
-            A5a260CompareBase* property1 = GetNext_a5a(node1);
-            if (property0 && !property1)
-                return false;
-            if (!property0 && property1)
-                return false;
-            if (property0 && !property0->FUN_00a5a260(property1))
-                return false;
-        }
-    }
-
-    A5a260CompareBase* collision0 = reinterpret_cast<A5a260CompareBase*>(object->m_spCollisionObject.m_pObject);
-    A5a260CompareBase* collision1 = reinterpret_cast<A5a260CompareBase*>(other->m_spCollisionObject.m_pObject);
-    if (collision0 && collision1)
-    {
-        if (!collision0->FUN_00a5a260(collision1))
-            return false;
-    }
-    else if (collision0 != collision1)
-    {
-        return false;
-    }
-    return true;
-}
+// 00a5a260: NiAVObject::IsEqual lives in fnv_native_scene_stream.cpp
+// with the shared property and collision-object declarations.
 
 #include <string.h>
 
@@ -1251,203 +684,4 @@ void __fastcall LoadAVObject(NiAVObject* object, void*, NiStream& stream)
     if (StreamField<unsigned int>(stream, 0xd8) < 0x14000004)
         object->m_uFlags &= ~0x40u;
     object->m_uFlags = (object->m_uFlags & ~0x10u) | 0x8000e;
-}
-
-namespace fnv_00a89960 {
-#include <windows.h>
-
-struct WorkerProperty
-{
-    virtual void v0();
-    virtual void DeleteThis();
-    volatile long references;
-};
-struct WorkerPointer
-{
-    WorkerProperty* object;
-    WorkerPointer& operator=(WorkerProperty* value)
-    {
-        WorkerProperty* old = object;
-        if (old != value)
-        {
-            if (old && InterlockedDecrement(&old->references) == 0)
-                old->DeleteThis();
-            object = value;
-            if (object)
-                InterlockedIncrement(&object->references);
-        }
-        return *this;
-    }
-};
-extern WorkerProperty* DAT_011f4410;
-extern WorkerProperty* DAT_011f5d28;
-extern WorkerProperty* DAT_011f4a64;
-extern WorkerProperty* DAT_011f5ae8;
-extern WorkerProperty* DAT_011f4a14;
-extern WorkerProperty* DAT_011f49ac;
-struct WorkerProperties
-{
-    WorkerPointer alpha;
-    WorkerPointer culling;
-    WorkerPointer material;
-    WorkerPointer shading;
-    WorkerPointer stencil;
-    WorkerPointer depth;
-    void NiPropertyState_Reset();
-};
-// Assigns six global WorkerProperty pointers to the corresponding WorkerPointer members.
-// @fnv 0x00a89960
-// src: XBOX_PDB 0x00a89960
-// pdb: NiPropertyState::Reset | NiPropertyState.obj | retail, upstream name already matches, high
-void WorkerProperties::NiPropertyState_Reset()
-{
-    alpha = DAT_011f4410;
-    culling = DAT_011f5d28;
-    material = DAT_011f4a64;
-    shading = DAT_011f5ae8;
-    stencil = DAT_011f4a14;
-    depth = DAT_011f49ac;
-}
-}  // namespace fnv_00a89960
-
-namespace fnv_00a5a170 {
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-class A170Obj
-{
-  public:
-    virtual void v00();
-    virtual void DeleteThis();
-    virtual void v08();
-    virtual void v0c();
-    virtual void v10();
-    virtual void v14();
-    virtual void v18();
-    virtual void v1c();
-    virtual void v20();
-    virtual void v24();
-    virtual void v28();
-    virtual void v2c();
-    virtual void v30();
-    virtual void v34();
-    virtual void v38();
-    virtual void v3c();
-    virtual void v40();
-    virtual void v44();
-    virtual void v48();
-    virtual void v4c();
-    virtual void v50();
-    virtual void v54();
-    virtual void v58();
-    virtual void v5c();
-    virtual void v60();
-    virtual void v64();
-    virtual void v68();
-    virtual void v6c();
-    virtual void v70();
-    virtual void v74();
-    virtual void v78();
-    virtual void v7c();
-    virtual void v80();
-    virtual void v84();
-    virtual void v88();
-    virtual int GetIndex();
-    long m_uiRefCount;
-    void IncRefCount()
-    {
-        InterlockedIncrement(&m_uiRefCount);
-    }
-    void DecRefCount()
-    {
-        if (!InterlockedDecrement(&m_uiRefCount))
-            DeleteThis();
-    }
-};
-
-class A170Ptr
-{
-  public:
-    A170Obj* m_pObject;
-    A170Ptr& operator=(A170Obj* p)
-    {
-        if (m_pObject != p)
-        {
-            if (m_pObject != 0)
-                m_pObject->DecRefCount();
-            m_pObject = p;
-            if (p)
-                p->IncRefCount();
-        }
-        return *this;
-    }
-};
-
-inline A170Obj* const& A170GetNext(NiTListItem<A170Obj*>*& pos)
-{
-    A170Obj* const& elem = pos->m_element;
-    pos = pos->m_pkNext;
-    return elem;
-}
-
-struct A170Lock
-{
-    int m_pOwnerObject;
-    int m_uiItemCount;
-    void __thiscall BSSpinLock_Lock(unsigned int);
-    void Unlock()
-    {
-        if (--m_uiItemCount == 0)
-            m_pOwnerObject = 0;
-    }
-};
-extern A170Lock DAT_011f42a0;
-
-struct A170Heap
-{
-    void* __thiscall Game_DoHeapAlloc(unsigned int);
-};
-extern A170Heap DAT_011f6238;
-
-struct A170Set
-{
-    A170Set* __thiscall FUN_00a89810(A170Set* src);
-};
-
-}  // namespace fnv_00a5a170
-
-// Copies attached properties into a new or existing property state.
-// @fnv 0x00a5a170
-// src: XBOX_RETAIL_PDB 0x00a5a170
-// pdb: NiAVObject::PushLocalProperties | NiAVObject.obj | retail, call graph, high
-// pdb params: pkParentState, bCopyOnChange, aspPropertyState
-// pdb locals: spState, kPos
-void NiAVObject::PushLocalProperties(NiPropertyState* pkParentState, bool bCopyOnChange, NiPropertyState*& aspPropertyState)
-{
-    if (!this->m_kPropertyList.m_kItemCount.m_uiCount)
-    {
-        aspPropertyState = pkParentState;
-        return;
-    }
-    fnv_00a5a170::DAT_011f42a0.BSSpinLock_Lock(0);
-    NiPropertyState* result;
-    if (bCopyOnChange)
-    {
-        void* p = fnv_00a5a170::DAT_011f6238.Game_DoHeapAlloc(0x1c);
-        result = p ? reinterpret_cast<NiPropertyState*>(((fnv_00a5a170::A170Set*)p)->FUN_00a89810(reinterpret_cast<fnv_00a5a170::A170Set*>(pkParentState))) : 0;
-    }
-    else
-    {
-        result = pkParentState;
-    }
-    fnv_00a5a170::A170Ptr* slots = (fnv_00a5a170::A170Ptr*)result;
-    NiTListItem<fnv_00a5a170::A170Obj*>* node = reinterpret_cast<NiTListItem<fnv_00a5a170::A170Obj*>*>(this->m_kPropertyList.m_pkHead);
-    while (node)
-    {
-        fnv_00a5a170::A170Obj* pElement = fnv_00a5a170::A170GetNext(node);
-        if (pElement && pElement->GetIndex() <= 7)
-            slots[pElement->GetIndex()] = pElement;
-    }
-    fnv_00a5a170::DAT_011f42a0.Unlock();
-    aspPropertyState = result;
 }

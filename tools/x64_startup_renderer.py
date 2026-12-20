@@ -141,24 +141,10 @@ def port_renderer(source, path):
     if path in ('include/NiDX9IndexBufferManager.h', 'src/staging/blk_00e80000_o2.cpp',
                 'src/staging/blk_00e80000_o2_rtm_variant.cpp'):
         return re.sub(r'\bNiDX9IndexBufferManager\b(?!\.)', 'LegacyDX9IndexBufferView', source)
-    if path == 'include/BSShaderAccumulator.h':
-        return source.replace('    void ClearActivePasses();', '    void ClearActivePasses();\n    void ClearSunQueries();')
     if path == 'src/bsshader/bsshaderaccumulator_types.h':
         return re.sub(r'^extern "C" __declspec\(dllimport\) long __stdcall Interlocked(?:Increment|Decrement)\([^;]*\);\n',
                       '', source, flags=re.M)
     if path == 'src/bsshader/bsshaderaccumulator.cpp':
-        # PC 0x00b660d0: 200 was 50 x86 query pointers, not a byte capacity.
-        query_table = '''    queries = (void**)g_memoryManager.Allocate(200);
-    queryCount = 0;
-    querySize = 50;
-    for (int i = 0; i < 50; i++)'''
-        if source.count(query_table) != 1:
-            raise ValueError('BSShaderAccumulator query table initialization has changed')
-        source = source.replace(query_table, '''    constexpr unsigned short queryCapacity = 50;
-    queries = static_cast<void**>(g_memoryManager.Allocate(queryCapacity * sizeof(*queries)));
-    queryCount = 0;
-    querySize = queryCapacity;
-    for (unsigned int i = 0; i < queryCapacity; i++)''', 1)
         return port_sun_queries(source)
     if path == 'include/NiRenderer.h':
         source = source.replace('    virtual ~NiRenderer();', '    NiRenderer();\n    virtual ~NiRenderer();')
@@ -173,7 +159,6 @@ def port_renderer(source, path):
         end = source.index('    void StartScene();', start)
         overrides = re.sub(r'\)(\s*const)?;', r')\1 = 0;', source[start:end])
         source = source[:start] + overrides + source[end:]
-        source = source.replace('unsigned char m_spAccum[sizeof(void*)];', 'NiObject* m_spAccum;')
         source = source.replace('unsigned char m_spErrorShader[4];', 'NiObject* m_spErrorShader;')
         return re.sub(r'    unsigned char (m_k\w*(?:Lock|CriticalSection)\[0x80\];)',
                       r'    alignas(void*) unsigned char \1', source)
@@ -244,7 +229,6 @@ private:
     NiDX9VertexBufferManager* m_vertexBuffers = nullptr;
     NiDX9TextureManager* m_textureManager = nullptr;
     FnvStartup::RendererNotifications* m_notifications = nullptr;
-    bool m_deviceLost = false;
     bool m_useD3D9Ex = false;''')
     if path == 'src/fallout/misc/main.cpp':
         source = source.replace('int __cdecl Renderer_Init(int, int);',
@@ -275,20 +259,12 @@ private:
     if path == 'src/fallout/interface/interfacemanager.cpp':
         return '#include <cmath>\n' + source.replace('namespace std {\nfloat __cdecl abs(float);\n}\n', '')
     if path == 'src/gamebryo2.2/corelibs/nimain/nirenderer.cpp':
-        source = source.replace('void __cdecl NiRenderer__SDMShutdown()',
-                                'NiRenderer* NiRenderer::ms_pRenderer;\n\nvoid __cdecl NiRenderer__SDMShutdown()')
         start = source.index('// The shared base destructor')
         end = source.index('void __stdcall AppendCameraPathEntries', start)
         source = source[:start] + source[end:]
         start = source.index('extern "C" __declspec(dllimport) void __stdcall DeleteCriticalSection')
         end = source.index('#include <math.h>', start)
         return WINDOWS + source[:start] + '#include "fnv_native_renderer_lock.inl"\n\n' + source[end:]
-    if path == 'src/fallout_shared/bgsdecalmanager_ob1_variant.cpp':
-        return source.replace('*reinterpret_cast<NiAccumulator**>(m->m_spAccum)',
-                              'static_cast<NiAccumulator*>(m->m_spAccum)')
-    if path == 'src/bsshader/bsshaderutil.cpp':
-        return source.replace('*reinterpret_cast<NiPointer<NiRefObject>*>(&DAT_011f4748->m_spAccum)',
-                              'NiPointer<NiRefObject>(DAT_011f4748->m_spAccum)')
     if path == 'src/staging/blk_004c0000_od.cpp':
         source = source.replace('extern unsigned char DAT_011f4508;', 'unsigned char DAT_011f4508 = 1;')
         source = source.replace('extern bool DAT_011a9594;', 'bool DAT_011a9594 = false;')
@@ -527,7 +503,6 @@ void Renderer_SetGamma(float);
 void CopyStringToGlobal(const char*);
 int TESRenderer_GetNPatchSegments();
 void* BSShaderManager_kBackgroundColor_Get();
-void DetectGpuVendor(unsigned, unsigned, bool, int, const char*, int);
 int BSRenderState_GetGPUVendor();
 unsigned Renderer_GetScreenWidth();
 int Renderer_GetScreenHeight();
@@ -551,55 +526,9 @@ NiRenderTargetGroup* CreateDefaultRenderTargetGroup(const NativeRenderDevice&, I
 
 
 def port_sun_queries(source):
-    start = source.index('namespace fnv_00b63620 {')
-    end = source.index('}  // namespace fnv_00b63620', start) + len('}  // namespace fnv_00b63620')
-    source = source[:start] + '''// PC 0x00b63620: poll once (flush), then release each queued sun query.
-void BSShaderAccumulator::ClearSunQueries()
-{
-    for (auto& slot : pSunTests)
-    {
-        if (!slot.m_pRenderQuery)
-            continue;
-        unsigned int unused = 0;
-        slot.m_pRenderQuery->GetResult(unused, true);
-        delete slot.m_pRenderQuery;
-        slot.m_pRenderQuery = nullptr;
-        slot.m_bQueryPending = false;
-    }
-    bWaitingForSunQueury = false;
-}
-''' + source[end:]
-    start = source.index('struct QueryLocal\n{')
-    end = source.index('struct ShaderStageLocal', start)
-    source = source[:start] + source[end:]
-    start = source.index('class RenderQuery\n{')
-    end = source.index('class SunQueryAccum', start)
-    source = source[:start] + 'constexpr double DAT_010737c8 = 1500.0; // PC sun-query visibility scale\n' + source[end:]
-    source = source.replace('        pSunTests[index].m_pRenderQuery = reinterpret_cast<RenderQuery*>(new FUN_00c4ecf0);', '''        auto* renderer = ::Renderer_GetNIRenderer();
-        if (renderer)
-        {
-            auto* query = new RenderQuery(renderer->pD3DDevice);
-            if (query->Valid())
-                pSunTests[index].m_pRenderQuery = query;
-            else
-                delete query;
-        }''')
-    source = source.replace('        reinterpret_cast<QueryLocal*>(pSunTests[index].m_pRenderQuery)->BSOcclusionQuery_Begin();',
-                            '        if (FAILED(pSunTests[index].m_pRenderQuery->Begin()))\n            return;')
-    source = source.replace('        reinterpret_cast<QueryLocal*>(pSunTests[index].m_pRenderQuery)->BSOcclusionQuery_End();\n'
-                            '        pSunTests[index].m_bQueryPending = true;',
-                            '        pSunTests[index].m_bQueryPending = SUCCEEDED(pSunTests[index].m_pRenderQuery->End());')
-    source = source.replace('    unsigned char status = pSunTests[uiSlot].m_pRenderQuery->BSOcclusionQuery_GetResultNoWait(&count, 1);\n'
-                            '    if (status == 1)', '    if (pSunTests[uiSlot].m_pRenderQuery->GetResult(count, true))')
-    start = source.index('    else if (status != 0)', source.index('void SunQueryAccum::PollQuery'))
-    end = source.index('\n}', start)
-    source = source[:start] + source[end:]
-    source = re.sub(r'(?<!\w)Interlocked(Increment|Decrement)(?=\()', r'_Interlocked\1', source)
-    # Keep the shared NiStream definition ahead of the renderer's object
-    # declarations. MSVC encodes the first tag in the vtable references.
-    return WINDOWS + source.replace('#include "../../include/NiStream.h"\n',
-            '#include "../../include/NiStream.h"\n#include "fnv_d3d9_query.h"\n'
-            '#include "NiDX9Renderer.h"\nNiDX9Renderer* Renderer_GetNIRenderer();\n', 1)
+    # The shared class and the source own the query bodies, types and SDK
+    # includes. Only the native build's Windows atomic spelling remains.
+    return WINDOWS + re.sub(r'(?<!\w)Interlocked(Increment|Decrement)(?=\()', r'_Interlocked\1', source)
 
 
 def port_renderer_diagnostics(source):
@@ -625,10 +554,9 @@ def port_renderer_diagnostics(source):
         body = re.sub(r'(?<![:\w])' + name + r'\(', '::' + name + '(', body)
     body = body.replace('TESRenderer_ValidateSettings(1)', 'fnv_004dc710::TESRenderer_ValidateSettings()')
     body = body.replace('D3DPERF_SetOptions_009f9968(1)', '::D3DPERF_SetOptions(1)')
-    body = body.replace('int t1404 = FUN_00b4f4a0()', 'const char* t1404 = BSShaderManager::GetRenderModeName()')
-    body = body.replace('FUN_00b4f3e0()', 'FnvStartup::PresentText(NiD3DGPUProgramCache::GetVertexShaderProfile())')
-    body = body.replace('FUN_00b4f380(0)', 'FnvStartup::PresentText(NiD3DGPUProgramCache::GetPixelShaderProfile(false))')
-    body = body.replace('FUN_00b4f380(1)', 'FnvStartup::PresentText(NiD3DGPUProgramCache::GetPixelShaderProfile(true))')
+    # Keep null fallback local to diagnostic text; compilation uses nullable profiles.
+    body = re.sub(r'NiD3DGPUProgramCache::Get(?:Vertex|Pixel)ShaderProfile\((?:true|false)?\)',
+                  r'FnvStartup::PresentText(\g<0>)', body)
     return prefix + body + source[tail:]
 
 
@@ -648,21 +576,13 @@ def port_renderer_device_queries(source):
     body = body[:start] + '''    ::D3DPERF_SetOptions(1);
     const D3DCAPS9& caps = device.caps;
     const D3DADAPTER_IDENTIFIER9& adapter = device.adapterIdentity;
-    const char* vendor = adapter.VendorId == 0x1002 ? "ati" :
-                         adapter.VendorId == 0x10de ? "nv" :
-                         adapter.VendorId == 0x8086 ? "ig" : nullptr;
+    const char* adapterDescription = adapter.Description;
+    const char* adapterDriver = adapter.Driver;
 ''' + body[end:]
     for old, new in (('f0c', 'Caps2'), ('f3c', 'TextureCaps'), ('f40', 'TextureFilterCaps'),
                      ('fc4', 'VertexShaderVersion'), ('fcc', 'PixelShaderVersion'),
                      ('f110', 'PS20Caps.NumTemps'), ('f118', 'PS20Caps.NumInstructionSlots')):
         body = body.replace('sub13013->' + old, 'caps.' + new)
-    body = body.replace('unsigned short wval40 = caps.PS20Caps.NumInstructionSlots;',
-                        'int wval40 = caps.PS20Caps.NumInstructionSlots;')
-    body = re.sub(r'(?<![:\w])DetectGpuVendor\((?:::)?DAT_01189468, (?:::)?DAT_0118946c, \*DAT_011c74e0\.FUN_00408d60\(\), '
-                  r'spells117, spells218, wval40\);',
-                        '::DetectGpuVendor(caps.PixelShaderVersion & 0xffff, caps.VertexShaderVersion & 0xffff,\n'
-                        '                      *DAT_011c74e0.FUN_00408d60(), 1, vendor, wval40);', body)
-    body = body.replace('spells117, spells218', 'adapter.Description, adapter.Driver')
     body = body.replace('((RendObj*)NiXenonRenderer_GetRenderer())->NiDX9Renderer_GetDirect3D()', 'device.api')
     body = re.sub(r'(?m)^        (?:DevObj\* dev(?:413|53);| *dev(?:413|53) = .*NiDX9Renderer_GetDirect3D\(\);)\n', '', body)
     body = re.sub(r'(?:reinterpret_cast<RendObj\*>\(Renderer_GetNIRenderer\(\)\)->NiDX9Renderer_GetDirect3D\(\)|dev413|dev53)'

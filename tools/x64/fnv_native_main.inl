@@ -28,16 +28,16 @@ static_assert(sizeof(FUN_0086c160) == (sizeof(void*) == 4 ? 0xa4 : 312), "Main l
 FUN_0086c160::FUN_0086c160(void* window, void* instance)
     : arg1(window), arg2(instance), thread(GetCurrentThreadId()) {
     FnvStartup::SetMainTarget(FnvStartup::MainTarget::RenderedMenu, nullptr);
-    acc88 = new BSShaderAccumulator(99, 1, 759);
-    acc8c = new BSShaderAccumulator(99, 1, 759);
+    acc88 = new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
+    acc8c = new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
     acc8c.m_pObject->eRenderMode = 12;
     acc8c.m_pObject->b1stPerson = true;
-    acc90 = new BSShaderAccumulator(99, 1, 759);
+    acc90 = new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
     acc90.m_pObject->eRenderMode = 12;
     acc90.m_pObject->b1stPerson = true;
-    acc94 = new BSShaderAccumulator(100, 1, 4);
+    acc94 = new BSShaderAccumulator(BSShaderManager::BRCM_NO_GROUPS, 1, 4);
     acc94.m_pObject->eRenderMode = 13;
-    acc98 = new BSShaderAccumulator(99, 1, 759);
+    acc98 = new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759);
     camera = new NiCamera();
     if (*::g_011c3ea4.Int() > 1)
         queues.Start();

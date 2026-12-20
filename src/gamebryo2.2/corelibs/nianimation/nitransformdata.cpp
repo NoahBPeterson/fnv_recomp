@@ -16,6 +16,7 @@
 #include "../../../../include/NiSingleInterpController.h"
 #include "../../../../include/NiTimeController.h"
 #include "../../../../include/NiTransformData.h"
+#include "fnv_animation_keys.h"
 #include "../../../../include/TESDataHandler.h"
 #include "../../../../include/TESObjectCELL.h"
 
@@ -32,8 +33,6 @@ class TransformDataOperations : public NiTransformData
 public:
     TransformDataOperations() throw();
     void DestroyTransformData();
-    void SetPositionKeyStorage(PositionKeyInterpolator*, unsigned int, NiAnimationKey::KeyType);
-    void SetScaleKeyStorage(TimedAnimationKey*, unsigned int, NiAnimationKey::KeyType);
     void AppendTransformKeyCounts(void*);
     void RestrictKeyRange(float, float);
     bool CompareTransformData(NiObject*);
@@ -77,7 +76,7 @@ void NiTransformData::ReplaceRotAnim(TimedRotationKey* pkKeys, unsigned int uiNu
     if (oldKeys)
     {
         if (m_eRotationKeyType == NiAnimationKey::EULERKEY)
-            oldKeys->ClearFloatKeys();
+            reinterpret_cast<FnvKeys::EulerKey*>(oldKeys)->ClearFloatKeys();
         DAT_011f38d0[m_eRotationKeyType](oldKeys);
     }
     if (pkKeys && uiNumKeys)
@@ -183,7 +182,7 @@ void TransformDataOperations::DestroyTransformData()
     if (pkRotKeys)
     {
         if (m_eRotationKeyType == NiAnimationKey::EULERKEY)
-            pkRotKeys->ClearFloatKeys();
+            reinterpret_cast<FnvKeys::EulerKey*>(pkRotKeys)->ClearFloatKeys();
         DAT_011f38d0[m_eRotationKeyType](pkRotKeys);
     }
     PositionKeyInterpolator* pkPosKeys = m_pkPositionKeys;
@@ -262,32 +261,21 @@ NiTransformData* CreateTransformData()
     return new TransformDataOperations;
 }
 
-// Iterates three slots, deletes each non-null key via the function at DAT_011f38a0 indexed by the slot's index, then zeroes the key, index and count fields.
 // @fnv 0x00a29ad0
-// pdb: NiEulerRotKey::CleanUp | NiEulerRotKey.obj | retail, object-file run extension, low
-// pdb locals: i, pfnDeleteFunc
-void TimedRotationKey::ClearFloatKeys()
+void FnvKeys::EulerKey::ClearFloatKeys()
 {
-    int* p = (int*)((char*)this + 0x30);
-    for (int i = 0; i < 3; ++i)
-    {
-        int key = *p;
-        if (key != 0)
-        {
-            int iDeleteFuncIndex = *(p - 4);
-            NiFloatKeyDeleteFunction pDeleteFunc = DAT_011f38a0[iDeleteFuncIndex];
-            pDeleteFunc((TimedAnimationKey*)key);
-        }
-        *p = 0;
-        *(p - 7) = 0;
-        *(p - 4) = 0;
-        ++p;
+    constexpr FnvKeys::View<void (__cdecl*)(void*)> release{FnvKeys::Delete, 0};
+    for (unsigned i = 0; i < 3; ++i) {
+        if (keys[i])
+            release[types[i]](keys[i]);
+        keys[i] = nullptr;
+        counts[i] = types[i] = 0;
     }
 }
 
 // Stores a1, a2 and a3 into fields at offsets 0x24, 0xa and 0x14, plus a byte from a3, or clears them when a1 or a2 is null.
 // @fnv 0x00a4e0b0
-void TransformDataOperations::SetPositionKeyStorage(PositionKeyInterpolator* keys, unsigned int count,
+void NiTransformData::SetPositionKeyStorage(PositionKeyInterpolator* keys, unsigned int count,
                                                     NiAnimationKey::KeyType type)
 {
     if (keys && count)
@@ -307,7 +295,7 @@ void TransformDataOperations::SetPositionKeyStorage(PositionKeyInterpolator* key
 }
 
 // @fnv 0x00a4e0f0
-void TransformDataOperations::SetScaleKeyStorage(TimedAnimationKey* keys, unsigned int count,
+void NiTransformData::SetScaleKeyStorage(TimedAnimationKey* keys, unsigned int count,
                                                  NiAnimationKey::KeyType type)
 {
     if (keys && count)
@@ -355,37 +343,34 @@ void TransformDataOperations::AppendTransformKeyCounts(void* pStrings)
     apViewerStrings->AddInline(NiGetViewerString_00a7d490("m_usNumScaleKeys", m_usNumScaleKeys));
 }
 
-void NiAnimationKey_GuaranteeKeyAtStartAndEnd(unsigned int eContent, NiAnimationKey::KeyType eType, NiAnimationKey*& pkKeys, unsigned int& uiNumKeys,
-                      float fStartTime, float fEndTime);
-
 // @fnv 0x00a4df40
 void TransformDataOperations::RestrictKeyRange(float start, float end)
 {
     unsigned int count;
-    NiAnimationKey* keys;
+    void* keys;
     if (m_usNumRotKeys)
     {
         count = m_usNumRotKeys;
-        keys = reinterpret_cast<NiAnimationKey*>(m_pkRotationKeys);
-        NiAnimationKey_GuaranteeKeyAtStartAndEnd(2, m_eRotationKeyType, keys, count, start, end);
+        keys = m_pkRotationKeys;
+        NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::ROTKEY, m_eRotationKeyType, keys, count, start, end);
         m_usNumRotKeys = static_cast<unsigned short>(count);
-        m_pkRotationKeys = reinterpret_cast<TimedRotationKey*>(keys);
+        m_pkRotationKeys = static_cast<TimedRotationKey*>(keys);
     }
     if (m_usNumPosKeys)
     {
         count = m_usNumPosKeys;
-        keys = reinterpret_cast<NiAnimationKey*>(m_pkPositionKeys);
-        NiAnimationKey_GuaranteeKeyAtStartAndEnd(1, m_ePosType, keys, count, start, end);
+        keys = m_pkPositionKeys;
+        NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::POSKEY, m_ePosType, keys, count, start, end);
         m_usNumPosKeys = static_cast<unsigned short>(count);
-        m_pkPositionKeys = reinterpret_cast<PositionKeyInterpolator*>(keys);
+        m_pkPositionKeys = static_cast<PositionKeyInterpolator*>(keys);
     }
     if (m_usNumScaleKeys)
     {
         count = m_usNumScaleKeys;
-        keys = reinterpret_cast<NiAnimationKey*>(m_pkScaleKeyArray);
-        NiAnimationKey_GuaranteeKeyAtStartAndEnd(0, m_eScaleType, keys, count, start, end);
+        keys = m_pkScaleKeyArray;
+        NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::FLOATKEY, m_eScaleType, keys, count, start, end);
         m_usNumScaleKeys = static_cast<unsigned short>(count);
-        m_pkScaleKeyArray = reinterpret_cast<TimedAnimationKey*>(keys);
+        m_pkScaleKeyArray = static_cast<TimedAnimationKey*>(keys);
     }
 }
 
@@ -439,9 +424,6 @@ bool TransformDataOperations::CompareTransformData(NiObject* pkObject)
     return true;
 }
 
-void __cdecl NiAnimationKey_CopySequence(int eContent, NiAnimationKey::KeyType eType, void* pkOrigKeys, unsigned int uiOrigNumKeys, float fStartTime, float fEndTime, int* pkNewKeys,
-                          int* uiNewNumKeys);
-
 // @fnv 0x00a4e410
 // src: XBOX_RETAIL_PDB 0x00a4e410
 // pdb: NiTransformData::GetSequenceData | NiTransformData.obj | retail, object-file gap fill, high
@@ -454,22 +436,22 @@ void TransformDataOperations::NiTransformData_GetSequenceData(float fStartTime, 
     NiTransformData* pkResult = pkData;
     if (pkResult)
         pkResult->IncRefCount();
-    int iOutA = 0;
-    int iOutB = 0;
+    void* keys = nullptr;
+    unsigned count = 0;
     if (m_usNumRotKeys > 0)
     {
-        NiAnimationKey_CopySequence(2, m_eRotationKeyType, m_pkRotationKeys, m_usNumRotKeys, fStartTime, fEndTime, &iOutA, &iOutB);
-        pkResult->ReplaceRotAnim(reinterpret_cast<TimedRotationKey*>(iOutA), iOutB, m_eRotationKeyType);
+        NiAnimationKey::CopySequence(NiAnimationKey::ROTKEY, m_eRotationKeyType, m_pkRotationKeys, m_usNumRotKeys, fStartTime, fEndTime, keys, count);
+        pkResult->ReplaceRotAnim(static_cast<TimedRotationKey*>(keys), count, m_eRotationKeyType);
     }
     if (m_usNumPosKeys > 0)
     {
-        NiAnimationKey_CopySequence(1, m_ePosType, m_pkPositionKeys, m_usNumPosKeys, fStartTime, fEndTime, &iOutA, &iOutB);
-        pkResult->ReplacePosAnim(reinterpret_cast<PositionKeyInterpolator*>(iOutA), iOutB, m_ePosType);
+        NiAnimationKey::CopySequence(NiAnimationKey::POSKEY, m_ePosType, m_pkPositionKeys, m_usNumPosKeys, fStartTime, fEndTime, keys, count);
+        pkResult->ReplacePosAnim(static_cast<PositionKeyInterpolator*>(keys), count, m_ePosType);
     }
     if (m_usNumScaleKeys > 0)
     {
-        NiAnimationKey_CopySequence(0, m_eScaleType, m_pkScaleKeyArray, m_usNumScaleKeys, fStartTime, fEndTime, &iOutA, &iOutB);
-        pkResult->ReplaceScaleAnim(reinterpret_cast<TimedAnimationKey*>(iOutA), iOutB, m_eScaleType);
+        NiAnimationKey::CopySequence(NiAnimationKey::FLOATKEY, m_eScaleType, m_pkScaleKeyArray, m_usNumScaleKeys, fStartTime, fEndTime, keys, count);
+        pkResult->ReplaceScaleAnim(static_cast<TimedAnimationKey*>(keys), count, m_eScaleType);
     }
     aspTransformData = pkResult;
     if (pkResult)

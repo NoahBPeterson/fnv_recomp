@@ -42,7 +42,7 @@ struct FaderEntry
     bool bUnk08;               // +0x08
     unsigned char pad09[3];
     float fUnk0C;                     // +0x0C
-    BSFadeNode* pFadeNode;            // +0x10
+    NiNode* pFadeNode;                // +0x10
     float fAlpha;                     // +0x14
     NiPointer<NiNode> m_pParentNode;  // +0x18
 };

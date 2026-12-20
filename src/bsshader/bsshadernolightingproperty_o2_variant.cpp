@@ -1,3 +1,5 @@
+#include "../../include/NiAVObject.h"
+#include "../../include/NiProperty.h"
 
 // src/bsshader/bsshadernolightingproperty_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/bsshader/bsshadernolightingproperty.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
@@ -72,7 +74,6 @@ struct S_00b6fa40_Obj
     S_00b6fa40_Obj** unka0;
     short unka4;
     unsigned short unka6;
-    S_00b6fa40_Prop* FUN_00a59d30(int mode);
 };
 
 static inline int IsLighting(S_00b6fa40_Prop* p)
@@ -93,7 +94,7 @@ void __cdecl BSShaderNoLightingProperty_SetFalloffRecurse(S_00b6fa40_Obj* apObje
         return;
     if (apObject->v7())
     {
-        S_00b6fa40_Prop* p = apObject->FUN_00a59d30(3);
+        S_00b6fa40_Prop* p = reinterpret_cast<S_00b6fa40_Prop*>(reinterpret_cast<NiAVObject*>(apObject)->GetProperty(NiProperty::SHADE));
         if (!IsLighting(p))
             return;
         if (*aFalloffData != -1.0f)

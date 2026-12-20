@@ -26,7 +26,6 @@ public:
     bool QueuedFileEntry_GetDescription(char* apDescription, unsigned int aiBufferSize, const char* apFileEntryTypeDescription);
     bool GetTreeModelDescription(char* apDescription, unsigned int aiBufferSize);
     bool GrassLoadTask_GetDescription(char* apDescription, unsigned int aiBufferSize);
-    bool QueuedTexture_GetDescription(char* apDescription, unsigned int aiBufferSize);
     bool QueuedKF_GetDescription(char* apDescription, unsigned int aiBufferSize);
     bool QueuedModel_GetDescription(char* apDescription, unsigned int aiBufferSize);
     void QueueTreeModelLoad();

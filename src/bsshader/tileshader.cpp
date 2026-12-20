@@ -1,3 +1,4 @@
+#include "NiShaderRTTI.h"
 #include "../../include/RendererAspect.h"
 // Distinct original implementations share reconstructed identifiers.
 // Keep each matched body under its own address-qualified name.
@@ -101,13 +102,12 @@ void __thiscall FUN_00bca500_shell::TileShader_InitPass(void* auiCurrentPass)
     DAT_0126f74c = *reinterpret_cast<NiD3DPass**>(reinterpret_cast<char*>(this) + 0x6c);
 }
 
-extern "C" void* TileShader_ms_RTTI; // src: XBOX_RETAIL_PDB 0x012021b8 (old: g_012021b8)
 
 // @fnv 0x00bca6b0
 // src: XBOX_PDB 0x00bca6b0
-void* __cdecl TileShader_GetRTTI()
+const NiRTTI* __cdecl TileShader_GetRTTI()
 {
-    return &TileShader_ms_RTTI;
+    return &NiShaderTypes::TileShader;
 }
 
 // Sets byte at offset 8 of the objects at thisptr+0x84/0x88/0x8c based on whether a3 equals 0x24d, then calls vtable slot 0x24 on the object at thisptr+0x34.
@@ -375,18 +375,18 @@ void FUN_00bca0d0_shell::TileShader_LoadVertexShaders()
 }
 
 
-struct FUN_00bca6c0_shell : NiShader
+struct FUN_00bca6c0_shell : BSShader
 {
     bool TileShader_Initialize();
 };
-// Calls NiShader::Initialize, then releases three pairs of reference-counted objects and a NiD3DPass, clearing each pointer and returning true.
+// The PC calls BSShader::Initialize even when its result is not consumed.
 // @fnv 0x00bca6c0
 // src: XBOX_PDB 0x00bca6c0
 // pdb: TileShader::Initialize | TileShader.obj | retail, upstream name already matches, high
 // pdb locals: i
 bool FUN_00bca6c0_shell::TileShader_Initialize()
 {
-    NiShader::Initialize();
+    BSShader::Initialize();
     for (int i = 0; i < 3; ++i)
     {
         void* pObject = *(void**)((char*)this + 0x70 + i * 4);

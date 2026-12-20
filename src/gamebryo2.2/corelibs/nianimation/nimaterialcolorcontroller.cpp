@@ -76,15 +76,6 @@ void __stdcall NiMaterialColorController_GetViewerStrings(StrArr* pkStrings)
 }
 }  // namespace fnv_00a4b880
 
-extern "C" void* BSClearZNode_ms_RTTI; // src: XBOX_RETAIL_PDB 0x01201f74 (old: g_01201f74)
-
-// @fnv 0x00bc29d0
-// src: XBOX_PDB 0x00bc29d0
-void* __cdecl BSClearZNode_GetRTTI()
-{
-    return &BSClearZNode_ms_RTTI;
-}
-
 extern unsigned int DAT_011f4998;
 extern unsigned int DAT_011f499c;
 extern unsigned int DAT_011f49a0;
@@ -384,54 +375,5 @@ void __fastcall LoadMaterialColor(NiMaterialColorController* self, void*, NiStre
         stream->ResetStreamState();
 }
 
-extern float DAT_010ba600;
-extern int DAT_010ba608;
-struct FUN_00bc2980 : NiNode
-{
-    unsigned char m_ac;
-    unsigned char m_ad;
-    float m_b0;
-    float m_b4;
-    FUN_00bc2980();
-};
-// Constructs a NiNode-derived object, sets m_b4 to 100.0f, m_b0 to DAT_010ba600, m_ad and m_ac to 0, and sets the vtable pointer to DAT_010ba608.
-// @fnv 0x00bc2980
-// pdb: BSClearZNode::BSClearZNode | BSClearZNode.obj | debug, call graph, medium
-FUN_00bc2980::FUN_00bc2980() : NiNode(0)
-{
-    m_b4 = 100.0f;
-    *(void**)this = (void*)&DAT_010ba608;
-    m_b0 = DAT_010ba600;
-    m_ad = 0;
-    m_ac = 0;
-}
-
-void __cdecl NiNode_GetViewerStrings();
-
-// @fnv 0x00bc29c0
-// src: XBOX_PDB 0x00bc29c0
-// pdb: BSClearZNode::GetViewerStrings | BSClearZNode.obj | debug, upstream name already matches, high
-// pdb params: pkStrings
-void __cdecl BSClearZNode_GetViewerStrings()
-{
-    NiNode_GetViewerStrings();
-}
-
-extern void __fastcall UpdateFields_00c5faa0(NiMaterialColorController*);
-extern "C" void __cdecl __Dummy_00b6fef0(NiMaterialColorController*, int);
-
-// Resets the node fields, runs base destruction, and optionally frees the object.
-// @fnv 0x00bc29e0
-NiMaterialColorController* __thiscall NiMaterialColorController::Destroy(int aiFlags)
-{
-    ((float*)this)[0x2d] = 100.0f;
-    ((float*)this)[0x2c] = DAT_010ba600;
-    ((void**)this)[0] = &DAT_010ba608;
-    ((unsigned char*)this)[0xad] = 0;
-    ((unsigned char*)this)[0xac] = 0;
-    UpdateFields_00c5faa0(this);
-    if (aiFlags & 1)
-        __Dummy_00b6fef0(this, 0xb8);
-    return this;
-}
+// 0x00bc2980-0x00bc2a2c are BSClearZNode methods in fnv_native_tes_world_scene.inl.
 

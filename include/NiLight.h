@@ -10,20 +10,17 @@ class NiLight : public NiDynamicEffect
   public:
     NiLight();
     virtual ~NiLight();
-    virtual void DeleteThis();
+    bool RegisterStreamables(NiStream& stream) override;
     virtual const NiRTTI* GetRTTI() const;
     virtual void LoadBinary(NiStream& stream);
     virtual void LinkObject(NiStream& stream);
     virtual void SaveBinary(NiStream& stream);
     virtual bool IsEqual(NiObject* object) const;
 
-    void DestroyMembers();
-    void* Destroy(unsigned int flags);
-    void AppendEffectProperties(StrArr* pStrings);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
     void IncRefCount();
     void DecRefCount();
-    bool IsKindOfType(const NiRTTI* type) const;
     void CopyMemberData(NiLight* light, CloningProcess& process);
 
     float m_fDimmer;
@@ -32,3 +29,8 @@ class NiLight : public NiDynamicEffect
     NiColor m_kSpec;
     void* m_pMaterialData;
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiLight) == 0xf0 && offsetof(NiLight, m_fDimmer) == 0xc4 &&
+              offsetof(NiLight, m_pMaterialData) == 0xec, "PC light layout");
+#endif

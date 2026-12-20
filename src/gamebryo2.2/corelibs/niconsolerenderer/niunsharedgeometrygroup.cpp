@@ -5,6 +5,8 @@
 #include "../../../../include/NiGeometryGroup.h"
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiUnsharedGeometryGroup.h"
+#include <d3d9.h>
+#include <new>
 
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
@@ -29,30 +31,19 @@ void* __thiscall NiUnsharedGeometryGroup::Destroy(unsigned int flags)
     return pThis;
 }
 
-struct Direct3DDeviceInterface;
-struct NiScreenTexture;
-struct NiSkinInstance;
+#include "../../../../include/NiScreenTexture.h"
 
-__forceinline void* __cdecl operator new(unsigned int, void* p)
-{
-    return p;
-}
-struct S
-{
-    void __thiscall CreateScreenTextureBufferData(NiScreenTexture* pkScreenTexture);
-    void __thiscall NiGeometryGroup_AddObject(NiGeometryBufferData* pkBuffData);
-};
 // @fnv 0x00e94de0
-void __thiscall S::CreateScreenTextureBufferData(NiScreenTexture* pkScreenTexture)
+void NiUnsharedGeometryGroup::CreateScreenTextureBufferData(NiScreenTexture* pkScreenTexture)
 {
-    if (*(int*)((char*)pkScreenTexture + 0x1c) == 0)
+    if (!pkScreenTexture->m_pkBuffData)
     {
-        void* pMemory = g_memoryManager.Allocate(0x54);
-        NiGeometryBufferData* pkBuffData = pMemory ? new (pMemory) NiGeometryBufferData() : 0;
+        void* pMemory = g_memoryManager.Allocate(sizeof(NiGeometryBufferData));
+        auto* pkBuffData = pMemory ? ::new (pMemory) NiGeometryBufferData : nullptr;
         pkBuffData->m_eRequestType = 4;
-        *(NiGeometryBufferData**)((char*)pkScreenTexture + 0x1c) = pkBuffData;
+        pkScreenTexture->m_pkBuffData = pkBuffData;
         pkBuffData->m_uiValue1 = 0x01400000u;
-        NiGeometryGroup_AddObject(pkBuffData);
+        AddObject(pkBuffData);
     }
 }
 
@@ -68,22 +59,19 @@ struct FakeVB
 // pdb: NiUnsharedGeometryGroup::ReleaseChip | NiUnsharedGeometryGroup.obj | retail, upstream name already matches, high
 // pdb params: pkBuffData, uiStream
 // pdb locals: pkChip
-void __stdcall NiUnsharedGeometryGroup_ReleaseChip(NiGeometryBufferData* pkBuffData, unsigned int uiStream)
+void NiUnsharedGeometryGroup::ReleaseChip(NiGeometryBufferData* data, unsigned int stream)
 {
-    NiVBChip* pkChip;
-    if (uiStream < pkBuffData->m_uiRegisterStreamCount)
-    {
-        pkChip = pkBuffData->m_ppkVertexBuffers[uiStream];
-        if (pkChip)
-        {
-            if (*(FakeVB**)((char*)pkChip + 8))
-                ((FakeVB*)*(void**)((char*)pkChip + 8))->Release();
-            if (uiStream < pkBuffData->m_uiRegisterStreamCount)
-                pkBuffData->m_ppkVertexBuffers[uiStream] = 0;
-            *(void**)((char*)pkChip + 8) = 0;
-            _delete(pkChip, 0x20);
-        }
-    }
+    if (stream >= data->m_uiRegisterStreamCount || !data->m_ppkVertexBuffers)
+        return;
+    NiVBChip* chip = data->m_ppkVertexBuffers[stream];
+    if (!chip)
+        return;
+    if (chip->m_pkVB)
+        chip->m_pkVB->Release();
+    if (stream < data->m_uiRegisterStreamCount)
+        data->m_ppkVertexBuffers[stream] = nullptr;
+    chip->m_pkVB = nullptr;
+    delete chip;
 }
 
 void* _fnv_zlib_memset(void*, int, unsigned int);
@@ -159,7 +147,6 @@ void __cdecl _delete(void*, unsigned int);
 struct Direct3DDeviceInterface;
 struct NiScreenTexture;
 struct NiSkinInstance;
-void __stdcall NiUnsharedGeometryGroup_ReleaseChip(NiGeometryBufferData* pkBuffData, unsigned int uiStream);
 void* _fnv_zlib_memset(void*, int, unsigned int);
 struct BufEntry
 {
@@ -312,99 +299,38 @@ void BufferManager::ClearBuffers()
     }
 }
 
-struct IDirect3DVertexBuffer9_E94;
-struct IDirect3DDevice9_E94
-{
-    virtual long __stdcall QueryInterface(void*, void**);
-    virtual unsigned long __stdcall AddRef();
-    virtual unsigned long __stdcall Release();
-    virtual long __stdcall TestCooperativeLevel();
-    virtual unsigned int __stdcall GetAvailableTextureMem();
-    virtual long __stdcall EvictManagedResources();
-    virtual long __stdcall GetDirect3D(void**);
-    virtual long __stdcall GetDeviceCaps(void*);
-    virtual long __stdcall GetDisplayMode(unsigned int, void*);
-    virtual long __stdcall GetCreationParameters(void*);
-    virtual long __stdcall SetCursorProperties(unsigned int, unsigned int, void*);
-    virtual void __stdcall SetCursorPosition(int, int, unsigned long);
-    virtual int __stdcall ShowCursor(int);
-    virtual long __stdcall CreateAdditionalSwapChain(void*, void**);
-    virtual long __stdcall GetSwapChain(unsigned int, void**);
-    virtual unsigned int __stdcall GetNumberOfSwapChains();
-    virtual long __stdcall Reset(void*);
-    virtual long __stdcall Present(const void*, const void*, void*, const void*);
-    virtual long __stdcall GetBackBuffer(unsigned int, unsigned int, int, void**);
-    virtual long __stdcall GetRasterStatus(unsigned int, void*);
-    virtual long __stdcall SetDialogBoxMode(int);
-    virtual void __stdcall SetGammaRamp(unsigned int, unsigned long, const void*);
-    virtual void __stdcall GetGammaRamp(unsigned int, void*);
-    virtual long __stdcall CreateTexture(unsigned int, unsigned int, unsigned int, unsigned long, int, int, void**,
-                                         void**);
-    virtual long __stdcall CreateVolumeTexture(unsigned int, unsigned int, unsigned int, unsigned int, unsigned long,
-                                               int, int, void**, void**);
-    virtual long __stdcall CreateCubeTexture(unsigned int, unsigned int, unsigned long, int, int, void**, void**);
-    virtual long __stdcall CreateVertexBuffer(unsigned int Length, unsigned long Usage, unsigned long FVF, int Pool,
-                                              IDirect3DVertexBuffer9_E94** ppVB, void** pSharedHandle);
-};
 extern bool DAT_0126f0d0;
-class NiVBBlock;
-class NiVBDynamicSet;
-// NiVBChip.h is not available yet; retain the 0x20-byte chip layout used by the vertex-buffer allocation.
-// pdb: class NiVBChip, size 0x20, 9 members
-class NiVBChip : public NiMemObject
-{
-  public:
-    NiVBChip()
-    {
-        m_uiIndex = 0;
-        m_pkBlock = 0;
-        m_pkVB = 0;
-        m_uiOffset = 0;
-        m_uiSize = 0;
-        m_uiLockFlags = 0;
-        m_pkNextChip = 0;
-        m_pkPrevChip = 0;
-    }
-    unsigned int m_uiIndex;
-    union
-    {
-        NiVBBlock* m_pkBlock;
-        NiVBDynamicSet* m_pkDynamicSet;
-    };
-    IDirect3DVertexBuffer9_E94* m_pkVB;
-    unsigned int m_uiOffset;
-    unsigned int m_uiLockFlags;
-    unsigned int m_uiSize;
-    NiVBChip* m_pkNextChip;
-    NiVBChip* m_pkPrevChip;
-};
-// The shared unshared-group header does not declare this method; retain it as an ABI-compatible helper.
 // Creates a D3D vertex buffer sized for the stream and returns a new NiVBChip wrapping it with the given size and owning stream.
 // @fnv 0x00e94e30
 // src: XBOX_PDB 0x00e94e30
 // pdb: NiUnsharedGeometryGroup::CreateChip | NiUnsharedGeometryGroup.obj | retail, upstream name already matches, high
 // pdb params: pkBuffData, uiStream
 // pdb locals: uiUsage, pkVB, uiBufferSize, eResult, pkChip
-NiVBChip* __fastcall NiUnsharedGeometryGroup_CreateChip(NiUnsharedGeometryGroup* pkGroup, void*, NiGeometryBufferData* pkBuffData, unsigned int uiStream)
+NiVBChip* NiUnsharedGeometryGroup::CreateChip(NiGeometryBufferData* data, unsigned int stream)
 {
-    unsigned int uiVertexCount = pkBuffData->m_uiVertexDataSize;
-    unsigned int uiVBSize = (uiStream < pkBuffData->m_uiRegisterStreamCount ? pkBuffData->m_puiVertexStrides[uiStream] : 0) * uiVertexCount;
-    unsigned int uiUsage = 0x8;
-    if (pkBuffData->m_bIsInitialized)
-        uiUsage = 0x8 | 0x10;
-    IDirect3DVertexBuffer9_E94* pkVB;
-    static_cast<IDirect3DDevice9_E94*>(pkGroup->m_pkD3DDevice)->CreateVertexBuffer(uiVBSize, uiUsage, pkBuffData->m_uiGroupIndex, DAT_0126f0d0 ? 0 : 1, &pkVB,
-                                          0);
-    IDirect3DVertexBuffer9_E94* pkNewVB = pkVB;
-    NiVBChip* pkChip = new NiVBChip;
-    if (pkChip)
+    if (stream >= data->m_uiRegisterStreamCount || !data->m_puiVertexStrides || !m_pkD3DDevice)
+        return nullptr;
+    const unsigned int stride = data->m_puiVertexStrides[stream];
+    if (!stride || data->m_uiVertexDataSize > ~0u / stride)
+        return nullptr;
+    const unsigned int bytes = stride * data->m_uiVertexDataSize;
+    const unsigned int usage = data->m_bIsInitialized ? 0x18u : 0x08u;
+    IDirect3DVertexBuffer9* buffer = nullptr;
+    auto* device = static_cast<IDirect3DDevice9*>(m_pkD3DDevice);
+    if (FAILED(device->CreateVertexBuffer(bytes, usage, data->m_uiGroupIndex,
+        DAT_0126f0d0 ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED, &buffer, nullptr)) || !buffer)
+        return nullptr;
+    NiVBChip* chip;
+    try
     {
-        pkChip->m_pkVB = pkNewVB;
-        pkChip->m_uiSize = uiVBSize;
-        pkChip->m_uiIndex = 0;
-        pkChip->m_pkBlock = 0;
-        pkChip->m_uiOffset = 0;
-        pkChip->m_uiLockFlags = 0;
+        chip = new NiVBChip;
     }
-    return pkChip;
+    catch (const std::bad_alloc&)
+    {
+        buffer->Release();
+        return nullptr;
+    }
+    chip->m_pkVB = buffer;
+    chip->m_uiSize = bytes;
+    return chip;
 }

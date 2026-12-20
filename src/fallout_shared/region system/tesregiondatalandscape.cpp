@@ -6,6 +6,7 @@ void __cdecl operator delete(void*);
 #include "../../../include/NiFixedString.h"
 #include "../../../include/NiTexturingProperty.h"
 #include "../../../include/NiPixelData.h"
+#include "../../../include/BSShaderTextureDefaults.h"
 
 #include "../../../include/BSStringT.h"
 
@@ -167,13 +168,6 @@ bool __thiscall LandscapeOperations::SetTextureName(const Flt& aCanopyShadowText
     return false;
 }
 
-extern const NiPixelFormat gNiPoint3StartupSrc;
-struct TextureFormatPreferences
-{
-    int m_iWordAt00;
-    int m_iWordAt04;
-    int m_8;
-};
 extern GO g_011c7f0c;
 float RandomFloat(float, float);
 // Creates a 64x64 random RGBA NiPixelData, wraps it in a texturing property named DefaultFullMaskTextureProp, caches it in g_011c7f0c and returns it.
@@ -186,12 +180,12 @@ NiTexturingProperty* TESRegionDataLandscape_GetDefaultFullMaskTextureProp()
     NiPixelData* ppixeldata;
     unsigned char* ppixels;
     unsigned int iy;
-    TextureFormatPreferences myPrefs;
+    using Prefs = NiTexture::TextureFormatPreferences;
     unsigned int ix;
     if ((NiTexturingProperty*)g_011c7f0c)
         return g_011c7f0c;
-    ppixeldata = new NiPixelData(64, 64, &gNiPoint3StartupSrc, 1, 1);
-    ppixels = ppixeldata->NiPixelData_GetPixels(0, 0);
+    ppixeldata = new NiPixelData(64, 64, gNiPoint3StartupSrc, 1, 1);
+    ppixels = ppixeldata->GetPixels(0, 0);
     for (iy = 0; iy < 64; iy++)
     {
         for (ix = 0; ix < 64; ix++)
@@ -202,10 +196,10 @@ NiTexturingProperty* TESRegionDataLandscape_GetDefaultFullMaskTextureProp()
             ppixels[(iy * 64 + ix) * 4 + 3] = (unsigned char)RandomFloat(0, 255.0f);
         }
     }
-    ppixeldata->AddString();
-    InitIntArray((int*)&myPrefs);
+    ++ppixeldata->m_uiRevID;
+    const Prefs myPrefs{Prefs::PIX_DEFAULT, Prefs::ALPHA_DEFAULT, Prefs::MIP_DEFAULT};
     g_011c7f0c = new NiTexturingProperty(ppixeldata, NiFixedString("DefaultFullMaskTextureProp"), myPrefs);
-    ((NiTexturingProperty*)g_011c7f0c)->SetBaseMapClampMode(0);
+    ((NiTexturingProperty*)g_011c7f0c)->SetBaseMapClampMode(NiTexturingProperty::CLAMP_S_CLAMP_T);
     return g_011c7f0c;
 }
 

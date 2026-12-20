@@ -49,3 +49,5 @@ public:
     bool m_bManualShaderManagement; // src: XBOX_RETAIL_PDB +0x14 (old: m_bManual)
     unsigned char unk15[3];
 };
+
+NiSingleShaderMaterial* __cdecl FindOrCreateShaderEntry(const char* name, bool createShader);

@@ -1,106 +1,46 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../include/BGSTerrainChunkLoadTask.h"
-#include "../../../include/NiGeometry.h"
-#include "../../../include/NiGeometryData.h"
-#include "../../../include/QueuedFile.h"
-#include "../../../include/QueuedFileEntry.h"
-#include "../../../include/Setting.h"
+#include "../../../include/AutoMemContext.h"
+#include "../../../include/MEM_CONTEXT.h"
+#include "../../../include/BSStream.h"
+#include "../../../include/BSSegmentedTriShape.h"
+#include "../../../include/NiNode.h"
+#include "fnv_setting_globals.h"
 
-// Context variant for the terrain chunk load task.
-struct AutoMemX
+// PC 006FBD00 uses occupied count to gate each water child, but indexes
+// the original slots. Separate top-level objects do not use the water gates.
+static void RetainTerrainObjects(NiStream& stream, BGSTerrainChunkLoadTask& task)
 {
-    int m;
-    AutoMemX(int memContext, int overridable, const char* f, int aiLine);
-    ~AutoMemX();
-};
-struct Q28
-{
-    virtual void v0(), v1(), v2(), v3(), v4(), v5(), v6(), v7(), v8(), v9();
-    virtual struct TaskX* F28();
-};
-struct TaskX
-{
-    int GetFlagOrValue();
-};
-struct Obj18
-{
-    virtual void v0(), v1(), v2(), v3(), v4(), v5();
-    virtual void* F18();
-};
-struct NodeX
-{
-    unsigned NiNode_GetChildCount();
-    Obj18* FUN_0043b4a0(unsigned i);
-};
-struct RootX
-{
-    virtual void v0(), v1(), v2();
-    virtual int Fc();
-};
-struct PN
-{
-    void* p;
-    NodeX* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(void* q);
-};
-struct PQ
-{
-    void* p;
-    Q28* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(void* q);
-};
-struct PV
-{
-    void* p;
-    void FUN_0066b0d0(void* q);
-};
-struct StreamX
-{
-    char buf[0x5cc];
-    StreamX();
-    ~StreamX();
-    bool BSStream_Load(int apFileName);
-    RootX* NiStream_GetObjectAt(unsigned i);
-    unsigned NiStream_GetObjectCount();
-};
-extern Setting g_kTerrainChunkSetting;
+    NiAVObject* object = stream.GetObjectAt(0);
+    if (NiNode* node = object->IsSceneNode())
+    {
+        task.root = object;
+        task.terrain = node->GetAt(0u);
+        if (node->NiNode_GetChildCount() > 1 && g_011c7adc.GetBoolValue())
+        {
+            task.water = node->GetAt(1u)->IsGeometry();
+            if (BSSegmentedTriShape* shape = task.water->IsSegmentedTriShape())
+                if (shape->GetSegmentCount() == 3)
+                    task.water = nullptr;
+        }
+        if (node->NiNode_GetChildCount() > 2 && g_011c7adc.GetBoolValue())
+            task.reflectiveWater = node->GetAt(2u)->IsGeometry();
+    }
+    else
+    {
+        task.terrain = object;
+        if (stream.GetObjectCount() > 1)
+            task.water = stream.GetObjectAt(1);
+    }
+}
 
 // @fnv 0x006fbd00
-// pdb: BGSTerrainChunkLoadTask::Run | BGSTerrainChunk.obj | retail, upstream name already matches, high
-// pdb locals: pfile, tempMemContext, stream, pobj
 void BGSTerrainChunkLoadTask::Run()
 {
-    AutoMemX kMemVal(
-        0x23, 1, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Distant Terrain System\\BGSTerrainChunk.cpp",
-        0x298);
-    BSFile* iFile = GetFile(0, 1);
-    StreamX kStreamVal;
-    // Preserve the original call's extra file argument and integer result ABI.
-    if (kStreamVal.BSStream_Load(
-            (this->*reinterpret_cast<int (QueuedFileEntry::*)(BSFile*)>(&QueuedFileEntry::GetFileName))(iFile)))
-    {
-        RootX* pkRoot = kStreamVal.NiStream_GetObjectAt(0);
-        if (pkRoot->Fc())
-        {
-            reinterpret_cast<PN&>(unk54).FUN_0066b0d0(kStreamVal.NiStream_GetObjectAt(0));
-            reinterpret_cast<PV&>(unk48).FUN_0066b0d0(
-                reinterpret_cast<PN&>(unk54).Modelloader_GetReferencedThis()->FUN_0043b4a0(0));
-            if (reinterpret_cast<PN&>(unk54).Modelloader_GetReferencedThis()->NiNode_GetChildCount() > 1 && *g_kTerrainChunkSetting.Bool())
-            {
-                reinterpret_cast<PQ&>(unk4c).FUN_0066b0d0(
-                    reinterpret_cast<PN&>(unk54).Modelloader_GetReferencedThis()->FUN_0043b4a0(1)->F18());
-                if (reinterpret_cast<PQ&>(unk4c).Modelloader_GetReferencedThis()->F28() &&
-                    reinterpret_cast<PQ&>(unk4c).Modelloader_GetReferencedThis()->F28()->GetFlagOrValue() == 3)
-                    reinterpret_cast<PQ&>(unk4c).FUN_0066b0d0(0);
-            }
-            if (reinterpret_cast<PN&>(unk54).Modelloader_GetReferencedThis()->NiNode_GetChildCount() > 2 && *g_kTerrainChunkSetting.Bool())
-                reinterpret_cast<PV&>(unk50).FUN_0066b0d0(
-                    reinterpret_cast<PN&>(unk54).Modelloader_GetReferencedThis()->FUN_0043b4a0(2)->F18());
-        }
-        else
-        {
-            reinterpret_cast<PV&>(unk48).FUN_0066b0d0(kStreamVal.NiStream_GetObjectAt(0));
-            if (kStreamVal.NiStream_GetObjectCount() > 1)
-                reinterpret_cast<PQ&>(unk4c).FUN_0066b0d0(kStreamVal.NiStream_GetObjectAt(1));
-        }
-    }
+    AutoMemContext context(MEM_CONTEXT_MEM_CONTEXT_LODLANDSCAPE, true,
+        "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Distant Terrain System\\BGSTerrainChunk.cpp", 0x298);
+    BSFile* file = GetFile(0, 1);
+    BSStream stream;
+    if (stream.BSStream_Load(GetFileName(), file))
+        RetainTerrainObjects(stream, *this);
 }

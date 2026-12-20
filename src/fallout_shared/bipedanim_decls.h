@@ -205,18 +205,7 @@ template <class T> struct vector
 #include "../../include/NiMemObject.h"
 class NiTimeController;
 class InventoryChanges;
-// pdb: class ModelLoader, size 0x30 (here 0x1), 12 members
-class ModelLoader
-{
-  public:
-    void CallContainedObject();
-    void ModelLoader_UnlockModelMap();
-    void QueueModelFilePath(const char*, IO_TASK_PRIORITY, QueuedFile*);
-    void ProcessModelRequest(TESModel*, IO_TASK_PRIORITY, QueuedFile*, int, bool, bool, bool);
-    void QueueFile(const char*, IO_TASK_PRIORITY, QueuedFile*, int, bool, bool, bool);
-    void ModelLoader_ReleaseFile(const char*);
-    NiNode* LoadFile(const char*, int, bool, bool, bool, bool);
-};
+#include "../../include/ModelLoader.h"
 
 class INISettingCollection;
 
@@ -276,7 +265,6 @@ class BipedAnim
     void UpdateRaceSex(TESRace*, SEX);
 };
 extern PlayerCharacter* g_thePlayer;
-extern ModelLoader* g_modelLoader;
 extern TES* g_TES;
 extern TESSaveLoadGame* g_TESSaveLoadGame;
 extern bool DAT_011c5cb4;
@@ -383,12 +371,6 @@ struct BipedSkinNameMatch
     const char* name;
     BIPED_OBJECT slot;
 };
-struct BipedRenderProperties
-{
-    NiProperty* material;
-    NiProperty* alpha;
-    BSShaderPPLightingProperty* shader;
-};
 struct BipedAttachmentTarget
 {
     NiExtraData* metadata;
@@ -426,13 +408,13 @@ struct BipedSkinBoneMetadata
 };
 struct BipedSkinnedChild
 {
-    NiTriBasedGeom* geom;
+    NiGeometry* geom;
     NiAVObject* child;
     NiSkinInstance* skin;
 };
 struct BipedSkinBoneBinding
 {
-    NiAVObject** boneArray;
+    NiObject* const* boneArray;
     unsigned int count;
     NiAVObject* pBone;
 };

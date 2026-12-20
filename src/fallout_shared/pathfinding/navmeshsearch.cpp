@@ -102,10 +102,10 @@ bool NavMeshSearch::BuildNodePath(const PathingRequest* apRequest, const NavMesh
     (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).m_fCenterX = center.x;
     (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).m_fCenterY = center.y;
     (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).m_fCenterZ = center.z;
-    AStarSearch_NavMeshSearchNode_NavMeshSearchLink_SetMaxFitness(((*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)).FastNavMeshTriLocation_GetLocation() - (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).FastNavMeshTriLocation_GetLocation()).FUN_00457990() * 2.0f);
+    AStarSearch_NavMeshSearchNode_NavMeshSearchLink_SetMaxFitness(((*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)).FastNavMeshTriLocation_GetLocation() - (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).FastNavMeshTriLocation_GetLocation()).ComputeMagnitude() * 2.0f);
     FindOrCreateSearchNode(
         GetKeyForNode_006a94f0((*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)).m_pLocationNavMesh, (*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)).m_usTriangleIdentifier),
-        (*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)), ((*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)).FastNavMeshTriLocation_GetLocation() - (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).FastNavMeshTriLocation_GetLocation()).FUN_00457990());
+        (*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)), ((*reinterpret_cast<NavMeshTriangleReference*>(&StartNode)).FastNavMeshTriLocation_GetLocation() - (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).FastNavMeshTriLocation_GetLocation()).ComputeMagnitude());
     m_pNavMeshInfos = apHighLevelSolution;
     if (m_pNavMeshInfos)
     {
@@ -155,7 +155,7 @@ void NavMeshSearch::SetNodeData(SearchNode* apNode, NavMesh* apNavMesh, unsigned
     data.m_fCenterX = center.x;
     data.m_fCenterY = center.y;
     data.m_fCenterZ = center.z;
-    float distance = (data.FastNavMeshTriLocation_GetLocation() - (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).FastNavMeshTriLocation_GetLocation()).FUN_00457990();
+    float distance = (data.FastNavMeshTriLocation_GetLocation() - (*reinterpret_cast<NavMeshTriangleReference*>(&GoalNode)).FastNavMeshTriLocation_GetLocation()).ComputeMagnitude();
     apNode->FUN_004f5d90(distance * double(0.01f));
 }
 
@@ -710,9 +710,9 @@ bool NavMeshSearchEdges::FindEdgeConnections(const SearchNode* apNode, BSSimpleA
                             float difference7 = nodeDistance3 - goalDistance8;
                             BSWrap(difference7, DAT_0106b648, DAT_0102b3c8);
                             difference7 = std::abs(difference7);
-                            float goalLength7 = goalVector.FUN_00457990();
+                            float goalLength7 = goalVector.ComputeMagnitude();
                             float adjustedTmp = (DAT_0101ff40 - difference7) * goalLength7 / DAT_0101ff40;
-                            float nodeLength_ = nodeVector.FUN_00457990();
+                            float nodeLength_ = nodeVector.ComputeMagnitude();
                             baseDistance7 *= std::abs(nodeLength_ - adjustedTmp) * DAT_0119cdf8;
                         }
                         baseDistance7 += apNode->GetCost();

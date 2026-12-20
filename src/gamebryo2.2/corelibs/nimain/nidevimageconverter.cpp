@@ -1,6 +1,7 @@
 // gamebryo2.2/corelibs/nimain/nidevimageconverter.cpp: image conversion and reader registration (34 functions)
 
 #include "../../../../include/BSShaderLightingProperty.h"
+#include "../../../../include/NiPath.h"
 #include "../../../../include/NiBMPReader.h"
 #include "../../../../include/NiD3DDefaultShader.h"
 #include "../../../../include/NiDevImageConverter.h"
@@ -262,7 +263,7 @@ bool NiDevImageConverter::ConvertMipLevel(NiPixelData& kDest, const NiPixelData&
         else
             return false;
     }
-    else if (sf == SOURCE_FORMAT_RGB)
+    else if (sf == gNiPoint3StartupSrc)
     {
         if (!(dstFormat == 0 || dstFormat == 1))
             return false;
@@ -305,7 +306,7 @@ bool NiDevImageConverter::ConvertMipLevel(NiPixelData& kDest, const NiPixelData&
     {
         if (srcFormat != 0 && srcFormat != 1)
             return false;
-        if (df == SOURCE_FORMAT_RGB)
+        if (df == gNiPoint3StartupSrc)
         {
             if (srcBpp == 16)
             {
@@ -383,7 +384,7 @@ bool NiDevImageConverter::CanConvertPixelFormat(const NiPixelFormat& kSrcFmt, co
         else if (kDestFmt != DAT_011aa210 && kDestFmt != DAT_011aa258)
             return false;
     }
-    else if (kSrcFmt == DAT_011aa2e8 || kSrcFmt == SOURCE_FORMAT_RGB || kSrcFmt.IsField4InRange())
+    else if (kSrcFmt == DAT_011aa2e8 || kSrcFmt == gNiPoint3StartupSrc || kSrcFmt.IsField4InRange())
     {
         if (dstFormat == 0 || dstFormat == 1 || dstFormat == 8 || dstFormat == 9)
         {
@@ -428,7 +429,7 @@ bool NiDevImageConverter::IsSupportedSourceFormat(const NiPixelFormat& kSrcFmt)
 // pdb params: kSrcFmt
 bool NiDevImageConverter::IsSupportedDestinationFormat(const NiPixelFormat& kSrcFmt)
 {
-    if (kSrcFmt == DAT_011aa1c8 || kSrcFmt == DAT_011aa258 || kSrcFmt == SOURCE_FORMAT_RGB)
+    if (kSrcFmt == DAT_011aa1c8 || kSrcFmt == DAT_011aa258 || kSrcFmt == gNiPoint3StartupSrc)
         return true;
     return false;
 }
@@ -449,7 +450,7 @@ void* NiDevImageConverter::SelectPlatformFormat(int ePlatform, void* kFmtPrefs, 
              *(unsigned char*)((char*)kDesiredFmt + 1) == 16) &&
             *(int*)kFmtPrefs == 4)
         {
-            return &gNiPoint3StartupSrc;
+            return const_cast<NiPixelFormat*>(&gNiPoint3StartupSrc); // legacy void* result, read-only descriptor
         }
         return kDesiredFmt;
     case 6:
@@ -921,7 +922,6 @@ void __cdecl NiDevImageConverter_ConvertPAL8To32(unsigned int uiWidth, unsigned 
 }
 
 void strcpy_s(char* dst, unsigned int size, const char* src);
-void _fnv_StandardizeFilePath(char* pcPath);
 
 inline NiImageReader* const& NiDevImageConverter::GetNext(NiTListItem<NiImageReader*>*& pkPos)
 {
@@ -940,7 +940,7 @@ NiPixelData* NiDevImageConverter::ReadImageFile_00a77d10(const char* pcFilename,
     NiTListItem<NiImageReader*>* pkPos = m_kImageReaderList.m_pkHead;
     char acStandardFilename[260];
     strcpy_s(acStandardFilename, 260, pcFilename);
-    _fnv_StandardizeFilePath(acStandardFilename);
+    NiPath_Standardize(acStandardFilename);
     NiFilename kFileName(acStandardFilename);
 
     while (pkPos)
@@ -1486,7 +1486,7 @@ bool NiDevImageConverter::CanReadImageFile(const char* pcFilename)
     char acStandardFilename[0x104];
     NiTListIterator kIter = m_kImageReaderList.m_pkHead;
     FUN_00ec65a6(acStandardFilename, 0x104, pcFilename);
-    _fnv_StandardizeFilePath(acStandardFilename);
+    NiPath_Standardize(acStandardFilename);
     NiFilename kFileName(acStandardFilename);
     while (kIter)
     {
@@ -1510,7 +1510,6 @@ bool NiDevImageConverter::CanReadImageFile(const char* pcFilename)
 
 namespace fnv_00a77bd0 {
 int __cdecl _strcpy_s(char*, unsigned int, const char*);
-void __cdecl _fnv_StandardizeFilePath(char*);
 struct ReaderNode
 {
     ReaderNode* next;
@@ -1536,7 +1535,7 @@ bool NiDevImageConverter::ReadFileWithReader(const char* pcFilename, int& kFmt, 
     fnv_00a77bd0::ReaderNode* node = reinterpret_cast<fnv_00a77bd0::ReaderNode*>(m_kImageReaderList.m_pkHead);
     char acFilePath[260];
     _strcpy_s(acFilePath, 260, pcFilename);
-    fnv_00a77bd0::_fnv_StandardizeFilePath(acFilePath);
+    NiPath_Standardize(acFilePath);
     NiFilename fileNameParts(acFilePath);
     while (node)
     {
@@ -1609,7 +1608,7 @@ NiPixelData* __stdcall NiDevImageConverter_GenerateBumpMap(const NiPixelData& kS
     unsigned level, x, y;
     unsigned char* out;
     const unsigned char *in, *below, *right;
-    if (kSrc.m_kPixelFormat == SOURCE_FORMAT_RGB)
+    if (kSrc.m_kPixelFormat == gNiPoint3StartupSrc)
     {
         dst = ::new (NiPixelData::operator new(sizeof(NiPixelData))) NiPixelData(width, height, DAT_011aa450, levels, 1);
         for (level = 0; level < levels; ++level)
@@ -1795,7 +1794,6 @@ NiPixelData* NiDevImageConverter::GenerateMipmapPyramidFromFiles(const char** pp
     return pkDest;
 }
 
-extern const NiPixelFormat DAT_011aa2a0;
 
 // Generates RGB or RGBA mip levels by averaging pixels from the preceding level.
 // @fnv 0x00a78090
@@ -1810,7 +1808,7 @@ NiPixelData* NiDevImageConverter::GenerateMipmaps(NiPixelData* pkSrc, NiPixelDat
     if (IsSupportedSourceFormat(sourceFormat))
         format = DAT_011aa2e8;
     else if (IsSupportedDestinationFormat(sourceFormat))
-        format = DAT_011aa2a0;
+        format = gNiPoint3StartupSrc;
     else
         return 0;
 
@@ -1899,7 +1897,7 @@ NiPixelData* NiDevImageConverter::GenerateMipmaps(NiPixelData* pkSrc, NiPixelDat
             }
         }
 
-        else if (format.operator==(DAT_011aa2a0))
+        else if (format.operator==(gNiPoint3StartupSrc))
         {
 
             for (unsigned int level = 1; level < levels; ++level)

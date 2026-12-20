@@ -1,3 +1,5 @@
+#include "../../include/NiAVObject.h"
+#include "../../include/NiUpdateData.h"
 #include "../../include/RendererAspect.h"
 
 // src/bsshader/shadowscenenode_od_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/bsshader/shadowscenenode.cpp functions whose prologue its flags cannot
@@ -34,11 +36,6 @@ struct Frustum2180
     float left, right, top, bottom, nearz, farz;
     bool ortho;
     Frustum2180(bool);
-};
-struct Update2180
-{
-    int data[3];
-    void FUN_0043d410(float, bool, bool);
 };
 struct String2180
 {
@@ -129,7 +126,6 @@ struct FUN_00a712f0
     void FUN_00a6faf0(const Frustum2180&);
     void SetLookAt(const NiPoint3&, const NiPoint3&);
     void NiCamera_SetMinNearPlaneDist(float);
-    void NiAVObject_Update(const Update2180&);
     void AssignFixedString(const String2180&);
 };
 struct Target2180
@@ -160,9 +156,8 @@ FUN_00a712f0* Target2180::BlackJackMenu_SetupCamera()
     camera5->FUN_00a6faf0(frustum5);
     camera5->SetLookAt(NiPoint3(0.0f, 0.0f, 1.0f), NiPoint3(0.0f, 0.0f, 1.0f));
     camera5->NiCamera_SetMinNearPlaneDist(1.0f);
-    Update2180 update2;
-    update2.FUN_0043d410(0.0f, false, false);
-    camera5->NiAVObject_Update(update2);
+    NiUpdateData update2(0.0f, false, false);
+    reinterpret_cast<NiAVObject*>(camera5)->Update(update2);
     camera5->AssignFixedString(String2180(&DAT_01070c70));
     return camera5;
 }

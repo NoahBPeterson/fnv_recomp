@@ -1,7 +1,7 @@
 #pragma once
 #include <stddef.h>
 
-class NiStream;
+struct NiStream;
 
 // pdb: class NiColor, size 0xc, 3 members
 class NiColor

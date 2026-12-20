@@ -1,7 +1,18 @@
 #pragma once
 
 class NiVBBlock;
-class VbNode;
+
+// 0x00e94650 uses the threshold at +0x30, past the partial NiVBSet
+// declaration used in renderer records below. Keep that layout unchanged.
+struct VBSet
+{
+    char _00[0x30];
+    unsigned int m_uiThreshold;
+    NiVBBlock* RemoveFirstNodeAtLeast(unsigned int uiSize);
+    NiVBBlock* NiVBSet_CreateBlock(unsigned int uiSize);
+    void InsertSortedNode(NiVBBlock* pkBlock);
+    void* NiVBSet_AllocateChip(unsigned int uiSize, bool bForceNewBlock);
+};
 
 class NiVBSetBlockArray
 {
@@ -27,7 +38,6 @@ public:
 
     void Create(unsigned int key, void* val);
     void Create(unsigned int key, unsigned int val);
-    VbNode* NiVBSet_AllocateChip(unsigned int size, bool flag);
     void RemoveNode(NiVBBlock*);
     void NiVBSet_FreeBlock(NiVBBlock*);
     void FreeChip(unsigned int uiBlockIndex, unsigned int uiChipIndex);

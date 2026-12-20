@@ -1,53 +1,35 @@
 #pragma once
 
 #include "NiObject.h"
+#include "NiPointer.h"
 #include "NiTransform.h"
-#include "GO.h"
 
-class NiSkinPartition;
-class NiPoint3;
 struct SkinBoneData;
-struct SkinMapContext;
-struct SkinBoneContainer;
 
-// pdb: class NiSkinData, size 0x60 (here 0x48), bases: NiObject, 4 members
+// PC 0x48. Before 10.1.0.101 the skin data owns the partition link
+// until NiSkinInstance::PostLinkObject moves it to the instance.
 class NiSkinData : public NiObject
 {
-  public:
-    union
-    {
-        struct
-        {
-            GO m_sp;
-            NiTransform m_kSkinTransform;
-            SkinBoneData* m_pBoneData;
-            unsigned int m_uiBoneCount;
-        };
-        struct
-        {
-            SkinBoneContainer* bones;
-            unsigned int unused;
-            const char* root;
-            const char** names;
-        };
-    };
+public:
+    NiPointer<NiObject> m_sp;
+    NiTransform m_kSkinTransform;
+    SkinBoneData* m_pBoneData;
+    unsigned int m_uiBoneCount;
 
     NiSkinData();
-    virtual ~NiSkinData();
-    virtual const NiRTTI* GetRTTI() const;
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
+    NiSkinData(unsigned count, SkinBoneData* bones, const NiTransform& rootToSkin, NiPoint3* vertices);
+    ~NiSkinData() override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    static const NiRTTI ms_kRTTI;
 
     unsigned int GetBoneCount();
-    bool MapSkinData(SkinMapContext& context);
-    bool Equals(NiSkinData* other);
-    void NiSkinData_LinkObject(void* streamObject);
-    void NiSkinData_LoadBinary(void* streamObject);
-    void NiSkinData_SaveBinary(void* streamObject);
-    void NiSkinData_ComputeBoneBounds(NiPoint3* vertices);
-    void BaseCleanupA();
-    void BaseCleanupB();
+    void FreeBoneVertData();
+    void ComputeBoneBounds(NiPoint3* vertices);
 };
+
+NiObject* NiSkinData_CreateObject();

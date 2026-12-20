@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NiObject.h"
+#include <cstddef>
 
 class NiAVObject;
 class NiUpdateData;
@@ -11,26 +12,33 @@ class NiCollisionObject : public NiObject
   public:
     NiCollisionObject();
     NiCollisionObject(NiAVObject*);
-    NiCollisionObject(void*);
+    ~NiCollisionObject() override = 0;
 
-    virtual void LoadBinary(NiStream&);
-    virtual void LinkObject(NiStream&);
-    virtual bool RegisterStreamables(NiStream&);
-    virtual void SaveBinary(NiStream&);
-    virtual bool IsEqual(NiObject*) const;
-    virtual void GetViewerStrings(NiViewerStringsArray*);
-    virtual void AddViewerStrings(NiViewerStringsArray*);
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+
+    void LoadBinary(NiStream&) override;
+    void LinkObject(NiStream&) override;
+    bool RegisterStreamables(NiStream&) override;
+    void SaveBinary(NiStream&) override;
+    bool IsEqual(NiObject*) const override;
+    void GetViewerStrings(NiViewerStringsArray*) override;
+    void AddViewerStrings(NiViewerStringsArray*) override;
 
     virtual void SetSceneObject(NiAVObject*);
-    virtual void Unk_24(NiUpdateData&);
-    virtual void Unk25();
-    virtual void vf38();
-    virtual void vf39();
+    virtual void Unk_24(NiUpdateData&) = 0;
+    virtual void Unk25() = 0;
+    virtual void Initialize(void* data);
+    virtual void UpdateCollideState(unsigned version, unsigned userVersion);
 
     using NiObject::Clone;
     NiCollisionObject* Clone(CloningProcess&);
-    NiCollisionObject* Construct();
     void Unk24(void* state);
 
     NiAVObject* m_pkSceneObject;
 };
+
+#if !defined(_WIN64)
+static_assert(sizeof(NiCollisionObject) == 0xc && offsetof(NiCollisionObject, m_pkSceneObject) == 8,
+              "PC collision owner layout");
+#endif

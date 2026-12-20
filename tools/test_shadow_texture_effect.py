@@ -5,6 +5,7 @@ import subprocess
 
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
+from test_pass_pool import program_setters
 from test_stage_state import fixture as stage_group
 from x64_sources import port_source
 
@@ -39,6 +40,7 @@ def fixture():
         stage_group(),
         body(native(RENDERER + 'niconsolerenderer.cpp'), 'void BSStageState::InitializeSamplers('),
         body(native(RENDERER + 'nid3dpass.cpp'), 'void BeamStage::ApplyPairToState('),
+        body(native(RENDERER + 'nid3dpass.cpp'), 'NiTexture* __stdcall BSShaderTextures::GetNormalMap('),
         body(shadow, 'static __forceinline void SetShaderVector('),
         body(shadow, 'using ShadowEffectData = '),
         body(shadow, 'void __stdcall UpdateLightAndFogGlobals('),
@@ -53,8 +55,7 @@ def fixture():
                shader.index('// @fnv 0x00b74210')],
         body(shader, 'void ShaderCompiler::ShadowLightShader_LoadPixelShaders()'),
         body(shader, 'inline unsigned int NiD3DPass::GetStageCount()'),
-        body(shader, 'inline void NiD3DPass::SetVertexShader('),
-        body(shader, 'inline void NiD3DPass::SetPixelShader('),
+        program_setters(),
         body(shader, 'void __cdecl ShadowLightShader_PresetTextureEffectPasses_2x()\n{'),
     ))
 
@@ -66,7 +67,7 @@ def run():
     image = OUT / 'shadow-texture-effect.exe'
     subprocess.run([
         cl, '/nologo', '/MT', '/EHsc', '/std:c++17', '/O2', '/W4',
-        '/I' + str(OUT), '/I' + str(ROOT / 'include'),
+        '/I' + str(OUT), '/I' + str(ROOT / 'include'), '/I' + str(ROOT / 'src/bsshader'),
         str(ROOT / 'tools/x64/shadow_texture_effect_smoke.cpp'),
         '/Fe:' + str(image), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
     ], cwd=OUT, env=env, check=True)

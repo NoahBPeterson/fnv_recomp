@@ -777,7 +777,6 @@ struct AccObj
 {
     NiPoint3 a1;
     NiPoint3 a2;
-    __declspec(noalias) void __thiscall Unitize_004a0c10();
 };
 struct LoopPair
 {
@@ -891,7 +890,7 @@ void __stdcall SkinVertex(NiPoint3* outPos, NiPoint3* outVel, Arg3Obj* arg3, Arg
             idx = arg5->m_24;
         } while (r < idx);
     }
-    acc.Unitize_004a0c10();
+    acc.a1.Unitize_004a0c10();
     memcpy(&*outPos, &acc.a2, sizeof(*outPos));
     memcpy(&*outVel, &acc.a1, sizeof(*outVel));
 }
@@ -1018,7 +1017,7 @@ bool SkinEmitter::NiPSysMeshEmitter_EmitFromSkinnedVertex(SkinInst* pkSkinEmitte
         }
         if (unk74 == 0 && pkGeomEmitter->extra->hasData != 0)
         {
-            float length = kVelocity.FUN_00457990();
+            float length = kVelocity.ComputeMagnitude();
             CopyParticlePoint(kVelocity, FUN_004a3760(length, localVelocity));
         }
     }

@@ -8,8 +8,11 @@
 
 #include "layout_support.h"
 #include "../../include/NiColorA.h"
+#include "../../include/MemoryManager.h"
+
+extern MemoryManager g_memoryManager;
 class DFALL_NiTMapItem_unsigned_int_unsigned_int___;
-class ShaderEffectParamLocal_00b8a9e0;
+#include "../../include/ImageSpaceEffectParam.h"
 class ImageSpaceShaderParam;
 class NiColorA;
 class NiD3DShaderConstantMap;
@@ -30,23 +33,6 @@ FNV_STATIC_ASSERT(sizeof(NiTPrimitiveArray_enum_BSTextureManager__eTextureType_)
 typedef NiTPrimitiveArray<NiTexturingProperty::FilterMode> NiTPrimitiveArray_enum_NiTexturingProperty__FilterMode_;
 #pragma pack(pop)
 FNV_STATIC_ASSERT(sizeof(NiTPrimitiveArray_enum_NiTexturingProperty__FilterMode_) == 16);
-#pragma pack(push, 4)
-// local form of ImageSpaceEffectParam: 0x00b8a9e0 needs the 0x24-byte base with arrays at +4/+0x14, as the unit offset checks require.
-class ShaderEffectParamLocal_00b8a9e0
-{
-  public:
-    void** m_ppVirtualMethodTable;                                                         // +0x0, 4 bytes
-    NiTPrimitiveArray_enum_BSTextureManager__eTextureType_ m_kTextureTypes;  // +0x4, 16 bytes
-    NiTPrimitiveArray_enum_NiTexturingProperty__FilterMode_ m_kFilterModes;  // +0x14, 16 bytes
-    // ShaderEffectParamLocal_00b8a9e0
-    // ShaderEffectParamLocal_00b8a9e0& __cdecl ShaderEffectParamLocal_00b8a9e0::*(const ShaderEffectParamLocal_00b8a9e0&)
-    // void __cdecl ShaderEffectParamLocal_00b8a9e0::*()
-};
-#pragma pack(pop)
-FNV_STATIC_ASSERT(sizeof(ShaderEffectParamLocal_00b8a9e0) == 36);
-FNV_STATIC_ASSERT(offsetof(ShaderEffectParamLocal_00b8a9e0, m_ppVirtualMethodTable) == 0);
-FNV_STATIC_ASSERT(offsetof(ShaderEffectParamLocal_00b8a9e0, m_kTextureTypes) == 4);
-FNV_STATIC_ASSERT(offsetof(ShaderEffectParamLocal_00b8a9e0, m_kFilterModes) == 20);
 #pragma pack(push, 4)
 class DFALL_NiTMapItem_unsigned_int_unsigned_int___
 {
@@ -110,10 +96,9 @@ FNV_STATIC_ASSERT(offsetof(NiTMapBase_DFALL_NiTMapItem_unsigned_int_unsigned_int
 FNV_STATIC_ASSERT(sizeof(NiTMap<unsigned int, unsigned int>) == 16);
 #pragma pack(push, 4)
 // pdb: class ImageSpaceShaderParam, size 0x88, bases: ImageSpaceEffectParam, 13 members
-class ImageSpaceShaderParam : public ShaderEffectParamLocal_00b8a9e0
+class ImageSpaceShaderParam : public ImageSpaceEffectParam
 {
   public:
-    // base ShaderEffectParamLocal_00b8a9e0 at +0x0, size 36
     NiTexturingProperty::FilterMode m_eShaderFilterMode;           // +0x24, 4 bytes
     NiRenderer::ClearFlags m_eClearFlags;                          // +0x28, 4 bytes
     NiColorA m_eTextureClampMode;                                 // +0x2C, 16 bytes
@@ -127,12 +112,21 @@ class ImageSpaceShaderParam : public ShaderEffectParamLocal_00b8a9e0
     unsigned char layoutPadding57[1];
     NiTObjectArray<NiPointer<NiTexture> > m_kShaderTextures;                        // +0x58, 16 bytes
     NiTPrimitiveArray_enum_NiTexturingProperty__FilterMode_ m_kTextureFilterModes;  // +0x68, 16 bytes
-    NiTPointerMap<unsigned int, unsigned int> m_kRenderStateMap;                    // +0x78, 16 bytes
+    NiTMap<unsigned int, unsigned int> m_kRenderStateMap;                           // +0x78, PC 0106CF68
+    // PC 00B8A9E0 initializes the base arrays, texture arrays and render-state map.
+    // Do not let new silently select a compiler-generated default constructor.
+    ImageSpaceShaderParam();
+    ~ImageSpaceShaderParam() override;
+    static void* operator new(size_t size) { return g_memoryManager.Allocate(size); }
+    static void operator delete(void* p) { g_memoryManager.Deallocate(p); }
+
     void AllocateShaderConstants(int aiVSize, int aiPSize);
     void ClearConstantGroups();
     void SetBlurClearMode();
-    void CopyParamData(int index, const float* data, unsigned int size);
+    void CopyParamData(int index, const float* data, unsigned int byteCount);
     void SetShaderConstantVector4(int index, float x, float y, float z, float w);
+    void SetShaderConstantVector4(int index, const float* values);
+    void SetVertexConstantVector4(int index, float x, float y, float z, float w);
     void SetRenderState(unsigned int auiState, unsigned int auiValue);
     // ImageSpaceShaderParam
     // void __cdecl ImageSpaceShaderParam::*()
@@ -147,6 +141,15 @@ class ImageSpaceShaderParam : public ShaderEffectParamLocal_00b8a9e0
     // void __cdecl ImageSpaceShaderParam::*()
 };
 #pragma pack(pop)
+#if defined(_M_IX86)
+static_assert(sizeof(ImageSpaceShaderParam) == 0x88);
+static_assert(offsetof(ImageSpaceShaderParam, m_pfVertexShaderConstants) == 0x3C);
+static_assert(offsetof(ImageSpaceShaderParam, m_pfPixelShaderConstants) == 0x44);
+static_assert(offsetof(ImageSpaceShaderParam, m_bTextureFlags) == 0x54);
+static_assert(offsetof(ImageSpaceShaderParam, m_kShaderTextures) == 0x58);
+static_assert(offsetof(ImageSpaceShaderParam, m_kTextureFilterModes) == 0x68);
+static_assert(offsetof(ImageSpaceShaderParam, m_kRenderStateMap) == 0x78);
+#endif
 FNV_STATIC_ASSERT(sizeof(ImageSpaceShaderParam) == 136);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_eShaderFilterMode) == 36);
 FNV_STATIC_ASSERT(offsetof(ImageSpaceShaderParam, m_eClearFlags) == 40);

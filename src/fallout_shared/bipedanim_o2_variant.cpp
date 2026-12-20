@@ -5,7 +5,6 @@
 #include "../../include/NiFixedString.h"
 #include "../../include/NiAVObject.h"
 #include "../../include/NiExtraData.h"
-#include "../../include/NiShader.h"
 #include "../../include/NiNode.h"
 #include "../../include/NiMaterialProperty.h"
 #include "../../include/BSShaderProperty.h"
@@ -13,24 +12,23 @@
 #include "../../include/bhkBlendCollisionObject.h"
 #include "../../include/NiGeometry.h"
 
-extern int EmptyFS;
 // @fnv 0x00a5bc40
 // src: XBOX_RETAIL_PDB 0x00a5bc40
 // pdb: NiObjectNET::AddExtraData | NiObjectNET.obj | retail, call graph (shared callers), high
 // pdb params: kKey, pkExtra
 bool NiAVObject::NiObjectNET_AddExtraData(const NiFixedString& kKey, NiExtraData* pkExtra)
 {
-    if ((int)kKey.m_kHandle == EmptyFS)
+    if (kKey.m_kHandle == NiGlobalStringTable::ms_pcEmptyString)
         return false;
     if (!pkExtra)
         return false;
-    if (((NiShader*)pkExtra)->GetFilename().m_kHandle == (const char*)EmptyFS)
+    if (pkExtra->m_kName.m_kHandle == NiGlobalStringTable::ms_pcEmptyString)
     {
-        ((NiAVObject*)pkExtra)->SetName(kKey);
+        pkExtra->SetName(kKey);
     }
     else
     {
-        if (kKey.m_kHandle != ((NiShader*)pkExtra)->GetFilename().m_kHandle)
+        if (kKey.m_kHandle != pkExtra->m_kName.m_kHandle)
             return false;
     }
     return NiObjectNET_InsertExtraData((void*)pkExtra);

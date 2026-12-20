@@ -23,6 +23,7 @@ void __cdecl CompressedArchiveFile_ReadNoSwap(void*, int, int);
 #include "../../include/BSFileEntry.h"
 #include "../../include/CompressedArchiveFile.h"
 #include "archive_lookup.h"
+#include "../../include/BSArchiveLookup.h"
 #include "../bscore/bsrandom.h"
 #include <cstring>
 
@@ -70,8 +71,8 @@ inline bool ArchivePointerNotEqual(const NiPointer<Archive>& pointer, Archive* o
 extern "C" int __cdecl _strnicmp(const char*, const char*, unsigned int);
 extern "C" int __cdecl strcat_s(char*, unsigned int, const char*);
 extern "C" int __cdecl _strlwr_s(char*, unsigned int);
-extern "C" const char kDataPrefix[];
-extern "C" const char kTexturePrefix[];
+extern "C" const char kDataPrefix[] = "data\\";
+extern "C" const char kTexturePrefix[] = "textures\\";
 
 // Skips a drive letter, leading backslash, the data prefix and optionally the textures prefix, returning the offset into path where the remainder starts.
 // @fnv 0x00af4170
@@ -398,7 +399,7 @@ int Archive::GetFileEntryForFile(int arDirectoryHash, int arFileNameHash, int ap
     if (reinterpret_cast<ArchiveHashLookup*>(this)->Archive_FindDirectory(arDirectoryHash, &index1, apFileName) &&
         reinterpret_cast<ArchiveHashLookup*>(this)->Archive_FindFileInDirectory(index1, arFileNameHash, (int)&index2, apFileName, 1))
     {
-        return (int)pDirectories[index1].m_pFiles + index2 * 16;
+        return (int)&pDirectories[index1].m_pFiles[index2];
     }
     return 0;
 }
@@ -725,74 +726,25 @@ void __fastcall ArchivePtr_ArchivePtr(int* piValue)
     }
 }
 
-struct FileNameHash
-{
-    void GetAll(unsigned char*, unsigned char*, unsigned char*, unsigned char*, unsigned int*);
-    unsigned char Length();
-    unsigned char First();
-    unsigned char Last();
-    unsigned char Last2();
-    unsigned int CRC();
-    void* Hash();
-    unsigned char ExtensionIndex();
-    int Compare(FileNameHash*);
-    int WildCardCompare(FileNameHash*);
-    static void Create(char*, char*, FileNameHash*);
-    static void CreateDirectoryAndFileHashes(char*, FileNameHash*, FileNameHash*);
-    void MakeHashString(char*);
-    void Endian();
-    void Reverse();
-    unsigned char cLast;
-    unsigned char cSecondToLast;
-    unsigned char cLength;
-    unsigned char cFirst;
-    unsigned int uiCRC;
-};
-typedef char _sizecheck_BSHash[sizeof(FileNameHash) == 8 ? 1 : -1];
 
 extern "C" int __cdecl _splitpath_s(const char*, char*, unsigned int, char*, unsigned int, char*, unsigned int, char*,
                                     unsigned int);
 extern "C" int __cdecl strcpy_s(char*, unsigned int, const char*);
 extern "C" unsigned int __cdecl strlen(const char*);
-void __cdecl ComputeNameHash(char*, char*, FileNameHash*);
-
-// Splits a path into drive, directory, file and extension, hashes the file name with its extension and the directory path into the two output hashes.
 // @fnv 0x00afd270
-// pdb: BSHash::MakeDirAndFile | BSArchive.obj | retail, call graph, high
-// pdb params: apString, arDirHash, arFileHash
-// pdb locals: pfile, pdrive, ilength, pdir, pext
-void __cdecl HashPathComponents(const char* apString, FileNameHash* arDirHash, FileNameHash* arFileHash)
+void __cdecl FileNameHash::CreateDirectoryAndFileHashes(const char* path, FileNameHash& directory, FileNameHash& file)
 {
-    char pfile[260];
-    char pdrive[16];
-    unsigned int ilength;
-    char pdir[260];
-    char pext[16];
-
-    pdrive[0] = '\0';
-    pdir[0] = '\0';
-    pfile[0] = '\0';
-    pext[0] = '\0';
-
-    _splitpath_s(apString, pdrive, 16, pdir, 260, pfile, 260, pext, 16);
-    ComputeNameHash(pfile, pext, arFileHash);
-
-    strcpy_s(pfile, 260, pdrive);
-    strcat_s(pfile, 260, pdir);
-
-    if (pfile[0] == '\0')
-    {
-        pfile[0] = '.';
-        pfile[1] = '\0';
-    }
-
-    ilength = strlen(pfile);
-    if (pfile[ilength - 1] == '\\')
-    {
-        pfile[ilength - 1] = '\0';
-    }
-
-    ComputeNameHash(pfile, 0, arDirHash);
+    char drive[16]{}, folder[260]{}, stem[260]{}, extension[16]{};
+    _splitpath_s(path, drive, sizeof(drive), folder, sizeof(folder), stem, sizeof(stem), extension, sizeof(extension));
+    const auto fileKey = FnvStartup::BsaHashName(stem, extension);
+    std::string dir = std::string(drive) + folder;
+    if (dir.empty())
+        dir = ".";
+    else if (dir.back() == '\\')
+        dir.pop_back();
+    const auto folderKey = FnvStartup::BsaHashName(dir);
+    std::memcpy(&file, &fileKey, sizeof(file));
+    std::memcpy(&directory, &folderKey, sizeof(directory));
 }
 
 extern "C" int __cdecl _splitpath_s(const char*, char*, unsigned int, char*, unsigned int, char*, unsigned int, char*,
@@ -1260,8 +1212,7 @@ const char* ArchiveNameLookup::Archive_GetFileNameForFileEntry(unsigned int apFi
 }
 
 // @fnv 0x00afac20
-// Archive::InvalidateFile. A file shares the folder record's last word,
-// but on disk it is an offset with one flag, not a pointer or byte count.
+// Archive::InvalidateFile. Clear the data offset, retaining the high flag.
 bool Archive::InvalidateFile(const FnvStartup::BsaPath& path)
 {
     const FnvStartup::ArchiveIndexLock lock(*this);
@@ -1269,10 +1220,10 @@ bool Archive::InvalidateFile(const FnvStartup::BsaPath& path)
     if (!FnvStartup::FindArchiveRecord(*this, path, directory, file))
         return false;
     auto& record = pDirectories[directory].m_pFiles[file];
-    if (!(record.m_uiFileOffset & FnvStartup::BsaDataOffsetMask) ||
-        (record.m_uiFileOffset & FnvStartup::BsaInvalidated) || !(record.m_uiCount & 0x3fffffffu))
+    if (!(record.iOffset & FnvStartup::BsaDataOffsetMask) ||
+        (record.iOffset & FnvStartup::BsaInvalidated) || !(record.iSize & 0x3fffffffu))
         return false;
-    record.m_uiFileOffset &= FnvStartup::BsaInvalidated;
+    record.iOffset &= FnvStartup::BsaInvalidated;
     return true;
 }
 
@@ -2186,41 +2137,6 @@ void NP_afc::AppendArchive(NP_afc* other)
 }
 }  // namespace fnv_00afcc10
 
-namespace fnv_00af6540 {
-struct FileNameHash;
-
-struct FileNameHash
-{
-    unsigned char cLast;
-    unsigned int uiCRC;
-};
-
-
-extern BSSimpleList<NiPointer<Archive> >* DAT_011f8160;
-// @fnv 0x00af6540
-// pdb: ArchiveManager::GetFileEntryForFileFromAllArchives | Archive.obj | retail, call graph, high
-// pdb params: aeArchiveTypeIndex, arDirectoryHash, arFileNameHash, apFileName
-// pdb locals: plist, sptempLastArchive, pReturn, sparchive
-BSFileEntry* FindFileEntryInArchives(int aeArchiveTypeIndex, FileNameHash& arDirectoryHash,
-                                     FileNameHash& arFileNameHash, const char* apFileName)
-{
-    BSSimpleList<NiPointer<Archive> >* pCurrentElementNext = DAT_011f8160;
-    while (pCurrentElementNext)
-    {
-        NiPointer<Archive> sparchive(pCurrentElementNext->m_item);
-        BSFileEntry* pReturn;
-        if (sparchive && sparchive->HasArchiveType(aeArchiveTypeIndex))
-        {
-            pReturn =
-                (BSFileEntry*)sparchive->GetFileEntryForFile((int)&arDirectoryHash, (int)&arFileNameHash, (int)apFileName);
-            if (pReturn)
-                return pReturn;
-        }
-        pCurrentElementNext = pCurrentElementNext->m_pkNext;
-    }
-    return 0;
-}
-}  // namespace fnv_00af6540
 
 struct MemMgr_00affd80
 {
@@ -2548,23 +2464,6 @@ int __cdecl FindEntryInArchives(unsigned int auiTypes, int aiArg1, int aiArg2, i
 }  // namespace fnv_00af6690
 
 extern CRITICAL_SECTION DAT_011f8170;
-// 0x00af6910 calls 0x00afdc00 on the +0x160 header; BSArchiveHeader.h lacks that lookup method.
-struct ArchiveDirectoryIndex : BSArchiveHeader
-{
-    bool BSArchive_IsFileEntryInArchive(const FileNameHash* apFileEntry);
-};
-struct LookupArchive : Archive
-{
-    unsigned int GetTypes() const
-    {
-        const LookupArchive* archive = this;
-        return archive->iArchiveType;
-    }
-    bool Contains(const FileNameHash* key)
-    {
-        return reinterpret_cast<ArchiveDirectoryIndex*>(reinterpret_cast<char*>(this) + sizeof(BSFile) + sizeof(NiRefObject))->BSArchive_IsFileEntryInArchive(key);
-    }
-};
 __forceinline void AddArchiveReference(RefObj* reference)
 {
     InterlockedIncrement(&reference->refs);
@@ -2575,42 +2474,6 @@ __forceinline void ReleaseArchiveReference(RefObj* reference)
         reference->v1();
 }
 
-// Searches the archive list under a critical section for an archive whose types match and that contains key, falling back to a type-mismatched match.
-// @fnv 0x00af6910
-// pdb: ArchiveManager::GetArchiveForFileEntry | Archive.obj | retail, call graph (shared callers), medium
-// pdb params: apFileEntry
-// pdb locals: plist, sparchive
-LookupArchive* __cdecl FindArchiveByKey(const FileNameHash* key, unsigned int types)
-{
-    EnterCriticalSection(&DAT_011f8170);
-    LNode* node = DAT_011f8160;
-    while (node)
-    {
-        NiPointer<LookupArchive> archive(*(const NiPointer<LookupArchive>*)&node->item);
-        if (archive.m_pObject && ((unsigned short)(archive.m_pObject->GetTypes() & types) || types == 0xffff) &&
-            archive.m_pObject->Contains(key))
-        {
-            LeaveCriticalSection(&DAT_011f8170);
-            return archive.m_pObject;
-        }
-        node = node->next;
-    }
-    if (types == 0xffff)
-        return 0;
-    node = DAT_011f8160;
-    while (node)
-    {
-        NiPointer<LookupArchive> archive(*(const NiPointer<LookupArchive>*)&node->item);
-        if (archive.m_pObject && !(unsigned short)(archive.m_pObject->GetTypes() & types) && archive.m_pObject->Contains(key))
-        {
-            LeaveCriticalSection(&DAT_011f8170);
-            return archive.m_pObject;
-        }
-        node = node->next;
-    }
-    LeaveCriticalSection(&DAT_011f8170);
-    return 0;
-}
 
 // The NiRefObject subobject follows BSFile; use its non-null subobject address for the inline refcount operations.
 
@@ -2646,7 +2509,7 @@ void __cdecl ArchiveManager_AddToFileList(LNode* apFileNameList, const char* apS
         aeArchiveType = ArchiveManager_GetArchiveTypeFromFileName(apSearchName);
     void** value = 0;
     FileNameHash bound, n;
-    HashPathComponents(apSearchName, &bound, &n);
+    FileNameHash::CreateDirectoryAndFileHashes(apSearchName, bound, n);
     unsigned int count_2 = CountEntries(apFileNameList);
     for (LNode* archive = DAT_011f8160; archive;)
     {
@@ -4553,7 +4416,7 @@ struct FileStat077
     unsigned __int64 atime, mtime, ctime;
 };
 int __cdecl FUN_00ec923c(const char*, FileStat077*);
-void __cdecl ProcessFilesByType(ArchiveEntry*, ArchiveEntry*, unsigned int);
+void __cdecl ProcessFilesByType(ArchiveEntry*, BSFileEntry*, unsigned int);
 inline unsigned int ArcLoadChars(BSFile& stream, void* buffer, unsigned int length)
 {
     unsigned int uiCompSize = 1;
@@ -4681,8 +4544,8 @@ Archive::Archive(const char* apArchiveName, int aiBufferSize, bool abSecondaryAr
                     ArcLoadChars(*this, name, length);
                 }
             }
-            ArchiveEntry* files = new ArchiveEntry[GetFileCount(i)];
-            ArcReadEntries(*this, files, GetFileCount(i));
+            BSFileEntry* files = new BSFileEntry[GetFileCount(i)];
+            ArcLoadChars(*this, files, GetFileCount(i) * sizeof(BSFileEntry));
             SetFiles(i, files);
         }
         unsigned int fileOffset = 0;

@@ -12,7 +12,10 @@ class NiKeyBasedInterpolator : public NiInterpolator
     virtual ~NiKeyBasedInterpolator();
     NiKeyBasedInterpolator& operator=(const NiKeyBasedInterpolator&);
 
-    virtual void LoadBinary(NiStream& kStream);
+    static const NiRTTI ms_RTTI;
+    const NiRTTI* GetRTTI() const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void LoadBinary(NiStream& kStream) override;
     virtual void GetInterpolatorTimeRange(float& arBeginKeyTime, float& arEndKeyTime) const;
 
     virtual unsigned short GetKeyChannelCount() const = 0;

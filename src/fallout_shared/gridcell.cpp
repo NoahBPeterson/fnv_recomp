@@ -9,11 +9,13 @@
 #include "../../include/GO.h"
 #include "../../include/GridArray.h"
 #include "../../include/GridCellArray.h"
+#include "../../include/NiCamera.h"
 #include "../../include/NiColor.h"
 #include "../../include/NiColorA.h"
 #include "../../include/NiDynamicEffect.h"
 #include "../../include/NiFrustum.h"
 #include "../../include/NiNode.h"
+#include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiUpdateData.h"
 #include "../../include/NiPoint3.h"
@@ -84,26 +86,6 @@ void GridCellArray::ReleaseGridCells(void)
             }
         }
     }
-}
-
-struct V3
-{
-    float x, y, z;
-};
-struct FUN_00440460_S
-{
-    char pad[0x58];
-    V3 t;
-    void NiAVObject_SetTranslate(const V3* k);
-};
-// Copies the V3 pointed to by k into the t member.
-// @fnv 0x00440460
-// src: XBOX_PDB 0x00440460
-// pdb: NiAVObject::SetTranslate | ModelLoader.obj | debug, object-file gap fill, medium
-// pdb params: kTrn
-void FUN_00440460_S::NiAVObject_SetTranslate(const V3* k)
-{
-    t = *k;
 }
 
 // @fnv 0x004bae00
@@ -232,6 +214,12 @@ class _Dummy_004bc4a0
 void _Dummy_004bc4a0::SetAccumulate(bool abTF)
 {
     m_bAccumulate = abTF;
+}
+
+// PC 0x004bc4a0 also serves other, unrelated byte setters at +0x84.
+void BSShaderAccumulator::SetAccumulate(bool value)
+{
+    bAccumulate = value;
 }
 
 // @fnv 0x004ba5a0
@@ -981,7 +969,6 @@ struct Obj
     Obj* GetTex();
     void GetTransformScale(const NiPoint3*);
     void Update(NiUpdateData*);
-    void SetTarget(void*, void*);
     void UpdateViewFrustum(NiFrustum*);
     void SetAmbient(void*);
     void SetDiffuse(void*);
@@ -1046,7 +1033,6 @@ struct TexMgr
 };
 TexMgr* __stdcall GetTexMgr();
 void* __stdcall MakeFormat(int, int, int, int);
-Obj* GetSys();
 void RenderA(int, unsigned int);
 void RenderB(Obj*, Obj*, VisArray*);
 void RenderC(Obj*, Obj*, int);
@@ -1081,9 +1067,6 @@ void SetTexture(unsigned int);
 void Prep(Obj*, int, int);
 
 extern char DAT_01189184;
-extern NiPoint3 DAT_011a9484;
-extern char DAT_011a9478;
-extern char DAT_011f426c;
 extern char DAT_011a9b7c;
 
 // Builds a grid of textured cell meshes, sets up an orthographic camera and light, and renders the scene into a render target texture.
@@ -1156,7 +1139,7 @@ void GridCellArray::RecreateCanopyShadowMaskTexture()
     pValueVal[3] = NiPoint3(0.0f, 1.0f, 0.0f);
 
     pNewA = new NiPoint3[4];
-    pNewA[0] = pNewA[1] = pNewA[2] = pNewA[3] = DAT_011a9484;
+    pNewA[0] = pNewA[1] = pNewA[2] = pNewA[3] = NiPoint3::UNIT_Z;
 
     puVal = new Pt2[4];
     puVal[0] = Pt2(0.0f, 0.0f);
@@ -1236,12 +1219,12 @@ void GridCellArray::RecreateCanopyShadowMaskTexture()
     sp5_2->AttachChildInAvailableSlot(reinterpret_cast<NiAVObject*>(spData_.operator->()), true);
     sp5_2->SetLocalTranslate(0.0f, 0.0f, 1.0f);
     NiUpdateData kUninitB(0.0f, false, false);
-    sp5_2->Update(&kUninitB);
-    spData_->SetTarget(&DAT_011f426c, &DAT_011a9478);
+    sp5_2->Update(kUninitB);
+    reinterpret_cast<NiCamera*>(spData_.operator->())->SetLookAt(NiPoint3::ZERO, NiPoint3::UNIT_Y);
     NiUpdateData kUnlock(0.0f, false, false);
     spData_->Update(&kUnlock);
     NiUpdateData kUiCopy1(0.0f, false, false);
-    sp5_2->Update(&kUiCopy1);
+    sp5_2->Update(kUiCopy1);
 
     kFrustumVal.ortho = true;
     kFrustumVal.bottom = kFrustumVal.left = aFHalfDim * -1.0;
@@ -1271,11 +1254,11 @@ void GridCellArray::RecreateCanopyShadowMaskTexture()
     }
     GetRenderer()->GetBackground(&kColorA);
     GetRenderer()->SetBackground(&DAT_011a9bd0);
-    m_pMenuLightParameters->UpdateSceneObject();
+    m_pMenuLightParameters->NiAVObject::UpdateProperties();
     NiUpdateData kUiMaxRow(0.0f, false, false);
-    m_pMenuLightParameters->Update(&kUiMaxRow);
+    m_pMenuLightParameters->Update(kUiMaxRow);
     NiUpdateData kUiLock1(0.0f, false, false);
-    sp5_2->Update(&kUiLock1);
+    sp5_2->Update(kUiLock1);
     NiUpdateData kUiCopy2(0.0f, false, false);
     spData_->Update(&kUiCopy2);
     VisArray kVis(0);
@@ -1289,7 +1272,7 @@ void GridCellArray::RecreateCanopyShadowMaskTexture()
     kVis.SetCamera(0);
     spMeshB = 0;
     SetTexture(spTexRendered->GetTexIdx(0));
-    GetSys()->SetEnabled(true);
+    BSShaderManager::GetAccumulator()->SetAccumulate(true);
     GetRenderer()->SetBackground(&kColorA);
 }
 

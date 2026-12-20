@@ -549,9 +549,9 @@ void HudInner::ImageSpaceShaderMenuUnpack_Render(int apGeometry, SurfaceOwner* a
                 NiFixedString sName(NiGlobalStringTable::AddString("Interface: HUD Unpack Geometry"), 0);
                 pScreenElements->AssignFixedString(&sName);
             }
-            pScreenElements->UpdateProperties();
+            pScreenElements->NiAVObject::UpdateProperties();
             NiUpdateData ud;
-            pScreenElements->NiAVObject_Update(&ud);
+            pScreenElements->NiAVObject::Update(ud);
             pScreenElements->m_spShader = reinterpret_cast<NiShader*>((char*)this - 0x6c);
             DAT_011f91ac->unk200 = pScreenElements;
         }

@@ -17,6 +17,11 @@ class NiParticlesData : public NiGeometryData
     virtual void SaveBinary(NiStream&);
     virtual bool IsEqual(NiObject*) const;
     virtual void GetViewerStrings(NiViewerStringsArray*);
+    void SetActiveVertexCount(unsigned short count) override;
+    // PC 0x00a923a0 also serves NiTriStripsDynamicData at +0x50.
+    unsigned short GetActiveVertexCount() const override { return m_usActive; }
+    // PC slot 40 points to the shared return at 0x00a29680.
+    void CalculateNormals() override {}
     virtual void vf41(unsigned short);
 
     void SetRotations(NiQuaternion*);

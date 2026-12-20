@@ -6,6 +6,7 @@
 class NiTransformController : public NiSingleInterpController
 {
 public:
+    bool IsTransformController() const override { return true; }
     NiTransformController();
     virtual ~NiTransformController();
 

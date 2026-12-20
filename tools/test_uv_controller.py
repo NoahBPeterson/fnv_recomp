@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Exercise Win32 NiUVController with compiled scene providers after build_niobject.py."""
+
+import argparse
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from build_niobject import BUILD, PROVIDERS, SCENE_CONSUMERS
+from build_x64 import ROOT, find_msvc
+from link_x64 import is_native_image
+from test_audio_core import selected_bodies
+from test_pass_pool import section
+from x64_sources import prepare_selected_tree
+
+
+ANIM = 'src/gamebryo2.2/corelibs/nianimation/'
+MAIN = 'src/gamebryo2.2/corelibs/nimain/'
+CONTROLLER = ANIM + 'niuvcontroller.cpp'
+PARTS = {
+    CONTROLLER: (
+        'const unsigned char* NiUVController::GetUOffsetKeys(',
+        'const unsigned char* NiUVController::GetVOffsetKeys(',
+        'const unsigned char* NiUVController::GetUTilingKeys(',
+        'const unsigned char* NiUVController::GetVTilingKeys(',
+        'void NiUVController::SetTarget(',
+        'void NiUVController::Update(',
+        'void NiUVController::OnPreDisplay(',
+    ),
+    MAIN + 'nitimecontroller.cpp': (
+        'void NiTimeController::SetTarget(',
+        'bool NiTimeController::DontDoUpdate(',
+    ),
+    ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(',),
+    'src/staging/blk_00a60000_o2.cpp': ('NiPoint2* NiGeometryData::NiGeometryData_GetTextureSet(',),
+}
+
+
+def production_methods():
+    header = MAIN + 'nitimecontroller.h'
+    return '\n'.join((
+        section(header, 'inline NiTimeController* NiObjectNET::GetControllers()',
+                'inline NiGeometryData* NiGeometry::GetModelData() {', end=' }'),
+        section(header, 'inline void NiTimeController::SetControllerActive(',
+                'inline bool GetControllerComputeScaledTime(', end=' }'),
+        selected_bodies(ROOT, PARTS),
+    ))
+
+
+def run(out, headers):
+    libs = [BUILD / (name + '.lib') for name in (*SCENE_CONSUMERS, *PROVIDERS)]
+    if not all(path.is_file() for path in libs):
+        raise SystemExit('Run tools/build_niobject.py before the UV controller test')
+    if headers is None:
+        headers = out / 'sources'
+        prepare_selected_tree(ROOT, headers, [CONTROLLER], 'x86')
+    else:
+        headers = headers.resolve()
+        if not (headers / 'include/fnv_x64.h').is_file():
+            raise SystemExit('Expected a prepared sources tree containing include/fnv_x64.h')
+
+    cl, env = find_msvc('x86')
+    (out / 'uv_controller_bodies.inl').write_text(production_methods(), encoding='latin1')
+    support = ROOT / 'tools/x64'
+    image = out / 'uv-controller.exe'
+    subprocess.run([
+        cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',
+        '/DFNV_TEST_COMPILED_NIOBJECT', '/I' + str(headers / 'include'),
+        '/I' + str(headers / MAIN), '/I' + str(out),
+        str(support / 'uv_controller_smoke.cpp'),
+        str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
+        *(str(support / (name + '.cpp')) for name in (
+            'fnv_native_scene_stream', 'fnv_native_nistream', 'fnv_native_nistream_strings',
+            'fnv_native_extradata', 'fnv_native_nistream_load', 'fnv_native_packed_collision',
+            'fnv_native_global_new')),
+        *map(str, libs), '/Fe:' + str(image), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
+        'user32.lib', 'advapi32.lib',
+    ], cwd=out, env=env, check=True)
+    if not is_native_image(image, 'x86'):
+        raise RuntimeError('Expected a Win32 UV controller test executable')
+    subprocess.run([image], cwd=out, env=env, check=True, timeout=15)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reuse-headers', type=Path, metavar='SOURCES',
+                        help='Use an existing prepared Win32 sources tree, without changing it')
+    args = parser.parse_args()
+    with TemporaryDirectory(prefix='fnv-uv-') as directory:
+        run(Path(directory), args.reuse_headers)

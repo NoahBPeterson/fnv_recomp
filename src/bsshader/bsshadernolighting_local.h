@@ -143,7 +143,11 @@ class BSShaderNoLighting : public BSShader
                        NiD3DVertexDeclaration* apSkinDecl, NiD3DVertexDeclaration* apSkinDeclVC, NiD3DVertexDeclaration* apSkinDeclTexVC,
                        NiD3DVertexDeclaration* apSkinDeclN, NiD3DVertexDeclaration* apSkinDeclVCN, NiD3DVertexDeclaration* apSkinDeclTexVCN);
     ~BSShaderNoLighting();
-    void BSShaderNoLighting_LoadStagesAndPasses();
+    bool LoadStagesAndPasses();
+    unsigned int SetupTransformationsAlt(NiGeometry*, const NiSkinInstance*, const NiSkinPartition::Partition*,
+        NiGeometryBufferData*, const NiPropertyState*, const NiDynamicEffectState*, const NiTransform&,
+        const NiBound&) override;
+    void Reinitialize() override;
     void PrepareShaderPass(const NiPropertyState*);
     void CopyEntriesToGlobalBuffer(NiGeometry*, const NiTransform&);
     void UpdateGlobalMatrix(const NiPropertyState*);
@@ -242,6 +246,6 @@ extern NiGeometry** DAT_011f91e0;
 extern unsigned int DAT_011f91e4;
 extern NiBound DAT_011f4288;
 extern NiPoint3 DAT_011f474c;
-extern int DAT_0126f74c;
+extern NiD3DPass* DAT_0126f74c;
 extern NiColorA DAT_01202020;
 extern NiColorA DAT_01202030;

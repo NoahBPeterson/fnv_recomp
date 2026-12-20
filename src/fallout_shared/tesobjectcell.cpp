@@ -2,6 +2,9 @@
 #define FNV64_HKVECTOR4_OWN_ASSIGN
 // fallout_shared/tesobjectcell.cpp: TESObjectCELL, Owner, Cell, hkpEntityListener and more (325 functions)
 #include "../../include/BSRenderedTexture.h"
+#include "../../include/TESAnimationTime.h"
+#include "../../include/NiControllerTypes.h"
+#include "../../include/NiTimeController.h"
 #include "../../include/BSFadeMultipliers.h"
 #include "../../include/NiFrustum.h"
 #include "../../include/BGSTerrainManager.h"
@@ -36,6 +39,10 @@
 // Newer scene headers include the texture definition themselves.
 #include "../../include/NiMemObject.h"
 #include "../../include/NiNode.h"
+#include "../../include/NiCamera.h"
+#include "../../include/NiRenderedTexture.h"
+#include "../../include/SceneGraph.h"
+#include "../../include/Sky.h"
 #include "../../include/NiTexturingProperty.h"
 #undef LoadString
 
@@ -59,6 +66,7 @@
 #include "../../include/NP.h"
 #include "../../include/NavMeshPtr.h"
 #include "../../include/NiBound.h"
+#include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/OSGlobals.h"
 #include "../../include/PathingLocation.h"
@@ -3420,36 +3428,20 @@ bool __cdecl BSRenderedTexture_BeginTexture(BSRenderedTexture* apTex, int aiClea
     return BSRenderedTexture_Begin(group, aiClearMode);
 }
 
-struct FUN_00557aa0_Class
-{
-    void TESObjectCELL_FadeToHighDetail();
-};
-
-// If the byte at offset 0xce is clear, sets it to 1, clears the byte at 0xcf and zeroes the float at 0xc8; otherwise returns early.
 // @fnv 0x00557aa0
-// src: COMMUNITY 0x00557aa0
-void FUN_00557aa0_Class::TESObjectCELL_FadeToHighDetail()
+void TESObjectCELL::FadeToHighDetail()
 {
-    if (*(unsigned char*)(this + 0xce))
-    {
+    if (LODState(LODByte::ToHigh))
         return;
-    }
-    *(unsigned char*)(this + 0xce) = 1;
-    *(unsigned char*)(this + 0xcf) = 0;
-    *(float*)(this + 0xc8) = 0.0f;
+    LODState(LODByte::ToHigh) = 1;
+    LODState(LODByte::ToLow) = 0;
+    LODFadeTimer() = 0.0f;
 }
 
-struct FUN_00557d30_class
-{
-    char m_d0[0xd0];
-    char m_flag;
-    char PathingRequestCover_GetSortDistanceFromTarget();
-};
 // @fnv 0x00557d30
-// src: XBOX_PDB 0x00557d30
-char FUN_00557d30_class::PathingRequestCover_GetSortDistanceFromTarget()
+unsigned char TESObjectCELL::GetLODFadeState()
 {
-    return m_flag;
+    return LODState(LODByte::HideDistant);
 }
 
 namespace fnv_00558fb0 {
@@ -3959,23 +3951,10 @@ bool TESObjectCELL::TESDataHandler_FormGroupLoadsInGame(FileH* apFile, CellFormG
 namespace fnv_004695a0 {
 }  // namespace fnv_004695a0
 
-struct FUN_0041c360_class
-{
-    unsigned int ExtraDataList_GetImageSpace();
-};
-struct FUN_00547650_class
-{
-    unsigned int TESObjectCELL_GetImageSpace();
-};
 // @fnv 0x00547650
-// src: COMMUNITY 0x00547650
-// pdb: TESObjectCELL::GetImageSpace | TESObjectCELL.obj | debug, upstream name already matches, high
-// pdb locals: pimagespace
-unsigned int FUN_00547650_class::TESObjectCELL_GetImageSpace()
+TESImageSpace* TESObjectCELL::GetImageSpace()
 {
-    unsigned int result =
-        reinterpret_cast<FUN_0041c360_class*>(((TESDataHandler*)this)->GetTESImageSpaceModifierList())->ExtraDataList_GetImageSpace();
-    return result;
+    return GetExtraDataList()->GetImageSpace();
 }
 
 namespace fnv_0054ae30 {
@@ -7212,7 +7191,6 @@ struct NN_00605d70
     void Update(const NiUpdateData& data);
 };
 
-extern float DAT_011c3c08;
 
 void __cdecl TESObjectCELL_UpdateParticlesOnly(NiAVObject* ap3D);
 
@@ -7237,7 +7215,7 @@ void __cdecl TESObjectCELL_UpdateParticlesOnly(NiAVObject* ap3D)
             NiNode* updateNode = reinterpret_cast<_FakeNiAVObject*>(ap3D)->GetUpdateNode();
             if (updateNode)
             {
-                NiUpdateData updateData(DAT_011c3c08, true, false);
+                NiUpdateData updateData(g_cellAnimationTime, true, false);
                 reinterpret_cast<NN_00605d70*>(updateNode)->Update(updateData);
             }
         }
@@ -8392,20 +8370,14 @@ struct FUN_00440640
     unsigned int unk18;
     ~FUN_00440640();
 };
-struct FUN_0045cec0
-{
-    unsigned int value;
-    ~FUN_0045cec0();
-};
-// CheckWithinMultiBoundTask.h does not yet expose the source pointer and the
-// two owning scene pointers needed by this destructor and its constructor.
 struct FUN_0054ab60 : FUN_00440640
 {
-    FUN_0045cec0 member1c;
-    FUN_0045cec0 member20;
+    NiPointer<NiAVObject> sp3D;
+    NiPointer<NiAVObject> spBound;
+    char bWithin;
     ~FUN_0054ab60();
 };
-// Destroys the object, releasing its two member objects and the base class.
+static_assert(sizeof(void*) != 4 || sizeof(FUN_0054ab60) == 0x28, "CheckWithinMultiBoundTask layout");
 // @fnv 0x0054ab60
 // pdb: CheckWithinMultiBoundTask::~CheckWithinMultiBoundTask | TESObjectCELL.obj | debug, object-file gap fill, medium
 FUN_0054ab60::~FUN_0054ab60()
@@ -8478,98 +8450,28 @@ void TESObjectCELL::BuildLocalMapDoorList(ReferenceCollectorDC* apOutList)
     }
 }
 
-extern int DAT_0102f024;
-struct CellHandleData
-{
-    int BSRenderedTexture_GetTexture();
-    void BSRenderedTexture_ClearRenderedTextures();
-};
-struct CellHandle
-{
-    void* object;
-    void FUN_00633c90(int value);
-    CellHandleData* Modelloader_GetReferencedThis(int index);
-    CellHandleData* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(int value);
-    void FUN_0045cec0();
-    CellHandle(int value)
-    {
-        FUN_00633c90(value);
-    }
-    ~CellHandle()
-    {
-        FUN_0045cec0();
-    }
-};
-struct CellTypedHandle : CellHandle
-{
-    void* typeData;
-    CellTypedHandle(int value) : CellHandle(value)
-    {}
-    void FUN_006e5cc0(CellTypedHandle* other);
-};
-struct CellHandleProvider
-{
-    bool FUN_00425fd0();
-    void BuildExteriorCameraScene(CellHandle* handle);
-    void TESObjectCELL_GetExteriorLocalMapTexture(CellTypedHandle* aspTexture);
-};
-// Builds a CellTypedHandle from DAT_0102f024, optionally filling it from a child handle, and copies it into result.
 // @fnv 0x0054e640
-// src: XBOX_PDB 0x0054e640
-// pdb: TESObjectCELL::GetExteriorLocalMapTexture | TESObjectCELL.obj | retail, upstream name already matches, high
-// pdb params: aspTexture
-// pdb locals: sprettex, peventName, sprt
-void CellHandleProvider::TESObjectCELL_GetExteriorLocalMapTexture(CellTypedHandle* aspTexture)
+// pdb: TESObjectCELL::GetExteriorLocalMapTexture | TESObjectCELL.obj | retail
+void TESObjectCELL::GetExteriorLocalMapTexture(NiPointer<NiTexture>& texture)
 {
-    CellTypedHandle current(0);
-    current.typeData = &DAT_0102f024;
-    if (!FUN_00425fd0())
+    NiPointer<NiTexture> result;
+    if (!IsInterior())
     {
-        CellHandle child(0);
-        BuildExteriorCameraScene(&child);
-        current.FUN_0066b0d0(child.Modelloader_GetReferencedThis(0)->BSRenderedTexture_GetTexture());
-        child.Modelloader_GetReferencedThis()->BSRenderedTexture_ClearRenderedTextures();
+        NiPointer<BSRenderedTexture> target;
+        TakeExteriorLocalMapPicture(target);
+        // Keep the image alive before returning all four slots to the renderer.
+        result = target->GetTexture(0);
+        target->ClearRenderedTextures();
     }
-    aspTexture->FUN_006e5cc0(&current);
+    texture = result;
 }
 
-struct FUN_0054e710_elem
-{
-    int m_v;
-    void Method(int flag);
-};
-
-struct FUN_0054e710_cls
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    FUN_0054e710_elem m_pElements[4];
-
-    void BSRenderedTexture_ClearRenderedTextures();
-};
-
-// Calls Method(0) on each of the four elements in the array.
 // @fnv 0x0054e710
-// src: COMMUNITY 0x0054e710
-// pdb: BSRenderedTexture::ClearRenderedTextures | TESObjectCELL.obj | retail, upstream name already matches, high
-// pdb locals: i
-void FUN_0054e710_cls::BSRenderedTexture_ClearRenderedTextures()
+// pdb: BSRenderedTexture::ClearRenderedTextures | TESObjectCELL.obj | retail
+void BSRenderedTexture::ClearRenderedTextures()
 {
-    for (int i = 0; i < 4; i++)
-    {
-        m_pElements[i].Method(0);
-    }
+    for (auto& texture : spTexture)
+        texture = nullptr;
 }
 
 // Stand-in for the cell's extra-data list: SetStringExtra attaches a named
@@ -9509,13 +9411,13 @@ void __fastcall Obj_Process(void* obj);
 // pdb locals: pList, pRef, pNav, pfadenode
 void FUN_00557c40_cls::TESObjectCELL_FadeToLowDetail()
 {
-    if (unkCF != 0)
-    {
-        unkCF = 1;
-    }
-    unkCE = 0;
-    unkC8 = DAT_0118b694;
-    unkD0 = 0;
+    auto* cell = reinterpret_cast<TESObjectCELL*>(this);
+    using LODByte = TESObjectCELL::LODByte;
+    if (cell->LODState(LODByte::ToLow))
+        cell->LODState(LODByte::ToLow) = 1;
+    cell->LODState(LODByte::ToHigh) = 0;
+    cell->LODFadeTimer() = DAT_0118b694;
+    cell->LODState(LODByte::HideDistant) = 0;
     ResetA();
     void* node = GetFirstNode();
     while (node != 0)
@@ -14243,373 +14145,87 @@ unsigned int Cell54D::TESObjectCELL_FindTeleportDoorsForLocation(const NiPoint3&
     return apRetDoors->GetSize();
 }
 
-struct RenderPoint
-{
-    float x, y, z;
-};
-extern int _NiPoint3_ZERO;
-extern int DAT_011f4270;
-extern int DAT_011f4274;
-struct RenderMatrix
-{
-    RenderMatrix();
-    float m00, m01, m02, m10, m11, m12, m20, m21, m22;
-    void FUN_00a59540(float, float, float);
-};
-struct RenderFrustum
-{
-    RenderFrustum(bool);
-    float left, right, top, bottom, nearDist, farDist;
-    bool ortho;
-};
-struct RenderUpdate
-{
-    RenderUpdate(float, bool, bool);
-    float time;
-    bool a, b;
-    int flags;
-};
-struct RenderObject
-{
-    virtual void slot00();
-    virtual void slot04();
-    virtual void slot08();
-    virtual void slot0c();
-    virtual void slot10();
-    virtual void slot14();
-    virtual void slot18();
-    virtual void slot1c();
-    virtual void slot20();
-    virtual void slot24();
-    virtual void slot28();
-    virtual void slot2c();
-    virtual void slot30();
-    virtual void slot34();
-    virtual void slot38();
-    virtual void slot3c();
-    virtual void slot40();
-    virtual void slot44();
-    virtual void slot48();
-    virtual void slot4c();
-    virtual void slot50();
-    virtual void slot54();
-    virtual void slot58();
-    virtual void slot5c();
-    virtual void slot60();
-    virtual void slot64();
-    virtual void slot68();
-    virtual void slot6c();
-    virtual void slot70();
-    virtual void slot74();
-    virtual void slot78();
-    virtual void slot7c();
-    virtual void slot80();
-    virtual void slot84();
-    virtual void slot88();
-    virtual void slot8c();
-    virtual void slot90();
-    virtual void slot94();
-    virtual void slot98();
-    virtual void slot9c();
-    virtual void slota0();
-    virtual void slota4();
-    virtual void slota8();
-    virtual void slotac();
-    virtual void slotb0();
-    virtual void slotb4();
-    virtual void slotb8();
-    virtual void slotbc();
-    virtual void slotc0();
-    virtual void slotc4();
-    virtual void slotc8();
-    virtual void slotcc();
-    virtual void slotd0();
-    virtual void slotd4();
-    virtual void slotd8();
-    virtual void Attach(RenderObject*, bool);
-    virtual void slote0();
-    virtual void slote4();
-    virtual void Detach(RenderObject*);
-    bool GetAppCulled_00456610();
-    void FUN_00450f90(bool);
-    void NiAVObject_SetTranslate(const RenderPoint&);
-    void SetRotate_0043fa80(const RenderMatrix&);
-    void FUN_00a6faf0(const RenderFrustum&);
-    void Update(RenderUpdate&);
-};
-struct RenderCamera : RenderObject
-{
-    RenderCamera();
-    static void* operator new(unsigned);
-    static void operator delete(void*, unsigned int);
-    int field004;
-    int field008;
-    int field00c;
-    int field010;
-    int field014;
-    int field018;
-    int field01c;
-    int field020;
-    int field024;
-    int field028;
-    int field02c;
-    int field030;
-    int field034;
-    int field038;
-    int field03c;
-    int field040;
-    int field044;
-    int field048;
-    int field04c;
-    int field050;
-    int field054;
-    int field058;
-    int field05c;
-    int field060;
-    int field064;
-    int field068;
-    int field06c;
-    int field070;
-    int field074;
-    int field078;
-    int field07c;
-    int field080;
-    int field084;
-    int field088;
-    int field08c;
-    int field090;
-    int field094;
-    int field098;
-    int field09c;
-    int field0a0;
-    int field0a4;
-    int field0a8;
-    int field0ac;
-    int field0b0;
-    int field0b4;
-    int field0b8;
-    int field0bc;
-    int field0c0;
-    int field0c4;
-    int field0c8;
-    int field0cc;
-    int field0d0;
-    int field0d4;
-    int field0d8;
-    int field0dc;
-    int field0e0;
-    int field0e4;
-    int field0e8;
-    int field0ec;
-    int field0f0;
-    int field0f4;
-    int field0f8;
-    int field0fc;
-    int field100;
-    int field104;
-    int field108;
-    int field10c;
-    int field110;
-};
-struct RenderNode : RenderObject
-{
-    RenderNode(unsigned short);
-    static void* operator new(unsigned);
-    static void operator delete(void*, unsigned int);
-    int field004;
-    int field008;
-    int field00c;
-    int field010;
-    int field014;
-    int field018;
-    int field01c;
-    int field020;
-    int field024;
-    int field028;
-    int field02c;
-    int field030;
-    int field034;
-    int field038;
-    int field03c;
-    int field040;
-    int field044;
-    int field048;
-    int field04c;
-    int field050;
-    int field054;
-    int field058;
-    int field05c;
-    int field060;
-    int field064;
-    int field068;
-    int field06c;
-    int field070;
-    int field074;
-    int field078;
-    int field07c;
-    int field080;
-    int field084;
-    int field088;
-    int field08c;
-    int field090;
-    int field094;
-    int field098;
-    int field09c;
-    int field0a0;
-    int field0a4;
-    int field0a8;
-};
-struct RenderPtr
-{
-    RenderObject* ptr;
-    RenderPtr(RenderObject*);
-    ~RenderPtr();
-    operator RenderObject*();
-    RenderPtr& operator=(RenderObject*);
-    RenderPtr& operator=(const RenderPtr&);
-};
-struct RenderRange
-{
-    float low, high;
-    RenderRange();
-};
-struct RenderRangeSource
-{
-    RenderRange* TESObjectLAND_GetMinMaxLandHeight();
-};
-struct RenderSource
-{
-    int a, b;
-};
-struct RenderSky
-{
-    static RenderSky* GetInstance();
-    RenderObject* GetRoot();
-};
-RenderObject* __cdecl FUN_00450b80(int);
-void __cdecl SetByteAtOffset1B(bool);
-void __cdecl BSTreeManager_Update(RenderObject*, bool);
+namespace fnv_006652e0 {
+void BSTreeManager_Update(NiAVObject* camera, bool menuMode);
+}
 
-RenderObject* __cdecl Main_WorldRootCamera();
-struct CellRenderer
-{
-    bool IsInterior();
-    RenderRangeSource* TESObjectCELL_GetLand(RenderSource*);
-    int GetCellGridX();
-    int GetCellGridY();
-    void TESObjectCELL_UpdateTrees();
-    RenderObject* FUN_00456fc0(int);
-    void TESObjectCELL_TakeLocalMapPicture(RenderObject*, RenderPtr*);
-    void BuildExteriorCameraScene(RenderPtr*);
-};
 // @fnv 0x0054ee80
-// pdb: TESObjectCELL::TakeExteriorLocalMapPicture | TESObjectCELL.obj | debug, object-file run extension, low
-// pdb params: aspRenderedTexture
-// pdb locals: bweatherculled, pskynode, bgrassculled, bfadeenabled, sptexture, pweathernode, blandculled, pscene, bskyculled, spcamera, frustum, bactorculled, iHalfMapWorldDim, plandnode, camrot, bmarkerculled, pactornode, heightextents, campos, spcameraNode, UpdateData1, UpdateData2, pmarkernode, pgnode
-void CellRenderer::BuildExteriorCameraScene(RenderPtr* output)
+// pdb: TESObjectCELL::TakeExteriorLocalMapPicture | TESObjectCELL.obj | debug
+void TESObjectCELL::TakeExteriorLocalMapPicture(NiPointer<BSRenderedTexture>& output)
 {
     if (IsInterior())
     {
-        *output = 0;
+        output = nullptr;
         return;
     }
-    RenderObject* scene5 = FUN_00450b80(0);
-    RenderRange range3;
-    RenderPoint position9 = *(RenderPoint*)&_NiPoint3_ZERO;
-    RenderMatrix _dx;
-    _dx.FUN_00a59540(-1.57079637f, -1.57079637f, 1.57079637f);
-    RenderFrustum _bA(false);
-    _bA.nearDist = 100.0f;
-    _bA.ortho = true;
-    RenderSource sourcePos_;
-    range3 = *TESObjectCELL_GetLand(&sourcePos_)->TESObjectLAND_GetMinMaxLandHeight();
-    const int center7 = 2176;
-    position9.x = float((GetCellGridX() << 12) + center7);
-    position9.y = float((GetCellGridY() << 12) + center7) - 32.0;
-    position9.z = range3.high + 20000.0;
-    _bA.left = -2176.0f;
-    _bA.right = 2176.0f;
-    _bA.top = 2176.0f;
-    _bA.bottom = -2176.0f;
-    _bA.farDist = position9.z - range3.low + 10.0;
-    RenderPtr camera_2(new RenderCamera);
-    RenderPtr nodeB(new RenderNode(0));
-    ((RenderObject*)nodeB)->Attach(camera_2, true);
-    ((RenderObject*)nodeB)->NiAVObject_SetTranslate(position9);
-    scene5->Attach(nodeB, true);
-    ((RenderObject*)camera_2)->SetRotate_0043fa80(_dx);
-    ((RenderObject*)camera_2)->FUN_00a6faf0(_bA);
-    RenderUpdate updateNodeTmp(0.0f, false, false);
-    ((RenderObject*)nodeB)->Update(updateNodeTmp);
-    RenderUpdate updateCameraVal(0.0f, false, false);
-    ((RenderObject*)camera_2)->Update(updateCameraVal);
+
+    NiNode* scene = NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0);
+    NiMatrix3 rotation;
+    rotation.FromEulerAnglesXYZ(-1.57079637f, -1.57079637f, 1.57079637f);
+    NiFrustum frustum;
+    frustum.Init(false);
+    frustum.nearPlane = 100.0f;
+    frustum.ortho = true;
+    const NiPoint2 heights = GetLandscape()->GetMinMaxLandHeight();
+    NiPoint3 position;
+    position.x = float(GetCellGridX() * 4096 + 2176);
+    position.y = static_cast<float>((GetCellGridY() * 4096 + 2176) - 32.0);
+    position.z = static_cast<float>(heights.y + 20000.0);
+    frustum.left = frustum.bottom = -2176.0f;
+    frustum.right = frustum.top = 2176.0f;
+    frustum.farPlane = static_cast<float>(static_cast<double>(position.z) - heights.x + 10.0);
+    NiPointer<NiCamera> camera(new NiCamera);
+    NiPointer<NiNode> node(new NiNode(0));
+    node->AttachChildInAvailableSlot(camera.m_pObject, true);
+    node->NiAVObject_SetTranslate(position);
+    scene->AttachChildInAvailableSlot(node.m_pObject, true);
+    camera->NiAVObject::SetRotate_0043fa80(rotation);
+    camera->UpdateViewFrustum(frustum);
+    NiUpdateData updateNode(0.0f, false, false);
+    node->NiAVObject::Update(updateNode);
+    NiUpdateData updateCamera(0.0f, false, false);
+    camera->NiAVObject::Update(updateCamera);
     SetByteAtOffset1B(true);
-    BSTreeManager_Update(camera_2, true);
-    TESObjectCELL_UpdateTrees();
-    bool _bp = false, _m4 = false, _fB = false;
-    RenderObject* _ok = FUN_00456fc0(0);
-    if (_ok)
-    {
-        _bp = _ok->GetAppCulled_00456610();
-        _ok->FUN_00450f90(true);
-    }
-    RenderObject* _b8 = FUN_00456fc0(1);
-    if (_b8)
-    {
-        _m4 = _b8->GetAppCulled_00456610();
-        _b8->FUN_00450f90(true);
-    }
-    RenderObject* _ch = FUN_00456fc0(2);
-    if (_ch)
-    {
-        _fB = _ch->GetAppCulled_00456610();
-        _ch->FUN_00450f90(true);
-    }
-    RenderObject* _f8 = RenderSky::GetInstance()->GetRoot();
-    bool _ap = false;
-    if (_f8)
-    {
-        _ap = _f8->GetAppCulled_00456610();
-        _f8->FUN_00450f90(true);
-    }
-    RenderObject* extraNodeA = (RenderObject*)TESMain_GetWeatherRoot();
-    bool _b4 = false;
-    if (_f8)
-    {
-        _b4 = extraNodeA->GetAppCulled_00456610();
-        extraNodeA->FUN_00450f90(true);
-    }
-    bool _m2 = false;
-    RenderObject* other_ = (RenderObject*)TESTerrainLODManager_GetGrassNode();
-    if (other_)
-    {
-        _m2 = other_->GetAppCulled_00456610();
-        other_->FUN_00450f90(true);
-    }
-    unsigned char oldState7 = BSFadeNode_GetFadeEnabled();
-    BSFadeNode_SetFadeEnabled(0);
-    RenderPtr _p1(0);
-    TESObjectCELL_TakeLocalMapPicture(camera_2, &_p1);
-    BSFadeNode_SetFadeEnabled(oldState7);
-    if (other_)
-        other_->FUN_00450f90(_m2);
-    if (extraNodeA)
-        extraNodeA->FUN_00450f90(_b4);
-    if (_f8)
-        _f8->FUN_00450f90(_ap);
-    if (_ok)
-        _ok->FUN_00450f90(_bp);
-    if (_b8)
-        _b8->FUN_00450f90(_m4);
-    if (_ch)
-        _ch->FUN_00450f90(_fB);
-    BSTreeManager_Update(Main_WorldRootCamera(), true);
+    fnv_006652e0::BSTreeManager_Update(camera.m_pObject, true);
+    UpdateTrees();
+
+    const auto hide = [](NiAVObject* object) {
+        const bool previous = object->GetAppCulled_00456610();
+        object->SetAppCulled(true);
+        return previous;
+    };
+    NiAVObject* actor = GetCellChildAt(0);
+    const bool actorCulled = actor && hide(actor);
+    NiAVObject* marker = GetCellChildAt(1);
+    const bool markerCulled = marker && hide(marker);
+    NiAVObject* land = GetCellChildAt(2);
+    const bool landCulled = land && hide(land);
+    NiAVObject* sky = Sky::GetInstance()->spRoot.m_pObject;
+    const bool skyCulled = sky && hide(sky);
+    NiAVObject* weather = TESMain_GetWeatherRoot();
+    // At 54F2CF the PC tests the sky root here, but tests weather on restore.
+    const bool weatherCulled = sky && hide(weather);
+    auto* grass = reinterpret_cast<NiAVObject*>(TESTerrainLODManager_GetGrassNode());
+    const bool grassCulled = grass && hide(grass);
+    const auto fade = BSFadeNode_GetFadeEnabled();
+    BSFadeNode_SetFadeEnabled(false);
+    NiPointer<BSRenderedTexture> picture;
+    TakeLocalMapPicture(camera.m_pObject, picture);
+    BSFadeNode_SetFadeEnabled(fade);
+    if (grass) grass->SetAppCulled(grassCulled);
+    if (weather) weather->SetAppCulled(weatherCulled);
+    if (sky) sky->SetAppCulled(skyCulled);
+    if (actor) actor->SetAppCulled(actorCulled);
+    if (marker) marker->SetAppCulled(markerCulled);
+    if (land) land->SetAppCulled(landCulled);
+
+    fnv_006652e0::BSTreeManager_Update(FnvStartup::WorldScene()->GetCamera(), true);
     SetByteAtOffset1B(false);
-    TESObjectCELL_UpdateTrees();
-    scene5->Detach(nodeB);
-    nodeB = 0;
-    camera_2 = 0;
-    *output = _p1;
+    UpdateTrees();
+    scene->RemoveObject(node.m_pObject);
+    node = nullptr;
+    camera = nullptr;
+    output = picture;
 }
 
 struct Pt2
@@ -15013,92 +14629,23 @@ void CellLabel::TESObjectCELL_GetFormDetailedString(char* aString)
     }
 }
 
-extern void* NiGeomMorpherController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3728 (old: DAT_011f3728/g_011f3728)
-
-struct Ctrl_552790
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void Update37(const NiUpdateData& data);
-};
-
-struct Node_552790;
-
-struct AVObj_552790
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual Node_552790* IsNode3();
-    Ctrl_552790* GetController(const void* rtti);
-};
-
-struct Node_552790 : public AVObj_552790
-{
-    unsigned int GetArrayCount();
-    AVObj_552790* GetAt(unsigned int i);
-};
-
-// If apObject is non-null, updates its controller via Update37 and recursively processes each child returned by IsNode3/GetAt.
 // @fnv 0x00552790
-// pdb: TESObjectCELL::QueueParticleUpdate | TESObjectCELL.obj | retail, object-file run extension, low
 // pdb note: debug build links it to TESObjectCELL::UpdateMorphControllersOnly
-// pdb params: ap3D
-void __cdecl UpdateControllersRecursive(AVObj_552790* apObject)
+void __cdecl UpdateControllersRecursive(NiAVObject* apObject)
 {
-    if (apObject)
+    if (!apObject)
+        return;
+
+    if (NiTimeController* controller = apObject->GetController(&NiControllerTypes::GeomMorpher))
     {
-        Ctrl_552790* h = apObject->GetController(&NiGeomMorpherController_ms_RTTI);
-        if (h)
-        {
-            NiUpdateData kData(DAT_011c3c08, true, false);
-            h->Update37(kData);
-        }
-        Node_552790* p = apObject->IsNode3();
-        if (p)
-        {
-            unsigned int e = p->GetArrayCount();
-            unsigned int j;
-            for (j = 0; j < e; ++j)
-            {
-                UpdateControllersRecursive(p->GetAt(j));
-            }
-        }
+        NiUpdateData data(g_cellAnimationTime, true, false);
+        controller->Update(data);
+    }
+    if (NiNode* node = apObject->IsSceneNode())
+    {
+        const unsigned int count = node->GetNumChildren();
+        for (unsigned int i = 0; i < count; ++i)
+            UpdateControllersRecursive(node->GetAt(i));
     }
 }
 
@@ -15973,11 +15520,11 @@ void TESObjectCELL::ForceLODFadeIn()
             }
         }
     }
-    *(float*)((reinterpret_cast<char*>(this) + 0xc4) + 4) = 1.2f;
-    (reinterpret_cast<char*>(this) + 0xc4)[12] = 1;
-    (reinterpret_cast<char*>(this) + 0xc4)[10] = 0;
-    (reinterpret_cast<char*>(this) + 0xc4)[11] = 0;
-    (reinterpret_cast<char*>(this) + 0xc4)[14] = 1;
+    LODFadeTimer() = 1.2f;
+    LODState(LODByte::HideDistant) = 1;
+    LODState(LODByte::ToHigh) = 0;
+    LODState(LODByte::ToLow) = 0;
+    LODState(LODByte::Force) = 1;
     CellRefLockLeave();
 }
 
@@ -16766,7 +16313,6 @@ struct FNV_Render
     void Projectile_SetDesiredTarget(int);
     void BSFadeNode_TurnFadeNodeOn();
     FNV_Node* TESObjectCELL_GetMultiBoundNode(void*);
-    void UpdateProperties();
     virtual void v_0();
     virtual void v_4();
     virtual void v_8();
@@ -17343,7 +16889,6 @@ struct FNV_Cell : TESObjectCELL
     FNV_Node* NiGeometry_GetModelData();
     bool TESObjectCELL_All3DWithVisibleDistantLoaded();
     bool TESObjectCELL_ShouldDisplayHighDetail();
-    void TESObjectCELL_FadeToHighDetail();
     void PerformCellNodeAttach(FNV_Ref*, FNV_Node*);
 };
 
@@ -17615,12 +17160,12 @@ void FNV_Cell::TESObjectCELL_AttachReference3D(FNV_Ref* apRef, int abOnTop)
         if (apRef == DAT_011dea3c)
         {
             Dir2->vdc(DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(0, 1));
-            DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(0)->UpdateProperties();
+            reinterpret_cast<NiAVObject*>(DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(0))->UpdateProperties();
             Diff2 = DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(0)->v10();
             if (Diff2)
                 Diff2->BSFadeNode_TurnFadeNodeOn();
             Dir2->vdc(DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(1, 1));
-            DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(1)->UpdateProperties();
+            reinterpret_cast<NiAVObject*>(DAT_011dea3c->PlayerCharacter_Get3D_00950bb0(1))->UpdateProperties();
         }
         else
         {
@@ -17653,10 +17198,12 @@ void FNV_Cell::TESObjectCELL_AttachReference3D(FNV_Ref* apRef, int abOnTop)
                 {
                     EntryLoc->BSFadeNode_TurnFadeNodeOn();
                     RecursiveSetPropertyFadeAlpha(EntryLoc, 1.0f);
-                    ((CellOffsets*)this)->unkC8 = DAT_0118b694;
-                    ((CellOffsets*)this)->unkCE = 0;
-                    ((CellOffsets*)this)->unkCF = 0;
-                    ((CellOffsets*)this)->unkD0 = 1;
+                    auto* cell = reinterpret_cast<TESObjectCELL*>(this);
+                    using LODByte = TESObjectCELL::LODByte;
+                    cell->LODFadeTimer() = DAT_0118b694;
+                    cell->LODState(LODByte::ToHigh) = 0;
+                    cell->LODState(LODByte::ToLow) = 0;
+                    cell->LODState(LODByte::HideDistant) = 1;
                 }
                 else
                 {
@@ -17664,7 +17211,7 @@ void FNV_Cell::TESObjectCELL_AttachReference3D(FNV_Ref* apRef, int abOnTop)
                 }
                 if (((CellOffsets*)this)->unkAA > 0 && TESObjectCELL_All3DWithVisibleDistantLoaded() && TESObjectCELL_ShouldDisplayHighDetail())
                 {
-                    TESObjectCELL_FadeToHighDetail();
+                    reinterpret_cast<TESObjectCELL*>(this)->FadeToHighDetail();
                 }
             }
         }
@@ -19127,7 +18674,6 @@ void CellMask::TESObjectCELL_PlaceCanopyShadow(MaskWorldPos aLocation, unsigned 
 
 namespace fnv_0054e830 {
 
-struct C0054e830;
 
 
 
@@ -19227,12 +18773,6 @@ class AVObj
 
 
 
-class Ctx
-{
-  public:
-    void SetFlag86(bool);
-};
-
 VT* BSShaderManager_GetRenderer();
 TexMgr* BSShaderManager_GetTextureManager();
 ShadowSceneNode* FUN_00450b80(unsigned int);
@@ -19246,20 +18786,14 @@ void BSShaderUtil_AccumulateScene(void*, void*, void*);
 void FUN_00b6c0d0(void*, void*, int);
 void FUN_00b6b790();
 void BSRenderedTexture_End();
-void BSShaderManager_SetAccumulator(void*);
 ImageSpaceManager* BSShaderManager_GetImageSpaceManager();
-void* BSShaderManager_GetAccumulator();
 
 struct Pad40
 {
     int a[10];
 };
 
-struct C0054e830
-{
-    void* FUN_00456fc0(int);
-    void TESObjectCELL_TakeLocalMapPicture(void*, NP*);
-};
+}  // namespace fnv_0054e830
 
 // Renders a shadow into a texture using a shadow scene node and image space effect, then restores the previous state.
 // @fnv 0x0054e830
@@ -19267,28 +18801,28 @@ struct C0054e830
 // pdb: TESObjectCELL::TakeLocalMapPicture | TESObjectCELL.obj | retail, upstream name already matches, high
 // pdb params: apCamera, aspRenderedTexture
 // pdb locals: sprendTextColor, spoldAccum, tempMemContext, sprendTextShader, culler, sprendTextNormals, btreesenabled, spaccum, pscene, boutsideFrame, bwasLightUpdateDisabled, bwaterculled, pwaternode, oldColor, peffect
-void C0054e830::TESObjectCELL_TakeLocalMapPicture(void* apCamera, NP* aspRenderedTexture)
+void TESObjectCELL::TakeLocalMapPicture(NiCamera* apCamera, NiPointer<BSRenderedTexture>& aspRenderedTexture)
 {
+    using namespace fnv_0054e830;
     Pad40 holder, buf2, reserve, tempArea, workBuf;
     AutoMemHelper acc(0xe, true, "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\TESObjectCELL.cpp", 0x2251);
-    NP ctx(BSShaderManager_GetAccumulator());
-    CullProc chi(0);
+    NiPointer<BSShaderAccumulator> savedAccumulator(BSShaderManager::GetAccumulator());
+    fnv_0054e830::CullProc chi(0);
     NP next(0);
-    NP group(0);
-    NP p4(0);
+    NiPointer<BSRenderedTexture> group, p4;
     ImageSpaceEffect* pip;
-    p4.Reset(BSShaderManager_GetTextureManager()->M5(BSShaderManager_GetRenderer(), 0x1e, 0, 0, 0));
-    group.Reset(BSShaderManager_GetTextureManager()->M4(BSShaderManager_GetRenderer(), 0x1c, 0, 0));
-    if ((void*)group && (void*)p4)
+    p4 = static_cast<BSRenderedTexture*>(fnv_0054e830::BSShaderManager_GetTextureManager()->M5(fnv_0054e830::BSShaderManager_GetRenderer(), 0x1e, 0, 0, 0));
+    group = static_cast<BSRenderedTexture*>(fnv_0054e830::BSShaderManager_GetTextureManager()->M4(fnv_0054e830::BSShaderManager_GetRenderer(), 0x1c, 0, 0));
+    if (group.m_pObject && p4.m_pObject)
     {
         NiColorA dst(0.0f, 0.0f, 0.0f, 0.0f);
-        BSShaderManager_GetRenderer()->v45(dst);
-        BSShaderManager_GetRenderer()->v43(NiColorA(0.0f, 0.0f, 0.0f, 1.0f));
-        ShadowSceneNode* pf = FUN_00450b80(0);
+        fnv_0054e830::BSShaderManager_GetRenderer()->v45(dst);
+        fnv_0054e830::BSShaderManager_GetRenderer()->v43(NiColorA(0.0f, 0.0f, 0.0f, 1.0f));
+        ShadowSceneNode* pf = NiAdditionalGeometryData::GetShadowSceneNodeForIndex(0);
         unsigned char l3 = pf->ShadowSceneNode_GetDisableLightUpdate();
         pf->SetCreatureType(1);
-        bool b2 = BSRenderedTexture_QOutsideFrame();
-        AVObj* a1 = TESWaterSystem_GetWaterRoot();
+        bool b2 = fnv_0054e830::BSRenderedTexture_QOutsideFrame();
+        fnv_0054e830::AVObj* a1 = fnv_0054e830::TESWaterSystem_GetWaterRoot();
         bool v1 = false;
         bool rho = true;
         if (a1)
@@ -19296,27 +18830,27 @@ void C0054e830::TESObjectCELL_TakeLocalMapPicture(void* apCamera, NP* aspRendere
             v1 = a1->GetAppCulled_00456610();
             a1->SetAppCulled(1);
         }
-        rho = BSTreeManager_GetTreesEnabled();
-        BSTreeManager_SetTreesEnabled(0);
+        rho = fnv_0054e830::BSTreeManager_GetTreesEnabled();
+        fnv_0054e830::BSTreeManager_SetTreesEnabled(0);
         if (b2)
         {
-            BSRenderedTexture_StartOffscreen(7, ((BSRenderedTexture*)(void*)p4)->GetGroup());
+            fnv_0054e830::BSRenderedTexture_StartOffscreen(7, p4->GetGroup());
         }
         else
         {
-            BSRenderedTexture_BeginTexture((void*)p4, 7);
+            fnv_0054e830::BSRenderedTexture_BeginTexture(p4.m_pObject, 7);
         }
         NP q2(new BSA(0x63, 1, 0x2f7));
         ((BSA*)(void*)q2)->BSShaderAccumulator_SetShadowSceneNode(pf);
         chi.BSCullingProcess_SetAccumulator((void*)q2);
         ((BSA*)(void*)q2)->FUN_004a1040(9);
         chi.BSCullingProcess_PushCullMode(3);
-        BSShaderUtil_AccumulateScene(apCamera, pf, &chi);
+        fnv_0054e830::BSShaderUtil_AccumulateScene(apCamera, pf, &chi);
         chi.BSCullingProcess_PopCullMode();
-        if (this->FUN_00456fc0(6))
+        if (GetCellChildAt(6))
         {
             chi.BSCullingProcess_PushCullMode(1);
-            BSShaderUtil_AccumulateScene(apCamera, this->FUN_00456fc0(6), &chi);
+            fnv_0054e830::BSShaderUtil_AccumulateScene(apCamera, GetCellChildAt(6), &chi);
             chi.BSCullingProcess_PopCullMode();
         }
         FUN_00b6c0d0(apCamera, (void*)q2, 0);
@@ -19328,42 +18862,41 @@ void C0054e830::TESObjectCELL_TakeLocalMapPicture(void* apCamera, NP* aspRendere
         }
         else
         {
-            BSRenderedTexture_End();
+            fnv_0054e830::BSRenderedTexture_End();
         }
-        BSTreeManager_SetTreesEnabled(rho);
+        fnv_0054e830::BSTreeManager_SetTreesEnabled(rho);
         if (a1)
         {
             a1->SetAppCulled(v1);
         }
         if (b2)
         {
-            BSRenderedTexture_StartOffscreen(7, ((BSRenderedTexture*)(void*)group)->GetGroup());
+            fnv_0054e830::BSRenderedTexture_StartOffscreen(7, group->GetGroup());
         }
         else
         {
-            BSRenderedTexture_BeginTexture((void*)group, 7);
+            fnv_0054e830::BSRenderedTexture_BeginTexture(group.m_pObject, 7);
         }
-        pip = ((ImageSpaceManager*)BSShaderManager_GetImageSpaceManager())->GetEffect_004ebbc0(0xe);
-        BSShaderManager_GetImageSpaceManager()->RenderWithTextures(
-            pip, reinterpret_cast<GraphicsRenderer*>(BSShaderManager_GetRenderer()),
-            static_cast<BSRenderedTexture*>((void*)p4), static_cast<BSRenderedTexture*>((void*)group), nullptr, false);
+        pip = ((ImageSpaceManager*)fnv_0054e830::BSShaderManager_GetImageSpaceManager())->GetEffect_004ebbc0(0xe);
+        fnv_0054e830::BSShaderManager_GetImageSpaceManager()->RenderWithTextures(
+            pip, reinterpret_cast<GraphicsRenderer*>(fnv_0054e830::BSShaderManager_GetRenderer()),
+            p4.m_pObject, group.m_pObject, nullptr, false);
         if (b2)
         {
             FUN_00b6b790();
         }
         else
         {
-            BSRenderedTexture_End();
+            fnv_0054e830::BSRenderedTexture_End();
         }
         pf->SetCreatureType(l3);
-        ((Ctx*)BSShaderManager_GetAccumulator())->SetFlag86(true);
-        BSShaderManager_GetRenderer()->v43(dst);
+        BSShaderManager::GetAccumulator()->bRenderNoShader = true;
+        fnv_0054e830::BSShaderManager_GetRenderer()->v43(dst);
     }
-    BSShaderManager_GetTextureManager()->BSTextureManager_ReturnRenderedTexture((void*)p4);
-    *reinterpret_cast<NiPointer<BSRenderedTexture>*>(aspRenderedTexture) = *reinterpret_cast<const NiPointer<BSRenderedTexture>*>(&group);
-    BSShaderManager_SetAccumulator((void*)ctx);
+    fnv_0054e830::BSShaderManager_GetTextureManager()->BSTextureManager_ReturnRenderedTexture(p4.m_pObject);
+    aspRenderedTexture = group;
+    BSShaderManager::SetAccumulator(savedAccumulator.m_pObject);
 }
-}  // namespace fnv_0054e830
 
 extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
 #pragma intrinsic(memcpy)
@@ -19839,7 +19372,6 @@ struct FNV_Form
 };
 struct FNV_Node
 {
-    void UpdateProperties();
     void* FUN_00a59d30(unsigned int);
     FNV_Node* FUN_00586170(FNV_Ref*, int);
     FNV_Node* FUN_00586170(int);
@@ -20211,7 +19743,7 @@ void CellOffsets::TESObjectCELL_AddEmittanceRef(FNV_Ref* apRef)
     else
     {
         BSShaderManager_CloneMaterialPropertyRecurse(object);
-        object->UpdateProperties();
+        reinterpret_cast<NiAVObject*>(object)->UpdateProperties();
         FNV_Target* target = apRef->FUN_00569580();
         if (!target)
             target = DAT_011dea3c->PlayerCharacter_GetCurrentRegion();
@@ -23021,43 +22553,16 @@ bool TESObjectCELL::Compare_00543c50(TESForm* apCompare)
 }
 
 
-namespace cell547 {
-struct C5Region
-{
-    TESImageSpace* GetWorldSpaceOrParentWorld();
-};
-struct C5Cell
-{
-    TESImageSpace* TESObjectCELL_GetImageSpace();
-    bool FUN_00425fd0();
-    C5Region* FUN_0054ddd0();
-    bool FUN_00454b10();
-    TESImageSpace* TESObjectCELL_GetUsableImageSpace();
-};
-}
-using namespace cell547;
-
-typedef TESForm*(__cdecl* GetFormFn)(unsigned int);
-
-// Returns the cell image space, falling back to a region image space or form 0x160/0x161 depending on cell state.
 // @fnv 0x00547680
-// src: XBOX_PDB 0x00547680
-// pdb: TESObjectCELL::GetUsableImageSpace | TESObjectCELL.obj | retail, upstream name already matches, high
-// pdb locals: pimagespace
-TESImageSpace* C5Cell::TESObjectCELL_GetUsableImageSpace()
+TESImageSpace* TESObjectCELL::GetUsableImageSpace()
 {
-    TESImageSpace* m_pImageSpace = TESObjectCELL_GetImageSpace();
-    if (!m_pImageSpace && !FUN_00425fd0() && FUN_0054ddd0())
-    {
-        m_pImageSpace = FUN_0054ddd0()->GetWorldSpaceOrParentWorld();
-    }
-    if (!m_pImageSpace && FUN_00425fd0() && !FUN_00454b10())
-    {
-        m_pImageSpace = dynamic_cast<TESImageSpace*>(((GetFormFn)TESForm_GetFormByNumericID)(0x160));
-    }
-    else if (!m_pImageSpace)
-    {
-        m_pImageSpace = dynamic_cast<TESImageSpace*>(((GetFormFn)TESForm_GetFormByNumericID)(0x161));
-    }
-    return m_pImageSpace;
+    auto* image = GetImageSpace();
+    if (!image && !IsCellInterior() && GetParentWorldSpace())
+        image = GetParentWorldSpace()->GetUsableImageSpace();
+    if (image)
+        return image;
+
+    // A failed interior lookup does not retry with the exterior default.
+    const unsigned int id = IsCellInterior() && !GetFakeExterior() ? 0x160u : 0x161u;
+    return dynamic_cast<TESImageSpace*>(TESForm::GetFormByID(id));
 }

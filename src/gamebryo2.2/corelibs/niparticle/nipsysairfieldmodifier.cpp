@@ -11,6 +11,8 @@
 #include "../../../../include/NiObject.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiTransform.h"
+#include "../../../../include/NiPoint3Unitize.h"
+#include <cstring>
 
 
 inline unsigned int NiBinaryStream::BinaryWrite(const void* p, unsigned int bytes, unsigned int* sizes, unsigned int count)
@@ -97,42 +99,22 @@ void* __cdecl CreateAirTmp()
     return 0;
 }
 
-extern float DAT_011f426c;
-extern float DAT_011f4270;
-extern float DAT_011f4274;
-extern float DAT_011a946c;
-extern float DAT_011a9470;
-extern float DAT_011a9474;
-struct TmpVec3
-{
-    int x;
-    int y;
-    int z;
-    void __thiscall Unitize_004a0c10();
-};
-// Copies three ints from param into this+0x40 and this+0x4c, calls FUN_004a0c10, and replaces the vector with DAT_011a946c/70/74 if it equals DAT_011f426c/70/74.
+
+// Keep the input direction and a separate unit vector, falling back to the X axis.
 // @fnv 0x00c2f500
 // src: XBOX_PDB 0x00c2f500
 // pdb: NiPSysAirFieldModifier::SetDirection | NiPSysAirFieldModifier.obj | debug, upstream name already matches, high
 // pdb params: kDirection
 void AirTmp::NiPSysAirFieldModifier_SetDirection(void* kDirection)
 {
-    int* p = (int*)kDirection;
-    int* a = (int*)((char*)this + 0x40);
-    a[0] = p[0];
-    a[1] = p[1];
-    a[2] = p[2];
-    TmpVec3* v = (TmpVec3*)((char*)this + 0x4c);
-    v->x = p[0];
-    v->y = p[1];
-    v->z = p[2];
-    v->Unitize_004a0c10();
-    if (*(float*)&v->x == DAT_011f426c && *(float*)&v->y == DAT_011f4270 && *(float*)&v->z == DAT_011f4274)
-    {
-        v->x = *(int*)&DAT_011a946c;
-        v->y = *(int*)&DAT_011a9470;
-        v->z = *(int*)&DAT_011a9474;
-    }
+    // LoadBinary passes the stored direction at +0x40 as the input.
+    NiPoint3 direction;
+    std::memcpy(&direction, kDirection, sizeof(direction));
+    std::memcpy(reinterpret_cast<char*>(this) + 0x40, &direction, sizeof(direction));
+    direction.Unitize_004a0c10();
+    if (direction.x == NiPoint3::ZERO.x && direction.y == NiPoint3::ZERO.y && direction.z == NiPoint3::ZERO.z)
+        direction = NiPoint3::UNIT_X;
+    std::memcpy(reinterpret_cast<char*>(this) + 0x4c, &direction, sizeof(direction));
 }
 
 struct SubObject40
@@ -236,7 +218,6 @@ class BC2F5C0Point3
     float z;
 };
 
-extern const BC2F5C0Point3 g_kC2F5C0UnitZ;
 extern const BC2F5C0Point3 g_kC2F5C0Zero;
 
 class BC2F5C0Modifier
@@ -276,7 +257,7 @@ class FUN_00c2f5c0_cls : public BC2F5C0Modifier
 // pdb params: pcName, pkFieldObj, fMagnitude, fAttenuation, bUseMaxDistance, fMaxDistance, kDirection, fAirFriction, fInheritVelocity, bInheritRotation, bComponentOnly, bEnableSpread, fSpread
 FUN_00c2f5c0_cls::FUN_00c2f5c0_cls() throw()
 {
-    SetDirection(-g_kC2F5C0UnitZ);
+    SetDirection(BC2F5C0Point3(-NiPoint3::UNIT_X.x, -NiPoint3::UNIT_X.y, -NiPoint3::UNIT_X.z));
     m_kPathOffset = g_kC2F5C0Zero;
     m_fFirstLightParameter = 3.402823466e+38f;
 }
@@ -775,7 +756,6 @@ struct AirPoint3
     {}
     bool FUN_00439090(const AirPoint3&) const;
     float FUN_00457910();
-    void Unitize_004a0c10();
     AirPoint3 ProcessAndReturnValue_0053d280(float) const;
     AirPoint3 operator+(const AirPoint3& v) const
     {
@@ -930,7 +910,7 @@ void AirModifier::NiPSysAirFieldModifier_Update(float fTime, NiPSysData* pkData)
             if (enableSpread)
             {
                 velocity = offset;
-                velocity.Unitize_004a0c10();
+                FnvMath::UnitizeComponents(velocity.x, velocity.y, velocity.z);
                 float dot = fieldVelocity.Dot(velocity);
                 if (dot < fMinDot)
                     continue;

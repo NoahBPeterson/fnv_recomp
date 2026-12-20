@@ -732,7 +732,7 @@ void Listener9C64::ProjectileListener_contactPointAddedCallback(void* apProxy, E
             kPitch.SetXRotation(pkOwner->GetLooking());
             kRot = kRot * kPitch;
             kRot.GetCol(1, kForward);
-            kForward.Unitize();
+            kForward.Unitize_004a0c10();
             kRay = kForward * 1000.0f;
             kPick.SetFrom(kFrom);
             kPick.SetTo(kRay);

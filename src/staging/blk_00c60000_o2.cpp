@@ -1512,7 +1512,7 @@ struct FUN_00c6b950 : NiCollisionObject
 // @fnv 0x00c6b950
 // pdb: bhkNiCollisionObject::bhkNiCollisionObject | bhkNiCollisionObject.obj | debug, call graph (shared callers), low
 // pdb params: apObject
-FUN_00c6b950::FUN_00c6b950(void* a) : NiCollisionObject(a)
+FUN_00c6b950::FUN_00c6b950(void* a) : NiCollisionObject(static_cast<NiAVObject*>(a))
 {
     *(int*)this = (int)&DAT_010c4314;
     m_10 = 0;
@@ -15489,7 +15489,7 @@ int __stdcall bhkRagdollController_GetCapsuleBoneShapeInfo(Input134* apBone)
 }
 
 // @fnv 0x00c66240
-// pdb: NiCollisionObject::~NiCollisionObject | NiCollisionObject.obj | debug, upstream name already matches, high
+// PC: tail call to bhkRefObject::SethkObject (00c87c50), not a collision destructor.
 void NiAVObject::FUN_00c66240(NiObject* a)
 {
     bhkRefObject_SethkObject(a);
@@ -27009,7 +27009,7 @@ void bhkCollisionProxy::bhkNiCollisionObject_SetDebugDisplay(bool abTF)
                 fScale->m_kLocal.m_fScale = fabsf(1.0f / s);
                 a->AttachChildInAvailableSlot(static_cast<NiAVObject*>(fScale), true);
                 NiUpdateData sub;
-                fScale->NiAVObject_Update(sub);
+                fScale->Update(sub);
             }
 
             // This call uses slot 0xCC with a one-node signature absent from the shared header.

@@ -67,7 +67,6 @@ namespace fnv_00a43160 {
 extern const NiPoint3 DAT_011a8400;
 extern const NiQuaternion DAT_011f3704;
 extern const float DAT_01096b8c;
-extern const float DAT_0109696c;
 extern const double DAT_01012070;
 extern const float DAT_01015f5c;
 
@@ -116,7 +115,7 @@ bool BSBlendTreadTransfInterpolator::UpdateAccumulatedTransform(float time, NiOb
             {
                 if (m_uFlags & 1)
                     sampleTime = item.time;
-                if (sampleTime != DAT_0109696c)
+                if (sampleTime != NiBlendInterpolator::INVALID_TIME)
                 {
                     NiQuatTransform transform;
                     if (item.interpolator->UpdateTransform(sampleTime, object, transform))
@@ -182,7 +181,6 @@ void __cdecl BSBlendTreadTransfInterpolator_IsEqual()
     NiBlendInterpolator_IsEqual();
 }
 
-extern float DAT_0109696c;
 // Parameterless quaternion member call: the quaternion address is passed in ECX.
 void __fastcall FUN_00a38560(NiQuaternion* quaternion);
 // @fnv 0x00a43040
@@ -190,7 +188,7 @@ bool BSBlendTreadTransfInterpolator::UpdateSingleInterpolator(float afTime, NiOb
 {
     if (m_uFlags & 1)
         afTime = m_fSingleTime;
-    if (afTime == DAT_0109696c)
+    if (afTime == NiBlendInterpolator::INVALID_TIME)
     {
         arTransform.m_kTranslate = -3.4028234663852886e38f;
         arTransform.qy = -3.4028234663852886e38f;
@@ -218,7 +216,6 @@ bool BSBlendTreadTransfInterpolator::UpdateSingleInterpolator(float afTime, NiOb
     return false;
 }
 
-static volatile float BlendTimeValue = -3.402823466e+38f;
 extern int DAT_0109697c;
 
 // The shared class has no default constructor; initialize its declared fields here.
@@ -242,9 +239,9 @@ NiBlendInterpolator* __fastcall NiBlendInterpolator_NiBlendInterpolator(NiBlendI
     interpolator->m_pkInterpArray = 0;
     interpolator->m_pkSingleInterpolator = 0;
     interpolator->m_fWeightThreshold = 0.0f;
-    interpolator->m_fSingleTime = BlendTimeValue;
-    interpolator->m_fHighSumOfWeights = BlendTimeValue;
-    interpolator->m_fNextHighSumOfWeights = BlendTimeValue;
-    interpolator->m_fHighEaseSpinner = BlendTimeValue;
+    interpolator->m_fSingleTime = NiBlendInterpolator::INVALID_TIME;
+    interpolator->m_fHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
+    interpolator->m_fNextHighSumOfWeights = NiBlendInterpolator::INVALID_TIME;
+    interpolator->m_fHighEaseSpinner = NiBlendInterpolator::INVALID_TIME;
     return interpolator;
 }

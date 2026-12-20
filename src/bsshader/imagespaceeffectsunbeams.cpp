@@ -7,15 +7,10 @@
 #include "../../include/NiDX9Renderer.h"
 #include "../../include/NiRenderTargetGroup.h"
 #include "../../include/NiCamera.h"
-
-// Preserve the inline operations used by this unit with the shared declarations.
-inline NiPoint3::NiPoint3(float _x, float _y, float _z) : x(_x), y(_y), z(_z)
-{}
-
-inline NiPoint3 NiPoint3::operator-() const
-{
-    return NiPoint3(-x, -y, -z);
-}
+#include "../../include/BSShaderCamera.h"
+#include "../../include/BSPreviousCamera.inl"
+#include "../../include/BSShaderRenderer.h"
+#include "imagespaceshaderparam_types_ImageSpaceShaderParam.h"
 
 extern MemoryManager DAT_011f6238;
 
@@ -193,21 +188,13 @@ void FUN_00c04aa0_cls::InitNode(Ctx_cls* apCtx, int aiArg)
     FUN_00ba3c70(0, iValue, node, 0);
 }
 
-struct ConstantMap
-{
-    void SetReferenceVector(unsigned int reg, float x, float y, float z, float w);
-};
-
 extern unsigned char DAT_01202498;
 extern float DAT_011f9418;
-extern NiDX9Renderer* DAT_011f9508;
-extern NiCamera* DAT_011f917c;
-extern NiPoint3 DAT_012004f0;
 
 struct FUN_00c04b90_class
 {
     char pad_00[0x1c];
-    ConstantMap** m_ppConstantMap;
+    ImageSpaceShaderParam** m_ppConstantMap;
     char pad_20[0x38];
     float m_f58;
     float m_f5c;
@@ -216,12 +203,12 @@ struct FUN_00c04b90_class
     bool UpdateCameraConstants(void* param1);
 };
 
-// Sets shader constants from the camera matrix and render target width, then returns true.
+// The PC reads slot zero of the default target group via GetHeight (vtable +0x90).
 // @fnv 0x00c04b90
 bool FUN_00c04b90_class::UpdateCameraConstants(void* apUnused)
 {
     float fVar1 = 0.0f;
-    ConstantMap* pkMap = *m_ppConstantMap;
+    ImageSpaceShaderParam* pkMap = *m_ppConstantMap;
 
     if (!DAT_01202498)
     {
@@ -242,21 +229,13 @@ bool FUN_00c04b90_class::UpdateCameraConstants(void* apUnused)
     }
 
     NiRenderTargetGroup* pkRT = DAT_011f9508->GetDefaultRT();
-    double d5c = m_f5c;
-    unsigned int width = reinterpret_cast<unsigned int>(pkRT->vf36(0));
-    float fDiv = (float)(d5c / (float)width);
+    const double heightScale = m_f5c;
+    const unsigned int height = pkRT->GetHeight(0);
+    const float ratio = static_cast<float>(heightScale / height);
+    pkMap->SetShaderConstantVector4(0, fVar1, ratio, m_f60, 1.0f);
 
-    pkMap->SetReferenceVector(0, fVar1, fDiv, m_f60, 1.0f);
-
-    NiCamera* pCamera = DAT_011f917c;
-    NiPoint3 kCol0(pCamera->m_kWorld.m_Rotate.m_pEntry[0][1], pCamera->m_kWorld.m_Rotate.m_pEntry[1][1], pCamera->m_kWorld.m_Rotate.m_pEntry[2][1]);
-    NiPoint3 kCol1(pCamera->m_kWorld.m_Rotate.m_pEntry[0][2], pCamera->m_kWorld.m_Rotate.m_pEntry[1][2], pCamera->m_kWorld.m_Rotate.m_pEntry[2][2]);
-    NiPoint3 kVec = DAT_012004f0;
-    NiPoint3 negCol0 = -kCol0;
-
-    float fDotY = kVec.Dot(negCol0);
-    float fDotX = kVec.Dot(kCol1);
-
-    pkMap->SetReferenceVector(1, fDotX, fDotY, 0.0f, 0.0f);
+    float x, y;
+    BSPreviousCamera::Axes(*BSShaderCamera::current).Project(x, y);
+    pkMap->SetShaderConstantVector4(1, x, y, 0.0f, 0.0f);
     return true;
 }

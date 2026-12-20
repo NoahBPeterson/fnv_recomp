@@ -1,3 +1,7 @@
+#include "../../../../include/NiFloatKey.h"
+#include "../../../../include/NiGeometry.h"
+#include "../../../../include/NiGeometryData.h"
+#include <cfloat>
 #include "../../../../include/NiUVController.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiUVData.h"
@@ -8,27 +12,32 @@
 // src/gamebryo2.2/corelibs/nianimation/niuvcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niuvcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-// Reads fields at offsets 0x20, 0x28, 0x4a and 0x24 from the pointer at this+0x48 into the out params and returns the 0x24 value, or zeros if null.
+static_assert(sizeof(void*) != 4 || (sizeof(NiUVData) == 0x4c && sizeof(NiUVController) == 0x50), "UV layout");
+static_assert(sizeof(void*) != 4 || (offsetof(NiUVData, m_uiNumUOffsetKeys) == 8 &&
+    offsetof(NiUVData, m_pkUOffsetKeys) == 12 && offsetof(NiUVData, m_eUOffsetType) == 16 &&
+    offsetof(NiUVData, m_fLastUOffset) == 56 && offsetof(NiUVData, m_ucUOffsetSize) == 72 &&
+    offsetof(NiUVController, m_uiLastUOffsetIdx) == 52), "UOffset layout");
+static_assert(sizeof(void*) != 4 || (offsetof(NiUVData, m_uiNumVOffsetKeys) == 20 &&
+    offsetof(NiUVData, m_pkVOffsetKeys) == 24 && offsetof(NiUVData, m_eVOffsetType) == 28 &&
+    offsetof(NiUVData, m_fLastVOffset) == 60 && offsetof(NiUVData, m_ucVOffsetSize) == 73 &&
+    offsetof(NiUVController, m_uiLastVOffsetIdx) == 60), "VOffset layout");
+static_assert(sizeof(void*) != 4 || (offsetof(NiUVData, m_uiNumUTilingKeys) == 32 &&
+    offsetof(NiUVData, m_pkUTilingKeys) == 36 && offsetof(NiUVData, m_eUTilingType) == 40 &&
+    offsetof(NiUVData, m_fLastUTiling) == 64 && offsetof(NiUVData, m_ucUTilingSize) == 74 &&
+    offsetof(NiUVController, m_uiLastUTilingIdx) == 56), "UTiling layout");
+static_assert(sizeof(void*) != 4 || (offsetof(NiUVData, m_uiNumVTilingKeys) == 44 &&
+    offsetof(NiUVData, m_pkVTilingKeys) == 48 && offsetof(NiUVData, m_eVTilingType) == 52 &&
+    offsetof(NiUVData, m_fLastVTiling) == 68 && offsetof(NiUVData, m_ucVTilingSize) == 75 &&
+    offsetof(NiUVController, m_uiLastVTilingIdx) == 64), "VTiling layout");
+
 // @fnv 0x00a45a90
-// pdb: NiPointer<NiUVData>::NiPointer<NiUVData> | NiUVController.obj | debug, object-file run extension, low
-// pdb params: pObject
-int __thiscall NiUVController::GetSomeValues(int* piValue1, int* piValue2, char* c)
+const unsigned char* NiUVController::GetUTilingKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const
 {
-    NiUVData* p = m_spUVData.m_pObject;
-    if (p)
-    {
-        *piValue1 = p->m_uiNumUTilingKeys;
-        *piValue2 = p->m_eUTilingType;
-        *c = p->m_ucUTilingSize;
-        return (int)p->m_pkUTilingKeys;
-    }
-    else
-    {
-        *piValue1 = 0;
-        *piValue2 = 0;
-        *c = 0;
-        return 0;
-    }
+    const NiUVData* data = m_spUVData.m_pObject;
+    count = data ? data->m_uiNumUTilingKeys : 0;
+    type = data ? static_cast<NiAnimationKey::KeyType>(data->m_eUTilingType) : NiAnimationKey::NOINTERP;
+    stride = data ? data->m_ucUTilingSize : 0;
+    return data ? data->m_pkUTilingKeys : nullptr;
 }
 
 extern int g_011f3f18;
@@ -41,69 +50,33 @@ int* __cdecl NiUVController_GetRTTI()
 }
 
 // @fnv 0x00a459f0
-// pdb: NiUVController::GetViewerStrings | NiUVController.obj | debug, object-file run extension, low
-// pdb params: pStrings
-int __thiscall NiUVController::GetDataFromMember(int* piValue1, int* piValue2, char* c)
+const unsigned char* NiUVController::GetUOffsetKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const
 {
-    NiUVData* p = m_spUVData.m_pObject;
-    if (p)
-    {
-        *piValue1 = p->m_uiNumUOffsetKeys;
-        *piValue2 = p->m_eUOffsetType;
-        *c = p->m_ucUOffsetSize;
-        return (int)p->m_pkUOffsetKeys;
-    }
-    else
-    {
-        *piValue1 = 0;
-        *piValue2 = 0;
-        *c = 0;
-        return 0;
-    }
+    const NiUVData* data = m_spUVData.m_pObject;
+    count = data ? data->m_uiNumUOffsetKeys : 0;
+    type = data ? static_cast<NiAnimationKey::KeyType>(data->m_eUOffsetType) : NiAnimationKey::NOINTERP;
+    stride = data ? data->m_ucUOffsetSize : 0;
+    return data ? data->m_pkUOffsetKeys : nullptr;
 }
 
-// Reads three ints and a byte from the object at this+0x48 into the out params and returns another int, or zeroes them if that pointer is null.
 // @fnv 0x00a45ae0
-// pdb: NiPointer<NiUVData>::~NiPointer<NiUVData> | NiUVController.obj | debug, object-file run extension, low
-int __thiscall NiUVController::GetSomePtrValues(int* piValue1, int* piValue2, char* c)
+const unsigned char* NiUVController::GetVTilingKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const
 {
-    NiUVData* p = m_spUVData.m_pObject;
-    if (p)
-    {
-        *piValue1 = p->m_uiNumVTilingKeys;
-        *piValue2 = p->m_eVTilingType;
-        *c = p->m_ucVTilingSize;
-        return (int)p->m_pkVTilingKeys;
-    }
-    else
-    {
-        *piValue1 = 0;
-        *piValue2 = 0;
-        *c = 0;
-        return 0;
-    }
+    const NiUVData* data = m_spUVData.m_pObject;
+    count = data ? data->m_uiNumVTilingKeys : 0;
+    type = data ? static_cast<NiAnimationKey::KeyType>(data->m_eVTilingType) : NiAnimationKey::NOINTERP;
+    stride = data ? data->m_ucVTilingSize : 0;
+    return data ? data->m_pkVTilingKeys : nullptr;
 }
 
-// Reads fields from the object at this+0x48 (offset 0x14) into the three out-params and returns q[1], or zeroes them and returns 0 when that pointer is null.
 // @fnv 0x00a45a40
-// pdb: NiUVController::`scalar deleting destructor' | NiUVController.obj | debug, object-file run extension, low
-int __thiscall NiUVController::GetSomeData(int* piFirst, int* piSecond, char* c)
+const unsigned char* NiUVController::GetVOffsetKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const
 {
-    NiUVData* p = m_spUVData.m_pObject;
-    if (p)
-    {
-        *piFirst = p->m_uiNumVOffsetKeys;
-        *piSecond = p->m_eVOffsetType;
-        *c = p->m_ucVOffsetSize;
-        return (int)p->m_pkVOffsetKeys;
-    }
-    else
-    {
-        *piFirst = 0;
-        *piSecond = 0;
-        *c = 0;
-        return 0;
-    }
+    const NiUVData* data = m_spUVData.m_pObject;
+    count = data ? data->m_uiNumVOffsetKeys : 0;
+    type = data ? static_cast<NiAnimationKey::KeyType>(data->m_eVOffsetType) : NiAnimationKey::NOINTERP;
+    stride = data ? data->m_ucVOffsetSize : 0;
+    return data ? data->m_pkVOffsetKeys : nullptr;
 }
 
 void __cdecl _delete(void* p, unsigned int flags);
@@ -206,10 +179,10 @@ bool __thiscall NiUVController::RegisterStreamables_00a45970(void* stream)
 
 // @fnv 0x00a45cf0
 // src: XBOX_PDB 0x00a45cf0
-void NiUVController::Update_00a45cf0(NiUpdateData& UpdateData)
+void NiUVController::Update(NiUpdateData& update)
 {
-    if (!AdvanceController(UpdateData.fTime))
-        m_bUpdateEnabled = 1;
+    if (!DontDoUpdate(update.fTime))
+        m_bChanged = true;
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
@@ -263,14 +236,12 @@ void NiUVController::LinkUVData(void* stream)
 }
 
 // @fnv 0x00a45b40
-void NiUVController::ResetRefObject()
+void NiUVController::SetTarget(NiObjectNET* target)
 {
-    NiUVData* p = m_spUVData.m_pObject;
-    *(float*)&p->m_fLastUOffset = 0.0f;
-    *(float*)&p->m_fLastVOffset = 0.0f;
-    *(float*)&p->m_fLastUTiling = 1.0f;
-    *(float*)&p->m_fLastVTiling = 1.0f;
-    ResetControllerState();
+    NiUVData* data = m_spUVData.m_pObject;
+    data->m_fLastUOffset = data->m_fLastVOffset = 0.0f;
+    data->m_fLastUTiling = data->m_fLastVTiling = 1.0f;
+    NiTimeController::SetTarget(target);
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -462,8 +433,6 @@ unsigned int* __thiscall NiUVController::CloneUVData(unsigned int flags)
     return reinterpret_cast<unsigned int*>(pUVData);
 }
 
-extern float DAT_01016970;
-extern float DAT_01015f5c;
 
 // Computes the time bounds from the first and last keys of each UV channel.
 // @fnv 0x00a45bc0
@@ -472,8 +441,8 @@ extern float DAT_01015f5c;
 // pdb locals: uiNumKeys, uiNumKeysM1, pkKeys, ucSize, eType
 void __thiscall NiUVController::ResetKeyTimeExtrema()
 {
-    m_fLoKeyTime = DAT_01016970;
-    m_fHiKeyTime = DAT_01015f5c;
+    m_fLoKeyTime = FLT_MAX;
+    m_fHiKeyTime = -FLT_MAX;
     NiUVData* pChan = m_spUVData.m_pObject;
     if (pChan)
     {
@@ -536,131 +505,62 @@ void __thiscall NiUVController::ResetKeyTimeExtrema()
     }
 }
 
-float __cdecl InterpolateKey(float fTime, UVKey* pkKeys, int eType, unsigned int uiNumKeys, unsigned int* puiLastIdx,
-                             unsigned char ucSize);
-struct UVPoint
-{
-    float x;
-    float y;
-};
-struct UVGeomData
-{
-    int unk00;
-    int unk04;
-    unsigned short m_usVertices;
-    unsigned short unk0a;
-    unsigned short m_usTrianglePoints;
-    UVPoint* __thiscall NiGeometryData_GetTextureSet(unsigned short usSet);
-    void __thiscall FUN_00a67090(unsigned short usFlags);
-    unsigned short GetTextureSets()
-    {
-        return m_usTrianglePoints & 1;
-    }
-};
-struct UVGeom;
-
-struct UVGeom
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    UVGeomData* m_spGeometryData;
-};
-
 // Applies animated UV offset and tiling to the target geometry's texture coordinates when m_bChanged is set.
 // @fnv 0x00a45d10
 // pdb: NiUVController::OnPreDisplay | NiUVController.obj | retail, object-file run extension, low
 // pdb locals: uiNumKeys, fUOffset, pkKeys, fVOffsetDiff, fVTilingDiff, fVOffset, fUTilingDiff, fVTiling, fUOffsetDiff, ucSize, kDiff, pkTargetData, fUTiling, pkTextureSet, eType, usNumPoints, i
-void NiUVController::UpdateUVTransform()
+void NiUVController::OnPreDisplay()
 {
     if (!m_bChanged)
         return;
 
-    UVGeomData* pkData = ((UVGeom*)m_pkTarget)->m_spGeometryData;
-    if (m_usTextureSet >= pkData->GetTextureSets())
+    NiGeometryData* pkData = static_cast<NiGeometry*>(m_pkTarget)->m_spModelData.m_pObject;
+    if (m_usTextureSet >= (pkData->m_usDataFlags & NiGeometryData::TEXTURE_SET_MASK))
         return;
 
     float fAnimOffsetU, fAnimOffsetV, fAnimTilingU, fAnimTilingV;
     {
         unsigned int uiNumKeys;
-        int eType;
+        NiAnimationKey::KeyType eType;
         unsigned char ucSize;
-        UVKey* pkKeys;
+        const unsigned char* pkKeys;
 
         fAnimOffsetU = 0.0f;
-        pkKeys = GetDataFromMember(uiNumKeys, eType, ucSize);
+        pkKeys = GetUOffsetKeys(uiNumKeys, eType, ucSize);
         if (pkKeys)
-            fAnimOffsetU = InterpolateKey(m_fScaledTime, pkKeys, eType, uiNumKeys, &m_uiLastUOffsetIdx, ucSize);
+            fAnimOffsetU = NiFloatKey::InterpolatePosition(m_fScaledTime, pkKeys,
+                eType, uiNumKeys, m_uiLastUOffsetIdx, ucSize);
 
         fAnimOffsetV = 0.0f;
-        pkKeys = GetSomeData(uiNumKeys, eType, ucSize);
+        pkKeys = GetVOffsetKeys(uiNumKeys, eType, ucSize);
         if (pkKeys)
-            fAnimOffsetV = InterpolateKey(m_fScaledTime, pkKeys, eType, uiNumKeys, &m_uiLastVOffsetIdx, ucSize);
+            fAnimOffsetV = NiFloatKey::InterpolatePosition(m_fScaledTime, pkKeys,
+                eType, uiNumKeys, m_uiLastVOffsetIdx, ucSize);
 
         fAnimTilingU = 1.0f;
-        pkKeys = GetSomeValues(uiNumKeys, eType, ucSize);
+        pkKeys = GetUTilingKeys(uiNumKeys, eType, ucSize);
         if (pkKeys)
-            fAnimTilingU = InterpolateKey(m_fScaledTime, pkKeys, eType, uiNumKeys, &m_uiLastUTilingIdx, ucSize);
+            fAnimTilingU = NiFloatKey::InterpolatePosition(m_fScaledTime, pkKeys,
+                eType, uiNumKeys, m_uiLastUTilingIdx, ucSize);
 
         fAnimTilingV = 1.0f;
-        pkKeys = GetSomePtrValues(uiNumKeys, eType, ucSize);
+        pkKeys = GetVTilingKeys(uiNumKeys, eType, ucSize);
         if (pkKeys)
-            fAnimTilingV = InterpolateKey(m_fScaledTime, pkKeys, eType, uiNumKeys, &m_uiLastVTilingIdx, ucSize);
+            fAnimTilingV = NiFloatKey::InterpolatePosition(m_fScaledTime, pkKeys,
+                eType, uiNumKeys, m_uiLastVTilingIdx, ucSize);
     }
 
-    float fScaleU = fAnimTilingU / (*(float*)&m_spUVData.m_pObject->m_fLastUTiling);
-    float fPrevOffsetU = (*(float*)&m_spUVData.m_pObject->m_fLastUOffset);
-    float fScaleV = fAnimTilingV / (*(float*)&m_spUVData.m_pObject->m_fLastVTiling);
-    float fPrevOffsetV = (*(float*)&m_spUVData.m_pObject->m_fLastVOffset);
+    NiUVData* pkUV = m_spUVData.m_pObject;
+    float fScaleU = fAnimTilingU / pkUV->m_fLastUTiling;
+    float fPrevOffsetU = pkUV->m_fLastUOffset;
+    float fScaleV = fAnimTilingV / pkUV->m_fLastVTiling;
+    float fPrevOffsetV = pkUV->m_fLastVOffset;
 
-    UVPoint* pkTex = pkData->NiGeometryData_GetTextureSet(m_usTextureSet);
+    NiPoint2* pkTex = pkData->NiGeometryData_GetTextureSet(m_usTextureSet);
 
     float fDeltaU = fAnimOffsetU - fPrevOffsetU * fScaleU;
     float fDeltaV = fAnimOffsetV - fPrevOffsetV * fScaleV;
-    UVPoint kTrans;
+    NiPoint2 kTrans;
     kTrans.x = 0.5 * (1.0f - fScaleU) - fDeltaU;
     kTrans.y = 0.5 * (1.0f - fScaleV) + fDeltaV;
 
@@ -671,12 +571,11 @@ void NiUVController::UpdateUVTransform()
         pkTex[i].y = pkTex[i].y * fScaleV + kTrans.y;
     }
 
-    NiUVData* pkUV = m_spUVData.m_pObject;
-    (*(float*)&pkUV->m_fLastUOffset) = fAnimOffsetU;
-    (*(float*)&pkUV->m_fLastVOffset) = fAnimOffsetV;
-    (*(float*)&pkUV->m_fLastUTiling) = fAnimTilingU;
-    (*(float*)&pkUV->m_fLastVTiling) = fAnimTilingV;
+    pkUV->m_fLastUOffset = fAnimOffsetU;
+    pkUV->m_fLastVOffset = fAnimOffsetV;
+    pkUV->m_fLastUTiling = fAnimTilingU;
+    pkUV->m_fLastVTiling = fAnimTilingV;
 
-    pkData->FUN_00a67090(8);
+    pkData->SetDirtyFlags(8);
     m_bChanged = false;
 }

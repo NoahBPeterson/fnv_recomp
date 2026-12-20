@@ -11,6 +11,7 @@
 #include "../../include/EffectSetting.h"
 #include "../../include/NiBound.h"
 #include "../../include/NiControllerManager.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/NiLines.h"
 #include "../../include/NiTexture.h"
 #include "../../include/NiColorA.h"
@@ -382,12 +383,10 @@ bool UpdateObjectVisibility(NiAVObject* ap3D)
     bool changed = false;
     if (ap3D)
     {
-        NiProperty* property = ap3D->GetProperty(3);
-        NiProperty* textures = (property == 0 ? 0
-                                              : (reinterpret_cast<NiTimeController*>(property)->FUN_00441110() >= 8 &&
-                                                 reinterpret_cast<NiTimeController*>(property)->FUN_00441110() <= 12))
+        auto* property = static_cast<NiShadeProperty*>(ap3D->GetProperty(NiProperty::SHADE));
+        NiProperty* textures = property && property->iShaderPropertyType >= 8 && property->iShaderPropertyType <= 12
                                    ? property
-                                   : 0;
+                                   : nullptr;
         if (textures)
         {
             // These texture operations use the original virtual slots; the shared
@@ -764,18 +763,6 @@ float LinearInterpolate(float x1, float x2, float y1, float y2, float value)
 {
     return x1 + (value - y1) / (y2 - y1) * (x2 - x1);
 }
-
-// M * v: each output coordinate is one matrix row dotted with v (x, y, z terms in that order)
-#define M3_ROW_DOT_V(i) m_pEntry[i][0] * kV.x + m_pEntry[i][1] * kV.y + m_pEntry[i][2] * kV.z
-// @fnv 0x004b4500
-// pdb: NiMatrix3::operator* | GlobalFunc.obj | debug, call graph, medium
-// pdb params: pt
-// pdb locals: pnty, src, pnt, rot2, pntz, rot1, rot0, pntx
-NiPoint3 NiMatrix3::operator*(const NiPoint3& kV) const
-{
-    return NiPoint3(M3_ROW_DOT_V(0), M3_ROW_DOT_V(1), M3_ROW_DOT_V(2));
-}
-#undef M3_ROW_DOT_V
 
 // @fnv 0x004b4cf0
 void* NiFrustumPlanes::GetPlane(unsigned int ePlane)
@@ -1252,8 +1239,8 @@ bool TES_LineVsRect(const tagRECT* aTestRect, const NiPoint3* aStartPt, const Ni
                     NiPoint3 intersect1vect = intersect1 - *aStartPt;
                     linevect.z = 0.0f;
                     intersect1vect.z = 0.0f;
-                    linevect.ComputeMagnitude();
-                    intersect1vect.ComputeMagnitude();
+                    linevect.Unitize_004a0c10();
+                    intersect1vect.Unitize_004a0c10();
                     if ((linevect + intersect1vect).Length() > 1.0)
                         *aOutputIntersectPt = intersect1;
                     else
@@ -1770,7 +1757,6 @@ float __cdecl NiASin_004b54c0(float fValue)
     }
 }
 
-extern NiRTTI NiGeomMorpherController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3728 (old: DAT_011f3728/g_011f3728)
 // Returns true if object or any descendant NiNode child has a controller matching g_011f3728; recurses through children.
 // @fnv 0x004b5bf0
 // src: XBOX_PDB 0x004b5bf0
@@ -1781,7 +1767,7 @@ bool HasMorpherController(NiAVObject* apObj)
 {
     if (!apObj)
         return false;
-    if (apObj->GetController(&NiGeomMorpherController_ms_RTTI))
+    if (apObj->GetController(&NiControllerTypes::GeomMorpher))
         return true;
     NiNode* node = apObj->IsSceneNode();
     if (node)
@@ -2002,7 +1988,6 @@ struct blob16
     char b[16];
 };
 
-int __cdecl NiShadeProperty_GetType();
 BSShaderPPLightingProperty* __cdecl FindAcceptedForm(NiNode*);
 // Scans the node's children in reverse for a BSShaderPPLightingProperty, returning it if found, otherwise falling back to FindAcceptedForm.
 // @fnv 0x004b5710
@@ -2026,19 +2011,9 @@ BSShaderPPLightingProperty* __cdecl FindPerPixelLighting(NiNode* apNode)
                 NiAVObject* pchild = pnode->NiNode_GetAtChecked(0u);
                 if (pchild)
                 {
-                    NiShadeProperty* pproperty = (NiShadeProperty*)pchild->GetProperty(NiShadeProperty_GetType());
-                    if (pproperty)
-                    {
-                        BSShaderPPLightingProperty* plightingProperty =
-                            (BSShaderPPLightingProperty*)((pproperty == 0
-                                                               ? 0
-                                                               : (((NiTimeController*)pproperty)->FUN_00441110() >= 8 &&
-                                                                  ((NiTimeController*)pproperty)->FUN_00441110() <= 12))
-                                                              ? pproperty
-                                                              : 0);
-                        if (plightingProperty)
-                            return plightingProperty;
-                    }
+                    auto* shade = static_cast<NiShadeProperty*>(pchild->GetProperty(NiProperty::SHADE));
+                    if (shade && shade->iShaderPropertyType >= 8 && shade->iShaderPropertyType <= 12)
+                        return reinterpret_cast<BSShaderPPLightingProperty*>(shade);
                 }
             }
         }

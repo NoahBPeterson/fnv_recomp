@@ -198,23 +198,13 @@ void __fastcall LoadFromStream(NiBSPNode* apNode, void*, NiStream& stream)
     }
 }
 
-void __cdecl UnequalModelPlane();
-
-void __cdecl EqualNode();
 void __cdecl CopyNodeMembers();
 
-// Returns true if IsEqual(pkObject) holds and this node's m_kBound equals the other node's m_kBound; otherwise false.
 // @fnv 0x00a9acb0
-bool __fastcall IsEqualWithBound(NiBSPNode* apNode, void*, NiObject* pkObject)
+bool NiBSPNode::IsEqual(NiObject* object) const
 {
-    if (!((bool (__thiscall*)(NiNode*, NiObject*))EqualNode)(apNode, pkObject))
-        return false;
-
-    NiBSPNode* pkOther = (NiBSPNode*)pkObject;
-    if (((bool (__thiscall*)(const NiPlane*, const NiPlane&))UnequalModelPlane)((const NiPlane*)&apNode->m_pSphere, *(const NiPlane*)&pkOther->m_pSphere))
-        return false;
-
-    return true;
+    // The four model-plane components are stored in the stream's sphere layout.
+    return NiNode::IsEqual(object) && m_pSphere == static_cast<const NiBSPNode*>(object)->m_pSphere;
 }
 
 extern char vtable_010a1024;

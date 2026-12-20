@@ -6,6 +6,11 @@
 class NiCullingProperty : public NiProperty
 {
   public:
+    enum NiProperty::Type GetType() const override { return CULLING; }
+    static NiPointer<NiCullingProperty> ms_pDefaultProperty;
+    static void SetDefault(NiCullingProperty* property);
+    static NiCullingProperty* GetDefault();
+
     virtual NiCullingProperty* MakeClone(CloningProcess& kCloning);
     virtual void LoadBinary(NiStream& kStream);
 

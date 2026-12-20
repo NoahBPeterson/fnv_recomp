@@ -18,7 +18,6 @@ class FourComponentFloatVector;
 class NiProperty;
 class NiAlphaProperty;
 class NiUpdateData;
-class NiUpdateDataH;
 class NiPropertyState;
 class NiDynamicEffectState;
 class NiCullingProcess;
@@ -35,7 +34,6 @@ class NiQuaternion;
 class NiAVObjectPalette;
 class PropertyList;
 struct GridRotation;
-struct GridEuler;
 namespace H { class NiMatrix3; }
 namespace PC { class NiMatrix3; }
 
@@ -84,7 +82,6 @@ class NiAVObject : public NiObjectNET
     NiAVObject* Clone();
     NiAVObject* CloneObject(CloningProcess& process);
     int IsVisualObject();
-    bool IsKindOfType(const NiRTTI* type);
     void SetName(const NiFixedString& name);
     void SetName(const FixedText& name);
     using NiObjectNET::SetName;
@@ -104,25 +101,19 @@ class NiAVObject : public NiObjectNET
     NiNode* GetParent() const;
     NiNode* GetParentNode();
     void AssignParent(NiNode* parent);
-    void SetEventualParent(NiNode* parent);
     void AssignCollisionObject(NiCollisionObject* pkCollisionObject);
     NiProperty* GetProperty(unsigned int type);
     void AttachProperty(NiObject* pkProperty);
     void AttachProperty(NiAlphaProperty* pkProperty);
+    void RemoveProperty(unsigned int iType, NiPointer<NiProperty>& output);
     void RemoveProperty(unsigned int iType);
     void PushLocalProperties(NiPropertyState* pkParentState, bool bCopyOnChange, NiPropertyState*& aspPropertyState);
-    void CopyMemberData();
 
     void SetBit(bool value, unsigned int mask);
     void SetBit(unsigned int mask, bool value);
     void SetAppCulled(bool value);
-    bool IsCulledFlag();
+    bool HasAnyFlags(unsigned int mask) const;
     unsigned char flagSet(unsigned int bit) const;
-    unsigned char SelectedFlag() const;
-    unsigned char RigidFlag() const;
-    unsigned char TransformFlag() const;
-    unsigned char BoundFlag13() const;
-    unsigned char BoundFlag19() const;
     bool GetHasPropertyController() const;
     void* SetTaskFlag(bool value);
     void SetByteAtOffset38(unsigned int flags);
@@ -136,7 +127,9 @@ class NiAVObject : public NiObjectNET
     const NiMatrix3& GetLocalRotateStub();
     NiPoint3 GetWorldTranslation();
     const NiTransform& GetWorldTransform() const;
-    float GetFloatAt64();
+    float GetLocalScale() const;
+    float GetWorldScale() const;
+    void SetWorldScale(float scale);
     float GetWorldBoundRadius();
     void SetRotation(const NiMatrix3& rotation);
     void SetLocalRotation(const NiMatrix3& rotation);
@@ -150,9 +143,7 @@ class NiAVObject : public NiObjectNET
     void SetEffectColor(const NiPoint3& color);
 
     void Update(NiUpdateData& UpdateData);
-    void Update(const NiUpdateData& data);
-    void Update(NiUpdateDataH& data);
-    void UpdateSceneObject();
+    void UpdateSelected(NiUpdateData& data);
     void UpdateModelBound();
     void UpdateTimeControllers(NiUpdateData& UpdateData, bool bProperties);
     void UpdateWorldLoc();
@@ -177,7 +168,6 @@ class NiAVObject : public NiObjectNET
     void NiAVObject_SetTranslate(const NiPoint3Value& position);
     void NiAVObject_SetScale(float scale);
     void FUN_004410f0(unsigned int flags);
-    void FUN_00450f90(bool culled);
     bool GetAppCulled_00456610();
     const NiPoint3& NiAVObject_GetWorldTranslate();
     const NiPoint3& NiAVObject_GetWorldTranslate() const;
@@ -193,15 +183,15 @@ class NiAVObject : public NiObjectNET
     NiObject* NiAVObject_GetCollisionObject();
     NiMatrix3& NiAVObject_GetRotate_006a9540();
     const char* DialoguePackage_GetActorStartedConversation();
-    void NiAVObject_Update(NiUpdateData& data);
-    void NiAVObject_Update(const GridEuler& rotation);
     int GetObjectByName_00a59e20(int value);
     void UpdateProperties();
-    void NiAVObject_CloneProperties(NiAVObject* pkDest, void* pkList, CloningProcess& kCloning);
+    static void __stdcall CloneProperties(NiAVObject* dest,
+        const NiTPointerList<NiPointer<NiProperty>>& list, CloningProcess& process);
+    static void __stdcall ProcessPropertyClones(
+        const NiTPointerList<NiPointer<NiProperty>>& properties, CloningProcess& context);
     void CopyMembers_00a5ac90(NiAVObject* object, CloningProcess& process);
     NiExtraData* FUN_00a5bdd0(const NiFixedString& kKey);
     bool SetExtraDataName(NiExtraData* extra);
-    void RemoveAllControllers();
     NiAVObjectPalette* FUN_00a64620();
     void NiStream_ReadMultipleLinkIDs();
     void FUN_00a67050(unsigned int flags);

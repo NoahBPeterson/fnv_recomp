@@ -10,43 +10,8 @@
 #include "../../../../include/MemoryManagerGlobals.h"
 
 
-// @fnv 0x00a72510
-// src: COMMUNITY 0x00a72510
-// pdb: NiAdditionalGeometryData::NiAGDDataBlock::AllocateBuffer | NiAdditionalGeometryData.obj | debug, upstream name already matches, high
-// pdb params: uiBufferSize
-void* __stdcall NiAdditionalGeometryData_NiAGDDataBlock_AllocateBuffer(unsigned int uiBufferSize)
-{
-    if (uiBufferSize)
-        return g_memoryManager.Allocate(uiBufferSize);
-    return 0;
-}
-
-namespace fnv_00a727c0 {
-extern int DAT_0109cf58;
-struct NiAGDDataBlock
-{
-    void* m_pData;
-    int m_uiLogicalSize;
-    int m_iArrayLength;
-    unsigned char m_bFlag;
-};
-// @fnv 0x00a727c0
-// src: XBOX_PDB 0x00a727c0
-// pdb: NiAdditionalGeometryData::CreateAGDDataBlock | NiAdditionalGeometryData.obj | retail, upstream name already matches, high
-NiAGDDataBlock* __cdecl NiAdditionalGeometryData_CreateAGDDataBlock()
-{
-    NiAGDDataBlock* block = static_cast<NiAGDDataBlock*>(g_memoryManager.Allocate(16));
-    if (block)
-    {
-        block->m_pData = &DAT_0109cf58;
-        block->m_uiLogicalSize = 0;
-        block->m_iArrayLength = 0;
-        block->m_bFlag = 0;
-        return block;
-    }
-    return 0;
-}
-}  // namespace fnv_00a727c0
+// The base NiAGDDataBlock lifecycle and stream accessors are provided by
+// nigeometrydata.cpp via NiGeometryIterators.inl.
 
 namespace fnv_00a73080 {
 extern int DAT_0102e274;
@@ -139,36 +104,6 @@ void S00a72330::NiAdditionalGeometryData_NiAGDDataStream_FillInByteSizeArray(uns
     case 29:
         pauiDataArray[(*uiIndex)++] = 1;
     }
-}
-
-struct FUN_00aa4060_owner
-{
-    void __thiscall MemoryManager_Deallocate(unsigned int apMem);
-};
-
-extern FUN_00aa4060_owner DAT_011f6238;
-
-class FUN_00a72530_owner
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned char unk0c;
-
-    void __thiscall NiAdditionalGeometryData_NiAGDDataBlock_FreeBuffer(unsigned int pvBuffer);
-};
-
-// @fnv 0x00a72530
-// src: XBOX_PDB 0x00a72530
-// pdb: NiAdditionalGeometryData::NiAGDDataBlock::FreeBuffer | NiAdditionalGeometryData.obj | debug, upstream name already matches, high
-// pdb params: pvBuffer
-void __thiscall FUN_00a72530_owner::NiAdditionalGeometryData_NiAGDDataBlock_FreeBuffer(unsigned int pvBuffer)
-{
-    if (pvBuffer == 0 && unk0c != 0)
-        pvBuffer = unk08;
-
-    DAT_011f6238.MemoryManager_Deallocate(pvBuffer);
 }
 
 // The shared stream is opaque; retain this unit's inlined transfer operations.
@@ -960,27 +895,6 @@ void Owner517::NiAdditionalGeometryData_NiAGDDataBlock_SaveBinary(NiStream& kStr
         ReadComponents517(kStream.m_pkOstr, (sorted[begin]->offset + data), usVertexCount, components, readCount);
     }
 }
-
-namespace fnv_00a724e0 {
-struct DummyMM
-{
-    void _DeallocateAlias(void*);
-};
-extern DummyMM g_memoryManager;
-struct FUN_00a724e0
-{
-    virtual ~FUN_00a724e0();
-    void operator delete(void* p)
-    {
-        g_memoryManager._DeallocateAlias(p);
-    }
-};
-// @fnv 0x00a724e0
-// pdb: NiInterpolator::RegisterStreamables | NiInterpolator.obj | debug, object-file run extension, low
-// pdb params: kStream
-FUN_00a724e0::~FUN_00a724e0()
-{}
-}  // namespace fnv_00a724e0
 
 struct StringArray73530
 {

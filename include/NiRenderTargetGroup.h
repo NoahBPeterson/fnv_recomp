@@ -18,8 +18,10 @@ class NiRenderTargetGroup : public NiObject
     NiRenderTargetGroup& operator=(const NiRenderTargetGroup&);
     void* __thiscall FUN_00ee87e0(unsigned int flags);
 
-    virtual unsigned int Unk_23(unsigned int);
-    virtual void* vf36(unsigned int);
+    virtual unsigned int GetWidth(unsigned int slot) const;
+    virtual unsigned int GetHeight(unsigned int slot) const;
+    unsigned int Unk_23(unsigned int slot) const { return GetWidth(slot); }
+    unsigned int vf36(unsigned int slot) const { return GetHeight(slot); }
     virtual int GetDepthStencilWidth() const;
     virtual int GetDepthStencilHeight() const;
     virtual void* vf39(unsigned int);

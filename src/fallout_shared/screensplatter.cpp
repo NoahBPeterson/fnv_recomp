@@ -39,7 +39,7 @@ public:
 #include "../../include/NiFixedString.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/NiExtraData.h"
-#include "../../include/NiSortAdjustNode.h"
+#include "../../include/NiNode.h"
 #include "../../include/NiUpdateData.h"
 #include "../../include/SettingT_GameSettingCollection_.h"
 
@@ -95,30 +95,6 @@ NiRenderer* NiXenonRenderer_GetRenderer();
 
 
 
-// The shared frustum has the layout but does not declare this constructor.
-struct ScreenSplatterFrustum : NiFrustum
-{
-    ScreenSplatterFrustum(bool enabled);
-};
-
-struct ScreenSplatterRawData
-{
-    float value;
-    unsigned int first, second;
-};
-struct ScreenSplatterRawFrustum
-{
-    float left, right, top, bottom, nearPlane, farPlane;
-    bool ortho;
-};
-struct ScreenSplatterInitLocals
-{
-    float aspect;
-    ScreenSplatterRawFrustum frustum;
-    GraphicsRenderer* renderer;
-    ScreenSplatterRawData firstData;
-    ScreenSplatterRawData secondData;
-};
 
 
 
@@ -133,7 +109,6 @@ extern NiPointer<NiTexture> DAT_011c7860;
 extern NiPointer<NiTexture> DAT_011c7864;
 extern NiPointer<NiTexture> DAT_011c7868;
 extern unsigned char DAT_011f941e;
-extern NiPoint3 DAT_011a9478;
 extern char DAT_01022ab8;
 extern float DAT_01022960;
 extern float DAT_0102295c;
@@ -156,39 +131,31 @@ void ScreenSplatter::Init()
     DAT_011c7834 = *reinterpret_cast<unsigned char*>(DAT_011c784c.FUN_00408d60());
     if (DAT_011c7834)
     {
-        ScreenSplatterInitLocals initLocals;
-        initLocals.renderer = reinterpret_cast<GraphicsRenderer*>(NiXenonRenderer_GetRenderer());
-        initLocals.aspect = static_cast<float>(static_cast<double>(initLocals.renderer->GetRenderTargetWidth()) /
-                                               initLocals.renderer->GetRenderTargetHeight());
+        auto* renderer = reinterpret_cast<GraphicsRenderer*>(NiXenonRenderer_GetRenderer());
+        const float aspect = static_cast<float>(static_cast<double>(renderer->GetRenderTargetWidth()) /
+                                                 renderer->GetRenderTargetHeight());
 
-        DAT_011c7840 = reinterpret_cast<NiAVObject*>(new NiCamera());
+        DAT_011c7840 = new NiCamera;
+        DAT_011c7840->NiAVObject_SetTranslate(NiPoint3(0.0f, 0.0f, DAT_01022960));
+        NiUpdateData first(0.0f, false, false);
+        DAT_011c7840->Update(first);
+        static_cast<NiCamera*>(DAT_011c7840.m_pObject)->SetLookAt(NiPoint3::ZERO, NiPoint3::UNIT_Y);
 
-        reinterpret_cast<NiAVObject*>(DAT_011c7840.operator->())->NiAVObject_SetTranslate(NiPoint3(0.0f, 0.0f, DAT_01022960));
+        NiFrustum frustum;
+        frustum.Init(false);
+        frustum.top = DAT_01016248;
+        frustum.bottom = DAT_0102295c;
+        frustum.left = static_cast<float>(aspect * DAT_01011598);
+        frustum.right = static_cast<float>(aspect * runtimeInitializationDouble1);
+        frustum.farPlane = DAT_01022958;
+        frustum.nearPlane = 1.0f;
+        static_cast<NiCamera*>(DAT_011c7840.m_pObject)->UpdateViewFrustum(frustum);
+        NiUpdateData second(0.0f, false, false);
+        DAT_011c7840->Update(second);
+        DAT_01189550 = frustum.right;
+        DAT_01189554 = frustum.top;
 
-        reinterpret_cast<NiUpdateData*>(&initLocals.firstData)->NiUpdateData::NiUpdateData(0.0f, false, false);
-        reinterpret_cast<NiNode*>(DAT_011c7840.operator->())
-            ->Update(*reinterpret_cast<const NiUpdateData*>(&initLocals.firstData));
-
-        reinterpret_cast<NiCamera*>(DAT_011c7840.operator->())->AimAt(NiPoint3::ZERO, DAT_011a9478);
-
-        reinterpret_cast<ScreenSplatterFrustum*>(&initLocals.frustum)->ScreenSplatterFrustum::ScreenSplatterFrustum(false);
-        initLocals.frustum.ortho = false;
-        initLocals.frustum.top = DAT_01016248;
-        initLocals.frustum.bottom = DAT_0102295c;
-        initLocals.frustum.left = static_cast<float>(initLocals.aspect * DAT_01011598);
-        initLocals.frustum.right = static_cast<float>(initLocals.aspect * runtimeInitializationDouble1);
-        initLocals.frustum.farPlane = DAT_01022958;
-        initLocals.frustum.nearPlane = 1.0f;
-        reinterpret_cast<NiCamera*>(DAT_011c7840.operator->())
-            ->UpdateViewFrustum(*reinterpret_cast<NiFrustum*>(&initLocals.frustum));
-
-        reinterpret_cast<NiUpdateData*>(&initLocals.secondData)->NiUpdateData::NiUpdateData(0.0f, false, false);
-        reinterpret_cast<NiNode*>(DAT_011c7840.operator->())
-            ->Update(*reinterpret_cast<const NiUpdateData*>(&initLocals.secondData));
-        DAT_01189550 = initLocals.frustum.right;
-        DAT_01189554 = initLocals.frustum.top;
-
-        DAT_011c786c = reinterpret_cast<NiAVObject*>(new NiSortAdjustNode(0));
+        DAT_011c786c = new NiNode(0);
         DAT_011c7828 = 0;
 
         SkyTextureManager::LoadTextureInBackground(

@@ -7,4 +7,5 @@ class BSDebrisNode : public BSRangeNode
 {
 public:
     BSDebrisNode() {}
+    bool IsEqual(NiObject* object) const override;
 };

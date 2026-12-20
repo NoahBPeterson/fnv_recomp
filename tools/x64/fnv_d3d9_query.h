@@ -21,9 +21,14 @@ public:
     bool Valid() const noexcept { return query != nullptr; }
     HRESULT Begin() noexcept { return query ? query->Issue(D3DISSUE_BEGIN) : D3DERR_INVALIDCALL; }
     HRESULT End() noexcept { return query ? query->Issue(D3DISSUE_END) : D3DERR_INVALIDCALL; }
+    // Preserve S_FALSE (pending) separately from both S_OK and device errors.
+    HRESULT GetData(unsigned int& samples, bool flush) noexcept
+    {
+        return query ? query->GetData(&samples, sizeof(samples), flush ? D3DGETDATA_FLUSH : 0) : D3DERR_INVALIDCALL;
+    }
     bool GetResult(unsigned int& samples, bool flush) noexcept
     {
-        return query && query->GetData(&samples, sizeof(samples), flush ? D3DGETDATA_FLUSH : 0) == S_OK;
+        return GetData(samples, flush) == S_OK;
     }
 
 private:

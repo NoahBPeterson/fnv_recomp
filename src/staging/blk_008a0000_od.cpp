@@ -1,4 +1,5 @@
 
+#include "../../include/NiAVObject.h"
 // src/staging/blk_008a0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, od code style). Not a real source path: move functions to their real units once identified.
 
@@ -2217,7 +2218,6 @@ struct ResObj
 {
     void NiAVObject_SetTranslate(const NiPoint3& p);
     void SetRotate_0043fa80(void* p);
-    void NiAVObject_SetScale(float f);
 };
 struct NodeObj
 {
@@ -2543,7 +2543,7 @@ ResObj* ThisC::Actor_ExplodeLimb(void* aeLimbIndex, A2* apOldLimb, A3* aTrans,
                                 t2 = t1 * *apOldLimb->NiAVObject_GetWorldRotate();
                                 retValA->NiAVObject_SetTranslate(t2.m_Translate);
                                 retValA->SetRotate_0043fa80(&t2);
-                                retValA->NiAVObject_SetScale(p4->LowProcess_GetPlayerDamageDealt());
+                                reinterpret_cast<::NiAVObject*>(retValA)->NiAVObject_SetScale(p4->LowProcess_GetPlayerDamageDealt());
                             }
                             DAT_011c3b3c->ModelLoader_ReleaseFile(p4->FUN_005d8a70()->GetNameV5());
                         }

@@ -16,6 +16,8 @@
 #include "../../include/Data.h"
 #include "../../include/TESDataHandler.h"
 #include "../../include/NiFixedString.h"
+#include "../../include/NiSourceTexture.h"
+#include "../../include/BSTexturePalette.h"
 #include "../../include/NiObjectNET.h"
 #include "../../include/Setting.h"
 #include "../../include/TESEyes.h"
@@ -1576,11 +1578,6 @@ extern TES* g_TES;
 
 extern Setting g_011cb99c;
 
-class TextureAccess
-{
-  public:
-    void NiSourceTexture_SetFilePath(const NiFixedString*);
-};
 class NpcCoords : public TESNPC
 {
   public:
@@ -1594,8 +1591,6 @@ struct RaceTexture : TESRace
 int __cdecl strcpy_s(char*, unsigned int, const char*);
 void __cdecl FNV_Warning(const char*, ...);
 NiTexture* __cdecl GetFaceGenManagerValue();
-bool __cdecl FindTextureByPath(char*, NiPointer<NiTexture>*);
-void __cdecl BSTexturePalette_RemoveTexture_0(char*);
 const char* __cdecl GetModelEgtFilename(BSStringT<char>*, const char*);
 BSFaceGenModel* __cdecl GetOrCreateFaceGenModel(int, int, int, const char*, int, int, int);
 void __cdecl BSFaceGenManager_MergeFaceGenCoord(void*, void*, void*, bool, float);
@@ -1648,7 +1643,7 @@ bool RaceTexture::TESRace_GetBodyTexture(NiPointer<NiSourceTexture>& aspOutBaseT
             return false;
         if (!abForceCreate && (void*)apNPC != (void*)g_thePlayer->GetObjectReference())
         {
-            FindTextureByPath(buf26, &aspOutModTexture);
+            FindTextureByPath(buf26, &aspOutModTexture.m_pObject);
             if (aspOutModTexture)
                 return true;
         }
@@ -1673,7 +1668,7 @@ bool RaceTexture::TESRace_GetBodyTexture(NiPointer<NiSourceTexture>& aspOutBaseT
         ((BSFaceGenModel*)model6)->ApplyCoordinateTexturingToMesh((FaceGenCoordinates*)coords9, aspOutModTexture, General_uiEGTClampSize_Get());
         if (!aspOutModTexture)
             return false;
-        ((TextureAccess*)(NiTexture*)aspOutModTexture)->NiSourceTexture_SetFilePath(&NiFixedString(static_cast<const char*>(path3)));
+        static_cast<NiSourceTexture*>(aspOutModTexture.m_pObject)->SetTexturePath(NiFixedString(static_cast<const char*>(path3)));
         FUN_00a61c50(aspOutModTexture, 0);
     }
     return true;

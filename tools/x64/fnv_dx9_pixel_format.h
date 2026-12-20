@@ -60,6 +60,7 @@ inline DX9PixelFormat DescribeDX9PixelFormat(D3DFORMAT format) noexcept
     case D3DFMT_R3G3B2:        return rgb(10, 3, 3, 2, pad(2));
     case D3DFMT_A8R3G3B2:      return rgb(16, 3, 3, 2, alpha(8));
     case D3DFMT_A8:            return {P::FORMAT_ONE_CHANNEL, 8, {alpha(8), empty, empty, empty}};
+    case D3DFMT_L16:           return {P::FORMAT_ONE_CHANNEL, 16, {DX9Component(P::COMP_LUMA, 16), empty, empty, empty}};
     case D3DFMT_R16F:          return floating(16, 1, P::REP_HALF);
     case D3DFMT_G16R16F:       return floating(16, 2, P::REP_HALF);
     case D3DFMT_A16B16G16R16:  // PC uses the same descriptor as the half-float format.

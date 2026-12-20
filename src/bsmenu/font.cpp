@@ -1,3 +1,4 @@
+#include "../../include/NiUpdateData.h"
 #include "fnv_setting_globals.h"
 #include "../bssystem/filefinder_filefinder_decls.h"
 #include "../../include/NiRect.h"
@@ -6,6 +7,8 @@
 #include "../../include/BSFadeNode.h"
 #include "../../include/BSShaderManager.h"
 #include "../../include/TileShaderProperty.h"
+#include "../../include/NiTexture.h"
+#include "../../include/TileImage.h"
 #include "../../include/Bound.h"
 #include "../../include/Font.h"
 #include "../../include/FontData.h"
@@ -38,7 +41,10 @@ inline NiPoint2::NiPoint2(float fX, float fY) { x = fX; y = fY; }
 
 #include <stddef.h>
 #include <stdio.h>
-class NiTexturingProperty;
+#include "../../include/NiTexturingProperty.h"
+#include "../../include/NiSourceTexture.h"
+#include "../../include/NiPixelData.h"
+#include "../../include/BSShaderTextureDefaults.h"
 struct FontPoint3 { float x, y, z; };
 
 unsigned int __cdecl strlen(const char*);
@@ -784,7 +790,7 @@ NiTriShape* FUN_00a14a20_shell::Font_MakeTriShape(int aiChars, void* axColor, bo
     if (abPrepareObject)
         BSShaderManager::UpdateObjectTypeRecurse((::NiAVObject*)pshape, false, false);
     ptsp->SetTileTexture(((L::TexProp*)((L::TexPtr*)((char*)this + 0xc))[0])->GetBaseTexture());
-    pshape->UpdateSceneObject();
+    static_cast<::NiAVObject*>(pshape)->UpdateProperties();
     Interface_AttachDefaultAlphaProperty((::NiAVObject*)pshape);
     return (NiTriShape*)pshape;
 }
@@ -1489,7 +1495,6 @@ struct AtlasGeometry : NiMemObject {
  AtlasGeometry(unsigned short,AtlasVertex*,unsigned,void*,NiPoint2*,unsigned,unsigned,unsigned short,unsigned short*,void*,void*,void*,void*);
  AtlasData* GetData() { AtlasData* result=data;return result; }
  void AssignFixedString(const NiFixedString&);
- void UpdateProperties();
 };
 #if defined(_M_IX86)
 static_assert(sizeof(AtlasGeometry) == 0xd4, "Font::MakeIconsTriShape allocation at 0x00a14f81");
@@ -1498,8 +1503,6 @@ void* _NiMalloc_00aa1070(unsigned);
 void FUN_00ec8d5f(char*,unsigned,const char*,unsigned);
 int BSsprintf(char*,unsigned,const char*,...);
 extern char sheetGeometryName[];
-extern unsigned DAT_011a9598;
-void* FUN_00a5fd70(const NiFixedString&,unsigned&,bool,bool);
 void Interface_AttachDefaultAlphaProperty(AtlasGeometry*);
 inline void CopyAtlasPath(char* dest,const char* source,unsigned limit) { FUN_00ec8d5f(dest,limit+1,source,limit); }
 // Font has no atlas accessors with these declarations.
@@ -1531,9 +1534,9 @@ PageMeshes::Shape* Font::MakeIconsTriShape() {
  CopyAtlasPath(sourceName7,((FontAtlasAccess*)this)->GetTextureResourceName(),259);
  char texturePath[260];
  BSsprintf(texturePath,260,"Data\\Textures\\%s",sourceName7);
- shader3->SetTileTexture(static_cast<NiTexture*>(
-     FUN_00a5fd70(NiFixedString(static_cast<const char*>(texturePath)), DAT_011a9598, true, false)));
- geometry_->UpdateProperties();
+ shader3->SetTileTexture(NiSourceTexture::Create(
+     NiFixedString(static_cast<const char*>(texturePath)), DAT_011a9598, true, false));
+ reinterpret_cast<::NiAVObject*>(geometry_)->UpdateProperties();
  Interface_AttachDefaultAlphaProperty(geometry_);
  return (PageMeshes::Shape*)geometry_;}
 
@@ -1802,46 +1805,18 @@ Glyph letters[256]; };
 
 struct TexName { int id; char name[32]; };
 struct Names { int unk00; int count; TexName textures[8]; };
-struct PixelFormat { int value; }; extern PixelFormat DAT_011aa2a0;
-struct PixelData {
-int unk00;
-int unk04;
-int unk08;
-int unk0c;
-int unk10;
-int unk14;
-int unk18;
-int unk1c;
-int unk20;
-int unk24;
-int unk28;
-int unk2c;
-int unk30;
-int unk34;
-int unk38;
-int unk3c;
-int unk40;
-int unk44;
-int unk48;
-int unk4c;
-unsigned char* pixels; int unk54; int unk58; unsigned int* offsets; unsigned int levels; int unk64; int unk68; int unk6c; bool changed;
-PixelData(unsigned int,unsigned int,const PixelFormat&,unsigned int,unsigned int);
-static void* __cdecl operator new(unsigned int);
-static void __cdecl operator delete(void*);
-__forceinline unsigned char* GetPixels(unsigned int level=0,unsigned int face=0) { return pixels+face*offsets[levels]+offsets[level]; }
-};
-struct Preferences { int layout; int alpha; int mip; };
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-inline long DecrementRef(long volatile* value) { return InterlockedDecrement(value); }
-inline long IncrementRef(long volatile* value) { return InterlockedIncrement(value); }
-struct TextureMap { int unk00; int unk04; int unk08; int unk0c; TextureMap(); void SetFilter(int); };
-struct TextureMaps { int unk00; int unk04; int unk08; int unk0c; int unk10; TextureMap*& At(unsigned int); void SetAt(unsigned int,TextureMap*&); };
-struct Texture { virtual void V00(); virtual void Destroy(); long unk04; int unk08; int unk0c; int unk10; int unk14; int unk18; TextureMaps maps;
-Texture(PixelData*,const NiFixedString&,const Preferences&);
-static void* __cdecl operator new(unsigned int); static void __cdecl operator delete(void*);
-void FUN_0060aeb0(int mode) { TextureMap* map=maps.At(0); if(!map) { TextureMap* created=new TextureMap; map=created; maps.SetAt(0,map); } map->SetFilter(mode); } void Release() { if(DecrementRef(&unk04)==0) Destroy(); } long Retain() { return IncrementRef(&unk04); }
-};
-struct TexturePtr { Texture* value; TexturePtr& operator=(Texture* incoming) { if(value!=incoming) { if(value) value->Release(); value=incoming; if(value) value->Retain(); } return *this; } };
+// Font keeps eight property references in pointer-sized GO slots at +0x0C.
+static void SetFontTexture(GO& slot, NiTexturingProperty* incoming)
+{
+    auto* previous = static_cast<NiTexturingProperty*>(slot.m_pObject);
+    if (previous == incoming)
+        return;
+    if (previous)
+        previous->NiRefObject::DecRefCount();
+    slot.m_pObject = incoming;
+    if (incoming)
+        incoming->NiRefObject::IncRefCount();
+}
 inline float FontMax(float a,float b) { return b>a?b:a; }
 inline float FontMin(float a,float b) { return a<b?a:b; }
 inline void* FontData::operator new(unsigned int size) { return g_memoryManager.Allocate(size); }
@@ -1863,10 +1838,7 @@ float maxHeight;
 int letter5;
 float extent;
 int index3;
-PixelData* pixels5;
-Texture* texture5;
 BSFile* kTextureFile;
-Preferences prefs4;
 unsigned int dimensions2[2];
 if(((FontLoaderAccess*)this)->RefCount()==0 && pFontFile) {
 file=FileFinder::GetFile(pFontFile,NiFile::READ_ONLY,0x4000,2);
@@ -1898,12 +1870,16 @@ _sprintf_s(filename,256,"TEXTURES\\FONTS\\%s.TEX",((Names*)pFontData)->textures[
 kTextureFile=FileFinder::GetFile(filename,NiFile::READ_ONLY,0x4000,2);
 if(!kTextureFile || !kTextureFile->IsGood()) { FNV_Warning("DEFAULT: Font file not found: %S. \n",filename); if(kTextureFile) delete kTextureFile; return; }
 kTextureFile->Read(dimensions2,8);
-prefs4.layout=6; prefs4.alpha=3; prefs4.mip=2;
-pixels5=new PixelData(dimensions2[0],dimensions2[1],DAT_011aa2a0,1,1);
-kTextureFile->Read(pixels5->GetPixels(),dimensions2[0]*dimensions2[1]*4);
-pixels5->changed=true;
-texture5=new Texture(pixels5,NiFixedString(((FontLoaderAccess*)this)->Path()),prefs4);
-delete kTextureFile; kTextureFile=0; texture5->FUN_0060aeb0(1); ((TexturePtr*)pTextureData)[index3]=texture5;
+using Prefs = NiTexture::TextureFormatPreferences;
+const Prefs prefs{Prefs::PIX_DEFAULT, Prefs::ALPHA_DEFAULT, Prefs::MIP_DEFAULT};
+auto* pixels = new NiPixelData(dimensions2[0], dimensions2[1], gNiPoint3StartupSrc, 1, 1);
+kTextureFile->Read(pixels->GetPixels(0, 0), dimensions2[0]*dimensions2[1]*4);
+pixels->SetOwnsPixelData(true);
+auto* property = new NiTexturingProperty(pixels, NiFixedString(((FontLoaderAccess*)this)->Path()), prefs);
+delete kTextureFile;
+kTextureFile = nullptr;
+property->SetBaseMapFilterMode(NiTexturingProperty::FILTER_BILERP);
+SetFontTexture(pTextureData[index3], property);
 }
 }
     }
@@ -3871,11 +3847,10 @@ namespace PageMeshes {
 
 struct Color {float r,g,b,a;Color(float R,float G,float B,float A){r=R;g=G;b=B;a=A;}};extern float DAT_01095274,DAT_01095270,DAT_0109526c;
 
-struct Update {float time;bool controllers,multithreaded,unk6,unk7,unk8;Update(){time=0.0f;controllers=false;multithreaded=false;unk6=false;unk7=false;unk8=false;}};
 
 struct GeometryData {int unk0,unk4;unsigned short count,unkA;int unkC;Bound bound;NiPoint3* vertices;NiPoint3* GetVertices(){NiPoint3* result=vertices;return result;}unsigned short GetCount(){return count;}Bound& GetBound(){return bound;}};
 
-struct Shape {virtual void Destroy();unsigned int unk4;unsigned int unk8;unsigned int unkc;unsigned int unk10;unsigned int unk14;unsigned int unk18;unsigned int unk1c;unsigned int unk20;unsigned int unk24;unsigned int unk28;unsigned int unk2c;unsigned int unk30;unsigned int unk34;unsigned int unk38;unsigned int unk3c;unsigned int unk40;unsigned int unk44;unsigned int unk48;unsigned int unk4c;unsigned int unk50;unsigned int unk54;NiPoint3 position;unsigned int unk64;unsigned int unk68;unsigned int unk6c;unsigned int unk70;unsigned int unk74;unsigned int unk78;unsigned int unk7c;unsigned int unk80;unsigned int unk84;unsigned int unk88;unsigned int unk8c;unsigned int unk90;unsigned int unk94;unsigned int unk98;unsigned int unk9c;unsigned int unka0;unsigned int unka4;unsigned int unka8;unsigned int unkac;unsigned int unkb0;unsigned int unkb4;GeometryData* data;void SetPosition(const NiPoint3& v){position=v;}void SetPositionThroughShape(const NiPoint3& v){Shape* current=this;current->position=v;}GeometryData* GetData(){return data;}void UpdateProperties();void NiAVObject_Update(const Update&);};
+struct Shape {virtual void Destroy();unsigned int unk4;unsigned int unk8;unsigned int unkc;unsigned int unk10;unsigned int unk14;unsigned int unk18;unsigned int unk1c;unsigned int unk20;unsigned int unk24;unsigned int unk28;unsigned int unk2c;unsigned int unk30;unsigned int unk34;unsigned int unk38;unsigned int unk3c;unsigned int unk40;unsigned int unk44;unsigned int unk48;unsigned int unk4c;unsigned int unk50;unsigned int unk54;NiPoint3 position;unsigned int unk64;unsigned int unk68;unsigned int unk6c;unsigned int unk70;unsigned int unk74;unsigned int unk78;unsigned int unk7c;unsigned int unk80;unsigned int unk84;unsigned int unk88;unsigned int unk8c;unsigned int unk90;unsigned int unk94;unsigned int unk98;unsigned int unk9c;unsigned int unka0;unsigned int unka4;unsigned int unka8;unsigned int unkac;unsigned int unkb0;unsigned int unkb4;GeometryData* data;void SetPosition(const NiPoint3& v){position=v;}void SetPositionThroughShape(const NiPoint3& v){Shape* current=this;current->position=v;}GeometryData* GetData(){return data;}};
 
 struct Node {virtual void v0();virtual void v4();virtual void v8();virtual void vc();virtual void v10();virtual void v14();virtual void v18();virtual void v1c();virtual void v20();virtual void v24();virtual void v28();virtual void v2c();virtual void v30();virtual void v34();virtual void v38();virtual void v3c();virtual void v40();virtual void v44();virtual void v48();virtual void v4c();virtual void v50();virtual void v54();virtual void v58();virtual void v5c();virtual void v60();virtual void v64();virtual void v68();virtual void v6c();virtual void v70();virtual void v74();virtual void v78();virtual void v7c();virtual void v80();virtual void v84();virtual void v88();virtual void v8c();virtual void v90();virtual void v94();virtual void v98();virtual void v9c();virtual void va0();virtual void va4();virtual void va8();virtual void vac();virtual void vb0();virtual void vb4();virtual void vb8();virtual void vbc();virtual void vc0();virtual void vc4();virtual void vc8();virtual void vcc();virtual void vd0();virtual void vd4();virtual void vd8();virtual void Attach(Shape*,bool);};
 
@@ -3938,9 +3913,17 @@ NiPoint3 glyphPosition=position;glyphPosition.x+=runSlot0->offset;if(runSlot0->l
 
 }
 
-bool attachedSlot0=false;for(unsigned int finishIndex=0;finishIndex<8;finishIndex++){if(shapesSlot32[finishIndex]){NiPoint3* vertices=shapesSlot32[finishIndex]->GetData()->GetVertices();shapesSlot32[finishIndex]->GetData()->GetBound().ComputeBoundingSphere(shapesSlot32[finishIndex]->GetData()->GetCount(),(::NiPoint3*)vertices);shapesSlot32[finishIndex]->SetPosition(NiPoint3::ZERO);shapesSlot32[finishIndex]->UpdateProperties();Update update;shapesSlot32[finishIndex]->NiAVObject_Update(update);node->Attach(shapesSlot32[finishIndex],true);attachedSlot0=true;}}
+bool attachedSlot0=false;for(unsigned int finishIndex=0;finishIndex<8;finishIndex++){if(shapesSlot32[finishIndex]){NiPoint3* vertices=shapesSlot32[finishIndex]->GetData()->GetVertices();shapesSlot32[finishIndex]->GetData()->GetBound().ComputeBoundingSphere(shapesSlot32[finishIndex]->GetData()->GetCount(),(::NiPoint3*)vertices);shapesSlot32[finishIndex]->SetPosition(NiPoint3::ZERO);auto* object = reinterpret_cast<::NiAVObject*>(shapesSlot32[finishIndex]);
+    object->UpdateProperties();
+    NiUpdateData update(0.0f, false, false);
+    object->Update(update);
+    node->Attach(shapesSlot32[finishIndex],true);attachedSlot0=true;}}
 
-while(imagesSlot52.Count()){Shape* finishedImageSlot0=imagesSlot52.PopFront();NiPoint3* imageVerticesSlot0=finishedImageSlot0->GetData()->GetVertices();finishedImageSlot0->GetData()->GetBound().ComputeBoundingSphere(finishedImageSlot0->GetData()->GetCount(),(::NiPoint3*)imageVerticesSlot0);finishedImageSlot0->position=NiPoint3::ZERO;finishedImageSlot0->UpdateProperties();Update imageUpdateSlot0;finishedImageSlot0->NiAVObject_Update(imageUpdateSlot0);node->Attach(finishedImageSlot0,true);}}
+while(imagesSlot52.Count()){Shape* finishedImageSlot0=imagesSlot52.PopFront();NiPoint3* imageVerticesSlot0=finishedImageSlot0->GetData()->GetVertices();finishedImageSlot0->GetData()->GetBound().ComputeBoundingSphere(finishedImageSlot0->GetData()->GetCount(),(::NiPoint3*)imageVerticesSlot0);finishedImageSlot0->position=NiPoint3::ZERO;auto* object = reinterpret_cast<::NiAVObject*>(finishedImageSlot0);
+    object->UpdateProperties();
+    NiUpdateData imageUpdateSlot0(0.0f, false, false);
+    object->Update(imageUpdateSlot0);
+    node->Attach(finishedImageSlot0,true);}}
 
 ((Icons*)GetDebrisManager()->GetFont(0)->ButtonIcons)->FUN_00a1bfa0(true);
 
@@ -4711,99 +4694,6 @@ struct TQPoint3 {
 };
 
 using TQStr = BSStringT<char>;
-class TQTexture {
-public:
-    unsigned int m_uiRefCount;
-
-    virtual ~TQTexture();
-    virtual void DeleteThis();
-    virtual void v008();
-    virtual void v00C();
-    virtual void v010();
-    virtual void v014();
-    virtual void v018();
-    virtual void v01C();
-    virtual void v020();
-    virtual void v024();
-    virtual void v028();
-    virtual void v02C();
-    virtual void v030();
-    virtual void v034();
-    virtual void v038();
-    virtual void v03C();
-    virtual void v040();
-    virtual void v044();
-    virtual void v048();
-    virtual void v04C();
-    virtual void v050();
-    virtual void v054();
-    virtual void v058();
-    virtual void v05C();
-    virtual void v060();
-    virtual void v064();
-    virtual void v068();
-    virtual void v06C();
-    virtual void v070();
-    virtual void v074();
-    virtual void v078();
-    virtual void v07C();
-    virtual void v080();
-    virtual void v084();
-    virtual void v088();
-    virtual void v08C();
-    virtual void v090();
-    virtual unsigned int GetWidth();
-    virtual unsigned int GetHeight();
-
-    void IncRefCount() { InterlockedIncrement((long*)&m_uiRefCount); }
-    void DecRefCount() { if (InterlockedDecrement((long*)&m_uiRefCount) == 0) DeleteThis(); }
-};
-
-class TQExtra {
-public:
-    unsigned int m_uiRefCount;
-
-    virtual ~TQExtra();
-    virtual void DeleteThis();
-
-    void IncRefCount() { InterlockedIncrement((long*)&m_uiRefCount); }
-    void DecRefCount() { if (InterlockedDecrement((long*)&m_uiRefCount) == 0) DeleteThis(); }
-};
-
-template <class T> class TQPtr {
-public:
-    T* m_pObject;
-
-    TQPtr(T* apObject = 0) { m_pObject = apObject; if (m_pObject != 0) m_pObject->IncRefCount(); }
-    ~TQPtr() { if (m_pObject != 0) m_pObject->DecRefCount(); }
-    operator T*() const { return m_pObject; }
-    TQPtr& operator=(T* object) {
-        if (m_pObject != object) {
-            if (m_pObject != 0) m_pObject->DecRefCount();
-            m_pObject = object;
-            if (m_pObject != 0) m_pObject->IncRefCount();
-        }
-        return *this;
-    }
-};
-
-bool __cdecl TileImage_AddToTesTextures(const char* apPath, float* apfScale, TQPtr<TQTexture>& arspTexture, float afUnk,
-                           TQPtr<TQExtra> aspExtra);
-
-struct TQPropertyState {
-    NiPointer<NiProperty> properties[7];
-    TQPropertyState();
-    ~TQPropertyState();
-    static void* operator new(unsigned int size) { return DAT_011f6238.Game_DoHeapAlloc(size); }
-    static void operator delete(void* memory) { DAT_011f6238.MemoryManager_Deallocate(memory); }
-};
-struct TQPropertyLock {
-    unsigned int owner;
-    unsigned int count;
-    void Lock(const char*);
-    void Unlock() { if (--count == 0) owner = 0; }
-};
-extern TQPropertyLock DAT_011f42a0;
 
 class TQShape {
 public:
@@ -4851,7 +4741,7 @@ public:
     virtual void v0A4();
     virtual void v0A8();
     virtual void v0AC();
-    virtual void UpdatePropertiesDownwardPass(TQPropertyState*);
+    virtual void UpdatePropertiesDownwardPass(NiPropertyState*);
 int unk004;
 int unk008;
 int unk00C;
@@ -4907,16 +4797,6 @@ int unk0D0;
     TQShape(unsigned short usVertices, TQPoint3* pkVertex, TQPoint3* pkNormal, void* pkColor, NiPoint2* pkTexture,
             unsigned short usNumTextureSets, int eNBTMethod, unsigned short usTriangles, unsigned short* pusTriList,
             int iUnk1, int iUnk2, int iUnk3, int iUnk4);
-    void GetPropertyState(TQPropertyState*& state);
-    void UpdateSceneObject() {
-        TQPropertyState* state = 0;
-        DAT_011f42a0.Lock(0);
-        if (m_pParentNode) m_pParentNode->GetPropertyState(state);
-        else state = new TQPropertyState;
-        UpdatePropertiesDownwardPass(state);
-        delete state;
-        DAT_011f42a0.Unlock();
-    }
 };
 
 struct TQOwner {
@@ -4951,11 +4831,11 @@ TQShape* TQOwner::FontManager_MakeImage(TQStr kPath, float fX, float fY, float f
     }
 
     float fScale = 1.0f;
-    TQPtr<TQTexture> spTexture4;
+    NiPointer<NiTexture> spTexture4(nullptr);
     if (kPath.pString && kPath.pString[0]) {
-        TileImage_AddToTesTextures(kPath.String(), &fScale, spTexture4, 0.0f, 0);
+        TileImage::AddToTesTextures(kPath.String(), fScale, spTexture4, 0.0f, nullptr);
     }
-    TQTexture* pkTexture3 = spTexture4;
+    NiTexture* pkTexture3 = spTexture4.m_pObject;
 
     if (pkTexture3) {
         pkUVs5[0] = NiPoint2(0.0f, 0.0f);
@@ -4973,10 +4853,10 @@ TQShape* TQOwner::FontManager_MakeImage(TQStr kPath, float fX, float fY, float f
 
     TQShape* pkShape = new TQShape(4, pkVerts, 0, 0, pkUVs5, 1, 0, 2, pusTris, 0, 0, 0, 0);
     auto* property = new TileShaderProperty(false);
-    property->SetTileTexture(reinterpret_cast<NiTexture*>(pkTexture3));
+    property->SetTileTexture(pkTexture3);
     reinterpret_cast<NiAVObject*>(pkShape)->AttachProperty(property);
     pkShape->shader = BSShaderManager::GetShader(32);
-    pkShape->UpdateSceneObject();
+    reinterpret_cast<NiAVObject*>(pkShape)->UpdateProperties();
     return pkShape;
 }
 }  // namespace fnv_00a1a800

@@ -1,3 +1,5 @@
+#include "../../include/NiAVObject.h"
+#include "../../include/NiProperty.h"
 #include "../../include/BSShaderProperty.h"
 #include "../../include/NiRTTI.h"
 #include "../../include/NiViewerStrings.h"
@@ -25,7 +27,6 @@ struct S_00b81420_AVObject
     virtual void v4();
     virtual void v5();
     virtual int IsGeometry();
-    S_00b81420_Property* GetProperty(int type);
 };
 
 struct S_00b81420_Node : S_00b81420_AVObject
@@ -52,7 +53,7 @@ void BSShaderBloodSplatterProperty_SetFadeSourceRecurse(S_00b81420_AVObject* apO
         return;
     if (apObject->IsGeometry())
     {
-        S_00b81420_Property* prop = apObject->GetProperty(3);
+        S_00b81420_Property* prop = reinterpret_cast<S_00b81420_Property*>(reinterpret_cast<NiAVObject*>(apObject)->GetProperty(NiProperty::SHADE));
         if (prop && prop->m_eRequestType == 0x17)
             prop->m_iValue = apfAlphaSource;
     }

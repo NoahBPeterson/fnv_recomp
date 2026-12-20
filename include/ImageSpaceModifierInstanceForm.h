@@ -19,9 +19,10 @@ class ImageSpaceModifierInstanceForm : public ImageSpaceModifierInstance
     static ImageSpaceModifierInstanceForm* TriggerIfNotActive(TESImageSpaceModifier*, float, NiAVObject*);
 
     TESImageSpaceModifier* GetImageSpaceMod();
-    bool IsExpired();
-    void Apply();
-    void FormatDebugString(char*);
+    bool IsExpired() override;
+    void Apply() override;
+    ImageSpaceModifierInstanceForm* GetInstanceForm() override { return this; }
+    void PrintInfo(char* apBuffer) override;
     bool Blend(TESImageSpaceModifier*, float, float, NiAVObject*);
     void SetPad5(float);
 

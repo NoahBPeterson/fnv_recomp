@@ -9,8 +9,8 @@ class ImageSpaceModifierInstanceRB : public ImageSpaceModifierInstanceTemp
   public:
     ImageSpaceModifierInstanceRB(float, float, NiAVObject*, float, float, float, float, float, const NiPoint2&);
 
-    void vf36();
-    virtual void vf38(char* apBuffer);
+    void Apply() override;
+    void PrintInfo(char* apBuffer) override;
 
     float m_fRampUp;
     float fStart;

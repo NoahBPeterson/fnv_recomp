@@ -1,6 +1,8 @@
 // gamebryo2.2/corelibs/nianimation/niinterpcontroller.cpp: NiInterpController and controller helpers (5 functions)
 
 #include "../../../../include/NiBinaryStream.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiInterpController.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiTimeController.h"
@@ -73,8 +75,6 @@ struct NiTimeControllerViewerStrings : NiTimeController
 {
     void WriteControllerStrings(StrArr*);
 };
-extern const char* g_011f36bc_arg1;
-extern char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
 extern "C" char* __cdecl NiGetViewerString(const char*, int);
 struct NiInterpControllerViewerStrings : NiTimeControllerViewerStrings
 {
@@ -87,7 +87,7 @@ struct NiInterpControllerViewerStrings : NiTimeControllerViewerStrings
 void NiInterpControllerViewerStrings::WriteManagerControlledFlag(StrArr* pkStrings)
 {
     WriteControllerStrings(pkStrings);
-    char* value = NiViewerStrings_NiGetViewerString_Title(g_011f36bc_arg1);
+    char* value = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::Interp.m_pcName);
     unsigned int index = pkStrings->m_usSize;
     if (index >= pkStrings->m_usMaxSize)
     {

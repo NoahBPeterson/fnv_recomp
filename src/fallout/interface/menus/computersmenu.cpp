@@ -10,6 +10,7 @@
 #include "../../../../include/BSAudio.h"
 #include "../../../../include/BSSoundHandle.h"
 #include "../../../../include/FORenderedMenu.h"
+#include "../../../../include/NiNode.h"
 #include "../../../../include/FORenderedTerminal.h"
 #include "../../../../include/GO.h"
 #include "../../../../include/StrMem.h"

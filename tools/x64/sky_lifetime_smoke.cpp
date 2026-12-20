@@ -39,11 +39,6 @@ NiColor::NiColor() : r(0), g(0), b(0) {}
 void NiTexture::DecRefCount() { NiRefObject::DecRefCount(); }
 Sky::Sky() : pAtmosphere(nullptr), pStars(nullptr), pSun(nullptr), pClouds(nullptr),
              pMasser(nullptr), pSecunda(nullptr), pPrecip(nullptr), pSkySoundList(new FnvSky::Sounds) {}
-SkyObject::SkyObject() = default;
-SkyObject::~SkyObject() = default;
-NiNode* SkyObject::GetRoot() { return spRoot.m_pObject; }
-void SkyObject::Initialize(NiNode*) { std::abort(); }
-void SkyObject::Update(Sky*, float) { std::abort(); }
 Clouds::~Clouds() { order = order * 10 + 3; }
 void Clouds::Initialize(NiNode*) { std::abort(); }
 void Clouds::Update(Sky*, float) { std::abort(); }
@@ -127,8 +122,35 @@ static void CheckWeatherRecords()
     std::puts("Weather: SNAM length, failed read, byte order, remapping and independent copies passed.");
 }
 
+static void CheckSkyRoots()
+{
+    NiPointer<NiNode> parent(new NiNode(0));
+    NiNode* first;
+    NiNode* second;
+    {
+        SkyObject sky;
+        CHECK(!sky.GetRoot());
+        sky.Initialize(parent.m_pObject);
+        first = sky.GetRoot();
+        CHECK(first && first->GetRTTI() == &NiNode::ms_kRTTI);
+        CHECK(first->m_pkParent == parent.m_pObject && first->m_uFlags == 0x8002eu);
+        CHECK(first->NiRefObject::GetRefCount() == 2);
+        sky.Update(nullptr, 1.0f);
+        CHECK(sky.GetRoot() == first);
+        sky.Initialize(parent.m_pObject);
+        second = sky.GetRoot();
+        CHECK(second && first != second && second->m_pkParent == parent.m_pObject);
+        CHECK(parent->m_kChildren.m_usESize == 2);
+        CHECK(parent->m_kChildren.m_pBase[0].m_pObject == first);
+        CHECK(parent->m_kChildren.m_pBase[1].m_pObject == second);
+        CHECK(first->NiRefObject::GetRefCount() == 1 && second->NiRefObject::GetRefCount() == 2);
+    }
+    CHECK(second->NiRefObject::GetRefCount() == 1);
+}
+
 void CheckSkyLifetime()
 {
+    CheckSkyRoots();
     CheckWeatherRecords();
     unsigned draws = 0;
     auto draw = [&]() { ++draws; return 6u; };

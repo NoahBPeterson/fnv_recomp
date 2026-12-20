@@ -1,5 +1,6 @@
 // bsshader/bsshaderbloodsplatter.cpp: BloodSplatterShaderLocal_00b80d30, BloodShader (17 functions)
 
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/BSShader.h"
 #include "../../include/NiRefObject.h"
@@ -58,7 +59,6 @@ class BloodSplatterShaderLocal_00b80d30 : public BSShader
     bool BSShaderBloodSplatter_LoadStagesAndPasses();
     void BSShaderBloodSplatterProperty_SetClampD3D(unsigned int);
     void BSShaderBloodSplatter_InitPass(unsigned int);
-    void NiD3DPass_SetPixelShader(NiRefObject*);
     void SetupConstantMaps();
     virtual ~BloodSplatterShaderLocal_00b80d30();
     int ImageSpaceShader_GetShaderDeclaration(void*, void*);
@@ -201,14 +201,6 @@ inline void NiD3DPass::SetRenderState(unsigned int state, unsigned int value, bo
         m_pkRenderStateGroup = D3DRenderStateGroup::GetCurrentRenderStateGroup();
     m_pkRenderStateGroup->SetRenderState(state, value, save);
 }
-inline void NiD3DPass::SetVertexShader(NiD3DVertexShader* pkVertexShader)
-{
-    m_spVertexShader = pkVertexShader;
-}
-inline void NiD3DPass::SetPixelShader(NiD3DPixelShader* pkPixelShader)
-{
-    m_spPixelShader = pkPixelShader;
-}
 
 void ConfigureBeamStage(BeamStage*, unsigned int, unsigned int, unsigned int, bool);
 #include "../../include/_D3DXMACRO.h"
@@ -335,23 +327,13 @@ void BloodSplatterShaderLocal_00b80d30::BSShaderBloodSplatter_InitPass(unsigned 
     }
 }
 
-// Assigns value to the NiRefObject pointer at offset 0x44, releasing the old reference and incrementing the new one's ref count.
 // @fnv 0x00b80600
 // src: COMMUNITY 0x00b80600
 // pdb: NiD3DPass::SetPixelShader | NiXenonErrorShader.obj | debug, upstream name already matches, high
 // pdb params: pkPixelShader
-void BloodSplatterShaderLocal_00b80d30::NiD3DPass_SetPixelShader(NiRefObject* pkPixelShader)
+void NiD3DPass::SetPixelShader(NiD3DPixelShader* pkPixelShader)
 {
-    NiRefObject** ppSlot = reinterpret_cast<NiRefObject**>(&m_uiRemainingStages);
-    NiRefObject* old = *ppSlot;
-    if (old != pkPixelShader)
-    {
-        if (old && InterlockedDecrement(reinterpret_cast<volatile long*>(&old->m_uiRefCount)) == 0)
-            reinterpret_cast<void(__thiscall*)(void*)>((*reinterpret_cast<void***>(old))[1])(old);
-        *ppSlot = pkPixelShader;
-        if (pkPixelShader)
-            InterlockedIncrement(reinterpret_cast<volatile long*>(&pkPixelShader->m_uiRefCount));
-    }
+    m_spPixelShader = pkPixelShader;
 }
 
 // @fnv 0x00b807c0
@@ -361,13 +343,12 @@ int __thiscall BloodSplatterShaderLocal_00b80d30::ImageSpaceShader_GetShaderDecl
     return reinterpret_cast<int>(m_spShaderDecl.m_pObject);
 }
 
-extern int BSShaderBloodSplatter_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011fedc8 (old: g_011fedc8)
 
 // @fnv 0x00b807b0
 // src: COMMUNITY 0x00b807b0
-int* __cdecl BSShaderBloodSplatter_GetRTTI()
+const NiRTTI* __cdecl BSShaderBloodSplatter_GetRTTI()
 {
-    return &BSShaderBloodSplatter_ms_RTTI;
+    return &NiShaderTypes::BSShaderBloodSplatter;
 }
 
 // Clears the texture stages in both shader passes.
@@ -458,8 +439,8 @@ void __cdecl BSShaderBloodSplatter_ComputeScreenSpaceLightLoc(Camera_00b803b0* a
     {
         NiPoint3 kWorldPosition(apCamera->m00, apCamera->m10, apCamera->m20);
         NiPoint3 kDelta = kHit - apCamera->m_kWorldTranslate;
-        kWorldPosition.ComputeMagnitude();
-        kDelta.ComputeMagnitude();
+        kWorldPosition.Unitize_004a0c10();
+        kDelta.Unitize_004a0c10();
         DAT_011fed90 = kDelta * kWorldPosition;
         float fX, fY, fZ;
         if (apCamera->NiCamera_WorldPtToScreenPt3(kHit, fX, fY, fZ, 1e-05f))

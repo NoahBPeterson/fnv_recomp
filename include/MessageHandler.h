@@ -6,7 +6,10 @@
 class MessageHandler : public BSCoreMessage
 {
 public:
-    virtual ~MessageHandler();
+    explicit MessageHandler(bool isStatic);
+    ~MessageHandler() override;
+    int __cdecl Report(const char* file, int line, const char* message) override;
+    unsigned vf04(unsigned) override;
 
     bool bStatic;
 
@@ -18,7 +21,7 @@ public:
     float GetSpeechProgress();
     void vprintf(const char* format, ...);
     void BSCoreMessage_DisableContextMessages(unsigned int);
-    void* __thiscall BSCoreMessage_BSCoreMessage();
-    MessageHandler* __thiscall MessageHandler_00c3bcf0(bool b);
-    void* __thiscall DestroyAndFree(unsigned int flags);
 };
+
+static_assert(offsetof(MessageHandler, bStatic) == sizeof(void*), "MessageHandler flag follows vptr");
+static_assert(sizeof(MessageHandler) == 2 * sizeof(void*), "MessageHandler layout");

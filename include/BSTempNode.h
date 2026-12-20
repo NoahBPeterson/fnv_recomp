@@ -7,16 +7,9 @@ class BSTempNode : public NiNode
 {
 public:
     BSTempNode(float afTime);
-    void BSTempNodeManager_RemoveExpired(float afTime);
-    void UpdateDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags);
-    void UpdateSelectedDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags);
-    void UpdateRigidDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags);
-    static void operator delete(void*, unsigned int);
-
-    float UpdateTime(float value);
-    NiAVObject* GetChild(unsigned int index);
-    void SetTime(float value);
-    bool Expired() const;
+    ~BSTempNode() override;
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
 
     union
     {

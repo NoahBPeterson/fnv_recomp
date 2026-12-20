@@ -2,6 +2,10 @@
 // with VC9 SP1 and /MT /O2 /GS /EHsc /Gy (unit lists /MT /O2 /GS /EHsc /Gy). Declarations copied from that unit's skeleton.
 
 #include "tesland_decls.h"
+#include "../../include/NiGeometryData.h"
+#include "../../include/NiGeometryPrecache.h"
+#include "../../include/NiLayoutCheck.h"
+#include "../../include/BSShaderPPLightingProperty.h"
 int TruncateFloatToInt(float value);
 
 struct CacheLookup
@@ -41,51 +45,26 @@ bool TallGrassShaderProperty_ContainsChunk(void* aiGrassID, const char* alTerrai
     return static_cast<CacheEntry*>(aiGrassID)->lookup.FUN_00a53c30(alTerrainChunkSeed, aiGrassID);
 }
 
-struct LandscapeSpecularView
-{
-    unsigned int unk00, unk04, unk08, unk0c;
-    unsigned int unk10, unk14, unk18, unk1c;
-    unsigned int unk20, unk24, unk28, unk2c;
-    unsigned int unk30, unk34, unk38, unk3c;
-    unsigned int unk40, unk44, unk48, unk4c;
-    unsigned int unk50, unk54, unk58, unk5c;
-    unsigned int unk60, unk64, unk68, unk6c;
-    unsigned int unk70, unk74, unk78, unk7c;
-    unsigned int unk80, unk84, unk88, unk8c;
-    unsigned int unk90, unk94, unk98, unk9c;
-    unsigned int unka0;
-    void* textureSet;
-    unsigned short textureCount;
-    unsigned short unkaa;
-    void* textureAc;
-    void* textureB0;
-    void* textureB4;
-    void* textureB8;
-    void* textureBc;
-    void* textureC0;
-    unsigned char* specularExponents;
-    void BSShaderPPLightingProperty_SetLandscapeSpecularExponents(unsigned char aucDefSpec, unsigned char aucSpec0, unsigned char aucSpec1, unsigned char aucSpec2, unsigned char aucSpec3,
-                      unsigned char aucSpec4, unsigned char aucSpec5, unsigned char aucSpec6, unsigned char aucSpec7, unsigned char aucSpec8);
-};
 // @fnv 0x00b66640
 // src: COMMUNITY 0x00b66640
 // pdb: BSShaderPPLightingProperty::SetLandscapeSpecularExponents | BSShaderPPLightingProperty.obj | retail, upstream name already matches, high
 // pdb params: aucDefSpec, aucSpec0, aucSpec1, aucSpec2, aucSpec3, aucSpec4, aucSpec5, aucSpec6, aucSpec7, aucSpec8
-void LandscapeSpecularView::BSShaderPPLightingProperty_SetLandscapeSpecularExponents(unsigned char aucDefSpec, unsigned char aucSpec0, unsigned char aucSpec1, unsigned char aucSpec2,
+void BSShaderPPLightingProperty::SetLandscapeSpecularExponents(unsigned char aucDefSpec, unsigned char aucSpec0, unsigned char aucSpec1, unsigned char aucSpec2,
                                          unsigned char aucSpec3, unsigned char aucSpec4, unsigned char aucSpec5, unsigned char aucSpec6,
                                          unsigned char aucSpec7, unsigned char aucSpec8)
 {
-    if (textureCount == 9)
+    // PC 00b66640 writes nine bytes only at count nine, even though growth makes ten.
+    if (iTextureCount == 9)
     {
-        specularExponents[0] = aucDefSpec;
-        specularExponents[1] = aucSpec0;
-        specularExponents[2] = aucSpec1;
-        specularExponents[3] = aucSpec2;
-        specularExponents[4] = aucSpec3;
-        specularExponents[5] = aucSpec4;
-        specularExponents[6] = aucSpec5;
-        specularExponents[7] = aucSpec6;
-        specularExponents[8] = aucSpec7;
+        pSpecularExponent[0] = aucDefSpec;
+        pSpecularExponent[1] = aucSpec0;
+        pSpecularExponent[2] = aucSpec1;
+        pSpecularExponent[3] = aucSpec2;
+        pSpecularExponent[4] = aucSpec3;
+        pSpecularExponent[5] = aucSpec4;
+        pSpecularExponent[6] = aucSpec5;
+        pSpecularExponent[7] = aucSpec6;
+        pSpecularExponent[8] = aucSpec7;
     }
 }
 
@@ -94,31 +73,6 @@ extern "C" __declspec(dllimport) void __stdcall LeaveCriticalSection(void* lpCri
 extern bool DAT_0126f0d0;
 
 void __cdecl FUN_00aa1460(void* p, unsigned int s);
-
-struct UploadBatchHeader
-{
-    enum
-    {
-        KindMask = 0x7000,
-        OwnedKind = 0x4000,
-        RetainedFlags = 0xf000
-    };
-    int unk00;
-    int unk04;
-    int unk08;
-    short unk0c;
-    unsigned short flags;
-
-    __forceinline void ClearOwnership()
-    {
-        flags &= RetainedFlags;
-    }
-
-    __forceinline bool OwnsHeader(unsigned int partIndex) const
-    {
-        return (short)(flags & KindMask) == (short)OwnedKind && partIndex == 0;
-    }
-};
 
 struct UploadBatchPart
 {
@@ -214,16 +168,18 @@ class UploadBatchDispatch
 
 struct UploadBatchItem
 {
-    UploadBatchHeader* unk00;
-    void* unk04;
-    void* unk08;
+    NiGeometryData* data;
+    NiSkinInstance* skin;
+    NiSkinPartition::Partition* partition;
     UploadBatchDispatch* unk0c;
     int unk10;
     int unk14;
     UploadBatchArray* unk18;
-    unsigned int unk1c;
+    unsigned int stream;
     UploadBatchItem* next;
 };
+FNV_NI_LAYOUT_CHECK(NiUploadBatch_partition, offsetof(UploadBatchItem, partition), 0x08, 0x10);
+FNV_NI_LAYOUT_CHECK(NiUploadBatch_stream, offsetof(UploadBatchItem, stream), 0x1c, 0x30);
 
 struct Mgr_e74120_CS
 {
@@ -852,7 +808,6 @@ class Mgr_e74120
 
     void FUN_00e6d780(void* p1, void* p2, void* p3, void* p4, void* p5, int p6);
     void FUN_00e71fe0(void* p1, void* p2, void* p3, void* p4, int p5);
-    void FUN_00e6fa90(UploadBatchHeader* p1, void* p2, void* p3);
 
     void NiDX9Renderer_PerformPrecache();
 };
@@ -883,7 +838,7 @@ void Mgr_e74120::NiDX9Renderer_PerformPrecache()
             UploadBatchItem* cur = val;
             do
             {
-                unsigned int index = cur->unk1c;
+                unsigned int index = cur->stream;
                 UploadBatchItem* nx = cur->next;
                 UploadBatchArray* arr = cur->unk18;
                 sub = arr->GetPart(index);
@@ -903,19 +858,19 @@ void Mgr_e74120::NiDX9Renderer_PerformPrecache()
                 do
                 {
                     UploadBatchArray* arr = it->unk18;
-                    unsigned int index = it->unk1c;
+                    unsigned int index = it->stream;
                     UploadBatchItem* nx = it->next;
                     sub = arr->GetPart(index);
                     unsigned int offset = sub->firstByte + base;
                     if (!it->unk0c ||
-                        !it->unk0c->FUN_00e74288(it->unk00, it->unk04, it->unk08, 0xfff, sub, index, offset, 0, 0))
+                        !it->unk0c->FUN_00e74288(it->data, it->skin, it->partition, 0xfff, sub, index, offset, 0, 0))
                     {
-                        if (it->unk08)
-                            helper8bc->NiDX9VertexBufferManager_PackSkinnedVB(it->unk00, it->unk04, it->unk08, 0xfff, sub, offset);
+                        if (it->partition)
+                            helper8bc->NiDX9VertexBufferManager_PackSkinnedVB(it->data, it->skin, it->partition, 0xfff, sub, offset);
                         else
-                            helper8bc->NiDX9VertexBufferManager_PackUntransformedVB(it->unk00, it->unk04, 0xfff, sub, offset);
+                            helper8bc->NiDX9VertexBufferManager_PackUntransformedVB(it->data, it->skin, 0xfff, sub, offset);
                     }
-                    if (it->unk1c == 0)
+                    if (it->stream == 0)
                     {
                         void* data = arr->unk50;
                         if (data)
@@ -965,12 +920,12 @@ void Mgr_e74120::NiDX9Renderer_PerformPrecache()
             do
             {
                 UploadBatchItem* nx = cur->next;
-                if (cur->unk1c == 0)
+                if (cur->stream == 0)
                 {
-                    if (cur->unk08)
-                        FUN_00e6d780(cur->unk18, cur->unk00, cur->unk04, cur->unk08, cur->unk0c, 1);
+                    if (cur->partition)
+                        FUN_00e6d780(cur->unk18, cur->data, cur->skin, cur->partition, cur->unk0c, 1);
                     else
-                        FUN_00e71fe0(cur->unk18, cur->unk00, cur->unk04, cur->unk0c, 1);
+                        FUN_00e71fe0(cur->unk18, cur->data, cur->skin, cur->unk0c, 1);
                 }
                 cur->next = delList;
                 delList = cur;
@@ -984,12 +939,12 @@ void Mgr_e74120::NiDX9Renderer_PerformPrecache()
     while (delList)
     {
         UploadBatchItem* nx = delList->next;
-        UploadBatchHeader* h = delList->unk00;
-        if (h->OwnsHeader(delList->unk1c))
+        NiGeometryData* data = delList->data;
+        if ((data->m_usDirtyFlags & NiGeometryData::CONSISTENCY_MASK) == NiGeometryData::STATIC &&
+            delList->stream == 0)
         {
-            UploadBatchHeader* h2 = delList->unk00;
-            h2->ClearOwnership();
-            FUN_00e6fa90(h, delList->unk04, delList->unk08);
+            data->m_usDirtyFlags &= 0xf000;
+            ApplyPacketUpdate(data, delList->skin, delList->partition);
         }
         FUN_00aa1460(delList, sizeof(UploadBatchItem));
         delList = nx;

@@ -6136,7 +6136,7 @@ bool ThisCls::NavMeshPOVSearch_BuildPath(Vec3Obj* apStart, Vec3Obj* apEnd, void*
                                     (float)(((Vec3Obj*)&m_20b0)
                                                 ->FUN_005c3420()
                                                 .SubtractIntoVector(((Vec3Obj*)&m_2088)->FUN_005c3420())
-                                                .FUN_00457990() *
+                                                .ComputeMagnitude() *
                                             DAT_0101de30)));
             ok = ProcessSearchNode(&m_20d8, &m_20e8, 1);
         }

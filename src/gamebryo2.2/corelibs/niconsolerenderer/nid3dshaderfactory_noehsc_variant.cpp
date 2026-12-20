@@ -1,101 +1,25 @@
-#include "../../../../include/NiTMapItem.h"
-
-// to their real unit once identified.
-
-#include "nid3dshaderfactory_decls.h"
-
-template <class T> inline NiPointer<T>::NiPointer(const NiPointer& kSrc)
-{
-    m_pObject = kSrc.m_pObject;
-    if (m_pObject != 0)
-        m_pObject->IncRefCount();
-}
-template <class T> inline NiPointer<T>::~NiPointer()
-{
-    if (m_pObject != 0)
-        m_pObject->DecRefCount();
-}
-template <class T> inline NiPointer<T>& NiPointer<T>::operator=(const NiPointer& kSrc)
-{
-    if (m_pObject != kSrc.m_pObject)
-    {
-        if (m_pObject != 0)
-            m_pObject->DecRefCount();
-        m_pObject = kSrc.m_pObject;
-        if (m_pObject != 0)
-            m_pObject->IncRefCount();
-    }
-    return *this;
-}
-
-const char kFailedShaderFactoryMessage[] = "Failed to create shader factory!";
-
-class ShaderRefObject
-{
-  public:
-    virtual ~ShaderRefObject();
-    virtual void DeleteThis();
-    long m_uiRefCount;
-    void IncRefCount()
-    {
-        InterlockedIncrement(&m_uiRefCount);
-    }
-    void DecRefCount()
-    {
-        if (InterlockedDecrement(&m_uiRefCount) == 0)
-            DeleteThis();
-    }
-};
-
-
-
-struct ShaderMapAllocator
-{
-    unsigned int m_uiCount;
-    void* Allocate();
-};
-
-class ShaderStringPointerMap
-{
-  public:
-    virtual ~ShaderStringPointerMap();
-    virtual unsigned int KeyToHashIndex(const char* key) const;
-    virtual bool IsKeysEqual(const char* key1, const char* key2) const;
-    virtual void SetValue(NiTMapItem<const char*, NiPointer<ShaderRefObject> >* pkItem, const char* key, NiPointer<ShaderRefObject> val);
-
-    unsigned int m_uiHashSize;
-    NiTMapItem<const char*, NiPointer<ShaderRefObject> >** m_ppkHashTable;
-    ShaderMapAllocator m_kItemCount;
-    bool m_bCopy;
-
-    void NiTStringTemplateMap_NiTPointerMap_char_const_NiPointer_NiSequence_NiPointer_NiSequence_SetAt(const char* key, NiPointer<ShaderRefObject> val) throw();
-};
+#include "../../../../include/NiShaderLibraryMap.h"
+#include <new>
 
 // @fnv 0x00e927f0
-// src: XBOX_PDB 0x00e927f0
-// pdb: NiTStringTemplateMap<NiTPointerMap<char const *,NiPointer<NiShaderLibrary> >,NiPointer<NiShaderLibrary> >::SetAt | NiD3DShaderFactory.obj | retail, call graph, low
-// pdb note: debug build links it to NiTMapBase<NiTPointerAllocator<unsigned int>,unsigned int,NiPointer<DistantLODShaderProperty::CachedGeometry> >::GetNext
-// pdb params: pcKey, val
-// pdb locals: pkItem, uiIndex, uiDepth
-void ShaderStringPointerMap::NiTStringTemplateMap_NiTPointerMap_char_const_NiPointer_NiSequence_NiPointer_NiSequence_SetAt(const char* key, NiPointer<ShaderRefObject> val)
+// PC E92896 tests the string policy at +10. This specialization is used
+// only for NiTStringPointerMap<NiPointer<NiShaderLibrary>>.
+template<> void ShaderLibraryMapBase::SetAt(const char* key, ShaderLibraryRef value)
 {
-    unsigned int uiIndex = KeyToHashIndex(key);
-    NiTMapItem<const char*, NiPointer<ShaderRefObject> >* pkItem = m_ppkHashTable[uiIndex];
-    while (pkItem)
+    const unsigned bucket = KeyToHashIndex(key);
+    for (auto item = m_ppkHashTable[bucket]; item; item = item->m_pkNext)
     {
-        if (IsKeysEqual(key, pkItem->m_key))
+        if (IsKeysEqual(key, item->m_key))
         {
-            if (!m_bCopy)
-                pkItem->m_key = key;
-            pkItem->m_val = val;
+            if (!static_cast<ShaderLibraryStringTemplateMap*>(this)->m_bCopy)
+                item->m_key = key;
+            item->m_val = value;
             return;
         }
-        pkItem = pkItem->m_pkNext;
     }
-
-    pkItem = (NiTMapItem<const char*, NiPointer<ShaderRefObject> >*)m_kItemCount.Allocate();
-    SetValue(pkItem, key, val);
-    pkItem->m_pkNext = m_ppkHashTable[uiIndex];
-    m_ppkHashTable[uiIndex] = pkItem;
-    m_kItemCount.m_uiCount++;
+    auto item = ::new (m_kItemCount.Allocate()) EntryType;
+    SetValue(item, key, value);
+    item->m_pkNext = m_ppkHashTable[bucket];
+    m_ppkHashTable[bucket] = item;
+    ++m_kItemCount.m_uiCount;
 }

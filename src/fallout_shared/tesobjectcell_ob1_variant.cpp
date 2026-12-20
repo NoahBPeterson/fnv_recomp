@@ -14,7 +14,6 @@ const char kTESObjectCELLCellRefLockEnter[] = "TESObjectCELL::CellRefLockEnter()
 unsigned int TESTerrainLODManager_GetGrassNode();
 NiAVObject* TESMain_GetWeatherRoot();
 
-extern double DAT_01017cf8;
 float __cdecl NiAbs_00408820(float);
 double __cdecl FUN_00ec6cde(double);
 double __cdecl FUN_00ec9f30(double);

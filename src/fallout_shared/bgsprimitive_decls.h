@@ -105,7 +105,7 @@ class NiAVObject : public NiMemObject
     virtual void vfn_b8();
     virtual void UpdateWorldBound();
     void Update(NiUpdateData&);
-    void UpdateSceneObject();
+    void UpdateProperties();
     void SetName(const NiFixedString&);
 };
 class NiGeometry : public NiAVObject

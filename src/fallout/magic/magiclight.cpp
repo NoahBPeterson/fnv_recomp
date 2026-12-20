@@ -202,7 +202,7 @@ void MagicLightObject::CreatePointLight(unsigned int auiFormID, NiNode* apNode)
         ((NiPointLight*)m_pMenuLight)->NiLight_SetDimmer(pLightForm->GetRadius());
         ShadowSceneNode* pShadowNode5 = MLGetShadowSceneNode(0);
         if (pShadowNode5)
-            pShadowNode5->GetShadowSceneLight(m_pMenuLight, true);
+            pShadowNode5->AddLight(m_pMenuLight, true);
         m_pController = apNode;
         ((NiNode*)m_pController)->AttachChildInAvailableSlot(static_cast<NiAVObject*>(static_cast<NiPointLight*>(m_pMenuLight)), true);
     }

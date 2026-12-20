@@ -781,7 +781,6 @@ class GraphicsRenderer : public NiRenderer
     // GraphicsRenderer& __cdecl GraphicsRenderer::*(const GraphicsRenderer&)
     // void __cdecl GraphicsRenderer::*()
     bool BeginUsingRenderTargetGroup(NiRenderTargetGroup*, unsigned int);
-    bool MapScreenCoordinates(unsigned int, unsigned int, float&, float&, NiRenderTargetGroup*);
     unsigned int GetRenderTargetWidth();
     unsigned int GetRenderTargetHeight();
 };

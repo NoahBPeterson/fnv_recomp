@@ -26,9 +26,15 @@ class NiObjectNET : public NiObject
         COPY_UNIQUE = 2,
     };
 
-    virtual ~NiObjectNET();
+    NiObjectNET();
+    ~NiObjectNET() override;
+    const NiRTTI* GetRTTI() const override;
+    bool RegisterStreamables(NiStream&) override;
+    void SaveBinary(NiStream&) override;
+    bool IsEqual(NiObject* other) const override;
     virtual void LoadBinary(NiStream& stream);
     virtual void LinkObject(NiStream& stream);
+    void PostLinkObject(NiStream& stream) override;
     virtual void ProcessClone(CloningProcess& kCloning);
     void GetViewerStrings(NiViewerStringsArray* strings) override;
 
@@ -40,16 +46,14 @@ class NiObjectNET : public NiObject
     void DecRefCount();
     void PrependController(NiTimeController* pkControl);
     NiTimeController* GetControllers() const;
-    void ReplaceControllers(NiTimeController* pkControl);
+    void SetControllers(NiTimeController* controller);
+    void RemoveController(NiTimeController* controller);
     void SetName(const NiFixedString& name);
     void SetName(const fx::NiFixedString& name);
-    void NiAlphaProperty_SetTestMode(unsigned short eTestFunc);
     unsigned int GetNumChildren();
     void CopyMemberData(NiObjectNET* object, CloningProcess& process);
 
     void SetField_00439360(unsigned short, unsigned int, unsigned int);
-    void NiAlphaProperty_SetSrcBlendMode(unsigned short);
-    void NiAlphaProperty_SetDestBlendMode(unsigned short);
     void NiStencilProperty_SetStencilFunction(unsigned short);
     void NiStencilProperty_SetStencilPassZFailAction(unsigned short);
     void NiStencilProperty_SetDrawMode(unsigned short);

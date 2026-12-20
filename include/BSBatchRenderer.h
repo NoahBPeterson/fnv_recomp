@@ -15,7 +15,7 @@ using RenderPass = BSShaderProperty::ShaderPassEntry;
 }
 
 class BSBatchRenderer__GeometryGroup;
-class BSBatchRenderer__RenderContext;
+class BSInstanceRendering;
 void __cdecl BSBatchRenderer_EndPass();
 class NiTListItem_BSBatchRenderer__GeometryGroup___;
 
@@ -57,7 +57,7 @@ public:
     unsigned int uiRenderPassCount;
     unsigned int uiCurrentFirstPass;
     unsigned int uiCurrentLastPass;
-    BSBatchRenderer__RenderContext* pInstanceRenderer;
+    BSInstanceRendering* pInstanceRenderer;
     BSSimpleList<unsigned short> kActivePassIndexList;
     int iGroupingAlphas;
     bool bAlphaGroupZPrePass;
@@ -83,4 +83,6 @@ public:
     void ClearAllGroups(int);
     float ComputeAlphaDepth(unsigned side, const NiCamera* camera, bool closest) const;
     void UpdateVisibility(int idx, const NiCamera* camera, bool closest, float maxDist);
+    void SortAlphaPasses(const NiCamera* camera, bool closest);
+    bool HasListedItemInRange(unsigned int first, unsigned int last) const;
 };

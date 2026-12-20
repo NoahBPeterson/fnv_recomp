@@ -4,6 +4,8 @@
 #include "../../../../include/NiD3DDefaultShader.h"
 #include "../../../../include/NiD3DPass.h"
 #include "../../../../include/NiD3DShaderFactory.h"
+#include "../../../../include/NiD3DShaderProgramFactory.h"
+#include "../../../../include/NiD3DShaderProgramCreator.h"
 #include "../../../../include/NiD3DShaderInterface.h"
 #include "../../../../include/NiShader.h"
 #include "../../../../include/NiMemObject.h"
@@ -93,13 +95,5 @@ class GraphicsRenderer
     Direct3DDeviceInterface* m_pD3DDevice;
 };
 void NiD3DPass_SetD3DRenderer(GraphicsRenderer*);
-void NiD3DShaderProgramFactory_SetD3DRenderer(GraphicsRenderer*);
-void NiD3DShaderProgramCreator_SetD3DRenderer(GraphicsRenderer*);
-class Program : public NiMemObject
-{
-  public:
-    unsigned char data[28];
-    Program* FUN_00e93ad0();
-};
-extern Program* NiD3DShaderProgramFactory_ms_pkFactory; // src: XBOX_RETAIL_PDB 0x0126fa10 (old: DAT_0126fa10)
+
 #endif

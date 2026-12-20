@@ -1964,11 +1964,11 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
             if (DAT_011d90e0 > 1.0)
                 message->FUN_00700320(0xfa3, 0);
             NiUpdateData scene(DAT_011d90e0, true, false);
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(scene);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(scene);
             if (DAT_011d90e0 == 0.0)
             {
                 NiUpdateData reset(0.0f, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->NiAVObject_Update(reset);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->Update(reset);
                 (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d74, 0x121).Play(false);
                 sounded = true;
                 FUN_0096a2d0* p = player;
@@ -1986,7 +1986,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
             if (counts[0] == 1)
             {
                 NiUpdateData pu(DAT_011d90e0, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(1)->NiAVObject_Update(pu);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(1)->Update(pu);
             }
             if (counts[2] == 1 && DAT_011d90e0 >= half)
             {
@@ -1996,7 +1996,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
                     (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d74, 0x121).Play(false);
                 }
                 NiUpdateData du(DAT_011d90e0 - half, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(du);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(du);
             }
             if (counts[0] == 2 && DAT_011d90e0 >= playerSeq[1]->GetEndKeyTime_00508100())
             {
@@ -2006,7 +2006,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
                     (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d74, 0x121).Play(false);
                 }
                 NiUpdateData pu2(DAT_011d90e0 - playerSeq[previous]->GetEndKeyTime_00508100(), true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(1)->NiAVObject_Update(pu2);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(1)->Update(pu2);
             }
             if (counts[2] == 2 && DAT_011d90e0 >= playerSeq[1]->GetEndKeyTime_00508100() + half)
             {
@@ -2016,7 +2016,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
                     (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d5c, 0x121).Play(false);
                 }
                 NiUpdateData du2(DAT_011d90e0 - (playerSeq[1]->GetEndKeyTime_00508100() + half), true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(du2);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(du2);
             }
             if (DAT_011d90e0 >= endTime)
             {
@@ -2099,7 +2099,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
         if (DAT_011d90e0 > 1.0)
             message->FUN_00700320(0xfa3, 0);
         NiUpdateData scene(DAT_011d90e0, true, false);
-        static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(scene);
+        static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(scene);
         if (DAT_011d90e0 == 0.0)
         {
             (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d74, 0x121).Play(false);
@@ -2140,9 +2140,9 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
         }
         NiUpdateData hu(DAT_011d90e0, true, false);
         if (onSplit)
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(2)->NiAVObject_Update(hu);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(2)->Update(hu);
         else
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(1)->NiAVObject_Update(hu);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(1)->Update(hu);
         if ((onSplit && DAT_011d90e0 >= splitSeq[counts[1]]->GetEndKeyTime_00508100()) ||
             (!onSplit && DAT_011d90e0 >= playerSeq[counts[0]]->GetEndKeyTime_00508100()))
         {
@@ -2179,8 +2179,8 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
             playerAnim->FUN_0047aab0(playerSeq[2], 0, 0, 1.0f, 0.0f, 0);
             NiUpdateData pu(0.0f, true, false);
             NiUpdateData du(0.0f, true, false);
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(du);
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(1)->NiAVObject_Update(pu);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(du);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(1)->Update(pu);
             SetFlag(0x10, true);
             counts[0]--;
             state = 2;
@@ -2214,7 +2214,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
             {
                 (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d40, 0x121).Play(false);
                 NiUpdateData reset(0.0f, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->NiAVObject_Update(reset);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->Update(reset);
                 tableAnim->FUN_0047aab0(tableStart, 0, 0, 1.0f, 0.0f, 0);
                 playerAnim->FUN_0047aab0(playerSeq[0], 0, 0, 1.0f, 0.0f, 0);
                 splitAnim->FUN_0047aab0(splitSeq[0], 0, 0, 1.0f, 0.0f, 0);
@@ -2225,16 +2225,16 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
                 NiUpdateData tableUpdate(DAT_011d90e0, true, false);
                 NiUpdateData playerUpdate(DAT_011d90e0, true, false);
                 NiUpdateData splitUpdate(DAT_011d90e0, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(tableUpdate);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(1)->NiAVObject_Update(playerUpdate);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(2)->NiAVObject_Update(splitUpdate);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(tableUpdate);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(1)->Update(playerUpdate);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(2)->Update(splitUpdate);
             }
             else if (sounded && DAT_011d90e0 - soundTime < dealerSeq[0]->GetEndKeyTime_00508100())
             {
                 NiUpdateData tableUpdate2(DAT_011d90e0 - soundTime, true, false);
                 NiUpdateData dealerUpdate(DAT_011d90e0 - soundTime, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(tableUpdate2);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(dealerUpdate);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(tableUpdate2);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(dealerUpdate);
             }
             if (DAT_011d90e0 >= playerSeq[0]->GetEndKeyTime_00508100() && !sounded)
             {
@@ -2246,8 +2246,8 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
                 soundTime = DAT_011d90e0;
                 NiUpdateData tableUpdate2(0.0f, true, false);
                 NiUpdateData dealerUpdate(0.0f, true, false);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(tableUpdate2);
-                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(dealerUpdate);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(tableUpdate2);
+                static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(dealerUpdate);
             }
             else if (DAT_011d90e0 - soundTime >= dealerSeq[0]->GetEndKeyTime_00508100() && sounded)
             {
@@ -2295,7 +2295,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
             break;
         }
         NiUpdateData su(DAT_011d90e0, true, false);
-        static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(su);
+        static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(su);
         if (DAT_011d90e0 == 0.0)
         {
             SetFlag(0x400, true);
@@ -2307,7 +2307,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
         if (DAT_011d90e0 < revealSeq->GetEndKeyTime_00508100())
         {
             NiUpdateData du(DAT_011d90e0, true, false);
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(du);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(du);
         }
         if (DAT_011d90e0 >= revealSeq->GetEndKeyTime_00508100())
         {
@@ -2328,7 +2328,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
             break;
         }
         NiUpdateData su(DAT_011d90e0, true, false);
-        static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(0)->NiAVObject_Update(su);
+        static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(0)->Update(su);
         if (DAT_011d90e0 == 0.0)
         {
             (BSAudio_QInstance()->*reinterpret_cast<EditorSoundHandleFunction>(&BSAudio::BSAudio_GetSoundHandleByEditorName))(DAT_01070d5c, 0x121).Play(false);
@@ -2349,7 +2349,7 @@ void BlackjackUpdate::BlackJackMenu_DoIdle()
         if (DAT_011d90e0 < dealerSeq[counts[2]]->GetEndKeyTime_00508100())
         {
             NiUpdateData du(DAT_011d90e0, true, false);
-            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->FUN_0043b4a0(3)->NiAVObject_Update(du);
+            static_cast<NiNode*>(*reinterpret_cast<NiPointer<NiNode>*>(&g_011d9098))->GetAt(3)->Update(du);
         }
         if (DAT_011d90e0 >= dealerSeq[counts[2]]->GetEndKeyTime_00508100())
         {

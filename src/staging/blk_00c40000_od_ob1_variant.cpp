@@ -1,3 +1,5 @@
+#include "../../include/NiSceneTypes.h"
+#include "../../include/NiMathTolerance.h"
 #include "../../include/NiRect.h"
 #include "../../include/NiTListItem.h"
 #include "../../include/NiTPointerListBase.h"
@@ -89,6 +91,7 @@ extern RecursiveSpinLock g_pointerAllocatorPoolState;
 #include "../../include/BSLinearTaskThread.h"
 #include "../../include/BSPSysMultiTargetEmitterCtlr.h"
 #include "../../include/NiNode.h"
+#include "../../include/NiBillboardNode.h"
 #include "../../include/BSDebrisNode.h"
 #include "../../include/NiTriShape.h"
 #include "../../include/Pair.h"
@@ -2702,7 +2705,6 @@ class FUN_00c4b470_owner
     FUN_00c4b470_owner* unk78;
     FUN_00c4b470_owner* NiObjectNET_GetController(void* p);
 };
-extern char DAT_011f36ac;
 int __cdecl BSUtilities_GetObjectByName_00c4b470(FUN_00c4b470_owner* apScene, void** apName, unsigned char bTestScenegraph);
 extern double DAT_01012060;
 struct FUN_00c4cdc0_child
@@ -5685,14 +5687,7 @@ void Object_UpdateFields_00c552a0()
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int);
-struct Vec3A
-{
-    float x, y, z;
-    Vec3A()
-    {}
-    Vec3A(float a, float b, float c) : x(a), y(b), z(c)
-    {}
-};
+using Vec3A = NiPoint3;
 struct Vec2A
 {
     float x, y;
@@ -5707,7 +5702,6 @@ struct ColorA
     ColorA() : r(0), g(0), b(0), a(0)
     {}
 };
-extern const NiPoint3 DAT_011a9484;
 
 
 
@@ -5728,22 +5722,22 @@ NiTriShape* __cdecl BSTestObjects_CreateSquare(float afRadius, NiPoint3* apCente
     Vec2A* tex = new Vec2A[4];
     unsigned short* indices = new unsigned short[6];
     verts[0] = Vec3A(centerVal2[0] - afRadius, centerVal2[1] + afRadius, 0.0f);
-    normals[0] = *(const Vec3A*)&DAT_011a9484;
+    normals[0] = NiPoint3::UNIT_Z;
     if (apColor)
         colors[0] = *apColor;
     tex[0] = Vec2A(0.0f, 0.0f);
     verts[1] = Vec3A(centerVal2[0] + afRadius, centerVal2[1] + afRadius, 0.0f);
-    normals[1] = *(const Vec3A*)&DAT_011a9484;
+    normals[1] = NiPoint3::UNIT_Z;
     if (apColor)
         colors[1] = *apColor;
     tex[1] = Vec2A(1.0f, 0.0f);
     verts[2] = Vec3A(centerVal2[0] - afRadius, centerVal2[1] - afRadius, 0.0f);
-    normals[2] = *(const Vec3A*)&DAT_011a9484;
+    normals[2] = NiPoint3::UNIT_Z;
     if (apColor)
         colors[2] = *apColor;
     tex[2] = Vec2A(0.0f, 1.0f);
     verts[3] = Vec3A(centerVal2[0] + afRadius, centerVal2[1] - afRadius, 0.0f);
-    normals[3] = *(const Vec3A*)&DAT_011a9484;
+    normals[3] = NiPoint3::UNIT_Z;
     if (apColor)
         colors[3] = *apColor;
     tex[3] = Vec2A(1.0f, 1.0f);
@@ -5754,7 +5748,7 @@ NiTriShape* __cdecl BSTestObjects_CreateSquare(float afRadius, NiPoint3* apCente
     indices[4] = 1;
     indices[5] = 3;
     NiTriShape* shape5 =
-        new NiTriShape(4, (NiPoint3*)verts, (NiPoint3*)normals, colors, (NiPoint2*)tex, 0, 0, 2, indices);
+        new NiTriShape(4, verts, normals, colors, (NiPoint2*)tex, 0, 0, 2, indices);
     shape5->CalculateNormals();
     return shape5;
 }
@@ -6095,15 +6089,15 @@ RefPtrSI MapSI::ProcessAndReturnValue_00c5bda0(const RefPtrSI& key)
     return pos ? Resolve(pos) : key;
 }
 
-void* NiMalloc660(unsigned int uiSize);
-void NiFree660(void* p);
+#include "fnv_native_allocator.h"
 
 template <> inline void** NiTMallocInterface<void*>::Allocate(unsigned int auiCount)
     {
-        return (void**)NiMalloc660(sizeof(void*) * auiCount);
+        return (void**)_NiMalloc_00aa1070(sizeof(void*) * auiCount);
     }
 
-template <> inline void NiTArray<void*, NiTMallocInterface<void*> >::SetSize(unsigned int uiMaxSize)
+// @fnv 0x00c4c920
+template <> void NiTArray<void*, NiTMallocInterface<void*> >::SetSize(unsigned int uiMaxSize)
     {
         if (uiMaxSize == m_usMaxSize)
             return;
@@ -6134,7 +6128,7 @@ template <> inline void NiTArray<void*, NiTMallocInterface<void*> >::SetSize(uns
         {
             m_pBase = 0;
         }
-        NiFree660(pSaveBase);
+        _NiFree_00aa10f0(pSaveBase);
     }
 
 template <> inline void NiTArray<void*, NiTMallocInterface<void*> >::SetAt(unsigned int uiIndex, void* const& element)
@@ -6959,7 +6953,6 @@ struct RttiX
     const char* m_pcName;
     const RttiX* m_pBaseRTTI;
 };
-extern RttiX DAT_011f4aa0;
 extern int DAT_010c195c;
 struct ObjX
 {
@@ -7014,7 +7007,7 @@ struct FUN_00c436a0 : FUN_00c5f680
 FUN_00c436a0::FUN_00c436a0(AVX* pkObj) : FUN_00c5f680(pkObj, 0)
 {
     *(int**)this = &DAT_010c195c;
-    if (IsKindOfType(DAT_011f4aa0, pkObj))
+    if (pkObj && reinterpret_cast<const NiObject*>(pkObj)->IsKindOfType(&NiBillboardNode::ms_kRTTI))
     {
         AVX* pkAV = pkObj;
         if (pkAV->GetField(7, 0) == 5)
@@ -10585,7 +10578,6 @@ struct FUN_00546780_shell
     }
 };
 
-extern NiRTTI DAT_011f4428;
 
 inline bool KindOfShell(const NiRTTI& query, const NiRTTI* p)
 {
@@ -10620,7 +10612,7 @@ void __cdecl BSUtilities_SetAlwaysDraw(FUN_00546780_shell* apObject)
     if (!apObject)
         node = 0;
     else
-        node = KindOfShell(DAT_011f4428, apObject->GetRTTI()) ? apObject : 0;
+        node = KindOfShell(NiNode::ms_kRTTI, apObject->GetRTTI()) ? apObject : 0;
     if (node)
     {
         for (unsigned int i = 0; i < node->count; ++i)
@@ -10629,7 +10621,6 @@ void __cdecl BSUtilities_SetAlwaysDraw(FUN_00546780_shell* apObject)
 }
 
 #include <math.h>
-extern const double DAT_01017cf8;
 float __cdecl NiSqrt_004579e0(float);
 #pragma intrinsic(memcpy)
 class BasisVector : public NiPoint3
@@ -10641,7 +10632,7 @@ class BasisVector : public NiPoint3
     {
         float squaredLength = SquaredLength();
         float length = NiSqrt_004579e0(squaredLength);
-        if (length > DAT_01017cf8)
+        if (length > FnvMath::wideZeroTolerance)
         {
             float inverse = 1.0f / length;
             x *= inverse;
@@ -12128,13 +12119,6 @@ inline void NiAVObject::SetLocalRotation(const NiMatrix3& rotation)
 {
     m_kLocal.m_Rotate = rotation;
 }
-inline void NiAVObject::SetBit(bool value, unsigned int mask)
-{
-    if (value)
-        m_uFlags |= mask;
-    else
-        m_uFlags &= ~mask;
-}
 namespace fnv_00c517b0 {
 class FUN_00a712f0 : public NiAVObject
 {
@@ -12328,7 +12312,7 @@ FUN_00c517b0::FUN_00c517b0(const char* apSceneGraphName, bool abMenuSceneGraph, 
     NiNode* pkCameraNode = new NiNode(0);
     _sprintf_s(acName, 512, "%sRoot CameraNode", apSceneGraphName);
     pkCameraNode->SetName((const NiFixedString&)ScopedValue<NiFixedString, InitializeCameraName, ReleaseCameraName>((const char*)acName));
-    AttachChildInAvailableSlot(pkCameraNode, true);
+    NiNode::AttachChildInAvailableSlot(pkCameraNode, true);
 
     if (apCamera)
     {
@@ -15430,26 +15414,7 @@ OcclusionQuery::OcclusionQuery()
 }
 }  // namespace fnv_00c4ecf0
 
-unsigned int __cdecl FUN_0040fc90();
-void __cdecl BSSleep(unsigned long);
 void __cdecl ProgramFlow();
-inline void RecursiveSpinLock::Lock(const char*)
-{
-    unsigned int thread = FUN_0040fc90();
-    if (m_uiOwningThreadID == (long)thread)
-        ++m_uiRecursionCount;
-    else
-    {
-        unsigned int attempts = 0;
-        while (BSAtomicCompareExchange((volatile long*)&m_uiOwningThreadID, 0, thread))
-        {
-            ++attempts;
-            BSSleep(attempts > 10000 ? 1 : 0);
-        }
-        ProgramFlow();
-        m_uiRecursionCount = 1;
-    }
-}
 
 template <> inline void NiTPointerAllocator<unsigned int>::Deallocate(void* pointer)
 {
@@ -17436,7 +17401,6 @@ extern int DAT_0109b220;
 
 
 
-extern const double DAT_01017cf8;
 }  // namespace fnv_00c5a0f0
 inline float LocalVec3::FUN_00457990() const
 {
@@ -17445,7 +17409,7 @@ inline float LocalVec3::FUN_00457990() const
 inline float LocalVec3::FUN_00457910()
 {
     float magnitude = static_cast<const LocalVec3*>(this)->FUN_00457990();
-    if (magnitude > fnv_00c5a0f0::DAT_01017cf8)
+    if (magnitude > FnvMath::wideZeroTolerance)
     {
         float inverse = 1.0f / magnitude;
         x *= inverse;
@@ -18790,7 +18754,6 @@ struct C5Base
     void AddExtraData(void* pkExtra);
     void AttachChildInAvailableSlot(void* pkChild, bool bFirstAvail);
     void SetExtraDataSize(unsigned short usSize);
-    void UpdateWorldBoundFromChildren();
     void BSNiNode_ReparentSkinInstances(void* apRoot, void* apNewParent);
     void AttachTarget(void* pkCollisionObject)
     {
@@ -18798,7 +18761,6 @@ struct C5Base
         if (collision && collision->GetOwner() != this)
             collision->SetOwner(this);
     }
-    bool NiObject_IsKindOf_006532c0(const void* pkRTTI);
     void ForwardToSubobject(int pkProperty)
     {
         NiPointer<C5RefObj> property(reinterpret_cast<C5RefObj*>(pkProperty));
@@ -18813,14 +18775,14 @@ __forceinline bool SafeSource(C5Src* source)
 {
     if (source == 0)
         return false;
-    return source->NiObject_IsKindOf_006532c0(&DAT_011f4aa0);
+    return reinterpret_cast<const NiObject*>(source)->IsKindOfType(&NiBillboardNode::ms_kRTTI);
 }
 __forceinline bool ControllerKind(C5Chain* object)
 {
     C5RTTI* type = object->vfn_08();
     while (type != 0)
     {
-        if (type == (C5RTTI*)&DAT_011f36ac)
+        if (reinterpret_cast<const NiRTTI*>(type) == &DAT_011f36ac)
             return true;
         type = type->m_pkBase;
     }
@@ -18920,7 +18882,7 @@ FUN_00c5f680::FUN_00c5f680(C5Src* pkSource, bool bCopy) : C5Base(0)
     if (pCtl != 0)
         pCtl->vfn_dc(this, 1);
 
-    UpdateWorldBoundFromChildren();
+    reinterpret_cast<NiNode*>(this)->NiNode::UpdateWorldBound();
 }
 }
 

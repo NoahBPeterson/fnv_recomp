@@ -1,5 +1,15 @@
+#include "../../include/ImageSpaceLighting.h"
+#include "../../include/BSShaderLevels.h"
+#include "../../include/BSShaderCamera.h"
+#include "../../include/NiCamera.h"
+#include "../../include/ShadowSceneNode.h"
+#include "../../include/ShadowSceneGlobals.h"
+#include "../../include/BSShaderManager.h"
 #include "../../include/ImageSpaceTexture.h"
+#include "../../include/ImageSpaceEffectParam.h"
+#include "../bsshader/shadow_accumulators.h"
 #include "../../include/NiTListItem.h"
+#include "../../include/NiSceneTypes.h"
 
 // src/staging/blk_00b40000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
@@ -104,9 +114,9 @@ extern ImageSpaceManager* DAT_011f91ac;
 // src: COMMUNITY 0x00b4f430
 // pdb: BSShaderManager::SetImageSpaceParameters | BSShaderManager.obj | debug, upstream name already matches, high
 // pdb params: apParamData
-void __cdecl BSShaderManager_SetImageSpaceParameters(int apParamData)
+void __cdecl BSShaderManager_SetImageSpaceParameters(const ImageSpaceModifierParameterData* data)
 {
-    DAT_011f91ac->SetValue(apParamData);
+    DAT_011f91ac->SetBaseParameters(data);
 }
 
 extern BSTextureManager* DAT_011f91a8;
@@ -150,16 +160,10 @@ void __cdecl BSShaderManager_DisableFullScreenScissor()
     AddToCounterIfIdle(0, 0);
 }
 
-extern int DAT_011f9168;
-extern int* DAT_011f9170;
-
 // @fnv 0x00b540f0
-int __cdecl PopNextInt()
+BSShaderAccumulator* __cdecl BSShaderManager_GetNextAvailableShadowMapAccumulator()
 {
-    int index = DAT_011f9168;
-    int* p = DAT_011f9170 + index;
-    DAT_011f9168 = DAT_011f9168 + 1;
-    return *p;
+    return ShadowAccumulators::slots[ShadowAccumulators::next++].m_pObject;
 }
 
 struct FUN_00b58110_Class
@@ -320,19 +324,7 @@ void* __thiscall FUN_00b58570_Class::NiTPointerListBase_AddTail(void* source)
     return node;
 }
 
-// @fnv 0x00b5aa70
-// pdb: BSCubeMapCamera::SetRenderedCubeMap | ShadowSceneNode.obj | debug, object-file run extension, low
-// pdb params: apRenderedCubeMap
-int CompareFloatAtOffsetC(int* pLeft, int* pRight)
-{
-    float x = *(float*)((char*)pLeft[0] + 0xc);
-    float y = *(float*)((char*)pRight[0] + 0xc);
-    if (x > y)
-        return -1;
-    if (x < y)
-        return 1;
-    return 0;
-}
+// 00b5aa70 lives with the light list that calls it in shadowscenenode.cpp.
 
 struct FUN_00b584e0_Node
 {
@@ -560,23 +552,11 @@ FUN_00b4e1e0::~FUN_00b4e1e0()
     unk220.BSFadeNode_FreeLinkedNodesRecursively();
 }
 
-extern int DAT_011f9168;
-
 // @fnv 0x00b4f570
 // src: COMMUNITY 0x00b4f570
 void __cdecl BSShaderManager_ResetNextAvailableShadowMapAccumulator()
 {
-    DAT_011f9168 = 0;
-}
-
-extern int DAT_011f95ec;
-
-// @fnv 0x00b4f5c0
-// src: XBOX_PDB 0x00b4f5c0
-// pdb: BSShaderManager::GetAccumulator | BSShaderManager.obj | debug, upstream name already matches, high
-int BSShaderManager_GetAccumulator()
-{
-    return DAT_011f95ec;
+    ShadowAccumulators::next = 0;
 }
 
 struct FUN_00b54620_This
@@ -1390,71 +1370,6 @@ struct ParameterPair
     ImageSpaceShaderParam* first;
     ImageSpaceShaderParam* second;
 };
-struct Camera
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6c;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7c;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8c;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9c;
-    int unka0;
-    int unka4;
-    int unka8;
-    int unkac;
-    int unkb0;
-    int unkb4;
-    int unkb8;
-    int unkbc;
-    int unkc0;
-    int unkc4;
-    int unkc8;
-    int unkcc;
-    int unkd0;
-    int unkd4;
-    int unkd8;
-    int unkdc;
-    int unke0;
-    int unke4;
-    int unke8;
-    float nearPlane;
-    float farPlane;
-};
-extern Camera* DAT_011f917c;
 struct Effect
 {
     int unk00;
@@ -1505,8 +1420,9 @@ struct Effect
 bool Effect::UpdateShaderParams(int)
 {
     ImageSpaceShaderParam* pSecondParam = parameters->second;
-    float nearPlane = DAT_011f917c->nearPlane;
-    float farPlane = DAT_011f917c->farPlane;
+    const NiFrustum& view = BSShaderCamera::current->m_kViewFrustum;
+    float nearPlane = view.m_fNearPlane;
+    float farPlane = view.m_fFarPlane;
     value60 = nearPlane;
     value64 = farPlane - nearPlane;
     value68 = nearPlane * farPlane;
@@ -1519,19 +1435,7 @@ bool Effect::UpdateShaderParams(int)
     return true;
 }
 
-struct FUN_00ba3840_Class
-{
-    void __thiscall ImageSpaceTexture_BorrowRenderedTexture(int aeType);
-};
-struct FUN_00ba3aa0_Class
-{
-    void __thiscall FUN_00ba3aa0(int kind, void* value);
-};
-struct FUN_00ba37f0_Class
-{
-    void __thiscall ImageSpaceTexture_SetTexture_00ba37f0(int value);
-};
-int __cdecl GetImageSpaceTexture();
+NiTexture* __cdecl GetImageSpaceTexture();
 struct FUN_00b5a340_Class
 {
     void __thiscall InitSubObjects(int arg);
@@ -1542,15 +1446,13 @@ struct FUN_00b5a340_Class
 // pdb locals: ptex
 void FUN_00b5a340_Class::InitSubObjects(int arg)
 {
-    char* value;
-    FUN_00ba37f0_Class* object;
-    value = (char*)this + 0xb4;
-    ((FUN_00ba3840_Class*)value)->ImageSpaceTexture_BorrowRenderedTexture(0x28);
-    ((FUN_00ba3aa0_Class*)((char*)this + 0x28))->FUN_00ba3aa0(2, &value);
-    object = (FUN_00ba37f0_Class*)((char*)this + 0xc4);
-    value = (char*)object;
-    object->ImageSpaceTexture_SetTexture_00ba37f0(GetImageSpaceTexture());
-    ((FUN_00ba3aa0_Class*)((char*)this + 0x28))->FUN_00ba3aa0(3, &value);
+    auto& slots = *reinterpret_cast<NiTPrimitiveArray<ImageSpaceTexture*>*>(reinterpret_cast<char*>(this) + 0x28);
+    auto* depth = reinterpret_cast<ImageSpaceTexture*>(reinterpret_cast<char*>(this) + 0xb4);
+    depth->ImageSpaceTexture_BorrowRenderedTexture(0x28);
+    slots.SetAt(2, depth);
+    auto* image = reinterpret_cast<ImageSpaceTexture*>(reinterpret_cast<char*>(this) + 0xc4);
+    image->SetTexture(GetImageSpaceTexture());
+    slots.SetAt(3, image);
 }
 
 struct PaletteFieldFlags
@@ -1713,44 +1615,14 @@ void FnvLookupOwner::ShadowSceneNode_UpdateLight_0(int lookupKey)
     } while (node != 0);
 }
 
-struct BB5F0C0RTTI
-{
-    const char* m_pcName;
-    const BB5F0C0RTTI* m_pBaseRTTI;
-
-    bool IsKindOfType(const BB5F0C0RTTI* pkRTTI) const
-    {
-        const BB5F0C0RTTI* pkCurrent = this;
-        while (pkCurrent)
-        {
-            if (pkCurrent == pkRTTI)
-                return true;
-            pkCurrent = pkCurrent->m_pBaseRTTI;
-        }
-        return false;
-    }
-};
-
-extern const BB5F0C0RTTI g_kB5F0C0GeometryRTTI;
-
 class BB5F0C0Object
 {
   public:
     virtual void vfn00();
     virtual void vfn04();
-    virtual const BB5F0C0RTTI* GetRTTI() const;
+    virtual const NiRTTI* GetRTTI() const;
     virtual void* IsSceneNode();
 };
-
-inline bool BB5F0C0IsKindOf(const BB5F0C0RTTI* pkTarget, const BB5F0C0Object* pkObject)
-{
-    for (const BB5F0C0RTTI* pkRTTI = pkObject->GetRTTI(); pkRTTI; pkRTTI = pkRTTI->m_pBaseRTTI)
-    {
-        if (pkRTTI == pkTarget)
-            return true;
-    }
-    return false;
-}
 
 class BB5F0C0Node : public BB5F0C0Object
 {
@@ -1803,7 +1675,6 @@ class BB5F0C0Visitor
 {
   public:
     void ShadowSceneNode_RemoveLight(BB5F0C0Object* pkGeometry);
-    void FUN_00b5c940(BB5F0C0Object* pkGeometry, bool bFlag);
     void VisitNodeChildren(BB5F0C0Node* pkNode, bool bAttach);
 };
 
@@ -1819,12 +1690,12 @@ void BB5F0C0Visitor::VisitNodeChildren(BB5F0C0Node* pkNode, bool bAttach)
         BB5F0C0Object* pkChild = pkNode->m_pkChildren[i];
         if (pkChild)
         {
-            if (BB5F0C0IsKindOf(&g_kB5F0C0GeometryRTTI, pkChild))
+            if (reinterpret_cast<NiObject*>(pkChild)->IsKindOfType(&NiSceneTypes::Light))
             {
                 if (bAttach)
                     ShadowSceneNode_RemoveLight(pkChild);
                 else
-                    FUN_00b5c940(pkChild, true);
+                    reinterpret_cast<ShadowSceneNode*>(this)->AddLight(reinterpret_cast<NiLight*>(pkChild), true);
             }
             else if (pkChild->IsSceneNode())
             {
@@ -1873,8 +1744,7 @@ struct FUN_00b54280
 {
     FUN_00b54280();
 };
-extern bool DAT_011f9308;
-extern bool DAT_011f9200;
+#include "../../include/BSShaderPaths.h"
 extern bool DAT_011f91df;
 extern bool DAT_011f91de;
 extern bool DAT_011f91dd;
@@ -1884,7 +1754,6 @@ extern bool DAT_011f91c5;
 extern bool DAT_011f91a7;
 extern bool DAT_011f91a5;
 extern bool DAT_011f91c4;
-extern bool DAT_011ad80c;
 extern bool DAT_011f91dc;
 extern bool DAT_011f91a4;
 extern bool DAT_011f9181;
@@ -1898,13 +1767,7 @@ extern int DAT_011f91e0;
 extern int DAT_011f91d8;
 extern int DAT_011f91f0;
 extern int BSShaderManager_pObjectTypeCallback; // src: XBOX_RETAIL_PDB 0x011f91ec (old: DAT_011f91ec)
-extern int DAT_011f91c0;
-extern int DAT_011f91bc;
 extern int DAT_011f9178;
-extern float DAT_011f9190;
-extern float DAT_011f918c;
-extern float DAT_011f9188;
-extern float DAT_011f9184;
 void __cdecl BSShaderManager_DefaultFileCreateFunc();
 extern void(__cdecl* DAT_011f91f8)();
 void __cdecl FUN_00b54000(float);
@@ -1929,8 +1792,7 @@ extern NiPointer<NiRefObject> DAT_011f95d4;
 // @fnv 0x00b54280
 FUN_00b54280::FUN_00b54280()
 {
-    DAT_011f9308 = false;
-    DAT_011f9200 = false;
+    BSShaderPaths::Reset();
     DAT_011f91df = true;
     DAT_011f91e4 = 0;
     DAT_011f91e0 = 0;
@@ -1944,8 +1806,8 @@ FUN_00b54280::FUN_00b54280()
     DAT_011f91c6 = false;
     DAT_011f91c5 = false;
     DAT_011f91a7 = false;
-    DAT_011f91c0 = 0;
-    DAT_011f91bc = 0;
+    BSShaderLevels::renderer = 0;
+    BSShaderLevels::pixel = 0;
     DAT_011f91a5 = true;
     for (int i = 0; i < 35; ++i)
         DAT_011f9548[i] = 0;
@@ -1966,18 +1828,18 @@ FUN_00b54280::FUN_00b54280()
     DAT_011f9544 = 0;
     DAT_011f95d4 = 0;
     DAT_011f91c4 = false;
-    DAT_011ad80c = true;
+    BSShaderLevels::useNoiseMap = true;
     DAT_011f91dc = false;
     DAT_011f91a4 = true;
     DAT_011f9178 = 0;
-    reinterpret_cast<NiPointer<NiRefObject>&>(DAT_011f95ec) = 0;
+    BSShaderManager::SetAccumulator(nullptr);
     DAT_011f9181 = false;
     FUN_00b54000(75.0f);
-    DAT_011f9184 = DAT_011f9188 = DAT_011f918c = DAT_011f9190 = 1.0f;
+    ImageSpaceLighting::lighting = ImageSpaceLighting::grassDimmer = ImageSpaceLighting::treeDimmer = ImageSpaceLighting::sunlightDimmer = 1.0f;
     DAT_011f91a3 = false;
     DAT_011f9182 = false;
     DAT_011f9180 = false;
-    DAT_011f917c = 0;
+    BSShaderCamera::current = nullptr;
     DAT_011f94a4 = false;
     DAT_011f94a6 = false;
     DAT_011f91ac = 0;
@@ -2021,25 +1883,9 @@ bool __cdecl DistantLODShaderProperty_HasCachedGeometry(const char* aiFormID)
     return bFound;
 }
 
-struct FUN_00ba3a00
-{
-    unsigned int unk00, unk04, unk08, unk0c;
-    ~FUN_00ba3a00();
-    static void operator delete(void* p)
-    {
-        DAT_011f6238.Free(p);
-    }
-};
 struct Param
 {
     virtual ~Param();
-};
-template <class T> struct Values
-{
-    unsigned int unk00;
-    T** values;
-    unsigned int unk08, unk0c;
-    void FUN_00ba3aa0(int, T**);
 };
 struct FUN_00ba3d30
 {
@@ -2048,12 +1894,13 @@ struct FUN_00ba3d30
 };
 struct FUN_00b5a110 : FUN_00ba3d30
 {
-    Values<Param> params;
-    Values<FUN_00ba3a00> items;
+    // Base destructor owns the arrays. These views must not destroy them twice.
+    unsigned char params[sizeof(NiTPrimitiveArray<ImageSpaceEffectParam*>)];
+    unsigned char items[sizeof(NiTPrimitiveArray<ImageSpaceTexture*>)];
     unsigned int unk38, unk3c, unk40, unk44, unk48, unk4c, unk50, unk54, unk58, unk5c, unk60, unk64, unk68, unk6c,
         unk70, unk74, unk78, unk7c, unk80, unk84, unk88, unk8c, unk90, unk94, unk98, unk9c, unka0;
-    FUN_00ba3a00 storageA4;
-    FUN_00ba3a00 storageB4[2];
+    ImageSpaceTexture storageA4;
+    ImageSpaceTexture storageB4[2];
     virtual ~FUN_00b5a110();
 };
 // Destructor that deletes the item at index 2 and the params at indices 1 and 0, clearing each slot via FUN_00ba3aa0.
@@ -2062,23 +1909,20 @@ struct FUN_00b5a110 : FUN_00ba3d30
 // pdb note: debug build links it to ImageSpaceEffectDepthRadialBlur::ImageSpaceEffectDepthRadialBlur
 FUN_00b5a110::~FUN_00b5a110()
 {
-    if (items.values[2])
+    auto& textures = *reinterpret_cast<NiTPrimitiveArray<ImageSpaceTexture*>*>(items);
+    auto& parameters = *reinterpret_cast<NiTPrimitiveArray<ImageSpaceEffectParam*>*>(params);
+    if (textures.m_pBase[2])
     {
-        delete items.values[2];
-        FUN_00ba3a00* p = 0;
-        items.FUN_00ba3aa0(2, &p);
+        delete textures.m_pBase[2];
+        textures.SetAt(2, nullptr);
     }
-    if (params.values[1])
+    for (int i = 1; i >= 0; --i)
     {
-        delete params.values[1];
-        Param* p = 0;
-        params.FUN_00ba3aa0(1, &p);
-    }
-    if (params.values[0])
-    {
-        delete params.values[0];
-        Param* p = 0;
-        params.FUN_00ba3aa0(0, &p);
+        if (parameters.m_pBase[i])
+        {
+            delete parameters.m_pBase[i];
+            parameters.SetAt(i, nullptr);
+        }
     }
 }
 

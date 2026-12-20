@@ -38,7 +38,10 @@
 #include "../../include/NiPSysModifier.h"
 #include "../../include/NiMemObject.h"
 #include "../../include/NiNode.h"
+#include "../../include/BSTempNodeManager.h"
 #include "../../include/BSMultiBoundNode.h"
+#include "../../include/BSBlastNode.h"
+#include "../../include/BSDebrisNode.h"
 #include "../../include/NiPSysPositionModifier.h"
 #include "../../include/NiBound.h"
 #include "../../include/NiTransform.h"
@@ -281,19 +284,8 @@ void FUN_00c44cb0_class::CallStoredCallback()
     ((void (*)(void*))m1)(m2);
 }
 
-extern int DAT_010178bc;
-void __cdecl UpdateFields_00c5faa0(void*);
-struct FUN_00c44e20 {
-    void UpdateFields_00c5faa0();
-    ~FUN_00c44e20();
-};
 // @fnv 0x00c44e20
-// pdb: BSTempNodeManager::~BSTempNodeManager | BSTempNodeManager.obj | debug, call graph, medium
-FUN_00c44e20::~FUN_00c44e20()
-{
-    *reinterpret_cast<int**>(this) = &DAT_010178bc;
-    UpdateFields_00c5faa0();
-}
+BSTempNodeManager::~BSTempNodeManager() = default;
 
 struct FUN_00c452a0_Class {
     void __thiscall ReadChildListFromStream(int kStream);
@@ -522,21 +514,14 @@ void FUN_00c4abb0_class::BSBlastNode_SaveBinary(int arStream)
     BSRangeNode_SaveBinary(arStream);
 }
 
-struct FUN_00c4abd0_class {
-    char BSRangeNode_IsEqual(int);
-    char BSBlastNode_IsEqual(int apObject);
-};
-
-// Calls FUN_00c45380 with a1 and returns its result.
 // @fnv 0x00c4abd0
 // src: XBOX_PDB 0x00c4abd0
 // pdb: BSBlastNode::IsEqual | BSBlastNode.obj | debug, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: bres
-char FUN_00c4abd0_class::BSBlastNode_IsEqual(int apObject)
+bool BSBlastNode::IsEqual(NiObject* object) const
 {
-    char result = BSRangeNode_IsEqual(apObject);
-    return result;
+    return BSRangeNode::IsEqual(object);
 }
 
 extern "C" void* g_01202e7c;
@@ -629,21 +614,14 @@ void FUN_00c4ae10_Class::BSDebrisNode_SaveBinary(int arStream)
     BSRangeNode_SaveBinary(arStream);
 }
 
-struct FUN_00c4ae30_class {
-    unsigned char BSRangeNode_IsEqual(unsigned int apObject);
-    unsigned char BSDebrisNode_IsEqual(unsigned int apObject);
-};
-
-// Calls FUN_00c45380 with a and returns its result.
 // @fnv 0x00c4ae30
 // src: XBOX_PDB 0x00c4ae30
 // pdb: BSDebrisNode::IsEqual | BSDebrisNode.obj | debug, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: bres
-unsigned char FUN_00c4ae30_class::BSDebrisNode_IsEqual(unsigned int apObject)
+bool BSDebrisNode::IsEqual(NiObject* object) const
 {
-    unsigned char result = BSRangeNode_IsEqual(apObject);
-    return result;
+    return BSRangeNode::IsEqual(object);
 }
 
 extern int g_01202e84;
@@ -1964,26 +1942,29 @@ void* __thiscall FUN_00c5fc20_class::FUN_00c5fc20(unsigned int flags)
     return this;
 }
 
-struct BaseForCall { bool NiNode_IsEqual(NiObject*); };
-struct FUN_00c439b0_class : BaseForCall {
-    char BSValueNode_IsEqual(NiObject* apObject);
+struct BSValueNode : BSNiNode {
+    unsigned int m_field_ac;
+    unsigned int m_field_b0;
+    void LoadBinary_00c438a0(NiStream& arStream);
+    bool IsEqual(NiObject* object) const override;
 };
-// Calls FUN_00a5e600 on apParam; if true, returns whether this and apParam have equal p and byte at 0xac.
+#if defined(_M_IX86)
+static_assert(offsetof(BSValueNode, m_field_ac) == 0xac && offsetof(BSValueNode, m_field_b0) == 0xb0,
+              "PC value node layout");
+#endif
+
 // @fnv 0x00c439b0
 // src: XBOX_PDB 0x00c439b0
 // pdb: BSValueNode::IsEqual | BSValueNode.obj | retail, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: bres, pobj
-char FUN_00c439b0_class::BSValueNode_IsEqual(NiObject* apObject)
+bool BSValueNode::IsEqual(NiObject* object) const
 {
-    bool result2 = NiNode_IsEqual(apObject);
-    if (result2) {
-        NiObject* localParam2 = apObject;
-        int localOther3 = *(int*)((char*)this + 0xb0);
-        int localThis = *(int*)((char*)localParam2 + 0xb0);
-        result2 = (localOther3 == localThis && ((unsigned char*)this)[0xac] == ((unsigned char*)localParam2)[0xac]) ? 1 : 0;
-    }
-    return result2;
+    if (!NiNode::IsEqual(object))
+        return false;
+    const auto* other = static_cast<const BSValueNode*>(object);
+    return m_field_b0 == other->m_field_b0 &&
+           static_cast<unsigned char>(m_field_ac) == static_cast<unsigned char>(other->m_field_ac);
 }
 
 // Copy-assigns the held NiRefObject pointer, releasing the old one and incrementing the new one's reference count.
@@ -2623,14 +2604,6 @@ FUN_00c43660::FUN_00c43660()
 void __cdecl ReadBinaryValue(NiStream& stream, unsigned int& value);
 void __cdecl NiStreamLoadBinary_char_00a643b0(NiStream& stream, unsigned int& value);
 
-// LoadBinary at 0x00c438a0 belongs to BSValueNode; include/ has no BSValueNode header yet.
-// pdb: class BSValueNode, size 0xe0 (here 0xb4), bases: BSNiNode, 3 members
-struct BSValueNode : NiNode {
-    unsigned int m_field_ac;
-    unsigned int m_field_b0;
-    void LoadBinary_00c438a0(NiStream& arStream);
-};
-
 // @fnv 0x00c438a0
 // src: XBOX_PDB 0x00c438a0
 // pdb: BSValueNode::LoadBinary | BSValueNode.obj | retail, vtable slot, high
@@ -2995,70 +2968,27 @@ void __thiscall FUN_00c4afc0_class::AddValueToArray(NiTPrimitiveArray<unsigned i
     apStrings->AddFirstEmpty(p);
 }
 
-struct FUN_00c4b090_class {
-    char BSDamageStage_IsEqual(int apObject);
+class BSDamageStage : public BSRangeNode
+{
+public:
+    bool IsEqual(NiObject*) const override;
+    void UpdateDownwardPass(NiUpdateData&, unsigned) override;
+    void UpdateSelectedDownwardPass(NiUpdateData&, unsigned) override;
+    void UpdateRigidDownwardPass(NiUpdateData&, unsigned) override;
 };
 
-// Calls FUN_00c45380 on this with a1 and returns its char result.
 // @fnv 0x00c4b090
 // src: XBOX_PDB 0x00c4b090
 // pdb: BSDamageStage::IsEqual | BSDamageStage1.obj | debug, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: bres
-char FUN_00c4b090_class::BSDamageStage_IsEqual(int apObject)
+bool BSDamageStage::IsEqual(NiObject* object) const
 {
-    char result = ((FUN_00c4abd0_class*)this)->BSRangeNode_IsEqual(apObject);
-    return result;
+    return BSRangeNode::IsEqual(object);
 }
 
 
-void* _NiMalloc(unsigned int size);
-void NiFree(void* ptr);
-
-// Resizes the array to count entries, zeroing dropped slots, reallocating storage, copying existing entries and freeing the old buffer.
-// @fnv 0x00c4c920
-// pdb: NiTArray<Actor *,NiTMallocInterface<Actor *> >::SetSize | DetailedActorPathHandler.obj | retail, call graph (shared callers), low
-// pdb note: debug build links it to NiTArray<NiParticles *,NiTMallocInterface<NiParticles *> >::SetSize
-// pdb params: uiMaxSize
-// pdb locals: pSaveBase, i
-template <>
-void NiTArray<unsigned int, NiTMallocInterface<unsigned int> >::SetSize(unsigned int count)
-{
-    unsigned short i;
-    unsigned int* oldData;
-    unsigned int capacitySize;
-
-    if (count == this->m_usMaxSize)
-        return;
-
-    if (count < this->m_usSize) {
-        for (i = (unsigned short)count; i < this->m_usSize; ++i) {
-            if (this->m_pBase[i] != 0) {
-                this->m_pBase[i] = 0;
-                --this->m_usESize;
-            }
-        }
-        this->m_usSize = (unsigned short)count;
-    }
-
-    oldData = this->m_pBase;
-    this->m_usMaxSize = (unsigned short)count;
-
-    if (count > 0) {
-        capacitySize = this->m_usMaxSize;
-        this->m_pBase = (unsigned int*)_NiMalloc(capacitySize << 2);
-
-        for (i = 0; i < this->m_usSize; ++i)
-            this->m_pBase[i] = oldData[i];
-
-        for (i = this->m_usSize; i < this->m_usMaxSize; ++i)
-            this->m_pBase[i] = 0;
-    } else {
-        this->m_pBase = 0;
-    }
-
-    NiFree(oldData);
-}
+// 0x00c4c920: the pointer-array specialization lives in blk_00c40000_od_ob1_variant.cpp.
 
 namespace fnv_00c4e160 {
 struct A51BF0Base {
@@ -3821,72 +3751,22 @@ void BSNodeC45::BSRangeNode_LoadBinary(NiStream& arStream)
     SetFlag(m_bHeaderParsed);
 }
 
-struct S_00c45380_Base { bool NiNode_IsEqual(S_00c45380_Base*); };
-struct S_00c45380_Obj : S_00c45380_Base {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
-    unsigned char unkAC;
-    unsigned char unkAD;
-    unsigned char unkAE;
-    unsigned char unkAF;
-    char BSRangeNode_IsEqual(S_00c45380_Obj* apObject);
-};
+#if defined(_M_IX86)
+static_assert(offsetof(BSRangeNode, unkAD) == 0xad && offsetof(BSRangeNode, unkAE) == 0xae &&
+              offsetof(BSRangeNode, unkAF) == 0xaf, "PC range node layout");
+#endif
 
-// Calls FUN_00a5e600 on other, then if true compares unkAE, unkAF and unkAD against other's and returns the result.
 // @fnv 0x00c45380
 // src: XBOX_PDB 0x00c45380
 // pdb: BSRangeNode::IsEqual | BSRangeNode.obj | retail, upstream name already matches, high
 // pdb params: apObject
 // pdb locals: bres, pobj
-char S_00c45380_Obj::BSRangeNode_IsEqual(S_00c45380_Obj* apObject) {
-    bool r7 = NiNode_IsEqual(apObject);
-    if (r7) {
-        S_00c45380_Obj* oB = apObject;
-        unsigned char a8, b, c5, d, e, f7;
-        r7 = ((a8 = unkAE, b = oB->unkAE, a8 == b) && (c5 = unkAF, d = oB->unkAF, c5 == d) && (e = unkAD, f7 = oB->unkAD, e == f7)) ? 1 : 0;
-    }
-    return r7;
+bool BSRangeNode::IsEqual(NiObject* object) const
+{
+    if (!NiNode::IsEqual(object))
+        return false;
+    const auto* other = static_cast<const BSRangeNode*>(object);
+    return unkAE == other->unkAE && unkAF == other->unkAF && unkAD == other->unkAD;
 }
 
 extern "C" __declspec(dllimport) int __stdcall fnv_Import_TryEnterCriticalSection(void* cs);
@@ -4407,28 +4287,7 @@ void C46D60Node::BSMultiBoundNode_SaveBinary(C46D60Stream& arStream) {
     arStream.SaveLinkID(pkChild);
 }
 
-struct FUN_00c46da0_class : BaseForCall {
-    bool __thiscall BSMultiBoundNode_IsEqual(NiObject* apObject);
-};
-// Calls FUN_00a5e600 on other, then returns whether the int at offset 0xAC matches between this and other.
-// @fnv 0x00c46da0
-// src: XBOX_PDB 0x00c46da0
-// pdb: BSMultiBoundNode::IsEqual | BSMultiBoundNode.obj | retail, upstream name already matches, high
-// pdb params: apObject
-// pdb locals: bres, pkDest
-bool __thiscall FUN_00c46da0_class::BSMultiBoundNode_IsEqual(NiObject* apObject)
-{
-    bool result = NiNode_IsEqual(apObject);
-    NiObject* comparison = apObject;
-    if (static_cast<int>(static_cast<unsigned char>(static_cast<int>(
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(this) + 0xAC) ==
-        *reinterpret_cast<int*>(reinterpret_cast<char*>(comparison) + 0xAC))))) {
-        result = true;
-    } else {
-        result = false;
-    }
-    return result;
-}
+// 00c46da0 is supplied by the native BSMultiBoundNode implementation.
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);
 
@@ -5588,63 +5447,25 @@ FUN_00c4a8e0::~FUN_00c4a8e0()
     ((FUN_00c4a9c0_class*)this)->ReleaseBuffer(1);
 }
 
-struct FUN_00c4b150_cls {
-    int unk00; int unk04; int unk08; int unk0C; int unk10; int unk14; int unk18; int unk1C; int unk20; int unk24; int unk28; int unk2C;
-    int m_30;
-    void FUN_00a5dd70(int UpdateData, int uFlags);
-    void CallIfNotFlagged(int a1, int a2);
-};
-// Calls FUN_00a5dd70 with the two arguments unless bit 0 of m_30 is set.
 // @fnv 0x00c4b150
-// pdb: BSDamageStage::UpdateDownwardPass | BSDamageStage1.obj | debug, vtable slot, medium
-// pdb params: UpdateData, uFlags
-void FUN_00c4b150_cls::CallIfNotFlagged(int a1, int a2)
+void BSDamageStage::UpdateDownwardPass(NiUpdateData& data, unsigned flags)
 {
-    if (!(bool)((m_30 & 1) != 0 ? 1 : 0)) {
-        FUN_00a5dd70(a1, a2);
-    }
+    if (!(m_uFlags & APP_CULLED_MASK))
+        NiNode::UpdateDownwardPass(data, flags);
 }
 
-struct S_c4b190_Base { void FUN_00a5ded0(int UpdateData, int uFlags); };
-struct S_c4b190 : S_c4b190_Base {
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c, unk20, unk24, unk28, unk2c;
-    int unk30;
-    void CallBaseIfFlagClear(int a, int b);
-};
-// Calls the base FUN_00a5ded0 with a and b when bit 0 of unk30 is clear.
 // @fnv 0x00c4b190
-// pdb: BSDamageStage::UpdateSelectedDownwardPass | BSDamageStage1.obj | debug, vtable slot, medium
-// pdb params: UpdateData, uFlags
-void S_c4b190::CallBaseIfFlagClear(int a, int b) {
-    if (!(unsigned char)(-((unk30 & 1) != 0 ? -1 : 0))) FUN_00a5ded0(a, b);
+void BSDamageStage::UpdateSelectedDownwardPass(NiUpdateData& data, unsigned flags)
+{
+    if (!(m_uFlags & APP_CULLED_MASK))
+        NiNode::UpdateSelectedDownwardPass(data, flags);
 }
 
-struct S_00c4b1d0_Cls {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    unsigned int flags;
-    void NiNode_UpdateRigidDownwardPass(int a, int b);
-    void BSDamageStage_UpdateRigidDownwardPass(int UpdateData, int uFlags);
-};
-// If the flags bit 0 is clear, forwards a and b to FUN_00a5e1f0.
 // @fnv 0x00c4b1d0
-// src: XBOX_PDB 0x00c4b1d0
-// pdb: BSDamageStage::UpdateRigidDownwardPass | BSDamageStage1.obj | debug, upstream name already matches, high
-// pdb params: UpdateData, uFlags
-void S_00c4b1d0_Cls::BSDamageStage_UpdateRigidDownwardPass(int UpdateData, int uFlags) {
-    if (!(bool)(flags & 1 ? 1 : 0)) {
-        NiNode_UpdateRigidDownwardPass(UpdateData, uFlags);
-    }
+void BSDamageStage::UpdateRigidDownwardPass(NiUpdateData& data, unsigned flags)
+{
+    if (!(m_uFlags & APP_CULLED_MASK))
+        NiNode::UpdateRigidDownwardPass(data, flags);
 }
 
 class FUN_00c4b470_owner {
@@ -7567,8 +7388,7 @@ struct S_00c5e3d0 {
     float unkdc;
     void BSMasterParticleSystem_ClearUnreferencedEmitters();
     bool BSMasterParticleSystem_ChildHasActiveParticles();
-    void FUN_00a5ded0(float* UpdateData, int uFlags);
-    void BSMasterParticleSystem_UpdateSelectedDownwardPass(float* UpdateData, int uFlags);
+    void BSMasterParticleSystem_UpdateSelectedDownwardPass(NiUpdateData& UpdateData, unsigned uFlags);
 };
 struct S_00c5e3d0_pad { int a, b, c, d; float saved; };
 // Calls FUN_00c5e080, then if unkb8 > 0 or FUN_00c5eb90() adds *p to unkdc, passes the sum to FUN_00a5ded0, and restores *p.
@@ -7577,16 +7397,16 @@ struct S_00c5e3d0_pad { int a, b, c, d; float saved; };
 // pdb: BSMasterParticleSystem::UpdateSelectedDownwardPass | BSMasterParticleSystem.obj | retail, upstream name already matches, high
 // pdb params: UpdateData, uFlags
 // pdb locals: foldTime
-void S_00c5e3d0::BSMasterParticleSystem_UpdateSelectedDownwardPass(float* UpdateData, int uFlags)
+void S_00c5e3d0::BSMasterParticleSystem_UpdateSelectedDownwardPass(NiUpdateData& UpdateData, unsigned uFlags)
 {
     S_00c5e3d0_pad tmp;
     BSMasterParticleSystem_ClearUnreferencedEmitters();
     if (unkb8 > 0 || BSMasterParticleSystem_ChildHasActiveParticles()) {
-        unkdc += *UpdateData;
-        tmp.saved = *UpdateData;
-        *UpdateData = unkdc;
-        FUN_00a5ded0(UpdateData, uFlags);
-        *UpdateData = tmp.saved;
+        unkdc += UpdateData.fTime;
+        tmp.saved = UpdateData.fTime;
+        UpdateData.fTime = unkdc;
+        reinterpret_cast<NiNode*>(this)->NiNode::UpdateSelectedDownwardPass(UpdateData, uFlags);
+        UpdateData.fTime = tmp.saved;
     }
 }
 
@@ -7651,8 +7471,7 @@ struct FUN_00c5e450_cls {
 
     void BSMasterParticleSystem_ClearUnreferencedEmitters();
     unsigned char BSMasterParticleSystem_ChildHasActiveParticles();
-    void NiNode_UpdateRigidDownwardPass(float* f, int b);
-    void BSMasterParticleSystem_UpdateRigidDownwardPass(float* UpdateData, int uFlags);
+    void BSMasterParticleSystem_UpdateRigidDownwardPass(NiUpdateData& UpdateData, unsigned uFlags);
 };
 
 // Calls FUN_00c5e080, then if m_b8 > 0 or FUN_00c5eb90() is true, adds *f to m_dc, passes the sum to FUN_00a5e1f0, and restores *f.
@@ -7661,7 +7480,7 @@ struct FUN_00c5e450_cls {
 // pdb: BSMasterParticleSystem::UpdateRigidDownwardPass | BSMasterParticleSystem.obj | retail, upstream name already matches, high
 // pdb params: UpdateData, uFlags
 // pdb locals: foldTime
-void FUN_00c5e450_cls::BSMasterParticleSystem_UpdateRigidDownwardPass(float* UpdateData, int uFlags)
+void FUN_00c5e450_cls::BSMasterParticleSystem_UpdateRigidDownwardPass(NiUpdateData& UpdateData, unsigned uFlags)
 {
     float saved;
     int a0;
@@ -7671,11 +7490,11 @@ void FUN_00c5e450_cls::BSMasterParticleSystem_UpdateRigidDownwardPass(float* Upd
     BSMasterParticleSystem_ClearUnreferencedEmitters();
     if (m_b8 > 0 || BSMasterParticleSystem_ChildHasActiveParticles())
     {
-        m_dc += *UpdateData;
-        saved = *UpdateData;
-        *UpdateData = m_dc;
-        NiNode_UpdateRigidDownwardPass(UpdateData, uFlags);
-        *UpdateData = saved;
+        m_dc += UpdateData.fTime;
+        saved = UpdateData.fTime;
+        UpdateData.fTime = m_dc;
+        reinterpret_cast<NiNode*>(this)->NiNode::UpdateRigidDownwardPass(UpdateData, uFlags);
+        UpdateData.fTime = saved;
     }
 }
 
@@ -7795,50 +7614,7 @@ struct BlkListNodeView {
     int m_element;
 };
 
-struct ListOwner_c5e830 : BaseForCall {
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    int unk68;
-    int unk6C;
-    int unk70;
-    int unk74;
-    int unk78;
-    int unk7C;
-    int unk80;
-    int unk84;
-    int unk88;
-    int unk8C;
-    int unk90;
-    int unk94;
-    int unk98;
-    int unk9C;
-    int unkA0;
-    int unkA4;
-    int unkA8;
+struct ListOwner_c5e830 : NiNode {
     BlkListNodeView* m_pkHead;
     int unkB0;
     int unkB4;
@@ -7854,15 +7630,19 @@ struct ListOwner_c5e830 : BaseForCall {
     unsigned short unkD4;
     unsigned short m_usChildCount;
 
-    bool BSMasterParticleSystem_IsEqual(NiObject* pkObject);
+    bool IsEqual(NiObject* object) const override;
 };
+#if defined(_M_IX86)
+static_assert(offsetof(ListOwner_c5e830, m_pkHead) == 0xac && offsetof(ListOwner_c5e830, m_ppChildren) == 0xd0 &&
+              offsetof(ListOwner_c5e830, m_usChildCount) == 0xd6, "PC master particle comparison layout");
+#endif
 
 // @fnv 0x00c5e830
 // src: XBOX_PDB 0x00c5e830
 // pdb: BSMasterParticleSystem::IsEqual | BSMasterParticleSystem.obj | retail, upstream name already matches, high
 // pdb params: pkObject
 // pdb locals: leftIter, uiCount0, pkDest, rightIter, uiCount1, pleftObj, prightObj, i, pkChild1, pkChild0
-bool ListOwner_c5e830::BSMasterParticleSystem_IsEqual(NiObject* pkObject)
+bool ListOwner_c5e830::IsEqual(NiObject* pkObject) const
 {
     ListOwner_c5e830* kPOther;
     BlkListNodeView* kPos8;
@@ -7875,10 +7655,10 @@ bool ListOwner_c5e830::BSMasterParticleSystem_IsEqual(NiObject* pkObject)
     SwitchChild* p1;
     SwitchChild* p6;
 
-    if (!BaseForCall::NiNode_IsEqual(pkObject))
+    if (!NiNode::IsEqual(pkObject))
         return false;
 
-    kPOther = (ListOwner_c5e830*)pkObject;
+    kPOther = static_cast<ListOwner_c5e830*>(pkObject);
     {
         BlkListNodeView* pHead4 = m_pkHead;
         kPos8 = pHead4;
@@ -8667,24 +8447,23 @@ struct Target {
     float elapsed_dc;
     void BSMasterParticleSystem_ClearUnreferencedEmitters();
     unsigned char BSMasterParticleSystem_ChildHasActiveParticles();
-    void FUN_00a5dd70(float* UpdateData, int uFlags);
-    void UpdateTimed(float* UpdateData, int uFlags);
+    void UpdateTimed(NiUpdateData& UpdateData, unsigned uFlags);
 };
 // Calls FUN_00c5e080, then if count_b8 > 0 or FUN_00c5eb90() adds *time to elapsed_dc and calls FUN_00a5dd70 with elapsed_dc, restoring *time.
 // @fnv 0x00c5e350
 // pdb: BSMasterParticleSystem::UpdateDownwardPass | BSMasterParticleSystem.obj | retail, vtable slot, high
 // pdb params: UpdateData, uFlags
 // pdb locals: foldTime
-void Target::UpdateTimed(float* UpdateData, int uFlags) {
+void Target::UpdateTimed(NiUpdateData& UpdateData, unsigned uFlags) {
     float savedTime;
     BSMasterParticleSystem_ClearUnreferencedEmitters();
     if (count_b8 > 0 || BSMasterParticleSystem_ChildHasActiveParticles()) {
-        elapsed_dc += *UpdateData;
+        elapsed_dc += UpdateData.fTime;
         float previousTime, accumulatedTime, updateTime, deltaTime;
-        savedTime = *UpdateData;
-        *UpdateData = elapsed_dc;
-        FUN_00a5dd70(UpdateData, uFlags);
-        *UpdateData = savedTime;
+        savedTime = UpdateData.fTime;
+        UpdateData.fTime = elapsed_dc;
+        reinterpret_cast<NiNode*>(this)->NiNode::UpdateDownwardPass(UpdateData, uFlags);
+        UpdateData.fTime = savedTime;
     }
 }
 }  // namespace fnv_00c5e350
@@ -10086,7 +9865,7 @@ void Node47250::BSMultiBoundNode_UpdateWorldBound() {
             if (local167) {
                 if (local167->m_20 && (local35 = local167->m_20->m_fRadius) != 0.0 ? 1 : 0) {
                     local14 = local167->m_20 ? local167->m_20 : &DAT_011f4288;
-                    m_20->NiBound_Merge(local14);
+                    m_20->Merge(local14);
                 }
             }
         }

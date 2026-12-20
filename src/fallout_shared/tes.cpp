@@ -1,3 +1,9 @@
+#include "../../include/BSShaderLevels.h"
+#include "../../include/TerrainLODGrass.h"
+#include "../../include/TESAnimationTime.h"
+#include "../../include/TESWorldInstance.h"
+#include "../../include/GameTimerRecordGlobals.h"
+#include "../../include/InterfaceDialog.h"
 // MSVC reserves this spelling for its generated constructor thunk.
 #include "../../include/MEM_CONTEXT.h"
 #define __local_vftable_ctor_closure LocalVftableConstructorClosure
@@ -7,6 +13,8 @@
 
 // Load NiNode first: newer headers share its array template with the texture header.
 #include "../../include/NiNode.h"
+#include "../../include/BSShaderAccumulator.h"
+#include "../../include/BSShaderProperty.h"
 
 #include "../../include/NiTexturingProperty.h"
 
@@ -89,6 +97,8 @@ public:
 #include "../../include/Sky.h"
 #include "../../include/SETTING_VALUE.h"
 #include "../../include/TES.h"
+#include "../../include/NiTexture.h"
+#include "../../include/BSTexturePalette.h"
 #include "../../include/TESDataHandler.h"
 #include "../../include/TESEnchantableForm.h"
 #include "../../include/TESForm.h"
@@ -106,6 +116,7 @@ public:
 #include "../../include/TreeRecordData.h"
 #include "../../include/TESWaterForm.h"
 #include "../../include/TESWorldSpace.h"
+#include "../../include/BGSTerrainManager.h"
 #include "../../include/BSTempNode.h"
 
 #undef interface
@@ -128,36 +139,17 @@ struct TESCoordinateLookup : TES
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 
-struct GlobalObject_00a7b610
-{
-};
-extern GlobalObject_00a7b610 g_01202df8;
-
-
-struct TemporaryNodeManagerRTTI : BSTempNodeManager
-{
-    virtual const NiRTTI* GetNiRTTI() const;
-};
+const NiRTTI BSTempNodeManager::ms_kRTTI("BSTempNodeManager", &NiNode::ms_kRTTI);
+const NiRTTI BSTempNode::ms_kRTTI("BSTempNode", &NiNode::ms_kRTTI);
 
 // @fnv 0x00450620
-const NiRTTI* TemporaryNodeManagerRTTI::GetNiRTTI() const
+const NiRTTI* BSTempNodeManager::GetRTTI() const
 {
-    return (const NiRTTI*)&g_01202df8;
+    return &ms_kRTTI;
 }
 
-
-extern "C" void __cdecl FUN_00c44e20(BSTempNodeManager*);
-extern void __cdecl __Dummy_00b6fef0(void*, unsigned int);
-
-// @fnv 0x00450630
-// pdb: BSTempNodeManager::`scalar deleting destructor' | TES.obj | retail, vtable slot, high
-void* BSTempNodeManager::FUN_00450630(unsigned int flags)
-{
-    this->BSTempNodeManager::~BSTempNodeManager();
-    if (flags & 1)
-        __Dummy_00b6fef0(this, 0xb0);
-    return this;
-}
+// 0x00450630 and 0x00458F30 are scalar deleting destructors. Both
+// compiler-generated entries use the sized NiMemObject deallocator.
 
 struct FUN_004512a0_shell
 {
@@ -295,21 +287,7 @@ unsigned char BSTreeManager_GetUseCanopyShadows()
     return DAT_0119b8c8;
 }
 
-int __fastcall NiTArray_char_NiTMallocInterface_char_GetEffectiveSize(void*);
-
-struct FUN_00453470_shell
-{
-    int __thiscall NiNode_GetChildCount(void);
-};
-
-// @fnv 0x00453470
-// src: XBOX_PDB 0x00453470
-// pdb: NiNode::GetChildCount | TES.obj | debug, upstream name already matches, high
-int __thiscall FUN_00453470_shell::NiNode_GetChildCount(void)
-{
-    return NiTArray_char_NiTMallocInterface_char_GetEffectiveSize(reinterpret_cast<char*>(this) + 0x9c);
-}
-
+// 00453470: NiNode::NiNode_GetChildCount is provided by the shared scene library.
 
 // @fnv 0x004534f0
 void __thiscall TESForm::Revert(unsigned int)
@@ -421,36 +399,14 @@ float FUN_004565f0_shell::GetFloat()
     return *(float*)((char*)this + 0xa0);
 }
 
-extern const void* const g_01202e00;
-
-struct FUN_00458f20_shell
-{
-    const void* const* BSTempNode_GetRTTI() const;
-};
-
 // @fnv 0x00458f20
-// src: COMMUNITY 0x00458f20
-const void* const* __thiscall FUN_00458f20_shell::BSTempNode_GetRTTI() const
+const NiRTTI* BSTempNode::GetRTTI() const
 {
-    return &g_01202e00;
+    return &ms_kRTTI;
 }
-
-extern "C" void __fastcall UpdateFields_00c5faa0(void*);
-extern int DAT_01017d24;
-
-struct FUN_00458f70_shell
-{
-    void __thiscall SetVtableAndProcessState_00458f70();
-};
 
 // @fnv 0x00458f70
-// src: GUESS 0x00458f70 (confidence: low)
-// pdb: BSTempNode::~BSTempNode | TES.obj | debug, call graph, medium
-void __thiscall FUN_00458f70_shell::SetVtableAndProcessState_00458f70()
-{
-    *(int*)this = (int)&DAT_01017d24;
-    UpdateFields_00c5faa0(this);
-}
+BSTempNode::~BSTempNode() = default;
 
 namespace fnv_0045a520 {
 
@@ -815,25 +771,6 @@ void TES::AddToBuffer(TESObjectCELL* apCell)
             ((TES*)this)->AddCellToExteriorBuffer(apCell);
         }
     }
-}
-
-struct FUN_00458f30_shell
-{
-    void SetVtableAndProcessState_00458f70();
-    void* DestroyIfFlagged(unsigned int flags);
-};
-
-void _delete(void* obj, unsigned int size);
-
-// Calls FUN_00458f70, then deletes this with size 0xb0 when bit 0 of flags is set, and returns this.
-// @fnv 0x00458f30
-// pdb: BSTempNode::`scalar deleting destructor' | TES.obj | retail, vtable slot, high
-void* FUN_00458f30_shell::DestroyIfFlagged(unsigned int flags)
-{
-    this->SetVtableAndProcessState_00458f70();
-    if (flags & 1)
-        _delete(this, 0xb0);
-    return this;
 }
 
 struct CellLoadFinalizer : TES
@@ -1300,27 +1237,27 @@ void FUN_00557090_shell::TESObjectCELL_IsRefListLocked()
 // @fnv 0x00c44e40
 // pdb: BSTempNodeManager::UpdateDownwardPass | BSTempNodeManager.obj | retail, vtable slot, high
 // pdb params: UpdateData, uFlags
-void BSTempNode::UpdateDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
+void BSTempNodeManager::UpdateDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
 {
-    BSTempNodeManager_RemoveExpired(*(float*)&UpdateData);
+    RemoveExpired(UpdateData.GetTime());
     NiNode::UpdateDownwardPass(UpdateData, uFlags);
 }
 
 // @fnv 0x00c44e70
 // pdb: BSTempNodeManager::UpdateSelectedDownwardPass | BSTempNodeManager.obj | retail, vtable slot, high
 // pdb params: UpdateData, uFlags
-void BSTempNode::UpdateSelectedDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
+void BSTempNodeManager::UpdateSelectedDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
 {
-    BSTempNodeManager_RemoveExpired(*(float*)&UpdateData);
+    RemoveExpired(UpdateData.GetTime());
     NiNode::UpdateSelectedDownwardPass(UpdateData, uFlags);
 }
 
 // @fnv 0x00c44ea0
 // pdb: BSTempNodeManager::UpdateRigidDownwardPass | BSTempNodeManager.obj | retail, vtable slot, high
 // pdb params: UpdateData, uFlags
-void BSTempNode::UpdateRigidDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
+void BSTempNodeManager::UpdateRigidDownwardPass(NiUpdateData& UpdateData, unsigned int uFlags)
 {
-    BSTempNodeManager_RemoveExpired(*(float*)&UpdateData);
+    RemoveExpired(UpdateData.GetTime());
     NiNode::UpdateRigidDownwardPass(UpdateData, uFlags);
 }
 
@@ -1694,14 +1631,6 @@ struct FUN_0087aa90_shell
 {
     void TaskQueueInterface_QueueParallelTaskProcessing();
 };
-struct DialogH
-{
-    static bool __cdecl IsInDialog();
-};
-struct Twin_0084d030
-{
-    float GetStoredFloatValue();
-};
 struct Zt5Cell
 {
     void TESObjectCELL_UpdateManagedNodes(float, bool);
@@ -1718,11 +1647,10 @@ Zt5Listener* FOCollisionListener_GetSingleton();
 void __cdecl BSWindModifier_SetWind(float, float);
 void __cdecl bhkWindListener_SetWind(float, float);
 void __fastcall ProcessLists_PostProcessProjectiles(char*);
-extern float DAT_011c3c08;
+float g_cellAnimationTime = 0.0f;
 extern GlobalObject_0045cfe0 g_011c3ea4;
 extern Setting g_011c5724;
 extern int DAT_011e0e80;
-extern Twin_0084d030 g_timeGlobal;
 struct Zt5TES
 {
     void* pVtbl;
@@ -1756,7 +1684,6 @@ struct Zt5TES
     void* m_pCurrentClimate;
     Sky* pWeatherSky;
     void TES_LockHavokUpdateMT(bool);
-    void TES_UpdateCellMainThread();
     void TES_UpdateCellAnimations(float afTime);
 };
 
@@ -1781,12 +1708,12 @@ void Zt5TES::TES_UpdateCellAnimations(float afTime)
         BSWindModifier_SetWind(fwindSpeed, fwindAngle);
         bhkWindListener_SetWind(fwindSpeed, fwindAngle);
     }
-    DAT_011c3c08 += afTime;
+    g_cellAnimationTime += afTime;
     TES_LockHavokUpdateMT(true);
     if (pcell)
-        pcell->TESObjectCELL_UpdateManagedNodes(DAT_011c3c08, false);
+        pcell->TESObjectCELL_UpdateManagedNodes(g_cellAnimationTime, false);
     else
-        m_pGridCells->UpdateManagedNodes(DAT_011c3c08);
+        m_pGridCells->UpdateManagedNodes(g_cellAnimationTime);
     TES_LockHavokUpdateMT(false);
     if (*g_011c3ea4.Int() > 1)
     {
@@ -1795,9 +1722,10 @@ void Zt5TES::TES_UpdateCellAnimations(float afTime)
     }
     FOCollisionListener_GetSingleton()->ProcessRequests();
     if (*g_011c3ea4.Int() == 1)
-        pWeatherSky->Update(DialogH::IsInDialog() ? g_timeGlobal.GetStoredFloatValue() * *g_011c5724.Float() : afTime);
+        pWeatherSky->Update_0063ac70(fnv_007050d0::Interface_InDialog()
+            ? g_timeGlobal.fDelta * *g_011c5724.Float() : afTime);
     if (*g_011c3ea4.Int() == 1)
-        TES_UpdateCellMainThread();
+        ::g_TES->UpdateCellMainThread();
     ProcessLists_PostProcessProjectiles((char*)&DAT_011e0e80);
 }
 
@@ -2105,22 +2033,18 @@ void TES::UpdateExteriorCellBuffer()
     }
 }
 
-struct TemporarySceneGraph : SceneGraph
-{
-    void AttachTemporaryNode(NiAVObject*, float);
-};
 // @fnv 0x00458e20
 // pdb: TES::AddTempDebugObject | TES.obj | retail, call graph, high
 // pdb params: apObject, afTime
 // pdb locals: pn
-void TemporarySceneGraph::AttachTemporaryNode(NiAVObject* apObject, float afTime)
+void TES::AddTempDebugObject(NiAVObject* apObject, float afTime)
 {
     if (apObject)
     {
         BSTempNode* pTempNode = new BSTempNode(afTime);
         pTempNode->AttachChildInAvailableSlot(apObject, true);
-        ((NiNode*)GetCamera())->AttachChildInAvailableSlot((NiAVObject*)pTempNode, true);
-        pTempNode->UpdateSceneObject();
+        GetTempNodeManager()->AttachChildInAvailableSlot(static_cast<NiAVObject*>(pTempNode), true);
+        pTempNode->NiAVObject::UpdateProperties();
     }
 }
 void* __cdecl operator new(unsigned int);
@@ -2659,41 +2583,20 @@ void FUN_00455330_cls::RemoveEntry(unsigned int value)
     reinterpret_cast<FUN_00452e50_class*>(this)->TES_SetUpdateGridString();
 }
 
-struct LookupEntry
-{
-    unsigned int FUN_00726070();
-};
-struct LookupResult
-{
-    LookupEntry* entry;
-    LookupResult(int initialState);
-    ~LookupResult();
-    LookupEntry* Modelloader_GetReferencedThis();
-};
-void __cdecl FindTextureByPath(void* object, LookupResult* result);
-void __cdecl BSTexturePalette_RemoveTexture(LookupEntry* entry);
-struct LookupHandler
-{
-    bool TES_RemoveTextureImage(void* apfilename, unsigned int aiOtherRefs);
-};
 // @fnv 0x00456800
 // src: XBOX_RETAIL_PDB 0x00456800 (was COMMUNITY)
 // pdb: TES::RemoveTextureImage | TES.obj | retail, object-file run extension, high
 // pdb params: apfilename, aiOtherRefs
 // pdb locals: sptexture
-bool LookupHandler::TES_RemoveTextureImage(void* apfilename, unsigned int aiOtherRefs)
+bool TES::RemoveTextureImage(const char* apfilename, unsigned int aiOtherRefs)
 {
-    LookupResult result(0);
-    FindTextureByPath(apfilename, &result);
-    if (result.Modelloader_GetReferencedThis() != 0)
-    {
-        if (result.Modelloader_GetReferencedThis()->FUN_00726070() <= aiOtherRefs + 2)
-        {
-            BSTexturePalette_RemoveTexture(result.Modelloader_GetReferencedThis());
-            return true;
-        }
-    }
-    return false;
+    NiPointer<NiTexture> texture(nullptr);
+    FindTextureByPath(apfilename, &texture.m_pObject);
+    // The map and the local lookup each own a reference.
+    if (!texture.m_pObject || texture.m_pObject->GetRefCount() > aiOtherRefs + 2)
+        return false;
+    BSTexturePalette_RemoveTexture(texture.m_pObject);
+    return true;
 }
 
 struct FUN_004570d0_node;
@@ -3918,10 +3821,7 @@ void ThisC::TES_ResetAllMultiBoundNodes(unsigned char abLandscape, unsigned char
 }  // namespace fnv_0045bc80
 
 struct S_0045c8d0_Obj;
-struct S_0045c8d0_Tgt
-{
-    void BSShaderProperty_SetFlag(unsigned int aiFlag, unsigned char abSetFlag);
-};
+struct S_0045c8d0_Tgt;
 struct S_0045c8d0_Obj
 {
     S_0045c8d0_Tgt* FUN_00a59d30(int a);
@@ -3978,7 +3878,7 @@ void S_0045c8d0::TES_SetHideLandBlendPassForGridCell(unsigned int aiGridX, unsig
             if (objVal)
             {
                 S_0045c8d0_Tgt* t = objVal->FUN_00a59d30(NiShadeProperty_GetType());
-                t->BSShaderProperty_SetFlag(0x2e, abFlag);
+                reinterpret_cast<BSShaderProperty*>(t)->SetFlag(0x2e, abFlag);
             }
         }
     }
@@ -4004,10 +3904,7 @@ struct FUN_0045bc00_shell
 
 void* NiShadeProperty_GetType();
 
-struct FUN_00441130_shell
-{
-    void BSShaderProperty_SetFlag(int, bool);
-};
+struct FUN_00441130_shell;
 
 struct FUN_00a59d30_shell
 {
@@ -4043,7 +3940,7 @@ void FUN_0045c9e0_shell::TES_SetSkipNormalMapsForGridCell(int x, int y, bool fla
             if (obj)
             {
                 FUN_00441130_shell* target = obj->FUN_00a59d30(NiShadeProperty_GetType());
-                target->BSShaderProperty_SetFlag(0x34, !flag);
+                reinterpret_cast<BSShaderProperty*>(target)->SetFlag(0x34, !flag);
             }
         }
     }
@@ -4273,8 +4170,6 @@ struct CellQueueIOManager : IOManager
 };
 extern CellQueueIOManager* DAT_01202d98;
 
-extern NiPoint3 DAT_011a9478;
-void TESTerrainLODManager_UpdateGrass(blob12 position, blob12 direction, float scale);
 extern Setting originalRuntimeFloatSetting16;
 struct FadeInterface
 {
@@ -4368,7 +4263,7 @@ void TES4512::TES_ReloadGridCells(const NiPoint3* apPos, bool abFullreload)
         NiPoint3 point(apPos->x, apPos->y, 0.0f);
         GetLandHeightAt(*apPos, point.z);
         TallGrassShaderProperty_SetUseBackgroundLoading(0);
-        TESTerrainLODManager_UpdateGrass(*(blob12*)&point, *(blob12*)&DAT_011a9478, 1.0f);
+        TerrainLOD::TESTerrainLODManager_UpdateGrass(point, NiPoint3::UNIT_Y, 1.0f);
         TallGrassShaderProperty_SetUseBackgroundLoading(1);
         if (!TES_CellTestRunning())
             DAT_011d8804->FUN_00700960(1, *originalRuntimeFloatSetting16.Setting_Float_00403e20(), false);
@@ -5070,46 +4965,16 @@ void Grid::TES_GridArrayLoad()
 }
 }
 
-struct S_004537c0_Sky : Sky
-{
-    void Update_0063ac70(float f);
-};
-struct S_004537c0_Mgr
-{
-    void NiAVObject_Update(void* p);
-};
-struct S_004537c0_Tes : Zt5TES
-{
-    S_004537c0_Mgr* NiAVObject_GetParent();
-};
-struct S_004537c0_Fade
-{
-    float unk00;
-    unsigned char unk04;
-    unsigned char unk05;
-    unsigned char unk06;
-    unsigned char unk07;
-    unsigned char unk08;
-    unsigned char unk09;
-    unsigned char unk0A;
-    unsigned char unk0B;
-    void FUN_0043d410(float f, unsigned char a, unsigned char b);
-};
-bool Interface_InDialog();
 float Main_QFrameAnimTime();
 
-// Updates the sky with a time-based or fallback value, builds a fade from DAT_011c3c08, and passes it to the manager obtained via FUN_009611e0.
 // @fnv 0x004537c0
-// src: XBOX_PDB 0x004537c0
-// pdb: TES::UpdateCellMainThread | TES.obj | retail, upstream name already matches, high
-// pdb locals: UpdateData
-void Zt5TES::TES_UpdateCellMainThread()
+// The sky receives a frame step. The temporary scene uses accumulated time.
+void TES::UpdateCellMainThread()
 {
-    S_004537c0_Fade fadeData;
-    ((S_004537c0_Sky*)pWeatherSky)
-        ->Update_0063ac70(Interface_InDialog() ? g_timeGlobal.GetStoredFloatValue() * *g_011c5724.Float() : Main_QFrameAnimTime());
-    fadeData.FUN_0043d410(DAT_011c3c08, 0, 0);
-    ((S_004537c0_Tes*)this)->NiAVObject_GetParent()->NiAVObject_Update(&fadeData);
+    pSky->Update_0063ac70(fnv_007050d0::Interface_InDialog()
+        ? g_timeGlobal.fDelta * *g_011c5724.Float() : Main_QFrameAnimTime());
+    NiUpdateData updateData(g_cellAnimationTime, false, false);
+    GetTempNodeManager()->NiAVObject::Update(updateData);
 }
 
 struct CellBufferPurge : TES
@@ -5371,7 +5236,6 @@ ReloadRoot* ReloadGetMain(int);
 void ReloadDisableRendering(int);
 void ReloadDropResources(int);
 void ReloadAttachManager(void*);
-void ReloadGlobalUpdate(int);
 struct ReloadPlayer
 {
     void* PlayerCharacter_Get3D_00950bb0(int);
@@ -5546,12 +5410,6 @@ struct ReloadManager
     void FUN_00452490(int);
     void TES_LeaveInterior(ReloadPoint*);
 };
-struct ReloadInterface
-{
-    void BSShaderLightingProperty_ClearLights_Thunk();
-    void BSShaderAccumulator_ClearAllQueries();
-};
-ReloadInterface* ReloadGetInterface();
 void ReloadInterfaceReset();
 void ReloadInterfaceRefresh();
 struct ReloadStreaming
@@ -5721,8 +5579,8 @@ void ReloadManager::AttachScene(ReloadScene* destination, ReloadPoint* position)
     }
     else
     {
-        if (ReloadGetInterface())
-            ReloadGetInterface()->BSShaderLightingProperty_ClearLights_Thunk();
+        if (auto* accumulator = BSShaderManager::GetAccumulator())
+            accumulator->m_kItems.RemoveAll();
         if (*reloadBoolSetting.FUN_00408d60())
         {
             if (!cellB)
@@ -5818,9 +5676,8 @@ void ReloadManager::AttachScene(ReloadScene* destination, ReloadPoint* position)
         }
         if (!hadCell)
         {
-            ReloadInterface* interface = ReloadGetInterface();
-            if (interface)
-                interface->BSShaderAccumulator_ClearAllQueries();
+            if (auto* accumulator = BSShaderManager::GetAccumulator())
+                accumulator->ClearAllQueries();
             ReloadInterfaceRefresh();
             camera->ClearCanopyShadowMaskTexture();
         }
@@ -5910,7 +5767,6 @@ ReloadRoot* ReloadGetMain(int);
 void ReloadDisableRendering(int);
 void ReloadDropResources(int);
 void ReloadAttachManager(void*);
-void ReloadGlobalUpdate(int);
 struct ReloadPlayer
 {
     void* PlayerCharacter_Get3D_00950bb0(int);
@@ -6120,7 +5976,7 @@ void ReloadManager::TES_LeaveInterior(ReloadPoint* apPos)
         ReloadGrid* grid6 = interior->NiAVObject_GetParent();
         if (grid6)
             grid6->FUN_00450f90(0);
-        ReloadGlobalUpdate(1);
+        BGSTerrainManager::EnableLODWaterProcessing(true);
     }
     ReloadGetRoot();
     ReloadGetRoot()->SetProcessEnabled(ReloadDropFlag());
@@ -6597,7 +6453,6 @@ extern GlobalObject_0045cf30 g_011c3d40;
 void __cdecl FUN_0058eeb0(WS458200_Quest*);
 void __cdecl FUN_007043c0();
 void __cdecl Interface_SetRootMapSpace(WorldTextureSource*);
-void __cdecl BSShaderManager_SetUseNoiseMap(bool);
 
 struct WorldSpaceAssignment : TES
 {
@@ -6819,7 +6674,7 @@ void SaveBlockOwner::WriteSaveBlock()
         node = node->FUN_00726070();
     }
     if (DAT_011de45c->FUN_008df040() >= 50)
-        static_cast<SaveWriter*>(DAT_011de45c)->TESSaveLoadGame_SaveGameDataOLD(&DAT_011c3c08, 4);
+        static_cast<SaveWriter*>(DAT_011de45c)->TESSaveLoadGame_SaveGameDataOLD(&g_cellAnimationTime, 4);
     if (*DAT_011de4e8.FUN_00408d60())
     {
         unsigned char* finalPosition = static_cast<SaveWriter*>(DAT_011de45c)->FUN_00825c00();
@@ -7819,22 +7674,12 @@ struct Camera
     void FUN_00450f90(bool bPause);
 };
 
-struct Params
-{
-    Params(float fValue, int iArg0, int iArg1);
-
-    float m_fValue;
-    int m_iArg0;
-    int m_iArg1;
-};
-
 
 extern int DAT_011c3f2c;
 extern GridSettings DAT_011c63cc;
 extern Audio DAT_011e0e80;
 
 Scheduler* TESObjectCELL_ExteriorWorld();
-void BGSTerrainManager_EnableLODWaterProcessing(bool bEnable);
 
 struct World
 {
@@ -7897,10 +7742,10 @@ void World::Pause(bool bPause, int iUnused)
     if (pkView)
     {
         pkView->FUN_00450f90(bPause);
-        BGSTerrainManager_EnableLODWaterProcessing(!bPause);
+        BGSTerrainManager::EnableLODWaterProcessing(!bPause);
     }
-    Params kFade(0.0f, 0, 0);
-    m_pkScene->Update(*(NiUpdateData*)&kFade);
+    NiUpdateData kFade(0.0f, false, false);
+    m_pkScene->Update(kFade);
 }
 
 }

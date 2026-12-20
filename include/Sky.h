@@ -13,6 +13,8 @@ class BGSLoadGameBuffer;
 class Clouds;
 class ImageSpaceModifierInstanceForm;
 class NiAVObject;
+class NiFogProperty;
+class NiNode;
 class Precipitation;
 class SkyColorData;
 class SkyInterpolationData;
@@ -38,6 +40,7 @@ public:
     };
 
     virtual ~Sky();
+    void Initialize(NiNode* apRoot, NiFogProperty* apFog);
 
     NiPointer<NiAVObject> spRoot; // src: XBOX_RETAIL_PDB +0x4 (old: m_pRootNode)
     NiPointer<NiAVObject> spMoonsRoot; // src: XBOX_RETAIL_PDB +0x8 (old: m_pSkyNode)

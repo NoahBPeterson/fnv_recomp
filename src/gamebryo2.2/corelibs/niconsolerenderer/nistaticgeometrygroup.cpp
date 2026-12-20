@@ -1,9 +1,13 @@
-#include "../../../../include/MemoryManager.h"
+#include "../../../../include/BSShaderStage.h"
+#include "../../../../include/MemoryManagerGlobals.h"
 #include "../../../../include/NiTPrimitiveArray.h"
 #include "../../../../include/NiGeometryBufferData.h"
 #include "../../../../include/NiGeometryGroup.h"
 #include "../../../../include/NiStaticGeometryGroup.h"
 #include "../../../../include/NiScreenTexture.h"
+#include "../../../../include/NiSkinPartition.h"
+#include "../../../../include/NiTriShapeData.h"
+#include "../../../../include/NiTriStripsData.h"
 #include "../../../../include/NiTMapBase.h"
 #include "../../../../include/NiTPointerMap.h"
 #include "../../../../include/NiTMapItem.h"
@@ -11,7 +15,10 @@
 
 // Keep local VBSetLocal_00e94b00: the shared header lacks the full block-array layout and
 // constructor fields, including the trailing fields at offsets 0x2c and 0x30.
-struct VbNode;
+#include "../../../../include/NiVBSet.h"
+#include <new>
+
+class NiSkinInstance;
 
 template <class T> inline NiTPrimitiveArray<T>::NiTPrimitiveArray(unsigned int a, unsigned int b) : NiTArray<T, NiTMallocInterface<T> >(a,b) {}
 typedef NiTPrimitiveArray<NiVBBlock*> S_00e94b00_Arr;
@@ -47,8 +54,6 @@ public:
     int unk30;
     VBSetLocal_00e94b00();
     ~VBSetLocal_00e94b00();
-    VbNode* NiVBSet_AllocateChip(unsigned int size, bool bForceNewBlock);
-    void FreeChip(unsigned int uiBlockIndex, unsigned int uiChipIndex);
 };
 
 typedef NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned int, NiVBSet*> GeometryMapBase;
@@ -69,38 +74,26 @@ void NiGeometryGroup::RemoveAndDeleteBuffer(NiGeometryData* p)
     }
 }
 
-namespace fnv_00e94770 {
-struct NiVBChip
-{
-    unsigned int m_uiPosition;
-    NiVBBlock* m_pkTreeBlock;
-    void* m_pkOwningStream;
-};
 // @fnv 0x00e94770
 // src: COMMUNITY 0x00e94770
 // pdb: NiStaticGeometryGroup::ReleaseChip | NiStaticGeometryGroup.obj | retail, upstream name already matches, high
 // pdb params: pkBuffData, uiStream
 // pdb locals: pkChip, pkBlock
-void __stdcall NiStaticGeometryGroup_ReleaseChip(NiGeometryBufferData* pkBuffData, unsigned int uiStream)
+void NiStaticGeometryGroup::ReleaseChip(NiGeometryBufferData* data, unsigned int stream)
 {
-    NiVBChip* pkChip;
-    NiVBBlock* pkBlock;
-    if (uiStream < pkBuffData->m_uiRegisterStreamCount)
+    if (stream >= data->m_uiRegisterStreamCount || !data->m_ppkVertexBuffers)
+        return;
+    NiVBChip* chip = data->m_ppkVertexBuffers[stream];
+    if (!chip)
+        return;
+    if (chip->m_pkVB)
     {
-        pkChip = reinterpret_cast<NiVBChip*>(pkBuffData->m_ppkVertexBuffers[uiStream]);
-        if (pkChip)
-        {
-            if (pkChip->m_pkOwningStream)
-            {
-                pkBlock = pkChip->m_pkTreeBlock;
-                reinterpret_cast<VBSetLocal_00e94b00*>(pkBlock->m_pBuffer)->FreeChip(pkBlock->m_uiIndex, pkChip->m_uiPosition);
-            }
-            if (uiStream < pkBuffData->m_uiRegisterStreamCount)
-                pkBuffData->m_ppkVertexBuffers[uiStream] = 0;
-        }
+        NiVBBlock* block = chip->m_pkBlock;
+        static_cast<NiVBSet*>(block->m_pBuffer)->FreeChip(block->m_uiIndex, chip->m_uiIndex);
     }
+    if (stream < data->m_uiRegisterStreamCount)
+        data->m_ppkVertexBuffers[stream] = nullptr;
 }
-}  // namespace fnv_00e94770
 
 void __cdecl _NiFreeAlias(void*);
 void __cdecl _delete(void*, unsigned int);
@@ -128,11 +121,6 @@ void* NiStaticGeometryGroup::Destroy(unsigned int flag)
     return this;
 }
 
-struct MM
-{
-    void _DeallocateAlias(void*);
-};
-extern MM g_memoryManager;
 void __cdecl _NiFreeAlias(void*);
 extern int DAT_010f0f84;
 struct S
@@ -151,7 +139,7 @@ void* S::FUN_00e94a80(unsigned int flag)
     f0 = &DAT_010f0f84;
     _NiFreeAlias(tmp);
     if (flag & 1)
-        g_memoryManager._DeallocateAlias(this);
+        g_memoryManager.Deallocate(this);
     return this;
 }
 
@@ -287,135 +275,43 @@ have_head:
     } while (node != 0);
 }
 
-struct S_00e948f0_Rtti
-{
-    int unk00;
-    S_00e948f0_Rtti* m_base;
-};
-
-struct S_00e948f0_Pool
-{
-    void* Game_DoHeapAlloc(unsigned int n);
-};
-extern S_00e948f0_Pool DAT_011f6238;
-
-inline void* operator new(unsigned int, void* p)
-{
-    return p;
-}
-
-struct S_00e948f0_Obj
-{
-    virtual void v00();
-    virtual void v04();
-    virtual S_00e948f0_Rtti* GetRTTI();
-    int unk04;
-    int unk08;
-    unsigned short m_0c;
-    unsigned short unk0E;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    void* m_24;
-    void* m_28;
-    int unk2C;
-    int unk30;
-    NiGeometryBufferData* m_34;
-};
-
-struct S_00e948f0_Y
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    unsigned short unk20;
-    unsigned short m_22;
-    int unk24;
-    NiGeometryBufferData* m_28;
-};
-
-extern S_00e948f0_Rtti DAT_011f4a88;
-extern S_00e948f0_Rtti DAT_011f4a70;
-extern unsigned int DAT_011bf558;
-bool __cdecl NiObject_IsKindOf(const S_00e948f0_Rtti* r, S_00e948f0_Obj* o);
-
-// The shared group has no declaration for the buffer-registration helper.
-void __cdecl RegisterStaticGeometryBuffer();
-typedef void (__thiscall* RegisterStaticGeometryBufferFn)(NiStaticGeometryGroup*, NiGeometryBufferData*);
-
 // @fnv 0x00e948f0
 // pdb: NiStaticGeometryGroup::AddObject | NiStaticGeometryGroup.obj | retail, object-file run extension, low
 // pdb params: pkData, pkSkinInstance, pkPartition
 // pdb locals: pkBuffData, uiT, bNorms, bBinormsTangents, bColors
-void __fastcall InitStaticGeometryData(NiStaticGeometryGroup* group, void*, S_00e948f0_Obj* apObj, int aiUnused, S_00e948f0_Y* apY)
+void __fastcall InitStaticGeometryData(NiStaticGeometryGroup* group, void*, NiGeometryData* pkData,
+                                    NiSkinInstance*, NiSkinPartition::Partition* pkPartition)
 {
-    NiGeometryBufferData* d;
-    if (apY)
-    {
-        if (apY->m_28)
-        {
-            return;
-        }
-        d = ::new (DAT_011f6238.Game_DoHeapAlloc(sizeof(NiGeometryBufferData))) NiGeometryBufferData;
-        d->m_eRequestType = (apY->m_22 != 0) + 4;
-        apY->m_28 = d;
-    }
-    else
-    {
-        if (apObj->m_34)
-        {
-            return;
-        }
-        d = ::new (DAT_011f6238.Game_DoHeapAlloc(sizeof(NiGeometryBufferData))) NiGeometryBufferData;
-        bool found = false;
-        for (S_00e948f0_Rtti* r = apObj->GetRTTI(); r; r = r->m_base)
-        {
-            if (r == &DAT_011f4a88)
-            {
-                found = true;
-                break;
-            }
-        }
-        if (found)
-        {
-            d->m_eRequestType = 4;
-        }
-        else if (NiObject_IsKindOf(&DAT_011f4a70, apObj))
-        {
-            d->m_eRequestType = 5;
-        }
-        apObj->m_34 = d;
-    }
-    bool hasA = apObj->m_28 != 0;
-    bool hasB = apObj->m_24 != 0;
-    bool hasC = hasB && (apObj->m_0c & 0xf000) != 0;
-    unsigned int t = apObj->m_0c & 1;
-    if (t > DAT_011bf558)
-    {
-        t = DAT_011bf558;
-    }
-    unsigned int flags = 0;
-    if (hasA)
-    {
-        flags = 0x400000;
-    }
-    if (hasB)
+    auto& slot = pkPartition ? pkPartition->m_pkBuffData : pkData->m_pkBuffData;
+    if (slot)
+        return;
+
+    void* storage = g_memoryManager.Allocate(sizeof(NiGeometryBufferData));
+    auto* pkBuffData = storage ? ::new (storage) NiGeometryBufferData : nullptr;
+
+    if (pkPartition)
+        pkBuffData->m_eRequestType = pkPartition->m_usStrips ? 5u : 4u;
+    else if (pkData->IsKindOfType(&NiTriShapeData::ms_kRTTI))
+        pkBuffData->m_eRequestType = 4;
+    else if (pkData->IsKindOfType(&NiTriStripsData::ms_kRTTI))
+        pkBuffData->m_eRequestType = 5;
+    slot = pkBuffData;
+
+    unsigned int textureSets = pkData->m_usDataFlags & NiGeometryData::TEXTURE_SET_MASK;
+    if (textureSets > BSStageState::maxBlendStages)
+        textureSets = BSStageState::maxBlendStages;
+    unsigned int flags = textureSets << 24;
+    if (pkData->m_pkColor)
+        flags |= 0x400000;
+    if (pkData->m_pkNormal)
     {
         flags |= 0x800000;
+        if (pkData->m_usDataFlags & NiGeometryData::NBT_METHOD_MASK)
+            flags |= 0x200000;
     }
-    if (hasC)
-    {
-        flags |= 0x200000;
-    }
-    d->m_uiValue1 = (t << 24) | flags;
-    reinterpret_cast<RegisterStaticGeometryBufferFn>(&RegisterStaticGeometryBuffer)(group, d);
+
+    pkBuffData->m_uiValue1 = flags;
+    group->AddObject(pkBuffData);
 }
 
 extern int DAT_011c0ce0;
@@ -437,96 +333,40 @@ VBSetLocal_00e94b00::VBSetLocal_00e94b00()
     unk30 = DAT_011c0ce4;
 }
 
-struct VbNode
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int m_0c;
-};
-
 void* __cdecl NiVBSet_Create(unsigned int uiBlockSize, void* pkD3DDevice, unsigned int uiFVF, unsigned int uiFlags, unsigned int uiIndex);
 
-struct VbDesc
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int m_0c;
-    unsigned int unk10;
-    unsigned char b14;
-    unsigned char unk15;
-    unsigned char unk16;
-    unsigned char unk17;
-    unsigned int unk18;
-    unsigned int m_1c;
-    unsigned int m_20;
-    unsigned int* m_24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int m_38;
-    unsigned int GetKey() const
-    {
-        return m_0c;
-    }
-    unsigned int GetCount() const
-    {
-        return m_20;
-    }
-    unsigned int GetVertexCount() const
-    {
-        return m_1c;
-    }
-    unsigned int GetStride(unsigned int i) const
-    {
-        if (i < m_20)
-            return m_24[i];
-        return 0;
-    }
-    bool IsDynamic() const
-    {
-        return b14 != 0;
-    }
-    void SetBase(unsigned int base)
-    {
-        m_38 = base;
-    }
-};
-
-// Looks up or creates a VbNode, calls FUN_00e94650 with vertex-count times stride and count>1, then stores a quotient in d->m_38.
+// The returned chip's byte offset gives the base vertex in this stream.
 // @fnv 0x00e94c20
 // pdb: NiStaticGeometryGroup::CreateChip | NiStaticGeometryGroup.obj | retail, object-file run extension, low
 // pdb params: pkBuffData, uiStream
 // pdb locals: uiFlags, uiNumStreams, pkSet, pkChip, uiStride, uiIndex
-VbNode* __fastcall GetOrCreateNode(NiStaticGeometryGroup* group, void*, VbDesc* apDesc, unsigned int uiStrideIndex)
+NiVBChip* NiStaticGeometryGroup::CreateChip(NiGeometryBufferData* data, unsigned int stream)
 {
-    VBSetLocal_00e94b00* pNode = 0;
-    VBSetLocal_00e94b00* object;
-    NiStaticGeometryGroup* owner = group;
-    unsigned int key = apDesc->GetKey();
-    unsigned int stride;
-    stride = apDesc->GetStride(uiStrideIndex);
-    if (key == 0)
-    {
-        key = stride | 0x80000000u;
-    }
+    if (stream >= data->m_uiRegisterStreamCount || !data->m_puiVertexStrides)
+        return nullptr;
+    const unsigned int stride = data->m_puiVertexStrides[stream];
+    if (!stride || data->m_uiVertexDataSize > ~0u / stride)
+        return nullptr;
+    unsigned int key = data->m_uiGroupIndex ? data->m_uiGroupIndex : (stride | 0x80000000u);
     unsigned int usage = 0;
-    if (apDesc->IsDynamic())
+    if (data->m_bIsInitialized)
     {
         key |= 0x40000000u;
         usage = 0x80000000u;
     }
-    if (!owner->m_kSets.GetAt(key, reinterpret_cast<NiVBSet*&>(pNode)) || !(object = pNode))
+    NiVBSet* set = nullptr;
+    if (!m_kSets.GetAt(key, set) || !set)
     {
-        object = (VBSetLocal_00e94b00*)NiVBSet_Create(0x10000, owner->m_pkD3DDevice, key, usage, 0);
-        owner->m_kSets.SetAt(key, reinterpret_cast<NiVBSet*>(object));
+        set = static_cast<NiVBSet*>(NiVBSet_Create(0x10000, m_pkD3DDevice, key, usage, 0));
+        if (!set)
+            return nullptr;
+        m_kSets.SetAt(key, set);
     }
-    unsigned int count = apDesc->GetCount();
-    VbNode* r = object->NiVBSet_AllocateChip(apDesc->GetVertexCount() * stride, count > 1);
-    apDesc->m_38 = r->m_0c / stride;
-    return r;
+    auto* chip = static_cast<NiVBChip*>(reinterpret_cast<VBSet*>(set)->NiVBSet_AllocateChip(
+        data->m_uiVertexDataSize * stride, data->m_uiRegisterStreamCount > 1));
+    if (chip)
+        data->m_uiBufferSize = chip->m_uiOffset / stride;
+    return chip;
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int n);
@@ -578,22 +418,16 @@ void* __cdecl NiVBSet_Create(unsigned int uiBlockSize, void* pkD3DDevice, unsign
     return object;
 }
 
-// Allocates and initializes a NiGeometryBufferData buffer when pkScreenTexture->m_pkGeometryRendererData is null, then calls NiGeometryGroup_AddObject.
+// The static PC path checks the texture slot but unlike 0x00e95500 never writes it.
 // @fnv 0x00e94a30
-// pdb: NiStaticGeometryGroup::~NiStaticGeometryGroup | NiStaticGeometryGroup.obj | retail, object-file run extension, low
-// pdb note: debug build links it to NiStaticGeometryGroup::`scalar deleting destructor'
 void __fastcall InitStaticScreenTexture(NiStaticGeometryGroup* group, void*, NiScreenTexture* pkScreenTexture)
 {
-    if (!pkScreenTexture->m_pkBuffData)
-    {
-        void* p = ::MemoryManager::Instance().Allocate(0x54);
-        NiGeometryBufferData* pkBuffData;
-        if (p)
-            pkBuffData = ::new (p) NiGeometryBufferData;
-        else
-            pkBuffData = 0;
-        pkBuffData->m_eRequestType = 4;
-        pkBuffData->m_uiValue1 = 0x01400000u;
-        reinterpret_cast<RegisterStaticGeometryBufferFn>(&RegisterStaticGeometryBuffer)(group, pkBuffData);
-    }
+    if (pkScreenTexture->m_pkBuffData)
+        return;
+
+    void* storage = g_memoryManager.Allocate(sizeof(NiGeometryBufferData));
+    auto* pkBuffData = storage ? ::new (storage) NiGeometryBufferData : nullptr;
+    pkBuffData->m_eRequestType = 4;
+    pkBuffData->m_uiValue1 = 0x01400000u;
+    group->AddObject(pkBuffData);
 }

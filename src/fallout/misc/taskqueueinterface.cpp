@@ -294,9 +294,7 @@ class TaskQueueInterface
     void ProcessTaskQueue();
     NiPoint3& QueueActorAnimationTask(NiPoint3& akDest);
     static void CopyStringToBuffer(char* apBuffer, unsigned int auiSize, const char* apSource);
-    void QueueActorDisarm(bool abCritical);
     void QueueReferenceStateTask(bool abOpen);
-    void SetTaskFlagDWord(bool abSet, unsigned int auiMask);
     void SetTaskFlagWord(bool abSet, unsigned short ausMask);
     static void TaskUnpackFunc(const BSPackedTask&);
     void ProcessPackedTask(const BSPackedTask&);
@@ -392,13 +390,6 @@ void TaskQueueInterface::CopyStringToBuffer(char* apBuffer, unsigned int auiSize
     strcpy_s(apBuffer, auiSize, apSource);
 }
 
-// @fnv 0x00450f90
-// pdb: NiAVObject::SetAppCulled | TES.obj | debug, call graph, medium
-// pdb params: bAppCulled
-void TaskQueueInterface::QueueActorDisarm(bool abCritical)
-{
-    SetTaskFlagDWord(abCritical, 1);
-}
 
 // @fnv 0x0047aa40
 // pdb: NiTimeController::SetActive | BGSOpenCloseForm.obj | debug, call graph, high
@@ -626,7 +617,7 @@ void TaskQueueInterface::TaskUnpackFunc(const BSPackedTask& arTask)
         pParent->AttachChildInAvailableSlot(pObject, bFirstFree);
         pObject->CompleteAttachUpdate();
         if (bUpdate)
-            pObject->UpdateSceneObject();
+            pObject->NiAVObject::UpdateProperties();
         pObject->NiRefObject_DecRefCount();
         pParent->NiRefObject_DecRefCount();
         break;
@@ -657,7 +648,7 @@ void TaskQueueInterface::TaskUnpackFunc(const BSPackedTask& arTask)
     case 10: {
         NiAVObject* pObject = static_cast<NiAVObject*>(arTask.m_akPackedTaskVariantData[1].pData);
         NiUpdateData kUpdate(0.0f, false, false);
-        pObject->Update(static_cast<const NiUpdateData&>(kUpdate));
+        pObject->Update(kUpdate);
         pObject->NiRefObject_DecRefCount();
         break;
     }
@@ -978,22 +969,6 @@ void TaskQueueInterface::TaskUnpackFunc(const BSPackedTask& arTask)
     }
 }
 
-struct FUN_0043b370_cls
-{
-    char pad[0x30];
-    unsigned int flags;
-    void NiAVObject_SetBit(bool set, unsigned int m);
-};
-// Sets or clears the bits of m in flags depending on set.
-// @fnv 0x0043b370
-// src: XBOX_PDB 0x0043b370
-void FUN_0043b370_cls::NiAVObject_SetBit(bool set, unsigned int auiMask)
-{
-    if (set)
-        flags |= auiMask;
-    else
-        flags &= ~auiMask;
-}
 
 struct FUN_0047aa60_cls
 {

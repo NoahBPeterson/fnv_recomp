@@ -2,34 +2,24 @@
 // src/gamebryo2.2/corelibs/nimain/nitribasedgeom_iso_variant.cpp - variant unit created 2026-11-01 by rtm_route.py: community reworks of src/gamebryo2.2/corelibs/nimain/nitribasedgeom.cpp that match byte for byte only
 // with VC9 SP1 and /MT /O2 /GS /EHsc /Gy (unit lists /MT /O2 /GS /EHsc /Gy). Declarations copied from that unit's skeleton.
 
+#include "../../../../include/NiStream.h"
 #include "nitribasedgeom_decls.h"
+#include "../../../../include/NiLines.h"
+#include "../../../../include/NiTriBasedGeom.h"
+#include "NiGeometryRTTI.h"
+#include "NiViewerStrings.h"
 #include "../../../../include/NiUpdateData.h"
-
-class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 NiLines_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4a48 (old: DAT_011f4a48/g_011f4a48)
 
 // @fnv 0x00a74790
 // src: COMMUNITY 0x00a74790
-const GlobalObjectO2_00a7b610* NiLines_GetRTTI()
+const NiRTTI* NiLines::GetRTTI() const
 {
-    return &NiLines_ms_RTTI;
+    return &NiGeometryTypes::NiLines;
 }
 
-extern "C" unsigned int DAT_0109ed94;
-extern "C" void __fastcall UpdateFields_00a80580(::NiGeometry*);
-extern "C" void __cdecl FUN_00aa1460(void*, unsigned int);
-
-// @fnv 0x00a89790
-// pdb: NiTriBasedGeom::IsEqual | NiTriBasedGeom.obj | debug, object-file run extension, low
-// pdb params: pkObject
-extern "C" ::NiGeometry* __fastcall FUN_00a89790(::NiGeometry* geometry, void*, unsigned int flags)
-{
-    *reinterpret_cast<void**>(geometry) = &DAT_0109ed94;
-    UpdateFields_00a80580(geometry);
-    if (flags & 1u)
-        FUN_00aa1460(geometry, sizeof(*geometry));
-    return geometry;
-}
+// @fnv 0x00a89760
+// 00a89790 is the compiler-generated scalar deleting destructor.
+NiTriBasedGeom::~NiTriBasedGeom() = default;
 
 struct FUN_00a59f90_holder
 {
@@ -102,105 +92,33 @@ void ParticleDownwardPassReceiver::NiParticleSystem_UpdateDownwardPass(void* Upd
     ((FUN_00a59f90_holder*)this)->FUN_00a59f90(*(NiUpdateData*)UpdateData, uFlags);
 }
 
-class NiStream;
-class ParticleLinkEndpoint : public NiGeometry
-{
-  public:
-    void FUN_00a80b50(NiStream&);
 // @fnv 0x00a74780
-// src: XBOX_PDB 0x00a74780
-// pdb: NiLines::LinkObject | NiLines.obj | debug, upstream name already matches, high
-// pdb params: kStream
-    void NiLines_LinkObject(NiStream& kStream)
-    {
-        FUN_00a80b50(kStream);
-    }
-};
-
-void (ParticleLinkEndpoint::*linkEndpoint)(NiStream&) = &ParticleLinkEndpoint::NiLines_LinkObject;
-
-class GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 g_011f5b70;
-
-// @fnv 0x00a89780
-// src: COMMUNITY 0x00a89780
-extern "C" GlobalObjectO2_00a7b610* __cdecl NiTriBasedGeom_GetRTTI()
+void NiTriBasedGeom::LinkObject(NiStream& stream)
 {
-    return &g_011f5b70;
+    NiGeometry::LinkObject(stream);
 }
 
-// Integrate after NiGeometry::NiGeometry(), before the existing final optimization-off boundary.
-namespace TriGeomViewerDetail {
-struct EntryArray
+// @fnv 0x00a89780
+const NiRTTI* NiTriBasedGeom::GetRTTI() const
 {
-    void* vtable;
-    char** data;
-    unsigned short capacity;
-    unsigned short end;
-    unsigned short occupied;
-    unsigned short growBy;
-
-    void FUN_0096ad30(unsigned int size);
-    void FUN_0096ae90(unsigned int position, char* const& entry);
-
-    void Append(char* const& entry)
-    {
-        const unsigned int position = end;
-        if (position >= capacity)
-            FUN_0096ad30(position + growBy);
-        FUN_0096ae90(position, entry);
-    }
-};
-
-extern const char* const g_011f4a20_arg1;
-void __stdcall FUN_00a80e70(EntryArray*);
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
+    return &NiGeometryTypes::NiTriBasedGeom;
 }
 
 // @fnv 0x00a897c0
-// src: XBOX_PDB 0x00a897c0
-// pdb: NiTriBasedGeom::GetViewerStrings | NiTriBasedGeom.obj | retail, upstream name already matches, high
-// pdb params: pkStrings
-void __stdcall NiTriBasedGeom_GetViewerStrings(TriGeomViewerDetail::EntryArray* pkStrings)
+void NiTriBasedGeom::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    TriGeomViewerDetail::FUN_00a80e70(pkStrings);
-    char* label = TriGeomViewerDetail::NiViewerStrings_NiGetViewerString_Title(TriGeomViewerDetail::g_011f4a20_arg1);
-    pkStrings->Append(label);
+    NiGeometry::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiGeometryTypes::NiTriBasedGeom.m_pcName));
 }
-
-namespace LineLoadEntry {
-class BinaryDataRecord;
-class LineReceiver : public ::NiGeometry
-{
-  public:
-    void FUN_00a80bf0(BinaryDataRecord& stream);
-    void NiLines_LoadBinary(BinaryDataRecord& kStream);
-};
 
 // @fnv 0x00a9b180
-// src: XBOX_PDB 0x00a9b180
-// pdb: NiLines::LoadBinary | NiLines.obj | debug, upstream name already matches, high
-// pdb params: kStream
-void LineReceiver::NiLines_LoadBinary(BinaryDataRecord& kStream)
+void NiTriBasedGeom::LoadBinary(NiStream& stream)
 {
-    FUN_00a80bf0(kStream);
+    NiGeometry::LoadBinary(stream);
 }
-}
-
-class NiGeometryData;
-
-class ParticleDataEndpoint : public ::NiGeometry
-{
-  public:
-    void FUN_00a80680(NiGeometryData*);
-    virtual void NiParticleSystem_SetModelData(NiGeometryData*);
-};
 
 // @fnv 0x00c1ad80
-// src: XBOX_PDB 0x00c1ad80
-// pdb: NiParticleSystem::SetModelData | NiParticleSystem.obj | debug, upstream name already matches, high
-// pdb params: pkModelData
-void ParticleDataEndpoint::NiParticleSystem_SetModelData(NiGeometryData* pkModelData)
+void NiTriBasedGeom::ReplaceModelData(NiGeometryData* data)
 {
-    FUN_00a80680(pkModelData);
+    NiGeometry::ReplaceModelData(data);
 }

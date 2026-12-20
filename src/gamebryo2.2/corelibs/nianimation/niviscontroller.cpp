@@ -1,6 +1,7 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBoolInterpController.h"
 #include "../../../../include/NiBoolInterpolator.h"
+#include "../../../../include/NiBoolData.h"
 #include "../../../../include/NiInterpController.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiObjectNET.h"
@@ -194,7 +195,7 @@ void __fastcall LinkBoolInterpolator(NiVisController* controller, void*, NiStrea
     reinterpret_cast<BoolControllerLink>(&LinkBoolControllerBase)(controller, kStream);
     if (kStream.m_uiNifFileVersion < 0x0A010068)
     {
-        NiObject* pkData = kStream.GetLoadedObject();
+        NiBoolData* pkData = static_cast<NiBoolData*>(kStream.GetLoadedObject());
         controller->m_spInterpolator = new NiBoolInterpolator(pkData);
         controller->m_spInterpolator->Collapse();
     }

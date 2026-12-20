@@ -20,18 +20,20 @@
 #include "../../include/GO.h"
 
 
-// NiMemObjectAllocation_imagespacemodifierinstance: local type (was include/NiMemObjectAllocation.h, which had no evidence of one real class); no method of it is bound to a named game function
-class NiMemObjectAllocation_imagespacemodifierinstance
-{
-public:
-    static void* operator new(unsigned int size);
-    static void operator delete(void* pointer);
-    static void operator delete(void* pointer, unsigned int size);
-};
+#include "../../include/BSFormat.h"
+
+#ifndef _WIN64
+static_assert(sizeof(ImageSpaceModifierInstance) == 0x1c, "PC modifier");
+static_assert(sizeof(ImageSpaceModifierInstanceForm) == 0x30, "PC form modifier");
+static_assert(sizeof(ImageSpaceModifierInstanceTemp) == 0x20, "PC temporary modifier");
+static_assert(sizeof(ImageSpaceModifierInstanceDOF) == 0x30, "PC depth of field");
+static_assert(sizeof(ImageSpaceModifierInstanceRB) == 0x38, "PC radial blur");
+static_assert(sizeof(ImageSpaceModifierInstanceDRB) == 0x44, "PC depth radial blur");
+#endif
 #include "../../include/BSSimpleList.h"
 extern TES* g_TES;
 extern float DAT_0102d270;
-extern float DAT_011c96fc;
+#include "../../include/ImageSpaceModifierState.h"
 
 // These callers use the original sound-handle return ABI and omit Play's flag.
 // Cast the shared declarations to the call signatures emitted by this unit.
@@ -114,7 +116,7 @@ ImageSpaceModifierInstanceForm* ImageSpaceModifierInstanceForm::Trigger(TESImage
     if (apMod)
     {
         instance = new ImageSpaceModifierInstanceForm(apMod, DAT_0102d270, afStrength, apTarget);
-        reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0())->AddTail(instance);
+        g_TES->GetActiveImageSpaceModifierList()->AddTail(instance);
         if (apMod->GetIntroSound())
             ((BSAudio::GetSingleton()->*reinterpret_cast<SoundHandleByFormID>(static_cast<BSSoundHandle (BSAudio::*)(unsigned int, unsigned int, bool)>(&BSAudio::GetSoundHandleByFormID)))(
                 apMod->GetIntroSound()->GetFormID(), 0x200000, false).*reinterpret_cast<SoundHandlePlay>(&BSSoundHandle::Play))();
@@ -198,7 +200,7 @@ void ImageSpaceModifierInstanceForm::Stop(TESImageSpaceModifier* apMod)
     if (!apMod)
         return;
     bool playedSound = false;
-    BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* node = reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0());
+    BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* node = g_TES->GetActiveImageSpaceModifierList();
     while (node)
     {
         ImageSpaceModifierInstance* instance = node->GetItem();
@@ -230,7 +232,7 @@ ImageSpaceModifierInstanceDRB* ImageSpaceModifierInstanceDRB::Trigger(float afDi
 {
     ImageSpaceModifierInstanceDRB* instance = new ImageSpaceModifierInstanceDRB(
         afStrength, DAT_0102d270, NULL, afDuration, aMode, afDistance, afRange, afRampup, afStart, afRampdown, afDownStart, aCenter);
-    reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0())->AddTail(instance);
+    g_TES->GetActiveImageSpaceModifierList()->AddTail(instance);
     return instance;
 }
 
@@ -242,7 +244,7 @@ ImageSpaceModifierInstanceDOF* ImageSpaceModifierInstanceDOF::CreateAndRegister(
 {
     ImageSpaceModifierInstanceDOF* instance =
         new ImageSpaceModifierInstanceDOF(strength, DAT_0102d270, mode, distance, range, mask, NULL, duration);
-    reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0())->AddTail(instance);
+    g_TES->GetActiveImageSpaceModifierList()->AddTail(instance);
     return instance;
 }
 
@@ -289,22 +291,16 @@ ImageSpaceModifierInstanceTemp::ImageSpaceModifierInstanceTemp(float afStartTime
 }
 
 // @fnv 0x0052a650
-void ImageSpaceModifierInstanceDOF::DestroyMembers()
-{
-    this->ImageSpaceModifierInstanceTemp::~ImageSpaceModifierInstanceTemp();
-}
+ImageSpaceModifierInstanceDOF::~ImageSpaceModifierInstanceDOF() = default;
 
 // @fnv 0x0052a040
 // pdb: ImageSpaceModifierInstanceTemp::~ImageSpaceModifierInstanceTemp | ImageSpaceModifierInstance.obj | debug, call graph, medium
-void ImageSpaceModifierInstanceTemp::DestroyMembers()
-{
-    this->ImageSpaceModifierInstance::~ImageSpaceModifierInstance();
-}
+ImageSpaceModifierInstanceTemp::~ImageSpaceModifierInstanceTemp() = default;
 
 // @fnv 0x00529990
 float ImageSpaceModifierInstance::GetTime()
 {
-    return DAT_011c96fc;
+    return ImageSpaceModifierState::currentTime;
 }
 
 // Explicit readable equivalent of the compiler's scalar deleting destructor.
@@ -315,7 +311,7 @@ void* ImageSpaceModifierInstanceDOF::ScalarDeletingDestructor(unsigned int flags
 {
     this->ImageSpaceModifierInstanceDOF::~ImageSpaceModifierInstanceDOF();
     if (flags & 1)
-        NiMemObjectAllocation_imagespacemodifierinstance::operator delete(this, sizeof(ImageSpaceModifierInstanceDOF));
+        NiMemObject::operator delete(this, sizeof(*this));
     return this;
 }
 
@@ -327,7 +323,7 @@ void* ImageSpaceModifierInstanceDOF::ScalarDeletingDestructor(unsigned int flags
 // pdb locals: pkList, pinstance
 void __cdecl ImageSpaceModifierInstance_Stop(ImageSpaceModifierInstance* apInstance)
 {
-    BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* pkList = reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0());
+    BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* pkList = g_TES->GetActiveImageSpaceModifierList();
     while (pkList)
     {
         ImageSpaceModifierInstance* pinstance = pkList->GetItem();
@@ -349,7 +345,7 @@ void* ImageSpaceModifierInstanceForm::Destroy(unsigned int flags)
 {
     this->ImageSpaceModifierInstanceForm::~ImageSpaceModifierInstanceForm();
     if (flags & 1)
-        NiMemObjectAllocation_imagespacemodifierinstance::operator delete(this, 0x30);
+        NiMemObject::operator delete(this, sizeof(*this));
     return this;
 }
 
@@ -371,34 +367,11 @@ ImageSpaceModifierInstance::ImageSpaceModifierInstance(float afStrength, float a
     fStartTime = afStartTime;
 }
 
-// Destructor that clears the node pointer reference by assigning null to it.
-// The shared NiObject destructor calls a different game entry point.
-// Retain this destructor layout until that shared base teardown is available.
-class NiNode;
-struct NiPtrNode
-{
-    NiPtrNode& operator=(NiNode*);
-    ~NiPtrNode();
-    NiNode* m_pObject;
-};
-struct FUN_00a5d3d0
-{
-    virtual void vfn_0();
-    ~FUN_00a5d3d0();
-    unsigned int m_uiRefCount;
-};
-struct FUN_005295c0 : public FUN_00a5d3d0
-{
-    bool m_bHasBeenApplied;
-    float fWaterLevelItem;
-    NiPtrNode m_spTargetObject;
-    ~FUN_005295c0();
-};
 // @fnv 0x005295c0
 // pdb: ImageSpaceModifierInstance::~ImageSpaceModifierInstance | ImageSpaceModifierInstance.obj | retail, call graph (shared callers), high
-FUN_005295c0::~FUN_005295c0()
+ImageSpaceModifierInstance::~ImageSpaceModifierInstance()
 {
-    m_spTargetObject = 0;
+    spTarget = nullptr;
 }
 
 struct InstanceDeleteFlags { unsigned int value; };
@@ -411,69 +384,59 @@ const char* const* __fastcall GetInstanceArg1Ptr(ImageSpaceModifierInstance*)
     return &g_011f36dc_arg1;
 }
 
-void* _delete(void*, unsigned int);
-
-// Calls Destruct on this instance and, when flags has bit 0 set, frees it with _delete; returns this.
+// Calls Destruct on this instance and, when flags has bit 0 set, frees it with the sized deallocator; returns this.
 // @fnv 0x00529630
 // pdb: ImageSpaceModifierInstance::`scalar deleting destructor' | ImageSpaceModifierInstance.obj | retail, vtable slot, high
 ImageSpaceModifierInstance* __fastcall DeleteImageSpaceModifierInstance(ImageSpaceModifierInstance* self, InstanceDeleteFlags flags)
 {
     self->ImageSpaceModifierInstance::~ImageSpaceModifierInstance();
     if (flags.value & 1)
-        _delete(self, 0x1c);
+        NiMemObject::operator delete(self, sizeof(*self));
     return self;
 }
 
 namespace fnv_0052a620 {
-extern "C" void _delete(void* p, unsigned int size);
 
 // Destroys the object's members and, when flags has bit 0 set, frees the 0x44-byte object; returns this.
 // @fnv 0x0052a620
 // pdb: ImageSpaceModifierInstanceDRB::`scalar deleting destructor' | ImageSpaceModifierInstance.obj | retail, vtable slot, high
 void* __fastcall DeleteImageSpaceModifierInstanceDRB(ImageSpaceModifierInstanceDRB* self, InstanceDeleteFlags flags)
 {
-    reinterpret_cast<ImageSpaceModifierInstanceDOF*>(self)->DestroyMembers();
+    self->ImageSpaceModifierInstanceDRB::~ImageSpaceModifierInstanceDRB();
     if (flags.value & 1)
-        fnv_0052a620::_delete(self, 0x44);
+        NiMemObject::operator delete(self, sizeof(*self));
     return self;
 }
 }  // namespace fnv_0052a620
 
 namespace fnv_0052a8f0 {
-extern "C" void* __cdecl _delete(void* ptr, unsigned int size);
 
-
-// Calls Destruct on the object, then frees it with _delete when flags has bit 0 set, and returns the object pointer.
+// Calls Destruct on the object, then frees it with the sized deallocator when flags has bit 0 set, and returns the object pointer.
 // @fnv 0x0052a8f0
 // pdb: ImageSpaceModifierInstanceTemp::`scalar deleting destructor' | ImageSpaceModifierInstance.obj | debug, vtable slot, medium
 void* __fastcall DeleteImageSpaceModifierInstanceTemp(ImageSpaceModifierInstanceTemp* self, InstanceDeleteFlags flags)
 {
     self->ImageSpaceModifierInstanceTemp::~ImageSpaceModifierInstanceTemp();
     if (flags.value & 1)
-        fnv_0052a8f0::_delete(self, 0x20);
+        NiMemObject::operator delete(self, sizeof(*self));
     return self;
 }
 }  // namespace fnv_0052a8f0
 
-struct DebugStringBuffer { char* value; };
-
-int _sprintf_s(char*, unsigned int, const char*, ...);
-// Writes the DOF distance, range and strength values into apBuffer with _sprintf_s.
 // @fnv 0x0052a240
 // pdb: ImageSpaceModifierInstanceDOF::PrintInfo | ImageSpaceModifierInstance.obj | retail, string-set bridge, high
 // pdb params: apBuffer
-void __fastcall FormatDofParams(ImageSpaceModifierInstanceDOF* self, DebugStringBuffer apBuffer)
+void ImageSpaceModifierInstanceDOF::PrintInfo(char* apBuffer)
 {
-    _sprintf_s(apBuffer.value, 0x800, "  DOF  Distance: %f  Range: %f  Str: %f", self->fDistance, self->fImpulseRadiusSquared, self->fStrength);
+    BSsprintf(apBuffer, 0x800, "  DOF  Distance: %f  Range: %f  Str: %f", fDistance, fImpulseRadiusSquared, fStrength);
 }
 
-int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
 // @fnv 0x0052a880
 // pdb: ImageSpaceModifierInstanceDRB::PrintInfo | ImageSpaceModifierInstance.obj | debug, unique string literal, high
 // pdb params: apBuffer
-void __fastcall WriteDepthRadialBlurLabel(ImageSpaceModifierInstanceDRB* self, DebugStringBuffer apBuffer)
+void ImageSpaceModifierInstanceDRB::PrintInfo(char* apBuffer)
 {
-    _sprintf_s(apBuffer.value, 0x800, "  Depth Radial Blur");
+    BSsprintf(apBuffer, 0x800, "  Depth Radial Blur");
 }
 
 // @fnv 0x00529ea0
@@ -482,14 +445,13 @@ bool TESImageSpaceModifier::GetAnimatable()
     return Data.m_bOverride;
 }
 
-int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
-extern const char str_0102d408[];
 // @fnv 0x0052a530
 // pdb: ImageSpaceModifierInstanceRB::PrintInfo | ImageSpaceModifierInstance.obj | retail, string-set bridge, high
 // pdb params: apBuffer
-void ImageSpaceModifierInstanceRB::vf38(char* apBuffer)
+void ImageSpaceModifierInstanceRB::PrintInfo(char* apBuffer)
 {
-    _sprintf_s(apBuffer, 0x800, str_0102d408, m_fRampUp, fStart, m_fRampDown, m_fRampDownStart, fStrength);
+    BSsprintf(apBuffer, 0x800, "  RB  Rampup: %f  Start: %f  Rampdown: %f  DownStart: %f  Str: %f",
+              m_fRampUp, fStart, m_fRampDown, m_fRampDownStart, fStrength);
 }
 
 // @fnv 0x00529490
@@ -544,7 +506,7 @@ ImageSpaceManager* BSShaderManager_GetImageSpaceManager(void);
 // @fnv 0x0052a330
 // pdb: ImageSpaceModifierInstanceRB::Apply | ImageSpaceModifierInstance.obj | retail, vtable slot, high
 // pdb locals: pmanager
-void ImageSpaceModifierInstanceRB::vf36()
+void ImageSpaceModifierInstanceRB::Apply()
 {
     if (fStrength > 0.0)
     {
@@ -582,7 +544,7 @@ ImageSpaceModifierInstanceForm* __cdecl ImageSpaceModifierInstanceForm_TriggerIf
     ImageSpaceModifierInstanceForm* pInstance = 0;
     if (apMod)
     {
-        BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* pIter = reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0());
+        BSSimpleList<NiPointer<ImageSpaceModifierInstance> >* pIter = g_TES->GetActiveImageSpaceModifierList();
         while (pIter)
         {
             ImageSpaceModifierInstance* pCurrent = pIter->GetItem();
@@ -597,7 +559,7 @@ ImageSpaceModifierInstanceForm* __cdecl ImageSpaceModifierInstanceForm_TriggerIf
         if (!bFound)
         {
             pInstance = new ImageSpaceModifierInstanceForm(apMod, DAT_0102d270, afStrength, apTarget);
-            reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0())->AddTail(pInstance);
+            g_TES->GetActiveImageSpaceModifierList()->AddTail(pInstance);
             if (apMod->GetIntroSound())
             {
                 ((BSAudio::GetSingleton()->*reinterpret_cast<SoundHandleByFormID>(static_cast<BSSoundHandle (BSAudio::*)(unsigned int, unsigned int, bool)>(&BSAudio::GetSoundHandleByFormID)))(
@@ -608,24 +570,18 @@ ImageSpaceModifierInstanceForm* __cdecl ImageSpaceModifierInstanceForm_TriggerIf
     return pInstance;
 }
 
-extern const char DAT_0102d288[];
-extern const char DAT_01020770[];
-extern const char str_0102d294[];
-extern const char str_0102d28c[];
-extern const char str_0102d274[];
-int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
 // @fnv 0x00529ec0
 // pdb: ImageSpaceModifierInstanceForm::PrintInfo | ImageSpaceModifierInstance.obj | retail, string-set bridge, high
 // pdb params: apBuffer
-void ImageSpaceModifierInstanceForm::FormatDebugString(char* apBuffer)
+void ImageSpaceModifierInstanceForm::PrintInfo(char* apBuffer)
 {
     if (pLastImageSpaceMod != 0)
     {
-        _sprintf_s(apBuffer, 0x800, "B %s %s", (pImageSpaceMod != 0) ? pImageSpaceMod->GetName() : "(NULL)", pLastImageSpaceMod->GetName());
+        BSsprintf(apBuffer, 0x800, "B %s %s", (pImageSpaceMod != 0) ? pImageSpaceMod->GetName() : "(NULL)", pLastImageSpaceMod->GetName());
     }
     else
     {
-        _sprintf_s(apBuffer, 0x800, "%s %s Str: %1.3f ", (bIsWeather != 0) ? DAT_0102d288 : DAT_01020770,
+        BSsprintf(apBuffer, 0x800, "%s %s Str: %1.3f ", (bIsWeather != 0) ? "W" : " ",
                    (pImageSpaceMod != 0) ? pImageSpaceMod->GetName() : "(NULL)", (double)fStrength);
     }
 }
@@ -654,22 +610,19 @@ ImageSpaceModifierInstance* __cdecl ImageSpaceModifierInstanceRB_Trigger(float a
 {
     ImageSpaceModifierInstanceRB* p = new ImageSpaceModifierInstanceRB(
         afStrength, DAT_0102d270, 0, afDuration, afRampup, afStart, afRampdown, afDownStart, aCenter);
-    reinterpret_cast<BSSimpleList<NiPointer<ImageSpaceModifierInstance> >*>(g_TES->FUN_0043b5d0())->AddTail(p);
+    g_TES->GetActiveImageSpaceModifierList()->AddTail(p);
     return p;
 }
 }  // namespace fnv_0052a440
 
-extern "C" void _operator_delete_sized(void* apMemory, unsigned int aSize);
-
-// Calls DestroyMembers, then frees this via _operator_delete_sized when aFlags has bit 0 set, and returns this.
 // @fnv 0x0052a300
 // pdb: ImageSpaceModifierInstanceRB::`scalar deleting destructor' | ImageSpaceModifierInstance.obj | retail, vtable slot, high
 void* __fastcall DeleteImageSpaceModifierInstanceRB(ImageSpaceModifierInstanceRB* self, InstanceDeleteFlags aFlags)
 {
-    reinterpret_cast<ImageSpaceModifierInstanceDOF*>(self)->DestroyMembers();
+    self->ImageSpaceModifierInstanceRB::~ImageSpaceModifierInstanceRB();
     if (aFlags.value & 1)
     {
-        _operator_delete_sized(self, 0x38);
+        NiMemObject::operator delete(self, sizeof(*self));
     }
     return self;
 }

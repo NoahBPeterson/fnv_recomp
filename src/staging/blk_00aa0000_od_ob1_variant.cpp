@@ -173,17 +173,6 @@ struct FUN_00aa4c40_class
 {
     void __thiscall BSCoreMessage_DisableContextMessages(int aWarningContext);
 };
-extern "C" void* DAT_010a2708;
-struct FUN_00aa4c60_class
-{
-    void* m_p;
-    void* BSCoreMessage_BSCoreMessage();
-};
-struct AbstractHeapLogger
-{
-    void ProcessState_00aa4ce0();
-};
-extern AbstractHeapLogger* DAT_011f6388;
 extern MemoryPool* DAT_011f67b8[];
 struct FUN_00aa6950_Class
 {
@@ -339,10 +328,6 @@ struct FUN_00aa4760_Class : public FUN_00aa4710_Class
     char CallBaseWithOffset(int a, unsigned char b, int c);
 };
 unsigned char __cdecl BSCoreMessage_IsWarningDisabled(char* aWarningContext);
-struct FUN_00aa4ca0_class
-{
-    void __thiscall ProcessState_00aa4ca0(unsigned int a, unsigned int b, float c, unsigned int d, unsigned int e);
-};
 struct FUN_00aa5fc0_Class
 {
     int __thiscall ClearFields();

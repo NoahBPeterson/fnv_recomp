@@ -42,13 +42,7 @@ struct DecalDataDeleter : public DecalData
     void* DeleteThis(int aiFlag);
 };
 
-// ModelLoader queue call (0x00443af0) on the global at 0x011c3b3c.
-// pdb: class ModelLoader, size 0x30 (here 0x1), 12 members
-struct ModelLoader
-{
-    void QueueTextureFile(BSFileEntry* apTextureFileEntry, int aePriority, QueuedFile* apParent);
-};
-extern ModelLoader* g_pModelLoader;
+#include "../../include/ModelLoader.h"
 
 // Bethesda memset (0x00403d30).
 void* FillBytes(void* apDst, int aiValue, unsigned int auSize);
@@ -76,16 +70,5 @@ struct TaskQueueInterface
     static void CopyStringToBuffer(char*, unsigned int, const char*);
 };
 int strcat_s(char*, unsigned int, const char*);
-bool CleanPath(const char*, char*, unsigned int);
-class FileNameHash;
-class FileNameHash
-{
-  public:
-    static void CreateDirectoryAndFileHashes(const char*, FileNameHash&, FileNameHash&);
-};
-// pdb: class ArchiveManager, size 0x1, 0 members
-struct ArchiveManager
-{
-    static BSFileEntry* FindFileEntry(ARCHIVE_TYPE_INDEX, FileNameHash&, FileNameHash&, const char*);
-};
+#include "../../include/BSArchiveLookup.h"
 #endif

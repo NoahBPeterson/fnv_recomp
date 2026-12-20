@@ -9,6 +9,7 @@ class NiQuatTransform;
 class NiQuaternion;
 class NiBoolInterpolator;
 class NiObjectNET;
+class NiAVObjectPalette;
 class NiPoint3;
 class NiInterpolator;
 class NiInterpolator : public NiObject
@@ -30,8 +31,8 @@ class NiInterpolator : public NiObject
     virtual void GetInterpolatorTimeRange(float& beginTime, float& endTime) const;
     virtual void SetActiveTimeRange(float startTime, float endTime);
     virtual NiInterpolator* CloneForTimeRange(float startTime, float endTime);
-    virtual bool IsPoseValue();
-    virtual bool IsTimeVarying();
+    virtual bool ResolveTargetObject(NiAVObjectPalette* pkPalette);
+    virtual bool SetUpDependencies();
     virtual bool AlwaysUpdate() const;
     virtual NiBoolInterpolator* IsNiBoolInterpolator() const;
     // base NiObject at +0x0, size 8

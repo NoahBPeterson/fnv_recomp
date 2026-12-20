@@ -1,3 +1,4 @@
+#include "../../include/NiStream.h"
 #include "../../include/GO.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiPoint3.h"

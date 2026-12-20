@@ -1,17 +1,31 @@
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../include/MEM_CONTEXT.h"
-#include "../../../include/TileWorkList.h"
+#include "../../../include/TES.h"
 #include "../../../include/AutoMemContext.h"
 #include "../../../include/BSStream.h"
-#include "../../../include/BSFaceGenNiNode.h"
+#include "../../../include/BSMultiBoundNode.h"
+#include "../../../include/BSMultiBound.h"
+#include "../../../include/BSMultiBoundShape.h"
+#include "../../../include/BGSTerrainChunkList.h"
+#include "../../../include/BSShaderProperty.h"
+#include "../../../include/NiAlphaProperty.h"
+#include "../../../include/NiGeometry.h"
+#include "../../../include/NiGeometryData.h"
+#include "../../../include/NiUpdateData.h"
+#include "../../../include/NiRenderer.h"
+#include "../../../include/BSShader.h"
+#include "../../../include/NiDX9ShaderDeclaration.h"
 #include "../../../include/TESObjectCELL.h"
 #include "../../../include/TESWorldSpace.h"
-#include "../../../include/BGSDistantObjectBlockLoadTask.h"
+#include "../../../include/BGSDistantObjectBlock.h"
+#include "../../../include/NiNode.h"
 
 
 // src/fallout_shared/distant terrain system/bgsdistantobjectblock.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/distant terrain system/bgsdistantobjectblock.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern "C" int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
+#include "../../bssystem/filefinder_filefinder_decls.h"
+#include <cstdio>
 
 void* __cdecl operator new(unsigned int size);
 void __cdecl operator delete(void* object);
@@ -25,71 +39,40 @@ void __cdecl operator delete(void* object);
 // pdb params: apOutput, apWorld, aiLevel, asCellX, asCellY
 void __cdecl BGSDistantObjectBlock_BuildStingerBlockFileNameHighPriority(char* apOutput, TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Stinger\\%s.Level%i.High.X%i.Y%i.NIF",
+    sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Stinger\\%s.Level%i.High.X%i.Y%i.NIF",
                apWorld->GetName(), apWorld->GetName(), aiLevel,
                asCellX, asCellY);
 }
 
-struct FUN_006f6070_shell
-{
-    unsigned char GetByteAtOffset35();
-};
-
 // @fnv 0x006f6070
-unsigned char FUN_006f6070_shell::GetByteAtOffset35()
+bool BGSDistantObjectBlock::IsHighPriority() const
 {
-    return ((unsigned char*)this)[0x23];
+    return highPriority;
 }
 
-struct FUN_006f6520_shell
-{
-    char GetByteAtOffset();
-};
+class PlayerCharacter;
+extern PlayerCharacter* g_thePlayer;
 
 // @fnv 0x006f6520
-char FUN_006f6520_shell::GetByteAtOffset()
+// The PC player flag selects the alternate object mesh, not the terrain mesh.
+bool PlayerUsesPostApocalypseLOD(const PlayerCharacter* player)
 {
-    return ((char*)this)[0xdf2];
+    return reinterpret_cast<const unsigned char*>(player)[0xdf2] != 0;
 }
 
-extern void __cdecl _Deallocate(void*);
-
-// Destroys the task, deallocates it if flags has bit 0 set, and returns this.
-// @fnv 0x006f6fb0
-// pdb: BGSDistantObjectBlockLoadTask::`scalar deleting destructor' | BGSDistantObjectBlock.obj | retail, vtable slot, high
-void* BGSDistantObjectBlockLoadTask::FUN_006f6fb0(unsigned int flags)
-{
-    this->BGSDistantObjectBlockLoadTask::~BGSDistantObjectBlockLoadTask();
-    if (flags & 1)
-        _Deallocate(this);
-    return this;
-}
-
-// If the byte at offset 0x50 is unset, sets it to 1 and calls FUN_00c3cb70 with the task state and owner; otherwise does nothing.
 // @fnv 0x006f71a0
-// pdb: BGSDistantObjectBlockLoadTask::Cancel | BGSDistantObjectBlock.obj | debug, vtable slot, medium
-// pdb params: aePreviousState, apTaskOwner
-void BGSDistantObjectBlockLoadTask::RunOnce(void* apTaskState, void* apTaskOwner)
+void BGSDistantObjectBlockLoadTask::Cancel(BS_TASK_STATE previous, void* taskOwner)
 {
     if (bCanceled)
-    {
-    }
-    else
-    {
-        bCanceled = 1;
-        this->QueuedFile_Cancel(apTaskState, apTaskOwner);
-    }
+        return;
+    bCanceled = 1;
+    QueuedFile::Cancel(previous, taskOwner);
 }
 
-struct FUN_006f73b0_shell
-{
-    void SetFlag();
-};
-
 // @fnv 0x006f73b0
-void FUN_006f73b0_shell::SetFlag()
+void BGSDistantObjectBlock::MarkHighPriorityFailed()
 {
-    ((char*)this)[0x24] = 1;
+    highPriorityFailed = true;
 }
 
 // Formats a landscape LOD block NIF path from the worldspace's stinger block file name, level and cell coordinates into apOutput.
@@ -99,7 +82,7 @@ void FUN_006f73b0_shell::SetFlag()
 // pdb params: apOutput, apWorld, aiLevel, asCellX, asCellY
 void BGSDistantObjectBlock_BuildBlockFileName(char* apOutput, TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Blocks\\%s.Level%i.X%i.Y%i.NIF",
+    sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Blocks\\%s.Level%i.X%i.Y%i.NIF",
                apWorld->GetName(), apWorld->GetName(), aiLevel,
                asCellX, asCellY);
 }
@@ -111,7 +94,7 @@ void BGSDistantObjectBlock_BuildBlockFileName(char* apOutput, TESWorldSpace* apW
 // pdb params: apOutput, apWorld, aiLevel, asCellX, asCellY
 void __cdecl BGSDistantObjectBlock_BuildBlockFileNameHighPriority(char* apOutput, TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Blocks\\%s.Level%i.High.X%i.Y%i.NIF",
+    sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Blocks\\%s.Level%i.High.X%i.Y%i.NIF",
                apWorld->GetName(), apWorld->GetName(), aiLevel,
                asCellX, asCellY);
 }
@@ -123,7 +106,7 @@ void __cdecl BGSDistantObjectBlock_BuildBlockFileNameHighPriority(char* apOutput
 // pdb params: apOutput, apWorld, aiLevel, asCellX, asCellY
 void __cdecl BGSDistantObjectBlock_BuildBlockFileNamePA(char* apOutput, TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Blocks\\%s.Level%i.X%i.Y%i.PostApocalypse.NIF",
+    sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Blocks\\%s.Level%i.X%i.Y%i.PostApocalypse.NIF",
                apWorld->GetName(), apWorld->GetName(), aiLevel,
                asCellX, asCellY);
 }
@@ -134,103 +117,60 @@ void __cdecl BGSDistantObjectBlock_BuildBlockFileNamePA(char* apOutput, TESWorld
 // pdb params: apOutput, apWorld
 void __cdecl BGSDistantObjectBlock_BuildBlockNormalTextureFileName(char* apOutput, TESWorldSpace* apWorld)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Textures\\Landscape\\LOD\\%s\\Blocks\\%s.Buildings_n.dds",
+    sprintf_s(apOutput, 0x104, "Data\\Textures\\Landscape\\LOD\\%s\\Blocks\\%s.Buildings_n.dds",
                apWorld->GetName(), apWorld->GetName());
 }
 
-struct Flt
-{
-    operator unsigned int();
-};
-
-struct FUN_006f5800_shell
-{
-    unsigned int __thiscall GetSelectedValue(bool abFlag);
-};
-
-// Returns the value at offset 0x10 when abFlag is set, otherwise the value at offset 8.
 // @fnv 0x006f5800
-// pdb: BGSDistantObjectBlock::GetNode | BGSDistantObjectBlock.obj | debug, call graph, low
-// pdb params: abStingerVersion
-unsigned int __thiscall FUN_006f5800_shell::GetSelectedValue(bool abFlag)
+NiAVObject* BGSDistantObjectBlock::GetNode(bool stingerVersion)
 {
-    Flt* pFlt = abFlag ? (Flt*)((char*)this + 0x10) : (Flt*)((char*)this + 8);
-    return *pFlt;
+    return stingerVersion ? stinger.m_pObject : node.m_pObject;
 }
 
-// placeholder declarations
-
-// pdb: class Model, size 0x10 (here 0x1), 4 members
-struct Model
+// PC 6629F0 -> 43B230 -> 528820 assumes a non-null LOD root here is a
+// multi-bound node with a bound and shape. This is not true of arbitrary
+// NiStream nodes, so don't use this on unprepared stream output.
+static void ClearDistantCullResult(NiAVObject* object)
 {
-    NiNode* GetObject3D(void);
-};
-struct FUN_00528820_shell
-{
-    void ClearField(void);
-};
-
-
-struct GlobalObject2_0096a2d0
-{
-    TESObjectCELL** __thiscall _ref_006815c0();
-    GlobalObject2_0096a2d0* __thiscall _ref_00726070();
-};
-extern GlobalObject2_0096a2d0 g_011d8524;
-
-// @fnv 0x006f5840
-// src: COMMUNITY 0x006f5840
-// pdb: BGSDistantObjectBlock::EnableBlockVisibility | BGSDistantObjectBlock.obj | debug, object-file run extension, low
-// pdb locals: pkList, item, pmesh
-void __cdecl BGSDistantObjectBlock_ResetCullResults(void)
-{
-    GlobalObject2_0096a2d0* pEntry = &g_011d8524;
-    while (pEntry)
+    if (object)
     {
-        TESObjectCELL* cell = *pEntry->_ref_006815c0();
-        if (cell && !cell->GetField24())
-        {
-            NiNode* obj = cell->GetSelectedValue(0);
-            if (obj)
-            {
-                ((FUN_00528820_shell*)((Model*)((BSFaceGenNiNode*)obj)->BSFaceGenNiNode::GetAnimationData())->GetObject3D())->ClearField();
-            }
-            obj = cell->GetSelectedValue(1);
-            if (obj)
-            {
-                ((FUN_00528820_shell*)((Model*)((BSFaceGenNiNode*)obj)->BSFaceGenNiNode::GetAnimationData())->GetObject3D())->ClearField();
-            }
-        }
-        pEntry = pEntry->_ref_00726070();
+        BSMultiBound* bound = static_cast<BSMultiBoundNode*>(object)->spMultiBound;
+        bound->GetShape()->flags = 0;
     }
 }
 
-namespace fnv_006f6090 {
-struct SoundListView
-{
-    void __thiscall AddTail(char* const&);
-};
+#ifndef _WIN64
+static_assert(sizeof(BGSDistantObjectBlock) == 0x2c, "LOD block storage");
+static_assert(offsetof(BGSDistantObjectBlock, node) == 8, "LOD node");
+static_assert(offsetof(BGSDistantObjectBlock, stinger) == 0x10, "LOD stinger");
+static_assert(offsetof(BGSDistantObjectBlock, flag21) == 0x21, "LOD attachment");
+static_assert(offsetof(BGSDistantObjectBlock, flag22) == 0x22, "LOD preparation");
+static_assert(offsetof(BGSDistantObjectBlock, highPriorityFailed) == 0x24, "LOD failure");
+static_assert(offsetof(BSMultiBoundNode, spMultiBound) == 0xac, "LOD node bound");
+static_assert(offsetof(BSMultiBound, spShape) == 0xc, "LOD bound shape");
+static_assert(offsetof(BSMultiBoundShape, flags) == 8, "LOD shape cull result");
+#endif
 
-struct GlobalObject2_0096a2d0
+// @fnv 0x006f5840
+void BGSDistantObjectBlock::ResetCullResults()
 {
-    void __thiscall AddTail(char* const&);
-};
-
-extern GlobalObject2_0096a2d0 g_011d8524;
-
-struct FUN_006f6090_shell
-{
-    void AddSelfToGlobalList();
-};
-
-// Adds the this pointer to the global list g_011d8524.
-// @fnv 0x006f6090
-void FUN_006f6090_shell::AddSelfToGlobalList()
-{
-    char* p = (char*)this;
-    g_011d8524.AddTail(p);
+    for (auto* entry = &g_011d8524; entry; entry = entry->GetNext())
+    {
+        auto* block = entry->GetItem();
+        if (block && !block->highPriorityFailed)
+        {
+            ClearDistantCullResult(block->GetNode(false));
+            ClearDistantCullResult(block->GetNode(true));
+        }
+    }
 }
-}  // namespace fnv_006f6090
+
+// @fnv 0x006f6090
+void BGSDistantObjectBlock::AddSelfToGlobalList()
+{
+    auto* block = this;
+    g_011d8524.AddTail(block);
+}
 
 // Formats a landscape LOD stinger NIF path from the worldspace's stinger block file name, level and cell coordinates into apOutput.
 // @fnv 0x006f56e0
@@ -239,7 +179,7 @@ void FUN_006f6090_shell::AddSelfToGlobalList()
 // pdb params: apOutput, apWorld, aiLevel, asCellX, asCellY
 void BGSDistantObjectBlock_BuildStingerBlockFileName(char* apOutput, TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Stinger\\%s.Level%i.X%i.Y%i.NIF",
+    sprintf_s(apOutput, 0x104, "Data\\Meshes\\Landscape\\LOD\\%s\\Stinger\\%s.Level%i.X%i.Y%i.NIF",
                apWorld->GetName(), apWorld->GetName(), aiLevel,
                asCellX, asCellY);
 }
@@ -251,382 +191,142 @@ void BGSDistantObjectBlock_BuildStingerBlockFileName(char* apOutput, TESWorldSpa
 // pdb params: apOutput, apWorld
 void __cdecl BGSDistantObjectBlock_BuildBlockDiffuseTextureFileName(char* apOutput, TESWorldSpace* apWorld)
 {
-    _sprintf_s(apOutput, 0x104, "Data\\Textures\\Landscape\\LOD\\%s\\Blocks\\%s.Buildings.dds",
+    sprintf_s(apOutput, 0x104, "Data\\Textures\\Landscape\\LOD\\%s\\Blocks\\%s.Buildings.dds",
                apWorld->GetName(), apWorld->GetName());
 }
 
-struct FUN_006f60c0_shell
-{
-    bool IsInCellList();
-    void RunLoop();
-};
-struct _Ref905330_shell
-{
-    void _ref_00905330(FUN_006f60c0_shell* const&);
-};
-// Repeatedly calls IsInCellList and, while it returns true, passes this to _ref_00905330 via g_011d8524.
 // @fnv 0x006f60c0
-void FUN_006f60c0_shell::RunLoop()
+void BGSDistantObjectBlock::RemoveFromGlobalList()
 {
-    while (IsInCellList())
-    {
-        ((_Ref905330_shell*)&g_011d8524)->_ref_00905330(this);
-    }
+    // Remove only unlinks one instance, but the PC checks for more.
+    while (IsInGlobalList())
+        g_011d8524.Remove(this);
 }
 
-struct FUN_006f6100_shell
-{
-    bool __thiscall IsInCellList();
-};
-// Walks the g_011d8524 list and returns true if this object is found among the cells it references.
 // @fnv 0x006f6100
-bool __thiscall FUN_006f6100_shell::IsInCellList()
+bool BGSDistantObjectBlock::IsInGlobalList()
 {
-    GlobalObject2_0096a2d0* iter = &g_011d8524;
-    while (iter)
-    {
-        TESObjectCELL* cell = *iter->_ref_006815c0();
-        if (cell && (FUN_006f6100_shell*)cell == this)
+    for (auto* entry = &g_011d8524; entry; entry = entry->GetNext())
+        if (entry->GetItem() == this)
             return true;
-        iter = iter->_ref_00726070();
-    }
     return false;
 }
 
-int __cdecl _sprintf_s(char*, unsigned int, const char*, ...);
-
-// Formats the block's X, Y and level into apDescription with _sprintf_s and returns true.
+// Formats the block's X, Y and level into apDescription with sprintf_s and returns true.
 // @fnv 0x006f74b0
 // pdb: BGSDistantObjectBlockLoadTask::GetDescription | BGSDistantObjectBlock.obj | retail, string-set bridge, high
 // pdb params: apDescription, aiBufferSize
 bool BGSDistantObjectBlockLoadTask::GetDescription(char* apDescription, unsigned int aiBufferSize)
 {
-    _sprintf_s(apDescription, aiBufferSize, "Object LOD Task for block ( %i, %i ) at level ( %i )", iX, iY, iLevel);
+    sprintf_s(apDescription, aiBufferSize, "Object LOD Task for block ( %i, %i ) at level ( %i )", iX, iY, iLevel);
     return true;
 }
 
-struct LodObject;
+extern TES* g_TES;
 
-struct LodNode
-{
-    unsigned int GetArrayCount();
-    LodObject* GetAt(unsigned int i);
-};
-
-struct LodObject
-{
-    virtual void unk00();
-    virtual void unk04();
-    virtual void unk08();
-    virtual LodNode* IsSceneNode();
-    void SetAppCulled(bool bAppCulled);
-};
-
-// Recursively sets the app-culled flag on obj and all child LodObjects to the inverse of bShow.
 // @fnv 0x006f58e0
-// pdb: BGSDistantObjectBlock::EnableStingerRenderAll | BGSDistantObjectBlock.obj | debug, object-file run extension, low
-// pdb params: apGeom, abEnable
-// pdb locals: pNode, child_iter
-void __cdecl SetObjectVisible(LodObject* obj, bool bShow)
+void BGSDistantObjectBlock::EnableStingerRenderAll(NiAVObject* object, bool show)
 {
-    if (obj)
-        obj->SetAppCulled(!bShow);
-    if (obj->IsSceneNode())
+    if (object)
+        object->SetAppCulled(!show);
+    if (object->IsSceneNode())
     {
-        LodNode* node = obj->IsSceneNode();
-        for (unsigned int i = 0; i < node->GetArrayCount(); i++)
-            SetObjectVisible(node->GetAt(i), bShow);
+        auto* node = object->IsSceneNode();
+        for (unsigned int i = 0; i < node->NiNode_GetChildCount(); ++i)
+            EnableStingerRenderAll(node->NiNode_GetAtChecked(i), show);
     }
 }
 
-namespace fnv_006f5970 {
-struct LodPoint3
-{
-    float x;
-    float y;
-    float z;
-};
-
-struct LodCell
-{
-    unsigned char PathingRequestCover_GetSortDistanceFromTarget();
-};
-
-struct LodWorld
-{
-    LodCell* GetCellFromWorldCoord(const LodPoint3& pos);
-};
-
-struct LodTES
-{
-    LodWorld* FUN_004fd3e0();
-    bool FUN_004511e0(LodCell* cell, int unk);
-};
-extern LodTES* g_LodTES;
-
-struct LodObject;
-
-struct LodNode
-{
-    unsigned int GetArrayCount();
-    LodObject* GetAt(unsigned int i);
-};
-
-struct LodObject
-{
-    virtual void unk00();
-    virtual void unk04();
-    virtual void unk08();
-    virtual LodNode* IsSceneNode();
-    const LodPoint3& GetWorldTranslate();
-};
-
-void __cdecl SetObjectVisible(LodObject* obj, int flag);
-
-struct LodVisitor
-{
-    void UpdateLodVisibility(LodObject* obj, int a, unsigned short b, unsigned short c);
-};
-
-// Recursively walks the object's children, or for a leaf finds the cell at its world position and sets its visibility flag based on the cell check.
 // @fnv 0x006f5970
-// pdb: BGSDistantObjectBlock::UpdateStingerVisibility | BGSDistantObjectBlock.obj | debug, object-file run extension, low
-// pdb params: apGeomNode, aiLODLevel, aiBaseCellx, aiBaseCelly
-// pdb locals: pNode, child_iter, pGeom, vGeom, pCell
-void LodVisitor::UpdateLodVisibility(LodObject* obj, int a, unsigned short b, unsigned short c)
+void BGSDistantObjectBlock::UpdateStingerVisibility(NiAVObject* object, int level, unsigned short x, unsigned short y)
 {
-    if (obj->IsSceneNode())
+    if (object->IsSceneNode())
     {
-        LodNode* node = obj->IsSceneNode();
-        for (unsigned int i = 0; i < node->GetArrayCount(); i++)
-        {
-            LodObject* child = node->GetAt(i);
-            if (child)
-                UpdateLodVisibility(child, a, b, c);
-        }
+        auto* node = object->IsSceneNode();
+        for (unsigned int i = 0; i < node->NiNode_GetChildCount(); ++i)
+            if (auto* child = node->NiNode_GetAtChecked(i))
+                UpdateStingerVisibility(child, level, x, y);
     }
     else
     {
-        LodPoint3 pos = obj->GetWorldTranslate();
-        LodCell* cell = g_LodTES->FUN_004fd3e0()->GetCellFromWorldCoord(pos);
-        if (g_LodTES->FUN_004511e0(cell, 1) && cell->PathingRequestCover_GetSortDistanceFromTarget())
-            SetObjectVisible(obj, 0);
-        else
-            SetObjectVisible(obj, 1);
+        const NiPoint3 position = object->m_kWorld.m_Translate;
+        auto* cell = g_TES->pWorldSpace->GetCellFromWorldCoord(position);
+        EnableStingerRenderAll(object, !(g_TES->IsCellBuffered(cell, true) && cell->GetLODFadeState()));
     }
 }
-}  // namespace fnv_006f5970
-
-struct SceneNode
-{
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual TileWorkList* GetChildren();
-
-    void FUN_00450f90(int aiFlag);
-};
-
-struct NodeVisitor
-{
-    void VisitNodeTree(SceneNode* apNode);
-};
 
 // @fnv 0x006f5a70
-// pdb: BGSDistantObjectBlock::EnableAllStingerVisibility | BGSDistantObjectBlock.obj | debug, object-file run extension, low
-// pdb params: apGeomNode
-// pdb locals: pNode, child_iter
-void NodeVisitor::VisitNodeTree(SceneNode* apNode)
+void BGSDistantObjectBlock::EnableAllStingerVisibility(NiAVObject* object)
 {
-    if (apNode != 0)
-        apNode->FUN_00450f90(0);
-
-    if (apNode->GetChildren() != 0)
+    if (object)
+        object->SetAppCulled(false);
+    if (object->IsSceneNode())
     {
-        TileWorkList* pList = apNode->GetChildren();
-        for (unsigned int uiIndex = 0; uiIndex < pList->NiNode_GetChildCount(); uiIndex++)
-            VisitNodeTree(pList->NiNode_GetAtChecked(uiIndex));
+        auto* node = object->IsSceneNode();
+        for (unsigned int i = 0; i < node->NiNode_GetChildCount(); ++i)
+            EnableAllStingerVisibility(node->NiNode_GetAtChecked(i));
     }
 }
 
-struct Scene
-{
-};
-struct Node
-{
-    virtual void method0();
-    virtual void method1();
-    virtual void method2();
-    virtual void method3();
-    virtual void method4();
-    virtual void method5();
-    virtual void method6();
-    virtual void method7();
-    virtual void method8();
-    virtual void method9();
-    virtual void method10();
-    virtual void method11();
-    virtual void method12();
-    virtual void method13();
-    virtual void method14();
-    virtual void method15();
-    virtual void method16();
-    virtual void method17();
-    virtual void method18();
-    virtual void method19();
-    virtual void method20();
-    virtual void method21();
-    virtual void method22();
-    virtual void method23();
-    virtual void method24();
-    virtual void method25();
-    virtual void method26();
-    virtual void method27();
-    virtual void method28();
-    virtual void method29();
-    virtual void method30();
-    virtual void method31();
-    virtual void method32();
-    virtual void method33();
-    virtual void method34();
-    virtual void method35();
-    virtual void method36();
-    virtual void method37();
-    virtual void method38();
-    virtual void method39();
-    virtual void method40();
-    virtual void method41();
-    virtual void method42();
-    virtual void method43();
-    virtual void method44();
-    virtual void method45();
-    virtual void method46();
-    virtual void method47();
-    virtual void method48();
-    virtual void method49();
-    virtual void method50();
-    virtual void method51();
-    virtual void method52();
-    virtual void method53();
-    virtual void method54();
-    virtual void method55();
-    virtual void method56();
-    virtual void method57();
-    virtual void Detach(Scene*);
-};
-struct Parent
-{
-    Node* BGSTerrainManager_GetLODObjectRoot();
-};
-struct ParentRef
-{
-    Parent* value;
-    Parent* Modelloader_GetReferencedThis();
-};
-struct SceneRef
-{
-    Scene* value;
-    Scene* Modelloader_GetReferencedThis();
-    void FUN_0066b0d0(Scene*);
-};
-struct TaskRef
-{
-    void* value;
-    void AssignTaskReference(void*);
-};
-extern int DAT_011d8510;
-struct Block
-{
-    ParentRef* parent;
-    SceneRef first, second, third, fourth, fifth;
-    TaskRef mainTask, secondaryTask;
-    int unk20;
-    bool active;
-    void RunLoop();
-    void BGSDistantObjectBlock_Detach();
-};
-// Calls RunLoop, decrements DAT_011d8510 if scenes are set, detaches them from the parent node, clears the scene and task refs, and sets active to false.
+int DAT_011d8510 = 0;
+int DAT_011d8514 = 0;
+
 // @fnv 0x006f5af0
-// src: COMMUNITY 0x006f5af0
-// pdb: BGSDistantObjectBlock::Detach | BGSDistantObjectBlock.obj | retail, upstream name already matches, high
-void Block::BGSDistantObjectBlock_Detach()
+void BGSDistantObjectBlock::Detach()
 {
-    RunLoop();
-    if (second.Modelloader_GetReferencedThis() || first.Modelloader_GetReferencedThis() || fourth.Modelloader_GetReferencedThis())
+    RemoveFromGlobalList();
+    if (node.m_pObject || mesh.m_pObject || stinger.m_pObject)
         --DAT_011d8510;
-    if (second.Modelloader_GetReferencedThis() || first.Modelloader_GetReferencedThis())
+    if (node.m_pObject || mesh.m_pObject)
     {
-        parent->Modelloader_GetReferencedThis()->BGSTerrainManager_GetLODObjectRoot()->Detach(second.Modelloader_GetReferencedThis());
-        parent->Modelloader_GetReferencedThis()->BGSTerrainManager_GetLODObjectRoot()->Detach(first.Modelloader_GetReferencedThis());
-        parent->Modelloader_GetReferencedThis()->BGSTerrainManager_GetLODObjectRoot()->Detach(third.Modelloader_GetReferencedThis());
-        second.FUN_0066b0d0(0);
-        first.FUN_0066b0d0(0);
-        third.FUN_0066b0d0(0);
-        mainTask.AssignTaskReference(0);
+        owner->pManager->GetLODObjectRoot()->RemoveObject(node.m_pObject);
+        owner->pManager->GetLODObjectRoot()->RemoveObject(mesh.m_pObject);
+        owner->pManager->GetLODObjectRoot()->RemoveObject(previousMesh.m_pObject);
+        node = nullptr;
+        mesh = nullptr;
+        previousMesh = nullptr;
+        primaryTask = nullptr;
     }
-    if (fourth.Modelloader_GetReferencedThis())
+    if (stinger.m_pObject)
     {
-        parent->Modelloader_GetReferencedThis()->BGSTerrainManager_GetLODObjectRoot()->Detach(fourth.Modelloader_GetReferencedThis());
-        fourth.FUN_0066b0d0(0);
-        fifth.FUN_0066b0d0(0);
-        secondaryTask.AssignTaskReference(0);
+        owner->pManager->GetLODObjectRoot()->RemoveObject(stinger.m_pObject);
+        stinger = nullptr;
+        previousStinger = nullptr;
+        stingerTask = nullptr;
     }
-    active = false;
+    highPriorityFailed = false;
 }
 
-struct TargetObject
+template <class Task>
+static void PublishDistantObjects(BGSDistantObjectBlock& block, NiPointer<Task>& primaryTask,
+                                  NiPointer<Task>& stingerTask, bool update)
 {
-    bool BSTask_int64_GetTaskFinished();
-    void AssignValue(void* destination);
-    void BGSDistantObjectBlockLoadTask_GetWaterGeometry(void* destination);
-};
-struct SmartRef
-{
-    void* value;
-    TargetObject* Modelloader_GetReferencedThis();
-    void AssignTaskReference(int value);
-};
-struct Owner
-{
-    int unk00;
-    void* firstDestination;
-    void* secondDestination;
-    int unk0c;
-    void* thirdDestination;
-    int unk14;
-    SmartRef firstReference;
-    SmartRef secondReference;
-    bool completed;
-    void UpdateReferences(bool update);
-};
+    // PC 00449110 tests >= 4, including canceled tasks.
+    if (primaryTask.m_pObject && primaryTask->eState >= BS_TASK_STATE_FINISHED)
+    {
+        if (update)
+        {
+            block.mesh = primaryTask->spMesh;
+            block.node = primaryTask->spNode;
+        }
+        primaryTask = nullptr;
+        if (!stingerTask.m_pObject)
+            block.completed = true;
+    }
+    if (stingerTask.m_pObject && stingerTask->eState >= BS_TASK_STATE_FINISHED)
+    {
+        if (update)
+            block.stinger = stingerTask->spNode;
+        stingerTask = nullptr;
+        if (!primaryTask.m_pObject)
+            block.completed = true;
+    }
+}
+
 // @fnv 0x006f6150
-void Owner::UpdateReferences(bool update)
+void BGSDistantObjectBlock::UpdateReferences(bool update)
 {
-    if (firstReference.Modelloader_GetReferencedThis() != 0)
-    {
-        if (firstReference.Modelloader_GetReferencedThis()->BSTask_int64_GetTaskFinished())
-        {
-            if (update)
-            {
-                firstReference.Modelloader_GetReferencedThis()->AssignValue(&firstDestination);
-                firstReference.Modelloader_GetReferencedThis()->BGSDistantObjectBlockLoadTask_GetWaterGeometry(&secondDestination);
-            }
-            firstReference.AssignTaskReference(0);
-            if (secondReference.Modelloader_GetReferencedThis() == 0)
-                completed = true;
-        }
-    }
-    if (secondReference.Modelloader_GetReferencedThis() != 0)
-    {
-        if (secondReference.Modelloader_GetReferencedThis()->BSTask_int64_GetTaskFinished())
-        {
-            if (update)
-                secondReference.Modelloader_GetReferencedThis()->BGSDistantObjectBlockLoadTask_GetWaterGeometry(&thirdDestination);
-            secondReference.AssignTaskReference(0);
-            if (firstReference.Modelloader_GetReferencedThis() == 0)
-                completed = true;
-        }
-    }
+    PublishDistantObjects(*this, primaryTask, stingerTask, update);
 }
 
 // Clears the loaded node references before destroying the queued file entry.
@@ -638,314 +338,84 @@ BGSDistantObjectBlockLoadTask::~BGSDistantObjectBlockLoadTask()
     spNode = 0;
 }
 
-namespace fnv_006f71e0 {
-
-struct Node
+static void RetainDistantObjects(NiStream& stream, NiPointer<NiAVObject>& mesh, NiPointer<NiAVObject>& parent)
 {
-    virtual void v00();
-    virtual void v04();
-    virtual void v08();
-    virtual Node* AsNode();
-    Node* NiNode_GetAtChecked(unsigned int);
-};
-
-int __cdecl FUN_00456a20(const char*, int, int, int);
-struct BlockTask
-{
-    unsigned char GetByteAtOffset35();
-    void SetFlag();
-};
-}  // namespace fnv_006f71e0
+    NiAVObject* root = stream.GetObjectAt(0);
+    if (NiNode* node = root->IsSceneNode())
+    {
+        parent = root;
+        mesh = node->NiNode_GetAtChecked(0u);
+    }
+    else
+        mesh = root;
+}
 
 // Preserve the original stack protection for the stream object.
 #pragma strict_gs_check(on)
 // @fnv 0x006f71e0
 // pdb: BGSDistantObjectBlockLoadTask::Run | BGSDistantObjectBlock.obj | retail, vtable slot, high
 // pdb locals: pfile, iload, tempMemContext, stream, pobj
-void BGSDistantObjectBlockLoadTask::LoadDistantObjectBlock()
+void BGSDistantObjectBlockLoadTask::Run()
 {
     AutoMemContext mode(
         (MEM_CONTEXT)MEM_CONTEXT_MEM_CONTEXT_LODBUILDINGS, true,
         "D:\\_Fallout3\\Platforms\\Common\\Code\\Fallout Shared\\Distant Terrain System\\BGSDistantObjectBlock.cpp",
         922);
-    int memory = (int)GetFile(0, 1);
-    int canLoad = 1;
-    if (memory == 0 && !fnv_006f71e0::FUN_00456a20(GetFileName(), 0, 6, 1))
-        canLoad = 0;
+    BSFile* file = GetFile(0, 1);
+    const bool canLoad = file || FileFinder::Exist(GetFileName(), nullptr, 6, 1) != FileFinder::NOTFOUND;
     BSStream stream;
-    // Preserve the recovered call's extra argument without duplicating QueuedFileEntry.
-    if (canLoad && stream.BSStream_Load(
-            (this->*reinterpret_cast<char* (QueuedFileEntry::*)(int)>(&QueuedFileEntry::GetFileName))(memory)))
-    {
-        fnv_006f71e0::Node* node = (fnv_006f71e0::Node*)stream.NiStream_GetObjectAt(0);
-        if (node->AsNode())
-        {
-            spNode = (NiAVObject*)stream.NiStream_GetObjectAt(0);
-            spMesh = (NiAVObject*)((fnv_006f71e0::Node*)(NiAVObject*)spNode)->NiNode_GetAtChecked(0);
-        }
-        else
-        {
-            spMesh = (NiAVObject*)stream.NiStream_GetObjectAt(0);
-        }
-    }
-    else
-    {
-        if (((fnv_006f71e0::BlockTask*)pBlock)->GetByteAtOffset35())
-            ((fnv_006f71e0::BlockTask*)pBlock)->SetFlag();
-    }
+    // The two-argument overload consumes the file even if parsing fails.
+    if (canLoad && stream.BSStream_Load(GetFileName(), file))
+        RetainDistantObjects(stream, spMesh, spNode);
+    else if (pBlock->IsHighPriority())
+        pBlock->MarkHighPriorityFailed();
 }
 #pragma strict_gs_check(off)
 
 
-struct VObj
-{
-    virtual void V00()
-    {}
-    virtual void V01()
-    {}
-    virtual void V02()
-    {}
-    virtual void V03()
-    {}
-    virtual void V04()
-    {}
-    virtual void V05()
-    {}
-    virtual void V06()
-    {}
-    virtual void V07()
-    {}
-    virtual void V08()
-    {}
-    virtual void V09()
-    {}
-    virtual void V10()
-    {}
-    virtual void V11()
-    {}
-    virtual void V12()
-    {}
-    virtual void V13()
-    {}
-    virtual void V14()
-    {}
-    virtual void V15()
-    {}
-    virtual void V16()
-    {}
-    virtual void V17()
-    {}
-    virtual void V18()
-    {}
-    virtual void V19()
-    {}
-    virtual void V20()
-    {}
-    virtual void V21()
-    {}
-    virtual void V22()
-    {}
-    virtual void V23()
-    {}
-    virtual void V24()
-    {}
-    virtual void V25()
-    {}
-    virtual void V26()
-    {}
-    virtual void V27()
-    {}
-    virtual void V28()
-    {}
-    virtual void V29()
-    {}
-    virtual void V30()
-    {}
-    virtual void V31()
-    {}
-    virtual void V32()
-    {}
-    virtual void V33()
-    {}
-    virtual void V34()
-    {}
-    virtual void V35()
-    {}
-    virtual void V36()
-    {}
-    virtual void V37()
-    {}
-    virtual void V38()
-    {}
-    virtual void V39()
-    {}
-    virtual void V40()
-    {}
-    virtual void V41()
-    {}
-    virtual void V42()
-    {}
-    virtual void V43()
-    {}
-    virtual void V44()
-    {}
-    virtual void V45()
-    {}
-    virtual void V46()
-    {}
-    virtual void V47()
-    {}
-    virtual void V48()
-    {}
-    virtual void V49()
-    {}
-    virtual void V50()
-    {}
-    virtual void V51()
-    {}
-    virtual void V52()
-    {}
-    virtual void V53()
-    {}
-    virtual void V54()
-    {}
-    virtual void V55(void* p, int b)
-    {}
-    virtual void V56()
-    {}
-    virtual void V57()
-    {}
-    virtual void V58(void* p)
-    {}
-};
-
-struct C_00559450
-{
-    C_00559450* Modelloader_GetReferencedThis();
-};
-struct C_004ea9c0
-{
-    VObj* BGSTerrainManager_GetLODObjectRoot();
-};
-struct C_009611e0
-{
-    void* NiAVObject_GetParent();
-};
-struct C_0066b0d0
-{
-    void FUN_0066b0d0(unsigned int v);
-};
-struct C_006f6090
-{
-    void AddSelfToGlobalList();
-};
-struct C_006f66e0
-{
-    void UpdateMenuNodes();
-};
-
-extern int DAT_011d8510;
-extern int DAT_011d8514;
-
-struct FUN_006f5ca0_cls
-{
-    unsigned int unk00;
-    unsigned int m_04;
-    unsigned int m_08;
-    unsigned int m_0c;
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int unk18;
-    unsigned int unk1C;
-    unsigned char unk20;
-    unsigned char m_21;
-    void BGSDistantObjectBlock_Attach();
-};
-
 // @fnv 0x006f5ca0
-// src: COMMUNITY 0x006f5ca0
-// pdb: BGSDistantObjectBlock::Attach | BGSDistantObjectBlock.obj | retail, upstream name already matches, high
-void FUN_006f5ca0_cls::BGSDistantObjectBlock_Attach()
+void BGSDistantObjectBlock::Attach()
 {
-    if (((C_00559450*)&m_04)->Modelloader_GetReferencedThis() == 0 && ((C_00559450*)&m_10)->Modelloader_GetReferencedThis() == 0)
+    if ((!mesh.m_pObject && !stinger.m_pObject) || flag21)
         return;
-    if (m_21 == 0)
+
+    RemoveFromGlobalList();
+    if (previousMesh.m_pObject)
     {
-        ((FUN_006f60c0_shell*)this)->RunLoop();
-        if (((C_00559450*)&m_0c)->Modelloader_GetReferencedThis() != 0)
+        if (node.m_pObject)
         {
-            if (((C_00559450*)&m_08)->Modelloader_GetReferencedThis() != 0)
-            {
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V58(((C_009611e0*)((C_00559450*)&m_0c)->Modelloader_GetReferencedThis())->NiAVObject_GetParent());
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V55(((C_00559450*)&m_08)->Modelloader_GetReferencedThis(), 1);
-            }
-            else
-            {
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V58(((C_00559450*)&m_0c)->Modelloader_GetReferencedThis());
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V55(((C_00559450*)&m_04)->Modelloader_GetReferencedThis(), 1);
-            }
+            owner->pManager->GetLODObjectRoot()->RemoveObject(previousMesh.m_pObject->m_pkParent);
+            owner->pManager->GetLODObjectRoot()->AttachChildInAvailableSlot(node.m_pObject, true);
         }
         else
         {
-            if (((C_00559450*)&m_08)->Modelloader_GetReferencedThis() != 0)
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V55(((C_00559450*)&m_08)->Modelloader_GetReferencedThis(), 1);
-            else if (((C_00559450*)&m_04)->Modelloader_GetReferencedThis() != 0)
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V55(((C_00559450*)&m_04)->Modelloader_GetReferencedThis(), 1);
+            owner->pManager->GetLODObjectRoot()->RemoveObject(previousMesh.m_pObject);
+            owner->pManager->GetLODObjectRoot()->AttachChildInAvailableSlot(mesh.m_pObject, true);
         }
-        if (((C_00559450*)&m_14)->Modelloader_GetReferencedThis() != 0)
-        {
-            if (((C_00559450*)&m_10)->Modelloader_GetReferencedThis() != 0)
-            {
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V58(((C_00559450*)&m_14)->Modelloader_GetReferencedThis());
-                ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                    ->BGSTerrainManager_GetLODObjectRoot()
-                    ->V55(((C_00559450*)&m_10)->Modelloader_GetReferencedThis(), 1);
-            }
-        }
-        else if (((C_00559450*)&m_10)->Modelloader_GetReferencedThis() != 0)
-        {
-            ((C_004ea9c0*)((C_00559450*)this)->Modelloader_GetReferencedThis()->Modelloader_GetReferencedThis())
-                ->BGSTerrainManager_GetLODObjectRoot()
-                ->V55(((C_00559450*)&m_10)->Modelloader_GetReferencedThis(), 1);
-        }
-        if (((FUN_006f6070_shell*)this)->GetByteAtOffset35())
-        {
-            if (((C_00559450*)&m_0c)->Modelloader_GetReferencedThis() != 0 || ((C_00559450*)&m_14)->Modelloader_GetReferencedThis() != 0)
-                DAT_011d8510 = DAT_011d8510 - 1;
-            if (((C_00559450*)&m_04)->Modelloader_GetReferencedThis() != 0 || ((C_00559450*)&m_10)->Modelloader_GetReferencedThis() != 0)
-                DAT_011d8514 = DAT_011d8514 + 1;
-        }
-        else
-        {
-            if (((C_00559450*)&m_0c)->Modelloader_GetReferencedThis() != 0 || ((C_00559450*)&m_14)->Modelloader_GetReferencedThis() != 0)
-                DAT_011d8514 = DAT_011d8514 - 1;
-            if (((C_00559450*)&m_04)->Modelloader_GetReferencedThis() != 0 || ((C_00559450*)&m_10)->Modelloader_GetReferencedThis() != 0)
-                DAT_011d8510 = DAT_011d8510 + 1;
-        }
-        ((C_006f66e0*)this)->UpdateMenuNodes();
-        if (((C_00559450*)&m_04)->Modelloader_GetReferencedThis() != 0 || ((C_00559450*)&m_10)->Modelloader_GetReferencedThis() != 0)
-        {
-            if (!((FUN_006f6100_shell*)this)->IsInCellList())
-                ((C_006f6090*)this)->AddSelfToGlobalList();
-        }
-        ((C_0066b0d0*)&m_0c)->FUN_0066b0d0(0);
-        ((C_0066b0d0*)&m_14)->FUN_0066b0d0(0);
-        m_21 = 1;
     }
+    else if (node.m_pObject || mesh.m_pObject)
+        owner->pManager->GetLODObjectRoot()->AttachChildInAvailableSlot(
+            node.m_pObject ? node.m_pObject : mesh.m_pObject, true);
+
+    if (stinger.m_pObject)
+    {
+        if (previousStinger.m_pObject)
+            owner->pManager->GetLODObjectRoot()->RemoveObject(previousStinger.m_pObject);
+        owner->pManager->GetLODObjectRoot()->AttachChildInAvailableSlot(stinger.m_pObject, true);
+    }
+
+    const bool high = IsHighPriority();
+    if (previousMesh.m_pObject || previousStinger.m_pObject)
+        --(high ? DAT_011d8510 : DAT_011d8514);
+    if (mesh.m_pObject || stinger.m_pObject)
+        ++(high ? DAT_011d8514 : DAT_011d8510);
+
+    Prepare();
+    if ((mesh.m_pObject || stinger.m_pObject) && !IsInGlobalList())
+        AddSelfToGlobalList();
+    previousMesh = nullptr;
+    previousStinger = nullptr;
+    flag21 = true;
 }
 
 // FUN_006f6250: __thiscall (this in ecx), callee pops 4 bytes (1 stack parameter)
@@ -1027,16 +497,17 @@ struct BlockLoader
     unsigned char m_20;
     unsigned char m_21;
 
-    void BGSDistantObjectBlock_CreateApocalypseTask(void* apOutput, void* apWorld, short asX, short asY);
+    void BGSDistantObjectBlock_CreateApocalypseTask(TESWorldSpace* world, int level, short asX, short asY);
 };
 
 // @fnv 0x006f6270
 // src: COMMUNITY 0x006f6270
-void BlockLoader::BGSDistantObjectBlock_CreateApocalypseTask(void* apOutput, void* apWorld, short asX, short asY)
+void BlockLoader::BGSDistantObjectBlock_CreateApocalypseTask(TESWorldSpace* world, int level, short asX, short asY)
 {
     ScopeLock lock(0x24, 1, str_0106da18, 0x240);
     m_0c.FUN_006e5cc0(&m_04);
-    m_18.AssignTaskReference(new BGSDistantObjectBlockLoadTask(this, apOutput, asX, asY, apWorld, 1, 1, 0));
+    m_18.AssignTaskReference(new BGSDistantObjectBlockLoadTask(
+        reinterpret_cast<BGSDistantObjectBlock*>(this), world, asX, asY, level, true, true, false));
     m_18.Modelloader_GetReferencedThis()->V8();
     m_20 = 0;
     m_21 = 0;
@@ -1080,13 +551,7 @@ struct S_006f6370_Streamer
     void BSTaskManager_CancelTask(S_006f6370_Obj* apTask, int apTaskOwner);
 };
 
-struct S_006f6370_Player
-{
-    unsigned char GetByteAtOffset();
-};
-
 extern S_006f6370_Streamer* DAT_01202d98;
-extern S_006f6370_Player* DAT_011dea3c;
 
 struct S_006f6370_Mgr
 {
@@ -1126,7 +591,9 @@ void S_006f6370_Mgr::ResetAndCreateTask(TESWorldSpace* world, int level, short x
         DAT_01202d98->BSTaskManager_CancelTask(unk1c, 0);
         unk1c = 0;
     }
-    unk18 = (S_006f6370_Obj*)new BGSDistantObjectBlockLoadTask(this, world, x, y, (void*)level, DAT_011dea3c->GetByteAtOffset(), 0, 0);
+    unk18 = reinterpret_cast<S_006f6370_Obj*>(new BGSDistantObjectBlockLoadTask(
+        reinterpret_cast<BGSDistantObjectBlock*>(this), world, x, y, level,
+        PlayerUsesPostApocalypseLOD(g_thePlayer), false, false));
     unk28 = 0;
     unk18->vf20();
     unk20 = 0;
@@ -1209,7 +676,7 @@ struct FUN_006f6540_cls
     unsigned int unk24;
     unsigned int m_28;
 
-    void BGSDistantObjectBlock_SwitchToHigh(void* apOutput, void* aiLevel, short asCellX, short asCellY);
+    void BGSDistantObjectBlock_SwitchToHigh(TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY);
 };
 
 // @fnv 0x006f6540
@@ -1217,7 +684,7 @@ struct FUN_006f6540_cls
 // pdb: BGSDistantObjectBlock::SwitchToHigh | BGSDistantObjectBlock.obj | retail, upstream name already matches, high
 // pdb params: apWorld, aiLevel, asCellX, asCellY
 // pdb locals: tempMemContext
-void FUN_006f6540_cls::BGSDistantObjectBlock_SwitchToHigh(void* apOutput, void* aiLevel, short asCellX, short asCellY)
+void FUN_006f6540_cls::BGSDistantObjectBlock_SwitchToHigh(TESWorldSpace* apWorld, int aiLevel, short asCellX, short asCellY)
 {
     ScopeLock lock(0x24, 1, str_0106da18, 0x272);
     ((FUN_006e5cc0_shell*)&unk0C)->FUN_006e5cc0(&m_04);
@@ -1232,7 +699,8 @@ void FUN_006f6540_cls::BGSDistantObjectBlock_SwitchToHigh(void* apOutput, void* 
         DAT_01202d98->BSTaskManager_CancelTask(((FUN_00559450_shell*)&unk1C)->Modelloader_GetReferencedThis(), 0);
         ((FUN_00559450_shell*)&unk1C)->AssignTaskReference(0);
     }
-    ((FUN_00559450_shell*)&unk18)->AssignTaskReference(new BGSDistantObjectBlockLoadTask(this, apOutput, asCellX, asCellY, aiLevel, 0, 1, 0));
+    ((FUN_00559450_shell*)&unk18)->AssignTaskReference(new BGSDistantObjectBlockLoadTask(
+        reinterpret_cast<BGSDistantObjectBlock*>(this), apWorld, asCellX, asCellY, aiLevel, false, true, false));
     m_28 = 0;
     ((FUN_00559450_shell*)&unk18)->Modelloader_GetReferencedThis()->V8();
     m_20 = 0;
@@ -1242,13 +710,10 @@ void FUN_006f6540_cls::BGSDistantObjectBlock_SwitchToHigh(void* apOutput, void* 
 }
 }  // namespace fnv_006f6540
 
-void* __cdecl Object_DispatchCommandFour(unsigned int uiSize);
-void __cdecl MmFree(void* pvMem);
-
-struct MmNode;
-struct MmProperty;
-
-struct MmTexturing
+// Slot 44 is virtual on the PC. PPLighting may replace the current property;
+// other implementations return null. Keep the original dispatch until the
+// full BSShaderProperty virtual layout has been recovered.
+struct DistantShaderDispatch
 {
     virtual void v000();
     virtual void v001();
@@ -1294,737 +759,192 @@ struct MmTexturing
     virtual void v041();
     virtual void v042();
     virtual void v043();
-
-    virtual MmTexturing* Clone(MmNode* pkNode, int a2, int a3);
-    void BSShaderProperty_SetFlag(int aiFlag, int abSetFlag);
-    void* FUN_006286d0();
+    virtual BSShaderProperty* ClarifyShader(NiGeometry* geometry, bool first, bool second);
 };
 
-struct MmAlpha
+static void SetDistantAlpha(NiAVObject* geometry)
 {
-    MmAlpha();
-    static void* operator new(unsigned int uiSize)
+    geometry->RemoveProperty(NiProperty::ALPHA);
+    auto* alpha = new NiAlphaProperty;
+    alpha->SetFlag512(true);
+    alpha->NiAlphaProperty_SetAlphaBlending(false);
+    alpha->NiAlphaProperty_SetTestRef(0x80);
+    alpha->SetTestMode(4);
+    geometry->AttachProperty(alpha);
+}
+
+static BSShaderProperty* SelectDistantShader(NiGeometry* geometry, BSShaderProperty* shader)
+{
+    auto* dispatch = reinterpret_cast<DistantShaderDispatch*>(shader);
+    if (auto* replacement = dispatch->ClarifyShader(geometry, false, true))
     {
-        return Object_DispatchCommandFour(uiSize);
+        geometry->RemoveProperty(NiProperty::SHADE);
+        geometry->AttachProperty(static_cast<NiObject*>(replacement));
+        shader = replacement;
     }
-    static void operator delete(void* pvMem, unsigned int)
-    {
-        MmFree(pvMem);
-    }
-    int unk00[7];
-    void FUN_004393c0(int bAlpha);
-    void NiAlphaProperty_SetAlphaBlending(int i);
-    void NiAlphaProperty_SetTestRef(int i);
-    void NiAlphaProperty_SetTestMode(int eTestFunc);
-};
+    geometry->m_spShader = BSShaderManager::GetShader(static_cast<unsigned int>(shader->iShader));
+    return shader;
+}
 
-struct MmWorldBound
+static void SetDistantGeometryFlags(NiGeometry* geometry)
 {
-    void SetByteAtOffset38(int i);
-    void FUN_00a67050(int i);
-    void FUN_004410f0(int i);
-};
+    geometry->NiGeometry_GetModelData()->SetByteAtOffset38(static_cast<unsigned char>(0));
+    geometry->NiGeometry_GetModelData()->SetDataConsistency(NiGeometryData::STATIC);
+    geometry->NiGeometry_GetModelData()->SetCompressFlags(static_cast<unsigned char>(1));
+}
 
-struct MmUpdater
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual void v003();
-    virtual void v004();
-    virtual void v005();
-    virtual void v006();
-    virtual void v007();
-    virtual void v008();
-    virtual void v009();
-    virtual void v010();
-    virtual void v011();
-    virtual void v012();
-    virtual void v013();
-    virtual void v014();
-    virtual void v015();
-    virtual void v016();
-    virtual void v017();
-    virtual void v018();
-    virtual void v019();
-    virtual void v020();
-    virtual void v021();
-    virtual void v022();
-    virtual void v023();
-    virtual void v024();
-    virtual void v025();
-    virtual void v026();
-    virtual void v027();
-    virtual void v028();
-    virtual void v029();
-    virtual void v030();
-    virtual void v031();
-    virtual void v032();
-    virtual void v033();
-    virtual void v034();
-    virtual void v035();
-    virtual void v036();
-    virtual void v037();
-    virtual void v038();
-    virtual void v039();
-    virtual void v040();
-    virtual void v041();
-    virtual void v042();
-    virtual void v043();
-    virtual void v044();
-    virtual void v045();
-    virtual void v046();
-    virtual void v047();
-    virtual void v048();
-    virtual void v049();
-    virtual void v050();
-    virtual void v051();
-    virtual void v052();
-    virtual void v053();
-    virtual void v054();
-    virtual void v055();
-    virtual void v056();
-    virtual void v057();
-    virtual void v058();
-    virtual void v059();
-    virtual void v060();
-    virtual void v061();
-    virtual void v062();
-    virtual void v063();
-    virtual void v064();
-    virtual void v065();
-    virtual void v066();
-    virtual void v067();
-    virtual void v068();
-    virtual void v069();
-    virtual void* Register(MmNode* pkNode, MmTexturing* pkTex);
-};
-struct MmScene
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual void v003();
-    virtual void v004();
-    virtual void v005();
-    virtual void v006();
-    virtual void v007();
-    virtual void v008();
-    virtual void v009();
-    virtual void v010();
-    virtual void v011();
-    virtual void v012();
-    virtual void v013();
-    virtual void v014();
-    virtual void v015();
-    virtual void v016();
-    virtual void v017();
-    virtual void v018();
-    virtual void v019();
-    virtual void v020();
-    virtual void v021();
-    virtual void v022();
-    virtual void v023();
-    virtual void v024();
-    virtual void v025();
-    virtual void v026();
-    virtual void v027();
-    virtual void v028();
-    virtual void v029();
-    virtual void v030();
-    virtual void v031();
-    virtual void v032();
-    virtual void v033();
-    virtual void v034();
-    virtual void v035();
-    virtual void v036();
-    virtual void v037();
-    virtual void v038();
-    virtual void v039();
-    virtual void v040();
-    virtual void v041();
-    virtual void v042();
-    virtual void v043();
-    virtual void v044();
-    virtual void v045();
-    virtual void v046();
-    virtual void v047();
-    virtual void v048();
-    virtual void v049();
-    virtual void v050();
-    virtual void v051();
-    virtual void v052();
-    virtual void v053();
-    virtual void v054();
-    virtual void v055();
-    virtual void v056();
-    virtual void v057();
-    virtual void v058();
-    virtual void Add(MmNode* pkNode, int a2, int a3, void* pkData);
-    void NiDX9Renderer_PerformPrecache();
-};
-MmScene* __cdecl NiXenonRenderer_GetRenderer();
-int __cdecl MagicSystem_CheckEffectFlares();
-void* __cdecl NiShadeProperty_GetType();
-void* __cdecl BSShaderManager_GetShader(void* aiShaderIndex);
+NiRenderer* __cdecl NiXenonRenderer_GetRenderer();
 
-struct MmTransform
+static void PrecacheDistantGeometry(NiGeometry* geometry, BSShaderProperty* shader)
 {
-    int unk00, unk04, unk08;
-    MmTransform(float f, int a, int b);
-};
-
-struct MmNode
-{
-    void NiAVObject_RemoveProperty(int iType);
-    void NiAVObject_AttachProperty(void* pkProperty);
-    MmTexturing* FUN_00a59d30(void* pkType);
-    void FUN_00874460(void* pkData);
-    void UpdateProperties();
-    void NiAVObject_Update(MmTransform* pkTransform);
-    MmWorldBound* NiGeometry_GetModelData();
-    MmUpdater* CombatController_GetTarget();
-};
-
-template <class T> struct MmPtr
-{
-    T* m_pObject;
-    T* Modelloader_GetReferencedThis() const;
-    bool IsNotEqual(const MmPtr& kOther) const;
-};
-
-struct MmOwner
-{
-    void BGSTerrainNode_UpdateBlockVisibility(int abDebugOutput);
-};
-
-struct MenuModelImpl
-{
-    MmOwner* m_pkOwnerManager;
-    MmPtr<MmNode> m_spNodeA;
-    int unk08;
-    MmPtr<MmNode> m_spNodeB;
-    MmPtr<MmNode> m_spNodeC;
-    MmPtr<MmNode> m_spNodeD;
-    int unk18[2];
-    unsigned short unk20;
-    bool m_bValueAt0C;
-
-    void ApplyShaderSetup(MmNode* pkNode);
-    void UpdateMenuNodes();
-};
+    auto* material = static_cast<BSShader*>(geometry->m_spShader);
+    NiXenonRenderer_GetRenderer()->PrecacheGeometry(geometry, 0, 0,
+        material->GetShaderDeclaration(geometry, shader));
+}
 
 // @fnv 0x006f66e0
 // pdb: BGSDistantObjectBlock::Prepare | BGSDistantObjectBlock.obj | debug, object-file gap fill, medium
 // pdb locals: bprepare, bprepareStinger, pnewbssprop, palpha, pshadeProp, foo
-void MenuModelImpl::UpdateMenuNodes()
+void BGSDistantObjectBlock::Prepare()
 {
-    bool bRebuildNodeA =
-        !m_bValueAt0C || (m_spNodeA.Modelloader_GetReferencedThis() && m_spNodeB.Modelloader_GetReferencedThis() && m_spNodeA.IsNotEqual(m_spNodeB));
-    bool bRebuildNodeC =
-        !m_bValueAt0C || (m_spNodeC.Modelloader_GetReferencedThis() && m_spNodeD.Modelloader_GetReferencedThis() && m_spNodeC.IsNotEqual(m_spNodeD));
-    if (bRebuildNodeA && m_spNodeA.Modelloader_GetReferencedThis())
+    const bool rebuildMesh = !flag22 || (mesh.m_pObject && previousMesh.m_pObject &&
+        mesh.m_pObject != previousMesh.m_pObject);
+    const bool rebuildStinger = !flag22 || (stinger.m_pObject && previousStinger.m_pObject &&
+        stinger.m_pObject != previousStinger.m_pObject);
+    if (rebuildMesh && mesh.m_pObject)
     {
-        m_spNodeA.Modelloader_GetReferencedThis()->NiAVObject_RemoveProperty(MagicSystem_CheckEffectFlares());
-        MmAlpha* pkAlphaPtr = new MmAlpha;
-        pkAlphaPtr->FUN_004393c0(1);
-        pkAlphaPtr->NiAlphaProperty_SetAlphaBlending(0);
-        pkAlphaPtr->NiAlphaProperty_SetTestRef(0x80);
-        pkAlphaPtr->NiAlphaProperty_SetTestMode(4);
-        m_spNodeA.Modelloader_GetReferencedThis()->NiAVObject_AttachProperty(pkAlphaPtr);
-        MmTexturing* pkTexX = m_spNodeA.Modelloader_GetReferencedThis()->FUN_00a59d30(NiShadeProperty_GetType());
-        pkTexX->BSShaderProperty_SetFlag(0x22, 1);
-        pkTexX->BSShaderProperty_SetFlag(0x21, 0);
-        pkTexX->BSShaderProperty_SetFlag(0, 0);
-        MmTexturing* pkCloneTmp2 = pkTexX->Clone(m_spNodeA.Modelloader_GetReferencedThis(), 0, 1);
-        if (pkCloneTmp2)
-        {
-            m_spNodeA.Modelloader_GetReferencedThis()->NiAVObject_RemoveProperty(3);
-            pkTexX = pkCloneTmp2;
-            m_spNodeA.Modelloader_GetReferencedThis()->NiAVObject_AttachProperty(pkTexX);
-        }
-        m_spNodeA.Modelloader_GetReferencedThis()->FUN_00874460(BSShaderManager_GetShader(pkTexX->FUN_006286d0()));
-        MmTransform kTransformTmp(0.0f, 0, 0);
-        m_spNodeA.Modelloader_GetReferencedThis()->UpdateProperties();
-        m_spNodeA.Modelloader_GetReferencedThis()->NiAVObject_Update(&kTransformTmp);
-        m_pkOwnerManager->BGSTerrainNode_UpdateBlockVisibility(0);
-        m_spNodeA.Modelloader_GetReferencedThis()->NiGeometry_GetModelData()->SetByteAtOffset38(0);
-        m_spNodeA.Modelloader_GetReferencedThis()->NiGeometry_GetModelData()->FUN_00a67050(0x4000);
-        m_spNodeA.Modelloader_GetReferencedThis()->NiGeometry_GetModelData()->FUN_004410f0(1);
-        NiXenonRenderer_GetRenderer()->Add(m_spNodeA.Modelloader_GetReferencedThis(), 0, 0,
-                            m_spNodeA.Modelloader_GetReferencedThis()->CombatController_GetTarget()->Register(m_spNodeA.Modelloader_GetReferencedThis(), pkTexX));
+        auto* geometry = static_cast<NiGeometry*>(mesh.m_pObject);
+        SetDistantAlpha(geometry);
+        auto* shader = static_cast<BSShaderProperty*>(geometry->GetProperty(NiProperty::SHADE));
+        shader->SetFlag(0x22, true);
+        shader->SetFlag(0x21, false);
+        shader->SetFlag(0, false);
+        shader = SelectDistantShader(geometry, shader);
+        NiUpdateData update(0.0f, false, false);
+        geometry->UpdateProperties();
+        geometry->Update(update);
+        owner->BGSTerrainNode_UpdateBlockVisibility(false);
+        SetDistantGeometryFlags(geometry);
+        PrecacheDistantGeometry(geometry, shader);
         NiXenonRenderer_GetRenderer()->NiDX9Renderer_PerformPrecache();
-        m_bValueAt0C = true;
+        flag22 = true;
     }
-    if (bRebuildNodeC && m_spNodeC.Modelloader_GetReferencedThis())
+    if (rebuildStinger && stinger.m_pObject)
     {
-        ApplyShaderSetup(m_spNodeC.Modelloader_GetReferencedThis());
+        PrepareStingerObject(stinger.m_pObject);
         NiXenonRenderer_GetRenderer()->NiDX9Renderer_PerformPrecache();
-        m_bValueAt0C = true;
+        flag22 = true;
     }
 }
-
-namespace fnv_006f6a90 {
-struct GtPoint3
-{
-    float x, y, z;
-    GtPoint3(float fX, int iY, int iZ);
-};
-struct GtNode;
-struct GtGeometry;
-struct GtAVObject
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual GtNode* IsSceneNode();
-    virtual void v004();
-    virtual void v005();
-    virtual GtGeometry* IsGeometry();
-};
-struct GtNode : GtAVObject
-{
-    unsigned int NiNode_GetChildCount();
-    GtAVObject* NiNode_GetAtChecked(unsigned int i);
-};
-struct GtFlags
-{
-    void SetByteAtOffset38(int i);
-    void FUN_00a67050(int i);
-    void FUN_004410f0(int i);
-};
-struct GtProperty
-{
-    char pad[0x1c];
-    static void* operator new(unsigned int uiSize);
-    static void operator delete(void*, unsigned int);
-    GtProperty();
-    void FUN_004393c0(int bAlpha);
-    void NiAlphaProperty_SetAlphaBlending(int i);
-    void NiAlphaProperty_SetTestRef(int i);
-    void NiAlphaProperty_SetTestMode(int eTestFunc);
-};
-struct GtShaderProp
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual void v003();
-    virtual void v004();
-    virtual void v005();
-    virtual void v006();
-    virtual void v007();
-    virtual void v008();
-    virtual void v009();
-    virtual void v010();
-    virtual void v011();
-    virtual void v012();
-    virtual void v013();
-    virtual void v014();
-    virtual void v015();
-    virtual void v016();
-    virtual void v017();
-    virtual void v018();
-    virtual void v019();
-    virtual void v020();
-    virtual void v021();
-    virtual void v022();
-    virtual void v023();
-    virtual void v024();
-    virtual void v025();
-    virtual void v026();
-    virtual void v027();
-    virtual void v028();
-    virtual void v029();
-    virtual void v030();
-    virtual void v031();
-    virtual void v032();
-    virtual void v033();
-    virtual void v034();
-    virtual void v035();
-    virtual void v036();
-    virtual void v037();
-    virtual void v038();
-    virtual void v039();
-    virtual void v040();
-    virtual void v041();
-    virtual void v042();
-    virtual void v043();
-
-    virtual GtShaderProp* FUN_vb0(GtGeometry* pkGeomA, int i, int j);
-    void BSShaderProperty_SetFlag(int aiFlag, int abSetFlag);
-    int FUN_006286d0();
-};
-struct GtGeometry : GtAVObject
-{
-    GtShaderProp* FUN_00a59d30(int iType);
-    void NiAVObject_RemoveProperty(int iType);
-    void NiAVObject_AttachProperty(void* pkProperty);
-    void FUN_00874460(int i);
-    void UpdateProperties();
-    void NiAVObject_Update(GtPoint3* pkPt);
-    GtFlags* NiGeometry_GetModelData();
-    struct GtShaderMgr* CombatController_GetTarget();
-};
-struct GtShaderMgr
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual void v003();
-    virtual void v004();
-    virtual void v005();
-    virtual void v006();
-    virtual void v007();
-    virtual void v008();
-    virtual void v009();
-    virtual void v010();
-    virtual void v011();
-    virtual void v012();
-    virtual void v013();
-    virtual void v014();
-    virtual void v015();
-    virtual void v016();
-    virtual void v017();
-    virtual void v018();
-    virtual void v019();
-    virtual void v020();
-    virtual void v021();
-    virtual void v022();
-    virtual void v023();
-    virtual void v024();
-    virtual void v025();
-    virtual void v026();
-    virtual void v027();
-    virtual void v028();
-    virtual void v029();
-    virtual void v030();
-    virtual void v031();
-    virtual void v032();
-    virtual void v033();
-    virtual void v034();
-    virtual void v035();
-    virtual void v036();
-    virtual void v037();
-    virtual void v038();
-    virtual void v039();
-    virtual void v040();
-    virtual void v041();
-    virtual void v042();
-    virtual void v043();
-    virtual void v044();
-    virtual void v045();
-    virtual void v046();
-    virtual void v047();
-    virtual void v048();
-    virtual void v049();
-    virtual void v050();
-    virtual void v051();
-    virtual void v052();
-    virtual void v053();
-    virtual void v054();
-    virtual void v055();
-    virtual void v056();
-    virtual void v057();
-    virtual void v058();
-    virtual void v059();
-    virtual void v060();
-    virtual void v061();
-    virtual void v062();
-    virtual void v063();
-    virtual void v064();
-    virtual void v065();
-    virtual void v066();
-    virtual void v067();
-    virtual void v068();
-    virtual void v069();
-    virtual int FUN_v118(GtGeometry* pkGeomA, GtShaderProp* pkPropW);
-};
-struct GtAccum
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual void v003();
-    virtual void v004();
-    virtual void v005();
-    virtual void v006();
-    virtual void v007();
-    virtual void v008();
-    virtual void v009();
-    virtual void v010();
-    virtual void v011();
-    virtual void v012();
-    virtual void v013();
-    virtual void v014();
-    virtual void v015();
-    virtual void v016();
-    virtual void v017();
-    virtual void v018();
-    virtual void v019();
-    virtual void v020();
-    virtual void v021();
-    virtual void v022();
-    virtual void v023();
-    virtual void v024();
-    virtual void v025();
-    virtual void v026();
-    virtual void v027();
-    virtual void v028();
-    virtual void v029();
-    virtual void v030();
-    virtual void v031();
-    virtual void v032();
-    virtual void v033();
-    virtual void v034();
-    virtual void v035();
-    virtual void v036();
-    virtual void v037();
-    virtual void v038();
-    virtual void v039();
-    virtual void v040();
-    virtual void v041();
-    virtual void v042();
-    virtual void v043();
-    virtual void v044();
-    virtual void v045();
-    virtual void v046();
-    virtual void v047();
-    virtual void v048();
-    virtual void v049();
-    virtual void v050();
-    virtual void v051();
-    virtual void v052();
-    virtual void v053();
-    virtual void v054();
-    virtual void v055();
-    virtual void v056();
-    virtual void v057();
-    virtual void v058();
-    virtual void FUN_vec(GtGeometry* pkGeomA, int i, int j, int k);
-};
-struct GtOwner
-{
-    void BGSTerrainNode_UpdateBlockVisibility(int abDebugOutput);
-};
-int __cdecl NiShadeProperty_GetType();
-int __cdecl MagicSystem_CheckEffectFlares();
-int __cdecl BSShaderManager_GetShader(int aiShaderIndex);
-GtAccum* __cdecl NiXenonRenderer_GetRenderer();
-
-struct FUN_006f6a90_Owner
-{
-    GtOwner* m_pkOwnerManager;
-    void ApplyShaderSetup(GtAVObject* pkObject);
-};
 
 // @fnv 0x006f6a90
 // pdb: BGSDistantObjectBlock::PrepareStingerObject | BGSDistantObjectBlock.obj | debug, object-file gap fill, medium
 // pdb params: apGeom
 // pdb locals: pNode, child_iter, pLightProp, palpha, pGeom, pshadeProp, foo, pnewbssprop
-void FUN_006f6a90_Owner::ApplyShaderSetup(GtAVObject* pkObject)
+void BGSDistantObjectBlock::PrepareStingerObject(NiAVObject* object)
 {
-    if (!pkObject)
+    if (!object)
         return;
-    if (pkObject->IsSceneNode())
+    if (object->IsSceneNode())
     {
-        GtNode* pkNode = pkObject->IsSceneNode();
-        for (unsigned int i = 0; i < pkNode->NiNode_GetChildCount(); i++)
-            ApplyShaderSetup(pkNode->NiNode_GetAtChecked(i));
+        NiNode* node = object->IsSceneNode();
+        for (unsigned int i = 0; i < node->NiNode_GetChildCount(); ++i)
+            PrepareStingerObject(node->NiNode_GetAtChecked(i));
     }
     else
     {
-        GtGeometry* pkGeomA = pkObject->IsGeometry();
-        GtShaderProp* kPkOld = pkGeomA->FUN_00a59d30(NiShadeProperty_GetType());
-        GtShaderProp* pkShaderZ = pkGeomA->FUN_00a59d30(NiShadeProperty_GetType());
-        pkGeomA->NiAVObject_RemoveProperty(MagicSystem_CheckEffectFlares());
-        GtProperty* pkPropW = new GtProperty;
-        pkPropW->FUN_004393c0(1);
-        pkPropW->NiAlphaProperty_SetAlphaBlending(0);
-        pkPropW->NiAlphaProperty_SetTestRef(0x80);
-        pkPropW->NiAlphaProperty_SetTestMode(4);
-        pkGeomA->NiAVObject_AttachProperty(pkPropW);
-        pkShaderZ->BSShaderProperty_SetFlag(0x22, 1);
-        pkShaderZ->BSShaderProperty_SetFlag(0x37, 1);
-        GtShaderProp* pkNewVal2 = pkShaderZ->FUN_vb0(pkGeomA, 0, 1);
-        if (pkNewVal2)
-        {
-            pkGeomA->NiAVObject_RemoveProperty(3);
-            pkShaderZ = pkNewVal2;
-            pkGeomA->NiAVObject_AttachProperty(pkShaderZ);
-        }
-        pkGeomA->FUN_00874460(BSShaderManager_GetShader(pkShaderZ->FUN_006286d0()));
-        GtPoint3 kZeroWork(0.0f, 0, 0);
-        pkGeomA->UpdateProperties();
-        pkGeomA->NiAVObject_Update(&kZeroWork);
-        m_pkOwnerManager->BGSTerrainNode_UpdateBlockVisibility(0);
-        pkGeomA->NiGeometry_GetModelData()->SetByteAtOffset38(0);
-        pkGeomA->NiGeometry_GetModelData()->FUN_00a67050(0x4000);
-        pkGeomA->NiGeometry_GetModelData()->FUN_004410f0(1);
-        NiXenonRenderer_GetRenderer()->FUN_vec(pkGeomA, 0, 0, pkGeomA->CombatController_GetTarget()->FUN_v118(pkGeomA, pkShaderZ));
+        auto* geometry = object->IsGeometry();
+        // The stinger looks up shade twice, both times before replacing alpha.
+        geometry->GetProperty(NiProperty::SHADE);
+        auto* shader = static_cast<BSShaderProperty*>(geometry->GetProperty(NiProperty::SHADE));
+        SetDistantAlpha(geometry);
+        shader->SetFlag(0x22, true);
+        shader->SetFlag(0x37, true);
+        shader = SelectDistantShader(geometry, shader);
+        NiUpdateData update(0.0f, false, false);
+        geometry->UpdateProperties();
+        geometry->Update(update);
+        owner->BGSTerrainNode_UpdateBlockVisibility(false);
+        SetDistantGeometryFlags(geometry);
+        PrecacheDistantGeometry(geometry, shader);
     }
 }
-}  // namespace fnv_006f6a90
-
-struct TaskPlayer
-{
-    bool GetByteAtOffset();
-};
-extern TaskPlayer* g_thePlayer_011dea3c;
-
-void __cdecl BGSDistantObjectBlock_BuildBlockFileNameHighPriority(char* pcPath, int iWorld, int iLevel, unsigned short usX, unsigned short usY);
-void __cdecl BGSDistantObjectBlock_BuildBlockFileName(char* pcPath, int iWorld, int iLevel, unsigned short usX, unsigned short usY);
-void __cdecl BGSDistantObjectBlock_BuildBlockFileNamePA(char* pcPath, int iWorld, int iLevel, unsigned short usX, unsigned short usY);
-void __cdecl BGSDistantObjectBlock_BuildStingerBlockFileNameHighPriority(char* pcPath, int iWorld, int iLevel, unsigned short usX, unsigned short usY);
-void __cdecl BGSDistantObjectBlock_BuildStingerBlockFileName(char* pcPath, int iWorld, int iLevel, unsigned short usX, unsigned short usY);
-int __cdecl FUN_00456a20(const char* apName, int apFilePath, int aiFlags, int aiArchiveType);
 
 // @fnv 0x006f6d10
-// pdb: BGSDistantObjectBlockLoadTask::BGSDistantObjectBlockLoadTask | BGSDistantObjectBlock.obj | retail, upstream name already matches, high
-// pdb params: apBlock, apWorld, aiX, aiY, aiLevel, abPostApocalypse, abHighPriority, abStingerVersion
-// pdb locals: pmeshFileName
-BGSDistantObjectBlockLoadTask::BGSDistantObjectBlockLoadTask(int apBlock, int apWorld, int aiX, int aiY, int aiLevel, bool abPostApocalypse, bool abHighPriority, bool abStingerVersion)
-    : QueuedFileEntry(3), m_bDone(0), m_iX(aiX), m_iY(aiY), m_iZ(aiLevel), pBlock((BGSDistantObjectBlock*)apBlock), pWorldSpace((TESWorldSpace*)apWorld),
-      spMesh(0), spNode(0), bCanceled(0), m_bLOD(abStingerVersion)
+BGSDistantObjectBlockLoadTask::BGSDistantObjectBlockLoadTask(
+    BGSDistantObjectBlock* block, TESWorldSpace* world, int x, int y, int level,
+    bool postApocalypse, bool highPriority, bool stingerVersion)
+    : QueuedFileEntry(3), bFadeQueuedCur(false), iX(x), iY(y), iLevel(level), pBlock(block), pWorldSpace(world),
+      spMesh(0), spNode(0), bCanceled(0), bSkipLoad(stingerVersion)
 {
-    char acPath[0x104];
-    if (!abStingerVersion)
+    char path[260];
+    const short cellX = static_cast<short>(x);
+    const short cellY = static_cast<short>(y);
+    if (stingerVersion)
     {
-        if (!abPostApocalypse && !g_thePlayer_011dea3c->GetByteAtOffset())
-        {
-            if (abHighPriority)
-                BGSDistantObjectBlock_BuildBlockFileNameHighPriority(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
-            else
-                BGSDistantObjectBlock_BuildBlockFileName(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
-        }
+        if (highPriority)
+            BGSDistantObjectBlock_BuildStingerBlockFileNameHighPriority(path, world, level, cellX, cellY);
         else
-        {
-            if (abHighPriority)
-            {
-                BGSDistantObjectBlock_BuildBlockFileNameHighPriority(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
-            }
-            else
-            {
-                BGSDistantObjectBlock_BuildBlockFileNamePA(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
-                if (!FUN_00456a20(acPath, 0, 0, -1))
-                    BGSDistantObjectBlock_BuildBlockFileName(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
-            }
-        }
+            BGSDistantObjectBlock_BuildStingerBlockFileName(path, world, level, cellX, cellY);
     }
     else
     {
-        if (abHighPriority)
-            BGSDistantObjectBlock_BuildStingerBlockFileNameHighPriority(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
+        const bool alternate = postApocalypse || PlayerUsesPostApocalypseLOD(g_thePlayer);
+        if (highPriority)
+            BGSDistantObjectBlock_BuildBlockFileNameHighPriority(path, world, level, cellX, cellY);
+        else if (alternate)
+        {
+            BGSDistantObjectBlock_BuildBlockFileNamePA(path, world, level, cellX, cellY);
+            if (FileFinder::Exist(path, nullptr, 0, 0xffffffffu) == FileFinder::NOTFOUND)
+                BGSDistantObjectBlock_BuildBlockFileName(path, world, level, cellX, cellY);
+        }
         else
-            BGSDistantObjectBlock_BuildStingerBlockFileName(acPath, (int)pWorldSpace, aiLevel, (unsigned short)aiX, (unsigned short)aiY);
+            BGSDistantObjectBlock_BuildBlockFileName(path, world, level, cellX, cellY);
     }
-    SetFileName_00c3cee0(acPath + 5);
+    SetFileName_00c3cee0(path + 5);
     LookupFileEntryByArchive(0);
 }
 
-struct F7070ModelLoader
-{
-    void QueueTask(const char* pcPath, IO_TASK_PRIORITY ePriority, void* pkTask);
-};
-
-extern F7070ModelLoader* g_pModelLoader;
+#include "../../../include/ModelLoader.h"
 
 // @fnv 0x006f7070
 // pdb: BGSDistantObjectBlockLoadTask::QueueMe | BGSDistantObjectBlock.obj | retail, vtable slot, high
 // pdb locals: pdiffuseTextureFileName, pnormalTextureFileName
-void BGSDistantObjectBlockLoadTask::QueueLODModelLoads()
+void BGSDistantObjectBlockLoadTask::DispatchToManager()
 {
     char acFirstPath[260];
     char acSecondPath3[260];
     if (!bSkipLoad)
     {
         BGSDistantObjectBlock_BuildBlockDiffuseTextureFileName(acFirstPath, pWorldSpace);
-        g_pModelLoader->QueueTask(acFirstPath, IOTask_GetIOTaskPriority(), this);
+        g_modelLoader->QueueTexture(acFirstPath, IOTask_GetIOTaskPriority(), this);
         BGSDistantObjectBlock_BuildBlockNormalTextureFileName(acSecondPath3, pWorldSpace);
-        g_pModelLoader->QueueTask(acSecondPath3, IOTask_GetIOTaskPriority(), this);
+        g_modelLoader->QueueTexture(acSecondPath3, IOTask_GetIOTaskPriority(), this);
     }
     bFadeQueuedCur = true;
     OnChildCompletion();
 }
 
-// ---------------------------------------------------------------------------
-// UpdateLoadingState - updates the distant object block of one cell.
-//
-// The task object keeps the block that is currently being loaded (+0x40), the
-// two nodes the block refers to (+0x48 / +0x4c), the coordinates of the cell
-// (+0x34 / +0x38 / +0x3c) and a flag (+0x50) that tells whether the block was
-// already segmented.
-//
-// While the block is loaded the task asks the block to keep its load state
-// (+0x40 -> SetLoading) and marks the segmented object of the block chain as
-// segmented.  When the block is not segmented the game complains about it.
-// Once the block was segmented both node references are dropped again.
-// ---------------------------------------------------------------------------
-
-// The object that carries the "segmented" flag at +0x28.
-struct FnvDistantSegment
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    unsigned char unk28;
-    void SetSegmented(bool abFlag);
-};
-
-// One link of the reference chain of a block.
-struct FnvDistantLink
-{
-    FnvDistantSegment* unk00;
-    FnvDistantSegment* Get();
-};
-
-// The distant object block of one cell.
-struct FnvDistantBlock
-{
-    FnvDistantLink* unk00;
-    FnvDistantLink* Get();
-    void SetLoading(bool abFlag);
-};
-
-// The game logs a warning with a printf style format string.
-void __cdecl FNV_Warning(const char* apFormat, ...);
+// The retail warning routine ignores its diagnostic arguments.
+int __cdecl Warning_005b5e40();
 
 // @fnv 0x006f73d0
-// pdb: BGSDistantObjectBlockLoadTask::Finish | BGSDistantObjectBlock.obj | retail, vtable slot, high
-// pdb locals: pname
-void BGSDistantObjectBlockLoadTask::UpdateLoadingState()
+void BGSDistantObjectBlockLoadTask::Finish()
 {
-    if ((NiAVObject*)spMesh != 0)
+    if (!spMesh.m_pObject)
     {
-        if (bCanceled == 0)
-        {
-            ((FnvDistantBlock*)pBlock)->SetLoading(1);
-            ((FnvDistantBlock*)pBlock)->Get()->Get()->SetSegmented(1);
-
-            if (((NiAVObject*)spMesh)->IsSegmentedTriShape() == 0)
-            {
-                FNV_Warning("MODELS: Found a distant object block for %i:%i,%i but it is not segmented.", iLevel, iX,
-                            iY);
-            }
-        }
-        else
-        {
-            spMesh = 0;
-            spNode = 0;
-        }
+        if (!bCanceled && pBlock)
+            pBlock->UpdateReferences(false);
+        return;
     }
-    else
+    if (bCanceled)
     {
-        if (bCanceled == 0 && pBlock != 0)
-        {
-            ((FnvDistantBlock*)pBlock)->SetLoading(0);
-        }
+        spMesh = nullptr;
+        spNode = nullptr;
+        return;
     }
+    pBlock->UpdateReferences(true);
+    pBlock->owner->pManager->bNeedsImmediateUpdate = true;
+    if (!spMesh->IsSegmentedTriShape())
+        Warning_005b5e40();
 }

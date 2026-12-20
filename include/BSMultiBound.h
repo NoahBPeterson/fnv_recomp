@@ -28,7 +28,7 @@ public:
 
     BSMultiBoundShape* GetShape() const;
     void SetShape(BSMultiBoundShape* shape);
-    void CopyMembers_00c35fe0(BSMultiBound*, int);
+    void CopyMembers_00c35fe0(BSMultiBound* destination, CloningProcess& context);
     void v_8c();
     void BSMultiBound_SetShape(void*);
     void BSMultiBound_SetShape(Bound*);

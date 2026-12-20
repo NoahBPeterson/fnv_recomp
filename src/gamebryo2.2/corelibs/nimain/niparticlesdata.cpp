@@ -264,27 +264,16 @@ inline bool EqualParticleOffset(const NiColorA& left, const NiColorA& right)
 {
     return left.r == right.r && left.g == right.g && left.b == right.b && left.a == right.a;
 }
-struct GeometryEquality : NiGeometryData
-{
-    bool NiGeometryData_IsEqual(NiObject* other);
-};
-
-// The original equality entry is non-const; the shared declaration only exposes
-// the const overload. This helper adds its method without duplicating the layout.
-struct ParticlesEquality : NiParticlesData
-{
-    bool IsParticleDataEqual(NiObject*);
-};
 
 // @fnv 0x00a96a30
 // pdb: NiParticlesData::IsEqual | NiParticlesData.obj | retail, object-file run extension, low
 // pdb params: pkObject
 // pdb locals: pkPart, us, i, ui
-bool ParticlesEquality::IsParticleDataEqual(NiObject* apOther)
+bool NiParticlesData::IsEqual(NiObject* apOther) const
 {
-    if (!static_cast<GeometryEquality*>(static_cast<NiGeometryData*>(this))->NiGeometryData_IsEqual(apOther))
+    if (!NiGeometryData::IsEqual(apOther))
         return false;
-    NiParticlesData* other = static_cast<NiParticlesData*>(apOther);
+    const auto* other = static_cast<const NiParticlesData*>(apOther);
     if ((m_pfRadii && !other->m_pfRadii) || (!m_pfRadii && other->m_pfRadii))
         return false;
     if (m_pfRadii)

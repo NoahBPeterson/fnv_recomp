@@ -6,6 +6,7 @@
 // src/staging/blk_008c0000_o2.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
 // (128 KB address window, o2 code style). Not a real source path: move functions to their real units once identified.
 #include "../../include/layout_support.h"
+#include "../../include/bhkForceController.h"
 #include "../../include/NiPoint3.h"
 #include "../../include/NiTransform.h"
 #include "../../include/NiUpdateData.h"
@@ -413,7 +414,6 @@ struct IntSetting8
 };
 extern FloatSetting8 DAT_011cf624;
 extern IntSetting8 DAT_011cf510;
-extern NiPoint3 DAT_011a9478, DAT_011f426c;
 extern NiMatrix3 DAT_011a9448;
 extern Ref8* DAT_011dea3c;
 extern float DAT_01085910, DAT_01085c58, DAT_010231a0, DAT_010162c0, DAT_0102226c, DAT_01047224;
@@ -421,7 +421,6 @@ extern double DAT_010356f0, DAT_01011590;
 void FUN_00458620(void*, const void*);
 void Script_SetActionFlag(int, void*, int);
 float RemapValueBySettings(float, int);
-void bhkForceController_RemoveForce(Node8*);
 void bhkWorld_SetMotion(Node8*, int, int, int, int);
 void NI2HK(void*, const void*);
 void SetCollisionScale(Node8*, const hkVector4&, float, int);
@@ -449,14 +448,14 @@ void Ref8::ArrowProjectile_CollideActor(const NiPoint3* aContactPoint, const NiP
     state->end = *aContactNormal;
     state->target = *aContactPoint;
     state->rotation = DAT_011a9448;
-    state->direction = DAT_011f426c;
+    state->direction = NiPoint3::ZERO;
     if (FUN_009306d0())
     {
         hkVector4 direction(*FUN_009306d0()->bhkCharacterProxy_GethkLinearVelocity());
         if (direction.getComponent(0).getReal() == -DAT_01085910)
         {
             if (v1d0())
-                state->direction = v1d0()->NiAVObject_GetWorldRotate()->FUN_004b4500(DAT_011a9478 * angle);
+                state->direction = v1d0()->NiAVObject_GetWorldRotate()->FUN_004b4500(NiPoint3::UNIT_Y * angle);
         }
         else
             FUN_00458620(&state->direction, &direction);
@@ -482,11 +481,11 @@ void Ref8::ArrowProjectile_CollideActor(const NiPoint3* aContactPoint, const NiP
                 if (scene)
                 {
                     float setting = RemapValueBySettings(*DAT_011cf624.Setting_Float_00403e20(), 1);
-                    bhkForceController_RemoveForce(scene);
+                    bhkForceController_RemoveForce(reinterpret_cast<NiAVObject*>(scene));
                     bhkWorld_SetMotion(scene, 1, 1, 0, 1);
                     NiUpdateData zero(0.0f, false, false);
                     scene->NiAVObject_Update(zero);
-                    NiPoint3 offset = root->NiAVObject_GetWorldRotate()->FUN_004b4500(DAT_011a9478);
+                    NiPoint3 offset = root->NiAVObject_GetWorldRotate()->FUN_004b4500(NiPoint3::UNIT_Y);
                     offset.Unitize_004a0c10();
                     offset = *v1f4() + (offset * DAT_01085c58);
                     hkVector4 position;
@@ -573,7 +572,7 @@ void Ref8::ArrowProjectile_CollideActor(const NiPoint3* aContactPoint, const NiP
             }
         }
         if (linked)
-            ArrowProjectile_ApplyCollisionForce(*aContactPoint, root->NiAVObject_GetWorldRotate()->FUN_004b4500(DAT_011a9478), linked);
+            ArrowProjectile_ApplyCollisionForce(*aContactPoint, root->NiAVObject_GetWorldRotate()->FUN_004b4500(NiPoint3::UNIT_Y), linked);
         if (state->node)
         {
             Form8* form = FUN_0043b610(state->node);

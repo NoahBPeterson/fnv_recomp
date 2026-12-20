@@ -1678,7 +1678,7 @@ void FUN_00962d00_Class::PlayerCharacter_UpdateConflictingObjects()
         else if (!this->ProcessLists_ProcessActors(result))
         {
             flag = true;
-            reinterpret_cast<NiAVObject*>(result)->FUN_00450f90(0);
+            reinterpret_cast<NiAVObject*>(result)->SetAppCulled(0);
             bhkWorld_EnableCollision(result, 1, 1, 0);
         }
         if (flag)

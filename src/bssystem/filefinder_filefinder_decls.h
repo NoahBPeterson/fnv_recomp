@@ -32,11 +32,6 @@ extern "C" FileFinder* g_fileFinder;
 bool __cdecl InvalidateFileInArchives(const char* path);
 
 extern MemoryManager g_memoryManager;
-// pdb: class ArchiveManager, size 0x1, 0 members
-class ArchiveManager
-{
-  public:
-    static BSFile* GetFile(const char*, unsigned int, unsigned int);
-};
+#include "../../include/BSArchiveLookup.h"
 
 #endif

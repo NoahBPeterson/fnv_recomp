@@ -39,6 +39,10 @@ class ImpactSwap;
 class NiColor;
 class NavMeshCollection;
 class NiAVObject;
+class NiCamera;
+class NiTexture;
+class BSRenderedTexture;
+template<class T> class NiPointer;
 class NiNode;
 class RefX;
 class RefV;
@@ -60,6 +64,8 @@ public:
     struct ActorReferenceSetupData;
 };
 
+struct TESImageSpace;
+
 // pdb: class TESObjectCELL, size 0xb0 (here 0xe0), bases: TESForm, TESFullName, 35 members
 class TESObjectCELL : public TESForm, public TESFullName
 {
@@ -71,6 +77,14 @@ public:
     virtual void ClearData();
 
     bool IsCellInterior() const;
+
+    // PC +C8: elapsed fade time. +CE/+CF/+D0/+D2 are separate bytes,
+    // not a single flags word. The native cell stores them with loadedFade.
+    enum class LODByte : unsigned { ToHigh = 2, ToLow = 3, HideDistant = 4, Force = 6 };
+    unsigned char& LODState(LODByte field) { return formData[0xA8 + static_cast<unsigned>(field)]; }
+    float& LODFadeTimer() { return *reinterpret_cast<float*>(formData + 0xA4); }
+    unsigned char GetLODFadeState();
+    void FadeToHighDetail();
     bool IsInterior();
     bool HasWater() const;  // 0x004518e0 (Xbox debug PDB TESObjectCELL::HasWater)
     float GetWaterHeight();  // 0x005471e0
@@ -115,6 +129,8 @@ public:
     InteriorCellData* GetInteriorData();
     bool GetLowestProcessMiddleLow();
     ExtraDataList* GetExtraDataList();
+    TESImageSpace* GetImageSpace();
+    TESImageSpace* GetUsableImageSpace();
     void SetTempPublic(bool value);
     void CreateCellData();
     void SetLightingTemplate(void* value);
@@ -122,6 +138,10 @@ public:
     int GetCellStandValue();
     float GetInteriorLightValue();
     NiAVObject* GetCellChildAt(int index);
+    void GetExteriorLocalMapTexture(NiPointer<NiTexture>& texture);
+    void TakeExteriorLocalMapPicture(NiPointer<BSRenderedTexture>& target);
+    void TakeLocalMapPicture(NiCamera* camera, NiPointer<BSRenderedTexture>& target);
+    void UpdateTrees();
     NiAVObject* GetDynamicNode();
     bool IsFormTypeBelowThreshold(FormGroupQuery* apGroupFORM);
     bool MatchForm(void* form);

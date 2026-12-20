@@ -7,7 +7,77 @@
 #include "../../include/NiNode.h"
 #include "../../include/AutoMemContext.h"
 #include "../../include/NiStream.h"
-#include "../../include/NiVBSet.h"
+#include "tallgrassgroup.h"
+#include <cstring>
+
+// Zero-initialized PC storage shared with the terrain and group code.
+unsigned long DAT_011c9f6c;
+unsigned int DAT_011f9ef4;
+unsigned int DAT_011f9ef8;
+
+// @fnv 0x00b61170
+GrassCacheBase* TallGrassShaderProperty::GetCacheDataMap()
+{
+    static GrassCacheMap cache(37);
+    return &cache;
+}
+
+// 0xb58570 and 0xb71300. The list borrows its elements; the cache
+// destructor destroys the groups before it returns the list's slots.
+template<>
+void GrassListBase::AddTail(FUN_00bd8f90* const& group)
+{
+    using Node = NiTListItem<FUN_00bd8f90*>;
+    static_assert(sizeof(Node) == 3 * sizeof(void*));
+    auto* node = ::new (m_kItemCount.Allocate()) Node{nullptr, m_pkTail, group};
+    if (m_pkTail)
+        m_pkTail->m_pkNext = node;
+    else
+        m_pkHead = node;
+    m_pkTail = node;
+    ++m_kItemCount.m_uiCount;
+}
+
+template<>
+void GrassListBase::RemoveAll()
+{
+    using Node = NiTListItem<FUN_00bd8f90*>;
+    while (m_pkHead)
+    {
+        Node* node = m_pkHead;
+        m_pkHead = node->m_pkNext;
+        node->m_element = nullptr;
+        node->~Node();
+        m_kItemCount.Deallocate(node);
+    }
+    m_pkTail = nullptr;
+    m_kItemCount.m_uiCount = 0;
+}
+
+// @fnv 0x00b617f0
+TallGrassShaderProperty::TallGrassCacheData::TallGrassCacheData()
+    : groups{}, chunks(101)
+{
+    params.first = 0;
+    params.x = params.y = params.z = params.w = 0.0f;
+    params.scale = 1.0f;
+}
+
+// @fnv 0x00b61250
+TallGrassShaderProperty::TallGrassCacheData::~TallGrassCacheData()
+{
+    geometry = nullptr;
+    chunks.RemoveAll();
+    for (auto* node = groups.m_pkHead; node; )
+    {
+        auto* group = node->m_element;
+        node = node->m_pkNext;
+        delete group;
+    }
+    groups.RemoveAll();
+    geometry = nullptr;
+    chunks.RemoveAll();
+}
 #pragma optimize("", off)
 // @fnv 0x0057ce60
 unsigned long TallGrassShaderProperty::GetCacheIdentifier()
@@ -22,61 +92,50 @@ unsigned long TallGrassShaderProperty::GetCacheIdentifier()
 // pdb locals: ikey, kiter, pcgrass
 void TallGrassShaderProperty::RemoveAllGrass()
 {
-    struct Traversal
+    auto* map = GetCacheDataMap();
+    if (map->GetCount())
     {
-        TallGrassCacheData* volatile value;
-        void* pos;
-        unsigned long key;
-    } traversal;
-    void* initial = GetCacheDataMap()->GetFirstPos();
-    traversal.pos = initial;
-    traversal.value = 0;
-    if (GetCacheDataMap()->GetCount() > 0 && initial)
-    {
-        do
+        for (void* pos = map->GetFirstPos(); pos; )
         {
-            GetCacheDataMap()->GetNext(traversal.pos, traversal.key, const_cast<TallGrassCacheData*&>(traversal.value));
-            DestroyGrass(traversal.value);
-        } while (traversal.pos);
+            unsigned long id;
+            TallGrassCacheData* grass;
+            map->GetNext(pos, id, grass);
+            delete grass;
+        }
     }
-    reinterpret_cast<GrassMap*>(GetCacheDataMap())->RemoveAll();
+    map->RemoveAll();
     DAT_011f9ef4 = 0;
     DAT_011f9ef8 = 0;
 }
 
-// Iterates the cached geometry entries, releasing unowned geometries and their data, then removes all entries from the map.
 // @fnv 0x00b62a20
 // pdb: TallGrassShaderProperty::ClearStaticMaps | TallGrassShaderProperty.obj | retail, call graph, high
-// pdb locals: pcache, kiter, pckey
 void TallGrassShaderProperty::ClearCaches()
 {
     RemoveAllGrass();
-    void* initial = GetGeometryCacheMap()->GetFirstPos();
-    void* pos = initial;
-    NiPointer<GeometryCacheEntry> value;
-    const char* key;
-    if (GetGeometryCacheMap()->GetCount() > 0)
+    auto* map = GetGeometryCacheMap();
+    if (!map->GetCount())
+        return;
+
+    // Retain the current entry through RemoveAll as on PC. Entries marked
+    // owned keep their own geometry, data and related references.
+    NiPointer<GeometryCacheEntry> entry;
+    for (void* pos = map->GetFirstPos(); pos; )
     {
-        if (initial)
+        const char* key;
+        map->GetNext(pos, key, entry);
+        if (entry.m_pObject && !entry->owned)
         {
-            do
-            {
-                GetGeometryCacheMap()->GetNext(pos, key, value);
-                GeometryCacheEntry* geometry = value;
-                if (geometry && !geometry->owned)
-                {
-                    geometry->geometry = 0;
-                    TallGrassFree(geometry->data);
-                    geometry->data = 0;
-                    geometry->field14 = 0;
-                    geometry->field1c = 0;
-                    geometry->field18 = 0;
-                    geometry->field20 = 0;
-                }
-            } while (pos);
+            entry->geometry = nullptr;
+            MemoryManager::Instance().Deallocate(entry->data);
+            entry->data = nullptr;
+            entry->field14 = nullptr;
+            entry->field1c = nullptr;
+            entry->field18 = nullptr;
+            entry->field20 = nullptr;
         }
-        reinterpret_cast<GrassMap*>(GetGeometryCacheMap())->RemoveAll();
     }
+    map->RemoveAll();
 }
 
 
@@ -102,7 +161,6 @@ void Holder::ReadStringFromStream(NiStream& stream)
     _NiFreeAlias(pBuffer);
 }
 
-extern unsigned int DAT_011f9ef4;
 extern __declspec(thread) int g_tlsMemContext;
 
 inline AutoMemContext::AutoMemContext(int aiContext)
@@ -128,97 +186,13 @@ struct IntegerDataBlock
     int m_1c;
 };
 typedef TallGrassShaderProperty::GeometryCacheEntry GeometryCacheEntry;
-// This assignment is an out-of-line call in GetOrCreateGrassGroup (0x00b62bd0).
-template <> NiPointer<GeometryCacheEntry>& NiPointer<GeometryCacheEntry>::operator=(GeometryCacheEntry*);
-
-struct TallGrassGroup_Node
-{
-    TallGrassGroup_Node* m_pkNext;
-    TallGrassGroup_Node* m_pkPrev;
-    struct FUN_00bd8f90* m_element;
-};
-struct FUN_00b58570_Class
-{
-    TallGrassGroup_Node* m_pkHead;
-    TallGrassGroup_Node* m_pkTail;
-    void* NiTPointerListBase_AddTail(void* element);
-    struct FUN_00bd8f90* GetNext(void*& piter) const
-    {
-        struct FUN_00bd8f90* const& element = ((TallGrassGroup_Node*)piter)->m_element;
-        piter = ((TallGrassGroup_Node*)piter)->m_pkNext;
-        return element;
-    }
-};
-
-struct FUN_00b617f0
-{
-    IntegerDataBlock m_kIntegerDataBlock;
-    FUN_00b58570_Class m_kNode;
-    int m_28;
-    NiPointer<GeometryCacheEntry> m_spCachedGeometry;
-    unsigned int m_30;
-    unsigned int m_34;
-    unsigned int m_38;
-    unsigned int m_3c;
-    FUN_00b617f0();
-    static void* operator new(unsigned int s)
-    {
-        return g_memoryManager.Allocate(s);
-    }
-    static void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
-
-
-struct FUN_00bd8f90
-{
-    void* m_pFirstObject;
-    void* m_pSecondObject;
-    void* m_pData;
-    int m_iThirdValue;
-    unsigned short m_usFirstValue;
-    unsigned short m_usSecondValue;
-    unsigned int m_14;
-    unsigned int m_18;
-    unsigned int m_1c;
-    unsigned int m_20;
-    unsigned int m_24;
-    unsigned int m_28;
-    unsigned int m_2c;
-    unsigned int m_30;
-    unsigned int m_34;
-    unsigned int m_38;
-    int m_aiIntegerPair[2];
-    int m_44;
-    ~FUN_00bd8f90();
-    void TallGrassGroup_SetGrassParam(IntegerDataBlock* apGrassParam);
-    unsigned short GetRemaining() const
-    {
-        return m_usFirstValue - m_usSecondValue;
-    }
-    static void* operator new(unsigned int s)
-    {
-        return g_memoryManager.Allocate(s);
-    }
-    static void operator delete(void* p)
-    {
-        g_memoryManager.Deallocate(p);
-    }
-};
 struct FUN_00bd8ae0 : FUN_00bd8f90
 {
     FUN_00bd8ae0(GeometryCacheEntry* apCachedGeometry, int aiCellX, int aiCellY, int abLowDetail);
 };
 
-// The 0x00b61170 cache is keyed by unsigned-long grass IDs; its lookup at 0x00a53c30 is NiTMapBase::GetAt.
-template <> __declspec(noalias) bool NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned long,
-    TallGrassShaderProperty::TallGrassCacheData*>::GetAt(unsigned long,
-    TallGrassShaderProperty::TallGrassCacheData*&) const;
 
 GeometryCacheEntry* __cdecl TallGrassShaderProperty_GetCachedGeometry(IntegerDataBlock* apGrassParam);
-void* __cdecl _memmove(void*, const void*, unsigned int);
 
 // Looks up a cached grass group for the cell, creating and attaching a new one to the node when none has remaining capacity, and returns its remaining count.
 // @fnv 0x00b62bd0
@@ -228,34 +202,28 @@ void* __cdecl _memmove(void*, const void*, unsigned int);
 unsigned short __cdecl GetOrCreateGrassGroup(IntegerDataBlock* apGrassParam, int aiCellX, int aiCellY,
                                              FUN_00bd8f90** apGrassGroup, NiNode* apGrassNode)
 {
-    FUN_00b58570_Class* pCurrentElementNext;
     AutoMemContext tempMemContext(0x1c);
-    void* piter;
-    FUN_00b617f0* pGrassCache;
-    GeometryCacheEntry* pcachedGeom;
-    FUN_00bd8f90* pgrassgroup;
-    *apGrassGroup = 0;
-    pcachedGeom = TallGrassShaderProperty_GetCachedGeometry(apGrassParam);
+    *apGrassGroup = nullptr;
+    GeometryCacheEntry* pcachedGeom = TallGrassShaderProperty_GetCachedGeometry(apGrassParam);
     if (!pcachedGeom)
         return 0;
-    pGrassCache = 0;
-    if (!TallGrassShaderProperty::GetCacheDataMap()->GetAt(apGrassParam->m_iWordAt04,
-             reinterpret_cast<TallGrassShaderProperty::TallGrassCacheData*&>(pGrassCache)))
+
+    auto* map = TallGrassShaderProperty::GetCacheDataMap();
+    GrassRecord* record = nullptr;
+    if (!map->GetAt(apGrassParam->m_iWordAt04, record))
     {
-        pGrassCache = new FUN_00b617f0();
-        pGrassCache->m_spCachedGeometry = pcachedGeom;
-        _memmove(pGrassCache, apGrassParam, 0x20);
-        ((NiVBSet*)TallGrassShaderProperty::GetCacheDataMap())->Create(apGrassParam->m_iWordAt04, pGrassCache);
+        record = new GrassRecord;
+        record->geometry = pcachedGeom;
+        static_assert(sizeof(record->params) == sizeof(*apGrassParam));
+        std::memcpy(&record->params, apGrassParam, sizeof(record->params));
+        map->SetAt(apGrassParam->m_iWordAt04, record);
     }
-    pCurrentElementNext = &pGrassCache->m_kNode;
-    piter = pCurrentElementNext->m_pkHead;
-    while (!*apGrassGroup && piter)
+    for (auto* node = record->groups.m_pkHead; node; node = node->m_pkNext)
     {
-        pgrassgroup = pCurrentElementNext->GetNext(piter);
-        if (pgrassgroup->m_usSecondValue != pgrassgroup->m_usFirstValue && aiCellX == pgrassgroup->m_aiIntegerPair[0] &&
-            aiCellY == pgrassgroup->m_aiIntegerPair[1])
+        auto* group = node->m_element;
+        if (group->count != group->capacity && aiCellX == group->cellX && aiCellY == group->cellY)
         {
-            *apGrassGroup = pgrassgroup;
+            *apGrassGroup = group;
             break;
         }
     }
@@ -265,8 +233,8 @@ unsigned short __cdecl GetOrCreateGrassGroup(IntegerDataBlock* apGrassParam, int
         *apGrassGroup = new FUN_00bd8ae0(pcachedGeom, aiCellX, aiCellY, 0);
         ++DAT_011f9ef4;
         (*apGrassGroup)->TallGrassGroup_SetGrassParam(apGrassParam);
-        pCurrentElementNext->NiTPointerListBase_AddTail(apGrassGroup);
-        apGrassNode->AttachChildInAvailableSlot(static_cast<NiAVObject*>((*apGrassGroup)->m_pSecondObject), true);
+        record->groups.AddTail(*apGrassGroup);
+        apGrassNode->AttachChildInAvailableSlot((*apGrassGroup)->m_spNode.m_pObject, true);
     }
     return (*apGrassGroup)->GetRemaining();
 }
@@ -330,54 +298,29 @@ TallGrassShaderPropertyInstance* Tallgrassshaderproperty_CreateTallGrassShaderPr
     return new TallGrassShaderPropertyInstance;
 }
 
-struct MapEntry
-{
-    MapEntry* next;
-    const char* key;
-    NiPointer<NiRefObject> value;
-};
-struct MapPool
-{
-    unsigned int count;
-    MapEntry* NiGeometry_AddProperty();
-};
-struct PointerMap
-{
-    virtual void slot0();
-    virtual unsigned int Hash(const char*);
-    virtual bool Equal(const char*, const char*);
-    virtual void SetValue(MapEntry*, const char*, NiPointer<NiRefObject>);
-    unsigned int hashSize;
-    MapEntry** buckets;
-    MapPool allocator;
-    bool preserveKey;
-    void CachedGeometryMap_SetAt(const char* key, NiPointer<NiRefObject> value);
-};
 // @fnv 0x00b61010
-// src: COMMUNITY 0x00b61010
-// pdb: NiTStringTemplateMap<NiTPointerMap<char const *,NiPointer<TallGrassShaderProperty::CachedGeometry> >,NiPointer<TallGrassShaderProperty::CachedGeometry> >::SetAt | TallGrassShaderProperty.obj | debug, call graph, medium
-// pdb params: pcKey, val
-// pdb locals: pkItem, uiIndex, uiDepth
-void PointerMap::CachedGeometryMap_SetAt(const char* key, NiPointer<NiRefObject> value)
+// With copied keys (0xb61890), SetAt reuses the stored name on replacement.
+// A non-copying map instead adopts the caller's key for an existing slot.
+template<>
+void GrassGeometryBase::SetAt(const char* key, GrassGeometry value)
 {
-    unsigned int hash = Hash(key);
-    MapEntry* entry = buckets[hash];
-    while (entry)
+    auto* map = static_cast<GrassGeometryMap*>(this);
+    auto& head = m_ppkHashTable[KeyToHashIndex(key)];
+    for (auto* node = head; node; node = node->m_pkNext)
     {
-        if (Equal(key, entry->key))
+        if (IsKeysEqual(key, node->m_key))
         {
-            if (!preserveKey)
-                entry->key = key;
-            entry->value = value;
+            if (!map->m_bCopy)
+                node->m_key = key;
+            node->m_val = value;
             return;
         }
-        entry = entry->next;
     }
-    entry = allocator.NiGeometry_AddProperty();
-    SetValue(entry, key, value);
-    entry->next = buckets[hash];
-    buckets[hash] = entry;
-    ++allocator.count;
+    auto* node = NewItem();
+    SetValue(node, key, value);
+    node->m_pkNext = head;
+    head = node;
+    ++m_kItemCount.m_uiCount;
 }
 
 struct GrassParamF
@@ -392,30 +335,10 @@ struct GrassParamF
     int m_1c;
 };
 
-struct GrassGroupStub
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    NiVBSet kVBSet;
-    void PushEntry(float* apInstance, void* apKey);
-    void TallGrassGroup_UpdateGroupBound();
-};
 
 int __cdecl TallGrassShaderProperty_Hash_2DPosition(float* arPos);
 void __cdecl FUN_00ecada6(int aiSeed);
 int __cdecl FUN_00ecadb8();
-NiTMapBase<NiTPointerAllocator<unsigned int>, unsigned long,
-    TallGrassShaderProperty::TallGrassCacheData*>* __cdecl GetArrayHolder();
 
 inline float FloorF(float f)
 {
@@ -441,9 +364,9 @@ void __cdecl PopulateGrassInstances(void* apKey, int aiCellX, int aiCellY, NiNod
     int iIndex = 0;
     while (auiCount > 0)
     {
-        GrassGroupStub* pGroup = 0;
+        FUN_00bd8f90* pGroup = nullptr;
         unsigned short iCount =
-            GetOrCreateGrassGroup((IntegerDataBlock*)apParam, aiCellX, aiCellY, (FUN_00bd8f90**)&pGroup, apGrassNode);
+            GetOrCreateGrassGroup((IntegerDataBlock*)apParam, aiCellX, aiCellY, &pGroup, apGrassNode);
         if (!pGroup)
             return;
         for (int j = 0; j < iCount; j++)
@@ -468,51 +391,12 @@ void __cdecl PopulateGrassInstances(void* apKey, int aiCellX, int aiCellY, NiNod
             auiCount--;
             iIndex++;
         }
-        pGroup->TallGrassGroup_UpdateGroupBound();
+        pGroup->UpdateGroupBound();
     }
 
     apGrassNode->UpdateWorldBound();
 
-    GrassGroupStub* pGroup = 0;
-    GetArrayHolder()->GetAt(apParam->m_iWordAt04,
-        reinterpret_cast<TallGrassShaderProperty::TallGrassCacheData*&>(pGroup));
-    pGroup->kVBSet.Create((unsigned int)apKey, apKey);
+    GrassRecord* record = nullptr;
+    TallGrassShaderProperty::GetCacheDataMap()->GetAt(apParam->m_iWordAt04, record);
+    record->chunks.SetAt(apKey, apKey);
 }
-
-namespace fnv_00b61170 {
-void* __cdecl _NiMalloc_00aa1070(unsigned int size);
-void __cdecl FUN_00ec61c0(void* p, int fill, unsigned int size);
-int __cdecl FUN_00ec658f(void(__cdecl* fn)());
-
-struct ArrayHolderBase
-{
-    virtual void Unk_00();
-    int m_04;
-    void* m_08;
-    unsigned int m_0C;
-    ArrayHolderBase()
-    {
-        m_04 = 0x25;
-        m_0C = 0;
-        m_08 = _NiMalloc_00aa1070(m_04 * 4);
-        FUN_00ec61c0(m_08, 0, m_04 * 4);
-    }
-};
-
-struct ArrayHolder : ArrayHolderBase
-{
-    virtual ~ArrayHolder()
-    {
-        m_0C = 0;
-    }
-};
-
-// Returns a pointer to a static ArrayHolder instance.
-// @fnv 0x00b61170
-// pdb: TallGrassShaderProperty::GetGrassMap | TallGrassShaderProperty.obj | retail, call graph, high
-ArrayHolder* __cdecl GetArrayHolder()
-{
-    static ArrayHolder obj;
-    return &obj;
-}
-}  // namespace fnv_00b61170

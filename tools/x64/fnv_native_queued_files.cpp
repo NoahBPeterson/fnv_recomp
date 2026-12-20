@@ -269,7 +269,15 @@ void QueuedFileEntry::SetFileName(const char* name)
     SetFileEntry(nullptr);
 }
 void QueuedFileEntry::SetFileName(char* name) { SetFileName(static_cast<const char*>(name)); }
-void QueuedFileEntry::SetFileName_00c3cee0(const char* name) { SetFileName(name); }
+void QueuedFileEntry::SetFileName_00c3cee0(const char* name)
+{
+    // PC C3CEE0 writes the name, not the caller-supplied archive key.
+    // Owned lookups, unlike explicit entries, belong to the previous path.
+    auto* borrowed = ownedEntry ? nullptr : pFileEntry;
+    SetFileName(name);
+    if (borrowed)
+        SetFileEntry(borrowed);
+}
 
 void QueuedFileEntry::GetLookupFileName(int type, char* out)
 {

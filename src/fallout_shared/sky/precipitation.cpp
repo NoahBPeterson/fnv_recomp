@@ -1,7 +1,6 @@
 // fallout_shared/sky/precipitation.cpp: Precipitation (6 functions)
 
 #include "../../../include/NiNode.h"
-#include "../../../include/NiSortAdjustNode.h"
 #include "../../../include/NiUpdateData.h"
 #include "../../../include/Precipitation.h"
 #include "precipitation_decls.h"
@@ -26,7 +25,7 @@ void Precipitation::Load(const char* apFilename)
             bool bIsSnow = BSstricmp(apFilename, DAT_0104ed9c) == 0;
             NiUpdateData kUpdateData(0.0f, false, false);
             model->UpdateDownwardPass(kUpdateData, 0);
-            spCurrentPrecipRoot = new NiSortAdjustNode(0);
+            spCurrentPrecipRoot = new NiNode(0);
             fBirthRate = 0.0f;
             for (unsigned int index = 0; index < model->NiNode_GetChildCount(); ++index)
             {
@@ -40,7 +39,7 @@ void Precipitation::Load(const char* apFilename)
                     static_cast<NiNode*>(spCurrentPrecipRoot)->AttachChildInAvailableSlot(precipParticle, true);
             }
             pParent->AttachChildInAvailableSlot(static_cast<NiAVObject*>(static_cast<NiNode*>(spCurrentPrecipRoot)), true);
-            static_cast<NiNode*>(spCurrentPrecipRoot)->UpdateSceneObject();
+            static_cast<NiNode*>(spCurrentPrecipRoot)->NiAVObject::UpdateProperties();
         }
     }
 }

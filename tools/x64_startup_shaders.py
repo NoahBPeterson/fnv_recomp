@@ -96,12 +96,9 @@ static thread_local float DAT_0126f7cc[4], DAT_0126f7e0[16];
 
 def port_shader_bindings(source, path):
     if path == RENDERER + 'nid3dshader_decls.h':
-        source = source.replace('extern int DAT_0126f74c;', 'class NiD3DPass;\nextern NiD3DPass* DAT_0126f74c;')
         return source.replace('extern char* DAT_0126f750;', '')
     if path != RENDERER + 'nid3dshader.cpp':
         return source
-    source = source.replace('return *(int*)(DAT_0126f74c + 0x5c) != 0;',
-                            'return DAT_0126f74c && DAT_0126f74c->m_spVertexShader.m_pObject;')
     start = source.index('    char* oldString = DAT_0126f750;')
     end = source.index('    DAT_0126f738 =', start)
     source = source[:start] + '    ShaderCacheName = "__NDL_SCMData";\n' + source[end:]
@@ -142,10 +139,8 @@ def port_shaders(source, path):
     void CopyProgramCode(unsigned bytes, const void* code);
 
     virtual ~NiD3DShaderProgram();''')
-        # The original only has one GetName slot (0x00cc0760).
-        source = source.replace('    virtual char* GetVariableName(unsigned int);\n', '')
-        source = source.replace('    unsigned int GetCodeSize() const;', '''    char* GetVariableName(unsigned int);
-    unsigned int GetCodeSize() const;''')
+        # PC slots 19 (variable by index) and 20 (program name) are distinct.
+        # Removing either shifts both SetShaderConstant methods and all derived slots.
         return source
     if path == 'include/NiD3DPixelShader.h':
         return source.replace('class NiD3DRenderer;', 'class NiD3DRenderer;\nstruct IDirect3DPixelShader9;').replace(
@@ -191,7 +186,7 @@ def port_shaders(source, path):
         return drop_functions(source, r'(?m)^void __thiscall NiD3DVertexShader::SetShaderUsage\([^;\n]*\)\s*\{')
     if path == 'src/bsshader/bsshadermanager.cpp':
         start = source.index('            DAT_011f9498 = new TextureLoaderInit(')
-        stop = source.index('            InitShaders();', start)
+        stop = source.index('            BSShaderManager_GenerateNormalizationCubeMap();', start)
         source = source[:start] + (
             '            FnvStartup::OpenStartupShaderPackage(ShaderBuffer_GetCurrentBufferType());\n' + source[stop:])
         start = source.index('                if (DAT_011f9498)')
@@ -260,9 +255,6 @@ def port_shaders(source, path):
         return STATE_HEADER + source[:start] + (
             '        FnvStartup::RestoreRenderState(static_cast<NiDX9Renderer*>(DAT_011f9508)->pRenderState, state);'
             + source[end:])
-    if path == RENDERER + 'niconsolerenderer.cpp':
-        return STATE_HEADER + source.replace('((ScaleSink*)self->pRenderState)->v62(bNonUnitScale);',
-            'FnvStartup::SetNonUnitScale(self->pRenderState, bNonUnitScale);')
     if path == RENDERER + 'nid3dpass_decls.h':
         return STATE_HEADER + source.replace('extern "C" void* DAT_0126f714;',
                                              'extern "C" FnvStartup::DX9RenderState* DAT_0126f714;')

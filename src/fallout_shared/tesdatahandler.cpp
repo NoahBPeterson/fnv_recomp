@@ -5945,13 +5945,13 @@ TESObjectREFR* HandlerView::PlaceObjectReference(TESBoundObject* base, NiPoint3*
             node = ((RefVirtualView*)b)->Get3D();
             if (node)
             {
-                node->NiAVObject_SetTranslate(reinterpret_cast<const ::NiPoint3*>(static_cast<const TESObjectREFR*>(b)->GetPos()));
+                node->NiAVObject_SetTranslate(*reinterpret_cast<const ::NiPoint3*>(static_cast<const TESObjectREFR*>(b)->GetPos()));
                 node->SetRotate_0043fa80(reinterpret_cast<const ::FloatMatrix3&>(((RefOps*)b)->TESObjectREFR_GetOrientation()));
                 bhkNiCollisionObject_ResetSim(node, true);
                 FUN_00450b80(0)->FUN_00b5eeb0(node);
                 node->UpdateProperties();
                 NiUpdateData updateData(0.0f, false, false);
-                node->NiAVObject_Update(updateData);
+                node->Update(updateData);
             }
         }
     }

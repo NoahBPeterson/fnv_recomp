@@ -23,7 +23,8 @@ class ImageSpaceModifierInstanceDRB : public ImageSpaceModifierInstanceTemp
                                                  float, const NiPoint2&, float);
     static ImageSpaceModifierInstanceDRB* Trigger(float, float, ImageSpaceModifierInstanceDOF::DepthOfFieldMode,
                                                  float, float, float, float, float, const NiPoint2&, float);
-    void Apply();
+    void Apply() override;
+    void PrintInfo(char* apBuffer) override;
 
     float m_fRampUp;
     float fStart;

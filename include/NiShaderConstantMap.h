@@ -28,6 +28,7 @@ public:
         static void* operator new[](unsigned int size) throw();
     };
 
+    explicit NiShaderConstantMap(NiGPUProgram__ProgramType type);
     virtual ~NiShaderConstantMap();
     virtual unsigned int SetConstant(const char*, unsigned int, unsigned int, unsigned int, unsigned int,
                                      const char*, unsigned int, unsigned int, const void*, bool);
@@ -40,7 +41,7 @@ public:
                               const char*, unsigned int, unsigned int, const void*, bool);
     virtual unsigned int vf07(const char*, unsigned int, unsigned int, unsigned int, unsigned int, const char*);
     virtual unsigned int vf08(const char*, unsigned int, const char*, unsigned int, int);
-    virtual void vf09();
+    virtual void ResetShaderConstantMap();
 
     static void InitializePoint3();
     static bool ParseConstantName(const char*, char*, unsigned int, unsigned int&);

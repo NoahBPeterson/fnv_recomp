@@ -95,53 +95,15 @@ void __thiscall FUN_00aa4c40_class::BSCoreMessage_DisableContextMessages(int aWa
     SetByteAtOffset(aWarningContext, 1);
 }
 
-extern "C" void* DAT_010a2708;
+#include "../../include/BSCoreMessage.h"
 
-struct FUN_00aa4c60_class
-{
-    void* m_p;
-    void* BSCoreMessage_BSCoreMessage();
-};
-
-// @fnv 0x00aa4c60
-// src: COMMUNITY 0x00aa4c60
-// pdb: BSCoreMessage::BSCoreMessage | BSCoreMessage.obj | debug, upstream name already matches, high
-void* FUN_00aa4c60_class::BSCoreMessage_BSCoreMessage()
-{
-    m_p = &DAT_010a2708;
-    return this;
-}
-
-namespace fnv_00aa4c80 {
-extern int DAT_010a2708;
-
-struct FUN_00aa4c80_class
-{
-    int* m_p;
-    void UpdateFields_00aa4c80();
-};
-
-// @fnv 0x00aa4c80
-// src: GUESS 0x00aa4c80 (confidence: low)
-// pdb: BSCoreMessage::~BSCoreMessage | BSCoreMessage.obj | debug, call graph, medium
-void FUN_00aa4c80_class::UpdateFields_00aa4c80()
-{
-    m_p = &DAT_010a2708;
-}
-}  // namespace fnv_00aa4c80
-
-struct AbstractHeapLogger
-{
-    void ProcessState_00aa4ce0();
-};
-extern AbstractHeapLogger* DAT_011f6388;
+// The PC status relays call themselves on the published handler, not
+// virtual methods on the message table. They are not the logging path.
 // @fnv 0x00aa4ce0
-// src: GUESS 0x00aa4ce0 (confidence: low)
-// pdb: BSCoreMessage::StatusOff | BSCoreMessage.obj | debug, object-file run extension, low
-void AbstractHeapLogger::ProcessState_00aa4ce0()
+void BSCoreMessage::ProcessState_00aa4ce0()
 {
-    if (DAT_011f6388)
-        DAT_011f6388->ProcessState_00aa4ce0();
+    if (ms_pkMessage)
+        ms_pkMessage->ProcessState_00aa4ce0();
 }
 
 extern MemoryPool* DAT_011f67b8[];
@@ -604,22 +566,11 @@ unsigned char __cdecl BSCoreMessage_IsWarningDisabled(char* aWarningContext)
     return aWarningContext[(int)DAT_011f6370];
 }
 
-struct FUN_00aa4ca0_class
-{
-    void __thiscall ProcessState_00aa4ca0(unsigned int a, unsigned int b, float c, unsigned int d, unsigned int e);
-};
-
 // @fnv 0x00aa4ca0
-// src: GUESS 0x00aa4ca0 (confidence: low)
-// pdb: BSCoreMessage::StatusOn | BSCoreMessage.obj | debug, object-file run extension, low
-// pdb params: apcText, apcCaption, afMinTime, auiTextID, auiCaptionID
-void __thiscall FUN_00aa4ca0_class::ProcessState_00aa4ca0(unsigned int a, unsigned int b, float c, unsigned int d,
-                                                 unsigned int e)
+void BSCoreMessage::ProcessState_00aa4ca0(unsigned a, unsigned b, float c, unsigned d, unsigned e)
 {
-    if (DAT_011f6388)
-    {
-        ((FUN_00aa4ca0_class*)DAT_011f6388)->ProcessState_00aa4ca0(a, b, c, d, e);
-    }
+    if (ms_pkMessage)
+        ms_pkMessage->ProcessState_00aa4ca0(a, b, c, d, e);
 }
 
 struct FUN_00aa5fc0_Class
@@ -1062,7 +1013,7 @@ void MemoryPool_SortFreeBlocks(int aiIndex)
     RecursiveSpinLock* pool;
     if (DAT_011f67b8[aiIndex])
     {
-        DAT_011f67b8[aiIndex]->m_kCriticalSection.BSSpinLock_Lock(&DAT_010a2850);
+        DAT_011f67b8[aiIndex]->m_kCriticalSection.Lock(&DAT_010a2850);
         DAT_011f67b8[aiIndex]->MemoryPool_SortFreeBlockList();
         pool = &DAT_011f67b8[aiIndex]->m_kCriticalSection;
         pool->m_uiRecursionCount = pool->m_uiRecursionCount - 1;

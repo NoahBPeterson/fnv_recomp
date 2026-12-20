@@ -3,6 +3,8 @@
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "NiObject.h"
 #include "NiPointer.h"
+#include "NiNode.h"
+#include "NiSceneTypes.h"
 #include "NiBinaryStream.h"
 #include "NiFile.h"
 #include "NiFixedString.h"
@@ -533,6 +535,35 @@ void NiStream::LoadTopLevelObjects()
         PutObject(m_kTopObjects, i, DeserializeObject());
 }
 
+// @fnv 0x00a63cb0
+void NiStream::SetSelectiveUpdateFlagsTTTFRecursive(NiAVObject* object)
+{
+    object->m_uFlags = (object->m_uFlags & ~0x10u) | 0x0eu;
+    if (NiNode* node = object->IsSceneNode()) {
+        for (unsigned i = 0; i < node->m_kChildren.m_usSize; ++i)
+            if (auto* child = node->m_kChildren.m_pBase[i].m_pObject)
+                SetSelectiveUpdateFlagsTTTFRecursive(child);
+    }
+}
+
+// @fnv 0x00a63d10
+void NiStream::SetSelectiveUpdateFlagsForOldVersions()
+{
+    // The PC header reader normally requires 4.2.1.0 or newer. The load
+    // pass still uses its own earlier cutoff and scans the link-ID table.
+    if (m_uiNifFileVersion >= 0x0401000cu)
+        return;
+    for (unsigned i = 0; i < m_kObjects.m_uiSize; ++i) {
+        auto* object = m_kObjects.m_pBase[i].m_pObject;
+        if (!object || !object->IsKindOfType(&FnvStartup::NiAVObjectRTTI))
+            continue;
+        auto* scene = static_cast<NiAVObject*>(object);
+        if (!scene->m_pkParent)
+            SetSelectiveUpdateFlagsTTTFRecursive(scene);
+    }
+}
+
+// @fnv 0x00a65c60
 bool NiStream::LoadStream()
 {
     ClearTopLevelObjects();
@@ -618,6 +649,7 @@ bool NiStream::LoadStream()
         }
         if (!CheckLoading(*this))
             return Error(*this, 2, "NIF load cancelled.");
+        SetSelectiveUpdateFlagsForOldVersions();
         m_bBackgroundLoadExitStatus = true;
         return true;
     } catch (const std::exception& exception) {

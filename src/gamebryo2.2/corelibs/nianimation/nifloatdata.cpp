@@ -49,14 +49,11 @@ void __fastcall DestroyFloatData(NiFloatData* self, void*)
     self->NiObject::FUN_00a5d3d0();
 }
 
-void __cdecl NiAnimationKey_GuaranteeKeyAtStartAndEnd(int, int, void*, void*, float, float);
-// Calls UpdateSlotStates with the key count, key pointer and two floats, then stores the updated key pointer back.
 // @fnv 0x00a3cc40
-// pdb: NiKeyBasedInterpolator::`scalar deleting destructor' | NiKeyBasedInterpolator.obj | debug, object-file run extension, low
 void __fastcall SetFloatDataRange(NiFloatData* self, void*, float m_fStartTime, float m_fMaximumDistance)
 {
     void* pkKeys = self->m_pkKeys;
-    NiAnimationKey_GuaranteeKeyAtStartAndEnd(0, self->m_eType, &pkKeys, &self->m_uiNumKeys, m_fStartTime, m_fMaximumDistance);
+    NiAnimationKey::GuaranteeKeyAtStartAndEnd(NiAnimationKey::FLOATKEY, self->m_eType, pkKeys, self->m_uiNumKeys, m_fStartTime, m_fMaximumDistance);
     self->m_pkKeys = static_cast<TimedAnimationKey*>(pkKeys);
 }
 
@@ -200,9 +197,6 @@ inline void NiRefObject::DecRef()
         DeleteThis();
 }
 
-extern void __cdecl NiAnimationKey_CopySequence(int, int, TimedAnimationKey*, unsigned int, float, float, TimedAnimationKey**,
-                                 unsigned int*);
-
 // @fnv 0x00a3ce20
 // src: XBOX_RETAIL_PDB 0x00a3ce20
 // pdb: NiFloatData::GetSequenceData | NiFloatData.obj | retail, call graph, high
@@ -217,11 +211,11 @@ void __fastcall NiFloatData_GetSequenceData(NiFloatData* self, void*, float m_fS
         pCur->AcquireReference();
     if (self->m_uiNumKeys > 0)
     {
-        TimedAnimationKey* pKeys = 0;
+        void* pKeys = nullptr;
         unsigned int uiNumKeys = 0;
-        NiAnimationKey_CopySequence(0, (int)self->m_eType, self->m_pkKeys, self->m_uiNumKeys, m_fStartTime, m_fMaximumDistance, &pKeys,
-                     &uiNumKeys);
-        pCur->ReplaceAnim(pKeys, uiNumKeys, self->m_eType);
+        NiAnimationKey::CopySequence(NiAnimationKey::FLOATKEY, self->m_eType, self->m_pkKeys, self->m_uiNumKeys, m_fStartTime, m_fMaximumDistance, pKeys,
+                     uiNumKeys);
+        pCur->ReplaceAnim(static_cast<TimedAnimationKey*>(pKeys), uiNumKeys, self->m_eType);
     }
     NiFloatData* pOld = *ppResult;
     if (pOld != pCur)

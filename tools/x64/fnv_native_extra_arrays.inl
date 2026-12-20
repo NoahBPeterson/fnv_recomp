@@ -22,7 +22,7 @@ const NiRTTI kIntegers("NiIntegersExtraData", &kExtra);
 const NiRTTI kStrings("NiStringsExtraData", &kExtra);
 const NiRTTI kSwitchStrings("NiSwitchStringExtraData", &kStrings);
 const NiRTTI kVector("NiVectorExtraData", &kExtra);
-const NiRTTI kVertWeights("NiVertWeightsExtraData", &kExtra);
+using FnvNif::kVertWeights;
 
 // Old NIFs without a sized block still need a bound before allocating.
 // Use the same guard for elements and the array of native string pointers.

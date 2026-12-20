@@ -354,7 +354,7 @@ void RouletteMenu::SetBetChip()
         ->NiAVObject_SetTranslate_004bc1f0(loc[0], loc[1], 0.0f);
 
     NiUpdateData update1(0.0f, false, false);
-    reinterpret_cast<NiNode*>(g_011da8a0.operator unsigned int())->Update(static_cast<const NiUpdateData&>(update1));
+    reinterpret_cast<NiNode*>(g_011da8a0.operator unsigned int())->Update(update1);
 }
 
 extern int DAT_011da86c;
@@ -1507,16 +1507,6 @@ struct RouletteEntryNode
     void FUN_0063f7b0();
     RouletteEntryNode* FUN_00726070();
 };
-struct RouletteObject
-{
-    NiPoint3& GetTranslate_0043c490();
-    void NiAVObject_SetTranslate_004bc1f0(float, float, float);
-    void Update(const NiUpdateData&);
-};
-struct RouletteScene
-{
-    RouletteObject* FUN_0043b4a0(int);
-};
 // Searches the entry list for the entry with the given id, subtracts its amount, removes its object, updates the scene, and deletes the entry.
 // @fnv 0x007bf150
 // src: XBOX_RETAIL_PDB 0x007bf150
@@ -1539,22 +1529,20 @@ bool RouletteMenu::RemoveBet(int aiIndex)
             {
                 unk3fe0 = (*node->FUN_006815c0())->objectIndex;
                 SetBetChip();
-                reinterpret_cast<RouletteScene*>(DAT_011da8a0.Modelloader_GetReferencedThis())
-                    ->FUN_0043b4a0(unk3fe0)
+                reinterpret_cast<NiNode*>(DAT_011da8a0.Modelloader_GetReferencedThis())
+                    ->GetAt(unk3fe0)
                     ->NiAVObject_SetTranslate_004bc1f0(reinterpret_cast<float&>(unk3fd4), reinterpret_cast<float&>(unk3fd8),
-                                   reinterpret_cast<RouletteScene*>(DAT_011da8a0.Modelloader_GetReferencedThis())
-                                       ->FUN_0043b4a0(unk3fe0)
+                                   reinterpret_cast<NiNode*>(DAT_011da8a0.Modelloader_GetReferencedThis())
+                                       ->GetAt(unk3fe0)
                                        ->GetTranslate_0043c490()
                                        .z);
-                reinterpret_cast<RouletteScene*>(DAT_011da8a0.Modelloader_GetReferencedThis())
-                    ->FUN_0043b4a0(unk3fe0 + 10)
+                reinterpret_cast<NiNode*>(DAT_011da8a0.Modelloader_GetReferencedThis())
+                    ->GetAt(unk3fe0 + 10)
                     ->NiAVObject_SetTranslate_004bc1f0(reinterpret_cast<float&>(unk3fd4), reinterpret_cast<float&>(unk3fd8), 0.0f);
-                reinterpret_cast<RouletteScene*>(DAT_011da8a0.Modelloader_GetReferencedThis())
-                    ->FUN_0043b4a0(unk3fe0)
-                    ->Update(NiUpdateData(0.0f, false, false));
-                reinterpret_cast<RouletteScene*>(DAT_011da8a0.Modelloader_GetReferencedThis())
-                    ->FUN_0043b4a0(unk3fe0 + 10)
-                    ->Update(NiUpdateData(0.0f, false, false));
+                NiUpdateData chip(0.0f, false, false);
+                reinterpret_cast<NiNode*>(DAT_011da8a0.Modelloader_GetReferencedThis())->GetAt(unk3fe0)->Update(chip);
+                NiUpdateData shadow(0.0f, false, false);
+                reinterpret_cast<NiNode*>(DAT_011da8a0.Modelloader_GetReferencedThis())->GetAt(unk3fe0 + 10)->Update(shadow);
             }
             --unk3fe4;
             RouletteEntry* entry = *node->FUN_006815c0();
@@ -1581,10 +1569,12 @@ extern const float runtimeFloatSettingDefault898;
 void RouletteMenu::ResetSlotTransform(int iSlot)
 {
     using fnv_007bf480::runtimeFloatSettingDefault898;
-    reinterpret_cast<NiNode**>(&m_pRouletteWheel)[iSlot]->SetLocalTranslate(0.0f, 0.0f, runtimeFloatSettingDefault898);
-    reinterpret_cast<NiNode**>(tilesA + 7)[iSlot]->SetLocalTranslate(0.0f, 0.0f, runtimeFloatSettingDefault898);
-    reinterpret_cast<NiNode**>(&m_pRouletteWheel)[iSlot]->Update(NiUpdateData(0.0f, false, false));
-    reinterpret_cast<NiNode**>(tilesA + 7)[iSlot]->Update(NiUpdateData(0.0f, false, false));
+    reinterpret_cast<NiNode**>(&m_pRouletteWheel)[iSlot]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, runtimeFloatSettingDefault898);
+    reinterpret_cast<NiNode**>(tilesA + 7)[iSlot]->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, runtimeFloatSettingDefault898);
+    NiUpdateData chip(0.0f, false, false);
+    reinterpret_cast<NiNode**>(&m_pRouletteWheel)[iSlot]->Update(chip);
+    NiUpdateData shadow(0.0f, false, false);
+    reinterpret_cast<NiNode**>(tilesA + 7)[iSlot]->Update(shadow);
 }
 
 
@@ -2879,7 +2869,7 @@ void RouletteMenu::DoIdle_007bd2a0()
             {
                 if (m_pHighlight)
                 {
-                    m_pHighlight->FUN_00450f90(true);
+                    m_pHighlight->SetAppCulled(true);
                 }
                 m_pHighlight = reinterpret_cast<NiAVObject*>(BSUtilities_GetObjectByName(reinterpret_cast<NiObj*>(m_pTableNode), m_aSlots[iHover].szNodeName));
                 if (m_pHighlight == 0)
@@ -2894,10 +2884,10 @@ void RouletteMenu::DoIdle_007bd2a0()
                         s_bValidBet = !s_bValidBet;
                         reinterpret_cast<RouletteAudio*>(BSAudio_QInstance())->GetSoundHandleByEditorID("GAMERouletteValidBet", 0x121).Play(false);
                     }
-                    m_pValidMarker->FUN_00450f90(false);
-                    m_pInvalidMarker->FUN_00450f90(true);
+                    m_pValidMarker->SetAppCulled(false);
+                    m_pInvalidMarker->SetAppCulled(true);
                 }
-                m_pHighlight->FUN_00450f90(false);
+                m_pHighlight->SetAppCulled(false);
             }
             else
             {
@@ -2911,12 +2901,12 @@ void RouletteMenu::DoIdle_007bd2a0()
                         s_bValidBet = !s_bValidBet;
                         reinterpret_cast<RouletteAudio*>(BSAudio_QInstance())->GetSoundHandleByEditorID("GAMERouletteInvalidBet", 0x121).Play(false);
                     }
-                    m_pValidMarker->FUN_00450f90(true);
-                    m_pInvalidMarker->FUN_00450f90(false);
+                    m_pValidMarker->SetAppCulled(true);
+                    m_pInvalidMarker->SetAppCulled(false);
                 }
                 if (m_pHighlight)
                 {
-                    m_pHighlight->FUN_00450f90(true);
+                    m_pHighlight->SetAppCulled(true);
                 }
             }
         }

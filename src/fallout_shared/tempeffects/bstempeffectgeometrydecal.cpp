@@ -1,7 +1,3 @@
-// Distinct original implementations share reconstructed identifiers.
-// Keep each matched body under its own address-qualified name.
-#define GetRTTI GetRTTI_fnv_00688590
-
 #include "../../../include/BSDismemberSkinInstance.h"
 #include "../../../include/BSTempEffectGeometryDecal.h"
 #include "../../../include/NiPoint3.h"
@@ -42,7 +38,7 @@ extern const NiRTTI g_011d6b04;
 
 // @fnv 0x006838a0
 // src: COMMUNITY 0x006838a0
-const NiRTTI* __thiscall BSTempEffectGeometryDecal::GetRTTI_006838a0() const
+const NiRTTI* __thiscall BSTempEffectGeometryDecal::GetRTTI() const
 {
     return &g_011d6b04;
 }
@@ -75,18 +71,6 @@ NiFixedString* __cdecl FixedStrings_GetDecal()
     return DAT_011c6228;
 }
 
-struct GlobalObjectO2_00a7b610
-{
-    int dummy;
-};
-GlobalObjectO2_00a7b610 g_011f5b2c;
-
-// @fnv 0x00688590
-const NiRTTI* BSDismemberSkinInstance::GetRTTI() const
-{
-    return (const NiRTTI*)&g_011f5b2c;
-}
-
 void* __cdecl __Dummy_00b6fef0(void* p, unsigned int size);
 
 // Calls FUN_00688610, then if bit 0 of flags is set calls __Dummy_00b6fef0 with this and 0x40, and returns this.
@@ -116,17 +100,6 @@ void __thiscall FUN_00685e60_shell::NiSkinPartition_ReplacePartitions(unsigned i
 }
 
 extern "C" void __cdecl _delete(void* p, unsigned int size);
-// Calls FUN_00a85580, then frees this with _delete when flags has bit 0 set, and returns this.
-// @fnv 0x006885a0
-// pdb: NiSkinInstance::`scalar deleting destructor' | BSTempEffectGeometryDecal.obj | debug, vtable slot, medium
-void* NiSkinInstance::FUN_006885a0(unsigned int flags)
-{
-    this->FUN_00a85580();
-    if (flags & 1)
-        _delete(this, 0x34);
-    return this;
-}
-
 // Calls FUN_00688770 on this, then deletes this with size 100 when flags has bit 0 set, and returns this.
 // @fnv 0x006838d0
 void* __thiscall BSTempEffectGeometryDecal::FUN_006838d0(unsigned int flags)
@@ -220,7 +193,7 @@ void __thiscall BSDismemberSkinInstance::SetVtableAndProcessState_00688610()
         pPartitionDataArray = 0;
         uiPartitionDataArraySize = 0;
     }
-    NiSkinInstance::FUN_00a85580();
+    NiSkinInstance::~NiSkinInstance();
 }
 
 struct Flt
@@ -791,8 +764,6 @@ void __cdecl FUN_00401460(void* dst, void* src, unsigned int n);
 void __cdecl FormHeapFreeAndLog_00401030(void* p);
 extern double DAT_01012060;
 extern void(__cdecl* DAT_00fdf0c8)();
-extern GlobalObjectO2_00a7b610 g_011f49d8;
-unsigned char __cdecl NiObject_IsExactKindOf(GlobalObjectO2_00a7b610* g, void* p);
 void __cdecl ourMemset(void* p, int v, unsigned int n);
 struct GeomObj
 {
@@ -1041,7 +1012,7 @@ void BSTempEffectGeometryDecal::BuildSkinPartitions()
 
     skinInstLocalAA = ((GeomObj*)((const char*)spTargetGeom.operator->()))->NiGeometry_GetSkinInstance();
     savedLocalAB = 0;
-    if (NiObject_IsExactKindOf(&g_011f49d8, skinInstLocalAA))
+    if (skinInstLocalAA && skinInstLocalAA->GetRTTI() == &BSDismemberSkinInstance::ms_kRTTI)
         savedLocalAB = skinInstLocalAA;
     else
         return;
@@ -1596,9 +1567,7 @@ struct DNewPartition
     static void operator delete(void*, unsigned int);
     void NiSkinPartition_ReplacePartitions(DPartition*, int);
 };
-extern GlobalObjectO2_00a7b610 g_011f49d8;
 extern DPoint NiPoint3_ZERO;
-bool __cdecl NiObject_IsExactKindOf(GlobalObjectO2_00a7b610*, DSkin*);
 DMatrix __cdecl BSUtilities_GetRotationZToVector(DPoint);
 void __cdecl NiMatrix3_TransformVertices(DMatrix*, DPoint*, int, DPoint*, DPoint*);
 float __cdecl BSMAX_00404010(float, float);
@@ -1652,7 +1621,7 @@ void BSTempEffectGeometryDecal::BuildDecalGeometry()
         return;
     skin_1 = ((DGeometry*)spTargetGeom.operator->())->NiGeometry_GetSkinInstance();
     dismember_9 = 0;
-    if (NiObject_IsExactKindOf(&g_011f49d8, skin_1))
+    if (skin_1 && reinterpret_cast<NiSkinInstance*>(skin_1)->GetRTTI() == &BSDismemberSkinInstance::ms_kRTTI)
         dismember_9 = skin_1;
     else
         return;
@@ -2148,10 +2117,8 @@ struct GeomX
 {
     int GetTranslate_0043c490();
     int NiAVObject_GetRotate_006a9540();
-    float GetFloatAt64();
     int NiAVObject_GetWorldTranslate();
     NineDw* NiAVObject_GetWorldRotate();
-    float NiAVObject_GetWorldScale();
 };
 
 // Builds a NiTriShape from the given points and indices, attaches skin/partition data and copies transform properties from the geometry, then stores the shape.
@@ -2223,7 +2190,7 @@ void BSTempEffectGeometryDecal::CreateDecalGeometry(DGeometry* geom, unsigned sh
     BSDismemberSkinInstance* arr1 = new BSDismemberSkinInstance(textObj, count->TESMain_GetThread(), partList, kIter, skin);
     if (apNewPartition)
     {
-        arr1->BSMultiBound_SetShape((NiSkinPartition*)apNewPartition);
+        arr1->SetSkinPartition((NiSkinPartition*)apNewPartition);
         objA->SetSkinInstance(arr1);
     }
     else
@@ -2232,7 +2199,7 @@ void BSTempEffectGeometryDecal::CreateDecalGeometry(DGeometry* geom, unsigned sh
         val = new ObjE();
         if (val->NiSkinPartition_MakePartitions(objA->NiGeometry_GetModelData(textObj, 0x12, 4, 1, 0, 0, 0)))
         {
-            arr1->BSMultiBound_SetShape((NiSkinPartition*)val);
+            arr1->SetSkinPartition((NiSkinPartition*)val);
             objA->SetSkinInstance(arr1);
         }
         else
@@ -2243,10 +2210,10 @@ void BSTempEffectGeometryDecal::CreateDecalGeometry(DGeometry* geom, unsigned sh
     }
     objA->NiAVObject_SetTranslate(((GeomX*)((DGeometry*)spTargetGeom.operator->()))->GetTranslate_0043c490());
     objA->SetRotate_0043fa80(((GeomX*)((DGeometry*)spTargetGeom.operator->()))->NiAVObject_GetRotate_006a9540());
-    objA->NiAVObject_SetScale(((GeomX*)((DGeometry*)spTargetGeom.operator->()))->GetFloatAt64());
+    objA->NiAVObject_SetScale(spTargetGeom->GetLocalScale());
     objA->NiAVObject_SetWorldTranslate(((GeomX*)((DGeometry*)spTargetGeom.operator->()))->NiAVObject_GetWorldTranslate());
     objA->NiAVObject_SetWorldRotate(((GeomX*)((DGeometry*)spTargetGeom.operator->()))->NiAVObject_GetWorldRotate());
-    objA->SetValue(((GeomX*)((DGeometry*)spTargetGeom.operator->()))->NiAVObject_GetWorldScale());
+    objA->SetWorldScale(spTargetGeom->GetWorldScale());
     objA->UpdateWorldBound();
     objA->UpdateProperties();
     FUN_00b57e30(objA, 0, 0);

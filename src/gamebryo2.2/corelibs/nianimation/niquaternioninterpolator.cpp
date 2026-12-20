@@ -1,8 +1,9 @@
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiQuaternionInterpolator.h"
-#include "../../../../include/NiBound.h"
+#include <cstring>
 #include "../../../../include/NiKeyBasedInterpolator.h"
 #include "../../../../include/NiQuaternion.h"
+#include "../../../../include/NiTransformKeys.h"
 #include "../../../../include/NiRefObject.h"
 #include "../../../../include/NiRotData.h"
 #include "../../../../include/NiStream.h"
@@ -36,10 +37,6 @@ const void* __cdecl NiQuaternionInterpolator_GetRTTI()
 }
 
 extern int DAT_010986f4;
-extern int DAT_011f4208;
-extern int DAT_011f420c;
-extern int DAT_011f4210;
-extern int DAT_011f4214;
 
 // @fnv 0x00a48d70
 NiQuaternionInterpolator* __cdecl CreateNiQuaternionInterpolator()
@@ -49,10 +46,7 @@ NiQuaternionInterpolator* __cdecl CreateNiQuaternionInterpolator()
     {
         p->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
         *(int*)(p) = (int)&DAT_010986f4;
-        *reinterpret_cast<int*>(&p->m_kQuaternionValue.m_fW) = DAT_011f4208;
-        *reinterpret_cast<int*>(&p->m_kQuaternionValue.m_fX) = DAT_011f420c;
-        *reinterpret_cast<int*>(&p->m_kQuaternionValue.m_fY) = DAT_011f4210;
-        *reinterpret_cast<int*>(&p->m_kQuaternionValue.m_fZ) = DAT_011f4214;
+        std::memcpy(&p->m_kQuaternionValue, &NiInterpolator::INVALID_QUATERNION, sizeof(NiQuaternion));
         p->m_spQuaternionData.m_pObject = 0;
         p->m_uiLastIdx = 0;
         return p;
@@ -92,20 +86,19 @@ void* __fastcall ReleaseQuaternionInterpolator(NiQuaternionInterpolator* self, v
     return self;
 }
 
-// The original pose test has an unused channel argument.
-extern NiBound g_NiBoundDefault;
+// PC A92660 compares the four components in order, not the sign-equivalent rotation.
+inline bool QuaternionEqual(const NiQuaternion& a, const NiQuaternion& b)
+{
+    return a.m_fW == b.m_fW && a.m_fX == b.m_fX && a.m_fY == b.m_fY && a.m_fZ == b.m_fZ;
+}
 
 // @fnv 0x00a48800
 bool __fastcall IsQuaternionPose(NiQuaternionInterpolator* self, void*, unsigned int nTime)
 {
     if (self->m_spQuaternionData.m_pObject != 0)
         return false;
-    bool bIsDefault = !((NiBound*)&self->m_kQuaternionValue)->Object_HasEqualFloatComponents(g_NiBoundDefault);
-    return bIsDefault;
+    return !QuaternionEqual(self->m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION);
 }
-
-extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
-#pragma intrinsic(memcpy)
 
 inline void CopyQuaternionValue(NiQuaternion& dst, const NiQuaternion& src)
 {
@@ -126,19 +119,6 @@ inline TimedRotationKey* NiRotData::ComputePositionAtTime(unsigned int& uiNumKey
     return m_pkKeys;
 }
 
-inline bool QuaternionEqual(const NiQuaternion& a, const NiQuaternion& b)
-{
-    // The original equality routine is declared by the shared NiBound header.
-    return ((NiBound*)&a)->Object_HasEqualFloatComponents((const NiBound&)b);
-}
-
-struct TimedRotationKey
-{
-    float m_fTime;
-    NiQuaternion m_kRotationValue;
-};
-
-extern NiQuaternion g_kInvalidQuat;
 
 inline void ClearQuaternionData(NiPointer<NiRotData>& data)
 {
@@ -161,7 +141,7 @@ void NiQuaternionInterpolator::CollapseQuatInterp()
         if (uiNumKeys == 0)
         {
             ClearQuaternionData(m_spQuaternionData);
-            CopyQuaternionValue(m_kQuaternionValue, g_kInvalidQuat);
+            CopyQuaternionValue(m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION);
         }
         else
         {
@@ -311,9 +291,6 @@ void NiQuaternionInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
     stream->FUN_0096ae90(index, &value);
 }
 
-NiQuaternion __cdecl FUN_00a28740(float fTime, TimedRotationKey* pkKeys, int eType, unsigned int uiNumKeys,
-                             unsigned int* puiLastIdx, unsigned char ucSize);
-
 inline bool NiQuaternionInterpolator::TimeHasChanged(float fTime)
 {
     return m_fLastTime != fTime;
@@ -335,7 +312,7 @@ bool NiQuaternionInterpolator::GetQuaternionAtTime(float fTime, NiObjectNET* pkI
     if (!TimeHasChanged(fTime))
     {
         CopyQuaternionValue(kValue, m_kQuaternionValue);
-        if (QuaternionEqual(m_kQuaternionValue, (*(const NiQuaternion*)&DAT_011f4208)))
+        if (QuaternionEqual(m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION))
             return false;
         return true;
     }
@@ -346,10 +323,11 @@ bool NiQuaternionInterpolator::GetQuaternionAtTime(float fTime, NiObjectNET* pkI
     TimedRotationKey* pkKeys = GetKeys(uiNumKeys, eType, ucSize);
     if (uiNumKeys > 0)
     {
-        CopyQuaternionValue(m_kQuaternionValue, FUN_00a28740(fTime, pkKeys, eType, uiNumKeys, &m_uiLastIdx, ucSize));
+        CopyQuaternionValue(m_kQuaternionValue, TimedRotationKey::InterpolatePosition(
+            fTime, pkKeys, static_cast<NiAnimationKey::KeyType>(eType), uiNumKeys, m_uiLastIdx, ucSize));
     }
 
-    if (QuaternionEqual(m_kQuaternionValue, (*(const NiQuaternion*)&DAT_011f4208)))
+    if (QuaternionEqual(m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION))
         return false;
 
     CopyQuaternionValue(kValue, m_kQuaternionValue);
@@ -426,7 +404,7 @@ inline NiQuaternionInterpolator* InitializeQuaternionInterpolator(NiQuaternionIn
 {
     object->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
     *(void**)object = &DAT_010986f4;
-    CopyQuaternionValue(object->m_kQuaternionValue, *reinterpret_cast<const NiQuaternion*>(&DAT_011f4208));
+    CopyQuaternionValue(object->m_kQuaternionValue, NiInterpolator::INVALID_QUATERNION);
     object->m_spQuaternionData.m_pObject = 0;
     *(volatile unsigned int*)&object->m_uiLastIdx = 0;
     return object;

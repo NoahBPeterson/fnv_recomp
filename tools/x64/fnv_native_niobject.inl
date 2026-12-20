@@ -6,9 +6,14 @@
 #include "NiRTTI.h"
 #include "NiStream.h"
 #include "NiTPrimitiveArray.h"
+#include "NiCloningProcess.h"
 #include "NiTPointerMap.h"
 #include "NiViewerStrings.h"
 #include "NiShadeProperty.h"
+#include "NiAlphaProperty.h"
+#include "NiVertexColorProperty.h"
+#include "NiZBufferProperty.h"
+#include "NiSpecularProperty.h"
 #include "fnv_startup_scene.h"
 #include "fnv_native_allocator.h"
 #include <cstring>
@@ -51,12 +56,51 @@ const NiRTTI NiAlphaAccumulator::ms_kRTTI("NiAlphaAccumulator", &NiBackToFrontAc
 // PC descriptors 0x011f4304, 0x011f4420 and 0x011f5ae0.
 const NiRTTI FnvStartup::NiObjectNETRTTI("NiObjectNET", &NiObject::ms_RTTI);
 const NiRTTI NiProperty::ms_RTTI("NiProperty", &FnvStartup::NiObjectNETRTTI);
+const NiRTTI NiAlphaProperty::ms_RTTI("NiAlphaProperty", &NiProperty::ms_RTTI);
+// PC 011f4430, 011f443c and 011f5ecc all have the same parent (011f4420).
+// @fnv 0x00fb5730
+const NiRTTI NiVertexColorProperty::ms_RTTI("NiVertexColorProperty", &NiProperty::ms_RTTI);
+// @fnv 0x00fb5760
+const NiRTTI NiZBufferProperty::ms_RTTI("NiZBufferProperty", &NiProperty::ms_RTTI);
+// @fnv 0x00fb6320
+const NiRTTI NiSpecularProperty::ms_RTTI("NiSpecularProperty", &NiProperty::ms_RTTI);
 const NiRTTI NiShadeProperty::ms_RTTI("NiShadeProperty", &NiProperty::ms_RTTI);
+
+// @fnv 0x00439280
+const NiRTTI* NiProperty::GetRTTI() const { return &ms_RTTI; }
+
+// @fnv 0x004392e0
+const NiRTTI* NiAlphaProperty::GetRTTI() const { return &ms_RTTI; }
+
+// @fnv 0x00a81450
+const NiRTTI* NiShadeProperty::GetRTTI() const { return &ms_RTTI; }
+
+// @fnv 0x00a5f200
+const NiRTTI* NiVertexColorProperty::GetRTTI() const { return &ms_RTTI; }
+// @fnv 0x00a5f4f0
+const NiRTTI* NiZBufferProperty::GetRTTI() const { return &ms_RTTI; }
+// @fnv 0x00a950d0
+const NiRTTI* NiSpecularProperty::GetRTTI() const { return &ms_RTTI; }
 
 NiObject::NiObject() = default; // 0x00a5d3a0: use the compiler's native vtable.
 NiObject::~NiObject() = default; // 0x00a5d3d0: only the refcounted base needs teardown.
 void NiObject::FUN_00a5d3d0() { NiObject::~NiObject(); }
 const NiRTTI* NiObject::GetRTTI() const { return &ms_RTTI; }
+
+// @fnv 0x006532c0
+bool NiObject::IsKindOfType(const NiRTTI* wanted) const
+{
+    for (auto* type = GetRTTI(); type; type = type->m_pkBaseRTTI)
+        if (type == wanted)
+            return true;
+    return false;
+}
+
+// @fnv 0x00653290
+NiObject* NiObject::DynamicCast(const NiRTTI* wanted)
+{
+    return IsKindOfType(wanted) ? this : nullptr;
+}
 
 // The exact same null-query body (0x00acbb70) is shared by these PC slots.
 NiNode* NiObject::IsSceneNode() const { return nullptr; }
@@ -129,28 +173,73 @@ void AppendNativeViewerText(NiViewerStringsArray* strings, const char* field, co
 }
 
 namespace {
-// 0x00a5d430: the first two native members of the clone context are its
-// destination map and processed map (also named in the NiCamera unit).
-using ProcessedMap = NiTPointerMap<const NiObject*, bool>;
-struct CloneMapPrefix { void* clones; ProcessedMap* processed; };
+// PC 00A53C30 and 00B63170 return key presence independently of the value.
+template <class Value>
+bool GetCloneEntry(NiTPointerMap<const NiObject*, Value>* map, const NiObject* key, Value& result)
+{
+    const auto bucket = map->KeyToHashIndex(key);
+    for (auto* item = map->m_ppkHashTable[bucket]; item; item = item->m_pkNext)
+        if (map->IsKeysEqual(key, item->m_key)) {
+            result = item->m_val;
+            return true;
+        }
+    return false;
+}
+
+// 0x00b57ea0 (clone pointer) and 0x00a5d320 (processed flag): dispatch
+// through the map's own hashing, initialization and allocation policy.
+template <class Value>
+void SetCloneEntry(NiTPointerMap<const NiObject*, Value>* map, const NiObject* key, Value value)
+{
+    const auto bucket = map->KeyToHashIndex(key);
+    for (auto* item = map->m_ppkHashTable[bucket]; item; item = item->m_pkNext)
+        if (map->IsKeysEqual(key, item->m_key))
+        {
+            item->m_val = value;
+            return;
+        }
+    auto* item = map->NewItem();
+    map->SetValue(item, key, value);
+    item->m_pkNext = map->m_ppkHashTable[bucket];
+    map->m_ppkHashTable[bucket] = item;
+    ++map->m_kItemCount.m_uiCount;
+}
+}
+
+// PC 00a53c30. A stored null pointer is a hit, not an invitation to clone.
+bool NiObject::FindClone(CloningProcess& cloning, NiObject*& result) const
+{
+    return LookupClone(this, cloning, result);
+}
+
+// A bone link is a map key, not a receiver: a root or bone can be null.
+bool NiObject::LookupClone(const NiObject* key, CloningProcess& cloning, NiObject*& result)
+{
+    return GetCloneEntry(cloning.m_pCloneMap, key, result);
+}
+
+bool NiObject::HasProcessedClone(const NiObject* key, CloningProcess& cloning)
+{
+    bool flag;
+    return GetCloneEntry(cloning.m_pProcessMap, key, flag);
+}
+
+// @fnv 0x00a5d3f0
+// Unlike CloneObject (00a5d2c0), a miss only calls MakeClone. The
+// destination registers itself during CopyMemberData before recursion.
+NiObject* NiObject::CreateSharedClone(CloningProcess& cloning)
+{
+    NiObject* existing;
+    return FindClone(cloning, existing) ? existing : MakeClone(cloning);
+}
+
+// 0x00a5d450: record this object and its clone, not a processed flag.
+void NiObject::CopyMemberData(NiObject* copy, CloningProcess& cloning)
+{
+    SetCloneEntry(cloning.m_pCloneMap, this, copy);
 }
 
 void NiObject::ProcessClone(CloningProcess& cloning)
 {
-    // 0x00a5d320: update the existing key or allocate from the map's own pool.
-    ProcessedMap* processed = nullptr;
-    std::memcpy(&processed, reinterpret_cast<const char*>(&cloning) + offsetof(CloneMapPrefix, processed),
-                sizeof(processed));
-    const auto bucket = processed->KeyToHashIndex(this);
-    for (auto* item = processed->m_ppkHashTable[bucket]; item; item = item->m_pkNext)
-        if (processed->IsKeysEqual(item->m_key, this))
-        {
-            item->m_val = true;
-            return;
-        }
-    auto* item = processed->NewItem();
-    processed->SetValue(item, this, true);
-    item->m_pkNext = processed->m_ppkHashTable[bucket];
-    processed->m_ppkHashTable[bucket] = item;
-    ++processed->m_kItemCount.m_uiCount;
+    SetCloneEntry(cloning.m_pProcessMap, this, true);
 }

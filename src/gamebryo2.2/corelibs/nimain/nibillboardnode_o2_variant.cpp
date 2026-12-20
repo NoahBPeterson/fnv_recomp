@@ -1,8 +1,12 @@
+#include "../../../../include/NiStream.h"
+#include "fnv_native_billboard_flags.h"
+#include <new>
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiBillboardNode.h"
+#include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiNode.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiUpdateData.h"
@@ -26,20 +30,6 @@ struct NiMatrix3_ColView : public NiMatrix3
     NiPoint3 GetCol(int c) const
     { return NiPoint3((&m_pEntry[0][0])[c], (&m_pEntry[0][0])[3+c], (&m_pEntry[0][0])[6+c]); }
 };
-extern "C" void* __cdecl memcpy(void*, const void*, unsigned int);
-#pragma intrinsic(memcpy)
-// The shared stream declarations omit the position and transfer callback fields.
-inline unsigned int NiBinaryStream::BinaryRead(void* buffer, unsigned int bytes, unsigned int* sizes, unsigned int count)
-{
-    unsigned int read = (*(ReadFunction volatile*)((char*)this + 8))(this, buffer, bytes, sizes, count);
-    *(unsigned int*)((char*)this + 4) += read;
-    return read;
-}
-template <class T> inline void NiBinaryStream::Read(T& value)
-{
-    unsigned int size = sizeof(T);
-    BinaryRead(&value, sizeof(T), &size, 1);
-}
 inline void AddViewerString(StrArr* array, char* element)
 {
     unsigned int index = array->m_usSize;
@@ -84,11 +74,6 @@ void NiBillboardNode::OnVisible_00a7e610(NiCullingProcess* kCuller)
 
 // The shared NiNode lacks the unsigned-int constructor. Initialize its shared
 // layout here, retaining the original thiscall entry point without a local NiNode.
-inline void* __cdecl operator new(unsigned int, void* storage)
-{
-    __assume(storage != 0);
-    return storage;
-}
 // The shared child array has no constructor declaration for this entry point.
 void __fastcall InitializeChildArray(void* uiMaxSize, void*, unsigned int count, unsigned int growBy);
 extern const void* DAT_0109b5ac[];
@@ -126,24 +111,20 @@ void NiBillboardNode::UpdateDownwardPass_00a7dae0(NiUpdateData& UpdateData, unsi
 // pdb: NiBillboardNode::IsEqual | NiBillboardNode.obj | retail, vtable slot, high
 // pdb params: pkObject
 // pdb locals: pkNode
-unsigned char NiBillboardNode::IsEqual_00a7db30(NiObject* pkObject)
+bool NiBillboardNode::IsEqual(NiObject* object) const
 {
-    NiBillboardNode* node = (NiBillboardNode*)pkObject;
-    if (!NiNode::IsEqual(pkObject))
-        return 0;
-    return ((((unsigned char*)&node->unkAC)[0] ^ ((unsigned char*)&unkAC)[0]) & 7) == 0;
+    return NiNode::IsEqual(object) &&
+           ((unkAC ^ static_cast<const NiBillboardNode*>(object)->unkAC) & 7u) == 0;
 }
 
 // @fnv 0x00a7e850
 // src: XBOX_PDB 0x00a7e850
 // pdb: NiBillboardNode::SaveBinary | NiBillboardNode.obj | retail, vtable slot, high
 // pdb params: kStream
-void NiBillboardNode::SaveBinary_00a7e850(NiStream& kStream)
+void NiBillboardNode::SaveBinary(NiStream& kStream)
 {
     NiNode::SaveBinary(kStream);
-    NiBinaryStream* __restrict output = *(NiBinaryStream**)((char*)&kStream + 0x250);
-    unsigned int size = 2;
-    *(unsigned int*)((char*)output + 4) += (*(NiBinaryStream::WriteFunction*)((char*)output + 12))(output, &unkAC, 2, &size, 1);
+    FnvNif::WriteBillboardFlags(kStream, static_cast<unsigned short>(unkAC));
 }
 
 float NiACos(float f);
@@ -165,7 +146,7 @@ bool __stdcall NiBillboardNode_RotateToCenter(const NiAVObject* pkCamera, const 
     if (fLenSq < 0.001f)
         return false;
 
-    kDelta.Unitize();
+    kDelta.Unitize_004a0c10();
     kCamD = -((const NiMatrix3_ColView&)pkCamera->m_kWorld.m_Rotate).GetCol(0);
     kCamU = ((const NiMatrix3_ColView&)pkCamera->m_kWorld.m_Rotate).GetCol(1);
     kCamR = ((const NiMatrix3_ColView&)pkCamera->m_kWorld.m_Rotate).GetCol(2);
@@ -176,7 +157,7 @@ bool __stdcall NiBillboardNode_RotateToCenter(const NiAVObject* pkCamera, const 
         float rotationStorage[sizeof(NiMatrix3) / sizeof(float)];
         NiMatrix3& kRot = *(NiMatrix3*)rotationStorage;
         {
-            NiPoint3 kAxis = kDelta.FUN_0053d1a0(kCamD);
+            NiPoint3 kAxis = kDelta.CrossProduct(kCamD);
             kRot.MakeRotation(NiACos(fDot), kAxis.x, kAxis.y, kAxis.z);
         }
         kCamD = kDelta;
@@ -186,38 +167,16 @@ bool __stdcall NiBillboardNode_RotateToCenter(const NiAVObject* pkCamera, const 
     return true;
 }
 
-template <class T> inline void ReadBinaryValue(NiStream& stream, T& value)
-{
-    NiBinaryStream* __restrict input = *(NiBinaryStream**)((char*)&stream + 0x24c);
-    input->Read(value);
-}
-
 // @fnv 0x00a7e7b0
 // src: XBOX_PDB 0x00a7e7b0
 // pdb: NiBillboardNode::LoadBinary | NiBillboardNode.obj | retail, vtable slot, high
 // pdb params: kStream
 // pdb locals: usFlags
-void NiBillboardNode::LoadBinary_00a7e7b0(NiStream& kStream)
+void NiBillboardNode::LoadBinary(NiStream& kStream)
 {
     NiNode::LoadBinary(kStream);
-#define m_usFlags (*(unsigned short*)&unkAC)
-    if (*(const unsigned int*)((const char*)&kStream + 0xd8) < 0x0a000102)
-    {
-        m_usFlags = *(unsigned short*)((char*)&kStream + 0x284);
-        if (*(const unsigned int*)((const char*)&kStream + 0xd8) < 0x04020003)
-        {
-            unsigned short us = m_usFlags;
-            m_usFlags = (m_usFlags & 0xe000) << 1;
-            m_usFlags |= us & 0x1fff;
-        }
-        m_usFlags >>= 6;
-    }
-    else
-    {
-        ReadBinaryValue(kStream, m_usFlags);
-    }
-    m_usFlags |= 8;
-#undef m_usFlags
+    // Only the low word at +0xac is streamed. The adjacent bytes are padding.
+    m_usFlags = FnvNif::ReadBillboardFlags(kStream);
 }
 
 extern "C" double __cdecl sqrt(double x);
@@ -266,13 +225,7 @@ void NiBillboardNode::UpdateWorldBound_00a7e630()
 #undef m_kWorldTranslate
 }
 
-class GlobalObjectO2_00a7b610
-{
-  public:
-    char* m_pString;
-};
-extern GlobalObjectO2_00a7b610 g_011f4aa0;
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(char* value);
+char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* value);
 char* __cdecl NiBillboardNode_GetViewerString(const char* pcPrefix, unsigned int eMode);
 
 // @fnv 0x00a7e890
@@ -282,7 +235,7 @@ char* __cdecl NiBillboardNode_GetViewerString(const char* pcPrefix, unsigned int
 void NiBillboardNode::GetViewerStrings_00a7e890(StrArr* pkStrings)
 {
     NiNode::GetViewerStrings((NiViewerStringsArray*)pkStrings);
-    AddViewerString(pkStrings, NiViewerStrings_NiGetViewerString_Title(g_011f4aa0.m_pString));
+    AddViewerString(pkStrings, NiViewerStrings_NiGetViewerString_Title(ms_kRTTI.m_pcName));
     unsigned int uiFlags = *(unsigned short*)&unkAC & 7;
     AddViewerString(pkStrings, NiBillboardNode_GetViewerString("m_eMode", uiFlags));
 }

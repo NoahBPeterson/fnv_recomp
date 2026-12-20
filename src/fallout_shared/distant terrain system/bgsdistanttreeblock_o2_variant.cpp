@@ -1,3 +1,4 @@
+#include "../../../include/BSShaderLevels.h"
 
 // src/fallout_shared/distant terrain system/bgsdistanttreeblock_o2_variant.cpp - flag-variant unit created 2026-10-17 by flag_variants.py for src/fallout_shared/distant terrain system/bgsdistanttreeblock.cpp functions whose prologue its flags cannot
 // produce (frameless code in an /Od unit). Declarations copied from that unit's skeleton; move the functions to their real unit once identified.
@@ -11,7 +12,6 @@ extern NP DAT_012007c4;
 void BSDistantTreeShader_SetTextureAtlas(void* apTextureAtlas);
 void* __cdecl _Deallocate(void*);
 
-extern int _fnv_particle_shader_renderer_level;
 extern unsigned int DAT_012007b8;
 
 // @fnv 0x00bb6030
@@ -20,6 +20,6 @@ extern unsigned int DAT_012007b8;
 unsigned int __cdecl BSDistantTreeShader_GetMaxInstances()
 {
     if (!DAT_012007b8)
-        DAT_012007b8 = 40 + ((_fnv_particle_shader_renderer_level < 2) ? 0 : 74);
+        DAT_012007b8 = 40 + ((BSShaderLevels::renderer < 2) ? 0 : 74);
     return DAT_012007b8;
 }

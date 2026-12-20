@@ -1,4 +1,5 @@
 #include "../../../include/NiTListItem.h"
+#include "../../../include/TESAnimationTime.h"
 
 //
 // fallout_shared/tempeffects/bstempeffectdebris.cpp
@@ -465,7 +466,6 @@ struct SceneObject
     SceneObject* FUN_00a5d2c0(CloneContext&);
     void NiAVObject_SetTranslate(int);
     void SetRotate_0043fa80(int);
-    void NiAVObject_SetScale(float);
     void UpdateProperties();
     void NiAVObject_Update(UpdateContext&);
 };
@@ -488,7 +488,6 @@ struct EffectRegistry
 extern ModelService* g_011c3b3c;
 extern QueueService* g_011dea10;
 extern EffectRegistry g_011e0e80;
-extern float DAT_011c3c08;
 void BSShaderManager_SetObjectTypeRecurse(SceneObject*, int);
 void TESHavokUtilities_AddVelocity(SceneObject*, int, bool);
 void TESHavokUtilities_AddAngularVelocity(SceneObject*, int, bool);
@@ -527,11 +526,11 @@ void DebrisEffect::SpawnDebris(int a4, int a5, int a6, int a7, int a8, float f9,
         model->AttachChildInAvailableSlot(static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis(), true);
     static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis()->NiAVObject_SetTranslate(a5);
     static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis()->SetRotate_0043fa80(a6);
-    static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis()->NiAVObject_SetScale(f9);
+    reinterpret_cast<::NiAVObject*>(static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis())->NiAVObject_SetScale(f9);
     BSShaderManager_SetObjectTypeRecurse(static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis(), 5);
     AttachCollisionObject(a4);
     static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis()->UpdateProperties();
-    UpdateContext node(DAT_011c3c08, true, false);
+    UpdateContext node(g_cellAnimationTime, true, false);
     static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis()->NiAVObject_Update(node);
     TESHavokUtilities_AddVelocity(static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis(), a7, true);
     TESHavokUtilities_AddAngularVelocity(static_cast<ScenePointer&>(m_18).Modelloader_GetReferencedThis(), a8, true);

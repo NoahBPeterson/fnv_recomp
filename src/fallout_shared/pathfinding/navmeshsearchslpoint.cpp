@@ -177,7 +177,7 @@ bool Search::TestNode(Node* apNode)
             NiPoint3 end3 = origin + direction * minProjection3;
             NiPoint3 segment = end3;
             segment -= start2;
-            float length4 = segment.FUN_00457910();  // 0x00457910: normalizes and returns the length
+            float length4 = segment.UnitizeGetLength();  // 0x00457910: normalizes and returns the length
             float countFloat = length4 / step;
             float countRounded9 = ceilf(countFloat);
             int count0 = (int)countRounded9;

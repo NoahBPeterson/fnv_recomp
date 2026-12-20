@@ -10,7 +10,7 @@ std::vector<std::string> FnvStartup::FindAnimationFiles(const std::string& direc
         return files;
     const auto prefix = directory + '\\';
     std::unordered_set<std::string> seen;
-    const auto add = [&](const char* name, Archive* archive, ArchiveEntry* entry) {
+    const auto add = [&](const char* name, Archive* archive, BSFileEntry* entry) {
         const auto length = std::strlen(name);
         if (length <= 3 || _stricmp(name + length - 3, ".kf") || std::strchr(name, '\\'))
             return;
@@ -23,7 +23,7 @@ std::vector<std::string> FnvStartup::FindAnimationFiles(const std::string& direc
         if (archive)
         {
             BsaPath key;
-            if (!key.Parse(("meshes\\" + path).c_str()) || key.file != EntryHash(*entry) ||
+            if (!key.Parse(("meshes\\" + path).c_str()) || key.file != FileEntryHash(*entry) ||
                 !IsUsableEntry(*archive, *entry, key))
                 return;
         }

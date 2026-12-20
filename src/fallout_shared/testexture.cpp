@@ -19,6 +19,19 @@ char* __cdecl strrchr_0040ab30(char* string, int character);
 #include <stdio.h>
 #include <string.h>
 
+// @fnv 0x00408da0
+char* TESTexture::GetTextureResourceName()
+{
+    static char empty[] = "";
+    return FullNameComponent.pString ? FullNameComponent.pString : empty;
+}
+
+// @fnv 0x00489100
+void TESTexture::SetTexture(const char* apFullName)
+{
+    FullNameComponent.Set(apFullName, 0);
+}
+
 // @fnv 0x0048e340
 // pdb: TESTexture::InitializeDataComponent | TESTexture.obj | debug, object-file gap fill, medium
 void TESTexture::InitializeComponent()

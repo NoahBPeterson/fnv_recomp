@@ -30,8 +30,11 @@
 #include "../../include/NiBlendAccumTransformInterpolator.h"
 #include "../../include/NiInterpolator.h"
 #include "../../include/NiObject.h"
+#include "../../include/BSShaderAccumulator.h"
 #include "../../include/NiQuatTransform.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
+#include "../../include/NiObjectTypeChecks.h"
 #include "../../include/NiTimeController.h"
 #include "../../include/PathingRequest.h"
 #include "../../include/PlayerCharacter.h"
@@ -1376,7 +1379,6 @@ struct FUN_00496280_shell : public Animation
 
 void __fastcall Animation_ClearAccumRootTranslate(void*);
 void* __cdecl DynamicCastByRTTI(const void*, void*);
-extern char const* const g_011f36ec_arg1;
 extern int NiBlendAccumTransformInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f371c (old: g_011f371c)
 
 
@@ -1463,7 +1465,7 @@ void FUN_00496280_shell::Animation_ZeroGlobalTransform()
     NiTimeController* pTimeController = (NiTimeController*)((*(Model**)((char*)this + 0xc))->GetObject3D());
     while (pTimeController)
     {
-        FakeVtable_00496280* pinter = (FakeVtable_00496280*)DynamicCastByRTTI(&g_011f36ec_arg1, pTimeController);
+        FakeVtable_00496280* pinter = (FakeVtable_00496280*)DynamicCastByRTTI(&NiControllerTypes::SingleInterp, pTimeController);
         if (pinter)
         {
             void* pinter2 = pinter->vc4(0);
@@ -5255,7 +5257,6 @@ struct ControllerStub
 
 struct AccumRootStub
 {
-    ControllerStub* GetController(const NiRTTI* apRTTI);
     const NiFixedString& GetName() const;
     bool IsCulled();
 };
@@ -5625,7 +5626,6 @@ extern unsigned int DAT_011c56e8;
 extern bool DAT_011e0783;
 extern PlayerCharacter* g_thePlayer;
 extern TESAnimGroupActionEntry DAT_011977e4[];
-extern "C" const NiRTTI g_011f36ec;
 extern GlobalObjectO2_00a7b610 g_011f36fc;
 bool __fastcall IsWeaponReloadType(int aiType);
 bool __cdecl IsVATSCameraActive();
@@ -6143,8 +6143,7 @@ void FUN_00491180_shell::Animation_Update(TESObjectREFR* ownerObject, float fSec
                         bUseMoveData = true;
                     }
                 }
-                ControllerStub* pController = ((AccumRootStub*)pAccumRoot)->GetController(&g_011f36ec);
-                ControllerStub* pMgr = pController;
+                auto* pMgr = reinterpret_cast<ControllerStub*>(pAccumRoot->GetController(&NiControllerTypes::Transform));
                 BlendStub* pBlendInterpolator = pMgr->GetInterpolator(0);
                 if (pBlendInterpolator)
                 {
@@ -6357,8 +6356,6 @@ struct AnimRoot3D
     virtual void vf9c();
     virtual void vfa0();
     virtual void UpdateNode(NiUpdateData&, unsigned int);
-    NiTimeController* GetControllers() const;
-    void SetControllers(NiTimeController*);
 };
 struct GlobalObject2_0040c150
 {
@@ -6444,13 +6441,15 @@ void AnimSwap::Animation_UpdateSceneGraphNoController()
         return;
     }
     NiUpdateData kUpdate(fTime, true, false);
-    AnimationPointer<NiTimeController> spCtrlA(m_pRootNode->GetControllers());
-    AnimationPointer<NiTimeController> spCtrlB2(pOther->GetControllers());
-    m_pRootNode->SetControllers(0);
-    pOther->SetControllers(0);
+    auto* firstRoot = reinterpret_cast<NiAVObject*>(m_pRootNode.m_pObject);
+    auto* otherRoot = reinterpret_cast<NiAVObject*>(pOther);
+    NiPointer<NiTimeController> firstChain(firstRoot->GetControllers());
+    NiPointer<NiTimeController> otherChain(otherRoot->GetControllers());
+    firstRoot->SetControllers(nullptr);
+    otherRoot->SetControllers(nullptr);
     m_pRootNode->UpdateNode(kUpdate, 0);
-    m_pRootNode->SetControllers(spCtrlA);
-    pOther->SetControllers(spCtrlB2);
+    firstRoot->SetControllers(firstChain.m_pObject);
+    otherRoot->SetControllers(otherChain.m_pObject);
 }
 
 namespace AnimationBlend {
@@ -7450,8 +7449,6 @@ void FUN_00499080_shell::Animation_ClearBlendInterps()
 }
 }  // namespace fnv_00499080
 
-extern NiRTTI DAT_011f3714;
-extern NiRTTI DAT_011f36bc;
 struct S_00499160_Node;
 
 struct S_00499160_Mgr
@@ -7531,14 +7528,14 @@ void __cdecl Animation_ClearControllersInterpolators(NiAVObject* apObj)
     NiTimeController* c = apObj->GetControllers();
     while (c)
     {
-        S_00499160_Mgr* m = (S_00499160_Mgr*)NiObject_DynamicCast(&DAT_011f3714, (NiObject*)c);
+        S_00499160_Mgr* m = (S_00499160_Mgr*)NiObject_DynamicCast(&NiControllerTypes::SingleInterp, (NiObject*)c);
         if (m)
         {
             m->vfn_c8(0, 0);
         }
         else
         {
-            S_00499160_Seq* s = (S_00499160_Seq*)NiObject_DynamicCast(&DAT_011f36bc, (NiObject*)c);
+            S_00499160_Seq* s = (S_00499160_Seq*)NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, (NiObject*)c);
             if (s)
                 s->ClearInterpolators();
         }
@@ -7555,11 +7552,7 @@ void __cdecl Animation_ClearControllersInterpolators(NiAVObject* apObj)
     }
 }
 
-struct ResetRoot
-{
-    void* GetController(const void*);
-    void ReplaceControllers(void*);
-};
+struct ResetRoot;
 struct ResetSequence
 {
     unsigned int Priority();
@@ -7581,7 +7574,7 @@ struct ResetManager
     void Start(void*, int, int, float, float, int);
 };
 ResetPalette* __cdecl CastPalette(const void*, void*);
-extern int NiDefaultAVObjectPalette_ms_RTTI, resetControllerRTTI, resetOtherRTTI; // src: XBOX_RETAIL_PDB 0x011f4a04 (old: DAT_011f4a04/g_011f4a04/resetPaletteRTTI)
+extern int NiDefaultAVObjectPalette_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4a04 (old: DAT_011f4a04/g_011f4a04/resetPaletteRTTI)
 template <class T> struct ResetPointer
 {
     T* value;
@@ -7664,12 +7657,17 @@ void ResetAnimation::Animation_ReloadTargets(bool abReload)
         if (castPalette3)
             castPalette3->ResetAndFillFromScenegraph();
     }
-    void* controller5 = ((ResetRoot*)root)->GetController(&resetControllerRTTI);
-    void* otherController = ((ResetRoot*)root)->GetController(&resetOtherRTTI);
-    if (controller5)
-        ((ResetRoot*)root)->ReplaceControllers(controller5);
-    if (otherController)
-        ((ResetRoot*)root)->ReplaceControllers(otherController);
+    auto currentRoot = [this]() {
+        return reinterpret_cast<NiAVObject*>(static_cast<ResetRoot*>(root));
+    };
+    const auto* transformType = &NiControllerTypes::MultiTargetTransform;
+    const auto* treadType = &NiControllerTypes::MultiTargetTread;
+    auto* transform = currentRoot()->GetController(transformType);
+    auto* tread = currentRoot()->GetController(treadType);
+    if (transform)
+        currentRoot()->RemoveController(transform);
+    if (tread)
+        currentRoot()->RemoveController(tread);
     ((ResetManager*)manager)->SetTime(0.0f);
     unsigned int priority2 = 0;
     for (unsigned int first4 = 0; first4 < ((ResetManager*)manager)->Count(); ++first4)
@@ -7685,7 +7683,7 @@ void ResetAnimation::Animation_ReloadTargets(bool abReload)
         {
             if (abReload)
             {
-                if (!((ResetRoot*)root)->GetController(&resetControllerRTTI) && priority2)
+                if (!currentRoot()->GetController(transformType) && priority2)
                     seqSecond3->Attach((ResetRoot*)root, priority2);
                 if (*(const unsigned short*)(const char*)seqSecond3->GetName() != 0x5f5f)
                     seqSecond3->Activate((ResetRoot*)root);
@@ -8639,19 +8637,6 @@ struct FUN_008b0140_shell
     void SetVisibilityMask(bool, int);
 };
 
-struct FUN_0084e3a0_shell
-{
-    int GetHavokWorldObjectCountInSceneGraph_0084e3a0();
-};
-
-struct FUN_00b63680_shell
-{
-    bool CheckVolumeState(unsigned int, bool);
-};
-
-struct FUN_00b7b930_Ctx;
-FUN_00b7b930_Ctx* __cdecl BSShaderManager_GetAccumulator();
-
 class _FakeNiNode : public NiNode
 {
   public:
@@ -8705,9 +8690,8 @@ void AnimationShell::Animation_UpdateMovementNoWorldUpdate(TESObjectREFR* apRef)
 
     reinterpret_cast<FUN_008b0140_shell*>(apRef)->SetVisibilityMask(true, 1);
 
-    FUN_00b7b930_Ctx* pCtx5 = BSShaderManager_GetAccumulator();
-    if (pCtx5 && reinterpret_cast<FUN_00b63680_shell*>(pCtx5)->CheckVolumeState(
-                     reinterpret_cast<FUN_0084e3a0_shell*>(apRef)->GetHavokWorldObjectCountInSceneGraph_0084e3a0(), false))
+    auto* accumulator = BSShaderManager::GetAccumulator();
+    if (accumulator && accumulator->CheckVolumeState(apRef->iFormID, false))
     {
         reinterpret_cast<FUN_008b0140_shell*>(apRef)->SetVisibilityMask(false, 2);
     }

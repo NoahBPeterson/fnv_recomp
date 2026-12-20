@@ -13,6 +13,7 @@
 #include "../../../../include/NiAVObject.h"
 #include "../../../../include/NiBound.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/NiPoint3Unitize.h"
 // In-class bodies of the former NiPoint3_ext stand-in.
 inline NiPoint3::NiPoint3(float fX, float fY, float fZ) : x(fX), y(fY), z(fZ)
 {}
@@ -5002,7 +5003,7 @@ float VATSMenu::CalculateVATSChance(LimbListM* targetNode)
             minimum = fnv_007f1290::DAT_01016970;
         float valueX = ((NiPoint3*)((C7F0500Ref*)xDAT_011dea3c)->GetPos())
                            ->SubtractIntoVector(*(NiPoint3*)((C7F0500Ref*)xDAT_011f21cc)->GetPos())
-                           .FUN_00457990();
+                           .ComputeMagnitude();
         if (valueX * fnv_007f1290::DAT_01011590 < minimum)
             invalidX = true;
     }
@@ -7511,7 +7512,6 @@ struct AimVector
     AimVector(float, float, float);
     AimVector SubtractIntoVector(const AimVector&) const;
     float FUN_00457990();
-    void Unitize_004a0c10();
     float DotProduct(const AimVector&);
 };
 struct AimMatrix
@@ -7935,7 +7935,7 @@ void AimMenu::VATSMenu_SetTargetLimb()
         AimMatrix rotation18 = ((AimCamera*)Main_GetWorldSceneGraph())->FUN_006629f0()->NiAVObject_GetWorldRotate();
         AimVector direction19(0.0f, (float)-vertical3, (float)-horizontal8);
         direction19 = rotation18.FUN_004b4500(direction19);
-        direction19.Unitize_004a0c10();
+        FnvMath::UnitizeComponents(direction19.x, direction19.y, direction19.z);
         if (stickReset &&
             (FUN_00ec7d40(vertical3) > maximum26 * 3 / 4 || FUN_00ec7d40(horizontal8) > maximum26 * 3 / 4))
         {
@@ -7950,7 +7950,7 @@ void AimMenu::VATSMenu_SetTargetLimb()
                 AimVector delta14;
                 delta14 = original31->position.SubtractIntoVector((*limb9->FUN_006815c0())->position);
                 float distance9 = delta14.FUN_00457990();
-                delta14.Unitize_004a0c10();
+                FnvMath::UnitizeComponents(delta14.x, delta14.y, delta14.z);
                 float angle3 = FUN_004f6e40(direction19.DotProduct(delta14));
                 angle3 *= DAT_0102f248;
                 AimLimbs* duplicate12 = 0;

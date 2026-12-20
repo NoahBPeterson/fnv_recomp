@@ -42,7 +42,7 @@ void* NiLinesData::Destroy(unsigned int flags)
 // pdb locals: pkLines, i
 bool NiLinesData::IsEqual(NiObject* pkObject) const
 {
-    if (!IsGeometryEqual(pkObject))
+    if (!NiGeometryData::IsEqual(pkObject))
     {
         return false;
     }

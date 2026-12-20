@@ -1,28 +1,26 @@
+#include "NiSegment.h"
 
-// src/gamebryo2.2/corelibs/nicollision/nisegment.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nicollision/nisegment.cpp).
-// Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
-
-#include "../../../../include/NiPoint3.h"
-
-struct OriginDirectionPair
-{
-    NiPoint3 m_kStartPoint;
-    NiPoint3 m_kLightVector;
-    NiPoint3 NiSegment_GetPoint(float fS);
-};
 // @fnv 0x00eb6090
-// src: GAMEBRYO_LIB 0x00eb6090
-// pdb: NiSegment::GetPoint | NiSegment.obj | debug, upstream name already matches, high
-// pdb params: fS
-NiPoint3 OriginDirectionPair::NiSegment_GetPoint(float fS)
+NiPoint3 NiSegment::GetPoint(float parameter) const
 {
-    NiPoint3 p;
-    NiPoint3 s;
-    s.x = fS * m_kLightVector.x;
-    s.y = fS * m_kLightVector.y;
-    s.z = fS * m_kLightVector.z;
-    p.x = m_kStartPoint.x + s.x;
-    p.y = m_kStartPoint.y + s.y;
-    p.z = m_kStartPoint.z + s.z;
-    return p;
+    NiPoint3 offset = m_kDirection;
+    offset *= parameter;
+    offset += m_kOrigin;
+    return offset;
 }
+
+// @fnv 0x00eb60e0
+bool NiSegment::operator==(const NiSegment& other) const
+{
+    return m_kOrigin.x == other.m_kOrigin.x && m_kOrigin.y == other.m_kOrigin.y &&
+           m_kOrigin.z == other.m_kOrigin.z && m_kDirection.x == other.m_kDirection.x &&
+           m_kDirection.y == other.m_kDirection.y && m_kDirection.z == other.m_kDirection.z;
+}
+
+// @fnv 0x00eae690
+bool NiCapsule::operator==(const NiCapsule& other) const
+{
+    return m_kSegment == other.m_kSegment && m_fRadius == other.m_fRadius;
+}
+
+#include "NiSegmentDistance.inl"

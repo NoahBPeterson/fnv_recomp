@@ -6,12 +6,6 @@
 #include "../../include/NiPoint3.h"
 #include "../../include/NiMatrix3.h"
 
-// @fnv 0x00439280
-const NiRTTI* NiProperty::GetRTTI() const
-{
-    return &ms_RTTI;
-}
-
 void __fastcall DestroyNiProperty(NiProperty* property);
 
 // Destructs the NiProperty and, when flags has bit 0 set, frees the 24-byte object; returns this.
@@ -21,7 +15,7 @@ void* NiProperty::DestroyAndFree(unsigned int flags)
 {
     DestroyNiProperty(this);
     if (flags & 1)
-        NiProperty::operator delete(this, 24);
+        NiProperty::operator delete(this, sizeof(NiProperty));
     return this;
 }
 
@@ -29,33 +23,16 @@ void* NiProperty::DestroyAndFree(unsigned int flags)
 // pdb: NiProperty::~NiProperty | MultiBoundMarkerData.obj | debug, call graph, medium
 void __fastcall DestroyNiProperty(NiProperty* property)
 {
-    property->NiObjectNET::~NiObjectNET();
+    property->NiProperty::~NiProperty();
 }
-
-struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 NiAlphaProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4408 (old: g_011f4408)
-
-struct FUN_004392e0_shell
-{
-    GlobalObjectO2_00a7b610* GetGlobalObject();
-};
-
-// @fnv 0x004392e0
-GlobalObjectO2_00a7b610* FUN_004392e0_shell::GetGlobalObject()
-{
-    return &NiAlphaProperty_ms_RTTI;
-}
-
-extern "C" void __cdecl ForwardCall_00439320();
-extern "C" void __cdecl __Dummy_00b6fef0(void*, unsigned int);
 
 // @fnv 0x004392f0
 // pdb: NiAlphaProperty::`scalar deleting destructor' | MultiBoundMarkerData.obj | debug, vtable slot, medium
 void* NiAlphaProperty::FUN_004392f0(unsigned int flags)
 {
-    this->NiAlphaProperty::ForwardCall_00439320();
+    this->NiAlphaProperty::~NiAlphaProperty();
     if (flags & 1)
-        __Dummy_00b6fef0(this, 0x1c);
+        NiMemObject::operator delete(this, sizeof(NiAlphaProperty));
     return this;
 }
 

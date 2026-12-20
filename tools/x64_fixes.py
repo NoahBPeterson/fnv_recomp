@@ -119,10 +119,6 @@ def port_modern_dependencies(source, relative):
         )
     if name == 'nicontrollermanager.cpp':
         return source.replace('FUN_00aa1460(pThis, 0x7c)', 'FUN_00aa1460(pThis, size_t{0x7c})')
-    if name == 'nid3dpass.cpp':
-        marker = source.index('NiMemObject_ReleaseStorage_00aa1490(void* value, unsigned int size);')
-        return source[:marker] + source[marker:].replace('NiMemObject_ReleaseStorage_00aa1490(base, 0x68)',
-                                                        'NiMemObject_ReleaseStorage_00aa1490(base, 0x68u)')
     if name == 'nimemobject_o2_variant_iso_variant.cpp':
         return '#include <new>\n' + replace_region(source, '    // The exe keeps the size', '\n}',
             '''    if (stSizeInBytes > 0xffffffffu)

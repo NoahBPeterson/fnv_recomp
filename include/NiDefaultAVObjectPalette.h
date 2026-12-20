@@ -5,7 +5,7 @@
 
 class NiAVObject;
 class NiFixedString;
-class NiStream;
+struct NiStream;
 class CloningProcess;
 
 // pdb: class NiDefaultAVObjectPalette, size 0x1c, bases: NiAVObjectPalette, 2 members

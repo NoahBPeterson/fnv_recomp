@@ -20,6 +20,10 @@ public:
 
     FORenderedTerminal();
     virtual ~FORenderedTerminal();
+    void Render_007fba00(void* target, void* clearMode, Target82* swapTarget) override;
+    void vf4() override;
+    bool UpdateScreenEffect() override;
+    void vf8() override { FORenderedTerminal::vf4(); }
 
     NiAVObject* GetTerminalScreenObject();
     NiAVObject* GetParentNodeToRender();

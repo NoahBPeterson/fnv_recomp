@@ -2,147 +2,64 @@
 // src/gamebryo2.2/corelibs/nimain/nishadeproperty.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nimain/nishadeproperty.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-#include "../../../../include/NiBinaryStream.h"
-#include "../../../../include/NiCullingProperty.h"
-#include "../../../../include/NiObject.h"
-#include "../../../../include/NiProperty.h"
-#include "../../../../include/NiShadeProperty.h"
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "NiStream.h"
+#include "NiShadeProperty.h"
+#include "NiPointer.h"
+#include <cstddef>
 
-extern int DAT_0109e274;
+#if defined(_M_IX86)
+static_assert(sizeof(NiShadeProperty) == 0x20);
+static_assert(offsetof(NiShadeProperty, m_uFlags) == 0x18);
+static_assert(offsetof(NiShadeProperty, iShaderPropertyType) == 0x1c);
+#endif
+
+// All three PC construction paths start from this state.
+NiShadeProperty::NiShadeProperty() : m_uFlags(1), iShaderPropertyType(-1) {}
+// @fnv 0x00a81460 (scalar deleting destructor)
+NiShadeProperty::~NiShadeProperty() = default;
 
 // @fnv 0x00a814e0
-// pdb: NiShadeProperty::CreateObject | NiShadeProperty.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
 NiObject* NiShadeProperty::CreateObject()
 {
-    NiShadeProperty* node = static_cast<NiShadeProperty*>(NiProperty::operator new(0x20));
-    if (node)
-    {
-        node->NiProperty::NiProperty();
-        node->m_uFlags = 1;
-        *(void**)node = &DAT_0109e274;
-        node->iShaderPropertyType = -1;
-        return node;
-    }
-    return 0;
+    return new NiShadeProperty;
 }
 
-inline void* __cdecl operator new(unsigned int, void* p)
-{
-    return p;
-}
 // @fnv 0x00a81480
-// src: XBOX_PDB 0x00a81480
-// pdb: NiShadeProperty::CreateClone | NiShadeProperty.obj | retail, object-file run extension, low
-// pdb params: kCloning
-// pdb locals: pkObject
-NiObject* NiShadeProperty::CreateClone_00a81480(CloningProcess& kCloning)
+NiObject* NiShadeProperty::MakeClone(CloningProcess& cloning)
 {
-    NiShadeProperty* pkObject = (NiShadeProperty*)NiProperty::operator new(32);
-    if (pkObject)
-    {
-        ::new (pkObject) NiProperty();
-        *(void**)pkObject = (void*)&DAT_0109e274;
-        pkObject->iShaderPropertyType = -1;
-        pkObject->m_uFlags = 1;
-    }
-    else
-    {
-        pkObject = 0;
-    }
-    ((NiCullingProperty*)this)->NiProperty_CopyMembers((NiCullingProperty*)pkObject, kCloning);
-    pkObject->m_uFlags = m_uFlags;
-    return (NiObject*)pkObject;
+    auto* copy = new NiShadeProperty;
+    // 00a5d7a0 jumps to the parent copy. Only the flag word follows;
+    // the clone keeps its initial shader type, not the source's.
+    NiObjectNET::CopyMemberData(copy, cloning);
+    copy->m_uFlags = m_uFlags;
+    return copy;
 }
 
-// Streaming slots 19-22 live with the native scene's NiProperty implementation
-// in fnv_native_objectnet_stream.inl. The PC reuses the same load routine
-// for NiShadeProperty and NiDitherProperty.
-struct PropertyRoutines
+// Slots 19-22 live with NiProperty in fnv_native_objectnet_stream.inl.
+// @fnv 0x00a9a5b0 (also used for the culling property's low bit)
+bool NiShadeProperty::IsEqual(NiObject* other) const
 {
-    bool IsEqual(NiObject* pObject);
-};
-
-// @fnv 0x00a9a5b0
-// src: XBOX_PDB 0x00a9a5b0
-// pdb: NiCullingProperty::IsEqual | NiCullingProperty.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkCulling
-bool NiShadeProperty::NiCullingProperty_IsEqual(NiObject* pkObject)
-{
-    if (!reinterpret_cast<PropertyRoutines*>(this)->IsEqual(pkObject))
-        return false;
-    NiShadeProperty* pkShade = (NiShadeProperty*)pkObject;
-    unsigned char n = (unsigned char)pkShade->m_uFlags;
-    n = ~n;
-    n ^= (unsigned char)m_uFlags;
-    n &= 1;
-    return n;
+    return NiProperty::IsEqual(other) &&
+           ((m_uFlags ^ static_cast<NiShadeProperty*>(other)->m_uFlags) & 1) == 0;
 }
 
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-void* __cdecl Object_DispatchCommandFour(unsigned int);
+// 011f5ae8: startup, property-state reset and shutdown share one owner.
+NiPointer<NiShadeProperty> NiShadeProperty::ms_pDefaultProperty;
 
-inline void ReleaseProperty(NiShadeProperty* property)
+NiShadeProperty* NiShadeProperty::GetDefault()
 {
-    if (InterlockedDecrement((volatile long*)&property->m_uiRefCount) == 0)
-        property->DeleteThis();
+    return ms_pDefaultProperty.m_pObject;
 }
 
-struct PropertyHolder
-{
-    NiShadeProperty* property;
-    void set(NiShadeProperty* value)
-    {
-        if (property != value)
-        {
-            if (property != 0)
-                ReleaseProperty(property);
-            property = value;
-            if (value != 0)
-                InterlockedIncrement((volatile long*)&value->m_uiRefCount);
-        }
-    }
-};
-extern PropertyHolder DAT_011f5ae8;
-
-// Creates the default shade property and retains it in DAT_011f5ae8.
 // @fnv 0x00a81520
-// src: XBOX_PDB 0x00a81520
-// pdb: NiShadeProperty::_SDMInit | NiShadeProperty.obj | retail, upstream name already matches, high
-void __cdecl NiShadeProperty__SDMInit()
+void NiShadeProperty__SDMInit()
 {
-    void* allocation = Object_DispatchCommandFour(32);
-    NiShadeProperty* replacement;
-    if (allocation != 0)
-    {
-        replacement = static_cast<NiShadeProperty*>(allocation);
-        replacement->NiProperty::NiProperty();
-        *(void**)replacement = &DAT_0109e274;
-        replacement->iShaderPropertyType = -1;
-        replacement->m_uFlags = 1;
-    }
-    else
-    {
-        replacement = 0;
-    }
-    DAT_011f5ae8.set(replacement);
+    NiShadeProperty::ms_pDefaultProperty = new NiShadeProperty;
 }
 
-namespace fnv_00a81590 {
-extern NiShadeProperty* DAT_011f5ae8;
-
-// If the global object pointer is set, decrements its reference count and clears the pointer.
 // @fnv 0x00a81590
-// src: COMMUNITY 0x00a81590
-// pdb: NiShadeProperty::_SDMShutdown | NiShadeProperty.obj | retail, upstream name already matches, high
 void NiShadeProperty__SDMShutdown()
 {
-    if (DAT_011f5ae8)
-    {
-        ReleaseProperty(DAT_011f5ae8);
-        DAT_011f5ae8 = 0;
-    }
+    NiShadeProperty::ms_pDefaultProperty = nullptr;
 }
-}  // namespace fnv_00a81590

@@ -1,3 +1,5 @@
+#include "../../../../include/ShadowSceneNode.h"
+#include "../../../../include/ShadowSceneGlobals.h"
 #include "../../../../include/RendererAspect.h"
 #include "../../../../include/BookMenu.h"
 #include "../../../../include/SPECIALBookMenu.h"
@@ -16,6 +18,9 @@
 #include "../../../../include/Menu.h"
 #include "../../../../include/NiFixedString.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiShadeProperty.h"
+#include "../../../../include/NiObjectTypeChecks.h"
 #include "../../../../include/NiUpdateData.h"
 
 // src/fallout/interface/menus/specialbookmenu.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout/interface/menus/specialbookmenu.cpp).
@@ -109,12 +114,20 @@ int SPECIALBookMenu::LoveTesterMenu_GetCurrentStatesActorValue()
 }
 
 
+// 007ca080 and 007ca2c0: the folded 00441110 getter reads the shade
+// property's signed shader type, not a field on a time controller.
+static NiShadeProperty* BookLightingProperty(NiAVObject* object)
+{
+    auto* shade = static_cast<NiShadeProperty*>(object->GetProperty(NiProperty::SHADE));
+    return shade && shade->iShaderPropertyType >= 8 && shade->iShaderPropertyType <= 12 ? shade : nullptr;
+}
+
 struct FUN_007ca080
 {
     int m_00;
     int m_04;
     NiPointer<NiAVObject> m_pController;
-    void* m_0c;
+    NiShadeProperty* m_0c;
     FUN_007ca080(int apButtonClick, int apRefresh, const char* apButtonName);
 };
 
@@ -128,12 +141,7 @@ FUN_007ca080::FUN_007ca080(int apButtonClick, int apRefresh, const char* apButto
     m_04 = apRefresh;
     m_pController = DAT_011daa38->pRoot->GetObjectByName(NiFixedString(apButtonName));
     NiAVObject* pAnimIdle = DAT_011daa38->pRoot->GetObjectByName(NiFixedString(apButtonName));
-    m_0c = (!((NiAVObject*)pAnimIdle)->GetProperty(3)
-                ? 0
-                : (((NiTimeController*)((NiAVObject*)pAnimIdle)->GetProperty(3))->FUN_00441110() >= 8 &&
-                   ((NiTimeController*)((NiAVObject*)pAnimIdle)->GetProperty(3))->FUN_00441110() <= 12))
-               ? ((NiAVObject*)pAnimIdle)->GetProperty(3)
-               : 0;
+    m_0c = BookLightingProperty(pAnimIdle);
 }
 
 
@@ -183,10 +191,8 @@ extern MenuTime g_timeGlobal;
 extern bool DAT_011a0854;
 extern const char* DAT_011a0858[];
 extern const char* DAT_011a0878[];
-extern int DAT_011f36bc;
 bool __cdecl Interface_IsTopMenuID(int);
 int __cdecl BSstrcmp(const char*, const char*);
-NiTimeController* __cdecl NiObject_DynamicCast(const int*, NiTimeController*);
 // Checks a key press to trigger Handle(4,0), otherwise advances the scene's controller sequence by elapsed time and updates the scene.
 // @fnv 0x007c6200
 // src: XBOX_PDB 0x007c6200
@@ -231,7 +237,7 @@ void SPECIALBookMenu::DoIdle_007c6200()
                 }
                 for (; pController; pController = pController->GetNext())
                 {
-                    NiTimeController* castController = NiObject_DynamicCast(&DAT_011f36bc, pController);
+                    auto* castController = static_cast<NiTimeController*>(::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, pController));
                     if (castController)
                     {
                         NiUpdateData updateData(elapsed, false, false);
@@ -387,14 +393,14 @@ FUN_007ca200::FUN_007ca200(int iArg1, int iArg2, int iArg3, int iArg4, int iNumN
 struct FUN_007ca2c0
 {
     int m_00;
-    NiTimeController* m_04;
-    NiTimeController* m_08;
+    NiShadeProperty* m_04;
+    NiShadeProperty* m_08;
     NiAVObject* m_0c;
     NiAVObject* m_10;
     int m_14;
     FUN_007ca2c0(int apRefreshFieldCallback, const char* apTextObjectName1, const char* apTextObjectName2, int aeActorValue);
 };
-// Stores the given ints, looks up two named objects under the scene root, and caches each object's property 3 controller when its value is between 8 and 12.
+// Cache the lighting properties of the named text objects.
 // @fnv 0x007ca2c0
 // pdb: SPECIALBookMenu::SpecialBookTextItem::SpecialBookTextItem | SPECIALBookMenu.obj | retail, call graph, high
 // pdb params: apRefreshFieldCallback, apTextObjectName1, apTextObjectName2, aeActorValue
@@ -403,19 +409,11 @@ FUN_007ca2c0::FUN_007ca2c0(int apRefreshFieldCallback, const char* apTextObjectN
     m_00 = apRefreshFieldCallback;
     m_14 = aeActorValue;
     m_0c = (NiAVObject*)DAT_011daa38->pRoot->GetObjectByName(NiFixedString(apTextObjectName1));
-    m_04 = (!m_0c->GetProperty(3) ? 0
-                                  : (((NiTimeController*)m_0c->GetProperty(3))->FUN_00441110() >= 8 &&
-                                     ((NiTimeController*)m_0c->GetProperty(3))->FUN_00441110() <= 12))
-               ? (NiTimeController*)m_0c->GetProperty(3)
-               : 0;
+    m_04 = BookLightingProperty(m_0c);
     if (apTextObjectName2)
     {
         m_10 = (NiAVObject*)DAT_011daa38->pRoot->GetObjectByName(NiFixedString(apTextObjectName2));
-        m_08 = (!m_10->GetProperty(3) ? 0
-                                      : (((NiTimeController*)m_10->GetProperty(3))->FUN_00441110() >= 8 &&
-                                         ((NiTimeController*)m_10->GetProperty(3))->FUN_00441110() <= 12))
-                   ? (NiTimeController*)m_10->GetProperty(3)
-                   : 0;
+        m_08 = BookLightingProperty(m_10);
     }
 }
 
@@ -760,7 +758,6 @@ struct BkScene
     virtual void v54();
     virtual void AttachChildInAvailableSlot(void* child, int firstAvail);
     void* FUN_00b5ca70(NiNode* node, float radius);
-    void FUN_00b5c940(BkLight* l, int a);
 };
 struct BkLoader
 {
@@ -805,7 +802,6 @@ extern BkLoader* DAT_011c3b3c;
 extern BkTimer DAT_011f6394;
 void __cdecl FUN_004b7660(NiNode* ap3D);
 void __cdecl NiTimeController_StartAnimations(NiNode* pkObj);
-void* __cdecl NiObject_DynamicCast(void* rtti, NiTimeController* obj);
 BkScene* __cdecl FUN_00450b80(int a);
 
 
@@ -817,7 +813,6 @@ BkScene* __cdecl FUN_00450b80(int a);
 void SPECIALBookMenu::InitBook()
 {
     BkDisplay* pDigits;
-    BkPoint3 pos;
     float aScale;
     BkStepButton* declA;
     BkStepButton* pIncrease;
@@ -825,7 +820,6 @@ void SPECIALBookMenu::InitBook()
     BkButton* pLeft;
     void* found;
     NiTimeController* aPCtrl;
-    BkPoint3 akStart;
     BkDisplay* valueX;
     BkDisplay* kMsg;
 
@@ -835,8 +829,8 @@ void SPECIALBookMenu::InitBook()
     DAT_011daa38->m_pReferencedNode->NiAVObject_SetScale(0.05f);
     DAT_011daa38->m_pReferencedNode->NiAVObject_SetTranslate_004bc1f0(0.0f, 0.0f, -60.0f);
     DAT_011daa38->m_pReferencedNode->SetLocalRotation(1.5707964f, 1.0f, 0.0f, 0.0f);
-    akStart.Init(0.0f, 0, 0);
-    DAT_011daa38->m_pReferencedNode->Update((NiUpdateData&)akStart);
+    NiUpdateData akStart(0.0f, false, false);
+    DAT_011daa38->m_pReferencedNode->Update(akStart);
     DAT_011daa38->m_fTime += DAT_011f6394.FUN_0084d030();
     aPCtrl = DAT_011daa38->m_pReferencedNode->GetController(&DAT_011f36ac);
     if (aPCtrl)
@@ -854,17 +848,16 @@ void SPECIALBookMenu::InitBook()
     NiTimeController_StartAnimations(m_pReferencedNode);
     for (; aPCtrl; aPCtrl = aPCtrl->GetNext())
     {
-        void* pMatch = NiObject_DynamicCast(&DAT_011f36bc, aPCtrl);
+        void* pMatch = ::NiObject_DynamicCast(&NiControllerTypes::MultiTargetTransform, aPCtrl);
         if (pMatch)
         {
-            BkPoint3 pT4;
-            pT4.Init(0.0f, 0, 0);
-            aPCtrl->Update((NiUpdateData&)pT4);
+            NiUpdateData pT4(0.0f, false, false);
+            aPCtrl->Update(pT4);
             break;
         }
     }
-    pos.Init(0.0f, 0, 0);
-    m_pReferencedNode->Update((NiUpdateData&)pos);
+    NiUpdateData pos(0.0f, false, false);
+    m_pReferencedNode->Update(pos);
     aScale = DAT_011daa38->m_pReferencedNode->NiAVObject_GetWorldBound()->FUN_0084d030() * 20.0;
     found = FUN_00450b80(1)->FUN_00b5ca70(DAT_011daa38->m_pReferencedNode->IsSceneNode(), aScale);
     if (found == 0)
@@ -878,7 +871,7 @@ void SPECIALBookMenu::InitBook()
         kLightPos.Init(0.0f, 0, 0);
         apTargetLight->NiAVObject_Update(kLightPos);
         FUN_00450b80(1)->AttachChildInAvailableSlot(apTargetLight, 1);
-        FUN_00450b80(1)->FUN_00b5c940(apTargetLight, 0);
+        ::DAT_011f91c8[1]->AddLight(reinterpret_cast<NiLight*>(apTargetLight), false);
     }
     FUN_00450b80(1)->AttachChildInAvailableSlot(DAT_011daa38->m_pReferencedNode, 1);
 

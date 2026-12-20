@@ -327,17 +327,6 @@ CalleeObj* FUN_008cfff0_Class::hkpWorldObject_isAddedToWorld(CalleeObj* arg)
     return arg;
 }
 
-struct FUN_008d01e0_Class
-{
-    float NiAVObject_GetWorldScale() const;
-};
-
-// @fnv 0x008d01e0
-// src: XBOX_PDB 0x008d01e0
-float FUN_008d01e0_Class::NiAVObject_GetWorldScale() const
-{
-    return *(const float*)((const char*)this + 0x98);
-}
 
 struct FUN_008d0200_Class
 {
@@ -2009,8 +1998,6 @@ struct Renderer
 {
     void NiAVObject_SetTranslate(void*);
     void SetRotate_0043fa80(void*);
-    double GetFloatAt64();
-    void NiAVObject_SetScale(float);
 };
 void __cdecl bhkWorld_RemoveObjects(Renderer*, int, int);
 void __cdecl TESHavokUtilities_RemoveHavokFromSceneGraph(Renderer*);
@@ -2578,7 +2565,6 @@ struct Action
     virtual void v53() = 0;
     virtual void v54() = 0;
     virtual void apply(Renderer*, int) = 0;
-    float NiAVObject_GetWorldScale() const;
 };
 struct State
 {
@@ -2820,7 +2806,9 @@ unsigned char Player::RenderActiveAction(int apArrowRB)
         TESHavokUtilities_RemoveHavokFromSceneGraph(renderer);
         renderer->NiAVObject_SetTranslate(&state->unknown04);
         renderer->SetRotate_0043fa80(&state->configuration30);
-        renderer->NiAVObject_SetScale((float)(renderer->GetFloatAt64() / pAction->NiAVObject_GetWorldScale()));
+        auto* sceneObject = reinterpret_cast<::NiAVObject*>(renderer);
+        sceneObject->NiAVObject_SetScale(static_cast<float>(
+            static_cast<double>(sceneObject->GetLocalScale()) / reinterpret_cast<::NiAVObject*>(pAction)->GetWorldScale()));
         GameContext* ctx = FUN_00450b80(0);
         ctx->RemoveObject_00b5b1c0(renderer);
         pAction->apply(renderer, 1);
@@ -4149,7 +4137,6 @@ struct ResourceUpdate
 ResourceUpdate* FindFirstCollisionObject(SceneNode*);
 void bhkWorld_SetMotion(SceneNode*, int, bool, bool, bool);
 NiPoint3 FUN_004a3760(float, const NiPoint3&);
-void NiPoint3_UnitizeVector(NiPoint3&);
 double NiAbs_00408820(float);
 float SignOfFloat(float);
 struct MovementState
@@ -4395,8 +4382,8 @@ bool MovementController::UpdateAnimation(AnimationOutput* output)
     if (!DAT_011de45c->FUN_0047c850())
     {
         NiPoint3 aRotation = FUN_004a3760(-1.0f, velocity);
-        NiPoint3_UnitizeVector(aRotation);
-        NiPoint3_UnitizeVector(state->direction);
+        NiPoint3::NiPoint3_UnitizeVector(aRotation);
+        NiPoint3::NiPoint3_UnitizeVector(state->direction);
         float scale = state->direction.DotProduct(aRotation);
         NiPoint3 normal7 = FUN_004a3760(2.0f, FUN_004a3760(scale, state->direction) - aRotation);
         aRotation += normal7;
@@ -4408,7 +4395,7 @@ bool MovementController::UpdateAnimation(AnimationOutput* output)
         if (NiAbs_00408820(normal.y) > NiAbs_00408820(normal.z))
             normal.z = NiAbs_00408820(normal.y) * SignOfFloat(normal.z);
         normal.y = 0.0f;
-        NiPoint3_UnitizeVector(normal);
+        NiPoint3::NiPoint3_UnitizeVector(normal);
         NiPoint3 angle(*DAT_011cedac.Float() * normal.z, 0.0f, *DAT_011cedac.Float() * -normal.x);
         output->bhkRigidBody_SetAngularVelocity(getNode()->NiAVObject_GetWorldRotate().FUN_004b4500(angle));
     }

@@ -1,3 +1,7 @@
+#include "../../include/ImageSpaceLighting.h"
+#include "../../include/ImageSpaceBlurTable.h"
+#include "../../include/BSShaderLevels.h"
+#include "NiShaderRTTI.h"
 #include "../../include/BSShaderFactories.h"
 #include "../../include/NiPointer.h"
 #include "bsshadermanager_decls.h"
@@ -5,8 +9,10 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include "../../include/NiPointer.h"
 #include "../../include/NiPoint2.h"
+#include "../../include/NiCameraOrigin.h"
 #include "../../include/NiTransform.h"
 #include <windows.h>
 
@@ -94,6 +100,7 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(const NiPointer&
 template <class T> inline NiPointer<T>::operator T*() const { return m_pObject; }
 template <class T> inline T* NiPointer<T>::operator->() const { return m_pObject; }
 
+#include "BSSkinBinding.h"
 #include "shadowlightshader_decls.h"
 #include "shadowlightshader_effect.h"
 
@@ -105,10 +112,11 @@ inline void NiShaderConstantMapEntry::DecRefCount() { NiRefObject::DecRefCount()
 #include "../../include/BSFaceGenMorphData.h"
 #include "../../include/BSShader.h"
 #include "../../include/BSShaderPPLightingProperty.h"
+#include "../../include/ShadowSceneLight.h"
 #include "../../include/BSShaderAccumulator.h"
 #include "../../include/GO.h"
 #include "../../include/NiD3DPass.h"
-#include "../../include/BSShaderStage.h"
+#include "../../include/BSShaderPassPool.h"
 #include "../../include/NiD3DPixelShader.h"
 #include "../../include/NiD3DVertexShader.h"
 #include "../../include/_D3DXMACRO.h"
@@ -206,12 +214,9 @@ inline D3DRenderStateGroup* NiD3DPass::GetRenderStateGroup()
 #include "../../include/NiDefaultBound.h"
 #include "../../include/NiPoint3.h"
 
-// The shared GetEntry overloads currently place the string overload at 0x74.
-// This unit calls the game's string lookup at vtable offset 0x70.
 inline NiShaderConstantMapEntry* GetConstantMapEntry(NiD3DShaderConstantMap* map, const char* name)
 {
-    typedef NiShaderConstantMapEntry* (__thiscall* LookupFunction)(NiD3DShaderConstantMap*, const char*);
-    return (*reinterpret_cast<LookupFunction**>(map))[0x70 / sizeof(void*)](map, name);
+    return map->GetEntry(name);
 }
 
 // Lazily creates the four NiD3DShaderConstantMap objects, registers their shader constants and caches the resulting handles in globals.
@@ -519,24 +524,13 @@ void __stdcall ShadowLightShader_SetupGeometryConstants_LODTexParams(const float
     }
 }
 
-// Assigns pObj to the NiPointer at pThis+0x5c, releasing the old object and incrementing the new one's reference count.
 // @fnv 0x00b79950
 // src: GAMEBRYO_LIB 0x00b79950
 // pdb: NiD3DPass::SetVertexShader | NiXenonErrorShader.obj | debug, upstream name already matches, high
 // pdb params: pkVertexShader
-void __fastcall NiD3DPass_SetVertexShader(char* pkVertexShader, int, NiRefObject* pObj)
+void NiD3DPass::SetVertexShader(NiD3DVertexShader* pkVertexShader)
 {
-    NiPointer<NiRefObject>& spMember = *(NiPointer<NiRefObject>*)(pkVertexShader + 0x5c);
-    if (spMember.m_pObject != pObj)
-    {
-        if (spMember.m_pObject)
-            spMember.m_pObject->DecRefCount();
-
-        spMember.m_pObject = pObj;
-
-        if (spMember.m_pObject)
-            spMember.m_pObject->IncRefCount();
-    }
+    m_spVertexShader = pkVertexShader;
 }
 
 class NiMatrix3;
@@ -596,8 +590,6 @@ void ShadowLightShader_UpdateFarNear()
 }
 
 extern const double runtimeInitializationDouble5;
-extern float DAT_011f474c;
-extern float DAT_011f4750;
 extern float DAT_011f95f4;
 extern float DAT_011f95f8;
 extern float DAT_011f95fc;
@@ -615,17 +607,14 @@ void __stdcall ShadowLightShader_SetupGeometryConstants_HighDetailRange(int apGe
     if (ShadowConstantEnabled(BSBatchPass::vertexConstants[16]))
     {
         Vec4 v;
-        v.x = DAT_011f95f4 - DAT_011f474c;
-        v.y = DAT_011f95f8 - DAT_011f4750;
+        v.x = DAT_011f95f4 - DAT_011f474c.x;
+        v.y = DAT_011f95f8 - DAT_011f474c.y;
         v.z = DAT_011f95fc - runtimeInitializationDouble5;
         v.w = DAT_011f9600 - runtimeInitializationDouble5;
         *reinterpret_cast<Vec4*>(const_cast<float*>(DAT_011fa2e0)) = v;
     }
 }
 
-extern float DAT_011f474c;
-extern float DAT_011f4750;
-extern float DAT_011f4754;
 extern float DAT_011fd8b8;
 extern float DAT_011fd8bc;
 
@@ -644,9 +633,9 @@ void __stdcall ShadowLightShader_SetupGeometryConstants_WorldBoundCenter(void* p
         const NiPoint3& center = (bound ? *bound : ::DAT_011f4288).m_kCenter;
 
         float vals[3];
-        vals[0] = center.x - DAT_011f474c;
-        vals[1] = center.y - DAT_011f4750;
-        vals[2] = center.z - DAT_011f4754;
+        vals[0] = center.x - DAT_011f474c.x;
+        vals[1] = center.y - DAT_011f474c.y;
+        vals[2] = center.z - DAT_011f474c.z;
         *(float*)DAT_011fd8b4 = vals[0];
         DAT_011fd8b8 = vals[1];
         DAT_011fd8bc = vals[2];
@@ -677,50 +666,25 @@ GO* __cdecl AllocateGOArray(unsigned int count)
     return new GO[count];
 }
 
-struct FUN_00b79d80_obj
-{
-    char pad[0x24];
-    bool flag;
-};
-
-// @fnv 0x00b79d80
-// src: COMMUNITY 0x00b79d80
-bool __fastcall NiD3DShader_SetUsesNiRenderState(FUN_00b79d80_obj* self, int edx, bool value)
-{
-    self->flag = value;
-    return true;
-}
-
-struct FUN_00b79da0_obj
-{
-    char pad[0x20];
-    bool flag;
-};
-
-// Stores the given boolean value into the flag field of the object.
-// @fnv 0x00b79da0
-// src: XBOX_PDB 0x00b79da0
-void __fastcall NiD3DShaderInterface_SetIsBestImplementation(FUN_00b79da0_obj* self, int edx, bool value)
-{
-    self->flag = value;
-}
-
-extern const char g_012022b4_arg1[];
-
 // @fnv 0x00b79dd0
 // src: COMMUNITY 0x00b79dd0
-const char* __cdecl ShadowLightShader_GetRTTI()
+const NiRTTI* __cdecl ShadowLightShader_GetRTTI()
 {
-    return g_012022b4_arg1;
+    return &NiShaderTypes::ShadowLightShader;
 }
 
+void __cdecl ShadowLightShader_PresetAmbDiffTexPasses_1x();
+void __cdecl ShadowLightShader_PresetADPasses_2x();
+void __cdecl ShadowLightShader_PresetADTPasses_2x();
+void __cdecl ShadowLightShader_PresetADTSPasses_2x();
+void __cdecl ShadowLightShader_PresetLandscape_2x();
+void __cdecl ShadowLightShader_PresetSpecularPasses_2x();
 void __cdecl ShadowLightShader_PresetTextureEffectPasses_2x();
 
 struct FUN_00b78980_shell
 {
     void __thiscall ShadowLightShader_PresetZOnlyPasses_1x();
     void __thiscall ShadowLightShader_PresetAmbientPasses_1x();
-    void __thiscall ConfigureRenderPasses();
     void __thiscall InitGraphicsResources();
     void __thiscall ShadowLightShader_PresetDiffuseDirPasses_1x();
     void __thiscall ShadowLightShader_PresetTexturePasses_1x();
@@ -729,13 +693,8 @@ struct FUN_00b78980_shell
     void __thiscall ShadowLightShader_PresetFogPasses_1x();
     void __thiscall ConfigureBeamPasses();
     void __thiscall ShadowLightShader_PresetLandscape_1x();
-    void __thiscall ShadowLightShader_PresetADTPasses_2x();
-    void __thiscall ShadowLightShader_PresetADTSPasses_2x();
-    void __thiscall ShadowLightShader_PresetADPasses_2x();
     void __thiscall ShadowLightShader_PresetDiffusePasses_2x();
-    void __thiscall ShadowLightShader_PresetSpecularPasses_2x();
     void __thiscall ShadowLightShader_PresetEnvMapPasses_2x();
-    void __thiscall ShadowLightShader_PresetLandscape_2x();
     void __thiscall ShadowLightShader_PresetRenderNormalsPasses_2x();
     void __thiscall ShadowLightShader_PresetDepthPasses_2x();
     void __thiscall ShadowLightShader_PresetVelocityPasses_2x();
@@ -752,7 +711,7 @@ void __thiscall FUN_00b78980_shell::ShadowLightShader_ReloadShaders()
     ((void(__thiscall*)(void*))(*(void***)this)[0x51])(this);
     ShadowLightShader_PresetZOnlyPasses_1x();
     ShadowLightShader_PresetAmbientPasses_1x();
-    ConfigureRenderPasses();
+    ShadowLightShader_PresetAmbDiffTexPasses_1x();
     InitGraphicsResources();
     ShadowLightShader_PresetDiffuseDirPasses_1x();
     ShadowLightShader_PresetTexturePasses_1x();
@@ -760,7 +719,7 @@ void __thiscall FUN_00b78980_shell::ShadowLightShader_ReloadShaders()
     ShadowLightShader_PresetEnvMapPasses_1x();
     ShadowLightShader_PresetFogPasses_1x();
     ConfigureBeamPasses();
-    if (fnv_particle_shader_renderer_level >= 2)
+    if (BSShaderLevels::renderer >= 2)
     {
         ShadowLightShader_PresetADPasses_2x();
         ShadowLightShader_PresetADTPasses_2x();
@@ -788,9 +747,6 @@ struct Matrix_b78ef0
     float m[16];
 };
 void* __stdcall D3DXVec3TransformCoord_00ee6df8(NiPoint3* out, const NiPoint3* v, const Matrix_b78ef0* m);
-extern float DAT_011f474c;
-extern float DAT_011f4750;
-extern float DAT_011f4754;
 extern float DAT_011fa2a0;
 extern float DAT_011fa2a4;
 extern float DAT_011fa2a8;
@@ -823,14 +779,14 @@ void __stdcall UpdateEyePosition(unsigned int type, char* geom, Matrix_b78ef0 ma
             dir.x = pos.x - *(float*)(geom + 0x24);
             dir.y = pos.y - *(float*)(geom + 0x28);
             dir.z = pos.z - *(float*)(geom + 0x2c);
-            dir.ComputeMagnitude();
+            dir.Unitize_004a0c10();
             eyeDir[0] = dir.x;
             eyeDir[1] = dir.y;
             eyeDir[2] = dir.z;
             eyeDir[3] = 0.0f;
-            pos.x -= DAT_011f474c;
-            pos.y -= DAT_011f4750;
-            pos.z -= DAT_011f4754;
+            pos.x -= DAT_011f474c.x;
+            pos.y -= DAT_011f474c.y;
+            pos.z -= DAT_011f474c.z;
             eyePos[0] = pos.x;
             eyePos[1] = pos.y;
             eyePos[2] = pos.z;
@@ -1109,7 +1065,6 @@ namespace fnv_00b7a730 {
 struct FUN_00b78980_shell
 {
     void ShadowLightShader_PresetAmbientPasses_1x();
-    void ConfigureRenderPasses();
     void InitGraphicsResources();
     void ShadowLightShader_PresetDiffuseDirPasses_1x();
     void ShadowLightShader_PresetTexturePasses_1x();
@@ -1120,13 +1075,8 @@ struct FUN_00b78980_shell
     void ConfigureBeamPasses();
     void ShadowLightShader_PresetZOnlyPasses_1x();
     void ShadowLightShader_PresetConstAlphaPasses_1x();
-    void ShadowLightShader_PresetADTPasses_2x();
-    void ShadowLightShader_PresetADTSPasses_2x();
-    void ShadowLightShader_PresetADPasses_2x();
     void ShadowLightShader_PresetDiffusePasses_2x();
-    void ShadowLightShader_PresetSpecularPasses_2x();
     void ShadowLightShader_PresetEnvMapPasses_2x();
-    void ShadowLightShader_PresetLandscape_2x();
     void ShadowLightShader_PresetRenderNormalsPasses_2x();
     void ShadowLightShader_PresetDepthPasses_2x();
     void ShadowLightShader_PresetVelocityPasses_2x();
@@ -1147,7 +1097,7 @@ bool FUN_00b78980_shell::InitializePasses()
     ShadowLightShader_PresetZOnlyPasses_1x();
     ShadowLightShader_PresetConstAlphaPasses_1x();
     ShadowLightShader_PresetAmbientPasses_1x();
-    ConfigureRenderPasses();
+    ShadowLightShader_PresetAmbDiffTexPasses_1x();
     InitGraphicsResources();
     ShadowLightShader_PresetDiffuseDirPasses_1x();
     ShadowLightShader_PresetTexturePasses_1x();
@@ -1155,7 +1105,7 @@ bool FUN_00b78980_shell::InitializePasses()
     ShadowLightShader_PresetEnvMapPasses_1x();
     ShadowLightShader_PresetFogPasses_1x();
     ConfigureBeamPasses();
-    if (fnv_particle_shader_renderer_level >= 2)
+    if (BSShaderLevels::renderer >= 2)
     {
         ShadowLightShader_PresetADPasses_2x();
         ShadowLightShader_PresetADTPasses_2x();
@@ -2029,7 +1979,7 @@ void B71::ShadowLightShader_LoadVertexShaders()
 
     load(125, 0, 31, "SLS1%03i.vso", false);
     load(103, BSBatchPass::skinnedVertexStart, 22, "SLS1S%03i.vso", false);
-    if (fnv_particle_shader_renderer_level >= 2)
+    if (BSShaderLevels::renderer >= 2)
         load(0, BSBatchPass::model2VertexStart, 103, "SLS2%03i.vso", true);
 }
 
@@ -2064,1501 +2014,109 @@ inline void NiD3DPass::SetRenderState(unsigned int state, unsigned int value, bo
 {
     GetRenderStateGroup()->SetRenderState(state, value, save);
 }
-inline void NiD3DPass::SetVertexShader(NiD3DVertexShader* pkVertexShader)
-{
-    m_spVertexShader = pkVertexShader;
-}
-inline void NiD3DPass::SetPixelShader(NiD3DPixelShader* pkPixelShader)
-{
-    m_spPixelShader = pkPixelShader;
-}
 
-namespace fnv_00bebd20 {
-typedef bool SAVETYPE;
-
-
-class D3DRenderStateGroup
-{
-  public:
-    static D3DRenderStateGroup* GetCurrentRenderStateGroup();
-    void SetRenderState(unsigned int uiState, unsigned int uiValue, SAVETYPE bSave);
-};
-
-class BeamStage
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    NiTexture* m_pkTexture;
-    unsigned int m_uiTextureFormat;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int m_uiRefCount;
-
-    static void CreateNewStage(NiPointer<BeamStage>& spNewStage);
-    void ReturnStageToPool();
-    void SetTexture(NiTexture* pkTexture)
-    {
-        m_pkTexture = pkTexture;
-    }
-    void SetTextureFlags(unsigned int uiFlags)
-    {
-        m_uiTextureFormat = uiFlags;
-    }
-    bool SetClampMode(unsigned int eMode);
-    void IncRefCount()
-    {
-        m_uiRefCount++;
-    }
-    void DecRefCount()
-    {
-        m_uiRefCount--;
-        if (m_uiRefCount == 0)
-            ReturnStageToPool();
-    }
-};
-
-class D3DPassObj
-{
-  public:
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int m_uiStageMask;
-    unsigned int m_uiNumberOfStages;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    D3DRenderStateGroup* m_pRenderStateGroup;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    NiPointer<NiD3DVertexShader> m_spVertexShaderObject;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    NiPointer<NiD3DPixelShader> m_spPixelShaderObject;
-    unsigned int unk60;
-    unsigned int m_uiRefCount;
-
-    void DestroyPass();
-    unsigned int GetStageCount() const
-    {
-        return m_uiNumberOfStages;
-    }
-    unsigned int GetStageMask() const
-    {
-        return m_uiStageMask;
-    }
-    bool SetStage(unsigned int uiStageNum, BeamStage* pkStage);
-    void IncRefCount()
-    {
-        m_uiRefCount++;
-    }
-    void DecRefCount()
-    {
-        if (--m_uiRefCount == 0)
-            DestroyPass();
-    }
-    void SetPixelShader(NiD3DPixelShader* pkVertexShader)
-    {
-        m_spPixelShaderObject = pkVertexShader;
-    }
-    void SetVertexShader(NiD3DVertexShader* pkPixelShader)
-    {
-        m_spVertexShaderObject = pkPixelShader;
-    }
-    void SetRenderState(unsigned int uiState, unsigned int uiValue, SAVETYPE bSave)
-    {
-        if (!m_pRenderStateGroup)
-            m_pRenderStateGroup = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-        m_pRenderStateGroup->SetRenderState(uiState, uiValue, bSave);
-    }
-    D3DRenderStateGroup* GetRSGroup()
-    {
-        if (!m_pRenderStateGroup)
-            m_pRenderStateGroup = D3DRenderStateGroup::GetCurrentRenderStateGroup();
-        return m_pRenderStateGroup;
-    }
-    void SetRenderState3(unsigned int uiState, unsigned int uiValue, SAVETYPE bSave)
-    {
-        SetRenderState(uiState, uiValue, bSave);
-    }
-    bool SetDestructibleData(unsigned int uiStageNum, BeamStage* pkStage)
-    {
-        return SetStage(uiStageNum, pkStage);
-    }
-    void SetPS2(NiD3DPixelShader* pkShader)
-    {
-        SetPixelShader(pkShader);
-    }
-    void SetVS2(NiD3DVertexShader* pkShader)
-    {
-        SetVertexShader(pkShader);
-    }
-    void SetRenderState2(unsigned int uiState, unsigned int uiValue, SAVETYPE bSave)
-    {
-        GetRSGroup()->SetRenderState(uiState, uiValue, bSave);
-    }
-};
-
-void SetupStage(BeamStage* apStage, unsigned int aiStageNum, unsigned int aiAddressValue, unsigned int aiMipFilter, unsigned int abAniso);
-
-inline void CreateStage(NiPointer<BeamStage>& spStage, unsigned int uiStage, unsigned int a, unsigned int b,
-                        unsigned int c)
-{
-    BeamStage::CreateNewStage(spStage);
-    SetupStage(spStage, uiStage, a, b, c);
-}
-extern NiPointer<NiD3DVertexShader> DAT_011fdb08;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb0c;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb10;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb14;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb18;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb1c;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb20;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb24;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb28;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb2c;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb30;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb34;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb38;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb3c;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb40;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb44;
-extern NiPointer<NiD3DVertexShader> DAT_011fdb48;
-extern NiPointer<NiD3DVertexShader> DAT_011fdc20;
-extern NiPointer<NiD3DVertexShader> DAT_011fdc24;
-extern NiPointer<NiD3DVertexShader> DAT_011fdc28;
-extern NiPointer<NiD3DVertexShader> DAT_011fdc2c;
-extern NiPointer<NiD3DPixelShader> DAT_011fde5c;
-extern NiPointer<NiD3DPixelShader> DAT_011fde60;
-extern NiPointer<NiD3DPixelShader> DAT_011fde64;
-extern NiPointer<NiD3DPixelShader> DAT_011fde68;
-extern NiPointer<NiD3DPixelShader> DAT_011fde6c;
-extern NiPointer<NiD3DPixelShader> DAT_011fde70;
-extern NiPointer<NiD3DPixelShader> DAT_011fde74;
-extern NiPointer<NiD3DPixelShader> DAT_011fde78;
-extern NiPointer<NiD3DPixelShader> DAT_011fde7c;
-extern NiPointer<NiD3DPixelShader> DAT_011fde80;
-extern NiPointer<NiD3DPixelShader> DAT_011fde84;
-extern NiPointer<NiD3DPixelShader> DAT_011fde88;
-extern NiPointer<NiD3DPixelShader> DAT_011fdf58;
-extern NiPointer<NiD3DPixelShader> DAT_011fdf5c;
-extern NiPointer<NiD3DPixelShader> DAT_011fdf60;
-extern NiPointer<NiD3DPixelShader> DAT_011fdf64;
-extern NiPointer<D3DPassObj> DAT_011fe038;
-extern NiPointer<D3DPassObj> DAT_011fe03c;
-extern NiPointer<D3DPassObj> DAT_011fe040;
-extern NiPointer<D3DPassObj> DAT_011fe044;
-extern NiPointer<D3DPassObj> DAT_011fe3e4;
-extern NiPointer<D3DPassObj> DAT_011fe3e8;
-extern NiPointer<D3DPassObj> DAT_011fe3ec;
-extern NiPointer<D3DPassObj> DAT_011fe3f0;
-extern NiPointer<D3DPassObj> DAT_011fe3f4;
-extern NiPointer<D3DPassObj> DAT_011fe408;
-extern NiPointer<D3DPassObj> DAT_011fe40c;
-extern NiPointer<D3DPassObj> DAT_011fe410;
-extern NiPointer<D3DPassObj> DAT_011fe41c;
-extern NiPointer<D3DPassObj> DAT_011fe420;
-extern NiPointer<D3DPassObj> DAT_011fe424;
-extern NiPointer<D3DPassObj> DAT_011fe428;
-extern NiPointer<D3DPassObj> DAT_011fe438;
-extern NiPointer<D3DPassObj> DAT_011fe43c;
-extern NiPointer<D3DPassObj> DAT_011fe440;
-extern NiPointer<D3DPassObj> DAT_011fe44c;
-extern NiPointer<D3DPassObj> DAT_011fe450;
-extern NiPointer<D3DPassObj> DAT_011fe454;
-extern NiPointer<D3DPassObj> DAT_011fe464;
-extern NiPointer<D3DPassObj> DAT_011fe468;
-extern NiPointer<D3DPassObj> DAT_011fe46c;
-extern NiPointer<D3DPassObj> DAT_011fe478;
-extern NiPointer<D3DPassObj> DAT_011fe47c;
-extern NiPointer<D3DPassObj> DAT_011fe480;
-extern NiPointer<D3DPassObj> DAT_011fe490;
-extern NiPointer<D3DPassObj> DAT_011fe494;
-extern NiPointer<D3DPassObj> DAT_011fe498;
-extern NiPointer<D3DPassObj> DAT_011fe8cc;
-
-// For each global D3DPassObj, creates up to 8 stages via SetupStage, assigns shaders and render states, and sets render flags.
 // @fnv 0x00bebd20
 // src: COMMUNITY 0x00bebd20
 // pdb: ShadowLightShader::PresetADTPasses_2x | ShadowLightShader_Preset_2x.obj | retail, upstream name already matches, high
 // pdb locals: sppass, spstage
-void ShadowLightShader_PresetADTPasses_2x()
+void __cdecl ShadowLightShader_PresetADTPasses_2x()
 {
-    NiPointer<D3DPassObj> spRenderPass;
-    NiPointer<BeamStage> spStage;
-    spRenderPass = DAT_011fe3e4;
-    if (spRenderPass->GetStageCount() < 8)
+    using namespace BSBatchPass;
+    struct Preset
     {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde5c);
-    spRenderPass->SetVertexShader(DAT_011fdb08);
-    spRenderPass->SetRenderState(0x1b, 0, true);
-    spRenderPass->SetRenderState(0xf, 0, true);
-    spRenderPass->SetRenderState(7, 1, true);
-    spRenderPass->SetRenderState(0x17, 4, true);
-    spRenderPass->SetRenderState(0xe, 1, true);
-    BSBatchPass::vertexEnable[251] = 0x380;
-    BSBatchPass::pixelEnable[251] = 0x2c;
-    BSBatchPass::vertexDisable[251] = 0x300;
-    BSBatchPass::pixelDisable[251] = 0;
-    spRenderPass = DAT_011fe3e8;
-    if (spRenderPass->GetStageCount() < 8)
+        unsigned slot, vertexProgram, pixelProgram;
+        unsigned enableVS, enablePS, disableVS, disablePS;
+    };
+    // Program indices are relative to the SLS2 partitions. The PC visits
+    // 296 twice, checking the updated stage count on its second visit.
+    static constexpr Preset presets[] = {
+        {251,  0,  0,    0x380,     0x2c,    0x300,      0x0},
+        {252,  0,  1,    0x380,     0x2c,    0x300,     0x24},
+        {253,  1,  2,    0x380,     0x2c,    0x300,     0x24},
+        {565,  7,  8,    0x380, 0x40002c,    0x300, 0x400028},
+        {254,  2,  3, 0x420384, 0x20002c,  0x20380,     0x2c},
+        {255,  0,  4,    0x380,     0x3c,    0x300,      0xc},
+        {260,  0,  9,    0x380,     0x3c,    0x300,      0xc},
+        {261,  3,  0,    0xb80,     0x2c,    0x308,      0x0},
+        {262,  3,  4,    0xb80,     0x3c,    0x300,      0xc},
+        {265,  3,  9,    0xb80,     0x3c,    0x300,      0xc},
+        {266,  4,  5,    0x3f0,     0x2c,    0x360,      0x8},
+        {267,  5,  6, 0x4203f0,     0x2c,  0x20360,      0x8},
+        {268,  4,  7,    0x3f0,     0x3c,    0x360,      0xc},
+        {272,  4, 10,    0x3f0,     0x3c,    0x360,      0xc},
+        {273,  6,  5,    0xbf0,     0x2c,    0x360,      0x8},
+        {274,  6,  7,    0xbf0,     0x3c,    0x360,      0xc},
+        {277,  6, 10,    0xbf0,     0x3c,    0x360,      0xc},
+        {278,  8, 11,    0x380,     0x2c,    0x300,      0x0},
+        {279,  8, 12,    0x380,     0x3c,    0x300,      0x4},
+        {283,  8, 13,    0x380,     0x3c,    0x300,      0x4},
+        {284,  9, 11,    0xb80,     0x2c,    0x300,      0x0},
+        {285,  9, 12,    0xb80,     0x3c,    0x300,      0x4},
+        {288,  9, 13,    0xb80,     0x3c,    0x300,      0x4},
+        {289, 10, 14,    0x3f0,     0x2c,    0x360,      0x0},
+        {290, 10, 15,    0x3f0,     0x3c,    0x360,      0x4},
+        {294, 10, 16,    0x3f0,     0x3c,    0x360,      0x4},
+        {295, 11, 14,    0xbf0,     0x2c,    0x360,      0x0},
+        {296, 11, 15,    0xbf0,     0x3c,    0x360,      0x4},
+        {296, 11, 15,    0xbf0,     0x3c,    0x360,      0x4},
+        { 16, 63, 70,   0x4080,      0x0,      0x0,      0x0},
+        { 17, 64, 71,   0x4080,      0x0,      0x0,      0x0},
+        { 18, 65, 72,   0x8880,      0x0,      0x0,      0x0},
+        { 19, 66, 73,   0x8880,      0x0,      0x0,      0x0},
+    };
+
+    NiPointer<NiD3DPass> pass;
+    NiPointer<StageReturn> stage;
+    for (const auto& preset : presets)
     {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
+        const unsigned slot = preset.slot;
+        const bool singleStage = slot >= 16 && slot <= 19;
+        const unsigned stageCount = singleStage ? 1 : 8;
+        pass = shadowPasses[slot];
+        if (pass->GetStageCount() < stageCount)
+        {
+            for (unsigned index = 0; index < stageCount; ++index)
+            {
+                AssignStageFromPool(stage.m_pObject);
+                const bool clamp = index == 5 || (index == 7 && slot != 254) ||
+                                   (index < 2 && slot == 565);
+                const unsigned mipFilter = index == 5 || index == 7 ? 0 : 2;
+                ConfigureBeamStage(stage.m_pObject, index, clamp ? 3 : 1, mipFilter, true);
+                if (slot == 254 && index < 2)
+                    stage->ApplyPairToState(0);
+                if (index == 5)
+                {
+                    stage->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage->m_uiTextureFormat = 1;
+                }
+                if (singleStage)
+                    pass->AppendStage(stage.m_pObject);
+                else
+                    pass->NiD3DPass_SetStage(index, stage.m_pObject);
+            }
+        }
+        pass->SetVertexShader(shadowVertexShaders[model2VertexStart + preset.vertexProgram].m_pObject);
+        pass->SetPixelShader(shadowPixelShaders[model2PixelStart + preset.pixelProgram].m_pObject);
+        if (slot != 252 && slot != 253)
+        {
+            pass->SetRenderState(27, 0, true);
+            if (slot != 565)
+                pass->SetRenderState(15, slot == 17 || slot == 19, true);
+            pass->SetRenderState(7, 1, true);
+            pass->SetRenderState(23, 4, true);
+            pass->SetRenderState(14, 1, true);
+        }
+        vertexEnable[slot] = preset.enableVS;
+        pixelEnable[slot] = preset.enablePS;
+        // Omitted stores preserve prior masks, unlike an explicit zero.
+        if (!singleStage)
+        {
+            vertexDisable[slot] = preset.disableVS;
+            if (slot != 261)
+                pixelDisable[slot] = preset.disablePS;
+        }
     }
-    spRenderPass->SetPixelShader(DAT_011fde5c);
-    spRenderPass->SetVertexShader(DAT_011fdb0c);
-    BSBatchPass::vertexEnable[252] = 0x380;
-    BSBatchPass::pixelEnable[252] = 0x2c;
-    BSBatchPass::vertexDisable[252] = 0x300;
-    BSBatchPass::pixelDisable[252] = 0x24;
-    spRenderPass = DAT_011fe3ec;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde60);
-    spRenderPass->SetVertexShader(DAT_011fdb10);
-    BSBatchPass::vertexEnable[253] = 0x380;
-    BSBatchPass::pixelEnable[253] = 0x2c;
-    BSBatchPass::vertexDisable[253] = 0x300;
-    BSBatchPass::pixelDisable[253] = 0x24;
-    spRenderPass = DAT_011fe8cc;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 3, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 3, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde78);
-    spRenderPass->SetVertexShader(DAT_011fdb28);
-    spRenderPass->SetRenderState(0x1b, 0, true);
-    spRenderPass->SetRenderState(7, 1, true);
-    spRenderPass->SetRenderState(0x17, 4, true);
-    spRenderPass->SetRenderState(0xe, 1, true);
-    BSBatchPass::vertexEnable[565] = 0x380;
-    BSBatchPass::pixelEnable[565] = 0x40002c;
-    BSBatchPass::vertexDisable[565] = 0x300;
-    BSBatchPass::pixelDisable[565] = 0x400028;
-    spRenderPass = DAT_011fe3f0;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spStage->SetClampMode(0);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spStage->SetClampMode(0);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 1, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde64);
-    spRenderPass->SetVertexShader(DAT_011fdb14);
-    spRenderPass->SetRenderState(0x1b, 0, true);
-    spRenderPass->SetRenderState(0xf, 0, true);
-    spRenderPass->SetRenderState(7, 1, true);
-    spRenderPass->SetRenderState(0x17, 4, true);
-    spRenderPass->SetRenderState(0xe, 1, true);
-    BSBatchPass::vertexEnable[254] = 0x420384;
-    BSBatchPass::pixelEnable[254] = 0x20002c;
-    BSBatchPass::vertexDisable[254] = 0x20380;
-    BSBatchPass::pixelDisable[254] = 0x2c;
-    spRenderPass = DAT_011fe3f4;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde5c);
-    spRenderPass->SetVertexShader(DAT_011fdb18);
-    spRenderPass->SetRenderState(0x1b, 0, true);
-    spRenderPass->SetRenderState(0xf, 0, true);
-    spRenderPass->SetRenderState(7, 1, true);
-    spRenderPass->SetRenderState(0x17, 4, true);
-    spRenderPass->SetRenderState(0xe, 1, true);
-    BSBatchPass::vertexEnable[255] = 0x380;
-    BSBatchPass::pixelEnable[255] = 0x3c;
-    BSBatchPass::vertexDisable[255] = 0x300;
-    BSBatchPass::pixelDisable[255] = 0xc;
-    spRenderPass = DAT_011fe408;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde5c);
-    spRenderPass->SetVertexShader(DAT_011fdb2c);
-    spRenderPass->SetRenderState(0x1b, 0, true);
-    spRenderPass->SetRenderState(0xf, 0, true);
-    spRenderPass->SetRenderState(7, 1, true);
-    spRenderPass->SetRenderState(0x17, 4, true);
-    spRenderPass->SetRenderState(0xe, 1, true);
-    BSBatchPass::vertexEnable[260] = 0x380;
-    BSBatchPass::pixelEnable[260] = 0x3c;
-    BSBatchPass::vertexDisable[260] = 0x300;
-    BSBatchPass::pixelDisable[260] = 0xc;
-    spRenderPass = DAT_011fe40c;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde68);
-    spRenderPass->SetVertexShader(DAT_011fdb08);
-    spRenderPass->SetRenderState(0x1b, 0, true);
-    spRenderPass->SetRenderState(0xf, 0, true);
-    spRenderPass->SetRenderState(7, 1, true);
-    spRenderPass->SetRenderState(0x17, 4, true);
-    spRenderPass->SetRenderState(0xe, 1, true);
-    BSBatchPass::vertexEnable[261] = 0xb80;
-    BSBatchPass::pixelEnable[261] = 0x2c;
-    BSBatchPass::vertexDisable[261] = 0x308;
-    spRenderPass = DAT_011fe410;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde68);
-    spRenderPass->SetVertexShader(DAT_011fdb18);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[262] = 0xb80;
-    BSBatchPass::pixelEnable[262] = 0x3c;
-    BSBatchPass::vertexDisable[262] = 0x300;
-    BSBatchPass::pixelDisable[262] = 0xc;
-    spRenderPass = DAT_011fe41c;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde68);
-    spRenderPass->SetVertexShader(DAT_011fdb2c);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[265] = 0xb80;
-    BSBatchPass::pixelEnable[265] = 0x3c;
-    BSBatchPass::vertexDisable[265] = 0x300;
-    BSBatchPass::pixelDisable[265] = 0xc;
-    spRenderPass = DAT_011fe420;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde6c);
-    spRenderPass->SetVertexShader(DAT_011fdb1c);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[266] = 0x3f0;
-    BSBatchPass::pixelEnable[266] = 0x2c;
-    BSBatchPass::vertexDisable[266] = 0x360;
-    BSBatchPass::pixelDisable[266] = 8;
-    spRenderPass = DAT_011fe424;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde70);
-    spRenderPass->SetVertexShader(DAT_011fdb20);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[267] = 0x4203f0;
-    BSBatchPass::pixelEnable[267] = 0x2c;
-    BSBatchPass::vertexDisable[267] = 0x20360;
-    BSBatchPass::pixelDisable[267] = 8;
-    spRenderPass = DAT_011fe428;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde6c);
-    spRenderPass->SetVertexShader(DAT_011fdb24);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[268] = 0x3f0;
-    BSBatchPass::pixelEnable[268] = 0x3c;
-    BSBatchPass::vertexDisable[268] = 0x360;
-    BSBatchPass::pixelDisable[268] = 0xc;
-    spRenderPass = DAT_011fe438;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde6c);
-    spRenderPass->SetVertexShader(DAT_011fdb30);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[272] = 0x3f0;
-    BSBatchPass::pixelEnable[272] = 0x3c;
-    BSBatchPass::vertexDisable[272] = 0x360;
-    BSBatchPass::pixelDisable[272] = 0xc;
-    spRenderPass = DAT_011fe43c;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde74);
-    spRenderPass->SetVertexShader(DAT_011fdb1c);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[273] = 0xbf0;
-    BSBatchPass::pixelEnable[273] = 0x2c;
-    BSBatchPass::vertexDisable[273] = 0x360;
-    BSBatchPass::pixelDisable[273] = 8;
-    spRenderPass = DAT_011fe440;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde74);
-    spRenderPass->SetVertexShader(DAT_011fdb24);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[274] = 0xbf0;
-    BSBatchPass::pixelEnable[274] = 0x3c;
-    BSBatchPass::vertexDisable[274] = 0x360;
-    BSBatchPass::pixelDisable[274] = 0xc;
-    spRenderPass = DAT_011fe44c;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde74);
-    spRenderPass->SetVertexShader(DAT_011fdb30);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[277] = 0xbf0;
-    BSBatchPass::pixelEnable[277] = 0x3c;
-    BSBatchPass::vertexDisable[277] = 0x360;
-    BSBatchPass::pixelDisable[277] = 0xc;
-    spRenderPass = DAT_011fe450;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde7c);
-    spRenderPass->SetVertexShader(DAT_011fdb34);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[278] = 0x380;
-    BSBatchPass::pixelEnable[278] = 0x2c;
-    BSBatchPass::vertexDisable[278] = 0x300;
-    BSBatchPass::pixelDisable[278] = 0;
-    spRenderPass = DAT_011fe454;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde7c);
-    spRenderPass->SetVertexShader(DAT_011fdb38);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[279] = 0x380;
-    BSBatchPass::pixelEnable[279] = 0x3c;
-    BSBatchPass::vertexDisable[279] = 0x300;
-    BSBatchPass::pixelDisable[279] = 4;
-    spRenderPass = DAT_011fe464;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde7c);
-    spRenderPass->SetVertexShader(DAT_011fdb3c);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[283] = 0x380;
-    BSBatchPass::pixelEnable[283] = 0x3c;
-    BSBatchPass::vertexDisable[283] = 0x300;
-    BSBatchPass::pixelDisable[283] = 4;
-    spRenderPass = DAT_011fe468;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde80);
-    spRenderPass->SetVertexShader(DAT_011fdb34);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[284] = 0xb80;
-    BSBatchPass::pixelEnable[284] = 0x2c;
-    BSBatchPass::vertexDisable[284] = 0x300;
-    BSBatchPass::pixelDisable[284] = 0;
-    spRenderPass = DAT_011fe46c;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde80);
-    spRenderPass->SetVertexShader(DAT_011fdb38);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[285] = 0xb80;
-    BSBatchPass::pixelEnable[285] = 0x3c;
-    BSBatchPass::vertexDisable[285] = 0x300;
-    BSBatchPass::pixelDisable[285] = 4;
-    spRenderPass = DAT_011fe478;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde80);
-    spRenderPass->SetVertexShader(DAT_011fdb3c);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[288] = 0xb80;
-    BSBatchPass::pixelEnable[288] = 0x3c;
-    BSBatchPass::vertexDisable[288] = 0x300;
-    BSBatchPass::pixelDisable[288] = 4;
-    spRenderPass = DAT_011fe47c;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde84);
-    spRenderPass->SetVertexShader(DAT_011fdb40);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[289] = 0x3f0;
-    BSBatchPass::pixelEnable[289] = 0x2c;
-    BSBatchPass::vertexDisable[289] = 0x360;
-    BSBatchPass::pixelDisable[289] = 0;
-    spRenderPass = DAT_011fe480;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde84);
-    spRenderPass->SetVertexShader(DAT_011fdb44);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[290] = 0x3f0;
-    BSBatchPass::pixelEnable[290] = 0x3c;
-    BSBatchPass::vertexDisable[290] = 0x360;
-    BSBatchPass::pixelDisable[290] = 4;
-    spRenderPass = DAT_011fe490;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde84);
-    spRenderPass->SetVertexShader(DAT_011fdb48);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[294] = 0x3f0;
-    BSBatchPass::pixelEnable[294] = 0x3c;
-    BSBatchPass::vertexDisable[294] = 0x360;
-    BSBatchPass::pixelDisable[294] = 4;
-    spRenderPass = DAT_011fe494;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde88);
-    spRenderPass->SetVertexShader(DAT_011fdb40);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[295] = 0xbf0;
-    BSBatchPass::pixelEnable[295] = 0x2c;
-    BSBatchPass::vertexDisable[295] = 0x360;
-    BSBatchPass::pixelDisable[295] = 0;
-    spRenderPass = DAT_011fe498;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde88);
-    spRenderPass->SetVertexShader(DAT_011fdb44);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[296] = 0xbf0;
-    BSBatchPass::pixelEnable[296] = 0x3c;
-    BSBatchPass::vertexDisable[296] = 0x360;
-    BSBatchPass::pixelDisable[296] = 4;
-    spRenderPass = DAT_011fe498;
-    if (spRenderPass->GetStageCount() < 8)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(0, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 1, 1, 2, 1);
-        spRenderPass->SetStage(1, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 2, 1, 2, 1);
-        spRenderPass->SetStage(2, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 3, 1, 2, 1);
-        spRenderPass->SetStage(3, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 4, 1, 2, 1);
-        spRenderPass->SetStage(4, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 5, 3, 0, 1);
-        spStage->m_pkTexture = ::DAT_011f9534.m_pObject;
-        spStage->m_uiTextureFormat = 1;
-        spRenderPass->SetStage(5, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 6, 1, 2, 1);
-        spRenderPass->SetStage(6, spStage);
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 7, 3, 0, 1);
-        spRenderPass->SetStage(7, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fde88);
-    spRenderPass->SetVertexShader(DAT_011fdb44);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[296] = 0xbf0;
-    BSBatchPass::pixelEnable[296] = 0x3c;
-    BSBatchPass::vertexDisable[296] = 0x360;
-    BSBatchPass::pixelDisable[296] = 4;
-    spRenderPass = DAT_011fe038;
-    if (spRenderPass->GetStageCount() < 1)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(spRenderPass->m_uiStageMask, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fdf58);
-    spRenderPass->SetVertexShader(DAT_011fdc20);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[16] = 0x4080;
-    BSBatchPass::pixelEnable[16] = 0;
-    spRenderPass = DAT_011fe03c;
-    if (spRenderPass->GetStageCount() < 1)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(spRenderPass->m_uiStageMask, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fdf5c);
-    spRenderPass->SetVertexShader(DAT_011fdc24);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 1, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[17] = 0x4080;
-    BSBatchPass::pixelEnable[17] = 0;
-    spRenderPass = DAT_011fe040;
-    if (spRenderPass->GetStageCount() < 1)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(spRenderPass->m_uiStageMask, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fdf60);
-    spRenderPass->SetVertexShader(DAT_011fdc28);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 0, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[18] = 0x8880;
-    BSBatchPass::pixelEnable[18] = 0;
-    spRenderPass = DAT_011fe044;
-    if (spRenderPass->GetStageCount() < 1)
-    {
-        BeamStage::CreateNewStage(spStage);
-        SetupStage(spStage, 0, 1, 2, 1);
-        spRenderPass->SetStage(spRenderPass->m_uiStageMask, spStage);
-    }
-    spRenderPass->SetPixelShader(DAT_011fdf64);
-    spRenderPass->SetVertexShader(DAT_011fdc2c);
-    spRenderPass->SetRenderState2(0x1b, 0, true);
-    spRenderPass->SetRenderState2(0xf, 1, true);
-    spRenderPass->SetRenderState2(7, 1, true);
-    spRenderPass->SetRenderState2(0x17, 4, true);
-    spRenderPass->SetRenderState2(0xe, 1, true);
-    BSBatchPass::vertexEnable[19] = 0x8880;
-    BSBatchPass::pixelEnable[19] = 0;
 }
-}  // namespace fnv_00bebd20
 
 struct GraphicsResource
 {
@@ -5678,2623 +4236,199 @@ void ShadowLightShader_PresetZOnlyPasses_1x()
 }
 }  // namespace fnv_00beb070
 
-struct BfPass : GraphicsSystem
-{
-    void NiD3DPass_SetVertexShader(GraphicsResource*);
-    void NiD3DPass_SetPixelShader(GraphicsResource*);
-    __forceinline GraphicsManager* Manager()
-    {
-        if (!manager30)
-            manager30 = FUN_00e7f5d0();
-        return manager30;
-    }
-};
-struct BfResourcePair
-{
-    GraphicsResource* first;
-    GraphicsResource* second;
-    GraphicsResource* First() const
-    {
-        return first;
-    }
-};
-extern BfResourcePair DAT_011fdd68[];
-extern unsigned int DAT_011f91b0, DAT_011f948c;
 extern float DAT_01200458;
-extern GraphicsSystem *DAT_011fe24c, *DAT_011fe250, *DAT_011fe254, *DAT_011fe264, *DAT_011fe268, *DAT_011fe26c,
-    *DAT_011fe278, *DAT_011fe27c, *DAT_011fe280, *DAT_011fe290, *DAT_011fe294, *DAT_011fe298, *DAT_011fe2a4,
-    *DAT_011fe2a8, *DAT_011fe2ac, *DAT_011fe2bc, *DAT_011fe2c0, *DAT_011fe2c4, *DAT_011fe2d0, *DAT_011fe2d4,
-    *DAT_011fe2d8, *DAT_011fe2e8, *DAT_011fe2ec, *DAT_011fe2f0, *DAT_011fe304, *DAT_011fe308, *DAT_011fe310,
-    *DAT_011fe314, *DAT_011fe31c, *DAT_011fe320, *DAT_011fe324, *DAT_011fe32c, *DAT_011fe330, *DAT_011fe338,
-    *DAT_011fe33c, *DAT_011fe340, *DAT_011fe348, *DAT_011fe34c, *DAT_011fe8bc, *DAT_011fe8c0, *DAT_011fe8c4;
-extern GraphicsResource *DAT_011fde8c, *DAT_011fdb4c, *DAT_011fdb50, *DAT_011fdb54, *DAT_011fde90, *DAT_011fde94,
-    *DAT_011fdb58, *DAT_011fdb5c, *DAT_011fdb60, *DAT_011fde98, *DAT_011fde9c, *DAT_011fdb64, *DAT_011fdb68,
-    *DAT_011fdb6c, *DAT_011fdea0, *DAT_011fdea4, *DAT_011fdb70, *DAT_011fdb74, *DAT_011fdb78, *DAT_011fdea8,
-    *DAT_011fdeac, *DAT_011fdb7c, *DAT_011fdb80, *DAT_011fdeb0, *DAT_011fdeb4, *DAT_011fdb84, *DAT_011fdeb8,
-    *DAT_011fdb88, *DAT_011fdb8c, *DAT_011fdebc, *DAT_011fdec0, *DAT_011fdb90, *DAT_011fdec4, *DAT_011fdb94,
-    *DAT_011fdb98, *DAT_011fdec8, *DAT_011fdfc0, *DAT_011fdfc4, *DAT_011fdfc8;
-struct BfRef
-{
-    GraphicsSystem* ptr;
-    BfRef() : ptr(0)
-    {}
-    ~BfRef()
-    {
-        if (ptr && --ptr->strongCount64 == 0)
-            ptr->FUN_00e80190();
-    }
-    GraphicsSystem* operator->() const
-    {
-        return ptr;
-    }
-    __declspec(noinline) BfRef& AssignNiD3DPass(GraphicsSystem* const& other)
-    {
-        if (ptr != other)
-        {
-            if (ptr && --ptr->strongCount64 == 0)
-                ptr->FUN_00e80190();
-            ptr = other;
-            if (ptr)
-                ++ptr->strongCount64;
-        }
-        return *this;
-    }
-    __forceinline BfRef& Reset(GraphicsSystem* const& other)
-    {
-        if (ptr != other)
-        {
-            if (ptr && --ptr->strongCount64 == 0)
-                ptr->FUN_00e80190();
-            ptr = other;
-            if (ptr)
-                ++ptr->strongCount64;
-        }
-        return *this;
-    }
-};
+
 // @fnv 0x00bf0720
 // src: XBOX_RETAIL_PDB 0x00bf0720
 // pdb: ShadowLightShader::PresetADTSPasses_2x | ShadowLightShader_Preset_2x.obj | retail, object-file gap fill, high
 // pdb locals: sppass, spstage
 void __cdecl ShadowLightShader_PresetADTSPasses_2x()
 {
-    BfRef p;
-    ScopedTemporary t;
-    p.Reset(DAT_011fe24c);
-    if (p->GetVersion() < 8)
+    using namespace BSBatchPass;
+    // PC pass/VS/PS indices, not separate per-program globals. No write
+    // to an existing mask is different from explicitly writing zero.
+    constexpr unsigned Keep = ~0u;
+    struct Preset
     {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde8c);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb4c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[149] = 0x780;
-    BSBatchPass::pixelEnable[149] = 0x2c;
-    BSBatchPass::vertexDisable[149] = 0x300;
-    BSBatchPass::pixelDisable[149] = 0x8;
-    p.Reset(DAT_011fe250);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde8c);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb50);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[150] = 0x780;
-    BSBatchPass::pixelEnable[150] = 0x3c;
-    BSBatchPass::vertexDisable[150] = 0x300;
-    BSBatchPass::pixelDisable[150] = 0xc;
-    p.Reset(DAT_011fe254);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde8c);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb54);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[151] = 0x780;
-    BSBatchPass::pixelEnable[151] = 0x3c;
-    BSBatchPass::vertexDisable[151] = 0x300;
-    BSBatchPass::pixelDisable[151] = 0xc;
-    p.Reset(DAT_011fe264);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde90);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb4c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[155] = 0xf80;
-    BSBatchPass::pixelEnable[155] = 0x2c;
-    BSBatchPass::vertexDisable[155] = 0x300;
-    BSBatchPass::pixelDisable[155] = 0x8;
-    p.Reset(DAT_011fe268);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde90);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb50);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[156] = 0xf80;
-    BSBatchPass::pixelEnable[156] = 0x3c;
-    BSBatchPass::vertexDisable[156] = 0x300;
-    BSBatchPass::pixelDisable[156] = 0xc;
-    p.Reset(DAT_011fe26c);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde90);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb54);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[157] = 0xf80;
-    BSBatchPass::pixelEnable[157] = 0x3c;
-    BSBatchPass::vertexDisable[157] = 0x300;
-    BSBatchPass::pixelDisable[157] = 0xc;
-    p.Reset(DAT_011fe278);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde94);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb58);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[160] = 0x7f0;
-    BSBatchPass::pixelEnable[160] = 0x2c;
-    BSBatchPass::vertexDisable[160] = 0x360;
-    BSBatchPass::pixelDisable[160] = 0x8;
-    p.Reset(DAT_011fe27c);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde94);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb5c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[161] = 0x7f0;
-    BSBatchPass::pixelEnable[161] = 0x3c;
-    BSBatchPass::vertexDisable[161] = 0x360;
-    BSBatchPass::pixelDisable[161] = 0xc;
-    p.Reset(DAT_011fe280);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde94);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb60);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[162] = 0x7f0;
-    BSBatchPass::pixelEnable[162] = 0x3c;
-    BSBatchPass::vertexDisable[162] = 0x360;
-    BSBatchPass::pixelDisable[162] = 0xc;
-    p.Reset(DAT_011fe290);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde98);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb58);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[166] = 0xff0;
-    BSBatchPass::pixelEnable[166] = 0x2c;
-    BSBatchPass::vertexDisable[166] = 0x360;
-    BSBatchPass::pixelDisable[166] = 0x8;
-    p.Reset(DAT_011fe294);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde98);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb5c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[167] = 0xff0;
-    BSBatchPass::pixelEnable[167] = 0x3c;
-    BSBatchPass::vertexDisable[167] = 0x360;
-    BSBatchPass::pixelDisable[167] = 0xc;
-    p.Reset(DAT_011fe298);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde98);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb60);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[168] = 0xff0;
-    BSBatchPass::pixelEnable[168] = 0x3c;
-    BSBatchPass::vertexDisable[168] = 0x360;
-    BSBatchPass::pixelDisable[168] = 0xc;
-    p.Reset(DAT_011fe2a4);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde9c);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb64);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[171] = 0x780;
-    BSBatchPass::pixelEnable[171] = 0x2c;
-    BSBatchPass::vertexDisable[171] = 0x300;
-    BSBatchPass::pixelDisable[171] = 0x0;
-    p.Reset(DAT_011fe2a8);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde9c);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb68);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[172] = 0x780;
-    BSBatchPass::pixelEnable[172] = 0x3c;
-    BSBatchPass::vertexDisable[172] = 0x300;
-    BSBatchPass::pixelDisable[172] = 0x4;
-    p.Reset(DAT_011fe2ac);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fde9c);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb6c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[173] = 0x780;
-    BSBatchPass::pixelEnable[173] = 0x3c;
-    BSBatchPass::vertexDisable[173] = 0x300;
-    BSBatchPass::pixelDisable[173] = 0x4;
-    p.Reset(DAT_011fe2bc);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb64);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[177] = 0xf80;
-    BSBatchPass::pixelEnable[177] = 0x2c;
-    BSBatchPass::vertexDisable[177] = 0x300;
-    BSBatchPass::pixelDisable[177] = 0x0;
-    p.Reset(DAT_011fe2c0);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb68);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[178] = 0xf80;
-    BSBatchPass::pixelEnable[178] = 0x3c;
-    BSBatchPass::vertexDisable[178] = 0x300;
-    BSBatchPass::pixelDisable[178] = 0x4;
-    p.Reset(DAT_011fe2c4);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb6c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[179] = 0xf80;
-    BSBatchPass::pixelEnable[179] = 0x3c;
-    BSBatchPass::vertexDisable[179] = 0x300;
-    BSBatchPass::pixelDisable[179] = 0x4;
-    p.Reset(DAT_011fe2d0);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea4);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb70);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[182] = 0x7f0;
-    BSBatchPass::pixelEnable[182] = 0x2c;
-    BSBatchPass::vertexDisable[182] = 0x360;
-    BSBatchPass::pixelDisable[182] = 0x8;
-    p.Reset(DAT_011fe2d4);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea4);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb74);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[183] = 0x7f0;
-    BSBatchPass::pixelEnable[183] = 0x3c;
-    BSBatchPass::vertexDisable[183] = 0x360;
-    BSBatchPass::pixelDisable[183] = 0xc;
-    p.Reset(DAT_011fe2d8);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea4);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb78);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[184] = 0x7f0;
-    BSBatchPass::pixelEnable[184] = 0x3c;
-    BSBatchPass::vertexDisable[184] = 0x360;
-    BSBatchPass::pixelDisable[184] = 0xc;
-    p.Reset(DAT_011fe2e8);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea8);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb70);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[188] = 0xff0;
-    BSBatchPass::pixelEnable[188] = 0x2c;
-    BSBatchPass::vertexDisable[188] = 0x360;
-    BSBatchPass::pixelDisable[188] = 0x8;
-    p.Reset(DAT_011fe2ec);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea8);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb74);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[189] = 0xff0;
-    BSBatchPass::pixelEnable[189] = 0x3c;
-    BSBatchPass::vertexDisable[189] = 0x360;
-    BSBatchPass::pixelDisable[189] = 0xc;
-    p.Reset(DAT_011fe2f0);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdea8);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb78);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[190] = 0xff0;
-    BSBatchPass::pixelEnable[190] = 0x3c;
-    BSBatchPass::vertexDisable[190] = 0x360;
-    BSBatchPass::pixelDisable[190] = 0xc;
-    p.AssignNiD3DPass(DAT_011fe304);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeac);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb7c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[195] = 0x80380;
-    BSBatchPass::pixelEnable[195] = 0x13c;
-    BSBatchPass::vertexDisable[195] = 0x300;
-    BSBatchPass::pixelDisable[195] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe308);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeac);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb80);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[196] = 0x80380;
-    BSBatchPass::pixelEnable[196] = 0x13c;
-    BSBatchPass::vertexDisable[196] = 0x300;
-    BSBatchPass::pixelDisable[196] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe310);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeb0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb7c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[198] = 0x80b80;
-    BSBatchPass::pixelEnable[198] = 0x13c;
-    BSBatchPass::vertexDisable[198] = 0x300;
-    BSBatchPass::pixelDisable[198] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe314);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeb0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb80);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[199] = 0x80b80;
-    BSBatchPass::pixelEnable[199] = 0x13c;
-    BSBatchPass::vertexDisable[199] = 0x300;
-    BSBatchPass::pixelDisable[199] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe31c);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeb4);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb84);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[201] = 0x80380;
-    BSBatchPass::pixelEnable[201] = 0x13c;
-    BSBatchPass::vertexDisable[201] = 0x300;
-    BSBatchPass::pixelDisable[201] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe320);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeb8);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb88);
-    BSBatchPass::vertexEnable[202] = 0x80380;
-    BSBatchPass::pixelEnable[202] = 0x13c;
-    BSBatchPass::vertexDisable[202] = 0x300;
-    BSBatchPass::pixelDisable[202] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe324);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdeb4);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb8c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[203] = 0x80380;
-    BSBatchPass::pixelEnable[203] = 0x13c;
-    BSBatchPass::vertexDisable[203] = 0x300;
-    BSBatchPass::pixelDisable[203] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe32c);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdebc);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb84);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[205] = 0x80b80;
-    BSBatchPass::pixelEnable[205] = 0x13c;
-    BSBatchPass::vertexDisable[205] = 0x300;
-    BSBatchPass::pixelDisable[205] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe330);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdebc);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb8c);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[206] = 0x80b80;
-    BSBatchPass::pixelEnable[206] = 0x13c;
-    BSBatchPass::vertexDisable[206] = 0x300;
-    BSBatchPass::pixelDisable[206] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe338);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdec0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb90);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[208] = 0x80780;
-    BSBatchPass::pixelEnable[208] = 0x13c;
-    BSBatchPass::vertexDisable[208] = 0x300;
-    BSBatchPass::pixelDisable[208] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe33c);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdec4);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb94);
-    BSBatchPass::vertexEnable[209] = 0x80780;
-    BSBatchPass::pixelEnable[209] = 0x13c;
-    BSBatchPass::vertexDisable[209] = 0x300;
-    BSBatchPass::pixelDisable[209] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe340);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdec0);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb98);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[210] = 0x80780;
-    BSBatchPass::pixelEnable[210] = 0x13c;
-    BSBatchPass::vertexDisable[210] = 0x300;
-    BSBatchPass::pixelDisable[210] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe348);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdec8);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb90);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[212] = 0x80f80;
-    BSBatchPass::pixelEnable[212] = 0x13c;
-    BSBatchPass::vertexDisable[212] = 0x300;
-    BSBatchPass::pixelDisable[212] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe34c);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdec8);
-    ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdb98);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(15, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(7, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(23, 4, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[213] = 0x80f80;
-    BSBatchPass::pixelEnable[213] = 0x13c;
-    BSBatchPass::vertexDisable[213] = 0x300;
-    BSBatchPass::pixelDisable[213] = 0x0;
-    p.AssignNiD3DPass(DAT_011fe8bc);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    if (DAT_011f91b0 == 1 || DAT_011f91b0 == 2)
-        p->m_kStages.m_pBase[6].m_p->NiD3DTextureStage_SetFilterMode(0);
-    else
-        p->m_kStages.m_pBase[6].m_p->NiD3DTextureStage_SetFilterMode(1);
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdfc0);
-    if (DAT_011f91b0 == 3)
-        ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdd68[DAT_011f948c].First());
-    else
-        ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdd68[0].First());
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(19, 9, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(20, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 0, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(152, 63, 1);
-    {
-        union
-        {
-            float f;
-            unsigned int u;
-        } value;
-        value.f = DAT_01200458;
-        ((BfPass*)p.ptr)->Manager()->SetNodeValue(195, value.u, 1);
-    }
-    BSBatchPass::vertexEnable[561] = 0x184;
-    BSBatchPass::pixelEnable[561] = 0x8;
-    BSBatchPass::vertexDisable[561] = 0x100;
-    p.AssignNiD3DPass(DAT_011fe8c0);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    if (DAT_011f91b0 == 1 || DAT_011f91b0 == 2)
-        p->m_kStages.m_pBase[6].m_p->NiD3DTextureStage_SetFilterMode(0);
-    else
-        p->m_kStages.m_pBase[6].m_p->NiD3DTextureStage_SetFilterMode(1);
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdfc4);
-    if (DAT_011f91b0 == 3)
-        ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdd68[DAT_011f948c].First());
-    else
-        ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdd68[0].First());
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(19, 9, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(20, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 0, 1);
-    {
-        union
-        {
-            float f;
-            unsigned int u;
-        } value;
-        value.f = DAT_01200458;
-        ((BfPass*)p.ptr)->Manager()->SetNodeValue(195, value.u, 1);
-    }
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(152, 63, 1);
-    BSBatchPass::vertexEnable[562] = 0x984;
-    BSBatchPass::pixelEnable[562] = 0x8;
-    BSBatchPass::vertexDisable[562] = 0x100;
-    p.AssignNiD3DPass(DAT_011fe8c4);
-    if (p->GetVersion() < 8)
-    {
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 0, 1, 2, 1);
-        p->NiD3DPass_SetStage(0, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 1, 1, 2, 1);
-        p->NiD3DPass_SetStage(1, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 2, 1, 2, 1);
-        p->NiD3DPass_SetStage(2, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 3, 1, 2, 1);
-        p->NiD3DPass_SetStage(3, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 4, 1, 2, 1);
-        p->NiD3DPass_SetStage(4, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 5, 3, 0, 1);
-        t.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        t.ptr->m_uiTextureFormat = 1;
-        p->NiD3DPass_SetStage(5, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 6, 1, 2, 1);
-        t.ptr->ApplyPairToState(0);
-        p->NiD3DPass_SetStage(6, t.ptr);
-        AssignStageFromPool(t.ptr);
-        ConfigureBeamStage(t.ptr, 7, 3, 0, 1);
-        p->NiD3DPass_SetStage(7, t.ptr);
-    }
-    if (DAT_011f91b0 == 1 || DAT_011f91b0 == 2)
-        p->m_kStages.m_pBase[6].m_p->NiD3DTextureStage_SetFilterMode(0);
-    else
-        p->m_kStages.m_pBase[6].m_p->NiD3DTextureStage_SetFilterMode(1);
-    ((BfPass*)p.ptr)->NiD3DPass_SetVertexShader(DAT_011fdfc8);
-    if (DAT_011f91b0 == 3)
-        ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdd68[DAT_011f948c].First());
-    else
-        ((BfPass*)p.ptr)->NiD3DPass_SetPixelShader(DAT_011fdd68[0].First());
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(27, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(19, 9, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(20, 1, 1);
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(14, 0, 1);
-    {
-        union
-        {
-            float f;
-            unsigned int u;
-        } value;
-        value.f = DAT_01200458;
-        ((BfPass*)p.ptr)->Manager()->SetNodeValue(195, value.u, 1);
-    }
-    ((BfPass*)p.ptr)->Manager()->SetNodeValue(152, 63, 1);
-    BSBatchPass::vertexEnable[563] = 0x184;
-    BSBatchPass::pixelEnable[563] = 0x8;
-    BSBatchPass::vertexDisable[563] = 0x100;
-}
+        unsigned slot, vs, ps, enableVS, enablePS, disableVS, disablePS;
+    };
+    static constexpr Preset presets[] = {
+        {149,  65,  65,   0x780,    0x2c,   0x300,     0x8},
+        {150,  65,  66,   0x780,    0x3c,   0x300,     0xc},
+        {151,  65,  67,   0x780,    0x3c,   0x300,     0xc},
+        {155,  66,  65,   0xf80,    0x2c,   0x300,     0x8},
+        {156,  66,  66,   0xf80,    0x3c,   0x300,     0xc},
+        {157,  66,  67,   0xf80,    0x3c,   0x300,     0xc},
+        {160,  67,  68,   0x7f0,    0x2c,   0x360,     0x8},
+        {161,  67,  69,   0x7f0,    0x3c,   0x360,     0xc},
+        {162,  67,  70,   0x7f0,    0x3c,   0x360,     0xc},
+        {166,  68,  68,   0xff0,    0x2c,   0x360,     0x8},
+        {167,  68,  69,   0xff0,    0x3c,   0x360,     0xc},
+        {168,  68,  70,   0xff0,    0x3c,   0x360,     0xc},
+        {171,  69,  71,   0x780,    0x2c,   0x300,     0x0},
+        {172,  69,  72,   0x780,    0x3c,   0x300,     0x4},
+        {173,  69,  73,   0x780,    0x3c,   0x300,     0x4},
+        {177,  70,  71,   0xf80,    0x2c,   0x300,     0x0},
+        {178,  70,  72,   0xf80,    0x3c,   0x300,     0x4},
+        {179,  70,  73,   0xf80,    0x3c,   0x300,     0x4},
+        {182,  71,  74,   0x7f0,    0x2c,   0x360,     0x8},
+        {183,  71,  75,   0x7f0,    0x3c,   0x360,     0xc},
+        {184,  71,  76,   0x7f0,    0x3c,   0x360,     0xc},
+        {188,  72,  74,   0xff0,    0x2c,   0x360,     0x8},
+        {189,  72,  75,   0xff0,    0x3c,   0x360,     0xc},
+        {190,  72,  76,   0xff0,    0x3c,   0x360,     0xc},
+        {195,  73,  77, 0x80380,   0x13c,   0x300,     0x0},
+        {196,  73,  78, 0x80380,   0x13c,   0x300,     0x0},
+        {198,  74,  77, 0x80b80,   0x13c,   0x300,     0x0},
+        {199,  74,  78, 0x80b80,   0x13c,   0x300,     0x0},
+        {201,  75,  79, 0x80380,   0x13c,   0x300,     0x0},
+        {202,  76,  80, 0x80380,   0x13c,   0x300,     0x0},
+        {203,  75,  81, 0x80380,   0x13c,   0x300,     0x0},
+        {205,  77,  79, 0x80b80,   0x13c,   0x300,     0x0},
+        {206,  77,  81, 0x80b80,   0x13c,   0x300,     0x0},
+        {208,  78,  82, 0x80780,   0x13c,   0x300,     0x0},
+        {209,  79,  83, 0x80780,   0x13c,   0x300,     0x0},
+        {210,  78,  84, 0x80780,   0x13c,   0x300,     0x0},
+        {212,  80,  82, 0x80f80,   0x13c,   0x300,     0x0},
+        {213,  80,  84, 0x80f80,   0x13c,   0x300,     0x0},
+        {561, 142, 200,   0x184,     0x8,   0x100,    Keep},
+        {562, 143, 200,   0x984,     0x8,   0x100,    Keep},
+        {563, 144, 200,   0x184,     0x8,   0x100,    Keep},
+    };
 
-extern GraphicsResource* DAT_011fdb9c;
-extern GraphicsResource* DAT_011fdba0;
-extern GraphicsResource* DAT_011fdba4;
-extern GraphicsResource* DAT_011fdba8;
-extern GraphicsResource* DAT_011fdbac;
-extern GraphicsResource* DAT_011fdbb0;
-extern GraphicsResource* DAT_011fdbb4;
-extern GraphicsResource* DAT_011fdbb8;
-extern GraphicsResource* DAT_011fdecc;
-extern GraphicsResource* DAT_011fded0;
-extern GraphicsResource* DAT_011fded4;
-extern GraphicsResource* DAT_011fded8;
-extern GraphicsResource* DAT_011fdedc;
-extern GraphicsResource* DAT_011fdee0;
-extern GraphicsResource* DAT_011fdee4;
-extern GraphicsResource* DAT_011fdee8;
-extern GraphicsSystem* DAT_011fe354;
-extern GraphicsSystem* DAT_011fe358;
-extern GraphicsSystem* DAT_011fe368;
-extern GraphicsSystem* DAT_011fe36c;
-extern GraphicsSystem* DAT_011fe378;
-extern GraphicsSystem* DAT_011fe37c;
-extern GraphicsSystem* DAT_011fe38c;
-extern GraphicsSystem* DAT_011fe390;
-extern GraphicsSystem* DAT_011fe39c;
-extern GraphicsSystem* DAT_011fe3a0;
-extern GraphicsSystem* DAT_011fe3b0;
-extern GraphicsSystem* DAT_011fe3b4;
-extern GraphicsSystem* DAT_011fe3c0;
-extern GraphicsSystem* DAT_011fe3c4;
-extern GraphicsSystem* DAT_011fe3d4;
-extern GraphicsSystem* DAT_011fe3d8;
+    NiPointer<NiD3DPass> pass;
+    NiPointer<StageReturn> stage;
+    for (const auto& row : presets)
+    {
+        const auto slot = row.slot;
+        pass = shadowPasses[slot];
+        if (pass->GetStageCount() < 8)
+        {
+            for (unsigned i = 0; i < 8; ++i)
+            {
+                AssignStageFromPool(stage.m_pObject);
+                const bool clamp = i == 5 || i == 7;
+                ConfigureBeamStage(stage.m_pObject, i, clamp ? 3 : 1, clamp ? 0 : 2, true);
+                if (i == 5)
+                {
+                    stage->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage->m_uiTextureFormat = 1;
+                }
+                if (slot == 563 && i == 6)
+                    stage->ApplyPairToState(0);
+                pass->NiD3DPass_SetStage(i, stage.m_pObject);
+            }
+        }
+        const bool shadow = slot >= 561;
+        if (shadow)
+        {
+            const bool point = BSShaderLevels::shadowMode == 1 || BSShaderLevels::shadowMode == 2;
+            pass->m_kStages.m_pBase[6].m_pObject->NiD3DTextureStage_SetFilterMode(point ? 0 : 1);
+        }
+        pass->SetVertexShader(shadowVertexShaders[row.vs].m_pObject);
+        // The shader variants at 011FDD68 are spaced two program slots apart.
+        const unsigned variant = shadow && BSShaderLevels::shadowMode == 3 ? 2 * BSShaderLevels::shadowFilter : 0;
+        pass->SetPixelShader(shadowPixelShaders[row.ps + variant].m_pObject);
+        if (shadow)
+        {
+            pass->SetRenderState(27, 1, true);
+            pass->SetRenderState(19, 9, true);
+            pass->SetRenderState(20, 1, true);
+            pass->SetRenderState(14, 0, true);
+            if (slot == 561)
+                pass->SetRenderState(152, 63, true);
+            unsigned bias;
+            memcpy(&bias, &DAT_01200458, sizeof(bias));
+            pass->SetRenderState(195, bias, true);
+            if (slot != 561)
+                pass->SetRenderState(152, 63, true);
+        }
+        else if (slot != 202 && slot != 209)
+        {
+            pass->SetRenderState(27, 0, true);
+            pass->SetRenderState(15, 0, true);
+            pass->SetRenderState(7, 1, true);
+            pass->SetRenderState(23, 4, true);
+            pass->SetRenderState(14, 1, true);
+        }
+        vertexEnable[slot] = row.enableVS;
+        pixelEnable[slot] = row.enablePS;
+        vertexDisable[slot] = row.disableVS;
+        if (row.disablePS != Keep)
+            pixelDisable[slot] = row.disablePS;
+    }
+}
 
 // @fnv 0x00bf66c0
 // src: COMMUNITY 0x00bf66c0
 // pdb: ShadowLightShader::PresetADPasses_2x | ShadowLightShader_Preset_2x.obj | retail, upstream name already matches, high
 // pdb locals: sppass, spstage
-void ShadowLightShader_PresetADPasses_2x()
+void __cdecl ShadowLightShader_PresetADPasses_2x()
 {
-    ScopedSystem system;
-    ScopedTemporary temporary;
-    system.resetFromGlobal(DAT_011fe354);
-    if (system->GetVersion() < 7)
+    using namespace BSBatchPass;
+    struct Preset
     {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdecc;
-    system->material44 = DAT_011fdb9c;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[215] = 0x480;
-    BSBatchPass::pixelEnable[215] = 0xc;
-    BSBatchPass::pixelDisable[215] = 0;
+        unsigned slot, vertexProgram, pixelProgram;
+        unsigned enableVS, enablePS, disableVS, disablePS;
+    };
+    // Indices relative to the SLS2 vertex and pixel partitions.
+    static constexpr Preset presets[] = {
+        {215, 28, 37, 0x480,  0xc,  0x0, 0x0},
+        {216, 28, 38, 0x480, 0x1c,  0x0, 0x4},
+        {220, 29, 37, 0xc80,  0xc,  0x0, 0x0},
+        {221, 29, 38, 0xc80, 0x1c,  0x0, 0x4},
+        {224, 30, 39, 0x4f0,  0xc, 0x60, 0x0},
+        {225, 30, 40, 0x4f0, 0x1c, 0x60, 0x4},
+        {229, 31, 39, 0xcf0,  0xc, 0x60, 0x0},
+        {230, 31, 40, 0xcf0, 0x1c, 0x60, 0x4},
+        {233, 32, 41, 0x480,  0xc,  0x0, 0x0},
+        {234, 32, 42, 0x480, 0x1c,  0x0, 0x4},
+        {238, 33, 41, 0xc80,  0xc,  0x0, 0x0},
+        {239, 33, 42, 0xc80, 0x1c,  0x0, 0x4},
+        {242, 34, 43, 0x4f0,  0xc, 0x60, 0x0},
+        {243, 34, 44, 0x4f0, 0x1c, 0x60, 0x4},
+        {247, 35, 43, 0xcf0,  0xc, 0x60, 0x0},
+        {248, 35, 44, 0xcf0, 0x1c, 0x60, 0x4},
+    };
 
-    system.resetFromGlobal(DAT_011fe358);
-    if (system->GetVersion() < 7)
+    NiPointer<NiD3DPass> pass;
+    NiPointer<StageReturn> stage;
+    for (const auto& preset : presets)
     {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdecc;
-    system->material44 = DAT_011fdba0;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[216] = 0x480;
-    BSBatchPass::pixelEnable[216] = 0x1c;
-    BSBatchPass::pixelDisable[216] = 4;
+        const unsigned slot = preset.slot;
+        pass = shadowPasses[slot];
+        if (pass->GetStageCount() < 7)
+        {
+            for (unsigned index = 0; index < 7; ++index)
+            {
+                AssignStageFromPool(stage.m_pObject);
+                const bool clamp = index == 4 || index == 6;
+                ConfigureBeamStage(stage.m_pObject, index, clamp ? 3 : 1, clamp ? 0 : 2, true);
+                if (index == 4)
+                {
+                    stage->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage->m_uiTextureFormat = 1;
+                }
+                pass->NiD3DPass_SetStage(index, stage.m_pObject);
+            }
+        }
+        pass->SetVertexShader(shadowVertexShaders[model2VertexStart + preset.vertexProgram].m_pObject);
+        pass->SetPixelShader(shadowPixelShaders[model2PixelStart + preset.pixelProgram].m_pObject);
+        pass->SetRenderState(27, 0, true);
+        pass->SetRenderState(15, 0, true);
+        pass->SetRenderState(7, 1, true);
+        pass->SetRenderState(23, 4, true);
+        pass->SetRenderState(14, 1, true);
 
-    system.resetFromGlobal(DAT_011fe368);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
+        // PC 0x00bf785b..79 changes only vertexEnable for slot 229;
+        // the other three stores still target slot 225.
+        vertexEnable[slot] = preset.enableVS;
+        const unsigned maskSlot = slot == 229 ? 225 : slot;
+        pixelEnable[maskSlot] = preset.enablePS;
+        if (preset.disableVS)
+            vertexDisable[maskSlot] = preset.disableVS;
+        pixelDisable[maskSlot] = preset.disablePS;
     }
-    system->material5c = DAT_011fded0;
-    system->material44 = DAT_011fdb9c;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[220] = 0xc80;
-    BSBatchPass::pixelEnable[220] = 0xc;
-    BSBatchPass::pixelDisable[220] = 0;
-
-    system.resetFromGlobal(DAT_011fe36c);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fded0;
-    system->material44 = DAT_011fdba0;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[221] = 0xc80;
-    BSBatchPass::pixelEnable[221] = 0x1c;
-    BSBatchPass::pixelDisable[221] = 4;
-
-    system.resetFromGlobal(DAT_011fe378);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fded4;
-    system->material44 = DAT_011fdba4;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[224] = 0x4f0;
-    BSBatchPass::pixelEnable[224] = 0xc;
-    BSBatchPass::vertexDisable[224] = 0x60;
-    BSBatchPass::pixelDisable[224] = 0;
-
-    system.resetFromGlobal(DAT_011fe37c);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fded4;
-    system->material44 = DAT_011fdba8;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[225] = 0x4f0;
-    BSBatchPass::pixelEnable[225] = 0x1c;
-    BSBatchPass::vertexDisable[225] = 0x60;
-    BSBatchPass::pixelDisable[225] = 4;
-
-    system.resetFromGlobal(DAT_011fe38c);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fded8;
-    system->material44 = DAT_011fdba4;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[229] = 0xcf0;
-    BSBatchPass::pixelEnable[225] = 0xc;
-    BSBatchPass::vertexDisable[225] = 0x60;
-    BSBatchPass::pixelDisable[225] = 0;
-
-    system.resetFromGlobal(DAT_011fe390);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fded8;
-    system->material44 = DAT_011fdba8;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[230] = 0xcf0;
-    BSBatchPass::pixelEnable[230] = 0x1c;
-    BSBatchPass::vertexDisable[230] = 0x60;
-    BSBatchPass::pixelDisable[230] = 4;
-
-    system.resetFromGlobal(DAT_011fe39c);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdedc;
-    system->material44 = DAT_011fdbac;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[233] = 0x480;
-    BSBatchPass::pixelEnable[233] = 0xc;
-    BSBatchPass::pixelDisable[233] = 0;
-
-    system.resetFromGlobal(DAT_011fe3a0);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdedc;
-    system->material44 = DAT_011fdbb0;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[234] = 0x480;
-    BSBatchPass::pixelEnable[234] = 0x1c;
-    BSBatchPass::pixelDisable[234] = 4;
-
-    system.resetFromGlobal(DAT_011fe3b0);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdee0;
-    system->material44 = DAT_011fdbac;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[238] = 0xc80;
-    BSBatchPass::pixelEnable[238] = 0xc;
-    BSBatchPass::pixelDisable[238] = 0;
-
-    system.resetFromGlobal(DAT_011fe3b4);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdee0;
-    system->material44 = DAT_011fdbb0;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[239] = 0xc80;
-    BSBatchPass::pixelEnable[239] = 0x1c;
-    BSBatchPass::pixelDisable[239] = 4;
-
-    system.resetFromGlobal(DAT_011fe3c0);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdee4;
-    system->material44 = DAT_011fdbb4;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[242] = 0x4f0;
-    BSBatchPass::pixelEnable[242] = 0xc;
-    BSBatchPass::vertexDisable[242] = 0x60;
-    BSBatchPass::pixelDisable[242] = 0;
-
-    system.resetFromGlobal(DAT_011fe3c4);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdee4;
-    system->material44 = DAT_011fdbb8;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[243] = 0x4f0;
-    BSBatchPass::pixelEnable[243] = 0x1c;
-    BSBatchPass::vertexDisable[243] = 0x60;
-    BSBatchPass::pixelDisable[243] = 4;
-
-    system.resetFromGlobal(DAT_011fe3d4);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdee8;
-    system->material44 = DAT_011fdbb4;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[247] = 0xcf0;
-    BSBatchPass::pixelEnable[247] = 0xc;
-    BSBatchPass::vertexDisable[247] = 0x60;
-    BSBatchPass::pixelDisable[247] = 0;
-
-    system.resetFromGlobal(DAT_011fe3d8);
-    if (system->GetVersion() < 7)
-    {
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 0, 1, 2, 1);
-        system->NiD3DPass_SetStage(0, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 1, 1, 2, 1);
-        system->NiD3DPass_SetStage(1, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 2, 1, 2, 1);
-        system->NiD3DPass_SetStage(2, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 3, 1, 2, 1);
-        system->NiD3DPass_SetStage(3, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 4, 3, 0, 1);
-        temporary.ptr->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary.ptr->m_uiTextureFormat = 1;
-        system->NiD3DPass_SetStage(4, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 5, 1, 2, 1);
-        system->NiD3DPass_SetStage(5, temporary.ptr);
-        AssignStageFromPool(temporary.ptr);
-        ConfigureBeamStage(temporary.ptr, 6, 3, 0, 1);
-        system->NiD3DPass_SetStage(6, temporary.ptr);
-    }
-    system->material5c = DAT_011fdee8;
-    system->material44 = DAT_011fdbb8;
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(27, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(15, 0, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(7, 1, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(23, 4, 1);
-    if (!system->manager30)
-        system->manager30 = FUN_00e7f5d0();
-    system->manager30->SetNodeValue(14, 1, 1);
-    BSBatchPass::vertexEnable[248] = 0xcf0;
-    BSBatchPass::pixelEnable[248] = 0x1c;
-    BSBatchPass::vertexDisable[248] = 0x60;
-    BSBatchPass::pixelDisable[248] = 4;
 }
 
 extern GraphicsSystem* DAT_011fe4c0;
@@ -8428,2185 +4562,185 @@ void FUN_00b78980_shell::ShadowLightShader_PresetDiffusePasses_2x()
     BSBatchPass::pixelEnable[321] = 8;
 }
 
-namespace fnv_00bf96b0 {
-struct RefObject
-{
-    virtual void slot0();
-    virtual void DeleteThis();
-    long m_iObjectReferenceCount;
-};
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-struct ShaderRefPointer
-{
-    RefObject* object;
-    __forceinline void operator=(RefObject* value)
-    {
-        RefObject* old = object;
-        if (old != value)
-        {
-            if (old && InterlockedDecrement(&old->m_iObjectReferenceCount) == 0)
-                old->DeleteThis();
-            object = value;
-            if (value)
-                InterlockedIncrement(&value->m_iObjectReferenceCount);
-        }
-    }
-};
-struct RenderStateBlock
-{
-    void SetNodeValue(unsigned int, unsigned int, bool);
-};
-RenderStateBlock* FUN_00e7f5d0();
-struct ShaderStage
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    NiTexture* texture;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    int references;
-    void NiD3DTextureStage_ReturnStageToPool();
-    __forceinline void Release()
-    {
-        --references;
-        if (references == 0)
-            NiD3DTextureStage_ReturnStageToPool();
-    }
-};
-struct ShaderStagePointer
-{
-    ShaderStage* object;
-    ShaderStagePointer() : object(0)
-    {}
-    ~ShaderStagePointer()
-    {
-        if (object)
-            object->Release();
-    }
-};
-void AssignStageFromPool(ShaderStagePointer*);
-void ConfigureBeamStage(ShaderStage*, unsigned int, unsigned int, unsigned int, bool);
-struct ShaderPass
-{
-    unsigned int unk00;
-    unsigned int unk04;
-    unsigned int unk08;
-    unsigned int unk0c;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int stageCount;
-    unsigned int unk1c;
-    unsigned int unk20;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    RenderStateBlock* state;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    ShaderRefPointer pixelShader;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    ShaderRefPointer vertexShader;
-    unsigned int unk60;
-    int references;
-    __forceinline unsigned int Count()
-    {
-        return stageCount;
-    }
-    void FUN_00e80190();
-    void NiD3DPass_SetVertexShader(RefObject*);
-    void NiD3DPass_SetPixelShader(RefObject*);
-    void NiD3DPass_SetStage(unsigned int, ShaderStage*);
-    __forceinline RenderStateBlock* GetState()
-    {
-        if (!state)
-            state = FUN_00e7f5d0();
-        return state;
-    }
-};
-struct ShaderPassPointer
-{
-    ShaderPass* object;
-    ShaderPassPointer() : object(0)
-    {}
-    ~ShaderPassPointer()
-    {
-        if (object && --object->references == 0)
-            object->FUN_00e80190();
-    }
-    __forceinline void operator=(ShaderPass* const& value)
-    {
-        if (object != value)
-        {
-            if (object && --object->references == 0)
-                object->FUN_00e80190();
-            object = value;
-            if (object)
-                ++object->references;
-        }
-    }
-    __forceinline ShaderPass* operator->()
-    {
-        return object;
-    }
-};
-extern ShaderPass* DAT_011fe560;
-extern RefObject* DAT_011fdefc;
-extern RefObject* DAT_011fdbc4;
-extern ShaderPass* DAT_011fe564;
-extern RefObject* DAT_011fdbc8;
-extern ShaderPass* DAT_011fe56c;
-extern RefObject* DAT_011fdf00;
-extern ShaderPass* DAT_011fe570;
-extern ShaderPass* DAT_011fe578;
-extern RefObject* DAT_011fdf04;
-extern RefObject* DAT_011fdbcc;
-extern ShaderPass* DAT_011fe57c;
-extern RefObject* DAT_011fdbd0;
-extern ShaderPass* DAT_011fe584;
-extern RefObject* DAT_011fdf08;
-extern ShaderPass* DAT_011fe588;
-extern ShaderPass* DAT_011fe590;
-extern RefObject* DAT_011fdf0c;
-extern RefObject* DAT_011fdbd4;
-extern ShaderPass* DAT_011fe594;
-extern RefObject* DAT_011fdbd8;
-extern ShaderPass* DAT_011fe59c;
-extern RefObject* DAT_011fdf10;
-extern ShaderPass* DAT_011fe5a0;
-extern ShaderPass* DAT_011fe5a8;
-extern RefObject* DAT_011fdf14;
-extern RefObject* DAT_011fdbdc;
-extern ShaderPass* DAT_011fe5ac;
-extern RefObject* DAT_011fdbe0;
-extern ShaderPass* DAT_011fe5b4;
-extern RefObject* DAT_011fdf18;
-extern ShaderPass* DAT_011fe5b8;
-extern ShaderPass* DAT_011fe5c0;
-extern RefObject* DAT_011fdf1c;
-extern RefObject* DAT_011fdbe4;
-extern ShaderPass* DAT_011fe5c4;
-extern RefObject* DAT_011fdbe8;
-extern ShaderPass* DAT_011fe5cc;
-extern RefObject* DAT_011fdf20;
-extern ShaderPass* DAT_011fe5d0;
 // @fnv 0x00bf96b0
 // src: COMMUNITY 0x00bf96b0
 // pdb: ShadowLightShader::PresetSpecularPasses_2x | ShadowLightShader_Preset_2x.obj | retail, upstream name already matches, high
 // pdb locals: sppass, spstage
-void ShadowLightShader_PresetSpecularPasses_2x()
+void __cdecl ShadowLightShader_PresetSpecularPasses_2x()
 {
-    ShaderPassPointer pass;
-    ShaderStagePointer stage;
-    pass = DAT_011fe560;
-    if (pass->Count() < 6)
+    using namespace BSBatchPass;
+    struct Preset
     {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdefc;
-    pass->pixelShader = DAT_011fdbc4;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[346] = 0x480;
-    BSBatchPass::pixelEnable[346] = 0x28;
-    pass = DAT_011fe564;
-    if (pass->Count() < 6)
+        unsigned slot, vertexProgram, pixelProgram;
+        unsigned enableVS, disableSlot;
+        bool clampLast;
+    };
+    // PC 0x00bfa31a and 0x00bfa73a write the preceding disable slot.
+    // A zero here means no disable write, not a mask reset.
+    static constexpr Preset presets[] = {
+        {346, 40, 47, 0x480,   0, true},
+        {347, 40, 48, 0x480,   0, true},
+        {349, 41, 47, 0xc80,   0, true},
+        {350, 41, 48, 0xc80,   0, true},
+        {352, 42, 49, 0x4f0, 352, true},
+        {353, 42, 50, 0x4f0, 352, true},
+        {355, 43, 49, 0xcf0, 355, true},
+        {356, 43, 50, 0xcf0, 355, true},
+        {358, 44, 51, 0x480,   0, false},
+        {359, 44, 52, 0x480,   0, false},
+        {361, 45, 51, 0xc80,   0, false},
+        {362, 45, 52, 0xc80,   0, false},
+        {364, 46, 53, 0x480,   0, false},
+        {365, 46, 54, 0x480,   0, false},
+        {367, 47, 53, 0xc80,   0, false},
+        {368, 47, 54, 0xc80,   0, false},
+        {370, 48, 55, 0x480,   0, false},
+        {371, 48, 56, 0x480,   0, false},
+        {373, 49, 55, 0xc80,   0, false},
+        {374, 49, 56, 0xc80,   0, false},
+    };
+
+    NiPointer<NiD3DPass> pass;
+    NiPointer<StageReturn> stage;
+    for (const auto& preset : presets)
     {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
+        pass = shadowPasses[preset.slot];
+        if (pass->GetStageCount() < 6)
+        {
+            for (unsigned index = 0; index < 6; ++index)
+            {
+                AssignStageFromPool(stage.m_pObject);
+                // Unlike ADT, the borrowed texture is set before stage setup.
+                if (index == 3)
+                {
+                    stage->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage->m_uiTextureFormat = 1;
+                }
+                const bool clamp = index == 3 || (index == 5 && preset.clampLast);
+                ConfigureBeamStage(stage.m_pObject, index, clamp ? 3 : 1, clamp ? 0 : 2, true);
+                if (index == 0)
+                    pass->AppendStage(stage.m_pObject);
+                else
+                    pass->NiD3DPass_SetStage(index, stage.m_pObject);
+            }
+        }
+        pass->SetVertexShader(shadowVertexShaders[model2VertexStart + preset.vertexProgram].m_pObject);
+        pass->SetPixelShader(shadowPixelShaders[model2PixelStart + preset.pixelProgram].m_pObject);
+        pass->SetRenderState(19, 2, true);
+        pass->SetRenderState(20, 2, true);
+        vertexEnable[preset.slot] = preset.enableVS;
+        pixelEnable[preset.slot] = 0x28;
+        if (preset.disableSlot)
+            vertexDisable[preset.disableSlot] = 0x60;
     }
-    pass->vertexShader = DAT_011fdefc;
-    pass->pixelShader = DAT_011fdbc8;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[347] = 0x480;
-    BSBatchPass::pixelEnable[347] = 0x28;
-    pass = DAT_011fe56c;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf00;
-    pass->pixelShader = DAT_011fdbc4;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[349] = 0xc80;
-    BSBatchPass::pixelEnable[349] = 0x28;
-    pass = DAT_011fe570;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf00;
-    pass->pixelShader = DAT_011fdbc8;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[350] = 0xc80;
-    BSBatchPass::pixelEnable[350] = 0x28;
-    pass = DAT_011fe578;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf04;
-    pass->pixelShader = DAT_011fdbcc;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[352] = 0x4f0;
-    BSBatchPass::pixelEnable[352] = 0x28;
-    BSBatchPass::vertexDisable[352] = 0x60;
-    pass = DAT_011fe57c;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf04;
-    pass->pixelShader = DAT_011fdbd0;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[353] = 0x4f0;
-    BSBatchPass::pixelEnable[353] = 0x28;
-    BSBatchPass::vertexDisable[352] = 0x60;
-    pass = DAT_011fe584;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf08;
-    pass->pixelShader = DAT_011fdbcc;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[355] = 0xcf0;
-    BSBatchPass::pixelEnable[355] = 0x28;
-    BSBatchPass::vertexDisable[355] = 0x60;
-    pass = DAT_011fe588;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 3, 0, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf08;
-    pass->pixelShader = DAT_011fdbd0;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[356] = 0xcf0;
-    BSBatchPass::pixelEnable[356] = 0x28;
-    BSBatchPass::vertexDisable[355] = 0x60;
-    pass = DAT_011fe590;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf0c;
-    pass->pixelShader = DAT_011fdbd4;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[358] = 0x480;
-    BSBatchPass::pixelEnable[358] = 0x28;
-    pass = DAT_011fe594;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf0c;
-    pass->pixelShader = DAT_011fdbd8;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[359] = 0x480;
-    BSBatchPass::pixelEnable[359] = 0x28;
-    pass = DAT_011fe59c;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf10;
-    pass->pixelShader = DAT_011fdbd4;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[361] = 0xc80;
-    BSBatchPass::pixelEnable[361] = 0x28;
-    pass = DAT_011fe5a0;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf10;
-    pass->pixelShader = DAT_011fdbd8;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[362] = 0xc80;
-    BSBatchPass::pixelEnable[362] = 0x28;
-    pass = DAT_011fe5a8;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf14;
-    pass->pixelShader = DAT_011fdbdc;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[364] = 0x480;
-    BSBatchPass::pixelEnable[364] = 0x28;
-    pass = DAT_011fe5ac;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf14;
-    pass->pixelShader = DAT_011fdbe0;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[365] = 0x480;
-    BSBatchPass::pixelEnable[365] = 0x28;
-    pass = DAT_011fe5b4;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf18;
-    pass->pixelShader = DAT_011fdbdc;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[367] = 0xc80;
-    BSBatchPass::pixelEnable[367] = 0x28;
-    pass = DAT_011fe5b8;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf18;
-    pass->pixelShader = DAT_011fdbe0;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[368] = 0xc80;
-    BSBatchPass::pixelEnable[368] = 0x28;
-    pass = DAT_011fe5c0;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf1c;
-    pass->pixelShader = DAT_011fdbe4;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[370] = 0x480;
-    BSBatchPass::pixelEnable[370] = 0x28;
-    pass = DAT_011fe5c4;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf1c;
-    pass->pixelShader = DAT_011fdbe8;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[371] = 0x480;
-    BSBatchPass::pixelEnable[371] = 0x28;
-    pass = DAT_011fe5cc;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->vertexShader = DAT_011fdf20;
-    pass->pixelShader = DAT_011fdbe4;
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[373] = 0xc80;
-    BSBatchPass::pixelEnable[373] = 0x28;
-    pass = DAT_011fe5d0;
-    if (pass->Count() < 6)
-    {
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 0, 1, 2, true);
-        pass->NiD3DPass_SetStage(pass->unk14, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 1, 1, 2, true);
-        pass->NiD3DPass_SetStage(1, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 2, 1, 2, true);
-        pass->NiD3DPass_SetStage(2, stage.object);
-        AssignStageFromPool(&stage);
-        stage.object->texture = ::DAT_011f9534.m_pObject;
-        stage.object->unk0c = 1;
-        ConfigureBeamStage(stage.object, 3, 3, 0, true);
-        pass->NiD3DPass_SetStage(3, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 4, 1, 2, true);
-        pass->NiD3DPass_SetStage(4, stage.object);
-        AssignStageFromPool(&stage);
-        ConfigureBeamStage(stage.object, 5, 1, 2, true);
-        pass->NiD3DPass_SetStage(5, stage.object);
-    }
-    pass->NiD3DPass_SetVertexShader(DAT_011fdf20);
-    pass->NiD3DPass_SetPixelShader(DAT_011fdbe8);
-    pass->GetState()->SetNodeValue(19, 2, true);
-    pass->GetState()->SetNodeValue(20, 2, true);
-    BSBatchPass::vertexEnable[374] = 0xc80;
-    BSBatchPass::pixelEnable[374] = 0x28;
 }
-}  // namespace fnv_00bf96b0
 
-namespace fnv_00be39e0 {
-struct StageReturn
-{
-    int unk00;
-    long unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int refs;
-    void __thiscall ReturnToPool();
-    __forceinline void IncRefCount()
-    {
-        ++refs;
-    }
-    __forceinline void DecRefCount()
-    {
-        --refs;
-        if (refs == 0)
-            ReturnToPool();
-    }
-};
-void __cdecl AssignStageFromPool(StageReturn*&);
-typedef NiPointer<StageReturn> StagePtr;
-int __cdecl ConfigureBeamStage(void* apStage, int aiStageNum, int aiAddressValue, int aiMipFilter, int abAniso);
-struct RendObj;
-struct StageSub
-{
-    void __thiscall SetNodeValue(int a, int b, int c);
-};
-void* __cdecl FUN_00e7f5d0();
-struct RendVtbl
-{
-    void* f0;
-    void(__thiscall* release)(RendObj*);
-};
-typedef long(__stdcall* ImpFn)(volatile long*);
-struct RendObj
-{
-    RendVtbl* vtbl;
-    long unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    void* f14;
-    int f18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    StageSub* f30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    RendObj* f44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    RendObj* f5c;
-    int unk60;
-    int refs;
-    __forceinline void SetPixelShader(RendObj* replacement, ImpFn decrement)
-    {
-        RendObj* old = f5c;
-        if (old != replacement)
-        {
-            if (old && !decrement(&old->unk04))
-                old->vtbl->release(old);
-            f5c = replacement;
-            if (replacement)
-                InterlockedIncrement(&replacement->unk04);
-        }
-    }
-    __forceinline void SetVertexShader(RendObj* replacement, ImpFn decrement)
-    {
-        RendObj* old = f44;
-        if (old != replacement)
-        {
-            if (old && !decrement(&old->unk04))
-                old->vtbl->release(old);
-            f44 = replacement;
-            if (replacement)
-                InterlockedIncrement(&replacement->unk04);
-        }
-    }
-    void FUN_00e80190();
-    __forceinline void IncRefCount()
-    {
-        ++refs;
-    }
-    __forceinline void DecRefCount()
-    {
-        if (--refs == 0)
-            FUN_00e80190();
-    }
-    __forceinline unsigned int GetStageCount() const
-    {
-        return f18;
-    }
-    __forceinline void SetState(int state, int value, int enabled)
-    {
-        if (!f30)
-            f30 = (StageSub*)FUN_00e7f5d0();
-        f30->SetNodeValue(state, value, enabled);
-    }
-};
-
-struct RendObj2
-{
-    void __thiscall NiD3DPass_SetStage(void* a, void* b);
-    void __thiscall FUN_00e80190();
-    void __thiscall NiD3DPass_SetPixelShader(RendObj* pkPixelShader);
-    void __thiscall NiD3DPass_SetVertexShader(RendObj* pkVertexShader);
-};
-typedef NiPointer<RendObj> SPtr;
-struct PassObj : RendObj
-{
-    __forceinline void DecRefCount()
-    {
-        int& r = refs;
-        if (--r == 0)
-            FUN_00e80190();
-    }
-};
-typedef NiPointer<PassObj> PassPtr;
-
-extern SPtr DAT_011fe188;
-extern SPtr DAT_011fe18c;
-extern RendObj* DAT_011fddb0;
-extern RendObj* DAT_011fda6c;
-extern SPtr DAT_011fe1f4;
-extern RendObj* DAT_011fddb8;
-extern RendObj* DAT_011fda7c;
-extern RendObj* DAT_011fddb4;
-extern RendObj* DAT_011fda70;
-extern SPtr DAT_011fe1f8;
-extern RendObj* DAT_011fddbc;
-extern RendObj* DAT_011fda80;
-extern SPtr DAT_011fe190;
-extern RendObj* DAT_011fda9c;
-extern SPtr DAT_011fe194;
-extern RendObj* DAT_011fdaac;
-extern SPtr DAT_011fe1fc;
-extern RendObj* DAT_011fdaa0;
-extern SPtr DAT_011fe200;
-extern SPtr DAT_011fe198;
-extern SPtr DAT_011fe19c;
-extern SPtr DAT_011fe1a0;
-extern SPtr DAT_011fe1a4;
-extern RendObj* DAT_011fdaa4;
-extern RendObj* DAT_011fda84;
-extern SPtr DAT_011fe204;
-extern RendObj* DAT_011fda78;
-extern SPtr DAT_011fe208;
-extern RendObj* DAT_011fda88;
-extern RendObj* DAT_011fda74;
-extern RendObj* DAT_011fddc0;
-extern SPtr DAT_011fe1bc;
-extern SPtr DAT_011fe224;
-extern SPtr DAT_011fe228;
-extern SPtr DAT_011fe1c4;
-extern RendObj* DAT_011fde3c;
-extern SPtr DAT_011fe1b4;
-extern RendObj* DAT_011fde2c;
-extern SPtr DAT_011fe1b8;
-extern RendObj* DAT_011fde30;
-extern SPtr DAT_011fe21c;
-extern RendObj* DAT_011fde34;
-extern SPtr DAT_011fe220;
-extern RendObj* DAT_011fde38;
-extern SPtr DAT_011fe1a8;
-extern RendObj* DAT_011fdab4;
-extern SPtr DAT_011fe20c;
-extern RendObj* DAT_011fddc4;
-extern RendObj* DAT_011fda90;
-extern SPtr DAT_011fe1ac;
-extern RendObj* DAT_011fda94;
-extern RendObj* DAT_011fda8c;
-extern RendObj* DAT_011fdab0;
-extern ImpFn DAT_00fdf1c4_ptr;
-extern ImpFn DAT_00fdf1c0_ptr;
-extern SPtr DAT_11FE234;
-extern RendObj* DAT_11FDE40;
-extern RendObj* DAT_11FDA90;
-extern SPtr DAT_11FE1C8;
-extern RendObj* DAT_11FDE2C;
-extern RendObj* DAT_11FDA74;
-extern SPtr DAT_11FE1CC;
-extern RendObj* DAT_11FDE30;
-extern RendObj* DAT_11FDA84;
-extern SPtr DAT_11FE22C;
-extern RendObj* DAT_11FDE34;
-extern RendObj* DAT_11FDA78;
-extern SPtr DAT_11FE230;
-extern RendObj* DAT_11FDE38;
-extern RendObj* DAT_11FDA88;
-extern SPtr DAT_11FE1D0;
-extern RendObj* DAT_11FDAA4;
-extern SPtr DAT_11FE1D4;
-extern RendObj* DAT_11FDAB4;
-extern SPtr DAT_11FE1D8;
-extern RendObj* DAT_11FDE3C;
-extern RendObj* DAT_11FDA94;
-extern SPtr DAT_11FE238;
-extern RendObj* DAT_11FDAA8;
-extern SPtr DAT_11FE23C;
-extern RendObj* DAT_11FDAB8;
-struct FUN_00b78980_shell
-{
-    void __thiscall ConfigureRenderPasses();
-};
-// Configures each render pass: builds missing stages, assigns shaders and render objects, sets render states, and writes per-pass constants.
 // @fnv 0x00be39e0
 // pdb: ShadowLightShader::PresetAmbDiffTexPasses_1x | ShadowLightShader_Preset_1x.obj | debug, object-file gap fill, medium
 // pdb locals: sppass, spstage
-void __thiscall FUN_00b78980_shell::ConfigureRenderPasses()
+void __cdecl ShadowLightShader_PresetAmbDiffTexPasses_1x()
 {
-    SPtr pPass;
-    StagePtr aLocal;
-    pPass = DAT_011fe188;
-    if (pPass->GetStageCount() < 2)
+    using namespace BSBatchPass;
+    enum AlphaMode { Opaque, AlphaTest, BlendOnly, BlendAndTest };
+    struct Preset
     {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ImpFn imp4 = InterlockedDecrement;
-    pPass->SetPixelShader(DAT_011fddb0, imp4);
-    pPass->SetVertexShader(DAT_011fda6c, imp4);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[100] = 0x80;
-    BSBatchPass::pixelEnable[100] = 0xc;
-    pPass = DAT_011fe18c;
-    if (pPass->GetStageCount() < 2)
+        unsigned slot, vertexProgram, pixelProgram, stages;
+        AlphaMode alpha;
+        unsigned enableVS, enablePS, disableVS, disablePS;
+    };
+    // Absolute shader indices span both the regular and skinned SLS1
+    // vertex partitions. Zero disable values here mean no store.
+    static constexpr Preset presets[] = {
+        {100, 10,  9, 2, Opaque,  0x80,  0xc,   0x0, 0x0},
+        {101, 12, 13, 2, Opaque,  0x80,  0xc,   0x0, 0x0},
+        {127, 11, 10, 2, Opaque, 0x380,  0xc, 0x300, 0x0},
+        {128, 13, 14, 2, Opaque, 0x380,  0xc, 0x300, 0x0},
+        {102, 10, 21, 3, Opaque,  0x80, 0x1c,   0x0, 0x4},
+        {103, 12, 25, 3, Opaque,  0x80, 0x1c,   0x0, 0x4},
+        {129, 11, 22, 3, Opaque, 0x380,  0xc, 0x300, 0x0},
+        {130, 13, 26, 3, Opaque, 0x380,  0xc, 0x300, 0x0},
+        {104, 14, 17, 4, Opaque,  0x80,  0xc,   0x0, 0x0},
+        {105, 10, 11, 2, BlendAndTest,  0x80,  0xc,   0x0, 0x0},
+        {106, 12, 15, 2, BlendAndTest,  0x80,  0xc,   0x0, 0x0},
+        {131, 11, 12, 2, AlphaTest, 0x380,  0xc, 0x300, 0x0},
+        {132, 13, 16, 2, AlphaTest, 0x380,  0xc, 0x300, 0x0},
+        {107, 10, 23, 3, BlendAndTest,  0x80, 0x1c,   0x0, 0x4},
+        {108, 12, 27, 3, BlendAndTest,  0x80, 0x1c,   0x0, 0x4},
+        {133, 15, 18, 4, Opaque, 0x380,  0xc, 0x300, 0x0},
+        {109, 14, 19, 4, BlendOnly,  0x80,  0xc,   0x0, 0x0},
+        {111, 41,  9, 2, Opaque, 0x880,  0xc,   0x0, 0x0},
+        {112, 42, 13, 2, Opaque, 0x880,  0xc,   0x0, 0x0},
+        {137, 43, 10, 2, Opaque, 0xb80,  0xc, 0x300, 0x0},
+        {138, 44, 14, 2, Opaque, 0xb80,  0xc, 0x300, 0x0},
+        {113, 41, 21, 3, Opaque, 0x880, 0x1c,   0x0, 0x4},
+        {139, 43, 22, 3, Opaque, 0xb80, 0x1c, 0x300, 0x4},
+        {140, 44, 26, 3, Opaque, 0xb80, 0x1c, 0x300, 0x4},
+        {115, 45, 17, 4, Opaque, 0x880,  0xc,   0x0, 0x0},
+        {143, 46, 18, 4, Opaque, 0xb80,  0xc, 0x300, 0x0},
+        {116, 41, 11, 2, BlendAndTest, 0x880,  0xc,   0x0, 0x0},
+        {117, 42, 15, 2, BlendAndTest, 0x880,  0xc,   0x0, 0x0},
+        {141, 43, 12, 2, AlphaTest, 0xb80,  0xc, 0x300, 0x0},
+        {142, 44, 16, 2, AlphaTest, 0xb80,  0xc, 0x300, 0x0},
+        {118, 41, 23, 3, BlendAndTest, 0x880, 0x1c,   0x0, 0x4},
+        {119, 42, 27, 3, BlendAndTest, 0x880, 0x1c,   0x0, 0x4},
+        {120, 45, 19, 4, BlendAndTest, 0x880,  0xc,   0x0, 0x4},
+        {144, 43, 24, 3, BlendAndTest, 0xb80, 0x1c, 0x300, 0x4},
+        {145, 44, 28, 3, BlendAndTest, 0xb80, 0x1c, 0x300, 0x4},
+    };
+
+    NiPointer<NiD3DPass> pass;
+    NiPointer<StageReturn> stage;
+    for (const auto& preset : presets)
     {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    RendObj* pNewObj = DAT_011fddb8;
-    RendObj* pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
+        const unsigned slot = preset.slot;
+        pass = shadowPasses[slot];
+        // PC 0x00be6e8a compares against three but appends four stages.
+        if (pass->GetStageCount() < (slot == 120 ? 3 : preset.stages))
         {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
+            for (unsigned index = 0; index < preset.stages; ++index)
+            {
+                AssignStageFromPool(stage.m_pObject);
+                ConfigureBeamStage(stage.m_pObject, index, 1, 2, true);
+                pass->AppendStage(stage.m_pObject);
+            }
         }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda7c;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
+        pass->SetVertexShader(shadowVertexShaders[preset.vertexProgram].m_pObject);
+        pass->SetPixelShader(shadowPixelShaders[preset.pixelProgram].m_pObject);
+        pass->SetRenderState(27, preset.alpha == BlendOnly || preset.alpha == BlendAndTest, true);
+        if (preset.alpha != Opaque)
         {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
+            pass->SetRenderState(19, 5, true);
+            pass->SetRenderState(20, 6, true);
         }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[101] = 0x80;
-    BSBatchPass::pixelEnable[101] = 0xc;
-    pPass = DAT_011fe1f4;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb4;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
+        pass->SetRenderState(15, preset.alpha == AlphaTest || preset.alpha == BlendAndTest, true);
+        pass->SetRenderState(7, 1, true);
+        pass->SetRenderState(23, 4, true);
+        pass->SetRenderState(14, 1, true);
+
+        // The second store sequence at 0x00be620a also targets slot 139.
+        const unsigned maskSlot = slot == 140 ? 139 : slot;
+        if (slot == 145)
+            pixelDisable[maskSlot] = preset.disablePS;
+        vertexEnable[maskSlot] = preset.enableVS;
+        pixelEnable[maskSlot] = preset.enablePS;
+        if (preset.disableVS)
+            vertexDisable[maskSlot] = preset.disableVS;
+        if (preset.disablePS && slot != 145)
+            pixelDisable[maskSlot] = preset.disablePS;
+
+        // Release unused table references at the two original boundaries.
+        if (slot == 109)
         {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
+            shadowPasses[110] = nullptr;
+            shadowPasses[136] = nullptr;
         }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda70;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
+        else if (slot == 145)
         {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
+            shadowPasses[121] = nullptr;
+            shadowPasses[146] = nullptr;
         }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    int g380 = 0x380;
-    BSBatchPass::vertexEnable[127] = g380;
-    BSBatchPass::pixelEnable[127] = 0xc;
-    BSBatchPass::vertexDisable[127] = 0x300;
-    pPass = DAT_011fe1f8;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddbc;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda80;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[128] = g380;
-    BSBatchPass::pixelEnable[128] = 0xc;
-    BSBatchPass::vertexDisable[128] = 0x300;
-    pPass = DAT_011fe190;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb0;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda9c;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[102] = 0x80;
-    BSBatchPass::pixelEnable[102] = 0x1c;
-    BSBatchPass::pixelDisable[102] = 4;
-    pPass = DAT_011fe194;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb8;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fdaac;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[103] = 0x80;
-    BSBatchPass::pixelEnable[103] = 0x1c;
-    BSBatchPass::pixelDisable[103] = 4;
-    pPass = DAT_011fe1fc;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb4;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fdaa0;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[129] = g380;
-    BSBatchPass::pixelEnable[129] = 0xc;
-    BSBatchPass::vertexDisable[129] = 0x300;
-    pPass = DAT_011fe200;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddbc;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fdab0;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[130] = g380;
-    BSBatchPass::pixelEnable[130] = 0xc;
-    BSBatchPass::vertexDisable[130] = 0x300;
-    pPass = DAT_011fe198;
-    if (pPass->GetStageCount() < 4)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 3, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddc0;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda8c;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[104] = 0x80;
-    BSBatchPass::pixelEnable[104] = 0xc;
-    pPass = DAT_011fe19c;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb0;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda74;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[105] = 0x80;
-    BSBatchPass::pixelEnable[105] = 0xc;
-    pPass = DAT_011fe1a0;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb8;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda84;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[106] = 0x80;
-    BSBatchPass::pixelEnable[106] = 0xc;
-    pPass = DAT_011fe204;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb4;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda78;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[131] = g380;
-    BSBatchPass::pixelEnable[131] = 0xc;
-    BSBatchPass::vertexDisable[131] = 0x300;
-    pPass = DAT_011fe208;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddbc;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fda88;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[132] = g380;
-    BSBatchPass::pixelEnable[132] = 0xc;
-    BSBatchPass::vertexDisable[132] = 0x300;
-    pPass = DAT_011fe1a4;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb0;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pNewObj = DAT_011fdaa4;
-    pOldObj = pPass->f44;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f44 = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[107] = 0x80;
-    BSBatchPass::pixelEnable[107] = 0x1c;
-    BSBatchPass::pixelDisable[107] = 4;
-    pPass = DAT_011fe1a8;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    pNewObj = DAT_011fddb8;
-    pOldObj = pPass->f5c;
-    if (pOldObj != pNewObj)
-    {
-        if (pOldObj != 0)
-        {
-            if (!InterlockedDecrement(&pOldObj->unk04))
-                pOldObj->vtbl->release(pOldObj);
-        }
-        pPass->f5c = pNewObj;
-        if (pNewObj != 0)
-            InterlockedIncrement(&pNewObj->unk04);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fdab4);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[108] = 0x80;
-    BSBatchPass::pixelEnable[108] = 0x1c;
-    BSBatchPass::pixelDisable[108] = 4;
-    pPass = DAT_011fe20c;
-    if (pPass->GetStageCount() < 4)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 3, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fddc4);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda90);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[133] = g380;
-    BSBatchPass::pixelEnable[133] = 0xc;
-    BSBatchPass::vertexDisable[133] = 0x300;
-    pPass = DAT_011fe1ac;
-    if (pPass->GetStageCount() < 4)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 3, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fddc0);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda94);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[109] = 0x80;
-    BSBatchPass::pixelEnable[109] = 0xc;
-    {
-        BSBatchPass::shadowPasses[110] = nullptr;
-        BSBatchPass::shadowPasses[136] = nullptr;
-    }
-    pPass = DAT_011fe1b4;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde2c);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda6c);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[111] = 0x880;
-    BSBatchPass::pixelEnable[111] = 0xc;
-    pPass = DAT_011fe1b8;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde30);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda7c);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[112] = 0x880;
-    BSBatchPass::pixelEnable[112] = 0xc;
-    pPass = DAT_011fe21c;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde34);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda70);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[137] = 0xb80;
-    BSBatchPass::pixelEnable[137] = 0xc;
-    BSBatchPass::vertexDisable[137] = 0x300;
-    pPass = DAT_011fe220;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde38);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda80);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[138] = 0xb80;
-    BSBatchPass::pixelEnable[138] = 0xc;
-    BSBatchPass::vertexDisable[138] = 0x300;
-    pPass = DAT_011fe1bc;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde2c);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda9c);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[113] = 0x880;
-    BSBatchPass::pixelEnable[113] = 0x1c;
-    BSBatchPass::pixelDisable[113] = 4;
-    pPass = DAT_011fe224;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde34);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fdaa0);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[139] = 0xb80;
-    BSBatchPass::pixelEnable[139] = 0x1c;
-    BSBatchPass::vertexDisable[139] = 0x300;
-    BSBatchPass::pixelDisable[139] = 0x4;
-    pPass = DAT_011fe228;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde38);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fdab0);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[139] = 0xb80;
-    BSBatchPass::pixelEnable[139] = 0x1c;
-    BSBatchPass::vertexDisable[139] = 0x300;
-    BSBatchPass::pixelDisable[139] = 0x4;
-    pPass = DAT_011fe1c4;
-    if (pPass->GetStageCount() < 4)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 3, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_011fde3c);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_011fda8c);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[115] = 0x880;
-    BSBatchPass::pixelEnable[115] = 0xc;
-    pPass = DAT_11FE234;
-    if (pPass->GetStageCount() < 4)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 3, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE40);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDA90);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0xf, 0x0, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[143] = 0xb80;
-    BSBatchPass::pixelEnable[143] = 0xc;
-    BSBatchPass::vertexDisable[143] = 0x300;
-    pPass = DAT_11FE1C8;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE2C);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDA74);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[116] = 0x880;
-    BSBatchPass::pixelEnable[116] = 0xc;
-    pPass = DAT_11FE1CC;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE30);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDA84);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[117] = 0x880;
-    BSBatchPass::pixelEnable[117] = 0xc;
-    pPass = DAT_11FE22C;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE34);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDA78);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[141] = 0xb80;
-    BSBatchPass::pixelEnable[141] = 0xc;
-    BSBatchPass::vertexDisable[141] = 0x300;
-    pPass = DAT_11FE230;
-    if (pPass->GetStageCount() < 2)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE38);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDA88);
-    pPass->SetState(0x1b, 0x0, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[142] = 0xb80;
-    BSBatchPass::pixelEnable[142] = 0xc;
-    BSBatchPass::vertexDisable[142] = 0x300;
-    pPass = DAT_11FE1D0;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE2C);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDAA4);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[118] = 0x880;
-    BSBatchPass::pixelEnable[118] = 0x1c;
-    BSBatchPass::pixelDisable[118] = 4;
-    pPass = DAT_11FE1D4;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE30);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDAB4);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[119] = 0x880;
-    BSBatchPass::pixelEnable[119] = 0x1c;
-    BSBatchPass::pixelDisable[119] = 4;
-    pPass = DAT_11FE1D8;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 3, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE3C);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDA94);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[120] = 0x880;
-    BSBatchPass::pixelEnable[120] = 0xc;
-    BSBatchPass::pixelDisable[120] = 4;
-    pPass = DAT_11FE238;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE34);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDAA8);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::vertexEnable[144] = 0xb80;
-    BSBatchPass::pixelEnable[144] = 0x1c;
-    BSBatchPass::vertexDisable[144] = 0x300;
-    BSBatchPass::pixelDisable[144] = 4;
-    pPass = DAT_11FE23C;
-    if (pPass->GetStageCount() < 3)
-    {
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 0, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 1, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-        AssignStageFromPool(aLocal.m_pObject);
-        ConfigureBeamStage(aLocal.m_pObject, 2, 1, 2, 1);
-        ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetStage(pPass->f14, aLocal.m_pObject);
-    }
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetVertexShader(DAT_11FDE38);
-    ((RendObj2*)pPass.m_pObject)->NiD3DPass_SetPixelShader(DAT_11FDAB8);
-    pPass->SetState(0x1b, 0x1, 0x1);
-    pPass->SetState(0x13, 0x5, 0x1);
-    pPass->SetState(0x14, 0x6, 0x1);
-    pPass->SetState(0xf, 0x1, 0x1);
-    pPass->SetState(0x7, 0x1, 0x1);
-    pPass->SetState(0x17, 0x4, 0x1);
-    pPass->SetState(0xe, 0x1, 0x1);
-    BSBatchPass::pixelDisable[145] = 4;
-    BSBatchPass::vertexEnable[145] = 0xb80;
-    BSBatchPass::pixelEnable[145] = 0x1c;
-    BSBatchPass::vertexDisable[145] = 0x300;
-    {
-        BSBatchPass::shadowPasses[121] = nullptr;
-        BSBatchPass::shadowPasses[146] = nullptr;
     }
 }
-}  // namespace fnv_00be39e0
 
 namespace fnv_00c01020 {
 struct StageReturn
@@ -11022,38 +5156,11 @@ struct Light119
     unsigned int unkf0;
     unsigned char kind;
 };
-struct Property119
-{
-    unsigned int unk0;
-    unsigned int unk4;
-    unsigned int unk8;
-    unsigned int unkc;
-    unsigned int unk10;
-    unsigned int unk14;
-    unsigned int unk18;
-    unsigned int unk1c;
-    unsigned int flags;
-    unsigned int unk24;
-    unsigned int unk28;
-    unsigned int unk2c;
-    unsigned int unk30;
-    unsigned int unk34;
-    unsigned int unk38;
-    unsigned int unk3c;
-    unsigned int unk40;
-    unsigned int unk44;
-    unsigned int unk48;
-    unsigned int unk4c;
-    unsigned int unk50;
-    unsigned int unk54;
-    unsigned int unk58;
-    unsigned int unk5c;
-    unsigned int unk60;
-    unsigned int unk64;
-    unsigned int unk68;
-    float time;
-    Light119* __thiscall FUN_00b70590(void*&);
-};
+#if defined(_M_IX86)
+static_assert(offsetof(BSShaderLightingProperty, fForcedDarkness) == 0x6c, "PC light scale");
+static_assert(offsetof(BSShaderProperty, ulFlags) == 0x20, "PC light flags");
+static_assert(offsetof(ShadowSceneLight, bPointLight) == 0xf4, "PC point-light flag");
+#endif
 struct Pass119
 {
     unsigned int unk0;
@@ -11209,8 +5316,6 @@ struct Scene119
 extern unsigned int DAT_011f91b8;
 extern Scene119* DAT_011f91c8;
 extern bool DAT_011f941e;
-extern float DAT_011f9184;
-extern const float DAT_01016248;
 extern Quad119 DAT_011fa170[];
 extern float DAT_011fa1f0[];
 // 0x00b4f5d0 returns DAT_011f95f0; its +0x154 color is BSShaderAccumulator::kSilhouetteColor.
@@ -11235,10 +5340,10 @@ static inline Quad119 QMul(const Quad119& v, float f)
 // @fnv 0x00b78a90
 // pdb: ShadowLightShader::InitPass | ShadowLightShader.obj | debug, object-file run extension, low
 // pdb params: auiCurrentPass
-void __stdcall UpdateLightPass(Property119* pProperty, Pass119* pass, M_bbb890 matrix, Scale119* scale, unsigned int id,
+void __stdcall UpdateLightPass(BSShaderLightingProperty* pProperty, Pass119* pass, M_bbb890 matrix, Scale119* scale, unsigned int id,
                                unsigned int world)
 {
-    float time = pProperty->time;
+    const float forcedDarkness = pProperty->fForcedDarkness;
     if (DAT_011f91b8 == 15)
     {
         BSShaderAccumulator* renderer = BSShaderManager_GetCurrentAccumulator();
@@ -11265,7 +5370,7 @@ void __stdcall UpdateLightPass(Property119* pProperty, Pass119* pass, M_bbb890 m
         if (i >= 10)
             break;
         Light119* light = pass->lights[i];
-        UpdateWaterTint(i, light, time);
+        UpdateWaterTint(i, light, forcedDarkness);
         unsigned int index = i;
         if (pass->type >= 16 && pass->type <= 19)
         {
@@ -11320,63 +5425,24 @@ void __stdcall UpdateLightPass(Property119* pProperty, Pass119* pass, M_bbb890 m
         }
     }
     Quad119& diffuseColor = *reinterpret_cast<Quad119*>(const_cast<unsigned char*>(DAT_011FA0D0));
-    if (DAT_011f941e && (pProperty->flags & 0x400) > 0 && pass->count > 0 && !pass->lights[0]->kind)
+    if (DAT_011f941e && (pProperty->ulFlags[0] & 0x400) && pass->count > 0 && !pass->lights[0]->kind)
     {
-        diffuseColor = QMul(diffuseColor, DAT_011f9184);
+        diffuseColor = QMul(diffuseColor, ImageSpaceLighting::lighting);
     }
     if (id == 0x24b)
     {
-        scale = 0;
-        if (DAT_011f91b8 != 10)
+        // The PC reuses the dead scale argument's stack slot for the list cursor.
+        const bool useGray = DAT_011f91b8 == 10;
+        void* cursor = nullptr;
+        const ShadowSceneLight* light = pProperty->GetFirstActiveLight(cursor);
+        if (!light || !light->bPointLight)
         {
-            Light119* light = pProperty->FUN_00b70590(reinterpret_cast<void*&>(scale));
-            if (!light || !light->kind)
-                diffuseColor = *reinterpret_cast<const Quad119*>(DAT_011FA0C0);
-        }
-        else
-        {
-            Light119* light = pProperty->FUN_00b70590(reinterpret_cast<void*&>(scale));
-            if (!light || !light->kind)
-            {
-                Quad119 color;
-                color.x = DAT_01016248;
-                color.y = DAT_01016248;
-                color.z = DAT_01016248;
-                color.w = 1.0f;
-                diffuseColor = color;
-            }
+            if (useGray)
+                diffuseColor = Quad119{0.5f, 0.5f, 0.5f, 1.0f}; // 0x01016248
+            else
+                memcpy(&diffuseColor, DAT_011FA0C0, sizeof(diffuseColor));
         }
     }
-}
-
-// 0x00b79d70  mov al,[ecx+0x10]; ret
-struct C00b79d70
-{
-    char pad00[0x10];
-    unsigned char m10;
-    unsigned char NiShader_IsInitialized();
-};
-
-// @fnv 0x00b79d70
-// src: COMMUNITY 0x00b79d70
-unsigned char C00b79d70::NiShader_IsInitialized()
-{
-    return m10;
-}
-
-// 0x00b79d90  mov al,[ecx+0x20]; ret
-struct C00b79d90
-{
-    char pad00[0x20];
-    unsigned char m20;
-    unsigned char NiD3DShaderInterface_GetIsBestImplementation();
-};
-
-// @fnv 0x00b79d90
-// src: COMMUNITY 0x00b79d90
-unsigned char C00b79d90::NiD3DShaderInterface_GetIsBestImplementation()
-{
-    return m20;
 }
 
 namespace fnv_00bfbf60 {
@@ -11752,61 +5818,29 @@ void ShadowLightShader_PresetLocalMapPasses_2x()
 }
 }  // namespace fnv_00c01f60
 
-struct LightManager
-{
-    void NiDX9Renderer_CalculateBoneMatrices(void* geometry, int transform, int flag0, int pass, int enabled);
-};
-extern LightManager* DAT_011f9508;
-extern "C" const char DAT_010A1CAC[];
-
-struct ShaderVirtualObject
-{
-    void** vtable;
-};
-typedef void*(__thiscall* FindConstantFn)(void*, const char*, void*, unsigned short, int, void*);
-typedef void(__thiscall* ApplyConstantFn)(void*, void*);
-typedef void(__thiscall* ApplyConstantDataFn)(void*, void*, void*, unsigned short, int, void*);
-
-struct ShaderAdapter : ShadowLightShader
-{
-    int ApplyShaderConstants(int a1, void* geometry, void* constantData, int a4, int a5, int a6, int transform, int a8);
-};
-
-// Applies shader constants to a geometry pass using fog or second shader constant maps when specific layout and object conditions are met.
 // @fnv 0x00b7a2c0
-// pdb: ShadowLightShader::SetupBoneMatrices | ShadowLightShader.obj | retail, object-file run extension, low
-// pdb note: debug build links it to ShadowLightShader::RecomputeProjectedShadowMatrix
-// pdb params: apGeometry, apSkin, apPartition, apBuffData, apState, apEffects, aWorld, aWorldBound
-// pdb locals: pfBoneMatrices
-int ShaderAdapter::ApplyShaderConstants(int a1, void* geometry, void* constantData, int a4, int a5, int a6,
-                                        int transform, int a8)
+// pdb: ShadowLightShader::SetupBoneMatrices. This PC shader can also
+// enter through map equality, independently of the current pass.
+unsigned int ShadowLightShader::SetupBoneMatrices(NiGeometry*, const NiSkinInstance* skin,
+    const NiSkinPartition::Partition* partition, NiGeometryBufferData*, const NiPropertyState*,
+    const NiDynamicEffectState*, const NiTransform& world, const NiBound&)
 {
-    const auto& boneMatrices = BSBatchPass::vertexConstants[10];
-    if ((constantData && *reinterpret_cast<int*>(layoutPadding38) == 0 && boneMatrices.m_pObject &&
-         ShadowConstantEnabled(boneMatrices)) ||
+    const auto& bone = BSBatchPass::vertexConstants[10];
+    if ((partition && m_uiCurrentPass == 0 && bone.m_pObject && ShadowConstantEnabled(bone)) ||
         m_spSecondShaderConstantMap.m_pObject == spTexEffectVConstantMap.m_pObject)
     {
-        DAT_011f9508->NiDX9Renderer_CalculateBoneMatrices(geometry, transform, 0, 3, 1);
-        void* geometryData = *reinterpret_cast<void**>(reinterpret_cast<char*>(geometry) + 0x28);
-        if (m_spSecondShaderConstantMap.m_pObject == spTexEffectVConstantMap.m_pObject)
-        {
-            auto* pass = reinterpret_cast<ShaderVirtualObject*>(::DAT_0126f74c->m_spVertexShader.m_pObject);
-            ShaderVirtualObject* map = reinterpret_cast<ShaderVirtualObject*>(spTexEffectVConstantMap.m_pObject);
-            void** applySlot = pass->vtable + 30;
-            void* result = reinterpret_cast<FindConstantFn>(reinterpret_cast<void* volatile*>(map->vtable)[28])(
-                map, DAT_010A1CAC, geometryData,
-                *reinterpret_cast<unsigned short*>(reinterpret_cast<char*>(constantData) + 0x20), 3,
-                *reinterpret_cast<void**>(reinterpret_cast<char*>(constantData) + 4));
-            reinterpret_cast<ApplyConstantFn>(*applySlot)(pass, result);
-        }
-        else
-        {
-            auto* pass = reinterpret_cast<ShaderVirtualObject*>(::DAT_0126f74c->m_spVertexShader.m_pObject);
-            reinterpret_cast<ApplyConstantDataFn>(pass->vtable[30])(
-                pass, boneMatrices.m_pObject, geometryData,
-                *reinterpret_cast<unsigned short*>(reinterpret_cast<char*>(constantData) + 0x20), 3,
-                *reinterpret_cast<void**>(reinterpret_cast<char*>(constantData) + 4));
-        }
+        static_cast<NiDX9Renderer*>(::DAT_011f9508)->CalculateBoneMatrices(
+            const_cast<NiSkinInstance*>(skin), world, false, 3, true);
+        auto* map = spTexEffectVConstantMap.m_pObject;
+        auto* shader = ::DAT_0126f74c->m_spVertexShader.m_pObject;
+        auto* matrices = skin->m_pBoneMatrices;
+        const unsigned count = partition->m_usBones;
+        auto* order = partition->m_pusBones;
+        // Only the string is consumed by GetEntry. The four earlier
+        // pushes belong to the following SetShaderConstantArray call.
+        auto* entry = m_spSecondShaderConstantMap.m_pObject == map
+            ? GetConstantMapEntry(map, "BoneMatrix3") : bone.m_pObject;
+        shader->SetShaderConstantArray(entry, matrices, count, 3, order);
     }
     return 0;
 }
@@ -12091,1293 +6125,160 @@ void ConfigureBeamPasses()
 }
 }  // namespace fnv_00beac70
 
-namespace fnv_00bfc860 {
-extern unsigned char DAT_011ad80c;
-extern NiD3DPixelShader* DAT_011fdbf8;
-extern NiD3DPixelShader* DAT_011fdbfc;
-extern NiD3DPixelShader* DAT_011fdc00;
-extern NiD3DPixelShader* DAT_011fdc0c;
-extern NiD3DPixelShader* DAT_011fdc48;
-extern NiD3DPixelShader* DAT_011fdc4c;
-extern NiD3DPixelShader* DAT_011fdc50;
-extern NiD3DPixelShader* DAT_011fdc54;
-extern NiD3DPixelShader* DAT_011fdc58;
-extern NiD3DPixelShader* DAT_011fdc5c;
-extern NiD3DPixelShader* DAT_011fdc60;
-extern NiD3DPixelShader* DAT_011fdc78;
-extern NiD3DPixelShader* DAT_011fdc7c;
-extern NiD3DPixelShader* DAT_011fdc80;
-extern NiD3DPixelShader* DAT_011fdc84;
-extern NiD3DPixelShader* DAT_011fdc88;
-extern NiD3DPixelShader* DAT_011fdc8c;
-extern NiD3DPixelShader* DAT_011fdc90;
-extern NiD3DPixelShader* DAT_011fdc94;
-extern NiD3DPixelShader* DAT_011fdc98;
-extern NiD3DPixelShader* DAT_011fdc9c;
-extern NiD3DPixelShader* DAT_011fdca0;
-extern NiD3DPixelShader* DAT_011fdca4;
-extern NiD3DPixelShader* DAT_011fdca8;
-extern NiD3DPixelShader* DAT_011fdcac;
-extern NiD3DPixelShader* DAT_011fdcb0;
-extern NiD3DPixelShader* DAT_011fdcb4;
-extern NiD3DPixelShader* DAT_011fdcb8;
-extern NiD3DPixelShader* DAT_011fdcbc;
-extern NiD3DPixelShader* DAT_011fdcc0;
-extern NiD3DPixelShader* DAT_011fdcc4;
-extern NiD3DPixelShader* DAT_011fdcc8;
-extern NiD3DPixelShader* DAT_011fdccc;
-extern NiD3DPixelShader* DAT_011fdcd0;
-extern NiD3DPixelShader* DAT_011fdcd4;
-extern NiD3DPixelShader* DAT_011fdcd8;
-extern NiD3DPixelShader* DAT_011fdcdc;
-extern NiD3DPixelShader* DAT_011fdce0;
-extern NiD3DPixelShader* DAT_011fdce4;
-extern NiD3DPixelShader* DAT_011fdce8;
-extern NiD3DPixelShader* DAT_011fdcec;
-extern NiD3DPixelShader* DAT_011fdcf0;
-extern NiD3DPixelShader* DAT_011fdcf4;
-extern NiD3DPixelShader* DAT_011fdcf8;
-extern NiD3DPixelShader* DAT_011fdcfc;
-extern NiD3DPixelShader* DAT_011fdd00;
-extern NiD3DPixelShader* DAT_011fdd04;
-extern NiD3DPixelShader* DAT_011fdd08;
-extern NiD3DPixelShader* DAT_011fdd0c;
-extern NiD3DPixelShader* DAT_011fdd10;
-extern NiD3DPixelShader* DAT_011fdd14;
-extern NiD3DPixelShader* DAT_011fdd18;
-extern NiD3DPixelShader* DAT_011fdd1c;
-extern NiD3DPixelShader* DAT_011fdd20;
-extern NiD3DPixelShader* DAT_011fdd24;
-extern NiD3DPixelShader* DAT_011fdd28;
-extern NiD3DPixelShader* DAT_011fdd2c;
-extern NiD3DPixelShader* DAT_011fdd30;
-extern NiD3DPixelShader* DAT_011fdd34;
-extern NiD3DPixelShader* DAT_011fdd38;
-extern NiD3DPixelShader* DAT_011fdd3c;
-extern NiD3DPixelShader* DAT_011fdd40;
-extern NiD3DPixelShader* DAT_011fdd44;
-extern NiD3DPixelShader* DAT_011fdd48;
-extern NiD3DPixelShader* DAT_011fdd4c;
-extern NiD3DPixelShader* DAT_011fdd50;
-extern NiD3DPixelShader* DAT_011fdd54;
-extern NiD3DPixelShader* DAT_011fdd58;
-extern NiD3DVertexShader* DAT_011fdf30;
-extern NiD3DVertexShader* DAT_011fdf34;
-extern NiD3DVertexShader* DAT_011fdf38;
-extern NiD3DVertexShader* DAT_011fdf44;
-extern NiD3DVertexShader* DAT_011fdf94;
-extern NiD3DVertexShader* DAT_011fdf98;
-extern NiD3DVertexShader* DAT_011fdf9c;
-extern NiD3DVertexShader* DAT_011fdfa0;
-extern NiD3DVertexShader* DAT_011fdfa4;
-extern NiD3DVertexShader* DAT_011fdfa8;
-extern NiD3DVertexShader* DAT_011fdfec;
-extern NiD3DVertexShader* DAT_011fdff0;
-// Ensures stage counts, configures beam stages and render states on many pass objects, and assigns global values.
+
 // @fnv 0x00bfc860
 // src: XBOX_RETAIL_PDB 0x00bfc860
 // pdb: ShadowLightShader::PresetLandscape_2x | ShadowLightShader_Preset_2x.obj | retail, object-file gap fill, high
 // pdb locals: sppass, spstage, i
-void ShadowLightShader_PresetLandscape_2x()
+void __cdecl ShadowLightShader_PresetLandscape_2x()
 {
-    NiPointer<NiD3DPass> system;
-    NiPointer<StageReturn> temporary;
-    system = BSBatchPass::shadowPasses[147];
-    if (system->GetStageCount() < 2)
+    using namespace BSBatchPass;
+    constexpr unsigned Keep = ~0u;
+    struct Preset
     {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdf94);
-    system->SetPixelShader(DAT_011fdc48);
-    system->SetRenderState(27, 0, true);
-    system->SetRenderState(15, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 1, true);
-    BSBatchPass::vertexEnable[147] = 128;
-    BSBatchPass::pixelEnable[147] = 12;
-    BSBatchPass::vertexDisable[147] = 128;
-    BSBatchPass::pixelDisable[147] = 4;
-    system = BSBatchPass::shadowPasses[498];
-    if (system->GetStageCount() < 2)
+        unsigned slot, vs, ps, gate, maskSlot;
+        unsigned enableVS, enablePS, disableVS, disablePS;
+    };
+    // The second visit to pass 548 writes the masks for 550 (00BFFF36).
+    static constexpr Preset presets[] = {
+        {147, 131, 128,   2, 147,    0x80,     0xc,    0x80,     0x4},
+        {498, 132, 129,   2, 498,    0x80,     0xc,    0x80,     0x4},
+        {560, 133, 130,   2, 560, 0x400380,     0xc,    0x80,   0x304},
+        {497, 134, 131,   2, 497,     0x0,     0x8,    Keep,    Keep},
+        {500, 134, 132,   2, 500,     0x0,     0x8,    Keep,    Keep},
+        {495, 135, 133,   2, 495,    0x80,     0x8,    Keep,     0x0},
+        {501, 136, 134,   2, 501,    0x80,    0x1c,    Keep,     0x0},
+        {148, 106, 108,   4, 148,    0xf0,     0xc,    0xe0,     0x4},
+        {503, 153, 140,  14, 503,   0x300,    0xac,   0x300,    0x84},
+        {505, 153, 142,  14, 505,   0x300,    0xac,   0x300,    0x84},
+        {504, 154, 141,  16, 504,   0x370,    0xac,   0x360,    0x84},
+        {506, 154, 143,  16, 506,   0x370,    0xac,   0x360,    0x84},
+        {507, 153, 144,  14, 507,   0x300,   0xfac,   0x300,    0x84},
+        {509, 153, 146,  14, 509,   0x300,   0xfac,   0x300,    0x84},
+        {508, 154, 145,  16, 508,   0x370,   0x7ac,   0x360,    0x84},
+        {510, 154, 147,  16, 510,   0x370,   0x7ac,   0x360,    0x84},
+        {511, 153, 148,  14, 511,   0x300,    0xac,   0x300,    0x84},
+        {513, 153, 150,  14, 513,   0x300,    0xac,   0x300,    0x84},
+        {512, 154, 149,  16, 512,   0x370,    0xac,   0x360,    0x84},
+        {514, 154, 151,  16, 514,   0x370,    0xac,   0x360,    0x84},
+        {515, 153, 152,  14, 515,   0x300,   0xfac,   0x300,    0x84},
+        {517, 153, 154,  14, 517,   0x300,   0xfac,   0x300,    0x84},
+        {516, 154, 153,  16, 516,   0x370,   0x7ac,   0x360,    0x84},
+        {518, 154, 155,  16, 518,   0x370,   0x7ac,   0x360,    0x84},
+        {519, 153, 156,  14, 519,   0x300,    0xac,   0x300,    0x84},
+        {521, 153, 158,  14, 521,   0x300,    0xac,   0x300,    0x84},
+        {520, 154, 157,  16, 520,   0x370,    0xac,   0x360,    0x84},
+        {522, 154, 159,  16, 522,   0x370,    0xac,   0x360,    0x84},
+        {523, 153, 160,  14, 523,   0x300,   0xfac,   0x300,    0x84},
+        {525, 153, 162,  14, 525,   0x300,   0xfac,   0x300,    0x84},
+        {524, 154, 161,  16, 524,   0x370,   0x7ac,   0x360,    0x84},
+        {526, 154, 163,  16, 526,   0x370,   0x7ac,   0x360,    0x84},
+        {527, 153, 164,  14, 527,   0x300,    0xac,   0x300,    0x84},
+        {529, 153, 166,  14, 529,   0x300,    0xac,   0x300,    0x84},
+        {528, 154, 165,  16, 528,   0x370,    0xac,   0x360,    0x84},
+        {530, 154, 167,  16, 530,   0x370,    0xac,   0x360,    0x84},
+        {531, 153, 168,  14, 531,   0x300,   0xfac,   0x300,    0x84},
+        {533, 153, 170,  14, 533,   0x300,   0xfac,   0x300,    0x84},
+        {532, 154, 169,  16, 532,   0x370,   0x7ac,   0x360,    0x84},
+        {534, 154, 171,  16, 534,   0x370,   0x7ac,   0x360,    0x84},
+        {535, 153, 172,  14, 535,   0x300,    0xac,   0x300,    0x84},
+        {537, 153, 174,  14, 537,   0x300,    0xac,   0x300,    0x84},
+        {536, 154, 173,  16, 536,   0x370,    0xac,   0x360,    0x84},
+        {538, 154, 175,  16, 538,   0x370,    0xac,   0x360,    0x84},
+        {539, 153, 176,  14, 539,   0x300,   0xfac,   0x300,    0x84},
+        {541, 153, 178,  14, 541,   0x300,   0xfac,   0x300,    0x84},
+        {540, 154, 177,  16, 540,   0x370,   0x7ac,   0x360,    0x84},
+        {542, 154, 179,  16, 542,   0x370,   0x7ac,   0x360,    0x84},
+        {543, 153, 180,  14, 543,   0x300,    0xac,   0x300,    0x84},
+        {545, 153, 182,  14, 545,   0x300,    0xac,   0x300,    0x84},
+        {544, 154, 181,  16, 544,   0x370,    0xac,   0x360,    0x84},
+        {546, 154, 183,  16, 546,   0x370,    0xac,   0x360,    0x84},
+        {547, 153, 184,  14, 547,   0x300,   0xfac,   0x300,    0x84},
+        {549, 153, 186,  14, 549,   0x300,   0xfac,   0x300,    0x84},
+        {548, 154, 185,  16, 548,   0x370,   0x7ac,   0x360,    0x84},
+        {548, 154, 187,  16, 550,   0x370,   0x7ac,   0x360,    0x84},
+        {551, 153, 188,  14, 551,   0x300,    0xac,   0x300,    0x84},
+        {553, 153, 190,  14, 553,   0x300,    0xac,   0x300,    0x84},
+        {552, 154, 189,  16, 552,   0x370,    0xac,   0x360,    0x84},
+        {554, 154, 191,  16, 554,   0x370,    0xac,   0x360,    0x84},
+        {555, 153, 192,  14, 555,   0x300,   0xfac,   0x300,    0x84},
+        {557, 153, 194,  14, 557,   0x300,   0xfac,   0x300,    0x84},
+        {556, 154, 193,  16, 556,   0x370,   0x7ac,   0x360,    0x84},
+        {558, 154, 195,  16, 558,   0x370,   0x7ac,   0x360,    0x84},
+        {559, 153, 196,   0, 559,   0x300,     0x4,   0x300,     0x4},
+        {499, 107, 109,   4, 499,    0xf0,     0xc,    0xe0,     0x4},
+        {496, 108, 110,   3, 496,    0x80,     0xc,    Keep,     0x4},
+        {502, 111, 113,   3, 502,    0x80,    0x1c,    Keep,     0x0},
+    };
+
+    NiPointer<NiD3DPass> pass;
+    NiPointer<StageReturn> stage;
+    for (const auto& row : presets)
     {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdf98);
-    system->SetPixelShader(DAT_011fdc4c);
-    system->SetRenderState(27, 1, true);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 6, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[498] = 128;
-    BSBatchPass::pixelEnable[498] = 12;
-    BSBatchPass::vertexDisable[498] = 128;
-    BSBatchPass::pixelDisable[498] = 4;
-    system = BSBatchPass::shadowPasses[560];
-    if (system->GetStageCount() < 2)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        temporary->ApplyPairToState(0);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        temporary->ApplyPairToState(0);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 2, 1, 2, 1);
-        NiTexture* source = DAT_011ad80c ? DAT_011f953c.m_pObject : DAT_011f9540.m_pObject;
-        temporary->m_pkTexture = source;
-        temporary->m_uiTextureFormat = 1;
-        temporary->ApplyPairToState(3);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdf9c);
-    system->SetPixelShader(DAT_011fdc50);
-    system->SetRenderState(27, 1, true);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 6, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[560] = 4195200;
-    BSBatchPass::pixelEnable[560] = 12;
-    BSBatchPass::vertexDisable[560] = 128;
-    BSBatchPass::pixelDisable[560] = 772;
-    system = BSBatchPass::shadowPasses[497];
-    if (system->GetStageCount() < 2)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdfa0);
-    system->SetPixelShader(DAT_011fdc54);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 2, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[497] = 0;
-    BSBatchPass::pixelEnable[497] = 8;
-    system = BSBatchPass::shadowPasses[500];
-    if (system->GetStageCount() < 2)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdfa0);
-    system->SetPixelShader(DAT_011fdc58);
-    system->SetRenderState(27, 1, true);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 2, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[500] = 0;
-    BSBatchPass::pixelEnable[500] = 8;
-    system = BSBatchPass::shadowPasses[495];
-    if (system->GetStageCount() < 2)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdfa4);
-    system->SetPixelShader(DAT_011fdc5c);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 2, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[495] = 128;
-    BSBatchPass::pixelEnable[495] = 8;
-    BSBatchPass::pixelDisable[495] = 0;
-    system = BSBatchPass::shadowPasses[501];
-    if (system->GetStageCount() < 2)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdfa8);
-    system->SetPixelShader(DAT_011fdc60);
-    system->SetRenderState(27, 1, true);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 2, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[501] = 128;
-    BSBatchPass::pixelEnable[501] = 28;
-    BSBatchPass::pixelDisable[501] = 0;
-    system = BSBatchPass::shadowPasses[148];
-    if (system->GetStageCount() < 4)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 2, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 3, 3, 0, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->SetVertexShader(DAT_011fdf30);
-    system->SetPixelShader(DAT_011fdbf8);
-    system->SetRenderState(27, 0, true);
-    system->SetRenderState(15, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 1, true);
-    BSBatchPass::vertexEnable[148] = 240;
-    BSBatchPass::pixelEnable[148] = 12;
-    BSBatchPass::vertexDisable[148] = 224;
-    BSBatchPass::pixelDisable[148] = 4;
-    system = BSBatchPass::shadowPasses[503];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
+        const auto slot = row.slot;
+        pass = shadowPasses[slot];
+        if (row.gate && pass->GetStageCount() < row.gate)
         {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
+            // 560 checks for two existing stages but appends three when short.
+            const unsigned count = slot == 560 ? 3 : row.gate;
+            for (unsigned i = 0; i < count; ++i)
+            {
+                AssignStageFromPool(stage.m_pObject);
+                const bool clamp = (row.gate == 4 && i == 3) || (row.gate == 3 && i == 2);
+                ConfigureBeamStage(stage.m_pObject, i, clamp ? 3 : 1, clamp ? 0 : 2, true);
+                if (slot == 560)
+                {
+                    if (i == 2)
+                    {
+                        stage->m_pkTexture = BSShaderLevels::useNoiseMap
+                            ? ::DAT_011f953c.m_pObject : ::DAT_011f9540.m_pObject;
+                        stage->m_uiTextureFormat = 1;
+                    }
+                    stage->ApplyPairToState(i == 2 ? 3 : 0);
+                }
+                else if (row.gate == 3 && i == 2)
+                {
+                    stage->m_pkTexture = ::DAT_011f9534.m_pObject;
+                    stage->m_uiTextureFormat = 1;
+                }
+                pass->AppendStage(stage.m_pObject);
+            }
         }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdc78);
-    BSBatchPass::vertexEnable[503] = 768;
-    BSBatchPass::pixelEnable[503] = 172;
-    BSBatchPass::vertexDisable[503] = 768;
-    BSBatchPass::pixelDisable[503] = 132;
-    system = BSBatchPass::shadowPasses[505];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
+        pass->SetVertexShader(shadowVertexShaders[row.vs].m_pObject);
+        pass->SetPixelShader(shadowPixelShaders[row.ps].m_pObject);
+        if (row.gate < 14)
         {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
+            const bool opaque = slot == 147 || slot == 148 || slot == 559;
+            if (slot != 497 && slot != 495 && slot != 496)
+                pass->SetRenderState(27, !opaque, true);
+            if (!opaque)
+            {
+                pass->SetRenderState(19, 5, true);
+                pass->SetRenderState(20, slot == 498 || slot == 560 || slot == 499 ? 6 : 2, true);
+            }
+            const bool test = !opaque && slot != 496;
+            pass->SetRenderState(15, test, true);
+            if (test)
+            {
+                pass->SetRenderState(25, 5, true);
+                pass->SetRenderState(24, 0, true);
+            }
+            pass->SetRenderState(7, 1, true);
+            pass->SetRenderState(23, 4, true);
+            pass->SetRenderState(14, opaque, true);
         }
+        const auto mask = row.maskSlot;
+        if (slot == 496)
+            pixelEnable[mask] = row.enablePS;
+        vertexEnable[mask] = row.enableVS;
+        if (slot != 496)
+            pixelEnable[mask] = row.enablePS;
+        if (row.disableVS != Keep)
+            vertexDisable[mask] = row.disableVS;
+        if (row.disablePS != Keep)
+            pixelDisable[mask] = row.disablePS;
     }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdc80);
-    BSBatchPass::vertexEnable[505] = 768;
-    BSBatchPass::pixelEnable[505] = 172;
-    BSBatchPass::vertexDisable[505] = 768;
-    BSBatchPass::pixelDisable[505] = 132;
-    system = BSBatchPass::shadowPasses[504];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdc7c);
-    BSBatchPass::vertexEnable[504] = 880;
-    BSBatchPass::pixelEnable[504] = 172;
-    BSBatchPass::vertexDisable[504] = 864;
-    BSBatchPass::pixelDisable[504] = 132;
-    system = BSBatchPass::shadowPasses[506];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdc84);
-    BSBatchPass::vertexEnable[506] = 880;
-    BSBatchPass::pixelEnable[506] = 172;
-    BSBatchPass::vertexDisable[506] = 864;
-    BSBatchPass::pixelDisable[506] = 132;
-    system = BSBatchPass::shadowPasses[507];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdc88);
-    BSBatchPass::vertexEnable[507] = 768;
-    BSBatchPass::pixelEnable[507] = 4012;
-    BSBatchPass::vertexDisable[507] = 768;
-    BSBatchPass::pixelDisable[507] = 132;
-    system = BSBatchPass::shadowPasses[509];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdc90);
-    BSBatchPass::vertexEnable[509] = 768;
-    BSBatchPass::pixelEnable[509] = 4012;
-    BSBatchPass::vertexDisable[509] = 768;
-    BSBatchPass::pixelDisable[509] = 132;
-    system = BSBatchPass::shadowPasses[508];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdc8c);
-    BSBatchPass::vertexEnable[508] = 880;
-    BSBatchPass::pixelEnable[508] = 1964;
-    BSBatchPass::vertexDisable[508] = 864;
-    BSBatchPass::pixelDisable[508] = 132;
-    system = BSBatchPass::shadowPasses[510];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdc94);
-    BSBatchPass::vertexEnable[510] = 880;
-    BSBatchPass::pixelEnable[510] = 1964;
-    BSBatchPass::vertexDisable[510] = 864;
-    BSBatchPass::pixelDisable[510] = 132;
-    system = BSBatchPass::shadowPasses[511];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdc98);
-    BSBatchPass::vertexEnable[511] = 768;
-    BSBatchPass::pixelEnable[511] = 172;
-    BSBatchPass::vertexDisable[511] = 768;
-    BSBatchPass::pixelDisable[511] = 132;
-    system = BSBatchPass::shadowPasses[513];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdca0);
-    BSBatchPass::vertexEnable[513] = 768;
-    BSBatchPass::pixelEnable[513] = 172;
-    BSBatchPass::vertexDisable[513] = 768;
-    BSBatchPass::pixelDisable[513] = 132;
-    system = BSBatchPass::shadowPasses[512];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdc9c);
-    BSBatchPass::vertexEnable[512] = 880;
-    BSBatchPass::pixelEnable[512] = 172;
-    BSBatchPass::vertexDisable[512] = 864;
-    BSBatchPass::pixelDisable[512] = 132;
-    system = BSBatchPass::shadowPasses[514];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdca4);
-    BSBatchPass::vertexEnable[514] = 880;
-    BSBatchPass::pixelEnable[514] = 172;
-    BSBatchPass::vertexDisable[514] = 864;
-    BSBatchPass::pixelDisable[514] = 132;
-    system = BSBatchPass::shadowPasses[515];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdca8);
-    BSBatchPass::vertexEnable[515] = 768;
-    BSBatchPass::pixelEnable[515] = 4012;
-    BSBatchPass::vertexDisable[515] = 768;
-    BSBatchPass::pixelDisable[515] = 132;
-    system = BSBatchPass::shadowPasses[517];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdcb0);
-    BSBatchPass::vertexEnable[517] = 768;
-    BSBatchPass::pixelEnable[517] = 4012;
-    BSBatchPass::vertexDisable[517] = 768;
-    BSBatchPass::pixelDisable[517] = 132;
-    system = BSBatchPass::shadowPasses[516];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdcac);
-    BSBatchPass::vertexEnable[516] = 880;
-    BSBatchPass::pixelEnable[516] = 1964;
-    BSBatchPass::vertexDisable[516] = 864;
-    BSBatchPass::pixelDisable[516] = 132;
-    system = BSBatchPass::shadowPasses[518];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdcb4);
-    BSBatchPass::vertexEnable[518] = 880;
-    BSBatchPass::pixelEnable[518] = 1964;
-    BSBatchPass::vertexDisable[518] = 864;
-    BSBatchPass::pixelDisable[518] = 132;
-    system = BSBatchPass::shadowPasses[519];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdcb8);
-    BSBatchPass::vertexEnable[519] = 768;
-    BSBatchPass::pixelEnable[519] = 172;
-    BSBatchPass::vertexDisable[519] = 768;
-    BSBatchPass::pixelDisable[519] = 132;
-    system = BSBatchPass::shadowPasses[521];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdcc0);
-    BSBatchPass::vertexEnable[521] = 768;
-    BSBatchPass::pixelEnable[521] = 172;
-    BSBatchPass::vertexDisable[521] = 768;
-    BSBatchPass::pixelDisable[521] = 132;
-    system = BSBatchPass::shadowPasses[520];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdcbc);
-    BSBatchPass::vertexEnable[520] = 880;
-    BSBatchPass::pixelEnable[520] = 172;
-    BSBatchPass::vertexDisable[520] = 864;
-    BSBatchPass::pixelDisable[520] = 132;
-    system = BSBatchPass::shadowPasses[522];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdcc4);
-    BSBatchPass::vertexEnable[522] = 880;
-    BSBatchPass::pixelEnable[522] = 172;
-    BSBatchPass::vertexDisable[522] = 864;
-    BSBatchPass::pixelDisable[522] = 132;
-    system = BSBatchPass::shadowPasses[523];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdcc8);
-    BSBatchPass::vertexEnable[523] = 768;
-    BSBatchPass::pixelEnable[523] = 4012;
-    BSBatchPass::vertexDisable[523] = 768;
-    BSBatchPass::pixelDisable[523] = 132;
-    system = BSBatchPass::shadowPasses[525];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdcd0);
-    BSBatchPass::vertexEnable[525] = 768;
-    BSBatchPass::pixelEnable[525] = 4012;
-    BSBatchPass::vertexDisable[525] = 768;
-    BSBatchPass::pixelDisable[525] = 132;
-    system = BSBatchPass::shadowPasses[524];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdccc);
-    BSBatchPass::vertexEnable[524] = 880;
-    BSBatchPass::pixelEnable[524] = 1964;
-    BSBatchPass::vertexDisable[524] = 864;
-    BSBatchPass::pixelDisable[524] = 132;
-    system = BSBatchPass::shadowPasses[526];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    system->SetPixelShader(DAT_011fdcd4);
-    BSBatchPass::vertexEnable[526] = 880;
-    BSBatchPass::pixelEnable[526] = 1964;
-    BSBatchPass::vertexDisable[526] = 864;
-    BSBatchPass::pixelDisable[526] = 132;
-    system = BSBatchPass::shadowPasses[527];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdcd8);
-    BSBatchPass::vertexEnable[527] = 768;
-    BSBatchPass::pixelEnable[527] = 172;
-    BSBatchPass::vertexDisable[527] = 768;
-    BSBatchPass::pixelDisable[527] = 132;
-    system = BSBatchPass::shadowPasses[529];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdfec);
-    system->SetPixelShader(DAT_011fdce0);
-    BSBatchPass::vertexEnable[529] = 768;
-    BSBatchPass::pixelEnable[529] = 172;
-    BSBatchPass::vertexDisable[529] = 768;
-    BSBatchPass::pixelDisable[529] = 132;
-    system = BSBatchPass::shadowPasses[528];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->SetVertexShader(DAT_011fdff0);
-    // These shader setters remain calls, as in the original pass initialization.
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdcdc));
-    BSBatchPass::vertexEnable[528] = 880;
-    BSBatchPass::pixelEnable[528] = 172;
-    BSBatchPass::vertexDisable[528] = 864;
-    BSBatchPass::pixelDisable[528] = 132;
-    system = BSBatchPass::shadowPasses[530];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdce4));
-    BSBatchPass::vertexEnable[530] = 880;
-    BSBatchPass::pixelEnable[530] = 172;
-    BSBatchPass::vertexDisable[530] = 864;
-    BSBatchPass::pixelDisable[530] = 132;
-    system = BSBatchPass::shadowPasses[531];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdce8));
-    BSBatchPass::vertexEnable[531] = 768;
-    BSBatchPass::pixelEnable[531] = 4012;
-    BSBatchPass::vertexDisable[531] = 768;
-    BSBatchPass::pixelDisable[531] = 132;
-    system = BSBatchPass::shadowPasses[533];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdcf0));
-    BSBatchPass::vertexEnable[533] = 768;
-    BSBatchPass::pixelEnable[533] = 4012;
-    BSBatchPass::vertexDisable[533] = 768;
-    BSBatchPass::pixelDisable[533] = 132;
-    system = BSBatchPass::shadowPasses[532];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdcec));
-    BSBatchPass::vertexEnable[532] = 880;
-    BSBatchPass::pixelEnable[532] = 1964;
-    BSBatchPass::vertexDisable[532] = 864;
-    BSBatchPass::pixelDisable[532] = 132;
-    system = BSBatchPass::shadowPasses[534];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdcf4));
-    BSBatchPass::vertexEnable[534] = 880;
-    BSBatchPass::pixelEnable[534] = 1964;
-    BSBatchPass::vertexDisable[534] = 864;
-    BSBatchPass::pixelDisable[534] = 132;
-    system = BSBatchPass::shadowPasses[535];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdcf8));
-    BSBatchPass::vertexEnable[535] = 768;
-    BSBatchPass::pixelEnable[535] = 172;
-    BSBatchPass::vertexDisable[535] = 768;
-    BSBatchPass::pixelDisable[535] = 132;
-    system = BSBatchPass::shadowPasses[537];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd00));
-    BSBatchPass::vertexEnable[537] = 768;
-    BSBatchPass::pixelEnable[537] = 172;
-    BSBatchPass::vertexDisable[537] = 768;
-    BSBatchPass::pixelDisable[537] = 132;
-    system = BSBatchPass::shadowPasses[536];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdcfc));
-    BSBatchPass::vertexEnable[536] = 880;
-    BSBatchPass::pixelEnable[536] = 172;
-    BSBatchPass::vertexDisable[536] = 864;
-    BSBatchPass::pixelDisable[536] = 132;
-    system = BSBatchPass::shadowPasses[538];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd04));
-    BSBatchPass::vertexEnable[538] = 880;
-    BSBatchPass::pixelEnable[538] = 172;
-    BSBatchPass::vertexDisable[538] = 864;
-    BSBatchPass::pixelDisable[538] = 132;
-    system = BSBatchPass::shadowPasses[539];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd08));
-    BSBatchPass::vertexEnable[539] = 768;
-    BSBatchPass::pixelEnable[539] = 4012;
-    BSBatchPass::vertexDisable[539] = 768;
-    BSBatchPass::pixelDisable[539] = 132;
-    system = BSBatchPass::shadowPasses[541];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd10));
-    BSBatchPass::vertexEnable[541] = 768;
-    BSBatchPass::pixelEnable[541] = 4012;
-    BSBatchPass::vertexDisable[541] = 768;
-    BSBatchPass::pixelDisable[541] = 132;
-    system = BSBatchPass::shadowPasses[540];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd0c));
-    BSBatchPass::vertexEnable[540] = 880;
-    BSBatchPass::pixelEnable[540] = 1964;
-    BSBatchPass::vertexDisable[540] = 864;
-    BSBatchPass::pixelDisable[540] = 132;
-    system = BSBatchPass::shadowPasses[542];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd14));
-    BSBatchPass::vertexEnable[542] = 880;
-    BSBatchPass::pixelEnable[542] = 1964;
-    BSBatchPass::vertexDisable[542] = 864;
-    BSBatchPass::pixelDisable[542] = 132;
-    system = BSBatchPass::shadowPasses[543];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd18));
-    BSBatchPass::vertexEnable[543] = 768;
-    BSBatchPass::pixelEnable[543] = 172;
-    BSBatchPass::vertexDisable[543] = 768;
-    BSBatchPass::pixelDisable[543] = 132;
-    system = BSBatchPass::shadowPasses[545];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd20));
-    BSBatchPass::vertexEnable[545] = 768;
-    BSBatchPass::pixelEnable[545] = 172;
-    BSBatchPass::vertexDisable[545] = 768;
-    BSBatchPass::pixelDisable[545] = 132;
-    system = BSBatchPass::shadowPasses[544];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd1c));
-    BSBatchPass::vertexEnable[544] = 880;
-    BSBatchPass::pixelEnable[544] = 172;
-    BSBatchPass::vertexDisable[544] = 864;
-    BSBatchPass::pixelDisable[544] = 132;
-    system = BSBatchPass::shadowPasses[546];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd24));
-    BSBatchPass::vertexEnable[546] = 880;
-    BSBatchPass::pixelEnable[546] = 172;
-    BSBatchPass::vertexDisable[546] = 864;
-    BSBatchPass::pixelDisable[546] = 132;
-    system = BSBatchPass::shadowPasses[547];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd28));
-    BSBatchPass::vertexEnable[547] = 768;
-    BSBatchPass::pixelEnable[547] = 4012;
-    BSBatchPass::vertexDisable[547] = 768;
-    BSBatchPass::pixelDisable[547] = 132;
-    system = BSBatchPass::shadowPasses[549];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd30));
-    BSBatchPass::vertexEnable[549] = 768;
-    BSBatchPass::pixelEnable[549] = 4012;
-    BSBatchPass::vertexDisable[549] = 768;
-    BSBatchPass::pixelDisable[549] = 132;
-    system = BSBatchPass::shadowPasses[548];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd2c));
-    BSBatchPass::vertexEnable[548] = 880;
-    BSBatchPass::pixelEnable[548] = 1964;
-    BSBatchPass::vertexDisable[548] = 864;
-    BSBatchPass::pixelDisable[548] = 132;
-    system = BSBatchPass::shadowPasses[548];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd34));
-    BSBatchPass::vertexEnable[550] = 880;
-    BSBatchPass::pixelEnable[550] = 1964;
-    BSBatchPass::vertexDisable[550] = 864;
-    BSBatchPass::pixelDisable[550] = 132;
-    system = BSBatchPass::shadowPasses[551];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd38));
-    BSBatchPass::vertexEnable[551] = 768;
-    BSBatchPass::pixelEnable[551] = 172;
-    BSBatchPass::vertexDisable[551] = 768;
-    BSBatchPass::pixelDisable[551] = 132;
-    system = BSBatchPass::shadowPasses[553];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd40));
-    BSBatchPass::vertexEnable[553] = 768;
-    BSBatchPass::pixelEnable[553] = 172;
-    BSBatchPass::vertexDisable[553] = 768;
-    BSBatchPass::pixelDisable[553] = 132;
-    system = BSBatchPass::shadowPasses[552];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd3c));
-    BSBatchPass::vertexEnable[552] = 880;
-    BSBatchPass::pixelEnable[552] = 172;
-    BSBatchPass::vertexDisable[552] = 864;
-    BSBatchPass::pixelDisable[552] = 132;
-    system = BSBatchPass::shadowPasses[554];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd44));
-    BSBatchPass::vertexEnable[554] = 880;
-    BSBatchPass::pixelEnable[554] = 172;
-    BSBatchPass::vertexDisable[554] = 864;
-    BSBatchPass::pixelDisable[554] = 132;
-    system = BSBatchPass::shadowPasses[555];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd48));
-    BSBatchPass::vertexEnable[555] = 768;
-    BSBatchPass::pixelEnable[555] = 4012;
-    BSBatchPass::vertexDisable[555] = 768;
-    BSBatchPass::pixelDisable[555] = 132;
-    system = BSBatchPass::shadowPasses[557];
-    if (system->GetStageCount() < 14)
-    {
-        for (int stage = 0; stage < 14; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd50));
-    BSBatchPass::vertexEnable[557] = 768;
-    BSBatchPass::pixelEnable[557] = 4012;
-    BSBatchPass::vertexDisable[557] = 768;
-    BSBatchPass::pixelDisable[557] = 132;
-    system = BSBatchPass::shadowPasses[556];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd4c));
-    BSBatchPass::vertexEnable[556] = 880;
-    BSBatchPass::pixelEnable[556] = 1964;
-    BSBatchPass::vertexDisable[556] = 864;
-    BSBatchPass::pixelDisable[556] = 132;
-    system = BSBatchPass::shadowPasses[558];
-    if (system->GetStageCount() < 16)
-    {
-        for (int stage = 0; stage < 16; ++stage)
-        {
-            AssignStageFromPool(temporary.m_pObject);
-            ConfigureBeamStage(temporary, stage, 1, 2, 1);
-            system->AppendStage(temporary.m_pObject);
-        }
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdff0));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd54));
-    BSBatchPass::vertexEnable[558] = 880;
-    BSBatchPass::pixelEnable[558] = 1964;
-    BSBatchPass::vertexDisable[558] = 864;
-    BSBatchPass::pixelDisable[558] = 132;
-    system = BSBatchPass::shadowPasses[559];
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdfec));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdd58));
-    system->SetRenderState(27, 0, true);
-    system->SetRenderState(15, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 1, true);
-    BSBatchPass::vertexEnable[559] = 768;
-    BSBatchPass::pixelEnable[559] = 4;
-    BSBatchPass::vertexDisable[559] = 768;
-    BSBatchPass::pixelDisable[559] = 4;
-    system = BSBatchPass::shadowPasses[499];
-    if (system->GetStageCount() < 4)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 2, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 3, 3, 0, 1);
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdf34));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdbfc));
-    system->SetRenderState(27, 1, true);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 6, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[499] = 240;
-    BSBatchPass::pixelEnable[499] = 12;
-    BSBatchPass::vertexDisable[499] = 224;
-    BSBatchPass::pixelDisable[499] = 4;
-    system = BSBatchPass::shadowPasses[496];
-    if (system->GetStageCount() < 3)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 2, 3, 0, 1);
-        temporary->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary->m_uiTextureFormat = 1;
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdf38));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdc00));
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 2, true);
-    system->SetRenderState(15, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::pixelEnable[496] = 12;
-    BSBatchPass::vertexEnable[496] = 128;
-    BSBatchPass::pixelDisable[496] = 4;
-    system = BSBatchPass::shadowPasses[502];
-    if (system->GetStageCount() < 3)
-    {
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 0, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 1, 1, 2, 1);
-        system->AppendStage(temporary.m_pObject);
-        AssignStageFromPool(temporary.m_pObject);
-        ConfigureBeamStage(temporary, 2, 3, 0, 1);
-        temporary->m_pkTexture = DAT_011f9534.m_pObject;
-        temporary->m_uiTextureFormat = 1;
-        system->AppendStage(temporary.m_pObject);
-    }
-    system->NiD3DPass_SetVertexShader(reinterpret_cast<NiD3DPixelShader*>(DAT_011fdf44));
-    system->NiD3DPass_SetPixelShader(reinterpret_cast<NiD3DVertexShader*>(DAT_011fdc0c));
-    system->SetRenderState(27, 1, true);
-    system->SetRenderState(19, 5, true);
-    system->SetRenderState(20, 2, true);
-    system->SetRenderState(15, 1, true);
-    system->SetRenderState(25, 5, true);
-    system->SetRenderState(24, 0, true);
-    system->SetRenderState(7, 1, true);
-    system->SetRenderState(23, 4, true);
-    system->SetRenderState(14, 0, true);
-    BSBatchPass::vertexEnable[502] = 128;
-    BSBatchPass::pixelEnable[502] = 28;
-    BSBatchPass::pixelDisable[502] = 0;
 }
-}  // namespace fnv_00bfc860
 
 class ObjectArray : public NiTObjectArray<NiPointer<NiRefObject> >
 {
@@ -13638,7 +6539,6 @@ void ShadowLightShader_PresetDepthPasses_2x()
 }
 }
 
-extern float shaderToneA, shaderToneB;
 
 struct ShaderCompiler : BSShader
 {
@@ -13753,9 +6653,9 @@ void ShaderCompiler::ShadowLightShader_LoadPixelShaders()
     char toneA[349];
     char toneB[349];
 
-    _gcvt(shaderToneA, 12, toneA);
+    _gcvt(g_imageSpaceBlurTable.shaderToneA, 12, toneA);
 
-    _gcvt(shaderToneB, 12, toneB);
+    _gcvt(g_imageSpaceBlurTable.shaderToneB, 12, toneB);
 
     const char* shaderModel1Defs[48][19] = {
 
@@ -14298,14 +7198,14 @@ void ShaderCompiler::ShadowLightShader_LoadPixelShaders()
         }
     }
 
-    const int iShaderModel = fnv_particle_shader_renderer_level;
+    const int iShaderModel = BSShaderLevels::renderer;
 
     if (iShaderModel >= 2)
     {
 
         char depthBias[] = "-0.6";
 
-        if (DAT_011f91bc == 6 || DAT_011f91bc == 4)
+        if (BSShaderLevels::pixel == 6 || BSShaderLevels::pixel == 4)
         {
 
             shaderModel2Defs[152][4] = depthBias;
@@ -14317,7 +7217,7 @@ void ShaderCompiler::ShadowLightShader_LoadPixelShaders()
             shaderModel2Defs[157][4] = depthBias;
         }
 
-        const int shaderPassCount = static_cast<int>(DAT_011f91b0);
+        const int shaderPassCount = static_cast<int>(BSShaderLevels::shadowMode);
         char passes[12];
         sprintf_s(passes, sizeof(passes), "%i", shaderPassCount);
 

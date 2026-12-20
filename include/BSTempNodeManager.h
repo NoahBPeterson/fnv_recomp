@@ -2,10 +2,19 @@
 
 #include "NiNode.h"
 
-// pdb: class BSTempNodeManager, size 0xe0 (here 0xac), bases: NiNode, 1 members
+// The manager owns the update clock; its children hold the remaining durations.
 class BSTempNodeManager : public NiNode
 {
 public:
-    virtual ~BSTempNodeManager();
-    void* FUN_00450630(unsigned int flags);
+    BSTempNodeManager();
+    ~BSTempNodeManager() override;
+    static const NiRTTI ms_kRTTI;
+    const NiRTTI* GetRTTI() const override;
+    void UpdateDownwardPass(NiUpdateData&, unsigned) override;
+    void UpdateSelectedDownwardPass(NiUpdateData&, unsigned) override;
+    void UpdateRigidDownwardPass(NiUpdateData&, unsigned) override;
+    void RemoveExpired(float time);
+
+private:
+    float lastUpdate;
 };

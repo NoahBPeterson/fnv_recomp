@@ -1,9 +1,10 @@
 #pragma once
 
 #include "BSArchiveHeader.h"
+#include "BSFileEntry.h"
 
-// A BSA folder or file record (0x10). Folder records: name hash, file count, and (once loaded by Archive's
-// constructor 0x00af7eb0) the folder's file records; file records: name hash, size, data offset.
+// Runtime BSA folder (0x10 on Win32). Its array owns the individual file
+// records; their addresses are also the keys used by the texture palette.
 class ArchiveEntry
 {
 public:
@@ -12,17 +13,14 @@ public:
         m_uiCount = 0;
         m_pFiles = 0;
     }
-    void SetFiles(ArchiveEntry* apFiles)
+    void SetFiles(BSFileEntry* apFiles)
     {
         m_pFiles = apFiles;
     }
     unsigned int m_uiHashLow;   // +0x00
     unsigned int m_uiHashHigh;  // +0x04
-    unsigned int m_uiCount;     // +0x08 folder: file count; file: size
-    union {
-        ArchiveEntry* m_pFiles;      // in-memory folder record
-        unsigned int m_uiFileOffset; // file record: fixed-width offset and high flag
-    };
+    unsigned int m_uiCount;     // +0x08 file count
+    BSFileEntry* m_pFiles;      // +0x0c on Win32
 };
 
 // RTTI: BSArchive has the single base BSArchiveHeader. Archive's constructor (0x00af7eb0) builds it at +0x160:
@@ -35,7 +33,7 @@ public:
     {
         pDirectories = 0;
     }
-    void SetFiles(unsigned int auiIndex, ArchiveEntry* apFiles)
+    void SetFiles(unsigned int auiIndex, BSFileEntry* apFiles)
     {
         pDirectories[auiIndex].SetFiles(apFiles);
     }

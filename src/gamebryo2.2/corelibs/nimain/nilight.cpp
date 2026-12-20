@@ -1,7 +1,8 @@
+#include "../../../../include/NiSceneTypes.h"
 // gamebryo2.2/corelibs/nimain/nilight.cpp: NiLight (11 functions)
 
 #include "../../../../include/NiRenderer.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/BSStreamHeader.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiColor.h"
@@ -12,20 +13,6 @@
 template <class T> inline void ReadBinaryValue(NiStream& stream, T& value)
 {
     stream.m_pkIstr->Read(&value, sizeof(T));
-}
-
-inline unsigned int NiBinaryStream::Read(void* data, unsigned int size)
-{
-    unsigned int componentSizes[1] = {size};
-    return BinaryRead(data, size, componentSizes, 1);
-}
-
-inline unsigned int NiBinaryStream::BinaryRead(void* data, unsigned int size,
-    unsigned int* componentSizes, unsigned int components)
-{
-    unsigned int read = m_pfnRead(this, data, size, componentSizes, components);
-    m_uiAbsoluteCurrentPos += read;
-    return read;
 }
 
 inline NiColor::NiColor()
@@ -48,37 +35,27 @@ void NiLight::LoadBinary(NiStream& stream)
     m_kSpec.LoadBinary(stream);
 }
 
-// @fnv 0x00a68d40
-// pdb: NiDynamicEffect::CopyMembers | NiDynamicEffect.obj | retail, object-file run extension, low
-// pdb params: pkDest, kCloning
-void NiLight::CopyMemberData(NiLight* clone, CloningProcess& process)
+// @fnv 0x00a71ec0
+void NiLight::CopyMemberData(NiLight* dest, CloningProcess& process)
 {
-    NiAVObject::CopyMembers_00a5ac90(clone, process);
-    clone->pushCount = pushCount;
-    clone->revID = revID;
-    clone->switchState = switchState;
+    NiDynamicEffect::CopyMemberData(dest, process);
+    dest->m_fDimmer = m_fDimmer;
+    dest->m_kAmb = m_kAmb;
+    dest->m_kDiff = m_kDiff;
+    dest->m_kSpec = m_kSpec;
 }
-
-extern const char* const g_011f4a68_arg1;
 
 // @fnv 0x00a72000
 const NiRTTI* NiLight::GetRTTI() const
 {
-    return reinterpret_cast<const NiRTTI*>(&g_011f4a68_arg1);
+    return &NiSceneTypes::Light;
 }
 
-extern int DAT_0109ce4c;
-void __fastcall DestroyDynamicEffect(NiDynamicEffect*);
-
 // @fnv 0x00a72010
-void NiLight::DestroyMembers()
+NiLight::~NiLight()
 {
-    typedef void(__thiscall * Fn_t)(NiRenderer*, void*);
-    *(void**)this = (void*)&DAT_0109ce4c;
-    NiRenderer* pkRenderer = NiRenderer::ms_pRenderer;
-    if (pkRenderer)
-        ((Fn_t*)*(void**)pkRenderer)[62](pkRenderer, this);
-    DestroyDynamicEffect((NiDynamicEffect*)(void*)this);
+    if (auto* renderer = NiRenderer::ms_pRenderer)
+        renderer->PurgeEffect(this);
 }
 
 // @fnv 0x00a72160
@@ -87,91 +64,26 @@ void NiLight::DestroyMembers()
 // pdb locals: pLight
 bool NiLight::IsEqual(NiObject* pObject) const
 {
-    const NiLight* light = static_cast<const NiLight*>(pObject);
-    if (NiDynamicEffect::IsEqual(pObject) &&
-        m_fDimmer == light->m_fDimmer &&
-        !reinterpret_cast<NiPoint3&>(const_cast<NiColor&>(m_kAmb)).operator!=(reinterpret_cast<const NiPoint3&>(light->m_kAmb)) &&
-        !reinterpret_cast<NiPoint3&>(const_cast<NiColor&>(m_kDiff)).operator!=(reinterpret_cast<const NiPoint3&>(light->m_kDiff)) &&
-        !reinterpret_cast<NiPoint3&>(const_cast<NiColor&>(m_kSpec)).operator!=(reinterpret_cast<const NiPoint3&>(light->m_kSpec)))
-        return true;
-    return false;
+    const auto* light = static_cast<const NiLight*>(pObject);
+    auto equal = [](const NiColor& a, const NiColor& b) {
+        return a.r == b.r && a.g == b.g && a.b == b.b;
+    };
+    return NiDynamicEffect::IsEqual(pObject) && m_fDimmer == light->m_fDimmer &&
+           equal(m_kAmb, light->m_kAmb) && equal(m_kDiff, light->m_kDiff) && equal(m_kSpec, light->m_kSpec);
 }
 
-char* __cdecl _FUN_00a7d330(const char*);
-char* __cdecl NiGetViewerString_00a7d550(const char*, float);
-
-// Appends formatted strings for the dimmer, ambient, diffuse and specular properties to pArray, growing it when full.
 // @fnv 0x00a721e0
 // pdb: NiLight::GetViewerStrings | NiLight.obj | retail, string-set bridge, high
 // pdb params: pStrings
-void NiLight::AppendEffectProperties(StrArr* pStrings)
+void NiLight::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    char* pString;
-
-    NiDynamicEffect::AppendEffectProperties(pStrings);
-
-    pString = _FUN_00a7d330(g_011f4a68_arg1);
-    {
-        unsigned int nIndex = pStrings->m_usSize;
-        unsigned int nCapacity = pStrings->m_usMaxSize;
-        if (nIndex >= nCapacity)
-        {
-            unsigned int nGrow = pStrings->m_usGrowBy;
-            pStrings->SetSize(nGrow + nIndex);
-        }
-        pStrings->SetAt(nIndex, pString);
-    }
-
-    pString = NiGetViewerString_00a7d550("m_fDimmer", m_fDimmer);
-    {
-        unsigned int nIndex = pStrings->m_usSize;
-        unsigned int nCapacity = pStrings->m_usMaxSize;
-        if (nIndex >= nCapacity)
-        {
-            unsigned int nGrow = pStrings->m_usGrowBy;
-            pStrings->SetSize(nGrow + nIndex);
-        }
-        pStrings->SetAt(nIndex, pString);
-    }
-
-    pString = m_kAmb.GetViewerString("m_kAmb");
-    {
-        unsigned int nIndex = pStrings->m_usSize;
-        unsigned int nCapacity = pStrings->m_usMaxSize;
-        if (nIndex >= nCapacity)
-        {
-            unsigned int nGrow = pStrings->m_usGrowBy;
-            pStrings->SetSize(nGrow + nIndex);
-        }
-        pStrings->SetAt(nIndex, pString);
-    }
-
-    pString = m_kDiff.GetViewerString("m_kDiff");
-    {
-        unsigned int nIndex = pStrings->m_usSize;
-        unsigned int nCapacity = pStrings->m_usMaxSize;
-        if (nIndex >= nCapacity)
-        {
-            unsigned int nGrow = pStrings->m_usGrowBy;
-            pStrings->SetSize(nGrow + nIndex);
-        }
-        pStrings->SetAt(nIndex, pString);
-    }
-
-    pString = m_kSpec.GetViewerString("m_kSpec");
-    {
-        unsigned int nIndex = pStrings->m_usSize;
-        unsigned int nCapacity = pStrings->m_usMaxSize;
-        if (nIndex >= nCapacity)
-        {
-            unsigned int nGrow = pStrings->m_usGrowBy;
-            pStrings->SetSize(nGrow + nIndex);
-        }
-        pStrings->SetAt(nIndex, pString);
-    }
+    NiDynamicEffect::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiSceneTypes::Light.m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fDimmer", m_fDimmer));
+    AppendViewerString(*strings, m_kAmb.GetViewerString("m_kAmb"));
+    AppendViewerString(*strings, m_kDiff.GetViewerString("m_kDiff"));
+    AppendViewerString(*strings, m_kSpec.GetViewerString("m_kSpec"));
 }
-
-extern int DAT_0109ce4c;
 
 // Initializes the base and colors, clears the material pointer, and sets the dimmer and colors to 1.0f.
 // @fnv 0x00a71f60
@@ -191,13 +103,6 @@ NiLight::NiLight()
     static_cast<volatile float&>(m_kSpec.b) = 1.0f;
 }
 
-inline unsigned int NiBinaryStream::Write(const void* data, unsigned int size)
-{
-    unsigned int componentSizes[1] = {size};
-    unsigned int written = m_pfnWrite(this, data, size, componentSizes, 1);
-    m_uiAbsoluteCurrentPos += written;
-    return written;
-}
 // @fnv 0x00a720f0
 // pdb: NiLight::SaveBinary | NiLight.obj | retail, upstream name already matches, high
 // pdb params: stream
@@ -218,32 +123,8 @@ void NiLight::LinkObject(NiStream& stream)
     NiDynamicEffect::LinkObject(stream);
 }
 
-void __cdecl NiDynamicEffect_RegisterStreamables();
-
 // @fnv 0x00a90010
-// src: XBOX_PDB 0x00a90010
-// pdb: NiLight::RegisterStreamables | NiLight.obj | debug, upstream name already matches, high
-// pdb params: stream
-void __cdecl NiLight_RegisterStreamables()
+bool NiLight::RegisterStreamables(NiStream& stream)
 {
-    NiDynamicEffect_RegisterStreamables();
-}
-
-void __fastcall DestroyDynamicEffect(NiDynamicEffect*);
-void __cdecl _delete(void*, unsigned int);
-extern int DAT_0109ce4c;
-
-// Sets the vtable, calls UnkF8 on the renderer when present, destroys the dynamic effect, and optionally frees memory when flag bit 0 is set.
-// @fnv 0x00a72040
-// pdb: NiLight::`scalar deleting destructor' | NiLight.obj | retail, object-file run extension, low
-void* NiLight::Destroy(unsigned int auiFlags)
-{
-    *(void**)this = &DAT_0109ce4c;
-    typedef void(__thiscall * Fn_t)(NiRenderer*, void*);
-    if (NiRenderer::ms_pRenderer)
-        ((Fn_t*)*(void**)NiRenderer::ms_pRenderer)[62](NiRenderer::ms_pRenderer, this);
-    DestroyDynamicEffect((NiDynamicEffect*)this);
-    if (auiFlags & 1)
-        _delete(this, 0xF0);
-    return this;
+    return NiDynamicEffect::RegisterStreamables(stream);
 }

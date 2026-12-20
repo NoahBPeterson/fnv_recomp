@@ -18,19 +18,10 @@ const char* NiD3DHLSLVertexShader::GetEntryPoint()
     return m_pcEntryPoint;
 }
 
-struct Outer;
+#include "../../../../include/NiGeometryBufferData.h"
+#include "../../../../include/NiGeometryGroup.h"
 
-struct Inner
-{
-    virtual void f0();
-    virtual void f1();
-    virtual void f2();
-    virtual void f3();
-    virtual void f4();
-    virtual void f5();
-    virtual int func18(Outer* a, unsigned int b);
-    virtual void func1c(Outer* a, unsigned int b);
-};
+class Inner;
 
 struct Outer
 {
@@ -43,20 +34,17 @@ struct Outer
     int* m28;
 };
 
-// Calls func1c then func18 on a->m08; if func18 returns nonzero, stores it in a->m28[b] when b < a->m20 and returns true, else false.
 // @fnv 0x00e8bfa0
-// src: COMMUNITY 0x00e8bfa0
-bool __stdcall NiDX9VertexBufferManager_AllocateBufferSpace(Outer* apOuter, unsigned int uiIndex)
+bool __stdcall NiDX9VertexBufferManager_AllocateBufferSpace(NiGeometryBufferData* data, unsigned int stream)
 {
-    Inner* p = apOuter->m08;
-    p->func1c(apOuter, uiIndex);
-    int v = p->func18(apOuter, uiIndex);
-    if (v != 0) {
-        if (uiIndex < apOuter->m20)
-            apOuter->m28[uiIndex] = v;
-        return true;
-    }
-    return false;
+    auto* group = data->m_pkOwnerGroup;
+    group->ReleaseChip(data, stream);
+    NiVBChip* chip = group->CreateChip(data, stream);
+    if (!chip)
+        return false;
+    if (stream < data->m_uiRegisterStreamCount)
+        data->m_ppkVertexBuffers[stream] = chip;
+    return true;
 }
 
 void* _memmove(void*, const void*, unsigned int);
@@ -146,50 +134,7 @@ void __stdcall NiDX9VertexBufferManager_GenerateVertexParameters(NiGeometryData*
     }
 }
 
-struct Holder_e8bff0 {
-    virtual void __stdcall slot00() = 0;
-    virtual void __stdcall slot04() = 0;
-    virtual void __stdcall slot08() = 0;
-    virtual void __stdcall slot0c() = 0;
-    virtual void __stdcall slot10() = 0;
-    virtual void __stdcall slot14() = 0;
-    virtual void __stdcall slot18() = 0;
-    virtual void __stdcall slot1c() = 0;
-    virtual void __stdcall slot20() = 0;
-    virtual void __stdcall slot24() = 0;
-    virtual void __stdcall slot28() = 0;
-    virtual int __stdcall read(unsigned int type, unsigned int length, unsigned int* out, unsigned int flags) = 0;
-};
-extern "C" __declspec(dllimport) void __stdcall EnterCriticalSection(void*);
-void __cdecl _NiFree_00aa10f0(void* p);
-void* __cdecl _NiMalloc_00aa1070(unsigned int n);
-void __cdecl FUN_00ec44d0(void* p, unsigned int out, unsigned int n);
-struct Owner_e8bff0 {
-    void*& Data() { return *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 0x40); }
-    unsigned int& Capacity() { return *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x44); }
-    unsigned int& Offset() { return *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x48); }
-    unsigned int& Size() { return *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(this) + 0x4c); }
-    void* CriticalSection() { return reinterpret_cast<char*>(this) + 0x80; }
-    void* NiDX9VertexBufferManager_LockVB(Holder_e8bff0* source, unsigned int type, unsigned int length, unsigned int flags);
-};
-// @fnv 0x00e8bff0
-// src: COMMUNITY 0x00e8bff0
-void* Owner_e8bff0::NiDX9VertexBufferManager_LockVB(Holder_e8bff0* source, unsigned int type, unsigned int length, unsigned int flags) {
-    unsigned int out = 0;
-    if (source->read(type, length, &out, flags) < 0)
-        return 0;
-    EnterCriticalSection(CriticalSection());
-    Offset() = out;
-    Size() = length;
-    if (Capacity() < length) {
-        _NiFree_00aa10f0(Data());
-        Data() = _NiMalloc_00aa1070(length);
-        Capacity() = length;
-    }
-    if ((flags & 0x3000) == 0)
-        FUN_00ec44d0(Data(), out, length);
-    return Data();
-}
+// The native manager implements PC 0x00e8bff0 in fnv_native_dx9_vertex_buffers.inl.
 
 #include "fnv_asm_helpers.h"   // project x87 helpers (fnv_SinCos, fnv_FloatToInt), kept last so earlier code is unchanged
 
@@ -278,7 +223,7 @@ __declspec(noinline) void Renderer::NiDX9VertexBufferManager_GenerateVertexParam
 VertexRecord* Renderer::NiDX9VertexBufferManager_PackUntransformedVB(NiGeometryData* data, Class87d40* transform, unsigned int dirty, VertexRecord* existing, char* destination)
 {
     VertexRecord* record;
-    unsigned short count = data->GetVertexCount();
+    unsigned short count = data->GetActiveVertexCount();
     if (!count) return existing;
     NiPoint3* positions = data->m_pkVertex;
     NiPoint3* normals = data->m_pkNormal;

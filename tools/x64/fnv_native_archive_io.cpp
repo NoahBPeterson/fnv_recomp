@@ -4,6 +4,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <cstddef>
 #include <cstring>
 #include <fstream>
 #include <mutex>
@@ -28,6 +29,7 @@
 
 using FnvStartup::ArchiveListLock;
 using FnvStartup::EntryHash;
+using FnvStartup::FileEntryHash;
 LNode* DAT_011f8160 = nullptr;
 NiPointer<Archive> DAT_011f8190[2][9];
 bool DAT_011acdf8 = false;
@@ -184,54 +186,88 @@ void Archive_UpdateState_00af44f0()
 }
 }
 
-namespace fnv_00af6340 {
-// PC faster path for a caller with a lookup name and a disk-layout record.
-// Resolve the owning archive by its indexes, not by reinterpreting a record
-// pointer as a 32-bit address.
-ArchiveFile* ArchiveManager_GetFileByFileEntry(int archiveTypeIndex, BSFileEntry* record, unsigned buffer, const char* name)
+// @fnv 0x00af6540
+BSFileEntry* ArchiveManager::FindFileEntry(ARCHIVE_TYPE_INDEX type, FileNameHash& directory,
+                                           FileNameHash& file, const char* name)
+{
+    if (static_cast<unsigned>(type) >= ARCHIVE_TYPE_INDEX_COUNT)
+        return nullptr;
+    FnvStartup::BsaPath key;
+    if (name && *name && !key.Parse(name))
+        return nullptr;
+    // These are caller-supplied hashes, not a request to infer an archive
+    // type or recalculate a key from the optional collision-check path.
+    std::memcpy(&key.folder, &directory, sizeof(directory));
+    std::memcpy(&key.file, &file, sizeof(file));
+    std::lock_guard<std::mutex> lock(ArchiveListLock());
+    unsigned dir, index;
+    for (auto* node = DAT_011f8160; node; node = node->next)
+        if (node->item->HasArchiveType(type) && FindArchiveEntry(*node->item, key, dir, index))
+            return &node->item->pDirectories[dir].m_pFiles[index];
+    return nullptr;
+}
+
+namespace {
+// Look up a member by address, never by a matching filename/size/offset.
+// Only compare aligned addresses inside an actual mounted record array.
+bool LocateFileEntry(Archive& archive, const BSFileEntry* record, unsigned& dir, unsigned& index)
+{
+    const FnvStartup::ArchiveGuard lock(archive);
+    if (!archive.pDirectories)
+        return false;
+    for (dir = 0; dir < archive.GetDirectoryCount(); ++dir)
+    {
+        const auto& folder = archive.pDirectories[dir];
+        const auto first = reinterpret_cast<uintptr_t>(folder.m_pFiles);
+        const auto address = reinterpret_cast<uintptr_t>(record);
+        if (!first || address < first)
+            continue;
+        const auto delta = address - first;
+        if (delta % sizeof(BSFileEntry) == 0 && delta / sizeof(BSFileEntry) < folder.m_uiCount)
+        {
+            index = static_cast<unsigned>(delta / sizeof(BSFileEntry));
+            return true;
+        }
+    }
+    return false;
+}
+
+Archive* LocateOwner(const BSFileEntry* record, unsigned mask, unsigned& dir, unsigned& index)
 {
     if (!record)
         return nullptr;
-    if (name && *name)
-    {
-        unsigned dir, file;
-        const auto archive = GetArchiveMatch(name, FnvStartup::BsaAutoType, dir, file);
-        return archive ? archive->OpenFile(dir, file, buffer, name) : nullptr;
-    }
-    if (archiveTypeIndex < 0 || archiveTypeIndex >= 9)
-        return nullptr;
-    const auto hash = FnvStartup::BsaHashWords(
-        (unsigned(record->cFirst) << 24) | (unsigned(record->cLength) << 16) |
-        (unsigned(record->cSecondToLast) << 8) | record->cLast, record->uiCRC);
-    NiPointer<Archive> result;
-    std::string path;
-    {
-        const std::lock_guard<std::mutex> guard(ArchiveListLock());
-        for (auto* node = DAT_011f8160; node && !result; node = node->next)
+    for (int pass = 0; pass < (mask == 0xffff ? 1 : 2); ++pass)
+        for (auto* node = DAT_011f8160; node; node = node->next)
         {
-            auto& archive = *node->item;
-            const FnvStartup::ArchiveGuard lock(archive);
-            if (!archive.pDirectories ||
-                !archive.m_ppuiFileNameOffsets || !archive.m_pFileNames ||
-                !archive.m_puiDirectoryNameOffsets || !archive.m_pDirectoryNames)
-                continue;
-            for (unsigned d = 0; d < archive.GetDirectoryCount(); ++d)
-            {
-                const auto& folder = archive.pDirectories[d];
-                const auto i = FnvStartup::BsaFindHash(folder.m_pFiles, folder.m_uiCount, hash, EntryHash);
-                if (i == folder.m_uiCount || folder.m_pFiles[i].m_uiFileOffset != record->iOffset ||
-                    folder.m_pFiles[i].m_uiCount != record->iSize)
-                    continue;
-                path = archive.m_pDirectoryNames + archive.m_puiDirectoryNameOffsets[d];
-                if (!path.empty())
-                    path += '\\';
-                path += archive.m_pFileNames + archive.m_ppuiFileNameOffsets[d][i];
-                result = &archive;
-                break;
-            }
+            auto* owner = node->item;
+            const bool matches = mask == 0xffff || owner->HasArchiveTypeFlags(mask);
+            if (matches == (pass == 0) && LocateFileEntry(*owner, record, dir, index))
+                return owner;
         }
+    return nullptr;
+}
+}
+
+// @fnv 0x00af6910
+Archive* ArchiveManager::FindArchiveForFileEntry(BSFileEntry* record, ARCHIVE_TYPE type)
+{
+    std::lock_guard<std::mutex> lock(ArchiveListLock());
+    unsigned dir, index;
+    return LocateOwner(record, type, dir, index);
+}
+
+namespace fnv_00af6340 {
+// PC 00af6340 locates the archive by entry identity. The optional name
+// describes the stream; it is not a second search key.
+ArchiveFile* ArchiveManager_GetFileByFileEntry(int, BSFileEntry* record, unsigned buffer, const char* name)
+{
+    NiPointer<Archive> owner;
+    unsigned dir, file;
+    {
+        std::lock_guard<std::mutex> lock(ArchiveListLock());
+        owner = LocateOwner(record, 0xffff, dir, file);
     }
-    return result ? OpenArchiveRecord(*result, record->iSize, record->iOffset, buffer, path.c_str()) : nullptr;
+    return owner ? owner->OpenFile(dir, file, buffer, name) : nullptr;
 }
 }
 
@@ -240,8 +276,7 @@ BSFile* FnvStartup::OpenQueuedArchiveFile(int type, BSFileEntry* entry, unsigned
     return fnv_00af6340::ArchiveManager_GetFileByFileEntry(type, entry, size, nullptr);
 }
 
-// A task can outlive a world reset. The disk-format entry is 16 bytes on
-// both targets; ArchiveEntry itself also represents folders with pointers.
+// A task can outlive a world reset. This snapshot is not a palette key.
 bool FnvStartup::CopyArchiveEntry(const char* path, unsigned type, BSFileEntry& out, unsigned char& index)
 {
     unsigned dir, file;
@@ -249,15 +284,7 @@ bool FnvStartup::CopyArchiveEntry(const char* path, unsigned type, BSFileEntry& 
     if (!owner)
         return false;
     const ArchiveGuard guard(*owner);
-    const auto& record = owner->pDirectories[dir].m_pFiles[file];
-    const auto hash = EntryHash(record);
-    out.cLast = static_cast<unsigned char>(hash);
-    out.cSecondToLast = static_cast<unsigned char>(hash >> 8);
-    out.cLength = static_cast<unsigned char>(hash >> 16);
-    out.cFirst = static_cast<unsigned char>(hash >> 24);
-    out.uiCRC = static_cast<unsigned>(hash >> 32);
-    out.iOffset = record.m_uiFileOffset;
-    out.iSize = record.m_uiCount;
+    out = owner->pDirectories[dir].m_pFiles[file];
     index = static_cast<unsigned char>(4 + owner->m_uiID);
     return true;
 }

@@ -5,6 +5,9 @@
 #include "../../include/NiCullingProcess.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiNode.h"
+#include "../../include/NiUpdateData.h"
+#include "../../include/NiTimeController.h"
+#include "../../include/NiSceneTypes.h"
 #include "../../include/BSTreeNode.h"
 #include "../../include/NiAlphaProperty.h"
 #include "../../include/Bound.h"
@@ -86,9 +89,6 @@ typedef char NiAlphaPropertySizeCheck[sizeof(NiAlphaProperty) == 0x1C ? 1 : -1];
 extern ImageSpaceManager* DAT_011f91ac;
 
 // Keep the original inline bodies with the shared class declarations.
-inline NiAlphaProperty::NiAlphaProperty() : m_uFlags(0xEC), m_ucAlphaTestRef(0)
-{}
-
 inline void NiObjectNET::DecRefCount()
 {
     if (!InterlockedDecrement((volatile long*)&m_uiRefCount))
@@ -337,85 +337,30 @@ void __cdecl BSFadeNode_KillSDM()
     BSFadeNode::ms_pFadeNodeAnimationName = 0;
 }
 
-extern int DAT_011f36ac;
-
 bool __cdecl HasActiveRB(void* apScene);
-
-struct FUN_00b4ea20_child
-{
-    unsigned char unk00[0xc];
-    void Apply(void* arg);
-};
-
-struct FUN_00b4ea20_mid
-{
-    unsigned char unk00[0xc];
-    FUN_00b4ea20_child* m_pChildObject;
-};
-
-struct FUN_00b4ea20_holder
-{
-    FUN_00b4ea20_mid* m_pMid;
-};
-
-class FUN_00b4ea20_cls
-{
-  public:
-    unsigned char unk00[0xa0];
-    FUN_00b4ea20_holder* m_pHolder;
-    unsigned char unkA4[2];
-    unsigned short m_uA6;
-    unsigned char unkA8[0x18];
-    float m_fC0;
-    void Tail(float* UpdateData, int uFlags);
-    void BSFadeNode_UpdateSelectedDownwardPass(float* UpdateData, int uFlags);
-};
 
 // @fnv 0x00b4ea20
 // src: XBOX_PDB 0x00b4ea20
 // pdb: BSFadeNode::UpdateSelectedDownwardPass | BSFadeNode.obj | retail, upstream name already matches, high
 // pdb params: UpdateData, uFlags
 // pdb locals: btestFrustum, pchild, pmanager, pcont
-void FUN_00b4ea20_cls::BSFadeNode_UpdateSelectedDownwardPass(float* UpdateData, int uFlags)
+void BSFadeNode::UpdateSelectedChildren(NiUpdateData& data, unsigned flags)
 {
-    if (DAT_011ad7b4 == 0)
+    if (!DAT_011ad7b4)
     {
-        m_fC0 = *UpdateData;
-        if (*UpdateData > 0.0f)
+        fTimeSinceUpdate = data.fTime;
+        if (data.fTime > 0.0f && !HasActiveRB(this) && m_kChildren.m_usSize)
         {
-            bool notSet = (HasActiveRB(this) == false);
-            if (notSet)
-            {
-                if (m_uA6 > 0 && notSet)
-                {
-                    FUN_00b4ea20_mid* pMid = m_pHolder->m_pMid;
-                    if (pMid != 0)
-                    {
-                        FUN_00b4ea20_child* pChild = pMid->m_pChildObject;
-                        if (pChild != 0)
-                        {
-                            pChild->Apply(&DAT_011f36ac);
-                        }
-                    }
-                }
-            }
+            // The PC checks only the first child's first controller and discards the cast result.
+            NiAVObject* child = m_kChildren.m_pBase[0].m_pObject;
+            if (child && child->m_spControllers)
+                child->m_spControllers->DynamicCast(&DAT_011f36ac);
         }
     }
-    Tail(UpdateData, uFlags);
+    NiNode::UpdateSelectedDownwardPass(data, flags);
 }
 
 #include "bsfadenode_viewer.inl"
-
-void FUN_00a5dd70();
-
-// @fnv 0x00b4ded0
-// src: XBOX_PDB 0x00b4ded0
-// pdb: BSFadeNode::UpdateDownwardPass | BSFadeNode.obj | debug, upstream name already matches, high
-// pdb params: arUpdateData, aiFlags
-void BSFadeNode_UpdateDownwardPass()
-{
-    FUN_00a5dd70();
-}
 
 void NiNode_LoadBinary();
 // @fnv 0x00b4dee0
@@ -427,21 +372,7 @@ void BSFadeNode_LoadBinary()
     NiNode_LoadBinary();
 }
 
-struct Cls00b4df20
-{
-    bool NiNode_IsEqual(Cls00b4df20* other);
-    bool BSFadeNode_IsEqual(Cls00b4df20* apObject);
-};
-
-// @fnv 0x00b4df20
-// src: XBOX_PDB 0x00b4df20
-// pdb: BSFadeNode::IsEqual | BSFadeNode.obj | debug, upstream name already matches, high
-// pdb params: apObject
-// pdb locals: bres
-bool Cls00b4df20::BSFadeNode_IsEqual(Cls00b4df20* apObject)
-{
-    return NiNode_IsEqual(apObject);
-}
+// 00b4df20 forwards to NiNode::IsEqual; defined with the native fade node.
 
 struct Fade
 {
@@ -566,7 +497,7 @@ bool Fade::BSFadeNode_CheckFadeRadius(Fade* apCamera, int abNoFade)
         if (mult > 0.0f)
         {
             scale /= mult;
-            float dist = vDelta.FUN_00457990();
+            float dist = vDelta.ComputeMagnitude();
             if (dist < 0.0f)
                 dist = 0.0f;
             dist *= scale;
@@ -629,14 +560,24 @@ bool FUN_00b4e030_shell::IsWithinFadeDistance(NiCamera* apCamera, float afDistMu
     return true;
 }
 
-// This is a borrowed read. The matched renderer names its smart-pointer
-// storage as bytes; the native renderer stores a pointer in the same slot.
+FNV_NI_LAYOUT_CHECK(NiRenderer_accum_offset, offsetof(NiRenderer, m_spAccum), 0x8, 0x10);
+
 NiAccumulator* NiRenderer::GetAccumulator() const
 {
-    NiAccumulator* accumulator;
-    static_assert(sizeof(accumulator) == sizeof(m_spAccum), "renderer accumulator slot");
-    std::memcpy(&accumulator, &m_spAccum, sizeof(accumulator));
-    return accumulator;
+    return m_spAccum;
+}
+
+// PC 004dc540 is folded with unrelated smart-pointer field assignments.
+// This receiver is the renderer, not a texture map or menu node.
+void NiRenderer::SetAccumulator(NiAccumulator* accumulator)
+{
+    if (m_spAccum == accumulator)
+        return;
+    if (m_spAccum)
+        m_spAccum->DecRefCount();
+    m_spAccum = accumulator;
+    if (m_spAccum)
+        m_spAccum->IncRefCount();
 }
 
 namespace fnv_00b4e490 {

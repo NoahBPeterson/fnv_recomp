@@ -2,6 +2,8 @@
 #include <string.h>
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/NiBinaryStream.h"
 #include "../../../../include/NiBlendInterpolator.h"
@@ -207,12 +209,11 @@ void __fastcall NiMultiTargetTransformController_GuaranteeTimeRange(NiMultiTarge
         self->m_pkBlendInterpolators[us].SetActiveTimeRange(afValueA, afValueB);
 }
 
-extern int DAT_011f36bc;
 // @fnv 0x00a2fbd0
 // src: COMMUNITY 0x00a2fbd0
-int* __cdecl NiMultiTargetTransformController_GetRTTI()
+const NiRTTI* NiMultiTargetTransformController::GetRTTI() const
 {
-    return &DAT_011f36bc;
+    return &NiControllerTypes::MultiTargetTransform;
 }
 
 // @fnv 0x00a30240
@@ -454,9 +455,6 @@ struct FUN_00a304b0_arr
     void FUN_0096ae90(unsigned int uiIndex, void** ppItem);
 };
 
-void* __cdecl NiViewerStrings_NiGetViewerString_Title(int);
-void* __cdecl NiGetViewerString_00a7d490(const char*, unsigned short);
-extern int DAT_011f36bc;
 
 void __fastcall WriteManagerControlledFlag(NiMultiTargetTransformController*, int, FUN_00a304b0_arr*);
 
@@ -466,7 +464,7 @@ void __fastcall WriteManagerControlledFlag(NiMultiTargetTransformController*, in
 void __fastcall GetMultiTargetViewerStrings(NiMultiTargetTransformController* self, int, FUN_00a304b0_arr* pArr)
 {
     reinterpret_cast<void (__thiscall*)(NiMultiTargetTransformController*, FUN_00a304b0_arr*)>(&WriteManagerControlledFlag)(self, pArr);
-    void* pItem = NiViewerStrings_NiGetViewerString_Title(DAT_011f36bc);
+    void* pItem = NiViewerStrings_NiGetViewerString_Title(NiControllerTypes::MultiTargetTransform.m_pcName);
     unsigned int usIndex = pArr->m_usElementCount;
     if (usIndex >= pArr->m_usCapacity)
     {

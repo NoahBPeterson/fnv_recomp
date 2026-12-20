@@ -242,7 +242,7 @@ bool BSFaceGenModel::LoadModelMesh(const char* apEGMFilename, const char* apNIFF
                     ((NiTriBasedGeom*)((const NiPointer<NiAVObject>&)pMeshData->m_pRenderedNodeEntry).operator->())
                         ->SetSortObject(true);
                 }
-                root->UpdateSceneObject();
+                root->NiAVObject::UpdateProperties();
                 NiUpdateData update(0.0f, false, false);
                 root->Update(update);
             }

@@ -34,6 +34,7 @@ public:
 
     using NiStream::BSStream_Load;
     virtual bool BSStream_Load(const char* apFileName);
+    void LoadShaderTextures(const char* name);
 
     unsigned int NiStream_GetObjectCount();
     NiNode* NiStream_GetObjectAt(unsigned int i);

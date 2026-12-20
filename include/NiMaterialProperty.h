@@ -6,6 +6,11 @@
 class NiMaterialProperty : public NiProperty
 {
   public:
+    enum NiProperty::Type GetType() const override { return MATERIAL; }
+    static NiPointer<NiMaterialProperty> ms_pDefaultProperty;
+    static void SetDefault(NiMaterialProperty* property);
+    static NiMaterialProperty* GetDefault();
+
     NiMaterialProperty();
     virtual void LoadBinary(NiStream& stream);
 
@@ -21,5 +26,5 @@ class NiMaterialProperty : public NiProperty
     int m_fAlpha; // src: XBOX_RETAIL_PDB +0x3c (old: unk3c)
     int m_fEmitMult; // src: XBOX_RETAIL_PDB +0x40 (old: unk40)
     int m_uiRevID; // src: XBOX_RETAIL_PDB +0x44 (old: unk44)
-    int m_pvRendererData; // src: XBOX_RETAIL_PDB +0x48 (old: unk48)
+    void* m_pvRendererData; // src: XBOX_RETAIL_PDB +0x48 (old: unk48)
 };

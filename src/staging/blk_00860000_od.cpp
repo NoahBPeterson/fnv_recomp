@@ -1,3 +1,4 @@
+#include "../../include/ImageSpaceBlurTable.h"
 #define FNV64_HKVECTOR4_PACKET_BODIES
 #define FNV64_HKVECTOR4_OWN_CONVERSION
 #define FNV64_HKVECTOR4_OWN_SETADD4_consthkVector4_consthkVector4
@@ -5,6 +6,7 @@
 #define FNV64_HKVECTOR4_OWN_ADD4_consthkVector4
 #define FNV64_HKVECTOR4_OWN_MUL4_consthkVector4
 #include "../../include/ImageSpaceTexture.h"
+#include "../../include/BSTexturePalette.h"
 #include "../../include/NiTArray.h"
 
 // src/staging/blk_00860000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit
@@ -1272,13 +1274,12 @@ void* GlobalObject_00877f10::FUN_00877f90(unsigned int flags)
     return this;
 }
 
-extern int DAT_011a95fc;
 
 // @fnv 0x008781e0
 // src: COMMUNITY 0x008781e0
 void BSTexturePalette_SetMaxTexturesToPurge(int value)
 {
-    DAT_011a95fc = value;
+    BSTexturePalette_MaxTexturesToPurge = value;
 }
 
 struct FUN_00878f20_shell
@@ -2999,8 +3000,6 @@ int __cdecl MessageHandler_GetWarningContext()
 }
 
 extern unsigned char g_011f941e;
-extern float g_011adbcc;
-extern float g_011adbd0;
 
 
 extern Setting g_011cf8a4;
@@ -3033,8 +3032,8 @@ void TESMain_ImagespaceInit()
     float value;
     if (g_011f941e != 0)
     {
-        g_011adbcc = Sample_0086c120();
-        g_011adbd0 = Sample_0086c130();
+        g_imageSpaceBlurTable.shaderToneA = Sample_0086c120();
+        g_imageSpaceBlurTable.shaderToneB = Sample_0086c130();
         SkyShader_SetSunBrightness(Sample_0086c100());
         SkyShader_SetSkyBrightness(Sample_0086c110());
     }
@@ -3042,8 +3041,8 @@ void TESMain_ImagespaceInit()
     {
         SkyShader_SetSunBrightness(Sample_0086c0c0());
         SkyShader_SetSkyBrightness(Sample_0086c0d0());
-        g_011adbcc = Sample_0086c0e0();
-        g_011adbd0 = Sample_0086c0f0();
+        g_imageSpaceBlurTable.shaderToneA = Sample_0086c0e0();
+        g_imageSpaceBlurTable.shaderToneB = Sample_0086c0f0();
     }
     value = *g_011cf8a4.Setting_Float_00403e20();
     Factory_004e3270(12, value)->Next()->Run();
@@ -3567,13 +3566,12 @@ void FUN_00878080_Class::MemoryLevelManager_CheckMemoryLevel(int abInIdle)
     control.BSCriticalSection_Unlock();
 }
 
-extern int DAT_011a95fc;
 
 // @fnv 0x008781f0
 // src: COMMUNITY 0x008781f0
 int __cdecl BSTexturePalette_GetMaxTexturesToPurge()
 {
-    return DAT_011a95fc;
+    return BSTexturePalette_MaxTexturesToPurge;
 }
 
 // Claim: CallSubCallee (22 bytes, /MT /Od /Oy- /GS /EHsc /Gy)
@@ -4100,16 +4098,16 @@ FUN_0086c160::FUN_0086c160(int aiArg1, int aiArg2)
     b6 = false;
     b7 = false;
     DAT_011dec64.FUN_0066b0d0(0);
-    acc88.FUN_0066b0d0(new BSShaderAccumulator(99, 1, 759));
-    acc8c.FUN_0066b0d0(new BSShaderAccumulator(99, 1, 759));
+    acc88.FUN_0066b0d0(new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759));
+    acc8c.FUN_0066b0d0(new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759));
     acc8c.Modelloader_GetReferencedThis()->FUN_004a1040(12);
     acc8c.Modelloader_GetReferencedThis()->MobileObject_SetSoundCallBackSuccess(true);
-    acc90.FUN_0066b0d0(new BSShaderAccumulator(99, 1, 759));
+    acc90.FUN_0066b0d0(new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759));
     acc90.Modelloader_GetReferencedThis()->FUN_004a1040(12);
     acc90.Modelloader_GetReferencedThis()->MobileObject_SetSoundCallBackSuccess(true);
-    acc94.FUN_0066b0d0(new BSShaderAccumulator(100, 1, 4));
+    acc94.FUN_0066b0d0(new BSShaderAccumulator(BSShaderManager::BRCM_NO_GROUPS, 1, 4));
     acc94.Modelloader_GetReferencedThis()->FUN_004a1040(13);
-    acc98.FUN_0066b0d0(new BSShaderAccumulator(99, 1, 759));
+    acc98.FUN_0066b0d0(new BSShaderAccumulator(BSShaderManager::BRCM_NORMAL, 1, 759));
     flag9c = false;
     acca0.FUN_0066b0d0(new FUN_00a712f0);
     if (*DAT_011c3ea4.Setting_Int() > 1)
@@ -6903,7 +6901,6 @@ extern void* DAT_011c3f2c;
 
 void __cdecl FalloutRadio_DisableNPCRadio(void*);
 void __cdecl ActorCause_ClearActor(void*);
-void* __cdecl BSShaderManager_GetAccumulator();
 
 struct H
 {
@@ -6938,8 +6935,6 @@ struct H
     void FUN_00822a80();
     void UpdateState_008153b0();
     void FUN_0092ec40();
-    void* GetHavokWorldObjectCountInSceneGraph_0084e3a0();
-    void RemoveEntry(void*);
     int FUN_0045cd60();
     void Actor_UnloadPermanentMagic();
     void Actor_CheckSummonedActor();
@@ -6964,7 +6959,7 @@ struct A0
     virtual void a0();
     void* unk04;
     void* unk08;
-    void* unk0C;
+    unsigned int iFormID;
     void* unk10;
     void* unk14;
 };
@@ -7139,11 +7134,8 @@ FUN_0087dcb0::~FUN_0087dcb0()
                 {
                     if (((H*)m_68)->FUN_0045cd60() == 1 || ((H*)m_68)->FUN_0045cd60() == 0)
                     {
-                        void* p = BSShaderManager_GetAccumulator();
-                        if (p)
-                        {
-                            ((H*)p)->RemoveEntry(((H*)this)->GetHavokWorldObjectCountInSceneGraph_0084e3a0());
-                        }
+                        if (auto* accumulator = BSShaderManager::GetAccumulator())
+                            accumulator->RemoveBoundVolume(iFormID);
                         ((H*)this)->Actor_UnloadPermanentMagic();
                     }
                     ((H*)this)->Actor_CheckSummonedActor();

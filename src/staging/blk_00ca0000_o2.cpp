@@ -80,6 +80,7 @@ public:
 };
 #include "../../include/LandTextureParameters.h"
 #include "../../include/NiRTTI.h"
+#include "../../include/NiControllerTypes.h"
 #include "../../include/hkMemoryRouter.h"
 #include "../../include/hkMemoryAllocator.h"
 #include "../../include/hkMemoryRouter.h"
@@ -10593,12 +10594,11 @@ void FUN_00cb89c0_cls::AppendGlobalReference(SArr046* pArray)
 }
 
 struct CpuOpaque;
-extern CpuOpaque DAT_012683f4;
 // @fnv 0x00cb9250
 // src: COMMUNITY 0x00cb9250
-CpuOpaque* __cdecl bhkForceController_GetRTTI()
+const NiRTTI* __cdecl bhkForceController_GetRTTI()
 {
-    return &DAT_012683f4;
+    return &NiControllerTypes::Force;
 }
 
 void __cdecl FUN_00a7b3d0();

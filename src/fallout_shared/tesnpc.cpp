@@ -17,6 +17,9 @@
 #include "../../include/TESPackage.h"
 #include "../../include/NiGeometry.h"
 #include "../../include/NiSkinInstance.h"
+#include "../../include/NiSkinData.h"
+#include "../../include/NiSkinPartition.h"
+#include "../../include/NiGeometryData.h"
 #include "../../include/NiTriBasedGeom.h"
 #include "../../include/TESObject.h"
 #include "../../include/BGSDestructibleObjectForm.h"
@@ -1086,14 +1089,14 @@ void TESNPC::AttachHeadParts(TESObjectREFR* apRef, NiNode* apNode)
     context.wornItem = context.inventory->GetInventoryEntryData(0, false);
     if (context.wornItem)
     {
-        context.biped->FUN_00450f90(true);
-        context.skinned->FUN_00450f90(true);
+        context.biped->SetAppCulled(true);
+        context.skinned->SetAppCulled(true);
         delete context.wornItem;
         context.wornItem = 0;
         return;
     }
-    context.biped->FUN_00450f90(false);
-    context.skinned->FUN_00450f90(false);
+    context.biped->SetAppCulled(false);
+    context.skinned->SetAppCulled(false);
     context.hair = SceneObjectLookup::GetObjectByName(apNode, TESRace_GetHeadPartNodeName(true));
     {
         char hairName[32];
@@ -1121,14 +1124,14 @@ void TESNPC::AttachHeadParts(TESObjectREFR* apRef, NiNode* apNode)
             }
         }
         if (context.hair)
-            context.hair->FUN_00450f90(bHairHidden);
+            context.hair->SetAppCulled(bHairHidden);
         for (int i = 0; i < 2; ++i)
             if (hair[i])
             {
                 if (i == 0)
-                    hair[i]->FUN_00450f90(bHairHidden);
+                    hair[i]->SetAppCulled(bHairHidden);
                 else
-                    hair[i]->FUN_00450f90(bHatVisible);
+                    hair[i]->SetAppCulled(bHatVisible);
             }
     }
 }
@@ -1457,10 +1460,10 @@ void TESNPCSceneUpdates::TESNPC_ReplaceRefModel(TESObjectREFR* apRef)
         ((BA_00605d70*)pbiped)->BipedAnim_LoadBipedParts(0);
         if (pobj)
         {
-            pobj->UpdateSceneObject();
+            pobj->NiAVObject::UpdateProperties();
             ((VN_00605d70*)pobj)->v47();
             NiUpdateData UpdateData(0.0f, false, false);
-            reinterpret_cast<NiNode*>(pobj)->Update(static_cast<const NiUpdateData&>(UpdateData));
+            reinterpret_cast<NiNode*>(pobj)->Update(UpdateData);
         }
         iPasses--;
     }
@@ -5366,14 +5369,6 @@ struct FaceCloneProcess
     FaceCloneProcess(float);
     ~FaceCloneProcess();
 };
-struct FaceGeometryData
-{
-    void FUN_00a5d510(NiPointer<NiAVObject>&);
-};
-struct FaceSkinData
-{
-    unsigned int FUN_008041a0();
-};
 struct FaceExtraModel
 {
     NiSkinInstance* BSFaceGenModel_GetSkinInstance();
@@ -5428,7 +5423,7 @@ struct FaceObject
     virtual void slot010();
     virtual void slot014();
     virtual void slot018();
-    virtual FaceObject* IsTriBasedGeom();
+    virtual NiTriBasedGeom* IsTriBasedGeom();
     virtual void slot020();
     virtual void slot024();
     virtual void slot028();
@@ -5558,8 +5553,6 @@ struct FaceObject
     FaceObject* GetAt(unsigned int);
     unsigned int FUN_00726070();
     FaceObject* FUN_00a5d2c0(FaceCloneProcess&);
-    FaceGeometryData* NiGeometry_GetModelData();
-    NiSkinInstance* NiGeometry_GetSkinInstance();
     FaceObject* BSFaceGenAnimationData_CreateCopyBS();
     void NiAVObject_SetTranslate(const NiPoint3&);
     void SetRotate_0043fa80(const void*);
@@ -5727,7 +5720,7 @@ struct HeadNPC : TESNPC
 // pdb locals: spTempObject, ppal, pobjTemp, pHeadNode, matrot, pnodeBase, ptmpPal, UpdateData, spskinpart, pfaceBiped, panimdata, spdata, pobjTemp2, pfaceSkinned, ichild, pgeom, ichildcount, cloneData, pextraModel, pskinModel, pskinNew, pbones, ibonecount, ibone ...
 void HeadNPC::TESNPC_LinearFaceGenHeadLoad(TESObjectREFR* ref, NiPointer<BipedAnim>* apBipedAnim)
 {
-    NiPointer<NiAVObject> copiedData(0);
+    NiPointer<NiObject> copiedData(nullptr);
     if (FUN_00651b30() && (BipedAnim*)*apBipedAnim && BSFaceGenManager_GetUseFaceGenHeads() &&
         (ref != (TESObjectREFR*)DAT_011dea3c || !((HeadPlayerCheck*)DAT_011dea3c)->PlayerCharacter_Is1stPersonBiped(apBipedAnim)))
     {
@@ -5748,12 +5741,12 @@ void HeadNPC::TESNPC_LinearFaceGenHeadLoad(TESObjectREFR* ref, NiPointer<BipedAn
                 FaceObject* node9 = 0;
                 FaceObject* bipedNodeVal = 0;
                 FaceObject* nodeB = 0;
-                NiPointer<NiAVObject> bipedNode_2(0);
-                NiPointer<NiAVObject> aBipedNode(0);
+                NiPointer<NiObject> modelCopy(nullptr);
+                NiPointer<NiObject> partitionCopy(nullptr);
                 unsigned int count_2;
                 unsigned int index4;
                 FaceObject* node7_2;
-                FaceObject* aNode5;
+                NiTriBasedGeom* aNode5;
                 if ((BSFaceGenNiNode*)m_pkPrimaryFaceGenNode)
                 {
                     if ((BSFaceGenNiNode*)m_pkSecondaryFaceGenNode &&
@@ -5771,10 +5764,10 @@ void HeadNPC::TESNPC_LinearFaceGenHeadLoad(TESObjectREFR* ref, NiPointer<BipedAn
                         aNode5 = node7_2 ? node7_2->IsTriBasedGeom() : 0;
                         if (aNode5 && ((FacePointerCompare*)&m_pkPrimaryFaceGenNode)->FUN_0052aa80(node9))
                         {
-                            aNode5->NiGeometry_GetModelData()->FUN_00a5d510(copiedData);
-                            bipedNode_2 = (NiAVObject*)copiedData;
-                            if ((NiAVObject*)bipedNode_2)
-                                aNode5->SetGeometryData((NiAVObject*)bipedNode_2);
+                            aNode5->NiGeometry_GetModelData()->ResolveObjectPointer(copiedData);
+                            modelCopy = copiedData;
+                            if (modelCopy.m_pObject)
+                                aNode5->ReplaceModelData(static_cast<NiGeometryData*>(modelCopy.m_pObject));
                         }
                     }
                     if (((FacePointerCompare*)&m_pkPrimaryFaceGenNode)->FUN_0052aa80(node9))
@@ -5802,22 +5795,22 @@ void HeadNPC::TESNPC_LinearFaceGenHeadLoad(TESObjectREFR* ref, NiPointer<BipedAn
                         {
                             if (((FacePointerCompare*)&m_pkSecondaryFaceGenNode)->FUN_0052aa80(bipedNodeVal))
                             {
-                                aNode5->NiGeometry_GetModelData()->FUN_00a5d510(copiedData);
-                                bipedNode_2 = (NiAVObject*)copiedData;
-                                if ((NiAVObject*)bipedNode_2)
-                                    aNode5->SetGeometryData((NiAVObject*)bipedNode_2);
+                                aNode5->NiGeometry_GetModelData()->ResolveObjectPointer(copiedData);
+                                modelCopy = copiedData;
+                                if (modelCopy.m_pObject)
+                                    aNode5->ReplaceModelData(static_cast<NiGeometryData*>(modelCopy.m_pObject));
                             }
-                            if (aNode5->NiGeometry_GetSkinInstance() && aNode5->NiGeometry_GetSkinInstance()->GetControllers())
+                            if (aNode5->GetSkinInstance() && aNode5->GetSkinInstance()->GetSkinPartition())
                             {
                                 FaceExtraData* extra = (FaceExtraData*)BSFaceGenManager_GetFaceGenModelExtraData((NiTriBasedGeom*)aNode5);
                                 if (extra && extra->GetModelFilePath() && extra->GetModelFilePath()->BSFaceGenModel_GetSkinInstance())
                                 {
-                                    NiSkinInstance* l = extra->GetModelFilePath()->BSFaceGenModel_GetSkinInstance();
-                                    NiSkinInstance* k = aNode5->NiGeometry_GetSkinInstance();
-                                    FaceObject** ba = l->FUN_00825c00();
-                                    unsigned int b = reinterpret_cast<FaceSkinData*>(l->GetSkinData())->FUN_008041a0();
-                                    for (unsigned int j = 0; j < b; j++)
-                                        k->SetBone(j, ba[j]);
+                                    auto* source = extra->GetModelFilePath()->BSFaceGenModel_GetSkinInstance();
+                                    auto* destination = aNode5->GetSkinInstance();
+                                    auto* bones = source->GetBones();
+                                    const unsigned count = source->GetSkinData()->GetBoneCount();
+                                    for (unsigned j = 0; j < count; ++j)
+                                        destination->SetBone(j, static_cast<NiAVObject*>(bones[j]));
                                 }
                                 else
                                 {
@@ -5825,10 +5818,10 @@ void HeadNPC::TESNPC_LinearFaceGenHeadLoad(TESObjectREFR* ref, NiPointer<BipedAn
                                         "MODELS: Could not correctly handle skinning for duplicate NPC \"%s\" (%08X).",
                                         GetName(), GetFormID());
                                 }
-                                ((FaceGeometryData*)aNode5->NiGeometry_GetSkinInstance()->GetControllers())->FUN_00a5d510(copiedData);
-                                aBipedNode = (NiAVObject*)copiedData;
-                                if ((NiAVObject*)aBipedNode)
-                                    aNode5->NiGeometry_GetSkinInstance()->BSMultiBound_SetShape((NiSkinInstance*)(NiAVObject*)aBipedNode);
+                                aNode5->GetSkinInstance()->GetSkinPartition()->ResolveObjectPointer(copiedData);
+                                partitionCopy = copiedData;
+                                if (partitionCopy.m_pObject)
+                                    aNode5->GetSkinInstance()->SetSkinPartition(static_cast<NiSkinPartition*>(partitionCopy.m_pObject));
                             }
                         }
                     }
@@ -6636,7 +6629,7 @@ void TESNPC::AttachHead(TESObjectREFR* apRef, BipedAnim* apBipedAnim, BSFaceGenN
 
         this->m_pkPrimaryFaceGenNode = apOutNodeBiped;
         this->m_pkSecondaryFaceGenNode = apOutNodeSkinned;
-        a->UpdateSceneObject();
+        a->NiAVObject::UpdateProperties();
         NiUpdateData updateData(0.0f, false, false);
         a->Update(updateData);
     }

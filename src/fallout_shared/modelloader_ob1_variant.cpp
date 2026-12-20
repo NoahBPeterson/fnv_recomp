@@ -1,3 +1,8 @@
+#include "../../include/NiObject.h"
+#include "../../include/NiTexturingProperty.h"
+#include "../../include/NiRTTI.h"
+#include "../../include/NiSceneTypes.h"
+#include "../../include/NiStream.h"
 
 // src/fallout_shared/modelloader_ob1_variant.cpp - flag-variant unit created 2026-10-25 by flag_proofs.py: contributor code for these functions matched byte for
 // byte only under /MT /Od /Oy- /GS /EHsc /Gy /Ob1 (unit src/fallout_shared/modelloader.cpp lists /MT /Od /Oy- /GS /EHsc /Gy). Declarations copied from that unit's skeleton; move the functions
@@ -120,13 +125,6 @@ Fg_aaed70_Mat Fg_aaed70_Mat::ProcessEntries_00aaed70(const Fg_aaed70_Mat& m) con
     return ret;
 }
 
-struct RttiX
-{
-    const char* m_pcName;
-    const RttiX* m_pkBase;
-};
-extern RttiX DAT_011f4280;
-extern RttiX NiTexturingProperty_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f49a4 (old: DAT_011f49a4/g_011f49a4/g_kTexturingPropertyRTTI)
 struct ObjX;
 struct MapX
 {
@@ -138,7 +136,7 @@ struct ObjX
 {
     virtual void v0();
     virtual void v1();
-    virtual const RttiX* GetRTTI();
+    virtual const NiRTTI* GetRTTI();
     virtual ObjX* GetChildHolder();
     int m4;
     void* m8;
@@ -148,15 +146,14 @@ struct ObjX
         int aiPad[10];
         return p;
     }
-    bool NiObject_IsKindOf_006532c0(const RttiX* pk);
-    bool IsKindOfX(const RttiX* pk)
+    bool IsKindOfX(const NiRTTI* pk)
     {
-        const RttiX* r = GetRTTI();
+        const NiRTTI* r = GetRTTI();
         while (r)
         {
             if (r == pk)
                 return true;
-            r = r->m_pkBase;
+            r = r->m_pkBaseRTTI;
         }
         return false;
     }
@@ -262,7 +259,7 @@ void WalkX::BSStream_ObjectRefRec(ObjX* apObject, unsigned int aiLevels)
             if (!apObject)
                 pkNode = 0;
             else
-                pkNode = (NodeX*)(apObject->NiObject_IsKindOf_006532c0(&DAT_011f4280) ? apObject : 0);
+                pkNode = (NodeX*)(reinterpret_cast<const NiObject*>(apObject)->IsKindOfType(&FnvStartup::NiAVObjectRTTI) ? apObject : 0);
             if (pkNode)
             {
                 if (aiLevels & 4)
@@ -296,7 +293,7 @@ void WalkX::BSStream_ObjectRefRec(ObjX* apObject, unsigned int aiLevels)
                 if (!apObject)
                     pkExtra = 0;
                 else
-                    pkExtra = (ExtraX*)(apObject->IsKindOfX(&NiTexturingProperty_ms_RTTI) ? apObject : 0);
+                    pkExtra = (ExtraX*)(apObject->IsKindOfX(&NiTexturingProperty::ms_RTTI) ? apObject : 0);
                 if (pkExtra)
                 {
                     ObjX* pkChild = pkExtra->GetFirst(0);
@@ -308,7 +305,6 @@ void WalkX::BSStream_ObjectRefRec(ObjX* apObject, unsigned int aiLevels)
     }
 }
 
-extern unsigned char DAT_011f4304[];
 struct StreamRTTI
 {
     const char* name;
@@ -352,17 +348,6 @@ struct StreamObject
     virtual void pass27(class TargetStream*);
     int refCount;
     unsigned int name;
-    bool IsKindOfType(const StreamRTTI* target)
-    {
-        StreamRTTI* type = GetRTTI();
-        while (type)
-        {
-            if (type == target)
-                return true;
-            type = type->GetBaseRTTI();
-        }
-        return false;
-    }
 };
 struct TargetStream
 {
@@ -759,9 +744,7 @@ struct TargetStream
     void FUN_00a644f0();
     bool LoadRTTIAndObjects();
     void LoadObjectGroups();
-    void NiStream_SetSelectiveUpdateFlagsForOldVersions();
     void Clear();
-    bool NiStream_LoadStream();
     StreamObject* ObjectAt(unsigned int index)
     {
         StreamObject*& entry = objects[index];
@@ -834,7 +817,7 @@ bool TargetStream::BSStream_LoadStream()
             if (!objectTmp)
                 specialObject9 = 0;
             else
-                specialObject9 = objectTmp->IsKindOfType((StreamRTTI*)DAT_011f4304) ? objectTmp : 0;
+                specialObject9 = reinterpret_cast<const NiObject*>(objectTmp)->IsKindOfType(&FnvStartup::NiObjectNETRTTI) ? objectTmp : 0;
             if (specialObject9 && LookupMapped(specialObject9))
             {
             }
@@ -851,7 +834,7 @@ bool TargetStream::BSStream_LoadStream()
             if (!objectTmp)
                 specialObject6 = 0;
             else
-                specialObject6 = objectTmp->IsKindOfType((StreamRTTI*)DAT_011f4304) ? objectTmp : 0;
+                specialObject6 = reinterpret_cast<const NiObject*>(objectTmp)->IsKindOfType(&FnvStartup::NiObjectNETRTTI) ? objectTmp : 0;
             if (specialObject6 && LookupMapped(specialObject6))
             {
             }
@@ -860,12 +843,12 @@ bool TargetStream::BSStream_LoadStream()
                 objectTmp->pass27(this);
             }
         }
-        NiStream_SetSelectiveUpdateFlagsForOldVersions();
+        reinterpret_cast<NiStream*>(this)->SetSelectiveUpdateFlagsForOldVersions();
         Clear();
     }
     else
     {
-        return NiStream_LoadStream();
+        return reinterpret_cast<NiStream*>(this)->NiStream::LoadStream();
     }
     return true;
 }
@@ -874,7 +857,6 @@ namespace fnv_00c3afc0 {
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 struct RttiY;
-extern RttiY DAT_011f4304;
 struct RefY
 {
     virtual void v0();
@@ -911,7 +893,6 @@ struct SpY
 struct ObjY : RefY
 {
     void* m8;
-    bool NiObject_IsKindOf_006532c0(const RttiY* pk);
 };
 struct FUN_00a5d3a0 : RefY
 {
@@ -1373,7 +1354,7 @@ bool WalkY::BSStream_RegisterSaveObject(ObjY* apObject)
         if (!apObject)
             pkNode2 = 0;
         else
-            pkNode2 = (ObjY*)(apObject->NiObject_IsKindOf_006532c0(&DAT_011f4304) ? apObject : 0);
+            pkNode2 = (ObjY*)(reinterpret_cast<const NiObject*>(apObject)->IsKindOfType(&FnvStartup::NiObjectNETRTTI) ? apObject : 0);
         if (pkNode2 && Lookup(pkNode2))
         {
             spNew9.AssignReferencedObject(new Z(pkNode2->m8));

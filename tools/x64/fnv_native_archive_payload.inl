@@ -1,4 +1,4 @@
-// Read and seek the PC BSA payload represented by an ArchiveEntry. Each
+// Read and seek the PC BSA payload represented by a BSFileEntry. Each
 // stream owns a read-only CRT handle, so readers never share a file cursor.
 #pragma pack(push, 8)
 #include <algorithm>
@@ -168,7 +168,8 @@ ArchiveFile::ArchiveFile(const char* name, Archive* archive, unsigned offset, un
     if (!archive)
         return;
     archive->IncRefCount();
-    if (!pFileName[0] || !size || fopen_s(&m_pFile, archive->pFileName, "rb"))
+    // 00afb37c: an entry supplied without a name is valid.
+    if ((name && *name && !pFileName[0]) || !size || fopen_s(&m_pFile, archive->pFileName, "rb"))
         return;
     if (FnvOei::Seek(m_pFile, 0, SEEK_END))
         return;
@@ -179,9 +180,12 @@ ArchiveFile::ArchiveFile(const char* name, Archive* archive, unsigned offset, un
     if (archive->GetVersion() >= 104 && archive->HasArchiveFlag(FnvStartup::EmbeddedNames))
     {
         const int bytes = fgetc(m_pFile);
+        // 00afb490: the embedded name supersedes the optional caller name.
         if (bytes == EOF || static_cast<unsigned>(bytes) >= size ||
-            FnvOei::Seek(m_pFile, bytes, SEEK_CUR))
+            static_cast<unsigned>(bytes) >= sizeof(pFileName) ||
+            FnvOei::Read(pFileName, bytes, m_pFile) != static_cast<unsigned>(bytes))
             return;
+        pFileName[bytes] = '\0';
         offset += bytes + 1;
         size -= bytes + 1;
     }
@@ -320,8 +324,8 @@ ArchiveFile* Archive::OpenFile(unsigned dir, unsigned index, unsigned buffer, co
         const auto& folder = pDirectories[dir];
         if (!folder.m_pFiles || index >= folder.m_uiCount)
             return nullptr;
-        size = folder.m_pFiles[index].m_uiCount;
-        offset = folder.m_pFiles[index].m_uiFileOffset;
+        size = folder.m_pFiles[index].iSize;
+        offset = folder.m_pFiles[index].iOffset;
     }
     return OpenArchiveRecord(*this, size, offset, buffer, name);
 }

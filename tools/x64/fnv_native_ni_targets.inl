@@ -109,12 +109,12 @@ Ni2DBuffer* NiRenderTargetGroup::GetBuffer_00ee84f0(unsigned slot) const
 {
     return slot < 4 ? m_colors[slot] : nullptr;
 }
-unsigned NiRenderTargetGroup::Unk_23(unsigned slot)
+unsigned NiRenderTargetGroup::GetWidth(unsigned slot) const
 {
     auto* buffer = GetBuffer_00ee84f0(slot);
     return buffer ? buffer->GetWidth() : 0;
 }
-unsigned NiRenderTargetGroup::vf36(unsigned slot)
+unsigned NiRenderTargetGroup::GetHeight(unsigned slot) const
 {
     auto* buffer = GetBuffer_00ee84f0(slot);
     return buffer ? buffer->GetHeight() : 0;

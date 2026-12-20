@@ -386,7 +386,7 @@ void BGSDebris::SpawnDebris(void* apCell, NiPoint3* arLocation, unsigned int aiN
                 v4.x = FUN_00476b70(DAT_01012054, 1.0f);
                 v4.y = FUN_00476b70(DAT_01012054, 1.0f);
                 v4.z = FUN_00476b70(DAT_01012054, 1.0f);
-                v4.Normalize();
+                v4.Unitize_004a0c10();
                 if (d9->IsFlagSet())
                 {
                     NiPoint3 dir = DAT_011f426c;

@@ -13,7 +13,7 @@ class NiNode;
 class Tile;
 class ShadowSceneNode;
 class BSShaderAccumulator;
-class Target82;
+struct Target82;
 class Arg;
 
 // pdb: class FORenderedMenu, size 0xd8, 52 members
@@ -49,7 +49,7 @@ public:
     void SetDefaultTexture(NiTexture*);
     unsigned int GetCurrentTimeMilliseconds();
     void TriggerBurst(float afBurstDuration, float afBurstIntensity, float afSoundChance);
-    NiNode* GetSceneNode();
+    NiAVObject* GetSceneNode();
     void FORenderedMenuRaceSex_LightButton(int);
     bool IsUnk28Set();
     void SetScreenTexture(int);

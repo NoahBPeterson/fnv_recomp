@@ -132,7 +132,7 @@ void __stdcall NiRenderTargetGroup_GetViewerStrings(StrArr* pkStrings)
 }
 
 // @fnv 0x00ee8490
-unsigned int NiRenderTargetGroup::Unk_23(unsigned int uiStage)
+unsigned int NiRenderTargetGroup::GetWidth(unsigned int uiStage) const
 {
     Ni2DBuffer* pkBuffer = reinterpret_cast<Ni2DBuffer*>(GetBuffers()[uiStage]);
     if (pkBuffer)
@@ -141,13 +141,11 @@ unsigned int NiRenderTargetGroup::Unk_23(unsigned int uiStage)
 }
 
 // @fnv 0x00ee84b0
-void* NiRenderTargetGroup::vf36(unsigned int index)
+unsigned int NiRenderTargetGroup::GetHeight(unsigned int index) const
 {
     Ni2DBuffer* pEntry = reinterpret_cast<Ni2DBuffer*>(GetBuffers()[index]);
     if (pEntry)
-    {
-        return reinterpret_cast<void*>(pEntry->m_uiHeight);
-    }
+        return pEntry->m_uiHeight;
     return 0;
 }
 

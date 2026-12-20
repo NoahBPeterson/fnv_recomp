@@ -59,7 +59,7 @@ public:
 };
 
 bool BindNativeTexture(IDirect3DDevice9& device, NiRenderedTexture* texture,
-                       Ni2DBuffer::MultiSamplePreference preference, NiRenderedCubeMap* cube)
+                       Ni2DBuffer::MultiSamplePreference preference, NiRenderedCubeMap* cube, D3DPOOL utilityPool)
 {
     if (!texture || !texture->GetWidth() || !texture->GetHeight())
         return false;
@@ -68,7 +68,7 @@ bool BindNativeTexture(IDirect3DDevice9& device, NiRenderedTexture* texture,
     data->isCube = cube != nullptr;
     auto& image = data->image;
     if (!image.Create(device, texture->GetWidth(), texture->GetHeight(), format,
-                      cube != nullptr, texture->bRenderedTexture, preference))
+                      cube != nullptr, texture->bRenderedTexture, preference, utilityPool == D3DPOOL_DEFAULT))
         return false;
     // Stage every face before changing an existing texture. A missing face
     // or allocation failure must leave the previous image and bindings intact.
@@ -106,7 +106,8 @@ IDirect3DBaseTexture9* BSStageState::GetRenderTarget(NiTexture& texture)
 
 bool NiDX9Renderer::CreateRenderedTexture(NiRenderedTexture* texture, Ni2DBuffer::MultiSamplePreference preference)
 {
-    return pD3DDevice && BindNativeTexture(*pD3DDevice, texture, preference, nullptr);
+    const auto pool = m_useD3D9Ex ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED;
+    return pD3DDevice && BindNativeTexture(*pD3DDevice, texture, preference, nullptr, pool);
 }
 
 NiRenderedCubeMap* NiRenderedCubeMap::Create_00ee8330(unsigned side, NiRenderer* renderer,
@@ -122,7 +123,8 @@ NiRenderedCubeMap* NiRenderedCubeMap::Create_00ee8330(unsigned side, NiRenderer*
     cube->m_ePixelFormat = ms_eDepthStencilFormat;
     cube->bRenderedTexture = ms_bUseMipMaps;
     auto* device = static_cast<NiDX9Renderer*>(renderer)->pD3DDevice;
-    if (!device || !BindNativeTexture(*device, cube.get(), Ni2DBuffer::MULTISAMPLE_NONE, cube.get()))
+    if (!device || !BindNativeTexture(*device, cube.get(), Ni2DBuffer::MULTISAMPLE_NONE,
+                                      cube.get(), D3DPOOL_DEFAULT))
         return nullptr;
     return cube.release();
 }

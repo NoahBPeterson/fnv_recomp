@@ -1,4 +1,5 @@
 #include "fnv_dx9_vertex_buffers.h"
+#include "fnv_native_allocator.h"
 #include "NiColorA.h"
 #include "NiPoint2.h"
 #include <d3d9.h>
@@ -55,11 +56,16 @@ struct NiDX9VertexBufferManager::State {
         std::uint64_t serial = 0;
     };
     explicit State(IDirect3DDevice9& value) : device(value) { device.AddRef(); }
-    ~State() { streams.clear(); device.Release(); }
+    ~State() { _NiFree_00aa10f0(staging); streams.clear(); device.Release(); }
 
     IDirect3DDevice9& device;
     std::unordered_map<DWORD, Stream> streams;
     std::mutex mutex;
+    std::mutex stagingMutex;
+    char* staging = nullptr;
+    unsigned capacity = 0;
+    void* locked = nullptr;
+    unsigned lockedSize = 0;
     std::uint64_t serial = 0;
     unsigned frame = 0;
 };
@@ -155,10 +161,56 @@ bool NiDX9VertexBufferManager::BindDynamic(const DynamicSlice& slice)
            SUCCEEDED(state.device.SetStreamSource(0, stream.buffer.get(), 0, slice.stride));
 }
 
+// PC 0x00e8bff0 takes the D3D lock before the manager's staging lock.
+char* NiDX9VertexBufferManager::LockVB(IDirect3DVertexBuffer9* buffer,
+    unsigned offset, unsigned size, unsigned flags)
+{
+    void* bits = nullptr;
+    if (!buffer || !size || FAILED(buffer->Lock(offset, size, &bits, flags)))
+        return nullptr;
+    auto& state = *m_state;
+    std::unique_lock<std::mutex> guard(state.stagingMutex);
+    if (bits && size > state.capacity)
+    {
+        _NiFree_00aa10f0(state.staging);
+        state.staging = static_cast<char*>(_NiMalloc_00aa1070(size));
+        state.capacity = state.staging ? size : 0;
+    }
+    if (!bits || !state.staging)
+    {
+        guard.unlock();
+        buffer->Unlock();
+        return nullptr;
+    }
+    state.locked = bits;
+    state.lockedSize = size;
+    if (!(flags & (D3DLOCK_DISCARD | D3DLOCK_NOOVERWRITE)))
+        std::memcpy(state.staging, bits, size);
+    guard.release(); // retained until UnlockVB
+    return state.staging;
+}
+
+// PC 0x00e8c0d0 commits the full locked slice even if D3D Unlock later fails.
+bool NiDX9VertexBufferManager::UnlockVB(IDirect3DVertexBuffer9* buffer)
+{
+    auto& state = *m_state;
+    std::memcpy(state.locked, state.staging, state.lockedSize);
+    state.locked = nullptr;
+    state.lockedSize = 0;
+    state.stagingMutex.unlock();
+    return SUCCEEDED(buffer->Unlock());
+}
+
 void NiDX9VertexBufferManager::EndFrame() // PC 0x00e8bf80
 {
     const std::lock_guard<std::mutex> lock(m_state->mutex);
     ++m_state->frame;
+}
+
+unsigned NiDX9VertexBufferManager::GetFrameID() const // PC 0x00e8bf90
+{
+    const std::lock_guard<std::mutex> lock(m_state->mutex);
+    return m_state->frame;
 }
 
 void NiDX9VertexBufferManager::DestroyDefaultBuffers() // PC 0x00e8cd60

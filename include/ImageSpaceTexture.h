@@ -47,7 +47,16 @@ class ImageSpaceTexture
     void CreateRenderTargetTexture(BSTextureManager::RenderTargetType aeType); // 0x00ba3840
     void ImageSpaceTexture_BorrowRenderedTexture(unsigned int aeType);                  // 0x00ba3840
     void ImageSpaceTexture_ClearTexture();                                   // 0x00ba38b0 release texture, clear fields
-    void InitializeFields_00ba3940(ImageSpaceTexture* other);           // 0x00ba3940 copy (operator=)
+    ImageSpaceTexture* InitializeFields_00ba3940(ImageSpaceTexture* other); // transfers the pool return flag
     void AddRenderedTexture();                             // 0x00ba39a0 hand the rendered texture back
     void ImageSpaceTexture_ReturnRenderedTexture();                                   // 0x00ba39a0
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(ImageSpaceTexture) == 0x10);
+static_assert(offsetof(ImageSpaceTexture, bIsRenderedTexture) == 1);
+static_assert(offsetof(ImageSpaceTexture, bIsTextureBorrowed) == 2);
+static_assert(offsetof(ImageSpaceTexture, pTexture) == 4);
+static_assert(offsetof(ImageSpaceTexture, iFilterMode) == 8);
+static_assert(offsetof(ImageSpaceTexture, iClampMode) == 12);
+#endif

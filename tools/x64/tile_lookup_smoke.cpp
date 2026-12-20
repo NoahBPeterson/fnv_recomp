@@ -451,9 +451,13 @@ void CheckCellScene()
         CHECK(tree.secondary[0]->m_uFlags & 1);
         CHECK(!(tree.secondary[1]->m_uFlags & 1));
         CHECK(tree.secondary[0]->m_pkParent == root->GetChildAt(1));
-        CHECK(root->GetChildAt(7) == root->GetChildAt(8));
-        CHECK(root->GetChildAt(9) == root->GetChildAt(10));
-        CHECK(root->GetChildAt(7)->GetRefCount() == 2);
+        // The two extra 00545cf0 attachments run AssignParent first. The
+        // repeated child is removed and attached back in the same slot.
+        CHECK(root->NiNode_GetChildCount() == 9 && root->m_kChildren.m_usMaxSize == 9);
+        CHECK(root->GetChildAt(7) && root->GetChildAt(8) && root->GetChildAt(7) != root->GetChildAt(8));
+        CHECK(!root->GetChildAt(9) && !root->GetChildAt(10));
+        for (unsigned i : {7u, 8u})
+            CHECK(root->GetChildAt(i)->m_pkParent == root && root->GetChildAt(i)->GetRefCount() == 1);
         survivor = root->GetChildAt(7)->IsSceneNode();
     }
     CHECK(survivor->GetRefCount() == 1 && !survivor->m_pkParent);

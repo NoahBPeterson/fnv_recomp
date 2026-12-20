@@ -136,10 +136,10 @@ float UpdateCameraShake(float time, MatrixView* output)
         ControllerView* second = reinterpret_cast<ControllerView*>(DAT_011dfecc->GetControllers());
         float position = second->FUN_0047c860();
         NiUpdateData first(position, true, false);
-        DAT_011dfecc->NiAVObject_Update(first);
+        DAT_011dfecc->Update(first);
         MatrixView controller = reinterpret_cast<MatrixView&>(DAT_011dfecc->NiAVObject_GetRotate_006a9540());
         NiUpdateData old(time, true, false);
-        DAT_011dfecc->NiAVObject_Update(old);
+        DAT_011dfecc->Update(old);
         *output = controller.FUN_004b45b0().FUN_0043f8d0(reinterpret_cast<MatrixView&>(DAT_011dfecc->NiAVObject_GetRotate_006a9540()));
         DAT_011dfed8 -= DAT_011f6394.FUN_0084d030();
         if (DAT_011dfed8 < 0.0)

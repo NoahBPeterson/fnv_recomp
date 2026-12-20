@@ -37,6 +37,7 @@ class ImageSpaceEffect
     NiTPrimitiveArray<int> pEffectOutput;
 
     void SetEffectAt(int, ImageSpaceEffect*, ImageSpaceEffectParam*, int);
+    void SetEffectParamAt(int index, int texture, int filter);
     void SetArrayEntry(int, int, int, int, int);
     void SetThreeInputs(unsigned int, int, int, int, int, int, int);
     void SetEntryRanges(unsigned int, int, int, int, int, int, int, int, int);

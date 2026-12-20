@@ -5,7 +5,6 @@
 #include "layout_support.h"
 #include "NiRefObject.h"
 #include "MemoryManager.h"
-extern "C" void* __cdecl fnv_zlib_memcpy(void*, const void*, unsigned int);
 extern unsigned char DAT_011f9440;
 class GraphicsRenderer;
 class NiD3DShaderConstantMap;

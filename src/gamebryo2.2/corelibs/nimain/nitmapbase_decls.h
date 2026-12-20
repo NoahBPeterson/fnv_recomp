@@ -15,22 +15,8 @@
 #undef _ULARGE_INTEGER
 
 class NiShader;
-class RefCountedNamedObject;
 class NiObject;
-
-#include "../../../../include/NiPointer.h"
-template <> inline NiPointer<RefCountedNamedObject>& NiPointer<RefCountedNamedObject>::operator=(const NiPointer<RefCountedNamedObject>& other)
-{
-        if (m_pObject != other.m_pObject)
-        {
-            if (m_pObject)
-                reinterpret_cast<NiRefObject*>(m_pObject)->DecRefCount();
-            m_pObject = other.m_pObject;
-            if (m_pObject)
-                reinterpret_cast<NiRefObject*>(m_pObject)->IncRefCount();
-        }
-        return *this;
-    }
+#include "../../../../include/NiShaderLibraryMap.h"
 
 // 0x00404d30 reads a count at 0x108: not a map.
 struct FUN_00404d30_Owner

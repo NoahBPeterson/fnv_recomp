@@ -1,4 +1,5 @@
 #include "../../../../include/BGSProjectile.h"
+#include "../../../../include/TESAnimationTime.h"
 #include "../../../../include/BSMultiBoundRoom.h"
 #include "../../../../include/GO.h"
 #include "../../../../include/NiPoint3.h"
@@ -148,7 +149,6 @@ struct S_009baf50_Ptr
     NiNode* raw;
     S_009baf50_Node* Modelloader_GetReferencedThis();
 };
-extern float DAT_011c3c08;
 extern double DAT_01090008;
 void __cdecl TESHavokUtilities_RemoveHavokFromSceneGraph(S_009baf50_Node*);
 void __cdecl NiTimeController_StartAnimations(S_009baf50_Node*);
@@ -185,9 +185,9 @@ void FUN_009bacb0::MuzzleFlash_Init(void* apParentRef)
     static_cast<S_009baf50_Self*>(this)->UpdateLightFromChallenge();
     NiTimeController_StartAnimations(((S_009baf50_Ptr*)&first)->Modelloader_GetReferencedThis());
     ((S_009baf50_Ptr*)&first)->Modelloader_GetReferencedThis()->UpdateProperties();
-    S_009baf50_Vec pos((float)(DAT_011c3c08 - DAT_01090008), 1, 0);
+    S_009baf50_Vec pos((float)(g_cellAnimationTime - DAT_01090008), 1, 0);
     ((S_009baf50_Ptr*)&first)->Modelloader_GetReferencedThis()->NiAVObject_Update(pos);
-    pos.x = DAT_011c3c08;
+    pos.x = g_cellAnimationTime;
     ((S_009baf50_Ptr*)&first)->Modelloader_GetReferencedThis()->NiAVObject_Update(pos);
 }
 
@@ -835,7 +835,7 @@ void ThisCls::MuzzleFlash_Position3D(ParamCls* apParentRef)
             if (!AILinearTaskThreadManager_ShouldQueue3DTask())
             {
                 NiUpdateData aUpd(fResultTmp, false, false);
-                m_0c.Modelloader_GetReferencedThis()->NiAVObject_Update(aUpd);
+                m_0c.Modelloader_GetReferencedThis()->Update(aUpd);
             }
             else
             {

@@ -235,19 +235,13 @@ void FnvAI::RunAnimations() { ::g_TES->RunAnimations(); }
         source = replace_region(source, '    TES_LockHavokUpdateMT(true);', '    if (*g_011c3ea4.Int() > 1)', '''    {
         WorldUpdateGuard guard;
         if (pcell)
-            pcell->TESObjectCELL_UpdateManagedNodes(DAT_011c3c08, false);
+            pcell->TESObjectCELL_UpdateManagedNodes(g_cellAnimationTime, false);
         else
-            ::g_TES->pGridCellA->UpdateManagedNodes(DAT_011c3c08);
+            ::g_TES->pGridCellA->UpdateManagedNodes(g_cellAnimationTime);
     }
 ''')
-        source = source.replace('        TES_UpdateCellMainThread();', '        UpdateCellMainThread();')
         source = source.replace('struct TESBuffer45130 : Zt5TES', 'struct TESBuffer45130 : TES')
         source = source.replace('((TESObjectCELL**)m_ppCellBufferB)[', 'pExteriorBuffer[')
-        source = replace_region(source, 'struct S_004537c0_Tes : Zt5TES', 'struct S_004537c0_Fade')
-        source = source.replace('void Zt5TES::TES_UpdateCellMainThread()\n{',
-                                'void FnvAI::UpdateCellMainThread()\n{\n    auto* pWeatherSky = ::g_TES->pSky;')
-        source = source.replace('((S_004537c0_Tes*)this)->NiAVObject_GetParent()->NiAVObject_Update(&fadeData);',
-                                'reinterpret_cast<S_004537c0_Mgr*>(::g_TES->pTempNodeManager)->NiAVObject_Update(&fadeData);')
         return '#include "fnv_native_ai.h"\n' + source
     if path == 'src/fallout_shared/extradatalist.cpp':
         return replace_region(source, 'struct ATM\n', 'namespace fnv_0047f940 {')
@@ -261,7 +255,6 @@ void FnvAI::RunAnimations() { ::g_TES->RunAnimations(); }
     if path == 'src/fallout/misc/main.cpp':
         source = source.replace('DAT_011dea10->TES_RunAnimations();', 'FnvAI::RunAnimations();')
         source = source.replace('UpdateTES_00453550(g_TES, DAT_011dea30);', 'FnvAI::UpdateCellAnimations(DAT_011dea30);')
-        source = source.replace('RefreshTES_004537c0(g_TES);', 'FnvAI::UpdateCellMainThread();')
         return source.replace('        TESMain_OnIdle_DoInterfaceIdle();',
                               '        ::TESMain_OnIdle_DoInterfaceIdle(FnvStartup::MainInstance());')
     if path == 'src/fallout/ai/ailineartaskthreadmanager.cpp':

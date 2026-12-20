@@ -67,13 +67,10 @@ public:
         # with the other TESObjectLAND members in tesobjectcell.cpp.
         return source[:source.index('struct LandFile535d')]
     if path == 'src/fallout_shared/tesland_od_variant_ctx_variant.cpp':
-        # Keep 00533420. Replace 00539500's fixed-width arrays with LandSurface.
+        # 00533420 belongs to tesland_od_variant.cpp. Native 00539500 uses LandSurface.
         return source[:source.index('struct GeometryOwner {')]
     if path == 'src/fallout_shared/tesland_od_variant.cpp':
-        source = replace_region(source, 'bool IsLandLoadBlocked();', 'struct FUN_0045cec0 {')
-        # InitLandscape uses the same landscape allocator scope as GetLandscape.
-        source = replace_region(source, 'struct Mem960 {', 'struct Texture960 {')
-        source = source.replace(' Mem960 f(27,true,', ' AutoMemContext f(static_cast<MEM_CONTEXT>(27),true,')
+        source = replace_region(source, 'bool IsLandLoadBlocked();', 'struct FUN_005409b0 {')
         source = source.replace('#include "../../include/TESObjectLAND.h"',
                                 '#include "../../include/TESObjectLAND.h"\n#include "../../include/TESObjectCELL.h"\n#include "NiNode.h"')
         source = replace_region(source, 'void TESObjectLAND::SetCell(TESObjectCELL* apCell)', 'struct FUN_00534140_Class')
@@ -304,7 +301,7 @@ static NiTexture* GridBaseTexture(const NiTexturingProperty* property)
 
 
 def world_grid(source):
-    source = replace_region(source, 'namespace GridRefresh {', 'struct S_004537c0_Sky',
+    source = replace_region(source, 'namespace GridRefresh {', 'float Main_QFrameAnimTime();',
                             '#include "fnv_native_grid_refresh.inl"\n\n')
     source = source.replace('        TES_GridArrayLoad();', '        reinterpret_cast<TES*>(this)->GridArrayLoad();')
     source = replace_region(source, 'namespace fnv_00454bd0 {', '// @fnv 0x00458ef0',
@@ -312,7 +309,7 @@ def world_grid(source):
     source = replace_region(source, 'struct FUN_00453490_shell', 'struct SkyModeAccess : Sky')
     source = replace_region(source, 'struct FUN_00453500_shell', 'BSAudio* DAT_011f6d98;')
     source = replace_region(source, 'struct ExteriorBufferPromoter : TES', 'struct WorldSpaceQuery : TES')
-    source = replace_region(source, 'namespace fnv_00452ed0 {', 'struct TemporarySceneGraph : SceneGraph')
+    source = replace_region(source, 'namespace fnv_00452ed0 {', '// @fnv 0x00458e20')
     source = replace_region(source, 'namespace fnv_00454c20 {', 'namespace fnv_0062f460 {')
     source = replace_region(source, 'extern NP DAT_011f95e8;', 'extern unsigned char DAT_011ad86c;', '''void BSShaderManager_SetProjectedShadowMaskTexture(void*);
 bool WorldDataClearing()

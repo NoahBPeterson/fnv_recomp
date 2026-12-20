@@ -142,7 +142,7 @@ void NiPSysEmitterCtlr::LinkObject(NiStream& kStream)
         NiBoolInterpolator* boolMemory = static_cast<NiBoolInterpolator*>(NiPSysEmitterCtlr::operator new(0x18));
         NiBoolInterpolator* boolInterpolator;
         if (boolMemory)
-            boolInterpolator = ::new (boolMemory) NiBoolInterpolator(static_cast<void*>(0));
+            boolInterpolator = ::new (boolMemory) NiBoolInterpolator(nullptr);
         else
             boolInterpolator = 0;
 

@@ -1,3 +1,4 @@
+#include "../../../include/NiStream.h"
 #include "../../../include/BGSCameraPath.h"
 #include "../../../include/BGSTerrainManager.h"
 #include "../../../include/BSSceneGraph.h"

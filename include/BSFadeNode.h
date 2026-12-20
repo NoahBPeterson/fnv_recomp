@@ -28,7 +28,10 @@ class BSFadeNode : public NiNode
     BSFadeNode(const char* name);
     BSFadeNode(const char* name, void* rectangle);
     ~BSFadeNode();
+    bool IsEqual(NiObject* object) const override;
     void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void UpdateDownwardPass(NiUpdateData& data, unsigned flags) override;
+    void UpdateSelectedChildren(NiUpdateData& data, unsigned flags);
 
     static NiObject* __cdecl CreateObject();
     static void InitializeMultiBounds();
@@ -49,7 +52,6 @@ class BSFadeNode : public NiNode
     void SetIgnoreFade(bool enabled);
     using NiNode::NiAVObject_SetTranslate;
     void NiAVObject_SetTranslate(const NiPoint3& position);
-    using NiNode::NiAVObject_Update;
     void NiAVObject_Update(UpdData* data);
     void* FUN_0043b1b0();
     void FUN_004381b0();

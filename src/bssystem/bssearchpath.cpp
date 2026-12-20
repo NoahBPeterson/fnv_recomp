@@ -5,6 +5,7 @@
 #include "../../include/BSSearchPath.h"
 #include "../../include/BSWin32FileCache.h"
 #include "../../include/MemoryManager.h"
+#include <string.h>
 
 // @fnv 0x00b013e0
 // src: COMMUNITY 0x00b013e0
@@ -13,19 +14,10 @@ bool BSSearchPath::Access_00b013e0(char* apFile)
     return true;
 }
 
-extern MemoryManager g_memoryManager;
-
-// Calls FUN_00aa24f0, then deallocates this via g_memoryManager._DeallocateAlias when flags has bit 1 set, and returns this.
-// @fnv 0x00b01480
-// pdb: BSSearchPath::`scalar deleting destructor' | BSSearchPath.obj | retail, object-file run extension, low
-// pdb note: debug build links it to BSSearchPath::BSSearchPath
-void* BSSearchPath::FUN_00b01480(unsigned int flags)
-{
-    this->SetVptr00();
-    if (flags & 1)
-        g_memoryManager._DeallocateAlias(this);
-    return this;
-}
+// 00B01480 is the scalar deleting destructor. The base class owns
+// deallocation; a non-deleting call only runs the destructor chain.
+BSSearchPath::~BSSearchPath()
+{}
 
 struct FUN_00b01c40_shell
 {
@@ -175,17 +167,14 @@ S_00b01d20_FileCache* S_00b01d20_FileCache::DestroyFileCache(unsigned int uiFlag
     return this;
 }
 
-int __cdecl FUN_00ec65a6(char* dst, unsigned int size, const char* src);
-
 // @fnv 0x00b01390
-// pdb: BSFileCache::RunConsistencyCheck | BSFileCache.obj | debug, object-file run extension, low
-// pdb params: apCachedFile
+// Unlike NiSearchPath this override only offers the supplied path.
 bool BSSearchPath::ResolveSearchPath(char* out, unsigned int unused)
 {
     switch (m_uiNextPath)
     {
     case 0:
-        FUN_00ec65a6(out, 0x104, m_acFilePath);
+        ::strcpy_s(out, sizeof(m_acFilePath), m_acFilePath);
         m_uiNextPath = m_uiNextPath + 1;
         return true;
     }

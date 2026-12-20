@@ -32,12 +32,13 @@ def fixture():
     for path, signatures in POOL.items():
         unit = native(path)
         for signature in signatures:
-            if signature.startswith(('void BeamTextureState::Clear', 'struct RefHolder')):
+            if signature.startswith('void BeamTextureState::Clear'):
                 continue  # Clear methods already supplied; no shader constants in the stage pool.
             blocks.append(body(unit, signature))
 
     renderer = 'src/gamebryo2.2/corelibs/niconsolerenderer/'
     d3d = native(renderer + 'nid3dpass.cpp')
+    stages = native('src/staging/blk_00e80000_o2.cpp')
     shader = native('src/bsshader/bsshader.cpp')
     tables = native('src/bsshader/lighting30shader.cpp')
     preset = native('src/bsshader/lighting30shader_preset.cpp')
@@ -47,20 +48,24 @@ def fixture():
         body(d3d, 'void BeamStage::ApplyPairToState('),
         body(d3d, 'void BeamStage::NiD3DTextureStage_SetFilterMode('),
         body(shader, 'void __cdecl ConfigureBeamStage('),
-        body(native('src/staging/blk_00e80000_o2.cpp'), 'int StageSet::NiD3DPass_SetStage('),
+        body(stages, 'template <class Pass>\nstatic int InstallPassStage('),
+        body(stages, 'void NiD3DPass::NiD3DPass_SetStage('),
         body(shader, 'void __cdecl SetStageMask('),
         body(native('src/staging/blk_00c00000_o2.cpp'), 'int PackBits(char a,'),
         body(header, 'inline void NiD3DPass::IncRefCount()'),
         body(header, 'inline void NiD3DPass::DecRefCount()'),
         'namespace Lighting30 {',
         tables[tables.index('NiPointer<NiD3DPixelShader> pixelShaders['):
-               tables.index('NiPointer<NiShaderConstantMapEntry> vertexEntries[')] + '}',
+               tables.index('static void ResetShaders()')],
+        body(tables, 'static void ResetShaders()'),
+        '}',
         preset[preset.index('unsigned int DAT_01200868['):preset.index('void ResetPasses()')],
         body(preset, 'void ResetPasses()'),
         '}',
         body(preset, 'static unsigned FloatBits('),
         body(preset, 'void Lighting30Shader::PresetStages()'),
         body(tables, 'NiD3DPass* Lighting30Shader::SelectPass('),
+        body(tables, 'NiDX9ShaderDeclaration* Lighting30Shader::GetShaderDeclaration('),
     ))
     return '\n'.join(blocks)
 

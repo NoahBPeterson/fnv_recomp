@@ -1,3 +1,5 @@
+#include "../../../include/ShadowSceneGlobals.h"
+#include "../../../include/RecursiveSpinLock.h"
 
 // src/fallout/interface/interfacemanager_o2_variant_fpfast_variant.cpp - flag-variant unit created 2026-10-27 by flag_proofs.py: contributor code for these functions matched byte for
 // byte only under /MT /O2 /GS /EHsc /Gy /fp:fast (unit src/fallout/interface/interfacemanager_o2_variant.cpp lists /MT /O2 /GS /EHsc /Gy). Declarations copied from that unit's skeleton; move the functions
@@ -8,6 +10,7 @@
 #include "../../../include/NiBound.h"
 #include "../../../include/NiRefObject.h"
 #include "../../../include/NiPointer.h"
+#include "../../../include/ShadowSceneQueue.h"
 extern "C" __declspec(dllimport) unsigned int __stdcall XInputGetState(unsigned int dwUserIndex, void* pState);
 unsigned int __stdcall XInputGetState_009f996e(unsigned int dwUserIndex, void* pState);
 
@@ -100,26 +103,7 @@ struct Sub1e0
 {
     void BSPortalGraph_ProcessQueue();
 };
-struct GlobalObject_0096a2d0
-{
-    void* owner;
-    int count;
-    void Lock(const char*);
-    void Unlock()
-    {
-        if (--count == 0)
-            owner = 0;
-    }
-};
 extern BSTextureManager* DAT_011f91a8;
-extern NiBound DAT_011f4288;
-extern float DAT_010231d0;
-__forceinline NiBound* BoundOf(Item* i)
-{
-    NiBound* b = i->bound;
-    return b ? b : &DAT_011f4288;
-}
-extern GlobalObject_0096a2d0 DAT_011f9ea0, DAT_011f9ec0;
 struct Owner
 {
     unsigned int u0, u4, u8, uC, u10, u14, u18, u1C;
@@ -151,14 +135,13 @@ struct Owner
     void ShadowSceneNode_RemoveQueuedLight(NiPointer<Item>&);
     void ShadowSceneNode_ProcessQueuedLights();
 };
-void ShadowSceneNode_UpdateQueuedObjectLightingStart(Item*, Owner*, int, bool);
 // @fnv 0x00b5fd60
 // src: XBOX_PDB 0x00b5fd60
 // pdb: ShadowSceneNode::ProcessQueuedLights | ShadowSceneNode.obj | retail, upstream name already matches, high
 // pdb locals: iobjIter, tempAutoEvent, ilightIter, plight, pobj
 void Owner::ShadowSceneNode_ProcessQueuedLights()
 {
-    DAT_011f9ea0.Lock(0);
+    g_shadowLightQueueLock.Lock(0);
     void* pos = list0e4.GetHeadPos();
     while (pos)
     {
@@ -206,17 +189,16 @@ void Owner::ShadowSceneNode_ProcessQueuedLights()
             }
         }
     }
-    DAT_011f9ec0.Lock(0);
+    g_shadowObjectQueueLock.Lock(0);
     pos = list114.GetHeadPos();
     while (pos)
     {
         Item* item = list114.GetNext(pos);
         if (item)
         {
-            if (item->IsVisibleThing() && BoundOf(item)->m_fRadius < DAT_010231d0)
-                ShadowSceneNode_UpdateQueuedObjectLightingStart(item, this, 1, true);
-            else
-                ShadowSceneNode_UpdateQueuedObjectLightingStart(item, this, 1, false);
+            auto* object = reinterpret_cast<NiAVObject*>(item);
+            ShadowSceneNode_UpdateQueuedObjectLightingStart(object, reinterpret_cast<ShadowSceneNode*>(this),
+                                                       true, UseSingleLightList(object));
         }
     }
     pos = list108.GetHeadPos();
@@ -225,10 +207,9 @@ void Owner::ShadowSceneNode_ProcessQueuedLights()
         Item* item = list108.GetNext(pos);
         if (item)
         {
-            if (item->IsVisibleThing() && BoundOf(item)->m_fRadius < DAT_010231d0)
-                ShadowSceneNode_UpdateQueuedObjectLightingStart(item, this, 0, true);
-            else
-                ShadowSceneNode_UpdateQueuedObjectLightingStart(item, this, 0, false);
+            auto* object = reinterpret_cast<NiAVObject*>(item);
+            ShadowSceneNode_UpdateQueuedObjectLightingStart(object, reinterpret_cast<ShadowSceneNode*>(this),
+                                                       false, UseSingleLightList(object));
         }
     }
     if (field_1e0)
@@ -239,6 +220,6 @@ void Owner::ShadowSceneNode_ProcessQueuedLights()
     list108.RemoveAll();
     list114.RemoveAll();
     flag_1fc = true;
-    DAT_011f9ec0.Unlock();
-    DAT_011f9ea0.Unlock();
+    g_shadowObjectQueueLock.Unlock();
+    g_shadowLightQueueLock.Unlock();
 }

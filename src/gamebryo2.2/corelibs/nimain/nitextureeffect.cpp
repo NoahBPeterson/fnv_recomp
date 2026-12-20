@@ -2,6 +2,8 @@
 // gamebryo2.2/corelibs/nimain/nitextureeffect.cpp
 // NiTextureEffect: static texture-type string table init.
 #include "../../../../include/NiDynamicEffect.h"
+#include "../../../../include/NiTextureViewerStrings.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiObject.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/StrArr.h"
@@ -142,7 +144,6 @@ struct FUN_00a929d0_Holder : NiDynamicEffect
 
 extern int DAT_0109fd0c;
 extern float DAT_011a9448[32];
-extern float DAT_011a946c;
 
 // Invoke the shared base constructor in the storage being initialized here.
 inline void* operator new(size_t, NiDynamicEffect* object)
@@ -167,8 +168,8 @@ void* NiTextureEffect::InitializeEffect()
     m_11c = 0.0f;
     m_120 = 0.0f;
     m_124 = 0;
-    m_sub1.Initialize(&DAT_011a946c, 0.0f);
-    m_sub2.Initialize(&DAT_011a946c, 0.0f);
+    m_sub1 = NiPlane(NiPoint3::UNIT_X, 0.0f);
+    m_sub2 = NiPlane(NiPoint3::UNIT_X, 0.0f);
     m_128 = 0;
     m_130 = 0;
     m_134 = 0;
@@ -638,12 +639,8 @@ struct PlaneViewer : PlaneSaver
 {
     char* NiPlane_GetViewerString(const char* name);
 };
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char* name);
-char* __cdecl NiTextureEffect_GetViewerString(const char* name, int value);
-char* __cdecl BuildFilterModeString(const char* name, int value);
-char* __cdecl BuildTextureAddressModeString(const char* pcPrefix, int eMode);
+char* __cdecl NiTextureEffect_GetViewerString(const char* name, unsigned int value);
 char* __cdecl BuildProjectionModeString(const char* name, int value);
-char* __cdecl NiGetViewerString(const char* pcPrefix, bool bValue);
 struct TextureEffectViewer : DynamicEffectViewer
 {
     NiMatrix3 modelProjMat;

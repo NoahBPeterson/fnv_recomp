@@ -1,5 +1,8 @@
 // fallout_shared/magic/effectitemlist.cpp: EffectItemList and related magic helpers (28 functions)
 
+#include <cstdarg>
+#include <cstdio>
+#include "../../../include/BSFormat.h"
 #include "effectitemlist.h"
 #include "../../../include/EffectItemList.h"
 #include "../../../include/EffectItem.h"
@@ -81,17 +84,17 @@ float __cdecl floorf(float _X)
     return static_cast<float>(FUN_00ec6940(_X));
 }
 
-int __cdecl _vsprintf_s(char*, int, const char*, char*);
-
-// Calls _vsprintf_s to format the variadic arguments following apFormat into apString1 using aiSize as the buffer size.
 // @fnv 0x00406d00
 // src: XBOX_PDB 0x00406d00
 // pdb: BSsprintf | EffectItemList.obj | retail, upstream name already matches, high
 // pdb params: apString1, aiSize, apFormat, vList
 int __cdecl BSsprintf(char* apString1, int aiSize, const char* apFormat, ...)
 {
-    char* vList = (char*)(&apFormat + 1);
-    return _vsprintf_s(apString1, aiSize, apFormat, vList);
+    va_list args;
+    va_start(args, apFormat);
+    const int result = vsprintf_s(apString1, aiSize, apFormat, args);
+    va_end(args);
+    return result;
 }
 
 extern unsigned int* g_011d61c8[];
@@ -748,7 +751,6 @@ int TruncateFloatToInt(float);
 const char* ValueEffectName(int);
 int CopyText(char*, unsigned int, const char*);
 int strcat_s(char*, unsigned int, const char*);
-int sprintf_s(char*, unsigned int, const char*, ...);
 struct Description : ListBase
 {
     virtual bool First();
@@ -847,14 +849,14 @@ void Description::EffectItemList_BuildMenuString(char* astrResult, unsigned int 
                 if ((*current5->_ref_006815c0())->duration)
                 {
                     if (pDuration2 != floor(pDuration2))
-                        sprintf_s(bufferA, 128, kDurationFormat, ValueEffectName(iValueVal), kAMagnitude, pDuration2,
+                        BSsprintf(bufferA, 128, kDurationFormat, ValueEffectName(iValueVal), kAMagnitude, pDuration2,
                                   hUnit4);
                     else
-                        sprintf_s(bufferA, 128, "%s %+i(%d%c)", ValueEffectName(iValueVal), kAMagnitude,
+                        BSsprintf(bufferA, 128, "%s %+i(%d%c)", ValueEffectName(iValueVal), kAMagnitude,
                                   TruncateFloatToInt(pDuration2), hUnit4);
                 }
                 else
-                    sprintf_s(bufferA, 128, "%s %+i", ValueEffectName(iValueVal), kAMagnitude);
+                    BSsprintf(bufferA, 128, "%s %+i", ValueEffectName(iValueVal), kAMagnitude);
                 strcat_s(astrResult, auiResultLen, bufferA);
             }
         }

@@ -21,10 +21,10 @@ class ImageSpaceModifierInstanceDOF : public ImageSpaceModifierInstanceTemp
     ImageSpaceModifierInstanceDOF(float, float, DepthOfFieldMode, float, float, float, NiAVObject*, float);
     virtual ~ImageSpaceModifierInstanceDOF();
 
-    void DestroyMembers();
+    void PrintInfo(char* apBuffer) override;
     void* ScalarDeletingDestructor(unsigned int);
     static ImageSpaceModifierInstanceDOF* CreateAndRegister(float, float, DepthOfFieldMode, float, float, float);
-    void Apply();
+    void Apply() override;
     float GetDistance();
     void SetDistance(float);
     void SetStrength(float);
