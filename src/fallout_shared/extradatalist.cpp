@@ -95,6 +95,8 @@ extern "C" char DAT_01011584[];
 // include/TESFile.h needs the Windows types before layout_support.h stubs them.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+// Define the canonical map base and entry before layout_support.h enters pack(4).
+#include "../../include/NiTMapBase.h"
 #include "../../include/layout_support.h"
 #define FNV64_BSSTRINGT_DEFINED
 #include "../../include/BaseFormComponent.h"
