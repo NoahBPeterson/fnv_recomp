@@ -1051,7 +1051,7 @@ found:
 }
 
 extern void* DAT_011f36dc;
-extern char DAT_01044a7c, DAT_01096678, DAT_0105ac84, DAT_0109666c;
+extern char DAT_01044a7c, DAT_01096678, DAT_0105ac84;
 extern char DAT_01096664, DAT_01044c94, DAT_01044c90, DAT_0109665c;
 extern char DAT_01096654, DAT_010477f4, DAT_01096648, DAT_0109663c;
 extern char DAT_01096630, DAT_01096624;
@@ -1097,7 +1097,6 @@ void* __cdecl NiViewerStrings_NiGetViewerString_Title(void*);
 void* __cdecl NiControllerSequence_GetViewerString(const char*, void*);
 void* __cdecl NiGetViewerString_00a7d510(const char*, unsigned int);
 void* __cdecl NiGetViewerString_00a7d550(const char*, float);
-void* __cdecl NiTimeController_GetViewerString(const char*, void*);
 int __cdecl FUN_00a305b0(char*, unsigned int, const char*, ...);
 void* __cdecl NiGetViewerString_00a7d5e0(const char*, const char*);
 
@@ -1121,7 +1120,7 @@ void NiControllerSequence::AddViewerStrings(NiViewerStringsArray* apStrings)
     output->Append(NiControllerSequence_GetViewerString(&DAT_01044a7c, (void*)m_eAnimationState));
     output->Append(NiGetViewerString_00a7d510(&DAT_01096678, m_uiNumControlledBlocks));
     output->Append(NiGetViewerString_00a7d550(&DAT_0105ac84, m_fWeight));
-    output->Append(NiTimeController_GetViewerString(&DAT_0109666c, (void*)m_eAnimationCycleType));
+    output->Append(NiTimeController_GetViewerString("CycleType", static_cast<int>(m_eAnimationCycleType)));
     output->Append(NiGetViewerString_00a7d550(&DAT_01096664, m_fFrequency));
     output->Append(NiGetViewerString_00a7d550(&DAT_01044c94, m_fFirstKeyTime));
     output->Append(NiGetViewerString_00a7d550(&DAT_01044c90, m_fLastKeyTime));

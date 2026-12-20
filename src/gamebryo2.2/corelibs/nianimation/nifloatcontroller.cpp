@@ -1,6 +1,7 @@
 #include "../../../../include/NiFloatController.h"
 #include "../../../../include/NiFloatData.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiStream.h"
 
 // src/gamebryo2.2/corelibs/nianimation/nifloatcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nifloatcontroller.cpp).
@@ -39,24 +40,11 @@ void NiFloatController::LinkObject(NiStream& stream)
     }
 }
 
-extern char const* const g_011f3f58_arg1;
-char* __cdecl _FUN_00a7d330(char const*);
-// Calls FUN_00a6d830, gets a string via _FUN_00a7d330, grows the array if full, then stores the string at the current size index.
 // @fnv 0x00a57bb0
-// pdb: NiBoolInterpController::RegisterStreamables | NiBoolInterpController.obj | debug, object-file run extension, low
-// pdb params: kStream
-void NiFloatController::AppendString(StrArr* pStrArr)
+void NiFloatController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    FUN_00a6d830(pStrArr);
-    char* psz = _FUN_00a7d330(g_011f3f58_arg1);
-    unsigned int uiSize = *(unsigned short*)((char*)pStrArr + 0xa);
-    unsigned int uiCapacity = *(unsigned short*)((char*)pStrArr + 8);
-    if (uiSize >= uiCapacity)
-    {
-        unsigned int uiGrowBy = *(unsigned short*)((char*)pStrArr + 0xe);
-        pStrArr->SetSize(uiSize + uiGrowBy);
-    }
-    pStrArr->SetAt(uiSize, psz);
+    NiTimeController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 // Reads key count, key type and key size from m_spFloatData into the out parameters and returns its key array, or zeroes them and returns null if absent.

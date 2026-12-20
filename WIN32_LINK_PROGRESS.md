@@ -266,7 +266,7 @@ Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the insta
 | E280: Connect numeric key allocation, copy and deletion (82 standalone + 37 scene groups) | 4,066 | 0 |
 | E281: Phase-one integration (82 standalone + 37 scene groups; media units outside this set) | 4,065 | 0 |
 
-E282–E291 left the modular results unchanged. E291, E296, E304 and E306 rebuilt all 82 standalone and 37 scene components. E306: 0 independent, 4,269 with Bethesda, 4,065 with IO/HK/Scene unresolved, zero duplicates. E296, E304 and E306 had identical sets. E297–E303 used strict-link and focused animation checks.
+E282–E291 left the modular results unchanged. E291, E296, E304, E306 and E308 rebuilt all 82 standalone and 37 scene components. E308: 0 independent, 4,269 with Bethesda, 4,065 with IO/HK/Scene unresolved, zero duplicates. E296, E304, E306 and E308 had identical sets. E297–E303 used strict-link and focused animation checks.
 
 E90: standalone 23-provider link clean. All three modular symbol sets unchanged. Sphere and union both instantiate the viewer array operations. Last BS matrix still valid (BS unchanged).
 
@@ -355,6 +355,8 @@ All 255 combinations of BSAudio, BSCore, BSHavok, BSMain, BSMenu, BSShader, BSSy
 Both the six new pass dependencies and the three effect dependencies have providers in the strict game build. The two most recent modular comparisons removed 172 and 237 names while introducing two each. The latter resolved the earlier GetBoundingVolume and _sprintf dependencies. The two new widescreen dependencies (the renderer flag and Interface::IsWideScreen) both resolve in the full build.
 
 ## Source and behavior checks
+
+- E308: Connected the five animation controller RTTI chains (Roll derives from Float) and slot 24 viewer dispatch through NiTimeController. The PC A6D830 generates the twelve base lines directly; Roll skips the Float title. A6D190's unknown cycle uses the bounded text returned by the PC formatter. Fixed controller conversion and sequence type references in source and updated the unit records. Production viewers passed 192 flag combinations, the six RTTI chains, cast matrix and titles in Win32 default and optimized builds. Extra/UV/path controllers, transform samples, menu, scene, cube and stream tests passed. The two negative controller layout probes failed as expected. No game startup or rendered frame claimed.
 
 - E307: Reconnected the actual LookAt and Path controller stream slots, parent checks, and path data ownership. PC A4CE20/A4ACB0 read packed flags before 0A000102 with distinct 8-bit vs 11-bit masks. A4ADC0 retains position then float tracks and uses the curvature registry. Moved A49D00 from a spurious rotation-data cast into the path unit with one address-map owner. A4A710 preserves bytewise cached distances; A4B00D still passes the path stride. All 45 mapped methods in the three affected units emit matching names. tools/test_path_controllers.py passed default and optimized MSVC across five versions, 32/50-byte records, borrowed and retained links, duplicate registration, equality, both key-accessor branches and a length-five constant-velocity path. Both injected wrong offsets were rejected. This fixture isolates construction; it does not exercise the production factories.
 
@@ -1218,6 +1220,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int305m/strict-x86 (11 rebuilt) | 117,041 | 593 | 1,163 | Strict -15/+0, duplicates and depth-six unchanged. Net vs E280 -613/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int306m/strict-x86 (100 rebuilt) | 117,026 | 593 | 1,163 | Strict -15/+0, duplicates and depth-six unchanged. Net vs E280 -628/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 | int307m/strict-x86 (4 rebuilt) | 117,009 | 593 | 1,163 | Strict -17/+0, duplicates and depth-six unchanged. Net vs E280 -645/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
+| int308m/strict-x86 (102 rebuilt) | 116,981 | 593 | 1,163 | Strict -28/+0, duplicates and depth-six unchanged. Net vs E280 -673/+0 unresolved and -4/+0 duplicates. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1338,7 +1341,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect typed controller RTTI and viewer slots, then investigate construction and clone behavior. Preserve the shared time-controller parent and roll's direct call to its viewer.
+- Next: Separate the 009C6C30 VATS mode setter from the 32-byte NiPoint3Interpolator before connecting the point factory and stream methods.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

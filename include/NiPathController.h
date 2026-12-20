@@ -2,7 +2,6 @@
 
 #include "NiTimeController.h"
 
-class StrArr;
 class NiPosData;
 class NiFloatData;
 class PositionKeyInterpolator;
@@ -12,21 +11,21 @@ class NiMatrix3;
 class NiPathController : public NiTimeController
 {
 public:
+    static const NiRTTI ms_RTTI;
     bool IsTransformController() const override { return true; }
     NiPathController();
     virtual ~NiPathController();
-    virtual const NiRTTI* GetRTTI() const;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess& process);
     void LoadBinary(NiStream& stream) override;
     void LinkObject(NiStream& stream) override;
     bool RegisterStreamables(NiStream& stream) override;
     void SaveBinary(NiStream& stream) override;
     bool IsEqual(NiObject* object) const override;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void ProcessClone(CloningProcess& process);
     virtual void Update(NiUpdateData& update);
 
-    void AppendString(StrArr* strings);
     NiPathController* CreatePathObject(int value);
     void CopyMembers_00a4b0b0(NiPathController* destination, void* cloning);
     void CopyMembers_00a4b0b0(NiPathController* destination, int cloning);

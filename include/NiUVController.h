@@ -4,28 +4,26 @@
 #include "NiUVData.h"
 #include "NiAnimationKey.h"
 
-class StrArr;
 
 // pdb: class NiUVController, size 0x50, bases: NiTimeController, 7 members
 class NiUVController : public NiTimeController
 {
 public:
+    static const NiRTTI ms_RTTI;
     virtual ~NiUVController();
-    virtual const NiRTTI* GetRTTI() const;
+    const NiRTTI* GetRTTI() const override;
     virtual NiObject* MakeClone(CloningProcess& process);
     void LoadBinary(NiStream& stream) override;
     void LinkObject(NiStream& stream) override;
     virtual bool RegisterStreamables(NiStream& stream);
     virtual void SaveBinary(NiStream& stream);
     virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     void Update(NiUpdateData& update) override;
     void SetTarget(NiObjectNET* target) override;
     bool IsGeometryController() const override { return true; }
     void OnPreDisplay() override;
 
-    void GetViewerStrings_00a46150(StrArr* strings);
-    void vf24(StrArr* strings);
 
     const unsigned char* GetUOffsetKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;
     const unsigned char* GetVOffsetKeys(unsigned int& count, NiAnimationKey::KeyType& type, unsigned char& stride) const;

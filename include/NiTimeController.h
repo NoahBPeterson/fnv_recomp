@@ -9,6 +9,8 @@ class NiStreamR;
 class NiControllerSequence;
 class NiInterpControllerTriple;
 
+char* __cdecl NiTimeController_GetViewerString(const char* prefix, int cycleType);
+
 // pdb: class NiTimeController, size 0x34, bases: NiObject, 11 members
 class NiTimeController : public NiObject
 {
@@ -46,6 +48,7 @@ public:
     virtual bool RegisterStreamables(NiStream& stream);
     void SaveBinary(NiStream& stream) override;
     bool IsEqual(NiObject* other) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
     virtual void ProcessClone(CloningProcess& process);
     void CopyMemberData(NiTimeController* dest, CloningProcess& process);
 

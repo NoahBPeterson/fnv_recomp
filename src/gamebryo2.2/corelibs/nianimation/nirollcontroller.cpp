@@ -8,24 +8,19 @@
 #include "../../../../include/NiMatrix3.h"
 #include "../../../../include/NiRollController.h"
 #include "../../../../include/NiUpdateData.h"
-#include "../../../../include/StrArr.h"
-
-extern const char* const g_011f3f58_arg1;
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 
 // @fnv 0x00a485a0
-// src: COMMUNITY 0x00a485a0
-const char* const* __cdecl NiFloatController_GetRTTI()
+const NiRTTI* NiFloatController::GetRTTI() const
 {
-    return &g_011f3f58_arg1;
+    return &ms_RTTI;
 }
 
-extern void* g_011f3f58;
-
 // @fnv 0x00a485b0
-// src: COMMUNITY 0x00a485b0
-void* __cdecl NiRollController_GetRTTI()
+const NiRTTI* NiRollController::GetRTTI() const
 {
-    return &g_011f3f58;
+    return &ms_RTTI;
 }
 
 
@@ -61,22 +56,12 @@ void* NiRollController::DestroyIfFlagged(unsigned int flags)
 	return this;
 }
 
-void __stdcall FUN_00a6d830(StrArr*);
-char* __cdecl _FUN_00a7d330(const char*);
-// Appends the string returned by _FUN_00a7d330(g_011f3f58) to the StrArr, growing it via SetSize when full, then stores it with SetAt.
+// The PC skips the intermediate float controller title here.
 // @fnv 0x00a48790
-// src: XBOX_PDB 0x00a48790
-// pdb: NiRollController::GetViewerStrings | NiRollController.obj | retail, object-file run extension, low
-// pdb params: pStrings
-void NiRollController::GetViewerStrings_00a48790(StrArr* pStrArr)
+void NiRollController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    FUN_00a6d830(pStrArr);
-    char* pkString = _FUN_00a7d330((const char*)g_011f3f58);
-    unsigned int uiSize = pStrArr->m_usSize;
-    unsigned int uiMaxSize = pStrArr->m_usMaxSize;
-    if (uiSize >= uiMaxSize)
-        pStrArr->SetSize(uiSize + pStrArr->m_usGrowBy);
-    pStrArr->SetAt(uiSize, pkString);
+    NiTimeController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 // Initializes storage allocated for a roll controller.

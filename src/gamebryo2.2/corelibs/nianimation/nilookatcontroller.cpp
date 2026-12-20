@@ -11,7 +11,8 @@ static_assert(sizeof(NiLookAtController) == 0x3c &&
               offsetof(NiLookAtController, m_uFlags) == 0x34 &&
               offsetof(NiLookAtController, m_pkLookAt) == 0x38, "NiLookAtController Win32 layout");
 #endif
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiTPointerMap.h"
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/NiPoint3Unitize.h"
@@ -19,13 +20,10 @@ static_assert(sizeof(NiLookAtController) == 0x3c &&
 // src/gamebryo2.2/corelibs/nianimation/nilookatcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/nilookatcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-extern "C" void* NiLookAtController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f98 (old: CtrlRTTI_B_a42b70/g_011f3f98)
-
 // @fnv 0x00a4cd30
-// src: COMMUNITY 0x00a4cd30
-void* __cdecl NiLookAtController_GetRTTI()
+const NiRTTI* NiLookAtController::GetRTTI() const
 {
-    return &NiLookAtController_ms_RTTI;
+    return &ms_RTTI;
 }
 
 void __cdecl FUN_00a6d290();
@@ -41,25 +39,11 @@ void* __thiscall NiLookAtController::FUN_00a4cd40(unsigned int flags)
     return this;
 }
 
-struct BaseStub
-{
-    void FUN_00a6d830(StrArr*);
-};
-char* _FUN_00a7d330(const char*);
-
-// Appends the string returned by _FUN_00a7d330(g_011f3f98) to pkStrings, growing its size first if it is full.
 // @fnv 0x00a4cef0
-void NiLookAtController::AppendString(StrArr* pkStrings)
+void NiLookAtController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ((BaseStub*)this)->FUN_00a6d830(pkStrings);
-    char* s = _FUN_00a7d330((const char*)NiLookAtController_ms_RTTI);
-    unsigned int sz = pkStrings->m_usSize;
-    if (sz >= pkStrings->m_usMaxSize)
-    {
-        unsigned int gr = pkStrings->m_usGrowBy;
-        pkStrings->SetSize(gr + sz);
-    }
-    pkStrings->SetAt(sz, s);
+    NiTimeController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 // @fnv 0x00a4c840

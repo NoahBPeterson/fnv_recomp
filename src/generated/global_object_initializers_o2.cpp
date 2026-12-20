@@ -16,6 +16,13 @@
 #include "NiPathInterpolator.h"
 #include "NiTransformInterpolator.h"
 #include "NiRTTI.h"
+#include "NiFloatController.h"
+#include "NiLookAtController.h"
+#include "NiPathController.h"
+#include "NiRollController.h"
+#include "NiUVController.h"
+
+extern NiRTTI DAT_011f49e4; // NiTimeController, owned by the scene module
 
 // @fnv 0x00fc78a6
 // @fnv 0x00fde545
@@ -95,7 +102,7 @@ GlobalObjectO2_00a7b610 g_011f3f08(g_011f3f08_arg0, g_011f3f08_arg1);
 // @fnv 0x00fb4ec0
 GlobalObjectO2_00a7b610 g_011f3f10(g_011f3f10_arg0, g_011f3f10_arg1);
 // @fnv 0x00fb4ee0
-GlobalObjectO2_00a7b610 g_011f3f18(g_011f3f18_arg0, g_011f3f18_arg1);
+const NiRTTI NiUVController::ms_RTTI("NiUVController", &DAT_011f49e4);
 // @fnv 0x00fb4f00
 GlobalObjectO2_00a7b610 NiTextureTransformController_ms_RTTI(g_011f3f20_arg0, g_011f3f20_arg1);
 // @fnv 0x00fb4f20
@@ -109,7 +116,7 @@ GlobalObjectO2_00a7b610 NiSequence_ms_RTTI(g_011f3f48_arg0, g_011f3f48_arg1);
 // @fnv 0x00fb4fa0
 const NiRTTI NiRotData::ms_RTTI("NiRotData", &NiObject::ms_RTTI);
 // @fnv 0x00fb4fc0
-GlobalObjectO2_00a7b610 g_011f3f58(g_011f3f58_arg0, g_011f3f58_arg1);
+const NiRTTI NiRollController::ms_RTTI("NiRollController", &NiFloatController::ms_RTTI);
 // @fnv 0x00fb4fe0
 GlobalObjectO2_00a7b610 NiQuaternionInterpolator_ms_RTTI(g_011f3f60_arg0, g_011f3f60_arg1);
 // @fnv 0x00fb5000
@@ -117,13 +124,13 @@ const NiRTTI NiPosData::ms_RTTI("NiPosData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5020
 GlobalObjectO2_00a7b610 g_011f3f70(g_011f3f70_arg0, g_011f3f70_arg1);
 // @fnv 0x00fb5040
-GlobalObjectO2_00a7b610 g_011f3f80(g_011f3f80_arg0, g_011f3f80_arg1);
+const NiRTTI NiPathController::ms_RTTI("NiPathController", &DAT_011f49e4);
 // @fnv 0x00fb5060
 GlobalObjectO2_00a7b610 g_011f3f88(g_011f3f88_arg0, g_011f3f88_arg1);
 // @fnv 0x00fb5080
 GlobalObjectO2_00a7b610 g_011f3f90(g_011f3f90_arg0, g_011f3f90_arg1);
 // @fnv 0x00fb50a0
-GlobalObjectO2_00a7b610 NiLookAtController_ms_RTTI(g_011f3f98_arg0, g_011f3f98_arg1);
+const NiRTTI NiLookAtController::ms_RTTI("NiLookAtController", &DAT_011f49e4);
 // @fnv 0x00fb50c0
 GlobalObjectO2_00a7b610 NiLightDimmerController_ms_RTTI(g_011f3fa0_arg0, g_011f3fa0_arg1);
 // @fnv 0x00fb50e0
@@ -195,7 +202,7 @@ GlobalObjectO2_00a7b610 g_011f4220(g_011f4220_arg0, g_011f4220_arg1);
 GlobalObjectO2_00a7b610 g_011f4228(g_011f4228_arg0, g_011f4228_arg1);
 // @fnv 0x00fb55c0
 // pdb: `dynamic initializer for 'NiFloatController::ms_RTTI'' | NiFloatController.obj | debug, unique string literal, high
-GlobalObjectO2_00a7b610 g_011f4230(g_011f4230_arg0, g_011f4230_arg1);
+const NiRTTI NiFloatController::ms_RTTI("NiFloatController", &DAT_011f49e4);
 // @fnv 0x00fb55e0
 // pdb: `dynamic initializer for 'NiPoint3InterpController::ms_RTTI'' | NiPoint3InterpController.obj | debug, unique string literal, high
 GlobalObjectO2_00a7b610 g_011f4238(g_011f4238_arg0, g_011f4238_arg1);

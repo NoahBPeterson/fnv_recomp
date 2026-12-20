@@ -7,6 +7,9 @@
 #include "../../../../include/NiTMapItem.h"
 #include "nitimecontroller.h"
 #include "nitimecontroller_decls.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
+#include "fnv_native_allocator.h"
 
 // Clones the base NiObject, then recursively clones the next controller in the chain if one exists.
 // @fnv 0x00a6d0c0
@@ -513,51 +516,24 @@ void NiTimeController::SaveBinary(NiStream& stream)
     stream.SaveLinkID(m_pkTarget);
 }
 
-extern const char* DAT_011f49e4;
-
-char* __cdecl NiViewerStrings_NiGetViewerString_Title(const char*);
-char* __cdecl NiGetViewerString_00a7d550(const char*, float);
-char* __cdecl NiGetViewerString_00a7d5a0(const char*, void*);
 char* __cdecl BuildAppTimeOrInitString(const char*, int);
-char* __cdecl NiTimeController_GetViewerString(const char*, int);
-char* __cdecl NiGetViewerString(const char*, bool);
-
-#include "../../../../include/NiTPrimitiveArray.h"
-// Gamebryo NiTArray.inl: the original inlines Add (SetAtGrow) and calls SetSize / SetAt out of line
-template <class T, class TAlloc> inline unsigned int NiTArray<T, TAlloc>::Add(const T& element)
-{
-    unsigned int uiSize = m_usSize;
-    if (uiSize >= m_usMaxSize)
-        SetSize(uiSize + m_usGrowBy);
-    SetAt(uiSize, element);
-    return uiSize;
-}
-
-
-
-
 
 // @fnv 0x00a6d830
-// pdb: NiTimeController::GetViewerStrings | NiTimeController.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void __fastcall GetTimeControllerViewerStrings(NiTimeController* controller, int, NiViewerStringsArray* pkViewerStrings)
+void NiTimeController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    pkViewerStrings->Add(NiViewerStrings_NiGetViewerString_Title(DAT_011f49e4));
-    pkViewerStrings->Add(NiGetViewerString_00a7d550("m_fFrequency", controller->m_fFrequency));
-    pkViewerStrings->Add(NiGetViewerString_00a7d550("m_fPhase", controller->m_fPhase));
-    pkViewerStrings->Add(NiGetViewerString_00a7d550("m_fLoKeyTime", controller->m_fLoKeyTime));
-    pkViewerStrings->Add(NiGetViewerString_00a7d550("m_fHiKeyTime", controller->m_fHiKeyTime));
-    pkViewerStrings->Add(NiGetViewerString_00a7d550("m_fStartTime", controller->m_fStartTime));
-    pkViewerStrings->Add(NiGetViewerString_00a7d550("m_fLastTime", controller->m_fLastTime));
-    pkViewerStrings->Add(NiGetViewerString_00a7d5a0("m_pkTarget", controller->m_pkTarget));
-    int iAnimType = controller->m_uiObjectFlags & 1;
-    pkViewerStrings->Add(BuildAppTimeOrInitString("anim type", iAnimType));
-    int iCycleType = (controller->m_uiObjectFlags >> 1) & 3;
-    pkViewerStrings->Add(NiTimeController_GetViewerString("cycle type", iCycleType));
-    bool bActive = (controller->m_uiObjectFlags >> 3) & 1;
-    pkViewerStrings->Add(NiGetViewerString("Active", bActive));
-    bool bBack = (controller->m_uiObjectFlags >> 4) & 1;
-    pkViewerStrings->Add(NiGetViewerString("Play Backwards", bBack));
+    // This slot starts its own group, not the NiObject viewer or the derived name.
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(NiTimeController::GetRTTI()->m_pcName));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fFrequency", m_fFrequency));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fPhase", m_fPhase));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fLoKeyTime", m_fLoKeyTime));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fHiKeyTime", m_fHiKeyTime));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fStartTime", m_fStartTime));
+    AppendViewerString(*strings, NiGetViewerString_00a7d550("m_fLastTime", m_fLastTime));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_pkTarget", m_pkTarget));
+    AppendViewerString(*strings, BuildAppTimeOrInitString("anim type", m_uiObjectFlags & ANIMTYPE_MASK));
+    AppendViewerString(*strings, NiTimeController_GetViewerString("cycle type", (m_uiObjectFlags & CYCLETYPE_MASK) >> 1));
+    AppendViewerString(*strings, NiGetViewerString("Active", (m_uiObjectFlags & ACTIVE_MASK) != 0));
+    AppendViewerString(*strings, NiGetViewerString("Play Backwards", (m_uiObjectFlags & DIRECTION_MASK) != 0));
 }
 
 // @fnv 0x00a29680
@@ -595,7 +571,6 @@ bool NiTimeController::DontDoUpdate(float fTime)
 }
 
 #include <string.h>
-void* __cdecl _NiMalloc(unsigned int);
 int __cdecl NiSprintf(char*, unsigned int, const char*, ...);
 // Allocates strlen(pcPrefix)+12 bytes; for eType 0 or 1, formats the prefix with APP_TIME or APP_INIT and returns the buffer.
 // @fnv 0x00a6d120
@@ -605,7 +580,7 @@ int __cdecl NiSprintf(char*, unsigned int, const char*, ...);
 char* __cdecl BuildAppTimeOrInitString(const char* pcPrefix, int eType)
 {
     unsigned int uiLen = (unsigned int)strlen(pcPrefix) + 12;
-    char* pcString = (char*)_NiMalloc(uiLen);
+    char* pcString = static_cast<char*>(_NiMalloc_00aa1070(uiLen));
     switch (eType)
     {
     case 0:
@@ -618,9 +593,6 @@ char* __cdecl BuildAppTimeOrInitString(const char* pcPrefix, int eType)
     return pcString;
 }
 
-void* __cdecl _NiMalloc(unsigned int);
-int __cdecl NiSprintf(char*, unsigned int, const char*, ...);
-// Allocates a buffer, formats pcPrefix with LOOP, REVERSE, CLAMP, or UNKNOWN!!! based on eType, and returns it.
 // @fnv 0x00a6d190
 // src: XBOX_PDB 0x00a6d190
 // pdb: NiTimeController::GetViewerString | NiTimeController.obj | retail, string-set bridge, high
@@ -629,7 +601,7 @@ int __cdecl NiSprintf(char*, unsigned int, const char*, ...);
 char* __cdecl NiTimeController_GetViewerString(const char* pcPrefix, int eType)
 {
     unsigned int uiLen = (unsigned int)strlen(pcPrefix) + 11;
-    char* pcString = (char*)_NiMalloc(uiLen);
+    char* pcString = static_cast<char*>(_NiMalloc_00aa1070(uiLen));
     switch (eType)
     {
     case 0:
@@ -642,7 +614,8 @@ char* __cdecl NiTimeController_GetViewerString(const char* pcPrefix, int eType)
         NiSprintf(pcString, uiLen, "%s = CLAMP", pcPrefix);
         break;
     default:
-        NiSprintf(pcString, uiLen, "%s = UNKNOWN!!!", pcPrefix);
+        // PC truncates UNKNOWN!!! to UNKNOWN at this capacity. Do not trigger vsprintf_s overflow.
+        NiSprintf(pcString, uiLen, "%s = UNKNOWN", pcPrefix);
         break;
     }
     return pcString;

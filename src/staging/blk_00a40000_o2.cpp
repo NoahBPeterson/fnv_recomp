@@ -14,6 +14,10 @@ extern int DAT_0109750c;
 #include "../../include/MemoryManager.h"
 #include "../../include/NiRTTI.h"
 #include "../../include/NiControllerTypes.h"
+#include "../../include/NiLookAtController.h"
+#include "../../include/NiPathController.h"
+#include "../../include/NiRollController.h"
+#include "../../include/NiSceneTypes.h"
 #include "../../include/AnimIdle.h"
 #include "../../include/BGSCameraPath.h"
 #include "../../include/NP.h"
@@ -869,10 +873,6 @@ void A42380Owner::UpdateFields_00a42380(NiRefObject* pkData)
         m_spTransformData = 0;
 }
 
-extern const NiRTTI NiNodeRTTI_a42b70;
-extern const NiRTTI CtrlRTTI_A_a42b70;
-extern const NiRTTI NiLookAtController_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3f98 (old: CtrlRTTI_B_a42b70/g_011f3f98)
-extern const NiRTTI CtrlRTTI_C_a42b70;
 
 struct StubController : NiObject
 {
@@ -962,18 +962,18 @@ void __cdecl NiOldAnimationConverter_RecurseScene(void* kStream, StubAVObject* p
 {
     if (!pkObject)
         return;
-    if (!IsKindOfRTTI(&NiNodeRTTI_a42b70, pkObject))
+    if (!IsKindOfRTTI(&FnvStartup::NiAVObjectRTTI, pkObject))
         return;
 
     StubController* pkCtrl = pkObject->m_pControllers;
     while (pkCtrl)
     {
         StubController* pkNext = pkCtrl->m_pkNext;
-        if (IsKindOfRTTI(&CtrlRTTI_A_a42b70, pkCtrl))
+        if (IsKindOfRTTI(&NiRollController::ms_RTTI, pkCtrl))
             NiOldAnimationConverter_ConvertRollController(pkCtrl);
-        else if (IsKindOfRTTI(&NiLookAtController_ms_RTTI, pkCtrl))
+        else if (IsKindOfRTTI(&NiLookAtController::ms_RTTI, pkCtrl))
             CreateInterpolator(pkCtrl);
-        else if (IsKindOfRTTI(&CtrlRTTI_C_a42b70, pkCtrl))
+        else if (IsKindOfRTTI(&NiPathController::ms_RTTI, pkCtrl))
             NiOldAnimationConverter_ConvertPathController(pkCtrl);
         pkCtrl = pkNext;
     }

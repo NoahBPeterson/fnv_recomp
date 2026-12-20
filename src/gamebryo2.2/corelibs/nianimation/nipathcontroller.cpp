@@ -17,7 +17,8 @@
 #include "../../../../include/NiPosData.h"
 #include "../../../../include/NiRefObject.h"
 #include "../../../../include/NiTimeController.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 
 #if defined(_M_IX86)
 static_assert(sizeof(NiPathController) == 0x64 && offsetof(NiPathController, m_usFlags) == 0x34 &&
@@ -28,13 +29,10 @@ static_assert(sizeof(NiPathController) == 0x64 && offsetof(NiPathController, m_u
               offsetof(NiPathController, bankDirection) == 0x60, "NiPathController Win32 layout");
 #endif
 
-extern NiRTTI* g_011f3f80;
-
 // @fnv 0x00a49e00
-// src: COMMUNITY 0x00a49e00
-NiRTTI* __cdecl NiPathController_GetRTTI()
+const NiRTTI* NiPathController::GetRTTI() const
 {
-    return reinterpret_cast<NiRTTI*>(&g_011f3f80);
+    return &ms_RTTI;
 }
 
 // Interpolates between two path keys using the key type and stride from NiPosData.
@@ -62,21 +60,11 @@ void* __fastcall DeletePathController(NiPathController* controller, void*, unsig
     return controller;
 }
 
-void __stdcall FUN_00a6d830(StrArr*);
-char* __cdecl _FUN_00a7d330(const char*);
-
-// Appends a string obtained from g_011f3f80 to pkStrings, growing the array by its capacity step when it is full.
 // @fnv 0x00a4b2e0
-// pdb: NiPathController::GetViewerStrings | NiPathController.obj | retail, object-file run extension, low
-// pdb params: pkStrings
-void NiPathController::AppendString(StrArr* pkStrings)
+void NiPathController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    FUN_00a6d830(pkStrings);
-    char* pStr = _FUN_00a7d330((const char*)g_011f3f80);
-    unsigned int nSize = pkStrings->m_usSize;
-    if (nSize >= pkStrings->m_usMaxSize)
-        pkStrings->SetSize(nSize + pkStrings->m_usGrowBy);
-    pkStrings->SetAt(nSize, pStr);
+    NiTimeController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 // @fnv 0x00a49c80

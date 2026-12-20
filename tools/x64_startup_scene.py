@@ -51,11 +51,6 @@ def port_scene_names(source, path):
                       r'|g_01200464|g_012007b0|BSShaderBloodSplatterProperty_ms_RTTI'
                       r'|BSShaderNoLightingProperty_ms_RTTI|ParticleShaderProperty_ms_RTTI'
                       r'|SpeedTreeBillboardShaderProperty_ms_RTTI)\([^\n]*\);\n', '', source)
-    if path.endswith('/nimain/nitimecontroller.cpp'):
-        return '#include "NiRTTI.h"\n' + source.replace(
-            'extern const char* DAT_011f49e4;', 'extern NiRTTI DAT_011f49e4;').replace(
-            'NiViewerStrings_NiGetViewerString_Title(DAT_011f49e4)',
-            'NiViewerStrings_NiGetViewerString_Title(DAT_011f49e4.m_pcName)')
     if path.endswith('/actor_rtm_variant.cpp'):
         source = re.sub(r'(?m)^const char\* __cdecl FixedStrings_QBip01(Yaw|Pitch)\(\);\n', '', source)
         source = source.replace('NiAVObject* __cdecl BSUtilities_GetObjectByName_004ade00(NiNode* apScene, const char* apName);', '')

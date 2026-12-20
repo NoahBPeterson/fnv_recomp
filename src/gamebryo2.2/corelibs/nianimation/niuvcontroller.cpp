@@ -9,7 +9,8 @@
 #include "../../../../include/NiUVData.h"
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiUpdateData.h"
-#include "../../../../include/StrArr.h"
+#include "../../../../include/NiRTTI.h"
+#include "../../../../include/NiViewerStrings.h"
 
 // src/gamebryo2.2/corelibs/nianimation/niuvcontroller.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/gamebryo2.2/corelibs/nianimation/niuvcontroller.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -42,13 +43,10 @@ const unsigned char* NiUVController::GetUTilingKeys(unsigned int& count, NiAnima
     return data ? data->m_pkUTilingKeys : nullptr;
 }
 
-extern int g_011f3f18;
-
 // @fnv 0x00a45b30
-// src: COMMUNITY 0x00a45b30
-int* __cdecl NiUVController_GetRTTI()
+const NiRTTI* NiUVController::GetRTTI() const
 {
-    return &g_011f3f18;
+    return &ms_RTTI;
 }
 
 // @fnv 0x00a459f0
@@ -106,24 +104,13 @@ void NiUVController::SaveBinary(NiStream& stream)
 struct BaseCall
 {
     int Destroy();
-    void FUN_00a6d830(StrArr*);
 };
-char* _FUN_00a7d330(const char*);
 
 // @fnv 0x00a46150
-// src: XBOX_PDB 0x00a46150
-void NiUVController::GetViewerStrings_00a46150(StrArr* pStrArr)
+void NiUVController::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ((BaseCall*)this)->FUN_00a6d830(pStrArr);
-    char* s = _FUN_00a7d330((const char*)g_011f3f18);
-    unsigned int a = *(unsigned short*)((char*)pStrArr + 0xA);
-    unsigned int b = *(unsigned short*)((char*)pStrArr + 8);
-    if (a >= b)
-    {
-        unsigned int c = *(unsigned short*)((char*)pStrArr + 0xE);
-        pStrArr->SetSize(c + a);
-    }
-    pStrArr->SetAt(a, s);
+    NiTimeController::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
 }
 
 // @fnv 0x00a45970
