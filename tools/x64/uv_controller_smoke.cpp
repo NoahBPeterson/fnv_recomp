@@ -25,6 +25,7 @@
 #include "fnv_animation_keys.h"
 #include "fnv_native_binary_stream.inl"
 #include "archive_nif_test_stream.inl"
+#include "MemoryManager.h"
 #include "NiBSBoneLODController.h"
 #include "fnv_native_stream_bytes.h"
 #include "uv_controller_bodies.inl"
@@ -46,15 +47,10 @@ static_assert(offsetof(NiUVController, m_bChanged) == 0x4c);
 static_assert(offsetof(NiUVData, m_fLastUOffset) == 0x38);
 static_assert(offsetof(NiUVData, m_ucUOffsetSize) == 0x48);
 
-// The bone-array fixture borrows stack storage. Exercise the actual setter,
-// but group allocation and deallocation are outside this test.
-NiBSBoneLODController::SubObj::~SubObj() = default;
-
 NiUVController::~NiUVController() = default;
 NiUVData::~NiUVData() = default;
 
 #define UNTESTED(method) method { std::abort(); }
-UNTESTED(void NiBSBoneLODController::vf45())
 UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
 UNTESTED(void NiTimeController::ProcessClone(CloningProcess&))
 UNTESTED(void NiTimeController::Update(NiUpdateData&))
@@ -146,7 +142,7 @@ void releaseTracks(NiUVData& data)
 
 struct ControllerInput final : NiBinaryStream
 {
-    unsigned char bytes[36]; // up to 30 bytes of base payload, then texture set and UV link
+    unsigned char bytes[80]; // includes room for the variable-length bone record
     unsigned size = 0;
 
     template<class T> void put(T value)
@@ -393,17 +389,6 @@ template<unsigned N> void checkSaved(NiObject& object, NiStream& stream, const u
 void checkBoneLinks()
 {
     NiPointer<NiGeometry> a(new NiGeometry), b(new NiGeometry);
-    // Non-null spare slot to catch using capacity as the occupied count.
-    NiObject* first[]{nullptr, nullptr, a.m_pObject};
-    NiObject* last[]{nullptr, nullptr};
-    LinkSet x{}, y{};
-    x.data = first;
-    x.capacity = 3;
-    x.count = 2;
-    y.data = last;
-    y.capacity = y.count = 2;
-    LinkSet* groups[]{&x, nullptr, &y};
-
     NiPointer<NiBSBoneLODController> controller(new NiBSBoneLODController{});
     controller->m_uiObjectFlags = 0x01bd;
     controller->m_fFrequency = 2.5f;
@@ -413,10 +398,21 @@ void checkBoneLinks()
     controller->m_iLOD = 2;
     controller->m_uiNumLODs = 3;
     auto& array = controller->m_kBoneArray;
-    array.data = groups;
-    array.capacity = array.high = 3;
-    array.used = 2;
-    array.grow = 1;
+    assert(!array.data && !array.capacity && !array.high && !array.used && array.grow == 1);
+    array.SetAtGrow(0, new LinkSet);
+    array.SetAtGrow(2, new LinkSet);
+    assert(array.capacity == 3 && array.high == 3 && !array.data[1] && array.used == 2);
+    for (auto* group : {array.data[0], array.data[2]})
+    {
+        group->Append(nullptr);
+        group->Append(nullptr);
+    }
+    // Keep a non-null spare slot to catch using capacity as the occupied count.
+    array.data[0]->Append(a.m_pObject);
+    assert(array.data[0]->capacity == 4);
+    --array.data[0]->count;
+    auto** first = array.data[0]->data;
+    auto** last = array.data[2]->data;
     assert(!controller->ProcessEntries_00c53cf0());
 
     NiObject& dispatch = *controller.m_pObject;
@@ -447,6 +443,35 @@ void checkBoneLinks()
     const unsigned body[]{2, 3, 3, 2, 1, ~0u, 0, 2, 0, 1};
     std::memcpy(expected + 26, body, sizeof(body));
     checkSaved(dispatch, stream, expected);
+
+    NiBSBoneLODController loaded;
+    auto& slots = loaded.m_kBoneArray;
+    assert(loaded.GetBoneLOD() == -1 && loaded.GetLODCount() == 0 && !loaded.vf45());
+    ControllerInput record(false);
+    record.size = sizeof(expected);
+    std::memcpy(record.bytes, expected, record.size);
+    stream.m_pkIstr = &record;
+    static_cast<NiObject&>(loaded).LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    assert(record.GetPosition() == record.size && loaded.GetBoneLOD() == 2 && loaded.GetLODCount() == 3);
+    assert(slots.high == 3 && slots.used == 3 && slots.capacity == 3);
+    assert(slots.data[1] && !slots.data[1]->count && !slots.data[1]->data);
+    assert(slots.data[0]->data[0] == &loaded && slots.data[2]->data[1] == &loaded);
+    loaded.LinkObject(stream);
+    assert(stream.m_uiLinkIndex == 13 && slots.data[0]->data[0] == b.m_pObject);
+    assert(!slots.data[0]->data[1] && slots.data[2]->data[0] == a.m_pObject);
+    // PC 00a6d5e0 normalizes the base time flags on load. All other bytes,
+    // including every group count and link ID, must round-trip unchanged.
+    assert(loaded.m_uiObjectFlags == 0x017d);
+    expected[4] = 0x7d;
+    checkSaved(loaded, stream, expected);
+    auto** retained = slots.data;
+    loaded.CleanUp();
+    loaded.CleanUp();
+    assert(slots.data == retained && slots.capacity == 3 && !slots.high && !slots.used);
+    assert(!retained[0] && !retained[1] && !retained[2] && loaded.GetBoneLOD() == 2);
+    slots.SetAtGrow(2, new LinkSet);
+    assert(slots.data == retained && slots.used == 1 && slots.high == 3);
     constexpr unsigned left = 0x15, right = 0x28;
     a->m_uFlags = left;
     b->m_uFlags = right;
@@ -470,6 +495,39 @@ void checkBoneLinks()
     controller->m_uiNumLODs = 0;
     assert(!controller->SetBoneLOD(0) && controller->GetBoneLOD() == -1);
     assert(a->GetRefCount() == 2 && b->GetRefCount() == 2);
+}
+
+void checkBoneEquality()
+{
+    struct Bone final : NiGeometry
+    {
+        bool IsEqual(NiObject* other) const override { return other == equivalent; }
+        NiObject* equivalent = nullptr;
+    };
+    NiPointer<Bone> original(new Bone), match(new Bone);
+    NiBSBoneLODController a, b;
+    NiObject& dispatch = a;
+    assert(dispatch.IsEqual(&b));
+    ++b.m_uiNumLODs;
+    assert(!dispatch.IsEqual(&b));
+    ++a.m_uiNumLODs;
+    ++b.m_iLOD;
+    assert(!dispatch.IsEqual(&b));
+    ++a.m_iLOD;
+    a.m_kBoneArray.SetAtGrow(1, nullptr);
+    assert(!dispatch.IsEqual(&b));
+    b.m_kBoneArray.SetAtGrow(1, new LinkSet);
+    assert(!dispatch.IsEqual(&b) && !b.IsEqual(&a));
+    a.m_kBoneArray.SetAt(1, new LinkSet);
+    assert(dispatch.IsEqual(&b));
+    a.m_kBoneArray.data[1]->Append(original.m_pObject);
+    assert(!dispatch.IsEqual(&b));
+    b.m_kBoneArray.data[1]->Append(match.m_pObject);
+    assert(!dispatch.IsEqual(&b));
+    original->equivalent = match.m_pObject;
+    assert(dispatch.IsEqual(&b));
+    ++b.m_fPhase;
+    assert(!dispatch.IsEqual(&b));
 }
 
 void checkUVSave()
@@ -713,8 +771,9 @@ int main()
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV registration: next chain, UV data order, borrowed target, duplicate visits and ownership passed");
     checkBoneLinks();
+    checkBoneEquality();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 BS bone LOD: sparse groups, borrowed links, exact saved bytes and post-link handoff passed");
+    std::puts("Win32 BS bone LOD: sparse groups, loader, links, save, post-link, equality and cleanup passed");
     checkUVSave();
     checkControllerTiming();
     checkControllerEquality();

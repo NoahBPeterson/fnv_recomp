@@ -9,14 +9,16 @@ class ArrB;
 // Bones are borrowed scene links, not refcounted members of the controller.
 struct LinkSet
 {
-    NiObject** data;
-    unsigned int capacity;
-    unsigned int count;
+    NiObject** data = nullptr;
+    unsigned int capacity = 0;
+    unsigned int count = 0;
     static void* operator new(size_t bytes);
+    static void operator delete(void* memory) noexcept;
     LinkSet() = default;
-    explicit LinkSet(int n);
-    void FUN_00a54110(int);
-    void AppendLinkID(unsigned int* p);
+    LinkSet(const LinkSet&) = delete;
+    LinkSet& operator=(const LinkSet&) = delete;
+    ~LinkSet();
+    void Append(NiObject* bone);
 };
 class NiTPrimitiveArray_unsigned_int;
 
@@ -26,26 +28,35 @@ class NiBSBoneLODController : public NiTimeController
 public:
     struct SubObj
     {
+        SubObj() = default;
+        SubObj(const SubObj&) = delete;
+        SubObj& operator=(const SubObj&) = delete;
         virtual ~SubObj();
-        LinkSet** data;
-        unsigned short capacity;
-        unsigned short high;
-        unsigned short used;
-        unsigned short grow;
+        LinkSet** data = nullptr;
+        unsigned short capacity = 0;
+        unsigned short high = 0;
+        unsigned short used = 0;
+        unsigned short grow = 1;
 
-        void FUN_00a90180(unsigned int n);
-        void FUN_00ba3aa0(unsigned int idx, LinkSet* const& p);
+        void Resize(unsigned n);
+        void SetAt(unsigned index, LinkSet* group);
+        void SetAtGrow(unsigned index, LinkSet* group);
     };
 
-    virtual void vf45();
+    NiBSBoneLODController();
+    ~NiBSBoneLODController() override;
+    // PC table slot 45 (0047c850): returns a zero byte, no arguments.
+    virtual bool vf45() const { return false; }
 
     void UpdateMaxValue(Node_cls* a, ArrA* b, unsigned int* out);
     int GetBoneLOD() const { return m_iLOD; }
     int GetLODCount() const { return static_cast<int>(m_uiNumLODs); }
-    void NiBSBoneLODController_CleanUp();
+    void CleanUp();
     void NiBSBoneLODController_CollectMarkedBones(Node_cls* pkBone, ArrA* kBoneToLOD, ArrB* kUsedLODs);
     bool SetBoneLOD(int lod);
     bool InitializeData_00c52d80(Node_cls* pkBoneRoot);
+    bool IsEqual(NiObject* other) const override;
+    void LoadBinary(NiStream& stream) override;
     void LinkObject(NiStream& stream) override;
     bool RegisterStreamables(NiStream& stream) override;
     void SaveBinary(NiStream& stream) override;

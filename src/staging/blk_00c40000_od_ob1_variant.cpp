@@ -5618,55 +5618,16 @@ void Owner::BSParticleSystemManager_RemoveMasterParticleSystem_00c51700(int arg)
 }
 
 extern "C" char DAT_011f6238;
-struct HeapAB
-{
-    void MemoryManager_Deallocate(void* apMem);
-};
-void __cdecl _NiFree_00aa10f0(void* p);
-inline void FreeAB(void* p)
-{
-    _NiFree_00aa10f0(p);
-}
-
-struct ItemAB
-{
-    void* m_pData;
-    ~ItemAB()
-    {
-        FreeAB(m_pData);
-    }
-    static void operator delete(void* p)
-    {
-        ((HeapAB*)&DAT_011f6238)->MemoryManager_Deallocate(p);
-    }
-};
-template <> __forceinline void NiTArray<ItemAB*, NiTMallocInterface<ItemAB*> >::RemoveAll()
-{
-    for (unsigned short i = 0; i < m_usSize; i++)
-        m_pBase[i] = 0;
-    m_usSize = 0;
-    m_usESize = 0;
-}
-
-struct OwnerAB
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
-    int unk20, unk24, unk28, unk2c, unk30, unk34, unk38;
-    NiTPrimitiveArray<ItemAB*> m_kArray;
-    void NiBSBoneLODController_CleanUp();
-};
 // @fnv 0x00c52880
-// src: XBOX_PDB 0x00c52880
-// pdb: NiBSBoneLODController::CleanUp | NiBSBoneLODController.obj | retail, upstream name already matches, high
-// pdb locals: ui, pkSet
-void OwnerAB::NiBSBoneLODController_CleanUp()
+// The groups own their pointer storage, never the scene objects they reference.
+// The outer array stays allocated so InitializeData can reuse it.
+void NiBSBoneLODController::CleanUp()
 {
-    for (unsigned int i = 0; i < m_kArray.GetSize(); i++)
-    {
-        ItemAB* pkItem = m_kArray.GetAt(i);
-        delete pkItem;
-    }
-    m_kArray.RemoveAll();
+    for (unsigned i = 0; i < m_kBoneArray.high; ++i)
+        delete m_kBoneArray.data[i];
+    for (unsigned i = 0; i < m_kBoneArray.high; ++i)
+        m_kBoneArray.data[i] = nullptr;
+    m_kBoneArray.high = m_kBoneArray.used = 0;
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
@@ -16368,53 +16329,6 @@ struct ArrB : FUN_0057c960
     }
 };
 }  // namespace fnv_00c52d80
-struct LinkAllocator
-{
-    void* Game_DoHeapAlloc(unsigned int);
-};
-__forceinline void* LinkSet::operator new(size_t n)
-{
-    return ((LinkAllocator*)&DAT_011f6238)->Game_DoHeapAlloc(n);
-}
-__forceinline LinkSet::LinkSet(int n)
-{
-    FUN_00a54110(n);
-}
-namespace fnv_00c52d80 {
-void* __cdecl _NiMalloc_00aa1070(unsigned int);
-void __cdecl _NiFree_00aa10f0(void*);
-}  // namespace fnv_00c52d80
-inline void NiBSBoneLODController::SubObj::FUN_00a90180(unsigned int n)
-{
-    if (n == capacity)
-        return;
-    if (n < high)
-    {
-        for (unsigned short i = (unsigned short)n; i < high; ++i)
-        {
-            if (data[i])
-            {
-                data[i] = 0;
-                --used;
-            }
-        }
-        high = (unsigned short)n;
-    }
-    LinkSet** oldData = data;
-    capacity = (unsigned short)n;
-    if (n > 0)
-    {
-        data = (LinkSet**)_NiMalloc_00aa1070(capacity * sizeof(LinkSet*));
-        unsigned short i;
-        for (i = 0; i < high; ++i)
-            data[i] = oldData[i];
-        for (i = high; i < capacity; ++i)
-            data[i] = 0;
-    }
-    else
-        data = 0;
-    _NiFree_00aa10f0(oldData);
-}
 // @fnv 0x00c52d80
 // src: COMMUNITY 0x00c52d80
 // pdb: NiBSBoneLODController::InitializeData | NiBSBoneLODController.obj | debug, call graph, high
@@ -16422,7 +16336,7 @@ inline void NiBSBoneLODController::SubObj::FUN_00a90180(unsigned int n)
 // pdb locals: kBoneToLOD, uiCurrentLOD, kUsedLODs, ui, uiMaxLOD, kIter, bTemp, uiLOD, pkSet, pkBone
 bool NiBSBoneLODController::InitializeData_00c52d80(Node_cls* pkBoneRoot)
 {
-    NiBSBoneLODController_CleanUp();
+    CleanUp();
     fnv_00c52d80::ArrA a9(0x25);
     fnv_00c52d80::ArrB b2(0x25);
     NiBSBoneLODController_CollectMarkedBones(pkBoneRoot, reinterpret_cast<ArrA*>(&a9), reinterpret_cast<ArrB*>(&b2));
@@ -16438,10 +16352,10 @@ bool NiBSBoneLODController::InitializeData_00c52d80(Node_cls* pkBoneRoot)
             maxVal = kOut1;
     }
     m_uiNumLODs = maxVal + 1;
-    m_kBoneArray.FUN_00a90180(m_uiNumLODs);
+    m_kBoneArray.Resize(m_uiNumLODs);
     for (i5 = 0; i5 < m_uiNumLODs; ++i5)
     {
-        m_kBoneArray.FUN_00ba3aa0(i5, 0);
+        m_kBoneArray.SetAt(i5, nullptr);
     }
     cur5 = a9.First();
     while (cur5)
@@ -16452,10 +16366,10 @@ bool NiBSBoneLODController::InitializeData_00c52d80(Node_cls* pkBoneRoot)
         LinkSet* entry = m_kBoneArray.data[valOut8];
         if (!entry)
         {
-            entry = new LinkSet(0);
-            m_kBoneArray.FUN_00ba3aa0(valOut8, entry);
+            entry = new LinkSet;
+            m_kBoneArray.SetAt(valOut8, entry);
         }
-        entry->AppendLinkID(&idxOutVal);
+        entry->Append(reinterpret_cast<NiObject*>(static_cast<size_t>(idxOutVal)));
     }
     unsigned int out5 = 0;
     UpdateMaxValue(pkBoneRoot, reinterpret_cast<ArrA*>(&a9), &out5);

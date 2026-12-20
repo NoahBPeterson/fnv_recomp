@@ -50,7 +50,23 @@ PARTS = {
         'void NiBSBoneLODController::PostLinkObject(',
         'bool NiBSBoneLODController::ProcessEntries_00c53cf0(',
     ),
-    'src/staging/blk_00c40000_od_ob1_variant.cpp': ('bool NiBSBoneLODController::SetBoneLOD(',),
+    ANIM + 'nibonelodcontroller_od_variant_ob1_variant.cpp': (
+        'void* LinkSet::operator new(',
+        'void LinkSet::operator delete(',
+        'LinkSet::~LinkSet(',
+        'void LinkSet::Append(',
+        'NiBSBoneLODController::SubObj::~SubObj(',
+        'void NiBSBoneLODController::SubObj::Resize(',
+        'void NiBSBoneLODController::SubObj::SetAt(',
+        'void NiBSBoneLODController::SubObj::SetAtGrow(',
+        'NiBSBoneLODController::~NiBSBoneLODController(',
+        'bool NiBSBoneLODController::IsEqual(',
+        'void NiBSBoneLODController::LoadBinary(',
+    ),
+    'src/staging/blk_00c40000_od_ob1_variant.cpp': (
+        'void NiBSBoneLODController::CleanUp(',
+        'bool NiBSBoneLODController::SetBoneLOD(',
+    ),
     ANIM + 'nifloatkey.cpp': ('float NiFloatKey::InterpolatePosition(',),
     'src/staging/blk_00a60000_o2.cpp': ('NiPoint2* NiGeometryData::NiGeometryData_GetTextureSet(',),
 }
@@ -70,6 +86,8 @@ def production_methods():
         section(MAIN + 'nitimecontroller.cpp', 'NiTimeController::~NiTimeController()', end=';'),
         section(MAIN + 'nitimecontroller.cpp', 'template <class T> inline void BinarySave_a6d730(',
                 'template <class T> inline void Save_a6d730('),
+        section(ANIM + 'nibonelodcontroller_od_variant_ob1_variant.cpp',
+                'NiBSBoneLODController::NiBSBoneLODController()', end='{}'),
         selected_bodies(ROOT, PARTS),
     ))
 
