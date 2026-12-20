@@ -1,11 +1,13 @@
 // fallout_shared/tesimagespacemodifier.cpp: TESImageSpaceModifier, NiColorA, ImageSpaceModifierEffectData, NiColorInterpolator and more (37 functions)
 
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "layout_support.h"
 #include "../../include/ImageSpaceManager.h"
 #include "../../include/ImageSpaceModifierEffectData.h"
 #include "../../include/TESImageSpaceModifier.h"
 #include "../../include/TESSound.h"
 #include "../../include/NiColorData.h"
+#include "../../include/NiRefObject_inline.h"
 #include "../../include/NiPoint3.h"
 
 #include <malloc.h>
@@ -45,11 +47,6 @@ class AlphaColor : public ColorAnimationKey
     ~AlphaColor();
     void TESRegionPoint_SetX(float);
     void NiColorKey_SetColor(const NiColorA&);
-};
-class TESImageSpaceColorDataPointer
-{
-  public:
-    NiColorData*& operator=(NiColorData*);
 };
 FNV_STATIC_ASSERT(sizeof(TESImageSpaceModifier::ImageSpaceModifierEffectData) == 0xf4);
 FNV_STATIC_ASSERT(offsetof(TESImageSpaceModifier, m_akFloatInterpolators) == 0x114);
@@ -705,7 +702,7 @@ ImageSpaceModifierEffectData::ImageSpaceModifierEffectData()
 // pdb params: pkColorData
 void NiColorInterpolator::SetColorData(NiColorData* pkColorData)
 {
-    reinterpret_cast<TESImageSpaceColorDataPointer&>(m_spColorData) = pkColorData;
+    m_spColorData = pkColorData;
 }
 // @fnv 0x00532fd0
 NiPoint2 operator*(float scale, const NiPoint2& arPoint)
@@ -1072,34 +1069,9 @@ void ImageSpaceModifierEffectData::Endian()
 // The member at +10 is released before the NiKeyBasedInterpolator base.
 NiFloatInterpolator::~NiFloatInterpolator() = default;
 
-namespace Real {
-struct InterpolatorBase
-{
-    unsigned int referenceCount;
-    unsigned int flags;
-    float lastTime;
-    float currentTime;
-    float startTime;
-    float endTime;
-    void* controller;
-    ~InterpolatorBase();
-};
-struct ColorDataReference
-{
-    void* colorData;
-    ~ColorDataReference();
-};
-struct FUN_0052bb70 : InterpolatorBase
-{
-    ColorDataReference colorData;
-    ~FUN_0052bb70();
-};
-// Destructor for an interpolator that owns a ColorDataReference; the body is empty.
 // @fnv 0x0052bb70
-// pdb: NiColorInterpolator::~NiColorInterpolator | TESImageSpaceModifier.obj | retail, call graph, medium
-FUN_0052bb70::~FUN_0052bb70()
-{}
-}
+// Release the owned color track at +1c before the key-based interpolator.
+NiColorInterpolator::~NiColorInterpolator() = default;
 
 struct SpawnedObject
 {

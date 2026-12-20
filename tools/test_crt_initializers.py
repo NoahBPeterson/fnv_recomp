@@ -315,6 +315,7 @@ def check_registrations(arch, objects):
         20: ('NiBSplinePoint3Interpolator', ANIM + 'nibsplinepoint3interpolator.cpp'),
         21: ('NiBSplineTransformInterpolator', ANIM + 'nibsplinetransforminterpolator.cpp'),
         22: ('NiColorData', ANIM + 'nicolordata.cpp'),
+        24: ('NiColorInterpolator', ANIM + 'nicolorinterpolator.cpp'),
         28: ('NiFloatData', None),
         30: ('NiFloatInterpolator', STAGING),
         33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),

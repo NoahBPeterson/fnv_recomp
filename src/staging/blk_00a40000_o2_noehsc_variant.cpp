@@ -1427,7 +1427,6 @@ FnvSourceTexture* __cdecl NiSourceTexture_CreateTexture(int source, const char* 
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
 extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(long volatile*);
-void __cdecl NiFreeD510(void* pvMem);
 
 
 inline void NiRefObject::IncRefCount()
@@ -1486,9 +1485,9 @@ void NiObject::ResolveObjectPointer(NiPointer<NiObject>& aspObject)
     int iBufferSize = 0;
     kStream.NiStream::Save(pcBuffer, iBufferSize);
     kStream.NiStream::Load(pcBuffer, iBufferSize);
-    // The shared stream keeps its top-level object array in opaque storage at +0x220.
-    NiPointer<NiObject> spRetainedObject = reinterpret_cast<NiObject**>(kStream.m_kTopObjects.m_pBase)[0];
-    NiFreeD510(pcBuffer);
+    // Retain the first loaded object before the temporary stream releases it.
+    NiPointer<NiObject> spRetainedObject(kStream.m_kTopObjects.m_pBase[0].m_pObject);
+    _NiFree_00aa10f0(static_cast<void*>(pcBuffer));
     aspObject = spRetainedObject;
 }
 

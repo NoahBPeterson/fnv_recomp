@@ -77,26 +77,18 @@ void* __stdcall NiColorExtraDataController_CreateBlendInterpolator(int usIndex, 
     return 0;
 }
 
-struct Interp9
-{
-    void* __thiscall FUN_00a3bd80(NiColorA c);
-};
 // @fnv 0x00a4fb30
 // src: XBOX_PDB 0x00a4fb30
 // pdb: NiColorExtraDataController::CreatePoseInterpolator | NiColorExtraDataController.obj | retail, upstream name already matches, high
 // pdb params: usIndex
 void* __thiscall NiColorExtraDataController::CreatePoseInterpolator(unsigned short usIndex)
 {
-    void* mem = BSFadeNode::operator new(0x24);
-    if (mem)
-    {
-        Interp9* p = (Interp9*)mem;
-        return p->FUN_00a3bd80(reinterpret_cast<const NiColorA&>(static_cast<NiColorExtraData*>(m_spExtraData.m_pObject)->m_kColorA));
-    }
-    return 0;
+    void* storage = NiMemObject::operator new(sizeof(NiColorInterpolator));
+    if (!storage)
+        return nullptr;
+    return new (storage) NiColorInterpolator(static_cast<NiColorExtraData*>(m_spExtraData.m_pObject)->m_kColorA);
 }
 
-extern NiRTTI NiColorInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3730 (old: _g_011f3730/g_011f3730)
 // @fnv 0x00a4fc90
 // src: XBOX_PDB 0x00a4fc90
 // pdb: NiColorExtraDataController::SynchronizePoseInterpolator | NiColorExtraDataController.obj | retail, upstream name already matches, high
@@ -108,7 +100,7 @@ void NiColorExtraDataController::SynchronizePoseInterpolator(NiInterpolator* pkI
     if (!pkInterp)
         pkColorInterp = 0;
     else
-        pkColorInterp = (NiColorInterpolator*)pkInterp->DynamicCast(&NiColorInterpolator_ms_RTTI);
+        pkColorInterp = static_cast<NiColorInterpolator*>(pkInterp->DynamicCast(&NiColorInterpolator::ms_RTTI));
     pkColorInterp->SetColorValue(static_cast<NiColorExtraData*>(m_spExtraData.m_pObject)->m_kColorA);
 }
 
@@ -132,65 +124,14 @@ void __thiscall NiColorExtraDataController::AppendString(StrArr* pkStrings)
     pkStrings->SetAt(uiIndex, pcString);
 }
 
-// Stand-in with the target virtual at vtable slot 0xB4/4 = 45
-struct InterpVT_00a4faa0
-{
-    virtual void s0();
-    virtual void s1();
-    virtual void s2();
-    virtual void s3();
-    virtual void s4();
-    virtual void s5();
-    virtual void s6();
-    virtual void s7();
-    virtual void s8();
-    virtual void s9();
-    virtual void s10();
-    virtual void s11();
-    virtual void s12();
-    virtual void s13();
-    virtual void s14();
-    virtual void s15();
-    virtual void s16();
-    virtual void s17();
-    virtual void s18();
-    virtual void s19();
-    virtual void s20();
-    virtual void s21();
-    virtual void s22();
-    virtual void s23();
-    virtual void s24();
-    virtual void s25();
-    virtual void s26();
-    virtual void s27();
-    virtual void s28();
-    virtual void s29();
-    virtual void s30();
-    virtual void s31();
-    virtual void s32();
-    virtual void s33();
-    virtual void s34();
-    virtual void s35();
-    virtual void s36();
-    virtual void s37();
-    virtual void s38();
-    virtual void s39();
-    virtual void s40();
-    virtual void s41();
-    virtual void s42();
-    virtual void s43();
-    virtual void s44();
-    virtual bool IsCorrectType();
-};
-
-// Calls IsCorrectType on the interpolator's vtable and returns the result, ignoring the index.
+// A4FAA0 invokes NiInterpolator slot 45 (+0xb4 on Win32).
 // @fnv 0x00a4faa0
 // src: XBOX_PDB 0x00a4faa0
 // pdb: NiColorExtraDataController::InterpolatorIsCorrectType | NiColorExtraDataController.obj | debug, upstream name already matches, high
 // pdb params: pkInterpolator, usIndex
 bool __stdcall NiColorExtraDataController_InterpolatorIsCorrectType(NiInterpolator* pkInterpolator, unsigned short usIndex)
 {
-    return reinterpret_cast<InterpVT_00a4faa0*>(pkInterpolator)->IsCorrectType();
+    return pkInterpolator->IsColorAValueSupported();
 }
 
 void* __cdecl Object_DispatchCommandFour(unsigned int size);

@@ -1,67 +1,16 @@
-// gamebryo2.2/corelibs/nianimation/nicolorinterpolator.cpp: NiColorInterpolator (17 functions)
-
-#include "../../../../include/NiColorData.h"
+// PC vtable 01096E14. The deleting destructor shares A48DD0 with the
+// quaternion interpolator; the owned data is released by NiPointer.
+#define FNV64_NIPOINTER_INLINE_BODIES
 #include "../../../../include/NiColorInterpolator.h"
-#include "../../../../include/NiInterpolator.h"
-#include "../../../../include/NiKeyBasedInterpolator.h"
+#include "../../../../include/NiColorData.h"
+#undef FNV64_NIPOINTER_INLINE_BODIES
+#include "../../../../include/NiRefObject_inline.h"
+#include "../../../../include/NiRTTI.h"
 #include "../../../../include/NiStream.h"
-#include "../../../../include/NiColorA.h"
+#include "../../../../include/NiTrackRecords.h"
 #include "../../../../include/NiTrackSampling.h"
-
-extern "C" __declspec(dllimport) long __stdcall InterlockedIncrement(volatile long*);
-extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(volatile long*);
-
-template <class T> inline NiPointer<T>::NiPointer() : m_pObject(0) {}
-template <class T> inline NiPointer<T>::NiPointer(T* pkNew) : m_pObject(pkNew)
-{
-    if (m_pObject != 0) m_pObject->IncRefCount();
-}
-template <class T> inline NiPointer<T>::NiPointer(const NiPointer& kSrc) : m_pObject(kSrc.m_pObject)
-{
-    if (m_pObject != 0) m_pObject->IncRefCount();
-}
-template <class T> inline NiPointer<T>::~NiPointer()
-{
-    if (m_pObject != 0) m_pObject->DecRefCount();
-}
-template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* pkNew)
-{
-    if (m_pObject != pkNew)
-    {
-        if (m_pObject != 0) m_pObject->DecRefCount();
-        m_pObject = pkNew;
-        if (m_pObject != 0) m_pObject->IncRefCount();
-    }
-    return *this;
-}
-template <class T> inline NiPointer<T>& NiPointer<T>::operator=(const NiPointer& kSrc)
-{
-    if (m_pObject != kSrc.m_pObject)
-    {
-        if (m_pObject != 0) m_pObject->DecRefCount();
-        m_pObject = kSrc.m_pObject;
-        if (m_pObject != 0) m_pObject->IncRefCount();
-    }
-    return *this;
-}
-template <class T> inline NiPointer<T>::operator T*() const { return m_pObject; }
-template <class T> inline T* NiPointer<T>::operator->() const { return m_pObject; }
-
-
-class ColorAnimationKey : public NiAnimationKey
-{
-  public:
-    NiColorA m_kRgbaColor;
-};
-inline void NiRefObject::IncRefCount()
-{
-    InterlockedIncrement(reinterpret_cast<volatile long*>(&m_uiRefCount));
-}
-inline void NiRefObject::DecRefCount()
-{
-    if (InterlockedDecrement(reinterpret_cast<volatile long*>(&m_uiRefCount)) == 0)
-        DeleteThis();
-}
+#include "../../../../include/NiViewerStrings.h"
+#include <cstring>
 
 // @fnv 0x00a3bfb0
 // pdb: NiColorInterpolator::Update | NiColorInterpolator.obj | retail, upstream name already matches, high
@@ -99,34 +48,22 @@ bool NiColorInterpolator::IsColorAValueSupported() const
     return true;
 }
 
-namespace fnv_00a3bd10 {
-extern int DAT_01096e14;
-
-
 // @fnv 0x00a3bd10
-// pdb: NiColorInterpolator::NiColorInterpolator | NiColorInterpolator.obj | retail, object-file run extension, low
-// pdb params: pkColorData
-NiColorInterpolator* __fastcall NiColorInterpolatorConstructor(NiColorInterpolator* pThis, int, void* pkColorData)
+NiColorInterpolator::NiColorInterpolator(NiColorData* data) throw()
+    : m_kColorValue(NiInterpolator::INVALID_COLOR), m_spColorData(data), m_uiLastIdx(0)
 {
-    reinterpret_cast<NiKeyBasedInterpolator*>(pThis)->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
-    *reinterpret_cast<int**>(pThis) = &DAT_01096e14;
-    pThis->m_kColorValue = NiInterpolator::INVALID_COLOR;
-    *reinterpret_cast<void**>(reinterpret_cast<char*>(pThis) + 0x1c) = pkColorData;
-    if (pkColorData)
-    {
-        InterlockedIncrement(reinterpret_cast<long*>(reinterpret_cast<char*>(pkColorData) + 4));
-    }
-    *reinterpret_cast<unsigned int*>(reinterpret_cast<char*>(pThis) + 0x20) = 0;
-    return pThis;
 }
-}  // namespace fnv_00a3bd10
 
-extern "C" void* NiColorInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f3730 (old: _g_011f3730/g_011f3730)
+// @fnv 0x00a3bd80
+NiColorInterpolator::NiColorInterpolator(NiColorA value) throw()
+    : m_kColorValue(value), m_spColorData(), m_uiLastIdx(0)
+{
+}
 
 // @fnv 0x00a3bd70
 const NiRTTI* NiColorInterpolator::GetRTTI() const
 {
-    return reinterpret_cast<const NiRTTI*>(&NiColorInterpolator_ms_RTTI);
+    return &ms_RTTI;
 }
 
 unsigned short NiColorInterpolator::GetKeyChannelCount() const
@@ -145,7 +82,7 @@ NiAnimationKey* NiColorInterpolator::GetChannelKeys(unsigned short) const
 // @fnv 0x00a3bc60
 void NiColorInterpolator::SetColorValue(NiColorA akColorValue)
 {
-    m_spColorData = 0;
+    m_spColorData = nullptr;
     m_kColorValue = akColorValue;
 }
 
@@ -156,140 +93,70 @@ void NiColorInterpolator::SetActiveTimeRange(float begin, float end)
         m_spColorData->GuaranteeKeysAtStartAndEnd(begin, end);
 }
 
-struct InterpolatorSaveBase
-{
-    void SaveBinary(NiStream*);
-};
 // @fnv 0x00a3bce0
-// pdb: NiColorInterpolator::SaveBinary | NiColorInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiColorInterpolator::SaveBinary(NiStream& kStream)
+void NiColorInterpolator::SaveBinary(NiStream& stream)
 {
-    ((InterpolatorSaveBase*)this)->SaveBinary(&kStream);
-    m_kColorValue.SaveBinary(kStream);
-    kStream.SaveLinkID(reinterpret_cast<const NiObject*>(m_spColorData.m_pObject));
+    NiKeyBasedInterpolator::SaveBinary(stream);
+    m_kColorValue.SaveBinary(stream);
+    stream.SaveLinkID(m_spColorData.m_pObject);
 }
 
-extern int DAT_01096e14;
 // @fnv 0x00a3c130
-// src: EXE 0x00a3c130
-// pdb: NiColorInterpolator::CreateObject | NiColorInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-NiColorInterpolator* NiColorInterpolator_CreateObject()
+NiObject* __cdecl NiColorInterpolator::CreateObject()
 {
-    NiColorInterpolator* p = (NiColorInterpolator*)NiColorInterpolator::operator new(0x24);
-    if (p)
-    {
-        p->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
-        *(unsigned int*)p = (unsigned int)&DAT_01096e14;
-        p->m_kColorValue = NiInterpolator::INVALID_COLOR;
-        *(unsigned int*)((char*)p + 0x1c) = 0;
-        *(unsigned int*)((char*)p + 0x20) = 0;
-    }
-    else
-    {
-        p = 0;
-    }
-    return p;
+    void* storage = NiMemObject::operator new(sizeof(NiColorInterpolator));
+    return storage ? new (storage) NiColorInterpolator : nullptr;
 }
 
-// Loads the base interpolator and color value from the stream, then stores the stream's next object as the color data pointer.
 // @fnv 0x00a48990
-// pdb: NiColorInterpolator::LoadBinary | NiColorInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-void NiColorInterpolator::LoadBinary(NiStream& kStream)
+void NiColorInterpolator::LoadBinary(NiStream& stream)
 {
-    NiKeyBasedInterpolator::LoadBinary(kStream);
-    m_kColorValue.LoadBinary(kStream);
-    m_spColorData = (NiColorData*)kStream.DeserializeObject();
+    NiKeyBasedInterpolator::LoadBinary(stream);
+    m_kColorValue.LoadBinary(stream);
+    m_spColorData = static_cast<NiColorData*>(stream.DeserializeObject());
 }
 
-struct InterpolatorRegisterBase
+// PC A43330: LoadBinary has already consumed the data link.
+void NiColorInterpolator::LinkObject(NiStream& stream)
 {
-    bool RegisterStreamables(NiStream*);
-};
+    NiKeyBasedInterpolator::LinkObject(stream);
+}
+
 // @fnv 0x00a489f0
-// pdb: NiColorInterpolator::RegisterStreamables | NiColorInterpolator.obj | retail, upstream name already matches, high
-// pdb params: kStream
-bool NiColorInterpolator::RegisterStreamables(NiStream& kStream)
+bool NiColorInterpolator::RegisterStreamables(NiStream& stream)
 {
-    if (!((InterpolatorRegisterBase*)this)->RegisterStreamables(&kStream))
+    if (!NiKeyBasedInterpolator::RegisterStreamables(stream))
         return false;
-    NiColorData* pkColorData = m_spColorData.m_pObject;
-    if (pkColorData)
-        pkColorData->RegisterStreamables(kStream);
+    if (m_spColorData.m_pObject)
+        m_spColorData->RegisterStreamables(stream);
     return true;
 }
 
-
-// Initializes a color interpolator from the four RGBA bit patterns.
-// @fnv 0x00a3bd80
-// pdb: NiColorInterpolator::NiColorInterpolator | NiColorInterpolator.obj | retail, call graph, medium
-// pdb note: debug build links it to NiColorInterpolator::GetChannelPosed
-// pdb params: pkColorData
-NiColorInterpolator* __fastcall ConstructColorValue(NiColorInterpolator* pThis, int,
-    unsigned int r, unsigned int g, unsigned int b, unsigned int a)
-{
-    pThis->NiKeyBasedInterpolator::NiKeyBasedInterpolator();
-    *(volatile unsigned int*)&pThis->m_kColorValue.r = r;
-    *(volatile unsigned int*)&pThis->m_kColorValue.g = g;
-    *(volatile unsigned int*)&pThis->m_kColorValue.b = b;
-    *(volatile unsigned int*)&pThis->m_kColorValue.a = a;
-    *(volatile unsigned int*)pThis = (unsigned int)&DAT_01096e14;
-    *(NiColorData* volatile*)&pThis->m_spColorData.m_pObject = 0;
-    *(volatile unsigned int*)&pThis->m_uiLastIdx = 0;
-    return pThis;
-}
-
-inline ColorAnimationKey* ComputePositionAtTime(NiColorData* d, unsigned int& n, NiAnimationKey::KeyType& t,
-                                                unsigned char& s)
-{
-    n = d->m_uiNumKeys;
-    t = d->m_eType;
-    s = d->m_ucKeySize;
-    return d->m_pkKeys;
-}
-
-// If the color data has zero or one key, or all keys are equal for linear/step interpolation, clears m_spColorData and stores the single color value.
 // @fnv 0x00a3bdc0
-// pdb: NiColorInterpolator::Collapse | NiColorInterpolator.obj | retail, upstream name already matches, high
-// pdb locals: uiNumKeys, pkKeys, ucSize, eType, kValue, bCollapse, ui
 void NiColorInterpolator::Collapse()
 {
-    if (m_spColorData)
-    {
-        unsigned int uiNumKeys;
-        NiAnimationKey::KeyType eType;
-        unsigned char ucKeySize;
-        ColorAnimationKey* pkKeys = ComputePositionAtTime(m_spColorData, uiNumKeys, eType, ucKeySize);
-        if (uiNumKeys == 0)
-        {
-            m_spColorData = 0;
-            m_kColorValue = NiInterpolator::INVALID_COLOR;
-        }
-        else
-        {
-            NiColorA kValue = pkKeys->m_kRgbaColor;
-            if (uiNumKeys != 1)
-            {
-                bool bAllEqual = false;
-                if (eType == NiAnimationKey::LINKEY || eType == NiAnimationKey::STEPKEY)
-                {
-                    bAllEqual = true;
-                    for (unsigned int uiIndex = 1; bAllEqual && uiIndex < uiNumKeys; uiIndex++)
-                    {
-                        ColorAnimationKey* pkKey = (ColorAnimationKey*)((char*)pkKeys + uiIndex * ucKeySize);
-                        if (pkKey->m_kRgbaColor.operator!=(kValue))
-                            bAllEqual = false;
-                    }
-                }
-                if (!bAllEqual)
-                    return;
-            }
-            m_spColorData = 0;
-            m_kColorValue = kValue;
+    const auto* data = m_spColorData.m_pObject;
+    if (!data)
+        return;
+    if (!data->m_uiNumKeys) {
+        SetColorValue(NiInterpolator::INVALID_COLOR);
+        return;
+    }
+
+    const auto* colors = reinterpret_cast<const unsigned char*>(data->m_pkKeys) + offsetof(TrackColorKey, color);
+    NiColorA first;
+    std::memcpy(&first, colors, sizeof(first));
+    if (data->m_uiNumKeys > 1) {
+        if (data->m_eType != NiAnimationKey::LINKEY && data->m_eType != NiAnimationKey::STEPKEY)
+            return;
+        for (unsigned i = 1; i < data->m_uiNumKeys; ++i) {
+            NiColorA value;
+            std::memcpy(&value, colors + i * data->m_ucKeySize, sizeof(value));
+            if (value != first)
+                return;
         }
     }
+    SetColorValue(first);
 }
 
 // @fnv 0x00a3bef0
@@ -306,132 +173,43 @@ NiInterpolator* NiColorInterpolator::CloneForTimeRange(float begin, float end)
     return copy;
 }
 
-struct ColorInterpolatorCopyBase
-{
-    void CopyMembers(NiObject*, CloningProcess&);
-};
 // @fnv 0x00a3c0a0
-// pdb: NiColorInterpolator::CopyMembers | NiColorInterpolator.obj | debug, object-file run extension, low
-// pdb params: pkDest, kCloning
-void __fastcall CopyColorMembers(NiColorInterpolator* pThis, int, NiColorInterpolator* apDest, void* proc)
+void NiColorInterpolator::CopyMembers(NiColorInterpolator* dest, CloningProcess& cloning)
 {
-    ((ColorInterpolatorCopyBase*)pThis)->CopyMembers(apDest, *(CloningProcess*)proc);
-    unsigned int* d4 = (unsigned int*)&apDest->m_kColorValue;
-    unsigned int* s4 = (unsigned int*)&pThis->m_kColorValue;
-    d4[0] = s4[0];
-    d4[1] = s4[1];
-    d4[2] = s4[2];
-    d4[3] = s4[3];
-    apDest->m_spColorData = pThis->m_spColorData;
-    apDest->m_uiLastIdx = pThis->m_uiLastIdx;
+    NiObject::CopyMemberData(dest, cloning);
+    dest->m_kColorValue = m_kColorValue;
+    dest->m_spColorData = m_spColorData;
+    dest->m_uiLastIdx = m_uiLastIdx;
 }
 
-struct ViewerArray
+// @fnv 0x00a3c1f0
+NiObject* NiColorInterpolator::MakeClone(CloningProcess& cloning)
 {
-    void* m_pBase;
-    unsigned int m_unk04;
-    unsigned short m_usMax;
-    unsigned short m_usNext;
-    unsigned short m_unk0c;
-    unsigned short m_usGrow;
-    void FUN_0096ad30(unsigned int newSize);
-    void FUN_0096ae90(unsigned int index, void* elem);
-};
+    auto* dest = static_cast<NiColorInterpolator*>(CreateObject());
+    CopyMembers(dest, cloning);
+    return dest;
+}
 
-void* NiViewerStrings_NiGetViewerString_Title(void* arg);
-void* NiGetViewerString_00a7d5a0(const char* pcPrefix, unsigned int pvValue);
-
-struct InterpolatorViewerBase
+// @fnv 0x00a3c190
+bool NiColorInterpolator::IsEqual(NiObject* object) const
 {
-    void GetViewerStrings(ViewerArray*);
-};
+    if (!NiKeyBasedInterpolator::IsEqual(object))
+        return false;
+    const auto* other = static_cast<const NiColorInterpolator*>(object);
+    if (m_kColorValue != other->m_kColorValue)
+        return false;
+
+    auto* otherData = other->m_spColorData.m_pObject;
+    if (!m_spColorData.m_pObject)
+        return !otherData;
+    return otherData && m_spColorData->IsEqual(otherData);
+}
 
 // @fnv 0x00a3c270
-// pdb: NiColorInterpolator::GetViewerStrings | NiColorInterpolator.obj | retail, string-set bridge, high
-// pdb params: pkStrings
-void NiColorInterpolator::GetViewerStrings(NiViewerStringsArray* pkStrings)
+void NiColorInterpolator::GetViewerStrings(NiViewerStringsArray* strings)
 {
-    ViewerArray* out = reinterpret_cast<ViewerArray*>(pkStrings);
-    ((InterpolatorViewerBase*)this)->GetViewerStrings(out);
-    void* pValue = NiViewerStrings_NiGetViewerString_Title(NiColorInterpolator_ms_RTTI);
-    unsigned int uiIndex = out->m_usNext;
-    if (uiIndex >= out->m_usMax)
-    {
-        out->FUN_0096ad30(uiIndex + out->m_usGrow);
-    }
-    out->FUN_0096ae90(uiIndex, &pValue);
-
-    void* r = m_kColorValue.GetViewerString("m_kColorValue");
-    uiIndex = out->m_usNext;
-    unsigned int uiMax = out->m_usMax;
-    pValue = r;
-    if (uiIndex >= uiMax)
-    {
-        out->FUN_0096ad30(uiIndex + out->m_usGrow);
-    }
-    out->FUN_0096ae90(uiIndex, &pValue);
-
-    unsigned int v = reinterpret_cast<unsigned int>(m_spColorData.m_pObject);
-    void* s = NiGetViewerString_00a7d5a0("m_spColorData", v);
-    uiIndex = out->m_usNext;
-    uiMax = out->m_usMax;
-    pValue = s;
-    if (uiIndex >= uiMax)
-    {
-        out->FUN_0096ad30(uiIndex + out->m_usGrow);
-    }
-    out->FUN_0096ae90(uiIndex, &pValue);
-}
-
-extern "C" void* __cdecl Object_DispatchCommandFour(unsigned int);
-inline void* __cdecl operator new(unsigned int, void* p) throw()
-{
-    return p;
-}
-inline NiColorInterpolator::NiColorInterpolator(NiColorData* data) throw()
-    : m_kColorValue(NiInterpolator::INVALID_COLOR), m_spColorData(data), m_uiLastIdx(0)
-{}
-struct ColorInterpolatorCloneSource
-{
-    void CopyMembers(NiColorInterpolator*, int);
-    NiColorInterpolator* CreateColorInterpolator(int);
-};
-// Allocates a NiColorInterpolator with null color data, initializes it via FUN_00a3c0a0 with arg, and returns it.
-// @fnv 0x00a3c1f0
-// pdb: NiColorInterpolator::CreateClone | NiColorInterpolator.obj | retail, object-file gap fill, high
-// pdb params: kCloning
-// pdb locals: pkObject
-NiColorInterpolator* ColorInterpolatorCloneSource::CreateColorInterpolator(int kCloning)
-{
-    void* memory = Object_DispatchCommandFour(sizeof(NiColorInterpolator));
-    NiColorInterpolator* interpolator = memory ? ::new (memory) NiColorInterpolator(0) : 0;
-    CopyMembers(interpolator, kCloning);
-    return interpolator;
-}
-
-// The shared interpolator does not yet declare its nonvirtual base comparison.
-struct InterpolatorComparisonBase
-{
-    bool IsEqual(NiObject*);
-};
-
-// Returns false when the base check, color check, or color-data check fails.
-// @fnv 0x00a3c190
-// pdb: NiColorInterpolator::IsEqual | NiColorInterpolator.obj | retail, upstream name already matches, high
-// pdb params: pkObject
-// pdb locals: pkDest
-bool NiColorInterpolator::IsEqual(NiObject* pkObject) const
-{
-    if (!((InterpolatorComparisonBase*)this)->IsEqual(pkObject))
-        return false;
-
-    NiColorInterpolator* pkDest = (NiColorInterpolator*)pkObject;
-    if (m_kColorValue.operator!=(pkDest->m_kColorValue))
-        return false;
-
-    if ((m_spColorData && !pkDest->m_spColorData) || (!m_spColorData && pkDest->m_spColorData) ||
-        (m_spColorData && !static_cast<const NiColorData*>(m_spColorData.operator->())->IsEqual(pkDest->m_spColorData)))
-        return false;
-
-    return true;
+    NiKeyBasedInterpolator::GetViewerStrings(strings);
+    AppendViewerString(*strings, NiViewerStrings_NiGetViewerString_Title(ms_RTTI.m_pcName));
+    AppendViewerString(*strings, m_kColorValue.GetViewerString("m_kColorValue"));
+    AppendViewerString(*strings, NiGetViewerString_00a7d5a0("m_spColorData", m_spColorData.m_pObject));
 }

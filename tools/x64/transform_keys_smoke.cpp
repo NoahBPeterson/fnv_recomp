@@ -28,6 +28,7 @@
 #include "NiBSplineCompPoint3Interpolator.h"
 #include "NiBSplineCompColorInterpolator.h"
 #include "NiColorData.h"
+#include "NiColorInterpolator.h"
 #include "fnv_native_viewer_strings.inl"
 #include <fnv_asm_helpers.h>
 #include "NiTransformKeys.h"

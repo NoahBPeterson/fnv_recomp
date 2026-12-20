@@ -409,6 +409,7 @@ def port_source(source, relative, arch='x64'):
                         'src/gamebryo2.2/corelibs/nianimation/nirotdata.cpp',
                         'include/NiPosData.h', 'src/gamebryo2.2/corelibs/nianimation/niposdata.cpp',
                         'include/NiColorData.h', 'src/gamebryo2.2/corelibs/nianimation/nicolordata.cpp',
+                        'include/NiColorInterpolator.h',
                         'src/staging/blk_00a20000_o2.cpp', 'src/staging/blk_00a20000_o2_noehsc_variant.cpp',
                         'src/gamebryo2.2/corelibs/nimain/bsdismemberskininstance.cpp', 'include/NiSkinPartition.h',
                         'src/gamebryo2.2/corelibs/niconsolerenderer/nidynamicgeometrygroup.cpp',

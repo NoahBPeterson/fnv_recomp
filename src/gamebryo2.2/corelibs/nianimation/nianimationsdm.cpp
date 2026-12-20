@@ -12,6 +12,7 @@
 #include "../../../../include/NiPathInterpolator.h"
 #include "../../../../include/NiPosData.h"
 #include "../../../../include/NiColorData.h"
+#include "../../../../include/NiColorInterpolator.h"
 #include "../../../../include/NiBSplineData.h"
 #include "../../../../include/NiBSplineBasisData.h"
 #include "../../../../include/NiBSplineCompTransformInterpolator.h"
@@ -198,7 +199,6 @@ void NiBlendQuaternionInterpolator_CreateObject();
 void NiBlendTransformInterpolator_CreateObject();
 void CreateBoneLODController();
 void NiColorExtraDataController_CreateObject();
-void NiColorInterpolator_CreateObject();
 void NiControllerManager_CreateObject();
 void NiControllerSequence_CreateObject();
 void CreateNiFlipController();
@@ -269,7 +269,7 @@ void NiAnimationSDM_Init()
         NiStream::RegisterObjectLoader(s_sz21, NiBSplineTransformInterpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz22, NiColorData::CreateObject);
         FUN_00a64900(s_sz23, NiColorExtraDataController_CreateObject);
-        FUN_00a64900(s_sz24, NiColorInterpolator_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz24, NiColorInterpolator::CreateObject);
         FUN_00a64900(s_sz25, NiControllerManager_CreateObject);
         FUN_00a64900(s_sz26, NiControllerSequence_CreateObject);
         FUN_00a64900(s_sz27, CreateNiFlipController);
