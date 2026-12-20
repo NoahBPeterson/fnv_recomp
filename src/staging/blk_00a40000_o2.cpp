@@ -314,28 +314,7 @@ void* __fastcall DeleteNodeMapBase(NodeMapBase* map, void*, unsigned char flags)
     return map;
 }
 
-extern int DAT_0109a2a4;
-extern MemoryManager g_memoryManager;
-void __cdecl NiFree(void*);
-struct FUN_00a54160_class
-{
-    void* vtbl;
-    void* p;
-    void* __thiscall FUN_00a54160(unsigned char flags);
-};
-// @fnv 0x00a54160
-// pdb: NiTArray<NiTPrimitiveSet<NiNode *> *,NiTMallocInterface<NiTPrimitiveSet<NiNode *> *> >::`scalar deleting destructor' | NiBSBoneLODController.obj | retail, vtable slot, high
-// pdb params: this
-void* __thiscall FUN_00a54160_class::FUN_00a54160(unsigned char flags)
-{
-    void* old = p;
-    vtbl = &DAT_0109a2a4;
-    NiFree(old);
-    if (flags & 1)
-        g_memoryManager.Deallocate(this);
-    return this;
-}
-
+// The bone slot array now owns its deleting destructor (00a54160).
 
 // Hashes the first len&~3 bytes of s four at a time with h*33+c, then hashes remaining chars until NUL, returning h % 513.
 // @fnv 0x00a5b270

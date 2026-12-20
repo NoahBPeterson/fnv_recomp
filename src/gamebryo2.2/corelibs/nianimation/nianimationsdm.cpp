@@ -3,6 +3,7 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 #include "../../../../include/NiStream.h"
+#include "../../../../include/NiBoneLODController.h"
 #include "../../../../include/NiBoolTimelineInterpolator.h"
 #include "NiBoolData.h"
 #include "../../../../include/NiFloatData.h"
@@ -198,7 +199,6 @@ void __cdecl ShutdownAnimationClasses()
 void FUN_00a64900(const char*, void (*)());
 void NiActorManager__SDMInit();
 void CreateFloatInterpController();
-void CreateBoneLODController();
 void NiColorExtraDataController_CreateObject();
 void NiControllerManager_CreateObject();
 void NiControllerSequence_CreateObject();
@@ -250,7 +250,7 @@ void NiAnimationSDM_Init()
         NiStream::RegisterObjectLoader(s_sz05, NiBlendPoint3Interpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz06, NiBlendQuaternionInterpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz07, NiBlendTransformInterpolator::CreateObject);
-        FUN_00a64900(s_sz08, CreateBoneLODController);
+        NiStream::RegisterObjectLoader(s_sz08, NiBoneLODController::CreateObject);
         NiStream::RegisterObjectLoader(s_sz09, NiBoolData::CreateObject);
         NiStream::RegisterObjectLoader(s_sz10, NiBoolInterpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz11, NiBoolTimelineInterpolator::CreateObject);

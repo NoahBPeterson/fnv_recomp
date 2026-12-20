@@ -214,8 +214,6 @@ extern const char g_011f4044_arg0[];
 extern const char g_011f4044_arg1[];
 extern const char g_011f404c_arg0[];
 extern const char g_011f404c_arg1[];
-extern const char g_011f405c_arg0[];
-extern const char g_011f405c_arg1[];
 extern const char g_011f4064_arg0[];
 extern const char g_011f4064_arg1[];
 extern const char g_011f406c_arg0[];
@@ -2091,7 +2089,6 @@ extern GlobalObjectO2_00a7b610 NiBSplineData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x
 extern GlobalObjectO2_00a7b610 g_011f403c;
 extern GlobalObjectO2_00a7b610 NiBoolTimelineInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4044 (old: g_011f4044)
 extern GlobalObjectO2_00a7b610 g_011f404c;
-extern GlobalObjectO2_00a7b610 g_011f405c;
 extern GlobalObjectO2_00a7b610 g_011f4064;
 extern GlobalObjectO2_00a7b610 g_011f406c;
 extern GlobalObjectO2_00a7b610 NiBlendColorInterpolator_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4074 (old: g_011f4074)

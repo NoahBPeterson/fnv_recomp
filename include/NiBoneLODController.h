@@ -5,8 +5,16 @@
 #include "NiTPrimitiveArray.h"
 #include "NiStream.h"
 
-class GeometrySkinInstancePair;
 class NiTriBasedGeom;
+class NiSkinInstance;
+
+// Geometry and bone links are borrowed. Only the skin instance is retained.
+class GeometrySkinInstancePair
+{
+public:
+    NiTriBasedGeom* m_pkGeom;
+    NiPointer<NiSkinInstance> m_spInstance;
+};
 
 // pdb: class NiBoneLODController, size 0x68, bases: NiTimeController, 5 members
 class NiBoneLODController : public NiTimeController
@@ -16,33 +24,25 @@ public:
     typedef NiTPrimitiveSet<GeometrySkinInstancePair*> SkinInfoSet;
 
     NiBoneLODController();
-    virtual ~NiBoneLODController();
-    virtual const NiRTTI* GetRTTI() const;
-    virtual NiObject* MakeClone(CloningProcess& process);
-    virtual void LoadBinary(NiStream& stream);
-    virtual void LinkObject(NiStream& stream);
-    virtual bool RegisterStreamables(NiStream& stream);
-    virtual void SaveBinary(NiStream& stream);
-    virtual bool IsEqual(NiObject* object) const;
-    virtual void GetViewerStrings(NiViewerStringsArray* strings);
-    virtual void ProcessClone(CloningProcess& process);
-    virtual void PostLinkObject(NiStream& stream);
-    virtual void Update(NiUpdateData& update);
-
+    ~NiBoneLODController() override;
+    static NiObject* __cdecl CreateObject();
+    static const NiRTTI ms_RTTI;
+    static int ms_iGlobalLOD; // PC 011a90c4, -1 leaves the per-controller level alone
+    const NiRTTI* GetRTTI() const override;
+    NiObject* MakeClone(CloningProcess& process) override;
+    void LoadBinary(NiStream& stream) override;
+    void LinkObject(NiStream& stream) override;
+    bool RegisterStreamables(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* object) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
+    void ProcessClone(CloningProcess& process) override;
+    void PostLinkObject(NiStream& stream) override;
     using NiTimeController::Update;
-
-    void UpdateLOD(NiUpdateData& update);
+    void Update(NiUpdateData& update) override;
     bool TargetIsRequiredType() const override;
+    bool SetLOD(int lod);
     void ClearEntries();
-    void AppendViewerStrings(NiViewerStringsArray* strings);
-    void CloneFrom(CloningProcess* process);
-
-    NiBoneLODController* FUN_00a550b0();
-    void FUN_00a6cfe0(NiBoneLODController* clone, CloningProcess* process);
-    NiBoneLODController* CreateClone_00a552c0(CloningProcess& process);
-    void FUN_00a541f0(int lod);
-    void* FUN_00a553f0(unsigned int flags);
-    void FUN_00a6d0c0(CloningProcess* process);
 
     int m_iLOD;
     unsigned int m_uiNumLODs;

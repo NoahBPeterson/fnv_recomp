@@ -29,6 +29,10 @@
 #include "archive_nif_test_stream.inl"
 #include "MemoryManager.h"
 #include "NiBSBoneLODController.h"
+#include "NiBoneLODController.h"
+#include "NiTriBasedGeom.h"
+#include "NiSkinInstance.h"
+#include "NiSkinData.h"
 #include "NiStringExtraData.h"
 #include "NiNode.h"
 #include "fnv_native_nistream.h"
@@ -153,7 +157,7 @@ void releaseTracks(NiUVData& data)
 
 struct ControllerInput final : NiBinaryStream
 {
-    unsigned char bytes[80]; // includes room for the variable-length bone record
+    unsigned char bytes[160]; // includes the skin-pair IDs and default geometry links
     unsigned size = 0;
 
     template<class T> void put(T value)
@@ -396,6 +400,146 @@ template<unsigned N> void checkSaved(NiObject& object, NiStream& stream, const u
     object.SaveBinary(stream);
     stream.m_pkOstr = nullptr;
     assert(output.GetPosition() == N && std::memcmp(output.bytes, expected, N) == 0);
+}
+
+// Mesh drawing is outside this test; all controller/geometry and skin
+// methods exercised below are production implementations.
+struct LODMesh final : NiTriBasedGeom
+{
+    void GetTrianglePoints(unsigned short, NiPoint3**, NiPoint3**, NiPoint3**) override { std::abort(); }
+};
+
+void checkGamebryoBoneLOD()
+{
+    NiPointer<NiNode> a(new NiNode(0)), b(new NiNode(0));
+    NiPointer<LODMesh> mesh(new LODMesh);
+    NiPointer<NiObject> owner(NiSkinInstance_CreateObject());
+    auto* skin = static_cast<NiSkinInstance*>(owner.m_pObject);
+    auto* data = new NiSkinData;
+    data->m_uiBoneCount = 0;
+    data->m_kSkinTransform.ResetToIdentity();
+    skin->m_pSkinData = data;
+    skin->SetRootParent(a.m_pObject);
+    NiPointer<NiObject> obj(NiBoneLODController::CreateObject());
+    auto* ctl = static_cast<NiBoneLODController*>(obj.m_pObject);
+    assert(obj->GetRTTI() == &NiBoneLODController::ms_RTTI);
+    assert(obj->GetRTTI()->m_pkBaseRTTI == &DAT_011f49e4);
+    assert(!ctl->TargetIsRequiredType() && ctl->m_iLOD == -1 && !ctl->m_uiNumLODs);
+    assert(!ctl->SetLOD(0) && NiBoneLODController::ms_iGlobalLOD == -1);
+    ctl->m_uiNumLODs = ~0u;
+    assert(!ctl->SetLOD(-2) && ctl->m_iLOD == -1);
+    ctl->m_uiNumLODs = 0;
+    NiBoneLODController other;
+    assert(obj->IsEqual(&other));
+    NiStream stream;
+    stream.m_uiNifFileVersion = 0x14020007;
+    for (NiObject* entry : {static_cast<NiObject*>(a.m_pObject), static_cast<NiObject*>(b.m_pObject),
+                            static_cast<NiObject*>(mesh.m_pObject), owner.m_pObject})
+        assert(stream.RegisterSaveObject(entry));
+
+    const unsigned body[] = {0,3, 3, 2,0,1, 0, 1,1, 3, 1,2,3, 0, 0, 1,2};
+    unsigned char expected[26 + sizeof(body)] = {
+        255,255,255,255, 0xbd,1, 0,0,0x20,0x40, 0,0,0,0xbf,
+        0,0,0x40,0xc0, 0,0,0xe0,0x40, 255,255,255,255
+    };
+    std::memcpy(expected + 26, body, sizeof(body));
+    ControllerInput input(false);
+    input.size = sizeof(expected);
+    std::memcpy(input.bytes, expected, sizeof(expected));
+    stream.m_pkIstr = &input;
+    obj->LoadBinary(stream);
+    stream.m_pkIstr = nullptr;
+    auto& bones = ctl->m_kBoneArray;
+    auto& skins = ctl->m_kSkinArray;
+    assert(input.GetPosition() == sizeof(expected) && ctl->m_uiNumLODs == 3 && ctl->m_iLOD == 0);
+    assert(bones.m_usSize == 3 && bones.m_usESize == 3 && !bones.GetAt(1)->m_uiUsed);
+    assert(skins.m_usSize == 3 && skins.m_usESize == 3 && !skins.GetAt(1)->m_uiUsed);
+    auto* pair = skins.GetAt(0)->m_pBase[0];
+    assert(!pair->m_spInstance && static_cast<void*>(bones.GetAt(0)->m_pBase[0]) == ctl);
+    assert(static_cast<void*>(ctl->m_kSkinSet.m_pBase[0]) == ctl);
+
+    a->m_uFlags = 0x40;
+    b->m_uFlags = 0x60;
+    mesh->m_uFlags = 0x51;
+    obj->LinkObject(stream);
+    assert(stream.m_uiLinkIndex == 8);
+    assert(bones.GetAt(0)->m_pBase[0] == a.m_pObject && bones.GetAt(2)->m_pBase[0] == b.m_pObject);
+    assert(pair->m_pkGeom == mesh.m_pObject && pair->m_spInstance == skin);
+    assert(mesh->m_uFlags == 0x51 && a->m_uFlags == 0x40 && skin->GetRefCount() == 3);
+    assert(!mesh->m_spSkinInstance && !obj->IsEqual(&other));
+    expected[4] = 0x7d; // NiTimeController normalizes the two time flags.
+    checkSaved(*obj.m_pObject, stream, expected);
+    obj->PostLinkObject(stream);
+    assert(mesh->m_uFlags == 0x52 && mesh->m_spSkinInstance == skin && skin->GetRefCount() == 4);
+    assert(a->m_uFlags == 0x42 && b->m_uFlags == 0x62 && mesh->GetRefCount() == 2);
+    assert(!ctl->SetLOD(-2) && !ctl->SetLOD(0) && !ctl->SetLOD(3));
+    assert(ctl->SetLOD(1) && a->m_uFlags == 0x40 && b->m_uFlags == 0x62 && mesh->m_uFlags == 0x51);
+    assert(ctl->SetLOD(0) && skin->GetRefCount() == 4);
+
+    NiTimeController& dispatch = *ctl;
+    NiUpdateData update(10.f, true, false);
+    NiBoneLODController::ms_iGlobalLOD = 3;
+    dispatch.Update(update);
+    assert(ctl->m_iLOD == 0);
+    NiBoneLODController::ms_iGlobalLOD = 4;
+    dispatch.Update(update);
+    assert(ctl->m_iLOD == 2 && mesh->m_uFlags == 0x51);
+    NiBoneLODController::ms_iGlobalLOD = -1;
+    dispatch.Update(update);
+    assert(ctl->m_iLOD == 2);
+    assert(ctl->SetLOD(0));
+    NiPointer<NiNode> mapped(new NiNode(0));
+    NiPointer<LODMesh> mappedMesh(new LODMesh);
+    {
+        TestContext process;
+        a->NiObject::CopyMemberData(mapped.m_pObject, process);
+        mesh->NiObject::CopyMemberData(mappedMesh.m_pObject, process);
+        NiPointer<NiObject> copy(obj->MakeClone(process));
+        auto* clone = static_cast<NiBoneLODController*>(copy.m_pObject);
+        assert(copy && clone->m_iLOD == 0 && clone->m_uiNumLODs == 3 && !clone->m_kBoneArray.GetSize());
+        obj->ProcessClone(process);
+        auto* first = clone->m_kBoneArray.GetAt(0);
+        assert(first != bones.GetAt(0) && first->m_pBase[0] == mapped.m_pObject);
+        assert(first->m_pBase[1] == b.m_pObject && b->GetRefCount() == 2);
+        auto* clonePair = clone->m_kSkinArray.GetAt(0)->m_pBase[0];
+        assert(clonePair != pair && clonePair->m_pkGeom == mappedMesh.m_pObject);
+        assert(clonePair->m_spInstance.m_pObject != skin && clonePair->m_spInstance->m_pRootParent == mapped.m_pObject);
+        assert(mappedMesh->m_spSkinInstance.m_pObject == clonePair->m_spInstance.m_pObject);
+        assert(clone->m_kSkinSet.m_pBase[0] == mappedMesh.m_pObject);
+        assert(NiObject::HasProcessedClone(skin, process));
+        assert(clone->SetLOD(-1));
+        delete clone->m_kBoneArray.GetAt(1);
+        clone->m_kBoneArray.SetAt(1, nullptr);
+        assert(clone->SetLOD(1) && !(b->m_uFlags & 2));
+    }
+    assert(skin->GetRefCount() == 4 && mappedMesh->m_spSkinInstance->GetRefCount() == 1);
+    {
+        NiStream registry;
+        assert(obj->RegisterStreamables(registry) && !obj->RegisterStreamables(registry));
+        assert(registry.GetLinkIDFromObject(skin) != ~0u && registry.GetLinkIDFromObject(data) != ~0u);
+        assert(registry.GetLinkIDFromObject(mesh.m_pObject) == ~0u);
+    }
+    auto** boneSlots = bones.m_pBase;
+    auto** defaults = ctl->m_kSkinSet.m_pBase;
+    auto** skinSlots = skins.m_pBase;
+    auto* firstBone = bones.GetAt(0);
+    auto** boneStorage = firstBone->m_pBase;
+    auto* firstSkin = skins.GetAt(0);
+    auto** skinStorage = firstSkin->m_pBase;
+    assert(FnvMemory::Size(firstBone) && FnvMemory::Size(boneStorage));
+    assert(FnvMemory::Size(firstSkin) && FnvMemory::Size(skinStorage) && FnvMemory::Size(pair));
+    ctl->ClearEntries();
+    ctl->ClearEntries();
+    assert(!bones.m_usSize && !bones.m_usESize && !skins.m_usSize && !skins.m_usESize);
+    assert(!ctl->m_kSkinSet.m_uiUsed && ctl->m_kSkinSet.m_pBase == defaults);
+    assert(boneSlots == bones.m_pBase && !boneSlots[0] && !boneSlots[1] && !boneSlots[2]);
+    assert(ctl->m_iLOD == 0 && ctl->m_uiNumLODs == 3 && skin->GetRefCount() == 3);
+    assert(!FnvMemory::Size(firstBone) && !FnvMemory::Size(boneStorage));
+    assert(!FnvMemory::Size(firstSkin) && !FnvMemory::Size(skinStorage) && !FnvMemory::Size(pair));
+    assert(FnvMemory::Size(boneSlots) && FnvMemory::Size(skinSlots) && FnvMemory::Size(defaults));
+    obj = nullptr;
+    assert(!FnvMemory::Size(ctl) && !FnvMemory::Size(boneSlots));
+    assert(!FnvMemory::Size(skinSlots) && !FnvMemory::Size(defaults));
 }
 
 void checkBoneLinks()
@@ -969,6 +1113,9 @@ int main()
     checkUVRegistration();
     assert(NiRefObject::ms_lObjectCount == before);
     std::puts("Win32 UV registration: next chain, UV data order, borrowed target, duplicate visits and ownership passed");
+    checkGamebryoBoneLOD();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 NiBoneLODController: streamed skins, level selection, clone remaps and cleanup passed");
     checkBoneLinks();
     checkBoneEquality();
     checkBoneClone();

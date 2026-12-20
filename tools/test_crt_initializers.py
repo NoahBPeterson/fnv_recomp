@@ -301,6 +301,7 @@ def check_registrations(arch, objects):
     bool_unit = ANIM + 'nibooltimelineinterpolator.cpp'
     bool_data_unit = 'src/staging/blk_00a40000_o2.cpp'
     typed = {
+        8: ('NiBoneLODController', ANIM + 'nibonelodcontroller.cpp'),
         9: ('NiBoolData', bool_data_unit),
         10: ('NiBoolInterpolator', bool_unit),
         11: ('NiBoolTimelineInterpolator', bool_unit),

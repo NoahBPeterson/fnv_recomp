@@ -89,39 +89,4 @@ void NiBSplineBasisData::SaveBinary(NiStream& stream)
     WriteScalar(stream.m_pkOstr, m_kBasisDegree3.m_iNumControlPoints);
 }
 
-extern int DAT_0109a2a4;
-void* NiMalloc(unsigned int size);
-
-struct FUN_00a54190_cls
-{
-    int m_vt;
-    void* m_04;
-    unsigned short m_08;
-    unsigned short m_0a;
-    unsigned short m_0c;
-    unsigned short m_0e;
-    FUN_00a54190_cls* UpdateState_00a54190(int n, short a2);
-};
-
-// Sets object fields and allocates 4 times m_08 bytes when m_08 is positive.
-// @fnv 0x00a54190
-// src: GUESS 0x00a54190 (confidence: low)
-// pdb: NiTPrimitiveArray<NiTPrimitiveSet<NiNode *> *>::`scalar deleting destructor' | NiBSBoneLODController.obj | debug, object-file run extension, low
-FUN_00a54190_cls* FUN_00a54190_cls::UpdateState_00a54190(int n, short a2)
-{
-    m_vt = (int)&DAT_0109a2a4;
-    m_08 = n;
-    m_0e = a2;
-    m_0a = 0;
-    m_0c = 0;
-    if (m_08 > 0)
-    {
-        unsigned int sz = m_08;
-        m_04 = NiMalloc(sz * 4);
-    }
-    else
-    {
-        m_04 = 0;
-    }
-    return this;
-}
+// PC 00a54190 belongs to the bone slot array in nibonelodcontroller.cpp.

@@ -23,6 +23,7 @@
 #include "NiPathController.h"
 #include "NiRollController.h"
 #include "NiUVController.h"
+#include "NiBoneLODController.h"
 
 extern NiRTTI DAT_011f49e4; // NiTimeController, owned by the scene module
 
@@ -165,7 +166,7 @@ GlobalObjectO2_00a7b610 NiBoolTimelineInterpolator_ms_RTTI(g_011f4044_arg0, g_01
 // @fnv 0x00fb53e0
 const NiRTTI NiBoolData::ms_RTTI("NiBoolData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5400
-GlobalObjectO2_00a7b610 g_011f405c(g_011f405c_arg0, g_011f405c_arg1);
+const NiRTTI NiBoneLODController::ms_RTTI("NiBoneLODController", &DAT_011f49e4);
 // @fnv 0x00fb5420
 // 00FB5440/00FB5460: NiBlendPoint3Interpolator and NiBlendColorInterpolator own their RTTI.
 // 00FB5480: NiBlendBoolInterpolator owns its RTTI.

@@ -281323,7 +281323,7 @@
     "?ClearNodeList@@YAXXZ": "0x00a2de40",
     "?ResetRegistry@@YAXXZ": "0x00a56df0",
     "?CreateFloatInterpController@@YAXXZ": "0x00a56b30",
-    "?CreateBoneLODController@@YAXXZ": "0x00a55300",
+    "?CreateObject@NiBoneLODController@@SAPAVNiObject@@XZ": "0x00a55300",
     "?CreateObject@NiBSplineBasisData@@SAPAVNiObject@@XZ": "0x00a52b60",
     "?CreateObject@NiBSplineCompColorInterpolator@@SAPAVNiObject@@XZ": "0x00a518f0",
     "?CreateObject@NiBSplineCompTransformInterpolator@@SAPAVNiObject@@XZ": "0x00a50f00",
@@ -282608,8 +282608,18 @@
      "size": 438
     },
     {
+     "address": "0x00a54160",
+     "symbol": "??_G?$NiTArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@@@UAEPAXI@Z",
+     "size": 45
+    },
+    {
+     "address": "0x00a54190",
+     "symbol": "??0?$NiTArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@@@QAE@II@Z",
+     "size": 80
+    },
+    {
      "address": "0x00a541f0",
-     "symbol": "?SetLOD@BoneLODLevelMethods@@QAE_NH@Z",
+     "symbol": "?SetLOD@NiBoneLODController@@QAE_NH@Z",
      "size": 334
     },
     {
@@ -282619,22 +282629,22 @@
     },
     {
      "address": "0x00a543b0",
-     "symbol": "?Add@NiStreamLinkIDSet_nibonelodcontroller@@QAEXPAVItem@@@Z",
+     "symbol": "?Add@?$NiTSet@PAVNiNode@@V?$NiTMallocInterface@PAVNiNode@@@@@@QAEXABQAVNiNode@@@Z",
      "size": 51
     },
     {
      "address": "0x00a543f0",
-     "symbol": "?ReleaseStorage_00a543f0@FUN_00a543f0_shell@@QAEXXZ",
+     "symbol": "??1?$NiTArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@@@UAE@XZ",
      "size": 17
     },
     {
      "address": "0x00a54410",
-     "symbol": "?FreeAndMaybeDeallocate@FUN_00a54410_shell@fnv_00a54410@@QAEPAXI@Z",
+     "symbol": "??_G?$NiTArray@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@@@@@UAEPAXI@Z",
      "size": 45
     },
     {
      "address": "0x00a54440",
-     "symbol": "?CloneFrom@NiBoneLODController@@QAEXPAVCloningProcess@@@Z",
+     "symbol": "?ProcessClone@NiBoneLODController@@UAEXAAVCloningProcess@@@Z",
      "size": 1411
     },
     {
@@ -282654,7 +282664,7 @@
     },
     {
      "address": "0x00a55120",
-     "symbol": "?NiBoneLODController_GetRTTI@@YAPAUGlobalObjectO2_00a7b610@@XZ",
+     "symbol": "?GetRTTI@NiBoneLODController@@UBEPBVNiRTTI@@XZ",
      "size": 6
     },
     {
@@ -282664,7 +282674,7 @@
     },
     {
      "address": "0x00a55160",
-     "symbol": "?UpdateLOD@NiBoneLODController@@QAEXAAVNiUpdateData@@@Z",
+     "symbol": "?Update@NiBoneLODController@@UAEXAAVNiUpdateData@@@Z",
      "size": 46
     },
     {
@@ -282674,93 +282684,36 @@
     },
     {
      "address": "0x00a552c0",
-     "symbol": "?CreateClone_00a552c0@NiBoneLODController@@QAEPAV1@AAVCloningProcess@@@Z",
+     "symbol": "?MakeClone@NiBoneLODController@@UAEPAVNiObject@@AAVCloningProcess@@@Z",
      "size": 63
     },
     {
      "address": "0x00a55300",
-     "symbol": "?CreateBoneLODController@@YAPAVNiBoneLODController@@XZ",
+     "symbol": "?CreateObject@NiBoneLODController@@SAPAVNiObject@@XZ",
      "size": 24
     },
     {
      "address": "0x00a55320",
-     "symbol": "?AppendViewerStrings@NiBoneLODController@@QAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
+     "symbol": "?GetViewerStrings@NiBoneLODController@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 194
     },
     {
      "address": "0x00a553f0",
-     "symbol": "?FUN_00a553f0@NiBoneLODController@@QAEPAXI@Z",
+     "symbol": "??_GNiBoneLODController@@UAEPAXI@Z",
      "size": 89
     }
    ],
    "symbols": {
-    "??2BSFadeNode@@SAPAXI@Z": "0x00aa13e0",
-    "?AppendLinkID@NiStreamLinkIDSetShell@@QAEXPAI@Z": "0x00a543b0",
-    "?AppendViewerStrings@A55320Object@@QAEXPAVBA55320StringArray@@@Z": "0x00a55320",
-    "?ClearEntries@S55190@@QAEXXZ": "0x00a55190",
-    "?ClearEntries@S55190@fnv_00a553f0@@QAEXXZ": "0x00a55190",
-    "?CloneFrom@A54440Manager@@QAEXPAUA54440Remap@@@Z": "0x00a54440",
-    "?CreateBoneLODController@@YAPAUNiBoneLODController@@XZ": "0x00a55300",
-    "?Deallocate@P03MM@@QAEXPAX@Z": "0x00aa4060",
-    "?FUN_00a541f0@NiBoneLODController@fnv_00a54340@@QAEXH@Z": "0x00a541f0",
-    "?FUN_00a541f0@NiBoneLODController@fnv_00a55160@@QAEXH@Z": "0x00a541f0",
-    "?CreateClone_00a552c0@NiBoneLODController@@QAEPAU1@AAUCloningProcess@@@Z": "0x00a552c0",
-    "?IsTargetOfType@NiBoneLODController@fnv_00a55130@@QBE_NXZ": "0x00a55130",
-    "?ReadFromStream@BoneLODLoader@@QAEXPAULODStream@@@Z": "0x00a54c40",
-    "?UpdateLOD@NiBoneLODController@fnv_00a55160@@QAEXAAUNiUpdateData@2@@Z": "0x00a55160",
     "??0NiTimeController@@QAE@XZ": "0x00a6d220",
     "??1NiTimeController@@UAE@XZ": "0x00a6d290",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
-    "??_7?$NiTMapBase@V?$NiTPointerAllocator@I@@PAVNiNode@@I@@6B@": "0x0109a264",
-    "??_7?$NiTPointerMap@PAVNiNode@@I@@6B@": "0x0109a284",
     "??_7?$NiTPrimitiveArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@6B@": "0x0109a2c0",
     "??_7NiBoneLODController@@6B@": "0x0109a2d4",
-    "??_C@_06NPBJAFMD@m_iLOD?$AA@": "0x0109a394",
-    "??_C@_0M@CCOJMFGK@m_uiNumLODs?$AA@": "0x0109a388",
-    "?A55320GetViewerStringInt@@YAPADPBDH@Z": "0x00a7d4d0",
-    "?A55320GetViewerStringUInt@@YAPADPBDI@Z": "0x00a7d510",
-    "?DAT_0109a2a4@@3HA": "0x0109a2a4",
-    "?DAT_0109a2ac@@3HA": "0x0109a2ac",
-    "?DAT_0109a2ac@fnv_00a54410@@3HA": "0x0109a2ac",
-    "?DAT_0109a2c8@@3HA": "0x0109a2c8",
-    "?DAT_0109a2d4@@3HA": "0x0109a2d4",
-    "?DAT_011a90c4@@3HA": "0x011a90c4",
-    "?DAT_011f6238@@3ULODPool@@A": "0x011f6238",
-    "?Deallocate@MemoryManager@@QAEXPAX@Z": "0x00aa4060",
-    "?NiTSet_NiScreenGeometryData_ScreenElement_NiTMallocInterface_NiScreenGeometryData_ScreenElement_Add@A54440PointerGroup@@QAEXI@Z": "0x00a311e0",
-    "?FUN_00a541f0@NiBoneLODController@@QAEXH@Z": "0x00a541f0",
-    "?FUN_00a550b0@NiBoneLODController@@QAEPAV1@XZ": "0x00a550b0",
-    "?FUN_00a6cfe0@NiBoneLODController@@QAEXPAV1@PAVCloningProcess@@@Z": "0x00a6cfe0",
-    "?FUN_00a6d0c0@NiBoneLODController@@QAEXPAVCloningProcess@@@Z": "0x00a6d0c0",
     "?NiViewerStrings_NiGetViewerString_Title@@YAPADPBD@Z": "0x00a7d330",
-    "?FUN_00a90180@?$LinkGroupArray@PAULinkSkinInfo@@@@QAEXI@Z": "0x00a90180",
-    "?FUN_00a90180@?$LinkGroupArray@PAX@@QAEXI@Z": "0x00a90180",
-    "?FUN_00a90180@A54440Array@@QAEXI@Z": "0x00a90180",
     "?_NiMalloc_00aa1070@@YAPAXI@Z": "0x00aa1070",
-    "?Game_DoHeapAlloc@A54440Heap@@QAEPAXI@Z": "0x00aa3e40",
-    "?Game_DoHeapAlloc@LODPool@@QAEPAXI@Z": "0x00aa3e40",
-    "?MemoryManager_Deallocate@MemoryAllocator@@QAEXPAX@Z": "0x00aa4060",
-    "?FUN_00ba3aa0@A54440Array@@QAEXIPBQAX@Z": "0x00ba3aa0",
-    "?FreeAndMaybeDeallocate@FUN_00a54410_shell@fnv_00a54410@@QAEPAXI@Z": "0x00a54410",
-    "?GetAt@?$NiTMapBase@V?$NiTPointerAllocator@I@@PAVNiObject@@PAV2@@@QBE_NPAVNiObject@@AAPAV2@@Z": "0x00a53c30",
     "?GetLoadedObject@NiStream@@QAEPAVNiObject@@XZ": "0x00a63430",
-    "?LinkObject@NiObject@@UAEXAAUNiStream@@@Z": "0x00a89af0",
     "?LinkObject@NiTimeController@@UAEXAAUNiStream@@@Z": "0x00a6d500",
-    "?Realloc@NiStreamLinkIDSet_nibonelodcontroller@@QAEXI@Z": "0x00a311e0",
     "?RegisterStreamables@NiTimeController@@UAE_NAAUNiStream@@@Z": "0x00a6d0f0",
-    "?RemoveAll@?$NiTMapBase@V?$NiTPointerAllocator@I@@PAVNiNode@@I@@QAEXXZ": "0x00b601a0",
-    "?SetAt@?$NiTArray@PADV?$NiTMallocInterface@PAD@@@@QAEXIABQAD@Z": "0x0096ae90",
-    "?SetSize@?$NiTArray@PADV?$NiTMallocInterface@PAD@@@@QAEXI@Z": "0x0096ad30",
-    "?_delete@@YAXPAXI@Z": "0x00aa1460",
-    "?g_011f405c@@3UGlobalObjectO2_00a7b610@@A": "0x011f405c",
-    "?g_011f6238@@3UMemoryAllocator@@A": "0x011f6238",
-    "?g_memoryManager@@3VMemoryManager@@A": "0x011f6238",
-    "?g_memoryManager@fnv_00a54410@@3VMemoryManager@@A": "0x011f6238",
-    "?g_pcA55320ClassName@@3PBDB": "0x011f405c",
-    "__NiFree_00aa10f0": "0x00aa10f0",
-    "__NiFreeAlias": "0x00aa10f0",
-    "__imp__InterlockedDecrement@4": "0x00fdf1c4",
-    "__imp__InterlockedIncrement@4": "0x00fdf1c0",
     "?IsGeometryController@NiTimeController@@UBE_NXZ": "0x0047c850",
     "?OnPreDisplay@NiTimeController@@UAEXXZ": "0x00a29680",
     "?SetTarget@NiTimeController@@UAEXPAVNiObjectNET@@@Z": "0x00a6d450",
@@ -282769,7 +282722,24 @@
     "?ReadLinkID@NiStream@@QAEXXZ": "0x00a645b0",
     "?SaveBinary@NiTimeController@@UAEXAAUNiStream@@@Z": "0x00a6d730",
     "?IsKindOfType@NiObject@@QBE_NPBVNiRTTI@@@Z": "0x006532c0",
-    "?ms_kRTTI@NiNode@@2VNiRTTI@@B": "0x011f4428"
+    "?ms_kRTTI@NiNode@@2VNiRTTI@@B": "0x011f4428",
+    "?ms_RTTI@NiBoneLODController@@2VNiRTTI@@B": "0x011f405c",
+    "?ms_iGlobalLOD@NiBoneLODController@@2HA": "0x011a90c4",
+    "?CopyMemberData@NiTimeController@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a6cfe0",
+    "?ProcessClone@NiTimeController@@UAEXAAVCloningProcess@@@Z": "0x00a6d0c0",
+    "??3NiMemObject@@SAXPAXI@Z": "0x00aa1460",
+    "?NiGetViewerString_00a7d4d0@@YAPADPBDH@Z": "0x00a7d4d0",
+    "?NiGetViewerString_00a7d510@@YAPADPBDI@Z": "0x00a7d510",
+    "?PostLinkObject@NiObject@@UAEXAAUNiStream@@@Z": "0x00a89af0",
+    "?_NiFree_00aa10f0@@YAXPAX@Z": "0x00aa10f0",
+    "??_7?$NiTArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@@@6B@": "0x0109a2a4",
+    "??_7?$NiTArray@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@@@@@6B@": "0x0109a2ac",
+    "??_7?$NiTPrimitiveArray@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@@@6B@": "0x0109a2c8",
+    "?LookupClone@NiObject@@SA_NPBV1@AAVCloningProcess@@AAPAV1@@Z": "0x00a53c30",
+    "?SetAt@?$NiTArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@@@QAEXIABQAV?$NiTPrimitiveSet@PAVNiNode@@@@@Z": "0x00ba3aa0",
+    "?SetSize@?$NiTArray@PAV?$NiTPrimitiveSet@PAVNiNode@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVNiNode@@@@@@@@QAEXI@Z": "0x00a90180",
+    "?SetSize@?$NiTArray@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@@@@@QAEXI@Z": "0x00a90180",
+    "?SetAt@?$NiTArray@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@V?$NiTMallocInterface@PAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@@@@@QAEXIABQAV?$NiTPrimitiveSet@PAVGeometrySkinInstancePair@@@@@Z": "0x00ba3aa0"
    }
   },
   {
@@ -283488,11 +283458,6 @@
      "address": "0x00a52c90",
      "symbol": "?GetViewerStrings@NiBSplineBasisData@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z",
      "size": 74
-    },
-    {
-     "address": "0x00a54190",
-     "symbol": "?UpdateState_00a54190@FUN_00a54190_cls@@QAEPAU1@HF@Z",
-     "size": 80
     }
    ],
    "symbols": {
@@ -283510,7 +283475,6 @@
     "?GetViewerStrings@NiObject@@UAEXPAV?$NiTPrimitiveArray@PBD@@@Z": "0x00a5d6e0",
     "?CopyMemberData@NiObject@@QAEXPAV1@AAVCloningProcess@@@Z": "0x00a5d450",
     "??_7NiBSplineColorInterpolator@@6B@": "0x01099d3c",
-    "?DAT_0109a2a4@@3HA": "0x0109a2a4",
     "??1NiObject@@UAE@XZ": "0x00a5d3d0",
     "?NiViewerStrings_NiGetViewerString_Title@@YAPADPBD@Z": "0x00a7d330",
     "??2NiMemObject@@SAPAXI@Z": "0x00aa13e0",
@@ -448639,7 +448603,7 @@
     },
     {
      "address": "0x00fb5400",
-     "symbol": "??__Eg_011f405c@@YAXXZ",
+     "symbol": "??__E?ms_RTTI@NiBoneLODController@@2VNiRTTI@@B@@YAXXZ",
      "size": 21
     },
     {
@@ -452618,9 +452582,7 @@
     "?g_011f4044_arg0@@3QBDB": "0x1095f40",
     "?g_011f4044_arg1@@3QBDB": "0x11f404c",
     "?NiBoolTimelineInterpolator_ms_RTTI@@3VGlobalObjectO2_00a7b610@@A": "0x11f4044",
-    "?g_011f405c_arg0@@3QBDB": "0x1095f7c",
-    "?g_011f405c_arg1@@3QBDB": "0x11f49e4",
-    "?g_011f405c@@3VGlobalObjectO2_00a7b610@@A": "0x11f405c",
+    "?ms_RTTI@NiBoneLODController@@2VNiRTTI@@B": "0x11f405c",
     "?g_011f4084_arg0@@3QBDB": "0x1096060",
     "?g_011f4084_arg1@@3QBDB": "0x11f4220",
     "?NiAlphaController_ms_RTTI@@3VGlobalObjectO2_00a7b610@@A": "0x11f4084",
@@ -593327,11 +593289,6 @@
      "size": 70
     },
     {
-     "address": "0x00a54160",
-     "symbol": "?FUN_00a54160@FUN_00a54160_class@@QAEPAXE@Z",
-     "size": 45
-    },
-    {
      "address": "0x00a541e0",
      "symbol": "?_NiFree_00aa10f0_Thunk@ArrayBuffer@@QAEXXZ",
      "size": 10
@@ -593613,7 +593570,6 @@
     "?DAT_01097f84@@3HA": "0x01097f84",
     "?DAT_0109893c@@3HA": "0x0109893c",
     "??_7NiBSplineData@@6B@": "0x01099e54",
-    "?DAT_0109a2a4@@3HA": "0x0109a2a4",
     "?DAT_0109b00c@@3HA": "0x0109b00c",
     "?DAT_0109b220@@3HA": "0x0109b220",
     "?DAT_0109b5ac@@3HA": "0x0109b5ac",

@@ -33,6 +33,13 @@ PARTS = {
         'void NiUVController::Update(',
         'void NiUVController::OnPreDisplay(',
     ),
+    MAIN + 'nitribasedgeom_iso_variant.cpp': (
+        'void NiTriBasedGeom::LinkObject(',
+        'const NiRTTI* NiTriBasedGeom::GetRTTI(',
+        'void NiTriBasedGeom::GetViewerStrings(',
+        'void NiTriBasedGeom::LoadBinary(',
+        'void NiTriBasedGeom::ReplaceModelData(',
+    ),
     MAIN + 'nitimecontroller.cpp': (
         'void NiTimeController::ProcessClone(',
         'void NiTimeController::LoadBinary(',
@@ -107,6 +114,10 @@ def production_methods():
                 'NiBSBoneLODController::NiBSBoneLODController()', end='{}'),
         section('src/generated/global_object_initializers.cpp',
                 'const NiRTTI NiBSBoneLODController::ms_RTTI(', end=';'),
+        section('src/generated/global_object_initializers_o2.cpp',
+                'const NiRTTI NiBoneLODController::ms_RTTI(', end=';'),
+        section(MAIN + 'nitristrips.cpp', 'NiTriBasedGeom::NiTriBasedGeom() throw()', end=';'),
+        section(MAIN + 'nitribasedgeom_iso_variant.cpp', 'NiTriBasedGeom::~NiTriBasedGeom()', end=';'),
         selected_bodies(ROOT, PARTS),
     ))
 
@@ -130,8 +141,10 @@ def run(out, headers, ni_libs=BUILD):
     subprocess.run([
         cl, '/nologo', '/std:c++17', '/EHsc', '/MT', '/Zc:sizedDealloc-', '/MP4', '/FIintrin.h',
         '/DFNV_TEST_COMPILED_NIOBJECT', '/I' + str(headers / 'include'),
-        '/I' + str(headers / MAIN), '/I' + str(out),
+        '/I' + str(headers / MAIN), '/I' + str(out), '/I' + str(support),
+        '/FI' + str(headers / 'include/fnv_x64.h'),
         str(support / 'uv_controller_smoke.cpp'),
+        str(ROOT / ANIM / 'nibonelodcontroller.cpp'),
         str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
         *(str(support / (name + '.cpp')) for name in (
             'fnv_native_scene_stream', 'fnv_native_nistream', 'fnv_native_nistream_strings',
