@@ -62,19 +62,13 @@ void NiBoolInterpolator::SetPoseValue(bool bPoseValue)
     m_bBoolValue = bPoseValue;
 }
 
-void __cdecl FUN_00a537a0(float m_fStartTime, float m_fMaximumDistance);
-
 // @fnv 0x00a531f0
 // pdb: NiBoolInterpolator::RegisterStreamables | NiBoolInterpolator.obj | retail, object-file gap fill, high
 // pdb params: kStream
 void NiBoolInterpolator::SetActiveTimeRange(float afArg1, float afArg2)
 {
     if (m_spBoolData.m_pObject)
-    {
-        // The shared class does not yet declare the range-key operation.
-        typedef void (__thiscall* AddBooleanKeyFunction)(NiBoolData*, float, float);
-        reinterpret_cast<AddBooleanKeyFunction>(&FUN_00a537a0)(m_spBoolData.m_pObject, afArg1, afArg2);
-    }
+        m_spBoolData->GuaranteeKeysAtStartAndEnd(afArg1, afArg2);
 }
 
 

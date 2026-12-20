@@ -4,6 +4,7 @@
 
 #include "../../../../include/NiStream.h"
 #include "../../../../include/NiBoolTimelineInterpolator.h"
+#include "NiBoolData.h"
 #include "../../../../include/NiFloatData.h"
 #include "../../../../include/NiFloatInterpolator.h"
 #include "../../../../include/NiGeomMorpherController.h"
@@ -187,7 +188,6 @@ void NiBlendPoint3Interpolator_CreateObject();
 void NiBlendQuaternionInterpolator_CreateObject();
 void NiBlendTransformInterpolator_CreateObject();
 void CreateBoneLODController();
-void NiBoolData_CreateObject();
 void CreateNiSplineImpl();
 void NiBSplineData_CreateObject();
 void NiBSplineColorInterpolator_CreateObject();
@@ -241,7 +241,6 @@ void CreateDerivedA43370();
 void BSBlendTreadTransfInterpolator_CreateObject();
 void BSMultiTargetTreadTransfController_CreateObject();
 void BSFrustumFOVController_CreateObject();
-void NiBoolData_CreateObject();
 // @fnv 0x00a2d8a0
 // src: COMMUNITY 0x00a2d8a0
 // pdb: NiAnimationSDM::Init | NiAnimationSDM.obj | retail, upstream name already matches, high
@@ -259,7 +258,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz06, NiBlendQuaternionInterpolator_CreateObject);
         FUN_00a64900(s_sz07, NiBlendTransformInterpolator_CreateObject);
         FUN_00a64900(s_sz08, CreateBoneLODController);
-        FUN_00a64900(s_sz09, NiBoolData_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz09, NiBoolData::CreateObject);
         NiStream::RegisterObjectLoader(s_sz10, NiBoolInterpolator::CreateObject);
         NiStream::RegisterObjectLoader(s_sz11, NiBoolTimelineInterpolator::CreateObject);
         FUN_00a64900(s_sz12, CreateNiSplineImpl);
@@ -320,7 +319,7 @@ void NiAnimationSDM_Init()
         FUN_00a64900(s_sz67, BSBlendTreadTransfInterpolator_CreateObject);
         FUN_00a64900(s_sz68, BSMultiTargetTreadTransfController_CreateObject);
         FUN_00a64900(s_sz69, BSFrustumFOVController_CreateObject);
-        FUN_00a64900(s_sz70, NiBoolData_CreateObject);
+        NiStream::RegisterObjectLoader(s_sz70, NiBoolData::CreateObject);
         FUN_00a64920(NiOldAnimationConverter_Convert);
         NiActorManager__SDMInit();
     }

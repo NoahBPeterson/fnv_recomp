@@ -12,7 +12,7 @@ from build_niobject import BUILD
 from build_x64 import ROOT, find_msvc
 from link_x64 import is_native_image
 from test_audio_core import selected_bodies
-from test_blend_stream import ANIM, PARTS as BLEND, QUAT
+from test_blend_stream import ANIM, PARTS as BLEND, QUAT, bool_data_bodies
 from test_pass_pool import section
 from x64_sources import prepare_selected_tree
 
@@ -114,6 +114,7 @@ def bodies():
     # Include the native table declarations, not test aliases for PC addresses.
     rows = ANIM + 'nitransformdata_accepted_decls.h'
     declarations = [
+        bool_data_bodies(),
         section(rows, 'static auto* const DAT_011f375e', end=';'),
         section(rows, 'static auto* const DAT_011f3758', end=';'),
         section('tools/x64/fnv_native_node.inl', 'const NiRTTI FnvStartup::NiAVObjectRTTI(', end=';'),

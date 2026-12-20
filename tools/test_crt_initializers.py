@@ -257,7 +257,9 @@ def check_registrations(arch, objects):
     ptr = 'PA' if arch == 'x86' else 'PEA'
     # NiFloatData is supplied by the native track library, outside this object set.
     bool_unit = ANIM + 'nibooltimelineinterpolator.cpp'
+    bool_data_unit = 'src/staging/blk_00a40000_o2.cpp'
     typed = {
+        9: ('NiBoolData', bool_data_unit),
         10: ('NiBoolInterpolator', bool_unit),
         11: ('NiBoolTimelineInterpolator', bool_unit),
         28: ('NiFloatData', None),
@@ -265,10 +267,11 @@ def check_registrations(arch, objects):
         33: ('NiGeomMorpherController', ANIM + 'nigeommorphercontroller.cpp'),
         40: ('NiLookAtInterpolator', ANIM + 'nilookatinterpolator.cpp'),
         45: ('NiPathInterpolator', ANIM + 'nipathinterpolator.cpp'),
+        70: ('NiBoolData', bool_data_unit),  # NiVisData is the legacy name for this loader.
     }
     for index, (cls, unit) in typed.items():
         factory = f'?CreateObject@{cls}@@SA{ptr}VNiObject@@XZ'
-        if start.count(factory) != 1:
+        if start.count(factory) != (2 if cls == 'NiBoolData' else 1):
             raise ValueError(f'NiAnimationSDM missing typed {cls} factory')
         if unit and not any(s and s.storage == 2 and s.section > 0 and s.name == factory
                             for s in read(unit).symbols):

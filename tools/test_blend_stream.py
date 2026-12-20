@@ -99,6 +99,22 @@ PARTS = {
 }
 
 
+def bool_data_bodies():
+    """Production binary/lifetime vtable for both Win32 animation tests."""
+    return '\n'.join((
+        section(ANIM + 'nibooldata_decls.h', 'namespace NiBoolTrack'),
+        section('src/generated/global_object_initializers_o2.cpp', 'const NiRTTI NiBoolData::ms_RTTI(', end=';'),
+        selected_bodies(ROOT, {
+            'src/staging/blk_00a40000_o2.cpp': ('NiObject* __cdecl NiBoolData::CreateObject(',),
+            'src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp': (
+                'NiBoolData::~NiBoolData()', 'const NiRTTI* NiBoolData::GetRTTI('),
+            ANIM + 'nibooldata.cpp': (
+                'void NiBoolData::ReplaceAnim(', 'void NiBoolData::LoadBinary(', 'void NiBoolData::SaveBinary(',
+                'bool NiBoolData::IsEqual(', 'void NiBoolData::GetViewerStrings('),
+        }),
+    ))
+
+
 def run(reuse_headers):
     cl, env = find_msvc('x86')
     OUT.mkdir(parents=True, exist_ok=True)
@@ -146,6 +162,11 @@ def run(reuse_headers):
         declaration, = (line for line in (ROOT / path).read_text(encoding='latin1').splitlines()
                         if line.startswith('static ') and f'float {name} =' in line)
         constants.append(declaration)
+    constants.append(bool_data_bodies())
+    constants.append(section('src/gamebryo2.2/corelibs/niparticle/nipsysemitterctlr.cpp',
+                             'void NiBoolInterpolator::SetAnimationKeys('))
+    constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void* __cdecl NiTrackSampling::AllocateStepBool('))
+    constants.append(section('src/staging/blk_00a20000_o2.cpp', 'void NiStepPosKey_DeleteArray('))
     (OUT / 'blend_stream_bodies.inl').write_text(
         '\n'.join(constants) + '\n' + selected_bodies(ROOT, PARTS), encoding='latin1')
     image = OUT / 'blend-stream.exe'

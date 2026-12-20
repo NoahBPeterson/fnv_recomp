@@ -1,7 +1,8 @@
 #pragma once
 
 #include "NiObject.h"
-#include "NiColorInterpolator.h"
+#include "NiAnimationKey.h"
+#include <cstddef>
 
 class BooleanKey;
 
@@ -9,15 +10,27 @@ class BooleanKey;
 class NiBoolData : public NiObject
 {
   public:
-    virtual void LoadBinary(NiStream& kStream);
+    static const NiRTTI ms_RTTI;
+    static NiObject* __cdecl CreateObject();
+    ~NiBoolData() override;
+    const NiRTTI* GetRTTI() const override;
+    void LoadBinary(NiStream& stream) override;
+    void SaveBinary(NiStream& stream) override;
+    bool IsEqual(NiObject* other) const override;
+    void GetViewerStrings(NiViewerStringsArray* strings) override;
 
-    void SetColorKeys(BooleanKey*, unsigned int, NiAnimationKey::KeyType);
-    void DecrementRefCount();
-    void* Destroy(unsigned int);
+    void ReplaceAnim(BooleanKey* keys, unsigned count, NiAnimationKey::KeyType type);
+    void GuaranteeKeysAtStartAndEnd(float start, float end);
+    void GetSequenceData(float start, float end, NiPointer<NiBoolData>& output);
 
-    unsigned int m_uiNumKeys;
-    BooleanKey* m_pkKeys; // src: XBOX_RETAIL_PDB +0xc (old: m_pKeyArray)
-    NiAnimationKey::KeyType m_eType; // src: XBOX_RETAIL_PDB +0x10 (old: m_eRequestType)
-    unsigned char m_ucKeySize; // src: XBOX_RETAIL_PDB +0x14 (old: m_ucKeyDataSize)
-    unsigned char unk15[3];
+    unsigned m_uiNumKeys = 0;
+    BooleanKey* m_pkKeys = nullptr;
+    NiAnimationKey::KeyType m_eType = NiAnimationKey::NOINTERP;
+    unsigned char m_ucKeySize = 0;
 };
+
+#if defined(_M_IX86)
+static_assert(sizeof(NiBoolData) == 0x18 && offsetof(NiBoolData, m_uiNumKeys) == 0x08 &&
+              offsetof(NiBoolData, m_pkKeys) == 0x0c && offsetof(NiBoolData, m_eType) == 0x10 &&
+              offsetof(NiBoolData, m_ucKeySize) == 0x14, "NiBoolData Win32 layout");
+#endif

@@ -25,6 +25,7 @@
 #include "NiTrackSampling.h"
 #include "NiTrackStorage.h"
 #include "NiTrackStream.h"
+#include "NiBoolDataPointer.inl"
 #include "NiNoInterpKeys.h"
 #include "NiTransformData.h"
 #include "NiTransformInterpolator.h"
@@ -33,6 +34,7 @@
 #include "ni_clone_maps_smoke.inl"
 #include "transform_bodies.inl"
 #include "key_stream_smoke.inl"
+#include "bool_data_stream_smoke.inl"
 
 static_assert(sizeof(NiTransformData) == 0x2c && sizeof(NiTransformInterpolator) == 0x48);
 static_assert(offsetof(NiTransformInterpolator, m_spData) == 0x2c);
@@ -1107,6 +1109,18 @@ int main()
     assert(FnvMemory::Initialize());
     const auto before = NiRefObject::ms_lObjectCount;
     CheckKeyStreams();
+    {
+        const auto saved = FnvKeys::registry;
+        FnvKeys::registry = {};
+        assert(NiBoolKey_RegisterLoader() == 1);
+        FnvKeys::SetStreams<35>(NiTrackSampling::LoadStepBool, NiTrackSampling::SaveStepBool);
+        FnvKeys::registry.sizes[35] = sizeof(TrackBoolKey);
+        FnvKeys::Set(35, FnvKeys::Fill, NiNoInterp::Fill);
+        FnvKeys::Set(35, FnvKeys::Delete, NiStepPosKey_DeleteArray);
+        FnvKeys::Set(35, FnvKeys::Equal, NiBoolKey_Equal_ForwardCall_00a2cc30);
+        CheckBoolDataStreams();
+        FnvKeys::registry = saved;
+    }
     CheckNoInterp();
     CheckOwnership();
     CheckStorage();
@@ -1122,5 +1136,5 @@ int main()
     CheckCurveEquality();
     CheckRecordCopies();
     assert(NiRefObject::ms_lObjectCount == before);
-    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, rotation, sampling, insertion, curves, Euler and 11 record copy and stream modes passed");
+    std::puts("Win32 transform keys: five NOINTERP registrations, four curve comparisons, lifetime, rotation, sampling, insertion, curves, Euler 11 stream modes and versioned NiBoolData passed");
 }

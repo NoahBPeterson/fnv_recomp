@@ -2,6 +2,8 @@
 // function is the compiler-generated dynamic initializer of a file-scope object in an /O2 translation unit; exposed by
 // the 2026-10-11 function-index repair. Constructors, exit thunks and argument data stay original (bound by address).
 #include "original_global_object_initializers_o2.h"
+#include "NiBoolData.h"
+#include "NiRTTI.h"
 
 // @fnv 0x00fc78a6
 // @fnv 0x00fde545
@@ -151,7 +153,7 @@ GlobalObjectO2_00a7b610 NiBoolTimelineInterpolator_ms_RTTI(g_011f4044_arg0, g_01
 // @fnv 0x00fb53c0
 GlobalObjectO2_00a7b610 g_011f404c(g_011f404c_arg0, g_011f404c_arg1);
 // @fnv 0x00fb53e0
-GlobalObjectO2_00a7b610 NiBoolData_ms_RTTI(g_011f4054_arg0, g_011f4054_arg1);
+const NiRTTI NiBoolData::ms_RTTI("NiBoolData", &NiObject::ms_RTTI);
 // @fnv 0x00fb5400
 GlobalObjectO2_00a7b610 g_011f405c(g_011f405c_arg0, g_011f405c_arg1);
 // @fnv 0x00fb5420

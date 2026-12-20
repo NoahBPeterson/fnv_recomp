@@ -8,9 +8,6 @@
 
 #include "NiBoolDataPointer.inl"
 
-// NiBoolData's range-cloning operation at 0x00a53910 is not yet declared by its shared header.
-void __fastcall CloneBoolDataForTimeRange(NiBoolData*, void*, float, float, NiPointer<NiBoolData>&);
-
 // @fnv 0x00a53300
 // pdb: NiBoolInterpolator::GetSequenceInterpolator | NiBoolInterpolator.obj | retail, object-file gap fill, high
 // pdb params: fStartTime, fEndTime
@@ -21,8 +18,7 @@ NiInterpolator* NiBoolInterpolator::CloneForTimeRange(float fStartTime, float fE
     if (m_spBoolData.m_pObject)
     {
         NiPointer<NiBoolData> spData;
-        typedef void (__thiscall* CloneRangeFunction)(NiBoolData*, float, float, NiPointer<NiBoolData>&);
-        reinterpret_cast<CloneRangeFunction>(&CloneBoolDataForTimeRange)(m_spBoolData.m_pObject, fStartTime, fEndTime, spData);
+        m_spBoolData->GetSequenceData(fStartTime, fEndTime, spData);
         pkCopy->m_spBoolData = spData;
         pkCopy->m_uiLastIdx = 0;
     }

@@ -22,6 +22,7 @@ extern int DAT_0109750c;
 #include "../../include/NiFixedString.h"
 #include "../../include/NiGPUProgram.h"
 #include "../../include/NiObject.h"
+#include "../../include/NiBoolData.h"
 #include "../../include/NiObjectNET.h"
 #include "../../include/NiPointer.h"
 #include "../../include/NiRefObject.h"
@@ -682,40 +683,11 @@ void FUN_00a50aa0_class::NiBSplineFloatInterpolator_CopyMembers(void* pkDest, vo
 }
 }  // namespace fnv_00a50aa0
 
-namespace fnv_00a537f0 {
-extern int DAT_0109a1d4;
-
-struct FUN_00a5d3a0_class : NiObject
-{
-    int m_8;
-    int m_iThirdValue;
-    int m_10;
-    char m_14;
-};
-
 // @fnv 0x00a537f0
-// src: EXE 0x00a537f0
-// pdb: NiBoolData::CreateObject | NiBoolData.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-void* NiBoolData_CreateObject()
+NiObject* __cdecl NiBoolData::CreateObject()
 {
-    FUN_00a5d3a0_class* p = (FUN_00a5d3a0_class*)NiObject::operator new(0x18);
-    if (p)
-    {
-        _Call_a5d3a0(p);
-        p->m_8 = 0;
-        p->m_iThirdValue = 0;
-        p->m_10 = 0;
-        p->m_14 = 0;
-        *reinterpret_cast<void**>(p) = &DAT_0109a1d4;
-    }
-    else
-    {
-        p = 0;
-    }
-    return p;
+    return new NiBoolData;
 }
-}  // namespace fnv_00a537f0
 
 struct FUN_00a57890_shell
 {

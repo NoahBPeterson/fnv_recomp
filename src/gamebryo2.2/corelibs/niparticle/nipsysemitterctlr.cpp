@@ -25,7 +25,8 @@ public:
     void SetAnimationKeys(void* pkKeys, unsigned int uiNumKeys, unsigned int eType);
 };
 #include "nipsysemitterctlr_external.h"
-#include "../../../../include/NiBoolData.h"
+#include "NiBoolDataPointer.inl"
+#include "NiTrackCallbacks.h"
 #include "../../../../include/BSFadeNode.h"
 #include "../../../../include/MemoryManager.h"
 #include "../../../../include/StrArr.h"
@@ -185,13 +186,10 @@ NiSingleInterpController* __fastcall ConstructSingleInterpController(NiSingleInt
 }
 
 struct GlobalObjectO2_00a7b610;
-extern GlobalObjectO2_00a7b610 NiBoolData_ms_RTTI; // src: XBOX_RETAIL_PDB 0x011f4054 (old: g_011f4054)
-// Returns the address of the global object g_011f4054.
 // @fnv 0x00a537e0
-// src: COMMUNITY 0x00a537e0
-void* __cdecl NiBoolData_GetRTTI()
+const NiRTTI* NiBoolData::GetRTTI() const
 {
-    return &NiBoolData_ms_RTTI;
+    return &ms_RTTI;
 }
 
 // @fnv 0x00c1ba30
@@ -254,20 +252,11 @@ void NiPSysEmitterCtlr::SetInterpolator(NiInterpolator* pkInterpolator, unsigned
     }
 }
 
-extern MemoryManager g_memoryManager;
-extern int DAT_0109a1d4;
-void __cdecl _delete(void*, unsigned int);
 // @fnv 0x00a53a10
-void* NiBoolData::Destroy(unsigned int auiFlags)
+// Unlike ReplaceAnim the deleting destructor frees the counted array directly.
+NiBoolData::~NiBoolData()
 {
-    void* keys = m_pkKeys;
-    *(void**)this = (void*)&DAT_0109a1d4;
-    if (keys)
-        g_memoryManager.Deallocate((char*)keys - 4);
-    ((NiRefObject*)this)->NiRefObject::~NiRefObject();
-    if (auiFlags & 1)
-        _delete(this, 0x18);
-    return this;
+    NiStepPosKey_DeleteArray(m_pkKeys);
 }
 
 extern "C" int __cdecl NiStricmp(const char*, const char*);
@@ -644,49 +633,18 @@ S_00a56be0* S_00a56be0::Initialize()
     return this;
 }
 
-struct CBaseA
-{
-    virtual void v0();
-    int m4;
-    CBaseA() throw();
-};
-
-struct CChildA;
-
-struct CChildA : CBaseA
-{
-    int m8;
-    int mc;
-    int m10;
-    unsigned char m14;
-    CChildA()
-    {
-        m8 = 0;
-        mc = 0;
-        m10 = 0;
-        m14 = 0;
-    }
-    static void* operator new(unsigned int size);
-    void M(unsigned int a, unsigned int b, unsigned int c);
-};
-
-// Creates key data when needed, installs the keys, and resets the cached key index.
 // @fnv 0x00c1bf10
-// pdb: NiPSysEmitterCtlr::GetEmitterActiveInterpolator | NiPSysEmitterCtlr.obj | retail, object-file run extension, low
-// pdb locals: pkBoolInterp, pkBlendInterp, ucIndex
-void NiBoolInterpolator::SetAnimationKeys(void* keys, unsigned int keyType, unsigned int count)
+// Legacy emitters transfer the array, preserving a previously allocated data object.
+void NiBoolInterpolator::SetAnimationKeys(void* keys, unsigned keyType, unsigned count)
 {
-    if (count > 0)
-    {
+    if (count) {
         if (!m_spBoolData.m_pObject)
-            m_spBoolData = reinterpret_cast<NiBoolData*>(new CChildA);
-        reinterpret_cast<CChildA*>(m_spBoolData.m_pObject)->M(reinterpret_cast<unsigned int>(keys), count, keyType);
+            m_spBoolData = new NiBoolData;
+        m_spBoolData->ReplaceAnim(static_cast<BooleanKey*>(keys), count,
+                                  static_cast<NiAnimationKey::KeyType>(keyType));
         m_uiLastIdx = 0;
-    }
-    else
-    {
-        if (m_spBoolData.m_pObject)
-            reinterpret_cast<CChildA*>(m_spBoolData.m_pObject)->M(0, 0, 0);
+    } else if (m_spBoolData.m_pObject) {
+        m_spBoolData->ReplaceAnim(nullptr, 0, NiAnimationKey::NOINTERP);
     }
 }
 

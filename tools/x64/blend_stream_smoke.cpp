@@ -30,6 +30,8 @@
 #include "NiBlendColorInterpolator.h"
 #include "NiBlendPoint3Interpolator.h"
 #include "NiBoolDataPointer.inl"
+#include "NiTrackStream.h"
+#include "NiTrackStorage.h"
 #include "NiBlendBoolInterpolator.h"
 #include "NiBoolTimelineInterpolator.h"
 #include "NiFloatInterpolator.h"
@@ -94,7 +96,6 @@ NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
 NiBoolTimelineInterpolator::~NiBoolTimelineInterpolator() throw() = default;
 NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managed, float threshold, unsigned char size)
     : NiBlendInterpolator(managed, threshold, size), m_bBoolValue(INVALID_BOOL) {}
-UNTESTED(void NiBoolData::LoadBinary(NiStream&))
 UNTESTED(bool NiBlendBoolInterpolator::UpdateBool(float, NiObjectNET*, bool&))
 UNTESTED(bool NiBoolInterpolator::IsBoolValueSupported() const)
 UNTESTED(void NiBoolInterpolator::Collapse())
@@ -444,6 +445,53 @@ void checkFloatStreams()
     }
 }
 
+void checkBoolDataFactories()
+{
+    for (const char* name : {"NiBoolData", "NiVisData"}) {
+        assert(!FnvNif::FindFactory(name));
+        assert(!NiStream::RegisterObjectLoader(name, NiBoolData::CreateObject));
+    }
+    const auto create = FnvNif::FindFactory("NiVisData");
+    assert(create == NiBoolData::CreateObject && create == FnvNif::FindFactory("NiBoolData"));
+    {
+        NiPointer<NiObject> track(create());
+        NiViewerStringsArray lines(0, 2);
+        track->GetViewerStrings(&lines);
+        assert(lines.m_usSize == 5 && !std::strcmp(lines.m_pBase[3], "--- NiBoolData ---"));
+        assert(!std::strcmp(lines.m_pBase[4], "m_uiNumKeys = 0"));
+        for (unsigned i = 0; i != lines.m_usSize; ++i)
+            _NiFree_00aa10f0(const_cast<char*>(lines.m_pBase[i]));
+    }
+    NiStream::UnregisterObjectLoader("NiVisData");
+    assert(!FnvNif::FindFactory("NiVisData") && FnvNif::FindFactory("NiBoolData") == create);
+    NiStream::UnregisterObjectLoader("NiBoolData");
+
+    // Legacy emitter transfer: count and interpolation mode occupy different arguments.
+    const auto saved = FnvKeys::registry;
+    FnvKeys::registry.sizes[35] = sizeof(TrackBoolKey);
+    FnvKeys::Set(35, FnvKeys::Delete, NiStepPosKey_DeleteArray);
+    {
+        NiPointer<NiObject> owner(NiBoolInterpolator::CreateObject());
+        auto* interp = static_cast<NiBoolInterpolator*>(owner.m_pObject);
+        interp->m_uiLastIdx = 9;
+        interp->SetAnimationKeys(nullptr, 0, 0);
+        assert(!interp->m_spBoolData && interp->m_uiLastIdx == 9);
+        auto* keys = static_cast<unsigned char*>(NiTrackSampling::AllocateStepBool(2));
+        interp->SetAnimationKeys(keys, NiAnimationKey::STEPKEY, 2);
+        auto* data = interp->m_spBoolData.m_pObject;
+        assert(data && data->GetRefCount() == 1 && !interp->m_uiLastIdx);
+        assert(data->m_uiNumKeys == 2 && data->m_eType == NiAnimationKey::STEPKEY);
+        assert(static_cast<void*>(data->m_pkKeys) == keys && data->m_ucKeySize == sizeof(TrackBoolKey));
+        auto* block = keys - sizeof(unsigned);
+        assert(FnvMemory::Size(block));
+        interp->m_uiLastIdx = 1;
+        interp->SetAnimationKeys(nullptr, 0, 0);
+        assert(interp->m_spBoolData.m_pObject == data && interp->m_uiLastIdx == 1);
+        assert(!data->m_uiNumKeys && !data->m_pkKeys && !data->m_ucKeySize && !FnvMemory::Size(block));
+    }
+    FnvKeys::registry = saved;
+}
+
 void checkBoolFactories()
 {
     const char* baseName = "NiBoolInterpolator";
@@ -774,6 +822,7 @@ int main()
     checkFloatStreams();
     checkFloatSampling();
     std::puts("Win32 float: factory, 8-byte payload, references and pose changes passed");
+    checkBoolDataFactories();
     checkBoolFactories();
     std::puts("Win32 Boolean factories: register, instantiate, defaults, release and unregister passed");
     checkBoolStreams();
