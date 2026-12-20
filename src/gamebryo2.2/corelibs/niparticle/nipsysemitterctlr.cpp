@@ -7,6 +7,12 @@
 #include "../../../../include/NiInterpController.h"
 #include "../../../../include/NiInterpolator.h"
 #include "../../../../include/NiBlendInterpolator.h"
+#include "../../../../include/NiBlendFloatInterpolator.h"
+#include "../../../../include/NiBlendBoolInterpolator.h"
+#include "../../../../include/NiParticleSystem.h"
+#include "../../../../include/NiPSysEmitter.h"
+#include "../../../../include/NiUpdateData.h"
+#include "NiTrackRecords.h"
 #include "../nianimation/niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
 #include "../../../../include/NiPSysEmitterCtlr.h"
 #include "../../../../include/NiPointer.h"
@@ -274,6 +280,14 @@ NiInterpolator* NiPSysEmitterCtlr::GetInterpolatorAtIndex(unsigned short index)
     return nullptr;
 }
 
+// @fnv 0x00495d50
+NiInterpolator* NiBlendInterpolator::GetInterpolator(unsigned char index) const
+{
+    if (m_ucInterpCount == 1 && index == m_ucSingleIdx)
+        return m_pkSingleInterpolator;
+    return m_pkInterpArray[index].m_spControllerInterpolator.m_pObject;
+}
+
 // @fnv 0x00c1bb90
 float NiBlendInterpolator::GetLastEvaluationTime(unsigned char index) const
 {
@@ -286,13 +300,13 @@ float NiBlendInterpolator::GetLastEvaluationTime(unsigned char index) const
 // @fnv 0x00c1bc90
 // pdb: NiPSysEmitterCtlr::GetInterpolator | NiPSysEmitterCtlr.obj | debug, vtable slot, medium
 // pdb params: usIndex
-NiInterpolator* __fastcall GetEmitterInterpolator(NiPSysEmitterCtlr* self, int unused, unsigned short usIndex)
+NiInterpolator* NiPSysEmitterCtlr::GetInterpolator(unsigned short index) const
 {
-    if (usIndex == 0)
-        return self->m_spInterpolator.m_pObject;
-    if (usIndex == 1)
-        return self->m_spEmitterActiveInterpolator.m_pObject;
-    return 0;
+    if (index == 0)
+        return m_spInterpolator.m_pObject;
+    if (index == 1)
+        return m_spEmitterActiveInterpolator.m_pObject;
+    return nullptr;
 }
 
 bool __stdcall FUN_00a57780(NiStream& kStream);
@@ -323,26 +337,18 @@ void __fastcall SaveEmitterBinary(NiPSysEmitterCtlr* self, int unused, NiStream&
 }
 
 void* __cdecl _NiMalloc(unsigned int);
-void __cdecl _NiFreeAlias(void*);
-// Supply the missing set operations without duplicating the shared storage.
-struct FloatSetOperations : NiTPrimitiveSet_float_
-{
-    void Reallocate(unsigned int capacity);
-    void PushBack(const float& value);
-};
+void __cdecl _NiFree(void*);
 
-// Resizes the float storage while preserving the used elements.
+// The stored counts are capacity at +4 and used elements at +8, despite the legacy field names.
 // @fnv 0x00c1beb0
-// pdb: NiBoolInterpolator::ReplaceKeys | NiPSysEmitterCtlr.obj | retail, object-file run extension, low
-// pdb params: pkKeys, eType, uiNumKeys
-void FloatSetOperations::Reallocate(unsigned int uiNewCapacity)
+void NiTPrimitiveSet_float_::Reallocate(unsigned int uiNewCapacity)
 {
     if (uiNewCapacity == m_uiElementCount)
         return;
     float* pfNewData;
     if (uiNewCapacity > 0)
     {
-        pfNewData = (float*)_NiMalloc(uiNewCapacity * 4);
+        pfNewData = static_cast<float*>(_NiMalloc(uiNewCapacity * sizeof(float)));
         for (unsigned int i = 0; i < m_uiAllocatedCapacity; ++i)
             pfNewData[i] = m_pBase[i];
     }
@@ -350,7 +356,7 @@ void FloatSetOperations::Reallocate(unsigned int uiNewCapacity)
     {
         pfNewData = 0;
     }
-    _NiFreeAlias(m_pBase);
+    _NiFree(m_pBase);
     m_pBase = pfNewData;
     m_uiElementCount = uiNewCapacity;
 }
@@ -394,7 +400,7 @@ bool EmitterTargetCheck::NiPSysEmitterCtlr_TargetIsRequiredType()
 
 // Grows the storage when full, then appends the value.
 // @fnv 0x00c1c240
-void FloatSetOperations::PushBack(float const& afValue)
+void NiTPrimitiveSet_float_::PushBack(float const& afValue)
 {
     if (m_uiAllocatedCapacity == m_uiElementCount)
     {
@@ -404,7 +410,6 @@ void FloatSetOperations::PushBack(float const& afValue)
     m_pBase[m_uiAllocatedCapacity++] = afValue;
 }
 
-void __cdecl _NiFreeAlias(void*);
 void __fastcall DestroyModifierCtlr(NiPSysModifierCtlr* controller);
 struct EmitterRelease : NiPSysEmitterCtlr
 {
@@ -414,14 +419,13 @@ struct EmitterRelease : NiPSysEmitterCtlr
 // @fnv 0x00c1c300
 void EmitterRelease::Release()
 {
-    _NiFreeAlias(m_kParticleAges.m_pBase);
+    _NiFree(m_kParticleAges.m_pBase);
     NiInterpolator* p = m_spEmitterActiveInterpolator.m_pObject;
     if (p)
         p->DecRefCount();
     DestroyModifierCtlr(this);
 }
 
-void __cdecl _NiFreeAlias(void*);
 void __cdecl _delete(void*, unsigned int);
 struct EmitterDestroy : NiPSysEmitterCtlr
 {
@@ -431,7 +435,7 @@ struct EmitterDestroy : NiPSysEmitterCtlr
 // @fnv 0x00c1c340
 void* EmitterDestroy::ReleaseAndMaybeDelete(unsigned int flag)
 {
-    _NiFreeAlias(m_kParticleAges.m_pBase);
+    _NiFree(m_kParticleAges.m_pBase);
     NiObject* pk = m_spEmitterActiveInterpolator.m_pObject;
     if (pk)
         pk->DecRefCount();
@@ -610,71 +614,20 @@ void NiBoolInterpolator::SetAnimationKeys(void* keys, unsigned keyType, unsigned
     }
 }
 
-struct C1BF90Entry
-{
-    int unk00;
-    int unk04;
-};
-
-struct C1BF90Result
-{
-    unsigned char unk00;
-    unsigned char unk01;
-    unsigned char unk02;
-    unsigned char unk03;
-    unsigned char unk04;
-    unsigned char unk05;
-    unsigned char unk06;
-    unsigned char unk07;
-    unsigned char unk08;
-    unsigned char unk09;
-    unsigned char unk0A;
-    unsigned char unk0B;
-    unsigned char unk0C;
-    unsigned char unk0D;
-    unsigned char unk0E;
-    unsigned char unk0F;
-    int unk10;
-    C1BF90Entry* unk14;
-    int unk18;
-    unsigned char FindHighestWeightIndex();
-};
-
-struct EmitterBoolInterpolatorLookup : NiPSysEmitterCtlr
-{
-    int GetObjectValueByKey();
-};
-
-void FindEmitterBlendInterpolator();
-extern unsigned char DAT_01096968;
-extern GlobalObjectO2_00a7b610 DAT_011f407c;
-
-// Returns vf54() if nonzero; otherwise looks up an object by DAT_011f407c and returns a value indexed by its key, or 0.
 // @fnv 0x00c1bf90
-int __thiscall EmitterBoolInterpolatorLookup::GetObjectValueByKey()
+NiBoolInterpolator* NiPSysEmitterCtlr::GetActiveInterpolator()
 {
-    int iVf54Result = reinterpret_cast<int>(m_spEmitterActiveInterpolator->IsNiBoolInterpolator());
-    if (iVf54Result == 0)
-    {
-        if (m_spEmitterActiveInterpolator.m_pObject != 0)
-        {
-            C1BF90Result* pResult = reinterpret_cast<C1BF90Result*(__thiscall*)(NiInterpolator*, const void*)>(&FindEmitterBlendInterpolator)(m_spEmitterActiveInterpolator, &DAT_011f407c);
-            if (pResult != 0)
-            {
-                unsigned char key = pResult->FindHighestWeightIndex();
-                if (key != DAT_01096968)
-                {
-                    if (pResult->unk0E == 1 && key == pResult->unk0F)
-                        return pResult->unk18;
+    // Update checks both inputs before dispatch. A direct bool can supply a specialized view.
+    if (auto* active = m_spEmitterActiveInterpolator->IsNiBoolInterpolator())
+        return active;
 
-                    return pResult->unk14[key * 3].unk00;
-                }
-            }
-        }
-        return 0;
-    }
-
-    return iVf54Result;
+    NiInterpolator* source = m_spEmitterActiveInterpolator.m_pObject;
+    auto* blend = source ? static_cast<NiBlendBoolInterpolator*>(
+        source->DynamicCast(&NiBlendBoolInterpolator::ms_RTTI)) : nullptr;
+    if (!blend)
+        return nullptr;
+    const unsigned char index = blend->FindHighestWeightIndex();
+    return index == 0xff ? nullptr : static_cast<NiBoolInterpolator*>(blend->GetInterpolator(index));
 }
 
 extern "C" __declspec(dllimport) long __stdcall InterlockedDecrement(long volatile*);
@@ -799,73 +752,15 @@ bool NiBaseC1B::NiPSysEmitterCtlr_IsEqual(NiObject* pkObject)
 }
 }  // namespace fnv_00c1be60
 
-struct EmitterStandIn
-{
-    virtual void v00();
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void UpdateEmitter(float fTime, unsigned short uiNumParticles, const float* afAges);
-};
-extern unsigned short DAT_011ae75c;
-struct AgeSet : NiTPrimitiveSet_float_
-{
-    void Add(const float& fValue)
-    {
-        if (m_uiAllocatedCapacity == m_uiElementCount)
-            ((FloatSetOperations*)this)->Reallocate(m_uiElementCount > 0 ? 2 * m_uiElementCount : 1);
-        m_pBase[m_uiAllocatedCapacity++] = fValue;
-    }
-};
-struct EmitCtlr : NiPSysEmitterCtlr
-{
-    void NiPSysEmitterCtlr_EmitParticles(float fTime, float fCurTime, float fLastTime, float fEmitStart, float fEmitStop,
-                                 float fBirthRate);
-};
+// PC 011ae75c is the ordinary emitter limit, not the multi-target emitter limit.
+unsigned short DAT_011ae75c = 15;
 // @fnv 0x00c1c3c0
 // src: XBOX_RETAIL_PDB 0x00c1c3c0
 // pdb: NiPSysEmitterCtlr::EmitParticles | NiPSysEmitterCtlr.obj | retail, call graph, high
 // pdb params: fTime, fCurTime, fLastTime, fEmitStart, fEmitStop, fBirthRate
 // pdb locals: usLastNumParticles, fParticleAge, usNewParticles, fCurDelta, fLastDelta, usCurNumParticles, us
-void EmitCtlr::NiPSysEmitterCtlr_EmitParticles(float fTime, float fCurTime, float fLastTime, float fEmitStart, float fEmitStop,
-                                       float fBirthRate)
+void NiPSysEmitterCtlr::EmitParticles(float fTime, float fCurTime, float fLastTime, float fEmitStart, float fEmitStop,
+                                     float fBirthRate)
 {
     if (fBirthRate > 0.0f && fEmitStart < fEmitStop && fEmitStart < fCurTime && fLastTime < fEmitStop)
     {
@@ -873,18 +768,21 @@ void EmitCtlr::NiPSysEmitterCtlr_EmitParticles(float fTime, float fCurTime, floa
         float fStart = 0.0f;
         if (fEmitStart <= fLastTime)
             fStart = fLastTime - fEmitStart;
-        unsigned short usFirst = (unsigned short)(fStart * fBirthRate);
-        unsigned int uiElementCount = (unsigned short)((unsigned short)(fDuration * fBirthRate) - usFirst);
-        if ((unsigned short)uiElementCount > (unsigned short)DAT_011ae75c)
-            uiElementCount = DAT_011ae75c;
-        float fInvBirthRate = 1.0f / fBirthRate;
+        // The two products truncate separately, then subtraction wraps at sixteen bits.
+        unsigned short first = static_cast<unsigned short>(static_cast<int>(static_cast<double>(fStart) * fBirthRate));
+        const auto end = static_cast<unsigned short>(static_cast<int>(static_cast<double>(fDuration) * fBirthRate));
+        unsigned short count = static_cast<unsigned short>(end - first);
+        if (count > DAT_011ae75c)
+            count = DAT_011ae75c;
+        const float inverseRate = 1.0f / fBirthRate;
         m_kParticleAges.m_uiAllocatedCapacity = 0;
-        for (unsigned short us = 0; us < (unsigned short)uiElementCount; us++)
+        for (unsigned int i = 0; i < count; ++i)
         {
-            float m_fFirstFloatValue = fDuration - (++usFirst) * fInvBirthRate;
-            ((AgeSet&)m_kParticleAges).Add(m_fFirstFloatValue);
+            ++first;
+            const float age = static_cast<float>(fDuration - first * static_cast<double>(inverseRate));
+            m_kParticleAges.PushBack(age);
         }
-        ((EmitterStandIn*)m_pkModifier)->UpdateEmitter(fTime, uiElementCount, m_kParticleAges.m_pBase);
+        static_cast<NiPSysEmitter*>(m_pkModifier)->vf41(fTime, count, m_kParticleAges.m_pBase);
     }
 }
 
@@ -907,52 +805,18 @@ unsigned char NiBlendInterpolator::FindHighestWeightIndex() const
     return best;
 }
 
-extern char DAT_011f3738;
-extern char DAT_011f3e58;
-extern char DAT_011f404c;
-
-struct C040Node
-{
-    void* m_pData;
-    C040Node* m_pNext;
-};
-
-struct C040Owner
-{
-    virtual void v0();
-    virtual void v1();
-    virtual C040Node* v2();
-};
-
-unsigned char __cdecl NiObject_IsKindOf(void* a, void* b);
-
-__forceinline bool C040Has(C040Owner* o, void* p)
-{
-    for (C040Node* n = o->v2(); n; n = n->m_pNext)
-        if (n == p)
-            return true;
-    return false;
-}
-
-// Checks whether obj contains one of the global nodes for the given type (0 or 1), or for type 1 whether FUN_0043b300 matches DAT_011f407c.
 // @fnv 0x00c1c040
-// src: XBOX_PDB 0x00c1c040
-// pdb: NiPSysEmitterCtlr::InterpolatorIsCorrectType | NiPSysEmitterCtlr.obj | retail, upstream name already matches, high
-// pdb params: pkInterp, usIndex
-bool __stdcall NiPSysEmitterCtlr_InterpolatorIsCorrectType(C040Owner* pkInterp, unsigned short usIndex)
+// NiInterpController slot 57: check channel compatibility, including derived interpolators.
+bool NiPSysEmitterCtlr::ControlsTransform(NiInterpolator* source, unsigned short index) const
 {
-    if (usIndex == 0)
-    {
-        if (pkInterp && (C040Has(pkInterp, &DAT_011f3738) || C040Has(pkInterp, &DAT_011f3e58)))
-            return true;
-    }
-    else if (usIndex == 1)
-    {
-        if (pkInterp && C040Has(pkInterp, &DAT_011f404c))
-            return true;
-        if (NiObject_IsKindOf(&DAT_011f407c, pkInterp))
-            return true;
-    }
+    if (!source)
+        return false;
+    if (index == 0)
+        return source->IsKindOfType(&NiFloatInterpolator::ms_RTTI) ||
+               source->IsKindOfType(&NiBlendFloatInterpolator::ms_RTTI);
+    if (index == 1)
+        return source->IsKindOfType(&NiBoolInterpolator::ms_RTTI) ||
+               source->IsKindOfType(&NiBlendBoolInterpolator::ms_RTTI);
     return false;
 }
 
@@ -1006,155 +870,80 @@ NiPSysEmitterCtlr* __cdecl NiPSysEmitterCtlr_CreateObject()
     return 0;
 }
 
-struct ActiveKey
-{
-    float time;
-    bool value;
-    ActiveKey* At(unsigned int i, unsigned char stride)
-    {
-        return (ActiveKey*)((char*)this + i * stride);
-    }
-};
-// Key-based operations whose declarations are not present in the shared interpolator header.
-struct EmitterKeyInterpolator : NiInterpolator
-{
-    virtual void vf55();
-    virtual void vf56();
-    virtual void vf57();
-    virtual void vf58();
-    virtual void vf59();
-    virtual void vf60();
-    virtual bool Posed(unsigned short channel);
-    __declspec(noalias) ActiveKey* NiBoolInterpolator_GetKeys(unsigned int&, unsigned int&, unsigned char&);
-    __declspec(noalias) ActiveKey* NiFloatInterpolator_GetKeys_0(unsigned int&, unsigned int&, unsigned char&);
-};
-struct C630Modifier
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
-    int unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
-    int unk40, unk44;
-    float span;
-};
-struct C630Target
-{
-    int unk00, unk04, unk08, unk0c, unk10, unk14, unk18, unk1c;
-    int unk20, unk24, unk28, unk2c, unk30, unk34, unk38, unk3c;
-    int unk40, unk44, unk48, unk4c, unk50, unk54, unk58, unk5c;
-    int unk60, unk64, unk68, unk6c, unk70, unk74, unk78, unk7c;
-    int unk80, unk84, unk88, unk8c, unk90, unk94, unk98, unk9c;
-    int unka0, unka4, unka8, unkac, unkb0, unkb4, unkb8, unkbc;
-    int unkc0, unkc4, unkc8, unkcc, unkd0;
-    float offset;
-};
-extern float DAT_01015f5c;
-extern const float NiInterpController_INVALID_TIME; // src: XBOX_RETAIL_PDB 0x01096324 (old: DAT_01096324/INVALID_TIME_A4F/g_fInvalidTimeBC3/kInvalidTime)
-extern double DAT_010241b0;
-extern double DAT_01011588;
-extern GlobalObjectO2_00a7b610 DAT_011f407c;
-extern char DAT_011f3e58;
-// Retained emitter layout: inheriting the shared emitter changes 0x00c1c630 (2105 bytes to 2082).
-struct C630Ctlr
-{
-    int unk00, unk04;
-    unsigned short m_uiObjectFlags, unk0a;
-    int unk0c, unk10;
-    float m_fLoKeyTime, m_fHiKeyTime;
-    int unk1c;
-    float m_fLastTime;
-    int unk24;
-    float m_fControllerTime;
-    NiObjectNET* m_pkTarget;
-    int unk30;
-    NiPointer<NiInterpolator> m_spControllerInterpolator;
-    int unk38;
-    NiPSysModifier* m_pkTargetModifier;
-    NiPointer<NiInterpolator> m_spVisibilityInterpolator;
-    NiInterpolator* m_pEmitterActiveInterpolator;
-    float m_fScaledLastTime;
-    bool m_bIsInitialized;
-    void NiPSysEmitterCtlr_EmitParticles(float a, float b, float c, float d, float e, float fBirthRate);
-
-    bool DontDoUpdate(float);
-    EmitterKeyInterpolator* GetObjectValueByKey();
-    EmitterKeyInterpolator* NiPSysEmitterCtlr_GetBirthRateInterpolator();
-    bool Manager() const
-    {
-        return (bool)(((m_uiObjectFlags & 0x20) >> 5) & 1);
-    }
-    void NiPSysEmitterCtlr_Update(float* UpdateData);
-};
 // Updates the particle controller time and emits particles over the active intervals between the old and new times using the rate interpolator.
 // @fnv 0x00c1c630
 // src: XBOX_PDB 0x00c1c630
 // pdb: NiPSysEmitterCtlr::Update | NiPSysEmitterCtlr.obj | retail, upstream name already matches, high
 // pdb params: UpdateData
 // pdb locals: bDone, pemitter, pkFloatInterp, eEmitterActiveKeyType, bFloatScaledTime, uiLastEmitterActiveIdx, fBoolScaledTime, pkBoolInterp, uiNumEmitterActiveKeys, bLastActive, ucEmitterActiveSize, bCurActive, iLoopCounter, fFloatScaledTime, fScaledTime, bBoolScaledTime, pkEmitterActiveKeys, fLastScaledTime, pkBlendBool, ucIndex, pkBlendFloat, fLoopDeltaTime, fBeginKeyTime, pkBirthRateKeys ...
-void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
+void NiPSysEmitterCtlr::Update(NiUpdateData& update)
 {
-    if (m_fLastTime > *UpdateData)
-        m_fScaledLastTime = DAT_01015f5c;
-    if (!m_pkTarget || !m_pkTargetModifier)
+    if (m_fLastTime > update.fTime)
+        m_fLastScaledTime = kNegInfinity;
+    if (!m_pkTarget || !m_pkModifier)
         return;
-    if (Manager())
-        m_fControllerTime = NiInterpController_INVALID_TIME;
-    if (m_fLastTime != DAT_010241b0 && !(m_uiObjectFlags & 6) &&
-        *UpdateData - m_fLastTime > ((C630Modifier*)m_pkTargetModifier)->span)
-        m_fLastTime = *UpdateData;
-    if (DontDoUpdate(*UpdateData))
+    if (m_uiObjectFlags & 0x20)
+        m_fScaledTime = kNegInfinity;
+    if (m_fLastTime != kNegInfinity && !(m_uiObjectFlags & 6) &&
+        update.fTime - m_fLastTime > static_cast<NiPSysEmitter*>(m_pkModifier)->m_fLifeSpan)
+        m_fLastTime = update.fTime;
+    if (DontDoUpdate(update.fTime))
         return;
-    if (!m_spVisibilityInterpolator.m_pObject || !m_spControllerInterpolator.m_pObject)
+    if (!m_spEmitterActiveInterpolator.m_pObject || !m_spInterpolator.m_pObject)
         return;
-    float activeBlendTime = DAT_01015f5c;
-    if (NiObject_IsKindOf(&DAT_011f407c, m_spVisibilityInterpolator))
+    float activeBlendTime = kNegInfinity;
+    if (m_spEmitterActiveInterpolator->IsKindOfType(&NiBlendBoolInterpolator::ms_RTTI))
     {
-        auto* blend = static_cast<NiBlendInterpolator*>(m_spVisibilityInterpolator.m_pObject);
+        auto* blend = static_cast<NiBlendInterpolator*>(m_spEmitterActiveInterpolator.m_pObject);
         blend->NormalizeWeights();
         unsigned char index = blend->FindHighestWeightIndex();
         if (index != 0xff)
             activeBlendTime = blend->GetLastEvaluationTime(index);
     }
-    EmitterKeyInterpolator* emitterActive = GetObjectValueByKey();
-    bool activeTimeSet = activeBlendTime != DAT_010241b0;
-    float birthRateTime = DAT_01015f5c;
-    if (NiObject_IsKindOf(&DAT_011f3e58, m_spControllerInterpolator))
+    NiBoolInterpolator* emitterActive = GetActiveInterpolator();
+    bool activeTimeSet = activeBlendTime != kNegInfinity;
+    float birthRateTime = kNegInfinity;
+    if (m_spInterpolator->IsKindOfType(&NiBlendFloatInterpolator::ms_RTTI))
     {
-        auto* blend = static_cast<NiBlendInterpolator*>(m_spControllerInterpolator.m_pObject);
+        auto* blend = static_cast<NiBlendInterpolator*>(m_spInterpolator.m_pObject);
         blend->NormalizeWeights();
         unsigned char index = blend->FindHighestWeightIndex();
         if (index != 0xff)
             birthRateTime = blend->GetLastEvaluationTime(index);
     }
-    EmitterKeyInterpolator* rateInterp = NiPSysEmitterCtlr_GetBirthRateInterpolator();
-    bool rateTimeSet = birthRateTime != DAT_010241b0;
+    NiFloatInterpolator* rateInterp = GetBirthRateInterpolator();
+    bool rateTimeSet = birthRateTime != kNegInfinity;
     if (!emitterActive || !rateInterp)
         return;
-    float newTime = m_fControllerTime;
+    float newTime = m_fScaledTime;
+    // The PC uses the birth-rate time even when only the active blend has a valid time.
     if (activeTimeSet || rateTimeSet)
         newTime = birthRateTime;
-    if (Manager() && m_pEmitterActiveInterpolator != (NiInterpolator*)rateInterp)
+    if ((m_uiObjectFlags & 0x20) && m_pkLastBirthRateInterpolator != rateInterp)
     {
-        m_fScaledLastTime = newTime;
-        emitterActive->UpdateBool(newTime, m_pkTarget, m_bIsInitialized);
-        m_pEmitterActiveInterpolator = (NiInterpolator*)rateInterp;
+        m_fLastScaledTime = newTime;
+        emitterActive->UpdateBool(newTime, m_pkTarget, m_bLastActive);
+        m_pkLastBirthRateInterpolator = rateInterp;
         return;
     }
-    m_pEmitterActiveInterpolator = (NiInterpolator*)rateInterp;
-    unsigned int activeCount, activeType;
-    unsigned char boolKeySize;
-    ActiveKey* emitterKeys = emitterActive->NiBoolInterpolator_GetKeys(activeCount, activeType, boolKeySize);
-    if (!activeCount && !emitterActive->Posed(0))
+    m_pkLastBirthRateInterpolator = rateInterp;
+    const unsigned int activeCount = emitterActive->NiBoolInterpolator::GetColorKeyCount(0);
+    const auto activeType = emitterActive->NiBoolInterpolator::GetKeyType(0);
+    const unsigned char boolKeySize = emitterActive->NiBoolInterpolator::GetColorKeySize(0);
+    NiAnimationKey* emitterKeys = emitterActive->NiBoolInterpolator::GetChannelKeys(0);
+    if (!activeCount && !emitterActive->GetChannelPosed(0))
         return;
-    if (emitterActive->Posed(0))
+    if (emitterActive->GetChannelPosed(0))
     {
         bool activeInterp;
         emitterActive->UpdateBool(0.0f, m_pkTarget, activeInterp);
         if (activeInterp == 0)
             return;
-        float oldTime = m_fScaledLastTime;
-        float offset = ((C630Target*)m_pkTarget)->offset;
-        m_fScaledLastTime = newTime;
+        float oldTime = m_fLastScaledTime;
+        float offset = static_cast<NiParticleSystem*>(m_pkTarget)->m_fLastTime;
+        m_fLastScaledTime = newTime;
         float rateValue;
-        if (rateInterp->Posed(0))
+        if (rateInterp->GetChannelPosed(0))
         {
             float deltaTime;
             deltaTime = newTime - oldTime;
@@ -1165,41 +954,44 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
             }
             if (!rateInterp->UpdateFloat(0.0f, m_pkTarget, rateValue))
                 return;
-            NiPSysEmitterCtlr_EmitParticles(deltaTime + offset, newTime, oldTime, 0.0f, newTime, rateValue);
+            EmitParticles(deltaTime + offset, newTime, oldTime, 0.0f, newTime, rateValue);
             return;
         }
-        unsigned int rateCount, rateType;
-        unsigned char ucRateSize;
-        ActiveKey* birthKeys = rateInterp->NiFloatInterpolator_GetKeys_0(rateCount, rateType, ucRateSize);
-        float rateBegin = birthKeys->time;
-        float rateEnd = birthKeys->At(rateCount - 1, ucRateSize)->time;
+        const unsigned int rateCount = rateInterp->NiFloatInterpolator::GetColorKeyCount(0);
+        const unsigned char ucRateSize = rateInterp->NiFloatInterpolator::GetColorKeySize(0);
+        NiAnimationKey* birthKeys = rateInterp->NiFloatInterpolator::GetChannelKeys(0);
+        float rateBegin = birthKeys->GetTime();
+        float rateEnd = birthKeys->GetKeyPointerByIndex(rateCount - 1, ucRateSize)->GetTime();
         float deltaTime = 0.0f;
         if (oldTime > newTime)
         {
-            double dDelta = rateEnd - oldTime;
-            rateInterp->UpdateFloat((float)(dDelta * DAT_01011588 + oldTime), m_pkTarget, rateValue);
+            const double dDelta = static_cast<double>(rateEnd) - oldTime;
+            rateInterp->UpdateFloat((float)(dDelta * 0.5 + oldTime), m_pkTarget, rateValue);
             deltaTime = (float)dDelta;
-            NiPSysEmitterCtlr_EmitParticles(offset + deltaTime, rateEnd, oldTime, rateBegin, rateEnd, rateValue);
-            oldTime = birthKeys->time;
+            EmitParticles(offset + deltaTime, rateEnd, oldTime, rateBegin, rateEnd, rateValue);
+            oldTime = birthKeys->GetTime();
         }
-        double dDelta = newTime - oldTime;
-        rateInterp->UpdateFloat((float)(dDelta * DAT_01011588 + oldTime), m_pkTarget, rateValue);
-        NiPSysEmitterCtlr_EmitParticles((float)(offset + dDelta + deltaTime), newTime, oldTime, rateBegin, newTime, rateValue);
+        const double dDelta = static_cast<double>(newTime) - oldTime;
+        rateInterp->UpdateFloat((float)(dDelta * 0.5 + oldTime), m_pkTarget, rateValue);
+        EmitParticles((float)(offset + dDelta + deltaTime), newTime, oldTime, rateBegin, newTime, rateValue);
         return;
     }
+    const auto activeKey = [emitterKeys, boolKeySize](unsigned int index) {
+        return reinterpret_cast<const TrackBoolKey*>(emitterKeys->GetKeyPointerByIndex(index, boolKeySize));
+    };
     unsigned int uiLastIndex = 0;
     bool bActive = NiTrackSampling::SampleBool(newTime, emitterKeys, activeType, activeCount,
                                                 &uiLastIndex, boolKeySize) != 0;
-    if (m_fScaledLastTime == DAT_010241b0)
+    if (m_fLastScaledTime == kNegInfinity)
     {
-        m_bIsInitialized = bActive;
-        m_fScaledLastTime = newTime;
+        m_bLastActive = bActive;
+        m_fLastScaledTime = newTime;
         return;
     }
-    float oldTime = m_fScaledLastTime;
-    bool bLastActive = m_bIsInitialized;
-    m_bIsInitialized = bActive;
-    m_fScaledLastTime = newTime;
+    float oldTime = m_fLastScaledTime;
+    bool bLastActive = m_bLastActive;
+    m_bLastActive = bActive;
+    m_fLastScaledTime = newTime;
     bool stopLoop = false;
     long iLoop = 0;
     while (!stopLoop && iLoop < 20)
@@ -1212,7 +1004,7 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
         {
             for (beginIndex = activeCount; beginIndex > 0; --beginIndex)
             {
-                ActiveKey* pkActiveKey = emitterKeys->At(beginIndex - 1, boolKeySize);
+                const TrackBoolKey* pkActiveKey = activeKey(beginIndex - 1);
                 if (pkActiveKey->time <= oldTime && !pkActiveKey->value)
                     break;
             }
@@ -1221,8 +1013,8 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
         {
             for (beginIndex = 0; beginIndex < activeCount; ++beginIndex)
             {
-                ActiveKey* pkActiveKey;
-                pkActiveKey = emitterKeys->At(beginIndex, boolKeySize);
+                const TrackBoolKey* pkActiveKey;
+                pkActiveKey = activeKey(beginIndex);
                 if (pkActiveKey->time > oldTime && (isWrapped || pkActiveKey->time <= newTime) && pkActiveKey->value)
                     break;
             }
@@ -1232,7 +1024,7 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
                     break;
                 for (beginIndex = 0; beginIndex < activeCount; ++beginIndex)
                 {
-                    ActiveKey* pkActiveKey = emitterKeys->At(beginIndex, boolKeySize);
+                    const TrackBoolKey* pkActiveKey = activeKey(beginIndex);
                     if (newTime > pkActiveKey->time && pkActiveKey->value)
                         break;
                 }
@@ -1243,37 +1035,37 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
         unsigned long uiEnd;
         for (uiEnd = beginIndex; uiEnd < activeCount; ++uiEnd)
         {
-            if (!emitterKeys->At(uiEnd, boolKeySize)->value)
+            if (!activeKey(uiEnd)->value)
                 break;
         }
         if (uiEnd == activeCount)
             --uiEnd;
-        ActiveKey* pkBegin = emitterKeys->At(beginIndex, boolKeySize);
-        ActiveKey* pkEnd = emitterKeys->At(uiEnd, boolKeySize);
+        const TrackBoolKey* pkBegin = activeKey(beginIndex);
+        const TrackBoolKey* pkEnd = activeKey(uiEnd);
         float fCurrentEnd, intervalStart, birthBegin, birthEnd;
         float rateValue;
         if (isWrapped)
         {
             if (oldTime < pkEnd->time)
             {
-                fCurrentEnd = emitterKeys->At(activeCount - 1, boolKeySize)->time;
+                fCurrentEnd = activeKey(activeCount - 1)->time;
                 intervalStart = oldTime;
                 birthBegin = pkBegin->time;
                 birthEnd = pkEnd->time;
-                float fSampleTime = birthBegin + 0.5 * (birthEnd - birthBegin);
+                float fSampleTime = static_cast<float>(birthBegin + 0.5 * (static_cast<double>(birthEnd) - birthBegin));
                 rateInterp->UpdateFloat(fSampleTime, m_pkTarget, rateValue);
             }
             else
             {
                 fCurrentEnd = newTime;
-                intervalStart = emitterKeys->time;
+                intervalStart = emitterKeys->GetTime();
                 birthBegin = pkBegin->time;
                 if (pkEnd->time < newTime)
                     birthEnd = pkEnd->time;
                 else
                     birthEnd = newTime;
                 float fSampleTime;
-                fSampleTime = birthBegin + 0.5 * (birthEnd - birthBegin);
+                fSampleTime = static_cast<float>(birthBegin + 0.5 * (static_cast<double>(birthEnd) - birthBegin));
                 rateInterp->UpdateFloat(fSampleTime, m_pkTarget, rateValue);
             }
         }
@@ -1283,7 +1075,7 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
             intervalStart = oldTime;
             birthBegin = pkBegin->time;
             birthEnd = pkEnd->time;
-            float fSampleTime = birthBegin + 0.5 * (birthEnd - birthBegin);
+            float fSampleTime = static_cast<float>(birthBegin + 0.5 * (static_cast<double>(birthEnd) - birthBegin));
             rateInterp->UpdateFloat(fSampleTime, m_pkTarget, rateValue);
         }
         else
@@ -1294,10 +1086,10 @@ void C630Ctlr::NiPSysEmitterCtlr_Update(float* UpdateData)
             birthEnd = pkEnd->time;
             rateInterp->UpdateFloat(newTime, m_pkTarget, rateValue);
         }
-        float offset = ((C630Target*)m_pkTarget)->offset;
+        float offset = static_cast<NiParticleSystem*>(m_pkTarget)->m_fLastTime;
         if (isWrapped)
             offset = (m_fHiKeyTime - m_fLoKeyTime) + offset;
-        NiPSysEmitterCtlr_EmitParticles(offset + newTime - oldTime, fCurrentEnd, intervalStart, birthBegin, birthEnd,
+        EmitParticles(offset + newTime - oldTime, fCurrentEnd, intervalStart, birthBegin, birthEnd,
                                 rateValue);
         if (pkEnd->time < newTime)
         {

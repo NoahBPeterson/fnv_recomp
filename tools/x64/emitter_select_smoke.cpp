@@ -1,0 +1,348 @@
+// Real emitter selectors and interpolation classes, without particle rendering.
+#if !defined(_M_IX86) || defined(NDEBUG)
+#error The emitter checks require Win32 with assertions enabled
+#endif
+#include <cassert>
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <memory>
+#define FNV64_NIPOINTER_INLINE_BODIES
+#define FNV64_NITARRAY_INLINE_BODIES
+#include "fnv_native_tes_array.inl"
+#include "NiStream.h"
+#include <fnv_native_nistream.h>
+#include "fnv_native_binary_stream.inl"
+#include "fnv_native_stream_bytes.h"
+#include "fnv_native_allocator.h"
+#include "fnv_startup_scene.h"
+#include "NiRTTI.h"
+#include "NiViewerStrings.h"
+#include "NiTPrimitiveArray.h"
+#include "NiBlendBoolInterpolator.h"
+#include "NiBlendFloatInterpolator.h"
+#include "niblendinterpolator_types_NiBlendInterpolator__InterpArrayItem.h"
+#include "NiBoolDataPointer.inl"
+#include "NiBoolTrack.h"
+#include "NiTrackStream.h"
+#include "NiFloatInterpolator.h"
+#include "NiBoolInterpolator.h"
+#include "NiFloatKey.h"
+#include "NiPSysEmitterCtlr.h"
+#include "NiPSysEmitter.h"
+#include "NiUpdateData.h"
+#include "NiParticleSystem.h"
+#include "NiTrackRecords.h"
+#include "fnv_animation_keys.h"
+#include "../../src/bsshader/bsfadenode_viewer.inl"
+void* __cdecl _NiMalloc(unsigned);
+void __cdecl _NiFree(void*);
+#include "emitter_bodies.inl"
+
+// As in blend_stream_smoke, isolate unrelated virtuals and the local
+// controller lifetime. Neither selectors nor type checks are substituted.
+NiPSysEmitterCtlr::NiPSysEmitterCtlr()
+    : m_pkLastBirthRateInterpolator(nullptr), m_fLastScaledTime(-FLT_MAX),
+      m_bLastActive(false), m_kParticleAges{} {}
+NiPSysEmitterCtlr::~NiPSysEmitterCtlr() { _NiFree(m_kParticleAges.m_pBase); }
+NiPSysModifier::NiPSysModifier() = default;
+NiPSysEmitter::NiPSysEmitter() = default;
+NiPSysEmitter::~NiPSysEmitter() = default;
+NiParticles::NiParticles() = default;
+NiParticles::~NiParticles() = default;
+NiParticleSystem::NiParticleSystem() : m_kModifiers{}, m_fLastTime(0.f) {}
+NiParticleSystem::~NiParticleSystem() = default;
+NiBoolInterpolator::~NiBoolInterpolator() throw() = default;
+NiBlendBoolInterpolator::NiBlendBoolInterpolator(bool managed, float threshold, unsigned char size)
+    : NiBlendInterpolator(managed, threshold, size), m_bBoolValue(INVALID_BOOL) {}
+UNTESTED(NiFile* NiFile::GetFile(const char*, OpenMode, unsigned))
+UNTESTED(NiInterpolator* NiInterpolator::CloneForTimeRange(float, float))
+UNTESTED(NiObject* NiBoolInterpolator::MakeClone(CloningProcess&))
+UNTESTED(bool NiBoolInterpolator::IsEqual(NiObject*) const)
+UNTESTED(void NiBoolInterpolator::Collapse())
+UNTESTED(void NiBoolInterpolator::SetActiveTimeRange(float, float))
+UNTESTED(NiInterpolator* NiBoolInterpolator::CloneForTimeRange(float, float))
+UNTESTED(unsigned char NiBlendInterpolator::AddInterpolatorItem(NiInterpolator*, float, char, float))
+UNTESTED(void NiBlendInterpolator::RemoveInterpolatorAt(unsigned char))
+UNTESTED(bool NiBlendInterpolator::GrowInterpolatorArray())
+UNTESTED(bool NiBlendFloatInterpolator::UpdateFloat(float, NiObjectNET*, float&))
+UNTESTED(bool NiBlendBoolInterpolator::UpdateBool(float, NiObjectNET*, bool&))
+#define UNUSED_LINKS(T) \
+    UNTESTED(void T::LoadBinary(NiStream&)) \
+    UNTESTED(void T::LinkObject(NiStream&))
+UNUSED_LINKS(NiTimeController)
+UNUSED_LINKS(NiInterpController)
+UNUSED_LINKS(NiSingleInterpController)
+UNUSED_LINKS(NiPSysModifierCtlr)
+UNUSED_LINKS(NiPSysEmitterCtlr)
+UNUSED_LINKS(NiPSysModifier)
+UNUSED_LINKS(NiPSysEmitter)
+UNUSED_LINKS(NiParticleSystem)
+#undef UNUSED_LINKS
+UNTESTED(bool NiPSysModifier::RegisterStreamables(NiStream&))
+UNTESTED(void NiPSysModifier::SaveBinary(NiStream&))
+UNTESTED(bool NiPSysModifier::IsEqual(NiObject*) const)
+UNTESTED(void NiPSysModifier::ProcessClone(CloningProcess&))
+UNTESTED(void NiPSysModifier::Update(float, NiPSysData*))
+UNTESTED(void NiPSysModifier::Initialize(NiPSysData*, unsigned short))
+UNTESTED(void NiPSysModifier::HandleReset())
+UNTESTED(void NiPSysModifier::SetActive(bool))
+UNTESTED(void NiPSysModifier::SetTargetSystem(NiParticleSystem*))
+UNTESTED(bool NiPSysModifier::IsDeferred() const)
+UNTESTED(void NiPSysEmitter::SaveBinary(NiStream&))
+UNTESTED(bool NiPSysEmitter::IsEqual(NiObject*) const)
+UNTESTED(void NiPSysEmitter::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiPSysEmitter::vf41(float, unsigned short, const float*))
+UNTESTED(void NiPSysEmitter::GetPositionAndDirection(NiPoint3&, NiPoint3&))
+UNTESTED(void NiSingleInterpController::SetInterpolator(NiInterpolator*, unsigned short))
+UNTESTED(bool NiInterpController::RegisterStreamables(NiStream&))
+UNTESTED(void NiInterpController::SaveBinary(NiStream&))
+UNTESTED(bool NiInterpController::IsEqual(NiObject*) const)
+UNTESTED(void NiInterpController::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiPSysModifierCtlr::ProcessClone(CloningProcess&))
+UNTESTED(void NiPSysModifierCtlr::vf59())
+UNTESTED(void NiPSysEmitterCtlr::ProcessClone(CloningProcess&))
+UNTESTED(NiObject* NiPSysEmitterCtlr::MakeClone(CloningProcess&))
+UNTESTED(void NiPSysEmitterCtlr::vf60())
+UNTESTED(const NiRTTI* NiParticles::GetRTTI() const)
+UNTESTED(void NiParticles::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiParticles::CalculateConsistency(bool))
+UNTESTED(const NiRTTI* NiParticleSystem::GetRTTI() const)
+UNTESTED(NiObject* NiParticleSystem::MakeClone(CloningProcess&))
+UNTESTED(void NiParticleSystem::ProcessClone(CloningProcess&))
+UNTESTED(void NiParticleSystem::PostLinkObject(NiStream&))
+UNTESTED(bool NiParticleSystem::RegisterStreamables(NiStream&))
+UNTESTED(void NiParticleSystem::SaveBinary(NiStream&))
+UNTESTED(bool NiParticleSystem::IsEqual(NiObject*) const)
+UNTESTED(void NiParticleSystem::GetViewerStrings(NiViewerStringsArray*))
+UNTESTED(void NiParticleSystem::SetSelectiveUpdateFlags(bool&, bool, bool&))
+UNTESTED(void NiParticleSystem::UpdateDownwardPass(NiUpdateData&, unsigned))
+UNTESTED(void NiParticleSystem::UpdateSelectedDownwardPass(NiUpdateData&, unsigned))
+UNTESTED(void NiParticleSystem::UpdateRigidDownwardPass(NiUpdateData&, unsigned))
+UNTESTED(void NiParticleSystem::UpdateWorldData(NiUpdateData&))
+UNTESTED(void NiParticleSystem::UpdateWorldBound())
+UNTESTED(void NiParticleSystem::UpdateSystem(float))
+UNTESTED(void NiParticleSystem::Update(float))
+#undef UNTESTED
+
+namespace {
+using Controller = NiPSysEmitterCtlr;
+static_assert(sizeof(Controller) == 0x5c && offsetof(Controller, m_spInterpolator) == 0x34);
+static_assert(offsetof(Controller, m_spEmitterActiveInterpolator) == 0x40);
+static_assert(sizeof(NiBlendInterpolator__InterpArrayItem) == 0x18);
+static_assert(offsetof(Controller, m_kParticleAges) == 0x50);
+
+// Observe only the final submission, not particle creation or rendering.
+struct Emissions final : NiPSysEmitter
+{
+    unsigned calls = 0;
+    unsigned short count = 0;
+    float time = 0.f;
+    const float* ages = nullptr;
+    void vf41(float now, unsigned short n, const float* values) override
+    {
+        ++calls;
+        time = now;
+        count = n;
+        ages = values;
+    }
+};
+
+void checkEmission()
+{
+    Emissions sink;
+    Controller emitter;
+    emitter.m_pkModifier = &sink;
+    auto& ages = emitter.m_kParticleAges;
+    emitter.EmitParticles(9.f, 2.f, 1.f, 0.f, 3.f, 0.f);
+    emitter.EmitParticles(9.f, 2.f, 1.f, 1.f, 1.f, 5.f);
+    emitter.EmitParticles(9.f, 2.f, 1.f, 2.f, 3.f, 5.f);
+    emitter.EmitParticles(9.f, 2.f, 1.f, 0.f, 1.f, 5.f);
+    assert(!sink.calls && !ages.m_pBase);
+    // The valid interval may contain zero whole emissions.
+    emitter.EmitParticles(7.f, .125f, 0.f, 0.f, 1.f, 4.f);
+    assert(sink.calls == 1 && !sink.count && !sink.ages && sink.time == 7.f);
+    // Clip at stop: floor(1.25 * 4) - floor(.375 * 4) = 4, not 3.
+    emitter.EmitParticles(8.f, 2.f, .875f, .5f, 1.75f, 4.f);
+    assert(sink.calls == 2 && sink.count == 4 && sink.time == 8.f && sink.ages == ages.m_pBase);
+    assert(ages.m_uiElementCount == 4 && ages.m_uiAllocatedCapacity == 4);
+    for (unsigned i = 0; i < 4; ++i)
+        assert(sink.ages[i] == .75f - .25f * i);
+    emitter.EmitParticles(12.f, 4.f, 0.f, 0.f, 4.f, 8.f);
+    assert(sink.calls == 3 && sink.count == 15 && DAT_011ae75c == 15);
+    assert(ages.m_uiElementCount == 16 && ages.m_uiAllocatedCapacity == 15);
+    assert(sink.ages == ages.m_pBase && FnvMemory::Size(sink.ages) >= 16 * sizeof(float));
+    for (unsigned i = 0; i < 15; ++i)
+        assert(sink.ages[i] == 4.f - .125f * (i + 1));
+    const auto* allocated = sink.ages;
+    emitter.EmitParticles(14.f, 65537.f, 65535.f, 0.f, 65537.f, 1.f);
+    assert(sink.calls == 4 && sink.count == 2 && sink.ages == allocated);
+    assert(ages.m_uiElementCount == 16 && ages.m_uiAllocatedCapacity == 2);
+    assert(sink.ages[0] == 65537.f && sink.ages[1] == 65536.f); // uint16 counter wraps
+}
+
+void checkUpdate()
+{
+    NiParticleSystem target;
+    target.m_fLastTime = 20.f;
+    Emissions sink;
+    sink.m_fLifeSpan = 8.f;
+    Controller emitter;
+    NiTimeController& dispatch = emitter;
+    NiUpdateData update(3.f);
+    emitter.m_pkModifier = nullptr;
+    emitter.m_pkTarget = nullptr;
+    emitter.m_fLastTime = 4.f;
+    emitter.m_fLastScaledTime = 2.f;
+    emitter.m_fScaledTime = 1.5f;
+    emitter.m_uiObjectFlags = Controller::ACTIVE_MASK;
+    dispatch.Update(update);
+    assert(emitter.m_fLastScaledTime == -FLT_MAX); // rewind precedes the missing-target guard
+    emitter.m_pkTarget = &target;
+    emitter.m_pkModifier = &sink;
+    emitter.m_fLastTime = 2.f;
+    emitter.m_fLastScaledTime = 1.f;
+    dispatch.Update(update); // no inputs
+    emitter.SetInterpolator(new NiFloatInterpolator(4.f), 0);
+    dispatch.Update(update); // no active input
+    assert(!sink.calls && !emitter.m_pkLastBirthRateInterpolator);
+    emitter.SetInterpolator(new NiBoolInterpolator(false), 1);
+    dispatch.Update(update);
+    auto* rate = emitter.GetBirthRateInterpolator();
+    auto* active = emitter.GetActiveInterpolator();
+    assert(!sink.calls && emitter.m_pkLastBirthRateInterpolator == rate && emitter.m_fLastScaledTime == 1.f);
+    active->SetPoseValue(true);
+    dispatch.Update(update);
+    assert(sink.calls == 1 && sink.time == 20.5f && sink.count == 2 && emitter.m_fLastScaledTime == 1.5f);
+    assert(sink.ages[0] == .25f && sink.ages[1] == 0.f && rate->GetRefCount() == 1);
+    emitter.m_fScaledTime = .25f;
+    dispatch.Update(update);
+    assert(sink.calls == 2 && sink.time == 20.25f && sink.count == 1); // wrap restarts at zero
+
+    NiPointer<NiInterpolator> rates(new NiBlendFloatInterpolator(true, 0.f, 1));
+    auto& blend = *static_cast<NiBlendInterpolator*>(rates.m_pObject);
+    blend.m_ucInterpCount = 1;
+    blend.m_ucSingleIdx = 0;
+    blend.m_pkInterpArray[0].m_spControllerInterpolator = new NiFloatInterpolator(2.f);
+    blend.m_pkSingleInterpolator = blend.m_pkInterpArray[0].m_spControllerInterpolator.m_pObject;
+    blend.m_fSingleTime = 4.f;
+    emitter.SetInterpolator(rates.m_pObject, 0);
+    emitter.m_uiObjectFlags |= Controller::MANAGERCONTROLLED_MASK;
+    dispatch.Update(update);
+    assert(sink.calls == 2 && emitter.m_fScaledTime == -FLT_MAX && emitter.m_fLastScaledTime == 4.f);
+    assert(emitter.m_bLastActive && emitter.m_pkLastBirthRateInterpolator == blend.m_pkSingleInterpolator);
+    assert(active->m_fLastTime == 4.f); // a new managed rate primes the state without emitting
+    blend.m_fSingleTime = 5.f;
+    dispatch.Update(update);
+    assert(sink.calls == 3 && sink.time == 21.f && sink.count == 2 && emitter.m_fLastScaledTime == 5.f);
+}
+
+void checkDirect()
+{
+    Controller emitter;
+    NiInterpController& controller = emitter;
+    auto** slots = *reinterpret_cast<void***>(&controller);
+    using Lookup = NiInterpolator* (__thiscall*)(const NiInterpController*, unsigned short);
+    using Accepts = bool (__thiscall*)(const NiInterpController*, NiInterpolator*, unsigned short);
+    const auto lookup = reinterpret_cast<Lookup>(slots[49]);
+    const auto accepts = reinterpret_cast<Accepts>(slots[57]);
+    assert(!controller.GetInterpolator(0) && !controller.GetInterpolator(1) && !emitter.GetBirthRateInterpolator());
+    NiPointer<NiInterpolator> rate(controller.GetInterpolatorAtIndex(0)), active(controller.GetInterpolatorAtIndex(1));
+    assert(rate && active && !controller.GetInterpolatorAtIndex(2));
+    assert(rate->GetRTTI() == &NiFloatInterpolator::ms_RTTI && active->GetRTTI() == &NiBoolInterpolator::ms_RTTI);
+    float amount = 3.f;
+    bool flag = true;
+    assert(rate->UpdateFloat(1.f, nullptr, amount) && amount == 0.f);
+    assert(active->UpdateBool(1.f, nullptr, flag) && !flag);
+    for (unsigned short channel : {0, 1, 2, 0xffff}) {
+        assert(!accepts(&controller, nullptr, channel));
+        assert(accepts(&controller, rate.m_pObject, channel) == (channel == 0));
+        assert(accepts(&controller, active.m_pObject, channel) == (channel == 1));
+    }
+    controller.SetInterpolator(rate.m_pObject, 0);
+    controller.SetInterpolator(active.m_pObject, 1);
+    controller.SetInterpolator(active.m_pObject, 0xffff);
+    assert(lookup(&controller, 0) == rate.m_pObject && lookup(&controller, 1) == active.m_pObject);
+    assert(!lookup(&controller, 2) && !lookup(&controller, 0xffff));
+    assert(emitter.GetBirthRateInterpolator() == rate.m_pObject && emitter.GetActiveInterpolator() == active.m_pObject);
+    assert(rate->GetRefCount() == 2 && active->GetRefCount() == 2);
+    controller.SetInterpolator(active.m_pObject, 0);
+    controller.SetInterpolator(rate.m_pObject, 1);
+    assert(!emitter.GetBirthRateInterpolator() && !emitter.GetActiveInterpolator());
+    controller.SetInterpolator(nullptr, 0);
+    controller.SetInterpolator(nullptr, 1);
+    assert(rate->GetRefCount() == 1 && active->GetRefCount() == 1);
+}
+
+void checkBlends()
+{
+    Controller emitter;
+    NiInterpController& controller = emitter;
+    NiPointer<NiInterpolator> rates(new NiBlendFloatInterpolator(false, 0.f, 4));
+    NiPointer<NiInterpolator> states(new NiBlendBoolInterpolator(false, 0.f, 4));
+    controller.SetInterpolator(rates.m_pObject, 0);
+    controller.SetInterpolator(states.m_pObject, 1);
+    for (unsigned short channel : {0, 1, 2, 0xffff}) {
+        assert(controller.ControlsTransform(rates.m_pObject, channel) == (channel == 0));
+        assert(controller.ControlsTransform(states.m_pObject, channel) == (channel == 1));
+    }
+    for (unsigned short channel : {0, 1}) {
+        auto* source = controller.GetInterpolator(channel);
+        assert(source == (channel ? states.m_pObject : rates.m_pObject) && source->GetRefCount() == 2);
+        auto& blend = *static_cast<NiBlendInterpolator*>(source);
+        auto selected = [&]() -> NiInterpolator* {
+            if (channel)
+                return emitter.GetActiveInterpolator();
+            return emitter.GetBirthRateInterpolator();
+        };
+        auto* slots = blend.m_pkInterpArray;
+        for (unsigned i = 0; i < 4; ++i)
+            slots[i].m_fNormalizedWeight = 0.f; // PC constructor initializes pointers only
+        assert(!selected());
+        NiPointer<NiInterpolator> first(controller.GetInterpolatorAtIndex(channel));
+        NiPointer<NiInterpolator> second(controller.GetInterpolatorAtIndex(channel));
+        slots[1].m_spControllerInterpolator = first.m_pObject;
+        slots[3].m_spControllerInterpolator = second.m_pObject;
+        blend.m_ucInterpCount = 2;
+        assert(!selected() && !blend.GetInterpolator(0));
+        slots[1].m_fNormalizedWeight = 0.25f;
+        slots[3].m_fNormalizedWeight = 0.75f;
+        assert(selected() == second.m_pObject); // sparse capacity, not just [0,count)
+        slots[1].m_fNormalizedWeight = 0.75f;
+        assert(selected() == first.m_pObject); // strict > preserves the first equal weight
+        slots[2].m_fNormalizedWeight = 1.f;
+        assert(!selected()); // winning slot itself has no child
+        slots[2].m_fNormalizedWeight = 0.f;
+        slots[1].m_fNormalizedWeight = slots[3].m_fNormalizedWeight = -1.f;
+        assert(!selected());
+        // Only the exact single-index lookup consults the borrowed shortcut.
+        blend.m_ucSingleIdx = 3;
+        blend.m_pkSingleInterpolator = first.m_pObject;
+        assert(blend.GetInterpolator(3) == second.m_pObject);
+        blend.m_ucInterpCount = 1;
+        assert(selected() == first.m_pObject && blend.GetInterpolator(3) == first.m_pObject);
+        assert(!blend.GetInterpolator(0) && blend.GetInterpolator(1) == first.m_pObject);
+        blend.m_ucSingleIdx = 0xff;
+        assert(!selected()); // do not pass the invalid sentinel through to GetInterpolator
+        assert(first->GetRefCount() == 2 && second->GetRefCount() == 2);
+        assert(source->GetRefCount() == 2 && controller.GetInterpolator(channel) == source);
+    }
+}
+}
+
+int main()
+{
+    assert(FnvMemory::Initialize());
+    const auto before = NiRefObject::ms_lObjectCount;
+    checkDirect();
+    checkBlends();
+    checkEmission();
+    checkUpdate();
+    assert(NiRefObject::ms_lObjectCount == before);
+    std::puts("Win32 emitter: direct, absent, sparse blend, ties, cached single and invalid channels passed");
+    std::puts("Win32 emission: guards, zero count, clipped ages, cap, growth and uint16 wrap passed");
+    std::puts("Win32 emitter update: rewind, missing channels, posed timing, wrap and managed blend passed");
+}

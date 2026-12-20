@@ -3805,31 +3805,6 @@ FUN_0049c100_shell* FUN_0049c100_shell::NiTMapBase_NiTPointerAllocator_unsigned_
     return this;
 }
 
-namespace fnv_00495d50 {
-struct Flt
-{
-    unsigned char _d[0x18];
-    operator unsigned int() const;
-};
-struct Holder_00495d50
-{
-    unsigned char _pad0[0xE];
-    unsigned char f0E;
-    unsigned char f0F;
-    unsigned char _pad10[4];
-    Flt* p14;
-    unsigned int v18;
-    unsigned int GetValueForIndex(unsigned char);
-};
-// Returns v18 when f0E is 1 and a equals f0F, otherwise converts p14[a] to unsigned int.
-// @fnv 0x00495d50
-unsigned int Holder_00495d50::GetValueForIndex(unsigned char a)
-{
-    if (f0E == 1 && a == f0F)
-        return v18;
-    return (unsigned int)p14[a];
-}
-}  // namespace fnv_00495d50
 
 struct SeqHack
 {

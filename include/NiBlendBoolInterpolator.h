@@ -21,8 +21,6 @@ public:
     bool Update(float fTime, NiObjectNET* pkInterpTarget, bool& bValue);
     bool StoreSingleValue(float fTime, NiObjectNET* pkInterpTarget, bool& bValue);
     bool BlendValues(float time, NiObjectNET* target, bool& value);
-    unsigned char FindHighestWeightIndex();
-    NiBoolInterpolator* GetValueForIndex(unsigned char index);
 
     unsigned char m_bBoolValue;
     unsigned char layoutPadding31[3];

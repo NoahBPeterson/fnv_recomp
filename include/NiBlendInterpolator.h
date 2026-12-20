@@ -35,6 +35,7 @@ class NiBlendInterpolator : public NiInterpolator
     virtual bool IsEqual(NiObject* object) const;
     void NormalizeWeights();
     unsigned char FindHighestWeightIndex() const;
+    NiInterpolator* GetInterpolator(unsigned char index) const;
     float GetLastEvaluationTime(unsigned char index) const;
     void UpdatePriorityData();
     bool GetBlendUpdateTime(float& time, NiBlendInterpolator__InterpArrayItem& item);

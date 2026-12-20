@@ -3,6 +3,9 @@
 #include "NiPSysModifierCtlr.h"
 #include "NiTPrimitiveSet_float_.h"
 
+class NiBoolInterpolator;
+class NiFloatInterpolator;
+
 // pdb: class NiPSysEmitterCtlr, size 0x5c, bases: NiPSysModifierCtlr, 5 members
 class NiPSysEmitterCtlr : public NiPSysModifierCtlr
 {
@@ -16,9 +19,16 @@ public:
     virtual void LinkObject(NiStream& kStream);
     virtual void ProcessClone(CloningProcess& kCloning);
     virtual NiObject* MakeClone(CloningProcess& kCloning);
+    void Update(NiUpdateData& update) override;
+    NiInterpolator* GetInterpolator(unsigned short index) const override;
     virtual void SetInterpolator(NiInterpolator* interpolator, unsigned short index);
     NiInterpolator* GetInterpolatorAtIndex(unsigned short index) override;
+    bool ControlsTransform(NiInterpolator* interpolator, unsigned short index) const override;
     virtual void vf60();
+
+    NiFloatInterpolator* GetBirthRateInterpolator();
+    NiBoolInterpolator* GetActiveInterpolator();
+    void EmitParticles(float time, float current, float last, float start, float stop, float rate);
 
     void CopyMemberData(NiPSysEmitterCtlr* destination, CloningProcess& process);
     void BSPSysMultiTargetEmitterCtlr_CopyMembers(NiPSysEmitterCtlr* destination, void* process);

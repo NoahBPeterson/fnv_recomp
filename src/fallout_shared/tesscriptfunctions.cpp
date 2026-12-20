@@ -4364,11 +4364,11 @@ void BSFaceGenManager_SetUseProceduralEyeBlinking(unsigned char value)
     DAT_011d59e0 = value;
 }
 
-extern short DAT_011ae75c;
+extern unsigned short DAT_011ae75c;
 
 // @fnv 0x005de240
 // src: COMMUNITY 0x005de240
-void NiPSysEmitterCtlr_SetParticlesLimit(short value)
+void NiPSysEmitterCtlr_SetParticlesLimit(unsigned short value)
 {
     DAT_011ae75c = value;
 }
@@ -10046,18 +10046,16 @@ bool Cmd_RemoveReputation_Execute(const ScriptParameter* parameters, const char*
 }
 
 extern bool ExtractArgs(const ScriptParameter*, const char*, unsigned int*, TESObjectREFR*, TESObjectREFR*, Script*, ScriptLocals*, ...);
-void NiPSysEmitterCtlr_SetParticlesLimit(short);
-
 // @fnv 0x005de1d0
 // src: EXE 0x005de1d0
-bool Cmd_SetEmitterParticleMax_Execute(const ScriptParameter* params, const char* scriptData, TESObjectREFR* thisObject, TESObjectREFR* container, Script* script, ScriptLocals* locals, double& result, unsigned int& opcodeOffset)
+bool Cmd_SetEmitterParticleMax_Execute(const ExtractParameter* params, const char* scriptData, TESObjectREFR* thisObject, TESObjectREFR* container, Script* script, ScriptLocals* locals, double& result, unsigned int& opcodeOffset)
 {
-    unsigned int value = 0;
-    if (!ExtractArgs(params, scriptData, &opcodeOffset, thisObject, container, script, locals, &value))
+    int value = 0;
+    if (!Script_ParseParameters(params, scriptData, &opcodeOffset, thisObject, container, script, locals, &value))
         return false;
-    if ((int)value < 0 || (int)value > 0xffff)
+    if (value < 0 || value > 0xffff)
         return false;
-    NiPSysEmitterCtlr_SetParticlesLimit((short)value);
+    NiPSysEmitterCtlr_SetParticlesLimit(static_cast<unsigned short>(value));
     return true;
 }
 
