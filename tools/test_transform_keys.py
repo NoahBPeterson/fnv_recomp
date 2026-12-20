@@ -403,9 +403,17 @@ PARTS.update({
 
 
 def bodies():
+    tread = ANIM + 'bsmultitargettreadtransfcontroller.cpp'
     # Include the native table declarations, not test aliases for PC addresses.
     declarations = [
         bool_data_bodies(),
+        # Exercise the controller's own implementation. The same TU also holds
+        # a module initializer and an unrelated NiControllerSequence operation.
+        section(tread, 'NiInterpolator* BSMultiTargetTreadTransfController::GetInterpolator('),
+        section(tread, 'const NiRTTI* BSMultiTargetTreadTransfController::GetRTTI(',
+                'unsigned short BSMultiTargetTreadTransfController::AddInterpolatorTarget('),
+        section(tread, 'void BSMultiTargetTreadTransfController::LoadBinary(',
+                'void BSMultiTargetTreadTransfController::Update('),
         section('src/fallout_shared/animation.cpp', 'NiObject* __cdecl NiObject_DynamicCast('),
         section('src/bscore/bssimplearray.h', 'NiAVObject* NiNode::GetAt('),
         section('src/staging/blk_004e0000_od.cpp', 'template <class Controller>\nstatic void RemoveControlledSubtree('),
@@ -417,14 +425,11 @@ def bodies():
             'src/staging/blk_004e0000_od.cpp': (
                 'void NiMultiTargetTransformController::RemoveNodeRecurse(',
                 'void BSMultiTargetTreadTransfController::RemoveNodeRecurse('),
-            ANIM + 'bsmultitargettreadtransfcontroller.cpp': (
-                'const NiRTTI* BSMultiTargetTreadTransfController::GetRTTI(',
-                'NiInterpolator* BSMultiTargetTreadTransfController::GetInterpolator(',
-                'void BSMultiTargetTreadTransfController::SetInterpolatorTarget(',
-                'void BSMultiTargetTreadTransfController::SetTargetEntry(',
-                'unsigned short BSMultiTargetTreadTransfController::FindTarget(',
-                'unsigned short BSMultiTargetTreadTransfController::AddInterpolatorTarget('),
+            'src/staging/blk_00a20000_o2.cpp': ('NiObject* __cdecl BSMultiTargetTreadTransfController::CreateObject(',),
+            ANIM + 'nitransformcontroller_o2_variant.cpp': (
+                'BSMultiTargetTreadTransfController::BSMultiTargetTreadTransfController(unsigned short',),
             SINGLE: (
+                'unsigned short BSMultiTargetTreadTransfController::GetTargetCount(',
                 'void BSMultiTargetTreadTransfController::SaveBinary(',
                 'bool BSMultiTargetTreadTransfController::RegisterStreamables(',
                 'bool BSMultiTargetTreadTransfController::IsEqual('),
@@ -536,8 +541,6 @@ def bodies():
         section('src/staging/blk_00a40000_o2.cpp', 'BSBlendTreadTransfInterpolator::~BSBlendTreadTransfInterpolator()', end=';'),
         section('src/staging/blk_00a40000_o2.cpp', 'NiObject* __cdecl BSBlendTreadTransfInterpolator::CreateObject('),
         section(ANIM + 'bsblendtreadtransfinterpolator.cpp', 'const NiRTTI BSBlendTreadTransfInterpolator::ms_RTTI(', end=';'),
-        section(ANIM + 'bsmultitargettreadtransfcontroller_ehsc_noehsc_variant.cpp',
-                'void BSMultiTargetTreadTransfController::AllocateStorage('),
         selected_bodies(ROOT, {ANIM + 'bsblendtreadtransfinterpolator.cpp': (
             'const NiRTTI* BSBlendTreadTransfInterpolator::GetRTTI(',
             'NiObject* BSBlendTreadTransfInterpolator::MakeClone(',
@@ -637,6 +640,7 @@ def run(headers, optimize=False, ni_libs=None):
             prepare_selected_tree(ROOT, headers, [DATA, INTERP, BLEND_BASE, CTRL, TIME,
                                                   ANIM + 'nimorphdata.cpp', ANIM + 'nimorphdata_noehsc_variant.cpp',
                                                   ANIM + 'bsmultitargettreadtransfcontroller.cpp',
+                                                  ANIM + 'bsmultitargettreadtransfcontroller_ehsc_noehsc_variant.cpp',
                                                   ANIM + 'bsblendtreadtransfinterpolator.cpp',
                                                   ANIM + 'nimultitargettransformcontroller.cpp',
                                                   ANIM + 'nimultitargettransformcontroller_noehsc_variant.cpp',
@@ -662,6 +666,7 @@ def run(headers, optimize=False, ni_libs=None):
             str(ROOT / 'src/bscore/bsspinlock_h_unit.cpp'),
             *(str(headers.resolve() / ANIM / file)
               for file in ('nimorphdata.cpp', 'nimorphdata_noehsc_variant.cpp',
+                           'bsmultitargettreadtransfcontroller_ehsc_noehsc_variant.cpp',
                            'nimultitargettransformcontroller.cpp', 'nimultitargettransformcontroller_noehsc_variant.cpp')),
             *(str(support / (name + '.cpp')) for name in (
                 'fnv_native_scene_stream', 'fnv_native_packed_collision',

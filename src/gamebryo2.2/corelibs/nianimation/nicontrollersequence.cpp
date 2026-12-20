@@ -15,6 +15,8 @@
 #include "../../../../include/NiNode.h"
 #include "../../../../include/NiMultiTargetTransformController.h"
 #include "../../../../include/BSMultiTargetTreadTransfController.h"
+#include "../../../../include/BSBlendTreadTransfInterpolator.h"
+#include "../../../../include/NiControllerManager.h"
 
 inline NiFixedString& NiFixedString::operator=(const NiFixedString& other)
 {
@@ -1996,54 +1998,13 @@ struct Rtti31910
     Rtti31910* parent;
 };
 struct Node31910;
-struct Blend31910
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    unsigned char flags;
-};
-struct BlendTransform31910
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    unsigned char flags;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-};
-struct MorphItem31910
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3c;
-    const char* name;
-};
+using TreadLink31910 = BSMultiTargetTreadTransfController::TargetLink;
 struct Morph31910
 {
     int unk00;
     int unk04;
     int unk08;
-    MorphItem31910* items;
+    TreadLink31910* items;
     unsigned int count;
 };
 struct Node31910
@@ -2106,57 +2067,6 @@ struct Node31910
 
     unsigned int FUN_00dbbc10();
 };
-struct NiSingleInterpControllerBase : Node31910
-{
-    NiSingleInterpControllerBase();
-};
-struct MorphController31910 : NiSingleInterpControllerBase
-{
-    BlendTransform31910* blends;
-    Node31910** targets;
-    unsigned short count;
-    unsigned short unk3e;
-    MorphController31910* FUN_00a36070(unsigned short, unsigned short);
-};
-struct Owner31910
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    Node31910* root;
-    Node31910* controller;
-    int unk34;
-    int unk38;
-    int unk3c;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4c;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5c;
-    int unk60;
-    int unk64;
-    unsigned char skipAccum;
-};
-struct Entry31910
-{
-    Morph31910* interpolator;
-    Node31910* controller;
-    Blend31910* blend;
-    unsigned char index;
-    unsigned char priority;
-    unsigned short unk0e;
-};
 
 extern Rtti31910 NiDefaultAVObjectPalette_ms_RTTI;
 extern unsigned int DAT_011f36c8, DAT_011f36d0;
@@ -2178,51 +2088,6 @@ static bool IsKind31910(Node31910* node, Rtti31910* type)
     }
     return false;
 }
-static void Retain31910(Node31910* p)
-{
-    if (p)
-        InterlockedIncrement(&p->refCount);
-}
-static void Release31910(Node31910* p)
-{
-    if (p && !InterlockedDecrement(&p->refCount))
-        p->V01();
-}
-struct ControllerPtr31910
-{
-    MorphController31910* p;
-    ControllerPtr31910(MorphController31910* v) : p(v)
-    {
-        Retain31910(p);
-    }
-    operator MorphController31910*() const
-    {
-        return p;
-    }
-    MorphController31910* operator->() const
-    {
-        return p;
-    }
-    ControllerPtr31910& operator=(MorphController31910* v)
-    {
-        if (p != v)
-        {
-            Release31910(p);
-            p = v;
-            Retain31910(p);
-        }
-        return *this;
-    }
-};
-static void Assign31910(Node31910*& dst, Node31910* src)
-{
-    if (dst != src)
-    {
-        Release31910(dst);
-        dst = src;
-        Retain31910(src);
-    }
-}
 static const char* MorphType31910()
 {
     if (!(DAT_011f36c8 & 1))
@@ -2240,27 +2105,24 @@ static const char* MorphType31910()
 // pdb locals: bAddedController, bresize, spCtlr, uslinkCount, uitreadBlendIntrpIdx, sptreadCtlr, ustreadInterpCount, ui, pkID, ptreadIntrp, usTransformInterpCount, pobjPallette, pkItem, pkTransCtlr, pkAVObj, usIndex, pinfo
 bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiAVObject* pkObjectPalette, int aiTransformControllerCount)
 {
-    Node31910* target = (Node31910*)pkRoot;
     Node31910* root = (Node31910*)pkObjectPalette;
-    bool spMorphController;
-    spMorphController = false;
-    auto* ctrl = reinterpret_cast<NiMultiTargetTransformController*>(
-        pkRoot->GetController(&NiControllerTypes::MultiTargetTransform));
-    Retain31910((Node31910*)ctrl);
-    auto* pMorphCtrl = reinterpret_cast<MorphController31910*>(
-        pkRoot->GetController(&NiControllerTypes::MultiTargetTread));
-    Retain31910(pMorphCtrl);
+    bool added = false;
+    NiPointer<NiMultiTargetTransformController> ctrl(static_cast<NiMultiTargetTransformController*>(
+        pkRoot->GetController(&NiControllerTypes::MultiTargetTransform)));
+    NiPointer<BSMultiTargetTreadTransfController> tread(static_cast<BSMultiTargetTreadTransfController*>(
+        pkRoot->GetController(&NiControllerTypes::MultiTargetTread)));
     unsigned short uiMorphEntries = 0, usMorphTargetCount = 0;
     for (unsigned int i = 0; i < m_uiNumControlledBlocks; i++)
     {
         TagItem& v = ((TagItem*)m_pkIDTags)[i];
         if (v.third != (const char*)DAT_0109b220 && MorphType31910() == v.third)
         {
-            usMorphTargetCount += (unsigned short)((Entry31910*)m_pInterpArray)[i].interpolator->count;
+            usMorphTargetCount += static_cast<unsigned short>(
+                reinterpret_cast<Morph31910*>(m_pInterpArray[i].m_spControllerInterpolator.m_pObject)->count);
             ++uiMorphEntries;
         }
     }
-    if (!ctrl || (!pMorphCtrl && uiMorphEntries))
+    if (!ctrl.m_pObject || (!tread.m_pObject && uiMorphEntries))
     {
         unsigned short usExistingTargets = 0;
         Node31910* morphIndex = 0;
@@ -2279,50 +2141,29 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
                     usExistingTargets++;
             }
         if (!usExistingTargets && !uiMorphEntries)
-        {
-            Release31910(pMorphCtrl);
-            Release31910((Node31910*)ctrl);
             return false;
-        }
-        if (usExistingTargets && !ctrl)
+
+        // Retain the attached controller before moving its link to the manager.
+        auto attach = [&](NiInterpController* controller) {
+            controller->SetTarget(pkRoot);
+            controller->m_uiObjectFlags |= 0x20;
+            added = true;
+            if (pkRoot == m_pkOwnerManager->m_pkTarget)
+            {
+                pkRoot->RemoveController(controller);
+                controller->m_spNext = m_pkOwnerManager->m_spNext.m_pObject;
+                m_pkOwnerManager->m_spNext = controller;
+            }
+        };
+        if (usExistingTargets && !ctrl.m_pObject)
         {
-            void* storage = NiMemObject::operator new(sizeof(NiMultiTargetTransformController));
-            if (storage)
-            {
-                ctrl = new (storage) NiMultiTargetTransformController(usExistingTargets);
-                Retain31910((Node31910*)ctrl);
-            }
-            ctrl->SetTarget((NiObjectNET*)target);
-            ctrl->m_uiObjectFlags |= 0x20;
-            spMorphController = true;
-            if (target == ((Owner31910*)m_pkOwnerManager)->root)
-            {
-                pkRoot->RemoveController(reinterpret_cast<NiTimeController*>(ctrl));
-                Assign31910((Node31910*&)ctrl->m_spNext.m_pObject, ((Owner31910*)m_pkOwnerManager)->controller);
-                Assign31910(((Owner31910*)m_pkOwnerManager)->controller, (Node31910*)ctrl);
-            }
+            ctrl = new NiMultiTargetTransformController(usExistingTargets);
+            attach(ctrl.m_pObject);
         }
-        if (uiMorphEntries && !pMorphCtrl)
+        if (uiMorphEntries && !tread.m_pObject)
         {
-            MorphController31910* tag = (MorphController31910*)NiMemObject::operator new(0x44);
-            if (tag)
-            {
-                tag = tag->FUN_00a36070(uiMorphEntries, usMorphTargetCount);
-                if (tag)
-                {
-                    pMorphCtrl = tag;
-                    Retain31910(pMorphCtrl);
-                }
-            }
-            pMorphCtrl->SetTarget(target);
-            pMorphCtrl->flags08 |= 0x20;
-            spMorphController = true;
-            if (target == ((Owner31910*)m_pkOwnerManager)->root)
-            {
-                pkRoot->RemoveController(reinterpret_cast<NiTimeController*>(pMorphCtrl));
-                Assign31910((Node31910*&)pMorphCtrl->flags30, ((Owner31910*)m_pkOwnerManager)->controller);
-                Assign31910(((Owner31910*)m_pkOwnerManager)->controller, pMorphCtrl);
-            }
+            tread = new BSMultiTargetTreadTransfController(uiMorphEntries, usMorphTargetCount);
+            attach(tread.m_pObject);
         }
     }
     int idx = 0;
@@ -2334,52 +2175,51 @@ bool NiControllerSequence::ResolveTransformInterpolators(NiAVObject* pkRoot, NiA
     }
     for (unsigned int i = 0; i < m_uiNumControlledBlocks; i++)
     {
-        Entry31910& entry = ((Entry31910*)m_pInterpArray)[i];
+        auto& entry = m_pInterpArray[i];
         TagItem& v = ((TagItem*)m_pkIDTags)[i];
         if (v.third != (const char*)DAT_0109b220 && v.third && v.third[2] == 'T' && v.third[7] == 'f')
         {
             Node31910* spTransformController = root->FindObject(&v);
-            if (!spTransformController || ((*(Node31910**)&m_pkAccumulationRoot) == spTransformController && ((Owner31910*)m_pkOwnerManager)->skipAccum))
+            if (!spTransformController || (m_pkAccumulationRoot == reinterpret_cast<NiAVObject*>(spTransformController) && m_pkOwnerManager->m_bCumulative))
                 continue;
             auto* transformOwner = reinterpret_cast<NiAVObject*>(spTransformController);
-            auto* z = reinterpret_cast<Node31910*>(transformOwner->GetController(&NiControllerTypes::Transform));
-            unsigned short s = ctrl->FindTarget(transformOwner);
+            auto* previous = transformOwner->GetController(&NiControllerTypes::Transform);
+            auto* transform = ctrl.m_pObject;
+            unsigned short s = transform->FindTarget(transformOwner);
             if (s == NiInterpController::INVALID_INDEX)
             {
-                s = ctrl->FindTarget(nullptr);
+                s = transform->FindTarget(nullptr);
                 if (s == NiInterpController::INVALID_INDEX)
                     continue;
             }
-            ctrl->SetInterpolatorTarget(s, transformOwner);
+            transform->SetInterpolatorTarget(s, transformOwner);
             if (spTransformController->name != DAT_011f36cc)
-                transformOwner->RemoveController(reinterpret_cast<NiTimeController*>(z));
-            Assign31910(entry.controller, (Node31910*)ctrl);
-            entry.blend = (Blend31910*)&ctrl->m_pkBlendInterpolators[s];
-            entry.blend->flags |= 1;
+                transformOwner->RemoveController(previous);
+            entry.m_spInterpController = transform;
+            entry.m_pkBlendInterpolator = &transform->m_pkBlendInterpolators[s];
+            entry.m_pkBlendInterpolator->m_uFlags |= 1;
         }
         else if (v.third != (const char*)DAT_0109b220 && MorphType31910() == v.third)
         {
-            auto* tread = reinterpret_cast<BSMultiTargetTreadTransfController*>(pMorphCtrl);
-            Morph31910* interp = entry.interpolator;
+            auto* controller = tread.m_pObject;
+            auto* interp = reinterpret_cast<Morph31910*>(entry.m_spControllerInterpolator.m_pObject);
             for (unsigned int j = 0; j < interp->count; j++)
             {
-                MorphItem31910* item = &interp->items[j];
+                TreadLink31910* item = &interp->items[j];
                 auto* object = reinterpret_cast<NiAVObject*>(root->FindObject(&item->name));
-                const unsigned short slot = tread->FindTarget(object);
+                const unsigned short slot = controller->FindTarget(object);
                 if (slot == NiInterpController::INVALID_INDEX)
-                    tread->AddInterpolatorTarget(object, idx, item);
+                    controller->AddInterpolatorTarget(object, idx, item);
                 else
-                    tread->SetTargetEntry(slot, object, idx, item);
+                    controller->SetTargetEntry(slot, object, idx, item);
             }
-            Assign31910(entry.controller, pMorphCtrl);
-            entry.blend = reinterpret_cast<Blend31910*>(tread->BSMultiTargetTreadTransfController::GetInterpolator(idx));
-            entry.blend->flags |= 1;
+            entry.m_spInterpController = controller;
+            entry.m_pkBlendInterpolator = static_cast<NiBlendInterpolator*>(controller->BSMultiTargetTreadTransfController::GetInterpolator(idx));
+            entry.m_pkBlendInterpolator->m_uFlags |= 1;
             idx += 1;
         }
     }
-    Release31910(pMorphCtrl);
-    Release31910((Node31910*)ctrl);
-    return spMorphController;
+    return added;
 }
 
 struct TimedTextEntry

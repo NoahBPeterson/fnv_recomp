@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E369
+## Win32 checkpoint: E370
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 116,025 | **10,154** |
-| Full-game duplicate names | 617 | 586 | **31** |
-| Unresolved names in the six-level startup trace | 1,494 | 1,137 | **357** |
-| Separate modular check, with the expanded provider set (rechecked E369) | 8,057 | 4,061 | **3,996** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 116,007 | **10,172** |
+| Full-game duplicate names | 617 | 585 | **32** |
+| Unresolved names in the six-level startup trace | 1,494 | 1,136 | **358** |
+| Separate modular check, with the expanded provider set (rechecked E370) | 8,057 | 4,061 | **3,996** |
 
-Compared with E368 (f07a6374), the strict link cleared 15 unresolved names and 0 duplicates. The six-level trace cleared 1 startup name. No new errors in any set. The modular count is a separate check.
+Compared with E369 (5e8c2501), the strict link cleared 18 unresolved names and 1 duplicate. The six-level trace cleared 1 startup name. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,629 unresolved names, 11 duplicates and 44 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,612, 8 and 71 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,647 unresolved names, 12 duplicates and 45 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,630, 9 and 72 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E370: Rechecked 93 unchanged library hashes. The 82-provider Gamebryo link remains clean. With the eight Bethesda libraries and then the three additional support libraries, the unresolved sets remain 4,267 and 4,061 respectively, no duplicates or set changes. Animation controller units are measured in the strict game link, not these archive sets.
 
 E369: Reprobed 82/90/93 in int369v/modreprobe with stable input hashes: 0/4,267/4,061 unresolved names and zero duplicate definitions, unchanged from E368. Tread changes measured by the strict link.
 
@@ -411,6 +413,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E370: Restored the 0x44 BSMultiTargetTreadTransfController and 0x44 target records. PC 00A359D0/00A35A10 construct empty controllers; the count constructor owns blend arrays and per-link slots, not scene nodes or interpolation records. One allocator variant, 58 COFF dispatch slots, typed sequence assignment and 38 verified typed factory registrations (including slot 68). The initial strict run added two NiPointer operator requests; using the retained pointers directly removed both. The final 12-file Win32 rebuild passed 6,925 callback relocation and 71 loader slot checks. Both /Od and /O2 isolated transform tests passed clone, 2 blends with 5 targets, differing lookup bounds, manager-controlled quarter-phase movement, flag filtering, untouched scale and release of owned storage. The controller test selects production methods, excluding the unrelated sequence-removal code in the same unit. No game playback tested.
 - E369: Restored BSBlendTreadTransfInterpolator construction, registration at slot 67, clone, typed blend array and quaternion normalization. PC A36890 default state delegates to the matching false/zero/empty constructor; A42FF0 copies current progress after the parent. 01097904 is no longer a retail address dependency. COFF slot checks (including update 35, transform capability 46 and accepted inputs 57) and one FB4DC0 type initializer checked. The 71-slot registration test now checks 37 typed registrations including 43 and 67; 6,925 track relocations passed. Win32 /Od and /O2 transform tests covered factory, empty update, clone, invalid managed time, phase wrap boundaries, and 2 blends with 5 targets. The fixture frees its arrays itself pending the controller lifetime change; no animated playback claimed.
 - E368: Reconnected Animation::RemoveObject (0049BD90, root at +8) to the 004F05C0 controller walk, replacing the empty shell. PC 004F0640 and 004F06D0 remove the first match at each visited node. Ordinary targets are an array of pointers; tread slots keep the blend index and link when a target is cleared. A35910 compares the whole pointer. The sequence caller now shares the typed target operations at A31EFE/A31F1A/A31F2F/A31F87. Win32 transform tests passed /Od and /O2: controller chain, dense nested nodes, duplicate targets, outside node, borrowed refs, flag isolation, full and reused slots. The fixture supplies the not-yet-connected tread virtuals as fail-fast test methods only, not a complete tread update or a game launch. COFF providers checked, 6,925 CRT relocations passed.
 - E367: Restored the typed NiMultiTargetTransformController factory, lifetime, clone and virtual slots from PC 01096444. The sequence allocates the actual controller; its blend array and pointer table are owned but the target objects are borrowed. A2FFE0 creates a pose for the indexed target, not the root. The genuine PC empty setters remain separate from blend dispatch. Win32 viewer and transform tests exercised the production controller, including zero/four-target stream reads, remapping, pose selection, comparison and cleanup; the transform suite also passed optimized. The strict build no longer asks for either raw table name or the three placeholder factory/lifetime helpers.
@@ -1445,6 +1448,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int367s/strict-x86 (10 rebuilt) | 116,053 | 586 | 1,138 | Strict -5/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,601/-11/-43. LNK1120 remains. |
 | int368s/strict-x86 (15 rebuilt) | 116,040 | 586 | 1,138 | Strict -13/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,614/-11/-43. LNK1120 remains. |
 | int369s/strict-x86 (14 rebuilt) | 116,025 | 586 | 1,137 | Strict -15/+0 names, -0/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,629/-11/-44. LNK1120 remains. |
+| int370s/strict-x86 (12 rebuilt) | 116,007 | 585 | 1,136 | Strict -18/+0 names, -1/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,647/-12/-45. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1565,7 +1569,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Restore the concrete BSMultiTargetTreadTransfController constructor, ownership, update, factory and sequence caller. Check differing blend/target counts and borrowed link lifetime.
+- Next: Trace the separate BSTreadTransfInterpolator child, loader, phase deltas and stream records. Resolve the two sequence-removal cleanup names separately.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

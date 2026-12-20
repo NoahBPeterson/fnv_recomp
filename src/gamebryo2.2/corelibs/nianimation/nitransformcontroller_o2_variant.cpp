@@ -2,6 +2,7 @@
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "NiRefObject_inline.h"
 #include "../../../../include/NiControllerTypes.h"
+#include "../../../../include/BSMultiTargetTreadTransfController.h"
 #include "../../../../include/NiViewerStrings.h"
 #include "../../../../include/NiCloningProcess.h"
 #include "../../../../include/NiTransformController.h"
@@ -106,46 +107,11 @@ void NiSingleInterpController::CopyMemberData(NiSingleInterpController* dest, Cl
     }
 }
 
-extern int DAT_01096694;
-struct NiSingleInterpControllerBase
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0c;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1c;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2c;
-    int unk30;
-    NiSingleInterpControllerBase();
-};
-struct FUN_00a35a80_Obj
-{
-    void BSMultiTargetTreadTransfController_AllocateStorage(int usCount, int ausLinkCount);
-};
-struct FUN_00a36070 : NiSingleInterpControllerBase
-{
-    void* m_spControllerInterpolator;
-    unsigned short unk38;
-    int unk3c;
-    unsigned short unk40;
-    FUN_00a36070(int a1, int a2);
-};
 // @fnv 0x00a36070
-// This is the multi-target tread constructor, not the transform stream writer.
-FUN_00a36070::FUN_00a36070(int a1, int a2)
+BSMultiTargetTreadTransfController::BSMultiTargetTreadTransfController(unsigned short count, unsigned short links)
+    : BSMultiTargetTreadTransfController()
 {
-    m_spControllerInterpolator = 0;
-    unk38 = 0;
-    unk3c = 0;
-    *(int**)this = &DAT_01096694;
-    unk40 = 0;
-    ((FUN_00a35a80_Obj*)this)->BSMultiTargetTreadTransfController_AllocateStorage(a1, a2);
+    AllocateStorage(count, links);
 }
 
 // @fnv 0x00a364b0

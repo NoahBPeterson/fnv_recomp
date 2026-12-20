@@ -244,10 +244,9 @@ bool BSMultiTargetTreadTransfController::IsEqual(NiObject* object) const
 
 // @fnv 0x00a35890
 // src: XBOX_PDB 0x00a35890
-unsigned short __fastcall BSMultiTargetTreadTransfController_GetInterpolatorCount(const BSMultiTargetTreadTransfController* controller)
+unsigned short BSMultiTargetTreadTransfController::GetTargetCount() const
 {
-    // The shared header does not yet name the target count following entries.
-    return *reinterpret_cast<const unsigned short*>(reinterpret_cast<const unsigned char*>(controller) + 0x38);
+    return blendCount;
 }
 
 // @fnv 0x00a35860

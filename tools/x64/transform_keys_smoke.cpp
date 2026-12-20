@@ -1167,17 +1167,7 @@ void CheckControllerRecord(unsigned version, bool present)
     }
 }
 
-// Only target storage and dispatch are under test here. The PC tread
-// controller's remaining virtuals must not be reached in this fixture.
-struct TreadRemovalFixture final : BSMultiTargetTreadTransfController
-{
-    unsigned short GetTargetCount() const override { std::abort(); }
-    const char* GetTargetName(unsigned short) const override { std::abort(); }
-    unsigned short GetTargetIndex(const NiFixedString&) const override { std::abort(); }
-    unsigned short GetTargetIndex(const char*) const override { std::abort(); }
-    void SetInterpolator(NiInterpolator*, unsigned short) override { std::abort(); }
-    void SetActiveTimeRange(float, float) override { std::abort(); }
-};
+using TreadController = BSMultiTargetTreadTransfController;
 
 void CheckTreadBlend()
 {
@@ -1218,8 +1208,7 @@ void CheckTreadBlend()
         assert(blend.fCurrLerp == (phase > 1.f ? .25f : (phase < 0.f ? .875f : phase)));
     }
 
-    TreadRemovalFixture controller;
-    controller.AllocateStorage(2, 5);
+    TreadController controller(2, 5);
     assert(controller.blendCount == 2 && controller.targetCount == 5);
     for (unsigned short i = 0; i < 2; ++i)
     {
@@ -1227,14 +1216,58 @@ void CheckTreadBlend()
         assert(controller.GetInterpolator(i) == entry && entry->GetRefCount() == 1);
         assert(entry->GetRTTI() == &Blend::ms_RTTI && entry->fCurrLerp == 0.f);
     }
-    delete[] controller.entries;
     for (unsigned short i = 0; i < 5; ++i)
     {
         auto* record = controller.targets[i];
         assert(record && !record->blendIndex && !record->link && !record->target);
-        delete record;
     }
-    _NiFree_00aa10f0(controller.targets);
+    TestContext copied;
+    NiPointer<NiObject> clone(controller.MakeClone(copied));
+    const auto* empty = static_cast<const TreadController*>(clone.m_pObject);
+    assert(empty->GetRTTI() == &NiControllerTypes::MultiTargetTread);
+    assert(!empty->entries && !empty->targets && !empty->blendCount && !empty->targetCount);
+}
+
+void CheckTreadUpdate()
+{
+    NiAVObject active, skipped, other;
+    TreadController::TargetLink link{};
+    link.start.m_kTranslate = 1.f;
+    link.start.y = -8.f;
+    link.start.z = 4.f;
+    link.end.m_kTranslate = 9.f;
+    link.end.y = 4.f;
+    link.end.z = -4.f;
+    link.start.m_kRotate = link.end.m_kRotate = 1.f;
+    link.start.qy = link.start.qz = link.start.qw = 0.f;
+    link.end.qy = link.end.qz = link.end.qw = 0.f;
+
+    TreadController controller(2, 4);
+    controller.SetTargetEntry(0, &active, 0, &link);
+    controller.SetTargetEntry(1, &skipped, 0, &link);
+    controller.SetTargetEntry(2, &other, 1, &link);
+    active.m_uFlags |= 2;
+    other.m_uFlags |= 2;
+    skipped.m_uFlags &= ~2u;
+    active.m_kLocal.m_fScale = 6.f;
+    active.m_kLocal.m_Translate.x = skipped.m_kLocal.m_Translate.x = other.m_kLocal.m_Translate.x = 99.f;
+    auto& blend = controller.entries[0];
+    // Manager-controlled children with no evaluation times contribute no phase delta.
+    blend.m_uFlags |= 1;
+    blend.fCurrLerp = .25f;
+    assert(blend.AddInterpolatorItem(new Track(nullptr), 1.f, 0, 1.f) == 0);
+    assert(blend.AddInterpolatorItem(new Track(nullptr), 1.f, 0, 1.f) == 1);
+    NiUpdateData update(5.f);
+    controller.m_uiObjectFlags &= ~NiTimeController::ACTIVE_MASK;
+    controller.Update(update);
+    assert(active.m_kLocal.m_Translate.x == 99.f && blend.m_fLastTime != 5.f);
+    controller.m_uiObjectFlags |= NiTimeController::ACTIVE_MASK;
+    controller.Update(update);
+    assert(blend.m_fLastTime == 5.f && blend.fCurrLerp == .25f);
+    const auto& local = active.m_kLocal;
+    assert(local.m_Translate.x == 3.f && local.m_Translate.y == -5.f && local.m_Translate.z == 2.f);
+    assert(local.m_Rotate.m_pEntry[0][0] == 1.f && local.m_Rotate.m_pEntry[2][2] == 1.f);
+    assert(local.m_fScale == 6.f && skipped.m_kLocal.m_Translate.x == 99.f && other.m_kLocal.m_Translate.x == 99.f);
 }
 
 void CheckTargetRemoval()
@@ -1245,17 +1278,18 @@ void CheckTargetRemoval()
     child->AttachChildInAvailableSlot(leaf.m_pObject, true);
     const unsigned refs = leaf->GetRefCount();
     NiPointer<NiMultiTargetTransformController> ordinary(new NiMultiTargetTransformController(5));
-    NiPointer<TreadRemovalFixture> tread(new TreadRemovalFixture);
-    TreadRemovalFixture::TargetSlot slots[5]{};
-    TreadRemovalFixture::TargetSlot* targets[5]{};
-    tread->entries = nullptr;
-    tread->blendCount = 2;
-    tread->targets = targets;
-    tread->targetCount = 5;
-    for (unsigned short i = 0; i < 5; ++i)
-        targets[i] = slots + i;
-
-    int links[5]{};
+    TreadController::TargetLink links[5]{};
+    NiPointer<NiObject> owner(TreadController::CreateObject());
+    auto* tread = static_cast<TreadController*>(owner.m_pObject);
+    assert(!tread->entries && !tread->targets && !tread->blendCount && !tread->targetCount);
+    tread->AllocateStorage(2, 5);
+    NiInterpController& dispatch = *tread;
+    assert(dispatch.GetTargetCount() == 2);
+    assert(dispatch.GetBlendInterpolator(1, true, true, 0.f, 3) == &tread->entries[1]);
+    assert(!dispatch.GetInterpolatorAtIndex(1));
+    dispatch.SetInterpolator(nullptr, 1);
+    dispatch.SetInterpolatorForTarget(nullptr, 1);
+    assert(dispatch.GetInterpolator(1) == &tread->entries[1]);
     NiAVObject* nodes[]{parent.m_pObject, child.m_pObject, leaf.m_pObject, outside.m_pObject, leaf.m_pObject};
     leaf->m_uFlags = 0x1021u;
     for (unsigned short i = 0; i < 5; ++i)
@@ -1267,7 +1301,17 @@ void CheckTargetRemoval()
     assert(tread->AddInterpolatorTarget(root.m_pObject, 1, nullptr) == NiInterpController::INVALID_INDEX);
     assert(ordinary->FindTarget(root.m_pObject) == NiInterpController::INVALID_INDEX);
     assert(tread->FindTarget(root.m_pObject) == NiInterpController::INVALID_INDEX);
-    ordinary->m_spNext = tread.m_pObject;
+    NiFixedString leafName("TreadLeaf"), outsideName("TreadOutside");
+    leaf->SetName(leafName);
+    outside->SetName(outsideName);
+    assert(dispatch.GetTargetName(2) == leafName.m_kHandle);
+    // Earlier nodes need names as well: the PC comparison skips null targets, not unnamed targets.
+    parent->SetName(NiFixedString("Parent"));
+    child->SetName(NiFixedString("Child"));
+    assert(dispatch.GetTargetIndex("TreadLeaf") == 2);
+    assert(dispatch.GetTargetIndex(leafName) == NiInterpController::INVALID_INDEX);
+    assert(dispatch.GetTargetIndex(static_cast<const char*>(nullptr)) == NiInterpController::INVALID_INDEX);
+    ordinary->m_spNext = tread;
     root->m_spControllers = ordinary.m_pObject;
     root->RemoveControlledTargets(parent.m_pObject);
     root->m_spControllers = nullptr;
@@ -1276,13 +1320,15 @@ void CheckTargetRemoval()
     {
         NiAVObject* expected = i < 3 ? nullptr : nodes[i];
         assert(ordinary->m_ppTargetObjects[i] == expected);
-        assert(slots[i].target == expected && slots[i].blendIndex == i % 2 && slots[i].link == &links[i]);
+        assert(tread->targets[i]->target == expected && tread->targets[i]->blendIndex == i % 2 && tread->targets[i]->link == &links[i]);
     }
     assert(ordinary->FindTarget(leaf.m_pObject) == 4 && tread->FindTarget(leaf.m_pObject) == 4);
     assert(ordinary->FindTarget(nullptr) == 0 && tread->FindTarget(nullptr) == 0);
     assert(tread->AddInterpolatorTarget(child.m_pObject, 1, &links[3]) == 0);
     tread->SetTargetEntry(0, leaf.m_pObject, 0, &links[4]);
-    assert(slots[0].target == leaf.m_pObject && !slots[0].blendIndex && slots[0].link == &links[4]);
+    assert(tread->targets[0]->target == leaf.m_pObject && !tread->targets[0]->blendIndex && tread->targets[0]->link == &links[4]);
+    assert(dispatch.GetTargetIndex(leafName) == 0);
+    owner = static_cast<NiObject*>(nullptr);
     assert(leaf->GetRefCount() == refs && leaf->m_uFlags == 0x10a1u);
     leaf->SetSelectiveUpdateTransformsOverride(false);
     assert(leaf->m_uFlags == 0x1021u);
@@ -1839,7 +1885,8 @@ int main()
     CheckTransformLifecycle();
     CheckTransformController();
     CheckTreadBlend();
-    std::puts("Win32 tread blend: factory, type, empty update and clone progress passed");
+    CheckTreadUpdate();
+    std::puts("Win32 tread: factory, clone, phase, target filtering, pose and scale preservation passed");
     CheckTargetRemoval();
     std::puts("Win32 target removal: controller chain, nested nodes, first match, borrowed links and slot reuse passed");
     CheckMultiTargetController();

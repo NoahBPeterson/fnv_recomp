@@ -337,6 +337,7 @@ def check_registrations(arch, objects):
         59: ('NiUVController', ANIM + 'niuvcontroller.cpp'),
         60: ('NiUVData', bool_data_unit),
         67: ('BSBlendTreadTransfInterpolator', bool_data_unit),
+        68: ('BSMultiTargetTreadTransfController', 'src/staging/blk_00a20000_o2.cpp'),
         70: ('NiBoolData', bool_data_unit),  # NiVisData is the legacy name for this loader.
     }
     for index, (cls, unit) in typed.items():

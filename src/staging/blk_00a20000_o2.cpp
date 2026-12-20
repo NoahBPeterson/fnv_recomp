@@ -1,4 +1,5 @@
 #include "../../include/NiFloatKey.h"
+#include "../../include/BSMultiTargetTreadTransfController.h"
 #include "../../include/NiPositionCallbacks.h"
 #include "../../include/NiPayloadCallbacks.h"
 #include "../../include/NiTrackStorage.h"
@@ -3228,55 +3229,10 @@ void __cdecl NiTrackSampling::SaveBasicPosition(NiStream& stream, void* data, un
     }
 }
 
-namespace sa359d0 {
-
-extern "C" const char DAT_01096694[];
-
-struct ControllerBase {
-    const char* m_pVtbl;
-    int unk004;
-    int unk008;
-    int unk00c;
-    int unk010;
-    int unk014;
-    int unk018;
-    int unk01c;
-    int unk020;
-    int unk024;
-    int unk028;
-    int unk02c;
-    int unk30;
-
-    static void* operator new(unsigned int uiSize);
-    ControllerBase() throw();
-};
-
-struct Controller : ControllerBase {
-    int m_i34;
-    unsigned short m_us38;
-    int m_i3c;
-    unsigned short m_us40;
-
-    Controller()
-    {
-        m_pVtbl = DAT_01096694;
-        m_i34 = 0;
-        m_us38 = 0;
-        m_i3c = 0;
-        m_us40 = 0;
-    }
-};
-
-// Allocates and returns a new Controller object.
 // @fnv 0x00a359d0
-// src: XBOX_PDB 0x00a359d0
-// pdb: BSMultiTargetTreadTransfController::CreateObject | BSMultiTargetTreadTransfController.obj | retail, upstream name already matches, high
-// pdb locals: pkObject
-ControllerBase* BSMultiTargetTreadTransfController_CreateObject()
+NiObject* __cdecl BSMultiTargetTreadTransfController::CreateObject()
 {
-    return new Controller;
-}
-
+    return new BSMultiTargetTreadTransfController();
 }
 
 #include <math.h>
