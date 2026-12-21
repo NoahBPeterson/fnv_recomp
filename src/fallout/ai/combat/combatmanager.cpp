@@ -50,7 +50,6 @@ extern "C" void CombatController_UpdateLowMovement();
 // Their bindings are the original Actor/ActorCombatGroup methods, with this passed in ecx.
 extern "C" void Actor_FUN_009670f0();             // 0x009670f0
 extern "C" void ActorCombatGroup_RebuildDebugVisuals();    // 0x009878b0
-extern "C" void ActorCombatGroup_FUN_0097ef30();             // 0x0097ef30
 extern "C" void ActorCombatGroup_FUN_0098a2e0();              // 0x0098a2e0
 int __fastcall ActorCombatGroup_HasPlayerThreat(ActorCombatGroup*); // 0x009931a0
 extern "C" void ActorCombatGroup_FUN_00989880();        // 0x00989880
@@ -451,7 +450,7 @@ bool FUN_00992d90_shell::UpdateCombatMusic()
         ActorCombatGroup* pgroup = reinterpret_cast<NiTPrimitiveArray<ActorCombatGroup*>*>(this)->GetAt(i);
         if (pgroup)
         {
-            if (reinterpret_cast<bool (__thiscall*)(ActorCombatGroup*)>(&ActorCombatGroup_FUN_0097ef30)(pgroup) ||
+            if (pgroup->CombatGroup_IsSearching() ||
                 !pgroup->CombatGroup_GetTargetCount() ||
                 reinterpret_cast<bool (__thiscall*)(ActorCombatGroup*)>(&ActorCombatGroup_FUN_0098a2e0)(pgroup))
             {

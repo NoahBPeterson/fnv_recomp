@@ -44,6 +44,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 }
 #include "../../../../include/CombatProcedure.h"
 #include "../../../../include/CombatProcedureAttackMelee.h"
+#include "../../../../include/CombatController.h"
 #include "../../../../include/CombatTargetTimestamp.h"
 #include "../../../../include/PathingLocation.h"
 #include "../../../../include/MobileObject.h"
@@ -590,36 +591,44 @@ bool FUN_009d0590_shell::CombatMovementRestrictions_IsLocationSafe(TESObjectREFR
 }
 }  // namespace fnv_009d0590
 
+// 009CC283 supplies the controller and the restrictions record at procedure+0x64.
+// 009D0610 and 009CFF90 operate on the same active flag and direction index.
+struct State057
+{
+    bool active, initialized;
+    unsigned int directionIndex;
+    short mask;
+    bool left, right, forward, back;
+    NiPoint3 position;
+    int UpdateDirection(Actor* actor, unsigned direction);
+    bool CombatMovementRestrictions_IsLocationSafe(Actor*, const NiPoint3&);
+    void UpdateFlags(unsigned short, bool);
+};
+
 namespace fnv_009d0610 {
-struct TESAmmoInitCalls
-{
-    unsigned int GetFieldBC();
-};
 extern Setting g_011cee60;
-struct FUN_008d7f40_shell
-{
-    void __thiscall FUN_008d7f40(float);
-};
 struct FUN_009d0610_shell
 {
-    bool active;
-    unsigned int elapsed;
-    unsigned int __thiscall UpdateDirection(unsigned int, unsigned int);
-    void CombatMovementRestrictions_Update(TESAmmoInitCalls* apCombatController);
+    State057 state;
+    TimeoutTimer timer;
+    void CombatMovementRestrictions_Update(CombatController* controller);
 };
+static_assert(sizeof(void*) != 4 || (offsetof(State057, directionIndex) == 4 &&
+                                    offsetof(FUN_009d0610_shell, timer) == 0x1C),
+              "combat movement restrictions layout");
 // @fnv 0x009d0610
 // src: XBOX_PDB 0x009d0610
 // pdb: CombatMovementRestrictions::Update | CombatProcedureAttackMelee.obj | retail, upstream name already matches, high
 // pdb params: apCombatController
-void FUN_009d0610_shell::CombatMovementRestrictions_Update(TESAmmoInitCalls* apCombatController)
+void FUN_009d0610_shell::CombatMovementRestrictions_Update(CombatController* controller)
 {
-    if (((TimeoutTimer*)((char*)this + 0x1c))->CheckTimer() || elapsed > 0)
-        elapsed = UpdateDirection(apCombatController->GetFieldBC(), elapsed) + elapsed;
-    if (elapsed >= 4)
+    if (timer.CheckTimer() || state.directionIndex > 0)
+        state.directionIndex += state.UpdateDirection(controller->GetAttacker(), state.directionIndex);
+    if (state.directionIndex >= 4)
     {
-        active = false;
-        elapsed = 0;
-        ((FUN_008d7f40_shell*)((char*)this + 0x1c))->FUN_008d7f40(*g_011cee60.Float());
+        state.active = false;
+        state.directionIndex = 0;
+        timer.Start(*g_011cee60.Float());
     }
 }
 }  // namespace fnv_009d0610
@@ -1359,7 +1368,6 @@ struct Obj04
     bool GetModifierKey();
     void* GetCurrentCombatStyle();
     int CombatController_GetAttackSkill();
-    Mid1 CombatController_GetCombatState();
 };
 extern Setting DAT_011cea38;
 extern ActorMeleeCalls* DAT_011dea3c;
@@ -1462,7 +1470,8 @@ void This::CombatProcedureAttackMelee_MeleeDecision()
         n44 = 0.0f;
         n44 = CalculateWeightedValue((int)m_04->GetCurrentCombatStyle(), m_04->CombatController_GetAttackSkill(), r23->GetActorValueAsInteger(11), s33,
                                      GetCurrentWeapon((int)m_04) == 0, s5, t45->GetHasKnockedState(), r14);
-        if (m_04->CombatController_GetCombatState().GetHandle()->FUN_00435e00() > 5.0 && n44 != 0.0)
+        auto* combatState = reinterpret_cast<Mid1*>(reinterpret_cast<CombatController*>(m_04)->GetCombatState());
+        if (combatState->GetHandle()->FUN_00435e00() > 5.0 && n44 != 0.0)
             n44 += 100.0;
         if (!s44 && t45 != DAT_011dea3c)
             n44 += 100.0;
@@ -3337,17 +3346,6 @@ struct Control057
 };
 extern Setting DAT_011cf968;
 float __cdecl BSMIN(float, float);
-struct State057
-{
-    bool active, initialized;
-    int mode;
-    short mask;
-    bool left, right, forward, back;
-    NiPoint3 position;
-    int UpdateDirection(Actor* actor, unsigned direction);
-    bool CombatMovementRestrictions_IsLocationSafe(Actor*, const NiPoint3&);
-    void UpdateFlags(unsigned short, bool);
-};
 // Initializes direction flags from controls, updates position, and for the given direction tests a rotated offset point, storing the result via UpdateFlags.
 // @fnv 0x009cff90
 // pdb: CombatMovementRestrictions::CheckMovementRestrictions | CombatProcedureAttackMelee.obj | debug, object-file run extension, low
@@ -3455,14 +3453,6 @@ struct Proc9cc240
     void CombatState_SetLocationUnreachable(int);
     void SetNodeBlockAndTimestamp(P12_9cc240*);
 };
-struct Own9cc240
-{
-    Proc9cc240* CombatController_GetCombatState();
-};
-struct Sub64_9cc240
-{
-    void CombatMovementRestrictions_Update(Own9cc240*);
-};
 struct Sub48_9cc240
 {
     bool CombatTimer_IsSet();
@@ -3474,7 +3464,7 @@ P12_9cc240* CombatUtilities_GetTargetFiringLocation(P12_9cc240* r, Tgt9cc240* t,
 struct CPAM9cc240
 {
     int m0;
-    Own9cc240* m4;
+    CombatController* m4;
     int m8, mc;
     int m10;
     int m14;
@@ -3483,7 +3473,7 @@ struct CPAM9cc240
     char pad49[0x13];
     float m5c;
     int m60;
-    Sub64_9cc240 m64;
+    fnv_009d0610::FUN_009d0610_shell m64;
     Act9cc240* CombatProcedure_GetAttacker();
     Tgt9cc240* GetTarget_00996e00();
     void UpdateState();
@@ -3501,6 +3491,7 @@ struct CPAM9cc240
     void ClearLookAtTarget_00996ea0();
     void UpdateCombatState();
 };
+static_assert(sizeof(void*) != 4 || offsetof(CPAM9cc240, m64) == 0x64, "combat movement restrictions");
 // @fnv 0x009cc240
 // pdb: CombatProcedureAttackMelee::Update | CombatProcedureAttackMelee.obj | retail, string-set bridge, high
 // pdb locals: buseLookAtTarget, ptarget, pattacker, freach, fdistance, targetLoc
@@ -3530,8 +3521,8 @@ void CPAM9cc240::UpdateCombatState()
             }
             else if (m48.FUN_008d7f80())
             {
-                m4->CombatController_GetCombatState()->CombatState_SetLocationUnreachable(2);
-                m4->CombatController_GetCombatState()->SetNodeBlockAndTimestamp(idxTmp->TESObjectREFR_GetWorldLocation(&j));
+                reinterpret_cast<Proc9cc240*>(m4->GetCombatState())->CombatState_SetLocationUnreachable(2);
+                reinterpret_cast<Proc9cc240*>(m4->GetCombatState())->SetNodeBlockAndTimestamp(idxTmp->TESObjectREFR_GetWorldLocation(&j));
                 CombatProcedure_SetFailed("Could not reach target");
             }
         }
@@ -4928,16 +4919,12 @@ struct Targ : CombatAttackVT
     void* TESObjectREFR_GetWorldSpace();
     unsigned FUN_008d6f30();
 };
-struct Holder
-{
-    char* CombatController_GetCombatState();
-};
 unsigned char __cdecl CombatUtilities_CalculateLOS(Act*, Targ*, NiPoint3*, int, int, int);
 float __cdecl CombatUtilities_ComputeFaceTargetDistance(Act*, Targ*, float);
 struct C009ce5b0
 {
     int pad;
-    Holder* holder;
+    CombatController* holder;
     Act* CombatProcedure_GetAttacker();
     Targ* GetTarget_00996e00();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
@@ -4967,7 +4954,7 @@ void C009ce5b0::CombatProcedureAttackMelee_MoveToFaceTargetLocation(NiPoint3* ar
     else
     {
         float distance = 10.0f;
-        if ((unsigned char)GetByteAtOffset70(holder->CombatController_GetCombatState()))
+        if ((unsigned char)GetByteAtOffset70(reinterpret_cast<char*>(holder->GetCombatState())))
             distance = CombatUtilities_ComputeFaceTargetDistance(actor2, target, CombatProcedureAttackMelee_GetCurrentAttackReach());
         actor2->PathToLocation(&request, (void*)target->v07d(), target->FUN_008d6f30(), (unsigned)target->TESObjectREFR_GetWorldSpace(),
                              distance, 0);

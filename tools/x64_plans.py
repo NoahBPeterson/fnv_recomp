@@ -5,24 +5,6 @@ AI = 'src/fallout/ai/combat/'
 
 
 def port_plans(source, path):
-    if path == AI + 'combatworldstate.cpp':
-        source = source.replace('    void* FUN_0045cd60();\n    int CombatGroup_GetMemberGroupStrategyAssignment(Actor*);\n', '')
-        source = source.replace('''    State* stateB = apCombatController->CombatController_GetCombatState();
-    Actor* actor15 = apCombatController->GetFieldBC();
-    Actor* target9 = apCombatController->CombatController_GetTarget();''', '''    auto* controller = reinterpret_cast<::CombatController*>(apCombatController);
-    auto* stateB = reinterpret_cast<State*>(controller->combat);
-    auto* actor15 = controller->m_pkAttacker;
-    auto* target9 = controller->pTarget;''')
-        source = source.replace('Caster* local4 = apCombatController->FUN_004fb070();',
-                                'auto* local4 = reinterpret_cast<Caster*>(controller->m_pCombatData);')
-        source = source.replace('''    void* magicTarget3 = local4->FUN_0045cd60();
-    if (magicTarget3)
-        CombatWorldStateArray_SetValue(19, local4->CombatGroup_GetMemberGroupStrategyAssignment(actor15));''',
-                                '''    auto* group = reinterpret_cast<FnvCombat::GroupPrefix*>(controller->m_pCombatData);
-    if (group && group->strategy)
-        CombatWorldStateArray_SetValue(19, FnvCombat::Assignment(group, actor15));''')
-        source = source.replace('if (local4->CombatGroup_IsSearching())', 'if (local4 && local4->CombatGroup_IsSearching())')
-        return '#include "CombatController.h"\n#include "fnv_combat_strategy.h"\n' + source
     if path in (AI + 'combatgroup.cpp', AI + 'combatgroup_iso_variant.cpp'):
         # The second variant emits a copy of the lookup; neither member
         # addresses nor controller pointers fit in its signed int return type.

@@ -1,4 +1,4 @@
-#include "../../../../include/InterfaceManager.h"
+#include "../../../../include/CombatController.h"
 #include "../../../../include/Actor.h"
 #include "../../../../include/BaseFormComponent.h"
 #include "../../../../include/BGSLoadFormBuffer.h"
@@ -91,16 +91,12 @@ float __thiscall TESCombatStyle::GetRandomValue()
 CombatProcedureBeInCover::~CombatProcedureBeInCover()
 {}
 
-struct TESAmmoInitCalls
-{
-    Actor* GetFieldBC();
-};
 // @fnv 0x009d2570
 // pdb: CombatProcedureHideFromTarget::Shutdown | CombatProcedureHideFromTarget.obj | retail, vtable slot, high
 // pdb locals: pattacker
 void CombatProcedureBeInCover::StopAttackerAndEngageTarget()
 {
-    Actor* actor = (((TESAmmoInitCalls*)pCombatController))->GetFieldBC();
+    Actor* actor = pCombatController->GetAttacker();
     actor->StopMoving();
     ((CombatProcedureEngageTarget*)this)->ClearMoveMode();
     RunProcedure();
@@ -262,11 +258,6 @@ CombatProcedureBeInCover::CombatProcedureBeInCover(void* apCombatCoverLocation) 
     ((CoverTimer*)&TargetBlockedTimer)->CoverTimer::CoverTimer();
 }
 
-struct FUN_00586150_shell
-{
-    void* CombatController_GetCombatState();
-};
-
 struct FUN_0097fb60_shell
 {
     int GetFieldAtE8();
@@ -291,8 +282,7 @@ void CombatProcedureBeInCover::SaveGame(BGSSaveFormBuffer* apSaveGameBuffer)
     unsigned char flag;
 
     CombatProcedure::SaveGame(apSaveGameBuffer);
-    flag = ((FUN_0097fb60_shell*)((FUN_00586150_shell*)((void*)pCombatController))->CombatController_GetCombatState())->GetFieldAtE8() ==
-           (int)pCoverLocation;
+    flag = reinterpret_cast<FUN_0097fb60_shell*>(pCombatController->GetCombatState())->GetFieldAtE8() == (int)pCoverLocation;
     ((FUN_00865e50_shell*)apSaveGameBuffer)->FUN_00865e50(&eState, 4, 0);
     ((FUN_00865e50_shell*)apSaveGameBuffer)->FUN_00865e50(&flag, 1, 0);
     ((FUN_00865e50_shell*)apSaveGameBuffer)->FUN_00865e50(CurrentCoverPosition, 0xc, 0);
@@ -306,16 +296,13 @@ void CombatProcedureBeInCover::SaveGame(BGSSaveFormBuffer* apSaveGameBuffer)
     ((FUN_009a5eb0_shell*)&TargetBlockedTimer)->FUN_009a5eb0(apSaveGameBuffer);
 }
 
-class Tile;
-
-
 unsigned int __fastcall GetFieldValue(unsigned int* apData);
 struct FUN_009a5f20_Timer
 {
     char data[8];
     void FUN_009a5f20(BGSLoadFormBuffer* apLoadGameBuffer);
 };
-// Loads state, cover location, three 3-float vectors and six timers from the form buffer, resolving the cover location via the interface manager.
+// Restore the active or secondary cover location from the combat state.
 // @fnv 0x009d38f0
 // pdb: CombatProcedureBeInCover::LoadGame | CombatProcedureBeInCover.obj | retail, upstream name already matches, high
 // pdb params: apLoadGameBuffer
@@ -327,9 +314,9 @@ void CombatProcedureBeInCover::LoadGame(BGSLoadFormBuffer* apLoadGameBuffer)
     apLoadGameBuffer->LoadData(&eState, 4u);
     apLoadGameBuffer->LoadData(&bHasCover, 1u);
     if (bHasCover)
-        pCoverLocation = (void*)((FUN_0097fb60_shell*)(((InterfaceManager*)pCombatController))->CombatController_GetCombatState())->GetFieldAtE8();
+        pCoverLocation = (void*)reinterpret_cast<FUN_0097fb60_shell*>(pCombatController->GetCombatState())->GetFieldAtE8();
     else
-        pCoverLocation = (void*)GetFieldValue((unsigned int*)(((InterfaceManager*)pCombatController))->CombatController_GetCombatState());
+        pCoverLocation = (void*)GetFieldValue(reinterpret_cast<unsigned int*>(pCombatController->GetCombatState()));
     apLoadGameBuffer->LoadData(CurrentCoverPosition, 0xcu);
     apLoadGameBuffer->LoadData(CurrentFirePosition, 0xcu);
     apLoadGameBuffer->LoadData(LookAtPosition, 0xcu);
@@ -602,8 +589,6 @@ struct CoverGroup
 };
 struct CoverManager
 {
-    CoverState* CombatController_GetCombatState();
-    CoverGroup* GetGroup();
     bool CombatController_GetAttackerCanSneak();
     TESCombatStyle* GetCurrentCombatStyle();
 };
@@ -626,15 +611,15 @@ static const char kCoverLOS[] = "Target has LOS on Cover position";
 // pdb locals: pcombatGroup, ptarget, pcombatState, bledgeCover, bcoverInvalid, pattacker, breevaluatedCover, bcanSneak, bcoverSafe, targetVec, targetLoc, originalTargetLoc, request, fheight, flastAttackTimeStamp, fcurrentAmmoClipPercent, fdistToCoverSquared, attackerLoc
 void CombatProcedureBeInCover::UpdateCoverState()
 {
-    if (!(((CoverManager*)pCombatController))->CombatController_GetCombatState()->Validate(((CombatCoverPoint*)pCoverLocation)))
+    if (!reinterpret_cast<CoverState*>(pCombatController->GetCombatState())->Validate((CombatCoverPoint*)pCoverLocation))
     {
         ((CombatProcedureEngageTarget*)this)->Fail("Cover Location no longer exists");
         return;
     }
     CoverActor* actor_ = (CoverActor*)((CombatProcedureEngageTarget*)this)->CombatProcedure_GetAttacker();
     CoverActor* targetTmp = (CoverActor*)((CombatProcedureEngageTarget*)this)->GetTarget();
-    CoverState* combat7 = (((CoverManager*)pCombatController))->CombatController_GetCombatState();
-    CoverGroup* group7 = (((CoverManager*)pCombatController))->GetGroup();
+    auto* combat7 = reinterpret_cast<CoverState*>(pCombatController->GetCombatState());
+    auto* group7 = reinterpret_cast<CoverGroup*>(pCombatController->GetCombatGroup());
     bool evaluatedA = false;
     bool changedVal = false;
     bool canFire4 = ((CombatCoverPoint*)pCoverLocation)->CanFire();

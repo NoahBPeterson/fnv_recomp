@@ -7487,11 +7487,9 @@ FUN_00979070::FUN_00979070(void* a, void* b, void* c, NiPoint3 kPos, float f1, f
     m_spSolution.Reset(0);
 }
 
-struct MovePoint
+struct MovePoint : CombatDetectedLocation
 {
-    float x, y, z, w;
     double BGSWorldLocation_GetDistanceSquared(const MovePoint*);
-    void BGSWorldLocation_BGSWorldLocation();
 };
 struct MoveTarget
 {
@@ -7529,8 +7527,6 @@ struct MoveBrain
 struct MoveManager
 {
     MoveActor* CombatGroup_GetBestTarget(MoveActor*);
-    bool CombatGroup_IsSearching();
-    bool GetDetectedTargetLocation(MoveActor*, MovePoint*);
 };
 struct MoveTimer
 {
@@ -7775,7 +7771,7 @@ void CombatMove::CombatController_UpdateLow()
         }
         else if (!brain->IsElapsedTimeAtLeastSetting())
             next = 3;
-        else if (manager->CombatGroup_IsSearching())
+        else if (reinterpret_cast<ActorCombatGroup*>(manager)->CombatGroup_IsSearching())
             next = 4;
         if (next != state)
         {
@@ -7821,9 +7817,10 @@ void CombatMove::CombatController_UpdateLow()
                 next = 0;
                 MoveTarget goal;
                 goal.CombatLocation_CombatLocation();
-                MovePoint position7;
-                position7.BGSWorldLocation_BGSWorldLocation();
-                if (manager->GetDetectedTargetLocation(target, &position7) && brain->CombatState_CheckMovement_009a02a0(&position7, 1, 1))
+                MovePoint position7{};
+                if (reinterpret_cast<ActorCombatGroup*>(manager)->GetDetectedTargetLocation(
+                        reinterpret_cast<Actor*>(target), position7) &&
+                    brain->CombatState_CheckMovement_009a02a0(&position7, 1, 1))
                 {
                     MovePoint current3 = actor->TESObjectREFR_GetWorldLocation();
                     if (current3.BGSWorldLocation_GetDistanceSquared(&position7) > 100.0)

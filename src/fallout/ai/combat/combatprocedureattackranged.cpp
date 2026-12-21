@@ -7,6 +7,7 @@
 #include "../../../../include/BGSSaveFormBuffer.h"
 #include "../../../../include/CombatProcedureAttackRanged.h"
 #include "../../../../include/TimeoutTimer.h"
+#include "../../../../include/CombatController.h"
 
 // The shared timer has no elapsed-time accessor. A single ECX argument
 // preserves the original no-argument member-call convention.
@@ -575,19 +576,12 @@ class D1C30Process
 };
 
 
-class D1C30Owner
-{
-  public:
-    Actor* GetActor();
-};
-
-
 // @fnv 0x009d1c30
 // pdb: CombatProcedureAttackRanged::StopFiring | CombatProcedureAttackRanged.obj | retail, call graph, high
 // pdb locals: pattacker
 void __fastcall ResetRangedTask(CombatProcedureAttackRanged* self)
 {
-    Actor* pkActor = ((D1C30Owner*)self->pCombatController)->GetActor();
+    Actor* pkActor = self->pCombatController->GetAttacker();
     ((D1C30Process*)pkActor->GetProcess())->SetFlagB(0);
     ((D1C30Process*)pkActor->GetProcess())->SetFlagA(0);
     self->FiringTimer.Reset();
@@ -1179,8 +1173,6 @@ struct RState
 };
 struct RContext
 {
-    RState* State();
-    RContext* Allies();
     RWeapon* Weapon();
     RTuning* Tuning();
     unsigned char Disabled();
@@ -1235,8 +1227,8 @@ void __fastcall UpdateRangedAttack(CombatProcedureAttackRanged* self)
 {
     RActor* actor = (RActor*)GetRangedActor(self);
     RActor* target = (RActor*)GetRangedTarget(self);
-    RState* combat2 = ((RContext*)self->pCombatController)->State();
-    RContext* allies8 = ((RContext*)self->pCombatController)->Allies();
+    auto* combat2 = reinterpret_cast<RState*>(self->pCombatController->GetCombatState());
+    auto* allies8 = reinterpret_cast<RContext*>(self->pCombatController->GetCombatGroup());
     unsigned int attack20 = 255;
     RWeapon* weapon0 = ((RContext*)self->pCombatController)->Weapon();
     RAnimation* animation0 = actor->GetAnimation();
@@ -1489,11 +1481,11 @@ void __fastcall UpdateRangedAttack(CombatProcedureAttackRanged* self)
             break;
         }
         if (blockedShot)
-            ((RContext*)self->pCombatController)->State()->SetBlocked(0);
+            reinterpret_cast<RState*>(self->pCombatController->GetCombatState())->SetBlocked(0);
         else
         {
-            if (!((RContext*)self->pCombatController)->State()->Blocked())
-                ((RContext*)self->pCombatController)->State()->SetBlocked(1);
+            if (!reinterpret_cast<RState*>(self->pCombatController->GetCombatState())->Blocked())
+                reinterpret_cast<RState*>(self->pCombatController->GetCombatState())->SetBlocked(1);
             return;
         }
     }
@@ -1510,11 +1502,11 @@ void __fastcall UpdateRangedAttack(CombatProcedureAttackRanged* self)
             if (!self->ExplosiveProjectileBlockedTimer.IsRunning())
                 self->ExplosiveProjectileBlockedTimer.Start(*originalRuntimeFloatSetting358.Float());
             else if (self->ExplosiveProjectileBlockedTimer.Expired())
-                ((RContext*)self->pCombatController)->State()->SetProjectile(projectile);
+                reinterpret_cast<RState*>(self->pCombatController->GetCombatState())->SetProjectile(projectile);
         }
         else
         {
-            ((RContext*)self->pCombatController)->State()->SetProjectile(0);
+            reinterpret_cast<RState*>(self->pCombatController->GetCombatState())->SetProjectile(0);
             self->ExplosiveProjectileBlockedTimer.Reset();
         }
     }
@@ -2010,13 +2002,6 @@ class Process9D1
 };
 
 
-class Mobile9D1
-{
-  public:
-    Actor* GetActor();
-};
-
-
 // Sets the mobile actor's process active state, sets update flag 1, and resets the timer.
 // @fnv 0x009d1bc0
 // pdb: CombatProcedureAttackRanged::StartFiring | CombatProcedureAttackRanged.obj | retail, object-file run extension, high
@@ -2024,7 +2009,7 @@ class Mobile9D1
 // pdb locals: pattacker
 void __fastcall StartRangedAttack(CombatProcedureAttackRanged* self, RangedBoolArgument bActive)
 {
-    Actor* pkActor = ((Mobile9D1*)self->pCombatController)->GetActor();
+    Actor* pkActor = self->pCombatController->GetAttacker();
     ((Process9D1*)pkActor->GetProcess())->SetActive(bActive.value);
     ((Process9D1*)pkActor->GetProcess())->SetUpdateFlag(1);
     self->FiringTimer.Reset();

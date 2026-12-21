@@ -7,6 +7,7 @@
 #include "../../../../include/CombatProcedureUseCombatItem.h"
 #include "../../../../include/TESBoundObject.h"
 #include "../../../../include/TESForm.h"
+#include "../../../../include/CombatController.h"
 
 // @fnv 0x009daa50
 CombatProcedure::COMBAT_PROCEDURES CombatProcedureUseCombatItem::GetProcedureType()
@@ -235,10 +236,6 @@ struct UCICombatState
     void CombatState_UsedCombatItem(TESBoundObject* apCombatItem);
     void SetAttacker(int aiFlag);
 };
-struct UCIController
-{
-    UCICombatState* CombatController_GetCombatState();
-};
 void __cdecl FNV_Warning(const char* apFormat, ...);
 
 // Checks the actor's combat process and ammo, then applies the combat item to the actor and combat state based on its form type.
@@ -252,7 +249,7 @@ void CombatProcedureUseCombatItem::UpdateCombatItemUse()
     UCIAmmo* pAmmo;
 
     pActor2 = CombatProcedure_GetAttacker();
-    pState2 = reinterpret_cast<UCIController*>(pCombatController)->CombatController_GetCombatState();
+    pState2 = reinterpret_cast<UCICombatState*>(pCombatController->GetCombatState());
     if (!pActor2->FUN_008d8520()->FUN_0045cd60())
     {
         pAmmo = pActor2->GetAmmo();

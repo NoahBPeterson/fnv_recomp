@@ -8,6 +8,7 @@
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/BGSSaveFormBuffer.h"
 #include "../../../../include/Setting.h"
+#include "../../../../include/CombatController.h"
 
 // @fnv 0x009d60e0
 // src: COMMUNITY 0x009d60e0
@@ -65,10 +66,6 @@ void CombatProcedureHideFromTarget::PrintState(Output* apDebugText, int aeLocati
     }
 }
 
-struct FUN_009d6c80_shell
-{
-    FUN_009d6c80_shell* CombatController_GetCombatState();
-};
 struct FUN_0097fb60_shell
 {
     unsigned int GetFieldAtE8();
@@ -93,22 +90,17 @@ void CombatProcedureHideFromTarget::LoadGame(BGSLoadFormBuffer* apLoadGameBuffer
     apLoadGameBuffer->LoadData(&tag, 1);
     if (tag == 2)
     {
-        m_38 = ((FUN_0097fb60_shell*)reinterpret_cast<FUN_009d6c80_shell*>(pCombatController)->CombatController_GetCombatState())->GetFieldAtE8();
+        m_38 = reinterpret_cast<FUN_0097fb60_shell*>(pCombatController->GetCombatState())->GetFieldAtE8();
     }
     else if (tag == 1)
     {
-        m_38 = GetFieldValue(reinterpret_cast<FUN_009d6c80_shell*>(pCombatController)->CombatController_GetCombatState());
+        m_38 = GetFieldValue(pCombatController->GetCombatState());
     }
 }
 
 struct Handle
 {
     int GetFieldAtE8();
-};
-
-struct Owner04
-{
-    Handle* CombatController_GetCombatState();
 };
 
 // Serializes the procedure fields and writes a tag identifying the hiding handle.
@@ -130,7 +122,7 @@ void CombatProcedureHideFromTarget::SaveGame(BGSSaveFormBuffer* apSaveGameBuffer
     tag = 0;
     if (unk38 != 0)
     {
-        tag = (unk38 == reinterpret_cast<Owner04*>(pCombatController)->CombatController_GetCombatState()->GetFieldAtE8()) ? 2 : 1;
+        tag = (unk38 == reinterpret_cast<Handle*>(pCombatController->GetCombatState())->GetFieldAtE8()) ? 2 : 1;
     }
     apSaveGameBuffer->FUN_00865e50(&tag, 1, 0);
 }
@@ -432,12 +424,7 @@ struct StateStub
     void turn(bool);
     TimeValue timer();
 };
-struct OwnerStub
-{
-    ActorView* GetFieldBC();
-    ActorView* target();
-    StateStub* CombatController_GetCombatState();
-};
+struct OwnerStub;
 float height(void*, int, int);
 void location(OwnerStub*, Hiding*, NiPoint3*, NiPoint3*);
 NiPoint3 CombatUtilities_GetTargetFiringLocation(ActorView*, int);
@@ -448,9 +435,9 @@ extern Setting originalRuntimeFloatSetting431;
 // pdb locals: ptarget, pcombatState, pattacker, hideVector, bcoverValid, request, bcheckHiding, fhidingTime, plocationTarget, attackerWorldLoc, targetWorldLoc
 void CombatProcedureHideFromTarget::Update()
 {
-    ActorView* actor2 = reinterpret_cast<OwnerStub*>(pCombatController)->GetFieldBC();
-    ActorView* enemy2 = reinterpret_cast<OwnerStub*>(pCombatController)->target();
-    StateStub* target7 = reinterpret_cast<OwnerStub*>(pCombatController)->CombatController_GetCombatState();
+    auto* actor2 = reinterpret_cast<ActorView*>(pCombatController->GetAttacker());
+    auto* enemy2 = reinterpret_cast<ActorView*>(pCombatController->pTarget);
+    auto* target7 = reinterpret_cast<StateStub*>(pCombatController->GetCombatState());
     switch (state)
     {
     case 0: {
@@ -532,7 +519,7 @@ void CombatProcedureHideFromTarget::Update()
                 {
                     if (!keep)
                     {
-                        reinterpret_cast<OwnerStub*>(pCombatController)->CombatController_GetCombatState()->CombatState_ClearCoverLocation(1);
+                        reinterpret_cast<StateStub*>(pCombatController->GetCombatState())->CombatState_ClearCoverLocation(1);
                         target7->turn(false);
                         SetState();
                         return;
@@ -544,7 +531,7 @@ void CombatProcedureHideFromTarget::Update()
                         if (actorPosition.distance(targetPosition) <
                             *originalRuntimeFloatSetting431.Float() * *originalRuntimeFloatSetting431.Float())
                         {
-                            reinterpret_cast<OwnerStub*>(pCombatController)->CombatController_GetCombatState()->CombatState_ClearCoverLocation(1);
+                            reinterpret_cast<StateStub*>(pCombatController->GetCombatState())->CombatState_ClearCoverLocation(1);
                             target7->turn(false);
                             SetState();
                             return;
@@ -553,7 +540,7 @@ void CombatProcedureHideFromTarget::Update()
                 }
                 if (time7 < target7->timer().elapsed())
                 {
-                    reinterpret_cast<OwnerStub*>(pCombatController)->CombatController_GetCombatState()->CombatState_ClearCoverLocation(1);
+                    reinterpret_cast<StateStub*>(pCombatController->GetCombatState())->CombatState_ClearCoverLocation(1);
                     target7->turn(false);
                     SetState();
                 }

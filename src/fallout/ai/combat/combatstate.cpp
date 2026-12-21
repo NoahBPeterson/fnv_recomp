@@ -779,11 +779,6 @@ void FUN_00997bf0_shell::CombatState_ClearStandardCoverSearch()
 }
 }  // namespace fnv_00997bf0
 
-struct TESAmmoInitCalls
-{
-    MobileObject* GetFieldBC();
-};
-
 struct FUN_00997cb0_Class
 {
     void CombatState_Update();
@@ -797,9 +792,8 @@ struct FUN_00997cb0_Class
 // pdb: CombatState::Update | CombatState.obj | retail, upstream name already matches, high
 void FUN_00997cb0_Class::CombatState_Update()
 {
-    if ((*reinterpret_cast<TESAmmoInitCalls**>(reinterpret_cast<char*>(this) + 0x1c4))
-            ->GetFieldBC()
-            ->GetCurrentProcessLevel() == 0)
+    auto* controller = *reinterpret_cast<CombatController**>(reinterpret_cast<char*>(this) + 0x1c4);
+    if (reinterpret_cast<MobileObject*>(controller->GetAttacker())->GetCurrentProcessLevel() == 0)
     {
         CombatState_UpdateImmediateData();
         CombatState_UpdatePeriodicData();
@@ -1075,7 +1069,7 @@ struct FUN_0099ab50_Class
 // pdb locals: ptarget
 bool FUN_0099ab50_Class::CombatState_GetLastSeenTargetLocation(D3* arLastSeenLocation)
 {
-    void* p = (*(AlchemyItem**)((char*)this + 0x1c4))->CombatController_GetTarget();
+    void* p = (*(CombatController**)((char*)this + 0x1c4))->CombatController_GetTarget();
     if (p == 0 || ((CTSHelper*)((char*)this + 0x98))->GetElapsedTime() > DAT_010718b8)
         return false;
     *arLastSeenLocation = *(D3*)((char*)this + 0x84);
@@ -1100,7 +1094,7 @@ bool FUN_0099abc0_This::UpdateLastSeenFiringLocation(NiPoint3& arLastSeenFiringL
     Actor* ptarget;
     if (!CombatState_GetLastSeenTargetLocation(arLastSeenFiringLocation))
         return false;
-    ptarget = (Actor*)(*(AlchemyItem**)((char*)this + 0x1c4))->CombatController_GetTarget();
+    ptarget = (Actor*)(*(CombatController**)((char*)this + 0x1c4))->CombatController_GetTarget();
     arLastSeenFiringLocation.z += CombatUtilities_GetTargetFiringZOffset(ptarget, 2, 1);
     return true;
 }
@@ -1403,11 +1397,6 @@ void __thiscall FUN_009a0ec0_shell::SetNodeBlockAndTimestamp(const FUN_009a0ec0_
 
 namespace fnv_009a1010 {
 
-struct TESAmmoInitCalls
-{
-    unsigned int __thiscall GetFieldBC();
-};
-
 struct FUN_009a1010_Class
 {
     void CombatState_UpdateCombatStrength();
@@ -1420,7 +1409,7 @@ struct FUN_009a1010_Class
 // pdb params: apCombatCoverLocation
 void FUN_009a1010_Class::CombatState_UpdateCombatStrength()
 {
-    Actor* ptarget = (Actor*)(*(TESAmmoInitCalls**)((char*)this + 0x1c4))->GetFieldBC();
+    Actor* ptarget = (*(CombatController**)((char*)this + 0x1c4))->GetAttacker();
     *(float*)((char*)this + 0xd4) = ptarget->Actor_GetWeaponDamagePerSecond();
     *(float*)((char*)this + 0xd0) = ptarget->GetCombatRating(*(float*)((char*)this + 0xd4));
 }
@@ -2339,11 +2328,6 @@ FUN_00997aa0::~FUN_00997aa0()
 }  // namespace fnv_00997aa0
 
 namespace fnv_00997c30 {
-struct TESAmmoInitCalls
-{
-    void* GetFieldBC();
-};
-
 bool __cdecl CombatController_CheckHasEquip(void*, int);
 
 struct FUN_00997cb0_Class
@@ -2369,7 +2353,7 @@ struct FUN_00997c30_shell : FUN_00997cb0_Class
 // pdb locals: pattacker
 void FUN_00997c30_shell::InitAmmoState()
 {
-    void* local4 = (void*)((TESAmmoInitCalls*)*(void**)((char*)this + 0x1c4))->GetFieldBC();
+    auto* local4 = (*(CombatController**)((char*)this + 0x1c4))->GetAttacker();
     *(char*)((char*)this + 0x75) = CombatController_CheckHasEquip(local4, 0);
     EvaluateWeaponScores();
     CombatState_Update();
@@ -2380,11 +2364,6 @@ void FUN_00997c30_shell::InitAmmoState()
 }  // namespace fnv_00997c30
 
 namespace fnv_00999160 {
-
-struct TESAmmoInitCalls
-{
-    unsigned int GetFieldBC();
-};
 
 struct MyClass
 {
@@ -2397,7 +2376,7 @@ extern Setting originalRuntimeFloatSetting492;
 struct FUN_00999160_struct
 {
     char pad_00[0x1c4];
-    EffectSetting* field_1C4;
+    CombatController* field_1C4;
 
     void EvaluateWeaponScores();
     void CombatState_UpdateCombatStrength();
@@ -2406,18 +2385,20 @@ struct FUN_00999160_struct
     void CombatState_UpdateLow();
 };
 
-// Reads count and target from field_1C4, calls UpdateTargetPerception with this's offsets when target is set, then runs timer-gated updates at 0x204 and 0x20c.
+// Refresh target perception from the controller before the two timer-gated updates.
 // @fnv 0x00999160
 // src: XBOX_PDB 0x00999160
 // pdb: CombatState::UpdateLow | CombatState.obj | retail, upstream name already matches, high
 // pdb locals: ptarget, pattacker
 void FUN_00999160_struct::CombatState_UpdateLow()
 {
-    unsigned int count = ((TESAmmoInitCalls*)field_1C4)->GetFieldBC();
-    int target = (int)((AlchemyItem*)field_1C4)->CombatController_GetTarget();
+    auto* attacker = field_1C4->GetAttacker();
+    auto* target = field_1C4->CombatController_GetTarget();
     if (target)
     {
-        ((MyClass*)field_1C4->GetCastSound())->CombatGroup_GetTargetDetectionLevel(count, target, (int*)((char*)this + 0x6c),
+        // The remaining detection-level declaration still uses two Win32 words.
+        reinterpret_cast<MyClass*>(field_1C4->GetCombatGroup())->CombatGroup_GetTargetDetectionLevel(
+            (int)attacker, (int)target, (int*)((char*)this + 0x6c),
                                                           (CombatTargetTimestamp*)((char*)this + 0x94),
                                                           (bool*)((char*)this + 0x70), (bool*)((char*)this + 0x71));
     }
@@ -2547,7 +2528,7 @@ struct FUN_0099a8d0_struct : FUN_00999100_shell
     char padE8[0x18c - 0xe8];
     Field18C* field_18C;
     char pad190[0x1c4 - 0x190];
-    AlchemyItem* field_1C4;
+    CombatController* field_1C4;
 
     bool CombatState_CheckCoverSafe(void*, void*, NiPoint3*, void*, int);
     void EvaluateWeaponScores();
@@ -2561,7 +2542,7 @@ struct FUN_0099a8d0_struct : FUN_00999100_shell
 // pdb locals: ptarget, bcoverSafe
 void FUN_0099a8d0_struct::CombatState_TargetChanged()
 {
-    void* ptr4 = ((AlchemyItem*)field_1C4)->CombatController_GetTarget();
+    void* ptr4 = field_1C4->CombatController_GetTarget();
     if (field_E4 && ptr4)
     {
         unsigned int local_14[3];
@@ -3732,12 +3713,6 @@ class AA10List
     void CombatGroup_InvestigatedSearchLocation(int arLocation);
 };
 
-class AA10Source
-{
-  public:
-    AA10List* GetList();
-};
-
 class AA10Item
 {
   public:
@@ -3860,7 +3835,7 @@ class AA10Menu
     int unk1B8;
     int unk1BC;
     int unk1C0;
-    AA10Source* m_pkSource;
+    CombatController* m_pkSource;
 
     void Refresh();
     void CombatState_ReachedDestination(int arDestination, unsigned int aiLocation);
@@ -3877,7 +3852,7 @@ void AA10Menu::CombatState_ReachedDestination(int arDestination, unsigned int ai
     switch (aiLocation)
     {
     case 15:
-        m_pkSource->GetList()->CombatGroup_InvestigatedSearchLocation(arDestination);
+        reinterpret_cast<AA10List*>(m_pkSource->GetCombatGroup())->CombatGroup_InvestigatedSearchLocation(arDestination);
         break;
     }
 
@@ -4249,12 +4224,6 @@ struct MyRef
     virtual NiPoint3* GetPos();
 };
 
-struct MyProc
-{
-    MyActor* GetFieldBC();
-    MyRef* CombatController_GetTarget();
-};
-
 struct PosHolder
 {
     float unk00, unk04, unk08;
@@ -4285,7 +4254,7 @@ struct FUN_0099e190_cls
     MyTimer timer;
     signed char last;
     char pad189[0x1c4 - 0x189];
-    MyProc* proc;
+    CombatController* proc;
     bool CombatState_CheckMovement(NiPoint3* v, int x);
     bool CombatState_FindBestDodgeLocation(MyMover* apRetLocation, unsigned int aiDodgeDirections, unsigned int aiDodgeDirectionLOSCheck, float afDodgeDistance, float afMinDodgeDistance);
 };
@@ -4299,8 +4268,8 @@ struct FUN_0099e190_cls
 bool FUN_0099e190_cls::CombatState_FindBestDodgeLocation(MyMover* apRetLocation, unsigned int aiDodgeDirections, unsigned int aiDodgeDirectionLOSCheck, float afDodgeDistance,
                                             float afMinDodgeDistance)
 {
-    MyActor* A9 = proc->GetFieldBC();
-    MyRef* ref = proc->CombatController_GetTarget();
+    auto* A9 = reinterpret_cast<MyActor*>(proc->GetAttacker());
+    auto* ref = reinterpret_cast<MyRef*>(proc->CombatController_GetTarget());
     float radius = A9->FUN_008be1b0() + 8.0;
     PosHolder h7;
     A9->TESObjectREFR_GetWorldLocation(&h7);
@@ -5050,7 +5019,7 @@ void CombatUpdate::CombatState_UpdateImmediateData()
             if (controller->GetFieldC5() || previousTarget != target4)
             {
                 state_7 = -100;
-                ((CombatMap*)controller->FUN_004fb070())->CombatGroup_GetTargetDetectionLevel(owner_21, target4, &state_7, &targetTime, &visible,
+                ((CombatMap*)controller->GetCombatGroup())->CombatGroup_GetTargetDetectionLevel(owner_21, target4, &state_7, &targetTime, &visible,
                                                                    &detected);
                 targetState = state_7;
                 controller->SetByteAtOffsetC5(false);
@@ -5112,7 +5081,7 @@ void CombatUpdate::CombatState_UpdateImmediateData()
                     current = 0;
                     if (mode && mode->actor && ((TESForm*)mode->actor)->IsActor())
                         current = mode->actor;
-                    found = ((CombatMap*)controller->FUN_004fb070())->CombatGroup_FindClusterPartner(owner_21, current, searchRange5);
+                    found = ((CombatMap*)controller->GetCombatGroup())->CombatGroup_FindClusterPartner(owner_21, current, searchRange5);
                     if (found)
                         CombatState_SetLocationTargetRef(found, 2, nearRange, farRange_5);
                     else
@@ -5120,7 +5089,7 @@ void CombatUpdate::CombatState_UpdateImmediateData()
                 }
                 else
                 {
-                    aFoundOther = ((CombatMap*)controller->FUN_004fb070())->GetFieldAtOffset16(owner_21);
+                    aFoundOther = ((CombatMap*)controller->GetCombatGroup())->GetFieldAtOffset16(owner_21);
                     if (aFoundOther)
                         CombatState_SetLocationTargetLocation(aFoundOther, 2, nearRange, farRange_5);
                     else
@@ -5381,8 +5350,6 @@ struct UpdateRef
 };
 struct UpdateController
 {
-    UpdateActor* Actor();
-    UpdateRef* Ref();
     unsigned char Flag();
     void Changed();
     bool Active();
@@ -5602,8 +5569,9 @@ struct UpdateState
 // pdb locals: inumEmbeddedWeapons, ptarget, pattacker, bswitchingWeapons, bforceSwitch, pnewEmbeddedWeapon, iembeddedWeaponIndex, i, pweapon, msg, bqueued, bresetFleeState
 void UpdateState::CombatState_UpdatePeriodicData()
 {
-    UpdateActor* count = controller->Actor();
-    UpdateRef* ref = controller->Ref();
+    auto* combat = reinterpret_cast<CombatController*>(controller);
+    auto* count = reinterpret_cast<UpdateActor*>(combat->GetAttacker());
+    auto* ref = reinterpret_cast<UpdateRef*>(combat->CombatController_GetTarget());
     {
         int actor = targets.Count();
         if (actor > 1)
@@ -5940,8 +5908,6 @@ struct CombatData
 };
 struct Controller
 {
-    Actor* GetFieldBC();
-    Actor* CombatController_GetTarget();
     CombatData* GetCurrentCombatStyle();
     Weapon* GetCurrentWeapon();
 };
@@ -6115,8 +6081,9 @@ struct Manager
 void Manager::EvaluateWeaponScores()
 {
     Profile profile(43, 1, DAT_0108dfb0, 838);
-    Actor* actor = controller->GetFieldBC();
-    Actor* target = controller->CombatController_GetTarget();
+    auto* combat = reinterpret_cast<CombatController*>(controller);
+    Actor* actor = combat->GetAttacker();
+    auto* target = reinterpret_cast<Actor*>(combat->CombatController_GetTarget());
     CombatData* dataSlot17 = controller->GetCurrentCombatStyle();
     float distance = 0.0f;
     if (target)
@@ -6688,8 +6655,6 @@ struct QueryC
 struct OptionsC;
 struct ControllerC
 {
-    ActorC* Actor();
-    QueryC* Query();
     bool ValidateCandidate(void*, SegmentC*, ControllerC*, float, OptionsC*, bool, bool);
 };
 struct TimeC
@@ -6853,7 +6818,7 @@ bool SearchC::FindPathCandidate(SegmentC* segment, DestinationC* destination, Op
                                 void* first, void* second, int mode, ActorC* actor, ActorC* reference, float nearRange,
                                 float farRange, int* piReason, float* pfDistance, bool force)
 {
-    ActorC* actor13 = controller->Actor();
+    auto* actor13 = reinterpret_cast<ActorC*>(reinterpret_cast<CombatController*>(controller)->GetAttacker());
     float range4 = defaultC;
     if (segment->IsSpecial() && !force && !segment->b4f && !segment->b50)
     {
@@ -6946,7 +6911,8 @@ bool SearchC::FindPathCandidate(SegmentC* segment, DestinationC* destination, Op
         }
         InfoC pInfo5;
         pInfo5.Set(&fStartB, actor->Space());
-        if (controller->Query()->Test(&pInfo5, range4, 0))
+        auto* group = reinterpret_cast<CombatController*>(controller)->GetCombatGroup();
+        if (reinterpret_cast<QueryC*>(group)->Test(&pInfo5, range4, 0))
         {
             failure5 = 10;
             continue;
@@ -7126,8 +7092,9 @@ public:
 // pdb locals: ptarget, pattacker
 void CombatState::BuildCoveredMoveRequest(PathingRequest* apCoveredMoveRequest)
 {
-    Actor* actor = (Actor*)((TESAmmoInitCalls*)(*(S81**)((char*)this + 0x1c4)))->GetFieldBC();
-    void* item = ((AlchemyItem*)(*(S81**)((char*)this + 0x1c4)))->CombatController_GetTarget();
+    auto* controller = (*(CombatController**)((char*)this + 0x1c4));
+    Actor* actor = controller->GetAttacker();
+    void* item = controller->CombatController_GetTarget();
     apCoveredMoveRequest->PathingRequestClosePoint_SetMinDistance(actor->FUN_008be1b0());
     apCoveredMoveRequest->SetMaxDistance_006e5ee0(Actor_GetCurrentSpeed(actor));
     apCoveredMoveRequest->PathingRequestCoveredMove_SetAttackerHeight(((FUN_0099d310_field_calls*)(*(S81**)((char*)this + 0x1c4)))->GetFieldCC());
@@ -7606,8 +7573,6 @@ struct PickActor : PickRef
 };
 struct PickController
 {
-    PickActor* GetFieldBC();
-    PickRef* CombatController_GetTarget();
     bool FUN_009a0240();
     PickWeapon* FUN_0044ddc0();
     unsigned GetCurrentCombatStyle();
@@ -7796,8 +7761,9 @@ struct WeaponSearch
 // pdb locals: ffoundWeaponDPS, pweaponRef, pcurrentWeaponItem, ffoundWeaponTotalDistanceSquared, ptarget, attackerWorldLoc, fpickupWeaponDistanceMin, pweaponItemChange, pnewWeaponObject, pnewAmmoObject, fpickupWeaponDistanceMax, pnewAmmo, btargetUnreachable, fbaseWeaponDPS, weaponIterator, pnewWeapon, pcurrentWeapon, pattacker, fweaponDPS, fdistanceMult, pcreature, pweaponList, bcloseToTarget, targetWorldLoc ...
 bool WeaponSearch::SelectBestWeaponTarget()
 {
-    PickActor* aC1 = controller->GetFieldBC();
-    PickRef* aFB = controller->CombatController_GetTarget();
+    auto* combat = reinterpret_cast<CombatController*>(controller);
+    auto* aC1 = reinterpret_cast<PickActor*>(combat->GetAttacker());
+    auto* aFB = reinterpret_cast<PickRef*>(combat->CombatController_GetTarget());
     if (!controller->FUN_009a0240())
         return false;
     if (unk034 || ((PickEntry*)&unk024)->FUN_0044ddc0())
@@ -8069,8 +8035,6 @@ struct CS_Flags
 
 struct CS_Owner
 {
-    CS_Actor* GetActor();
-    CS_Item* GetItem();
     CS_Flags* GetFlags();
 };
 
@@ -8216,7 +8180,8 @@ struct CS_State
 // pdb locals: pattacker, pgroup, ftargetCombatStrength, fmemberCombatStrength, faverageMemberDPS, faverageTargetCombatStrength, fpersonalCombatStrength, ftempThreatRatio
 void CS_State::UpdateRangeValue()
 {
-    CS_Actor* pActor2 = pOwner->GetActor();
+    auto* controller = reinterpret_cast<CombatController*>(pOwner);
+    auto* pActor2 = reinterpret_cast<CS_Actor*>(controller->GetAttacker());
     if (ucD8 != 1)
     {
         fImpulseRadiusSquared = 100.0f;
@@ -8224,7 +8189,7 @@ void CS_State::UpdateRangeValue()
         {
             if (pActor2->avOwner.GetActorValue(0) != 3.0)
             {
-                CS_Item* pItem5 = pOwner->GetItem();
+                auto* pItem5 = reinterpret_cast<CS_Item*>(controller->GetCombatGroup());
                 float fA4 = pItem5->CombatGroup_GetMemberCombatStrength(pActor2);
                 float fDivA4 = pItem5->GetDivA();
                 if (fA4 >= _gModifierZero && fDivA4 > _gModifierZero)
@@ -8581,19 +8546,7 @@ void Holder9A2::ResolveRef(TESFile9A2* pkFile)
 namespace fnv_0099b5a0 {
 // 0x0099b5a0  779 bytes  /MT /Od /Oy- /GS /EHsc /Gy
 
-struct Sound99
-{
-    bool GetDetectedTargetLocation();
-};
-struct Snd99
-{
-    // FUN_0097ede0 fills this storage without constructing a NiPoint3.
-    float pos[sizeof(NiPoint3) / sizeof(float)];
-    int extra;
-    void BGSWorldLocation_BGSWorldLocation();
-    void* GetHavokWorldObjectCountInSceneGraph_0084e3a0();
-    NiPoint3* FUN_006815c0();
-};
+struct Sound99;
 struct Mob99
 {
     void* TESObjectREFR_GetSpace();
@@ -8605,12 +8558,6 @@ struct Ammo99
 struct Weap99
 {
     void* GetOrFallback(void*);
-};
-struct Spell99
-{
-    void* GetFieldBC();
-    void* CombatController_GetTarget();
-    Sound99* FUN_004fb070(void*, Snd99*);
 };
 struct Clock99
 {
@@ -8641,7 +8588,7 @@ struct FUN_0099b5a0_holder
     char pad90[0x98 - 0x90];
     Clock99 clk;
     char pad99[0x1c4 - 0x99];
-    Spell99* p1c4;
+    CombatController* p1c4;
 
     bool CombatState_FindGrenadeThrowLocation(A1_99* apRetLocation, char* arbHighArc, Weap99* apGrenade);
 };
@@ -8653,11 +8600,11 @@ struct FUN_0099b5a0_holder
 // pdb locals: pprojectile, attackerLocation, ptarget, frange, pattacker, i, pexplosion, targetLocation, targetedPoint, fsquaredDistance, targetVector, targetWorldLoc, ftime
 bool FUN_0099b5a0_holder::CombatState_FindGrenadeThrowLocation(A1_99* apRetLocation, char* arbHighArc, Weap99* apGrenade)
 {
-    if (!apGrenade || !apGrenade->GetOrFallback(p1c4->GetFieldBC()))
+    if (!apGrenade || !apGrenade->GetOrFallback(p1c4->GetAttacker()))
         return false;
-    Mob99* mobj3 = (Mob99*)p1c4->GetFieldBC();
-    Spell99* spellB = (Spell99*)p1c4->CombatController_GetTarget();
-    if (!spellB)
+    auto* mobj3 = reinterpret_cast<Mob99*>(p1c4->GetAttacker());
+    auto* target = reinterpret_cast<Actor*>(p1c4->CombatController_GetTarget());
+    if (!target)
         return false;
     Ammo99* ammoA = (Ammo99*)apGrenade->GetOrFallback(mobj3);
     float f6 = CombatUtilities_GetProjectileMaximumRange(ammoA, 0.0f);
@@ -8670,13 +8617,14 @@ bool FUN_0099b5a0_holder::CombatState_FindGrenadeThrowLocation(A1_99* apRetLocat
         NiPoint3 v9;
         if (i == 0)
         {
-            Snd99 s2;
-            s2.BGSWorldLocation_BGSWorldLocation();
-            if (!p1c4->FUN_004fb070(spellB, &s2)->GetDetectedTargetLocation())
+            CombatDetectedLocation detected{};
+            if (!p1c4->GetCombatGroup()->GetDetectedTargetLocation(target, detected))
                 continue;
-            if (s2.GetHavokWorldObjectCountInSceneGraph_0084e3a0() != mobj3->TESObjectREFR_GetSpace())
+            if (detected.space != mobj3->TESObjectREFR_GetSpace())
                 continue;
-            v9 = *s2.FUN_006815c0();
+            v9.x = detected.x;
+            v9.y = detected.y;
+            v9.z = detected.z;
         }
         else
         {
@@ -8684,7 +8632,7 @@ bool FUN_0099b5a0_holder::CombatState_FindGrenadeThrowLocation(A1_99* apRetLocat
                 continue;
             v9 = pt84;
         }
-        v9.z += CombatUtilities_GetTargetFiringZOffset(spellB, 2, 0);
+        v9.z += CombatUtilities_GetTargetFiringZOffset(target, 2, 0);
         NiPoint3 d_ = v9.SubtractIntoVector(*(const NiPoint3*)posVal);
         float len = d_.GetSquaredXYLength();
         if (f6 * f6 < len)
@@ -8699,7 +8647,7 @@ bool FUN_0099b5a0_holder::CombatState_FindGrenadeThrowLocation(A1_99* apRetLocat
                 continue;
         }
         NiPoint3 tB;
-        if (CombatUtilities_CheckProjectileArc_009a7670(mobj3, spellB, ammoA, *(NiPoint3*)posVal, v9, DAT_011f426c, arbHighArc, &tB, -1.0f))
+        if (CombatUtilities_CheckProjectileArc_009a7670(mobj3, target, ammoA, *(NiPoint3*)posVal, v9, DAT_011f426c, arbHighArc, &tB, -1.0f))
         {
             if (snd2)
             {
@@ -8882,10 +8830,7 @@ struct QProcess
 
 struct QCombatCtrl
 {
-    QRef* GetActor();
     QWeapon* GetLoadedForm();
-    QCombatInfo* GetCombatInfo();
-    QRef* GetTarget();
     float GetCoverOffset();
     float GetCoverHeight();
     bool IsFlanking();
@@ -9043,8 +8988,9 @@ bool FUN_0099b8e0_cls::CombatState_FindBestCoverLocation(int apWeapon, QOut* apC
     float kMinHeight = DAT_010231a0;
     float dist7 = DAT_01018bfc;
     const int fMax2 = 200;
-    QRef* self2 = ctrl->GetActor();
-    QRef* target = ctrl->GetTarget();
+    auto* controller = reinterpret_cast<CombatController*>(ctrl);
+    auto* self2 = reinterpret_cast<QRef*>(controller->GetAttacker());
+    auto* target = reinterpret_cast<QRef*>(controller->CombatController_GetTarget());
     if (!target)
     {
         return false;
@@ -9133,8 +9079,8 @@ bool FUN_0099b8e0_cls::CombatState_FindBestCoverLocation(int apWeapon, QOut* apC
     {
         QPoint lo3;
         QPoint maxPt;
-        float _lo = ctrl->GetCombatInfo()->GetMinRange(&lo3);
-        float hiA3 = ctrl->GetCombatInfo()->GetMaxRange(&maxPt);
+        float _lo = reinterpret_cast<QCombatInfo*>(controller->GetCombatGroup())->GetMinRange(&lo3);
+        float hiA3 = reinterpret_cast<QCombatInfo*>(controller->GetCombatGroup())->GetMaxRange(&maxPt);
         apCoverSearchInfo->pos = lo3;
         QPoint dir = maxPt - lo3;
         builder2.SetTarget(&dir);
@@ -9267,7 +9213,7 @@ struct Planner9f48
 // pdb locals: pgroup, attackerWorldLoc, imemberCount, plosMember, pattacker, fmaxDistanceSquared, pactor, pcombatController, i, pmember, memberWorldLoc, bhasLOS, fsqrLength
 bool Planner9f48::TryAssignAllyTarget(Request9f48* pkRequest, int iUnused)
 {
-    Group9f48* pkGroupList = (Group9f48*)m_pkController->FUN_004fb070();
+    Group9f48* pkGroupList = (Group9f48*)m_pkController->GetCombatGroup();
     if (pkRequest->m_pkTarget && pkRequest->m_pkTarget->IsActor())
     {
         Actor* pkTarget = pkRequest->m_pkTarget;
@@ -9334,10 +9280,8 @@ struct CombatCell
     bool HasEqualComponents(void* apKey);
 };
 
-struct CombatPos
+struct CombatPos : CombatDetectedLocation
 {
-    float x, y, z, w;
-    CombatPos();
     CombatCell* FUN_006815c0();
 };
 
@@ -9530,7 +9474,6 @@ struct CombatSlot
 
 struct CombatPathing
 {
-    bool GetDetectedTargetLocation(CombatRef* apTarget, CombatPos* apOut);
     CombatPos* CombatGroup_FindSearchLocation(CombatRef* apMember, int acMinScore, CombatPos* apCurrentSearchLocation);
 };
 
@@ -9576,7 +9519,7 @@ bool CombatState::FindCombatLocation_0099ac20(int aiLocation)
 {
     CombatFind::CombatRef* pActorOld = (CombatFind::CombatRef*)(*(CombatController**)((char*)this + 0x1c4))->GetFieldBC();
     CombatFind::CombatRef* pTarget = (CombatFind::CombatRef*)(*(CombatController**)((char*)this + 0x1c4))->CombatController_GetTarget();
-    CombatFind::CombatPathing* pPathingTmp = (CombatFind::CombatPathing*)(*(CombatController**)((char*)this + 0x1c4))->FUN_004fb070();
+    auto* combatGroup = (*(CombatController**)((char*)this + 0x1c4))->GetCombatGroup();
     CombatFind::CombatLocations* pLocationsRes = (CombatFind::CombatLocations*)(*(CombatController**)((char*)this + 0x1c4))->FUN_005e3fc0();
     if (pLocationsRes->CombatPlannerData_GetLocation(aiLocation))
     {
@@ -9629,8 +9572,8 @@ bool CombatState::FindCombatLocation_0099ac20(int aiLocation)
                 }
                 else
                 {
-                    CombatFind::CombatPos kPoint;
-                    if (pPathingTmp->GetDetectedTargetLocation(pTarget, &kPoint))
+                    CombatFind::CombatPos kPoint{};
+                    if (combatGroup->GetDetectedTargetLocation(reinterpret_cast<Actor*>(pTarget), kPoint))
                     {
                         pFinalSpot->AssignV4(&kPoint);
                         bFound = true;
@@ -9696,7 +9639,7 @@ bool CombatState::FindCombatLocation_0099ac20(int aiLocation)
             bFound = true;
             break;
         case 15: {
-            CombatFind::CombatPos* pCover = ((CombatFind::CombatPathing*)(*(CombatController**)((char*)this + 0x1c4))->FUN_004fb070())->CombatGroup_FindSearchLocation(pActorOld, 0x32, pFinalSpot->FUN_006815c0());
+            CombatFind::CombatPos* pCover = ((CombatFind::CombatPathing*)(*(CombatController**)((char*)this + 0x1c4))->GetCombatGroup())->CombatGroup_FindSearchLocation(pActorOld, 0x32, pFinalSpot->FUN_006815c0());
             if (pCover)
             {
                 pFinalSpot->AssignV4(pCover);

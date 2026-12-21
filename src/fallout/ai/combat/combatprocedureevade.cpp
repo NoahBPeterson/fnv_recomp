@@ -8,6 +8,7 @@
 #include "../../../../include/PathingRequest.h"
 #include "../../../../include/PathingRequestFlee.h"
 #include "../../../../include/BGSLoadFormBuffer.h"
+#include "../../../../include/CombatController.h"
 
 // src/fallout/ai/combat/combatprocedureevade.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout/ai/combat/combatprocedureevade.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -354,11 +355,7 @@ struct EvadeMovement
     int CombatGroup_CreateMovementAvoidNodeArray(EvadeActor*, NiPoint3*, float, int, int);
     int CombatGroup_CreateFleeAvoidNodeArray(EvadeActor*, int);
 };
-struct EvadeContext
-{
-    EvadeController* CombatController_GetCombatState();
-    EvadeMovement* FUN_004fb070();
-};
+struct EvadeContext;
 struct EvadeProcedure
 {
     int unk00;
@@ -398,7 +395,8 @@ extern const char DAT_01091a08[], DAT_010919e8[], DAT_010919c8[];
 void EvadeProcedure::UpdateFleeState()
 {
     EvadeActor* actor = CombatProcedure_GetAttacker();
-    EvadeController* pController = context->CombatController_GetCombatState();
+    auto* controller = reinterpret_cast<CombatController*>(context);
+    auto* pController = reinterpret_cast<EvadeController*>(controller->GetCombatState());
     switch (state)
     {
     case 0: {
@@ -420,14 +418,15 @@ void EvadeProcedure::UpdateFleeState()
             else
                 fleeRequest.SetDestination(&PathingLocation(targetPosition, (TESObjectREFR*)actor));
             destination = DAT_011f1958->FUN_00825c00(&actorPosition, actor, DAT_01012054)->BuildAvoidanceNodes();
-            destination = context->FUN_004fb070()->CombatGroup_CreateMovementAvoidNodeArray(actor, &actorPosition, DAT_01050b98, destination, 0);
+            destination = reinterpret_cast<EvadeMovement*>(controller->GetCombatGroup())
+                ->CombatGroup_CreateMovementAvoidNodeArray(actor, &actorPosition, DAT_01050b98, destination, 0);
             break;
         }
         case 10:
         case 12:
             fleeRequest.PathingRequestClosePoint_SetMinDistance(*DAT_011cea80.Setting_Float_00403e20());
             fleeRequest.PathingRequest_SetNoDestination();
-            destination = context->FUN_004fb070()->CombatGroup_CreateFleeAvoidNodeArray(actor, 0);
+            destination = reinterpret_cast<EvadeMovement*>(controller->GetCombatGroup())->CombatGroup_CreateFleeAvoidNodeArray(actor, 0);
             break;
         }
         fleeRequest.FUN_006d61e0(reinterpret_cast<PathingAvoidNodeArray*>(destination));

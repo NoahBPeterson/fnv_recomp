@@ -184,6 +184,8 @@ public:
                            bool abActivatedScriptOnly);
     void UpdateCombatEquipment(int first, int second);
     ActorCombatGroup* GetCombatGroup();
+    CombatState* GetCombatState();
+    Actor* GetAttacker();
     void __thiscall ResetCombatState();
     char GetModifierKey(void);
     void StartCalmed();
@@ -194,7 +196,6 @@ public:
 
     CombatActor* CombatController_GetTarget();
     CombatPackage* FUN_004f9bf0();
-    ActorCombatGroup* FUN_004fb070();
     CombatLocations* FUN_005e3fc0();
     bool TESPackage_GetContinueDuringCombat();
     void* GetCurrentWeapon();
@@ -254,15 +255,16 @@ public:
     void BuildCoveredMoveRequest(PathingRequest* request);
 };
 
-typedef char CombatControllerSizeCheck[(sizeof(CombatController) == 0x188) ? 1 : -1];
-typedef char CombatControllerGroupOffsetCheck[(offsetof(CombatController, m_pCombatData) == 0x80) ? 1 : -1];
-typedef char CombatControllerProcedureOffsetCheck[(offsetof(CombatController, unk8C) == 0x8C) ? 1 : -1];
-typedef char CombatControllerStateOffsetCheck[(offsetof(CombatController, m_pModifier) == 0x9C) ? 1 : -1];
-typedef char CombatControllerTimerOffsetCheck[(offsetof(CombatController, unkB4) == 0xB4) ? 1 : -1];
-typedef char CombatControllerActorOffsetCheck[(offsetof(CombatController, actor) == 0xBC) ? 1 : -1];
-typedef char CombatControllerFloatOffsetCheck[(offsetof(CombatController, floatCC) == 0xCC) ? 1 : -1];
-typedef char CombatControllerIdleOffsetCheck[(offsetof(CombatController, unkE8) == 0xE8) ? 1 : -1];
-typedef char CombatControllerRecordOffsetCheck[(offsetof(CombatController, unkFC) == 0xFC) ? 1 : -1];
-typedef char CombatControllerPointsOffsetCheck[(offsetof(CombatController, unk128) == 0x128) ? 1 : -1];
-typedef char CombatControllerIndicesOffsetCheck[(offsetof(CombatController, m_aucStateByIndex) == 0x140) ? 1 : -1];
-typedef char CombatControllerTailOffsetCheck[(offsetof(CombatController, unk14C) == 0x14C) ? 1 : -1];
+static_assert(sizeof(void*) != 4 || sizeof(CombatController) == 0x188, "CombatControllerSizeCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, m_pCombatData) == 0x80, "CombatControllerGroupOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, unk8C) == 0x8C, "CombatControllerProcedureOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, m_pModifier) == 0x9C, "CombatControllerStateOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, unkB4) == 0xB4, "CombatControllerTimerOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, m_pkAttacker) == 0xBC, "CombatControllerActorOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, pTarget) == 0xC0, "CombatControllerTargetOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, floatCC) == 0xCC, "CombatControllerFloatOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, unkE8) == 0xE8, "CombatControllerIdleOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, unkFC) == 0xFC, "CombatControllerRecordOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, unk128) == 0x128, "CombatControllerPointsOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, m_aucStateByIndex) == 0x140, "CombatControllerIndicesOffsetCheck");
+static_assert(sizeof(void*) != 4 || offsetof(CombatController, unk14C) == 0x14C, "CombatControllerTailOffsetCheck");

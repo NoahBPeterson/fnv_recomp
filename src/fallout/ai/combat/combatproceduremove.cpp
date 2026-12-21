@@ -13,6 +13,7 @@
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/PathingAvoidNode.h"
 #include "../../../../include/Setting.h"
+#include "../../../../include/CombatController.h"
 
 // src/fallout/ai/combat/combatproceduremove.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout/ai/combat/combatproceduremove.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -85,10 +86,6 @@ struct FUN_009d6c80_shell
 {
     void CombatState_UnreserveSecondaryCoverLocation();
 };
-struct IMH
-{
-    FUN_009d6c80_shell* CombatController_GetCombatState();
-};
 // If the bool at offset 0x54 is set, calls FUN_009d6c80 through the object at offset 4 and clears the flag.
 // @fnv 0x009d84b0
 // src: XBOX_PDB 0x009d84b0
@@ -97,17 +94,12 @@ void CombatProcedureMove::StartedPlanning()
 {
     if (bReservedSecondaryLocation)
     {
-        reinterpret_cast<IMH*>(pCombatController)->CombatController_GetCombatState()->CombatState_UnreserveSecondaryCoverLocation();
+        reinterpret_cast<FUN_009d6c80_shell*>(pCombatController->GetCombatState())->CombatState_UnreserveSecondaryCoverLocation();
         bReservedSecondaryLocation = 0;
     }
 }
 
-class Tile;
 namespace fnv_009d84e0 {
-struct IMH
-{
-    Tile* CombatController_GetCombatState();
-};
 struct FUN_009d7c20_shell
 {
     void CombatState_ReserveSecondaryCoverLocation();
@@ -121,17 +113,13 @@ void CombatProcedureMove::FinishedPlanning()
 {
     if (eState == 2 || eState == 3)
     {
-        reinterpret_cast<fnv_009d84e0::FUN_009d7c20_shell*>(reinterpret_cast<fnv_009d84e0::IMH*>(pCombatController)->CombatController_GetCombatState())
+        reinterpret_cast<fnv_009d84e0::FUN_009d7c20_shell*>(pCombatController->GetCombatState())
             ->CombatState_ReserveSecondaryCoverLocation();
         bReservedSecondaryLocation = true;
     }
 }
 
 
-struct TESAmmoInitCalls
-{
-    Actor* GetFieldBC();
-};
 struct MoveCompletionCheck
 {
     bool IsComplete();
@@ -141,7 +129,7 @@ struct MoveCompletionCheck
 // pdb locals: pattacker
 void CombatProcedureMove::UpdateCombatMovement()
 {
-    ::Actor* attacker = reinterpret_cast<TESAmmoInitCalls*>(pCombatController)->GetFieldBC();
+    ::Actor* attacker = pCombatController->GetAttacker();
     if (eState == 1 || eState == 2)
     {
         if (!reinterpret_cast<MoveCompletionCheck*>(this)->IsComplete())
@@ -151,7 +139,7 @@ void CombatProcedureMove::UpdateCombatMovement()
         ((CombatProcedure*)this)->RunProcedure();
     reinterpret_cast<CombatProcedureEngageTarget*>(this)->ClearMoveMode();
     if (bReservedSecondaryLocation)
-        reinterpret_cast<IMH*>(pCombatController)->CombatController_GetCombatState()->CombatState_UnreserveSecondaryCoverLocation();
+        reinterpret_cast<FUN_009d6c80_shell*>(pCombatController->GetCombatState())->CombatState_UnreserveSecondaryCoverLocation();
 }
 
 
@@ -422,7 +410,6 @@ struct MemberValue
 };
 struct IMValue
 {
-    Holder* CombatController_GetCombatState();
     ResultValue* FUN_004fb070(TargetActor*, void*);
 };
 struct ModeValue
@@ -442,7 +429,7 @@ extern ModeValue DAT_011a5650[];
 void CombatProcedureMove::UpdateOutput(OutputValue* output)
 {
     TargetActor* holder = reinterpret_cast<TargetActor*>(reinterpret_cast<CombatProcedureEngageTarget*>(this)->CombatProcedure_GetAttacker());
-    Holder* target = reinterpret_cast<IMValue*>(pCombatController)->CombatController_GetCombatState();
+    auto* target = reinterpret_cast<Holder*>(pCombatController->GetCombatState());
     output->Assign(
         DAT_011f1958->FUN_00825c00(holder->vtable->get(holder, holder, DAT_01012054))->BuildAvoidanceNodes());
     target->SetValue(CombatTimer_GetTimer());
@@ -717,10 +704,7 @@ struct MoveManager
     void CombatState_ReachedDestination(const MoveLoc&, int);
     MoveStamp Stamp();
 };
-struct MoveOwner
-{
-    MoveManager* Manager();
-};
+struct MoveOwner;
 struct MoveProbe
 {
     int unk00;
@@ -760,7 +744,7 @@ void CombatProcedureMove::Update_009d6ca0()
     MoveRef* actorsB = Actor();
     void* actorStatus5 = actorsB->Status();
     MoveRef* other7 = Target();
-    MoveManager* manager2 = reinterpret_cast<MoveOwner*>(pCombatController)->Manager();
+    auto* manager2 = reinterpret_cast<MoveManager*>(pCombatController->GetCombatState());
     switch (eState)
     {
     case 0:
@@ -1204,7 +1188,6 @@ struct Holder052
 };
 struct Manager052
 {
-    Holder052* CombatController_GetCombatState();
     bool CombatController_CombatPlanContainsAction(int);
 };
 struct Location052
@@ -1255,7 +1238,7 @@ bool CombatProcedureMove::CreatePath(Output052* arspAvoidNodeArray)
     float g;
     ::Actor* a = reinterpret_cast<CombatProcedureEngageTarget*>(this)->CombatProcedure_GetAttacker();
     void* c = reinterpret_cast<CombatProcedureEngageTarget*>(this)->GetTarget_00996e00();
-    Holder052* k = reinterpret_cast<Manager052*>(pCombatController)->CombatController_GetCombatState();
+    auto* k = reinterpret_cast<Holder052*>(pCombatController->GetCombatState());
     int b = 3;
     NiPoint3 h = DAT_011f426c;
     g = 0.0f;
@@ -1465,10 +1448,6 @@ struct DebugReference
     int GetFormEditorIDLength();
     const char* TESObjectREFR_GetFullName();
 };
-struct DebugOwner
-{
-    DebugReference* GetFieldBC();
-};
 struct DebugLocation
 {
     DebugPoint& FUN_006815c0();
@@ -1518,7 +1497,7 @@ void CombatProcedureMove::PrintDebugInfo(DebugDisplay* apDebugText, int aeLocati
     }
     DebugPoint position = reinterpret_cast<DebugLocation*>(&startTransform)->FUN_006815c0();
     DebugReference* cell = reinterpret_cast<DebugLocation*>(&startTransform)->GetHavokWorldObjectCountInSceneGraph_0084e3a0();
-    if (cell && cell != reinterpret_cast<DebugOwner*>(pCombatController)->GetFieldBC()->TESObjectREFR_GetSpace())
+    if (cell && cell != reinterpret_cast<DebugReference*>(pCombatController->GetAttacker())->TESObjectREFR_GetSpace())
         apDebugText->Print(aeLocation, aeJustify, "Destination: %s (%.02f,%.02f,%.02f)", cell->GetDebugName(), position.x, position.y,
                        position.z);
     else

@@ -7,6 +7,7 @@
 #include "../../../../include/CombatProcedureAttackGrenade.h"
 #include "../../../../include/IDebugText.h"
 #include "../../../../include/InterfaceManager.h"
+#include "../../../../include/CombatController.h"
 // LocalPoint: unit-local copy of the former shared stand-in Point. Same layout as NiPoint3 with the stand-in's own inline operators; with NiPoint3, WriteDebugText (0x009cb890) does not match.
 class Scalar;
 class Vector;
@@ -178,10 +179,6 @@ void FUN_009cafa0_shell::UpdateFields_009cafa0()
 }
 
 extern Setting originalRuntimeFloatSetting375;
-struct IMH
-{
-    struct FUN_009cb440_shell* CombatController_GetCombatState();
-};
 struct Helper_caae0
 {
     void __thiscall SetState();
@@ -203,7 +200,8 @@ void __thiscall FUN_009cb830_shell::CombatProcedureAttackGrenade_FiredProjectile
     *(bool*)((char*)this + 0x30) = 0;
     if (*(bool*)((char*)this + 0x14))
     {
-        (*(IMH**)((char*)this + 4))->CombatController_GetCombatState()->CombatState_SetTargetFlushed(1);
+        auto* controller = reinterpret_cast<CombatProcedure*>(this)->pCombatController;
+        reinterpret_cast<FUN_009cb440_shell*>(controller->GetCombatState())->CombatState_SetTargetFlushed(1);
         ((Helper_caae0*)this)->SetState();
     }
 }
@@ -456,13 +454,6 @@ class B9CB380Process
     void CombatState_SetTargetFlushed(bool bFlag);
 };
 
-class B9CB380Actor
-{
-  public:
-    B9CB380Mobile* GetMobile();
-    B9CB380Process* GetProcess();
-};
-
 class B9CB380World
 {
   public:
@@ -486,7 +477,7 @@ class B9CB380Package
 {
   public:
     int unk00;
-    B9CB380Actor* m_pkActor;
+    CombatController* controller;
     int unk08;
     int unk0C;
     int unk10;
@@ -513,8 +504,8 @@ class B9CB380Package
 // pdb locals: pcombatState, pattacker
 bool B9CB380Package::CombatProcedureAttackGrenade_CheckExplosion(B9CB380Form* apExplosion, int arLocation, float afTime)
 {
-    B9CB380Mobile* pkMobile2 = m_pkActor->GetMobile();
-    B9CB380Process* pkProcess = m_pkActor->GetProcess();
+    auto* pkMobile2 = reinterpret_cast<B9CB380Mobile*>(controller->GetAttacker());
+    auto* pkProcess = reinterpret_cast<B9CB380Process*>(controller->GetCombatState());
     if (!g_pkB9CB380World->IsThreatWithinLimits(pkMobile2, apExplosion, arLocation, afTime))
     {
         if (!m_kTimer.CombatTimer_IsSet())
@@ -600,7 +591,6 @@ struct Process
 struct Owner
 {
     Manager* ManagerGet();
-    Process* ProcessGet();
 };
 // pdb: class Procedure, size 0x1 (here 0x34), 0 members
 struct Procedure
@@ -675,7 +665,8 @@ bool Procedure::CombatProcedureAttackGrenade_GetTargetedPoint(LocalPoint* arTarg
     }
     if (!ptr && active)
     {
-        owner->ProcessGet()->Set(1);
+        auto* controller = reinterpret_cast<CombatController*>(owner);
+        reinterpret_cast<Process*>(controller->GetCombatState())->Set(1);
         Reset();
     }
     return ptr;
@@ -1115,7 +1106,6 @@ struct Obj586
 };
 struct Sub04
 {
-    Obj586* CombatController_GetCombatState();
     Obj703* GetCurrentWeapon();
     bool FUN_00981970();
 };
@@ -1168,8 +1158,7 @@ void Package::UpdateWeaponFire()
     actor2 = CombatProcedure_GetAttacker();
     ActorObj* i;
     i = GetTarget_00996e00();
-    Obj586* n;
-    n = m_04->CombatController_GetCombatState();
+    auto* n = reinterpret_cast<Obj586*>(reinterpret_cast<CombatController*>(m_04)->GetCombatState());
     Obj703* s;
     s = m_04->GetCurrentWeapon();
     Obj70* aPObj;

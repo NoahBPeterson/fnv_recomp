@@ -5708,11 +5708,7 @@ struct P029Group
     unsigned CombatGroup_GetMemberCount();
     P029Actor* GetIntAt(unsigned);
 };
-struct P029Input
-{
-    P029Combat* CombatController_GetCombatState();
-    P029Group* FUN_004fb070();
-};
+struct P029Input;
 struct P029Action
 {
     int FUN_0041ca90();
@@ -5855,8 +5851,9 @@ bool P029Manager::TryStartDialogue(P029Actor* apSpeaker, void* apTarget, int aiD
     P029Timer* b = 0;
     if (apCombatController)
     {
-        P029Combat* group = apCombatController->CombatController_GetCombatState();
-        P029Group* combat = apCombatController->FUN_004fb070();
+        auto* controller = reinterpret_cast<CombatController*>(apCombatController);
+        auto* group = reinterpret_cast<P029Combat*>(controller->GetCombatState());
+        auto* combat = reinterpret_cast<P029Group*>(controller->GetCombatGroup());
         if (aiDialogueType == 2)
         {
             switch (aiDialogueTopic)
@@ -5952,7 +5949,8 @@ bool P029Manager::TryStartDialogue(P029Actor* apSpeaker, void* apTarget, int aiD
     P029Actor* f = 0;
     if (c && apCombatController)
     {
-        P029Group* combat = apCombatController->FUN_004fb070();
+        auto* controller = reinterpret_cast<CombatController*>(apCombatController);
+        auto* combat = reinterpret_cast<P029Group*>(controller->GetCombatGroup());
         float count = DAT_0108d24c;
         unsigned nearest = combat->CombatGroup_GetMemberCount();
         P029Position position = a->TESObjectREFR_GetWorldLocation();
@@ -9086,12 +9084,6 @@ struct Stamp99
     Stamp99(float);
     float FUN_00435e00();
 };
-struct Context99
-{
-    Ref99* GetFieldBC();
-    Ref99* CombatController_GetTarget();
-    void* FUN_004fb070();
-};
 struct Out99
 {
     void CombatLocation_SetRef(Ref99*);
@@ -9230,7 +9222,7 @@ struct Self99
     int unk1b8;
     int unk1bc;
     int unk1c0;
-    Context99* context;
+    CombatController* context;
     bool CombatState_CheckMovement_009a02a0(Loc99*, int, int);
     bool CombatState_FindBestCoverLocation(int, int*, void*, Out99*, int);
     bool CombatState_FindBestFleeLocation(void*, Out99*, int);
@@ -9242,8 +9234,8 @@ struct Self99
 // pdb locals: ptarget, attackerWorldLoc, pactorBase, pattacker, fclosestHelperDistanceSquared, pclosestHelper, targetWorldLoc, pactorMap, it, phelper, iformID, ereaction, helperWorldLoc, fsquaredDistance, ftargetAttackerDistanceSquared, pref, ftargetHelperDistanceSquared, fclosestDoorDistanceSquared, doorArray, fclosestDoorDistance, attackerLoc, pclosestDoor, i, doorLoc ...
 bool Self99::CombatState_FindBestFleeLocation(void* apCombatCoverLocation, Out99* apRetLocation, int aiLocation)
 {
-    Ref99* actor15 = context->GetFieldBC();
-    Ref99* target0 = context->CombatController_GetTarget();
+    auto* actor15 = reinterpret_cast<Ref99*>(context->GetAttacker());
+    auto* target0 = reinterpret_cast<Ref99*>(context->CombatController_GetTarget());
     Loc99 origin13 = actor15->TESObjectREFR_GetWorldLocation();
     if (target0)
     {
@@ -9337,7 +9329,7 @@ bool Self99::CombatState_FindBestFleeLocation(void* apCombatCoverLocation, Out99
                         continue;
                     if (!CombatState_CheckMovement_009a02a0(&link36->DoorTeleportData_GetTeleportWorldLocation(), 1, 1))
                         continue;
-                    if (((Cast99*)context->FUN_004fb070())
+                    if (reinterpret_cast<Cast99*>(context->GetCombatGroup())
                             ->FindRefInRadius(&objectLocation6, *originalRuntimeFloatSetting446.Setting_Float_00403e20(), 0))
                         continue;
                     Pos99 objectPos45 = *object21->Position();

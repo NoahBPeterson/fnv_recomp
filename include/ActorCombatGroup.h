@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CombatTargetTimestamp.h"
+#include <stddef.h>
 
 class Actor;
 class BGSLoadGameBuffer;
@@ -10,6 +11,17 @@ class CombatTarget;
 template <class T, unsigned int Growth> class BSSimpleArray;
 struct Inner097;
 struct Member;
+
+// 009890e0 copies the position and its owning world/cell as one record.
+// The space is borrowed. A null space means the position is not usable.
+struct CombatDetectedLocation
+{
+    float x, y, z;
+    void* space;
+};
+static_assert(sizeof(void*) != 4 || (offsetof(CombatDetectedLocation, space) == 12 &&
+                                    sizeof(CombatDetectedLocation) == 16),
+              "Win32 combat location layout");
 
 class ActorCombatGroup
 {
@@ -23,6 +35,7 @@ public:
     CombatActor* GetIntAt(unsigned int index);
     unsigned int __thiscall GetCount();
     bool CombatGroup_IsSearching();
+    bool GetDetectedTargetLocation(const Actor* target, CombatDetectedLocation& location);
     void FillTargetArray(BSSimpleArray<Actor*, 1024>& actors);
     void FillMemberArray(BSSimpleArray<Actor*, 1024>& actors);
     unsigned int CombatGroup_GetTargetCount();

@@ -5,6 +5,7 @@
 #include "../../../../include/TESForm.h"
 #include "../../../../include/CombatProcedureAttackLow.h"
 #include "../../../../include/TESObjectWEAP.h"
+#include "../../../../include/CombatController.h"
 
 // src/fallout/ai/combat/combatprocedureattacklow.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout/ai/combat/combatprocedureattacklow.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
@@ -283,11 +284,6 @@ struct FUN_0099a2d0_state
     TESObjectWEAP* FUN_0097c150(int aiType);
 };
 
-struct FUN_00586150_ctrl
-{
-    FUN_0099a2d0_state* CombatController_GetCombatState();
-};
-
 float& __fastcall Setting_Float_00403e20(float* apSetting);
 float RandomFloat(float afMin, float afMax);
 void __cdecl HitData_InitializeHitData(AnimIdle* apPackage, FUN_009cbb70_actor* apActor, FUN_009cbb70_actor* apTarget, float afTime);
@@ -301,7 +297,7 @@ extern const char DAT_01090b30[];
 struct FUN_009cbb70_shell
 {
     virtual ~FUN_009cbb70_shell();
-    FUN_00586150_ctrl* pController;
+    CombatController* pController;
     char padCur[8];
     int iState;
     float fTime;
@@ -321,7 +317,7 @@ void FUN_009cbb70_shell::CombatProcedureAttackLow_Update()
 {
     FUN_009cbb70_actor* kActor = CombatProcedure_GetAttacker();
     FUN_009cbb70_actor* pTarget = GetTarget_00996e00();
-    FUN_0099a2d0_state* pState2 = pController->CombatController_GetCombatState();
+    auto* pState2 = reinterpret_cast<FUN_0099a2d0_state*>(pController->GetCombatState());
     if (!pTarget || pTarget->TESObjectREFR_GetSpace() != kActor->TESObjectREFR_GetSpace())
     {
         CombatProcedure_SetFailed(DAT_01090b30);

@@ -753,41 +753,21 @@ CombatTargetTimestamp ActorCombatGroup::GetLastDetectedTimestamp(Actor* apTarget
 }
 
 
-namespace fnv_009890e0 {
-
-
-struct CoordinateTriple
-{
-    float _00;
-    float _04;
-    float _08;
-    void* _0c;
-    unsigned int __thiscall _ref_0084e3a0();
-};
-// ActorCombatGroup query at 0x009890e0; its shared header lacks GetDetectedTargetLocation.
-struct DetectedTargetLocationQuery
-{
-    bool __thiscall GetDetectedTargetLocation(Actor* apTarget, CoordinateTriple& arLastDetectedLocation);
-};
 // @fnv 0x009890e0
-// pdb: CombatGroup::GetTargetLastDetectedLocation | CombatGroup.obj | debug, call graph (shared callers), medium
-// pdb params: apTarget, arLastDetectedLocation
-// pdb locals: pcombatTarget
-bool __thiscall DetectedTargetLocationQuery::GetDetectedTargetLocation(Actor* apTarget, CoordinateTriple& arLastDetectedLocation)
+// The saved coordinates are only valid when their space at +0x24 is set.
+bool ActorCombatGroup::GetDetectedTargetLocation(const Actor* target, CombatDetectedLocation& location)
 {
-    CombatTarget* pcombatTarget;
-    pcombatTarget = reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_GetCombatTargetForActor(apTarget);
-    if (pcombatTarget != 0)
-    {
-        if (((CoordinateTriple*)((char*)pcombatTarget + 0x18))->_ref_0084e3a0())
-        {
-            arLastDetectedLocation = *((CoordinateTriple*)((char*)pcombatTarget + 0x18));
-            return true;
-        }
-    }
-    return false;
+    const CombatTarget* entry = CombatGroup_GetCombatTargetForActor(target);
+    if (!entry)
+        return false;
+
+    CombatDetectedLocation detected;
+    std::memcpy(&detected, entry->pActor + 0x18, sizeof(detected));
+    if (!detected.space)
+        return false;
+    location = detected;
+    return true;
 }
-}  // namespace fnv_009890e0
 
 // pdb: class Calendar, size 0x1c (here 0x1), 7 members
 struct Calendar
@@ -5000,16 +4980,6 @@ float FUN_0098cb30_cls::CombatGroup_GetMemberCombatStrength(FUN_0098cb30_inner* 
     return fSum;
 }
 
-class B8EB30Group;
-
-class B8EB30GroupInfo
-{
-  public:
-    B8EB30Group* GetGroup();
-};
-
-
-
 extern Actor* g_thePlayer;
 
 class B8EB30Group
@@ -5031,8 +5001,8 @@ void B8EB30Group::RemoveActorsNotInGroup(void* pvUnused)
         Actor* pkActor2 = GetAt(i);
         if (pkActor2 == g_thePlayer)
             continue;
-        B8EB30GroupInfo* pkInfo = reinterpret_cast<B8EB30GroupInfo*>(pkActor2->GetCombatController());
-        if (!pkInfo || pkInfo->GetGroup() != this)
+        CombatController* controller = pkActor2->GetCombatController();
+        if (!controller || controller->GetCombatGroup() != reinterpret_cast<ActorCombatGroup*>(this))
         {
             RemoveMemberAt(pkActor2);
             i--;

@@ -83,6 +83,12 @@ static void CheckCombatCache()
     auto* controller = reinterpret_cast<CombatController*>(controllerBytes);
     ActorInput a{}, b{}, c{};
     GroupInput group{};
+    // Keep all four reads distinguishable, including the adjacent actor slots.
+    CHECK(!controller->GetCombatGroup() && !controller->GetCombatState());
+    CHECK(!controller->GetAttacker() && !controller->CombatController_GetTarget());
+    CHECK(!CombatController_IsSearching(controller));
+    controller->combat = reinterpret_cast<CombatState*>(&process);
+    controller->m_pkAttacker = c.actor();
     group.searchCount = 2;
     auto& targets = group.prefix.targets;
     targets.pBuffer = targets._Allocate(4);
@@ -111,6 +117,11 @@ static void CheckCombatCache()
     controller->pTarget = a.actor();
     controller->m_pCombatData = reinterpret_cast<ActorCombatGroup*>(&group);
     CHECK(actor->Actor::GetCombatController() == controller);
+    CHECK(controller->GetCombatGroup() == reinterpret_cast<ActorCombatGroup*>(&group));
+    CHECK(controller->GetCombatState() == reinterpret_cast<CombatState*>(&process));
+    CHECK(controller->GetAttacker() == c.actor());
+    CHECK(controller->CombatController_GetTarget() == reinterpret_cast<CombatActor*>(a.actor()));
+    CHECK(controller->GetCombatGroup()->CombatGroup_IsSearching());
     actor->UpdateCombatData();
     auto* t = actor->pCurrentCombatTargetArray;
     auto* m = actor->pCurrentCombatMemberArray;
@@ -119,6 +130,7 @@ static void CheckCombatCache()
     CHECK(t->pBuffer[0] == a.actor() && t->pBuffer[3] == b.actor() && m->pBuffer[0] == c.actor());
 
     group.searchCount = 0;
+    CHECK(!controller->GetCombatGroup()->CombatGroup_IsSearching());
     targets.iSize = 2;
     actor->UpdateCombatData();
     CHECK(!actor->bSearchingInCombat && t->iSize == 2 && t->SimpleArrayStorage == 4);
@@ -181,6 +193,18 @@ void CheckCombatTargets(CombatManager& manager)
     CHECK(group->CombatGroup_GetCombatTarget(1) == buffer + 1);
     CHECK(group->CombatGroup_GetCombatTargetForActor(b.actor()) == buffer);
     CHECK(group->CombatGroup_GetCombatTargetForNumericID(c.id) == buffer + 2);
+    CombatDetectedLocation detected{1.0f, 2.0f, 3.0f, &a};
+    const auto original = detected;
+    CHECK(!group->GetDetectedTargetLocation(missing.actor(), detected));
+    CHECK(!std::memcmp(&detected, &original, sizeof(detected)));
+    CombatDetectedLocation stored{7.0f, -4.0f, 1.5f, nullptr};
+    std::memcpy(buffer[2].pActor + 0x18, &stored, sizeof(stored));
+    CHECK(!group->GetDetectedTargetLocation(c.actor(), detected));
+    CHECK(!std::memcmp(&detected, &original, sizeof(detected)));
+    stored.space = &b;
+    std::memcpy(buffer[2].pActor + 0x18, &stored, sizeof(stored));
+    CHECK(group->GetDetectedTargetLocation(c.actor(), detected));
+    CHECK(!std::memcmp(&detected, &stored, sizeof(detected)));
     CHECK(!group->CombatGroup_IsTarget(missing.actor()));
 
     ControllerInput requester{}, occupied{}, neutral{};

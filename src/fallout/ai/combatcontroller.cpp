@@ -393,6 +393,28 @@ bool __fastcall IsControllerFlag4Set(CombatController* controller)
     return *reinterpret_cast<unsigned short*>(&controller->specificFlags) & 0x4;
 }
 
+// The PC folds these reads with unrelated getters at the same offsets.
+// Only controller callers use these views. None transfers ownership.
+ActorCombatGroup* CombatController::GetCombatGroup() // 004fb070
+{
+    return m_pCombatData;
+}
+
+CombatState* CombatController::GetCombatState() // 00586150
+{
+    return combat;
+}
+
+Actor* CombatController::GetAttacker() // 0097ae90
+{
+    return m_pkAttacker;
+}
+
+CombatActor* CombatController::CombatController_GetTarget() // 004030b0
+{
+    return reinterpret_cast<CombatActor*>(pTarget);
+}
+
 // @fnv 0x00981420
 // src: XBOX_DEBUG_PDB 0x00981420
 // pdb: CombatController::IsSearching | CombatController.obj | debug, call graph, high

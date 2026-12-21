@@ -5,7 +5,8 @@
 #include "../../../../include/NavMesh.h"
 #include "../../../../include/Actor.h"
 #include "../../../../include/CombatProcedure.h"
-#include "../../../../include/EffectSetting.h"
+#include "../../../../include/CombatController.h"
+#include "../../../../include/ActorCombatGroup.h"
 #include "../../../../include/NavMeshPtr.h"
 #include "../../../../include/PathingLocation.h"
 #include "../../../../include/PathingRequestLOS.h"
@@ -148,7 +149,7 @@ struct FUN_009d8d20_Class
 void __thiscall CombatProcedureSearch::UpdateEngageTarget()
 {
     Actor* pattacker = CombatProcedure_GetAttacker();
-    EffectSetting* pcombatGroup = ((const EffectSetting**)((char*)this + 4))[0]->GetCastSound();
+    ActorCombatGroup* pcombatGroup = pCombatController->GetCombatGroup();
     if (pcombatGroup && ((FUN_009d8d20_Class*)pcombatGroup)->GetFieldEC() == (int)pattacker)
         ((FUN_009d8d00_shell*)pcombatGroup)->SetFieldEC(0);
     pattacker->StopMoving();
@@ -272,10 +273,6 @@ struct Context
     double GetMoveSpeed_009442a0();
     int GetFieldD0();
 };
-struct Owner
-{
-    Context* FUN_004fb070();
-};
 extern const char DAT_01090b68[], DAT_01092078[], DAT_0109205c[], DAT_0108cfe4[], DAT_0109204c[], DAT_0109202c[],
     DAT_01092020[], DAT_0109200c[], DAT_01091ff0[], DAT_01091fe0[], DAT_01091fd8[], DAT_01091fb0[], DAT_01091f88[],
     DAT_01091f60[], DAT_01091f40[];
@@ -300,7 +297,7 @@ void CombatProcedureSearch::PrintDebugInfo(Output* apDebugText, int aeLocation, 
 {
     using namespace SearchDiagnostics;
     Reference* actor = reinterpret_cast<Reference*>(CombatProcedure_GetAttacker());
-    SearchDiagnostics::Context* context = reinterpret_cast<SearchDiagnostics::Owner*>(pCombatController)->FUN_004fb070();
+    auto* context = reinterpret_cast<SearchDiagnostics::Context*>(pCombatController->GetCombatGroup());
     switch (eState)
     {
     case 0:
@@ -455,7 +452,6 @@ struct RangeSub
 struct ContextSub
 {
     BSPortalGraphSub* GetPortalGraph_009d9f20();
-    bool CombatGroup_IsSearching();
     SearchRef* CombatGroup_FindSearchLocation(void*, int, int);
     SearchRef* FindNearestCombatNode(void*, float, int);
     void CombatGroup_ReserveSearchDoor(void*);
@@ -472,8 +468,6 @@ struct ContextSub
 
 struct OwnerSub
 {
-    ContextSub* FUN_004fb070();
-    TileSub* CombatController_GetCombatState();
     int Projectile_GetSecondaryItemChange();
 };
 
@@ -611,9 +605,10 @@ void CombatProcedureSearch::UpdateSearchState()
     pActor2 = static_cast<ActorSub*>(this->CombatProcedure_GetAttacker());
     pUnk7 = this->GetTarget_00996e00();
     hasTarget_2 = pActor2->FUN_00931850();
-    pContext = reinterpret_cast<OwnerSub*>(this->pCombatController)->FUN_004fb070();
+    auto* group = pCombatController->GetCombatGroup();
+    pContext = reinterpret_cast<ContextSub*>(group);
     m_pPortalConnectivityGraphInfo = pContext->GetPortalGraph_009d9f20();
-    pTile2 = reinterpret_cast<OwnerSub*>(this->pCombatController)->CombatController_GetCombatState();
+    pTile2 = reinterpret_cast<TileSub*>(pCombatController->GetCombatState());
 
     switch (this->eState)
     {
@@ -625,7 +620,7 @@ void CombatProcedureSearch::UpdateSearchState()
             break;
         }
         this->pSearchDoor = 0;
-        if (pContext->CombatGroup_IsSearching())
+        if (group->CombatGroup_IsSearching())
         {
             SearchRef* pObj28 = pContext->CombatGroup_FindSearchLocation(pActor2, 0, 0);
             if (pObj28 && pObj28->CombatSearchLocation_GetScore() > DAT_0101db88)

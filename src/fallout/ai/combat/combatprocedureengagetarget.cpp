@@ -5,6 +5,7 @@
 #include "../../../../include/CombatProcedureEngageTarget.h"
 #include "../../../../include/CombatTargetTimestamp.h"
 #include "../../../../include/NiPoint3.h"
+#include "../../../../include/CombatController.h"
 // In-class bodies of the former Point stand-in.
 __forceinline NiPoint3::NiPoint3(float px, float py, float pz) : x(px), y(py), z(pz)
 {}
@@ -241,15 +242,11 @@ struct Controller
     bool CombatState_FindOptimalLocation(float, float, float, float, Query*, bool);
     bool CombatState_CheckMovement_009a02a0(const Vec4&, bool, bool);
 };
-struct Context
-{
-    Controller* CombatController_GetCombatState();
-};
 // Retained: CombatProcedureEngageTarget.h lacks these fields and the pathing helper declarations.
 struct Procedure
 {
     int unk00;
-    Context* context;
+    CombatController* context;
     int unk08, unk0c, unk10;
     float range, height, angle;
     int unk20, unk24, unk28, unk2c;
@@ -295,7 +292,7 @@ bool Procedure::CheckAndApply(bool abOutsideAbsoluteRange)
         Actor* actor2 = CombatProcedure_GetAttacker();
         Actor* targetActor2 = GetTarget_00996e00();
         Query query2;
-        Controller* controller5 = context->CombatController_GetCombatState();
+        auto* controller5 = reinterpret_cast<Controller*>(context->GetCombatState());
         if (!controller5->CombatState_FindOptimalLocation(range, height, range * DAT_01011588, angle, &query2, true))
             return false;
         if (!controller5->CombatState_CheckMovement_009a02a0(query2.FUN_006815c0(), true, false))
@@ -772,7 +769,6 @@ struct CombatCtrlObj
 
 struct CombatOwner
 {
-    CombatCtrlObj* GetCombatCtrl();
     bool HasTarget();
     void* GetGroup();
 };
@@ -846,7 +842,7 @@ void EngageProc::UpdateEngagement()
 {
     Actor* actorZ = GetActor();
     Actor* target = GetTarget();
-    CombatCtrlObj* ctrlD = m_pSharedOwner->GetCombatCtrl();
+    auto* ctrlD = reinterpret_cast<CombatCtrlObj*>(reinterpret_cast<CombatController*>(m_pSharedOwner)->GetCombatState());
     if (target == 0)
     {
         return;

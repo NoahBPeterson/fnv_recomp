@@ -5,6 +5,9 @@
 #include "../../../../include/NiPoint3.h"
 #include "../../../../include/CombatWorldStateListNode.h"
 #include "../../../../include/CombatWorldStateArray.h"
+#include "../../../../include/ActorCombatGroup.h"
+#include "../../../../include/CombatController.h"
+#include "fnv_combat_strategy.h"
 
 // @fnv 0x0062d990
 // pdb: TriggerEntry::QNextEntry | TESTrapListener.obj | debug, call graph, medium
@@ -419,12 +422,6 @@ struct Process
     virtual void v450();
     virtual bool Ready();
 };
-struct Caster
-{
-    void* FUN_0045cd60();
-    int CombatGroup_GetMemberGroupStrategyAssignment(Actor*);
-    bool CombatGroup_IsSearching();
-};
 struct State
 {
     Entry* GetFieldValue();
@@ -453,10 +450,6 @@ struct State
 struct Context
 {
     void ValidateCurrentWeapon();
-    State* CombatController_GetCombatState();
-    Actor* GetFieldBC();
-    Actor* CombatController_GetTarget();
-    Caster* FUN_004fb070();
     Form* BGSProjectile_GetExplosion();
     Form* FUN_004fd3e0();
     bool FUN_009a0240();
@@ -490,14 +483,15 @@ void WorldStateManager::CombatWorldStateArray_Update(Context* apCombatController
 {
     CombatWorldStateArray_ClearValues();
     apCombatController->ValidateCurrentWeapon();
-    State* stateB = apCombatController->CombatController_GetCombatState();
-    Actor* actor15 = apCombatController->GetFieldBC();
-    Actor* target9 = apCombatController->CombatController_GetTarget();
+    auto* controller = reinterpret_cast<::CombatController*>(apCombatController);
+    auto* stateB = reinterpret_cast<State*>(controller->GetCombatState());
+    Actor* actor15 = controller->GetAttacker();
+    auto* target9 = reinterpret_cast<Actor*>(controller->CombatController_GetTarget());
     Pos position6 = actor15->TESObjectREFR_GetWorldLocation<Pos>();
     Pos targetPositions5;
     if (target9)
         targetPositions5 = target9->TESObjectREFR_GetWorldLocation<Pos>();
-    Caster* local4 = apCombatController->FUN_004fb070();
+    ActorCombatGroup* combatGroup = controller->GetCombatGroup();
     unsigned int q = 0;
     Form* bolt9 = apCombatController->BGSProjectile_GetExplosion();
     Form* localX = apCombatController->FUN_004fd3e0();
@@ -620,11 +614,11 @@ void WorldStateManager::CombatWorldStateArray_Update(Context* apCombatController
         }
     }
     CombatWorldStateArray_SetValue(15, stateB->CombatState_CheckShouldFlee());
-    void* magicTarget3 = local4->FUN_0045cd60();
-    if (magicTarget3)
-        CombatWorldStateArray_SetValue(19, local4->CombatGroup_GetMemberGroupStrategyAssignment(actor15));
+    auto* group = reinterpret_cast<FnvCombat::GroupPrefix*>(combatGroup);
+    if (group->strategy)
+        CombatWorldStateArray_SetValue(19, FnvCombat::Assignment(group, actor15));
     int flags28 = stateB->BGSExplosion_GetImpactDataSet();
-    if (local4->CombatGroup_IsSearching())
+    if (combatGroup->CombatGroup_IsSearching())
         flags28 |= 65536;
     if (apCombatController->FUN_009a0240())
         flags28 |= 131072;
