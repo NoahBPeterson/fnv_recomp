@@ -1,19 +1,20 @@
-// 00995830 -> 00995870/00995890. The manager's cover map owns the
-// recursive write count and writer ID; neither belongs to a world space.
-#include <intrin.h>
-extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
+// PC 009611e0 reads +18 on the combat manager. Other receivers at
+// that folded address (including NiAVObject) are not combat maps.
+CombatCoverMap* CombatManager::GetCoverMap()
+{
+    return pCoverMap;
+}
 
+// 00825c00 reads the adjacent threat map at +14 on this same manager.
+CombatThreatMap* CombatManager::GetThreatMap()
+{
+    return pThreatMap;
+}
+
+// 00995830 checks ownership again after every release. Do not drop
+// another thread's recursion or combine the releases into a bulk reset.
 void ReleaseOwnedCoverWrites()
 {
-    auto* cover = g_011f1958 ? g_011f1958->pCoverMap : nullptr;
-    if (!cover)
-        return;
-    auto& lock = cover->Lock;
-    constexpr unsigned writer = 0x80000000u;
-    if (lock.m_uiWriterThreadId != GetCurrentThreadId() || lock.m_uiLockState <= writer)
-        return;
-    // No reader or other writer can enter while the write bit is set.
-    // Clear ownership before publishing the unlocked state.
-    lock.m_uiWriterThreadId = 0;
-    _InterlockedExchange(reinterpret_cast<volatile long*>(&lock.m_uiLockState), 0);
+    while (g_011f1958->GetCoverMap()->IsCurrentThreadWriting())
+        g_011f1958->GetCoverMap()->UnlockForWrite();
 }

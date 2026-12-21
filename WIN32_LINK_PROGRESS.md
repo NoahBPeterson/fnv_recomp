@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E378
+## Win32 checkpoint: E379
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 115,710 | **10,469** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 115,676 | **10,503** |
 | Full-game duplicate names | 617 | 584 | **33** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,129 | **365** |
-| Separate modular check, with the expanded provider set (rechecked E378) | 8,057 | 4,061 | **3,996** |
+| Separate modular check, with the expanded provider set (rechecked E379) | 8,057 | 4,061 | **3,996** |
 
-Compared with E377 (8e587b9e), the strict link cleared 33 unresolved names and 0 duplicates. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
+Compared with E378 (9027213f), the strict link cleared 34 unresolved names and 0 duplicates. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,944 unresolved names, 13 duplicates and 52 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,927, 10 and 79 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,978 unresolved names, 13 duplicates and 52 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,961, 10 and 79 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E379: Rebuilt all 246 Win32 units into eight Bethesda libraries. Re-linked both int374bm and int379bm across all 255 combinations: same missing sets, no duplicates, 4,474 missing together. int379v with these archives matched int378v on all three probes (0/4,267/4,061; 0 duplicates). The earlier int366bs logs have a different BSMenu input signature and are not this baseline.
 
 E378: int378v rechecked the existing 82 Gamebryo providers (0), 90 combined (4,267) and 93 with support (4,061); 93 stable input hashes, no changed missing sets or duplicate definitions. No Bethesda archive rebuild needed for these external units.
 
@@ -429,6 +431,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E379: Unified nine PC BSReadWriteLock operations and the LOS/cover/threat call sites; restored the cover-map lock, boolean owner check and one-write-at-a-time planner cleanup. Preserve the original state-before-owner release and persistent reservation on a failed try. 10/10 x86 units, 12 reassigned functions verified in COFF. -34 names (36 mentions), +0, unchanged duplicates/startup. Win32 test_tile_lookup.run passed against real combat storage (ten additional identical replays), including recursive owners, cross-thread cleanup, reserved writer, two readers and final release. test_pathing_los.py passed /Od and /O2, three cycles each. No stress-safety or in-game claim.
 - E378: Unified NVEX and XNVP portal reads, mesh edge initialization, and signed legacy door-index storage. Keep the 46/6/10-byte on-disk formats separate from the Win32 12-byte edge. Restored 16/32-bit conversions and scalar BSA fields. 12/12 Win32 units; 12 function mappings and one EH mapping checked. -33 full names (39 mentions), +0; duplicate and startup sets unchanged. test_navmesh_edges.py passed /Od and /O2 on unaligned inputs in both byte orders, version boundaries, resolved/missing IDs, door growth, all 65,536 word values and BSA offsets. File and world fixtures, not an installed-game load. test_pathing_los.py also passed three cycles each with zero live objects.
 - E377: Typed LOS grid construction from mesh or metadata, borrowed navmesh lookup and cell ownership. Wired 22 world reads to TESWorldInstance, including four private model-loader names. Corrected the serialized cell ID, grid vs map keys, dropped-reference consumption and count backpatch. Preserved PC Clear(false) on replacement; the PC does not destroy displaced pointers during a size change. 16/16 Win32 units, 24 PC method mappings and ten EH entries checked. -56 full names (60 mentions), -1 duplicate and -1 startup; no additions. test_pathing_los.py passed /Od and /O2 in three cycles with repeated setup, mesh miss, release, scalar score bytes, disordered IDs and 64-entry count encoding. Test IDs and world lookup are fixtures, not an installed save. Room, batch, grass, shader lifetime and water-zone regressions passed.
 - E376: Reconnected mesh grid reads (006911F0, 00691210, 00691240) to borrowed BSSimpleArray<unsigned short> lists and wired all four visibility callers, preserving the two checked and two valid-index paths. Restored row/column membership, separate 16/32-bit keys, signed score and unsigned index allocation, grid score import/export and ratio. The nine-unit Win32 rebuild supplies 31 remapped functions with 8 retained EH bindings. Strict -85/+0 (93 mentions on removed names), no duplicate/startup change. tools/test_pathing_los.py passed three cycles each at /Od and /O2: two-of-four cells, unsigned bounds and 32-bit key, score sentinels, all-seen expansion, missing mesh, retained index buffer and 2,049-entry growth. Real allocator, mesh handles and map with isolated geometry/world fixtures; not live navigation. Room, batch, grass cache, shader lifetime and water map tests passed. The grass fixture now uses the same shared RTTI objects as its production bounds path.
@@ -1481,6 +1484,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int376s/strict-x86 (9 rebuilt) | 115,799 | 585 | 1,130 | Strict -85/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,855/-12/-51. LNK1120 remains. |
 | int377s/strict-x86 (16 rebuilt) | 115,743 | 584 | 1,129 | Strict -56/+0 names, -1/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,911/-13/-52. LNK1120 remains. |
 | int378s/strict-x86 (12 rebuilt) | 115,710 | 584 | 1,129 | Strict -33/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,944/-13/-52. LNK1120 remains. |
+| int379s/strict-x86 (10 rebuilt) | 115,676 | 584 | 1,129 | Strict -34/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,978/-13/-52. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1601,7 +1605,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Check BSReadWriteLock ownership, nested acquisitions and last-reader release against the LOS map. Keep the location at +1c distinct from the +4c lock.
+- Next: Resolve the actual combat target query, remove the unassigned null-return duplicate and distinguish target form IDs from group membership.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

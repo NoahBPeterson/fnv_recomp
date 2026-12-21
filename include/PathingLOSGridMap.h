@@ -2,6 +2,7 @@
 #include "NiRefObject.h"
 
 #include "BSSimpleArray.h"
+#include "BSReadWriteLock.h"
 #include "NavMeshPtr.h"
 #include <stddef.h>
 
@@ -55,10 +56,10 @@ public:
     unsigned char _pad1[0x24];
     float fRadius;
     float savedValue;
-    unsigned int lockStorage[2];
+    BSReadWriteLock lock;
 };
 
 static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, m_1C) == 0x1c, "PC LOS center");
 static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, savedValue) == 0x48, "PC LOS saved value");
-static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, lockStorage) == 0x4c, "PC LOS lock");
+static_assert(sizeof(void*) != 4 || offsetof(PathingLOSGridMap, lock) == 0x4c, "PC LOS lock");
 static_assert(sizeof(void*) != 4 || sizeof(PathingLOSGridMap) == 0x54, "PC LOS grid map");

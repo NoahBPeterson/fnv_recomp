@@ -3699,45 +3699,50 @@
     },
     {
      "address": "0x00aa6060",
-     "symbol": "?AcquireLock@fnv_00aa6060@@YIXPAUReadWriteLock@@@Z",
+     "symbol": "?LockForWrite@BSReadWriteLock@@QAEXXZ",
      "size": 184
     },
     {
      "address": "0x00aa6120",
-     "symbol": "?BSReadWriteLock_TryLockForRead@Lock00aa6120@fnv_00aa6120@@QAE_NXZ",
+     "symbol": "?TryLockForRead@BSReadWriteLock@@QAE_NXZ",
      "size": 143
     },
     {
      "address": "0x00aa61b0",
-     "symbol": "?BSReadWriteLock_TryLockForWrite@Lock00aa61b0@fnv_00aa61b0@@QAE_NXZ",
+     "symbol": "?TryLockForWrite@BSReadWriteLock@@QAE_NXZ",
      "size": 103
     },
     {
      "address": "0x00aa6220",
-     "symbol": "?BSReadWriteLock_TryLockForWriteAndReserve@Lock00aa6220@fnv_00aa6220@@QAE_NXZ",
+     "symbol": "?TryLockForWriteAndReserve@BSReadWriteLock@@QAE_NXZ",
      "size": 158
     },
     {
      "address": "0x00aa62c0",
-     "symbol": "?BSReadWriteLock_UnlockRead@Lock00aa62c0@@QAEXXZ",
+     "symbol": "?UnlockRead@BSReadWriteLock@@QAEXXZ",
      "size": 21
     },
     {
      "address": "0x00aa62e0",
-     "symbol": "?BSReadWriteLock_UnlockWrite@FUN_00aa62e0_shell@@QAEXXZ",
+     "symbol": "?UnlockWrite@BSReadWriteLock@@QAEXXZ",
      "size": 71
     }
    ],
    "symbols": {
     "??0PerkEntryConditionSet@@QAE@XZ": "0x005e9f60",
-    "?AcquireLock@fnv_00aa6060@@YIXPAUReadWriteLock@@@Z": "0x00aa6060",
     "??0BGSPerkEntry@@QAE@XZ": "0x005e9530",
     "??_7BGSEntryPointPerkEntry@@6B@": "0x01046d0c",
     "__imp_?InterlockedCompareExchange@@YGJPCJJJ@Z": "0x00fdf1bc",
     "__imp__GetCurrentThreadId@0": "0x00fdf1d0",
     "__imp__InterlockedCompareExchange@12": "0x00fdf1bc",
     "__imp__InterlockedDecrement@4": "0x00fdf1c4",
-    "__imp__Sleep@4": "0x00fdf104"
+    "__imp__Sleep@4": "0x00fdf104",
+    "?LockForWrite@BSReadWriteLock@@QAEXXZ": "0x00aa6060",
+    "?TryLockForRead@BSReadWriteLock@@QAE_NXZ": "0x00aa6120",
+    "?TryLockForWrite@BSReadWriteLock@@QAE_NXZ": "0x00aa61b0",
+    "?TryLockForWriteAndReserve@BSReadWriteLock@@QAE_NXZ": "0x00aa6220",
+    "?UnlockRead@BSReadWriteLock@@QAEXXZ": "0x00aa62c0",
+    "?UnlockWrite@BSReadWriteLock@@QAEXXZ": "0x00aa62e0"
    }
   },
   {
@@ -45908,14 +45913,12 @@
     "??B?$CoverMapPointer@VCoverMapOwnerEx@@@@QBEPAVCoverMapOwnerEx@@XZ": "0x00559450",
     "??_7FUN_00983130@@6B@": "0x0108d0e4",
     "??_GCoverMapValue@@QAEPAXI@Z": "0x00983250",
-    "?AcquireLock@MapMember@@QAEXXZ": "0x00aa6060",
     "?AddItem@CreatedShell@@QAEXHPAUStageHolder@@@Z": "0x00982e70",
     "?BGSSaveLoadGlobalDataWorldspacePtr@@3PAUTESWorldSpace@@A": "0x011f1958",
     "?BGSSaveLoadGlobalDataWorldspacePtr@fnv_009a0560@@3PAUTESWorldSpace@@A": "0x011f1958",
     "?BGSSaveLoadGlobalDataWorldspacePtr@fnv_009a05b0@@3PAUCalendar@1@A": "0x011f1958",
     "?DAT_01012060@@3NB": "0x01012060",
     "?DestroyIfFlagged@FUN_00983250_shell@@QAEPAXI@Z": "0x00983250",
-    "?Enter@Lock@@QAEXXZ": "0x00aa6060",
     "?FUN_0044ddc0@SrcNode@@QAEPAUChain@@XZ": "0x0044ddc0",
     "?Main_GameReset@Arg2@@QAE_NXZ": "0x00678ce0",
     "?PackageSchedule_SetStartDayOfWeek@Arg2@@QAEX_N@Z": "0x0067fdb0",
@@ -45932,9 +45935,6 @@
     "?FUN_00983130@CombatCoverMap@@QAEXXZ": "0x00983130",
     "?CombatCoverMap_ReserveCoverLocation@FUN_00983280_holder@@QAEXHPAUStageHolder@@@Z": "0x00983280",
     "?CombatCoverMap_UnreserveCoverLocation@FUN_00983520_obj@fnv_009a05b0@@QAEXHPAUStageHolder@2@@Z": "0x00983520",
-    "?BSReadWriteLock_LockForRead@CoverLockCalls@@QAEXXZ": "0x00aa5ff0",
-    "?BSReadWriteLock_UnlockRead@CoverLockCalls@@QAEXXZ": "0x00aa62c0",
-    "?BSReadWriteLock_UnlockWrite@MapMember@@QAEXXZ": "0x00aa62e0",
     "?GetDaysPassed@Calendar@@QAEIXZ": "0x009611e0",
     "?GetDaysPassed@Calendar@fnv_009a0560@@QAEIXZ": "0x009611e0",
     "?GetDaysPassed@Calendar@fnv_009a05b0@@QAEPAUFUN_00983520_obj@2@XZ": "0x009611e0",
@@ -45948,7 +45948,6 @@
     "?GetOrCreateCoverItem@FUN_00983420_shell@fnv_009a0560@@QAE_NHPAUStageHolder@2@@Z": "0x00983420",
     "?GetTarget@CoverMapOwnerEx@@QAEPAUCoverMapVirtualTarget@@XZ": "0x009611e0",
     "?HasEffect@SrcNode@@QAE_NH@Z": "0x004bda70",
-    "?Leave@Lock@@QAEXXZ": "0x00aa62e0",
     "?RegisterEvent@CoverItem@@QAE_NPAXPAUArg2@@@Z": "0x00982f40",
     "?RemoveAll@CoverMapBase@@QAEXXZ": "0x00438af0",
     "?RemoveKey@CoverMapUnreserveReceiver@@QAEXPAX@Z": "0x00405430",
@@ -45960,7 +45959,15 @@
     "__ehhandler$?CombatCoverMap_ReserveCoverLocation@FUN_00983280_holder@@QAEXHPAUStageHolder@@@Z": "0x00eeb0fb",
     "__ehhandler$?GetOrCreateCoverItem@FUN_00983420_class@@QAE_NPAXPAUArg2@@@Z": "0x00f0b23b",
     "??1ReservedCoverLocation@@QAE@XZ": "0x00982d10",
-    "??_GReservedCoverLocation@@QAEPAXI@Z": "0x00983250"
+    "??_GReservedCoverLocation@@QAEPAXI@Z": "0x00983250",
+    "?GetCoverMap@CombatManager@@QAEPAVCombatCoverMap@@XZ": "0x009611e0",
+    "?GetThreatMap@CombatManager@@QAEPAVCombatThreatMap@@XZ": "0x00825c00",
+    "?IsCurrentThreadWriting@CombatCoverMap@@QBE_NXZ": "0x00995870",
+    "?LockForRead@BSReadWriteLock@@QAEXXZ": "0x00aa5ff0",
+    "?LockForWrite@BSReadWriteLock@@QAEXXZ": "0x00aa6060",
+    "?UnlockForWrite@CombatCoverMap@@QAEXXZ": "0x00995890",
+    "?UnlockRead@BSReadWriteLock@@QAEXXZ": "0x00aa62c0",
+    "?UnlockWrite@BSReadWriteLock@@QAEXXZ": "0x00aa62e0"
    }
   },
   {
@@ -52000,7 +52007,7 @@
     },
     {
      "address": "0x0099c210",
-     "symbol": "?LockCombatTargetMap@FUN_0099c210_shell@@QAEXXZ",
+     "symbol": "?LockForWrite@CombatCoverMap@@QAEXXZ",
      "size": 22
     },
     {
@@ -52443,7 +52450,6 @@
     "?Length@Vec3@fnv_0099e190@@QBEMXZ": "0x00589850",
     "?CombatLocation_LoadGame@FUN_009a2c60_Class@@QAEXPAX@Z": "0x009a2c60",
     "?LoadGame@CombatTargetTimestamp@fnv_009a3050@@QAEXPAUBGSLoadFormBuffer@2@@Z": "0x009a5ff0",
-    "?LockCombatTargetMap@FUN_0099c210_shell@@QAEXXZ": "0x0099c210",
     "?ProcessCoverLOSResult@CombatState@@QAEXXZ": "0x008be1b0",
     "?ProcessElements@Host@@QAEXPAUHelper@@@Z": "0x009a3780",
     "?ReadFormIdentifier@BGSLoadFormBuffer@fnv_009a31b0@@QAE_NPAX@Z": "0x008648e0",
@@ -52557,7 +52563,6 @@
     "??_R0?AVActor@@@8": "0x011846d4",
     "??_R0?AVTESForm@@@8": "0x01183028",
     "??_R0?AVTESObjectREFR@@@8": "0x011841cc",
-    "?AcquireLock@CombatTargetMapLock@@QAEXXZ": "0x00aa6060",
     "?Active@UpdateController@@QAE_NXZ": "0x00981990",
     "?Actor@ControllerC@@QAEPAUActorC@@XZ": "0x0097ae90",
     "?Actor@UpdateController@@QAEPAUUpdateActor@@XZ": "0x0097ae90",
@@ -52693,7 +52698,6 @@
     "?DAT_011f1708@@3PAUUpdateManager@@A": "0x011f1708",
     "?DAT_011f1958@CombatWeapons@@3PAUSystem@1@A": "0x011f1958",
     "?DAT_011f1958@fnv_00997cf0@@3PAUCombatHazardHolder@1@A": "0x011f1958",
-    "?DAT_011f1958@fnv_0099b8e0@@3PAUQMgr@1@A": "0x011f1958",
     "?DAT_011f1958@fnv_0099e190@@3PAUMgr@1@A": "0x011f1958",
     "?DAT_011f1a61@fnv_0099b8e0@@3UQLock@1@A": "0x011f1a61",
     "?DAT_011f1ae4@fnv_00997cf0@@3_NA": "0x011f1ae4",
@@ -53143,7 +53147,6 @@
     "?GetLocation@LocS@fnv_0099a8d0@@QAEPAXXZ": "0x005c3420",
     "?GetLocation@SegmentC@@QAE?AUPointC@@XZ": "0x005c3420",
     "?GetLocationPointer@RefS@@QAE?AULocS@@XZ": "0x00575650",
-    "?GetLockable@QMgr@fnv_0099b8e0@@QAEPAUQLockable@2@XZ": "0x009611e0",
     "?GetMaxRange@QCombatInfo@fnv_0099b8e0@@QAEMPAUQPoint@2@@Z": "0x00989e20",
     "?GetMinRange@QCombatInfo@fnv_0099b8e0@@QAEMPAUQPoint@2@@Z": "0x00989eb0",
     "?GetObjectCount@InventoryChanges@@QAEHPAVTESForm@@@Z": "0x004c8f30",
@@ -53200,7 +53203,6 @@
     "?Length@PointC@@QBEMXZ": "0x00457990",
     "?LoadGame@CombatTargetTimestamp@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x009a5ff0",
     "?LoadGame@CombatTargetTimestamp@@QAEXPAVBGSLoadGameBuffer@@@Z": "0x009a5ff0",
-    "?Lock@QLockable@fnv_0099b8e0@@QAEXXZ": "0x0099c210",
     "?MarkDone@CS_State@@QAEXH@Z": "0x009a1280",
     "?Neg@NiPoint3@@QBE?AV1@XZ": "0x004a0bd0",
     "?Notify@UpdateActor@@QAEXH@Z": "0x008a6840",
@@ -53294,7 +53296,6 @@
     "?TryGetQuadForState@ActorCombatGroup@@QAE_NHPAUInner097@@M@Z": "0x00989140",
     "?TryUseCoverItem@CalendarDays@fnv_0099d030@@QAE_NPAX0PAVCombatController@@M0H_N@Z": "0x009835d0",
     "?Type@UpdateEffect@@QAEHXZ": "0x00825c00",
-    "?Unlock@QLockable@fnv_0099b8e0@@QAEXXZ": "0x00995890",
     "?Update@QCoverMgr@fnv_0099b8e0@@QAEXXZ": "0x00910b10",
     "?Update@UpdateState@@QAEXXZ": "0x00999260",
     "?CombatState_UpdateCombatArea@CombatUpdate@fnv_00997cf0@@QAEX_N@Z": "0x009a0c50",
@@ -53402,7 +53403,12 @@
     "$SG90871": "0x0108e000",
     "?Unitize_004a0c10@NiPoint3@@QAEXXZ": "0x004a0c10",
     "?UNIT_Z@NiPoint3@@2V1@B": "0x011a9484",
-    "??0NiPoint3@@QAE@MMM@Z": "0x00416870"
+    "??0NiPoint3@@QAE@MMM@Z": "0x00416870",
+    "?GetCoverMap@CombatManager@@QAEPAVCombatCoverMap@@XZ": "0x009611e0",
+    "?LockForWrite@BSReadWriteLock@@QAEXXZ": "0x00aa6060",
+    "?LockForWrite@CombatCoverMap@@QAEXXZ": "0x0099c210",
+    "?UnlockForWrite@CombatCoverMap@@QAEXXZ": "0x00995890",
+    "?g_011f1958@@3PAVCombatManager@@A": "0x011f1958"
    },
    "eh_tails": [
     {
@@ -53555,7 +53561,10 @@
     "__ehhandler$?AddAttackerToTarget@FUN_009a3fe0_struct@fnv_009a3fe0@@QAEXPAX0@Z": "0x00f16bc3",
     "??1ReservedCoverLocation@@QAE@XZ": "0x00982d10",
     "??_GReservedCoverLocation@@QAEPAXI@Z": "0x00983250",
-    "__ehhandler$??1ReservedCoverLocation@@QAE@XZ": "0x00f193a3"
+    "__ehhandler$??1ReservedCoverLocation@@QAE@XZ": "0x00f193a3",
+    "??0BSReadWriteLock@@QAE@XZ": "0x00aa5fc0",
+    "?LockForWrite@BSReadWriteLock@@QAEXXZ": "0x00aa6060",
+    "?UnlockWrite@BSReadWriteLock@@QAEXXZ": "0x00aa62e0"
    }
   },
   {
@@ -53645,15 +53654,15 @@
     "?GetStamp@Threat@@QAE?AVCombatTargetTimestamp@@XZ": "0x009a5780",
     "?InitThreatObjects@LocalCombatThreatMap@@QAEXXZ": "0x009911c0",
     "?LoadGame@CombatThreatRecord_combatthreatmap_ctor_decls@@QAEXPAVBGSLoadGameBuffer@@@Z": "0x009a4f40",
-    "?Lock@ThreatLock@@QAEXXZ": "0x00aa5ff0",
     "?Process@MagicProjectile@@QAEXH@Z": "0x004534f0",
     "?ReadTypedData@BGSLoadFormBuffer@@QAEXPAXI@Z": "0x00864980",
     "?RemoveAt@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVCombatThreatRecord_combatthreatmap_ctor_decls@@@@@@IPAVCombatThreatRecord_combatthreatmap_ctor_decls@@@@QAE_NI@Z": "0x00405430",
-    "?Unlock@ThreatLock@@QAEXXZ": "0x00aa62c0",
     "___security_cookie": "0x011c16bc",
     "__ehhandler$??0LocalCombatThreatMap@@QAE@XZ": "0x00f19af3",
     "__ehhandler$??1FUN_009a5050@@QAE@XZ": "0x00f1a648",
-    "__real@3ff0000000000000": "0x01012070"
+    "__real@3ff0000000000000": "0x01012070",
+    "?LockForRead@BSReadWriteLock@@QAEXXZ": "0x00aa5ff0",
+    "?UnlockRead@BSReadWriteLock@@QAEXXZ": "0x00aa62c0"
    }
   },
   {
@@ -204477,7 +204486,6 @@
     "?_ref_0084e3a0@NavMesh@@QAEIXZ": "0x0084e3a0",
     "??0?$BSSimpleArray@C$0EAA@@@QAE@XZ": "0x006e1070",
     "??0B6E01D0Array@@QAE@H@Z": "0x006e0ea0",
-    "??0B6E01D0Matrix@@QAE@XZ": "0x00aa5fc0",
     "??0Loc14@@QAE@XZ": "0x006c6c60",
     "??0NavMeshRef@@QAE@XZ": "0x0042fb00",
     "??0NiRefObject@@QAE@XZ": "0x004968b0",
@@ -204492,30 +204500,20 @@
     "??4PathingLocation@@QAEAAV0@ABV0@@Z": "0x006dcce0",
     "??_7FUN_006e01d0_cls@@6B@": "0x0106ceac",
     "??_7PathingLOSGridMap@@6B@": "0x0106ceac",
-    "?AcquireLock@FUN_00aa6060_shell@@QAEXXZ": "0x00aa6060",
-    "?AcquireLock@Sub4c@@QAEXXZ": "0x00aa6060",
     "?Add@NavMeshRefArray@@QAEIABUNavMeshRef@@@Z": "0x0042f850",
     "?Clear@?$BSSimpleArray@C$0EAA@@@QAEX_N@Z": "0x008454f0",
-    "?Enter@Lock@@QAEXXZ": "0x00aa6060",
     "?Pathing_FindConnectedNavmeshesForLocation@@YAEPAXMPAULoc14@@@Z": "0x006d8a20",
     "?FUN_006e02a0@PathingLOSGridMap@@QAEXXZ": "0x006e02a0",
     "?Initialize_006e0320@PathingLOSGridMap@@QAEXPAXM@Z": "0x006e0320",
     "?SaveVariableSizedValue@BGSSaveGameBuffer@@QAEXI@Z": "0x00865f60",
-    "?BSReadWriteLock_UnlockWrite@FUN_00aa62e0_shell@@QAEXXZ": "0x00aa62e0",
-    "?BSReadWriteLock_UnlockWrite@Sub4c@@QAEXXZ": "0x00aa62e0",
     "?GetElement@?$BSSimpleArray@C$0EAA@@@QAEAACI@Z": "0x006e0ed0",
     "?GetFirstPos@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QBEPAXXZ": "0x004b9ba0",
     "?GetNext@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QBEXAAPAXAAIAAPAVPathingLOSGrid@@@Z": "0x006b7f20",
     "?GetShortValueAtOffset24@PathingLocation@@QAEGXZ": "0x006df760",
     "?InitializeItems@?$BSSimpleArray@C$0EAA@@@QAEXPACI@Z": "0x006e1280",
-    "?Leave@Lock@@QAEXXZ": "0x00aa62e0",
-    "?Lock@LOSLock@@QAEXXZ": "0x00aa5ff0",
-    "?Lock@LockX@@QAEXXZ": "0x00aa6060",
     "?ReallocateStorage@?$BSSimpleArray@C$0EAA@@@QAEXII@Z": "0x006e12c0",
     "?ReleaseElements@?$BSSimpleArray@C$0EAA@@@QAEXPACI@Z": "0x0072ba80",
     "?RemoveAll@?$NiTMapBase@V?$DFALL@V?$NiTMapItem@IPAVPathingLOSGrid@@@@@@IPAVPathingLOSGrid@@@@QAEXXZ": "0x00438af0",
-    "?Unlock@LOSLock@@QAEXXZ": "0x00aa62c0",
-    "?Unlock@LockX@@QAEXXZ": "0x00aa62e0",
     "?_delete@@YAXPAXI@Z": "0x00aa1460",
     "___security_cookie": "0x011c16bc",
     "__ehhandler$??0FUN_006e01d0_cls@@QAE@XZ": "0x00f057fe",
@@ -204600,7 +204598,12 @@
     "?_Allocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAPAVPathingLOSGridCell@@I@Z": "0x008225d0",
     "?_Deallocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEXPAPAVPathingLOSGridCell@@@Z": "0x006db090",
     "?_Reallocate@?$BSSimpleArray@PAVPathingLOSGridCell@@$0EAA@@@UAEPAPAVPathingLOSGridCell@@PAPAV2@I@Z": "0x0084b630",
-    "?g_TES@@3PAVTES@@A": "0x011dea10"
+    "?g_TES@@3PAVTES@@A": "0x011dea10",
+    "??0BSReadWriteLock@@QAE@XZ": "0x00aa5fc0",
+    "?LockForRead@BSReadWriteLock@@QAEXXZ": "0x00aa5ff0",
+    "?LockForWrite@BSReadWriteLock@@QAEXXZ": "0x00aa6060",
+    "?UnlockRead@BSReadWriteLock@@QAEXXZ": "0x00aa62c0",
+    "?UnlockWrite@BSReadWriteLock@@QAEXXZ": "0x00aa62e0"
    },
    "eh_tails": [
     {
@@ -585695,12 +585698,12 @@
     },
     {
      "address": "0x00995870",
-     "symbol": "?CombatCoverMap_IsCurrentThreadWriting@FUN_00995870_shell@@QAEXXZ",
+     "symbol": "?IsCurrentThreadWriting@CombatCoverMap@@QBE_NXZ",
      "size": 22
     },
     {
      "address": "0x00995890",
-     "symbol": "?CombatCoverMap_UnlockForWrite@FUN_00995890_shell@@QAEXXZ",
+     "symbol": "?UnlockForWrite@CombatCoverMap@@QAEXXZ",
      "size": 22
     },
     {
@@ -586007,7 +586010,6 @@
     "??0LocalPathNodeArray@@QAE@XZ": "0x00996c00",
     "??0Location@CombatPosition@@QAE@ABVNiPoint3@@PAVActor@@@Z": "0x006dd0d0",
     "??0NearbyArray@@QAE@XZ": "0x005e04c0",
-    "??0PMX@@QAE@XZ": "0x00aa5fc0",
     "??0Params@CombatPosition@@QAE@XZ": "0x006d3280",
     "??0ProximityPoint@@QAE@MMM@Z": "0x00416870",
     "??0ProximityStamp@@QAE@M@Z": "0x00435de0",
@@ -586173,7 +586175,6 @@
     "?DAT_011f1764@@3UP029BoolSetting@@A": "0x011f1764",
     "?DAT_011f17a0@@3PAPAUCombatGoal@@A": "0x011f17a0",
     "?DAT_011f18b4@@3PAHA": "0x011f18b4",
-    "?DAT_011f1958@CombatPosition@@3PAUManager@1@A": "0x011f1958",
     "?DAT_011f1bf0@@3MA": "0x011f1bf0",
     "?DAT_011f426c@@3VNiPoint3@@A": "0x011f426c",
     "?DAT_011f426c@CombatCenter@@3VNiPoint3@@A": "0x011f426c",
@@ -586364,7 +586365,6 @@
     "?FUN_007d6bb0@KeyObj@@QAEPAUListObj@@XZ": "0x007d6bb0",
     "?FUN_007d6bb0@SearchContainer@@QAEPAUSearchIterator@@XZ": "0x007d6bb0",
     "?CombatLocation_SetRadius@Out99@@QAEXM@Z": "0x00819a50",
-    "?FUN_00825c00@Manager@CombatPosition@@QAEPAUDanger@2@XZ": "0x00825c00",
     "?FUN_0083c7b0@P029Item@@QAE_NXZ": "0x0083c7b0",
     "?FUN_0083c820@P029Item@@QAEPAUP029Ref@@XZ": "0x0083c820",
     "?FUN_0083c850@P029Item@@QAEXH@Z": "0x0083c850",
@@ -586399,7 +586399,6 @@
     "?TESAmmo_GetAmmoEffectList@Actor@@QAEPAVNiPoint3@@XZ": "0x00923000",
     "?FUN_00931850@Actor@@QAEHXZ": "0x00931850",
     "?FUN_00931850@P029Actor@@QAEHXZ": "0x00931850",
-    "?NiAVObject_GetParent@Manager@CombatPosition@@QAEPAUEvaluator@2@XZ": "0x009611e0",
     "?NiAVObject_GetParent@ThreatName991@@QAEPAUThreatNode991@@XZ": "0x009611e0",
     "?PlayerCharacter_SpeakDoneCallback@@YAXXZ": "0x00967aa0",
     "?PlayerCharacter_SetSpeaking@P029Actor@@QAEXH@Z": "0x00967ac0",
@@ -586472,7 +586471,6 @@
     "?CombatPlanNode_HashKey@@YAIII@Z": "0x00994bb0",
     "?CombatPlanner_GetNodeKey@BuildOwner@@QAEHPAPAUBuildInput@@@Z": "0x009950a0",
     "?FUN_00995760@FUN_00995760_cls@@QAEXXZ": "0x00995760",
-    "?CombatCoverMap_UnlockForWrite@Evaluator@CombatPosition@@QAEXXZ": "0x00995890",
     "?CombatPlannerWindow_GetAStarIndex@DebugTree@@QAEHPAUDebugNode@@@Z": "0x00995e30",
     "?BSSimpleArray_BGSBodyPart_1024_IsInArray@DebugMembership@@QAE_NPAPAUCombatStateHash@@@Z": "0x009962f0",
     "?FUN_00996540@FUN_00996540_shell@@QAEXXZ": "0x00996540",
@@ -586501,7 +586499,6 @@
     "?CombatWorldStateArray_0@CombatWorldStateArray@@QAEPAV1@PAV1@@Z": "0x009aa490",
     "?FUN_009db930@Context@@QAEXPAUAction@@@Z": "0x009db930",
     "?DialoguePackage_GetActorStartedConversation@Context@@QAEIXZ": "0x009ee040",
-    "?BSReadWriteLock_UnlockWrite@FUN_00aa62e0_shell@@QAEXXZ": "0x00aa62e0",
     "?FUN_00ad8e60@P029Sound@@QAEXPAX0@Z": "0x00ad8e60",
     "?Find@LS3de0@@QAEIAAPAIIP6AIPBH1@Z@Z": "0x00719b20",
     "?FindAndDispatchById@DebugTree@@QAEXPAUDebugNode@@PAUFUN_00995e30_arr_cls@@@Z": "0x00995dd0",
@@ -586595,12 +586592,10 @@
     "?InitializeItems@?$BSSimpleArray@VCombatSearchLocation@@$0EAA@@@QAEXPAVCombatSearchLocation@@I@Z": "0x0098fc70",
     "?InsertAtEnd@EventRegistry@@QAEXPAUChangePacket@@@Z": "0x006db840",
     "?InsertAtEnd@FUN_00982e70_Class@@QAEXPAUFUN_00982e70_Temporary@@@Z": "0x006db840",
-    "?IsCurrentThread@FUN_00aa6330_shell@@QAEXXZ": "0x00aa6330",
     "?IsHostileTo@Ref99@@QAE_NPAU1@HPAHH@Z": "0x008b06d0",
     "?IsValidCode@@YA_NH@Z": "0x00994830",
     "?Item@Plan995@@QAEPAUAction995@@I@Z": "0x009948b0",
     "?Length@NiPoint3@@QAEMXZ": "0x00457990",
-    "?LockCombatTargetMap@Evaluator@CombatPosition@@QAEXXZ": "0x0099c210",
     "?MinByte@@YAEEE@Z": "0x00982b20",
     "?MinInt@@YAHHH@Z": "0x004a8f20",
     "?NiFree@@YAXPAX@Z": "0x00aa10f0",
@@ -586750,7 +586745,16 @@
     "$SG37355": "0x0108dc44",
     "$SG37357": "0x0108dc28",
     "?UnitizeGetLength@NiPoint3@@QAEMXZ": "0x00457910",
-    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990"
+    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990",
+    "??0BSReadWriteLock@@QAE@XZ": "0x00aa5fc0",
+    "?GetCoverMap@CombatManager@@QAEPAVCombatCoverMap@@XZ": "0x009611e0",
+    "?GetThreatMap@CombatManager@@QAEPAVCombatThreatMap@@XZ": "0x00825c00",
+    "?IsCurrentThreadWriting@CombatCoverMap@@QBE_NXZ": "0x00995870",
+    "?IsWritingThread@BSReadWriteLock@@QBE_NXZ": "0x00aa6330",
+    "?LockForWrite@CombatCoverMap@@QAEXXZ": "0x0099c210",
+    "?UnlockForWrite@CombatCoverMap@@QAEXXZ": "0x00995890",
+    "?UnlockWrite@BSReadWriteLock@@QAEXXZ": "0x00aa62e0",
+    "?g_011f1958@@3PAVCombatManager@@A": "0x011f1958"
    },
    "eh_tails": [
     {
@@ -587672,7 +587676,6 @@
     "??0Result9a@@QAE@ABUPoint9a@@MM@Z": "0x006915d0",
     "??0SL@@QAE@XZ": "0x0096a2d0",
     "??0ThisBase_b4986@@QAE@H@Z": "0x009a5d20",
-    "??0ThisMember_b4986@@QAE@XZ": "0x00aa5fc0",
     "??1B2D30Base@@QAE@XZ": "0x00621b60",
     "??1BSSoundHandle@@QAE@XZ": "0x00483710",
     "??1Base@@QAE@XZ": "0x008c1cb0",
@@ -588008,8 +588011,6 @@
     "?Projectile_SetExplosionTimer@Base_9bd5c0@@QAEXM@Z": "0x009bd760",
     "?Projectile_GetSecondaryItemChange@FUN_009d9f00_Class@@QAEIXZ": "0x009d9f00",
     "?NiAVObject_Update@Obj082@fnv_009b00a0@@QAEXPAVNiUpdateData@@@Z": "0x00a59c60",
-    "?BSReadWriteLock_LockForRead@AvoidanceLock@@QAEXXZ": "0x00aa5ff0",
-    "?BSReadWriteLock_UnlockRead@AvoidanceLock@@QAEXXZ": "0x00aa62c0",
     "?ShadowSceneNode_GetLight@FUN_00b5b4a0_holder@@QAEHI@Z": "0x00b5b4a0",
     "?bhkWorld_SetMotion@fnv_009b00a0@@YAXPAUObj082@1@HHHH@Z": "0x00c6a350",
     "?FUN_00ec7230@@YAPAXPADPBDI@Z": "0x00ec7230",
@@ -588116,8 +588117,6 @@
     "?Items@MatchList@@QAEPAUMatchArray@@XZ": "0x009afed0",
     "?Length@MatchPoint@@QBEMXZ": "0x00457990",
     "?LoadGame@CombatTargetTimestamp@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x009a5ff0",
-    "?Lock@Lock9A5@@QAEXXZ": "0x00aa6060",
-    "?Lock@Lock_009a5530@@QAEXXZ": "0x00aa6060",
     "?Lookup@Obj@@QAEPAVIface@@XZ": "0x009611e0",
     "?Lookup@ObjCallees@@QAEPAXXZ": "0x009306d0",
     "?Make@FUN_009a03d0_inner@@QAEHH@Z": "0x006d3370",
@@ -588163,8 +588162,6 @@
     "?Teammate@ActorHit@@QAE_NXZ": "0x00566950",
     "?bhkWorld_MarkForRead@A6080Speaker@@QAEXXZ": "0x006219c0",
     "?UnarmedDamage@@YAXPAUValuesHit@@_NPAM2@Z": "0x00646310",
-    "?Unlock@Lock9A5@@QAEXXZ": "0x00aa62e0",
-    "?Unlock@Lock_009a5530@@QAEXXZ": "0x00aa62e0",
     "?Update1@CombatThing@@QAEXH@Z": "0x009b5a30",
     "?Update2@CombatThing@@QAEXXZ": "0x009b7060",
     "?Update3@CombatThing@@QAEXXZ": "0x009b73d0",
@@ -588230,7 +588227,12 @@
     "??0TimeoutTimer@@QAE@HMMMM@Z": "0x009a44e0",
     "?AddLight@ShadowSceneNode@@QAEPAVShadowSceneLight@@PAVNiLight@@_N@Z": "0x00b5c940",
     "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990",
-    "?g_TES@@3PAVTES@@A": "0x011dea10"
+    "?g_TES@@3PAVTES@@A": "0x011dea10",
+    "??0BSReadWriteLock@@QAE@XZ": "0x00aa5fc0",
+    "?LockForRead@BSReadWriteLock@@QAEXXZ": "0x00aa5ff0",
+    "?LockForWrite@BSReadWriteLock@@QAEXXZ": "0x00aa6060",
+    "?UnlockRead@BSReadWriteLock@@QAEXXZ": "0x00aa62c0",
+    "?UnlockWrite@BSReadWriteLock@@QAEXXZ": "0x00aa62e0"
    }
   },
   {
@@ -595595,17 +595597,17 @@
     },
     {
      "address": "0x00aa5fc0",
-     "symbol": "?ClearFields@FUN_00aa5fc0_Class@@QAEHXZ",
+     "symbol": "??0BSReadWriteLock@@QAE@XZ",
      "size": 33
     },
     {
      "address": "0x00aa5ff0",
-     "symbol": "?BSReadWriteLock_LockForRead@FUN_00aa5ff0_Class@@QAEXXZ",
+     "symbol": "?LockForRead@BSReadWriteLock@@QAEXXZ",
      "size": 111
     },
     {
      "address": "0x00aa6330",
-     "symbol": "?IsCurrentThread@FUN_00aa6330_Class@@QAE_NXZ",
+     "symbol": "?IsWritingThread@BSReadWriteLock@@QBE_NXZ",
      "size": 38
     },
     {
@@ -595925,7 +595927,6 @@
     "?CallBaseWithOffset@FUN_00aa4760_Class@@QAEDHEH@Z": "0x00aa4760",
     "?Clear@AbstractHeap@@QAEXXZ": "0x00aa8ea0",
     "?ClearAndDeallocate@FUN_00aa4b20_Class@@QAEXPAX@Z": "0x00aa4b20",
-    "?ClearFields@FUN_00aa5fc0_Class@@QAEHXZ": "0x00aa5fc0",
     "?ClearList@FUN_00aa8be0_cls@@QAEXXZ": "0x00aa8be0",
     "?ClearPoolSlot@FUN_00aa6950_Class@@QAEXI@Z": "0x00aa6950",
     "?CompleteJob@@YAXPAUJobA@@@Z": "0x00aa8740",
@@ -595945,7 +595946,6 @@
     "?GetM4@FUN_00aa7e50_Class@@QAEHXZ": "0x00aa7e50",
     "?InitPerformanceFrequency@@YAXXZ": "0x00aa4d50",
     "?InitializeSlots@FUN_00aa8dd0_cls@@QAEXXZ": "0x00aa8dd0",
-    "?IsCurrentThread@FUN_00aa6330_Class@@QAE_NXZ": "0x00aa6330",
     "?Matches@FUN_00abbf00_Class@@QAEDPAU1@@Z": "0x00abbf00",
     "?RegisterInPool@FUN_00aa6920_Class@@QAEXI@Z": "0x00aa6920",
     "?RemoveEntry@ScrapHeapManager@@QAEXI@Z": "0x00aa5f50",
@@ -596077,7 +596077,10 @@
     "?Lock@RecursiveSpinLock@@QAEXPBD@Z": "0x0040fbf0",
     "?ProcessState_00aa4ca0@BSCoreMessage@@QAEXIIMII@Z": "0x00aa4ca0",
     "?ProcessState_00aa4ce0@BSCoreMessage@@QAEXXZ": "0x00aa4ce0",
-    "?ms_pkMessage@BSCoreMessage@@2PAV1@A": "0x011f6388"
+    "?ms_pkMessage@BSCoreMessage@@2PAV1@A": "0x011f6388",
+    "??0BSReadWriteLock@@QAE@XZ": "0x00aa5fc0",
+    "?IsWritingThread@BSReadWriteLock@@QBE_NXZ": "0x00aa6330",
+    "?LockForRead@BSReadWriteLock@@QAEXXZ": "0x00aa5ff0"
    }
   },
   {

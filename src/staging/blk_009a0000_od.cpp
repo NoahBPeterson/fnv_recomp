@@ -2984,20 +2984,13 @@ class ThisBase_b4986
     ThisBase_b4986(int aValue);
 };
 
-class ThisMember_b4986
-{
-  public:
-    unsigned int m_00;
-    unsigned int m_04;
-    ThisMember_b4986();
-    ~ThisMember_b4986();
-};
+#include "../../include/BSReadWriteLock.h"
 
 class FUN_009a4fb0 : public ThisBase_b4986
 {
   public:
     virtual ~FUN_009a4fb0();
-    ThisMember_b4986 m_10;
+    BSReadWriteLock m_10;
 
     FUN_009a4fb0();
 };
@@ -5134,14 +5127,6 @@ class Entry9A5
     int unk04;
 };
 
-class Lock9A5
-{
-  public:
-    void Lock();
-    void Unlock();
-
-    int unk00;
-};
 
 class Ref9A5
 {
@@ -5159,7 +5144,7 @@ class EntryMap9A5
     unsigned int m_uiHashSize;
     void** m_ppkHashTable;
     unsigned int m_uiCount;
-    Lock9A5 m_kLock;
+    BSReadWriteLock m_kLock;
 
     void CombatThreatMap_RemoveThreat(Ref9A5* apForm);
 };
@@ -5172,26 +5157,21 @@ class EntryMap9A5
 // pdb locals: pthreat
 void EntryMap9A5::CombatThreatMap_RemoveThreat(Ref9A5* apForm)
 {
-    m_kLock.Lock();
+    m_kLock.LockForWrite();
     Entry9A5* pkEntry = 0;
     if (GetAt(apForm->GetFormID(), pkEntry))
     {
         delete pkEntry;
         RemoveAt(apForm->GetFormID());
     }
-    m_kLock.Unlock();
+    m_kLock.UnlockWrite();
 }
 
-struct Lock_009a5530
-{
-    void Lock();
-    void Unlock();
-};
 
 struct Map_009a5530 : public NiTPointerMap<unsigned int, unsigned int>
 {
     // the lock follows the 0x10-byte map
-    Lock_009a5530 m_lock;
+    BSReadWriteLock m_lock;
 };
 
 struct Form_009a5530
@@ -5210,7 +5190,7 @@ extern Setting g_011f1ba0;
 // pdb locals: pthreat
 void S_9a54a0_Class::AddOrUpdateItem(int pForm, float b, float c, float d, float e)
 {
-    ((Map_009a5530*)this)->m_lock.Lock();
+    ((Map_009a5530*)this)->m_lock.LockForWrite();
     ((Form_009a5530*)pForm)->NotifySaveLoadGameOfFormChange(true);
     FUN_009a44e0_FormEntry* pItem = 0;
     if (((Map_009a5530*)this)->GetAt(((Form_009a5530*)pForm)->GetFormID(), (unsigned int&)pItem))
@@ -5226,7 +5206,7 @@ void S_9a54a0_Class::AddOrUpdateItem(int pForm, float b, float c, float d, float
     {
         pItem->FUN_004534f0(0);
     }
-    ((Map_009a5530*)this)->m_lock.Unlock();
+    ((Map_009a5530*)this)->m_lock.UnlockWrite();
 }
 
 struct AvoidanceEntry
@@ -5250,11 +5230,6 @@ struct AvoidanceSource
     float ComputeFalloff(void*, AvoidanceContext*, float, float, float);
     AvoidanceEntry CombatThreat_GetAvoidNode(AvoidanceContext*);
 };
-struct AvoidanceLock
-{
-    void BSReadWriteLock_LockForRead();
-    void BSReadWriteLock_UnlockRead();
-};
 extern S_9a54a0_Setting DAT_011cfbcc;
 struct AvoidanceMap
 {
@@ -5262,7 +5237,7 @@ struct AvoidanceMap
     unsigned int buckets;
     unsigned int size;
     unsigned int capacity;
-    AvoidanceLock lock;
+    BSReadWriteLock lock;
     void* FUN_004b9ba0();
     void FUN_006b7f20(void*&, unsigned int&, AvoidanceSource*&);
     PathingAvoidNodeArray* BuildAvoidanceNodes(void*, AvoidanceContext*, float);
@@ -5287,7 +5262,7 @@ PathingAvoidNodeArray* AvoidanceMap::BuildAvoidanceNodes(void* argument, Avoidan
     PathingAvoidNodeArray* nodes = 0;
     AvoidanceSource* pBestEntry = 0;
     float result = 0.0f;
-    lock.BSReadWriteLock_LockForRead();
+    lock.LockForRead();
     void* position = FUN_004b9ba0();
     while (position)
     {
@@ -5307,7 +5282,7 @@ PathingAvoidNodeArray* AvoidanceMap::BuildAvoidanceNodes(void* argument, Avoidan
             nodes->AppendNode(entry->CombatThreat_GetAvoidNode(context));
         }
     }
-    lock.BSReadWriteLock_UnlockRead();
+    lock.UnlockRead();
     if (!nodes && pBestEntry)
     {
         nodes = new PathingAvoidNodeArray;

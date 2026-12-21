@@ -573,19 +573,11 @@ void BSCoreMessage::ProcessState_00aa4ca0(unsigned a, unsigned b, float c, unsig
         ms_pkMessage->ProcessState_00aa4ca0(a, b, c, d, e);
 }
 
-struct FUN_00aa5fc0_Class
-{
-    int __thiscall ClearFields();
-};
-// Sets the two int fields at offsets 0 and 4 of this object to zero and returns this.
+#include "../../include/BSReadWriteLock.h"
+
 // @fnv 0x00aa5fc0
-// pdb: BSReadWriteLock::BSReadWriteLock | BSReadWriteLock.obj | debug, call graph, medium
-int FUN_00aa5fc0_Class::ClearFields()
-{
-    *(int*)this = 0;
-    *(int*)((char*)this + 4) = 0;
-    return (int)this;
-}
+BSReadWriteLock::BSReadWriteLock() : m_uiLockState(0), m_uiWriterThreadId(0)
+{}
 
 struct FUN_00aa6920_Class
 {
@@ -847,58 +839,32 @@ void ScrapHeapManager::RemoveEntry(unsigned int index)
     }
 }
 
-struct FUN_00aa5ff0_Class
-{
-    unsigned int m_uiItemCount;
-    unsigned int m_uiThreadId;
-
-    void __thiscall BSReadWriteLock_LockForRead();
-};
-
 extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
 extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long);
-extern "C" __declspec(dllimport) long __stdcall InterlockedCompareExchange(volatile long* destination, long exchange,
-                                                                           long comparand);
+#include <intrin.h>
 
 // @fnv 0x00aa5ff0
-// src: XBOX_PDB 0x00aa5ff0
-// pdb: BSReadWriteLock::LockForRead | BSReadWriteLock.obj | retail, upstream name already matches, high
-// pdb locals: uicurrentThread, uioldLockCount
-void __thiscall FUN_00aa5ff0_Class::BSReadWriteLock_LockForRead()
+void BSReadWriteLock::LockForRead()
 {
-    unsigned long threadId = GetCurrentThreadId();
-
-    if (m_uiThreadId == threadId)
+    if (m_uiWriterThreadId == GetCurrentThreadId())
     {
-        m_uiItemCount = m_uiItemCount + 1;
+        ++m_uiLockState;
+        return;
     }
-    else
-    {
-        unsigned int count = m_uiItemCount & 0x0fffffff;
 
-        while (InterlockedCompareExchange(reinterpret_cast<volatile long*>(&m_uiItemCount),
-                                          static_cast<long>(count + 1),
-                                          static_cast<long>(count)) != static_cast<long>(count))
-        {
-            Sleep(0);
-            count = m_uiItemCount & 0x0fffffff;
-        }
+    auto* state = reinterpret_cast<volatile long*>(&m_uiLockState);
+    long count = m_uiLockState & 0x0fffffff;
+    while (_InterlockedCompareExchange(state, count + 1, count) != count)
+    {
+        Sleep(0);
+        count = m_uiLockState & 0x0fffffff;
     }
 }
 
-struct FUN_00aa6330_Class
-{
-    int unk0;
-    unsigned int unk4;
-    bool IsCurrentThread();
-};
-
-// Returns whether the current thread's id equals the stored thread id in unk4.
 // @fnv 0x00aa6330
-bool FUN_00aa6330_Class::IsCurrentThread()
+bool BSReadWriteLock::IsWritingThread() const
 {
-    unsigned int threadId = GetCurrentThreadId();
-    return threadId == unk4;
+    return GetCurrentThreadId() == m_uiWriterThreadId;
 }
 
 extern "C" __declspec(dllimport) int __stdcall VirtualFree(void*, unsigned int, unsigned int);

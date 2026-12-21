@@ -395,27 +395,14 @@ unsigned char FUN_00998a10_shell::GetFieldC5()
     return *(unsigned char*)((char*)this + 0xc5);
 }
 
-struct CombatTargetMapLock
-{
-    void AcquireLock();
-};
-
-struct FUN_0099c210_shell
-{
-    int m_kPointA;
-    int m_kPointB;
-    int m_iThirdValue;
-    int m_iFourthElementInteger;
-    int m_usTrailingValue;
-    CombatTargetMapLock m_lock;
-    void LockCombatTargetMap();
-};
+#include "../../../../include/CombatCoverMap.h"
+#include "../../../../include/CombatManager.h"
+#include "fnv_combat_api.h"
 
 // @fnv 0x0099c210
-// pdb: CombatCoverMap::LockForWrite | CombatState.obj | debug, object-file run extension, low
-void __thiscall FUN_0099c210_shell::LockCombatTargetMap()
+void CombatCoverMap::LockForWrite()
 {
-    m_lock.AcquireLock();
+    Lock.LockForWrite();
 }
 
 struct FUN_009a0680_shell
@@ -8919,15 +8906,6 @@ struct QClock
 {
     unsigned int GetTime();
 };
-struct QLockable
-{
-    void Lock();
-    void Unlock();
-};
-struct QMgr
-{
-    QLockable* GetLockable();
-};
 struct QTimer
 {
     float GetValue();
@@ -9029,7 +9007,6 @@ extern QSetting DAT_011ced34;
 extern QSetting DAT_011cf8d4;
 extern QSetting DAT_011cf6cc;
 extern QClock DAT_011f6394;
-extern QMgr* DAT_011f1958;
 extern const float DAT_010231a0;
 extern const float DAT_01018bfc;
 extern const float DAT_01022958;
@@ -9196,7 +9173,7 @@ bool FUN_0099b8e0_cls::CombatState_FindBestCoverLocation(int apWeapon, QOut* apC
     apCoverSearchInfo->locs.Clear(false);
     if (Pathing_GetCoverPoints(&builder2, &apCoverSearchInfo->locs))
     {
-        DAT_011f1958->GetLockable()->Lock();
+        ::g_011f1958->GetCoverMap()->LockForWrite();
         for (unsigned int i = 0; i < apCoverSearchInfo->locs.GetSize(); i++)
         {
             QLocElem* elem = &apCoverSearchInfo->locs.GetAt(i);
@@ -9236,7 +9213,7 @@ bool FUN_0099b8e0_cls::CombatState_FindBestCoverLocation(int apWeapon, QOut* apC
                 elem->state = aUres;
             }
         }
-        DAT_011f1958->GetLockable()->Unlock();
+        ::g_011f1958->GetCoverMap()->UnlockForWrite();
     }
     DAT_011f1a61.Signal();
     return false;

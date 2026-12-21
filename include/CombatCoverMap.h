@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NiTMap.h"
+#include "BSReadWriteLock.h"
 
 class ReservedCoverLocation;
 class CoverMapValue;
@@ -19,15 +20,14 @@ template <class T> struct CoverMapPointer
 class CombatCoverMap : public NiTMap<unsigned int, ReservedCoverLocation*>
 {
 public:
-    class ReadWriteLock
-    {
-    public:
-        volatile unsigned int m_uiLockState;
-        unsigned int m_uiWriterThreadId;
-    };
+    using ReadWriteLock = BSReadWriteLock;
 
     CoverMapPointer<CoverMapOwnerEx> spCoverSearchDebugGeometry; // src: XBOX_RETAIL_PDB +0x10 (old: m_spOwner)
     ReadWriteLock Lock;
+
+    void LockForWrite();
+    void UnlockForWrite();
+    bool IsCurrentThreadWriting() const;
 
 
     void* __thiscall DestroyAndFree(unsigned int flags);

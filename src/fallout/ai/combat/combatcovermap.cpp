@@ -4,6 +4,8 @@
 
 #include "../../../../include/CombatCoverMap.h"
 #include "fnv_combat_storage.h"
+#include "fnv_combat_api.h"
+#include "fnv_cover_writes.inl"
 
 // Calls FUN_00983130, then deletes this if flags has bit 0 set, and returns this.
 // @fnv 0x00983100
@@ -144,11 +146,6 @@ void __thiscall FUN_009a05b0_shell::CombatState_UnreserveCoverLocation(StageHold
 }  // namespace fnv_009a05b0
 
 struct StageHolder;
-struct MapMember
-{
-    void AcquireLock();
-    void BSReadWriteLock_UnlockWrite();
-};
 struct HolderLookup
 {
     bool FUN_00853130(unsigned int key, void** value);
@@ -179,7 +176,7 @@ struct HolderStatus
 // pdb locals: preservedLocation
 void FUN_00983280_holder::CombatCoverMap_ReserveCoverLocation(int apCombatController, StageHolder* apCombatCoverLocation)
 {
-    ((MapMember*)((char*)this + 0x14))->AcquireLock();
+    reinterpret_cast<CombatCoverMap*>(this)->Lock.LockForWrite();
     void* pCreatedShell = 0;
     if (!((HolderLookup*)this)->FUN_00853130(*(unsigned int*)((char*)apCombatCoverLocation + 0x68), &pCreatedShell))
     {
@@ -189,7 +186,7 @@ void FUN_00983280_holder::CombatCoverMap_ReserveCoverLocation(int apCombatContro
     }
     ((CreatedShell*)pCreatedShell)->AddItem(apCombatController, apCombatCoverLocation);
     ((HolderStatus*)apCombatCoverLocation)->PackageSchedule_SetStartDayOfWeek(1);
-    ((MapMember*)((char*)this + 0x14))->BSReadWriteLock_UnlockWrite();
+    reinterpret_cast<CombatCoverMap*>(this)->Lock.UnlockWrite();
 }
 
 struct FUN_009836d0_class
@@ -240,11 +237,6 @@ struct Arg2
     void PackageSchedule_SetStartDayOfWeek(bool);
 };
 
-struct Lock
-{
-    void Enter();
-    void Leave();
-};
 
 struct CoverItem : FUN_00983400_shell
 {
@@ -256,7 +248,7 @@ struct CoverItem : FUN_00983400_shell
 struct FUN_00983420_class
 {
     char pad[0x14];
-    Lock lock;
+    BSReadWriteLock lock;
 
     bool FUN_00853130(void* key, CoverItem** out);
     void FUN_00844700(void* key, CoverItem* val);
@@ -271,7 +263,7 @@ struct FUN_00983420_class
 // pdb locals: preservedLocation, bresult
 bool FUN_00983420_class::GetOrCreateCoverItem(void* arg1, Arg2* arg2)
 {
-    lock.Enter();
+    lock.LockForWrite();
     CoverItem* pItem = 0;
     if (!FUN_00853130(arg2->unk68, &pItem))
     {
@@ -281,7 +273,7 @@ bool FUN_00983420_class::GetOrCreateCoverItem(void* arg1, Arg2* arg2)
     }
     bool kRet = pItem->RegisterEvent(arg1, arg2);
     arg2->PackageSchedule_SetStartDayOfWeek(kRet);
-    lock.Leave();
+    lock.UnlockWrite();
     return kRet;
 }
 
@@ -578,11 +570,6 @@ struct CoverTargetCalls
     bool CoverReservationInfo_FindCoverReservation(unsigned int apCoverLocation, unsigned int apCombatController, float afActorRadius, CoverItem* apReservedCoverLocation, unsigned char abHideCover, unsigned char abLeftEdge);
 };
 
-struct CoverLockCalls
-{
-    void BSReadWriteLock_LockForRead();
-    void BSReadWriteLock_UnlockRead();
-};
 
 struct FUN_009835d0_cls
 {
@@ -591,7 +578,7 @@ struct FUN_009835d0_cls
     int unk08;
     int unk0C;
     int unk10;
-    CoverLockCalls lock;
+    BSReadWriteLock lock;
 
     bool FUN_00853130(void* key, CoverItem** out);
     bool TryUseCoverItem(unsigned int key, unsigned int p2, unsigned int p3, float x, void* target, unsigned char d,
@@ -609,7 +596,7 @@ bool FUN_009835d0_cls::TryUseCoverItem(unsigned int key, unsigned int p2, unsign
     bool ok = true;
     CoverItem* item;
 
-    lock.BSReadWriteLock_LockForRead();
+    lock.LockForRead();
     item = 0;
     if (FUN_00853130((void*)key, &item))
     {
@@ -622,7 +609,7 @@ bool FUN_009835d0_cls::TryUseCoverItem(unsigned int key, unsigned int p2, unsign
     {
         ok = ((CoverTargetCalls*)target)->CoverReservationInfo_FindCoverReservation(p2, p3, fValue, item, d, e);
     }
-    lock.BSReadWriteLock_UnlockRead();
+    lock.UnlockRead();
     return ok;
 }
 
@@ -650,7 +637,7 @@ void CoverMapUnreserveReceiver::CombatCoverMap_UnreserveCoverLocation(void* apCo
     }
     else
     {
-        this->lock.Enter();
+        this->lock.LockForWrite();
         CoverItem* item = 0;
         if (this->FUN_00853130(apCombatCoverLocation->unk68, &item))
         {
@@ -663,6 +650,6 @@ void CoverMapUnreserveReceiver::CombatCoverMap_UnreserveCoverLocation(void* apCo
             }
             apCombatCoverLocation->PackageSchedule_SetStartDayOfWeek(false);
         }
-        this->lock.Leave();
+        this->lock.UnlockWrite();
     }
 }

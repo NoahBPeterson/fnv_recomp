@@ -718,22 +718,16 @@ int FUN_009948b0::GetItem(int index)
     return *m_p[index];
 }
 
-struct FUN_00aa62e0_shell
-{
-    void BSReadWriteLock_UnlockWrite();
-};
-
-struct FUN_00995890_shell
-{
-    void CombatCoverMap_UnlockForWrite();
-};
+#include "../../include/CombatCoverMap.h"
+#include "../../include/CombatManager.h"
+#include "fnv_combat_api.h"
 
 // @fnv 0x00995890
 // src: XBOX_PDB 0x00995890
 // pdb: CombatCoverMap::UnlockForWrite | CombatPlanner.obj | debug, upstream name already matches, high
-void FUN_00995890_shell::CombatCoverMap_UnlockForWrite()
+void CombatCoverMap::UnlockForWrite()
 {
-    ((FUN_00aa62e0_shell*)((char*)this + 0x14))->BSReadWriteLock_UnlockWrite();
+    Lock.UnlockWrite();
 }
 
 struct QuantityData
@@ -2844,22 +2838,12 @@ bool FUN_009957c0_Class::CombatAction_HasTargetState(BSSimpleList<int>* pList)
 }
 }  // namespace fnv_009957c0
 
-struct FUN_00aa6330_shell
-{
-    void IsCurrentThread();
-};
-struct FUN_00995870_shell
-{
-    char m_00[0x14];
-    FUN_00aa6330_shell m_14;
-    void CombatCoverMap_IsCurrentThreadWriting();
-};
 // @fnv 0x00995870
 // src: XBOX_PDB 0x00995870
 // pdb: CombatCoverMap::IsCurrentThreadWriting | CombatPlanner.obj | debug, upstream name already matches, high
-void FUN_00995870_shell::CombatCoverMap_IsCurrentThreadWriting()
+bool CombatCoverMap::IsCurrentThreadWriting() const
 {
-    m_14.IsCurrentThread();
+    return Lock.IsWritingThread();
 }
 
 struct _Mem_20a4
@@ -3673,12 +3657,6 @@ class S4ee810
     int unk00;
 };
 
-class PMX
-{
-  public:
-    PMX();
-    int unk00;
-};
 
 class FUN_00983080 : public B83080Base
 {
@@ -3687,7 +3665,7 @@ class FUN_00983080 : public B83080Base
     virtual ~FUN_00983080();
 
     S4ee810 m_kHandle;
-    PMX m_kData;
+    BSReadWriteLock m_kData;
 };
 
 // Constructs the object: initializes the B83080Base base with type 0x25 and the m_kHandle member with 0.
@@ -8701,20 +8679,12 @@ struct History
 State* __fastcall GameSettingCollection_File(Actor* owner);
 struct Evaluator
 {
-    void LockCombatTargetMap();
     bool TryUseCoverItem(unsigned int, Node*, int, float, Params*, int, int);
-    void CombatCoverMap_UnlockForWrite();
 };
 struct Danger
 {
     float EvaluateThreats(NiPoint3, int, float, float, Time, float);
 };
-struct Manager
-{
-    Evaluator* NiAVObject_GetParent();
-    Danger* FUN_00825c00();
-};
-extern Manager* DAT_011f1958;
 
 extern float DAT_010236e0, DAT_01018bfc, DAT_01017718;
 extern double DAT_01011590, DAT_0106b9e8, DAT_01012060, DAT_0106cd60;
@@ -8796,7 +8766,7 @@ bool CombatState_FindBestAdvanceLocation(Actor* apCoveredMoveRequest, float afMi
     if (Pathing_GetCoverPoints(&searchSlot20, &stateSlot21->nodes))
     {
         if (!abBackgroundThread)
-            DAT_011f1958->NiAVObject_GetParent()->LockCombatTargetMap();
+            ::g_011f1958->GetCoverMap()->LockForWrite();
         for (unsigned int i = 0; i < stateSlot21->nodes.FUN_0044ddc0(); i++)
         {
 
@@ -8809,8 +8779,8 @@ bool CombatState_FindBestAdvanceLocation(Actor* apCoveredMoveRequest, float afMi
             }
 
             Params params;
-            if (!DAT_011f1958->NiAVObject_GetParent()->TryUseCoverItem(idSlot31, node, 0, apCoveredMoveRequest->GetFloatAtOffset68(), &params,
-                                                               1, 0))
+            if (!reinterpret_cast<Evaluator*>(::g_011f1958->GetCoverMap())->TryUseCoverItem(
+                    idSlot31, node, 0, apCoveredMoveRequest->GetFloatAtOffset68(), &params, 1, 0))
             {
                 node->status = 9;
                 continue;
@@ -8850,7 +8820,8 @@ bool CombatState_FindBestAdvanceLocation(Actor* apCoveredMoveRequest, float afMi
             }
 
             float travelSlot13 = fromActorSlot3.ComputeMagnitude() / apCoveredMoveRequest->GetFieldB4Float();
-            if (DAT_011f1958->FUN_00825c00()->EvaluateThreats(positionSlot42, 0, travelSlot13, 0.0f, Time(0.0f),
+            if (reinterpret_cast<Danger*>(::g_011f1958->GetThreatMap())->EvaluateThreats(
+                    positionSlot42, 0, travelSlot13, 0.0f, Time(0.0f),
                                                               apCoveredMoveRequest->PathingRequestCoveredMove_GetAttackerHealth()) > DAT_01012060)
             {
                 node->status = 11;
@@ -8921,7 +8892,7 @@ bool CombatState_FindBestAdvanceLocation(Actor* apCoveredMoveRequest, float afMi
             return true;
         }
         if (!abBackgroundThread)
-            DAT_011f1958->NiAVObject_GetParent()->CombatCoverMap_UnlockForWrite();
+            ::g_011f1958->GetCoverMap()->UnlockForWrite();
     }
 
     return false;

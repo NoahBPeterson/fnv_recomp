@@ -37,43 +37,13 @@ void DeleteValues(NiTMap<K,V*>& map)
     map.RemoveAll();
 }
 
-// BSReadWriteLock uses the top bit for write ownership and the low bits
-// for recursion. The writer must clear its ID before dropping the last bit.
 class ThreatWriteLock {
-    CombatThreatMap::ReadWriteLock& lock;
-    static constexpr unsigned writer = 0x80000000u;
-    volatile long* State() { return reinterpret_cast<volatile long*>(&lock.m_uiLockState); }
+    BSReadWriteLock& lock;
 public:
-    explicit ThreatWriteLock(CombatThreatMap::ReadWriteLock& value) : lock(value)
-    {
-        const auto id = GetCurrentThreadId();
-        for (;;) {
-            auto state = static_cast<unsigned>(_InterlockedCompareExchange(
-                State(), static_cast<long>(writer | 1), 0));
-            if (!state) {
-                _InterlockedExchange(reinterpret_cast<volatile long*>(&lock.m_uiWriterThreadId),
-                                     static_cast<long>(id));
-                return;
-            }
-            if ((state & writer) && static_cast<unsigned>(_InterlockedCompareExchange(
-                    reinterpret_cast<volatile long*>(&lock.m_uiWriterThreadId), 0, 0)) == id) {
-                _InterlockedIncrement(State());
-                return;
-            }
-            Sleep(0);
-        }
-    }
+    explicit ThreatWriteLock(BSReadWriteLock& value) : lock(value) { lock.LockForWrite(); }
     ThreatWriteLock(const ThreatWriteLock&) = delete;
     ThreatWriteLock& operator=(const ThreatWriteLock&) = delete;
-    ~ThreatWriteLock()
-    {
-        if (lock.m_uiLockState != (writer | 1)) {
-            _InterlockedDecrement(State());
-            return;
-        }
-        _InterlockedExchange(reinterpret_cast<volatile long*>(&lock.m_uiWriterThreadId), 0);
-        _InterlockedExchange(State(), 0);
-    }
+    ~ThreatWriteLock() { lock.UnlockWrite(); }
 };
 }
 

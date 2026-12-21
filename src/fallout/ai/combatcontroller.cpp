@@ -451,25 +451,16 @@ void CombatController::FinishLoadGame_00982310(BGSLoadFormBuffer* apLoadGameBuff
     this->DeterminePowerAttackDeltas();
 }
 
-// pdb: class Calendar, size 0x1c (here 0x1), 7 members
-struct Calendar
-{
-    unsigned int GetDaysPassed();
-};
 struct TESWorldSpace;
 extern TESWorldSpace* BGSSaveLoadGlobalDataWorldspacePtr;
-bool __fastcall CombatCoverMap_IsCurrentThreadWriting(unsigned int);
-void __fastcall CombatCoverMap_UnlockForWrite(unsigned int);
+void ReleaseOwnedCoverWrites();
 
 // @fnv 0x00995830
 // src: XBOX_PDB 0x00995830
 // pdb: CombatPlanner::CleanUp | CombatPlanner.obj | retail, call graph, high
 void CombatPlanner::CleanUp_00995830()
 {
-    while (CombatCoverMap_IsCurrentThreadWriting(reinterpret_cast<Calendar*>(BGSSaveLoadGlobalDataWorldspacePtr)->GetDaysPassed()))
-    {
-        CombatCoverMap_UnlockForWrite(reinterpret_cast<Calendar*>(BGSSaveLoadGlobalDataWorldspacePtr)->GetDaysPassed());
-    }
+    ReleaseOwnedCoverWrites();
 }
 
 struct ActorValueOwner;

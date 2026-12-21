@@ -35,6 +35,25 @@ def run(arch, directory):
     flags.append('/I' + str(out / 'include'))
     sources = [str(ROOT / 'tools/x64' / (name + '.cpp')) for name in UNITS]
     sources.append(str(ROOT / 'src/fallout_shared/sky/skyobject.cpp'))
+    # The lock lives in two game units; avoid importing unrelated perk and heap code.
+    lock_source = out / 'combat_lock_bodies.cpp'
+    base = 'src/staging/blk_00aa0000_od.cpp'
+    cover = 'src/staging/blk_00980000_od.cpp'
+    lock_source.write_text('\n'.join((
+        '#include "BSReadWriteLock.h"',
+        '#include "CombatCoverMap.h"',
+        'extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();',
+        'extern "C" __declspec(dllimport) void __stdcall Sleep(unsigned long);',
+        section(base, 'BSReadWriteLock::BSReadWriteLock()', end='{}'),
+        section(base, 'void BSReadWriteLock::LockForRead('),
+        section(base, 'bool BSReadWriteLock::IsWritingThread('),
+        section('src/bscore/bsreadwritelock.cpp', 'void BSReadWriteLock::UnlockWrite(',
+                'void BSReadWriteLock::UnlockRead('),
+        section(cover, 'void CombatCoverMap::UnlockForWrite('),
+        section(cover, 'bool CombatCoverMap::IsCurrentThreadWriting('),
+        section('src/fallout/ai/combat/combatstate.cpp', 'void CombatCoverMap::LockForWrite('),
+    )), encoding='latin1')
+    sources.append(str(lock_source))
     # Same production definitions as the game, without pulling in the other
     # property factories or the plane implementation from the point unit.
     core = 'src/gamebryo2.2/corelibs/nimain/'

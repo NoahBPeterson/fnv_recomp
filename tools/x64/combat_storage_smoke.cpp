@@ -1,6 +1,8 @@
 // Use the actual manager, native allocator and scene graph. Only the game
 // clock, task scheduling and combat-group work are external to this test.
 #include "fnv_combat_manager.inl"
+#include "fnv_cover_writes.inl"
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 
@@ -35,11 +37,72 @@ void DetachOnSceneThread(NiAVObject* object)
 TimeoutTimer::TimeoutTimer() : fStartTime(0), fTargetTime(0) {}
 CombatTargetTimestamp::CombatTargetTimestamp(float value) : fTimeStamp(value) {}
 
+static void CheckCombatLocks(CombatManager& manager)
+{
+    auto* cover = manager.GetCoverMap();
+    CHECK(cover == manager.pCoverMap);
+    auto& lock = cover->Lock;
+    CHECK(!lock.m_uiLockState && !lock.m_uiWriterThreadId);
+    CHECK(!cover->IsCurrentThreadWriting());
+    constexpr unsigned writer = 0x80000000u;
+    cover->LockForWrite();
+    cover->LockForWrite();
+    CHECK(cover->IsCurrentThreadWriting());
+    CHECK(lock.TryLockForWrite() && lock.TryLockForWriteAndReserve());
+    lock.LockForRead();
+    CHECK(lock.TryLockForRead());
+    CHECK(lock.m_uiLockState == writer + 6);
+    lock.UnlockRead();
+    lock.UnlockRead();
+    std::thread other([&] {
+        CHECK(!cover->IsCurrentThreadWriting());
+        CHECK(!lock.TryLockForRead() && !lock.TryLockForWrite());
+        CHECK(!lock.TryLockForWriteAndReserve());
+        ReleaseOwnedCoverWrites();
+    });
+    other.join();
+    CHECK(cover->IsCurrentThreadWriting() && lock.m_uiLockState == writer + 4);
+    ReleaseOwnedCoverWrites();
+    CHECK(!lock.m_uiLockState && !lock.m_uiWriterThreadId);
+    ReleaseOwnedCoverWrites();
+
+    // A reservation with a reader present reports failure but prevents
+    // more readers from entering until a writer retries and releases it.
+    lock.LockForRead();
+    CHECK(!lock.TryLockForWrite() && lock.m_uiLockState == 1);
+    CHECK(!lock.TryLockForWriteAndReserve() && lock.m_uiLockState == writer + 1);
+    CHECK(!lock.m_uiWriterThreadId && !lock.TryLockForRead());
+    lock.UnlockRead();
+    CHECK(lock.m_uiLockState == writer && lock.TryLockForWriteAndReserve());
+    CHECK(lock.IsWritingThread());
+    lock.UnlockWrite();
+
+    // A blocking writer must wait until both readers release. Join before
+    // the next acquisition; do not depend on scheduler timing.
+    lock.LockForRead();
+    CHECK(lock.TryLockForRead());
+    std::thread waiting([&] {
+        lock.LockForWrite();
+        CHECK(lock.IsWritingThread() && lock.m_uiLockState == writer + 1);
+        lock.UnlockWrite();
+    });
+    while (!(_InterlockedCompareExchange(
+        reinterpret_cast<volatile long*>(&lock.m_uiLockState), 0, 0) & writer))
+        std::this_thread::yield();
+    CHECK(!lock.TryLockForRead() && !lock.m_uiWriterThreadId);
+    lock.UnlockRead();
+    CHECK(lock.m_uiLockState == writer + 1 && !lock.m_uiWriterThreadId);
+    lock.UnlockRead();
+    waiting.join();
+    CHECK(!lock.m_uiLockState && !lock.m_uiWriterThreadId);
+}
+
 void CheckCombatStorage()
 {
     CHECK(!g_011f1958);
     g_011f1958 = new CombatManager;
     auto& m = *g_011f1958;
+    CheckCombatLocks(m);
     CHECK(m.iNextGroupID == 1 && m.fCombatMusicStartedTimeStamp.fTimeStamp == -FLT_MAX);
     CHECK(m.pThreatMap->IsEmpty() && m.pTargetMap->IsEmpty() && m.pCoverMap->IsEmpty());
     CHECK(m.CombatGroups.GetSize() == 0 && m.pLocalActorTargetingMap->IsEmpty());

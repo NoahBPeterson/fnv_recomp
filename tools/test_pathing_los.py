@@ -83,7 +83,7 @@ def run(out=OUT):
         part(grid_map, '// @fnv 0x006e0590', '// @fnv 0x006a62f0'),
         part(STAGING, '// @fnv 0x006e12c0', '#include "../../include/PathingLOSMap.h"'),
         part(grid_map, '// @fnv 0x006a62f0', '// @fnv 0x006e08f0'),
-        part(grid_map, '// @fnv 0x006e10c0', 'struct Lock\n{'),
+        part(grid_map, '// @fnv 0x006e10c0', '// @fnv 0x006e05f0'),
         part(util, '// @fnv 0x0069b240', 'namespace fnv_006b39a0'),
         part(triangle, '// @fnv 0x0069dee0', 'struct FUN_0069dfb0_class'),
         selected_bodies(ROOT, {

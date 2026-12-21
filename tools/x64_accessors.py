@@ -39,16 +39,7 @@ def port_accessors(source, path):
                                 '::g_011f1958->pCoverMap')
         source = source.replace('BGSSaveLoadGlobalDataWorldspacePtr->GetDaysPassed()->',
                                 'reinterpret_cast<FUN_00983520_obj*>(::g_011f1958->pCoverMap)->')
-        return '#include "CombatManager.h"\nextern CombatManager* g_011f1958;\n' + source + '\n#include "fnv_cover_writes.inl"\n'
-    if file == 'combatcontroller.cpp':
-        first = source.index('bool __fastcall CombatCoverMap_IsCurrentThreadWriting(unsigned int);')
-        last = source.index('\n}', source.index('void CombatPlanner::CleanUp_00995830()', first))
-        return source[:first] + '''void ReleaseOwnedCoverWrites();
-
-// 00995830. Unlock only this thread's outstanding recursive entries.
-void CombatPlanner::CleanUp_00995830()
-{
-    ReleaseOwnedCoverWrites();''' + source[last:]
+        return source
     if file == 'muzzleflash.cpp':
         # 009badc0: remove the scene child now or queue a retained reference.
         first = source.index('struct TaskQueueInterface\n')

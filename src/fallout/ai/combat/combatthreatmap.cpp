@@ -179,11 +179,7 @@ struct Threat
     CombatTargetTimestamp GetStamp();
     float Evaluate(const NiPoint3& pos, int arg, float time, float a, float b);
 };
-struct ThreatLock
-{
-    void Lock();
-    void Unlock();
-};
+#include "../../../../include/BSReadWriteLock.h"
 extern double DAT_01012060;
 float __cdecl CombatTimer_GetTimer();
 
@@ -193,7 +189,7 @@ struct ThreatMap
     unsigned int m_uiHashSize;
     void* m_ppkHashTable;
     unsigned int m_uiCount;
-    ThreatLock lock;
+    BSReadWriteLock lock;
     void* GetFirstPos();
     void GetNext(void*& pos, unsigned int& key, Threat*& val);
     float EvaluateThreats(NiPoint3 aLocation, int apActor, float afTime, float afAdditionalRadius, CombatTargetTimestamp afSkipOlderThreats, float afActorHealth);
@@ -206,7 +202,7 @@ struct ThreatMap
 // pdb locals: fthreatScore, fcompareTime, it, ithreatID, pthreat, fscore
 float ThreatMap::EvaluateThreats(NiPoint3 aLocation, int apActor, float afTime, float afAdditionalRadius, CombatTargetTimestamp afSkipOlderThreats, float afActorHealth)
 {
-    lock.Lock();
+    lock.LockForRead();
     float fTotal = 0;
     float fTime = 0;
     if (afTime < DAT_01012060)
@@ -229,6 +225,6 @@ float ThreatMap::EvaluateThreats(NiPoint3 aLocation, int apActor, float afTime, 
             break;
         }
     }
-    lock.Unlock();
+    lock.UnlockRead();
     return fTotal;
 }

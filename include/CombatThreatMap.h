@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include "NiTMap.h"
+#include "BSReadWriteLock.h"
 #include "CombatTargetTimestamp.h"
 #include "NiAVObject.h"
 #include "NiPoint3.h"
@@ -14,12 +15,7 @@ class BGSSaveFormBuffer;
 class __declspec(novtable) CombatThreatMap : public NiTMap<unsigned int, CombatThreat*>
 {
 public:
-    class ReadWriteLock
-    {
-    public:
-        volatile unsigned int m_uiLockState;
-        unsigned int m_uiWriterThreadId;
-    };
+    using ReadWriteLock = BSReadWriteLock;
 
     class ThreatPair
     {

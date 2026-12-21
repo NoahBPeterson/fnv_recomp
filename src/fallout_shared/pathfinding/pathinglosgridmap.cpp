@@ -126,21 +126,12 @@ void PathingLOSGridMap::LoadGame(BGSLoadFormBuffer* buffer)
     reinterpret_cast<PathingLocation*>(&m_1C)->LoadGame(buffer);
 }
 
-struct FUN_00aa6060_shell
-{
-    void __thiscall AcquireLock();
-};
-struct FUN_00aa62e0_shell
-{
-    void __thiscall BSReadWriteLock_UnlockWrite();
-};
-// Calls AcquireLock on the object at offset 0x4c, deletes every value in the map at offset 8, then calls RemoveAll and FUN_00aa62e0.
 // @fnv 0x006e03e0
 // pdb: PathingLOSGridMap::Clear | PathingLOSGridMap.obj | debug, object-file gap fill, medium
 // pdb locals: it, inavmeshID, pgrid
 void PathingLOSGridMap::ClearMap()
 {
-    ((FUN_00aa6060_shell*)((char*)this + 0x4c))->AcquireLock();
+    lock.LockForWrite();
     void* position = ((PathingLOSGridTable*)((char*)this + 8))->GetFirstPos();
     while (position)
     {
@@ -150,7 +141,7 @@ void PathingLOSGridMap::ClearMap()
         delete value;
     }
     ((PathingLOSGridTable*)((char*)this + 8))->RemoveAll();
-    ((FUN_00aa62e0_shell*)((char*)this + 0x4c))->BSReadWriteLock_UnlockWrite();
+    lock.UnlockWrite();
 }
 
 // @fnv 0x006df9c0
@@ -230,17 +221,12 @@ void __thiscall BSSimpleArray<signed char>::SetSize(unsigned int uiNewSize, bool
     }
 }
 
-struct Lock
-{
-    void Enter();
-    void Leave();
-};
 
 // @fnv 0x006e05f0
 bool PathingLOSGridMap::AddNavMeshes(const BSSimpleArray<NavMeshPtr>& meshes)
 {
     auto& grids = *reinterpret_cast<PathingLOSGridTable*>(&_pad0);
-    reinterpret_cast<Lock*>(reinterpret_cast<unsigned char*>(this) + 0x4c)->Enter();
+    lock.LockForWrite();
     for (unsigned int i = 0; i < meshes.iSize; ++i)
     {
         NavMeshPtr mesh(meshes.pBuffer[i]);
@@ -253,7 +239,7 @@ bool PathingLOSGridMap::AddNavMeshes(const BSSimpleArray<NavMeshPtr>& meshes)
         else
             grid->RebuildFromNavMesh(mesh);
     }
-    reinterpret_cast<Lock*>(reinterpret_cast<unsigned char*>(this) + 0x4c)->Leave();
+    lock.UnlockWrite();
     return true;
 }
 
@@ -297,15 +283,6 @@ class B6E01D0Array
 };
 
 
-class B6E01D0Matrix
-{
-  public:
-    B6E01D0Matrix();
-
-    float m_afEntry0;
-    float m_afEntry1;
-    float m_afEntry2;
-};
 
 class FUN_006e01d0_cls : public NiRefObject
 {
@@ -318,7 +295,7 @@ class FUN_006e01d0_cls : public NiRefObject
     PathingLocation m_kGoal;
     float m_fHitDistance;
     float m_fTime;
-    B6E01D0Matrix m_kTransform;
+    BSReadWriteLock m_kLock;
 };
 
 // Constructs the solution object, initializing its array with grow-by 0x25 and zeroing cost, time and related floats.
@@ -339,12 +316,6 @@ struct Loc14
 };
 
 
-struct Sub4c
-{
-    int unk00;
-    void AcquireLock();
-    void BSReadWriteLock_UnlockWrite();
-};
 
 unsigned char __cdecl Pathing_FindConnectedNavmeshesForLocation(void* aLocation, float afRadius, Loc14* apRetNavMeshes);
 
@@ -356,7 +327,7 @@ unsigned char __cdecl Pathing_FindConnectedNavmeshesForLocation(void* aLocation,
 // pdb locals: navmeshes
 void PathingLOSGridMap::Initialize_006e0320(void* arCenter, float afRadius)
 {
-    reinterpret_cast<Sub4c*>(reinterpret_cast<char*>(this) + 0x4c)->AcquireLock();
+    lock.LockForWrite();
     *reinterpret_cast<PathingLocation*>(&m_1C) = *static_cast<const PathingLocation*>(arCenter);
     fRadius = afRadius;
     Loc14 locResult;
@@ -368,15 +339,10 @@ void PathingLOSGridMap::Initialize_006e0320(void* arCenter, float afRadius)
     {
         fRadius = 0.0f;
     }
-    reinterpret_cast<Sub4c*>(reinterpret_cast<char*>(this) + 0x4c)->BSReadWriteLock_UnlockWrite();
+    lock.UnlockWrite();
 }
 
 
-struct LOSLock
-{
-    void Lock();
-    void Unlock();
-};
 
 struct LOSGridOwner
 {
@@ -396,7 +362,7 @@ struct LOSGridOwner
     int unk40;
     int unk44;
     int unk48;
-    LOSLock kLock;
+    BSReadWriteLock kLock;
 
     bool UpdateNavMeshes(NiPointer<PathingLOSMap>& arTarget);
 };
@@ -407,7 +373,7 @@ struct LOSGridOwner
 // pdb locals: loadedNavMeshes, it, navMeshID, spmesh, pgrid
 bool LOSGridOwner::UpdateNavMeshes(NiPointer<PathingLOSMap>& arTarget)
 {
-    kLock.Lock();
+    kLock.LockForRead();
     BSSimpleArray<NavMeshPtr> loadedNavMeshes;
     void* pPos3;
     for (pPos3 = kMap.GetFirstPos(); pPos3;)
@@ -429,20 +395,15 @@ bool LOSGridOwner::UpdateNavMeshes(NiPointer<PathingLOSMap>& arTarget)
         if (pInfo2->GetNavMesh(mesh))
             pInfo2->SetLOSMapFromSeenTriangles(arTarget);
     }
-    kLock.Unlock();
+    kLock.UnlockRead();
     return true;
 }
 
 
-struct LockX
-{
-    void Lock();
-    void Unlock();
-};
 
 void* __cdecl operator new(unsigned int);
 
-// Local PathingLOSGridMap fallback: the shared header lacks this update method and the lock at +0x4c.
+// Local PathingLOSGridMap fallback: the shared header lacks this update method.
 struct LOSGridUpdateState
 {
     int unk00;
@@ -461,7 +422,7 @@ struct LOSGridUpdateState
     int unk40;
     int unk44;
     int unk48;
-    LockX kLock;
+    BSReadWriteLock kLock;
 
     bool UpdateFromNavMeshArray(const NiPointer<PathingLOSMap>& arArray);
 };
@@ -472,7 +433,7 @@ struct LOSGridUpdateState
 // pdb locals: i, spmesh, pgrid
 bool LOSGridUpdateState::UpdateFromNavMeshArray(const NiPointer<PathingLOSMap>& arNavMeshArray)
 {
-    kLock.Lock();
+    kLock.LockForWrite();
     for (unsigned int i6 = 0; i6 < arNavMeshArray.m_pObject->NavMeshes.iSize; i6++)
     {
         NavMeshPtr spNavMesh2(arNavMeshArray.m_pObject->NavMeshes.pBuffer[i6]);
@@ -485,7 +446,7 @@ bool LOSGridUpdateState::UpdateFromNavMeshArray(const NiPointer<PathingLOSMap>& 
         pEntry->SetSeenTrianglesFromLOSMap(arNavMeshArray);
     }
     fValue = arNavMeshArray.m_pObject->GetRatio();
-    kLock.Unlock();
+    kLock.UnlockWrite();
     return true;
 }
 
