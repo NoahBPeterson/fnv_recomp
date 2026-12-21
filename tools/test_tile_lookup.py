@@ -36,6 +36,13 @@ def combat_target_bodies(out):
         section(group, 'void ActorCombatGroup::CombatGroup_RemoveTarget('),
         section(group, 'void ActorCombatGroup::RemoveByTarget('),
         section(cover, 'bool ReservedCoverLocation::CanReserveCoverLocation('),
+        section(group, 'template <>\nvoid BSSimpleArray<Actor*>::SetSize('),
+        section(group, 'void ActorCombatGroup::FillTargetArray('),
+        section(group, 'void ActorCombatGroup::FillMemberArray('),
+        section('src/fallout/ai/combat/combatstate.cpp', 'bool ActorCombatGroup::CombatGroup_IsSearching('),
+        section('src/fallout/ai/combatcontroller.cpp', 'bool __fastcall CombatController_IsSearching('),
+        section('src/fallout/ai/actor.cpp', 'CombatController* Actor::GetCombatController('),
+        section('src/fallout/ai/actor.cpp', 'void Actor::UpdateCombatData('),
     ]
     (out / 'combat_target_bodies.inl').write_text('\n'.join(parts), encoding='latin1')
 

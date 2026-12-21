@@ -1807,32 +1807,52 @@ CombatTarget* ActorCombatGroup::CombatGroup_GetCombatTargetForNumericID(unsigned
     return nullptr;
 }
 
-struct XIdle;
-struct XArr
+// PC 006f2290/0042fc00. These arrays own their slots, never the actors.
+// Growing into spare capacity does not initialize the pointer values.
+template <>
+void BSSimpleArray<Actor*>::SetSize(unsigned int count, bool release)
 {
-    void SetAt(unsigned int, XIdle*);
-};
-struct _Mem_20a4
-{
-    void SetSize(unsigned int, bool);
-};
-struct FUN_00986b00_shell
-{
-    char pad[0x18];
-    CombatgroupOffset08View arr;
-    void CopyArrayTo(XArr* dst);
-};
-// Resizes dst to the source array's count and copies each element from arr into dst by index.
+    if (!count)
+    {
+        if (pBuffer && release)
+        {
+            _Deallocate(pBuffer);
+            pBuffer = nullptr;
+            SimpleArrayStorage = 0;
+        }
+        iSize = 0;
+        return;
+    }
+
+    if (count > SimpleArrayStorage || (count < iSize && release && count <= SimpleArrayStorage / 4))
+    {
+        const unsigned int keep = count < iSize ? count : iSize;
+        if (pBuffer && keep == SimpleArrayStorage)
+            pBuffer = _Reallocate(pBuffer, count);
+        else
+        {
+            Actor** replacement = _Allocate(count);
+            if (pBuffer)
+            {
+                if (keep)
+                    std::memcpy(replacement, pBuffer, keep * sizeof(Actor*));
+                _Deallocate(pBuffer);
+            }
+            pBuffer = replacement;
+        }
+        SimpleArrayStorage = count;
+    }
+    iSize = count;
+}
+
 // @fnv 0x00986b00
-// pdb: CombatGroup::FillMemberArray | CombatGroup.obj | debug, object-file gap fill, medium
-// pdb params: apActorArray
-// pdb locals: i
-void FUN_00986b00_shell::CopyArrayTo(XArr* dst)
+// pdb: CombatGroup::FillMemberArray | CombatGroup.obj
+void ActorCombatGroup::FillMemberArray(BSSimpleArray<Actor*>& actors)
 {
-    unsigned int i;
-    ((_Mem_20a4*)dst)->SetSize(arr.GetFlags(), true);
-    for (i = 0; i < arr.GetFlags(); ++i)
-        dst->SetAt(i, (XIdle*)((MyArr*)&arr)->BSSimpleArray_CombatMember_1024_GetAt(i));
+    auto& members = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->members;
+    actors.SetSize(members.iSize, true);
+    for (unsigned int i = 0; i < members.iSize; ++i)
+        actors.pBuffer[i] = members.pBuffer[i].actor;
 }
 
 
@@ -2600,10 +2620,6 @@ struct FUN_008d7f40_shell
     void FUN_008d7f40(float value);
 };
 
-struct InnerObj
-{
-    bool CombatGroup_IsSearching();
-};
 
 struct FUN_0097fa50_Class
 {
@@ -2660,7 +2676,7 @@ void FUN_00986150_shell::CombatGroup_Update()
     {
         if (!reinterpret_cast<FUN_0097fa50_Class*>(reinterpret_cast<char*>(this) + 0xb8)->CombatTimer_IsSet())
         {
-            if (!reinterpret_cast<InnerObj*>(this)->CombatGroup_IsSearching())
+            if (!reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_IsSearching())
             {
                 reinterpret_cast<FUN_008d7f40_shell*>(reinterpret_cast<char*>(this) + 0xb8)
                     ->FUN_008d7f40(*g_011ceb44.Float());
@@ -2909,40 +2925,14 @@ void __thiscall FUN_00986740_shell::CombatGroup_CopyTargets(FUN_00986740_shell* 
     apGroup->arr.CopyTo<1024>(&arr);
 }
 
-struct FUN_00986760_sub
-{
-    unsigned int __thiscall FUN_0044ddc0(int flag);
-    unsigned int __thiscall FUN_0044ddc0();
-    void* __thiscall BSSimpleArray_CombatTarget_1024_GetAt(int aiIndex);
-};
-
-struct FUN_00986760_arg
-{
-    void __thiscall FUN_006f2290(unsigned int v);
-    void __thiscall BSSimpleArray_TESAmmo_1024_SetAt(int i, void* p);
-};
-
-struct FUN_00986760_cls
-{
-    char pad[8];
-    FUN_00986760_sub m_08;
-    void __thiscall CombatGroup_AddCombatTargets(int a1);
-};
-
-// Passes the result of FUN_0044ddc0(1) to the argument's FUN_006f2290, then forwards each indexed element from FUN_0096a2b0 to FUN_0047a110.
 // @fnv 0x00986760
-// src: COMMUNITY 0x00986760
-// pdb: CombatGroup::FillTargetArray | CombatGroup.obj | debug, object-file gap fill, medium
-// pdb params: apActorArray
-// pdb locals: i
-void FUN_00986760_cls::CombatGroup_AddCombatTargets(int pTarget)
+// pdb: CombatGroup::FillTargetArray | CombatGroup.obj
+void ActorCombatGroup::FillTargetArray(BSSimpleArray<Actor*>& actors)
 {
-    unsigned int i;
-    ((FUN_00986760_arg*)pTarget)->FUN_006f2290(m_08.FUN_0044ddc0(1));
-    for (i = 0; i < m_08.FUN_0044ddc0(); i++)
-    {
-        ((FUN_00986760_arg*)pTarget)->BSSimpleArray_TESAmmo_1024_SetAt(i, m_08.BSSimpleArray_CombatTarget_1024_GetAt(i));
-    }
+    auto& targets = reinterpret_cast<FnvCombat::GroupPrefix*>(this)->targets;
+    actors.SetSize(targets.iSize, true);
+    for (unsigned int i = 0; i < targets.iSize; ++i)
+        actors.pBuffer[i] = FnvCombat::TargetActor(targets.GetAt(i));
 }
 
 
@@ -4585,10 +4575,6 @@ struct Probe16
     int a, b, c;
     void FUN_006815c0();
 };
-struct RefTarget
-{
-    bool CombatController_IsSearching();
-};
 struct CombatGroupTarget
 {
     void AddItem(Probe16* p);
@@ -4616,7 +4602,7 @@ bool CombatSearchCls::CheckOtherEntriesForTarget(CombatEntryObj* pExcludeEntry, 
             void* r2 = p2->vfn_428();
             if (r2 != 0)
             {
-                if (((RefTarget*)r2)->CombatController_IsSearching())
+                if (CombatController_IsSearching(static_cast<CombatController*>(r2)))
                 {
                     Probe16 probe;
                     probe.FUN_006815c0();
@@ -6952,7 +6938,6 @@ struct Group
     Target* CombatGroup_GetCombatTargetForActor(Actor*);
     unsigned int CombatGroup_GetMemberCount();
     Actor* GetIntAt(unsigned int);
-    bool CombatGroup_IsSearching();
     void CombatGroup_AddSearchLocation(Position*, float, int);
     void CombatGroup_GetTargetDetectionLevel(Actor*, Actor*, int*, Time*, bool*, bool*);
 };
@@ -7078,7 +7063,7 @@ void Group::CombatGroup_GetTargetDetectionLevel(Actor* apAttacker, Actor* apTarg
             }
             if (maximumLocal6 <= (int)*DAT_011cd45c.Setting_Float_00403e20() && targetLocal40->cooldown.FUN_00435e00() < 1.0)
                 maximumLocal6 = (int)(*DAT_011cd45c.Setting_Float_00403e20() + 1.0);
-            if (CombatGroup_IsSearching() && previousLocal5 <= 0 && maximumLocal6 > 0)
+            if (reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_IsSearching() && previousLocal5 <= 0 && maximumLocal6 > 0)
             {
                 if (targetLocal40->activeTime.AStarSearch_EvaluateValue_006a7f50() != -DAT_0108d540)
                     DAT_011f1708->TryStartDialogue(bestLocal4, apTarget, 4, 9, 1, 0);
@@ -7125,7 +7110,7 @@ void Group::CombatGroup_GetTargetDetectionLevel(Actor* apAttacker, Actor* apTarg
                     targetLocal40->seenTime = temp4Local2;
                 }
             }
-            if (highestLocal52 > *DAT_011cd45c.Setting_Float_00403e20() && CombatGroup_IsSearching())
+            if (highestLocal52 > *DAT_011cd45c.Setting_Float_00403e20() && reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_IsSearching())
             {
                 hitLocal9 = reinterpret_cast<Process*>(apTarget->FUN_008d8520())->vf8(apTarget);
                 if (hitLocal9 && hitLocal9->time.FUN_00435e00() < 5.0 &&
@@ -7573,7 +7558,6 @@ struct Group
     unsigned int capacity;
     unsigned int count;
     unsigned int PathingSolution_GetVirtualNodeCount();
-    bool CombatGroup_IsSearching();
     void CombatGroup_ClearSearch();
     Target* CombatGroup_GetCombatTarget(unsigned int);
     void CombatGroup_StartSearch();
@@ -7595,7 +7579,7 @@ void Group::CombatGroup_UpdateSearch()
         bool fullSlot14 = false;
         if (!total || count >= capacity)
             fullSlot14 = true;
-        if (CombatGroup_IsSearching())
+        if (reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_IsSearching())
         {
             if (fullSlot14)
                 CombatGroup_ClearSearch();
@@ -7628,7 +7612,7 @@ void Group::CombatGroup_UpdateSearch()
                 CombatGroup_StartSearch();
         }
     }
-    if (CombatGroup_IsSearching())
+    if (reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_IsSearching())
     {
         if (focus && (focus->DidPathingFail() || !focus->IsWaitingOnPath()))
             focus = 0;
@@ -8177,7 +8161,6 @@ struct UpdateOwner
         unsigned int id;
         Actor* actor;
     } reference;
-    bool CombatGroup_IsSearching();
     void CombatGroup_UpdateCounts();
     void UpdateElements(unsigned int);
 };
@@ -8220,7 +8203,7 @@ void UpdateOwner::UpdateElements(unsigned int argument)
             }
         }
     }
-    if (CombatGroup_IsSearching())
+    if (reinterpret_cast<ActorCombatGroup*>(this)->CombatGroup_IsSearching())
         reference.actor = reference.id ? dynamic_cast<Actor*>(_ref_004839c0(reference.id)) : 0;
     CombatGroup_UpdateCounts();
 }

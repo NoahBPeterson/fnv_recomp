@@ -7,6 +7,7 @@ class BGSLoadGameBuffer;
 class CombatActor;
 class CombatStrategy;
 class CombatTarget;
+template <class T, unsigned int Growth> class BSSimpleArray;
 struct Inner097;
 struct Member;
 
@@ -21,6 +22,9 @@ public:
     Actor* __thiscall GetIntAt(int index);
     CombatActor* GetIntAt(unsigned int index);
     unsigned int __thiscall GetCount();
+    bool CombatGroup_IsSearching();
+    void FillTargetArray(BSSimpleArray<Actor*, 1024>& actors);
+    void FillMemberArray(BSSimpleArray<Actor*, 1024>& actors);
     unsigned int CombatGroup_GetTargetCount();
     Actor* CombatGroup_GetTarget(unsigned int index);
     CombatTarget* CombatGroup_GetCombatTarget(unsigned int index);

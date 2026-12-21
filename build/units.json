@@ -31104,7 +31104,7 @@
     },
     {
      "address": "0x008a02d0",
-     "symbol": "?Actor_GetCombatController@Thing@fnv_008a02d0@@QAEHXZ",
+     "symbol": "?GetCombatController@Actor@@UAEPAVCombatController@@XZ",
      "size": 94
     },
     {
@@ -32939,7 +32939,7 @@
     },
     {
      "address": "0x008c1470",
-     "symbol": "?UpdateAlchemyCastSound@fnv_008c1470@@YIXPAUTargetThis@1@@Z",
+     "symbol": "?UpdateCombatData@Actor@@QAEXXZ",
      "size": 523
     },
     {
@@ -33875,7 +33875,6 @@
     "?TryStartFurnitureUse@Actor8d2800@@QAE_NPAUEff8d2800@@@Z": "0x008d2800",
     "?UpdateActorState@ActorV_S@fnv_008a5d10@@QAEXM@Z": "0x008a5d10",
     "?UpdateActorValueFlag@@YAXPAVActorValueOwner@@W4Index@ActorValue@@MM@Z": "0x008b9960",
-    "?UpdateAlchemyCastSound@fnv_008c1470@@YIXPAUTargetThis@1@@Z": "0x008c1470",
     "?UpdateAnimGroupState@Actor8@@QAEXXZ": "0x00894940",
     "?UpdateAnimState@FUN_00894e90_cls@fnv_00894e90@@QAEXXZ": "0x00894e90",
     "?UpdateControllerFlag@MobileObjectStandIn@fnv_008b00c0@@QAEXXZ": "0x008b00c0",
@@ -33943,7 +33942,6 @@
     "??0FUN_0081bf80@fnv_008aa9a0@@QAE@IPAUResetSequence@1@@Z": "0x0081bf80",
     "??0FUN_00822a40@@QAE@XZ": "0x00822a40",
     "??0FUN_0087d860@@QAE@XZ": "0x0087d860",
-    "??0FUN_008c1c00@fnv_008c1470@@QAE@XZ": "0x008c1c00",
     "??0FUN_00906dc0@ActorLinkDetail@@QAE@XZ": "0x00906dc0",
     "??0FUN_0092c950@fnv_00883240@@QAE@XZ": "0x0092c950",
     "??0FUN_00937000@@QAE@XZ": "0x00937000",
@@ -34446,7 +34444,6 @@
     "?Controller@Actor88@@QAEPAUController88@@XZ": "0x009306d0",
     "?ControllerGet@Subject@fnv_009308f0@@QAEPAUController@2@XZ": "0x009306d0",
     "?GamePlayFormulas_GetRequiredExperiencePoints@ActorValueUtility_actor@@SAHH@Z": "0x00648b50",
-    "?CopyArrayTo@SoundHelper@fnv_008c1470@@QAEXPAUFUN_008c1c00@2@@Z": "0x00986b00",
     "?CopyBlock48@@YAXPAXH@Z": "0x00b6b910",
     "?Count@EquipEntry@fnv_008a89a0@@QAEIXZ": "0x00726070",
     "?Count@EventInventory@@QAEHPAUEventWeapon@@@Z": "0x004c8f30",
@@ -35005,7 +35002,6 @@
     "?FUN_0041ca90@FormStandIn008a@@QAEHXZ": "0x0041ca90",
     "?FUN_0041ca90@HPackage@fnv_0089a760@@QAEIXZ": "0x0041ca90",
     "?FUN_0041ca90@Motion@fnv_008a3100@@QAEHXZ": "0x0041ca90",
-    "?FUN_0041ca90@Obj@fnv_008a02d0@@QAEHXZ": "0x0041ca90",
     "?FUN_0041ca90@Package89@@QAEHXZ": "0x0041ca90",
     "?FUN_0041ca90@Package@ActorPackageUpdate@@QAEHXZ": "0x0041ca90",
     "?FUN_0041ca90@Package@p076@@QAEHXZ": "0x0041ca90",
@@ -35417,7 +35413,6 @@
     "?Actor_IsInCombat@PickActor@fnv_00895110@@QAE_NXZ": "0x00493bb0",
     "?Actor_IsInCombat@SActor@fnv_00892520@@QAE_NXZ": "0x00493bb0",
     "?Actor_IsInCombat@Shell@p076@@QAE_NXZ": "0x00493bb0",
-    "?Actor_IsInCombat@Thing@fnv_008a02d0@@QAE_NXZ": "0x00493bb0",
     "?Actor_IsInCombat@TransitionActor@fnv_00883800@@QAE_NXZ": "0x00493bb0",
     "?Actor_IsInCombat@UpdateActor@fnv_00886360@@QAE_NXZ": "0x00493bb0",
     "?Actor_IsInCombat@UpdateActor@fnv_008a5580@@QAE_NXZ": "0x00493bb0",
@@ -37222,7 +37217,6 @@
     "?CombatController_IsActoraCombatTarget@UnkObj@@QAE_NPAVActor@@@Z": "0x0097fa10",
     "?CombatController_IsActoraCombatTarget@Unk_0097fa10@fnv_00899cb0@@QAE_NPAVActor@@@Z": "0x0097fa10",
     "?FUN_0097fd60@CombatData@detection_008a0d10@@QAEXH@Z": "0x0097fd60",
-    "?CombatController_IsSearching@SoundHelper@fnv_008c1470@@QAEDXZ": "0x00981420",
     "?ShouldStopCombat@UnkObj@@QAE_NXZ": "0x00981450",
     "?CombatController_IsTargetUndetectable@UnkObj@@QAE_NXZ": "0x009818b0",
     "?CombatController_SetBlock@S2@@QAEXXZ": "0x009818e0",
@@ -37234,7 +37228,6 @@
     "?FUN_00984f60@FUN_009f66b0@@QAEXI@Z": "0x00984f60",
     "?FUN_00984f60@Package@ActorPackageUpdate@@QAEXH@Z": "0x00984f60",
     "?FUN_00984f60@Pkg2170@fnv_008b2170@@QAEXH@Z": "0x00984f60",
-    "?CombatGroup_AddCombatTargets@SoundHelper@fnv_008c1470@@QAEXPAUFUN_008c1c00@2@@Z": "0x00986760",
     "?PathingLOSGridMap_SetSightRadius@Seq89@@QAEXM@Z": "0x0098adb0",
     "?FUN_0098ddd0@MoveObject454@fnv_008ad1c0@@QAEXPBVNiPoint3@@@Z": "0x0098ddd0",
     "?CombatManager_AddCombatant@HGS@fnv_0089fcf0@@QAEPAXPAX0H_N@Z": "0x00992110",
@@ -38694,7 +38687,6 @@
     "?Update@State88@@QAEXPAXH_N@Z": "0x0054a070",
     "?UpdateActorPresentation@ACT_008abfe0@fnv_008abfe0@@QAEXXZ": "0x008c4640",
     "?UpdateAfterAVChange@ActorStand@@QAEXH_N@Z": "0x008808f0",
-    "?UpdateAlchemyCastSound@fnv_008abfe0@@YIXPAX@Z": "0x008c1470",
     "?UpdateAlert@ActorUpdateActor@@QAEXXZ": "0x00884f80",
     "?UpdateAnimGroupState@S1@@QAEXXZ": "0x00894940",
     "?UpdateAnimState@HActor@fnv_0089a760@@QAEXXZ": "0x00894e90",
@@ -38712,7 +38704,6 @@
     "?UpdateFlags@ResetActor@fnv_008aa9a0@@QAEXHH@Z": "0x00932520",
     "?Actor_QueueReplacementLocomotions@FUN_008abc40_shell@fnv_008abc40@@QAEXH@Z": "0x008b78c0",
     "?UpdateImageSpaceEffects@SelActor@fnv_00964260@@QAEXXZ": "0x00965270",
-    "?UpdateLast@ActorUpdateActor@@QAEXXZ": "0x008c1470",
     "?UpdateMaxVelocity@HController@fnv_0089a760@@QAEXPAUMPt@2@M@Z": "0x00c6d4d0",
     "?UpdateModel3D@TESCreature@@QAEXPAVTESObjectREFR@@_N11@Z": "0x005f9e00",
     "?UpdateModel3D@TESNPC@@QAEXPAVTESObjectREFR@@_N111@Z": "0x006047c0",
@@ -39265,7 +39256,6 @@
     "__ehhandler$?SetTravelPackage@Actor@@QAEXPAX_N1100MM@Z": "0x00f14cb1",
     "__ehhandler$?SpawnProjectile@This899@fnv_00899cb0@@QAEXPAVActor@@EPAXE@Z": "0x00f14d56",
     "__ehhandler$?TryMove@MoveActor@@QAE_N_N@Z": "0x00f14893",
-    "__ehhandler$?UpdateAlchemyCastSound@fnv_008c1470@@YIXPAUTargetThis@1@@Z": "0x00f15736",
     "__ehhandler$?UpdateFaceAnimation@FaceActor@fnv_008d3550@@QAEXM@Z": "0x00f15d08",
     "__ehhandler$?UpdateHandlerState@AHActor@@QAEXH@Z": "0x00f14f59",
     "__ehhandler$?UpdateRelationStates@RelationUpdater@@QAEXPAURelationTarget@@@Z": "0x00eeca60",
@@ -39430,7 +39420,14 @@
     "?GeomMorpher@NiControllerTypes@@3VNiRTTI@@A": "0x011f3728",
     "?GetController@NiAVObject@@QAEPAVNiTimeController@@PBVNiRTTI@@@Z": "0x00a5c570",
     "?GetBoneLOD@NiBSBoneLODController@@QBEHXZ": "0x005f36f0",
-    "?SetBoneLOD@NiBSBoneLODController@@QAE_NH@Z": "0x00c52960"
+    "?SetBoneLOD@NiBSBoneLODController@@QAE_NH@Z": "0x00c52960",
+    "__ehhandler$?UpdateCombatData@Actor@@QAEXXZ": "0x00f15736",
+    "??0?$BSSimpleArray@PAVActor@@$0EAA@@@QAE@XZ": "0x008c1c00",
+    "?CombatController_IsSearching@@YI_NPAVCombatController@@@Z": "0x00981420",
+    "?FillMemberArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z": "0x00986b00",
+    "?FillTargetArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z": "0x00986760",
+    "?UpdateCombatData@Actor@@QAEXXZ": "0x008c1470",
+    "?GetCombatController@Actor@@UAEPAVCombatController@@XZ": "0x008a02d0"
    },
    "eh_tails": [
     {
@@ -46422,7 +46419,7 @@
     },
     {
      "address": "0x00986760",
-     "symbol": "?CombatGroup_AddCombatTargets@FUN_00986760_cls@@QAEXH@Z",
+     "symbol": "?FillTargetArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z",
      "size": 101
     },
     {
@@ -46452,7 +46449,7 @@
     },
     {
      "address": "0x00986b00",
-     "symbol": "?CopyArrayTo@FUN_00986b00_shell@@QAEXPAUXArr@@@Z",
+     "symbol": "?FillMemberArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z",
      "size": 101
     },
     {
@@ -46869,7 +46866,6 @@
     "?CombatGroup_UnreserveSearchDoor@FUN_0098c780_shell@@QAEXH@Z": "0x0098c780",
     "?ComputeAverageRatio@FUN_0098a4d0_class@@QAEMXZ": "0x0098a4d0",
     "?ConstructArray@Walker8@@QAEXPAUPair8@@I@Z": "0x00845300",
-    "?CopyArrayTo@FUN_00986b00_shell@@QAEXPAUXArr@@@Z": "0x00986b00",
     "?CopyFrom@FUN_00985980_shell@@QAEXPAU1@@Z": "0x00985980",
     "?DAT_0108d540@fnv_00989090@@3MA": "0x0108d540",
     "?DecrementField4A@FUN_009874f0_obj@@QAEXH@Z": "0x009874f0",
@@ -47114,8 +47110,6 @@
     "?NiAVObject_SetTranslate@DebugNode@@QAEXABUDebugPoint@@@Z": "0x00440460",
     "?FUN_0044ddc0@DebugPairs@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@DebugPoints@@QAEIXZ": "0x0044ddc0",
-    "?FUN_0044ddc0@FUN_00986760_sub@@QAEIH@Z": "0x0044ddc0",
-    "?FUN_0044ddc0@FUN_00986760_sub@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@Member138@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@RegionArray@CombatRegion@@QAEIXZ": "0x0044ddc0",
     "?FUN_0044ddc0@UpdateArray@@QAEIXZ": "0x0044ddc0",
@@ -47125,7 +47119,6 @@
     "?FUN_00457910@FUN_00457910_shell@@QAEMXZ": "0x00457910",
     "?NiSqrt_004579e0@@YAMM@Z": "0x004579e0",
     "?GetFormEditorIDLength@ActQ@@QAEPAXXZ": "0x00474cb0",
-    "?BSSimpleArray_TESAmmo_1024_SetAt@FUN_00986760_arg@@QAEXHPAX@Z": "0x0047a110",
     "?TESAIForm_GetConfidenceLevel@fnv_009a1280@@YANI@Z": "0x0047eeb0",
     "?NiAlphaProperty_SetAlphaBlending@DebugMaterial@@QAEX_N@Z": "0x0049ed90",
     "?GetFloatElementPointer@BoundsVector@@QAEAAMI@Z": "0x004a51b0",
@@ -47218,7 +47211,6 @@
     "?FUN_006dd6f0@Region@CombatRegion@@QAE_NH@Z": "0x006dd6f0",
     "?Initialize_006e0320@Shape@CombatRegion@@QAEXABURegion@2@M@Z": "0x006e0320",
     "?Lst0044_Data00D4_Load@LoadAnim@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x006e0d20",
-    "?FUN_006f2290@FUN_00986760_arg@@QAEXI@Z": "0x006f2290",
     "?BSSimpleArray_HasSufficientCapacity@SimpleArrayRemove@@QAE_NXZ": "0x006f3170",
     "?FUN_006f4ed0@Region@CombatRegion@@QAEXPAX@Z": "0x006f4ed0",
     "?FUN_00726070@Target_9862e0@@QAEHXZ": "0x00726070",
@@ -47265,22 +47257,16 @@
     "?CombatGroup_GetTarget@FUN_00985f90@@QAEPAXI@Z": "0x00968630",
     "?CombatGroup_GetTarget@FUN_009892a0_shell@@QAEPAUAvoidMember9892@@I@Z": "0x00968630",
     "?CombatGroup_GetTarget@TargetAssessmentGroup@@QAEPAUAssessmentActor@@I@Z": "0x00968630",
-    "?BSSimpleArray_CombatTarget_1024_GetAt@FUN_00986760_sub@@QAEPAXH@Z": "0x0096a2b0",
     "?BSSimpleArray_CombatTarget_1024_GetAt@MergeTargets@@QAEPAUMergeTarget@@I@Z": "0x0096a2b0",
     "?BGSWorldLocation_BGSWorldLocation@EventVector@@QAEXXZ": "0x0097ede0",
     "?BGSWorldLocation_BGSWorldLocation@PositionData@CombatAssessment@@QAEXXZ": "0x0097ede0",
     "?GetHasBufferedDetection_0097ee90@OtherState@@QAE_NXZ": "0x0097ee90",
-    "?CombatGroup_IsSearching@Group@CombatAssessment@@QAE_NXZ": "0x0097ef30",
-    "?CombatGroup_IsSearching@Group@CombatRegion@@QAE_NXZ": "0x0097ef30",
-    "?CombatGroup_IsSearching@InnerObj@@QAE_NXZ": "0x0097ef30",
-    "?CombatGroup_IsSearching@UpdateOwner@@QAE_NXZ": "0x0097ef30",
     "?ForcePlanUpdate@CombatController@@QAEXXZ": "0x0097f200",
     "?CombatTimer_ForceTrigger@FUN_0097f220_t@@QAEXXZ": "0x0097f220",
     "?CombatTimer_ForceTrigger@Timer@CombatRegion@@QAEXXZ": "0x0097f220",
     "?CombatTimer_IsSet@FUN_0097fa50_Class@@QAE_NXZ": "0x0097fa50",
     "?GetCurrentCombatStyle@ActorSelect@@QAEPAUMovementPose@@XZ": "0x00980070",
     "?ClearReferencePointers@CombatController@@QAEXH@Z": "0x00980a30",
-    "?CombatController_IsSearching@RefTarget@@QAE_NXZ": "0x00981420",
     "?IsFleeing_00981990@AssessmentProcess@@QAE_NXZ": "0x00981990",
     "?IsFleeing_00981990@FUN_0098cb30_res@@QAE_NXZ": "0x00981990",
     "?CombatTarget_LoadGame@LoadNode@@QAEXPAVBGSLoadFormBuffer@@PAX@Z": "0x00985800",
@@ -47455,10 +47441,8 @@
     "?ScaleByInverse@FUN_004941c0_shell@@QAEPAVNiPoint3@@M@Z": "0x004941c0",
     "?SerializeFormData@BGSSaveFormBuffer@@QAEXPAXH@Z": "0x00865df0",
     "?Set@NiPoint3@@QAEXMMM@Z": "0x00416870",
-    "?SetAt@XArr@@QAEXIPAUXIdle@@@Z": "0x0047a110",
     "?SetSize@?$BSSimpleArray@VCombatTarget@@$0EAA@@@QAEXI_N@Z": "0x0098ed80",
     "?SetSize@ArrItems@@QAEXI_N@Z": "0x006f2290",
-    "?SetSize@_Mem_20a4@@QAEXI_N@Z": "0x006f2290",
     "?SetTripleAndValue@PositionData@CombatAssessment@@QAEXPAVNiPoint3@@PAX@Z": "0x00989010",
     "?CombatGroup_AddSearchLocation@Group@CombatAssessment@@QAEXPAUPositionData@2@MH@Z": "0x0098bfb0",
     "?SwapAndDispatch@CombatManager@@QAEXPAX0@Z": "0x009926e0",
@@ -47559,7 +47543,12 @@
     "?CombatGroup_RemoveTarget@ActorCombatGroup@@QAEXI@Z": "0x00986560",
     "?MoveItems@?$BSSimpleArray@VCombatTarget@@$0EAA@@@QAEXPAVCombatTarget@@PBV2@I@Z": "0x0098f960",
     "?RemoveByTarget@ActorCombatGroup@@QAEXPAVActor@@@Z": "0x00986500",
-    "?RemoveFast@?$BSSimpleArray@VCombatTarget@@$0EAA@@@QAEXII@Z": "0x0098ef10"
+    "?RemoveFast@?$BSSimpleArray@VCombatTarget@@$0EAA@@@QAEXII@Z": "0x0098ef10",
+    "?CombatController_IsSearching@@YI_NPAVCombatController@@@Z": "0x00981420",
+    "?CombatGroup_IsSearching@ActorCombatGroup@@QAE_NXZ": "0x0097ef30",
+    "?FillMemberArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z": "0x00986b00",
+    "?FillTargetArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z": "0x00986760",
+    "?SetSize@?$BSSimpleArray@PAVActor@@$0EAA@@@QAEXI_N@Z": "0x006f2290"
    }
   },
   {
@@ -51727,7 +51716,7 @@
     },
     {
      "address": "0x0097ef30",
-     "symbol": "?CombatGroup_IsSearching@FUN_0097ef30_shell@@QAE_NXZ",
+     "symbol": "?CombatGroup_IsSearching@ActorCombatGroup@@QAE_NXZ",
      "size": 26
     },
     {
@@ -52949,7 +52938,6 @@
     "?TESPackage_GetPretendInCombat@CombatController@@QAE_NXZ": "0x00981300",
     "?FinishedPackageTask@CombatController@@QAEXXZ": "0x00981380",
     "?FinishedPackageTask@S81@@QAEXXZ": "0x00981380",
-    "?CombatController_IsSearching@AlchemyItem@@QAE_NXZ": "0x00981420",
     "?CombatController_CombatPlanContainsAction@CombatController@@QAE_NH@Z": "0x00981940",
     "?CombatController_CombatPlanContainsAction@S981990@@QAE_NH@Z": "0x00981940",
     "?IsFleeing_00981990@fnv_0099a7d0@@YI_NPAX@Z": "0x00981990",
@@ -53403,7 +53391,9 @@
     "?UnlockForWrite@CombatCoverMap@@QAEXXZ": "0x00995890",
     "?g_011f1958@@3PAVCombatManager@@A": "0x011f1958",
     "?CombatGroup_GetTarget@ActorCombatGroup@@QAEPAVActor@@I@Z": "0x00968630",
-    "?CombatGroup_GetTargetCount@ActorCombatGroup@@QAEIXZ": "0x005a4320"
+    "?CombatGroup_GetTargetCount@ActorCombatGroup@@QAEIXZ": "0x005a4320",
+    "?CombatController_IsSearching@@YI_NPAVCombatController@@@Z": "0x00981420",
+    "?CombatGroup_IsSearching@ActorCombatGroup@@QAE_NXZ": "0x0097ef30"
    },
    "eh_tails": [
     {
@@ -59687,7 +59677,6 @@
     "?CalculateAttackerInfo@CombatController@@QAEXXZ": "0x0097d9d0",
     "?CombatPlan_IsFinished@UpdatePlan@@QAE_NXZ": "0x0097e490",
     "?GetHasBufferedDetection_0097ee90@CombatState@@QAE_NXZ": "0x0097ee90",
-    "?CombatGroup_IsSearching@InnerObj@@QAE_NXZ": "0x0097ef30",
     "?ForcePlanUpdate@CombatController@@QAEXXZ": "0x0097f200",
     "?UpdateCurrentWeapon@CombatController@@QAEXXZ": "0x0097f390",
     "?StopCombat_0097f4d0@CombatController@@QAEXH@Z": "0x0097f4d0",
@@ -59911,7 +59900,8 @@
     "__ftol2_sse": "0x00ec62c0",
     "__real@0000000000000000": "0x01012060",
     "__real@41f00000": "0x01018f5c",
-    "__real@bf800000": "0x01012054"
+    "__real@bf800000": "0x01012054",
+    "?CombatGroup_IsSearching@ActorCombatGroup@@QAE_NXZ": "0x0097ef30"
    }
   },
   {

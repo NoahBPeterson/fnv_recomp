@@ -8,6 +8,7 @@
 #include "ActorCombatGroup.h"
 #include "Actor.h"
 #include "CombatController.h"
+#include "BaseProcess.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -41,8 +42,118 @@ void SetTarget(CombatTarget& target, Actor* actor, unsigned char tag)
 }
 }
 
+// Feed the PC slots, not C++ calls to the virtual getters, so a misplaced
+// declaration changes the result even if it has the right return type.
+namespace {
+struct ProcessInput {
+    using Get = TESPackage* (__fastcall*)(const ProcessInput*);
+    Get* table;
+    TESPackage* package;
+    static TESPackage* __fastcall Current(const ProcessInput* self) { return self->package; }
+};
+
+struct GroupInput {
+    FnvCombat::GroupPrefix prefix;
+    unsigned char pad[0xd0 - sizeof(FnvCombat::GroupPrefix)];
+    unsigned searchCount;
+};
+static_assert(offsetof(GroupInput, searchCount) == 0xd0, "search count");
+}
+
+static CombatController* __fastcall FromPackage(Actor* self)
+{
+    return self->Actor::GetCombatController();
+}
+
+static void CheckCombatCache()
+{
+    // Test-only field fixtures: no game process or full actor hierarchy.
+    alignas(Actor) unsigned char actorBytes[sizeof(Actor)]{};
+    auto* actor = reinterpret_cast<Actor*>(actorBytes);
+    using Get = CombatController* (__fastcall*)(Actor*);
+    Get actorTable[0x428 / sizeof(void*) + 1]{};
+    actorTable[0x428 / sizeof(void*)] = FromPackage;
+    auto* table = actorTable;
+    std::memcpy(actorBytes, &table, sizeof(table));
+
+    ProcessInput::Get processTable[0x22c / sizeof(void*) + 1]{};
+    processTable[0x22c / sizeof(void*)] = ProcessInput::Current;
+    ProcessInput process{processTable, nullptr};
+    alignas(CombatController) unsigned char controllerBytes[sizeof(CombatController)]{};
+    auto* controller = reinterpret_cast<CombatController*>(controllerBytes);
+    ActorInput a{}, b{}, c{};
+    GroupInput group{};
+    group.searchCount = 2;
+    auto& targets = group.prefix.targets;
+    targets.pBuffer = targets._Allocate(4);
+    targets.SimpleArrayStorage = targets.iSize = 4;
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        new (targets.pBuffer + i) CombatTarget{};
+        SetTarget(targets.pBuffer[i], i & 1 ? b.actor() : a.actor(), 7);
+    }
+    auto& members = group.prefix.members;
+    members.pBuffer = members._Allocate(1);
+    members.SimpleArrayStorage = members.iSize = 1;
+    new (members.pBuffer) FnvCombat::MemberEntry{};
+    members.pBuffer[0].actor = c.actor();
+
+    actor->bInCombat = true;
+    actor->pCurrentCombatTarget = b.actor();
+    actor->UpdateCombatData();
+    CHECK(actor->pCurrentCombatTarget == b.actor());
+    actor->pCurrentProcess = reinterpret_cast<BaseProcess*>(&process);
+    CHECK(!actor->Actor::GetCombatController());
+    process.package = controller;
+    controller->type = PTYPE_FOLLOW;
+    CHECK(!actor->Actor::GetCombatController());
+    controller->type = PTYPE_COMBAT;
+    controller->pTarget = a.actor();
+    controller->m_pCombatData = reinterpret_cast<ActorCombatGroup*>(&group);
+    CHECK(actor->Actor::GetCombatController() == controller);
+    actor->UpdateCombatData();
+    auto* t = actor->pCurrentCombatTargetArray;
+    auto* m = actor->pCurrentCombatMemberArray;
+    CHECK(t && m && t != m && t->iSize == 4 && m->iSize == 1);
+    CHECK(actor->bSearchingInCombat && actor->pCurrentCombatTarget == a.actor());
+    CHECK(t->pBuffer[0] == a.actor() && t->pBuffer[3] == b.actor() && m->pBuffer[0] == c.actor());
+
+    group.searchCount = 0;
+    targets.iSize = 2;
+    actor->UpdateCombatData();
+    CHECK(!actor->bSearchingInCombat && t->iSize == 2 && t->SimpleArrayStorage == 4);
+    targets.iSize = 1;
+    actor->UpdateCombatData();
+    CHECK(t->iSize == 1 && t->SimpleArrayStorage == 1);
+    targets.iSize = 4;
+    actor->UpdateCombatData();
+    CHECK(t->iSize == 4 && t->SimpleArrayStorage == 4 && t->pBuffer[3] == b.actor());
+    controller->m_pCombatData = nullptr;
+    controller->pTarget = c.actor();
+    actor->UpdateCombatData();
+    CHECK(actor->pCurrentCombatTarget == c.actor() && !actor->bSearchingInCombat);
+    process.package = nullptr;
+    actor->UpdateCombatData();
+    CHECK(actor->pCurrentCombatTarget == c.actor());
+    CHECK(t == actor->pCurrentCombatTargetArray && m == actor->pCurrentCombatMemberArray);
+    CHECK(t->iSize == 4 && m->iSize == 1);
+
+    process.package = controller;
+    controller->m_pCombatData = reinterpret_cast<ActorCombatGroup*>(&group);
+    members.iSize = targets.iSize = 0;
+    actor->UpdateCombatData();
+    CHECK(!t->pBuffer && !m->pBuffer && !t->SimpleArrayStorage && !m->SimpleArrayStorage);
+    actor->bInCombat = false;
+    CHECK(!actor->Actor::GetCombatController());
+    actor->UpdateCombatData();
+    CHECK(!actor->pCurrentCombatTarget && !actor->bSearchingInCombat);
+    CHECK(!actor->pCurrentCombatTargetArray && !actor->pCurrentCombatMemberArray);
+    actor->UpdateCombatData();
+}
+
 void CheckCombatTargets(CombatManager& manager)
 {
+    CheckCombatCache();
     FnvCombat::GroupPrefix storage{};
     storage.slot = 4;
     auto* group = reinterpret_cast<ActorCombatGroup*>(&storage);

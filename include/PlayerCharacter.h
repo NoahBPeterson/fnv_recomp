@@ -161,6 +161,8 @@ public:
 
     virtual ~PlayerCharacter();
     virtual int GetActorValue(ActorValue::Index aiWhich);
+    // PC player vtable +0x428 (00acbb70), unlike the ordinary actor's package lookup.
+    CombatController* GetCombatController() override { return nullptr; }
     virtual ActorCombatGroup* GetCombatGroup();
     virtual unsigned char GetPerkRank(BGSPerk* perk, bool teammate);
 

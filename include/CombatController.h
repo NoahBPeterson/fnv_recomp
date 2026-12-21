@@ -5,6 +5,8 @@
 #include <stddef.h>
 
 class ActorCombatGroup;
+class CombatController;
+bool __fastcall CombatController_IsSearching(CombatController* controller);
 class AnimIdle;
 class Arg0Class;
 class Arg1Class;

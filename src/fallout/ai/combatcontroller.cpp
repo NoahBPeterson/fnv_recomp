@@ -393,20 +393,12 @@ bool __fastcall IsControllerFlag4Set(CombatController* controller)
     return *reinterpret_cast<unsigned short*>(&controller->specificFlags) & 0x4;
 }
 
-struct InnerObj
-{
-    bool CombatGroup_IsSearching();
-};
-
-// Returns the result of pAt80->FUN_0097ef30() when pAt80 is set, otherwise returns false.
 // @fnv 0x00981420
 // src: XBOX_DEBUG_PDB 0x00981420
 // pdb: CombatController::IsSearching | CombatController.obj | debug, call graph, high
 bool __fastcall CombatController_IsSearching(CombatController* controller)
 {
-    if (reinterpret_cast<InnerObj*>(controller->m_pCombatData))
-        return reinterpret_cast<InnerObj*>(controller->m_pCombatData)->CombatGroup_IsSearching();
-    return 0;
+    return controller->m_pCombatData && controller->m_pCombatData->CombatGroup_IsSearching();
 }
 
 namespace fnv_00981900 {

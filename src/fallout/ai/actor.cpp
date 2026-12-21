@@ -108,6 +108,8 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/NiBound.h"
 #include "../../../include/TESObjectREFR.h"
 #include "../../../include/Actor.h"
+#include "../../../include/ActorCombatGroup.h"
+#include "../../../include/BSSimpleArray.h"
 #include "../../../include/BaseProcess.h"
 #include "../../../include/Bound.h"
 #include "../../../include/Character.h"
@@ -13100,340 +13102,42 @@ void __fastcall Actor_CleanUpPointersOnDisable(char* pThis)
     *(int*)(pThis + 0x130) = 0;
 }
 
-namespace fnv_008c1470 {
-void* __cdecl operator new(unsigned int);
-
-struct FUN_008c1c00
-{
-    FUN_008c1c00();
-    virtual ~FUN_008c1c00();
-    int unk04;
-    int unk08;
-    int unk0C;
-};
-
-struct SoundHelper
-{
-    char CombatController_IsSearching();
-    void CombatGroup_AddCombatTargets(FUN_008c1c00*);
-    void CopyArrayTo(FUN_008c1c00*);
-};
-
-
-
-
-
-struct TargetThis
-{
-    virtual void v000();
-    virtual void v001();
-    virtual void v002();
-    virtual void v003();
-    virtual void v004();
-    virtual void v005();
-    virtual void v006();
-    virtual void v007();
-    virtual void v008();
-    virtual void v009();
-    virtual void v010();
-    virtual void v011();
-    virtual void v012();
-    virtual void v013();
-    virtual void v014();
-    virtual void v015();
-    virtual void v016();
-    virtual void v017();
-    virtual void v018();
-    virtual void v019();
-    virtual void v020();
-    virtual void v021();
-    virtual void v022();
-    virtual void v023();
-    virtual void v024();
-    virtual void v025();
-    virtual void v026();
-    virtual void v027();
-    virtual void v028();
-    virtual void v029();
-    virtual void v030();
-    virtual void v031();
-    virtual void v032();
-    virtual void v033();
-    virtual void v034();
-    virtual void v035();
-    virtual void v036();
-    virtual void v037();
-    virtual void v038();
-    virtual void v039();
-    virtual void v040();
-    virtual void v041();
-    virtual void v042();
-    virtual void v043();
-    virtual void v044();
-    virtual void v045();
-    virtual void v046();
-    virtual void v047();
-    virtual void v048();
-    virtual void v049();
-    virtual void v050();
-    virtual void v051();
-    virtual void v052();
-    virtual void v053();
-    virtual void v054();
-    virtual void v055();
-    virtual void v056();
-    virtual void v057();
-    virtual void v058();
-    virtual void v059();
-    virtual void v060();
-    virtual void v061();
-    virtual void v062();
-    virtual void v063();
-    virtual void v064();
-    virtual void v065();
-    virtual void v066();
-    virtual void v067();
-    virtual void v068();
-    virtual void v069();
-    virtual void v070();
-    virtual void v071();
-    virtual void v072();
-    virtual void v073();
-    virtual void v074();
-    virtual void v075();
-    virtual void v076();
-    virtual void v077();
-    virtual void v078();
-    virtual void v079();
-    virtual void v080();
-    virtual void v081();
-    virtual void v082();
-    virtual void v083();
-    virtual void v084();
-    virtual void v085();
-    virtual void v086();
-    virtual void v087();
-    virtual void v088();
-    virtual void v089();
-    virtual void v090();
-    virtual void v091();
-    virtual void v092();
-    virtual void v093();
-    virtual void v094();
-    virtual void v095();
-    virtual void v096();
-    virtual void v097();
-    virtual void v098();
-    virtual void v099();
-    virtual void v100();
-    virtual void v101();
-    virtual void v102();
-    virtual void v103();
-    virtual void v104();
-    virtual void v105();
-    virtual void v106();
-    virtual void v107();
-    virtual void v108();
-    virtual void v109();
-    virtual void v110();
-    virtual void v111();
-    virtual void v112();
-    virtual void v113();
-    virtual void v114();
-    virtual void v115();
-    virtual void v116();
-    virtual void v117();
-    virtual void v118();
-    virtual void v119();
-    virtual void v120();
-    virtual void v121();
-    virtual void v122();
-    virtual void v123();
-    virtual void v124();
-    virtual void v125();
-    virtual void v126();
-    virtual void v127();
-    virtual void v128();
-    virtual void v129();
-    virtual void v130();
-    virtual void v131();
-    virtual void v132();
-    virtual void v133();
-    virtual void v134();
-    virtual void v135();
-    virtual void v136();
-    virtual void v137();
-    virtual void v138();
-    virtual void v139();
-    virtual void v140();
-    virtual void v141();
-    virtual void v142();
-    virtual void v143();
-    virtual void v144();
-    virtual void v145();
-    virtual void v146();
-    virtual void v147();
-    virtual void v148();
-    virtual void v149();
-    virtual void v150();
-    virtual void v151();
-    virtual void v152();
-    virtual void v153();
-    virtual void v154();
-    virtual void v155();
-    virtual void v156();
-    virtual void v157();
-    virtual void v158();
-    virtual void v159();
-    virtual void v160();
-    virtual void v161();
-    virtual void v162();
-    virtual void v163();
-    virtual void v164();
-    virtual void v165();
-    virtual void v166();
-    virtual void v167();
-    virtual void v168();
-    virtual void v169();
-    virtual void v170();
-    virtual void v171();
-    virtual void v172();
-    virtual void v173();
-    virtual void v174();
-    virtual void v175();
-    virtual void v176();
-    virtual void v177();
-    virtual void v178();
-    virtual void v179();
-    virtual void v180();
-    virtual void v181();
-    virtual void v182();
-    virtual void v183();
-    virtual void v184();
-    virtual void v185();
-    virtual void v186();
-    virtual void v187();
-    virtual void v188();
-    virtual void v189();
-    virtual void v190();
-    virtual void v191();
-    virtual void v192();
-    virtual void v193();
-    virtual void v194();
-    virtual void v195();
-    virtual void v196();
-    virtual void v197();
-    virtual void v198();
-    virtual void v199();
-    virtual void v200();
-    virtual void v201();
-    virtual void v202();
-    virtual void v203();
-    virtual void v204();
-    virtual void v205();
-    virtual void v206();
-    virtual void v207();
-    virtual void v208();
-    virtual void v209();
-    virtual void v210();
-    virtual void v211();
-    virtual void v212();
-    virtual void v213();
-    virtual void v214();
-    virtual void v215();
-    virtual void v216();
-    virtual void v217();
-    virtual void v218();
-    virtual void v219();
-    virtual void v220();
-    virtual void v221();
-    virtual void v222();
-    virtual void v223();
-    virtual void v224();
-    virtual void v225();
-    virtual void v226();
-    virtual void v227();
-    virtual void v228();
-    virtual void v229();
-    virtual void v230();
-    virtual void v231();
-    virtual void v232();
-    virtual void v233();
-    virtual void v234();
-    virtual void v235();
-    virtual void v236();
-    virtual void v237();
-    virtual void v238();
-    virtual void v239();
-    virtual void v240();
-    virtual void v241();
-    virtual void v242();
-    virtual void v243();
-    virtual void v244();
-    virtual void v245();
-    virtual void v246();
-    virtual void v247();
-    virtual void v248();
-    virtual void v249();
-    virtual void v250();
-    virtual void v251();
-    virtual void v252();
-    virtual void v253();
-    virtual void v254();
-    virtual void v255();
-    virtual void v256();
-    virtual void v257();
-    virtual void v258();
-    virtual void v259();
-    virtual void v260();
-    virtual void v261();
-    virtual void v262();
-    virtual void v263();
-    virtual void v264();
-    virtual void v265();
-    virtual ::AlchemyItem* v266();
-
-    char pad04[0x123];
-    char field_127;
-    int field_128;
-    FUN_008c1c00* field_12c;
-    FUN_008c1c00* field_130;
-};
-
 // @fnv 0x008c1470
 // pdb: Actor::UpdateCombatData | Actor.obj | retail, call graph, high
-// pdb locals: pcombatController
-void __fastcall UpdateAlchemyCastSound(TargetThis* pThis)
+void Actor::UpdateCombatData()
 {
-    if (((::PlayerCharacter*)pThis)->HasCombatState())
+    static_assert(sizeof(void*) != 4 || (offsetof(Actor, bInCombat) == 0x104 &&
+        offsetof(Actor, bSearchingInCombat) == 0x127 && offsetof(Actor, pCurrentCombatTarget) == 0x128 &&
+        offsetof(Actor, pCurrentCombatTargetArray) == 0x12c && offsetof(Actor, pCurrentCombatMemberArray) == 0x130),
+        "actor combat cache");
+
+    if (!bInCombat)
     {
-        ::AlchemyItem* pItem = pThis->v266();
-        if (pItem)
-        {
-            pThis->field_128 = reinterpret_cast<int>(pItem->CombatController_GetTarget());
-            pThis->field_127 = ((SoundHelper*)pItem)->CombatController_IsSearching();
-            if (((::EffectSetting*)pItem)->GetCastSound())
-            {
-                if (!pThis->field_12c)
-                    pThis->field_12c = new FUN_008c1c00();
-                ((SoundHelper*)((::EffectSetting*)pItem)->GetCastSound())->CombatGroup_AddCombatTargets(pThis->field_12c);
-                if (!pThis->field_130)
-                    pThis->field_130 = new FUN_008c1c00();
-                ((SoundHelper*)((::EffectSetting*)pItem)->GetCastSound())->CopyArrayTo(pThis->field_130);
-            }
-        }
+        bSearchingInCombat = false;
+        pCurrentCombatTarget = nullptr;
+        delete pCurrentCombatTargetArray;
+        pCurrentCombatTargetArray = nullptr;
+        delete pCurrentCombatMemberArray;
+        pCurrentCombatMemberArray = nullptr;
+        return;
     }
-    else
-    {
-        pThis->field_127 = 0;
-        pThis->field_128 = 0;
-        delete pThis->field_12c;
-        pThis->field_12c = 0;
-        delete pThis->field_130;
-        pThis->field_130 = 0;
-    }
+
+    // A missing controller is not an end-of-combat notification.
+    auto* controller = GetCombatController();
+    if (!controller)
+        return;
+    pCurrentCombatTarget = controller->pTarget;
+    bSearchingInCombat = CombatController_IsSearching(controller);
+    if (!controller->m_pCombatData)
+        return;
+
+    if (!pCurrentCombatTargetArray)
+        pCurrentCombatTargetArray = new BSSimpleArray<Actor*>;
+    controller->m_pCombatData->FillTargetArray(*pCurrentCombatTargetArray);
+    if (!pCurrentCombatMemberArray)
+        pCurrentCombatMemberArray = new BSSimpleArray<Actor*>;
+    controller->m_pCombatData->FillMemberArray(*pCurrentCombatMemberArray);
 }
-}  // namespace fnv_008c1470
 
 struct BoolWrap
 {
@@ -26128,7 +25832,6 @@ struct H_008abfe0
 {
     FA_008abfe0* GetActorFaceGenData();
 };
-void __fastcall UpdateAlchemyCastSound(void*);
 // Loads the actor's form data from the buffer, updates its 3D, face, and extra data, then finalizes the load.
 // @fnv 0x008abfe0
 // src: XBOX_PDB 0x008abfe0
@@ -26174,7 +25877,7 @@ void FUN_008abfe0_shell::Actor_FinishLoadGame(::BGSLoadFormBuffer* apLoadGameBuf
             }
             if (*(int*)((char*)this + 0x10c))
                 ((ACT_008abfe0*)this)->ProcessQueuedActorUpdate();
-            UpdateAlchemyCastSound(this);
+            reinterpret_cast<::Actor*>(this)->UpdateCombatData();
             ((S8b_008abfe0*)this)->Actor_UpdateDismemberedLimbVel();
         }
     }
@@ -110637,203 +110340,18 @@ int Ref_891d30::Actor_GetBestFoodItem()
     return result;
 }
 
-namespace fnv_008a02d0 {
-struct Obj;
-struct Thing
-{
-    int unk00;
-    int unk04;
-    int unk08;
-    int unk0C;
-    int unk10;
-    int unk14;
-    int unk18;
-    int unk1C;
-    int unk20;
-    int unk24;
-    int unk28;
-    int unk2C;
-    int unk30;
-    int unk34;
-    int unk38;
-    int unk3C;
-    int unk40;
-    int unk44;
-    int unk48;
-    int unk4C;
-    int unk50;
-    int unk54;
-    int unk58;
-    int unk5C;
-    int unk60;
-    int unk64;
-    Obj* m_obj;
-    bool Actor_IsInCombat();
-    int Actor_GetCombatController();
-};
-struct Obj
-{
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void v64();
-    virtual void v65();
-    virtual void v66();
-    virtual void v67();
-    virtual void v68();
-    virtual void v69();
-    virtual void v70();
-    virtual void v71();
-    virtual void v72();
-    virtual void v73();
-    virtual void v74();
-    virtual void v75();
-    virtual void v76();
-    virtual void v77();
-    virtual void v78();
-    virtual void v79();
-    virtual void v80();
-    virtual void v81();
-    virtual void v82();
-    virtual void v83();
-    virtual void v84();
-    virtual void v85();
-    virtual void v86();
-    virtual void v87();
-    virtual void v88();
-    virtual void v89();
-    virtual void v90();
-    virtual void v91();
-    virtual void v92();
-    virtual void v93();
-    virtual void v94();
-    virtual void v95();
-    virtual void v96();
-    virtual void v97();
-    virtual void v98();
-    virtual void v99();
-    virtual void v100();
-    virtual void v101();
-    virtual void v102();
-    virtual void v103();
-    virtual void v104();
-    virtual void v105();
-    virtual void v106();
-    virtual void v107();
-    virtual void v108();
-    virtual void v109();
-    virtual void v110();
-    virtual void v111();
-    virtual void v112();
-    virtual void v113();
-    virtual void v114();
-    virtual void v115();
-    virtual void v116();
-    virtual void v117();
-    virtual void v118();
-    virtual void v119();
-    virtual void v120();
-    virtual void v121();
-    virtual void v122();
-    virtual void v123();
-    virtual void v124();
-    virtual void v125();
-    virtual void v126();
-    virtual void v127();
-    virtual void v128();
-    virtual void v129();
-    virtual void v130();
-    virtual void v131();
-    virtual void v132();
-    virtual void v133();
-    virtual void v134();
-    virtual void v135();
-    virtual void v136();
-    virtual void v137();
-    virtual void v138();
-    virtual Obj* get();
-    int FUN_0041ca90();
-};
-
-// Returns m_obj->get() if m_obj is valid, FUN_00493bb0() is true, and the result's FUN_0041ca90() equals 0x12, otherwise returns 0.
 // @fnv 0x008a02d0
-// src: COMMUNITY 0x008a02d0
 // pdb: Actor::GetCombatController | Actor.obj | retail, upstream name already matches, high
-// pdb locals: pbasepack
-int Thing::Actor_GetCombatController()
+CombatController* Actor::GetCombatController()
 {
-    if (m_obj != 0 && Actor_IsInCombat())
-    {
-        Obj* result = m_obj->get();
-        if (result != 0 && result->FUN_0041ca90() == 0x12)
-            return (int)result;
-        else
-            return 0;
-    }
-    return 0;
+    static_assert(PTYPE_COMBAT == 0x12, "combat package code");
+    static_assert(sizeof(void*) != 4 || (offsetof(Actor, pCurrentProcess) == 0x68 &&
+        offsetof(TESPackage, type) == 0x20), "actor package offsets");
+    if (!pCurrentProcess || !bInCombat)
+        return nullptr;
+    TESPackage* package = pCurrentProcess->GetCurrentPackage();
+    return package && package->type == PTYPE_COMBAT ? static_cast<CombatController*>(package) : nullptr;
 }
-}  // namespace fnv_008a02d0
 
 struct FormStandIn008a
 {
@@ -128900,7 +128418,6 @@ struct ActorUpdateActor
     void UpdateCamera();
     void UpdateRads();
     void UpdateMovement(float afDelta);
-    void UpdateLast();
     void ResetSitIdle();
     void Actor_Update(float afDelta);
 };
@@ -129446,7 +128963,7 @@ void ActorUpdateActor::Actor_Update(float afDelta)
         }
     }
     UpdateMovement(afDelta);
-    UpdateLast();
+    reinterpret_cast<::Actor*>(this)->UpdateCombatData();
 Done:
     xkActorLock.Unlock();
 }

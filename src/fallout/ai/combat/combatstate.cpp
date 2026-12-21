@@ -634,15 +634,12 @@ bool UnknownClass::IsElapsedTimeAtLeastSetting()
     return (ts.GetElapsedTime() >= *originalRuntimeFloatSetting413.Float() ? 1 : 0);
 }
 
-struct FUN_0097ef30_shell
-{
-    bool CombatGroup_IsSearching();
-};
 // @fnv 0x0097ef30
 // src: XBOX_PDB 0x0097ef30
-bool FUN_0097ef30_shell::CombatGroup_IsSearching()
+bool ActorCombatGroup::CombatGroup_IsSearching()
 {
-    return 0 < *(unsigned int*)((char*)this + 0xd0);
+    // 0097ef30 reads the group search count, not the controller's field at +0xd0.
+    return *reinterpret_cast<const unsigned int*>(reinterpret_cast<const char*>(this) + 0xd0) != 0;
 }
 
 namespace fnv_00997400 {
@@ -1990,7 +1987,7 @@ struct Host
     unsigned char pad0[0xC4];
     unsigned char* field_C4;
     unsigned char pad1[0x1C4 - 0xC4 - 4];
-    AlchemyItem* field_1C4;
+    CombatController* field_1C4;
     bool GetHasBufferedDetection_0097ee90();
     bool CombatState_CheckUseLocationTargetMaxDistance();
 };
@@ -2000,10 +1997,10 @@ struct Host
 // pdb locals: ptarget
 bool Host::CombatState_CheckUseLocationTargetMaxDistance()
 {
-    void* tmp = ((AlchemyItem*)field_1C4)->CombatController_GetTarget();
+    Actor* tmp = field_1C4->pTarget;
     if (tmp != 0)
     {
-        if (GetHasBufferedDetection_0097ee90() || field_1C4->CombatController_IsSearching())
+        if (GetHasBufferedDetection_0097ee90() || CombatController_IsSearching(field_1C4))
             return true;
     }
     if (tmp == 0 && field_C4 != 0 && *field_C4 == 2)

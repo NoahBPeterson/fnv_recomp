@@ -407,6 +407,7 @@ public:
     NiPoint3* FUN_00430830();
     void TESObjectREFR_SetLocationOnReference(const NiPoint3& arPos);
     bool Actor_IsInCombat();
+    void UpdateCombatData();
     bool PlayerCharacter_Is3rdPerson();
     float Actor_GetEyeLevel();
     NiPoint3* FUN_00436aa0();
