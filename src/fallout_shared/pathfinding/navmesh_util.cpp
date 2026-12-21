@@ -2118,14 +2118,7 @@ void NavMesh::GetCircumCenter2D(unsigned short apTriangle, NiPoint3* aOut)
 // NavMesh: get the extra info for a triangle edge, creating and linking a fresh record when missing,
 // then reset its link fields.
 
-// pdb: structure EdgeExtraInfo, size 0xc, 2 members
-struct EdgeExtraInfo
-{
-    int eType; // src: XBOX_RETAIL_PDB +0x0 (old: m_iType)
-    void* Portal; // src: XBOX_RETAIL_PDB +0x4 (old: m_pkPortal)
-    unsigned short m_usLinkedTriangle;
-    EdgeExtraInfo();
-};
+#include "../../../include/NavMeshEdgeInfo.h"
 
 struct D76A0Triangle
 {
@@ -2141,17 +2134,17 @@ struct D76A0TriangleArray
 // @fnv 0x006976a0
 EdgeExtraInfo* NavMesh::GetOrCreateEdgeInfo(unsigned short m_usTriangleID, int m_iEdgeNumber)
 {
-    EdgeExtraInfo* pkInfo = GetEdgeInfo(m_usTriangleID, m_iEdgeNumber);
+    EdgeExtraInfo* pkInfo = GetEdgeExtraInfo(m_usTriangleID, m_iEdgeNumber);
     if (!pkInfo)
     {
         EdgeExtraInfo kNewInfo;
         reinterpret_cast<D76A0TriangleArray&>(Triangles)
             .GetAt(m_usTriangleID)
             .SetEdgeExtraInfo(m_iEdgeNumber, AddEdgeInfo(kNewInfo));
-        pkInfo = GetEdgeInfo(m_usTriangleID, m_iEdgeNumber);
+        pkInfo = GetEdgeExtraInfo(m_usTriangleID, m_iEdgeNumber);
     }
-    pkInfo->Portal = 0;
-    pkInfo->m_usLinkedTriangle = 0xffff;
+    pkInfo->Portal.m_pNavMeshInfo = nullptr;
+    pkInfo->Portal.m_usTriangleIdentifier = 0xffff;
     return pkInfo;
 }
 

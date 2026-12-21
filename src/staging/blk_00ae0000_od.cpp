@@ -3657,25 +3657,17 @@ bool HasWildcardChars(const char* pcString)
     return false;
 }
 
-int __cdecl FUN_00ec3bad(int value);
-struct AllocatorToken
-{
-    unsigned char state;
-};
+#include "../../include/BSFileEndian.h"
 struct FUN_00afd920_Class
 {
-    int value;
+    unsigned int value;
     void __thiscall UpdateValue();
 };
-// Calls FUN_00ec3bad on the object's value field and stores the result back into value.
+
 // @fnv 0x00afd920
-// pdb: ArchiveFlag::Endian | BSArchive.obj | debug, object-file gap fill, medium
 void FUN_00afd920_Class::UpdateValue()
 {
-    AllocatorToken allocator = {};
-    AllocatorToken copy = allocator;
-    FUN_00afd920_Class* self = this;
-    self->value = FUN_00ec3bad(self->value);
+    value = _byteswap_ulong(value);
 }
 
 struct AFD980Value
@@ -3704,22 +3696,14 @@ struct Flag
 struct FUN_00afdb80_cls
 {
     char pad00[8];
-    unsigned int* m_08;
-
+    unsigned int m_08;
     void UpdateFields_00afdb80();
 };
 
-unsigned int* __cdecl FUN_00ec3bad(unsigned int* value);
-
 // @fnv 0x00afdb80
-// src: GUESS 0x00afdb80 (confidence: low)
-// pdb: BSDirectoryEntry::Endian | BSArchive.obj | debug, object-file gap fill, medium
 void FUN_00afdb80_cls::UpdateFields_00afdb80()
 {
-    Flag flag_ = {};
-    bool copy = flag_.m_kPointB;
-    unsigned int** pValue = &m_08;
-    *pValue = FUN_00ec3bad(*pValue);
+    m_08 = _byteswap_ulong(m_08);
 }
 
 struct FUN_00afdc00_Item
@@ -5626,33 +5610,18 @@ bool xGameSound::BSWin32GameSound_Open()
     return Finish(true);
 }
 
-int __cdecl FUN_00ec3bad(int value);
-struct Marker
-{
-    char b;
-};
 struct FUN_00afdb20_Class
 {
-    int unk00;
-    int unk04;
-    int m_08;
-    int m_0c;
+    unsigned int unk00, unk04;
+    unsigned int m_08, m_0c;
     void UpdateFields_00afdb20();
 };
-// Replaces m_08 and m_0c with FUN_00ec3bad applied to each of their current values.
+
 // @fnv 0x00afdb20
-// src: GUESS 0x00afdb20 (confidence: low)
-// pdb: BSFileEntry::Endian | BSArchive.obj | debug, object-file gap fill, medium
 void FUN_00afdb20_Class::UpdateFields_00afdb20()
 {
-    Marker c0 = {};
-    Marker f0 = c0;
-    int* ptr0 = &m_08;
-    *ptr0 = FUN_00ec3bad(*ptr0);
-    Marker e0 = {};
-    Marker f1 = e0;
-    int* ptr1 = &m_0c;
-    *ptr1 = FUN_00ec3bad(*ptr1);
+    m_08 = _byteswap_ulong(m_08);
+    m_0c = _byteswap_ulong(m_0c);
 }
 
 extern "C" int DAT_010472d0;

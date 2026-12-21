@@ -450,15 +450,12 @@ void* __fastcall DestroyEffectSettingIfFlagged(EffectSetting* self, EffectDestro
     return self;
 }
 
-extern "C" short __cdecl FUN_00ec3bda(short);
+#include "../include/BSFileEndian.h"
 
-// Replaces the short value pointed to by p with the result of FUN_00ec3bda applied to it.
 // @fnv 0x00407a90
-// src: XBOX_PDB 0x00407a90
 void __cdecl BSEndian_00407a90(short* psValue)
 {
-    short* tmp = psValue;
-    *tmp = FUN_00ec3bda(*tmp);
+    *psValue = static_cast<short>(_byteswap_ushort(static_cast<unsigned short>(*psValue)));
 }
 
 // @fnv 0x00408550

@@ -18,6 +18,8 @@
 #include "../../include/NiPoint3.h"
 #include "../../include/NiTPointerMap.h"
 #include "../../include/NavMesh.h"
+#include "../../include/NavMeshEdgeInfo.h"
+#include <cstring>
 #include "../../include/NavMeshPtr.h"
 #include "../../include/TESForm.h"
 #include "../../include/GO.h"
@@ -398,32 +400,16 @@ void FUN_00693bb0_class::NavMeshTriangle_ToggleLargeActor()
     d ^= 0x10;
 }
 
-struct FUN_00693cf0_class
-{
-    int GetSix();
-};
-
-// Computes 4 + 2 and returns the result.
 // @fnv 0x00693cf0
-int FUN_00693cf0_class::GetSix()
+unsigned int NavMeshInfoTriangleReference::SerializedSize() const
 {
-    int i = 4;
-    i = i + 2;
-    return i;
+    return sizeof(unsigned int) + sizeof(unsigned short);
 }
 
-struct FUN_00693d10_class
-{
-    int a;
-    void GetSix();
-    void EdgeExtraInfo_GetSizeOfV5();
-};
-
 // @fnv 0x00693d10
-// src: COMMUNITY 0x00693d10
-void FUN_00693d10_class::EdgeExtraInfo_GetSizeOfV5()
+unsigned int EdgeExtraInfo::GetSizeOfV5() const
 {
-    ((FUN_00693d10_class*)((char*)this + 4))->GetSix();
+    return Portal.SerializedSize();
 }
 
 // Exe 0x00695370: local storage view; GetFlags binds the folded DWORD-at-+8 accessor 0x0044ddc0.
@@ -1939,22 +1925,17 @@ struct BSIntToTypeA
 void BSEndian(unsigned char*, BSIntToType0);
 void BSEndian(unsigned char*, BSIntToType1);
 void BSEndian(unsigned char*, BSIntToTypeA);
-struct PortalHolder
-{
-    void LoadFormRef(void*);
-};
-struct FUN_0069d1d0_class
-{
-    void ReadFromFile(TESFile* file, unsigned int* p);
-};
+#include "../../include/BSFileEndian.h"
+
 // @fnv 0x0069d1d0
-void FUN_0069d1d0_class::ReadFromFile(TESFile* file, unsigned int* puiValue)
+void EdgeExtraInfo::ReadFromFile(TESFile* file, const char* bytes)
 {
-    *(unsigned int*)this = *puiValue;
-    if (file->GetChunkData())
-        BSEndian((unsigned char*)this, BSIntToType0());
-    puiValue++;
-    ((PortalHolder*)((char*)this + 4))->LoadFormRef(((TES*)g_TES)->GetActiveCell(file, puiValue));
+    int type;
+    std::memcpy(&type, bytes, sizeof(type));
+    if (file->IsEndianConversionRequired())
+        BSEndian_00401080(&type);
+    eType = static_cast<EDGE_EXTRA_INFO_TYPE>(type);
+    Portal.LoadFormRef(g_TES->GetNavMeshInfoMap(), file, bytes + 4);
 }
 
 struct FUN_006826d0_shell
@@ -1983,17 +1964,10 @@ void FUN_00683850_class::UpdateState_00683850()
     *reinterpret_cast<int*>(this) = (int)&$SG6833;
 }
 
-struct FUN_00693cd0_class
-{
-    int a;
-    FUN_00693cf0_class b;
-    int EdgeExtraInfo_GetSizeOfV9();
-};
 // @fnv 0x00693cd0
-// src: COMMUNITY 0x00693cd0
-int FUN_00693cd0_class::EdgeExtraInfo_GetSizeOfV9()
+unsigned int EdgeExtraInfo::GetSizeOfV9() const
 {
-    return b.GetSix() + 4;
+    return Portal.SerializedSize() + sizeof(unsigned int);
 }
 
 struct FUN_00693dc0_class
@@ -2599,30 +2573,12 @@ int __thiscall FUN_00692000_class::AddData(FUN_00692000_data* source)
 void* __cdecl operator new(unsigned int uiSize, void* pvMem);
 void __cdecl operator delete(void* pvObject, void* pvMem);
 
-struct B692320Entry
-{
-    int unk00;
-    int unk04;
-    int unk08;
-
-    B692320Entry();
-};
-
-class B692320Allocator
-{
-  public:
-    void ConstructEntries(B692320Entry* pkArray, unsigned int ItemUpdateArray);
-};
-
-// Default-constructs each of the given number of B692320Entry elements in place in the array.
 // @fnv 0x00692320
-// pdb: BSSimpleArray<EdgeExtraInfo,1024>::_ConstructItems | NavMesh.obj | debug, object-file run extension, low
-// pdb params: apFirstAddr, aiCount
-// pdb locals: i
-void B692320Allocator::ConstructEntries(B692320Entry* pkArray, unsigned int ItemUpdateArray)
+template <>
+void BSSimpleArray<EdgeExtraInfo>::InitializeItems(EdgeExtraInfo* entries, unsigned int count)
 {
-    for (unsigned int i = 0; i < ItemUpdateArray; i++)
-        new (&pkArray[i]) B692320Entry;
+    for (unsigned int i = 0; i < count; ++i)
+        ::new (entries + i) EdgeExtraInfo;
 }
 
 void* __cdecl operator new(unsigned int, void*);

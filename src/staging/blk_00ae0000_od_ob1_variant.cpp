@@ -2333,14 +2333,10 @@ extern "C" int __cdecl toupper(int c);
 extern unsigned int g_uiMatchFlags;
 int __cdecl WildCard_RecMatch(const char* apString, const char* apPattern);
 bool HasWildcardChars(const char* s);
-int __cdecl FUN_00ec3bad(int value);
-struct AllocatorToken
-{
-    unsigned char state;
-};
+#include "../../include/BSFileEndian.h"
 struct FUN_00afd920_Class
 {
-    int value;
+    unsigned int value;
     void __thiscall UpdateValue();
 };
 struct AFD980Value
@@ -2356,11 +2352,9 @@ struct Flag
 struct FUN_00afdb80_cls
 {
     char pad00[8];
-    unsigned int* m_08;
-
+    unsigned int m_08;
     void UpdateFields_00afdb80();
 };
-unsigned int* __cdecl FUN_00ec3bad(unsigned int* value);
 struct FUN_00afdc00_Item
 {
     unsigned int unk00;
@@ -4953,17 +4947,14 @@ bool OggStream::BSWin32GameSound_OggVorbisFile_OpenFile(const char* name)
     return true;
 }
 
-extern "C" unsigned short __cdecl FUN_00ec3bda(unsigned short value);
-
-inline void NiEndianSwap(unsigned int& uiValue, Flag kFlag)
+inline void NiEndianSwap(unsigned int& value, Flag)
 {
-    unsigned int* puiValue = &uiValue;
-    *puiValue = FUN_00ec3bad(*puiValue);
+    value = _byteswap_ulong(value);
 }
-inline void NiEndianSwap(unsigned short& usValue, Flag kFlag)
+
+inline void NiEndianSwap(unsigned short& value, Flag)
 {
-    unsigned short* pusValue = &usValue;
-    *pusValue = FUN_00ec3bda(*pusValue);
+    value = _byteswap_ushort(value);
 }
 
 struct ArchiveHeader

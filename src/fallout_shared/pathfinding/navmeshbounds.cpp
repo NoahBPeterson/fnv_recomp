@@ -2,15 +2,12 @@
 // src/fallout_shared/pathfinding/navmeshbounds.cpp - unit created 2026-10-16 from the whole-binary attribution (360 source path: d:/_fallout3/platforms/common/code/fallout shared/pathfinding/navmeshbounds.cpp).
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
-int __cdecl FUN_00ec3bad(int);
-// Replaces the integer pointed to by p with the result of calling FUN_00ec3bad on its current value.
+#include "../../../include/BSFileEndian.h"
+
 // @fnv 0x00401080
-// src: XBOX_PDB 0x00401080
-// pdb: BGSDehydrationStageData::BGSDehydrationStageData | BGSDehydration.obj | debug, object-file run extension, low
 void BSEndian_00401080(int* piValue)
 {
-    int* q = piValue;
-    *q = FUN_00ec3bad(*q);
+    *piValue = static_cast<int>(_byteswap_ulong(static_cast<unsigned int>(*piValue)));
 }
 
 struct Vec3i
@@ -51,13 +48,7 @@ struct Arr6
     unsigned int FUN_0044ddc0();
     Elem6* FUN_0069ccf0(unsigned int);
 };
-struct ByteArg
-{
-    unsigned char c;
-};
 bool TESForm_QEndianSwapOnSave();
-void BSEndian_00401080(int* p, ByteArg b);
-void BSEndian_00407a90(short* p, ByteArg b);
 void* memcpy(void* dst, const void* src, unsigned int n);
 
 struct Owner69c4c0
@@ -88,32 +79,32 @@ void Owner69c4c0::WriteToBuffer(char* apBuffer)
     v = m_kPointA;
     if (TESForm_QEndianSwapOnSave())
     {
-        BSEndian_00401080(&v.x, ByteArg());
-        BSEndian_00401080(&v.y, ByteArg());
-        BSEndian_00401080(&v.z, ByteArg());
+        BSEndian_00401080(&v.x);
+        BSEndian_00401080(&v.y);
+        BSEndian_00401080(&v.z);
     }
     memcpy(apBuffer, &v, 12);
     apBuffer += 12;
     v = m_kPointB;
     if (TESForm_QEndianSwapOnSave())
     {
-        BSEndian_00401080(&v.x, ByteArg());
-        BSEndian_00401080(&v.y, ByteArg());
-        BSEndian_00401080(&v.z, ByteArg());
+        BSEndian_00401080(&v.x);
+        BSEndian_00401080(&v.y);
+        BSEndian_00401080(&v.z);
     }
     memcpy(apBuffer, &v, 12);
     apBuffer += 12;
     w = (unsigned short)m_arr12.FUN_0044ddc0();
     if (TESForm_QEndianSwapOnSave())
     {
-        BSEndian_00407a90((short*)&w, ByteArg());
+        BSEndian_00407a90((short*)&w);
     }
     memcpy(apBuffer, &w, 2);
     apBuffer += 2;
     w = (unsigned short)m_arr6.FUN_0044ddc0();
     if (TESForm_QEndianSwapOnSave())
     {
-        BSEndian_00407a90((short*)&w, ByteArg());
+        BSEndian_00407a90((short*)&w);
     }
     memcpy(apBuffer, &w, 2);
     apBuffer += 2;
@@ -127,9 +118,9 @@ void Owner69c4c0::WriteToBuffer(char* apBuffer)
         {
             for (i3 = 0; i3 < count2; i3++)
             {
-                BSEndian_00401080(&arr[i3].x, ByteArg());
-                BSEndian_00401080(&arr[i3].y, ByteArg());
-                BSEndian_00401080(&arr[i3].z, ByteArg());
+                BSEndian_00401080(&arr[i3].x);
+                BSEndian_00401080(&arr[i3].y);
+                BSEndian_00401080(&arr[i3].z);
             }
         }
         memcpy(apBuffer, arr, bytes5);
@@ -146,7 +137,7 @@ void Owner69c4c0::WriteToBuffer(char* apBuffer)
             {
                 for (j = 0; j < 3; j++)
                 {
-                    BSEndian_00407a90(&arr2_2[i4].x + j, ByteArg());
+                    BSEndian_00407a90(&arr2_2[i4].x + j);
                 }
             }
         }

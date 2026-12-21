@@ -64,21 +64,7 @@ class NavMeshVertex
     NiPoint3 Location;
 };
 
-class NavMeshInfoTriangleReference
-{
-  public:
-    NavMeshInfo* m_pNavMeshInfo;
-    unsigned short m_usTriangleIdentifier;
-    unsigned char layoutPadding6[2];
-};
-
-// pdb: structure EdgeExtraInfo, size 0xc, 2 members
-class EdgeExtraInfo
-{
-  public:
-    EDGE_EXTRA_INFO_TYPE eType;
-    NavMeshInfoTriangleReference Portal;
-};
+#include "../../../include/NavMeshEdgeInfo.h"
 
 // pdb: structure NavMeshTriangleDoorPortal, size 0x8, 2 members
 class NavMeshTriangleDoorPortal
@@ -202,21 +188,13 @@ bool NavMeshTriangle::IsNoLargeCreature()
     return FUN_00691140(0x10);
 }
 
-extern unsigned int DAT_0106b0dc;
-
-class GlobalObject_00869f00
-{
-  public:
-    void Clear(bool);
-};
+#include "../../../include/NavMeshDoorIndices.inl"
 
 // @fnv 0x00694e10
-// src: XBOX_DEBUG_PDB 0x00694e10
-// pdb: BSSimpleArray<int,1024>::~BSSimpleArray<int,1024> | NavMesh_LoadSave.obj | debug, call graph, high
-void __fastcall BSSimpleArray_int_1024_dtor(GlobalObject_00869f00* pThis)
+template <>
+BSSimpleArray<int>::~BSSimpleArray()
 {
-    *(unsigned int**)pThis = &DAT_0106b0dc;
-    pThis->Clear(true);
+    Clear(true);
 }
 
 struct E00694f20
@@ -461,24 +439,7 @@ void ClampUnsignedShort(unsigned short* pusValue, unsigned short usMin, unsigned
         *pusValue = usMin;
 }
 
-void __fastcall BSSimpleArray_int_1024_dtor(void*);
-void _Deallocate(void*);
-
-struct FUN_006950a0_shell
-{
-    void* FUN_006950a0(unsigned int flags);
-};
-
-// Calls FUN_00694e10 on this, frees this with _Deallocate when flags has bit 1 set, and returns this.
-// @fnv 0x006950a0
-// pdb: BSSimpleArray<int,1024>::`scalar deleting destructor' | NavMesh_LoadSave.obj | retail, vtable slot, high
-void* FUN_006950a0_shell::FUN_006950a0(unsigned int flags)
-{
-    BSSimpleArray_int_1024_dtor(this);
-    if (flags & 1)
-        _Deallocate(this);
-    return this;
-}
+// 006950a0 is the deleting destructor emitted for the signed-index array.
 
 namespace fnv_00694b10 {
 struct S5460
@@ -492,10 +453,6 @@ struct GlobalObject_00869f00
 struct FUN_0072ba80_shell
 {
     void FUN_0072ba80(void*, unsigned int);
-};
-struct FUN_00692320_shell
-{
-    void ConstructEntries(void*, unsigned int);
 };
 struct FUN_00694b10_shell
 {
@@ -527,7 +484,7 @@ void FUN_00694b10_shell::BSSimpleArray_EdgeExtraInfo_1024_SetSize(unsigned int a
             ((S5460*)this)->BSSimpleArray_NiPoint2_1024_ReallocateBuffer(aiNewSize, allocated);
             capacity = aiNewSize;
         }
-        ((FUN_00692320_shell*)this)->ConstructEntries((char*)p + allocated * 0xc, aiNewSize - allocated);
+        reinterpret_cast<BSSimpleArray<EdgeExtraInfo>*>(this)->InitializeItems(static_cast<EdgeExtraInfo*>(p) + allocated, aiNewSize - allocated);
         allocated = aiNewSize;
     }
     else if (aiNewSize < allocated)
@@ -542,7 +499,7 @@ void FUN_00694b10_shell::BSSimpleArray_EdgeExtraInfo_1024_SetSize(unsigned int a
     }
     else
     {
-        ((FUN_00692320_shell*)this)->ConstructEntries((char*)p + allocated * 0xc, aiNewSize - allocated);
+        reinterpret_cast<BSSimpleArray<EdgeExtraInfo>*>(this)->InitializeItems(static_cast<EdgeExtraInfo*>(p) + allocated, aiNewSize - allocated);
         allocated = aiNewSize;
     }
 }
@@ -616,6 +573,45 @@ void FUN_00694620_shell::NavMesh_FinishLoadGameBGS(BGSLoadFormBuffer* apLoadGame
         m_pNavigationMesh->SetCollisionDisabled(GetDisabled());
 }
 
+#include <cstring>
+
+// NVEX arm of 00692950. V0's 48-byte stack object has two padding bytes
+// beyond its 46-byte disk stride. Only the ID, door marker and triangle
+// are carried forward; do not interpret disk IDs as native pointers.
+static void LoadNavMeshEdges(BSSimpleArray<EdgeExtraInfo>& edges, TESFile* file, unsigned int version,
+                             const char* bytes, BSSimpleArray<int>& oldDoorPortalIndices)
+{
+    for (unsigned int i = 0; i < edges.iSize; ++i)
+    {
+        EdgeExtraInfo& edge = edges.GetAt(i);
+        if (version < 5)
+        {
+            unsigned int door;
+            std::memcpy(&door, bytes + 8, 4);
+            if (door)
+            {
+                int index = static_cast<int>(i);
+                oldDoorPortalIndices.Add(index);
+            }
+            char portal[6];
+            std::memcpy(portal, bytes + 4, 4);
+            std::memcpy(portal + 4, bytes + 44, 2);
+            edge.LoadV5(file, portal);
+            bytes += EdgeExtraInfo_GetSizeOfV0();
+        }
+        else if (version < 9)
+        {
+            edge.LoadV5(file, bytes);
+            bytes += edge.GetSizeOfV5();
+        }
+        else
+        {
+            edge.ReadFromFile(file, bytes);
+            bytes += edge.GetSizeOfV9();
+        }
+    }
+}
+
 namespace fnv_00692950 {
 struct NavMeshSaveDataHeader
 {
@@ -659,31 +655,6 @@ template <int N> struct EndianSizeTag
 void BSEndian(int*, EndianSizeTag<4>);
 void BSEndian(unsigned short*, EndianSizeTag<2>);
 int Warning(const char*, ...);
-void* memcpy(void*, const void*, unsigned int);
-struct EdgeExtraInfoOLDNoPad
-{
-    float m_fValue;
-    NavMeshInfo* m_pNavMeshInfo;
-    unsigned int m_uiDoorFormID;
-    int m_iValue1;
-    int m_iValue2;
-    int m_iValue3;
-    int m_iValue4;
-    int m_iValue5;
-    int m_iValue6;
-    int PAD4_1;
-    int PAD4_2;
-    unsigned short m_usTriangleIdentifier;
-};
-struct FUN_00694de0
-{
-    FUN_00694de0();
-    ~FUN_00694de0();
-    void* vtbl;
-    int* pBuffer;
-    unsigned int uiSize;
-    unsigned int uiAllocSize;
-};
 struct NavMeshPortalIndexArray
 {
     unsigned int Add(NavMesh* const&);
@@ -733,17 +704,6 @@ struct VertArr
 {
     ContainerItemExtraFileData* Object_GetIndexedValue_006a1440(unsigned int);
 };
-struct EdgeS
-{
-    void EdgeExtraInfo_LoadV5(TESFile*, char*);
-    void ReadFromFile(TESFile*, char*);
-    unsigned int EdgeExtraInfo_GetSizeOfV5();
-    unsigned int EdgeExtraInfo_GetSizeOfV9();
-};
-struct EdgeArr
-{
-    EdgeS* Object_GetIndexedValue_006a1440(unsigned int);
-};
 struct DoorS
 {
     unsigned int DoorRef;
@@ -787,7 +747,6 @@ struct InfoMapS
 {
     void RemoveNavMeshInfo(unsigned int);
 };
-unsigned int EdgeExtraInfo_GetSizeOfV0();
 TESForm* __fastcall NavMeshInfo_GetParentSpace(const NavMeshInfo*);
 extern TESObjectCELL* DAT_011c3f30;
 extern ProcessListsView g_011d6ca8;
@@ -812,7 +771,7 @@ bool FUN_00692950_shell::NavMesh_Load(TESFile* apFile)
     if (formid != 0x43)
         return false;
     ((TESForm*)this)->LoadRecordHeader(apFile);
-    FUN_00694de0 oldDoorPortalIndices;
+    BSSimpleArray<int> oldDoorPortalIndices;
     int ifileVersionNumber = 1;
     bool bbadNavMesh = false;
     if (!((TESForm*)this)->IsDeleted())
@@ -962,42 +921,7 @@ bool FUN_00692950_shell::NavMesh_Load(TESFile* apFile)
                 void* pchunkdata = fnv_00692950::operator new(ichunksize);
                 apFile->GetChunkData(pchunkdata, ichunksize);
                 char* pchunkPointer = (char*)pchunkdata;
-                if (ifileVersionNumber < 5)
-                {
-                    unsigned int isize = ((NavmeshOffset08View*)((char*)this + 0x48))->GetFlags();
-                    EdgeExtraInfoOLDNoPad oldFormat;
-                    for (unsigned int i = 0; i < isize; ++i)
-                    {
-                        memcpy(&oldFormat, pchunkPointer, 0x30);
-                        if (oldFormat.m_uiDoorFormID)
-                            ((NavMeshPortalIndexArray*)&oldDoorPortalIndices)->Add((NavMesh*)i);
-                        char newFormat[48];
-                        char* pbufferLoc = newFormat;
-                        *(NavMeshInfo**)pbufferLoc = oldFormat.m_pNavMeshInfo;
-                        pbufferLoc += 4;
-                        *(unsigned short*)pbufferLoc = oldFormat.m_usTriangleIdentifier;
-                        ((EdgeArr*)((char*)this + 0x48))->Object_GetIndexedValue_006a1440(i)->EdgeExtraInfo_LoadV5(apFile, newFormat);
-                        pchunkPointer += EdgeExtraInfo_GetSizeOfV0();
-                    }
-                }
-                else if (ifileVersionNumber < 9)
-                {
-                    unsigned int isize = ((NavmeshOffset08View*)((char*)this + 0x48))->GetFlags();
-                    for (unsigned int i = 0; i < isize; ++i)
-                    {
-                        ((EdgeArr*)((char*)this + 0x48))->Object_GetIndexedValue_006a1440(i)->EdgeExtraInfo_LoadV5(apFile, pchunkPointer);
-                        pchunkPointer += ((EdgeArr*)((char*)this + 0x48))->Object_GetIndexedValue_006a1440(i)->EdgeExtraInfo_GetSizeOfV5();
-                    }
-                }
-                else
-                {
-                    unsigned int isize = ((NavmeshOffset08View*)((char*)this + 0x48))->GetFlags();
-                    for (unsigned int i = 0; i < isize; ++i)
-                    {
-                        ((EdgeArr*)((char*)this + 0x48))->Object_GetIndexedValue_006a1440(i)->ReadFromFile(apFile, pchunkPointer);
-                        pchunkPointer += ((EdgeArr*)((char*)this + 0x48))->Object_GetIndexedValue_006a1440(i)->EdgeExtraInfo_GetSizeOfV9();
-                    }
-                }
+                LoadNavMeshEdges(ExtraEdgeInfo, apFile, ifileVersionNumber, pchunkPointer, oldDoorPortalIndices);
                 ::operator delete(pchunkdata);
             }
             break;
@@ -1029,7 +953,7 @@ bool FUN_00692950_shell::NavMesh_Load(TESFile* apFile)
     {
         if (ifileVersionNumber < 5)
         {
-            if (((NavmeshOffset08View*)&oldDoorPortalIndices)->GetFlags() > 0)
+            if (oldDoorPortalIndices.iSize > 0)
             {
                 BSStringT<char> navmeshString;
                 ((TESForm*)this)->GetDebugName(&navmeshString);
@@ -1037,10 +961,10 @@ bool FUN_00692950_shell::NavMesh_Load(TESFile* apFile)
                     "Depreciated NavMesh Door Portals found in %s, removing portals, please refinalize cell to create new door portals",
                     (unsigned int)(const Flt&)navmeshString);
             }
-            unsigned int isize = ((NavmeshOffset08View*)&oldDoorPortalIndices)->GetFlags();
+            unsigned int isize = oldDoorPortalIndices.iSize;
             for (int i = isize - 1; i >= 0; --i)
             {
-                int imodified = *((Arr*)&oldDoorPortalIndices)->GetAt(i);
+                int imodified = oldDoorPortalIndices.pBuffer[i];
                 UpdateTriangleExtraInfo((unsigned short)imodified);
             }
         }

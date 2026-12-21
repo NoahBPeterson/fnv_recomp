@@ -16066,6 +16066,8 @@ void* __cdecl operator new(unsigned int);
 void __cdecl operator delete(void*);
 void* __cdecl operator new[](unsigned int);
 void __cdecl operator delete[](void*);
+#include "../../include/NavMeshEdgeInfo.h"
+
 namespace loader {
 struct File
 {
@@ -16255,13 +16257,6 @@ struct MultiBound
     int unk08;
     MultiBound();
     void ReadFromFile(File*);
-};
-struct NavDoor
-{
-    int unk00;
-    int unk04;
-    NavDoor();
-    void LoadFormRef(void*, File*, void*);
 };
 struct NavPortal
 {
@@ -16961,11 +16956,11 @@ void loader::List::ExtraDataList_Load(File* apFile, void* apOwner)
         break;
     }
     case 0x50564e58: {
-        NavDoor pData;
+        NavMeshInfoTriangleReference pData;
         unsigned int size = apFile->GetField25C();
         char* buffer = new char[size];
         apFile->FUN_00472890(buffer, size);
-        pData.LoadFormRef(apOwner, apFile, buffer);
+        pData.LoadFormRef(apOwner, reinterpret_cast<::TESFile*>(apFile), buffer);
         delete[] buffer;
         break;
     }

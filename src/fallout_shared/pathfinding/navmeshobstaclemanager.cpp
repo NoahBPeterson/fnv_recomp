@@ -1414,19 +1414,11 @@ hkpEntity* FUN_0061f580_shell::ComputeValue_0061f580()
     return (hkpEntity*)this;
 }
 
-struct FUN_006923c0
-{
-    int f0;
-    NavMeshClosedDoorInfo f4;
-    FUN_006923c0();
-};
-// Initializes the object by setting f0 to -1.
+#include "../../../include/NavMeshEdgeInfo.h"
+
 // @fnv 0x006923c0
-// pdb: EdgeExtraInfo::EdgeExtraInfo | NavMesh.obj | debug, call graph (shared callers), low
-FUN_006923c0::FUN_006923c0()
-{
-    f0 = -1;
-}
+EdgeExtraInfo::EdgeExtraInfo() : eType(EDGE_EXTRA_INFO_TYPE_EIT_INVALID)
+{}
 
 void __cdecl _Deallocate(void*);
 struct Dummy

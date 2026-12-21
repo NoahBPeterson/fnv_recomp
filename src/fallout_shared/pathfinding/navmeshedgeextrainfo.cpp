@@ -1,31 +1,14 @@
-// fallout_shared/pathfinding/navmeshedgeextrainfo.cpp: EdgeExtraInfo, EdgeHolder (2 functions)
-
 #include "navmeshedgeextrainfo_decls.h"
-#include "../../../include/TES.h"
+#include "../../../include/TESWorldInstance.h"
 
 // @fnv 0x00694de0
-// src: XBOX_DEBUG_PDB 0x00694de0
-// pdb: BSSimpleArray<int,1024>::BSSimpleArray<int,1024> | NavMesh_LoadSave.obj | debug, call graph (shared callers), high
-EdgeExtraInfo* EdgeExtraInfo::BSSimpleArray_int_1024_ctor()
-{
-    vtable = &DAT_0106b0dc;
-    reinterpret_cast<BSSimpleArray<NavMeshInfo*, 1024>*>(this)->BSSimpleArray_float_1024_InitialSetup(0, false);
-    return this;
-}
+template <>
+BSSimpleArray<int>::BSSimpleArray() : pBuffer(nullptr), iSize(0), SimpleArrayStorage(0)
+{}
 
-extern TES* g_TES;
-struct PortalHolder
-{
-    void LoadFormRef(void* p);
-};
-struct EdgeHolder
-{
-    void EdgeExtraInfo_LoadV5(void* a, void* b);
-};
 // @fnv 0x0069d240
-// src: COMMUNITY 0x0069d240
-void EdgeHolder::EdgeExtraInfo_LoadV5(void* apArg1, void* apArg2)
+void EdgeExtraInfo::LoadV5(TESFile* file, const char* bytes)
 {
-    *(int*)this = 0;
-    ((PortalHolder*)((char*)this + 4))->LoadFormRef(g_TES->GetActiveCell(apArg1, apArg2));
+    eType = EDGE_EXTRA_INFO_TYPE_EIT_PORTAL;
+    Portal.LoadFormRef(g_TES->GetNavMeshInfoMap(), file, bytes);
 }

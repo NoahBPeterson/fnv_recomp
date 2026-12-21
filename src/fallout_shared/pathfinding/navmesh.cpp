@@ -42,16 +42,14 @@ class CoordinateTriple
 
 
 
-// pdb: structure EdgeExtraInfo, size 0xc, 2 members
-class EdgeExtraInfo
+#include "../../../include/NavMeshEdgeInfo.h"
+
+// 006a1440: the PC's 12-byte stride is the in-memory edge, not its file width.
+template <>
+EdgeExtraInfo& BSSimpleArray<EdgeExtraInfo>::GetAt(unsigned int index)
 {
-  public:
-    int eType; // src: XBOX_RETAIL_PDB +0x0 (old: type)
-    int Portal; // src: XBOX_RETAIL_PDB +0x4 (old: portal)
-    int reserved;
-    bool IsEdgeFlagSet();
-    unsigned short GetEdgeExtraInfo_0068f2c0();
-};
+    return pBuffer[index];
+}
 
 
 // @fnv 0x0059bb30
@@ -1975,7 +1973,7 @@ bool NavMesh::FindAdjacentEdge(unsigned short ausTriangleIndex, int aiEdgeIndex,
     {
         if (pTri->IsEdgeFlagSet(aiEdgeIndex))
         {
-            EInfoX* pEdgeInfo = reinterpret_cast<EInfoX*>(this->GetEdgeInfo(ausTriangleIndex, aiEdgeIndex));
+            EInfoX* pEdgeInfo = reinterpret_cast<EInfoX*>(this->GetEdgeExtraInfo(ausTriangleIndex, aiEdgeIndex));
             if (!pEdgeInfo->portal)
             {
                 return false;
@@ -1994,7 +1992,7 @@ bool NavMesh::FindAdjacentEdge(unsigned short ausTriangleIndex, int aiEdgeIndex,
                     {
                         if (pAdjTriangle->IsEdgeFlagSet(q))
                         {
-                            EInfoX* pE = reinterpret_cast<EInfoX*>(pMesh->GetEdgeInfo(usPortalTri, q));
+                            EInfoX* pE = reinterpret_cast<EInfoX*>(pMesh->GetEdgeExtraInfo(usPortalTri, q));
                             if (!pE)
                                 continue;
                             if (reinterpret_cast<const void*>(pE->portal) == this->GetNavMeshInfo_0068efb0() && pE->tri == ausTriangleIndex)
