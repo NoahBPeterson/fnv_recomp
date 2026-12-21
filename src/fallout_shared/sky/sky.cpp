@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/ImageSpaceLighting.h"
 #include "../../../include/SettingT.h"
 // fallout_shared/sky/sky.cpp: Sky, TESObjectCELL and supporting APIs (61 functions)

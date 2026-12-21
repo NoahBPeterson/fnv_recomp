@@ -1,5 +1,6 @@
 // fallout_shared/magic/magicitem.cpp: MagicItem and model loading helpers (18 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "layout_support.h"
 #define FNV64_BSSIMPLELIST_DEFINED
 #include "../../../include/NiFile.h"

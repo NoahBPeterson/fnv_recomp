@@ -69,7 +69,7 @@ public:
     ~NiPointer();
     NiPointer& operator=(BSFaceGenModel* object);
     NiPointer& operator=(const NiPointer& other);
-    operator BSFaceGenModel*() const;
+    operator BSFaceGenModel*() const { return m_pObject; }
     BSFaceGenModel* operator->() const;
     BSFaceGenModel& operator*() const;
     bool operator==(BSFaceGenModel* object) const;
@@ -167,9 +167,17 @@ template <class T> inline NiPointer<T>& NiPointer<T>::operator=(T* pkNew) FNV64_
     return *this;
 }
 
+#endif
+
+// The PC folds these borrowed reads into 00559450. Some units provide
+// their own lifetime operations or use incomplete T; they only need reads.
+#if defined(FNV64_NIPOINTER_INLINE_READS) || defined(FNV64_NIPOINTER_INLINE_BODIES)
 template <class T> inline T* NiPointer<T>::operator->() const FNV64_NIPOINTER_EXCEPTION_SPEC { return m_pObject; }
-template <class T> inline T& NiPointer<T>::operator*() const FNV64_NIPOINTER_EXCEPTION_SPEC { return *m_pObject; }
 template <class T> inline NiPointer<T>::operator T*() const FNV64_NIPOINTER_EXCEPTION_SPEC { return m_pObject; }
+#endif
+
+#ifdef FNV64_NIPOINTER_INLINE_BODIES
+template <class T> inline T& NiPointer<T>::operator*() const FNV64_NIPOINTER_EXCEPTION_SPEC { return *m_pObject; }
 
 template <class T> inline bool NiPointer<T>::operator!=(const NiPointer& kSrc) const FNV64_NIPOINTER_EXCEPTION_SPEC { return m_pObject != kSrc.m_pObject; }
 template <class T> inline bool NiPointer<T>::operator==(const NiPointer& kSrc) const FNV64_NIPOINTER_EXCEPTION_SPEC { return m_pObject == kSrc.m_pObject; }

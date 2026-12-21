@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/Setting.h"
 // 0x00408d60 returns the setting value at +4 (or a fallback byte for null this).
 

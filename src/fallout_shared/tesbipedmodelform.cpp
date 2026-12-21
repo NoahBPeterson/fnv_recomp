@@ -1,5 +1,6 @@
 // fallout_shared/tesbipedmodelform.cpp: TESBipedModelForm, TESModelRDT, BipedComparison, BipedModelCopy (20 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "tesbipedmodelform_decls.h"
 #include "layout_support.h"
 #include "../../include/TESForm.h"

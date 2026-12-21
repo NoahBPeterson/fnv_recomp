@@ -2,6 +2,7 @@
 // Keep each matched body under its own address-qualified name.
 #define SetTaskFlag SetTaskFlag_fnv_008d6f10
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/ProcessLists.h"
 
 // src/staging/blk_008c0000_od.cpp - STAGING unit created 2026-10-16 by stage_units.py for functions with no attributed unit

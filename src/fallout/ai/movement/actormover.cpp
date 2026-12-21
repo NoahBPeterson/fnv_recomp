@@ -1,5 +1,6 @@
 // fallout/ai/movement/actormover.cpp: ActorMover, MobileObject and pathing helpers (79 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/NiMemObject.h"
 #include "../../../../include/PlayerGlobals.h"
 #include "../../../../include/NiPointer.h"

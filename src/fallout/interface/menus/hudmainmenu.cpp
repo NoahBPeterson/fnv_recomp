@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/InterfaceManager.h"
 #include "../../../../include/PlayerGlobals.h"
 #include "../../../../include/RendererAspect.h"

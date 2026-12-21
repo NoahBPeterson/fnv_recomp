@@ -1,4 +1,5 @@
 // the shared NiTArray first: NiNode.h then takes it (its own copy is only for units without one)
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/NiColorA.h"
 #include "../../../include/NiTArray.h"
 

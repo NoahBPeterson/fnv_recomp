@@ -4,6 +4,7 @@
 
 // fallout_shared/modelloader.cpp: DelStandIn, QueuedTreeModel, ModelLoader, QueuedHelmet and more (493 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/BSFileEntry.h"
 #include "../../include/BSTexturePalette.h"
 #include "../../include/BSFaceGenManager.h"

@@ -1,5 +1,6 @@
 // fallout_shared/tesanimgroup.cpp: TESAnimGroup, BSAnimGroupSequence, Holder (35 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/TESAnimGroup.h"
 #include "../../include/NiFixedString.h"
 #include "../../include/NiMemObject.h"

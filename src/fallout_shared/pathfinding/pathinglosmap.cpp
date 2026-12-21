@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/NavMeshTriangle.h"
 #include "../../../include/NiColorA.h"
 #include "../../../include/PathingLOSMap.h"

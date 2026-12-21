@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/NiColorA.h"
 #include "../../../../include/TESAnimationTime.h"
 #include "../../../../include/ProcessLists.h"

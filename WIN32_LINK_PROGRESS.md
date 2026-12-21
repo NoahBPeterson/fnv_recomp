@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E372
+## Win32 checkpoint: E373
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 115,968 | **10,211** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 115,891 | **10,288** |
 | Full-game duplicate names | 617 | 585 | **32** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,130 | **364** |
-| Separate modular check, with the expanded provider set (rechecked E372) | 8,057 | 4,061 | **3,996** |
+| Separate modular check, with the expanded provider set (rechecked E373) | 8,057 | 4,061 | **3,996** |
 
-Compared with E371 (352c8929), the strict link cleared 30 unresolved names and 0 duplicates. The six-level trace cleared 4 startup names. No new errors in any set. The modular count is a separate check.
+Compared with E372 (104c43be), the strict link cleared 77 unresolved names and 0 duplicates. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,686 unresolved names, 12 duplicates and 51 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,669, 9 and 78 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,763 unresolved names, 12 duplicates and 51 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,746, 9 and 78 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E373: Re-linked the archived provider sets against E372, all 93 library input hashes stable. Standalone 82 at 0/0, combined 90 at 4,267/0 and 93 with support at 4,061/0, identical symbol sets. This only reprobes the existing libraries; the 42 source rebuilds are in strict Win32.
 
 E372: Reprobed 82/90/93 in int372v/modreprobe with 93 unchanged input hashes. The Gamebryo base linked independently, the larger sets stayed at 4,267/4,061 unresolved names, and all three stayed duplicate-free. The player and reference units are outside these archives.
 
@@ -417,6 +419,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E373: Gamebryo borrowed reads (PC 00559450). Made the existing typed NiPointer conversion and arrow bodies available independently of construction, assignment and destruction, plus the BSFaceGenModel specialization. 49 conversions and 28 arrow names removed, exactly the expected 92 linker mentions. Across the 42 rebuilt units the 444 direct call sites retained identical caller code bytes, relocation offsets and targets. All 156 emitted public NiPointer read bodies match the 16 PC bytes with no relocations. 443 calls map to named PC callers; the compiler-generated effect collector handles both list walks of 009746C0 (reads at 00974759 and 009747DB). Other first-word reads at this address are not interchangeable. Win32 test_pointer_reads and test_reference_transform passed /Od and /O2; test_pathing_los passed three cycles. No runtime game startup claimed.
 - E372: Unified the current-player slot (011DEA3C) in playercharacter.cpp, including the 72-mention symbol, selected typed readers, startup publication before SetRefID(20, true), and deletion before clearing. Strict -30 names (105 mentions), startup -4, no additions or duplicate changes. Corrected a false match: 0086D490 forwards to angle setter 00575700; the eight other unit records use 00575830 for location. Reconnected base-object/destructibility and actor movement checks. The shared Win32 size check remains active. Confirmed COFF slot offsets for registration, position, angle, update and deleting destructor; verified the five renamed definitions against the unit map. Win32 test_reference_transform.py passed /Od and /O2 with observed scene callbacks; the Win32 animation and world-loading test passed after limiting its list extraction to generic methods. No gameplay tested. The original two PlayerInit entry points (constructor and permanent magic) remain unresolved pending layout and inventory work; the shared pointer has no substitute initialization.
 - E371: Reconnected the Win32 005B5E40 text-first and context-first warnings, including the legacy void text-first entry. Both PC (011AC320) and Xbox (8324AD18) store the same 23 contexts; the Xbox handler indexes the context table separately from the message. Dialogue uses 6, not a text pointer. Five function names and four verified message strings cleared 179 linker mentions, including 115 + 55 mentions for the two most common names (415 + 112 direct calls before this change). The no-argument warning counter at 0046E8A0 is separate. Normal builds stay silent. Win32 --trace-warnings (FnvTraceWarnings in local props) prints bounded templates without interpreting variadic arguments. tools/test_warning_trace.py passed /Od and /O2 with tracing on and off, substituting only the output sink. The production object imports OutputDebugStringA only in trace mode. No gameplay tested.
 - E370: Restored the 0x44 BSMultiTargetTreadTransfController and 0x44 target records. PC 00A359D0/00A35A10 construct empty controllers; the count constructor owns blend arrays and per-link slots, not scene nodes or interpolation records. One allocator variant, 58 COFF dispatch slots, typed sequence assignment and 38 verified typed factory registrations (including slot 68). The initial strict run added two NiPointer operator requests; using the retained pointers directly removed both. The final 12-file Win32 rebuild passed 6,925 callback relocation and 71 loader slot checks. Both /Od and /O2 isolated transform tests passed clone, 2 blends with 5 targets, differing lookup bounds, manager-controlled quarter-phase movement, flag filtering, untouched scale and release of owned storage. The controller test selects production methods, excluding the unrelated sequence-removal code in the same unit. No game playback tested.
@@ -1457,6 +1460,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int370s/strict-x86 (12 rebuilt) | 116,007 | 585 | 1,136 | Strict -18/+0 names, -1/+0 duplicates and -1/+0 startup. Net vs E280 recovery -1,647/-12/-45. LNK1120 remains. |
 | int371s/strict-x86 (7 rebuilt) | 115,998 | 585 | 1,134 | Strict -9/+0 names, -0/+0 duplicates and -2/+0 startup. Net vs E280 recovery -1,656/-12/-47. LNK1120 remains. |
 | int372u/strict-x86 (20 rebuilt) | 115,968 | 585 | 1,130 | Strict -30/+0 names, -0/+0 duplicates and -4/+0 startup. Net vs E280 recovery -1,686/-12/-51. LNK1120 remains. |
+| int373s/strict-x86 (42 rebuilt) | 115,891 | 585 | 1,130 | Strict -77/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,763/-12/-51. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1577,7 +1581,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Audit the typed NiPointer reads folded at 00559450 separately from first-word values such as sound IDs. Continue Actor permanent spell handling, including the worn-item path, and the separate player constructor. Preserve the animation follow-ups on sequence cleanup and BSTreadTransfInterpolator.
+- Next: Check distinct first-word accesses on inventory records and sound handles using actual receiver fields; keep the player constructor and permanent magic visible.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

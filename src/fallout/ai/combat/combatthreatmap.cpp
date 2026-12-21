@@ -1,5 +1,6 @@
 // fallout/ai/combat/combatthreatmap.cpp: LocalCombatThreatMap, DelStandIn, ThreatMap (8 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/NiTPointerMap.h"
 #include "combatthreatmap_ctor_decls.h"
 #include "../../../../include/BGSLoadFormBuffer.h"

@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/CombatState.h"
 #include "../../../include/BSFadeMultipliers.h"
 #include "../../../include/BSSimpleArray.h"

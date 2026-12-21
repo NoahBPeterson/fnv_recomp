@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/BGSLoadGameBuffer.h"
 #include "../../../include/BGSSaveFormBuffer.h"
 #include "../../../include/NavMesh.h"

@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "fnv_setting_globals.h"
 #include "fnv_screen_size.h"
 #include "../../../include/RendererAspect.h"

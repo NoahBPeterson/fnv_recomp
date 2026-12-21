@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/NiRefObject.h"
 #include "../../../include/PathingLocation.h"
 #include "../../../include/TESConditionItem.h"

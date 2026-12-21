@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/ImageSpaceLighting.h"
 #include "../../../include/Atmosphere.h"
 #include "../../../include/BSFaceGenAnimationData.h"

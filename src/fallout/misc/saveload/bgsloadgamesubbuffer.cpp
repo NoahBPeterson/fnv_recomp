@@ -1,5 +1,6 @@
 // fallout/misc/saveload/bgsloadgamesubbuffer.cpp: BGSLoadGameSubBuffer, LoadGameSubBufferQueue, SubBufferMap, Holder and more (20 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/ActorPackageContext.h"
 #include "../../../../include/BGSLoadFormBuffer.h"
 #include "../../../../include/BGSLoadGameBuffer.h"

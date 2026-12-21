@@ -3,6 +3,7 @@
 // byte only under /MT /Od /GS /EHsc /Gy /GF (unit src/gamebryo2.2/corelibs/nimain/nigeometrydata.cpp lists /MT /O2 /GS /EHsc /Gy /GF). Declarations copied from that unit's skeleton; move the functions
 // to their real unit once identified.
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "nigeometrydata_decls.h"
 #pragma optimize("", off)
 #pragma optimize("", on)

@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/NiPoint3Unitize.h"
 #include "../../../../include/SettingT.h"
 #include "../../../../include/Actor.h"

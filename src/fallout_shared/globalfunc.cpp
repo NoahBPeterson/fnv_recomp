@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/SettingT.h"
 #include "NiParticleTypes.h"
 #include "../../include/PathingGraphNode.h"

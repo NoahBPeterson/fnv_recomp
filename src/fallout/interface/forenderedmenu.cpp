@@ -1,5 +1,6 @@
 // fallout/interface/forenderedmenu.cpp: FORenderedMenu, FOPipboyManager and related menus (44 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/FORenderedMenu.h"
 #include "../../../include/FOPipboyManager.h"
 #include "../../../include/BSAudio.h"

@@ -1,5 +1,6 @@
 // fallout_shared/pathfinding/navmeshrender.cpp: NavMeshObstacleManager, ObstacleTask, NavRenderX, RenderTask and more (12 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/NiPointer.h"
 #include "../../../include/NavMesh.h"
 #include "../../../include/NavMeshPtr.h"

@@ -1,5 +1,6 @@
 // fallout/ai/movement/virtualactorpathhandler.cpp: VirtualActorPathHandler (16 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../../include/BGSSaveFormBuffer.h"
 #include "../../../../include/IDebugText.h"
 #include "../../../../include/NiPoint3.h"

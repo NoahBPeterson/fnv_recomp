@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/NiStream.h"
 #include "../../../include/BSTreeNode.h"
 #include "../../../include/NiUpdateData.h"

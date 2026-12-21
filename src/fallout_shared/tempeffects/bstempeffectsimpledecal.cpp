@@ -1,5 +1,6 @@
 // fallout_shared/tempeffects/bstempeffectsimpledecal.cpp (27 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/AutoMemContext.h"
 #include "../../../include/TESAnimationTime.h"
 #include "../../../include/BSTempEffect.h"

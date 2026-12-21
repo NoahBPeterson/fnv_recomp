@@ -1,3 +1,4 @@
+#define FNV64_NIPOINTER_INLINE_READS
 #include "processlists_private/processlists_layout_support.h"
 #include "../../../include/PlayerGlobals.h"
 #include "../../../include/Actor.h"

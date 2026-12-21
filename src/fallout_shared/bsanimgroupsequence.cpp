@@ -1,5 +1,6 @@
 // fallout_shared/bsanimgroupsequence.cpp: animation sequences and sound playback (20 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/BSAnimGroupSequence.h"
 #include "../../include/NiBSBoneLODController.h"
 #include "../../include/BGSLoadFormBuffer.h"

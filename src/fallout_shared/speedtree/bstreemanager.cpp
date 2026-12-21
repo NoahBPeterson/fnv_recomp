@@ -1,5 +1,6 @@
 // fallout_shared/speedtree/bstreemanager.cpp: BSTreeManager, LFFreeList, TreeManager (27 functions)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/NiPointer.h"
 #include "../../../include/NiMemObject.h"
 #include "../../../include/NP.h"

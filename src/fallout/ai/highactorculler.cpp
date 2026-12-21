@@ -1,5 +1,6 @@
 // fallout/ai/highactorculler.cpp: HighActorCuller (1 function)
 
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../../include/BSFadeNodeCuller.h"
 #include "../../../include/BSMultiBoundNode.h"
 #include "../../../include/BSMultiBoundSphere.h"

@@ -1,4 +1,5 @@
 // the shared NiTArray first: NiNode.h then takes it (its own copy is only for units without one)
+#define FNV64_NIPOINTER_INLINE_READS
 #include "../../include/NiTArray.h"
 // fallout_shared/bgsprimitive.cpp: BGSPrimitiveSphere, BGSPrimitiveBox, BSMultiBoundAABB, BSMultiBoundSphere and more (113 functions)
 
