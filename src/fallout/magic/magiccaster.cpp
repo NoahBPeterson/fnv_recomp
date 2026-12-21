@@ -9,6 +9,7 @@
 #define __local_vftable_ctor_closure DeclaredVftableConstructorClosure
 #include "../../../include/ActiveEffect.h"
 #include "../../../include/Actor.h"
+#include "../../../include/CombatDistance.h"
 #include "../../../include/AlchemyItem.h"
 #include "../../../include/IngredientItem.h"
 #include "../../../include/Character.h"
@@ -700,7 +701,6 @@ struct TgtOps
 extern Setting originalRuntimeFloatSetting594;
 extern Actor* _g_thePlayer;
 extern int DAT_011e0e80;
-float __cdecl CombatUtilities_GetDistanceBetweenFacingActors(Actor*, Actor*, int);
 bool __cdecl CombatUtilities_IsTargetWithinStrikeAngle(Actor*, Actor*, float*);
 
 struct FUN_00817620_shell : MagicCaster
@@ -720,7 +720,7 @@ MagicTarget* FUN_00817620_shell::FindClosestMagicTarget()
     TESObjectREFR* pcaster = pactor ? pactor : GetCasterReference();
     Actor* pclosestTarget = 0;
     float fclosestDelta = 3.402823466e+38f;
-    if (CombatUtilities_GetDistanceBetweenFacingActors((Actor*)pcaster, _g_thePlayer, 0) <= freach)
+    if (CombatUtilities_GetDistanceBetweenFacingActors((Actor*)pcaster, _g_thePlayer, false) <= freach)
     {
         float fdelta = 3.402823466e+38f;
         bool binStrikeAngle = pactor ? CombatUtilities_IsTargetWithinStrikeAngle(pactor, _g_thePlayer, &fdelta) : true;
@@ -740,7 +740,7 @@ MagicTarget* FUN_00817620_shell::FindClosestMagicTarget()
         {
             if (ptargetActor != pcaster && !((ActorVT*)ptargetActor)->V139(0) && ptargetActor->GetNiNode())
             {
-                if (CombatUtilities_GetDistanceBetweenFacingActors((Actor*)pcaster, ptargetActor, 0) <= freach)
+                if (CombatUtilities_GetDistanceBetweenFacingActors((Actor*)pcaster, ptargetActor, false) <= freach)
                 {
                     float fdelta = 3.402823466e+38f;
                     bool binStrikeAngle = pactor ? CombatUtilities_IsTargetWithinStrikeAngle(pactor, ptargetActor, &fdelta) : true;

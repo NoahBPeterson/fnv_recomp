@@ -44,6 +44,7 @@ inline bool NiPoint3::operator==(const NiPoint3& other) const
 }
 #include "../../../../include/CombatProcedure.h"
 #include "../../../../include/CombatProcedureAttackMelee.h"
+#include "../../../../include/CombatDistance.h"
 #include "../../../../include/CombatController.h"
 #include "../../../../include/CombatTargetTimestamp.h"
 #include "../../../../include/PathingLocation.h"
@@ -231,7 +232,6 @@ CombatProcedureAttackMelee::~CombatProcedureAttackMelee()
 
 struct FUN_009cc4d0_shell : CombatProcedure
 {
-    Actor* CombatProcedure_GetAttacker();
     void RunCombatProcedure();
 };
 // Gets the attacker Actor, runs the base procedure, then calls two functions on the attacker with false.
@@ -240,7 +240,7 @@ struct FUN_009cc4d0_shell : CombatProcedure
 // pdb locals: pattacker
 void FUN_009cc4d0_shell::RunCombatProcedure()
 {
-    Actor* pattacker = CombatProcedure_GetAttacker();
+    Actor* pattacker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     RunProcedure();
     pattacker->StopMoving_008b3ab0();
     pattacker->Actor_SetBlock(false);
@@ -248,7 +248,6 @@ void FUN_009cc4d0_shell::RunCombatProcedure()
 
 struct FUN_009cce70_shell : AnimIdle
 {
-    Actor* CombatProcedure_GetAttacker();
     void CombatProcedureAttackMelee_StartAttack(int aeAttack, int abSwitchAttack);
 };
 // @fnv 0x009cce70
@@ -260,7 +259,7 @@ void FUN_009cce70_shell::CombatProcedureAttackMelee_StartAttack(int aeAttack, in
 {
     if (aeAttack == 0xff || !GetSection())
         return;
-    Actor* pattacker = CombatProcedure_GetAttacker();
+    Actor* pattacker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     bool queued = ((ActorMeleeCalls*)pattacker)->TryAttack(aeAttack);
     if (queued)
     {
@@ -316,13 +315,11 @@ struct FUN_009cde10_shell
 {
     int GetAudioBackendData();
     int GetSection();
-    ActorMeleeCalls* GetTarget_00996e00();
     void CombatProcedureAttackMelee_StartEngage();
     void EvaluateReaction();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
     unsigned char CombatProcedureAttackMelee_OutsideAttackRange(float, float, int);
     void UpdateState();
-    float GetModifierValue();
     void CombatProcedureAttackMelee_HandleIdle();
 };
 // @fnv 0x009cde10
@@ -334,7 +331,7 @@ void FUN_009cde10_shell::CombatProcedureAttackMelee_HandleIdle()
     ActorMeleeCalls* ptarget;
     if (GetAudioBackendData() != 1)
         return;
-    ptarget = GetTarget_00996e00();
+    ptarget = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     if (((TimeoutTimer*)((char*)this + 0x28))->CheckTimer())
     {
         CombatProcedureAttackMelee_StartEngage();
@@ -344,7 +341,7 @@ void FUN_009cde10_shell::CombatProcedureAttackMelee_HandleIdle()
     {
         float freach;
         float fdistance;
-        fdistance = GetModifierValue();
+        fdistance = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
         freach = CombatProcedureAttackMelee_GetCurrentAttackReach();
         if (CombatProcedureAttackMelee_OutsideAttackRange(fdistance, freach, 0))
         {
@@ -391,7 +388,6 @@ int __fastcall GetCurrentWeapon(int);
 float __cdecl CombatUtilities_GetWeaponReach(Actor*, int);
 struct FUN_009ce560_shell
 {
-    Actor* CombatProcedure_GetAttacker();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
 };
 // Returns the cached modifier value, recomputing it from the attacker and the value at offset 4 when it is below _gModifierZero.
@@ -401,7 +397,7 @@ struct FUN_009ce560_shell
 // pdb locals: pattacker
 float FUN_009ce560_shell::CombatProcedureAttackMelee_GetCurrentAttackReach()
 {
-    Actor* pattacker = CombatProcedure_GetAttacker();
+    Actor* pattacker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     if (((float*)this)[0x16] < _gModifierZero)
         ((float*)this)[0x16] = CombatUtilities_GetWeaponReach(pattacker, GetCurrentWeapon(((int*)this)[1]));
     return ((float*)this)[0x16];
@@ -425,7 +421,6 @@ struct Date
 };
 struct FUN_009cf660_shell
 {
-    unsigned char IsTargetOutOfRange();
     void CombatProcedureAttackMelee_CheckResetMovementRestrictions();
     void SetMode(int mode);
 };
@@ -436,7 +431,7 @@ void FUN_009cf660_shell::SetMode(int mode)
 {
     if (((int*)this)[4] != mode)
     {
-        if (mode == 0 && ((int*)this)[4] == 4 && IsTargetOutOfRange())
+        if (mode == 0 && ((int*)this)[4] == 4 && reinterpret_cast<CombatProcedureAttackMelee*>(this)->IsTargetMovingAway())
             return;
         if (mode == 4 || ((int*)this)[4] == 4)
             ((Date*)((int*)this)[1])->Date::~Date();
@@ -470,7 +465,6 @@ char FUN_009cfbd0_shell::CombatProcedureAttackMelee_CheckDodge(unsigned short as
 
 struct FUN_009cfc00_shell
 {
-    Actor* CombatProcedure_GetAttacker();
     void CombatProcedureAttackMelee_CheckResetMovementRestrictions();
 };
 // Gets the attacker via FUN_00996de0 and, if FUN_008b3bd0 returns false, calls FUN_009cfc40(1) on the object at this+0x64.
@@ -480,7 +474,7 @@ struct FUN_009cfc00_shell
 // pdb locals: pattacker
 void FUN_009cfc00_shell::CombatProcedureAttackMelee_CheckResetMovementRestrictions()
 {
-    Actor* pattacker = CombatProcedure_GetAttacker();
+    Actor* pattacker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     if (!pattacker->IsPathing())
         ((FUN_009cfc40_shell*)((char*)this + 0x64))->CombatMovementRestrictions_SetReset(1);
 }
@@ -488,7 +482,6 @@ void FUN_009cfc00_shell::CombatProcedureAttackMelee_CheckResetMovementRestrictio
 namespace fnv_009cfc60 {
 struct FUN_009cfc60_shell
 {
-    Actor* CombatProcedure_GetAttacker();
     void StopIfSpeakerOutOfRange();
     void CombatProcedureAttackMelee_StopMoving();
 };
@@ -499,28 +492,20 @@ struct FUN_009cfc60_shell
 // pdb locals: pattacker
 void FUN_009cfc60_shell::CombatProcedureAttackMelee_StopMoving()
 {
-    Actor* pattacker = CombatProcedure_GetAttacker();
+    Actor* pattacker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     ((ActorMeleeCalls*)pattacker)->FUN_008b3a50();
     pattacker->StopMoving_008b3ab0();
     StopIfSpeakerOutOfRange();
 }
 }  // namespace fnv_009cfc60
 
-extern double _gModifierZero;
-float __cdecl CombatUtilities_GetDistanceBetweenFacingActors(Actor*, Actor*, int);
-struct FUN_009cfd20_shell
-{
-    Actor* CombatProcedure_GetAttacker();
-    Actor* GetTarget_00996e00();
-    float GetModifierValue();
-};
 // @fnv 0x009cfd20
 // pdb: CombatProcedureAttackMelee::GetFacingTargetDistance | CombatProcedureAttackMelee.obj | retail, call graph, high
-float FUN_009cfd20_shell::GetModifierValue()
+float CombatProcedureAttackMelee::GetFacingTargetDistance()
 {
-    if (((float*)this)[0x17] < _gModifierZero)
-        ((float*)this)[0x17] = CombatUtilities_GetDistanceBetweenFacingActors(CombatProcedure_GetAttacker(), GetTarget_00996e00(), 0);
-    return ((float*)this)[0x17];
+    if (fFacingTargetDistance < 0.0)
+        fFacingTargetDistance = CombatUtilities_GetDistanceBetweenFacingActors(GetAttacker(), GetTarget(), false);
+    return fFacingTargetDistance;
 }
 
 extern NiPoint3 _NiPoint3_ZERO;
@@ -689,10 +674,6 @@ void CombatProcedureAttackMelee::LoadGame(BGSLoadFormBuffer* apLoadGameBuffer)
     apLoadGameBuffer->ReadTypedData((char*)this + 0x54, 4);
 }
 
-struct FUN_00996de0_Class
-{
-    unsigned int CombatProcedure_GetAttacker();
-};
 struct FUN_00980070_shell
 {
     unsigned int GetCurrentCombatStyle();
@@ -713,7 +694,7 @@ struct FUN_009cefd0_shell
 char FUN_009cefd0_shell::IsWithinThreshold(float afDistance, float afReach, float aeAttackWithinReach)
 {
     char bResult = 0;
-    unsigned int pTarget3 = ((FUN_00996de0_Class*)this)->CombatProcedure_GetAttacker();
+    Actor* pattacker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     bool bFlag = ((CombatNode_combatprocedureattackmelee*)this->m_04->GetCurrentCombatStyle())->GetByteAtOffset8C() >= 100;
     float fElapsed3 = 0.0f;
     if (afDistance <= afReach + fElapsed3)
@@ -879,10 +860,6 @@ struct FUN_0051f5f0_shell
 {
     unsigned int GetByteAt11D();
 };
-struct FUN_00996e00_shell
-{
-    void* GetTarget_00996e00();
-};
 struct S009cefd0
 {
     bool IsWithinThreshold(float, float, int);
@@ -911,8 +888,8 @@ int CombatProcedureAttackMelee::ChooseMeleeAttack(bool abMidAttack, float afDist
     int iAttack;
     ActorV* pattacker;
 
-    pattacker = (ActorV*)((FUN_00996de0_Class*)this)->CombatProcedure_GetAttacker();
-    ptarget = (ActorV*)((FUN_00996e00_shell*)this)->GetTarget_00996e00();
+    pattacker = (ActorV*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    ptarget = (ActorV*)reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     *abSwitchAttack = false;
     iAttack = 0xff;
     pweapon = (TESObjectWEAP*)GetCurrentWeapon((int)pCombatController);
@@ -952,7 +929,7 @@ int CombatProcedureAttackMelee::ChooseMeleeAttack(bool abMidAttack, float afDist
             iAttack = ((S009ce870*)this)->CombatProcedureAttackMelee_SelectPowerAttack(afDistance, afReach, abTargetAttacking, abTargetPostAttack, 0);
         if (iAttack == 0xff && bwithinNormalReach)
         {
-            switch (((ActorV*)((FUN_00996de0_Class*)this)->CombatProcedure_GetAttacker())->GetAnimData(0)->Animation_FindSwitchKey())
+            switch (((ActorV*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker())->GetAnimData(0)->Animation_FindSwitchKey())
             {
             case 0x33:
                 iAttack = 0x26;
@@ -1403,10 +1380,7 @@ struct This
     int m_18;
     int m_1c;
     Sub20 m_20;
-    Actor* CombatProcedure_GetAttacker();
-    ActorMeleeCalls* GetTarget_00996e00();
     int FUN_00825c00();
-    float GetModifierValue();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
     bool IsWithinThreshold(float, float, int);
     void CombatProcedureAttackMelee_SetCombatState(int);
@@ -1444,14 +1418,14 @@ void This::CombatProcedureAttackMelee_MeleeDecision()
     bool r14;
     Actor* r23;
     bool r39;
-    r23 = CombatProcedure_GetAttacker();
-    t45 = GetTarget_00996e00();
+    r23 = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    t45 = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     if (FUN_00825c00() != 3 || t45 == 0)
         return;
     if (m_04->FUN_00981970())
         return;
     m_1c = 0xff;
-    s12 = GetModifierValue();
+    s12 = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
     v51 = CombatProcedureAttackMelee_GetCurrentAttackReach();
     s56 = r23->GetAnimData();
     t43 = GetAnimAction_008a7570(r23);
@@ -1480,7 +1454,7 @@ void This::CombatProcedureAttackMelee_MeleeDecision()
         m33 = t45->Actor_GetCurrentWeapon();
         if (v29 || !IsWeaponDrawn(t45) || (m33 != 0 && TESObjectWEAP_IsRangedWeapon(m33)))
             m2 = 0.0f;
-        v30 = (t57 && n44 > 0.0f) ? true : FUN_008d8520(CombatProcedure_GetAttacker())->V254();
+        v30 = (t57 && n44 > 0.0f) ? true : FUN_008d8520(reinterpret_cast<CombatProcedure*>(this)->GetAttacker())->V254();
         if (!v30 || !CombatController_HasLineOfSight(m_04))
         {
             n44 = 0.0f;
@@ -1511,7 +1485,7 @@ void This::CombatProcedureAttackMelee_MeleeDecision()
             int res = ((CombatProcedureAttackMelee*)this)->ChooseMeleeAttack(t57, s12, v51, s33, s20, s5, &found, &bp2);
             if (res != 0xff)
             {
-                if (GetTarget_00996e00()->GetNiNode() != 0)
+                if (reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget())->GetNiNode() != 0)
                 {
                     if (found)
                     {
@@ -1549,8 +1523,6 @@ struct FUN_009cced0_cls
     int m_00;
     int m_04;
     int FUN_00825c00();
-    Actor* CombatProcedure_GetAttacker();
-    void* GetTarget_00996e00();
     void CombatProcedureAttackMelee_SetCombatState(int arg);
     void CombatProcedureAttackMelee_MeleeDecision();
     void CombatProcedureAttackMelee_HandleAttack();
@@ -1570,8 +1542,8 @@ void FUN_009cced0_cls::CombatProcedureAttackMelee_HandleAttack()
     {
         return;
     }
-    Actor* a = CombatProcedure_GetAttacker();
-    void* b = GetTarget_00996e00();
+    Actor* a = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    void* b = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     unsigned char r_2 = FUN_005f2540(Animation_GetGroup(((ActorV*)a)->GetAnimData(4)));
     if (r_2)
     {
@@ -1702,8 +1674,6 @@ struct MeleeTarget
 struct MeleeProc
 {
     int GetModeM();
-    Actor* GetActorM();
-    MeleeTarget* GetTargetM();
     void SetStateM(int state);
     void FinishM();
     void ContinueM();
@@ -1720,16 +1690,16 @@ void MeleeProc::CombatProcedureAttackMelee_HandleBlock()
 {
     if (GetModeM() != 1)
         return;
-    Actor* actor = GetActorM();
-    MeleeTarget* target8 = GetTargetM();
+    Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    MeleeTarget* target8 = reinterpret_cast<MeleeTarget*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     if (!actor->GetBlocked())
         SetStateM(3);
     TimerObj* timer5 = ((ProcessM*)actor->GetProcess())->GetTimer();
     if (timer5)
     {
         bool bAttacking4 = false;
-        if (((AnimDataM*)GetActorM()->GetAnimData()) && ((AnimDataM*)GetActorM()->GetAnimData())->GetControllerSequence(2) &&
-            ((AnimDataM*)GetActorM()->GetAnimData())->GetControllerSequence(2)->GetState() != 1)
+        if (((AnimDataM*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData()) && ((AnimDataM*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData())->GetControllerSequence(2) &&
+            ((AnimDataM*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData())->GetControllerSequence(2)->GetState() != 1)
             bAttacking4 = true;
         float fTime = timer5->GetValue(0);
         if (fTime <= _gModifierZero && !bAttacking4)
@@ -1777,16 +1747,12 @@ struct CombatProc9cd430
     Controller9cd430* m_04;
 
     int Check44edb0();
-    Actor* GetActor();
-    void* GetTarget();
-    float GetF1();
     float GetF2();
     bool Test9cefd0(float afDistance, float afReach, int aeAttackWithinReach);
     bool Test9cf030(float afDistance, float afReach, int aeAttackWithinReach);
     void Do9ce190();
     int Get825c00();
     void Do9cd150();
-    bool Test9cfd70();
     void Do9cdf00();
     void Do9cd5e0();
     void CombatProcedureAttackMelee_HandleEngage();
@@ -1801,9 +1767,9 @@ void CombatProc9cd430::CombatProcedureAttackMelee_HandleEngage()
 {
     if (Check44edb0())
         return;
-    Actor* actor = GetActor();
-    void* target = GetTarget();
-    float distance = GetF1();
+    Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    void* target = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
+    float distance = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
     float reachDist = GetF2();
     float m_fGlyphExtent = 0.0f;
     float fImpulseRadiusSquared = 0.0f;
@@ -1821,7 +1787,7 @@ void CombatProc9cd430::CombatProcedureAttackMelee_HandleEngage()
     bool bInReach = false;
     if (Test9cf030(distance, reachDist, 0))
     {
-        if (distance - reachDist > *originalRuntimeFloatSetting593.Float() || Test9cfd70())
+        if (distance - reachDist > *originalRuntimeFloatSetting593.Float() || reinterpret_cast<CombatProcedureAttackMelee*>(this)->IsTargetMovingAway())
         {
             Do9ce190();
         }
@@ -1985,8 +1951,6 @@ void __cdecl CombatUtilities_ComputeFaceTargetLocation(CombatVec3* apAttacker, v
 class CombatAttackHelper
 {
   public:
-    void* CombatProcedure_GetAttacker();
-    CombatAttackVT* GetTarget_00996e00();
     void SetMoveMode_00996e20(int);
     void SetMode(int mode);
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
@@ -2005,8 +1969,8 @@ void CombatAttackHelper::CombatProcedureAttackMelee_StartClose()
     CombatAttackVT* b;
     CombatVec3 out4;
     SetMode(3);
-    a = CombatProcedure_GetAttacker();
-    b = GetTarget_00996e00();
+    a = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    b = reinterpret_cast<CombatAttackVT*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     SetMoveMode_00996e20(1);
     CombatUtilities_ComputeFaceTargetLocation(&out4, a, b, b->v07d(), CombatProcedureAttackMelee_GetCurrentAttackReach());
     CombatProcedureAttackMelee_MoveToFaceTargetLocation(&out4);
@@ -2072,7 +2036,6 @@ struct ProcX
 {
     int m_00;
     CombatCtrl* m_04;
-    Actor* CombatProcedure_GetAttacker();
     bool IsWithinThreshold(float, float, int);
     float CombatProcedureAttackMelee_GetMovingTargetVelocity();
 };
@@ -2092,7 +2055,7 @@ int S009ce870::CombatProcedureAttackMelee_SelectPowerAttack(float afDistance, fl
     int count = 0;
     bool abAllowedA[5];
     ourMemset(abAllowedA, 0, 5);
-    Actor* pActorF = ((ProcX*)this)->CombatProcedure_GetAttacker();
+    Actor* pActorF = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     AttackData* pDataVal = ((ProcX*)this)->m_04->GetCurrentCombatStyle();
     if (((ProcX*)this)->m_04->FUN_00981970())
         return 0xff;
@@ -2229,7 +2192,6 @@ struct MeleeProcedure
 {
     int unk00;
     CombatContext* context;
-    Actor* CombatProcedure_GetAttacker();
     bool CombatProcedureAttackMelee_CanDoPowerAttack(unsigned);
 };
 // Returns true if the combat node's value exceeds DAT_01012060 and, when flag 1 is set, the per-action check for action 92-96 is positive.
@@ -2240,7 +2202,7 @@ struct MeleeProcedure
 // pdb locals: bcanDo, pattacker
 bool MeleeProcedure::CombatProcedureAttackMelee_CanDoPowerAttack(unsigned aePowerAttack)
 {
-    Actor* actor = CombatProcedure_GetAttacker();
+    Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     bool result = false;
     if (context->GetCurrentCombatStyle()->GetByteAtOffset8C() > DAT_01012060)
     {
@@ -2334,10 +2296,7 @@ struct Procedure
     char unk51, unk52, unk53;
     int unk54, unk58, unk5c, unk60;
     Options options;
-    Actor* CombatProcedure_GetAttacker();
-    Actor* GetTarget_00996e00();
     int FUN_00825c00();
-    float GetModifierValue();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
     bool CombatProcedureAttackMelee_CheckDodge(int);
     void SetMode(int);
@@ -2350,8 +2309,8 @@ struct Procedure
 // pdb locals: btargetRanged, ptarget, fdieRoll, btargetAttacking, fdodgeScore, pattacker, freach, fdistance, smoveMode, bdodgerAttacking, panim, emove, bsafeToMove, fmaneuverTime, fmoveCycleDuration
 void Procedure::EvaluateReaction()
 {
-    Actor* actor2 = CombatProcedure_GetAttacker();
-    Actor* target = GetTarget_00996e00();
+    Actor* actor2 = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    Actor* target = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     if (!target)
         return;
     bool targetState3 = target->GetAnimAction_008a7570() == 2;
@@ -2372,13 +2331,13 @@ void Procedure::EvaluateReaction()
     if (roll <= chance)
     {
         bool actorState = actor2->GetAnimAction_008a7570() == 2;
-        float first2 = GetModifierValue();
+        float first2 = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
         float second7 = CombatProcedureAttackMelee_GetCurrentAttackReach();
         unsigned short action = CombatFormulas_SelectDodgeDirection(owner->GetCurrentCombatStyle(), actorState, targetState3, first2, second7, special,
                                              targetCondition3, options.FUN_004a8ae0());
         if (action)
         {
-            Animation* animation = (Animation*)CombatProcedure_GetAttacker()->GetAnimData();
+            Animation* animation = (Animation*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData();
             if (animation)
             {
                 int state = 3;
@@ -2408,7 +2367,7 @@ void Procedure::EvaluateReaction()
                                              owner->GetCurrentCombatStyle()->GetFloatAtOffset68());
                     break;
                 }
-                if (FUN_005f2440(CombatProcedure_GetAttacker()->Actor_GetAnimGroup(state, 0, 0, 0)) == state)
+                if (FUN_005f2440(reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->Actor_GetAnimGroup(state, 0, 0, 0)) == state)
                 {
                     float current = actor2->Actor_GetAnimGroupDuration(state);
                     duration3 = BSMAX_00404010(current, duration3);
@@ -2838,7 +2797,6 @@ struct Procedure98
 {
     int unk00;
     Context98* context;
-    Actor* GetTarget_00996e00();
     unsigned int FUN_00825c00();
     void CombatProcedureAttackMelee_HandleAttack();
     void CombatProcedureAttackMelee_HandleBlock();
@@ -2852,7 +2810,7 @@ struct Procedure98
 // pdb locals: ptarget, etargetFadeState
 void Procedure98::UpdateState()
 {
-    Actor* actor = GetTarget_00996e00();
+    Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     switch (FUN_00825c00())
     {
     case 0:
@@ -2920,7 +2878,6 @@ struct MeleeDebugProcedure
     MeleeDebugTimer delayTimer;
     int unk50, unk54, unk58, unk5C, unk60;
     MeleeDebugFlags stateFlags;
-    Actor* CombatProcedure_GetAttacker();
     void PrintDebugInfo(MeleeDebugOutput*, int, int);
 };
 // Builds description strings from move, attack and delay timers and prints the procedure's move/attack state and flags via output->Print.
@@ -2930,7 +2887,7 @@ struct MeleeDebugProcedure
 // pdb locals: stimerString, smoveMode, pattacker
 void MeleeDebugProcedure::PrintDebugInfo(MeleeDebugOutput* apDebugText, int aeLocation, int aeJustify)
 {
-    Actor* actor = CombatProcedure_GetAttacker();
+    Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     short sMovementFlags = (short)actor->GetActorStateFlags();
     char description[100];
     description[0] = DAT_01011584[0];
@@ -3002,7 +2959,6 @@ bool __cdecl IsMenuMode9CF();
 class Dialogue9CF
 {
   public:
-    Actor* GetSpeaker();
     void Stop();
     void StopIfSpeakerOutOfRange();
 
@@ -3041,38 +2997,29 @@ void Dialogue9CF::StopIfSpeakerOutOfRange()
 {
     if (!IsMenuMode9CF())
     {
-        Actor* pkSpeaker = GetSpeaker();
+        Actor* pkSpeaker = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
         NiPoint3 kDelta = m_kListener.GetPos() - *(const NiPoint3*)((const Actor*)pkSpeaker)->GetPos();
         if (kDelta.FUN_004a7290() >= *g_kTalkDistance9CF.Float() * *g_kTalkDistance9CF.Float())
             Stop();
     }
 }
 
-extern NiPoint3 kPt3Zero;
-struct CombatProcStub
-{
-    Actor* GetTarget();
-    Actor* GetActor();
-    float GetRange();
-    bool IsTargetOutOfRange();
-};
-// Checks the actor is alive, projects a point ahead of it along its heading, and returns whether the target is at least range*range away from that point.
+// Project the moving target's heading, then measure from the attacker.
 // @fnv 0x009cfd70
 // pdb: CombatProcedureAttackMelee::IsTargetMovingAway | CombatProcedureAttackMelee.obj | retail, call graph (shared callers), high
 // pdb locals: attackerVector, foldDistance, newTargetPos, targetVector, newDistance, fnewDistanceSquared
-bool CombatProcStub::IsTargetOutOfRange()
+bool CombatProcedureAttackMelee::IsTargetMovingAway()
 {
-    NiPoint3 unusedPos8 = kPt3Zero;
-    NiPoint3 heading = kPt3Zero;
-    if (!GetActor() || !GetActor()->IsMoving_004938e0())
+    NiPoint3 heading = NiPoint3::ZERO;
+    if (!GetTarget() || !GetTarget()->IsMoving_004938e0())
         return false;
-    GetActor()->Unk_AB(*(NiPoint3*)&heading);
+    GetTarget()->Unk_AB(heading);
     heading.z = 0.0f;
-    NiPoint3 aheadX = *(NiPoint3*)((const Actor*)GetActor())->GetPos() + heading;
-    float aRange = GetRange();
-    NiPoint3 diff4 = *(NiPoint3*)((const Actor*)GetTarget())->GetPos() - aheadX;
-    float dist = diff4.Length();
-    return dist >= aRange * aRange;
+    NiPoint3 aheadX = *static_cast<const Actor*>(GetTarget())->GetPos() + heading;
+    const float range = GetFacingTargetDistance();
+    const NiPoint3 delta = *static_cast<const Actor*>(GetAttacker())->GetPos() - aheadX;
+    // PC 004a7290 returns the squared 3D length, not the length.
+    return delta.SqrLength() >= range * range;
 }
 
 struct FUN_006815c0
@@ -3474,8 +3421,6 @@ struct CPAM9cc240
     float m5c;
     int m60;
     fnv_009d0610::FUN_009d0610_shell m64;
-    Act9cc240* CombatProcedure_GetAttacker();
-    Tgt9cc240* GetTarget_00996e00();
     void UpdateState();
     void FUN_00483710();
     unsigned int TESMain_GetThread();
@@ -3485,7 +3430,6 @@ struct CPAM9cc240
     void CombatProcedureAttackMelee_HandleIdle();
     void CombatProcedureAttackMelee_HandleClose();
     void CombatProcedureAttackMelee_HandleAdvance();
-    float GetModifierValue();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
     void SetLookAtPoint(P12_9cc240*, int);
     void ClearLookAtTarget_00996ea0();
@@ -3503,9 +3447,9 @@ void CPAM9cc240::UpdateCombatState()
     Act9cc240* dst0;
     P12_9cc240 j;
     P12_9cc240 dst2;
-    dst0 = CombatProcedure_GetAttacker();
+    dst0 = reinterpret_cast<Act9cc240*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
     Tgt9cc240* idxTmp;
-    idxTmp = GetTarget_00996e00();
+    idxTmp = reinterpret_cast<Tgt9cc240*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     m5c = -1.0f;
     g_011f24e4.FUN_00483710();
     m64.CombatMovementRestrictions_Update(m4);
@@ -3565,7 +3509,7 @@ void CPAM9cc240::UpdateCombatState()
     }
     else
     {
-        _v = GetModifierValue();
+        _v = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
         a7 = CombatProcedureAttackMelee_GetCurrentAttackReach();
         if (_v - a7 < *originalRuntimeFloatSetting594.Float() * dst0->TESObjectREFR_GetScale_00567400() * 2.25)
             bDone6 = true;
@@ -3600,11 +3544,8 @@ struct C150
 {
     int pad;
     State150* m04;
-    ActorMeleeCalls* CombatProcedure_GetAttacker();
-    ActorMeleeCalls* GetTarget_00996e00();
     int FUN_00825c00();
     void CombatProcedureAttackMelee_SetCombatState(int);
-    float GetModifierValue();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
     void CombatProcedureAttackMelee_CheckStopBlocking();
 };
@@ -3614,11 +3555,11 @@ struct C150
 // pdb locals: ptarget, pattacker, freach, fdistance, btargetPostAttack, btargetAttacking, btargetDown, bbow, btargetBlocking
 void C150::CombatProcedureAttackMelee_CheckStopBlocking()
 {
-    if (((Anim150*)CombatProcedure_GetAttacker()->GetAnimData()) && ((Anim150*)CombatProcedure_GetAttacker()->GetAnimData())->Animation_GetCurrentSequence(2) &&
-        ((Anim150*)CombatProcedure_GetAttacker()->GetAnimData())->Animation_GetCurrentSequence(2)->FUN_008041a0() != 1)
+    if (((Anim150*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData()) && ((Anim150*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData())->Animation_GetCurrentSequence(2) &&
+        ((Anim150*)reinterpret_cast<CombatProcedure*>(this)->GetAttacker()->GetAnimData())->Animation_GetCurrentSequence(2)->FUN_008041a0() != 1)
         return;
-    ActorMeleeCalls* actor2 = CombatProcedure_GetAttacker();
-    ActorMeleeCalls* target7 = GetTarget_00996e00();
+    ActorMeleeCalls* actor2 = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
+    ActorMeleeCalls* target7 = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     if (m04->GetModifierKey() || FUN_00825c00() == 1)
     {
         if (!target7)
@@ -3635,7 +3576,7 @@ void C150::CombatProcedureAttackMelee_CheckStopBlocking()
         bool state2 = false;
         if (((State150*)target7->GetCombatController()))
             state2 = ((State150*)target7->GetCombatController())->GetModifierKey();
-        float elapsedTmp = GetModifierValue();
+        float elapsedTmp = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
         float limit = CombatProcedureAttackMelee_GetCurrentAttackReach();
         bool flag_ = false;
         bool blocked = target7->GetIsParalyzed() || target7->GetHasKnockedState() || target7->Actor_IsUnConscious() || target7->Actor_IsSleeping() ||
@@ -3660,8 +3601,6 @@ struct CombatProcedure_shell : public FUN_009cde10_shell
     void* m_04;
 
     int TESMain_GetThread();
-    ActorMeleeCalls* CombatProcedure_GetAttacker();
-    Actor* GetTarget_00996e00();
     void CombatProcedureAttackMelee_StartAdvance();
     void CombatProcedureAttackMelee_MoveToFaceTargetLocation(CombatVec3*);
     unsigned char IsWithinThreshold(float, float, int);
@@ -3688,9 +3627,9 @@ void CombatProcedure_shell::CombatProcedureAttackMelee_HandleClose()
         return;
     }
 
-    actor = this->CombatProcedure_GetAttacker();
-    target8 = this->GetTarget_00996e00();
-    f0c = this->GetModifierValue();
+    actor = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
+    target8 = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
+    f0c = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
     fX = this->CombatProcedureAttackMelee_GetCurrentAttackReach();
     wVal = (unsigned short)actor->GetActorStateFlags();
 
@@ -4175,11 +4114,7 @@ struct ZMelee
     char* unk04;
     int unk08, unk0C, unk10, unk14;
     int TESMain_GetThread();
-    ZActor* CombatProcedure_GetAttacker();
-    ZActor* GetTarget_00996e00();
-    float GetModifierValue();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
-    bool IsTargetOutOfRange();
     bool CombatProcedureAttackMelee_OutsideAttackRange(float, float, int);
     bool IsWithinThreshold(float, float, int);
     void CombatProcedureAttackMelee_MoveToFaceTargetLocation(ZPoint*);
@@ -4198,11 +4133,11 @@ void ZMelee::CombatProcedureAttackMelee_HandleAdvance()
 {
     if (TESMain_GetThread() != 4)
         return;
-    ZActor* actor2 = CombatProcedure_GetAttacker();
-    ZActor* target2 = GetTarget_00996e00();
-    float distance3 = GetModifierValue();
+    ZActor* actor2 = reinterpret_cast<ZActor*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
+    ZActor* target2 = reinterpret_cast<ZActor*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
+    float distance3 = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
     float kReach = CombatProcedureAttackMelee_GetCurrentAttackReach();
-    bool mid4 = IsTargetOutOfRange();
+    bool mid4 = reinterpret_cast<CombatProcedureAttackMelee*>(this)->IsTargetMovingAway();
     ZProcess* process2 = actor2->FUN_008d8520();
     if ((CombatProcedureAttackMelee_OutsideAttackRange(distance3, kReach, 0) && CombatController_HasLineOfSight((void*)unk04)) || !CombatController_HasLineOfSight((void*)unk04))
     {
@@ -4556,8 +4491,6 @@ struct FUN_009cf090_Class
     CTSHelper m_timer60;
 
     int FUN_00825c00();
-    ActorMeleeCalls* CombatProcedure_GetAttacker();
-    ActorMeleeCalls* GetTarget_00996e00();
     int CombatProcedureAttackMelee_SelectPowerAttack(float, float, bool, bool, int);
     bool CombatProcedureAttackMelee_CanDoPowerAttack(int);
     void CombatProcedureAttackMelee_StartAttack(int, int);
@@ -4594,8 +4527,8 @@ void FUN_009cf090_Class::CombatProcedureAttackMelee_CheckForwardPowerAttack(floa
             return;
         }
 
-        pkActorVal = this->CombatProcedure_GetAttacker();
-        pkTarget5 = this->GetTarget_00996e00();
+        pkActorVal = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
+        pkTarget5 = reinterpret_cast<ActorMeleeCalls*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
         if (!pkTarget5)
         {
             return;
@@ -4746,15 +4679,12 @@ class xMelee
     int GetState();
     void Finish();
     void Advance();
-    Actor* GetActor();
-    Actor* GetTarget();
     void Prepare();
     void Prepare2();
     int GetSection();
     void SetStage(int i);
     void StartBlock();
     void Stop();
-    float GetDistance();
     float GetLimit();
     bool TryMove(float afDistance, float afReach, int aeAttackWithinReach);
     void Strike();
@@ -4776,8 +4706,8 @@ void xMelee::CombatProcedureAttackMelee_HandleDodge()
         Advance();
         return;
     }
-    Actor* qfTOqo = GetActor();
-    Actor* qpqRa = GetTarget();
+    Actor* qfTOqo = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    Actor* qpqRa = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     int qSVM = qfTOqo->GetActorStateFlags();
     if (!qfTOqo->IsMoving_004938e0())
     {
@@ -4800,7 +4730,7 @@ void xMelee::CombatProcedureAttackMelee_HandleDodge()
         Finish();
         return;
     }
-    float qrEZrs = GetDistance();
+    float qrEZrs = reinterpret_cast<CombatProcedureAttackMelee*>(this)->GetFacingTargetDistance();
     float qdqWL = GetLimit();
     if ((qSVM & 4) || (qSVM & 8))
     {
@@ -4863,17 +4793,15 @@ float ProcX::CombatProcedureAttackMelee_GetMovingTargetVelocity()
 {
     FUN_009cfe90_Vector value;
 
-    if (reinterpret_cast<CombatAttackHelper*>(this)->GetTarget_00996e00() == 0 ||
-        !reinterpret_cast<Actor*>(reinterpret_cast<CombatAttackHelper*>(this)->GetTarget_00996e00())
-             ->IsMoving_004938e0())
+    if (!reinterpret_cast<CombatProcedure*>(this)->GetTarget() ||
+        !reinterpret_cast<CombatProcedure*>(this)->GetTarget()->IsMoving_004938e0())
         return 0.0f;
 
     value.x = DAT_011f426c;
     value.y = DAT_011f4270;
     value.z = DAT_011f4274;
 
-    reinterpret_cast<Actor*>(reinterpret_cast<CombatAttackHelper*>(this)->GetTarget_00996e00())
-        ->Unk_AB(*(NiPoint3*)&value.x);
+    reinterpret_cast<CombatProcedure*>(this)->GetTarget()->Unk_AB(*(NiPoint3*)&value.x);
 
     return value.NiPoint3_XYLength();
 }
@@ -4925,8 +4853,6 @@ struct C009ce5b0
 {
     int pad;
     CombatController* holder;
-    Act* CombatProcedure_GetAttacker();
-    Targ* GetTarget_00996e00();
     float CombatProcedureAttackMelee_GetCurrentAttackReach();
     void CombatProcedureAttackMelee_MoveToFaceTargetLocation(NiPoint3* arFaceTargetLocation);
 };
@@ -4938,8 +4864,8 @@ struct C009ce5b0
 // pdb locals: ptarget, pathingRequest, faceTargetPathingLocation, pattacker, spavoidNodeArray, fradius
 void C009ce5b0::CombatProcedureAttackMelee_MoveToFaceTargetLocation(NiPoint3* arFaceTargetLocation)
 {
-    Act* actor2 = CombatProcedure_GetAttacker();
-    Targ* target = GetTarget_00996e00();
+    Act* actor2 = reinterpret_cast<Act*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
+    Targ* target = reinterpret_cast<Targ*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     Req request;
     PathingLocation location(*(const NiPoint3*)arFaceTargetLocation, (void*)actor2);
     if (location.IsValidLocation(actor2->FUN_008be1b0()) &&
@@ -4963,10 +4889,6 @@ void C009ce5b0::CombatProcedureAttackMelee_MoveToFaceTargetLocation(NiPoint3* ar
 }
 }  // namespace fnv_009ce5b0
 
-struct FUN_00996de0_ClassQ
-{
-    Actor* CombatProcedure_GetAttacker();
-};
 struct FUN_00980070_shellQ
 {
     unsigned int GetCurrentCombatStyle();
@@ -4985,7 +4907,7 @@ unsigned char FUN_009cde10_shell::CombatProcedureAttackMelee_OutsideAttackRange(
     float m_fPackageValue;
     unsigned char bResult = 0;
 
-    pTarget3 = ((FUN_00996de0_ClassQ*)this)->CombatProcedure_GetAttacker();
+    pTarget3 = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     bFlag = ((CombatNode_combatprocedureattackmelee*)(*(FUN_00980070_shellQ**)((char*)this + 4))->GetCurrentCombatStyle())->GetByteAtOffset8C() >= 100;
     m_fPackageValue = 0.0f;
     if (afDistance >= afReach + m_fPackageValue)

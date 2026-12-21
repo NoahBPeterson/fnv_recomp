@@ -1,0 +1,47 @@
+"""Win32 melee targeting: compile the real procedure bodies against observed actor inputs."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import subprocess
+
+from build_x64 import ROOT, find_msvc
+from link_x64 import is_native_image
+from test_pass_pool import section
+
+
+def run():
+    cl, env = find_msvc('x86')
+    ai = 'src/fallout/ai/'
+    melee = ai + 'combat/combatprocedureattackmelee.cpp'
+    engine = 'src/gamebryo2.2/corelibs/'
+    renderer = engine + 'nimain/nirenderer.cpp'
+    bodies = [
+        section(engine + 'nimain/nipoint3.cpp', 'const NiPoint3 NiPoint3::ZERO{};', end=';'),
+        section(renderer, 'inline NiPoint3 NiPoint3::operator+('),
+        section(renderer, 'inline NiPoint3 NiPoint3::operator-('),
+        section(engine + 'niparticle/nipsysturbulencefieldmodifier.cpp', 'inline float NiPoint3::SqrLength() const'),
+        section(ai + 'actor.cpp', 'bool ::Actor::IsMoving_004938e0('),
+        section(ai + 'combatcontroller.cpp', 'Actor* CombatController::GetAttacker('),
+        section(ai + 'combatcontroller.cpp', 'CombatActor* CombatController::CombatController_GetTarget('),
+        section(ai + 'actor.cpp', 'Actor* CombatProcedure::GetAttacker('),
+        section(ai + 'combat/combatprocedure.cpp', 'Actor* CombatProcedure::GetTarget('),
+        section(melee, 'float CombatProcedureAttackMelee::GetFacingTargetDistance('),
+        section(melee, 'bool CombatProcedureAttackMelee::IsTargetMovingAway('),
+    ]
+    with TemporaryDirectory(prefix='combat-melee-') as folder:
+        out = Path(folder)
+        (out / 'melee_bodies.inl').write_text('\n'.join(bodies), encoding='latin1')
+        exe = out / 'melee.exe'
+        for opt in ('/Od', '/O2'):
+            subprocess.run([cl, '/nologo', '/MT', '/EHsc', '/std:c++17', '/FIintrin.h', opt,
+                            '/I' + str(out), '/I' + str(ROOT / 'include'),
+                            str(ROOT / 'tools/x64/combat_melee_smoke.cpp'), '/Fe' + str(exe),
+                            '/link', '/INCREMENTAL:NO', '/MACHINE:X86'],
+                           cwd=out, env=env, check=True)
+            if not is_native_image(exe, 'x86'):
+                raise RuntimeError('Expected a Win32 test image')
+            subprocess.run([exe], cwd=out, env=env, check=True, timeout=15)
+            print(f'Win32 {opt}: melee roles, cache, projected distance and boundary passed')
+
+
+if __name__ == '__main__':
+    run()

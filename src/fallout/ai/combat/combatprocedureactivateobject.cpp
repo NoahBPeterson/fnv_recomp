@@ -122,10 +122,6 @@ class S_REFR
     bool Activate(Actor* apActionRef, bool abIdFlag, void* apObjecttoGet, int count);
 };
 
-struct CombatProcedureActorAccess
-{
-    Actor* GetActor();
-};
 
 // Checks the target and actor idle state, updates status, activates the target reference, and may evaluate weapon scores.
 // @fnv 0x009ca760
@@ -139,7 +135,7 @@ void CombatProcedureActivateObject::Update_009ca760()
         this->CombatProcedure_SetFailed("Targeted reference is NULL for some reason");
         return;
     }
-    Actor* actor = ((CombatProcedureActorAccess*)this)->GetActor();
+    Actor* actor = GetAttacker();
     S_Idle* idle = (S_Idle*)actor->GetAnimData();
     if (((S_BaseProcess*)actor->GetProcess())->GetProcessLevel() == 0 && idle != 0)
     {

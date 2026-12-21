@@ -303,8 +303,6 @@ struct FUN_009cbb70_shell
     float fTime;
     float fTimeCur;
     TESObjectWEAP* pWeapon;
-    FUN_009cbb70_actor* CombatProcedure_GetAttacker();
-    FUN_009cbb70_actor* GetTarget_00996e00();
     void CombatProcedure_SetFailed(const char* apReason);
     void CombatProcedureAttackLow_Update();
 };
@@ -315,8 +313,8 @@ struct FUN_009cbb70_shell
 // pdb locals: eweaponType, ptarget, pcombatState, fhitPercent, pattacker, pweaponItem, spdata, pammo, iammoUsed, iammoCount
 void FUN_009cbb70_shell::CombatProcedureAttackLow_Update()
 {
-    FUN_009cbb70_actor* kActor = CombatProcedure_GetAttacker();
-    FUN_009cbb70_actor* pTarget = GetTarget_00996e00();
+    FUN_009cbb70_actor* kActor = reinterpret_cast<FUN_009cbb70_actor*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
+    FUN_009cbb70_actor* pTarget = reinterpret_cast<FUN_009cbb70_actor*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     auto* pState2 = reinterpret_cast<FUN_0099a2d0_state*>(pController->GetCombatState());
     if (!pTarget || pTarget->TESObjectREFR_GetSpace() != kActor->TESObjectREFR_GetSpace())
     {

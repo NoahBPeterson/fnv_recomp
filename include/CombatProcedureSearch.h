@@ -44,8 +44,6 @@ public:
     void ClearRefIfMatches(TESObjectREFR* apRef, TESBoundObject* apObject,
                           int aiCount, bool abActivatedScriptOnly);
     void RevertAndResolveRef(BGSLoadFormBuffer* apLoadGameBuffer);
-    Actor* CombatProcedure_GetAttacker();
-    void* GetTarget_00996e00();
     void CombatProcedure_SetFailed(const char*);
     void SetMoveMode_00996e20(int);
     void ClearMoveMode();

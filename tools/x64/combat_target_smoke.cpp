@@ -8,6 +8,7 @@
 #include "ActorCombatGroup.h"
 #include "Actor.h"
 #include "CombatController.h"
+#include "CombatProcedure.h"
 #include "BaseProcess.h"
 #include <cstdio>
 #include <cstdlib>
@@ -86,6 +87,12 @@ static void CheckCombatCache()
     // Keep all four reads distinguishable, including the adjacent actor slots.
     CHECK(!controller->GetCombatGroup() && !controller->GetCombatState());
     CHECK(!controller->GetAttacker() && !controller->CombatController_GetTarget());
+    static_assert(offsetof(CombatProcedure, pCombatController) == 4 && sizeof(CombatProcedure) == 0x10,
+                  "Win32 procedure layout");
+    alignas(CombatProcedure) unsigned char procedureBytes[sizeof(CombatProcedure)]{};
+    auto* procedure = reinterpret_cast<CombatProcedure*>(procedureBytes);
+    procedure->pCombatController = controller;
+    CHECK(!procedure->GetAttacker() && !procedure->GetTarget());
     CHECK(!CombatController_IsSearching(controller));
     controller->combat = reinterpret_cast<CombatState*>(&process);
     controller->m_pkAttacker = c.actor();
@@ -121,6 +128,10 @@ static void CheckCombatCache()
     CHECK(controller->GetCombatState() == reinterpret_cast<CombatState*>(&process));
     CHECK(controller->GetAttacker() == c.actor());
     CHECK(controller->CombatController_GetTarget() == reinterpret_cast<CombatActor*>(a.actor()));
+    CHECK(procedure->GetAttacker() == c.actor() && procedure->GetTarget() == a.actor());
+    controller->pTarget = b.actor();
+    CHECK(procedure->GetTarget() == b.actor() && procedure->GetAttacker() == c.actor());
+    controller->pTarget = a.actor();
     CHECK(controller->GetCombatGroup()->CombatGroup_IsSearching());
     actor->UpdateCombatData();
     auto* t = actor->pCurrentCombatTargetArray;

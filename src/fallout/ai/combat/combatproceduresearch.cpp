@@ -148,7 +148,7 @@ struct FUN_009d8d20_Class
 // pdb locals: pcombatGroup, pattacker
 void __thiscall CombatProcedureSearch::UpdateEngageTarget()
 {
-    Actor* pattacker = CombatProcedure_GetAttacker();
+    Actor* pattacker = GetAttacker();
     ActorCombatGroup* pcombatGroup = pCombatController->GetCombatGroup();
     if (pcombatGroup && ((FUN_009d8d20_Class*)pcombatGroup)->GetFieldEC() == (int)pattacker)
         ((FUN_009d8d00_shell*)pcombatGroup)->SetFieldEC(0);
@@ -296,7 +296,7 @@ struct Output
 void CombatProcedureSearch::PrintDebugInfo(Output* apDebugText, int aeLocation, int aeJustify)
 {
     using namespace SearchDiagnostics;
-    Reference* actor = reinterpret_cast<Reference*>(CombatProcedure_GetAttacker());
+    Reference* actor = reinterpret_cast<Reference*>(GetAttacker());
     auto* context = reinterpret_cast<SearchDiagnostics::Context*>(pCombatController->GetCombatGroup());
     switch (eState)
     {
@@ -602,8 +602,8 @@ void CombatProcedureSearch::UpdateSearchState()
     void* pUnk7;
     ContextSub* pContext;
 
-    pActor2 = static_cast<ActorSub*>(this->CombatProcedure_GetAttacker());
-    pUnk7 = this->GetTarget_00996e00();
+    pActor2 = static_cast<ActorSub*>(this->GetAttacker());
+    pUnk7 = this->GetTarget();
     hasTarget_2 = pActor2->FUN_00931850();
     auto* group = pCombatController->GetCombatGroup();
     pContext = reinterpret_cast<ContextSub*>(group);

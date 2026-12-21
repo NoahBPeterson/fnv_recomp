@@ -248,7 +248,7 @@ void CombatProcedureUseCombatItem::UpdateCombatItemUse()
     UCICombatState* pState2;
     UCIAmmo* pAmmo;
 
-    pActor2 = CombatProcedure_GetAttacker();
+    pActor2 = reinterpret_cast<UCIActor*>(GetAttacker());
     pState2 = reinterpret_cast<UCICombatState*>(pCombatController->GetCombatState());
     if (!pActor2->FUN_008d8520()->FUN_0045cd60())
     {

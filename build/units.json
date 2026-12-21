@@ -33464,7 +33464,7 @@
     },
     {
      "address": "0x00996de0",
-     "symbol": "?CombatProcedure_GetAttacker@FUN_00996de0_Class@@QAEIXZ",
+     "symbol": "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ",
      "size": 22
     },
     {
@@ -37682,7 +37682,6 @@
     "?GetField548@PickController@fnv_00895110@@QAEMXZ": "0x0088b0f0",
     "?GetField54@S_005f64f0_Obj@@QAEHXZ": "0x006a1b60",
     "?GetField90Float@Package@ActorPackageUpdate@@QAEMXZ": "0x006ca4e0",
-    "?GetFieldBC@TESAmmoInitCalls@@QAEIXZ": "0x0097ae90",
     "?GetFieldBC@TESAmmoInitCalls@fnv_0099e840@@QAEPAVActor@@XZ": "0x0097ae90",
     "?GetFieldBC@TESAmmoInitCalls@fnv_009a93a0@@QAEIXZ": "0x0097ae90",
     "?GetFieldDC@Obj885@fnv_00899cb0@@QAEMXZ": "0x00885d70",
@@ -39427,7 +39426,9 @@
     "?FillMemberArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z": "0x00986b00",
     "?FillTargetArray@ActorCombatGroup@@QAEXAAV?$BSSimpleArray@PAVActor@@$0EAA@@@@Z": "0x00986760",
     "?UpdateCombatData@Actor@@QAEXXZ": "0x008c1470",
-    "?GetCombatController@Actor@@UAEPAVCombatController@@XZ": "0x008a02d0"
+    "?GetCombatController@Actor@@UAEPAVCombatController@@XZ": "0x008a02d0",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90"
    },
    "eh_tails": [
     {
@@ -48386,7 +48387,7 @@
     },
     {
      "address": "0x00996e00",
-     "symbol": "?GetTarget_00996e00@CombatProcedure@@QAEPAXXZ",
+     "symbol": "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ",
      "size": 22
     },
     {
@@ -48476,7 +48477,8 @@
     "?ResetCombatState@CombatController@@QAEXXZ": "0x00981660",
     "?SaveData@BGSSaveFormBuffer@@QAEXPAXHH@Z": "0x00865e50",
     "___security_cookie": "0x011c16bc",
-    "__ehhandler$?CombatProcedure_CreateProcedure@@YAPAVCombatProcedure@@H@Z": "0x00f19f7f"
+    "__ehhandler$?CombatProcedure_CreateProcedure@@YAPAVCombatProcedure@@H@Z": "0x00f19f7f",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -48607,7 +48609,6 @@
     "?CombatState_PreActivateReference@S_Tile@@QAEXH@Z": "0x0099a780",
     "?CombatProcedure_SetFailed@CombatProcedureActivateObject@@QAEXPBD@Z": "0x009caac0",
     "?GetActionAtIndex@S_Tile@@QAEPAXH@Z": "0x0097cfc0",
-    "?GetActor@CombatProcedureActorAccess@@QAEPAVActor@@XZ": "0x00996de0",
     "?Animation_GetSpecialIdleForm@S_Idle@@QAEPAVS_FileEntry@@XZ": "0x008da3d0",
     "?GetFormID@TESForm@@QAEIXZ": "0x0084e3a0",
     "?GetFullName@TESObjectREFR@@QAEPBDXZ": "0x0055d520",
@@ -48638,7 +48639,8 @@
     "$SG10201": "0x01090968",
     "$SG10203": "0x01090958",
     "$SG10205": "0x01090940",
-    "$SG10209": "0x0109090c"
+    "$SG10209": "0x0109090c",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0"
    }
   },
   {
@@ -48739,7 +48741,6 @@
     "??0LocalPoint@@QAE@XZ": "0x006815c0",
     "??0NiPoint3@@QAE@XZ": "0x006815c0",
     "??_7FUN_009caee0@fnv_009caee0@@6B@": "0x010909bc",
-    "?ActorGet@Procedure@@QAEPAXXZ": "0x00996de0",
     "?Arc@@YAEPAXPAVTESObjectREFR@@PAUItem@@VLocalPoint@@33PAEPAV3@M@Z": "0x009a7670",
     "?ComputeTrajectory@fnv_009cb6e0@@YA?AVNiPoint3@@PAVActor@@PAXHPAVPathingRequest@@M_N@Z": "0x009a8bf0",
     "?DAT_010909bc@@3HA": "0x010909bc",
@@ -48769,10 +48770,6 @@
     "?CombatTimer_IsSet@Modifier@@QAE_NXZ": "0x0097fa50",
     "?FUN_00981970@Sub04@fnv_009cafe0@@QAE_NXZ": "0x00981970",
     "?CombatDialogueManager_StartDialogue@GlobalObj@fnv_009cafe0@@QAEXPAXHHH@Z": "0x00983970",
-    "?CombatProcedure_GetAttacker@CombatProcedureShell@fnv_009cb6e0@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@Package@fnv_009cafe0@@QAEPAUActorObj@2@XZ": "0x00996de0",
-    "?GetTarget_00996e00@CombatProcedureShell@fnv_009cb6e0@@QAEPAXXZ": "0x00996e00",
-    "?GetTarget_00996e00@Package@fnv_009cafe0@@QAEPAUActorObj@2@XZ": "0x00996e00",
     "?ClearLookAtTarget_00996ea0@Package@fnv_009cafe0@@QAEXXZ": "0x00996ea0",
     "?FUN_009a5eb0@FUN_009a5eb0_shell@@QAEXPAVBGSSaveFormBuffer@@@Z": "0x009a5eb0",
     "?CombatUtilities_CheckProjectileArc@fnv_009cafe0@@YAEPAUActorObj@1@0PAUMidObj@1@PAXPAEPAVNiPoint3@@M@Z": "0x009a7580",
@@ -48817,7 +48814,6 @@
     "?SetState@Helper_caae0@@QAEXXZ": "0x009caae0",
     "?SetTarget@B9CB380Process@@QAEXPAVB9CB380Form@@@Z": "0x00442a80",
     "?Sound@Item@@QAEPAXXZ": "0x004fd3c0",
-    "?TargetGet@Procedure@@QAEPAVTESObjectREFR@@XZ": "0x00996e00",
     "?TryAttack@ActorObj@fnv_009cafe0@@QAE_NH@Z": "0x008935f0",
     "?Validate@Procedure@@QAE_NPAXPAVLocalPoint@@M@Z": "0x009cb380",
     "?g_kB9CB380Setting@@3VSetting@@A": "0x011cf8ec",
@@ -48837,7 +48833,9 @@
     "$SG12087": "0x01090a68",
     "$SG12097": "0x01090a38",
     "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
-    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90"
+    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -48913,8 +48911,6 @@
     "?Actor_ShouldUseAmmo@FUN_009cbb70_actor@@QAE_NPAVTESObjectWEAP@@@Z": "0x008a8dd0",
     "?FUN_0097ac90@FUN_0099a2d0_state@@QAEMH@Z": "0x0097ac90",
     "?FUN_0097c150@FUN_0099a2d0_state@@QAEPAVTESObjectWEAP@@H@Z": "0x0097c150",
-    "?CombatProcedure_GetAttacker@FUN_009cbb70_shell@@QAEPAUFUN_009cbb70_actor@@XZ": "0x00996de0",
-    "?GetTarget_00996e00@FUN_009cbb70_shell@@QAEPAUFUN_009cbb70_actor@@XZ": "0x00996e00",
     "?HitData_InitializeHitData@@YAXPAVAnimIdle@@PAUFUN_009cbb70_actor@@1M@Z": "0x009b5720",
     "?SetVirtualTable_009ca6c0@FUN_009ca6c0_shell@@QAEXXZ": "0x009ca6c0",
     "?CombatProcedure_SetFailed@FUN_009cbb70_shell@@QAEXPBD@Z": "0x009caac0",
@@ -48939,7 +48935,9 @@
     "___security_cookie": "0x011c16bc",
     "__ehhandler$?CombatProcedureAttackLow_Update@FUN_009cbb70_shell@@QAEXXZ": "0x00f1b533",
     "__ftol2_sse": "0x00ec62c0",
-    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150"
+    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -49191,12 +49189,12 @@
     },
     {
      "address": "0x009cfd20",
-     "symbol": "?GetModifierValue@FUN_009cfd20_shell@@QAEMXZ",
+     "symbol": "?GetFacingTargetDistance@CombatProcedureAttackMelee@@QAEMXZ",
      "size": 70
     },
     {
      "address": "0x009cfd70",
-     "symbol": "?IsTargetOutOfRange@CombatProcStub@@QAE_NXZ",
+     "symbol": "?IsTargetMovingAway@CombatProcedureAttackMelee@@QAE_NXZ",
      "size": 285
     },
     {
@@ -49279,7 +49277,6 @@
     "?GetByteAtOffset8C@FUN_005524b0_classQ@@QAEDXZ": "0x005524b0",
     "?GetByteAtOffsetAD@FUN_009cf400_shell@@QAEEXZ": "0x009cf400",
     "?GetFullName@xActorM@@QAEPBDXZ": "0x0055d520",
-    "?GetModifierValue@FUN_009cfd20_shell@@QAEMXZ": "0x009cfd20",
     "?GetProcess@Actor98@@QAEPAUProcess98@@XZ": "0x008d8520",
     "?GetProcessM@MeleeActor@@QAEPAUProcessM@@XZ": "0x008d8520",
     "?GetSection@AnimIdle@fnv_009cd3d0@@QAEHXZ": "0x00825c00",
@@ -49292,7 +49289,6 @@
     "?IsAlive@CombatActor@@QAE_NXZ": "0x004938e0",
     "?IsReady@MeleeActor@@QAE_NXZ": "0x00894d60",
     "?IsReady@xActorM@@QAE_NXZ": "0x004938e0",
-    "?IsTargetOutOfRange@CombatProcStub@@QAE_NXZ": "0x009cfd70",
     "?IsWithinThreshold@FUN_009cefd0_shell@@QAEDMMM@Z": "0x009cefd0",
     "?PrintDebugInfo@MeleeDebugProcedure@@QAEXPAUMeleeDebugOutput@@HH@Z": "0x009cf700",
     "?Reset@FUN_009cff10_shell@@QAEPAU1@XZ": "0x009cff10",
@@ -49562,46 +49558,10 @@
     "?FUN_00981970@CombatCtrl@@QAE_NXZ": "0x00981970",
     "?FUN_00981970@Obj04@@QAE_NXZ": "0x00981970",
     "?CombatDialogueManager_StartDialogue@GlobalObj@@QAEXPAXHHH@Z": "0x00983970",
-    "?CombatProcedure_GetAttacker@C009ce5b0@fnv_009ce5b0@@QAEPAUAct@2@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@C150@@QAEPAUActorMeleeCalls@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@CPAM9cc240@@QAEPAUAct9cc240@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@CombatAttackHelper@@QAEPAXXZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@CombatProcedure_shell@@QAEPAUActorMeleeCalls@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_00996de0_Class@@QAEIXZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_00996de0_ClassQ@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cc4d0_shell@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cce70_shell@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cced0_cls@fnv_009cced0@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009ce560_shell@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cf090_Class@@QAEPAUActorMeleeCalls@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cfc00_shell@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cfc60_shell@fnv_009cfc60@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cfd20_shell@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@MeleeDebugProcedure@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@MeleeProcedure@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@ProcX@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@Procedure@CombatReaction@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@This@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@ZMelee@@QAEPAUZActor@@XZ": "0x00996de0",
-    "?GetTarget_00996e00@C009ce5b0@fnv_009ce5b0@@QAEPAUTarg@2@XZ": "0x00996e00",
-    "?GetTarget_00996e00@C150@@QAEPAUActorMeleeCalls@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@CPAM9cc240@@QAEPAUTgt9cc240@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@CombatAttackHelper@@QAEPAUCombatAttackVT@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@CombatProcedure_shell@@QAEPAVActor@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@FUN_00996e00_shell@@QAEPAXXZ": "0x00996e00",
-    "?GetTarget_00996e00@FUN_009cced0_cls@fnv_009cced0@@QAEPAXXZ": "0x00996e00",
-    "?GetTarget_00996e00@FUN_009cde10_shell@@QAEPAUActorMeleeCalls@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@FUN_009cf090_Class@@QAEPAUActorMeleeCalls@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@FUN_009cfd20_shell@@QAEPAVActor@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@Procedure98@@QAEPAVActor@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@Procedure@CombatReaction@@QAEPAVActor@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@This@@QAEPAUActorMeleeCalls@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@ZMelee@@QAEPAUZActor@@XZ": "0x00996e00",
     "?SetMoveMode_00996e20@CombatAttackHelper@@QAEXH@Z": "0x00996e20",
     "?SetMoveMode_00996e20@FUN_009ce190_shell@@QAEXH@Z": "0x00996e20",
     "?ClearLookAtTarget_00996ea0@CPAM9cc240@@QAEXXZ": "0x00996ea0",
     "?FUN_009a5eb0@FUN_009a5eb0_shell@fnv_009d0690@@QAEXPAVBGSSaveFormBuffer@@@Z": "0x009a5eb0",
-    "?CombatUtilities_GetDistanceBetweenFacingActors@@YAMPAVActor@@0H@Z": "0x009a64d0",
     "?CombatUtilities_GetAttackerTargetExtentSum@@YAMPAUActorMeleeCalls@@PAVActor@@@Z": "0x009a6770",
     "?CombatUtilities_GetAttackerTargetExtentSum@@YAMPAUZActor@@0@Z": "0x009a6770",
     "?CombatUtilities_ComputeFaceTargetDistance@fnv_009ce5b0@@YAMPAUAct@1@PAUTarg@1@M@Z": "0x009a6830",
@@ -49663,10 +49623,6 @@
     "?FinishM@MeleeProc@@QAEXXZ": "0x009cf570",
     "?Float@Setting@@QAEPAMXZ": "0x00403e20",
     "?Get825c00@CombatProc9cd430@@QAEHXZ": "0x00825c00",
-    "?GetActor@CombatProc9cd430@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetActor@CombatProcStub@@QAEPAVActor@@XZ": "0x00996e00",
-    "?GetActor@xMelee@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetActorM@MeleeProc@@QAEPAVActor@@XZ": "0x00996de0",
     "?CombatUtilities_GetWeaponReach@@YAMPAVActor@@H@Z": "0x009a69c0",
     "?GetActorScale@Actor@@SAMXZ": "0x00435dd0",
     "?GetActorStateFlags@Actor@@QAEIXZ": "0x008846e0",
@@ -49682,10 +49638,8 @@
     "?GetByteAtOffset9B@CombatNode_combatprocedureattackmelee@@QAECXZ": "0x006a9560",
     "?GetByteAtOffsetAD@Obj_9cf@@QAEDXZ": "0x009cf400",
     "?GetControllerSequence@AnimDataM@@QAEPAUAnimSequence@@H@Z": "0x00491040",
-    "?GetDistance@xMelee@@QAEMXZ": "0x009cfd20",
     "?GetE0@Obj@@QAENXZ": "0x00644660",
     "?GetElapsedTime@CombatTargetTimestamp@@QAEMXZ": "0x00435e00",
-    "?GetF1@CombatProc9cd430@@QAEMXZ": "0x009cfd20",
     "?GetF2@CombatProc9cd430@@QAEMXZ": "0x009ce560",
     "?GetFatiguePercentage@Actor@@QAEMXZ": "0x00893530",
     "?GetFatigueRatio@Actor@@QAEMXZ": "0x00893530",
@@ -49705,28 +49659,16 @@
     "?GetModifierKey@Controller9cd430@@QAE_NXZ": "0x00981900",
     "?GetModifierKey@Obj04@@QAE_NXZ": "0x00981900",
     "?GetModifierKey@State150@@QAE_NXZ": "0x00981900",
-    "?GetModifierValue@C150@@QAEMXZ": "0x009cfd20",
-    "?GetModifierValue@CPAM9cc240@@QAEMXZ": "0x009cfd20",
-    "?GetModifierValue@FUN_009cde10_shell@@QAEMXZ": "0x009cfd20",
-    "?GetModifierValue@Procedure@CombatReaction@@QAEMXZ": "0x009cfd20",
-    "?GetModifierValue@This@@QAEMXZ": "0x009cfd20",
-    "?GetModifierValue@ZMelee@@QAEMXZ": "0x009cfd20",
     "?GetPos@Position9CF@@QAEABVNiPoint3@@XZ": "0x00460140",
     "?GetProcess@Actor@@QAEPAVBaseProcess@@XZ": "0x008d8520",
-    "?GetRange@CombatProcStub@@QAEMXZ": "0x009cfd20",
     "?GetSection@AnimIdle@@QAEHXZ": "0x00825c00",
     "?GetSection@FUN_009cde10_shell@@QAEHXZ": "0x00825c00",
     "?GetSection@xMelee@@QAEHXZ": "0x00825c00",
     "?GetSlotValue@AnimData@@QAEHH@Z": "0x0070f490",
     "?GetSlotValue@AnimDataV@@QAEHXZ": "0x0070f490",
-    "?GetSpeaker@Dialogue9CF@@QAEPAVActor@@XZ": "0x00996de0",
     "?GetState@AnimSequence@@QAEHXZ": "0x008041a0",
     "?GetState@xMelee@@QAEHXZ": "0x0044edb0",
-    "?GetTarget@CombatProc9cd430@@QAEPAXXZ": "0x00996e00",
-    "?GetTarget@CombatProcStub@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetTarget@xMelee@@QAEPAVActor@@XZ": "0x00996e00",
     "?CombatUtilities_GetTargetFiringLocation@@YAPAUP12_9cc240@@PAU1@PAUTgt9cc240@@H@Z": "0x009a8600",
-    "?GetTargetM@MeleeProc@@QAEPAUMeleeTarget@@XZ": "0x00996e00",
     "?GetUnk7d@Obj641@@QAECXZ": "0x00798420",
     "?GetUnka4@Mid3@@QAEMXZ": "0x00812870",
     "?GetValue@TimerObj@@QAEMH@Z": "0x004bcdb0",
@@ -49741,15 +49683,12 @@
     "?CombatUtilities_IsTargetWithinStrikeAngle@@YA_NPAUActorMeleeCalls@@0H@Z": "0x009a6ae0",
     "?CombatUtilities_IsTargetWithinStrikeAngle@@YA_NPAUZActor@@0H@Z": "0x009a6ae0",
     "?CombatUtilities_IsTargetWithinStrikeAngle@@YA_NPAVActor@@PAXH@Z": "0x009a6ae0",
-    "?IsTargetOutOfRange@FUN_009cf660_shell@@QAEEXZ": "0x009cfd70",
-    "?IsTargetOutOfRange@ZMelee@@QAE_NXZ": "0x009cfd70",
     "?IsWithinThreshold@CombatProcedure_shell@@QAEEMMH@Z": "0x009cefd0",
     "?IsWithinThreshold@ProcX@@QAE_NMMH@Z": "0x009cefd0",
     "?IsWithinThreshold@S009cefd0@@QAE_NMMH@Z": "0x009cefd0",
     "?IsWithinThreshold@This@@QAE_NMMH@Z": "0x009cefd0",
     "?IsWithinThreshold@ZMelee@@QAE_NMMH@Z": "0x009cefd0",
     "?Length@LocalPoint3Ext@@QBEMXZ": "0x00589850",
-    "?Length@NiPoint3@@QAEMXZ": "0x004a7290",
     "?LoadGame@CombatProcedure@@UAEXPAVBGSLoadFormBuffer@@@Z": "0x00996ef0",
     "?LoadGame@CombatTargetTimestamp@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x009a5ff0",
     "?LoadGame@FUN_009a5e_timer@fnv_009d0790@@QAEXPAVBGSLoadFormBuffer@@@Z": "0x009a5f20",
@@ -49779,7 +49718,6 @@
     "?Strike@xMelee@@QAEXXZ": "0x009ce190",
     "?Test9cefd0@CombatProc9cd430@@QAE_NMMH@Z": "0x009cefd0",
     "?Test9cf030@CombatProc9cd430@@QAE_NMMH@Z": "0x009cf030",
-    "?Test9cfd70@CombatProc9cd430@@QAE_NXZ": "0x009cfd70",
     "?TryAttack@ActorMeleeCalls@@QAE_NH@Z": "0x008935f0",
     "?CombatProcedureAttackMelee_CheckForwardPowerAttack@ZMelee@@QAEXMM@Z": "0x009cf090",
     "?TryMove@xMelee@@QAE_NMMH@Z": "0x009cf030",
@@ -49800,7 +49738,6 @@
     "?g_011f24e4@@3VGlobalObject_0045d260@@A": "0x011f24e4",
     "?g_d100@@3NA": "0x01017a40",
     "?g_kTalkDistance9CF@@3VSetting@@A": "0x011cf968",
-    "?kPt3Zero@@3VNiPoint3@@A": "0x011f426c",
     "?originalRuntimeFloatSetting592@@3VSetting@@A": "0x011cf258",
     "?originalRuntimeFloatSetting593@@3VSetting@@A": "0x011ceb98",
     "?originalRuntimeFloatSetting594@@3VSetting@@A": "0x011cf84c",
@@ -49850,7 +49787,14 @@
     "?CombatMovementRestrictions_Update@FUN_009d0610_shell@fnv_009d0610@@QAEXPAVCombatController@@@Z": "0x009d0610",
     "?UpdateDirection@State057@@QAEHPAVActor@@I@Z": "0x009cff90",
     "?Start@TimeoutTimer@@QAEXM@Z": "0x008d7f40",
-    "?CheckTimer@TimeoutTimer@@QBE_NXZ": "0x008d7f80"
+    "?CheckTimer@TimeoutTimer@@QBE_NXZ": "0x008d7f80",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00",
+    "?GetFacingTargetDistance@CombatProcedureAttackMelee@@QAEMXZ": "0x009cfd20",
+    "?IsTargetMovingAway@CombatProcedureAttackMelee@@QAE_NXZ": "0x009cfd70",
+    "?SqrLength@NiPoint3@@QBEMXZ": "0x004a7290",
+    "?ZERO@NiPoint3@@2V1@B": "0x011f426c",
+    "?CombatUtilities_GetDistanceBetweenFacingActors@@YAMPAVActor@@0_N@Z": "0x009a64d0"
    }
   },
   {
@@ -49948,12 +49892,6 @@
    ],
    "symbols": {
     "?FUN_008d7f80@RangedTimer@@QAE_NXZ": "0x008d7f80",
-    "?CombatProcedure_GetAttacker@FUN_009d1de0_cls@@QAEPAUActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009d1de0_cls@@QAEPAVActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@RAttack@@QAEPAURActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@RangedDebug@@QAEPAURangedActor@@XZ": "0x00996de0",
-    "?GetTarget_00996e00@RAttack@@QAEPAURActor@@XZ": "0x00996e00",
-    "?GetTarget_00996e00@RangedDebug@@QAEPAXXZ": "0x00996e00",
     "?Fail@RAttack@@QAEXPBD@Z": "0x009caac0",
     "?GetProcess@D1C30Actor@@QAEPAVD1C30Process@@XZ": "0x008d8520",
     "?GetTrajectory@CombatThing@@QAE?AUFUN_009d1d30_Vec3@@I@Z": "0x009d1c90",
@@ -50025,8 +49963,6 @@
     "?GetFloatAtOffset50@RTuning@@QBEMXZ": "0x009d1b30",
     "?GetOrFallback@Target2@@QAEHPAVActor@@@Z": "0x00525a90",
     "?GetProcess@Actor@@QAEPAVBaseProcess@@XZ": "0x008d8520",
-    "?GetRangedActor@@YIPAVActor@@PAVCombatProcedureAttackRanged@@@Z": "0x00996de0",
-    "?GetRangedTarget@@YIPAVActor@@PAVCombatProcedureAttackRanged@@@Z": "0x00996e00",
     "?GetTarget@RWeapon@@QAEMXZ": "0x009d1b10",
     "?GetTarget@Target@@QAEMXZ": "0x009d1b10",
     "?GetTimeoutTimerElapsed@@YIMPAVTimeoutTimer@@@Z": "0x00435e00",
@@ -50114,7 +50050,9 @@
     "$SG9888": "0x01090f44",
     "?GetCombatGroup@CombatController@@QAEPAVActorCombatGroup@@XZ": "0x004fb070",
     "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
-    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90"
+    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -50197,7 +50135,6 @@
    ],
    "symbols": {
     "?DebugText@CombatProcedureBeInCover@@QAEXPAUIDebugText@@W4DEBUGTEXT_LOCATION@@W4DEBUGTEXT_JUSTIFY@@@Z": "0x009d3470",
-    "?CombatProcedure_GetAttacker@FUN_00996de0_Class@@QAEPAVActor@@XZ": "0x00996de0",
     "?GetRandomFloat@FUN_009d3310_shell@@QAEMXZ": "0x009d3310",
     "?GetRandomFloatInRange@FUN_009d32e0_shell@@QAEMXZ": "0x009d32e0",
     "?GetRandomValue@CoverStyle@@QAEMXZ": "0x009d3340",
@@ -50236,7 +50173,6 @@
     "?CombatTimer_IsSet@Timer@CombatProcedureBeInCover@@QAE_NXZ": "0x0097fa50",
     "?GetCurrentCombatStyle@CoverManager@@QAEPAVTESCombatStyle@@XZ": "0x00980070",
     "?GetCurrentCombatStyle@FUN_00980070_shell@@QAEIXZ": "0x00980070",
-    "?CombatProcedure_GetAttacker@CombatProcedureEngageTarget@@QAEPAVActor@@XZ": "0x00996de0",
     "?SetMoveMode_00996e20@CombatProcedureEngageTarget@@QAEXH@Z": "0x00996e20",
     "?ClearMoveMode@CombatProcedureEngageTarget@@QAEXXZ": "0x00996e40",
     "?CombatController_GetAttackerCanSneak@CoverManager@@QAE_NXZ": "0x00998a30",
@@ -50255,7 +50191,6 @@
     "?GetOutOfCoverWaitTime@@YIMPAVTESCombatStyle@@@Z": "0x009d3310",
     "?GetRandomValue@TESCombatStyle@@QAEMXZ": "0x009d3340",
     "?GetStamp@CoverState@@QAE?AUCoverStamp@@XZ": "0x0097fb40",
-    "?GetTarget@CombatProcedureEngageTarget@@QAEPAVActor@@XZ": "0x00996e00",
     "?GetValue@CoverClock@@QAEMXZ": "0x006b9130",
     "?GetValue@Timer@CombatProcedureBeInCover@@QAEMXZ": "0x006b9130",
     "?GetWorld@CoverActor@@QAEPAXXZ": "0x00575d70",
@@ -50324,7 +50259,9 @@
     "$SG9998": "0x010911fc",
     "?GetCombatGroup@CombatController@@QAEPAVActorCombatGroup@@XZ": "0x004fb070",
     "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
-    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90"
+    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -50469,8 +50406,6 @@
     "?FUN_008d6f30@Actor@@QAEPAVLookTarget@@XZ": "0x008d6f30",
     "?FUN_008d8520@Actor@@QAEPAVBaseProcess@@XZ": "0x008d8520",
     "?CombatLocation_GetPoint@Query@Engage@@QAEPAXXZ": "0x0097b940",
-    "?CombatProcedure_GetAttacker@Procedure@Engage@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetTarget_00996e00@Procedure@Engage@@QAEPAVActor@@XZ": "0x00996e00",
     "?SetMoveMode_00996e20@Procedure@Engage@@QAEXH@Z": "0x00996e20",
     "?CombatState_FindOptimalLocation@Controller@Engage@@QAE_NMMMMPAUQuery@2@_N@Z": "0x0099e840",
     "?CombatState_CheckMovement_009a02a0@Controller@Engage@@QAE_NABUVec4@@_N1@Z": "0x009a02a0",
@@ -50478,8 +50413,6 @@
     "?Fail@EngageProc@fnv_009d3b80@@QAEXPBD@Z": "0x009caac0",
     "?CombatState_FindBestDodgeLocation@CombatCtrlObj@fnv_009d3b80@@QAE_NPAUSearchRequest@2@HHMM@Z": "0x0099e190",
     "?FindNavPos@fnv_009d3b80@@YA_NHHPAVNiPoint3@@0@Z": "0x006d6f80",
-    "?GetActor@CombatProcedureEngageTarget@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetActor@EngageProc@fnv_009d3b80@@QAEPAVActor@@XZ": "0x00996de0",
     "?GetAvoidPos@CombatCtrlObj@fnv_009d3b80@@QAE_NPAVNiPoint3@@@Z": "0x0099abc0",
     "?GetContainingCell@Location@fnv_009d3b80@@QAEPAXXZ": "0x0084e3a0",
     "?GetCoords@Location@fnv_009d3b80@@QAEXPAH0@Z": "0x00527990",
@@ -50490,9 +50423,7 @@
     "?GetGroup@CombatOwner@fnv_009d3b80@@QAEPAXXZ": "0x007031c0",
     "?GetLastSeen@CombatCtrlObj@fnv_009d3b80@@QAE?AUStamp@2@XZ": "0x0097fb00",
     "?GetPos@Location@fnv_009d3b80@@QAEPAVNiPoint3@@XZ": "0x006815c0",
-    "?GetRef@Engage@fnv_009d5410@@QAEPAVActor@@XZ": "0x00996e00",
     "?GetResult@SearchRequest@fnv_009d3b80@@QAEPAXXZ": "0x0097b940",
-    "?GetTarget@EngageProc@fnv_009d3b80@@QAEPAVActor@@XZ": "0x00996e00",
     "?HasTarget@CombatOwner@fnv_009d3b80@@QAE_NXZ": "0x009a0240",
     "?InitializeForCell@Location@fnv_009d3b80@@QAEXPAX@Z": "0x0041fd00",
     "?IsAimingWeapon@EngageProc@fnv_009d3b80@@QAE_NXZ": "0x009d4f50",
@@ -50567,7 +50498,9 @@
     "$SG9896": "0x010915c8",
     "$SG9899": "0x01091590",
     "$SG9900": "0x01091558",
-    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150"
+    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -50658,8 +50591,6 @@
     "?PathingRequest_SetNoDestination@PathingRequestFlee@@QAEXXZ": "0x008df000",
     "?CombatDialogueManager_StartDialogue@EvadeManager@@QAEXPAUEvadeContext@@HHH@Z": "0x00983970",
     "?CombatGroup_CreateMovementAvoidNodeArray@EvadeMovement@@QAEHPAUEvadeActor@@PAVNiPoint3@@MHH@Z": "0x009892a0",
-    "?CombatProcedure_GetAttacker@EvadeProcedure@@QAEPAUEvadeActor@@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@FUN_009cc4d0_shell@@QAEPAVActor@@XZ": "0x00996de0",
     "?SetMoveMode_00996e20@EvadeProcedure@@QAEXH@Z": "0x00996e20",
     "?ClearMoveMode@CombatProcedureEngageTarget@@QAEXXZ": "0x00996e40",
     "?CombatState_BoostConfidence@EvadeController@@QAEXH@Z": "0x009a1280",
@@ -50681,7 +50612,8 @@
     "___security_cookie": "0x011c16bc",
     "__ehhandler$?UpdateFleeState@EvadeProcedure@@QAEXXZ": "0x00f1b736",
     "?GetCombatGroup@CombatController@@QAEPAVActorCombatGroup@@XZ": "0x004fb070",
-    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150"
+    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0"
    }
   },
   {
@@ -50914,13 +50846,10 @@
     "?ClearTargetRef@MoveHolder@@QAEXPAUTESObjectREFR@@@Z": "0x009d8480",
     "?DestroyIfFlagged@CombatProcedureMove@@QAEPAXI@Z": "0x009d6b70",
     "?Actor_GetCurrentPathingRequest@MoveContext@fnv_009d8ad0@@QAEPAXXZ": "0x008b3820",
-    "?CombatProcedure_GetAttacker@ProcedureController@fnv_009d8ad0@@QAEPAUMoveContext@2@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@ProcedureValue@@QAEPAUTargetActor@@XZ": "0x00996de0",
     "?Fail@CombatProcedureEngageTarget@@QAEXPBD@Z": "0x009caac0",
     "?Fail@MoveProcedure@@QAEXPBD@Z": "0x009caac0",
     "?IsFlagSet@FUN_009d7bd0_shell@@QAE_NI@Z": "0x009d7bd0",
     "?PrintDebugInfo@MoveDebug@@QAEXPAUDebugDisplay@@HH@Z": "0x009d8520",
-    "?Target@MoveProcedure@@QAEPAUMoveRef@@XZ": "0x00996e00",
     "?UpdateCombatMovement@FUN_009d6c00_shell@@QAEXXZ": "0x009d6c00",
     "?CreatePath@Procedure052@@QAE_NPAUOutput052@@@Z": "0x009d7d00",
     "?UpdateOutput@ProcedureValue@@QAEXPAUOutputValue@@@Z": "0x009d82e0",
@@ -50960,7 +50889,6 @@
     "??_R0?AVTESForm@@@8": "0x01183028",
     "??_R0?AVTESObjectREFR@@@8": "0x011841cc",
     "?Active@MoveManager@@QAE_NXZ": "0x0097ee90",
-    "?Actor@CombatProcedureMove@@QAEPAUMoveRef@@XZ": "0x00996de0",
     "?Allowed@MoveManager@@QAE_NI@Z": "0x009d7bd0",
     "?AppendNode@Avoid052@@QAEXABVPathingAvoidNode@@@Z": "0x00905450",
     "?Assign@Output052@@QAEXPAUAvoid052@@@Z": "0x006dadb0",
@@ -51035,8 +50963,6 @@
     "?CombatGroup_CreateMovementAvoidNodeArray@ResultValue@@QAEPAXPAX@Z": "0x009892a0",
     "?CombatGroup_CreateFlankingAvoidNodeArray@ResultValue@@QAEPAXXZ": "0x00989490",
     "?FUN_0098ddd0@LocationMember052@@QAEXPAVNiPoint3@@@Z": "0x0098ddd0",
-    "?CombatProcedure_GetAttacker@CombatProcedureEngageTarget@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetTarget_00996e00@CombatProcedureEngageTarget@@QAEPAVActor@@XZ": "0x00996e00",
     "?SetMoveMode_00996e20@CombatProcedureEngageTarget@@QAEXH@Z": "0x00996e20",
     "?ClearMoveMode@CombatProcedureEngageTarget@@QAEXXZ": "0x00996e40",
     "?BuildCoveredMoveRequest@Holder052@@QAEXPAUSpecialRequest052@@@Z": "0x0099d310",
@@ -51100,7 +51026,6 @@
     "?Status@MoveRef@@QAEPAXXZ": "0x00931850",
     "?Stop@MoveRef@@QAEXXZ": "0x008b3ab0",
     "?StopMoving@Actor@@QAEXXZ": "0x008b3ab0",
-    "?Target@CombatProcedureMove@@QAEPAUMoveRef@@XZ": "0x00996e00",
     "?Time@MoveStamp@@QAEMXZ": "0x006a7f50",
     "?Time@MoveTimer@@QAEMXZ": "0x006a7f50",
     "?Update@MoveManager@@QAEXXZ": "0x009a0680",
@@ -51143,7 +51068,9 @@
     "$SG9829": "0x0109090c",
     "$SG9834": "0x01091ca4",
     "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
-    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90"
+    "?GetAttacker@CombatController@@QAEPAVActor@@XZ": "0x0097ae90",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -51233,8 +51160,6 @@
     "?ClearRefIfMatches@FUN_009d9fa0_shell@@QAEXPAUTESObjectREFR@@PAUTESBoundObject@@H_N@Z": "0x009d9fa0",
     "?Destroy@FUN_009d8c10_shell@@QAEPAXI@Z": "0x009d8c10",
     "?FadeIn_008bcd20@ActorSub@@QAEXXZ": "0x008bcd20",
-    "?CombatProcedure_GetAttacker@Search@SearchDiagnostics@@QAEPAUReference@2@XZ": "0x00996de0",
-    "?CombatProcedure_GetAttacker@SearchProcedure@@QAEPAUActorSub@@XZ": "0x00996de0",
     "?GetAvoidRadius@FUN_009da570_shell@@QBEMXZ": "0x009da570",
     "?GetValue@FUN_009da550_cls@@QAEPAUFUN_009da550_val@@PAU2@@Z": "0x009da550",
     "?PrintDebugInfo@Search@SearchDiagnostics@@QAEXPAUOutput@2@HH@Z": "0x009d9fd0",
@@ -51350,8 +51275,6 @@
     "?CombatGroup_InvestigatedSearchDoor@ContextSub@@QAEXPAX@Z": "0x0098c6e0",
     "?CombatGroup_FailedToInvestigateSearchDoor@ContextSub@@QAEXPAX@Z": "0x0098c710",
     "?CombatGroup_ReserveSearchDoor@ContextSub@@QAEXPAX@Z": "0x0098c750",
-    "?CombatProcedure_GetAttacker@CombatProcedureSearch@@QAEPAVActor@@XZ": "0x00996de0",
-    "?GetTarget_00996e00@CombatProcedureSearch@@QAEPAXXZ": "0x00996e00",
     "?SetMoveMode_00996e20@CombatProcedureSearch@@QAEXH@Z": "0x00996e20",
     "?ClearMoveMode@CombatProcedureSearch@@QAEXXZ": "0x00996e40",
     "?CombatState_CheckMovement_009a02a0@TileSub@@QAE_NPAULocation16@@HH@Z": "0x009a02a0",
@@ -51433,7 +51356,9 @@
     "$SG14569": "0x01091df8",
     "?GetCombatGroup@CombatController@@QAEPAVActorCombatGroup@@XZ": "0x004fb070",
     "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
-    "?CombatGroup_IsSearching@ActorCombatGroup@@QAE_NXZ": "0x0097ef30"
+    "?CombatGroup_IsSearching@ActorCombatGroup@@QAE_NXZ": "0x0097ef30",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0",
+    "?GetTarget@CombatProcedure@@QAEPAVActor@@XZ": "0x00996e00"
    }
   },
   {
@@ -51501,7 +51426,6 @@
     "?GetAnimAction_008a7570@Actor@@QAEHXZ": "0x008a7570",
     "?FUN_008d8520@Actor@@QAEPAVBaseProcess@@XZ": "0x008d8520",
     "?IsFleeing_00981990@CombatController@@QAE_NXZ": "0x00981990",
-    "?GetCombatProcedureActor@@YIPAVActor@@PAVCombatProcedure@@@Z": "0x00996de0",
     "?LoadGame@CombatProcedure@@UAEXPAVBGSLoadFormBuffer@@@Z": "0x00996ef0",
     "?ReadFormIdentifier@BGSLoadGameBuffer@@QAEIXZ": "0x008648a0",
     "?ReadTypedData@BGSLoadFormBuffer@@QAEXPAXI@Z": "0x00864980",
@@ -51511,7 +51435,8 @@
     "?SetCombatProcedureState@@YIXPAVCombatProcedure@@@Z": "0x009caae0",
     "?DeterminePowerAttackDeltas@CombatController@@QAEXXZ": "0x0097ff60",
     "?_ref_004839c0@@YAPAVTESForm@@I@Z": "0x004839c0",
-    "___RTDynamicCast": "0x00ec43fb"
+    "___RTDynamicCast": "0x00ec43fb",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0"
    }
   },
   {
@@ -51585,7 +51510,6 @@
     "?GetHavokWorldObjectCountInSceneGraph_0084e3a0@TESForm@@QAEIXZ": "0x0084e3a0",
     "?FUN_008d8520@UCIActor@@QAEPAUUCICombatProcess@@XZ": "0x008d8520",
     "?FindSpecialIdletoPlay@UCICombatProcess@@QAEXPAUUCIActor@@PAVTESBoundObject@@H@Z": "0x008ff0b0",
-    "?CombatProcedure_GetAttacker@CombatProcedureUseCombatItem@@QAEPAUUCIActor@@XZ": "0x00996de0",
     "?CombatState_UsedCombatItem@UCICombatState@@QAEXPAVTESBoundObject@@@Z": "0x0099a840",
     "?HasIdleForm@UCIAmmo@@QAE_NH@Z": "0x00498d30",
     "?LoadGame@CombatProcedure@@UAEXPAVBGSLoadFormBuffer@@@Z": "0x00996ef0",
@@ -51599,7 +51523,8 @@
     "$SG4140": "0x01092190",
     "$SG3925": "0x01020fc8",
     "$SG3927": "0x010921dc",
-    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150"
+    "?GetCombatState@CombatController@@QAEPAVCombatState@@XZ": "0x00586150",
+    "?GetAttacker@CombatProcedure@@QAEPAVActor@@XZ": "0x00996de0"
    }
   },
   {
@@ -54012,7 +53937,6 @@
     "?GetCurrentCombatStyle@Actor@@QAEPAVTESObjectWEAP@@XZ": "0x00980070",
     "?CombatController_CombatPlanContainsAction@CombatPlan@@QAE_NH@Z": "0x00981940",
     "?FUN_009a4250@Mgr@@QAEPAUHolder@@PAVActor@@@Z": "0x009a4250",
-    "?CombatUtilities_GetDistanceBetweenFacingActors@@YAMPAVActor@@0H@Z": "0x009a64d0",
     "?CombatUtilities_GetAttackerTargetExtentSum@@YAMPAVActor@@0@Z": "0x009a6770",
     "?CombatUtilities_GetAttackerTargetExtentSum@@YAMPAVActor@@H@Z": "0x009a6770",
     "?CombatUtilities_ComputeFaceTargetDistance@@YAMPAVActor@@0M@Z": "0x009a6830",
@@ -54129,7 +54053,8 @@
     "?AddTempDebugObject@TES@@QAEXPAVNiAVObject@@M@Z": "0x00458e20",
     "?CreateOctahedron@@YAPAVNiTriShape@@MPBVNiColorA@@_N@Z": "0x004b29b0",
     "?NiAVObject_SetTranslate@NiAVObject@@QAEXABVNiPoint3@@@Z": "0x00440460",
-    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990"
+    "?ComputeMagnitude@NiPoint3@@QBEMXZ": "0x00457990",
+    "?CombatUtilities_GetDistanceBetweenFacingActors@@YAMPAVActor@@0_N@Z": "0x009a64d0"
    }
   },
   {
@@ -129093,7 +129018,6 @@
     "?FUN_008d6f30@Object@CastTargets@@QAEPAXXZ": "0x008d6f30",
     "?FUN_008d8520@ExplosionActor@fnv_00818310@@QAEPAVExplosionProcess@2@XZ": "0x008d8520",
     "?FUN_009185e0@P142Ref@@QAEPAUP142Caster@@XZ": "0x009185e0",
-    "?CombatUtilities_GetDistanceBetweenFacingActors@@YAMPAVActor@@0H@Z": "0x009a64d0",
     "?CombatUtilities_GetDistanceBetweenFacingActors@CastTargets@@YAMPAUObject@1@0_N@Z": "0x009a64d0",
     "?CombatUtilities_GetAngleToProjectedTarget@@YA?AUAimPoint@@U1@PAVTESObjectREFR@@MMH@Z": "0x009a87f0",
     "?FUN_009b0bd0@EffectDistance@@QBEMXZ": "0x009b0bd0",
@@ -129214,7 +129138,8 @@
     "__real@7f7fffff": "0x01016970",
     "?UnitizeGetLength@NiPoint3@@QAEMXZ": "0x00457910",
     "?NiAVObject_SetScale@NiAVObject@@QAEXM@Z": "0x00440490",
-    "?UNIT_Y@NiPoint3@@2V1@B": "0x011a9478"
+    "?UNIT_Y@NiPoint3@@2V1@B": "0x011a9478",
+    "?CombatUtilities_GetDistanceBetweenFacingActors@@YAMPAVActor@@0_N@Z": "0x009a64d0"
    }
   },
   {

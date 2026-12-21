@@ -55,7 +55,7 @@ public:
 void CombatProcedureEngageTarget::Unk0c()
 {
     ResetCombatState();
-    GetActor()->StopMoving();
+    GetAttacker()->StopMoving();
     ((CombatProcedure*)this)->RunProcedure();
 }
 
@@ -255,8 +255,6 @@ struct Procedure
     int unk34, unk38, unk3c;
     Vec4 point, target;
     Timer time;
-    Actor* CombatProcedure_GetAttacker();
-    Actor* GetTarget_00996e00();
     void SetMoveMode_00996e20(int);
     bool CheckAndApply(bool);
 };
@@ -271,8 +269,8 @@ bool Procedure::CheckAndApply(bool abOutsideAbsoluteRange)
     active = true;
     if (DAT_011a5b70)
     {
-        Actor* actor = CombatProcedure_GetAttacker();
-        Actor* targetActor3 = GetTarget_00996e00();
+        Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+        Actor* targetActor3 = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
         RequestA request;
         actor->PathToLocation(&request, static_cast<const Actor*>(targetActor3)->GetPos(), actor->FUN_008d6f30(),
                               actor->TESObjectREFR_GetWorldSpace(DAT_0101e57c), false);
@@ -289,8 +287,8 @@ bool Procedure::CheckAndApply(bool abOutsideAbsoluteRange)
     }
     else
     {
-        Actor* actor2 = CombatProcedure_GetAttacker();
-        Actor* targetActor2 = GetTarget_00996e00();
+        Actor* actor2 = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+        Actor* targetActor2 = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
         Query query2;
         auto* controller5 = reinterpret_cast<Controller*>(context->GetCombatState());
         if (!controller5->CombatState_FindOptimalLocation(range, height, range * DAT_01011588, angle, &query2, true))
@@ -370,7 +368,6 @@ struct Engage
     int unk34, unk38, unk3c, unk40, unk44, unk48, unk4c;
     WorldLocation target;
     Timer timer60;
-    Actor* GetRef();
     void PrintDebugInfo(Output* apDebugText, int aeLocation, int aeJustify);
 };
 // Prints state-specific debug text for the engage state, plus a timer-based message when timer60 has elapsed less than 5 seconds.
@@ -380,7 +377,7 @@ struct Engage
 // pdb locals: ptarget, targetWorldLoc
 void Engage::PrintDebugInfo(Output* apDebugText, int aeLocation, int aeJustify)
 {
-    Actor* actor = GetRef();
+    Actor* actor = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     switch (state)
     {
     case 0:
@@ -823,8 +820,6 @@ class EngageProc
     Location m_lastTarget;
     Stamp m_stamp60;
 
-    Actor* GetActor();
-    Actor* GetTarget();
     void SetAvoid(NiPoint3* pos, bool b);
     void UpdatePlayerStatus(int mode);
     void StopMove();
@@ -840,8 +835,8 @@ class EngageProc
 // pdb locals: boutsideAbsoluteRange, targetLoc, ftempMinOptimalRange, ptarget, attackerWorldLoc, pcombatState, fsquaredDistance, targetWorldLoc, btooFar, btooClose, pattacker, ftempMaxOptimalRange, brangeChanged, request, fcutoff, dodgeLocation, fdistance, center, ptargetCell, ptargetWorld, newPoint, bcanDodge, fdodgeDistance, bisSneaking ...
 void EngageProc::UpdateEngagement()
 {
-    Actor* actorZ = GetActor();
-    Actor* target = GetTarget();
+    Actor* actorZ = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
+    Actor* target = reinterpret_cast<CombatProcedure*>(this)->GetTarget();
     auto* ctrlD = reinterpret_cast<CombatCtrlObj*>(reinterpret_cast<CombatController*>(m_pSharedOwner)->GetCombatState());
     if (target == 0)
     {

@@ -1,5 +1,6 @@
 #pragma once
 
+class Actor;
 class CombatController;
 class TESObjectREFR;
 class TESBoundObject;
@@ -65,7 +66,9 @@ public:
     void RunProcedure();
     void* DestroyIfFlagged(unsigned int flags);
     void SetVirtualTable_009ca6c0();
-    void* GetTarget_00996e00();
+    // Borrow the current actors through this procedure's controller.
+    Actor* GetAttacker();
+    Actor* GetTarget();
     void SetMoveMode_00996e20(int aiCombatMoveMode);
     void ClearMoveMode();
     void SetLookAtPoint(const NiPoint3& arLookAtPoint, unsigned char acPriority);

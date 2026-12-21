@@ -428,7 +428,7 @@ extern ModeValue DAT_011a5650[];
 // pdb locals: pcombatState, pignoreActor, pattacker
 void CombatProcedureMove::UpdateOutput(OutputValue* output)
 {
-    TargetActor* holder = reinterpret_cast<TargetActor*>(reinterpret_cast<CombatProcedureEngageTarget*>(this)->CombatProcedure_GetAttacker());
+    TargetActor* holder = reinterpret_cast<TargetActor*>(GetAttacker());
     auto* target = reinterpret_cast<Holder*>(pCombatController->GetCombatState());
     output->Assign(
         DAT_011f1958->FUN_00825c00(holder->vtable->get(holder, holder, DAT_01012054))->BuildAvoidanceNodes());
@@ -441,7 +441,7 @@ void CombatProcedureMove::UpdateOutput(OutputValue* output)
         break;
     case 0:
     case 1:
-        actor = reinterpret_cast<CombatProcedureEngageTarget*>(this)->GetTarget_00996e00();
+        actor = GetTarget();
         break;
     }
     if (DAT_011a5650[iLocation].enabled)
@@ -741,9 +741,9 @@ void CombatProcedureMove::Update_009d6ca0()
 {
     bool changed3;
     bool stop5;
-    MoveRef* actorsB = Actor();
+    MoveRef* actorsB = reinterpret_cast<MoveRef*>(GetAttacker());
     void* actorStatus5 = actorsB->Status();
-    MoveRef* other7 = Target();
+    MoveRef* other7 = reinterpret_cast<MoveRef*>(GetTarget());
     auto* manager2 = reinterpret_cast<MoveManager*>(pCombatController->GetCombatState());
     switch (eState)
     {
@@ -1236,8 +1236,8 @@ bool CombatProcedureMove::CreatePath(Output052* arspAvoidNodeArray)
     float request;
     bool d;
     float g;
-    ::Actor* a = reinterpret_cast<CombatProcedureEngageTarget*>(this)->CombatProcedure_GetAttacker();
-    void* c = reinterpret_cast<CombatProcedureEngageTarget*>(this)->GetTarget_00996e00();
+    ::Actor* a = GetAttacker();
+    void* c = GetTarget();
     auto* k = reinterpret_cast<Holder052*>(pCombatController->GetCombatState());
     int b = 3;
     NiPoint3 h = DAT_011f426c;
@@ -1546,7 +1546,7 @@ struct CommandTarget
 // src: XBOX_PDB 0x009d8ad0
 void CombatProcedureMove::InitLoadGame_009d8ad0(unsigned int apLoadGameBuffer)
 {
-    ::Actor* context = reinterpret_cast<CombatProcedureEngageTarget*>(this)->CombatProcedure_GetAttacker();
+    ::Actor* context = GetAttacker();
 
     reinterpret_cast<fnv_009d8ad0::CombatProcedureSlot16Base*>(this)->FUN_004534f0(apLoadGameBuffer);
 

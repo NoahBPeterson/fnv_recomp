@@ -16,8 +16,6 @@ float __fastcall GetTimeoutTimerElapsed(TimeoutTimer* timer);
 extern void* DAT_01090ed4;
 
 // Methods not yet declared by the shared class keep their original ECX/stack ABI.
-Actor* __fastcall GetRangedActor(CombatProcedureAttackRanged* self);
-Actor* __fastcall GetRangedTarget(CombatProcedureAttackRanged* self);
 void __fastcall ResetRangedTask(CombatProcedureAttackRanged* self);
 
 
@@ -91,7 +89,7 @@ void* __fastcall DeleteRangedProcedure(CombatProcedureAttackRanged* self, void*,
 void __fastcall RunRangedProcedure(CombatProcedureAttackRanged* self)
 {
     Actor* pattacker;
-    pattacker = GetRangedActor(self);
+    pattacker = self->GetAttacker();
     self->RunProcedure();
     ((FUN_009d0a10_shell*)self->pCombatController)->SetByteAt142(0);
     ResetRangedTask(self);
@@ -657,7 +655,7 @@ bool __fastcall RangedCanShoot(CombatProcedureAttackRanged* self)
     {
         return false;
     }
-    Actor* actor = GetRangedActor(self);
+    Actor* actor = self->GetAttacker();
     Target* target = ((Holder04*)self->pCombatController)->GetCurrentWeapon();
     float f2 = BSMAX_00404010(target->GetTarget(), DAT_0101e580) * DAT_01023128;
     float fX = f2;
@@ -1225,8 +1223,8 @@ struct RHitPoint : RPoint
 // pdb locals: pprojectile, fdistanceFraction, pcombatGroup, pexplosion, pweapon, firingLocation, ptarget, bprojectilePickHit, pcombatState, phitRef, phitActor, targetPoint, battack, bautomaticWeapon, eattack, ftargetingFOV, panim, cshotsToFire, hitPoint, pattacker, bburstFire, btooCloseToTarget, bcanAttack, buseIronSights ...
 void __fastcall UpdateRangedAttack(CombatProcedureAttackRanged* self)
 {
-    RActor* actor = (RActor*)GetRangedActor(self);
-    RActor* target = (RActor*)GetRangedTarget(self);
+    RActor* actor = (RActor*)self->GetAttacker();
+    RActor* target = (RActor*)self->GetTarget();
     auto* combat2 = reinterpret_cast<RState*>(self->pCombatController->GetCombatState());
     auto* allies8 = reinterpret_cast<RContext*>(self->pCombatController->GetCombatGroup());
     unsigned int attack20 = 255;
@@ -1448,7 +1446,7 @@ void __fastcall UpdateRangedAttack(CombatProcedureAttackRanged* self)
             if (hit16 && hit16->IsActor())
             {
                 hitActor9 = hit16;
-                if (hitActor9 == (RActor*)GetRangedTarget(self) || allies8->Friendly(hitActor9))
+                if (hitActor9 == (RActor*)self->GetTarget() || allies8->Friendly(hitActor9))
                     blockedShot = true;
             }
             if (!blockedShot)
@@ -2060,7 +2058,7 @@ float __cdecl FUN_00408840(float);
 struct RangedDisplayArgument { RangedDisplay* value; };
 void __fastcall PrintRangedDebugInfo(CombatProcedureAttackRanged* self, RangedDisplayArgument display, RangedIntArgument iX, RangedIntArgument iY)
 {
-    RangedActor* actor = (RangedActor*)GetRangedActor(self);
+    RangedActor* actor = (RangedActor*)self->GetAttacker();
     switch (self->eState)
     {
     case 0:
@@ -2070,7 +2068,7 @@ void __fastcall PrintRangedDebugInfo(CombatProcedureAttackRanged* self, RangedDi
         display.value->Print(iX.value, iY.value, "FIRING");
         if (self->FiringTimer.IsRunning())
             display.value->Print(iX.value, iY.value, "Firing Timer: %.02f/%.02f", GetTimeoutTimerElapsed(&self->FiringTimer), self->FiringTimer.CombatTimer_GetTargetTime());
-        if (GetRangedTarget(self))
+        if (self->GetTarget())
             display.value->Print(iX.value, iY.value, "Target location: %.02f, %.02f, %.02f", (*(RangedVec*)&self->TargetedPoint).x, (*(RangedVec*)&self->TargetedPoint).y, (*(RangedVec*)&self->TargetedPoint).z);
         if (!self->FireDelayTimer.Expired())
             display.value->Print(iX.value, iY.value, "Firing Delay Timer: %.02f/%.02f", GetTimeoutTimerElapsed(&self->FireDelayTimer), self->FireDelayTimer.CombatTimer_GetTargetTime());
@@ -2135,10 +2133,10 @@ FUN_009d1d30_Vec3 __fastcall GetRangedTrajectory(CombatProcedureAttackRanged* se
     FUN_009d1d30_Vec3 kResult3;
     Target2* pTarget;
 
-    pActor2 = GetRangedTarget(self);
+    pActor2 = self->GetTarget();
     if (!pActor2)
         return *(FUN_009d1d30_Vec3*)&DAT_011f426c;
     pTarget = ((Holder2*)self->pCombatController)->GetCurrentWeapon();
-    ComputeTrajectory(&kResult3, GetRangedActor(self), pActor2, auiArg.value, pTarget->GetOrFallback(GetRangedActor(self)), 0.0f, 0);
+    ComputeTrajectory(&kResult3, self->GetAttacker(), pActor2, auiArg.value, pTarget->GetOrFallback(self->GetAttacker()), 0.0f, 0);
     return kResult3;
 }

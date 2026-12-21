@@ -77,13 +77,11 @@ public:
     bool CombatProcedureAttackMelee_CheckDodge(int mask);
     void CombatProcedureAttackMelee_CheckResetMovementRestrictions();
     void CombatProcedureAttackMelee_StopMoving();
-    float GetModifierValue();
-    bool IsTargetOutOfRange();
+    float GetFacingTargetDistance();
+    bool IsTargetMovingAway();
     float CombatProcedureAttackMelee_GetMovingTargetVelocity();
     void StopIfSpeakerOutOfRange();
 
-    Actor* CombatProcedure_GetAttacker();
-    Actor* GetTarget_00996e00();
     void SetMoveMode_00996e20(int);
     void ClearLookAtTarget_00996ea0();
     void SetLookAtPoint(NiPoint3*, int);

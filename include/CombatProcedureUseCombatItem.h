@@ -27,7 +27,6 @@ public:
     void UpdateCombatItemUse();
     void PrintDebugInfo(CombatItemDebugOutput* apDebugText, unsigned int aeLocation, unsigned int aeJustify);
     void LoadGame_009dac80(BGSLoadFormBuffer* apLoadGameBuffer);
-    UCIActor* CombatProcedure_GetAttacker();
     void SetState();
 
     TESBoundObject* pItem;

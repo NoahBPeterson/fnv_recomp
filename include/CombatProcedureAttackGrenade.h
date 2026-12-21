@@ -41,8 +41,6 @@ public:
     void CombatProcedureAttackGrenade_SaveGame(BGSSaveFormBuffer* buffer);
     void CombatProcedureAttackGrenade_LoadGame(BGSLoadFormBuffer* buffer);
 
-    Actor* CombatProcedure_GetAttacker();
-    Actor* GetTarget_00996e00();
     void CombatProcedure_SetFailed(const char* message);
     void ClearLookAtTarget_00996ea0();
     void SetLookAtPoint(NiPoint3* point, int arg);

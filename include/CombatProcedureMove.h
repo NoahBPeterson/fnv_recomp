@@ -62,8 +62,6 @@ public:
     void UpdateOutput(OutputValue* output);
     bool CreatePath(Output052* arspAvoidNodeArray);
 
-    MoveRef* Actor();
-    MoveRef* Target();
     bool Begin();
     void Fail(const char*);
     void Clear();

@@ -114,6 +114,7 @@ inline NiPoint3 operator*(float scalar, const NiPoint3& point)
 #include "../../../include/Bound.h"
 #include "../../../include/Character.h"
 #include "../../../include/CombatController.h"
+#include "../../../include/CombatProcedure.h"
 #include "../../../include/CombatState.h"
 #include "../../../include/Creature.h"
 #include "../../../include/EffectSetting.h"
@@ -31809,24 +31810,12 @@ void FUN_0094c890_Class::CastSpellAtTarget_Thunk(::SpellItem* spell, MagicTarget
     reinterpret_cast<MagicCaster*>(this)->MagicCaster::CastSpellAtTarget(reinterpret_cast< ::SpellItem*>(spell), target, immediate);
 }
 
-struct TESAmmoInitCalls
-{
-    unsigned int GetFieldBC(void);
-};
-
-struct FUN_00996de0_Class
-{
-    int m_uiX;
-    TESAmmoInitCalls* m_p;
-    unsigned int CombatProcedure_GetAttacker();
-};
-
 // @fnv 0x00996de0
 // src: XBOX_PDB 0x00996de0
 // pdb: CombatProcedure::GetAttacker | CombatProcedure.obj | debug, upstream name already matches, high
-unsigned int __thiscall FUN_00996de0_Class::CombatProcedure_GetAttacker()
+Actor* CombatProcedure::GetAttacker()
 {
-    return m_p->GetFieldBC();
+    return pCombatController->GetAttacker();
 }
 
 struct FUN_005de0a0_shell

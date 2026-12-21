@@ -131,9 +131,9 @@ void __fastcall ResetActorMovement(Actor* actor)
 // @fnv 0x00996e00
 // src: XBOX_PDB 0x00996e00
 // pdb: CombatProcedure::GetTarget | CombatProcedure.obj | debug, call graph, medium
-void* __thiscall CombatProcedure::GetTarget_00996e00()
+Actor* CombatProcedure::GetTarget()
 {
-    return pCombatController->CombatController_GetTarget();
+    return reinterpret_cast<Actor*>(pCombatController->CombatController_GetTarget());
 }
 
 // @fnv 0x00996e20

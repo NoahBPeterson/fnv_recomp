@@ -12,7 +12,6 @@
 // Functions are listed by their @fnv annotations; compile flags inferred from the PC code.
 
 // Actor/state helpers use their original one-register calling convention.
-Actor* __fastcall GetCombatProcedureActor(CombatProcedure*);
 void __fastcall SetCombatProcedureState(CombatProcedure*);
 
 // @fnv 0x009da7a0
@@ -84,7 +83,7 @@ void CombatProcedureSwitchWeapon::UpdateWeaponDraw()
         SetCombatProcedureState(this);
         return;
     }
-    Actor* actor = GetCombatProcedureActor(this);
+    Actor* actor = GetAttacker();
     if (actor->GetAnimAction_008a7570() != -1)
         return;
     InvEntry* entry = reinterpret_cast<InvEntry*>(reinterpret_cast<BaseProcess*>(actor->FUN_008d8520())->GetActiveWeapon());

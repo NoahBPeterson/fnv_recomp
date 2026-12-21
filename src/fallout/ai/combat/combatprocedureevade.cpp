@@ -87,10 +87,6 @@ void* FUN_009d5b10_shell::DestroyIfFlagged(unsigned int flags)
     return this;
 }
 
-struct FUN_009cc4d0_shell
-{
-    Actor* CombatProcedure_GetAttacker();
-};
 struct FUN_009d5b60_shell : CombatProcedureEvade
 {
     void StopAndEngageTarget();
@@ -100,7 +96,7 @@ struct FUN_009d5b60_shell : CombatProcedureEvade
 // pdb: CombatProcedureEvade::Shutdown | CombatProcedureEvade.obj | retail, vtable slot, high
 void FUN_009d5b60_shell::StopAndEngageTarget()
 {
-    reinterpret_cast<FUN_009cc4d0_shell*>(this)->CombatProcedure_GetAttacker()->StopMoving();
+    GetAttacker()->StopMoving();
     reinterpret_cast<CombatProcedureEngageTarget*>(this)->ClearMoveMode();
 }
 
@@ -361,7 +357,6 @@ struct EvadeProcedure
     int unk00;
     EvadeContext* context;
     int unk08, unk0c, state, location;
-    EvadeActor* CombatProcedure_GetAttacker();
     void SetMoveMode_00996e20(int);
     void CombatProcedure_SetFailed(const char*);
     void SetState();
@@ -394,7 +389,7 @@ extern const char DAT_01091a08[], DAT_010919e8[], DAT_010919c8[];
 // pdb locals: pcombatState, pattacker, attackerLocation, fleeRequest, pavoidNodeArray, destination
 void EvadeProcedure::UpdateFleeState()
 {
-    EvadeActor* actor = CombatProcedure_GetAttacker();
+    EvadeActor* actor = reinterpret_cast<EvadeActor*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
     auto* controller = reinterpret_cast<CombatController*>(context);
     auto* pController = reinterpret_cast<EvadeController*>(controller->GetCombatState());
     switch (state)

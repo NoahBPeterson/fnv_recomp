@@ -545,8 +545,6 @@ struct CombatProcedureShell
     int unk2C;
     bool b30;
 
-    Actor* CombatProcedure_GetAttacker();
-    void* GetTarget_00996e00();
     NiPoint3 CombatProcedureAttackGrenade_CalculateTargetedPoint();
 };
 
@@ -556,21 +554,21 @@ struct CombatProcedureShell
 // pdb locals: pprojectile, fprojectileSpeed, pweapon, targetPoint
 NiPoint3 CombatProcedureShell::CombatProcedureAttackGrenade_CalculateTargetedPoint()
 {
-    if (!b14 && !GetTarget_00996e00())
+    if (!b14 && !reinterpret_cast<CombatProcedure*>(this)->GetTarget())
     {
         return NiPoint3_ZERO;
     }
     TESObjectREFR* ref = unk04->GetCurrentWeapon();
-    PathingRequest* req = ref->GetOrFallback(CombatProcedure_GetAttacker());
+    PathingRequest* req = ref->GetOrFallback(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
     float dist = req->GetFloatAtOffset68() * (b30 ? *originalRuntimeFloatSetting375.Float() : 1.0f);
     NiPoint3 point;
     if (!b14)
     {
-        point = ComputeTrajectory(CombatProcedure_GetAttacker(), GetTarget_00996e00(), 0, req, dist, b30);
+        point = ComputeTrajectory(reinterpret_cast<CombatProcedure*>(this)->GetAttacker(), reinterpret_cast<CombatProcedure*>(this)->GetTarget(), 0, req, dist, b30);
     }
     else
     {
-        point = TESObjectREFR_ForwardCall_009a8d80(CombatProcedure_GetAttacker(), &pt18, 0, req, dist, b30);
+        point = TESObjectREFR_ForwardCall_009a8d80(reinterpret_cast<CombatProcedure*>(this)->GetAttacker(), &pt18, 0, req, dist, b30);
     }
     return point;
 }
@@ -602,8 +600,6 @@ struct Procedure
     LocalPoint origin;
     LocalPoint destination;
     unsigned char category;
-    void* ActorGet();
-    TESObjectREFR* TargetGet();
     bool Validate(void*, LocalPoint*, float);
     void Reset();
     bool CombatProcedureAttackGrenade_GetTargetedPoint(LocalPoint* arTargetedPoint, LocalPoint* arReleasePoint);
@@ -621,9 +617,9 @@ float Distance(Item*, LocalPoint, LocalPoint, unsigned char, float);
 bool Procedure::CombatProcedureAttackGrenade_GetTargetedPoint(LocalPoint* arTargetedPoint, LocalPoint* arReleasePoint)
 {
     void* i;
-    i = ActorGet();
+    i = reinterpret_cast<CombatProcedure*>(this)->GetAttacker();
     TESObjectREFR* targetVal;
-    targetVal = TargetGet();
+    targetVal = reinterpret_cast<TESObjectREFR*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     Manager* sound;
     sound = owner->ManagerGet();
     Item* z;
@@ -642,7 +638,7 @@ bool Procedure::CombatProcedureAttackGrenade_GetTargetedPoint(LocalPoint* arTarg
     }
     else
     {
-        if (Direct(ActorGet(), TargetGet(), sound->Select(i), arReleasePoint, &category, &destination, scaleValue))
+        if (Direct(reinterpret_cast<CombatProcedure*>(this)->GetAttacker(), reinterpret_cast<TESObjectREFR*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget()), sound->Select(i), arReleasePoint, &category, &destination, scaleValue))
         {
             *arTargetedPoint = destination;
             ptr = true;
@@ -1139,8 +1135,6 @@ struct Package
     unsigned char m_32;
     unsigned char m_33;
     Member34 m_34;
-    ActorObj* CombatProcedure_GetAttacker();
-    ActorObj* GetTarget_00996e00();
     void CombatProcedure_SetFailed(const char* msg);
     void ClearLookAtTarget_00996ea0();
     void SetLookAtPoint(NiPoint3* p, int a);
@@ -1155,9 +1149,9 @@ struct Package
 void Package::UpdateWeaponFire()
 {
     ActorObj* actor2;
-    actor2 = CombatProcedure_GetAttacker();
+    actor2 = reinterpret_cast<ActorObj*>(reinterpret_cast<CombatProcedure*>(this)->GetAttacker());
     ActorObj* i;
-    i = GetTarget_00996e00();
+    i = reinterpret_cast<ActorObj*>(reinterpret_cast<CombatProcedure*>(this)->GetTarget());
     auto* n = reinterpret_cast<Obj586*>(reinterpret_cast<CombatController*>(m_04)->GetCombatState());
     Obj703* s;
     s = m_04->GetCurrentWeapon();

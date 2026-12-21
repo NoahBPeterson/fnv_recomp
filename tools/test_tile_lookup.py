@@ -46,6 +46,8 @@ def combat_target_bodies(out):
         section('src/fallout/ai/combatcontroller.cpp', 'Actor* CombatController::GetAttacker('),
         section('src/fallout/ai/combatcontroller.cpp', 'CombatActor* CombatController::CombatController_GetTarget('),
         section('src/fallout/ai/combatcontroller.cpp', 'bool __fastcall CombatController_IsSearching('),
+        section('src/fallout/ai/actor.cpp', 'Actor* CombatProcedure::GetAttacker('),
+        section('src/fallout/ai/combat/combatprocedure.cpp', 'Actor* CombatProcedure::GetTarget('),
         section('src/fallout/ai/actor.cpp', 'CombatController* Actor::GetCombatController('),
         section('src/fallout/ai/actor.cpp', 'void Actor::UpdateCombatData('),
     ]

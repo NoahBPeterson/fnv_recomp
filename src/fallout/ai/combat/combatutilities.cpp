@@ -4,6 +4,7 @@
 #include "../../../../include/NiNode.h"
 #include "../../../../include/TESObjectREFR.h"
 #include "../../../../include/Actor.h"
+#include "../../../../include/CombatDistance.h"
 #include "../../../../include/BGSProjectile.h"
 #include "../../../../include/PlayerCharacter.h"
 #include "../../../../include/NiPoint3.h"
@@ -379,7 +380,6 @@ struct ContNode;
 ContNode* __fastcall FUN_00717e50(void* p);
 unsigned int __fastcall FUN_0044ddc0(TESObjectREFR* ref);
 
-float __cdecl CombatUtilities_GetDistanceBetweenFacingActors(Actor* apAttacker, Actor* apTarget, int abMeleeCombat);
 bool CombatUtilities_IsTargetWithinStrikeAngle(Actor* apAttacker, Actor* apTarget, float* afDelta);
 
 extern int DAT_011e0e80;
@@ -395,7 +395,7 @@ extern Actor* g_thePlayer;
 Actor* CombatUtilities_GetFacingTarget(Actor* apAttacker, float afRadius)
 {
     Actor* target7 = apAttacker->GetCombatController() ? (Actor*)((AlchemyItem*)apAttacker->GetCombatController())->CombatController_GetTarget() : 0;
-    if (target7 && CombatUtilities_IsTargetWithinStrikeAngle(apAttacker, target7, 0) && CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, target7, 1) <= afRadius)
+    if (target7 && CombatUtilities_IsTargetWithinStrikeAngle(apAttacker, target7, 0) && CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, target7, true) <= afRadius)
     {
         return target7;
     }
@@ -424,7 +424,7 @@ Actor* CombatUtilities_GetFacingTarget(Actor* apAttacker, float afRadius)
             continue;
         }
         if (cand7 && cand7 != apAttacker && (!cand7->HasHealth(false) || apAttacker == g_thePlayer) && cand7->GetNiNode() &&
-            CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, cand7, 0) <= afRadius)
+            CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, cand7, false) <= afRadius)
         {
             float _dist = DAT_01016970;
             bool aOk = CombatUtilities_IsTargetWithinStrikeAngle(apAttacker, cand7, &_dist);
@@ -445,7 +445,7 @@ Actor* CombatUtilities_GetFacingTarget(Actor* apAttacker, float afRadius)
                     Actor* follower = *nodeB->FUN_006815c0();
                     if (follower && !follower->FUN_00931850() && follower != apAttacker &&
                         (!cand7->HasHealth(false) || apAttacker == g_thePlayer) && follower->GetNiNode() &&
-                        CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, follower, 0) <= afRadius)
+                        CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, follower, false) <= afRadius)
                     {
                         float followerDist3 = DAT_01016970;
                         bool followerOk3 = CombatUtilities_IsTargetWithinStrikeAngle(apAttacker, follower, &followerDist3);
@@ -463,7 +463,7 @@ Actor* CombatUtilities_GetFacingTarget(Actor* apAttacker, float afRadius)
 
     if (apAttacker != g_thePlayer)
     {
-        float playerDist2 = CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, g_thePlayer, 0);
+        float playerDist2 = CombatUtilities_GetDistanceBetweenFacingActors(apAttacker, g_thePlayer, false);
         float playerLosTmp = DAT_01016970;
         bool playerOk4 = CombatUtilities_IsTargetWithinStrikeAngle(apAttacker, g_thePlayer, &playerLosTmp);
         if (playerDist2 <= afRadius && playerOk4 && playerLosTmp <= bestDist3)

@@ -122,7 +122,7 @@ void CombatProcedureBeInCover::UpdateCombatProcedure(Projectile* apProjectile)
             ->FUN_008d7f40(GetCoverWaitTime((TESCombatStyle*)((FUN_00980070_shell*)(int)pCombatController)->GetCurrentCombatStyle()));
         break;
     case 2:
-        ((CombatProcedureEngageTarget*)this)->CombatProcedure_GetAttacker()->StopMoving();
+        GetAttacker()->StopMoving();
         RunProcedure();
         eState = COVER_STATE_FIRING_OUT_OF_COVER;
         ((FUN_008d7f40_shell*)&FiringOutOfCoverTimer)
@@ -616,8 +616,8 @@ void CombatProcedureBeInCover::UpdateCoverState()
         ((CombatProcedureEngageTarget*)this)->Fail("Cover Location no longer exists");
         return;
     }
-    CoverActor* actor_ = (CoverActor*)((CombatProcedureEngageTarget*)this)->CombatProcedure_GetAttacker();
-    CoverActor* targetTmp = (CoverActor*)((CombatProcedureEngageTarget*)this)->GetTarget();
+    CoverActor* actor_ = (CoverActor*)GetAttacker();
+    CoverActor* targetTmp = (CoverActor*)GetTarget();
     auto* combat7 = reinterpret_cast<CoverState*>(pCombatController->GetCombatState());
     auto* group7 = reinterpret_cast<CoverGroup*>(pCombatController->GetCombatGroup());
     bool evaluatedA = false;
