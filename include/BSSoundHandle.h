@@ -4,7 +4,7 @@ class NiAVObject;
 class NiPoint3;
 
 // Bethesda's sound handle: 12 bytes (Xbox debug PDB Fallout_Release_Beta.pdb; RTTI names it as a template argument).
-// Declarations only: a unit whose original inlines a body defines it out of class.
+// Units can provide their own lifetime bodies; the ID read is shared.
 // pdb: class BSSoundHandle, size 0xc, 3 members
 class BSSoundHandle
 {
@@ -56,7 +56,7 @@ public:
     void SetAttenuationCurve(unsigned short aiPt1, unsigned short aiPt2, unsigned short aiPt3, unsigned short aiPt4, unsigned short aiPt5);
     void SetReverbAttenuation(unsigned short aiReverbAtt);
     bool SetOrientation(float afX, float afY, float afZ);
-    unsigned int GetID() const;
+    unsigned int GetID() const { return iSoundID; }
     void SetObjectToFollow(NiAVObject* pkObject);
     void Seek(unsigned int aiMilliseconds);
     void SetFollowsListener(bool abFollowsListener);

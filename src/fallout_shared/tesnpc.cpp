@@ -1005,8 +1005,8 @@ void TESNPC::UpdateModel3D(TESObjectREFR* apRef, bool armor, bool weapon, bool u
             if ((!equipment.pBodyModel || !equipment.pBodyModel->HasBipedModel(iBipedObject, false, 0)) &&
                 !apRef->TESObjectREFR_WearingObject(pItemObject))
             {
-                if (equipment.pArmorItem->Modelloader_GetReferencedThis())
-                    equipment.pExtraData = equipment.pArmorItem->Modelloader_GetReferencedThis()->GetItem();
+                if (equipment.pArmorItem->GetExtraObjectList())
+                    equipment.pExtraData = equipment.pArmorItem->GetExtraObjectList()->GetItem();
                 else
                     equipment.pExtraData = 0;
                 if (iBipedObject == 2)
@@ -1034,9 +1034,9 @@ void TESNPC::UpdateModel3D(TESObjectREFR* apRef, bool armor, bool weapon, bool u
             if (!apRef->TESObjectREFR_WearingObject(pArmorItem->FUN_0044ddc0()))
             {
                 ExtraDataList* pExtraData = 0;
-                if (pArmorItem->Modelloader_GetReferencedThis())
+                if (pArmorItem->GetExtraObjectList())
                 {
-                    pExtraData = pArmorItem->Modelloader_GetReferencedThis()->GetItem();
+                    pExtraData = pArmorItem->GetExtraObjectList()->GetItem();
                     bDeleteItem = false;
                 }
                 else

@@ -18583,7 +18583,7 @@ InventoryStackRecord* HighProcess::CreateWeaponAcquireList(Actor* apActor, unsig
     {
         SearchItem* item = *((SearchList*)&ObjectList)->FUN_006815c0();
         cell = new InventoryStackRecord(item->object, 1);
-        ((ExtraList*)cell->Modelloader_GetReferencedThis())->FUN_005ae3d0(&item->extra);
+        ((ExtraList*)cell->GetExtraObjectList())->FUN_005ae3d0(&item->extra);
     }
     return cell;
 }
@@ -18676,8 +18676,8 @@ bool HighProcess::ProcessEscortOneHour(Actor* apActor, float afTimeDelta)
             if (e)
             {
                 ExtraDataList* object = 0;
-                if (e->Modelloader_GetReferencedThis())
-                    object = e->Modelloader_GetReferencedThis()->GetItem();
+                if (e->GetExtraObjectList())
+                    object = e->GetExtraObjectList()->GetItem();
                 unsigned int location = 0;
                 if (object && object->ExtraDataList_GetReferencePointer())
                     location = object->ExtraDataList_GetReferencePointer()->GetHavokWorldObjectCountInSceneGraph_0084e3a0();
@@ -18691,8 +18691,8 @@ bool HighProcess::ProcessEscortOneHour(Actor* apActor, float afTimeDelta)
                 }
                 else
                 {
-                    if (e->Modelloader_GetReferencedThis())
-                        object = e->Modelloader_GetReferencedThis()->GetItem();
+                    if (e->GetExtraObjectList())
+                        object = e->GetExtraObjectList()->GetItem();
                     NiPoint3* position = 0;
                     if (data)
                     {
@@ -18722,8 +18722,8 @@ bool HighProcess::ProcessEscortOneHour(Actor* apActor, float afTimeDelta)
                             apActor->Actor_PutItemInReference((TESForm*)e->FUN_0044ddc0(), (int)object, objectBase, k->TESPackage_GetInitialTargetCount(), (int)location);
                         else
                         {
-                            if (e->Modelloader_GetReferencedThis())
-                                object = e->Modelloader_GetReferencedThis()->GetItem();
+                            if (e->GetExtraObjectList())
+                                object = e->GetExtraObjectList()->GetItem();
                             NiPoint3* position = 0;
                             if (data)
                             {
@@ -26914,8 +26914,8 @@ void HighProcess::Update(MobileObject* aArg)
                                                 if (var64 != 0)
                                                 {
                                                     ExtraDataList* var68 = 0;
-                                                    if (!!var64->Modelloader_GetReferencedThis())
-                                                        var68 = var64->Modelloader_GetReferencedThis()->GetItem();
+                                                    if (!!var64->GetExtraObjectList())
+                                                        var68 = var64->GetExtraObjectList()->GetItem();
                                                     pActorY->EquipObject(var64->FUN_0044ddc0(), 1, var68, 1, 0, 1);
                                                 }
                                             }
@@ -26939,8 +26939,8 @@ void HighProcess::Update(MobileObject* aArg)
                                                 if (var6c != 0)
                                                 {
                                                     ExtraDataList* var70 = 0;
-                                                    if (!!var6c->Modelloader_GetReferencedThis())
-                                                        var70 = var6c->Modelloader_GetReferencedThis()->GetItem();
+                                                    if (!!var6c->GetExtraObjectList())
+                                                        var70 = var6c->GetExtraObjectList()->GetItem();
                                                     pActorY->EquipObject(var6c->FUN_0044ddc0(), 1, var70, 1, 0, 1);
                                                 }
                                             }

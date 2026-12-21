@@ -488,9 +488,9 @@ void BarterMenu::HandleTileClick(int aiID, Tile* apTarget)
                          TruncateFloatToInt(apTarget->FUN_00a011b0(Tile_TextToTrait(s_szNumBartered)));
             if (Interface_IsConsoleVisible())
             {
-                TESObjectREFR* pkOrig = g_pkSelectedItem_011d8fa8->Modelloader_GetReferencedThis() &&
-                                        g_pkSelectedItem_011d8fa8->Modelloader_GetReferencedThis()->GetItem()
-                                    ? ((BmExtraList*)g_pkSelectedItem_011d8fa8->Modelloader_GetReferencedThis()->GetItem())->ExtraDataList_GetOriginalReference()
+                TESObjectREFR* pkOrig = g_pkSelectedItem_011d8fa8->GetExtraObjectList() &&
+                                        g_pkSelectedItem_011d8fa8->GetExtraObjectList()->GetItem()
+                                    ? ((BmExtraList*)g_pkSelectedItem_011d8fa8->GetExtraObjectList()->GetItem())->ExtraDataList_GetOriginalReference()
                                     : 0;
                 if (pkOrig)
                     Interface_PrintLine(s_szOrigRef, static_cast<const TESObjectREFR*>(pkOrig)->GetName(), pkOrig->GetHavokWorldObjectCountInSceneGraph_0084e3a0());
@@ -862,8 +862,8 @@ InventoryStackRecord* BarterMenu::FindMatchingEntry(BSSimpleList<InventoryStackR
         InventoryStackRecord* item5 = node2->GetItem();
         if (target->FUN_0044ddc0() == item5->FUN_0044ddc0())
         {
-            void* local7 = target->Modelloader_GetReferencedThis() ? target->Modelloader_GetReferencedThis()->GetItem() : 0;
-            void* local_14 = item5->Modelloader_GetReferencedThis() ? item5->Modelloader_GetReferencedThis()->GetItem() : 0;
+            void* local7 = target->GetExtraObjectList() ? target->GetExtraObjectList()->GetItem() : 0;
+            void* local_14 = item5->GetExtraObjectList() ? item5->GetExtraObjectList()->GetItem() : 0;
             if (local7 == local_14)
             {
                 result2 = item5;
@@ -1390,13 +1390,13 @@ void __thiscall BarterMenu::UpdateLists(int apUpdateObj)
                 InventoryStackRecord* r =
                     new InventoryStackRecord((kZero->GetItem())->FUN_0044ddc0(), (int)(kZero->GetItem())->FUN_00726070());
                 void* _tempExtra;
-                _tempExtra = (kZero->GetItem())->Modelloader_GetReferencedThis()
-                                 ? (kZero->GetItem())->Modelloader_GetReferencedThis()->GetItem()
+                _tempExtra = (kZero->GetItem())->GetExtraObjectList()
+                                 ? (kZero->GetItem())->GetExtraObjectList()->GetItem()
                                  : 0;
                 tmp = 0;
                 if (0 != _tempExtra)
                 {
-                    r->Modelloader_GetReferencedThis()->AddTail(reinterpret_cast<ExtraDataList* const&>(_tempExtra));
+                    r->GetExtraObjectList()->AddTail(reinterpret_cast<ExtraDataList* const&>(_tempExtra));
                 }
                 tmp = reinterpret_cast<ListObj&>(m_kMerchantList).ListBox_ItemChange_AddItem(r, (const char*)r->GetFullName(), 0, 0);
                 ((Tile*)tmp)->FUN_00700320(DAT_011d8fb4, 1);
@@ -1414,13 +1414,13 @@ void __thiscall BarterMenu::UpdateLists(int apUpdateObj)
                 InventoryStackRecord* r;
                 void* _tempExtra;
                 r = new InventoryStackRecord((kZero->GetItem())->FUN_0044ddc0(), (int)(kZero->GetItem())->FUN_00726070());
-                _tempExtra = (kZero->GetItem())->Modelloader_GetReferencedThis()
-                                 ? (kZero->GetItem())->Modelloader_GetReferencedThis()->GetItem()
+                _tempExtra = (kZero->GetItem())->GetExtraObjectList()
+                                 ? (kZero->GetItem())->GetExtraObjectList()->GetItem()
                                  : 0;
                 tmp = 0;
                 if (_tempExtra != 0)
                 {
-                    r->Modelloader_GetReferencedThis()->AddTail(reinterpret_cast<ExtraDataList* const&>(_tempExtra));
+                    r->GetExtraObjectList()->AddTail(reinterpret_cast<ExtraDataList* const&>(_tempExtra));
                 }
                 tmp = reinterpret_cast<ListObj&>(m_kPlayerList).ListBox_ItemChange_AddItem(r, (const char*)r->GetFullName(), 0, 0);
                 ((Tile*)tmp)->FUN_00700320(DAT_011d8fb4, 1);
@@ -1548,7 +1548,7 @@ void BarterMenu::CompleteTransaction()
     for (BSSimpleList<InventoryStackRecord*>* pNode6 = &m_kMerchantItems; pNode6 && pNode6->GetItem(); pNode6 = pNode6->GetNext())
     {
         InventoryStackRecord* pItem = pNode6->GetItem();
-        ExtraDataList* pExtraList = pItem->Modelloader_GetReferencedThis() ? pItem->Modelloader_GetReferencedThis()->GetItem() : 0;
+        ExtraDataList* pExtraList = pItem->GetExtraObjectList() ? pItem->GetExtraObjectList()->GetItem() : 0;
         if (pExtraList)
             fnv_0072fd10::Script_SetActionFlag(m_merchant, pExtraList, 0x4000);
         fnv_0072fd10::g_transferMgr_011c3f2c->TESDataHandler_RemoveItemBarterContainer(pItem, pItem->FUN_00726070(), m_merchant);
@@ -1558,7 +1558,7 @@ void BarterMenu::CompleteTransaction()
     for (BSSimpleList<InventoryStackRecord*>* pNode3 = &m_kPlayerItems; pNode3 && pNode3->GetItem(); pNode3 = pNode3->GetNext())
     {
         InventoryStackRecord* pItem3 = pNode3->GetItem();
-        ExtraDataList* pExtraList5 = pItem3->Modelloader_GetReferencedThis() ? pItem3->Modelloader_GetReferencedThis()->GetItem() : 0;
+        ExtraDataList* pExtraList5 = pItem3->GetExtraObjectList() ? pItem3->GetExtraObjectList()->GetItem() : 0;
         if (pExtraList5)
             fnv_0072fd10::Script_SetActionFlag((TESObjectREFR*)fnv_0072fd10::g_player_011dea3c, pExtraList5, 0x4000);
         fnv_0072fd10::g_player_011dea3c->RemoveItem(pItem3->FUN_0044ddc0(), pExtraList5, pItem3->FUN_00726070(), 0, 0, pTarget3, 0, 0, 1,

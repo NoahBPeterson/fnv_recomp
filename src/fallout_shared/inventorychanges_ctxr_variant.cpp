@@ -3408,9 +3408,9 @@ void Inventory::InventoryChanges_DuplicateAllItems(void* apRef, void* apDupConta
                         quantity += itemSlot25->FUN_00726070();
                     copySlot14 = new Item((TESBoundObject*)clone, quantity);
 
-                    if (itemSlot25 && ((ExtraNode*)itemSlot25->Modelloader_GetReferencedThis()) && ((ExtraNode*)itemSlot25->Modelloader_GetReferencedThis())->FUN_005ae380())
+                    if (itemSlot25 && ((ExtraNode*)itemSlot25->GetExtraObjectList()) && ((ExtraNode*)itemSlot25->GetExtraObjectList())->FUN_005ae380())
                     {
-                        ExtraNode* nodeA = ((ExtraNode*)itemSlot25->Modelloader_GetReferencedThis());
+                        ExtraNode* nodeA = ((ExtraNode*)itemSlot25->GetExtraObjectList());
                         if (nodeA && *nodeA->FUN_006815c0())
                         {
                             while (nodeA && *nodeA->FUN_006815c0())
@@ -3420,7 +3420,7 @@ void Inventory::InventoryChanges_DuplicateAllItems(void* apRef, void* apDupConta
                                 if (removedASlot21)
                                     (*nodeA->FUN_006815c0())->BaseExtraList_RemoveExtra(removedASlot21, 0);
                                 extraASlot11->ExtraDataList_CopyListForContainer(*nodeA->FUN_006815c0(), 1);
-                                ((ExtraNode*)copySlot14->Modelloader_GetReferencedThis())->FUN_00905820(&extraASlot11);
+                                ((ExtraNode*)copySlot14->GetExtraObjectList())->FUN_00905820(&extraASlot11);
                                 if (removedASlot21)
                                     (*nodeA->FUN_006815c0())->BaseExtraList_AddExtra(removedASlot21);
                                 nodeA = nodeA->FUN_00726070();
@@ -3431,16 +3431,16 @@ void Inventory::InventoryChanges_DuplicateAllItems(void* apRef, void* apDupConta
                 else
                 {
                     copySlot14 = new Item(formSlot11, totalSlot2);
-                    if (itemSlot25 && ((ExtraNode*)itemSlot25->Modelloader_GetReferencedThis()) && ((ExtraNode*)itemSlot25->Modelloader_GetReferencedThis())->FUN_005ae380())
+                    if (itemSlot25 && ((ExtraNode*)itemSlot25->GetExtraObjectList()) && ((ExtraNode*)itemSlot25->GetExtraObjectList())->FUN_005ae380())
                     {
-                        ExtraNode* nodeB = ((ExtraNode*)itemSlot25->Modelloader_GetReferencedThis());
+                        ExtraNode* nodeB = ((ExtraNode*)itemSlot25->GetExtraObjectList());
                         if (nodeB && *nodeB->FUN_006815c0())
                         {
                             while (nodeB && *nodeB->FUN_006815c0())
                             {
                                 Extra* extraB = new Extra;
                                 extraB->ExtraDataList_CopyListForContainer(*nodeB->FUN_006815c0(), 1);
-                                ((ExtraNode*)copySlot14->Modelloader_GetReferencedThis())->FUN_00905820(&extraB);
+                                ((ExtraNode*)copySlot14->GetExtraObjectList())->FUN_00905820(&extraB);
                                 nodeB = nodeB->FUN_00726070();
                             }
                         }
@@ -3469,9 +3469,9 @@ void Inventory::InventoryChanges_DuplicateAllItems(void* apRef, void* apDupConta
                 DAT_011c3f2c->FUN_004603b0(clone2);
                 DAT_011de45c->TESSaveLoadGame_AddCreatedBaseObject(clone2);
                 copySlot14 = new Item((TESBoundObject*)clone2, changedSlot20->FUN_00726070());
-                if (changedSlot20 && ((ExtraNode*)changedSlot20->Modelloader_GetReferencedThis()) && ((ExtraNode*)changedSlot20->Modelloader_GetReferencedThis())->FUN_005ae380())
+                if (changedSlot20 && ((ExtraNode*)changedSlot20->GetExtraObjectList()) && ((ExtraNode*)changedSlot20->GetExtraObjectList())->FUN_005ae380())
                 {
-                    ExtraNode* nodeC = ((ExtraNode*)changedSlot20->Modelloader_GetReferencedThis());
+                    ExtraNode* nodeC = ((ExtraNode*)changedSlot20->GetExtraObjectList());
                     if (nodeC && *nodeC->FUN_006815c0())
                     {
                         while (nodeC && *nodeC->FUN_006815c0())
@@ -3481,7 +3481,7 @@ void Inventory::InventoryChanges_DuplicateAllItems(void* apRef, void* apDupConta
                             if (removedCSlot8)
                                 (*nodeC->FUN_006815c0())->BaseExtraList_RemoveExtra(removedCSlot8, 0);
                             extraCSlot22->ExtraDataList_CopyListForContainer(*nodeC->FUN_006815c0(), 1);
-                            ((ExtraNode*)copySlot14->Modelloader_GetReferencedThis())->FUN_00905820(&extraCSlot22);
+                            ((ExtraNode*)copySlot14->GetExtraObjectList())->FUN_00905820(&extraCSlot22);
                             if (removedCSlot8)
                                 (*nodeC->FUN_006815c0())->BaseExtraList_AddExtra(removedCSlot8);
                             nodeC = nodeC->FUN_00726070();
@@ -3492,16 +3492,16 @@ void Inventory::InventoryChanges_DuplicateAllItems(void* apRef, void* apDupConta
             else
             {
                 copySlot14 = new Item(changedSlot20->FUN_0044ddc0(), changedSlot20->FUN_00726070());
-                if (changedSlot20 && ((ExtraNode*)changedSlot20->Modelloader_GetReferencedThis()) && ((ExtraNode*)changedSlot20->Modelloader_GetReferencedThis())->FUN_005ae380())
+                if (changedSlot20 && ((ExtraNode*)changedSlot20->GetExtraObjectList()) && ((ExtraNode*)changedSlot20->GetExtraObjectList())->FUN_005ae380())
                 {
-                    ExtraNode* nodeD = ((ExtraNode*)changedSlot20->Modelloader_GetReferencedThis());
+                    ExtraNode* nodeD = ((ExtraNode*)changedSlot20->GetExtraObjectList());
                     if (nodeD && *nodeD->FUN_006815c0())
                     {
                         while (nodeD && *nodeD->FUN_006815c0())
                         {
                             Extra* extraD = new Extra;
                             extraD->ExtraDataList_CopyListForContainer(*nodeD->FUN_006815c0(), 1);
-                            ((ExtraNode*)copySlot14->Modelloader_GetReferencedThis())->FUN_00905820(&extraD);
+                            ((ExtraNode*)copySlot14->GetExtraObjectList())->FUN_00905820(&extraD);
                             nodeD = nodeD->FUN_00726070();
                         }
                     }
@@ -6677,14 +6677,14 @@ InventoryStackRecord* Inventory::InventoryChanges_GetInventoryItem(Object* objec
     {
         int count2 = FUN_004bffb0()->FUN_00482a90(object);
         result2 = new InventoryStackRecord((TESBoundObject*)object, count2 + source3->FUN_00726070());
-        if (((FUN_0096a2d0*)source3->Modelloader_GetReferencedThis()) && ((FUN_0096a2d0*)source3->Modelloader_GetReferencedThis())->FUN_005ae380())
+        if (((FUN_0096a2d0*)source3->GetExtraObjectList()) && ((FUN_0096a2d0*)source3->GetExtraObjectList())->FUN_005ae380())
         {
-            if (!((FUN_0096a2d0*)result2->Modelloader_GetReferencedThis()))
+            if (!((FUN_0096a2d0*)result2->GetExtraObjectList()))
                 ((FUN_0096a2d0*&)result2->pExtraObjectList) = new FUN_0096a2d0;
-            Extra* extra7 = *((FUN_0096a2d0*)source3->Modelloader_GetReferencedThis())->FUN_006815c0();
+            Extra* extra7 = *((FUN_0096a2d0*)source3->GetExtraObjectList())->FUN_006815c0();
             if (extra7->ExtraDataList_IsExtraDefaultforContainer(0))
             {
-                FUN_0096a2d0* node5 = ((FUN_0096a2d0*)source3->Modelloader_GetReferencedThis());
+                FUN_0096a2d0* node5 = ((FUN_0096a2d0*)source3->GetExtraObjectList());
                 while (node5 && *node5->FUN_006815c0())
                 {
                     extra7 = *node5->FUN_006815c0();
@@ -6699,7 +6699,7 @@ InventoryStackRecord* Inventory::InventoryChanges_GetInventoryItem(Object* objec
         }
         else
         {
-            if (((FUN_0096a2d0*)result2->Modelloader_GetReferencedThis()))
+            if (((FUN_0096a2d0*)result2->GetExtraObjectList()))
             {
                 delete ((FUN_0096a2d0*&)result2->pExtraObjectList);
                 ((FUN_0096a2d0*&)result2->pExtraObjectList) = 0;
@@ -7575,7 +7575,7 @@ void InventoryChanges::RemoveStolenItems(TESObjectREFR* apRef, TESObjectREFR* ap
 
         if (item && item->FUN_00726070() > 0 && !((MoveForm*)item->FUN_0044ddc0())->IsQuestItem())
         {
-            MoveExtraNode* pExtra = ((MoveExtraNode*)item->Modelloader_GetReferencedThis());
+            MoveExtraNode* pExtra = ((MoveExtraNode*)item->GetExtraObjectList());
             form = item->FUN_0044ddc0();
             MoveOwner* actor = 0;
             if (((MoveOwner*)apStolenContainer)->IsActor())
@@ -7607,7 +7607,7 @@ void InventoryChanges::RemoveStolenItems(TESObjectREFR* apRef, TESObjectREFR* ap
                              ((MoveActorExt*)actor)->Actor_IsInFaction(modExtra_2)))
                         {
 
-                            if (((MoveExtraNode*)item->Modelloader_GetReferencedThis())->FUN_005ae380() <= 1)
+                            if (((MoveExtraNode*)item->GetExtraObjectList())->FUN_005ae380() <= 1)
                                 restartItems = true;
                             else
                                 restartExtras = true;
@@ -7647,12 +7647,12 @@ void InventoryChanges::RemoveStolenItems(TESObjectREFR* apRef, TESObjectREFR* ap
                     }
                     else if (restartExtras)
                     {
-                        pExtra = ((MoveExtraNode*)item->Modelloader_GetReferencedThis());
+                        pExtra = ((MoveExtraNode*)item->GetExtraObjectList());
                     }
                     else
                     {
                         if (savedExtraNext2 != pExtra->FUN_00726070())
-                            pExtra = ((MoveExtraNode*)item->Modelloader_GetReferencedThis());
+                            pExtra = ((MoveExtraNode*)item->GetExtraObjectList());
                         else
                             pExtra = savedExtraNext2;
                         if (!pExtra)

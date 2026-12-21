@@ -115,17 +115,17 @@ bool Script_UnEquipItemFunction(const ScriptParameter* apParameters, const char*
                 InventoryStackRecord* pHolder = pChanges2->InventoryChanges_GetInventoryItem(pForm, 0);
                 if (pHolder)
                 {
-                    if (pHolder->Modelloader_GetReferencedThis())
+                    if (pHolder->GetExtraObjectList())
                     {
-                        if (pHolder->Modelloader_GetReferencedThis()->GetItem())
+                        if (pHolder->GetExtraObjectList()->GetItem())
                         {
-                            pHolder->Modelloader_GetReferencedThis()->GetItem()->ExtraDataList_SetCanNotWear(bSet);
+                            pHolder->GetExtraObjectList()->GetItem()->ExtraDataList_SetCanNotWear(bSet);
                         }
                         else
                         {
                             ExtraDataList* pNew = new ExtraDataList();
                             pNew->ExtraDataList_SetCanNotWear(bSet);
-                            pHolder->Modelloader_GetReferencedThis()->AddHead(pNew);
+                            pHolder->GetExtraObjectList()->AddHead(pNew);
                         }
                     }
                     else
@@ -133,7 +133,7 @@ bool Script_UnEquipItemFunction(const ScriptParameter* apParameters, const char*
                         pHolder->pExtraObjectList = new BSSimpleList<ExtraDataList*>();
                         ExtraDataList* pNew2 = new ExtraDataList();
                         pNew2->ExtraDataList_SetCanNotWear(bSet);
-                        pHolder->Modelloader_GetReferencedThis()->AddHead(pNew2);
+                        pHolder->GetExtraObjectList()->AddHead(pNew2);
                     }
                     delete pHolder;
                 }

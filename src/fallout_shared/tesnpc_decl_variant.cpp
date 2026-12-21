@@ -105,9 +105,9 @@ void TESNPC::InitDefaultWorn(TESObjectREFR* apRef, bool a3, bool a4, bool a5, bo
             p = item->FUN_0044ddc0();
             if ((!res || !res->HasBipedModel(i, false, NULL)) && !apRef->TESObjectREFR_WearingObject(p))
             {
-                if (item->Modelloader_GetReferencedThis())
+                if (item->GetExtraObjectList())
                 {
-                    pExtra = item->Modelloader_GetReferencedThis()->GetItem();
+                    pExtra = item->GetExtraObjectList()->GetItem();
                 }
                 else
                 {
@@ -148,9 +148,9 @@ void TESNPC::InitDefaultWorn(TESObjectREFR* apRef, bool a3, bool a4, bool a5, bo
             {
                 ExtraDataList* fWeight;
                 fWeight = NULL;
-                if (pWeaponExtra->Modelloader_GetReferencedThis())
+                if (pWeaponExtra->GetExtraObjectList())
                 {
-                    fWeight = pWeaponExtra->Modelloader_GetReferencedThis()->GetItem();
+                    fWeight = pWeaponExtra->GetExtraObjectList()->GetItem();
                     pItem = false;
                 }
                 else

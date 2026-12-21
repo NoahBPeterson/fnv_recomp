@@ -2485,8 +2485,8 @@ void ClickMenu::StatsMenu_DoClick(int aiID, Tile* apTarget)
             ((Actor*)g_thePlayer)
                 ->Actor_QueueEquipObject(pHealingOptionsA[i].m_pStatusEffect->FUN_0044ddc0(),
                                pHealingOptionsA[i].m_pStatusEffect->FUN_00726070(),
-                               reinterpret_cast<ExtraDataList*>(pHealingOptionsA[i].m_pStatusEffect->Modelloader_GetReferencedThis()
-                                   ? ((ClickNode*)pHealingOptionsA[i].m_pStatusEffect->Modelloader_GetReferencedThis())->FUN_006815c0()
+                               reinterpret_cast<ExtraDataList*>(pHealingOptionsA[i].m_pStatusEffect->GetExtraObjectList()
+                                   ? ((ClickNode*)pHealingOptionsA[i].m_pStatusEffect->GetExtraObjectList())->FUN_006815c0()
                                    : 0),
                                false, false, true);
             TESBoundObject* object = pHealingOptionsA[i].m_pStatusEffect->FUN_0044ddc0();

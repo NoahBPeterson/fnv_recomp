@@ -2949,7 +2949,7 @@ void FUN_004bc810_cls::ItemChange_Copy2(FUN_004bc810_cls* apSource)
 int InventoryStackRecord::GetIndex()
 {
     int result = -1;
-    for (ExtraNode* cur = reinterpret_cast<ExtraNode*>(Modelloader_GetReferencedThis()); result < 0 && cur != 0 && *_ref_006815c0(cur) != 0; cur = _ref_00726070(cur))
+    for (ExtraNode* cur = reinterpret_cast<ExtraNode*>(GetExtraObjectList()); result < 0 && cur != 0 && *_ref_006815c0(cur) != 0; cur = _ref_00726070(cur))
     {
         if (((ExtraShell_inventorychanges*)*_ref_006815c0(cur))->GetExtraByteValue() >= 0)
         {
