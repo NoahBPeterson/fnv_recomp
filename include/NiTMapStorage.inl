@@ -5,6 +5,7 @@
 // same six policy slots. Pointer maps with a block pool are NOT this type.
 #include "NiTMap.h"
 #include "NiTMapIteration.inl"
+#include "NiTMapLookup.inl"
 #include "fnv_native_allocator.h"
 #include <limits.h>
 #include <stdint.h>
@@ -73,21 +74,6 @@ void NiTMap<K, V>::DeleteItem(NiTMapItem<K, V>* item)
 {
     item->m_val = 0;
     delete item;
-}
-
-// @fnv 0x00853130
-template <class A, class K, class V>
-bool NiTMapBase<A, K, V>::GetAt(K key, V& value) const
-{
-    for (auto* node = m_ppkHashTable[KeyToHashIndex(key)]; node; node = node->m_pkNext)
-    {
-        if (IsKeysEqual(key, node->m_key))
-        {
-            value = node->m_val;
-            return true;
-        }
-    }
-    return false;
 }
 
 // @fnv 0x00844700

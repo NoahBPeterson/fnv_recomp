@@ -69,18 +69,51 @@ def run(out=OUT):
     (out / 'los_merge.inl').write_text(merge, encoding='latin1')
     visit = part(PATHFIND, 'if (!apRetNavMeshes->GetSize())', 'struct TriangleReference')
     (out / 'los_visit.inl').write_text(visit[:visit.rindex('}')], encoding='latin1')
+    grid_map = 'src/fallout_shared/pathfinding/pathinglosgridmap.cpp'
+    staging_grid = 'src/staging/blk_006c0000_od.cpp'
+    triangle = 'src/staging/blk_00680000_od.cpp'
+    indices = 'src/staging/blk_00420000_od.cpp'
+    util = 'src/fallout_shared/pathfinding/navmesh_util.cpp'
+    grid = '\n'.join((
+        part(indices, '// @fnv 0x00438690', 'void __cdecl Deallocate(void*);'),
+        part(indices, '// @fnv 0x00438660', 'extern void* DAT_01016058;'),
+        part(STAGING, '// @fnv 0x006e1070', 'struct Copy9'),
+        part(STAGING, '// @fnv 0x006e12c0', '#include "../../include/PathingLOSMap.h"'),
+        part(grid_map, '// @fnv 0x006a62f0', '// @fnv 0x006e0ed0'),
+        part(grid_map, '// @fnv 0x006e10c0', 'struct Lock\n{'),
+        part(util, '// @fnv 0x0069b240', 'namespace fnv_006b39a0'),
+        part(triangle, '// @fnv 0x0069dee0', 'struct FUN_0069dfb0_class'),
+        selected_bodies(ROOT, {
+            'src/fallout_shared/combatformulas.cpp': ('void __cdecl ClampInt(int* aVal,',),
+            'src/fallout_shared/tesobjectcell.cpp': ('unsigned short NavMeshTriangle::GetVert_005582d0(',),
+            triangle: ('bool __cdecl MatchTriangleID(', 'bool __cdecl MatchTriangleIndex(',
+                       'bool NavMeshGrid::IsTriangleInGridCell('),
+            MESH: ('unsigned int NavMesh::GetGridCellCount(', 'void NavMeshGrid::GetCellCoords(',
+                   'int NavMeshGrid::GetCellIndex(', 'unsigned int NavMesh::GetCellIndex(',
+                   'BSSimpleArray<unsigned short, 1024>* NavMesh::GetTrianglesForGridCell(',
+                   'BSSimpleArray<unsigned short, 1024>* NavMeshGrid::GetTrianglesForGridCell(',
+                   'bool NavMeshGrid::IsTriangleInGridCell(', 'unsigned int NavMesh::CollectTriangleCells('),
+            grid_map: ('bool PathingLOSGrid::GetNavMesh(', 'float PathingLOSMap::GetRatio(',
+                       'bool PathingLOSGridCell::InitFromLookup(', 'bool PathingLOSGridCell::UpdateNavMeshResults('),
+            staging_grid: ('bool PathingLOSGridCell::ApplyTriFlags(', 'bool PathingLOSGridCell::IsLocationOnPath(',
+                           'bool PathingLOSGrid::SetSeenTrianglesFromLOSMap(', 'bool PathingLOSGrid::SetLOSMapFromSeenTriangles(',
+                           'bool PathingLOSGrid::IsLocationSeen(', 'bool PathingLOSGrid::SetLocationSeen('),
+        }),
+    ))
+    (out / 'los_grid_bodies.inl').write_text(grid, encoding='latin1')
     native = ROOT / 'tools/x64'
-    image = out / 'pathing-los.exe'
-    subprocess.run([
-        cl, '/nologo', '/MT', '/EHsc', '/std:c++17', '/Zc:sizedDealloc-', '/O2',
-        '/I' + str(out), '/I' + str(out / 'include'), '/I' + str(ROOT / 'include'), '/I' + str(native),
-        str(native / 'pathing_los_smoke.cpp'),
-        str(native / 'fnv_native_allocator.cpp'), str(native / 'fnv_native_global_new.cpp'),
-        '/Fe:' + str(image), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
-    ], env=env, cwd=out, check=True)
-    if not is_native_image(image, 'x86'):
-        raise RuntimeError('Expected a Win32 pathing LOS image')
-    subprocess.run([image], env=env, cwd=out, check=True, timeout=15)
+    for option in ('/Od', '/O2'):
+        image = out / f'pathing-los-{option[1:]}.exe'
+        subprocess.run([
+            cl, '/nologo', '/MT', '/EHsc', '/std:c++17', '/Zc:sizedDealloc-', option,
+            '/I' + str(out), '/I' + str(out / 'include'), '/I' + str(ROOT / 'include'), '/I' + str(native),
+            str(native / 'pathing_los_smoke.cpp'),
+            str(native / 'fnv_native_allocator.cpp'), str(native / 'fnv_native_global_new.cpp'),
+            '/Fe:' + str(image), '/link', '/INCREMENTAL:NO', '/MACHINE:X86',
+        ], env=env, cwd=out, check=True)
+        if not is_native_image(image, 'x86'):
+            raise RuntimeError('Expected a Win32 pathing LOS image')
+        subprocess.run([image], env=env, cwd=out, check=True, timeout=15)
 
 
 if __name__ == '__main__':

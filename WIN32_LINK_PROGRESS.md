@@ -2,22 +2,24 @@
 
 Goal: a naturally linked Win32 FalloutNV.exe that reaches startup with the installed game assets. The retail PC executable is for verification only. Current status: **not linked**. The counts below are distinct external names, not functions or runtime call counts.
 
-## Win32 checkpoint: E375
+## Win32 checkpoint: E376
 
 Strict Win32 build, 2,989 compiled objects, 2,979 link inputs after equivalent repeats. No diagnostic stubs or forced resolution. The executable still fails to link (LNK1120).
 
 | Comparison | Start | Latest | Net fewer |
 | --- | ---: | ---: | ---: |
-| Full-game unresolved names from the original strict baseline | 126,179 | 115,884 | **10,295** |
+| Full-game unresolved names from the original strict baseline | 126,179 | 115,799 | **10,380** |
 | Full-game duplicate names | 617 | 585 | **32** |
 | Unresolved names in the six-level startup trace | 1,494 | 1,130 | **364** |
-| Separate modular check, with the expanded provider set (rechecked E375) | 8,057 | 4,061 | **3,996** |
+| Separate modular check, with the expanded provider set (rechecked E376) | 8,057 | 4,061 | **3,996** |
 
-Compared with E374 (5ac7e6d6), the strict link cleared 5 unresolved names and 0 duplicates. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
+Compared with E375 (036923d9), the strict link cleared 85 unresolved names and 0 duplicates. The six-level trace cleared 0 startup names. No new errors in any set. The modular count is a separate check.
 
-Against the E280 recovery build, 1,770 unresolved names, 12 duplicates and 51 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,753, 9 and 78 respectively, also without additions. These comparisons overlap and must not be added.
+Against the E280 recovery build, 1,855 unresolved names, 12 duplicates and 51 startup names disappeared with no additions. Against the later integrated int280 build, the reductions are 1,838, 9 and 78 respectively, also without additions. These comparisons overlap and must not be added.
 
 ## Modular measurements
+
+E376: Reprobed all 93 unchanged input archive hashes (int376v). Gamebryo 82 still independently links. The 90/93 combinations remain at 4,267/4,061 missing, with zero duplicates in all three sets. These archived probes do not contain the changed Fallout code; the strict link and isolated Win32 checks cover it.
 
 E375: Repeated the E374 archive probes; all 93 inputs stable. 82/90/93 results are respectively 0/4,267/4,061 missing with no duplicate definitions. No Bethesda or Gamebryo library members changed in this Fallout-only batch.
 
@@ -423,6 +425,7 @@ Both the six new pass dependencies and the three effect dependencies have provid
 
 ## Source and behavior checks
 
+- E376: Reconnected mesh grid reads (006911F0, 00691210, 00691240) to borrowed BSSimpleArray<unsigned short> lists and wired all four visibility callers, preserving the two checked and two valid-index paths. Restored row/column membership, separate 16/32-bit keys, signed score and unsigned index allocation, grid score import/export and ratio. The nine-unit Win32 rebuild supplies 31 remapped functions with 8 retained EH bindings. Strict -85/+0 (93 mentions on removed names), no duplicate/startup change. tools/test_pathing_los.py passed three cycles each at /Od and /O2: two-of-four cells, unsigned bounds and 32-bit key, score sentinels, all-seen expansion, missing mesh, retained index buffer and 2,049-entry growth. Real allocator, mesh handles and map with isolated geometry/world fixtures; not live navigation. Room, batch, grass cache, shader lifetime and water map tests passed. The grass fixture now uses the same shared RTTI objects as its production bounds path.
 - E375: Replaced two local Flt shells with the actual NavMeshGrid dimension and BSStringT<char> path. NavMesh::GetGridCellCount squares the unsigned dimension at +A8, shared by cell collection and grid creation. TESGrass::GetGrassModelPath reads the model string at +34 and uses the PC empty-string fallback. Adjusted only the two nonvirtual terrain reads and one world-space read, preserving the surrounding virtual slots. Address map changes limited to the six rebuilt units. Compared normalized COFF instructions with the original 46- and 54-byte methods and both 16-byte dimension getters, including branch destinations and empty literal. All match. test_pathing_los passed three cycles and 2,049 handles without leaks (isolated LOS regression, not in-game navigation or rendering). Five missing names cleared, accounting for both grid dimension callers as well as count and model consumers.
 - E374: Separate two typed reads folded into 00559450. The BSSoundHandle getter returns iSoundID; the renamed InventoryStackRecord::GetExtraObjectList returns pExtraObjectList, not a model loader. Updated all eight typed inventory mappings. All 70 inventory and 13 sound ID call sites preserve code bytes and relocation offsets; 13 emitted getters match the PC helper exactly. Verified the alternate inventory copies against 004CD9C0 / 004D0650, and the NPC equipment copy against 006047C0. Two missing names (13 mentions) gone. tools/test_first_word_reads.py passed /Od and /O2 for null and non-null lists, ID comparisons and distinct state. The Flt conversions at the same PC address have incompatible local class definitions and are not merged.
 - E373: Gamebryo borrowed reads (PC 00559450). Made the existing typed NiPointer conversion and arrow bodies available independently of construction, assignment and destruction, plus the BSFaceGenModel specialization. 49 conversions and 28 arrow names removed, exactly the expected 92 linker mentions. Across the 42 rebuilt units the 444 direct call sites retained identical caller code bytes, relocation offsets and targets. All 156 emitted public NiPointer read bodies match the 16 PC bytes with no relocations. 443 calls map to named PC callers; the compiler-generated effect collector handles both list walks of 009746C0 (reads at 00974759 and 009747DB). Other first-word reads at this address are not interchangeable. Win32 test_pointer_reads and test_reference_transform passed /Od and /O2; test_pathing_los passed three cycles. No runtime game startup claimed.
@@ -1469,6 +1472,7 @@ Fresh strict Win32 baseline before the scene update pass: all 2,989 units compil
 | int373s/strict-x86 (42 rebuilt) | 115,891 | 585 | 1,130 | Strict -77/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,763/-12/-51. LNK1120 remains. |
 | int374s/strict-x86 (12 rebuilt) | 115,889 | 585 | 1,130 | Strict -2/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,765/-12/-51. LNK1120 remains. |
 | int375s/strict-x86 (6 rebuilt) | 115,884 | 585 | 1,130 | Strict -5/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,770/-12/-51. LNK1120 remains. |
+| int376s/strict-x86 (9 rebuilt) | 115,799 | 585 | 1,130 | Strict -85/+0 names, -0/+0 duplicates and -0/+0 startup. Net vs E280 recovery -1,855/-12/-51. LNK1120 remains. |
 
 E55: 2,979 game inputs, 10 equivalent repeats omitted, 7,194 depth-six sections. 26 target records and 55 new object symbol mappings verified across 68,667 records. No diagnostic stubs. Full game still fails to link (1120). D: checkout remains untouched by this batch; work is staged on E:.
 
@@ -1589,7 +1593,7 @@ Use new output folders to preserve previous comparison inputs. Compare actual na
 
 ## Next checks
 
-- Next: Connect the grid triangle-list return and the coordinate-to-cell path through the typed NavMesh and NavMeshGrid. Check the two non-null-assuming callers separately from the two checked sites.
+- Next: Connect PathingLOSGrid construction and destruction, cell allocation, and the 006E05F0 / 006E0920 table updates. Check registration, identity on reuse, borrowed mesh info and deletion, separately from the map lock and save/load paths.
 
 - Check the dynamic geometry lifecycle, shader reload virtual dispatch and image-space effect constructors. Navigation grid lookup at 006d8a00/20 remains separate.
 - Potential pre-existing stall: the matching-water-reference branch at 004e611a returns to 004e601b without advancing at 004e62c8. Kept PC behavior. Verify the branch during in-game testing before changing it.

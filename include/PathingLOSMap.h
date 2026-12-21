@@ -33,6 +33,7 @@ public:
     void* DestroyAndFree(unsigned int flags);
     bool BuildNavMeshMap(BSSimpleArray<NavMeshPtr>& navMeshes);
     char* GetTriangleScore(unsigned int aNavMeshID);
+    float GetRatio() const;
     bool GetMapValue(unsigned int uiKey, unsigned int& ruiValue);
     char GetLOSValue(unsigned int aiOffset, unsigned short aOffset);
     bool GetNavMeshAndTriangleForIndex(unsigned int aiIndex, NavMeshPtr* aRetNavMesh, unsigned short* aRetTriangle);

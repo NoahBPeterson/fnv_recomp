@@ -102,7 +102,7 @@ def run():
     for path in (BATCH, ACCUM, CORE, OTHER, SHADER, SUBMIT, 'include/BSShaderProperty.h',
                  'include/NiFixedString.h', 'include/NiGlobalStringTable.h',
                  'include/NiTPointerAllocator.h', 'include/MemoryManager.h', 'include/BSSimpleList.h',
-                 'include/NiUIntMap.inl', 'include/NiScalarMapInstances.inl', 'include/NiTMapStorage.inl',
+                 'include/NiUIntMap.inl', 'include/NiScalarMapInstances.inl', 'include/NiTMapStorage.inl', 'include/NiTMapLookup.inl',
                  'include/NiTMap.h', 'include/NiTMapBase.h',
                  'include/NiTMapItem.h', 'include/DFALL.h', 'include/NiTMapIteration.inl',
                  'src/bsshader/bsbatchrenderer_private.h', 'src/bsshader/bsbatchrenderer_pass_list.inl'):

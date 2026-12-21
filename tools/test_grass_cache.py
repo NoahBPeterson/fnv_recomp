@@ -36,8 +36,6 @@ def bodies():
         section(MESH + 'nitribasedgeom_iso_variant.cpp', 'void NiTriBasedGeom::GetViewerStrings('),
         section(MESH + 'nitrishape.cpp', 'void NiTriShape::GetViewerStrings('),
         section(MESH + 'nitristrips.cpp', 'void NiTriStrips::GetViewerStrings('),
-        section('src/staging/blk_00c00000_o2.cpp', 'const NiRTTI* __cdecl TallGrassTriShape_GetRTTI()'),
-        section('src/staging/blk_00c00000_o2.cpp', 'const NiRTTI* __cdecl TallGrassTriStrips_GetRTTI()'),
         section(BOUNDS, 'inline bool IsKindOfType('),
         section(BOUNDS, '__forceinline NiPoint3::NiPoint3('),
         section(BOUNDS, 'static __forceinline float Lower(', 'static __forceinline float Upper('),
@@ -66,7 +64,7 @@ def run():
         for path in (GEOMETRY, 'src/bsshader/tallgrass_cache.h', 'src/bsshader/tallgrass_geometry.h',
                      'src/bsshader/tallgrassgroup.h', 'src/bsshader/tallgrassshaderproperty_decls.h',
                      'include/NiGeometryRTTI.h', 'include/NiPointer.h', 'include/NiRefObject.h', 'include/MemoryManager.h',
-                     'include/NiTMapStorage.inl', 'include/NiTPointerMap.h', 'include/NiTStringTemplateMap.h',
+                     'include/NiTMapStorage.inl', 'include/NiTMapLookup.inl', 'include/NiTPointerMap.h', 'include/NiTStringTemplateMap.h',
                      'include/NiTPointerList.h', 'include/NiTListItem.h'):
             dest = out / path
             dest.parent.mkdir(parents=True, exist_ok=True)

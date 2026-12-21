@@ -71,7 +71,7 @@ def run():
                      'include/NiPointer.h', 'include/NiTPointerAllocator.h', 'include/NiFixedString.h',
                      'include/NiGlobalStringTable.h', 'include/NiTPointerMap.h', 'include/NiTMap.h',
                      'include/NiTMapBase.h', 'include/NiTMapItem.h', 'include/NiTMapIteration.inl',
-                     'include/NiTMapStorage.inl', 'include/NiLayoutCheck.h', 'include/NiTPointerList.h',
+                     'include/NiTMapStorage.inl', 'include/NiTMapLookup.inl', 'include/NiLayoutCheck.h', 'include/NiTPointerList.h',
                      'include/NiTPointerListBase.h', 'include/NiTListBase.h', 'include/NiTListItem.h'):
             target = sources / path
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -229,44 +229,17 @@ void __thiscall GlobalObject_00869f00::BSSimpleArray_PathingLOSGridCell_1024_dto
     this->Clear(true);
 }
 
-extern int DAT_0106cf0c;
-struct S006d0420
-{
-    void __thiscall BSSimpleArray_char_1024_InitialSetup(int a1, int a2);
-};
-struct FUN_006e1070_Class
-{
-    FUN_006e1070_Class* __thiscall BSSimpleArray_char_1024_ctor();
-};
 // @fnv 0x006e1070
-// src: XBOX_DEBUG_PDB 0x006e1070
-// pdb: BSSimpleArray<char,1024>::BSSimpleArray<char,1024> | PathingLOSGridMap.obj | debug, call graph (shared callers), high
-FUN_006e1070_Class* __thiscall FUN_006e1070_Class::BSSimpleArray_char_1024_ctor()
-{
-    *reinterpret_cast<int*>(this) = (int)&DAT_0106cf0c;
-    reinterpret_cast<S006d0420*>(this)->BSSimpleArray_char_1024_InitialSetup(0, 0);
-    return this;
-}
+template <>
+BSSimpleArray<signed char>::BSSimpleArray() : pBuffer(nullptr), iSize(0), SimpleArrayStorage(0)
+{}
 
-namespace fnv_006e10a0 {
-extern int DAT_0106cf0c;
-struct GlobalObject_00869f00
-{
-    void __thiscall Clear(bool a1);
-};
-struct FUN_006e10a0_Class
-{
-    void __thiscall BSSimpleArray_char_1024_dtor();
-};
 // @fnv 0x006e10a0
-// src: XBOX_DEBUG_PDB 0x006e10a0
-// pdb: BSSimpleArray<char,1024>::~BSSimpleArray<char,1024> | PathingLOSGridMap.obj | debug, call graph (shared callers), high
-void __thiscall FUN_006e10a0_Class::BSSimpleArray_char_1024_dtor()
+template <>
+BSSimpleArray<signed char>::~BSSimpleArray()
 {
-    *reinterpret_cast<int**>(this) = &DAT_0106cf0c;
-    reinterpret_cast<GlobalObject_00869f00*>(this)->Clear(true);
+    Clear(true);
 }
-}  // namespace fnv_006e10a0
 
 struct Copy9
 {
@@ -1351,25 +1324,7 @@ void* __thiscall S006e1220::FUN_006e1220(unsigned int flags)
     return this;
 }
 
-struct FUN_006e10a0_shell
-{
-    void __thiscall BSSimpleArray_char_1024_dtor();
-};
-void __cdecl Deallocate(void*);
-struct FUN_006e1250_Class
-{
-    void* __thiscall FUN_006e1250(unsigned int a1);
-};
-// Calls FUN_006e10a0 on this, frees this when bit 0 of a1 is set, and returns this.
-// @fnv 0x006e1250
-// pdb: BSSimpleArray<char,1024>::`scalar deleting destructor' | PathingLOSGridMap.obj | retail, vtable slot, high
-void* __thiscall FUN_006e1250_Class::FUN_006e1250(unsigned int auiFlags)
-{
-    ((FUN_006e10a0_shell*)this)->BSSimpleArray_char_1024_dtor();
-    if (auiFlags & 1)
-        Deallocate(this);
-    return this;
-}
+// 006e1250 is emitted by the virtual destructor of BSSimpleArray<signed char>.
 
 void* __cdecl operator new(unsigned int, void*);
 struct FUN_006e1280_Class
@@ -4199,42 +4154,26 @@ FUN_006e0f20_Class* FUN_006e0f20_Class::ConstructHashTable(unsigned int hashSize
     return this;
 }
 
-struct FUN_006e12c0_Class
-{
-    virtual void v0();
-    virtual int v1(int requested);
-    virtual void v2();
-    virtual int v3(int oldData, int requested);
-    int currentData;
-    int reserved08;
-    int cachedKey;
-    void __thiscall ProcessEntries_006d07d0(int replacement, int previous, int previousKey);
-    void __thiscall FUN_006a8500();
-    void __thiscall SetData(int newData, int searchKey);
-};
 // @fnv 0x006e12c0
-// pdb: PathingLOSMap::PathingLOSMap | PathingLOSMap.obj | retail, object-file run extension, low
-// pdb params: aCenter, afRadius
-void FUN_006e12c0_Class::SetData(int aiData, int aiKey)
+template <>
+void BSSimpleArray<signed char>::ReallocateStorage(unsigned int capacity, unsigned int preserve)
 {
-    if (currentData)
+    if (!pBuffer)
     {
-        if (aiKey == cachedKey)
-        {
-            currentData = v3(currentData, aiData);
-        }
-        else
-        {
-            int replacement = v1(aiData);
-            ProcessEntries_006d07d0(replacement, currentData, aiKey);
-            FUN_006a8500();
-            currentData = replacement;
-        }
+        pBuffer = _Allocate(capacity);
+        SimpleArrayStorage = capacity;
+    }
+    else if (preserve == SimpleArrayStorage)
+    {
+        pBuffer = _Reallocate(pBuffer, capacity);
     }
     else
     {
-        currentData = v1(aiData);
-        cachedKey = aiData;
+        signed char* replacement = _Allocate(capacity);
+        for (unsigned int i = 0; i < preserve; ++i)
+            replacement[i] = pBuffer[i];
+        _Deallocate(pBuffer);
+        pBuffer = replacement;
     }
 }
 

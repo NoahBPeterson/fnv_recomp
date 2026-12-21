@@ -241,25 +241,12 @@ BSSimpleArray<CombatTargetTimestamp, 1024>::BSSimpleArray()
     _InitialSetup(0, 0);
 }
 
-namespace fnv_00438690 {
-extern int DAT_01016024;
-
-struct GlobalObject_00869f00
-{
-    int* p;
-    void Clear(bool);
-    void UpdateState_00438690();
-};
-
 // @fnv 0x00438690
-// src: GUESS 0x00438690 (confidence: low)
-// pdb: BSSimpleArray<unsigned int,1024>::~BSSimpleArray<unsigned int,1024> | ExtraDataObjects.obj | debug, call graph, medium
-void GlobalObject_00869f00::UpdateState_00438690()
+template <>
+BSSimpleArray<unsigned int>::~BSSimpleArray()
 {
-    p = &DAT_01016024;
     Clear(true);
 }
-}  // namespace fnv_00438690
 
 void __cdecl Deallocate(void*);
 
@@ -988,22 +975,10 @@ int __cdecl NiGlobalStringTable_GetRealBufferStart(int* kHandle)
     return *kHandle - 8;
 }
 
-extern int DAT_01016024;
-struct FUN_00438660_class
-{
-    void* vtable;
-    FUN_00438660_class* BSSimpleArray_unsigned_int_1024_ctor();
-};
-// Sets the vtable to DAT_01016024, calls FUN_006b3eb0 with 0, 0, and returns this.
 // @fnv 0x00438660
-// src: XBOX_DEBUG_PDB 0x00438660
-// pdb: BSSimpleArray<unsigned int,1024>::BSSimpleArray<unsigned int,1024> | ExtraDataObjects.obj | debug, call graph (shared callers), high
-FUN_00438660_class* FUN_00438660_class::BSSimpleArray_unsigned_int_1024_ctor()
-{
-    vtable = &DAT_01016024;
-    reinterpret_cast<AX*>(this)->BSSimpleArray_float_1024_InitialSetup(0, 0);
-    return this;
-}
+template <>
+BSSimpleArray<unsigned int>::BSSimpleArray() : pBuffer(nullptr), iSize(0), SimpleArrayStorage(0)
+{}
 
 extern void* DAT_01016058;
 void __cdecl Deallocate(void*);
@@ -3546,19 +3521,7 @@ FUN_00436b20::FUN_00436b20(unsigned int apTalkAct, unsigned int apRef) : BSExtra
 }
 }
 
-struct FUN_00438690
-{
-    ~FUN_00438690();
-};
-struct FUN_004389d0 : FUN_00438690
-{
-    virtual ~FUN_004389d0();
-};
-// Empty destructor for FUN_004389d0, inheriting from FUN_00438690.
-// @fnv 0x004389d0
-// pdb: BSSimpleArray<unsigned int,1024>::`scalar deleting destructor' | ExtraDataObjects.obj | retail, vtable slot, high
-FUN_004389d0::~FUN_004389d0()
-{}
+// 004389d0 is emitted by the virtual destructor of BSSimpleArray<unsigned int>.
 
 namespace fnv_00436420 {
 struct Arg

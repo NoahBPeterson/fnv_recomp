@@ -32,7 +32,6 @@ class NavMeshTriangleDoorPortal;
 class NavMeshVertex;
 class ObstacleData;
 class ObstacleUndoData;
-class OutArr;
 class ParentChildLinks;
 class TESObjectCELL;
 
@@ -49,7 +48,8 @@ public:
     EdgeT* GetEdge_0068efd0(EdgeT* out, unsigned short tri, int idx);
     unsigned int GetGridCellCount() const;
     // 0x006911f0: delegates to the NavMeshGrid at +0xa8 and returns the triangle list of grid cell iIndex
-    void* NavMesh_GetTrianglesForGridCell(int iIndex);
+    BSSimpleArray<unsigned short, 1024>* GetTrianglesForGridCell(unsigned int index);
+    unsigned int GetCellIndex(const NiPoint3& point);
     TESForm* GetDoorForm();
     void* DestroyNavMesh(unsigned int flags);
     void __thiscall FUN_0068ed70();
@@ -61,7 +61,7 @@ public:
     void SetDeletionState(bool);
     void InitializeNavMeshData();
     void RebuildTriangleList();
-    unsigned int CollectTriangleCells(unsigned short tri, OutArr& out);
+    unsigned int CollectTriangleCells(unsigned short tri, BSSimpleArray<unsigned int>& out);
     void BuildPortalPOVs();
     void ComputeBounds(NiPoint3& apRetMin, NiPoint3& apRetMax);
     bool CheckNavMesh(int);

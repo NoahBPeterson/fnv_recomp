@@ -48,8 +48,11 @@ public:
 
     template <unsigned int M>
     void CopyTo(BSSimpleArray<T, M>* destination);
+    bool Contains(const T& value);
     template <class U>
     unsigned int Find(U& value, unsigned int start, bool (__cdecl* compare)(T&, U&));
+    template <class U>
+    unsigned int FindIndexBy(const U& value, unsigned int start, bool (__cdecl* compare)(const T&, const U&));
     unsigned int Find(const T& value, unsigned int start,
                       bool (__cdecl* compare)(const T&, const T&));
 

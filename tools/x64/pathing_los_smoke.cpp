@@ -2,6 +2,13 @@
 #include <cassert>
 #include <cstdio>
 #include <intrin.h>
+#include <cmath>
+#include <initializer_list>
+#define FNV64_NIPOINTER_INLINE_BODIES
+#include "NavMeshGrid.h"
+#include "NavMeshTriangle.h"
+#include "PathingLOSGrid.h"
+#include "PathingGridArrays.inl"
 #include "PathingLOSMap.h"
 #include "NavMeshCollection.h"
 #include "PathingNavMeshes.h"
@@ -29,6 +36,7 @@ public:
         NavMeshInfo** pBuffer = nullptr;
         unsigned iSize = 0;
     } AdjacentNavMeshes, PreferredAdjacentNavMeshes;
+    unsigned NavMeshID = 0;
     NavMeshPtr* handle = nullptr;
     bool ResolveNavMesh(NavMeshPtr& result)
     {
@@ -51,9 +59,23 @@ class NavMesh : public FormFixture, public NiRefObject
 {
 public:
     unsigned pad24[5];
-    struct { unsigned vptr, data, iSize; } Triangles;
-    unsigned pad44[48];
+    struct TriangleFixture
+    {
+        unsigned vptr;
+        NavMeshTriangle* data;
+        unsigned iSize;
+        NavMeshTriangle& GetAt(int i) { return data[i]; }
+    } Triangles;
+    unsigned pad44[25];
+    NavMeshGrid MeshGrid;
+    unsigned padD0[13];
+    unsigned int GetGridCellCount() const;
+    BSSimpleArray<unsigned short>* GetTrianglesForGridCell(unsigned int index);
+    unsigned int GetCellIndex(const NiPoint3& point);
+    unsigned int CollectTriangleCells(unsigned short tri, BSSimpleArray<unsigned int>& out);
     NavMeshInfo* pNavMeshInfo = nullptr;
+    NiPoint3 points[3];
+    const NiPoint3& GetVertex_0068f0a0(unsigned short i) { return points[i]; }
     const NavMeshInfo* GetNavMeshInfo_0068efb0();
     SearchCell* cell = nullptr;
     bool overlaps = true;
@@ -69,6 +91,7 @@ public:
         Triangles.iSize = size;
         assert(reinterpret_cast<char*>(static_cast<NiRefObject*>(this)) - reinterpret_cast<char*>(this) == 0x1c);
         assert(offsetof(NavMesh, iFormID) == 0xc && offsetof(NavMesh, Triangles) == 0x38);
+        assert(offsetof(NavMesh, MeshGrid) == 0xa8);
         assert(offsetof(NavMesh, pNavMeshInfo) == 0x104);
     }
 };
@@ -92,7 +115,23 @@ struct
     unsigned GetUInt() const { return count; }
 } g_011c3c90;
 
+// Fixed input buffers stand in for a loaded world. Only the uint index
+// and signed score arrays grow here; they use the production allocation path.
+NavMeshGrid::NavMeshGrid() : iGridSize(0), GridData(nullptr) {}
+
+class PathingLocation
+{
+public:
+    NavMeshInfo* pNavMesh;
+    unsigned short triangle;
+    NiPoint3 Location;
+    unsigned short GetShortValueAtOffset24() { return triangle; }
+    bool ResolveNavMesh(NavMeshPtr& mesh) { return pNavMesh && pNavMesh->ResolveNavMesh(mesh); }
+};
+
 #include "los_bodies.inl"
+#include "los_grid_bodies.inl"
+#include "fnv_combat_array.inl"
 
 static bool Visit(BSSimpleArray<NavMeshPtr>* apRetNavMeshes, SearchCell* centralCell)
 {
@@ -325,6 +364,146 @@ static void CheckDeletingDestructor(unsigned flags)
     }
 }
 
+static void CheckGridArrays()
+{
+    void* indices;
+    {
+        BSSimpleArray<unsigned int> out;
+        for (unsigned int i = 0; i < 2049; ++i)
+        {
+            assert(out.Add(i) == i);
+            if (i == 0) assert(out.SimpleArrayStorage == 4);
+            if (i == 4) assert(out.SimpleArrayStorage == 8);
+            if (i == 1024) assert(out.SimpleArrayStorage == 2048);
+        }
+        assert(out.SimpleArrayStorage == 3072);
+        for (unsigned i = 0; i < out.iSize; ++i)
+            assert(out.pBuffer[i] == i);
+        indices = out.pBuffer;
+        out.Clear(false);
+        assert(!out.iSize && out.pBuffer == indices && FnvMemory::Size(indices));
+    }
+    assert(!FnvMemory::Size(indices));
+    BSSimpleArray<signed char> bytes;
+    bytes.SetSize(2, true);
+    bytes.pBuffer[0] = -5;
+    bytes.SetSize(8, true);
+    assert(bytes.SimpleArrayStorage == 8 && bytes.pBuffer[0] == -5);
+    bytes.SetSize(2, true);
+    assert(bytes.SimpleArrayStorage == 2 && bytes.pBuffer[0] == -5);
+    auto* old = bytes.pBuffer;
+    bytes.Clear(true);
+    assert(!bytes.iSize && !bytes.pBuffer && !bytes.SimpleArrayStorage && !FnvMemory::Size(old));
+}
+
+static void CheckGridVisibility()
+{
+    NavMeshPtr holder;
+    auto* mesh = new NavMesh(100, 4);
+    mesh->IncRefCount();
+    holder.m_pObject = mesh;
+    NavMeshInfo info;
+    info.handle = &holder;
+    info.NavMeshID = mesh->iFormID;
+    BSSimpleArray<unsigned short> lists[4];
+    auto& grid = mesh->MeshGrid;
+    grid.GridData = lists;
+    grid.iGridSize = 2;
+    grid.GridBoundsMin.x = -5;
+    grid.GridBoundsMin.y = -10;
+    grid.fColumnSectionLen = 5;
+    grid.fRowSectionLen = 10;
+    assert(mesh->GetGridCellCount() == 4 && mesh->GetTrianglesForGridCell(3) == &lists[3]);
+    assert(!mesh->GetTrianglesForGridCell(4) && !mesh->GetTrianglesForGridCell(~0u));
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        auto& list = lists[i];
+        list.iSize = list.SimpleArrayStorage = 2;
+        list.pBuffer = list._Allocate(2);
+        list.pBuffer[0] = 3;
+        list.pBuffer[1] = (i == 1 || i == 3) ? 1 : 2;
+    }
+    assert(lists[1].FindIndexBy(1u, 0, MatchTriangleIndex) == 1);
+    assert(lists[1].FindIndexBy(0x10001u, 0, MatchTriangleIndex) == ~0u);
+    assert(lists[1].FindIndexBy(3u, 1, MatchTriangleIndex) == ~0u);
+    NavMeshTriangle triangles[4]{};
+    triangles[1].Vertices[1] = 1;
+    triangles[1].Vertices[2] = 2;
+    mesh->Triangles.data = triangles;
+    for (int i = 0; i < 3; ++i)
+    {
+        mesh->points[i].x = i ? 2.f : -50.f;
+        mesh->points[i].y = i == 2 ? 15.f : -1.f;
+        mesh->points[i].z = 0.f;
+    }
+    assert(mesh->GetCellIndex(mesh->points[0]) == 0 && mesh->GetCellIndex(mesh->points[1]) == 1);
+    BSSimpleArray<unsigned> selected;
+    unsigned int oldCell = 88;
+    selected.Add(oldCell);
+    auto* initial = selected.pBuffer;
+    assert(mesh->CollectTriangleCells(1, selected) == 2 && selected.pBuffer == initial);
+    assert(selected.pBuffer[0] == 1 && selected.pBuffer[1] == 3);
+
+    PathingLOSGridCell cells[4]{};
+    PathingLOSGrid los{};
+    los.info = &info;
+    los.cells.pBuffer = los.cells._Allocate(4);
+    los.cells.SimpleArrayStorage = los.cells.iSize = 4;
+    for (unsigned i = 0; i < 4; ++i)
+    {
+        cells[i].info = &info;
+        cells[i].identifier = i;
+        los.cells.pBuffer[i] = &cells[i];
+    }
+
+    PathingLocation query{&info, 1, mesh->points[1]};
+    NiPointer<PathingLOSMap> map(new PathingLOSMap(query.Location, 5));
+    assert(map->GetRatio() == 1.f);
+    map->iTotalTrianglesSeen = 1;
+    map->iTotalTrianglesUnseen = 3;
+    assert(map->GetRatio() == 0.25f);
+    BSSimpleArray<NavMeshPtr> input;
+    input.AppendValue(holder);
+    assert(map->BuildNavMeshMap(input));
+    auto* scores = map->GetTriangleScore(100);
+    scores[3] = 2;
+    scores[1] = 1;
+    scores[2] = -3;
+    assert(los.SetSeenTrianglesFromLOSMap(map));
+    assert(cells[1].allSeen && !cells[1].results.pBuffer && cells[3].allSeen);
+    assert(!cells[0].allSeen && cells[0].results.pBuffer[1] == -3);
+    assert(los.IsLocationSeen(&query));
+    assert(los.SetLocationSeen(&query, false) && !los.IsLocationSeen(&query));
+    for (auto i : {1u, 3u})
+    {
+        assert(!cells[i].allSeen && cells[i].results.iSize == 2);
+        assert(cells[i].results.pBuffer[0] == 1 && cells[i].results.pBuffer[1] == -1);
+    }
+    assert(cells[0].results.pBuffer[1] == -3 && cells[2].results.pBuffer[1] == -3);
+    assert(los.SetLOSMapFromSeenTriangles(map));
+    assert(scores[1] == -1 && scores[3] == 1 && scores[2] == -3 && scores[0] == 0x7f);
+    assert(los.SetLocationSeen(&query, true) && los.IsLocationSeen(&query));
+    assert(cells[1].InitFromLookup(map) && !cells[1].allSeen);
+    scores[1] = 0x7f;
+    assert(cells[1].InitFromLookup(map) && !cells[1].allSeen);
+    cells[1].results.Clear(false);
+    assert(!cells[1].UpdateNavMeshResults(&query, false));
+    assert(cells[1].ApplyTriFlags(map) && scores[1] == 0 && scores[3] == 1);
+    scores[1] = 5;
+    assert(cells[1].InitFromLookup(map) && cells[1].allSeen);
+    assert(cells[1].ApplyTriFlags(map) && scores[1] == 3 && scores[3] == 3);
+    cells[1].identifier = 4;
+    assert(!cells[1].InitFromLookup(map) && !cells[1].ApplyTriFlags(map));
+    assert(los.SetSeenTrianglesFromLOSMap(map) && los.SetLOSMapFromSeenTriangles(map));
+    info.NavMeshID = 777;
+    assert(!cells[0].InitFromLookup(map) && !cells[0].ApplyTriFlags(map));
+    info.NavMeshID = 100;
+    info.handle = nullptr;
+    assert(!los.SetLocationSeen(&query, true) && !los.IsLocationSeen(&query));
+    assert(!cells[0].InitFromLookup(map));
+    assert(mesh->GetRefCount() == 3 && map->GetRefCount() == 1);
+}
+
 int main()
 {
     assert(FnvMemory::Initialize());
@@ -334,9 +513,11 @@ int main()
         CheckFindAndVisit();
         CheckScores();
         CheckGrowth();
+        CheckGridArrays();
+        CheckGridVisibility();
         CheckDeletingDestructor(0);
         CheckDeletingDestructor(1);
         assert(NiRefObject::ms_lObjectCount == 0);
     }
-    std::puts("Win32 LOS: 3 cycles, loaded/merge/neighbor search, colliding offsets/triangle boundaries, 2049 handles, zero live objects.");
+    std::puts("Win32 LOS: 3 cycles, merge/search, grid membership, score round trip, 2049 indices/handles, zero live objects.");
 }

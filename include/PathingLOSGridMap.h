@@ -1,6 +1,8 @@
 #pragma once
 #include "NiRefObject.h"
 
+class PathingLocation;
+
 // pdb: class PathingLOSGridMap, size 0x54 (here 0x48), bases: NiRefObject, 6 members
 class PathingLOSGridMap : public NiRefObject
 {
@@ -23,6 +25,8 @@ public:
     };
 
     virtual ~PathingLOSGridMap();
+    bool SetLocationSeen(PathingLocation* location, bool seen);
+    bool IsLocationSeen(PathingLocation* location);
 
     void __thiscall ClearMap();
     void __thiscall Initialize_006e0320(void* arCenter, float afRadius);

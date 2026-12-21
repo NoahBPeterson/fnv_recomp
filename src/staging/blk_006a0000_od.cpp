@@ -9500,15 +9500,6 @@ struct AdjMesh
     unsigned int GetTriangleCount();
 };
 
-typedef int(__cdecl* AdjCompareFn)(const void*, const void*);
-int __cdecl AdjCompareIndex(const void* apA, const void* apB);
-
-struct AdjIndexArray
-{
-    unsigned int GetSize();
-    unsigned short* GetAt(unsigned int auiIndex);
-    int Find(unsigned int* apValue, unsigned int auiStart, AdjCompareFn apfnCompare);
-};
 
 struct AdjSource
 {
@@ -9520,7 +9511,7 @@ struct AdjSource
     int unk14;
     int unk18;
     int unk1C;
-    AdjIndexArray kIndices;
+    BSSimpleArray<unsigned short> kIndices;
 };
 
 struct AdjEntry
@@ -9554,9 +9545,9 @@ struct AdjBuilder
 // pdb locals: i, pthisTri, e, ptri, boundsTriangle, bInList, j, iboundsTriangleIndex, f
 void AdjBuilder::CollectLinkedTriangles(AdjEntryArray* apOut)
 {
-    for (unsigned int i = 0; i < pSource->kIndices.GetSize(); i++)
+    for (unsigned int i = 0; i < pSource->kIndices.iSize; i++)
     {
-        AdjTriangle* pTri = pMesh->GetTriangle(*pSource->kIndices.GetAt(i));
+        AdjTriangle* pTri = pMesh->GetTriangle(pSource->kIndices.pBuffer[i]);
         pTri->SetFlag(0x100);
         for (int j = 0; j < 3; j++)
         {
@@ -9566,7 +9557,7 @@ void AdjBuilder::CollectLinkedTriangles(AdjEntryArray* apOut)
                 if (uiLinked >= pMesh->GetTriangleCount())
                     continue;
                 AdjTriangle* pLinked = pMesh->GetTriangle((unsigned short)uiLinked);
-                if (pSource->kIndices.Find(&uiLinked, 0, AdjCompareIndex) == -1)
+                if (pSource->kIndices.FindIndexBy(uiLinked, 0, MatchTriangleIndex) == ~0u)
                 {
                     bool bFound = false;
                     for (unsigned int k = 0; k < apOut->GetSize(); k++)
@@ -9644,13 +9635,6 @@ struct MeshX
     bool FindAdjacentEdge(unsigned short, int, unsigned short*, unsigned short*, unsigned short*);
     int NavMesh_GetObstacleForTriangle(unsigned short, int);
 };
-bool __cdecl AreWideCharsEqual(const unsigned short&, const unsigned short&);
-struct NavMeshTriList : DA00694f80
-{
-    unsigned int GetSize() const;
-    int FindMatchingIndex(const unsigned short&, unsigned int,
-                          bool(__cdecl*)(const unsigned short&, const unsigned short&));
-};
 struct Holder8
 {
     int f00;
@@ -9661,7 +9645,7 @@ struct Holder8
     int f14;
     int f18;
     int f1c;
-    NavMeshTriList m_kNavMeshTriangleList;
+    BSSimpleArray<unsigned short> m_kNavMeshTriangleList;
 };
 struct ArrV
 {
@@ -9703,9 +9687,9 @@ struct HostB60
 void HostB60::BuildNavMeshEdges()
 {
     int i;
-    for (i = 0; i < p8->m_kNavMeshTriangleList.GetSize(); ++i)
+    for (i = 0; i < p8->m_kNavMeshTriangleList.iSize; ++i)
     {
-        TriX* tri = (TriX*)mesh->GetTriangle(p8->m_kNavMeshTriangleList.GetAt(i));
+        TriX* tri = (TriX*)mesh->GetTriangle(p8->m_kNavMeshTriangleList.pBuffer[i]);
         int j;
         for (j = 0; j < 3; ++j)
         {
@@ -9724,7 +9708,7 @@ void HostB60::BuildNavMeshEdges()
             }
             else
             {
-                if (p8->m_kNavMeshTriangleList.FindMatchingIndex(tri->GetEdgeExtraInfo_0068f2c0(j), 0, AreWideCharsEqual) == -1)
+                if (p8->m_kNavMeshTriangleList.FindIndexBy(tri->GetEdgeExtraInfo_0068f2c0(j), 0, MatchTriangleID) == ~0u)
                 {
                     cls = 2;
                     flagE = true;
@@ -9762,18 +9746,18 @@ void HostB60::BuildNavMeshEdges()
                     int outB;
                     int outA;
                     if (((MeshX*)mesh)
-                            ->FindAdjacentEdge(p8->m_kNavMeshTriangleList.GetAt(i), j, (unsigned short*)&outC,
+                            ->FindAdjacentEdge(p8->m_kNavMeshTriangleList.pBuffer[i], j, (unsigned short*)&outC,
                                                (unsigned short*)&outA, (unsigned short*)&outB))
                         ed->NavMeshObstacleEdge_AddTriangle(outA, outB);
                 }
                 if (cls == 3)
                 {
-                    ((MeshX*)mesh)->NavMesh_GetObstacleForTriangle(p8->m_kNavMeshTriangleList.GetAt(i), (int)&ed->f1c);
+                    ((MeshX*)mesh)->NavMesh_GetObstacleForTriangle(p8->m_kNavMeshTriangleList.pBuffer[i], (int)&ed->f1c);
                 }
                 if (cls == 4)
                 {
                     ed->f20 = 0;
-                    ed->f24 = p8->m_kNavMeshTriangleList.GetAt(i);
+                    ed->f24 = p8->m_kNavMeshTriangleList.pBuffer[i];
                     ed->f28 = j;
                     ed->f2c = tri->GetEdgeExtraInfo_0068f2c0(j);
                 }

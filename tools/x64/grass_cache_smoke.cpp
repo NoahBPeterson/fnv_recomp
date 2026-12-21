@@ -358,8 +358,8 @@ static void CheckGrassTypes()
 {
     NiTriShape shape;
     NiTriStrips strips;
-    const auto* shapeType = TallGrassTriShape_GetRTTI();
-    const auto* stripsType = TallGrassTriStrips_GetRTTI();
+    const auto* shapeType = &NiGeometryTypes::TallGrassTriShape;
+    const auto* stripsType = &NiGeometryTypes::TallGrassTriStrips;
     assert(!std::strcmp(shapeType->m_pcName, "TallGrassTriShape"));
     assert(!std::strcmp(stripsType->m_pcName, "TallGrassTriStrips"));
     assert(shapeType->m_pkBaseRTTI == shape.GetRTTI());

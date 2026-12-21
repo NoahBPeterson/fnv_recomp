@@ -491,9 +491,9 @@ void __thiscall FUN_0069aeb0_class::ForwardCall_0069aeb0(int a)
 }
 
 // @fnv 0x0069b1b0
-bool AreWideCharsEqual(const unsigned short* a, const unsigned short* b)
+bool __cdecl MatchTriangleID(const unsigned short& entry, const unsigned short& key)
 {
-    return *a == *b;
+    return entry == key;
 }
 
 namespace fnv_0069b1d0 {
@@ -547,9 +547,9 @@ void* __thiscall FUN_0069b220_class::Reallocate_Thunk(void* arg, unsigned int si
 
 // @fnv 0x0069b2a0
 // src: GUESS 0x0069b2a0 (confidence: low)
-int __cdecl Object_ComputeValue_0069b2a0(const unsigned short* ausLeft, const unsigned short* ausRight)
+bool __cdecl MatchTriangleIndex(const unsigned short& entry, const unsigned int& key)
 {
-    return *ausLeft == *reinterpret_cast<const int*>(ausRight);
+    return entry == key;
 }
 
 extern int DAT_0106b1e0;
@@ -717,23 +717,11 @@ unsigned short& FUN_0069dec0_class::BSSimpleArray_unsigned_short_1024_GetAt(int 
     return ((DA00694f80*)this)->GetAt(index);
 }
 
-bool __cdecl AreWideCharsEqual(const unsigned short& a, const unsigned short& b);
-struct NavMeshTriList
-{
-    int FindMatchingIndex(const unsigned short&, unsigned int,
-                          bool(__cdecl*)(const unsigned short&, const unsigned short&));
-};
-struct FUN_0069dee0_class
-{
-    bool Contains(const unsigned short& a);
-};
-// Searches the NavMeshTriList for the given unsigned short using AreWideCharsEqual and returns whether the index is not -1.
 // @fnv 0x0069dee0
-// pdb: BSSimpleArray<unsigned short,1024>::IsInArray | NavMeshGrid.obj | debug, call graph (shared callers), low
-// pdb params: aValue
-bool FUN_0069dee0_class::Contains(const unsigned short& ausValue)
+template <>
+bool BSSimpleArray<unsigned short>::Contains(const unsigned short& value)
 {
-    return reinterpret_cast<NavMeshTriList*>(this)->FindMatchingIndex(ausValue, 0, AreWideCharsEqual) != -1;
+    return FindIndexBy(value, 0, MatchTriangleID) != ~0u;
 }
 
 struct FUN_0069dfb0_class
@@ -1527,22 +1515,10 @@ FUN_0069d280::FUN_0069d280() : m0(0)
     a.f0 = 3.4028234663852886e+38F;
 }
 
-struct FUN_0069da10_C
-{
-    int _pad[9];
-    char* _p;
-    bool __thiscall NavMeshGrid_IsTriangleInGridCell_0(unsigned short v, int idx);
-};
-// Indexes into the array at _p by idx and forwards v to the element's Contains, returning its result.
 // @fnv 0x0069da10
-// src: COMMUNITY 0x0069da10
-// pdb: NavMeshGrid::IsTriangleInGridCell | NavMeshGrid.obj | debug, object-file run extension, low
-// pdb params: aiTriangle, aiIndex
-// pdb locals: parray
-bool __thiscall FUN_0069da10_C::NavMeshGrid_IsTriangleInGridCell_0(unsigned short ausValue, int aiIndex)
+bool NavMeshGrid::IsTriangleInGridCell(unsigned short triangle, unsigned int index)
 {
-    FUN_0069dee0_class* e = (FUN_0069dee0_class*)(_p + (aiIndex << 4));
-    return e->Contains(ausValue);
+    return GridData[index].Contains(triangle);
 }
 
 struct Dummy006815c0

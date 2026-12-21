@@ -11,6 +11,11 @@
 #include "../../include/BGSSaveFormBuffer.h"
 #include "../../include/InterfacedClass.h"
 #include "../../include/NavMeshPtr.h"
+#include "../../include/NavMesh.h"
+#include "../../include/NavMeshInfo.h"
+#include "../../include/NiPointer.h"
+#include "../../include/PathingLOSGrid.h"
+#include "../../include/PathingLOSMap.h"
 #include "../../include/GO.h"
 #include "../../include/MemoryManager.h"
 #include "../../include/PathBuilderDetailedPathInfos.h"
@@ -1858,24 +1863,11 @@ PathingLocation::PathingLocation(const NiPoint3* aLocation, TESWorldSpace* apWor
     SetLocationData(const_cast<NiPoint3*>(aLocation), 0, apWorldSpace);
 }
 
-struct FUN_006dfd70_Class
-{
-    unsigned int InitFromLookup();
-    unsigned int GetFlags();
-    unsigned int* GetAt(int, unsigned int);
-    bool PathingLOSGrid_SetSeenTrianglesFromLOSMap(unsigned int aspLOSMap);
-};
-// Iterates over all entries up to GetFlags(), calls InitFromLookup on each element obtained via GetAt(i, idx), and returns true.
 // @fnv 0x006dfd70
-// src: COMMUNITY 0x006dfd70
-// pdb: PathingLOSGrid::SetSeenTrianglesFromLOSMap | PathingLOSGridMap.obj | debug, upstream name already matches, high
-// pdb params: aspLOSMap
-// pdb locals: i
-bool FUN_006dfd70_Class::PathingLOSGrid_SetSeenTrianglesFromLOSMap(unsigned int aspLOSMap)
+bool PathingLOSGrid::SetSeenTrianglesFromLOSMap(const NiPointer<PathingLOSMap>& map)
 {
-    unsigned int i = 0;
-    for (; i < GetFlags(); ++i)
-        ((FUN_006dfd70_Class*)*GetAt(i, aspLOSMap))->InitFromLookup();
+    for (unsigned int i = 0; i < cells.iSize; ++i)
+        cells.pBuffer[i]->InitFromLookup(map);
     return true;
 }
 
@@ -2059,72 +2051,26 @@ void FUN_006dc890_Class::PathingAvoidNode_SaveGame(BGSSaveFormBuffer* apSaveGame
         apSaveGameBuffer->SaveData((char*)this + 0xc, 0xc, 0);
 }
 
-struct FUN_00438690
-{
-    void* m_pBuffer;
-    unsigned int m_uiSize;
-    unsigned int m_uiAlloc;
-    unsigned int m_uiGrow;
-    ~FUN_00438690();
-};
-struct PSM3 : FUN_00438690
-{
-    PSM3();
-};
-// Exe 0x006dfe90: local storage view; GetFlags binds the folded DWORD-at-+8 accessor 0x0044ddc0.
-struct BlkOffset08View
-{
-    unsigned int GetFlags();
-};
-struct Arr
-{
-    unsigned int* GetAt(int);
-};
 struct FUN_006a7ad0_shell
 {
     unsigned int& BSSimpleArray_NiAVObject_1024_GetAt(int);
 };
-struct FUN_00691350_S
-{
-    void CollectTriangleCells(unsigned short, PSM3&);
-};
-struct FUN_006df780_S
-{
-    bool UpdateNavMeshResults(PathingLocation*, bool);
-};
-
-struct FUN_006dfe90_S
-{
-    bool PathingLOSGrid_SetLocationSeen(PathingLocation* arLocation, bool abSeen);
-};
-
 // @fnv 0x006dfe90
-// src: XBOX_PDB 0x006dfe90
-// pdb: PathingLOSGrid::SetLocationSeen | PathingLOSGridMap.obj | retail, upstream name already matches, high
-// pdb params: arLocation, abSeen
-// pdb locals: spmesh, gridCells, bresult, i, iindex
-bool FUN_006dfe90_S::PathingLOSGrid_SetLocationSeen(PathingLocation* arLocation, bool abSeen)
+bool PathingLOSGrid::SetLocationSeen(PathingLocation* location, bool seen)
 {
-    NavMeshPtr apSearchNavMesh;
-    bool bResult;
-    if (arLocation->ResolveNavMesh(apSearchNavMesh))
+    NavMeshPtr mesh;
+    if (!location->ResolveNavMesh(mesh))
+        return false;
+    BSSimpleArray<unsigned int> indices;
+    mesh->CollectTriangleCells(location->GetShortValueAtOffset24(), indices);
+    bool changed = false;
+    for (unsigned int i = 0; i < indices.iSize; ++i)
     {
-        PSM3 triangles;
-        ((FUN_00691350_S*)reinterpret_cast<const GO*>(&apSearchNavMesh)->operator unsigned int())
-            ->CollectTriangleCells(arLocation->GetShortValueAtOffset24(), triangles);
-        bResult = false;
-        for (unsigned int i = 0; i < ((BlkOffset08View*)&triangles)->GetFlags(); i++)
-        {
-            unsigned int index = ((FUN_006a7ad0_shell*)&triangles)->BSSimpleArray_NiAVObject_1024_GetAt(i);
-            if (index < ((BlkOffset08View*)this)->GetFlags())
-            {
-                if (((FUN_006df780_S*)*((Arr*)this)->GetAt(index))->UpdateNavMeshResults(arLocation, abSeen))
-                    bResult = true;
-            }
-        }
-        return bResult;
+        unsigned int index = indices.pBuffer[i];
+        if (index < cells.iSize && cells.pBuffer[index]->UpdateNavMeshResults(location, seen))
+            changed = true;
     }
-    return false;
+    return changed;
 }
 
 struct Elem16
@@ -2518,45 +2464,15 @@ int FUN_006dc500_Class::ProcessAndReturnValue_006dc500()
 
 
 
-struct FUN_00691240_shell
-{
-    unsigned int __thiscall ForwardToInner(const NiPoint3& location);
-};
-
-
-struct FUN_006df5f0_Class
-{
-    bool __thiscall IsLocationOnPath(PathingLocation* path);
-};
-
-struct FUN_006dfdc0_Class
-{
-    bool PathingLOSGrid_IsLocationSeen(PathingLocation* arLocation);
-};
-
-// Gets the path's navmesh and location, looks up the location index in this array, and delegates the check to the element at that index.
 // @fnv 0x006dfdc0
-// src: XBOX_PDB 0x006dfdc0
-// pdb: PathingLOSGrid::IsLocationSeen | PathingLOSGridMap.obj | retail, upstream name already matches, high
-// pdb params: arLocation
-// pdb locals: spmesh, iindex
-bool FUN_006dfdc0_Class::PathingLOSGrid_IsLocationSeen(PathingLocation* arLocation)
+bool PathingLOSGrid::IsLocationSeen(PathingLocation* location)
 {
-    NavMeshPtr navMesh;
-
-    if (arLocation->ResolveNavMesh(navMesh))
-    {
-        unsigned int index = reinterpret_cast<FUN_00691240_shell*>(reinterpret_cast<const GO*>(&navMesh)->operator unsigned int())->ForwardToInner(
-            arLocation->GetLocation());
-
-        if (index < reinterpret_cast<BlkOffset08View*>(this)->GetFlags())
-        {
-            return reinterpret_cast<FUN_006df5f0_Class*>(*reinterpret_cast<Arr*>(this)->GetAt(index))
-                ->IsLocationOnPath(arLocation);
-        }
-    }
-
-    return false;
+    NavMeshPtr mesh;
+    if (!location->ResolveNavMesh(mesh))
+        return false;
+    const NiPoint3 point = location->Location;
+    unsigned int index = mesh->GetCellIndex(point);
+    return index < cells.iSize && cells.pBuffer[index]->IsLocationOnPath(location);
 }
 
 struct FUN_006db450_Element;
@@ -4423,128 +4339,53 @@ PathingLocation::PathingLocation(Location16* aWorldLocation)
                     reinterpret_cast<TESObjectCELL*>(b), reinterpret_cast<TESWorldSpace*>(a));
 }
 
-struct TriList6df2
-{
-    unsigned int FUN_0044ddc0();
-    const unsigned short* BSSimpleArray_unsigned_short_1024_GetAt(unsigned int uiIndex) const;
-};
-
-#include "../../include/NavMesh.h"
-
-struct Grid6df2
-{
-    char* GetTriangleScore(void* pkKey);
-};
-
-struct GridOwner6df2
-{
-    Grid6df2* Modelloader_GetReferencedThis();
-};
-
-struct Location6df2
-{
-    void* Modelloader_GetReferencedThis();
-    bool FUN_0069ad00(NavMeshPtr& aReturnNavMeshPtr);
-};
-
-struct Values6df2
-{
-    unsigned int FUN_0044ddc0();
-    bool NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty();
-    char* AddOffset(unsigned int uiIndex);
-};
-
-unsigned int __cdecl FUN_0042f5a0(unsigned int uiA, unsigned int uiB);
-
-struct TriFlags6df2
-{
-    bool m_bEnableState;
-    char m_acPad1[3];
-    Values6df2 m_kValues;
-    char m_acPad8[0xc];
-    Location6df2* m_pkLocation;
-    int m_iTriList;
-    bool ApplyTriFlags(GridOwner6df2* pkOwner);
-};
-
 // @fnv 0x006df230
-bool TriFlags6df2::ApplyTriFlags(GridOwner6df2* pkOwner)
+bool PathingLOSGridCell::ApplyTriFlags(const NiPointer<PathingLOSMap>& map)
 {
-    char* pcFlags = pkOwner->Modelloader_GetReferencedThis()->GetTriangleScore(m_pkLocation->Modelloader_GetReferencedThis());
-    if (!pcFlags)
+    char* scores = map.m_pObject->GetTriangleScore(info->NavMeshID);
+    if (!scores)
         return false;
-    NavMeshPtr kNavMesh;
-    if (!m_pkLocation->FUN_0069ad00(kNavMesh))
+    NavMeshPtr mesh;
+    if (!info->ResolveNavMesh(mesh))
         return false;
-    TriList6df2* pkTriList = static_cast<TriList6df2*>(kNavMesh.Modelloader_GetReferencedThis()->NavMesh_GetTrianglesForGridCell(m_iTriList));
-    if (!pkTriList)
+    const BSSimpleArray<unsigned short>* triangles = mesh->GetTrianglesForGridCell(identifier);
+    if (!triangles)
         return false;
-    if (!m_kValues.NiTListBase_DFALL_NiTListItem_BSAnimGroupSequence_const_BSAnimGroupSequence_const_IsEmpty())
+
+    if (results.iSize)
     {
-        unsigned int ItemUpdateArray = FUN_0042f5a0(m_kValues.FUN_0044ddc0(), pkTriList->FUN_0044ddc0());
-        for (unsigned int i = 0; i < ItemUpdateArray; i++)
-            pcFlags[*pkTriList->BSSimpleArray_unsigned_short_1024_GetAt(i)] = *m_kValues.AddOffset(i);
+        unsigned int count = results.iSize < triangles->iSize ? results.iSize : triangles->iSize;
+        for (unsigned int i = 0; i < count; ++i)
+            scores[triangles->pBuffer[i]] = results.pBuffer[i];
     }
-    else if (m_bEnableState)
+    else if (allSeen)
     {
-        for (unsigned int j = 0; j < pkTriList->FUN_0044ddc0(); j++)
-            pcFlags[*pkTriList->BSSimpleArray_unsigned_short_1024_GetAt(j)] = 3;
+        for (unsigned int i = 0; i < triangles->iSize; ++i)
+            scores[triangles->pBuffer[i]] = 3;
     }
     else
     {
-        for (unsigned int k = 0; k < pkTriList->FUN_0044ddc0(); k++)
-            if (pcFlags[*pkTriList->BSSimpleArray_unsigned_short_1024_GetAt(k)] == 0x7f)
-                pcFlags[*pkTriList->BSSimpleArray_unsigned_short_1024_GetAt(k)] = 0;
+        for (unsigned int i = 0; i < triangles->iSize; ++i)
+            if (scores[triangles->pBuffer[i]] == 0x7f)
+                scores[triangles->pBuffer[i]] = 0;
     }
     return true;
 }
 
-struct TriList6df5
-{
-    unsigned int FUN_0044ddc0();
-    unsigned short& BSSimpleArray_unsigned_short_1024_GetAt(unsigned int uiIndex);
-};
-
-struct Owner6df5
-{
-    bool FUN_0069ad00(NavMeshPtr& aReturnNavMeshPtr);
-};
-
-struct Flags6df5
-{
-    unsigned int FUN_0044ddc0();
-    char* AddOffset(unsigned int uiIndex);
-    int unk00[4];
-};
-
-
-struct Path6df5
-{
-    bool m_bDone;
-    Flags6df5 m_kFlags;
-    Owner6df5* m_pkOwnerManager;
-    int m_iTriangle;
-    bool IsLocationOnPath(PathingLocation* pkLoc);
-};
-
-// Checks whether the path is done or the navmesh triangle list contains the location's triangle with a positive flag.
 // @fnv 0x006df5f0
-bool Path6df5::IsLocationOnPath(PathingLocation* pkLoc)
+bool PathingLOSGridCell::IsLocationOnPath(PathingLocation* location)
 {
-    if (m_bDone)
+    if (allSeen)
         return true;
-    NavMeshPtr kNavMesh;
-    if (!m_pkOwnerManager->FUN_0069ad00(kNavMesh))
+    NavMeshPtr mesh;
+    if (!info->ResolveNavMesh(mesh))
         return false;
-    TriList6df5* pkTris = reinterpret_cast<TriList6df5*>(kNavMesh.Modelloader_GetReferencedThis()->NavMesh_GetTrianglesForGridCell(m_iTriangle));
-    if (pkTris->FUN_0044ddc0() != m_kFlags.FUN_0044ddc0())
+    const BSSimpleArray<unsigned short>* triangles = mesh->GetTrianglesForGridCell(identifier);
+    if (triangles->iSize != results.iSize)
         return false;
-    for (unsigned int i = 0; i < pkTris->FUN_0044ddc0(); i++)
-    {
-        unsigned short usTri = pkTris->BSSimpleArray_unsigned_short_1024_GetAt(i);
-        if (usTri == pkLoc->GetShortValueAtOffset24())
-            return *m_kFlags.AddOffset(i) > 0;
-    }
+    for (unsigned int i = 0; i < triangles->iSize; ++i)
+        if (triangles->pBuffer[i] == location->GetShortValueAtOffset24())
+            return results.pBuffer[i] > 0;
     return false;
 }
 
@@ -5185,31 +5026,11 @@ FUN_006dfcb0::FUN_006dfcb0(int a, int b)
     PathingLOSGridCell_Setup(a, b);
 }
 
-class Elem6DFD
-{
-  public:
-    void ApplyTriFlags();
-};
-
-class List6DFD
-{
-  public:
-    unsigned int FUN_0044ddc0();
-    Elem6DFD** FUN_00877a30(unsigned int index, int arg);
-
-    bool PathingLOSGrid_SetLOSMapFromSeenTriangles(int aspLOSMap);
-};
-
-// Iterates over all elements in the list and calls ApplyTriFlags on each one, returning true.
 // @fnv 0x006dfd20
-// src: XBOX_DEBUG_PDB 0x006dfd20
-// pdb: PathingLOSGrid::SetLOSMapFromSeenTriangles | PathingLOSGridMap.obj | debug, call graph, high
-// pdb params: aspLOSMap
-// pdb locals: i
-bool List6DFD::PathingLOSGrid_SetLOSMapFromSeenTriangles(int aspLOSMap)
+bool PathingLOSGrid::SetLOSMapFromSeenTriangles(const NiPointer<PathingLOSMap>& map)
 {
-    for (unsigned int i = 0; i < FUN_0044ddc0(); i++)
-        (*FUN_00877a30(i, aspLOSMap))->ApplyTriFlags();
+    for (unsigned int i = 0; i < cells.iSize; ++i)
+        cells.pBuffer[i]->ApplyTriFlags(map);
     return true;
 }
 

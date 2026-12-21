@@ -791,18 +791,10 @@ unsigned int NavMesh::GetGridCellCount() const
     return MeshGrid.GetGridSize() * MeshGrid.GetGridSize();
 }
 
-struct FUN_006911f0_shell
-{
-    void NavMeshGrid_GetTrianglesForGridCell(int);
-    void NavMesh_GetTrianglesForGridCell(int a);
-};
 // @fnv 0x006911f0
-// src: COMMUNITY 0x006911f0
-// pdb: NavMesh::GetTrianglesForGridCell | NavMesh.obj | debug, object-file run extension, low
-// pdb params: aiGridCellIndex
-void FUN_006911f0_shell::NavMesh_GetTrianglesForGridCell(int a)
+BSSimpleArray<unsigned short, 1024>* NavMesh::GetTrianglesForGridCell(unsigned int index)
 {
-    ((FUN_006911f0_shell*)((char*)this + 0xa8))->NavMeshGrid_GetTrianglesForGridCell(a);
+    return MeshGrid.GetTrianglesForGridCell(index);
 }
 
 // Converts a point to grid coordinates via GetCellCoords and returns the linear cell index x * m_uiGridIndex + y.
@@ -817,22 +809,10 @@ int NavMeshGrid::GetCellIndex(NiPoint3 const& aPoint)
     }
 }
 
-struct Dummy914e0
-{
-    int fld0;
-    void NavMeshGrid_IsTriangleInGridCell_0(unsigned short, int);
-    void NavMeshGrid_IsTriangleInGridCell(unsigned short, int, int);
-};
-// Calls FUN_0069da10 with a and b plus c multiplied by fld0.
 // @fnv 0x006914e0
-// src: COMMUNITY 0x006914e0
-// pdb: NavMeshGrid::IsTriangleInGridCell | NavMeshGrid.obj | retail, upstream name already matches, medium
-// pdb note: debug build links it to NavMesh::GetStaticAvoidNode
-// pdb params: aiTriangle, aiIndex
-// pdb locals: parray
-void Dummy914e0::NavMeshGrid_IsTriangleInGridCell(unsigned short a, int b, int c)
+bool NavMeshGrid::IsTriangleInGridCell(unsigned short triangle, unsigned int column, unsigned int row)
 {
-    NavMeshGrid_IsTriangleInGridCell_0(a, c * fld0 + b);
+    return IsTriangleInGridCell(triangle, row * iGridSize + column);
 }
 
 struct EH;
@@ -1081,44 +1061,19 @@ bool FUN_00690e70_shell::IsFlag400Set()
     return 0 < (field_c & 0x400);
 }
 
-struct S691210
-{
-    unsigned int m0;
-    char _pad[32];
-    int mBase;
-    int NavMeshGrid_GetTrianglesForGridCell(unsigned int);
-};
-// Returns 0 if idx is outside m0*m0, otherwise returns idx*16 plus mBase.
 // @fnv 0x00691210
-// src: COMMUNITY 0x00691210
-// pdb: NavMesh::GetTrianglesForGridCell | NavMesh.obj | debug, object-file run extension, low
-// pdb params: aiRow, aiCol
-int S691210::NavMeshGrid_GetTrianglesForGridCell(unsigned int uiIndex)
+// Borrow the array in the grid; the PC compares the index as an unsigned value.
+BSSimpleArray<unsigned short, 1024>* NavMeshGrid::GetTrianglesForGridCell(unsigned int index)
 {
-    if (uiIndex >= m0 * m0)
-    {
+    if (index >= iGridSize * iGridSize)
         return 0;
-        goto done;
-    }
-    return uiIndex * 16 + mBase;
-done:;
+    return GridData + index;
 }
 
-struct FUN_00691240_shell
-{
-    char _pad_a8[0xa8];
-    struct Inner
-    {
-        void GetCellIndex(int);
-    };
-    Inner inner;
-    void ForwardToInner(int arg);
-};
-
 // @fnv 0x00691240
-void __thiscall FUN_00691240_shell::ForwardToInner(int arg)
+unsigned int NavMesh::GetCellIndex(const NiPoint3& point)
 {
-    inner.GetCellIndex(arg);
+    return MeshGrid.GetCellIndex(point);
 }
 
 namespace fnv_00691590 {
@@ -1841,52 +1796,36 @@ void NavMeshGrid::GetCellCoords(NiPoint3 const& point, unsigned int& outRow, uns
     outRow = row;
 }
 
-struct GridStub
-{
-    int gridWidth;
-    void GetCoords(const NiPoint3& pt, unsigned int& x, unsigned int& y);
-    bool EmptyStructPlaceholder(unsigned short tri, int y, int x);
-};
-struct OutArr
-{
-    void Clear(bool);
-    unsigned int Add(int&);
-    unsigned int GetSize();
-};
-unsigned int MaxU(unsigned int, unsigned int);
-unsigned int MinU(unsigned int, unsigned int);
 // @fnv 0x00691350
-unsigned int NavMesh::CollectTriangleCells(unsigned short tri, OutArr& out)
+unsigned int NavMesh::CollectTriangleCells(unsigned short tri, BSSimpleArray<unsigned int>& out)
 {
-    NavMeshTriangle* pTri6 = &Triangles.GetAt((int)tri);
-    out.Clear(false);
-    unsigned int maxX2 = 0;
-    unsigned int minX7 = 0xFFFFFFFF;
-    unsigned int maxY8 = 0;
-    unsigned int minY7 = 0xFFFFFFFF;
-    for (unsigned int i = 0; i < 3; i++)
+    NavMeshTriangle& triangle = Triangles.GetAt(static_cast<int>(tri));
+    out.iSize = 0; // Clear(false) retains storage; indices are trivial.
+    unsigned int firstRow = ~0u, firstColumn = ~0u;
+    unsigned int lastRow = 0, lastColumn = 0;
+    for (int i = 0; i < 3; ++i)
     {
-        const NiPoint3& pt2 = GetVertex_0068f0a0(pTri6->GetVert_005582d0(i));
-        unsigned int x9 = 0;
-        unsigned int y6 = 0;
-        reinterpret_cast<GridStub*>(&MeshGrid)->GetCoords(pt2, x9, y6);
-        maxX2 = MaxU(maxX2, x9);
-        minX7 = MinU(minX7, x9);
-        maxY8 = MaxU(maxY8, y6);
-        minY7 = MinU(minY7, y6);
+        const NiPoint3& point = GetVertex_0068f0a0(triangle.GetVert_005582d0(i));
+        unsigned int row, column;
+        MeshGrid.GetCellCoords(point, row, column);
+        // 00403940 / 0042f5a0 compare unsigned values.
+        lastRow = lastRow > row ? lastRow : row;
+        firstRow = firstRow < row ? firstRow : row;
+        lastColumn = lastColumn > column ? lastColumn : column;
+        firstColumn = firstColumn < column ? firstColumn : column;
     }
-    for (unsigned int xi2 = minX7; xi2 < maxX2 + 1; xi2++)
+    for (unsigned int row = firstRow; row < lastRow + 1; ++row)
     {
-        for (unsigned int yi = minY7; yi < maxY8 + 1; yi++)
+        for (unsigned int column = firstColumn; column < lastColumn + 1; ++column)
         {
-            if (reinterpret_cast<GridStub*>(&MeshGrid)->EmptyStructPlaceholder(tri, yi, xi2))
+            if (MeshGrid.IsTriangleInGridCell(tri, column, row))
             {
-                int cell = MeshGrid.GetGridSize() * xi2 + yi;
+                unsigned int cell = MeshGrid.GetGridSize() * row + column;
                 out.Add(cell);
             }
         }
     }
-    return out.GetSize();
+    return out.iSize;
 }
 
 struct AvoidNodeDescription

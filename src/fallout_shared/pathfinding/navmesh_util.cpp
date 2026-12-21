@@ -650,14 +650,11 @@ void* DelStandIn::FUN_0069a7a0(unsigned int flags)
 }
 }
 
-bool __cdecl AreWideCharsEqual(const unsigned short& a, const unsigned short& b);
 
 struct NavMeshTriList : public BSSimpleArray<unsigned short>
 {
     unsigned int GetSize() const;
     const unsigned short& BSSimpleArray_unsigned_short_1024_GetAt(unsigned int auiIndex) const;
-    int FindMatchingIndex(const unsigned short& arItem, unsigned int auiStart,
-                          bool(__cdecl* apCompare)(const unsigned short&, const unsigned short&));
 };
 
 
@@ -706,7 +703,7 @@ void NavMesh::GetOverlappedTriangleList(const NiPointer<ObstacleData>& apObstacl
             {
                 for (unsigned int i = 0; i < parray->GetSize(); i++)
                 {
-                    if (apRetTriangles->FindMatchingIndex(parray->BSSimpleArray_unsigned_short_1024_GetAt(i), 0, AreWideCharsEqual) != -1)
+                    if (apRetTriangles->FindIndexBy(parray->BSSimpleArray_unsigned_short_1024_GetAt(i), 0, MatchTriangleID) != ~0u)
                         continue;
                     NavMeshTriangle* ptri = GetTriangle(parray->BSSimpleArray_unsigned_short_1024_GetAt(i));
                     if (ptri->GetFlag(0x20))
@@ -1301,22 +1298,6 @@ struct FUN_0069a7d0
 FUN_0069a7d0::~FUN_0069a7d0()
 {}
 
-namespace fnv_0069a940 {
-bool __cdecl AreWideCharsEqual(const unsigned short&, const unsigned short&);
-
-struct NavMeshTriList
-{
-    int FindMatchingIndex(const unsigned short&, unsigned int,
-                          bool(__cdecl*)(const unsigned short&, const unsigned short&));
-};
-
-struct GlobalObject_00869f00
-{
-    void Clear(bool);
-    BSSimpleArray<unsigned short> m_kAdditionalIndexList;
-};
-
-}  // namespace fnv_0069a940
 
 // Clears object, then for each of the triangle's three vertices appends it to object's array if found in the tri list, returning the count.
 // @fnv 0x0069a940
@@ -1329,8 +1310,7 @@ unsigned int NavMesh::AppendTriangleVerticesInList(unsigned short triangle, BSSi
     for (int i3 = 0; i3 < 3; ++i3)
     {
         unsigned short vertex3 = navMeshTriangle->GetVert_005582d0(i3);
-        if (reinterpret_cast<fnv_0069a940::NavMeshTriList*>(&ObstaclePOVs)
-                ->FindMatchingIndex(vertex3, 0, fnv_0069a940::AreWideCharsEqual) != -1)
+        if (ObstaclePOVs.FindIndexBy(vertex3, 0, MatchTriangleID) != ~0u)
         {
             object->ReserveIndex(vertex3);
             ++count4;
@@ -1355,27 +1335,18 @@ void NavMesh::LookupPOVValueWithInitialization(unsigned short a1, unsigned int a
     reinterpret_cast<FUN_0069b0a0_shell*>(&POVs)->LookupValue(a1, a2);
 }
 
-struct FUN_0069b240_Holder
-{
-    int field_0;
-    unsigned short* field_4;
-    unsigned int field_8;
-    int FindMatchingIndex(int, unsigned int, bool(__cdecl*)(unsigned short*, int));
-};
-// Scans field_4 from start to field_8, calling func on each element with a, and returns the first matching index or -1.
 // @fnv 0x0069b240
-// pdb: BSSimpleArray<unsigned short,1024>::Find<unsigned short> | NavMesh_Util.obj | debug, call graph, medium
-// pdb params: aValue, aiStartIndex, apFunc
-// pdb locals: i
-int FUN_0069b240_Holder::FindMatchingIndex(int aiValue, unsigned int start, bool(__cdecl* func)(unsigned short*, int))
+// The PC uses one loop for both 16-bit and 32-bit keys. The callback,
+// not a cast on the search value, determines how many bytes are read.
+template <class T, unsigned int Growth>
+template <class U>
+unsigned int BSSimpleArray<T, Growth>::FindIndexBy(
+    const U& value, unsigned int start, bool (__cdecl* compare)(const T&, const U&))
 {
-    unsigned int i;
-    for (i = start; i < field_8; ++i)
-    {
-        if (field_4 && func(field_4 + i, aiValue))
-            return (int)i;
-    }
-    return -1;
+    for (unsigned int i = start; i < iSize; ++i)
+        if (pBuffer && compare(pBuffer[i], value))
+            return i;
+    return ~0u;
 }
 
 namespace fnv_006b39a0 {
@@ -1813,11 +1784,8 @@ struct DA00694f80
 };
 struct NavMeshTriList
 {
-    int FindMatchingIndex(const unsigned short&, unsigned int,
-                          bool(__cdecl*)(const unsigned short&, const unsigned short&));
     void BSSimpleArray_RemoveFast_1(int, bool);
 };
-bool __cdecl AreWideCharsEqual(const unsigned short&, const unsigned short&);
 struct FUN_006be6f0_shell
 {
     void MarkNavMeshTriangles();
@@ -1829,9 +1797,8 @@ void FUN_006be6f0_shell::MarkNavMeshTriangles()
 {
     for (unsigned int i = 0; i < ((NavmeshOffset08View*)((char*)*(unsigned int**)((char*)this + 8) + 0x60))->GetFlags(); i++)
     {
-        int idx = ((NavMeshTriList*)((char*)*(unsigned int**)((char*)this + 0) + 0xe4))
-                      ->FindMatchingIndex(((DA00694f80*)((char*)*(unsigned int**)((char*)this + 8) + 0x60))->GetAt(i),
-                                          0, AreWideCharsEqual);
+        int idx = ((NavMesh*)*(unsigned int**)((char*)this + 0))->ObstaclePOVs.FindIndexBy(
+            ((DA00694f80*)((char*)*(unsigned int**)((char*)this + 8) + 0x60))->GetAt(i), 0, MatchTriangleID);
         if (idx != -1)
             ((NavMeshTriList*)((char*)*(unsigned int**)((char*)this + 0) + 0xe4))->BSSimpleArray_RemoveFast_1(idx, true);
     }
@@ -2705,7 +2672,6 @@ struct TriList2 : public NavMeshTriList
 {
     void BSSimpleArray_RemoveFast_1(int idx, int n);
 };
-bool __cdecl Object_ComputeValue_0069b2a0(const unsigned short& a, const unsigned short& b);
 extern const float DAT_01016970;
 
 // For each triangle index from ausStart to ausEnd, computes its XY bounds, finds the grid cells it spans and marks the triangle in each cell's list.
@@ -2740,7 +2706,7 @@ bool NavMesh::AddTrianglesToXYGridCells(unsigned short ausStart, unsigned short 
             {
                 int idx;
                 TriList2* pList = (TriList2*)MeshGrid.NavMeshGrid_GetTriangleArray(c, r);
-                idx = pList->FindMatchingIndex(*(unsigned short*)&i, 0, Object_ComputeValue_0069b2a0);
+                idx = pList->FindIndexBy(i, 0, MatchTriangleIndex);
                 pList->BSSimpleArray_RemoveFast_1(idx, 1);
             }
         }
