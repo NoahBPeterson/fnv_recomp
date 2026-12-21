@@ -2303,6 +2303,7 @@ void StartMenu_SysUtilSaveCompleteCallback()
 }
 }  // namespace fnv_007d69d0
 
+extern bool DAT_011daacd;
 namespace fnv_007d6c90 {
 
 class FalloutAudioMedia
@@ -2316,7 +2317,7 @@ void* memset(void*, int, unsigned int);
 int _sprintf_s(char*, unsigned int, const char*, ...);
 void __cdecl FalloutAudio_SetMainMenuMusic(bool);
 extern TESGlobal* DAT_011c3f3c;
-extern bool DAT_011daacd;
+using ::DAT_011daacd;
 struct StartMenu_Wrap : StartMenu
 {
     void StartMenu_SetFlag(StartMenu::Flag, bool);
@@ -3292,6 +3293,7 @@ void __cdecl SettingsMenu_Brightness(StartMenu::UserOption* apOption)
     }
 }
 
+extern Setting DAT_011c7568;
 namespace fnv_007d20f0 {
 class UserOptionView_007d20f0
 {
@@ -3310,7 +3312,7 @@ extern Setting g_011c7294;
 extern Setting g_011c71b8;
 extern Setting g_011c7278;
 extern Setting g_011c7400;
-extern Setting DAT_011c7568;
+using ::DAT_011c7568;
 
 extern float DAT_011f944c;
 extern float DAT_011f9450;
