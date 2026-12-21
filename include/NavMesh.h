@@ -47,6 +47,7 @@ public:
     virtual TESObjectCELL* GetSaveParentCell();     // TESChildCell override, 0x0068ef50
 
     EdgeT* GetEdge_0068efd0(EdgeT* out, unsigned short tri, int idx);
+    unsigned int GetGridCellCount() const;
     // 0x006911f0: delegates to the NavMeshGrid at +0xa8 and returns the triangle list of grid cell iIndex
     void* NavMesh_GetTrianglesForGridCell(int iIndex);
     TESForm* GetDoorForm();

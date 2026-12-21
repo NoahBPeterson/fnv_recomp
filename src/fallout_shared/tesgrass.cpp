@@ -378,23 +378,11 @@ void FUN_0050a240_shell::CopyGrassData(TESForm* apCopy)
     __memcpy(((R00624700*)this)->_ref_00624700(), ((R00624700*)pcopy)->_ref_00624700(), 0x20);
 }
 
-struct Flt
-{
-    operator unsigned int();
-};
-struct FUN_0050a550_shell
-{
-    char _pad[0x34];
-    Flt _34;
-    const char* TESGrass_GetModelPath();
-};
-// Returns the string pointer stored in _34, or an empty string when _34 is zero.
 // @fnv 0x0050a550
-// src: COMMUNITY 0x0050a550
-// pdb: TESGrass::GetModel | TESGrass.obj | debug, object-file run extension, low
-const char* FUN_0050a550_shell::TESGrass_GetModelPath()
+// The PC reads the model string at +0x34, not a virtual call on TESModel.
+const char* TESGrass::GetGrassModelPath() const
 {
-    return _34 ? (const char*)(unsigned int)_34 : "";
+    return m_kModelFilePath.String() ? m_kModelFilePath.String() : "";
 }
 
 extern const double DAT_01023128;

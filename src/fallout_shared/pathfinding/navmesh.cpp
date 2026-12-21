@@ -784,23 +784,11 @@ void FUN_00691040_shell::GetPackedFlags(unsigned short ausIndex, unsigned short*
     *pbFlag32 = 0 < (uiBits & 32);
 }
 
-struct Flt
-{
-    operator unsigned int();
-};
-struct S006911c0
-{
-    char _pad[0xA8];
-    Flt _f;
-    unsigned int NavMesh_GetGridCellCount();
-};
-// Returns the product of the float member converted to unsigned int with itself.
 // @fnv 0x006911c0
-// src: COMMUNITY 0x006911c0
 // pdb: NavMesh::GetGridCellCount | NavMesh.obj | debug, upstream name already matches, high
-unsigned int S006911c0::NavMesh_GetGridCellCount()
+unsigned int NavMesh::GetGridCellCount() const
 {
-    return (unsigned int)_f * (unsigned int)_f;
+    return MeshGrid.GetGridSize() * MeshGrid.GetGridSize();
 }
 
 struct FUN_006911f0_shell
@@ -1858,7 +1846,6 @@ struct GridStub
     int gridWidth;
     void GetCoords(const NiPoint3& pt, unsigned int& x, unsigned int& y);
     bool EmptyStructPlaceholder(unsigned short tri, int y, int x);
-    int GetWidth();
 };
 struct OutArr
 {
@@ -1894,7 +1881,7 @@ unsigned int NavMesh::CollectTriangleCells(unsigned short tri, OutArr& out)
         {
             if (reinterpret_cast<GridStub*>(&MeshGrid)->EmptyStructPlaceholder(tri, yi, xi2))
             {
-                int cell = reinterpret_cast<GridStub*>(&MeshGrid)->GetWidth() * xi2 + yi;
+                int cell = MeshGrid.GetGridSize() * xi2 + yi;
                 out.Add(cell);
             }
         }

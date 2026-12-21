@@ -8,6 +8,7 @@
 #include "../../include/TESFile.h"
 #include "../../include/TESObjectACTI.h"
 #include "../../include/TESRegion.h"
+#include "../../include/TESGrass.h"
 #include "../../include/BSOcclusionPlane.h"
 #include "../../include/StartMenu.h"
 #include "../../include/TESClimate.h"
@@ -2608,7 +2609,6 @@ struct RegionForm
     virtual unsigned char Value118();
     virtual void v119();
     virtual unsigned char Value120();
-    const char* TESGrass_GetModelPath();
     unsigned int GetHavokWorldObjectCountInSceneGraph_0084e3a0();
 };
 struct Region
@@ -2783,7 +2783,7 @@ void WorldSpaceRegionMethods::BuildRegionResults(float minX, float minY, float m
         if (results[p].name)
             delete[] results[p].name;
         char* name = new char[260];
-        BSsprintf(name, 260, "data/meshes/%s", a->TESGrass_GetModelPath());
+        BSsprintf(name, 260, "data/meshes/%s", reinterpret_cast<const TESGrass*>(a)->GetGrassModelPath());
         results[p].name = name;
         results[p].formID = a->GetHavokWorldObjectCountInSceneGraph_0084e3a0();
         results[p].a = a->Value108();

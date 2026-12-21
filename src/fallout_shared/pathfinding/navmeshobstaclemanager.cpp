@@ -2872,7 +2872,6 @@ struct NavMeshInfo;
 typedef ObstacleData::NavMeshInfoArray InfoArrX;
 NavMeshInfo* __fastcall GetObstacleNavMeshInfo(NavMesh*);
 unsigned int __fastcall GetNavMeshTriangleCount(NavMesh*);
-unsigned int __fastcall GetNavMeshInfoCount(NavMesh*);
 
 
 struct NavMeshPtrArrX
@@ -5428,7 +5427,7 @@ struct InfoEntryArrY
 // pdb locals: igridCellCount, i
 void InfoEntryArrY::RebuildFromNavMesh(const NavMeshPtr& aspNavMesh)
 {
-    unsigned int ItemUpdateArray = GetNavMeshInfoCount(aspNavMesh.operator->());
+    unsigned int ItemUpdateArray = aspNavMesh->GetGridCellCount();
     if (!m_pNavigationMesh || GetSize() != ItemUpdateArray)
     {
         Clear(false);

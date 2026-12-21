@@ -53,6 +53,7 @@ public:
     virtual bool IsFlag4Set();
     virtual void TESGrass_SetFitToSlope(bool value);
 
+    const char* GetGrassModelPath() const;
     void ResetFormData();
     bool Load(TESFile* apFile);
     // TESForm vtable slot 8 (vftable 0x102814c slot 8 = 0x509f80)

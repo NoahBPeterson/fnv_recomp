@@ -4,6 +4,7 @@
 
 #define FNV64_NIPOINTER_INLINE_BODIES
 #include "tesland_decls.h"
+#include "../../include/TESGrass.h"
 #include "../../include/TESLandTextureState.h"
 #include "../../include/NiTexturingProperty.h"
 #include "../../include/NiAVObject.h"
@@ -4149,7 +4150,7 @@ struct Grass {
  virtual unsigned char v1d8();
  virtual void v1dc();
  virtual unsigned char v1e0();
- const char* GetModelFilePath(); unsigned int GetId();
+ unsigned int GetId();
 };
 struct Sample {
  const char* model; unsigned int id; float f08,f0c,f10,f14,f18;
@@ -4199,7 +4200,7 @@ bool TerrainOwner::TESObjectLAND_CalculateGrasParams() {
  _actors++;
  samples4[count1]=new Sample;
  ourMemset(samples4[count1],0,0x44);
- samples4[count1]->model=_activeProcess->GetModelFilePath();
+ samples4[count1]->model=reinterpret_cast<const TESGrass*>(_activeProcess)->GetGrassModelPath();
  samples4[count1]->id=_activeProcess->GetId();
  samples4[count1]->f14=TESGrass_GetWaveOffsetRange();
  samples4[count1]->f18=_activeProcess->v1c8();
@@ -4249,7 +4250,7 @@ data->weights[quad][indexValue4+18][layer]>0.1f)) {
  _actors++;
  ourMemset(samples4[count1],0,0x44);
  ourMemset(samples4[count1]->weights,0,0x24);
- samples4[count1]->model=_activeProcess->GetModelFilePath();
+ samples4[count1]->model=reinterpret_cast<const TESGrass*>(_activeProcess)->GetGrassModelPath();
  samples4[count1]->id=_activeProcess->GetId();
  samples4[count1]->f14=TESGrass_GetWaveOffsetRange();
  samples4[count1]->f18=_activeProcess->v1c8();

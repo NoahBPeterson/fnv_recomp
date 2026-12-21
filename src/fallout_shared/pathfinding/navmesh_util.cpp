@@ -3591,7 +3591,7 @@ void NavMesh::CreateGrid()
     NiPoint3 boundsMin5, boundsMaxX;
     ComputeBounds(boundsMin5, boundsMaxX);
     MeshGrid.InitFromPoints(boundsMin5, boundsMaxX, count2);
-    unsigned int dimensionB_ = MeshGrid.Modelloader_GetReferencedThis();
+    unsigned int dimensionB_ = MeshGrid.GetGridSize();
     float width8 = MeshGrid.fColumnSectionLen;
     float heightSquared9 = MeshGrid.fRowSectionLen;
     NiPoint3 corner1, right3, upper3, upperRight4, point12;
